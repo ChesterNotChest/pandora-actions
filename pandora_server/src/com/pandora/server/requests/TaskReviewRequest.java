@@ -17,8 +17,11 @@ import jakarta.validation.constraints.NotNull;
 public record TaskReviewRequest(
 
         @NotNull(message = "审核决定不能为空")
-        ReviewDecision decision
+        ReviewDecision decision,
+        @jakarta.validation.constraints.Positive Long requestNotificationId
 ) {
+
+    public TaskReviewRequest(ReviewDecision decision) { this(decision,null); }
 
     /** 审核决定。 */
     public enum ReviewDecision {

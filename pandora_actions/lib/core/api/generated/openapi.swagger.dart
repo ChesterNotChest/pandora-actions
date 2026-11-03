@@ -150,7 +150,7 @@ abstract class Openapi extends ChopperService {
     SwaggerMetaData swaggerMetaData = const SwaggerMetaData(
       description: '',
       summary: '',
-      operationId: 'read_1',
+      operationId: 'read_2',
       consumes: [],
       produces: [],
       security: [],
@@ -1100,7 +1100,7 @@ abstract class Openapi extends ChopperService {
     SwaggerMetaData swaggerMetaData = const SwaggerMetaData(
       description: '',
       summary: '',
-      operationId: 'page_3',
+      operationId: 'page_4',
       consumes: [],
       produces: [],
       security: [],
@@ -1372,6 +1372,242 @@ abstract class Openapi extends ChopperService {
       produces: [],
       security: [],
       tags: ["journal-controller"],
+      deprecated: false,
+    ),
+  });
+
+  ///
+  ///@param Authorization
+  ///@param page
+  ///@param size
+  ///@param filter
+  ///@param category
+  Future<chopper.Response<ApiResponsePageResultNotificationSummary>>
+  apiNotificationsGet({
+    String? authorization,
+    int? page,
+    int? size,
+    enums.ApiNotificationsGetFilter? filter,
+    enums.ApiNotificationsGetCategory? category,
+  }) {
+    generatedMapping.putIfAbsent(
+      ApiResponsePageResultNotificationSummary,
+      () => ApiResponsePageResultNotificationSummary.fromJsonFactory,
+    );
+
+    return _apiNotificationsGet(
+      authorization: authorization?.toString(),
+      page: page,
+      size: size,
+      filter: filter?.value?.toString(),
+      category: category?.value?.toString(),
+    );
+  }
+
+  ///
+  ///@param Authorization
+  ///@param page
+  ///@param size
+  ///@param filter
+  ///@param category
+  @GET(path: '/api/notifications')
+  Future<chopper.Response<ApiResponsePageResultNotificationSummary>>
+  _apiNotificationsGet({
+    @Header('Authorization') String? authorization,
+    @Query('page') int? page,
+    @Query('size') int? size,
+    @Query('filter') String? filter,
+    @Query('category') String? category,
+    @chopper.Tag()
+    SwaggerMetaData swaggerMetaData = const SwaggerMetaData(
+      description: '',
+      summary: '',
+      operationId: 'page_3',
+      consumes: [],
+      produces: [],
+      security: [],
+      tags: ["notification-controller"],
+      deprecated: false,
+    ),
+  });
+
+  ///
+  ///@param Authorization
+  Future<chopper.Response<ApiResponseNotificationUnread>>
+  apiNotificationsUnreadCountGet({String? authorization}) {
+    generatedMapping.putIfAbsent(
+      ApiResponseNotificationUnread,
+      () => ApiResponseNotificationUnread.fromJsonFactory,
+    );
+
+    return _apiNotificationsUnreadCountGet(
+      authorization: authorization?.toString(),
+    );
+  }
+
+  ///
+  ///@param Authorization
+  @GET(path: '/api/notifications/unread-count')
+  Future<chopper.Response<ApiResponseNotificationUnread>>
+  _apiNotificationsUnreadCountGet({
+    @Header('Authorization') String? authorization,
+    @chopper.Tag()
+    SwaggerMetaData swaggerMetaData = const SwaggerMetaData(
+      description: '',
+      summary: '',
+      operationId: 'unread',
+      consumes: [],
+      produces: [],
+      security: [],
+      tags: ["notification-controller"],
+      deprecated: false,
+    ),
+  });
+
+  ///
+  ///@param Authorization
+  ///@param id
+  Future<chopper.Response<ApiResponseNotificationUnread>>
+  apiNotificationsIdDelete({String? authorization, required int? id}) {
+    generatedMapping.putIfAbsent(
+      ApiResponseNotificationUnread,
+      () => ApiResponseNotificationUnread.fromJsonFactory,
+    );
+
+    return _apiNotificationsIdDelete(
+      authorization: authorization?.toString(),
+      id: id,
+    );
+  }
+
+  ///
+  ///@param Authorization
+  ///@param id
+  @DELETE(path: '/api/notifications/{id}')
+  Future<chopper.Response<ApiResponseNotificationUnread>>
+  _apiNotificationsIdDelete({
+    @Header('Authorization') String? authorization,
+    @Path('id') required int? id,
+    @chopper.Tag()
+    SwaggerMetaData swaggerMetaData = const SwaggerMetaData(
+      description: '',
+      summary: '',
+      operationId: 'delete_1',
+      consumes: [],
+      produces: [],
+      security: [],
+      tags: ["notification-controller"],
+      deprecated: false,
+    ),
+  });
+
+  ///
+  ///@param Authorization
+  ///@param id
+  Future<chopper.Response<ApiResponseNotificationDetail>>
+  apiNotificationsIdGet({String? authorization, required int? id}) {
+    generatedMapping.putIfAbsent(
+      ApiResponseNotificationDetail,
+      () => ApiResponseNotificationDetail.fromJsonFactory,
+    );
+
+    return _apiNotificationsIdGet(
+      authorization: authorization?.toString(),
+      id: id,
+    );
+  }
+
+  ///
+  ///@param Authorization
+  ///@param id
+  @GET(path: '/api/notifications/{id}')
+  Future<chopper.Response<ApiResponseNotificationDetail>>
+  _apiNotificationsIdGet({
+    @Header('Authorization') String? authorization,
+    @Path('id') required int? id,
+    @chopper.Tag()
+    SwaggerMetaData swaggerMetaData = const SwaggerMetaData(
+      description: '',
+      summary: '',
+      operationId: 'detail_2',
+      consumes: [],
+      produces: [],
+      security: [],
+      tags: ["notification-controller"],
+      deprecated: false,
+    ),
+  });
+
+  ///
+  ///@param Authorization
+  ///@param id
+  Future<chopper.Response<ApiResponseNotificationRead>>
+  apiNotificationsIdReadPut({String? authorization, required int? id}) {
+    generatedMapping.putIfAbsent(
+      ApiResponseNotificationRead,
+      () => ApiResponseNotificationRead.fromJsonFactory,
+    );
+
+    return _apiNotificationsIdReadPut(
+      authorization: authorization?.toString(),
+      id: id,
+    );
+  }
+
+  ///
+  ///@param Authorization
+  ///@param id
+  @PUT(path: '/api/notifications/{id}/read', optionalBody: true)
+  Future<chopper.Response<ApiResponseNotificationRead>>
+  _apiNotificationsIdReadPut({
+    @Header('Authorization') String? authorization,
+    @Path('id') required int? id,
+    @chopper.Tag()
+    SwaggerMetaData swaggerMetaData = const SwaggerMetaData(
+      description: '',
+      summary: '',
+      operationId: 'read',
+      consumes: [],
+      produces: [],
+      security: [],
+      tags: ["notification-controller"],
+      deprecated: false,
+    ),
+  });
+
+  ///
+  ///@param Authorization
+  ///@param id
+  Future<chopper.Response<ApiResponseNotificationRead>>
+  apiNotificationsIdUnreadPut({String? authorization, required int? id}) {
+    generatedMapping.putIfAbsent(
+      ApiResponseNotificationRead,
+      () => ApiResponseNotificationRead.fromJsonFactory,
+    );
+
+    return _apiNotificationsIdUnreadPut(
+      authorization: authorization?.toString(),
+      id: id,
+    );
+  }
+
+  ///
+  ///@param Authorization
+  ///@param id
+  @PUT(path: '/api/notifications/{id}/unread', optionalBody: true)
+  Future<chopper.Response<ApiResponseNotificationRead>>
+  _apiNotificationsIdUnreadPut({
+    @Header('Authorization') String? authorization,
+    @Path('id') required int? id,
+    @chopper.Tag()
+    SwaggerMetaData swaggerMetaData = const SwaggerMetaData(
+      description: '',
+      summary: '',
+      operationId: 'markUnread',
+      consumes: [],
+      produces: [],
+      security: [],
+      tags: ["notification-controller"],
       deprecated: false,
     ),
   });
@@ -3276,7 +3512,7 @@ abstract class Openapi extends ChopperService {
     SwaggerMetaData swaggerMetaData = const SwaggerMetaData(
       description: '',
       summary: '',
-      operationId: 'read',
+      operationId: 'read_1',
       consumes: [],
       produces: [],
       security: [],
@@ -5028,6 +5264,209 @@ extension $ApiResponseLongExtension on ApiResponseLong {
 }
 
 @JsonSerializable(explicitToJson: true)
+class ApiResponseNotificationDetail {
+  const ApiResponseNotificationDetail({this.data, this.error, this.success});
+
+  factory ApiResponseNotificationDetail.fromJson(Map<String, dynamic> json) =>
+      _$ApiResponseNotificationDetailFromJson(json);
+
+  static const toJsonFactory = _$ApiResponseNotificationDetailToJson;
+  Map<String, dynamic> toJson() => _$ApiResponseNotificationDetailToJson(this);
+
+  @JsonKey(name: 'data')
+  final NotificationDetail? data;
+  @JsonKey(name: 'error')
+  final ApiError? error;
+  @JsonKey(name: 'success')
+  final bool? success;
+  static const fromJsonFactory = _$ApiResponseNotificationDetailFromJson;
+
+  @override
+  bool operator ==(Object other) {
+    return identical(this, other) ||
+        (other is ApiResponseNotificationDetail &&
+            (identical(other.data, data) ||
+                const DeepCollectionEquality().equals(other.data, data)) &&
+            (identical(other.error, error) ||
+                const DeepCollectionEquality().equals(other.error, error)) &&
+            (identical(other.success, success) ||
+                const DeepCollectionEquality().equals(other.success, success)));
+  }
+
+  @override
+  String toString() => jsonEncode(this);
+
+  @override
+  int get hashCode =>
+      const DeepCollectionEquality().hash(data) ^
+      const DeepCollectionEquality().hash(error) ^
+      const DeepCollectionEquality().hash(success) ^
+      runtimeType.hashCode;
+}
+
+extension $ApiResponseNotificationDetailExtension
+    on ApiResponseNotificationDetail {
+  ApiResponseNotificationDetail copyWith({
+    NotificationDetail? data,
+    ApiError? error,
+    bool? success,
+  }) {
+    return ApiResponseNotificationDetail(
+      data: data ?? this.data,
+      error: error ?? this.error,
+      success: success ?? this.success,
+    );
+  }
+
+  ApiResponseNotificationDetail copyWithWrapped({
+    Wrapped<NotificationDetail?>? data,
+    Wrapped<ApiError?>? error,
+    Wrapped<bool?>? success,
+  }) {
+    return ApiResponseNotificationDetail(
+      data: (data != null ? data.value : this.data),
+      error: (error != null ? error.value : this.error),
+      success: (success != null ? success.value : this.success),
+    );
+  }
+}
+
+@JsonSerializable(explicitToJson: true)
+class ApiResponseNotificationRead {
+  const ApiResponseNotificationRead({this.data, this.error, this.success});
+
+  factory ApiResponseNotificationRead.fromJson(Map<String, dynamic> json) =>
+      _$ApiResponseNotificationReadFromJson(json);
+
+  static const toJsonFactory = _$ApiResponseNotificationReadToJson;
+  Map<String, dynamic> toJson() => _$ApiResponseNotificationReadToJson(this);
+
+  @JsonKey(name: 'data')
+  final NotificationRead? data;
+  @JsonKey(name: 'error')
+  final ApiError? error;
+  @JsonKey(name: 'success')
+  final bool? success;
+  static const fromJsonFactory = _$ApiResponseNotificationReadFromJson;
+
+  @override
+  bool operator ==(Object other) {
+    return identical(this, other) ||
+        (other is ApiResponseNotificationRead &&
+            (identical(other.data, data) ||
+                const DeepCollectionEquality().equals(other.data, data)) &&
+            (identical(other.error, error) ||
+                const DeepCollectionEquality().equals(other.error, error)) &&
+            (identical(other.success, success) ||
+                const DeepCollectionEquality().equals(other.success, success)));
+  }
+
+  @override
+  String toString() => jsonEncode(this);
+
+  @override
+  int get hashCode =>
+      const DeepCollectionEquality().hash(data) ^
+      const DeepCollectionEquality().hash(error) ^
+      const DeepCollectionEquality().hash(success) ^
+      runtimeType.hashCode;
+}
+
+extension $ApiResponseNotificationReadExtension on ApiResponseNotificationRead {
+  ApiResponseNotificationRead copyWith({
+    NotificationRead? data,
+    ApiError? error,
+    bool? success,
+  }) {
+    return ApiResponseNotificationRead(
+      data: data ?? this.data,
+      error: error ?? this.error,
+      success: success ?? this.success,
+    );
+  }
+
+  ApiResponseNotificationRead copyWithWrapped({
+    Wrapped<NotificationRead?>? data,
+    Wrapped<ApiError?>? error,
+    Wrapped<bool?>? success,
+  }) {
+    return ApiResponseNotificationRead(
+      data: (data != null ? data.value : this.data),
+      error: (error != null ? error.value : this.error),
+      success: (success != null ? success.value : this.success),
+    );
+  }
+}
+
+@JsonSerializable(explicitToJson: true)
+class ApiResponseNotificationUnread {
+  const ApiResponseNotificationUnread({this.data, this.error, this.success});
+
+  factory ApiResponseNotificationUnread.fromJson(Map<String, dynamic> json) =>
+      _$ApiResponseNotificationUnreadFromJson(json);
+
+  static const toJsonFactory = _$ApiResponseNotificationUnreadToJson;
+  Map<String, dynamic> toJson() => _$ApiResponseNotificationUnreadToJson(this);
+
+  @JsonKey(name: 'data')
+  final NotificationUnread? data;
+  @JsonKey(name: 'error')
+  final ApiError? error;
+  @JsonKey(name: 'success')
+  final bool? success;
+  static const fromJsonFactory = _$ApiResponseNotificationUnreadFromJson;
+
+  @override
+  bool operator ==(Object other) {
+    return identical(this, other) ||
+        (other is ApiResponseNotificationUnread &&
+            (identical(other.data, data) ||
+                const DeepCollectionEquality().equals(other.data, data)) &&
+            (identical(other.error, error) ||
+                const DeepCollectionEquality().equals(other.error, error)) &&
+            (identical(other.success, success) ||
+                const DeepCollectionEquality().equals(other.success, success)));
+  }
+
+  @override
+  String toString() => jsonEncode(this);
+
+  @override
+  int get hashCode =>
+      const DeepCollectionEquality().hash(data) ^
+      const DeepCollectionEquality().hash(error) ^
+      const DeepCollectionEquality().hash(success) ^
+      runtimeType.hashCode;
+}
+
+extension $ApiResponseNotificationUnreadExtension
+    on ApiResponseNotificationUnread {
+  ApiResponseNotificationUnread copyWith({
+    NotificationUnread? data,
+    ApiError? error,
+    bool? success,
+  }) {
+    return ApiResponseNotificationUnread(
+      data: data ?? this.data,
+      error: error ?? this.error,
+      success: success ?? this.success,
+    );
+  }
+
+  ApiResponseNotificationUnread copyWithWrapped({
+    Wrapped<NotificationUnread?>? data,
+    Wrapped<ApiError?>? error,
+    Wrapped<bool?>? success,
+  }) {
+    return ApiResponseNotificationUnread(
+      data: (data != null ? data.value : this.data),
+      error: (error != null ? error.value : this.error),
+      success: (success != null ? success.value : this.success),
+    );
+  }
+}
+
+@JsonSerializable(explicitToJson: true)
 class ApiResponsePageResultAuditLogItem {
   const ApiResponsePageResultAuditLogItem({
     this.data,
@@ -5452,6 +5891,81 @@ extension $ApiResponsePageResultJournalViewExtension
     Wrapped<bool?>? success,
   }) {
     return ApiResponsePageResultJournalView(
+      data: (data != null ? data.value : this.data),
+      error: (error != null ? error.value : this.error),
+      success: (success != null ? success.value : this.success),
+    );
+  }
+}
+
+@JsonSerializable(explicitToJson: true)
+class ApiResponsePageResultNotificationSummary {
+  const ApiResponsePageResultNotificationSummary({
+    this.data,
+    this.error,
+    this.success,
+  });
+
+  factory ApiResponsePageResultNotificationSummary.fromJson(
+    Map<String, dynamic> json,
+  ) => _$ApiResponsePageResultNotificationSummaryFromJson(json);
+
+  static const toJsonFactory = _$ApiResponsePageResultNotificationSummaryToJson;
+  Map<String, dynamic> toJson() =>
+      _$ApiResponsePageResultNotificationSummaryToJson(this);
+
+  @JsonKey(name: 'data')
+  final PageResultNotificationSummary? data;
+  @JsonKey(name: 'error')
+  final ApiError? error;
+  @JsonKey(name: 'success')
+  final bool? success;
+  static const fromJsonFactory =
+      _$ApiResponsePageResultNotificationSummaryFromJson;
+
+  @override
+  bool operator ==(Object other) {
+    return identical(this, other) ||
+        (other is ApiResponsePageResultNotificationSummary &&
+            (identical(other.data, data) ||
+                const DeepCollectionEquality().equals(other.data, data)) &&
+            (identical(other.error, error) ||
+                const DeepCollectionEquality().equals(other.error, error)) &&
+            (identical(other.success, success) ||
+                const DeepCollectionEquality().equals(other.success, success)));
+  }
+
+  @override
+  String toString() => jsonEncode(this);
+
+  @override
+  int get hashCode =>
+      const DeepCollectionEquality().hash(data) ^
+      const DeepCollectionEquality().hash(error) ^
+      const DeepCollectionEquality().hash(success) ^
+      runtimeType.hashCode;
+}
+
+extension $ApiResponsePageResultNotificationSummaryExtension
+    on ApiResponsePageResultNotificationSummary {
+  ApiResponsePageResultNotificationSummary copyWith({
+    PageResultNotificationSummary? data,
+    ApiError? error,
+    bool? success,
+  }) {
+    return ApiResponsePageResultNotificationSummary(
+      data: data ?? this.data,
+      error: error ?? this.error,
+      success: success ?? this.success,
+    );
+  }
+
+  ApiResponsePageResultNotificationSummary copyWithWrapped({
+    Wrapped<PageResultNotificationSummary?>? data,
+    Wrapped<ApiError?>? error,
+    Wrapped<bool?>? success,
+  }) {
+    return ApiResponsePageResultNotificationSummary(
       data: (data != null ? data.value : this.data),
       error: (error != null ? error.value : this.error),
       success: (success != null ? success.value : this.success),
@@ -9403,6 +9917,557 @@ extension $LoginResultExtension on LoginResult {
 }
 
 @JsonSerializable(explicitToJson: true)
+class NotificationDetail {
+  const NotificationDetail({
+    this.canProcess,
+    this.canVisitTarget,
+    this.commentId,
+    this.eventType,
+    this.id,
+    this.occurredAt,
+    this.processedAt,
+    this.processedBy,
+    this.processorName,
+    this.readAt,
+    this.requestNotificationId,
+    this.resolutionReason,
+    this.resolutionState,
+    this.summary,
+    this.targetAvailability,
+    this.targetId,
+    this.targetName,
+    this.targetType,
+    this.title,
+  });
+
+  factory NotificationDetail.fromJson(Map<String, dynamic> json) =>
+      _$NotificationDetailFromJson(json);
+
+  static const toJsonFactory = _$NotificationDetailToJson;
+  Map<String, dynamic> toJson() => _$NotificationDetailToJson(this);
+
+  @JsonKey(name: 'canProcess')
+  final bool? canProcess;
+  @JsonKey(name: 'canVisitTarget')
+  final bool? canVisitTarget;
+  @JsonKey(name: 'commentId')
+  final int? commentId;
+  @JsonKey(
+    name: 'eventType',
+    toJson: notificationDetailEventTypeNullableToJson,
+    fromJson: notificationDetailEventTypeNullableFromJson,
+  )
+  final enums.NotificationDetailEventType? eventType;
+  @JsonKey(name: 'id')
+  final int? id;
+  @JsonKey(name: 'occurredAt')
+  final DateTime? occurredAt;
+  @JsonKey(name: 'processedAt')
+  final DateTime? processedAt;
+  @JsonKey(name: 'processedBy')
+  final int? processedBy;
+  @JsonKey(name: 'processorName')
+  final String? processorName;
+  @JsonKey(name: 'readAt')
+  final DateTime? readAt;
+  @JsonKey(name: 'requestNotificationId')
+  final int? requestNotificationId;
+  @JsonKey(name: 'resolutionReason')
+  final String? resolutionReason;
+  @JsonKey(
+    name: 'resolutionState',
+    toJson: notificationDetailResolutionStateNullableToJson,
+    fromJson: notificationDetailResolutionStateNullableFromJson,
+  )
+  final enums.NotificationDetailResolutionState? resolutionState;
+  @JsonKey(name: 'summary')
+  final String? summary;
+  @JsonKey(name: 'targetAvailability')
+  final String? targetAvailability;
+  @JsonKey(name: 'targetId')
+  final int? targetId;
+  @JsonKey(name: 'targetName')
+  final String? targetName;
+  @JsonKey(name: 'targetType')
+  final String? targetType;
+  @JsonKey(name: 'title')
+  final String? title;
+  static const fromJsonFactory = _$NotificationDetailFromJson;
+
+  @override
+  bool operator ==(Object other) {
+    return identical(this, other) ||
+        (other is NotificationDetail &&
+            (identical(other.canProcess, canProcess) ||
+                const DeepCollectionEquality().equals(
+                  other.canProcess,
+                  canProcess,
+                )) &&
+            (identical(other.canVisitTarget, canVisitTarget) ||
+                const DeepCollectionEquality().equals(
+                  other.canVisitTarget,
+                  canVisitTarget,
+                )) &&
+            (identical(other.commentId, commentId) ||
+                const DeepCollectionEquality().equals(
+                  other.commentId,
+                  commentId,
+                )) &&
+            (identical(other.eventType, eventType) ||
+                const DeepCollectionEquality().equals(
+                  other.eventType,
+                  eventType,
+                )) &&
+            (identical(other.id, id) ||
+                const DeepCollectionEquality().equals(other.id, id)) &&
+            (identical(other.occurredAt, occurredAt) ||
+                const DeepCollectionEquality().equals(
+                  other.occurredAt,
+                  occurredAt,
+                )) &&
+            (identical(other.processedAt, processedAt) ||
+                const DeepCollectionEquality().equals(
+                  other.processedAt,
+                  processedAt,
+                )) &&
+            (identical(other.processedBy, processedBy) ||
+                const DeepCollectionEquality().equals(
+                  other.processedBy,
+                  processedBy,
+                )) &&
+            (identical(other.processorName, processorName) ||
+                const DeepCollectionEquality().equals(
+                  other.processorName,
+                  processorName,
+                )) &&
+            (identical(other.readAt, readAt) ||
+                const DeepCollectionEquality().equals(other.readAt, readAt)) &&
+            (identical(other.requestNotificationId, requestNotificationId) ||
+                const DeepCollectionEquality().equals(
+                  other.requestNotificationId,
+                  requestNotificationId,
+                )) &&
+            (identical(other.resolutionReason, resolutionReason) ||
+                const DeepCollectionEquality().equals(
+                  other.resolutionReason,
+                  resolutionReason,
+                )) &&
+            (identical(other.resolutionState, resolutionState) ||
+                const DeepCollectionEquality().equals(
+                  other.resolutionState,
+                  resolutionState,
+                )) &&
+            (identical(other.summary, summary) ||
+                const DeepCollectionEquality().equals(
+                  other.summary,
+                  summary,
+                )) &&
+            (identical(other.targetAvailability, targetAvailability) ||
+                const DeepCollectionEquality().equals(
+                  other.targetAvailability,
+                  targetAvailability,
+                )) &&
+            (identical(other.targetId, targetId) ||
+                const DeepCollectionEquality().equals(
+                  other.targetId,
+                  targetId,
+                )) &&
+            (identical(other.targetName, targetName) ||
+                const DeepCollectionEquality().equals(
+                  other.targetName,
+                  targetName,
+                )) &&
+            (identical(other.targetType, targetType) ||
+                const DeepCollectionEquality().equals(
+                  other.targetType,
+                  targetType,
+                )) &&
+            (identical(other.title, title) ||
+                const DeepCollectionEquality().equals(other.title, title)));
+  }
+
+  @override
+  String toString() => jsonEncode(this);
+
+  @override
+  int get hashCode =>
+      const DeepCollectionEquality().hash(canProcess) ^
+      const DeepCollectionEquality().hash(canVisitTarget) ^
+      const DeepCollectionEquality().hash(commentId) ^
+      const DeepCollectionEquality().hash(eventType) ^
+      const DeepCollectionEquality().hash(id) ^
+      const DeepCollectionEquality().hash(occurredAt) ^
+      const DeepCollectionEquality().hash(processedAt) ^
+      const DeepCollectionEquality().hash(processedBy) ^
+      const DeepCollectionEquality().hash(processorName) ^
+      const DeepCollectionEquality().hash(readAt) ^
+      const DeepCollectionEquality().hash(requestNotificationId) ^
+      const DeepCollectionEquality().hash(resolutionReason) ^
+      const DeepCollectionEquality().hash(resolutionState) ^
+      const DeepCollectionEquality().hash(summary) ^
+      const DeepCollectionEquality().hash(targetAvailability) ^
+      const DeepCollectionEquality().hash(targetId) ^
+      const DeepCollectionEquality().hash(targetName) ^
+      const DeepCollectionEquality().hash(targetType) ^
+      const DeepCollectionEquality().hash(title) ^
+      runtimeType.hashCode;
+}
+
+extension $NotificationDetailExtension on NotificationDetail {
+  NotificationDetail copyWith({
+    bool? canProcess,
+    bool? canVisitTarget,
+    int? commentId,
+    enums.NotificationDetailEventType? eventType,
+    int? id,
+    DateTime? occurredAt,
+    DateTime? processedAt,
+    int? processedBy,
+    String? processorName,
+    DateTime? readAt,
+    int? requestNotificationId,
+    String? resolutionReason,
+    enums.NotificationDetailResolutionState? resolutionState,
+    String? summary,
+    String? targetAvailability,
+    int? targetId,
+    String? targetName,
+    String? targetType,
+    String? title,
+  }) {
+    return NotificationDetail(
+      canProcess: canProcess ?? this.canProcess,
+      canVisitTarget: canVisitTarget ?? this.canVisitTarget,
+      commentId: commentId ?? this.commentId,
+      eventType: eventType ?? this.eventType,
+      id: id ?? this.id,
+      occurredAt: occurredAt ?? this.occurredAt,
+      processedAt: processedAt ?? this.processedAt,
+      processedBy: processedBy ?? this.processedBy,
+      processorName: processorName ?? this.processorName,
+      readAt: readAt ?? this.readAt,
+      requestNotificationId:
+          requestNotificationId ?? this.requestNotificationId,
+      resolutionReason: resolutionReason ?? this.resolutionReason,
+      resolutionState: resolutionState ?? this.resolutionState,
+      summary: summary ?? this.summary,
+      targetAvailability: targetAvailability ?? this.targetAvailability,
+      targetId: targetId ?? this.targetId,
+      targetName: targetName ?? this.targetName,
+      targetType: targetType ?? this.targetType,
+      title: title ?? this.title,
+    );
+  }
+
+  NotificationDetail copyWithWrapped({
+    Wrapped<bool?>? canProcess,
+    Wrapped<bool?>? canVisitTarget,
+    Wrapped<int?>? commentId,
+    Wrapped<enums.NotificationDetailEventType?>? eventType,
+    Wrapped<int?>? id,
+    Wrapped<DateTime?>? occurredAt,
+    Wrapped<DateTime?>? processedAt,
+    Wrapped<int?>? processedBy,
+    Wrapped<String?>? processorName,
+    Wrapped<DateTime?>? readAt,
+    Wrapped<int?>? requestNotificationId,
+    Wrapped<String?>? resolutionReason,
+    Wrapped<enums.NotificationDetailResolutionState?>? resolutionState,
+    Wrapped<String?>? summary,
+    Wrapped<String?>? targetAvailability,
+    Wrapped<int?>? targetId,
+    Wrapped<String?>? targetName,
+    Wrapped<String?>? targetType,
+    Wrapped<String?>? title,
+  }) {
+    return NotificationDetail(
+      canProcess: (canProcess != null ? canProcess.value : this.canProcess),
+      canVisitTarget: (canVisitTarget != null
+          ? canVisitTarget.value
+          : this.canVisitTarget),
+      commentId: (commentId != null ? commentId.value : this.commentId),
+      eventType: (eventType != null ? eventType.value : this.eventType),
+      id: (id != null ? id.value : this.id),
+      occurredAt: (occurredAt != null ? occurredAt.value : this.occurredAt),
+      processedAt: (processedAt != null ? processedAt.value : this.processedAt),
+      processedBy: (processedBy != null ? processedBy.value : this.processedBy),
+      processorName: (processorName != null
+          ? processorName.value
+          : this.processorName),
+      readAt: (readAt != null ? readAt.value : this.readAt),
+      requestNotificationId: (requestNotificationId != null
+          ? requestNotificationId.value
+          : this.requestNotificationId),
+      resolutionReason: (resolutionReason != null
+          ? resolutionReason.value
+          : this.resolutionReason),
+      resolutionState: (resolutionState != null
+          ? resolutionState.value
+          : this.resolutionState),
+      summary: (summary != null ? summary.value : this.summary),
+      targetAvailability: (targetAvailability != null
+          ? targetAvailability.value
+          : this.targetAvailability),
+      targetId: (targetId != null ? targetId.value : this.targetId),
+      targetName: (targetName != null ? targetName.value : this.targetName),
+      targetType: (targetType != null ? targetType.value : this.targetType),
+      title: (title != null ? title.value : this.title),
+    );
+  }
+}
+
+@JsonSerializable(explicitToJson: true)
+class NotificationRead {
+  const NotificationRead({this.readAt, this.unreadCount});
+
+  factory NotificationRead.fromJson(Map<String, dynamic> json) =>
+      _$NotificationReadFromJson(json);
+
+  static const toJsonFactory = _$NotificationReadToJson;
+  Map<String, dynamic> toJson() => _$NotificationReadToJson(this);
+
+  @JsonKey(name: 'readAt')
+  final DateTime? readAt;
+  @JsonKey(name: 'unreadCount')
+  final int? unreadCount;
+  static const fromJsonFactory = _$NotificationReadFromJson;
+
+  @override
+  bool operator ==(Object other) {
+    return identical(this, other) ||
+        (other is NotificationRead &&
+            (identical(other.readAt, readAt) ||
+                const DeepCollectionEquality().equals(other.readAt, readAt)) &&
+            (identical(other.unreadCount, unreadCount) ||
+                const DeepCollectionEquality().equals(
+                  other.unreadCount,
+                  unreadCount,
+                )));
+  }
+
+  @override
+  String toString() => jsonEncode(this);
+
+  @override
+  int get hashCode =>
+      const DeepCollectionEquality().hash(readAt) ^
+      const DeepCollectionEquality().hash(unreadCount) ^
+      runtimeType.hashCode;
+}
+
+extension $NotificationReadExtension on NotificationRead {
+  NotificationRead copyWith({DateTime? readAt, int? unreadCount}) {
+    return NotificationRead(
+      readAt: readAt ?? this.readAt,
+      unreadCount: unreadCount ?? this.unreadCount,
+    );
+  }
+
+  NotificationRead copyWithWrapped({
+    Wrapped<DateTime?>? readAt,
+    Wrapped<int?>? unreadCount,
+  }) {
+    return NotificationRead(
+      readAt: (readAt != null ? readAt.value : this.readAt),
+      unreadCount: (unreadCount != null ? unreadCount.value : this.unreadCount),
+    );
+  }
+}
+
+@JsonSerializable(explicitToJson: true)
+class NotificationSummary {
+  const NotificationSummary({
+    this.eventType,
+    this.id,
+    this.occurredAt,
+    this.readAt,
+    this.resolutionState,
+    this.summary,
+    this.targetAvailability,
+    this.title,
+  });
+
+  factory NotificationSummary.fromJson(Map<String, dynamic> json) =>
+      _$NotificationSummaryFromJson(json);
+
+  static const toJsonFactory = _$NotificationSummaryToJson;
+  Map<String, dynamic> toJson() => _$NotificationSummaryToJson(this);
+
+  @JsonKey(
+    name: 'eventType',
+    toJson: notificationSummaryEventTypeNullableToJson,
+    fromJson: notificationSummaryEventTypeNullableFromJson,
+  )
+  final enums.NotificationSummaryEventType? eventType;
+  @JsonKey(name: 'id')
+  final int? id;
+  @JsonKey(name: 'occurredAt')
+  final DateTime? occurredAt;
+  @JsonKey(name: 'readAt')
+  final DateTime? readAt;
+  @JsonKey(
+    name: 'resolutionState',
+    toJson: notificationSummaryResolutionStateNullableToJson,
+    fromJson: notificationSummaryResolutionStateNullableFromJson,
+  )
+  final enums.NotificationSummaryResolutionState? resolutionState;
+  @JsonKey(name: 'summary')
+  final String? summary;
+  @JsonKey(name: 'targetAvailability')
+  final String? targetAvailability;
+  @JsonKey(name: 'title')
+  final String? title;
+  static const fromJsonFactory = _$NotificationSummaryFromJson;
+
+  @override
+  bool operator ==(Object other) {
+    return identical(this, other) ||
+        (other is NotificationSummary &&
+            (identical(other.eventType, eventType) ||
+                const DeepCollectionEquality().equals(
+                  other.eventType,
+                  eventType,
+                )) &&
+            (identical(other.id, id) ||
+                const DeepCollectionEquality().equals(other.id, id)) &&
+            (identical(other.occurredAt, occurredAt) ||
+                const DeepCollectionEquality().equals(
+                  other.occurredAt,
+                  occurredAt,
+                )) &&
+            (identical(other.readAt, readAt) ||
+                const DeepCollectionEquality().equals(other.readAt, readAt)) &&
+            (identical(other.resolutionState, resolutionState) ||
+                const DeepCollectionEquality().equals(
+                  other.resolutionState,
+                  resolutionState,
+                )) &&
+            (identical(other.summary, summary) ||
+                const DeepCollectionEquality().equals(
+                  other.summary,
+                  summary,
+                )) &&
+            (identical(other.targetAvailability, targetAvailability) ||
+                const DeepCollectionEquality().equals(
+                  other.targetAvailability,
+                  targetAvailability,
+                )) &&
+            (identical(other.title, title) ||
+                const DeepCollectionEquality().equals(other.title, title)));
+  }
+
+  @override
+  String toString() => jsonEncode(this);
+
+  @override
+  int get hashCode =>
+      const DeepCollectionEquality().hash(eventType) ^
+      const DeepCollectionEquality().hash(id) ^
+      const DeepCollectionEquality().hash(occurredAt) ^
+      const DeepCollectionEquality().hash(readAt) ^
+      const DeepCollectionEquality().hash(resolutionState) ^
+      const DeepCollectionEquality().hash(summary) ^
+      const DeepCollectionEquality().hash(targetAvailability) ^
+      const DeepCollectionEquality().hash(title) ^
+      runtimeType.hashCode;
+}
+
+extension $NotificationSummaryExtension on NotificationSummary {
+  NotificationSummary copyWith({
+    enums.NotificationSummaryEventType? eventType,
+    int? id,
+    DateTime? occurredAt,
+    DateTime? readAt,
+    enums.NotificationSummaryResolutionState? resolutionState,
+    String? summary,
+    String? targetAvailability,
+    String? title,
+  }) {
+    return NotificationSummary(
+      eventType: eventType ?? this.eventType,
+      id: id ?? this.id,
+      occurredAt: occurredAt ?? this.occurredAt,
+      readAt: readAt ?? this.readAt,
+      resolutionState: resolutionState ?? this.resolutionState,
+      summary: summary ?? this.summary,
+      targetAvailability: targetAvailability ?? this.targetAvailability,
+      title: title ?? this.title,
+    );
+  }
+
+  NotificationSummary copyWithWrapped({
+    Wrapped<enums.NotificationSummaryEventType?>? eventType,
+    Wrapped<int?>? id,
+    Wrapped<DateTime?>? occurredAt,
+    Wrapped<DateTime?>? readAt,
+    Wrapped<enums.NotificationSummaryResolutionState?>? resolutionState,
+    Wrapped<String?>? summary,
+    Wrapped<String?>? targetAvailability,
+    Wrapped<String?>? title,
+  }) {
+    return NotificationSummary(
+      eventType: (eventType != null ? eventType.value : this.eventType),
+      id: (id != null ? id.value : this.id),
+      occurredAt: (occurredAt != null ? occurredAt.value : this.occurredAt),
+      readAt: (readAt != null ? readAt.value : this.readAt),
+      resolutionState: (resolutionState != null
+          ? resolutionState.value
+          : this.resolutionState),
+      summary: (summary != null ? summary.value : this.summary),
+      targetAvailability: (targetAvailability != null
+          ? targetAvailability.value
+          : this.targetAvailability),
+      title: (title != null ? title.value : this.title),
+    );
+  }
+}
+
+@JsonSerializable(explicitToJson: true)
+class NotificationUnread {
+  const NotificationUnread({this.unreadCount});
+
+  factory NotificationUnread.fromJson(Map<String, dynamic> json) =>
+      _$NotificationUnreadFromJson(json);
+
+  static const toJsonFactory = _$NotificationUnreadToJson;
+  Map<String, dynamic> toJson() => _$NotificationUnreadToJson(this);
+
+  @JsonKey(name: 'unreadCount')
+  final int? unreadCount;
+  static const fromJsonFactory = _$NotificationUnreadFromJson;
+
+  @override
+  bool operator ==(Object other) {
+    return identical(this, other) ||
+        (other is NotificationUnread &&
+            (identical(other.unreadCount, unreadCount) ||
+                const DeepCollectionEquality().equals(
+                  other.unreadCount,
+                  unreadCount,
+                )));
+  }
+
+  @override
+  String toString() => jsonEncode(this);
+
+  @override
+  int get hashCode =>
+      const DeepCollectionEquality().hash(unreadCount) ^ runtimeType.hashCode;
+}
+
+extension $NotificationUnreadExtension on NotificationUnread {
+  NotificationUnread copyWith({int? unreadCount}) {
+    return NotificationUnread(unreadCount: unreadCount ?? this.unreadCount);
+  }
+
+  NotificationUnread copyWithWrapped({Wrapped<int?>? unreadCount}) {
+    return NotificationUnread(
+      unreadCount: (unreadCount != null ? unreadCount.value : this.unreadCount),
+    );
+  }
+}
+
+@JsonSerializable(explicitToJson: true)
 class PageResultAuditLogItem {
   const PageResultAuditLogItem({
     this.items,
@@ -9939,6 +11004,98 @@ extension $PageResultJournalViewExtension on PageResultJournalView {
     Wrapped<int?>? total,
   }) {
     return PageResultJournalView(
+      items: (items != null ? items.value : this.items),
+      last: (last != null ? last.value : this.last),
+      page: (page != null ? page.value : this.page),
+      size: (size != null ? size.value : this.size),
+      total: (total != null ? total.value : this.total),
+    );
+  }
+}
+
+@JsonSerializable(explicitToJson: true)
+class PageResultNotificationSummary {
+  const PageResultNotificationSummary({
+    this.items,
+    this.last,
+    this.page,
+    this.size,
+    this.total,
+  });
+
+  factory PageResultNotificationSummary.fromJson(Map<String, dynamic> json) =>
+      _$PageResultNotificationSummaryFromJson(json);
+
+  static const toJsonFactory = _$PageResultNotificationSummaryToJson;
+  Map<String, dynamic> toJson() => _$PageResultNotificationSummaryToJson(this);
+
+  @JsonKey(name: 'items', defaultValue: <NotificationSummary>[])
+  final List<NotificationSummary>? items;
+  @JsonKey(name: 'last')
+  final bool? last;
+  @JsonKey(name: 'page')
+  final int? page;
+  @JsonKey(name: 'size')
+  final int? size;
+  @JsonKey(name: 'total')
+  final int? total;
+  static const fromJsonFactory = _$PageResultNotificationSummaryFromJson;
+
+  @override
+  bool operator ==(Object other) {
+    return identical(this, other) ||
+        (other is PageResultNotificationSummary &&
+            (identical(other.items, items) ||
+                const DeepCollectionEquality().equals(other.items, items)) &&
+            (identical(other.last, last) ||
+                const DeepCollectionEquality().equals(other.last, last)) &&
+            (identical(other.page, page) ||
+                const DeepCollectionEquality().equals(other.page, page)) &&
+            (identical(other.size, size) ||
+                const DeepCollectionEquality().equals(other.size, size)) &&
+            (identical(other.total, total) ||
+                const DeepCollectionEquality().equals(other.total, total)));
+  }
+
+  @override
+  String toString() => jsonEncode(this);
+
+  @override
+  int get hashCode =>
+      const DeepCollectionEquality().hash(items) ^
+      const DeepCollectionEquality().hash(last) ^
+      const DeepCollectionEquality().hash(page) ^
+      const DeepCollectionEquality().hash(size) ^
+      const DeepCollectionEquality().hash(total) ^
+      runtimeType.hashCode;
+}
+
+extension $PageResultNotificationSummaryExtension
+    on PageResultNotificationSummary {
+  PageResultNotificationSummary copyWith({
+    List<NotificationSummary>? items,
+    bool? last,
+    int? page,
+    int? size,
+    int? total,
+  }) {
+    return PageResultNotificationSummary(
+      items: items ?? this.items,
+      last: last ?? this.last,
+      page: page ?? this.page,
+      size: size ?? this.size,
+      total: total ?? this.total,
+    );
+  }
+
+  PageResultNotificationSummary copyWithWrapped({
+    Wrapped<List<NotificationSummary>?>? items,
+    Wrapped<bool?>? last,
+    Wrapped<int?>? page,
+    Wrapped<int?>? size,
+    Wrapped<int?>? total,
+  }) {
+    return PageResultNotificationSummary(
       items: (items != null ? items.value : this.items),
       last: (last != null ? last.value : this.last),
       page: (page != null ? page.value : this.page),
@@ -11856,7 +13013,7 @@ extension $TaskEditRequestExtension on TaskEditRequest {
 
 @JsonSerializable(explicitToJson: true)
 class TaskReviewRequest {
-  const TaskReviewRequest({required this.decision});
+  const TaskReviewRequest({required this.decision, this.requestNotificationId});
 
   factory TaskReviewRequest.fromJson(Map<String, dynamic> json) =>
       _$TaskReviewRequestFromJson(json);
@@ -11870,6 +13027,8 @@ class TaskReviewRequest {
     fromJson: taskReviewRequestDecisionFromJson,
   )
   final enums.TaskReviewRequestDecision decision;
+  @JsonKey(name: 'requestNotificationId')
+  final int? requestNotificationId;
   static const fromJsonFactory = _$TaskReviewRequestFromJson;
 
   @override
@@ -11880,6 +13039,11 @@ class TaskReviewRequest {
                 const DeepCollectionEquality().equals(
                   other.decision,
                   decision,
+                )) &&
+            (identical(other.requestNotificationId, requestNotificationId) ||
+                const DeepCollectionEquality().equals(
+                  other.requestNotificationId,
+                  requestNotificationId,
                 )));
   }
 
@@ -11888,19 +13052,32 @@ class TaskReviewRequest {
 
   @override
   int get hashCode =>
-      const DeepCollectionEquality().hash(decision) ^ runtimeType.hashCode;
+      const DeepCollectionEquality().hash(decision) ^
+      const DeepCollectionEquality().hash(requestNotificationId) ^
+      runtimeType.hashCode;
 }
 
 extension $TaskReviewRequestExtension on TaskReviewRequest {
-  TaskReviewRequest copyWith({enums.TaskReviewRequestDecision? decision}) {
-    return TaskReviewRequest(decision: decision ?? this.decision);
+  TaskReviewRequest copyWith({
+    enums.TaskReviewRequestDecision? decision,
+    int? requestNotificationId,
+  }) {
+    return TaskReviewRequest(
+      decision: decision ?? this.decision,
+      requestNotificationId:
+          requestNotificationId ?? this.requestNotificationId,
+    );
   }
 
   TaskReviewRequest copyWithWrapped({
     Wrapped<enums.TaskReviewRequestDecision>? decision,
+    Wrapped<int?>? requestNotificationId,
   }) {
     return TaskReviewRequest(
       decision: (decision != null ? decision.value : this.decision),
+      requestNotificationId: (requestNotificationId != null
+          ? requestNotificationId.value
+          : this.requestNotificationId),
     );
   }
 }
@@ -13147,6 +14324,336 @@ List<enums.GoalViewState>? goalViewStateNullableListFromJson(
   return goalViewState.map((e) => goalViewStateFromJson(e.toString())).toList();
 }
 
+String? notificationDetailEventTypeNullableToJson(
+  enums.NotificationDetailEventType? notificationDetailEventType,
+) {
+  return notificationDetailEventType?.value;
+}
+
+String? notificationDetailEventTypeToJson(
+  enums.NotificationDetailEventType notificationDetailEventType,
+) {
+  return notificationDetailEventType.value;
+}
+
+enums.NotificationDetailEventType notificationDetailEventTypeFromJson(
+  Object? notificationDetailEventType, [
+  enums.NotificationDetailEventType? defaultValue,
+]) {
+  return enums.NotificationDetailEventType.values.firstWhereOrNull(
+        (e) => e.value == notificationDetailEventType,
+      ) ??
+      defaultValue ??
+      enums.NotificationDetailEventType.swaggerGeneratedUnknown;
+}
+
+enums.NotificationDetailEventType? notificationDetailEventTypeNullableFromJson(
+  Object? notificationDetailEventType, [
+  enums.NotificationDetailEventType? defaultValue,
+]) {
+  if (notificationDetailEventType == null) {
+    return null;
+  }
+  return enums.NotificationDetailEventType.values.firstWhereOrNull(
+        (e) => e.value == notificationDetailEventType,
+      ) ??
+      defaultValue;
+}
+
+String notificationDetailEventTypeExplodedListToJson(
+  List<enums.NotificationDetailEventType>? notificationDetailEventType,
+) {
+  return notificationDetailEventType?.map((e) => e.value!).join(',') ?? '';
+}
+
+List<String> notificationDetailEventTypeListToJson(
+  List<enums.NotificationDetailEventType>? notificationDetailEventType,
+) {
+  if (notificationDetailEventType == null) {
+    return [];
+  }
+
+  return notificationDetailEventType.map((e) => e.value!).toList();
+}
+
+List<enums.NotificationDetailEventType> notificationDetailEventTypeListFromJson(
+  List? notificationDetailEventType, [
+  List<enums.NotificationDetailEventType>? defaultValue,
+]) {
+  if (notificationDetailEventType == null) {
+    return defaultValue ?? [];
+  }
+
+  return notificationDetailEventType
+      .map((e) => notificationDetailEventTypeFromJson(e.toString()))
+      .toList();
+}
+
+List<enums.NotificationDetailEventType>?
+notificationDetailEventTypeNullableListFromJson(
+  List? notificationDetailEventType, [
+  List<enums.NotificationDetailEventType>? defaultValue,
+]) {
+  if (notificationDetailEventType == null) {
+    return defaultValue;
+  }
+
+  return notificationDetailEventType
+      .map((e) => notificationDetailEventTypeFromJson(e.toString()))
+      .toList();
+}
+
+String? notificationDetailResolutionStateNullableToJson(
+  enums.NotificationDetailResolutionState? notificationDetailResolutionState,
+) {
+  return notificationDetailResolutionState?.value;
+}
+
+String? notificationDetailResolutionStateToJson(
+  enums.NotificationDetailResolutionState notificationDetailResolutionState,
+) {
+  return notificationDetailResolutionState.value;
+}
+
+enums.NotificationDetailResolutionState
+notificationDetailResolutionStateFromJson(
+  Object? notificationDetailResolutionState, [
+  enums.NotificationDetailResolutionState? defaultValue,
+]) {
+  return enums.NotificationDetailResolutionState.values.firstWhereOrNull(
+        (e) => e.value == notificationDetailResolutionState,
+      ) ??
+      defaultValue ??
+      enums.NotificationDetailResolutionState.swaggerGeneratedUnknown;
+}
+
+enums.NotificationDetailResolutionState?
+notificationDetailResolutionStateNullableFromJson(
+  Object? notificationDetailResolutionState, [
+  enums.NotificationDetailResolutionState? defaultValue,
+]) {
+  if (notificationDetailResolutionState == null) {
+    return null;
+  }
+  return enums.NotificationDetailResolutionState.values.firstWhereOrNull(
+        (e) => e.value == notificationDetailResolutionState,
+      ) ??
+      defaultValue;
+}
+
+String notificationDetailResolutionStateExplodedListToJson(
+  List<enums.NotificationDetailResolutionState>?
+  notificationDetailResolutionState,
+) {
+  return notificationDetailResolutionState?.map((e) => e.value!).join(',') ??
+      '';
+}
+
+List<String> notificationDetailResolutionStateListToJson(
+  List<enums.NotificationDetailResolutionState>?
+  notificationDetailResolutionState,
+) {
+  if (notificationDetailResolutionState == null) {
+    return [];
+  }
+
+  return notificationDetailResolutionState.map((e) => e.value!).toList();
+}
+
+List<enums.NotificationDetailResolutionState>
+notificationDetailResolutionStateListFromJson(
+  List? notificationDetailResolutionState, [
+  List<enums.NotificationDetailResolutionState>? defaultValue,
+]) {
+  if (notificationDetailResolutionState == null) {
+    return defaultValue ?? [];
+  }
+
+  return notificationDetailResolutionState
+      .map((e) => notificationDetailResolutionStateFromJson(e.toString()))
+      .toList();
+}
+
+List<enums.NotificationDetailResolutionState>?
+notificationDetailResolutionStateNullableListFromJson(
+  List? notificationDetailResolutionState, [
+  List<enums.NotificationDetailResolutionState>? defaultValue,
+]) {
+  if (notificationDetailResolutionState == null) {
+    return defaultValue;
+  }
+
+  return notificationDetailResolutionState
+      .map((e) => notificationDetailResolutionStateFromJson(e.toString()))
+      .toList();
+}
+
+String? notificationSummaryEventTypeNullableToJson(
+  enums.NotificationSummaryEventType? notificationSummaryEventType,
+) {
+  return notificationSummaryEventType?.value;
+}
+
+String? notificationSummaryEventTypeToJson(
+  enums.NotificationSummaryEventType notificationSummaryEventType,
+) {
+  return notificationSummaryEventType.value;
+}
+
+enums.NotificationSummaryEventType notificationSummaryEventTypeFromJson(
+  Object? notificationSummaryEventType, [
+  enums.NotificationSummaryEventType? defaultValue,
+]) {
+  return enums.NotificationSummaryEventType.values.firstWhereOrNull(
+        (e) => e.value == notificationSummaryEventType,
+      ) ??
+      defaultValue ??
+      enums.NotificationSummaryEventType.swaggerGeneratedUnknown;
+}
+
+enums.NotificationSummaryEventType?
+notificationSummaryEventTypeNullableFromJson(
+  Object? notificationSummaryEventType, [
+  enums.NotificationSummaryEventType? defaultValue,
+]) {
+  if (notificationSummaryEventType == null) {
+    return null;
+  }
+  return enums.NotificationSummaryEventType.values.firstWhereOrNull(
+        (e) => e.value == notificationSummaryEventType,
+      ) ??
+      defaultValue;
+}
+
+String notificationSummaryEventTypeExplodedListToJson(
+  List<enums.NotificationSummaryEventType>? notificationSummaryEventType,
+) {
+  return notificationSummaryEventType?.map((e) => e.value!).join(',') ?? '';
+}
+
+List<String> notificationSummaryEventTypeListToJson(
+  List<enums.NotificationSummaryEventType>? notificationSummaryEventType,
+) {
+  if (notificationSummaryEventType == null) {
+    return [];
+  }
+
+  return notificationSummaryEventType.map((e) => e.value!).toList();
+}
+
+List<enums.NotificationSummaryEventType>
+notificationSummaryEventTypeListFromJson(
+  List? notificationSummaryEventType, [
+  List<enums.NotificationSummaryEventType>? defaultValue,
+]) {
+  if (notificationSummaryEventType == null) {
+    return defaultValue ?? [];
+  }
+
+  return notificationSummaryEventType
+      .map((e) => notificationSummaryEventTypeFromJson(e.toString()))
+      .toList();
+}
+
+List<enums.NotificationSummaryEventType>?
+notificationSummaryEventTypeNullableListFromJson(
+  List? notificationSummaryEventType, [
+  List<enums.NotificationSummaryEventType>? defaultValue,
+]) {
+  if (notificationSummaryEventType == null) {
+    return defaultValue;
+  }
+
+  return notificationSummaryEventType
+      .map((e) => notificationSummaryEventTypeFromJson(e.toString()))
+      .toList();
+}
+
+String? notificationSummaryResolutionStateNullableToJson(
+  enums.NotificationSummaryResolutionState? notificationSummaryResolutionState,
+) {
+  return notificationSummaryResolutionState?.value;
+}
+
+String? notificationSummaryResolutionStateToJson(
+  enums.NotificationSummaryResolutionState notificationSummaryResolutionState,
+) {
+  return notificationSummaryResolutionState.value;
+}
+
+enums.NotificationSummaryResolutionState
+notificationSummaryResolutionStateFromJson(
+  Object? notificationSummaryResolutionState, [
+  enums.NotificationSummaryResolutionState? defaultValue,
+]) {
+  return enums.NotificationSummaryResolutionState.values.firstWhereOrNull(
+        (e) => e.value == notificationSummaryResolutionState,
+      ) ??
+      defaultValue ??
+      enums.NotificationSummaryResolutionState.swaggerGeneratedUnknown;
+}
+
+enums.NotificationSummaryResolutionState?
+notificationSummaryResolutionStateNullableFromJson(
+  Object? notificationSummaryResolutionState, [
+  enums.NotificationSummaryResolutionState? defaultValue,
+]) {
+  if (notificationSummaryResolutionState == null) {
+    return null;
+  }
+  return enums.NotificationSummaryResolutionState.values.firstWhereOrNull(
+        (e) => e.value == notificationSummaryResolutionState,
+      ) ??
+      defaultValue;
+}
+
+String notificationSummaryResolutionStateExplodedListToJson(
+  List<enums.NotificationSummaryResolutionState>?
+  notificationSummaryResolutionState,
+) {
+  return notificationSummaryResolutionState?.map((e) => e.value!).join(',') ??
+      '';
+}
+
+List<String> notificationSummaryResolutionStateListToJson(
+  List<enums.NotificationSummaryResolutionState>?
+  notificationSummaryResolutionState,
+) {
+  if (notificationSummaryResolutionState == null) {
+    return [];
+  }
+
+  return notificationSummaryResolutionState.map((e) => e.value!).toList();
+}
+
+List<enums.NotificationSummaryResolutionState>
+notificationSummaryResolutionStateListFromJson(
+  List? notificationSummaryResolutionState, [
+  List<enums.NotificationSummaryResolutionState>? defaultValue,
+]) {
+  if (notificationSummaryResolutionState == null) {
+    return defaultValue ?? [];
+  }
+
+  return notificationSummaryResolutionState
+      .map((e) => notificationSummaryResolutionStateFromJson(e.toString()))
+      .toList();
+}
+
+List<enums.NotificationSummaryResolutionState>?
+notificationSummaryResolutionStateNullableListFromJson(
+  List? notificationSummaryResolutionState, [
+  List<enums.NotificationSummaryResolutionState>? defaultValue,
+]) {
+  if (notificationSummaryResolutionState == null) {
+    return defaultValue;
+  }
+
+  return notificationSummaryResolutionState
+      .map((e) => notificationSummaryResolutionStateFromJson(e.toString()))
+      .toList();
+}
+
 String? taskDetailResponseSourceNullableToJson(
   enums.TaskDetailResponseSource? taskDetailResponseSource,
 ) {
@@ -13694,6 +15201,164 @@ List<enums.ApiGoalsGetState>? apiGoalsGetStateNullableListFromJson(
 
   return apiGoalsGetState
       .map((e) => apiGoalsGetStateFromJson(e.toString()))
+      .toList();
+}
+
+String? apiNotificationsGetFilterNullableToJson(
+  enums.ApiNotificationsGetFilter? apiNotificationsGetFilter,
+) {
+  return apiNotificationsGetFilter?.value;
+}
+
+String? apiNotificationsGetFilterToJson(
+  enums.ApiNotificationsGetFilter apiNotificationsGetFilter,
+) {
+  return apiNotificationsGetFilter.value;
+}
+
+enums.ApiNotificationsGetFilter apiNotificationsGetFilterFromJson(
+  Object? apiNotificationsGetFilter, [
+  enums.ApiNotificationsGetFilter? defaultValue,
+]) {
+  return enums.ApiNotificationsGetFilter.values.firstWhereOrNull(
+        (e) => e.value == apiNotificationsGetFilter,
+      ) ??
+      defaultValue ??
+      enums.ApiNotificationsGetFilter.swaggerGeneratedUnknown;
+}
+
+enums.ApiNotificationsGetFilter? apiNotificationsGetFilterNullableFromJson(
+  Object? apiNotificationsGetFilter, [
+  enums.ApiNotificationsGetFilter? defaultValue,
+]) {
+  if (apiNotificationsGetFilter == null) {
+    return null;
+  }
+  return enums.ApiNotificationsGetFilter.values.firstWhereOrNull(
+        (e) => e.value == apiNotificationsGetFilter,
+      ) ??
+      defaultValue;
+}
+
+String apiNotificationsGetFilterExplodedListToJson(
+  List<enums.ApiNotificationsGetFilter>? apiNotificationsGetFilter,
+) {
+  return apiNotificationsGetFilter?.map((e) => e.value!).join(',') ?? '';
+}
+
+List<String> apiNotificationsGetFilterListToJson(
+  List<enums.ApiNotificationsGetFilter>? apiNotificationsGetFilter,
+) {
+  if (apiNotificationsGetFilter == null) {
+    return [];
+  }
+
+  return apiNotificationsGetFilter.map((e) => e.value!).toList();
+}
+
+List<enums.ApiNotificationsGetFilter> apiNotificationsGetFilterListFromJson(
+  List? apiNotificationsGetFilter, [
+  List<enums.ApiNotificationsGetFilter>? defaultValue,
+]) {
+  if (apiNotificationsGetFilter == null) {
+    return defaultValue ?? [];
+  }
+
+  return apiNotificationsGetFilter
+      .map((e) => apiNotificationsGetFilterFromJson(e.toString()))
+      .toList();
+}
+
+List<enums.ApiNotificationsGetFilter>?
+apiNotificationsGetFilterNullableListFromJson(
+  List? apiNotificationsGetFilter, [
+  List<enums.ApiNotificationsGetFilter>? defaultValue,
+]) {
+  if (apiNotificationsGetFilter == null) {
+    return defaultValue;
+  }
+
+  return apiNotificationsGetFilter
+      .map((e) => apiNotificationsGetFilterFromJson(e.toString()))
+      .toList();
+}
+
+String? apiNotificationsGetCategoryNullableToJson(
+  enums.ApiNotificationsGetCategory? apiNotificationsGetCategory,
+) {
+  return apiNotificationsGetCategory?.value;
+}
+
+String? apiNotificationsGetCategoryToJson(
+  enums.ApiNotificationsGetCategory apiNotificationsGetCategory,
+) {
+  return apiNotificationsGetCategory.value;
+}
+
+enums.ApiNotificationsGetCategory apiNotificationsGetCategoryFromJson(
+  Object? apiNotificationsGetCategory, [
+  enums.ApiNotificationsGetCategory? defaultValue,
+]) {
+  return enums.ApiNotificationsGetCategory.values.firstWhereOrNull(
+        (e) => e.value == apiNotificationsGetCategory,
+      ) ??
+      defaultValue ??
+      enums.ApiNotificationsGetCategory.swaggerGeneratedUnknown;
+}
+
+enums.ApiNotificationsGetCategory? apiNotificationsGetCategoryNullableFromJson(
+  Object? apiNotificationsGetCategory, [
+  enums.ApiNotificationsGetCategory? defaultValue,
+]) {
+  if (apiNotificationsGetCategory == null) {
+    return null;
+  }
+  return enums.ApiNotificationsGetCategory.values.firstWhereOrNull(
+        (e) => e.value == apiNotificationsGetCategory,
+      ) ??
+      defaultValue;
+}
+
+String apiNotificationsGetCategoryExplodedListToJson(
+  List<enums.ApiNotificationsGetCategory>? apiNotificationsGetCategory,
+) {
+  return apiNotificationsGetCategory?.map((e) => e.value!).join(',') ?? '';
+}
+
+List<String> apiNotificationsGetCategoryListToJson(
+  List<enums.ApiNotificationsGetCategory>? apiNotificationsGetCategory,
+) {
+  if (apiNotificationsGetCategory == null) {
+    return [];
+  }
+
+  return apiNotificationsGetCategory.map((e) => e.value!).toList();
+}
+
+List<enums.ApiNotificationsGetCategory> apiNotificationsGetCategoryListFromJson(
+  List? apiNotificationsGetCategory, [
+  List<enums.ApiNotificationsGetCategory>? defaultValue,
+]) {
+  if (apiNotificationsGetCategory == null) {
+    return defaultValue ?? [];
+  }
+
+  return apiNotificationsGetCategory
+      .map((e) => apiNotificationsGetCategoryFromJson(e.toString()))
+      .toList();
+}
+
+List<enums.ApiNotificationsGetCategory>?
+apiNotificationsGetCategoryNullableListFromJson(
+  List? apiNotificationsGetCategory, [
+  List<enums.ApiNotificationsGetCategory>? defaultValue,
+]) {
+  if (apiNotificationsGetCategory == null) {
+    return defaultValue;
+  }
+
+  return apiNotificationsGetCategory
+      .map((e) => apiNotificationsGetCategoryFromJson(e.toString()))
       .toList();
 }
 

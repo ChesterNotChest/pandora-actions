@@ -36,6 +36,18 @@ public class TargetAccess {
             }
         }
     }
+    /** Shared read projection for notification delivery/redaction; denial is data, not a thrown error. */
+    public boolean canView(PermissionEvaluator.UserFact actor, TargetType type, long id) {
+        if (actor == null || type == null || id <= 0) return false;
+        if (type == TargetType.TASK) {
+            Task task = load(Task.class, id, false);
+            return task != null && !task.isDisabled()
+                    && tasks.canView(actor.id(), id, task.getCreatorId());
+        }
+        Journal journal = load(Journal.class, id, false);
+        return journal != null && !journal.isDisabled() && users.findFresh(journal.getCreatorId())
+                .map(owner -> journals.can(actor, owner, PermissionOperation.view)).orElse(false);
+    }
     public boolean canEdit(PermissionEvaluator.UserFact actor, TargetType type, long id) {
         // View access is checked by the caller. Denial here is data, not an exception
         // escaping a transactional permission service and marking the read rollback-only.

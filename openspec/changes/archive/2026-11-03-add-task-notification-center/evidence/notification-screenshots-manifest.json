@@ -1,0 +1,532 @@
+[
+  {
+    "member": "review/notification-actions-20261103/dark/actions-01-compact.png",
+    "size": 182490,
+    "sha256": "79cdb7ca3e8782e4498901177c8d2f6a467d1db72390091d474c566f740bcc1e"
+  },
+  {
+    "member": "review/notification-actions-20261103/dark/actions-02-read.png",
+    "size": 182233,
+    "sha256": "349a29fa0ce08654aee6ccbf5dcafcf83ddb27dfca0db35bf23f19cfb86855aa"
+  },
+  {
+    "member": "review/notification-actions-20261103/dark/actions-03-left-swipe.png",
+    "size": 175201,
+    "sha256": "a3becfb383b79a5f6f3c8d415bd9960ef3cda9c25079113087bd576d63272ab4"
+  },
+  {
+    "member": "review/notification-actions-20261103/dark/actions-04-marked-unread.png",
+    "size": 182490,
+    "sha256": "79cdb7ca3e8782e4498901177c8d2f6a467d1db72390091d474c566f740bcc1e"
+  },
+  {
+    "member": "review/notification-actions-20261103/dark/actions-05-deleted.png",
+    "size": 177725,
+    "sha256": "40fdb9ecc420789c173935dd32516c66cc4c3fef5eee2e9c22eec42f711feb4d"
+  },
+  {
+    "member": "review/notification-actions-20261103/light/actions-01-compact.png",
+    "size": 179356,
+    "sha256": "fe1b719460f7141412c5f745fa02b5e78774b8d66d68b541e706d2ee49d570be"
+  },
+  {
+    "member": "review/notification-actions-20261103/light/actions-02-read.png",
+    "size": 179146,
+    "sha256": "b6cb8ebd0fba2a31ac2d1cde2efd0f3228ba9bf2c09a1ddf9a4b1b81c4f64463"
+  },
+  {
+    "member": "review/notification-actions-20261103/light/actions-03-left-swipe.png",
+    "size": 172227,
+    "sha256": "7d4b73b26b96d45b8646f843881843ed99b171595e237e3ff35a4069d40b2b1c"
+  },
+  {
+    "member": "review/notification-actions-20261103/light/actions-04-marked-unread.png",
+    "size": 179356,
+    "sha256": "fe1b719460f7141412c5f745fa02b5e78774b8d66d68b541e706d2ee49d570be"
+  },
+  {
+    "member": "review/notification-actions-20261103/light/actions-05-deleted.png",
+    "size": 174658,
+    "sha256": "0871787bdc6e9ca32cd452d941bf9fa38b777d01c137cddb0fe99124be2ad192"
+  },
+  {
+    "member": "review/notification-center/dark/01-home.png",
+    "size": 99626,
+    "sha256": "9b2a365fea8d8e49d423f787d189593c7128760ff28737c1b36e800256e1312b"
+  },
+  {
+    "member": "review/notification-center/dark/02-original-list.png",
+    "size": 149861,
+    "sha256": "de7cf4dc16b6562abbb7608444b39f4c2d9437a0cf746d9a60da2f585b1bc495"
+  },
+  {
+    "member": "review/notification-center/dark/03-review-request.png",
+    "size": 48616,
+    "sha256": "bcfec6f0fb94e21ed6699def3570b8db9f176210a80c7aec64c723e16c96793a"
+  },
+  {
+    "member": "review/notification-center/dark/04-close-request.png",
+    "size": 48794,
+    "sha256": "0cbc29a81c924d32ba142b46899f54e9dfd4722d2e1883252542b2a1354ef30c"
+  },
+  {
+    "member": "review/notification-center/dark/05-review-approved.png",
+    "size": 63169,
+    "sha256": "4f5374f0a986d4617edd9d92fb9bd15ea706390cfe847595020c885c8b9aba17"
+  },
+  {
+    "member": "review/notification-center/dark/06-review-rejected.png",
+    "size": 65318,
+    "sha256": "811fb2ad91501747f46752453bf3a5169331b9ec6c251688720fa955ceaa45c5"
+  },
+  {
+    "member": "review/notification-center/dark/07-task-closed.png",
+    "size": 63093,
+    "sha256": "3da91b129a03f09d0152d756e7138983c90dd87b3d652a864b80babee86abeeb"
+  },
+  {
+    "member": "review/notification-center/dark/08-close-rejected.png",
+    "size": 66324,
+    "sha256": "cf78d6a5e909bb319d48e1fe0ca768adab070f30c480b0a3941ab267cb4d2d66"
+  },
+  {
+    "member": "review/notification-center/dark/09-task-comment.png",
+    "size": 50111,
+    "sha256": "b070da306182611c0279ad3a64d501d09a1167d35da4899ddc39d505ed024013"
+  },
+  {
+    "member": "review/notification-center/dark/10-journal-comment.png",
+    "size": 52930,
+    "sha256": "abae7118c60fcebc40df193d2a60a576b0670b16da377bd108096497f6db85c2"
+  },
+  {
+    "member": "review/notification-center/dark/11-task-assigned.png",
+    "size": 48210,
+    "sha256": "aa153e1ac644d2c0c8e29fd41f55129406d4a62dfdec95a6a4eed6e6f4c0dc23"
+  },
+  {
+    "member": "review/notification-center/dark/12-content-updated.png",
+    "size": 54167,
+    "sha256": "9ba99ee6b22cc302bfc6a6362698923d122aacd9d793dbb530215d6125260400"
+  },
+  {
+    "member": "review/notification-center/dark/13-processed-request.png",
+    "size": 67303,
+    "sha256": "aff6d395817bc8a515bc97a0b8274f045d878efcf1fcf63b60c34cfb650a8d13"
+  },
+  {
+    "member": "review/notification-center/dark/14-masked-task.png",
+    "size": 43391,
+    "sha256": "a1a84b62b6559ec7066cd9e043077e48fb3577d9f5bd3a00972b29acd4d3072a"
+  },
+  {
+    "member": "review/notification-center/dark/15-masked-journal.png",
+    "size": 43865,
+    "sha256": "c412b91a0602329fcb2f19f87df2a1310f8f59c93acb9b20a00e5aeb1123e819"
+  },
+  {
+    "member": "review/notification-center/dark/16-expired-request.png",
+    "size": 57562,
+    "sha256": "e5bfe9ca43910385dc8728454f3749e0d79fb40476373027b179a3070acf3588"
+  },
+  {
+    "member": "review/notification-center/dark/17-extended-list.png",
+    "size": 158689,
+    "sha256": "4c6cc4de51fb6072e4c1a38ceeafe577ce283bb20e975f4e9847956e06a3c4e1"
+  },
+  {
+    "member": "review/notification-center/dark/18-task-review.png",
+    "size": 90326,
+    "sha256": "4240c8a3960ed28dc6fff57346b11f47872277bbb0e6e0aa81923b63c91ed806"
+  },
+  {
+    "member": "review/notification-center/dark/19-review-actions.png",
+    "size": 94831,
+    "sha256": "0d84e82dba61ff536c6c7ace2e2434453cef74e79ebb82b7777159c88e63cc86"
+  },
+  {
+    "member": "review/notification-center/dark/20-close-actions.png",
+    "size": 94831,
+    "sha256": "0d84e82dba61ff536c6c7ace2e2434453cef74e79ebb82b7777159c88e63cc86"
+  },
+  {
+    "member": "review/notification-center/dark/21-task-comment-target.png",
+    "size": 106024,
+    "sha256": "6e4eefbaecc2b2bd5feecc44d14466fb776d023525fcbd4f857171969c6ea598"
+  },
+  {
+    "member": "review/notification-center/dark/22-journal-comment-target.png",
+    "size": 117315,
+    "sha256": "f5aab4ae4dd79f7213a0080decf8804e15ebc84dd5a755829b343d122765cd67"
+  },
+  {
+    "member": "review/notification-center/dark/23-assigned-task-target.png",
+    "size": 88363,
+    "sha256": "832c7a4f15dc3788e504b5f727b742f43a209241f236eb2bb26f44e7d3041d03"
+  },
+  {
+    "member": "review/notification-center/dark/24-updated-task-target.png",
+    "size": 88167,
+    "sha256": "eb3d7b499076f4c05df4850d6ce7a4c7f118eeacb626d438138f6c812dbcfbf6"
+  },
+  {
+    "member": "review/notification-center/dark/25-empty.png",
+    "size": 11705,
+    "sha256": "6f78cba1a1b286c35dd2951e4507c34375a36f8a27b3e265d9c90fa85ffa0819"
+  },
+  {
+    "member": "review/notification-center/dark/26-list-error.png",
+    "size": 19960,
+    "sha256": "bff5399e9a93988d27ee72c523aa7239068658fb85f1dbaedcdf1258db9be9d6"
+  },
+  {
+    "member": "review/notification-center/dark/27-read-error.png",
+    "size": 63217,
+    "sha256": "a2788716b2ffca6bbc9bfa73ed0fd121209b8d61f6ff1cf8e29c281a7708aae0"
+  },
+  {
+    "member": "review/notification-center/light/01-home.png",
+    "size": 107472,
+    "sha256": "4b6e41441ba276b426bdb1cc3036a5afdd7cbf0ca3e3b7274d7447b6a908c320"
+  },
+  {
+    "member": "review/notification-center/light/02-original-list.png",
+    "size": 154992,
+    "sha256": "6414cca72c2233eade7746c20ec26367f330043108bd0b060623268c0f16d62d"
+  },
+  {
+    "member": "review/notification-center/light/03-review-request.png",
+    "size": 62243,
+    "sha256": "eb510a0e830df95debebb89ba94ff9411819a123e7a98db11b5daa3d4d7ecae3"
+  },
+  {
+    "member": "review/notification-center/light/04-close-request.png",
+    "size": 62623,
+    "sha256": "a8bce5ff8d9700510868bc261700afb88d3a1780e6c6277abfdb8115ab440360"
+  },
+  {
+    "member": "review/notification-center/light/05-review-approved.png",
+    "size": 82116,
+    "sha256": "3a81ad831ae9820bebc9ce7d62301db951ac81f73f26c4fdbc368f822cd1cb1d"
+  },
+  {
+    "member": "review/notification-center/light/06-review-rejected.png",
+    "size": 84634,
+    "sha256": "dfb501c6545465608e5d4e2502647b5b6e21e15c5dbd2338621c9fd699affc75"
+  },
+  {
+    "member": "review/notification-center/light/07-task-closed.png",
+    "size": 81781,
+    "sha256": "d3978a9059651455b385233f2f7ae45a0891982f97978db5b4258a5831ea3606"
+  },
+  {
+    "member": "review/notification-center/light/08-close-rejected.png",
+    "size": 85750,
+    "sha256": "c4aeb21a0b1e9d84bd68ffe83634155fc34bd98513c46b86f58df9d823916357"
+  },
+  {
+    "member": "review/notification-center/light/09-task-comment.png",
+    "size": 64879,
+    "sha256": "4e3d933bb71497cd341768f842f99f0db583dc518d036cadda9203cb6c8d3b6c"
+  },
+  {
+    "member": "review/notification-center/light/10-journal-comment.png",
+    "size": 70052,
+    "sha256": "3b39b197cad1e1527ffc1b2611325965702d5596ab26bd393b9aa74be1c955aa"
+  },
+  {
+    "member": "review/notification-center/light/11-task-assigned.png",
+    "size": 61727,
+    "sha256": "60abd626552e79069b2ccb5677fcad4c883804b2580514a5dece45ab85841a98"
+  },
+  {
+    "member": "review/notification-center/light/12-content-updated.png",
+    "size": 70555,
+    "sha256": "7e6eee1665c51dfac930e0284d5994ebc2828b628e6df64dfc78974e9039268d"
+  },
+  {
+    "member": "review/notification-center/light/13-processed-request.png",
+    "size": 87022,
+    "sha256": "5b38ae7ad212be8c0f212754768049a0fd68a3658a72ae99e3ad3b1b27aedccb"
+  },
+  {
+    "member": "review/notification-center/light/14-masked-task.png",
+    "size": 56648,
+    "sha256": "1b21a65534afdc1e74855095eb6903eb116904ffe40aa1ff06064ce05fc12094"
+  },
+  {
+    "member": "review/notification-center/light/15-masked-journal.png",
+    "size": 57297,
+    "sha256": "57b4180146bf9c56e299fe531a80d5bbc77a606fd1cea5fb6f7e9677cee3f3e0"
+  },
+  {
+    "member": "review/notification-center/light/16-expired-request.png",
+    "size": 74636,
+    "sha256": "c51e095d9ce9c54ae0eccefd570b0d48e52c965f13da50e78cbb81b05528e2de"
+  },
+  {
+    "member": "review/notification-center/light/17-extended-list.png",
+    "size": 165250,
+    "sha256": "a49299c63d9d6d65593941d0bc038a88a39bdf0fbce55163832faeda873a9372"
+  },
+  {
+    "member": "review/notification-center/light/18-task-review.png",
+    "size": 94954,
+    "sha256": "8aa929bdb4b1f9d81abdd955f9d54d64a75940c956c26f1fd0f6db614f3b476f"
+  },
+  {
+    "member": "review/notification-center/light/19-review-actions.png",
+    "size": 100933,
+    "sha256": "098c7735131a6f93163d7dacd6ea2286e3a1d5133a41cbe4b8254a735462aca4"
+  },
+  {
+    "member": "review/notification-center/light/20-close-actions.png",
+    "size": 100933,
+    "sha256": "098c7735131a6f93163d7dacd6ea2286e3a1d5133a41cbe4b8254a735462aca4"
+  },
+  {
+    "member": "review/notification-center/light/21-task-comment-target.png",
+    "size": 111998,
+    "sha256": "eaced01d7ee43a043baf6593c2e889667ecbd74f794c633df5546d8454ed4f44"
+  },
+  {
+    "member": "review/notification-center/light/22-journal-comment-target.png",
+    "size": 123867,
+    "sha256": "bdc8aecdbd834c6b3b77fb80440202bdecc85ed220c4eddedf8cc10265060adf"
+  },
+  {
+    "member": "review/notification-center/light/23-assigned-task-target.png",
+    "size": 92936,
+    "sha256": "71a74baacf8526440e3e3cb8e4b68fbabd12091dd976cccda27aa01439a62f1d"
+  },
+  {
+    "member": "review/notification-center/light/24-updated-task-target.png",
+    "size": 92752,
+    "sha256": "58d341b6e8720fc57145b26ddbe5984769c99c2160986f20ff6de50eaf49d788"
+  },
+  {
+    "member": "review/notification-center/light/25-empty.png",
+    "size": 18089,
+    "sha256": "efc12844540cf978b6577f47f4ce00395147d9d9f95b2564aa509f4e10348802"
+  },
+  {
+    "member": "review/notification-center/light/26-list-error.png",
+    "size": 28930,
+    "sha256": "880fea845e0fe381ae7b1a40e3771b5d742d398eaa3c1cb69e66b2d2d83144f0"
+  },
+  {
+    "member": "review/notification-center/light/27-read-error.png",
+    "size": 80837,
+    "sha256": "acd05d4044340f5c40ce10f71d8db54b6ba5517d5da8ea0f64522d4f2c10e955"
+  },
+  {
+    "member": "review/notification-evening-20261103/dark/evening-01-home.png",
+    "size": 182836,
+    "sha256": "52f71ef3adbb6b5b608fd81560ed5329aebb9dc5a3e4e250126dbb74f036c1fd"
+  },
+  {
+    "member": "review/notification-evening-20261103/dark/evening-02-read.png",
+    "size": 182581,
+    "sha256": "d9ba582adb85398406f4a69c4ac1ce29b519b3d2ef10de5274f440908bda8f79"
+  },
+  {
+    "member": "review/notification-evening-20261103/dark/evening-03-left-swipe.png",
+    "size": 175537,
+    "sha256": "16055ffedc6f68e85cc46bcfa0ff6a7f7a49d55c8fd7272e96879e504088475e"
+  },
+  {
+    "member": "review/notification-evening-20261103/dark/evening-04-set-unread.png",
+    "size": 182836,
+    "sha256": "52f71ef3adbb6b5b608fd81560ed5329aebb9dc5a3e4e250126dbb74f036c1fd"
+  },
+  {
+    "member": "review/notification-evening-20261103/dark/evening-05-deleted.png",
+    "size": 178178,
+    "sha256": "71a87f5c89c21a57b1841567b36a965017ff9114bda7644f6665f680b3e6fbcc"
+  },
+  {
+    "member": "review/notification-evening-20261103/dark/evening-06-unread-filter.png",
+    "size": 151257,
+    "sha256": "fc9368681029b070b1a86f2738a98cbb7294432c071d4e4c11016556c3e79ef0"
+  },
+  {
+    "member": "review/notification-evening-20261103/dark/evening-07-pending-filter.png",
+    "size": 72196,
+    "sha256": "ac5308ebb3cb8eea31e54a3e7e63d04420cf599bab0efd83f4f6afbf2e0a623a"
+  },
+  {
+    "member": "review/notification-evening-20261103/dark/evening-08-type-filter.png",
+    "size": 180292,
+    "sha256": "cde5fe14d0b4d05d01b3bcdd3cafcbe4943480ec9cd6b5f5a15a324b4e6d34d4"
+  },
+  {
+    "member": "review/notification-evening-20261103/dark/evening-09-status-comparison.png",
+    "size": 166427,
+    "sha256": "a0ad4566231219051e95bbda7e3f9ca63055f53a86b2f15b32e7b2977a60e247"
+  },
+  {
+    "member": "review/notification-evening-20261103/dark/evening-10-other-processor.png",
+    "size": 66319,
+    "sha256": "68ee80125501b1b933008443068a35745d48ec87d638e620196ef3ebcf22abdb"
+  },
+  {
+    "member": "review/notification-evening-20261103/dark/evening-11-processed-read.png",
+    "size": 166185,
+    "sha256": "3c7a11c62f0133dbc5b2adf4ff986641dca40a31d5fa787653659c277f0cb931"
+  },
+  {
+    "member": "review/notification-evening-20261103/dark/evening-12-self-processor.png",
+    "size": 66289,
+    "sha256": "babeecdbe5c8cb8bfa6ebd309988a3cc94295c39581c6cd26fc4817ac3e67769"
+  },
+  {
+    "member": "review/notification-evening-20261103/light/evening-01-home.png",
+    "size": 179661,
+    "sha256": "f38c558b0b3a108359e4f55bfcd6ba15d3973a0f2e52b025254417c98b2dffe1"
+  },
+  {
+    "member": "review/notification-evening-20261103/light/evening-02-read.png",
+    "size": 179460,
+    "sha256": "69fc0e412ca1d2ca08364fea1e5530dc050bf76d7ad1d906a33d002d88cd2f1f"
+  },
+  {
+    "member": "review/notification-evening-20261103/light/evening-03-left-swipe.png",
+    "size": 172493,
+    "sha256": "a350d4c1010c53388dbc44c381202f5ca56b5f0962fff4ec0728103e58c02dc8"
+  },
+  {
+    "member": "review/notification-evening-20261103/light/evening-04-set-unread.png",
+    "size": 179661,
+    "sha256": "f38c558b0b3a108359e4f55bfcd6ba15d3973a0f2e52b025254417c98b2dffe1"
+  },
+  {
+    "member": "review/notification-evening-20261103/light/evening-05-deleted.png",
+    "size": 175102,
+    "sha256": "98a53e7a99ab1cb9164c9f4bc703616836fa266c89180d59391fb0c71548aebd"
+  },
+  {
+    "member": "review/notification-evening-20261103/light/evening-06-unread-filter.png",
+    "size": 148363,
+    "sha256": "880c20db5c62e5414d192d34686f82bdedfba1a773d983dd09243ec26ed7d180"
+  },
+  {
+    "member": "review/notification-evening-20261103/light/evening-07-pending-filter.png",
+    "size": 71714,
+    "sha256": "a0cf30abeb8c472cbf23e78ec9ba60bc6ffe7fdf8ab86827720aae89dcbee9c0"
+  },
+  {
+    "member": "review/notification-evening-20261103/light/evening-08-type-filter.png",
+    "size": 177485,
+    "sha256": "428766fec21f0de439167c287b2e80fe7a1c232e683680a0a67ccc0f042050fc"
+  },
+  {
+    "member": "review/notification-evening-20261103/light/evening-09-status-comparison.png",
+    "size": 161870,
+    "sha256": "4a621de70421df7388da406c08c9175d9ab2c11543322d420a974d3a99381d2c"
+  },
+  {
+    "member": "review/notification-evening-20261103/light/evening-10-other-processor.png",
+    "size": 86067,
+    "sha256": "971aa3ced982fadc9e16f4543683dd49cf63886be872e1b68f0a21993909940d"
+  },
+  {
+    "member": "review/notification-evening-20261103/light/evening-11-processed-read.png",
+    "size": 161650,
+    "sha256": "258eddf5bc4ade68ad7a750adc365f743dc11c9b753741f589f31bcf739e2def"
+  },
+  {
+    "member": "review/notification-evening-20261103/light/evening-12-self-processor.png",
+    "size": 86310,
+    "sha256": "d060f6d50fc258022d06e677010ef8d0e159319dd2f7ab50126d9f157b29666d"
+  },
+  {
+    "member": "review/notification-inbox-20261103/dark/01-all.png",
+    "size": 137424,
+    "sha256": "97e28f48db46254ee705b3eb8a1b218b51d26817f221cdac2eab91dbd8a7d70b"
+  },
+  {
+    "member": "review/notification-inbox-20261103/dark/02-unread.png",
+    "size": 138669,
+    "sha256": "f9213f766f784db72f8116ecfbc823e87b6801b8f8300bb3beeeda988b4e69fa"
+  },
+  {
+    "member": "review/notification-inbox-20261103/dark/03-pending.png",
+    "size": 79358,
+    "sha256": "5d2c066ffa001879098f757e231ab6d64090df56d9037bb9aabed660186f8fc2"
+  },
+  {
+    "member": "review/notification-inbox-20261103/dark/04-types.png",
+    "size": 141687,
+    "sha256": "e0e0b80d7e4a7ecb85facc7a182ee363186e3a5307479c14c4505027b4e5dc2a"
+  },
+  {
+    "member": "review/notification-inbox-20261103/dark/05-comments.png",
+    "size": 96976,
+    "sha256": "faae9c94b79a3435a17a2280992cd7b76f32a6b772e9dc744cfddb28949d0157"
+  },
+  {
+    "member": "review/notification-inbox-20261103/dark/06-unread-comments.png",
+    "size": 70097,
+    "sha256": "5f17360e1c48aedc0843c98dc8d39786aa7ebdf699ca786f1659f5de025de472"
+  },
+  {
+    "member": "review/notification-inbox-20261103/dark/07-no-pending-comments.png",
+    "size": 30664,
+    "sha256": "d747bdb744eb864a6681ce7ea6c0bc3dd5247234a729e309526678f48450351d"
+  },
+  {
+    "member": "review/notification-inbox-20261103/dark/08-read-detail.png",
+    "size": 49990,
+    "sha256": "36bb4b0476bf894c50c961b676647cd4a8a95ebdfb8b3e4b13fd38750e3a2957"
+  },
+  {
+    "member": "review/notification-inbox-20261103/dark/09-return-read.png",
+    "size": 137172,
+    "sha256": "31cb4693205957a2044b38da2a463ca7e0fd678d80313ac37e2111cdd90215ac"
+  },
+  {
+    "member": "review/notification-inbox-20261103/light/01-all.png",
+    "size": 136027,
+    "sha256": "cf6a5be3a4245936c0bc4df2009ddc7d87265614c76a0ad5f58b824288229523"
+  },
+  {
+    "member": "review/notification-inbox-20261103/light/02-unread.png",
+    "size": 136979,
+    "sha256": "dc195202067115efa7bea7bb36e17ef423a988f9a4fcca27ea862ed39892d825"
+  },
+  {
+    "member": "review/notification-inbox-20261103/light/03-pending.png",
+    "size": 78719,
+    "sha256": "7785e1cd866f2c941e0cfa47b2ab5882f9dceda877edaf287479a2d4c4849b99"
+  },
+  {
+    "member": "review/notification-inbox-20261103/light/04-types.png",
+    "size": 140271,
+    "sha256": "1f2f93ef14ec776d4c7ec2a44e5a9646cfe035b068716452454af844618afa2c"
+  },
+  {
+    "member": "review/notification-inbox-20261103/light/05-comments.png",
+    "size": 96224,
+    "sha256": "e65c19ab535031aae0e41c2b4c1059bedc17534b202c2d18fa821deea84f29f2"
+  },
+  {
+    "member": "review/notification-inbox-20261103/light/06-unread-comments.png",
+    "size": 69672,
+    "sha256": "861bac80a43a2858fd0379864e328e2805b373a15e6a9c398877ac318f1b745f"
+  },
+  {
+    "member": "review/notification-inbox-20261103/light/07-no-pending-comments.png",
+    "size": 30593,
+    "sha256": "34f51537413310d122fa0ed9964eb793251683d50b5bf06100b9701e707b3e2c"
+  },
+  {
+    "member": "review/notification-inbox-20261103/light/08-read-detail.png",
+    "size": 64946,
+    "sha256": "078f5237d5bd8a2e249d1e7210e160597a28432f31e8ca2e7328b2c101ba2a4a"
+  },
+  {
+    "member": "review/notification-inbox-20261103/light/09-return-read.png",
+    "size": 135802,
+    "sha256": "9f8b5f51bb32432723086a2207526021ebab0a80b7cd14b0223e378211f411f6"
+  }
+]

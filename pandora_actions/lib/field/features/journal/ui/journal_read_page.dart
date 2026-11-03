@@ -38,6 +38,10 @@ class JournalReadPage extends StatefulWidget {
     this.businessTime,
     this.pageTitle,
     this.annotationRepository,
+    this.forceReadOnly = false,
+    this.focusCommentId,
+    this.notificationNotice,
+    this.onBack,
   });
 
   /// 与 `JournalDetailPage({required String id})` 等价的命名构造。
@@ -50,6 +54,10 @@ class JournalReadPage extends StatefulWidget {
     this.businessTime,
     this.pageTitle,
     this.annotationRepository,
+    this.forceReadOnly = false,
+    this.focusCommentId,
+    this.notificationNotice,
+    this.onBack,
   }) : journalId = id;
 
   /// 目标日志标识。
@@ -61,6 +69,10 @@ class JournalReadPage extends StatefulWidget {
 
   /// 评论/标签附属端口；省略时从运行时数据源解析。
   final AnnotationRepository? annotationRepository;
+  final bool forceReadOnly;
+  final int? focusCommentId;
+  final Widget? notificationNotice;
+  final VoidCallback? onBack;
 
   /// 导航出口；null 时使用 go_router 真实路由。
   final JournalNavigator? navigator;
@@ -89,6 +101,7 @@ class _JournalReadPageState extends State<JournalReadPage> {
   ///
   /// 历史日志（包括刚补写成功的日志）与他人的日志只读；评论仍按查看资格。
   bool _canEditEntry(JournalEntry entry) =>
+      !widget.forceReadOnly &&
       entry.isOwn &&
       JournalBusinessDay.isToday(entry.businessDate, _today) &&
       _repository is JournalDateRepository;
@@ -165,7 +178,7 @@ class _JournalReadPageState extends State<JournalReadPage> {
                 widget.pageTitle ??
                 (entry == null ? null : AppDate.day(entry.businessDate)),
             showBack: true,
-            onBack: () => _navigator.back(context),
+            onBack: widget.onBack ?? () => _navigator.back(context),
           ),
           isVisible: _visible,
           onRefresh: () => read.refresh(),
@@ -251,50 +264,63 @@ class _JournalReadPageState extends State<JournalReadPage> {
   }
 
   Widget _buildEntry(BuildContext context, JournalEntry entry) {
+    final children = <Widget>[
+      if (widget.notificationNotice != null) widget.notificationNotice!,
+      if (_canEditEntry(entry))
+        TextButton(
+          key: const Key('journal-read-edit-button'),
+          onPressed: _openingEditor ? null : () => _openEditor(entry),
+          child: const Text('修改日志'),
+        ),
+      JournalReadBodyCard(body: entry.body),
+      if (int.tryParse(entry.id) case final int id) ...<Widget>[
+        TargetTagSection(
+          key: ValueKey('journal-tags-$id'),
+          refreshToken: entry,
+          type: AnnotationTarget.journal,
+          targetId: id,
+          repository: _annotations,
+          allowEditing: _canEditEntry(entry),
+        ),
+        CommentSection(
+          key: ValueKey('journal-comments-$id'),
+          focusCommentId: widget.focusCommentId,
+          refreshToken: entry,
+          type: AnnotationTarget.journal,
+          targetId: id,
+          repository: _annotations,
+        ),
+      ],
+      if (entry.references.isNotEmpty) ...<Widget>[
+        const SizedBox(height: AppSpace.md),
+        const PaperSectionTitle('引用任务'),
+        ...entry.references.map(
+          (JournalTaskRef reference) => JournalReadReferenceRow(
+            reference: reference,
+            onOpenTask: () =>
+                _navigator.openTaskDetail(context, reference.taskId),
+          ),
+        ),
+      ],
+      if (entry.hasReportFailure) ...<Widget>[
+        const SizedBox(height: AppSpace.md),
+        JournalReadReportBanner(entry: entry),
+      ],
+    ];
+    if (widget.focusCommentId != null) {
+      return SingleChildScrollView(
+        key: const Key('journal-read-body'),
+        padding: const EdgeInsets.all(AppSpace.fieldPage),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: children,
+        ),
+      );
+    }
     return ListView(
       key: const Key('journal-read-body'),
       padding: const EdgeInsets.all(AppSpace.fieldPage),
-      children: <Widget>[
-        if (_canEditEntry(entry))
-          TextButton(
-            key: const Key('journal-read-edit-button'),
-            onPressed: _openingEditor ? null : () => _openEditor(entry),
-            child: const Text('修改日志'),
-          ),
-        JournalReadBodyCard(body: entry.body),
-        if (int.tryParse(entry.id) case final int id) ...<Widget>[
-          TargetTagSection(
-            key: ValueKey('journal-tags-$id'),
-            refreshToken: entry,
-            type: AnnotationTarget.journal,
-            targetId: id,
-            repository: _annotations,
-            allowEditing: _canEditEntry(entry),
-          ),
-          CommentSection(
-            key: ValueKey('journal-comments-$id'),
-            refreshToken: entry,
-            type: AnnotationTarget.journal,
-            targetId: id,
-            repository: _annotations,
-          ),
-        ],
-        if (entry.references.isNotEmpty) ...<Widget>[
-          const SizedBox(height: AppSpace.md),
-          const PaperSectionTitle('引用任务'),
-          ...entry.references.map(
-            (JournalTaskRef reference) => JournalReadReferenceRow(
-              reference: reference,
-              onOpenTask: () =>
-                  _navigator.openTaskDetail(context, reference.taskId),
-            ),
-          ),
-        ],
-        if (entry.hasReportFailure) ...<Widget>[
-          const SizedBox(height: AppSpace.md),
-          JournalReadReportBanner(entry: entry),
-        ],
-      ],
+      children: children,
     );
   }
 }

@@ -140,6 +140,25 @@ void main() {
       expect(offenders, isEmpty, reason: '共享目录不得出现端特有代码');
     });
 
+    test('通知领域端口不依赖 API 传输与 JSON 映射', () {
+      final source = File(
+        'lib/field/features/notifications/notification_repository.dart',
+      ).readAsStringSync();
+      for (final dependency in [
+        'core/api/generated/',
+        'field_api.dart',
+        'field_api_mapping.dart',
+        'fromJson',
+        'api.invoke',
+      ]) {
+        expect(
+          source,
+          isNot(contains(dependency)),
+          reason: '通知传输与映射必须放在 api/ 适配器',
+        );
+      }
+    });
+
     test('业务页面不直接消费生成 client', () {
       final offenders = <String>[];
       for (final dir in <String>['lib/field', 'lib/admin']) {

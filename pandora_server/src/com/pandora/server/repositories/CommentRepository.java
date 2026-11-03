@@ -21,6 +21,16 @@ public class CommentRepository {
                 .setParameter("type", type).setParameter("id", id)
                 .setFirstResult(offset).setMaxResults(size).getResultList();
     }
+    /** Only authors of effective comments on this exact target are participants. */
+    public Set<Long> participantIds(TargetType type, long id) {
+        return new LinkedHashSet<>(em.createQuery("select distinct c.creatorId" + FILTER, Long.class)
+                .setParameter("type", type).setParameter("id", id).getResultList());
+    }
+    public boolean contains(TargetType type, long id, long commentId) {
+        return em.createQuery("select count(c)" + FILTER + " and c.id=:comment", Long.class)
+                .setParameter("type", type).setParameter("id", id).setParameter("comment", commentId)
+                .getSingleResult() > 0;
+    }
     public Map<Long, String> authorNames(Collection<Long> ids) {
         if (ids.isEmpty()) return Map.of();
         Map<Long, String> names = new HashMap<>();

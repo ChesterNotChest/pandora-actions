@@ -81,6 +81,7 @@ public class TaskUserService {
     private final UserLifecycleLockPort userLifecycleLock;
     private final TagProjection tags;
     private final AdminAuditRecorder audit;
+    private final TaskNotificationService notifications;
 
     /** 既有直接构造测试兼容；生产装配使用带审计的构造器。 */
     @Deprecated
@@ -94,7 +95,6 @@ public class TaskUserService {
                 userLifecycleLock, tags, AdminAuditRecorder.NOOP);
     }
 
-    @Autowired
     public TaskUserService(TaskUserRepository repository,
                            TaskRepository taskRepository,
                            TaskPermission taskPermission,
@@ -102,6 +102,14 @@ public class TaskUserService {
                            BusinessTime time,
                            UserLifecycleLockPort userLifecycleLock, TagProjection tags,
                            AdminAuditRecorder audit) {
+        this(repository,taskRepository,taskPermission,organizationFacts,time,userLifecycleLock,tags,audit,null);
+    }
+    @Autowired
+    public TaskUserService(TaskUserRepository repository, TaskRepository taskRepository,
+                           TaskPermission taskPermission, OrganizationFacts organizationFacts,
+                           BusinessTime time, UserLifecycleLockPort userLifecycleLock, TagProjection tags,
+                           AdminAuditRecorder audit, TaskNotificationService notifications) {
+        this.notifications=notifications;
         this.repository = repository;
         this.taskRepository = taskRepository;
         this.taskPermission = taskPermission;
@@ -165,6 +173,7 @@ public class TaskUserService {
         requireAssigneeLocksCoverCurrent(current, lockedUserIds);
         List<Long> before = activeIds(current);
         List<Long> after = writeAssignees(taskId, userIds, current);
+        if (notifications != null) notifications.assigned(taskId,actorId,after.stream().filter(id -> !before.contains(id)).toList());
         return new AssigneeReplacement(after, !sameIds(before, after));
     }
 

@@ -469,6 +469,66 @@ Map<String, dynamic> _$ApiResponseLongToJson(ApiResponseLong instance) =>
       'success': instance.success,
     };
 
+ApiResponseNotificationDetail _$ApiResponseNotificationDetailFromJson(
+  Map<String, dynamic> json,
+) => ApiResponseNotificationDetail(
+  data: json['data'] == null
+      ? null
+      : NotificationDetail.fromJson(json['data'] as Map<String, dynamic>),
+  error: json['error'] == null
+      ? null
+      : ApiError.fromJson(json['error'] as Map<String, dynamic>),
+  success: json['success'] as bool?,
+);
+
+Map<String, dynamic> _$ApiResponseNotificationDetailToJson(
+  ApiResponseNotificationDetail instance,
+) => <String, dynamic>{
+  'data': instance.data?.toJson(),
+  'error': instance.error?.toJson(),
+  'success': instance.success,
+};
+
+ApiResponseNotificationRead _$ApiResponseNotificationReadFromJson(
+  Map<String, dynamic> json,
+) => ApiResponseNotificationRead(
+  data: json['data'] == null
+      ? null
+      : NotificationRead.fromJson(json['data'] as Map<String, dynamic>),
+  error: json['error'] == null
+      ? null
+      : ApiError.fromJson(json['error'] as Map<String, dynamic>),
+  success: json['success'] as bool?,
+);
+
+Map<String, dynamic> _$ApiResponseNotificationReadToJson(
+  ApiResponseNotificationRead instance,
+) => <String, dynamic>{
+  'data': instance.data?.toJson(),
+  'error': instance.error?.toJson(),
+  'success': instance.success,
+};
+
+ApiResponseNotificationUnread _$ApiResponseNotificationUnreadFromJson(
+  Map<String, dynamic> json,
+) => ApiResponseNotificationUnread(
+  data: json['data'] == null
+      ? null
+      : NotificationUnread.fromJson(json['data'] as Map<String, dynamic>),
+  error: json['error'] == null
+      ? null
+      : ApiError.fromJson(json['error'] as Map<String, dynamic>),
+  success: json['success'] as bool?,
+);
+
+Map<String, dynamic> _$ApiResponseNotificationUnreadToJson(
+  ApiResponseNotificationUnread instance,
+) => <String, dynamic>{
+  'data': instance.data?.toJson(),
+  'error': instance.error?.toJson(),
+  'success': instance.success,
+};
+
 ApiResponsePageResultAuditLogItem _$ApiResponsePageResultAuditLogItemFromJson(
   Map<String, dynamic> json,
 ) => ApiResponsePageResultAuditLogItem(
@@ -587,6 +647,28 @@ ApiResponsePageResultJournalView _$ApiResponsePageResultJournalViewFromJson(
 
 Map<String, dynamic> _$ApiResponsePageResultJournalViewToJson(
   ApiResponsePageResultJournalView instance,
+) => <String, dynamic>{
+  'data': instance.data?.toJson(),
+  'error': instance.error?.toJson(),
+  'success': instance.success,
+};
+
+ApiResponsePageResultNotificationSummary
+_$ApiResponsePageResultNotificationSummaryFromJson(Map<String, dynamic> json) =>
+    ApiResponsePageResultNotificationSummary(
+      data: json['data'] == null
+          ? null
+          : PageResultNotificationSummary.fromJson(
+              json['data'] as Map<String, dynamic>,
+            ),
+      error: json['error'] == null
+          ? null
+          : ApiError.fromJson(json['error'] as Map<String, dynamic>),
+      success: json['success'] as bool?,
+    );
+
+Map<String, dynamic> _$ApiResponsePageResultNotificationSummaryToJson(
+  ApiResponsePageResultNotificationSummary instance,
 ) => <String, dynamic>{
   'data': instance.data?.toJson(),
   'error': instance.error?.toJson(),
@@ -1489,6 +1571,118 @@ Map<String, dynamic> _$LoginResultToJson(LoginResult instance) =>
       'user': instance.user?.toJson(),
     };
 
+NotificationDetail _$NotificationDetailFromJson(Map<String, dynamic> json) =>
+    NotificationDetail(
+      canProcess: json['canProcess'] as bool?,
+      canVisitTarget: json['canVisitTarget'] as bool?,
+      commentId: (json['commentId'] as num?)?.toInt(),
+      eventType: notificationDetailEventTypeNullableFromJson(json['eventType']),
+      id: (json['id'] as num?)?.toInt(),
+      occurredAt: json['occurredAt'] == null
+          ? null
+          : DateTime.parse(json['occurredAt'] as String),
+      processedAt: json['processedAt'] == null
+          ? null
+          : DateTime.parse(json['processedAt'] as String),
+      processedBy: (json['processedBy'] as num?)?.toInt(),
+      processorName: json['processorName'] as String?,
+      readAt: json['readAt'] == null
+          ? null
+          : DateTime.parse(json['readAt'] as String),
+      requestNotificationId: (json['requestNotificationId'] as num?)?.toInt(),
+      resolutionReason: json['resolutionReason'] as String?,
+      resolutionState: notificationDetailResolutionStateNullableFromJson(
+        json['resolutionState'],
+      ),
+      summary: json['summary'] as String?,
+      targetAvailability: json['targetAvailability'] as String?,
+      targetId: (json['targetId'] as num?)?.toInt(),
+      targetName: json['targetName'] as String?,
+      targetType: json['targetType'] as String?,
+      title: json['title'] as String?,
+    );
+
+Map<String, dynamic> _$NotificationDetailToJson(
+  NotificationDetail instance,
+) => <String, dynamic>{
+  'canProcess': instance.canProcess,
+  'canVisitTarget': instance.canVisitTarget,
+  'commentId': instance.commentId,
+  'eventType': notificationDetailEventTypeNullableToJson(instance.eventType),
+  'id': instance.id,
+  'occurredAt': instance.occurredAt?.toIso8601String(),
+  'processedAt': instance.processedAt?.toIso8601String(),
+  'processedBy': instance.processedBy,
+  'processorName': instance.processorName,
+  'readAt': instance.readAt?.toIso8601String(),
+  'requestNotificationId': instance.requestNotificationId,
+  'resolutionReason': instance.resolutionReason,
+  'resolutionState': notificationDetailResolutionStateNullableToJson(
+    instance.resolutionState,
+  ),
+  'summary': instance.summary,
+  'targetAvailability': instance.targetAvailability,
+  'targetId': instance.targetId,
+  'targetName': instance.targetName,
+  'targetType': instance.targetType,
+  'title': instance.title,
+};
+
+NotificationRead _$NotificationReadFromJson(Map<String, dynamic> json) =>
+    NotificationRead(
+      readAt: json['readAt'] == null
+          ? null
+          : DateTime.parse(json['readAt'] as String),
+      unreadCount: (json['unreadCount'] as num?)?.toInt(),
+    );
+
+Map<String, dynamic> _$NotificationReadToJson(NotificationRead instance) =>
+    <String, dynamic>{
+      'readAt': instance.readAt?.toIso8601String(),
+      'unreadCount': instance.unreadCount,
+    };
+
+NotificationSummary _$NotificationSummaryFromJson(Map<String, dynamic> json) =>
+    NotificationSummary(
+      eventType: notificationSummaryEventTypeNullableFromJson(
+        json['eventType'],
+      ),
+      id: (json['id'] as num?)?.toInt(),
+      occurredAt: json['occurredAt'] == null
+          ? null
+          : DateTime.parse(json['occurredAt'] as String),
+      readAt: json['readAt'] == null
+          ? null
+          : DateTime.parse(json['readAt'] as String),
+      resolutionState: notificationSummaryResolutionStateNullableFromJson(
+        json['resolutionState'],
+      ),
+      summary: json['summary'] as String?,
+      targetAvailability: json['targetAvailability'] as String?,
+      title: json['title'] as String?,
+    );
+
+Map<String, dynamic> _$NotificationSummaryToJson(
+  NotificationSummary instance,
+) => <String, dynamic>{
+  'eventType': notificationSummaryEventTypeNullableToJson(instance.eventType),
+  'id': instance.id,
+  'occurredAt': instance.occurredAt?.toIso8601String(),
+  'readAt': instance.readAt?.toIso8601String(),
+  'resolutionState': notificationSummaryResolutionStateNullableToJson(
+    instance.resolutionState,
+  ),
+  'summary': instance.summary,
+  'targetAvailability': instance.targetAvailability,
+  'title': instance.title,
+};
+
+NotificationUnread _$NotificationUnreadFromJson(Map<String, dynamic> json) =>
+    NotificationUnread(unreadCount: (json['unreadCount'] as num?)?.toInt());
+
+Map<String, dynamic> _$NotificationUnreadToJson(NotificationUnread instance) =>
+    <String, dynamic>{'unreadCount': instance.unreadCount};
+
 PageResultAuditLogItem _$PageResultAuditLogItemFromJson(
   Map<String, dynamic> json,
 ) => PageResultAuditLogItem(
@@ -1623,6 +1817,30 @@ PageResultJournalView _$PageResultJournalViewFromJson(
 
 Map<String, dynamic> _$PageResultJournalViewToJson(
   PageResultJournalView instance,
+) => <String, dynamic>{
+  'items': instance.items?.map((e) => e.toJson()).toList(),
+  'last': instance.last,
+  'page': instance.page,
+  'size': instance.size,
+  'total': instance.total,
+};
+
+PageResultNotificationSummary _$PageResultNotificationSummaryFromJson(
+  Map<String, dynamic> json,
+) => PageResultNotificationSummary(
+  items:
+      (json['items'] as List<dynamic>?)
+          ?.map((e) => NotificationSummary.fromJson(e as Map<String, dynamic>))
+          .toList() ??
+      [],
+  last: json['last'] as bool?,
+  page: (json['page'] as num?)?.toInt(),
+  size: (json['size'] as num?)?.toInt(),
+  total: (json['total'] as num?)?.toInt(),
+);
+
+Map<String, dynamic> _$PageResultNotificationSummaryToJson(
+  PageResultNotificationSummary instance,
 ) => <String, dynamic>{
   'items': instance.items?.map((e) => e.toJson()).toList(),
   'last': instance.last,
@@ -2070,11 +2288,13 @@ Map<String, dynamic> _$TaskEditRequestToJson(TaskEditRequest instance) =>
 TaskReviewRequest _$TaskReviewRequestFromJson(Map<String, dynamic> json) =>
     TaskReviewRequest(
       decision: taskReviewRequestDecisionFromJson(json['decision']),
+      requestNotificationId: (json['requestNotificationId'] as num?)?.toInt(),
     );
 
 Map<String, dynamic> _$TaskReviewRequestToJson(TaskReviewRequest instance) =>
     <String, dynamic>{
       'decision': taskReviewRequestDecisionToJson(instance.decision),
+      'requestNotificationId': instance.requestNotificationId,
     };
 
 TaskSubmissionResponse _$TaskSubmissionResponseFromJson(

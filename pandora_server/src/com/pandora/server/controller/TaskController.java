@@ -165,7 +165,7 @@ public class TaskController {
             @RequestHeader(name = AUTHORIZATION_HEADER, required = false) String token,
             @PathVariable long taskId,
             @Valid @RequestBody TaskReviewRequest request) {
-        return ApiResponse.ok(taskService.review(actorId(token), taskId, request.decision()));
+        return ApiResponse.ok(taskService.review(actorId(token), taskId, request.decision(), request.requestNotificationId()));
     }
 
     @PostMapping("/{taskId}/resubmit")

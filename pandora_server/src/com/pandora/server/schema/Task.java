@@ -54,6 +54,13 @@ public class Task {
     @Column(name = "end_time", nullable = false, columnDefinition = "DATETIME(3)")
     private Instant endTime;
 
+    @Column(nullable=false) private long notificationRevision;
+    private Long activeRequestNotificationId;
+    public long getNotificationRevision() { return notificationRevision; }
+    public long nextNotificationRevision() { return ++notificationRevision; }
+    public Long getActiveRequestNotificationId() { return activeRequestNotificationId; }
+    public void setActiveRequestNotificationId(Long id) { activeRequestNotificationId=id; }
+
     /**
      * 对外截止时刻的排序键（{@code V36__task_effective_end_time.sql}）。
      *

@@ -4,9 +4,14 @@
 |---|---:|
 | 全天任务（feat-work-all-day） | 5 |
 | 删除与翻月（feat-u-shall-not-DELETE） | 4 |
+| 实现决策（feat-better-for-eyes-6） | 1 |
+| 关闭审核（task-close-review） | 3 |
+| App 截图归档（feat-app-fronted） | 1 |
+| 头像入口（feat-better-for-eyes-7） | 1 |
+| 旧测试映射（fix-upload） | 1 |
+| 通知归档（feat-announcement-system-backend） | 1 |
 | 任务列表字段与筛选（feat-task-list-apperence） | 10 |
-| 实现决策（评论、关闭、App、头像、映射核对） | 7 |
-| 合计 | 26 |
+| 合计 | 27 |
 
 ## Q-feat-work-all-day-1
 
@@ -136,6 +141,14 @@ App SVG-2 截图审核相关问题的处理结果在哪里？
 
 引用：`backend--journal`、`backend--role-permission`、`backend--task`、`frontend--field-journal`、`frontend--field-task-detail` 的本轮迁移条目。
 
+## Q-feat-announcement-system-backend-1
+
+通知归档后哪些验收与测试映射仍需核对？
+
+用户确认保留缺口并归档，不将未核对项写成已通过。归档 tasks.md 保留 14 项未勾选任务；六项主规格的 test-plan.md 均按 Requirement / Scenario 对齐，新增的 127 项映射仅定位到套件入口、尚待核对具名测试与断言，其中包含历史主规格的映射欠账，不等于新增功能存在 127 个缺陷。既有未确认映射也继续保留。映射勾选不表示本轮运行通过。
+
+引用：[通知归档任务](openspec/changes/archive/2026-11-03-add-task-notification-center/tasks.md)、[归档整理报告](openspec/changes/archive/2026-11-03-add-task-notification-center/evidence/archive-cleanup-20261103.md)。
+
 ## Q-feat-task-list-apperence-1
 
 「完全复刻飞书的字段数量」按几列算？截图有任务名称、截止日期、紧急程度、完成情况、进度备注、负责人六个数据列，另有勾选、序号与「自有产品」分组带。
@@ -215,4 +228,3 @@ App SVG-2 截图审核相关问题的处理结果在哪里？
 按详情读取后的最终状态复核所选状态；最终状态不属于已选状态时不再展示该条，空态与分页按复核后结果判断。这样只筛选「待审核」时不会把已经变成「进行中」的任务继续留在列表里，代价是该条会在本轮读取中消失，刷新后由服务端以最新状态返回。
 
 引用：`openspec/changes/archive/2026-11-03-fix-task-list-scope-and-status-recheck/`；`openspec/specs/frontend--field-task-overview/spec.md`。
-

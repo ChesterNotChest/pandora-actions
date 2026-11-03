@@ -26,7 +26,10 @@ import '../task_detail_repository.dart';
 /// 只消费服务端 `reviewEligible` 投影；不扫描组织或人员目录，最终仍由服务端
 /// `review` 权限判定。
 class TaskDetailApiRepository
-    implements TaskDetailRepository, TaskAssigneeDirectory {
+    implements
+        TaskDetailRepository,
+        TaskAssigneeDirectory,
+        TaskRequestReviewRepository {
   TaskDetailApiRepository(this.api, {BusinessTime? time})
     : time = time ?? BusinessTime.fromEnvironment();
 
@@ -314,15 +317,19 @@ class TaskDetailApiRepository
 
   Future<TaskDetailView> _review(
     String taskId,
-    gen.TaskReviewRequestDecision decision,
-  ) async {
+    gen.TaskReviewRequestDecision decision, {
+    int? requestNotificationId,
+  }) async {
     try {
       final int id = _requireTaskId(taskId);
       final Object? raw = await api.invoke(
         (client, authorization) => client.apiTasksTaskIdReviewPost(
           authorization: authorization,
           taskId: id,
-          body: gen.TaskReviewRequest(decision: decision),
+          body: gen.TaskReviewRequest(
+            decision: decision,
+            requestNotificationId: requestNotificationId,
+          ),
         ),
       );
       return await _view(
@@ -336,6 +343,19 @@ class TaskDetailApiRepository
       throw _failure(error);
     }
   }
+
+  @override
+  Future<TaskDetailView> reviewRequest(
+    String taskId,
+    int requestNotificationId,
+    bool accept,
+  ) => _review(
+    taskId,
+    accept
+        ? gen.TaskReviewRequestDecision.accept
+        : gen.TaskReviewRequestDecision.reject,
+    requestNotificationId: requestNotificationId,
+  );
 
   @override
   Future<List<TaskPerson>> searchAssignable(String query) async {

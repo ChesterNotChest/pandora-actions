@@ -30,12 +30,14 @@ class FieldPageActions {
     required this.goToBranch,
     this.openTaskCreate,
     this.openTaskReviews,
+    this.openNotifications,
     this.openJournalPersonalTopTasks,
   });
 
   /// 打开待审核任务入口。由外壳在具备该入口时注入；未注入时首页铃铛禁用。
   /// 本分支不绑定审核队列路由或后端接口。
   final Future<void> Function()? openTaskReviews;
+  final Future<void> Function()? openNotifications;
 
   /// 打开任务完整详情（`/task/:id`）。
   final void Function(String taskId) openTaskDetail;

@@ -1,4 +1,6 @@
+import 'package:flutter/widgets.dart';
 import 'package:pandora_actions/core/ui/paper_ui.dart';
+import 'package:pandora_actions/field/features/calendar/calendar_week_view.dart';
 import 'package:pandora_actions/field/features/task_overview/task_overview_page.dart';
 import 'package:chopper/chopper.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -104,6 +106,11 @@ void main() {
     await tester.tap(find.text('视图'));
     await tester.pumpAndSettle();
     final calendarState = tester.state(find.byType(FieldCalendarPage));
+    await tester.tap(find.byKey(const ValueKey('calendar-mode-week')));
+    await tester.pumpAndSettle();
+    final before = tester.widget<CalendarWeekView>(
+      find.byType(CalendarWeekView),
+    );
     await tester.tap(find.byTooltip('授权任务总表'));
     await tester.pumpAndSettle();
     final overview = tester.widget<TaskOverviewPage>(
@@ -121,5 +128,10 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(tester.state(find.byType(FieldCalendarPage)), same(calendarState));
+    final after = tester.widget<CalendarWeekView>(
+      find.byType(CalendarWeekView),
+    );
+    expect(after.weekStart, before.weekStart);
+    expect(after.selectedDay, before.selectedDay);
   });
 }

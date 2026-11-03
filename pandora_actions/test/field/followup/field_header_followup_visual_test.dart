@@ -9,6 +9,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:pandora_actions/core/theme/app_theme.dart';
 import 'package:pandora_actions/core/ui/paper_ui.dart';
 import 'package:pandora_actions/field/features/home/home_grid.dart';
+import 'package:pandora_actions/field/features/notifications/notification_bell.dart';
 import 'package:pandora_actions/field/features/journal/domain/journal_draft_store.dart';
 import 'package:pandora_actions/field/features/journal/domain/journal_task_ref.dart';
 import 'package:pandora_actions/field/features/journal/ui/journal_layout.dart';
@@ -49,9 +50,7 @@ void main() {
           '${viewport.width.toInt()}x${viewport.height.toInt()}-scale-1.3-'
           '${brightnessToken(brightness)}';
 
-      testWidgets('首页 $token：24 留白 + 24 可视/48 命中且视觉不盖四区', (
-        WidgetTester tester,
-      ) async {
+      testWidgets('首页 $token：安全区与通知铃铛不盖四区', (WidgetTester tester) async {
         int created = 0;
         final HomeTestRepository repository = readyHomeRepository();
         await pumpHomeAudit(
@@ -74,7 +73,11 @@ void main() {
           find.byKey(FieldHomePage.topActionKey),
         );
         expect(topAction.top, closeTo(24, 0.5), reason: 'SafeArea 顶部安全区保留');
-        expect(topAction.height, 24, reason: '顶部留白为原 48 的一半');
+        expect(topAction.height, 60, reason: '通知操作区容纳铃铛触控区域');
+        final bell = tester.getRect(find.byType(NotificationBell));
+        expect(bell.width, greaterThanOrEqualTo(48));
+        expect(bell.height, greaterThanOrEqualTo(48));
+        expect(bell.bottom, lessThanOrEqualTo(topAction.bottom));
 
         // 首页新建入口已撤下：留白仍在，四区紧跟留白，且不再出现加号。
         expect(find.byTooltip('新建任务'), findsNothing);

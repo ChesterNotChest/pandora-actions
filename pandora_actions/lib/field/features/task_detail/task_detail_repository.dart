@@ -117,3 +117,15 @@ class UnavailableTaskAssigneeDirectory implements TaskAssigneeDirectory {
   Future<List<TaskPerson>> searchAssignable(String query) =>
       Future<List<TaskPerson>>.error(TaskDetailFailure.unavailable);
 }
+
+/// A task review bound to the original notification request, never a newer round.
+abstract interface class TaskRequestReviewRepository {
+  Future<TaskDetailView> reviewRequest(
+    String taskId,
+    int requestNotificationId,
+    bool accept,
+  );
+}
+
+abstract interface class NotificationBoundTaskRepository
+    implements TaskDetailRepository {}

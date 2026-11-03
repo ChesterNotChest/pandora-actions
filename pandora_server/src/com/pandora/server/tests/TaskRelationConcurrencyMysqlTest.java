@@ -401,7 +401,7 @@ class TaskRelationConcurrencyMysqlTest {
         identities.role(admin, Role.ADMIN);
         identities.role(employee, Role.EMPLOYEE);
         identities.role(teamLead, Role.TEAM_LEAD);
-        identities.subordinate(teamLead, employee);
+        identities.manage(new UserFact(teamLead,Role.TEAM_LEAD),new UserFact(employee,Role.EMPLOYEE));
     }
 
     private long createTask(long creator, List<Long> assignees) {

@@ -64,7 +64,7 @@ class TaskContractMysqlTest {
         var employee = users.create(Role.EMPLOYEE);
         var head = users.create(Role.DEPARTMENT_HEAD);
         var admin = users.create(Role.ADMIN);
-        users.subordinate(head.id(), employee.id());
+        users.manage(head,employee);
         long id = create(employee.id(), "close-race-" + UUID.randomUUID());
         tasks.review(head.id(), id, com.pandora.server.requests.TaskReviewRequest.ReviewDecision.ACCEPT);
         tasks.terminate(employee.id(), id);

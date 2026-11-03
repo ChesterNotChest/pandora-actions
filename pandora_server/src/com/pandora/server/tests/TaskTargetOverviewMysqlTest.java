@@ -107,7 +107,7 @@ class TaskTargetOverviewMysqlTest {
         var employee = user(Role.EMPLOYEE);
         var other = user(Role.EMPLOYEE);
         var head = user(Role.DEPARTMENT_HEAD);
-        users.subordinate(head.id(), employee.id());
+        users.manage(head,employee);
 
         long closed = create(employee.id(), "已关闭-" + employee.id(), List.of(employee.id()));
         tasks.review(head.id(), closed, TaskReviewRequest.ReviewDecision.ACCEPT);
@@ -133,7 +133,7 @@ class TaskTargetOverviewMysqlTest {
     @Test void countsTargetEffectiveAssociationsWithinViewerScopeAndMonth() {
         var employee = user(Role.EMPLOYEE);
         var head = user(Role.DEPARTMENT_HEAD);
-        users.subordinate(head.id(), employee.id());
+        users.manage(head,employee);
         long task = create(employee.id(), "概览月任务-" + employee.id(), List.of(employee.id()));
         tasks.review(head.id(), task, TaskReviewRequest.ReviewDecision.ACCEPT);
 
@@ -147,7 +147,7 @@ class TaskTargetOverviewMysqlTest {
     @Test void zeroDenominatorForTargetWithoutExecutableTasks() {
         var employee = user(Role.EMPLOYEE);
         var head = user(Role.DEPARTMENT_HEAD);
-        users.subordinate(head.id(), employee.id());
+        users.manage(head,employee);
 
         PersonCalendarOverview result = overview.overview(head.id(), employee.id(), "2026-10");
         assertEquals(0, result.completed());
@@ -158,6 +158,7 @@ class TaskTargetOverviewMysqlTest {
     @Test void missingOrDisabledTargetIsNotFound() {
         var employee = user(Role.EMPLOYEE);
         var head = user(Role.DEPARTMENT_HEAD);
+        users.manage(head,employee);
         assertEquals(ErrorCode.NOT_FOUND,
                 assertThrows(ApiException.class,
                         () -> overview.overview(head.id(), Long.MAX_VALUE, "2026-10")).getCode());

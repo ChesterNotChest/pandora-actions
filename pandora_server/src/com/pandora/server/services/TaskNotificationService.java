@@ -1,0 +1,256 @@
+package com.pandora.server.services;
+
+import com.pandora.server.ports.UserFactsPort;
+import com.pandora.server.repositories.*;
+import com.pandora.server.requests.*;
+import com.pandora.server.requests.NotificationDtos.*;
+import com.pandora.server.requests.TaskReviewRequest.ReviewDecision;
+import com.pandora.server.schema.*;
+import org.springframework.stereotype.Service;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.transaction.annotation.*;
+import org.springframework.data.domain.PageRequest;
+import java.time.Instant;
+import java.util.*;
+
+/** Persistent in-app events. Task writers call this inside their existing task transaction/lock. */
+@Service
+public class TaskNotificationService {
+    private final NotificationRepository events;
+    private final NotificationUserRepository inbox;
+    private final TaskRepository tasks;
+    private final TaskUserRepository associations;
+    private final UserRepository users;
+    private final UserFactsPort facts;
+    private final TaskPermission permissions;
+    private final BusinessTime clock;
+    private final JournalRepository journals;
+    private final TargetAccess targetAccess;
+    private final CommentRepository comments;
+    @Autowired
+    public TaskNotificationService(NotificationRepository events,NotificationUserRepository inbox,
+            TaskRepository tasks,TaskUserRepository associations,UserRepository users,
+            UserFactsPort facts,TaskPermission permissions,BusinessTime clock,
+            JournalRepository journals,TargetAccess targetAccess,CommentRepository comments) {
+        this.journals=journals;this.targetAccess=targetAccess;this.comments=comments;
+        this.events=events;this.inbox=inbox;this.tasks=tasks;this.associations=associations;
+        this.users=users;this.facts=facts;this.permissions=permissions;this.clock=clock;
+    }
+    private String name(long id) {
+        return users.findById(id).map(u -> u.getRealName()==null?u.getUsername():u.getRealName()).orElse("用户");
+    }
+    @Transactional(propagation=Propagation.MANDATORY)
+    public Notification publishTaskEvent(Task task,NotificationEventType type,long actor,Long request) {
+        if(type==NotificationEventType.TASK_COMMENT_CREATED || type==NotificationEventType.JOURNAL_COMMENT_CREATED
+                || type==NotificationEventType.TASK_ASSIGNED || type==NotificationEventType.TASK_CONTENT_UPDATED)
+            throw new IllegalArgumentException("Viewing-only events require their dedicated business publication context");
+        var existing=events.findByTargetTypeAndTargetIdAndTaskRevisionAndEventType("TASK",task.getId(),task.getNotificationRevision(),type);
+        if(existing.isPresent()) return existing.get();
+        Instant at=clock.now();
+        Notification event=events.save(new Notification(type,task,actor,name(actor),at,request));
+        Set<Long> recipients=new LinkedHashSet<>();
+        if(type.request()) {
+            for(long candidate:facts.idsWithRoles(EnumSet.allOf(Role.class))) {
+                if(facts.findFresh(candidate).isPresent() && permissions.canReview(candidate,task.getCreatorId())
+                        && permissions.canView(candidate,task.getId(),task.getCreatorId())) recipients.add(candidate);
+            }
+        } else {
+            recipients.addAll(related(task));
+            recipients.removeIf(id -> !canView(id,TargetType.TASK,task.getId()));
+        }
+        inbox.saveAll(recipients.stream().map(id -> new NotificationUser(event.getId(),id,at)).toList());
+        return event;
+    }
+    private boolean canView(long user, TargetType type, long target) {
+        return facts.findFresh(user).map(actor -> targetAccess.canView(actor,type,target)).orElse(false);
+    }
+
+    private Set<Long> related(Task task) {
+        Set<Long> ids=new LinkedHashSet<>(); ids.add(task.getCreatorId());
+        associations.findByTaskIdAndDisabledFalseOrderByIdAsc(task.getId()).forEach(r -> ids.add(r.getUserId()));
+        return ids;
+    }
+    private Notification informational(NotificationEventType type,TargetType targetType,long targetId,
+            String targetName,long revision,long actor,Instant at,Long commentId,String summary,Set<Long> candidates) {
+        var existing=events.findByTargetTypeAndTargetIdAndTaskRevisionAndEventType(targetType.name(),targetId,revision,type);
+        if(existing.isPresent()) return existing.get();
+        Notification event=events.save(new Notification(type,targetType.name(),targetId,targetName,revision,
+                actor,name(actor),at,commentId,summary));
+        candidates.removeIf(id -> id==actor || !canView(id,targetType,targetId));
+        inbox.saveAll(candidates.stream().map(id -> new NotificationUser(event.getId(),id,at)).toList());
+        return event;
+    }
+    /** Caller holds the existing target lock; commenting never changes task request metadata. */
+    @Transactional(propagation=Propagation.MANDATORY)
+    public void commentCreated(Comment comment) {
+        TargetType type=comment.getTargetType(); long id=comment.getTargetId();
+        NotificationEventType event=type==TargetType.TASK?NotificationEventType.TASK_COMMENT_CREATED:NotificationEventType.JOURNAL_COMMENT_CREATED;
+        if(events.findByTargetTypeAndTargetIdAndTaskRevisionAndEventType(type.name(),id,comment.getId(),event).isPresent()) return;
+        Set<Long> candidates=comments.participantIds(type,id);
+        String targetName;
+        if(type==TargetType.TASK) {
+            Task task=tasks.findByIdAndDisabledFalse(id).orElseThrow(ApiException::taskNotFound);
+            candidates.addAll(related(task)); targetName=task.getName();
+        } else {
+            Journal journal=journals.find(id).orElseThrow(BusinessException::notFound);
+            candidates.add(journal.getCreatorId()); targetName=name(journal.getCreatorId())+" "+journal.getDate()+" 日志";
+        }
+        String body=comment.getComment();
+        int length=body.codePointCount(0,body.length());
+        String snippet=body.substring(0,body.offsetByCodePoints(0,Math.min(length,160)))+(length>160?"…":"");
+        informational(event,type,id,targetName,comment.getId(),comment.getCreatorId(),comment.getCreatedAt(),comment.getId(),
+                name(comment.getCreatorId())+"："+snippet,candidates);
+    }
+    @Transactional(propagation=Propagation.MANDATORY)
+    public void assigned(long taskId,long actor,Collection<Long> added) {
+        if(added==null || added.isEmpty()) return;
+        Task task=tasks.findByIdAndDisabledFalse(taskId).orElseThrow(ApiException::taskNotFound);
+        task.nextNotificationRevision();tasks.save(task);
+        informational(NotificationEventType.TASK_ASSIGNED,TargetType.TASK,taskId,task.getName(),task.getNotificationRevision(),
+                actor,clock.now(),null,name(actor)+"将你加入了任务「"+task.getName()+"」",new LinkedHashSet<>(added));
+    }
+    /** Exempt transitions publish the same result as a human approval, without a request. */
+    @Transactional(propagation=Propagation.MANDATORY)
+    public Notification approveImmediately(long taskId,long actor) {
+        Task task=tasks.findByIdAndDisabledFalse(taskId).orElseThrow(ApiException::taskNotFound);
+        Long active=task.getActiveRequestNotificationId();
+        if(active!=null) events.findById(active).ifPresent(n -> n.resolve(
+                NotificationResolution.SUPERSEDED,null,null,clock.now(),"已由即时审核通过替代"));
+        task.nextNotificationRevision();tasks.save(task);
+        Notification result=publishTaskEvent(task,NotificationEventType.TASK_REVIEW_APPROVED,actor,null);
+        result.markAutomaticApproval();
+        return result;
+    }
+    @Transactional(propagation=Propagation.MANDATORY)
+    public void request(long taskId,long actor,boolean closing) {
+        Task task=tasks.findByIdAndDisabledFalse(taskId).orElseThrow(ApiException::taskNotFound);
+        if(task.getActiveRequestNotificationId()!=null) events.findById(task.getActiveRequestNotificationId()).ifPresent(n ->
+                n.resolve(NotificationResolution.SUPERSEDED,null,null,clock.now(),"已由新的申请替代"));
+        task.nextNotificationRevision();
+        Notification event=publishTaskEvent(task,closing?NotificationEventType.TASK_CLOSE_REQUESTED:NotificationEventType.TASK_REVIEW_REQUESTED,actor,null);
+        task.setActiveRequestNotificationId(event.getId());
+        tasks.save(task);
+    }
+    public void requireCurrentRequest(Task task,Long requestId) {
+        if(requestId==null) return;
+        if(!requestId.equals(task.getActiveRequestNotificationId())) throw ApiException.stateConflict("该通知对应的申请已失效，请刷新查看");
+        Notification event=events.findById(requestId).orElseThrow(() -> ApiException.stateConflict("申请已失效"));
+        boolean closing=task.getStatus()==TaskStatus.TO_BE_CLOSED;
+        if(event.getTargetId()!=task.getId() || event.getResolutionState()!=NotificationResolution.OPEN
+                || event.getEventType()!=(closing?NotificationEventType.TASK_CLOSE_REQUESTED:NotificationEventType.TASK_REVIEW_REQUESTED))
+            throw ApiException.stateConflict("申请已被处理或不是当前轮次");
+    }
+    @Transactional(propagation=Propagation.MANDATORY)
+    public void resolve(long taskId,long actor,boolean closing,ReviewDecision decision) {
+        Task task=tasks.findByIdAndDisabledFalse(taskId).orElseThrow(ApiException::taskNotFound);
+        Long request=task.getActiveRequestNotificationId();
+        Instant at=clock.now();
+        String actorName=name(actor);
+        String reason=decision==ReviewDecision.ACCEPT?"同意":"驳回";
+        if(request!=null) events.findById(request).ifPresent(n -> n.resolve(
+                decision==ReviewDecision.ACCEPT?NotificationResolution.APPROVED:NotificationResolution.REJECTED,
+                actor,actorName,at,reason));
+        task.nextNotificationRevision();tasks.save(task);
+        Notification result=publishTaskEvent(task,closing?(decision==ReviewDecision.ACCEPT?NotificationEventType.TASK_CLOSED:NotificationEventType.TASK_CLOSE_REJECTED)
+                :(decision==ReviewDecision.ACCEPT?NotificationEventType.TASK_REVIEW_APPROVED:NotificationEventType.TASK_REVIEW_REJECTED),actor,request);
+        result.recordProcessor(actor,actorName,at,reason);
+    }
+    @Transactional(readOnly=true)
+    public PageResult<Summary> page(long user,int page,int size) {
+        return page(user,page,size,InboxFilter.ALL,EventCategory.ALL);
+    }
+    @Transactional(readOnly=true)
+    public PageResult<Summary> page(long user,int page,int size,InboxFilter filter,EventCategory category) {
+        Paging.requireValid(page,size);
+        boolean pending=filter==InboxFilter.PENDING;
+        var scope=pending?permissions.viewScope(user):null;
+        var reviewers=pending?permissions.reviewableCreatorIds(user):List.<Long>of();
+        if(pending && (!scope.allowed() || reviewers.isEmpty()))
+            return new PageResult<>(List.of(),page,size,0,true);
+        var types=switch(category) {
+            case ALL -> EnumSet.allOf(NotificationEventType.class);
+            case REVIEW -> EnumSet.of(NotificationEventType.TASK_REVIEW_REQUESTED,NotificationEventType.TASK_CLOSE_REQUESTED,
+                    NotificationEventType.TASK_REVIEW_APPROVED,NotificationEventType.TASK_REVIEW_REJECTED,
+                    NotificationEventType.TASK_CLOSED,NotificationEventType.TASK_CLOSE_REJECTED);
+            case COMMENT -> EnumSet.of(NotificationEventType.TASK_COMMENT_CREATED,NotificationEventType.JOURNAL_COMMENT_CREATED);
+            case UPDATE -> EnumSet.of(NotificationEventType.TASK_ASSIGNED,NotificationEventType.TASK_CONTENT_UPDATED);
+        };
+        var found=events.filteredInbox(user,filter==InboxFilter.UNREAD,pending,types,nonEmpty(reviewers),
+                pending && scope.unrestricted(),nonEmpty(pending?scope.creatorIds():List.of()),
+                nonEmpty(pending?scope.associatedUserIds():List.of()),PageRequest.of(page,size));
+        return new PageResult<>(found.getContent().stream().map(n -> {
+            Detail v=render(n,relation(n.getId(),user),user);
+            return new Summary(v.id(),v.eventType(),v.title(),v.summary(),v.occurredAt(),v.readAt(),v.resolutionState(),v.targetAvailability());
+        }).toList(),page,size,found.getTotalElements(),found.isLast());
+    }
+    private List<Long> nonEmpty(List<Long> ids) { return ids.isEmpty()?List.of(-1L):ids; }
+    @Transactional(readOnly=true)
+    public Detail detail(long user,long id) {
+        Notification n=events.findById(id).orElseThrow(ApiException::taskNotFound);
+        return render(n,relation(id,user),user);
+    }
+    private NotificationUser relation(long id,long user) {
+        return inbox.findByNotificationIdAndUserId(id,user)
+                .filter(r -> r.getDeletedAt()==null).orElseThrow(ApiException::forbidden);
+    }
+    @Transactional(readOnly=true)
+    public Unread unread(long user) { return new Unread(inbox.countByUserIdAndReadAtIsNull(user)); }
+    @Transactional(isolation=Isolation.READ_COMMITTED)
+    public Read read(long user,long id) {
+        if(!events.existsById(id)) throw ApiException.taskNotFound();
+        relation(id,user);
+        // markRead is the atomic first-write-only repository operation. READ_COMMITTED
+        // lets a losing update observe the winner's time and current unread count,
+        // instead of the pre-update snapshot established by the membership check.
+        inbox.markRead(id,user,clock.now());
+        return new Read(relation(id,user).getReadAt(),inbox.countByUserIdAndReadAtIsNull(user));
+    }
+
+    @Transactional(isolation=Isolation.READ_COMMITTED)
+    public Read markUnread(long user,long id) {
+        if(!events.existsById(id)) throw ApiException.taskNotFound();
+        relation(id,user);
+        inbox.markUnread(id,user);
+        return new Read(relation(id,user).getReadAt(),inbox.countByUserIdAndReadAtIsNull(user));
+    }
+    @Transactional(isolation=Isolation.READ_COMMITTED)
+    public Unread delete(long user,long id) {
+        if(!events.existsById(id)) throw ApiException.taskNotFound();
+        // Deleted membership is retained for idempotency, but never grants read access.
+        inbox.findByNotificationIdAndUserId(id,user).orElseThrow(ApiException::forbidden);
+        inbox.hide(id,user,clock.now());
+        return unread(user);
+    }
+
+    private Detail render(Notification n,NotificationUser relation,long user) {
+        TargetType targetType=TargetType.valueOf(n.getTargetType());
+        Task task=targetType==TargetType.TASK?tasks.findByIdAndDisabledFalse(n.getTargetId()).orElse(null):null;
+        boolean exists=targetType==TargetType.TASK?task!=null:journals.find(n.getTargetId()).isPresent();
+        if(exists && n.getCommentId()!=null) exists=comments.contains(targetType,n.getTargetId(),n.getCommentId());
+        String availability=!exists?"UNAVAILABLE":canView(user,targetType,n.getTargetId())?"AVAILABLE":"FORBIDDEN";
+        boolean visible=availability.equals("AVAILABLE");
+        String masked=!exists?"相关内容已不可用":"相关内容已无权查看";
+        Notification handling=n.getRequestNotificationId()==null?n:events.findById(n.getRequestNotificationId()).orElse(n);
+        boolean current=visible && task!=null && n.getEventType().request() && n.getResolutionState()==NotificationResolution.OPEN
+                && Objects.equals(task.getActiveRequestNotificationId(),n.getId())
+                && ((n.getEventType()==NotificationEventType.TASK_CLOSE_REQUESTED && task.getStatus()==TaskStatus.TO_BE_CLOSED)
+                    || (n.getEventType()==NotificationEventType.TASK_REVIEW_REQUESTED && task.getStatus()==TaskStatus.PENDING_REVIEW));
+        boolean process=current && permissions.canReview(user,task.getCreatorId());
+        boolean result=switch(n.getEventType()) { case TASK_REVIEW_APPROVED,TASK_REVIEW_REJECTED,TASK_CLOSED,TASK_CLOSE_REJECTED -> true; default -> false; };
+        boolean legacyManual=visible && result && handling==n && !n.isAutomaticApproval()
+                && handling.getProcessedBy()==null && handling.getProcessorNameSnapshot()==null
+                && handling.getProcessedAt()==null;
+        return new Detail(n.getId(),n.getEventType(),visible?n.getTitle():masked,visible?displayBody(n):masked,
+                n.getOccurredAt(),relation.getReadAt(),n.getResolutionState(),availability,
+                visible?n.getTargetType():null,visible?n.getTargetId():null,visible?n.getTargetNameSnapshot():null,
+                visible?(legacyManual?Long.valueOf(n.getActorId()):handling.getProcessedBy()):null,
+                visible?(legacyManual?n.getActorNameSnapshot():handling.getProcessorNameSnapshot()):null,
+                visible?(legacyManual?n.getOccurredAt():handling.getProcessedAt()):null,
+                visible?handling.getResolutionReason():null,visible,process,
+                visible && n.getEventType().request()?n.getId():null,visible?n.getCommentId():null);
+    }
+    private String displayBody(Notification n) {
+        String unified=n.getEventType().resultBody(n.getTargetNameSnapshot());
+        return unified!=null?unified:n.getBodySummary();
+    }
+}

@@ -173,3 +173,7 @@ abstract interface class JournalMonthForPersonRepository {
     String creatorId,
   );
 }
+
+/// A notification source must discard cached private content on denial.
+abstract interface class NotificationBoundJournalRepository
+    implements JournalRepository {}

@@ -341,7 +341,7 @@ class AuditTrailMysqlTest {
         var admin = user(Role.ADMIN);
         var employee = user(Role.EMPLOYEE);
         var head = user(Role.DEPARTMENT_HEAD);
-        users.subordinate(head.id(), employee.id());
+        users.manage(head,employee);
 
         var task = taskService.create(admin.id(), createRequest("审计任务", "详情", at(1), at(5),
                 List.of())).task();

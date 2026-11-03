@@ -194,6 +194,9 @@ class FieldShellState extends State<FieldShell> {
               context.push(FieldRoutes.journalDetailPath(journalId)),
           // 待审核入口复用既有总表，只带初始状态查询参数；是否可点仍由
           // 首页按服务端授权总数决定，外壳不自行判断资格。
+          openNotifications: () async {
+            await context.push(FieldRoutes.notifications);
+          },
           openTaskReviews: () async {
             await context.push(FieldRoutes.taskOverviewPendingReview);
           },

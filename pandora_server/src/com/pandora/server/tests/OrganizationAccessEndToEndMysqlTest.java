@@ -72,6 +72,7 @@ class OrganizationAccessEndToEndMysqlTest {
     @Autowired TaskService tasks;
     @Autowired BusinessDate dates;
     @Autowired UserFactsPort userFacts;
+    @Autowired com.pandora.server.services.TaskNotificationService notices;
 
     @MockitoBean CurrentActorPort actors;
 
@@ -194,6 +195,32 @@ class OrganizationAccessEndToEndMysqlTest {
                 employee11));
         assertThat(userFacts.subordinateIds(deptHead2)).containsExactlyInAnyOrderElementsOf(Set.of(
                 teamLead3, employee21));
+    }
+
+    @Test
+    @DisplayName("真实组织通知：只投递合法管理范围；调队脱敏，新负责人不补发")
+    void notificationsFollowRealOrganizationScopeAndKeepHistoricalMembership() {
+        long task=taskIds.get(employee11);
+        long request=jdbc.queryForObject("select active_request_notification_id from task where id=?",Long.class,task);
+        var recipients=jdbc.queryForList("select user_id from notification_user where notification_id=?",Long.class,request);
+        assertThat(recipients).contains(founder,admin,deptHead1,teamLead1)
+                .doesNotContain(deptHead2,teamLead2,teamLead3,employee11);
+        long directRequest=jdbc.queryForObject("select active_request_notification_id from task where id=?",Long.class,taskIds.get(direct1));
+        assertThat(jdbc.queryForList("select user_id from notification_user where notification_id=?",Long.class,directRequest))
+                .contains(deptHead1,founder,admin).doesNotContain(teamLead1,teamLead2,teamLead3,deptHead2);
+        int nextTeam=jdbc.queryForObject("select team_id from team where leader_id=? and status='ENABLED'",Integer.class,teamLead2);
+        jdbc.update("update user_team set team_id=? where user_id=? and team_id=?",nextTeam,employee11,team1);
+        var masked=notices.detail(teamLead1,request);
+        assertThat(masked.targetAvailability()).isEqualTo("FORBIDDEN");
+        assertThat(masked.targetId()).isNull();assertThat(masked.targetName()).isNull();
+        assertThat(masked.canProcess()).isFalse();assertThat(masked.readAt()).isNull();
+        assertThat(userFacts.isSubordinate(teamLead2,employee11)).isTrue();
+        org.junit.jupiter.api.Assertions.assertEquals(com.pandora.server.services.ErrorCode.FORBIDDEN,
+                org.junit.jupiter.api.Assertions.assertThrows(com.pandora.server.services.ApiException.class,
+                        ()->notices.detail(teamLead2,request)).getCode());
+        assertThat(jdbc.queryForObject("select count(*) from notification_user where notification_id=? and user_id=?",Integer.class,request,teamLead1))
+                .isEqualTo(1);
+        assertThat(notices.read(teamLead1,request).readAt()).isNotNull();
     }
 
     @Test
