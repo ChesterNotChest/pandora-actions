@@ -55,6 +55,8 @@ void main() {
     );
     await _pumpUntil(tester, () => find.text('待审核内容').evaluate().isNotEmpty);
     expect(find.text('同意'), findsNothing);
+    expect(find.text('接受'), findsNothing);
+    expect(find.text('驳回'), findsNothing);
     final router = GoRouter.of(
       tester.element(find.byType(NotificationTaskPage)),
     );
@@ -133,6 +135,39 @@ void main() {
     );
   });
 
+  testWidgets('审核上下文预选请求状态并保留全部可见范围', (tester) async {
+    final backend = _ReviewBackend(pendingTotal: 3);
+    final app = _ReviewApp(backend);
+    addTearDown(app.dispose);
+    await app.pumpSignedIn(tester);
+    final router = GoRouter.of(tester.element(find.byType(FieldHomePage)));
+    router.go(
+      '${FieldRoutes.taskOverview}?scope=visible&status=PENDING_REVIEW&status=TO_BE_CLOSED',
+    );
+    await _pumpUntil(tester, () => backend.listCalls >= 1);
+    await pumpFrames(tester, frames: 4);
+    final list = backend.listRequests.last;
+    expect(list.url.queryParametersAll['status'], [
+      'PENDING_REVIEW',
+      'TO_BE_CLOSED',
+    ]);
+    expect(list.url.queryParameters['mineOnly'], 'false');
+    expect(list.url.queryParameters.containsKey('associatedOnly'), isFalse);
+    expect(list.url.queryParameters.keys.toSet(), {
+      'status',
+      'page',
+      'size',
+      'mineOnly',
+    });
+    expect(find.byKey(const ValueKey('scope-dropdown')), findsOneWidget);
+    for (final status in TaskStatus.values) {
+      expect(
+        _statusSelected(tester, status),
+        status == TaskStatus.pendingReview || status == TaskStatus.toBeClosed,
+      );
+    }
+  });
+
   testWidgets('普通打开任务总表仍默认全选，不携带 status 查询', (WidgetTester tester) async {
     final _ReviewBackend backend = _ReviewBackend(pendingTotal: 1);
     final _ReviewApp app = _ReviewApp(backend);
@@ -157,6 +192,58 @@ void main() {
     final http.Request list = backend.listRequests.last;
     expect(list.url.queryParameters.containsKey('status'), isFalse);
     expect(list.url.queryParameters['page'], '0');
+    expect(
+      list.url.queryParameters['mineOnly'],
+      'true',
+      reason: '日历入口默认我的任务，只显示我创建或我关联的任务',
+    );
+    expect(
+      list.url.queryParameters.containsKey('eventType'),
+      isFalse,
+      reason: '默认全部事件类型，不追加事件类型参数',
+    );
+    expect(
+      find.byKey(const ValueKey('scope-dropdown')),
+      findsNothing,
+      reason: '普通任务列表固定我的任务，不提供扩大到全部可见的入口',
+    );
+    expect(find.textContaining('全部可见'), findsNothing);
+  });
+
+  testWidgets('pendingPreset_knownAndUnknown_keepsKnownOnly', (
+    WidgetTester tester,
+  ) async {
+    final _ReviewBackend backend = _ReviewBackend(pendingTotal: 0);
+    final _ReviewApp app = _ReviewApp(backend);
+    addTearDown(app.dispose);
+
+    await app.pumpSignedIn(tester);
+    final GoRouter router = GoRouter.of(
+      tester.element(find.byType(FieldHomePage, skipOffstage: false)),
+    );
+    router.go(
+      '${FieldRoutes.taskOverview}?status=NOT_A_STATUS&status=PENDING_REVIEW',
+    );
+    await _pumpUntil(
+      tester,
+      () => backend.listCalls >= 1,
+      reason: '已知状态与未知状态混合时仍应发起读取',
+    );
+    await pumpFrames(tester, frames: 4);
+
+    expect(_statusSelected(tester, TaskStatus.pendingReview), isTrue);
+    for (final TaskStatus other in TaskStatus.values.where(
+      (TaskStatus status) => status != TaskStatus.pendingReview,
+    )) {
+      expect(_statusSelected(tester, other), isFalse, reason: other.name);
+    }
+    final http.Request list = backend.listRequests.last;
+    expect(list.url.queryParametersAll['status'], <String>['PENDING_REVIEW']);
+    expect(
+      list.url.queryParameters['mineOnly'],
+      'true',
+      reason: '未知状态不改变默认范围，也不扩大或缩小授权集合',
+    );
   });
 
   testWidgets('pendingPreset_unknownStatusFallsBackToAll', (
@@ -253,14 +340,21 @@ void main() {
     await _pumpUntil(tester, () => backend.probeCalls >= 1);
     expect(_bellEnabled(tester), isTrue);
 
-    GoRouter.of(tester.element(find.byType(FieldHomePage)))
-        .push('${FieldRoutes.taskOverview}?status=PENDING_REVIEW');
+    GoRouter.of(tester.element(find.byType(FieldHomePage))).push(
+      '${FieldRoutes.taskOverview}?scope=visible&status=PENDING_REVIEW&status=TO_BE_CLOSED',
+    );
     await _pumpUntil(tester, () => backend.listCalls >= 1);
     await pumpFrames(tester, frames: 4);
     expect(find.byType(TaskOverviewPage), findsOneWidget);
     expect(find.text('待审核任务 71'), findsOneWidget);
     expect(find.text('搜索任务、关联人姓名/账号/拼音/电话'), findsOneWidget);
     expect(_statusSelected(tester, TaskStatus.pendingReview), isTrue);
+
+    expect(backend.listRequests.last.url.queryParameters['page'], '0');
+    expect(backend.listRequests.last.url.queryParameters['mineOnly'], 'false');
+    for (final label in ['主页', '视图', '日志', 'AI 分析', '我的']) {
+      expect(find.text(label), findsNothing);
+    }
 
     // 详情返回总表：总表按当前筛选重新读取，再返回首页时首页也重新探针。
     await tester.ensureVisible(find.byKey(const ValueKey('71')));
@@ -293,6 +387,9 @@ void main() {
     await _pumpUntil(tester, () => _bellTooltip(tester).contains('0 条未读'));
     expect(find.byType(FieldHomePage), findsOneWidget);
     expect(_bellTooltip(tester), contains('0 条未读'));
+    for (final label in ['主页', '视图', '日志', 'AI 分析', '我的']) {
+      expect(find.text(label), findsOneWidget);
+    }
   });
 
   testWidgets('账号切换后旧账号迟到响应不能启用新账号铃铛', (WidgetTester tester) async {
@@ -360,8 +457,47 @@ void main() {
       reason: '详情应显示真实任务内容',
     );
     // 当前用户不是创建者也不是严格上级；详情按既有权限只显示合法动作。
-    expect(find.text('同意'), findsNothing);
+    expect(find.text('接受'), findsNothing);
     expect(find.text('驳回'), findsNothing);
+  });
+
+  testWidgets('兼容审核上下文审核通过后返回总表移除记录并保留真实空态', (tester) async {
+    tester.view.physicalSize = const Size(1000, 2600);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final backend = _ReviewBackend(pendingTotal: 1)..reviewEligible = true;
+    final app = _ReviewApp(
+      backend,
+      authRepository: _TwoAccountAuthRepository(userId: '42'),
+    );
+    addTearDown(app.dispose);
+    await app.pumpSignedIn(tester);
+    GoRouter.of(tester.element(find.byType(FieldHomePage))).push(
+      '${FieldRoutes.taskOverview}?scope=visible&status=PENDING_REVIEW&status=TO_BE_CLOSED',
+    );
+    await _pumpUntil(tester, () => backend.listCalls >= 1);
+    await pumpFrames(tester, frames: 4);
+    await tester.tap(find.byKey(const ValueKey('71')));
+    await _pumpUntil(tester, () => find.text('接受').evaluate().isNotEmpty);
+    await tester.tap(find.text('接受'));
+    await _pumpUntil(tester, () => backend.listEmpty);
+    await pumpFrames(tester, frames: 5);
+    GoRouter.of(tester.element(find.byType(FieldTaskDetailPage))).pop();
+    await _pumpUntil(tester, () => backend.listCalls >= 2);
+    await pumpFrames(tester, frames: 5);
+    expect(find.text('暂无符合筛选条件的任务。'), findsOneWidget);
+    final frame = tester.widget<FieldPageFrame>(find.byType(FieldPageFrame));
+    expect(frame.onRefresh, isNotNull);
+    await frame.onRefresh!();
+    expect(backend.listCalls, 3);
+    expect(find.text('重试'), findsNothing);
+    expect(find.byKey(const ValueKey('71')), findsNothing);
+    expect(backend.listRequests.last.url.queryParametersAll['status'], [
+      'PENDING_REVIEW',
+      'TO_BE_CLOSED',
+    ]);
+    expect(backend.listRequests.last.url.queryParameters['mineOnly'], 'false');
+    expect(backend.listRequests.last.url.queryParameters['page'], '0');
   });
 
   testWidgets('预选待审核后真实为空仍显示空态，失败可重试且保留筛选', (WidgetTester tester) async {
@@ -463,6 +599,7 @@ class _ReviewBackend {
   int pendingTotal;
   Map<String, Object?>? notification;
   bool listEmpty = false;
+  bool reviewEligible = false;
   bool failNextList = false;
   Future<http.Response> Function(http.Request request)? onProbe;
 
@@ -559,9 +696,21 @@ class _ReviewBackend {
         'last': true,
       });
     }
+    if (path == '/api/tasks/71/review' && request.method == 'POST') {
+      listEmpty = true;
+      return jsonResponse({
+        ..._taskDetail(71),
+        'status': 'IN_PROGRESS',
+        'reviewEligible': false,
+      });
+    }
     final RegExpMatch? detail = RegExp(r'^/api/tasks/(\d+)$').firstMatch(path);
     if (detail != null) {
-      return jsonResponse(_taskDetail(int.parse(detail.group(1)!)));
+      return jsonResponse({
+        ..._taskDetail(int.parse(detail.group(1)!)),
+        'reviewEligible': reviewEligible,
+        if (listEmpty) 'status': 'IN_PROGRESS',
+      });
     }
     final RegExpMatch? user = RegExp(r'^/api/users/(\d+)$').firstMatch(path);
     if (user != null) {
@@ -617,6 +766,8 @@ Map<String, Object?> _taskDetail(int id) => <String, Object?>{
 };
 
 class _TwoAccountAuthRepository implements AuthRepository {
+  _TwoAccountAuthRepository({this.userId});
+  final String? userId;
   int _sequence = 0;
 
   @override
@@ -632,7 +783,7 @@ class _TwoAccountAuthRepository implements AuthRepository {
       endpoint: endpoint,
       token: 'token-$username-$_sequence',
       user: SessionUser(
-        id: username.toUpperCase(),
+        id: userId ?? username.toUpperCase(),
         username: username,
         displayName: '用户 $username',
         positionName: '员工',

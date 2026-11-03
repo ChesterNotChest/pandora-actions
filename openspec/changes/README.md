@@ -10,6 +10,8 @@
 
 | 归档 | 范围与确认 |
 |---|---|
+| [align-task-list-fields-with-feishu](archive/2026-11-03-align-task-list-fields-with-feishu/verification.md) | 独立 review APPROVE（第三轮）；任务列表改为飞书五列数据表、默认只读我的任务、新增事件类型筛选；`GET /api/tasks` 新增 `mineOnly`/`eventType`，契约与生成客户端已刷新；后端 1036 项、前端 2874 项测试通过；截图待用户确认；2 个 capability 主规格与 sidecar 已同步 |
+| [fix-task-list-scope-and-status-recheck](archive/2026-11-03-fix-task-list-scope-and-status-recheck/verification.md) | 按 PR #54 评审收口：普通列表固定我的任务、仅审核上下文保留范围切换、详情最终状态复核；前端全量 2879 项通过；用户要求归档，截图随变更归档；主规格与 `frontend--field-task-overview` 测试台账已同步 |
 | [fix-edit-task-review](archive/2026-11-03-fix-edit-task-review/verification.md) | 独立 review APPROVE；4 个 capability 的主规格与 sidecar 已同步；后端定向测试与 `dart analyze` 通过；MySQL/Flutter 执行受本地环境限制，缺口见 verification；归档使用 `--skip-specs` 保留已同步主规格 |
 
 ## 2026-10-30 归档

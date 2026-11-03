@@ -35,7 +35,8 @@ class TaskDetailReturn {
       case TaskDetailSource.calendar:
         return FieldRoutes.calendar;
       case TaskDetailSource.personalTopTasks:
-        return FieldRoutes.journalPersonalTopTasks;
+        // 个人十大任务已归视图栏，使用当前路径的规范名称。
+        return FieldRoutes.calendarPersonalTopTasks;
       case TaskDetailSource.unknown:
         return null;
     }
@@ -56,10 +57,12 @@ class TaskDetailReturn {
       case FieldBranch.calendar:
         return FieldRoutes.calendar;
       case FieldBranch.journal:
+        // 日志栏以日志月历为主页面；十大任务面即使仍有 `FieldJournalFaceScope`
+        // 提供，也落在视图栏，不能回旧日志路径。
         final JournalFace face =
             FieldJournalFaceScope.maybeFaceOf(context) ?? JournalFace.journal;
         return face == JournalFace.personalTopTasks
-            ? FieldRoutes.journalPersonalTopTasks
+            ? FieldRoutes.calendarPersonalTopTasks
             : FieldRoutes.journal;
       case FieldBranch.ai:
         return FieldRoutes.ai;

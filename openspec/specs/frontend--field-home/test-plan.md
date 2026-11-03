@@ -270,31 +270,38 @@ Spec: [spec.md](spec.md)
 #### Scenario: 首页不出现加号
 
 - Test/check:
-  - [X] pandora_actions/test/field/home/home_page_test.dart::首页无完整页眉：无动作仍保留 24 高顶部空白，四区从其下开始
+  - [X] pandora_actions/test/field/home/home_page_test.dart::首页无完整页眉：保留通知操作区，四区从其下开始
   - [X] pandora_actions/test/field/home/home_page_test.dart::首页不再提供新建任务入口，传入动作也不渲染加号
-- Assertion scope: 首页无 PageHeader、无圆形加号与“新建任务”提示，保留 24px 顶部留白。
+- Assertion scope: 首页无 PageHeader/appBar，保留 60 高顶部通知操作区且无“新建任务”提示；四宫格顶部紧接操作区下沿。
 
 #### Scenario: 外壳注入动作也不渲染
 
 - Test/check:
   - [X] pandora_actions/test/field/home/home_page_test.dart::首页不再提供新建任务入口，传入动作也不渲染加号
-- Assertion scope: 注入 `openTaskCreate` 后入口仍不渲染，点击顶部留白不触发创建动作。
+  - [X] pandora_actions/test/field/home/home_top_action_test.dart::顶部留白点击不触发新建任务
+- Assertion scope: 注入 `openTaskCreate` 后入口仍不渲染；点击 60 高顶部留白不触发创建回调，也不出现“新建任务”提示。
 
 #### Scenario: 四区起点不变
 
 - Test/check:
-  - [X] pandora_actions/test/field/home/home_page_test.dart::首页无完整页眉：无动作仍保留 24 高顶部空白，四区从其下开始
+  - [X] pandora_actions/test/field/home/home_page_test.dart::首页无完整页眉：保留通知操作区，四区从其下开始
   - [X] pandora_actions/test/field/home/home_page_test.dart::首页不再提供新建任务入口，传入动作也不渲染加号
-- Assertion scope: 四宫格顶部紧接 24px 留白，安全区不挤压四区，入口撤销不改变起点。
+- Assertion scope: 顶部操作区高度保持 60，四宫格顶部紧接其下沿；注入 `openTaskCreate` 后入口仍不渲染、创建动作不触发，撤销入口不改变四区起点。
 
 ### Requirement: SVG-2 浅色首页布局
 
 #### Scenario: 浅色首页四区与入口
 
 - Test/check:
-  - [ ] python scripts/ci/run_checks.py frontend
-- Assertion scope: 待核对该场景的具体定位与断言；对应合同为：- WHEN 用户打开员工端浅色首页 - THEN 四区同时可见且不内部滚动，内容超出仍提示展开；通知入口位于右上并按通知导航合同进入列表，点击板块继续进入现有阅读与详情流程
-- Coverage note: 仅列现有套件入口，尚未确认具名场景映射；该条不表示已有完整覆盖或运行通过。
+  - [X] pandora_actions/test/field/home/home_svg2_test.dart::SVG-2 Size(390.0, 844.0) failed=false 保留四区与右上通知入口
+  - [X] pandora_actions/test/field/home/home_narrow_layout_test.dart::390x844 light：四格等大，标题与条目完整呈现
+  - [X] pandora_actions/test/field/home/home_expansion_test.dart::十条仅容纳三条时显示+7且不能格内滚动
+  - [X] pandora_actions/test/field/home/home_expansion_test.dart::日志溢出使用展开全文而非+1
+  - [X] pandora_actions/test/field/home/home_expansion_test.dart::主页点击先进入展开列表，详情返回展开层再回四格
+  - [X] pandora_actions/test/field/home/home_page_test.dart::todaySummaryOpensFullTextWithTodayOnlyEdit
+  - [X] pandora_actions/test/field/home/home_expansion_test.dart::todayLogEditableHistoryReadOnlyInExpanded
+  - [X] pandora_actions/test/field/home/home_review_entry_test.dart::首页读取本人未读数，铃铛打开通知列表而非任务总表
+- Assertion scope: 390 宽浅色首页四区同时可见且等大、格内无 Scrollable；内容超出分别显示准确 `+n` 或“展开全文”；右上方铃铛位于四格之外且不遮挡，点击进入通知列表而非任务总表；点击任务板块进入既有展开列表和现有任务详情并可逐级返回四格；点击日志摘要调用既有全文入口，展开层渲染真实日志阅读页。
 
 ### Requirement: 首页固定通知入口与未读徽标
 

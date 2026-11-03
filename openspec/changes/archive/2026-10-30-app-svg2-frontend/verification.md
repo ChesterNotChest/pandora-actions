@@ -36,3 +36,9 @@
 ## 设计资料tar化与历史重写
 
 2026-10-30 用户要求将原1381e5a内容打包为tar并强推。原提交全部206个新增文件已逐项校验Git blob后归档到 openspec/changes/archive/2026-10-30-app-svg2-frontend/evidence/archives/app-svg-1381e5a.tar；历史中以归档提交替换展开的设计资料提交，保留后续已审核App实现与当前截图导出源码。解包说明见 openspec/changes/archive/2026-10-30-app-svg2-frontend/evidence/app-pages-20261029/README.md。用户原有proposals未打包、未修改。
+
+## 2026-11-03 proposals 补归档
+
+- 用户要求清退仓库根 `docs/` 并按其时间（2026-10-29）与归属（app-svg2-frontend / feat-app-fronted）吸收进 OpenSpec 归档区。
+- 原未跟踪的 5 张 `docs/app-pages-20261029/proposals` 图片打包为 `evidence/archives/app-pages-20261029-proposals.tar`；解包到临时目录后逐文件比对 SHA-256，5/5 一致。
+- 根 `docs/` 已删除；未修改其它文档或截图。解包说明见 `evidence/app-pages-20261029/README.md`。

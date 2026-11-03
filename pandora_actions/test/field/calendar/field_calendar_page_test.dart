@@ -1173,6 +1173,37 @@ void main() {
       await disposeCalendarPage(tester);
     });
 
+    testWidgets('系统返回同样逐级回退：日→周→月，不落到退出应用', (WidgetTester tester) async {
+      final DateTime day = dayIn(monthStart, 10);
+      await pumpCalendarPage(
+        tester,
+        repository: FakeCalendarRepository(<CalendarTask>[
+          task('a', '任务', day),
+        ]),
+        recorder: RecordingPageActions(),
+      );
+
+      await tester.tap(find.byKey(CalendarKeys.dayCell(day)));
+      await settle(tester);
+      await tester.tap(find.byKey(CalendarKeys.weekDayHeader(day)));
+      await settle(tester);
+      expect(find.byKey(CalendarKeys.dayList), findsOneWidget);
+
+      // 系统返回先被页面消费：日 → 周，而不是把路由弹掉。
+      expect(await tester.binding.handlePopRoute(), isTrue);
+      await settle(tester);
+      expect(find.byKey(CalendarKeys.weekStack), findsOneWidget);
+      expect(find.byKey(CalendarKeys.dayList), findsNothing);
+
+      // 周 → 月。
+      expect(await tester.binding.handlePopRoute(), isTrue);
+      await settle(tester);
+      expect(find.byKey(CalendarKeys.monthGrid), findsOneWidget);
+      expect(find.text(AppDate.month(monthStart)), findsOneWidget);
+
+      await disposeCalendarPage(tester);
+    });
+
     testWidgets('跨月周：日返回同一周，周返回最初进入的月份（不跟随周里其它月份）', (
       WidgetTester tester,
     ) async {

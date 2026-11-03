@@ -585,4 +585,74 @@ void main() {
       expect(find.text('员工'), findsNothing, reason: '目标员工视图不是第六个底栏');
     });
   });
+
+  // 返回键逐个审计：每一条压在外壳之上的路由都必须能被系统返回弹回来源栏，
+  // 且外壳与底部导航仍在（不允许把外壳一起弹掉，也不允许返回无反应）。
+  group('系统返回逐个审计', () {
+    Future<void> expectSystemBackPopsTo(
+      WidgetTester tester,
+      String location, {
+      required String expectedPath,
+    }) async {
+      router(tester).push(location);
+      await pumpFrames(tester);
+      expect(router(tester).state.uri.path, location);
+
+      expect(
+        await tester.binding.handlePopRoute(),
+        isTrue,
+        reason: '$location 的系统返回必须被处理，不能落到退出应用',
+      );
+      await pumpFrames(tester);
+
+      expect(router(tester).state.uri.path, expectedPath);
+      expect(shellFinder(), findsOneWidget);
+      expect(find.byType(NavigationBar), findsOneWidget);
+    }
+
+    testWidgets('任务详情：系统返回回到来源栏', (tester) async {
+      await pumpFieldApp(tester);
+      await expectSystemBackPopsTo(
+        tester,
+        FieldRoutes.taskDetailPath('t1'),
+        expectedPath: FieldRoutes.home,
+      );
+    });
+
+    testWidgets('新建任务：系统返回走路由 owner 的返回动作', (tester) async {
+      await pumpFieldApp(tester);
+      await expectSystemBackPopsTo(
+        tester,
+        FieldRoutes.taskCreate,
+        expectedPath: FieldRoutes.home,
+      );
+    });
+
+    testWidgets('任务总表：系统返回回到来源栏', (tester) async {
+      await pumpFieldApp(tester);
+      await expectSystemBackPopsTo(
+        tester,
+        FieldRoutes.taskOverview,
+        expectedPath: FieldRoutes.home,
+      );
+    });
+
+    testWidgets('日志只读全文：系统返回回到来源栏', (tester) async {
+      await pumpFieldApp(tester);
+      await expectSystemBackPopsTo(
+        tester,
+        FieldRoutes.journalDetailPath('j1'),
+        expectedPath: FieldRoutes.home,
+      );
+    });
+
+    testWidgets('员工视图覆盖层：系统返回回到来源栏', (tester) async {
+      await pumpFieldApp(tester);
+      await expectSystemBackPopsTo(
+        tester,
+        FieldRoutes.personCalendarPath('p1'),
+        expectedPath: FieldRoutes.home,
+      );
+    });
+  });
 }

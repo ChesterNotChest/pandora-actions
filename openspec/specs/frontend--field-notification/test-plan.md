@@ -9,9 +9,8 @@ Spec: [spec.md](spec.md)
 #### Scenario: 请求和结果按时间混排
 
 - Test/check:
-  - [ ] python scripts/ci/run_checks.py frontend
-- Assertion scope: 待核对该场景的具体定位与断言；对应合同为：- WHEN 本人同时收到审核请求、关闭请求和审核结果 - THEN 按服务端时间顺序混排，分别展示对应标题与摘要，不套用旧任务总表的名字/标签/关联人三列表格
-- Coverage note: 仅列现有套件入口，尚未确认具名场景映射；该条不表示已有完整覆盖或运行通过。
+  - [X] pandora_actions/test/field/notifications/notification_list_state_test.dart::请求、关闭请求与结果按服务端时间混排且不使用旧任务三列表格
+- Assertion scope: 审核请求、关闭请求和审核结果的标题、摘要与状态按仓库返回的服务端时间顺序垂直排列；列表不出现旧任务总表的“名字/标签/关联人”表头，也不把结果通知改写成待处理。
 
 #### Scenario: 空与失败不同
 
@@ -30,18 +29,16 @@ Spec: [spec.md](spec.md)
 #### Scenario: 本人已读但尚未处理
 
 - Test/check:
-  - [ ] python scripts/ci/run_checks.py frontend
-- Assertion scope: 待核对该场景的具体定位与断言；对应合同为：- WHEN 本人阅读仍开放的请求但未执行业务动作 - THEN 红点消失，仍显示待处理；不能把阅读动作当作审核或关闭成功
-- Coverage note: 仅列现有套件入口，尚未确认具名场景映射；该条不表示已有完整覆盖或运行通过。
+  - [X] pandora_actions/test/field/notifications/notification_list_state_test.dart::本人已读的开放请求仍显示待处理且阅读不写处理状态
+- Assertion scope: 本人已读的开放请求不显示红点且仍标“待处理”；进入详情后显示“已读 · 待处理”，不出现“已处理”或接受/驳回动作，标读写入次数为 0，返回列表后状态不变。
 
 ### Requirement: 通知详情显示事件与共享处理记录
 
 #### Scenario: 查看别人完成的处理
 
 - Test/check:
-  - [ ] python scripts/ci/run_checks.py frontend
-- Assertion scope: 待核对该场景的具体定位与断言；对应合同为：- WHEN 乙打开已由甲处理的通知且仍可查看目标 - THEN 详情显示甲、处理时间及结果，乙的已读按自己的打开结果记录，不提供重复处理动作
-- Coverage note: 仅列现有套件入口，尚未确认具名场景映射；该条不表示已有完整覆盖或运行通过。
+  - [X] pandora_actions/test/field/notifications/notification_processing_test.dart::乙查看甲已处理的通知显示处理人时间结果且只记本人已读
+- Assertion scope: 详情显示实际处理人甲、按通知时间格式显示的处理时间和“处理结果：同意”；打开只写入乙本人一次已读，状态为“已读 · 已处理 · 同意”，按钮为查看任务且没有重复处理动作。这里的“同意”是后端处理结果文案，不是任务操作按钮；任务操作按钮统一为“接受/驳回”。
 
 #### Scenario: 已读写入失败
 
@@ -54,16 +51,14 @@ Spec: [spec.md](spec.md)
 #### Scenario: 从审核请求进入处理
 
 - Test/check:
-  - [ ] python scripts/ci/run_checks.py frontend
-- Assertion scope: 待核对该场景的具体定位与断言；对应合同为：- WHEN 本人打开仍有效且有处理资格的审核请求并点击前往处理 - THEN 先进入该通知对应任务详情，再在既有操作区同意或驳回；通知详情自身没有一键审核或绕过确认的隐藏动作
-- Coverage note: 仅列现有套件入口，尚未确认具名场景映射；该条不表示已有完整覆盖或运行通过。
+  - [X] pandora_actions/test/field/notifications/notification_processing_test.dart::开放审核请求前往处理先进入任务详情再显示既有审核动作
+- Assertion scope: 详情只有“前往处理”，没有接受/驳回或一键审核；点击后实际路由到 `/task/71?notificationId=101`，真实任务详情显示既有接受/驳回操作区，并只读取服务端任务一次。
 
 #### Scenario: 仅失去处理权
 
 - Test/check:
-  - [ ] python scripts/ci/run_checks.py frontend
-- Assertion scope: 待核对该场景的具体定位与断言；对应合同为：- WHEN 本人仍有任务查看权但已没有审核资格 - THEN 通知仍可阅读，按钮为查看任务，目标页不显示审核动作；不能沿用投递时的资格
-- Coverage note: 仅列现有套件入口，尚未确认具名场景映射；该条不表示已有完整覆盖或运行通过。
+  - [X] pandora_actions/test/field/notifications/notification_processing_test.dart::仅失去处理权时按钮改为查看任务且目标页不显示审核动作
+- Assertion scope: 仍有查看权但 canProcess=false 时通知正文可读，按钮为“查看任务”而非“前往处理”；进入任务详情后即使服务端原任务视图为严格上级，页面也不显示接受/驳回，证明未沿用投递时的处理资格。
 
 ### Requirement: 历史失权与目标不可用显示脱敏占位
 
@@ -77,8 +72,8 @@ Spec: [spec.md](spec.md)
 
 - Test/check:
   - [X] pandora_server/src/com/pandora/server/tests/NotificationApiMysqlTest.java::processedMaskedAndMissingTargetsRemainUnreadUntilPersonalRead
-- Assertion scope: 权限撤销及目标删除返回脱敏/不可用占位，历史本人关系保留且计入未读。
-- Coverage note: 前端目标删除后的按钮与缓存组合需结合页面用例补核。
+  - [X] pandora_actions/test/field/notifications/notification_list_state_test.dart::目标已删除时列表和详情使用不可用占位且禁用跳转
+- Assertion scope: 后端目标删除返回不可用脱敏响应并保留历史关系/未读；前端列表与详情只显示“相关内容已不可用”，不出现旧任务名或目标入口，详情快捷按钮禁用。
 
 ### Requirement: 会话与返回刷新保持通知上下文
 
@@ -87,7 +82,7 @@ Spec: [spec.md](spec.md)
 - Test/check:
   - [X] pandora_actions/test/field/home/home_review_entry_test.dart::通知实际返回链：列表、详情、任务、详情、列表、首页并更新已读
 - Assertion scope: 真实页面/路由/适配器链为首页→列表→详情→任务→详情→列表→首页，并更新个人已读数。
-- Coverage note: 现有用例采用查看型事件；审核提交后的处理人刷新、原滚动位置及全部深链缺栈组合待补核。
+- Coverage note: 现有用例采用查看型事件；审核提交后的处理人刷新与原滚动位置仍未覆盖；通知详情/任务来源深链缺栈由 `frontend--field-navigation` 的深链用例覆盖，日志来源深链仍缺。
 
 #### Scenario: 换账号与迟到请求
 
@@ -108,16 +103,16 @@ Spec: [spec.md](spec.md)
 #### Scenario: 打开评论所属页面
 
 - Test/check:
-  - [ ] python scripts/ci/run_checks.py frontend
-- Assertion scope: 待核对该场景的具体定位与断言；对应合同为：- WHEN 用户从任务或日志评论通知点击查看评论 - THEN 进入对应任务/日志的实际内容及评论区并定位原评论；超过当前评论页时可按既有分页继续定位，已不存在时给中性说明，不伪造评论
-- Coverage note: 仅列现有套件入口，尚未确认具名场景映射；该条不表示已有完整覆盖或运行通过。
+  - [X] pandora_actions/test/field/notifications/notification_comment_target_test.dart::任务评论通知进入任务详情并定位原评论
+  - [X] pandora_actions/test/field/notifications/notification_comment_target_test.dart::日志评论通知进入只读日志全文并定位原评论
+- Assertion scope: 任务/日志评论通知点击“查看评论”分别进入 `/task/71` 与 `/journal/history/72`，均携带 notificationId；目标页评论区显示“通知对应评论”并展示原评论正文；任务来源不出现审核动作，日志来源强制只读且无“修改日志”。
 
 #### Scenario: 所有实现界面文档交付
 
 - Test/check:
-  - [ ] python scripts/ci/run_checks.py frontend
-- Assertion scope: 待核对该场景的具体定位与断言；对应合同为：- WHEN 本轮查看型扩展实现完成 - THEN 所属 OpenSpec 归档变更的 evidence 文档汇总首版与新增界面，图片按归属打包为 tar，覆盖浅/深色主题、列表、详情、处理页、评论目标、失权占位，注明样例数据与真实测试边界；不得以截图代替测试结果
-- Coverage note: 仅列现有套件入口，尚未确认具名场景映射；该条不表示已有完整覆盖或运行通过。
+  - [X] openspec/changes/archive/2026-11-03-add-task-notification-center/evidence/NOTIFICATION_UI_REVIEW.md
+  - [X] pwsh -NoProfile -Command "$t=tar -tf openspec/changes/archive/2026-11-03-add-task-notification-center/evidence/notification-screenshots-20261103.tar; $need=@('review/notification-center/light/02-original-list.png','review/notification-center/dark/02-original-list.png','review/notification-center/light/03-review-request.png','review/notification-center/dark/03-review-request.png','review/notification-center/light/19-review-actions.png','review/notification-center/dark/19-review-actions.png','review/notification-center/light/21-task-comment-target.png','review/notification-center/dark/21-task-comment-target.png','review/notification-center/light/22-journal-comment-target.png','review/notification-center/dark/22-journal-comment-target.png','review/notification-center/light/14-masked-task.png','review/notification-center/dark/14-masked-task.png','review/notification-center/light/15-masked-journal.png','review/notification-center/dark/15-masked-journal.png'); $missing=$need|Where-Object{$_ -notin $t}; if($missing){throw ('missing: '+($missing -join ','))}"
+- Assertion scope: 归档审阅文档汇总首版六类与新增四类查看型界面，并注明样例 HTTP 数据、非真实数据库/测试结果边界；同名 tar 含浅/深色列表、审核处理页、任务/日志评论目标与失权占位成员。
 
 ### Requirement: 收件箱分隔行与组合筛选
 

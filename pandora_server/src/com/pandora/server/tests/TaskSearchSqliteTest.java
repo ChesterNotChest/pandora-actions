@@ -96,31 +96,31 @@ class TaskSearchSqliteTest {
                 TaskStatus.IN_PROGRESS, "gy", matching, at(1), at(3),
                 businessDayStart(at(1)), businessDayStart(at(4)),
                 true, List.of(-1L), List.of(-1L),
-                false, -1L, PageRequest.of(0, 1));
+                false, false, null, -1L, PageRequest.of(0, 1));
         var second = repository.findSummaryRowsWithPeopleFiltered(List.of(TaskStatus.IN_PROGRESS),
                 TaskStatus.IN_PROGRESS, "gy", matching, at(1), at(3),
                 businessDayStart(at(1)), businessDayStart(at(4)),
                 true, List.of(-1L), List.of(-1L),
-                false, -1L, PageRequest.of(1, 1));
+                false, false, null, -1L, PageRequest.of(1, 1));
         assertEquals(2, first.getTotalElements());
         assertFalse(first.isLast()); assertTrue(second.isLast());
         assertFalse(first.getContent().get(0).id().equals(second.getContent().get(0).id()));
         assertEquals(0, repository.findSummaryRowsWithPeopleFiltered(List.of(TaskStatus.IN_PROGRESS),
                 TaskStatus.IN_PROGRESS, "gy", matching, null, null, null, null,
                 false, List.of(-1L), List.of(-1L),
-                false, -1L, PageRequest.of(0, 20)).getTotalElements());
+                false, false, null, -1L, PageRequest.of(0, 20)).getTotalElements());
         assertEquals(0, repository.findSummaryRowsWithPeopleFiltered(List.of(TaskStatus.IN_PROGRESS),
                 TaskStatus.IN_PROGRESS, "gy", matching, at(10), at(11),
                 businessDayStart(at(10)), businessDayStart(at(12)),
                 true, List.of(-1L), List.of(-1L),
-                false, -1L, PageRequest.of(0, 20)).getTotalElements());
+                false, false, null, -1L, PageRequest.of(0, 20)).getTotalElements());
         jdbc.update("UPDATE app_user SET status='DISABLED'");
         assertTrue(repository.findSearchPeople().isEmpty());
         // Even stale candidate ids cannot bypass the query's active-user predicate.
         assertEquals(0, repository.findSummaryRowsWithPeopleFiltered(List.of(TaskStatus.IN_PROGRESS),
                 TaskStatus.IN_PROGRESS, "gy", matching, null, null, null, null,
                 true, List.of(-1L), List.of(-1L),
-                false, -1L, PageRequest.of(0, 20)).getTotalElements());
+                false, false, null, -1L, PageRequest.of(0, 20)).getTotalElements());
     }
 
     @Test
@@ -136,15 +136,15 @@ class TaskSearchSqliteTest {
         assertEquals(2, repository.findSummaryRowsFiltered(List.of(TaskStatus.IN_PROGRESS),
                 TaskStatus.IN_PROGRESS, "林", null, null, null, null,
                 true, List.of(-1L), List.of(-1L),
-                false, -1L, PageRequest.of(0, 1)).getTotalElements());
+                false, false, null, -1L, PageRequest.of(0, 1)).getTotalElements());
         assertEquals(0, repository.findSummaryRowsFiltered(List.of(TaskStatus.IN_PROGRESS),
                 TaskStatus.IN_PROGRESS, "林", null, null, null, null,
                 false, List.of(-1L), List.of(-1L),
-                false, -1L, PageRequest.of(0, 1)).getTotalElements(), "姓名命中不可扩大查看权限");
+                false, false, null, -1L, PageRequest.of(0, 1)).getTotalElements(), "姓名命中不可扩大查看权限");
         assertEquals(0, repository.findSummaryRowsFiltered(List.of(TaskStatus.CLOSED),
                 TaskStatus.IN_PROGRESS, "林", null, null, null, null,
                 true, List.of(-1L), List.of(-1L),
-                false, -1L, PageRequest.of(0, 1)).getTotalElements(), "状态与关键词仍取交集");
+                false, false, null, -1L, PageRequest.of(0, 1)).getTotalElements(), "状态与关键词仍取交集");
         jdbc.update("UPDATE task_user SET disabled=1 WHERE task_id=(SELECT id FROM task WHERE name='包装任务')");
         assertEquals(1, query("林", null, null, 0, 10).getTotalElements());
         jdbc.update("UPDATE app_user SET status='DISABLED'");
@@ -215,7 +215,7 @@ class TaskSearchSqliteTest {
         Page<TaskListRow> page = repository.findSummaryRowsFiltered(
                 List.of(TaskStatus.IN_PROGRESS, TaskStatus.CLOSED),
                 TaskStatus.IN_PROGRESS, null, null, null, null, null,
-                true, List.of(-1L), List.of(-1L), true, actor, PageRequest.of(0, 10));
+                true, List.of(-1L), List.of(-1L), true, false, null, actor, PageRequest.of(0, 10));
 
         assertEquals(List.of(own.getId(), associated.getId(), closed.getId()),
                 page.getContent().stream().map(TaskListRow::id).toList(),
@@ -225,6 +225,45 @@ class TaskSearchSqliteTest {
                         .anyMatch(row -> row.id().equals(creatorOnly.getId())
                                 || row.id().equals(disabled.getId())),
                 "仅创建者身份与失效关联都不构成视图条目");
+    }
+
+    @Test
+    @DisplayName("我的任务与事件类型真实执行：创建或有效关联取并集，事件类型按创建者派生")
+    void mineOnlyAndEventTypeFilterInSql() {
+        long actor = 1L;
+        Task createdByMe = save("我创建的", "详情", TaskStatus.IN_PROGRESS, at(1), at(5), actor);
+        Task assignedToMe = save("他人创建并关联我", "详情", TaskStatus.IN_PROGRESS, at(1), at(6), 2L);
+        Task unrelated = save("他人创建未关联我", "详情", TaskStatus.IN_PROGRESS, at(1), at(7), 2L);
+        Task createdByMeNotLinked = save("我创建但未关联我", "详情", TaskStatus.IN_PROGRESS, at(1), at(8), actor);
+        Task disabledRelation = save("失效关联", "详情", TaskStatus.IN_PROGRESS, at(1), at(9), 2L);
+        link(assignedToMe, actor);
+        TaskUser relation = link(disabledRelation, actor);
+        relation.disable();
+        taskUsers.save(relation);
+
+        assertEquals(
+                List.of(createdByMe.getId(), assignedToMe.getId(), createdByMeNotLinked.getId()),
+                ids(mine(actor, true, null)),
+                "我的任务含我创建与我有效关联，失效关联不算");
+        assertEquals(3, mine(actor, true, null).getTotalElements(), "count 与取页同一谓词");
+
+        assertEquals(List.of(createdByMe.getId(), createdByMeNotLinked.getId()),
+                ids(mine(actor, true, "PERSONAL")),
+                "个人事件只看我创建");
+        assertEquals(List.of(assignedToMe.getId(), unrelated.getId(), disabledRelation.getId()),
+                ids(mine(actor, false, "COMPANY")),
+                "不限我的任务时，公司事件含他人创建但未关联我的任务");
+        assertEquals(List.of(assignedToMe.getId()), ids(mine(actor, true, "COMPANY")),
+                "我的任务与公司事件取交集");
+        assertEquals(5, rowsPage(0, 20).getTotalElements(), "不传参数时保持既有可见范围口径");
+    }
+
+    private Page<TaskListRow> mine(long actor, boolean mineOnly, String eventType) {
+        return repository.findSummaryRowsFiltered(
+                List.of(TaskStatus.values()), TaskStatus.IN_PROGRESS, null,
+                null, null, null, null,
+                true, List.of(-1L), List.of(-1L), false, mineOnly, eventType, actor,
+                PageRequest.of(0, 20));
     }
 
     private Page<Task> query(String keyword, Instant start, Instant end, int page, int size) {
@@ -324,7 +363,7 @@ class TaskSearchSqliteTest {
         return repository.findSummaryRowsFiltered(
                 List.of(TaskStatus.values()), TaskStatus.IN_PROGRESS, null,
                 null, null, null, null,
-                true, List.of(-1L), List.of(-1L), false, -1L, PageRequest.of(page, size));
+                true, List.of(-1L), List.of(-1L), false, false, null, -1L, PageRequest.of(page, size));
     }
 
     private static List<Long> ids(Page<TaskListRow> page) {
@@ -356,6 +395,6 @@ class TaskSearchSqliteTest {
                 List.of(TaskStatus.values()), TaskStatus.IN_PROGRESS, null,
                 moment, moment,
                 businessDayStart(moment), businessDayStart(moment).plusSeconds(86_400),
-                true, List.of(-1L), List.of(-1L), false, -1L, PageRequest.of(0, 20));
+                true, List.of(-1L), List.of(-1L), false, false, null, -1L, PageRequest.of(0, 20));
     }
 }

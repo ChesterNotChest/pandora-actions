@@ -54,9 +54,8 @@ Spec: [spec.md](spec.md)
 #### Scenario: 没有合法处理人
 
 - Test/check:
-  - [ ] python scripts/ci/run_checks.py backend
-- Assertion scope: 待核对该场景的具体定位与断言；对应合同为：- WHEN 请求发生时没有任何合法处理人 - THEN 任务仍按现有规则等待审核；事件可以存在但没有收件关系，不自动通过，也不为无权人员制造通知
-- Coverage note: 仅列现有套件入口，尚未确认具名场景映射；该条不表示已有完整覆盖或运行通过。
+  - [X] pandora_server/src/com/pandora/server/tests/NoEligibleProcessorNotificationMysqlTest.java::creationWithoutEligibleProcessorWaitsWithoutRecipientsOrAutoApproval
+- Assertion scope: 真实 TaskService 在候选用户事实的 idsWithRoles 为空时创建任务：任务仍为 PENDING_REVIEW，存在 OPEN 请求事件，notification_user 为 0，且没有 TASK_REVIEW_APPROVED；不自动通过、不为无权人员制造收件关系。
 
 ### Requirement: 通知列表与详情只按本人收件关系授权
 
@@ -78,8 +77,10 @@ Spec: [spec.md](spec.md)
 
 - Test/check:
   - [X] pandora_server/src/com/pandora/server/tests/NotificationApiMysqlTest.java::processedMaskedAndMissingTargetsRemainUnreadUntilPersonalRead
-- Assertion scope: 权限撤销及目标删除返回脱敏/不可用占位，历史本人关系保留且计入未读。
-- Coverage note: 前端目标删除后的按钮与缓存组合需结合页面用例补核。
+  - [X] pandora_server/src/com/pandora/server/tests/TaskNotificationServiceTest.java::historicalRelationPersistsButAllTargetAndPeopleFieldsAreMasked
+  - [X] pandora_actions/test/field/notifications/notification_pages_test.dart::refresh after permission loss removes cached content and target button
+- Assertion scope: 后端失权详情隐藏标题/正文/目标标识/目标类型/目标名称/处理人/时间/结果/请求指针并保持关系与未读；前端刷新撤权后清除旧正文、显示中性占位并禁用目标按钮。
+- Coverage note: 真实组织调离产生的收件/撤权组合仍需组织集成补核；本行只核对后端脱敏与前端缓存清理。
 
 #### Scenario: 新任负责人不补发历史
 
@@ -91,8 +92,8 @@ Spec: [spec.md](spec.md)
 
 - Test/check:
   - [X] pandora_server/src/com/pandora/server/tests/NotificationApiMysqlTest.java::processedMaskedAndMissingTargetsRemainUnreadUntilPersonalRead
-- Assertion scope: 权限撤销及目标删除返回脱敏/不可用占位，历史本人关系保留且计入未读。
-- Coverage note: 前端目标删除后的按钮与缓存组合需结合页面用例补核。
+  - [X] pandora_actions/test/field/notifications/notification_list_state_test.dart::目标已删除时列表和详情使用不可用占位且禁用跳转
+- Assertion scope: 任务逻辑删除后返回 `UNAVAILABLE`、历史本人关系与未读保留；前端不可用详情清除旧目标名、禁用快捷按钮并保持中性说明。
 
 ### Requirement: 每人已读独立且未读统计不排除已处理
 
@@ -188,9 +189,8 @@ Spec: [spec.md](spec.md)
 #### Scenario: 日志或评论不可用与失权
 
 - Test/check:
-  - [ ] python scripts/ci/run_checks.py backend
-- Assertion scope: 待核对该场景的具体定位与断言；对应合同为：- WHEN 日志被删除、原评论不可用或收件人失去日志查看资格 - THEN 本人历史收件关系仍保留，返回中性说明和独立读态，隐藏评论 id 与目标敏感内容，禁止目标访问
-- Coverage note: 仅列现有套件入口，尚未确认具名场景映射；该条不表示已有完整覆盖或运行通过。
+  - [X] pandora_server/src/com/pandora/server/tests/NotificationJournalMaskingMysqlTest.java::journalAndCommentUnavailabilityMasksHistoryButKeepsPersonalRelation
+- Assertion scope: 真实 MySQL 中日志评论收件人失权后历史收件关系与未读数保留，标题、正文、目标标识/类型/名称、commentId 和处理人字段全部脱敏；日志删除或评论失效返回“相关内容已不可用”并清除 commentId；本人标读仍独立生效且不改写其他收件人读态。
 
 ### Requirement: 通知组合筛选在分页前执行
 
