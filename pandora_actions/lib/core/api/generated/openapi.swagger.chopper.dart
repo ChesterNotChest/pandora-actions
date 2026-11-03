@@ -388,6 +388,140 @@ final class _$Openapi extends Openapi {
   }
 
   @override
+  Future<Response<ApiResponseListDailyItemView>> _apiDailyItemsGet({
+    String? authorization,
+    String? startTimeFrom,
+    String? startTimeTo,
+    SwaggerMetaData swaggerMetaData = const SwaggerMetaData(
+      description: '',
+      summary: '读取每日事项范围',
+      operationId: 'dailyItemList',
+      consumes: [],
+      produces: [],
+      security: [],
+      tags: ["每日事项"],
+      deprecated: false,
+    ),
+  }) {
+    final Uri $url = Uri.parse('/api/daily-items');
+    final Map<String, dynamic> $params = <String, dynamic>{
+      'start_time_from': startTimeFrom,
+      'start_time_to': startTimeTo,
+    };
+    final Map<String, String> $headers = {
+      if (authorization != null) 'Authorization': authorization,
+    };
+    final Request $request = Request(
+      'GET',
+      $url,
+      client.baseUrl,
+      parameters: $params,
+      headers: $headers,
+      tag: swaggerMetaData,
+    );
+    return client
+        .send<ApiResponseListDailyItemView, ApiResponseListDailyItemView>(
+          $request,
+        );
+  }
+
+  @override
+  Future<Response<ApiResponseDailyItemView>> _apiDailyItemsPost({
+    String? authorization,
+    required DailyItemCreateRequest? body,
+    SwaggerMetaData swaggerMetaData = const SwaggerMetaData(
+      description: '',
+      summary: '创建每日事项',
+      operationId: 'dailyItemCreate',
+      consumes: [],
+      produces: [],
+      security: [],
+      tags: ["每日事项"],
+      deprecated: false,
+    ),
+  }) {
+    final Uri $url = Uri.parse('/api/daily-items');
+    final Map<String, String> $headers = {
+      if (authorization != null) 'Authorization': authorization,
+    };
+    final $body = body;
+    final Request $request = Request(
+      'POST',
+      $url,
+      client.baseUrl,
+      body: $body,
+      headers: $headers,
+      tag: swaggerMetaData,
+    );
+    return client.send<ApiResponseDailyItemView, ApiResponseDailyItemView>(
+      $request,
+    );
+  }
+
+  @override
+  Future<Response<ApiResponseVoid>> _apiDailyItemsIdDelete({
+    String? authorization,
+    required int? id,
+    SwaggerMetaData swaggerMetaData = const SwaggerMetaData(
+      description: '',
+      summary: '逻辑删除每日事项',
+      operationId: 'dailyItemDelete',
+      consumes: [],
+      produces: [],
+      security: [],
+      tags: ["每日事项"],
+      deprecated: false,
+    ),
+  }) {
+    final Uri $url = Uri.parse('/api/daily-items/${id}');
+    final Map<String, String> $headers = {
+      if (authorization != null) 'Authorization': authorization,
+    };
+    final Request $request = Request(
+      'DELETE',
+      $url,
+      client.baseUrl,
+      headers: $headers,
+      tag: swaggerMetaData,
+    );
+    return client.send<ApiResponseVoid, ApiResponseVoid>($request);
+  }
+
+  @override
+  Future<Response<ApiResponseDailyItemView>> _apiDailyItemsIdPatch({
+    String? authorization,
+    required int? id,
+    required DailyItemEditRequest? body,
+    SwaggerMetaData swaggerMetaData = const SwaggerMetaData(
+      description: '',
+      summary: '部分更新每日事项',
+      operationId: 'dailyItemUpdate',
+      consumes: [],
+      produces: [],
+      security: [],
+      tags: ["每日事项"],
+      deprecated: false,
+    ),
+  }) {
+    final Uri $url = Uri.parse('/api/daily-items/${id}');
+    final Map<String, String> $headers = {
+      if (authorization != null) 'Authorization': authorization,
+    };
+    final $body = body;
+    final Request $request = Request(
+      'PATCH',
+      $url,
+      client.baseUrl,
+      body: $body,
+      headers: $headers,
+      tag: swaggerMetaData,
+    );
+    return client.send<ApiResponseDailyItemView, ApiResponseDailyItemView>(
+      $request,
+    );
+  }
+
+  @override
   Future<Response<ApiResponsePageResultDepartmentSummary>> _apiDepartmentsGet({
     String? authorization,
     String? name,
