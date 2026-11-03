@@ -25,19 +25,14 @@ public class TaskNotificationService {
     private final TaskPermission permissions;
     private final BusinessTime clock;
     private final JournalRepository journals;
-    private final JournalAccess journalAccess;
+    private final TargetAccess targetAccess;
     private final CommentRepository comments;
-    public TaskNotificationService(NotificationRepository events,NotificationUserRepository inbox,
-            TaskRepository tasks,TaskUserRepository associations,UserRepository users,
-            UserFactsPort facts,TaskPermission permissions,BusinessTime clock) {
-        this(events,inbox,tasks,associations,users,facts,permissions,clock,null,null,null);
-    }
     @Autowired
     public TaskNotificationService(NotificationRepository events,NotificationUserRepository inbox,
             TaskRepository tasks,TaskUserRepository associations,UserRepository users,
             UserFactsPort facts,TaskPermission permissions,BusinessTime clock,
-            JournalRepository journals,JournalAccess journalAccess,CommentRepository comments) {
-        this.journals=journals;this.journalAccess=journalAccess;this.comments=comments;
+            JournalRepository journals,TargetAccess targetAccess,CommentRepository comments) {
+        this.journals=journals;this.targetAccess=targetAccess;this.comments=comments;
         this.events=events;this.inbox=inbox;this.tasks=tasks;this.associations=associations;
         this.users=users;this.facts=facts;this.permissions=permissions;this.clock=clock;
     }
@@ -55,26 +50,21 @@ public class TaskNotificationService {
         Notification event=events.save(new Notification(type,task,actor,name(actor),at,request));
         Set<Long> recipients=new LinkedHashSet<>();
         if(type.request()) {
-            for(long candidate:facts.idsWithRoles(Set.of(Role.ADMIN,Role.FOUNDER,Role.DEPARTMENT_HEAD,Role.TEAM_LEAD))) {
+            for(long candidate:facts.idsWithRoles(EnumSet.allOf(Role.class))) {
                 if(facts.findFresh(candidate).isPresent() && permissions.canReview(candidate,task.getCreatorId())
                         && permissions.canView(candidate,task.getId(),task.getCreatorId())) recipients.add(candidate);
             }
         } else {
-            recipients.add(task.getCreatorId());
-            for(TaskUser relation:associations.findByTaskIdAndDisabledFalseOrderByIdAsc(task.getId())) recipients.add(relation.getUserId());
-            recipients.removeIf(id -> facts.findFresh(id).isEmpty() || !permissions.canView(id,task.getId(),task.getCreatorId()));
+            recipients.addAll(related(task));
+            recipients.removeIf(id -> !canView(id,TargetType.TASK,task.getId()));
         }
         inbox.saveAll(recipients.stream().map(id -> new NotificationUser(event.getId(),id,at)).toList());
         return event;
     }
     private boolean canView(long user, TargetType type, long target) {
-        var actor=facts.findFresh(user);
-        if(actor.isEmpty()) return false;
-        if(type==TargetType.TASK) return tasks.findByIdAndDisabledFalse(target)
-                .map(t -> permissions.canView(user,target,t.getCreatorId())).orElse(false);
-        return journals.find(target).map(j -> facts.findFresh(j.getCreatorId())
-                .map(owner -> journalAccess.can(actor.get(),owner,PermissionOperation.view)).orElse(false)).orElse(false);
+        return facts.findFresh(user).map(actor -> targetAccess.canView(actor,type,target)).orElse(false);
     }
+
     private Set<Long> related(Task task) {
         Set<Long> ids=new LinkedHashSet<>(); ids.add(task.getCreatorId());
         associations.findByTaskIdAndDisabledFalseOrderByIdAsc(task.getId()).forEach(r -> ids.add(r.getUserId()));
@@ -176,13 +166,17 @@ public class TaskNotificationService {
     }
     @Transactional(readOnly=true)
     public Unread unread(long user) { return new Unread(inbox.countByUserIdAndReadAtIsNull(user)); }
-    @Transactional
+    @Transactional(isolation=Isolation.READ_COMMITTED)
     public Read read(long user,long id) {
         if(!events.existsById(id)) throw ApiException.taskNotFound();
         relation(id,user);
+        // markRead is the atomic first-write-only repository operation. READ_COMMITTED
+        // lets a losing update observe the winner's time and current unread count,
+        // instead of the pre-update snapshot established by the membership check.
         inbox.markRead(id,user,clock.now());
         return new Read(relation(id,user).getReadAt(),inbox.countByUserIdAndReadAtIsNull(user));
     }
+
     private Detail render(Notification n,NotificationUser relation,long user) {
         TargetType targetType=TargetType.valueOf(n.getTargetType());
         Task task=targetType==TargetType.TASK?tasks.findByIdAndDisabledFalse(n.getTargetId()).orElse(null):null;

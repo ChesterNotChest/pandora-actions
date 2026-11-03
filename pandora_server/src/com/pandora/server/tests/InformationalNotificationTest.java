@@ -22,7 +22,7 @@ class InformationalNotificationTest {
     final UserFactsPort facts = mock(UserFactsPort.class);
     final TaskPermission permission = mock(TaskPermission.class);
     final JournalRepository journals = mock(JournalRepository.class);
-    final JournalAccess access = mock(JournalAccess.class);
+    final TargetAccess access = mock(TargetAccess.class);
     final CommentRepository comments = mock(CommentRepository.class);
     final Instant now = Instant.parse("2026-11-03T01:00:00Z");
     final TaskNotificationService service = new TaskNotificationService(events, inbox, tasks,
@@ -63,7 +63,7 @@ class InformationalNotificationTest {
         when(associations.findByTaskIdAndDisabledFalseOrderByIdAsc(71L))
                 .thenReturn(List.of(TaskUser.create(71,5), TaskUser.create(71,10)));
         for (long id : new long[]{5,6,7,8,10}) active(id);
-        for (long id : new long[]{5,6,7,10}) when(permission.canView(id,71,5)).thenReturn(true);
+        for (long id : new long[]{5,6,7,10}) when(access.canView(new UserFact(id,Role.EMPLOYEE),TargetType.TASK,71)).thenReturn(true);
         Comment c = new Comment("😀".repeat(170), TargetType.TASK,71,7,now);
         ReflectionTestUtils.setField(c,"id",201L);
         service.commentCreated(c);
@@ -82,7 +82,7 @@ class InformationalNotificationTest {
         when(journals.find(72)).thenReturn(Optional.of(j));
         when(comments.participantIds(TargetType.JOURNAL,72)).thenReturn(new LinkedHashSet<>(List.of(6L,7L,8L)));
         for(long id : new long[]{5,6,7,8}) active(id);
-        when(access.can(any(),any(),eq(PermissionOperation.view))).thenAnswer(i -> ((UserFact)i.getArgument(0)).id()!=8);
+        when(access.canView(any(),eq(TargetType.JOURNAL),eq(72L))).thenAnswer(i -> ((UserFact)i.getArgument(0)).id()!=8);
         Comment c = new Comment("comment",TargetType.JOURNAL,72,7,now);
         ReflectionTestUtils.setField(c,"id",202L);
         service.commentCreated(c);
@@ -101,7 +101,7 @@ class InformationalNotificationTest {
     @Test void assignmentOnlyNotifiesAddedVisiblePeopleAndPreservesRequest() {
         Task t = task();
         for(long id : new long[]{5,6,7}) active(id);
-        when(permission.canView(6,71,5)).thenReturn(true);
+        when(access.canView(new UserFact(6,Role.EMPLOYEE),TargetType.TASK,71)).thenReturn(true);
         service.assigned(71,5,List.of(5L,6L,6L,7L,8L));
         assertEquals(Set.of(6L),recipients());
         assertEquals(88L,t.getActiveRequestNotificationId());
@@ -111,7 +111,7 @@ class InformationalNotificationTest {
         task();
         when(associations.findByTaskIdAndDisabledFalseOrderByIdAsc(71L))
                 .thenReturn(List.of(TaskUser.create(71,6),TaskUser.create(71,7)));
-        for(long id : new long[]{5,6,7}) { active(id); when(permission.canView(id,71,5)).thenReturn(true); }
+        for(long id : new long[]{5,6,7}) { active(id); when(access.canView(new UserFact(id,Role.EMPLOYEE),TargetType.TASK,71)).thenReturn(true); }
         service.contentUpdated(71,7);
         assertEquals(Set.of(5L,6L),recipients());
         Notification n = saved();

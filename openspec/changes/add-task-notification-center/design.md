@@ -175,6 +175,14 @@ DTO detail 增加可空 commentId；既有 targetType/targetId 决定白名单�
 
 用户已明确“依旧不需要测试”：不运行 Maven/Flutter 测试或用测试命令做截图。采用独立本地 Flutter Web 预览入口、真实组件/适配器/路由和样例 HTTP，浏览器截屏。预览代码只留 outputs，不进入生产。允许构建、analyze、规格校验与差异检查；根目录 NOTIFICATION_UI_REVIEW.md 内嵌所有首版与扩展界面截图并列出未验证项。
 
-## dev ?????2026-11-03?
+## dev 合并衔接（2026-11-03）
 
-???????????????????????? dev ??????reviewEligible ?????????TaskReviewReopener ?????????????????????/???/?????????????????????????????????????? manage ????? dev subordinate ??????????????
+保留 dev 的 reviewEligible 投影、TaskReviewReopener 重审入口与任务/用户/关联锁序。任务关键内容、关联人或标签实际令进行中任务重新待审核时，由同一重审入口发布新请求；无变化、已待审核或免审不创建新轮次。仅关联人和标签变更不发送 TASK_CONTENT_UPDATED；测试夹具使用统一 manage/subordinate 组织事实，不以角色高低替代真实下级范围。
+
+## 2026-11-03 PR 接收规则审查与并发已读修复
+
+接收规则不保存第二套审核角色、职位高低或组织上下级判断。审核候选通过 UserFactsPort.idsWithRoles(EnumSet.allOf(Role.class)) 取得当前用户全集，再调用 TaskPermission.canReview / canView；角色是否有审核资格完全由权限模块决定。结果与内容更新共用 related(task)，仅从 TaskUserRepository 的有效关系方法取事实；评论参与者继续使用 CommentRepository.participantIds 的目标类型/id/有效过滤。四类查看型仍排除操作者，结果通知保持原规则，不扩大广播。
+
+查看型/结果投递及历史脱敏统一调用 TargetAccess.canView。该无异常读投影沿用 TaskPermission.canView 与 JournalAccess.can、当前创建人事实及目标有效性；通知服务不再拼装日志权限规则。当前在职事实仍由 UserFactsPort.findFresh 提供，不在通知中判断职位或部门。
+
+远程 CI 的并发标读失败源于 MySQL REPEATABLE READ：竞争失败的 UPDATE 未改变行，之后普通 SELECT 可能仍使用首次关系查询建立的未读快照。仅把显式标读事务设为 READ_COMMITTED，继续调用既有 NotificationUserRepository.markRead 的 read_at IS NULL 原子更新及 clearAutomatically，保证后续读取首次时间与未读数能看到赢家提交；不改变全局隔离级别、不覆盖首次时间。用屏障强制竞争者先读关系、另一请求先提交后再更新，验证返回时间、计数及他人独立未读。

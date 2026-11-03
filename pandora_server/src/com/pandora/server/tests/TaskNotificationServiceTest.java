@@ -22,10 +22,12 @@ class TaskNotificationServiceTest {
     final UserRepository users = mock(UserRepository.class);
     final UserFactsPort facts = mock(UserFactsPort.class);
     final TaskPermission permission = mock(TaskPermission.class);
+    final TargetAccess targetAccess = mock(TargetAccess.class);
     final Instant now = Instant.parse("2026-11-03T01:00:00Z");
     final TaskNotificationService service = new TaskNotificationService(events, inbox, tasks,
             associations, users, facts, permission,
-            new BusinessTime(Clock.fixed(now, ZoneOffset.UTC), ZoneId.of("+08:00")));
+            new BusinessTime(Clock.fixed(now, ZoneOffset.UTC), ZoneId.of("+08:00")),
+            mock(JournalRepository.class),targetAccess,mock(CommentRepository.class));
 
     Task task() {
         Task task = Task.create("private task", "body", 5L, now, now.plusSeconds(3600),
@@ -53,6 +55,7 @@ class TaskNotificationServiceTest {
         Task t = task(); saveEvents();
         when(facts.idsWithRoles(any())).thenReturn(Set.of(1L, 2L, 3L, 4L));
         active(1); active(2); active(3);
+        // Candidate enumeration must not hard-code which roles may ever review.
         when(permission.canReview(1, 5)).thenReturn(true);
         when(permission.canReview(2, 5)).thenReturn(true);
         when(permission.canView(1, 71, 5)).thenReturn(true);
@@ -63,6 +66,7 @@ class TaskNotificationServiceTest {
         List<Long> ids = new ArrayList<>();
         capture.getValue().forEach(r -> ids.add(r.getUserId()));
         assertEquals(List.of(1L), ids);
+        verify(facts).idsWithRoles(EnumSet.allOf(Role.class));
     }
     @Test void replayDoesNotRecomputeOrBackfillRecipients() {
         Task t = task(); Notification n = event(t, NotificationEventType.TASK_REVIEW_REQUESTED);
@@ -76,8 +80,8 @@ class TaskNotificationServiceTest {
         when(associations.findByTaskIdAndDisabledFalseOrderByIdAsc(71L)).thenReturn(List.of(
                 TaskUser.create(71,5), TaskUser.create(71,6), TaskUser.create(71,7)));
         for (long id : new long[]{5,6,7}) active(id);
-        when(permission.canView(5,71,5)).thenReturn(true);
-        when(permission.canView(6,71,5)).thenReturn(true);
+        when(targetAccess.canView(new UserFact(5,Role.TEAM_LEAD),TargetType.TASK,71)).thenReturn(true);
+        when(targetAccess.canView(new UserFact(6,Role.TEAM_LEAD),TargetType.TASK,71)).thenReturn(true);
         service.publishTaskEvent(t, NotificationEventType.TASK_REVIEW_APPROVED,1,101L);
         ArgumentCaptor<Iterable<NotificationUser>> capture = ArgumentCaptor.forClass(Iterable.class);
         verify(inbox).saveAll(capture.capture());

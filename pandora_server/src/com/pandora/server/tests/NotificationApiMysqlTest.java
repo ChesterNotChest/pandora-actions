@@ -27,6 +27,8 @@ class NotificationApiMysqlTest {
     @Autowired TaskNotificationService notices;
     @Autowired ModuleTestConfiguration.TestUsers users;
     @Autowired JdbcTemplate jdbc;
+    @org.springframework.test.context.bean.override.mockito.MockitoSpyBean
+    BusinessTime businessTime;
 
     long task(long owner) {
         return tasks.create(owner,TaskFixture.createRequest("api-notice-"+UUID.randomUUID(),
@@ -109,6 +111,35 @@ class NotificationApiMysqlTest {
             assertEquals(0,notices.unread(first.id()).unreadCount());
             assertNull(notices.detail(second.id(),request).readAt());
         } finally {start.countDown();pool.shutdownNow();}
+    }
+    @Test void losingReadSeesCommittedFirstTimeAndCountAfterEarlierSnapshot() throws Exception {
+        var owner=users.create(Role.EMPLOYEE);
+        var reader=users.create(Role.ADMIN);
+        var other=users.create(Role.FOUNDER);
+        long request=request(task(owner.id()));
+        var beforeUpdate=new CountDownLatch(1);
+        var winnerCommitted=new CountDownLatch(1);
+        var first=new java.util.concurrent.atomic.AtomicBoolean(true);
+        org.mockito.Mockito.doAnswer(invocation -> {
+            if(first.compareAndSet(true,false)) {
+                // Both membership and existence have already been read in this transaction.
+                beforeUpdate.countDown();
+                assertTrue(winnerCommitted.await(20,TimeUnit.SECONDS));
+            }
+            return invocation.callRealMethod();
+        }).when(businessTime).now();
+        var pool=Executors.newSingleThreadExecutor();
+        try {
+            var loser=pool.submit(()->notices.read(reader.id(),request));
+            assertTrue(beforeUpdate.await(20,TimeUnit.SECONDS));
+            var winner=notices.read(reader.id(),request);
+            assertNotNull(winner.readAt());
+            winnerCommitted.countDown();
+            var result=loser.get(20,TimeUnit.SECONDS);
+            assertEquals(winner.readAt(),result.readAt());
+            assertEquals(0,result.unreadCount());
+            assertNull(notices.detail(other.id(),request).readAt());
+        } finally {winnerCommitted.countDown();pool.shutdownNow();}
     }
     @Test void losingProcessingRightKeepsVisibleTargetButDisablesReview() throws Exception {
         var owner=users.create(Role.EMPLOYEE);
