@@ -31,4 +31,4 @@
 - 按月API测试验证本人creatorId、月份首末日期、摘要映射，以及不完整分页显式失败。
 - 定向新增测试 34 项已通过；全量结果以 outputs/fixes-full-test-20261025.log 及本次测试报告为准。
 
-最终本地回归：Flutter 全量 2538 项通过，0 失败；静态分析无问题；格式检查 514 文件无变更；OpenSpec 严格校验 63 项通过。完整证据见 `docs/validation/frontend-20261025.md`，未提交或推送。
+最终本地回归：Flutter 全量 2538 项通过，0 失败；静态分析无问题；格式检查 514 文件无变更；OpenSpec 严格校验 63 项通过。完整证据见 `openspec/changes/archive/2026-10-25-journal-month-calendar-and-fixed-tag-palette/evidence/frontend-20261025.md`，未提交或推送。

@@ -49,7 +49,7 @@ import '../personal_top_tasks/personal_top_tasks_visual_support.dart';
 
 const out = String.fromEnvironment(
   'APP_CAPTURE_OUT',
-  defaultValue: 'docs/app-pages-20261029/images',
+  defaultValue: '../.ci-artifacts/page-catalog/images',
 );
 
 class CatalogOverview implements TaskOverviewRepository {

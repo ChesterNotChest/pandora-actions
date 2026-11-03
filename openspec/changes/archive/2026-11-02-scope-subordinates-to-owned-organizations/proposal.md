@@ -24,4 +24,4 @@
 
 ## Impact
 
-另修正 `backend--task-user` 边界说明的审核引用，保留跨部门关联能力。部门/团队/人员目录仍按原查看规则开放。既有评论和标签读取随目标查看权自然收窄，不新增独立权限。用户已审阅当前截图并明确授权创建新分支、提交与 PR；验证详情见 `docs/validation/department-tree-permissions-20261102.md`。
+另修正 `backend--task-user` 边界说明的审核引用，保留跨部门关联能力。部门/团队/人员目录仍按原查看规则开放。既有评论和标签读取随目标查看权自然收窄，不新增独立权限。用户已审阅当前截图并明确授权创建新分支、提交与 PR；验证详情见 `openspec/changes/archive/2026-11-02-scope-subordinates-to-owned-organizations/evidence/department-tree-permissions-20261102.md`。
