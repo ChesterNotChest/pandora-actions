@@ -27,10 +27,18 @@ Spec: [spec.md](spec.md)
   - [X] pandora_actions/test/field/profile/field_profile_page_test.dart::深色主题 + 1.3 字号仍完整呈现真实数据，无溢出异常
   - [X] pandora_actions/test/field/profile/field_profile_page_test.dart::360x720 小屏：内容不溢出，滚动后退出入口仍可达
   - [X] pandora_actions/test/field/profile/field_profile_page_test.dart::改密页不接刷新手势，返回回到概览
+  - [X] pandora_actions/test/field/profile/field_profile_section_return_test.dart::页眉返回一次从编辑路由回到概览并同步路径
+  - [X] pandora_actions/test/field/profile/field_profile_section_return_test.dart::系统返回一次从编辑路由回到概览并同步路径
+  - [X] pandora_actions/test/field/profile/field_profile_section_return_test.dart::页眉返回一次从密码路由回到概览并同步路径
+  - [X] pandora_actions/test/field/profile/field_profile_section_return_test.dart::系统返回一次从密码路由回到概览并同步路径
+  - [X] pandora_actions/test/field/profile/field_profile_section_return_test.dart::从概览进入编辑后页眉返回一次即回概览
+  - [X] pandora_actions/test/field/profile/field_profile_section_return_test.dart::从概览进入编辑后系统返回一次即回概览
+  - [X] pandora_actions/test/field/profile/field_profile_section_return_test.dart::从概览进入改密后页眉返回一次即回概览
+  - [X] pandora_actions/test/field/profile/field_profile_section_return_test.dart::从概览进入改密后系统返回一次即回概览
   - [X] pandora_actions/test/field/profile/field_profile_page_test.dart::下拉手势触发重新读取，且与刷新入口复用同一协调
   - [X] pandora_actions/test/field/profile/field_profile_page_test.dart::页面不可见时不发请求，重新可见后读取
   - [ ] 覆盖缺口：未在「窄屏 + 放大字号」同一组合下断言内容无遮挡/溢出；现有用例分别覆盖 390×844 且 1.3 字号下的留白与页眉、900×1600 且 1.3 字号下的无异常、360×720 且 1.0 字号下的滚动可达。
-- Assertion scope: 概览在系统 SafeArea 之后只保留 24px，无 `PageHeader`/栏名/返回/刷新；修改资料和改密子页保留标准页眉与返回；下拉手势会重新读取资料与统计；可见性恢复用例只断言重新读取资料（`readProfileCalls`），未断言统计。页眉/字号组合的遮挡仍缺直接断言。
+- Assertion scope: 概览在系统 SafeArea 之后只保留 24px，无 `PageHeader`/栏名/返回/刷新；修改资料和改密子页保留标准页眉与返回。从概览进入分区或直接打开分区路由后，页眉/系统返回一次即显示概览，位置同步为 `/profile`。下拉手势会重新读取资料与统计；可见性恢复用例只断言重新读取资料（`readProfileCalls`），未断言统计。页眉/字号组合的遮挡仍缺直接断言。
 - Coverage note: `[ ]` 行是窄屏与放大字号组合的覆盖缺口，不是把分别通过的用例外推为组合通过。
 
 ### Requirement: 陈列个人信息

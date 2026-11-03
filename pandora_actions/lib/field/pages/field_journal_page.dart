@@ -197,8 +197,8 @@ class _JournalEditorPageState extends State<JournalEditorPage> {
       key: const Key('field-journal-frame'),
       // 页眉只放当天日期的业务上下文；正文不重复日期。「个人十大任务」的
       // 入口在**视图页眉**（`frontend--field-navigation`），日志页不再提供
-      // 翻转动作 —— 同一入口不出现在两个页面上。月历首页的创建/唯一人员
-      // 查找动作由 JournalCalendarPage 负责；本编辑页没有下级快捷入口。
+      // 翻转动作。月历首页的创建日志动作由 JournalCalendarPage 负责；
+      // 人员查找只在视图页眉提供，本编辑页没有下级快捷入口。
       header: PageHeader(
         key: const Key('journal-page-header'),
         showBack: widget.businessDate != null,

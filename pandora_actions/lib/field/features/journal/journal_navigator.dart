@@ -99,6 +99,13 @@ class RouteJournalNavigator implements JournalNavigator {
 
   @override
   void back(BuildContext context) {
+    // 首页展开全文、人员详情中的日志使用原生覆盖层；先弹出承载阅读页
+    // 的 Navigator，避免依赖该覆盖层并不继承的 GoRouter 上下文。
+    final NavigatorState? navigator = Navigator.maybeOf(context);
+    if (navigator != null && navigator.canPop()) {
+      navigator.pop();
+      return;
+    }
     // 详情/只读全文是 push 上来的：pop 精确回到来源页（来源页的草稿、分页与
     // 滚动位置都还在）。
     if (context.canPop()) {

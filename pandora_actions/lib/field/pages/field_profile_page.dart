@@ -176,7 +176,22 @@ class _FieldProfilePageState extends State<FieldProfilePage> {
 
   void _openSection(ProfileSection section) => _applySection(section);
 
-  void _closeSection() => _applySection(ProfileSection.overview);
+  /// 返回概览，并让真实子路由的位置一起回到 `/profile`。
+  ///
+  /// 从控制器的页内入口进入时位置仍是 `/profile`，只切 section 即可；
+  /// 从 `/profile/edit`、`/profile/password` 路由进入时则必须同步路由，
+  /// 否则画面虽回到概览，地址仍是子分区，下一次返回才会真正离开。
+  void _closeSection() {
+    final GoRouter? router = GoRouter.maybeOf(context);
+    final String path = router?.state.uri.path ?? '';
+    if (router != null &&
+        (path == FieldRoutes.profileEdit ||
+            path == FieldRoutes.profilePassword)) {
+      router.go(FieldRoutes.profile);
+      return;
+    }
+    _applySection(ProfileSection.overview);
+  }
 
   /// 退出完成或会话失效后回到登录入口。
   ///
