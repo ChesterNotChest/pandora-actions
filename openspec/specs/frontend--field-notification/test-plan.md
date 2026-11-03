@@ -151,3 +151,30 @@ Spec: [spec.md](spec.md)
   - [X] pandora_actions/test/field/notifications/notification_pages_test.dart::left swipe reveals actions; failure preserves row; deletion removes it
 - Assertion scope: 右滑不展开、左滑显示两个操作；显式调用设未读；删除失败保留行，成功移除，滑动本身不删除。
 - Coverage note: 红点恢复和权威徽标更新由API/截图补充，现有组件用例未逐条断言所有刷新组合。
+
+### Requirement: 审核结果使用统一工作变动提示
+
+#### Scenario: 创建和编辑审核通过文案一致
+
+- Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/TaskAutomaticApprovalNotificationTest.java::approvalAndCloseBodiesUseWorkChangeMessages
+  - [X] pandora_server/src/com/pandora/server/tests/TaskAutomaticApprovalNotificationTest.java::historicalResultBodiesUseUnifiedMessagesInListAndDetail
+  - [X] pandora_actions/test/field/notifications/notification_result_copy_test.dart::approval results show the same work change message in list and detail
+- Assertion scope: 后端新事件以及种入旧正文的历史通过事件在列表/详情返回约定提示；前端列表与详情展示同一正文，不显示内容更新或审核动作。
+
+#### Scenario: 成功关闭提示工作动向
+
+- Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/TaskAutomaticApprovalNotificationTest.java::approvalAndCloseBodiesUseWorkChangeMessages
+  - [X] pandora_server/src/com/pandora/server/tests/TaskAutomaticApprovalNotificationTest.java::historicalResultBodiesUseUnifiedMessagesInListAndDetail
+  - [X] pandora_actions/test/field/notifications/notification_result_copy_test.dart::closed results show the work direction message in list and detail
+- Assertion scope: 新事件以及种入旧正文的历史关闭事件在列表/详情包含任务名与约定工作动向提示，前端显示一致。
+
+#### Scenario: 失权结果通知不泄露任务
+
+- Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/TaskNotificationServiceTest.java::historicalRelationPersistsButAllTargetAndPeopleFieldsAreMasked
+  - [X] pandora_server/src/com/pandora/server/tests/TaskAutomaticApprovalNotificationTest.java::historicalResultBodiesUseUnifiedMessagesInListAndDetail
+  - [X] pandora_server/src/com/pandora/server/tests/NotificationMysqlTest.java::automaticManualAndLegacyResultsPreserveRealProcessorMetadata
+  - [X] pandora_actions/test/field/notifications/notification_result_copy_test.dart::masked result messages never restore the task name
+- Assertion scope: 后端失权响应隐藏正文/名称/人员；前端列表与详情仅显示中性说明且无目标入口。

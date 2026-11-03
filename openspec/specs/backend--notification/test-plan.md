@@ -26,14 +26,15 @@ Spec: [spec.md](spec.md)
 
 - Test/check:
   - [X] pandora_server/src/com/pandora/server/tests/NotificationMysqlTest.java::rejectResubmitAndCloseCyclesKeepDistinctSharedRequests
-- Assertion scope: 审核驳回/重提/通过与关闭驳回/通过产生六类事件，新旧请求不复用。
+- Assertion scope: 补充断言：审核和关闭的通过/驳回事件类型及每轮请求引用分别正确；人工创建在审核前通过数为零，通过后为一。
 
 #### Scenario: 结果无需再次处理
 
 - Test/check:
-  - [ ] python scripts/ci/run_checks.py backend
-- Assertion scope: 待核对该场景的具体定位与断言；对应合同为：- WHEN 收件人打开审核通过或关闭成功等结果通知 - THEN 可阅读结果和访问当前仍可见的任务，没有该结果通知的同意或驳回动作
-- Coverage note: 仅列现有套件入口，尚未确认具名场景映射；该条不表示已有完整覆盖或运行通过。
+  - [X] pandora_server/src/com/pandora/server/tests/TaskAutomaticApprovalNotificationTest.java::automaticApprovalUsesResultRecipientsAndNeverNeedsProcessing
+  - [X] pandora_server/src/com/pandora/server/tests/NotificationMysqlTest.java::manualReviewWithoutRequestKeepsProcessorMetadata
+  - [X] pandora_server/src/com/pandora/server/tests/NotificationMysqlTest.java::automaticManualAndLegacyResultsPreserveRealProcessorMetadata
+- Assertion scope: 即时通过使用 NOT_REQUIRED，按创建者/当前有效关联人去重及权限过滤且不能再次处理；自动结果有明确原因而无人工处理人，人工及既有无请求结果保留真实处理人和时间。
 
 ### Requirement: 请求按处理权限投递而结果按任务相关性投递
 
@@ -174,15 +175,13 @@ Spec: [spec.md](spec.md)
 
 - Test/check:
   - [X] pandora_server/src/com/pandora/server/tests/NotificationMysqlTest.java::initialAssignmentIsIdempotentAndReAddingCreatesAnotherEvent
-- Assertion scope: 初始/重复关联不重复投递，移除后重新关联产生新事件，活动请求不变。
+- Assertion scope: 重复关联集合不新增关联事件；移除后重新加入仅向本次新增者投递，不补发旧事件。
 
 #### Scenario: 同一编辑发生重审
 
 - Test/check:
-  - [X] pandora_server/src/com/pandora/server/tests/NotificationMysqlTest.java::changedContentPublishesInformationalEventButNoOpDoesNot
-  - [X] pandora_server/src/com/pandora/server/tests/NotificationMysqlTest.java::taskCommentPersistsRecipientsWithoutChangingOpenRequest
-- Assertion scope: 实际内容变化产生查看型通知，无变化不产生；评论通知保留活动审核请求。
-- Coverage note: 同次编辑引发重审的每个内容字段组合仍需补核。
+  - [X] pandora_server/src/com/pandora/server/tests/NotificationMysqlTest.java::contentEditRequestsReviewWithoutPrematureApproval
+- Assertion scope: 实际内容变更重审时只新增请求，不新发内容更新或通过；通过后只新增一条该轮通过结果。
 
 ### Requirement: 查看型通知沿用原子发布和当前目标脱敏
 
@@ -224,3 +223,36 @@ Spec: [spec.md](spec.md)
   - [X] pandora_server/src/com/pandora/server/tests/NotificationApiMysqlTest.java::delayedReadCannotRestoreDeletedMembership
 - Assertion scope: 个人设未读/幂等删除、统计及分页排除、401/403/404、他人独立、迟到标读不恢复已删除关系。
 - Coverage note: 删除后跨进程重登及原事件重放的联合端到端检查未单列；行保留与原事件去重分别验证。
+
+### Requirement: 免审转换产生即时审核通过结果
+
+#### Scenario: 免审创建即时通过
+
+- Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/NotificationMysqlTest.java::exemptCreationApprovesAfterInitialAssigneesAreSaved
+- Assertion scope: 真实创建服务保存进行中任务，创建者与有效可见关联人各收到一次通过，无申请或内容更新。
+
+#### Scenario: 免审实际编辑即时通过
+
+- Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/NotificationMysqlTest.java::exemptContentAssigneeAndTagEditsEachApproveOnce
+  - [X] pandora_server/src/com/pandora/server/tests/TaskReviewNotificationMergeTest.java::exemptCreatorPublishesApprovalWithoutReviewRequest
+- Assertion scope: 真实内容、关联和标签编辑每次实际变更仅发一个通过结果，收件人为变更后当前合法相关人，无申请或内容更新。
+
+#### Scenario: 无变化保存不通知
+
+- Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/NotificationMysqlTest.java::exemptNoOpContentAssigneeAndTagEditsDoNotNotify
+- Assertion scope: 相同内容、相同关联集合及相同标签集合均不增加通过、申请或内容更新事件。
+
+#### Scenario: 免审重新提交隔离旧轮次
+
+- Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/NotificationMysqlTest.java::exemptResubmissionApprovesWithoutReopeningOldRequest
+- Assertion scope: 被驳回后创建者成为免审，内容未变化的重提仍变进行中，只发一次新通过，旧轮次无法处理且无新申请。
+
+#### Scenario: 即时通过通知失败回滚
+
+- Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/NotificationMysqlTest.java::automaticApprovalRecipientFailureRollsBackMutation
+- Assertion scope: 向收件关系仓储注入失败，真实服务创建、编辑和重提均回滚，业务状态/内容、revision、事件和关系不留半成品。

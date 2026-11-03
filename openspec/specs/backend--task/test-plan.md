@@ -1089,16 +1089,22 @@ Spec: [spec.md](spec.md)
 
 - Test/check:
   - [X] pandora_server/src/com/pandora/server/tests/NotificationMysqlTest.java::rejectResubmitAndCloseCyclesKeepDistinctSharedRequests
-- Assertion scope: 审核驳回/重提/通过与关闭驳回/通过产生六类事件，新旧请求不复用。
+  - [X] pandora_server/src/com/pandora/server/tests/NotificationMysqlTest.java::contentEditRequestsReviewWithoutPrematureApproval
+  - [X] pandora_server/src/com/pandora/server/tests/NotificationMysqlTest.java::mergedAssigneeAndTagEditsPublishNewRequestsOnlyForRealReopen
+  - [X] pandora_server/src/com/pandora/server/tests/NotificationMysqlTest.java::exemptCreationApprovesAfterInitialAssigneesAreSaved
+  - [X] pandora_server/src/com/pandora/server/tests/NotificationMysqlTest.java::exemptContentAssigneeAndTagEditsEachApproveOnce
+  - [X] pandora_server/src/com/pandora/server/tests/NotificationMysqlTest.java::exemptResubmissionApprovesWithoutReopeningOldRequest
+- Assertion scope: 六类人工审核/关闭事件引用各自轮次；内容、关联和标签实际重审发起请求，人工重提不产生内容更新；免审创建、实际编辑及重提产生通过结果而无新请求或内容更新，新增关联通知独立保留。
+- Coverage note: 首行同时核对人工重提后的内容更新事件数量；其他行共享实际编辑、免审和关联通知的覆盖。
 
 #### Scenario: 失败和无变化不产生通知
 
 - Test/check:
-  - [X] pandora_server/src/com/pandora/server/tests/TaskReviewNotificationMergeTest.java::exemptCreatorDoesNotPublishReviewRequest
   - [X] pandora_server/src/com/pandora/server/tests/TaskReviewNotificationMergeTest.java::conflictingStateDoesNotLeaveNotification
-  - [X] pandora_server/src/com/pandora/server/tests/NotificationMysqlTest.java::changedContentPublishesInformationalEventButNoOpDoesNot
-- Assertion scope: 免审、状态冲突及无变化不发布审核或内容事件。
-- Coverage note: 各类校验/授权失败不落通知的组合仍待补核。
+  - [X] pandora_server/src/com/pandora/server/tests/NotificationMysqlTest.java::automaticApprovalRecipientFailureRollsBackMutation
+  - [X] pandora_server/src/com/pandora/server/tests/NotificationMysqlTest.java::exemptNoOpContentAssigneeAndTagEditsDoNotNotify
+- Assertion scope: 状态冲突不发布通知，收件关系写入失败使业务、事件及关系回滚；内容、关联和标签无变化保存不增加任何事件。
+- Coverage note: 尚未逐项核对各类校验和授权失败时不落通知及收件关系的断言。
 
 ### Requirement: 每轮请求独立且全部入口处理统一结案
 
@@ -1142,13 +1148,14 @@ Spec: [spec.md](spec.md)
 #### Scenario: 审核期间新增关联或评论
 
 - Test/check:
-  - [X] pandora_server/src/com/pandora/server/tests/NotificationMysqlTest.java::changedContentPublishesInformationalEventButNoOpDoesNot
+  - [X] pandora_server/src/com/pandora/server/tests/NotificationMysqlTest.java::initialAssignmentIsIdempotentAndReAddingCreatesAnotherEvent
   - [X] pandora_server/src/com/pandora/server/tests/NotificationMysqlTest.java::taskCommentPersistsRecipientsWithoutChangingOpenRequest
-- Assertion scope: 实际内容变化产生查看型通知，无变化不产生；评论通知保留活动审核请求。
-- Coverage note: 同次编辑引发重审的每个内容字段组合仍需补核。
+- Assertion scope: 待审核任务新增关联或评论分别投递查看型通知，原活动请求保持不变；重复关联不重发，新增关联者能按当前权限查看目标。
 
 #### Scenario: 沿用 dev 的关联人及标签实际重审
 
 - Test/check:
   - [X] pandora_server/src/com/pandora/server/tests/NotificationMysqlTest.java::mergedAssigneeAndTagEditsPublishNewRequestsOnlyForRealReopen
-- Assertion scope: 关联人/标签实际触发重审时发布新请求，无变化和已待审核不重复发布，不发内容更新事件。
+  - [X] pandora_server/src/com/pandora/server/tests/NotificationMysqlTest.java::initialAssignmentIsIdempotentAndReAddingCreatesAnotherEvent
+  - [X] pandora_server/src/com/pandora/server/tests/TaskReviewNotificationMergeTest.java::alreadyPendingDoesNotReplaceExistingNotificationRound
+- Assertion scope: 关联和标签实际重审各产生新请求，合法审核人可处理；无变化和已待审核不重复建立请求，不发布内容更新。
