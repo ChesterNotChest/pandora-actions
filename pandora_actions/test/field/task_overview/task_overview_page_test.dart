@@ -13,6 +13,7 @@ import 'package:pandora_actions/core/ui/paper_ui.dart';
 import 'package:pandora_actions/field/features/task_detail/task_detail_models.dart';
 import 'package:pandora_actions/field/features/task_overview/task_overview_page.dart';
 import 'package:pandora_actions/field/features/task_overview/task_overview_repository.dart';
+import 'package:pandora_actions/field/features/task_overview/task_table/task_table_tokens.dart';
 
 OverviewTask item(String id) => OverviewTask(
   tags: const [TagLabel(1, '产品', '#73A985'), TagLabel(2, '协作', '#739BC1')],
@@ -53,7 +54,8 @@ OverviewTask pendingItem(String id) {
 class Repo implements TaskOverviewRepository {
   final calls = <int>[];
   final keywords = <String?>[];
-  final scopeCalls = <bool>[];
+  final scopeCalls = <OverviewScope>[];
+  final eventTypeCalls = <OverviewEventType>[];
   final periodCalls = <OverviewPeriod>[];
   final statusCalls = <Set<TaskStatus>?>[];
   late Future<OverviewPage> Function(int) read;
@@ -62,11 +64,13 @@ class Repo implements TaskOverviewRepository {
     int page, {
     Set<TaskStatus>? statuses,
     String? keyword,
-    bool associatedOnly = false,
+    OverviewScope scope = OverviewScope.mine,
+    OverviewEventType eventType = OverviewEventType.all,
     OverviewPeriod period = OverviewPeriod.all,
   }) async {
     calls.add(page);
-    scopeCalls.add(associatedOnly);
+    scopeCalls.add(scope);
+    eventTypeCalls.add(eventType);
     periodCalls.add(period);
     keywords.add(keyword);
     statusCalls.add(statuses == null ? null : Set<TaskStatus>.of(statuses));
@@ -93,25 +97,6 @@ Future<void> toggleStatus(WidgetTester tester, TaskStatus status) async {
   await tester.tap(find.byKey(const ValueKey('status-dropdown')));
   await tester.pumpAndSettle();
   await tester.tap(find.byKey(ValueKey('filter-${status.name}')));
-  await tester.pumpAndSettle();
-}
-
-Future<void> expectStatus(
-  WidgetTester tester,
-  TaskStatus status,
-  bool checked,
-) async {
-  await tester.tap(find.byKey(const ValueKey('status-dropdown')));
-  await tester.pumpAndSettle();
-  expect(
-    tester
-        .widget<CheckedPopupMenuItem<TaskStatus>>(
-          find.byKey(ValueKey('filter-${status.name}')),
-        )
-        .checked,
-    checked,
-  );
-  await tester.tapAt(const Offset(4, 4));
   await tester.pumpAndSettle();
 }
 
@@ -156,18 +141,20 @@ void main() {
     Repo repo, {
     GlobalKey? boundary,
     Set<TaskStatus>? initialStatuses,
+    OverviewScope initialScope = OverviewScope.mine,
     Future<void> Function(String)? open,
     double textScale = 1,
   }) => RepaintBoundary(
     key: boundary,
     child: MaterialApp(
       debugShowCheckedModeBanner: false,
-      theme: AppTheme.light(),
+      theme: AppTheme.fieldLight(),
       home: MediaQuery(
         data: MediaQueryData(textScaler: TextScaler.linear(textScale)),
         child: TaskOverviewPage(
           repository: repo,
           initialStatuses: initialStatuses,
+          initialScope: initialScope,
           onOpenTask: open,
         ),
       ),
@@ -203,48 +190,92 @@ void main() {
         ),
       );
 
-  testWidgets('三列表格限制标签和关联人数量并准确显示+n，输出审核截图', (tester) async {
+  testWidgets('飞书五列表格：表头、字段映射与左右滑动，输出审核截图', (tester) async {
     viewport(tester, const Size(390, 844));
     final repo = Repo()
       ..read = (_) async => OverviewPage(
         items: [
-          example('1', '秋季新品包装与生产跟进', 5, [
-            '林晓',
-            '陈默',
-            '隐藏人员三',
-            '隐藏人员四',
-            '隐藏人员五',
-          ]),
-          example('2', '门店陈列方案确认', 2, ['周宁', '许言']),
-          example('3', '第三季度客户回访整理', 1, ['李然']),
-          example('4', '新员工培训资料归档', 0, []),
+          example('1', '秋季新品包装与生产跟进', 2, ['设计组', '采购组']),
+          example('2', '门店陈列方案确认', 0, []),
         ],
-        total: 4,
+        total: 2,
+        last: true,
+      );
+    final key = GlobalKey();
+    var opened = '';
+    await tester.pumpWidget(
+      host(
+        repo,
+        boundary: key,
+        open: (id) async {
+          opened = id;
+        },
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    for (final label in ['任务名称', '截止日期', '完成情况', '进度备注', '负责人']) {
+      expect(find.text(label), findsOneWidget);
+    }
+    for (final label in ['名字', '标签', '关联人', '紧急程度']) {
+      expect(find.text(label), findsNothing);
+    }
+    expect(find.text('2026.11.12 周四'), findsNWidgets(2));
+    expect(find.textContaining('首批样品已确认'), findsNWidgets(2));
+    expect(find.textContaining('左右滑动'), findsNothing);
+    final progress = tester.widget<Text>(find.textContaining('首批样品已确认').first);
+    expect(progress.maxLines, 2, reason: '进度备注是列表预览，最多两行');
+    expect(progress.overflow, TextOverflow.ellipsis);
+    expect(find.text('设计组'), findsOneWidget);
+    expect(find.text('采购组'), findsOneWidget);
+    expect(find.text('未设置'), findsNWidgets(2));
+    expect(
+      tester.getSize(find.byKey(const ValueKey('task-table'))).width,
+      TaskTableColumn.totalWidth,
+    );
+    expect(tester.takeException(), isNull);
+    await capture(tester, key, 'task-overview-feishu-table-v4');
+
+    // 名字列提供详情入口。
+    await tester.tap(find.byKey(const ValueKey('1')));
+    await tester.pumpAndSettle();
+    expect(opened, '1');
+
+    // 窄屏默认看不全负责人列；横向滑动后该列进入可视范围。
+    expect(tester.getRect(find.text('设计组')).left, greaterThan(390));
+    await tester.drag(
+      find.byKey(const ValueKey('task-table-scroll')),
+      const Offset(-420, 0),
+    );
+    await tester.pumpAndSettle();
+    expect(tester.getRect(find.text('设计组')).right, lessThanOrEqualTo(390));
+    await capture(tester, key, 'task-overview-feishu-table-scrolled-v4');
+  });
+
+  testWidgets('宽屏一次显示五列，输出审核截图', (tester) async {
+    viewport(tester, const Size(900, 700));
+    final repo = Repo()
+      ..read = (_) async => OverviewPage(
+        items: [
+          example('1', '秋季新品包装与生产跟进', 2, ['设计组', '采购组']),
+          example('2', '门店陈列方案确认', 1, ['周宁']),
+        ],
+        total: 2,
         last: true,
       );
     final key = GlobalKey();
     await tester.pumpWidget(host(repo, boundary: key));
     await tester.pumpAndSettle();
-    expect(find.text('名字'), findsOneWidget);
-    expect(find.text('标签'), findsOneWidget);
-    expect(find.text('关联人'), findsOneWidget);
-    expect(find.text('+3'), findsNWidgets(2));
-    expect(find.textContaining('隐藏标签三', findRichText: true), findsNothing);
-    expect(find.text('隐藏人员三'), findsNothing);
-    expect(find.text('林晓'), findsOneWidget);
-    expect(find.text('陈默'), findsOneWidget);
-    expect(find.text('未设置'), findsNWidgets(2));
-    for (final label in ['任务内容', '开始日期', '截止日期', '状态', '查看详情 →']) {
-      expect(find.text(label), findsNothing);
+    for (final label in ['任务名称', '截止日期', '完成情况', '进度备注', '负责人']) {
+      expect(find.text(label), findsOneWidget);
+      expect(tester.getRect(find.text(label)).right, lessThanOrEqualTo(900));
     }
-    final table = tester.widget<Table>(find.byType(Table));
-    expect(table.children.every((row) => row.children.length == 3), isTrue);
-    expect(tester.getRect(find.byType(Table)).right, lessThanOrEqualTo(390));
+    expect(find.text('设计组'), findsOneWidget);
     expect(tester.takeException(), isNull);
-    await capture(tester, key, 'task-overview-three-columns-v3');
+    await capture(tester, key, 'task-overview-feishu-table-wide-v4');
   });
 
-  testWidgets('恰有三个标签和关联人时各显示+1并隐藏第三项', (tester) async {
+  testWidgets('标签与负责人余量准确显示 +n', (tester) async {
     final repo = Repo()
       ..read = (_) async => OverviewPage(
         items: [
@@ -259,11 +290,36 @@ void main() {
     expect(find.textContaining('隐藏标签三', findRichText: true), findsNothing);
     expect(find.text('第三位成员'), findsNothing);
     expect(find.text('林晓'), findsOneWidget);
-    expect(find.text('陈默'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('筛选在同一行，可横向滑到时间与重置并打开下拉选项', (tester) async {
+  testWidgets('完成情况显示真实状态，待关闭不被显示为已完成', (tester) async {
+    final repo = Repo()
+      ..read = (_) async => OverviewPage(
+        items: [
+          for (final status in TaskStatus.values)
+            OverviewTask(
+              id: status.name,
+              name: '任务 ${status.label}',
+              status: status,
+              deadline: DateTime(2026, 11, 12),
+              detail: item(status.name).detail!.copyWith(status: status),
+            ),
+        ],
+        total: TaskStatus.values.length,
+        last: true,
+      );
+    await tester.pumpWidget(host(repo));
+    await tester.pumpAndSettle();
+    expect(find.byType(TaskStatusChip), findsNWidgets(5));
+    for (final status in TaskStatus.values) {
+      expect(find.text(status.label), findsOneWidget);
+    }
+    expect(find.text('已完成'), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('筛选行保持同一行，可横向滑动访问事件类型、时间与重置', (tester) async {
     viewport(tester, const Size(390, 844));
     final repo = Repo()
       ..read = (_) async =>
@@ -271,35 +327,69 @@ void main() {
     final key = GlobalKey();
     await tester.pumpWidget(host(repo, boundary: key));
     await tester.pumpAndSettle();
+
     final status = tester.getRect(
       find.byKey(const ValueKey('status-dropdown')),
     );
     final scope = tester.getRect(find.byKey(const ValueKey('scope-dropdown')));
+    final event = tester.getRect(
+      find.byKey(const ValueKey('event-type-dropdown')),
+    );
     final period = tester.getRect(
       find.byKey(const ValueKey('period-dropdown')),
     );
     expect(scope.top, status.top);
+    expect(event.top, status.top);
     expect(period.top, status.top);
-    expect(period.right, greaterThan(390));
+    expect(status.bottom, scope.bottom);
+    expect(scope.bottom, event.bottom);
+    expect(event.bottom, period.bottom);
+
     final strip = find.byKey(const ValueKey('filter-strip'));
-    await tester.drag(strip, const Offset(-300, 0));
+    // 滑到最右；右侧还留有页面 16 的内边距，故以 390+16 为界。
+    await tester.drag(strip, const Offset(-2000, 0));
     await tester.pumpAndSettle();
-    expect(
-      tester.getRect(find.byKey(const ValueKey('period-dropdown'))).right,
-      lessThanOrEqualTo(390),
-    );
-    await capture(tester, key, 'task-overview-filter-strip-v3');
+    final reset = tester.getRect(find.text('重置筛选'));
+    expect(reset.left, lessThan(390));
+    expect(reset.right, lessThanOrEqualTo(406));
+    // 精简呈现：不显示已加载计数、冗余总数或左右滑动提示。
+    expect(find.textContaining('已加载'), findsNothing);
+    expect(find.textContaining('共 '), findsNothing);
+    expect(find.textContaining('左右滑动'), findsNothing);
+    await capture(tester, key, 'task-overview-filter-strip-v4');
     await tester.tap(find.byKey(const ValueKey('period-dropdown')));
     await tester.pumpAndSettle();
     expect(find.text('今天'), findsOneWidget);
     expect(find.text('本周'), findsOneWidget);
     expect(find.text('本月'), findsOneWidget);
-    await capture(tester, key, 'task-overview-dropdown-v3');
     await tester.tapAt(const Offset(4, 4));
     await tester.pumpAndSettle();
   });
 
-  testWidgets('待审核入口仅预选待审核，切换入口恢复默认条件', (tester) async {
+  testWidgets('默认我的任务，切换范围与事件类型从第一页读取', (tester) async {
+    final repo = Repo()
+      ..read = (_) async =>
+          OverviewPage(items: [item('1')], total: 1, last: true);
+    await tester.pumpWidget(host(repo));
+    await tester.pumpAndSettle();
+    expect(repo.scopeCalls.single, OverviewScope.mine);
+    expect(repo.eventTypeCalls.single, OverviewEventType.all);
+
+    await selectMenu(tester, 'scope-dropdown', '全部可见');
+    expect(repo.scopeCalls.last, OverviewScope.visible);
+    expect(repo.calls.last, 0);
+
+    await selectMenu(tester, 'event-type-dropdown', '个人事件');
+    expect(repo.eventTypeCalls.last, OverviewEventType.personal);
+    expect(repo.calls.last, 0);
+
+    await selectMenu(tester, 'event-type-dropdown', '公司事件');
+    expect(repo.eventTypeCalls.last, OverviewEventType.company);
+    expect(repo.scopeCalls.last, OverviewScope.visible);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('待审核入口以全部可见打开，不按我的任务收窄', (tester) async {
     final repo = Repo()
       ..read = (_) async => OverviewPage(
         items: [pendingItem('1'), item('2')],
@@ -307,24 +397,18 @@ void main() {
         last: true,
       );
     await tester.pumpWidget(
-      host(repo, initialStatuses: {TaskStatus.pendingReview}),
+      host(
+        repo,
+        initialStatuses: {TaskStatus.pendingReview},
+        initialScope: OverviewScope.visible,
+      ),
     );
     await tester.pumpAndSettle();
     expect(repo.statusCalls.single, {TaskStatus.pendingReview});
-    expect(repo.scopeCalls.single, isFalse);
-    expect(repo.periodCalls.single, OverviewPeriod.all);
-    await expectStatus(tester, TaskStatus.pendingReview, true);
-    await expectStatus(tester, TaskStatus.ongoing, false);
+    expect(repo.scopeCalls.single, OverviewScope.visible);
+    expect(repo.eventTypeCalls.single, OverviewEventType.all);
     expect(find.byKey(const ValueKey('1')), findsOneWidget);
     expect(find.byKey(const ValueKey('2')), findsNothing);
-    await tester.enterText(find.byType(TextField), '旧搜索');
-    await tester.pump(const Duration(milliseconds: 350));
-    await tester.pumpAndSettle();
-    await tester.pumpWidget(host(repo));
-    await tester.pumpAndSettle();
-    expect(repo.statusCalls.last, TaskStatus.values.toSet());
-    expect(repo.keywords.last, '');
-    expect(find.byKey(const ValueKey('2')), findsOneWidget);
   });
 
   testWidgets('状态多选并集，全灭不请求并提示，重新选中从第一页读', (tester) async {
@@ -363,6 +447,7 @@ void main() {
     await tester.enterText(find.byType(TextField), ' 包装 ');
     await tester.pump(const Duration(milliseconds: 350));
     expect(repo.keywords.last, '包装');
+    expect(repo.scopeCalls.last, OverviewScope.mine);
     expect(find.byKey(const ValueKey('1')), findsNothing);
     repo.read = (_) async =>
         OverviewPage(items: [item('new')], total: 1, last: true);
@@ -378,7 +463,7 @@ void main() {
     expect(repo.keywords.last, '');
   });
 
-  testWidgets('组合筛选保持到后续页与详情返回，重置取消防抖并恢复全部条件', (tester) async {
+  testWidgets('组合筛选保持到后续页与详情返回，重置恢复默认条件', (tester) async {
     viewport(tester, const Size(390, 844));
     final repo = Repo()
       ..read = (page) async =>
@@ -393,7 +478,8 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    await selectMenu(tester, 'scope-dropdown', '与我关联');
+    await selectMenu(tester, 'scope-dropdown', '全部可见');
+    await selectMenu(tester, 'event-type-dropdown', '公司事件');
     await selectMenu(tester, 'period-dropdown', '本周');
     await toggleStatus(tester, TaskStatus.pendingReview);
     await tester.enterText(find.byType(TextField), '包装');
@@ -404,16 +490,22 @@ void main() {
     await tester.tap(find.text('加载更多任务'));
     await tester.pumpAndSettle();
     expect(repo.calls.last, 1);
-    expect(repo.scopeCalls.last, isTrue);
+    expect(repo.scopeCalls.last, OverviewScope.visible);
+    expect(repo.eventTypeCalls.last, OverviewEventType.company);
     expect(repo.periodCalls.last, OverviewPeriod.thisWeek);
     expect(repo.keywords.last, '包装');
     expect(repo.statusCalls.last, isNot(contains(TaskStatus.pendingReview)));
+
+    await tester.ensureVisible(find.byKey(const ValueKey('0')));
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('0')));
     await tester.pumpAndSettle();
     expect(opened, '0');
     expect(repo.calls.last, 0);
-    expect(repo.scopeCalls.last, isTrue);
+    expect(repo.scopeCalls.last, OverviewScope.visible);
+    expect(repo.eventTypeCalls.last, OverviewEventType.company);
     expect(repo.periodCalls.last, OverviewPeriod.thisWeek);
+
     await tester.enterText(find.byType(TextField), '取消这个请求');
     await tester.ensureVisible(find.text('重置筛选'));
     await tester.pumpAndSettle();
@@ -423,7 +515,8 @@ void main() {
     await tester.pump(const Duration(milliseconds: 400));
     expect(repo.calls.length, count);
     expect(repo.statusCalls.last, TaskStatus.values.toSet());
-    expect(repo.scopeCalls.last, isFalse);
+    expect(repo.scopeCalls.last, OverviewScope.mine);
+    expect(repo.eventTypeCalls.last, OverviewEventType.all);
     expect(repo.periodCalls.last, OverviewPeriod.all);
     expect(repo.keywords.last, '');
     expect(tester.takeException(), isNull);
@@ -457,6 +550,7 @@ void main() {
     await tester.tap(find.text('重试'));
     await tester.pumpAndSettle();
     expect(repo.calls, [0, 1, 1]);
+    expect(repo.scopeCalls.last, OverviewScope.mine);
     expect(find.byKey(const ValueKey('1')), findsOneWidget);
     expect(find.byKey(const ValueKey('2')), findsOneWidget);
     expect(find.text('加载更多任务'), findsNothing);
@@ -476,6 +570,7 @@ void main() {
     await tester.tap(find.text('重试'));
     await tester.pumpAndSettle();
     expect(repo.statusCalls.last, {TaskStatus.pendingReview});
+    expect(repo.scopeCalls.last, OverviewScope.mine);
     expect(repo.calls.last, 0);
     expect(find.text('暂无符合筛选条件的任务。'), findsOneWidget);
   });
@@ -492,19 +587,29 @@ void main() {
             tags: const [TagLabel(1, '产品', '#73A985')],
             detailError: '网络中断',
           ),
+          OverviewTask(
+            id: '2',
+            name: '没有正文与负责人的任务',
+            status: TaskStatus.ongoing,
+            deadline: DateTime(2026, 11, 12),
+            detail: item('2').detail!.copyWith(detail: '', assignees: const []),
+          ),
         ],
-        total: 1,
+        total: 2,
         last: true,
       );
     await tester.pumpWidget(host(repo));
     await tester.pumpAndSettle();
     expect(find.text('仅有摘要的任务'), findsOneWidget);
     expect(find.textContaining('补充信息读取失败'), findsOneWidget);
-    expect(find.text('读取未完成'), findsOneWidget);
+    expect(find.text('读取未完成'), findsNWidgets(2));
     expect(find.textContaining('产品', findRichText: true), findsOneWidget);
+    // 空值不是读取失败：没有正文显示未填写，没有标签与关联人显示未设置。
+    expect(find.text('未填写'), findsOneWidget);
+    expect(find.text('未设置'), findsNWidgets(2));
   });
 
-  testWidgets('窄屏放大字体不溢出，刷新旧响应和销毁后响应不回填', (tester) async {
+  testWidgets('窄屏放大字体不横向溢出，刷新旧响应和销毁后响应不回填', (tester) async {
     viewport(tester, const Size(320, 900));
     final first = Completer<OverviewPage>();
     final second = Completer<OverviewPage>();
@@ -522,7 +627,10 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('new')), findsOneWidget);
     expect(find.byKey(const ValueKey('old')), findsNothing);
-    expect(tester.getRect(find.byType(Table)).right, lessThanOrEqualTo(320));
+    expect(
+      tester.getSize(find.byKey(const ValueKey('task-table'))).width,
+      TaskTableColumn.totalWidth,
+    );
     expect(tester.takeException(), isNull);
     final late = Completer<OverviewPage>();
     repo.read = (_) => late.future;

@@ -250,6 +250,7 @@ class _FieldAppState extends State<FieldApp> {
                 _dataSources?.taskOverviewRepository ??
                 const UnavailableTaskOverviewRepository(),
             initialStatuses: _initialTaskStatuses(state.uri),
+            initialScope: _initialTaskScope(state.uri),
           ),
         ),
         GoRoute(
@@ -456,6 +457,14 @@ class _FieldAppState extends State<FieldApp> {
     }
     return parsed.isEmpty ? TaskStatus.values.toSet() : parsed;
   }
+
+  /// 任务总表的初始范围查询。
+  ///
+  /// 缺省是「我的任务」；首页待审核入口以 `scope=visible` 打开，使审核人看到
+  /// 下级创建的任务。未知取值按缺省处理，不发送无法识别的范围。
+  static OverviewScope _initialTaskScope(Uri uri) =>
+      OverviewScope.tryParse(uri.queryParameters['scope']) ??
+      OverviewScope.mine;
 
   /// 把一个栏的页面包进该栏的可见性作用域。
   Widget _branchPage(FieldBranch branch, Widget page) =>

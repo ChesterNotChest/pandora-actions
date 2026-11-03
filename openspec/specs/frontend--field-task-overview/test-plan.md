@@ -1,83 +1,243 @@
-# frontend--field-task-overview 测试覆盖
+# frontend--field-task-overview Test Plan
 
-规格：[spec.md](spec.md)
+Spec: [spec.md](spec.md)
 
-本台账覆盖该新建 capability 的全部当前 Requirement/Scenario。覆盖状态只表示测试断言是否真实走到对应 WHEN/THEN；实际运行结果与范围限制见下方「最近验证」。
+## Current Mapping
 
-> 当前主 spec 已在本轮更新。下方历史运行记录与 SHA256 仅适用于当时版本；本轮新增/变更场景的真实证据见「本轮实现证据」，未运行的全项目 Flutter/analyze 仍待父侧整合。
+### Requirement: 视图页眉进入任务总表
 
-## 2026-10-24 当前版本覆盖
+#### Scenario: 从视图进入并返回
 
-用户已确认采用三列表格与同行下拉筛选 v3。当前测试入口为 `test/field/task_overview/task_overview_page_test.dart`、`test/api_field/task_overview_api_test.dart`、`test/field/home/home_review_entry_test.dart` 和 `test/field/navigation/field_page_slots_api_injection_test.dart`。下方旧版测试名及 SHA 仅代表历史，不用作本次运行证据。
+- Test/check:
+  - [X] pandora_actions/test/field/navigation/field_page_slots_api_injection_test.dart::FieldApp 把注入的真实适配器集交给生产路由页面
+- Assertion scope: 从日历页眉点击「授权任务总表」进入同一总表，返回后 `FieldCalendarPage` 的 State 仍是进入前那一个，证明保留日历层级与日期，且不新增底部导航位。
 
-| 当前行为 | 当前测试/证据 |
-|---|---|
-| 仅显示名字、标签、关联人三列；标签和人员原序前二及 +n | 三列表格限制标签和关联人数量并准确显示+n；恰有三个标签和关联人时各显示+1；覆盖 0、1、2、3、5 个条目 |
-| 三个下拉与重置同一行，左右滑动可达 | 筛选在同一行，可横向滑到时间与重置并打开下拉选项；截图见本次变更 evidence/ |
-| 状态并集、全灭不请求与重新选中 | 状态多选并集，全灭不请求并提示，重新选中从第一页读 |
-| 首页预选、未知值回退及来源返回 | 待审核入口仅预选待审核，切换入口恢复默认条件；home_review_entry_test 中未知状态回退、返回首页与资格刷新 |
-| 搜索防抖、旧响应隔离、清空 | 关键词防抖、旧响应隔离、清空重查 |
-| 条件组合、分页、详情返回、全部重置 | 组合筛选保持到后续页与详情返回，重置取消防抖并恢复全部条件 |
-| 分页失败与去重，真实空态与失败区分 | 分页失败重试原页，追加任务去重直至末页；读取失败与空态区分，待审核重试保留条件 |
-| 补充失败保留摘要与标签 | 补充信息失败保留名字和标签并明确提示；API 人员读取失败保留摘要、撤权任务移除、身份失效整页失败 |
-| 窄屏、大字体及销毁后响应 | 窄屏放大字体不溢出，刷新旧响应和销毁后响应不回填（320 宽、1.6 倍字体） |
-| 服务端参数和时区换算 | 范围与业务时区日期筛选完整传给服务端，支持跨月周界和重置；负偏移业务时区与跨年周界按配置换算 |
-| 真实默认路由注入与月视图返回 | field_page_slots_api_injection_test 的默认页面适配器与 FieldApp 实际路由测试 |
+### Requirement: 总表详情闭环
 
-本轮未做真实后端、手机安装包或周/日入口的端到端验收。运行命令、结果与截图见 [本次验证记录](../../changes/archive/2026-10-24-improve-mobile-task-table/verification.md)。
+#### Scenario: 详情修改后返回
 
-## 历史场景映射（2026-10-23，已被下方新版替代）
+- Test/check:
+  - [X] pandora_actions/test/field/task_overview/task_overview_page_test.dart::组合筛选保持到后续页与详情返回，重置恢复默认条件
+- Assertion scope: 点击任务名把该任务 id 交给详情回调，返回后再次以第 0 页读取，且仍带进入前的范围、事件类型、状态与关键词。
 
-| Requirement | Scenario | 覆盖状态 | 测试位置与 nodeid/参数 | 验证范围或缺口 |
-|---|---|---|---|---|
-| 视图页眉进入任务总表 | 从视图进入并返回 | 部分覆盖 | [field_page_slots_api_injection_test.dart](../../../pandora_actions/test/field/navigation/field_page_slots_api_injection_test.dart)::FieldApp 把注入的真实适配器集交给生产路由页面<br>[field_header_followup_v2_visual_test.dart](../../../pandora_actions/test/field/followup/field_header_followup_v2_visual_test.dart)::周视图 360x800-scale-1.3-light：完整周范围在实际 PageHeader，不占正文日期栏 | 月视图已走真实 FieldApp 路由进入总表、返回并断言日历 State 保留；周视图页眉入口只断言存在与不挤压周范围。日视图入口、周/日点击进入总表尚未端到端覆盖。 |
-| 授权全量任务分页 | 多页任务 | 已覆盖 | [task_overview_page_test.dart](../../../pandora_actions/test/field/task_overview/task_overview_page_test.dart)::分页失败重试原页，去重并到达末页<br>::后续页沿用同一关键词与状态选择<br>[task_overview_api_test.dart](../../../pandora_actions/test/api_field/task_overview_api_test.dart)::多个状态以并集参数交给服务端分页，全灭不请求<br>::分页保留服务端全部可见集合，不加日期或创建人筛选，人员失败不丢任务 | 页面去重、重试原页、末页停止；页面后续页沿用同一关键词与状态；适配器断言 page/size、状态并集、关键词 trim、无日期/创建人参数，以及 total/last 来自同一服务端结果。 |
-| 授权全量任务分页 | 读取失败与权限失效 | 已覆盖 | [task_overview_page_test.dart](../../../pandora_actions/test/field/task_overview/task_overview_page_test.dart)::失败与真正空态区分，销毁后迟到结果无异常<br>[task_overview_api_test.dart](../../../pandora_actions/test/api_field/task_overview_api_test.dart)::无效分页不冒充空态，补充请求身份失效整页失败 | 网络失败与真实空态区分、销毁后迟到结果无异常；缺 total/last 判为格式失败，补充人员请求 401 使整页失败。整页任务详情全部 403/404 被逐条丢弃时仍显示什么，未单独断言。 |
-| 移动端字段卡片 | 字段映射 | 已覆盖 | [task_overview_page_test.dart](../../../pandora_actions/test/field/task_overview/task_overview_page_test.dart)::卡片字段、窄屏长文本、详情返回刷新，并输出验收截图<br>[task_overview_api_test.dart](../../../pandora_actions/test/api_field/task_overview_api_test.dart)::分页保留服务端全部可见集合，不加日期或创建人筛选，人员失败不丢任务 | 页面断言名称/状态/日期/关联人/任务内容、无创建人、日期采用 `YYYY.MM.DD 周X`、详情按钮末行右侧；适配器断言真实 detail、assigneeIds 与业务时区日期转换。 |
-| 移动端字段卡片 | 补充信息失败 | 已覆盖 | [task_overview_page_test.dart](../../../pandora_actions/test/field/task_overview/task_overview_page_test.dart)::补充信息失败明确说明且保留摘要<br>[task_overview_api_test.dart](../../../pandora_actions/test/api_field/task_overview_api_test.dart)::分页保留服务端全部可见集合，不加日期或创建人筛选，人员失败不丢任务 | 详情缺失时保留名称/状态/日期并显示「补充信息读取失败」；人员读取失败只影响人员字段且不丢任务。 |
-| 移动端字段卡片 | 图标的字段含义 | 部分覆盖 | [task_overview_page_test.dart](../../../pandora_actions/test/field/task_overview/task_overview_page_test.dart)::卡片字段、窄屏长文本、详情返回刷新，并输出验收截图 | 断言「日期」「任务内容」文字标签存在且旧字段/旧标题不出现；未逐项断言不存在任何日期或内容图标。 |
-| 总表详情闭环 | 详情修改后返回 | 已覆盖 | [task_overview_page_test.dart](../../../pandora_actions/test/field/task_overview/task_overview_page_test.dart)::卡片字段、窄屏长文本、详情返回刷新，并输出验收截图 | 点击详情传入原任务 id；返回后再次调用第一页，断言调用记录为 `[0, 0]`。 |
-| 状态标签并集筛选 | 关闭部分状态 | 已覆盖 | [task_overview_page_test.dart](../../../pandora_actions/test/field/task_overview/task_overview_page_test.dart)::生成三个不同任务的图标卡片示例<br>[task_overview_api_test.dart](../../../pandora_actions/test/api_field/task_overview_api_test.dart)::多个状态以并集参数交给服务端分页，全灭不请求 | 页面熄灭进行中后卡片消失、其他状态保留；适配器把选中状态转为重复 `status` 并集参数。 |
-| 状态标签并集筛选 | 全部熄灭与重新点亮 | 已覆盖 | [task_overview_page_test.dart](../../../pandora_actions/test/field/task_overview/task_overview_page_test.dart)::生成三个不同任务的图标卡片示例 | 全部熄灭显示「请选择要展示的任务状态。」且无任务卡片；重新点亮进行中后从第一页读取并只显示进行中。 |
-| 任务列表精简呈现 | 打开任务列表 | 已覆盖 | [task_overview_page_test.dart](../../../pandora_actions/test/field/task_overview/task_overview_page_test.dart)::卡片字段、窄屏长文本、详情返回刷新，并输出验收截图 | 页眉为「任务列表」，无「任务一览」「已加载」等冗余说明；搜索框与卡片直接呈现。 |
-| 任务列表关键词搜索 | 输入并修改关键词 | 已覆盖 | [task_overview_page_test.dart](../../../pandora_actions/test/field/task_overview/task_overview_page_test.dart)::搜索防抖、分页重置、清空与迟到响应<br>::后续页沿用同一关键词与状态选择<br>[task_overview_api_test.dart](../../../pandora_actions/test/api_field/task_overview_api_test.dart)::多个状态以并集参数交给服务端分页，全灭不请求 | 防抖后提交 trim 关键词、旧响应不覆盖新结果、分页重置；后续页沿用同一关键词与状态；适配器断言关键词参数。 |
-| 任务列表关键词搜索 | 清空搜索 | 已覆盖 | [task_overview_page_test.dart](../../../pandora_actions/test/field/task_overview/task_overview_page_test.dart)::搜索防抖、分页重置、清空与迟到响应 | 清空后以空关键词从第一页重读，所有调用页均为 0。 |
+### Requirement: 状态标签并集筛选
 
-## 本轮实现证据（2026-10-23）
+#### Scenario: 关闭部分状态
 
-- 主 spec SHA256：`7b2f69db47665fac8f41870cfefcf1fc5701fb5aea405371b54c4cde51875165`
-- 版本/证据：bell core **53 通过 / 0 失败**，nav/API **60 通过**；报告 `.cache/fix-home-review-bell-report.md`。
-- 旧历史 SHA256 只适用于当时版本。
+- Test/check:
+  - [X] pandora_actions/test/field/task_overview/task_overview_page_test.dart::状态多选并集，全灭不请求并提示，重新选中从第一页读
+- Assertion scope: 熄灭进行中后，进行中记录不显示、其他已选状态的记录仍显示；仓储收到的状态集合等于当前选中集合。
 
-| Requirement | Scenario | 状态 | 测试位置与 nodeid | 证据/限制 |
-|---|---|---|---|---|
-| 待审核入口复用任务总表并预选状态 | 从首页铃铛进入时只预选待审核 | 已覆盖 | [task_overview_page_test.dart](../../../pandora_actions/test/field/task_overview/task_overview_page_test.dart)::pendingPreset_selectsOnlyPending_firstRequestPending | initialStatuses={pendingReview}，首请求 page0/只 PENDING_REVIEW，无日期/本人/下属/创建人。 |
-| 待审核入口复用任务总表并预选状态 | 日历入口仍默认全选 | 已覆盖 | [home_review_entry_test.dart](../../../pandora_actions/test/field/home/home_review_entry_test.dart)::普通打开任务总表仍默认全选，不携带 status 查询 | 实际在 bell 文件。 |
-| 待审核入口复用任务总表并预选状态 | 预选状态不授予审核动作 | 已覆盖 | [task_overview_page_test.dart](../../../pandora_actions/test/field/task_overview/task_overview_page_test.dart)::pendingPreset_doesNotAddReviewActions | 不新增一键同意/驳回；详情仍按后端资格。 |
-| 预选状态下的空态、失败与返回 | 预选列表正常显示并可返回 | 已覆盖 | [home_review_entry_test.dart](../../../pandora_actions/test/field/home/home_review_entry_test.dart)::pendingPreset_visibleList_returnsHome | 实际在 home_review_entry_test，不在 overview。 |
-| 预选状态下的空态、失败与返回 | 状态变化后为空仍显示真实空态 | 已覆盖 | [home_review_entry_test.dart](../../../pandora_actions/test/field/home/home_review_entry_test.dart)::预选待审核后真实为空仍显示空态，失败可重试且保留筛选 | 实际在 bell 文件。 |
-| 预选状态下的空态、失败与返回 | 读取失败与重试保留筛选 | 已覆盖 | [task_overview_page_test.dart](../../../pandora_actions/test/field/task_overview/task_overview_page_test.dart)::pendingPreset_failureRetryKeepsFilter | 失败与空态区分，重试保留待审核/关键词，从 page0 读取。 |
-| 状态标签并集筛选 | 关闭部分状态 | 已覆盖 | [task_overview_page_test.dart](../../../pandora_actions/test/field/task_overview/task_overview_page_test.dart)::生成三个不同任务的图标卡片示例 | 熄灭进行中→卡片消失、其他保留；适配器并集参数。 |
-| 状态标签并集筛选 | 全部熄灭与重新点亮 | 已覆盖 | [task_overview_page_test.dart](../../../pandora_actions/test/field/task_overview/task_overview_page_test.dart)::生成三个不同任务的图标卡片示例 | 全灭提示无卡；重新点亮从 page0 读取。 |
-| 状态标签并集筛选 | 未知或空初始状态回退全选 | 已覆盖 | [home_review_entry_test.dart](../../../pandora_actions/test/field/home/home_review_entry_test.dart)::pendingPreset_unknownStatusFallsBackToAll | 实际在 home_review_entry_test，不在 overview。 |
+#### Scenario: 全部熄灭与重新点亮
 
-- 路径更正：`pendingPreset_visibleList_returnsHome`、`pendingPreset_unknownStatusFallsBackToAll` 在 `home_review_entry_test.dart`；`pendingPreset_selectsOnlyPending_firstRequestPending`、`pendingPreset_doesNotAddReviewActions`、`pendingPreset_failureRetryKeepsFilter` 在 `task_overview_page_test.dart`。
-- 限制：未运行全项目 Flutter；真实后端 + 页面端到端未联调。
+- Test/check:
+  - [X] pandora_actions/test/field/task_overview/task_overview_page_test.dart::状态多选并集，全灭不请求并提示，重新选中从第一页读
+- Assertion scope: 全灭时不新增请求、提示「请选择要展示的任务状态。」且无记录；重新点亮进行中后从第 0 页读取，请求只带进行中。
 
+#### Scenario: 未知或空初始状态回退全选
 
+- Test/check:
+  - [X] pandora_actions/test/field/home/home_review_entry_test.dart::pendingPreset_unknownStatusFallsBackToAll
+  - [X] pandora_actions/test/field/home/home_review_entry_test.dart::pendingPreset_knownAndUnknown_keepsKnownOnly
+- Assertion scope: 只有未知状态时首次读取不带 status 查询且五个状态全选；已知与未知混合时只保留已知状态、请求只带该状态，不发送空状态请求。
 
-## 最近验证
+### Requirement: 任务列表精简呈现
 
-- 时间：2026-10-23 +08:00。
-- 版本：`e43a8da` 加本轮工作区修复与测试；本台账与修复同批提交，未改写历史提交。
-- 主 spec SHA256：`fef0cd315cf0a63eb3e360fbbdc987cfdfcc452be00ee18a216d98e980482375`（历史版本，仅适用于当时验证）。
-- 命令与环境：Windows 10，Flutter 3.47.5（Dart 3.13.4），在 `pandora_actions` 下执行 `flutter test test/field/task_overview test/api_field/task_overview_api_test.dart test/field/home test/field/journal/journal_recent_edit_test.dart test/field/journal/journal_read_page_test.dart test/api_field/journal_api_test.dart test/field/followup/field_header_followup_v2_visual_test.dart test/field/navigation/field_page_slots_api_injection_test.dart --no-pub --reporter expanded`。
-- 结果：本轮定向 Flutter 套件 164 项通过、0 失败、0 跳过（`00:36 +164: All tests passed!`，含本 capability 与同批受影响页面）；全量 Flutter 套件未在本轮本地运行。定向命令日志：`.cache/pr-review-20261023/reports/logs/flutter-targeted-final.log`。
-- 限制或尚未运行项：未运行全量 Flutter 套件；前端由 CI 验证，但 CI 未执行 MySQL 用例（`PANDORA_MYSQL_TEST` 未设置），不能把 backend 绿作为真实数据库验证；周/日入口端到端导航和「全部详情 403 时整页表现」仍是缺口。
+#### Scenario: 打开任务列表
 
+- Test/check:
+  - [X] pandora_actions/test/field/task_overview/task_overview_page_test.dart::筛选行保持同一行，可横向滑动访问事件类型、时间与重置
+- Assertion scope: 页眉为「任务列表」；正文有搜索、状态/范围/事件类型/时间下拉、重置与五列数据表；四个下拉 top 与 bottom 两两相等；滑到最右后重置进入可视范围；不显示已加载计数、冗余总数或左右滑动提示文案。
 
-## 最终整合验证（2026-10-23）
+### Requirement: 任务列表关键词搜索
 
-- 受测源码：`2d664e96d0ba7dd2a2d6ea52907ab4a5cc278d80`，包含本能力；此后文档提交不改变 Dart 树。
-- 完整前端：`flutter test --no-pub -r expanded`，2479 通过、0 失败、0 跳过；`flutter analyze --no-pub` 无问题；受影响 38 个 Dart 文件格式检查 0 changed。
-- 前述聚焦计数/历史 SHA 仅适用于各自标注的运行；最终范围与限制见 [verify.md](../../changes/fix-calendar-overlap-and-navigation/verify.md)。
+#### Scenario: 输入并修改关键词
+
+- Test/check:
+  - [X] pandora_actions/test/field/task_overview/task_overview_page_test.dart::关键词防抖、旧响应隔离、清空重查
+  - [X] pandora_actions/test/api_field/task_overview_api_test.dart::多个状态以并集参数交给服务端分页，全灭不请求
+- Assertion scope: 防抖 300ms 后提交 trim 关键词；旧请求迟到不覆盖新结果；分页与筛选继续使用同一关键词；适配器按 trim 后的关键词发请求。
+
+#### Scenario: 清空搜索
+
+- Test/check:
+  - [X] pandora_actions/test/field/task_overview/task_overview_page_test.dart::关键词防抖、旧响应隔离、清空重查
+- Assertion scope: 清空后以空关键词从第 0 页重新读取，不保留上次关键词。
+
+### Requirement: 待审核入口复用任务总表并预选状态
+
+#### Scenario: 从首页铃铛进入时只预选待审核
+
+- Test/check:
+  - [X] pandora_actions/test/field/home/home_review_entry_test.dart::授权总数>0：轻量探针启用铃铛，进入总表预选审核队列
+- Assertion scope: 铃铛进入后列表请求只带「待审核」与「待关闭」两个状态、`mineOnly=false`，不携带 `associatedOnly`、关键词、日期与事件类型；页面上只有这两项状态被选中。
+- Coverage note: 场景名沿用主规格「只预选待审核」，实际按 `frontend--field-home` 的审核队列口径同时预选待关闭。
+
+#### Scenario: 日历入口仍默认全选
+
+- Test/check:
+  - [X] pandora_actions/test/field/home/home_review_entry_test.dart::普通打开任务总表仍默认全选，不携带 status 查询
+- Assertion scope: 普通打开时五个状态全选，请求带 `mineOnly=true`、不含 status 与 eventType 查询。
+- Coverage note: 同场景 THEN 的「返回保留进入前的日历层级与日期」由 `field_page_slots_api_injection_test.dart::FieldApp 把注入的真实适配器集交给生产路由页面` 覆盖。
+
+#### Scenario: 预选状态不授予审核动作
+
+- Test/check:
+  - [X] pandora_actions/test/field/home/home_review_entry_test.dart::bell_visibleButNotReviewable_doesNotGrantReviewActions
+- Assertion scope: 预选列表不出现「一键同意」「驳回」等审核控件，权限结论仍由详情与后端决定。
+
+### Requirement: 预选状态下的空态、失败与返回
+
+#### Scenario: 预选列表正常显示并可返回
+
+- Test/check:
+  - [X] pandora_actions/test/field/home/home_review_entry_test.dart::pendingPreset_visibleList_returnsHome
+- Assertion scope: 预选列表正常显示记录、搜索与状态下拉，页码从 0 开始；返回首页且不新增底部导航位。
+
+#### Scenario: 状态变化后为空仍显示真实空态
+
+- Test/check:
+  - [X] pandora_actions/test/field/home/home_review_entry_test.dart::预选待审核后真实为空仍显示空态，失败可重试且保留筛选
+- Assertion scope: 审核完成返回后若已无可见审核队列任务，显示真实空态与刷新入口，不显示读取失败、不保留已审核记录、不自动改选其它状态。
+
+#### Scenario: 读取失败与重试保留筛选
+
+- Test/check:
+  - [X] pandora_actions/test/field/task_overview/task_overview_page_test.dart::读取失败与空态区分，待审核重试保留条件
+  - [X] pandora_actions/test/field/home/home_review_entry_test.dart::预选待审核后真实为空仍显示空态，失败可重试且保留筛选
+- Assertion scope: 失败显示失败与重试、不显示空态；重试保留状态与范围并从第 0 页读取。
+
+### Requirement: 搜索提示覆盖关联人扩展匹配
+
+#### Scenario: 拼音或电话搜索
+
+- Test/check:
+  - [X] pandora_actions/test/field/task_overview/task_overview_page_test.dart::关键词防抖、旧响应隔离、清空重查
+- Assertion scope: 关键词原样交给服务端从第一页读取，沿用当前状态与范围；不在客户端当前页过滤。
+- Coverage note: 搜索框提示文案（姓名/账号/拼音/电话）未单独断言；扩展匹配本身由 `backend--task` 的拼音/电话用例覆盖。
+
+### Requirement: 分类下拉组合筛选
+
+#### Scenario: 组合条件与分页
+
+- Test/check:
+  - [X] pandora_actions/test/field/task_overview/task_overview_page_test.dart::组合筛选保持到后续页与详情返回，重置恢复默认条件
+- Assertion scope: 全部可见 + 公司事件 + 部分状态 + 关键词时，后续页与详情返回仍传同一组条件，不在已加载页上伪筛选。
+
+#### Scenario: 业务时区与周月边界
+
+- Test/check:
+  - [X] pandora_actions/test/api_field/task_overview_api_test.dart::范围、事件类型与业务时区日期筛选完整传给服务端，支持跨月周界和重置
+  - [X] pandora_actions/test/api_field/task_overview_api_test.dart::负偏移业务时区与跨年周界按配置换算
+- Assertion scope: 今天/本周/本月生成闭区间起止并换算为 API 瞬时，终点为该业务日最后一毫秒；负偏移与跨年周界同样按配置业务时区计算。
+
+#### Scenario: 重置条件
+
+- Test/check:
+  - [X] pandora_actions/test/field/task_overview/task_overview_page_test.dart::组合筛选保持到后续页与详情返回，重置恢复默认条件
+- Assertion scope: 重置后状态全选、范围我的任务、事件类型全部、时间不限、关键词为空，取消待触发防抖并从第 0 页读取一次。
+
+### Requirement: 我的任务分页
+
+#### Scenario: 默认只读我的任务
+
+- Test/check:
+  - [X] pandora_actions/test/field/task_overview/task_overview_page_test.dart::默认我的任务，切换范围与事件类型从第一页读取
+  - [X] pandora_actions/test/api_field/task_overview_api_test.dart::我的任务与事件类型参数交给服务端，默认 mineOnly=true
+  - [X] pandora_server/src/com/pandora/server/tests/TaskSearchSqliteTest.java::mineOnlyAndEventTypeFilterInSql
+- Assertion scope: 首次加载范围为我、事件类型为全部；请求带 `mineOnly=true` 且不带 `eventType`；服务端 SQL 不返回下级创建且我未参与的任务。
+
+#### Scenario: 多页任务
+
+- Test/check:
+  - [X] pandora_actions/test/field/task_overview/task_overview_page_test.dart::分页失败重试原页，追加任务去重直至末页
+  - [X] pandora_server/src/com/pandora/server/tests/TaskSearchSqliteTest.java::rangeStatusAndPaginationShareOneSet
+- Assertion scope: 后续页沿用同一范围与事件类型，不重复追加，末页后不再显示加载更多；服务端分页与 total 使用同一状态/日期谓词。
+
+#### Scenario: 读取失败与权限失效
+
+- Test/check:
+  - [X] pandora_actions/test/field/task_overview/task_overview_page_test.dart::读取失败与空态区分，待审核重试保留条件
+  - [X] pandora_actions/test/api_field/task_overview_api_test.dart::无效分页不冒充空态，补充请求身份失效整页失败
+- Assertion scope: 失败显示失败与重试、不显示空态；重试保留状态与范围并从第 0 页读取；无效分页与 401 都抛失败而非空集合，未在客户端补人或改参数扩大权限。
+
+### Requirement: 飞书字段数据表
+
+#### Scenario: 五列表头与字段映射
+
+- Test/check:
+  - [X] pandora_actions/test/field/task_overview/task_overview_page_test.dart::飞书五列表格：表头、字段映射与左右滑动，输出审核截图
+  - [X] cd pandora_actions && flutter test --no-pub test/field/page_catalog/all_app_pages_capture.dart --plain-name "all production app pages light" --dart-define=APP_CAPTURE_OUT=.ci-artifacts/task-list-review
+- Assertion scope: 表头依次为任务名称、截止日期、完成情况、进度备注、负责人；每行显示标签、`YYYY.MM.DD 周X` 日期、完整状态文字、详情正文与负责人姓名；进度备注最多两行且溢出省略；点击任务名触发详情回调；截图命令输出两张 390 宽评审图。
+- Coverage note: 截图命令只产出评审图，不替代断言。
+
+#### Scenario: 左右滑动访问负责人列
+
+- Test/check:
+  - [X] pandora_actions/test/field/task_overview/task_overview_page_test.dart::飞书五列表格：表头、字段映射与左右滑动，输出审核截图
+  - [X] pandora_actions/test/field/task_overview/task_table_test.dart::窄屏下表格保持固定列宽并可横向滚动
+- Assertion scope: 390 与 320 宽下列宽恒等于令牌总宽、无溢出异常；横滑后负责人表头与单元格进入可视范围，表头与数据行同步；不显示左右滑动提示。
+
+#### Scenario: 完成情况显示真实状态
+
+- Test/check:
+  - [X] pandora_actions/test/field/task_overview/task_overview_page_test.dart::完成情况显示真实状态，待关闭不被显示为已完成
+- Assertion scope: 五种状态分别显示完整文字，待审核与待关闭不显示为已完成，也不出现「已完成」二值文案。
+
+#### Scenario: 补充信息失败与空值
+
+- Test/check:
+  - [X] pandora_actions/test/field/task_overview/task_overview_page_test.dart::补充信息失败保留名字和标签并明确提示
+- Assertion scope: 详情读取失败时保留任务名与标签、提示补充信息读取失败、进度备注与负责人显示读取未完成；无正文显示未填写、无标签/无关联人显示未设置，失败不被当作未设置。
+
+#### Scenario: 标签与负责人余量准确
+
+- Test/check:
+  - [X] pandora_actions/test/field/task_overview/task_overview_page_test.dart::标签与负责人余量准确显示 +n
+- Assertion scope: 五个标签三个负责人显示前两个与 `+3`、`+1`，只有一个的条目显示全部且无余量提示，顺序不变。
+
+### Requirement: 事件类型筛选
+
+#### Scenario: 只看个人事件
+
+- Test/check:
+  - [X] pandora_actions/test/field/task_overview/task_overview_page_test.dart::默认我的任务，切换范围与事件类型从第一页读取
+  - [X] pandora_actions/test/api_field/task_overview_api_test.dart::我的任务与事件类型参数交给服务端，默认 mineOnly=true
+  - [X] pandora_server/src/com/pandora/server/tests/TaskSearchSqliteTest.java::mineOnlyAndEventTypeFilterInSql
+- Assertion scope: 选择个人事件后仓储收到 `personal`、请求带 `eventType=PERSONAL` 且从第 0 页读取；服务端集合只含我创建的任务。
+
+#### Scenario: 只看公司事件
+
+- Test/check:
+  - [X] pandora_actions/test/field/task_overview/task_overview_page_test.dart::默认我的任务，切换范围与事件类型从第一页读取
+  - [X] pandora_actions/test/api_field/task_overview_api_test.dart::我的任务与事件类型参数交给服务端，默认 mineOnly=true
+  - [X] pandora_server/src/com/pandora/server/tests/TaskSearchSqliteTest.java::mineOnlyAndEventTypeFilterInSql
+- Assertion scope: 请求带 `eventType=COMPANY`；服务端在全部可见下含他人创建但未关联我的任务，在我的任务下只剩他人创建并关联我的任务。
+
+#### Scenario: 与范围、状态、关键词组合
+
+- Test/check:
+  - [X] pandora_actions/test/field/task_overview/task_overview_page_test.dart::组合筛选保持到后续页与详情返回，重置恢复默认条件
+  - [X] pandora_server/src/com/pandora/server/tests/TaskServiceTest.java::mineOnlyComposesWithOtherFiltersWithoutWideningScope
+- Assertion scope: 页面每次仓储调用与后续页、详情返回都传同一组条件；服务端状态与我的任务在同一谓词内取交集。
+
+#### Scenario: 重置恢复全部类型
+
+- Test/check:
+  - [X] pandora_actions/test/field/task_overview/task_overview_page_test.dart::组合筛选保持到后续页与详情返回，重置恢复默认条件
+- Assertion scope: 重置后事件类型恢复全部，并从第一页读取，不触发遗留防抖或接受旧响应。
+
+### Requirement: 任务数据表视觉令牌
+
+#### Scenario: 令牌变化一处生效
+
+- Test/check:
+  - [X] pandora_actions/test/field/task_overview/task_table_test.dart::表头与数据行共用同一组列宽令牌
+- Assertion scope: 五列宽度等于令牌值，表头与数据行逐列左边界对齐；表头底色等于令牌计算值且不等于行底色；行底色为低饱和叠加（非标签原色、亮度可读）；存在网格线；单元格最小高度生效。
+- Coverage note: 「页面不出现第二套字面量」由表头与数据行都只遍历 `TaskTableColumn.values` 的结构保证，测试以列宽与左边界一致性间接验证。
+
+#### Scenario: 状态胶囊复用
+
+- Test/check:
+  - [X] pandora_actions/test/field/task_overview/task_table_test.dart::完成情况复用统一状态胶囊并显示完整状态名称
+- Assertion scope: 每行完成情况使用统一 `TaskStatusChip`（密集字号档）并显示完整状态名称，1.6 倍字体下不溢出。

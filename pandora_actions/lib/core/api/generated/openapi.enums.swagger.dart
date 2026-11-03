@@ -331,3 +331,17 @@ enum ApiTargetsTargetTypeTargetIdTagsTagIdPutTargetType {
 
   const ApiTargetsTargetTypeTargetIdTagsTagIdPutTargetType(this.value);
 }
+
+enum ApiTasksGetEventType {
+  @JsonValue(null)
+  swaggerGeneratedUnknown(null),
+
+  @JsonValue('COMPANY')
+  company('COMPANY'),
+  @JsonValue('PERSONAL')
+  personal('PERSONAL');
+
+  final String? value;
+
+  const ApiTasksGetEventType(this.value);
+}

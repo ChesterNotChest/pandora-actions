@@ -242,6 +242,38 @@ public class TaskService {
                                                  Long associatedUserId,
                                                  int page,
                                                  int size) {
+        return list(actorId, statuses, keyword, rangeStart, rangeEnd,
+                associatedOnly, associatedUserId, false, null, page, size);
+    }
+
+    /**
+     * 集合读取，可再按「我的任务」与事件类型收窄。
+     *
+     * <p>任务列表的默认口径是 {@code mineOnly=true}：只保留当前操作者创建的任务与
+     * 当前操作者存在有效关联的任务。它仍 AND 既有可见范围，因此不会扩大任何人能看到的
+     * 集合；下级创建且当前操作者既未创建也未关联的任务不再出现在默认列表里，
+     * 需要审核这类任务时以 {@code mineOnly=false} 显式读取原可见范围。
+     *
+     * <p>{@code eventType}（{@code PERSONAL}/{@code COMPANY}）是<b>相对查看者</b>的
+     * 派生条件：前者只看我创建，后者只看他人创建给我的任务。它与
+     * {@code TaskSummaryResponse.source} 同一判定，不新增存储列。
+     *
+     * @param associatedUserId 目标人员；与 {@code associatedOnly} 互斥
+     * @param mineOnly         为 true 时只保留我创建或我有效关联的任务
+     * @param eventType        可选事件类型；{@code null} 表示不限
+     */
+    @Transactional(readOnly = true)
+    public PageResult<TaskSummaryResponse> list(long actorId,
+                                                 Collection<TaskStatus> statuses,
+                                                 String keyword,
+                                                 Instant rangeStart,
+                                                 Instant rangeEnd,
+                                                 boolean associatedOnly,
+                                                 Long associatedUserId,
+                                                 boolean mineOnly,
+                                                 TaskSource eventType,
+                                                 int page,
+                                                 int size) {
         if (associatedUserId != null && associatedOnly) {
             throw ApiException.validation("请求参数校验失败", Map.of(
                     "associatedUserId", "associatedUserId 不能与 associatedOnly=true 同时使用",
@@ -288,26 +320,31 @@ public class TaskService {
         Instant rangeDayEndExclusive = rangeEnd == null
                 ? null : time.startOfDay(time.dateOf(rangeEnd).plusDays(1));
         Page<TaskListRow> found;
+        String eventTypeName = eventType == null ? null : eventType.name();
         if (associatedUserId == null) {
             found = searchUserIds.isEmpty()
                     ? repository.findSummaryRowsFiltered(
                         boundary, TaskStatus.IN_PROGRESS, normalizedKeyword, rangeStart, rangeEnd,
                         rangeDayStart, rangeDayEndExclusive,
-                        scope.unrestricted(), creatorIds, associatedIds, associatedOnly, actorId, pageable)
+                        scope.unrestricted(), creatorIds, associatedIds, associatedOnly,
+                        mineOnly, eventTypeName, actorId, pageable)
                     : repository.findSummaryRowsWithPeopleFiltered(
                         boundary, TaskStatus.IN_PROGRESS, normalizedKeyword, searchUserIds, rangeStart, rangeEnd,
                         rangeDayStart, rangeDayEndExclusive,
-                        scope.unrestricted(), creatorIds, associatedIds, associatedOnly, actorId, pageable);
+                        scope.unrestricted(), creatorIds, associatedIds, associatedOnly,
+                        mineOnly, eventTypeName, actorId, pageable);
         } else {
             found = searchUserIds.isEmpty()
                     ? repository.findSummaryRowsForTargetFiltered(
                         boundary, TaskStatus.IN_PROGRESS, normalizedKeyword, rangeStart, rangeEnd,
                         rangeDayStart, rangeDayEndExclusive,
-                        scope.unrestricted(), creatorIds, associatedIds, associatedUserId, pageable)
+                        scope.unrestricted(), creatorIds, associatedIds, associatedUserId,
+                        mineOnly, eventTypeName, actorId, pageable)
                     : repository.findSummaryRowsWithPeopleForTargetFiltered(
                         boundary, TaskStatus.IN_PROGRESS, normalizedKeyword, searchUserIds, rangeStart, rangeEnd,
                         rangeDayStart, rangeDayEndExclusive,
-                        scope.unrestricted(), creatorIds, associatedIds, associatedUserId, pageable);
+                        scope.unrestricted(), creatorIds, associatedIds, associatedUserId,
+                        mineOnly, eventTypeName, actorId, pageable);
         }
 
         List<TaskSummaryResponse> items = found.getContent().stream()

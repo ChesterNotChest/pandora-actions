@@ -8,7 +8,8 @@ import '../../../api/field_api_mapping.dart';
 import '../../task_detail/task_detail_models.dart';
 import '../task_overview_repository.dart';
 
-/// 默认不限制日期与关联范围；显式筛选条件由服务端在授权集合上组合后分页。
+/// 默认只读我的任务；显式选择的范围、事件类型、状态、关键词与时间由服务端在
+/// 授权集合上组合后分页。界面不传「全部可见」以外的扩大条件。
 class TaskOverviewApiRepository implements TaskOverviewRepository {
   TaskOverviewApiRepository(this.api, this.time, {this.clock});
   final DateTime Function()? clock;
@@ -19,7 +20,8 @@ class TaskOverviewApiRepository implements TaskOverviewRepository {
     int page, {
     Set<TaskStatus>? statuses,
     String? keyword,
-    bool associatedOnly = false,
+    OverviewScope scope = OverviewScope.mine,
+    OverviewEventType eventType = OverviewEventType.all,
     OverviewPeriod period = OverviewPeriod.all,
   }) async {
     if (statuses != null && statuses.isEmpty) {
@@ -46,7 +48,12 @@ class TaskOverviewApiRepository implements TaskOverviewRepository {
           authorization: authorization,
           page: page,
           size: 20,
-          associatedOnly: associatedOnly,
+          mineOnly: scope.mineOnly,
+          eventType: switch (eventType) {
+            OverviewEventType.all => null,
+            OverviewEventType.personal => gen.ApiTasksGetEventType.personal,
+            OverviewEventType.company => gen.ApiTasksGetEventType.company,
+          },
           rangeStart: start == null ? null : time.businessDayStartToApi(start),
           rangeEnd: end == null ? null : time.businessDayEndToApi(end),
           keyword: keyword == null || keyword.trim().isEmpty
