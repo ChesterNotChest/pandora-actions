@@ -40,7 +40,7 @@ class DailyItemServiceTest {
     private static final long OTHER = 8L;
     private static final Instant FIXED = Instant.parse("2026-11-04T06:30:45.123Z");
     private static final Instant START = Instant.parse("2026-11-04T06:00:00.000Z");
-    private static final Instant NEW_START = Instant.parse("2026-11-05T06:00:00.000Z");
+    private static final Instant NEW_START = Instant.parse("2026-11-05T06:30:45.123Z");
     private static final Instant PAST = FIXED.minusSeconds(60);
 
     private final MutableClock clock = MutableClock.utc(FIXED.toString());
@@ -148,6 +148,8 @@ class DailyItemServiceTest {
         assertEquals(NEW_START, view.startTime());
         assertEquals(PAST, item.getCreatedAt());
         assertEquals(FIXED, item.getUpdatedAt());
+        assertEquals(ACTOR, item.getOwnerId());
+        assertFalse(item.isDisabled());
         verify(repository).flush();
     }
 

@@ -258,11 +258,14 @@ class DailyItemApiTest {
     @Test
     @DisplayName("多段 owner 路径不匹配任何每日事项接口")
     void ownerPathSegmentHasNoRoute() throws Exception {
-        mockMvc.perform(patch(DailyItemController.BASE_PATH + "/999/1")
+        String path = DailyItemController.BASE_PATH + "/999/1";
+        for (MockHttpServletRequestBuilder request : List.of(get(path), post(path), patch(path), delete(path))) {
+            mockMvc.perform(request
                         .header(DailyItemController.AUTHORIZATION_HEADER, AUTHORIZATION)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(VALID_BODY))
                 .andExpect(status().isNotFound());
+        }
         verifyNoInteractions(dailyItems);
     }
 
@@ -413,7 +416,8 @@ class DailyItemApiTest {
     @Test
     @DisplayName("PATCH 与 DELETE 成功响应使用统一形状")
     void patchAndDeleteReturnUnifiedResponses() throws Exception {
-        when(dailyItems.edit(eq(员工), eq(1L), any())).thenReturn(SAMPLE);
+        when(dailyItems.edit(eq(员工), eq(1L), any())).thenReturn(
+                new DailyItemView(1L, "改内容", SAMPLE.startTime()));
         doNothing().when(dailyItems).delete(员工, 1L);
 
         mockMvc.perform(patch(DailyItemController.BASE_PATH + "/1")
@@ -422,7 +426,7 @@ class DailyItemApiTest {
                         .content("{\"content\":\"改内容\"}"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.id").value(1))
-                .andExpect(jsonPath("$.data.content").value("写周报"))
+                .andExpect(jsonPath("$.data.content").value("改内容"))
                 .andExpect(jsonPath("$.data.start_time").value("2026-11-04T06:30:45.123Z"));
 
         mockMvc.perform(delete(DailyItemController.BASE_PATH + "/1")
@@ -473,6 +477,7 @@ class DailyItemApiTest {
                         .header(DailyItemController.AUTHORIZATION_HEADER, AUTHORIZATION)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"content\":\"   \",\"start_time\":\"2026-11-04T14:30:45.123+08:00\"}"))
+                .andExpect(DailyItemApiTest::assertSanitizedError)
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.success").value(false))
                 .andExpect(jsonPath("$.error.code").value("VALIDATION_FAILED"))
@@ -481,6 +486,7 @@ class DailyItemApiTest {
         mockMvc.perform(get(DailyItemController.BASE_PATH)
                         .param("start_time_from", RANGE_QUERY)
                         .param("start_time_to", RANGE_END))
+                .andExpect(DailyItemApiTest::assertSanitizedError)
                 .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.success").value(false))
                 .andExpect(jsonPath("$.error.code").value("UNAUTHENTICATED"))
@@ -491,6 +497,7 @@ class DailyItemApiTest {
                         .header(DailyItemController.AUTHORIZATION_HEADER, AUTHORIZATION)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"content\":\"改内容\"}"))
+                .andExpect(DailyItemApiTest::assertSanitizedError)
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.success").value(false))
                 .andExpect(jsonPath("$.error.code").value("FORBIDDEN"))
@@ -499,6 +506,7 @@ class DailyItemApiTest {
         doThrow(ApiException.dailyItemNotFound()).when(dailyItems).delete(员工, 1L);
         mockMvc.perform(delete(DailyItemController.BASE_PATH + "/1")
                         .header(DailyItemController.AUTHORIZATION_HEADER, AUTHORIZATION))
+                .andExpect(DailyItemApiTest::assertSanitizedError)
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.success").value(false))
                 .andExpect(jsonPath("$.error.code").value("NOT_FOUND"))
@@ -519,4 +527,14 @@ class DailyItemApiTest {
 
         verify(dailyItems).list(eq(77L), eq(FROM), eq(TO));
     }
+    private static void assertSanitizedError(org.springframework.test.web.servlet.MvcResult result)
+            throws Exception {
+        String body = result.getResponse().getContentAsString();
+        for (String forbidden : List.of("stackTrace", "exception", "ApiException", "com.pandora",
+                "java.lang", "org.springframework", "E:\\", "/src/", "secret-content")) {
+            org.junit.jupiter.api.Assertions.assertFalse(body.contains(forbidden),
+                    "错误响应泄露内部诊断：" + forbidden);
+        }
+    }
+
 }

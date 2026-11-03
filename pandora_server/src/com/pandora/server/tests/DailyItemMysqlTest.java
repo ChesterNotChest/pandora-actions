@@ -102,6 +102,9 @@ class DailyItemMysqlTest {
         assertEquals(List.of("from", "inside-1", "inside-2"),
                 result.stream().map(DailyItemView::content).toList());
         assertTrue(result.get(1).id() < result.get(2).id(), "同一开始时刻按 id 升序");
+        assertEquals(result, service.list(owner.id(), FROM, TO), "同一范围重复读取顺序一致");
+        assertEquals(List.of("to"), service.list(owner.id(), TO, TO.plusSeconds(1))
+                .stream().map(DailyItemView::content).toList(), "相邻区间接收前一区间的右端点");
 
         assertEquals(List.of("inside-1", "inside-2"),
                 service.list(owner.id(), FROM.plusMillis(1), TO).stream()
@@ -109,6 +112,13 @@ class DailyItemMysqlTest {
         assertEquals(List.of("inside-1", "inside-2"),
                 service.list(owner.id(), INSIDE, TO).stream()
                         .map(DailyItemView::content).toList());
+
+        for (int index = 0; index < 45; index++) {
+            create(owner.id(), "extra-" + index, INSIDE.plusSeconds(index + 1));
+        }
+        List<DailyItemView> complete = service.list(owner.id(), FROM, TO);
+        assertEquals(48, complete.size(), "范围读取必须返回全部事项，不能按默认页截断");
+        assertEquals("extra-44", complete.get(47).content());
     }
 
     @Test
@@ -124,8 +134,11 @@ class DailyItemMysqlTest {
 
         List<DailyItemView> mine = service.list(owner.id(), FROM, TO);
         assertEquals(List.of(keep.id()), mine.stream().map(DailyItemView::id).toList());
+        assertEquals(List.of("keep"), mine.stream().map(DailyItemView::content).toList());
         assertEquals(List.of(foreign.id()),
                 service.list(other.id(), FROM, TO).stream().map(DailyItemView::id).toList());
+        assertEquals(List.of("foreign"), service.list(other.id(), FROM, TO)
+                .stream().map(DailyItemView::content).toList());
     }
 
     @Test
@@ -152,6 +165,17 @@ class DailyItemMysqlTest {
         assertEquals("2026-11-04 06:30:45.123000", second.get("start_time"));
         assertEquals("2026-11-04 06:30:45.123000", second.get("created_at"));
         assertEquals("2026-11-04 06:31:45.123000", second.get("updated_at"));
+        assertEquals(owner.id(), ((Number) second.get("owner_id")).longValue());
+        assertEquals(0, ((Number) second.get("disabled")).intValue());
+        assertEquals(created.startTime(), service.list(owner.id(), FROM, TO).get(0).startTime());
+
+        Instant moved = Instant.parse("2026-11-04T08:41:52.987Z");
+        DailyItemView changedTime = service.edit(owner.id(), created.id(), new DailyItemEditRequest(
+                null, OffsetDateTime.ofInstant(moved, ZoneOffset.ofHours(8))));
+        assertEquals(moved, changedTime.startTime());
+        assertEquals("updated", changedTime.content());
+        assertEquals("2026-11-04 08:41:52.987000", row(created.id()).get("start_time"));
+        assertEquals(moved, service.list(owner.id(), FROM, TO).get(0).startTime());
     }
 
     @Test
@@ -177,14 +201,17 @@ class DailyItemMysqlTest {
     void privilegedRolesDoNotBypassOwnership() {
         UserFact owner = user(Role.EMPLOYEE);
         DailyItemView target = create(owner.id(), "private", INSIDE);
+        Map<String, Object> before = row(target.id());
 
         for (Role role : List.of(Role.ADMIN, Role.FOUNDER, Role.DEPARTMENT_HEAD, Role.TEAM_LEAD)) {
             UserFact privileged = user(role);
-            assertTrue(service.list(privileged.id(), FROM, TO).isEmpty(),
-                    role + " 不应读到他人事项");
+            DailyItemView own = create(privileged.id(), "own-" + role, INSIDE);
+            assertEquals(List.of(own.id()), service.list(privileged.id(), FROM, TO)
+                    .stream().map(DailyItemView::id).toList(), role + " 只能读本人事项");
             assertForbidden(() -> service.edit(privileged.id(), target.id(),
                     new DailyItemEditRequest("hacked", null)));
             assertForbidden(() -> service.delete(privileged.id(), target.id()));
+            assertEquals(before, row(target.id()), role + " 的越权尝试不改变任何目标列");
         }
 
         assertEquals(List.of(target.id()),

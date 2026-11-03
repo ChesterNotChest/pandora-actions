@@ -59,6 +59,7 @@ class DailyItemMigrationMysqlTest {
                     Column disabled = columns.stream().filter(c -> c.name().equals("disabled")).findFirst().orElseThrow();
                     assertEquals("tinyint(1)", disabled.type());
                     assertNotNull(disabled.defaultValue());
+                    assertEquals("0", disabled.defaultValue());
 
                     assertEquals(List.of("owner_id", "disabled", "start_time", "id"),
                             indexColumns(connection, schema),
@@ -99,8 +100,11 @@ class DailyItemMigrationMysqlTest {
                             "insert into tag(content,color_tag_HEX,disabled) "
                                     + "values ('sentinel','#123456',false)");
                     List<List<String>> before = tagRows(connection);
+                    List<String> schemaBefore = existingSchemaSnapshot(connection, schema);
                     migrateAll(url, user, password);
                     assertEquals(before, tagRows(connection));
+                    assertEquals(schemaBefore, existingSchemaSnapshot(connection, schema),
+                            "V42 不得修改既有表的列或索引");
                     assertEquals(0, count(connection, "select count(*) from daily_item"));
                 }
             } finally {
@@ -172,6 +176,31 @@ class DailyItemMigrationMysqlTest {
             }
         }
         return rows;
+    }
+
+    private static List<String> existingSchemaSnapshot(Connection connection, String schema) throws SQLException {
+        List<String> snapshot = new ArrayList<>();
+        for (String query : List.of(
+                "select table_name,column_name,ordinal_position,column_type,is_nullable,column_default,extra "
+                        + "from information_schema.columns where table_schema=? and table_name<>'daily_item' "
+                        + "order by table_name,ordinal_position",
+                "select table_name,index_name,non_unique,seq_in_index,column_name,sub_part,index_type "
+                        + "from information_schema.statistics where table_schema=? and table_name<>'daily_item' "
+                        + "order by table_name,index_name,seq_in_index")) {
+            try (PreparedStatement statement = connection.prepareStatement(query)) {
+                statement.setString(1, schema);
+                try (ResultSet result = statement.executeQuery()) {
+                    while (result.next()) {
+                        List<String> row = new ArrayList<>();
+                        for (int column = 1; column <= result.getMetaData().getColumnCount(); column++) {
+                            row.add(java.util.Objects.toString(result.getString(column), "<null>"));
+                        }
+                        snapshot.add(String.join("|", row));
+                    }
+                }
+            }
+        }
+        return snapshot;
     }
 
     private static int count(Connection connection, String query, Object... args) throws SQLException {

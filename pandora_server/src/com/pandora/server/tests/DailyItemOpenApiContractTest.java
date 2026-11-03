@@ -35,6 +35,8 @@ class DailyItemOpenApiContractTest {
             JsonNode queryParameters = paths.path("/api/daily-items").path("get").path("parameters");
             assertTrue(parameterNames(queryParameters).containsAll(
                     List.of("start_time_from", "start_time_to")), path + " 缺少范围查询参数");
+            assertFalse(parameterNames(queryParameters).contains("page"));
+            assertFalse(parameterNames(queryParameters).contains("size"));
             assertFalse(parameterNames(queryParameters).stream()
                     .anyMatch(name -> name.equals("owner_id") || name.equals("ownerId")),
                     path + " 不应暴露 owner 查询参数");
