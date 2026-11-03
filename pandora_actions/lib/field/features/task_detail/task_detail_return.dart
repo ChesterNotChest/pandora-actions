@@ -35,7 +35,9 @@ class TaskDetailReturn {
       case TaskDetailSource.calendar:
         return FieldRoutes.calendar;
       case TaskDetailSource.personalTopTasks:
-        return FieldRoutes.journalPersonalTopTasks;
+        // 个人十大任务已归视图栏：旧的 `/journal/personal-top-tasks` 只是
+        // 重定向，走它会把保活宿主重建一遍，草稿与日历位置都会丢。
+        return FieldRoutes.calendarPersonalTopTasks;
       case TaskDetailSource.unknown:
         return null;
     }
@@ -56,10 +58,12 @@ class TaskDetailReturn {
       case FieldBranch.calendar:
         return FieldRoutes.calendar;
       case FieldBranch.journal:
+        // 日志栏只剩编辑器一个页面；十大任务面即使仍有 `FieldJournalFaceScope`
+        // 提供，也落在视图栏，不能回旧日志路径。
         final JournalFace face =
             FieldJournalFaceScope.maybeFaceOf(context) ?? JournalFace.journal;
         return face == JournalFace.personalTopTasks
-            ? FieldRoutes.journalPersonalTopTasks
+            ? FieldRoutes.calendarPersonalTopTasks
             : FieldRoutes.journal;
       case FieldBranch.ai:
         return FieldRoutes.ai;

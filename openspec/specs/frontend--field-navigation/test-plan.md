@@ -42,8 +42,9 @@ Spec: [spec.md](spec.md)
 - Test/check:
   - [X] pandora_actions/test/field/navigation/field_shell_integration_test.dart::日志页眉不含个人十大任务入口
   - [X] pandora_actions/test/field/navigation/field_page_router_test.dart::「个人十大任务」入口只在视图页眉，日志页眉不再提供
-- Assertion scope: 日志页眉没有「个人十大任务」入口，也没有旧的「切换到个人十大任务」；视图页眉仍有该入口。
-- Coverage note: 这两个导航用例未单独断言「查看下级日志」快捷动作；该页眉动作约束的其余覆盖见 `frontend--field-journal` 台账。
+  - [X] pandora_actions/test/field/journal/journal_calendar_page_test.dart::日志页眉只保留创建日志，不提供人员查找或下级日志入口
+- Assertion scope: 日志页眉没有「个人十大任务」入口，没有「人员查找」或员工视图入口，也没有旧的「切换到个人十大任务」；视图页眉仍有这些入口。
+- Coverage note: 前两个导航用例未单独断言「查看下级日志」快捷动作与「人员查找」；这两项由上面第三个日志页用例否定断言，其余页眉动作约束见 `frontend--field-journal` 台账。
 
 #### Scenario: 从十大任务面回到视图
 
@@ -109,3 +110,22 @@ Spec: [spec.md](spec.md)
 - Test/check:
   - [X] pandora_actions/test/field/navigation/field_shell_visibility_test.dart::加载过程中离开可见范围：不再呈现进行中，切回按当前数据决定
 - Assertion scope: 加载中离开可见范围后不再呈现进行中；切回按当前数据决定是否加载。
+
+## 返回键逐个审计（2026-11-03）
+
+要求：返回键在任何页面都不能「按了没反应」，也不能越过页内模式直接弹栈；系统返回与页眉返回必须走同一条接线。
+
+| 返回面 | 期望行为 | 证据 |
+|---|---|---|
+| 任务详情 `/task/:id` | 有未保存草稿先确认，无草稿回落来源 | `task_detail_page_test.dart`::系统返回有未保存修改时同样需要确认，不能直接丢草稿<br>::系统返回没有未保存修改时不弹确认 |
+| 新建任务 `/task/new` | 系统返回与页眉返回弹同一路由，回到来源栏 | `field_shell_integration_test.dart`::新建任务：系统返回走路由 owner 的返回动作 |
+| 任务总表 `/calendar/tasks` | 弹回来源栏，外壳与底栏仍在 | `field_shell_integration_test.dart`::任务总表：系统返回回到来源栏 |
+| 日志只读全文 `/journal/history/:id` | 弹回来源栏 | `field_shell_integration_test.dart`::日志只读全文：系统返回回到来源栏 |
+| 员工视图 `/people/:personId/calendar` | 弹回来源栏（从人员查找进入时回查找层级） | `field_shell_integration_test.dart`::员工视图覆盖层：系统返回回到来源栏 |
+| 视图周/日层级 | 日→周→月逐级回退，不落到退出应用 | `field_calendar_page_test.dart`::系统返回同样逐级回退：日→周→月，不落到退出应用 |
+| 个人十大任务面 | 选择列表先关闭，再回原视图并保留草稿 | `field_shell_integration_test.dart`::系统返回：十大任务回原视图，选择列表先关闭并保留草稿 |
+| 「我的」页内分区 | 回到概览而不是把页面弹掉 | `field_profile_page_test.dart`::返回键回到概览而不是弹出页面 |
+| 人员查找 | 逐帧回退，仅根帧离开查找页 | `people_lookup_page_test.dart`::逐级进入返回、限定候选去重、最底层点击人员不执行操作 |
+| 日志补写编辑器 | 页眉返回改用 `maybePop`，无栈可弹时不崩 | `journal_backfill_test.dart`::补写编辑器显示目标日期与返回入口 |
+
+接线修正：详情页补 `PopScope`（草稿状态驱动 `canPop`）、新建任务页补 `PopScope` 转交 `onBack`、`TaskDetailReturn` 的个人十大任务落点改为 `/calendar/personal-top-tasks`、人员查找与首页展开页的裸 `pop()` 改为 `maybePop()`。

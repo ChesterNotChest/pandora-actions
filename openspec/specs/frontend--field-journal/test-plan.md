@@ -58,20 +58,12 @@ Spec: [spec.md](spec.md)
   - [X] pandora_actions/test/field/journal/journal_calendar_page_test.dart::六周月份与返回本月按钮在窄屏放大字号下仍可达
 - Assertion scope: 360×800/1.3 六周月份可切换，回到本月可达，日期与月份控制不溢出。
 
-#### Scenario: 从日志页眉查找人员后返回
+#### Scenario: 页眉不提供员工视图入口
 
 - Test/check:
-  - [X] pandora_actions/test/field/journal/journal_calendar_page_test.dart::日志正式入口唯一人员查找打开PeopleLookupPage，返回保留月份；退出/换账号关闭，不调用旧下级
-- Assertion scope: 页眉唯一 person 动作为“人员查找”，不在页眉提供“查看下级日志”；打开共享 `PeopleLookupPage` 并使用注入的只读 repository/当前 SessionController；返回月历后保留原月份，`RecordingJournalNavigator` 未收到旧下级跳转；logout 关闭查找页、清空旧行并 invalidate repository。
-- Coverage note: 未直接断言查找列表滚动位置；只实际覆盖 logout，未单独覆盖 A→B 换账号。该用例还包含人员行进入目标视图与返回查找层级的路径，映射见下一 scenario。
-
-#### Scenario: 从日志人员查找进入人员视图
-
-- Test/check:
-  - [X] pandora_actions/test/field/journal/journal_calendar_page_test.dart::日志正式入口唯一人员查找打开PeopleLookupPage，返回保留月份；退出/换账号关闭，不调用旧下级
-  - [X] pandora_actions/test/field/journal/journal_calendar_page_test.dart::日志人员视图拒绝访问不显示目标数据且返回仍保留查找层级
-- Assertion scope: 从日志查找进入部门并搜索后可点击人员，目标 `FieldPersonCalendarPage` 的 personId、会话与依赖正确；目标页返回后保留部门层级与搜索词，继续退出查找后月历仍保留原月份且无旧下级调用。拒绝日志读取时显示“没有访问权限”，资料卡、身份头与日志标记均不出现，查找页仍在目标页下并可返回。
-- Coverage note: 未直接断言查找列表滚动位置，也未单独覆盖 A→B 换账号；拒绝路径在当前 main spec 中无独立 scenario，归入本 requirement 的服务端权限约束。
+  - [X] pandora_actions/test/field/journal/journal_calendar_page_test.dart::日志页眉只保留创建日志，不提供人员查找或下级日志入口
+- Assertion scope: 日志月历页眉只有创建日志动作，没有人员查找按钮，也没有“查看下级日志”入口；人员视图入口只出现在视图页眉。
+- Coverage note: 同一要求由 `frontend--field-calendar` 的「视图页眉提供人员查找入口」覆盖视图侧入口与人员视图打开路径，日志页只承担否定断言。
 
 #### 正文动作约束补充映射（spec 未单列 Scenario）
 

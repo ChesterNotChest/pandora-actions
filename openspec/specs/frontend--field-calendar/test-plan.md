@@ -239,5 +239,6 @@
 - Test/check:
   - [X] pandora_actions/test/field/calendar/field_calendar_page_test.dart::视图正式入口人员查找打开PeopleLookupPage，人员行进入目标视图并保留查找层级；退出/换账号关闭且不显示旧数据
   - [X] pandora_actions/test/field/calendar/field_calendar_page_test.dart::人员视图拒绝访问不显示目标数据且返回仍保留查找层级
-- Assertion scope: 月、周、日页眉均打开共享 `PeopleLookupPage` 并注入同一只读 repository/当前会话；点击人员行进入对应 `FieldPersonCalendarPage`，personId、会话与依赖正确；从目标页返回保留部门层级与搜索词，退出查找保留原日期和视图；logout 关闭查找页、清空旧行并 invalidate repository。拒绝概览时显示“没有访问权限”，资料卡、目标日历与日志标记均不出现，返回仍保留人员查找层级。
+  - [X] pandora_actions/test/field/journal/journal_calendar_page_test.dart::日志页眉只保留创建日志，不提供人员查找或下级日志入口
+- Assertion scope: 月、周、日页眉均打开共享 `PeopleLookupPage` 并注入同一只读 repository/当前会话；点击人员行进入对应 `FieldPersonCalendarPage`，personId、会话与依赖正确；从目标页返回保留部门层级与搜索词，退出查找保留原日期和视图；logout 关闭查找页、清空旧行并 invalidate repository。拒绝概览时显示“没有访问权限”，资料卡、目标日历与日志标记均不出现，返回仍保留人员查找层级。“唯一入口”由日志页用例的否定断言保证：日志页眉没有人员查找按钮。
 - Coverage note: 未直接断言查找列表滚动位置，也未单独覆盖 A→B 换账号；测试没有可触发“人员维护/选择提交”的写入口，因此该否定行为只有路径层面保障。拒绝路径在当前 main spec 中无独立 scenario，归入本 requirement 的服务端权限约束。

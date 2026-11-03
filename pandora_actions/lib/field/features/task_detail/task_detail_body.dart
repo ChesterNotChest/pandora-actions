@@ -230,13 +230,23 @@ class TaskDetailBodyState extends State<TaskDetailBody> {
 
   @override
   Widget build(BuildContext context) {
-    return FieldPageFrame(
-      // 页眉只保留必要返回导航：不显示「任务详情」这类页面类型标题，也不放刷新入口。
-      header: PageHeader(showBack: true, onBack: _handleBack),
-      isVisible: _declaredVisible,
-      onRefresh: _controller.refresh,
-      onVisibilityChanged: _onFrameVisibility,
-      child: _buildRegion(context),
+    // 系统返回与页眉返回走同一条路径：有未保存修改时先确认，不静默丢弃草稿。
+    // `canPop` 只在没有草稿时为真，因此无草稿时仍由 Navigator 正常弹回，
+    // 有草稿时拦截并交给 `_handleBack`（确认后再由它自己 pop）。
+    return PopScope<Object?>(
+      canPop: !_controller.hasUnsavedDraft,
+      onPopInvokedWithResult: (bool didPop, Object? _) {
+        if (didPop) return;
+        unawaited(_handleBack());
+      },
+      child: FieldPageFrame(
+        // 页眉只保留必要返回导航：不显示「任务详情」这类页面类型标题，也不放刷新入口。
+        header: PageHeader(showBack: true, onBack: _handleBack),
+        isVisible: _declaredVisible,
+        onRefresh: _controller.refresh,
+        onVisibilityChanged: _onFrameVisibility,
+        child: _buildRegion(context),
+      ),
     );
   }
 

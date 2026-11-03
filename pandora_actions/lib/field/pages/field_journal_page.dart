@@ -202,9 +202,11 @@ class _JournalEditorPageState extends State<JournalEditorPage> {
       header: PageHeader(
         key: const Key('journal-page-header'),
         showBack: widget.businessDate != null,
+        // 补写编辑器由历史列表以原生路由压在本栏之上，`pop()` 在无栈可弹时
+        // 会断言失败；`maybePop` 让返回键在任一路径下都只是「尝试返回」。
         onBack: widget.businessDate == null
             ? null
-            : () => Navigator.of(context).pop(),
+            : () => Navigator.of(context).maybePop(),
         contextWidget: _JournalHeaderDate(editor: editor),
       ),
       isVisible: _visible,
