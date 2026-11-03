@@ -22,6 +22,8 @@ class CalendarStatusStrip extends StatelessWidget {
     this.loadingLabel = '正在读取…',
     this.refreshingLabel = '正在刷新…',
     this.truncatedLabel = '任务较多，未全部载入，可进入周或日视图继续查看',
+    this.failedMessage,
+    this.deniedMessage,
     this.onRetry,
   });
 
@@ -34,6 +36,11 @@ class CalendarStatusStrip extends StatelessWidget {
   final String loadingLabel;
   final String refreshingLabel;
   final String truncatedLabel;
+
+  /// 可选状态文案覆盖；每日事项使用自己的领域文案时不出现“任务”。
+  final String? failedMessage;
+  final String? deniedMessage;
+
   final VoidCallback? onRetry;
 
   @override
@@ -180,7 +187,9 @@ class CalendarStatusStrip extends StatelessWidget {
   /// 面向用户的失败说明：只说现在读不到与可以怎么办，
   /// 不讲接口、契约、适配器等实现细节（诊断原因见 `CalendarFailure.message`）。
   String _userMessage({required bool denied}) {
-    if (denied) return '没有访问权限，无法查看这段时间的任务';
-    return failure?.userMessage ?? '任务暂时读不到，请稍后重试';
+    if (denied) {
+      return deniedMessage ?? '没有访问权限，无法查看这段时间的任务';
+    }
+    return failedMessage ?? failure?.userMessage ?? '任务暂时读不到，请稍后重试';
   }
 }

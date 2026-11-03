@@ -581,6 +581,17 @@ class _MonthWeeks extends StatelessWidget {
   }
 }
 
+/// 连续月视图/每日事项周覆盖层构建器。
+///
+/// 返回的 Widget 会被放在一周日期格与任务条之上，由调用方负责命中测试与
+/// 拖放；任务月历与人员月历不传该参数，行为保持不变。
+typedef CalendarWeekOverlayBuilder = Widget Function(
+  BuildContext context,
+  DateTime weekStart,
+  double weekHeight,
+  bool compact,
+);
+
 /// 一周七列日期行 —— 整月视图与连续月视图共用。
 ///
 /// 连续月视图按真实周序列惰性构造本控件；任务条只依赖该周七天与已载入任务，
@@ -605,6 +616,8 @@ class CalendarMonthWeekRow extends StatelessWidget {
     required this.hasJournalDay,
     required this.onOpenJournalDay,
     this.rowKey,
+    this.laneCount = MonthCellSummary.maxRows,
+    this.overlayBuilder,
   });
 
   final bool compact;
@@ -622,6 +635,8 @@ class CalendarMonthWeekRow extends StatelessWidget {
   final CalendarMonthDayDecorator? dayDecorator;
   final bool Function(DateTime day)? hasJournalDay;
   final ValueChanged<DateTime>? onOpenJournalDay;
+  final int laneCount;
+  final CalendarWeekOverlayBuilder? overlayBuilder;
 
   /// 连续月视图的跨月唯一行 Key；为空时沿用月份内周序号。
   final Key? rowKey;
@@ -644,11 +659,10 @@ class CalendarMonthWeekRow extends StatelessWidget {
     final double hintHeight = compact
         ? CalendarMetrics.compactMonthHintRowHeight(context)
         : CalendarMetrics.monthHintRowHeight(context);
-    // 周行自然分配到的额外高度均分给 3 条 lane，日期/+n 提示仍贴周行顶部/底部；
+    // 周行自然分配到的额外高度均分给 lane，日期/+n 提示仍贴周行顶部/底部；
     // 不能低于最小 lane 高。滚动时 weekHeight 就是最小高，布局不变。
     final double computedLaneHeight =
-        (weekHeight - topPadding - dateRow - hintHeight) /
-        MonthCellSummary.maxRows;
+        (weekHeight - topPadding - dateRow - hintHeight) / laneCount;
     final double laneHeight = math.max(minLaneHeight, computedLaneHeight);
     final double laneInset = math.max(0, (laneHeight - barHeight) / 2);
     final double inset = CalendarMetrics.monthBarInset(context);
@@ -705,6 +719,15 @@ class CalendarMonthWeekRow extends StatelessWidget {
                       onOpenWeek: onOpenWeek,
                       onOpenTask: onOpenTask,
                       compact: compact,
+                    ),
+                  ),
+                if (overlayBuilder != null)
+                  Positioned.fill(
+                    child: overlayBuilder!(
+                      context,
+                      days.first,
+                      weekHeight,
+                      compact,
                     ),
                   ),
               ],

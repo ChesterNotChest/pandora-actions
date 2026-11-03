@@ -47,11 +47,16 @@ class CalendarMetrics {
   static double monthHintRowHeight(BuildContext context) =>
       _scaled(context, 16);
 
-  /// 一周行总高：顶部留白 + 日号行 + 3 lane + `+n` 提示行。
-  static double monthWeekHeight(BuildContext context) =>
+  /// 一周行总高：顶部留白 + 日号行 + 可配置 lane 数 + `+n` 提示行。
+  ///
+  /// 任务月历使用默认 3 lane；每日事项显式传 2，保证两天条 + 底部计数。
+  static double monthWeekHeight(
+    BuildContext context, {
+    int laneCount = monthLaneCount,
+  }) =>
       monthWeekTopPadding(context) +
       monthDateRowHeight(context) +
-      monthLaneCount * monthLaneHeight(context) +
+      laneCount * monthLaneHeight(context) +
       monthHintRowHeight(context);
 
   /// 连续条在日期列内的左右内缩：条跨列时保持一个整体轮廓。
@@ -81,10 +86,13 @@ class CalendarMetrics {
       _scaled(context, 10);
 
   /// 2 + 22 + 3×18 + 10 = 88dp（1.0 字号）。
-  static double compactMonthWeekHeight(BuildContext context) =>
+  static double compactMonthWeekHeight(
+    BuildContext context, {
+    int laneCount = monthLaneCount,
+  }) =>
       compactMonthWeekTopPadding(context) +
       compactMonthDateRowHeight(context) +
-      monthLaneCount * compactMonthLaneHeight(context) +
+      laneCount * compactMonthLaneHeight(context) +
       compactMonthHintRowHeight(context);
 
   // ---- 周视图 -----------------------------------------------------------
