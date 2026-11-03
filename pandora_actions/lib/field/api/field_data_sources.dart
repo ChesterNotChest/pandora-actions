@@ -11,9 +11,10 @@ import '../features/ai/ai_analysis_repository.dart';
 import '../features/ai/api/ai_analysis_api_repository.dart';
 import '../features/calendar/api/calendar_api_repository.dart';
 import '../features/calendar/calendar_repository.dart';
+import '../features/daily_plans/daily_plans_repository.dart';
+import '../features/daily_plans/api/daily_plans_api_repository.dart';
 import '../features/home/api/home_api_repository.dart';
 import '../features/home/api/pending_review_api_probe.dart';
-import '../features/home/home_models.dart';
 import '../features/home/home_repository.dart';
 import '../features/home/pending_review_probe.dart';
 import '../features/journal/api/journal_api_repository.dart';
@@ -44,6 +45,7 @@ class FieldDataSources {
     this.taskOverviewRepository,
     this.notificationRepository,
     required this.calendarRepository,
+    this.dailyPlansRepository = const UnavailableDailyPlansRepository(),
     this.personCalendarRepository,
     required this.journalRepository,
     this.personJournalMonthRepository,
@@ -63,6 +65,7 @@ class FieldDataSources {
   final NotificationRepository? notificationRepository;
   final FieldHomeRepository homeRepository;
   final FieldCalendarRepository calendarRepository;
+  final DailyPlansRepository dailyPlansRepository;
 
   /// 目标员工的任务读取：按人员 id 构造，强制带 `associatedUserId`。
   final FieldCalendarRepository Function(String personId)?
@@ -110,11 +113,9 @@ class FieldDataSources {
     return FieldDataSources(
       taskOverviewRepository: TaskOverviewApiRepository(api, businessTime),
       notificationRepository: NotificationApiRepository(api),
-      homeRepository: HomeApiRepository(
-        api,
-        clock: FieldHomeClock.withTime(businessTime),
-      ),
+      homeRepository: HomeApiRepository(api, time: businessTime),
       calendarRepository: CalendarApiRepository(api, time: businessTime),
+      dailyPlansRepository: DailyPlansApiRepository(api, time: businessTime),
       personCalendarRepository: (String personId) => CalendarApiRepository(
         api,
         time: businessTime,

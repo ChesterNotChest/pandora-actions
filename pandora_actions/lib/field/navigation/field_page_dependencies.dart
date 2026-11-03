@@ -4,6 +4,7 @@ import 'package:pandora_actions/core/time/business_time.dart';
 import 'package:pandora_actions/field/api/field_data_sources.dart';
 import 'package:pandora_actions/field/features/ai/ai_analysis_repository.dart';
 import 'package:pandora_actions/field/features/calendar/calendar_repository.dart';
+import 'package:pandora_actions/field/features/daily_plans/daily_plans_repository.dart';
 import 'package:pandora_actions/field/features/home/home_repository.dart';
 import 'package:pandora_actions/field/features/home/pending_review_probe.dart';
 import 'package:pandora_actions/field/features/journal/domain/journal_repository.dart';
@@ -60,6 +61,11 @@ class FieldPageDependencies {
 
   FieldCalendarRepository? get calendarRepository =>
       dataSources?.calendarRepository;
+
+  /// 首页每日事项端口；未接真实数据源时使用显式失败实现。
+  DailyPlansRepository get dailyPlansRepository =>
+      dataSources?.dailyPlansRepository ??
+      const UnavailableDailyPlansRepository();
 
   /// 目标员工的只读任务读取（必须由调用方传入人员 id）。
   FieldCalendarRepository? personCalendarRepository(String personId) =>
