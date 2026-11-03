@@ -58,6 +58,7 @@ class Repo implements TaskOverviewRepository {
   final eventTypeCalls = <OverviewEventType>[];
   final periodCalls = <OverviewPeriod>[];
   final statusCalls = <Set<TaskStatus>?>[];
+  bool ignoreStatusFilter = false;
   late Future<OverviewPage> Function(int) read;
   @override
   Future<OverviewPage> loadPage(
@@ -78,7 +79,9 @@ class Repo implements TaskOverviewRepository {
       return const OverviewPage(items: [], total: 0, last: true);
     }
     final result = await read(page);
-    if (statuses == null || statuses.length == TaskStatus.values.length) {
+    if (ignoreStatusFilter ||
+        statuses == null ||
+        statuses.length == TaskStatus.values.length) {
       return result;
     }
     final filtered = result.items
@@ -142,6 +145,7 @@ void main() {
     GlobalKey? boundary,
     Set<TaskStatus>? initialStatuses,
     OverviewScope initialScope = OverviewScope.mine,
+    bool allowScopeChange = false,
     Future<void> Function(String)? open,
     double textScale = 1,
   }) => RepaintBoundary(
@@ -155,6 +159,7 @@ void main() {
           repository: repo,
           initialStatuses: initialStatuses,
           initialScope: initialScope,
+          allowScopeChange: allowScopeChange,
           onOpenTask: open,
         ),
       ),
@@ -319,7 +324,7 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('筛选行保持同一行，可横向滑动访问事件类型、时间与重置', (tester) async {
+  testWidgets('筛选行保持同一行，普通列表不提供扩大范围，可横滑访问时间与重置', (tester) async {
     viewport(tester, const Size(390, 844));
     final repo = Repo()
       ..read = (_) async =>
@@ -331,19 +336,22 @@ void main() {
     final status = tester.getRect(
       find.byKey(const ValueKey('status-dropdown')),
     );
-    final scope = tester.getRect(find.byKey(const ValueKey('scope-dropdown')));
     final event = tester.getRect(
       find.byKey(const ValueKey('event-type-dropdown')),
     );
     final period = tester.getRect(
       find.byKey(const ValueKey('period-dropdown')),
     );
-    expect(scope.top, status.top);
     expect(event.top, status.top);
     expect(period.top, status.top);
-    expect(status.bottom, scope.bottom);
-    expect(scope.bottom, event.bottom);
+    expect(status.bottom, event.bottom);
     expect(event.bottom, period.bottom);
+    expect(
+      find.byKey(const ValueKey('scope-dropdown')),
+      findsNothing,
+      reason: '普通任务列表固定为我的任务，不提供扩大到无关任务的入口',
+    );
+    expect(find.textContaining('全部可见'), findsNothing);
 
     final strip = find.byKey(const ValueKey('filter-strip'));
     // 滑到最右；右侧还留有页面 16 的内边距，故以 390+16 为界。
@@ -366,7 +374,7 @@ void main() {
     await tester.pumpAndSettle();
   });
 
-  testWidgets('默认我的任务，切换范围与事件类型从第一页读取', (tester) async {
+  testWidgets('普通列表固定我的任务，事件类型从第一页读取且不提供扩大范围', (tester) async {
     final repo = Repo()
       ..read = (_) async =>
           OverviewPage(items: [item('1')], total: 1, last: true);
@@ -374,10 +382,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(repo.scopeCalls.single, OverviewScope.mine);
     expect(repo.eventTypeCalls.single, OverviewEventType.all);
-
-    await selectMenu(tester, 'scope-dropdown', '全部可见');
-    expect(repo.scopeCalls.last, OverviewScope.visible);
-    expect(repo.calls.last, 0);
+    expect(find.byKey(const ValueKey('scope-dropdown')), findsNothing);
 
     await selectMenu(tester, 'event-type-dropdown', '个人事件');
     expect(repo.eventTypeCalls.last, OverviewEventType.personal);
@@ -385,7 +390,7 @@ void main() {
 
     await selectMenu(tester, 'event-type-dropdown', '公司事件');
     expect(repo.eventTypeCalls.last, OverviewEventType.company);
-    expect(repo.scopeCalls.last, OverviewScope.visible);
+    expect(repo.scopeCalls.last, OverviewScope.mine);
     expect(tester.takeException(), isNull);
   });
 
@@ -401,6 +406,7 @@ void main() {
         repo,
         initialStatuses: {TaskStatus.pendingReview},
         initialScope: OverviewScope.visible,
+        allowScopeChange: true,
       ),
     );
     await tester.pumpAndSettle();
@@ -409,6 +415,13 @@ void main() {
     expect(repo.eventTypeCalls.single, OverviewEventType.all);
     expect(find.byKey(const ValueKey('1')), findsOneWidget);
     expect(find.byKey(const ValueKey('2')), findsNothing);
+    expect(find.byKey(const ValueKey('scope-dropdown')), findsOneWidget);
+
+    // 审核上下文允许切回我的任务收窄；状态与关键词保持不变。
+    await selectMenu(tester, 'scope-dropdown', '我的任务');
+    expect(repo.scopeCalls.last, OverviewScope.mine);
+    expect(repo.statusCalls.last, {TaskStatus.pendingReview});
+    expect(repo.calls.last, 0);
   });
 
   testWidgets('状态多选并集，全灭不请求并提示，重新选中从第一页读', (tester) async {
@@ -434,6 +447,31 @@ void main() {
     expect(repo.calls.last, 0);
     expect(repo.statusCalls.last, {TaskStatus.ongoing});
     expect(find.byKey(const ValueKey('1')), findsOneWidget);
+  });
+
+  testWidgets('详情状态与摘要不一致时按已选状态复核，不显示在错误筛选结果中', (tester) async {
+    final repo = Repo()
+      ..ignoreStatusFilter = true
+      ..read = (_) async => OverviewPage(
+        // 模拟仓储按摘要请求“待审核”，详情回来时任务已被他人通过。
+        items: [
+          OverviewTask(
+            id: '1',
+            name: '已被通过的待审核任务',
+            status: TaskStatus.ongoing,
+            deadline: DateTime(2026, 11, 12),
+          ),
+        ],
+        total: 1,
+        last: true,
+      );
+    await tester.pumpWidget(
+      host(repo, initialStatuses: {TaskStatus.pendingReview}),
+    );
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('1')), findsNothing);
+    expect(find.text('暂无符合筛选条件的任务。'), findsOneWidget);
+    expect(repo.statusCalls.last, {TaskStatus.pendingReview});
   });
 
   testWidgets('关键词防抖、旧响应隔离、清空重查', (tester) async {
@@ -463,7 +501,7 @@ void main() {
     expect(repo.keywords.last, '');
   });
 
-  testWidgets('组合筛选保持到后续页与详情返回，重置恢复默认条件', (tester) async {
+  testWidgets('审核上下文组合筛选保持到后续页与详情返回，重置恢复初始范围', (tester) async {
     viewport(tester, const Size(390, 844));
     final repo = Repo()
       ..read = (page) async =>
@@ -472,13 +510,14 @@ void main() {
     await tester.pumpWidget(
       host(
         repo,
+        initialScope: OverviewScope.visible,
+        allowScopeChange: true,
         open: (id) async {
           opened = id;
         },
       ),
     );
     await tester.pumpAndSettle();
-    await selectMenu(tester, 'scope-dropdown', '全部可见');
     await selectMenu(tester, 'event-type-dropdown', '公司事件');
     await selectMenu(tester, 'period-dropdown', '本周');
     await toggleStatus(tester, TaskStatus.pendingReview);
@@ -515,7 +554,7 @@ void main() {
     await tester.pump(const Duration(milliseconds: 400));
     expect(repo.calls.length, count);
     expect(repo.statusCalls.last, TaskStatus.values.toSet());
-    expect(repo.scopeCalls.last, OverviewScope.mine);
+    expect(repo.scopeCalls.last, OverviewScope.visible);
     expect(repo.eventTypeCalls.last, OverviewEventType.all);
     expect(repo.periodCalls.last, OverviewPeriod.all);
     expect(repo.keywords.last, '');

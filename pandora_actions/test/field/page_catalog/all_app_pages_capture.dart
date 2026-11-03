@@ -347,6 +347,7 @@ void main() {
           repository: CatalogOverview(),
           initialStatuses: {TaskStatus.pendingReview, TaskStatus.toBeClosed},
           initialScope: OverviewScope.visible,
+          allowScopeChange: true,
         ),
       );
       for (final s in TaskStatus.values) {

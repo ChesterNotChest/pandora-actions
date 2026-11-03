@@ -18,6 +18,7 @@ class TaskOverviewPage extends StatefulWidget {
     this.onOpenTask,
     this.initialStatuses,
     this.initialScope = OverviewScope.mine,
+    this.allowScopeChange = false,
   });
   final TaskOverviewRepository repository;
   final Future<void> Function(String)? onOpenTask;
@@ -31,6 +32,13 @@ class TaskOverviewPage extends StatefulWidget {
   /// 首次打开时的范围；默认「我的任务」，待审核入口以「全部可见」打开，
   /// 否则下级创建的待审核任务会被默认口径收窄成空列表。
   final OverviewScope initialScope;
+
+  /// 是否允许用户切换范围。
+  ///
+  /// 只有独立审核上下文（首页待审核入口）才允许放宽到「全部可见」；普通任务
+  /// 列表固定为「我的任务」，即「我创建」与「我有效关联」的并集，任何入口都
+  /// 不能把它扩大成与自己无关的任务集合。
+  final bool allowScopeChange;
   @override
   State<TaskOverviewPage> createState() => _TaskOverviewPageState();
 }
@@ -65,6 +73,7 @@ class _TaskOverviewPageState extends State<TaskOverviewPage> {
     final next = widget.initialStatuses;
     if (!setEquals(oldWidget.initialStatuses, next) ||
         oldWidget.initialScope != widget.initialScope ||
+        oldWidget.allowScopeChange != widget.allowScopeChange ||
         !identical(oldWidget.repository, widget.repository)) {
       _searchTimer?.cancel();
       _search.clear();
@@ -131,7 +140,13 @@ class _TaskOverviewPageState extends State<TaskOverviewPage> {
       if (!mounted || generation != _generation) return;
       setState(() {
         final ids = _items.map((item) => item.id).toSet();
-        _items.addAll(result.items.where((item) => ids.add(item.id)));
+        // 详情读取可能带回比摘要更新的状态；按当前已选状态复核，避免把已经
+        // 变成其它状态的任务留在原筛选结果里（空态与分页仍按复核后结果判断）。
+        _items.addAll(
+          result.items
+              .where((item) => _selected.contains(item.status))
+              .where((item) => ids.add(item.id)),
+        );
         _last = result.last;
         _next = page + 1;
         _loaded = true;
@@ -236,21 +251,22 @@ class _TaskOverviewPageState extends State<TaskOverviewPage> {
                 ],
                 child: _filterLabel('状态', _statusLabel),
               ),
-              PopupMenuButton<OverviewScope>(
-                key: const ValueKey('scope-dropdown'),
-                tooltip: '选择任务范围',
-                onSelected: (value) => _filterChanged(() => _scope = value),
-                itemBuilder: (_) => [
-                  for (final scope in OverviewScope.values)
-                    CheckedPopupMenuItem(
-                      value: scope,
-                      checked: _scope == scope,
-                      key: ValueKey('scope-${scope.name}'),
-                      child: Text(scope.label),
-                    ),
-                ],
-                child: _filterLabel('范围', _scope.label),
-              ),
+              if (widget.allowScopeChange)
+                PopupMenuButton<OverviewScope>(
+                  key: const ValueKey('scope-dropdown'),
+                  tooltip: '选择任务范围',
+                  onSelected: (value) => _filterChanged(() => _scope = value),
+                  itemBuilder: (_) => [
+                    for (final scope in OverviewScope.values)
+                      CheckedPopupMenuItem(
+                        value: scope,
+                        checked: _scope == scope,
+                        key: ValueKey('scope-${scope.name}'),
+                        child: Text(scope.label),
+                      ),
+                  ],
+                  child: _filterLabel('范围', _scope.label),
+                ),
               PopupMenuButton<OverviewEventType>(
                 key: const ValueKey('event-type-dropdown'),
                 tooltip: '选择事件类型',
@@ -286,7 +302,7 @@ class _TaskOverviewPageState extends State<TaskOverviewPage> {
                   _selected
                     ..clear()
                     ..addAll(TaskStatus.values);
-                  _scope = OverviewScope.mine;
+                  _scope = widget.initialScope;
                   _eventType = OverviewEventType.all;
                   _period = OverviewPeriod.all;
                 }),

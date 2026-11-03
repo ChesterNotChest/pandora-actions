@@ -108,6 +108,11 @@ void main() {
     // 复用既有列表页，不新增审核队列或一键审核控件。
     expect(find.text('一键同意'), findsNothing);
     expect(find.text('审核队列'), findsNothing);
+    expect(
+      find.byKey(const ValueKey('scope-dropdown')),
+      findsOneWidget,
+      reason: '审核上下文保留范围切换，默认全部可见',
+    );
   });
 
   testWidgets('普通打开任务总表仍默认全选，不携带 status 查询', (WidgetTester tester) async {
@@ -144,6 +149,12 @@ void main() {
       isFalse,
       reason: '默认全部事件类型，不追加事件类型参数',
     );
+    expect(
+      find.byKey(const ValueKey('scope-dropdown')),
+      findsNothing,
+      reason: '普通任务列表固定我的任务，不提供扩大到全部可见的入口',
+    );
+    expect(find.textContaining('全部可见'), findsNothing);
   });
 
   testWidgets('pendingPreset_knownAndUnknown_keepsKnownOnly', (

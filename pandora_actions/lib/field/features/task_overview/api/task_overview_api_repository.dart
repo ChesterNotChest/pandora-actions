@@ -188,11 +188,18 @@ class TaskOverviewApiRepository implements TaskOverviewRepository {
                 }
                 detailError = failure.userMessage;
               }
+              final resolvedStatus = detail?.status ?? status;
+              // 摘要与详情之间状态可能已经变化（例如另一位审核人刚通过）。
+              // 以详情后的最终状态复核所选状态，避免已变化的任务留在旧筛选
+              // 结果里；未选状态时（statuses 为 null）不限制。
+              if (statuses != null && !statuses.contains(resolvedStatus)) {
+                return null;
+              }
               return OverviewTask(
                 tags: FieldApiMapping.tagLabels(item.tags),
                 id: id,
                 name: detail?.name ?? item.name ?? '',
-                status: detail?.status ?? status,
+                status: resolvedStatus,
                 deadline:
                     detail?.deadline ??
                     time.dateOfApiInstant(item.endTime!, field: 'task.endTime'),
