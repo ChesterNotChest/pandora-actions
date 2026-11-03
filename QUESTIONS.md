@@ -47,38 +47,90 @@
 
 引用：`backend--task`「编辑缺省保持原值」；`design.md` D4、`Risks / Trade-offs`。
 
-## 删除与翻月问题（feat-u-shall-not-DELETE）
+## Q-feat-u-shall-not-DELETE-1
 
-| 编号 | 问题 | 当前默认取值 | 影响面 |
-|---|---|---|---|
-| feat-u-shall-not-DELETE-1 | 「删除任务需要审核才能删除」是指新增一条删除审批流（申请 → 审核 → 才真正删除），还是指删除受既有审核状态约束？ | 按后者实现：待审核与已驳回不可删，进行中与已关闭可删，删除仍是同步逻辑删除；不新增状态、表或列 | 若需要真正的删除审批流，要新增 `DELETION_PENDING` 之类的状态或审批表，并同步改状态机、完成率分母与筛选口径 |
-| feat-u-shall-not-DELETE-2 | 月视图改为纵向翻月后，同一次纵向手势还要面对「6 周月在格内滚动」与「页面下拉刷新」两个既有纵向行为，谁优先？ | 格内可滚动时先滚格内（此时翻月改用页眉箭头或年月选择）；月视图内的纵向手势不再触发下拉刷新 | 小屏 + 大字号下 6 周月无法用纵向手势翻月；月视图内刷新入口只剩状态条重试与切换到其它视图 |
-| feat-u-shall-not-DELETE-3 | 周视图与日视图是否也同步改成纵向翻页？ | 只改月视图，周与日保持左右滑动 | 若三视图要统一为纵向，需再改轨道方向与三套翻页用例 |
-| feat-u-shall-not-DELETE-4 | 任务详情的删除入口是否也给非创建者但具备任务增改权限的人（部门老总、管理员）？ | 沿用现状：前端只给创建者；后端仍按权限矩阵放行 | 前端按钮比后端权限窄，同一任务不同角色看到的可用动作不一致 |
+“删除任务需要审核才能删除”是新增删除审批流，还是只按既有审核状态限制删除？
 
-feat-better-for-eyes-1/2/3见[任务表格问题归档](openspec/questions/archive/2026-10-24-better-for-eyes.md)；-4/5见[评论删除范围确认](openspec/questions/archive/2026-10-24-comment-deletion.md)。
+当时默认按后者实现：待审核与已驳回不可删，进行中与已关闭可删；删除仍为同步逻辑删除，不新增状态、表或列。若采用删除审批流，需要新增状态或审批表，并同步考虑状态机、完成率分母与筛选口径。此记录反映当时的决策，后续关闭审批以对应规格为准。
 
-## feat-better-for-eyes-6：历史已经删除的评论如何保留（实现决策）
-- 两难：直接移除旧 disabled 列会重新显示过去已删除内容；删除这些历史行又会破坏数据保全，均不应擅自执行。
-- 当前决定：保留旧列为不可写的历史过滤标记，实体以私有 legacyDisabled 映射且 updatable=false，并标记不可变；删除所有设置、停用、删除和恢复方法，仅在读取时排除旧记录。
-- 新评论不具备逻辑删除能力；不恢复或清理历史数据，不提供兼容删除回退。此决策不阻塞实现。
+引用：`openspec/changes/archive/2026-10-24-feat-u-shall-not-DELETE/design.md`；`openspec/changes/add-task-close-review/`。
 
-## 2026-10-29 关闭申请状态补充
+## Q-feat-u-shall-not-DELETE-2
 
-| 编号 | 歧义 | 本次实现 | 后续影响 |
-|---|---|---|---|
-| task-close-review-1 | 最高职位没有严格上级时如何关闭？ | 沿用既有严格上级审核规则，不自审、不自动通过 | 管理员与创始人创建的任务可能缺少审核人，需用户确定例外 |
-| task-close-review-2 | 关闭是否等同于逻辑删除？ | 按用户指定目标 CLOSED，保留可见任务、内容及关联，原逻辑删除独立 | 不将关闭自动隐藏或释放个人名单 |
-| task-close-review-3 | 待关闭是否允许编辑和关联变更？ | 冻结编辑、关联变更及逻辑删除，审核驳回后可继续执行 | 防止待审批内容发生变化 |
+月视图纵向手势与六周月份内部滚动、页面下拉刷新发生冲突时，谁优先？
 
-## 2026-10-30 App SVG-2 审核归档
+当时默认格内可滚动时先滚格内，翻月改用页眉箭头或年月选择；月视图内纵向手势不触发下拉刷新。其影响是在小屏、大字号的六周月份无法用纵向手势翻月，刷新入口只剩状态条重试和切换其他视图。此记录是当时决策，现行月视图行为以最新规格为准。
 
-feat-app-fronted-1～4 已随用户截图审核通过，见[归档决策](openspec/changes/archive/2026-10-30-app-svg2-frontend/decisions.md)。
+引用：`openspec/changes/archive/2026-10-24-feat-u-shall-not-DELETE/design.md`；`openspec/specs/frontend--field-calendar/spec.md`。
 
+## Q-feat-u-shall-not-DELETE-3
 
-## feat-better-for-eyes-7：手机头像点击无选图窗口的修复边界
+周视图与日视图是否随月视图一起改成纵向翻页？
 
-- 用户已确认症状为点击头像后没有选图界面，排查以同步后的 origin/dev@bb13a724 为准；旧分支缺少头像链路的初判已撤回。
-- 默认选择：保留现有上传与2 MiB PNG/JPEG合同，增加明确按钮、选图防重及安全错误提示；Android显式启用已锁定插件支持的Photo Picker，由插件处理系统兼容回退，不新增整库读取权限。
-- Android进程回收后的retrieveLostData属于另一条恢复路径，当前普通点击问题不擅自扩大为恢复上传或新增后端能力。
-- 原生弹窗仍需受影响设备验收；没有ADB连接设备时不以widget截图或替身测试宣称手机实测成功。Anvil变更：fix-mobile-avatar。
+当时默认只改月视图，周与日保持左右滑动；若要统一为纵向，需要修改轨道方向和三套翻页用例。
+
+引用：`openspec/changes/archive/2026-10-24-feat-u-shall-not-DELETE/design.md`。
+
+## Q-feat-u-shall-not-DELETE-4
+
+任务详情的删除入口是否提供给非创建者但具备任务增改权限的部门老总或管理员？
+
+当时沿用现状：前端只给创建者，后端仍按权限矩阵放行。因此前端按钮范围比后端权限窄，不同角色看到的可用动作可能不同。
+
+引用：`openspec/changes/archive/2026-10-24-feat-u-shall-not-DELETE/design.md`。
+
+## Q-feat-better-for-eyes-6
+
+历史上已经删除的评论如何保留？
+
+保留旧 `disabled` 列作为不可写的历史过滤标记，实体以私有 `legacyDisabled` 映射并设置 `updatable=false`、标记不可变；删除所有设置、停用、删除和恢复方法，只在读取时排除旧记录。新评论没有逻辑删除能力；既不恢复也不清理历史数据，此决策不阻塞实现。直接移除旧列会重新显示已删除内容，删除历史行则破坏数据保全。
+
+引用：`openspec/changes/archive/2026-10-24-make-comments-append-only/design.md`。相关问题 1～3 见[任务表格问题归档](openspec/questions/archive/2026-10-24-better-for-eyes.md)，问题 4～5 见[评论删除范围确认](openspec/questions/archive/2026-10-24-comment-deletion.md)。
+
+## Q-task-close-review-1
+
+最高职位没有严格上级时如何关闭任务？
+
+当时沿用严格上级审核规则，不自审、不自动通过。因此管理员或创始人创建的任务可能缺少审核人；是否设置例外仍需用户确定。
+
+引用：`openspec/changes/add-task-close-review/verification.md`。
+
+## Q-task-close-review-2
+
+关闭是否等同于逻辑删除？
+
+按用户指定进入 `CLOSED`，保留可见任务、内容和关联；原逻辑删除独立，不因关闭自动隐藏任务或释放个人名单。
+
+引用：`openspec/changes/add-task-close-review/`。
+
+## Q-task-close-review-3
+
+待关闭状态是否允许编辑和关联变更？
+
+待关闭期间冻结编辑、关联变更和逻辑删除；审核驳回后可继续执行，以防审批期间内容变化。
+
+引用：`openspec/changes/add-task-close-review/`。
+
+## Q-feat-app-fronted-archive
+
+App SVG-2 截图审核相关问题的处理结果在哪里？
+
+`feat-app-fronted-1` 至 `feat-app-fronted-4` 已随用户截图审核通过。
+
+引用：[App SVG-2 归档决策](openspec/changes/archive/2026-10-30-app-svg2-frontend/decisions.md)。
+
+## Q-feat-better-for-eyes-7
+
+手机点击头像没有选图窗口时，当时的修复边界是什么？
+
+当时以同步后的 `origin/dev@bb13a724` 为排查基线，保留现有上传与 2 MiB PNG/JPEG 合同，选择增加明确按钮、选图防重及安全错误提示；Android 启用插件支持的 Photo Picker，由插件处理系统兼容回退，不新增整库读取权限。Android 进程回收后的 `retrieveLostData` 属于另一条恢复路径，不纳入当时普通点击问题。当时要求受影响设备验收，不能以 widget 截图或替身测试宣称真机成功。该记录是历史方案；后续头像入口以 `fix-avatar-picker-entry` 的已归档规格为准。
+
+引用：`openspec/changes/archive/2026-10-30-fix-mobile-avatar/`；`openspec/changes/archive/2026-11-03-fix-avatar-picker-entry/`。
+
+## Q-fix-upload-1
+
+从旧表迁移的 test-plan 映射，哪些测试定位和断言仍需要核对？
+
+待处理，不阻塞本轮头像修复与文档归档。部分旧测试定位、断言范围和覆盖缺口尚未逐条核实，已在对应 `test-plan.md` 标记 `[ ]`；部分旧定位在当前源码中未匹配到。后续以当前主规格场景和测试源码为准，逐条确认定位符与实际断言，修正失效定位并补充确有必要的测试；未覆盖的行为保留 Coverage note。映射勾选不表示测试运行通过。
+
+引用：`backend--journal`、`backend--role-permission`、`backend--task`、`frontend--field-journal`、`frontend--field-task-detail` 的本轮迁移条目。

@@ -88,7 +88,8 @@ void main() {
         findsOneWidget,
       );
       if (mode != 'ready') {
-        await tester.tap(find.byKey(ProfileOverviewSection.avatarButtonKey));
+        expect(find.text('修改头像'), findsNothing);
+        await tester.tap(find.byKey(ProfileOverviewSection.avatarKey));
         if (mode == 'selecting') {
           await tester.pump(const Duration(milliseconds: 200));
           await tester.pump(const Duration(milliseconds: 400));

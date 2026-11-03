@@ -11,14 +11,6 @@ Spec: [spec.md](spec.md)
 - 相关94项前端测试通过，包括评论、标签、任务详情页及日志全文页；并不把组件测试外推为窗口外日志/已关闭任务同屏评论的全部端到端覆盖。
 - 后端不可删除合同和真实MySQL22项通过；详见[本轮验证](../../changes/archive/2026-10-24-make-comments-append-only/verification.md)。
 
-
-## 当前场景映射
-
-| Requirement | Scenario | 覆盖状态 | 测试位置与 nodeid/参数 | 验证范围或缺口 |
-|---|---|---|---|---|
-| 已保存日志提供独立评论区 | 窗口外历史正文只读但可以评论 | 部分覆盖 | [annotation_sections_test.dart](../../../pandora_actions/test/field/annotations/annotation_sections_test.dart)::task/journal本人及他人评论均无删除入口，新发表后仍不可删除<br>[annotation_sections_test.dart](../../../pandora_actions/test/field/annotations/annotation_sections_test.dart)::超过旧2000上限的评论仍可正常发表 | 组件级覆盖评论列表、发表与所有评论无删除入口；**未**建立窗口外 `JournalReadPage` 注入评论仓库的页面集成断言，也未验证评论不重触发报告。 |
-| 日志支持共享多标签且不写入原文 | 日志标记与引用不同 | 部分覆盖 | [annotation_api_test.dart](../../../pandora_actions/test/api_field/annotation_api_test.dart)::标签资格与顺序来自服务端，标记不调用日志或任务保存<br>[annotation_sections_test.dart](../../../pandora_actions/test/field/annotations/annotation_sections_test.dart)::无编辑资格时仅展示标签，保持服务端顺序 | API 测试覆盖 TASK 标记路径与“不调用日志/任务保存”；组件测试覆盖 JOURNAL 只读顺序。**未**在真实 `FieldJournalPage` 中验证日志标签写入不增加引用、不改正文、不触发报告。 |
-
 ## 本轮同步映射（mapping-only）
 
 ### Requirement: 月历下方展示近三天日志摘要
@@ -124,6 +116,15 @@ Spec: [spec.md](spec.md)
 
 ## Current Mapping
 
+### Requirement: 日志页眉日期与动作
+
+#### Scenario: 二级页面单行日期页眉
+
+- Test/check:
+  - [ ] pandora_actions/test/field/journal/field_journal_page_test.dart::独立编辑页保留正文引用与保存，不显示月历历史入口
+- Assertion scope: 待核对旧表映射的断言。
+- Coverage note: 旧布局映射待核对：返回键与日期同一行，不显示日志月历文字。截图使用本地样例，不代表后端联调。
+
 ### Requirement: 已保存日志提供独立评论区
 
 #### Scenario: 窗口外历史正文只读但可以评论
@@ -148,7 +149,9 @@ Spec: [spec.md](spec.md)
 
 - Test/check:
   - [X] pandora_actions/test/field/annotations/annotation_sections_test.dart::日志评论区共用卡片，刷新为图标，输入框内字数及发表且失败保留
+  - [ ] pandora_actions/test/field/annotations/annotation_sections_test.dart::日志评论区共用卡片，刷新为图标，输入框内字数及发表且失败保留
 - Assertion scope: 标题、刷新图标、细分隔线、输入框与列表同卡、字数与发表同行；提交互斥，失败保留输入。
+- Coverage note: 旧布局映射待核对：空新发表状态不崩溃，列表与输入同卡；字数与发表同行；失败保留草稿，无自动重发；任务目标仍保留原布局。
 
 #### Scenario: 新发表评论待分页
 
@@ -162,7 +165,10 @@ Spec: [spec.md](spec.md)
 
 - Test/check:
   - [X] pandora_actions/test/field/journal/journal_read_policy_test.dart::todayTagEditDoesNotChangeBodyReferenceOrReport
+  - [ ] pandora_actions/test/field/annotations/annotation_sections_test.dart::日志标签等宽两列，添加入口仍遵循权限且选择可用
+  - [ ] pandora_actions/test/field/annotations/annotation_sections_test.dart::无编辑资格时仅展示标签，保持服务端顺序
 - Assertion scope: 今天标签增删只调用标记接口，正文/引用/报告不变。
+- Coverage note: 旧布局映射待核对：两列等宽填满一行、右侧加号与选择入口；无权限时隐藏增删，服务端选择顺序保留。
 
 #### Scenario: 历史日志只读标签
 
@@ -221,7 +227,10 @@ Spec: [spec.md](spec.md)
   - [X] pandora_actions/test/field/journal/journal_editor_controller_test.dart::saveButtonOnlyForLegalDirtyTodayOrConfirmedBackfill
   - [X] pandora_actions/test/field/journal/field_journal_page_test.dart::保存勾的启用与保存结果
   - [X] pandora_actions/test/field/journal/journal_visual_golden_test.dart::390×844 浅色：无取消入口，文字保存位于正文右上方
+  - [ ] pandora_actions/test/field/journal/field_journal_page_test.dart::保存勾的启用与保存结果
+  - [ ] pandora_actions/test/field/journal/journal_visual_golden_test.dart::390×844 浅色：无取消入口，文字保存位于正文右上方
 - Assertion scope: 合法且 dirty 才启用；改回原样/今天保存成功后灰显，D-1/D-2 补写成功后关闭；历史已有无保存；提交中不重复；布局不遮挡。正文卡右上角文字保存，语义节点按 canSubmit 提供点击；旧圆形及取消入口断言已按审阅移除，控制器基线恢复测试保留。
+- Coverage note: 旧布局映射待核对：变动、改回原样、保存互斥、失败保留、报告状态；保存位置与底部留白。旧圆形及取消入口断言已按审阅移除，控制器基线恢复测试仍保留。
 
 ### Requirement: 日志首页使用本人月历
 
@@ -248,8 +257,10 @@ Spec: [spec.md](spec.md)
 
 - Test/check:
   - [X] pandora_actions/test/field/journal/journal_calendar_page_test.dart::日格最低高度随字号增大，六周小屏滚动且普通屏一屏
+  - [ ] pandora_actions/test/field/journal/journal_calendar_page_test.dart::日格最低高度随字号增大，六周小屏滚动且普通屏一屏
+  - [ ] pandora_actions/test/field/journal/journal_calendar_page_test.dart::日期单独一行，正文间隔12且最多两行，窗口外空日期不能补写
 - Assertion scope: 430×932/1.0 五周 `maxScrollExtent<=0.1`，3 条摘要 hit-testable，底部导航贴底且页面无异常。
-- Coverage note: 未单独断言 PageHeader 的固定位置；由该用例的普通屏一屏断言间接覆盖。
+- Coverage note: 未单独断言 PageHeader 的固定位置；由该用例的普通屏一屏断言间接覆盖。 旧布局映射待核对：56dp 网格摘要间距下保留三卡，按实际内边距核算高度；空日期提示不允许创建。居中位置另有实际截图。
 
 #### Scenario: 月历标记
 
@@ -367,7 +378,10 @@ Spec: [spec.md](spec.md)
 
 - Test/check:
   - [X] pandora_actions/test/field/journal/journal_calendar_policy_test.dart::returnKeepsMonthSelectedDateAndDraft
+  - [ ] pandora_actions/test/field/journal/journal_calendar_page_test.dart::cross-month recent summaries are deduplicated and independent of browsing month
+  - [ ] pandora_actions/test/field/journal/journal_calendar_policy_test.dart::returnKeepsMonthSelectedDateAndDraft
 - Assertion scope: 从阅读/补写/编辑返回保留月份、选中日、未保存草稿，并重读该月摘要。
+- Coverage note: 旧布局映射待核对：今天已有/缺失可编辑，D-1/D-2 已有只读、缺失确认补写；返回月历恢复可见并刷新，跨月数据去重；窗口外继续走阅读 Future。
 
 #### Scenario: 首页近三天摘要按日期状态打开
 
@@ -386,19 +400,6 @@ Spec: [spec.md](spec.md)
 - Test/check:
   - [X] pandora_actions/test/field/navigation/field_shell_integration_test.dart::journalSubroutesDoNotAddSixthTab
 - Assertion scope: 历史/编辑/阅读子页面下底部仍五入口，无第六栏。
-
-## 2026-10-26 日志布局审阅映射
-
-以下为测试源码映射，执行结果见 `docs/validation/journal-layout-20261026.md`。
-
-| Requirement | Scenario / 行为 | Test/check | 范围 |
-|---|---|---|---|
-| 正文右上角文字保存仅在变动时启用 | 保存圆形入口与变动状态（保留原场景标识，实际为文字保存） | `field_journal_page_test.dart`::保存勾的启用与保存结果；`journal_visual_golden_test.dart`::390×844 浅色：无取消入口，文字保存位于正文右上方 | 变动、改回原样、保存互斥、失败保留、报告状态；保存位置与底部留白。旧圆形及取消入口断言已按审阅移除，控制器基线恢复测试仍保留。 |
-| 月历首页与按日编辑分区 | 返回保留月份与草稿 | `journal_calendar_page_test.dart`::cross-month recent summaries are deduplicated and independent of browsing month；`journal_calendar_policy_test.dart`::returnKeepsMonthSelectedDateAndDraft | 今天已有/缺失可编辑，D-1/D-2 已有只读、缺失确认补写；返回月历恢复可见并刷新，跨月数据去重；窗口外继续走阅读 Future。 |
-| 日志页眉日期与动作 | 二级页面单行日期页眉 | `field_journal_page_test.dart`::独立编辑页保留正文引用与保存，不显示月历历史入口；本轮实际 Flutter 页面截图 | 返回键与日期同一行，不显示日志月历文字。截图使用本地样例，不代表后端联调。 |
-| 日志支持共享多标签且不写入原文 | 两列胶囊与添加资格 | `annotation_sections_test.dart`::日志标签等宽两列，添加入口仍遵循权限且选择可用；::无编辑资格时仅展示标签，保持服务端顺序 | 两列等宽填满一行、右侧加号与选择入口；无权限时隐藏增删，服务端选择顺序保留。 |
-| 已保存日志提供独立评论区 | 标题、刷新图标、细分隔线和内嵌发表框 | `annotation_sections_test.dart`::日志评论区共用卡片，刷新为图标，输入框内字数及发表且失败保留 | 空新发表状态不崩溃，列表与输入同卡；字数与发表同行；失败保留草稿，无自动重发；任务目标仍保留原布局。 |
-| 日志首页使用本人月历 | 普通屏保持一屏、窗口外空日期 | `journal_calendar_page_test.dart`::日格最低高度随字号增大，六周小屏滚动且普通屏一屏；::日期单独一行，正文间隔12且最多两行，窗口外空日期不能补写 | 56dp 网格摘要间距下保留三卡，按实际内边距核算高度；空日期提示不允许创建。居中位置另有实际截图。 |
 
 ## PR #45 review regression
 - `field_journal_page_test.dart`: semantic save tap performs one write; unchanged, busy and saved states omit tap action.

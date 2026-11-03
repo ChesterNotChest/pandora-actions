@@ -9,10 +9,10 @@ import 'profile_widgets.dart';
 
 /// 修改个人信息子页（页内子页，路径 `/profile/edit` 由 `FieldProfileRoutes` 预留）。
 ///
-/// 只能改邮箱、生日、电话号码与 MBTI：用户标识、姓名、身份证号与职位名显示为
-/// 只读（姓名与身份证号是身份字段 —— 契约只为管理员提供改写路径；职位与用户
-/// 标识按 Q-94 临时边界保留在只读区，本人资料路径不得改变权限来源，也不由页面
-/// 代替服务端校验）。
+/// 只能改邮箱、生日、电话号码与 MBTI：姓名、身份证号与职位名显示为只读
+/// （姓名与身份证号是身份字段 —— 契约只为管理员提供改写路径；职位按 Q-94
+/// 临时边界保留在只读区，本人资料路径不得改变权限来源，也不由页面代替服务端
+/// 校验）。用户 id 仅用于内部身份与头像，不在页面展示。
 ///
 /// 草稿保存在 [FieldProfileController] 上：刷新、切回概览再回来都不丢未保存输入。
 /// 字段与按钮取自 `core/ui/paper_ui.dart`；校验由控制器单点负责，失败时给出字段
@@ -194,12 +194,6 @@ class _ProfileEditSectionState extends State<ProfileEditSection> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: <Widget>[
-              ProfileInfoRow(
-                label: '用户标识',
-                value: user?.id ?? '尚未读取',
-                readOnly: true,
-                readOnlyHint: '用户标识由系统维护，本人不能修改',
-              ),
               ProfileInfoRow(
                 label: '姓名',
                 value: user?.name ?? '尚未读取',
