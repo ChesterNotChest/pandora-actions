@@ -210,6 +210,7 @@ class TaskDetailController extends ChangeNotifier {
   void _applyReadFailure(TaskDetailFailure failure) {
     _readFailure = failure;
     if (failure.isDenied) {
+      if (_repository is NotificationBoundTaskRepository) _view = null;
       // 权限已失效：不再展示旧内容，如实呈现无权限。
       _phase = TaskDetailPhase.denied;
       return;
@@ -422,7 +423,26 @@ class TaskDetailController extends ChangeNotifier {
           // 不把一次成功的写入永久显示成失败。
           return true;
         }
-        _applyActionFailure(failure);
+        if ((failure.kind == TaskDetailFailureKind.stateConflict ||
+                failure.isDenied) &&
+            _repository is NotificationBoundTaskRepository) {
+          try {
+            final fresh = await _repository.loadTask(taskId);
+            if (!_disposed && generation == _generation) {
+              _view = fresh;
+              _phase = TaskDetailPhase.ready;
+            }
+          } on TaskDetailFailure catch (readFailure) {
+            if (!_disposed && generation == _generation) {
+              _applyReadFailure(readFailure);
+            }
+          } catch (_) {
+            if (failure.isDenied) _applyReadFailure(failure);
+          }
+        }
+        if (!_disposed && generation == _generation) {
+          _applyActionFailure(failure);
+        }
       }
       return false;
     } catch (_) {

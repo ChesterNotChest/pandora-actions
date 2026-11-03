@@ -83,6 +83,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
                 + "status VARCHAR(16) NOT NULL, "
                 + "all_day BOOLEAN NOT NULL DEFAULT 0, "
                 + "effective_end_time TIMESTAMP NOT NULL, "
+                + "notification_revision BIGINT NOT NULL DEFAULT 0, active_request_notification_id BIGINT, "
                 + "created_time TIMESTAMP NOT NULL, "
                 + "disabled BOOLEAN NOT NULL DEFAULT 0)",
         "CREATE TABLE task_user ("

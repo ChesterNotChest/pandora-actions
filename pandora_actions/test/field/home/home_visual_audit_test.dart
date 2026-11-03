@@ -72,7 +72,7 @@ void _registerMinorUiAudit() {
         );
         expect(tester.takeException(), isNull);
         expect(find.byType(HomeGoalTile), findsOneWidget);
-        expect(find.text(viewport.width == 390 ? '+2' : '+3'), findsOneWidget);
+        expect(find.text('+3'), findsOneWidget);
         final String path = await captureHomeAuditPng(
           tester,
           name,

@@ -29,13 +29,21 @@ public class TaskReviewReopener {
     private final TaskRepository repository;
     private final TaskActorFacts actorFacts;
     private final TaskReviewPolicy reviewPolicy;
+    private final TaskNotificationService notifications;
 
     public TaskReviewReopener(TaskRepository repository,
                               TaskActorFacts actorFacts,
                               TaskReviewPolicy reviewPolicy) {
+        this(repository,actorFacts,reviewPolicy,null);
+    }
+
+    @org.springframework.beans.factory.annotation.Autowired
+    public TaskReviewReopener(TaskRepository repository, TaskActorFacts actorFacts,
+                              TaskReviewPolicy reviewPolicy, TaskNotificationService notifications) {
         this.repository = repository;
         this.actorFacts = actorFacts;
         this.reviewPolicy = reviewPolicy;
+        this.notifications = notifications;
     }
 
     /**
@@ -55,18 +63,27 @@ public class TaskReviewReopener {
      *                      （{@code STATE_CONFLICT}）
      */
     public void afterEdit(long taskId) {
+        reopen(taskId);
+    }
+
+    public void afterEdit(long taskId, long actorId) {
+        if (reopen(taskId) && notifications != null) notifications.request(taskId,actorId,false);
+    }
+
+    private boolean reopen(long taskId) {
         TaskAccessSnapshot task = repository.findAccessSnapshotByIdForUpdate(taskId)
                 .orElseThrow(ApiException::taskNotFound);
         if (task.status() != TaskStatus.IN_PROGRESS) {
-            return;
+            return false;
         }
         if (!reviewPolicy.requiresReview(actorFacts, task.creatorId())) {
-            return;
+            return false;
         }
         int updated = repository.updateStatusIfCurrent(
                 taskId, TaskStatus.IN_PROGRESS, TaskStatus.PENDING_REVIEW, null);
         if (updated == 0) {
             throw ApiException.stateConflict("任务状态已变化，变更未生效");
         }
+        return true;
     }
 }

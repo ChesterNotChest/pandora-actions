@@ -116,7 +116,7 @@ void main() {
       expect(first.height, greaterThan(0));
     });
 
-    testWidgets('首页无完整页眉：无动作仍保留 24 高顶部空白，四区从其下开始', (WidgetTester tester) async {
+    testWidgets('首页无完整页眉：保留通知操作区，四区从其下开始', (WidgetTester tester) async {
       await tester.pumpWidget(host(_readyRepository()));
       await _flush(tester);
 
@@ -129,7 +129,7 @@ void main() {
 
       final Finder topAction = find.byKey(FieldHomePage.topActionKey);
       expect(topAction, findsOneWidget);
-      expect(tester.getSize(topAction).height, 24);
+      expect(tester.getSize(topAction).height, 60);
       expect(find.byTooltip('新建任务'), findsNothing);
       expect(
         tester.getRect(topAction).bottom,
@@ -156,7 +156,7 @@ void main() {
       final Rect topAction = tester.getRect(
         find.byKey(FieldHomePage.topActionKey),
       );
-      expect(topAction.height, 24);
+      expect(topAction.height, 60);
       expect(
         tester.getRect(find.byType(HomeFourGrid)).top,
         closeTo(topAction.bottom, 1),
@@ -956,7 +956,7 @@ void main() {
       expect(find.text('任务 r1'), findsNothing);
     });
 
-    testWidgets('切回可见时重新读取待审核资格', (WidgetTester tester) async {
+    testWidgets('切回可见不再读取旧待审核资格', (WidgetTester tester) async {
       final FakeHomeRepository repo = _readyRepository();
       final FieldPageVisibilityController visibility =
           FieldPageVisibilityController(visible: false);
@@ -973,7 +973,7 @@ void main() {
         _scopedHost(repo, visibility, visible: true, probe: probe),
       );
       await _flush(tester);
-      expect(probe.calls, 1, reason: '重新可见时读取一次资格');
+      expect(probe.calls, 0, reason: '首页通知不再读取旧待审核资格');
 
       await tester.pumpWidget(
         _scopedHost(repo, visibility, visible: false, probe: probe),
@@ -983,7 +983,7 @@ void main() {
         _scopedHost(repo, visibility, visible: true, probe: probe),
       );
       await _flush(tester);
-      expect(probe.calls, 2, reason: '每次重新可见都重新判定资格');
+      expect(probe.calls, 0, reason: '恢复可见也不读取旧探针');
     });
 
     testWidgets('十条上限与顺序：超出的条目在格内可达', (WidgetTester tester) async {
@@ -1015,15 +1015,15 @@ void main() {
     });
   });
 
-  group('独立待审核入口', () {
-    testWidgets('注入可用探针与动作后点击铃铛调用回调', (WidgetTester tester) async {
+  group('独立通知入口', () {
+    testWidgets('通知动作可用时点击铃铛调用回调，不依赖旧探针', (WidgetTester tester) async {
       int calls = 0;
       final FieldPageActions actions = FieldPageActions(
         openTaskDetail: (_) {},
         openJournalDetail: (_) {},
         setJournalFace: (_) {},
         goToBranch: (_) {},
-        openTaskReviews: () async {
+        openNotifications: () async {
           calls++;
         },
       );
@@ -1033,17 +1033,17 @@ void main() {
       );
       await _flush(tester);
 
-      final Finder bell = find.byKey(FieldHomePage.taskReviewBellKey);
+      final Finder bell = find.byKey(FieldHomePage.notificationBellKey);
       expect(bell, findsOneWidget);
       expect(
         tester
-            .widget<InkWell>(
-              find.descendant(of: bell, matching: find.byType(InkWell)),
+            .widget<IconButton>(
+              find.descendant(of: bell, matching: find.byType(IconButton)),
             )
-            .onTap,
+            .onPressed,
         isNotNull,
       );
-      expect(probe.calls, greaterThanOrEqualTo(1));
+      expect(probe.calls, 0);
 
       await tester.tap(bell);
       await tester.pump();
@@ -1062,14 +1062,14 @@ void main() {
       await tester.pumpWidget(host(_readyRepository(), actions: actions));
       await _flush(tester);
 
-      final Finder bell = find.byKey(FieldHomePage.taskReviewBellKey);
+      final Finder bell = find.byKey(FieldHomePage.notificationBellKey);
       expect(bell, findsOneWidget);
       expect(
         tester
-            .widget<InkWell>(
-              find.descendant(of: bell, matching: find.byType(InkWell)),
+            .widget<IconButton>(
+              find.descendant(of: bell, matching: find.byType(IconButton)),
             )
-            .onTap,
+            .onPressed,
         isNull,
       );
 
@@ -1088,13 +1088,13 @@ void main() {
       await _flush(tester);
       expect(
         tester
-            .widget<InkWell>(
+            .widget<IconButton>(
               find.descendant(
-                of: find.byKey(FieldHomePage.taskReviewBellKey),
-                matching: find.byType(InkWell),
+                of: find.byKey(FieldHomePage.notificationBellKey),
+                matching: find.byType(IconButton),
               ),
             )
-            .onTap,
+            .onPressed,
         isNull,
       );
     });

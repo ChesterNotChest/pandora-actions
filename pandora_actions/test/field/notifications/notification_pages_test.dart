@@ -1,0 +1,169 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:pandora_actions/core/errors/app_failure.dart';
+import 'package:pandora_actions/core/theme/app_theme.dart';
+import 'package:pandora_actions/field/features/notifications/notification_pages.dart';
+import 'package:pandora_actions/field/features/notifications/notification_repository.dart';
+
+NotificationItem item({
+  String event = 'TASK_COMMENT_CREATED',
+  bool visible = true,
+}) => NotificationItem(
+  id: 101,
+  title: visible ? '新的通知' : '相关内容已无权查看',
+  summary: visible ? '评论摘要' : '相关内容已无权查看',
+  occurredAt: DateTime.utc(2026, 11, 3),
+  eventType: event,
+  resolution: 'NOT_REQUIRED',
+  canVisit: visible,
+  targetId: visible ? 71 : null,
+  targetType: visible ? 'TASK' : null,
+);
+
+void main() {
+  testWidgets(
+    'processed unread request stays gray with red dot at large text size',
+    (tester) async {
+      tester.view.physicalSize = const Size(320, 800);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      final title = '已由其他人处理的通知标题' * 8;
+      final repo = _Repository(
+        NotificationItem(
+          id: 101,
+          title: title,
+          summary: '较长的说明文字' * 50,
+          occurredAt: DateTime.utc(2026, 11, 3),
+          eventType: 'TASK_REVIEW_REQUESTED',
+          resolution: 'APPROVED',
+        ),
+      );
+      addTearDown(repo.dispose);
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.fieldLight(),
+          builder: (context, child) => MediaQuery(
+            data: MediaQuery.of(context)
+                .copyWith(textScaler: const TextScaler.linear(2)),
+            child: child!,
+          ),
+          home: NotificationListPage(repository: repo),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(tester.widget<Text>(find.text(title)).style?.color, Colors.grey);
+      expect(find.bySemanticsLabel(RegExp('未读')), findsWidgets);
+      expect(find.text('已处理 · 同意'), findsOneWidget);
+      expect(repo.reads, 0);
+      expect(tester.takeException(), isNull);
+    },
+  );
+  for (final event in [
+    'TASK_COMMENT_CREATED',
+    'JOURNAL_COMMENT_CREATED',
+    'TASK_ASSIGNED',
+    'TASK_CONTENT_UPDATED',
+  ]) {
+    testWidgets('$event marks only personal read state and offers viewing', (
+      tester,
+    ) async {
+      final repo = _Repository(item(event: event));
+      addTearDown(repo.dispose);
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.fieldLight(),
+          home: NotificationDetailPage(repository: repo, id: 101),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(repo.reads, 1);
+      expect(find.textContaining('已读 · 查看通知'), findsOneWidget);
+      expect(
+        find.text(event.endsWith('COMMENT_CREATED') ? '查看评论' : '查看任务'),
+        findsOneWidget,
+      );
+      expect(find.text('前往处理'), findsNothing);
+      expect(find.textContaining('处理人：'), findsNothing);
+      expect(tester.takeException(), isNull);
+    });
+  }
+  testWidgets('failed read keeps content and retry changes only read state', (
+    tester,
+  ) async {
+    final repo = _Repository(item())..failRead = true;
+    addTearDown(repo.dispose);
+    await tester.pumpWidget(
+      MaterialApp(home: NotificationDetailPage(repository: repo, id: 101)),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('评论摘要'), findsOneWidget);
+    expect(find.textContaining('未读 · 查看通知'), findsOneWidget);
+    expect(find.text('重试标记已读'), findsOneWidget);
+    repo.failRead = false;
+    await tester.tap(find.text('重试标记已读'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('已读 · 查看通知'), findsOneWidget);
+    expect(repo.reads, 2);
+  });
+  testWidgets(
+    'refresh after permission loss removes cached content and target button',
+    (tester) async {
+      final repo = _Repository(item());
+      addTearDown(repo.dispose);
+      await tester.pumpWidget(
+        MaterialApp(home: NotificationDetailPage(repository: repo, id: 101)),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('评论摘要'), findsOneWidget);
+      repo.value = item(visible: false);
+      await tester.drag(find.byType(ListView), const Offset(0, 500));
+      await tester.pumpAndSettle();
+      expect(find.text('评论摘要'), findsNothing);
+      expect(find.text('相关内容已无权查看'), findsWidgets);
+      expect(
+        tester.widget<FilledButton>(find.byType(FilledButton)).onPressed,
+        isNull,
+      );
+    },
+  );
+  testWidgets('list reads never mark notifications read; error is not empty', (
+    tester,
+  ) async {
+    final repo = _Repository(item())..failPage = true;
+    addTearDown(repo.dispose);
+    await tester.pumpWidget(
+      MaterialApp(home: NotificationListPage(repository: repo)),
+    );
+    await tester.pumpAndSettle();
+    expect(repo.reads, 0);
+    expect(find.text('暂无通知'), findsNothing);
+    expect(find.text('重试'), findsOneWidget);
+    repo.failPage = false;
+    await tester.tap(find.text('重试'));
+    await tester.pumpAndSettle();
+    expect(find.text('新的通知'), findsOneWidget);
+    expect(repo.reads, 0);
+  });
+}
+
+class _Repository extends NotificationRepository {
+  _Repository(this.value);
+  NotificationItem value;
+  int reads = 0;
+  bool failRead = false, failPage = false;
+  @override
+  Future<int> unreadCount() async => 1;
+  @override
+  Future<NotificationItem> detail(int id) async => value;
+  @override
+  Future<void> markRead(int id) async {
+    reads++;
+    if (failRead) throw AppFailure.malformedResponse();
+  }
+
+  @override
+  Future<NotificationPageData> page(int page) async {
+    if (failPage) throw AppFailure.malformedResponse();
+    return NotificationPageData([value], true);
+  }
+}

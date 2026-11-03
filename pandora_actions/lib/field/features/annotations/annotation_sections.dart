@@ -14,11 +14,13 @@ class CommentSection extends StatefulWidget {
     required this.targetId,
     this.repository,
     this.refreshToken,
+    this.focusCommentId,
   });
   final AnnotationTarget type;
   final int targetId;
   final AnnotationRepository? repository;
   final Object? refreshToken;
+  final int? focusCommentId;
   @override
   State<CommentSection> createState() => _CommentSectionState();
 }
@@ -27,6 +29,8 @@ class _CommentSectionState extends State<CommentSection> {
   final TextEditingController _input = TextEditingController();
   AnnotationRepository? _repository;
   final List<TargetComment> _items = [];
+  final _focusKey = GlobalKey();
+  bool _focusPositioned = false;
   TargetComment? _posted;
   String? _error;
   bool _loading = false, _writing = false, _last = false;
@@ -50,6 +54,7 @@ class _CommentSectionState extends State<CommentSection> {
     if (oldWidget.targetId != widget.targetId ||
         oldWidget.type != widget.type) {
       _resourceEpoch++;
+      _focusPositioned = false;
       _input.clear();
       _posted = null;
       _writing = false;
@@ -79,6 +84,18 @@ class _CommentSectionState extends State<CommentSection> {
         _page = page;
         _last = result.last;
       });
+      if (widget.focusCommentId != null && !_focusPositioned) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (!mounted || generation != _generation) return;
+          final target = _focusKey.currentContext;
+          if (target != null) _focusPositioned = true;
+          Scrollable.ensureVisible(
+            target ?? context,
+            alignment: .1,
+            duration: const Duration(milliseconds: 250),
+          );
+        });
+      }
     } catch (error) {
       if (mounted && generation == _generation) {
         setState(() => _error = annotationFailure(error));
@@ -124,11 +141,25 @@ class _CommentSectionState extends State<CommentSection> {
     }
   }
 
-  Widget _comment(TargetComment c) => Padding(
-    padding: const EdgeInsets.symmetric(vertical: 8),
+  Widget _comment(TargetComment c) => Container(
+    key: c.id == widget.focusCommentId ? _focusKey : null,
+    padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 8),
+    decoration: c.id == widget.focusCommentId
+        ? BoxDecoration(
+            color: Theme.of(context).colorScheme.primaryContainer
+                .withValues(alpha: .35),
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(color: Theme.of(context).colorScheme.outline),
+          )
+        : null,
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
+        if (c.id == widget.focusCommentId)
+          const Padding(
+            padding: EdgeInsets.only(bottom: 6),
+            child: Text('通知对应评论'),
+          ),
         Text(
           '${c.author} · ${MaterialLocalizations.of(context).formatShortDate(c.createdAt.toLocal())}',
         ),
@@ -136,6 +167,20 @@ class _CommentSectionState extends State<CommentSection> {
       ],
     ),
   );
+  Widget _focusNavigation() {
+    if (widget.focusCommentId == null ||
+        _items.any((c) => c.id == widget.focusCommentId) ||
+        _loading) {
+      return const SizedBox.shrink();
+    }
+    return _last
+        ? const Text('通知对应的评论当前不可用。')
+        : TextButton(
+            onPressed: _writing ? null : _load,
+            child: const Text('继续定位通知评论'),
+          );
+  }
+
   @override
   Widget build(BuildContext context) {
     if (_repository == null) return const SizedBox.shrink();
@@ -157,6 +202,7 @@ class _CommentSectionState extends State<CommentSection> {
                 _error == null &&
                 _posted == null)
               const Text('暂无评论'),
+            _focusNavigation(),
             if (_loading) const LinearProgressIndicator(),
             if (_error != null) Text(_error!),
             Row(
@@ -253,6 +299,7 @@ class _CommentSectionState extends State<CommentSection> {
               padding: EdgeInsets.symmetric(vertical: 12),
               child: Text('暂无评论'),
             ),
+          _focusNavigation(),
           if (_loading) const LinearProgressIndicator(),
           if (_error != null) Text(_error!),
           if (!_last && _items.isNotEmpty)

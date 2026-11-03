@@ -30,6 +30,8 @@ class TaskDetailBody extends StatefulWidget {
     required this.assigneeDirectory,
     this.source = TaskDetailSource.unknown,
     this.onBack,
+    this.notificationNotice,
+    this.focusCommentId,
   });
 
   /// 任务标识（路由 `/task/:id`）。必填；空串会如实报「不存在」，不发请求。
@@ -44,6 +46,8 @@ class TaskDetailBody extends StatefulWidget {
 
   /// 路由 owner 若要接管返回动作，可注入；否则由 [TaskDetailReturn] 决定。
   final VoidCallback? onBack;
+  final Widget? notificationNotice;
+  final int? focusCommentId;
 
   @override
   State<TaskDetailBody> createState() => TaskDetailBodyState();
@@ -293,6 +297,7 @@ class TaskDetailBodyState extends State<TaskDetailBody> {
 
   Widget _buildContent(BuildContext context, TaskDetailView view) {
     final List<Widget> sections = <Widget>[
+      if (widget.notificationNotice != null) widget.notificationNotice!,
       if (_controller.readFailure != null)
         _FailureBanner(
           title: '读取失败',
@@ -329,6 +334,7 @@ class TaskDetailBodyState extends State<TaskDetailBody> {
         ),
         CommentSection(
           key: ValueKey('task-comments-$id'),
+          focusCommentId: widget.focusCommentId,
           refreshToken: view,
           type: AnnotationTarget.task,
           targetId: id,
@@ -336,20 +342,28 @@ class TaskDetailBodyState extends State<TaskDetailBody> {
       ],
     ];
 
-    return ListView(
-      padding: const EdgeInsets.fromLTRB(
-        AppSpace.fieldPage,
-        AppSpace.xs,
-        AppSpace.fieldPage,
-        AppSpace.xl,
-      ),
-      children: <Widget>[
-        for (int index = 0; index < sections.length; index++) ...<Widget>[
-          if (index > 0) const SizedBox(height: AppSpace.sm),
-          sections[index],
-        ],
+    final children = <Widget>[
+      for (int index = 0; index < sections.length; index++) ...<Widget>[
+        if (index > 0) const SizedBox(height: AppSpace.sm),
+        sections[index],
       ],
+    ];
+    const padding = EdgeInsets.fromLTRB(
+      AppSpace.fieldPage,
+      AppSpace.xs,
+      AppSpace.fieldPage,
+      AppSpace.xl,
     );
+    if (widget.focusCommentId != null) {
+      return SingleChildScrollView(
+        padding: padding,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: children,
+        ),
+      );
+    }
+    return ListView(padding: padding, children: children);
   }
 
   // ------------------------------------------------------------------ 区块

@@ -21,7 +21,7 @@ void main() {
 
   for (final size in [const Size(390, 844), const Size(320, 568)]) {
     for (final failed in [false, true]) {
-      testWidgets('SVG-2 $size failed=$failed 保留四区与审核入口', (t) async {
+      testWidgets('SVG-2 $size failed=$failed 保留四区与右上通知入口', (t) async {
         t.view.physicalSize = size;
         t.view.devicePixelRatio = 1;
         addTearDown(t.view.reset);
@@ -51,8 +51,9 @@ void main() {
           closeTo(journal.height * (size.height < 760 ? 1 : 2), 1),
         );
         expect(goals.width, closeTo(tasks.width, 1));
-        final bell = t.getRect(find.byKey(FieldHomePage.taskReviewBellKey));
-        expect(journal.contains(bell.center), isTrue);
+        final bell = t.getRect(find.byKey(FieldHomePage.notificationBellKey));
+        expect(bell.bottom, lessThanOrEqualTo(goals.top));
+        expect(bell.right, greaterThan(size.width / 2));
         if (failed) {
           expect(find.text('重新读取'), findsNWidgets(4));
           final retry = find.descendant(

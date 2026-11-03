@@ -118,7 +118,11 @@ class JournalReadController extends ChangeNotifier {
       _safeNotify();
     } on JournalFailure catch (failure) {
       if (_disposed || epoch != _epoch) return;
-      if (_entry == null) {
+      if (_entry == null ||
+          (repository is NotificationBoundJournalRepository &&
+              (failure.isPermissionDenied ||
+                  failure.kind == JournalFailureKind.notFound))) {
+        _entry = null;
         _applyFailure(failure);
       } else {
         _failureMessage = '刷新失败，已保留当前内容：${failure.message}';
@@ -159,6 +163,11 @@ class JournalReadController extends ChangeNotifier {
   }
 
   void _applyFailure(JournalFailure failure) {
+    if (repository is NotificationBoundJournalRepository &&
+        (failure.isPermissionDenied ||
+            failure.kind == JournalFailureKind.notFound)) {
+      _entry = null;
+    }
     _failureMessage = failure.message;
     switch (failure.kind) {
       case JournalFailureKind.permissionDenied:

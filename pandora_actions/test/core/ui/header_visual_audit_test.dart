@@ -8,6 +8,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:pandora_actions/core/theme/app_theme.dart';
 import 'package:pandora_actions/core/ui/paper_ui.dart';
 import 'package:pandora_actions/field/features/profile/profile_section.dart';
+import 'package:pandora_actions/field/features/notifications/notification_bell.dart';
 import 'package:pandora_actions/field/navigation/field_page_actions.dart';
 import 'package:pandora_actions/field/navigation/field_tabs.dart';
 import 'package:pandora_actions/field/pages/field_home_page.dart';
@@ -217,7 +218,7 @@ void _expectProfileCompactTop(WidgetTester tester) {
   expect(find.byType(PullToRefresh), findsOneWidget);
 }
 
-/// 首页明确局部例外：无 PageHeader，顶部安全区 24 + 紧凑操作区 24。
+/// 首页无 PageHeader，顶部安全区保留，通知操作区容纳 56px 铃铛。
 void _expectHomeCompactTop(WidgetTester tester, _HeaderExample example) {
   expect(find.byType(PageHeader), findsNothing, reason: '首页不应有完整页眉');
 
@@ -234,7 +235,7 @@ void _expectHomeCompactTop(WidgetTester tester, _HeaderExample example) {
   expect(topAction, findsOneWidget);
   final Rect topRect = tester.getRect(topAction);
   expect(topRect.top, closeTo(24, 0.5), reason: 'SafeArea 状态栏 24 必须保留');
-  expect(topRect.height, 24, reason: '紧凑顶部操作区为当前 48 的一半');
+  expect(topRect.height, 60, reason: '通知操作区应容纳至少 48px 触控区域');
   expect(
     find.descendant(of: topAction, matching: find.byType(Text)),
     findsNothing,
@@ -247,7 +248,13 @@ void _expectHomeCompactTop(WidgetTester tester, _HeaderExample example) {
     find.descendant(of: topAction, matching: find.byType(PaperIconButton)),
     findsNothing,
   );
-  expect(topRect.height, 24, reason: '无动作仍保留同一 24 空白');
+  final bell = find.byType(NotificationBell);
+  expect(bell, findsOneWidget);
+  final bellRect = tester.getRect(bell);
+  expect(bellRect.width, greaterThanOrEqualTo(48));
+  expect(bellRect.height, greaterThanOrEqualTo(48));
+  expect(topRect.contains(bellRect.topLeft), isTrue);
+  expect(bellRect.right, lessThanOrEqualTo(topRect.right));
 }
 
 const Key _boundaryKey = Key('header-audit-boundary');

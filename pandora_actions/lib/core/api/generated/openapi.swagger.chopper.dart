@@ -84,7 +84,7 @@ final class _$Openapi extends Openapi {
     SwaggerMetaData swaggerMetaData = const SwaggerMetaData(
       description: '',
       summary: '',
-      operationId: 'read_1',
+      operationId: 'read_2',
       consumes: [],
       produces: [],
       security: [],
@@ -889,7 +889,7 @@ final class _$Openapi extends Openapi {
     SwaggerMetaData swaggerMetaData = const SwaggerMetaData(
       description: '',
       summary: '',
-      operationId: 'page_3',
+      operationId: 'page_4',
       consumes: [],
       produces: [],
       security: [],
@@ -1141,6 +1141,141 @@ final class _$Openapi extends Openapi {
     );
     return client
         .send<ApiResponseJournalSaveResult, ApiResponseJournalSaveResult>(
+          $request,
+        );
+  }
+
+  @override
+  Future<Response<ApiResponsePageResultNotificationSummary>>
+  _apiNotificationsGet({
+    String? authorization,
+    int? page,
+    int? size,
+    SwaggerMetaData swaggerMetaData = const SwaggerMetaData(
+      description: '',
+      summary: '',
+      operationId: 'page_3',
+      consumes: [],
+      produces: [],
+      security: [],
+      tags: ["notification-controller"],
+      deprecated: false,
+    ),
+  }) {
+    final Uri $url = Uri.parse('/api/notifications');
+    final Map<String, dynamic> $params = <String, dynamic>{
+      'page': page,
+      'size': size,
+    };
+    final Map<String, String> $headers = {
+      if (authorization != null) 'Authorization': authorization,
+    };
+    final Request $request = Request(
+      'GET',
+      $url,
+      client.baseUrl,
+      parameters: $params,
+      headers: $headers,
+      tag: swaggerMetaData,
+    );
+    return client.send<
+      ApiResponsePageResultNotificationSummary,
+      ApiResponsePageResultNotificationSummary
+    >($request);
+  }
+
+  @override
+  Future<Response<ApiResponseNotificationUnread>>
+  _apiNotificationsUnreadCountGet({
+    String? authorization,
+    SwaggerMetaData swaggerMetaData = const SwaggerMetaData(
+      description: '',
+      summary: '',
+      operationId: 'unread',
+      consumes: [],
+      produces: [],
+      security: [],
+      tags: ["notification-controller"],
+      deprecated: false,
+    ),
+  }) {
+    final Uri $url = Uri.parse('/api/notifications/unread-count');
+    final Map<String, String> $headers = {
+      if (authorization != null) 'Authorization': authorization,
+    };
+    final Request $request = Request(
+      'GET',
+      $url,
+      client.baseUrl,
+      headers: $headers,
+      tag: swaggerMetaData,
+    );
+    return client
+        .send<ApiResponseNotificationUnread, ApiResponseNotificationUnread>(
+          $request,
+        );
+  }
+
+  @override
+  Future<Response<ApiResponseNotificationDetail>> _apiNotificationsIdGet({
+    String? authorization,
+    required int? id,
+    SwaggerMetaData swaggerMetaData = const SwaggerMetaData(
+      description: '',
+      summary: '',
+      operationId: 'detail_2',
+      consumes: [],
+      produces: [],
+      security: [],
+      tags: ["notification-controller"],
+      deprecated: false,
+    ),
+  }) {
+    final Uri $url = Uri.parse('/api/notifications/${id}');
+    final Map<String, String> $headers = {
+      if (authorization != null) 'Authorization': authorization,
+    };
+    final Request $request = Request(
+      'GET',
+      $url,
+      client.baseUrl,
+      headers: $headers,
+      tag: swaggerMetaData,
+    );
+    return client
+        .send<ApiResponseNotificationDetail, ApiResponseNotificationDetail>(
+          $request,
+        );
+  }
+
+  @override
+  Future<Response<ApiResponseNotificationRead>> _apiNotificationsIdReadPut({
+    String? authorization,
+    required int? id,
+    SwaggerMetaData swaggerMetaData = const SwaggerMetaData(
+      description: '',
+      summary: '',
+      operationId: 'read',
+      consumes: [],
+      produces: [],
+      security: [],
+      tags: ["notification-controller"],
+      deprecated: false,
+    ),
+  }) {
+    final Uri $url = Uri.parse('/api/notifications/${id}/read');
+    final Map<String, String> $headers = {
+      if (authorization != null) 'Authorization': authorization,
+    };
+    final Request $request = Request(
+      'PUT',
+      $url,
+      client.baseUrl,
+      headers: $headers,
+      tag: swaggerMetaData,
+    );
+    return client
+        .send<ApiResponseNotificationRead, ApiResponseNotificationRead>(
           $request,
         );
   }
@@ -2707,7 +2842,7 @@ final class _$Openapi extends Openapi {
     SwaggerMetaData swaggerMetaData = const SwaggerMetaData(
       description: '',
       summary: '',
-      operationId: 'read',
+      operationId: 'read_1',
       consumes: [],
       produces: [],
       security: [],

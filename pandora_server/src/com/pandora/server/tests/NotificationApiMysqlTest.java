@@ -1,0 +1,129 @@
+package com.pandora.server.tests;
+
+import com.pandora.server.requests.TaskReviewRequest.ReviewDecision;
+import com.pandora.server.schema.Role;
+import com.pandora.server.services.*;
+import java.util.*;
+import java.util.concurrent.*;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.context.annotation.Import;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.web.servlet.MockMvc;
+import static org.junit.jupiter.api.Assertions.*;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
+
+@SpringBootTest @AutoConfigureMockMvc @ActiveProfiles("test")
+@Import(ModuleTestConfiguration.class)
+@EnabledIfEnvironmentVariable(named="PANDORA_MYSQL_TEST",matches="true")
+class NotificationApiMysqlTest {
+    @Autowired MockMvc http;
+    @Autowired TaskService tasks;
+    @Autowired TaskNotificationService notices;
+    @Autowired ModuleTestConfiguration.TestUsers users;
+    @Autowired JdbcTemplate jdbc;
+
+    long task(long owner) {
+        return tasks.create(owner,TaskFixture.createRequest("api-notice-"+UUID.randomUUID(),
+                TaskFixture.at(1),TaskFixture.at(5))).task().id();
+    }
+    long request(long task) {
+        return jdbc.queryForObject("select active_request_notification_id from task where id=?",Long.class,task);
+    }
+    @Test void authenticationMembershipAndNotFoundAreDistinct() throws Exception {
+        var owner=users.create(Role.EMPLOYEE);
+        var reviewer=users.create(Role.ADMIN);
+        long request=request(task(owner.id()));
+        var newcomer=users.create(Role.ADMIN);
+        http.perform(get("/api/notifications")).andExpect(status().isUnauthorized());
+        http.perform(get("/api/notifications/"+request).header("Authorization",users.authorization(newcomer)))
+                .andExpect(status().isForbidden());
+        http.perform(put("/api/notifications/"+request+"/read").header("Authorization",users.authorization(newcomer)))
+                .andExpect(status().isForbidden());
+        http.perform(get("/api/notifications/"+Long.MAX_VALUE).header("Authorization",users.authorization(reviewer)))
+                .andExpect(status().isNotFound());
+        http.perform(get("/api/notifications?page=-1").header("Authorization",users.authorization(reviewer)))
+                .andExpect(status().isBadRequest());
+        assertEquals(0,notices.page(newcomer.id(),0,20).total());
+    }
+    @Test void equalTimePagingUsesIdTieBreakerAndGetNeverReads() throws Exception {
+        var reviewer=users.create(Role.ADMIN);
+        var owner=users.create(Role.EMPLOYEE);
+        // Fresh recipient has no earlier inbox rows, independent of suite execution order.
+        List<Long> ids=List.of(request(task(owner.id())),request(task(owner.id())),request(task(owner.id())));
+        for(long id:ids) jdbc.update("update notification set occurred_at='2026-11-03 00:00:00.000' where id=?",id);
+        var first=notices.page(reviewer.id(),0,2);
+        var second=notices.page(reviewer.id(),1,2);
+        var expected=new ArrayList<>(ids);expected.sort(Comparator.reverseOrder());
+        assertEquals(3,first.total());assertFalse(first.last());assertTrue(second.last());
+        var actual=new ArrayList<Long>();first.items().forEach(n->actual.add(n.id()));second.items().forEach(n->actual.add(n.id()));
+        assertEquals(expected,actual);
+        String auth=users.authorization(reviewer);
+        http.perform(get("/api/notifications?page=0&size=2").header("Authorization",auth))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.total").value(3));
+        http.perform(get("/api/notifications/"+ids.get(0)).header("Authorization",auth))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.readAt").doesNotExist());
+        http.perform(get("/api/notifications/unread-count").header("Authorization",auth))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.unreadCount").value(3));
+        http.perform(put("/api/notifications/"+ids.get(0)+"/read").header("Authorization",auth))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.unreadCount").value(2));
+    }
+    @Test void processedMaskedAndMissingTargetsRemainUnreadUntilPersonalRead() throws Exception {
+        var owner=users.create(Role.EMPLOYEE);
+        var head=users.create(Role.TEAM_LEAD);
+        var second=users.create(Role.ADMIN);
+        users.manage(head,owner);
+        long task=task(owner.id()), request=request(task);
+        tasks.review(second.id(),task,ReviewDecision.ACCEPT);
+        assertEquals(1,notices.unread(head.id()).unreadCount());
+        users.manage(head); // Role unchanged; current organization visibility was withdrawn.
+        String auth=users.authorization(head);
+        http.perform(get("/api/notifications/"+request).header("Authorization",auth))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.title").value("相关内容已无权查看"))
+                .andExpect(jsonPath("$.data.targetId").doesNotExist())
+                .andExpect(jsonPath("$.data.processorName").doesNotExist())
+                .andExpect(jsonPath("$.data.canVisitTarget").value(false));
+        jdbc.update("update task set disabled=true where id=?",task);
+        assertEquals("UNAVAILABLE",notices.detail(head.id(),request).targetAvailability());
+        assertEquals(1,notices.unread(head.id()).unreadCount());
+        notices.read(head.id(),request);
+        assertEquals(0,notices.unread(head.id()).unreadCount());
+        assertNull(notices.detail(second.id(),request).readAt());
+    }
+    @Test void concurrentPersonalReadsKeepFirstTimeAndDoNotReadOtherRecipient() throws Exception {
+        var owner=users.create(Role.EMPLOYEE);
+        var first=users.create(Role.ADMIN);
+        var second=users.create(Role.FOUNDER);
+        long request=request(task(owner.id()));
+        var start=new CountDownLatch(1);var pool=Executors.newFixedThreadPool(2);
+        try {
+            var a=pool.submit(()->{start.await();return notices.read(first.id(),request);});
+            var b=pool.submit(()->{start.await();return notices.read(first.id(),request);});
+            start.countDown();
+            assertEquals(a.get(20,TimeUnit.SECONDS).readAt(),b.get(20,TimeUnit.SECONDS).readAt());
+            assertEquals(0,notices.unread(first.id()).unreadCount());
+            assertNull(notices.detail(second.id(),request).readAt());
+        } finally {start.countDown();pool.shutdownNow();}
+    }
+    @Test void losingProcessingRightKeepsVisibleTargetButDisablesReview() throws Exception {
+        var owner=users.create(Role.EMPLOYEE);
+        var head=users.create(Role.TEAM_LEAD);
+        users.manage(head,owner);
+        TestDatabaseFixtures.upsertUser(jdbc,head.id(),"notice-readonly-"+head.id(),"head","团队长");
+        long task=tasks.create(owner.id(),TaskFixture.createRequest("read-only-"+UUID.randomUUID(),
+                TaskFixture.at(1),TaskFixture.at(5),List.of(head.id()))).task().id();
+        long request=request(task);
+        users.role(head.id(),Role.EMPLOYEE);
+        http.perform(get("/api/notifications/"+request).header("Authorization",users.authorization(head)))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.canVisitTarget").value(true))
+                .andExpect(jsonPath("$.data.canProcess").value(false));
+        assertEquals(ErrorCode.FORBIDDEN,assertThrows(ApiException.class,
+                ()->tasks.review(head.id(),task,ReviewDecision.ACCEPT,request)).getCode());
+        assertNull(notices.detail(head.id(),request).readAt());
+    }
+}

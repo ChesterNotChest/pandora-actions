@@ -38,6 +38,11 @@ class LiteralKeywordMysqlTest {
     @Test
     @Transactional
     void expandedAssigneeKeywordsPreserveAuthorizationAndPaginationOnMysql() {
+        // A global admin can match other suites' names for short pinyin initials.
+        // Isolate these pagination assertions by a fixture-only time window.
+        var start = START.plusYears(200);
+        var from = start.toInstant(java.time.ZoneOffset.ofHours(8));
+        var until = from.plusSeconds(3 * 86400);
         var admin = users.create(Role.ADMIN);
         var associated = users.create(Role.EMPLOYEE);
         var outsider = users.create(Role.EMPLOYEE);
@@ -45,27 +50,27 @@ class LiteralKeywordMysqlTest {
         jdbc.update("insert into app_user(user_id,username,password_hash,real_name,position_name,phone,status)"
                 + " values (?,?,'fixture','顾言','员工','13812345678','ENABLED')", associated.id(), login);
         for (int i = 0; i < 2; i++) {
-            long task = tasks.create(admin.id(), TaskFixture.createRequest("普通任务", "普通正文", START,
-                    START.plusDays(i + 1), List.of())).task().id();
+            long task = tasks.create(admin.id(), TaskFixture.createRequest("普通任务", "普通正文", start,
+                    start.plusDays(i + 1), List.of())).task().id();
             jdbc.update("insert into task_user(task_id,user_id,disabled) values (?,?,false)", task, associated.id());
         }
         for (String keyword : List.of("guyan", "gy", "顾研", "顾小言", "123456", login.substring(0, login.length()-1) + "x")) {
-            var first = tasks.list(admin.id(), null, keyword, START_INSTANT, START_INSTANT.plusSeconds(3 * 86400), 0, 1);
+            var first = tasks.list(admin.id(), null, keyword, from, until, 0, 1);
             assertEquals(2, first.total(), keyword); assertFalse(first.last());
-            var second = tasks.list(admin.id(), null, keyword, null, null, 1, 1);
+            var second = tasks.list(admin.id(), null, keyword, from, until, 1, 1);
             assertEquals(2, second.total(), keyword); assertTrue(second.last());
             assertNotEquals(first.items().get(0).id(), second.items().get(0).id());
-            assertEquals(0, tasks.list(outsider.id(), null, keyword, null, null, 0, 20).total());
+            assertEquals(0, tasks.list(outsider.id(), null, keyword, from, until, 0, 20).total());
         }
         assertEquals(0, tasks.list(admin.id(), List.of(com.pandora.server.schema.TaskStatus.CLOSED),
-                "guyan", null, null, 0, 20).total());
-        assertEquals(0, tasks.list(admin.id(), null, "guyan", START_INSTANT.plusSeconds(10 * 86400),
-                START_INSTANT.plusSeconds(11 * 86400), 0, 20).total());
+                "guyan", from, until, 0, 20).total());
+        assertEquals(0, tasks.list(admin.id(), null, "guyan", from.plusSeconds(10 * 86400),
+                from.plusSeconds(11 * 86400), 0, 20).total());
         jdbc.update("update task_user set disabled=true where user_id=?", associated.id());
-        assertEquals(0, tasks.list(admin.id(), null, "guyan", null, null, 0, 20).total());
+        assertEquals(0, tasks.list(admin.id(), null, "guyan", from, until, 0, 20).total());
         jdbc.update("update task_user set disabled=false where user_id=?", associated.id());
         jdbc.update("update app_user set status='DISABLED' where user_id=?", associated.id());
-        assertEquals(0, tasks.list(admin.id(), null, "guyan", null, null, 0, 20).total());
+        assertEquals(0, tasks.list(admin.id(), null, "guyan", from, until, 0, 20).total());
     }
 
     @Test

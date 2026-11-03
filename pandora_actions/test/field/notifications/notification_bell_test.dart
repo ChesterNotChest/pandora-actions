@@ -1,0 +1,64 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:pandora_actions/core/theme/app_theme.dart';
+import 'package:pandora_actions/field/features/notifications/notification_bell.dart';
+import 'package:pandora_actions/field/features/notifications/notification_repository.dart';
+import 'package:pandora_actions/field/navigation/field_page_actions.dart';
+
+void main() {
+  for (final count in [0, 1, 99, 100, 128]) {
+    testWidgets(
+      'bell count $count preserves clickability and accessible actual count',
+      (tester) async {
+        final repo = _Notifications(count);
+        addTearDown(repo.dispose);
+        int opened = 0;
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: AppTheme.fieldLight(),
+            home: Scaffold(
+              body: FieldPageActionsScope(
+                actions: FieldPageActions(
+                  openTaskDetail: (_) {},
+                  openJournalDetail: (_) {},
+                  setJournalFace: (_) {},
+                  goToBranch: (_) {},
+                  openNotifications: () async {
+                    opened++;
+                  },
+                ),
+                child: NotificationBell(repository: repo),
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        if (count == 0) {
+          expect(find.text('0'), findsNothing);
+        } else {
+          expect(find.text(count > 99 ? '99+' : '$count'), findsOneWidget);
+        }
+        final button = find.byType(IconButton);
+        expect(tester.getSize(button).width, greaterThanOrEqualTo(48));
+        expect(tester.getSize(button).height, greaterThanOrEqualTo(48));
+        expect(find.bySemanticsLabel(RegExp('通知，$count 条未读')), findsWidgets);
+        await tester.tap(button);
+        await tester.pumpAndSettle();
+        expect(opened, 1);
+      },
+    );
+  }
+}
+
+class _Notifications extends NotificationRepository {
+  _Notifications(this.count);
+  final int count;
+  @override
+  Future<int> unreadCount() async => count;
+  @override
+  Future<NotificationItem> detail(int id) => throw UnimplementedError();
+  @override
+  Future<void> markRead(int id) => throw UnimplementedError();
+  @override
+  Future<NotificationPageData> page(int page) => throw UnimplementedError();
+}

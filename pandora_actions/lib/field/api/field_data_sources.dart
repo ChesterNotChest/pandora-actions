@@ -1,3 +1,5 @@
+import '../features/notifications/notification_repository.dart';
+
 import 'package:pandora_actions/core/time/business_time.dart';
 import 'package:pandora_actions/shared/avatar/avatar_repository.dart';
 import 'package:pandora_actions/shared/avatar/avatar_transport.dart';
@@ -39,6 +41,7 @@ class FieldDataSources {
   const FieldDataSources({
     required this.homeRepository,
     this.taskOverviewRepository,
+    this.notificationRepository,
     required this.calendarRepository,
     this.personCalendarRepository,
     required this.journalRepository,
@@ -56,6 +59,7 @@ class FieldDataSources {
   });
 
   final TaskOverviewRepository? taskOverviewRepository;
+  final NotificationRepository? notificationRepository;
   final FieldHomeRepository homeRepository;
   final FieldCalendarRepository calendarRepository;
 
@@ -104,6 +108,7 @@ class FieldDataSources {
         : null;
     return FieldDataSources(
       taskOverviewRepository: TaskOverviewApiRepository(api, businessTime),
+      notificationRepository: NotificationApiRepository(api),
       homeRepository: HomeApiRepository(
         api,
         clock: FieldHomeClock.withTime(businessTime),

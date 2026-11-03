@@ -67,6 +67,8 @@ public class TaskService {
 
     /** 编辑后的统一重新判定入口；与标签写入共用同一份状态规则。 */
     private final TaskReviewReopener reviewReopener;
+    // Required in production; legacy direct-construction unit fixtures have no notification database.
+    private final TaskNotificationService notifications;
 
     /** 既有直接构造测试兼容；生产装配使用带审计与标签仓储的构造器。 */
     @Deprecated
@@ -81,7 +83,6 @@ public class TaskService {
                 time, tags, null, AdminAuditRecorder.NOOP);
     }
 
-    @Autowired
     public TaskService(TaskRepository repository,
                        TaskPermission permission,
                        TaskActorFacts actorFacts,
@@ -90,6 +91,17 @@ public class TaskService {
                        RelationLifecycleService relationLifecycle,
                        BusinessTime time, TagProjection tags,
                        TagRepository tagStore, AdminAuditRecorder audit) {
+        this(repository, permission, actorFacts, reviewPolicy, taskUserService, relationLifecycle,
+                time, tags, tagStore, audit, null);
+    }
+
+    /** Production wiring requires notifications; legacy isolated domain fixtures use the overload above. */
+    @Autowired
+    public TaskService(TaskRepository repository, TaskPermission permission, TaskActorFacts actorFacts,
+                       TaskReviewPolicy reviewPolicy, TaskUserService taskUserService,
+                       RelationLifecycleService relationLifecycle, BusinessTime time, TagProjection tags,
+                       TagRepository tagStore, AdminAuditRecorder audit, TaskNotificationService notifications) {
+        this.notifications = notifications;
         this.repository = repository;
         this.permission = permission;
         this.actorFacts = actorFacts;
@@ -100,7 +112,7 @@ public class TaskService {
         this.tags = tags;
         this.tagStore = tagStore;
         this.audit = audit;
-        this.reviewReopener = new TaskReviewReopener(repository, actorFacts, reviewPolicy);
+        this.reviewReopener = new TaskReviewReopener(repository, actorFacts, reviewPolicy, notifications);
     }
 
     // ── 创建 ─────────────────────────────────────────────────────
@@ -152,6 +164,8 @@ public class TaskService {
             Task saved = repository.save(created);
             taskUserService.assignForNewTask(saved.getId(), request.assigneeUserIds());
             bindInitialTags(saved.getId(), selectedTags);
+            if (needsReview && notifications != null) notifications.request(saved.getId(),actorId,false);
+            if (notifications != null) notifications.assigned(saved.getId(),actorId,request.assigneeUserIds());
             audit.record(actorId, AuditAction.TASK_CREATE, saved.getId(),
                     AuditDetails.of("title", saved.getName())
                             .add("status", saved.getStatus().name())
@@ -349,7 +363,7 @@ public class TaskService {
             TaskUserService.AssigneeReplacement replacement =
                     taskUserService.replaceAssignees(actorId, taskId, userIds);
             if (replacement.changed()) {
-                reviewReopener.afterEdit(taskId);
+                reviewReopener.afterEdit(taskId,actorId);
             }
             // 返回本次变更结果，而不是再走一次查看判定：增改权限已在写入前核验。
             // 若整组替换把自己移出关联，查看权限会随关联消失；此时再判查看会把这次
@@ -374,6 +388,11 @@ public class TaskService {
      */
     @Transactional
     public TaskDetailResponse review(long actorId, long taskId, ReviewDecision decision) {
+        return review(actorId,taskId,decision,null);
+    }
+
+    @Transactional
+    public TaskDetailResponse review(long actorId, long taskId, ReviewDecision decision, Long requestNotificationId) {
         AuditEvent failure = AuditEvent.failure(actorId, AuditAction.TASK_REVIEW, taskId,
                 AuditDetails.empty());
         try {
@@ -381,11 +400,15 @@ public class TaskService {
             if (!permission.canReview(actorId, task.getCreatorId())) {
                 throw ApiException.forbidden();
             }
+            if (requestNotificationId != null && !permission.canView(actorId, taskId, task.getCreatorId())) {
+                throw ApiException.forbidden();
+            }
             if (task.getStatus() != TaskStatus.PENDING_REVIEW
                     && task.getStatus() != TaskStatus.TO_BE_CLOSED) {
                 throw ApiException.stateConflict("只有待审核或待关闭的任务可以被审核");
             }
 
+            if (notifications != null) notifications.requireCurrentRequest(task,requestNotificationId);
             TaskStatus current = task.getStatus();
             boolean closing = current == TaskStatus.TO_BE_CLOSED;
             TaskStatus target = closing
@@ -397,6 +420,7 @@ public class TaskService {
             if (updated == 0) {
                 throw ApiException.stateConflict("任务已被其他审核人处理，未覆盖已完成的决定");
             }
+            if (notifications != null) notifications.resolve(taskId,actorId,closing,decision);
             audit.record(actorId, AuditAction.TASK_REVIEW, taskId,
                     AuditDetails.of("status", target.name()));
             return detail(actorId, taskId);
@@ -491,8 +515,10 @@ public class TaskService {
             repository.save(task);
 
             if (contentChanged) {
-                reviewReopener.afterEdit(taskId);
+                reviewReopener.afterEdit(taskId,actorId);
             }
+
+            if (contentChanged && notifications != null) notifications.contentUpdated(taskId,actorId);
 
             // notice 字段为响应形状保留；关键内容变更的重判不再依赖实际上级账号。
             TaskDetailResponse savedDetail = detail(actorId, taskId);
@@ -538,6 +564,7 @@ public class TaskService {
             }
             requireValidRange(startTime, endTime, allDay);
 
+            boolean contentChanged = contentChanged(task, request, startTime, endTime, allDay);
             task.edit(request.name().trim(),
                     normalizeDetail(request.detail()),
                     startTime,
@@ -554,6 +581,8 @@ public class TaskService {
                 throw ApiException.stateConflict("任务状态已变化，重新提交未生效");
             }
 
+            if (needsReview && notifications != null) notifications.request(taskId,actorId,false);
+            if (contentChanged && notifications != null) notifications.contentUpdated(taskId,actorId);
             // notice 字段为响应形状保留；重新提交不再依赖实际上级账号。
             TaskDetailResponse savedDetail = detail(actorId, taskId);
             audit.record(actorId, AuditAction.TASK_RESUBMIT, taskId,
@@ -590,6 +619,7 @@ public class TaskService {
             if (updated == 0) {
                 throw ApiException.stateConflict("任务状态已变化，关闭申请未生效");
             }
+            if (notifications != null) notifications.request(taskId,actorId,true);
             audit.record(actorId, AuditAction.TASK_TERMINATE, taskId,
                     AuditDetails.of("status", "TO_BE_CLOSED"));
             return detail(actorId, taskId);

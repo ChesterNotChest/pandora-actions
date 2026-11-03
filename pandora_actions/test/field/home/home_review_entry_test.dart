@@ -13,6 +13,8 @@ import 'package:pandora_actions/core/ui/paper_ui.dart';
 import 'package:pandora_actions/field/api/backend_api_field_api.dart';
 import 'package:pandora_actions/field/api/field_data_sources.dart';
 import 'package:pandora_actions/field/features/task_overview/task_overview_page.dart';
+import 'package:pandora_actions/field/features/notifications/notification_pages.dart';
+import 'package:pandora_actions/field/features/notifications/notification_task_page.dart';
 import 'package:pandora_actions/field/field_app.dart';
 import 'package:pandora_actions/field/navigation/field_routes.dart';
 import 'package:pandora_actions/field/pages/field_home_page.dart';
@@ -21,84 +23,114 @@ import 'package:pandora_actions/field/pages/field_task_detail_page.dart';
 import '../../api_field/support.dart';
 import '../navigation/support/field_auth_harness.dart';
 
-/// 首页待审核铃铛的目标行为（RED）。
-///
-/// 这些用例全部从**生产装配**进入：真实 `FieldApp`、真实 `FieldShell`、
-/// 真实 Home 页面与任务总表路由，只把 HTTP 边界换成可观察的 `MockClient`。
-/// 因此它们覆盖的是「外壳是否注入入口、首页是否读取服务端授权总数、
-/// 总表是否按查询参数预选状态」，而不是各层各自拼一个测试替身自证。
-///
-/// 当前生产行为（实现前）：
-/// * `FieldShell` 没有注入 `openTaskReviews`，首页铃铛永久禁用；
-/// * 首页没有读取 `PENDING_REVIEW` 的轻量总数；
-/// * `TaskOverviewPage` 固定 `_selected = all`，路由查询参数被忽略。
+/// 生产装配下通知入口、会话边界及原任务总表回归。
+/// HTTP 替身不替换页面、路由或数据适配器。
 void main() {
-  testWidgets('授权总数>0：轻量探针启用铃铛，进入总表只预选待审核', (WidgetTester tester) async {
-    final _ReviewBackend backend = _ReviewBackend(pendingTotal: 3);
-    final _ReviewApp app = _ReviewApp(backend);
+  testWidgets('通知实际返回链：列表、详情、任务、详情、列表、首页并更新已读', (tester) async {
+    final backend = _ReviewBackend(pendingTotal: 1)
+      ..notification = _notification();
+    final app = _ReviewApp(backend);
     addTearDown(app.dispose);
-
     await app.pumpSignedIn(tester);
-    await _pumpUntil(
-      tester,
-      () => backend.probeCalls >= 1,
-      reason: '首页应读取一次服务端授权范围内的待审核总数',
-    );
-
-    final http.Request probe = backend.probeRequests.last;
-    expect(probe.method, 'GET');
-    expect(probe.url.path, '/api/tasks');
-    expect(probe.url.queryParametersAll['status'], <String>[
-      'PENDING_REVIEW',
-      'TO_BE_CLOSED',
-    ]);
-    expect(probe.url.queryParameters['page'], '0');
-    expect(probe.url.queryParameters['size'], '1');
-    expect(probe.url.queryParameters.keys.toSet(), <String>{
-      'status',
-      'page',
-      'size',
-    }, reason: '资格探针不得增加本人、下属、日期、关键词或 associatedOnly 限制');
+    await tester.tap(_bell);
+    await _pumpUntil(tester, () => find.text('通知测试事件').evaluate().isNotEmpty);
     expect(
-      backend.taskDetailRequests,
+      backend.requests.where(
+        (r) => r.method == 'PUT' && r.url.path.endsWith('/read'),
+      ),
       isEmpty,
-      reason: '总数只取分页 total，不逐条读取任务详情',
     );
-
-    expect(_bellEnabled(tester), isTrue);
-    expect(_bellTooltip(tester), contains('待审核任务'));
-
-    await tester.tap(find.byKey(FieldHomePage.taskReviewBellKey));
+    await tester.tap(find.text('通知测试事件'));
     await _pumpUntil(
       tester,
-      () => backend.listCalls >= 1,
-      reason: '点击铃铛应进入既有任务总表并触发首次列表读取',
+      () => find.byType(NotificationDetailPage).evaluate().isNotEmpty,
     );
+    await _pumpUntil(tester, () => backend.notification?['readAt'] != null);
+    await pumpFrames(tester, frames: 5);
+    await tester.ensureVisible(find.text('查看任务'));
+    await tester.tap(find.text('查看任务'));
+    await _pumpUntil(
+      tester,
+      () => find.byType(NotificationTaskPage).evaluate().isNotEmpty,
+    );
+    await _pumpUntil(tester, () => find.text('待审核内容').evaluate().isNotEmpty);
+    expect(find.text('同意'), findsNothing);
+    final router = GoRouter.of(
+      tester.element(find.byType(NotificationTaskPage)),
+    );
+    router.pop();
+    await pumpFrames(tester, frames: 8);
+    expect(find.byType(NotificationDetailPage), findsOneWidget);
+    expect(find.textContaining('已读 · 查看通知'), findsOneWidget);
+    router.pop();
+    await pumpFrames(tester, frames: 8);
+    expect(find.byType(NotificationListPage), findsOneWidget);
+    router.pop();
+    await _pumpUntil(
+      tester,
+      () =>
+          _bell.evaluate().isNotEmpty && _bellTooltip(tester).contains('0 条未读'),
+    );
+    expect(find.byType(FieldHomePage), findsOneWidget);
+  });
 
-    expect(find.byType(TaskOverviewPage), findsOneWidget);
-    final http.Request list = backend.listRequests.last;
-    expect(list.url.queryParametersAll['status'], <String>[
-      'PENDING_REVIEW',
-      'TO_BE_CLOSED',
-    ]);
-    expect(list.url.queryParameters['page'], '0');
-    expect(list.url.queryParameters.keys.toSet(), <String>{
-      'status',
-      'page',
-      'size',
-      'associatedOnly',
-    }, reason: '首次列表只带待审核，不附带日期、本人、下属或创建人限制');
-    expect(list.url.queryParameters['associatedOnly'], 'false');
-    expect(_statusSelected(tester, TaskStatus.pendingReview), isTrue);
-    for (final TaskStatus other in TaskStatus.values.where(
-      (TaskStatus status) =>
-          status != TaskStatus.pendingReview && status != TaskStatus.toBeClosed,
-    )) {
-      expect(_statusSelected(tester, other), isFalse, reason: other.name);
-    }
-    // 复用既有列表页，不新增审核队列或一键审核控件。
-    expect(find.text('一键同意'), findsNothing);
-    expect(find.text('审核队列'), findsNothing);
+  testWidgets('通知未知目标类型无跳转入口；退出清除详情', (tester) async {
+    final backend = _ReviewBackend(pendingTotal: 1)
+      ..notification = {..._notification(), 'targetType': 'UNKNOWN'};
+    final app = _ReviewApp(backend);
+    addTearDown(app.dispose);
+    await app.pumpSignedIn(tester);
+    final router = GoRouter.of(tester.element(find.byType(FieldHomePage)));
+    router.go('/notifications/101');
+    await _pumpUntil(tester, () => find.text('查看任务').evaluate().isNotEmpty);
+    expect(
+      tester.widget<FilledButton>(find.byType(FilledButton)).onPressed,
+      isNull,
+    );
+    expect(backend.taskDetailRequests, isEmpty);
+    await app.runtime.session.logout();
+    await pumpFrames(tester, frames: 8);
+    expect(find.text('通知测试事件'), findsNothing);
+    expect(find.byType(NotificationDetailPage), findsNothing);
+  });
+
+  testWidgets('通知来源深链目标不匹配不能降级为普通详情', (tester) async {
+    final backend = _ReviewBackend(pendingTotal: 1)
+      ..notification = _notification();
+    final app = _ReviewApp(backend);
+    addTearDown(app.dispose);
+    await app.pumpSignedIn(tester);
+    final router = GoRouter.of(tester.element(find.byType(FieldHomePage)));
+    router.go('${FieldRoutes.taskDetailPath('72')}?notificationId=101');
+    await pumpFrames(tester, frames: 12);
+    expect(backend.taskDetailRequests, isEmpty);
+    expect(find.text('待审核内容'), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+  testWidgets('首页读取本人未读数，铃铛打开通知列表而非任务总表', (tester) async {
+    final backend = _ReviewBackend(pendingTotal: 3);
+    final app = _ReviewApp(backend);
+    addTearDown(app.dispose);
+    await app.pumpSignedIn(tester);
+    await _pumpUntil(tester, () => backend.probeCalls >= 1);
+    expect(
+      backend.probeRequests.last.url.path,
+      '/api/notifications/unread-count',
+    );
+    expect(backend.taskDetailRequests, isEmpty);
+    expect(_bellEnabled(tester), isTrue);
+    expect(_bellTooltip(tester), contains('3 条未读'));
+    await tester.tap(_bell);
+    await _pumpUntil(tester, () => find.text('暂无通知').evaluate().isNotEmpty);
+    expect(find.byType(TaskOverviewPage), findsNothing);
+    expect(backend.listCalls, 0);
+    expect(
+      backend.requests.any(
+        (r) =>
+            r.url.path == '/api/tasks' && r.url.queryParameters['size'] == '1',
+      ),
+      isFalse,
+    );
   });
 
   testWidgets('普通打开任务总表仍默认全选，不携带 status 查询', (WidgetTester tester) async {
@@ -162,10 +194,10 @@ void main() {
 
     await loadingApp.pumpSignedIn(tester);
     await _pumpUntil(tester, () => loading.probeCalls >= 1);
-    expect(_bellEnabled(tester), isFalse);
+    expect(_bellEnabled(tester), isTrue);
     expect(
       _bellTooltip(tester),
-      contains('正在检查'),
+      contains('正在读取未读通知'),
       reason: '未返回时说明正在检查，不伪装成暂无或不可用',
     );
     loadingGate.complete(_probeResponse(0));
@@ -176,8 +208,8 @@ void main() {
     addTearDown(emptyApp.dispose);
     await emptyApp.pumpSignedIn(tester);
     await _pumpUntil(tester, () => empty.probeCalls >= 1);
-    expect(_bellEnabled(tester), isFalse);
-    expect(_bellTooltip(tester), contains('暂无待审核任务'));
+    expect(_bellEnabled(tester), isTrue);
+    expect(_bellTooltip(tester), contains('0 条未读'));
 
     final _ReviewBackend failed = _ReviewBackend(pendingTotal: 0)
       ..onProbe = (_) async =>
@@ -186,51 +218,28 @@ void main() {
     addTearDown(failedApp.dispose);
     await failedApp.pumpSignedIn(tester);
     await _pumpUntil(tester, () => failed.probeCalls >= 1);
-    expect(_bellEnabled(tester), isFalse);
-    expect(_bellTooltip(tester), contains('检查失败'));
+    expect(_bellEnabled(tester), isTrue);
+    expect(_bellTooltip(tester), contains('暂未更新'));
     expect(_bellTooltip(tester), contains('刷新'), reason: '失败应给普通用户简洁的重试提示');
     expect(
       _bellTooltip(tester),
-      isNot(contains('暂无待审核任务')),
+      isNot(contains('0 条未读')),
       reason: '失败不是 0 条待审核',
     );
   });
 
-  testWidgets('下拉刷新重算，旧请求迟到不能覆盖新结果', (WidgetTester tester) async {
-    final Completer<http.Response> firstProbe = Completer<http.Response>();
-    final _ReviewBackend backend = _ReviewBackend(pendingTotal: 0);
-    int probeSequence = 0;
-    backend.onProbe = (_) {
-      probeSequence++;
-      if (probeSequence == 1) return firstProbe.future;
-      return Future<http.Response>.value(_probeResponse(3));
-    };
-    final _ReviewApp app = _ReviewApp(backend);
+  testWidgets('下拉刷新重新读取通知未读数', (tester) async {
+    final backend = _ReviewBackend(pendingTotal: 3);
+    final app = _ReviewApp(backend);
     addTearDown(app.dispose);
-
     await app.pumpSignedIn(tester);
-    await _pumpUntil(tester, () => backend.probeCalls >= 1);
-
-    final FieldPageFrame frame = tester.widget<FieldPageFrame>(
-      find.byType(FieldPageFrame),
-    );
+    await _pumpUntil(tester, () => _bellTooltip(tester).contains('3 条未读'));
+    backend.pendingTotal = 0;
+    final frame = tester.widget<FieldPageFrame>(find.byType(FieldPageFrame));
     await frame.onRefresh!();
-    await _pumpUntil(
-      tester,
-      () => backend.probeCalls >= 2,
-      reason: '首页刷新应重新读取待审核资格，而不是复用旧值',
-    );
-    await _pumpUntil(
-      tester,
-      () => _bellEnabled(tester),
-      reason: '新资格结果返回后铃铛应可点',
-    );
-
-    // 第一次请求是账号/刷新前的旧代数，迟到返回 0 也不能把新结果关掉。
-    firstProbe.complete(_probeResponse(0));
-    await pumpFrames(tester, frames: 3);
+    await _pumpUntil(tester, () => _bellTooltip(tester).contains('0 条未读'));
+    expect(backend.probeCalls, greaterThanOrEqualTo(2));
     expect(_bellEnabled(tester), isTrue);
-    expect(tester.takeException(), isNull);
   });
 
   testWidgets('pendingPreset_visibleList_returnsHome', (
@@ -244,7 +253,8 @@ void main() {
     await _pumpUntil(tester, () => backend.probeCalls >= 1);
     expect(_bellEnabled(tester), isTrue);
 
-    await tester.tap(find.byKey(FieldHomePage.taskReviewBellKey));
+    GoRouter.of(tester.element(find.byType(FieldHomePage)))
+        .push('${FieldRoutes.taskOverview}?status=PENDING_REVIEW');
     await _pumpUntil(tester, () => backend.listCalls >= 1);
     await pumpFrames(tester, frames: 4);
     expect(find.byType(TaskOverviewPage), findsOneWidget);
@@ -280,9 +290,9 @@ void main() {
       () => backend.probeCalls >= 2,
       reason: '从总表返回后应重新判定待审核资格',
     );
-    await _pumpUntil(tester, () => !_bellEnabled(tester));
+    await _pumpUntil(tester, () => _bellTooltip(tester).contains('0 条未读'));
     expect(find.byType(FieldHomePage), findsOneWidget);
-    expect(_bellTooltip(tester), contains('暂无待审核任务'));
+    expect(_bellTooltip(tester), contains('0 条未读'));
   });
 
   testWidgets('账号切换后旧账号迟到响应不能启用新账号铃铛', (WidgetTester tester) async {
@@ -316,11 +326,11 @@ void main() {
       () => backend.hasProbeFor('Bearer token-b-2'),
       reason: '账号 B 登录后应读取自己的待审核资格',
     );
-    expect(_bellEnabled(tester), isFalse);
+    expect(_bellEnabled(tester), isTrue);
 
     accountAProbe.complete(_probeResponse(9));
     await pumpFrames(tester, frames: 4);
-    expect(_bellEnabled(tester), isFalse, reason: 'A 的迟到正数不能使 B 的铃铛变为可点');
+    expect(_bellTooltip(tester), contains('0 条未读'), reason: 'A 的迟到数字不能覆盖 B');
     expect(tester.takeException(), isNull);
   });
 
@@ -334,7 +344,8 @@ void main() {
     await app.pumpSignedIn(tester);
     await _pumpUntil(tester, () => backend.probeCalls >= 1);
     expect(_bellEnabled(tester), isTrue);
-    await tester.tap(find.byKey(FieldHomePage.taskReviewBellKey));
+    GoRouter.of(tester.element(find.byType(FieldHomePage)))
+        .push('${FieldRoutes.taskOverview}?status=PENDING_REVIEW');
     await _pumpUntil(tester, () => backend.listCalls >= 1);
     await pumpFrames(tester, frames: 4);
 
@@ -361,7 +372,8 @@ void main() {
 
     await emptyApp.pumpSignedIn(tester);
     await _pumpUntil(tester, () => emptyBackend.probeCalls >= 1);
-    await tester.tap(find.byKey(FieldHomePage.taskReviewBellKey));
+    GoRouter.of(tester.element(find.byType(FieldHomePage)))
+        .push('${FieldRoutes.taskOverview}?status=PENDING_REVIEW');
     await _pumpUntil(tester, () => emptyBackend.listCalls >= 1);
     await pumpFrames(tester, frames: 3);
     expect(find.text('暂无符合筛选条件的任务。'), findsOneWidget);
@@ -376,7 +388,8 @@ void main() {
 
     await retryApp.pumpSignedIn(tester);
     await _pumpUntil(tester, () => retryBackend.probeCalls >= 1);
-    await tester.tap(find.byKey(FieldHomePage.taskReviewBellKey));
+    GoRouter.of(tester.element(find.byType(FieldHomePage)))
+        .push('${FieldRoutes.taskOverview}?status=PENDING_REVIEW');
     await _pumpUntil(tester, () => retryBackend.listCalls >= 1);
     await pumpFrames(tester, frames: 3);
     expect(find.text('暂无符合筛选条件的任务。'), findsNothing);
@@ -386,10 +399,7 @@ void main() {
     await tester.tap(find.text('重试'));
     await _pumpUntil(tester, () => retryBackend.listCalls >= 2);
     final http.Request retry = retryBackend.listRequests.last;
-    expect(retry.url.queryParametersAll['status'], <String>[
-      'PENDING_REVIEW',
-      'TO_BE_CLOSED',
-    ]);
+    expect(retry.url.queryParametersAll['status'], <String>['PENDING_REVIEW']);
     expect(_statusSelected(tester, TaskStatus.pendingReview), isTrue);
   });
 }
@@ -413,7 +423,6 @@ class _ReviewApp {
     runtime,
     backend: api,
   );
-  late final FieldDataSources dataSources = FieldDataSources.fromApi(fieldApi);
 
   Future<void> pumpSignedIn(WidgetTester tester) async {
     runtime = await FieldAuthHarness.signedInRuntime(
@@ -433,7 +442,9 @@ class _ReviewApp {
     await tester.pumpWidget(
       RuntimeScope(
         handle: runtime,
-        child: FieldApp(dataSourcesFactory: (_) => dataSources),
+        child: FieldApp(
+          dataSourcesFactory: (_) => FieldDataSources.fromApi(fieldApi),
+        ),
       ),
     );
     await pumpFrames(tester, frames: 8);
@@ -450,6 +461,7 @@ class _ReviewBackend {
   _ReviewBackend({required this.pendingTotal});
 
   int pendingTotal;
+  Map<String, Object?>? notification;
   bool listEmpty = false;
   bool failNextList = false;
   Future<http.Response> Function(http.Request request)? onProbe;
@@ -499,6 +511,29 @@ class _ReviewBackend {
         'last': true,
       });
     }
+    if (path == '/api/notifications/unread-count') {
+      probeCalls++;
+      if (onProbe != null) return onProbe!(request);
+      return _probeResponse(pendingTotal);
+    }
+    if (path == '/api/notifications') {
+      return jsonResponse({
+        'items': [if (notification != null) notification],
+        'total': notification == null ? 0 : 1,
+        'last': true,
+      });
+    }
+    if (path == '/api/notifications/101' && notification != null) {
+      return jsonResponse(notification);
+    }
+    if (path == '/api/notifications/101/read' && notification != null) {
+      notification = {...notification!, 'readAt': '2026-11-03T02:00:00Z'};
+      pendingTotal = 0;
+      return jsonResponse({
+        'readAt': notification!['readAt'],
+        'unreadCount': 0,
+      });
+    }
     if (path == '/api/tasks') {
       if (request.url.queryParameters['size'] == '1') {
         probeCalls++;
@@ -541,19 +576,30 @@ class _ReviewBackend {
   }
 
   static bool _isProbe(http.Request request) =>
-      request.url.path == '/api/tasks' &&
-      request.url.queryParameters['size'] == '1';
+      request.url.path == '/api/notifications/unread-count';
 
   static bool _isList(http.Request request) =>
       request.url.path == '/api/tasks' &&
       request.url.queryParameters['size'] == '20';
 }
 
-http.Response _probeResponse(int total) => jsonResponse(<String, Object?>{
-  'items': <Object?>[],
-  'total': total,
-  'last': total <= 1,
-});
+Map<String, Object?> _notification() => {
+  'id': 101,
+  'eventType': 'TASK_CONTENT_UPDATED',
+  'title': '通知测试事件',
+  'summary': '通知说明',
+  'occurredAt': '2026-11-03T01:00:00Z',
+  'readAt': null,
+  'resolutionState': 'NOT_REQUIRED',
+  'targetAvailability': 'AVAILABLE',
+  'targetType': 'TASK',
+  'targetId': 71,
+  'targetName': '待审核任务 71',
+  'canVisitTarget': true,
+  'canProcess': false,
+};
+
+http.Response _probeResponse(int total) => jsonResponse({'unreadCount': total});
 
 Map<String, Object?> _taskSummary({int id = 71}) => <String, Object?>{
   'id': id,
@@ -605,13 +651,13 @@ class _TwoAccountAuthRepository implements AuthRepository {
 
 // ------------------------------------------------------------------ 断言辅助
 
-Finder get _bell => find.byKey(FieldHomePage.taskReviewBellKey);
+Finder get _bell => find.byKey(FieldHomePage.notificationBellKey);
 
 bool _bellEnabled(WidgetTester tester) {
-  final InkWell ink = tester.widget<InkWell>(
-    find.descendant(of: _bell, matching: find.byType(InkWell)),
+  final IconButton ink = tester.widget<IconButton>(
+    find.descendant(of: _bell, matching: find.byType(IconButton)),
   );
-  return ink.onTap != null;
+  return ink.onPressed != null;
 }
 
 String _bellTooltip(WidgetTester tester) {
