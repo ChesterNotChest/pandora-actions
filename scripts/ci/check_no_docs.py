@@ -28,11 +28,11 @@ def find_docs(root):
 def main():
     found = find_docs(ROOT)
     if found:
-        print("?????????????? docs ???", file=sys.stderr)
+        print("质量门禁失败：仓库中存在独立 docs 路径：", file=sys.stderr)
         for item in found:
             print("  " + item, file=sys.stderr)
         return 1
-    print("?? docs ??????")
+    print("仓库 docs 目录检查通过")
     return 0
 
 
