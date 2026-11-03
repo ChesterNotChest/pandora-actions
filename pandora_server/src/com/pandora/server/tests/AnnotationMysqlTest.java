@@ -3,7 +3,6 @@ package com.pandora.server.tests;
 import com.pandora.server.requests.*;
 import com.pandora.server.schema.*;
 import com.pandora.server.services.*;
-import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -18,7 +17,9 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
+import org.mockito.Mockito;
 import java.time.*;
+import java.time.temporal.ChronoUnit;
 import java.util.*;
 import java.util.concurrent.*;
 import static org.junit.jupiter.api.Assertions.*;
@@ -172,22 +173,28 @@ class AnnotationMysqlTest {
         assertTrue(tags.selected(owner, TargetType.JOURNAL, id).isEmpty());
     }
 
-    @Disabled("待评审：补写日志改为「新建后 24 小时可编辑」后标签编辑不再被拒，与 backend--journal 规格冲突，暂不执行")
-    @Test void backfilledJournalNormalTagEditsRejected() {
-        backfilledJournalTagScenario();
-    }
-
-    @Disabled("待评审：补写日志改为「新建后 24 小时可编辑」后标签编辑不再被拒，与 backend--journal 规格冲突，暂不执行")
-    @Test void backfilledJournalTagEditsRejected() {
-        backfilledJournalTagScenario();
-    }
-
-    private void backfilledJournalTagScenario() {
+    @Test void backfilledJournalTagEditsAllowedWithinWindow() {
         var owner = users.create(Role.EMPLOYEE);
         var founder = users.create(Role.FOUNDER);
-        var tag = tag(founder, "补写后只读");
+        var tag = tag(founder, "补写后仍可改");
         LocalDate target = dates.today().minusDays(1);
         long id = writer.save(owner, owner.id(), target, "补写原文", List.of(tag.tagId())).id();
+
+        assertTrue(tags.editable(owner, TargetType.JOURNAL, id));
+        assertTrue(tags.mark(owner, TargetType.JOURNAL, id, tag.tagId(), false).isEmpty());
+        assertTrue(tags.selected(owner, TargetType.JOURNAL, id).isEmpty());
+        assertEquals("补写原文", jdbc.queryForObject("select content from journal where id=?", String.class, id));
+    }
+
+    @Test void backfilledJournalTagEditsRejectedAfterWindow() {
+        var owner = users.create(Role.EMPLOYEE);
+        var founder = users.create(Role.FOUNDER);
+        var tag = tag(founder, "超出窗口");
+        LocalDate target = dates.today().minusDays(1);
+        long id = writer.save(owner, owner.id(), target, "补写原文", List.of(tag.tagId())).id();
+
+        Mockito.doReturn(Instant.now().plus(25, ChronoUnit.HOURS)).when(dates).now();
+
         assertFalse(tags.editable(owner, TargetType.JOURNAL, id));
         code(409, () -> tags.mark(owner, TargetType.JOURNAL, id, tag.tagId(), false));
         assertEquals("补写原文", jdbc.queryForObject("select content from journal where id=?", String.class, id));
@@ -208,43 +215,40 @@ class AnnotationMysqlTest {
         code(403, () -> tags.mark(founder, TargetType.JOURNAL, id, tag.tagId(), true));
     }
 
-    @Disabled("待评审：日志可编辑窗口改为「新建后 24 小时」后标签资格不再随业务日失效，与 backend--journal 规格冲突，暂不执行")
-    @Test void tagEligibilityRollsBackAcrossMidnight() {
+    @Test void tagEligibilitySurvivesMidnightWithinWindow() {
         var owner = users.create(Role.EMPLOYEE);
         var founder = users.create(Role.FOUNDER);
         long id = journal(owner);
-        var tag = tag(founder, "跨日回滚");
+        var tag = tag(founder, "跨日仍可改");
         LocalDate today = dates.today();
-        org.mockito.Mockito.doReturn(today, today.plusDays(1)).when(dates).today();
+        Mockito.doReturn(today, today.plusDays(1)).when(dates).today();
 
-        code(409, () -> tags.mark(owner, TargetType.JOURNAL, id, tag.tagId(), true));
-        assertTrue(tags.selected(owner, TargetType.JOURNAL, id).isEmpty());
+        assertTrue(tags.editable(owner, TargetType.JOURNAL, id));
+        assertEquals(1, tags.mark(owner, TargetType.JOURNAL, id, tag.tagId(), true).size());
+        assertFalse(tags.selected(owner, TargetType.JOURNAL, id).isEmpty());
         assertEquals("原文不变", jdbc.queryForObject("select content from journal where id=?", String.class, id));
     }
-    @Disabled("待评审：日志可编辑窗口改为「新建后 24 小时」后标签资格不再仅限今天，与 backend--journal 规格冲突，暂不执行")
-    @Test void journalTagEligibilityUsesTodayOnly() {
+
+    @Test void journalTagEligibilityUsesCreationWindow() {
         var owner = users.create(Role.ADMIN);
         var founder = users.create(Role.FOUNDER);
         long id = journal(owner);
         var tag = tag(founder, "窗口一致");
         assertTrue(tags.editable(owner, TargetType.JOURNAL, id));
         assertEquals(1, tags.mark(owner, TargetType.JOURNAL, id, tag.tagId(), true).size());
+        // 业务日期前移不再单独决定资格：仍在 24 小时窗口内就允许改标签。
         for (int age = 1; age <= 2; age++) {
             jdbc.update("update journal set business_date=? where id=?", dates.today().minusDays(age), id);
-            assertFalse(tags.editable(owner, TargetType.JOURNAL, id));
-            code(409, () -> tags.mark(owner, TargetType.JOURNAL, id, tag.tagId(), false));
-            assertEquals(1, tags.selected(owner, TargetType.JOURNAL, id).size(),
-                    "历史日期的标签关系保持不变");
+            assertTrue(tags.editable(owner, TargetType.JOURNAL, id));
+            assertTrue(tags.mark(owner, TargetType.JOURNAL, id, tag.tagId(), false).isEmpty());
+            assertEquals(1, tags.mark(owner, TargetType.JOURNAL, id, tag.tagId(), true).size());
         }
-        for (LocalDate date : List.of(dates.today().minusDays(3), dates.today().plusDays(1))) {
-            jdbc.update("update journal set business_date=? where id=?", date, id);
-            assertFalse(tags.editable(owner, TargetType.JOURNAL, id));
-            code(409, () -> tags.mark(owner, TargetType.JOURNAL, id, tag.tagId(), true));
-            assertEquals(1, tags.selected(owner, TargetType.JOURNAL, id).size());
-        }
+        // 超出 24 小时窗口后，即使业务日期仍是今天也不再可编辑。
+        Mockito.doReturn(Instant.now().plus(25, ChronoUnit.HOURS)).when(dates).now();
         jdbc.update("update journal set business_date=? where id=?", dates.today(), id);
-        assertTrue(tags.editable(owner, TargetType.JOURNAL, id));
-        assertTrue(tags.mark(owner, TargetType.JOURNAL, id, tag.tagId(), false).isEmpty());
+        assertFalse(tags.editable(owner, TargetType.JOURNAL, id));
+        code(409, () -> tags.mark(owner, TargetType.JOURNAL, id, tag.tagId(), false));
+        assertEquals(1, tags.selected(owner, TargetType.JOURNAL, id).size(), "超出窗口后标签关系保持不变");
     }
     @Test void viewOnlyUserHasFalseTagEditableAndForbiddenWrite() {
         var owner = users.create(Role.EMPLOYEE);

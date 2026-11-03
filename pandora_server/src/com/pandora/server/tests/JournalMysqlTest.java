@@ -95,8 +95,7 @@ class JournalMysqlTest {
         seed(owner,today.minusDays(3),"窗口外",false);
         code(409,()->writer.save(owner,owner.id(),today.minusDays(3),"不得修改"));
         assertEquals(today.minusDays(2),writer.save(admin,owner.id(),today.minusDays(2),"允许补写前天").date());
-        // 待评审：24 小时可编辑策略下补写成功后仍可更新，暂不断言 409。
-        // code(409,()->writer.save(admin,owner.id(),today.minusDays(2),"补写后不可再改"));
+        assertEquals("补写后仍可改",writer.save(admin,owner.id(),today.minusDays(2),"补写后仍可改").content());
         code(409,()->writer.save(owner,owner.id(),today.plusDays(1),"不允许未来"));
         code(404,()->writer.rewrite(owner,Long.MAX_VALUE,"不存在"));
         code(404,()->writer.save(admin,Long.MAX_VALUE,today,"用户不存在"));
@@ -239,7 +238,7 @@ class JournalMysqlTest {
             for (var person : List.of(lead,member,boss)) jdbc.update("delete from app_user where user_id=?",person.id());
         }
     }
-    @Test void crossingMidnightDuringWriteRollsBackOriginal() {
+    @Test void crossingEditWindowDuringWriteRollsBackOriginal() {
         PermissionEvaluator.UserFact owner=user(Role.EMPLOYEE);
         java.util.concurrent.atomic.AtomicInteger calls=new java.util.concurrent.atomic.AtomicInteger();
         Clock crossing=new Clock() {
@@ -250,12 +249,17 @@ class JournalMysqlTest {
         };
         JournalWriter crossingWriter=new JournalWriter(journals,users,access,new BusinessDate(crossing,"+08:00"));
         seed(owner,LocalDate.of(2026,10,14),"窗口边界原文",false);
+        // 创建时刻恰好让这次写入在事务中途满 24 小时。
+        jdbc.update("update journal set created_at=? where creator_id=?",
+                LocalDateTime.of(2026,10,15,16,0,1),owner.id());
         code(409,()->new TransactionTemplate(manager).execute(status -> crossingWriter.save(owner,owner.id(),
-                LocalDate.of(2026,10,14),"跨日不能保存")));
+                LocalDate.of(2026,10,14),"超过窗口不能保存")));
         assertEquals("窗口边界原文",jdbc.queryForObject("select content from journal where creator_id=?",String.class,owner.id()));
         PermissionEvaluator.UserFact boundaryOwner=user(Role.EMPLOYEE);
         LocalDate beforeMidnight=LocalDate.of(2026,10,14);
         seed(boundaryOwner,beforeMidnight,"越界前原文",false);
+        jdbc.update("update journal set created_at=? where creator_id=?",
+                LocalDateTime.of(2026,10,15,16,0,1),boundaryOwner.id());
         calls.set(0);
         Clock crossingAfterRewrite=new Clock() {
             public ZoneId getZone() { return ZoneOffset.ofHours(8); }

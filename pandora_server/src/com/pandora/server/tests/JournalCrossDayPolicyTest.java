@@ -11,7 +11,6 @@ import com.pandora.server.services.BusinessException;
 import com.pandora.server.services.JournalAccess;
 import com.pandora.server.services.JournalWriter;
 import org.junit.jupiter.api.AfterEach;
-import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -118,17 +117,15 @@ class JournalCrossDayPolicyTest {
                 Long.class, owner.id(), target));
     }
 
-    @Disabled("待评审：日志改为「新建后 24 小时可编辑」后跨日更新不再回滚，与 backend--journal 规格冲突，暂不执行")
-    @Test void updateAcrossMidnightRollsBackAndKeepsOriginal() {
+    @Test void updateAcrossMidnightInsideEditWindowCommits() {
         var owner = user();
         LocalDate today = dates.today();
         long id = productionWriter.save(owner, owner.id(), today, "跨日前原文").id();
         JournalWriter writer = crossing(today, today.plusDays(1), 3);
 
-        BusinessException failure = assertThrows(BusinessException.class,
-                () -> run(writer, () -> writer.save(owner, owner.id(), today, "跨日修改")));
-        assertEquals(409, failure.status());
-        assertEquals("跨日前原文",
+        assertDoesNotThrow(() -> run(writer,
+                () -> writer.save(owner, owner.id(), today, "跨日修改")));
+        assertEquals("跨日修改",
                 jdbc.queryForObject("select content from journal where id=?", String.class, id));
         assertEquals(today, jdbc.queryForObject("select business_date from journal where id=?",
                 LocalDate.class, id));

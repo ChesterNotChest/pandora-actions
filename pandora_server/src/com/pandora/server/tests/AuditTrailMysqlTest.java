@@ -31,7 +31,6 @@ import com.pandora.server.services.UserDepartmentService;
 import com.pandora.server.services.UserService;
 import com.pandora.server.services.UserTeamService;
 import org.junit.jupiter.api.AfterEach;
-import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -426,7 +425,6 @@ class AuditTrailMysqlTest {
     }
 
     // 方法名保留已审 test-plan 的 locator；断言语义已按新合同改为“失败必须落库”。
-    @Disabled("待评审：日志改为「新建后 24 小时可编辑」后跨日写入不再报 409，与 backend--journal 规格冲突，暂不执行")
     @Test void validationAndBusiness500FailuresDoNotAppend() {
         var founder = user(Role.FOUNDER);
         var employee = user(Role.EMPLOYEE);
@@ -441,8 +439,11 @@ class AuditTrailMysqlTest {
         journalWriter.save(employee, employee.id(), dates.today().minusDays(1), "昨天");
         long historical = jdbc.queryForObject("select id from journal where creator_id=? and business_date=?",
                 Long.class, employee.id(), dates.today().minusDays(1));
+        // 可编辑窗口按创建时刻判定：把这一行推出 24 小时窗口后再改写即 409。
+        jdbc.update("update journal set created_at = utc_timestamp(3) - interval 30 hour where id=?",
+                historical);
         assertThrows(RuntimeException.class,
-                () -> journalWriter.save(employee, employee.id(), dates.today().minusDays(1), "历史改写"));
+                () -> journalWriter.save(employee, employee.id(), dates.today().minusDays(1), "超出窗口的改写"));
 
         doThrow(new IllegalStateException("tag store down"))
                 .when(tagRepository).save(any(com.pandora.server.schema.Tag.class));

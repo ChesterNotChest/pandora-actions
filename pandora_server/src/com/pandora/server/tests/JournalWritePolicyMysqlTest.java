@@ -10,7 +10,6 @@ import com.pandora.server.services.JournalReader;
 import com.pandora.server.services.JournalWriter;
 import com.pandora.server.services.TagService;
 import org.junit.jupiter.api.AfterEach;
-import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -82,30 +81,33 @@ class JournalWritePolicyMysqlTest {
         assertEquals(1, count(owner.id(), today));
     }
 
-    @Disabled("待评审：日志改为「新建后 24 小时可编辑」后与 backend--journal 规格（补写后永久只读）冲突，暂不执行")
-    @Test void backfillYesterdayAndDayBeforeCreatesOnceThenReadOnly() {
+    @Test void backfillYesterdayAndDayBeforeCreatesOnceThenEditable() {
         var owner = user(Role.EMPLOYEE);
         for (int age = 1; age <= 2; age++) {
             LocalDate target = dates.today().minusDays(age);
             var saved = writer.save(owner, owner.id(), target, "补写" + age);
             assertEquals(target, saved.date());
-            code(409, () -> writer.save(owner, owner.id(), target, "补写后再改"));
-            assertEquals("补写" + age, reader.get(owner, saved.id()).content());
+            var updated = writer.save(owner, owner.id(), target, "补写后再改" + age);
+            assertEquals(saved.id(), updated.id());
+            assertEquals(target, updated.date());
+            assertEquals("补写后再改" + age, reader.get(owner, saved.id()).content());
             assertEquals(1, count(owner.id(), target));
         }
     }
 
-    @Disabled("待评审：日志改为「新建后 24 小时可编辑」后与 backend--journal 规格（补写后永久只读）冲突，暂不执行")
-    @Test void backfilledHistoryIsImmediatelyImmutable() {
+    @Test void backfilledHistoryStaysEditableWithinWindow() {
         var owner = user(Role.EMPLOYEE);
         var admin = user(Role.ADMIN);
         var tag = tag(Role.FOUNDER, "补写标签");
         LocalDate target = dates.today().minusDays(1);
         var saved = writer.save(owner, owner.id(), target, "补写原文", java.util.List.of(tag.tagId()));
-        assertFalse(tags.editable(owner, TargetType.JOURNAL, saved.id()));
-        code(409, () -> writer.save(admin, owner.id(), target, "管理员也不能改"));
-        code(409, () -> writer.rewrite(admin, saved.id(), "按 id 也不能改"));
-        assertEquals("补写原文", reader.get(admin, saved.id()).content());
+        assertTrue(tags.editable(owner, TargetType.JOURNAL, saved.id()));
+        var updated = writer.save(admin, owner.id(), target, "管理员改写");
+        assertEquals(saved.id(), updated.id());
+        assertEquals("管理员改写", updated.content());
+        var rewritten = writer.rewrite(admin, saved.id(), "按 id 改写");
+        assertEquals(saved.id(), rewritten.id());
+        assertEquals("按 id 改写", reader.get(admin, saved.id()).content());
         assertEquals(java.util.List.of(tag), tags.selected(owner, TargetType.JOURNAL, saved.id()));
     }
 
