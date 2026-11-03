@@ -23,7 +23,7 @@
 ## 5. 回归与交付
 
 - [x] 5.1 运行六个 `DailyItem*Test` 定向测试，并运行 `GlobalExceptionHandlerTest`、`TimeZoneProtocolTest`、`UserRequestJsonContractTest` 等相关既有回归；记录命令、环境与结果。覆盖 `backend--daily-item` / 统一错误与契约同步 / 错误体结构一致及既有错误/时刻契约不回退。
-- [ ] 5.2 更新本轮 `QUESTIONS.md` 条目计数，执行 `openspec validate add-private-daily-items --strict`，核对 OpenAPI/客户端生成物与 diff 后按仓库提交格式分类 commit；不 push、不建 PR、不合并 dev、不归档。报告提交 SHA、测试证据与生成客户端的每日事项 API 名。
+- [x] 5.2 更新本轮 `QUESTIONS.md` 条目计数，执行 `openspec validate add-private-daily-items --strict`，核对 OpenAPI/客户端生成物与 diff 后按仓库提交格式分类 commit；不 push、不建 PR、不合并 dev、不归档。报告提交 SHA、测试证据与生成客户端的每日事项 API 名。
 
 ## Workflow follow-up
 
