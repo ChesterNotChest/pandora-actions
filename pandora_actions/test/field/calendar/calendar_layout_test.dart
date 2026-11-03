@@ -291,6 +291,68 @@ void main() {
       DateTime.utc(2026, 10),
     );
 
+    test('长跨度任务优先展示，短任务隐藏数准确', () {
+      final DateTime day = DateTime.utc(2026, 10, 15);
+      final MonthBandLayout layout = CalendarTaskLayout.monthBandLayout(
+        grid: grid,
+        tasks: <CalendarTask>[
+          for (int i = 0; i < 3; i++)
+            calendarTask('short$i', '短任务', day, status: TaskStatus.ongoing),
+          calendarTask(
+            'long',
+            '长任务',
+            DateTime.utc(2026, 10, 12),
+            end: DateTime.utc(2026, 10, 18),
+            status: TaskStatus.ongoing,
+          ),
+        ],
+      );
+      final MonthWeekBands week = layout.weeks[2];
+      expect(week.segments.any((segment) => segment.task.id == 'long'), isTrue);
+      expect(week.hiddenCounts[day], 1);
+    });
+
+    test('同跨度使用既有排序，跨月长任务在边界周保持显示', () {
+      final DateTime day = DateTime.utc(2026, 10, 30);
+      final tasks = <CalendarTask>[
+        for (int i = 0; i < 3; i++)
+          calendarTask('short$i', '短任务', day, status: TaskStatus.ongoing),
+        calendarTask(
+          'cross',
+          '跨月',
+          DateTime.utc(2026, 10, 27),
+          end: DateTime.utc(2026, 11, 3),
+          status: TaskStatus.ongoing,
+        ),
+      ];
+      final first = CalendarTaskLayout.monthBandLayout(
+        grid: grid,
+        tasks: tasks,
+      );
+      final secondGrid = CalendarMonthGrid(
+        month: DateTime.utc(2026, 11),
+        days: CalendarDateMath.weekDays(DateTime.utc(2026, 10, 26)),
+      );
+      final boundary = CalendarTaskLayout.monthBandLayout(
+        grid: secondGrid,
+        tasks: tasks,
+      );
+      final original = first.segments.firstWhere(
+        (segment) => segment.task.id == 'cross',
+      );
+      final sameWeek = boundary.segments.singleWhere(
+        (segment) => segment.task.id == 'cross',
+      );
+      expect(sameWeek.firstVisibleDay, original.firstVisibleDay);
+      expect(sameWeek.lastVisibleDay, original.lastVisibleDay);
+      expect(first.weeks[4].hiddenCounts[day], 1);
+      final shown = first.segments
+          .where((segment) => segment.firstVisibleDay == day)
+          .map((segment) => segment.task.id);
+      expect(shown, containsAll(<String>['short0', 'short1']));
+      expect(shown, isNot(contains('short2')));
+    });
+
     test('同一周跨天任务只生成一根连续条，不按天拆成多个 pill', () {
       final MonthBandLayout layout = CalendarTaskLayout.monthBandLayout(
         grid: grid,

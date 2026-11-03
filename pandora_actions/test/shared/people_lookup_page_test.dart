@@ -192,6 +192,51 @@ Future<void> openPersonLevel(WidgetTester tester) async {
 }
 
 void main() {
+  testWidgets('deniedPeopleAreGrayAndDisabledWithoutDialog', (tester) async {
+    final repo = DirectoryFake();
+    repo.search = (_) async => [
+      PeopleLookupRow.person(
+        const LookupPerson(
+          id: '7',
+          name: 'Denied employee',
+          username: 'denied',
+          position: '员工',
+          canViewBusiness: false,
+        ),
+      ),
+      PeopleLookupRow.person(
+        const LookupPerson(
+          id: '8',
+          name: 'Allowed employee',
+          username: 'allowed',
+          position: '员工',
+        ),
+      ),
+    ];
+    final tapped = <LookupPerson>[];
+    await pumpDirectory(tester, repo, onPersonTap: tapped.add);
+    await tester.enterText(find.byType(TextField), 'employee');
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.pumpAndSettle();
+    final denied = find.byKey(const ValueKey('people-lookup-person:7'));
+    final allowed = find.byKey(const ValueKey('people-lookup-person:8'));
+    expect(tester.widget<ListTile>(denied).onTap, isNull);
+    expect(tester.widget<ListTile>(allowed).onTap, isNotNull);
+    expect(find.byIcon(Icons.lock_outline), findsNothing);
+    expect(find.text('无权限'), findsNothing);
+    expect(
+      tester.widget<Text>(find.text('Denied employee')).style!.color,
+      const Color(0xFF757575),
+    );
+    await tester.tap(denied);
+    await tester.pumpAndSettle();
+    expect(tapped, isEmpty);
+    expect(find.byType(AlertDialog), findsNothing);
+    await tester.tap(allowed);
+    await tester.pumpAndSettle();
+    expect(tapped.single.id, '8');
+  });
+
   testWidgets('departmentDirectMembersRemainVisible', (tester) async {
     final DirectMemberDirectoryFake repo = DirectMemberDirectoryFake();
     await pumpDirectory(tester, repo);

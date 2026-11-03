@@ -3,8 +3,10 @@ package com.pandora.server.repositories;
 import com.pandora.server.schema.Task;
 import com.pandora.server.schema.TaskStatus;
 import com.pandora.server.schema.TaskUser;
+import jakarta.persistence.LockModeType;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.Repository;
@@ -47,6 +49,24 @@ public interface TaskUserRepository extends Repository<TaskUser, Long> {
      * 而不是插一条新行。
      */
     List<TaskUser> findByTaskIdOrderByIdAsc(Long taskId);
+
+    /**
+     * 仅取本任务涉及的关联用户标识，供加锁前构造用户锁集合；投影不加载实体，
+     * 避免锁后按旧持久化上下文判断“替换前”的集合。
+     */
+    @Query("SELECT tu.userId FROM TaskUser tu WHERE tu.taskId = :taskId")
+    List<Long> findUserIdsByTaskId(@Param("taskId") Long taskId);
+
+    /**
+     * 按任务读取全部关系行并加写锁，供整组替换在任务行锁内比较「替换前 = 替换后」。
+     *
+     * <p>比较必须与写入使用同一份锁内快照：先读后锁会把等待期间其它事务已提交的
+     * 关联变化当成没发生，重审判定因此漏判；加锁读取同时保证 REPEATABLE READ 下
+     * 读到最新已提交行，而不是事务起始快照。
+     */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT tu FROM TaskUser tu WHERE tu.taskId = :taskId ORDER BY tu.id ASC")
+    List<TaskUser> findByTaskIdOrderByIdAscForUpdate(@Param("taskId") Long taskId);
 
     /** 按任务读取有效关联人，稳定按行标识排序。 */
     List<TaskUser> findByTaskIdAndDisabledFalseOrderByIdAsc(Long taskId);

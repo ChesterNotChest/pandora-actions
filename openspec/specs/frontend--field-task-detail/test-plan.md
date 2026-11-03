@@ -4,6 +4,56 @@
 
 本台账为本轮增量：只记录本 change 涉及或改变的 Requirement/Scenario；未涉及的既有映射未逐条重审。新增/变化行已复核实际断言与测试 nodeid；本次仅修正导航来源映射，未重跑测试，历史运行结果不代表当前工作树。
 
+## 当前映射（2026-11-03 审核资格服务端投影）
+
+本段 `[X]` 只表示 locator 存在且断言已核对，不代表测试已运行或通过；下方历史表格与日期段保留为历史记录，不作为当前映射。
+
+### Requirement: 审核资格预判失败只收窄不阻断详情
+
+#### Scenario: 服务端投影为有权
+
+- Test/check:
+  - [X] pandora_actions/test/api_field/task_detail_api_test.dart::审核资格只消费服务端投影且不扫描组织目录
+  - [X] pandora_actions/test/api_field/task_detail_api_test.dart::关闭申请通过生成 DTO 解码并审核：true
+  - [X] pandora_actions/test/field/task_detail/task_detail_page_test.dart::严格上级接受后进行中，并给出成功文字
+  - [X] pandora_actions/test/field/task_detail/task_detail_page_test.dart::严格上级驳回后转为已驳回，不显示完成时间
+  - [X] pandora_actions/test/field/task_detail/task_close_review_test.dart::待关闭仅上级可审核，通过关闭、驳回恢复进行中
+- Assertion scope: 待审核 API 用例断言 `reviewEligible=true` 时角色为严格上级、接受与驳回都在动作集合，且没有部门/团队/成员/用户关系或 `/api/users` 集合扫描；待关闭 API 用例断言接受/驳回动作；页面用例断言接受/驳回按钮及状态结果。
+- Coverage note: 页面用例使用假仓储的 `viewerRole.strictSuperior`，不经过真实 API 投影；API 用例覆盖投影解码与禁止扫描。两类合起来覆盖场景，但没有单条“真实 API + 页面渲染”的端到端用例。
+
+#### Scenario: 投影为无权或字段缺失
+
+- Test/check:
+  - [X] pandora_actions/test/api_field/task_detail_api_test.dart::审核投影为 false 或缺失时详情可读且无审核动作
+  - [X] pandora_actions/test/field/task_detail/task_detail_page_test.dart::投影不可审核时仍展示详情且不显示无权限提示
+- Assertion scope: API 用例在 false 与缺失两种响应下保留任务名称、状态“待审核”和详情正文，动作集合为空；页面用例断言详情仍展示、不显示接受/驳回、“无权限”提示或自动免审。
+- Coverage note: false/缺失路径直接覆盖；旧服务端字段缺失与 false 在同一 API 用例中覆盖。
+
+#### Scenario: 本人和不可审核状态不显示审核
+
+- Test/check:
+  - [X] pandora_actions/test/api_field/task_detail_api_test.dart::本人和不可审核状态不显示审核动作
+- Assertion scope: 创建者本人收到 true 时角色仍为 creator，动作集合恰为 `{edit}`；进行中、已驳回、已关闭收到 true 时都不出现接受/驳回。
+- Coverage note: 模型动作矩阵已有 `task_detail_models_test`；本用例补充 API 投影与身份/状态组合。
+
+#### Scenario: 服务端拒绝审核
+
+- Test/check:
+  - [X] pandora_actions/test/field/task_detail/task_detail_controller_test.dart::动作失败提示可被消费，不残留
+  - [X] pandora_actions/test/field/task_detail/task_detail_page_test.dart::并发冲突：接受失败后状态仍是待审核并提示刷新
+- Assertion scope: 控制器断言接受失败后失败对象存在且可清除；页面断言接受冲突后状态仍为待审核并显示刷新提示。
+- Coverage note: 既有用例使用假仓储严格上级视图，不经过真实 API 投影；投影解码由 API 用例覆盖，服务端授权由 `backend--task` 的 `TaskServiceTest` 覆盖。
+
+#### Scenario: 组织范围读取失败仍展示详情
+
+- Test/check:
+  - [X] pandora_actions/test/api_field/task_detail_api_test.dart::审核投影为 false 或缺失时详情可读且无审核动作
+  - [X] pandora_actions/test/field/task_detail/task_detail_page_test.dart::投影不可审核时仍展示详情且不显示无权限提示
+  - [X] pandora_server/src/com/pandora/server/tests/OrganizationAccessEndToEndMysqlTest.java::associationWithoutReviewScopeKeepsDetailButHidesReview
+  - [X] pandora_server/src/com/pandora/server/tests/OrganizationAccessEndToEndMysqlTest.java::taskReadsAndReviewsUseProductionOrganizationScope
+- Assertion scope: 前端 API 层在 false/缺失投影时仍解码名称、状态“待审核”和详情正文，动作集合为空；页面层仍展示任务，不显示接受/驳回、“无权限”提示，状态保持待审核。真实 MySQL E2E 断言：组织外团队/部门关联或撤销团队成员关系后详情仍可读但 `reviewEligible=false`；可见待审核非本人任务为 true；本人、进行中/免审任务为 false；审核前 true、审核后 false。
+- Coverage note: 客户端已不读取组织接口；`backend--task` 的投影用例覆盖真实 `canReview`。MySQL E2E 覆盖组织事实缺失（撤销团队关系）、范围拒绝（同部门其他团队/其他部门）与 true/false。**数据库/查询异常没有注入模拟，也不在“详情仍可用”的保证内，按既有服务端错误处理**；旧归档的“不可用”措辞保留为历史记录，不修改其 review 结论。
+
 ## 2026-10-24 评论不可删除增量
 
 - 所有任务/日志评论（本人、他人及新发表）均无删除按钮、确认或客户端方法；canDelete已从模型和契约移除。
@@ -93,3 +143,63 @@
 - 待关闭不可编辑、替换关联人、修改标签、逻辑删除或重复申请；内容、关联和完成率口径保持一致。
 - 首页审核提醒与总表筛选包含待关闭，前端 API 能解析新状态；统计网格支持五状态。
 - 证据与运行限制见 `openspec/changes/add-task-close-review/verification.md`；MySQL 迁移与并发用例须在可用测试库执行，不以本地 SQLite 代替。
+
+## 组织范围下级定义回归（2026-11-02）
+
+下级定义以 `backend--role-permission` 为准；不再使用职位较低本身作为跨组织授权证据。生产组织查询与任务、日志及附属目标授权由 `OrganizationSubordinateSqliteTest` 覆盖本人负责团队/部门、同部门其他团队与跨部门拒绝、直属员工、多组织并集、组织/关系/账号失效及负责人变更；本人有效任务关联仍保留，不能据此获得审核权。具体测试方法、命令、执行结果和未完成的 MySQL 集成验证见 `docs/validation/department-tree-permissions-20261102.md`。历史通过记录不替代本次结果，SQLite 不证明 MySQL 方言或并发锁行为。
+
+## 2026-11-03 编辑重审与多标签状态补充映射
+
+### Requirement: 任务详情按变更范围选择写入端点
+
+#### Scenario: 仅修改关联人
+
+- Test/check:
+  - [X] pandora_actions/test/field/task_detail/task_detail_page_test.dart::仅改关联人：按一般编辑保存，不重提且状态保持已驳回
+- Assertion scope: 仅改关联人只调用 `assignees`，不调用内容/重提；页面按服务端返回的已驳回状态显示提示。
+- Coverage note: 现有用例只覆盖已驳回返回；待审核与进行中返回由下列场景补齐。
+
+#### Scenario: 仅修改关联人后回到待审核
+
+- Test/check:
+  - [X] pandora_actions/test/field/task_detail/task_detail_page_test.dart::仅改关联人：进行中保存返回待审核时按返回状态提示
+- Assertion scope: 保存后页面主状态区显示待审核、不再显示进行中，提示文案为“已保存关联人，当前状态：待审核。”，且只调用关联人端点。
+- Coverage note: 页面状态与提示由同一条用例断言，fake 已支持注入 `assigneeStatus`。
+
+#### Scenario: 仅修改关联人后保持进行中
+
+- Test/check:
+  - [X] pandora_actions/test/field/task_detail/task_detail_page_test.dart::仅改关联人：原样保存返回进行中时按返回状态提示
+- Assertion scope: 服务端返回进行中时页面主状态区仍显示进行中、不显示待审核，提示状态取自响应。
+- Coverage note: 页面状态与提示由同一条用例断言，fake 已支持注入 `assigneeStatus`。
+
+### Requirement: 任务详情支持多标签且独立保存标记
+
+#### Scenario: 多标签保存
+
+- Test/check:
+  - [X] pandora_actions/test/field/annotations/annotation_sections_test.dart::连续选择多标签，移除首个再添加时排在末尾
+  - [X] pandora_actions/test/field/annotations/tag_color_test.dart::标签决定颜色，任务状态不再决定主体底色，极端HEX仍有文字对比
+  - [ ] pandora_actions/test/field/task_detail/task_detail_page_test.dart::多标签保存首标签驱动主体颜色
+  - [ ] pandora_actions/test/field/task_detail/task_detail_page_test.dart::标签保存不调用任务内容或重提接口且内容不变
+  - [ ] pandora_actions/test/field/task_detail/task_detail_page_test.dart::标签实际变化后按服务端返回状态提示
+  - [ ] pandora_actions/test/field/task_detail/task_detail_page_test.dart::标签保存失败保留任务编辑草稿
+- Assertion scope: `annotation_sections...` 断言多标签选择、移除后重新添加的集合与顺序；`tag_color...` 断言配色函数、任务状态不决定主体底色及文字对比，但两者都没有断言任务主体颜色实际取自所选首标签，也不比较保存前后的任务内容。页面级端点选择、任务内容不变、状态更新、失败保留草稿均未断言。
+- Coverage note: 标签集合/顺序与颜色函数已覆盖；首标签驱动主体颜色、页面级端点选择与任务内容不变、状态更新、失败保留草稿标为 `[ ]`。
+
+#### Scenario: 新建任务随创建一次提交标签
+
+- Test/check:
+  - [X] pandora_actions/test/field/task_detail/task_create_tags_test.dart::newTask_createSendsSelectedInitialTagsOnce
+  - [ ] pandora_actions/test/field/task_detail/task_create_tags_test.dart::newTask_initialTagsCreateNavigatesToDetail
+  - [ ] pandora_actions/test/field/task_detail/task_create_tags_test.dart::newTask_initialTagsCreateDoesNotCallOrdinaryTagEndpoint
+- Assertion scope: 现有用例断言 `create` 只调用一次、`initialTags` 按选择顺序携带两个标签、创建回调得到非空 id、没有错误提示；未断言成功后导航到详情页，也未统计普通标记接口调用次数。
+- Coverage note: 一次创建携带有序初始标签已覆盖；“成功后进入详情”和“不再补发普通标记请求”标为 `[ ]`；同一事务写入由后端创建合同/`backend--tag-target` 覆盖，不在页面测试中重复断言。
+
+#### Scenario: 初始标签失败不产生重复任务
+
+- Test/check:
+  - [X] pandora_actions/test/field/task_detail/task_create_tags_test.dart::newTask_createFailureKeepsSelectedTagsAndFieldError
+  - [ ] pandora_actions/test/field/task_detail/task_create_tags_test.dart::newTask_initialTagFailureDoesNotCreateTwice
+- Assertion scope: 现有用例断言创建失败后保留已选标签、任务名称与字段错误；未显式断言 `create` 调用次数仍为一次。
+- Coverage note: 表单保留与错误显示已覆盖；“不触发第二次创建”标为 `[ ]`。

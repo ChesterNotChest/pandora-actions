@@ -739,7 +739,47 @@ void main() {
 
       expect(repository.calls, <String>['load', 'assignees']);
       expect(find.text('已驳回'), findsWidgets);
-      expect(find.text('已保存关联人。'), findsOneWidget);
+      expect(find.text('已保存关联人，当前状态：已驳回。'), findsOneWidget);
+      await drainSnackBar(tester);
+    });
+
+    testWidgets('仅改关联人：进行中保存返回待审核时按返回状态提示', (WidgetTester tester) async {
+      final FakeTaskDetailRepository repository = FakeTaskDetailRepository(
+        view: buildView(status: TaskStatus.ongoing),
+      )..assigneeStatus = TaskStatus.pendingReview;
+      await pumpPage(tester, repository: repository);
+
+      await tester.tap(find.text('编辑任务'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('移除 李二'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('提交'));
+      await tester.pumpAndSettle();
+
+      expect(repository.calls, <String>['load', 'assignees']);
+      expect(find.text('已保存关联人，当前状态：待审核。'), findsOneWidget);
+      expect(find.text(TaskStatus.pendingReview.label), findsWidgets);
+      expect(find.text(TaskStatus.ongoing.label), findsNothing);
+      await drainSnackBar(tester);
+    });
+
+    testWidgets('仅改关联人：原样保存返回进行中时按返回状态提示', (WidgetTester tester) async {
+      final FakeTaskDetailRepository repository = FakeTaskDetailRepository(
+        view: buildView(status: TaskStatus.ongoing),
+      )..assigneeStatus = TaskStatus.ongoing;
+      await pumpPage(tester, repository: repository);
+
+      await tester.tap(find.text('编辑任务'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('移除 李二'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('提交'));
+      await tester.pumpAndSettle();
+
+      expect(repository.calls, <String>['load', 'assignees']);
+      expect(find.text('已保存关联人，当前状态：进行中。'), findsOneWidget);
+      expect(find.text(TaskStatus.ongoing.label), findsWidgets);
+      expect(find.text(TaskStatus.pendingReview.label), findsNothing);
       await drainSnackBar(tester);
     });
 
@@ -1317,5 +1357,22 @@ void main() {
         isEmpty,
       );
     });
+  });
+
+  testWidgets('投影不可审核时仍展示详情且不显示无权限提示', (WidgetTester tester) async {
+    final FakeTaskDetailRepository repository = FakeTaskDetailRepository(
+      view: buildView(
+        status: TaskStatus.pendingReview,
+        viewerRole: TaskViewerRole.other,
+      ),
+    );
+    await pumpPage(tester, repository: repository);
+
+    expect(find.text('整理季度任务台账'), findsOneWidget);
+    expect(find.text('待审核'), findsWidgets);
+    expect(find.text('接受'), findsNothing);
+    expect(find.text('驳回'), findsNothing);
+    expect(find.text('没有查看权限'), findsNothing);
+    expect(find.textContaining('无权限'), findsNothing);
   });
 }

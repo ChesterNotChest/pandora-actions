@@ -1,9 +1,9 @@
+import 'package:pandora_actions/field/features/calendar/calendar_continuous_month_view.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pandora_actions/core/ui/task_status.dart';
 import 'package:pandora_actions/field/features/calendar/calendar_metrics.dart';
 import 'package:pandora_actions/field/features/calendar/calendar_models.dart';
-import 'package:pandora_actions/field/features/calendar/calendar_month_view.dart';
 import 'package:pandora_actions/field/features/journal/domain/journal_entry.dart';
 import 'package:pandora_actions/field/features/calendar/calendar_week_view.dart';
 
@@ -52,7 +52,7 @@ void main() {
     );
     await switchWeek(tester);
     expect(find.byType(CalendarWeekView), findsOneWidget);
-    expect(find.byType(CalendarMonthView), findsNothing);
+    expect(find.byType(CalendarContinuousMonthView), findsNothing);
     expect(
       find.byKey(CalendarKeys.weekAllDayBand),
       findsOneWidget,

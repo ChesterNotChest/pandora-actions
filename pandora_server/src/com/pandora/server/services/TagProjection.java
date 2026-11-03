@@ -26,7 +26,7 @@ public class TagProjection {
         var tags = repository.forTargets(TargetType.TASK, List.of(r.id())).getOrDefault(r.id(), List.of());
         return new TaskDetailResponse(r.id(), r.name(), r.detail(), r.status(), r.source(), r.creatorId(),
                 r.startTime(), r.endTime(), r.completedTime(), r.createdTime(), r.assigneeIds(), tags,
-                r.allDay());
+                r.allDay(), r.reviewEligible());
     }
     public List<JournalView> journals(List<JournalView> rows) {
         var tags = repository.forTargets(TargetType.JOURNAL, rows.stream().map(JournalView::id).toList());

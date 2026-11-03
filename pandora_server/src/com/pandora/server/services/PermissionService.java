@@ -31,9 +31,20 @@ public class PermissionService {
 
     public void require(PermissionEvaluator.UserFact actor, PermissionOperation operation,
                         PermissionResource resource, PermissionEvaluator.ResourceFacts facts) {
-        if (!PermissionEvaluator.allows(actor, criterion(actor.role(), operation, resource), facts)) {
+        if (!can(actor, operation, resource, facts)) {
             throw BusinessException.forbidden();
         }
+    }
+
+    public boolean can(PermissionEvaluator.UserFact actor, PermissionOperation operation,
+                       PermissionResource resource, PermissionEvaluator.ResourceFacts facts) {
+        PermissionCriterion criterion = criterion(actor.role(), operation, resource);
+        if (PermissionEvaluator.allows(actor, criterion, facts)) {
+            return true;
+        }
+        java.util.Set<Long> lower = criterion == PermissionCriterion.hie
+                ? users.subordinateIds(actor.id()) : java.util.Set.of();
+        return PermissionEvaluator.allows(actor, criterion, facts, (owner, target) -> lower.contains(target));
     }
 
     /** 内部配置入口，不作为允许用户修改权威矩阵的 HTTP 接口。 */

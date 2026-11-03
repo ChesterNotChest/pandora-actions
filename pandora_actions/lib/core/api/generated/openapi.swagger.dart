@@ -11558,6 +11558,7 @@ class TaskDetailResponse {
     this.endTime,
     this.id,
     this.name,
+    this.reviewEligible,
     this.source,
     this.startTime,
     this.status,
@@ -11588,6 +11589,8 @@ class TaskDetailResponse {
   final int? id;
   @JsonKey(name: 'name')
   final String? name;
+  @JsonKey(name: 'reviewEligible')
+  final bool? reviewEligible;
   @JsonKey(
     name: 'source',
     toJson: taskDetailResponseSourceNullableToJson,
@@ -11643,6 +11646,11 @@ class TaskDetailResponse {
                 const DeepCollectionEquality().equals(other.id, id)) &&
             (identical(other.name, name) ||
                 const DeepCollectionEquality().equals(other.name, name)) &&
+            (identical(other.reviewEligible, reviewEligible) ||
+                const DeepCollectionEquality().equals(
+                  other.reviewEligible,
+                  reviewEligible,
+                )) &&
             (identical(other.source, source) ||
                 const DeepCollectionEquality().equals(other.source, source)) &&
             (identical(other.startTime, startTime) ||
@@ -11670,6 +11678,7 @@ class TaskDetailResponse {
       const DeepCollectionEquality().hash(endTime) ^
       const DeepCollectionEquality().hash(id) ^
       const DeepCollectionEquality().hash(name) ^
+      const DeepCollectionEquality().hash(reviewEligible) ^
       const DeepCollectionEquality().hash(source) ^
       const DeepCollectionEquality().hash(startTime) ^
       const DeepCollectionEquality().hash(status) ^
@@ -11688,6 +11697,7 @@ extension $TaskDetailResponseExtension on TaskDetailResponse {
     DateTime? endTime,
     int? id,
     String? name,
+    bool? reviewEligible,
     enums.TaskDetailResponseSource? source,
     DateTime? startTime,
     enums.TaskDetailResponseStatus? status,
@@ -11703,6 +11713,7 @@ extension $TaskDetailResponseExtension on TaskDetailResponse {
       endTime: endTime ?? this.endTime,
       id: id ?? this.id,
       name: name ?? this.name,
+      reviewEligible: reviewEligible ?? this.reviewEligible,
       source: source ?? this.source,
       startTime: startTime ?? this.startTime,
       status: status ?? this.status,
@@ -11720,6 +11731,7 @@ extension $TaskDetailResponseExtension on TaskDetailResponse {
     Wrapped<DateTime?>? endTime,
     Wrapped<int?>? id,
     Wrapped<String?>? name,
+    Wrapped<bool?>? reviewEligible,
     Wrapped<enums.TaskDetailResponseSource?>? source,
     Wrapped<DateTime?>? startTime,
     Wrapped<enums.TaskDetailResponseStatus?>? status,
@@ -11737,6 +11749,9 @@ extension $TaskDetailResponseExtension on TaskDetailResponse {
       endTime: (endTime != null ? endTime.value : this.endTime),
       id: (id != null ? id.value : this.id),
       name: (name != null ? name.value : this.name),
+      reviewEligible: (reviewEligible != null
+          ? reviewEligible.value
+          : this.reviewEligible),
       source: (source != null ? source.value : this.source),
       startTime: (startTime != null ? startTime.value : this.startTime),
       status: (status != null ? status.value : this.status),

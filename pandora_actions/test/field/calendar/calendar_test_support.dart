@@ -185,3 +185,34 @@ Future<void> disposeCalendarPage(WidgetTester tester) async {
   await tester.pumpWidget(const SizedBox.shrink());
   await tester.pump();
 }
+
+/// 通过连续滚动切换到相邻月份，不依赖已移除的翻页箭头。
+Future<void> scrollCalendarToAdjacentMonth(
+  WidgetTester tester, {
+  required bool forward,
+}) async {
+  String currentMonth() {
+    final Iterable<Text> labels = tester.widgetList<Text>(
+      find.descendant(
+        of: find.byType(PageHeader),
+        matching: find.byWidgetPredicate(
+          (Widget widget) =>
+              widget is Text &&
+              RegExp(r'^\d{4}\.\d{2}$').hasMatch(widget.data ?? ''),
+        ),
+      ),
+    );
+    return labels.single.data!;
+  }
+
+  final String initial = currentMonth();
+  for (int i = 0; i < 20 && currentMonth() == initial; i++) {
+    await tester.timedDrag(
+      find.byKey(const Key('calendar-period-swipe')),
+      Offset(0, forward ? -90 : 90),
+      const Duration(milliseconds: 350),
+    );
+    await tester.pumpAndSettle();
+  }
+  expect(currentMonth(), isNot(initial), reason: '连续滚动应当跨月');
+}

@@ -37,11 +37,15 @@ class LookupPerson {
     required this.name,
     required this.username,
     required this.position,
+    this.canViewBusiness = true,
   });
   final String id;
   final String name;
   final String username;
   final String position;
+
+  /// 日志和人员级任务查询均通过服务端授权，才允许打开员工视图。
+  final bool canViewBusiness;
 }
 
 @immutable

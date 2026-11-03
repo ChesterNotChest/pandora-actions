@@ -564,8 +564,8 @@ class TaskServiceTest {
 
         fixture.service.edit(员工, taskId, editRequest("并发改名", at(1), at(5)));
 
-        assertEquals(1, fixture.repository.lockedReads,
-                "编辑必须走 SELECT ... FOR UPDATE，而不是普通读取");
+        assertEquals(2, fixture.repository.lockedReads,
+                "内容编辑与随后的重审判定都必须走 SELECT ... FOR UPDATE，而不是普通读取");
     }
 
     @Test
@@ -584,16 +584,16 @@ class TaskServiceTest {
     }
 
     @Test
-    @DisplayName("已通过任务的关联人变化不重新提交，仍保持进行中")
-    void assigneeChangePreservesApprovedTaskStatus() {
-        long taskId = fixture.service.create(老总, createRequest("保持审核结果", at(1), at(5))).task().id();
+    @DisplayName("已通过任务的关联人变化也重新判定：回到待审核")
+    void assigneeChangeReopensReview() {
+        long taskId = fixture.service.create(老总, createRequest("关联人变更重审", at(1), at(5))).task().id();
         fixture.service.review(管理员, taskId,
                 com.pandora.server.requests.TaskReviewRequest.ReviewDecision.ACCEPT);
 
         var updated = fixture.service.replaceAssignees(老总, taskId, List.of(员工));
 
-        assertEquals(TaskStatus.IN_PROGRESS, updated.status(),
-                "关联人变化不改变已通过任务的审核结果");
+        assertEquals(TaskStatus.PENDING_REVIEW, updated.status(),
+                "关联人也是编辑，需要审核的创建者要重新审核");
         assertEquals(List.of(员工), updated.assigneeIds());
     }
 
@@ -648,5 +648,113 @@ class TaskServiceTest {
                 () -> fixture.service.edit(老总, taskId, editRequest("内容变化仍需重审", at(1), at(5))));
 
         assertEquals(ErrorCode.STATE_CONFLICT, ex.getCode());
+    }
+
+    // ── 详情审核资格投影 ─────────────────────────────────────────
+
+    @Test
+    @DisplayName("详情投影：待审核任务对当前组织内合格上级为 true")
+    void reviewEligibilityTrueForEligiblePendingReviewer() {
+        long taskId = fixture.service.create(员工, createRequest("投影待审", at(1), at(5))).task().id();
+
+        assertTrue(fixture.service.detail(队长, taskId).reviewEligible());
+    }
+
+    @Test
+    @DisplayName("详情投影：本人不能审核自己的任务")
+    void reviewEligibilityFalseForCreator() {
+        long taskId = fixture.service.create(员工, createRequest("本人待审", at(1), at(5))).task().id();
+
+        assertFalse(fixture.service.detail(员工, taskId).reviewEligible());
+        ApiException ex = assertThrows(ApiException.class,
+                () -> fixture.service.review(员工, taskId,
+                        com.pandora.server.requests.TaskReviewRequest.ReviewDecision.ACCEPT));
+        assertEquals(ErrorCode.FORBIDDEN, ex.getCode());
+    }
+
+    @Test
+    @DisplayName("详情投影：进行中、已驳回、已关闭均为 false")
+    void reviewEligibilityFalseForNonReviewableStates() {
+        long ongoing = fixture.service.create(员工, createRequest("进行中投影", at(1), at(5))).task().id();
+        fixture.service.review(队长, ongoing,
+                com.pandora.server.requests.TaskReviewRequest.ReviewDecision.ACCEPT);
+        assertFalse(fixture.service.detail(队长, ongoing).reviewEligible());
+
+        long rejected = fixture.service.create(员工, createRequest("驳回投影", at(1), at(6))).task().id();
+        fixture.service.review(队长, rejected,
+                com.pandora.server.requests.TaskReviewRequest.ReviewDecision.REJECT);
+        assertFalse(fixture.service.detail(队长, rejected).reviewEligible());
+
+        long closed = fixture.service.create(员工, createRequest("关闭投影", at(1), at(7))).task().id();
+        fixture.service.review(队长, closed,
+                com.pandora.server.requests.TaskReviewRequest.ReviewDecision.ACCEPT);
+        fixture.service.terminate(员工, closed);
+        fixture.service.review(队长, closed,
+                com.pandora.server.requests.TaskReviewRequest.ReviewDecision.ACCEPT);
+        assertEquals(TaskStatus.CLOSED, fixture.service.detail(员工, closed).status());
+        assertFalse(fixture.service.detail(队长, closed).reviewEligible());
+    }
+
+    @Test
+    @DisplayName("详情投影：待关闭任务对合格上级为 true")
+    void reviewEligibilityTrueForEligibleClosureReviewer() {
+        long taskId = fixture.service.create(员工, createRequest("待关闭投影", at(1), at(5))).task().id();
+        fixture.service.review(队长, taskId,
+                com.pandora.server.requests.TaskReviewRequest.ReviewDecision.ACCEPT);
+        fixture.service.terminate(员工, taskId);
+
+        assertEquals(TaskStatus.TO_BE_CLOSED, fixture.service.detail(员工, taskId).status());
+        assertTrue(fixture.service.detail(队长, taskId).reviewEligible());
+    }
+
+    @Test
+    @DisplayName("详情投影：有关联但组织范围拒绝的查看者为 false")
+    void reviewEligibilityFalseForAssociatedButDeniedReviewer() {
+        long taskId = fixture.service.create(员工,
+                createRequest("关联但越权", "详情", at(1), at(5), List.of(队长))).task().id();
+        fixture.actors.denySuperior(队长, 员工);
+
+        assertFalse(fixture.service.detail(队长, taskId).reviewEligible());
+    }
+
+    @Test
+    @DisplayName("详情投影：同级或更高创建者不授予审核")
+    void reviewEligibilityFalseForPeerOrHigherCreator() {
+        long peer = 6L;
+        fixture.actors.employee(peer);
+        fixture.organization.role(peer, Role.EMPLOYEE);
+        long peerTask = fixture.service.create(员工,
+                createRequest("同级创建", "详情", at(1), at(5), List.of(peer))).task().id();
+        assertFalse(fixture.service.detail(peer, peerTask).reviewEligible());
+
+        long higherTask = fixture.service.create(老总,
+                createRequest("更高创建", "详情", at(1), at(6), List.of(员工))).task().id();
+        assertFalse(fixture.service.detail(员工, higherTask).reviewEligible());
+    }
+
+    @Test
+    @DisplayName("详情投影：职位变化后重新计算，不复用旧结果")
+    void reviewEligibilityRecomputesAfterRoleChange() {
+        long taskId = fixture.service.create(员工,
+                createRequest("实时投影", "详情", at(1), at(5), List.of(队长))).task().id();
+        assertTrue(fixture.service.detail(队长, taskId).reviewEligible());
+
+        fixture.actors.role(队长, Role.EMPLOYEE);
+
+        assertFalse(fixture.service.detail(队长, taskId).reviewEligible());
+    }
+
+    @Test
+    @DisplayName("详情投影：为 false 时直接审核仍被服务端拒绝")
+    void reviewEligibilityDoesNotBypassReviewAuthorization() {
+        long taskId = fixture.service.create(员工,
+                createRequest("投影不授权", "详情", at(1), at(5), List.of(队长))).task().id();
+        fixture.actors.denySuperior(队长, 员工);
+        assertFalse(fixture.service.detail(队长, taskId).reviewEligible());
+
+        ApiException ex = assertThrows(ApiException.class,
+                () -> fixture.service.review(队长, taskId,
+                        com.pandora.server.requests.TaskReviewRequest.ReviewDecision.ACCEPT));
+        assertEquals(ErrorCode.FORBIDDEN, ex.getCode());
     }
 }

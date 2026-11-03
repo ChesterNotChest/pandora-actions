@@ -227,3 +227,22 @@ Finder expectMonthTaskBarPresent(
   }
   return bar;
 }
+
+/// 连续月历按周懒加载，先滚动到日期，再与其交互。
+Future<void> revealPersonCalendarDay(
+  WidgetTester tester,
+  DateTime day, {
+  required bool forward,
+}) async {
+  final Finder grid = find.byKey(CalendarKeys.monthGrid);
+  final Finder scrollable = find
+      .descendant(of: grid, matching: find.byType(Scrollable))
+      .first;
+  await tester.scrollUntilVisible(
+    find.byKey(CalendarKeys.dayCell(day)),
+    forward ? 65 : -65,
+    scrollable: scrollable,
+    maxScrolls: 30,
+  );
+  await tester.pumpAndSettle();
+}

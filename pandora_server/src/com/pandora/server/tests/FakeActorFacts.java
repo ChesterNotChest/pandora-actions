@@ -4,9 +4,12 @@ import com.pandora.server.schema.Role;
 import com.pandora.server.services.PermissionEvaluator;
 import com.pandora.server.services.TaskActorFacts;
 
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 /**
  * 职位事实的内存替身，按职位登记，避免测试里到处出现层级数字。
@@ -17,6 +20,7 @@ import java.util.Map;
 final class FakeActorFacts implements TaskActorFacts {
 
     private final Map<Long, Role> roles = new LinkedHashMap<>();
+    private final Map<Long, Set<Long>> deniedSuperiorPairs = new HashMap<>();
     private boolean failOnActualAccountCollectionQuery;
     private boolean unknownUsersAreMissing;
 
@@ -59,6 +63,13 @@ final class FakeActorFacts implements TaskActorFacts {
         return this;
     }
 
+    /** 模拟职位更高但当前组织范围不允许审核某人的服务端判定。 */
+    FakeActorFacts denySuperior(long actorUserId, long otherUserId) {
+        deniedSuperiorPairs.computeIfAbsent(actorUserId, ignored -> new HashSet<>())
+                .add(otherUserId);
+        return this;
+    }
+
     /**
      * 让所有实际账号集合查询失败。
      *
@@ -95,6 +106,9 @@ final class FakeActorFacts implements TaskActorFacts {
 
     @Override
     public boolean isStrictlyHigher(long actorUserId, long otherUserId) {
+        if (deniedSuperiorPairs.getOrDefault(actorUserId, Set.of()).contains(otherUserId)) {
+            return false;
+        }
         return PermissionEvaluator.strictlyHigher(roleOf(actorUserId), roleOf(otherUserId));
     }
 

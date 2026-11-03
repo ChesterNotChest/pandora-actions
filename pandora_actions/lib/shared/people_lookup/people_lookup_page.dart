@@ -282,7 +282,11 @@ class _PeopleLookupPageState extends State<PeopleLookupPage> {
                     ),
                   for (final row in _rows) ...[
                     Material(
-                      color: colors.paper,
+                      color: row.person?.canViewBusiness == false
+                          ? Theme.of(context).brightness == Brightness.dark
+                                ? const Color(0xFF343434)
+                                : const Color(0xFFF0F0F0)
+                          : colors.paper,
                       child: ListTile(
                         key: ValueKey('people-lookup-${row.key}'),
                         contentPadding: const EdgeInsets.symmetric(
@@ -290,28 +294,75 @@ class _PeopleLookupPageState extends State<PeopleLookupPage> {
                         ),
                         leading: row.person == null
                             ? const PaperIcon(PaperGlyph.list)
-                            : UserAvatar(
-                                key: ValueKey(
-                                  'people-avatar-${row.person!.id}',
-                                ),
-                                userId: row.person!.id,
-                                name: row.label,
-                                radius: 18,
-                                repository: widget.avatarRepository,
-                                fallbackTextKey: ValueKey(
-                                  'people-avatar-initial-${row.person!.id}',
+                            : ColorFiltered(
+                                colorFilter: row.person!.canViewBusiness
+                                    ? const ColorFilter.mode(
+                                        Colors.transparent,
+                                        BlendMode.srcOver,
+                                      )
+                                    : const ColorFilter.matrix(<double>[
+                                        .2126,
+                                        .7152,
+                                        .0722,
+                                        0,
+                                        0,
+                                        .2126,
+                                        .7152,
+                                        .0722,
+                                        0,
+                                        0,
+                                        .2126,
+                                        .7152,
+                                        .0722,
+                                        0,
+                                        0,
+                                        0,
+                                        0,
+                                        0,
+                                        1,
+                                        0,
+                                      ]),
+                                child: UserAvatar(
+                                  key: ValueKey(
+                                    'people-avatar-${row.person!.id}',
+                                  ),
+                                  userId: row.person!.id,
+                                  name: row.label,
+                                  radius: 18,
+                                  repository: widget.avatarRepository,
+                                  fallbackTextKey: ValueKey(
+                                    'people-avatar-initial-${row.person!.id}',
+                                  ),
                                 ),
                               ),
-                        title: Text(row.label),
+                        title: Text(
+                          row.label,
+                          style: row.person?.canViewBusiness == false
+                              ? TextStyle(
+                                  color:
+                                      Theme.of(context).brightness ==
+                                          Brightness.dark
+                                      ? const Color(0xFFB0B0B0)
+                                      : const Color(0xFF757575),
+                                )
+                              : null,
+                        ),
                         subtitle: row.subtitle.isEmpty
                             ? null
-                            : Text(row.subtitle),
+                            : Text(
+                                row.subtitle,
+                                style: row.person?.canViewBusiness == false
+                                    ? const TextStyle(color: Color(0xFF808080))
+                                    : null,
+                              ),
                         trailing: row.destination == null
                             ? null
                             : const PaperIcon(PaperGlyph.chevronRight),
                         onTap: row.destination != null
                             ? () => _go(row.destination!)
-                            : row.person != null && widget.onPersonTap != null
+                            : row.person != null &&
+                                  row.person!.canViewBusiness &&
+                                  widget.onPersonTap != null
                             ? () => widget.onPersonTap!(row.person!)
                             : null,
                       ),

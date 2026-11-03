@@ -65,6 +65,9 @@ public class TaskService {
     private final TagRepository tagStore;
     private final AdminAuditRecorder audit;
 
+    /** 编辑后的统一重新判定入口；与标签写入共用同一份状态规则。 */
+    private final TaskReviewReopener reviewReopener;
+
     /** 既有直接构造测试兼容；生产装配使用带审计与标签仓储的构造器。 */
     @Deprecated
     public TaskService(TaskRepository repository,
@@ -97,6 +100,7 @@ public class TaskService {
         this.tags = tags;
         this.tagStore = tagStore;
         this.audit = audit;
+        this.reviewReopener = new TaskReviewReopener(repository, actorFacts, reviewPolicy);
     }
 
     // ── 创建 ─────────────────────────────────────────────────────
@@ -325,20 +329,31 @@ public class TaskService {
     // ── 关联人 ───────────────────────────────────────────────────
 
     /**
-     * 改变关联人只更新关联关系，不触发任务重新提交或改变任务状态。
+     * 改变关联人也算编辑：集合真的变了就重新判定，需要审核则回到待审核。
      *
-     * <p>已关闭任务的关联写入由 {@link TaskUserService#replaceAssignees} 拒绝；
-     * 逻辑删除仍走独立的禁用入口，不经过这里。
+     * <p>原样重放（提交的集合与库内一致）不构成编辑，不改变状态；否则任何一次
+     * 表单提交都会把已通过的任务送回审核。待审核、已驳回与不需要审核的创建者
+     * 由 {@link TaskReviewReopener} 各自保持不变。
+     *
+     * <p>集合是否变化由 {@link TaskUserService#replaceAssignees} 在任务行锁内比较：
+     * 如果在调用前先读「替换前」集合，等锁期间提交的关联变化会被漏判，重审可能不触发。
+     *
+     * <p>已关闭与待关闭任务的关联写入由 {@link TaskUserService#replaceAssignees}
+     * 拒绝；逻辑删除仍走独立的禁用入口，不经过这里。
      */
     @Transactional
     public TaskDetailResponse replaceAssignees(long actorId, long taskId, List<Long> userIds) {
         AuditEvent failure = AuditEvent.failure(actorId, AuditAction.TASK_ASSIGNEES_REPLACE, taskId,
                 AuditDetails.of("assigneeCount", size(userIds)));
         try {
-            taskUserService.replaceAssignees(actorId, taskId, userIds);
+            TaskUserService.AssigneeReplacement replacement =
+                    taskUserService.replaceAssignees(actorId, taskId, userIds);
+            if (replacement.changed()) {
+                reviewReopener.afterEdit(taskId);
+            }
             // 返回本次变更结果，而不是再走一次查看判定：增改权限已在写入前核验。
             // 若整组替换把自己移出关联，查看权限会随关联消失；此时再判查看会把这次
-            // 合法的写入连同响应一起回滚成 403。
+            // 合法的写入连同响应一起回滚成 403。重审可能已改写状态，所以重新读取。
             Task task = requireTask(taskId);
             audit.record(actorId, AuditAction.TASK_ASSIGNEES_REPLACE, taskId,
                     AuditDetails.of("assigneeCount", size(userIds)));
@@ -346,26 +361,6 @@ public class TaskService {
         } catch (RuntimeException ex) {
             audit.failure(failure, ex);
             throw ex;
-        }
-    }
-
-    /**
-     * 已通过任务的关键内容变更后重新执行提交判定。
-     *
-     * <p>只有一个方向：进行中 → 待审核。不需要审核的创建者（管理员与创始人）
-     * 不会再进入审核，已经待审核的也不在这里重复处理 —— 那两类路径各自已有入口。
-     *
-     * <p>判定只看创建者当前职位，不查询是否存在更高的实际账号。
-     */
-    private void rejudgeApprovedTask(long taskId, long creatorId) {
-        if (!reviewPolicy.requiresReview(actorFacts, creatorId)) {
-            return;
-        }
-        int updated = repository.updateStatusIfCurrent(
-                taskId, TaskStatus.IN_PROGRESS, TaskStatus.PENDING_REVIEW, null);
-        if (updated == 0) {
-            // 读取与更新之间状态已变化：整次提交失败，关联写入随之回滚。
-            throw ApiException.stateConflict("任务状态已变化，变更未生效");
         }
     }
 
@@ -495,15 +490,15 @@ public class TaskService {
             task.applyEffectiveEndTime(time.effectiveEnd(endTime, allDay));
             repository.save(task);
 
-            if (contentChanged && task.getStatus() == TaskStatus.IN_PROGRESS) {
-                rejudgeApprovedTask(taskId, task.getCreatorId());
+            if (contentChanged) {
+                reviewReopener.afterEdit(taskId);
             }
 
             // notice 字段为响应形状保留；关键内容变更的重判不再依赖实际上级账号。
             TaskDetailResponse savedDetail = detail(actorId, taskId);
             audit.record(actorId, AuditAction.TASK_UPDATE, taskId,
                     AuditDetails.of("title", task.getName())
-                            .add("status", task.getStatus().name())
+                            .add("status", savedDetail.status().name())
                             .add("dueDate", task.getEndTime().toString()));
             return new TaskSubmissionResponse(savedDetail, null);
         } catch (RuntimeException ex) {
@@ -840,7 +835,25 @@ public class TaskService {
                 task.getCreatedTime(),
                 taskUserService.listAssigneeIds(task.getId()),
                 java.util.List.of(),
-                task.isAllDay()));
+                task.isAllDay(),
+                reviewEligible(task, viewerId)));
+    }
+
+    /**
+     * 审核入口投影：只对待审核/待关闭、非本人且当前组织范围内合格的查看者返回 true。
+     *
+     * <p>它只收窄界面动作，不是审核授权；审核写入仍由 {@link TaskPermission#canReview}
+     * 在写事务中重新判定。本人和不可审核状态短路，避免无意义的组织查询。
+     */
+    private boolean reviewEligible(Task task, long viewerId) {
+        TaskStatus status = task.getStatus();
+        if (status != TaskStatus.PENDING_REVIEW && status != TaskStatus.TO_BE_CLOSED) {
+            return false;
+        }
+        if (task.getCreatorId() == viewerId) {
+            return false;
+        }
+        return permission.canReview(viewerId, task.getCreatorId());
     }
 
     /** 摘要装配：全天任务先按业务日归整时刻，再交给共享工厂。 */

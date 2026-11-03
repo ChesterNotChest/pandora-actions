@@ -218,8 +218,8 @@ class TaskMergeCompositionMysqlTest {
         assertThat(afterClear.path("data").path("total").asLong()).isEqualTo(1);
         assertThat(afterClear.path("data").path("items").get(0).path("id").asLong())
                 .isEqualTo(secondTask);
-        // hie 仍然允许读取，只是候选集合不再包含已失效的关联。
-        getJson("/api/tasks/" + firstTask, teamLead, 200);
+        // 团队长已不在该员工的当前组织范围内，关联也已被清空，不再有读取依据。
+        getJson("/api/tasks/" + firstTask, teamLead, 403);
 
         // ── 关联人不因此获得审核资格，也不获得员工编辑 crt ──────────
         long reviewedTask = createTask(departmentHead, "待审核任务-" + suffix,
@@ -246,6 +246,10 @@ class TaskMergeCompositionMysqlTest {
     @Test
     @DisplayName("高职位创建者的任务仅因有效下级关联可见，详情与通用列表 SQL 同源")
     void associationMakesHigherCreatorTaskVisibleInGeneralList() throws Exception {
+        int deptId = postJson("/api/departments", admin,
+                Map.of("deptName", "高职位关联部-" + suffix, "leaderId", departmentHead), 201)
+                .path("data").path("deptId").asInt();
+        addDepartmentRelation(employee, deptId);
         long related = createTask(admin, "高职位关联任务-" + suffix,
                 employee, "2026-12-05T18:00:00");
         long unrelated = createTask(admin, "高职位无关任务-" + suffix,

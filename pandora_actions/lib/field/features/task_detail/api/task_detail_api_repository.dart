@@ -23,7 +23,8 @@ import '../task_detail_repository.dart';
 ///
 /// 共享 `BackendApi` 返回普通 JSON；这里用生成 DTO 的 `fromJson` 转换。详情
 /// 响应只给用户 id，页面要姓名，因此按用户详情读取一次并缓存。审核按钮资格
-/// 按服务端公开的职位层级做 UI 预判，最终仍由服务端 `review` 权限判定。
+/// 只消费服务端 `reviewEligible` 投影；不扫描组织或人员目录，最终仍由服务端
+/// `review` 权限判定。
 class TaskDetailApiRepository
     implements TaskDetailRepository, TaskAssigneeDirectory {
   TaskDetailApiRepository(this.api, {BusinessTime? time})
@@ -371,6 +372,8 @@ class TaskDetailApiRepository
       );
     }
     final int? currentId = int.tryParse(api.currentUserId ?? '');
+    // 审核资格只读服务端投影，不再缓存职位或扫描组织目录。
+    _userCache.remove(creatorId);
     final List<int> assigneeIds = raw.assigneeIds ?? const <int>[];
     final List<gen.Detail> people = await Future.wait<gen.Detail>(
       <Future<gen.Detail>>[
@@ -379,14 +382,12 @@ class TaskDetailApiRepository
       ],
     );
     final gen.Detail creator = people.first;
+    final bool reviewEligible = raw.reviewEligible ?? false;
     TaskViewerRole role = TaskViewerRole.other;
     if (currentId == creatorId) {
       role = TaskViewerRole.creator;
-    } else if (currentId != null) {
-      final gen.Detail? me = await _userOrNull(currentId);
-      if (me != null && _strictlyHigher(me.position, creator.position)) {
-        role = TaskViewerRole.strictSuperior;
-      }
+    } else if (currentId != null && reviewEligible) {
+      role = TaskViewerRole.strictSuperior;
     }
     final TaskStatus? status = FieldApiMapping.taskStatus(raw.status);
     if (status == null) {
@@ -443,14 +444,6 @@ class TaskDetailApiRepository
     );
     _userCache[id] = detail;
     return detail;
-  }
-
-  Future<gen.Detail?> _userOrNull(int id) async {
-    try {
-      return await _user(id);
-    } on AppFailure {
-      return null;
-    }
   }
 
   Future<List<gen.Summary>> _allUsers() async {
@@ -522,20 +515,6 @@ class TaskDetailApiRepository
     final String? cleanName = FieldApiMapping.cleanText(name);
     if (cleanName != null) return cleanName;
     return FieldApiMapping.cleanText(username) ?? '未提供姓名';
-  }
-
-  int _level(String? position) => switch (FieldApiMapping.cleanText(position)) {
-    '管理员' || '创始人' => 3,
-    '部门老总' => 2,
-    '团队长' => 1,
-    '员工' => 0,
-    _ => -1,
-  };
-
-  bool _strictlyHigher(String? actor, String? creator) {
-    final int a = _level(actor);
-    final int c = _level(creator);
-    return a >= 0 && c >= 0 && a > c;
   }
 
   TaskDetailFailure _writeFailure(

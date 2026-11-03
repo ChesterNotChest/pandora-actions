@@ -20,8 +20,8 @@ abstract interface class TaskDetailRepository {
 
   /// 一般编辑：保存名称、详情、起止时间与关联人，不直接指定状态。
   ///
-  /// 已通过任务的关键内容（不含关联人）变化后是否重新判定由服务端执行；
-  /// 仅关联人变化只更新关系，不触发重判、不改变状态。
+  /// 已通过任务在内容变化后是否重新判定由服务端执行；关联人与标签变化同样是
+  /// 编辑，服务端按同一规则决定是否回到待审核。
   Future<TaskDetailView> editTask(String taskId, TaskDetailDraft draft);
 
   /// 审核接受：待审核 → 进行中。仅严格高于创建者职位的上级有资格。
@@ -37,7 +37,8 @@ abstract interface class TaskDetailRepository {
 
   /// 整组替换关联人，返回更新后的任务详情。
   ///
-  /// 关系写入不触发重新提交判定，任务状态保持原值。
+  /// 关联人也是任务编辑：集合真的变化后，服务端按同一规则重新判定，
+  /// 进行中且创建者需要审核时会回到待审核；原样重放不改变状态。
   Future<TaskDetailView> replaceAssignees(
     String taskId,
     List<TaskPerson> assignees,

@@ -90,6 +90,15 @@ class JournalControllerTest {
     }
 
     @Test
+    @DisplayName("按创建人读取日志必须显式提供起止日期")
+    void pageRequiresStartAndEnd() throws Exception {
+        mockMvc.perform(get("/api/journals")
+                        .header("Authorization", "Bearer token")
+                        .param("creatorId", "7"))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
     @DisplayName("下级日志列表：缺省日期与分页交给读取器，响应带创建人姓名与职位")
     void subordinateListCarriesAuthorFacts() throws Exception {
         when(permissions.currentActor("Bearer token")).thenReturn(actor);

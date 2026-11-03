@@ -126,6 +126,20 @@ class TaskApiTest {
     }
 
     @Test
+    @DisplayName("详情 JSON 包含当前查看者的审核资格投影")
+    void detailSerializesReviewEligibility() throws Exception {
+        TaskDetailResponse eligible = new TaskDetailResponse(
+                SAMPLE.id(), SAMPLE.name(), SAMPLE.detail(), SAMPLE.status(), SAMPLE.source(),
+                SAMPLE.creatorId(), SAMPLE.startTime(), SAMPLE.endTime(), SAMPLE.completedTime(),
+                SAMPLE.createdTime(), SAMPLE.assigneeIds(), List.of(), false, true);
+        when(taskService.detail(anyLong(), anyLong())).thenReturn(eligible);
+
+        mockMvc.perform(get("/api/tasks/1").header(TaskController.AUTHORIZATION_HEADER, AUTHORIZATION))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.reviewEligible").value(true));
+    }
+
+    @Test
     @DisplayName("控制器只做接入：操作者原样交给服务层，自身不判权限")
     void controllerHandsTheActorToTheService() throws Exception {
         when(taskService.create(anyLong(), any(TaskCreateRequest.class)))
