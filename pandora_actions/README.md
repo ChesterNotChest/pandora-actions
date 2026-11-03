@@ -53,6 +53,35 @@ flutter build web -t lib/main_admin.dart \
   --release --base-href=/admins/ --no-web-resources-cdn
 ```
 
+#### Android APK 构建前置：插件注册表
+
+`flutter build apk --no-pub` **不会**生成 `GeneratedPluginRegistrant.java`。在新工作区直接这样构建，APK 将不注册任何插件；头像选图在真机上报
+`PlatformException(channel-error, ... Unable to establish connection on channel dev.flutter.pigeon.image_picker_android.ImagePickerApi.pickImages)`。
+受支持的顺序是先用 Flutter 官方 `pub get` 生成注册表，再用 `--no-pub` 构建：
+
+```bash
+cd pandora_actions
+flutter pub get                                  # 官方生成 GeneratedPluginRegistrant.java
+
+cd ..
+python scripts/ci/check_android_plugin_registrant.py --project pandora_actions
+
+cd pandora_actions
+flutter build apk --release --no-pub -t lib/main_field.dart \
+  --android-project-arg=kotlin.incremental=false
+
+cd ..
+python scripts/ci/check_android_plugin_registrant.py --project pandora_actions \
+  --apk pandora_actions/build/app/outputs/flutter-apk/app-release.apk
+```
+
+Windows 若 `flutter pub get` 报 `Building with plugins requires symlink support`：
+开启系统开发者模式；或临时执行 `flutter config --no-enable-windows-desktop` 后重跑
+`flutter pub get`，构建完成再恢复设置。不要把 `--no-pub` 作为全新工作区的第一条构建命令。
+CI 的 `frontend` job 会执行前两步；APK 发布前必须执行最后一步的 `--apk` 校验。
+也可以直接使用 `python scripts/build-field-apk.py --build-name=... --build-number=...`，
+它按上述顺序执行并在注册表或 APK 不合格时失败。
+
 ### 业务时区与 API 时刻
 
 前端所有业务日期/墙钟使用构建参数 `PANDORA_TIME_ZONE`（默认 `+08:00`，

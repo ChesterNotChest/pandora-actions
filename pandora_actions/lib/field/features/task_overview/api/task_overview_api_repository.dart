@@ -150,10 +150,7 @@ class TaskOverviewApiRepository implements TaskOverviewRepository {
                 Future<TaskPerson> personOf(int userId) async {
                   final name = await nameOf(userId);
                   if (name == null) detailError = '部分人员姓名读取失败';
-                  return TaskPerson(
-                    id: '$userId',
-                    name: name ?? '用户 #$userId（姓名不可用）',
-                  );
+                  return TaskPerson(id: '$userId', name: name ?? '姓名不可用');
                 }
 
                 final people = <TaskPerson>[];

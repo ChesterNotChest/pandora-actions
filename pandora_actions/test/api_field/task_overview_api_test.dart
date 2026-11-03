@@ -167,9 +167,11 @@ void main() {
     expect(result.items.single.id, '7');
     expect(result.items.single.detail!.detail, '真实进度说明');
     expect(result.items.single.detail!.creator.id, '5');
+    expect(result.items.single.detail!.assignees.single.name, '姓名不可用');
     expect(
       result.items.single.detail!.assignees.single.name,
-      contains('姓名不可用'),
+      isNot(contains('6')),
+      reason: '回退文案不得拼入用户 id',
     );
     expect(result.items.single.detailError, isNotNull);
     expect(

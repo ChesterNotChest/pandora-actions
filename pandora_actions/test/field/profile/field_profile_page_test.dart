@@ -248,7 +248,7 @@ void main() {
   });
 
   group('陈列个人信息', () {
-    testWidgets('呈现头像标识与本人字段，用户标识与职位为只读且无职称字段', (tester) async {
+    testWidgets('呈现头像标识与本人字段，职位只读且不展示用户标识或职称', (tester) async {
       final FakeProfileRepository repo = FakeProfileRepository(
         stats: ProfileMonthlyStats.of(
           month: february,
@@ -260,7 +260,8 @@ void main() {
 
       expect(find.text('张'), findsOneWidget); // 姓名首字头像标识
       expect(find.text('张三'), findsWidgets);
-      expect(find.text('u-1001'), findsOneWidget);
+      expect(find.text('u-1001'), findsNothing, reason: '用户 id 不面向用户展示');
+      expect(find.text('用户标识'), findsNothing);
       expect(find.text('110101199001011234'), findsOneWidget);
       expect(find.text('zhangsan@example.com'), findsOneWidget);
       expect(find.text('1990.01.01'), findsOneWidget);
@@ -273,7 +274,6 @@ void main() {
       expect(find.text('只读'), findsNothing);
       expect(find.byType(PaperTextField), findsNothing);
       for (final String hint in <String>[
-        '用户标识由系统维护，本人不能修改',
         '姓名仅管理员可修改',
         '身份证号仅管理员可修改',
         '职位由管理员维护，本人不能修改',
@@ -293,13 +293,10 @@ void main() {
       expect(find.text('晋升通道'), findsNothing);
       expect(find.text('入职时间'), findsNothing);
 
-      // 真实语义树里仍能读到「为何不能改」，即使没有可见彩块。
+      // 用户 id 也不得通过语义树暴露。
       final SemanticsHandle handle = tester.ensureSemantics();
       try {
-        expect(
-          tester.getSemantics(find.text('u-1001')).getSemanticsData().hint,
-          contains('用户标识由系统维护'),
-        );
+        expect(find.bySemanticsLabel(RegExp('u-1001')), findsNothing);
       } finally {
         handle.dispose();
       }
@@ -568,12 +565,12 @@ void main() {
         '+86 138-0000-0000',
       );
       expect(fieldText(tester, ProfileEditSection.mbtiFieldKey), 'INTJ');
-      expect(find.text('u-1001'), findsOneWidget);
+      expect(find.text('u-1001'), findsNothing, reason: '编辑页也不展示用户 id');
+      expect(find.text('用户标识'), findsNothing);
       // 身份字段只读：姓名与身份证号只有文本，没有输入控件。
       expect(find.text('110101199001011234'), findsOneWidget);
       expect(find.text('只读'), findsNothing);
       for (final String hint in <String>[
-        '用户标识由系统维护，本人不能修改',
         '姓名仅管理员可修改',
         '身份证号仅管理员可修改',
         '职位由管理员维护，本人不能修改',

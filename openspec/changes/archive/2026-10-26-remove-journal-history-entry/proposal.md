@@ -24,4 +24,4 @@
 
 ## Impact
 
-影响日志月历、按日编辑页、正文卡、旧入口残留及对应样例。保留历史列表和窗口外阅读能力。截图阶段未运行测试；用户于 2026-10-26 授权测试并新建 PR 后完成验证，结果见 docs/validation/journal-layout-20261026.md。
+影响日志月历、按日编辑页、正文卡、旧入口残留及对应样例。保留历史列表和窗口外阅读能力。截图阶段未运行测试；用户于 2026-10-26 授权测试并新建 PR 后完成验证，结果见 openspec/changes/archive/2026-10-26-add-employee-calendar-and-system-audit/evidence/journal-layout-20261026.md。

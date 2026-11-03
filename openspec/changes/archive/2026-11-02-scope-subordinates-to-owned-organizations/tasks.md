@@ -7,6 +7,6 @@
 ## 2. 实施（已授权，先截图后测试）
 - [x] 2.1 将统一下级判断接入服务端查看、范围生成、审核与关闭审核。
 - [x] 2.2 静态复核日志列表/聚合、任务列表/count/分页、人员日历、评论及标签继承权限（运行回归见 2.3）。
-- [x] 2.3 增加有效组织、跨组织拒绝、负责人变更、多组织及失效关系回归，替换旧规则断言并执行测试（2026-11-02：相关回归与隔离 SQLite 用例通过；MySQL 环境缺口见 docs/validation/department-tree-permissions-20261102.md）。
+- [x] 2.3 增加有效组织、跨组织拒绝、负责人变更、多组织及失效关系回归，替换旧规则断言并执行测试（2026-11-02：相关回归与隔离 SQLite 用例通过；MySQL 环境缺口见 openspec/changes/archive/2026-11-02-scope-subordinates-to-owned-organizations/evidence/department-tree-permissions-20261102.md）。
 - [x] 2.4 完成实现验证及用户截图审阅，按用户授权同步规格、归档并交付新分支与 PR（MySQL 环境缺口已记录）。
 - [x] 2.5 实现人员业务查询权限灰显及无权行点击禁用，提供实际 Flutter 页面截图（原弹窗按最新要求移除）。

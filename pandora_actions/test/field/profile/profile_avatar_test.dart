@@ -6,7 +6,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:pandora_actions/core/auth/auth.dart';
 import 'package:pandora_actions/core/errors/app_failure.dart';
 import 'package:pandora_actions/core/runtime/client_endpoint.dart';
-import 'package:pandora_actions/core/ui/paper_ui.dart';
 import 'package:pandora_actions/field/navigation/field_page_dependencies.dart';
 import 'package:pandora_actions/core/theme/app_theme.dart';
 import 'package:pandora_actions/field/features/profile/profile_edit_section.dart';
@@ -51,53 +50,54 @@ void main() {
     matching: find.byType(Image),
   );
 
-  testWidgets('avatarAndButtonOpenPicker', (tester) async {
+  testWidgets('头像本身是唯一入口并打开选图', (tester) async {
     final repository = FakeProfileRepository();
     final picker = FakeAvatarPicker();
     await pumpProfile(tester, repository: repository, picker: picker);
-    final button = find.byKey(ProfileOverviewSection.avatarButtonKey);
-    expect(tester.getSize(button).height, greaterThanOrEqualTo(48));
-    await tester.tap(button);
-    await tester.pumpAndSettle();
-    expect(picker.calls, 1);
+
+    expect(find.text('修改头像'), findsNothing);
+    expect(find.text('点击头像更换，选择后自动上传'), findsOneWidget);
+    final Size avatarSize = tester.getSize(
+      find.byKey(ProfileOverviewSection.avatarKey),
+    );
+    expect(avatarSize.width, greaterThanOrEqualTo(48));
+    expect(avatarSize.height, greaterThanOrEqualTo(48));
+
     await tester.tap(find.byKey(ProfileOverviewSection.avatarKey));
     await tester.pumpAndSettle();
-    expect(picker.calls, 2);
+
+    expect(picker.calls, 1);
     expect(find.byType(ProfileEditSection), findsNothing);
     expect(repository.uploadAvatarCalls, 0);
   });
 
-  testWidgets('selectionBusyAndCancel', (tester) async {
+  testWidgets('打开相册期间防重，取消后恢复且不上传', (tester) async {
     final repository = FakeProfileRepository();
     final picker = FakeAvatarPicker()..gate = Completer<void>();
     await pumpProfile(tester, repository: repository, picker: picker);
+
     await tester.tap(find.byKey(ProfileOverviewSection.avatarKey));
     // Before a frame too: the guard must be synchronous.
     await tester.tap(find.byKey(ProfileOverviewSection.avatarKey));
     await tester.pump();
     expect(find.text('正在打开相册'), findsOneWidget);
-    final button = tester.widget<PaperButton>(
-      find.byKey(ProfileOverviewSection.avatarButtonKey),
-    );
-    expect(button.onPressed, isNull);
-    await tester.tap(find.byKey(ProfileOverviewSection.avatarButtonKey));
     await tester.tap(find.byKey(ProfileOverviewSection.avatarKey));
     expect(picker.calls, 1);
+
     picker.gate!.complete();
     await tester.pumpAndSettle();
-    expect(find.text('修改头像'), findsOneWidget);
+    expect(find.text('点击头像更换，选择后自动上传'), findsOneWidget);
     expect(repository.uploadAvatarCalls, 0);
     expect(find.byKey(ProfileOverviewSection.avatarErrorKey), findsNothing);
     expect(find.byKey(const Key('profile-avatar-initial')), findsOneWidget);
+
     picker.gate = null;
-    await tester.tap(find.byKey(ProfileOverviewSection.avatarButtonKey));
-    await tester.pumpAndSettle();
     await tester.tap(find.byKey(ProfileOverviewSection.avatarKey));
     await tester.pumpAndSettle();
-    expect(picker.calls, 3);
+    expect(picker.calls, 2);
   });
 
-  testWidgets('pickerFailureAndRetry', (tester) async {
+  testWidgets('选图失败按原因提示并可重试', (tester) async {
     final cases = <Object, String>{
       PlatformException(code: 'photo_access_denied', message: 'secret/path'):
           '无法访问照片，请在系统设置中允许照片访问后重新选择',
@@ -105,6 +105,8 @@ void main() {
           '没有可用的图片选择器，请检查系统相册或文件应用是否已启用后重试',
       MissingPluginException('secret/path'):
           '相册功能未正确加载，请完全关闭应用后重开；仍无法使用时请安装最新完整版本',
+      PlatformException(code: 'channel-error', message: 'secret/path'):
+          '相册组件未加载，请完全关闭应用后重开；仍无法使用时请安装最新完整版本',
       PlatformException(code: 'no_valid_image_uri', message: 'secret/path'):
           '无法读取所选图片，请重新选择；若图片在云端，请先下载到本机后再试',
       PlatformException(code: 'already_active', message: 'secret/path'):
@@ -117,23 +119,24 @@ void main() {
       final repository = FakeProfileRepository();
       final picker = FakeAvatarPicker()..error = entry.key;
       await pumpProfile(tester, repository: repository, picker: picker);
-      await tester.tap(find.byKey(ProfileOverviewSection.avatarButtonKey));
+      await tester.tap(find.byKey(ProfileOverviewSection.avatarKey));
       await tester.pumpAndSettle();
       expect(find.text(entry.value), findsOneWidget);
       expect(find.textContaining('secret/path'), findsNothing);
       expect(find.byKey(const Key('profile-avatar-initial')), findsOneWidget);
       expect(repository.uploadAvatarCalls, 0);
+      expect(find.text('修改头像'), findsNothing);
       picker.error = null;
       await tester.tap(find.byKey(ProfileOverviewSection.avatarRetryKey));
       await tester.pumpAndSettle();
       expect(picker.calls, 2);
       expect(
         tester
-            .widget<PaperButton>(
-              find.byKey(ProfileOverviewSection.avatarButtonKey),
+            .widget<Text>(
+              find.byKey(const ValueKey<String>('profile-avatar-hint')),
             )
-            .onPressed,
-        isNotNull,
+            .data,
+        '点击头像更换，选择后自动上传',
       );
     }
   });
@@ -258,7 +261,8 @@ void main() {
 
     expect(find.byType(ProfileEditSection), findsNothing);
     expect(find.byKey(const Key('profile-avatar-initial')), findsOneWidget);
-    expect(find.text('点击头像更换'), findsOneWidget);
+    expect(find.text('点击头像更换，选择后自动上传'), findsOneWidget);
+    expect(find.text('修改头像'), findsNothing);
     await tester.tap(find.byKey(ProfileOverviewSection.avatarKey));
     await tester.pumpAndSettle();
 
@@ -283,6 +287,7 @@ void main() {
     await tester.pump();
     expect(avatarImage(), findsOneWidget);
     expect(find.byKey(const Key('profile-avatar-initial')), findsNothing);
+    expect(find.text('正在上传头像'), findsOneWidget);
 
     repository.uploadAvatarError = const ProfileFailure(
       ProfileFailureKind.server,
@@ -358,5 +363,6 @@ void main() {
     expect(repository.uploadAvatarCalls, 0);
     expect(find.byKey(ProfileOverviewSection.avatarErrorKey), findsOneWidget);
     expect(find.byKey(const Key('profile-avatar-initial')), findsOneWidget);
+    expect(find.byKey(ProfileOverviewSection.avatarRetryKey), findsOneWidget);
   });
 }
