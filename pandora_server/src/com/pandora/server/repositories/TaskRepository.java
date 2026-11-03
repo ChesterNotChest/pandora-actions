@@ -109,6 +109,33 @@ public interface TaskRepository extends Repository<Task, Long> {
             + " AND tu2.disabled = false)))";
 
     /**
+     * `mineOnly` 为 true 时只保留「我创建」或「我有效关联」的任务。
+     *
+     * <p>它是任务列表默认口径：本人创建但未关联本人、以及他人创建但有效关联本人的
+     * 任务都在集合内；下级创建且我既未创建也未关联的任务不进入集合。与
+     * {@link #ASSOCIATED_ONLY_FILTER} 的差别正是前者还包含「我创建但未关联我」。
+     * 该条件在既有可见范围之上再收窄，不扩大任何人能看到的集合。子查询按当前
+     * 操作者单独取关联，不复用可见范围的「自己或下级」集合。
+     */
+    String MINE_ONLY_FILTER = " AND (:mineOnly = false"
+            + " OR t.creatorId = :actorId"
+            + " OR t.id IN "
+            + "(SELECT tu3.taskId FROM TaskUser tu3 WHERE tu3.userId = :actorId"
+            + " AND tu3.disabled = false))";
+
+    /**
+     * 事件类型（{@code PERSONAL} / {@code COMPANY}）按<b>查看者</b>派生收窄。
+     *
+     * <p>来源不是存储列，因此条件只能是「创建者是不是我」：
+     * {@code PERSONAL} 只看我创建的任务，{@code COMPANY} 只看他人创建给我的任务。
+     * 取值与 {@code TaskSummaryResponse.source} 同一判定，避免列表筛选与展示不一致。
+     * 传空表示不限事件类型；未知取值由控制器绑定失败返回校验错误，不进入 SQL。
+     */
+    String EVENT_TYPE_FILTER = " AND (:eventType IS NULL"
+            + " OR (:eventType = 'PERSONAL' AND t.creatorId = :actorId)"
+            + " OR (:eventType = 'COMPANY' AND t.creatorId <> :actorId))";
+
+    /**
      * 目标人员过滤：只保留该用户存在有效 {@code task_user} 关联的任务。
      *
      * <p>它是额外 AND 条件，必须与查看者原有范围、状态、关键词与日期一起落到同一条
@@ -325,12 +352,12 @@ public interface TaskRepository extends Repository<Task, Long> {
             + " AND (:unrestricted = true OR t.creatorId IN :creatorIds OR t.id IN "
             + "(SELECT tu.taskId FROM TaskUser tu WHERE tu.userId IN :associatedUserIds "
             + "AND tu.disabled = false)) "
-            + ASSOCIATED_ONLY_FILTER + ORDER_BY,
+            + ASSOCIATED_ONLY_FILTER + MINE_ONLY_FILTER + EVENT_TYPE_FILTER + ORDER_BY,
             countQuery = "SELECT COUNT(t) " + FILTER + KEYWORD_ALL_DAY_RANGE_FILTER
                     + " AND (:unrestricted = true OR t.creatorId IN :creatorIds OR t.id IN "
                     + "(SELECT tu.taskId FROM TaskUser tu WHERE tu.userId IN :associatedUserIds "
                     + "AND tu.disabled = false)) "
-                    + ASSOCIATED_ONLY_FILTER)
+                    + ASSOCIATED_ONLY_FILTER + MINE_ONLY_FILTER + EVENT_TYPE_FILTER)
     Page<TaskListRow> findSummaryRowsFiltered(
             @Param("statuses") Collection<TaskStatus> statuses,
             @Param("firstStatus") TaskStatus firstStatus,
@@ -343,6 +370,8 @@ public interface TaskRepository extends Repository<Task, Long> {
             @Param("creatorIds") Collection<Long> creatorIds,
             @Param("associatedUserIds") Collection<Long> associatedUserIds,
             @Param("associatedOnly") boolean associatedOnly,
+            @Param("mineOnly") boolean mineOnly,
+            @Param("eventType") String eventType,
             @Param("actorId") Long actorId,
             Pageable pageable);
 
@@ -358,12 +387,12 @@ public interface TaskRepository extends Repository<Task, Long> {
             + " AND (:unrestricted = true OR t.creatorId IN :creatorIds OR t.id IN "
             + "(SELECT tu.taskId FROM TaskUser tu WHERE tu.userId IN :associatedUserIds "
             + "AND tu.disabled = false)) "
-            + TARGET_USER_FILTER + ORDER_BY,
+            + TARGET_USER_FILTER + MINE_ONLY_FILTER + EVENT_TYPE_FILTER + ORDER_BY,
             countQuery = "SELECT COUNT(t) " + FILTER + KEYWORD_ALL_DAY_RANGE_FILTER
                     + " AND (:unrestricted = true OR t.creatorId IN :creatorIds OR t.id IN "
                     + "(SELECT tu.taskId FROM TaskUser tu WHERE tu.userId IN :associatedUserIds "
                     + "AND tu.disabled = false)) "
-                    + TARGET_USER_FILTER)
+                    + TARGET_USER_FILTER + MINE_ONLY_FILTER + EVENT_TYPE_FILTER)
     Page<TaskListRow> findSummaryRowsForTargetFiltered(
             @Param("statuses") Collection<TaskStatus> statuses,
             @Param("firstStatus") TaskStatus firstStatus,
@@ -376,6 +405,9 @@ public interface TaskRepository extends Repository<Task, Long> {
             @Param("creatorIds") Collection<Long> creatorIds,
             @Param("associatedUserIds") Collection<Long> associatedUserIds,
             @Param("targetUserId") Long targetUserId,
+            @Param("mineOnly") boolean mineOnly,
+            @Param("eventType") String eventType,
+            @Param("actorId") Long actorId,
             Pageable pageable);
 
     String EXPANDED_KEYWORD_FILTER = " AND (:keyword IS NULL"
@@ -402,12 +434,12 @@ public interface TaskRepository extends Repository<Task, Long> {
             + " AND (:unrestricted = true OR t.creatorId IN :creatorIds OR t.id IN "
             + "(SELECT tu.taskId FROM TaskUser tu WHERE tu.userId IN :associatedUserIds "
             + "AND tu.disabled = false)) "
-            + ASSOCIATED_ONLY_FILTER + ORDER_BY,
+            + ASSOCIATED_ONLY_FILTER + MINE_ONLY_FILTER + EVENT_TYPE_FILTER + ORDER_BY,
             countQuery = "SELECT COUNT(t) " + FILTER + EXPANDED_KEYWORD_FILTER + ALL_DAY_RANGE_FILTER
                     + " AND (:unrestricted = true OR t.creatorId IN :creatorIds OR t.id IN "
                     + "(SELECT tu.taskId FROM TaskUser tu WHERE tu.userId IN :associatedUserIds "
                     + "AND tu.disabled = false)) "
-                    + ASSOCIATED_ONLY_FILTER)
+                    + ASSOCIATED_ONLY_FILTER + MINE_ONLY_FILTER + EVENT_TYPE_FILTER)
     Page<TaskListRow> findSummaryRowsWithPeopleFiltered(
             @Param("statuses") Collection<TaskStatus> statuses,
             @Param("firstStatus") TaskStatus firstStatus,
@@ -421,6 +453,8 @@ public interface TaskRepository extends Repository<Task, Long> {
             @Param("creatorIds") Collection<Long> creatorIds,
             @Param("associatedUserIds") Collection<Long> associatedUserIds,
             @Param("associatedOnly") boolean associatedOnly,
+            @Param("mineOnly") boolean mineOnly,
+            @Param("eventType") String eventType,
             @Param("actorId") Long actorId,
             Pageable pageable);
 
@@ -431,12 +465,12 @@ public interface TaskRepository extends Repository<Task, Long> {
             + " AND (:unrestricted = true OR t.creatorId IN :creatorIds OR t.id IN "
             + "(SELECT tu.taskId FROM TaskUser tu WHERE tu.userId IN :associatedUserIds "
             + "AND tu.disabled = false)) "
-            + TARGET_USER_FILTER + ORDER_BY,
+            + TARGET_USER_FILTER + MINE_ONLY_FILTER + EVENT_TYPE_FILTER + ORDER_BY,
             countQuery = "SELECT COUNT(t) " + FILTER + EXPANDED_KEYWORD_FILTER + ALL_DAY_RANGE_FILTER
                     + " AND (:unrestricted = true OR t.creatorId IN :creatorIds OR t.id IN "
                     + "(SELECT tu.taskId FROM TaskUser tu WHERE tu.userId IN :associatedUserIds "
                     + "AND tu.disabled = false)) "
-                    + TARGET_USER_FILTER)
+                    + TARGET_USER_FILTER + MINE_ONLY_FILTER + EVENT_TYPE_FILTER)
     Page<TaskListRow> findSummaryRowsWithPeopleForTargetFiltered(
             @Param("statuses") Collection<TaskStatus> statuses,
             @Param("firstStatus") TaskStatus firstStatus,
@@ -450,6 +484,9 @@ public interface TaskRepository extends Repository<Task, Long> {
             @Param("creatorIds") Collection<Long> creatorIds,
             @Param("associatedUserIds") Collection<Long> associatedUserIds,
             @Param("targetUserId") Long targetUserId,
+            @Param("mineOnly") boolean mineOnly,
+            @Param("eventType") String eventType,
+            @Param("actorId") Long actorId,
             Pageable pageable);
 
     /**

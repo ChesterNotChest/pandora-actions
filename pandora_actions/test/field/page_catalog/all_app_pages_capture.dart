@@ -6,6 +6,7 @@ import 'package:pandora_actions/core/ui/paper_ui.dart';
 import 'package:pandora_actions/field/navigation/field_tabs.dart';
 import 'package:pandora_actions/field/features/calendar/calendar_metrics.dart';
 import 'package:pandora_actions/field/features/profile/profile_section.dart';
+import 'package:pandora_actions/field/features/annotations/annotation_repository.dart';
 import 'package:pandora_actions/field/features/task_overview/task_overview_page.dart';
 import 'package:pandora_actions/field/features/task_overview/task_overview_repository.dart';
 import 'package:pandora_actions/field/features/journal/ui/journal_history_page.dart';
@@ -58,7 +59,8 @@ class CatalogOverview implements TaskOverviewRepository {
     int page, {
     Set<TaskStatus>? statuses,
     String? keyword,
-    bool associatedOnly = false,
+    OverviewScope scope = OverviewScope.mine,
+    OverviewEventType eventType = OverviewEventType.all,
     OverviewPeriod period = OverviewPeriod.all,
   }) async => OverviewPage(
     items: [
@@ -69,6 +71,26 @@ class CatalogOverview implements TaskOverviewRepository {
             name: '季度交付任务 ${s.index + 1}',
             status: s,
             deadline: DateTime(2026, 10, 30),
+            tags: const [
+              TagLabel(1, '自营产品', '#73A985'),
+              TagLabel(2, '协作', '#739BC1'),
+            ],
+            detail: TaskDetailView(
+              id: '${s.index + 1}',
+              name: '季度交付任务 ${s.index + 1}',
+              status: s,
+              detail:
+                  '已完成打样与排期确认，等待供应商回传大货交期；'
+                  '本周同步包装物料与质检节点。',
+              startAt: DateTime(2026, 10, 1),
+              deadline: DateTime(2026, 10, 30),
+              creator: const TaskPerson(id: '2', name: '产品负责人'),
+              assignees: const [
+                TaskPerson(id: '3', name: '林晓'),
+                TaskPerson(id: '4', name: '陈默'),
+              ],
+              viewerRole: TaskViewerRole.other,
+            ),
           ),
     ],
     total: 5,
@@ -324,6 +346,8 @@ void main() {
         TaskOverviewPage(
           repository: CatalogOverview(),
           initialStatuses: {TaskStatus.pendingReview, TaskStatus.toBeClosed},
+          initialScope: OverviewScope.visible,
+          allowScopeChange: true,
         ),
       );
       for (final s in TaskStatus.values) {

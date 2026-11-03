@@ -1917,6 +1917,8 @@ abstract class Openapi extends ChopperService {
   ///@param rangeEnd
   ///@param associatedOnly
   ///@param associatedUserId
+  ///@param mineOnly
+  ///@param eventType
   ///@param page
   ///@param size
   Future<chopper.Response<ApiResponsePageResultTaskSummaryResponse>>
@@ -1928,6 +1930,8 @@ abstract class Openapi extends ChopperService {
     String? rangeEnd,
     bool? associatedOnly,
     int? associatedUserId,
+    bool? mineOnly,
+    enums.ApiTasksGetEventType? eventType,
     int? page,
     int? size,
   }) {
@@ -1944,6 +1948,8 @@ abstract class Openapi extends ChopperService {
       rangeEnd: rangeEnd,
       associatedOnly: associatedOnly,
       associatedUserId: associatedUserId,
+      mineOnly: mineOnly,
+      eventType: eventType?.value?.toString(),
       page: page,
       size: size,
     );
@@ -1957,6 +1963,8 @@ abstract class Openapi extends ChopperService {
   ///@param rangeEnd
   ///@param associatedOnly
   ///@param associatedUserId
+  ///@param mineOnly
+  ///@param eventType
   ///@param page
   ///@param size
   @GET(path: '/api/tasks')
@@ -1969,6 +1977,8 @@ abstract class Openapi extends ChopperService {
     @Query('rangeEnd') String? rangeEnd,
     @Query('associatedOnly') bool? associatedOnly,
     @Query('associatedUserId') int? associatedUserId,
+    @Query('mineOnly') bool? mineOnly,
+    @Query('eventType') String? eventType,
     @Query('page') int? page,
     @Query('size') int? size,
     @chopper.Tag()
@@ -14119,6 +14129,84 @@ apiTargetsTargetTypeTargetIdTagsTagIdPutTargetTypeNullableListFromJson(
           e.toString(),
         ),
       )
+      .toList();
+}
+
+String? apiTasksGetEventTypeNullableToJson(
+  enums.ApiTasksGetEventType? apiTasksGetEventType,
+) {
+  return apiTasksGetEventType?.value;
+}
+
+String? apiTasksGetEventTypeToJson(
+  enums.ApiTasksGetEventType apiTasksGetEventType,
+) {
+  return apiTasksGetEventType.value;
+}
+
+enums.ApiTasksGetEventType apiTasksGetEventTypeFromJson(
+  Object? apiTasksGetEventType, [
+  enums.ApiTasksGetEventType? defaultValue,
+]) {
+  return enums.ApiTasksGetEventType.values.firstWhereOrNull(
+        (e) => e.value == apiTasksGetEventType,
+      ) ??
+      defaultValue ??
+      enums.ApiTasksGetEventType.swaggerGeneratedUnknown;
+}
+
+enums.ApiTasksGetEventType? apiTasksGetEventTypeNullableFromJson(
+  Object? apiTasksGetEventType, [
+  enums.ApiTasksGetEventType? defaultValue,
+]) {
+  if (apiTasksGetEventType == null) {
+    return null;
+  }
+  return enums.ApiTasksGetEventType.values.firstWhereOrNull(
+        (e) => e.value == apiTasksGetEventType,
+      ) ??
+      defaultValue;
+}
+
+String apiTasksGetEventTypeExplodedListToJson(
+  List<enums.ApiTasksGetEventType>? apiTasksGetEventType,
+) {
+  return apiTasksGetEventType?.map((e) => e.value!).join(',') ?? '';
+}
+
+List<String> apiTasksGetEventTypeListToJson(
+  List<enums.ApiTasksGetEventType>? apiTasksGetEventType,
+) {
+  if (apiTasksGetEventType == null) {
+    return [];
+  }
+
+  return apiTasksGetEventType.map((e) => e.value!).toList();
+}
+
+List<enums.ApiTasksGetEventType> apiTasksGetEventTypeListFromJson(
+  List? apiTasksGetEventType, [
+  List<enums.ApiTasksGetEventType>? defaultValue,
+]) {
+  if (apiTasksGetEventType == null) {
+    return defaultValue ?? [];
+  }
+
+  return apiTasksGetEventType
+      .map((e) => apiTasksGetEventTypeFromJson(e.toString()))
+      .toList();
+}
+
+List<enums.ApiTasksGetEventType>? apiTasksGetEventTypeNullableListFromJson(
+  List? apiTasksGetEventType, [
+  List<enums.ApiTasksGetEventType>? defaultValue,
+]) {
+  if (apiTasksGetEventType == null) {
+    return defaultValue;
+  }
+
+  return apiTasksGetEventType
+      .map((e) => apiTasksGetEventTypeFromJson(e.toString()))
       .toList();
 }
 
