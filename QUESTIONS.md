@@ -236,7 +236,7 @@ App SVG-2 截图审核相关问题的处理结果在哪里？
 
 采用 200 个 UTF-16 代码单元，数据库列为 `VARCHAR(200)`；DTO compact constructor 先 `strip()`，再由 Bean Validation 校验，Service 再防御性校验。200 与任务名称同量级，足以承载单行事项；若需要更长文本，应另立迁移与契约变更，不能只放宽前端。
 
-引用：`openspec/changes/add-private-daily-items/specs/backend--daily-item/spec.md`「每日事项表保持最小形状」「创建与时间输入」；`openspec/changes/add-private-daily-items/design.md` D1、D5。
+引用：`openspec/changes/archive/2026-11-04-add-private-daily-items/specs/backend--daily-item/spec.md`「每日事项表保持最小形状」「创建与时间输入」；`openspec/changes/archive/2026-11-04-add-private-daily-items/design.md` D1、D5。
 
 ## Q-feat-personal-plans-matter-backend-2
 
@@ -244,7 +244,7 @@ App SVG-2 截图审核相关问题的处理结果在哪里？
 
 采用完整 list：两个范围参数必填，左闭右开，按 `start_time`、`id` 升序，不分页；无匹配返回成功空数组。日历一次只读一个有限区间，分页会要求前端循环拼接，并让边界与拖放后重读更难保持一致。标准没有要求所有集合读取都必须分页；本资源规格把时间范围内的完整集合声明为非分页形状。若以后需要超大区间，应另立上限或分页规格，不在本接口偷加 `page`/`size`。
 
-引用：`openspec/changes/add-private-daily-items/specs/backend--daily-item/spec.md`「时间范围读取」；`openspec/changes/add-private-daily-items/design.md` D4。
+引用：`openspec/changes/archive/2026-11-04-add-private-daily-items/specs/backend--daily-item/spec.md`「时间范围读取」；`openspec/changes/archive/2026-11-04-add-private-daily-items/design.md` D4。
 
 ## Q-feat-personal-plans-matter-backend-3
 
@@ -252,7 +252,7 @@ App SVG-2 截图审核相关问题的处理结果在哪里？
 
 采用 403 `FORBIDDEN`；不存在返回 404 `NOT_FOUND`；两者都不返回他人内容。主管、管理员、创始人同样不绕过。这样遵循项目「存在但无权与不存在相区分」的统一判据，代价是请求方能确认该 id 存在。若产品要求完全隐藏存在性，需修改公共错误判据并同步规格，不能在单个资源内改成 404。
 
-引用：`openspec/changes/add-private-daily-items/specs/backend--daily-item/spec.md`「每日事项仅由本人读写」；`openspec/changes/add-private-daily-items/design.md` D2。
+引用：`openspec/changes/archive/2026-11-04-add-private-daily-items/specs/backend--daily-item/spec.md`「每日事项仅由本人读写」；`openspec/changes/archive/2026-11-04-add-private-daily-items/design.md` D2。
 
 ## Q-feat-personal-plans-matter-backend-4
 
@@ -260,4 +260,4 @@ App SVG-2 截图审核相关问题的处理结果在哪里？
 
 本次委派保留 `start_time`、`start_time_from`、`start_time_to` 的 snake_case，并用 DTO 的 `@JsonProperty` 与显式查询参数名固定；本资源不与任务接口的 camelCase 混用，前端已按此同步。若未来统一改成 camelCase，应另立契约变更，同时修改 DTO、测试和 OpenAPI 快照，避免半套命名。
 
-引用：`openspec/changes/add-private-daily-items/specs/backend--daily-item/spec.md`「创建与时间输入」「时间范围读取」；`openspec/changes/add-private-daily-items/design.md` D2、D5。
+引用：`openspec/changes/archive/2026-11-04-add-private-daily-items/specs/backend--daily-item/spec.md`「创建与时间输入」「时间范围读取」；`openspec/changes/archive/2026-11-04-add-private-daily-items/design.md` D2、D5。

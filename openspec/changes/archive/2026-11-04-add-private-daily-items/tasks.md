@@ -28,3 +28,11 @@
 ## Workflow follow-up
 
 - 归档、同步主规格、`anvil-test-plan` sidecar、推送与 PR 由父代理统一处理。
+
+## Validation evidence
+
+- 纯 API、服务、结构与既有错误/时刻回归：Windows JDK 17 执行 `./mvnw -B -Dtest=DailyItemApiTest,DailyItemServiceTest,DailyItemSchemaContractTest,DailyItemOpenApiContractTest,GlobalExceptionHandlerTest,TimeZoneProtocolTest,UserRequestJsonContractTest test`，50 项通过，0 失败、0 错误、0 跳过。
+- 补强后的真实数据库验证：WSL Ubuntu、Java 21、MySQL 8.0.46，使用隔离的 `pandora_test_daily_items_20261104` 与迁移测试库；运行 `./mvnw -B -Dmaven.repo.local=/mnt/c/Users/chest/.m2/repository -Dtest=DailyItemMysqlTest,DailyItemMigrationMysqlTest surefire:test`，8 项通过，0 失败、0 错误、0 跳过。执行的是 Windows JDK 17 已编译的本次类文件，未跳过任何数据库断言。
+- 本机 Windows Java 到 WSL 的早期数据库连接失败属于环境失败，不能当作测试通过；上述 WSL 内直连重跑已覆盖全部 8 项数据库测试。
+- 契约由实际服务端导出，客户端由仓库生成器生成。首次 `--refresh` 在 Flutter 插件软链接阶段遇到本机 Developer Mode 限制；完成生成后重新运行 `python scripts/ci/check_contract.py`，实际契约导出、客户端生成、静态分析和生成物漂移检查均通过。
+- 映射复选框仅表达独立映射复核结论；运行结果以本节及命令日志为准。
