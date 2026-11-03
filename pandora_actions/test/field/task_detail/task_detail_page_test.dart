@@ -1242,9 +1242,7 @@ void main() {
       expect(find.text('放弃未提交的修改？'), findsNothing);
     });
 
-    testWidgets('系统返回有未保存修改时同样需要确认，不能直接丢草稿', (
-      WidgetTester tester,
-    ) async {
+    testWidgets('系统返回有未保存修改时同样需要确认，不能直接丢草稿', (WidgetTester tester) async {
       final FakeTaskDetailRepository repository = FakeTaskDetailRepository(
         view: buildView(status: TaskStatus.rejected),
       );

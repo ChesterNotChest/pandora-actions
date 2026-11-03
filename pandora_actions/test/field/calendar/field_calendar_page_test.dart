@@ -1173,9 +1173,7 @@ void main() {
       await disposeCalendarPage(tester);
     });
 
-    testWidgets('系统返回同样逐级回退：日→周→月，不落到退出应用', (
-      WidgetTester tester,
-    ) async {
+    testWidgets('系统返回同样逐级回退：日→周→月，不落到退出应用', (WidgetTester tester) async {
       final DateTime day = dayIn(monthStart, 10);
       await pumpCalendarPage(
         tester,
