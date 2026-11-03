@@ -64,9 +64,8 @@ Mapping only. Each concrete test/check locator has its own nested checkbox: `[X]
 
 - Test/check:
   - [X] pandora_actions/test/field/calendar/field_calendar_page_test.dart::视图正式入口人员查找打开PeopleLookupPage，人员行进入目标视图并保留查找层级；退出/换账号关闭且不显示旧数据
-  - [X] pandora_actions/test/field/journal/journal_calendar_page_test.dart::日志页眉只保留创建日志，不提供人员查找或下级日志入口
-- Assertion scope: 唯一正式入口（视图页眉）确认打开共享 `PeopleLookupPage`、使用注入的只读 repository 和当前 SessionController；logout 后页面关闭、旧行不可见、repository 被 invalidate。日志页眉不再提供该入口，只做否定断言。
-- Coverage note: 视图用例只实际覆盖 logout，未单独构造 A→B 换账号；测试名中的“换账号”不能当作已执行分支。当前 view 入口传 controller，`FieldApp` 按会话重建；token 正常刷新不强制关闭。
+- Assertion scope: 视图页眉入口打开共享 `PeopleLookupPage`，使用注入的只读 repository 和当前 SessionController；查找页打开期间 logout 后页面关闭、旧行不可见、repository 被 invalidate。
+- Coverage note: 该用例只实际覆盖 logout，未单独构造 A→B 换账号；测试名中的“换账号”不能当作已执行分支。日志页眉不再提供人员查找入口属于 `frontend--field-journal` 的否定映射，不在这里充当 logout 或会话清理证据。
 
 ### Requirement: 人员列表复用认证头像与文字回退
 

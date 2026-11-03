@@ -54,16 +54,8 @@ Spec: [spec.md](spec.md)
 
 - Test/check:
   - [X] pandora_actions/test/field/journal/journal_calendar_page_test.dart::日志页眉只保留创建日志，不提供人员查找或下级日志入口
-- Assertion scope: 日志月历页眉只有创建日志动作，没有人员查找按钮，也没有“查看下级日志”入口；人员视图入口只出现在视图页眉。
-- Coverage note: 同一要求由 `frontend--field-calendar` 的「视图页眉提供人员查找入口」覆盖视图侧入口与人员视图打开路径，日志页只承担否定断言。
-
-#### 正文动作约束补充映射（spec 未单列 Scenario）
-
-- Test/check:
-  - [X] pandora_actions/test/field/navigation/field_shell_integration_test.dart::日志页眉不含个人十大任务入口
-  - [X] pandora_actions/test/field/navigation/field_page_router_test.dart::「个人十大任务」入口只在视图页眉，日志页眉不再提供
-- Assertion scope: 日志月历页眉不提供个人十大任务入口，也不显示「切换到个人十大任务」；该入口只在视图页眉。
-- Coverage note: 该约束来自「日志页眉日期与动作」Requirement 正文而非独立 Scenario；本次只核对映射，未重跑这组导航测试。
+- Assertion scope: 日志月历页眉动作集合恰好为「创建日志」，且没有「人员查找」与「查看下级日志」入口。
+- Coverage note: 视图侧人员查找入口与人员视图路径由 `frontend--field-calendar` 的「视图页眉提供人员查找入口」映射覆盖。
 
 ### Requirement: 上级查看下级日志列表
 
