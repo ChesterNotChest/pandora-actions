@@ -1242,6 +1242,60 @@ void main() {
       expect(find.text('放弃未提交的修改？'), findsNothing);
     });
 
+    testWidgets('系统返回有未保存修改时同样需要确认，不能直接丢草稿', (WidgetTester tester) async {
+      final FakeTaskDetailRepository repository = FakeTaskDetailRepository(
+        view: buildView(status: TaskStatus.rejected),
+      );
+      bool left = false;
+      await pumpPage(
+        tester,
+        repository: repository,
+        onBack: () => left = true,
+        source: TaskDetailSource.calendar,
+      );
+
+      await tester.tap(find.text('修改并重新提交'));
+      await tester.pumpAndSettle();
+      await tester.enterText(fieldWithLabel('任务名称'), '改了一半');
+      // 草稿标记变化要经过一次重建才会写进 `PopScope.canPop`。
+      await tester.pump();
+
+      // 真实 Android 系统返回走 handlePopRoute，而不是页眉按钮。
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+
+      expect(find.text('放弃未提交的修改？'), findsOneWidget);
+      expect(left, isFalse);
+
+      await tester.tap(find.text('继续编辑'));
+      await tester.pumpAndSettle();
+      expect(find.text('提交'), findsOneWidget);
+      expect(left, isFalse);
+
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('放弃并返回'));
+      await tester.pumpAndSettle();
+      expect(left, isTrue);
+    });
+
+    testWidgets('系统返回没有未保存修改时不弹确认', (WidgetTester tester) async {
+      final FakeTaskDetailRepository repository = FakeTaskDetailRepository(
+        view: buildView(),
+      );
+      await pumpPage(
+        tester,
+        repository: repository,
+        source: TaskDetailSource.home,
+      );
+
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+
+      expect(find.text('放弃未提交的修改？'), findsNothing);
+      expect(find.text('整理季度任务台账'), findsOneWidget);
+    });
+
     testWidgets('页眉不提供刷新入口', (WidgetTester tester) async {
       final FakeTaskDetailRepository repository = FakeTaskDetailRepository(
         view: buildView(),

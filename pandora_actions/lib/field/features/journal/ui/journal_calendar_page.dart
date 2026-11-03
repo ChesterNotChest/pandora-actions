@@ -8,10 +8,7 @@ import 'package:pandora_actions/core/time/business_time.dart';
 import 'package:pandora_actions/core/ui/paper_ui.dart';
 import 'package:pandora_actions/field/navigation/field_page_dependencies.dart';
 import 'package:pandora_actions/field/navigation/field_page_visibility.dart';
-import 'package:pandora_actions/shared/people_lookup/people_lookup_page.dart';
-import 'package:pandora_actions/shared/people_lookup/people_lookup_repository.dart';
 
-import '../../person_calendar/person_calendar_launcher.dart';
 import '../domain/journal_day.dart';
 import '../domain/journal_draft_store.dart';
 import '../domain/journal_entry.dart';
@@ -329,7 +326,6 @@ class _JournalCalendarPageState extends State<JournalCalendarPage>
   @override
   Widget build(BuildContext context) {
     final colors = AppTheme.colors(context);
-    final dependencies = FieldPageDependencies.of(context);
     final today = _today;
     final leading = _month.weekday - 1;
     final count = DateTime.utc(_month.year, _month.month + 1, 0).day;
@@ -348,28 +344,6 @@ class _JournalCalendarPageState extends State<JournalCalendarPage>
             tooltip: '创建日志',
             enabled: !_openingEditor && _repository is JournalDateRepository,
             onPressed: _createToday,
-          ),
-          HeaderAction(
-            glyph: PaperGlyph.person,
-            semanticLabel: '人员查找',
-            tooltip: '人员查找',
-            onPressed: () => unawaited(
-              openPeopleLookup(
-                context,
-                repository:
-                    dependencies.dataSources?.peopleLookupRepository ??
-                    const UnavailablePeopleLookupRepository(),
-                sessionController: dependencies.sessionController,
-                onPersonTap: (LookupPerson person) => unawaited(
-                  openPersonCalendarOverlay(
-                    context,
-                    personId: person.id,
-                    person: person,
-                    dependencies: dependencies,
-                  ),
-                ),
-              ),
-            ),
           ),
         ],
       ),

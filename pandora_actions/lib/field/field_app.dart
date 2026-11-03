@@ -247,32 +247,42 @@ class _FieldAppState extends State<FieldApp> {
           path: FieldRoutes.taskOverview,
           builder: (context, state) {
             final OverviewScope initialScope = _initialTaskScope(state.uri);
-            return TaskOverviewPage(
-              repository:
-                  _dataSources?.taskOverviewRepository ??
-                  const UnavailableTaskOverviewRepository(),
-              initialStatuses: _initialTaskStatuses(state.uri),
-              initialScope: initialScope,
-              // 只有审核入口（带 scope=visible）是独立审核上下文，可以在
-              // 「全部可见」与「我的任务」之间切换；普通入口固定我的任务。
-              allowScopeChange: initialScope == OverviewScope.visible,
+            return _withRootBackDestination(
+              context,
+              FieldRoutes.calendar,
+              TaskOverviewPage(
+                repository:
+                    _dataSources?.taskOverviewRepository ??
+                    const UnavailableTaskOverviewRepository(),
+                initialStatuses: _initialTaskStatuses(state.uri),
+                initialScope: initialScope,
+                // 只有审核入口（带 scope=visible）是独立审核上下文，可以在
+                // 「全部可见」与「我的任务」之间切换；普通入口固定我的任务。
+                allowScopeChange: initialScope == OverviewScope.visible,
+              ),
             );
           },
         ),
         GoRoute(
           path: FieldRoutes.taskCreate,
           builder: (BuildContext context, GoRouterState state) =>
-              FieldTaskCreatePage(
-                repository:
-                    _dependencies.taskDetailRepository ??
-                    const UnavailableTaskDetailRepository(),
-                assigneeDirectory:
-                    _dependencies.assigneeDirectory ??
-                    const UnavailableTaskAssigneeDirectory(),
-                businessTime: _runtime?.businessTime,
-                onBack: () => context.pop(),
-                onCreated: (view) => context.pushReplacement(
-                  FieldRoutes.taskDetailPath(view.id),
+              _withRootBackDestination(
+                context,
+                FieldRoutes.calendar,
+                FieldTaskCreatePage(
+                  repository:
+                      _dependencies.taskDetailRepository ??
+                      const UnavailableTaskDetailRepository(),
+                  assigneeDirectory:
+                      _dependencies.assigneeDirectory ??
+                      const UnavailableTaskAssigneeDirectory(),
+                  businessTime: _runtime?.businessTime,
+                  onBack: () => context.canPop()
+                      ? context.pop()
+                      : context.go(FieldRoutes.calendar),
+                  onCreated: (view) => context.pushReplacement(
+                    FieldRoutes.taskDetailPath(view.id),
+                  ),
                 ),
               ),
         ),
@@ -284,24 +294,35 @@ class _FieldAppState extends State<FieldApp> {
         ),
         GoRoute(
           path: FieldRoutes.journalHistoryDetail,
-          builder: (BuildContext context, GoRouterState state) => _page(
-            FieldRoutes.journalDetailPath(state.pathParameters['id'] ?? ''),
-          ),
+          builder: (BuildContext context, GoRouterState state) =>
+              _withRootBackDestination(
+                context,
+                FieldRoutes.journal,
+                _page(
+                  FieldRoutes.journalDetailPath(
+                    state.pathParameters['id'] ?? '',
+                  ),
+                ),
+              ),
         ),
         // 目标员工视图是根 Navigator 上的覆盖层，不是第六个底部入口；深链
         // 没有人员查找摘要，页眉由页面显示中性「员工视图」。
         GoRoute(
           path: FieldRoutes.personCalendar,
           builder: (BuildContext context, GoRouterState state) =>
-              FieldPersonCalendarPage(
-                personId: state.pathParameters['personId'] ?? '',
-                onBack: () {
-                  if (context.canPop()) {
-                    context.pop();
-                  } else {
-                    context.go(FieldRoutes.calendar);
-                  }
-                },
+              _withRootBackDestination(
+                context,
+                FieldRoutes.calendar,
+                FieldPersonCalendarPage(
+                  personId: state.pathParameters['personId'] ?? '',
+                  onBack: () {
+                    if (context.canPop()) {
+                      context.pop();
+                    } else {
+                      context.go(FieldRoutes.calendar);
+                    }
+                  },
+                ),
               ),
         ),
 
@@ -471,6 +492,20 @@ class _FieldAppState extends State<FieldApp> {
   static OverviewScope _initialTaskScope(Uri uri) =>
       OverviewScope.tryParse(uri.queryParameters['scope']) ??
       OverviewScope.mine;
+
+  /// 深链没有来源栈时，系统返回与页眉返回落到同一个业务页面；
+  /// 从已有页面进入时仍交给 Navigator 弹回原位。
+  Widget _withRootBackDestination(
+    BuildContext context,
+    String destination,
+    Widget child,
+  ) => PopScope<Object?>(
+    canPop: !(ModalRoute.of(context)?.isFirst ?? true),
+    onPopInvokedWithResult: (didPop, _) {
+      if (!didPop) context.go(destination);
+    },
+    child: child,
+  );
 
   /// 把一个栏的页面包进该栏的可见性作用域。
   Widget _branchPage(FieldBranch branch, Widget page) =>

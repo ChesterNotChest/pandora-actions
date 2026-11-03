@@ -42,8 +42,9 @@ Spec: [spec.md](spec.md)
 - Test/check:
   - [X] pandora_actions/test/field/navigation/field_shell_integration_test.dart::日志页眉不含个人十大任务入口
   - [X] pandora_actions/test/field/navigation/field_page_router_test.dart::「个人十大任务」入口只在视图页眉，日志页眉不再提供
-- Assertion scope: 日志页眉没有「个人十大任务」入口，也没有旧的「切换到个人十大任务」；视图页眉仍有该入口。
-- Coverage note: 这两个导航用例未单独断言「查看下级日志」快捷动作；该页眉动作约束的其余覆盖见 `frontend--field-journal` 台账。
+  - [X] pandora_actions/test/field/journal/journal_calendar_page_test.dart::日志页眉只保留创建日志，不提供人员查找或下级日志入口
+- Assertion scope: 日志页眉没有「个人十大任务」入口，也没有旧的「切换到个人十大任务」；视图页眉仍保留「个人十大任务」入口。第三个日志页用例额外否定「人员查找」与「查看下级日志」，但不把它扩展为视图侧人员入口的证据。
+- Coverage note: 本场景不证明视图页眉的「人员查找」入口；该入口及人员视图打开/返回路径由 `frontend--field-calendar` 的「视图页眉提供人员查找入口」映射覆盖。日志页用例直接核对动作集合为「创建日志」。
 
 #### Scenario: 从十大任务面回到视图
 

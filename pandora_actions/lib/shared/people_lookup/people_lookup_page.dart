@@ -181,7 +181,8 @@ class _PeopleLookupPageState extends State<PeopleLookupPage> {
   void _back() {
     FocusScope.of(context).unfocus();
     if (_frames.length == 1) {
-      Navigator.of(context).pop();
+      // 根帧才是真正离开查找页；用 maybePop 避免无栈可弹时断言失败。
+      Navigator.of(context).maybePop();
       return;
     }
     _debounce?.cancel();
