@@ -33,7 +33,7 @@ import '../navigation/support/field_auth_harness.dart';
 /// * 首页没有读取 `PENDING_REVIEW` 的轻量总数；
 /// * `TaskOverviewPage` 固定 `_selected = all`，路由查询参数被忽略。
 void main() {
-  testWidgets('授权总数>0：轻量探针启用铃铛，进入总表只预选待审核', (WidgetTester tester) async {
+  testWidgets('授权总数>0：轻量探针启用铃铛，进入总表预选审核队列', (WidgetTester tester) async {
     final _ReviewBackend backend = _ReviewBackend(pendingTotal: 3);
     final _ReviewApp app = _ReviewApp(backend);
     addTearDown(app.dispose);
@@ -86,9 +86,18 @@ void main() {
       'status',
       'page',
       'size',
-      'associatedOnly',
-    }, reason: '首次列表只带待审核，不附带日期、本人、下属或创建人限制');
-    expect(list.url.queryParameters['associatedOnly'], 'false');
+      'mineOnly',
+    }, reason: '首次列表只带待审核与全部可见范围，不附带日期、关键词或事件类型限制');
+    expect(
+      list.url.queryParameters['mineOnly'],
+      'false',
+      reason: '审核入口以全部可见打开，不按默认我的任务收窄',
+    );
+    expect(
+      list.url.queryParameters.containsKey('associatedOnly'),
+      isFalse,
+      reason: '任务列表不再使用 associatedOnly，改由 mineOnly 表达范围',
+    );
     expect(_statusSelected(tester, TaskStatus.pendingReview), isTrue);
     for (final TaskStatus other in TaskStatus.values.where(
       (TaskStatus status) =>
@@ -99,6 +108,11 @@ void main() {
     // 复用既有列表页，不新增审核队列或一键审核控件。
     expect(find.text('一键同意'), findsNothing);
     expect(find.text('审核队列'), findsNothing);
+    expect(
+      find.byKey(const ValueKey('scope-dropdown')),
+      findsOneWidget,
+      reason: '审核上下文保留范围切换，默认全部可见',
+    );
   });
 
   testWidgets('普通打开任务总表仍默认全选，不携带 status 查询', (WidgetTester tester) async {
@@ -125,6 +139,58 @@ void main() {
     final http.Request list = backend.listRequests.last;
     expect(list.url.queryParameters.containsKey('status'), isFalse);
     expect(list.url.queryParameters['page'], '0');
+    expect(
+      list.url.queryParameters['mineOnly'],
+      'true',
+      reason: '日历入口默认我的任务，只显示我创建或我关联的任务',
+    );
+    expect(
+      list.url.queryParameters.containsKey('eventType'),
+      isFalse,
+      reason: '默认全部事件类型，不追加事件类型参数',
+    );
+    expect(
+      find.byKey(const ValueKey('scope-dropdown')),
+      findsNothing,
+      reason: '普通任务列表固定我的任务，不提供扩大到全部可见的入口',
+    );
+    expect(find.textContaining('全部可见'), findsNothing);
+  });
+
+  testWidgets('pendingPreset_knownAndUnknown_keepsKnownOnly', (
+    WidgetTester tester,
+  ) async {
+    final _ReviewBackend backend = _ReviewBackend(pendingTotal: 0);
+    final _ReviewApp app = _ReviewApp(backend);
+    addTearDown(app.dispose);
+
+    await app.pumpSignedIn(tester);
+    final GoRouter router = GoRouter.of(
+      tester.element(find.byType(FieldHomePage, skipOffstage: false)),
+    );
+    router.go(
+      '${FieldRoutes.taskOverview}?status=NOT_A_STATUS&status=PENDING_REVIEW',
+    );
+    await _pumpUntil(
+      tester,
+      () => backend.listCalls >= 1,
+      reason: '已知状态与未知状态混合时仍应发起读取',
+    );
+    await pumpFrames(tester, frames: 4);
+
+    expect(_statusSelected(tester, TaskStatus.pendingReview), isTrue);
+    for (final TaskStatus other in TaskStatus.values.where(
+      (TaskStatus status) => status != TaskStatus.pendingReview,
+    )) {
+      expect(_statusSelected(tester, other), isFalse, reason: other.name);
+    }
+    final http.Request list = backend.listRequests.last;
+    expect(list.url.queryParametersAll['status'], <String>['PENDING_REVIEW']);
+    expect(
+      list.url.queryParameters['mineOnly'],
+      'true',
+      reason: '未知状态不改变默认范围，也不扩大或缩小授权集合',
+    );
   });
 
   testWidgets('pendingPreset_unknownStatusFallsBackToAll', (

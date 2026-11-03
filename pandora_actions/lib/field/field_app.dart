@@ -245,12 +245,19 @@ class _FieldAppState extends State<FieldApp> {
         // ---- 根 Navigator 上的 overlay：压在外壳之上，pop 即回来源页 ----
         GoRoute(
           path: FieldRoutes.taskOverview,
-          builder: (context, state) => TaskOverviewPage(
-            repository:
-                _dataSources?.taskOverviewRepository ??
-                const UnavailableTaskOverviewRepository(),
-            initialStatuses: _initialTaskStatuses(state.uri),
-          ),
+          builder: (context, state) {
+            final OverviewScope initialScope = _initialTaskScope(state.uri);
+            return TaskOverviewPage(
+              repository:
+                  _dataSources?.taskOverviewRepository ??
+                  const UnavailableTaskOverviewRepository(),
+              initialStatuses: _initialTaskStatuses(state.uri),
+              initialScope: initialScope,
+              // 只有审核入口（带 scope=visible）是独立审核上下文，可以在
+              // 「全部可见」与「我的任务」之间切换；普通入口固定我的任务。
+              allowScopeChange: initialScope == OverviewScope.visible,
+            );
+          },
         ),
         GoRoute(
           path: FieldRoutes.taskCreate,
@@ -456,6 +463,14 @@ class _FieldAppState extends State<FieldApp> {
     }
     return parsed.isEmpty ? TaskStatus.values.toSet() : parsed;
   }
+
+  /// 任务总表的初始范围查询。
+  ///
+  /// 缺省是「我的任务」；首页待审核入口以 `scope=visible` 打开，使审核人看到
+  /// 下级创建的任务。未知取值按缺省处理，不发送无法识别的范围。
+  static OverviewScope _initialTaskScope(Uri uri) =>
+      OverviewScope.tryParse(uri.queryParameters['scope']) ??
+      OverviewScope.mine;
 
   /// 把一个栏的页面包进该栏的可见性作用域。
   Widget _branchPage(FieldBranch branch, Widget page) =>
