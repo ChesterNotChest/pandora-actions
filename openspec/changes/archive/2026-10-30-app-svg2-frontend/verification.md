@@ -1,14 +1,14 @@
 # 本地验证 · 2026-10-29
 
 - 开工前 git fetch --all --prune 成功；origin/dev = 6b7562c。app-svg 仅多出设计资料提交 1381e5a，创建 feat-app-fronted 后 merge origin/dev 返回 Already up to date。
-- 保护原有未跟踪 docs/app-pages-20261029/proposals，不纳入本次提交范围。
+- 保护原有未跟踪 openspec/changes/archive/2026-10-30-app-svg2-frontend/evidence/app-pages-20261029/proposals，不纳入本次提交范围。
 - flutter analyze --no-pub：无问题。
 - flutter test test/field test/core/auth test/core/ui test/core/theme：1,734 项通过，包含 App 新色板、320x568/390x844、1.3 倍字号、四区比例、审核入口与重试不重叠验证。
 - 日历背景最终修正后 flutter test test/field/calendar：265 项通过；前一轮含 SVG-2 专项共270项通过。
 - openspec validate app-svg2-frontend --strict --no-interactive：通过。
 - 页面导出入口：45 张浅色页面真实 Flutter 控件截图全部完成，无框架异常；导出包含固定数据，不连接线上账号。45 张均按四张总览检查：首页错层与配色、登录、月周日历、日志、个人任务、AI、资料、任务状态/编辑/审核、人员与标签编辑。
 - 最终日历保持页面级渐变，翻页容器透明衔接，避免页眉下渐变重启的接缝。
-- 截图图册 docs/feat-app-fronted/index.html，独立原图位于 screenshots/；原始 svg-2 与旧截图未覆盖。
+- 截图图册 openspec/changes/archive/2026-10-30-app-svg2-frontend/evidence/feat-app-fronted/index.html，独立原图位于 screenshots/；原始 svg-2 与旧截图未覆盖。
 - 本机一度出现 PowerShell/Flutter 原生崩溃及 Flutter 测试缓存读取失败；清理生成的测试缓存后成功重跑，最终导出通过，不以崩溃尝试计为通过。
 
 ## 截图对比说明
@@ -35,4 +35,4 @@
 
 ## 设计资料tar化与历史重写
 
-2026-10-30 用户要求将原1381e5a内容打包为tar并强推。原提交全部206个新增文件已逐项校验Git blob后归档到 docs/archives/app-svg-1381e5a.tar；历史中以归档提交替换展开的设计资料提交，保留后续已审核App实现与当前截图导出源码。解包说明见 docs/app-pages-20261029/README.md。用户原有proposals未打包、未修改。
+2026-10-30 用户要求将原1381e5a内容打包为tar并强推。原提交全部206个新增文件已逐项校验Git blob后归档到 openspec/changes/archive/2026-10-30-app-svg2-frontend/evidence/archives/app-svg-1381e5a.tar；历史中以归档提交替换展开的设计资料提交，保留后续已审核App实现与当前截图导出源码。解包说明见 openspec/changes/archive/2026-10-30-app-svg2-frontend/evidence/app-pages-20261029/README.md。用户原有proposals未打包、未修改。

@@ -14,4 +14,4 @@
 
 ## Risks / Trade-offs
 
-实现和相关回归已完成，用户已审阅截图并授权提交与 PR。前端全量 2854 项通过，随后仅置灰样式调整的相关 14 项通过；后端相关 348 项中 291 项执行通过、57 项跳过，最终组织范围 SQLite 用例 7 项通过。后端全量的四组 MySQL 集成测试因数据库连接失败未完成，SQLite 不替代 MySQL 方言与并发验证。验证范围、命令与限制见 `docs/validation/department-tree-permissions-20261102.md`。
+实现和相关回归已完成，用户已审阅截图并授权提交与 PR。前端全量 2854 项通过，随后仅置灰样式调整的相关 14 项通过；后端相关 348 项中 291 项执行通过、57 项跳过，最终组织范围 SQLite 用例 7 项通过。后端全量的四组 MySQL 集成测试因数据库连接失败未完成，SQLite 不替代 MySQL 方言与并发验证。验证范围、命令与限制见 `openspec/changes/archive/2026-11-02-scope-subordinates-to-owned-organizations/evidence/department-tree-permissions-20261102.md`。

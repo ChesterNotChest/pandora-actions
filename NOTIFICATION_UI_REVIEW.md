@@ -8,7 +8,7 @@
 
 本轮先补充 OpenSpec，再实现；**没有执行 Maven/Flutter 测试，也没有用测试脚本截图**。编译、构建、静态分析、规格校验与截图审阅不等于业务测试通过。数据库迁移、真实投递、组织撤权、并发处理和事务回滚仍待后续授权验证。未提交、推送或归档。
 
-后续阶段：用户已于 2026-11-03 授权测试。上述“未测试”为截图交付时的历史状态；最新执行结果、修复及验证边界见 [通知测试报告](docs/validation/notification-tests-20261103.md)。截图仍为样例 HTTP 数据，不据此认定后端验证通过。
+后续阶段：用户已于 2026-11-03 授权测试。上述“未测试”为截图交付时的历史状态；最新执行结果、修复及验证边界见 [通知测试报告](openspec/changes/add-task-notification-center/evidence/notification-tests-20261103.md)。截图仍为样例 HTTP 数据，不据此认定后端验证通过。
 
 ## 已实现事件与交互
 
@@ -52,7 +52,7 @@
 
 | 浅色 | 深色 |
 | --- | --- |
-| ![首页右上铃铛（浅色）](docs/review/notification-center/light/01-home.png) | ![首页右上铃铛（深色）](docs/review/notification-center/dark/01-home.png) |
+| ![首页右上铃铛（浅色）](openspec/changes/add-task-notification-center/evidence/review/notification-center/light/01-home.png) | ![首页右上铃铛（深色）](openspec/changes/add-task-notification-center/evidence/review/notification-center/dark/01-home.png) |
 
 ### 首版请求与结果列表
 
@@ -60,7 +60,7 @@
 
 | 浅色 | 深色 |
 | --- | --- |
-| ![首版请求与结果列表（浅色）](docs/review/notification-center/light/02-original-list.png) | ![首版请求与结果列表（深色）](docs/review/notification-center/dark/02-original-list.png) |
+| ![首版请求与结果列表（浅色）](openspec/changes/add-task-notification-center/evidence/review/notification-center/light/02-original-list.png) | ![首版请求与结果列表（深色）](openspec/changes/add-task-notification-center/evidence/review/notification-center/dark/02-original-list.png) |
 
 ### 新增查看型事件列表
 
@@ -68,7 +68,7 @@
 
 | 浅色 | 深色 |
 | --- | --- |
-| ![新增查看型事件列表（浅色）](docs/review/notification-center/light/17-extended-list.png) | ![新增查看型事件列表（深色）](docs/review/notification-center/dark/17-extended-list.png) |
+| ![新增查看型事件列表（浅色）](openspec/changes/add-task-notification-center/evidence/review/notification-center/light/17-extended-list.png) | ![新增查看型事件列表（深色）](openspec/changes/add-task-notification-center/evidence/review/notification-center/dark/17-extended-list.png) |
 
 <a id="screens-2"></a>
 
@@ -80,7 +80,7 @@
 
 | 浅色 | 深色 |
 | --- | --- |
-| ![任务发起审核请求（浅色）](docs/review/notification-center/light/03-review-request.png) | ![任务发起审核请求（深色）](docs/review/notification-center/dark/03-review-request.png) |
+| ![任务发起审核请求（浅色）](openspec/changes/add-task-notification-center/evidence/review/notification-center/light/03-review-request.png) | ![任务发起审核请求（深色）](openspec/changes/add-task-notification-center/evidence/review/notification-center/dark/03-review-request.png) |
 
 ### 任务发起关闭请求
 
@@ -88,7 +88,7 @@
 
 | 浅色 | 深色 |
 | --- | --- |
-| ![任务发起关闭请求（浅色）](docs/review/notification-center/light/04-close-request.png) | ![任务发起关闭请求（深色）](docs/review/notification-center/dark/04-close-request.png) |
+| ![任务发起关闭请求（浅色）](openspec/changes/add-task-notification-center/evidence/review/notification-center/light/04-close-request.png) | ![任务发起关闭请求（深色）](openspec/changes/add-task-notification-center/evidence/review/notification-center/dark/04-close-request.png) |
 
 ### 任务审核通过
 
@@ -96,7 +96,7 @@
 
 | 浅色 | 深色 |
 | --- | --- |
-| ![任务审核通过（浅色）](docs/review/notification-center/light/05-review-approved.png) | ![任务审核通过（深色）](docs/review/notification-center/dark/05-review-approved.png) |
+| ![任务审核通过（浅色）](openspec/changes/add-task-notification-center/evidence/review/notification-center/light/05-review-approved.png) | ![任务审核通过（深色）](openspec/changes/add-task-notification-center/evidence/review/notification-center/dark/05-review-approved.png) |
 
 ### 任务审核被驳回
 
@@ -104,7 +104,7 @@
 
 | 浅色 | 深色 |
 | --- | --- |
-| ![任务审核被驳回（浅色）](docs/review/notification-center/light/06-review-rejected.png) | ![任务审核被驳回（深色）](docs/review/notification-center/dark/06-review-rejected.png) |
+| ![任务审核被驳回（浅色）](openspec/changes/add-task-notification-center/evidence/review/notification-center/light/06-review-rejected.png) | ![任务审核被驳回（深色）](openspec/changes/add-task-notification-center/evidence/review/notification-center/dark/06-review-rejected.png) |
 
 ### 任务成功关闭
 
@@ -112,7 +112,7 @@
 
 | 浅色 | 深色 |
 | --- | --- |
-| ![任务成功关闭（浅色）](docs/review/notification-center/light/07-task-closed.png) | ![任务成功关闭（深色）](docs/review/notification-center/dark/07-task-closed.png) |
+| ![任务成功关闭（浅色）](openspec/changes/add-task-notification-center/evidence/review/notification-center/light/07-task-closed.png) | ![任务成功关闭（深色）](openspec/changes/add-task-notification-center/evidence/review/notification-center/dark/07-task-closed.png) |
 
 ### 关闭申请被驳回
 
@@ -120,7 +120,7 @@
 
 | 浅色 | 深色 |
 | --- | --- |
-| ![关闭申请被驳回（浅色）](docs/review/notification-center/light/08-close-rejected.png) | ![关闭申请被驳回（深色）](docs/review/notification-center/dark/08-close-rejected.png) |
+| ![关闭申请被驳回（浅色）](openspec/changes/add-task-notification-center/evidence/review/notification-center/light/08-close-rejected.png) | ![关闭申请被驳回（深色）](openspec/changes/add-task-notification-center/evidence/review/notification-center/dark/08-close-rejected.png) |
 
 <a id="screens-3"></a>
 
@@ -132,7 +132,7 @@
 
 | 浅色 | 深色 |
 | --- | --- |
-| ![任务有新评论（浅色）](docs/review/notification-center/light/09-task-comment.png) | ![任务有新评论（深色）](docs/review/notification-center/dark/09-task-comment.png) |
+| ![任务有新评论（浅色）](openspec/changes/add-task-notification-center/evidence/review/notification-center/light/09-task-comment.png) | ![任务有新评论（深色）](openspec/changes/add-task-notification-center/evidence/review/notification-center/dark/09-task-comment.png) |
 
 ### 日志有新评论
 
@@ -140,7 +140,7 @@
 
 | 浅色 | 深色 |
 | --- | --- |
-| ![日志有新评论（浅色）](docs/review/notification-center/light/10-journal-comment.png) | ![日志有新评论（深色）](docs/review/notification-center/dark/10-journal-comment.png) |
+| ![日志有新评论（浅色）](openspec/changes/add-task-notification-center/evidence/review/notification-center/light/10-journal-comment.png) | ![日志有新评论（深色）](openspec/changes/add-task-notification-center/evidence/review/notification-center/dark/10-journal-comment.png) |
 
 ### 你被加入了任务
 
@@ -148,7 +148,7 @@
 
 | 浅色 | 深色 |
 | --- | --- |
-| ![你被加入了任务（浅色）](docs/review/notification-center/light/11-task-assigned.png) | ![你被加入了任务（深色）](docs/review/notification-center/dark/11-task-assigned.png) |
+| ![你被加入了任务（浅色）](openspec/changes/add-task-notification-center/evidence/review/notification-center/light/11-task-assigned.png) | ![你被加入了任务（深色）](openspec/changes/add-task-notification-center/evidence/review/notification-center/dark/11-task-assigned.png) |
 
 ### 任务内容已更新
 
@@ -156,7 +156,7 @@
 
 | 浅色 | 深色 |
 | --- | --- |
-| ![任务内容已更新（浅色）](docs/review/notification-center/light/12-content-updated.png) | ![任务内容已更新（深色）](docs/review/notification-center/dark/12-content-updated.png) |
+| ![任务内容已更新（浅色）](openspec/changes/add-task-notification-center/evidence/review/notification-center/light/12-content-updated.png) | ![任务内容已更新（深色）](openspec/changes/add-task-notification-center/evidence/review/notification-center/dark/12-content-updated.png) |
 
 <a id="screens-4"></a>
 
@@ -168,7 +168,7 @@
 
 | 浅色 | 深色 |
 | --- | --- |
-| ![任务审核详情顶部（浅色）](docs/review/notification-center/light/18-task-review.png) | ![任务审核详情顶部（深色）](docs/review/notification-center/dark/18-task-review.png) |
+| ![任务审核详情顶部（浅色）](openspec/changes/add-task-notification-center/evidence/review/notification-center/light/18-task-review.png) | ![任务审核详情顶部（深色）](openspec/changes/add-task-notification-center/evidence/review/notification-center/dark/18-task-review.png) |
 
 ### 审核任务的操作区
 
@@ -176,7 +176,7 @@
 
 | 浅色 | 深色 |
 | --- | --- |
-| ![审核任务的操作区（浅色）](docs/review/notification-center/light/19-review-actions.png) | ![审核任务的操作区（深色）](docs/review/notification-center/dark/19-review-actions.png) |
+| ![审核任务的操作区（浅色）](openspec/changes/add-task-notification-center/evidence/review/notification-center/light/19-review-actions.png) | ![审核任务的操作区（深色）](openspec/changes/add-task-notification-center/evidence/review/notification-center/dark/19-review-actions.png) |
 
 ### 关闭申请的操作区
 
@@ -184,7 +184,7 @@
 
 | 浅色 | 深色 |
 | --- | --- |
-| ![关闭申请的操作区（浅色）](docs/review/notification-center/light/20-close-actions.png) | ![关闭申请的操作区（深色）](docs/review/notification-center/dark/20-close-actions.png) |
+| ![关闭申请的操作区（浅色）](openspec/changes/add-task-notification-center/evidence/review/notification-center/light/20-close-actions.png) | ![关闭申请的操作区（深色）](openspec/changes/add-task-notification-center/evidence/review/notification-center/dark/20-close-actions.png) |
 
 ### 任务评论定位
 
@@ -192,7 +192,7 @@
 
 | 浅色 | 深色 |
 | --- | --- |
-| ![任务评论定位（浅色）](docs/review/notification-center/light/21-task-comment-target.png) | ![任务评论定位（深色）](docs/review/notification-center/dark/21-task-comment-target.png) |
+| ![任务评论定位（浅色）](openspec/changes/add-task-notification-center/evidence/review/notification-center/light/21-task-comment-target.png) | ![任务评论定位（深色）](openspec/changes/add-task-notification-center/evidence/review/notification-center/dark/21-task-comment-target.png) |
 
 ### 日志评论定位与只读正文
 
@@ -200,7 +200,7 @@
 
 | 浅色 | 深色 |
 | --- | --- |
-| ![日志评论定位与只读正文（浅色）](docs/review/notification-center/light/22-journal-comment-target.png) | ![日志评论定位与只读正文（深色）](docs/review/notification-center/dark/22-journal-comment-target.png) |
+| ![日志评论定位与只读正文（浅色）](openspec/changes/add-task-notification-center/evidence/review/notification-center/light/22-journal-comment-target.png) | ![日志评论定位与只读正文（深色）](openspec/changes/add-task-notification-center/evidence/review/notification-center/dark/22-journal-comment-target.png) |
 
 ### 新增关联后的任务查看页
 
@@ -208,7 +208,7 @@
 
 | 浅色 | 深色 |
 | --- | --- |
-| ![新增关联后的任务查看页（浅色）](docs/review/notification-center/light/23-assigned-task-target.png) | ![新增关联后的任务查看页（深色）](docs/review/notification-center/dark/23-assigned-task-target.png) |
+| ![新增关联后的任务查看页（浅色）](openspec/changes/add-task-notification-center/evidence/review/notification-center/light/23-assigned-task-target.png) | ![新增关联后的任务查看页（深色）](openspec/changes/add-task-notification-center/evidence/review/notification-center/dark/23-assigned-task-target.png) |
 
 ### 关键内容变更后的任务查看页
 
@@ -216,7 +216,7 @@
 
 | 浅色 | 深色 |
 | --- | --- |
-| ![关键内容变更后的任务查看页（浅色）](docs/review/notification-center/light/24-updated-task-target.png) | ![关键内容变更后的任务查看页（深色）](docs/review/notification-center/dark/24-updated-task-target.png) |
+| ![关键内容变更后的任务查看页（浅色）](openspec/changes/add-task-notification-center/evidence/review/notification-center/light/24-updated-task-target.png) | ![关键内容变更后的任务查看页（深色）](openspec/changes/add-task-notification-center/evidence/review/notification-center/dark/24-updated-task-target.png) |
 
 <a id="screens-5"></a>
 
@@ -228,7 +228,7 @@
 
 | 浅色 | 深色 |
 | --- | --- |
-| ![已处理请求与实际处理人（浅色）](docs/review/notification-center/light/13-processed-request.png) | ![已处理请求与实际处理人（深色）](docs/review/notification-center/dark/13-processed-request.png) |
+| ![已处理请求与实际处理人（浅色）](openspec/changes/add-task-notification-center/evidence/review/notification-center/light/13-processed-request.png) | ![已处理请求与实际处理人（深色）](openspec/changes/add-task-notification-center/evidence/review/notification-center/dark/13-processed-request.png) |
 
 ### 任务失权后的历史通知
 
@@ -236,7 +236,7 @@
 
 | 浅色 | 深色 |
 | --- | --- |
-| ![任务失权后的历史通知（浅色）](docs/review/notification-center/light/14-masked-task.png) | ![任务失权后的历史通知（深色）](docs/review/notification-center/dark/14-masked-task.png) |
+| ![任务失权后的历史通知（浅色）](openspec/changes/add-task-notification-center/evidence/review/notification-center/light/14-masked-task.png) | ![任务失权后的历史通知（深色）](openspec/changes/add-task-notification-center/evidence/review/notification-center/dark/14-masked-task.png) |
 
 ### 日志失权后的历史通知
 
@@ -244,7 +244,7 @@
 
 | 浅色 | 深色 |
 | --- | --- |
-| ![日志失权后的历史通知（浅色）](docs/review/notification-center/light/15-masked-journal.png) | ![日志失权后的历史通知（深色）](docs/review/notification-center/dark/15-masked-journal.png) |
+| ![日志失权后的历史通知（浅色）](openspec/changes/add-task-notification-center/evidence/review/notification-center/light/15-masked-journal.png) | ![日志失权后的历史通知（深色）](openspec/changes/add-task-notification-center/evidence/review/notification-center/dark/15-masked-journal.png) |
 
 ### 被替代的历史请求
 
@@ -252,7 +252,7 @@
 
 | 浅色 | 深色 |
 | --- | --- |
-| ![被替代的历史请求（浅色）](docs/review/notification-center/light/16-expired-request.png) | ![被替代的历史请求（深色）](docs/review/notification-center/dark/16-expired-request.png) |
+| ![被替代的历史请求（浅色）](openspec/changes/add-task-notification-center/evidence/review/notification-center/light/16-expired-request.png) | ![被替代的历史请求（深色）](openspec/changes/add-task-notification-center/evidence/review/notification-center/dark/16-expired-request.png) |
 
 <a id="screens-6"></a>
 
@@ -264,7 +264,7 @@
 
 | 浅色 | 深色 |
 | --- | --- |
-| ![暂无通知（浅色）](docs/review/notification-center/light/25-empty.png) | ![暂无通知（深色）](docs/review/notification-center/dark/25-empty.png) |
+| ![暂无通知（浅色）](openspec/changes/add-task-notification-center/evidence/review/notification-center/light/25-empty.png) | ![暂无通知（深色）](openspec/changes/add-task-notification-center/evidence/review/notification-center/dark/25-empty.png) |
 
 ### 通知列表读取失败
 
@@ -272,7 +272,7 @@
 
 | 浅色 | 深色 |
 | --- | --- |
-| ![通知列表读取失败（浅色）](docs/review/notification-center/light/26-list-error.png) | ![通知列表读取失败（深色）](docs/review/notification-center/dark/26-list-error.png) |
+| ![通知列表读取失败（浅色）](openspec/changes/add-task-notification-center/evidence/review/notification-center/light/26-list-error.png) | ![通知列表读取失败（深色）](openspec/changes/add-task-notification-center/evidence/review/notification-center/dark/26-list-error.png) |
 
 ### 详情成功但标读失败
 
@@ -280,7 +280,7 @@
 
 | 浅色 | 深色 |
 | --- | --- |
-| ![详情成功但标读失败（浅色）](docs/review/notification-center/light/27-read-error.png) | ![详情成功但标读失败（深色）](docs/review/notification-center/dark/27-read-error.png) |
+| ![详情成功但标读失败（浅色）](openspec/changes/add-task-notification-center/evidence/review/notification-center/light/27-read-error.png) | ![详情成功但标读失败（深色）](openspec/changes/add-task-notification-center/evidence/review/notification-center/dark/27-read-error.png) |
 
 ## 规格与本轮检查
 
@@ -296,6 +296,6 @@
 
 ## 合并 dev 后的完整测试
 
-最新测试记录见 [notification-postmerge-full-20261103.md](docs/validation/notification-postmerge-full-20261103.md)。前端 2,890 项全部通过；后端完整 clean verify 1,067 项、0 失败/错误、1 项外部模型人工验收跳过。本文截图仍为样例 HTTP 数据，不能代替真实数据库测试证据。
+最新测试记录见 [notification-postmerge-full-20261103.md](openspec/changes/add-task-notification-center/evidence/notification-postmerge-full-20261103.md)。前端 2,890 项全部通过；后端完整 clean verify 1,067 项、0 失败/错误、1 项外部模型人工验收跳过。本文截图仍为样例 HTTP 数据，不能代替真实数据库测试证据。
 
-提交阶段更新（2026-11-03）：用户已明确要求创建分支并提交 PR。最新全量测试见 [合并后验证报告](docs/validation/notification-postmerge-full-20261103.md)。上文未测试/未提交描述保留为截图交付阶段记录；未完组合验收仍保留于 OpenSpec，不据提交指令自动勾选。
+提交阶段更新（2026-11-03）：用户已明确要求创建分支并提交 PR。最新全量测试见 [合并后验证报告](openspec/changes/add-task-notification-center/evidence/notification-postmerge-full-20261103.md)。上文未测试/未提交描述保留为截图交付阶段记录；未完组合验收仍保留于 OpenSpec，不据提交指令自动勾选。

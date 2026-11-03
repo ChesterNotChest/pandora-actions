@@ -49,7 +49,7 @@
 - 样例页面截图不替代真数据库测试。本轮没有执行生产浏览器连接真后端的完整端到端验收；通知分页/全部返回栈/评论跨页定位/真实组织撤权的完整新自动化组合尚未穷尽，相关 OpenSpec 任务不整体勾选。
 - 本地测试结果不等于远程 CI 结果。未提交、推送、创建 PR、同步正式规格或归档；没有假定用户已给出截图审阅通过结论。原有删除、缓存、交接文档等内容均保留。
 
-界面文档：[NOTIFICATION_UI_REVIEW.md](../../NOTIFICATION_UI_REVIEW.md)。OpenSpec：`openspec/changes/add-task-notification-center/`。
+界面文档：[NOTIFICATION_UI_REVIEW.md](../../../../NOTIFICATION_UI_REVIEW.md)。OpenSpec：`openspec/changes/add-task-notification-center/`。
 
 
 ## 合并 dev 后的完整重跑

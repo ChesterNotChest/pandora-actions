@@ -23,55 +23,55 @@
 
 | 浅色 | 深色 |
 | --- | --- |
-| ![全部通知：红点与已读混排浅色](docs/review/notification-inbox-20261103/light/01-all.png) | ![全部通知：红点与已读混排深色](docs/review/notification-inbox-20261103/dark/01-all.png) |
+| ![全部通知：红点与已读混排浅色](openspec/changes/add-task-notification-center/evidence/review/notification-inbox-20261103/light/01-all.png) | ![全部通知：红点与已读混排深色](openspec/changes/add-task-notification-center/evidence/review/notification-inbox-20261103/dark/01-all.png) |
 
 ### 未读
 
 | 浅色 | 深色 |
 | --- | --- |
-| ![未读浅色](docs/review/notification-inbox-20261103/light/02-unread.png) | ![未读深色](docs/review/notification-inbox-20261103/dark/02-unread.png) |
+| ![未读浅色](openspec/changes/add-task-notification-center/evidence/review/notification-inbox-20261103/light/02-unread.png) | ![未读深色](openspec/changes/add-task-notification-center/evidence/review/notification-inbox-20261103/dark/02-unread.png) |
 
 ### 待处理
 
 | 浅色 | 深色 |
 | --- | --- |
-| ![待处理浅色](docs/review/notification-inbox-20261103/light/03-pending.png) | ![待处理深色](docs/review/notification-inbox-20261103/dark/03-pending.png) |
+| ![待处理浅色](openspec/changes/add-task-notification-center/evidence/review/notification-inbox-20261103/light/03-pending.png) | ![待处理深色](openspec/changes/add-task-notification-center/evidence/review/notification-inbox-20261103/dark/03-pending.png) |
 
 ### 通知类型下拉
 
 | 浅色 | 深色 |
 | --- | --- |
-| ![通知类型下拉浅色](docs/review/notification-inbox-20261103/light/04-types.png) | ![通知类型下拉深色](docs/review/notification-inbox-20261103/dark/04-types.png) |
+| ![通知类型下拉浅色](openspec/changes/add-task-notification-center/evidence/review/notification-inbox-20261103/light/04-types.png) | ![通知类型下拉深色](openspec/changes/add-task-notification-center/evidence/review/notification-inbox-20261103/dark/04-types.png) |
 
 ### 全部评论
 
 | 浅色 | 深色 |
 | --- | --- |
-| ![全部评论浅色](docs/review/notification-inbox-20261103/light/05-comments.png) | ![全部评论深色](docs/review/notification-inbox-20261103/dark/05-comments.png) |
+| ![全部评论浅色](openspec/changes/add-task-notification-center/evidence/review/notification-inbox-20261103/light/05-comments.png) | ![全部评论深色](openspec/changes/add-task-notification-center/evidence/review/notification-inbox-20261103/dark/05-comments.png) |
 
 ### 未读与评论交集
 
 | 浅色 | 深色 |
 | --- | --- |
-| ![未读与评论交集浅色](docs/review/notification-inbox-20261103/light/06-unread-comments.png) | ![未读与评论交集深色](docs/review/notification-inbox-20261103/dark/06-unread-comments.png) |
+| ![未读与评论交集浅色](openspec/changes/add-task-notification-center/evidence/review/notification-inbox-20261103/light/06-unread-comments.png) | ![未读与评论交集深色](openspec/changes/add-task-notification-center/evidence/review/notification-inbox-20261103/dark/06-unread-comments.png) |
 
 ### 待处理与评论交集空态
 
 | 浅色 | 深色 |
 | --- | --- |
-| ![待处理与评论交集空态浅色](docs/review/notification-inbox-20261103/light/07-no-pending-comments.png) | ![待处理与评论交集空态深色](docs/review/notification-inbox-20261103/dark/07-no-pending-comments.png) |
+| ![待处理与评论交集空态浅色](openspec/changes/add-task-notification-center/evidence/review/notification-inbox-20261103/light/07-no-pending-comments.png) | ![待处理与评论交集空态深色](openspec/changes/add-task-notification-center/evidence/review/notification-inbox-20261103/dark/07-no-pending-comments.png) |
 
 ### 打开详情后已读与精确时间
 
 | 浅色 | 深色 |
 | --- | --- |
-| ![打开详情后已读与精确时间浅色](docs/review/notification-inbox-20261103/light/08-read-detail.png) | ![打开详情后已读与精确时间深色](docs/review/notification-inbox-20261103/dark/08-read-detail.png) |
+| ![打开详情后已读与精确时间浅色](openspec/changes/add-task-notification-center/evidence/review/notification-inbox-20261103/light/08-read-detail.png) | ![打开详情后已读与精确时间深色](openspec/changes/add-task-notification-center/evidence/review/notification-inbox-20261103/dark/08-read-detail.png) |
 
 ### 返回列表后仅该条红点消失
 
 | 浅色 | 深色 |
 | --- | --- |
-| ![返回列表后仅该条红点消失浅色](docs/review/notification-inbox-20261103/light/09-return-read.png) | ![返回列表后仅该条红点消失深色](docs/review/notification-inbox-20261103/dark/09-return-read.png) |
+| ![返回列表后仅该条红点消失浅色](openspec/changes/add-task-notification-center/evidence/review/notification-inbox-20261103/light/09-return-read.png) | ![返回列表后仅该条红点消失深色](openspec/changes/add-task-notification-center/evidence/review/notification-inbox-20261103/dark/09-return-read.png) |
 
 ## 提交阶段更新
 
