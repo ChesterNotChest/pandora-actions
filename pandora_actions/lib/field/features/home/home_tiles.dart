@@ -76,6 +76,7 @@ class HomeTaskTile extends StatelessWidget {
     required this.onOpen,
     this.preview = false,
     this.expanded = false,
+    this.compactPreview = false,
     this.contentPadding = const EdgeInsets.symmetric(
       horizontal: AppSpace.xxs,
       vertical: AppSpace.xs,
@@ -84,6 +85,9 @@ class HomeTaskTile extends StatelessWidget {
   final EdgeInsetsGeometry contentPadding;
   final bool preview;
   final bool expanded;
+
+  /// 首页顶部 1/6 摘要条使用单行紧凑卡，避免日期把卡片撑到预览区外。
+  final bool compactPreview;
 
   final HomeTaskSummary task;
 
@@ -95,7 +99,54 @@ class HomeTaskTile extends StatelessWidget {
     final AppColors colors = AppTheme.colors(context);
     final AppTextStyles text = AppTheme.text(context);
     final DateTime? dueAt = task.dueAt;
-
+    if (compactPreview) {
+      return Semantics(
+        label: '${task.title}，${TaskColor.accessibleLabel(task.status)}',
+        hint: '展开公司十大重要事项',
+        child: Container(
+          constraints: const BoxConstraints(minHeight: 22),
+          padding: const EdgeInsets.symmetric(
+            horizontal: AppSpace.xxs,
+            vertical: 2,
+          ),
+          decoration: BoxDecoration(
+            color: colors.tagTint(task.tagColorHex),
+            borderRadius: AppRadius.chipBorder,
+            border: Border.all(color: colors.hairline, width: AppStroke.hair),
+          ),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.center,
+            children: <Widget>[
+              PaperIcon(
+                switch (task.status) {
+                  TaskStatus.toBeClosed => PaperGlyph.warning,
+                  TaskStatus.pendingReview => PaperGlyph.warning,
+                  TaskStatus.rejected => PaperGlyph.close,
+                  TaskStatus.ongoing => PaperGlyph.edit,
+                  TaskStatus.closed => PaperGlyph.check,
+                },
+                size: 11,
+                color: colors.taskInk(task.status),
+              ),
+              const SizedBox(width: 2),
+              Expanded(
+                child: Text(
+                  task.title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: text.dense.copyWith(
+                    color: colors.taskInk(task.status),
+                    fontWeight: FontWeight.w600,
+                    fontSize: 12,
+                    height: 1.15,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
     return Semantics(
       button: !preview,
       label: '${task.title}，${TaskColor.accessibleLabel(task.status)}',
@@ -252,63 +303,6 @@ class _ExpandedTaskSummary extends StatelessWidget {
           ],
         ),
       ],
-    );
-  }
-}
-
-/// 右下：一条本人日志摘要（业务日期 + 原文摘要）。
-///
-/// 摘要只读；点击进入日志页的只读全文（复用 `frontend--field-journal` 的视图），
-/// 主页**不提供编辑**，也不覆盖日志页已有草稿。正文自然换行，超出时在本区滚动。
-class HomeJournalTile extends StatelessWidget {
-  const HomeJournalTile({
-    super.key,
-    required this.journal,
-    required this.onOpen,
-  });
-
-  final HomeJournalSummary journal;
-
-  /// 打开该条日志的只读全文。
-  final VoidCallback onOpen;
-
-  @override
-  Widget build(BuildContext context) {
-    final AppColors colors = AppTheme.colors(context);
-    final AppTextStyles text = AppTheme.text(context);
-
-    return Semantics(
-      button: true,
-      label: '${AppDate.day(journal.businessDate)}的日志摘要',
-      hint: '打开日志全文；只有本人今天的日志可修改',
-      child: Material(
-        color: Colors.transparent,
-        child: InkWell(
-          onTap: onOpen,
-          borderRadius: AppRadius.chipBorder,
-          child: Padding(
-            // 日志没有独立底色，横向直接沿用区 padding，把整行宽度留给
-            // 日期与正文；纵向保留 8 与任务条形成同一节奏。
-            padding: const EdgeInsets.symmetric(vertical: AppSpace.xs),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              mainAxisSize: MainAxisSize.min,
-              children: <Widget>[
-                Text(
-                  AppDate.day(journal.businessDate),
-                  style: text.dense.copyWith(
-                    color: colors.ink,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-                const SizedBox(height: AppSpace.xxs),
-                Text(journal.text, style: text.dense, softWrap: true),
-                TagLabels(tags: journal.tags),
-              ],
-            ),
-          ),
-        ),
-      ),
     );
   }
 }

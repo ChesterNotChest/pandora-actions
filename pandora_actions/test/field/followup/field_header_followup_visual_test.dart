@@ -18,7 +18,6 @@ import 'package:pandora_actions/field/navigation/field_tab.dart';
 import 'package:pandora_actions/field/navigation/field_tabs.dart';
 import 'package:pandora_actions/field/navigation/journal_face.dart';
 import 'package:pandora_actions/field/navigation/journal_faces_host.dart';
-import 'package:pandora_actions/field/pages/field_home_page.dart';
 import 'package:pandora_actions/field/pages/field_journal_page.dart';
 
 import '../home/home_audit_support.dart';
@@ -50,7 +49,7 @@ void main() {
           '${viewport.width.toInt()}x${viewport.height.toInt()}-scale-1.3-'
           '${brightnessToken(brightness)}';
 
-      testWidgets('首页 $token：安全区与通知铃铛不盖四区', (WidgetTester tester) async {
+      testWidgets('首页 $token：安全区与通知铃铛不盖两区', (WidgetTester tester) async {
         int created = 0;
         final HomeTestRepository repository = readyHomeRepository();
         await pumpHomeAudit(
@@ -69,21 +68,16 @@ void main() {
 
         expect(tester.takeException(), isNull);
         expect(find.byType(PageHeader), findsNothing);
-        final Rect topAction = tester.getRect(
-          find.byKey(FieldHomePage.topActionKey),
-        );
-        expect(topAction.top, closeTo(24, 0.5), reason: 'SafeArea 顶部安全区保留');
-        expect(topAction.height, 60, reason: '通知操作区容纳铃铛触控区域');
+        final Rect strip = tester.getRect(find.byType(HomeSummaryStrip));
+        expect(strip.top, closeTo(24, 1), reason: 'SafeArea 顶部安全区保留');
         final bell = tester.getRect(find.byType(NotificationBell));
         expect(bell.width, greaterThanOrEqualTo(48));
         expect(bell.height, greaterThanOrEqualTo(48));
-        expect(bell.bottom, lessThanOrEqualTo(topAction.bottom));
+        expect(bell.bottom, lessThanOrEqualTo(strip.bottom));
 
-        // 首页新建入口已撤下：留白仍在，四区紧跟留白，且不再出现加号。
+        // 首页新建入口已撤下：两区公司摘要紧跟安全区，且不再出现加号。
         expect(find.byTooltip('新建任务'), findsNothing);
-        final Rect grid = tester.getRect(find.byType(HomeFourGrid));
-        expect(grid.top, closeTo(topAction.bottom, 1));
-        expect(find.byType(HomeSectionCard), findsNWidgets(4));
+        expect(find.byType(HomeSectionCard), findsNWidgets(2));
         expect(created, 0, reason: '首页不再触发新建任务');
 
         final String path = await captureHomeAuditPng(
