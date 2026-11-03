@@ -31,7 +31,7 @@ public class TargetAccess {
             if (journal == null || journal.isDisabled()) throw BusinessException.notFound();
             journals.require(actor, users.find(journal.getCreatorId()).orElseThrow(BusinessException::notFound),
                     edit ? PermissionOperation.edit : PermissionOperation.view);
-            if (edit && !JournalAccess.isToday(journal.getDate(), dates.today())) {
+            if (edit && !JournalAccess.isEditable(journal.getCreatedAt(), dates.now())) {
                 throw BusinessException.conflict();
             }
         }
@@ -48,7 +48,7 @@ public class TargetAccess {
         }
         Journal journal = load(Journal.class, id, false);
         if (journal == null || journal.isDisabled()) throw BusinessException.notFound();
-        return JournalAccess.isToday(journal.getDate(), dates.today()) && journals.can(actor,
+        return JournalAccess.isEditable(journal.getCreatedAt(), dates.now()) && journals.can(actor,
                 users.find(journal.getCreatorId()).orElseThrow(BusinessException::notFound),
                 PermissionOperation.edit);
     }

@@ -31,6 +31,6 @@ public class TagProjection {
     public List<JournalView> journals(List<JournalView> rows) {
         var tags = repository.forTargets(TargetType.JOURNAL, rows.stream().map(JournalView::id).toList());
         return rows.stream().map(r -> new JournalView(r.id(), r.content(), r.creatorId(), r.date(),
-                tags.getOrDefault(r.id(), List.of()))).toList();
+                tags.getOrDefault(r.id(), List.of()), r.createdAt())).toList();
     }
 }

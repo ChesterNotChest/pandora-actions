@@ -33,6 +33,7 @@ class JournalEntry {
     required this.id,
     required this.businessDate,
     required this.body,
+    this.createdAt,
     this.references = const <JournalTaskRef>[],
     this.reportState = JournalReportState.notRequested,
     this.reportMessage,
@@ -50,6 +51,19 @@ class JournalEntry {
 
   /// 唯一正文原文。
   final String body;
+
+  /// 服务端写入的创建时刻（UTC）；未携带时为 null。
+  final DateTime? createdAt;
+
+  /// 是否仍在编辑窗口内：`当前 - 创建 < [window]`。
+  ///
+  /// 与业务日期、是否补写无关；窗口外的日志只读。缺少创建时刻时按只读处理，
+  /// 由页面决定是否回退到「今天可编辑」的兼容判断。
+  bool editableAt(DateTime now, {Duration window = const Duration(hours: 24)}) {
+    final DateTime? created = createdAt;
+    if (created == null) return false;
+    return now.difference(created) < window;
+  }
 
   /// 手动引用的任务。
   final List<JournalTaskRef> references;

@@ -24,24 +24,29 @@ public class JournalAccess {
                 permissions.criterion(actor.role(), operation, PermissionResource.jrnl),
                 PermissionEvaluator.ResourceFacts.ownedBy(owner));
     }
+    /** 日志的可编辑窗口：新建后 24 小时内，与业务日期、是否补写无关。 */
+    public static final java.time.Duration EDIT_WINDOW = java.time.Duration.ofHours(24);
+
     /**
-     * 日志正文、引用与普通标签的唯一写窗口：目标业务日就是当前业务日。
+     * 日志正文、引用与普通标签的唯一写窗口：`当前 - 新建 < 24 小时`。
+     * 直接做时间戳减法，不按业务日判断；补写创建的日志同样有这一天窗口。
+     */
+    public static boolean isEditable(java.time.Instant createdAt, java.time.Instant now) {
+        if (createdAt == null || now == null) return false;
+        return java.time.Duration.between(createdAt, now).compareTo(EDIT_WINDOW) < 0;
+    }
+
+    /**
+     * 业务日是否就是当前业务日；仅用于区分审计动作（创建 / 补写），不再决定可编辑性。
      */
     public static boolean isToday(LocalDate date, LocalDate today) {
         return date != null && date.equals(today);
     }
     /**
-     * 补写窗口：缺少日志时允许创建 D、D-1、D-2；不授予 D-1/D-2 已有日志的编辑权。
+     * 创建窗口：缺少日志时允许创建 D、D-1、D-2；不授予已有日志的编辑权。
      */
     public static boolean withinBackfillWindow(LocalDate date, LocalDate today) {
         return date != null && !date.isAfter(today) && !date.isBefore(today.minusDays(2));
-    }
-    /**
-     * 兼容旧调用名，语义已收紧为“仅今天可编辑”；新代码应使用 {@link #isToday}。
-     */
-    @Deprecated
-    public static boolean withinEditWindow(LocalDate date, LocalDate today) {
-        return isToday(date, today);
     }
     public JournalRepository.Scope scope(UserFact actor) {
         PermissionCriterion criterion = permissions.criterion(actor.role(), PermissionOperation.view, PermissionResource.jrnl);

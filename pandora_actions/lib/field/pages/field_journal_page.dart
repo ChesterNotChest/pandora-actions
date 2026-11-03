@@ -245,6 +245,10 @@ class _JournalEditorPageState extends State<JournalEditorPage> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: <Widget>[
+            if (widget.businessDate != null) ...<Widget>[
+              _JournalDaySwitch(editor: editor),
+              const SizedBox(height: AppSpace.sm),
+            ],
             Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: <Widget>[_buildEditingRegion(context, editor)],
@@ -296,6 +300,10 @@ class _JournalEditorPageState extends State<JournalEditorPage> {
         AppSpace.md,
       ),
       children: <Widget>[
+        if (widget.businessDate != null) ...<Widget>[
+          _JournalDaySwitch(editor: editor),
+          const SizedBox(height: AppSpace.sm),
+        ],
         if (editor.statusMessage != null) ...<Widget>[
           JournalStatusBanner(
             message: editor.statusMessage!,
@@ -441,7 +449,7 @@ class _JournalEditorPageState extends State<JournalEditorPage> {
       final bool confirmed = await showPaperConfirmDialog(
         context,
         title: '确认补写历史日志？',
-        message: '补写成功后，这篇日志将不可再编辑。',
+        message: '将为该日期新建一条日志，保存后 24 小时内仍可编辑。',
         confirmLabel: '确认补写',
       );
       if (!confirmed || !mounted) return;
@@ -485,6 +493,103 @@ class _JournalHeaderDate extends StatelessWidget {
       builder: (BuildContext context, Widget? child) => JournalDateBar(
         key: const Key('journal-header-date'),
         businessDate: editor.openBusinessDate,
+      ),
+    );
+  }
+}
+
+/// 编辑器内的三日切换：今天、昨天、前天。
+///
+/// 点击只切换目标业务日并重新读取该日日志；已有日志能否编辑由「新建后 24 小时」
+/// 窗口决定，与日期是否是今天无关。切换期间（保存中）不可点击。
+class _JournalDaySwitch extends StatelessWidget {
+  const _JournalDaySwitch({required this.editor});
+
+  final JournalEditorController editor;
+
+  static const List<String> _labels = <String>['今天', '昨天', '前天'];
+  static const List<String> _keys = <String>[
+    'today',
+    'yesterday',
+    'before-yesterday',
+  ];
+
+  @override
+  Widget build(BuildContext context) {
+    return ListenableBuilder(
+      listenable: editor,
+      builder: (BuildContext context, Widget? child) {
+        final AppColors colors = AppTheme.colors(context);
+        final AppTextStyles text = AppTheme.text(context);
+        final DateTime today = editor.currentBusinessDate;
+        final DateTime current = editor.openBusinessDate;
+        const double gap = 6;
+        return Row(
+          key: const Key('journal-day-switch'),
+          children: <Widget>[
+            for (int index = 0; index < _labels.length; index++)
+              Expanded(
+                child: Padding(
+                  padding: EdgeInsets.only(
+                    right: index == _labels.length - 1 ? 0 : gap,
+                  ),
+                  child: _tab(
+                    context: context,
+                    colors: colors,
+                    text: text,
+                    index: index,
+                    selected: JournalBusinessDay.isSameDay(
+                      current,
+                      today.subtract(Duration(days: index)),
+                    ),
+                  ),
+                ),
+              ),
+          ],
+        );
+      },
+    );
+  }
+
+  Widget _tab({
+    required BuildContext context,
+    required AppColors colors,
+    required AppTextStyles text,
+    required int index,
+    required bool selected,
+  }) {
+    final bool enabled = !editor.isSubmitting;
+    return Semantics(
+      button: true,
+      selected: selected,
+      child: GestureDetector(
+        key: Key('journal-day-tab-${_keys[index]}'),
+        behavior: HitTestBehavior.opaque,
+        onTap: enabled
+            ? () => editor.switchToDate(
+                editor.currentBusinessDate.subtract(Duration(days: index)),
+              )
+            : null,
+        child: Container(
+          height: 34,
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            color: selected ? colors.paper : Colors.transparent,
+            borderRadius: BorderRadius.circular(17),
+            border: Border.all(
+              color: selected
+                  ? colors.ink
+                  : colors.inkMuted.withValues(alpha: 0.32),
+            ),
+          ),
+          child: Text(
+            _labels[index],
+            style: text.dense.copyWith(
+              color: enabled ? colors.ink : colors.inkMuted,
+              fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
+            ),
+          ),
+        ),
       ),
     );
   }
