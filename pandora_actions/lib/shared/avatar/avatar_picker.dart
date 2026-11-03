@@ -55,10 +55,16 @@ String describeAvatarPickerError(Object error) {
       'photo_access_denied' ||
       'photo_access_restricted' ||
       'permission_denied' => '无法访问照片，请在系统设置中允许照片访问后重新选择',
+      // Pigeon 在原生 handler 未注册时抛 channel-error；这与「系统没有相册
+      // 应用」不同，恢复动作是重新打开/安装完整版本，而不是让用户去相册里找。
+      'channel-error' ||
+      'missing-plugin' => '相册组件未加载，请完全关闭应用后重开；仍无法使用时请安装最新完整版本',
+      'no_activity' => '当前没有可用的前台界面，请回到应用后重新选择；仍失败时请重启应用',
       'no_available_picker' ||
       'no_available_activity' ||
       'activity_not_found' => '没有可用的图片选择器，请检查系统相册或文件应用是否已启用后重试',
-      'no_valid_image_uri' => '无法读取所选图片，请重新选择；若图片在云端，请先下载到本机后再试',
+      'no_valid_image_uri' ||
+      'no_valid_media_uri' => '无法读取所选图片，请重新选择；若图片在云端，请先下载到本机后再试',
       'already_active' => '相册已打开，请先完成或关闭当前选择，再重新选择',
       _ => '无法打开相册，请关闭相册后重试；仍失败时请重启应用',
     };

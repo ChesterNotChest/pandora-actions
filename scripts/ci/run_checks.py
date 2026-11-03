@@ -55,7 +55,7 @@ def maven(*args):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('check', choices=['specs', 'infrastructure', 'backend', 'frontend', 'frontend-build', 'contract'])
+    parser.add_argument('check', choices=['specs', 'infrastructure', 'backend', 'frontend', 'frontend-build', 'frontend-android-plugin', 'contract'])
     args = parser.parse_args()
     try:
         if args.check == 'specs':
@@ -82,6 +82,15 @@ def main():
             run([sys.executable, 'scripts/ci/report_coverage.py', '--lcov', 'pandora_actions/coverage/lcov.info', '--output', '.ci-artifacts/frontend-coverage.json'])
         elif args.check == 'frontend-build':
             bash_script('scripts/build-admin-web.sh')
+        elif args.check == 'frontend-android-plugin':
+            # `flutter pub get` is the official producer of
+            # GeneratedPluginRegistrant.java (injectPlugins). Never let a
+            # --no-pub-only build ship an APK with the registrant missing.
+            flutter = executable('flutter')
+            directory = ROOT / 'pandora_actions'
+            run([flutter, 'pub', 'get', '--enforce-lockfile'], cwd=directory)
+            run([sys.executable, 'scripts/ci/check_android_plugin_registrant.py',
+                 '--project', str(directory)], cwd=ROOT)
         elif args.check == 'contract':
             run([sys.executable, 'scripts/ci/check_contract.py'])
     except (OSError, RuntimeError, subprocess.CalledProcessError) as exc:

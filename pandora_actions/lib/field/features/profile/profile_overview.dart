@@ -53,7 +53,6 @@ class ProfileOverviewSection extends StatelessWidget {
     'profile-entry-password',
   );
   static const Key avatarKey = ValueKey<String>('profile-avatar');
-  static const Key avatarButtonKey = ValueKey<String>('profile-avatar-change');
   static const Key avatarErrorKey = ValueKey<String>('profile-avatar-error');
   static const Key avatarRetryKey = ValueKey<String>('profile-avatar-retry');
   static const Key identityRegionKey = ValueKey<String>(
@@ -227,7 +226,7 @@ class ProfileOverviewSection extends StatelessWidget {
                       Text(user?.positionLabel ?? '职位未记录', style: text.dense),
                       const SizedBox(height: AppSpace.xxs),
                       Text(
-                        '点击头像更换',
+                        '点击头像更换，选择后自动上传',
                         key: const ValueKey<String>('profile-avatar-hint'),
                         style: text.dense.copyWith(color: colors.inkMuted),
                       ),
@@ -235,17 +234,6 @@ class ProfileOverviewSection extends StatelessWidget {
                   ),
                 ),
               ],
-            ),
-            const SizedBox(height: AppSpace.sm),
-            PaperButton(
-              key: avatarButtonKey,
-              label: '修改头像',
-              expand: true,
-              variant: PaperButtonVariant.secondary,
-              onPressed: controller.isUploadingAvatar || isSelectingAvatar
-                  ? null
-                  : onAvatarTap,
-              semanticHint: '从系统相册选择图片作为头像',
             ),
             if (isSelectingAvatar || controller.isUploadingAvatar) ...<Widget>[
               const SizedBox(height: AppSpace.xs),
@@ -274,12 +262,6 @@ class ProfileOverviewSection extends StatelessWidget {
             ],
             const SizedBox(height: AppSpace.sm),
             Divider(height: AppSpace.md, color: colors.hairline),
-            ProfileInfoRow(
-              label: '用户标识',
-              value: user?.id ?? '',
-              readOnly: true,
-              readOnlyHint: '用户标识由系统维护，本人不能修改',
-            ),
             ProfileInfoRow(
               label: '职位',
               value: user?.positionLabel ?? '',

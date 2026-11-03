@@ -39,16 +39,16 @@ Spec: [spec.md](spec.md)
 
 - Test/check:
   - [X] pandora_actions/test/field/navigation/field_page_router_test.dart::五个入口逐个点开都渲染各自真实页面
-  - [X] pandora_actions/test/field/profile/field_profile_page_test.dart::呈现头像标识与本人字段，用户标识与职位为只读且无职称字段
+  - [X] pandora_actions/test/field/profile/field_profile_page_test.dart::呈现头像标识与本人字段，职位只读且不展示用户标识或职称
   - [ ] 覆盖缺口：未断言职位实际值（如 `团队长`）显示；测试只找到「职位」标签。
-- Assertion scope: 从底部「我的」入口进入真实 `FieldProfilePage`；概览显示姓名首字头像、姓名、用户标识、身份证号、邮箱、生日、电话与 MBTI，并显示「职位」标签；职位值未直接断言；不显示年龄、职称或晋升通道。
+- Assertion scope: 从底部「我的」入口进入真实 `FieldProfilePage`；概览显示姓名首字头像、姓名、身份证号、邮箱、生日、电话与 MBTI，并显示「职位」标签；职位值未直接断言；不显示年龄、职称、晋升通道或用户标识。
 - Coverage note: 导航测试只断言进入的是真实资料页；字段内容与「无年龄项」由资料页测试断言。职位只验证标签与只读提示，未验证实际值。
 
 #### Scenario: 身份类字段只读
 
 - Test/check:
-  - [X] pandora_actions/test/field/profile/field_profile_page_test.dart::呈现头像标识与本人字段，用户标识与职位为只读且无职称字段
-- Assertion scope: 概览没有 `PaperTextField`；用户标识、姓名、身份证号与职位各有「由系统维护/仅管理员可修改」的 tooltip 与语义 hint，姓名与身份证号只有文本。
+  - [X] pandora_actions/test/field/profile/field_profile_page_test.dart::呈现头像标识与本人字段，职位只读且不展示用户标识或职称
+- Assertion scope: 概览没有 `PaperTextField`；姓名、身份证号与职位各有「仅管理员可修改/由管理员维护」的 tooltip 与语义 hint，姓名与身份证号只有文本；用户标识不出现在文本或语义树中。
 
 #### Scenario: 未登记字段
 
@@ -75,7 +75,7 @@ Spec: [spec.md](spec.md)
   - [X] pandora_actions/test/field/profile/field_profile_page_test.dart::入口进入表单：四个可写字段 + 身份字段与职位只读 + 子页页眉为本人上下文
   - [X] pandora_actions/test/field/profile/profile_models_test.dart::toDraft 只带本人可写字段：姓名与身份证号不进草稿
   - [X] pandora_actions/test/field/profile/profile_models_test.dart::字段闭集不含职称、姓名与身份证号（身份字段只读）
-- Assertion scope: 编辑表单只有邮箱、生日、电话号码、MBTI 四个可写项（三个文本输入加生日日期字段）；姓名、身份证号、用户标识与职位只有只读文本/提示、没有输入控件；`ProfileField` 闭集不包含身份字段、职称或年龄。职位值本身未断言。
+- Assertion scope: 编辑表单只有邮箱、生日、电话号码、MBTI 四个可写项（三个文本输入加生日日期字段）；姓名、身份证号与职位只有只读文本/提示、没有输入控件，用户标识不展示；`ProfileField` 闭集不包含身份字段、职称或年龄。职位值本身未断言。
 - Coverage note: 职位只验证「由管理员维护」tooltip/语义与无输入控件，未断言 `团队长` 等实际值。
 
 #### Scenario: 提交不携带身份或职位

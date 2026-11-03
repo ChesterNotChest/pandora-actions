@@ -82,6 +82,7 @@ jobs:
           python3 --version
       - run: python3 scripts/ci/run_checks.py frontend
       - run: python3 scripts/ci/run_checks.py frontend-build
+      - run: python3 scripts/ci/run_checks.py frontend-android-plugin
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         # 报告是诊断产物；上传服务短暂 stalled 不应否定已经通过的测试。
