@@ -231,10 +231,12 @@ class TaskDetailBodyState extends State<TaskDetailBody> {
   @override
   Widget build(BuildContext context) {
     // 系统返回与页眉返回走同一条路径：有未保存修改时先确认，不静默丢弃草稿。
-    // `canPop` 只在没有草稿时为真，因此无草稿时仍由 Navigator 正常弹回，
-    // 有草稿时拦截并交给 `_handleBack`（确认后再由它自己 pop）。
+    // 有来源栈且无草稿时正常弹回；有草稿或深链没有来源栈时，
+    // 交给 `_handleBack` 确认草稿或选择业务落点。
     return PopScope<Object?>(
-      canPop: !_controller.hasUnsavedDraft,
+      canPop:
+          !_controller.hasUnsavedDraft &&
+          !(ModalRoute.of(context)?.isFirst ?? true),
       onPopInvokedWithResult: (bool didPop, Object? _) {
         if (didPop) return;
         unawaited(_handleBack());

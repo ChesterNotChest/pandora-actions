@@ -329,6 +329,13 @@ void main() {
     await pumpCalendar(tester, FakeJournalRepository());
 
     expect(find.byTooltip('创建日志'), findsOneWidget);
+    expect(
+      tester
+          .widget<PageHeader>(find.byKey(const Key('journal-page-header')))
+          .actions
+          .map((action) => action.semanticLabel),
+      ['创建日志'],
+    );
     expect(find.byTooltip('人员查找'), findsNothing);
     expect(find.byTooltip('查看下级日志'), findsNothing);
     expect(
