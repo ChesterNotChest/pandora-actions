@@ -7,10 +7,10 @@ import 'package:pandora_actions/field/features/task_overview/task_overview_repos
 
 import 'support.dart';
 
-Map<String, Object?> task(int id) => {
+Map<String, Object?> task(int id, {String status = 'IN_PROGRESS'}) => {
   'id': id,
   'name': '跨月任务 $id',
-  'status': 'IN_PROGRESS',
+  'status': status,
   'creatorId': 5,
   'startTime': '2025-01-01T00:00:00Z',
   'endTime': '2027-01-01T00:00:00Z',
@@ -19,7 +19,7 @@ Map<String, Object?> task(int id) => {
 };
 
 void main() {
-  test('范围与业务时区日期筛选完整传给服务端，支持跨月周界和重置', () async {
+  test('范围、事件类型与业务时区日期筛选完整传给服务端，支持跨月周界和重置', () async {
     final harness = FieldApiTestHarness(
       (request) async => jsonResponse({'items': [], 'total': 0, 'last': true}),
     );
@@ -49,13 +49,15 @@ void main() {
           page,
           statuses: {TaskStatus.ongoing},
           keyword: ' 包装 ',
-          associatedOnly: true,
+          scope: OverviewScope.visible,
+          eventType: OverviewEventType.company,
           period: entry.key,
         );
         final query = harness.requests.last.url.queryParameters;
         expect(query['rangeStart'], entry.value[0]);
         expect(query['rangeEnd'], entry.value[1]);
-        expect(query['associatedOnly'], 'true');
+        expect(query['mineOnly'], 'false');
+        expect(query['eventType'], 'COMPANY');
         expect(query['page'], '$page');
         expect(query['keyword'], '包装');
         expect(query['status'], 'IN_PROGRESS');
@@ -63,11 +65,35 @@ void main() {
     }
     await repo.loadPage(0);
     final query = harness.requests.last.url.queryParameters;
-    expect(query['associatedOnly'], 'false');
+    expect(query['mineOnly'], 'true');
+    expect(query.containsKey('eventType'), isFalse);
     expect(query.containsKey('rangeStart'), isFalse);
     expect(query.containsKey('rangeEnd'), isFalse);
     expect(query.containsKey('keyword'), isFalse);
     expect(query.containsKey('status'), isFalse);
+  });
+
+  test('我的任务与事件类型参数交给服务端，默认 mineOnly=true', () async {
+    final harness = FieldApiTestHarness(
+      (request) async => jsonResponse({'items': [], 'total': 0, 'last': true}),
+    );
+    final api = await harness.build();
+    addTearDown(harness.dispose);
+    final repo = TaskOverviewApiRepository(api, BusinessTime.defaults);
+
+    await repo.loadPage(0, eventType: OverviewEventType.personal);
+    var query = harness.requests.last.url.queryParameters;
+    expect(query['mineOnly'], 'true');
+    expect(query['eventType'], 'PERSONAL');
+
+    await repo.loadPage(0, eventType: OverviewEventType.company);
+    query = harness.requests.last.url.queryParameters;
+    expect(query['eventType'], 'COMPANY');
+
+    await repo.loadPage(0, eventType: OverviewEventType.all);
+    query = harness.requests.last.url.queryParameters;
+    expect(query.containsKey('eventType'), isFalse);
+    expect(query.containsKey('associatedOnly'), isFalse);
   });
 
   test('负偏移业务时区与跨年周界按配置换算', () async {
@@ -109,6 +135,51 @@ void main() {
     expect(empty.total, 0);
     expect(harness.requests.length, calls);
   });
+
+  test('详情状态与摘要不一致时按所选状态复核，不放回错误筛选结果', () async {
+    final harness = FieldApiTestHarness((request) async {
+      final path = request.url.path;
+      if (path == '/api/tasks') {
+        return jsonResponse({
+          'items': [
+            task(7, status: 'PENDING_REVIEW'),
+            task(8, status: 'PENDING_REVIEW'),
+          ],
+          'total': 2,
+          'last': true,
+        });
+      }
+      if (path == '/api/tasks/7') {
+        // 另一位审核人已通过：详情最终状态不再是待审核。
+        return jsonResponse(task(7, status: 'IN_PROGRESS'));
+      }
+      if (path == '/api/tasks/8') {
+        return jsonResponse(task(8, status: 'PENDING_REVIEW'));
+      }
+      if (path == '/api/users/6') {
+        return jsonResponse({'userId': 6, 'realName': '林晓'});
+      }
+      return errorResponse(404, code: 'NOT_FOUND', message: '意外请求');
+    });
+    final api = await harness.build();
+    addTearDown(harness.dispose);
+    final repo = TaskOverviewApiRepository(api, BusinessTime.defaults);
+
+    final pending = await repo.loadPage(
+      0,
+      statuses: {TaskStatus.pendingReview},
+    );
+    expect(pending.items.single.id, '8', reason: '只保留详情后仍为待审核的任务');
+    expect(pending.total, 2, reason: '总数保持服务端筛选口径，不按本页复核结果改写');
+    expect(pending.last, isTrue);
+
+    final all = await repo.loadPage(0);
+    expect(all.items.map((item) => item.id).toList(), [
+      '7',
+      '8',
+    ], reason: '未选择状态时不因详情状态变化丢弃任务');
+  });
+
   test('分页保留服务端全部可见集合，不加日期或创建人筛选，人员失败不丢任务', () async {
     final harness = FieldApiTestHarness((request) async {
       expect(request.headers['authorization'], isNotEmpty);
@@ -116,7 +187,7 @@ void main() {
         expect(request.url.queryParameters, {
           'page': '2',
           'size': '20',
-          'associatedOnly': 'false',
+          'mineOnly': 'true',
         });
         return jsonResponse({
           'items': [task(7), task(8)],

@@ -49,9 +49,10 @@ class FieldRoutes {
   /// 首页待审核入口复用既有总表，并预选待审核状态。
   ///
   /// 仍由 [taskOverview] 同一个页面/路由提供，查询参数只作为初始筛选；
-  /// 不新增审核队列或独立列表页。
+  /// 不新增审核队列或独立列表页。审核人需要看到下级创建的任务，因此入口
+  /// 显式带 `scope=visible`（全部可见），不受默认「我的任务」口径收窄。
   static const String taskOverviewPendingReview =
-      '$taskOverview?status=PENDING_REVIEW&status=TO_BE_CLOSED';
+      '$taskOverview?status=PENDING_REVIEW&status=TO_BE_CLOSED&scope=visible';
 
   /// 日志页（底部入口 3）—— 当天编辑归 `frontend--field-journal`。
   static const String journal = '/journal';

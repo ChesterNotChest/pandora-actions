@@ -1584,6 +1584,8 @@ final class _$Openapi extends Openapi {
     String? rangeEnd,
     bool? associatedOnly,
     int? associatedUserId,
+    bool? mineOnly,
+    String? eventType,
     int? page,
     int? size,
     SwaggerMetaData swaggerMetaData = const SwaggerMetaData(
@@ -1605,6 +1607,8 @@ final class _$Openapi extends Openapi {
       'rangeEnd': rangeEnd,
       'associatedOnly': associatedOnly,
       'associatedUserId': associatedUserId,
+      'mineOnly': mineOnly,
+      'eventType': eventType,
       'page': page,
       'size': size,
     };

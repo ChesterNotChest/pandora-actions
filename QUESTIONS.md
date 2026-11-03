@@ -4,8 +4,9 @@
 |---|---:|
 | 全天任务（feat-work-all-day） | 5 |
 | 删除与翻月（feat-u-shall-not-DELETE） | 4 |
-| 实现决策 | 1 |
-| 合计 | 10 |
+| 任务列表字段与筛选（feat-task-list-apperence） | 10 |
+| 实现决策（评论、关闭、App、头像、映射核对） | 7 |
+| 合计 | 26 |
 
 ## Q-feat-work-all-day-1
 
@@ -134,3 +135,84 @@ App SVG-2 截图审核相关问题的处理结果在哪里？
 待处理，不阻塞本轮头像修复与文档归档。部分旧测试定位、断言范围和覆盖缺口尚未逐条核实，已在对应 `test-plan.md` 标记 `[ ]`；部分旧定位在当前源码中未匹配到。后续以当前主规格场景和测试源码为准，逐条确认定位符与实际断言，修正失效定位并补充确有必要的测试；未覆盖的行为保留 Coverage note。映射勾选不表示测试运行通过。
 
 引用：`backend--journal`、`backend--role-permission`、`backend--task`、`frontend--field-journal`、`frontend--field-task-detail` 的本轮迁移条目。
+
+## Q-feat-task-list-apperence-1
+
+「完全复刻飞书的字段数量」按几列算？截图有任务名称、截止日期、紧急程度、完成情况、进度备注、负责人六个数据列，另有勾选、序号与「自有产品」分组带。
+
+取五列：任务名称（含标签）、截止日期、完成情况、进度备注、负责人。紧急程度与优先级在数据表中不存在，按用户要求排除；勾选、序号与分组带不是字段，不实现。若以后新增优先级或分组字段，需另立规格并加列。
+
+引用：`openspec/changes/archive/2026-11-03-align-task-list-fields-with-feishu/`；`openspec/questions/archive/2026-11-03-task-list-fields.md`。
+
+## Q-feat-task-list-apperence-2
+
+「完成情况」显示二值（已完成/未完成）还是真实状态？
+
+显示任务真实状态文字（待审核、已驳回、进行中、待关闭、已关闭），复用统一状态胶囊。不把审核状态压成二值；二值会丢失待审核与待关闭在列表中的可见性。
+
+引用：`openspec/changes/archive/2026-11-03-align-task-list-fields-with-feishu/`；`openspec/specs/frontend--field-task-overview/spec.md`。
+
+## Q-feat-task-list-apperence-3
+
+数据表没有「事件类型」列，按什么筛选？
+
+取任务相对查看者的来源派生：个人事件为我创建，公司事件为他人创建（仍以查看者可见范围为界）。服务端 `eventType` 参数与摘要 `source` 使用同一判定，不新增存储列。若本意是标签分类或其它业务分类，需要新增字段并改筛选口径。
+
+引用：`openspec/changes/archive/2026-11-03-align-task-list-fields-with-feishu/`；`openspec/specs/frontend--field-task-overview/spec.md`。
+
+## Q-feat-task-list-apperence-4
+
+默认只显示自己关联和创建的任务后，首页待审核入口怎么办？
+
+普通任务列表固定「我的任务」（`mineOnly=true`），不提供放宽到「全部可见」的入口；首页待审核铃铛以独立审核上下文打开，路由带 `scope=visible` 并预选待审核与待关闭，只有该上下文保留范围切换，保证审核人能看到下级任务。若要求铃铛也只显示自己的任务，删除路由中的 `scope=visible` 即可，但审核队列会受影响。
+
+引用：`openspec/changes/archive/2026-11-03-fix-task-list-scope-and-status-recheck/`；`openspec/specs/frontend--field-task-overview/spec.md`。
+
+## Q-feat-task-list-apperence-5
+
+左右滑动时是否冻结任务名称列？
+
+不冻结：表头与数据行放进同一个横向滚动容器，五列固定列宽整表同滚。窄屏查看负责人列需横向滑动；如需冻结列，需另做双滚动同步实现。
+
+引用：`openspec/changes/archive/2026-11-03-align-task-list-fields-with-feishu/`；`openspec/specs/frontend--field-task-overview/spec.md`。
+
+## Q-feat-task-list-apperence-6
+
+「需要设计小系统是系统的前端展示」指什么？
+
+按「为任务列表建立小型设计系统」实现：列宽、行高、表头底色、行底色、截断行数集中为令牌，单元格组件复用统一状态胶囊，不新建全局设计系统包。若指独立的后台管理子系统，属于另一个变更。
+
+引用：`openspec/changes/archive/2026-11-03-align-task-list-fields-with-feishu/`；`openspec/specs/frontend--field-task-overview/spec.md`。
+
+## Q-feat-task-list-apperence-7
+
+截止日期用飞书的 `2025/09/12` 还是应用统一格式？
+
+用应用统一的 `YYYY.MM.DD`（`AppDate.dayShort`），不引入第二套日期写法。与截图字面不同，但避免同一应用并存两种日期格式。
+
+引用：`openspec/changes/archive/2026-11-03-align-task-list-fields-with-feishu/`；`openspec/specs/frontend--field-task-overview/spec.md`。
+
+## Q-feat-task-list-apperence-8
+
+行底色沿用标签原色还是低饱和叠加？
+
+表格行底色改为标签色 12% 叠加在内容表面上的最终色，满足主规格「低饱和着色」；标签胶囊仍用原色。员工端浅色主题原先 `tagTint` 返回原色，直接铺满行会压过文字；其它页面不受影响。
+
+引用：`openspec/changes/archive/2026-11-03-align-task-list-fields-with-feishu/`；`openspec/specs/frontend--field-task-overview/spec.md`。
+
+## Q-feat-task-list-apperence-9
+
+普通任务列表是否允许扩大到与自己无关的任务？
+
+不允许。普通列表固定为「我创建」与「我有效关联」的并集；只有首页待审核入口打开的独立审核上下文保留范围切换。有下级查看权限的用户也不能从普通列表任意放宽到全部可见，避免看到自己既未创建也未关联的任务；审核队列仍可在审核上下文查看下级任务。
+
+引用：`openspec/changes/archive/2026-11-03-fix-task-list-scope-and-status-recheck/`；`openspec/specs/frontend--field-task-overview/spec.md`。
+
+## Q-feat-task-list-apperence-10
+
+摘要状态在读取详情后已经变化（例如另一位审核人刚通过）时，任务应显示在哪个筛选结果里？
+
+按详情读取后的最终状态复核所选状态；最终状态不属于已选状态时不再展示该条，空态与分页按复核后结果判断。这样只筛选「待审核」时不会把已经变成「进行中」的任务继续留在列表里，代价是该条会在本轮读取中消失，刷新后由服务端以最新状态返回。
+
+引用：`openspec/changes/archive/2026-11-03-fix-task-list-scope-and-status-recheck/`；`openspec/specs/frontend--field-task-overview/spec.md`。
+
