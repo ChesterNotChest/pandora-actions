@@ -9,4 +9,12 @@ public enum NotificationEventType {
     NotificationEventType(String title) { this.title = title; }
     public String title() { return title; }
     public boolean request() { return this == TASK_REVIEW_REQUESTED || this == TASK_CLOSE_REQUESTED; }
+    /** 审核通过/关闭成功共用工作变动提示；其他事件沿用各自正文。 */
+    public String resultBody(String taskName) {
+        return switch (this) {
+            case TASK_REVIEW_APPROVED -> taskName + "任务审核通过了，请留意工作变动。";
+            case TASK_CLOSED -> taskName + "任务成功被关闭，请留意工作动向。";
+            default -> null;
+        };
+    }
 }

@@ -109,12 +109,17 @@ public class TaskNotificationService {
         informational(NotificationEventType.TASK_ASSIGNED,TargetType.TASK,taskId,task.getName(),task.getNotificationRevision(),
                 actor,clock.now(),null,name(actor)+"将你加入了任务「"+task.getName()+"」",new LinkedHashSet<>(added));
     }
+    /** Exempt transitions publish the same result as a human approval, without a request. */
     @Transactional(propagation=Propagation.MANDATORY)
-    public void contentUpdated(long taskId,long actor) {
+    public Notification approveImmediately(long taskId,long actor) {
         Task task=tasks.findByIdAndDisabledFalse(taskId).orElseThrow(ApiException::taskNotFound);
+        Long active=task.getActiveRequestNotificationId();
+        if(active!=null) events.findById(active).ifPresent(n -> n.resolve(
+                NotificationResolution.SUPERSEDED,null,null,clock.now(),"已由即时审核通过替代"));
         task.nextNotificationRevision();tasks.save(task);
-        informational(NotificationEventType.TASK_CONTENT_UPDATED,TargetType.TASK,taskId,task.getName(),task.getNotificationRevision(),
-                actor,clock.now(),null,name(actor)+"更新了任务「"+task.getName()+"」的内容，请查看最新安排。",related(task));
+        Notification result=publishTaskEvent(task,NotificationEventType.TASK_REVIEW_APPROVED,actor,null);
+        result.markAutomaticApproval();
+        return result;
     }
     @Transactional(propagation=Propagation.MANDATORY)
     public void request(long taskId,long actor,boolean closing) {
@@ -140,12 +145,15 @@ public class TaskNotificationService {
         Task task=tasks.findByIdAndDisabledFalse(taskId).orElseThrow(ApiException::taskNotFound);
         Long request=task.getActiveRequestNotificationId();
         Instant at=clock.now();
+        String actorName=name(actor);
+        String reason=decision==ReviewDecision.ACCEPT?"同意":"驳回";
         if(request!=null) events.findById(request).ifPresent(n -> n.resolve(
                 decision==ReviewDecision.ACCEPT?NotificationResolution.APPROVED:NotificationResolution.REJECTED,
-                actor,name(actor),at,decision==ReviewDecision.ACCEPT?"同意":"驳回"));
+                actor,actorName,at,reason));
         task.nextNotificationRevision();tasks.save(task);
-        publishTaskEvent(task,closing?(decision==ReviewDecision.ACCEPT?NotificationEventType.TASK_CLOSED:NotificationEventType.TASK_CLOSE_REJECTED)
+        Notification result=publishTaskEvent(task,closing?(decision==ReviewDecision.ACCEPT?NotificationEventType.TASK_CLOSED:NotificationEventType.TASK_CLOSE_REJECTED)
                 :(decision==ReviewDecision.ACCEPT?NotificationEventType.TASK_REVIEW_APPROVED:NotificationEventType.TASK_REVIEW_REJECTED),actor,request);
+        result.recordProcessor(actor,actorName,at,reason);
     }
     @Transactional(readOnly=true)
     public PageResult<Summary> page(long user,int page,int size) {
@@ -229,13 +237,20 @@ public class TaskNotificationService {
                     || (n.getEventType()==NotificationEventType.TASK_REVIEW_REQUESTED && task.getStatus()==TaskStatus.PENDING_REVIEW));
         boolean process=current && permissions.canReview(user,task.getCreatorId());
         boolean result=switch(n.getEventType()) { case TASK_REVIEW_APPROVED,TASK_REVIEW_REJECTED,TASK_CLOSED,TASK_CLOSE_REJECTED -> true; default -> false; };
-        return new Detail(n.getId(),n.getEventType(),visible?n.getTitle():masked,visible?n.getBodySummary():masked,
+        boolean legacyManual=visible && result && handling==n && !n.isAutomaticApproval()
+                && handling.getProcessedBy()==null && handling.getProcessorNameSnapshot()==null
+                && handling.getProcessedAt()==null;
+        return new Detail(n.getId(),n.getEventType(),visible?n.getTitle():masked,visible?displayBody(n):masked,
                 n.getOccurredAt(),relation.getReadAt(),n.getResolutionState(),availability,
                 visible?n.getTargetType():null,visible?n.getTargetId():null,visible?n.getTargetNameSnapshot():null,
-                visible?(result && handling==n?Long.valueOf(n.getActorId()):handling.getProcessedBy()):null,
-                visible?(result && handling==n?n.getActorNameSnapshot():handling.getProcessorNameSnapshot()):null,
-                visible?(result && handling==n?n.getOccurredAt():handling.getProcessedAt()):null,
+                visible?(legacyManual?Long.valueOf(n.getActorId()):handling.getProcessedBy()):null,
+                visible?(legacyManual?n.getActorNameSnapshot():handling.getProcessorNameSnapshot()):null,
+                visible?(legacyManual?n.getOccurredAt():handling.getProcessedAt()):null,
                 visible?handling.getResolutionReason():null,visible,process,
                 visible && n.getEventType().request()?n.getId():null,visible?n.getCommentId():null);
+    }
+    private String displayBody(Notification n) {
+        String unified=n.getEventType().resultBody(n.getTargetNameSnapshot());
+        return unified!=null?unified:n.getBodySummary();
     }
 }

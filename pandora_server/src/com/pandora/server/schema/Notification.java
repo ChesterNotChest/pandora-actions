@@ -3,6 +3,8 @@ import jakarta.persistence.*;
 import java.time.Instant;
 @Entity @Table(name="notification", uniqueConstraints=@UniqueConstraint(columnNames={"target_type","target_id","task_revision","event_type"}))
 public class Notification {
+    /** Stable resolution reason identifying an exempt (automatic) approval; not derived from body text. */
+    public static final String AUTOMATIC_APPROVAL_REASON = "免审自动通过";
     @Id @GeneratedValue(strategy=GenerationType.IDENTITY)
     private Long id;
     @Enumerated(EnumType.STRING) @Column(nullable=false)
@@ -45,7 +47,9 @@ public class Notification {
     public Notification(NotificationEventType type, Task task, long actor, String actorName, Instant at, Long request) {
         eventType=type; targetType="TASK"; targetId=task.getId(); taskRevision=task.getNotificationRevision();
         actorId=actor; actorNameSnapshot=actorName; occurredAt=at; createdAt=at;
-        targetNameSnapshot=task.getName(); title=type.title(); bodySummary=actorName+"："+task.getName();
+        targetNameSnapshot=task.getName(); title=type.title();
+        String resultBody=type.resultBody(task.getName());
+        bodySummary=resultBody!=null?resultBody:actorName+"："+task.getName();
         requestNotificationId=request;
         resolutionState=type.request()?NotificationResolution.OPEN:NotificationResolution.NOT_REQUIRED;
     }
@@ -60,6 +64,18 @@ public class Notification {
     public void resolve(NotificationResolution state, Long actor, String name, Instant at, String reason) {
         if (resolutionState != NotificationResolution.OPEN) return;
         resolutionState=state; processedBy=actor; processorNameSnapshot=name; processedAt=at; resolutionReason=reason;
+    }
+    /** Records a real human reviewer on a result event; automatic approval never calls this. */
+    public void recordProcessor(Long actor, String name, Instant at, String reason) {
+        processedBy=actor; processorNameSnapshot=name; processedAt=at; resolutionReason=reason;
+    }
+    /** Marks an exempt approval without inventing a human processor. */
+    public void markAutomaticApproval() {
+        processedBy=null; processorNameSnapshot=null; processedAt=null;
+        resolutionReason=AUTOMATIC_APPROVAL_REASON;
+    }
+    public boolean isAutomaticApproval() {
+        return AUTOMATIC_APPROVAL_REASON.equals(resolutionReason);
     }
     public Long getId() { return id; }
     public NotificationEventType getEventType() { return eventType; }

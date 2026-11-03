@@ -98,6 +98,7 @@ class TaskNotificationServiceTest {
         var d = service.detail(2,101);
         assertEquals("FORBIDDEN",d.targetAvailability());
         assertEquals("相关内容已无权查看",d.title());
+        assertEquals("相关内容已无权查看",d.summary());
         assertNull(d.targetId()); assertNull(d.targetType()); assertNull(d.targetName());
         assertNull(d.processorName()); assertNull(d.processedBy()); assertNull(d.processedAt());
         assertNull(d.resolutionReason()); assertNull(d.requestNotificationId());

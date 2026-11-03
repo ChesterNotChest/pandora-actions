@@ -164,8 +164,11 @@ public class TaskService {
             Task saved = repository.save(created);
             taskUserService.assignForNewTask(saved.getId(), request.assigneeUserIds());
             bindInitialTags(saved.getId(), selectedTags);
-            if (needsReview && notifications != null) notifications.request(saved.getId(),actorId,false);
-            if (notifications != null) notifications.assigned(saved.getId(),actorId,request.assigneeUserIds());
+            if (notifications != null) {
+                if (needsReview) notifications.request(saved.getId(),actorId,false);
+                else notifications.approveImmediately(saved.getId(),actorId);
+                notifications.assigned(saved.getId(),actorId,request.assigneeUserIds());
+            }
             audit.record(actorId, AuditAction.TASK_CREATE, saved.getId(),
                     AuditDetails.of("title", saved.getName())
                             .add("status", saved.getStatus().name())
@@ -518,8 +521,6 @@ public class TaskService {
                 reviewReopener.afterEdit(taskId,actorId);
             }
 
-            if (contentChanged && notifications != null) notifications.contentUpdated(taskId,actorId);
-
             // notice 字段为响应形状保留；关键内容变更的重判不再依赖实际上级账号。
             TaskDetailResponse savedDetail = detail(actorId, taskId);
             audit.record(actorId, AuditAction.TASK_UPDATE, taskId,
@@ -564,7 +565,6 @@ public class TaskService {
             }
             requireValidRange(startTime, endTime, allDay);
 
-            boolean contentChanged = contentChanged(task, request, startTime, endTime, allDay);
             task.edit(request.name().trim(),
                     normalizeDetail(request.detail()),
                     startTime,
@@ -581,8 +581,10 @@ public class TaskService {
                 throw ApiException.stateConflict("任务状态已变化，重新提交未生效");
             }
 
-            if (needsReview && notifications != null) notifications.request(taskId,actorId,false);
-            if (contentChanged && notifications != null) notifications.contentUpdated(taskId,actorId);
+            if (notifications != null) {
+                if (needsReview) notifications.request(taskId,actorId,false);
+                else notifications.approveImmediately(taskId,actorId);
+            }
             // notice 字段为响应形状保留；重新提交不再依赖实际上级账号。
             TaskDetailResponse savedDetail = detail(actorId, taskId);
             audit.record(actorId, AuditAction.TASK_RESUBMIT, taskId,

@@ -107,17 +107,18 @@ class InformationalNotificationTest {
         assertEquals(88L,t.getActiveRequestNotificationId());
         assertEquals(NotificationEventType.TASK_ASSIGNED,saved().getEventType());
     }
-    @Test void contentChangeNotifiesCreatorAndEffectiveAssociatesWithoutFakeHandler() {
+    @Test void historicalContentUpdateRemainsReadableWithoutProcessing() {
         task();
-        when(associations.findByTaskIdAndDisabledFalseOrderByIdAsc(71L))
-                .thenReturn(List.of(TaskUser.create(71,6),TaskUser.create(71,7)));
-        for(long id : new long[]{5,6,7}) { active(id); when(access.canView(new UserFact(id,Role.EMPLOYEE),TargetType.TASK,71)).thenReturn(true); }
-        service.contentUpdated(71,7);
-        assertEquals(Set.of(5L,6L),recipients());
-        Notification n = saved();
+        Notification n = new Notification(NotificationEventType.TASK_CONTENT_UPDATED, TargetType.TASK.name(), 71L,
+                "historical task", 7L, 7L, "editor", now, null, "old content update");
+        ReflectionTestUtils.setField(n, "id", 101L);
         when(events.findById(101L)).thenReturn(Optional.of(n));
         when(inbox.findByNotificationIdAndUserId(101,6)).thenReturn(Optional.of(new NotificationUser(101,6,now)));
+        active(6);
+        when(access.canView(new UserFact(6,Role.EMPLOYEE),TargetType.TASK,71)).thenReturn(true);
         var detail = service.detail(6,101);
+        assertEquals(NotificationEventType.TASK_CONTENT_UPDATED,detail.eventType());
+        assertEquals("old content update",detail.summary());
         assertFalse(detail.canProcess());
         assertNull(detail.processedBy());
         assertNull(detail.processedAt());

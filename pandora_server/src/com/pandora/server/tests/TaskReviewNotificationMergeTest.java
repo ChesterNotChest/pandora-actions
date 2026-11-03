@@ -31,10 +31,12 @@ class TaskReviewNotificationMergeTest {
         reopener.afterEdit(71,6);
         verifyNoInteractions(notifications,policy);
     }
-    @Test void exemptCreatorDoesNotPublishReviewRequest() {
+    @Test void exemptCreatorPublishesApprovalWithoutReviewRequest() {
         current(TaskStatus.IN_PROGRESS);
         reopener.afterEdit(71,6);
-        verifyNoInteractions(notifications);
+        verify(notifications).approveImmediately(71,6);
+        verify(notifications,never()).request(anyLong(),anyLong(),anyBoolean());
+        verifyNoMoreInteractions(notifications);
     }
     @Test void conflictingStateDoesNotLeaveNotification() {
         current(TaskStatus.IN_PROGRESS);
