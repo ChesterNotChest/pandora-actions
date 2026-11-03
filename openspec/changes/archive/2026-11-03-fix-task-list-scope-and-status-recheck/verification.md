@@ -40,5 +40,12 @@
 
 ## Remaining gaps
 
-- 无已知功能缺口；归档后按 `anvil-test-plan` 更新 `frontend--field-task-overview` 测试台账。
+- 无已知功能缺口；`frontend--field-task-overview` 测试台账已按 `anvil-test-plan` 更新。
 - 上一轮已归档变更的验证记录中「截图待确认」表述不追改；本轮以用户归档指令收口。
+
+## 归档结果
+
+- 2026-11-03 使用官方 `openspec archive fix-task-list-scope-and-status-recheck --yes` 归档为 `2026-11-03-fix-task-list-scope-and-status-recheck`，同步 `frontend--field-task-overview` 主规格 4 个 MODIFIED 需求（新增 2 个场景）。
+- 主规格测试台账已更新：新增“详情状态在读取后变化”“普通入口不能扩大范围”映射，改写范围/重置/审核入口相关断言范围，并更新重命名后的页面用例定位。
+- `openspec validate --all --strict`：69 项通过，0 失败；归档截图随变更保存在 `assets/`。
+
