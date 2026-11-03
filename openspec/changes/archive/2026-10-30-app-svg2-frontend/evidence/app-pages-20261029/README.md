@@ -6,7 +6,7 @@
 
 ```sh
 mkdir -p .cache/app-svg-1381e5a
-tar -xf docs/archives/app-svg-1381e5a.tar -C .cache/app-svg-1381e5a
+tar -xf openspec/changes/archive/2026-10-30-app-svg2-frontend/evidence/archives/app-svg-1381e5a.tar -C .cache/app-svg-1381e5a
 ```
 
 解包后的设计图册：`.cache/app-svg-1381e5a/docs/app-pages-20261029/svg-2/index.html`。

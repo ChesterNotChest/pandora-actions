@@ -11,7 +11,10 @@ python scripts/ci/run_checks.py infrastructure
 python scripts/ci/run_checks.py backend
 python scripts/ci/run_checks.py frontend
 python scripts/ci/run_checks.py frontend-build
+python scripts/ci/run_checks.py frontend-android-plugin
 ```
+
+员工端 APK 使用 `python scripts/build-field-apk.py` 构建；它先执行官方 `flutter pub get` 生成注册表，再校验注册表与构建后的实际 APK，两步任一失败都会阻止交付。`frontend-android-plugin` 是 CI 中的注册表门禁（Linux runner 无 Windows symlink 限制）。
 
 Java 使用 JUnit（Spring Boot 测试依赖已提供），Maven `verify` 执行测试并生成 JaCoCo HTML/XML；Flutter 使用 `flutter test --coverage`。覆盖率不是测试用例，也不证明需求正确。基线见 [coverage-baseline.json](coverage-baseline.json)，来自现有测试实际执行，初期只报告变化，不阻断百分比下降；缺失、损坏、没有可测行的报告仍然失败。Java 统计编译的应用类；Flutter 统计 LCOV 中实际被采集的生产文件，不宣称包含全仓未执行文件。Flutter 未开启分支采集，因此分支指标显示未采集；生成目录、`.g.dart` 和 `.freezed.dart` 排除，普通业务文件不排除。
 

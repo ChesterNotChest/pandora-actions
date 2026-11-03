@@ -1,5 +1,5 @@
 ## Why
-员工端需按 docs/app-pages-20261029/svg-2 的浅色视觉和首页设计落地，当前纸黄色底与等高四格不一致。
+员工端需按 openspec/changes/archive/2026-10-30-app-svg2-frontend/evidence/app-pages-20261029/svg-2 的浅色视觉和首页设计落地，当前纸黄色底与等高四格不一致。
 
 ## What Changes
 - 增加员工端专用浅色色板，页面顶部浅蓝渐变至 42% 处纯白，组件使用浅灰、浅绿、浅橙。
