@@ -2,21 +2,59 @@
 
 规格：[spec.md](spec.md)
 
-本台账为本轮增量：并入 PR #35 新增的下级日志列表要求与 dev #31 的近三天改写窗口及其错误边界；未列出的既有场景未在本轮重审。覆盖状态表示断言是否证明了场景，运行结果另见「最近验证」。
-
-## 当前场景映射
-
-| Requirement | Scenario | 覆盖状态 | 测试位置与 nodeid/参数 | 验证范围或缺口 |
-|---|---|---|---|---|
-| 日志按下级范围提供只读列表 | 上级读到下级日志 | 部分覆盖 | [JournalMysqlTest.java](../../../pandora_server/src/com/pandora/server/tests/JournalMysqlTest.java)::subordinateListExcludesSelfAndHigherPositions<br>[JournalControllerTest.java](../../../pandora_server/src/com/pandora/server/tests/JournalControllerTest.java)::subordinateListCarriesAuthorFacts | MySQL 用例断言团队长只读到一名下属、姓名/职位/日期齐全；控制器用例只验证响应映射与缺省参数。未断言「最近十个业务日」的完整窗口与多页排序。 |
-| 日志按下级范围提供只读列表 | 本人日志不在该列表 | 已覆盖 | [JournalMysqlTest.java](../../../pandora_server/src/com/pandora/server/tests/JournalMysqlTest.java)::subordinateListExcludesSelfAndHigherPositions | 同一日期下同时有本人、下属、上级日志；断言 `total=1` 且只返回下属。 |
-| 日志按下级范围提供只读列表 | 无下属职位得到空集合 | 已覆盖 | [JournalMysqlTest.java](../../../pandora_server/src/com/pandora/server/tests/JournalMysqlTest.java)::subordinateListExcludesSelfAndHigherPositions | 员工调用返回 `total=0`，不是权限拒绝。 |
-| 日志按下级范围提供只读列表 | 日期区间非法 | 未覆盖 | — | 新端点复用 `JournalReader.range`，但本轮没有针对 `/subordinates` 的 start>end 或非法日期请求测试。 |
-| 日志按下级范围提供只读列表 | 无查看权 | 未覆盖 | — | 当前 `jrnl` 查看矩阵没有任何职位配置为 `stp`；没有可构造的拒绝路径测试。 |
-| 日志按下级范围提供只读列表 | 分页 total 与排序同源 | 部分覆盖 | [JournalControllerTest.java](../../../pandora_server/src/com/pandora/server/tests/JournalControllerTest.java)::subordinateListCarriesAuthorFacts | 只验证单页响应；没有多页、日期倒序与 id 兜底的执行断言。 |
-| 日志读写采用日志资源权限 | 查看下级日志 | 待复核 | — | 既有 `hie` 权限行为未在本轮重审；新列表只复用 `JournalAccess.scope`。 |
 
 ## Current Mapping
+
+### Requirement: 日志按下级范围提供只读列表
+
+#### Scenario: 上级读到下级日志
+
+- Test/check:
+  - [ ] pandora_server/src/com/pandora/server/tests/JournalMysqlTest.java::subordinateListExcludesSelfAndHigherPositions
+  - [ ] pandora_server/src/com/pandora/server/tests/JournalControllerTest.java::subordinateListCarriesAuthorFacts
+- Assertion scope: MySQL 用例断言团队长只读到一名下属、姓名/职位/日期齐全；控制器用例只验证响应映射与缺省参数。未断言「最近十个业务日」的完整窗口与多页排序。 只验证单页响应；没有多页、日期倒序与 id 兜底的执行断言。
+- Coverage note: 由旧表迁移，对应测试与断言待重新核对。
+
+
+#### Scenario: 本人日志不在该列表
+
+- Test/check:
+  - [ ] pandora_server/src/com/pandora/server/tests/JournalMysqlTest.java::subordinateListExcludesSelfAndHigherPositions
+- Assertion scope: 同一日期下同时有本人、下属、上级日志；断言 `total=1` 且只返回下属。
+- Coverage note: 由旧表迁移，对应测试与断言待重新核对。
+
+
+#### Scenario: 无下属职位得到空集合
+
+- Test/check:
+  - [ ] pandora_server/src/com/pandora/server/tests/JournalMysqlTest.java::subordinateListExcludesSelfAndHigherPositions
+- Assertion scope: 员工调用返回 `total=0`，不是权限拒绝。
+- Coverage note: 由旧表迁移，对应测试与断言待重新核对。
+
+
+#### Scenario: 日期区间非法
+
+- Test/check:
+  - [ ] 待确定测试定位
+- Assertion scope: 新端点复用 `JournalReader.range`，但本轮没有针对 `/subordinates` 的 start>end 或非法日期请求测试。
+- Coverage note: 由旧表迁移，对应测试与断言待重新核对。
+
+
+#### Scenario: 无查看权
+
+- Test/check:
+  - [ ] 待确定测试定位
+- Assertion scope: 当前 `jrnl` 查看矩阵没有任何职位配置为 `stp`；没有可构造的拒绝路径测试。
+- Coverage note: 由旧表迁移，对应测试与断言待重新核对。
+
+### Requirement: 日志读写采用日志资源权限
+
+#### Scenario: 查看下级日志
+
+- Test/check:
+  - [ ] 待确定测试定位
+- Assertion scope: 既有 `hie` 权限行为未在本轮重审；新列表只复用 `JournalAccess.scope`。
+- Coverage note: 由旧表迁移，对应测试与断言待重新核对。
 
 ### Requirement: 日志业务异常按统一错误族映射
 
@@ -167,7 +205,3 @@
 - Test/check:
   - [X] pandora_server/src/com/pandora/server/tests/JournalInitialTagMysqlTest.java::initialTagsCannotBypassJournalCreatePermission
 - Assertion scope: 无目标日志创建/写入资格的用户携带合法 initialTagIds 仍返回 403，不写日志、不写标签关系、不投递报告。
-
-## 组织范围下级定义回归（2026-11-02）
-
-下级定义以 `backend--role-permission` 为准；不再使用职位较低本身作为跨组织授权证据。生产组织查询与任务、日志及附属目标授权由 `OrganizationSubordinateSqliteTest` 覆盖本人负责团队/部门、同部门其他团队与跨部门拒绝、直属员工、多组织并集、组织/关系/账号失效及负责人变更；本人有效任务关联仍保留，不能据此获得审核权。具体测试方法、命令、执行结果和未完成的 MySQL 集成验证见 `openspec/changes/archive/2026-11-02-scope-subordinates-to-owned-organizations/evidence/department-tree-permissions-20261102.md`。历史通过记录不替代本次结果，SQLite 不证明 MySQL 方言或并发锁行为。
