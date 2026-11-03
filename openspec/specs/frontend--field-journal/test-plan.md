@@ -397,7 +397,7 @@ Spec: [spec.md](spec.md)
 
 ## 2026-10-26 日志布局审阅映射
 
-以下为测试源码映射，执行结果见 `docs/validation/journal-layout-20261026.md`。
+以下为测试源码映射，执行结果见 `openspec/changes/archive/2026-10-26-add-employee-calendar-and-system-audit/evidence/journal-layout-20261026.md`。
 
 | Requirement | Scenario / 行为 | Test/check | 范围 |
 |---|---|---|---|

@@ -59,6 +59,7 @@ def main():
     args = parser.parse_args()
     try:
         if args.check == 'specs':
+            run([sys.executable, 'scripts/ci/check_no_docs.py'])
             run([executable('openspec'), 'validate', '--all', '--strict'])
         elif args.check == 'infrastructure':
             run([sys.executable, '-m', 'unittest', 'discover', '-s', 'scripts/ci/tests'])
