@@ -481,8 +481,8 @@ abstract class Openapi extends ChopperService {
   ///@param start_time_to
   Future<chopper.Response<ApiResponseListDailyItemView>> apiDailyItemsGet({
     String? authorization,
-    String? startTimeFrom,
-    String? startTimeTo,
+    required String? startTimeFrom,
+    required String? startTimeTo,
   }) {
     generatedMapping.putIfAbsent(
       ApiResponseListDailyItemView,
@@ -503,8 +503,8 @@ abstract class Openapi extends ChopperService {
   @GET(path: '/api/daily-items')
   Future<chopper.Response<ApiResponseListDailyItemView>> _apiDailyItemsGet({
     @Header('Authorization') String? authorization,
-    @Query('start_time_from') String? startTimeFrom,
-    @Query('start_time_to') String? startTimeTo,
+    @Query('start_time_from') required String? startTimeFrom,
+    @Query('start_time_to') required String? startTimeTo,
     @chopper.Tag()
     SwaggerMetaData swaggerMetaData = const SwaggerMetaData(
       description: '',

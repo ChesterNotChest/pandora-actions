@@ -49,7 +49,7 @@ public class DailyItemRepository {
             return Optional.empty();
         }
         Object[] row = rows.get(0);
-        return Optional.of(new Ownership(((Number) row[0]).longValue(), (Boolean) row[1]));
+        return Optional.of(new Ownership(((Number) row[0]).longValue()));
     }
 
     /** 在 owner 已匹配后锁定并读取待修改/删除的有效行。 */
@@ -80,6 +80,6 @@ public class DailyItemRepository {
     }
 
     /** 最小归属事实；不把内容暴露给调用方。 */
-    public record Ownership(long ownerId, boolean disabled) {
+    public record Ownership(long ownerId) {
     }
 }

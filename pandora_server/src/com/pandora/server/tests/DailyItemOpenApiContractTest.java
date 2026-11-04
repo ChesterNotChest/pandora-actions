@@ -57,6 +57,48 @@ class DailyItemOpenApiContractTest {
         }
     }
 
+    @Test
+    @DisplayName("两份契约快照都把每日事项范围边界标为必填 String")
+    void rangeBoundsAreRequiredStrings() throws Exception {
+        for (Path path : List.of(serverContract(), clientContract())) {
+            JsonNode queryParameters = JSON.readTree(Files.readString(path))
+                    .path("paths").path("/api/daily-items").path("get").path("parameters");
+            for (String name : List.of("start_time_from", "start_time_to")) {
+                JsonNode parameter = parameter(queryParameters, path, name);
+                assertTrue(parameter.path("required").asBoolean(), path + " 的 " + name + " 应为必填");
+                assertEquals("query", parameter.path("in").asString(), path + " 的 " + name + " 应为查询参数");
+                assertEquals("string", parameter.path("schema").path("type").asString(),
+                        path + " 的 " + name + " 应为 String");
+                assertFalse(parameter.path("schema").has("format"),
+                        path + " 的 " + name + " 不应声明 format，避免生成客户端改为 DateTime");
+            }
+        }
+    }
+
+    @Test
+    @DisplayName("生成客户端每日事项范围参数保持必填字符串")
+    void generatedDailyItemRangeUsesRequiredStrings() throws Exception {
+        Path source = Path.of("..", "pandora_actions", "lib", "core", "api", "generated", "openapi.swagger.dart");
+        String dart = Files.readString(source);
+        int start = dart.indexOf("apiDailyItemsGet({");
+        int end = dart.indexOf("})", start);
+        assertTrue(start >= 0 && end > start, "缺少生成客户端的范围读取方法");
+        String signature = dart.substring(start, end);
+        assertTrue(signature.contains("required String? startTimeFrom"));
+        assertTrue(signature.contains("required String? startTimeTo"));
+    }
+
+    private static JsonNode parameter(JsonNode parameters, Path path, String name) {
+        if (parameters.isArray()) {
+            for (JsonNode parameter : parameters) {
+                if (name.equals(parameter.path("name").asString())) {
+                    return parameter;
+                }
+            }
+        }
+        throw new AssertionError(path + " 缺少范围参数 " + name);
+    }
+
     private static void assertOperation(JsonNode paths, String resource, String method, String operationId) {
         JsonNode operation = paths.path(resource).path(method);
         assertFalse(operation.isMissingNode(), "缺少 " + method + " " + resource);

@@ -3201,7 +3201,7 @@
           {
             "in": "query",
             "name": "start_time_from",
-            "required": false,
+            "required": true,
             "schema": {
               "type": "string"
             }
@@ -3209,7 +3209,7 @@
           {
             "in": "query",
             "name": "start_time_to",
-            "required": false,
+            "required": true,
             "schema": {
               "type": "string"
             }

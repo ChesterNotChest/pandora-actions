@@ -9,6 +9,7 @@ import com.pandora.server.services.BusinessTime;
 import com.pandora.server.services.DailyItemService;
 import com.pandora.server.services.PermissionService;
 import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -52,7 +53,9 @@ public class DailyItemController {
     @Operation(operationId = "dailyItemList", summary = "读取每日事项范围")
     public ApiResponse<List<DailyItemView>> list(
             @RequestHeader(name = AUTHORIZATION_HEADER, required = false) String token,
+            @Parameter(required = true)
             @RequestParam(value = "start_time_from", required = false) String startTimeFrom,
+            @Parameter(required = true)
             @RequestParam(value = "start_time_to", required = false) String startTimeTo) {
         long actorId = permissions.currentActor(token).id();
         Instant from = parseInstant(startTimeFrom, "start_time_from");

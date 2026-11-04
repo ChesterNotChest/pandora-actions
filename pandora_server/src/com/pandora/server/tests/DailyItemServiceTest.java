@@ -95,7 +95,7 @@ class DailyItemServiceTest {
     @DisplayName("他人有效事项修改/删除返回 FORBIDDEN，且不读取更新行")
     void nonOwnerCannotEditOrDelete() {
         when(repository.lockActiveOwnership(1L))
-                .thenReturn(Optional.of(new DailyItemRepository.Ownership(OTHER, false)));
+                .thenReturn(Optional.of(new DailyItemRepository.Ownership(OTHER)));
 
         assertForbidden(() -> service.edit(ACTOR, 1L, new DailyItemEditRequest("x", null)));
         assertForbidden(() -> service.delete(ACTOR, 1L));
@@ -120,7 +120,7 @@ class DailyItemServiceTest {
     void patchOnlyContentKeepsStartTime() {
         DailyItem item = item(1L, ACTOR, "old", START, PAST);
         when(repository.lockActiveOwnership(1L))
-                .thenReturn(Optional.of(new DailyItemRepository.Ownership(ACTOR, false)));
+                .thenReturn(Optional.of(new DailyItemRepository.Ownership(ACTOR)));
         when(repository.lockActiveByIdAndOwner(1L, ACTOR)).thenReturn(Optional.of(item));
 
         DailyItemView view = service.edit(ACTOR, 1L, new DailyItemEditRequest("  new  ", null));
@@ -138,7 +138,7 @@ class DailyItemServiceTest {
     void patchOnlyStartTimeKeepsContent() {
         DailyItem item = item(1L, ACTOR, "old", START, PAST);
         when(repository.lockActiveOwnership(1L))
-                .thenReturn(Optional.of(new DailyItemRepository.Ownership(ACTOR, false)));
+                .thenReturn(Optional.of(new DailyItemRepository.Ownership(ACTOR)));
         when(repository.lockActiveByIdAndOwner(1L, ACTOR)).thenReturn(Optional.of(item));
 
         DailyItemView view = service.edit(ACTOR, 1L, new DailyItemEditRequest(
@@ -166,7 +166,7 @@ class DailyItemServiceTest {
     void deleteMarksDisabledAndRefreshesUpdatedAt() {
         DailyItem item = item(1L, ACTOR, "old", START, PAST);
         when(repository.lockActiveOwnership(1L))
-                .thenReturn(Optional.of(new DailyItemRepository.Ownership(ACTOR, false)));
+                .thenReturn(Optional.of(new DailyItemRepository.Ownership(ACTOR)));
         when(repository.lockActiveByIdAndOwner(1L, ACTOR)).thenReturn(Optional.of(item));
 
         service.delete(ACTOR, 1L);

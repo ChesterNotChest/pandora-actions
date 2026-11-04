@@ -80,6 +80,7 @@ public class DailyItemService {
     }
 
     private DailyItem ownedItem(long ownerId, long itemId) {
+        // 固定先锁定归属事实，再锁定目标行；所有写入必须保持此顺序。
         DailyItemRepository.Ownership ownership = repository.lockActiveOwnership(itemId)
                 .orElseThrow(ApiException::dailyItemNotFound);
         if (ownership.ownerId() != ownerId) {

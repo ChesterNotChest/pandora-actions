@@ -390,8 +390,8 @@ final class _$Openapi extends Openapi {
   @override
   Future<Response<ApiResponseListDailyItemView>> _apiDailyItemsGet({
     String? authorization,
-    String? startTimeFrom,
-    String? startTimeTo,
+    required String? startTimeFrom,
+    required String? startTimeTo,
     SwaggerMetaData swaggerMetaData = const SwaggerMetaData(
       description: '',
       summary: '读取每日事项范围',
