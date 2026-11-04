@@ -76,10 +76,17 @@ class JournalMysqlTest {
         LocalDate today=dates.today();
         String original="  @任务 12\n第一项\n第二项  ";
         JournalView first=writer.save(owner,owner.id(),today,original);
-        assertEquals(original,reader.get(owner,first.id()).content());
+        assertNotNull(first.createdAt(),"保存响应必须回传创建时刻");
+        JournalView read=reader.get(owner,first.id());
+        assertEquals(original,read.content());
+        assertNotNull(read.createdAt(),"读取视图必须回传创建时刻");
+        assertTrue(Math.abs(Duration.between(first.createdAt(),read.createdAt()).toMillis())<2,
+                "读取视图的创建时刻必须与写入时一致");
         JournalView second=writer.save(owner,owner.id(),today,"改写");
         assertEquals(first.id(),second.id()); assertEquals(first.creatorId(),second.creatorId());
         assertEquals(first.date(),second.date());
+        assertTrue(Math.abs(Duration.between(first.createdAt(),second.createdAt()).toMillis())<2,
+                "改写不改变创建时刻");
         code(403,()->writer.save(peer,owner.id(),today,"不得保存"));
         code(403,()->reader.get(peer,first.id()));
         assertEquals("改写",reader.get(owner,first.id()).content());

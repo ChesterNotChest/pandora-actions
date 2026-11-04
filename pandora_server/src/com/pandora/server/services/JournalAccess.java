@@ -27,12 +27,14 @@ public class JournalAccess {
     public static final java.time.Duration EDIT_WINDOW = java.time.Duration.ofHours(24);
 
     /**
-     * 日志正文、引用与普通标签的唯一写窗口：`当前 - 新建 < 24 小时`。
+     * 日志正文、引用与普通标签的唯一写窗口：`0 ≤ 当前 - 新建 < 24 小时`。
      * 直接做时间戳减法，不按业务日判断；补写创建的日志同样有这一天窗口。
+     * 下界 0 用于把「创建时刻晚于当前瞬时」的行（直接 SQL 写入未来业务日）判为窗口外。
      */
     public static boolean isEditable(java.time.Instant createdAt, java.time.Instant now) {
         if (createdAt == null || now == null) return false;
-        return java.time.Duration.between(createdAt, now).compareTo(EDIT_WINDOW) < 0;
+        java.time.Duration elapsed = java.time.Duration.between(createdAt, now);
+        return !elapsed.isNegative() && elapsed.compareTo(EDIT_WINDOW) < 0;
     }
 
     /**

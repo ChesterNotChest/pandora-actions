@@ -22,6 +22,7 @@ import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
 import java.time.Clock;
+import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
@@ -129,5 +130,28 @@ class JournalCrossDayPolicyTest {
                 jdbc.queryForObject("select content from journal where id=?", String.class, id));
         assertEquals(today, jdbc.queryForObject("select business_date from journal where id=?",
                 LocalDate.class, id));
+    }
+
+    /** 补写创建必须盖本次写入的服务端瞬时，而不是业务日零点；随后仍按窗口可编辑。 */
+    @Test void backfillStampsServerInstantAndStaysEditableWithinWindow() {
+        var owner = user();
+        LocalDate target = dates.today().minusDays(1);
+
+        var created = productionWriter.save(owner, owner.id(), target, "补写昨天的原文");
+        assertNotNull(created.createdAt(), "创建响应必须回传创建时刻");
+        assertEquals(target, created.date());
+        assertTrue(Math.abs(Duration.between(created.createdAt(), Instant.now()).toSeconds()) < 60,
+                "创建时刻必须是本次写入的服务端瞬时");
+        assertTrue(Math.abs(Duration.between(target.atStartOfDay(ZONE).toInstant(),
+                        created.createdAt()).toSeconds()) > 3600,
+                "创建时刻不应被回填为业务日零点");
+
+        var updated = productionWriter.save(owner, owner.id(), target, "窗口内再改一次");
+        assertEquals(created.id(), updated.id(), "窗口内改写是更新同一条");
+        assertNotNull(updated.createdAt());
+        assertTrue(Math.abs(Duration.between(created.createdAt(), updated.createdAt()).toMillis()) < 2,
+                "改写不改变创建时刻");
+        assertEquals("窗口内再改一次",
+                jdbc.queryForObject("select content from journal where id=?", String.class, created.id()));
     }
 }

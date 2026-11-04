@@ -200,6 +200,12 @@ class FakeJournalRepository
   JournalReportState reportStateAfterSave;
   String? reportMessageAfterSave;
 
+  /// 保存成功后写入并回传的创建时刻；为 null 时模拟旧接口不回传 `createdAt`。
+  ///
+  /// 生产服务端的保存响应与读取响应都带该字段，页面据此判定建后 24 小时窗口；
+  /// 默认 null 保持「缺少创建时刻 → 历史日期只读」的旧兼容路径。
+  DateTime? createdAtAfterSave;
+
   Duration saveDelay;
   Duration loadDelay;
   Duration readDelay;
@@ -405,6 +411,8 @@ class FakeJournalRepository
       id: existing?.id ?? '${1000 + ++_sequence}',
       businessDate:
           existing?.businessDate ?? businessDate ?? journalTestBusinessDate,
+      // 更新沿用首次创建时刻；新建时按用例配置回传，未配置则模拟旧接口。
+      createdAt: existing?.createdAt ?? createdAtAfterSave,
       // 原文按提交原样落库：测试替身也不 trim、不改写，以免掩盖「原文不 trim」的要求。
       body: draft.body,
       references: List<JournalTaskRef>.unmodifiable(draft.references),

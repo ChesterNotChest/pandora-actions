@@ -87,6 +87,49 @@ void main() {
     expect(find.text('选择标签'), findsNothing);
   });
 
+  testWidgets('backfilledEntryStaysEditableWithinWindow', (tester) async {
+    tester.view.physicalSize = const Size(900, 1400);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    // 服务端回传创建时刻，且距当前不足 24 小时：补写成功不等于立刻只读。
+    final FakeJournalRepository repository = FakeJournalRepository()
+      ..createdAtAfterSave = journalTestInstant;
+    await pumpBackfill(
+      tester,
+      repository,
+      annotations: FakeAnnotationRepository(),
+    );
+
+    await tester.enterText(
+      find.byKey(const Key('journal-body-field')),
+      '窗口内可改',
+    );
+    await tester.pump();
+    await tapSave(tester);
+    await tester.tap(find.text('确认补写'));
+    await tester.pumpAndSettle();
+
+    expect(repository.saveCount, 1);
+    expect(find.text('补写成功，已保存。'), findsOneWidget);
+    expect(find.byKey(const Key('journal-readonly-body')), findsNothing);
+    expect(find.byKey(const Key('journal-body-field')), findsOneWidget);
+    expect(find.byKey(const Key('journal-save-button')), findsOneWidget);
+
+    // 再改一次应更新同一条日志，不新建第二条。
+    await tester.enterText(
+      find.byKey(const Key('journal-body-field')),
+      '窗口内再改一次',
+    );
+    await tester.pump();
+    await tapSave(tester);
+    await tester.pumpAndSettle();
+
+    expect(repository.saveCount, 2);
+    expect(repository.storedEntryCount, 1);
+    expect(repository.storedEntries.single.body, '窗口内再改一次');
+    expect(find.byKey(const Key('journal-readonly-body')), findsNothing);
+  });
+
   testWidgets('cancelBackfillConfirmationKeepsDraftAndSendsNothing', (
     tester,
   ) async {

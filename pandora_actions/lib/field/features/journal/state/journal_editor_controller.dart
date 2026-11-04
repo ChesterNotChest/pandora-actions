@@ -558,7 +558,9 @@ class JournalEditorController extends ChangeNotifier {
           message: _statusMessage,
         );
       }
-      if (!backfillConfirmed) {
+      // 确认门只挡「创建一条历史日志」；补写成功后仍在 24 小时窗口内的更新是
+      // 普通改写，不需要再确认一次日期。
+      if (!hasExistingEntry && !backfillConfirmed) {
         _lastSubmitStatus = JournalSubmitStatus.confirmationRequired;
         _statusMessage = '补写后 24 小时内仍可编辑，请确认补写日期。';
         _safeNotify();
