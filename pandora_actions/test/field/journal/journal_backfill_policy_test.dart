@@ -69,6 +69,10 @@ void main() {
 
     await tapSave(tester);
     expect(find.text('确认补写历史日志？'), findsOneWidget);
+    expect(
+      find.text('将为该日期新建一条日志，保存后 24 小时内仍可编辑。'),
+      findsOneWidget,
+    );
     expect(repository.saveCount, 0);
     await tester.tap(find.text('确认补写'));
     await tester.pumpAndSettle();

@@ -21,18 +21,19 @@
 
 - [x] 3.1 `JournalEntry.createdAt` 与 `editableAt(24h)`，`JournalApiRepository` 解析并回传创建时刻；验证：`flutter test test/field/journal` 中读取与补写用例使用该字段。
 - [x] 3.2 `JournalEditorController.isReadOnly` 按创建时刻判定、缺失时回退「今天可编辑」，新增 `switchToDate`；验证：`journal_backfill_policy_test.dart::reopenBackfilledDateShowsReadOnlyFullTextWithTags`、`::existingHistoricalEntryHasNoEditOrTagAffordance`。
-- [x] 3.3 编辑器内「今天 / 昨天 / 前天」入口只切换目标业务日并重读该日草稿与日志，不隐式保存；验证：`journal_calendar_page.dart` 的三日标签 + `switchToDate`，`journal_backfill_test.dart` 的跨日用例。
+- [x] 3.3 「今天 / 昨天 / 前天」入口只切换目标业务日并重读该日草稿与日志，不隐式保存；验证：`field_journal_page_test.dart::编辑器内三日切换只换目标日且保留今天草稿`（切到昨天进入补写表单、`saveCount` 不变、切回今天草稿恢复）。
 - [x] 3.4 补写确认与成功文案改为「保存后 24 小时内仍可编辑」，月历提示同步；验证：`journal_backfill_policy_test.dart::confirmBackfillSubmitsOnceWithTagsAndBecomesReadOnly` 断言「补写成功，已保存。」。
 - [x] 3.5 首页改为月历：七列、已保存填充、今天边框、选中态、窗口外空日期不提供创建；验证：`journal_calendar_policy_test.dart::homeShowsMonthMarkersTodayBorderAndSelectedState`、`journal_calendar_page_test.dart::日期单独一行，正文间隔12且最多两行，窗口外空日期不能补写`。
 - [x] 3.6 单一正文落地：编辑区不再拆「当天工作 / 后续计划」，旧 v1 两段按顺序合并为一篇且旧计划与引用不丢；验证：`journal_content_codec_test.dart::两段旧原文无损合并为单一正文，plan 与引用都不丢`、`field_journal_page_test.dart::日期只出现一次且实际位于页眉，正文只有一个输入区`。
 - [x] 3.7 新增客户端用例 `journal_backfill_policy_test.dart::backfilledEntryStaysEditableWithinWindow`：替身回传创建时刻，断言补写成功后保留正文输入与保存勾，再改一次仍更新同一条；验证：该用例随 `flutter test test/field/journal` 通过（239 项）。
 - [x] 3.8 修正补写确认门：`JournalEditorController.submit` 只在「创建缺失日期」时要求 `backfillConfirmed`，已有日志在窗口内更新不再重复确认；验证：`backfilledEntryStaysEditableWithinWindow` 的第二次保存只发一次写入且 id 不变。
-- [ ] 3.9 补补写确认弹窗正文「保存后 24 小时内仍可编辑」的断言：当前只有实现文案（`field_journal_page.dart`），无用例断言；验证：`journal_backfill_policy_test.dart` 扩展确认用例，断言弹窗正文包含该文案。
-- [ ] 3.10 补领域用例 `journal_backfill_policy_test.dart` 之外的 `journal_domain_test.dart::旧创建时刻超过24小时时不可编辑`，覆盖「按 `createdAt` 超窗」而不是「缺少创建时刻」的兜底分支；验证：该用例存在且随 `flutter test test/field/journal` 通过。
+- [x] 3.9 补补写确认弹窗正文「保存后 24 小时内仍可编辑」的断言；验证：`confirmBackfillSubmitsOnceWithTagsAndBecomesReadOnly` 断言整句正文。
+- [x] 3.10 补领域用例 `journal_domain_test.dart::旧创建时刻超过24小时时不可编辑` 与 `::缺少创建时刻或创建时刻晚于当前瞬时都不可编辑`，覆盖「按 `createdAt` 超窗」而不是兜底分支；`JournalEntry.editableAt` 同步补 `0 ≤` 下界与服务端一致。
+- [ ] 3.11 补编辑器内切到「已有日志日期」的用例（窗口内载入可编辑正文、超窗载入只读正文与标签）；当前只有首页摘要打开只读全文的路由断言。验证：`field_journal_page_test.dart::编辑器内切到昨天已有日志时载入对应正文` 存在并通过。
 
 ## 4. 验证
 
-- [x] 4.1 跑前端日志套件：`flutter test test/field/journal` → 239 项全部通过（2026-11-04 本机）。
+- [x] 4.1 跑前端日志套件：`flutter test test/field/journal` → 243 项全部通过（2026-11-04 本机）。
 - [x] 4.2 跑服务端编译：`.\mvnw.cmd -o -DskipTests test-compile` → BUILD SUCCESS（2026-11-04 本机）。
 - [x] 4.3 跑规格校验：`openspec validate journal-edit-within-24h --strict` 与 `openspec validate --specs` → 全部通过（2026-11-04 本机）。
 - [x] 4.4 补 `createdAt` 显式断言：`JournalMysqlTest` 断言保存响应与读取视图的创建时刻非空且一致、改写后不变；`JournalCrossDayPolicyTest::backfillStampsServerInstantAndStaysEditableWithinWindow` 断言创建时刻是本次写入瞬时而不是业务日零点，并且窗口内改写成功；同步改写 `test-plan.md` 对应 `Coverage note`；验证：`.\mvnw.cmd -o -DskipTests test-compile` 通过，MySQL 用例待 CI 执行。
@@ -41,5 +42,5 @@
 
 - 合入后在 CI 跑 backend / frontend / contract 作业，MySQL 用例转绿后才算 2.6 完成。
 - 归档变更（`openspec archive journal-edit-within-24h`），把增量同步进 `openspec/specs/`，并按 anvil 维护 `backend--journal` 与 `frontend--field-journal` 的 `test-plan.md` sidecar。
-- `review.md` 已由独立上下文补出（2026-11-04，`VERDICT: APPROVE`，Blocking 无）。其 Non-Blocking 建议里「今天新建或更新补『创建人不变』」与「三日切换补具名待建用例」两项仍待处理，任何语义改动都需重新复核。
+- `review.md` 已由独立上下文补出并经两轮复核（2026-11-04，`VERDICT: APPROVE`，Blocking 无）；剩余 4 条措辞建议记录在其 Non-Blocking 中，改动任何场景语义都需重新复核。
 - `openspec validate journal-edit-within-24h --strict` 每次改规格后重跑；当前通过。

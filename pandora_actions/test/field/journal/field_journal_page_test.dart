@@ -995,5 +995,59 @@ void main() {
       expect(saveButton().hitTestable(), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
+
+    testWidgets('编辑器内三日切换只换目标日且保留今天草稿', (tester) async {
+      tester.view.physicalSize = const Size(1200, 2700);
+      tester.view.devicePixelRatio = 3.0;
+      addTearDown(tester.view.reset);
+      final FakeJournalRepository repository = FakeJournalRepository();
+      await tester.pumpWidget(
+        journalTestHost(
+          JournalEditorPage(
+            repository: repository,
+            clock: TestJournalClock(journalTestInstant),
+            businessDate: journalTestBusinessDate,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      String headerText() => tester
+          .widgetList<Text>(
+            find.descendant(
+              of: find.byKey(const Key('journal-header-date')),
+              matching: find.byType(Text),
+            ),
+          )
+          .map((Text text) => text.data ?? '')
+          .join('|');
+
+      final String todayHeader = headerText();
+      await tester.enterText(bodyField(), '今天草稿');
+      await tester.pumpAndSettle();
+
+      await tester.ensureVisible(
+        find.byKey(const Key('journal-day-tab-yesterday')),
+      );
+      await tester.tap(find.byKey(const Key('journal-day-tab-yesterday')));
+      await tester.pumpAndSettle();
+
+      expect(repository.saveCount, 0);
+      expect(headerText(), isNot(todayHeader));
+      expect(
+        tester.widget<TextField>(bodyField()).controller?.text,
+        isEmpty,
+      );
+
+      await tester.tap(find.byKey(const Key('journal-day-tab-today')));
+      await tester.pumpAndSettle();
+
+      expect(headerText(), todayHeader);
+      expect(
+        tester.widget<TextField>(bodyField()).controller?.text,
+        '今天草稿',
+      );
+      expect(repository.saveCount, 0);
+    });
   });
 }

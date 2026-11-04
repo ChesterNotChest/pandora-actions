@@ -127,6 +127,37 @@ void main() {
     });
   });
 
+  group('日志编辑窗口', () {
+    test('旧创建时刻超过24小时时不可编辑', () {
+      final DateTime now = DateTime.utc(2026, 11, 4, 12);
+      final JournalEntry entry = JournalEntry(
+        id: 'journal-old',
+        businessDate: DateTime.utc(2026, 11, 3),
+        body: '正文',
+        createdAt: now.subtract(const Duration(hours: 24)),
+      );
+      expect(entry.editableAt(now), isFalse);
+      expect(entry.editableAt(now.subtract(const Duration(seconds: 1))), isTrue);
+    });
+
+    test('缺少创建时刻或创建时刻晚于当前瞬时都不可编辑', () {
+      final DateTime now = DateTime.utc(2026, 11, 4, 12);
+      final JournalEntry noStamp = JournalEntry(
+        id: 'journal-no-stamp',
+        businessDate: DateTime.utc(2026, 11, 3),
+        body: '正文',
+      );
+      expect(noStamp.editableAt(now), isFalse);
+      final JournalEntry future = JournalEntry(
+        id: 'journal-future',
+        businessDate: DateTime.utc(2026, 11, 4),
+        body: '正文',
+        createdAt: now.add(const Duration(minutes: 1)),
+      );
+      expect(future.editableAt(now), isFalse);
+    });
+  });
+
   group('未连接默认实现', () {
     test('每个方法都显式失败，不返回空结果或假成功', () async {
       const UnavailableJournalRepository repository =

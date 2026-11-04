@@ -14,7 +14,7 @@
 - Test/check:
   - [X] `pandora_server/src/com/pandora/server/tests/JournalWritePolicyMysqlTest.java::todayCreateAndUpdateReuseSameRow`
   - [X] `pandora_server/src/com/pandora/server/tests/JournalRecentEditTest.java::todayCreateAndUpdateReuseOneRow`
-- Assertion scope: 已有今天日志时更新同一条，id 与业务日期不变、正文更新为新提交内容且不新增行；缺行时创建一条并写入日期、创建人与正文。
+- Assertion scope: 已有今天日志时更新同一条，id、创建人与业务日期不变，正文更新为新提交内容且不新增行；缺行时创建一条并写入日期、创建人与正文。
 
 #### Scenario: 补写昨天或前天
 
@@ -224,8 +224,8 @@
 - Test/check:
   - [X] `pandora_actions/test/field/journal/journal_backfill_policy_test.dart::confirmBackfillSubmitsOnceWithTagsAndBecomesReadOnly`
   - [X] `pandora_actions/test/field/journal/journal_backfill_test.dart::补写语义保存先确认再写入`
-- Assertion scope: 保存前出现确认弹窗且 `saveCount` 为 0；确认后只写入一次，初始标签随首次保存提交，成功后显示「补写成功，已保存。」。
-- Coverage note: 两处用例都只断言弹窗标题「确认补写历史日志？」，正文里的「保存后 24 小时内仍可编辑」缺少断言；`confirmBackfillSubmitsOnceWithTagsAndBecomesReadOnly` 断言的成功后只读属于「创建时刻缺失」的兜底路径，窗口内可编辑由 `backfilledEntryStaysEditableWithinWindow` 覆盖。
+- Assertion scope: 保存前出现确认弹窗（标题「确认补写历史日志？」，正文含「保存后 24 小时内仍可编辑」）且 `saveCount` 为 0；确认后只写入一次，初始标签随首次保存提交，成功后显示「补写成功，已保存。」。
+- Coverage note: `confirmBackfillSubmitsOnceWithTagsAndBecomesReadOnly` 断言的成功后只读属于「创建时刻缺失」的兜底路径；窗口内可编辑由 `backfilledEntryStaysEditableWithinWindow` 覆盖。
 
 #### Scenario: 取消确认
 
@@ -252,9 +252,9 @@
 
 - Test/check:
   - [X] `pandora_actions/test/field/journal/journal_backfill_policy_test.dart::existingHistoricalEntryHasNoEditOrTagAffordance`
-  - [ ] `pandora_actions/test/field/journal/journal_domain_test.dart::旧创建时刻超过24小时时不可编辑`
-- Assertion scope: 创建时刻缺失的历史日志只渲染只读正文：出现只读全文与正文文本，正文输入框、保存按钮、「选择标签」与「保存日志」都不出现。
-- Coverage note: 「按 `createdAt` 超窗」在本行**未覆盖**：第一行走无创建时刻的兜底分支，未构造带旧 `createdAt` 的对象；第二行是待新增的领域用例，`journal_domain_test.dart` 目前没有 `createdAt` / `editableAt` 断言。该用例也未加载任何标签、未断言取消入口。
+  - [X] `pandora_actions/test/field/journal/journal_domain_test.dart::旧创建时刻超过24小时时不可编辑`
+- Assertion scope: 创建时刻缺失的历史日志只渲染只读正文（出现只读全文与正文文本，正文输入框、保存按钮、「选择标签」与「保存日志」都不出现）；创建满 24 小时的日志 `editableAt` 为 false，早一秒为 true。
+- Coverage note: 第一行走无创建时刻的兜底分支，未构造带旧 `createdAt` 的对象，也未加载标签、未断言取消入口；第二行只断言领域判据，不渲染页面。创建时刻晚于当前瞬时的边界由 `journal_domain_test.dart::缺少创建时刻或创建时刻晚于当前瞬时都不可编辑` 覆盖。
 
 #### Scenario: 历史并发冲突
 
@@ -268,16 +268,16 @@
 #### Scenario: 切换到昨天
 
 - Test/check:
-  - [ ] `cd pandora_actions && flutter test test/field/journal/field_journal_page_test.dart`
-- Assertion scope: 点按「昨天」后切换为目标日的补写表单，今天未提交内容仍保留在今天草稿。
-- Coverage note: 页面已渲染 `journal-day-switch` 与 `journal-day-tab-*`，但没有针对切换行为的用例；整文件运行只覆盖页面其余行为。
+  - [X] `pandora_actions/test/field/journal/field_journal_page_test.dart::编辑器内三日切换只换目标日且保留今天草稿`
+- Assertion scope: 编辑器内点按「昨天」后页眉日期变为昨天、正文清空，`saveCount` 仍为 0；点回「今天」后页眉恢复、今天的草稿正文恢复。
+- Coverage note: `journal-initial-tags` 在今天创建表单同样渲染，不作为「补写表单」的排他证据，本行也不断言它；未逐一点按「前天」，未断言目标日已有日志时的载入分支。
 
 #### Scenario: 切换到已有日志的日期
 
 - Test/check:
-  - [ ] `cd pandora_actions && flutter test test/field/journal/journal_backfill_test.dart`
-- Assertion scope: 目标日已有日志且窗口内时载入可编辑正文，超窗时载入只读正文与标签。
-- Coverage note: 无直接用例；窗口判定由控制器 `isReadOnly` 间接覆盖。
+  - [ ] `pandora_actions/test/field/journal/field_journal_page_test.dart::编辑器内切到昨天已有日志时载入对应正文`
+- Assertion scope: 编辑器内切到已有日志的日期且窗口内时载入可编辑正文，超窗时载入只读正文与标签。
+- Coverage note: 该用例待新增（当前不存在）；编辑器内切到已有日志的分支没有自动化覆盖，首页摘要只会调用只读全文路由（`openJournalRead`），也不渲染全文。
 
 ### Requirement: 已保存日志提供独立评论区
 
@@ -330,7 +330,7 @@
   - [X] `pandora_actions/test/field/journal/journal_backfill_policy_test.dart::existingHistoricalEntryHasNoEditOrTagAffordance`
   - [X] `pandora_actions/test/field/journal/journal_read_policy_test.dart::historicalJournalShowsTagsWithoutOrdinaryEditing`
 - Assertion scope: 窗口外历史日志不显示正文输入、保存按钮、「选择标签」与「保存日志」；已保存标签以文本呈现，且不出现「添加标签」与「修改日志」入口。
-- Coverage note: 两行都走「缺少 `createdAt` 的历史日期兜底」，未构造创建时刻已满 24 小时的对象；按 `createdAt` 超窗的只读路径由「超过建后 24 小时」中的待新增领域用例补。
+- Coverage note: 两行都走「缺少 `createdAt` 的历史日期兜底」，未构造创建时刻已满 24 小时的对象；领域判据由 `journal_domain_test.dart::旧创建时刻超过24小时时不可编辑` 覆盖，页面级超窗只读仍无自动化用例。
 
 ### Requirement: 日志按月查看历史
 
@@ -529,8 +529,9 @@
 
 - Test/check:
   - [X] `pandora_actions/test/field/journal/journal_calendar_policy_test.dart::recentThreeDaySummaryUsesTodayBackfillReadOnlyBranches`
-- Assertion scope: 点击近三天摘要中的已有历史日期会路由到只读/编辑全文，三次点击分别命中今天、昨天与前天的路由。
-- Coverage note: 该用例只断言路由调用；「缺失历史进入确认补写」「返回后刷新摘要」「窗口内可编辑与窗口外只读」在摘要层级均无断言。
+  - [X] `pandora_actions/test/field/journal/journal_calendar_policy_test.dart::tappingYesterdayWithoutJournalOpensBackfillForm`
+- Assertion scope: 点击近三天摘要中的「昨天」「前天」分别调用 `openJournalRead`（`read:yesterday` / `read:daybefore`）；点击「今天」后出现 `JournalEditorPage`；昨天没有日志时点击进入编辑器页。
+- Coverage note: 第一行只断言路由调用与编辑器页类型，未渲染只读全文、未区分补写表单与普通编辑器、未断言返回后刷新摘要与窗口内外分支。
 
 #### Scenario: 键盘或小屏或字号放大时的适配
 
