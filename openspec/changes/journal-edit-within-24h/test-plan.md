@@ -56,7 +56,7 @@
 #### Scenario: 升级回填历史创建时刻
 
 - Test/check:
-  - [ ] `pandora_server/src/resources/db/migration/V39__journal_created_at.sql`
+  - [ ] `pandora_server/src/resources/db/migration/V43__journal_created_at.sql`
   - [X] `pandora_server/src/com/pandora/server/tests/JournalWritePolicyMysqlTest.java::existingHistoricalJournalCannotBeRewrittenOrTagged`
 - Assertion scope: 迁移按业务日零点减 8 小时回填 `created_at`，随后收紧为 `NOT NULL DEFAULT CURRENT_TIMESTAMP(3)`；窗口判定侧由显式 `created_at` 夹具断言超出窗口即 409。
 - Coverage note: 迁移文件本身没有自动化用例执行并断言回填结果，第一行是待补的机械检查；历史行落在窗口外由第二行夹具间接体现，回填数值本身未断言；「当前业务日的行回填为当日零点后仍可编辑」也未断言。

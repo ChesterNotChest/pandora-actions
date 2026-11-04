@@ -10,7 +10,7 @@
 
 ## 2. 服务端
 
-- [x] 2.1 `V39__journal_created_at.sql` 新增 `created_at`（UTC、`NOT NULL DEFAULT CURRENT_TIMESTAMP(3)`）并按 `business_date` 回填；回填偏移由 16 小时修正为 8 小时，与 `+08:00` 业务时区的 UTC 换算一致；验证：`.\mvnw.cmd -o -DskipTests test-compile` 通过，迁移由 CI 的 MySQL 作业实际执行。
+- [x] 2.1 `V43__journal_created_at.sql` 新增 `created_at`（UTC、`NOT NULL DEFAULT CURRENT_TIMESTAMP(3)`）并按 `business_date` 回填；回填偏移由 16 小时修正为 8 小时，与 `+08:00` 业务时区的 UTC 换算一致；验证：`.\mvnw.cmd -o -DskipTests test-compile` 通过，迁移由 CI 的 MySQL 作业实际执行。
 - [x] 2.2 `Journal` 记录 `createdAt`（`updatable = false`），`JournalView` 与 `openapi.json` 回传；验证：`pandora_server/openapi.json` 的日志视图含 `createdAt`，读取接口返回该字段。
 - [x] 2.3 `JournalAccess.isEditable` 统一为「当前 − 创建 < 24 小时」，`withinBackfillWindow` 限定 D-2..D；`JournalWriter` 创建走创建窗口、更新走编辑窗口；验证：`JournalWritePolicyMysqlTest`、`JournalRecentEditTest` 的窗口用例。
 - [x] 2.4 `TargetAccess` 的正文、引用与标签资格复用同一判据，与业务日期和是否补写无关；验证：`AnnotationMysqlTest::journalTagEligibilityUsesCreationWindow`、`::backfilledJournalTagEditsRejectedAfterWindow`。

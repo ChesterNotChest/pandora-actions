@@ -27,7 +27,7 @@
 
 ## Impact
 
-- 数据库：`journal.created_at`（Flyway `V39__journal_created_at.sql`），历史行回填，列保留 `DEFAULT CURRENT_TIMESTAMP(3)` 兜底直接 SQL 写入。
+- 数据库：`journal.created_at`（Flyway `V43__journal_created_at.sql`），历史行回填，列保留 `DEFAULT CURRENT_TIMESTAMP(3)` 兜底直接 SQL 写入。
 - 服务端：`Journal`、`JournalView`、`JournalRepository`、`JournalAccess`、`JournalWriter`、`BusinessDate`、`TargetAccess`、`TagProjection`。
 - 契约：`pandora_server/openapi.json`、`pandora_actions/openapi/openapi.json` 与 `openapi.swagger*.dart`。
 - 客户端：`JournalEntry`、`journal_api_repository.dart`、`journal_editor_controller.dart`、`field_journal_page.dart`、`journal_calendar_page.dart`。
