@@ -499,6 +499,64 @@ class TaskServiceTest {
     }
 
     @Test
+    @DisplayName("我的任务：只保留我创建或我有效关联，事件类型再按来源收窄")
+    void mineOnlyAndEventTypeNarrowTheCollection() {
+        // 1 由他人创建且未关联我：默认我的任务不含它。
+        fixture.repository.seed(1, 员工, TaskStatus.IN_PROGRESS, at(1), at(5), at(1), null);
+        // 2 由他人创建并关联我：属于我的任务，且来源是公司事件。
+        fixture.repository.seed(2, 员工, TaskStatus.IN_PROGRESS, at(1), at(6), at(1), null);
+        fixture.taskUsers.seed(2, 队长, null);
+        // 3 我创建但未关联我：属于我的任务，来源是个人事件。
+        fixture.repository.seed(3, 队长, TaskStatus.IN_PROGRESS, at(1), at(7), at(2), null);
+        // 4 我创建并关联我：既属于我的任务，也是个人事件。
+        fixture.repository.seed(4, 队长, TaskStatus.IN_PROGRESS, at(1), at(8), at(3), null);
+        fixture.taskUsers.seed(4, 队长, null);
+
+        List<Long> mine = fixture.service
+                .list(队长, null, null, null, null, false, null, true, null, 0, 10)
+                .items().stream().map(TaskSummaryResponse::id).toList();
+        assertEquals(List.of(2L, 3L, 4L), mine,
+                "我的任务只含我创建或我有效关联，按截止时间升序");
+
+        List<Long> personal = fixture.service
+                .list(队长, null, null, null, null, false, null, true, TaskSource.PERSONAL, 0, 10)
+                .items().stream().map(TaskSummaryResponse::id).toList();
+        assertEquals(List.of(3L, 4L), personal, "个人事件只含我创建的任务");
+
+        PageResult<TaskSummaryResponse> company = fixture.service
+                .list(队长, null, null, null, null, false, null, true, TaskSource.COMPANY, 0, 10);
+        assertEquals(List.of(2L), company.items().stream().map(TaskSummaryResponse::id).toList(),
+                "我的任务与公司事件组合时，只含他人创建并关联我的任务");
+        assertEquals(1, company.total(), "total 与事件类型过滤同源");
+
+        assertEquals(List.of(1L, 2L), fixture.service
+                        .list(队长, null, null, null, null, false, null, false, TaskSource.COMPANY, 0, 10)
+                        .items().stream().map(TaskSummaryResponse::id).toList(),
+                "不限我的任务时，公司事件含他人创建但未关联我的任务");
+
+        assertEquals(4, fixture.service.list(队长, null, 0, 10).total(),
+                "不传 mineOnly 时保持既有可见范围口径");
+    }
+
+    @Test
+    @DisplayName("我的任务与状态、关键词同一条谓词，不扩大可见范围")
+    void mineOnlyComposesWithOtherFiltersWithoutWideningScope() {
+        fixture.repository.seed(1, 员工, TaskStatus.IN_PROGRESS, at(1), at(5), at(1), null);
+        fixture.taskUsers.seed(1, 队长, null);
+        fixture.repository.seed(2, 员工, TaskStatus.CLOSED, at(1), at(6), at(1), at(6));
+        fixture.taskUsers.seed(2, 队长, null);
+        fixture.repository.seed(3, 队长, TaskStatus.IN_PROGRESS, at(1), at(7), at(1), null);
+
+        PageResult<TaskSummaryResponse> result = fixture.service.list(队长,
+                List.of(TaskStatus.IN_PROGRESS), null, null, null, false, null, true, null, 0, 10);
+
+        assertEquals(List.of(1L, 3L),
+                result.items().stream().map(TaskSummaryResponse::id).toList(),
+                "状态边界仍生效，已关闭的我的任务不因默认口径被纳入");
+        assertEquals(2, result.total(), "total 与组合条件同源");
+    }
+
+    @Test
     @DisplayName("排序：进行中先于已关闭，不因已关闭任务截止更近而反转")
     void inProgressSortsBeforeClosed() {
         fixture.repository.seed(1, 员工, TaskStatus.CLOSED, at(1), at(2), at(1), at(2));

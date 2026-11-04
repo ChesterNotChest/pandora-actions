@@ -147,7 +147,8 @@ final class FakeTaskRepository implements TaskRepository {
             Instant rangeStart, Instant rangeEnd,
             Instant rangeDayStart, Instant rangeDayEndExclusive,
             boolean unrestricted, Collection<Long> creatorIds,
-            Collection<Long> associatedUserIds, boolean associatedOnly, Long actorId, Pageable pageable) {
+            Collection<Long> associatedUserIds, boolean associatedOnly,
+            boolean mineOnly, String eventType, Long actorId, Pageable pageable) {
         throw new UnsupportedOperationException("扩展人员匹配须使用真实 SQL 集成测试");
     }
 
@@ -157,7 +158,8 @@ final class FakeTaskRepository implements TaskRepository {
             Instant rangeStart, Instant rangeEnd,
             Instant rangeDayStart, Instant rangeDayEndExclusive,
             boolean unrestricted, Collection<Long> creatorIds,
-            Collection<Long> associatedUserIds, Long targetUserId, Pageable pageable) {
+            Collection<Long> associatedUserIds, Long targetUserId,
+            boolean mineOnly, String eventType, Long actorId, Pageable pageable) {
         throw new UnsupportedOperationException("扩展人员匹配须使用真实 SQL 集成测试");
     }
 
@@ -173,6 +175,9 @@ final class FakeTaskRepository implements TaskRepository {
                                             Collection<Long> creatorIds,
                                             Collection<Long> associatedUserIds,
                                             Long targetUserId,
+                                            boolean mineOnly,
+                                            String eventType,
+                                            Long actorId,
                                             Pageable pageable) {
         Collection<Long> taskIds = associatedUserIds.isEmpty()
                 ? List.of()
@@ -185,6 +190,8 @@ final class FakeTaskRepository implements TaskRepository {
                 .filter(task -> statuses.contains(task.getStatus()))
                 .filter(task -> unrestricted || visibleByFacts(task, creatorIds, taskIds))
                 .filter(task -> targetTaskIds.contains(task.getId()))
+                .filter(task -> matchesMine(task, mineOnly, actorId))
+                .filter(task -> matchesEventType(task, eventType, actorId))
                 .filter(task -> matchesKeyword(task, keyword))
                 .filter(task -> intersectsRange(task, rangeStart, rangeEnd))
                 .sorted(orderWith(firstStatus))
@@ -204,6 +211,8 @@ final class FakeTaskRepository implements TaskRepository {
                                             Collection<Long> creatorIds,
                                             Collection<Long> associatedUserIds,
                                             boolean associatedOnly,
+                                            boolean mineOnly,
+                                            String eventType,
                                             Long actorId,
                                             Pageable pageable) {
         Collection<Long> taskIds = associatedUserIds.isEmpty()
@@ -219,11 +228,31 @@ final class FakeTaskRepository implements TaskRepository {
                 .filter(task -> unrestricted || visibleByFacts(task, creatorIds, taskIds))
                 .filter(task -> !associatedOnly || actorId == null
                         || myAssociatedTaskIds.contains(task.getId()))
+                .filter(task -> matchesMine(task, mineOnly, actorId))
+                .filter(task -> matchesEventType(task, eventType, actorId))
                 .filter(task -> matchesKeyword(task, keyword))
                 .filter(task -> intersectsRange(task, rangeStart, rangeEnd))
                 .sorted(orderWith(firstStatus))
                 .toList();
         return toPage(selected, pageable).map(TaskListRow::of);
+    }
+
+    /** 与生产 JPQL 的 MINE_ONLY_FILTER 对应：我创建或我有效关联。 */
+    private boolean matchesMine(Task task, boolean mineOnly, Long actorId) {
+        if (!mineOnly || actorId == null) return true;
+        return actorId.equals(task.getCreatorId())
+                || associatedTaskIds.apply(List.of(actorId)).contains(task.getId());
+    }
+
+    /** 与生产 JPQL 的 EVENT_TYPE_FILTER 对应：按查看者派生个人/公司事件。 */
+    private boolean matchesEventType(Task task, String eventType, Long actorId) {
+        if (eventType == null || actorId == null) return true;
+        boolean mine = actorId.equals(task.getCreatorId());
+        return switch (eventType) {
+            case "PERSONAL" -> mine;
+            case "COMPANY" -> !mine;
+            default -> throw new UnsupportedOperationException("未知事件类型：" + eventType);
+        };
     }
 
     @Override

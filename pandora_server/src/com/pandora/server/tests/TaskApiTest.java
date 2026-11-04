@@ -317,7 +317,7 @@ class TaskApiTest {
         Instant start = Instant.parse("2026-09-30T16:00:00Z");
         Instant end = Instant.parse("2026-10-31T15:59:59Z");
         when(taskService.list(eq(员工), any(), eq(" alpha "), eq(start), eq(end), eq(true),
-                isNull(), eq(0), eq(20)))
+                isNull(), eq(false), isNull(), eq(0), eq(20)))
                 .thenReturn(PageResult.of(List.of(), 0, 20, 0));
 
         mockMvc.perform(get("/api/tasks")
@@ -329,26 +329,72 @@ class TaskApiTest {
                 .andExpect(status().isOk());
 
         verify(taskService).list(eq(员工), any(), eq(" alpha "), eq(start), eq(end), eq(true),
-                isNull(), eq(0), eq(20));
+                isNull(), eq(false), isNull(), eq(0), eq(20));
     }
 
     @Test
-    @DisplayName("集合读取：不传 associatedOnly 时按 false 交给服务层")
-    void listDefaultsAssociatedOnlyToFalse() throws Exception {
-        when(taskService.list(eq(员工), any(), any(), any(), any(), eq(false), isNull(), eq(0), eq(20)))
+    @DisplayName("集合读取：mineOnly 与事件类型原样交给服务层")
+    void listPassesMineOnlyAndEventTypeToService() throws Exception {
+        when(taskService.list(eq(员工), any(), any(), any(), any(), eq(false),
+                isNull(), eq(true), eq(TaskSource.PERSONAL), eq(0), eq(20)))
+                .thenReturn(PageResult.of(List.of(), 0, 20, 0));
+
+        mockMvc.perform(get("/api/tasks")
+                        .header(TaskController.AUTHORIZATION_HEADER, AUTHORIZATION)
+                        .param("mineOnly", "true")
+                        .param("eventType", "PERSONAL"))
+                .andExpect(status().isOk());
+
+        verify(taskService).list(eq(员工), any(), any(), any(), any(), eq(false),
+                isNull(), eq(true), eq(TaskSource.PERSONAL), eq(0), eq(20));
+    }
+
+    @Test
+    @DisplayName("集合读取：未知事件类型返回 400 并指明参数")
+    void unknownEventTypeIsValidationFailure() throws Exception {
+        mockMvc.perform(get("/api/tasks")
+                        .header(TaskController.AUTHORIZATION_HEADER, AUTHORIZATION)
+                        .param("eventType", "TEAM"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error.code").value("VALIDATION_FAILED"))
+                .andExpect(jsonPath("$.error.fields.eventType").exists());
+    }
+
+    @Test
+    @DisplayName("集合读取：不传 mineOnly 与事件类型时按默认交给服务层")
+    void listDefaultsMineOnlyAndEventType() throws Exception {
+        when(taskService.list(eq(员工), any(), any(), any(), any(), eq(false), isNull(),
+                eq(false), isNull(), eq(0), eq(20)))
                 .thenReturn(PageResult.of(List.of(), 0, 20, 0));
 
         mockMvc.perform(get("/api/tasks")
                         .header(TaskController.AUTHORIZATION_HEADER, AUTHORIZATION))
                 .andExpect(status().isOk());
 
-        verify(taskService).list(eq(员工), any(), any(), any(), any(), eq(false), isNull(), eq(0), eq(20));
+        verify(taskService).list(eq(员工), any(), any(), any(), any(), eq(false), isNull(),
+                eq(false), isNull(), eq(0), eq(20));
+    }
+
+    @Test
+    @DisplayName("集合读取：不传 associatedOnly 时按 false 交给服务层")
+    void listDefaultsAssociatedOnlyToFalse() throws Exception {
+        when(taskService.list(eq(员工), any(), any(), any(), any(), eq(false), isNull(),
+                eq(false), isNull(), eq(0), eq(20)))
+                .thenReturn(PageResult.of(List.of(), 0, 20, 0));
+
+        mockMvc.perform(get("/api/tasks")
+                        .header(TaskController.AUTHORIZATION_HEADER, AUTHORIZATION))
+                .andExpect(status().isOk());
+
+        verify(taskService).list(eq(员工), any(), any(), any(), any(), eq(false), isNull(),
+                eq(false), isNull(), eq(0), eq(20));
     }
 
     @Test
     @DisplayName("旧调用不传目标人员时行为不变：目标参数为 null")
     void existingListQueriesWithoutTargetRemainUnchanged() throws Exception {
-        when(taskService.list(eq(员工), any(), any(), any(), any(), eq(false), isNull(), eq(0), eq(20)))
+        when(taskService.list(eq(员工), any(), any(), any(), any(), eq(false), isNull(),
+                eq(false), isNull(), eq(0), eq(20)))
                 .thenReturn(PageResult.of(List.of(), 0, 20, 0));
 
         mockMvc.perform(get("/api/tasks")
@@ -357,7 +403,8 @@ class TaskApiTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.total").value(0));
 
-        verify(taskService).list(eq(员工), any(), any(), any(), any(), eq(false), isNull(), eq(0), eq(20));
+        verify(taskService).list(eq(员工), any(), any(), any(), any(), eq(false), isNull(),
+                eq(false), isNull(), eq(0), eq(20));
     }
 
     @Test
