@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pandora_actions/field/features/daily_plans/daily_plan_models.dart';
@@ -12,6 +14,58 @@ Future<void> _openAdd(WidgetTester tester) async {
 }
 
 void main() {
+  testWidgets('同一事项正在改期时编辑显示冲突提示且不重复提交', (tester) async {
+    final plan = testPlan(1, DateTime.utc(2026, 11, 5, 9));
+    final repo = FakeDailyPlansRepository(plans: [plan]);
+    final controller = await pumpDailySection(tester, repository: repo);
+    await tester.tap(find.byKey(DailyPlansKeys.bar(1)));
+    await tester.pumpAndSettle();
+    final pending = Completer<DailyPlan>();
+    repo.onUpdate = (id, content, instant) => pending.future;
+    final move = controller.move(plan, DateTime.utc(2026, 11, 6));
+    await tester.tap(find.byKey(DailyPlansKeys.editorSave));
+    await tester.pump();
+    expect(find.text('该事项正在保存，请稍后再试。'), findsOneWidget);
+    expect(repo.updates, hasLength(1));
+    pending.complete(
+      plan.copyWith(startInstant: testInstant(2026, 11, 6, 9, 0)),
+    );
+    await move;
+  });
+  testWidgets('超出内容长度时本地提示且不发送请求', (tester) async {
+    final repo = FakeDailyPlansRepository();
+    await pumpDailySection(tester, repository: repo);
+    await _openAdd(tester);
+    await tester.enterText(find.byKey(DailyPlansKeys.editorContent), 'a' * 201);
+    await tester.tap(find.byKey(DailyPlansKeys.editorSave));
+    await tester.pumpAndSettle();
+    expect(find.text('事项内容不能超过 200 个字符。'), findsOneWidget);
+    expect(repo.creates, isEmpty);
+    await tester.enterText(find.byKey(DailyPlansKeys.editorContent), '修正后的内容');
+    await tester.pump();
+    expect(find.text('事项内容不能超过 200 个字符。'), findsNothing);
+  });
+
+  testWidgets('表情按UTF-16长度校验200边界', (tester) async {
+    final repo = FakeDailyPlansRepository();
+    await pumpDailySection(tester, repository: repo);
+    await _openAdd(tester);
+    await tester.enterText(
+      find.byKey(DailyPlansKeys.editorContent),
+      '😀' * 101,
+    );
+    await tester.tap(find.byKey(DailyPlansKeys.editorSave));
+    await tester.pumpAndSettle();
+    expect(find.text('事项内容不能超过 200 个字符。'), findsOneWidget);
+    expect(repo.creates, isEmpty);
+    await tester.enterText(
+      find.byKey(DailyPlansKeys.editorContent),
+      '😀' * 100,
+    );
+    await tester.tap(find.byKey(DailyPlansKeys.editorSave));
+    await tester.pumpAndSettle();
+    expect(repo.creates.single.content.length, 200);
+  });
   testWidgets('新建每日事项表单只有内容与日期并POST目标日零点', (WidgetTester tester) async {
     final repo = FakeDailyPlansRepository();
     final controller = await pumpDailySection(tester, repository: repo);

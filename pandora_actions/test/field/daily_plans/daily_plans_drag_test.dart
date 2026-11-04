@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -29,6 +31,53 @@ Future<void> _release(
 }
 
 void main() {
+  testWidgets('浮窗拖动期间刷新移除事项仍保留源至手势结束', (tester) async {
+    final repo = FakeDailyPlansRepository(
+      plans: [
+        testPlan(1, DateTime.utc(2026, 11, 5, 9)),
+        testPlan(2, DateTime.utc(2026, 11, 5, 10)),
+        testPlan(3, DateTime.utc(2026, 11, 5, 11)),
+      ],
+    );
+    final controller = await pumpDailySection(tester, repository: repo);
+    await tester.tap(
+      find.byKey(DailyPlansKeys.hiddenHint(DateTime.utc(2026, 11, 5))),
+    );
+    await tester.pumpAndSettle();
+    final gesture = await _longPress(
+      tester,
+      find.byKey(DailyPlansKeys.hiddenItem(3)),
+    );
+    repo.plans.removeWhere((item) => item.id == 3);
+    await controller.refresh();
+    await tester.pump();
+    expect(find.byKey(DailyPlansKeys.hiddenItem(3)), findsOneWidget);
+    await gesture.cancel();
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.byKey(DailyPlansKeys.hiddenMenu), findsNothing);
+    expect(repo.updates, isEmpty);
+  });
+  testWidgets('改期在途时再次拖动提示等待且不重复请求', (tester) async {
+    final plan = testPlan(1, DateTime.utc(2026, 11, 5, 9));
+    final repo = FakeDailyPlansRepository(plans: [plan]);
+    final controller = await pumpDailySection(tester, repository: repo);
+    final pending = Completer<DailyPlan>();
+    repo.onUpdate = (id, content, instant) => pending.future;
+    final first = controller.move(plan, DateTime.utc(2026, 11, 6));
+    await tester.pump();
+    final gesture = await _longPress(tester, find.byKey(DailyPlansKeys.bar(1)));
+    final target = tester.getCenter(
+      find.byKey(DailyPlansKeys.dayTarget(DateTime.utc(2026, 11, 7))),
+    );
+    await _release(tester, gesture, target);
+    expect(repo.updates, hasLength(1));
+    expect(find.text('该事项正在保存，请稍后再试。'), findsOneWidget);
+    expect(controller.plansOnDay(DateTime.utc(2026, 11, 6)).single.id, 1);
+    pending.complete(
+      plan.copyWith(startInstant: testInstant(2026, 11, 6, 9, 0)),
+    );
+    await first;
+  });
   testWidgets('长按可见条目拖到目标日期只改年月日并保留14:30:45.123', (WidgetTester tester) async {
     final plan = testPlan(
       1,

@@ -264,6 +264,25 @@ void main() {
   });
 
   group('跨天重新可见', () {
+    test('失败后切回仅重读失败槽位，空结果同日复用', () async {
+      final repo = _FakeHomeRepository()
+        ..companyTasksError = const FieldHomeFailure(
+          HomeFailureKind.unknown,
+          '读取失败',
+        );
+      final controller = _controller(repo);
+      addTearDown(controller.dispose);
+      await controller.loadAllIfNeeded();
+      expect(controller.companyGoals.status, HomeSectionStatus.empty);
+      expect(controller.companyTasks.status, HomeSectionStatus.failed);
+      repo.companyTasksError = null;
+      controller.setVisible(false);
+      controller.setVisible(true);
+      await pumpEventQueue(times: 5);
+      expect(repo.goalsCalls, 1);
+      expect(repo.companyTaskCalls, 2);
+      expect(controller.companyTasks.status, HomeSectionStatus.empty);
+    });
     test('跨天后重新可见会重读公司重要事项并按新业务日过滤', () async {
       final _TestClock clock = _TestClock(DateTime(2026, 9, 20, 12));
       final _FakeHomeRepository repo = _FakeHomeRepository()
@@ -322,12 +341,11 @@ void main() {
 
       repo.onGoals = () => second.future;
       controller.setVisible(true);
-      final Future<void> fresh = controller.retry(HomeSectionId.companyGoals);
       expect(repo.goalsCalls, 2);
       expect(controller.companyGoals.status, HomeSectionStatus.loading);
 
       second.complete(<HomeGoalSummary>[_goal('新结果')]);
-      await fresh;
+      await pumpEventQueue(times: 5);
       expect(controller.companyGoals.items.single.id, '新结果');
 
       first.complete(<HomeGoalSummary>[_goal('旧结果')]);

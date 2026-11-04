@@ -161,6 +161,42 @@ void main() {
   });
 
   group('刷新、坏数据与在途写入', () {
+    test('旧读取失败迟于写入成功时重读且不保留过期错误', () async {
+      final plan = testPlan(1, DateTime.utc(2026, 11, 5, 9));
+      final repo = FakeDailyPlansRepository(plans: [plan]);
+      final controller = testController(repository: repo);
+      addTearDown(controller.dispose);
+      await controller.ensureLoaded();
+      final stale = Completer<List<DailyPlan>>();
+      var targetReads = 0;
+      final november = DailyPlanTimes.monthRange(
+        testBusinessTime,
+        DateTime.utc(2026, 11),
+      );
+      repo.onRead = (start, end) {
+        if (start == november.start && ++targetReads == 1) return stale.future;
+        return Future.value(
+          repo.plans
+              .where(
+                (p) =>
+                    !p.startInstant.isBefore(start) &&
+                    p.startInstant.isBefore(end),
+              )
+              .toList(),
+        );
+      };
+      final refresh = controller.refresh();
+      final moved = await controller.move(plan, DateTime.utc(2026, 11, 6));
+      stale.completeError(
+        const DailyPlansFailure(DailyPlansFailureKind.network, '旧读取失败'),
+      );
+      await refresh;
+      await pumpEventQueue(times: 8);
+      expect(targetReads, greaterThanOrEqualTo(2));
+      expect(controller.failure, isNull);
+      expect(controller.plansOnDay(DateTime.utc(2026, 11, 6)), contains(moved));
+    });
+
     test('刷新中保留完整快照并只标记refreshing', () async {
       final DailyPlan plan = testPlan(1, DateTime.utc(2026, 11, 5, 9));
       final repo = FakeDailyPlansRepository(plans: <DailyPlan>[plan]);

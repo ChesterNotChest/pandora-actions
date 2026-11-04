@@ -10,6 +10,46 @@ import 'page_support.dart';
 import 'support.dart';
 
 void main() {
+  testWidgets('浮窗打开时刷新删除隐藏事项后不再显示旧条目', (tester) async {
+    final repo = FakeDailyPlansRepository(
+      plans: <DailyPlan>[
+        testPlan(1, DateTime.utc(2026, 11, 5, 9)),
+        testPlan(2, DateTime.utc(2026, 11, 5, 10)),
+        testPlan(3, DateTime.utc(2026, 11, 5, 11)),
+      ],
+    );
+    final controller = await pumpDailySection(tester, repository: repo);
+    await tester.tap(
+      find.byKey(DailyPlansKeys.hiddenHint(DateTime.utc(2026, 11, 5))),
+    );
+    await tester.pumpAndSettle();
+    expect(find.byKey(DailyPlansKeys.hiddenItem(3)), findsOneWidget);
+    repo.plans.removeWhere((plan) => plan.id == 3);
+    await controller.refresh();
+    await tester.pumpAndSettle();
+    expect(find.byKey(DailyPlansKeys.hiddenMenu), findsNothing);
+    expect(find.byKey(DailyPlansKeys.hiddenItem(3)), findsNothing);
+  });
+
+  testWidgets('刷新使隐藏项直接可见时关闭旧浮窗', (tester) async {
+    final repo = FakeDailyPlansRepository(
+      plans: <DailyPlan>[
+        testPlan(1, DateTime.utc(2026, 11, 5, 9)),
+        testPlan(2, DateTime.utc(2026, 11, 5, 10)),
+        testPlan(3, DateTime.utc(2026, 11, 5, 11)),
+      ],
+    );
+    final controller = await pumpDailySection(tester, repository: repo);
+    await tester.tap(
+      find.byKey(DailyPlansKeys.hiddenHint(DateTime.utc(2026, 11, 5))),
+    );
+    await tester.pumpAndSettle();
+    repo.plans.removeWhere((plan) => plan.id == 1);
+    await controller.refresh();
+    await tester.pumpAndSettle();
+    expect(find.byKey(DailyPlansKeys.hiddenMenu), findsNothing);
+    expect(find.byKey(DailyPlansKeys.bar(3)), findsOneWidget);
+  });
   testWidgets('两条件直接显示且不出现+n', (WidgetTester tester) async {
     final repo = FakeDailyPlansRepository(
       plans: <DailyPlan>[

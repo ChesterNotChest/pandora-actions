@@ -69,6 +69,7 @@ class DailyPlansController extends ChangeNotifier {
   int _sessionEpoch = 0;
   int _mutationEpoch = 0;
   int _pendingMutations = 0;
+  final Set<int> _writingPlans = <int>{};
   bool _reloadScheduled = false;
 
   DateTime get today => _today;
@@ -268,6 +269,7 @@ class DailyPlansController extends ChangeNotifier {
     _staleMonths.clear();
     _inflight.clear();
     _pendingMutations = 0;
+    _writingPlans.clear();
     _mutationEpoch++;
     _visibleMonths = <DateTime>{_visibleMonth};
     _activeMonths = <DateTime>{_visibleMonth};
@@ -287,6 +289,7 @@ class DailyPlansController extends ChangeNotifier {
   }
 
   Future<DailyPlan> create(DailyPlanDraft draft) async {
+    _ensureActive();
     _validateDraft(draft);
     final DateTime startInstant = DailyPlanTimes.instantForDate(
       businessTime,
@@ -313,7 +316,9 @@ class DailyPlansController extends ChangeNotifier {
     required DailyPlan plan,
     required DailyPlanDraft draft,
   }) async {
+    _ensureActive();
     _validateDraft(draft);
+    _lockPlan(plan.id);
     final DateTime startInstant = DailyPlanTimes.instantForDate(
       businessTime,
       draft.businessDate,
@@ -332,11 +337,14 @@ class DailyPlansController extends ChangeNotifier {
     } catch (error) {
       throw DailyPlansFailure.from(error);
     } finally {
+      _unlockPlan(plan.id, session);
       _endMutation(session);
     }
   }
 
   Future<void> deletePlan(DailyPlan plan) async {
+    _ensureActive();
+    _lockPlan(plan.id);
     final int session = _beginMutation();
     try {
       await repository.delete(plan.id);
@@ -346,18 +354,27 @@ class DailyPlansController extends ChangeNotifier {
     } catch (error) {
       throw DailyPlansFailure.from(error);
     } finally {
+      _unlockPlan(plan.id, session);
       _endMutation(session);
     }
   }
 
   /// 拖动改期：乐观应用，仅改年月日，原时分秒毫秒由 [DailyPlanTimes] 保留。
   Future<DailyPlan> move(DailyPlan plan, DateTime targetDate) async {
+    _ensureActive();
+    if (_writingPlans.contains(plan.id)) {
+      throw const DailyPlansFailure(
+        DailyPlansFailureKind.conflict,
+        '该事项正在保存，请稍后再试。',
+      );
+    }
     final DateTime movedInstant = DailyPlanTimes.moveToDate(
       businessTime,
       plan.startInstant,
       targetDate,
     );
     if (movedInstant == plan.startInstant) return plan;
+    _lockPlan(plan.id);
     final DailyPlan optimistic = plan.copyWith(startInstant: movedInstant);
     final int session = _beginMutation();
     _replacePlan(plan, optimistic);
@@ -378,6 +395,7 @@ class DailyPlansController extends ChangeNotifier {
       }
       throw DailyPlansFailure.from(error);
     } finally {
+      _unlockPlan(plan.id, session);
       _endMutation(session);
     }
   }
@@ -448,6 +466,10 @@ class DailyPlansController extends ChangeNotifier {
       _failures.remove(month);
     } catch (error) {
       if (_isCancelled(token)) return;
+      if (_pendingMutations > 0 || _mutationEpoch != epochAtStart) {
+        _staleMonths.add(month);
+        return;
+      }
       _failures[month] = DailyPlansFailure.from(error);
     } finally {
       if (token == _generation) {
@@ -463,6 +485,23 @@ class DailyPlansController extends ChangeNotifier {
   int _beginMutation() {
     _pendingMutations++;
     return _sessionEpoch;
+  }
+
+  void _lockPlan(int id) {
+    if (!_writingPlans.add(id)) {
+      throw const DailyPlansFailure(
+        DailyPlansFailureKind.conflict,
+        '该事项正在保存，请稍后再试。',
+      );
+    }
+  }
+
+  void _ensureActive() {
+    if (_disposed) throw DailyPlansFailure.unavailable;
+  }
+
+  void _unlockPlan(int id, int session) {
+    if (session == _sessionEpoch) _writingPlans.remove(id);
   }
 
   void _endMutation(int sessionEpoch) {
@@ -542,6 +581,12 @@ class DailyPlansController extends ChangeNotifier {
       throw const DailyPlansFailure(
         DailyPlansFailureKind.validation,
         '请填写事项内容。',
+      );
+    }
+    if (draft.normalizedContent.length > 200) {
+      throw const DailyPlansFailure(
+        DailyPlansFailureKind.validation,
+        '事项内容不能超过 200 个字符。',
       );
     }
   }

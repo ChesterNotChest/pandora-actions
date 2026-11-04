@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:math' as math;
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import '../../../core/theme/app_theme.dart';
@@ -47,9 +48,12 @@ class _DailyPlansSectionState extends State<DailyPlansSection>
   );
 
   OverlayEntry? _hiddenEntry;
+  DateTime? _hiddenDay;
+  List<DailyPlan>? _hiddenInitial;
   LocalHistoryEntry? _hiddenHistoryEntry;
   Timer? _midnightTimer;
   bool _hiddenPanelVisible = true;
+  List<DailyPlan>? _hiddenDragSnapshot;
 
   bool _dragActive = false;
   bool _dragFromPopover = false;
@@ -64,6 +68,7 @@ class _DailyPlansSectionState extends State<DailyPlansSection>
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    widget.controller.addListener(_onPlansChanged);
     _scheduleMidnightSync();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted && widget.isVisible) {
@@ -77,6 +82,10 @@ class _DailyPlansSectionState extends State<DailyPlansSection>
     super.didUpdateWidget(oldWidget);
     if (!identical(oldWidget.controller, widget.controller) ||
         oldWidget.businessTime != widget.businessTime) {
+      if (!identical(oldWidget.controller, widget.controller)) {
+        oldWidget.controller.removeListener(_onPlansChanged);
+        widget.controller.addListener(_onPlansChanged);
+      }
       _closeHiddenMenu();
       _stopDrag();
       _visibleMonth = CalendarDateMath.startOfMonth(
@@ -128,6 +137,7 @@ class _DailyPlansSectionState extends State<DailyPlansSection>
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    widget.controller.removeListener(_onPlansChanged);
     _midnightTimer?.cancel();
     _closeHiddenMenu();
     _edgeTimer?.cancel();
@@ -171,16 +181,39 @@ class _DailyPlansSectionState extends State<DailyPlansSection>
   }
 
   void _closeHiddenMenu() {
+    _hiddenDay = null;
+    _hiddenInitial = null;
     final LocalHistoryEntry? history = _hiddenHistoryEntry;
     _hiddenHistoryEntry = null;
     if (history != null) history.remove();
     final OverlayEntry? entry = _hiddenEntry;
     _hiddenEntry = null;
     _hiddenPanelVisible = true;
+    _hiddenDragSnapshot = null;
     if (entry != null) {
       if (entry.mounted) entry.remove();
       entry.dispose();
     }
+  }
+
+  void _onPlansChanged() {
+    final DateTime? day = _hiddenDay;
+    if (day == null ||
+        _dragActive ||
+        listEquals(_hiddenInitial, widget.controller.hiddenPlansOnDay(day))) {
+      return;
+    }
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted &&
+          _hiddenDay == day &&
+          !_dragActive &&
+          !listEquals(
+            _hiddenInitial,
+            widget.controller.hiddenPlansOnDay(day),
+          )) {
+        _closeHiddenMenu();
+      }
+    });
   }
 
   void _openHiddenMenu(
@@ -190,6 +223,8 @@ class _DailyPlansSectionState extends State<DailyPlansSection>
   ) {
     if (hidden.isEmpty) return;
     _closeHiddenMenu();
+    _hiddenDay = day;
+    _hiddenInitial = List<DailyPlan>.of(hidden);
     final RenderBox? anchor = anchorContext.findRenderObject() as RenderBox?;
     final RenderBox? overlayBox =
         Overlay.of(context, rootOverlay: true).context.findRenderObject()
@@ -217,26 +252,33 @@ class _DailyPlansSectionState extends State<DailyPlansSection>
         left: left,
         top: top,
         width: width,
-        child: _DailyPlansHiddenMenu(
-          key: DailyPlansKeys.hiddenMenu,
-          items: hidden,
-          visible: _hiddenPanelVisible,
-          onClose: _closeHiddenMenu,
-          onEdit: (DailyPlan plan) {
-            _closeHiddenMenu();
-            unawaited(_openEdit(plan));
-          },
-          onDragStarted: (DailyPlan plan) => _beginDrag(
-            plan,
-            fromPopover: true,
-            sourceWeek: CalendarDateMath.startOfWeek(
-              widget.businessTime.dateOfInstant(plan.startInstant),
-            ),
+        child: AnimatedBuilder(
+          animation: widget.controller,
+          builder: (context, _) => _DailyPlansHiddenMenu(
+            key: DailyPlansKeys.hiddenMenu,
+            items:
+                _hiddenDragSnapshot ?? widget.controller.hiddenPlansOnDay(day),
+            visible: _hiddenPanelVisible,
+            onClose: _closeHiddenMenu,
+            onEdit: (DailyPlan plan) {
+              _closeHiddenMenu();
+              unawaited(_openEdit(plan));
+            },
+            onDragStarted: (DailyPlan plan) {
+              _hiddenDragSnapshot = widget.controller.hiddenPlansOnDay(day);
+              _beginDrag(
+                plan,
+                fromPopover: true,
+                sourceWeek: CalendarDateMath.startOfWeek(
+                  widget.businessTime.dateOfInstant(plan.startInstant),
+                ),
+              );
+            },
+            onDragUpdate: _updateDrag,
+            onDragEnd: _finishDrag,
+            onPointerDown: () => _pointerCanceled = false,
+            onPointerCancel: () => _pointerCanceled = true,
           ),
-          onDragUpdate: _updateDrag,
-          onDragEnd: _finishDrag,
-          onPointerDown: () => _pointerCanceled = false,
-          onPointerCancel: () => _pointerCanceled = true,
         ),
       ),
     );

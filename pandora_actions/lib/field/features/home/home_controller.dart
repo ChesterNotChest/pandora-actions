@@ -349,6 +349,10 @@ class _HomeSlot<T> extends _SlotBase {
   @override
   void endBusyOnHide() {
     inFlight = null;
+    if (state.status != HomeSectionStatus.ready &&
+        state.status != HomeSectionStatus.empty) {
+      _attempted = false;
+    }
     if (state.isRefreshing ||
         state.status == HomeSectionStatus.loading ||
         state.status == HomeSectionStatus.idle) {

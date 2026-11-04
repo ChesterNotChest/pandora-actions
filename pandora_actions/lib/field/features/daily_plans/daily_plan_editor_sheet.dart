@@ -75,6 +75,13 @@ class _DailyPlanEditorSheetState extends State<DailyPlanEditorSheet> {
       });
       return;
     }
+    if (text.length > 200) {
+      setState(() {
+        _contentError = '事项内容不能超过 200 个字符。';
+        _failureMessage = null;
+      });
+      return;
+    }
     setState(() {
       _submitting = true;
       _contentError = null;
