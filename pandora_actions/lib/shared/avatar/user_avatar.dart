@@ -20,6 +20,7 @@ class UserAvatar extends StatefulWidget {
     this.previewBytes,
     this.refreshToken = 0,
     this.fallbackTextKey,
+    this.fallbackBackgroundColor,
   });
 
   final String userId;
@@ -41,6 +42,9 @@ class UserAvatar extends StatefulWidget {
 
   /// 文字回退 Text 的稳定 key（保留既有「我的」测试/语义槽位）。
   final Key? fallbackTextKey;
+
+  /// 无图/读取失败时首字底色的可选覆盖；默认保持主题 `butter`。
+  final Color? fallbackBackgroundColor;
 
   @override
   State<UserAvatar> createState() => _UserAvatarState();
@@ -120,6 +124,9 @@ class _UserAvatarState extends State<UserAvatar> {
     final Widget child = preview != null
         ? _image(preview, fallback)
         : FutureBuilder<Uint8List?>(
+            // userId 变化时强制新的 FutureBuilder 状态：新头像 future 未完成
+            // 前不能沿用上一用户的 snapshot。
+            key: ValueKey<String>('user-avatar-${widget.userId}'),
             future: _future,
             builder:
                 (BuildContext context, AsyncSnapshot<Uint8List?> snapshot) {
@@ -187,7 +194,7 @@ class _UserAvatarState extends State<UserAvatar> {
     final AppTextStyles text = AppTheme.text(context);
     return CircleAvatar(
       radius: widget.radius,
-      backgroundColor: colors.butter,
+      backgroundColor: widget.fallbackBackgroundColor ?? colors.butter,
       foregroundColor: colors.ink,
       child: Text(
         _initial(widget.name),

@@ -56,6 +56,11 @@ public class ApiException extends RuntimeException {
         return new ApiException(ErrorCode.NOT_FOUND, "请求的用户不存在", Map.of());
     }
 
+    /** 请求的每日事项不存在或已逻辑删除。文案固定，不回显标识。 */
+    public static ApiException dailyItemNotFound() {
+        return new ApiException(ErrorCode.NOT_FOUND, "请求的每日事项不存在", Map.of());
+    }
+
     /** 请求的团队不存在。文案固定，不回显标识。 */
     public static ApiException teamNotFound() {
         return new ApiException(ErrorCode.NOT_FOUND, "请求的团队不存在", Map.of());

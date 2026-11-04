@@ -189,10 +189,10 @@ void main() {
 
       expect(find.byType(SharedLoginPage), findsOneWidget);
       expect(find.byType(FieldShell, skipOffstage: false), findsNothing);
-      expect(find.byType(HomeFourGrid, skipOffstage: false), findsNothing);
+      expect(find.byType(HomeSummaryStrip, skipOffstage: false), findsNothing);
     });
 
-    testWidgets('已登录时渲染五个入口与主页四宫格', (tester) async {
+    testWidgets('已登录时渲染五个入口与主页公司摘要', (tester) async {
       final runtime = await FieldAuthHarness.signedInRuntime();
       addTearDown(runtime.dispose);
 
@@ -209,7 +209,7 @@ void main() {
       );
       expect(state.activeBranch, FieldBranch.home);
       expect(find.byType(FieldHomePage), findsOneWidget);
-      expect(find.byType(HomeFourGrid), findsOneWidget);
+      expect(find.byType(HomeSummaryStrip), findsOneWidget);
     });
 
     testWidgets('五个入口逐个点开都渲染各自真实页面', (tester) async {
@@ -441,7 +441,7 @@ void main() {
 
       expect(find.byType(SharedLoginPage), findsOneWidget);
       expect(find.byType(FieldShell, skipOffstage: false), findsNothing);
-      expect(find.byType(HomeFourGrid, skipOffstage: false), findsNothing);
+      expect(find.byType(HomeSummaryStrip, skipOffstage: false), findsNothing);
       expect(find.textContaining('登录成功'), findsNothing);
     });
 
@@ -462,7 +462,7 @@ void main() {
 
       expect(find.textContaining('不可用'), findsWidgets);
       expect(find.byType(FieldShell, skipOffstage: false), findsNothing);
-      expect(find.byType(HomeFourGrid, skipOffstage: false), findsNothing);
+      expect(find.byType(HomeSummaryStrip, skipOffstage: false), findsNothing);
     });
   });
 }

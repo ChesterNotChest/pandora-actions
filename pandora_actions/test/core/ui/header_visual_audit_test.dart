@@ -9,6 +9,8 @@ import 'package:pandora_actions/core/theme/app_theme.dart';
 import 'package:pandora_actions/core/ui/paper_ui.dart';
 import 'package:pandora_actions/field/features/profile/profile_section.dart';
 import 'package:pandora_actions/field/features/notifications/notification_bell.dart';
+import 'package:pandora_actions/field/features/home/home_greeting_header.dart';
+import 'package:pandora_actions/field/features/home/home_grid.dart';
 import 'package:pandora_actions/field/navigation/field_page_actions.dart';
 import 'package:pandora_actions/field/navigation/field_tabs.dart';
 import 'package:pandora_actions/field/pages/field_home_page.dart';
@@ -218,7 +220,7 @@ void _expectProfileCompactTop(WidgetTester tester) {
   expect(find.byType(PullToRefresh), findsOneWidget);
 }
 
-/// 首页无 PageHeader，顶部安全区保留，通知操作区容纳 56px 铃铛。
+/// 首页无 PageHeader，安全区下直接展示公司摘要，通知位于独立右列。
 void _expectHomeCompactTop(WidgetTester tester, _HeaderExample example) {
   expect(find.byType(PageHeader), findsNothing, reason: '首页不应有完整页眉');
 
@@ -231,23 +233,28 @@ void _expectHomeCompactTop(WidgetTester tester, _HeaderExample example) {
   expect(scaffoldFinder, findsOneWidget);
   expect(tester.widget<Scaffold>(scaffoldFinder).appBar, isNull);
 
-  final Finder topAction = find.byKey(FieldHomePage.topActionKey);
-  expect(topAction, findsOneWidget);
-  final Rect topRect = tester.getRect(topAction);
-  expect(topRect.top, closeTo(24, 0.5), reason: 'SafeArea 状态栏 24 必须保留');
-  expect(topRect.height, 60, reason: '通知操作区应容纳至少 48px 触控区域');
+  final Finder greeting = find.byType(HomeGreetingHeader);
+  expect(greeting, findsOneWidget);
+  final Rect greetingRect = tester.getRect(greeting);
+  expect(greetingRect.top, closeTo(24, 0.5), reason: 'SafeArea 状态栏 24 必须保留');
+  expect(greetingRect.height, closeTo(84 * 1.3, 0.5));
+
+  final Finder summary = find.byType(HomeSummaryStrip);
+  expect(summary, findsOneWidget);
+  final Rect topRect = tester.getRect(summary);
+  expect(topRect.top, closeTo(greetingRect.bottom, 0.5));
+  expect(topRect.height, greaterThanOrEqualTo(48));
   expect(
-    find.descendant(of: topAction, matching: find.byType(Text)),
-    findsNothing,
-    reason: '顶部只放圆形动作或留白，不造标题',
+    find.descendant(of: summary, matching: find.text('公司十大目标')),
+    findsOneWidget,
+  );
+  expect(
+    find.descendant(of: summary, matching: find.text('公司十大重要事项')),
+    findsOneWidget,
   );
 
   // 首页不再提供新建入口：即便外壳动作里带了新建回调，也不应出现加号。
   expect(find.byTooltip('新建任务'), findsNothing);
-  expect(
-    find.descendant(of: topAction, matching: find.byType(PaperIconButton)),
-    findsNothing,
-  );
   final bell = find.byType(NotificationBell);
   expect(bell, findsOneWidget);
   final bellRect = tester.getRect(bell);
