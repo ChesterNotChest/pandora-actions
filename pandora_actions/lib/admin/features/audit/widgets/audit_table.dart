@@ -348,7 +348,10 @@ class _TargetBlock extends StatelessWidget {
         ],
         if (entry.isTrigger) ...<Widget>[
           const SizedBox(height: AppSpace.xxs),
-          _TriggerTag(id: entry.id),
+          _TriggerTag(
+            key: ValueKey<String>('audit-trigger-row-${entry.id}'),
+            id: entry.id,
+          ),
         ],
       ],
     );
