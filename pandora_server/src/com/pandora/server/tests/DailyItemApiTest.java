@@ -110,6 +110,15 @@ class DailyItemApiTest {
     }
 
     @Test
+    @DisplayName("范围参数缺失时仍先校验 Bearer 身份，不改变认证顺序")
+    void missingRangeParamsStillAuthenticateFirst() throws Exception {
+        mockMvc.perform(get(DailyItemController.BASE_PATH))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.error.code").value("UNAUTHENTICATED"));
+        verifyNoInteractions(dailyItems);
+    }
+
+    @Test
     @DisplayName("创建返回最小形状，owner 只取认证身份")
     void createReturnsMinimalShape() throws Exception {
         when(dailyItems.create(eq(员工), any())).thenReturn(SAMPLE);
