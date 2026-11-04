@@ -475,6 +475,164 @@ abstract class Openapi extends ChopperService {
     ),
   });
 
+  ///读取每日事项范围
+  ///@param Authorization
+  ///@param start_time_from
+  ///@param start_time_to
+  Future<chopper.Response<ApiResponseListDailyItemView>> apiDailyItemsGet({
+    String? authorization,
+    required String? startTimeFrom,
+    required String? startTimeTo,
+  }) {
+    generatedMapping.putIfAbsent(
+      ApiResponseListDailyItemView,
+      () => ApiResponseListDailyItemView.fromJsonFactory,
+    );
+
+    return _apiDailyItemsGet(
+      authorization: authorization?.toString(),
+      startTimeFrom: startTimeFrom,
+      startTimeTo: startTimeTo,
+    );
+  }
+
+  ///读取每日事项范围
+  ///@param Authorization
+  ///@param start_time_from
+  ///@param start_time_to
+  @GET(path: '/api/daily-items')
+  Future<chopper.Response<ApiResponseListDailyItemView>> _apiDailyItemsGet({
+    @Header('Authorization') String? authorization,
+    @Query('start_time_from') required String? startTimeFrom,
+    @Query('start_time_to') required String? startTimeTo,
+    @chopper.Tag()
+    SwaggerMetaData swaggerMetaData = const SwaggerMetaData(
+      description: '',
+      summary: '读取每日事项范围',
+      operationId: 'dailyItemList',
+      consumes: [],
+      produces: [],
+      security: [],
+      tags: ["每日事项"],
+      deprecated: false,
+    ),
+  });
+
+  ///创建每日事项
+  ///@param Authorization
+  Future<chopper.Response<ApiResponseDailyItemView>> apiDailyItemsPost({
+    String? authorization,
+    required DailyItemCreateRequest? body,
+  }) {
+    generatedMapping.putIfAbsent(
+      ApiResponseDailyItemView,
+      () => ApiResponseDailyItemView.fromJsonFactory,
+    );
+
+    return _apiDailyItemsPost(
+      authorization: authorization?.toString(),
+      body: body,
+    );
+  }
+
+  ///创建每日事项
+  ///@param Authorization
+  @POST(path: '/api/daily-items', optionalBody: true)
+  Future<chopper.Response<ApiResponseDailyItemView>> _apiDailyItemsPost({
+    @Header('Authorization') String? authorization,
+    @Body() required DailyItemCreateRequest? body,
+    @chopper.Tag()
+    SwaggerMetaData swaggerMetaData = const SwaggerMetaData(
+      description: '',
+      summary: '创建每日事项',
+      operationId: 'dailyItemCreate',
+      consumes: [],
+      produces: [],
+      security: [],
+      tags: ["每日事项"],
+      deprecated: false,
+    ),
+  });
+
+  ///逻辑删除每日事项
+  ///@param Authorization
+  ///@param id
+  Future<chopper.Response<ApiResponseVoid>> apiDailyItemsIdDelete({
+    String? authorization,
+    required int? id,
+  }) {
+    generatedMapping.putIfAbsent(
+      ApiResponseVoid,
+      () => ApiResponseVoid.fromJsonFactory,
+    );
+
+    return _apiDailyItemsIdDelete(
+      authorization: authorization?.toString(),
+      id: id,
+    );
+  }
+
+  ///逻辑删除每日事项
+  ///@param Authorization
+  ///@param id
+  @DELETE(path: '/api/daily-items/{id}')
+  Future<chopper.Response<ApiResponseVoid>> _apiDailyItemsIdDelete({
+    @Header('Authorization') String? authorization,
+    @Path('id') required int? id,
+    @chopper.Tag()
+    SwaggerMetaData swaggerMetaData = const SwaggerMetaData(
+      description: '',
+      summary: '逻辑删除每日事项',
+      operationId: 'dailyItemDelete',
+      consumes: [],
+      produces: [],
+      security: [],
+      tags: ["每日事项"],
+      deprecated: false,
+    ),
+  });
+
+  ///部分更新每日事项
+  ///@param Authorization
+  ///@param id
+  Future<chopper.Response<ApiResponseDailyItemView>> apiDailyItemsIdPatch({
+    String? authorization,
+    required int? id,
+    required DailyItemEditRequest? body,
+  }) {
+    generatedMapping.putIfAbsent(
+      ApiResponseDailyItemView,
+      () => ApiResponseDailyItemView.fromJsonFactory,
+    );
+
+    return _apiDailyItemsIdPatch(
+      authorization: authorization?.toString(),
+      id: id,
+      body: body,
+    );
+  }
+
+  ///部分更新每日事项
+  ///@param Authorization
+  ///@param id
+  @PATCH(path: '/api/daily-items/{id}', optionalBody: true)
+  Future<chopper.Response<ApiResponseDailyItemView>> _apiDailyItemsIdPatch({
+    @Header('Authorization') String? authorization,
+    @Path('id') required int? id,
+    @Body() required DailyItemEditRequest? body,
+    @chopper.Tag()
+    SwaggerMetaData swaggerMetaData = const SwaggerMetaData(
+      description: '',
+      summary: '部分更新每日事项',
+      operationId: 'dailyItemUpdate',
+      consumes: [],
+      produces: [],
+      security: [],
+      tags: ["每日事项"],
+      deprecated: false,
+    ),
+  });
+
   ///分页读取部门集合
   ///@param Authorization
   ///@param name
@@ -4236,6 +4394,73 @@ extension $ApiResponseCountResultExtension on ApiResponseCountResult {
 }
 
 @JsonSerializable(explicitToJson: true)
+class ApiResponseDailyItemView {
+  const ApiResponseDailyItemView({this.data, this.error, this.success});
+
+  factory ApiResponseDailyItemView.fromJson(Map<String, dynamic> json) =>
+      _$ApiResponseDailyItemViewFromJson(json);
+
+  static const toJsonFactory = _$ApiResponseDailyItemViewToJson;
+  Map<String, dynamic> toJson() => _$ApiResponseDailyItemViewToJson(this);
+
+  @JsonKey(name: 'data')
+  final DailyItemView? data;
+  @JsonKey(name: 'error')
+  final ApiError? error;
+  @JsonKey(name: 'success')
+  final bool? success;
+  static const fromJsonFactory = _$ApiResponseDailyItemViewFromJson;
+
+  @override
+  bool operator ==(Object other) {
+    return identical(this, other) ||
+        (other is ApiResponseDailyItemView &&
+            (identical(other.data, data) ||
+                const DeepCollectionEquality().equals(other.data, data)) &&
+            (identical(other.error, error) ||
+                const DeepCollectionEquality().equals(other.error, error)) &&
+            (identical(other.success, success) ||
+                const DeepCollectionEquality().equals(other.success, success)));
+  }
+
+  @override
+  String toString() => jsonEncode(this);
+
+  @override
+  int get hashCode =>
+      const DeepCollectionEquality().hash(data) ^
+      const DeepCollectionEquality().hash(error) ^
+      const DeepCollectionEquality().hash(success) ^
+      runtimeType.hashCode;
+}
+
+extension $ApiResponseDailyItemViewExtension on ApiResponseDailyItemView {
+  ApiResponseDailyItemView copyWith({
+    DailyItemView? data,
+    ApiError? error,
+    bool? success,
+  }) {
+    return ApiResponseDailyItemView(
+      data: data ?? this.data,
+      error: error ?? this.error,
+      success: success ?? this.success,
+    );
+  }
+
+  ApiResponseDailyItemView copyWithWrapped({
+    Wrapped<DailyItemView?>? data,
+    Wrapped<ApiError?>? error,
+    Wrapped<bool?>? success,
+  }) {
+    return ApiResponseDailyItemView(
+      data: (data != null ? data.value : this.data),
+      error: (error != null ? error.value : this.error),
+      success: (success != null ? success.value : this.success),
+    );
+  }
+}
+
+@JsonSerializable(explicitToJson: true)
 class ApiResponseDepartmentDetail {
   const ApiResponseDepartmentDetail({this.data, this.error, this.success});
 
@@ -4701,6 +4926,74 @@ extension $ApiResponseJournalViewExtension on ApiResponseJournalView {
     Wrapped<bool?>? success,
   }) {
     return ApiResponseJournalView(
+      data: (data != null ? data.value : this.data),
+      error: (error != null ? error.value : this.error),
+      success: (success != null ? success.value : this.success),
+    );
+  }
+}
+
+@JsonSerializable(explicitToJson: true)
+class ApiResponseListDailyItemView {
+  const ApiResponseListDailyItemView({this.data, this.error, this.success});
+
+  factory ApiResponseListDailyItemView.fromJson(Map<String, dynamic> json) =>
+      _$ApiResponseListDailyItemViewFromJson(json);
+
+  static const toJsonFactory = _$ApiResponseListDailyItemViewToJson;
+  Map<String, dynamic> toJson() => _$ApiResponseListDailyItemViewToJson(this);
+
+  @JsonKey(name: 'data', defaultValue: <DailyItemView>[])
+  final List<DailyItemView>? data;
+  @JsonKey(name: 'error')
+  final ApiError? error;
+  @JsonKey(name: 'success')
+  final bool? success;
+  static const fromJsonFactory = _$ApiResponseListDailyItemViewFromJson;
+
+  @override
+  bool operator ==(Object other) {
+    return identical(this, other) ||
+        (other is ApiResponseListDailyItemView &&
+            (identical(other.data, data) ||
+                const DeepCollectionEquality().equals(other.data, data)) &&
+            (identical(other.error, error) ||
+                const DeepCollectionEquality().equals(other.error, error)) &&
+            (identical(other.success, success) ||
+                const DeepCollectionEquality().equals(other.success, success)));
+  }
+
+  @override
+  String toString() => jsonEncode(this);
+
+  @override
+  int get hashCode =>
+      const DeepCollectionEquality().hash(data) ^
+      const DeepCollectionEquality().hash(error) ^
+      const DeepCollectionEquality().hash(success) ^
+      runtimeType.hashCode;
+}
+
+extension $ApiResponseListDailyItemViewExtension
+    on ApiResponseListDailyItemView {
+  ApiResponseListDailyItemView copyWith({
+    List<DailyItemView>? data,
+    ApiError? error,
+    bool? success,
+  }) {
+    return ApiResponseListDailyItemView(
+      data: data ?? this.data,
+      error: error ?? this.error,
+      success: success ?? this.success,
+    );
+  }
+
+  ApiResponseListDailyItemView copyWithWrapped({
+    Wrapped<List<DailyItemView>?>? data,
+    Wrapped<ApiError?>? error,
+    Wrapped<bool?>? success,
+  }) {
+    return ApiResponseListDailyItemView(
       data: (data != null ? data.value : this.data),
       error: (error != null ? error.value : this.error),
       success: (success != null ? success.value : this.success),
@@ -8384,6 +8677,200 @@ extension $CreateUserDepartmentRequestExtension on CreateUserDepartmentRequest {
     return CreateUserDepartmentRequest(
       deptId: (deptId != null ? deptId.value : this.deptId),
       userId: (userId != null ? userId.value : this.userId),
+    );
+  }
+}
+
+@JsonSerializable(explicitToJson: true)
+class DailyItemCreateRequest {
+  const DailyItemCreateRequest({
+    required this.content,
+    required this.startTime,
+  });
+
+  factory DailyItemCreateRequest.fromJson(Map<String, dynamic> json) =>
+      _$DailyItemCreateRequestFromJson(json);
+
+  static const toJsonFactory = _$DailyItemCreateRequestToJson;
+  Map<String, dynamic> toJson() => _$DailyItemCreateRequestToJson(this);
+
+  @JsonKey(name: 'content')
+  final String content;
+  @JsonKey(name: 'start_time')
+  final DateTime startTime;
+  static const fromJsonFactory = _$DailyItemCreateRequestFromJson;
+
+  @override
+  bool operator ==(Object other) {
+    return identical(this, other) ||
+        (other is DailyItemCreateRequest &&
+            (identical(other.content, content) ||
+                const DeepCollectionEquality().equals(
+                  other.content,
+                  content,
+                )) &&
+            (identical(other.startTime, startTime) ||
+                const DeepCollectionEquality().equals(
+                  other.startTime,
+                  startTime,
+                )));
+  }
+
+  @override
+  String toString() => jsonEncode(this);
+
+  @override
+  int get hashCode =>
+      const DeepCollectionEquality().hash(content) ^
+      const DeepCollectionEquality().hash(startTime) ^
+      runtimeType.hashCode;
+}
+
+extension $DailyItemCreateRequestExtension on DailyItemCreateRequest {
+  DailyItemCreateRequest copyWith({String? content, DateTime? startTime}) {
+    return DailyItemCreateRequest(
+      content: content ?? this.content,
+      startTime: startTime ?? this.startTime,
+    );
+  }
+
+  DailyItemCreateRequest copyWithWrapped({
+    Wrapped<String>? content,
+    Wrapped<DateTime>? startTime,
+  }) {
+    return DailyItemCreateRequest(
+      content: (content != null ? content.value : this.content),
+      startTime: (startTime != null ? startTime.value : this.startTime),
+    );
+  }
+}
+
+@JsonSerializable(explicitToJson: true)
+class DailyItemEditRequest {
+  const DailyItemEditRequest({this.content, this.startTime});
+
+  factory DailyItemEditRequest.fromJson(Map<String, dynamic> json) =>
+      _$DailyItemEditRequestFromJson(json);
+
+  static const toJsonFactory = _$DailyItemEditRequestToJson;
+  Map<String, dynamic> toJson() => _$DailyItemEditRequestToJson(this);
+
+  @JsonKey(name: 'content')
+  final String? content;
+  @JsonKey(name: 'start_time')
+  final DateTime? startTime;
+  static const fromJsonFactory = _$DailyItemEditRequestFromJson;
+
+  @override
+  bool operator ==(Object other) {
+    return identical(this, other) ||
+        (other is DailyItemEditRequest &&
+            (identical(other.content, content) ||
+                const DeepCollectionEquality().equals(
+                  other.content,
+                  content,
+                )) &&
+            (identical(other.startTime, startTime) ||
+                const DeepCollectionEquality().equals(
+                  other.startTime,
+                  startTime,
+                )));
+  }
+
+  @override
+  String toString() => jsonEncode(this);
+
+  @override
+  int get hashCode =>
+      const DeepCollectionEquality().hash(content) ^
+      const DeepCollectionEquality().hash(startTime) ^
+      runtimeType.hashCode;
+}
+
+extension $DailyItemEditRequestExtension on DailyItemEditRequest {
+  DailyItemEditRequest copyWith({String? content, DateTime? startTime}) {
+    return DailyItemEditRequest(
+      content: content ?? this.content,
+      startTime: startTime ?? this.startTime,
+    );
+  }
+
+  DailyItemEditRequest copyWithWrapped({
+    Wrapped<String?>? content,
+    Wrapped<DateTime?>? startTime,
+  }) {
+    return DailyItemEditRequest(
+      content: (content != null ? content.value : this.content),
+      startTime: (startTime != null ? startTime.value : this.startTime),
+    );
+  }
+}
+
+@JsonSerializable(explicitToJson: true)
+class DailyItemView {
+  const DailyItemView({this.content, this.id, this.startTime});
+
+  factory DailyItemView.fromJson(Map<String, dynamic> json) =>
+      _$DailyItemViewFromJson(json);
+
+  static const toJsonFactory = _$DailyItemViewToJson;
+  Map<String, dynamic> toJson() => _$DailyItemViewToJson(this);
+
+  @JsonKey(name: 'content')
+  final String? content;
+  @JsonKey(name: 'id')
+  final int? id;
+  @JsonKey(name: 'start_time')
+  final DateTime? startTime;
+  static const fromJsonFactory = _$DailyItemViewFromJson;
+
+  @override
+  bool operator ==(Object other) {
+    return identical(this, other) ||
+        (other is DailyItemView &&
+            (identical(other.content, content) ||
+                const DeepCollectionEquality().equals(
+                  other.content,
+                  content,
+                )) &&
+            (identical(other.id, id) ||
+                const DeepCollectionEquality().equals(other.id, id)) &&
+            (identical(other.startTime, startTime) ||
+                const DeepCollectionEquality().equals(
+                  other.startTime,
+                  startTime,
+                )));
+  }
+
+  @override
+  String toString() => jsonEncode(this);
+
+  @override
+  int get hashCode =>
+      const DeepCollectionEquality().hash(content) ^
+      const DeepCollectionEquality().hash(id) ^
+      const DeepCollectionEquality().hash(startTime) ^
+      runtimeType.hashCode;
+}
+
+extension $DailyItemViewExtension on DailyItemView {
+  DailyItemView copyWith({String? content, int? id, DateTime? startTime}) {
+    return DailyItemView(
+      content: content ?? this.content,
+      id: id ?? this.id,
+      startTime: startTime ?? this.startTime,
+    );
+  }
+
+  DailyItemView copyWithWrapped({
+    Wrapped<String?>? content,
+    Wrapped<int?>? id,
+    Wrapped<DateTime?>? startTime,
+  }) {
+    return DailyItemView(
+      content: (content != null ? content.value : this.content),
+      id: (id != null ? id.value : this.id),
+      startTime: (startTime != null ? startTime.value : this.startTime),
     );
   }
 }

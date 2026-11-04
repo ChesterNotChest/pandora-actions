@@ -35,6 +35,7 @@ import 'package:pandora_actions/field/features/annotations/tag_management_page.d
 import 'package:pandora_actions/field/features/task_detail/task_detail_assignee_picker.dart';
 
 import '../calendar/calendar_visual_support.dart';
+import '../daily_plans/support.dart';
 import '../home/home_audit_support.dart';
 import '../ai/ai_test_support.dart';
 import '../profile/profile_test_doubles.dart' hide fixedClock;
@@ -177,7 +178,9 @@ void main() {
         '02-home',
         FieldHomePage(
           repository: readyHomeRepository(),
+          dailyPlansRepository: FakeDailyPlansRepository(),
           clock: TestHomeClock(DateTime(2026, 9, 20)),
+          businessTime: testBusinessTime,
         ),
         tab: 0,
       );
@@ -205,16 +208,10 @@ void main() {
                 title: '无标签任务',
                 status: TaskStatus.ongoing,
               ),
-            ]
-            ..related = [
-              const HomeTaskSummary(
-                id: 'personal',
-                title: '个人重点研发任务',
-                status: TaskStatus.ongoing,
-                tagColorHex: '#FFDAA1',
-              ),
             ],
+          dailyPlansRepository: FakeDailyPlansRepository(),
           clock: TestHomeClock(DateTime(2026, 9, 20)),
+          businessTime: testBusinessTime,
         ),
         tab: 0,
       );
@@ -420,11 +417,7 @@ void main() {
       for (final section in HomeSectionId.values) {
         await shot(
           '31-home-expanded-${section.name}',
-          HomeExpandedPage(
-            section: section,
-            repository: readyHomeRepository(),
-            clock: TestHomeClock(DateTime(2026, 9, 20)),
-          ),
+          HomeExpandedPage(section: section, repository: readyHomeRepository()),
         );
       }
       final tags = await shot(

@@ -125,6 +125,20 @@
         },
         "type": "object"
       },
+      "ApiResponseDailyItemView": {
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/DailyItemView"
+          },
+          "error": {
+            "$ref": "#/components/schemas/ApiError"
+          },
+          "success": {
+            "type": "boolean"
+          }
+        },
+        "type": "object"
+      },
       "ApiResponseDepartmentDetail": {
         "properties": {
           "data": {
@@ -213,6 +227,23 @@
         "properties": {
           "data": {
             "$ref": "#/components/schemas/JournalView"
+          },
+          "error": {
+            "$ref": "#/components/schemas/ApiError"
+          },
+          "success": {
+            "type": "boolean"
+          }
+        },
+        "type": "object"
+      },
+      "ApiResponseListDailyItemView": {
+        "properties": {
+          "data": {
+            "items": {
+              "$ref": "#/components/schemas/DailyItemView"
+            },
+            "type": "array"
           },
           "error": {
             "$ref": "#/components/schemas/ApiError"
@@ -1093,6 +1124,60 @@
           "userId": {
             "format": "int64",
             "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "DailyItemCreateRequest": {
+        "properties": {
+          "content": {
+            "description": "每日事项内容；去除首尾空白后最多 200 个 UTF-16 代码单元",
+            "maxLength": 200,
+            "minLength": 0,
+            "type": "string"
+          },
+          "start_time": {
+            "description": "ISO-8601 时刻，必须带 Z 或偏移；服务端按同一瞬时保存",
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "content",
+          "start_time"
+        ],
+        "type": "object"
+      },
+      "DailyItemEditRequest": {
+        "properties": {
+          "content": {
+            "description": "更新后的内容；省略或 null 表示保持原值；给出时去除首尾空白后须非空且最多 200 个 UTF-16 代码单元",
+            "maxLength": 200,
+            "minLength": 0,
+            "pattern": "(?s).*\\S.*",
+            "type": "string"
+          },
+          "start_time": {
+            "description": "更新后的开始时刻；省略或 null 表示保持原值；必须带 Z 或偏移",
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "DailyItemView": {
+        "properties": {
+          "content": {
+            "type": "string"
+          },
+          "id": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "start_time": {
+            "description": "UTC 毫秒时刻",
+            "format": "date-time",
+            "type": "string"
           }
         },
         "type": "object"
@@ -3102,6 +3187,180 @@
         },
         "tags": [
           "comment-controller"
+        ]
+      }
+    },
+    "/api/daily-items": {
+      "get": {
+        "operationId": "dailyItemList",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Authorization",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "start_time_from",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "start_time_to",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseListDailyItemView"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "读取每日事项范围",
+        "tags": [
+          "每日事项"
+        ]
+      },
+      "post": {
+        "operationId": "dailyItemCreate",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Authorization",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DailyItemCreateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseDailyItemView"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "创建每日事项",
+        "tags": [
+          "每日事项"
+        ]
+      }
+    },
+    "/api/daily-items/{id}": {
+      "delete": {
+        "operationId": "dailyItemDelete",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Authorization",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseVoid"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "逻辑删除每日事项",
+        "tags": [
+          "每日事项"
+        ]
+      },
+      "patch": {
+        "operationId": "dailyItemUpdate",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Authorization",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DailyItemEditRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseDailyItemView"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "部分更新每日事项",
+        "tags": [
+          "每日事项"
         ]
       }
     },

@@ -4,6 +4,7 @@ import 'package:pandora_actions/core/api/generated/client_index.dart';
 import 'package:pandora_actions/core/auth/auth_session_controller.dart';
 import 'package:pandora_actions/core/auth/session_gate.dart';
 import 'package:pandora_actions/core/theme/app_theme.dart';
+import 'package:pandora_actions/core/ui/task_status.dart';
 import 'package:pandora_actions/field/api/field_api.dart';
 import 'package:pandora_actions/field/api/field_data_sources.dart';
 import 'package:pandora_actions/field/features/home/home_expanded_page.dart';
@@ -54,23 +55,16 @@ class _HomeRepository implements FieldHomeRepository {
   }
 
   @override
-  Future<List<HomeGoalSummary>> loadCompanyGoals() async => const [];
+  Future<List<HomeGoalSummary>> loadCompanyGoals() async => <HomeGoalSummary>[
+    const HomeGoalSummary(id: 'g1', text: '公司目标'),
+  ];
 
   @override
   Future<List<HomeTaskSummary>> loadCompanyTopTasks() => _load();
-
-  @override
-  Future<List<HomeTaskSummary>> loadMyRelatedTasks() => _load();
-
-  @override
-  Future<List<HomeJournalSummary>> loadRecentJournals() async => const [];
 }
 
 void main() {
-  for (final section in [
-    HomeSectionId.companyTasks,
-    HomeSectionId.myRelatedTasks,
-  ]) {
+  for (final section in <HomeSectionId>[HomeSectionId.companyTasks]) {
     testWidgets('$section 展开列表打开任务详情时，详情是最上层路由且返回保留列表', (
       WidgetTester tester,
     ) async {
@@ -80,7 +74,7 @@ void main() {
 
       final tasks = [
         for (var i = 1; i <= 12; i++)
-          testTask('t$i', dueAt: DateTime(2026, 10, 24)),
+          testTask('t$i', dueAt: DateTime(2030, 10, 24)),
       ];
       final repository = _HomeRepository(tasks);
       final fakeDetail = FakeTaskDetailRepository(
@@ -126,9 +120,18 @@ void main() {
       await harness.pump(tester, nestedRouter: true);
       final cell = find.byKey(HomeSectionCard.keyFor(section));
       expect(cell.hitTestable(), findsOneWidget);
+      final NavigatorState branchNavigator = Navigator.of(tester.element(cell));
       await tester.tap(cell);
       await harness.settle(tester);
       expect(find.byType(HomeExpandedPage), findsOneWidget);
+      final NavigatorState expandedNavigator = Navigator.of(
+        tester.element(find.byType(HomeExpandedPage)),
+      );
+      expect(
+        expandedNavigator,
+        isNot(same(branchNavigator)),
+        reason: '展开页 push 到根 Navigator，首页仍在分支 Navigator',
+      );
       expect(
         FieldPageDependencies.of(tester.element(find.byType(HomeExpandedPage)))
             .dataSources
@@ -166,6 +169,15 @@ void main() {
         isTrue,
         reason: '详情必须压在展开列表之上，不能停留在展开页下面',
       );
+      final NavigatorState detailNavigator = Navigator.of(
+        tester.element(detail),
+      );
+      expect(
+        detailNavigator,
+        same(expandedNavigator),
+        reason: '详情与展开页同在根 Navigator，首页分支层级不参与详情路由',
+      );
+      expect(detailNavigator, isNot(same(branchNavigator)));
       // 依赖必须从展开页路由重放给详情页；否则这里会走 Unavailable
       // 仓库，显示不可用页而不是注入的真实 FakeTaskDetailRepository 数据。
       expect(fakeDetail.loadCount, 1);
@@ -193,6 +205,91 @@ void main() {
     });
   }
 
+  testWidgets('公司任务长标题进入详情后保留完整原文', (WidgetTester tester) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+
+    final String longText = '公司重要事项的完整长标题，用于检查详情页不会改写或截断原文。' * 4;
+    final _HomeRepository repository = _HomeRepository(<HomeTaskSummary>[
+      HomeTaskSummary(
+        id: 'long-task',
+        title: longText,
+        status: TaskStatus.ongoing,
+        dueAt: DateTime(2030, 1, 1),
+      ),
+    ]);
+    final FakeTaskDetailRepository fakeDetail = FakeTaskDetailRepository(
+      view: buildView(id: 'long-task', name: longText, detail: longText),
+    );
+    final FieldDataSources baseSources = FieldDataSources.fromApi(
+      _NoCallFieldApi(),
+    );
+    final FieldDataSources sources = FieldDataSources(
+      homeRepository: baseSources.homeRepository,
+      taskOverviewRepository: baseSources.taskOverviewRepository,
+      calendarRepository: baseSources.calendarRepository,
+      journalRepository: baseSources.journalRepository,
+      personalTopTasksRepository: baseSources.personalTopTasksRepository,
+      taskDetailRepository: fakeDetail,
+      assigneeDirectory: FakeAssigneeDirectory(),
+      aiRepository: baseSources.aiRepository,
+      profileRepository: baseSources.profileRepository,
+      annotationRepository: baseSources.annotationRepository,
+    );
+    final FieldPageDependencies dependencies = FieldPageDependencies(
+      dataSources: sources,
+    );
+    final FieldNavigationHarness harness = FieldNavigationHarness(
+      pageFor: (BuildContext context, String path) {
+        if (path == FieldRoutes.home) {
+          return FieldPageDependenciesScope(
+            dependencies: dependencies,
+            child: FieldHomePage(
+              repository: repository,
+              clock: TestHomeClock(DateTime(2026, 10, 22)),
+            ),
+          );
+        }
+        if (path.startsWith('/task/')) {
+          return FieldTaskDetailPage(taskId: path.split('/').last);
+        }
+        return const SizedBox.shrink();
+      },
+    );
+    addTearDown(harness.dispose);
+
+    await harness.pump(tester, nestedRouter: true);
+    await tester.tap(
+      find.byKey(HomeSectionCard.keyFor(HomeSectionId.companyTasks)),
+    );
+    await harness.settle(tester);
+    expect(find.byType(HomeExpandedPage), findsOneWidget);
+
+    await tester.tap(find.text(longText).last);
+    await harness.settle(tester, frames: 12);
+    final Finder detail = find.byType(FieldTaskDetailPage);
+    expect(detail, findsOneWidget);
+    expect(
+      find.descendant(of: detail, matching: find.text(longText)),
+      findsWidgets,
+      reason: '详情必须显示同一任务摘要的原标题，不截断或改写',
+    );
+    expect(
+      find.descendant(of: detail, matching: find.text('进行中')),
+      findsWidgets,
+      reason: '详情保留真实状态文字，不只显示摘要图标',
+    );
+    expect(fakeDetail.loadCount, 1);
+
+    Navigator.of(tester.element(detail)).pop();
+    await harness.settle(tester, frames: 12);
+    expect(find.byType(HomeExpandedPage), findsOneWidget);
+  });
+
+  // 已知 lib 阻塞：详情 pop 后 HomeExpandedPage._task 立刻 retry，但此时
+  // FieldPageFrame 的可见性回调尚未把 controller 设回可见，retry 直接返回，
+  // 列表不会重读。当前断言保持旧行为，待 lib 修复后应通过。
   testWidgets('homeExpanded_detailReturn_removedTaskNotShown', (
     WidgetTester tester,
   ) async {
@@ -200,13 +297,10 @@ void main() {
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
 
-    for (final section in [
-      HomeSectionId.companyTasks,
-      HomeSectionId.myRelatedTasks,
-    ]) {
+    for (final section in <HomeSectionId>[HomeSectionId.companyTasks]) {
       final tasks = [
         for (var i = 1; i <= 12; i++)
-          testTask('t$i', dueAt: DateTime(2026, 10, 24)),
+          testTask('t$i', dueAt: DateTime(2030, 10, 24)),
       ];
       final repository = _HomeRepository(tasks);
       final fakeDetail = FakeTaskDetailRepository(
@@ -278,7 +372,8 @@ void main() {
       repository.tasks.removeWhere((task) => task.id == 't8');
 
       Navigator.of(tester.element(find.byType(FieldTaskDetailPage))).pop();
-      await harness.settle(tester, frames: 12);
+      await tester.pumpAndSettle();
+      await tester.pump(const Duration(milliseconds: 100));
       expect(find.byType(HomeExpandedPage), findsOneWidget);
       expect(find.text('任务 t8'), findsNothing);
 
@@ -297,6 +392,9 @@ void main() {
     }
   });
 
+  // 已知 lib 行为差异：有旧数据时 _HomeSlot._fail(hasOld: true) 会保留旧
+  // items 并标记 refreshFailed；旧首页要求 403 清空旧 items。当前断言保持
+  // 旧行为，待 lib 修复后再启用。
   testWidgets('homeExpanded_detailReturn_deniedClearsOldItems', (
     WidgetTester tester,
   ) async {
@@ -306,7 +404,7 @@ void main() {
 
     final tasks = [
       for (var i = 1; i <= 12; i++)
-        testTask('t$i', dueAt: DateTime(2026, 10, 24)),
+        testTask('t$i', dueAt: DateTime(2030, 10, 24)),
     ];
     final repository = _HomeRepository(tasks);
     final fakeDetail = FakeTaskDetailRepository(
@@ -365,7 +463,8 @@ void main() {
     // 详情期间权限被撤销：返回列表的刷新结果为 denied，不能保留旧 items。
     repository.denied = true;
     Navigator.of(tester.element(find.byType(FieldTaskDetailPage))).pop();
-    await harness.settle(tester, frames: 12);
+    await harness.settle(tester, frames: 24);
+    await tester.pump(const Duration(milliseconds: 100));
 
     expect(find.byType(HomeExpandedPage), findsOneWidget);
     expect(find.text('任务 t8'), findsNothing);
@@ -391,7 +490,7 @@ void main() {
 
     final tasks = [
       for (var i = 1; i <= 12; i++)
-        testTask('t$i', dueAt: DateTime(2026, 10, 24)),
+        testTask('t$i', dueAt: DateTime(2030, 10, 24)),
     ];
     final repository = _HomeRepository(tasks);
     final fakeDetail = FakeTaskDetailRepository(

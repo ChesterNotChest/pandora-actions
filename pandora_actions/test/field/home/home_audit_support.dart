@@ -16,100 +16,23 @@ import 'package:pandora_actions/field/navigation/field_tab.dart';
 import 'package:pandora_actions/field/navigation/field_tabs.dart';
 import 'package:pandora_actions/field/pages/field_home_page.dart';
 
-/// 主页窄屏/截图审计的测试脚手架（只用于 `test/field/home/**`）。
+import '../daily_plans/support.dart';
+import 'home_test_support.dart';
+
+export 'home_test_support.dart'
+    show FixedNotificationRepository, TestHomeClock, testGoal, testTask;
+
+/// 旧首页审计测试的兼容脚手架。
 ///
-/// - 页面是生产 [FieldHomePage]（真实 `FieldPageFrame`、四宫格、AsyncRegion）；
-/// - 外壳补上真实的顶部安全区与底部五入口导航，得到接近 ActualOutcome 的可用高度；
-/// - 字体显式加载产物内嵌的 NotoSansSC，中文宽度与生产一致；
-/// - 仓库是测试端口替身，不进入生产代码。
-class HomeTestRepository implements FieldHomeRepository {
-  List<HomeGoalSummary> goals = const <HomeGoalSummary>[];
-  List<HomeTaskSummary> companyTasks = const <HomeTaskSummary>[];
-  List<HomeTaskSummary> related = const <HomeTaskSummary>[];
-  List<HomeJournalSummary> journals = const <HomeJournalSummary>[];
-
-  Object? goalsError;
-  Object? companyTasksError;
-  Object? relatedError;
-  Object? journalError;
-
-  /// 非空时该格保持读取中，直到测试主动完成它。
-  Completer<List<HomeGoalSummary>>? goalsGate;
-  Completer<List<HomeTaskSummary>>? companyTasksGate;
-  Completer<List<HomeTaskSummary>>? relatedGate;
-  Completer<List<HomeJournalSummary>>? journalsGate;
-
-  int goalsCalls = 0;
-  int companyTaskCalls = 0;
-  int relatedCalls = 0;
-  int journalCalls = 0;
-
-  Future<List<T>> _answer<T>(
-    List<T> data,
-    Object? error,
-    Completer<List<T>>? gate,
-  ) {
-    if (gate != null) return gate.future;
-    if (error != null) return Future<List<T>>.error(error);
-    return Future<List<T>>.value(data);
-  }
-
-  @override
-  Future<List<HomeGoalSummary>> loadCompanyGoals() {
-    goalsCalls++;
-    return _answer<HomeGoalSummary>(goals, goalsError, goalsGate);
-  }
-
-  @override
-  Future<List<HomeTaskSummary>> loadCompanyTopTasks() {
-    companyTaskCalls++;
-    return _answer<HomeTaskSummary>(
-      companyTasks,
-      companyTasksError,
-      companyTasksGate,
-    );
-  }
-
-  @override
-  Future<List<HomeTaskSummary>> loadMyRelatedTasks() {
-    relatedCalls++;
-    return _answer<HomeTaskSummary>(related, relatedError, relatedGate);
-  }
-
-  @override
-  Future<List<HomeJournalSummary>> loadRecentJournals() {
-    journalCalls++;
-    return _answer<HomeJournalSummary>(journals, journalError, journalsGate);
-  }
-}
-
-class TestHomeClock extends FieldHomeClock {
-  const TestHomeClock(this.fixed);
-
-  final DateTime fixed;
-
-  @override
-  DateTime now() => fixed;
-}
-
-HomeGoalSummary testGoal(String id) => HomeGoalSummary(id: id, text: '目标 $id');
-
-HomeTaskSummary testTask(
-  String id, {
-  TaskStatus status = TaskStatus.ongoing,
-  DateTime? dueAt,
-}) => HomeTaskSummary(id: id, title: '任务 $id', status: status, dueAt: dueAt);
-
-HomeJournalSummary testJournal(String id, DateTime date) =>
-    HomeJournalSummary(id: id, businessDate: date, text: '$id 的日志原文');
+/// 新首页只有公司目标、公司重要事项和每日事项；这里保留旧测试仍在使用的
+/// 仓库、页面外壳、字体加载与截图入口，但不再提供个人任务或日志端口。
+class HomeTestRepository extends TestHomeRepository {}
 
 HomeTestRepository readyHomeRepository() => HomeTestRepository()
   ..goals = <HomeGoalSummary>[testGoal('g1')]
   ..companyTasks = <HomeTaskSummary>[
     testTask('t1', dueAt: DateTime(2026, 9, 22)),
-  ]
-  ..related = <HomeTaskSummary>[testTask('r1')]
-  ..journals = <HomeJournalSummary>[testJournal('j1', DateTime(2026, 9, 20))];
+  ];
 
 HomeTestRepository emptyHomeRepository() => HomeTestRepository();
 
@@ -121,30 +44,17 @@ HomeTestRepository failedHomeRepository() => HomeTestRepository()
   ..companyTasksError = const FieldHomeFailure(
     HomeFailureKind.unknown,
     '服务暂时不可用，请稍后重试。',
-  )
-  ..relatedError = const FieldHomeFailure(
-    HomeFailureKind.unknown,
-    '服务暂时不可用，请稍后重试。',
-  )
-  ..journalError = const FieldHomeFailure(
-    HomeFailureKind.unknown,
-    '服务暂时不可用，请稍后重试。',
   );
 
 HomeTestRepository loadingHomeRepository() => HomeTestRepository()
   ..goalsGate = Completer<List<HomeGoalSummary>>()
-  ..companyTasksGate = Completer<List<HomeTaskSummary>>()
-  ..relatedGate = Completer<List<HomeTaskSummary>>()
-  ..journalsGate = Completer<List<HomeJournalSummary>>();
+  ..companyTasksGate = Completer<List<HomeTaskSummary>>();
 
 const Key homeAuditBoundaryKey = Key('field-home-audit-boundary');
 
 bool _fontLoaded = false;
 
-/// 加载产物内嵌的 NotoSansSC（不子集化、不请求外部字体）与 MaterialIcons。
-///
-/// 测试环境不会自动把 pubspec 里的字体装进字体集合；中文若退回测试字体，
-/// 字宽与生产不一致，截图就没有复核价值。
+/// 加载产物内嵌的 NotoSansSC 与 MaterialIcons。
 Future<void> loadEmbeddedHomeFont() async {
   if (_fontLoaded) return;
   final FontLoader noto = FontLoader(AppTheme.fontFamily);
@@ -159,7 +69,6 @@ Future<void> _loadMaterialIcons() async {
   try {
     bytes = await rootBundle.load('fonts/MaterialIcons-Regular.otf');
   } catch (_) {
-    // 某些测试资源包不带 MaterialIcons；回退到当前 Flutter SDK 的字体文件。
     final Directory? fontDir = _materialFontDirectory();
     final File file = File(
       '${fontDir?.path}${Platform.pathSeparator}MaterialIcons-Regular.otf',
@@ -236,11 +145,7 @@ Widget homeAuditApp({
   FieldPageActions? actions,
   ThemeData? theme,
 }) {
-  final Widget page = FieldHomePage(
-    repository: repository,
-    clock: TestHomeClock(DateTime(2026, 9, 20)),
-  );
-  final Widget scoped = FieldPageActionsScope(
+  final Widget page = FieldPageActionsScope(
     actions:
         actions ??
         FieldPageActions(
@@ -250,7 +155,14 @@ Widget homeAuditApp({
           setJournalFace: (_) {},
           goToBranch: (_) {},
         ),
-    child: page,
+    child: FieldHomePage(
+      repository: repository,
+      dailyPlansRepository: FakeDailyPlansRepository(),
+      clock: TestHomeClock(DateTime(2026, 9, 20)),
+      businessTime: testBusinessTime,
+      sessionKey: 'user-a',
+      notificationRepository: FixedNotificationRepository(0),
+    ),
   );
 
   return MaterialApp(
@@ -263,7 +175,6 @@ Widget homeAuditApp({
       return MediaQuery(
         data: media.copyWith(
           textScaler: TextScaler.linear(textScale),
-          // 模拟状态栏；底部导航自身贴底，页面 SafeArea 不重复加底部内边距。
           padding: const EdgeInsets.only(top: 24),
           viewPadding: const EdgeInsets.only(top: 24),
         ),
@@ -276,7 +187,7 @@ Widget homeAuditApp({
         body: withNavigation
             ? Column(
                 children: <Widget>[
-                  Expanded(child: scoped),
+                  Expanded(child: page),
                   NavigationBar(
                     height: 64,
                     selectedIndex: 0,
@@ -300,7 +211,7 @@ Widget homeAuditApp({
                   ),
                 ],
               )
-            : scoped,
+            : page,
       ),
     ),
   );
@@ -314,8 +225,6 @@ Future<String> captureHomeAuditPng(
   final RenderRepaintBoundary boundary = tester
       .renderObject<RenderRepaintBoundary>(find.byKey(homeAuditBoundaryKey));
 
-  // `toImage` / `toByteData` / 文件写入都必须整体放在 runAsync 里：
-  // 只包其中一段会让 fakeAsync 与真实异步互相等待，测试写完文件也不退出。
   final String? path = await tester.runAsync<String>(() async {
     final Directory output = outputDirectory ?? _defaultOutputDirectory();
     final ui.Image image = await boundary.toImage(pixelRatio: 3);
@@ -336,10 +245,6 @@ Future<String> captureHomeAuditPng(
   return path;
 }
 
-/// `.cache/ui-audit/` 下的审计输出目录；供需要显式选择落盘位置的新审计使用。
-///
-/// [relativePath] 使用 `/` 分隔，例如 `home-ongoing-compact` 或
-/// `fixes/shared-home`；内部按当前平台分隔符拼装。
 Directory homeAuditCacheDirectory(String relativePath) {
   final Directory packageRoot = Directory.current;
   final Directory repoRoot = packageRoot.parent.path.endsWith('pandora-actions')
@@ -355,7 +260,6 @@ Directory homeAuditCacheDirectory(String relativePath) {
   return output;
 }
 
-/// 既有首页审计画廊的默认输出位置，保持原目录不变。
 Directory _defaultOutputDirectory() =>
     homeAuditCacheDirectory('fixes/shared-home');
 
@@ -364,3 +268,6 @@ String viewportToken(Size size) =>
 
 String brightnessToken(Brightness brightness) =>
     brightness == Brightness.dark ? 'dark' : 'light';
+
+// 兼容旧审计测试仍在引用的任务状态辅助类型。
+typedef HomeTaskStatus = TaskStatus;

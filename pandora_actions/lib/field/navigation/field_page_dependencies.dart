@@ -4,6 +4,7 @@ import 'package:pandora_actions/core/time/business_time.dart';
 import 'package:pandora_actions/field/api/field_data_sources.dart';
 import 'package:pandora_actions/field/features/ai/ai_analysis_repository.dart';
 import 'package:pandora_actions/field/features/calendar/calendar_repository.dart';
+import 'package:pandora_actions/field/features/daily_plans/daily_plans_repository.dart';
 import 'package:pandora_actions/field/features/home/home_repository.dart';
 import 'package:pandora_actions/field/features/home/pending_review_probe.dart';
 import 'package:pandora_actions/field/features/journal/domain/journal_repository.dart';
@@ -28,6 +29,7 @@ class FieldPageDependencies {
     this.profileSession,
     this.dataSources,
     this.businessTime,
+    this.avatarRepositoryOverride,
   });
 
   /// 本入口的会话控制器（登录、退出、失效处理的唯一入口）。
@@ -49,6 +51,9 @@ class FieldPageDependencies {
   /// 编译期 `PANDORA_TIME_ZONE`）。
   final BusinessTime? businessTime;
 
+  /// 独立 widget 测试可显式注入的头像端口；生产仍优先真实数据源。
+  final AvatarRepository? avatarRepositoryOverride;
+
   FieldHomeRepository? get homeRepository => dataSources?.homeRepository;
 
   /// 首页待审核入口的轻量资格探针。
@@ -60,6 +65,11 @@ class FieldPageDependencies {
 
   FieldCalendarRepository? get calendarRepository =>
       dataSources?.calendarRepository;
+
+  /// 首页每日事项端口；未接真实数据源时使用显式失败实现。
+  DailyPlansRepository get dailyPlansRepository =>
+      dataSources?.dailyPlansRepository ??
+      const UnavailableDailyPlansRepository();
 
   /// 目标员工的只读任务读取（必须由调用方传入人员 id）。
   FieldCalendarRepository? personCalendarRepository(String personId) =>
@@ -89,7 +99,8 @@ class FieldPageDependencies {
   ProfileRepository? get profileRepository => dataSources?.profileRepository;
 
   /// 统一认证头像端口；未连接真实数据源时为 null（组件回退文字）。
-  AvatarRepository? get avatarRepository => dataSources?.avatarRepository;
+  AvatarRepository? get avatarRepository =>
+      dataSources?.avatarRepository ?? avatarRepositoryOverride;
 
   /// 由运行时会话控制器与鉴权端口组装。
   ///
