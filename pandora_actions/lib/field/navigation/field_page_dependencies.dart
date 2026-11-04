@@ -29,6 +29,7 @@ class FieldPageDependencies {
     this.profileSession,
     this.dataSources,
     this.businessTime,
+    this.avatarRepositoryOverride,
   });
 
   /// 本入口的会话控制器（登录、退出、失效处理的唯一入口）。
@@ -49,6 +50,9 @@ class FieldPageDependencies {
   /// 本次构建的业务时区；独立 widget 测试没有运行时为 null（页面回退到
   /// 编译期 `PANDORA_TIME_ZONE`）。
   final BusinessTime? businessTime;
+
+  /// 独立 widget 测试可显式注入的头像端口；生产仍优先真实数据源。
+  final AvatarRepository? avatarRepositoryOverride;
 
   FieldHomeRepository? get homeRepository => dataSources?.homeRepository;
 
@@ -95,7 +99,8 @@ class FieldPageDependencies {
   ProfileRepository? get profileRepository => dataSources?.profileRepository;
 
   /// 统一认证头像端口；未连接真实数据源时为 null（组件回退文字）。
-  AvatarRepository? get avatarRepository => dataSources?.avatarRepository;
+  AvatarRepository? get avatarRepository =>
+      dataSources?.avatarRepository ?? avatarRepositoryOverride;
 
   /// 由运行时会话控制器与鉴权端口组装。
   ///

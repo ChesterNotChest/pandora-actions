@@ -5,7 +5,6 @@
 library;
 
 import 'dart:async';
-import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
@@ -16,7 +15,9 @@ import '../../core/ui/paper_ui.dart';
 import '../features/daily_plans/daily_plans_controller.dart';
 import '../features/daily_plans/daily_plans_repository.dart';
 import '../features/daily_plans/daily_plans_section.dart';
+import '../features/home/home_bell_icon.dart';
 import '../features/home/home_controller.dart';
+import '../features/home/home_greeting_header.dart';
 import '../features/home/home_grid.dart';
 import '../features/home/home_models.dart';
 import '../features/home/home_repository.dart';
@@ -217,9 +218,18 @@ class _FieldHomePageState extends State<FieldHomePage> {
     if (daily == null) {
       return const SizedBox.shrink();
     }
+    final FieldPageDependencies dependencies = FieldPageDependencies.of(
+      context,
+    );
+    final HomePalette palette = HomePalette.of(context);
+    final double layoutScale = MediaQuery.textScalerOf(context)
+        .scale(1)
+        .clamp(1.0, 1.3);
+    final BusinessTime businessTime = daily.businessTime;
     return FieldPageFrame(
       showAppBar: false,
       isVisible: visible,
+      backgroundGradient: palette.backgroundGradient,
       onRefresh: _refreshAll,
       onVisibilityChanged: (bool value) {
         _home.setVisible(value);
@@ -237,16 +247,19 @@ class _FieldHomePageState extends State<FieldHomePage> {
       ),
       child: LayoutBuilder(
         builder: (BuildContext context, BoxConstraints constraints) {
-          const double gap = AppSpace.xs;
-          final double topHeight = math.max(
-            0,
-            (constraints.maxHeight - gap) / 6,
-          );
+          final double gap = 16 * layoutScale;
           return Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: <Widget>[
+              HomeGreetingHeader(
+                user: dependencies.user,
+                clock: _homeClock,
+                businessTime: businessTime,
+                avatarRepository: dependencies.avatarRepository,
+                isVisible: visible,
+              ),
               SizedBox(
-                height: topHeight,
+                height: 126 * layoutScale,
                 child: AnimatedBuilder(
                   animation: _home,
                   builder: (BuildContext context, Widget? _) =>
@@ -259,12 +272,18 @@ class _FieldHomePageState extends State<FieldHomePage> {
                           child: NotificationBell(
                             key: _bellKey,
                             repository: widget.notificationRepository,
+                            size: 48 * layoutScale,
+                            icon: HomeBellIcon(
+                              size: 24 * layoutScale,
+                              color: palette.ink,
+                              fill: palette.bellFill,
+                            ),
                           ),
                         ),
                       ),
                 ),
               ),
-              const SizedBox(height: gap),
+              SizedBox(height: gap),
               Expanded(
                 child: DailyPlansSection(
                   controller: daily,

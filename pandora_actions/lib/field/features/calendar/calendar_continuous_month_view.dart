@@ -56,6 +56,8 @@ class CalendarContinuousMonthView extends StatefulWidget {
     this.hasJournalDay,
     this.onOpenJournalDay,
     this.laneCount = MonthCellSummary.maxRows,
+    this.weekGeometry,
+    this.weekdayHeader,
     this.weekOverlayBuilder,
     this.statusOverlayBuilder,
     this.suspendUserScroll = false,
@@ -94,6 +96,12 @@ class CalendarContinuousMonthView extends StatefulWidget {
 
   /// 任务月历默认 3；每日事项传 2，周行只预留两条可见 lane。
   final int laneCount;
+
+  /// 可选几何/样式覆盖；null 时保持共享日历默认周高与日期圆。
+  final CalendarWeekGeometry? weekGeometry;
+
+  /// 可选星期表头；null 时保持共享 [CalendarWeekdayHeader]。
+  final Widget? weekdayHeader;
 
   /// 可选周覆盖层：每日事项绘制两条与 `+n`；任务/人员月历为 null。
   final CalendarWeekOverlayBuilder? weekOverlayBuilder;
@@ -482,6 +490,7 @@ class CalendarContinuousMonthViewState
         hasJournalDay: widget.hasJournalDay,
         onOpenJournalDay: widget.onOpenJournalDay,
         laneCount: widget.laneCount,
+        weekGeometry: widget.weekGeometry,
         overlayBuilder: widget.weekOverlayBuilder,
       ),
     );
@@ -501,7 +510,7 @@ class CalendarContinuousMonthViewState
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
-        CalendarWeekdayHeader(compact: widget.compact),
+        widget.weekdayHeader ?? CalendarWeekdayHeader(compact: widget.compact),
         Expanded(
           child: LayoutBuilder(
             builder: (BuildContext context, BoxConstraints constraints) {
@@ -516,9 +525,11 @@ class CalendarContinuousMonthViewState
                     );
               // 五周月优先铺满正文高度（与原整月视图一致）；不足最小可读高度
               // 时保持最小周高并连续滚动，六周月与放大字号不会把任务行压扁。
-              final double nextWeekHeight = widget.compact
-                  ? minWeekHeight
-                  : math.max(minWeekHeight, constraints.maxHeight / 5);
+              final double nextWeekHeight =
+                  widget.weekGeometry?.weekHeight ??
+                  (widget.compact
+                      ? minWeekHeight
+                      : math.max(minWeekHeight, constraints.maxHeight / 5));
               if ((_weekHeight - nextWeekHeight).abs() > 0.5) {
                 _weekHeight = nextWeekHeight;
                 _scheduleInitialSync();

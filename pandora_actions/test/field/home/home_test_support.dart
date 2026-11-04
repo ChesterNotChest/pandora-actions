@@ -3,13 +3,17 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:pandora_actions/core/auth/auth.dart';
+import 'package:pandora_actions/core/runtime/client_endpoint.dart';
 import 'package:pandora_actions/core/theme/app_theme.dart';
 import 'package:pandora_actions/core/ui/task_status.dart';
 import 'package:pandora_actions/field/features/daily_plans/daily_plan_models.dart';
 import 'package:pandora_actions/field/features/home/home_models.dart';
 import 'package:pandora_actions/field/features/home/home_repository.dart';
 import 'package:pandora_actions/field/features/notifications/notification_repository.dart';
+import 'package:pandora_actions/field/navigation/field_page_dependencies.dart';
 import 'package:pandora_actions/field/pages/field_home_page.dart';
+import 'package:pandora_actions/shared/avatar/avatar_repository.dart';
 
 import '../daily_plans/support.dart';
 
@@ -64,6 +68,19 @@ class TestHomeClock extends FieldHomeClock {
 }
 
 HomeGoalSummary testGoal(String id) => HomeGoalSummary(id: id, text: '目标 $id');
+
+SessionUser testUser({
+  String id = 'user-a',
+  String name = '张伟',
+  String username = 'zhangwei',
+}) => SessionUser(id: id, username: username, displayName: name);
+
+AuthSession testAuthSession(SessionUser user) => AuthSession(
+  endpoint: ClientEndpoint.field,
+  token: 'test-token',
+  user: user,
+  issuedAt: DateTime.utc(2026, 11, 5),
+);
 
 HomeTaskSummary testTask(
   String id, {
@@ -138,6 +155,11 @@ Future<void> pumpHome(
   NotificationRepository? notificationRepository,
   String sessionKey = 'user-a',
   bool withDownloads = false,
+  SessionUser? user,
+  AvatarRepository? avatarRepository,
+  FieldPageDependencies? dependencies,
+  FieldHomeClock? clock,
+  EdgeInsets padding = EdgeInsets.zero,
 }) async {
   await loadHomeTestFont();
   tester.view.physicalSize = viewport;
@@ -152,6 +174,13 @@ Future<void> pumpHome(
           testPlan(2, DateTime.utc(2026, 11, 5, 10), content: '下午复盘'),
         ],
       );
+  final FieldPageDependencies deps =
+      dependencies ??
+      FieldPageDependencies(
+        session: user == null ? null : testAuthSession(user),
+        avatarRepositoryOverride: avatarRepository,
+        businessTime: testBusinessTime,
+      );
   await tester.pumpWidget(
     RepaintBoundary(
       key: homeRootBoundaryKey,
@@ -165,20 +194,26 @@ Future<void> pumpHome(
             ? ThemeMode.dark
             : ThemeMode.light,
         builder: (BuildContext context, Widget? child) => MediaQuery(
-          data: MediaQuery.of(context)
-              .copyWith(textScaler: TextScaler.linear(textScale)),
+          data: MediaQuery.of(context).copyWith(
+            textScaler: TextScaler.linear(textScale),
+            padding: padding,
+            viewPadding: padding,
+          ),
           child: child ?? const SizedBox.shrink(),
         ),
         home: RepaintBoundary(
           key: homeAuditBoundaryKey,
-          child: FieldHomePage(
-            repository: repository ?? readyHomeRepository(),
-            dailyPlansRepository: daily,
-            clock: TestHomeClock(now),
-            businessTime: testBusinessTime,
-            sessionKey: sessionKey,
-            notificationRepository:
-                notificationRepository ?? FixedNotificationRepository(0),
+          child: FieldPageDependenciesScope(
+            dependencies: deps,
+            child: FieldHomePage(
+              repository: repository ?? readyHomeRepository(),
+              dailyPlansRepository: daily,
+              clock: clock ?? TestHomeClock(now),
+              businessTime: testBusinessTime,
+              sessionKey: sessionKey,
+              notificationRepository:
+                  notificationRepository ?? FixedNotificationRepository(0),
+            ),
           ),
         ),
       ),

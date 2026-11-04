@@ -198,12 +198,16 @@ class _DailyPlansSectionState extends State<DailyPlansSection>
     final Rect rect =
         anchor.localToGlobal(Offset.zero, ancestor: overlayBox) & anchor.size;
     final Size screen = overlayBox.size;
-    final double width = math.min(280, screen.width - 16);
+    final double scale = _layoutScale(context);
+    final double width = math.min(246 * scale, screen.width - 16);
     final double left = (rect.left - width + rect.width).clamp(
       8.0,
       math.max(8.0, screen.width - width - 8),
     );
-    final double estimatedHeight = math.min(240.0, hidden.length * 48 + 16);
+    final double estimatedHeight = math.min(
+      240.0 * scale,
+      hidden.length * 49 * scale + 16,
+    );
     final double top = rect.bottom + 4 + estimatedHeight <= screen.height - 8
         ? rect.bottom + 4
         : math.max(8.0, rect.top - estimatedHeight - 4);
@@ -450,18 +454,6 @@ class _DailyPlansSectionState extends State<DailyPlansSection>
   ) {
     return LayoutBuilder(
       builder: (BuildContext context, BoxConstraints constraints) {
-        final double topPadding = compact
-            ? CalendarMetrics.compactMonthWeekTopPadding(context)
-            : CalendarMetrics.monthWeekTopPadding(context);
-        final double dateRow = compact
-            ? CalendarMetrics.compactMonthDateRowHeight(context)
-            : CalendarMetrics.monthDateRowHeight(context);
-        final double hintHeight = compact
-            ? CalendarMetrics.compactMonthHintRowHeight(context)
-            : CalendarMetrics.monthHintRowHeight(context);
-        final double bodyHeight =
-            weekHeight - topPadding - dateRow - hintHeight;
-        final double laneHeight = bodyHeight / 2;
         final double width = constraints.maxWidth / 7;
         return Stack(
           children: <Widget>[
@@ -470,10 +462,7 @@ class _DailyPlansSectionState extends State<DailyPlansSection>
                 context,
                 column: column,
                 width: width,
-                top: topPadding + dateRow,
-                height: bodyHeight + hintHeight,
-                laneHeight: laneHeight,
-                hintHeight: hintHeight,
+                weekHeight: weekHeight,
                 day: CalendarDateMath.addDays(weekStart, column),
               ),
           ],
@@ -486,10 +475,7 @@ class _DailyPlansSectionState extends State<DailyPlansSection>
     BuildContext context, {
     required int column,
     required double width,
-    required double top,
-    required double height,
-    required double laneHeight,
-    required double hintHeight,
+    required double weekHeight,
     required DateTime day,
   }) {
     final List<DailyPlan> visible = widget.controller.visiblePlansOnDay(day);
@@ -497,11 +483,24 @@ class _DailyPlansSectionState extends State<DailyPlansSection>
     final bool hovered =
         _hoverDay != null && CalendarDateMath.isSameDay(_hoverDay!, day);
     final AppColors colors = AppTheme.colors(context);
+    final HomePalette palette = HomePalette.of(context);
+    final double scale = _layoutScale(context);
+    final double barTop = 38 * scale;
+    final double barHeight = 34 * scale;
+    final double barGap = 4 * scale;
+    final double barWidth = (width - 2).clamp(0.0, width);
+    final double barLeft = column * width + (width - barWidth) / 2;
+    final double pillTop = barTop + barHeight * 2 + barGap;
+    final double pillHeight = 18 * scale;
+    final double pillMaxWidth = (width - 2).clamp(0.0, width);
+    final double pillWidth = hidden.isEmpty
+        ? 0
+        : _hiddenPillWidth(context, hidden.length, scale, pillMaxWidth);
     return Positioned(
       left: column * width,
-      top: top,
+      top: 0,
       width: width,
-      height: height,
+      height: weekHeight,
       child: DragTarget<DailyPlan>(
         key: DailyPlansKeys.dayTarget(day),
         onWillAcceptWithDetails: (DragTargetDetails<DailyPlan> details) =>
@@ -521,79 +520,143 @@ class _DailyPlansSectionState extends State<DailyPlansSection>
               List<DailyPlan?> candidates,
               List<dynamic> rejected,
             ) {
-              return Container(
-                color: hovered
-                    ? colors.butter.withValues(alpha: 0.35)
-                    : Colors.transparent,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
+              return DecoratedBox(
+                decoration: BoxDecoration(
+                  color: hovered
+                      ? colors.butter.withValues(alpha: 0.35)
+                      : Colors.transparent,
+                ),
+                child: Stack(
                   children: <Widget>[
-                    SizedBox(
-                      height: laneHeight,
-                      child: visible.isNotEmpty
-                          ? _DailyPlanBar(
-                              plan: visible.first,
-                              onTap: () => _openEdit(visible.first),
-                              onDragStarted: () => _beginDrag(
-                                visible.first,
-                                fromPopover: false,
-                                sourceWeek: CalendarDateMath.startOfWeek(day),
-                              ),
-                              onDragUpdate: _updateDrag,
-                              onDragEnd: _finishDrag,
-                            )
-                          : const SizedBox.shrink(),
-                    ),
-                    SizedBox(
-                      height: laneHeight,
-                      child: visible.length > 1
-                          ? _DailyPlanBar(
-                              plan: visible[1],
-                              onTap: () => _openEdit(visible[1]),
-                              onDragStarted: () => _beginDrag(
-                                visible[1],
-                                fromPopover: false,
-                                sourceWeek: CalendarDateMath.startOfWeek(day),
-                              ),
-                              onDragUpdate: _updateDrag,
-                              onDragEnd: _finishDrag,
-                            )
-                          : const SizedBox.shrink(),
-                    ),
-                    SizedBox(
-                      height: hintHeight,
-                      child: hidden.isEmpty
-                          ? const SizedBox.shrink()
-                          : Builder(
-                              builder: (BuildContext hintContext) => Semantics(
-                                button: true,
-                                label: '还有 ${hidden.length} 条每日事项未显示',
-                                hint: '打开隐藏事项列表',
-                                child: GestureDetector(
-                                  key: DailyPlansKeys.hiddenHint(day),
-                                  behavior: HitTestBehavior.opaque,
-                                  onTap: () =>
-                                      _openHiddenMenu(hintContext, day, hidden),
-                                  child: Center(
-                                    child: Text(
-                                      '+${hidden.length}',
-                                      maxLines: 1,
-                                      style: AppTheme.text(context).dense
-                                          .copyWith(
-                                            color: colors.inkMuted,
-                                            height: 1,
-                                          ),
-                                    ),
+                    if (visible.isNotEmpty)
+                      Positioned(
+                        left: barLeft - column * width,
+                        top: barTop,
+                        width: barWidth,
+                        height: barHeight,
+                        child: _DailyPlanBar(
+                          plan: visible.first,
+                          palette: palette,
+                          radius: 9 * scale,
+                          onTap: () => _openEdit(visible.first),
+                          onDragStarted: () => _beginDrag(
+                            visible.first,
+                            fromPopover: false,
+                            sourceWeek: CalendarDateMath.startOfWeek(day),
+                          ),
+                          onDragUpdate: _updateDrag,
+                          onDragEnd: _finishDrag,
+                        ),
+                      ),
+                    if (visible.length > 1)
+                      Positioned(
+                        left: barLeft - column * width,
+                        top: barTop + barHeight + barGap,
+                        width: barWidth,
+                        height: barHeight,
+                        child: _DailyPlanBar(
+                          plan: visible[1],
+                          palette: palette,
+                          radius: 9 * scale,
+                          onTap: () => _openEdit(visible[1]),
+                          onDragStarted: () => _beginDrag(
+                            visible[1],
+                            fromPopover: false,
+                            sourceWeek: CalendarDateMath.startOfWeek(day),
+                          ),
+                          onDragUpdate: _updateDrag,
+                          onDragEnd: _finishDrag,
+                        ),
+                      ),
+                    if (hidden.isNotEmpty)
+                      Positioned(
+                        left: (width - pillWidth) / 2,
+                        top: pillTop,
+                        width: pillWidth,
+                        height: pillHeight,
+                        child: Builder(
+                          builder: (BuildContext hintContext) => Semantics(
+                            button: true,
+                            label: '还有 ${hidden.length} 条每日事项未显示',
+                            hint: '打开隐藏事项列表',
+                            child: GestureDetector(
+                              key: DailyPlansKeys.hiddenHint(day),
+                              behavior: HitTestBehavior.opaque,
+                              onTap: () =>
+                                  _openHiddenMenu(hintContext, day, hidden),
+                              child: Container(
+                                decoration: BoxDecoration(
+                                  color: palette.plusPill,
+                                  borderRadius: BorderRadius.circular(
+                                    9 * scale,
+                                  ),
+                                ),
+                                alignment: Alignment.center,
+                                child: Text(
+                                  '+${hidden.length}',
+                                  maxLines: 1,
+                                  style: TextStyle(
+                                    fontFamily: AppTheme.fontFamily,
+                                    fontSize: 12,
+                                    height: 1,
+                                    fontWeight: FontWeight.w600,
+                                    color: palette.ink,
                                   ),
                                 ),
                               ),
                             ),
-                    ),
+                          ),
+                        ),
+                      ),
                   ],
                 ),
               );
             },
       ),
+    );
+  }
+
+  double _hiddenPillWidth(
+    BuildContext context,
+    int hiddenCount,
+    double scale,
+    double maxWidth,
+  ) {
+    final TextPainter painter = TextPainter(
+      text: TextSpan(
+        text: '+$hiddenCount',
+        style: const TextStyle(
+          fontFamily: AppTheme.fontFamily,
+          fontSize: 12,
+          fontWeight: FontWeight.w600,
+        ),
+      ),
+      textDirection: Directionality.of(context),
+      textScaler: MediaQuery.textScalerOf(context),
+      maxLines: 1,
+    )..layout();
+    final double width = math.max(28.57 * scale, painter.width + 12 * scale);
+    painter.dispose();
+    return width.clamp(0.0, maxWidth);
+  }
+
+  double _layoutScale(BuildContext context) =>
+      MediaQuery.textScalerOf(context).scale(1).clamp(1.0, 1.3);
+
+  CalendarWeekGeometry _weekGeometry(BuildContext context) {
+    final double scale = _layoutScale(context);
+    final HomePalette palette = HomePalette.of(context);
+    return CalendarWeekGeometry(
+      weekHeight: 132 * scale,
+      topPadding: 2 * scale,
+      dateRowHeight: 36 * scale,
+      markerDiameter: 32 * scale,
+      dateFontSize: 16,
+      dateBaseline: 26 * scale,
+      ruleColor: palette.rule,
+      dateColor: palette.ink,
+      adjacentDateColor: palette.inkFaint,
+      selectedFill: palette.accent,
     );
   }
 
@@ -606,41 +669,185 @@ class _DailyPlansSectionState extends State<DailyPlansSection>
       child: AnimatedBuilder(
         animation: widget.controller,
         builder: (BuildContext context, Widget? _) {
-          return Column(
+          final HomePalette palette = HomePalette.of(context);
+          final double scale = _layoutScale(context);
+          return DecoratedBox(
             key: DailyPlansKeys.calendar,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: <Widget>[
-              _header(context),
-              const SizedBox(height: AppSpace.xxs),
-              Expanded(
-                child: NotificationListener<ScrollNotification>(
-                  onNotification: (ScrollNotification notification) {
-                    if (notification is ScrollStartNotification &&
-                        !_dragActive) {
-                      _closeHiddenMenu();
-                    }
-                    return false;
-                  },
-                  child: CalendarContinuousMonthView(
-                    key: _calendarKey,
-                    anchorMonth: _visibleMonth,
-                    visibleMonth: _visibleMonth,
-                    today: widget.controller.today,
-                    selectedDay: widget.controller.today,
-                    weekBands: _emptyBands,
-                    phase: _calendarPhase(widget.controller.phase),
-                    failure: null,
-                    truncated: false,
-                    onOpenWeek: null,
-                    onVisibleMonthChanged: _onVisibleMonth,
-                    onVisibleRangeChanged: _onVisibleRange,
-                    onRetry: () => unawaited(widget.controller.refresh()),
-                    laneCount: 2,
-                    weekOverlayBuilder: _buildWeekOverlay,
-                    statusOverlayBuilder: _buildStatusOverlay,
-                    suspendUserScroll: _dragActive,
-                    keepAliveWeekStart: _dragSourceWeek,
+            decoration: BoxDecoration(
+              color: palette.card,
+              borderRadius: BorderRadius.circular(25 * scale),
+              border: Border.all(
+                color: palette.cardBorder,
+                width: AppStroke.hair,
+              ),
+            ),
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(25 * scale),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: <Widget>[
+                  _header(context),
+                  Expanded(
+                    child: NotificationListener<ScrollNotification>(
+                      onNotification: (ScrollNotification notification) {
+                        if (notification is ScrollStartNotification &&
+                            !_dragActive) {
+                          _closeHiddenMenu();
+                        }
+                        return false;
+                      },
+                      child: CalendarContinuousMonthView(
+                        key: _calendarKey,
+                        anchorMonth: _visibleMonth,
+                        visibleMonth: _visibleMonth,
+                        today: widget.controller.today,
+                        selectedDay: widget.controller.today,
+                        weekBands: _emptyBands,
+                        phase: _calendarPhase(widget.controller.phase),
+                        failure: null,
+                        truncated: false,
+                        onOpenWeek: null,
+                        onVisibleMonthChanged: _onVisibleMonth,
+                        onVisibleRangeChanged: _onVisibleRange,
+                        onRetry: () => unawaited(widget.controller.refresh()),
+                        laneCount: 2,
+                        weekGeometry: _weekGeometry(context),
+                        weekdayHeader: _weekdayHeader(context),
+                        weekOverlayBuilder: _buildWeekOverlay,
+                        statusOverlayBuilder: _buildStatusOverlay,
+                        suspendUserScroll: _dragActive,
+                        keepAliveWeekStart: _dragSourceWeek,
+                      ),
+                    ),
                   ),
+                ],
+              ),
+            ),
+          );
+        },
+      ),
+    );
+  }
+
+  Widget _weekdayHeader(BuildContext context) {
+    final HomePalette palette = HomePalette.of(context);
+    final double scale = _layoutScale(context);
+    const List<String> labels = <String>['一', '二', '三', '四', '五', '六', '日'];
+    return SizedBox(
+      height: 40 * scale,
+      child: Padding(
+        padding: EdgeInsets.symmetric(horizontal: 16 * scale),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: <Widget>[
+            for (final String label in labels)
+              Expanded(
+                child: Baseline(
+                  baseline: 26 * scale,
+                  baselineType: TextBaseline.alphabetic,
+                  child: SizedBox(
+                    width: double.infinity,
+                    child: Text(
+                      label,
+                      textAlign: TextAlign.center,
+                      maxLines: 1,
+                      style: TextStyle(
+                        fontFamily: AppTheme.fontFamily,
+                        fontSize: 13,
+                        height: 1,
+                        fontWeight: FontWeight.w600,
+                        color: palette.inkMuted,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _header(BuildContext context) {
+    final HomePalette palette = HomePalette.of(context);
+    final double scale = _layoutScale(context);
+    return SizedBox(
+      key: DailyPlansKeys.header,
+      height: 112 * scale,
+      child: LayoutBuilder(
+        builder: (BuildContext context, BoxConstraints constraints) {
+          return Stack(
+            clipBehavior: Clip.none,
+            children: <Widget>[
+              Positioned(
+                left: 16 * scale,
+                top: 0,
+                right: 16 * scale,
+                child: Baseline(
+                  baseline: 38 * scale,
+                  baselineType: TextBaseline.alphabetic,
+                  child: Text(
+                    '每日事项',
+                    maxLines: 1,
+                    style: TextStyle(
+                      fontFamily: AppTheme.fontFamily,
+                      fontSize: 22,
+                      height: 1,
+                      fontWeight: FontWeight.w700,
+                      color: palette.ink,
+                    ),
+                  ),
+                ),
+              ),
+              Positioned(
+                left: 16 * scale,
+                top: 0,
+                right: 16 * scale,
+                child: Baseline(
+                  baseline: 62 * scale,
+                  baselineType: TextBaseline.alphabetic,
+                  child: Text(
+                    '仅自己可见',
+                    maxLines: 1,
+                    style: TextStyle(
+                      fontFamily: AppTheme.fontFamily,
+                      fontSize: 12,
+                      height: 1,
+                      fontWeight: FontWeight.w400,
+                      color: palette.inkMuted,
+                    ),
+                  ),
+                ),
+              ),
+              Positioned(
+                left: 16 * scale,
+                top: 0,
+                right: 16 * scale,
+                child: Baseline(
+                  baseline: 106 * scale,
+                  baselineType: TextBaseline.alphabetic,
+                  child: Text(
+                    AppDate.month(_visibleMonth),
+                    key: DailyPlansKeys.monthLabel,
+                    maxLines: 1,
+                    style: TextStyle(
+                      fontFamily: AppTheme.fontFamily,
+                      fontSize: 23,
+                      height: 1,
+                      fontWeight: FontWeight.w600,
+                      color: palette.ink,
+                    ),
+                  ),
+                ),
+              ),
+              Positioned(
+                right: 4 * scale,
+                top: 12 * scale,
+                child: _HomePlusButton(
+                  key: DailyPlansKeys.addButton,
+                  size: 48 * scale,
+                  color: palette.ink,
+                  onPressed: () => unawaited(_openCreate()),
                 ),
               ),
             ],
@@ -649,47 +856,79 @@ class _DailyPlansSectionState extends State<DailyPlansSection>
       ),
     );
   }
+}
 
-  Widget _header(BuildContext context) {
-    final AppColors colors = AppTheme.colors(context);
-    final AppTextStyles text = AppTheme.text(context);
-    return Row(
-      key: DailyPlansKeys.header,
-      children: <Widget>[
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisSize: MainAxisSize.min,
-            children: <Widget>[
-              Text(
-                '每日事项',
-                style: text.body.copyWith(fontWeight: FontWeight.w600),
+class _HomePlusButton extends StatelessWidget {
+  const _HomePlusButton({
+    super.key,
+    required this.size,
+    required this.color,
+    required this.onPressed,
+  });
+
+  final double size;
+  final Color color;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      button: true,
+      label: '新建每日事项',
+      child: Tooltip(
+        message: '新建每日事项',
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: onPressed,
+          child: SizedBox(
+            width: size,
+            height: size,
+            child: Center(
+              child: CustomPaint(
+                size: const Size.square(14),
+                painter: _PlusPainter(color),
               ),
-              Text('仅自己可见', style: text.dense.copyWith(color: colors.inkMuted)),
-            ],
+            ),
           ),
         ),
-        Text(
-          AppDate.month(_visibleMonth),
-          key: DailyPlansKeys.monthLabel,
-          style: text.dense.copyWith(color: colors.inkMuted),
-        ),
-        const SizedBox(width: AppSpace.xs),
-        PaperIconButton(
-          key: DailyPlansKeys.addButton,
-          glyph: PaperGlyph.plus,
-          semanticLabel: '新建每日事项',
-          tooltip: '新建每日事项',
-          onPressed: () => unawaited(_openCreate()),
-        ),
-      ],
+      ),
     );
   }
+}
+
+class _PlusPainter extends CustomPainter {
+  const _PlusPainter(this.color);
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final Paint paint = Paint()
+      ..color = color
+      ..strokeWidth = 2
+      ..strokeCap = StrokeCap.round;
+    final Offset center = size.center(Offset.zero);
+    final double half = size.width / 2;
+    canvas.drawLine(
+      Offset(center.dx - half, center.dy),
+      Offset(center.dx + half, center.dy),
+      paint,
+    );
+    canvas.drawLine(
+      Offset(center.dx, center.dy - half),
+      Offset(center.dx, center.dy + half),
+      paint,
+    );
+  }
+
+  @override
+  bool shouldRepaint(_PlusPainter oldDelegate) => oldDelegate.color != color;
 }
 
 class _DailyPlanBar extends StatelessWidget {
   const _DailyPlanBar({
     required this.plan,
+    required this.palette,
+    required this.radius,
     required this.onTap,
     required this.onDragStarted,
     required this.onDragUpdate,
@@ -697,6 +936,8 @@ class _DailyPlanBar extends StatelessWidget {
   });
 
   final DailyPlan plan;
+  final HomePalette palette;
+  final double radius;
   final VoidCallback onTap;
   final VoidCallback onDragStarted;
   final ValueChanged<DragUpdateDetails> onDragUpdate;
@@ -704,74 +945,73 @@ class _DailyPlanBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return LayoutBuilder(
-      builder: (BuildContext context, BoxConstraints constraints) {
-        final AppColors colors = AppTheme.colors(context);
-        final AppTextStyles text = AppTheme.text(context);
-        // 360×800、1.3 字号时 lane 约 31.2；保持 text.dense 原字号，
-        // 只收紧行高和 padding，让自然 ellipsis 有足够高度和宽度。
-        final bool tightLane = constraints.maxHeight < 34;
-        final TextStyle style = text.dense.copyWith(
-          color: colors.ink,
-          height: tightLane ? 1.2 : null,
-        );
-        final Widget child = Material(
-          color: colors.surface,
-          shape: RoundedRectangleBorder(
-            borderRadius: AppRadius.chipBorder,
-            side: BorderSide(color: colors.hairline, width: AppStroke.hair),
+    final TextStyle style = TextStyle(
+      fontFamily: AppTheme.fontFamily,
+      fontSize: 11.5,
+      height: 13 / 11.5,
+      fontWeight: FontWeight.w400,
+      color: palette.ink,
+    );
+    final Widget child = Material(
+      color: palette.itemFill,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(radius),
+        side: BorderSide(
+          color: palette.itemBorder.withValues(
+            alpha: HomePalette.itemBorderOpacity,
           ),
-          clipBehavior: Clip.antiAlias,
-          child: InkWell(
-            onTap: onTap,
-            child: Padding(
-              padding: EdgeInsets.symmetric(
-                horizontal: tightLane ? 1 : AppSpace.xxs,
-                vertical: tightLane ? 0 : 1,
-              ),
-              child: Text(
-                plan.content,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: style,
-              ),
+          width: .6,
+        ),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 1),
+          child: Center(
+            child: Text(
+              plan.content,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              textAlign: TextAlign.center,
+              style: style,
             ),
           ),
-        );
-        return Semantics(
-          button: true,
-          label: '${plan.content}，打开每日事项编辑',
-          child: LongPressDraggable<DailyPlan>(
-            key: DailyPlansKeys.bar(plan.id),
-            data: plan,
-            feedback: Material(
-              color: Colors.transparent,
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 220),
-                child: Material(
-                  color: colors.surface,
-                  elevation: 6,
-                  borderRadius: AppRadius.chipBorder,
-                  child: Padding(
-                    padding: const EdgeInsets.all(AppSpace.xs),
-                    child: Text(
-                      plan.content,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: text.dense,
-                    ),
-                  ),
+        ),
+      ),
+    );
+    return Semantics(
+      button: true,
+      label: '${plan.content}，打开每日事项编辑',
+      child: LongPressDraggable<DailyPlan>(
+        key: DailyPlansKeys.bar(plan.id),
+        data: plan,
+        feedback: Material(
+          color: Colors.transparent,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 220),
+            child: Material(
+              color: palette.card,
+              elevation: 6,
+              borderRadius: BorderRadius.circular(10),
+              child: Padding(
+                padding: const EdgeInsets.all(AppSpace.xs),
+                child: Text(
+                  plan.content,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: style.copyWith(fontSize: 12, color: palette.ink),
                 ),
               ),
             ),
-            childWhenDragging: Opacity(opacity: 0.3, child: child),
-            onDragStarted: onDragStarted,
-            onDragUpdate: onDragUpdate,
-            onDragEnd: (_) => onDragEnd(),
-            child: child,
           ),
-        );
-      },
+        ),
+        childWhenDragging: Opacity(opacity: 0.3, child: child),
+        onDragStarted: onDragStarted,
+        onDragUpdate: onDragUpdate,
+        onDragEnd: (_) => onDragEnd(),
+        child: child,
+      ),
     );
   }
 }
@@ -802,24 +1042,25 @@ class _DailyPlansHiddenMenu extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final AppColors colors = AppTheme.colors(context);
-    final AppTextStyles text = AppTheme.text(context);
+    final HomePalette palette = HomePalette.of(context);
     final Widget panel = Material(
-      color: colors.surface,
+      color: palette.card,
       elevation: 6,
       shape: RoundedRectangleBorder(
-        borderRadius: AppRadius.cardBorder,
-        side: BorderSide(color: colors.hairline, width: AppStroke.hair),
+        borderRadius: BorderRadius.circular(18),
+        side: BorderSide(color: palette.cardBorder, width: AppStroke.hair),
       ),
       clipBehavior: Clip.antiAlias,
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxHeight: 240),
         child: ListView.separated(
           shrinkWrap: true,
-          padding: const EdgeInsets.symmetric(vertical: AppSpace.xxs),
+          padding: const EdgeInsets.symmetric(vertical: 4),
           itemCount: items.length,
-          separatorBuilder: (_, _) =>
-              Divider(height: AppStroke.hair, color: colors.hairline),
+          separatorBuilder: (_, _) => Divider(
+            height: AppStroke.hair,
+            color: palette.rule.withValues(alpha: .6),
+          ),
           itemBuilder: (BuildContext context, int index) {
             final DailyPlan plan = items[index];
             return LongPressDraggable<DailyPlan>(
@@ -828,23 +1069,30 @@ class _DailyPlansHiddenMenu extends StatelessWidget {
               feedback: Material(
                 color: Colors.transparent,
                 child: Material(
-                  color: colors.surface,
+                  color: palette.card,
                   elevation: 6,
-                  borderRadius: AppRadius.chipBorder,
+                  borderRadius: BorderRadius.circular(10),
                   child: Padding(
                     padding: const EdgeInsets.all(AppSpace.xs),
-                    child: Text(plan.content, style: text.dense),
+                    child: Text(
+                      plan.content,
+                      style: TextStyle(
+                        fontFamily: AppTheme.fontFamily,
+                        fontSize: 15,
+                        color: palette.ink,
+                      ),
+                    ),
                   ),
                 ),
               ),
               childWhenDragging: Opacity(
                 opacity: 0.3,
-                child: _row(context, plan, colors, text),
+                child: _row(context, plan, palette),
               ),
               onDragStarted: () => onDragStarted(plan),
               onDragUpdate: onDragUpdate,
               onDragEnd: (_) => onDragEnd(),
-              child: _row(context, plan, colors, text),
+              child: _row(context, plan, palette),
             );
           },
         ),
@@ -863,19 +1111,11 @@ class _DailyPlansHiddenMenu extends StatelessWidget {
     );
   }
 
-  Widget _row(
-    BuildContext context,
-    DailyPlan plan,
-    AppColors colors,
-    AppTextStyles text,
-  ) {
+  Widget _row(BuildContext context, DailyPlan plan, HomePalette palette) {
     return InkWell(
       onTap: () => onEdit(plan),
       child: Padding(
-        padding: const EdgeInsets.symmetric(
-          horizontal: AppSpace.sm,
-          vertical: AppSpace.xs,
-        ),
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
         child: Row(
           children: <Widget>[
             Expanded(
@@ -883,10 +1123,20 @@ class _DailyPlansHiddenMenu extends StatelessWidget {
                 plan.content,
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,
-                style: text.dense.copyWith(color: colors.ink),
+                style: TextStyle(
+                  fontFamily: AppTheme.fontFamily,
+                  fontSize: 15,
+                  height: 1.4,
+                  color: palette.ink,
+                ),
               ),
             ),
-            const PaperIcon(PaperGlyph.chevronRight, size: AppIconSize.action),
+            const SizedBox(width: 8),
+            PaperIcon(
+              PaperGlyph.chevronRight,
+              size: 18,
+              color: palette.inkMuted,
+            ),
           ],
         ),
       ),

@@ -33,8 +33,12 @@ void main() {
     );
     expect(goals.left, lessThan(tasks.left));
     expect(goals.top, closeTo(tasks.top, 0.5));
-    expect(goals.width, closeTo(tasks.width, 0.5));
     expect(goals.height, closeTo(tasks.height, 0.5));
+    expect(goals.right, closeTo(tasks.left, 0.5));
+    expect(
+      goals.width + tasks.width,
+      closeTo(tester.getSize(find.byType(HomeSummaryStrip)).width, 0.5),
+    );
     for (final String legacy in <String>['个人十大任务', '今天的日志', '公司十大任务']) {
       expect(find.text(legacy), findsNothing, reason: legacy);
     }

@@ -27,6 +27,7 @@ class HomeGoalTile extends StatelessWidget {
   const HomeGoalTile({
     super.key,
     required this.goal,
+    this.summary = false,
     this.contentPadding = const EdgeInsets.symmetric(
       horizontal: AppSpace.xs,
       vertical: AppSpace.xxs,
@@ -34,12 +35,56 @@ class HomeGoalTile extends StatelessWidget {
   });
   final EdgeInsetsGeometry contentPadding;
 
+  /// 首页摘要卡内的单条预览：33 高、仅描边、基线 22。
+  final bool summary;
+
   final HomeGoalSummary goal;
 
   @override
   Widget build(BuildContext context) {
     final AppColors colors = AppTheme.colors(context);
     final AppTextStyles text = AppTheme.text(context);
+
+    if (summary) {
+      final HomePalette palette = HomePalette.of(context);
+      final double scale = MediaQuery.textScalerOf(context)
+          .scale(1)
+          .clamp(1.0, 1.3);
+      return DecoratedBox(
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(10 * scale),
+          border: Border.all(
+            color: palette.taskPreviewBorder,
+            width: HomePalette.previewBorderWidth,
+          ),
+        ),
+        child: Stack(
+          children: <Widget>[
+            Positioned(
+              left: 10 * scale,
+              top: 0,
+              right: 6 * scale,
+              child: Baseline(
+                baseline: 22 * scale,
+                baselineType: TextBaseline.alphabetic,
+                child: Text(
+                  goal.text,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontFamily: AppTheme.fontFamily,
+                    fontSize: 14,
+                    height: 1,
+                    fontWeight: FontWeight.w400,
+                    color: palette.ink,
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+      );
+    }
 
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: AppSpace.xxs),
@@ -100,45 +145,65 @@ class HomeTaskTile extends StatelessWidget {
     final AppTextStyles text = AppTheme.text(context);
     final DateTime? dueAt = task.dueAt;
     if (compactPreview) {
+      final HomePalette palette = HomePalette.of(context);
+      final double scale = MediaQuery.textScalerOf(context)
+          .scale(1)
+          .clamp(1.0, 1.3);
+      final bool validTag =
+          task.tagColorHex != null &&
+          RegExp(r'^#[0-9a-fA-F]{6}$').hasMatch(task.tagColorHex!);
+      final Color fill = validTag
+          ? colors.tagTint(task.tagColorHex)
+          : palette.taskPreviewNoTag;
+      final Color titleInk = validTag
+          ? HomePalette.readableInk(fill, palette.ink)
+          : palette.ink;
+      final Color statusInk = validTag
+          ? HomePalette.readableInk(fill, palette.taskPreviewInk)
+          : palette.taskPreviewInk;
       return Semantics(
         label: '${task.title}，${TaskColor.accessibleLabel(task.status)}',
         hint: '展开公司十大重要事项',
-        child: Container(
-          constraints: const BoxConstraints(minHeight: 22),
-          padding: const EdgeInsets.symmetric(
-            horizontal: AppSpace.xxs,
-            vertical: 2,
-          ),
+        child: DecoratedBox(
           decoration: BoxDecoration(
-            color: colors.tagTint(task.tagColorHex),
-            borderRadius: AppRadius.chipBorder,
-            border: Border.all(color: colors.hairline, width: AppStroke.hair),
+            color: fill,
+            borderRadius: BorderRadius.circular(10 * scale),
           ),
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.center,
+          child: Stack(
             children: <Widget>[
-              PaperIcon(
-                switch (task.status) {
-                  TaskStatus.toBeClosed => PaperGlyph.warning,
-                  TaskStatus.pendingReview => PaperGlyph.warning,
-                  TaskStatus.rejected => PaperGlyph.close,
-                  TaskStatus.ongoing => PaperGlyph.edit,
-                  TaskStatus.closed => PaperGlyph.check,
-                },
-                size: 11,
-                color: colors.taskInk(task.status),
+              Positioned(
+                left: 10 * scale,
+                top: 10.5 * scale,
+                child: PaperIcon(
+                  switch (task.status) {
+                    TaskStatus.toBeClosed => PaperGlyph.warning,
+                    TaskStatus.pendingReview => PaperGlyph.warning,
+                    TaskStatus.rejected => PaperGlyph.close,
+                    TaskStatus.ongoing => PaperGlyph.edit,
+                    TaskStatus.closed => PaperGlyph.check,
+                  },
+                  size: 12 * scale,
+                  color: statusInk,
+                ),
               ),
-              const SizedBox(width: 2),
-              Expanded(
-                child: Text(
-                  task.title,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: text.dense.copyWith(
-                    color: colors.taskInk(task.status),
-                    fontWeight: FontWeight.w600,
-                    fontSize: 12,
-                    height: 1.15,
+              Positioned(
+                left: 23 * scale,
+                top: 0,
+                right: 6 * scale,
+                child: Baseline(
+                  baseline: 22 * scale,
+                  baselineType: TextBaseline.alphabetic,
+                  child: Text(
+                    task.title,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontFamily: AppTheme.fontFamily,
+                      fontSize: 14,
+                      height: 1,
+                      fontWeight: FontWeight.w400,
+                      color: titleInk,
+                    ),
                   ),
                 ),
               ),

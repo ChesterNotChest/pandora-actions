@@ -18,6 +18,36 @@ import 'calendar_layout.dart';
 import 'calendar_models.dart';
 
 /// 日历版面几何。
+/// 月视图可选几何/样式覆盖（仅每日事项显式传入）。
+///
+/// 为 null 时共享日历完全沿用 [CalendarMetrics]，任务/人员月历默认不变。
+@immutable
+class CalendarWeekGeometry {
+  const CalendarWeekGeometry({
+    required this.weekHeight,
+    this.topPadding = 2,
+    this.dateRowHeight = 36,
+    this.markerDiameter = 32,
+    this.dateFontSize = 16,
+    this.dateBaseline = 26,
+    this.ruleColor = const Color(0xFFCCD2D2),
+    this.dateColor = const Color(0xFF303A3A),
+    this.adjacentDateColor = const Color(0xFF89908F),
+    this.selectedFill = const Color(0xFFFFDDA2),
+  });
+
+  final double weekHeight;
+  final double topPadding;
+  final double dateRowHeight;
+  final double markerDiameter;
+  final double dateFontSize;
+  final double dateBaseline;
+  final Color ruleColor;
+  final Color dateColor;
+  final Color adjacentDateColor;
+  final Color selectedFill;
+}
+
 class CalendarMetrics {
   const CalendarMetrics._();
 

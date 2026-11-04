@@ -617,6 +617,7 @@ class CalendarMonthWeekRow extends StatelessWidget {
     required this.onOpenJournalDay,
     this.rowKey,
     this.laneCount = MonthCellSummary.maxRows,
+    this.weekGeometry,
     this.overlayBuilder,
   });
 
@@ -636,6 +637,7 @@ class CalendarMonthWeekRow extends StatelessWidget {
   final bool Function(DateTime day)? hasJournalDay;
   final ValueChanged<DateTime>? onOpenJournalDay;
   final int laneCount;
+  final CalendarWeekGeometry? weekGeometry;
   final CalendarWeekOverlayBuilder? overlayBuilder;
 
   /// 连续月视图的跨月唯一行 Key；为空时沿用月份内周序号。
@@ -644,18 +646,23 @@ class CalendarMonthWeekRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final AppColors colors = AppTheme.colors(context);
-    final double dateRow = compact
-        ? CalendarMetrics.compactMonthDateRowHeight(context)
-        : CalendarMetrics.monthDateRowHeight(context);
+    final CalendarWeekGeometry? geometry = weekGeometry;
+    final double dateRow =
+        geometry?.dateRowHeight ??
+        (compact
+            ? CalendarMetrics.compactMonthDateRowHeight(context)
+            : CalendarMetrics.monthDateRowHeight(context));
     final double minLaneHeight = compact
         ? CalendarMetrics.compactMonthLaneHeight(context)
         : CalendarMetrics.monthLaneHeight(context);
     final double barHeight = compact
         ? CalendarMetrics.compactMonthBarHeight(context)
         : CalendarMetrics.monthBarHeight(context);
-    final double topPadding = compact
-        ? CalendarMetrics.compactMonthWeekTopPadding(context)
-        : CalendarMetrics.monthWeekTopPadding(context);
+    final double topPadding =
+        geometry?.topPadding ??
+        (compact
+            ? CalendarMetrics.compactMonthWeekTopPadding(context)
+            : CalendarMetrics.monthWeekTopPadding(context));
     final double hintHeight = compact
         ? CalendarMetrics.compactMonthHintRowHeight(context)
         : CalendarMetrics.monthHintRowHeight(context);
@@ -673,7 +680,10 @@ class CalendarMonthWeekRow extends StatelessWidget {
       child: DecoratedBox(
         decoration: BoxDecoration(
           border: Border(
-            top: BorderSide(color: colors.hairline, width: AppStroke.hair),
+            top: BorderSide(
+              color: geometry?.ruleColor ?? colors.hairline,
+              width: AppStroke.hair,
+            ),
           ),
         ),
         child: LayoutBuilder(
@@ -699,6 +709,7 @@ class CalendarMonthWeekRow extends StatelessWidget {
                           hasJournalDay: hasJournalDay,
                           onOpenJournalDay: onOpenJournalDay,
                           compact: compact,
+                          weekGeometry: geometry,
                         ),
                       ),
                   ],
@@ -758,6 +769,7 @@ class _MonthDayCell extends StatelessWidget {
     required this.hasJournalDay,
     required this.onOpenJournalDay,
     required this.compact,
+    this.weekGeometry,
   });
 
   final DateTime day;
@@ -774,15 +786,21 @@ class _MonthDayCell extends StatelessWidget {
   final bool Function(DateTime day)? hasJournalDay;
   final ValueChanged<DateTime>? onOpenJournalDay;
   final bool compact;
+  final CalendarWeekGeometry? weekGeometry;
 
   @override
   Widget build(BuildContext context) {
-    final double dateRow = compact
-        ? CalendarMetrics.compactMonthDateRowHeight(context)
-        : CalendarMetrics.monthDateRowHeight(context);
-    final double topPadding = compact
-        ? CalendarMetrics.compactMonthWeekTopPadding(context)
-        : CalendarMetrics.monthWeekTopPadding(context);
+    final CalendarWeekGeometry? geometry = weekGeometry;
+    final double dateRow =
+        geometry?.dateRowHeight ??
+        (compact
+            ? CalendarMetrics.compactMonthDateRowHeight(context)
+            : CalendarMetrics.monthDateRowHeight(context));
+    final double topPadding =
+        geometry?.topPadding ??
+        (compact
+            ? CalendarMetrics.compactMonthWeekTopPadding(context)
+            : CalendarMetrics.monthWeekTopPadding(context));
     final bool canOpenWeek = onOpenWeek != null;
     final bool canSelect = !canOpenWeek && onSelectDay != null;
     final bool cellActionable = canOpenWeek || canSelect;
@@ -814,7 +832,11 @@ class _MonthDayCell extends StatelessWidget {
       children: <Widget>[
         SizedBox(
           height: topPadding + dateRow,
-          child: hasJournalAction ? null : Center(child: visibleMarker),
+          child: hasJournalAction
+              ? null
+              : geometry != null
+              ? Align(alignment: Alignment.bottomCenter, child: visibleMarker)
+              : Center(child: visibleMarker),
         ),
         Expanded(
           child: Align(
@@ -936,6 +958,56 @@ class _MonthDayCell extends StatelessWidget {
         inMonth: inMonth,
         isToday: isToday,
         isSelected: isSelected,
+      );
+    }
+    final CalendarWeekGeometry? geometry = weekGeometry;
+    if (geometry != null) {
+      final bool selected = isToday || isSelected;
+      return SizedBox(
+        width: dateRow,
+        height: dateRow,
+        child: Stack(
+          alignment: Alignment.center,
+          children: <Widget>[
+            if (selected)
+              Container(
+                width: geometry.markerDiameter,
+                height: geometry.markerDiameter,
+                decoration: BoxDecoration(
+                  color: geometry.selectedFill,
+                  shape: BoxShape.circle,
+                ),
+              ),
+            Positioned(
+              top: 0,
+              left: 0,
+              right: 0,
+              child: Baseline(
+                baseline: geometry.dateBaseline - geometry.topPadding,
+                baselineType: TextBaseline.alphabetic,
+                child: SizedBox(
+                  width: double.infinity,
+                  child: Text(
+                    '${day.day}',
+                    textAlign: TextAlign.center,
+                    maxLines: 1,
+                    style: TextStyle(
+                      fontFamily: AppTheme.fontFamily,
+                      fontSize: geometry.dateFontSize,
+                      height: 1,
+                      color: inMonth
+                          ? geometry.dateColor
+                          : geometry.adjacentDateColor,
+                      fontWeight: inMonth || selected
+                          ? FontWeight.w600
+                          : FontWeight.w400,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
       );
     }
     final AppColors colors = AppTheme.colors(context);

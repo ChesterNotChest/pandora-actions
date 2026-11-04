@@ -8,6 +8,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'package:pandora_actions/core/theme/app_theme.dart';
 import 'package:pandora_actions/core/ui/paper_ui.dart';
+import 'package:pandora_actions/field/features/home/home_greeting_header.dart';
 import 'package:pandora_actions/field/features/home/home_grid.dart';
 import 'package:pandora_actions/field/features/notifications/notification_bell.dart';
 import 'package:pandora_actions/field/features/journal/domain/journal_draft_store.dart';
@@ -68,8 +69,11 @@ void main() {
 
         expect(tester.takeException(), isNull);
         expect(find.byType(PageHeader), findsNothing);
+        final Rect greeting = tester.getRect(find.byType(HomeGreetingHeader));
+        expect(greeting.top, closeTo(24, 1), reason: 'SafeArea 顶部安全区保留');
+        expect(greeting.height, closeTo(84 * 1.3, 1));
         final Rect strip = tester.getRect(find.byType(HomeSummaryStrip));
-        expect(strip.top, closeTo(24, 1), reason: 'SafeArea 顶部安全区保留');
+        expect(strip.top, closeTo(greeting.bottom, 1));
         final bell = tester.getRect(find.byType(NotificationBell));
         expect(bell.width, greaterThanOrEqualTo(48));
         expect(bell.height, greaterThanOrEqualTo(48));

@@ -29,6 +29,7 @@ class FieldPageFrame extends StatefulWidget {
     this.safeArea = true,
     this.resizeToAvoidBottomInset = true,
     this.backgroundColor,
+    this.backgroundGradient,
     this.onVisibilityChanged,
     this.showBackWhenNoHeader = true,
     this.showAppBar = true,
@@ -61,6 +62,9 @@ class FieldPageFrame extends StatefulWidget {
   final bool safeArea;
   final bool resizeToAvoidBottomInset;
   final Color? backgroundColor;
+
+  /// 可选页面背景渐变；为 null 时保持原有员工端浅色 `pageGradient` / 纸面色。
+  final Gradient? backgroundGradient;
 
   /// 可见性变化（供页面把分页/轮询一并停掉）。
   final ValueChanged<bool>? onVisibilityChanged;
@@ -195,6 +199,9 @@ class FieldPageFrameState extends State<FieldPageFrame>
             onRefresh: widget.onRefresh,
             isVisible: isVisible,
             semanticsLabel: '下拉刷新',
+            backgroundColor: widget.backgroundGradient == null
+                ? null
+                : Colors.transparent,
             child: body,
           );
 
@@ -206,13 +213,15 @@ class FieldPageFrameState extends State<FieldPageFrame>
         ? (widget.header ?? PageHeader(showBack: widget.showBackWhenNoHeader))
         : null;
 
-    final bool gradient = colors.isFieldLight && widget.backgroundColor == null;
+    final Gradient? gradient =
+        widget.backgroundGradient ??
+        (colors.isFieldLight && widget.backgroundColor == null
+            ? colors.pageGradient
+            : null);
     return DecoratedBox(
-      decoration: BoxDecoration(
-        gradient: gradient ? colors.pageGradient : null,
-      ),
+      decoration: BoxDecoration(gradient: gradient),
       child: Scaffold(
-        backgroundColor: gradient
+        backgroundColor: gradient != null
             ? Colors.transparent
             : widget.backgroundColor ?? colors.paper,
         resizeToAvoidBottomInset: widget.resizeToAvoidBottomInset,

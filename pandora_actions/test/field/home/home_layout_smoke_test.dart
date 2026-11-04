@@ -7,6 +7,7 @@ import 'package:pandora_actions/field/features/home/home_controller.dart';
 import 'package:pandora_actions/field/features/home/home_expanded_page.dart';
 import 'package:pandora_actions/field/features/home/home_grid.dart';
 import 'package:pandora_actions/field/features/home/home_models.dart';
+import 'package:pandora_actions/field/features/home/home_tiles.dart';
 import 'package:pandora_actions/field/pages/field_home_page.dart';
 
 import '../daily_plans/support.dart';
@@ -84,12 +85,15 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('顶部两区约占六分之一且下方每日事项占其余高度', (WidgetTester tester) async {
+  testWidgets('顶部摘要 126 高且每日事项占其余高度', (WidgetTester tester) async {
     await pumpHome(tester, withDownloads: true);
     final Rect top = tester.getRect(find.byType(HomeSummaryStrip));
     final Rect daily = tester.getRect(find.byKey(DailyPlansKeys.calendar));
-    final double ratio = top.height / (top.height + daily.height);
-    expect(ratio, closeTo(1 / 6, 0.025));
+    expect(top.height, 126);
+    expect(top.top, 84);
+    expect(daily.top, 226);
+    expect(daily.height, 602);
+    expect(daily.top, greaterThanOrEqualTo(top.bottom));
     expect(
       find.byKey(HomeSectionCard.keyFor(HomeSectionId.companyGoals)),
       findsOneWidget,
@@ -111,10 +115,11 @@ void main() {
       final Finder bell = find.byKey(FieldHomePage.notificationBellKey);
       expect(bell, findsOneWidget);
       final Rect before = tester.getRect(bell);
-      final Rect company = tester.getRect(
-        find.byKey(HomeSectionCard.keyFor(HomeSectionId.companyTasks)),
-      );
-      expect(before.overlaps(company), isFalse);
+      final Rect summary = tester.getRect(find.byType(HomeSummaryStrip));
+      final Rect taskPreview = tester.getRect(find.byType(HomeTaskTile));
+      expect(before.overlaps(taskPreview), isFalse);
+      expect(summary.contains(before.topLeft), isTrue);
+      expect(summary.contains(before.bottomRight), isTrue);
       expect(before.width, greaterThanOrEqualTo(48));
       expect(before.height, greaterThanOrEqualTo(48));
 

@@ -12,7 +12,7 @@ import 'package:pandora_actions/field/features/home/home_tiles.dart';
 import 'home_test_support.dart';
 
 void main() {
-  testWidgets('顶部两区共享一个摘要条、等宽等高，日历占其余高度', (WidgetTester tester) async {
+  testWidgets('顶部两区共享一个摘要条、同高且日历占其余高度', (WidgetTester tester) async {
     await pumpHome(tester, withDownloads: true);
 
     expect(find.byType(HomeSummaryStrip), findsOneWidget);
@@ -22,13 +22,19 @@ void main() {
     final Rect tasks = tester.getRect(
       find.byKey(HomeSectionCard.keyFor(HomeSectionId.companyTasks)),
     );
-    expect(goals.width, closeTo(tasks.width, 0.5));
+    final Rect strip = tester.getRect(find.byType(HomeSummaryStrip));
     expect(goals.height, closeTo(tasks.height, 0.5));
     expect(goals.top, closeTo(tasks.top, 0.5));
+    expect(goals.left, closeTo(strip.left, 0.5));
+    expect(tasks.right, closeTo(strip.right, 0.5));
+    expect(goals.right, closeTo(tasks.left, 0.5));
+    expect(goals.width + tasks.width, closeTo(strip.width, 0.5));
+    expect(goals.width, closeTo(174, 0.5));
+    expect(tasks.width, closeTo(184, 0.5));
     final double calendar = tester
         .getSize(find.byType(DailyPlansSection))
         .height;
-    final double top = tester.getSize(find.byType(HomeSummaryStrip)).height;
+    final double top = strip.height;
     expect(calendar, greaterThan(top * 4));
     expect(calendar, lessThan(top * 6));
   });

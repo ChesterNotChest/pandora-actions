@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pandora_actions/core/theme/app_theme.dart';
+import 'package:pandora_actions/core/ui/paper_icon.dart';
 import 'package:pandora_actions/field/features/notifications/notification_bell.dart';
 import 'package:pandora_actions/field/features/notifications/notification_repository.dart';
 import 'package:pandora_actions/field/navigation/field_page_actions.dart';
@@ -48,6 +49,20 @@ void main() {
       },
     );
   }
+  testWidgets('默认尺寸56且未传icon时保持共享 PaperIcon 铃铛', (tester) async {
+    final repo = _Notifications(0);
+    addTearDown(repo.dispose);
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.fieldLight(),
+        home: Scaffold(body: NotificationBell(repository: repo)),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(tester.getSize(find.byType(NotificationBell)), const Size(56, 56));
+    expect(find.byType(PaperIcon), findsOneWidget);
+    expect(find.byType(IconButton), findsOneWidget);
+  });
 }
 
 class _Notifications extends NotificationRepository {
