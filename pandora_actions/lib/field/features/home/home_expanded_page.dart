@@ -7,25 +7,27 @@ import '../../../core/auth/session_gate.dart';
 import '../../navigation/field_page_dependencies.dart';
 import '../../navigation/session_bound_route.dart';
 import '../../pages/field_task_detail_page.dart';
-import '../journal/ui/journal_read_page.dart';
 import 'home_controller.dart';
 import 'home_models.dart';
 import 'home_repository.dart';
 import 'home_tiles.dart';
 
-/// 独立导航层：始终复用同一板块查询，不扩大为全量任务。
+/// 首页顶部公司板块的全屏展开页。
+///
+/// 只承载公司十大目标与公司十大重要事项；不展开个人任务或日志。展开页与
+/// 详情位于同一根 Navigator 栈，push 前捕获真实依赖并重放会话门与绑定边界。
 class HomeExpandedPage extends StatefulWidget {
   const HomeExpandedPage({
     super.key,
     required this.section,
     required this.repository,
-    required this.clock,
     this.onOpenTask,
   });
+
   final HomeSectionId section;
   final FieldHomeRepository repository;
-  final FieldHomeClock clock;
   final void Function(HomeTaskSummary task)? onOpenTask;
+
   @override
   State<HomeExpandedPage> createState() => _HomeExpandedPageState();
 }
@@ -34,9 +36,9 @@ class _HomeExpandedPageState extends State<HomeExpandedPage>
     with WidgetsBindingObserver {
   late final FieldHomeController _controller = FieldHomeController(
     repository: widget.repository,
-    clock: widget.clock,
   );
   final ScrollController _scroll = ScrollController();
+
   @override
   void initState() {
     super.initState();
@@ -72,8 +74,6 @@ class _HomeExpandedPageState extends State<HomeExpandedPage>
               : SessionGate(controller: session, child: page);
           return FieldPageDependenciesScope(
             dependencies: deps,
-            // 详情同样压在外壳之外的根 Navigator 上；显式重放同一依赖、
-            // SessionGate 与用户变更时的 route 关闭边界。
             child: session == null
                 ? content
                 : SessionBoundRoute(controller: session, child: content),
@@ -81,31 +81,27 @@ class _HomeExpandedPageState extends State<HomeExpandedPage>
         },
       ),
     );
-    if (mounted) await _controller.retry(widget.section);
+    if (!mounted) return;
+    // 详情 pop 后 FieldPageFrame 的可见性通知排到帧末；若直接 retry，
+    // controller 仍是 hidden，retry 会提前返回，列表停在详情打开前的快照。
+    _controller.setVisible(true);
+    await _controller.retry(widget.section);
   }
 
   @override
   Widget build(BuildContext context) => AnimatedBuilder(
     animation: _controller,
-    builder: (context, _) {
-      final state = _controller.stateOf(widget.section);
-      if (widget.section == HomeSectionId.recentJournals &&
-          _controller.recentJournals.items.isNotEmpty) {
-        final journal = _controller.recentJournals.items.single;
-        return JournalReadPage(
-          key: ValueKey(journal.id),
-          journalId: journal.id,
-          repository: FieldPageDependencies.of(context).journalRepository,
-          pageTitle: widget.section.title,
-        );
-      }
-      final items = switch (widget.section) {
-        HomeSectionId.companyGoals => [
-          for (final goal in _controller.companyGoals.items)
+    builder: (BuildContext context, Widget? _) {
+      final HomeSectionState<Object?> state = _controller.stateOf(
+        widget.section,
+      );
+      final List<Widget> items = switch (widget.section) {
+        HomeSectionId.companyGoals => <Widget>[
+          for (final HomeGoalSummary goal in _controller.companyGoals.items)
             HomeGoalTile(goal: goal, contentPadding: const EdgeInsets.all(16)),
         ],
-        HomeSectionId.companyTasks => [
-          for (final task in _controller.companyTasks.items)
+        HomeSectionId.companyTasks => <Widget>[
+          for (final HomeTaskSummary task in _controller.companyTasks.items)
             HomeTaskTile(
               task: task,
               expanded: true,
@@ -113,20 +109,10 @@ class _HomeExpandedPageState extends State<HomeExpandedPage>
               contentPadding: const EdgeInsets.all(16),
             ),
         ],
-        HomeSectionId.myRelatedTasks => [
-          for (final task in _controller.myRelatedTasks.items)
-            HomeTaskTile(
-              task: task,
-              expanded: true,
-              onOpen: () => _task(task),
-              contentPadding: const EdgeInsets.all(16),
-            ),
-        ],
-        HomeSectionId.recentJournals => <Widget>[],
       };
       return FieldPageFrame(
-        onVisibilityChanged: (visible) => scheduleMicrotask(() {
-          if (mounted) _controller.setVisible(visible, only: widget.section);
+        onVisibilityChanged: (bool visible) => scheduleMicrotask(() {
+          if (mounted) _controller.setVisible(visible);
         }),
         header: PageHeader(
           contextLabel: widget.section.title,
@@ -152,7 +138,7 @@ class _HomeExpandedPageState extends State<HomeExpandedPage>
             key: PageStorageKey(widget.section),
             controller: _scroll,
             physics: const AlwaysScrollableScrollPhysics(),
-            children: [
+            children: <Widget>[
               if (state.refreshFailed) const Text('本次刷新失败，以下为上次读取的内容。'),
               for (var i = 0; i < items.length; i++)
                 Padding(
@@ -167,6 +153,7 @@ class _HomeExpandedPageState extends State<HomeExpandedPage>
       );
     },
   );
+
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
@@ -185,14 +172,17 @@ class _ExpandedRegion extends StatelessWidget {
     required this.onRetry,
     required this.child,
   });
+
   final AsyncPhase phase;
-  final String emptyTitle, emptyMessage;
+  final String emptyTitle;
+  final String emptyMessage;
   final String? errorMessage;
   final VoidCallback onRetry;
   final Widget child;
+
   @override
   Widget build(BuildContext context) {
-    final region = AsyncRegion(
+    final Widget region = AsyncRegion(
       phase: phase,
       emptyTitle: emptyTitle,
       emptyMessage: emptyMessage,

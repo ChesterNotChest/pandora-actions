@@ -1,40 +1,82 @@
-# frontend--field-home-expanded 测试覆盖
+# frontend--field-home-expanded Test Plan
 
-规格：[spec.md](spec.md)
-
-本台账为本分支增量：只记录从首页四宫格进入的全屏板块、三级返回、留白与附属操作复用；覆盖状态表示断言覆盖，运行结果单列。
-
-> 当前主 spec 已在本轮更新。下方历史运行记录与 SHA256 仅适用于当时版本；本轮新增/变更场景的真实证据见「本轮实现证据」，未运行的全项目 Flutter/analyze 仍待父侧整合。
-
-## 当前场景映射
-
-| Requirement | Scenario | 覆盖状态 | 测试位置与 nodeid/参数 | 验证范围或缺口 |
-|---|---|---|---|---|
-| 展开页允许滚动并遵循三级返回 | 逐级返回 | 已覆盖 | [home_expanded_navigation_test.dart](../../../pandora_actions/test/field/home/home_expanded_navigation_test.dart)::HomeSectionId.companyTasks 展开列表打开任务详情时，详情是最上层路由且返回保留列表<br>::HomeSectionId.myRelatedTasks 展开列表打开任务详情时，详情是最上层路由且返回保留列表<br>::homeExpanded_detailReturn_removedTaskNotShown<br>::homeExpanded_detailReturn_deniedClearsOldItems<br>::homeExpanded_sessionInvalidated_detailHidden | nav 5 通过 + controller 26（F1/F2）；same repo/真实标题正文/isCurrent + removed/denied/sessionInvalidated。 |
-| 展开列表保留页面与条目留白 | 任务展开后更宽松 | 已覆盖 | [home_expansion_test.dart](../../../pandora_actions/test/field/home/home_expansion_test.dart)::HomeSectionId.companyTasks 展开卡片留白、间距、真实信息和点击<br>[home_expansion_test.dart](../../../pandora_actions/test/field/home/home_expansion_test.dart)::HomeSectionId.myRelatedTasks 展开卡片留白、间距、真实信息和点击 | 列表四周 16、卡片内 16、卡片间距 ≥12，点击任务回调一次。 |
-| 展开列表保留页面与条目留白 | 四格密度保持 | 部分覆盖 | [home_density_test.dart](../../../pandora_actions/test/field/home/home_density_test.dart)::四区共享一个内容面，细十字分隔，仍两行两列等高<br>[home_expansion_test.dart](../../../pandora_actions/test/field/home/home_expansion_test.dart)::窄屏大字展开卡片不溢出，预览不显示展开状态标签 | 四格预览与展开卡分别断言；未对“展开后返回四格内容内边距与离开前完全一致”做逐像素比较。 |
-| 展开列表保留页面与条目留白 | 展开任务信息分层 | 已覆盖 | [home_expansion_test.dart](../../../pandora_actions/test/field/home/home_expansion_test.dart)::HomeSectionId.companyTasks 展开卡片留白、间距、真实信息和点击<br>[home_expansion_test.dart](../../../pandora_actions/test/field/home/home_expansion_test.dart)::窄屏大字展开卡片不溢出，预览不显示展开状态标签 | 首行图标/名称/箭头，下方真实状态文字与截止日期；预览不显示展开状态标签，窄屏无溢出。 |
+Spec: [spec.md](spec.md)
 
 ## Current Mapping
 
-### Requirement: 四类板块提供全屏展开页
+### Requirement: 展开页允许滚动并遵循三级返回
 
-#### Scenario: 十条仍是十条
-
-- Test/check:
-  - [X] pandora_actions/test/field/home/home_expansion_test.dart::personalTopTasksRemainTenNotAll
-- Assertion scope: 只显示原查询前十条，可纵向查看，不扩展为全部任务。
-
-#### Scenario: 目标与日志阅读
+#### Scenario: 逐级返回
 
 - Test/check:
-  - [X] pandora_actions/test/field/home/home_expansion_test.dart::todayLogEditableHistoryReadOnlyInExpanded
-- Assertion scope: 目标全文可读；今天日志按当天规则可修改，历史/他人只读；不新增编辑入口或历史列表。
+  - [X] pandora_actions/test/field/home/home_expanded_navigation_test.dart::HomeSectionId.companyTasks 展开列表打开任务详情时，详情是最上层路由且返回保留列表
+  - [X] pandora_actions/test/field/home/home_expansion_test.dart::公司目标摘要展开到板块页并返回
+  - [X] pandora_actions/test/field/home/home_layout_smoke_test.dart::顶部公司摘要先进入展开列表而不是直接详情
+- Assertion scope: 目标摘要展开/返回；任务摘要先到列表；列表滚动到 t8 后进详情，返回保留 offset 和列表，再返回首页 cell 可点。
 
-### Requirement: 展开层只复用已实现的附属操作
-
-#### Scenario: 附属能力独立
+#### Scenario: 详情始终顶层可见
 
 - Test/check:
-  - [X] pandora_actions/test/field/home/home_expansion_test.dart::commentsIndependentAndOnlyTodayTagsEditable
-- Assertion scope: 评论按查看权开放；仅今天日志可增删标签，历史只读；正文只读不封评论；无虚假入口。
+  - [X] pandora_actions/test/field/home/home_expanded_navigation_test.dart::HomeSectionId.companyTasks 展开列表打开任务详情时，详情是最上层路由且返回保留列表
+  - [X] pandora_actions/test/field/home/home_expanded_navigation_test.dart::公司任务长标题进入详情后保留完整原文
+- Assertion scope: 详情 `isCurrent` 且 `FieldTaskDetailPage` 可见，依赖重放；长任务详情显示完整原文与真实状态「进行中」。
+
+#### Scenario: 依赖跨根路由仍可用
+
+- Test/check:
+  - [X] pandora_actions/test/field/home/home_expanded_navigation_test.dart::HomeSectionId.companyTasks 展开列表打开任务详情时，详情是最上层路由且返回保留列表
+- Assertion scope: nested router 下首页位于分支 Navigator，展开页和详情位于根 Navigator；两页均取得 push 前注入的 `taskDetailRepository`，详情使用真实 Fake 数据而非 Unavailable。
+
+#### Scenario: 权限变化或刷新失败后的返回
+
+- Test/check:
+  - [X] pandora_actions/test/field/home/home_expanded_navigation_test.dart::homeExpanded_detailReturn_removedTaskNotShown
+  - [X] pandora_actions/test/field/home/home_expanded_navigation_test.dart::homeExpanded_detailReturn_deniedClearsOldItems
+  - [X] pandora_actions/test/field/home/home_expanded_navigation_test.dart::homeExpanded_sessionInvalidated_detailHidden
+- Assertion scope: 详情期间删除任务，返回后重新读取并移除 t8，滚动位置被夹取；403 后返回清空旧 items、显示无权限且不显示旧内容提示；会话失效时旧详情隐藏，不继续露出旧账号正文。
+
+### Requirement: 两个公司板块提供全屏展开页
+
+#### Scenario: 只剩两个公司板块
+
+- Test/check:
+  - [X] pandora_actions/test/field/home/home_expansion_test.dart::展开页只保留对应公司板块，不出现个人任务日志或新建
+  - [X] pandora_actions/test/field/home/home_expansion_test.dart::两区标题始终固定，不因数据量或状态改变
+  - [X] pandora_actions/test/field/home/home_expansion_test.dart::公司目标摘要展开到板块页并返回
+- Assertion scope: 展开任务页只显示对应公司板块，不出现公司目标/个人任务/日志/新建/TextField；首页两区标题固定；目标摘要可进入展开页并返回。
+
+#### Scenario: 原查询上限不变
+
+- Test/check:
+  - [X] pandora_actions/test/field/home/home_expansion_test.dart::公司重要事项超过首屏容量时摘要显示溢出提示，展开可滚动
+  - [X] pandora_actions/test/field/home/home_controller_test.dart::公司任务超过十条时只取前十条，不补位
+  - [X] pandora_actions/test/api_field/home_api_test.dart::公司目标与公司重要事项使用真实路径和 Bearer 头读取
+- Assertion scope: 12 条任务时展开列表 t10 在、t12 不在；controller 截取前十不补位；真实 API 仅请求原有两个固定端点，完整 query 为空，无分页或放大查询上限参数，不扫描任务全量。
+
+#### Scenario: 两板块状态独立
+
+- Test/check:
+  - [X] pandora_actions/test/field/home/home_expansion_test.dart::展开页单区失败原位重试，另一区仍可读
+  - [X] pandora_actions/test/field/home/home_page_test.dart::一格失败不阻塞另一格，重试只重读失败格
+- Assertion scope: 目标展开失败时原位显示说明/重试，重试成功后目标出现；返回后任务仍可读；首页一层目标失败不阻塞任务，重试只读失败区。
+- Coverage note: 展开页一次只承载一个公司板块，没有同一展开页两板块同时铺开的断言；覆盖的是展开页单区失败与首页另一区可读。
+
+### Requirement: 两个公司板块展开列表留白与信息分层
+
+#### Scenario: 任务展开后更宽松
+
+- Test/check:
+  - [X] pandora_actions/test/field/home/home_expansion_test.dart::公司任务展开列表留白与任务信息分层
+- Assertion scope: ListView padding 16，HomeTaskTile contentPadding 16，相邻卡片间距约 12，首卡左边距 ≥16。
+
+#### Scenario: 目标只描边且完整换行
+
+- Test/check:
+  - [X] pandora_actions/test/field/home/home_expansion_test.dart::公司目标展开只描边完整换行且无编辑入口
+- Assertion scope: 长目标完整换行；BoxDecoration 无填充色、有边框；无 InkWell/TextButton/IconButton/TextField。
+
+#### Scenario: 展开任务信息分层
+
+- Test/check:
+  - [X] pandora_actions/test/field/home/home_expansion_test.dart::公司任务展开列表留白与任务信息分层
+- Assertion scope: 首行状态图标在名称左侧、chevron 在名称右侧、同一行；真实状态和截止日期在名称下方；不伪造 person 图标；语义包含任务名与状态。

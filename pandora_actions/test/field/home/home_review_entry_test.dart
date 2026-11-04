@@ -135,6 +135,22 @@ void main() {
     );
   });
 
+  testWidgets('无未读时铃铛仍可进入通知历史或真实空态', (tester) async {
+    final backend = _ReviewBackend(pendingTotal: 0);
+    final app = _ReviewApp(backend);
+    addTearDown(app.dispose);
+    await app.pumpSignedIn(tester);
+    await _pumpUntil(tester, () => backend.probeCalls >= 1);
+
+    expect(_bellEnabled(tester), isTrue);
+    expect(_bellTooltip(tester), contains('0 条未读'));
+    await tester.tap(_bell);
+    await _pumpUntil(tester, () => find.text('暂无通知').evaluate().isNotEmpty);
+
+    expect(find.byType(NotificationListPage), findsOneWidget);
+    expect(find.byType(TaskOverviewPage), findsNothing);
+  });
+
   testWidgets('审核上下文预选请求状态并保留全部可见范围', (tester) async {
     final backend = _ReviewBackend(pendingTotal: 3);
     final app = _ReviewApp(backend);
@@ -575,6 +591,13 @@ class _ReviewApp {
   }
 
   Future<void> _pumpApp(WidgetTester tester) async {
+    final Size logical =
+        tester.view.physicalSize / tester.view.devicePixelRatio;
+    if (logical == const Size(800, 600)) {
+      tester.view.physicalSize = const Size(390, 844);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+    }
     await tester.pumpWidget(
       RuntimeScope(
         handle: runtime,

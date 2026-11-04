@@ -9,8 +9,19 @@ import '../../navigation/field_page_visibility.dart';
 import 'notification_repository.dart';
 
 class NotificationBell extends StatefulWidget {
-  const NotificationBell({super.key, this.repository});
+  const NotificationBell({
+    super.key,
+    this.repository,
+    this.size = 56,
+    this.icon,
+  });
   final NotificationRepository? repository;
+
+  /// 可选首页专属图标；null 时保持共享 [PaperIcon] 铃铛。
+  final Widget? icon;
+
+  /// 实际盒子/命中尺寸；首页传 48，其他入口默认 56 不变。
+  final double size;
   @override
   State<NotificationBell> createState() => NotificationBellState();
 }
@@ -123,9 +134,10 @@ class NotificationBellState extends State<NotificationBell>
       button: true,
       child: Tooltip(
         message: label,
+        excludeFromSemantics: true,
         child: SizedBox(
-          width: 56,
-          height: 56,
+          width: widget.size,
+          height: widget.size,
           child: Stack(
             clipBehavior: Clip.none,
             children: [
@@ -137,7 +149,9 @@ class NotificationBellState extends State<NotificationBell>
                           await open();
                           if (mounted) await refresh();
                         },
-                  icon: const PaperIcon(PaperGlyph.bell, size: 26),
+                  icon:
+                      widget.icon ??
+                      PaperIcon(PaperGlyph.bell, size: widget.size * 26 / 56),
                 ),
               ),
               if ((_count ?? 0) > 0)
@@ -145,21 +159,23 @@ class NotificationBellState extends State<NotificationBell>
                   right: 0,
                   top: 0,
                   child: IgnorePointer(
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 5,
-                        vertical: 2,
-                      ),
-                      decoration: BoxDecoration(
-                        color: Colors.red.shade700,
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      child: Text(
-                        _count! > 99 ? '99+' : '$_count',
-                        style: const TextStyle(
-                          color: Colors.white,
-                          fontSize: 11,
-                          fontWeight: FontWeight.bold,
+                    child: ExcludeSemantics(
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 5,
+                          vertical: 2,
+                        ),
+                        decoration: BoxDecoration(
+                          color: Colors.red.shade700,
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        child: Text(
+                          _count! > 99 ? '99+' : '$_count',
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 11,
+                            fontWeight: FontWeight.bold,
+                          ),
                         ),
                       ),
                     ),

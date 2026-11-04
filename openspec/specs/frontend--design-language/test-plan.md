@@ -79,3 +79,33 @@
 - 月视图正文纵向手势用于翻月，周与日视图横向手势用于翻周、翻日，同一控件不争同一方向。
 - 覆盖：`calendar_period_swipe_test.dart` 的月视图翻月与横向不翻月两条；`calendar_text_gesture_test.dart` 的月条纵向起手达到阈值仍翻月、短纵向与横向不翻月；`calendar_visual_test.dart` 的 1.3 字号 6 周月格内滚动仍可达。
 - 运行：`flutter test test/field/calendar` → 256 通过。
+
+## Current Mapping
+
+### Requirement: 首页紧凑顶部局部例外
+
+#### Scenario: 首页无完整页眉
+
+- Test/check:
+  - [X] pandora_actions/test/field/home/home_page_test.dart::首页无页眉，通知从安全区下开始且不遮挡两区
+  - [X] pandora_actions/test/field/home/home_reference_geometry_test.dart::390x844 首页问候-摘要-每日事项三段几何
+- Assertion scope: 现有用例断言首页无完整 `PageHeader`；新增用例断言安全区后出现 84 高问候头部、没有旧 24px 空白操作区、没有共享任务新建按钮。
+- Coverage note: 几何用例覆盖 84 高问候与无 PageHeader；安全区位移由 `header_visual_audit_test` 覆盖。
+
+#### Scenario: 首页刷新与安全区仍生效
+
+- Test/check:
+  - [X] pandora_actions/test/field/home/home_review_entry_test.dart::下拉刷新重新读取通知未读数
+  - [X] pandora_actions/test/field/home/home_greeting_test.dart::安全区下问候与下拉刷新
+- Assertion scope: 现有用例断言首页下拉刷新会重新读取通知未读数；新增用例断言问候/摘要整体从安全区 24 下开始，且在问候区域起手下拉仍触发共用刷新，不吞掉问候点击。
+- Coverage note: 现有刷新用例观察通知计数副作用；新增用例补安全区位置和问候区域手势。
+
+### Requirement: 我的概览紧凑顶部局部例外
+
+#### Scenario: 我的概览不占用完整空页眉
+
+- Test/check:
+  - [X] pandora_actions/test/field/profile/field_profile_page_test.dart::概览不保留完整空页眉：24px 紧凑留白，无栏目名/返回/刷新
+  - [X] pandora_actions/test/field/profile/field_profile_page_test.dart::概览 SafeArea 保留：紧凑留白从安全区下方开始，子页返回栏恢复
+- Assertion scope: 「我的」概览保留约 24px 紧凑留白，不显示完整空页眉/栏目名/返回/刷新；留白从安全区下方开始；资料/改密子页恢复标准页眉与返回。
+- Coverage note: 该场景是首页问候改造**不改变**的另一局部例外；映射用于证明「我的」仍保留 24px，而不是把首页的 84 高问候头部扩散到其他页面。

@@ -12,7 +12,8 @@
 | 通知归档（feat-announcement-system-backend） | 1 |
 | 任务列表字段与筛选（feat-task-list-apperence） | 10 |
 | 每日事项（feat-personal-plans-matter-backend） | 4 |
-| 合计 | 31 |
+| 首页每日事项（feat-personal-plans-matter-frontend） | 4 |
+| 合计 | 35 |
 
 ## Q-feat-work-all-day-1
 
@@ -261,3 +262,35 @@ App SVG-2 截图审核相关问题的处理结果在哪里？
 本次委派保留 `start_time`、`start_time_from`、`start_time_to` 的 snake_case，并用 DTO 的 `@JsonProperty` 与显式查询参数名固定；本资源不与任务接口的 camelCase 混用，前端已按此同步。若未来统一改成 camelCase，应另立契约变更，同时修改 DTO、测试和 OpenAPI 快照，避免半套命名。
 
 引用：`openspec/changes/archive/2026-11-04-add-private-daily-items/specs/backend--daily-item/spec.md`「创建与时间输入」「时间范围读取」；`openspec/changes/archive/2026-11-04-add-private-daily-items/design.md` D2、D5。
+
+## Q-feat-personal-plans-matter-frontend-1
+
+顶部右侧的「公司十大重要事项」是否仍是现有公司十大任务，只是改显示标题？
+
+当前计划按「保留并改名」处理：沿用现有 upcoming-home 任务数据、查询、最多十条、展开列表和任务详情，只把首页可见标题改为「公司十大重要事项」。如果产品要的是独立的公司重要事项数据源，需要新增后端资源、权限和详情，不应把共享任务套上「事项」名称冒充。
+
+引用：`openspec/changes/archive/2026-11-04-add-home-personal-plans-calendar/proposal.md`；`openspec/changes/archive/2026-11-04-add-home-personal-plans-calendar/specs/frontend--field-home/spec.md`「公司十大任务展示本人即将到期任务」；`openspec/changes/archive/2026-11-04-add-home-personal-plans-calendar/design.md` D2。
+
+## Q-feat-personal-plans-matter-frontend-2
+
+每日事项 GET 的最终响应形状、字段和分页口径是什么？
+
+已按后端最终契约确定：`GET /api/daily-items?start_time_from=&start_time_to=` 返回 `ApiResponse<List<DailyItemView>>`，是该范围的完整数组，不分页，不附 `page`/`size`；`DailyItemView` 只有 `id`、`content`、`start_time`，不返回 `owner_id` 或审计字段。POST/PATCH 返回 `ApiResponse<DailyItemView>`，DELETE 返回 `ApiResponse<Void>`。前端按月缓存完整数组，网络中断或坏解析时保留上次完整快照，不发布部分计数。`standard--backend-api-contract` 的分页要求只适用于分页集合读取，本端点不属于该形状。
+
+引用：`openspec/changes/archive/2026-11-04-add-private-daily-items/design.md` D2、D4；`openspec/changes/archive/2026-11-04-add-home-personal-plans-calendar/design.md` D3、D6。
+
+## Q-feat-personal-plans-matter-frontend-3
+
+每日事项使用登录 cookie 还是现有 Bearer 会话？
+
+已按后端最终契约确定使用现有 `Authorization: Bearer <token>`，没有 cookie 入口。前端经 `FieldApi`/`BackendApi` 注入 Bearer，不提交 owner，不读取响应 owner，也不新增第二套鉴权；账号隔离依靠会话 token/userId、页面重建和请求世代作废旧响应。
+
+引用：`openspec/changes/archive/2026-11-04-add-private-daily-items/design.md` D2；`pandora_actions/lib/field/api/field_api.dart`；`openspec/changes/archive/2026-11-04-add-home-personal-plans-calendar/design.md` Context、D3、D10。
+
+## Q-feat-personal-plans-matter-frontend-4
+
+每日事项的稳定顺序、表单零点与时刻展示如何约定？
+
+已确定：每日事项按开始时刻升序、同一时刻按 id 升序，服务端返回顺序即直接显示顺序，前两条可见、其余进入浮窗。表单只有内容和业务日期，不提供时刻选择；新建、改日期或仅改内容都提交目标业务日 `00:00:00.000`（+08 下为前一日 `16:00:00.000Z`），即使原记录是 `14:30:45.123` 也在表单保存后归零。只有长按拖动保留原时分秒毫秒：`2026-11-05 14:30:45.123` 拖到 2026-11-06 时 PATCH 精确为 `2026-11-06T06:30:45.123Z`。条目 UI 可以只显示正文，不显示时刻或秒。
+
+引用：`openspec/changes/archive/2026-11-04-add-home-personal-plans-calendar/specs/frontend--field-daily-plans/spec.md`「新建、编辑与删除」「长按拖放改期」；`openspec/changes/archive/2026-11-04-add-home-personal-plans-calendar/design.md` D4、D7、D9。

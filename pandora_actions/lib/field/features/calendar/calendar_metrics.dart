@@ -18,6 +18,36 @@ import 'calendar_layout.dart';
 import 'calendar_models.dart';
 
 /// 日历版面几何。
+/// 月视图可选几何/样式覆盖（仅每日事项显式传入）。
+///
+/// 为 null 时共享日历完全沿用 [CalendarMetrics]，任务/人员月历默认不变。
+@immutable
+class CalendarWeekGeometry {
+  const CalendarWeekGeometry({
+    required this.weekHeight,
+    this.topPadding = 2,
+    this.dateRowHeight = 36,
+    this.markerDiameter = 32,
+    this.dateFontSize = 16,
+    this.dateBaseline = 26,
+    this.ruleColor = const Color(0xFFCCD2D2),
+    this.dateColor = const Color(0xFF303A3A),
+    this.adjacentDateColor = const Color(0xFF89908F),
+    this.selectedFill = const Color(0xFFFFDDA2),
+  });
+
+  final double weekHeight;
+  final double topPadding;
+  final double dateRowHeight;
+  final double markerDiameter;
+  final double dateFontSize;
+  final double dateBaseline;
+  final Color ruleColor;
+  final Color dateColor;
+  final Color adjacentDateColor;
+  final Color selectedFill;
+}
+
 class CalendarMetrics {
   const CalendarMetrics._();
 
@@ -47,11 +77,16 @@ class CalendarMetrics {
   static double monthHintRowHeight(BuildContext context) =>
       _scaled(context, 16);
 
-  /// 一周行总高：顶部留白 + 日号行 + 3 lane + `+n` 提示行。
-  static double monthWeekHeight(BuildContext context) =>
+  /// 一周行总高：顶部留白 + 日号行 + 可配置 lane 数 + `+n` 提示行。
+  ///
+  /// 任务月历使用默认 3 lane；每日事项显式传 2，保证两天条 + 底部计数。
+  static double monthWeekHeight(
+    BuildContext context, {
+    int laneCount = monthLaneCount,
+  }) =>
       monthWeekTopPadding(context) +
       monthDateRowHeight(context) +
-      monthLaneCount * monthLaneHeight(context) +
+      laneCount * monthLaneHeight(context) +
       monthHintRowHeight(context);
 
   /// 连续条在日期列内的左右内缩：条跨列时保持一个整体轮廓。
@@ -81,10 +116,13 @@ class CalendarMetrics {
       _scaled(context, 10);
 
   /// 2 + 22 + 3×18 + 10 = 88dp（1.0 字号）。
-  static double compactMonthWeekHeight(BuildContext context) =>
+  static double compactMonthWeekHeight(
+    BuildContext context, {
+    int laneCount = monthLaneCount,
+  }) =>
       compactMonthWeekTopPadding(context) +
       compactMonthDateRowHeight(context) +
-      monthLaneCount * compactMonthLaneHeight(context) +
+      laneCount * compactMonthLaneHeight(context) +
       compactMonthHintRowHeight(context);
 
   // ---- 周视图 -----------------------------------------------------------

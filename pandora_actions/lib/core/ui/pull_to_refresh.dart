@@ -44,6 +44,7 @@ class PullToRefresh extends StatefulWidget {
     this.indicatorBuilder,
     this.semanticsLabel = '下拉刷新',
     this.onStateChanged,
+    this.backgroundColor,
   });
 
   final Widget child;
@@ -65,6 +66,9 @@ class PullToRefresh extends StatefulWidget {
   indicatorBuilder;
 
   final String semanticsLabel;
+
+  /// 可选底色覆盖；自定义页面渐变时传透明，默认行为不变。
+  final Color? backgroundColor;
 
   final ValueChanged<RefreshState>? onStateChanged;
 
@@ -480,7 +484,9 @@ class _PullToRefreshState extends State<PullToRefresh>
       hint: '在内容起点继续下拉并释放可刷新',
       customSemanticsActions: customActions,
       child: ColoredBox(
-        color: colors.isFieldLight ? Colors.transparent : colors.paper,
+        color:
+            widget.backgroundColor ??
+            (colors.isFieldLight ? Colors.transparent : colors.paper),
         child: observable,
       ),
     );
