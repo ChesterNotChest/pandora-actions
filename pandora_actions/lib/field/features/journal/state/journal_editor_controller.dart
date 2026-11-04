@@ -560,7 +560,7 @@ class JournalEditorController extends ChangeNotifier {
       }
       if (!backfillConfirmed) {
         _lastSubmitStatus = JournalSubmitStatus.confirmationRequired;
-        _statusMessage = '补写成功后不可再编辑，请先确认。';
+        _statusMessage = '补写后 24 小时内仍可编辑，请确认补写日期。';
         _safeNotify();
         return JournalSubmitOutcome(
           JournalSubmitStatus.confirmationRequired,
@@ -624,7 +624,7 @@ class JournalEditorController extends ChangeNotifier {
       _statusMessage = editedDuringSubmit
           ? '本次保存已生效，但仍有未保存修改。'
           : backfillJustSaved
-          ? '补写成功，已保存且不可再编辑。'
+          ? '补写成功，已保存。'
           : '日志已保存。';
       if (result.reportGenerating) {
         _lastSubmitStatus = JournalSubmitStatus.reportGenerating;

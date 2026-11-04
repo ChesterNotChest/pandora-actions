@@ -75,7 +75,7 @@ void main() {
 
     expect(repository.saveCount, 1);
     expect(repository.savedInitialTagIds.single, <int>[1, 2]);
-    expect(find.text('补写成功，已保存且不可再编辑。'), findsOneWidget);
+    expect(find.text('补写成功，已保存。'), findsOneWidget);
     expect(find.byKey(const Key('journal-readonly-body')), findsOneWidget);
     expect(find.byKey(const Key('journal-body-field')), findsNothing);
     expect(find.byKey(const Key('journal-save-button')), findsNothing);
