@@ -25,6 +25,8 @@ class FieldRoutes {
 
   /// 主页（底部入口 1）。
   static const String home = '/';
+  static const String notifications = '/notifications';
+  static const String notificationDetail = '/notifications/:notificationId';
 
   /// 视图页（底部入口 2）—— 月/周/日三级视图归 `frontend--field-calendar`。
   static const String calendar = '/calendar';

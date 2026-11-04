@@ -30,6 +30,8 @@ class TaskDetailBody extends StatefulWidget {
     required this.assigneeDirectory,
     this.source = TaskDetailSource.unknown,
     this.onBack,
+    this.notificationNotice,
+    this.focusCommentId,
   });
 
   /// 任务标识（路由 `/task/:id`）。必填；空串会如实报「不存在」，不发请求。
@@ -44,6 +46,8 @@ class TaskDetailBody extends StatefulWidget {
 
   /// 路由 owner 若要接管返回动作，可注入；否则由 [TaskDetailReturn] 决定。
   final VoidCallback? onBack;
+  final Widget? notificationNotice;
+  final int? focusCommentId;
 
   @override
   State<TaskDetailBody> createState() => TaskDetailBodyState();
@@ -230,13 +234,25 @@ class TaskDetailBodyState extends State<TaskDetailBody> {
 
   @override
   Widget build(BuildContext context) {
-    return FieldPageFrame(
-      // 页眉只保留必要返回导航：不显示「任务详情」这类页面类型标题，也不放刷新入口。
-      header: PageHeader(showBack: true, onBack: _handleBack),
-      isVisible: _declaredVisible,
-      onRefresh: _controller.refresh,
-      onVisibilityChanged: _onFrameVisibility,
-      child: _buildRegion(context),
+    // 系统返回与页眉返回走同一条路径：有未保存修改时先确认，不静默丢弃草稿。
+    // 有来源栈且无草稿时正常弹回；有草稿或深链没有来源栈时，
+    // 交给 `_handleBack` 确认草稿或选择业务落点。
+    return PopScope<Object?>(
+      canPop:
+          !_controller.hasUnsavedDraft &&
+          !(ModalRoute.of(context)?.isFirst ?? true),
+      onPopInvokedWithResult: (bool didPop, Object? _) {
+        if (didPop) return;
+        unawaited(_handleBack());
+      },
+      child: FieldPageFrame(
+        // 页眉只保留必要返回导航：不显示「任务详情」这类页面类型标题，也不放刷新入口。
+        header: PageHeader(showBack: true, onBack: _handleBack),
+        isVisible: _declaredVisible,
+        onRefresh: _controller.refresh,
+        onVisibilityChanged: _onFrameVisibility,
+        child: _buildRegion(context),
+      ),
     );
   }
 
@@ -293,6 +309,7 @@ class TaskDetailBodyState extends State<TaskDetailBody> {
 
   Widget _buildContent(BuildContext context, TaskDetailView view) {
     final List<Widget> sections = <Widget>[
+      if (widget.notificationNotice != null) widget.notificationNotice!,
       if (_controller.readFailure != null)
         _FailureBanner(
           title: '读取失败',
@@ -329,6 +346,7 @@ class TaskDetailBodyState extends State<TaskDetailBody> {
         ),
         CommentSection(
           key: ValueKey('task-comments-$id'),
+          focusCommentId: widget.focusCommentId,
           refreshToken: view,
           type: AnnotationTarget.task,
           targetId: id,
@@ -336,20 +354,28 @@ class TaskDetailBodyState extends State<TaskDetailBody> {
       ],
     ];
 
-    return ListView(
-      padding: const EdgeInsets.fromLTRB(
-        AppSpace.fieldPage,
-        AppSpace.xs,
-        AppSpace.fieldPage,
-        AppSpace.xl,
-      ),
-      children: <Widget>[
-        for (int index = 0; index < sections.length; index++) ...<Widget>[
-          if (index > 0) const SizedBox(height: AppSpace.sm),
-          sections[index],
-        ],
+    final children = <Widget>[
+      for (int index = 0; index < sections.length; index++) ...<Widget>[
+        if (index > 0) const SizedBox(height: AppSpace.sm),
+        sections[index],
       ],
+    ];
+    const padding = EdgeInsets.fromLTRB(
+      AppSpace.fieldPage,
+      AppSpace.xs,
+      AppSpace.fieldPage,
+      AppSpace.xl,
     );
+    if (widget.focusCommentId != null) {
+      return SingleChildScrollView(
+        padding: padding,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: children,
+        ),
+      );
+    }
+    return ListView(padding: padding, children: children);
   }
 
   // ------------------------------------------------------------------ 区块

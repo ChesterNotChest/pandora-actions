@@ -29,6 +29,8 @@ import '../features/home/home_models.dart';
 import '../features/home/home_repository.dart';
 import '../features/home/home_expanded_page.dart';
 import '../features/home/pending_review_probe.dart';
+import '../features/notifications/notification_bell.dart';
+import '../features/notifications/notification_repository.dart';
 import '../navigation/field_branch.dart';
 import '../navigation/field_page_actions.dart';
 import '../navigation/field_page_dependencies.dart';
@@ -47,6 +49,7 @@ class FieldHomePage extends StatefulWidget {
     this.clock,
     this.businessTime,
     this.pendingReviewProbe,
+    this.notificationRepository,
   });
 
   /// 顶部空白操作区的稳定标识（首页不再放新建入口，留白高度保持稳定）。
@@ -70,6 +73,10 @@ class FieldHomePage extends StatefulWidget {
   ///
   /// 显式参数只作为独立控件测试的接线点；资格仍只由探针的服务端 total 决定。
   final PendingReviewProbe? pendingReviewProbe;
+  final NotificationRepository? notificationRepository;
+  static const notificationBellKey = ValueKey<String>(
+    'field-home-notification-bell',
+  );
 
   @override
   State<FieldHomePage> createState() => _FieldHomePageState();
@@ -82,11 +89,7 @@ class _FieldHomePageState extends State<FieldHomePage> {
   /// 此时点击任务/日志给出明确的不可用提示，而不是静默失败或假装跳转成功。
   FieldPageActions? _actions;
 
-  /// 当前待审核资格探针与最近一次读取状态。
-  PendingReviewProbe? _reviewProbe;
-  _TaskReviewStatus _reviewStatus = _TaskReviewStatus.loading;
-  int _reviewGeneration = 0;
-  bool? _lastVisible;
+  final _bellKey = GlobalKey<NotificationBellState>();
 
   /// 四格各自的滚动控制器 —— 由**页面**持有（在页面框架之上）。
   ///
@@ -174,15 +177,6 @@ class _FieldHomePageState extends State<FieldHomePage> {
         unawaited(_controller.loadAllIfNeeded());
       }
     }
-    if (!identical(oldWidget.pendingReviewProbe, widget.pendingReviewProbe)) {
-      _reviewProbe =
-          widget.pendingReviewProbe ?? _pendingReviewProbeFromDependencies();
-      _reviewStatus = _TaskReviewStatus.loading;
-      _reviewGeneration++;
-      if (FieldPageVisibilityScope.isPageVisible(context)) {
-        unawaited(_refreshPendingReview(notify: false));
-      }
-    }
   }
 
   FieldHomeController _buildController() => FieldHomeController(
@@ -194,34 +188,13 @@ class _FieldHomePageState extends State<FieldHomePage> {
   void didChangeDependencies() {
     super.didChangeDependencies();
     _actions = FieldPageActions.maybeOf(context);
-    final PendingReviewProbe probe =
-        widget.pendingReviewProbe ?? _pendingReviewProbeFromDependencies();
-    final bool probeChanged = !identical(probe, _reviewProbe);
-    _reviewProbe = probe;
-
-    // 不可见时不发请求、不呈现常驻加载态；切回时按当前数据决定是否需要重新读取。
-    final bool visible = FieldPageVisibilityScope.isPageVisible(context);
-    final bool becameVisible = visible && _lastVisible != true;
+    final visible = FieldPageVisibilityScope.isPageVisible(context);
     _controller.setVisible(visible);
-    if (visible) {
-      unawaited(_controller.loadAllIfNeeded());
-      if (probeChanged || becameVisible) {
-        unawaited(_refreshPendingReview(notify: false));
-      }
-    } else if (_lastVisible == true) {
-      // 离开可见范围即作废在途探针；回来时重新读取，旧响应不得回写。
-      _reviewGeneration++;
-    }
-    _lastVisible = visible;
+    if (visible) unawaited(_controller.loadAllIfNeeded());
   }
-
-  PendingReviewProbe _pendingReviewProbeFromDependencies() =>
-      FieldPageDependencies.of(context).pendingReviewProbe;
 
   @override
   void dispose() {
-    _reviewGeneration++;
-    _reviewProbe = null;
     for (final ScrollController controller in _cellScrollControllers.values) {
       controller.dispose();
     }
@@ -302,71 +275,11 @@ class _FieldHomePageState extends State<FieldHomePage> {
     actions.goToBranch(FieldBranch.journal);
   }
 
-  /// 待审核入口只在资格可用且外壳动作存在时可点。
-  void _openTaskReviews() {
-    final Future<void> Function()? open = _actions?.openTaskReviews;
-    if (open == null) return;
-    unawaited(_openTaskReviewsAndRefresh(open));
-  }
-
-  Future<void> _openTaskReviewsAndRefresh(Future<void> Function() open) async {
-    try {
-      await open();
-    } catch (_) {
-      // 导航失败不伪造成功；回到首页后仍按最新授权总数重新判定。
-    } finally {
-      if (mounted) await _refreshPendingReview();
-    }
-  }
-
-  /// 下拉刷新同时更新四格与待审核资格；资格失败不改变四格状态。
   Future<void> _refreshAll() async {
-    await Future.wait<void>(<Future<void>>[
+    await Future.wait<void>([
       _controller.refreshAll(),
-      _refreshPendingReview(),
+      if (_bellKey.currentState != null) _bellKey.currentState!.refresh(),
     ]);
-  }
-
-  /// 读取服务端授权范围内的待审核总数。
-  ///
-  /// 页面级 generation 丢弃迟到响应；失败、加载与真实 0 条保持三种不同状态。
-  Future<void> _refreshPendingReview({bool notify = true}) async {
-    final int generation = ++_reviewGeneration;
-    _applyReviewStatus(_TaskReviewStatus.loading, notify: notify);
-    final PendingReviewProbe? probe = _reviewProbe;
-    if (probe == null) {
-      _applyReviewStatus(_TaskReviewStatus.failed, notify: notify);
-      return;
-    }
-    try {
-      final int total = await probe.pendingReviewTotal();
-      if (!mounted || generation != _reviewGeneration) return;
-      _applyReviewStatus(
-        total > 0 ? _TaskReviewStatus.available : _TaskReviewStatus.empty,
-      );
-    } catch (_) {
-      if (!mounted || generation != _reviewGeneration) return;
-      _applyReviewStatus(_TaskReviewStatus.failed);
-    }
-  }
-
-  void _applyReviewStatus(_TaskReviewStatus status, {bool notify = true}) {
-    if (!mounted) return;
-    if (notify) {
-      setState(() => _reviewStatus = status);
-    } else {
-      _reviewStatus = status;
-    }
-  }
-
-  String get _taskReviewTooltip {
-    if (_actions?.openTaskReviews == null) return '待审核任务（暂不可用）';
-    return switch (_reviewStatus) {
-      _TaskReviewStatus.loading => '正在检查待审核任务',
-      _TaskReviewStatus.empty => '暂无待审核任务',
-      _TaskReviewStatus.failed => '待审核任务检查失败，可下拉刷新重试',
-      _TaskReviewStatus.available => '打开待审核任务',
-    };
   }
 
   /// 导航动作不可用时给一句普通用户能懂的话：不跳到别处，也不把本次点击当成已打开。
@@ -397,9 +310,6 @@ class _FieldHomePageState extends State<FieldHomePage> {
     // 该回调发生在构建期；若订阅者是框架的**祖先**，控制器一通知就会在构建期
     // 把祖先标脏，触发 “setState() or markNeedsBuild() called during build”。
     // 放在框架内部后，通知只落在正在构建的那棵子树上，是框架允许的。
-    final bool taskReviewEnabled =
-        _actions?.openTaskReviews != null &&
-        _reviewStatus == _TaskReviewStatus.available;
     return FieldPageFrame(
       // 首页明确例外：不再渲染完整 PageHeader，顶部 24px 空白操作区由
       // 页面自己提供；安全区、下拉刷新、可见性与生命周期仍由框架承载。
@@ -421,12 +331,7 @@ class _FieldHomePageState extends State<FieldHomePage> {
           Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: <Widget>[
-              SizedBox(
-                key: FieldHomePage.topActionKey,
-                height: AppTheme.colors(context).isFieldLight
-                    ? 4
-                    : _homeTopActionHeight,
-              ),
+              SizedBox(key: FieldHomePage.topActionKey, height: 60),
               Expanded(
                 child: AnimatedBuilder(
                   animation: _controller,
@@ -444,13 +349,14 @@ class _FieldHomePageState extends State<FieldHomePage> {
             ],
           ),
           Positioned(
-            top: AppTheme.colors(context).isFieldLight ? null : 0,
-            bottom: AppTheme.colors(context).isFieldLight ? 12 : null,
-            right: AppTheme.colors(context).isFieldLight ? 12 : 0,
-            child: _HomeTaskReviewButton(
-              onPressed: taskReviewEnabled ? _openTaskReviews : null,
-              tooltip: _taskReviewTooltip,
-              hint: _taskReviewTooltip,
+            top: 0,
+            right: 0,
+            child: KeyedSubtree(
+              key: FieldHomePage.notificationBellKey,
+              child: NotificationBell(
+                key: _bellKey,
+                repository: widget.notificationRepository,
+              ),
             ),
           ),
         ],
@@ -458,96 +364,6 @@ class _FieldHomePageState extends State<FieldHomePage> {
     );
   }
 }
-
-/// 首页顶部留白高度：保留原 48px 紧凑顶部的一半。
-///
-/// 首页不再放新建入口，留白本身仍保留，避免四区起点随动作增减而跳动。
-const double _homeTopActionHeight = 24;
-
-/// SVG-2 右下审核入口的触控边长。
-const double _homeActionHitSize = 56;
-
-/// SVG-2 审核圆直径；日志内容区预留独立空间。
-const double _homeActionVisualSize = 56;
-
-/// SVG-2 审核图标尺寸。
-const double _homeActionGlyphSize = 24;
-
-/// 首页独立待审核入口：浅色 56px 圆，原主题保留 24px 圆与 48px 命中区。
-///
-/// 只呈现图标与动作，不在入口上加载或展示数量、状态或队列内容。只有外壳注入
-/// `openTaskReviews` 且服务端授权 total > 0 时可点击；加载、失败、暂无与未注入
-/// 动作时均保持可见但禁用，并用 tooltip/语义说明真实原因。
-class _HomeTaskReviewButton extends StatelessWidget {
-  const _HomeTaskReviewButton({
-    required this.onPressed,
-    required this.tooltip,
-    required this.hint,
-  });
-
-  final VoidCallback? onPressed;
-  final String tooltip;
-  final String hint;
-
-  @override
-  Widget build(BuildContext context) {
-    final AppColors colors = AppTheme.colors(context);
-    final bool enabled = onPressed != null;
-    final bool svg = colors.isFieldLight;
-
-    return Semantics(
-      key: FieldHomePage.taskReviewBellKey,
-      button: true,
-      enabled: enabled,
-      label: '待审核任务',
-      hint: hint,
-      child: Tooltip(
-        message: tooltip,
-        child: SizedBox(
-          width: svg ? _homeActionHitSize : 48,
-          height: svg ? _homeActionHitSize : 48,
-          child: Material(
-            color: Colors.transparent,
-            child: InkWell(
-              customBorder: const CircleBorder(),
-              onTap: onPressed,
-              child: Align(
-                alignment: svg ? Alignment.center : Alignment.topCenter,
-                child: Material(
-                  color: svg ? colors.surface : colors.paper,
-                  elevation: enabled ? 1 : 0,
-                  shadowColor: colors.ink.withValues(alpha: 0.12),
-                  shape: CircleBorder(
-                    side: BorderSide(
-                      color: colors.hairline,
-                      width: AppStroke.hair,
-                    ),
-                  ),
-                  child: SizedBox(
-                    width: svg ? _homeActionVisualSize : 24,
-                    height: svg ? _homeActionVisualSize : 24,
-                    child: Center(
-                      child: PaperIcon(
-                        PaperGlyph.bell,
-                        size: svg ? _homeActionGlyphSize : 16,
-                        color: enabled
-                            ? null
-                            : colors.inkMuted.withValues(alpha: 0.55),
-                        fill: enabled ? null : colors.hairline,
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-enum _TaskReviewStatus { loading, empty, failed, available }
 
 /// 会「记住位置」的格内滚动控制器。
 ///

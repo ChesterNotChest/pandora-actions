@@ -6,12 +6,11 @@ import com.pandora.server.schema.TaskStatus;
 import org.springframework.stereotype.Component;
 
 /**
- * 任务被编辑之后的统一重新判定入口：内容、关联人与标签都算编辑。
+ * 任务被编辑之后的统一审核接缝：内容、关联人与标签都算编辑。
  *
- * <p>规则只有一个方向：<b>进行中 → 待审核</b>。创建者按当前职位需要上级审核时，
- * 任何一次实际发生的编辑都必须重新审核；不需要审核的创建者（管理员与创始人）
- * 维持进行中。待审核已在审核中、已驳回走「修改并重新提交」、待关闭与已关闭不可编辑，
- * 这三类在这里都不改变状态。
+ * <p>需要上级审核的创建者，实际编辑将任务从进行中改为待审核并发布一轮审核请求；
+ * 免审创建者保持进行中，并发布一条即时审核通过结果。待审核已在审核中、已驳回走
+ * 「修改并重新提交」、待关闭与已关闭不可编辑，这些状态在这里都不改变。
  *
  * <p>为什么单独成类：内容编辑在 {@link TaskService}，关联人同样在 {@link TaskService}，
  * 而标签写入在 {@link TagService}。三处各写一遍判定，迟早出现「改标签可以绕过审核」
@@ -29,13 +28,21 @@ public class TaskReviewReopener {
     private final TaskRepository repository;
     private final TaskActorFacts actorFacts;
     private final TaskReviewPolicy reviewPolicy;
+    private final TaskNotificationService notifications;
 
     public TaskReviewReopener(TaskRepository repository,
                               TaskActorFacts actorFacts,
                               TaskReviewPolicy reviewPolicy) {
+        this(repository,actorFacts,reviewPolicy,null);
+    }
+
+    @org.springframework.beans.factory.annotation.Autowired
+    public TaskReviewReopener(TaskRepository repository, TaskActorFacts actorFacts,
+                              TaskReviewPolicy reviewPolicy, TaskNotificationService notifications) {
         this.repository = repository;
         this.actorFacts = actorFacts;
         this.reviewPolicy = reviewPolicy;
+        this.notifications = notifications;
     }
 
     /**
@@ -54,13 +61,24 @@ public class TaskReviewReopener {
      * @throws ApiException 任务不存在（{@code TASK_NOT_FOUND}）或状态已被并发改变
      *                      （{@code STATE_CONFLICT}）
      */
+    @Deprecated
     public void afterEdit(long taskId) {
+        evaluate(taskId, -1, false);
+    }
+
+    /** 带操作者的实际编辑接缝；操作者只用于通知，不改变审核范围。 */
+    public void afterEdit(long taskId, long actorId) {
+        evaluate(taskId, actorId, true);
+    }
+
+    private void evaluate(long taskId, long actorId, boolean notify) {
         TaskAccessSnapshot task = repository.findAccessSnapshotByIdForUpdate(taskId)
                 .orElseThrow(ApiException::taskNotFound);
         if (task.status() != TaskStatus.IN_PROGRESS) {
             return;
         }
         if (!reviewPolicy.requiresReview(actorFacts, task.creatorId())) {
+            if (notify && notifications != null) notifications.approveImmediately(taskId, actorId);
             return;
         }
         int updated = repository.updateStatusIfCurrent(
@@ -68,5 +86,6 @@ public class TaskReviewReopener {
         if (updated == 0) {
             throw ApiException.stateConflict("任务状态已变化，变更未生效");
         }
+        if (notify && notifications != null) notifications.request(taskId, actorId, false);
     }
 }

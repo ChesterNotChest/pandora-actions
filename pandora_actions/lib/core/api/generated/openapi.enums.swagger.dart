@@ -166,6 +166,106 @@ enum GoalViewState {
   const GoalViewState(this.value);
 }
 
+enum NotificationDetailEventType {
+  @JsonValue(null)
+  swaggerGeneratedUnknown(null),
+
+  @JsonValue('TASK_REVIEW_REQUESTED')
+  taskReviewRequested('TASK_REVIEW_REQUESTED'),
+  @JsonValue('TASK_CLOSE_REQUESTED')
+  taskCloseRequested('TASK_CLOSE_REQUESTED'),
+  @JsonValue('TASK_REVIEW_APPROVED')
+  taskReviewApproved('TASK_REVIEW_APPROVED'),
+  @JsonValue('TASK_REVIEW_REJECTED')
+  taskReviewRejected('TASK_REVIEW_REJECTED'),
+  @JsonValue('TASK_CLOSED')
+  taskClosed('TASK_CLOSED'),
+  @JsonValue('TASK_CLOSE_REJECTED')
+  taskCloseRejected('TASK_CLOSE_REJECTED'),
+  @JsonValue('TASK_COMMENT_CREATED')
+  taskCommentCreated('TASK_COMMENT_CREATED'),
+  @JsonValue('JOURNAL_COMMENT_CREATED')
+  journalCommentCreated('JOURNAL_COMMENT_CREATED'),
+  @JsonValue('TASK_ASSIGNED')
+  taskAssigned('TASK_ASSIGNED'),
+  @JsonValue('TASK_CONTENT_UPDATED')
+  taskContentUpdated('TASK_CONTENT_UPDATED');
+
+  final String? value;
+
+  const NotificationDetailEventType(this.value);
+}
+
+enum NotificationDetailResolutionState {
+  @JsonValue(null)
+  swaggerGeneratedUnknown(null),
+
+  @JsonValue('OPEN')
+  open('OPEN'),
+  @JsonValue('APPROVED')
+  approved('APPROVED'),
+  @JsonValue('REJECTED')
+  rejected('REJECTED'),
+  @JsonValue('SUPERSEDED')
+  superseded('SUPERSEDED'),
+  @JsonValue('NOT_REQUIRED')
+  notRequired('NOT_REQUIRED');
+
+  final String? value;
+
+  const NotificationDetailResolutionState(this.value);
+}
+
+enum NotificationSummaryEventType {
+  @JsonValue(null)
+  swaggerGeneratedUnknown(null),
+
+  @JsonValue('TASK_REVIEW_REQUESTED')
+  taskReviewRequested('TASK_REVIEW_REQUESTED'),
+  @JsonValue('TASK_CLOSE_REQUESTED')
+  taskCloseRequested('TASK_CLOSE_REQUESTED'),
+  @JsonValue('TASK_REVIEW_APPROVED')
+  taskReviewApproved('TASK_REVIEW_APPROVED'),
+  @JsonValue('TASK_REVIEW_REJECTED')
+  taskReviewRejected('TASK_REVIEW_REJECTED'),
+  @JsonValue('TASK_CLOSED')
+  taskClosed('TASK_CLOSED'),
+  @JsonValue('TASK_CLOSE_REJECTED')
+  taskCloseRejected('TASK_CLOSE_REJECTED'),
+  @JsonValue('TASK_COMMENT_CREATED')
+  taskCommentCreated('TASK_COMMENT_CREATED'),
+  @JsonValue('JOURNAL_COMMENT_CREATED')
+  journalCommentCreated('JOURNAL_COMMENT_CREATED'),
+  @JsonValue('TASK_ASSIGNED')
+  taskAssigned('TASK_ASSIGNED'),
+  @JsonValue('TASK_CONTENT_UPDATED')
+  taskContentUpdated('TASK_CONTENT_UPDATED');
+
+  final String? value;
+
+  const NotificationSummaryEventType(this.value);
+}
+
+enum NotificationSummaryResolutionState {
+  @JsonValue(null)
+  swaggerGeneratedUnknown(null),
+
+  @JsonValue('OPEN')
+  open('OPEN'),
+  @JsonValue('APPROVED')
+  approved('APPROVED'),
+  @JsonValue('REJECTED')
+  rejected('REJECTED'),
+  @JsonValue('SUPERSEDED')
+  superseded('SUPERSEDED'),
+  @JsonValue('NOT_REQUIRED')
+  notRequired('NOT_REQUIRED');
+
+  final String? value;
+
+  const NotificationSummaryResolutionState(this.value);
+}
+
 enum TaskDetailResponseSource {
   @JsonValue(null)
   swaggerGeneratedUnknown(null),
@@ -274,6 +374,40 @@ enum ApiGoalsGetState {
   final String? value;
 
   const ApiGoalsGetState(this.value);
+}
+
+enum ApiNotificationsGetFilter {
+  @JsonValue(null)
+  swaggerGeneratedUnknown(null),
+
+  @JsonValue('ALL')
+  all('ALL'),
+  @JsonValue('UNREAD')
+  unread('UNREAD'),
+  @JsonValue('PENDING')
+  pending('PENDING');
+
+  final String? value;
+
+  const ApiNotificationsGetFilter(this.value);
+}
+
+enum ApiNotificationsGetCategory {
+  @JsonValue(null)
+  swaggerGeneratedUnknown(null),
+
+  @JsonValue('ALL')
+  all('ALL'),
+  @JsonValue('REVIEW')
+  review('REVIEW'),
+  @JsonValue('COMMENT')
+  comment('COMMENT'),
+  @JsonValue('UPDATE')
+  update('UPDATE');
+
+  final String? value;
+
+  const ApiNotificationsGetCategory(this.value);
 }
 
 enum ApiTargetsTargetTypeTargetIdTagEditableGetTargetType {

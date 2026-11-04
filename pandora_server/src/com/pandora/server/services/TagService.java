@@ -135,7 +135,7 @@ public class TagService {
             targets.require(actor, type, id, true, false);
             // 任务标签属于编辑：集合真的变了就重新判定；原样重放不改变状态。
             if (changed && type == TargetType.TASK && taskReview != null) {
-                taskReview.afterEdit(id);
+                taskReview.afterEdit(id,actor.id());
             }
             AuditAction action = add ? AuditAction.TAG_TARGET_ADD : AuditAction.TAG_TARGET_REMOVE;
             audit.record(actor.id(), action, auditTarget(type), id, AuditRelatedType.TAG, tagId,

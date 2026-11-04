@@ -334,18 +334,7 @@ class HomeSectionCard extends StatelessWidget {
                 ),
               ),
               const SizedBox(height: AppSpace.xxs),
-              Expanded(
-                child: Padding(
-                  padding: EdgeInsets.only(
-                    bottom:
-                        AppTheme.colors(context).isFieldLight &&
-                            section == HomeSectionId.recentJournals
-                        ? 68
-                        : 0,
-                  ),
-                  child: _body(context),
-                ),
-              ),
+              Expanded(child: _body(context)),
             ],
           ),
         ),

@@ -14,6 +14,7 @@ public class CommentService {
     private final TargetAccess targets;
     private final BusinessTime time;
     private final AdminAuditRecorder audit;
+    private final TaskNotificationService notifications;
 
     /** 既有直接构造测试兼容；生产装配使用带审计的构造器。 */
     @Deprecated
@@ -21,9 +22,14 @@ public class CommentService {
         this(comments, targets, time, AdminAuditRecorder.NOOP);
     }
 
-    @Autowired
     public CommentService(CommentRepository comments, TargetAccess targets, BusinessTime time,
                           AdminAuditRecorder audit) {
+        this(comments,targets,time,audit,null);
+    }
+    @Autowired
+    public CommentService(CommentRepository comments, TargetAccess targets, BusinessTime time,
+                          AdminAuditRecorder audit, TaskNotificationService notifications) {
+        this.notifications=notifications;
         this.comments = comments; this.targets = targets; this.time = time; this.audit = audit;
     }
     @Transactional(readOnly = true)
@@ -52,6 +58,7 @@ public class CommentService {
             if (body.isBlank() || body.length() > 1000000) throw BusinessException.invalid("comment", "评论须为 1 至 1000000 字符");
             targets.require(actor, request.targetType(), request.targetId(), false, true);
             Comment comment = comments.save(new Comment(body, request.targetType(), request.targetId(), actor.id(), time.now()));
+            if (notifications != null) notifications.commentCreated(comment);
             audit.record(actor.id(), AuditAction.COMMENT_CREATE,
                     AuditTargetType.COMMENT, comment.getId(),
                     relatedType(request.targetType()), request.targetId(),

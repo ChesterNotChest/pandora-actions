@@ -55,6 +55,13 @@ class TaskDetailController extends ChangeNotifier {
   bool _visible = true;
   bool _disposed = false;
 
+  /// 页面被路由/应用遮挡期间收到的刷新请求。
+  ///
+  /// 遮挡时不能偷发请求；但标签增删等变更已经发生，恢复可见后必须补一次
+  /// 读取，让服务端返回的状态与首标签颜色真正落到页面。只保留一个标记，
+  /// 多次遮挡期变更合并为一次刷新。
+  bool _refreshPending = false;
+
   /// 上一次写入已返回 2xx、但读取真实基线失败；在下一次写之前必须先刷新，
   /// 否则会拿旧基线重复提交内容或重新提交。
   bool _needsBaselineRefresh = false;
@@ -140,10 +147,21 @@ class TaskDetailController extends ChangeNotifier {
   }
 
   /// 下拉刷新 / 数据区重试：与首取复用同一加载协调，不叠加并发请求。
+  ///
+  /// 被路由或应用遮挡时只登记一次待刷新，不发请求；恢复可见后由
+  /// [setVisible] 消化，避免标签变更后的自动刷新被可见性保护静默吞掉。
   Future<void> refresh() {
-    if (_disposed || !_visible) return Future<void>.value();
+    if (_disposed) return Future<void>.value();
+    if (!_visible) {
+      _refreshPending = true;
+      return Future<void>.value();
+    }
     final Future<void>? inFlight = _inFlight;
-    if (inFlight != null) return inFlight;
+    if (inFlight != null) {
+      // 当前读取可能早于本次变更完成；保留一次尾随刷新。
+      if (_view != null) _refreshPending = true;
+      return inFlight;
+    }
     return _load(isRefresh: _view != null);
   }
 
@@ -201,6 +219,11 @@ class TaskDetailController extends ChangeNotifier {
       if (generation == _generation) {
         _isRefreshing = false;
         _inFlight = null;
+        if (_refreshPending && _visible && !_disposed) {
+          _refreshPending = false;
+          // 当前读取可能早于变更完成；读出后再补一次最新视图。
+          unawaited(_load(isRefresh: _view != null));
+        }
       }
       if (!completer.isCompleted) completer.complete();
       _safeNotify();
@@ -210,6 +233,7 @@ class TaskDetailController extends ChangeNotifier {
   void _applyReadFailure(TaskDetailFailure failure) {
     _readFailure = failure;
     if (failure.isDenied) {
+      if (_repository is NotificationBoundTaskRepository) _view = null;
       // 权限已失效：不再展示旧内容，如实呈现无权限。
       _phase = TaskDetailPhase.denied;
       return;
@@ -422,7 +446,26 @@ class TaskDetailController extends ChangeNotifier {
           // 不把一次成功的写入永久显示成失败。
           return true;
         }
-        _applyActionFailure(failure);
+        if ((failure.kind == TaskDetailFailureKind.stateConflict ||
+                failure.isDenied) &&
+            _repository is NotificationBoundTaskRepository) {
+          try {
+            final fresh = await _repository.loadTask(taskId);
+            if (!_disposed && generation == _generation) {
+              _view = fresh;
+              _phase = TaskDetailPhase.ready;
+            }
+          } on TaskDetailFailure catch (readFailure) {
+            if (!_disposed && generation == _generation) {
+              _applyReadFailure(readFailure);
+            }
+          } catch (_) {
+            if (failure.isDenied) _applyReadFailure(failure);
+          }
+        }
+        if (!_disposed && generation == _generation) {
+          _applyActionFailure(failure);
+        }
       }
       return false;
     } catch (_) {
@@ -606,9 +649,16 @@ class TaskDetailController extends ChangeNotifier {
   // ------------------------------------------------------------------ 生命周期
 
   /// 页面可见性：不可见时作废在途响应、结束加载态、不再发请求。
+  ///
+  /// 遮挡期间收到的刷新请求会保留为一次待刷新；恢复可见时先从服务端取回
+  /// 最新视图，再交给页面的 `ensureLoaded` 复用这次读取。
   void setVisible(bool visible) {
     if (_disposed || _visible == visible) return;
     _visible = visible;
+    if (!visible && _view != null && _inFlight != null) {
+      // 在途读取的结果会被作废；它的发起原因如果是页面内变更，必须补读。
+      _refreshPending = true;
+    }
     _generation++; // 作废上一轮：迟到的响应不回写
     _inFlight = null;
     _isRefreshing = false;
@@ -616,7 +666,12 @@ class TaskDetailController extends ChangeNotifier {
     if (!visible && _view == null && _phase == TaskDetailPhase.loading) {
       _phase = TaskDetailPhase.idle; // 不留常驻加载态
     }
+    final bool consumePendingRefresh = visible && _refreshPending;
+    if (consumePendingRefresh) _refreshPending = false;
     _safeNotify();
+    if (consumePendingRefresh) {
+      unawaited(_load(isRefresh: _view != null));
+    }
   }
 
   bool get isVisible => _visible;
@@ -628,6 +683,7 @@ class TaskDetailController extends ChangeNotifier {
     _inFlight = null;
     _isRefreshing = false;
     _isSubmitting = false;
+    _refreshPending = false;
     if (_view == null && _phase == TaskDetailPhase.loading) {
       _phase = TaskDetailPhase.idle;
     }
@@ -644,6 +700,7 @@ class TaskDetailController extends ChangeNotifier {
     _disposed = true;
     _generation++;
     _inFlight = null;
+    _refreshPending = false;
     super.dispose();
   }
 }

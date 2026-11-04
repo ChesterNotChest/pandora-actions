@@ -1,3 +1,8 @@
+import 'features/notifications/notification_journal_page.dart';
+import 'features/journal/domain/journal_repository.dart';
+import 'features/notifications/notification_repository.dart';
+import 'features/notifications/notification_pages.dart';
+import 'features/notifications/notification_task_page.dart';
 import 'features/task_overview/task_overview_page.dart';
 import 'features/task_overview/task_overview_repository.dart';
 
@@ -94,6 +99,9 @@ class _FieldAppState extends State<FieldApp> {
   FieldBackendDependencies? _backendDependencies;
   FieldDataSources? _dataSources;
   RuntimeHandle? _runtime;
+  final _unavailableNotifications = UnavailableNotificationRepository();
+  NotificationRepository get _notifications =>
+      _dataSources?.notificationRepository ?? _unavailableNotifications;
 
   /// token + identity 的会话作用域。资料名称/职位刷新不改变它，因此普通
   /// 会话校验不会清掉页面草稿；退出、换人、重新登录会改变它。
@@ -244,64 +252,140 @@ class _FieldAppState extends State<FieldApp> {
 
         // ---- 根 Navigator 上的 overlay：压在外壳之上，pop 即回来源页 ----
         GoRoute(
+          path: FieldRoutes.notifications,
+          builder: (context, state) => NotificationSessionBoundary(
+            child: NotificationListPage(repository: _notifications),
+          ),
+        ),
+        GoRoute(
+          path: FieldRoutes.notificationDetail,
+          builder: (context, state) => NotificationSessionBoundary(
+            child: NotificationDetailPage(
+              repository: _notifications,
+              id:
+                  int.tryParse(state.pathParameters['notificationId'] ?? '') ??
+                  0,
+            ),
+          ),
+        ),
+        GoRoute(
           path: FieldRoutes.taskOverview,
           builder: (context, state) {
             final OverviewScope initialScope = _initialTaskScope(state.uri);
-            return TaskOverviewPage(
-              repository:
-                  _dataSources?.taskOverviewRepository ??
-                  const UnavailableTaskOverviewRepository(),
-              initialStatuses: _initialTaskStatuses(state.uri),
-              initialScope: initialScope,
-              // 只有审核入口（带 scope=visible）是独立审核上下文，可以在
-              // 「全部可见」与「我的任务」之间切换；普通入口固定我的任务。
-              allowScopeChange: initialScope == OverviewScope.visible,
+            return _withRootBackDestination(
+              context,
+              FieldRoutes.calendar,
+              TaskOverviewPage(
+                repository:
+                    _dataSources?.taskOverviewRepository ??
+                    const UnavailableTaskOverviewRepository(),
+                initialStatuses: _initialTaskStatuses(state.uri),
+                initialScope: initialScope,
+                // 只有审核入口（带 scope=visible）是独立审核上下文，可以在
+                // 「全部可见」与「我的任务」之间切换；普通入口固定我的任务。
+                allowScopeChange: initialScope == OverviewScope.visible,
+              ),
             );
           },
         ),
         GoRoute(
           path: FieldRoutes.taskCreate,
           builder: (BuildContext context, GoRouterState state) =>
-              FieldTaskCreatePage(
-                repository:
-                    _dependencies.taskDetailRepository ??
-                    const UnavailableTaskDetailRepository(),
-                assigneeDirectory:
-                    _dependencies.assigneeDirectory ??
-                    const UnavailableTaskAssigneeDirectory(),
-                businessTime: _runtime?.businessTime,
-                onBack: () => context.pop(),
-                onCreated: (view) => context.pushReplacement(
-                  FieldRoutes.taskDetailPath(view.id),
+              _withRootBackDestination(
+                context,
+                FieldRoutes.calendar,
+                FieldTaskCreatePage(
+                  repository:
+                      _dependencies.taskDetailRepository ??
+                      const UnavailableTaskDetailRepository(),
+                  assigneeDirectory:
+                      _dependencies.assigneeDirectory ??
+                      const UnavailableTaskAssigneeDirectory(),
+                  businessTime: _runtime?.businessTime,
+                  onBack: () => context.canPop()
+                      ? context.pop()
+                      : context.go(FieldRoutes.calendar),
+                  onCreated: (view) => context.pushReplacement(
+                    FieldRoutes.taskDetailPath(view.id),
+                  ),
                 ),
               ),
         ),
         GoRoute(
           path: FieldRoutes.taskDetail,
-          builder: (BuildContext context, GoRouterState state) => _page(
-            FieldRoutes.taskDetailPath(state.pathParameters['id'] ?? ''),
-          ),
+          builder: (BuildContext context, GoRouterState state) {
+            final id = state.pathParameters['id'] ?? '';
+            if (state.uri.queryParameters.containsKey('notificationId')) {
+              final notificationId =
+                  int.tryParse(
+                    state.uri.queryParameters['notificationId'] ?? '',
+                  ) ??
+                  0;
+              return NotificationSessionBoundary(
+                child: NotificationTaskPage(
+                  key: ValueKey('$id/$notificationId'),
+                  taskId: id,
+                  notificationId: notificationId,
+                  notifications: _notifications,
+                  tasks:
+                      _dataSources?.taskDetailRepository ??
+                      const UnavailableTaskDetailRepository(),
+                  directory:
+                      _dependencies.assigneeDirectory ??
+                      const UnavailableTaskAssigneeDirectory(),
+                ),
+              );
+            }
+            return _page(FieldRoutes.taskDetailPath(id));
+          },
         ),
         GoRoute(
           path: FieldRoutes.journalHistoryDetail,
-          builder: (BuildContext context, GoRouterState state) => _page(
-            FieldRoutes.journalDetailPath(state.pathParameters['id'] ?? ''),
-          ),
+          builder: (BuildContext context, GoRouterState state) {
+            final id = state.pathParameters['id'] ?? '';
+            if (state.uri.queryParameters.containsKey('notificationId')) {
+              final notificationId =
+                  int.tryParse(
+                    state.uri.queryParameters['notificationId'] ?? '',
+                  ) ??
+                  0;
+              return NotificationSessionBoundary(
+                child: NotificationJournalPage(
+                  key: ValueKey('journal/$id/$notificationId'),
+                  id: id,
+                  notificationId: notificationId,
+                  notifications: _notifications,
+                  journals:
+                      _dataSources?.journalRepository ??
+                      const UnavailableJournalRepository(),
+                ),
+              );
+            }
+            return _withRootBackDestination(
+              context,
+              FieldRoutes.journal,
+              _page(FieldRoutes.journalDetailPath(id)),
+            );
+          },
         ),
         // 目标员工视图是根 Navigator 上的覆盖层，不是第六个底部入口；深链
         // 没有人员查找摘要，页眉由页面显示中性「员工视图」。
         GoRoute(
           path: FieldRoutes.personCalendar,
           builder: (BuildContext context, GoRouterState state) =>
-              FieldPersonCalendarPage(
-                personId: state.pathParameters['personId'] ?? '',
-                onBack: () {
-                  if (context.canPop()) {
-                    context.pop();
-                  } else {
-                    context.go(FieldRoutes.calendar);
-                  }
-                },
+              _withRootBackDestination(
+                context,
+                FieldRoutes.calendar,
+                FieldPersonCalendarPage(
+                  personId: state.pathParameters['personId'] ?? '',
+                  onBack: () {
+                    if (context.canPop()) {
+                      context.pop();
+                    } else {
+                      context.go(FieldRoutes.calendar);
+                    }
+                  },
+                ),
               ),
         ),
 
@@ -471,6 +555,20 @@ class _FieldAppState extends State<FieldApp> {
   static OverviewScope _initialTaskScope(Uri uri) =>
       OverviewScope.tryParse(uri.queryParameters['scope']) ??
       OverviewScope.mine;
+
+  /// 深链没有来源栈时，系统返回与页眉返回落到同一个业务页面；
+  /// 从已有页面进入时仍交给 Navigator 弹回原位。
+  Widget _withRootBackDestination(
+    BuildContext context,
+    String destination,
+    Widget child,
+  ) => PopScope<Object?>(
+    canPop: !(ModalRoute.of(context)?.isFirst ?? true),
+    onPopInvokedWithResult: (didPop, _) {
+      if (!didPop) context.go(destination);
+    },
+    child: child,
+  );
 
   /// 把一个栏的页面包进该栏的可见性作用域。
   Widget _branchPage(FieldBranch branch, Widget page) =>

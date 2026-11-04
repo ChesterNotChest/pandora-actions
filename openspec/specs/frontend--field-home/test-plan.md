@@ -30,64 +30,6 @@ Spec: [spec.md](spec.md)
   - [X] pandora_server/src/com/pandora/server/tests/TaskUserServiceTest.java::disabledRelationDisappearsFromPersonalTop
 - Assertion scope: 左下通过 personal-top 端点读取本人保存名单，保持服务端展示顺序；关闭/待审核项被过滤后不补位，超过十条只取前十条；无查看权限或已失效关联的条目不会出现在服务端名单中。
 
-### Requirement: 首页独立待审核入口
-
-#### Scenario: 有授权待审核任务时启用并进入带筛选总表
-
-- Test/check:
-  - [X] pandora_actions/test/field/home/home_review_entry_test.dart::授权总数>0：轻量探针启用铃铛，进入总表只预选待审核
-- Assertion scope: 探针只带 `status=PENDING_REVIEW&page=0&size=1`；总数大于零时铃铛可点，进入既有总表并只预选待审核，不出现数量徽标或审核队列。
-
-#### Scenario: 无授权待审核任务时保持禁用
-
-- Test/check:
-  - [X] pandora_actions/test/field/home/home_review_entry_test.dart::加载中、真实空结果、失败三种状态可区分且失败不当成 0
-- Assertion scope: 真实 `total=0` 时铃铛禁用，提示暂无待审核任务；加载与失败不显示成零条。
-
-#### Scenario: 注入回调后进入
-
-- Test/check:
-  - [X] pandora_actions/test/field/home/home_page_test.dart::注入可用探针与动作后点击铃铛调用回调
-  - [X] pandora_actions/test/field/home/home_review_entry_test.dart::授权总数>0：轻量探针启用铃铛，进入总表只预选待审核
-- Assertion scope: 已注入导航动作且资格为正数时点击铃铛触发既有动作，四格与铃铛保持原位。
-
-#### Scenario: 未注入回调时禁用
-
-- Test/check:
-  - [X] pandora_actions/test/field/home/home_page_test.dart::bell_disabledWithoutProbeOrAction
-- Assertion scope: 无探针或动作时铃铛可见但禁用，点击不跳转、不抛错、不出现假页面。
-
-#### Scenario: 加载中与读取失败不伪装成空
-
-- Test/check:
-  - [X] pandora_actions/test/field/home/home_review_entry_test.dart::加载中、真实空结果、失败三种状态可区分且失败不当成 0
-- Assertion scope: 加载中提示正在检查；失败提示检查失败并可通过刷新重试；失败不等于暂无待审核任务。
-
-#### Scenario: 返回或刷新后重算资格
-
-- Test/check:
-  - [X] pandora_actions/test/field/home/home_review_entry_test.dart::下拉刷新重算，旧请求迟到不能覆盖新结果
-  - [X] pandora_actions/test/field/home/home_review_entry_test.dart::pendingPreset_visibleList_returnsHome
-- Assertion scope: 下拉刷新重新读取资格；从总表返回首页再次探针，总数变零后铃铛转为禁用，旧迟到响应不覆盖新结果。
-
-#### Scenario: 会话切换不继承旧资格
-
-- Test/check:
-  - [X] pandora_actions/test/field/home/home_review_entry_test.dart::账号切换后旧账号迟到响应不能启用新账号铃铛
-- Assertion scope: 账号 A 的迟到正数不能启用账号 B 的铃铛；B 只按自己的服务端 total 显示。
-
-#### Scenario: 资格与列表竞态为空仍显示空态
-
-- Test/check:
-  - [X] pandora_actions/test/field/home/home_review_entry_test.dart::预选待审核后真实为空仍显示空态，失败可重试且保留筛选
-- Assertion scope: 资格为正数但列表真实为空时显示既有空态；失败显示重试并保留待审核筛选。
-
-#### Scenario: 只可见不等于有审核资格
-
-- Test/check:
-  - [X] pandora_actions/test/field/home/home_review_entry_test.dart::bell_visibleButNotReviewable_doesNotGrantReviewActions
-- Assertion scope: 铃铛与总表只提供既有可见范围；详情不显示“同意/驳回”，资格仍由详情权限判定。
-
 ### Requirement: 公司十大任务展示本人即将到期任务
 
 #### Scenario: 自动取今天与未来
@@ -328,26 +270,83 @@ Spec: [spec.md](spec.md)
 #### Scenario: 首页不出现加号
 
 - Test/check:
-  - [X] pandora_actions/test/field/home/home_page_test.dart::首页无完整页眉：无动作仍保留 24 高顶部空白，四区从其下开始
+  - [X] pandora_actions/test/field/home/home_page_test.dart::首页无完整页眉：保留通知操作区，四区从其下开始
   - [X] pandora_actions/test/field/home/home_page_test.dart::首页不再提供新建任务入口，传入动作也不渲染加号
-- Assertion scope: 首页无 PageHeader、无圆形加号与“新建任务”提示，保留 24px 顶部留白。
+- Assertion scope: 首页无 PageHeader/appBar，保留 60 高顶部通知操作区且无“新建任务”提示；四宫格顶部紧接操作区下沿。
 
 #### Scenario: 外壳注入动作也不渲染
 
 - Test/check:
   - [X] pandora_actions/test/field/home/home_page_test.dart::首页不再提供新建任务入口，传入动作也不渲染加号
-- Assertion scope: 注入 `openTaskCreate` 后入口仍不渲染，点击顶部留白不触发创建动作。
+  - [X] pandora_actions/test/field/home/home_top_action_test.dart::顶部留白点击不触发新建任务
+- Assertion scope: 注入 `openTaskCreate` 后入口仍不渲染；点击 60 高顶部留白不触发创建回调，也不出现“新建任务”提示。
 
 #### Scenario: 四区起点不变
 
 - Test/check:
-  - [X] pandora_actions/test/field/home/home_page_test.dart::首页无完整页眉：无动作仍保留 24 高顶部空白，四区从其下开始
+  - [X] pandora_actions/test/field/home/home_page_test.dart::首页无完整页眉：保留通知操作区，四区从其下开始
   - [X] pandora_actions/test/field/home/home_page_test.dart::首页不再提供新建任务入口，传入动作也不渲染加号
-- Assertion scope: 四宫格顶部紧接 24px 留白，安全区不挤压四区，入口撤销不改变起点。
+- Assertion scope: 顶部操作区高度保持 60，四宫格顶部紧接其下沿；注入 `openTaskCreate` 后入口仍不渲染、创建动作不触发，撤销入口不改变四区起点。
 
-## 2026-10-29 关闭审批补充验证
+### Requirement: SVG-2 浅色首页布局
 
-- 关闭申请进入 TO_BE_CLOSED，不记录完成时间；上级通过进入 CLOSED，驳回恢复 IN_PROGRESS。
-- 待关闭不可编辑、替换关联人、修改标签、逻辑删除或重复申请；内容、关联和完成率口径保持一致。
-- 首页审核提醒与总表筛选包含待关闭，前端 API 能解析新状态；统计网格支持五状态。
-- 证据与运行限制见 `openspec/changes/add-task-close-review/verification.md`；MySQL 迁移与并发用例须在可用测试库执行，不以本地 SQLite 代替。
+#### Scenario: 浅色首页四区与入口
+
+- Test/check:
+  - [X] pandora_actions/test/field/home/home_svg2_test.dart::SVG-2 Size(390.0, 844.0) failed=false 保留四区与右上通知入口
+  - [X] pandora_actions/test/field/home/home_narrow_layout_test.dart::390x844 light：四格等大，标题与条目完整呈现
+  - [X] pandora_actions/test/field/home/home_expansion_test.dart::十条仅容纳三条时显示+7且不能格内滚动
+  - [X] pandora_actions/test/field/home/home_expansion_test.dart::日志溢出使用展开全文而非+1
+  - [X] pandora_actions/test/field/home/home_expansion_test.dart::主页点击先进入展开列表，详情返回展开层再回四格
+  - [X] pandora_actions/test/field/home/home_page_test.dart::todaySummaryOpensFullTextWithTodayOnlyEdit
+  - [X] pandora_actions/test/field/home/home_expansion_test.dart::todayLogEditableHistoryReadOnlyInExpanded
+  - [X] pandora_actions/test/field/home/home_review_entry_test.dart::首页读取本人未读数，铃铛打开通知列表而非任务总表
+- Assertion scope: 390 宽浅色首页四区同时可见且等大、格内无 Scrollable；内容超出分别显示准确 `+n` 或“展开全文”；右上方铃铛位于四格之外且不遮挡，点击进入通知列表而非任务总表；点击任务板块进入既有展开列表和现有任务详情并可逐级返回四格；点击日志摘要调用既有全文入口，展开层渲染真实日志阅读页。
+
+### Requirement: 首页固定通知入口与未读徽标
+
+#### Scenario: 右上固定并打开通知列表
+
+- Test/check:
+  - [X] pandora_actions/test/field/home/home_review_entry_test.dart::首页读取本人未读数，铃铛打开通知列表而非任务总表
+- Assertion scope: 生产装配读取通知未读端点，铃铛进入通知列表，不调用旧任务探针。
+- Coverage note: 固定安全区及四格不遮挡由页面截图/既有首页布局检查补充，未合并为单条端到端用例。
+
+#### Scenario: 未读数量边界
+
+- Test/check:
+  - [X] pandora_actions/test/field/notifications/notification_bell_test.dart::bell count 0 preserves clickability and accessible actual count
+  - [X] pandora_actions/test/field/notifications/notification_bell_test.dart::bell count 100 preserves clickability and accessible actual count
+  - [X] pandora_actions/test/field/notifications/notification_bell_test.dart::bell count 128 preserves clickability and accessible actual count
+- Assertion scope: 徽标0隐藏、100/128显示99+且保留实际数量语义，0时仍可点击，触控不少于48。
+- Coverage note: 同文件参数循环另含1/99；已读历史列表由通知API默认ALL查询补充核对。
+
+#### Scenario: 全部已读仍可查看历史
+
+- Test/check:
+  - [X] pandora_actions/test/field/notifications/notification_bell_test.dart::bell count 0 preserves clickability and accessible actual count
+  - [X] pandora_actions/test/field/notifications/notification_bell_test.dart::bell count 100 preserves clickability and accessible actual count
+  - [X] pandora_actions/test/field/notifications/notification_bell_test.dart::bell count 128 preserves clickability and accessible actual count
+- Assertion scope: 徽标0隐藏、100/128显示99+且保留实际数量语义，0时仍可点击，触控不少于48。
+- Coverage note: 同文件参数循环另含1/99；已读历史列表由通知API默认ALL查询补充核对。
+
+### Requirement: 未读徽标来自本人收件关系并按生命周期刷新
+
+#### Scenario: 别人处理不清除本人未读
+
+- Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/NotificationMysqlTest.java::readingOneRecipientDoesNotReadOthersAndOrdinaryReviewClosesSharedRequest
+  - [X] pandora_actions/test/field/home/home_review_entry_test.dart::首页读取本人未读数，铃铛打开通知列表而非任务总表
+- Assertion scope: 共享结案不改变他人readAt；首页读取本人权威未读端点。
+
+#### Scenario: 统计读取失败
+
+- Test/check:
+  - [X] pandora_actions/test/field/home/home_review_entry_test.dart::加载中、真实空结果、失败三种状态可区分且失败不当成 0
+- Assertion scope: 加载/空/错误状态区分，不把未知或失败伪装成0，铃铛可达。
+
+#### Scenario: 切换账号
+
+- Test/check:
+  - [X] pandora_actions/test/field/home/home_review_entry_test.dart::账号切换后旧账号迟到响应不能启用新账号铃铛
+- Assertion scope: A的迟到未读数不能覆盖B的0计数，换账号后的铃铛语义正确。

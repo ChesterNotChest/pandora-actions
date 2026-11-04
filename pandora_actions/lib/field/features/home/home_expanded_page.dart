@@ -131,7 +131,7 @@ class _HomeExpandedPageState extends State<HomeExpandedPage>
         header: PageHeader(
           contextLabel: widget.section.title,
           showBack: true,
-          onBack: () => Navigator.of(context).pop(),
+          onBack: () => Navigator.of(context).maybePop(),
         ),
         onRefresh: () => _controller.retry(widget.section),
         child: _ExpandedRegion(

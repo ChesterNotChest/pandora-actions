@@ -553,20 +553,50 @@ void main() {
     expect(repo.eventTypeCalls.last, OverviewEventType.company);
     expect(repo.periodCalls.last, OverviewPeriod.thisWeek);
 
-    await tester.enterText(find.byType(TextField), '取消这个请求');
+    expect(repo.keywords.last, '包装');
+    expect(repo.statusCalls.last, isNot(contains(TaskStatus.pendingReview)));
     await tester.ensureVisible(find.text('重置筛选'));
     await tester.pumpAndSettle();
+    final beforeReset = repo.calls.length;
+    await tester.enterText(find.byType(TextField), '取消这个请求');
     await tester.tap(find.text('重置筛选'));
     await tester.pumpAndSettle();
     final count = repo.calls.length;
+    expect(count, beforeReset + 1);
     await tester.pump(const Duration(milliseconds: 400));
     expect(repo.calls.length, count);
+    expect(repo.calls.last, 0);
     expect(repo.statusCalls.last, TaskStatus.values.toSet());
     expect(repo.scopeCalls.last, OverviewScope.visible);
     expect(repo.eventTypeCalls.last, OverviewEventType.all);
     expect(repo.periodCalls.last, OverviewPeriod.all);
     expect(repo.keywords.last, '');
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('重置筛选作废搜索中的旧响应且只读取第一页', (tester) async {
+    final repo = Repo()
+      ..read = (_) async =>
+          OverviewPage(items: [item('initial')], total: 1, last: true);
+    await tester.pumpWidget(host(repo));
+    await tester.pumpAndSettle();
+    final old = Completer<OverviewPage>();
+    repo.read = (_) => old.future;
+    await tester.enterText(find.byType(TextField), '旧关键词');
+    await tester.pump(const Duration(milliseconds: 350));
+    final beforeReset = repo.calls.length;
+    repo.read = (_) async =>
+        OverviewPage(items: [item('current')], total: 1, last: true);
+    await tester.ensureVisible(find.text('重置筛选'));
+    await tester.tap(find.text('重置筛选'));
+    await tester.pumpAndSettle();
+    expect(repo.calls.length, beforeReset + 1);
+    expect(repo.calls.last, 0);
+    expect(repo.keywords.last, '');
+    old.complete(OverviewPage(items: [item('stale')], total: 1, last: true));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('current')), findsOneWidget);
+    expect(find.byKey(const ValueKey('stale')), findsNothing);
   });
 
   testWidgets('分页失败重试原页，追加任务去重直至末页', (tester) async {
@@ -607,17 +637,26 @@ void main() {
     final repo = Repo()
       ..read = (_) async => throw AppFailure.network(message: '网络中断');
     await tester.pumpWidget(
-      host(repo, initialStatuses: {TaskStatus.pendingReview}),
+      host(
+        repo,
+        initialStatuses: {TaskStatus.pendingReview},
+        initialScope: OverviewScope.visible,
+        allowScopeChange: true,
+      ),
     );
     await tester.pumpAndSettle();
     expect(find.text('网络中断'), findsOneWidget);
     expect(find.text('暂无符合筛选条件的任务。'), findsNothing);
+    await tester.enterText(find.byType(TextField), '包装');
+    await tester.pump(const Duration(milliseconds: 350));
+    await tester.pumpAndSettle();
     repo.read = (_) async =>
         const OverviewPage(items: [], total: 0, last: true);
     await tester.tap(find.text('重试'));
     await tester.pumpAndSettle();
     expect(repo.statusCalls.last, {TaskStatus.pendingReview});
-    expect(repo.scopeCalls.last, OverviewScope.mine);
+    expect(repo.scopeCalls.last, OverviewScope.visible);
+    expect(repo.keywords.last, '包装');
     expect(repo.calls.last, 0);
     expect(find.text('暂无符合筛选条件的任务。'), findsOneWidget);
   });

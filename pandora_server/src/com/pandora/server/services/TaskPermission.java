@@ -91,6 +91,12 @@ public class TaskPermission {
                 .orElse(false);
     }
 
+    /** Current review scope, using the same atomic qualification as canReview. */
+    public List<Long> reviewableCreatorIds(long actorId) {
+        return actorFacts.userIdsStrictlyBelow(actorId).stream()
+                .filter(id -> canReview(actorId, id)).distinct().toList();
+    }
+
     /**
      * 查看权限的集合查询范围。
      *

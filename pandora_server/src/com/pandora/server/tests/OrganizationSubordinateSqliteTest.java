@@ -146,10 +146,15 @@ class OrganizationSubordinateSqliteTest {
         var access = new TargetAccess(targetEntities,tasks,journals,facts,TestBusinessDate.configured());
         var lead = facts.findFresh(4).orElseThrow();
         for (var type : TargetType.values()) {
+            assertTrue(access.canView(lead,type,5L));
+            assertFalse(access.canView(lead,type,7L));
+            assertFalse(access.canView(lead,type,999L));
             assertDoesNotThrow(() -> access.require(lead,type,5L,false,false));
             assertThrows(BusinessException.class,() -> access.require(lead,type,7L,false,false));
         }
         sql("update team set leader_id=6 where team_id=11");
+        assertFalse(access.canView(lead,TargetType.TASK,5L));
+        assertFalse(access.canView(lead,TargetType.JOURNAL,5L));
         assertThrows(BusinessException.class,() -> access.require(lead,TargetType.TASK,5L,false,false));
         assertThrows(BusinessException.class,() -> access.require(lead,TargetType.JOURNAL,5L,false,false));
     }

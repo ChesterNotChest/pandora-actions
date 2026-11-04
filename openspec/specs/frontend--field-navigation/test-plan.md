@@ -2,8 +2,6 @@
 
 Spec: [spec.md](spec.md)
 
-> Mapping-only. `[X]` 表示已从测试源码核对 nodeid 与断言范围，**不是**本轮执行结果；本次只修正映射，未重跑耗时测试。
-
 ## Current Mapping
 
 ### Requirement: 员工端底部导航
@@ -42,8 +40,9 @@ Spec: [spec.md](spec.md)
 - Test/check:
   - [X] pandora_actions/test/field/navigation/field_shell_integration_test.dart::日志页眉不含个人十大任务入口
   - [X] pandora_actions/test/field/navigation/field_page_router_test.dart::「个人十大任务」入口只在视图页眉，日志页眉不再提供
-- Assertion scope: 日志页眉没有「个人十大任务」入口，也没有旧的「切换到个人十大任务」；视图页眉仍有该入口。
-- Coverage note: 这两个导航用例未单独断言「查看下级日志」快捷动作；该页眉动作约束的其余覆盖见 `frontend--field-journal` 台账。
+  - [X] pandora_actions/test/field/journal/journal_calendar_page_test.dart::日志页眉只保留创建日志，不提供人员查找或下级日志入口
+- Assertion scope: 日志页眉没有「个人十大任务」入口，也没有旧的「切换到个人十大任务」；视图页眉仍保留「个人十大任务」入口。第三个日志页用例额外否定「人员查找」与「查看下级日志」，但不把它扩展为视图侧人员入口的证据。
+- Coverage note: 本场景不证明视图页眉的「人员查找」入口；该入口及人员视图打开/返回路径由 `frontend--field-calendar` 的「视图页眉提供人员查找入口」映射覆盖。日志页用例直接核对动作集合为「创建日志」。
 
 #### Scenario: 从十大任务面回到视图
 
@@ -109,3 +108,44 @@ Spec: [spec.md](spec.md)
 - Test/check:
   - [X] pandora_actions/test/field/navigation/field_shell_visibility_test.dart::加载过程中离开可见范围：不再呈现进行中，切回按当前数据决定
 - Assertion scope: 加载中离开可见范围后不再呈现进行中；切回按当前数据决定是否加载。
+
+### Requirement: 通知中心为首页进入的独立覆盖层
+
+#### Scenario: 从首页逐级进入
+
+- Test/check:
+  - [X] pandora_actions/test/field/home/home_review_entry_test.dart::通知实际返回链：列表、详情、任务、详情、列表、首页并更新已读
+- Assertion scope: 真实页面/路由/适配器链为首页→列表→详情→任务→详情→列表→首页，并更新个人已读数。
+- Coverage note: 现有用例采用查看型事件；审核提交后的处理人刷新与原滚动位置仍未覆盖；通知详情/任务来源两条深链缺栈由本文件“刷新深链后没有原返回栈”用例覆盖，日志来源深链仍缺。
+
+#### Scenario: 深链与认证
+
+- Test/check:
+  - [X] pandora_actions/test/field/home/home_review_entry_test.dart::通知未知目标类型无跳转入口；退出清除详情
+- Assertion scope: 未知目标类型禁用跳转且退出后清除通知详情。
+- Coverage note: 登录恢复、403和换账号列表迟到结果的组合另需核对；不能用未知类型用例替代全部认证场景。
+
+### Requirement: 通知来源目标访问保留轮次和返回上下文
+
+#### Scenario: 完成审核后返回
+
+- Test/check:
+  - [X] pandora_actions/test/field/home/home_review_entry_test.dart::通知实际返回链：列表、详情、任务、详情、列表、首页并更新已读
+- Assertion scope: 真实页面/路由/适配器链为首页→列表→详情→任务→详情→列表→首页，并更新个人已读数。
+- Coverage note: 现有用例采用查看型事件；审核提交后的处理人刷新与原滚动位置仍未覆盖；通知详情/任务来源两条深链缺栈由本文件“刷新深链后没有原返回栈”用例覆盖，日志来源深链仍缺。
+
+#### Scenario: 刷新深链后没有原返回栈
+
+- Test/check:
+  - [X] pandora_actions/test/field/navigation/notification_deep_link_test.dart::通知详情刷新深链无来源时安全回通知列表
+  - [X] pandora_actions/test/field/navigation/notification_deep_link_test.dart::带通知来源的任务详情刷新深链返回通知详情而非伪造任务栈
+- Assertion scope: 生产 FieldApp 路由下直接打开通知详情时使用服务端 readAt、不重复标读、不预读目标任务，无上层历史时返回落到 `/notifications`；直接打开带 notificationId 的任务详情时只读取服务端当前任务一次，返回落到原通知详情而非首页或旧任务栈，再返回到通知列表。
+
+### Requirement: 评论通知保留评论目标与只读来源
+
+#### Scenario: 直接构造不同目标的链接
+
+- Test/check:
+  - [X] pandora_actions/test/field/home/home_review_entry_test.dart::通知来源深链目标不匹配不能降级为普通详情
+- Assertion scope: 通知来源目标不匹配时不读目标详情，不回退普通入口。
+- Coverage note: 通知来源目标不匹配只覆盖任务 id；commentId 不匹配及日志来源目标不匹配仍未覆盖，有效日志来源定位由 `frontend--field-notification` 的评论定位用例覆盖。

@@ -21,4 +21,3 @@ tar -xf openspec/changes/archive/2026-10-30-app-svg2-frontend/evidence/archives/
 mkdir -p .cache/app-pages-20261029-proposals
 tar -xf openspec/changes/archive/2026-10-30-app-svg2-frontend/evidence/archives/app-pages-20261029-proposals.tar -C .cache/app-pages-20261029-proposals
 ```
-

@@ -1,108 +1,836 @@
-# backend--task 测试覆盖
+# backend--task Test Plan
 
-规格：[spec.md](spec.md)
-
+Spec: [spec.md](spec.md)
 
 ## Current Mapping
 
-### Requirement: 任务集合读取支持仅本人关联的过滤
+### Requirement: 任务以总体为单位持久化
 
-#### Scenario: 返回我有效关联的任务，包括本人创建
-
-- Test/check:
-  - [ ] pandora_server/src/com/pandora/server/tests/TaskServiceTest.java::associatedOnlyKeepsMyApprovedAssociations
-  - [ ] pandora_server/src/com/pandora/server/tests/TaskSearchSqliteTest.java::associatedOnlyFiltersCreatorStatusAndDisabledRelations
-- Assertion scope: 服务层及 SQLite 实际查询断言包含创建且关联本人的任务；仅创建未关联、失效关联、未通过状态仍被排除，total 与取页同源。
-- Coverage note: 由旧表迁移，对应测试与断言待重新核对。
-
-
-#### Scenario: 关联关系失效后不再出现
+#### Scenario: 一条任务的完整记录
 
 - Test/check:
-  - [ ] pandora_server/src/com/pandora/server/tests/TaskSearchSqliteTest.java::associatedOnlyFiltersCreatorStatusAndDisabledRelations
-- Assertion scope: SQLite 实际执行：`task_user.disabled=1` 的任务不进入集合；`total` 同步为 2。
-- Coverage note: 由旧表迁移，对应测试与断言待重新核对。
+  - [X] pandora_server/src/com/pandora/server/tests/TaskLifecycleContractTest.java::taskRecordKeepsNameCreatorTimesAllDayAndStatus
+  - [X] pandora_server/src/com/pandora/server/tests/TaskServiceTest.java::sourceIsRelativeToTheViewer
+  - [X] pandora_server/src/com/pandora/server/tests/TaskSchemaContractTest.java::taskTableHasNoSourceProgressOrPriorityColumn
+- Assertion scope: 创建后读回名称、创建者、起止、全天标记与状态；来源随查看者派生；实体与迁移都没有来源存储列。
 
-
-#### Scenario: 与状态过滤同时生效
-
-- Test/check:
-  - [ ] pandora_server/src/com/pandora/server/tests/TaskServiceTest.java::associatedOnlyKeepsMyApprovedAssociations
-  - [ ] pandora_server/src/com/pandora/server/tests/TaskSearchSqliteTest.java::associatedOnlyFiltersCreatorStatusAndDisabledRelations
-- Assertion scope: 待审核与已驳回即使有有效关联也被排除；进行中与已关闭保留。
-- Coverage note: 由旧表迁移，对应测试与断言待重新核对。
-
-
-#### Scenario: 不传参数时行为不变
+#### Scenario: 完成时间
 
 - Test/check:
-  - [ ] pandora_server/src/com/pandora/server/tests/TaskServiceTest.java::associatedOnlyKeepsMyApprovedAssociations
-  - [ ] pandora_server/src/com/pandora/server/tests/TaskServiceTest.java::listIncludesTasksAssociatedWithSelfOrSubordinates
-- Assertion scope: 服务层验证默认仍按创建者 ∪ 有效关联人返回；未做页面级回归。
-- Coverage note: 由旧表迁移，对应测试与断言待重新核对。
+  - [X] pandora_server/src/com/pandora/server/tests/TaskCloseReviewTest.java::approvalClosesOnlyAfterReviewAndPreservesRelations
+  - [X] pandora_server/src/com/pandora/server/tests/TaskCloseReviewTest.java::rejectionRestoresExecutionAndAllowsAnotherRequest
+  - [X] pandora_server/src/com/pandora/server/tests/TaskLifecycleContractTest.java::closureApprovalRecordsFixedClockInstant
+- Assertion scope: 关闭审核通过才写入完成时间；驳回恢复进行中且完成时间为空；固定时钟下完成时间取同一 UTC 瞬时。
 
-### Requirement: 任务筛选、total 与分页使用同一集合
+### Requirement: 任务名称与详情按 UTF-16 单元限长
 
-#### Scenario: 状态、关键词与日期同时 AND
-
-- Test/check:
-  - [ ] pandora_server/src/com/pandora/server/tests/TaskServiceTest.java::listCombinesStatusKeywordAndRangeWithAnd
-  - [ ] pandora_server/src/com/pandora/server/tests/TaskRepositoryQueryContractTest.java::associatedOnlyFilterNarrowsVisibilityInSql
-- Assertion scope: 既有 AND 用例不含 `associatedOnly`；契约测试只断言 JPQL 文本，没有把 `associatedOnly` 与关键词/日期一起执行。
-- Coverage note: 由旧表迁移，对应测试与断言待重新核对。
-
-
-#### Scenario: total 与分页同一集合
+#### Scenario: 名称 200/201 边界
 
 - Test/check:
-  - [ ] pandora_server/src/com/pandora/server/tests/TaskSearchSqliteTest.java::associatedOnlyFiltersCreatorStatusAndDisabledRelations
-  - [ ] pandora_server/src/com/pandora/server/tests/TaskSearchSqliteTest.java::rangeStatusAndPaginationShareOneSet
-- Assertion scope: SQLite 实际执行 `countQuery` 与取页；断言 `total=2` 且结果两页同源。
-- Coverage note: 由旧表迁移，对应测试与断言待重新核对。
+  - [X] pandora_server/src/com/pandora/server/tests/TaskTextLimitHttpTest.java::nameAsciiBoundary
+  - [X] pandora_server/src/com/pandora/server/tests/TaskTextLimitHttpTest.java::nameUtf16Boundary
+  - [X] pandora_server/src/com/pandora/server/tests/TaskWriteValidationHttpTest.java::editRejectsOverLimitNameAndDetail
+  - [X] pandora_server/src/com/pandora/server/tests/TaskWriteValidationHttpTest.java::resubmitRejectsOverLimitNameAndDetail
+- Assertion scope: 创建 200 接受、201 返回 400 并定位 name；编辑与重提共用同一 200/201 上限，超限不进入服务层；代理对按 UTF-16 单元计数。
+
+#### Scenario: 详情 20,000/20,001 边界
+
+- Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/TaskTextLimitHttpTest.java::detailAsciiBoundary
+  - [X] pandora_server/src/com/pandora/server/tests/TaskTextLimitHttpTest.java::detailUtf16Boundary
+  - [X] pandora_server/src/com/pandora/server/tests/TaskWriteValidationHttpTest.java::editRejectsOverLimitNameAndDetail
+  - [X] pandora_server/src/com/pandora/server/tests/TaskWriteValidationHttpTest.java::resubmitRejectsOverLimitNameAndDetail
+- Assertion scope: 创建 20,000 接受、20,001 返回 400 并定位 detail；编辑与重提共用同一上限；代理对按 UTF-16 单元计数。
+
+#### Scenario: 按 UTF-16 单元而非码点计数
+
+- Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/TaskTextLimitHttpTest.java::nameUtf16Boundary
+  - [X] pandora_server/src/com/pandora/server/tests/TaskTextLimitHttpTest.java::detailUtf16Boundary
+- Assertion scope: 100 个 emoji（200 个 UTF-16 单元）按 200 接受；101 个（202 个单元）拒绝，不把代理对按单个码点少算。
+
+#### Scenario: 三个写入入口一致
+
+- Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/TaskTextLimitHttpTest.java::nameAsciiBoundary
+  - [X] pandora_server/src/com/pandora/server/tests/TaskTextLimitHttpTest.java::detailAsciiBoundary
+  - [X] pandora_server/src/com/pandora/server/tests/TaskWriteValidationHttpTest.java::editRejectsOverLimitNameAndDetail
+  - [X] pandora_server/src/com/pandora/server/tests/TaskWriteValidationHttpTest.java::resubmitRejectsOverLimitNameAndDetail
+- Assertion scope: 创建、一般编辑与驳回重提分别对超限名称/详情返回 400 并定位字段；编辑与重提在控制器校验前即失败，不出现某入口放宽。
+
+### Requirement: 任务的两组取值集合
+
+#### Scenario: 取值不越界
+
+- Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/TaskSchemaContractTest.java::taskStatusAndSourceValueSetsAreClosed
+  - [X] pandora_server/src/com/pandora/server/tests/TaskSchemaContractTest.java::taskTableHasNoSourceProgressOrPriorityColumn
+  - [X] pandora_server/src/com/pandora/server/tests/TaskApiTest.java::wrongQueryParameterTypeIsValidationFailure
+- Assertion scope: 状态枚举恰为五态、来源枚举恰为两值；任务表 CHECK 覆盖五态；不存在优先级列；查询参数写非法状态返回 400 并定位 status。
+- Coverage note: 写请求不暴露原始 status/source 字段，越界取值的最后防线是枚举类型与数据库 CHECK；本条不把查询参数校验当作写接口字段定位。
+
+### Requirement: 来源不是任务的存储列
+
+#### Scenario: 同一条任务两个来源
+
+- Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/TaskServiceTest.java::sourceIsRelativeToTheViewer
+  - [X] pandora_server/src/com/pandora/server/tests/TaskSchemaContractTest.java::taskTableHasNoSourceProgressOrPriorityColumn
+- Assertion scope: 同一任务对创建者为 PERSONAL、对上级为 COMPANY；实体与任务表没有来源列。
+
+### Requirement: 进度不由任务承载
+
+#### Scenario: 任务无进度存储列
+
+- Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/TaskSchemaContractTest.java::taskTableHasNoSourceProgressOrPriorityColumn
+  - [X] pandora_server/src/com/pandora/server/tests/TaskSchemaContractTest.java::effectiveEndTimeIsNotPartOfApiRequestsOrResponses
+- Assertion scope: 实体字段、任务表列与详情/摘要响应都没有 progress/progressPercent 字段；进度只能由 status 表达。
+
+### Requirement: 任务的来源是相对当前用户的判定
+
+#### Scenario: 对下级是公司任务
+
+- Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/TaskLifecycleContractTest.java::superiorDispatchBecomesCompanyTaskForSubordinate
+  - [X] pandora_server/src/com/pandora/server/tests/TaskServiceTest.java::sourceIsRelativeToTheViewer
+- Assertion scope: 上级派发给下级的任务，下级读取时为 COMPANY；同任务对上级本人为 PERSONAL。
+
+#### Scenario: 对上级本人是个人任务
+
+- Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/TaskServiceTest.java::sourceIsRelativeToTheViewer
+  - [X] pandora_server/src/com/pandora/server/tests/TaskLifecycleContractTest.java::superiorDispatchBecomesCompanyTaskForSubordinate
+- Assertion scope: 上级读取自己创建并派发的任务为 PERSONAL；同一任务对下级仍为 COMPANY，证明来源不是存储值。
+
+### Requirement: 任务状态
+
+#### Scenario: 状态转换矩阵
+
+- Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/TaskServiceTest.java::employeeCreationEntersPendingReview
+  - [X] pandora_server/src/com/pandora/server/tests/TaskServiceTest.java::departmentHeadCreationEntersPendingReview
+  - [X] pandora_server/src/com/pandora/server/tests/TaskServiceTest.java::teamLeadAndEmployeeCreationEntersPendingReview
+  - [X] pandora_server/src/com/pandora/server/tests/TaskServiceTest.java::topLevelCreatesInProgress
+  - [X] pandora_server/src/com/pandora/server/tests/TaskReviewTest.java::acceptMovesPendingToInProgress
+  - [X] pandora_server/src/com/pandora/server/tests/TaskReviewTest.java::rejectMovesPendingToRejectedWithoutCompletionTime
+  - [X] pandora_server/src/com/pandora/server/tests/TaskReviewTest.java::resubmitKeepsIdentityAndReevaluates
+  - [X] pandora_server/src/com/pandora/server/tests/TaskReviewTest.java::resubmitEntersInProgressWhenCurrentRoleNoLongerNeedsReview
+  - [X] pandora_server/src/com/pandora/server/tests/TaskServiceTest.java::assigneeChangeReopensReview
+  - [X] pandora_server/src/com/pandora/server/tests/TaskServiceTest.java::topLevelTaskStaysInProgressWhenAssigneesChange
+  - [X] pandora_server/src/com/pandora/server/tests/TaskCloseReviewTest.java::approvalClosesOnlyAfterReviewAndPreservesRelations
+  - [X] pandora_server/src/com/pandora/server/tests/TaskCloseReviewTest.java::rejectionRestoresExecutionAndAllowsAnotherRequest
+  - [X] pandora_server/src/com/pandora/server/tests/TaskCloseReviewTest.java::pendingClosureRejectsMutationDeletionAndDuplicateRequest
+  - [X] pandora_server/src/com/pandora/server/tests/TaskEditReviewMysqlTest.java::toBeClosedTagWriteRejected
+  - [X] pandora_server/src/com/pandora/server/tests/TaskClosedLifecycleTest.java::closedTaskRejectsAllLifecycleMutations
+  - [X] pandora_server/src/com/pandora/server/tests/AnnotationMysqlTest.java::historicalAndClosedTargetsAllowCommentsButNotTags
+  - [X] pandora_server/src/com/pandora/server/tests/TaskServiceTest.java::employeeWithoutActualSuperiorStillEntersPendingReview
+  - [X] pandora_server/src/com/pandora/server/tests/TaskServiceTest.java::departmentHeadWithoutActualSuperiorStillEntersPendingReview
+- Assertion scope: 分别断言创建（员工/部门老总/团队长/顶级职位）进入待审核或进行中、待审核接受与驳回、驳回后重提进入待审核或进行中、进行中实际编辑在需要/不需要审核时的两种去向、关闭申请审核通过/驳回、待关闭拒绝编辑类动作与标签增删拒绝、已关闭拒绝后续动作（含已关闭标签写入 409）、无实际上级账号仍按职位判定。
+- Coverage note: 未新增单一矩阵驱动测试；矩阵是合取合同。待关闭标签增删由 `toBeClosedTagWriteRejected` 覆盖；标签免审由 `tagEditOnNoReviewCreatorStaysInProgress` 覆盖；已关闭标签移除/关系保持、内容免审分支仍为部分覆盖，不声称所有转换行均已完整断言。
+
+#### Scenario: 状态取值
+
+- Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/TaskServiceTest.java::employeeCreationEntersPendingReview
+  - [X] pandora_server/src/com/pandora/server/tests/TaskServiceTest.java::topLevelCreatesInProgress
+  - [X] pandora_server/src/com/pandora/server/tests/TaskReviewTest.java::rejectMovesPendingToRejectedWithoutCompletionTime
+  - [X] pandora_server/src/com/pandora/server/tests/TaskCloseReviewTest.java::approvalClosesOnlyAfterReviewAndPreservesRelations
+  - [X] pandora_server/src/com/pandora/server/tests/TaskCloseContractTest.java::contractIncludesClosureStateAndReviewSemantics
+- Assertion scope: 创建用例断言待审核/进行中，审核驳回用例断言已驳回，关闭审批用例断言待关闭与已关闭的实际返回值；契约测试只断言 OpenAPI 文本包含关闭状态语义，不证明运行时返回值。
+- Coverage note: 五个状态的实际返回值由前四个用例覆盖；`TaskCloseContractTest` 仅文档文本存在性，不作为运行时状态证明，不再把它算作 CLOSED 的运行时证据。
+
+#### Scenario: 待审核不能直接完成
+
+- Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/TaskReviewTest.java::pendingTaskCannotBeTerminated
+  - [X] pandora_server/src/com/pandora/server/tests/TaskReviewTest.java::peersCannotReviewEachOther
+  - [X] pandora_server/src/com/pandora/server/tests/TaskReviewTest.java::subordinatesCannotReviewSuperiors
+  - [X] pandora_server/src/com/pandora/server/tests/TaskReviewTest.java::editingCannotBypassReview
+  - [X] pandora_server/src/com/pandora/server/tests/TaskServiceTest.java::associationDoesNotGrantCreatorCriterionActions
+  - [X] pandora_server/src/com/pandora/server/tests/TaskReviewTest.java::acceptMovesPendingToInProgress
+- Assertion scope: `pendingTaskCannotBeTerminated` 断言创建者终止待审核任务失败且状态仍为待审核；`peersCannotReviewEachOther` 实际断言管理员不能审核创始人创建的任务；`subordinatesCannotReviewSuperiors` 断言下级不能审核上级；`editingCannotBypassReview` 断言一般编辑不改写待审核状态；`associationDoesNotGrantCreatorCriterionActions` 断言关联不产生审核资格；`acceptMovesPendingToInProgress` 断言严格更高职位的上级可以接受。
+- Coverage note: 直接审核拒绝、编辑绕过与关联绕过分别由不同用例覆盖；`peersCannotReviewEachOther` 的用例名与实际管理员/创始人构造不完全一致，本台账按实际断言描述；未新增完整审核资格矩阵测试。
+
+#### Scenario: 驳回后修改并重新提交
+
+- Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/TaskReviewTest.java::resubmitKeepsIdentityAndReevaluates
+  - [X] pandora_server/src/com/pandora/server/tests/TaskReviewTest.java::resubmitEntersInProgressWhenCurrentRoleNoLongerNeedsReview
+  - [X] pandora_server/src/com/pandora/server/tests/TaskReviewTest.java::onlyCreatorCanResubmit
+  - [X] pandora_server/src/com/pandora/server/tests/TaskReviewTest.java::editingRejectedTaskKeepsRejected
+  - [X] pandora_server/src/com/pandora/server/tests/TaskLifecycleContractTest.java::resubmitPreservesOriginalDetailAndRelations
+- Assertion scope: 重提保留同一任务 id、原详情与关联；按提交时创建者当前职位进入待审核或进行中；非创建者不能重提，一般编辑不改写已驳回状态。
+
+#### Scenario: 已通过任务编辑后重新判定
+
+- Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/TaskReviewTest.java::contentChangeOnApprovedTaskReopensReview
+  - [X] pandora_server/src/com/pandora/server/tests/TaskServiceTest.java::assigneeChangeReopensReview
+  - [X] pandora_server/src/com/pandora/server/tests/TaskServiceTest.java::topLevelTaskStaysInProgressWhenAssigneesChange
+  - [X] pandora_server/src/com/pandora/server/tests/TaskEditReviewMysqlTest.java::editingContentReopensReview
+  - [X] pandora_server/src/com/pandora/server/tests/TaskEditReviewMysqlTest.java::editingAssigneesReopensReview
+  - [X] pandora_server/src/com/pandora/server/tests/TaskEditReviewMysqlTest.java::contentEditAuditUsesReopenedStatus
+  - [X] pandora_server/src/com/pandora/server/tests/TaskEditReviewMysqlTest.java::tagEditOnNoReviewCreatorStaysInProgress
+  - [X] pandora_server/src/com/pandora/server/tests/TaskLifecycleContractTest.java::contentEditOnExemptCreatorStaysInProgress
+- Assertion scope: 内容、关联人或标签实际变化后，需要审核的创建者回到待审核；免审创建者的内容与标签编辑保持进行中；MySQL 用例验证真实事务与审计详情。
+
+#### Scenario: 职位变化不追溯既有状态
+
+- Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/TaskServiceTest.java::currentRoleAppliesOnlyToLaterSubmissions
+  - [X] pandora_server/src/com/pandora/server/tests/TaskReviewTest.java::contentChangeUsesCurrentRoleWhenReviewBecomesRequired
+  - [X] pandora_server/src/com/pandora/server/tests/TaskReviewTest.java::resubmitEntersInProgressWhenCurrentRoleNoLongerNeedsReview
+- Assertion scope: `currentRoleAppliesOnlyToLaterSubmissions` 断言职位变化不改写既有任务，只影响后续创建；`contentChangeUsesCurrentRoleWhenReviewBecomesRequired` 断言后续编辑按新职位重判；`resubmitEntersInProgressWhenCurrentRoleNoLongerNeedsReview` 断言晋升后重新提交按当前职位进入进行中。
+- Coverage note: 既有状态不追溯由创建用例断言；重新提交与编辑两条后续路径分别由两个用例覆盖，未把创建用例外推为全部路径。
+
+#### Scenario: 关联人与标签变更同样重新判定
+
+- Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/TaskEditReviewMysqlTest.java::editingAssigneesReopensReview
+  - [X] pandora_server/src/com/pandora/server/tests/TaskEditReviewMysqlTest.java::editingTagsReopensReview
+  - [X] pandora_server/src/com/pandora/server/tests/TaskServiceTest.java::topLevelTaskStaysInProgressWhenAssigneesChange
+  - [X] pandora_server/src/com/pandora/server/tests/TaskEditReviewMysqlTest.java::tagEditOnNoReviewCreatorStaysInProgress
+- Assertion scope: 关联人集合实际变化后，需要审核的创建者回到待审核，免审创建者的关联人路径保持进行中；`editingTagsReopensReview` 断言任务标签新增和移除都回到待审核，重复增删保持进行中；`tagEditOnNoReviewCreatorStaysInProgress` 断言免审创建者标签编辑保持进行中。
+- Coverage note: 关联人需审/免审与标签需审/免审均已覆盖；不再保留标签免审缺口。
+
+#### Scenario: 原样重放不触发重新判定
+
+- Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/TaskServiceTest.java::unchangedAssigneeSetDoesNotRejudge
+  - [X] pandora_server/src/com/pandora/server/tests/TaskReviewTest.java::unchangedContentDoesNotReopenReview
+  - [X] pandora_server/src/com/pandora/server/tests/TaskEditReviewMysqlTest.java::editingAssigneesReopensReview
+  - [X] pandora_server/src/com/pandora/server/tests/TaskEditReviewMysqlTest.java::editingTagsReopensReview
+  - [X] pandora_server/src/com/pandora/server/tests/TaskUserServiceTest.java::replacesAssigneeSetAsAWhole
+  - [X] pandora_server/src/com/pandora/server/tests/TaskUserServiceTest.java::deduplicatesRepeatedAssignees
+  - [X] pandora_server/src/com/pandora/server/tests/TaskLifecycleContractTest.java::assigneeReorderAndDuplicateReplayDoesNotRejudge
+- Assertion scope: 内容未变、空集/同集重放、关联人换序与重复项、标签重复增删都不改变状态；实际变化才触发重审。
+
+#### Scenario: 待关闭任务拒绝编辑类动作
+
+- Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/TaskCloseReviewTest.java::pendingClosureRejectsMutationDeletionAndDuplicateRequest
+  - [X] pandora_server/src/com/pandora/server/tests/TaskCloseReviewTest.java::approvalClosesOnlyAfterReviewAndPreservesRelations
+  - [X] pandora_server/src/com/pandora/server/tests/TaskCloseReviewTest.java::rejectionRestoresExecutionAndAllowsAnotherRequest
+  - [X] pandora_server/src/com/pandora/server/tests/TaskEditReviewMysqlTest.java::toBeClosedTagWriteRejected
+- Assertion scope: `pendingClosureRejects...` 断言待关闭任务拒绝一般编辑、重提、替换关联人、逻辑删除与重复申请；批准/驳回用例断言关闭审核仍可用；`toBeClosedTagWriteRejected` 断言标签增删返回 409、标签集合为空、状态仍待关闭，但未比较内容/关联人/完成时间或保留非空已有标签。
+- Coverage note: 编辑、关联人、删除、审核与标签增删拒绝路径已覆盖；内容/关联人/完成时间不变与非空已有标签保留仍为缺口。
+
+#### Scenario: 已关闭任务是生命周期终点
+
+- Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/TaskClosedLifecycleTest.java::closedTaskRejectsAllLifecycleMutations
+  - [X] pandora_server/src/com/pandora/server/tests/TaskReviewTest.java::closedTaskIsFinal
+  - [X] pandora_server/src/com/pandora/server/tests/AnnotationMysqlTest.java::historicalAndClosedTargetsAllowCommentsButNotTags
+- Assertion scope: 已关闭任务拒绝编辑、重提、审核、终止与关联人变更，内容、完成时间与关系保持不变；标签变更只有 `AnnotationMysqlTest::historicalAndClosedTargetsAllowCommentsButNotTags` 的添加 409/`editable=false` 证据，移除与关系保持尚未断言。
+- Coverage note: 标签移除、403/404 分支与失败后关系保持未在本场景断言，参看“已关闭任务的动作按权限与状态分别失败”的具名映射；不把添加 409 外推为完整标签覆盖。
+
+#### Scenario: 已关闭任务仍可逻辑删除
+
+- Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/TaskDeletionTest.java::closedTaskCanStillBeLogicallyDeleted
+- Assertion scope: 已关闭任务仍可按既有逻辑删除合同标记删除，不被当作编辑或重新打开。
+
+#### Scenario: 并发状态变化按锁内当前状态判定
+
+- Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/TaskRelationConcurrencyMysqlTest.java::assigneeEditAfterConcurrentApprovalReadsCurrentStatus
+  - [X] pandora_server/src/com/pandora/server/tests/TaskRelationConcurrencyMysqlTest.java::taskClosedWhileWaitingForUserLockIsRejected
+  - [X] pandora_server/src/com/pandora/server/tests/TaskRelationConcurrencyMysqlTest.java::replaceAssigneesAndTaskDeletionDoNotDeadlock
+  - [X] pandora_server/src/com/pandora/server/tests/TaskServiceTest.java::editSeesConcurrentlyTerminatedState
+  - [X] pandora_server/src/com/pandora/server/tests/TaskServiceTest.java::editReadsTaskUnderRowLock
+  - [X] pandora_server/src/com/pandora/server/tests/TaskMutationAtomicityMysqlTest.java::contentEditAfterConcurrentApprovalReadsCurrentState
+  - [X] pandora_server/src/com/pandora/server/tests/TaskMutationAtomicityMysqlTest.java::editAfterConcurrentDeletionReturnsNotFound
+  - [X] pandora_server/src/com/pandora/server/tests/TaskLifecycleContractTest.java::contentEditAfterDeletionReturnsNotFound
+- Assertion scope: 内容与关联编辑都在任务行锁内重读当前状态：锁前被审核通过则按进行中重判，锁前被删除返回 NOT_FOUND；锁前已关闭返回 STATE_CONFLICT；关联人并发路径另验成功与冲突分支；服务层另验删除后编辑返回 NOT_FOUND。
+
+#### Scenario: 重判条件更新失败整体回滚
+
+- Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/TaskServiceTest.java::rejudgeRaceIsStateConflict
+  - [X] pandora_server/src/com/pandora/server/tests/TaskMutationAtomicityMysqlTest.java::rejudgeFailureRollsBackContentAndAudit
+  - [X] pandora_server/src/com/pandora/server/tests/TaskMutationAtomicityMysqlTest.java::rejudgeFailureRollsBackAssigneesAndAudit
+  - [X] pandora_server/src/com/pandora/server/tests/TaskMutationAtomicityMysqlTest.java::rejudgeFailureRollsBackTagsAndAudit
+  - [X] pandora_server/src/com/pandora/server/tests/TaskMutationAtomicityMysqlTest.java::rejudgeFailurePreservesCommittedStateAction
+- Assertion scope: 条件更新返回 0 时整次内容/关联/标签编辑回滚；同事务成功审计不落库，失败审计按独立事务追加；已提交的审核状态动作不被覆盖。
+
+### Requirement: 创建者申请关闭进行中的任务
+
+#### Scenario: 申请后审核通过
+
+- Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/TaskCloseReviewTest.java::approvalClosesOnlyAfterReviewAndPreservesRelations
+  - [X] pandora_server/src/com/pandora/server/tests/TaskClosedLifecycleSqliteTest.java::closureApprovalAndRejectionPersistAcrossTransactions
+- Assertion scope: 申请后进入待关闭且不写完成时间；严格上级接受后转为已关闭并记录完成时间，任务与关联保留；SQLite 跨事务验证持久化。
+
+#### Scenario: 申请后审核驳回
+
+- Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/TaskCloseReviewTest.java::rejectionRestoresExecutionAndAllowsAnotherRequest
+  - [X] pandora_server/src/com/pandora/server/tests/TaskClosedLifecycleSqliteTest.java::closureApprovalAndRejectionPersistAcrossTransactions
+- Assertion scope: 驳回后恢复进行中、完成时间为空、内容与关联不变，可再次申请关闭；SQLite 跨事务验证。
+
+#### Scenario: 禁止越权或重复申请
+
+- Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/TaskCloseReviewTest.java::closureRequiresCreatorAndIndependentStrictSuperior
+  - [X] pandora_server/src/com/pandora/server/tests/TaskCloseReviewTest.java::pendingClosureRejectsMutationDeletionAndDuplicateRequest
+  - [X] pandora_server/src/com/pandora/server/tests/TaskCloseReviewTest.java::highestRoleDoesNotBypassReview
+- Assertion scope: 非创建者申请、创建者自审均 FORBIDDEN；重复处理/重复申请 STATE_CONFLICT；最高职位也不能自审或自动通过。
+
+### Requirement: 完成率分子仅统计已关闭任务
+
+#### Scenario: 审核驳回不增加完成任务数
+
+- Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/TaskCompletionRateTest.java::rejectionDoesNotCountAsCompleted
+- Assertion scope: 驳回后任务为已驳回，completed=0，executable=0，不把驳回算作完成。
+
+#### Scenario: 完成率排除未进入执行的任务
+
+- Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/TaskCompletionRateTest.java::onlyPendingOrRejectedMeansNotApplicable
+- Assertion scope: 只有待审核/已驳回时分母为零，applicable=false 且 ratePercent=null，不把它们算作未完成。
+
+#### Scenario: 完成率按截止月份归属
+
+- Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/TaskCompletionRateTest.java::tasksAreGroupedByEndTimeNotByCreatedTime
+- Assertion scope: 上月创建、本月截止的任务计入本月分母；创建时间不决定归属。
+
+#### Scenario: 不传月份取配置业务时区当前年月
+
+- Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/TaskCompletionRateTest.java::defaultMonthIsTheCurrentCalendarMonth
+  - [X] pandora_server/src/com/pandora/server/tests/TaskMonthBoundaryTest.java::defaultMonthUsesBusinessDate
+- Assertion scope: 不传 month 时取 +08:00 业务时区的当前年月，不用 UTC 月界或滚动 30 天窗口。
+
+#### Scenario: 公司完成率跨创建者且不按可见范围收窄
+
+- Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/TaskCompletionRateTest.java::companyRateAggregatesAcrossCreatorsForHistoricalMonth
+- Assertion scope: 不同创建者的任务都进入公司分母/分子；服务入口不接收调用者，因此不按可见范围收窄。
+
+#### Scenario: 历史月份仍是公司范围
+
+- Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/TaskCompletionRateTest.java::companyRateAggregatesAcrossCreatorsForHistoricalMonth
+- Assertion scope: 合法 YYYY-MM 历史月仍按全公司聚合，月份变化不改变范围。
+
+#### Scenario: 公司聚合与个人 AI 任务统计相互独立
+
+- Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/TaskCompletionRateTest.java::companyRateAggregatesAcrossCreatorsForHistoricalMonth
+  - [X] pandora_server/src/com/pandora/server/tests/TaskApiTest.java::completionRateRequiresAuthentication
+- Assertion scope: 公司完成率接口只做全公司聚合且仍需认证；个人 AI 页统计属于 frontend--field-ai，本规格不新增个人完成率接口。
+- Coverage note: 个人 AI 页的「本人有效关联且可查看」统计在前端规格侧验证；本条只确认后端公司接口不按调用者收窄且没有个人变体。
+
+#### Scenario: 非法月份被拒
+
+- Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/TaskApiTest.java::malformedMonthIsValidationFailure
+  - [X] pandora_server/src/com/pandora/server/tests/TaskWriteValidationHttpTest.java::completionRateInvalidMonthDoesNotCallService
+- Assertion scope: month 不是合法 YYYY-MM 时返回 400 VALIDATION_FAILED 并定位 month；控制器在调用服务前拒绝，不返回统计结果。
+
+### Requirement: 任务具有 UTC 起止时刻
+
+#### Scenario: 起止时刻保持同一瞬时
+
+- Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/TaskAllDayTest.java::leavesNormalTasksUntouched
+  - [X] pandora_server/src/com/pandora/server/tests/TaskApiTest.java::successUsesUnifiedEnvelope
+- Assertion scope: 非全天任务提交 09:00+08 后读回 01:00Z，表示同一瞬时；接口输出 UTC Z 毫秒。
+
+#### Scenario: 完成时间按 UTC 记录
+
+- Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/TaskLifecycleContractTest.java::closureApprovalRecordsFixedClockInstant
+  - [X] pandora_server/src/com/pandora/server/tests/TimeStorageMysqlTest.java::taskInstantStoresUtcMillis
+  - [X] pandora_server/src/com/pandora/server/tests/TaskEffectiveEndTimeMigrationMysqlTest.java::backfillsEffectiveEndTime
+- Assertion scope: 关闭通过时完成时间取服务端时钟的 Instant；MySQL 任务时刻按 UTC 毫秒落库；派生截止列回填同样按 UTC。
+
+#### Scenario: 业务日与时区分离
+
+- Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/TaskMonthBoundaryTest.java::octoberBoundaryUsesBusinessOffset
+  - [X] pandora_server/src/com/pandora/server/tests/TaskCompletionRateTest.java::tasksAreGroupedByEndTimeNotByCreatedTime
+  - [X] pandora_server/src/com/pandora/server/tests/TaskAllDayTest.java::spansEveryBusinessDay
+  - [X] pandora_server/src/com/pandora/server/tests/TaskAllDayTest.java::createsAllDayTaskKeepingRawInstants
+- Assertion scope: 业务日 10-24 的全天任务读回 UTC 10-23T16:00Z–10-24T15:59:59.999Z，说明业务日归属按 +08:00、时刻仍以 UTC 表示；跨日任务覆盖每个业务日；月度归属按业务时区边界。
+
+### Requirement: 任务查询先过滤后排序
+
+#### Scenario: 过滤后再排序
+
+- Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/TaskServiceTest.java::statusBoundaryDecidesTheSetBeforeSorting
+  - [X] pandora_server/src/com/pandora/server/tests/TaskRepositoryQueryContractTest.java::orderByCarriesAllFourComparisonKeys
+- Assertion scope: 先按状态边界取进行中+已关闭集合，待审核/已驳回不因排序被纳入；排序文本含四项比较键。
+
+#### Scenario: 日历范围只返回相交任务
+
+- Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/TaskServiceTest.java::listRangeUsesClosedIntersection
+  - [X] pandora_server/src/com/pandora/server/tests/TaskSearchSqliteTest.java::rangeStatusAndPaginationShareOneSet
+  - [X] pandora_server/src/com/pandora/server/tests/TaskSearchSqliteTest.java::allDayTasksMatchTheirBusinessDay
+- Assertion scope: 闭区间相交才进入集合与 total，完全在区间外的不进入；全天任务按业务日归整后判断相交。
+
+#### Scenario: 关键字过滤后分页
+
+- Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/TaskSearchSqliteTest.java::keywordMatchesActiveAssignees
+  - [X] pandora_server/src/com/pandora/server/tests/TaskSearchSqliteTest.java::rangeStatusAndPaginationShareOneSet
+  - [X] pandora_server/src/com/pandora/server/tests/TaskServiceTest.java::listKeywordMatchesNameOrDetailCaseInsensitively
+- Assertion scope: 名称/详情/有效关联人命中进入过滤后集合；分页 total 与数据页使用同一谓词。
+
+#### Scenario: 进行中先于已关闭
+
+- Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/TaskServiceTest.java::inProgressSortsBeforeClosed
+- Assertion scope: 进行中排在已关闭之前，不因已关闭任务截止更近而反转。
+
+#### Scenario: 截止时间与创建时间
+
+- Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/TaskServiceTest.java::sameStatusOrdersByEndTimeThenCreatedTime
+- Assertion scope: 同状态先按结束时间升序；结束时间相同按创建时间新者先。
+
+#### Scenario: 混合全天与普通任务按对外截止排序
+
+- Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/TaskSearchSqliteTest.java::ordersByEffectiveDeadlineAcrossPages
+  - [X] pandora_server/src/com/pandora/server/tests/TaskAllDayTest.java::listOrdersByEffectiveDeadline
+- Assertion scope: 全天任务对外截止为业务日末；同日普通任务（10:00）排在全天任务（23:59:59.999）之前，跨页顺序一致。
+
+#### Scenario: 同日全天任务的有效截止相同
+
+- Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/TaskSearchSqliteTest.java::allDayTiesFallBackToCreatedTimeAndId
+- Assertion scope: 同一业务日的全天任务有效截止相同，按创建时间新者先、再按 id 兜底；隐藏原始时分不参与排序。
+
+#### Scenario: 稳定兜底
+
+- Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/TaskSearchSqliteTest.java::allDayTiesFallBackToCreatedTimeAndId
+  - [X] pandora_server/src/com/pandora/server/tests/TaskRepositoryQueryContractTest.java::orderByCarriesAllFourComparisonKeys
+- Assertion scope: 结束与创建时间都相同时按 id 升序得到确定顺序；排序文本含 id 兜底，该兜底不产生优先级。
+
+#### Scenario: 排序不使用优先级
+
+- Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/TaskRepositoryQueryContractTest.java::orderByCarriesAllFourComparisonKeys
+  - [X] pandora_server/src/com/pandora/server/tests/TaskSchemaContractTest.java::taskTableHasNoSourceProgressOrPriorityColumn
+- Assertion scope: 排序文本不含 priority，实体与任务表也没有优先级列。
+
+### Requirement: 对外截止时刻是写入时物化的排序键
+
+#### Scenario: 派生列按业务时区物化
+
+- Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/TaskLifecycleContractTest.java::derivedDeadlineIsMaterializedForCreateAndEdit
+  - [X] pandora_server/src/com/pandora/server/tests/TaskEffectiveEndTimeMigrationMysqlTest.java::backfillsEffectiveEndTime
+- Assertion scope: 创建/编辑全天任务时派生列写为结束业务日末的 UTC 瞬时（15:59:59.999Z），原始 end_time 保持提交值；普通任务派生列等于 end_time。
+
+#### Scenario: 存量回填与运行时同口径
+
+- Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/TaskEffectiveEndTimeMigrationMysqlTest.java::backfillsEffectiveEndTime
+- Assertion scope: V36 回填值与 BusinessTime.effectiveEnd 一致；同一 end_time 的存量与新建任务得到同一排序键，且不留下 8 小时偏移。
+
+#### Scenario: 派生列不进入接口契约
+
+- Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/TaskSchemaContractTest.java::effectiveEndTimeIsNotPartOfApiRequestsOrResponses
+- Assertion scope: 创建/编辑请求与详情/摘要响应都没有 effectiveEndTime 记录分量；实体保留物化列，调用方不能覆盖排序或未过期判定。
 
 ### Requirement: 任务集合读取支持关键词过滤
 
 #### Scenario: 关键词跨名称与详情 OR
 
 - Test/check:
-  - [ ] pandora_server/src/com/pandora/server/tests/TaskServiceTest.java::集合读取：关键词对名称与详情 OR，大小写不敏感，trim 后生效
-  - [ ] pandora_server/src/com/pandora/server/tests/TaskSearchSqliteTest.java::keywordMatchesNameOrDetailLiterally
-- Assertion scope: Service 原子串和大小写；SQLite 真实执行 JPQL，断言名称与详情各命中一条。
-- Coverage note: 由旧表迁移，对应测试与断言待重新核对。
-
+  - [X] pandora_server/src/com/pandora/server/tests/TaskServiceTest.java::listKeywordMatchesNameOrDetailCaseInsensitively
+  - [X] pandora_server/src/com/pandora/server/tests/TaskSearchSqliteTest.java::keywordMatchesNameOrDetailLiterally
+  - [X] pandora_server/src/com/pandora/server/tests/TaskSearchSqliteTest.java::keywordMatchesActiveAssignees
+- Assertion scope: 同一关键词对名称/详情/有效关联人姓名或账号做 OR；大小写不敏感、trim 后生效；同一任务多字段命中只计一次。
 
 #### Scenario: 空关键词不搜索
 
 - Test/check:
-  - [ ] pandora_server/src/com/pandora/server/tests/TaskServiceTest.java::集合读取：空白关键词等价于不搜索
-- Assertion scope: 纯空白关键词返回全部可见任务，未把空串拼进过滤。
-- Coverage note: 由旧表迁移，对应测试与断言待重新核对。
-
+  - [X] pandora_server/src/com/pandora/server/tests/TaskServiceTest.java::listBlankKeywordDoesNotFilter
+- Assertion scope: 纯空白关键词等价于不搜索，其它过滤条件照常生效。
 
 #### Scenario: 百分号与下划线按字面量
 
 - Test/check:
-  - [ ] pandora_server/src/com/pandora/server/tests/TaskServiceTest.java::集合读取：% 与 _ 是字面量，不充当通配符
-  - [ ] pandora_server/src/com/pandora/server/tests/TaskSearchSqliteTest.java::keywordMatchesNameOrDetailLiterally
-- Assertion scope: 断言 `%`/`_` 只命中真实包含该字符的任务。
-- Coverage note: 由旧表迁移，对应测试与断言待重新核对。
-
+  - [X] pandora_server/src/com/pandora/server/tests/TaskServiceTest.java::listKeywordTreatsPercentAndUnderscoreLiterally
+  - [X] pandora_server/src/com/pandora/server/tests/TaskSearchSqliteTest.java::keywordMatchesNameOrDetailLiterally
+  - [X] pandora_server/src/com/pandora/server/tests/TaskKeywordMatcherTest.java::shortSymbolsEmptyAndPhoneTyposDoNotBecomeBroadMatches
+- Assertion scope: % 与 _ 只命中真实包含该字符的任务，不作为通配符；单字符符号不扩展为人员模糊匹配。
 
 #### Scenario: 不搜索创建人姓名
 
 - Test/check:
-  - [ ] pandora_server/src/com/pandora/server/tests/TaskServiceTest.java::集合读取：不搜索创建人姓名
-- Assertion scope: 以创建人姓名搜索返回 0；关联人搜索另行覆盖，创建人不单独成为字段。
-- Coverage note: 由旧表迁移，对应测试与断言待重新核对。
-
+  - [X] pandora_server/src/com/pandora/server/tests/TaskServiceTest.java::listKeywordDoesNotSearchCreatorName
+- Assertion scope: 以创建人姓名搜索返回 0；创建人身份本身不成为搜索字段。
 
 #### Scenario: 关联人命中仍须符合权限与状态
 
 - Test/check:
-  - [ ] pandora_server/src/com/pandora/server/tests/TaskSearchSqliteTest.java::关联人姓名账号模糊匹配，排除无效关系及停用人员，计数和分页一致
-  - [ ] pandora_server/src/com/pandora/server/tests/TaskServiceTest.java::集合读取：关键词搜索仍受查看范围约束
-- Assertion scope: SQLite 断言姓名/账号、大小写、分页 total/last、失效关联与停用账号、状态交集，以及受限查看分支不因姓名命中扩大范围；Service 断言关键词仍受查看范围约束。SQLite 结果不冒充 MySQL 方言验证。
-- Coverage note: 由旧表迁移，对应测试与断言待重新核对。
+  - [X] pandora_server/src/com/pandora/server/tests/TaskSearchSqliteTest.java::keywordMatchesActiveAssignees
+  - [X] pandora_server/src/com/pandora/server/tests/TaskServiceTest.java::listKeywordStillHonorsViewScope
+  - [X] pandora_server/src/com/pandora/server/tests/TaskSearchSqliteTest.java::expandedPeopleSearchUsesTheSamePermissionStatusDateAndPageSet
+- Assertion scope: 关联人姓名/账号命中仍受查看范围、状态与日期过滤；失效关联、停用账号不参与；total 与分页同源。
+
+### Requirement: 任务集合读取支持时刻交集
+
+#### Scenario: 时刻闭区间交集
+
+- Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/TaskServiceTest.java::listRangeUsesClosedIntersection
+  - [X] pandora_server/src/com/pandora/server/tests/TaskSearchSqliteTest.java::rangeStatusAndPaginationShareOneSet
+  - [X] pandora_server/src/com/pandora/server/tests/TaskRepositoryQueryContractTest.java::associatedOnlyFilterNarrowsVisibilityInSql
+- Assertion scope: 任务开始不晚于 rangeEnd 且结束不早于 rangeStart 才进入集合，边界相等算相交；JPQL 与 SQLite 执行使用同一谓词。
+
+#### Scenario: 日期参数成对且顺序合法
+
+- Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/TaskServiceTest.java::listRejectsInvalidRangeParameters
+  - [X] pandora_server/src/com/pandora/server/tests/TaskApiTest.java::malformedRangeStartIsValidationFailure
+  - [X] pandora_server/src/com/pandora/server/tests/TaskApiTest.java::queryNanosTextIsRejected
+  - [X] pandora_server/src/com/pandora/server/tests/TaskApiTest.java::queryOffsetOutOfRangeIsRejected
+  - [X] pandora_server/src/com/pandora/server/tests/TaskWriteValidationHttpTest.java::rangeWithoutOffsetIsValidationFailure
+- Assertion scope: 只给一端、格式非法、缺 offset、超毫秒精度或 start>end 都返回 400 并定位 rangeStart/rangeEnd，不读取集合。
+
+#### Scenario: 全天任务按业务日相交
+
+- Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/TaskSearchSqliteTest.java::allDayTasksMatchTheirBusinessDay
+- Assertion scope: 同日 18:00–09:00 的全天任务在中午单点查询仍命中且 total=1；按归整后的业务日覆盖整天，不因原始时分倒挂漏查。
+
+### Requirement: 任务筛选、total 与分页使用同一集合
+
+#### Scenario: 状态、关键词与日期同时 AND
+
+- Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/TaskServiceTest.java::listCombinesStatusKeywordAndRangeWithAnd
+  - [X] pandora_server/src/com/pandora/server/tests/TaskSearchSqliteTest.java::expandedPeopleSearchUsesTheSamePermissionStatusDateAndPageSet
+- Assertion scope: 状态、关键词与日期同时满足才进入集合；SQLite 侧验证关键词/状态/日期/分页使用同一谓词。
+
+#### Scenario: total 与分页同一集合
+
+- Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/TaskSearchSqliteTest.java::rangeStatusAndPaginationShareOneSet
+  - [X] pandora_server/src/com/pandora/server/tests/TaskSearchSqliteTest.java::keywordMatchesActiveAssignees
+  - [X] pandora_server/src/com/pandora/server/tests/TaskSearchSqliteTest.java::associatedOnlyFiltersCreatorStatusAndDisabledRelations
+- Assertion scope: 带日期、关键词或 associatedOnly 条件翻页时，count 与取页使用同一过滤集合；total 是该集合总数，跨页不重不漏。
+
+### Requirement: 公司成员均可创建任务
+
+#### Scenario: 普通员工创建任务
+
+- Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/TaskServiceTest.java::employeeCreationEntersPendingReview
+  - [X] pandora_server/src/com/pandora/server/tests/TaskLifecycleContractTest.java::employeeCreationIsVisibleToAssigneeWithTrueStatus
+- Assertion scope: 员工创建被接受并保存为待审核；关联上级读取到真实待审核状态，不伪装成进行中。
+
+#### Scenario: 最高层创建任务
+
+- Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/TaskServiceTest.java::topLevelCreatesInProgress
+- Assertion scope: 管理员与创始人没有更高职位，创建直接进入进行中。
+
+### Requirement: 上级可向下级无条件派发任务
+
+#### Scenario: 上级派发
+
+- Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/TaskServiceTest.java::creationWithAssigneesWritesRelations
+  - [X] pandora_server/src/com/pandora/server/tests/TaskServiceTest.java::employeeCreationEntersPendingReview
+  - [X] pandora_server/src/com/pandora/server/tests/TaskLifecycleContractTest.java::superiorDispatchBecomesCompanyTaskForSubordinate
+- Assertion scope: 上级创建时保存下级关联，创建即完成、不需要下级确认；是否待审核按创建者当前职位判定。
+
+#### Scenario: 派发产生的任务对下级是公司任务
+
+- Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/TaskLifecycleContractTest.java::superiorDispatchBecomesCompanyTaskForSubordinate
+- Assertion scope: 上级派发给下级的任务，下级读取时为 COMPANY，且关联人列表包含该下级。
+
+#### Scenario: 本人创建的任务对本人是个人任务
+
+- Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/TaskServiceTest.java::sourceIsRelativeToTheViewer
+  - [X] pandora_server/src/com/pandora/server/tests/TaskServiceTest.java::employeeCreationEntersPendingReview
+- Assertion scope: 创建者读取自己创建的任务为 PERSONAL；需要审核时仍进入待审核。
+
+### Requirement: 审核范围按创建者当前职位判定
+
+#### Scenario: 部门老总与团队长创建任务需要审核
+
+- Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/TaskServiceTest.java::departmentHeadCreationEntersPendingReview
+  - [X] pandora_server/src/com/pandora/server/tests/TaskServiceTest.java::teamLeadAndEmployeeCreationEntersPendingReview
+- Assertion scope: 部门老总、团队长与员工创建都进入待审核，不因职位较高而免审。
+
+#### Scenario: 顶级职位创建任务免审
+
+- Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/TaskServiceTest.java::topLevelCreatesInProgress
+- Assertion scope: 管理员与创始人没有更高职位，创建直接进入进行中。
+
+#### Scenario: 无实际上级账号不影响判定
+
+- Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/TaskServiceTest.java::employeeWithoutActualSuperiorStillEntersPendingReview
+  - [X] pandora_server/src/com/pandora/server/tests/TaskServiceTest.java::departmentHeadWithoutActualSuperiorStillEntersPendingReview
+  - [X] pandora_server/src/com/pandora/server/tests/TaskServiceTest.java::topLevelWithoutActualSuperiorStaysInProgress
+- Assertion scope: 没有更高职位实际账号时，员工/部门老总仍进入待审核，管理员仍进行中；判定不查询账号集合。
+
+#### Scenario: 审核范围不可配置
+
+- Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/TaskSchemaContractTest.java::reviewPolicyHasNoConfigurableStartLevel
+  - [X] pandora_server/src/com/pandora/server/tests/TaskServiceTest.java::currentRoleAppliesOnlyToLaterSubmissions
+- Assertion scope: TaskReviewPolicy 无配置字段/setter，application.yml 无 review start/level 键；职位变化只影响之后的提交判定。
+
+### Requirement: 上级审核是有状态约束的独立动作
+
+#### Scenario: 上级通过
+
+- Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/TaskReviewTest.java::acceptMovesPendingToInProgress
+  - [X] pandora_server/src/com/pandora/server/tests/TaskLifecycleContractTest.java::reviewAcceptPreservesContentAndRelations
+- Assertion scope: 接受后原子转为进行中，不写完成时间；内容与任务-user 关联保持不变。
+
+#### Scenario: 上级驳回
+
+- Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/TaskReviewTest.java::rejectMovesPendingToRejectedWithoutCompletionTime
+  - [X] pandora_server/src/com/pandora/server/tests/TaskLifecycleContractTest.java::reviewRejectPreservesContentAndRelations
+- Assertion scope: 驳回后原子转为已驳回，原文与关联保留，完成时间为空，不把驳回记为完成。
+
+#### Scenario: 并发通过与驳回
+
+- Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/NotificationMysqlTest.java::opposingConcurrentDecisionsHaveOneWinnerAndOneResult
+  - [X] pandora_server/src/com/pandora/server/tests/TaskReviewTest.java::reviewedTaskCannotBeReviewedAgain
+  - [X] pandora_server/src/com/pandora/server/tests/TaskContractMysqlTest.java::concurrentClosureDecisionsHaveOneWinner
+- Assertion scope: 真实 MySQL 并发审核/关闭只有一个成功转换，另一个返回 STATE_CONFLICT；已离开待审核后不能被再次改写。
+- Coverage note: 并发审核用例经请求通知入口携带轮次；任务锁内状态复核与普通入口共用同一状态机。
+
+#### Scenario: 一般编辑不能代替审核
+
+- Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/TaskReviewTest.java::editingCannotBypassReview
+  - [X] pandora_server/src/com/pandora/server/tests/TaskReviewTest.java::pendingTaskCannotBeTerminated
+- Assertion scope: 待审核任务的一般编辑仍保持待审核，不能直接指定进行中；创建者也不能用终止代替审核完成。
+
+#### Scenario: 没有实际上级账号不改变审核状态
+
+- Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/TaskServiceTest.java::employeeWithoutActualSuperiorStillEntersPendingReview
+  - [X] pandora_server/src/com/pandora/server/tests/TaskServiceTest.java::departmentHeadWithoutActualSuperiorStillEntersPendingReview
+  - [X] pandora_server/src/com/pandora/server/tests/TaskReviewTest.java::reopenedReviewDoesNotQueryActualReviewerAccounts
+  - [X] pandora_server/src/com/pandora/server/tests/TaskReviewTest.java::resubmitDoesNotQueryActualReviewerAccounts
+- Assertion scope: 按职位需要审核时，即使没有更高职位实际账号也进入/保持待审核；编辑与重提不查询账号集合，不生成缺审核人提示。
+
+#### Scenario: 已关闭任务不能被审核
+
+- Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/TaskClosedLifecycleTest.java::closedTaskRejectsAllLifecycleMutations
+  - [X] pandora_server/src/com/pandora/server/tests/TaskClosedLifecycleTest.java::closedTaskKeepsForbiddenForUnauthorizedCallers
+  - [X] pandora_server/src/com/pandora/server/tests/TaskClosedLifecycleTest.java::missingTaskIsNotFoundForClosedActions
+- Assertion scope: 已关闭任务的审核请求返回 STATE_CONFLICT；无权为 FORBIDDEN、不存在为 NOT_FOUND；任务内容与关联不变。
+
+### Requirement: 任务业务异常按统一错误族映射
+
+#### Scenario: 任务失败按操作条件映射
+
+- Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/TaskApiTest.java::validationFamily
+  - [X] pandora_server/src/com/pandora/server/tests/TaskApiTest.java::notFoundFamily
+  - [X] pandora_server/src/com/pandora/server/tests/TaskApiTest.java::forbiddenFamily
+  - [X] pandora_server/src/com/pandora/server/tests/TaskApiTest.java::stateConflictFamily
+  - [X] pandora_server/src/com/pandora/server/tests/TaskApiTest.java::unexpectedIsInternalErrorWithoutLeaks
+  - [X] pandora_server/src/com/pandora/server/tests/TaskServiceTest.java::forbiddenIsDistinctFromMissingAndLeaksNothing
+- Assertion scope: HTTP 层分别断言 400/404/403/409/500 与对应 code、字段定位；`unexpectedIsInternalErrorWithoutLeaks` 断言无堆栈/异常类名，`forbiddenFamily`/`notFoundFamily` 断言两者可区分；服务层断言无权限与不存在可区分且不泄露任务内容。表格触发条件未由单一测试逐行覆盖。
+- Coverage note: 错误族与 HTTP 映射已覆盖；表格逐行触发条件分散在任务、标签、关闭等场景，不能把本条单测外推为整表完整证明。
+
+#### Scenario: 越界取值被拒
+
+- Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/TaskApiTest.java::unknownEnumValueIsValidationFailure
+  - [X] pandora_server/src/com/pandora/server/tests/TaskApiTest.java::wrongQueryParameterTypeIsValidationFailure
+  - [X] pandora_server/src/com/pandora/server/tests/TaskServiceTest.java::sourceIsRelativeToTheViewer
+  - [X] pandora_server/src/com/pandora/server/tests/TaskSchemaContractTest.java::taskStatusAndSourceValueSetsAreClosed
+  - [X] pandora_server/src/com/pandora/server/tests/TaskSchemaContractTest.java::taskTableHasNoSourceProgressOrPriorityColumn
+- Assertion scope: 状态枚举恰为五态、来源枚举恰为两值，任务表 CHECK 覆盖五态且无优先级列；查询参数写非法状态返回 400 并定位 status。
+- Coverage note: 写请求不暴露原始 status/source 字段；越界写入由枚举类型与数据库 CHECK 拦截，本条不把查询参数校验冒充写接口字段定位。
+
+#### Scenario: 无权限与不存在相区分
+
+- Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/TaskServiceTest.java::forbiddenIsDistinctFromMissingAndLeaksNothing
+  - [X] pandora_server/src/com/pandora/server/tests/TaskReviewTest.java::onlyCreatorCanTerminate
+  - [X] pandora_server/src/com/pandora/server/tests/TaskApiTest.java::notFoundFamily
+  - [X] pandora_server/src/com/pandora/server/tests/TaskApiTest.java::forbiddenFamily
+- Assertion scope: `onlyCreatorCanTerminate` 断言管理员不能终止员工创建的进行中任务，返回 `FORBIDDEN` 且任务仍为进行中；`forbiddenIsDistinctFromMissingAndLeaksNothing` 断言不存在与无权 code 不同且不泄露任务内容；`TaskApiTest` 的 notFound/forbidden 用例只覆盖详情读取的 HTTP 错误映射，不替代终止操作的权限断言。
+- Coverage note: 终止权限由 `onlyCreatorCanTerminate` 覆盖，HTTP 错误族由详情读取用例覆盖；没有单一用例同时断言终止 HTTP 403 与文案不泄露，若需端到端逐项证明应新增用例。
+
+#### Scenario: 已关闭任务的动作按权限与状态分别失败
+
+- Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/TaskClosedLifecycleTest.java::closedTaskRejectsAllLifecycleMutations
+  - [X] pandora_server/src/com/pandora/server/tests/TaskClosedLifecycleTest.java::closedTaskKeepsForbiddenForUnauthorizedCallers
+  - [X] pandora_server/src/com/pandora/server/tests/TaskClosedLifecycleTest.java::missingTaskIsNotFoundForClosedActions
+  - [X] pandora_server/src/com/pandora/server/tests/AnnotationMysqlTest.java::historicalAndClosedTargetsAllowCommentsButNotTags
+  - [X] pandora_server/src/com/pandora/server/tests/TaskMutationAtomicityMysqlTest.java::closedTaskTagWriteDistinguishesForbiddenNotFoundAndConflict
+  - [X] pandora_server/src/com/pandora/server/tests/TaskMutationAtomicityMysqlTest.java::closedTaskTagWriteKeepsRelations
+- Assertion scope: 已关闭任务的一般编辑、重提、审核、终止与关联人变更区分 403/404/409；标签写入同样区分 403/404/409，失败后任务、标签关系与可编辑标记不变。
+
+#### Scenario: 待关闭任务的动作按状态失败
+
+- Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/TaskCloseReviewTest.java::pendingClosureRejectsMutationDeletionAndDuplicateRequest
+  - [X] pandora_server/src/com/pandora/server/tests/TaskCloseReviewTest.java::approvalClosesOnlyAfterReviewAndPreservesRelations
+  - [X] pandora_server/src/com/pandora/server/tests/TaskCloseReviewTest.java::rejectionRestoresExecutionAndAllowsAnotherRequest
+  - [X] pandora_server/src/com/pandora/server/tests/TaskCloseReviewTest.java::closureRequiresCreatorAndIndependentStrictSuperior
+  - [X] pandora_server/src/com/pandora/server/tests/TaskEditReviewMysqlTest.java::toBeClosedTagWriteRejected
+- Assertion scope: `pendingClosureRejects...` 断言待关闭任务拒绝一般编辑、重提、终止、关联人替换、逻辑删除与重复申请；`approval...` 断言接受关闭申请后转为已关闭并记录完成时间；`rejection...` 断言驳回后恢复进行中且可再次申请；`closureRequiresCreator...` 断言关闭申请仅创建者可发起、创建者本人不能审核自己的申请，但未构造其他同级审核者；`toBeClosedTagWriteRejected` 断言待关闭任务标签增删均返回 409、标签集合为空、状态仍待关闭，但未比较内容/关联人/完成时间，也未验证非空已有标签保留。
+- Coverage note: 待关闭编辑/关联/删除、标签增删拒绝与关闭审核接受/驳回已覆盖；标签请求前后的内容/关联人/完成时间保持及非空已有标签保留仍为缺口；严格职位边界未由 `closureRequiresCreator...` 单独证明。
+
+#### Scenario: 并发审核只有一个成功
+
+- Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/TaskReviewTest.java::losingConcurrentReviewGetsStateConflict
+  - [X] pandora_server/src/com/pandora/server/tests/NotificationMysqlTest.java::opposingConcurrentDecisionsHaveOneWinnerAndOneResult
+  - [X] pandora_server/src/com/pandora/server/tests/TaskReviewTest.java::reviewedTaskCannotBeReviewedAgain
+- Assertion scope: 两个真实并发审核请求只有一个成功，另一个 STATE_CONFLICT；只产生一个结果事件，获胜决定不被覆盖；条件更新 0 行分支单独验证。
+
+#### Scenario: 持久化失败不留半写
+
+- Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/TaskInitialTagSqliteTest.java::relationWriteFailureRollsBackTaskAndTagTarget
+  - [X] pandora_server/src/com/pandora/server/tests/TaskClosedLifecycleSqliteTest.java::failedMutationsRollBackWithoutChangingTaskOrRelations
+  - [X] pandora_server/src/com/pandora/server/tests/TaskWriteValidationHttpTest.java::creationPersistenceFailureReturnsInternalError
+  - [X] pandora_server/src/com/pandora/server/tests/AuditFailureMysqlTest.java::oneRequestHasSingleTerminalAudit
+  - [X] pandora_server/src/com/pandora/server/tests/TaskApiTest.java::unexpectedIsInternalErrorWithoutLeaks
+- Assertion scope: 创建写入/关联/标签失败时整体回滚，不留下半写任务；失败审计独立追加；接口返回 500 INTERNAL_ERROR，不泄露异常类名或库信息。
+
+### Requirement: 任务进度以状态表达
+
+#### Scenario: 进度按状态呈现
+
+- Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/TaskLifecycleContractTest.java::taskRecordKeepsNameCreatorTimesAllDayAndStatus
+  - [X] pandora_server/src/com/pandora/server/tests/TaskSchemaContractTest.java::effectiveEndTimeIsNotPartOfApiRequestsOrResponses
+  - [X] pandora_server/src/com/pandora/server/tests/TaskReviewTest.java::acceptMovesPendingToInProgress
+- Assertion scope: 详情/摘要只返回真实 status，不含 progress/progressPercent；接受待审核任务后返回进行中，不把它伪装成完成。
+- Coverage note: 后端不生成进度百分比；进度区域的文字呈现属于前端展示层，本条只核对后端状态与响应形状；具体状态转换由“任务状态”场景覆盖。
+
+### Requirement: 任务集合读取支持仅本人关联的过滤
+
+#### Scenario: 返回我有效关联的任务，包括本人创建
+
+- Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/TaskServiceTest.java::associatedOnlyKeepsMyApprovedAssociations
+  - [X] pandora_server/src/com/pandora/server/tests/TaskSearchSqliteTest.java::associatedOnlyFiltersCreatorStatusAndDisabledRelations
+- Assertion scope: 服务层与 SQLite 实际查询都保留「我创建且关联我」和「我有效关联」的任务；仅创建未关联、失效关联与未通过状态不进入。
+
+#### Scenario: 关联关系失效后不再出现
+
+- Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/TaskSearchSqliteTest.java::associatedOnlyFiltersCreatorStatusAndDisabledRelations
+- Assertion scope: task_user.disabled=1 后该任务不再进入 associatedOnly 集合，total 同步减少；count 与取页同一谓词。
+
+#### Scenario: 与状态过滤同时生效
+
+- Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/TaskServiceTest.java::associatedOnlyKeepsMyApprovedAssociations
+  - [X] pandora_server/src/com/pandora/server/tests/TaskSearchSqliteTest.java::associatedOnlyFiltersCreatorStatusAndDisabledRelations
+- Assertion scope: associatedOnly 与 status 同时 AND：进行中/已关闭保留，待审核/已驳回即使有有效关联也被排除。
+
+#### Scenario: 不传参数时行为不变
+
+- Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/TaskServiceTest.java::associatedOnlyKeepsMyApprovedAssociations
+  - [X] pandora_server/src/com/pandora/server/tests/TaskServiceTest.java::listIncludesTasksAssociatedWithSelfOrSubordinates
+- Assertion scope: 不提供 associatedOnly 时仍按「创建者 ∪ 有效关联人」与权限范围返回，不新增收窄。
+
+### Requirement: 关联人扩展关键词匹配
+
+#### Scenario: 扩展匹配不改变授权分页
+
+- Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/TaskSearchSqliteTest.java::expandedPeopleSearchUsesTheSamePermissionStatusDateAndPageSet
+  - [X] pandora_server/src/com/pandora/server/tests/TaskSearchSqliteTest.java::keywordMatchesActiveAssignees
+  - [X] pandora_server/src/com/pandora/server/tests/TaskKeywordMatcherTest.java::matchesLiteralPinyinInitialsAndPhone
+  - [X] pandora_server/src/com/pandora/server/tests/TaskKeywordMatcherTest.java::acceptsOneCodePointInsertionDeletionOrReplacementInNameAndAccount
+  - [X] pandora_server/src/com/pandora/server/tests/TaskKeywordMatcherTest.java::shortSymbolsEmptyAndPhoneTyposDoNotBecomeBroadMatches
+  - [X] pandora_server/src/com/pandora/server/tests/TaskKeywordMatcherTest.java::matchesPolyphonicReadingsAndInitialsWithoutCombinatorialExpansion
+- Assertion scope: 拼音/首字母、错字与电话命中只作为候选，仍与查看范围、状态、日期共同过滤后计数分页；失效关联/停用账号不参与；单字符与 %/_ 保持字面匹配。
+
+### Requirement: 全天任务以业务日覆盖
+
+#### Scenario: 创建全天任务
+
+- Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/TaskAllDayTest.java::createsAllDayTaskKeepingRawInstants
+- Assertion scope: all_day=true 与原始时刻照常落库；响应 allDay=true，开始为业务日 00:00、结束为业务日 23:59:59.999（UTC 16:00/15:59:59.999Z）。
+
+#### Scenario: 跨日全天任务覆盖每一天
+
+- Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/TaskAllDayTest.java::spansEveryBusinessDay
+- Assertion scope: 开始日 10-24、结束日 10-26 的全天任务读回覆盖三天，开始为 10-23T16:00Z、结束为 10-26T15:59:59.999Z。
+
+#### Scenario: 编辑不传 allDay 保持原值
+
+- Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/TaskAllDayTest.java::editKeepsAllDayUnlessExplicitlyCleared
+- Assertion scope: 编辑请求 allDay=null 时保持 all_day=true，读取仍覆盖整日；显式 false 才取消。
+
+#### Scenario: 只改文本不覆盖库内原始时分
+
+- Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/TaskAllDayTest.java::editingTextOnlyKeepsRawInstants
+- Assertion scope: 只改名称并把详情返回的整日边界回传时，库内仍保留 06:30Z–07:30Z 原始时分。
+
+#### Scenario: 只改日期时沿用隐藏时分
+
+- Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/TaskAllDayTest.java::editingDateKeepsStoredMinutes
+- Assertion scope: 日期改到 10-26 后，库内写为业务 10-26 的 14:30–15:30，时分不变。
+
+#### Scenario: 全天任务编辑保留秒和毫秒
+
+- Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/TaskAllDayTest.java::allDayDateEditPreservesMillisecondsAndRejectsMicros
+- Assertion scope: 全天任务改日期保留 14:30:25.123/15:30:45.987 的秒与毫秒；读取仍按业务日边界归整。
+
+#### Scenario: 全天任务拒绝超过毫秒精度
+
+- Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/TaskAllDayTest.java::allDayDateEditPreservesMillisecondsAndRejectsMicros
+  - [X] pandora_server/src/com/pandora/server/tests/TaskLifecycleContractTest.java::allDayMicroPrecisionRejectedOnCreateAndResubmit
+- Assertion scope: 创建、编辑与重提全天任务时 startTime 含非零微秒都返回 VALIDATION_FAILED 并定位 startTime；创建不留下任务，重提失败后任务仍为已驳回。
+
+#### Scenario: 全天任务同日不同时分合法
+
+- Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/TaskAllDayTest.java::validatesAllDayRangesByBusinessDay
+- Assertion scope: 同日 18:00–09:00 的全天任务创建成功，读取按整日归整；不按原始时分判逆序。
+
+#### Scenario: 结束日早于开始日被拒绝
+
+- Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/TaskAllDayTest.java::validatesAllDayRangesByBusinessDay
+- Assertion scope: 开始日 10-25、结束日 10-24 返回 VALIDATION_FAILED 并定位 endTime，不写入任务。
+
+#### Scenario: 非全天任务原样返回
+
+- Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/TaskAllDayTest.java::leavesNormalTasksUntouched
+- Assertion scope: 非全天任务 09:00–10:00 读回 01:00Z–02:00Z，与提交瞬时一致，不归整到整日。
 
 ### Requirement: 任务集合按目标人员有效关联过滤
 
@@ -220,9 +948,85 @@
 - Assertion scope: 服务层返回对象包含姓名/电话/邮箱、month、completed/executable/applicable，并断言指定敏感字段不存在；未做完整字段白名单或 HTTP 序列化断言。
 - Coverage note: 完整字段白名单与 HTTP 响应映射仍为缺口。
 
-### Requirement: 任务详情提供审核资格投影
+### Requirement: 删除受任务状态约束
 
-本段 `[X]` 只表示 locator 存在且断言已核对，不代表测试已运行或通过；结果留在测试日志/CI。
+#### Scenario: 待审核任务不能被删除
+
+- Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/TaskDeletionTest.java::pendingReviewTaskCannotBeDeleted
+- Assertion scope: 待审核任务逻辑删除返回 STATE_CONFLICT；任务仍可读取、状态仍待审核、内容与关联不变。
+
+#### Scenario: 已驳回任务不能被删除
+
+- Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/TaskDeletionTest.java::rejectedTaskCannotBeDeleted
+- Assertion scope: 已驳回任务删除返回 STATE_CONFLICT；任务仍为已驳回，不被退化为可重提之外的状态。
+
+#### Scenario: 进行中任务仍可删除
+
+- Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/TaskDeletionTest.java::authorizedDeletionRemovesTaskFromDetailAndCollectionWithoutCompletingIt
+- Assertion scope: 进行中任务逻辑删除成功，从详情与集合消失，状态与完成时间保持原值。
+
+#### Scenario: 已关闭任务仍可删除
+
+- Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/TaskDeletionTest.java::closedTaskCanStillBeLogicallyDeleted
+  - [X] pandora_server/src/com/pandora/server/tests/TaskClosedLifecycleSqliteTest.java::closedTaskCanStillBeLogicallyDeleted
+- Assertion scope: 已关闭任务仍可逻辑删除，终态与完成时间不被改写；SQLite 验证关系行停用而非物理删除。
+
+#### Scenario: 无权者先被权限拒绝
+
+- Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/TaskDeletionTest.java::employeeCannotDeleteAnotherCreatorsTask
+  - [X] pandora_server/src/com/pandora/server/tests/TaskDeletionTest.java::missingTaskIsNotReportedAsSuccessfulDeletion
+- Assertion scope: 无增改权限先返回 FORBIDDEN，不因目标状态不同暴露状态；不存在任务返回 NOT_FOUND，不伪装删除成功。
+
+### Requirement: 创建任务可原子写入初始标签
+
+#### Scenario: 选中已有标签随创建保存并保序
+
+- Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/TaskInitialTagTest.java::createWithInitialTagsKeepsOrderAndExposesTags
+  - [X] pandora_server/src/com/pandora/server/tests/TaskLifecycleContractTest.java::initialTagOrderDeterminesFirstTagColor
+  - [X] pandora_server/src/com/pandora/server/tests/TaskInitialTagMysqlTest.java::createWithInitialTagsIsAtomicAndOrdered
+- Assertion scope: 创建响应与读取按 B、A 返回标签；首个标签颜色由 B 决定；任务与两条 tag_target 同时存在，选择顺序持久化。
+
+#### Scenario: 重复标识去重且保持首次出现顺序
+
+- Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/TaskInitialTagTest.java::createWithInitialTagsKeepsOrderAndExposesTags
+- Assertion scope: 输入 [B,A,B] 只建立 B、A 两条关系，顺序为 B、A；重复标识不报错、不重排。
+
+#### Scenario: 未选标签不建立关系
+
+- Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/TaskInitialTagTest.java::omittedOrEmptyInitialTagsWriteNoRelations
+  - [X] pandora_server/src/com/pandora/server/tests/TaskInitialTagMysqlTest.java::omittedInitialTagsCreatesTaskWithoutRelations
+- Assertion scope: 省略或空数组时任务按既有规则创建成功，不建立 tag_target，也不读取/创建标签定义。
+
+#### Scenario: 未知或停用标签整体失败
+
+- Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/TaskInitialTagTest.java::unknownOrDisabledInitialTagFailsBeforeTaskWrite
+  - [X] pandora_server/src/com/pandora/server/tests/TaskInitialTagTest.java::nonPositiveInitialTagFailsBeforeTaskWrite
+  - [X] pandora_server/src/com/pandora/server/tests/TaskInitialTagMysqlTest.java::invalidOrDisabledInitialTagRollsBackTask
+- Assertion scope: 不存在、停用或非正整数的 initialTagIds 返回 VALIDATION_FAILED 并定位 initialTagIds；任务与标记关系都不写入。
+
+#### Scenario: 创建权限不因初始标签放宽
+
+- Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/TaskInitialTagTest.java::initialTagsCannotBypassTaskCreatePermission
+- Assertion scope: 无任务创建权限时即使携带有效 initialTagIds 仍返回 FORBIDDEN；不创建任务/关系，标签目录可读不替代创建授权。
+
+#### Scenario: 标签写入失败不留半写任务
+
+- Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/TaskInitialTagTest.java::relationWriteFailureIsNotReportedAsSuccess
+  - [X] pandora_server/src/com/pandora/server/tests/TaskInitialTagSqliteTest.java::relationWriteFailureRollsBackTaskAndTagTarget
+- Assertion scope: 标记关系持久化失败时整次创建回滚：任务行与 tag_target 都不留下，客户端得到真实失败而不是成功。
+
+### Requirement: 任务详情提供审核资格投影
 
 #### Scenario: 待审核任务对合格上级可审核
 
@@ -275,255 +1079,82 @@
   - [X] pandora_server/src/com/pandora/server/tests/TaskServiceTest.java::reviewEligibilityDoesNotBypassReviewAuthorization
 - Assertion scope: 在 `reviewEligible=false` 的关联查看者上直接调用审核仍返回 `FORBIDDEN`，投影未改变写授权。
 
-- `associatedOnly=true` 只要求本人有效关联，不再排除本人创建；状态、权限范围、关键词与日期交集保持原筛选。
-- `TaskServiceTest::associatedOnlyKeepsMyApprovedAssociations` 与 `TaskSearchSqliteTest::associatedOnlyFiltersCreatorStatusAndDisabledRelations` 验证本人创建且关联的任务被包含，取页与总数一致；仅创建未关联、失效关联与未通过状态仍被排除。
-- `calendar_api_test.dart` 新增本人创建且关联任务的客户端保留断言，继续检查请求中的状态与关联过滤参数。
+### Requirement: 任务审核流转原子产生通知事件
 
-## 2026-10-24 删除受任务状态约束
-
-- `TaskDeletionTest::pendingReviewTaskCannotBeDeleted`、`TaskDeletionTest::rejectedTaskCannotBeDeleted` 覆盖待审核与已驳回：均返回 `STATE_CONFLICT`，记录仍可读取、`disabled` 未被写入、状态不变。
-- 进行中（`authorizedDeletionRemovesTaskFromDetailAndCollectionWithoutCompletingIt`）与已关闭（`closedTaskCanStillBeLogicallyDeleted`）可删沿用既有用例；无权（`employeeCannotDeleteAnotherCreatorsTask`）仍是 `FORBIDDEN`，不受状态门槛影响。
-- 运行：`./mvnw.cmd -q test -Dtest=TaskDeletionTest` → 6 通过、0 失败。未运行全量后端。
-
-## 2026-10-29 关闭审批补充验证
-
-- 关闭申请进入 TO_BE_CLOSED，不记录完成时间；上级通过进入 CLOSED，驳回恢复 IN_PROGRESS。
-- 待关闭不可编辑、替换关联人、修改标签、逻辑删除或重复申请；内容、关联和完成率口径保持一致。
-- 首页审核提醒与总表筛选包含待关闭，前端 API 能解析新状态；统计网格支持五状态。
-- 证据与运行限制见 `openspec/changes/add-task-close-review/verification.md`；MySQL 迁移与并发用例须在可用测试库执行，不以本地 SQLite 代替。
-
-## 2026-11-03 编辑重审与任务业务异常补充映射
-
-### Requirement: 任务状态
-
-#### Scenario: 状态转换矩阵
+#### Scenario: 六种业务事件映射
 
 - Test/check:
-  - [X] pandora_server/src/com/pandora/server/tests/TaskServiceTest.java::employeeCreationEntersPendingReview
-  - [X] pandora_server/src/com/pandora/server/tests/TaskServiceTest.java::departmentHeadCreationEntersPendingReview
-  - [X] pandora_server/src/com/pandora/server/tests/TaskServiceTest.java::teamLeadAndEmployeeCreationEntersPendingReview
-  - [X] pandora_server/src/com/pandora/server/tests/TaskServiceTest.java::topLevelCreatesInProgress
-  - [X] pandora_server/src/com/pandora/server/tests/TaskReviewTest.java::acceptMovesPendingToInProgress
-  - [X] pandora_server/src/com/pandora/server/tests/TaskReviewTest.java::rejectMovesPendingToRejectedWithoutCompletionTime
-  - [X] pandora_server/src/com/pandora/server/tests/TaskReviewTest.java::resubmitKeepsIdentityAndReevaluates
-  - [X] pandora_server/src/com/pandora/server/tests/TaskReviewTest.java::resubmitEntersInProgressWhenCurrentRoleNoLongerNeedsReview
-  - [X] pandora_server/src/com/pandora/server/tests/TaskServiceTest.java::assigneeChangeReopensReview
-  - [X] pandora_server/src/com/pandora/server/tests/TaskServiceTest.java::topLevelTaskStaysInProgressWhenAssigneesChange
-  - [X] pandora_server/src/com/pandora/server/tests/TaskCloseReviewTest.java::approvalClosesOnlyAfterReviewAndPreservesRelations
-  - [X] pandora_server/src/com/pandora/server/tests/TaskCloseReviewTest.java::rejectionRestoresExecutionAndAllowsAnotherRequest
-  - [X] pandora_server/src/com/pandora/server/tests/TaskCloseReviewTest.java::pendingClosureRejectsMutationDeletionAndDuplicateRequest
-  - [X] pandora_server/src/com/pandora/server/tests/TaskEditReviewMysqlTest.java::toBeClosedTagWriteRejected
-  - [X] pandora_server/src/com/pandora/server/tests/TaskClosedLifecycleTest.java::closedTaskRejectsAllLifecycleMutations
-  - [X] pandora_server/src/com/pandora/server/tests/AnnotationMysqlTest.java::historicalAndClosedTargetsAllowCommentsButNotTags
-  - [X] pandora_server/src/com/pandora/server/tests/TaskServiceTest.java::employeeWithoutActualSuperiorStillEntersPendingReview
-  - [X] pandora_server/src/com/pandora/server/tests/TaskServiceTest.java::departmentHeadWithoutActualSuperiorStillEntersPendingReview
-- Assertion scope: 分别断言创建（员工/部门老总/团队长/顶级职位）进入待审核或进行中、待审核接受与驳回、驳回后重提进入待审核或进行中、进行中实际编辑在需要/不需要审核时的两种去向、关闭申请审核通过/驳回、待关闭拒绝编辑类动作与标签增删拒绝、已关闭拒绝后续动作（含已关闭标签写入 409）、无实际上级账号仍按职位判定。
-- Coverage note: 未新增单一矩阵驱动测试；矩阵是合取合同。待关闭标签增删由 `toBeClosedTagWriteRejected` 覆盖；标签免审由 `tagEditOnNoReviewCreatorStaysInProgress` 覆盖；已关闭标签移除/关系保持、内容免审分支仍为部分覆盖或 `[ ]`；不声称所有转换行均已完整断言。
+  - [X] pandora_server/src/com/pandora/server/tests/NotificationMysqlTest.java::rejectResubmitAndCloseCyclesKeepDistinctSharedRequests
+  - [X] pandora_server/src/com/pandora/server/tests/NotificationMysqlTest.java::contentEditRequestsReviewWithoutPrematureApproval
+  - [X] pandora_server/src/com/pandora/server/tests/NotificationMysqlTest.java::mergedAssigneeAndTagEditsPublishNewRequestsOnlyForRealReopen
+  - [X] pandora_server/src/com/pandora/server/tests/NotificationMysqlTest.java::exemptCreationApprovesAfterInitialAssigneesAreSaved
+  - [X] pandora_server/src/com/pandora/server/tests/NotificationMysqlTest.java::exemptContentAssigneeAndTagEditsEachApproveOnce
+  - [X] pandora_server/src/com/pandora/server/tests/NotificationMysqlTest.java::exemptResubmissionApprovesWithoutReopeningOldRequest
+- Assertion scope: 六类人工审核/关闭事件引用各自轮次；内容、关联和标签实际重审发起请求，人工重提不产生内容更新；免审创建、实际编辑及重提产生通过结果而无新请求或内容更新，新增关联通知独立保留。
+- Coverage note: 首行同时核对人工重提后的内容更新事件数量；其他行共享实际编辑、免审和关联通知的覆盖。
 
-#### Scenario: 状态取值
+#### Scenario: 失败和无变化不产生通知
 
 - Test/check:
-  - [X] pandora_server/src/com/pandora/server/tests/TaskServiceTest.java::employeeCreationEntersPendingReview
-  - [X] pandora_server/src/com/pandora/server/tests/TaskServiceTest.java::topLevelCreatesInProgress
-  - [X] pandora_server/src/com/pandora/server/tests/TaskReviewTest.java::rejectMovesPendingToRejectedWithoutCompletionTime
-  - [X] pandora_server/src/com/pandora/server/tests/TaskCloseReviewTest.java::approvalClosesOnlyAfterReviewAndPreservesRelations
-  - [X] pandora_server/src/com/pandora/server/tests/TaskCloseContractTest.java::contractIncludesClosureStateAndReviewSemantics
-- Assertion scope: 创建用例断言待审核/进行中，审核驳回用例断言已驳回，关闭审批用例断言待关闭与已关闭的实际返回值；契约测试只断言 OpenAPI 文本包含关闭状态语义，不证明运行时返回值。
-- Coverage note: 五个状态的实际返回值由前四个用例覆盖；`TaskCloseContractTest` 仅文档文本存在性，不作为运行时状态证明，不再把它算作 CLOSED 的运行时证据。
+  - [X] pandora_server/src/com/pandora/server/tests/TaskReviewNotificationMergeTest.java::conflictingStateDoesNotLeaveNotification
+  - [X] pandora_server/src/com/pandora/server/tests/NotificationMysqlTest.java::automaticApprovalRecipientFailureRollsBackMutation
+  - [X] pandora_server/src/com/pandora/server/tests/NotificationMysqlTest.java::exemptNoOpContentAssigneeAndTagEditsDoNotNotify
+- Assertion scope: 状态冲突不发布通知，收件关系写入失败使业务、事件及关系回滚；内容、关联和标签无变化保存不增加任何事件。
+- Coverage note: 尚未逐项核对各类校验和授权失败时不落通知及收件关系的断言。
 
-#### Scenario: 待审核不能直接完成
+### Requirement: 每轮请求独立且全部入口处理统一结案
 
-- Test/check:
-  - [X] pandora_server/src/com/pandora/server/tests/TaskReviewTest.java::pendingTaskCannotBeTerminated
-  - [X] pandora_server/src/com/pandora/server/tests/TaskReviewTest.java::peersCannotReviewEachOther
-  - [X] pandora_server/src/com/pandora/server/tests/TaskReviewTest.java::subordinatesCannotReviewSuperiors
-  - [X] pandora_server/src/com/pandora/server/tests/TaskReviewTest.java::editingCannotBypassReview
-  - [X] pandora_server/src/com/pandora/server/tests/TaskServiceTest.java::associationDoesNotGrantCreatorCriterionActions
-  - [X] pandora_server/src/com/pandora/server/tests/TaskReviewTest.java::acceptMovesPendingToInProgress
-- Assertion scope: `pendingTaskCannotBeTerminated` 断言创建者终止待审核任务失败且状态仍为待审核；`peersCannotReviewEachOther` 实际断言管理员不能审核创始人创建的任务；`subordinatesCannotReviewSuperiors` 断言下级不能审核上级；`editingCannotBypassReview` 断言一般编辑不改写待审核状态；`associationDoesNotGrantCreatorCriterionActions` 断言关联不产生审核资格；`acceptMovesPendingToInProgress` 断言严格更高职位的上级可以接受。
-- Coverage note: 直接审核拒绝、编辑绕过与关联绕过分别由不同用例覆盖；`peersCannotReviewEachOther` 的用例名与实际管理员/创始人构造不完全一致，本台账按实际断言描述；未新增完整审核资格矩阵测试。
-
-#### Scenario: 驳回后修改并重新提交
+#### Scenario: 驳回后重新提交
 
 - Test/check:
-  - [X] pandora_server/src/com/pandora/server/tests/TaskReviewTest.java::resubmitKeepsIdentityAndReevaluates
-  - [X] pandora_server/src/com/pandora/server/tests/TaskReviewTest.java::resubmitEntersInProgressWhenCurrentRoleNoLongerNeedsReview
-  - [X] pandora_server/src/com/pandora/server/tests/TaskReviewTest.java::onlyCreatorCanResubmit
-  - [X] pandora_server/src/com/pandora/server/tests/TaskReviewTest.java::editingRejectedTaskKeepsRejected
-  - [ ] pandora_server/src/com/pandora/server/tests/TaskReviewTest.java::resubmitPreservesOriginalContentAndRelations
-- Assertion scope: 现有用例断言同一任务 id、更新后的名称、待审核或进行中的去向，非创建者不能重提，一般编辑不改写已驳回状态；原文与关联关系保留没有显式断言，计划用例将断言原详情与关联不变。
-- Coverage note: “保留原文及关联”的断言尚缺，标为 `[ ]`；不把 id 相同外推为内容与关联保留。
+  - [X] pandora_server/src/com/pandora/server/tests/NotificationMysqlTest.java::rejectResubmitAndCloseCyclesKeepDistinctSharedRequests
+- Assertion scope: 审核驳回/重提/通过与关闭驳回/通过产生六类事件，新旧请求不复用。
 
-#### Scenario: 已通过任务编辑后重新判定
+#### Scenario: 从普通详情处理
 
 - Test/check:
-  - [X] pandora_server/src/com/pandora/server/tests/TaskReviewTest.java::contentChangeOnApprovedTaskReopensReview
-  - [X] pandora_server/src/com/pandora/server/tests/TaskServiceTest.java::assigneeChangeReopensReview
-  - [X] pandora_server/src/com/pandora/server/tests/TaskServiceTest.java::topLevelTaskStaysInProgressWhenAssigneesChange
-  - [X] pandora_server/src/com/pandora/server/tests/TaskEditReviewMysqlTest.java::editingContentReopensReview
-  - [X] pandora_server/src/com/pandora/server/tests/TaskEditReviewMysqlTest.java::editingAssigneesReopensReview
-  - [X] pandora_server/src/com/pandora/server/tests/TaskEditReviewMysqlTest.java::contentEditAuditUsesReopenedStatus
-  - [ ] pandora_server/src/com/pandora/server/tests/TaskReviewTest.java::contentEditOnNoReviewCreatorStaysInProgress
-  - [X] pandora_server/src/com/pandora/server/tests/TaskEditReviewMysqlTest.java::tagEditOnNoReviewCreatorStaysInProgress
-- Assertion scope: 内容或关联人实际变化后，需要审核的创建者进入待审核，免审创建者的关联人路径保持进行中；`tagEditOnNoReviewCreatorStaysInProgress` 断言免审创建者的标签编辑保持进行中；MySQL 用例断言返回状态与审计详情记录重审后的状态。
-- Coverage note: 标签免审分支已覆盖；内容免审分支仍标为 `[ ]`；本条不把关联人/标签覆盖外推为内容免审覆盖。
+  - [X] pandora_server/src/com/pandora/server/tests/NotificationMysqlTest.java::readingOneRecipientDoesNotReadOthersAndOrdinaryReviewClosesSharedRequest
+- Assertion scope: 核对多个收件人读态独立、普通任务审核结案、共享 APPROVED、实际处理人及时间、单一结果通知。
+- Coverage note: 共享用例；精确三名收件人和处理人改名后的快照组合未单独覆盖。
 
-#### Scenario: 职位变化不追溯既有状态
+#### Scenario: 无历史请求记录的存量任务
 
 - Test/check:
-  - [X] pandora_server/src/com/pandora/server/tests/TaskServiceTest.java::currentRoleAppliesOnlyToLaterSubmissions
-  - [X] pandora_server/src/com/pandora/server/tests/TaskReviewTest.java::contentChangeUsesCurrentRoleWhenReviewBecomesRequired
-  - [X] pandora_server/src/com/pandora/server/tests/TaskReviewTest.java::resubmitEntersInProgressWhenCurrentRoleNoLongerNeedsReview
-- Assertion scope: `currentRoleAppliesOnlyToLaterSubmissions` 断言职位变化不改写既有任务，只影响后续创建；`contentChangeUsesCurrentRoleWhenReviewBecomesRequired` 断言后续编辑按新职位重判；`resubmitEntersInProgressWhenCurrentRoleNoLongerNeedsReview` 断言晋升后重新提交按当前职位进入进行中。
-- Coverage note: 既有状态不追溯由创建用例断言；重新提交与编辑两条后续路径分别由两个用例覆盖，未把创建用例外推为全部路径。
+  - [X] pandora_server/src/com/pandora/server/tests/NotificationMysqlTest.java::manualReviewWithoutRequestKeepsProcessorMetadata
+  - [X] pandora_server/src/com/pandora/server/tests/TaskNotificationServiceTest.java::replayDoesNotRecomputeOrBackfillRecipients
+- Assertion scope: active_request_notification_id 为空的存量任务被合法审核后，仍写结果通知与真实处理人/时间；不补造历史请求，重放不重算收件人。
 
-#### Scenario: 关联人与标签变更同样重新判定
+### Requirement: 通知来源处理必须匹配当前开放轮次
 
-- Test/check:
-  - [X] pandora_server/src/com/pandora/server/tests/TaskEditReviewMysqlTest.java::editingAssigneesReopensReview
-  - [X] pandora_server/src/com/pandora/server/tests/TaskEditReviewMysqlTest.java::editingTagsReopensReview
-  - [X] pandora_server/src/com/pandora/server/tests/TaskServiceTest.java::topLevelTaskStaysInProgressWhenAssigneesChange
-  - [X] pandora_server/src/com/pandora/server/tests/TaskEditReviewMysqlTest.java::tagEditOnNoReviewCreatorStaysInProgress
-- Assertion scope: 关联人集合实际变化后，需要审核的创建者回到待审核，免审创建者的关联人路径保持进行中；`editingTagsReopensReview` 断言任务标签新增和移除都回到待审核，重复增删保持进行中；`tagEditOnNoReviewCreatorStaysInProgress` 断言免审创建者标签编辑保持进行中。
-- Coverage note: 关联人需审/免审与标签需审/免审均已覆盖；不再保留标签免审缺口。
-
-#### Scenario: 原样重放不触发重新判定
+#### Scenario: 两名收件人同时处理
 
 - Test/check:
-  - [X] pandora_server/src/com/pandora/server/tests/TaskServiceTest.java::unchangedAssigneeSetDoesNotRejudge
-  - [X] pandora_server/src/com/pandora/server/tests/TaskReviewTest.java::unchangedContentDoesNotReopenReview
-  - [X] pandora_server/src/com/pandora/server/tests/TaskEditReviewMysqlTest.java::editingAssigneesReopensReview
-  - [X] pandora_server/src/com/pandora/server/tests/TaskEditReviewMysqlTest.java::editingTagsReopensReview
-  - [X] pandora_server/src/com/pandora/server/tests/TaskUserServiceTest.java::replacesAssigneeSetAsAWhole
-  - [X] pandora_server/src/com/pandora/server/tests/TaskUserServiceTest.java::deduplicatesRepeatedAssignees
-  - [ ] pandora_server/src/com/pandora/server/tests/TaskServiceTest.java::assigneeOrderOrDuplicateDoesNotRejudge
-- Assertion scope: 内容未变、关联人集合未变、标签重复增删时保持进行中；关系层用例断言换序重放 `changed=false`、重复项被去重；任务层关联人换序/重复的端到端状态断言尚未创建。
-- Coverage note: 空集重放、关系层换序/去重、标签重复增删已覆盖；关联人端到端换序/重复标为 `[ ]`。
+  - [X] pandora_server/src/com/pandora/server/tests/NotificationMysqlTest.java::opposingConcurrentDecisionsHaveOneWinnerAndOneResult
+- Assertion scope: 同轮相反处理只有一个成功，任务/共享结果一致且仅一份结果事件。
 
-#### Scenario: 待关闭任务拒绝编辑类动作
+#### Scenario: 旧链接不能审核新请求
 
 - Test/check:
-  - [X] pandora_server/src/com/pandora/server/tests/TaskCloseReviewTest.java::pendingClosureRejectsMutationDeletionAndDuplicateRequest
-  - [X] pandora_server/src/com/pandora/server/tests/TaskCloseReviewTest.java::approvalClosesOnlyAfterReviewAndPreservesRelations
-  - [X] pandora_server/src/com/pandora/server/tests/TaskCloseReviewTest.java::rejectionRestoresExecutionAndAllowsAnotherRequest
-  - [X] pandora_server/src/com/pandora/server/tests/TaskEditReviewMysqlTest.java::toBeClosedTagWriteRejected
-- Assertion scope: `pendingClosureRejects...` 断言待关闭任务拒绝一般编辑、重提、替换关联人、逻辑删除与重复申请；批准/驳回用例断言关闭审核仍可用；`toBeClosedTagWriteRejected` 断言标签增删返回 409、标签集合为空、状态仍待关闭，但未比较内容/关联人/完成时间或保留非空已有标签。
-- Coverage note: 编辑、关联人、删除、审核与标签增删拒绝路径已覆盖；内容/关联人/完成时间不变与非空已有标签保留仍为缺口。
+  - [X] pandora_server/src/com/pandora/server/tests/TaskNotificationServiceTest.java::oldRoundCannotBecomeValidWhenTaskIsPendingAgain
+  - [X] pandora_server/src/com/pandora/server/tests/NotificationMysqlTest.java::rejectResubmitAndCloseCyclesKeepDistinctSharedRequests
+- Assertion scope: 新轮次不接受旧令牌，旧请求保留历史处理状态。
 
-#### Scenario: 已关闭任务是生命周期终点
+### Requirement: 查看型任务变化不替代审核状态机
 
-- Test/check:
-  - [X] pandora_server/src/com/pandora/server/tests/TaskClosedLifecycleTest.java::closedTaskRejectsAllLifecycleMutations
-  - [X] pandora_server/src/com/pandora/server/tests/TaskReviewTest.java::closedTaskIsFinal
-  - [X] pandora_server/src/com/pandora/server/tests/AnnotationMysqlTest.java::historicalAndClosedTargetsAllowCommentsButNotTags
-- Assertion scope: 已关闭任务拒绝编辑、重提、审核、终止与关联人变更，内容、完成时间与关系保持不变；标签变更只有 `AnnotationMysqlTest::historicalAndClosedTargetsAllowCommentsButNotTags` 的添加 409/`editable=false` 证据，移除与关系保持尚未断言。
-- Coverage note: 标签移除、403/404 分支与失败后关系保持未在本场景断言，见“已关闭任务的动作按权限与状态分别失败”的 `[ ]` 映射；不把添加 409 外推为完整标签覆盖。
-
-#### Scenario: 已关闭任务仍可逻辑删除
+#### Scenario: 审核期间新增关联或评论
 
 - Test/check:
-  - [X] pandora_server/src/com/pandora/server/tests/TaskDeletionTest.java::closedTaskCanStillBeLogicallyDeleted
-- Assertion scope: 已关闭任务仍可按既有逻辑删除合同标记删除，不被当作编辑或重新打开。
+  - [X] pandora_server/src/com/pandora/server/tests/NotificationMysqlTest.java::initialAssignmentIsIdempotentAndReAddingCreatesAnotherEvent
+  - [X] pandora_server/src/com/pandora/server/tests/NotificationMysqlTest.java::taskCommentPersistsRecipientsWithoutChangingOpenRequest
+- Assertion scope: 待审核任务新增关联或评论分别投递查看型通知，原活动请求保持不变；重复关联不重发，新增关联者能按当前权限查看目标。
 
-#### Scenario: 并发状态变化按锁内当前状态判定
-
-- Test/check:
-  - [X] pandora_server/src/com/pandora/server/tests/TaskRelationConcurrencyMysqlTest.java::assigneeEditAfterConcurrentApprovalReadsCurrentStatus
-  - [X] pandora_server/src/com/pandora/server/tests/TaskRelationConcurrencyMysqlTest.java::taskClosedWhileWaitingForUserLockIsRejected
-  - [X] pandora_server/src/com/pandora/server/tests/TaskRelationConcurrencyMysqlTest.java::replaceAssigneesAndTaskDeletionDoNotDeadlock
-  - [X] pandora_server/src/com/pandora/server/tests/TaskServiceTest.java::editSeesConcurrentlyTerminatedState
-  - [X] pandora_server/src/com/pandora/server/tests/TaskServiceTest.java::editReadsTaskUnderRowLock
-  - [ ] pandora_server/src/com/pandora/server/tests/TaskEditReviewMysqlTest.java::contentEditAfterConcurrentApprovalReadsCurrentState
-  - [ ] pandora_server/src/com/pandora/server/tests/TaskEditReviewMysqlTest.java::editAfterConcurrentDeletionReturnsNotFound
-- Assertion scope: 关联人路径断言等锁期间待审核变进行中后按当前状态成功重判、等锁期间关闭时返回 `STATE_CONFLICT` 且关系不变；内容路径断言锁读时已关闭的冲突，`editReadsTaskUnderRowLock` 断言内容编辑和重判都走锁定读取；删除并发用例只断言最终任务逻辑删除、无有效关联，不单独断言编辑读到的错误码。
-- Coverage note: 关联人成功/冲突、删除并发清理、内容锁定读取已覆盖；内容成功分支与“删除后编辑返回 `NOT_FOUND` 且无半写”标为 `[ ]`；`replaceAssigneesAndTaskDeletionDoNotDeadlock` 只证明不死锁/关系清理，不是重判或错误码断言。`newActiveAssigneeAfterPreLockReadIsRejected` 与 `assigneeReplayComparesCurrentSetInsideTaskLock` 属于关联集合并发，已移到“关联人实际变化触发重判”。标签锁前状态变化映射在 `backend--tag-target` 下，标为 `[ ]`。
-
-#### Scenario: 重判条件更新失败整体回滚
+#### Scenario: 沿用 dev 的关联人及标签实际重审
 
 - Test/check:
-  - [X] pandora_server/src/com/pandora/server/tests/TaskServiceTest.java::rejudgeRaceIsStateConflict
-  - [ ] pandora_server/src/com/pandora/server/tests/TaskEditReviewMysqlTest.java::rejudgeRaceRollsBackSuccessAuditAndAppendsFailureAudit
-  - [ ] pandora_server/src/com/pandora/server/tests/TaskEditReviewMysqlTest.java::assigneeRejudgeRaceRollsBackSuccessAuditAndAppendsFailureAudit
-  - [ ] pandora_server/src/com/pandora/server/tests/TaskEditReviewMysqlTest.java::tagEditStateRaceRollsBackSuccessAuditAndAppendsFailureAudit
-  - [ ] pandora_server/src/com/pandora/server/tests/TaskEditReviewMysqlTest.java::rejudgeRacePreservesCommittedStateAction
-- Assertion scope: 现有服务层用例只断言条件更新竞争返回 `STATE_CONFLICT`；计划用例分别断言内容、关联人、标签写回滚且无同事务成功审计，失败审计按 `backend--admin-audit-log` 独立追加，以及竞争事务已提交的状态动作仍被保留。
-- Coverage note: 条件更新冲突的异常已覆盖；成功审计回滚、失败审计独立追加与“已提交状态动作不被覆盖”均标为 `[ ]`，不声称审计表完全无新增。
-
-### Requirement: 任务业务异常按统一错误族映射
-
-#### Scenario: 任务失败按操作条件映射
-
-- Test/check:
-  - [X] pandora_server/src/com/pandora/server/tests/TaskApiTest.java::validationFamily
-  - [X] pandora_server/src/com/pandora/server/tests/TaskApiTest.java::notFoundFamily
-  - [X] pandora_server/src/com/pandora/server/tests/TaskApiTest.java::forbiddenFamily
-  - [X] pandora_server/src/com/pandora/server/tests/TaskApiTest.java::stateConflictFamily
-  - [X] pandora_server/src/com/pandora/server/tests/TaskApiTest.java::unexpectedIsInternalErrorWithoutLeaks
-  - [X] pandora_server/src/com/pandora/server/tests/TaskServiceTest.java::forbiddenIsDistinctFromMissingAndLeaksNothing
-- Assertion scope: HTTP 层分别断言 400/404/403/409/500 与对应 code、字段定位；`unexpectedIsInternalErrorWithoutLeaks` 断言无堆栈/异常类名，`forbiddenFamily`/`notFoundFamily` 断言两者可区分；服务层断言无权限与不存在可区分且不泄露任务内容。表格触发条件未由单一测试逐行覆盖。
-- Coverage note: 错误族与 HTTP 映射已覆盖；表格逐行触发条件分散在任务、标签、关闭等场景，不能把本条单测外推为整表完整证明。
-
-#### Scenario: 越界取值被拒
-
-- Test/check:
-  - [X] pandora_server/src/com/pandora/server/tests/TaskApiTest.java::unknownEnumValueIsValidationFailure
-  - [X] pandora_server/src/com/pandora/server/tests/TaskApiTest.java::wrongQueryParameterTypeIsValidationFailure
-  - [X] pandora_server/src/com/pandora/server/tests/TaskServiceTest.java::sourceIsRelativeToTheViewer
-  - [ ] pandora_server/src/com/pandora/server/tests/TaskApiTest.java::statusWriteOutOfRangeIsValidationFailure
-  - [ ] pandora_server/src/com/pandora/server/tests/TaskContractMysqlTest.java::statusConstraintRejectsOutOfRange
-  - [ ] pandora_server/src/com/pandora/server/tests/TaskContractMysqlTest.java::sourceIsNotStoredColumn
-- Assertion scope: `unknownEnumValueIsValidationFailure` 发送的是审核决定枚举 `MAYBE`，只断言 400 与 `VALIDATION_FAILED`，不涉及状态/来源且不证明字段定位；`wrongQueryParameterTypeIsValidationFailure` 断言查询参数 `status=NOT_A_STATUS` 返回 400、`VALIDATION_FAILED` 且 `$.error.fields.status` 存在，是查询参数状态的有限证据；`sourceIsRelativeToTheViewer` 断言来源按查看者派生。写入状态越界、写入字段定位、来源不落列及任务/关联未写入均尚无断言。
-- Coverage note: 枚举、查询参数与来源派生有有限证据；写入状态校验、状态数据库约束、来源不落列分别标为 `[ ]`。来源由读取上下文派生，不新增来源列，也不把 `statusConstraint...` 解释为来源约束。
-
-#### Scenario: 无权限与不存在相区分
-
-- Test/check:
-  - [X] pandora_server/src/com/pandora/server/tests/TaskServiceTest.java::forbiddenIsDistinctFromMissingAndLeaksNothing
-  - [X] pandora_server/src/com/pandora/server/tests/TaskReviewTest.java::onlyCreatorCanTerminate
-  - [X] pandora_server/src/com/pandora/server/tests/TaskApiTest.java::notFoundFamily
-  - [X] pandora_server/src/com/pandora/server/tests/TaskApiTest.java::forbiddenFamily
-- Assertion scope: `onlyCreatorCanTerminate` 断言管理员不能终止员工创建的进行中任务，返回 `FORBIDDEN` 且任务仍为进行中；`forbiddenIsDistinctFromMissingAndLeaksNothing` 断言不存在与无权 code 不同且不泄露任务内容；`TaskApiTest` 的 notFound/forbidden 用例只覆盖详情读取的 HTTP 错误映射，不替代终止操作的权限断言。
-- Coverage note: 终止权限由 `onlyCreatorCanTerminate` 覆盖，HTTP 错误族由详情读取用例覆盖；没有单一用例同时断言终止 HTTP 403 与文案不泄露，若需端到端逐项证明应新增用例。
-
-#### Scenario: 已关闭任务的动作按权限与状态分别失败
-
-- Test/check:
-  - [X] pandora_server/src/com/pandora/server/tests/TaskClosedLifecycleTest.java::closedTaskRejectsAllLifecycleMutations
-  - [X] pandora_server/src/com/pandora/server/tests/TaskClosedLifecycleTest.java::closedTaskKeepsForbiddenForUnauthorizedCallers
-  - [X] pandora_server/src/com/pandora/server/tests/TaskClosedLifecycleTest.java::missingTaskIsNotFoundForClosedActions
-  - [X] pandora_server/src/com/pandora/server/tests/AnnotationMysqlTest.java::historicalAndClosedTargetsAllowCommentsButNotTags
-  - [ ] pandora_server/src/com/pandora/server/tests/AnnotationMysqlTest.java::closedTaskTagWriteDistinguishesForbiddenNotFoundAndConflict
-  - [ ] pandora_server/src/com/pandora/server/tests/AnnotationMysqlTest.java::closedTaskTagWriteKeepsRelations
-- Assertion scope: 生命周期用例断言已关闭任务对编辑、重提、审核、终止与关联人变更的 403/404/409 区分；`historical...` 只断言已关闭任务标签写入返回 409 且 `editable=false`。标签写入的 403/404 分支、移除标签与失败后关系保持尚无断言。
-- Coverage note: 生命周期错误分支已覆盖；标签 403/404、移除与关系保持标为 `[ ]`，不把 `editable=false` 外推为完整标签错误族证明。
-
-#### Scenario: 待关闭任务的动作按状态失败
-
-- Test/check:
-  - [X] pandora_server/src/com/pandora/server/tests/TaskCloseReviewTest.java::pendingClosureRejectsMutationDeletionAndDuplicateRequest
-  - [X] pandora_server/src/com/pandora/server/tests/TaskCloseReviewTest.java::approvalClosesOnlyAfterReviewAndPreservesRelations
-  - [X] pandora_server/src/com/pandora/server/tests/TaskCloseReviewTest.java::rejectionRestoresExecutionAndAllowsAnotherRequest
-  - [X] pandora_server/src/com/pandora/server/tests/TaskCloseReviewTest.java::closureRequiresCreatorAndIndependentStrictSuperior
-  - [X] pandora_server/src/com/pandora/server/tests/TaskEditReviewMysqlTest.java::toBeClosedTagWriteRejected
-- Assertion scope: `pendingClosureRejects...` 断言待关闭任务拒绝一般编辑、重提、终止、关联人替换、逻辑删除与重复申请；`approval...` 断言接受关闭申请后转为已关闭并记录完成时间；`rejection...` 断言驳回后恢复进行中且可再次申请；`closureRequiresCreator...` 断言关闭申请仅创建者可发起、创建者本人不能审核自己的申请，但未构造其他同级审核者；`toBeClosedTagWriteRejected` 断言待关闭任务标签增删均返回 409、标签集合为空、状态仍待关闭，但未比较内容/关联人/完成时间，也未验证非空已有标签保留。
-- Coverage note: 待关闭编辑/关联/删除、标签增删拒绝与关闭审核接受/驳回已覆盖；标签请求前后的内容/关联人/完成时间保持及非空已有标签保留仍为缺口；严格职位边界未由 `closureRequiresCreator...` 单独证明。
-
-#### Scenario: 并发审核只有一个成功
-
-- Test/check:
-  - [X] pandora_server/src/com/pandora/server/tests/TaskReviewTest.java::losingConcurrentReviewGetsStateConflict
-  - [ ] pandora_server/src/com/pandora/server/tests/TaskReviewTest.java::concurrentReviewHasOneWinnerAndPreservesDecision
-- Assertion scope: 现有用例注入条件更新竞争，调用一次审核并断言返回 `STATE_CONFLICT`、任务仍为待审核；未发起两个真实并发审核，也未断言获胜决定被保留。
-- Coverage note: 单请求条件更新失败已覆盖；双请求一成功一冲突及获胜决定保留标为 `[ ]`。
-
-#### Scenario: 持久化失败不留半写
-
-- Test/check:
-  - [X] pandora_server/src/com/pandora/server/tests/TaskInitialTagSqliteTest.java::relationWriteFailureRollsBackTaskAndTagTarget
-  - [X] pandora_server/src/com/pandora/server/tests/TaskClosedLifecycleSqliteTest.java::failedMutationsRollBackWithoutChangingTaskOrRelations
-  - [ ] pandora_server/src/com/pandora/server/tests/TaskApiTest.java::creationPersistenceFailureReturnsInternalError
-- Assertion scope: 初始标签关系写入失败时 SQLite 真实事务回滚任务与标签关系；已关闭/非法变更失败后任务与关系不被改写；两者都没有断言创建持久化失败返回 `INTERNAL_ERROR`/HTTP 500。
-- Coverage note: 标签关系回滚与失败变更回滚已覆盖；创建持久化失败的错误响应、通用任务/关联提交失败注入均标为 `[ ]`，不把回滚证据外推为错误映射证明。
+  - [X] pandora_server/src/com/pandora/server/tests/NotificationMysqlTest.java::mergedAssigneeAndTagEditsPublishNewRequestsOnlyForRealReopen
+  - [X] pandora_server/src/com/pandora/server/tests/NotificationMysqlTest.java::initialAssignmentIsIdempotentAndReAddingCreatesAnotherEvent
+  - [X] pandora_server/src/com/pandora/server/tests/TaskReviewNotificationMergeTest.java::alreadyPendingDoesNotReplaceExistingNotificationRound
+- Assertion scope: 关联和标签实际重审各产生新请求，合法审核人可处理；无变化和已待审核不重复建立请求，不发布内容更新。
 
 ### Requirement: 任务集合读取支持我的任务与事件类型过滤
 
@@ -560,7 +1191,7 @@
 
 - Test/check:
   - [X] pandora_server/src/com/pandora/server/tests/TaskApiTest.java::unknownEventTypeIsValidationFailure
-- Assertion scope: eventType=TEAM 返回 400 与 VALIDATION_FAILED，错误字段含 eventType，服务层未被调用。
+- Assertion scope: eventType=TEAM 返回 400 与 VALIDATION_FAILED，错误字段含 eventType。
 
 #### Scenario: 不提供参数时行为不变
 

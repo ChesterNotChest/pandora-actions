@@ -42,4 +42,3 @@
 - 用户要求清退仓库根 `docs/` 并按其时间（2026-10-29）与归属（app-svg2-frontend / feat-app-fronted）吸收进 OpenSpec 归档区。
 - 原未跟踪的 5 张 `docs/app-pages-20261029/proposals` 图片打包为 `evidence/archives/app-pages-20261029-proposals.tar`；解包到临时目录后逐文件比对 SHA-256，5/5 一致。
 - 根 `docs/` 已删除；未修改其它文档或截图。解包说明见 `evidence/app-pages-20261029/README.md`。
-

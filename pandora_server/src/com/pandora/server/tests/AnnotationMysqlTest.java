@@ -261,8 +261,11 @@ class AnnotationMysqlTest {
         assertFalse(tags.editable(founder, TargetType.JOURNAL, journal));
         code(403, () -> tags.mark(founder, TargetType.JOURNAL, journal, tag.tagId(), true));
         assertTrue(tags.selected(founder, TargetType.JOURNAL, journal).isEmpty());
+        // Team leads cannot view unrelated teams' tasks. Give this read-only
+        // fixture a real association rather than relying on the old role-only hierarchy.
+        TestDatabaseFixtures.upsertUser(jdbc, leader.id(), "tag-view-"+leader.id(), "只读关联人", "团队长");
         long task = tasks.create(owner.id(), TaskFixture.createRequest("可看不可改", "正文",
-                LocalDateTime.of(2026,10,1,0,0), LocalDateTime.of(2026,11,1,0,0), List.of())).task().id();
+                LocalDateTime.of(2026,10,1,0,0), LocalDateTime.of(2026,11,1,0,0), List.of(leader.id()))).task().id();
         assertTrue(tags.selected(leader, TargetType.TASK, task).isEmpty());
         assertFalse(tags.editable(leader, TargetType.TASK, task));
         code(403, () -> tags.mark(leader, TargetType.TASK, task, tag.tagId(), true));

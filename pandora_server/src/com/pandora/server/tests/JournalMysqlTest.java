@@ -130,7 +130,7 @@ class JournalMysqlTest {
     }
     @Test void queriesUseTenCalendarDaysStablePagesAndHierarchy() {
         PermissionEvaluator.UserFact head=user(Role.DEPARTMENT_HEAD), employee=user(Role.EMPLOYEE), peer=user(Role.DEPARTMENT_HEAD);
-        users.subordinate(head.id(),employee.id());
+        users.manage(head,employee);
         LocalDate today=dates.today();
         for(int days:new int[]{0,2,5,9,10}) seed(employee,today.minusDays(days),"日志"+days,false);
         PageResult<JournalView> first=reader.recent(head,employee.id(),0,2);
@@ -167,7 +167,7 @@ class JournalMysqlTest {
     }
     @Test void queryScopeUsesCurrentRoleFactsBeforeCountingPagingAndAggregation() {
         PermissionEvaluator.UserFact head=user(Role.DEPARTMENT_HEAD), owner=user(Role.EMPLOYEE);
-        users.subordinate(head.id(),owner.id());
+        users.manage(head,owner);
         LocalDate today=dates.today();
         seed(owner,today,"可见",false);
         seed(owner,today.minusDays(1),"已删除",true);
@@ -192,7 +192,7 @@ class JournalMysqlTest {
     @Test void subordinateListExcludesSelfAndHigherPositions() {
         PermissionEvaluator.UserFact lead=user(Role.TEAM_LEAD), member=user(Role.EMPLOYEE),
                 boss=user(Role.FOUNDER);
-        users.subordinate(lead.id(),member.id());
+        users.manage(lead,member);
         LocalDate today=dates.today();
         seed(lead,today,"本人日志",false);
         seed(member,today,"下属日志",false);
@@ -219,7 +219,7 @@ class JournalMysqlTest {
         var lead = user(Role.TEAM_LEAD);
         var member = user(Role.EMPLOYEE);
         var boss = user(Role.DEPARTMENT_HEAD);
-        users.subordinate(lead.id(),member.id());
+        users.manage(lead,member);
         LocalDate today = dates.today();
         String name = "筛选" + member.id();
         for (var person : List.of(lead, member, boss)) {
