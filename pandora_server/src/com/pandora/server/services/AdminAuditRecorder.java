@@ -7,14 +7,14 @@ import com.pandora.server.schema.AuditTargetType;
 /**
  * 强类型审计追加接缝。
  *
- * <p>成功入口只接收固定动作码、目标/关联标识、按动作白名单构造的结构化详情；
- * 不接收请求体、正文、字段差异或任意元数据。实现必须与业务写入处于同一事务，
- * 追加失败时让业务回滚。
+ * <p>成功入口只接收固定动作码、目标/关联标识，以及操作前/操作后两份 JSON 快照；
+ * 不接收请求体、正文或任意元数据。实现必须与业务写入处于同一事务，追加失败时让
+ * 业务回滚。
  *
- * <p>失败入口接收一个已经描述清楚动作与目标的 {@link AuditEvent}，由实现负责在
- * 原业务事务回滚后以独立事务追加；失败审计自身失败只能写诊断日志，不能覆盖原
- * 错误。{@link #NOOP} 只用于既有直接构造服务实例的测试兼容；Spring 生产装配始终
- * 注入 {@link JpaAdminAuditRecorder}，不存在生产静默跳过。
+ * <p>失败入口接收一个已经描述清楚动作、目标与操作前快照的 {@link AuditEvent}，
+ * 由实现负责在原业务事务回滚后以独立事务追加；失败审计自身失败只能写诊断日志，
+ * 不能覆盖原错误。{@link #NOOP} 只用于既有直接构造服务实例的测试兼容；Spring
+ * 生产装配始终注入 {@link JpaAdminAuditRecorder}，不存在生产静默跳过。
  */
 public interface AdminAuditRecorder {
 
@@ -23,7 +23,7 @@ public interface AdminAuditRecorder {
         @Override
         public void record(long actorId, AuditAction action, AuditTargetType targetType,
                            Long targetId, AuditRelatedType relatedType, Long relatedId,
-                           AuditDetails details) {
+                           AuditSnapshot before, AuditSnapshot after) {
             // 测试替身：不落库。
         }
 
@@ -42,10 +42,12 @@ public interface AdminAuditRecorder {
      * @param targetId    目标标识；除目标首页配置外成功路径必须为正数
      * @param relatedType 关联类型；须与动作声明一致
      * @param relatedId   关联标识；与关联类型成对
-     * @param details     按动作白名单构造的详情；为空时实现会补目标类型基线
+     * @param before      操作前快照；创建操作为空对象
+     * @param after       操作后快照；触发式操作（无新业务状态）为空对象
      */
     void record(long actorId, AuditAction action, AuditTargetType targetType, Long targetId,
-                AuditRelatedType relatedType, Long relatedId, AuditDetails details);
+                AuditRelatedType relatedType, Long relatedId,
+                AuditSnapshot before, AuditSnapshot after);
 
     /**
      * 记录一次已认证业务写失败。
@@ -55,35 +57,23 @@ public interface AdminAuditRecorder {
      */
     void failure(AuditEvent event, RuntimeException cause);
 
-    /** 单目标、无关联、无额外详情的成功入口。 */
-    default void record(long actorId, AuditAction action, Long targetId) {
+    /** 单目标、无关联、同时带前后快照的成功入口。 */
+    default void record(long actorId, AuditAction action, Long targetId,
+                        AuditSnapshot before, AuditSnapshot after) {
+        record(actorId, action, action.defaultTargetType(), targetId, null, null, before, after);
+    }
+
+    /** 单目标、无关联、只有操作后快照的成功入口；操作前按空对象处理。 */
+    default void record(long actorId, AuditAction action, Long targetId, AuditSnapshot after) {
         record(actorId, action, action.defaultTargetType(), targetId, null, null,
-                AuditDetails.empty());
+                AuditSnapshot.empty(), after);
     }
 
-    /** 单目标、无关联、带详情的成功入口。 */
-    default void record(long actorId, AuditAction action, Long targetId, AuditDetails details) {
-        record(actorId, action, action.defaultTargetType(), targetId, null, null, details);
-    }
-
-    /** 单目标、有关联、无额外详情的成功入口。 */
+    /** 单目标、有关联、同时带前后快照的成功入口。 */
     default void record(long actorId, AuditAction action, Long targetId,
-                        AuditRelatedType relatedType, Long relatedId) {
+                        AuditRelatedType relatedType, Long relatedId,
+                        AuditSnapshot before, AuditSnapshot after) {
         record(actorId, action, action.defaultTargetType(), targetId,
-                relatedType, relatedId, AuditDetails.empty());
-    }
-
-    /** 单目标、有关联、带详情的成功入口。 */
-    default void record(long actorId, AuditAction action, Long targetId,
-                        AuditRelatedType relatedType, Long relatedId, AuditDetails details) {
-        record(actorId, action, action.defaultTargetType(), targetId,
-                relatedType, relatedId, details);
-    }
-
-    /** 显式目标类型、无额外详情的成功入口。 */
-    default void record(long actorId, AuditAction action, AuditTargetType targetType,
-                        Long targetId, AuditRelatedType relatedType, Long relatedId) {
-        record(actorId, action, targetType, targetId, relatedType, relatedId,
-                AuditDetails.empty());
+                relatedType, relatedId, before, after);
     }
 }

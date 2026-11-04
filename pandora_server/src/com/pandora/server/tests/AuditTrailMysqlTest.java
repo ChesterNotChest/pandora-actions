@@ -175,7 +175,15 @@ class AuditTrailMysqlTest {
         assertEquals(actorId, ((Number) row.get("actor_user_id")).longValue(),
                 action + " 的操作者");
         assertEquals(Boolean.TRUE, row.get("success"), action + " 的成功标志");
-        assertNotNull(row.get("details"), action + " 的结构化详情");
+        assertNotNull(row.get("before_json"), action + " 的操作前快照");
+        boolean trigger = action == AuditAction.OWN_PASSWORD_CHANGE
+                || action == AuditAction.USER_PASSWORD_RESET;
+        if (trigger) {
+            // 口令没有可读的新状态：after_json 为空表示触发式操作。
+            assertNull(row.get("after_json"), action + " 的触发式空后态");
+        } else {
+            assertNotNull(row.get("after_json"), action + " 的操作后快照");
+        }
     }
 
     private long count(AuditAction action, Long targetId) {

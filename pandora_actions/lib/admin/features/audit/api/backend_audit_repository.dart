@@ -19,8 +19,8 @@ import '../audit_stats_models.dart';
 /// 构造共享 `BackendApi`，从而继续断言真实 generated 请求的路径、查询参数与
 /// Authorization 头。这里不手写端点、不复制凭据、不解析原始 JSON。
 ///
-/// 安全边界：只转换已审白名单字段；`details` 继续按 key/长度过滤，未知字段、
-/// 原始载荷或任意自由文本不会进入页面模型。
+/// 安全边界：只转换已审白名单字段；before/after 快照只接受 JSON 对象，未知字段、
+/// 原始载荷或任意自由文本不会进入页面模型（服务端已做脱敏与有界截断）。
 class BackendAdminAuditRepository implements AdminAuditRepository {
   /// 测试兼容入口：用注入的 http.Client 构造共享 [BackendApi] + generated client。
   factory BackendAdminAuditRepository({
@@ -203,11 +203,8 @@ class BackendAdminAuditRepository implements AdminAuditRepository {
     if ((relatedType == null) != (relatedId == null)) {
       throw _malformed('服务返回的数据无法识别，请稍后重试。');
     }
-    final List<AuditDetail> details = _details(item.details);
-    final bool detailsTruncated =
-        (item.detailsTruncated ?? false) ||
-        (item.details?.length ?? 0) > 12 ||
-        details.any((AuditDetail detail) => detail.truncated);
+    final Map<String, dynamic> beforeJson = _jsonObject(item.beforeJson);
+    final Map<String, dynamic>? afterJson = _jsonObjectOrNull(item.afterJson);
     return AuditEntry(
       id: id,
       occurredAt: _requiredInstant(item.occurredAt),
@@ -222,33 +219,21 @@ class BackendAdminAuditRepository implements AdminAuditRepository {
       success: success,
       errorCode: success ? null : _optionalString(item.errorCode),
       errorReason: success ? null : _optionalString(item.errorReason),
-      details: details,
-      detailsTruncated: detailsTruncated,
+      beforeJson: beforeJson,
+      afterJson: afterJson,
+      beforeTruncated: item.beforeTruncated ?? false,
+      afterTruncated: afterJson != null && (item.afterTruncated ?? false),
     );
   }
 
-  List<AuditDetail> _details(List<generated.AuditDetail>? rawDetails) {
-    if (rawDetails == null || rawDetails.isEmpty) {
-      return const <AuditDetail>[];
-    }
-    final List<AuditDetail> details = <AuditDetail>[];
-    for (final generated.AuditDetail raw in rawDetails) {
-      final String? key = _optionalString(raw.key);
-      if (key == null || !auditDetailDisplayKeys.contains(key)) continue;
-      final String? value = _detailValue(raw.value);
-      if (value == null) continue;
-      final bool serverTruncated = raw.truncated ?? false;
-      final String capped = _capDetailValue(value);
-      details.add(
-        AuditDetail(
-          key: key,
-          value: capped,
-          truncated: serverTruncated || capped.length != value.length,
-        ),
-      );
-      if (details.length >= 12) break;
-    }
-    return List<AuditDetail>.unmodifiable(details);
+  static Map<String, dynamic> _jsonObject(Map<String, dynamic>? raw) {
+    if (raw == null || raw.isEmpty) return const <String, dynamic>{};
+    return Map<String, dynamic>.unmodifiable(raw);
+  }
+
+  static Map<String, dynamic>? _jsonObjectOrNull(Map<String, dynamic>? raw) {
+    if (raw == null || raw.isEmpty) return null;
+    return Map<String, dynamic>.unmodifiable(raw);
   }
 
   AuditStats _stats(generated.AuditStatsResponse response) {
@@ -313,22 +298,6 @@ class BackendAdminAuditRepository implements AdminAuditRepository {
       failed: failed,
       days: List<AuditDayCount>.unmodifiable(days),
     );
-  }
-
-  static String? _detailValue(Object? value) {
-    if (value == null) return null;
-    if (value is bool) return value ? 'true' : 'false';
-    if (value is num) return value.toString();
-    if (value is String) {
-      final String text = value.trim();
-      return text.isEmpty ? null : text;
-    }
-    return null;
-  }
-
-  static String _capDetailValue(String value) {
-    if (value.runes.length <= 120) return value;
-    return String.fromCharCodes(value.runes.take(120));
   }
 
   static String? _businessDate(DateTime? date) {

@@ -410,7 +410,7 @@ public class TaskUserService {
             long actorId, List<PersonalTopTasksRequest.Entry> entries) {
         int requestedCount = entries == null ? 0 : entries.size();
         AuditEvent failure = AuditEvent.failure(actorId, AuditAction.PERSONAL_TOP_TASKS_UPDATE,
-                actorId, AuditDetails.of("taskCount", requestedCount));
+                actorId, AuditSnapshot.of("taskCount", requestedCount));
         try {
             List<PersonalTopTasksRequest.Entry> requested =
                     entries == null ? List.of() : List.copyOf(entries);
@@ -427,6 +427,8 @@ public class TaskUserService {
                 }
             }
 
+            List<PersonalTopTaskResponse> previous = personalTop(actorId);
+            AuditSnapshot before = personalTopSnapshot(previous);
             try {
                 // 先清空再逐条写入：替换语义下，未列出的条目必须被清掉；
                 // 清空也避免了「先写 1 号槽、再写 2 号槽」与既有值互换时的临时冲突。
@@ -444,12 +446,20 @@ public class TaskUserService {
             }
             List<PersonalTopTaskResponse> result = personalTop(actorId);
             audit.record(actorId, AuditAction.PERSONAL_TOP_TASKS_UPDATE, actorId,
-                    AuditDetails.of("taskCount", requested.size()));
+                    before, personalTopSnapshot(result));
             return result;
         } catch (RuntimeException ex) {
             audit.failure(failure, ex);
             throw ex;
         }
+    }
+
+    /** 个人十大任务名单的安全快照：只保存数量与有序任务标识。 */
+    private static AuditSnapshot personalTopSnapshot(List<PersonalTopTaskResponse> rows) {
+        String ids = rows.stream()
+                .map(row -> String.valueOf(row.task().id()))
+                .collect(java.util.stream.Collectors.joining(","));
+        return AuditSnapshot.of("taskCount", rows.size()).put("taskIds", ids);
     }
 
     // ── 内部 ─────────────────────────────────────────────────────

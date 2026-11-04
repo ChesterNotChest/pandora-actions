@@ -7110,80 +7110,16 @@ extension $AuditDayStatExtension on AuditDayStat {
 }
 
 @JsonSerializable(explicitToJson: true)
-class AuditDetail {
-  const AuditDetail({this.key, this.truncated, this.value});
-
-  factory AuditDetail.fromJson(Map<String, dynamic> json) =>
-      _$AuditDetailFromJson(json);
-
-  static const toJsonFactory = _$AuditDetailToJson;
-  Map<String, dynamic> toJson() => _$AuditDetailToJson(this);
-
-  @JsonKey(name: 'key')
-  final String? key;
-  @JsonKey(name: 'truncated')
-  final bool? truncated;
-  @JsonKey(name: 'value')
-  final dynamic value;
-  static const fromJsonFactory = _$AuditDetailFromJson;
-
-  @override
-  bool operator ==(Object other) {
-    return identical(this, other) ||
-        (other is AuditDetail &&
-            (identical(other.key, key) ||
-                const DeepCollectionEquality().equals(other.key, key)) &&
-            (identical(other.truncated, truncated) ||
-                const DeepCollectionEquality().equals(
-                  other.truncated,
-                  truncated,
-                )) &&
-            (identical(other.value, value) ||
-                const DeepCollectionEquality().equals(other.value, value)));
-  }
-
-  @override
-  String toString() => jsonEncode(this);
-
-  @override
-  int get hashCode =>
-      const DeepCollectionEquality().hash(key) ^
-      const DeepCollectionEquality().hash(truncated) ^
-      const DeepCollectionEquality().hash(value) ^
-      runtimeType.hashCode;
-}
-
-extension $AuditDetailExtension on AuditDetail {
-  AuditDetail copyWith({String? key, bool? truncated, dynamic value}) {
-    return AuditDetail(
-      key: key ?? this.key,
-      truncated: truncated ?? this.truncated,
-      value: value ?? this.value,
-    );
-  }
-
-  AuditDetail copyWithWrapped({
-    Wrapped<String?>? key,
-    Wrapped<bool?>? truncated,
-    Wrapped<dynamic>? value,
-  }) {
-    return AuditDetail(
-      key: (key != null ? key.value : this.key),
-      truncated: (truncated != null ? truncated.value : this.truncated),
-      value: (value != null ? value.value : this.value),
-    );
-  }
-}
-
-@JsonSerializable(explicitToJson: true)
 class AuditLogItem {
   const AuditLogItem({
     this.action,
     this.actorName,
     this.actorPosition,
     this.actorUserId,
-    this.details,
-    this.detailsTruncated,
+    this.afterJson,
+    this.afterTruncated,
+    this.beforeJson,
+    this.beforeTruncated,
     this.errorCode,
     this.errorReason,
     this.id,
@@ -7213,10 +7149,14 @@ class AuditLogItem {
   final String? actorPosition;
   @JsonKey(name: 'actorUserId')
   final int? actorUserId;
-  @JsonKey(name: 'details', defaultValue: <AuditDetail>[])
-  final List<AuditDetail>? details;
-  @JsonKey(name: 'detailsTruncated')
-  final bool? detailsTruncated;
+  @JsonKey(name: 'afterJson')
+  final Map<String, dynamic>? afterJson;
+  @JsonKey(name: 'afterTruncated')
+  final bool? afterTruncated;
+  @JsonKey(name: 'beforeJson')
+  final Map<String, dynamic>? beforeJson;
+  @JsonKey(name: 'beforeTruncated')
+  final bool? beforeTruncated;
   @JsonKey(name: 'errorCode')
   final String? errorCode;
   @JsonKey(name: 'errorReason')
@@ -7266,15 +7206,25 @@ class AuditLogItem {
                   other.actorUserId,
                   actorUserId,
                 )) &&
-            (identical(other.details, details) ||
+            (identical(other.afterJson, afterJson) ||
                 const DeepCollectionEquality().equals(
-                  other.details,
-                  details,
+                  other.afterJson,
+                  afterJson,
                 )) &&
-            (identical(other.detailsTruncated, detailsTruncated) ||
+            (identical(other.afterTruncated, afterTruncated) ||
                 const DeepCollectionEquality().equals(
-                  other.detailsTruncated,
-                  detailsTruncated,
+                  other.afterTruncated,
+                  afterTruncated,
+                )) &&
+            (identical(other.beforeJson, beforeJson) ||
+                const DeepCollectionEquality().equals(
+                  other.beforeJson,
+                  beforeJson,
+                )) &&
+            (identical(other.beforeTruncated, beforeTruncated) ||
+                const DeepCollectionEquality().equals(
+                  other.beforeTruncated,
+                  beforeTruncated,
                 )) &&
             (identical(other.errorCode, errorCode) ||
                 const DeepCollectionEquality().equals(
@@ -7329,8 +7279,10 @@ class AuditLogItem {
       const DeepCollectionEquality().hash(actorName) ^
       const DeepCollectionEquality().hash(actorPosition) ^
       const DeepCollectionEquality().hash(actorUserId) ^
-      const DeepCollectionEquality().hash(details) ^
-      const DeepCollectionEquality().hash(detailsTruncated) ^
+      const DeepCollectionEquality().hash(afterJson) ^
+      const DeepCollectionEquality().hash(afterTruncated) ^
+      const DeepCollectionEquality().hash(beforeJson) ^
+      const DeepCollectionEquality().hash(beforeTruncated) ^
       const DeepCollectionEquality().hash(errorCode) ^
       const DeepCollectionEquality().hash(errorReason) ^
       const DeepCollectionEquality().hash(id) ^
@@ -7349,8 +7301,10 @@ extension $AuditLogItemExtension on AuditLogItem {
     String? actorName,
     String? actorPosition,
     int? actorUserId,
-    List<AuditDetail>? details,
-    bool? detailsTruncated,
+    Map<String, dynamic>? afterJson,
+    bool? afterTruncated,
+    Map<String, dynamic>? beforeJson,
+    bool? beforeTruncated,
     String? errorCode,
     String? errorReason,
     int? id,
@@ -7366,8 +7320,10 @@ extension $AuditLogItemExtension on AuditLogItem {
       actorName: actorName ?? this.actorName,
       actorPosition: actorPosition ?? this.actorPosition,
       actorUserId: actorUserId ?? this.actorUserId,
-      details: details ?? this.details,
-      detailsTruncated: detailsTruncated ?? this.detailsTruncated,
+      afterJson: afterJson ?? this.afterJson,
+      afterTruncated: afterTruncated ?? this.afterTruncated,
+      beforeJson: beforeJson ?? this.beforeJson,
+      beforeTruncated: beforeTruncated ?? this.beforeTruncated,
       errorCode: errorCode ?? this.errorCode,
       errorReason: errorReason ?? this.errorReason,
       id: id ?? this.id,
@@ -7385,8 +7341,10 @@ extension $AuditLogItemExtension on AuditLogItem {
     Wrapped<String?>? actorName,
     Wrapped<String?>? actorPosition,
     Wrapped<int?>? actorUserId,
-    Wrapped<List<AuditDetail>?>? details,
-    Wrapped<bool?>? detailsTruncated,
+    Wrapped<Map<String, dynamic>?>? afterJson,
+    Wrapped<bool?>? afterTruncated,
+    Wrapped<Map<String, dynamic>?>? beforeJson,
+    Wrapped<bool?>? beforeTruncated,
     Wrapped<String?>? errorCode,
     Wrapped<String?>? errorReason,
     Wrapped<int?>? id,
@@ -7404,10 +7362,14 @@ extension $AuditLogItemExtension on AuditLogItem {
           ? actorPosition.value
           : this.actorPosition),
       actorUserId: (actorUserId != null ? actorUserId.value : this.actorUserId),
-      details: (details != null ? details.value : this.details),
-      detailsTruncated: (detailsTruncated != null
-          ? detailsTruncated.value
-          : this.detailsTruncated),
+      afterJson: (afterJson != null ? afterJson.value : this.afterJson),
+      afterTruncated: (afterTruncated != null
+          ? afterTruncated.value
+          : this.afterTruncated),
+      beforeJson: (beforeJson != null ? beforeJson.value : this.beforeJson),
+      beforeTruncated: (beforeTruncated != null
+          ? beforeTruncated.value
+          : this.beforeTruncated),
       errorCode: (errorCode != null ? errorCode.value : this.errorCode),
       errorReason: (errorReason != null ? errorReason.value : this.errorReason),
       id: (id != null ? id.value : this.id),

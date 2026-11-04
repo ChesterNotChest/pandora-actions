@@ -131,10 +131,10 @@ public class UserDepartmentService {
         AuditEvent failure = request.deptId() == null || request.userId() == null
                 ? AuditEvent.failure(actor.id(), AuditAction.DEPARTMENT_MEMBER_ADD,
                         failureType, request.deptId() == null ? null : request.deptId().longValue(),
-                        null, null, AuditDetails.empty())
+                        null, null, AuditSnapshot.empty())
                 : AuditEvent.failure(actor.id(), AuditAction.DEPARTMENT_MEMBER_ADD,
                         failureType, request.deptId().longValue(),
-                        AuditRelatedType.USER, request.userId(), AuditDetails.empty());
+                        AuditRelatedType.USER, request.userId(), AuditSnapshot.empty());
         try {
             requireBothEnds(request.userId(), request.deptId());
             boolean unconditional = requireDepartmentEditBase(actor);
@@ -149,11 +149,16 @@ public class UserDepartmentService {
             if (!OrganizationPositionLimits.allowsDepartmentMember(target.role())) {
                 throw BusinessException.invalid("userId", "目标用户职位高于部门层级");
             }
+            boolean wasMember = userDepartmentRepository.findByUserIdAndDeptId(
+                            request.userId(), request.deptId())
+                    .map(relation -> relation.getStatus() == RecordStatus.ENABLED)
+                    .orElse(false);
             userDepartmentRepository.upsertEnabled(request.userId(), request.deptId());
             audit.record(actor.id(), AuditAction.DEPARTMENT_MEMBER_ADD,
                     request.deptId().longValue(),
                     AuditRelatedType.USER, request.userId(),
-                    AuditDetails.of("name", department.getDeptName()));
+                    membershipSnapshot(department, request.userId(), wasMember),
+                    membershipSnapshot(department, request.userId(), true));
             return new UserDepartmentEntry(request.userId(), request.deptId());
         } catch (RuntimeException ex) {
             audit.failure(failure, ex);
@@ -173,10 +178,10 @@ public class UserDepartmentService {
         AuditEvent failure = userId == null || deptId == null
                 ? AuditEvent.failure(actor.id(), AuditAction.DEPARTMENT_MEMBER_REMOVE,
                         AuditTargetType.DEPARTMENT, deptId == null ? null : deptId.longValue(),
-                        null, null, AuditDetails.empty())
+                        null, null, AuditSnapshot.empty())
                 : AuditEvent.failure(actor.id(), AuditAction.DEPARTMENT_MEMBER_REMOVE,
                         AuditTargetType.DEPARTMENT, deptId.longValue(),
-                        AuditRelatedType.USER, userId, AuditDetails.empty());
+                        AuditRelatedType.USER, userId, AuditSnapshot.empty());
         try {
             requireBothEnds(userId, deptId);
             boolean unconditional = requireDepartmentEditBase(actor);
@@ -191,10 +196,13 @@ public class UserDepartmentService {
                         Map.of("deptId", "移除该归属会破坏团队归属一致性"));
             }
             Optional<UserDepartment> existing = userDepartmentRepository.findByUserIdAndDeptId(userId, deptId);
+            boolean wasMember = existing.isPresent()
+                    && existing.get().getStatus() == RecordStatus.ENABLED;
             if (existing.isEmpty() || existing.get().getStatus() == RecordStatus.DISABLED) {
                 audit.record(actor.id(), AuditAction.DEPARTMENT_MEMBER_REMOVE,
                         deptId.longValue(), AuditRelatedType.USER, userId,
-                        AuditDetails.of("name", department.getDeptName()));
+                        membershipSnapshot(department, userId, wasMember),
+                        membershipSnapshot(department, userId, false));
                 return;
             }
             UserDepartment relation = existing.get();
@@ -202,7 +210,8 @@ public class UserDepartmentService {
             userDepartmentRepository.save(relation);
             audit.record(actor.id(), AuditAction.DEPARTMENT_MEMBER_REMOVE,
                     deptId.longValue(), AuditRelatedType.USER, userId,
-                    AuditDetails.of("name", department.getDeptName()));
+                    membershipSnapshot(department, userId, wasMember),
+                    membershipSnapshot(department, userId, false));
         } catch (RuntimeException ex) {
             audit.failure(failure, ex);
             throw ex;
@@ -286,6 +295,13 @@ public class UserDepartmentService {
         if (!fields.isEmpty()) {
             throw new BusinessException("VALIDATION_FAILED", 400, "请求参数校验失败", fields);
         }
+    }
+
+    private static AuditSnapshot membershipSnapshot(Department department, Long userId,
+                                                     boolean selected) {
+        return AuditSnapshots.membership("DEPARTMENT", department.getDeptId(), userId, "MEMBER")
+                .put("deptName", department.getDeptName())
+                .put("selected", selected);
     }
 
     private static UserDepartmentEntry toEntry(UserDepartment relation) {

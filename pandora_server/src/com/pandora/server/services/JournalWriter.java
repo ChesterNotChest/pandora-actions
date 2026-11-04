@@ -152,8 +152,8 @@ public class JournalWriter {
                     ? AuditAction.JOURNAL_UPDATE
                     : failureAction(date);
             audit.failure(AuditEvent.failure(actor.id(), action, targetId[0],
-                    AuditDetails.of("businessDate", date == null ? null : date.toString())
-                            .add("contentSummary", content)), ex);
+                    AuditSnapshot.of("businessDate", date == null ? null : date.toString())
+                            .put("contentSummary", AuditSnapshots.summary(content))), ex);
             throw ex;
         }
     }
@@ -169,7 +169,7 @@ public class JournalWriter {
         } catch (RuntimeException ex) {
             // 首次查找也属于已认证 UPDATE；仅使用请求已知信息，不为审计补读正文。
             audit.failure(AuditEvent.failure(actor.id(), AuditAction.JOURNAL_UPDATE, id,
-                    AuditDetails.of("contentSummary", content)), ex);
+                    AuditSnapshot.of("contentSummary", AuditSnapshots.summary(content))), ex);
             throw ex;
         }
         // 已按 id 读到现有行：把它作为失败审计的 UPDATE 身份传入，不再查第二遍正文。
@@ -188,14 +188,14 @@ public class JournalWriter {
             throw BusinessException.conflict();
         }
         requireToday(date);
+        AuditSnapshot before = AuditSnapshots.journal(journal, null, null);
         journal.rewrite(content);
         // 正文/引用与当前业务日同源；跨过业务日界时事务整体回滚。
         requireToday(date);
-        AuditDetails details = AuditDetails.of("businessDate", date.toString())
-                .add("contentSummary", content);
-        audit.record(actor.id(), AuditAction.JOURNAL_UPDATE, journal.getId(), details);
+        AuditSnapshot after = AuditSnapshots.journal(journal, null, null);
+        audit.record(actor.id(), AuditAction.JOURNAL_UPDATE, journal.getId(), before, after);
         registerCommitCheck(() -> requireToday(date),
-                AuditEvent.failure(actor.id(), AuditAction.JOURNAL_UPDATE, journal.getId(), details));
+                AuditEvent.failure(actor.id(), AuditAction.JOURNAL_UPDATE, journal.getId(), before));
         return viewWithTags(journal);
     }
 
@@ -224,13 +224,11 @@ public class JournalWriter {
         AuditAction action = JournalAccess.isToday(date, dates.today())
                 ? AuditAction.JOURNAL_CREATE
                 : AuditAction.JOURNAL_BACKFILL;
-        AuditDetails details = AuditDetails.of("businessDate", date.toString())
-                .add("contentSummary", content)
-                .add("initialTagCount", selected.size());
-        audit.record(actor.id(), action, journal.getId(), details);
+        AuditSnapshot after = AuditSnapshots.journal(journal, selected.size(), null);
+        audit.record(actor.id(), action, journal.getId(), AuditSnapshot.empty(), after);
         // 创建事务若在提交前跨出窗口而回滚，目标 id 也随之失效，失败记录不得伪造它。
         registerCommitCheck(() -> requireCreateWindow(date),
-                AuditEvent.failure(actor.id(), action, null, details));
+                AuditEvent.failure(actor.id(), action, null, AuditSnapshot.empty()));
         return viewWithTags(journal);
     }
 

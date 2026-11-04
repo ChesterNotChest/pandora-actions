@@ -346,6 +346,10 @@ class _TargetBlock extends StatelessWidget {
             style: styles.dense.copyWith(color: colors.inkMuted),
           ),
         ],
+        if (entry.isTrigger) ...<Widget>[
+          const SizedBox(height: AppSpace.xxs),
+          _TriggerTag(id: entry.id),
+        ],
       ],
     );
   }
@@ -426,6 +430,49 @@ class _ResultTag extends StatelessWidget {
             style: styles.dense.copyWith(
               color: colors.ink,
               fontWeight: FontWeight.w600,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _TriggerTag extends StatelessWidget {
+  const _TriggerTag({super.key, required this.id});
+
+  final String id;
+
+  @override
+  Widget build(BuildContext context) {
+    final AppTextStyles styles = AppTheme.text(context);
+    final AppColors colors = AppTheme.colors(context);
+    return Container(
+      key: ValueKey<String>('audit-trigger-chip-$id'),
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppSpace.sm,
+        vertical: AppSpace.xxs + 2,
+      ),
+      decoration: BoxDecoration(
+        color: Color.alphaBlend(
+          colors.butter.withValues(alpha: 0.55),
+          colors.surface,
+        ),
+        borderRadius: AppRadius.chipBorder,
+        border: Border.all(color: colors.hairline, width: AppStroke.hair),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: <Widget>[
+          Icon(Icons.bolt_outlined, size: 14, color: colors.ink),
+          const SizedBox(width: 3),
+          Flexible(
+            child: Text(
+              AuditTexts.triggerLabel,
+              style: styles.dense.copyWith(
+                color: colors.ink,
+                fontWeight: FontWeight.w600,
+              ),
             ),
           ),
         ],

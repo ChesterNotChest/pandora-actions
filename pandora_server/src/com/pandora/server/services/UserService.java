@@ -216,7 +216,7 @@ public class UserService {
     @Transactional
     public UserDtos.InitialPasswordDelivered create(UserFact actor, UserDtos.CreateRequest request) {
         AuditEvent failure = AuditEvent.failure(actor.id(), AuditAction.USER_CREATE, null,
-                AuditDetails.of("username", request == null ? null : request.username()));
+                AuditSnapshot.of("username", request == null ? null : request.username()));
         try {
             requireAdministrator(actor);
 
@@ -249,7 +249,7 @@ public class UserService {
             // 明文只交到这里为止：仓储入口负责散列，之后再也读不出来。
             User saved = userRepository.saveWithPassword(user, initialPassword);
             audit.record(actor.id(), AuditAction.USER_CREATE, saved.getId(),
-                    AuditDetails.of("username", saved.getUsername()));
+                    AuditSnapshot.empty(), AuditSnapshots.user(saved));
             return new UserDtos.InitialPasswordDelivered(saved.getId(), saved.getUsername(), initialPassword);
         } catch (RuntimeException ex) {
             audit.failure(failure, ex);
@@ -276,7 +276,7 @@ public class UserService {
     @Transactional
     public UserDtos.Detail update(UserFact actor, Long userId, UserDtos.UpdateRequest request) {
         AuditEvent failure = AuditEvent.failure(actor.id(), AuditAction.USER_UPDATE, userId,
-                AuditDetails.of("changedFields", changedFields(request)));
+                AuditSnapshot.of("changedFields", changedFields(request)));
         try {
             lockUser(userId);
             User target = requireExisting(userId);
@@ -319,6 +319,7 @@ public class UserService {
                 throw BusinessException.conflict();
             }
 
+            AuditSnapshot before = AuditSnapshots.user(target);
             if (wanted != null) {
                 target.setPosition(wanted);
             }
@@ -347,7 +348,7 @@ public class UserService {
                 departureRelations.reconcileViewRelationsAfterPositionChange(userId);
             }
             audit.record(actor.id(), AuditAction.USER_UPDATE, userId,
-                    AuditDetails.of("changedFields", changedFields(request)));
+                    before, AuditSnapshots.user(target));
             return saved;
         } catch (RuntimeException ex) {
             audit.failure(failure, ex);
@@ -368,7 +369,7 @@ public class UserService {
     @Transactional
     public UserDtos.Detail updateSelf(UserFact actor, UserDtos.SelfUpdateRequest request) {
         AuditEvent failure = AuditEvent.failure(actor.id(), AuditAction.PROFILE_UPDATE, actor.id(),
-                AuditDetails.of("changedFields", changedFields(request)));
+                AuditSnapshot.of("changedFields", changedFields(request)));
         try {
             lockUser(actor.id());
             User target = requireExisting(actor.id());
@@ -380,6 +381,7 @@ public class UserService {
             String phone = request.phone() == null ? null : validatePhone(request.phone());
             String mbti = request.mbti() == null ? null : normalizeMbti(request.mbti());
 
+            AuditSnapshot before = AuditSnapshots.user(target);
             if (request.email() != null) {
                 target.setEmail(email);
             }
@@ -394,7 +396,7 @@ public class UserService {
             }
             UserDtos.Detail saved = toDetail(userRepository.save(target));
             audit.record(actor.id(), AuditAction.PROFILE_UPDATE, actor.id(),
-                    AuditDetails.of("changedFields", changedFields(request)));
+                    before, AuditSnapshots.user(target));
             return saved;
         } catch (RuntimeException ex) {
             audit.failure(failure, ex);
@@ -419,12 +421,13 @@ public class UserService {
     @Transactional(isolation = Isolation.READ_COMMITTED)
     public void disable(UserFact actor, Long userId) {
         AuditEvent failure = AuditEvent.failure(actor.id(), AuditAction.USER_DISABLE, userId,
-                AuditDetails.of("changedFields", "status"));
+                AuditSnapshot.of("changedFields", "status"));
         try {
             requireAdministrator(actor);
             lockUser(userId);
             User target = requireExisting(userId);
 
+            AuditSnapshot before = AuditSnapshots.user(target);
             if (target.getStatus() != AccountStatus.DISABLED) {
                 target.setStatus(AccountStatus.DISABLED);
                 userRepository.save(target);
@@ -433,7 +436,7 @@ public class UserService {
             departureRelations.cascadeDeparture(target.getId());
             sessions.revokeAllOf(target.getId());
             audit.record(actor.id(), AuditAction.USER_DISABLE, target.getId(),
-                    AuditDetails.of("changedFields", "status"));
+                    before, AuditSnapshots.user(target));
         } catch (RuntimeException ex) {
             audit.failure(failure, ex);
             throw ex;
@@ -472,7 +475,7 @@ public class UserService {
     @Transactional
     public void changeOwnPassword(UserFact actor, String currentPassword, String newPassword) {
         AuditEvent failure = AuditEvent.failure(actor.id(), AuditAction.OWN_PASSWORD_CHANGE,
-                actor.id(), AuditDetails.of("credentialReset", true));
+                actor.id(), AuditSnapshot.empty());
         try {
             lockUser(actor.id());
             User target = requireExisting(actor.id());
@@ -483,8 +486,9 @@ public class UserService {
             // 不经手散列：明文只交给仓储的入口。
             userRepository.saveWithPassword(target, newPassword);
             sessions.revokeAllOf(target.getId());
+            // 口令没有可读的新状态：after 为空，按触发式操作记录。
             audit.record(actor.id(), AuditAction.OWN_PASSWORD_CHANGE, actor.id(),
-                    AuditDetails.of("credentialReset", true));
+                    AuditSnapshots.user(target), AuditSnapshot.empty());
         } catch (RuntimeException ex) {
             audit.failure(failure, ex);
             throw ex;
@@ -501,7 +505,7 @@ public class UserService {
     @Transactional
     public UserDtos.InitialPasswordDelivered resetPassword(UserFact actor, Long targetUserId) {
         AuditEvent failure = AuditEvent.failure(actor.id(), AuditAction.USER_PASSWORD_RESET,
-                targetUserId, AuditDetails.of("credentialReset", true));
+                targetUserId, AuditSnapshot.empty());
         try {
             requireAdministrator(actor);
             lockUser(targetUserId);
@@ -511,8 +515,9 @@ public class UserService {
             userRepository.saveWithPassword(target, newPassword);
             // 管理员接管账号后，旧口令留下的会话没有理由继续通行。
             sessions.revokeAllOf(target.getId());
+            // 口令没有可读的新状态：after 为空，按触发式操作记录。
             audit.record(actor.id(), AuditAction.USER_PASSWORD_RESET, target.getId(),
-                    AuditDetails.of("credentialReset", true));
+                    AuditSnapshots.user(target), AuditSnapshot.empty());
             return new UserDtos.InitialPasswordDelivered(target.getId(), target.getUsername(), newPassword);
         } catch (RuntimeException ex) {
             audit.failure(failure, ex);

@@ -13,7 +13,10 @@ import org.springframework.stereotype.Component;
  *
  * <p>成功和失败共用同一套字段校验与 actor 快照读取；事务边界由调用方决定：成功
  * 路径传入业务事务，失败路径由 {@link AuditFailureWriter} 用独立事务调用。本类
- * 不查询业务目标、不补名称、不读取请求体。</p>
+ * 不查询业务目标、不补名称、不读取请求体。
+ *
+ * <p>操作前/操作后快照在此统一编码。空的 after 快照按触发式操作落为 NULL；
+ * 空的 before 快照仍保存为 `{}`，使“创建操作没有前态”与“字段缺失”可区分。
  */
 @Component
 public class AuditAppender {
@@ -34,34 +37,34 @@ public class AuditAppender {
     public BusinessAuditLog appendSuccess(long actorId, AuditAction action,
                                           AuditTargetType targetType, Long targetId,
                                           AuditRelatedType relatedType, Long relatedId,
-                                          AuditDetails details) {
+                                          AuditSnapshot before, AuditSnapshot after) {
         return append(actorId, action, targetType, targetId, relatedType, relatedId,
-                details, true, null, null);
+                before, after, true, null, null);
     }
 
     /** 失败审计：由独立事务调用，错误码/原因必须已经映射为安全文案。 */
     public BusinessAuditLog appendFailure(AuditEvent event) {
         return append(event.actorId(), event.action(), event.targetType(), event.targetId(),
-                event.relatedType(), event.relatedId(), event.details(),
+                event.relatedType(), event.relatedId(), event.before(), null,
                 false, eventErrorCode(event), eventErrorReason(event));
     }
 
     private BusinessAuditLog append(long actorId, AuditAction action,
                                     AuditTargetType targetType, Long targetId,
                                     AuditRelatedType relatedType, Long relatedId,
-                                    AuditDetails details, boolean success,
-                                    String errorCode, String errorReason) {
+                                    AuditSnapshot before, AuditSnapshot after,
+                                    boolean success, String errorCode, String errorReason) {
         validate(action, targetType, targetId, relatedType, relatedId, success);
         if (!success && (errorCode == null || errorReason == null)) {
             throw new IllegalArgumentException("失败审计必须带安全错误码与原因");
         }
         AuditActorFactsPort.Snapshot actor = actors.find(actorId)
                 .orElseThrow(() -> new IllegalStateException("审计操作者不存在: " + actorId));
-        AuditDetails safe = details == null ? AuditDetails.empty() : details;
-        AuditDetails withBaseline = safe.withBaseline(targetType, relatedType);
-        // 成功路径的未知键让业务回滚；失败路径只保留动作白名单并标记截断。
-        AuditDetails enforced = AuditDetailPolicy.enforce(action, withBaseline, success);
-        AuditDetailsCodec.Encoded encoded = AuditDetailsCodec.encode(enforced);
+        AuditSnapshotCodec.Encoded beforeEncoded =
+                AuditSnapshotCodec.encode(before == null ? AuditSnapshot.empty() : before);
+        AuditSnapshotCodec.Encoded afterEncoded = after == null || after.isEmpty()
+                ? null
+                : AuditSnapshotCodec.encode(after);
         BusinessAuditLog entry = new BusinessAuditLog(
                 BusinessTime.truncateToMillis(time.now()),
                 actorId,
@@ -75,8 +78,10 @@ public class AuditAppender {
                 success,
                 errorCode,
                 errorReason,
-                encoded.json(),
-                encoded.truncated());
+                beforeEncoded.json(),
+                afterEncoded == null ? null : afterEncoded.json(),
+                beforeEncoded.truncated(),
+                afterEncoded != null && afterEncoded.truncated());
         return logs.save(entry);
     }
 

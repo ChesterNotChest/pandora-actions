@@ -53,7 +53,7 @@ class AuditTexts {
   static const String nextPageLabel = '下一页';
   static const String lastPageLabel = '已到最后一页';
 
-  static const String detailTitle = '操作详情';
+  static const String detailTitle = '操作记录';
   static const String detailActor = '操作者';
   static const String detailAction = '动作';
   static const String detailTarget = '目标';
@@ -63,10 +63,14 @@ class AuditTexts {
   static const String detailResult = '结果';
   static const String detailErrorCode = '失败码';
   static const String detailErrorReason = '失败原因';
-  static const String detailFieldsTitle = '结构化详情';
-  static const String detailNoFields = '暂无详情';
-  static const String detailsTruncatedNotice = '部分详情已截断';
-  static const String detailTruncatedSuffix = '（已截断）';
+  static const String detailBeforeTitle = '操作前（before_json）';
+  static const String detailAfterTitle = '操作后（after_json）';
+  static const String detailBeforeEmpty = '无（创建操作没有操作前状态）';
+  static const String detailAfterEmpty = '无（触发式操作没有操作后状态）';
+  static const String detailAfterFailed = '无（操作失败，未产生操作后状态）';
+  static const String triggerLabel = '触发式操作';
+  static const String beforeTruncatedNotice = '操作前快照已截断';
+  static const String afterTruncatedNotice = '操作后快照已截断';
   static const String copyLabel = '复制记录';
   static const String copiedMessage = '已复制';
   static const String copyFailedMessage = '复制失败，请重试';
@@ -87,32 +91,6 @@ class AuditTexts {
   static String countSummary({required int total}) => '当前筛选共 $total 条';
 
   static String pageLabel(int page) => '第 ${page + 1} 页';
-
-  static String detailFieldLabel(String key) => switch (key) {
-    'changedFields' => '修改字段',
-    'username' => '登录名',
-    'credentialReset' => '凭据已重置',
-    'name' => '名称',
-    'status' => '状态',
-    'memberRole' => '成员角色',
-    'title' => '标题',
-    'sectionKeys' => '配置分区',
-    'itemCount' => '条目数',
-    'dueDate' => '截止日期',
-    'assigneeCount' => '关联人数',
-    'addedCount' => '新增人数',
-    'removedCount' => '移除人数',
-    'businessDate' => '业务日期',
-    'contentSummary' => '内容摘要',
-    'referenceCount' => '引用数',
-    'initialTagCount' => '初始标签数',
-    'color' => '颜色',
-    'tagName' => '标签名',
-    'commentId' => '评论 id',
-    'taskCount' => '任务数',
-    'changedOrder' => '顺序变化',
-    _ => key,
-  };
 
   static String wallCellText({
     required String date,

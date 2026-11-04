@@ -415,7 +415,9 @@ class UserDepartmentServiceTest {
 
         assertThat(first).isEqualTo(second);
         verify(userDepartmentRepository, times(2)).upsertEnabled(TARGET_USER_ID, DEPARTMENT_ID);
-        verify(userDepartmentRepository, never()).findByUserIdAndDeptId(any(), any());
+        // 为审计 before_json 读取当前关系状态；只读、不写，仍由同一条原子 upsert 落库。
+        verify(userDepartmentRepository, times(2))
+                .findByUserIdAndDeptId(TARGET_USER_ID, DEPARTMENT_ID);
         verify(userDepartmentRepository, never()).save(any(UserDepartment.class));
     }
 

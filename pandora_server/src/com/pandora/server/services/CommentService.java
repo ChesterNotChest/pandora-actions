@@ -48,11 +48,11 @@ public class CommentService {
         AuditEvent failure = request == null
                 ? AuditEvent.failure(actor.id(), AuditAction.COMMENT_CREATE,
                         AuditTargetType.COMMENT, null, null, null,
-                        AuditDetails.of("contentSummary", null))
+                        AuditSnapshot.empty())
                 : AuditEvent.failure(actor.id(), AuditAction.COMMENT_CREATE,
                         AuditTargetType.COMMENT, null,
                         relatedType(request.targetType()), request.targetId(),
-                        AuditDetails.of("contentSummary", request.comment()));
+                        AuditSnapshot.of("contentSummary", AuditSnapshots.summary(request.comment())));
         try {
             String body = request.comment() == null ? "" : request.comment().strip();
             if (body.isBlank() || body.length() > 1000000) throw BusinessException.invalid("comment", "评论须为 1 至 1000000 字符");
@@ -62,7 +62,7 @@ public class CommentService {
             audit.record(actor.id(), AuditAction.COMMENT_CREATE,
                     AuditTargetType.COMMENT, comment.getId(),
                     relatedType(request.targetType()), request.targetId(),
-                    AuditDetails.of("contentSummary", body));
+                    AuditSnapshot.empty(), AuditSnapshots.comment(comment));
             return view(comment, comments.authorNames(List.of(actor.id())));
         } catch (RuntimeException ex) {
             audit.failure(failure, ex);

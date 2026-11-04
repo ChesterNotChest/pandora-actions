@@ -42,9 +42,9 @@ public class JpaAdminAuditRecorder implements AdminAuditRecorder {
     @Transactional(propagation = Propagation.MANDATORY)
     public void record(long actorId, AuditAction action, AuditTargetType targetType,
                        Long targetId, AuditRelatedType relatedType, Long relatedId,
-                       AuditDetails details) {
+                       AuditSnapshot before, AuditSnapshot after) {
         appender.appendSuccess(actorId, action, targetType, targetId,
-                relatedType, relatedId, details);
+                relatedType, relatedId, before, after);
     }
 
     @Override

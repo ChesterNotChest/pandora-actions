@@ -30,14 +30,10 @@ Map<String, Object?> _sensitiveRowJson() => <String, Object?>{
   'success': true,
   'errorCode': null,
   'errorReason': null,
-  'details': <Object?>[
-    <String, Object?>{
-      'key': 'credentialReset',
-      'value': true,
-      'truncated': false,
-    },
-  ],
-  'detailsTruncated': false,
+  'beforeJson': <String, Object?>{'username': 'reset.user'},
+  'afterJson': null,
+  'beforeTruncated': false,
+  'afterTruncated': false,
   // 以下字段即使后端误带，也不得进入模型或页面。
   'newPassword': 'New-Pass-9911',
   'initialPassword': 'Init-Pass-7711',
@@ -115,8 +111,10 @@ void main() {
       find.byKey(const ValueKey<String>('audit-detail-toggle-21')),
     );
     await tester.pumpAndSettle();
-    expect(find.text('凭据已重置（credentialReset）'), findsOneWidget);
-    expect(find.text('true'), findsOneWidget);
+    // 快照只显示已脱敏的业务字段，且 after 为空表明触发式操作。
+    expect(find.text('username: '), findsOneWidget);
+    expect(find.text('"reset.user"'), findsOneWidget);
+    expect(find.text(AuditTexts.detailAfterEmpty), findsOneWidget);
 
     for (final String secret in <String>[
       'New-Pass-9911',
@@ -239,8 +237,9 @@ void main() {
     expect(entry.success, isTrue);
     expect(entry.errorCode, isNull);
     expect(entry.errorReason, isNull);
-    expect(entry.details.single.key, 'credentialReset');
-    expect(entry.details.single.value, 'true');
+    expect(entry.beforeJson['username'], 'reset.user');
+    expect(entry.afterJson, isNull);
+    expect(entry.isTrigger, isTrue);
     expect(entry.toString(), isNot(contains('secret')));
     expect(entry.toString(), isNot(contains('Pass')));
   });
@@ -263,14 +262,10 @@ void main() {
         'success': false,
         'errorCode': 'VALIDATION_FAILED',
         'errorReason': '提交内容未通过校验',
-        'details': <Object?>[
-          <String, Object?>{
-            'key': 'changedFields',
-            'value': 'username',
-            'truncated': false,
-          },
-        ],
-        'detailsTruncated': false,
+        'beforeJson': <String, Object?>{'username': 'new.user'},
+        'afterJson': null,
+        'beforeTruncated': false,
+        'afterTruncated': false,
       },
     );
     addTearDown(repository.close);

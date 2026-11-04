@@ -61,8 +61,8 @@ class AuditStatsApiTest {
 
     private void row(Instant at, long actorId, boolean success) {
         jdbc.update("insert into business_audit_log(occurred_at,actor_user_id,actor_name,"
-                        + "actor_position,action_code,target_type,target_id,success,details,details_truncated) "
-                        + "values(?,?,?,'管理员','TAG_CREATE','TAG',?,?,'[]',false)",
+                        + "actor_position,action_code,target_type,target_id,success,before_json) "
+                        + "values(?,?,?,'管理员','TAG_CREATE','TAG',?,?,'{}')",
                 LocalDateTime.ofInstant(at, ZoneOffset.UTC), actorId, "统计接口" + actorId,
                 targets.incrementAndGet(), success);
     }

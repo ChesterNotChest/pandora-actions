@@ -240,13 +240,13 @@ class AuditFailureMysqlTest {
         String name = "审计失败回滚-" + UUID.randomUUID();
         doThrow(new IllegalStateException("success audit down"))
                 .when(auditAppender).appendSuccess(anyLong(), eq(AuditAction.TAG_CREATE),
-                        any(), any(), any(), any(), any());
+                        any(), any(), any(), any(), any(), any());
         try {
             assertThrows(RuntimeException.class,
                     () -> tagService.create(founder, new TagWrite(name, "#112233")));
         } finally {
             doCallRealMethod().when(auditAppender).appendSuccess(anyLong(), eq(AuditAction.TAG_CREATE),
-                    any(), any(), any(), any(), any());
+                    any(), any(), any(), any(), any(), any());
         }
         assertEquals(0, jdbc.queryForObject(
                 "select count(*) from tag where content=?", Long.class, name));
@@ -423,7 +423,8 @@ class AuditFailureMysqlTest {
                 AuditAction.COMMENT_CREATE, AuditAction.TASK_CREATE)) {
             Map<String, Object> row = row(action);
             assertNotNull(row.get("error_code"), action + " 必须有稳定错误码");
-            assertNotNull(row.get("details"), action + " 必须有可用详情");
+            assertNotNull(row.get("before_json"), action + " 必须有可用的操作前快照");
+            assertNull(row.get("after_json"), action + " 失败时没有操作后状态");
         }
         assertEquals("FORBIDDEN", row(AuditAction.USER_UPDATE).get("error_code"));
         assertEquals("FORBIDDEN", row(AuditAction.TAG_CREATE).get("error_code"));

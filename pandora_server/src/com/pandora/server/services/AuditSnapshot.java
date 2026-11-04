@@ -1,37 +1,35 @@
 package com.pandora.server.services;
 
-import com.pandora.server.requests.AuditDetail;
-import com.pandora.server.schema.AuditRelatedType;
-import com.pandora.server.schema.AuditTargetType;
-
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Set;
 import java.util.regex.Pattern;
 
 /**
- * 系统日志详情的集中构造与安全边界。
+ * 系统日志的操作前/操作后 JSON 快照。
  *
- * <p>详情是有序的短键值列表，不是请求体、对象图或自由文本。每个动作只能在调用点
- * 放入已经加载、已经解释过的短业务事实；本类负责最终的长度、条目数和敏感字段校验。
- * 超过上限的值会截短并置 truncated，不会静默变成空壳。
+ * <p>快照是一个有序的扁平 JSON 对象：键为业务字段名，值为短标量。它替代了旧的
+ * 结构化详情列表，使管理端可以用统一的 JSON 树渲染一次操作的前后状态。
  *
- * <p>敏感字段按“键”而不是按业务模块拦截：只要键表示密码、凭据、证件、电话、邮箱、
- * 原始请求/响应或前后差异，就不写入。值中若出现完整证件号、手机号或邮箱，也统一
- * 替换为脱敏标记，避免业务摘要顺手带出个人信息。
+ * <p>本类集中执行安全边界：
+ * <ul>
+ *   <li>键按“语义”拦截密码、凭据、token、身份证、会话与原始载荷；</li>
+ *   <li>字符串值中的身份证号、手机号与邮箱统一脱敏；</li>
+ *   <li>单值长度、条目数与整体字节数有上限，超限明确标记 truncated，不静默丢空。</li>
+ * </ul>
  *
- * <p>值类型严格限定为 {@link String}、{@link Number}、{@link Boolean}；集合、对象图
- * 与请求载荷不会被 {@code String.valueOf} 自动转换。{@code contentSummary} 另有
- * 80 字符上限，正文摘要不会以通用 120 字符长值整段落表。
+ * <p>快照只接受短标量，不接受对象图、集合或请求体；嵌套结构由调用方展开成
+ * 有界计数/标识字段，避免把任意载荷写成“JSON 树”的深层节点。
  */
-public final class AuditDetails {
+public final class AuditSnapshot {
 
-    public static final int MAX_ENTRIES = 12;
-    public static final int MAX_KEY_LENGTH = 40;
-    public static final int MAX_VALUE_LENGTH = 120;
-    /** 内容摘要键使用更短的 80 字符上限；正文不得以通用长值形式落表。 */
-    public static final int MAX_SUMMARY_LENGTH = 80;
+    public static final int MAX_ENTRIES = 24;
+    public static final int MAX_KEY_LENGTH = 48;
+    public static final int MAX_VALUE_LENGTH = 200;
+    public static final int MAX_BYTES = 8192;
 
     // 允许常见分组空格/短横线：6-8-4 的 18 位证件；国家码 + 空格/短横线的手机号。
     private static final Pattern ID_CARD = Pattern.compile(
@@ -40,121 +38,97 @@ public final class AuditDetails {
             "(?<!\\d)(?:\\+?86[\\s-]?)?1[3-9](?:[\\s-]?\\d){9}(?!\\d)");
     private static final int MAX_EMAIL_LOCAL = 64;
     private static final int MAX_EMAIL_DOMAIN = 255;
-    /** 合法 DNS 单 label 上限；域名总长已由 255 上限约束，脱敏不另加更窄限制。 */
     private static final int MAX_EMAIL_TLD = 63;
     private static final String MASK = "[已脱敏]";
 
     private static final Set<String> FORBIDDEN_KEYS = Set.of(
-            "content", "body", "raw", "payload", "request", "response", "before", "after",
-            "diff", "change", "password", "passwd", "secret", "token", "authorization",
+            "content", "body", "raw", "payload", "request", "response", "diff", "change",
+            "before", "after", "password", "passwd", "secret", "token", "authorization",
             "cookie", "session", "idcard", "phone", "mobile", "email", "stack", "exception",
             "sql", "credential");
 
-    private final List<AuditDetail> entries;
+    private final LinkedHashMap<String, Object> values;
     private final boolean truncated;
 
-    private AuditDetails(List<AuditDetail> entries, boolean truncated) {
-        this.entries = List.copyOf(entries);
+    private AuditSnapshot(LinkedHashMap<String, Object> values, boolean truncated) {
+        this.values = values;
         this.truncated = truncated;
     }
 
-    /** 空详情；写入前仍会由记录器补上目标类型基线。 */
-    public static AuditDetails empty() {
-        return new AuditDetails(List.of(), false);
+    /** 空快照，编码为 `{}`。创建操作的 before 与触发式操作的 after 使用它。 */
+    public static AuditSnapshot empty() {
+        return new AuditSnapshot(new LinkedHashMap<>(), false);
     }
 
-    /** 从一条安全详情开始构造。 */
-    public static AuditDetails of(String key, Object value) {
-        return empty().add(key, value);
+    /** 从一条安全字段开始构造。 */
+    public static AuditSnapshot of(String key, Object value) {
+        return empty().put(key, value);
     }
 
     /**
-     * 追加一条详情。键或值不安全时跳过并标记截断，调用方不需要自己清洗。
-     *
-     * <p>返回值是不可变对象；每次追加都产生一份新列表，便于在事务里安全复用。
+     * 追加一条字段。不安全的键或非标量值会被跳过并标记截断，调用方无需自行清洗。
      */
-    public AuditDetails add(String key, Object value) {
-        if (entries.size() >= MAX_ENTRIES) {
+    public AuditSnapshot put(String key, Object value) {
+        if (values.size() >= MAX_ENTRIES) {
             return markTruncated();
         }
         String safeKey = safeKey(key);
         if (safeKey == null) {
             return markTruncated();
         }
+        if (value == null) {
+            // 可空业务字段（完成时间、生日等）没有值时不写空壳，也不构成“截断”。
+            return this;
+        }
+        if (value instanceof String text && text.isBlank()) {
+            return this;
+        }
         Object safeValue = safeValue(value);
         if (safeValue == null) {
+            // 非标量（对象图、集合、载荷）是越界输入，必须显式标记。
             return markTruncated();
         }
-        List<AuditDetail> next = new ArrayList<>(entries);
-        boolean cut = key.strip().codePointCount(0, key.strip().length()) > MAX_KEY_LENGTH;
-        int maxValueLength = "contentSummary".equals(safeKey)
-                ? MAX_SUMMARY_LENGTH : MAX_VALUE_LENGTH;
+        LinkedHashMap<String, Object> next = new LinkedHashMap<>(values);
+        boolean cut = false;
         if (safeValue instanceof String text) {
             int codePoints = text.codePointCount(0, text.length());
-            if (codePoints > maxValueLength) {
-                int end = text.offsetByCodePoints(0, maxValueLength - 1);
+            if (codePoints > MAX_VALUE_LENGTH) {
+                int end = text.offsetByCodePoints(0, MAX_VALUE_LENGTH - 1);
                 safeValue = text.substring(0, end) + "…";
                 cut = true;
             }
         }
-        next.add(new AuditDetail(safeKey, safeValue, cut));
-        return new AuditDetails(next, truncated || cut);
+        next.put(safeKey, safeValue);
+        return new AuditSnapshot(next, truncated || cut);
     }
 
-    /**
-     * 只保留给定键的条目；被丢弃的条目使整体 marked truncated。
-     *
-     * <p>失败路径用它在不覆盖原错误的前提下收紧到动作正向白名单；正常成功路径的
-     * 未知键应由中央策略直接拒绝，而不是静默过滤。
-     */
-    public AuditDetails retain(Set<String> allowedKeys) {
-        List<AuditDetail> kept = new ArrayList<>(entries.size());
-        boolean dropped = false;
-        for (AuditDetail entry : entries) {
-            if (allowedKeys.contains(entry.key())) {
-                kept.add(entry);
-            } else {
-                dropped = true;
-            }
+    /** 当字段名在快照中重复时，保留第一次出现的值，避免后续覆盖掩盖原始事实。 */
+    public AuditSnapshot putIfAbsent(String key, Object value) {
+        String safeKey = safeKey(key);
+        if (safeKey == null) {
+            return markTruncated();
         }
-        return new AuditDetails(kept, truncated || dropped);
+        if (values.containsKey(safeKey)) {
+            return this;
+        }
+        return put(key, value);
     }
 
     /** 显式标记发生过截断，例如调用方主动省略了超长列表。 */
-    public AuditDetails markTruncated() {
-        return new AuditDetails(entries, true);
+    public AuditSnapshot markTruncated() {
+        return new AuditSnapshot(values, true);
     }
 
-    /**
-     * 在详情前补目标类型基线，保证纯关系动作也至少有一条可解释内容。
-     *
-     * <p>目标/关联标识本身已经在记录列中，这里只放类型名，避免重复保存标识。
-     */
-    public AuditDetails withBaseline(AuditTargetType targetType, AuditRelatedType relatedType) {
-        List<AuditDetail> next = new ArrayList<>(MAX_ENTRIES);
-        next.add(new AuditDetail("targetType", targetType.name(), false));
-        if (relatedType != null && next.size() < MAX_ENTRIES) {
-            next.add(new AuditDetail("relatedType", relatedType.name(), false));
-        }
-        boolean cut = truncated;
-        for (AuditDetail entry : entries) {
-            if (next.size() >= MAX_ENTRIES) {
-                cut = true;
-                break;
-            }
-            // 保留原始 entry 的 truncated 标记；重新 add 会把“80 字+省略号”误判为未截断。
-            next.add(entry);
-            cut = cut || entry.truncated();
-        }
-        return new AuditDetails(next, cut);
-    }
-
-    public List<AuditDetail> entries() {
-        return entries;
+    public Map<String, Object> values() {
+        return java.util.Collections.unmodifiableMap(values);
     }
 
     public boolean truncated() {
         return truncated;
+    }
+
+    public boolean isEmpty() {
+        return values.isEmpty();
     }
 
     private static String safeKey(String raw) {
@@ -173,7 +147,7 @@ public final class AuditDetails {
                 || compact.contains("idcard") || compact.contains("token")
                 || compact.contains("secret") || compact.contains("authorization")
                 || compact.contains("cookie") || compact.contains("session")
-                || (compact.contains("credential") && !compact.equals("credentialreset"))) {
+                || compact.contains("credential")) {
             return null;
         }
         int codePoints = trimmed.codePointCount(0, trimmed.length());
@@ -184,6 +158,10 @@ public final class AuditDetails {
         return trimmed.substring(0, end);
     }
 
+    /**
+     * 只接受标量。对象图、集合与请求载荷不得经 {@code String.valueOf} 落表；
+     * 空字符串按“无值”处理，避免快照里出现无意义的空壳字段。
+     */
     private static Object safeValue(Object raw) {
         if (raw == null) {
             return null;
@@ -192,7 +170,6 @@ public final class AuditDetails {
             return raw;
         }
         if (!(raw instanceof String text)) {
-            // 已审边界只允许标量；对象图、集合与请求载荷不得经 String.valueOf 落表。
             return null;
         }
         if (text.isBlank()) {
@@ -207,9 +184,8 @@ public final class AuditDetails {
     /**
      * 线性邮箱脱敏。
      *
-     * <p>不使用无界 {@code .+@.+} 正则：在 100 万字符且没有 {@code @} 的标签/摘要上，
-     * 每个起点回退会退化为平方级。这里从每个 {@code @} 向左/右最多检查局部段和域名
-     * 上限，正常邮箱一次性替换，长无 @ 文本只做一次 indexOf 扫描。
+     * <p>不使用无界 {@code .+@.+} 正则：在长文本且没有 {@code @} 时，每个起点回退会
+     * 退化为平方级。这里从每个 {@code @} 向左/右最多检查局部段和域名上限。
      */
     private static String maskEmails(String text) {
         int length = text.length();
@@ -294,5 +270,10 @@ public final class AuditDetails {
     private static boolean isEmailDomain(char c) {
         return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z')
                 || (c >= '0' && c <= '9') || c == '.' || c == '-';
+    }
+
+    /** 供测试与编码器使用的有序键列表。 */
+    public List<String> keys() {
+        return new ArrayList<>(values.keySet());
     }
 }

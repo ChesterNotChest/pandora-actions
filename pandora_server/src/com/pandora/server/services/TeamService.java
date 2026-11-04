@@ -137,7 +137,7 @@ public class TeamService {
     public TeamDetail createTeam(CreateTeamRequest request) {
         UserFact actor = currentOperatorProvider.currentOperator();
         AuditEvent failure = AuditEvent.failure(actor.id(), AuditAction.TEAM_CREATE, null,
-                AuditDetails.of("name", request.teamName()));
+                AuditSnapshot.of("teamName", request.teamName()));
         try {
             if (request.deptId() == null) {
                 throw new BusinessException("VALIDATION_FAILED", 400, "请求参数校验失败",
@@ -156,7 +156,7 @@ public class TeamService {
             requireLeaderBelongsToDepartment(leaderId, department.getDeptId());
             Team created = teamRepository.save(new Team(request.teamName().trim(), department.getDeptId(), leaderId));
             audit.record(actor.id(), AuditAction.TEAM_CREATE, created.getTeamId().longValue(),
-                    AuditDetails.of("name", created.getTeamName()));
+                    AuditSnapshot.empty(), AuditSnapshots.team(created));
             return toDetail(created);
         } catch (RuntimeException ex) {
             audit.failure(failure, ex);
@@ -179,7 +179,7 @@ public class TeamService {
         UserFact actor = currentOperatorProvider.currentOperator();
         AuditEvent failure = AuditEvent.failure(actor.id(), AuditAction.TEAM_UPDATE,
                 teamId == null ? null : teamId.longValue(),
-                AuditDetails.of("name", request.teamName()));
+                AuditSnapshot.of("teamName", request.teamName()));
         try {
             if (request.departmentSpecified()) {
                 throw BusinessException.forbidden();
@@ -202,6 +202,7 @@ public class TeamService {
                     .orElseThrow(() -> targetDependentNotFound(unconditional));
             requireTeamUpdatePermission(actor, team, department);
 
+            AuditSnapshot before = AuditSnapshots.team(team);
             boolean leaderChanged = !Objects.equals(request.leaderId(), team.getLeaderId());
             if (actor.role() == Role.TEAM_LEAD && leaderChanged) {
                 throw BusinessException.forbidden();
@@ -214,7 +215,7 @@ public class TeamService {
             team.setTeamName(request.teamName().trim());
             TeamDetail saved = toDetail(teamRepository.save(team));
             audit.record(actor.id(), AuditAction.TEAM_UPDATE, teamId.longValue(),
-                    AuditDetails.of("name", team.getTeamName()));
+                    before, AuditSnapshots.team(team));
             return saved;
         } catch (RuntimeException ex) {
             audit.failure(failure, ex);
@@ -234,7 +235,7 @@ public class TeamService {
         UserFact actor = currentOperatorProvider.currentOperator();
         AuditEvent failure = AuditEvent.failure(actor.id(), AuditAction.TEAM_DISABLE,
                 teamId == null ? null : teamId.longValue(),
-                AuditDetails.of("status", "DISABLED"));
+                AuditSnapshot.of("status", "DISABLED"));
         try {
             Integer deptId = teamRepository.findDeptIdByTeamIdAndStatus(teamId, RecordStatus.ENABLED)
                     .orElseThrow(() -> new BusinessException("NOT_FOUND", 404, "团队不存在"));
@@ -244,11 +245,12 @@ public class TeamService {
                 throw new BusinessException("NOT_FOUND", 404, "团队不存在");
             }
             requireTeamMaintenance(actor, team, department);
+            AuditSnapshot before = AuditSnapshots.team(team);
             team.setStatus(RecordStatus.DISABLED);
             teamRepository.save(team);
             relationLifecycle.disableTeamRelationsForTeam(teamId);
             audit.record(actor.id(), AuditAction.TEAM_DISABLE, teamId.longValue(),
-                    AuditDetails.of("name", team.getTeamName()).add("status", "DISABLED"));
+                    before, AuditSnapshots.team(team));
         } catch (RuntimeException ex) {
             audit.failure(failure, ex);
             throw ex;

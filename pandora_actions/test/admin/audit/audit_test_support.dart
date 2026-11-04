@@ -196,9 +196,12 @@ AuditEntry passwordResetEntry({
     success: success,
     errorCode: errorCode,
     errorReason: errorReason,
-    details: const <AuditDetail>[
-      AuditDetail(key: 'credentialReset', value: 'true'),
-    ],
+    beforeJson: <String, dynamic>{
+      'username': 'reset.user',
+      'status': 'ENABLED',
+    },
+    // 口令没有可读的新状态：after 为空，页面按触发式操作展示。
+    afterJson: null,
   );
 }
 
@@ -213,7 +216,20 @@ AuditEntry membershipEntry() => AuditEntry(
   targetId: '5',
   relatedTypeCode: AuditRelatedType.user.code,
   relatedId: '42',
-  details: const <AuditDetail>[AuditDetail(key: 'memberRole', value: '成员')],
+  beforeJson: <String, dynamic>{
+    'scope': 'DEPARTMENT',
+    'scopeId': 5,
+    'memberId': 42,
+    'memberRole': 'MEMBER',
+    'selected': false,
+  },
+  afterJson: <String, dynamic>{
+    'scope': 'DEPARTMENT',
+    'scopeId': 5,
+    'memberId': 42,
+    'memberRole': 'MEMBER',
+    'selected': true,
+  },
 );
 
 AuditEntry tagRelationEntry() => AuditEntry(
@@ -227,7 +243,8 @@ AuditEntry tagRelationEntry() => AuditEntry(
   targetId: '9',
   relatedTypeCode: AuditRelatedType.tag.code,
   relatedId: '3',
-  details: const <AuditDetail>[AuditDetail(key: 'tagName', value: '重点客户')],
+  beforeJson: <String, dynamic>{'tagName': '重点客户', 'selected': false},
+  afterJson: <String, dynamic>{'tagName': '重点客户', 'selected': true},
 );
 
 AuditEntry commentEntry() => AuditEntry(
@@ -241,9 +258,13 @@ AuditEntry commentEntry() => AuditEntry(
   targetId: '11',
   relatedTypeCode: AuditRelatedType.journal.code,
   relatedId: '8',
-  details: const <AuditDetail>[
-    AuditDetail(key: 'contentSummary', value: '确认了本周的进度'),
-  ],
+  beforeJson: const <String, dynamic>{},
+  afterJson: <String, dynamic>{
+    'commentId': 11,
+    'contentSummary': '确认了本周的进度',
+    'targetType': 'JOURNAL',
+    'targetId': 8,
+  },
 );
 
 /// 失败创建：服务端尚无业务 id，targetId 必须保持 null，页面只显示目标类型。
@@ -259,9 +280,8 @@ AuditEntry failedCreateEntry() => AuditEntry(
   success: false,
   errorCode: 'VALIDATION_FAILED',
   errorReason: '提交内容未通过校验',
-  details: const <AuditDetail>[
-    AuditDetail(key: 'changedFields', value: 'username'),
-  ],
+  beforeJson: <String, dynamic>{'username': 'new.user'},
+  afterJson: null,
 );
 
 AuditEntry taskUpdateEntry() => AuditEntry(
@@ -273,11 +293,14 @@ AuditEntry taskUpdateEntry() => AuditEntry(
   actionCode: AuditAction.taskUpdate.code,
   targetTypeCode: AuditTargetType.task.code,
   targetId: '9',
-  details: const <AuditDetail>[
-    AuditDetail(key: 'title', value: '完成季度复盘'),
-    AuditDetail(key: 'status', value: '进行中'),
-    AuditDetail(key: 'changedFields', value: 'title,status'),
-  ],
+  beforeJson: <String, dynamic>{
+    'name': '完成季度复盘',
+    'status': 'IN_PROGRESS',
+  },
+  afterJson: <String, dynamic>{
+    'name': '完成季度复盘',
+    'status': 'PENDING_REVIEW',
+  },
 );
 
 AuditEntry truncatedEntry() => AuditEntry(
@@ -289,10 +312,10 @@ AuditEntry truncatedEntry() => AuditEntry(
   actionCode: AuditAction.journalUpdate.code,
   targetTypeCode: AuditTargetType.journal.code,
   targetId: '8',
-  details: const <AuditDetail>[
-    AuditDetail(key: 'contentSummary', value: '这是被截断前的摘要', truncated: true),
-  ],
-  detailsTruncated: true,
+  beforeJson: <String, dynamic>{'contentSummary': '这是被截断前的摘要'},
+  afterJson: <String, dynamic>{'contentSummary': '这是截断后的摘要'},
+  beforeTruncated: true,
+  afterTruncated: true,
 );
 
 Widget auditPageHarness({
