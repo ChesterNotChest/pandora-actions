@@ -370,3 +370,25 @@ Spec: [spec.md](spec.md)
   - [X] pandora_actions/test/field/daily_plans/daily_plans_calendar_test.dart::无权限状态文案使用每日事项且不出现任务
 - Assertion scope: 公司目标与公司重要事项使用真实路径和 Bearer，不扫描全量；一区失败时另一区仍显示且重试只读失败区；空结果使用各自空态，不用失败或其他数据顶替；权限失败保留 `HomeSectionStatus.denied` 与 denied 文案，不伪装空态/普通失败；每日事项请求只带 Bearer 和时间范围，不带 owner/page/size，其 denied 文案仍使用「每日事项」。
 - Coverage note: 每日事项的 loading/empty/failed UI 状态仍由既有日历测试覆盖；本行补 denied，避免视觉改造丢失权限语义。首页公司区没有单独的 denied widget 测试，controller denied 与页面失败/空态分开覆盖。
+
+### Requirement: 中断的首页摘要读取可恢复
+
+#### Scenario: 首次读取中切换页面
+
+- Test/check:
+  - [X] pandora_actions/test/field/home/home_controller_test.dart::过期与超时 切走再切回：旧响应被丢弃，新响应生效
+- Assertion scope: 首次目标请求在途时离开、返回后自动开始新的读取；新响应生效，旧响应迟到不覆盖。
+- Coverage note: 两个摘要复用同一控制器槽位逻辑，具名测试以公司目标为例。
+
+#### Scenario: 读取失败后切回首页
+
+- Test/check:
+  - [X] pandora_actions/test/field/home/home_controller_test.dart::跨天重新可见 失败后切回仅重读失败槽位，空结果同日复用
+- Assertion scope: 任务首次失败、目标为空后切走再返回，任务自动重读并为空，目标不重复读取。
+
+#### Scenario: 已有完整结果同日复用
+
+- Test/check:
+  - [X] pandora_actions/test/field/home/home_controller_test.dart::跨天重新可见 跨天后重新可见会重读公司重要事项并按新业务日过滤
+  - [X] pandora_actions/test/field/home/home_controller_test.dart::跨天重新可见 失败后切回仅重读失败槽位，空结果同日复用
+- Assertion scope: 同日返回时公司任务已有结果及目标为空时不重复读取，跨日公司任务重新读取；公司目标不随跨日重复读取。
