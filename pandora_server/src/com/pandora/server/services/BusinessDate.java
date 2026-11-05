@@ -35,6 +35,11 @@ public class BusinessDate {
         return LocalDate.now(clock.withZone(zone));
     }
 
+    /** 服务端当前瞬时；日志「新建后 24 小时」窗口用它做时间戳减法。 */
+    public java.time.Instant now() {
+        return clock.instant();
+    }
+
     public ZoneId zone() {
         return zone;
     }

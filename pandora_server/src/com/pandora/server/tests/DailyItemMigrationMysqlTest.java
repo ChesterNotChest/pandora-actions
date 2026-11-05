@@ -101,7 +101,7 @@ class DailyItemMigrationMysqlTest {
                                     + "values ('sentinel','#123456',false)");
                     List<List<String>> before = tagRows(connection);
                     List<String> schemaBefore = existingSchemaSnapshot(connection, schema);
-                    migrateAll(url, user, password);
+                    migrateTo(url, user, password, "42");
                     assertEquals(before, tagRows(connection));
                     assertEquals(schemaBefore, existingSchemaSnapshot(connection, schema),
                             "V42 不得修改既有表的列或索引");

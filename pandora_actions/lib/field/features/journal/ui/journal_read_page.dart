@@ -97,13 +97,13 @@ class _JournalReadPageState extends State<JournalReadPage> {
   DateTime get _today =>
       JournalBusinessDay.businessDateOf(_clock.now(), time: _businessTime);
 
-  /// 只有本人且目标业务日为今天才显示正文/普通标签编辑入口。
-  ///
-  /// 历史日志（包括刚补写成功的日志）与他人的日志只读；评论仍按查看资格。
+  /// 本人日志在创建后的编辑窗口内显示正文和普通标签编辑入口。
   bool _canEditEntry(JournalEntry entry) =>
       !widget.forceReadOnly &&
       entry.isOwn &&
-      JournalBusinessDay.isToday(entry.businessDate, _today) &&
+      (entry.createdAt == null
+          ? JournalBusinessDay.isToday(entry.businessDate, _today)
+          : entry.editableAt(_clock.now())) &&
       _repository is JournalDateRepository;
 
   AnnotationRepository? get _annotations =>

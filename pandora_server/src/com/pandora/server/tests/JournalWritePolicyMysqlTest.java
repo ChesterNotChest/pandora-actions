@@ -81,28 +81,33 @@ class JournalWritePolicyMysqlTest {
         assertEquals(1, count(owner.id(), today));
     }
 
-    @Test void backfillYesterdayAndDayBeforeCreatesOnceThenReadOnly() {
+    @Test void backfillYesterdayAndDayBeforeCreatesOnceThenEditable() {
         var owner = user(Role.EMPLOYEE);
         for (int age = 1; age <= 2; age++) {
             LocalDate target = dates.today().minusDays(age);
             var saved = writer.save(owner, owner.id(), target, "补写" + age);
             assertEquals(target, saved.date());
-            code(409, () -> writer.save(owner, owner.id(), target, "补写后再改"));
-            assertEquals("补写" + age, reader.get(owner, saved.id()).content());
+            var updated = writer.rewrite(owner, saved.id(), "补写后再改" + age);
+            assertEquals(saved.id(), updated.id());
+            assertEquals(target, updated.date());
+            assertEquals("补写后再改" + age, reader.get(owner, saved.id()).content());
             assertEquals(1, count(owner.id(), target));
         }
     }
 
-    @Test void backfilledHistoryIsImmediatelyImmutable() {
+    @Test void backfilledHistoryStaysEditableWithinWindow() {
         var owner = user(Role.EMPLOYEE);
         var admin = user(Role.ADMIN);
         var tag = tag(Role.FOUNDER, "补写标签");
         LocalDate target = dates.today().minusDays(1);
         var saved = writer.save(owner, owner.id(), target, "补写原文", java.util.List.of(tag.tagId()));
-        assertFalse(tags.editable(owner, TargetType.JOURNAL, saved.id()));
-        code(409, () -> writer.save(admin, owner.id(), target, "管理员也不能改"));
-        code(409, () -> writer.rewrite(admin, saved.id(), "按 id 也不能改"));
-        assertEquals("补写原文", reader.get(admin, saved.id()).content());
+        assertTrue(tags.editable(owner, TargetType.JOURNAL, saved.id()));
+        var updated = writer.rewrite(admin, saved.id(), "管理员改写");
+        assertEquals(saved.id(), updated.id());
+        assertEquals("管理员改写", updated.content());
+        var rewritten = writer.rewrite(admin, saved.id(), "按 id 改写");
+        assertEquals(saved.id(), rewritten.id());
+        assertEquals("按 id 改写", reader.get(admin, saved.id()).content());
         assertEquals(java.util.List.of(tag), tags.selected(owner, TargetType.JOURNAL, saved.id()));
     }
 
@@ -110,7 +115,8 @@ class JournalWritePolicyMysqlTest {
         var owner = user(Role.EMPLOYEE);
         var tag = tag(Role.FOUNDER, "历史标签");
         LocalDate target = dates.today().minusDays(1);
-        jdbc.update("insert into journal(content,creator_id,business_date,disabled) values(?,?,?,false)",
+        jdbc.update("insert into journal(content,creator_id,business_date,disabled,created_at) "
+                        + "values(?,?,?,false, utc_timestamp(3) - interval 3 day)",
                 "历史已有", owner.id(), target);
         long id = jdbc.queryForObject("select id from journal where creator_id=? and business_date=?",
                 Long.class, owner.id(), target);

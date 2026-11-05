@@ -10068,6 +10068,7 @@ extension $JournalScopeViewExtension on JournalScopeView {
 class JournalView {
   const JournalView({
     this.content,
+    this.createdAt,
     this.creatorId,
     this.date,
     this.id,
@@ -10082,6 +10083,8 @@ class JournalView {
 
   @JsonKey(name: 'content')
   final String? content;
+  @JsonKey(name: 'createdAt')
+  final DateTime? createdAt;
   @JsonKey(name: 'creatorId')
   final int? creatorId;
   @JsonKey(name: 'date', toJson: _dateToJson)
@@ -10100,6 +10103,11 @@ class JournalView {
                 const DeepCollectionEquality().equals(
                   other.content,
                   content,
+                )) &&
+            (identical(other.createdAt, createdAt) ||
+                const DeepCollectionEquality().equals(
+                  other.createdAt,
+                  createdAt,
                 )) &&
             (identical(other.creatorId, creatorId) ||
                 const DeepCollectionEquality().equals(
@@ -10120,6 +10128,7 @@ class JournalView {
   @override
   int get hashCode =>
       const DeepCollectionEquality().hash(content) ^
+      const DeepCollectionEquality().hash(createdAt) ^
       const DeepCollectionEquality().hash(creatorId) ^
       const DeepCollectionEquality().hash(date) ^
       const DeepCollectionEquality().hash(id) ^
@@ -10130,6 +10139,7 @@ class JournalView {
 extension $JournalViewExtension on JournalView {
   JournalView copyWith({
     String? content,
+    DateTime? createdAt,
     int? creatorId,
     DateTime? date,
     int? id,
@@ -10137,6 +10147,7 @@ extension $JournalViewExtension on JournalView {
   }) {
     return JournalView(
       content: content ?? this.content,
+      createdAt: createdAt ?? this.createdAt,
       creatorId: creatorId ?? this.creatorId,
       date: date ?? this.date,
       id: id ?? this.id,
@@ -10146,6 +10157,7 @@ extension $JournalViewExtension on JournalView {
 
   JournalView copyWithWrapped({
     Wrapped<String?>? content,
+    Wrapped<DateTime?>? createdAt,
     Wrapped<int?>? creatorId,
     Wrapped<DateTime?>? date,
     Wrapped<int?>? id,
@@ -10153,6 +10165,7 @@ extension $JournalViewExtension on JournalView {
   }) {
     return JournalView(
       content: (content != null ? content.value : this.content),
+      createdAt: (createdAt != null ? createdAt.value : this.createdAt),
       creatorId: (creatorId != null ? creatorId.value : this.creatorId),
       date: (date != null ? date.value : this.date),
       id: (id != null ? id.value : this.id),
