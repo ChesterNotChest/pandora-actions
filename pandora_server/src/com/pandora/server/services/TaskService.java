@@ -130,10 +130,7 @@ public class TaskService {
      */
     @Transactional
     public TaskSubmissionResponse create(long actorId, TaskCreateRequest request) {
-        AuditEvent failure = AuditEvent.failure(actorId, AuditAction.TASK_CREATE, null,
-                AuditDetails.of("title", request.name())
-                        .add("assigneeCount", size(request.assigneeUserIds()))
-                        .add("initialTagCount", size(request.initialTagIds())));
+        AuditEvent failure = AuditEvent.failure(actorId, AuditAction.TASK_CREATE, null, AuditSnapshot.empty());
         try {
             requireCreatableBy(actorId);
             Instant startTime = apiInstant(request.startTime(), "startTime");
@@ -170,10 +167,9 @@ public class TaskService {
                 notifications.assigned(saved.getId(),actorId,request.assigneeUserIds());
             }
             audit.record(actorId, AuditAction.TASK_CREATE, saved.getId(),
-                    AuditDetails.of("title", saved.getName())
-                            .add("status", saved.getStatus().name())
-                            .add("assigneeCount", size(request.assigneeUserIds()))
-                            .add("initialTagCount", selectedTags.size()));
+                    AuditSnapshot.empty(),
+                    AuditSnapshots.task(saved, size(request.assigneeUserIds()),
+                            selectedTags.size()));
             // 审核范围只看创建者职位，不查询系统里是否存在更高的实际账号。
             // notice 字段为响应形状保留，该路径不再生成缺审核人提示。
             return new TaskSubmissionResponse(toDetail(saved, actorId), null);
@@ -397,8 +393,7 @@ public class TaskService {
      */
     @Transactional
     public TaskDetailResponse replaceAssignees(long actorId, long taskId, List<Long> userIds) {
-        AuditEvent failure = AuditEvent.failure(actorId, AuditAction.TASK_ASSIGNEES_REPLACE, taskId,
-                AuditDetails.of("assigneeCount", size(userIds)));
+        AuditEvent failure = AuditEvent.failure(actorId, AuditAction.TASK_ASSIGNEES_REPLACE, taskId, AuditSnapshot.empty());
         try {
             TaskUserService.AssigneeReplacement replacement =
                     taskUserService.replaceAssignees(actorId, taskId, userIds);
@@ -409,8 +404,10 @@ public class TaskService {
             // 若整组替换把自己移出关联，查看权限会随关联消失；此时再判查看会把这次
             // 合法的写入连同响应一起回滚成 403。重审可能已改写状态，所以重新读取。
             Task task = requireTask(taskId);
+            int afterCount = taskUserService.listAssigneeIds(taskId).size();
             audit.record(actorId, AuditAction.TASK_ASSIGNEES_REPLACE, taskId,
-                    AuditDetails.of("assigneeCount", size(userIds)));
+                    AuditSnapshot.of("assigneeCount", replacement.beforeCount()),
+                    AuditSnapshots.task(task, afterCount, null));
             return toDetail(task, actorId);
         } catch (RuntimeException ex) {
             audit.failure(failure, ex);
@@ -434,9 +431,10 @@ public class TaskService {
     @Transactional
     public TaskDetailResponse review(long actorId, long taskId, ReviewDecision decision, Long requestNotificationId) {
         AuditEvent failure = AuditEvent.failure(actorId, AuditAction.TASK_REVIEW, taskId,
-                AuditDetails.empty());
+                AuditSnapshot.empty());
         try {
             Task task = requireTaskForUpdate(taskId);
+            AuditSnapshot before = AuditSnapshots.task(task, null, null);
             if (!permission.canReview(actorId, task.getCreatorId())) {
                 throw ApiException.forbidden();
             }
@@ -462,7 +460,7 @@ public class TaskService {
             }
             if (notifications != null) notifications.resolve(taskId,actorId,closing,decision);
             audit.record(actorId, AuditAction.TASK_REVIEW, taskId,
-                    AuditDetails.of("status", target.name()));
+                    before, before.put("status", target.name()));
             return detail(actorId, taskId);
         } catch (RuntimeException ex) {
             audit.failure(failure, ex);
@@ -481,13 +479,14 @@ public class TaskService {
      */
     @Transactional
     public void disable(long actorId, long taskId) {
-        AuditEvent failure = AuditEvent.failure(actorId, AuditAction.TASK_DISABLE, taskId,
-                AuditDetails.of("status", "DISABLED"));
+        AuditEvent failure = AuditEvent.failure(actorId, AuditAction.TASK_DISABLE, taskId, AuditSnapshot.empty());
         try {
             Task task = requireTaskForUpdate(taskId);
+            AuditSnapshot before = AuditSnapshots.task(task, null, null);
             if (!permission.canEdit(actorId, task.getId(), task.getCreatorId())) {
                 throw ApiException.forbidden();
             }
+            failure = failure.withBefore(before);
             if (task.getStatus() == TaskStatus.PENDING_REVIEW
                     || task.getStatus() == TaskStatus.REJECTED
                     || task.getStatus() == TaskStatus.TO_BE_CLOSED) {
@@ -498,7 +497,7 @@ public class TaskService {
             // 删除不是“读时过滤”：同一事务内停用关系并释放个人名单顺序槽。
             relationLifecycle.disableTaskRelationsForTask(taskId);
             audit.record(actorId, AuditAction.TASK_DISABLE, taskId,
-                    AuditDetails.of("status", "DISABLED"));
+                    before, before.put("disabled", true));
         } catch (RuntimeException ex) {
             audit.failure(failure, ex);
             throw ex;
@@ -521,13 +520,14 @@ public class TaskService {
      */
     @Transactional
     public TaskSubmissionResponse edit(long actorId, long taskId, TaskEditRequest request) {
-        AuditEvent failure = AuditEvent.failure(actorId, AuditAction.TASK_UPDATE, taskId,
-                AuditDetails.of("title", request.name()));
+        AuditEvent failure = AuditEvent.failure(actorId, AuditAction.TASK_UPDATE, taskId, AuditSnapshot.empty());
         try {
             Task task = requireTaskForUpdate(taskId);
+            AuditSnapshot before = AuditSnapshots.task(task, null, null);
             if (!permission.canEdit(actorId, task.getId(), task.getCreatorId())) {
                 throw ApiException.forbidden();
             }
+            failure = failure.withBefore(before);
             if (task.getStatus() == TaskStatus.CLOSED || task.getStatus() == TaskStatus.TO_BE_CLOSED) {
                 // 已关闭是生命周期终点：内容、关联与状态都不能再被改写。
                 // 逻辑删除走独立入口，不受这条编辑限制。
@@ -561,9 +561,8 @@ public class TaskService {
             // notice 字段为响应形状保留；关键内容变更的重判不再依赖实际上级账号。
             TaskDetailResponse savedDetail = detail(actorId, taskId);
             audit.record(actorId, AuditAction.TASK_UPDATE, taskId,
-                    AuditDetails.of("title", task.getName())
-                            .add("status", savedDetail.status().name())
-                            .add("dueDate", task.getEndTime().toString()));
+                    before, AuditSnapshots.task(task, null, null)
+                            .put("status", savedDetail.status().name()));
             return new TaskSubmissionResponse(savedDetail, null);
         } catch (RuntimeException ex) {
             audit.failure(failure, ex);
@@ -584,11 +583,12 @@ public class TaskService {
      */
     @Transactional
     public TaskSubmissionResponse resubmit(long actorId, long taskId, TaskEditRequest request) {
-        AuditEvent failure = AuditEvent.failure(actorId, AuditAction.TASK_RESUBMIT, taskId,
-                AuditDetails.of("title", request.name()));
+        AuditEvent failure = AuditEvent.failure(actorId, AuditAction.TASK_RESUBMIT, taskId, AuditSnapshot.empty());
         try {
             Task task = requireTaskForUpdate(taskId);
+            AuditSnapshot before = AuditSnapshots.task(task, null, null);
             requireCreator(actorId, task);
+            failure = failure.withBefore(before);
             if (task.getStatus() != TaskStatus.REJECTED) {
                 throw ApiException.stateConflict("只有已驳回的任务可以修改并重新提交");
             }
@@ -625,8 +625,8 @@ public class TaskService {
             // notice 字段为响应形状保留；重新提交不再依赖实际上级账号。
             TaskDetailResponse savedDetail = detail(actorId, taskId);
             audit.record(actorId, AuditAction.TASK_RESUBMIT, taskId,
-                    AuditDetails.of("title", task.getName())
-                            .add("status", target.name()));
+                    before, AuditSnapshots.task(task, null, null)
+                            .put("status", target.name()));
             return new TaskSubmissionResponse(savedDetail, null);
         } catch (RuntimeException ex) {
             audit.failure(failure, ex);
@@ -644,11 +644,12 @@ public class TaskService {
      */
     @Transactional
     public TaskDetailResponse terminate(long actorId, long taskId) {
-        AuditEvent failure = AuditEvent.failure(actorId, AuditAction.TASK_TERMINATE, taskId,
-                AuditDetails.of("status", "TO_BE_CLOSED"));
+        AuditEvent failure = AuditEvent.failure(actorId, AuditAction.TASK_TERMINATE, taskId, AuditSnapshot.empty());
         try {
             Task task = requireTaskForUpdate(taskId);
+            AuditSnapshot before = AuditSnapshots.task(task, null, null);
             requireCreator(actorId, task);
+            failure = failure.withBefore(before);
             if (task.getStatus() != TaskStatus.IN_PROGRESS) {
                 throw ApiException.stateConflict("只有进行中的任务可以申请关闭");
             }
@@ -660,7 +661,7 @@ public class TaskService {
             }
             if (notifications != null) notifications.request(taskId,actorId,true);
             audit.record(actorId, AuditAction.TASK_TERMINATE, taskId,
-                    AuditDetails.of("status", "TO_BE_CLOSED"));
+                    before, before.put("status", "TO_BE_CLOSED"));
             return detail(actorId, taskId);
         } catch (RuntimeException ex) {
             audit.failure(failure, ex);

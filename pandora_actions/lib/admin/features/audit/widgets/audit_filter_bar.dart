@@ -77,17 +77,17 @@ class _AuditFilterBarState extends State<AuditFilterBar> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: <Widget>[
-          PaperSectionTitle(AuditTexts.filterTitle),
-          const SizedBox(height: AppSpace.sm),
           LayoutBuilder(
             builder: (BuildContext context, BoxConstraints constraints) {
               const double gap = AppSpace.sm;
               final double width = constraints.maxWidth;
-              final int columns = width >= 1180
+              // Reserve text space for the full date plus clear and calendar actions.
+              const double minimumFieldWidth = 300;
+              final int columns = width >= minimumFieldWidth * 7 + gap * 6
                   ? 7
-                  : width >= 720
+                  : width >= minimumFieldWidth * 4 + gap * 3
                   ? 4
-                  : width >= 480
+                  : width >= minimumFieldWidth * 2 + gap
                   ? 2
                   : 1;
               final double fieldWidth = (width - gap * (columns - 1)) / columns;

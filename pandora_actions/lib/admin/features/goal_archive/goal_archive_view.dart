@@ -1,3 +1,5 @@
+import '../../shell/admin_work_area.dart';
+
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -138,48 +140,54 @@ class _GoalArchiveViewState extends State<GoalArchiveView> {
 
   @override
   Widget build(BuildContext context) {
-    final AppColors colors = AppTheme.colors(context);
     final AppTextStyles styles = AppTheme.text(context);
     final GoalArchiveFailure? failure = _controller.failure;
 
     // 页面不可见：不呈现加载态，也不保留任何进行中反馈（外壳切回时再读取）。
     if (!_controller.isVisible) {
-      return Material(color: colors.paper, child: const SizedBox.shrink());
+      return Material(
+        color: Colors.transparent,
+        child: const SizedBox.shrink(),
+      );
     }
 
     return Material(
-      color: colors.paper,
+      color: Colors.transparent,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: <Widget>[
-          PageHeader(
-            contextLabel: GoalArchiveTexts.pageContext,
-            showBack: _canGoBack,
-            onBack: _canGoBack ? _handleBack : null,
-            actions: const <HeaderAction>[],
-          ),
+          if (AdminWorkAreaScope.maybeOf(context) == null)
+            PageHeader(
+              contextLabel: GoalArchiveTexts.pageContext,
+              showBack: _canGoBack,
+              onBack: _canGoBack ? _handleBack : null,
+              actions: const <HeaderAction>[],
+            ),
           // 工作区边距由外壳 `AdminWorkArea(padding 24)` 统一提供，页面不再加第二层边距。
           Expanded(
-            child: AsyncRegion(
-              phase: _asyncPhase,
-              // 不启用 AsyncRegion 的刷新条：它的 ready+isRefreshing 分支把 child 放进
-              // Column，滚动子视图会拿到无界高度。刷新进行中改为列表头内的等价内联提示
-              // （同样不遮挡旧内容），见 [_buildListHeader]。
-              loadingLabel: '正在读取归档目标',
-              emptyTitle: GoalArchiveTexts.emptyTitle,
-              errorTitle: GoalArchiveTexts.errorTitle,
-              errorMessage: GoalArchiveTexts.failureMessage(failure),
-              onRetry: _controller.retry,
-              deniedTitle: failure == null
-                  ? GoalArchiveTexts.deniedTitle
-                  : GoalArchiveTexts.deniedTitleOf(failure.kind),
-              deniedMessage: failure == null
-                  ? GoalArchiveTexts.deniedMessage
-                  : GoalArchiveTexts.deniedMessageOf(failure),
-              // 权限/准入被拒同样保留「重新读取」这一读取恢复入口（不是写操作）。
-              deniedAction: _recoveryReadButton(),
-              onRefreshSemanticsAction: _controller.refresh,
-              child: _buildList(styles),
+            child: PaperCard(
+              padding: const EdgeInsets.all(24),
+              child: AsyncRegion(
+                phase: _asyncPhase,
+                // 不启用 AsyncRegion 的刷新条：它的 ready+isRefreshing 分支把 child 放进
+                // Column，滚动子视图会拿到无界高度。刷新进行中改为列表头内的等价内联提示
+                // （同样不遮挡旧内容），见 [_buildListHeader]。
+                loadingLabel: '正在读取归档目标',
+                emptyTitle: GoalArchiveTexts.emptyTitle,
+                errorTitle: GoalArchiveTexts.errorTitle,
+                errorMessage: GoalArchiveTexts.failureMessage(failure),
+                onRetry: _controller.retry,
+                deniedTitle: failure == null
+                    ? GoalArchiveTexts.deniedTitle
+                    : GoalArchiveTexts.deniedTitleOf(failure.kind),
+                deniedMessage: failure == null
+                    ? GoalArchiveTexts.deniedMessage
+                    : GoalArchiveTexts.deniedMessageOf(failure),
+                // 权限/准入被拒同样保留「重新读取」这一读取恢复入口（不是写操作）。
+                deniedAction: _recoveryReadButton(),
+                onRefreshSemanticsAction: _controller.refresh,
+                child: _buildList(styles),
+              ),
             ),
           ),
         ],

@@ -262,54 +262,93 @@ class _DepartmentDetail extends StatelessWidget {
                   value: leaderLabel(department.leader),
                   icon: PaperGlyph.person,
                 ),
-                OrganizationSectionTitle('部门成员（${department.memberCount}）'),
-                if (department.members.isEmpty)
-                  Text(
-                    '该部门暂无成员。',
-                    style: text.dense.copyWith(color: colors.inkMuted),
-                  )
-                else
-                  for (final member in department.members)
-                    OrganizationPersonRow(
-                      key: OrganizationKeys.departmentMemberRow(member.id),
-                      person: member,
-                      trailing: _MemberActions(
-                        userId: member.id,
-                        canRemove: controller.canManageDepartmentMember(
-                          department,
-                          member,
+                LayoutBuilder(
+                  builder: (context, constraints) {
+                    final members = Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: <Widget>[
+                        OrganizationSectionTitle(
+                          '部门成员（${department.memberCount}）',
                         ),
-                        onOpenPersonnel: onOpenPersonnel,
-                        onRemove: () => unawaited(
-                          showRemoveDepartmentMemberDialog(
-                            context,
-                            controller,
-                            department,
-                            member,
-                          ),
+                        if (department.members.isEmpty)
+                          Text(
+                            '该部门暂无成员。',
+                            style: text.dense.copyWith(color: colors.inkMuted),
+                          )
+                        else
+                          for (final member in department.members)
+                            OrganizationPersonRow(
+                              key: OrganizationKeys.departmentMemberRow(
+                                member.id,
+                              ),
+                              person: member,
+                              trailing: _MemberActions(
+                                userId: member.id,
+                                canRemove: controller.canManageDepartmentMember(
+                                  department,
+                                  member,
+                                ),
+                                onOpenPersonnel: onOpenPersonnel,
+                                onRemove: () => unawaited(
+                                  showRemoveDepartmentMemberDialog(
+                                    context,
+                                    controller,
+                                    department,
+                                    member,
+                                  ),
+                                ),
+                                removeKey:
+                                    OrganizationKeys.removeDepartmentMember(
+                                      member.id,
+                                    ),
+                                openKey: OrganizationKeys.openPersonnel(
+                                  member.id,
+                                ),
+                              ),
+                            ),
+                        const SizedBox(height: AppSpace.sm),
+                      ],
+                    );
+                    final teams = Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: <Widget>[
+                        OrganizationSectionTitle(
+                          '下属团队（${department.teamCount}）',
                         ),
-                        removeKey: OrganizationKeys.removeDepartmentMember(
-                          member.id,
-                        ),
-                        openKey: OrganizationKeys.openPersonnel(member.id),
-                      ),
-                    ),
-                const SizedBox(height: AppSpace.sm),
-                OrganizationSectionTitle('下属团队（${department.teamCount}）'),
-                if (department.teams.isEmpty)
-                  Text(
-                    '该部门暂无团队。',
-                    style: text.dense.copyWith(color: colors.inkMuted),
-                  )
-                else
-                  for (final team in department.teams)
-                    _TeamLinkRow(controller: controller, team: team),
+                        if (department.teams.isEmpty)
+                          Text(
+                            '该部门暂无团队。',
+                            style: text.dense.copyWith(color: colors.inkMuted),
+                          )
+                        else
+                          for (final team in department.teams)
+                            _TeamLinkRow(controller: controller, team: team),
+                      ],
+                    );
+                    if (constraints.maxWidth < 620) {
+                      return Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: <Widget>[members, teams],
+                      );
+                    }
+                    return Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: <Widget>[
+                        Expanded(flex: 3, child: members),
+                        const SizedBox(width: 24),
+                        Expanded(flex: 2, child: teams),
+                      ],
+                    );
+                  },
+                ),
                 const SizedBox(height: AppSpace.sm),
               ],
             ),
           ),
         ),
-        _ActionArea(actions: actions),
+        Flexible(
+          child: SingleChildScrollView(child: _ActionArea(actions: actions)),
+        ),
       ],
     );
   }
@@ -483,7 +522,9 @@ class _TeamDetail extends StatelessWidget {
             ),
           ),
         ),
-        _ActionArea(actions: actions),
+        Flexible(
+          child: SingleChildScrollView(child: _ActionArea(actions: actions)),
+        ),
       ],
     );
   }
@@ -549,25 +590,32 @@ class _DetailHeader extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = AppTheme.colors(context);
     final text = AppTheme.text(context);
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        PaperIcon(icon, semanticLabel: subtitle),
-        const SizedBox(width: AppSpace.iconText),
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              // 节点名称是详情区标题：换行完整呈现，不截断、不额外套滚动区。
-              Text(title, style: text.section),
-              Text(
-                subtitle,
-                style: text.dense.copyWith(color: colors.inkMuted),
-              ),
-            ],
+    return Container(
+      padding: const EdgeInsets.all(24),
+      decoration: BoxDecoration(
+        color: colors.sky,
+        borderRadius: BorderRadius.circular(20),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          PaperIcon(icon, semanticLabel: subtitle),
+          const SizedBox(width: AppSpace.iconText),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                // 节点名称是详情区标题：换行完整呈现，不截断、不额外套滚动区。
+                Text(title, style: text.section),
+                Text(
+                  subtitle,
+                  style: text.dense.copyWith(color: colors.inkMuted),
+                ),
+              ],
+            ),
           ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 }

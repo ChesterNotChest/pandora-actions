@@ -135,12 +135,6 @@ class _AdminAuditPageState extends State<AdminAuditPage> {
     }
   }
 
-  bool get _canGoBack {
-    if (widget.onBack != null) return true;
-    if (GoRouter.maybeOf(context) != null) return true;
-    return Navigator.maybeOf(context)?.canPop() ?? false;
-  }
-
   void _handleBack() {
     final VoidCallback? injected = widget.onBack;
     if (injected != null) {
@@ -167,19 +161,13 @@ class _AdminAuditPageState extends State<AdminAuditPage> {
 
   @override
   Widget build(BuildContext context) {
-    final AppColors colors = AppTheme.colors(context);
     return Scaffold(
-      backgroundColor: colors.paper,
+      backgroundColor: Colors.transparent,
       body: SafeArea(
         top: false,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: <Widget>[
-            PageHeader(
-              contextLabel: AuditTexts.pageContext,
-              showBack: _canGoBack,
-              onBack: _canGoBack ? _handleBack : null,
-            ),
             Expanded(
               child: ListenableBuilder(
                 listenable: Listenable.merge(<Listenable>[
@@ -204,8 +192,6 @@ class _AdminAuditPageState extends State<AdminAuditPage> {
       key: AdminAuditPage.listKey,
       padding: const EdgeInsets.only(top: AppSpace.xs, bottom: AppSpace.lg),
       children: <Widget>[
-        AuditStatsPanel(controller: _statsController, onRetry: _retryStats),
-        const SizedBox(height: AppSpace.md),
         AuditFilterBar(controller: _controller),
         const SizedBox(height: AppSpace.md),
         if (_controller.phase == AuditPagePhase.ready) ...<Widget>[
@@ -217,6 +203,7 @@ class _AdminAuditPageState extends State<AdminAuditPage> {
           ),
           const SizedBox(height: AppSpace.md),
           _buildPager(context),
+          const SizedBox(height: AppSpace.md),
         ] else
           SizedBox(
             height: 280,
@@ -232,6 +219,12 @@ class _AdminAuditPageState extends State<AdminAuditPage> {
                   : null,
             ),
           ),
+        ExpansionTile(
+          title: const Text('操作统计'),
+          children: <Widget>[
+            AuditStatsPanel(controller: _statsController, onRetry: _retryStats),
+          ],
+        ),
       ],
     );
   }

@@ -42,19 +42,20 @@ public class TagService {
 
     @Transactional
     public TagView create(PermissionEvaluator.UserFact actor, TagWrite request) {
-        AuditEvent failure = AuditEvent.failure(actor.id(), AuditAction.TAG_CREATE, null,
-                AuditDetails.of("name", request == null ? null : request.content()));
+        AuditEvent failure = AuditEvent.failure(actor.id(), AuditAction.TAG_CREATE, null, AuditSnapshot.empty());
         try {
             founder(actor); TagWrite clean = validate(request);
             TagView created;
+            Tag saved;
             try {
-                created = TagView.of(tags.save(new Tag(clean.content(), clean.colorTagHex())));
+                saved = tags.save(new Tag(clean.content(), clean.colorTagHex()));
+                created = TagView.of(saved);
             } catch (org.springframework.dao.DataIntegrityViolationException failureEx) {
                 throw duplicate(failureEx);
             }
             // 审计不在唯一键捕获范围内：审计失败必须冒泡并回滚业务，不能被误映射成标签重名。
             audit.record(actor.id(), AuditAction.TAG_CREATE, created.tagId(),
-                    AuditDetails.of("name", clean.content()).add("color", clean.colorTagHex()));
+                    AuditSnapshot.empty(), AuditSnapshots.tag(saved));
             return created;
         } catch (RuntimeException ex) {
             audit.failure(failure, ex);
@@ -65,17 +66,19 @@ public class TagService {
     @Transactional
     public TagView edit(PermissionEvaluator.UserFact actor, long id, TagWrite request) {
         AuditEvent failure = AuditEvent.failure(actor.id(), AuditAction.TAG_UPDATE, id,
-                AuditDetails.of("name", request == null ? null : request.content()));
+                AuditSnapshot.empty());
         try {
             founder(actor); TagWrite clean = validate(request);
             Tag tag = tags.lock(id).orElseThrow(BusinessException::notFound);
+            AuditSnapshot before = AuditSnapshots.tag(tag);
+            failure = failure.withBefore(before);
             tag.edit(clean.content(), clean.colorTagHex());
             try { tags.flush(); }
             catch (org.springframework.dao.DataIntegrityViolationException failureEx) {
                 throw duplicate(failureEx);
             }
             audit.record(actor.id(), AuditAction.TAG_UPDATE, id,
-                    AuditDetails.of("name", clean.content()).add("color", clean.colorTagHex()));
+                    before, AuditSnapshots.tag(tag));
             return TagView.of(tag);
         } catch (RuntimeException ex) {
             audit.failure(failure, ex);
@@ -85,13 +88,14 @@ public class TagService {
 
     @Transactional
     public void delete(PermissionEvaluator.UserFact actor, long id) {
-        AuditEvent failure = AuditEvent.failure(actor.id(), AuditAction.TAG_DISABLE, id,
-                AuditDetails.of("status", "DISABLED"));
+        AuditEvent failure = AuditEvent.failure(actor.id(), AuditAction.TAG_DISABLE, id, AuditSnapshot.empty());
         try {
             founder(actor); Tag tag = tags.lock(id).orElseThrow(BusinessException::notFound);
+            AuditSnapshot before = AuditSnapshots.tag(tag);
+            failure = failure.withBefore(before);
             tag.disable(); tags.disableRelations(id);
             audit.record(actor.id(), AuditAction.TAG_DISABLE, id,
-                    AuditDetails.of("name", tag.getContent()));
+                    before, AuditSnapshots.tag(tag));
         } catch (RuntimeException ex) {
             audit.failure(failure, ex);
             throw ex;
@@ -116,12 +120,16 @@ public class TagService {
         AuditEvent failure = AuditEvent.failure(actor.id(),
                 add ? AuditAction.TAG_TARGET_ADD : AuditAction.TAG_TARGET_REMOVE,
                 auditTarget(type), id, AuditRelatedType.TAG, tagId,
-                AuditDetails.empty());
+                AuditSnapshot.empty());
         try {
             Tag tag = tags.lock(tagId).orElseThrow(BusinessException::notFound);
             targets.require(actor, type, id, true, true);
             List<TagTarget> relations = tags.lockRelations(type, id);
             TagTarget existing = relations.stream().filter(r -> r.getTagId() == tagId).findFirst().orElse(null);
+            boolean selectedBefore = existing != null && !existing.isDisabled();
+            AuditSnapshot before = AuditSnapshot.of("tagName", tag.getContent())
+                    .put("selected", selectedBefore);
+            failure = failure.withBefore(before);
             boolean changed = false;
             if (add && (existing == null || existing.isDisabled())) {
                 long order = Math.addExact(relations.stream().mapToLong(TagTarget::getSelectionOrder).max().orElse(0), 1);
@@ -139,7 +147,8 @@ public class TagService {
             }
             AuditAction action = add ? AuditAction.TAG_TARGET_ADD : AuditAction.TAG_TARGET_REMOVE;
             audit.record(actor.id(), action, auditTarget(type), id, AuditRelatedType.TAG, tagId,
-                    AuditDetails.of("tagName", tag.getContent()));
+                    before, AuditSnapshot.of("tagName", tag.getContent())
+                            .put("selected", add));
             return tags.forTargets(type, List.of(id)).getOrDefault(id, List.of());
         } catch (RuntimeException ex) {
             audit.failure(failure, ex);

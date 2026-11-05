@@ -138,8 +138,7 @@ public class DepartmentService {
     @Transactional(isolation = Isolation.READ_COMMITTED)
     public DepartmentDetail createDepartment(CreateDepartmentRequest request) {
         UserFact actor = currentOperatorProvider.currentOperator();
-        AuditEvent failure = AuditEvent.failure(actor.id(), AuditAction.DEPARTMENT_CREATE, null,
-                AuditDetails.of("name", request.deptName()));
+        AuditEvent failure = AuditEvent.failure(actor.id(), AuditAction.DEPARTMENT_CREATE, null, AuditSnapshot.empty());
         try {
             if (actor.role() != Role.ADMIN && actor.role() != Role.FOUNDER) {
                 throw BusinessException.forbidden();
@@ -149,7 +148,7 @@ public class DepartmentService {
             Long leaderId = requireExistingLeader(request.leaderId());
             Department created = departmentRepository.save(new Department(request.deptName().trim(), leaderId));
             audit.record(actor.id(), AuditAction.DEPARTMENT_CREATE, created.getDeptId().longValue(),
-                    AuditDetails.of("name", created.getDeptName()));
+                    AuditSnapshot.empty(), AuditSnapshots.department(created));
             return toDetail(created);
         } catch (RuntimeException ex) {
             audit.failure(failure, ex);
@@ -167,8 +166,7 @@ public class DepartmentService {
     public DepartmentDetail updateDepartment(Integer deptId, UpdateDepartmentRequest request) {
         UserFact actor = currentOperatorProvider.currentOperator();
         AuditEvent failure = AuditEvent.failure(actor.id(), AuditAction.DEPARTMENT_UPDATE,
-                deptId == null ? null : deptId.longValue(),
-                AuditDetails.of("name", request.deptName()));
+                deptId == null ? null : deptId.longValue(), AuditSnapshot.empty());
         try {
             boolean unconditional = requireDepartmentUpdateBase(actor);
             // 字段与基准授权已完成；先锁被任命用户，再锁部门，禁止反向锁序。
@@ -176,12 +174,14 @@ public class DepartmentService {
             Department department = lockDepartmentForWrite(deptId, unconditional);
             permissions.require(actor, PermissionOperation.edit, PermissionResource.dept,
                     ownedBy(department.getLeaderId()));
+            AuditSnapshot before = AuditSnapshots.department(department);
+            failure = failure.withBefore(before);
             Long leaderId = requireExistingLeader(request.leaderId());
             department.setDeptName(request.deptName().trim());
             department.setLeaderId(leaderId);
             DepartmentDetail saved = toDetail(departmentRepository.save(department));
             audit.record(actor.id(), AuditAction.DEPARTMENT_UPDATE, deptId.longValue(),
-                    AuditDetails.of("name", department.getDeptName()));
+                    before, AuditSnapshots.department(department));
             return saved;
         } catch (RuntimeException ex) {
             audit.failure(failure, ex);
@@ -200,13 +200,14 @@ public class DepartmentService {
     public void deleteDepartment(Integer deptId) {
         UserFact actor = currentOperatorProvider.currentOperator();
         AuditEvent failure = AuditEvent.failure(actor.id(), AuditAction.DEPARTMENT_DISABLE,
-                deptId == null ? null : deptId.longValue(),
-                AuditDetails.of("status", "DISABLED"));
+                deptId == null ? null : deptId.longValue(), AuditSnapshot.empty());
         try {
             boolean unconditional = requireDepartmentUpdateBase(actor);
             Department department = lockDepartmentForWrite(deptId, unconditional);
             permissions.require(actor, PermissionOperation.edit, PermissionResource.dept,
                     ownedBy(department.getLeaderId()));
+            AuditSnapshot before = AuditSnapshots.department(department);
+            failure = failure.withBefore(before);
             department.setStatus(RecordStatus.DISABLED);
             departmentRepository.save(department);
             List<Team> teams = teamRepository.findByDeptIdAndStatus(deptId, RecordStatus.ENABLED);
@@ -216,8 +217,7 @@ public class DepartmentService {
             }
             relationLifecycle.disableTeamRelationsForDepartment(deptId);
             audit.record(actor.id(), AuditAction.DEPARTMENT_DISABLE, deptId.longValue(),
-                    AuditDetails.of("name", department.getDeptName())
-                            .add("status", "DISABLED"));
+                    before, AuditSnapshots.department(department));
         } catch (RuntimeException ex) {
             audit.failure(failure, ex);
             throw ex;

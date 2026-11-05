@@ -7,17 +7,6 @@ import 'package:pandora_actions/core/ui/paper_ui.dart';
 
 import 'system_widget_test_support.dart';
 
-/// 页眉返回动作：按返回图形与无障碍名称定位。
-///
-/// 名称与图形都来自 `frontend--design-language` 已冻结的公共契约
-/// （`PaperIconButton.semanticLabel` / `PaperGlyph.back`），不依赖其内部结构。
-Finder _headerBackAction() => find.byWidgetPredicate(
-  (Widget widget) =>
-      widget is PaperIconButton &&
-      widget.glyph == PaperGlyph.back &&
-      widget.semanticLabel.isNotEmpty,
-);
-
 /// 当前键盘焦点是否落在 [target] 子树内。
 ///
 /// 组件自建焦点节点时（`FocusableActionDetector`），从焦点节点上下文向上查找
@@ -62,8 +51,10 @@ void main() {
       expect(find.text(RuntimeFactLabels.buildMode), findsOneWidget);
       expect(find.text(RuntimeFactLabels.renderer), findsOneWidget);
 
-      expect(find.text('Windows（windows）'), findsOneWidget);
-      expect(find.text('release（发布构建）'), findsOneWidget);
+      expect(find.text('Windows'), findsOneWidget);
+      expect(find.text('windows'), findsOneWidget);
+      expect(find.text('release'), findsOneWidget);
+      expect(find.text('发布构建'), findsOneWidget);
       expect(find.text('CanvasKit'), findsOneWidget);
 
       // 一次构建只读一次运行环境，不产生重复读取或轮询。
@@ -75,13 +66,13 @@ void main() {
       await tester.pumpAndSettle();
 
       // 测试进程是 debug 构建：本机读数必须与当前编译模式一致。
-      expect(find.text(RuntimeBuildMode.debug.display), findsOneWidget);
-
-      final RuntimeFacts facts = RuntimeFactsSource.forCurrentRuntime().load();
       expect(
-        find.text('${facts.platformFamily.label}（${facts.platformDetail}）'),
+        find.text(RuntimeBuildMode.debug.display.split('（').first),
         findsOneWidget,
       );
+
+      final RuntimeFacts facts = RuntimeFactsSource.forCurrentRuntime().load();
+      expect(find.text(facts.platformFamily.label), findsOneWidget);
 
       for (final String forbidden in <String>[
         '演示',
@@ -140,17 +131,11 @@ void main() {
       expect(taps, 1);
     });
 
-    testWidgets('页眉返回动作触发同一个返回动作', (tester) async {
-      int taps = 0;
-      await tester.pumpWidget(systemPageHarness(onBack: () => taps += 1));
+    testWidgets('使用正文返回入口，不重复绘制页眉返回', (tester) async {
+      await tester.pumpWidget(systemPageHarness());
       await tester.pumpAndSettle();
-
-      final Finder back = _headerBackAction();
-      expect(back, findsOneWidget);
-      await tester.tap(back);
-      await tester.pumpAndSettle();
-
-      expect(taps, 1);
+      expect(find.byType(PageHeader), findsNothing);
+      expect(find.widgetWithText(PaperButton, '返回首页'), findsOneWidget);
     });
 
     testWidgets('未注入返回动作时回退到外层导航栈，不抛异常', (tester) async {
@@ -242,7 +227,8 @@ void main() {
       expect(tester.takeException(), isNull);
       expect(find.text('本机可观测信息'), findsOneWidget);
       // 值列不截断：完整取值仍在树中可读。
-      expect(find.text('Windows（windows）'), findsOneWidget);
+      expect(find.text('Windows'), findsOneWidget);
+      expect(find.text('windows'), findsOneWidget);
       expect(
         tester.widget<Text>(find.text(RuntimeFactLabels.platform)).maxLines,
         1,
@@ -274,24 +260,6 @@ void main() {
   });
 
   group('键盘可达', () {
-    testWidgets('页眉返回动作可通过 Tab 获得焦点并用回车触发', (tester) async {
-      int taps = 0;
-      await tester.pumpWidget(systemPageHarness(onBack: () => taps += 1));
-      await tester.pumpAndSettle();
-
-      final Finder back = _headerBackAction();
-      expect(back, findsOneWidget);
-
-      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
-      await tester.pumpAndSettle();
-
-      expect(_focusInside(back), isTrue, reason: '页眉返回动作应当可以通过 Tab 到达');
-
-      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
-      await tester.pumpAndSettle();
-      expect(taps, 1);
-    });
-
     testWidgets('正文返回按钮可通过 Tab 获得焦点并用回车触发', (tester) async {
       int taps = 0;
       await tester.pumpWidget(systemPageHarness(onBack: () => taps += 1));

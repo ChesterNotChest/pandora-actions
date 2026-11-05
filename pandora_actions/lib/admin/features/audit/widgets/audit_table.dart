@@ -66,7 +66,7 @@ class _AuditTableState extends State<AuditTable> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: <Widget>[
           Container(
-            color: colors.paper,
+            color: colors.surface,
             padding: const EdgeInsets.symmetric(
               horizontal: AppSpace.md,
               vertical: AppSpace.sm,
@@ -140,7 +140,7 @@ class _AuditTableState extends State<AuditTable> {
     );
   }
 
-  static const double _timeWidth = 140;
+  static const double _timeWidth = 180;
   static const double _actorWidth = 170;
   static const double _actionWidth = 150;
   static const double _resultWidth = 80;
@@ -183,10 +183,7 @@ class _WideAuditRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final AppTextStyles styles = AppTheme.text(context);
     return Padding(
-      padding: const EdgeInsets.symmetric(
-        horizontal: AppSpace.md,
-        vertical: AppSpace.sm,
-      ),
+      padding: const EdgeInsets.symmetric(horizontal: AppSpace.md, vertical: 8),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
@@ -346,6 +343,13 @@ class _TargetBlock extends StatelessWidget {
             style: styles.dense.copyWith(color: colors.inkMuted),
           ),
         ],
+        if (entry.isTrigger) ...<Widget>[
+          const SizedBox(height: AppSpace.xxs),
+          _TriggerTag(
+            key: ValueKey<String>('audit-trigger-row-${entry.id}'),
+            id: entry.id,
+          ),
+        ],
       ],
     );
   }
@@ -360,6 +364,15 @@ class _ActionTag extends StatelessWidget {
   Widget build(BuildContext context) {
     final AppTextStyles styles = AppTheme.text(context);
     final AppColors colors = AppTheme.colors(context);
+    if (colors.isAdminLight) {
+      return Padding(
+        padding: const EdgeInsets.symmetric(vertical: 6),
+        child: Text(
+          entry.actionLabel,
+          style: styles.dense.copyWith(color: colors.ink),
+        ),
+      );
+    }
     final Color tint = _actionTint(entry.actionCode, colors);
     return Container(
       padding: const EdgeInsets.symmetric(
@@ -426,6 +439,49 @@ class _ResultTag extends StatelessWidget {
             style: styles.dense.copyWith(
               color: colors.ink,
               fontWeight: FontWeight.w600,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _TriggerTag extends StatelessWidget {
+  const _TriggerTag({super.key, required this.id});
+
+  final String id;
+
+  @override
+  Widget build(BuildContext context) {
+    final AppTextStyles styles = AppTheme.text(context);
+    final AppColors colors = AppTheme.colors(context);
+    return Container(
+      key: ValueKey<String>('audit-trigger-chip-$id'),
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppSpace.sm,
+        vertical: AppSpace.xxs + 2,
+      ),
+      decoration: BoxDecoration(
+        color: Color.alphaBlend(
+          colors.butter.withValues(alpha: 0.55),
+          colors.surface,
+        ),
+        borderRadius: AppRadius.chipBorder,
+        border: Border.all(color: colors.hairline, width: AppStroke.hair),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: <Widget>[
+          Icon(Icons.bolt_outlined, size: 14, color: colors.ink),
+          const SizedBox(width: 3),
+          Flexible(
+            child: Text(
+              AuditTexts.triggerLabel,
+              style: styles.dense.copyWith(
+                color: colors.ink,
+                fontWeight: FontWeight.w600,
+              ),
             ),
           ),
         ],

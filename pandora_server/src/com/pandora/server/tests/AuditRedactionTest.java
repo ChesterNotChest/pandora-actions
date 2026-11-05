@@ -84,8 +84,6 @@ class AuditRedactionTest {
         assertFalse(persisted.contains(phone), "审计表不得保存电话号码");
         assertFalse(persisted.contains(email), "审计表不得保存邮箱");
         assertFalse(persisted.contains(created.initialPassword()), "审计表不得保存初始密码");
-        assertFalse(persisted.contains("before"));
-        assertFalse(persisted.contains("after"));
 
         Set<String> columns = Set.copyOf(jdbc.queryForList(
                 "select column_name from information_schema.columns "
@@ -93,7 +91,8 @@ class AuditRedactionTest {
                 String.class));
         assertEquals(Set.of("id", "occurred_at", "actor_user_id", "actor_name", "actor_position",
                 "action_code", "target_type", "target_id", "related_type", "related_id",
-                "success", "error_code", "error_reason", "details", "details_truncated"), columns);
+                "success", "error_code", "error_reason",
+                "before_json", "after_json", "before_truncated", "after_truncated"), columns);
 
         PageResult<AuditLogItem> page = auditLogService.page(admin, null, null,
                 "测试用户" + admin.id(), null, null, 0, 100);
@@ -105,7 +104,7 @@ class AuditRedactionTest {
         assertFalse(response.contains(created.initialPassword()));
     }
 
-    @Test void detailsOmitSecretsAndRawPayload() throws Exception {
+    @Test void snapshotsOmitSecretsAndRawPayload() throws Exception {
         var admin = users.create(Role.ADMIN);
         var target = userService.create(admin, new UserDtos.CreateRequest(
                 "mask-" + UUID.randomUUID(), "脱敏目标", null, null, null,
@@ -114,16 +113,19 @@ class AuditRedactionTest {
         String phone = "13800138000";
         userService.update(admin, target.userId(), new UserDtos.UpdateRequest(
                 null, null, email, null, null, phone, null));
-        String persisted = jdbc.queryForObject(
-                "select details from business_audit_log where action_code='USER_UPDATE' "
-                        + "and target_id=? order by id desc limit 1", String.class, target.userId());
-        assertNotNull(persisted);
+        Map<String, Object> snapshot = jdbc.queryForMap(
+                "select before_json, after_json from business_audit_log "
+                        + "where action_code='USER_UPDATE' and target_id=? order by id desc limit 1",
+                target.userId());
+        assertNotNull(snapshot.get("before_json"));
+        assertNotNull(snapshot.get("after_json"));
+        String persisted = snapshot.toString();
         assertFalse(persisted.contains(phone));
         assertFalse(persisted.contains(email));
         assertFalse(persisted.contains("password"));
         assertFalse(persisted.contains("token"));
-        assertFalse(persisted.contains("before"));
-        assertFalse(persisted.contains("after"));
-        assertTrue(persisted.contains("changedFields"));
+        assertFalse(persisted.contains("idCard"));
+        assertTrue(persisted.contains("username"));
+        assertTrue(persisted.contains("status"));
     }
 }

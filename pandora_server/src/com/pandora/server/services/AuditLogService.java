@@ -176,8 +176,10 @@ public class AuditLogService {
                 row.isSuccess(),
                 row.getErrorCode(),
                 row.getErrorReason(),
-                AuditDetailsCodec.decode(row.getDetails()),
-                row.isDetailsTruncated());
+                AuditSnapshotCodec.decode(row.getBeforeJson()),
+                AuditSnapshotCodec.decode(row.getAfterJson()),
+                row.isBeforeTruncated(),
+                row.isAfterTruncated());
     }
 
     private static LocalDate businessDate(Object value) {

@@ -302,25 +302,36 @@ class _AdminPersonnelPageState extends State<AdminPersonnelPage> {
 
   @override
   Widget build(BuildContext context) {
-    final AppColors colors = AppTheme.colors(context);
     final AppTextStyles text = AppTheme.text(context);
 
     // 工作区边距（24）与浮层边界由外壳 `AdminWorkArea` 统一提供：本页只铺自己的
     // 纸面底色，**不再加第二层外层边距**（与 frontend--admin-goal 等页面一致）。
     return Material(
-      color: colors.paper,
+      color: Colors.transparent,
       child: AnimatedBuilder(
         animation: _controller,
         builder: (BuildContext context, Widget? child) {
           return Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: <Widget>[
-              _buildHeader(context, text),
-              _buildToolbar(context),
+              PaperCard(
+                color: AppTheme.colors(context).sky,
+                padding: const EdgeInsets.fromLTRB(24, 18, 24, 12),
+                child: Column(
+                  children: <Widget>[
+                    _buildHeader(context, text),
+                    _buildToolbar(context),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 20),
               Expanded(
                 child: PullToRefresh(
                   onRefresh: _controller.refresh,
-                  child: _buildContent(context),
+                  child: PaperCard(
+                    padding: const EdgeInsets.all(24),
+                    child: _buildContent(context),
+                  ),
                 ),
               ),
             ],
@@ -349,11 +360,7 @@ class _AdminPersonnelPageState extends State<AdminPersonnelPage> {
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
-              children: <Widget>[
-                Text('人员管理', style: text.pageTitle),
-                const SizedBox(height: AppSpace.xxs),
-                Text(subtitle, style: text.dense),
-              ],
+              children: <Widget>[Text(subtitle, style: text.dense)],
             ),
           ),
           if (_controller.canManageOthers)

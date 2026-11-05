@@ -113,6 +113,30 @@ class UserTeamServiceTest {
     // ── 维护资格 ─────────────────────────────────────────────────
 
     @Test
+    void auditDistinguishesFirstAddReplayAndDisabledRestore() {
+        var audit = mock(com.pandora.server.services.AdminAuditRecorder.class,
+                org.mockito.Mockito.CALLS_REAL_METHODS);
+        var audited = new UserTeamService(repository, fixture.organization, teamPermission,
+                departments, userDepartments, teamViewPermission(PermissionCriterion.mng),
+                userLifecycleLock, audit);
+        audited.addMember(TaskFixture.队长, 10, TaskFixture.员工);
+        audited.addMember(TaskFixture.队长, 10, TaskFixture.员工);
+        repository.disableActiveByUserId(TaskFixture.员工);
+        audited.addMember(TaskFixture.队长, 10, TaskFixture.员工);
+        var before = org.mockito.ArgumentCaptor.forClass(com.pandora.server.services.AuditSnapshot.class);
+        var after = org.mockito.ArgumentCaptor.forClass(com.pandora.server.services.AuditSnapshot.class);
+        org.mockito.Mockito.verify(audit, org.mockito.Mockito.times(3)).record(
+                org.mockito.ArgumentMatchers.anyLong(),
+                org.mockito.ArgumentMatchers.eq(com.pandora.server.schema.AuditAction.TEAM_MEMBER_ADD),
+                org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any(),
+                org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any(),
+                before.capture(), after.capture());
+        assertEquals(List.of(false, true, false), before.getAllValues().stream()
+                .map(snapshot -> snapshot.values().get("selected")).toList());
+        assertTrue(after.getAllValues().stream().allMatch(snapshot -> Boolean.TRUE.equals(snapshot.values().get("selected"))));
+    }
+
+    @Test
     @DisplayName("团队长可维护本人负责团队的成员")
     void teamLeadMaintainsOwnTeam() {
         UserTeamRelationResponse added = service.addMember(

@@ -50,7 +50,9 @@ class _PaperCardState extends State<PaperCard> {
   @override
   Widget build(BuildContext context) {
     final AppColors colors = AppTheme.colors(context);
-    final BorderRadius radius = AppRadius.cardBorder;
+    final BorderRadius radius = colors.isAdminLight
+        ? BorderRadius.circular(28)
+        : AppRadius.cardBorder;
 
     final bool interactive = widget.onTap != null;
     final Color base = widget.color ?? colors.surface;
@@ -65,7 +67,7 @@ class _PaperCardState extends State<PaperCard> {
 
     final BoxBorder? border = widget.emphasized
         ? Border.all(color: colors.ink, width: AppStroke.strong)
-        : widget.hairline
+        : widget.hairline && !colors.isAdminLight
         ? Border.all(color: colors.hairline, width: AppStroke.hair)
         : null;
 
@@ -82,6 +84,15 @@ class _PaperCardState extends State<PaperCard> {
         color: background,
         borderRadius: radius,
         border: border,
+        boxShadow: colors.isAdminLight
+            ? const <BoxShadow>[
+                BoxShadow(
+                  color: Color(0x06657B69),
+                  blurRadius: 24,
+                  offset: Offset(0, 10),
+                ),
+              ]
+            : null,
       ),
       clipBehavior: widget.clip ? Clip.antiAlias : Clip.none,
       child: content,

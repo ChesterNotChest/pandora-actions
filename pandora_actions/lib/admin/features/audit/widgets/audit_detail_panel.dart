@@ -7,12 +7,13 @@ import '../../../../core/ui/paper_ui.dart';
 import '../audit_copy_text.dart';
 import '../audit_models.dart';
 import '../audit_texts.dart';
+import 'audit_json_tree.dart';
 
 /// 一条系统日志的展开详情。
 ///
 /// 只使用已加载行数据，不发起额外请求；展示业务时间、UTC 毫秒、结果、
-/// 安全失败原因和白名单结构化详情。复制只生成脱敏结构化文本，不复制原始
-/// JSON、请求/响应或前后差异。
+/// 安全失败原因，以及按统一 JSON 树渲染的 before_json / after_json。
+/// 复制只生成脱敏文本，不复制原始请求/响应。
 class AuditDetailPanel extends StatelessWidget {
   const AuditDetailPanel({
     super.key,
@@ -27,6 +28,12 @@ class AuditDetailPanel extends StatelessWidget {
 
   static Key copyKey(String id) => ValueKey<String>('audit-copy-$id');
 
+  static Key beforeKey(String id) => ValueKey<String>('audit-before-$id');
+
+  static Key afterKey(String id) => ValueKey<String>('audit-after-$id');
+
+  static Key triggerKey(String id) => ValueKey<String>('audit-trigger-$id');
+
   @override
   Widget build(BuildContext context) {
     final AppColors colors = AppTheme.colors(context);
@@ -38,7 +45,7 @@ class AuditDetailPanel extends StatelessWidget {
     return Container(
       key: panelKey(entry.id),
       width: double.infinity,
-      color: colors.paper,
+      color: colors.surface,
       padding: const EdgeInsets.fromLTRB(
         AppSpace.md,
         AppSpace.sm,
@@ -48,68 +55,173 @@ class AuditDetailPanel extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
-          Text(
-            AuditTexts.detailTitle,
-            style: styles.body.copyWith(fontWeight: FontWeight.w700),
+          LayoutBuilder(
+            builder: (context, constraints) {
+              final sections = <Widget>[
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
+                    Text(
+                      AuditTexts.detailTitle,
+                      style: styles.body.copyWith(fontWeight: FontWeight.w700),
+                    ),
+                    const SizedBox(height: AppSpace.xs),
+                    _DetailLine(
+                      label: AuditTexts.detailActor,
+                      value: entry.actorDisplayName,
+                    ),
+                    _DetailLine(
+                      label: '操作者职位',
+                      value: entry.actorPositionLabel,
+                    ),
+                    _DetailLine(
+                      label: AuditTexts.detailAction,
+                      value: entry.actionLabel,
+                    ),
+                    _DetailLine(
+                      label: AuditTexts.detailTarget,
+                      value: entry.targetLabel,
+                    ),
+                    if (entry.relatedLabel != null)
+                      _DetailLine(
+                        label: AuditTexts.detailRelated,
+                        value: entry.relatedLabel!,
+                      ),
+                    _DetailLine(
+                      label: AuditTexts.detailBusinessTime,
+                      value: wall,
+                    ),
+                    _DetailLine(label: AuditTexts.detailUtcTime, value: utc),
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: <Widget>[
+                        SizedBox(
+                          width: 128,
+                          child: Text(
+                            AuditTexts.detailResult,
+                            style: styles.dense.copyWith(
+                              color: colors.inkMuted,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: AppSpace.xs),
+                        Text(entry.resultLabel, style: styles.dense),
+                        if (entry.isTrigger) ...<Widget>[
+                          const SizedBox(width: AppSpace.xs),
+                          Container(
+                            key: triggerKey(entry.id),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: AppSpace.sm,
+                              vertical: 1,
+                            ),
+                            decoration: BoxDecoration(
+                              color: Color.alphaBlend(
+                                colors.butter.withValues(alpha: 0.65),
+                                colors.surface,
+                              ),
+                              borderRadius: AppRadius.chipBorder,
+                              border: Border.all(
+                                color: colors.hairline,
+                                width: AppStroke.hair,
+                              ),
+                            ),
+                            child: Text(
+                              AuditTexts.triggerLabel,
+                              style: styles.dense.copyWith(
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
+                    if (entry.isFailure) ...<Widget>[
+                      _DetailLine(
+                        label: AuditTexts.detailErrorCode,
+                        value: entry.errorCode ?? '未提供',
+                      ),
+                      _DetailLine(
+                        label: AuditTexts.detailErrorReason,
+                        value: entry.errorReason ?? '未提供',
+                      ),
+                    ],
+                  ],
+                ),
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: <Widget>[
+                    const SizedBox(height: AppSpace.sm),
+                    _SnapshotSection(
+                      key: beforeKey(entry.id),
+                      title: AuditTexts.detailBeforeTitle,
+                      truncated: entry.beforeTruncated,
+                      truncatedNotice: AuditTexts.beforeTruncatedNotice,
+                      child: AuditJsonTree(
+                        side: 'before',
+                        data: entry.beforeJson,
+                        emptyLabel: AuditTexts.detailBeforeEmpty,
+                      ),
+                    ),
+                  ],
+                ),
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: <Widget>[
+                    const SizedBox(height: AppSpace.sm),
+                    _SnapshotSection(
+                      key: afterKey(entry.id),
+                      title: AuditTexts.detailAfterTitle,
+                      truncated: entry.afterTruncated,
+                      truncatedNotice: AuditTexts.afterTruncatedNotice,
+                      child: entry.isFailure
+                          ? Text(
+                              AuditTexts.detailAfterFailed,
+                              style: styles.dense.copyWith(
+                                color: colors.inkMuted,
+                              ),
+                            )
+                          : entry.isTrigger
+                          ? Text(
+                              AuditTexts.detailAfterEmpty,
+                              style: styles.dense.copyWith(
+                                color: colors.inkMuted,
+                              ),
+                            )
+                          : AuditJsonTree(
+                              side: 'after',
+                              data:
+                                  entry.afterJson ?? const <String, dynamic>{},
+                              emptyLabel: AuditTexts.detailAfterEmpty,
+                            ),
+                    ),
+                  ],
+                ),
+              ];
+              if (constraints.maxWidth < 900) {
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: sections,
+                );
+              }
+              return Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: <Widget>[
+                  Expanded(flex: 3, child: sections[0]),
+                  const SizedBox(width: 28),
+                  Expanded(flex: 4, child: sections[1]),
+                  const SizedBox(width: 28),
+                  Expanded(flex: 4, child: sections[2]),
+                ],
+              );
+            },
           ),
-          const SizedBox(height: AppSpace.xs),
-          _DetailLine(
-            label: AuditTexts.detailActor,
-            value: entry.actorDisplayName,
-          ),
-          _DetailLine(label: '操作者职位', value: entry.actorPositionLabel),
-          _DetailLine(label: AuditTexts.detailAction, value: entry.actionLabel),
-          _DetailLine(label: AuditTexts.detailTarget, value: entry.targetLabel),
-          if (entry.relatedLabel != null)
-            _DetailLine(
-              label: AuditTexts.detailRelated,
-              value: entry.relatedLabel!,
-            ),
-          _DetailLine(label: AuditTexts.detailBusinessTime, value: wall),
-          _DetailLine(label: AuditTexts.detailUtcTime, value: utc),
-          _DetailLine(label: AuditTexts.detailResult, value: entry.resultLabel),
-          if (entry.isFailure) ...<Widget>[
-            _DetailLine(
-              label: AuditTexts.detailErrorCode,
-              value: entry.errorCode ?? '未提供',
-            ),
-            _DetailLine(
-              label: AuditTexts.detailErrorReason,
-              value: entry.errorReason ?? '未提供',
-            ),
-          ],
-          const SizedBox(height: AppSpace.sm),
-          Text(
-            AuditTexts.detailFieldsTitle,
-            style: styles.body.copyWith(fontWeight: FontWeight.w700),
-          ),
-          const SizedBox(height: AppSpace.xxs),
-          if (entry.details.isEmpty)
-            Text(
-              AuditTexts.detailNoFields,
-              style: styles.dense.copyWith(color: colors.inkMuted),
-            )
-          else
-            for (final AuditDetail detail in entry.details)
-              _DetailLine(
-                label:
-                    '${AuditTexts.detailFieldLabel(detail.key)}（${detail.key}）',
-                value: detail.displayValue,
-              ),
-          if (entry.detailsTruncated) ...<Widget>[
-            const SizedBox(height: AppSpace.xs),
-            Text(
-              AuditTexts.detailsTruncatedNotice,
-              style: styles.dense.copyWith(color: colors.danger),
-            ),
-          ],
           const SizedBox(height: AppSpace.md),
           PaperButton(
             key: copyKey(entry.id),
             label: AuditTexts.copyLabel,
             variant: PaperButtonVariant.secondary,
             onPressed: _copy,
-            semanticHint: '复制该条记录的脱敏结构化文本',
+            semanticHint: '复制该条记录的脱敏文本',
           ),
         ],
       ),
@@ -124,6 +236,52 @@ class AuditDetailPanel extends StatelessWidget {
     } on Object {
       // 复制不可用时保持无操作；不伪造“已复制”的成功提示。
     }
+  }
+}
+
+class _SnapshotSection extends StatelessWidget {
+  const _SnapshotSection({
+    super.key,
+    required this.title,
+    required this.truncated,
+    required this.truncatedNotice,
+    required this.child,
+  });
+
+  final String title;
+  final bool truncated;
+  final String truncatedNotice;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final AppColors colors = AppTheme.colors(context);
+    final AppTextStyles styles = AppTheme.text(context);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: <Widget>[
+        Text(title, style: styles.body.copyWith(fontWeight: FontWeight.w700)),
+        const SizedBox(height: AppSpace.xxs),
+        Container(
+          width: double.infinity,
+          constraints: BoxConstraints(minHeight: colors.isAdminLight ? 260 : 0),
+          padding: const EdgeInsets.all(16),
+          decoration: BoxDecoration(
+            color: colors.lilac,
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: colors.hairline),
+          ),
+          child: child,
+        ),
+        if (truncated) ...<Widget>[
+          const SizedBox(height: AppSpace.xs),
+          Text(
+            truncatedNotice,
+            style: styles.dense.copyWith(color: colors.danger),
+          ),
+        ],
+      ],
+    );
   }
 }
 

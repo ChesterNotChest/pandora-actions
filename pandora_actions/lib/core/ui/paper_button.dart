@@ -164,9 +164,12 @@ class PaperButtonState extends State<PaperButton> {
         background = colors.ink;
         foreground = colors.paper;
       case PaperButtonVariant.secondary:
-        background = colors.paper;
+        background = colors.isAdminLight ? colors.surface : colors.paper;
         foreground = colors.ink;
-        side = BorderSide(color: colors.ink, width: AppStroke.hair);
+        side = BorderSide(
+          color: colors.isAdminLight ? colors.hairline : colors.ink,
+          width: AppStroke.hair,
+        );
       case PaperButtonVariant.danger:
         background = colors.danger;
         // 危险按钮上的纸面色文字：浅色取白、深色取暖炭，保证实心底上可读。
@@ -182,7 +185,9 @@ class PaperButtonState extends State<PaperButton> {
         ? foreground.withValues(alpha: 0.7)
         : foreground;
 
-    final BorderRadius radius = AppRadius.pillOf(widget.height);
+    final BorderRadius radius = colors.isAdminLight
+        ? BorderRadius.circular(12)
+        : AppRadius.pillOf(widget.height);
 
     final Widget child = busy
         ? SizedBox(

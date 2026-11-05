@@ -70,6 +70,10 @@ void main() {
       // 4. 回到部门并移除部门关系。
       await tester.tap(find.byKey(OrganizationKeys.departmentNode('d1')));
       await tester.pumpAndSettle();
+      await tester.ensureVisible(
+        find.byKey(OrganizationKeys.removeDepartmentMember('u-nodep')),
+      );
+      await tester.pumpAndSettle();
       await tester.tap(
         find.byKey(OrganizationKeys.removeDepartmentMember('u-nodep')),
       );

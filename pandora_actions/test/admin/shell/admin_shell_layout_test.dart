@@ -113,8 +113,8 @@ void main() {
 
       final work = rectOf(tester, find.byType(AdminWorkArea));
       final page = rectOf(tester, find.text('测试页面：首页'));
-      expect(page.left - work.left, moreOrLessEquals(24, epsilon: 0.01));
-      expect(page.top - work.top, moreOrLessEquals(24, epsilon: 0.01));
+      expect(page.left - work.left, moreOrLessEquals(48, epsilon: 0.01));
+      expect(page.top - work.top, moreOrLessEquals(78, epsilon: 0.01));
 
       final context = tester.element(find.text('测试页面：首页'));
       final bounds = AdminWorkAreaScope.boundsOf(context);

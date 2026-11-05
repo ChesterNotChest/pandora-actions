@@ -2,7 +2,6 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
-import '../../core/theme/app_theme.dart';
 import '../../core/time/business_time.dart';
 import '../features/home/admin_home_controller.dart';
 import '../features/home/admin_home_repository.dart';
@@ -92,10 +91,8 @@ class _AdminHomePageState extends State<AdminHomePage> {
 
   @override
   Widget build(BuildContext context) {
-    final AppColors colors = AppTheme.colors(context);
-
     return Scaffold(
-      backgroundColor: colors.paper,
+      backgroundColor: Colors.transparent,
       body: SafeArea(
         // 工作区边距由管理端外壳的 AdminWorkArea（24）统一提供；本页不再
         // 叠加第二层外边距，否则首页内容会比组织页、目标页各缩进 16。

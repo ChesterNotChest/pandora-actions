@@ -1035,30 +1035,15 @@ Map<String, dynamic> _$AuditDayStatToJson(AuditDayStat instance) =>
       'total': instance.total,
     };
 
-AuditDetail _$AuditDetailFromJson(Map<String, dynamic> json) => AuditDetail(
-  key: json['key'] as String?,
-  truncated: json['truncated'] as bool?,
-  value: json['value'],
-);
-
-Map<String, dynamic> _$AuditDetailToJson(AuditDetail instance) =>
-    <String, dynamic>{
-      'key': instance.key,
-      'truncated': instance.truncated,
-      'value': instance.value,
-    };
-
 AuditLogItem _$AuditLogItemFromJson(Map<String, dynamic> json) => AuditLogItem(
   action: auditLogItemActionNullableFromJson(json['action']),
   actorName: json['actorName'] as String?,
   actorPosition: json['actorPosition'] as String?,
   actorUserId: (json['actorUserId'] as num?)?.toInt(),
-  details:
-      (json['details'] as List<dynamic>?)
-          ?.map((e) => AuditDetail.fromJson(e as Map<String, dynamic>))
-          .toList() ??
-      [],
-  detailsTruncated: json['detailsTruncated'] as bool?,
+  afterJson: json['afterJson'] as Map<String, dynamic>?,
+  afterTruncated: json['afterTruncated'] as bool?,
+  beforeJson: json['beforeJson'] as Map<String, dynamic>?,
+  beforeTruncated: json['beforeTruncated'] as bool?,
   errorCode: json['errorCode'] as String?,
   errorReason: json['errorReason'] as String?,
   id: (json['id'] as num?)?.toInt(),
@@ -1079,8 +1064,10 @@ Map<String, dynamic> _$AuditLogItemToJson(
   'actorName': instance.actorName,
   'actorPosition': instance.actorPosition,
   'actorUserId': instance.actorUserId,
-  'details': instance.details?.map((e) => e.toJson()).toList(),
-  'detailsTruncated': instance.detailsTruncated,
+  'afterJson': instance.afterJson,
+  'afterTruncated': instance.afterTruncated,
+  'beforeJson': instance.beforeJson,
+  'beforeTruncated': instance.beforeTruncated,
   'errorCode': instance.errorCode,
   'errorReason': instance.errorReason,
   'id': instance.id,

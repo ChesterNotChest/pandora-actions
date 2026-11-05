@@ -35,7 +35,7 @@ class JournalWallCard extends StatelessWidget {
     final AppTextStyles text = AppTheme.text(context);
 
     return PaperCard(
-      padding: const EdgeInsets.all(AppSpace.md),
+      padding: const EdgeInsets.all(32),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
@@ -89,21 +89,53 @@ class _WallBody extends StatelessWidget {
     final AppTextStyles text = AppTheme.text(context);
     final JournalWallScale scale = JournalWallScale(data.maxCount);
 
+    final range = Container(
+      width: 236,
+      padding: const EdgeInsets.all(24),
+      decoration: BoxDecoration(
+        color: AppTheme.colors(context).mint,
+        borderRadius: BorderRadius.circular(20),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          Text('统计范围', style: text.dense),
+          const SizedBox(height: 16),
+          Text(
+            '${AppDate.dayShort(data.displayStart)}\n— ${AppDate.dayShort(data.displayEnd)}',
+            style: text.section,
+          ),
+          const SizedBox(height: 20),
+          Text('最近 $weeks 周，含今天', style: text.dense),
+        ],
+      ),
+    );
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: <Widget>[
-        Text(
-          '统计范围：${AppDate.dayShort(data.displayStart)}–'
-          '${AppDate.dayShort(data.displayEnd)}（最近 $weeks 周，含今天）。',
-          style: text.dense,
+        const Divider(),
+        const SizedBox(height: 20),
+        LayoutBuilder(
+          builder: (context, constraints) {
+            final grid = JournalWallGrid(data: data, scale: scale);
+            if (constraints.maxWidth < 900) {
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: <Widget>[grid, const SizedBox(height: 20), range],
+              );
+            }
+            return Row(
+              crossAxisAlignment: CrossAxisAlignment.center,
+              children: <Widget>[
+                Expanded(child: grid),
+                const SizedBox(width: 28),
+                range,
+              ],
+            );
+          },
         ),
-        const SizedBox(height: AppSpace.sm),
-        JournalWallGrid(data: data, scale: scale),
-        const SizedBox(height: AppSpace.sm),
-        if (scale.isEmptyWindow) ...<Widget>[
-          Text('这段时间没有保存日志。', style: text.dense),
-          const SizedBox(height: AppSpace.xs),
-        ],
+        const SizedBox(height: 32),
+        if (scale.isEmptyWindow) Text('这段时间没有保存日志。', style: text.dense),
         const JournalWallLegend(),
       ],
     );

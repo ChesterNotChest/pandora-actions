@@ -106,6 +106,7 @@ public class JournalWriter {
                                      Long knownExistingId) {
         boolean[] existingFlag = {knownExistingId != null};
         Long[] targetId = {knownExistingId};
+        AuditSnapshot beforeFailure = AuditSnapshot.empty();
         try {
             // 仅用于失败审计意图：无正文身份事实先于 validate/access，已存在行
             // 即使被 403 或参数校验拒绝也记 UPDATE + 真实 id；不参与授权。
@@ -140,6 +141,7 @@ public class JournalWriter {
             if (existing != null) {
                 existingFlag[0] = true;
                 targetId[0] = existing.getId();
+                beforeFailure = AuditSnapshots.journal(existing, null, null);
                 if (knownExistingId != null && !knownExistingId.equals(existing.getId())) {
                     throw BusinessException.conflict();
                 }
@@ -159,9 +161,7 @@ public class JournalWriter {
             AuditAction action = existingFlag[0]
                     ? AuditAction.JOURNAL_UPDATE
                     : failureAction(date);
-            audit.failure(AuditEvent.failure(actor.id(), action, targetId[0],
-                    AuditDetails.of("businessDate", date == null ? null : date.toString())
-                            .add("contentSummary", content)), ex);
+            audit.failure(AuditEvent.failure(actor.id(), action, targetId[0], beforeFailure), ex);
             throw ex;
         }
     }
@@ -176,8 +176,7 @@ public class JournalWriter {
             existing = journals.find(id).orElseThrow(BusinessException::notFound);
         } catch (RuntimeException ex) {
             // 首次查找也属于已认证 UPDATE；仅使用请求已知信息，不为审计补读正文。
-            audit.failure(AuditEvent.failure(actor.id(), AuditAction.JOURNAL_UPDATE, id,
-                    AuditDetails.of("contentSummary", content)), ex);
+            audit.failure(AuditEvent.failure(actor.id(), AuditAction.JOURNAL_UPDATE, id, AuditSnapshot.empty()), ex);
             throw ex;
         }
         // 已按 id 读到现有行：把它作为失败审计的 UPDATE 身份传入，不再查第二遍正文。
@@ -196,14 +195,14 @@ public class JournalWriter {
             throw BusinessException.conflict();
         }
         requireEditable(journal);
+        AuditSnapshot before = AuditSnapshots.journal(journal, null, null);
         journal.rewrite(content);
-        // 提交前再按同一窗口复核；创建时刻不可变，这里只是把判定固定在写入路径上。
+        // 提交前再次校验创建后的编辑窗口，过期时整体回滚。
         requireEditable(journal);
-        AuditDetails details = AuditDetails.of("businessDate", date.toString())
-                .add("contentSummary", content);
-        audit.record(actor.id(), AuditAction.JOURNAL_UPDATE, journal.getId(), details);
+        AuditSnapshot after = AuditSnapshots.journal(journal, null, null);
+        audit.record(actor.id(), AuditAction.JOURNAL_UPDATE, journal.getId(), before, after);
         registerCommitCheck(() -> requireEditable(journal),
-                AuditEvent.failure(actor.id(), AuditAction.JOURNAL_UPDATE, journal.getId(), details));
+                AuditEvent.failure(actor.id(), AuditAction.JOURNAL_UPDATE, journal.getId(), before));
         return viewWithTags(journal);
     }
 
@@ -232,13 +231,11 @@ public class JournalWriter {
         AuditAction action = JournalAccess.isToday(date, dates.today())
                 ? AuditAction.JOURNAL_CREATE
                 : AuditAction.JOURNAL_BACKFILL;
-        AuditDetails details = AuditDetails.of("businessDate", date.toString())
-                .add("contentSummary", content)
-                .add("initialTagCount", selected.size());
-        audit.record(actor.id(), action, journal.getId(), details);
+        AuditSnapshot after = AuditSnapshots.journal(journal, selected.size(), null);
+        audit.record(actor.id(), action, journal.getId(), AuditSnapshot.empty(), after);
         // 创建事务若在提交前跨出窗口而回滚，目标 id 也随之失效，失败记录不得伪造它。
         registerCommitCheck(() -> requireCreateWindow(date),
-                AuditEvent.failure(actor.id(), action, null, details));
+                AuditEvent.failure(actor.id(), action, null, AuditSnapshot.empty()));
         return viewWithTags(journal);
     }
 

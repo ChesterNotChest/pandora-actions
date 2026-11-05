@@ -40,57 +40,126 @@ class AdminSystemPage extends StatelessWidget {
       facts: (factsSource ?? RuntimeFactsSource.forCurrentRuntime()).load(),
     );
 
-    return Scaffold(
-      backgroundColor: colors.paper,
-      // 页眉自带顶部安全区；这里只保证正文底部不被系统区域遮挡。
-      body: SafeArea(
-        top: false,
+    return SingleChildScrollView(
+      child: PaperCard(
+        padding: const EdgeInsets.all(40),
         child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: <Widget>[
-            PageHeader(showBack: true, onBack: () => _goHome(context)),
-            Expanded(
-              child: SingleChildScrollView(
-                padding: const EdgeInsets.all(AppSpace.adminWork),
-                child: Center(
-                  child: ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 720),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: <Widget>[
-                        PaperCard(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: <Widget>[
-                              // 正文的信息分组标题（不是页眉里的页面类型标题）。
-                              Text('本机可观测信息', style: text.section),
-                              const SizedBox(height: AppSpace.md),
-                              for (
-                                int index = 0;
-                                index < model.rows.length;
-                                index++
-                              ) ...<Widget>[
-                                _FactRow(fact: model.rows[index]),
-                                if (index != model.rows.length - 1)
-                                  const SizedBox(height: AppSpace.sm),
-                              ],
-                            ],
-                          ),
-                        ),
-                        const SizedBox(height: AppSpace.lg),
-                        Align(
-                          alignment: Alignment.centerLeft,
-                          child: PaperButton(
-                            label: '返回首页',
-                            variant: PaperButtonVariant.secondary,
-                            icon: PaperGlyph.back,
-                            onPressed: () => _goHome(context),
-                            semanticHint: '返回管理端首页',
-                          ),
-                        ),
-                      ],
-                    ),
+            Row(
+              children: <Widget>[
+                Icon(Icons.info_outline, color: colors.inkMuted, size: 32),
+                const SizedBox(width: 20),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: <Widget>[
+                      Text('本机可观测信息', style: text.section),
+                      const SizedBox(height: 8),
+                      Text(
+                        '页面只读展示当前运行环境，不修改任何系统配置。',
+                        style: text.dense.copyWith(color: colors.inkMuted),
+                      ),
+                    ],
                   ),
                 ),
+              ],
+            ),
+            const SizedBox(height: 40),
+            LayoutBuilder(
+              builder: (context, constraints) {
+                final cards = <Widget>[
+                  for (int index = 0; index < model.rows.length; index++)
+                    Container(
+                      padding: const EdgeInsets.all(26),
+                      decoration: BoxDecoration(
+                        color: <Color>[
+                          colors.sky,
+                          colors.butter,
+                          colors.mint,
+                        ][index % 3],
+                        borderRadius: BorderRadius.circular(24),
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: <Widget>[
+                          Icon(
+                            <IconData>[
+                              Icons.info_outline,
+                              Icons.check,
+                              Icons.grid_view_outlined,
+                            ][index % 3],
+                            size: 22,
+                            color: colors.inkMuted,
+                          ),
+                          const SizedBox(height: 24),
+                          Text(
+                            model.rows[index].label,
+                            maxLines: 1,
+                            style: text.dense.copyWith(color: colors.inkMuted),
+                          ),
+                          const SizedBox(height: 20),
+                          ReadOnlyText(
+                            model.rows[index].value.split('（').first,
+                            style: text.section.copyWith(fontSize: 26),
+                          ),
+                          if (model.rows[index].value.contains(
+                            '（',
+                          )) ...<Widget>[
+                            const SizedBox(height: 8),
+                            ReadOnlyText(
+                              model.rows[index].value
+                                  .substring(
+                                    model.rows[index].value.indexOf('（') + 1,
+                                  )
+                                  .replaceFirst(RegExp(r'）$'), ''),
+                              style: text.dense.copyWith(
+                                color: colors.inkMuted,
+                              ),
+                            ),
+                          ],
+                        ],
+                      ),
+                    ),
+                ];
+                if (constraints.maxWidth < 760) {
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: <Widget>[
+                      for (final card in cards)
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: 16),
+                          child: card,
+                        ),
+                    ],
+                  );
+                }
+                return Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
+                    for (int i = 0; i < cards.length; i++) ...<Widget>[
+                      if (i > 0) const SizedBox(width: 28),
+                      Expanded(child: cards[i]),
+                    ],
+                  ],
+                );
+              },
+            ),
+            const SizedBox(height: 48),
+            const Divider(),
+            const SizedBox(height: 20),
+            Text(
+              '只读环境快照 · 不提供任何修改入口',
+              style: text.dense.copyWith(color: colors.inkMuted),
+            ),
+            const SizedBox(height: 28),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: PaperButton(
+                label: '返回首页',
+                variant: PaperButtonVariant.secondary,
+                icon: PaperGlyph.back,
+                onPressed: () => _goHome(context),
               ),
             ),
           ],
@@ -117,40 +186,5 @@ class AdminSystemPage extends StatelessWidget {
     if (navigator != null && navigator.canPop()) {
       navigator.pop();
     }
-  }
-}
-
-/// 一行运行环境事实：左侧固定宽度标签列、右侧完整可读取值列。
-class _FactRow extends StatelessWidget {
-  const _FactRow({required this.fact});
-
-  final SystemFact fact;
-
-  /// 标签列固定宽度：长文本不得改变列布局。
-  static const double labelWidth = 112;
-
-  @override
-  Widget build(BuildContext context) {
-    final AppColors colors = AppTheme.colors(context);
-    final AppTextStyles text = AppTheme.text(context);
-
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: <Widget>[
-        SizedBox(
-          width: labelWidth,
-          child: Text(
-            fact.label,
-            style: text.dense.copyWith(color: colors.inkMuted),
-            maxLines: 1,
-          ),
-        ),
-        const SizedBox(width: AppSpace.sm),
-        Expanded(
-          // 只读值不截断、可选中：鼠标与键盘都能读到完整原文。
-          child: ReadOnlyText(fact.value, style: text.body),
-        ),
-      ],
-    );
   }
 }

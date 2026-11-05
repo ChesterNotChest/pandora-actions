@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import '../../../core/theme/app_theme.dart';
 import '../../../core/time/business_time.dart';
 import 'audit_models.dart';
@@ -5,8 +7,9 @@ import 'audit_texts.dart';
 
 /// 构造一条脱敏的系统日志复制文本。
 ///
-/// 只使用已加载的 [AuditEntry] 白名单字段与已过滤的 [AuditDetail]；不包含原始
-/// JSON、请求/响应、前后差异、密码/token/证件/电话或完整长正文。
+/// 只使用已加载的 [AuditEntry] 白名单字段与已由服务端脱敏的 before/after 快照；
+/// 不包含原始请求/响应、密码/token/证件/电话或完整长正文。快照按缩进 JSON 输出，
+/// 与页面上的 JSON 树保持一致。
 String buildAuditCopyText(AuditEntry entry, BusinessTime businessTime) {
   final String businessTimeText = AppDate.dateTime(
     businessTime.parseInstant(entry.occurredAt),
@@ -28,26 +31,40 @@ String buildAuditCopyText(AuditEntry entry, BusinessTime businessTime) {
   if (related != null) {
     buffer.writeln('${AuditTexts.detailRelated}：$related');
   }
-  buffer.writeln('${AuditTexts.detailResult}：${entry.resultLabel}');
+  buffer.writeln(
+    '${AuditTexts.detailResult}：${entry.resultLabel}'
+    '${entry.isTrigger ? '（${AuditTexts.triggerLabel}）' : ''}',
+  );
   if (entry.isFailure) {
     buffer.writeln('${AuditTexts.detailErrorCode}：${entry.errorCode ?? '未提供'}');
     buffer.writeln(
       '${AuditTexts.detailErrorReason}：${entry.errorReason ?? '未提供'}',
     );
   }
-  buffer.writeln('${AuditTexts.detailFieldsTitle}：');
-  if (entry.details.isEmpty) {
-    buffer.writeln('- ${AuditTexts.detailNoFields}');
+  buffer.writeln('${AuditTexts.detailBeforeTitle}：');
+  buffer.writeln(_prettyJson(entry.beforeJson));
+  if (entry.beforeTruncated) {
+    buffer.writeln(AuditTexts.beforeTruncatedNotice);
+  }
+  buffer.writeln('${AuditTexts.detailAfterTitle}：');
+  if (entry.isFailure) {
+    buffer.writeln(AuditTexts.detailAfterFailed);
+  } else if (entry.isTrigger) {
+    buffer.writeln(AuditTexts.detailAfterEmpty);
   } else {
-    for (final AuditDetail detail in entry.details) {
-      buffer.writeln(
-        '- ${AuditTexts.detailFieldLabel(detail.key)}'
-        '（${detail.key}）：${detail.displayValue}',
-      );
+    buffer.writeln(_prettyJson(entry.afterJson ?? const <String, dynamic>{}));
+    if (entry.afterTruncated) {
+      buffer.writeln(AuditTexts.afterTruncatedNotice);
     }
   }
-  if (entry.detailsTruncated) {
-    buffer.writeln(AuditTexts.detailsTruncatedNotice);
-  }
   return buffer.toString().trimRight();
+}
+
+String _prettyJson(Map<String, dynamic> value) {
+  if (value.isEmpty) return '{}';
+  try {
+    return const JsonEncoder.withIndent('  ').convert(value);
+  } on Object {
+    return value.toString();
+  }
 }

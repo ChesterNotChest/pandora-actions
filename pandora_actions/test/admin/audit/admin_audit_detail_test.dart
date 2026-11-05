@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pandora_actions/admin/features/audit/audit_models.dart';
 import 'package:pandora_actions/admin/features/audit/audit_texts.dart';
+import 'package:pandora_actions/admin/features/audit/widgets/audit_json_tree.dart';
 
 import 'audit_test_support.dart';
 
@@ -26,6 +27,7 @@ void main() {
     expect(find.text(AuditTexts.detailTitle), findsOneWidget);
     expect(find.text('VALIDATION_FAILED'), findsOneWidget);
     expect(find.text('提交内容未通过校验'), findsOneWidget);
+    expect(find.text(AuditTexts.detailAfterFailed), findsOneWidget);
     for (final String forbidden in <String>[
       'Exception',
       'SQL',
@@ -36,7 +38,7 @@ void main() {
     }
   });
 
-  testWidgets('expandedDetailShowsStructuredFieldsWithoutDiffOrRaw', (
+  testWidgets('expandedDetailRendersBeforeAndAfterJsonTrees', (
     WidgetTester tester,
   ) async {
     final FakeAdminAuditRepository repository = FakeAdminAuditRepository(
@@ -53,23 +55,20 @@ void main() {
     expect(find.text(AuditTexts.detailBusinessTime), findsOneWidget);
     expect(find.text(AuditTexts.detailUtcTime), findsOneWidget);
     expect(find.text('2026-10-23T07:20:00.000Z'), findsOneWidget);
+    expect(find.text(AuditTexts.detailBeforeTitle), findsOneWidget);
+    expect(find.text(AuditTexts.detailAfterTitle), findsOneWidget);
+    expect(find.byKey(AuditJsonTree.treeKey('before')), findsOneWidget);
+    expect(find.byKey(AuditJsonTree.treeKey('after')), findsOneWidget);
     expect(
-      find.descendant(
-        of: find.byKey(const ValueKey<String>('audit-detail-panel-6')),
-        matching: find.text(AuditTexts.detailResult),
-      ),
+      find.byKey(const ValueKey<String>('audit-json-value-before-\$.name')),
       findsOneWidget,
     );
-    expect(find.text('标题（title）'), findsOneWidget);
-    expect(find.text('完成季度复盘'), findsOneWidget);
-    expect(find.text('修改字段（changedFields）'), findsOneWidget);
-    expect(find.text('title,status'), findsOneWidget);
+    expect(find.text('"完成季度复盘"'), findsNWidgets(2));
+    expect(find.text('"IN_PROGRESS"'), findsOneWidget);
+    expect(find.text('"PENDING_REVIEW"'), findsOneWidget);
+    expect(find.text('status: '), findsNWidgets(2));
 
     for (final String forbidden in <String>[
-      'before',
-      'after',
-      '前值',
-      '后值',
       'requestBody',
       'responseBody',
       '原始请求',
@@ -80,7 +79,7 @@ void main() {
     }
   });
 
-  testWidgets('copyProducesRedactedStructuredText', (
+  testWidgets('copyProducesRedactedJsonSnapshotText', (
     WidgetTester tester,
   ) async {
     final List<MethodCall> calls = <MethodCall>[];
@@ -118,23 +117,24 @@ void main() {
         clipboard.arguments as Map<dynamic, dynamic>;
     final String text = arguments['text'] as String;
     expect(text, contains('系统日志 #6'));
-    expect(text, contains('标题'));
-    expect(text, contains('完成季度复盘'));
-    expect(text, contains('结构化详情'));
+    expect(text, contains(AuditTexts.detailBeforeTitle));
+    expect(text, contains(AuditTexts.detailAfterTitle));
+    expect(text, contains('"name": "完成季度复盘"'));
+    expect(text, contains('"status": "PENDING_REVIEW"'));
     expect(text, contains('成功'));
     for (final String forbidden in <String>[
       'requestBody',
       'responseBody',
       'password',
       'token',
-      'before',
-      'after',
     ]) {
       expect(text, isNot(contains(forbidden)));
     }
   });
 
-  testWidgets('truncationMarkerIsVisible', (WidgetTester tester) async {
+  testWidgets('truncationMarkersAreVisibleForBothSnapshots', (
+    WidgetTester tester,
+  ) async {
     final FakeAdminAuditRepository repository = FakeAdminAuditRepository(
       handler: (AuditQuery query) =>
           Future<AuditPage>.value(auditPageOf(<AuditEntry>[truncatedEntry()])),
@@ -145,8 +145,30 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.text(AuditTexts.detailsTruncatedNotice), findsOneWidget);
+    expect(find.text(AuditTexts.beforeTruncatedNotice), findsOneWidget);
+    expect(find.text(AuditTexts.afterTruncatedNotice), findsOneWidget);
     expect(find.textContaining('已截断'), findsWidgets);
-    expect(find.text('这是被截断前的摘要（已截断）'), findsOneWidget);
+  });
+
+  testWidgets('triggerOperationShowsBadgeAndEmptyAfterState', (
+    WidgetTester tester,
+  ) async {
+    final FakeAdminAuditRepository repository = FakeAdminAuditRepository(
+      handler: (AuditQuery query) => Future<AuditPage>.value(
+        auditPageOf(<AuditEntry>[passwordResetEntry()]),
+      ),
+    );
+    await pumpAuditPage(tester, repository: repository);
+    await tester.tap(
+      find.byKey(const ValueKey<String>('audit-detail-toggle-1')),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text(AuditTexts.triggerLabel), findsWidgets);
+    expect(find.text(AuditTexts.detailAfterEmpty), findsOneWidget);
+    expect(
+      find.byKey(const ValueKey<String>('audit-trigger-1')),
+      findsOneWidget,
+    );
   });
 }

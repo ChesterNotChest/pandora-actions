@@ -37,14 +37,10 @@ Map<String, Object?> _itemJson({
   'success': success,
   'errorCode': errorCode,
   'errorReason': errorReason,
-  'details': <Object?>[
-    <String, Object?>{
-      'key': 'credentialReset',
-      'value': true,
-      'truncated': false,
-    },
-  ],
-  'detailsTruncated': false,
+  'beforeJson': <String, Object?>{'username': 'reset.user'},
+  'afterJson': null,
+  'beforeTruncated': false,
+  'afterTruncated': false,
 };
 
 http.Response _pageResponse(
@@ -169,7 +165,8 @@ void main() {
     expect(controller.total, 2);
     expect(controller.items, hasLength(2));
     expect(controller.items.first.success, isTrue);
-    expect(controller.items.first.details.single.key, 'credentialReset');
+    expect(controller.items.first.beforeJson['username'], 'reset.user');
+    expect(controller.items.first.isTrigger, isTrue);
 
     await controller.nextPage();
     expect(requests, hasLength(2));

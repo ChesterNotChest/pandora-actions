@@ -758,18 +758,6 @@
         },
         "type": "object"
       },
-      "AuditDetail": {
-        "properties": {
-          "key": {
-            "type": "string"
-          },
-          "truncated": {
-            "type": "boolean"
-          },
-          "value": {}
-        },
-        "type": "object"
-      },
       "AuditLogItem": {
         "properties": {
           "action": {
@@ -826,13 +814,18 @@
             "format": "int64",
             "type": "integer"
           },
-          "details": {
-            "items": {
-              "$ref": "#/components/schemas/AuditDetail"
-            },
-            "type": "array"
+          "afterJson": {
+            "additionalProperties": {},
+            "type": "object"
           },
-          "detailsTruncated": {
+          "afterTruncated": {
+            "type": "boolean"
+          },
+          "beforeJson": {
+            "additionalProperties": {},
+            "type": "object"
+          },
+          "beforeTruncated": {
             "type": "boolean"
           },
           "errorCode": {

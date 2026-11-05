@@ -118,7 +118,7 @@ class _AdminAppState extends State<AdminApp> {
     final app = MaterialApp.router(
       title: 'Pandora Actions · 管理后台',
       debugShowCheckedModeBanner: false,
-      theme: AppTheme.light(),
+      theme: AppTheme.of(Brightness.light, palette: AppColors.adminLight),
       darkTheme: AppTheme.dark(),
       routerConfig: _router,
       builder: (context, child) => AdminSessionScope(

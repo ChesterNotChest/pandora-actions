@@ -172,11 +172,11 @@ class _ConfigRow extends StatelessWidget {
     return Material(
       type: MaterialType.transparency,
       child: Container(
-        padding: const EdgeInsets.symmetric(vertical: AppSpace.xxs),
+        margin: const EdgeInsets.only(bottom: 7),
+        padding: const EdgeInsets.symmetric(vertical: 2, horizontal: 8),
         decoration: BoxDecoration(
-          border: Border(
-            bottom: BorderSide(color: colors.hairline, width: AppStroke.hair),
-          ),
+          color: colors.surface,
+          borderRadius: BorderRadius.circular(12),
         ),
         child: Row(
           children: <Widget>[

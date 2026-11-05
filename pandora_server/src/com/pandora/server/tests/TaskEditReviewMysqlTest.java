@@ -1,13 +1,12 @@
 package com.pandora.server.tests;
 
-import com.pandora.server.requests.AuditDetail;
 import com.pandora.server.requests.TagView;
 import com.pandora.server.requests.TagWrite;
 import com.pandora.server.requests.TaskReviewRequest;
 import com.pandora.server.schema.Role;
 import com.pandora.server.schema.TargetType;
 import com.pandora.server.schema.TaskStatus;
-import com.pandora.server.services.AuditDetailsCodec;
+import com.pandora.server.services.AuditSnapshotCodec;
 import com.pandora.server.services.BusinessDate;
 import com.pandora.server.services.BusinessException;
 import com.pandora.server.services.JournalWriter;
@@ -32,6 +31,7 @@ import java.util.Set;
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -168,14 +168,13 @@ class TaskEditReviewMysqlTest {
                 TaskFixture.editRequest(PREFIX + "审计改名-" + UUID.randomUUID(), at(9), at(11)));
 
         assertEquals(TaskStatus.PENDING_REVIEW, after.task().status());
-        String details = jdbc.queryForObject(
-                "select details from business_audit_log where action_code = 'TASK_UPDATE' "
+        String afterJson = jdbc.queryForObject(
+                "select after_json from business_audit_log where action_code = 'TASK_UPDATE' "
                         + "and target_id = ? order by id desc limit 1", String.class, id);
-        AuditDetail status = AuditDetailsCodec.decode(details).stream()
-                .filter(detail -> detail.key().equals("status"))
-                .findFirst().orElseThrow();
-        assertEquals("PENDING_REVIEW", status.value(),
-                "审计详情必须读取条件更新后的真实状态，而不是编辑前的进行中");
+        Object status = AuditSnapshotCodec.decode(afterJson).get("status");
+        assertNotNull(status, "审计操作后快照必须包含状态");
+        assertEquals("PENDING_REVIEW", status,
+                "审计快照必须读取条件更新后的真实状态，而不是编辑前的进行中");
     }
 
     @Test

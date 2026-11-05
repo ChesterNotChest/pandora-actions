@@ -110,6 +110,27 @@ class AuditFailureMysqlTest {
         };
     }
 
+    @Test
+    void duplicateTagEditAuditsActualOldValueAndUnauthorizedEditHasNoSnapshot() {
+        var founder = user(Role.FOUNDER);
+        String oldName = "old-" + UUID.randomUUID().toString().substring(0, 8);
+        String attemptedName = "other-" + UUID.randomUUID().toString().substring(0, 8);
+        long tagId = tagService.create(founder, new TagWrite(oldName, "#123456")).tagId();
+        tagService.create(founder, new TagWrite(attemptedName, "#654321"));
+        assertThrows(RuntimeException.class, () -> tagService.edit(founder, tagId,
+                new TagWrite(attemptedName, "#654321")));
+        assertEquals(oldName, jdbc.queryForObject("select JSON_UNQUOTE(JSON_EXTRACT(before_json,'$.name')) "
+                + "from business_audit_log where action_code='TAG_UPDATE' and target_id=? and success=false order by id desc limit 1",
+                String.class, tagId));
+        assertEquals(oldName, jdbc.queryForObject("select content from tag where tag_id=?", String.class, tagId));
+        var employee = user(Role.EMPLOYEE);
+        assertThrows(RuntimeException.class, () -> tagService.edit(employee, tagId,
+                new TagWrite(attemptedName, "#654321")));
+        assertEquals("{}", jdbc.queryForObject("select before_json from business_audit_log "
+                + "where action_code='TAG_UPDATE' and target_id=? and success=false order by id desc limit 1",
+                String.class, tagId));
+    }
+
     @AfterEach
     void cleanup() {
         users.clearActor();
@@ -240,13 +261,13 @@ class AuditFailureMysqlTest {
         String name = "审计失败回滚-" + UUID.randomUUID();
         doThrow(new IllegalStateException("success audit down"))
                 .when(auditAppender).appendSuccess(anyLong(), eq(AuditAction.TAG_CREATE),
-                        any(), any(), any(), any(), any());
+                        any(), any(), any(), any(), any(), any());
         try {
             assertThrows(RuntimeException.class,
                     () -> tagService.create(founder, new TagWrite(name, "#112233")));
         } finally {
             doCallRealMethod().when(auditAppender).appendSuccess(anyLong(), eq(AuditAction.TAG_CREATE),
-                    any(), any(), any(), any(), any());
+                    any(), any(), any(), any(), any(), any());
         }
         assertEquals(0, jdbc.queryForObject(
                 "select count(*) from tag where content=?", Long.class, name));
@@ -423,7 +444,8 @@ class AuditFailureMysqlTest {
                 AuditAction.COMMENT_CREATE, AuditAction.TASK_CREATE)) {
             Map<String, Object> row = row(action);
             assertNotNull(row.get("error_code"), action + " 必须有稳定错误码");
-            assertNotNull(row.get("details"), action + " 必须有可用详情");
+            assertNotNull(row.get("before_json"), action + " 必须有可用的操作前快照");
+            assertNull(row.get("after_json"), action + " 失败时没有操作后状态");
         }
         assertEquals("FORBIDDEN", row(AuditAction.USER_UPDATE).get("error_code"));
         assertEquals("FORBIDDEN", row(AuditAction.TAG_CREATE).get("error_code"));

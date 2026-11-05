@@ -43,6 +43,35 @@ class TagServiceTest {
     }
 
     @Test
+    void failedEditKeepsImmutableActualOldSnapshotAfterEntityMutation() {
+        var audit = mock(com.pandora.server.services.AdminAuditRecorder.class);
+        var audited = new TagService(repository, targets, audit, null);
+        var tag = new Tag("old", "#123456");
+        when(repository.lock(9)).thenReturn(Optional.of(tag));
+        org.mockito.Mockito.doThrow(new org.springframework.dao.DataIntegrityViolationException("duplicate"))
+                .when(repository).flush();
+        assertThrows(org.springframework.dao.DataIntegrityViolationException.class,
+                () -> audited.edit(actor(1, Role.FOUNDER), 9, new TagWrite("other", "#654321")));
+        var event = org.mockito.ArgumentCaptor.forClass(com.pandora.server.services.AuditEvent.class);
+        verify(audit).failure(event.capture(), any(RuntimeException.class));
+        assertEquals("old", event.getValue().before().values().get("name"));
+        assertEquals("#123456", event.getValue().before().values().get("colorTagHex"));
+        assertEquals("other", tag.getContent()); // The captured value must survive managed entity mutation.
+    }
+
+    @Test
+    void unauthorizedEditDoesNotReadTargetOrAuditAttemptedValues() {
+        var audit = mock(com.pandora.server.services.AdminAuditRecorder.class);
+        var audited = new TagService(repository, targets, audit, null);
+        assertEquals(403, status(() -> audited.edit(actor(7, Role.EMPLOYEE), 9,
+                new TagWrite("attempt", "#654321"))));
+        verifyNoInteractions(repository);
+        var event = org.mockito.ArgumentCaptor.forClass(com.pandora.server.services.AuditEvent.class);
+        verify(audit).failure(event.capture(), any(RuntimeException.class));
+        assertEquals(Map.of(), event.getValue().before().values());
+    }
+
+    @Test
     @DisplayName("非创始人不能创建、编辑或删除标签定义")
     void onlyFounderManagesDefinitions() {
         for (Role role : Role.values()) {

@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:pandora_actions/core/theme/app_theme.dart';
 
 import '../features/goal/goal_controller.dart';
 import '../features/goal/goal_navigation.dart';
@@ -68,12 +67,11 @@ class _AdminGoalPageState extends State<AdminGoalPage> {
 
   @override
   Widget build(BuildContext context) {
-    final colors = AppTheme.colors(context);
     // 工作区边距与背景由外壳 `AdminWorkArea`（padding 24）统一提供，
     // 页面只铺自己的纸面底色，**不再加第二层外层边距**（与
     // frontend--admin-goal-archive 一致，遵循 admin-shell 的工作区契约）。
     return Material(
-      color: colors.paper,
+      color: Colors.transparent,
       child: AnimatedBuilder(
         animation: _controller,
         builder: (BuildContext context, Widget? child) {

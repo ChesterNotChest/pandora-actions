@@ -72,21 +72,21 @@ class AuditLogApiTest {
     private void row(Instant at, long actorId, String actorName, String action,
                      String targetType, Long targetId, String relatedType, Long relatedId) {
         jdbc.update("insert into business_audit_log(occurred_at,actor_user_id,actor_name,"
-                        + "actor_position,action_code,target_type,target_id,related_type,related_id) "
-                        + "values(?,?,?,'员工',?,?,?,?,?)",
+                        + "actor_position,action_code,target_type,target_id,related_type,related_id,"
+                        + "before_json) values(?,?,?,'员工',?,?,?,?,?,'{}')",
                 LocalDateTime.ofInstant(at, ZoneOffset.UTC), actorId, actorName, action,
                 targetType, targetId, relatedType, relatedId);
     }
 
     private void failedRow(Instant at, long actorId, String actorName, String action,
                            String targetType, Long targetId, String errorCode,
-                           String errorReason, String details) {
+                           String errorReason, String beforeJson) {
         jdbc.update("insert into business_audit_log(occurred_at,actor_user_id,actor_name,"
                         + "actor_position,action_code,target_type,target_id,success,error_code,"
-                        + "error_reason,details,details_truncated) "
-                        + "values(?,?,?,'员工',?,?,?,false,?,?,?,false)",
+                        + "error_reason,before_json,after_json,before_truncated,after_truncated) "
+                        + "values(?,?,?,'员工',?,?,?,false,?,?,?,NULL,false,false)",
                 LocalDateTime.ofInstant(at, ZoneOffset.UTC), actorId, actorName, action,
-                targetType, targetId, errorCode, errorReason, details);
+                targetType, targetId, errorCode, errorReason, beforeJson);
     }
 
     private long count(String keyword) {
@@ -261,7 +261,7 @@ class AuditLogApiTest {
                 "TAG_CREATE", "TAG", targetIds.incrementAndGet(), null, null);
         failedRow(Instant.parse("2026-10-22T01:01:00Z"), admin.id(), name,
                 "TAG_CREATE", "TAG", targetIds.incrementAndGet(), "VALIDATION_FAILED",
-                "请求参数校验失败", "[{\"key\":\"name\",\"value\":\"无效\",\"truncated\":false}]");
+                "请求参数校验失败", "{\"name\":\"无效\"}");
 
         mvc.perform(get("/api/audit-logs").header("Authorization", users.authorization(admin))
                         .param("actorKeyword", name).param("success", "true"))
@@ -280,13 +280,12 @@ class AuditLogApiTest {
                 .andExpect(jsonPath("$.data.total").value(2));
     }
 
-    @Test void responseIncludesStableIdResultAndDetails() throws Exception {
+    @Test void responseIncludesStableIdResultAndBeforeAfterJson() throws Exception {
         var admin = users.create(com.pandora.server.schema.Role.ADMIN);
         String name = "详情响应-" + admin.id();
         failedRow(Instant.parse("2026-10-22T01:02:03Z"), admin.id(), name,
                 "TASK_UPDATE", "TASK", targetIds.incrementAndGet(), "STATE_CONFLICT",
-                "当前状态不允许此操作",
-                "[{\"key\":\"title\",\"value\":\"任务\",\"truncated\":false}]");
+                "当前状态不允许此操作", "{\"name\":\"任务\"}");
 
         mvc.perform(get("/api/audit-logs").header("Authorization", users.authorization(admin))
                         .param("actorKeyword", name))
@@ -295,9 +294,11 @@ class AuditLogApiTest {
                 .andExpect(jsonPath("$.data.items[0].success").value(false))
                 .andExpect(jsonPath("$.data.items[0].errorCode").value("STATE_CONFLICT"))
                 .andExpect(jsonPath("$.data.items[0].errorReason").exists())
-                .andExpect(jsonPath("$.data.items[0].details", hasSize(1)))
-                .andExpect(jsonPath("$.data.items[0].details[0].key").value("title"))
-                .andExpect(jsonPath("$.data.items[0].detailsTruncated").value(false));
+                .andExpect(jsonPath("$.data.items[0].beforeJson.name").value("任务"))
+                .andExpect(jsonPath("$.data.items[0].afterJson").value(
+                        org.hamcrest.Matchers.nullValue()))
+                .andExpect(jsonPath("$.data.items[0].beforeTruncated").value(false))
+                .andExpect(jsonPath("$.data.items[0].afterTruncated").value(false));
     }
 
     @Test void journalAndCommentSummaryRedactsFormattedPiiInApiResponse() throws Exception {

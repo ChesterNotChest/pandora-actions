@@ -86,12 +86,12 @@ void main() {
         auditMeasure('home.wall', wallRect);
         expect(
           wallRect.width,
-          moreOrLessEquals(work.width - 48, epsilon: 0.1),
+          moreOrLessEquals(work.width - 84, epsilon: 0.1),
           reason: '绿墙卡应占满工作区内宽（工作区左右各 24 边距）',
         );
         expect(
           wallRect.left,
-          moreOrLessEquals(work.left + 24, epsilon: 0.1),
+          moreOrLessEquals(work.left + 48, epsilon: 0.1),
           reason: '首页内容与工作区 24 边距对齐，不再叠加页内 padding',
         );
         // 月份标签按月份周跨度铺开：不得再被压进 20 宽的单列截成「202…」。
@@ -137,14 +137,20 @@ void main() {
         expect(rail.right, lessThanOrEqualTo(work.left));
         expect(work.contains(scopeBar.topLeft), isTrue);
         expect(work.contains(detail.topLeft), isTrue);
-        expect(detail.right, moreOrLessEquals(work.right - 24, epsilon: 0.1));
+        expect(detail.right, moreOrLessEquals(work.right - 36, epsilon: 0.1));
         final bool sideBySide = tree.top == detail.top;
         if (sideBySide) {
           // 宽屏：组织树 + 一个连贯详情，仅两栏。
           expect(tree.right, lessThanOrEqualTo(detail.left));
           expect(
             tree.width,
-            moreOrLessEquals(OrganizationWorkspace.treePaneWidth, epsilon: 0.1),
+            moreOrLessEquals(
+              ((work.width - 84) * 0.42).clamp(
+                0,
+                OrganizationWorkspace.treePaneWidth,
+              ),
+              epsilon: 0.1,
+            ),
           );
         } else {
           // 窄屏：上下堆叠，详情占满可用宽度，不出现第三个窄栏。

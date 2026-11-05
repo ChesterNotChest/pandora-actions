@@ -164,73 +164,12 @@ enum AuditResultFilter {
   }
 }
 
-/// 一条安全结构化详情。
-///
-/// 服务端只允许短字符串、数字或布尔值；前端再次限制 key 与长度，避免把
-/// 未知自由文本元数据带进详情或复制文本。
-@immutable
-class AuditDetail {
-  const AuditDetail({
-    required this.key,
-    required this.value,
-    this.truncated = false,
-  });
-
-  final String key;
-  final String value;
-  final bool truncated;
-
-  String get displayValue => truncated ? '$value（已截断）' : value;
-
-  String get copyLine => '$key：$displayValue';
-
-  @override
-  bool operator ==(Object other) =>
-      other is AuditDetail &&
-      other.key == key &&
-      other.value == value &&
-      other.truncated == truncated;
-
-  @override
-  int get hashCode => Object.hash(key, value, truncated);
-
-  @override
-  String toString() => 'AuditDetail($key)';
-}
-
-/// 前端只展示这些由已审设计明确列出的详情键。
-///
-/// 服务端仍负责逐动作白名单；这里是第二道展示/复制边界，未知 key 不进模型。
-const Set<String> auditDetailDisplayKeys = <String>{
-  'changedFields',
-  'username',
-  'credentialReset',
-  'name',
-  'status',
-  'memberRole',
-  'title',
-  'sectionKeys',
-  'itemCount',
-  'dueDate',
-  'assigneeCount',
-  'addedCount',
-  'removedCount',
-  'businessDate',
-  'contentSummary',
-  'referenceCount',
-  'initialTagCount',
-  'color',
-  'tagName',
-  'commentId',
-  'taskCount',
-  'changedOrder',
-};
-
 /// 一条系统日志的页面视图模型。
 ///
 /// 这是**页面自有模型**，字段闭集与已审 spec 一致：稳定 id、发生时刻、操作者
-/// 快照、动作、目标/关联、结果、安全失败原因、结构化详情与截断标志。没有、也不
-/// 允许出现密码、token、身份证号、电话、正文、请求体、前后差异或自由文本元数据。
+/// 快照、动作、目标/关联、结果、安全失败原因、操作前/操作后 JSON 快照与各自的
+/// 截断标志。快照已由服务端脱敏；页面只负责按 JSON 树展示，不再维护第二份
+/// 字段白名单。没有密码、token、证件、电话或完整正文。
 @immutable
 class AuditEntry {
   const AuditEntry({
@@ -247,8 +186,10 @@ class AuditEntry {
     this.success = true,
     this.errorCode,
     this.errorReason,
-    this.details = const <AuditDetail>[],
-    this.detailsTruncated = false,
+    this.beforeJson = const <String, dynamic>{},
+    this.afterJson,
+    this.beforeTruncated = false,
+    this.afterTruncated = false,
   });
 
   /// 审计记录 id（服务端稳定标识，仅用于列表 key 与排重）。
@@ -278,13 +219,25 @@ class AuditEntry {
   /// 失败时的安全原因；成功记录应为空。
   final String? errorReason;
 
-  /// 服务端白名单结构化详情（已在前端二次限制 key 与长度）。
-  final List<AuditDetail> details;
+  /// 操作前 JSON 快照；创建操作为空对象。
+  final Map<String, dynamic> beforeJson;
 
-  /// 服务端是否已截断详情。
-  final bool detailsTruncated;
+  /// 操作后 JSON 快照；`null` 表示触发式操作（成功记录没有可观察的新状态）。
+  /// 失败记录的 after 同样为空，但由 [success] 区分，不按触发式展示。
+  final Map<String, dynamic>? afterJson;
+
+  /// 服务端是否截断了操作前快照。
+  final bool beforeTruncated;
+
+  /// 服务端是否截断了操作后快照。
+  final bool afterTruncated;
 
   bool get isFailure => !success;
+
+  /// 成功且没有操作后快照：触发式操作。
+  bool get isTrigger => success && (afterJson == null || afterJson!.isEmpty);
+
+  bool get hasBefore => beforeJson.isNotEmpty;
 
   String get resultLabel => success ? '成功' : '失败';
 
@@ -335,8 +288,10 @@ class AuditEntry {
       other.success == success &&
       other.errorCode == errorCode &&
       other.errorReason == errorReason &&
-      other.detailsTruncated == detailsTruncated &&
-      _sameDetails(other.details, details);
+      other.beforeTruncated == beforeTruncated &&
+      other.afterTruncated == afterTruncated &&
+      mapEquals(other.beforeJson, beforeJson) &&
+      _sameJson(other.afterJson, afterJson);
 
   @override
   int get hashCode => Object.hash(
@@ -353,17 +308,16 @@ class AuditEntry {
     success,
     errorCode,
     errorReason,
-    detailsTruncated,
-    details.length,
+    beforeTruncated,
+    afterTruncated,
+    beforeJson.length,
+    afterJson?.length,
   );
 
-  static bool _sameDetails(List<AuditDetail> a, List<AuditDetail> b) {
+  static bool _sameJson(Map<String, dynamic>? a, Map<String, dynamic>? b) {
     if (identical(a, b)) return true;
-    if (a.length != b.length) return false;
-    for (int i = 0; i < a.length; i++) {
-      if (a[i] != b[i]) return false;
-    }
-    return true;
+    if (a == null || b == null) return a == null && b == null;
+    return mapEquals(a, b);
   }
 
   @override

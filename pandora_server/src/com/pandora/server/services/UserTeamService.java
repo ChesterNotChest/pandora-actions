@@ -107,7 +107,7 @@ public class UserTeamService {
     public UserTeamRelationResponse addMember(long actorId, int teamId, long userId) {
         AuditEvent failure = AuditEvent.failure(actorId, AuditAction.TEAM_MEMBER_ADD,
                 AuditTargetType.TEAM, (long) teamId, AuditRelatedType.USER, userId,
-                AuditDetails.empty());
+                AuditSnapshot.empty());
         try {
             BaseAccess access = requireBaseAccess(actorId);
             // 基准授权不依赖目标；先锁目标用户，再以标量定位团队并锁部门，禁止先部门再用户。
@@ -139,10 +139,15 @@ public class UserTeamService {
 
             // 一条 upsert 完成新增或复活：并发重复提交不会撞唯一键冒成 500，
             // 重复提交按规格保持成功幂等。
+            boolean alreadySelected = repository.findByUserIdAndTeamId(userId, teamId)
+                    .map(relation -> !relation.isDisabled()).orElse(false);
             repository.upsert(userId, teamId);
             audit.record(actorId, AuditAction.TEAM_MEMBER_ADD,
                     (long) teamId, AuditRelatedType.USER, userId,
-                    AuditDetails.empty());
+                    AuditSnapshots.membership("TEAM", teamId, userId, "MEMBER")
+                            .put("selected", alreadySelected),
+                    AuditSnapshots.membership("TEAM", teamId, userId, "MEMBER")
+                            .put("selected", true));
             return new UserTeamRelationResponse(userId, teamId);
         } catch (RuntimeException ex) {
             audit.failure(failure, ex);
@@ -162,7 +167,7 @@ public class UserTeamService {
     public void removeMember(long actorId, int teamId, long userId) {
         AuditEvent failure = AuditEvent.failure(actorId, AuditAction.TEAM_MEMBER_REMOVE,
                 AuditTargetType.TEAM, (long) teamId, AuditRelatedType.USER, userId,
-                AuditDetails.empty());
+                AuditSnapshot.empty());
         try {
             BaseAccess access = requireBaseAccess(actorId);
             requireTeamForWrite(teamId, access);
@@ -173,7 +178,10 @@ public class UserTeamService {
             }
             audit.record(actorId, AuditAction.TEAM_MEMBER_REMOVE,
                     (long) teamId, AuditRelatedType.USER, userId,
-                    AuditDetails.empty());
+                    AuditSnapshots.membership("TEAM", teamId, userId, "MEMBER")
+                            .put("selected", true),
+                    AuditSnapshots.membership("TEAM", teamId, userId, "MEMBER")
+                            .put("selected", false));
         } catch (RuntimeException ex) {
             audit.failure(failure, ex);
             throw ex;

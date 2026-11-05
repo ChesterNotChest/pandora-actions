@@ -256,6 +256,7 @@ void main() {
         findsOneWidget,
       );
 
+      await tester.ensureVisible(auditTile);
       await tester.tap(auditTile);
       await tester.pumpAndSettle();
       expect(find.text('测试页面：系统日志'), findsOneWidget);

@@ -20,7 +20,7 @@ class AdminNavRail extends StatelessWidget {
     this.narrow = false,
   });
 
-  static const double expandedWidth = 240;
+  static const double expandedWidth = 232;
   static const double narrowWidth = 200;
 
   /// 当前地址，用于高亮。
@@ -50,7 +50,7 @@ class AdminNavRail extends StatelessWidget {
       label: '管理端导航',
       child: Container(
         width: widthFor(narrow: narrow),
-        color: scheme.surfaceContainerLow,
+        color: const Color(0xFFF9FCFF),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: <Widget>[
@@ -59,7 +59,39 @@ class AdminNavRail extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: <Widget>[
-                    const SizedBox(height: 12),
+                    const Padding(
+                      padding: EdgeInsets.fromLTRB(30, 28, 20, 28),
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        alignment: Alignment.centerLeft,
+                        child: Row(
+                          children: <Widget>[
+                            Icon(Icons.motion_photos_on, size: 44),
+                            SizedBox(width: 12),
+                            Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: <Widget>[
+                                Text(
+                                  'pandora',
+                                  style: TextStyle(
+                                    fontSize: 24,
+                                    fontWeight: FontWeight.w800,
+                                  ),
+                                ),
+                                Text(
+                                  'ACTIONS / ADMIN',
+                                  style: TextStyle(
+                                    fontSize: 10,
+                                    letterSpacing: 1.4,
+                                    color: Color(0xFF758399),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
                     for (final group in AdminNav.groups) ...<Widget>[
                       Padding(
                         padding: EdgeInsets.fromLTRB(
@@ -118,7 +150,7 @@ class AdminNavTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final textTheme = Theme.of(context).textTheme;
-    final background = selected ? scheme.primaryContainer : Colors.transparent;
+    final background = selected ? const Color(0xFFDDEDFC) : Colors.transparent;
     final foreground = selected ? scheme.onPrimaryContainer : scheme.onSurface;
     return Padding(
       padding: EdgeInsets.symmetric(horizontal: narrow ? 6 : 8, vertical: 2),
@@ -151,13 +183,13 @@ class AdminNavTile extends StatelessWidget {
                       height: 24,
                       decoration: BoxDecoration(
                         color: selected
-                            ? scheme.onPrimaryContainer
+                            ? const Color(0xFF79B5EB)
                             : Colors.transparent,
                         borderRadius: BorderRadius.circular(2),
                       ),
                     ),
                     const SizedBox(width: 9),
-                    Icon(item.icon, size: 24, color: foreground),
+                    Icon(item.icon, size: 18, color: foreground),
                     const SizedBox(width: 8),
                     Expanded(
                       child: Text(
@@ -283,21 +315,29 @@ class _AdminSessionFooterState extends State<AdminSessionFooter> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: <Widget>[
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.center,
-            children: <Widget>[
-              Icon(icon, size: 20, color: scheme.onSurfaceVariant),
-              const SizedBox(width: 8),
-              Expanded(
-                child: AdminOverflowText(
-                  text: text,
-                  focusOnTap: true,
-                  style: textTheme.labelMedium?.copyWith(
-                    color: scheme.onSurfaceVariant,
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 18),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(20),
+              border: Border.all(color: const Color(0xFFE5EDF6)),
+            ),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.center,
+              children: <Widget>[
+                Icon(icon, size: 20, color: scheme.onSurfaceVariant),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: AdminOverflowText(
+                    text: text,
+                    focusOnTap: true,
+                    style: textTheme.labelMedium?.copyWith(
+                      color: scheme.onSurfaceVariant,
+                    ),
                   ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
           if (logoutAction != null) ...<Widget>[
             const SizedBox(height: 10),

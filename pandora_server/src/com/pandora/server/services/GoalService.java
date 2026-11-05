@@ -67,13 +67,12 @@ public class GoalService {
         require(actor, PermissionOperation.view); return goals.countActive(null);
     }
     public GoalView create(PermissionEvaluator.UserFact actor, String content) {
-        AuditEvent failure = AuditEvent.failure(actor.id(), AuditAction.GOAL_CREATE, null,
-                AuditDetails.of("title", content));
+        AuditEvent failure = AuditEvent.failure(actor.id(), AuditAction.GOAL_CREATE, null, AuditSnapshot.empty());
         try {
             require(actor, PermissionOperation.edit); content(content);
             Goal saved = goals.save(new Goal(content, actor.id(), now()));
             audit.record(actor.id(), AuditAction.GOAL_CREATE, saved.getId(),
-                    AuditDetails.of("title", saved.getContent()));
+                    AuditSnapshot.empty(), AuditSnapshots.goal(saved));
             return view(saved);
         } catch (RuntimeException ex) {
             audit.failure(failure, ex);
@@ -81,14 +80,15 @@ public class GoalService {
         }
     }
     public GoalView edit(PermissionEvaluator.UserFact actor, long id, String content) {
-        AuditEvent failure = AuditEvent.failure(actor.id(), AuditAction.GOAL_UPDATE, id,
-                AuditDetails.of("title", content));
+        AuditEvent failure = AuditEvent.failure(actor.id(), AuditAction.GOAL_UPDATE, id, AuditSnapshot.empty());
         try {
             require(actor, PermissionOperation.edit); content(content);
             Goal goal = goals.lockActive(id).orElseThrow(BusinessException::notFound);
+            AuditSnapshot before = AuditSnapshots.goal(goal);
+            failure = failure.withBefore(before);
             goal.edit(content, now());
             audit.record(actor.id(), AuditAction.GOAL_UPDATE, id,
-                    AuditDetails.of("title", goal.getContent()));
+                    before, AuditSnapshots.goal(goal));
             return view(goal);
         } catch (RuntimeException ex) {
             audit.failure(failure, ex);
@@ -102,16 +102,17 @@ public class GoalService {
         return home;
     }
     public GoalView archive(PermissionEvaluator.UserFact actor, long id, long revision) {
-        AuditEvent failure = AuditEvent.failure(actor.id(), AuditAction.GOAL_ARCHIVE, id,
-                AuditDetails.of("status", "ARCHIVED"));
+        AuditEvent failure = AuditEvent.failure(actor.id(), AuditAction.GOAL_ARCHIVE, id, AuditSnapshot.empty());
         try {
             require(actor, PermissionOperation.edit);
             GoalHome home = lock(revision);
             Goal goal = goals.lockActive(id).orElseThrow(BusinessException::notFound);
             if (goal.getState() != GoalState.IN_PROGRESS) throw BusinessException.conflict();
+            AuditSnapshot before = AuditSnapshots.goal(goal);
+            failure = failure.withBefore(before);
             goal.archive(now()); remove(id); home.advance();
             audit.record(actor.id(), AuditAction.GOAL_ARCHIVE, id,
-                    AuditDetails.of("status", "ARCHIVED"));
+                    before, AuditSnapshots.goal(goal));
             return view(goal);
         } catch (RuntimeException ex) {
             audit.failure(failure, ex);
@@ -119,15 +120,16 @@ public class GoalService {
         }
     }
     public void disable(PermissionEvaluator.UserFact actor, long id, long revision) {
-        AuditEvent failure = AuditEvent.failure(actor.id(), AuditAction.GOAL_DISABLE, id,
-                AuditDetails.of("status", "DISABLED"));
+        AuditEvent failure = AuditEvent.failure(actor.id(), AuditAction.GOAL_DISABLE, id, AuditSnapshot.empty());
         try {
             require(actor, PermissionOperation.edit);
             GoalHome home = lock(revision);
             Goal goal = goals.lockActive(id).orElseThrow(BusinessException::notFound);
+            AuditSnapshot before = AuditSnapshots.goal(goal);
+            failure = failure.withBefore(before);
             goal.disable(now()); remove(id); home.advance();
             audit.record(actor.id(), AuditAction.GOAL_DISABLE, id,
-                    AuditDetails.of("status", "DISABLED"));
+                    before, AuditSnapshots.goal(goal));
         } catch (RuntimeException ex) {
             audit.failure(failure, ex);
             throw ex;
@@ -144,8 +146,7 @@ public class GoalService {
         for (int i = 0; i < ordered.size(); i++) ordered.get(i).assign(i < ids.size() ? ids.get(i) : null);
     }
     public GoalHomeView configure(PermissionEvaluator.UserFact actor, long revision, List<Long> ids) {
-        AuditEvent failure = AuditEvent.failure(actor.id(), AuditAction.GOAL_HOME_UPDATE, null,
-                AuditDetails.of("itemCount", ids == null ? null : ids.size()));
+        AuditEvent failure = AuditEvent.failure(actor.id(), AuditAction.GOAL_HOME_UPDATE, null, AuditSnapshot.empty());
         try {
             require(actor, PermissionOperation.edit);
             if (ids == null || ids.size() > 10 || new HashSet<>(ids).size() != ids.size()
@@ -156,14 +157,25 @@ public class GoalService {
                 Goal goal = goals.lockActive(id).orElseThrow(BusinessException::notFound);
                 if (goal.getState() != GoalState.IN_PROGRESS) throw BusinessException.conflict();
             }
-            assign(slots.lockOrdered(), ids); home.advance();
+            List<GoalHomeSlot> ordered = slots.lockOrdered();
+            List<Long> previous = ordered.stream().filter(s -> s.getGoalId() != null)
+                    .map(GoalHomeSlot::getGoalId).toList();
+            AuditSnapshot before = homeSnapshot(previous);
+            failure = failure.withBefore(before);
+            assign(ordered, ids); home.advance();
             audit.record(actor.id(), AuditAction.GOAL_HOME_UPDATE, (Long) null,
-                    AuditDetails.of("itemCount", ids.size()));
+                    before, homeSnapshot(ids));
             return homeView(home);
         } catch (RuntimeException ex) {
             audit.failure(failure, ex);
             throw ex;
         }
+    }
+
+    private static AuditSnapshot homeSnapshot(List<Long> ids) {
+        String joined = ids.stream().map(String::valueOf)
+                .collect(java.util.stream.Collectors.joining(","));
+        return AuditSnapshot.of("goalIds", joined).put("itemCount", ids.size());
     }
     public GoalHomeView home(PermissionEvaluator.UserFact actor) {
         require(actor, PermissionOperation.view);
