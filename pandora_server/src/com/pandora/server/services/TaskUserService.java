@@ -408,9 +408,8 @@ public class TaskUserService {
     @Transactional
     public List<PersonalTopTaskResponse> replacePersonalTop(
             long actorId, List<PersonalTopTasksRequest.Entry> entries) {
-        int requestedCount = entries == null ? 0 : entries.size();
         AuditEvent failure = AuditEvent.failure(actorId, AuditAction.PERSONAL_TOP_TASKS_UPDATE,
-                actorId, AuditSnapshot.of("taskCount", requestedCount));
+                actorId, AuditSnapshot.empty());
         try {
             List<PersonalTopTasksRequest.Entry> requested =
                     entries == null ? List.of() : List.copyOf(entries);
@@ -429,6 +428,7 @@ public class TaskUserService {
 
             List<PersonalTopTaskResponse> previous = personalTop(actorId);
             AuditSnapshot before = personalTopSnapshot(previous);
+            failure = failure.withBefore(before);
             try {
                 // 先清空再逐条写入：替换语义下，未列出的条目必须被清掉；
                 // 清空也避免了「先写 1 号槽、再写 2 号槽」与既有值互换时的临时冲突。

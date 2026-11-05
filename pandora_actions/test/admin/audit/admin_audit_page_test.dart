@@ -315,27 +315,53 @@ void main() {
     expect(repository.lastQuery.size, 50);
   });
 
-  testWidgets('compactFiltersKeepExplicitApply', (WidgetTester tester) async {
-    final FakeAdminAuditRepository repository = FakeAdminAuditRepository();
-    await pumpAuditPage(tester, repository: repository);
+  for (final double width in <double>[1600, 1280, 800, 600]) {
+    testWidgets('filtersShowFullDatesAndKeepExplicitApplyAt$width', (
+      WidgetTester tester,
+    ) async {
+      final FakeAdminAuditRepository repository = FakeAdminAuditRepository();
+      await pumpAuditPage(
+        tester,
+        repository: repository,
+        viewport: Size(width, 900),
+      );
 
-    final double top = tester
-        .getTopLeft(find.byKey(AuditFilterBar.startDateKey))
-        .dy;
-    for (final Key key in <Key>[
-      AuditFilterBar.endDateKey,
-      AuditFilterBar.keywordKey,
-      AuditFilterBar.actionKey,
-      AuditFilterBar.targetTypeKey,
-      AuditFilterBar.resultKey,
-      AuditFilterBar.pageSizeKey,
-    ]) {
-      expect(find.byKey(key), findsOneWidget);
-      expect(tester.getTopLeft(find.byKey(key)).dy, top);
-    }
-    expect(find.byKey(AuditFilterBar.applyKey), findsOneWidget);
-    expect(find.byKey(AuditFilterBar.resetKey), findsOneWidget);
-  });
+      for (final Key key in <Key>[
+        AuditFilterBar.startDateKey,
+        AuditFilterBar.endDateKey,
+        AuditFilterBar.keywordKey,
+        AuditFilterBar.actionKey,
+        AuditFilterBar.targetTypeKey,
+        AuditFilterBar.resultKey,
+        AuditFilterBar.pageSizeKey,
+      ]) {
+        expect(find.byKey(key), findsOneWidget);
+      }
+      for (final Key key in <Key>[
+        AuditFilterBar.startDateKey,
+        AuditFilterBar.endDateKey,
+      ]) {
+        final Finder input = find.descendant(
+          of: find.byKey(key),
+          matching: find.byType(EditableText),
+        );
+        final EditableText editable = tester.widget<EditableText>(input);
+        final TextPainter painter = TextPainter(
+          text: TextSpan(text: editable.controller.text, style: editable.style),
+          textDirection: TextDirection.ltr,
+        )..layout();
+        // Compare the complete date to the actual editable area, excluding both icons.
+        expect(editable.controller.text, matches(RegExp(r'2026\.10\.\d{2}')));
+        expect(
+          tester.getSize(input).width,
+          greaterThanOrEqualTo(painter.width),
+        );
+        painter.dispose();
+      }
+      expect(find.byKey(AuditFilterBar.applyKey), findsOneWidget);
+      expect(find.byKey(AuditFilterBar.resetKey), findsOneWidget);
+    });
+  }
 
   testWidgets('goalHomeWithoutTargetIdShowsTypeWithoutFabricatedId', (
     WidgetTester tester,

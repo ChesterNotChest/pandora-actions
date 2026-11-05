@@ -215,8 +215,7 @@ public class UserService {
      */
     @Transactional
     public UserDtos.InitialPasswordDelivered create(UserFact actor, UserDtos.CreateRequest request) {
-        AuditEvent failure = AuditEvent.failure(actor.id(), AuditAction.USER_CREATE, null,
-                AuditSnapshot.of("username", request == null ? null : request.username()));
+        AuditEvent failure = AuditEvent.failure(actor.id(), AuditAction.USER_CREATE, null, AuditSnapshot.empty());
         try {
             requireAdministrator(actor);
 
@@ -275,8 +274,7 @@ public class UserService {
      */
     @Transactional
     public UserDtos.Detail update(UserFact actor, Long userId, UserDtos.UpdateRequest request) {
-        AuditEvent failure = AuditEvent.failure(actor.id(), AuditAction.USER_UPDATE, userId,
-                AuditSnapshot.of("changedFields", changedFields(request)));
+        AuditEvent failure = AuditEvent.failure(actor.id(), AuditAction.USER_UPDATE, userId, AuditSnapshot.empty());
         try {
             lockUser(userId);
             User target = requireExisting(userId);
@@ -320,6 +318,7 @@ public class UserService {
             }
 
             AuditSnapshot before = AuditSnapshots.user(target);
+            failure = failure.withBefore(before);
             if (wanted != null) {
                 target.setPosition(wanted);
             }
@@ -368,8 +367,7 @@ public class UserService {
      */
     @Transactional
     public UserDtos.Detail updateSelf(UserFact actor, UserDtos.SelfUpdateRequest request) {
-        AuditEvent failure = AuditEvent.failure(actor.id(), AuditAction.PROFILE_UPDATE, actor.id(),
-                AuditSnapshot.of("changedFields", changedFields(request)));
+        AuditEvent failure = AuditEvent.failure(actor.id(), AuditAction.PROFILE_UPDATE, actor.id(), AuditSnapshot.empty());
         try {
             lockUser(actor.id());
             User target = requireExisting(actor.id());
@@ -382,6 +380,7 @@ public class UserService {
             String mbti = request.mbti() == null ? null : normalizeMbti(request.mbti());
 
             AuditSnapshot before = AuditSnapshots.user(target);
+            failure = failure.withBefore(before);
             if (request.email() != null) {
                 target.setEmail(email);
             }
@@ -420,14 +419,14 @@ public class UserService {
      */
     @Transactional(isolation = Isolation.READ_COMMITTED)
     public void disable(UserFact actor, Long userId) {
-        AuditEvent failure = AuditEvent.failure(actor.id(), AuditAction.USER_DISABLE, userId,
-                AuditSnapshot.of("changedFields", "status"));
+        AuditEvent failure = AuditEvent.failure(actor.id(), AuditAction.USER_DISABLE, userId, AuditSnapshot.empty());
         try {
             requireAdministrator(actor);
             lockUser(userId);
             User target = requireExisting(userId);
 
             AuditSnapshot before = AuditSnapshots.user(target);
+            failure = failure.withBefore(before);
             if (target.getStatus() != AccountStatus.DISABLED) {
                 target.setStatus(AccountStatus.DISABLED);
                 userRepository.save(target);

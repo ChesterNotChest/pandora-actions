@@ -130,10 +130,7 @@ public class TaskService {
      */
     @Transactional
     public TaskSubmissionResponse create(long actorId, TaskCreateRequest request) {
-        AuditEvent failure = AuditEvent.failure(actorId, AuditAction.TASK_CREATE, null,
-                AuditSnapshot.of("name", request.name())
-                        .put("assigneeCount", size(request.assigneeUserIds()))
-                        .put("initialTagCount", size(request.initialTagIds())));
+        AuditEvent failure = AuditEvent.failure(actorId, AuditAction.TASK_CREATE, null, AuditSnapshot.empty());
         try {
             requireCreatableBy(actorId);
             Instant startTime = apiInstant(request.startTime(), "startTime");
@@ -396,8 +393,7 @@ public class TaskService {
      */
     @Transactional
     public TaskDetailResponse replaceAssignees(long actorId, long taskId, List<Long> userIds) {
-        AuditEvent failure = AuditEvent.failure(actorId, AuditAction.TASK_ASSIGNEES_REPLACE, taskId,
-                AuditSnapshot.of("assigneeCount", size(userIds)));
+        AuditEvent failure = AuditEvent.failure(actorId, AuditAction.TASK_ASSIGNEES_REPLACE, taskId, AuditSnapshot.empty());
         try {
             TaskUserService.AssigneeReplacement replacement =
                     taskUserService.replaceAssignees(actorId, taskId, userIds);
@@ -483,14 +479,14 @@ public class TaskService {
      */
     @Transactional
     public void disable(long actorId, long taskId) {
-        AuditEvent failure = AuditEvent.failure(actorId, AuditAction.TASK_DISABLE, taskId,
-                AuditSnapshot.of("status", "DISABLED"));
+        AuditEvent failure = AuditEvent.failure(actorId, AuditAction.TASK_DISABLE, taskId, AuditSnapshot.empty());
         try {
             Task task = requireTaskForUpdate(taskId);
             AuditSnapshot before = AuditSnapshots.task(task, null, null);
             if (!permission.canEdit(actorId, task.getId(), task.getCreatorId())) {
                 throw ApiException.forbidden();
             }
+            failure = failure.withBefore(before);
             if (task.getStatus() == TaskStatus.PENDING_REVIEW
                     || task.getStatus() == TaskStatus.REJECTED
                     || task.getStatus() == TaskStatus.TO_BE_CLOSED) {
@@ -524,14 +520,14 @@ public class TaskService {
      */
     @Transactional
     public TaskSubmissionResponse edit(long actorId, long taskId, TaskEditRequest request) {
-        AuditEvent failure = AuditEvent.failure(actorId, AuditAction.TASK_UPDATE, taskId,
-                AuditSnapshot.of("name", request.name()));
+        AuditEvent failure = AuditEvent.failure(actorId, AuditAction.TASK_UPDATE, taskId, AuditSnapshot.empty());
         try {
             Task task = requireTaskForUpdate(taskId);
             AuditSnapshot before = AuditSnapshots.task(task, null, null);
             if (!permission.canEdit(actorId, task.getId(), task.getCreatorId())) {
                 throw ApiException.forbidden();
             }
+            failure = failure.withBefore(before);
             if (task.getStatus() == TaskStatus.CLOSED || task.getStatus() == TaskStatus.TO_BE_CLOSED) {
                 // 已关闭是生命周期终点：内容、关联与状态都不能再被改写。
                 // 逻辑删除走独立入口，不受这条编辑限制。
@@ -587,12 +583,12 @@ public class TaskService {
      */
     @Transactional
     public TaskSubmissionResponse resubmit(long actorId, long taskId, TaskEditRequest request) {
-        AuditEvent failure = AuditEvent.failure(actorId, AuditAction.TASK_RESUBMIT, taskId,
-                AuditSnapshot.of("name", request.name()));
+        AuditEvent failure = AuditEvent.failure(actorId, AuditAction.TASK_RESUBMIT, taskId, AuditSnapshot.empty());
         try {
             Task task = requireTaskForUpdate(taskId);
             AuditSnapshot before = AuditSnapshots.task(task, null, null);
             requireCreator(actorId, task);
+            failure = failure.withBefore(before);
             if (task.getStatus() != TaskStatus.REJECTED) {
                 throw ApiException.stateConflict("只有已驳回的任务可以修改并重新提交");
             }
@@ -648,12 +644,12 @@ public class TaskService {
      */
     @Transactional
     public TaskDetailResponse terminate(long actorId, long taskId) {
-        AuditEvent failure = AuditEvent.failure(actorId, AuditAction.TASK_TERMINATE, taskId,
-                AuditSnapshot.of("status", "TO_BE_CLOSED"));
+        AuditEvent failure = AuditEvent.failure(actorId, AuditAction.TASK_TERMINATE, taskId, AuditSnapshot.empty());
         try {
             Task task = requireTaskForUpdate(taskId);
             AuditSnapshot before = AuditSnapshots.task(task, null, null);
             requireCreator(actorId, task);
+            failure = failure.withBefore(before);
             if (task.getStatus() != TaskStatus.IN_PROGRESS) {
                 throw ApiException.stateConflict("只有进行中的任务可以申请关闭");
             }

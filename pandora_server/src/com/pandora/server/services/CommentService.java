@@ -51,8 +51,7 @@ public class CommentService {
                         AuditSnapshot.empty())
                 : AuditEvent.failure(actor.id(), AuditAction.COMMENT_CREATE,
                         AuditTargetType.COMMENT, null,
-                        relatedType(request.targetType()), request.targetId(),
-                        AuditSnapshot.of("contentSummary", AuditSnapshots.summary(request.comment())));
+                        relatedType(request.targetType()), request.targetId(), AuditSnapshot.empty());
         try {
             String body = request.comment() == null ? "" : request.comment().strip();
             if (body.isBlank() || body.length() > 1000000) throw BusinessException.invalid("comment", "评论须为 1 至 1000000 字符");

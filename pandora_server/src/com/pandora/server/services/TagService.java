@@ -42,9 +42,7 @@ public class TagService {
 
     @Transactional
     public TagView create(PermissionEvaluator.UserFact actor, TagWrite request) {
-        AuditEvent failure = AuditEvent.failure(actor.id(), AuditAction.TAG_CREATE, null,
-                AuditSnapshot.of("name", request == null ? null : request.content())
-                        .put("colorTagHex", request == null ? null : request.colorTagHex()));
+        AuditEvent failure = AuditEvent.failure(actor.id(), AuditAction.TAG_CREATE, null, AuditSnapshot.empty());
         try {
             founder(actor); TagWrite clean = validate(request);
             TagView created;
@@ -68,12 +66,12 @@ public class TagService {
     @Transactional
     public TagView edit(PermissionEvaluator.UserFact actor, long id, TagWrite request) {
         AuditEvent failure = AuditEvent.failure(actor.id(), AuditAction.TAG_UPDATE, id,
-                AuditSnapshot.of("name", request == null ? null : request.content())
-                        .put("colorTagHex", request == null ? null : request.colorTagHex()));
+                AuditSnapshot.empty());
         try {
             founder(actor); TagWrite clean = validate(request);
             Tag tag = tags.lock(id).orElseThrow(BusinessException::notFound);
             AuditSnapshot before = AuditSnapshots.tag(tag);
+            failure = failure.withBefore(before);
             tag.edit(clean.content(), clean.colorTagHex());
             try { tags.flush(); }
             catch (org.springframework.dao.DataIntegrityViolationException failureEx) {
@@ -90,11 +88,11 @@ public class TagService {
 
     @Transactional
     public void delete(PermissionEvaluator.UserFact actor, long id) {
-        AuditEvent failure = AuditEvent.failure(actor.id(), AuditAction.TAG_DISABLE, id,
-                AuditSnapshot.of("status", "DISABLED"));
+        AuditEvent failure = AuditEvent.failure(actor.id(), AuditAction.TAG_DISABLE, id, AuditSnapshot.empty());
         try {
             founder(actor); Tag tag = tags.lock(id).orElseThrow(BusinessException::notFound);
             AuditSnapshot before = AuditSnapshots.tag(tag);
+            failure = failure.withBefore(before);
             tag.disable(); tags.disableRelations(id);
             audit.record(actor.id(), AuditAction.TAG_DISABLE, id,
                     before, AuditSnapshots.tag(tag));
@@ -131,6 +129,7 @@ public class TagService {
             boolean selectedBefore = existing != null && !existing.isDisabled();
             AuditSnapshot before = AuditSnapshot.of("tagName", tag.getContent())
                     .put("selected", selectedBefore);
+            failure = failure.withBefore(before);
             boolean changed = false;
             if (add && (existing == null || existing.isDisabled())) {
                 long order = Math.addExact(relations.stream().mapToLong(TagTarget::getSelectionOrder).max().orElse(0), 1);

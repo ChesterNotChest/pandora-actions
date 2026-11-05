@@ -139,11 +139,13 @@ public class UserTeamService {
 
             // 一条 upsert 完成新增或复活：并发重复提交不会撞唯一键冒成 500，
             // 重复提交按规格保持成功幂等。
+            boolean alreadySelected = repository.findByUserIdAndTeamId(userId, teamId)
+                    .map(relation -> !relation.isDisabled()).orElse(false);
             repository.upsert(userId, teamId);
             audit.record(actorId, AuditAction.TEAM_MEMBER_ADD,
                     (long) teamId, AuditRelatedType.USER, userId,
                     AuditSnapshots.membership("TEAM", teamId, userId, "MEMBER")
-                            .put("selected", false),
+                            .put("selected", alreadySelected),
                     AuditSnapshots.membership("TEAM", teamId, userId, "MEMBER")
                             .put("selected", true));
             return new UserTeamRelationResponse(userId, teamId);

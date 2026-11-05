@@ -136,8 +136,7 @@ public class TeamService {
     @Transactional(isolation = Isolation.READ_COMMITTED)
     public TeamDetail createTeam(CreateTeamRequest request) {
         UserFact actor = currentOperatorProvider.currentOperator();
-        AuditEvent failure = AuditEvent.failure(actor.id(), AuditAction.TEAM_CREATE, null,
-                AuditSnapshot.of("teamName", request.teamName()));
+        AuditEvent failure = AuditEvent.failure(actor.id(), AuditAction.TEAM_CREATE, null, AuditSnapshot.empty());
         try {
             if (request.deptId() == null) {
                 throw new BusinessException("VALIDATION_FAILED", 400, "请求参数校验失败",
@@ -178,8 +177,7 @@ public class TeamService {
     public TeamDetail updateTeam(Integer teamId, UpdateTeamRequest request) {
         UserFact actor = currentOperatorProvider.currentOperator();
         AuditEvent failure = AuditEvent.failure(actor.id(), AuditAction.TEAM_UPDATE,
-                teamId == null ? null : teamId.longValue(),
-                AuditSnapshot.of("teamName", request.teamName()));
+                teamId == null ? null : teamId.longValue(), AuditSnapshot.empty());
         try {
             if (request.departmentSpecified()) {
                 throw BusinessException.forbidden();
@@ -203,6 +201,7 @@ public class TeamService {
             requireTeamUpdatePermission(actor, team, department);
 
             AuditSnapshot before = AuditSnapshots.team(team);
+            failure = failure.withBefore(before);
             boolean leaderChanged = !Objects.equals(request.leaderId(), team.getLeaderId());
             if (actor.role() == Role.TEAM_LEAD && leaderChanged) {
                 throw BusinessException.forbidden();
@@ -234,8 +233,7 @@ public class TeamService {
     public void deleteTeam(Integer teamId) {
         UserFact actor = currentOperatorProvider.currentOperator();
         AuditEvent failure = AuditEvent.failure(actor.id(), AuditAction.TEAM_DISABLE,
-                teamId == null ? null : teamId.longValue(),
-                AuditSnapshot.of("status", "DISABLED"));
+                teamId == null ? null : teamId.longValue(), AuditSnapshot.empty());
         try {
             Integer deptId = teamRepository.findDeptIdByTeamIdAndStatus(teamId, RecordStatus.ENABLED)
                     .orElseThrow(() -> new BusinessException("NOT_FOUND", 404, "团队不存在"));
@@ -246,6 +244,7 @@ public class TeamService {
             }
             requireTeamMaintenance(actor, team, department);
             AuditSnapshot before = AuditSnapshots.team(team);
+            failure = failure.withBefore(before);
             team.setStatus(RecordStatus.DISABLED);
             teamRepository.save(team);
             relationLifecycle.disableTeamRelationsForTeam(teamId);

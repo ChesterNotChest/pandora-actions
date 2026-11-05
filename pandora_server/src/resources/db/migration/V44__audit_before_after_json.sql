@@ -30,6 +30,18 @@ UPDATE business_audit_log
    AND JSON_VALID(details)
    AND JSON_TYPE(details) = 'ARRAY';
 
+-- 保留记录级和条目级截断事实，不能把历史不完整数据标为完整。
+UPDATE business_audit_log
+   SET after_truncated = COALESCE(details_truncated, FALSE) OR EXISTS (
+       SELECT 1 FROM JSON_TABLE(
+           CASE WHEN JSON_VALID(details) THEN details ELSE '[]' END,
+           '$[*]' COLUMNS (
+               was_truncated BOOLEAN PATH '$.truncated'
+                   DEFAULT 'false' ON EMPTY DEFAULT 'false' ON ERROR
+           )) AS legacy_flags
+       WHERE legacy_flags.was_truncated = TRUE
+   );
+
 ALTER TABLE business_audit_log
     MODIFY COLUMN before_json TEXT NOT NULL;
 

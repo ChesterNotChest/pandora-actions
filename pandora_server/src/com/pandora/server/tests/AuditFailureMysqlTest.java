@@ -110,6 +110,27 @@ class AuditFailureMysqlTest {
         };
     }
 
+    @Test
+    void duplicateTagEditAuditsActualOldValueAndUnauthorizedEditHasNoSnapshot() {
+        var founder = user(Role.FOUNDER);
+        String oldName = "old-" + UUID.randomUUID().toString().substring(0, 8);
+        String attemptedName = "other-" + UUID.randomUUID().toString().substring(0, 8);
+        long tagId = tagService.create(founder, new TagWrite(oldName, "#123456")).tagId();
+        tagService.create(founder, new TagWrite(attemptedName, "#654321"));
+        assertThrows(RuntimeException.class, () -> tagService.edit(founder, tagId,
+                new TagWrite(attemptedName, "#654321")));
+        assertEquals(oldName, jdbc.queryForObject("select JSON_UNQUOTE(JSON_EXTRACT(before_json,'$.name')) "
+                + "from business_audit_log where action_code='TAG_UPDATE' and target_id=? and success=false order by id desc limit 1",
+                String.class, tagId));
+        assertEquals(oldName, jdbc.queryForObject("select content from tag where tag_id=?", String.class, tagId));
+        var employee = user(Role.EMPLOYEE);
+        assertThrows(RuntimeException.class, () -> tagService.edit(employee, tagId,
+                new TagWrite(attemptedName, "#654321")));
+        assertEquals("{}", jdbc.queryForObject("select before_json from business_audit_log "
+                + "where action_code='TAG_UPDATE' and target_id=? and success=false order by id desc limit 1",
+                String.class, tagId));
+    }
+
     @AfterEach
     void cleanup() {
         users.clearActor();

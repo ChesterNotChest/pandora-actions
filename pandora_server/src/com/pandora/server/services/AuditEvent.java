@@ -49,6 +49,12 @@ public record AuditEvent(
                 before, null, null);
     }
 
+    /** 仅在授权并读取真实旧状态后补充；不得传入请求中的尝试值。 */
+    public AuditEvent withBefore(AuditSnapshot snapshot) {
+        return new AuditEvent(actorId, action, targetType, targetId, relatedType, relatedId,
+                snapshot, errorCode, errorReason);
+    }
+
     /** 捕获异常后补齐稳定安全码与原因。 */
     public AuditEvent withError(String code, String reason) {
         return new AuditEvent(actorId, action, targetType, targetId, relatedType, relatedId,

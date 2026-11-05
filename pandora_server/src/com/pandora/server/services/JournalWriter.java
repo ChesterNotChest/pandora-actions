@@ -105,6 +105,7 @@ public class JournalWriter {
                                      Long knownExistingId) {
         boolean[] existingFlag = {knownExistingId != null};
         Long[] targetId = {knownExistingId};
+        AuditSnapshot beforeFailure = AuditSnapshot.empty();
         try {
             // 仅用于失败审计意图：无正文身份事实先于 validate/access，已存在行
             // 即使被 403 或参数校验拒绝也记 UPDATE + 真实 id；不参与授权。
@@ -142,6 +143,7 @@ public class JournalWriter {
             if (existing != null) {
                 existingFlag[0] = true;
                 targetId[0] = existing.getId();
+                beforeFailure = AuditSnapshots.journal(existing, null, null);
                 return update(actor, existing, date, content, initialTagIds);
             }
             return create(actor, creatorId, date, content, initialTagIds);
@@ -151,9 +153,7 @@ public class JournalWriter {
             AuditAction action = existingFlag[0]
                     ? AuditAction.JOURNAL_UPDATE
                     : failureAction(date);
-            audit.failure(AuditEvent.failure(actor.id(), action, targetId[0],
-                    AuditSnapshot.of("businessDate", date == null ? null : date.toString())
-                            .put("contentSummary", AuditSnapshots.summary(content))), ex);
+            audit.failure(AuditEvent.failure(actor.id(), action, targetId[0], beforeFailure), ex);
             throw ex;
         }
     }
@@ -168,8 +168,7 @@ public class JournalWriter {
             existing = journals.find(id).orElseThrow(BusinessException::notFound);
         } catch (RuntimeException ex) {
             // 首次查找也属于已认证 UPDATE；仅使用请求已知信息，不为审计补读正文。
-            audit.failure(AuditEvent.failure(actor.id(), AuditAction.JOURNAL_UPDATE, id,
-                    AuditSnapshot.of("contentSummary", AuditSnapshots.summary(content))), ex);
+            audit.failure(AuditEvent.failure(actor.id(), AuditAction.JOURNAL_UPDATE, id, AuditSnapshot.empty()), ex);
             throw ex;
         }
         // 已按 id 读到现有行：把它作为失败审计的 UPDATE 身份传入，不再查第二遍正文。

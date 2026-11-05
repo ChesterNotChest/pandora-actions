@@ -195,6 +195,56 @@ class AuditTrailMysqlTest {
                 + "where action_code=? and target_id=?", Long.class, action.name(), targetId);
     }
 
+    @Test void concurrentMemberRetriesRecordOneJoinAndOneReplayThenDisabledRestore() throws Exception {
+        var admin = user(Role.ADMIN);
+        var employee = user(Role.EMPLOYEE);
+        users.actAs(admin);
+        var dept = departmentService.createDepartment(
+                new CreateDepartmentRequest("重试审计部-" + unique.incrementAndGet(), null));
+        userDepartmentService.add(new CreateUserDepartmentRequest(employee.id(), dept.deptId()));
+        var team = teamService.createTeam(new CreateTeamRequest(
+                "重试审计队-" + unique.incrementAndGet(), dept.deptId(), null));
+        var ready = new java.util.concurrent.CountDownLatch(2);
+        var start = new java.util.concurrent.CountDownLatch(1);
+        var pool = java.util.concurrent.Executors.newFixedThreadPool(2);
+        try {
+            java.util.concurrent.Callable<Void> retry = () -> {
+                ready.countDown();
+                assertTrue(start.await(10, java.util.concurrent.TimeUnit.SECONDS));
+                userTeamService.addMember(admin.id(), team.teamId(), employee.id());
+                return null;
+            };
+            var first = pool.submit(retry);
+            var second = pool.submit(retry);
+            assertTrue(ready.await(10, java.util.concurrent.TimeUnit.SECONDS));
+            start.countDown();
+            first.get(20, java.util.concurrent.TimeUnit.SECONDS);
+            second.get(20, java.util.concurrent.TimeUnit.SECONDS);
+            var selectedBefore = jdbc.queryForList("select JSON_UNQUOTE(JSON_EXTRACT(before_json,'$.selected')) "
+                    + "from business_audit_log where action_code='TEAM_MEMBER_ADD' and target_id=? "
+                    + "and related_id=? and success=true order by id", String.class, team.teamId(), employee.id());
+            assertEquals(List.of("false", "true"), selectedBefore);
+            assertEquals(2, jdbc.queryForObject("select count(*) from business_audit_log "
+                    + "where action_code='TEAM_MEMBER_ADD' and target_id=? and related_id=? "
+                    + "and JSON_UNQUOTE(JSON_EXTRACT(after_json,'$.selected'))='true' and success=true",
+                    Integer.class, team.teamId(), employee.id()));
+            jdbc.update("update user_team set disabled=true where user_id=? and team_id=?", employee.id(), team.teamId());
+            userTeamService.addMember(admin.id(), team.teamId(), employee.id());
+            assertEquals("false", jdbc.queryForObject("select JSON_UNQUOTE(JSON_EXTRACT(before_json,'$.selected')) "
+                    + "from business_audit_log where action_code='TEAM_MEMBER_ADD' and target_id=? "
+                    + "and related_id=? and success=true order by id desc limit 1",
+                    String.class, team.teamId(), employee.id()));
+        } finally {
+            start.countDown();
+            pool.shutdownNow();
+            assertTrue(pool.awaitTermination(10, java.util.concurrent.TimeUnit.SECONDS));
+            userTeamService.removeMember(admin.id(), team.teamId(), employee.id());
+            teamService.deleteTeam(team.teamId());
+            userDepartmentService.remove(employee.id(), dept.deptId());
+            departmentService.deleteDepartment(dept.deptId());
+        }
+    }
+
     @Test void auditReadDoesNotUseStdout() {
         var admin = user(Role.ADMIN);
         var founder = user(Role.FOUNDER);
