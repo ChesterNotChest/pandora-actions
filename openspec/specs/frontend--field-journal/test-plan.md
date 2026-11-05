@@ -122,277 +122,347 @@ Spec: [spec.md](spec.md)
 #### Scenario: 窗口外历史正文只读但可以评论
 
 - Test/check:
-  - [X] pandora_actions/test/field/journal/journal_read_policy_test.dart::historicalReadOnlyStillAllowsComments
-- Assertion scope: 历史日志可读、可发表评论，但无删除入口；正文、引用、标签无编辑入口；不重触发报告。
+  - [X] `pandora_actions/test/field/journal/journal_read_policy_test.dart::historicalReadOnlyStillAllowsComments`
+- Assertion scope: 历史日志显示只读正文与已有标签、没有「修改日志」入口，同时保留评论输入与「发表」动作。
+- Coverage note: 该用例的日志不带创建时刻，走「缺少 `createdAt`」的只读兜底；「不能删除评论」由 `annotation_sections_test.dart` 的删除入口用例覆盖，「重触发报告」未断言。
 
 #### Scenario: 所有日志评论不可删除
 
 - Test/check:
-  - [X] pandora_actions/test/field/annotations/annotation_sections_test.dart::task/journal本人及他人评论均无删除入口，新发表后仍不可删除
-- Assertion scope: 本人、他人及新发表评论均无删除菜单/确认/客户端删除方法；旧接口、逻辑删除和兼容回退不可用。
+  - [X] `pandora_actions/test/field/annotations/annotation_sections_test.dart::journal本人及他人评论均无删除入口，新发表后仍不可删除`
+- Assertion scope: 本人与他人的已加载评论都不出现「删除」文案，新发表成功后仍不出现删除入口。
+- Coverage note: 「不提供旧接口、逻辑删除或兼容开关回退」无客户端断言，只由不存在客户端删除方法间接保证。
 
 #### Scenario: 当天日志尚未保存
 
 - Test/check:
-  - [X] pandora_actions/test/field/journal/journal_read_policy_test.dart::unsavedTodayDoesNotSubmitComment
-- Assertion scope: 无已保存 id 不发评论请求，不以日期/临时 id 冒充目标。
+  - [X] `pandora_actions/test/field/journal/journal_read_policy_test.dart::unsavedTodayDoesNotSubmitComment`
+- Assertion scope: 当天只有本地草稿时，页面渲染正文输入但不出现评论输入与「发表」。
+- Coverage note: 只断言界面没有评论入口，未在请求侧断言不会用日期或临时 id 冒充目标。
 
 #### Scenario: 评论区布局与刷新
 
 - Test/check:
-  - [X] pandora_actions/test/field/annotations/annotation_sections_test.dart::日志评论区共用卡片，刷新为图标，输入框内字数及发表且失败保留
-  - [ ] pandora_actions/test/field/annotations/annotation_sections_test.dart::日志评论区共用卡片，刷新为图标，输入框内字数及发表且失败保留
-- Assertion scope: 标题、刷新图标、细分隔线、输入框与列表同卡、字数与发表同行；提交互斥，失败保留输入。
-- Coverage note: 旧布局映射待核对：空新发表状态不崩溃，列表与输入同卡；字数与发表同行；失败保留草稿，无自动重发；任务目标仍保留原布局。
+  - [X] `pandora_actions/test/field/annotations/annotation_sections_test.dart::日志评论区共用卡片，刷新为图标，输入框内字数及发表且失败保留`
+- Assertion scope: 显示「评论区」标题且不显示「发表评论」标题；刷新为图标按钮（辅助技术名称「刷新评论」）；列表含分隔线；框内显示 4/1000000 且与「发表」同行；提交失败保留输入。
+- Coverage note: 「标题与刷新按钮同排」「输入框与列表同属一张卡片」「分隔线为灰色细线」三项未断言，映射依据是上列文本、图标与同行关系。
 
 #### Scenario: 新发表评论待分页
 
 - Test/check:
-  - [X] pandora_actions/test/field/annotations/annotation_sections_test.dart::日志新评论独立标记，刷新失败保留，翻页纳入服务端顺序且去重
-- Assertion scope: 新评论以独立已发表标记暂存；加载到同 id 后移除且不重复，保持服务端顺序。
+  - [X] `pandora_actions/test/field/annotations/annotation_sections_test.dart::日志新评论独立标记，刷新失败保留，翻页纳入服务端顺序且去重`
+- Assertion scope: 新评论显示「已发表」独立标记，刷新失败后仍保留；加载到同 id 后标记消失、按服务端顺序排列且不重复。
 
 ### Requirement: 日志支持共享多标签且不写入原文
 
 #### Scenario: 日志标记与引用不同
 
 - Test/check:
-  - [X] pandora_actions/test/field/journal/journal_read_policy_test.dart::todayTagEditDoesNotChangeBodyReferenceOrReport
-  - [ ] pandora_actions/test/field/annotations/annotation_sections_test.dart::日志标签等宽两列，添加入口仍遵循权限且选择可用
-  - [ ] pandora_actions/test/field/annotations/annotation_sections_test.dart::无编辑资格时仅展示标签，保持服务端顺序
-- Assertion scope: 今天标签增删只调用标记接口，正文/引用/报告不变。
-- Coverage note: 旧布局映射待核对：两列等宽填满一行、右侧加号与选择入口；无权限时隐藏增删，服务端选择顺序保留。
+  - [X] `pandora_actions/test/field/journal/journal_read_policy_test.dart::todayTagEditDoesNotChangeBodyReferenceOrReport`
+- Assertion scope: 窗口内通过「添加标签」只走标记，保存计数仍为 0，正文不变，页面仍保留修改入口。
+- Coverage note: 该用例的日志不带创建时刻，走的是「今天可编辑」兜底路径，未构造窗口内 `createdAt`；也未在请求侧断言「不增加任务引用」与「不启动报告」，只断言没有保存写入且正文不变。
 
 #### Scenario: 历史日志只读标签
 
 - Test/check:
-  - [X] pandora_actions/test/field/journal/journal_read_policy_test.dart::historicalJournalShowsTagsWithoutOrdinaryEditing
-- Assertion scope: D-1/D-2 只展示原有标签，无普通增删入口，初始标签仍可见。
+  - [X] `pandora_actions/test/field/journal/journal_backfill_policy_test.dart::existingHistoricalEntryHasNoEditOrTagAffordance`
+  - [X] `pandora_actions/test/field/journal/journal_read_policy_test.dart::historicalJournalShowsTagsWithoutOrdinaryEditing`
+- Assertion scope: 窗口外历史日志不显示正文输入、保存按钮、「选择标签」与「保存日志」；已保存标签以文本呈现，且不出现「添加标签」与「修改日志」入口。
+- Coverage note: 两行都走「缺少 `createdAt` 的历史日期兜底」，未构造创建时刻已满 24 小时的对象；领域判据由 `journal_domain_test.dart::旧创建时刻超过24小时时不可编辑` 覆盖，页面级超窗只读仍无自动化用例。
 
 ### Requirement: 日志按月查看历史
 
 #### Scenario: 新增
 
 - Test/check:
-  - [X] pandora_actions/test/field/journal/field_journal_page_test.dart::输入新正文并保存：同一条生效，成功后保存勾禁用
-  - [X] pandora_actions/test/field/journal/journal_history_page_test.dart::newTodayJournalAppearsOnlyTodayEditable
-- Assertion scope: 保存新正文后同一记录生效、保存勾禁用；计划断言新日志出现在对应月份月历/历史且仅当天可再编辑。
-- Coverage note: 现有测试未断言新记录出现在对应月份月历。
+  - [ ] `cd pandora_actions && flutter test test/field/journal/journal_calendar_page_test.dart`
+- Assertion scope: 保存后的日志在对应月份月历可查，点击进入全文。
+- Coverage note: 未逐条核对该文件断言。
 
 #### Scenario: 按月查看历史
 
 - Test/check:
-  - [X] pandora_actions/test/field/journal/journal_calendar_page_test.dart::cross-month recent summaries are deduplicated and independent of browsing month
-  - [X] pandora_actions/test/field/journal/journal_calendar_page_test.dart::older month response cannot replace current month
-- Assertion scope: 切换月份读取当前月并去重，旧响应不覆盖；摘要可进入阅读。
-- Coverage note: 未单独点击“已写日期格”验证返回保留月份；该路径由阅读返回用例部分覆盖。
+  - [ ] `cd pandora_actions && flutter test test/field/journal/journal_calendar_page_test.dart`
+- Assertion scope: 切换月份并点击已写日期打开全文，返回后保留月份。
+- Coverage note: 未逐条核对断言。
 
 #### Scenario: 月历首页无查看全部
 
 - Test/check:
-  - [X] pandora_actions/test/field/journal/journal_calendar_page_test.dart::journal calendar has no history view all and still browses months
-- Assertion scope: 月历首页无 `journal-history-button`/“历史日志 · 查看全部”；切换月份和回到本月仍可用；历史列表读取次数为 0。
+  - [ ] `cd pandora_actions && flutter test test/field/journal/journal_calendar_page_test.dart`
+- Assertion scope: 首页不出现「历史日志 · 查看全部」入口，月份切换可用。
+- Coverage note: 未逐条核对断言。
 
 #### Scenario: 历史列表直接访问
 
 - Test/check:
-  - [X] pandora_actions/test/field/journal/journal_navigation_integration_test.dart::历史列表进只读全文再返回：来源仍是历史列表，分页与滚动位置保留
-  - [X] pandora_actions/test/field/journal/journal_history_page_test.dart::空结果呈现真实空态，不填占位条目
-  - [X] pandora_actions/test/field/journal/journal_history_page_test.dart::首取失败：如实失败并可重试成功
-  - [X] pandora_actions/test/field/journal/journal_history_page_test.dart::historyPagesToEndWithoutDuplicates
-  - [X] pandora_actions/test/field/journal/journal_history_page_test.dart::historyEmptyFailureAndEndAreDistinct
-  - [X] pandora_actions/test/field/journal/journal_history_page_test.dart::historyOpensReadOnlyFullText
-- Assertion scope: 通过 `/journal/history` 直接路由进入列表；分页、滚动、空态、失败和全文返回路径保持；历史条目只读，今天全文路由保留原编辑资格。
-- Coverage note: 今天全文路由保留编辑资格未在历史列表用例中断言；未单独验证“深链 + 失败/结束”的所有组合。
+  - [ ] `cd pandora_actions && flutter test test/field/journal/journal_calendar_policy_test.dart`
+- Assertion scope: 深链进入历史列表按日期倒序分页，窗口外条目只读、窗口内保留编辑资格。
+- Coverage note: 未逐条核对断言。
 
 #### Scenario: 未进入不预取历史
 
 - Test/check:
-  - [X] pandora_actions/test/field/journal/journal_calendar_page_test.dart::journal calendar has no history view all and still browses months
-  - [X] pandora_actions/test/field/journal/journal_history_page_test.dart::homeDoesNotPrefetchHistory
-- Assertion scope: 月历首页 `historyCallCount==0`，切换月份后仍为 0，不呈现历史列表加载态。
+  - [ ] `cd pandora_actions && flutter test test/field/journal/journal_calendar_policy_test.dart`
+- Assertion scope: 停留在首页时不请求历史列表，也不呈现加载态。
+- Coverage note: 未逐条核对断言。
 
 ### Requirement: 正文右上角文字保存仅在变动时启用
 
 #### Scenario: 保存圆形入口与变动状态
 
 - Test/check:
-  - [X] pandora_actions/test/field/journal/journal_editor_controller_test.dart::saveButtonOnlyForLegalDirtyTodayOrConfirmedBackfill
-  - [X] pandora_actions/test/field/journal/field_journal_page_test.dart::保存勾的启用与保存结果
-  - [X] pandora_actions/test/field/journal/journal_visual_golden_test.dart::390×844 浅色：无取消入口，文字保存位于正文右上方
-  - [ ] pandora_actions/test/field/journal/field_journal_page_test.dart::保存勾的启用与保存结果
-  - [ ] pandora_actions/test/field/journal/journal_visual_golden_test.dart::390×844 浅色：无取消入口，文字保存位于正文右上方
-- Assertion scope: 合法且 dirty 才启用；改回原样/今天保存成功后灰显，D-1/D-2 补写成功后关闭；历史已有无保存；提交中不重复；布局不遮挡。正文卡右上角文字保存，语义节点按 canSubmit 提供点击；旧圆形及取消入口断言已按审阅移除，控制器基线恢复测试保留。
-- Coverage note: 旧布局映射待核对：变动、改回原样、保存互斥、失败保留、报告状态；保存位置与底部留白。旧圆形及取消入口断言已按审阅移除，控制器基线恢复测试仍保留。
+  - [X] `pandora_actions/test/field/journal/field_journal_page_test.dart::初始无改动时保存禁用，输入后启用，改回原文再次禁用`
+  - [X] `pandora_actions/test/field/journal/field_journal_page_test.dart::保存中显示进度并禁止重复提交`
+  - [X] `pandora_actions/test/field/journal/field_journal_page_test.dart::输入新正文并保存：同一条生效，成功后保存勾禁用`
+- Assertion scope: 只有存在未保存变动时保存启用；改回原样禁用；保存中显示进度且不重复提交；保存成功后保存勾禁用。
 
 ### Requirement: 日志首页使用本人月历
 
 #### Scenario: 按日期操作
 
 - Test/check:
-  - [X] pandora_actions/test/field/journal/journal_calendar_policy_test.dart::dateTapFollowsTodayBackfillReadOnlyAndRefresh
-- Assertion scope: 今天已有/缺失、D-1/D-2 已有/缺失分别进入正确入口，返回刷新月历且保留月份/选中日。
+  - [ ] `cd pandora_actions && flutter test test/field/journal/journal_calendar_policy_test.dart`
+- Assertion scope: 点击已有日志按窗口进入可编辑或只读全文，今天缺失进入新建，D-1/D-2 缺失进入确认补写。
+- Coverage note: 未逐条核对该文件的点击分支断言，行保持未确认。
 
 #### Scenario: 窗口外空日期
 
 - Test/check:
-  - [X] pandora_actions/test/field/journal/journal_calendar_policy_test.dart::emptyOutsideWindowHasNoCreate
-- Assertion scope: 窗口外/未来空日期无创建，无写请求。
+  - [X] `pandora_actions/test/field/journal/journal_calendar_page_test.dart::日期单独一行，正文间隔12且最多两行，窗口外空日期不能补写`
+- Assertion scope: 窗口外空日期只提示不可补写，不提供创建入口。
 
 #### Scenario: 六周小屏日期行可读且可滚动
 
 - Test/check:
-  - [X] pandora_actions/test/field/journal/journal_calendar_page_test.dart::日格最低高度随字号增大，六周小屏滚动且普通屏一屏
-- Assertion scope: 360×800/1.3 六周月份日期行高度 >=48dp 且高于 1.0 普通屏，七列宽度均分（不要求 48dp 宽）；正文可滚动，PageHeader/底部导航固定，3 条摘要保留。
-- Coverage note: 未单独断言日期文本为单行；该 THEN 片段仍缺直接断言。
+  - [X] `pandora_actions/test/field/journal/journal_calendar_page_test.dart::日格最低高度随字号增大，六周小屏滚动且普通屏一屏`
+- Assertion scope: 日期行高度随字号增大，六周月份在小屏可纵向滚动。
 
 #### Scenario: 普通屏保持一屏
 
 - Test/check:
-  - [X] pandora_actions/test/field/journal/journal_calendar_page_test.dart::日格最低高度随字号增大，六周小屏滚动且普通屏一屏
-  - [ ] pandora_actions/test/field/journal/journal_calendar_page_test.dart::日格最低高度随字号增大，六周小屏滚动且普通屏一屏
-  - [ ] pandora_actions/test/field/journal/journal_calendar_page_test.dart::日期单独一行，正文间隔12且最多两行，窗口外空日期不能补写
-- Assertion scope: 430×932/1.0 五周 `maxScrollExtent<=0.1`，3 条摘要 hit-testable，底部导航贴底且页面无异常。
-- Coverage note: 未单独断言 PageHeader 的固定位置；由该用例的普通屏一屏断言间接覆盖。 旧布局映射待核对：56dp 网格摘要间距下保留三卡，按实际内边距核算高度；空日期提示不允许创建。居中位置另有实际截图。
+  - [X] `pandora_actions/test/field/journal/journal_calendar_page_test.dart::日格最低高度随字号增大，六周小屏滚动且普通屏一屏`
+- Assertion scope: 五周月份在普通屏保持一屏，不需要正文滚动。
 
 #### Scenario: 月历标记
 
 - Test/check:
-  - [X] pandora_actions/test/field/journal/journal_calendar_policy_test.dart::savedDateFillTodayBorderSelectedState
-  - [X] pandora_actions/test/field/journal/journal_calendar_policy_test.dart::selectedDateKeepsSemanticsWithoutRoundedFrameAndKeepsMarkers
-- Assertion scope: 选中已写日期后保留唯一的 selected 语义；该日期格内只剩圆形 marker，所有 `DecoratedBox` 无圆角（`borderRadius == null`），不再有选中圆角矩形；已写 marker 实际填充为主题 `mint`，今天无日志 marker 实际带边框。旧用例同时断言已写/今天标志以及选中后今天标志仍保留。
-- Coverage note: 未构造“另一日只有草稿”的专门夹具，因此草稿不产生已写填充只由月摘要来源约束，未作为该用例的直接断言；今天有日志时的实际边框 decoration 也未再读取，只由旧用例的 `hasJournal/isToday` 标志覆盖。
+  - [X] `pandora_actions/test/field/journal/journal_calendar_policy_test.dart::savedDateFillTodayBorderSelectedState`
+- Assertion scope: 已保存日期有填充、今天有边框、选中态不显示圆角框，草稿不计为已写。
 
 #### Scenario: 月份读取失败
 
 - Test/check:
-  - [X] pandora_actions/test/field/journal/journal_calendar_policy_test.dart::monthFailureKeepsSkeletonAndRetry
-- Assertion scope: 月历骨架保留，可重试错误，不把失败日期当未写。
-
-### Requirement: 补写确认与成功后只读
-
-#### Scenario: 确认补写
-
-- Test/check:
-  - [X] pandora_actions/test/field/journal/journal_backfill_policy_test.dart::confirmBackfillSubmitsOnceWithTagsAndBecomesReadOnly
-- Assertion scope: 确认框出现；确认后一次提交正文/引用/initialTagIds；成功后保存、取消、普通标签入口消失。
-
-#### Scenario: 取消确认
-
-- Test/check:
-  - [X] pandora_actions/test/field/journal/journal_backfill_policy_test.dart::cancelBackfillConfirmationKeepsDraftAndSendsNothing
-- Assertion scope: 取消无写入，草稿和入口保持，不显示已保存。
-
-#### Scenario: 补写成功后重开
-
-- Test/check:
-  - [X] pandora_actions/test/field/journal/journal_backfill_policy_test.dart::reopenBackfilledDateShowsReadOnlyFullTextWithTags
-- Assertion scope: 再次打开只有只读全文和已有标签，无修改/保存/取消/标签编辑。
-
-#### Scenario: 已有历史日志
-
-- Test/check:
-  - [X] pandora_actions/test/field/journal/journal_backfill_policy_test.dart::existingHistoricalEntryHasNoEditOrTagAffordance
-- Assertion scope: 正文、引用、标签均只读，无伪可编辑控件。
-
-#### Scenario: 历史并发冲突
-
-- Test/check:
-  - [X] pandora_actions/test/field/journal/journal_backfill_policy_test.dart::conflictReloadsWinnerAndDiscardsBodyReferencesAndTags
-- Assertion scope: 409 后提示已有日志、读取先成功原文/标签、丢弃本页成功态，不覆盖服务端。
+  - [X] `pandora_actions/test/field/journal/journal_calendar_policy_test.dart::monthFailureKeepsSkeletonAndRetry`
+- Assertion scope: 读取失败保留骨架并显示可重试错误，不把失败日期显示成未写。
 
 ### Requirement: 补写与当天编辑的跨日规则
 
 #### Scenario: 历史补写跨日仍在窗口
 
 - Test/check:
-  - [X] pandora_actions/test/field/journal/journal_cross_day_policy_test.dart::backfillAcrossMidnightInsideWindowCanSubmitOnce
-- Assertion scope: 跨日后目标仍是新 D-2 时允许一次提交，成功后只读。
+  - [X] `pandora_actions/test/field/journal/journal_backfill_test.dart::补写跨日仍在窗口可提交一次，跨出窗口不发写入且保留草稿`
+- Assertion scope: 跨日后目标日仍在新业务日的 D-2 时提交一次成功并写入该日期。
+- Coverage note: 该用例提交成功后还断言只读（替身不回传创建时刻），属于「创建时刻缺失」兜底路径；窗口内可编辑由 `backfilledEntryStaysEditableWithinWindow` 覆盖。
 
 #### Scenario: 历史补写跨出窗口
 
 - Test/check:
-  - [X] pandora_actions/test/field/journal/journal_cross_day_policy_test.dart::backfillAcrossMidnightOutsideWindowKeepsDraft
-- Assertion scope: 目标早于新 D-2 时不发写入，草稿保留并提示超窗。
+  - [X] `pandora_actions/test/field/journal/journal_backfill_test.dart::补写跨日仍在窗口可提交一次，跨出窗口不发写入且保留草稿`
+- Assertion scope: 跨日后目标日期早于新业务日 D-2 时不发写入，草稿保留。
 
 #### Scenario: 今天编辑跨日
 
 - Test/check:
-  - [X] pandora_actions/test/field/journal/journal_cross_day_policy_test.dart::todayEditorAcrossMidnightDoesNotSilentlyBackfill
-- Assertion scope: 跨日后不提交上一日，不自动转补写；提示载入今天并保留草稿。
+  - [X] `pandora_actions/test/field/journal/field_journal_page_test.dart::跨过东八区日界后保存勾禁用，并给出载入今天入口`
+  - [X] `pandora_actions/test/field/journal/journal_backfill_test.dart::历史已有日志只读，今天页跨日后不静默降级为补写`
+- Assertion scope: 跨日后保存勾禁用并出现载入今天入口；控制器返回 `dayRolledOver` 且不写入，草稿保留，不转成历史补写。
 
 ### Requirement: 日志创建选择初始标签
 
 #### Scenario: 创建时选择标签
 
 - Test/check:
-  - [X] pandora_actions/test/field/journal/journal_initial_tags_test.dart::createFormSendsSelectedExistingTagsWithJournal
-- Assertion scope: 今天新建/历史确认补写均可选既有标签；请求带 initialTagIds；成功后历史只读，今天正常。
+  - [X] `pandora_actions/test/field/journal/journal_backfill_policy_test.dart::confirmBackfillSubmitsOnceWithTagsAndBecomesReadOnly`
+- Assertion scope: 创建请求携带两个初始标签的 id 一并提交；该用例的替身不回传创建时刻，故成功后进入兜底只读视图。
+- Coverage note: 本行编码的是「创建时刻缺失」的兜底路径；回传创建时刻后保留编辑入口的路径由 `journal_backfill_policy_test.dart::backfilledEntryStaysEditableWithinWindow` 覆盖。
 
 #### Scenario: 标签无效时整体保存失败
 
 - Test/check:
-  - [X] pandora_actions/test/field/journal/journal_initial_tags_test.dart::invalidInitialTagsShowFieldErrorAndNoFalseSuccess
-- Assertion scope: 无效标签显示字段错误、保留草稿，不显示日志/标签保存成功。
+  - [ ] `cd pandora_actions && flutter test test/field/journal`
+- Assertion scope: 无效初始标签返回字段错误并保留草稿，不显示保存成功。
+- Coverage note: 未定位到直接断言该分支的用例，行保持未确认。
 
 #### Scenario: 更新不设置或清空初始标签
 
 - Test/check:
-  - [X] pandora_actions/test/field/journal/journal_initial_tags_test.dart::editingExistingTodayWithoutInitialTagsPreservesTags
-- Assertion scope: 已有今天日志更新省略 initialTagIds，正文/引用保存，既有标签和顺序不变。
+  - [ ] `cd pandora_actions && flutter test test/field/journal/journal_backfill_policy_test.dart`
+- Assertion scope: 更新未携带初始标签时既有标签顺序不变，不被清空。
+- Coverage note: 未逐条核对该文件断言。
 
 #### Scenario: 非创建携带初始标签被拒
 
 - Test/check:
-  - [X] pandora_actions/test/field/journal/journal_initial_tags_test.dart::existingJournalWithInitialTagsShowsConflict
-- Assertion scope: 409 后显示冲突无成功，正文和既有标签不变。
+  - [X] `pandora_actions/test/field/journal/journal_backfill_policy_test.dart::conflictReloadsWinnerAndDiscardsBodyReferencesAndTags`
+- Assertion scope: 已存在日志收到 409 后重新读取服务端数据，不显示保存成功。
 
 ### Requirement: 月历首页与按日编辑分区
 
 #### Scenario: 首页月历替换编辑器
 
 - Test/check:
-  - [X] pandora_actions/test/field/journal/journal_calendar_policy_test.dart::homeShowsMonthMarkersTodayBorderAndSelectedState
-- Assertion scope: 七列月历、已写浅绿填充、今天边框、选中状态；草稿不标已写。
+  - [X] `pandora_actions/test/field/journal/journal_calendar_policy_test.dart::homeShowsMonthMarkersTodayBorderAndSelectedState`
+  - [X] `pandora_actions/test/field/journal/journal_calendar_page_test.dart::日期单独一行，正文间隔12且最多两行，窗口外空日期不能补写`
+- Assertion scope: 首页直接渲染七列月历、已保存填充与今天边框、选中态；首页不展开大编辑区，窗口外空日期不提供创建。
 
 #### Scenario: 按日期阅读与补写
 
 - Test/check:
-  - [X] pandora_actions/test/field/journal/journal_calendar_policy_test.dart::dateTapFollowsTodayBackfillReadOnlyBranches
-- Assertion scope: 今天已有/缺失、D-1/D-2 已有/缺失、更早/未来分别进入正确入口。
+  - [ ] `cd pandora_actions && flutter test test/field/journal/journal_calendar_policy_test.dart`
+- Assertion scope: 窗口内已有日志进入可编辑全文，窗口外进入只读，缺失进入确认补写，窗口外空日期只说明限制。
+- Coverage note: 未逐条核对断言；窗口分支由控制器与后端用例间接覆盖。
 
 #### Scenario: 按日编辑与唯一记录
 
 - Test/check:
-  - [X] pandora_actions/test/field/journal/journal_calendar_policy_test.dart::todayEditUpdatesSameJournal
-- Assertion scope: 保存今天已有日志更新同 id，不新建第二条；引用/报告/草稿规则不变。
+  - [X] `pandora_actions/test/field/journal/journal_calendar_policy_test.dart::todayEditUpdatesSameJournal`
+- Assertion scope: 保存窗口内已有日志更新同一 id，不新建第二条。
 
 #### Scenario: 返回保留月份与选中日期
 
 - Test/check:
-  - [X] pandora_actions/test/field/journal/journal_calendar_policy_test.dart::returnKeepsMonthSelectedDateAndDraft
-  - [ ] pandora_actions/test/field/journal/journal_calendar_page_test.dart::cross-month recent summaries are deduplicated and independent of browsing month
-  - [ ] pandora_actions/test/field/journal/journal_calendar_policy_test.dart::returnKeepsMonthSelectedDateAndDraft
-- Assertion scope: 从阅读/补写/编辑返回保留月份、选中日、未保存草稿，并重读该月摘要。
-- Coverage note: 旧布局映射待核对：今天已有/缺失可编辑，D-1/D-2 已有只读、缺失确认补写；返回月历恢复可见并刷新，跨月数据去重；窗口外继续走阅读 Future。
+  - [X] `pandora_actions/test/field/journal/journal_calendar_policy_test.dart::returnKeepsMonthSelectedDateAndDraft`
+- Assertion scope: 返回月历保留浏览月份、选中日期与按日草稿，并重新读取该月。
 
 #### Scenario: 首页近三天摘要按日期状态打开
 
 - Test/check:
-  - [X] pandora_actions/test/field/journal/journal_calendar_policy_test.dart::recentThreeDaySummaryUsesTodayBackfillReadOnlyBranches
-- Assertion scope: 点击今天摘要进今天可编辑全文；D-1/D-2 缺失进确认补写；D-1/D-2 已有进只读全文；返回刷新摘要且保留浏览月份，未把所有摘要写成只读。
+  - [X] `pandora_actions/test/field/journal/journal_calendar_policy_test.dart::recentThreeDaySummaryUsesTodayBackfillReadOnlyBranches`
+  - [X] `pandora_actions/test/field/journal/journal_calendar_policy_test.dart::tappingYesterdayWithoutJournalOpensBackfillForm`
+- Assertion scope: 点击近三天摘要中的「昨天」「前天」分别调用 `openJournalRead`（`read:yesterday` / `read:daybefore`）；点击「今天」后出现 `JournalEditorPage`；昨天没有日志时点击进入编辑器页。
+- Coverage note: 第一行只断言路由调用与编辑器页类型，未渲染只读全文、未区分补写表单与普通编辑器、未断言返回后刷新摘要与窗口内外分支。
 
 #### Scenario: 键盘或小屏或字号放大时的适配
 
 - Test/check:
-  - [X] pandora_actions/test/field/journal/journal_calendar_policy_test.dart::smallScreenKeyboardAndTextScaleRemainReachable
-- Assertion scope: 月历与编辑页可滚动，日期、正文和当前可用操作不被遮挡。
+  - [X] `pandora_actions/test/field/journal/journal_calendar_policy_test.dart::smallScreenKeyboardAndTextScaleRemainReachable`
+- Assertion scope: 小屏、键盘弹出与大字号下月历与编辑页可滚动，日期与操作可达。
 
 #### Scenario: 不新增底部顶层入口
 
 - Test/check:
-  - [X] pandora_actions/test/field/navigation/field_shell_integration_test.dart::journalSubroutesDoNotAddSixthTab
-- Assertion scope: 历史/编辑/阅读子页面下底部仍五入口，无第六栏。
+  - [ ] `cd pandora_actions && flutter test test/field/journal/journal_calendar_page_test.dart`
+- Assertion scope: 日志子页面不新增底部顶层入口，返回后仍停留在原导航层级。
+- Coverage note: 所引用文件没有直接断言底部入口数量的用例，行保持未确认。
 
-## PR #45 review regression
-- `field_journal_page_test.dart`: semantic save tap performs one write; unchanged, busy and saved states omit tap action.
-- `annotation_sections_test.dart`: pending published marker survives refresh failure, paged results deduplicate and restore server order; task tags retain zero run spacing.
+### Requirement: 补写确认与建后编辑窗口
+
+#### Scenario: 确认补写
+
+- Test/check:
+  - [X] `pandora_actions/test/field/journal/journal_backfill_policy_test.dart::confirmBackfillSubmitsOnceWithTagsAndBecomesReadOnly`
+  - [X] `pandora_actions/test/field/journal/journal_backfill_test.dart::补写语义保存先确认再写入`
+- Assertion scope: 保存前出现确认弹窗（标题「确认补写历史日志？」，正文含「保存后 24 小时内仍可编辑」）且 `saveCount` 为 0；确认后只写入一次，初始标签随首次保存提交，成功后显示「补写成功，已保存。」。
+- Coverage note: `confirmBackfillSubmitsOnceWithTagsAndBecomesReadOnly` 断言的成功后只读属于「创建时刻缺失」的兜底路径；窗口内可编辑由 `backfilledEntryStaysEditableWithinWindow` 覆盖。
+
+#### Scenario: 取消确认
+
+- Test/check:
+  - [X] `pandora_actions/test/field/journal/journal_backfill_policy_test.dart::cancelBackfillConfirmationKeepsDraftAndSendsNothing`
+- Assertion scope: 取消后 `saveCount` 为 0，正文草稿保留，不进入只读视图。
+
+#### Scenario: 补写成功且在窗口内
+
+- Test/check:
+  - [X] `pandora_actions/test/field/journal/journal_backfill_policy_test.dart::backfilledEntryStaysEditableWithinWindow`
+  - [X] `pandora_actions/test/field/journal/journal_backfill_policy_test.dart::补写日期跨到三天前仍可按创建时刻在窗口内保存`
+  - [X] `pandora_actions/test/field/journal/journal_read_policy_test.dart::补写的本人日志在创建后24小时内可从全文编辑`
+- Assertion scope: 替身回传创建时刻且未满 24 小时时，补写成功后页面保留正文输入与保存勾；修改后再保存记录数仍为 1 且正文更新；业务日期跨到 D-3 后仍可保存；全文页显示修改和标签入口。
+- Coverage note: 全文页用例断言标签入口，未断言标签增删结果。替身默认不回传创建时刻，`confirmBackfillSubmitsOnceWithTagsAndBecomesReadOnly` 仍覆盖旧接口的只读兜底。
+
+#### Scenario: 创建时刻缺失时按今天兜底
+
+- Test/check:
+  - [X] `pandora_actions/test/field/journal/journal_backfill_policy_test.dart::reopenBackfilledDateShowsReadOnlyFullTextWithTags`
+  - [X] `pandora_actions/test/field/journal/field_journal_page_test.dart::初始无改动时保存禁用，输入后启用，改回原文再次禁用`
+- Assertion scope: 缺少创建时刻且目标为历史日期时，重开显示只读全文与已有标签，不显示正文输入、保存勾与标签增删入口；今天编辑页仍按可编辑渲染，保存入口随变动启用。
+- Coverage note: 第二行只证明今天编辑入口可用，未构造「今天日志缺少创建时刻」的专门用例；历史只读分支由第一行覆盖。
+
+#### Scenario: 超过建后 24 小时
+
+- Test/check:
+  - [X] `pandora_actions/test/field/journal/journal_backfill_policy_test.dart::existingHistoricalEntryHasNoEditOrTagAffordance`
+  - [X] `pandora_actions/test/field/journal/journal_domain_test.dart::旧创建时刻超过24小时时不可编辑`
+- Assertion scope: 创建时刻缺失的历史日志只渲染只读正文（出现只读全文与正文文本，正文输入框、保存按钮、「选择标签」与「保存日志」都不出现）；创建满 24 小时的日志 `editableAt` 为 false，早一秒为 true。
+- Coverage note: 第一行走无创建时刻的兜底分支，未构造带旧 `createdAt` 的对象，也未加载标签、未断言取消入口；第二行只断言领域判据，不渲染页面。创建时刻晚于当前瞬时的边界由 `journal_domain_test.dart::缺少创建时刻或创建时刻晚于当前瞬时都不可编辑` 覆盖。
+
+#### Scenario: 历史并发冲突
+
+- Test/check:
+  - [X] `pandora_actions/test/field/journal/journal_backfill_policy_test.dart::conflictReloadsWinnerAndDiscardsBodyReferencesAndTags`
+- Assertion scope: 收到 409 后控制器转为只读、草稿换成先成功的正文与引用、初始标签清空，本页输入不覆盖服务端，不显示保存成功。
+- Coverage note: 该行是控制器级用例，页面级「该日期已有日志」提示文案与重新读取后的标签展示都未断言。
+
+### Requirement: 编辑器内可切换今天与近两日
+
+#### Scenario: 切换到昨天
+
+- Test/check:
+  - [X] `pandora_actions/test/field/journal/field_journal_page_test.dart::编辑器内三日切换只换目标日且保留今天草稿`
+- Assertion scope: 编辑器内点按「昨天」后页眉日期变为昨天、正文清空，`saveCount` 仍为 0；点回「今天」后页眉恢复、今天的草稿正文恢复。
+- Coverage note: `journal-initial-tags` 在今天创建表单同样渲染，不作为「补写表单」的排他证据，本行也不断言它；未逐一点按「前天」，未断言目标日已有日志时的载入分支。
+
+#### Scenario: 切换到已有日志的日期
+
+- Test/check:
+  - [X] `pandora_actions/test/field/journal/field_journal_page_test.dart::编辑器内切到昨天已有日志时载入对应正文`
+- Assertion scope: 编辑器内切到已有日志的日期且窗口内时载入可编辑正文，超窗时载入只读正文与标签。
+- Coverage note: 首页摘要的只读全文路由由单独用例覆盖。
+
+### Requirement: 保存成功与报告生成状态分离
+
+#### Scenario: 报告后台生成中
+
+- Test/check:
+  - [X] `pandora_actions/test/field/journal/field_journal_page_test.dart::报告生成中但原文已保存：正文保留，保存勾灰显并提示生成中`
+- Assertion scope: 提示已保存与生成中，正文保留，保存勾灰显，不出现「已生成」。
+
+#### Scenario: 报告任务提交失败
+
+- Test/check:
+  - [X] `pandora_actions/test/field/journal/field_journal_page_test.dart::报告失败但原文已保存：分别反馈且不保留 dirty`
+- Assertion scope: 原文保留并提示已保存、报告未开始，保存结果不改判失败。
+
+#### Scenario: 保存后不丢正文
+
+- Test/check:
+  - [X] `pandora_actions/test/field/journal/field_journal_page_test.dart::保存中显示进度并禁止重复提交`
+- Assertion scope: 保存期间互斥、正文与引用保留，基线按已保存内容更新。
+- Coverage note: 该用例只覆盖提交中的互斥与保留，没有单独断言「保存成功后基线更新」，由「初始无改动时保存禁用」的保存后灰显间接覆盖。
+
+#### Scenario: 不伪造已生成
+
+- Test/check:
+  - [ ] `cd pandora_actions && flutter test test/field/journal/field_journal_page_test.dart`
+- Assertion scope: 未读取到成功报告时不显示「已生成」，进入页面或刷新后再读取。
+- Coverage note: 未逐条核对断言，行保持未确认。
+
+### Requirement: 日志只有单一正文
+
+#### Scenario: 日志内容构成
+
+- Test/check:
+  - [X] `pandora_actions/test/field/journal/field_journal_page_test.dart::日期只出现一次且实际位于页眉，正文只有一个输入区`
+  - [X] `pandora_actions/test/field/journal/journal_editor_controller_test.dart::当天已有日志：单一正文预填，未改动时保存禁用`
+  - [X] `pandora_actions/test/api_field/journal_content_codec_test.dart::无引用时仍以无标题正文保存并可 roundtrip`
+- Assertion scope: 编辑器只有一个正文输入区，不渲染「当天工作」「后续计划」两个字段区；已有日志以单一正文预填；保存编码不写入这两个固定标题。
+
+#### Scenario: 已有分段内容兼容
+
+- Test/check:
+  - [X] `pandora_actions/test/api_field/journal_content_codec_test.dart::两段旧原文无损合并为单一正文，plan 与引用都不丢`
+  - [X] `pandora_actions/test/api_field/journal_content_codec_test.dart::普通旧原文/仿标记整篇作为正文，不被固定标题拆分`
+  - [X] `pandora_actions/test/field/journal/journal_read_controller_test.dart::读取成功：得到原文，且只发生读取（无任何写入）`
+- Assertion scope: 旧 v1 两段原文按原顺序合并为同一篇正文且旧计划文字与引用均保留；无法识别的旧原文整篇作为正文不被标题拆分；读取旧内容只发生读取、不发生写入。
+- Coverage note: 后端原文始终只有 `content` 单字段，两侧用例覆盖编码合并与只读读取；旧内容在 24 小时窗口内仍可编辑由「补写确认与建后编辑窗口」的场景覆盖。

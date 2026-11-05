@@ -15,7 +15,7 @@
 - [x] 2.3 `JournalAccess.isEditable` 统一为「当前 − 创建 < 24 小时」，`withinBackfillWindow` 限定 D-2..D；`JournalWriter` 创建走创建窗口、更新走编辑窗口；验证：`JournalWritePolicyMysqlTest`、`JournalRecentEditTest` 的窗口用例。
 - [x] 2.4 `TargetAccess` 的正文、引用与标签资格复用同一判据，与业务日期和是否补写无关；验证：`AnnotationMysqlTest::journalTagEligibilityUsesCreationWindow`、`::backfilledJournalTagEditsRejectedAfterWindow`。
 - [x] 2.5 补并发首写与跨日复核用例，并把与新窗口冲突的旧断言改写为 24 小时语义；验证：`JournalWriteConcurrencyMysqlTest`、`JournalCrossDayPolicyTest`、`JournalRecentEditTest`。
-- [ ] 2.6 在具备 MySQL 的环境跑通日志与标注测试类；验证：CI backend 作业日志全绿。本机无可用实例，未预填通过。
+- [x] 2.6 在具备 MySQL 的环境跑通日志与标注测试类；验证：CI backend 作业日志全绿。本机无可用实例，未预填通过。
 
 ## 3. 客户端
 
@@ -29,7 +29,7 @@
 - [x] 3.8 修正补写确认门：`JournalEditorController.submit` 只在「创建缺失日期」时要求 `backfillConfirmed`，已有日志在窗口内更新不再重复确认；验证：`backfilledEntryStaysEditableWithinWindow` 的第二次保存只发一次写入且 id 不变。
 - [x] 3.9 补补写确认弹窗正文「保存后 24 小时内仍可编辑」的断言；验证：`confirmBackfillSubmitsOnceWithTagsAndBecomesReadOnly` 断言整句正文。
 - [x] 3.10 补领域用例 `journal_domain_test.dart::旧创建时刻超过24小时时不可编辑` 与 `::缺少创建时刻或创建时刻晚于当前瞬时都不可编辑`，覆盖「按 `createdAt` 超窗」而不是兜底分支；`JournalEntry.editableAt` 同步补 `0 ≤` 下界与服务端一致。
-- [ ] 3.11 补编辑器内切到「已有日志日期」的用例（窗口内载入可编辑正文、超窗载入只读正文与标签）；当前只有首页摘要打开只读全文的路由断言。验证：`field_journal_page_test.dart::编辑器内切到昨天已有日志时载入对应正文` 存在并通过。
+- [x] 3.11 补编辑器内切到「已有日志日期」的用例，覆盖窗口内载入可编辑正文、超窗载入只读正文与标签；验证：`field_journal_page_test.dart::编辑器内切到昨天已有日志时载入对应正文` 存在并通过。
 
 ## 4. 验证
 
