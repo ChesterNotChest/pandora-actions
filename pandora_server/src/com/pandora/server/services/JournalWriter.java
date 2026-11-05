@@ -31,9 +31,10 @@ import java.util.Map;
 /**
  * 日志写入的事务边界。
  *
- * <p>今天的日志可新建或更新；昨天、前天只允许在缺失时补写，补写成功后立即只读。
- * 同一创建人的写入先经用户生命周期行锁串行化，再用日志行锁/唯一约束兜底。创建与
- * 更新分别复核跨日状态；更新跨过业务日界时整次回滚，不降级成补写。
+ * <p>创建窗口：今天可新建，昨天、前天只允许在缺失时补写。已存在日志一律按
+ * 「新建后 24 小时内」判定可否编辑，与业务日期和是否补写无关；补写只影响创建，
+ * 创建后同样享有 24 小时编辑窗口。同一创建人的写入先经用户生命周期行锁串行化，
+ * 再用日志行锁/唯一约束兜底；新建仍按业务日复核跨日窗口。
  *
  * <p>{@code initialTagIds} 只在确实创建新日志时生效，并在同一事务内写日志行、正文
  * 引用与有序标签关系。审计追加也在同一事务内；追加失败会让日志写入回滚。
@@ -125,7 +126,6 @@ public class JournalWriter {
                     .orElseThrow(BusinessException::notFound);
             // 初始标签不参与授权：日志创建/写入资格必须先满足。
             access.require(actor, creator, PermissionOperation.edit);
-            requireInitialWindow(date);
 
             lifecycleLock.lock(creatorId);
             // 等待用户锁期间，创建人可能被停用/改职位；这里用绕过一级缓存的当前读，
@@ -136,15 +136,23 @@ public class JournalWriter {
                     .orElseThrow(() -> new BusinessException("UNAUTHENTICATED", 401,
                             "身份验证失败，请重新登录"));
             access.require(lockedActor, lockedCreator, PermissionOperation.edit);
-            // 日期窗口检查在锁后授权之后；等锁期间跨出窗口时同样拒绝。
-            requireInitialWindow(date);
-
+            // 已有日志只按「新建后 24 小时」判定，创建窗口只在确实要新建时校验。
             Journal existing = journals.lockDaily(creatorId, date).orElse(null);
             if (existing != null) {
                 existingFlag[0] = true;
                 targetId[0] = existing.getId();
                 beforeFailure = AuditSnapshots.journal(existing, null, null);
+                if (knownExistingId != null && !knownExistingId.equals(existing.getId())) {
+                    throw BusinessException.conflict();
+                }
+                // 历史日期的 daily 请求代表首次补写；更新必须携带已知日志 id。
+                if (knownExistingId == null && !date.equals(dates.today())) {
+                    throw BusinessException.conflict();
+                }
                 return update(actor, existing, date, content, initialTagIds);
+            }
+            if (knownExistingId != null) {
+                throw BusinessException.conflict();
             }
             return create(actor, creatorId, date, content, initialTagIds);
         } catch (RuntimeException ex) {
@@ -186,14 +194,14 @@ public class JournalWriter {
             // 已存在日志不接受“创建时初始标签”；旧客户端省略或空数组保持既有标签。
             throw BusinessException.conflict();
         }
-        requireToday(date);
+        requireEditable(journal);
         AuditSnapshot before = AuditSnapshots.journal(journal, null, null);
         journal.rewrite(content);
-        // 正文/引用与当前业务日同源；跨过业务日界时事务整体回滚。
-        requireToday(date);
+        // 提交前再次校验创建后的编辑窗口，过期时整体回滚。
+        requireEditable(journal);
         AuditSnapshot after = AuditSnapshots.journal(journal, null, null);
         audit.record(actor.id(), AuditAction.JOURNAL_UPDATE, journal.getId(), before, after);
-        registerCommitCheck(() -> requireToday(date),
+        registerCommitCheck(() -> requireEditable(journal),
                 AuditEvent.failure(actor.id(), AuditAction.JOURNAL_UPDATE, journal.getId(), before));
         return viewWithTags(journal);
     }
@@ -204,7 +212,7 @@ public class JournalWriter {
         List<Tag> selected = validateInitialTags(initialTagIds);
         requireCreateWindow(date);
 
-        Journal journal = new Journal(content, creatorId, date);
+        Journal journal = new Journal(content, creatorId, date, dates.now());
         try {
             journals.save(journal);
         } catch (DataIntegrityViolationException duplicate) {
@@ -241,19 +249,15 @@ public class JournalWriter {
                 : AuditAction.JOURNAL_BACKFILL;
     }
 
-    private void requireInitialWindow(LocalDate date) {
-        // 对权限已通过但日期显然不可写的请求，尽早返回冲突，避免无谓的用户锁。
-        requireCreateWindow(date);
-    }
-
     private void requireCreateWindow(LocalDate date) {
         if (!JournalAccess.withinBackfillWindow(date, dates.today())) {
             throw BusinessException.conflict();
         }
     }
 
-    private void requireToday(LocalDate date) {
-        if (!JournalAccess.isToday(date, dates.today())) {
+    /** 编辑窗口：新建后 24 小时内；与业务日期、是否补写无关。 */
+    private void requireEditable(Journal journal) {
+        if (!JournalAccess.isEditable(journal.getCreatedAt(), dates.now())) {
             throw BusinessException.conflict();
         }
     }
@@ -323,7 +327,7 @@ public class JournalWriter {
                     .getOrDefault(journal.getId(), List.of());
         }
         return new JournalView(journal.getId(), journal.getContent(),
-                journal.getCreatorId(), journal.getDate(), selected);
+                journal.getCreatorId(), journal.getDate(), selected, journal.getCreatedAt());
     }
 
     private static void validate(String content, LocalDate date) {
@@ -336,6 +340,7 @@ public class JournalWriter {
     }
 
     public static JournalView view(Journal journal) {
-        return new JournalView(journal.getId(), journal.getContent(), journal.getCreatorId(), journal.getDate());
+        return new JournalView(journal.getId(), journal.getContent(), journal.getCreatorId(),
+                journal.getDate(), journal.getCreatedAt());
     }
 }

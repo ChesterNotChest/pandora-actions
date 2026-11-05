@@ -71,7 +71,7 @@ public class JournalRepository {
         return query("select count(j)", Long.class, scope, creator, start, end, null, "").getSingleResult();
     }
     public List<JournalView> page(Scope scope, long creator, LocalDate start, LocalDate end, int offset, int size) {
-        return query("select new com.pandora.server.requests.JournalView(j.id,j.content,j.creatorId,j.date)",
+        return query("select new com.pandora.server.requests.JournalView(j.id,j.content,j.creatorId,j.date,j.createdAt)",
                 JournalView.class, scope, creator, start, end, null, " order by j.date desc,j.id desc")
                 .setFirstResult(offset).setMaxResults(size).getResultList();
     }
@@ -93,7 +93,7 @@ public class JournalRepository {
     }
     public List<JournalView> pageSubordinates(Scope scope, long actorId, LocalDate start, LocalDate end,
                                               String keyword, int offset, int size) {
-        return query("select new com.pandora.server.requests.JournalView(j.id,j.content,j.creatorId,j.date)",
+        return query("select new com.pandora.server.requests.JournalView(j.id,j.content,j.creatorId,j.date,j.createdAt)",
                 JournalView.class, scope, null, start, end, actorId,
                 PERSON_FILTER + " order by j.date desc,j.id desc")
                 .setParameter("personKeyword", keyword).setFirstResult(offset).setMaxResults(size).getResultList();
@@ -102,7 +102,7 @@ public class JournalRepository {
     /** 下级日志的一页：日期倒序，标识兜底。 */
     public List<JournalView> pageSubordinates(Scope scope, long actorId, LocalDate start, LocalDate end,
                                               int offset, int size) {
-        return query("select new com.pandora.server.requests.JournalView(j.id,j.content,j.creatorId,j.date)",
+        return query("select new com.pandora.server.requests.JournalView(j.id,j.content,j.creatorId,j.date,j.createdAt)",
                 JournalView.class, scope, null, start, end, actorId, " order by j.date desc,j.id desc")
                 .setFirstResult(offset).setMaxResults(size).getResultList();
     }

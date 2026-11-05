@@ -196,8 +196,20 @@ class JournalEditorController extends ChangeNotifier {
   /// 历史补写。按指定历史日期打开的页面为 false。
   bool get openedAsToday => _openedAsToday;
 
-  /// 当前是否在编辑历史日期的已有日志（只读）。
-  bool get isReadOnly => !_openedAsToday && hasExistingEntry;
+  /// 当前是否只读：已有日志且已离开「新建后 24 小时」窗口。
+  ///
+  /// 与业务日期、是否补写无关：昨天或前天补写的日志，只要新建未满 24 小时同样可编辑。
+  bool get isReadOnly => hasExistingEntry && !_canEditExisting;
+
+  /// 已有日志是否仍在编辑窗口内。
+  ///
+  /// 服务端响应缺少创建时刻时回退到旧的「今天可编辑」判断，避免旧接口下整页误判只读。
+  bool get _canEditExisting {
+    final JournalEntry? entry = _existingEntry;
+    if (entry == null) return false;
+    if (entry.createdAt == null) return _openedAsToday;
+    return entry.editableAt(clock.now());
+  }
 
   /// 当前是否是历史缺失日期的补写表单。
   bool get isBackfill => !_openedAsToday && !hasExistingEntry;
@@ -259,10 +271,14 @@ class JournalEditorController extends ChangeNotifier {
   DateTime get currentBusinessDate =>
       JournalBusinessDay.businessDateOf(clock.now(), time: businessTime);
 
-  /// 是否已跨业务日界（或历史日期已离开补写窗口）。
+  /// 是否已跨出可写窗口。
   ///
-  /// 今天页跨日后永远视为已跨日，即使目标日刚好进入 D-1/D-2 也不降级为补写；
-  /// 历史补写页只有目标日仍处于 D-2 至 D 且缺失时才继续允许。
+  /// * 今天页（含以今天日期显式打开的编辑页）一律按业务日界判定：本页打开的
+  ///   业务日已不是当前业务日即视为跨日。即使已有日志仍在「新建后 24 小时」
+  ///   窗口内，也不能把上一业务日的内容写成今天——服务端会按写入时的业务日期
+  ///   拒绝。今天页跨日后只能载入今天，不得静默降级为历史补写。
+  /// * 历史补写（无日志）只看 D-1/D-2 窗口。
+  /// * 历史已有日志能否编辑只由「新建后 24 小时」决定，与业务日界无关。
   bool get hasDayRolledOver {
     if (_phase == JournalEditorPhase.dayRolledOver) return true;
     if (_openedAsToday) {
@@ -271,7 +287,7 @@ class JournalEditorController extends ChangeNotifier {
         currentBusinessDate,
       );
     }
-    if (isReadOnly) return false;
+    if (hasExistingEntry) return false;
     return !JournalBusinessDay.canBackfill(
       openBusinessDate,
       currentBusinessDate,
@@ -305,8 +321,7 @@ class JournalEditorController extends ChangeNotifier {
       _phase == JournalEditorPhase.ready &&
       !_submitting &&
       hasExistingEntry &&
-      !isReadOnly &&
-      openedAsToday;
+      !isReadOnly;
 
   /// 主按钮文案：今天已有日志是「保存修改」，否则是「保存日志」。
   String get submitLabel => hasExistingEntry ? '保存修改' : '保存日志';
@@ -533,7 +548,8 @@ class JournalEditorController extends ChangeNotifier {
         );
       }
     } else {
-      if (!JournalBusinessDay.canBackfill(openBusinessDate, today)) {
+      if (!hasExistingEntry &&
+          !JournalBusinessDay.canBackfill(openBusinessDate, today)) {
         _phase = JournalEditorPhase.dayRolledOver;
         _statusMessage = '该日期已超出补写范围（仅限昨天、前天），输入内容已保留。';
         _lastSubmitStatus = JournalSubmitStatus.dayRolledOver;
@@ -543,9 +559,11 @@ class JournalEditorController extends ChangeNotifier {
           message: _statusMessage,
         );
       }
-      if (!backfillConfirmed) {
+      // 确认门只挡「创建一条历史日志」；补写成功后仍在 24 小时窗口内的更新是
+      // 普通改写，不需要再确认一次日期。
+      if (!hasExistingEntry && !backfillConfirmed) {
         _lastSubmitStatus = JournalSubmitStatus.confirmationRequired;
-        _statusMessage = '补写成功后不可再编辑，请先确认。';
+        _statusMessage = '补写后 24 小时内仍可编辑，请确认补写日期。';
         _safeNotify();
         return JournalSubmitOutcome(
           JournalSubmitStatus.confirmationRequired,
@@ -573,7 +591,17 @@ class JournalEditorController extends ChangeNotifier {
     _safeNotify();
 
     try {
-      final JournalSaveResult result = _activeTargetDate == null
+      if (!_openedAsToday &&
+          _existingEntry != null &&
+          repository is! JournalRewriteRepository) {
+        throw journalBackendUnavailable;
+      }
+      final JournalSaveResult result = !_openedAsToday && _existingEntry != null
+          ? await (repository as JournalRewriteRepository).rewriteJournal(
+              _existingEntry!.id,
+              submittedDraft,
+            )
+          : _activeTargetDate == null
           ? await repository.saveTodayJournal(
               submittedDraft,
               initialTagIds: submittedInitialTagIds,
@@ -609,7 +637,7 @@ class JournalEditorController extends ChangeNotifier {
       _statusMessage = editedDuringSubmit
           ? '本次保存已生效，但仍有未保存修改。'
           : backfillJustSaved
-          ? '补写成功，已保存且不可再编辑。'
+          ? '补写成功，已保存。'
           : '日志已保存。';
       if (result.reportGenerating) {
         _lastSubmitStatus = JournalSubmitStatus.reportGenerating;
@@ -731,6 +759,33 @@ class JournalEditorController extends ChangeNotifier {
     if (previousDay != null) {
       _clearStoredDraft(previousDay);
     }
+    _phase = JournalEditorPhase.loading;
+    _safeNotify();
+    await load(force: true);
+  }
+
+  /// 在编辑器内切换目标业务日（今天 / 昨天 / 前天）。
+  ///
+  /// 各日期的本机草稿互不影响：切换前当前草稿已按业务日写入保存点，切换后读取
+  /// 目标日期的草稿与已有日志。已有日志能否编辑只由「新建后 24 小时」决定，
+  /// 今天、昨天、前天一视同仁。
+  Future<void> switchToDate(DateTime date) async {
+    if (_submitting) return;
+    final DateTime? previous = _openBusinessDate;
+    if (previous != null && JournalBusinessDay.isSameDay(previous, date)) {
+      return;
+    }
+    _activeTargetDate = date;
+    _openedAsToday = JournalBusinessDay.isSameDay(date, currentBusinessDate);
+    _openBusinessDate = date;
+    _existingEntry = null;
+    _draft = JournalDraft.empty;
+    _baseline = JournalDraft.empty;
+    _initialTags = const <TagLabel>[];
+    _fieldErrors = const <JournalField, String>{};
+    _statusMessage = null;
+    _reportMessage = null;
+    _lastSubmitStatus = null;
     _phase = JournalEditorPhase.loading;
     _safeNotify();
     await load(force: true);

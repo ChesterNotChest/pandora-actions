@@ -1483,6 +1483,10 @@
           "content": {
             "type": "string"
           },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
           "creatorId": {
             "format": "int64",
             "type": "integer"

@@ -354,6 +354,7 @@ class JournalApiRepository
       businessDate: time.parseDate(date, field: 'journals[].date'),
       body: decoded.body,
       references: decoded.references,
+      createdAt: raw.createdAt?.toUtc(),
     );
   }
 
@@ -511,6 +512,7 @@ extension on JournalEntry {
     id: id,
     businessDate: businessDate,
     body: body,
+    createdAt: createdAt,
     references: references,
     reportState: state,
     reportMessage: message,

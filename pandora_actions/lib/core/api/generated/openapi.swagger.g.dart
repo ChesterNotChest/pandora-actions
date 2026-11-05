@@ -1578,6 +1578,9 @@ Map<String, dynamic> _$JournalScopeViewToJson(JournalScopeView instance) =>
 
 JournalView _$JournalViewFromJson(Map<String, dynamic> json) => JournalView(
   content: json['content'] as String?,
+  createdAt: json['createdAt'] == null
+      ? null
+      : DateTime.parse(json['createdAt'] as String),
   creatorId: (json['creatorId'] as num?)?.toInt(),
   date: json['date'] == null ? null : DateTime.parse(json['date'] as String),
   id: (json['id'] as num?)?.toInt(),
@@ -1591,6 +1594,7 @@ JournalView _$JournalViewFromJson(Map<String, dynamic> json) => JournalView(
 Map<String, dynamic> _$JournalViewToJson(JournalView instance) =>
     <String, dynamic>{
       'content': instance.content,
+      'createdAt': instance.createdAt?.toIso8601String(),
       'creatorId': instance.creatorId,
       'date': _dateToJson(instance.date),
       'id': instance.id,

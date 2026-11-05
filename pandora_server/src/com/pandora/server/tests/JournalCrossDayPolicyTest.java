@@ -22,6 +22,7 @@ import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
 import java.time.Clock;
+import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
@@ -117,18 +118,53 @@ class JournalCrossDayPolicyTest {
                 Long.class, owner.id(), target));
     }
 
-    @Test void updateAcrossMidnightRollsBackAndKeepsOriginal() {
+    @Test void updateAcrossMidnightInsideEditWindowCommits() {
         var owner = user();
         LocalDate today = dates.today();
         long id = productionWriter.save(owner, owner.id(), today, "跨日前原文").id();
-        JournalWriter writer = crossing(today, today.plusDays(1), 3);
+        Instant created = today.atTime(23, 0).atZone(ZONE).toInstant();
+        jdbc.update("update journal set created_at=? where id=?", java.sql.Timestamp.from(created), id);
+        AtomicInteger calls = new AtomicInteger();
+        Clock midnight = new Clock() {
+            @Override public ZoneId getZone() { return ZONE; }
+            @Override public Clock withZone(ZoneId zone) { return this; }
+            @Override public Instant instant() {
+                return calls.incrementAndGet() < 2
+                        ? today.atTime(23, 59).atZone(ZONE).toInstant()
+                        : today.plusDays(1).atTime(0, 1).atZone(ZONE).toInstant();
+            }
+        };
+        JournalWriter writer = new JournalWriter(journals, usersFacts, access,
+                new BusinessDate(midnight, "+08:00"), lifecycleLock, tags, audit);
 
-        BusinessException failure = assertThrows(BusinessException.class,
-                () -> run(writer, () -> writer.save(owner, owner.id(), today, "跨日修改")));
-        assertEquals(409, failure.status());
-        assertEquals("跨日前原文",
+        assertDoesNotThrow(() -> run(writer,
+                () -> writer.rewrite(owner, id, "跨日修改")));
+        assertEquals("跨日修改",
                 jdbc.queryForObject("select content from journal where id=?", String.class, id));
         assertEquals(today, jdbc.queryForObject("select business_date from journal where id=?",
                 LocalDate.class, id));
+    }
+
+    /** 补写创建必须盖本次写入的服务端瞬时，而不是业务日零点；随后仍按窗口可编辑。 */
+    @Test void backfillStampsServerInstantAndStaysEditableWithinWindow() {
+        var owner = user();
+        LocalDate target = dates.today().minusDays(1);
+
+        var created = productionWriter.save(owner, owner.id(), target, "补写昨天的原文");
+        assertNotNull(created.createdAt(), "创建响应必须回传创建时刻");
+        assertEquals(target, created.date());
+        assertTrue(Math.abs(Duration.between(created.createdAt(), Instant.now()).toSeconds()) < 60,
+                "创建时刻必须是本次写入的服务端瞬时");
+        assertTrue(Math.abs(Duration.between(target.atStartOfDay(ZONE).toInstant(),
+                        created.createdAt()).toSeconds()) > 3600,
+                "创建时刻不应被回填为业务日零点");
+
+        var updated = productionWriter.rewrite(owner, created.id(), "窗口内再改一次");
+        assertEquals(created.id(), updated.id(), "窗口内改写是更新同一条");
+        assertNotNull(updated.createdAt());
+        assertTrue(Math.abs(Duration.between(created.createdAt(), updated.createdAt()).toMillis()) < 2,
+                "改写不改变创建时刻");
+        assertEquals("窗口内再改一次",
+                jdbc.queryForObject("select content from journal where id=?", String.class, created.id()));
     }
 }

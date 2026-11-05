@@ -502,7 +502,7 @@ class _JournalCalendarPageState extends State<JournalCalendarPage>
                               : isToday
                               ? '填写今天的日志'
                               : canBackfill
-                              ? '补写当天日志（确认后不可再编辑）'
+                              ? '补写当天日志（保存后 24 小时内仍可编辑）'
                               : '该日期没有日志',
                           child: InkWell(
                             key: ValueKey('journal-calendar-day-$number'),

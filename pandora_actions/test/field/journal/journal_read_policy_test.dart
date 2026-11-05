@@ -34,6 +34,31 @@ class ReadWriteJournalRepository extends FakeJournalRepository
 }
 
 void main() {
+  testWidgets('补写的本人日志在创建后24小时内可从全文编辑', (tester) async {
+    final repository = ReadWriteJournalRepository(
+      JournalEntry(
+        id: '104',
+        businessDate: journalTestBusinessDate.subtract(const Duration(days: 1)),
+        createdAt: journalTestInstant.subtract(const Duration(hours: 1)),
+        body: '补写正文',
+        isOwn: true,
+      ),
+    );
+    await tester.pumpWidget(
+      journalTestHost(
+        JournalReadPage(
+          journalId: '104',
+          repository: repository,
+          clock: TestJournalClock(journalTestInstant),
+          annotationRepository: FakeAnnotationRepository(),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('修改日志'), findsOneWidget);
+    expect(find.byTooltip('添加标签'), findsOneWidget);
+  });
+
   testWidgets('historicalReadOnlyStillAllowsComments', (tester) async {
     tester.view.physicalSize = const Size(900, 1400);
     tester.view.devicePixelRatio = 1;

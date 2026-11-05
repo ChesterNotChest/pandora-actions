@@ -497,8 +497,11 @@ class AuditTrailMysqlTest {
         journalWriter.save(employee, employee.id(), dates.today().minusDays(1), "昨天");
         long historical = jdbc.queryForObject("select id from journal where creator_id=? and business_date=?",
                 Long.class, employee.id(), dates.today().minusDays(1));
+        // 可编辑窗口按创建时刻判定：把这一行推出 24 小时窗口后再改写即 409。
+        jdbc.update("update journal set created_at = utc_timestamp(3) - interval 30 hour where id=?",
+                historical);
         assertThrows(RuntimeException.class,
-                () -> journalWriter.save(employee, employee.id(), dates.today().minusDays(1), "历史改写"));
+                () -> journalWriter.save(employee, employee.id(), dates.today().minusDays(1), "超出窗口的改写"));
 
         doThrow(new IllegalStateException("tag store down"))
                 .when(tagRepository).save(any(com.pandora.server.schema.Tag.class));
