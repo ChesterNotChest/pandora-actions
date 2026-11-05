@@ -399,7 +399,6 @@ public class TaskService {
         AuditEvent failure = AuditEvent.failure(actorId, AuditAction.TASK_ASSIGNEES_REPLACE, taskId,
                 AuditSnapshot.of("assigneeCount", size(userIds)));
         try {
-            int previousCount = taskUserService.listAssigneeIds(taskId).size();
             TaskUserService.AssigneeReplacement replacement =
                     taskUserService.replaceAssignees(actorId, taskId, userIds);
             if (replacement.changed()) {
@@ -411,7 +410,7 @@ public class TaskService {
             Task task = requireTask(taskId);
             int afterCount = taskUserService.listAssigneeIds(taskId).size();
             audit.record(actorId, AuditAction.TASK_ASSIGNEES_REPLACE, taskId,
-                    AuditSnapshot.of("assigneeCount", previousCount),
+                    AuditSnapshot.of("assigneeCount", replacement.beforeCount()),
                     AuditSnapshots.task(task, afterCount, null));
             return toDetail(task, actorId);
         } catch (RuntimeException ex) {

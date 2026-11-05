@@ -70,7 +70,7 @@ public class TaskUserService {
      * 据此决定是否重新判定审核；不能在锁外再补一次「替换前」读取，那会在等锁期间
      * 漏掉其它事务已提交的关联变化。
      */
-    public record AssigneeReplacement(List<Long> assigneeIds, boolean changed) {
+    public record AssigneeReplacement(List<Long> assigneeIds, boolean changed, int beforeCount) {
     }
 
     private final TaskUserRepository repository;
@@ -174,7 +174,7 @@ public class TaskUserService {
         List<Long> before = activeIds(current);
         List<Long> after = writeAssignees(taskId, userIds, current);
         if (notifications != null) notifications.assigned(taskId,actorId,after.stream().filter(id -> !before.contains(id)).toList());
-        return new AssigneeReplacement(after, !sameIds(before, after));
+        return new AssigneeReplacement(after, !sameIds(before, after), before.size());
     }
 
     /**
