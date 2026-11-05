@@ -50,6 +50,21 @@ class AppColors extends ThemeExtension<AppColors> implements TaskColors {
     coralAccent: const Color(0xFFE98273),
   );
 
+  /// 管理端预览图的独立色板，不改变员工端主题。
+  bool get isAdminLight => paper == const Color(0xFFEAF4FA);
+
+  static final AppColors adminLight = light.copyWith(
+    paper: const Color(0xFFEAF4FA),
+    surface: const Color(0xFFFEFEFE),
+    ink: const Color(0xFF121416),
+    inkMuted: const Color(0xFF758399),
+    butter: const Color(0xFFFBF4E2),
+    coral: const Color(0xFFFBEFF3),
+    mint: const Color(0xFFECF6E8),
+    sky: const Color(0xFFE8F3FF),
+    lilac: const Color(0xFFF2F7FC),
+  );
+
   /// 纸面底色：页面框架、导航背景、柔和底层。
   final Color paper;
 
@@ -132,7 +147,9 @@ class AppColors extends ThemeExtension<AppColors> implements TaskColors {
   Color get taskBorder => ink;
 
   /// 普通列表分隔、表格网格与日历辅助线的轻视觉重量。
-  Color get hairline => ink.withValues(alpha: isFieldLight ? 0.42 : 0.18);
+  Color get hairline => isAdminLight
+      ? const Color(0xFFE5EDF6)
+      : ink.withValues(alpha: isFieldLight ? 0.42 : 0.18);
 
   /// 键盘焦点轮廓（`2` 像素重点轮廓）。
   Color get focus =>

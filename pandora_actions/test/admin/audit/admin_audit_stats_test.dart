@@ -18,7 +18,16 @@ Future<void> _pumpWithStats(
   WidgetTester tester, {
   required FakeAdminAuditRepository repository,
   Size viewport = const Size(1280, 1000),
-}) => pumpAuditPage(tester, repository: repository, viewport: viewport);
+}) async {
+  await pumpAuditPage(tester, repository: repository, viewport: viewport);
+  final toggle = find.byType(ExpansionTile);
+  if (toggle.evaluate().isNotEmpty) {
+    await tester.ensureVisible(toggle);
+    await tester.tap(find.text('操作统计'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+  }
+}
 
 void main() {
   testWidgets('renders52WeeksWithMonthAndWeekdayLabels', (
@@ -253,6 +262,10 @@ void main() {
     await tester.pumpWidget(auditPageHarness(repository: repository));
     await tester.pump();
 
+    await tester.ensureVisible(find.byType(ExpansionTile));
+    await tester.tap(find.text('操作统计'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
     expect(find.byKey(AuditStatsPanel.skeletonKey), findsOneWidget);
     expect(find.byType(AuditWallCell), findsNothing);
     expect(find.text(AuditTexts.statsLoading), findsOneWidget);

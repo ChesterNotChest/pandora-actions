@@ -253,8 +253,8 @@ void main() {
       for (final String note in <String>[
         '一格一天',
         '颜色越深',
-        '统计范围：2026.08.01',
-        '2026.09.01（最近 12 周，含今天）',
+        '2026.08.01',
+        '最近 12 周，含今天',
       ]) {
         expect(
           find.descendant(
@@ -347,8 +347,8 @@ void main() {
 
       // 覆盖范围变化时只更新统计范围，不额外显示缺口说明。
       for (final String note in <String>[
-        '统计范围：2026.08.20',
-        '2026.09.01（最近 12 周，含今天）',
+        '2026.08.20',
+        '最近 12 周，含今天',
       ]) {
         expect(
           find.descendant(

@@ -396,7 +396,7 @@ void main() {
     );
 
     expect(tester.takeException(), isNull);
-    expect(find.text('系统日志'), findsOneWidget);
+    expect(find.byKey(AuditFilterBar.applyKey), findsOneWidget);
     expect(find.byKey(AuditFilterBar.startDateKey), findsOneWidget);
     expect(find.byKey(AuditFilterBar.applyKey), findsOneWidget);
     await tester.scrollUntilVisible(

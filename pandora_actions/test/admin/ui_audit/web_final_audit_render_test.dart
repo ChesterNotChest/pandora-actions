@@ -50,7 +50,7 @@ void main() {
   Rect workRect(WidgetTester tester) =>
       tester.getRect(find.byType(AdminWorkArea));
 
-  double contentLeft(WidgetTester tester) => workRect(tester).left + 24;
+  double contentLeft(WidgetTester tester) => workRect(tester).left + 48;
 
   /// 标签列宽减去文字实际绘制宽度：固定列宽内的真实可读留白。
   ///
@@ -116,7 +116,7 @@ void main() {
       auditMeasure('home.$suffix.work', work);
       auditMeasure('home.$suffix.wall', wall);
       expect(wall.left, moreOrLessEquals(contentLeft(tester), epsilon: 0.1));
-      expect(wall.width, moreOrLessEquals(work.width - 48, epsilon: 0.1));
+      expect(wall.width, moreOrLessEquals(work.width - 84, epsilon: 0.1));
       await capture(tester, 'home-$suffix');
     });
 
@@ -148,7 +148,13 @@ void main() {
         expect(tree.right, lessThanOrEqualTo(detail.left));
         expect(
           tree.width,
-          moreOrLessEquals(OrganizationWorkspace.treePaneWidth, epsilon: 0.1),
+          moreOrLessEquals(
+            ((workRect(tester).width - 84) * 0.42).clamp(
+              0,
+              OrganizationWorkspace.treePaneWidth,
+            ),
+            epsilon: 0.1,
+          ),
         );
       } else {
         expect(tree.bottom, lessThanOrEqualTo(detail.top));
@@ -230,7 +236,10 @@ void main() {
       );
       auditMeasure('personnel.$suffix.work', work);
       auditMeasure('personnel.$suffix.search', search);
-      expect(search.left, moreOrLessEquals(contentLeft(tester), epsilon: 0.1));
+      expect(
+        search.left,
+        moreOrLessEquals(contentLeft(tester) + 24, epsilon: 0.1),
+      );
       expect(search.right, lessThanOrEqualTo(work.right));
 
       final Finder longLabel = find.text('登录名');
@@ -454,7 +463,13 @@ void main() {
     expect(tree.right, lessThanOrEqualTo(detail.left));
     expect(
       tree.width,
-      moreOrLessEquals(OrganizationWorkspace.treePaneWidth, epsilon: 0.1),
+      moreOrLessEquals(
+        ((workRect(tester).width - 84) * 0.42).clamp(
+          0,
+          OrganizationWorkspace.treePaneWidth,
+        ),
+        epsilon: 0.1,
+      ),
     );
   });
 }

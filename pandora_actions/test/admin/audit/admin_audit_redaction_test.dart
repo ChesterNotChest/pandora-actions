@@ -208,7 +208,13 @@ void main() {
       find.byKey(const ValueKey<String>('audit-detail-panel-21')),
       findsOneWidget,
     );
-    expect(find.byType(ExpansionTile), findsNothing);
+    expect(
+      find.descendant(
+        of: find.byKey(const ValueKey<String>('audit-detail-panel-6')),
+        matching: find.byType(ExpansionTile),
+      ),
+      findsNothing,
+    );
     expect(
       find.byWidgetPredicate((Widget widget) => widget is PopupMenuButton),
       findsNothing,

@@ -90,6 +90,7 @@ class _TableHeader extends StatelessWidget {
         children: <Widget>[
           _cell(3, Text('姓名', style: style)),
           _cell(2, Text('职位', style: style)),
+          _cell(1, Text('年龄', style: style)),
           _cell(3, Text('电话号码', style: style)),
           _cell(2, Text('MBTI', style: style)),
           _cell(2, Text('状态', style: style)),
@@ -98,6 +99,17 @@ class _TableHeader extends StatelessWidget {
       ),
     );
   }
+}
+
+String _ageLabel(DateTime? birthday) {
+  if (birthday == null) return '未填写';
+  final today = DateTime.now();
+  var age = today.year - birthday.year;
+  if (today.month < birthday.month ||
+      (today.month == birthday.month && today.day < birthday.day)) {
+    age--;
+  }
+  return age < 0 ? '未填写' : '$age';
 }
 
 Widget _cell(int flex, Widget child) => Expanded(
@@ -117,11 +129,12 @@ class _PersonnelRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final AppTextStyles text = AppTheme.text(context);
-    return PaperCard(
-      padding: const EdgeInsets.symmetric(
-        horizontal: AppSpace.md,
-        vertical: AppSpace.sm,
+    return Container(
+      decoration: BoxDecoration(
+        color: AppTheme.colors(context).lilac,
+        borderRadius: BorderRadius.circular(12),
       ),
+      padding: const EdgeInsets.symmetric(horizontal: AppSpace.md, vertical: 4),
       child: Row(
         children: <Widget>[
           _cell(
@@ -133,6 +146,7 @@ class _PersonnelRow extends StatelessWidget {
             ),
           ),
           _cell(2, Text(person.position.label, style: text.dense)),
+          _cell(1, Text(_ageLabel(person.birthday), style: text.dense)),
           _cell(
             3,
             AdminOverflowText(

@@ -45,7 +45,7 @@ class AuditDetailPanel extends StatelessWidget {
     return Container(
       key: panelKey(entry.id),
       width: double.infinity,
-      color: colors.paper,
+      color: colors.surface,
       padding: const EdgeInsets.fromLTRB(
         AppSpace.md,
         AppSpace.sm,
@@ -55,107 +55,165 @@ class AuditDetailPanel extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
-          Text(
-            AuditTexts.detailTitle,
-            style: styles.body.copyWith(fontWeight: FontWeight.w700),
-          ),
-          const SizedBox(height: AppSpace.xs),
-          _DetailLine(
-            label: AuditTexts.detailActor,
-            value: entry.actorDisplayName,
-          ),
-          _DetailLine(label: '操作者职位', value: entry.actorPositionLabel),
-          _DetailLine(label: AuditTexts.detailAction, value: entry.actionLabel),
-          _DetailLine(label: AuditTexts.detailTarget, value: entry.targetLabel),
-          if (entry.relatedLabel != null)
-            _DetailLine(
-              label: AuditTexts.detailRelated,
-              value: entry.relatedLabel!,
-            ),
-          _DetailLine(label: AuditTexts.detailBusinessTime, value: wall),
-          _DetailLine(label: AuditTexts.detailUtcTime, value: utc),
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: <Widget>[
-              SizedBox(
-                width: 128,
-                child: Text(
-                  AuditTexts.detailResult,
-                  style: styles.dense.copyWith(color: colors.inkMuted),
-                ),
-              ),
-              const SizedBox(width: AppSpace.xs),
-              Text(entry.resultLabel, style: styles.dense),
-              if (entry.isTrigger) ...<Widget>[
-                const SizedBox(width: AppSpace.xs),
-                Container(
-                  key: triggerKey(entry.id),
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: AppSpace.sm,
-                    vertical: 1,
-                  ),
-                  decoration: BoxDecoration(
-                    color: Color.alphaBlend(
-                      colors.butter.withValues(alpha: 0.65),
-                      colors.surface,
+          LayoutBuilder(
+            builder: (context, constraints) {
+              final sections = <Widget>[
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
+                    Text(
+                      AuditTexts.detailTitle,
+                      style: styles.body.copyWith(fontWeight: FontWeight.w700),
                     ),
-                    borderRadius: AppRadius.chipBorder,
-                    border: Border.all(
-                      color: colors.hairline,
-                      width: AppStroke.hair,
+                    const SizedBox(height: AppSpace.xs),
+                    _DetailLine(
+                      label: AuditTexts.detailActor,
+                      value: entry.actorDisplayName,
                     ),
-                  ),
-                  child: Text(
-                    AuditTexts.triggerLabel,
-                    style: styles.dense.copyWith(fontWeight: FontWeight.w600),
-                  ),
+                    _DetailLine(
+                      label: '操作者职位',
+                      value: entry.actorPositionLabel,
+                    ),
+                    _DetailLine(
+                      label: AuditTexts.detailAction,
+                      value: entry.actionLabel,
+                    ),
+                    _DetailLine(
+                      label: AuditTexts.detailTarget,
+                      value: entry.targetLabel,
+                    ),
+                    if (entry.relatedLabel != null)
+                      _DetailLine(
+                        label: AuditTexts.detailRelated,
+                        value: entry.relatedLabel!,
+                      ),
+                    _DetailLine(
+                      label: AuditTexts.detailBusinessTime,
+                      value: wall,
+                    ),
+                    _DetailLine(label: AuditTexts.detailUtcTime, value: utc),
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: <Widget>[
+                        SizedBox(
+                          width: 128,
+                          child: Text(
+                            AuditTexts.detailResult,
+                            style: styles.dense.copyWith(
+                              color: colors.inkMuted,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: AppSpace.xs),
+                        Text(entry.resultLabel, style: styles.dense),
+                        if (entry.isTrigger) ...<Widget>[
+                          const SizedBox(width: AppSpace.xs),
+                          Container(
+                            key: triggerKey(entry.id),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: AppSpace.sm,
+                              vertical: 1,
+                            ),
+                            decoration: BoxDecoration(
+                              color: Color.alphaBlend(
+                                colors.butter.withValues(alpha: 0.65),
+                                colors.surface,
+                              ),
+                              borderRadius: AppRadius.chipBorder,
+                              border: Border.all(
+                                color: colors.hairline,
+                                width: AppStroke.hair,
+                              ),
+                            ),
+                            child: Text(
+                              AuditTexts.triggerLabel,
+                              style: styles.dense.copyWith(
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
+                    if (entry.isFailure) ...<Widget>[
+                      _DetailLine(
+                        label: AuditTexts.detailErrorCode,
+                        value: entry.errorCode ?? '未提供',
+                      ),
+                      _DetailLine(
+                        label: AuditTexts.detailErrorReason,
+                        value: entry.errorReason ?? '未提供',
+                      ),
+                    ],
+                  ],
                 ),
-              ],
-            ],
-          ),
-          if (entry.isFailure) ...<Widget>[
-            _DetailLine(
-              label: AuditTexts.detailErrorCode,
-              value: entry.errorCode ?? '未提供',
-            ),
-            _DetailLine(
-              label: AuditTexts.detailErrorReason,
-              value: entry.errorReason ?? '未提供',
-            ),
-          ],
-          const SizedBox(height: AppSpace.sm),
-          _SnapshotSection(
-            key: beforeKey(entry.id),
-            title: AuditTexts.detailBeforeTitle,
-            truncated: entry.beforeTruncated,
-            truncatedNotice: AuditTexts.beforeTruncatedNotice,
-            child: AuditJsonTree(
-              side: 'before',
-              data: entry.beforeJson,
-              emptyLabel: AuditTexts.detailBeforeEmpty,
-            ),
-          ),
-          const SizedBox(height: AppSpace.sm),
-          _SnapshotSection(
-            key: afterKey(entry.id),
-            title: AuditTexts.detailAfterTitle,
-            truncated: entry.afterTruncated,
-            truncatedNotice: AuditTexts.afterTruncatedNotice,
-            child: entry.isFailure
-                ? Text(
-                    AuditTexts.detailAfterFailed,
-                    style: styles.dense.copyWith(color: colors.inkMuted),
-                  )
-                : entry.isTrigger
-                ? Text(
-                    AuditTexts.detailAfterEmpty,
-                    style: styles.dense.copyWith(color: colors.inkMuted),
-                  )
-                : AuditJsonTree(
-                    side: 'after',
-                    data: entry.afterJson ?? const <String, dynamic>{},
-                    emptyLabel: AuditTexts.detailAfterEmpty,
-                  ),
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: <Widget>[
+                    const SizedBox(height: AppSpace.sm),
+                    _SnapshotSection(
+                      key: beforeKey(entry.id),
+                      title: AuditTexts.detailBeforeTitle,
+                      truncated: entry.beforeTruncated,
+                      truncatedNotice: AuditTexts.beforeTruncatedNotice,
+                      child: AuditJsonTree(
+                        side: 'before',
+                        data: entry.beforeJson,
+                        emptyLabel: AuditTexts.detailBeforeEmpty,
+                      ),
+                    ),
+                  ],
+                ),
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: <Widget>[
+                    const SizedBox(height: AppSpace.sm),
+                    _SnapshotSection(
+                      key: afterKey(entry.id),
+                      title: AuditTexts.detailAfterTitle,
+                      truncated: entry.afterTruncated,
+                      truncatedNotice: AuditTexts.afterTruncatedNotice,
+                      child: entry.isFailure
+                          ? Text(
+                              AuditTexts.detailAfterFailed,
+                              style: styles.dense.copyWith(
+                                color: colors.inkMuted,
+                              ),
+                            )
+                          : entry.isTrigger
+                          ? Text(
+                              AuditTexts.detailAfterEmpty,
+                              style: styles.dense.copyWith(
+                                color: colors.inkMuted,
+                              ),
+                            )
+                          : AuditJsonTree(
+                              side: 'after',
+                              data:
+                                  entry.afterJson ?? const <String, dynamic>{},
+                              emptyLabel: AuditTexts.detailAfterEmpty,
+                            ),
+                    ),
+                  ],
+                ),
+              ];
+              if (constraints.maxWidth < 900) {
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: sections,
+                );
+              }
+              return Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: <Widget>[
+                  Expanded(flex: 3, child: sections[0]),
+                  const SizedBox(width: 28),
+                  Expanded(flex: 4, child: sections[1]),
+                  const SizedBox(width: 28),
+                  Expanded(flex: 4, child: sections[2]),
+                ],
+              );
+            },
           ),
           const SizedBox(height: AppSpace.md),
           PaperButton(
@@ -202,12 +260,19 @@ class _SnapshotSection extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: <Widget>[
-        Text(
-          title,
-          style: styles.body.copyWith(fontWeight: FontWeight.w700),
-        ),
+        Text(title, style: styles.body.copyWith(fontWeight: FontWeight.w700)),
         const SizedBox(height: AppSpace.xxs),
-        child,
+        Container(
+          width: double.infinity,
+          constraints: BoxConstraints(minHeight: colors.isAdminLight ? 260 : 0),
+          padding: const EdgeInsets.all(16),
+          decoration: BoxDecoration(
+            color: colors.lilac,
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: colors.hairline),
+          ),
+          child: child,
+        ),
         if (truncated) ...<Widget>[
           const SizedBox(height: AppSpace.xs),
           Text(

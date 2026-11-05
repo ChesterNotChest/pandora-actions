@@ -1,7 +1,6 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-import 'package:pandora_actions/core/theme/app_theme.dart';
 
 import '../features/organization/organization_controller.dart';
 import '../features/organization/organization_repository.dart';
@@ -106,11 +105,10 @@ class _AdminOrganizationPageState extends State<AdminOrganizationPage> {
 
   @override
   Widget build(BuildContext context) {
-    final colors = AppTheme.colors(context);
     // 工作区外边距由管理端外壳的 AdminWorkArea 提供（见 frontend--admin-shell 契约 §4），
     // 本页不自带外边距，也不接管外壳的左侧导航。
     return Scaffold(
-      backgroundColor: colors.paper,
+      backgroundColor: Colors.transparent,
       body: SafeArea(
         child: OrganizationWorkspace(
           controller: _controller,

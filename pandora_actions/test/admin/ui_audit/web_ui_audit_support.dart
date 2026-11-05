@@ -198,7 +198,9 @@ Future<void> pumpAuditPage(
 
   final Widget app = MaterialApp(
     debugShowCheckedModeBanner: false,
-    theme: brightness == Brightness.light ? AppTheme.light() : AppTheme.dark(),
+    theme: brightness == Brightness.light
+        ? AppTheme.of(Brightness.light, palette: AppColors.adminLight)
+        : AppTheme.dark(),
     builder: (BuildContext context, Widget? child) {
       final MediaQueryData media = MediaQuery.of(context);
       // builder 包住 Navigator/Overlay：截图因此包含对话框等浮层，

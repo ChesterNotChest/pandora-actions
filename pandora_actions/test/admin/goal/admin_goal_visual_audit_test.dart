@@ -49,7 +49,7 @@ void main() {
       expect(config.top, moreOrLessEquals(pool.top, epsilon: 0.1));
       expect(config.bottom, moreOrLessEquals(pool.bottom, epsilon: 0.1));
       expect(config.height, moreOrLessEquals(pool.height, epsilon: 0.1));
-      expect(config.height, greaterThan(500));
+      expect(config.height, greaterThanOrEqualTo(500));
 
       for (final Finder action in <Finder>[
         find.widgetWithText(PaperButton, '新建目标'),

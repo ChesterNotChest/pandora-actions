@@ -13,7 +13,12 @@ Color journalWallShadeColor(BuildContext context, double shade) {
   if (shade <= 0) {
     return colors.surface;
   }
-  return Color.lerp(colors.surface, colors.mint, shade) ?? colors.mint;
+  return Color.lerp(
+        colors.surface,
+        colors.isAdminLight ? const Color(0xFF7FB96F) : colors.mint,
+        shade,
+      ) ??
+      colors.mint;
 }
 
 /// 绿墙网格：列 = 周（周一起算），行 = 周一至周日，一格对应一个业务日期。
@@ -27,10 +32,10 @@ class JournalWallGrid extends StatelessWidget {
   final JournalWallScale scale;
 
   /// 一格边长（间距档位 `16`）。
-  static const double cellSize = AppSpace.md;
+  static const double cellSize = 20;
 
   /// 格间距（间距档位 `4`）。
-  static const double cellGap = AppSpace.xxs;
+  static const double cellGap = 10;
 
   /// 月份标签行高（密集文字一行）。
   static const double monthLabelHeight = AppSpace.md + 2;

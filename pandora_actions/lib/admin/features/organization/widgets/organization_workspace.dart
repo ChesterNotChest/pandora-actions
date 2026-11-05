@@ -49,7 +49,7 @@ class OrganizationWorkspace extends StatefulWidget {
   static const double stackedTextScale = 1.3;
 
   /// 并排布局中的组织树栏宽度。
-  static const double treePaneWidth = 340;
+  static const double treePaneWidth = 500;
 
   @override
   State<OrganizationWorkspace> createState() => _OrganizationWorkspaceState();
@@ -265,7 +265,10 @@ class _MasterDetail extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   SizedBox(
-                    width: OrganizationWorkspace.treePaneWidth,
+                    width: math.min(
+                      OrganizationWorkspace.treePaneWidth,
+                      constraints.maxWidth * 0.42,
+                    ),
                     child: OrganizationTreePanel(controller: controller),
                   ),
                   const SizedBox(width: AppSpace.lg),

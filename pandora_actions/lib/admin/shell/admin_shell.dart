@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
 import 'admin_login_gate.dart';
+import 'admin_nav.dart';
 import 'admin_nav_rail.dart';
 import 'admin_routes.dart';
 import 'admin_session.dart';
@@ -76,7 +77,68 @@ class AdminShell extends StatelessWidget {
                   onSelect: (path) => _handleSelect(context, path),
                 ),
                 Expanded(
-                  child: AdminWorkArea(padding: contentPadding, child: child),
+                  child: AdminWorkArea(
+                    padding: contentPadding,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: <Widget>[
+                        Text(
+                          '管理后台 / ${location.contains('archive') ? '目标管理 / 已归档目标' : AdminNav.items.where((item) => item.matches(location)).map((item) => item.label).firstOrNull ?? '首页'}',
+                          style: const TextStyle(
+                            fontSize: 12,
+                            color: Color(0xFF758399),
+                          ),
+                        ),
+                        const SizedBox(height: 20),
+                        if (location != AdminRoutes.home)
+                          Row(
+                            children: <Widget>[
+                              if (location.contains('archive')) ...<Widget>[
+                                IconButton(
+                                  tooltip: '返回目标管理',
+                                  icon: const Icon(Icons.chevron_left),
+                                  onPressed: () =>
+                                      _handleSelect(context, AdminRoutes.goals),
+                                ),
+                                const SizedBox(width: 12),
+                              ],
+                              Expanded(
+                                child: Text(
+                                  location.contains('archive')
+                                      ? '已归档目标'
+                                      : AdminNav.items
+                                                .where(
+                                                  (item) =>
+                                                      item.matches(location),
+                                                )
+                                                .map((item) => item.label)
+                                                .firstOrNull ??
+                                            '首页',
+                                  style: const TextStyle(
+                                    fontSize: 44,
+                                    fontWeight: FontWeight.w800,
+                                    height: 1.2,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        if (location != AdminRoutes.home)
+                          const SizedBox(height: 32),
+                        Expanded(child: child),
+                        const SizedBox(height: 20),
+                        const Text(
+                          'PANDORA ACTIONS / WORKSPACE',
+                          style: TextStyle(
+                            fontSize: 10,
+                            letterSpacing: 1.5,
+                            color: Color(0xFF92A4BD),
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
                 ),
               ],
             );

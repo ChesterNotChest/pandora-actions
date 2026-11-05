@@ -116,6 +116,7 @@ class _OrganizationTreePanelState extends State<OrganizationTreePanel> {
     ];
 
     return PaperCard(
+      color: colors.lilac,
       key: OrganizationKeys.tree,
       padding: const EdgeInsets.all(AppSpace.sm),
       child: LayoutBuilder(
@@ -254,7 +255,8 @@ class _DepartmentTreeTile extends StatelessWidget {
             horizontal: AppSpace.xs,
             vertical: AppSpace.xxs,
           ),
-          emphasized: selected,
+          color: selected ? colors.sky : colors.surface,
+          emphasized: false,
           onTap: () =>
               controller.select(OrgSelection.department(department.id)),
           child: Row(
@@ -333,7 +335,8 @@ class _TeamTreeTile extends StatelessWidget {
             horizontal: AppSpace.xs,
             vertical: AppSpace.xxs,
           ),
-          emphasized: selected,
+          color: selected ? colors.sky : colors.surface,
+          emphasized: false,
           onTap: () => controller.select(OrgSelection.team(team.id)),
           child: Row(
             children: [

@@ -54,7 +54,7 @@ void main() {
   ) async {
     await pumpAuditPage(
       tester,
-      viewport: const Size(1366, 768),
+      viewport: const Size(1600, 900),
       location: location,
       page: page,
     );
@@ -145,7 +145,7 @@ void main() {
     );
     await pumpAuditPage(
       tester,
-      viewport: const Size(1366, 768),
+      viewport: const Size(1600, 900),
       location: AdminRoutes.audit,
       page: AdminAuditPage(
         repository: repository,
@@ -154,6 +154,11 @@ void main() {
       ),
     );
     expect(drainLayoutExceptions(tester), isEmpty, reason: '系统日志页不应有布局异常');
+    await captureAuditPng(
+      tester,
+      'admin-audit-list-1600x900-light',
+      directory: output,
+    );
     await tester.tap(
       find.byKey(const ValueKey<String>('audit-detail-toggle-6')),
     );
@@ -161,7 +166,7 @@ void main() {
     // 滚动列表，让 before_json / after_json 的 JSON 树进入截图。
     await tester.drag(
       find.byKey(AdminAuditPage.listKey),
-      const Offset(0, -520),
+      const Offset(0, -180),
     );
     await tester.pumpAndSettle();
     expect(
@@ -190,7 +195,7 @@ void main() {
     );
     await pumpAuditPage(
       tester,
-      viewport: const Size(1366, 768),
+      viewport: const Size(1600, 900),
       location: AdminRoutes.audit,
       page: AdminAuditPage(
         repository: repository,
@@ -204,7 +209,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.drag(
       find.byKey(AdminAuditPage.listKey),
-      const Offset(0, -520),
+      const Offset(0, -180),
     );
     await tester.pumpAndSettle();
     expect(find.text('触发式操作'), findsWidgets);

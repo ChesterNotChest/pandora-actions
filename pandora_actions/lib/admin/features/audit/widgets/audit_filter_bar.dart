@@ -77,8 +77,6 @@ class _AuditFilterBarState extends State<AuditFilterBar> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: <Widget>[
-          PaperSectionTitle(AuditTexts.filterTitle),
-          const SizedBox(height: AppSpace.sm),
           LayoutBuilder(
             builder: (BuildContext context, BoxConstraints constraints) {
               const double gap = AppSpace.sm;

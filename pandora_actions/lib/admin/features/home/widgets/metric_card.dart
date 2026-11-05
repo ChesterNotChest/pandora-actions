@@ -29,14 +29,39 @@ class MetricCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final AppTextStyles text = AppTheme.text(context);
+    final colors = AppTheme.colors(context);
     final bool refreshing = isRefreshing && state.isReady;
 
     return PaperCard(
-      padding: const EdgeInsets.all(AppSpace.md),
+      color: <Color>[
+        AppTheme.colors(context).sky,
+        AppTheme.colors(context).butter,
+        AppTheme.colors(context).coral,
+        AppTheme.colors(context).mint,
+      ][HomeMetricId.countMetrics.indexOf(metric)],
+      padding: const EdgeInsets.all(24),
       semanticLabel: '${metric.label}指标卡',
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
+          Container(
+            width: 44,
+            height: 44,
+            decoration: BoxDecoration(
+              color: colors.surface,
+              borderRadius: BorderRadius.circular(22),
+            ),
+            child: Icon(
+              <IconData>[
+                Icons.people_outline,
+                Icons.account_tree_outlined,
+                Icons.groups_outlined,
+                Icons.track_changes,
+              ][HomeMetricId.countMetrics.indexOf(metric)],
+              size: 22,
+            ),
+          ),
+          const SizedBox(height: 18),
           Text(
             metric.label,
             style: text.nav,
@@ -89,7 +114,10 @@ class MetricCard extends StatelessWidget {
             isRefreshing: false,
             refreshSemanticsLabel: '重新读取',
             child: state.isReady
-                ? Text('${state.requireValue}', style: text.pageTitle)
+                ? Text(
+                    '${state.requireValue}',
+                    style: text.pageTitle.copyWith(fontSize: 56, height: 1.1),
+                  )
                 : null,
           ),
         ],

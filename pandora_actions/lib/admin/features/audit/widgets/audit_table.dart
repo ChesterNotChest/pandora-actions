@@ -66,7 +66,7 @@ class _AuditTableState extends State<AuditTable> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: <Widget>[
           Container(
-            color: colors.paper,
+            color: colors.surface,
             padding: const EdgeInsets.symmetric(
               horizontal: AppSpace.md,
               vertical: AppSpace.sm,
@@ -140,7 +140,7 @@ class _AuditTableState extends State<AuditTable> {
     );
   }
 
-  static const double _timeWidth = 140;
+  static const double _timeWidth = 180;
   static const double _actorWidth = 170;
   static const double _actionWidth = 150;
   static const double _resultWidth = 80;
@@ -183,10 +183,7 @@ class _WideAuditRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final AppTextStyles styles = AppTheme.text(context);
     return Padding(
-      padding: const EdgeInsets.symmetric(
-        horizontal: AppSpace.md,
-        vertical: AppSpace.sm,
-      ),
+      padding: const EdgeInsets.symmetric(horizontal: AppSpace.md, vertical: 8),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
@@ -367,6 +364,15 @@ class _ActionTag extends StatelessWidget {
   Widget build(BuildContext context) {
     final AppTextStyles styles = AppTheme.text(context);
     final AppColors colors = AppTheme.colors(context);
+    if (colors.isAdminLight) {
+      return Padding(
+        padding: const EdgeInsets.symmetric(vertical: 6),
+        child: Text(
+          entry.actionLabel,
+          style: styles.dense.copyWith(color: colors.ink),
+        ),
+      );
+    }
     final Color tint = _actionTint(entry.actionCode, colors);
     return Container(
       padding: const EdgeInsets.symmetric(

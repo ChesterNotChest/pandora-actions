@@ -27,17 +27,28 @@ class AdminHomeView extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
-        Align(
-          alignment: Alignment.centerRight,
-          child: PaperButton(
-            label: '重新读取指标',
-            variant: PaperButtonVariant.secondary,
-            icon: PaperGlyph.refreshHint,
-            semanticHint: '重新读取五项指标',
-            onPressed: () => controller.refresh(),
-          ),
+        Row(
+          children: <Widget>[
+            const Expanded(
+              child: Text(
+                '首页',
+                style: TextStyle(
+                  fontSize: 44,
+                  fontWeight: FontWeight.w800,
+                  height: 1.2,
+                ),
+              ),
+            ),
+            PaperButton(
+              label: '重新读取指标',
+              variant: PaperButtonVariant.secondary,
+              icon: PaperGlyph.refreshHint,
+              semanticHint: '重新读取五项指标',
+              onPressed: () => controller.refresh(),
+            ),
+          ],
         ),
-        const SizedBox(height: AppSpace.md),
+        const SizedBox(height: 32),
         LayoutBuilder(
           builder: (BuildContext context, BoxConstraints constraints) {
             final int columns = constraints.maxWidth >= fourColumnBreakpoint
