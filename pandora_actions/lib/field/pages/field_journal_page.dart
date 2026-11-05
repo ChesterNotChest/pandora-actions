@@ -263,7 +263,7 @@ class _JournalEditorPageState extends State<JournalEditorPage> {
                 type: AnnotationTarget.journal,
                 targetId: id,
                 repository: _annotationRepository(context),
-                allowEditing: !editor.isReadOnly && editor.openedAsToday,
+                allowEditing: !editor.isReadOnly,
               ),
               const SizedBox(height: AppSpace.md),
               CommentSection(

@@ -96,7 +96,7 @@ class JournalRecentEditTest {
         when(journals.lockDaily(1, yesterday)).thenReturn(Optional.of(existing));
         when(journals.find(88L)).thenReturn(Optional.of(existing));
 
-        assertEquals("补写后仍可改", writer.save(owner, 1, yesterday, "补写后仍可改").content());
+        assertEquals("补写后仍可改", writer.rewrite(owner, 88L, "补写后仍可改").content());
         assertEquals("按 id 重写也允许", writer.rewrite(owner, 88L, "按 id 重写也允许").content());
     }
 
@@ -134,11 +134,12 @@ class JournalRecentEditTest {
         Journal existing = new Journal("原文", 1, today, now.minus(Duration.ofHours(3)));
         ReflectionTestUtils.setField(existing, "id", 99L);
         when(journals.lockDaily(1, today)).thenReturn(Optional.of(existing));
+        when(journals.find(99L)).thenReturn(Optional.of(existing));
         // 业务日跨到次日，但距创建只有 3 小时，编辑窗口仍然有效。
         when(dates.today()).thenReturn(today, today.plusDays(1));
 
         assertEquals("跨日后仍在窗口内",
-                writer.save(owner, 1, today, "跨日后仍在窗口内").content());
+                writer.rewrite(owner, 99L, "跨日后仍在窗口内").content());
         assertEquals(today, existing.getDate());
         verify(journals, never()).save(any(Journal.class));
     }

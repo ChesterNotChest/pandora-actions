@@ -122,10 +122,23 @@ class JournalCrossDayPolicyTest {
         var owner = user();
         LocalDate today = dates.today();
         long id = productionWriter.save(owner, owner.id(), today, "跨日前原文").id();
-        JournalWriter writer = crossing(today, today.plusDays(1), 3);
+        Instant created = today.atTime(23, 0).atZone(ZONE).toInstant();
+        jdbc.update("update journal set created_at=? where id=?", java.sql.Timestamp.from(created), id);
+        AtomicInteger calls = new AtomicInteger();
+        Clock midnight = new Clock() {
+            @Override public ZoneId getZone() { return ZONE; }
+            @Override public Clock withZone(ZoneId zone) { return this; }
+            @Override public Instant instant() {
+                return calls.incrementAndGet() < 2
+                        ? today.atTime(23, 59).atZone(ZONE).toInstant()
+                        : today.plusDays(1).atTime(0, 1).atZone(ZONE).toInstant();
+            }
+        };
+        JournalWriter writer = new JournalWriter(journals, usersFacts, access,
+                new BusinessDate(midnight, "+08:00"), lifecycleLock, tags, audit);
 
         assertDoesNotThrow(() -> run(writer,
-                () -> writer.save(owner, owner.id(), today, "跨日修改")));
+                () -> writer.rewrite(owner, id, "跨日修改")));
         assertEquals("跨日修改",
                 jdbc.queryForObject("select content from journal where id=?", String.class, id));
         assertEquals(today, jdbc.queryForObject("select business_date from journal where id=?",
@@ -146,7 +159,7 @@ class JournalCrossDayPolicyTest {
                         created.createdAt()).toSeconds()) > 3600,
                 "创建时刻不应被回填为业务日零点");
 
-        var updated = productionWriter.save(owner, owner.id(), target, "窗口内再改一次");
+        var updated = productionWriter.rewrite(owner, created.id(), "窗口内再改一次");
         assertEquals(created.id(), updated.id(), "窗口内改写是更新同一条");
         assertNotNull(updated.createdAt());
         assertTrue(Math.abs(Duration.between(created.createdAt(), updated.createdAt()).toMillis()) < 2,

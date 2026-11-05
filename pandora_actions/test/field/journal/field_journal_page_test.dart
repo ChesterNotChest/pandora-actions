@@ -3,6 +3,7 @@ import 'dart:ui' show SemanticsAction, Tristate;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:pandora_actions/field/features/annotations/annotation_repository.dart';
 
 import 'package:pandora_actions/core/theme/app_theme.dart';
 import 'package:pandora_actions/core/ui/paper_ui.dart';
@@ -996,6 +997,59 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
+    testWidgets('编辑器内切到昨天已有日志时载入对应正文', (tester) async {
+      final repository = FakeJournalRepository(
+        entries: [
+          JournalEntry(
+            id: '101',
+            businessDate: journalTestBusinessDate.subtract(
+              const Duration(days: 1),
+            ),
+            createdAt: journalTestInstant.subtract(const Duration(hours: 2)),
+            body: '窗口内已有正文',
+            isOwn: true,
+          ),
+          JournalEntry(
+            id: '102',
+            businessDate: journalTestBusinessDate.subtract(
+              const Duration(days: 2),
+            ),
+            createdAt: journalTestInstant.subtract(const Duration(hours: 25)),
+            body: '超窗已有正文',
+            isOwn: true,
+          ),
+        ],
+      );
+      await tester.pumpWidget(
+        journalTestHost(
+          JournalEditorPage(
+            repository: repository,
+            clock: TestJournalClock(journalTestInstant),
+            businessDate: journalTestBusinessDate,
+            annotationRepository: FakeAnnotationRepository(
+              selected: const [TagLabel(1, '研发', '#AABBCC')],
+              editable: true,
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('journal-day-tab-yesterday')));
+      await tester.pumpAndSettle();
+      expect(tester.widget<TextField>(bodyField()).controller?.text, '窗口内已有正文');
+      expect(saveButton(), findsOneWidget);
+      expect(find.byTooltip('添加标签'), findsOneWidget);
+      await tester.tap(
+        find.byKey(const Key('journal-day-tab-before-yesterday')),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('超窗已有正文'), findsOneWidget);
+      expect(bodyField(), findsNothing);
+      expect(find.textContaining('研发'), findsOneWidget);
+      expect(find.byTooltip('添加标签'), findsNothing);
+      expect(repository.saveCount, 0);
+    });
+
     testWidgets('编辑器内三日切换只换目标日且保留今天草稿', (tester) async {
       tester.view.physicalSize = const Size(1200, 2700);
       tester.view.devicePixelRatio = 3.0;
@@ -1034,19 +1088,13 @@ void main() {
 
       expect(repository.saveCount, 0);
       expect(headerText(), isNot(todayHeader));
-      expect(
-        tester.widget<TextField>(bodyField()).controller?.text,
-        isEmpty,
-      );
+      expect(tester.widget<TextField>(bodyField()).controller?.text, isEmpty);
 
       await tester.tap(find.byKey(const Key('journal-day-tab-today')));
       await tester.pumpAndSettle();
 
       expect(headerText(), todayHeader);
-      expect(
-        tester.widget<TextField>(bodyField()).controller?.text,
-        '今天草稿',
-      );
+      expect(tester.widget<TextField>(bodyField()).controller?.text, '今天草稿');
       expect(repository.saveCount, 0);
     });
   });

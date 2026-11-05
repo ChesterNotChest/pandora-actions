@@ -31,7 +31,7 @@
   - [X] `pandora_server/src/com/pandora/server/tests/JournalRecentEditTest.java::backfilledJournalStaysEditableWithinWindow`
   - [X] `pandora_server/src/com/pandora/server/tests/JournalWritePolicyMysqlTest.java::backfillYesterdayAndDayBeforeCreatesOnceThenEditable`
   - [X] `pandora_server/src/com/pandora/server/tests/JournalCrossDayPolicyTest.java::backfillStampsServerInstantAndStaysEditableWithinWindow`
-- Assertion scope: 补写后可按日期再次改写、可按 id 改写，id 不变，标签资格为 true，标签关系保持；`backfillYesterdayAndDayBeforeCreatesOnceThenEditable` 额外断言业务日期等于目标日；`backfillStampsServerInstantAndStaysEditableWithinWindow` 断言创建时刻是本次写入瞬时、改写后不变且正文更新。
+- Assertion scope: 补写后可按 id 改写，id 不变，标签资格为 true，标签关系保持；`backfillYesterdayAndDayBeforeCreatesOnceThenEditable` 额外断言业务日期等于目标日；`backfillStampsServerInstantAndStaysEditableWithinWindow` 断言创建时刻是本次写入瞬时、改写后不变且正文更新。
 
 #### Scenario: 超过建后 24 小时
 
@@ -129,6 +129,7 @@
 - Test/check:
   - [X] `pandora_server/src/com/pandora/server/tests/JournalWriteConcurrencyMysqlTest.java::concurrentMissingBackfillHasOneWinner`
   - [X] `pandora_server/src/com/pandora/server/tests/JournalWriteConcurrencyMysqlTest.java::concurrentBackfillDoesNotOverwriteTags`
+  - [X] `pandora_server/src/com/pandora/server/tests/JournalWriteConcurrencyMysqlTest.java::concurrentBackfillWithoutTagsPreservesWinningContent`
 - Assertion scope: 并发补写只产生一条记录，一方 409，先成功写入的正文与标签不被覆盖。
 
 #### Scenario: 新建期间跨日但仍在补写窗口
@@ -237,8 +238,10 @@
 
 - Test/check:
   - [X] `pandora_actions/test/field/journal/journal_backfill_policy_test.dart::backfilledEntryStaysEditableWithinWindow`
-- Assertion scope: 替身回传创建时刻且未满 24 小时时，补写成功后页面保留正文输入与保存勾（不出现只读全文）；修改后再保存使 `saveCount` 由 1 增至 2，记录数仍为 1 且正文更新。
-- Coverage note: 该用例覆盖创建时刻回传后的窗口内正文与保存勾；用例虽挂了可编辑的标签目录，但未断言「添加标签」入口与标签增删结果。替身默认不回传创建时刻，`confirmBackfillSubmitsOnceWithTagsAndBecomesReadOnly` 仍覆盖旧接口的只读兜底。
+  - [X] `pandora_actions/test/field/journal/journal_backfill_policy_test.dart::补写日期跨到三天前仍可按创建时刻在窗口内保存`
+  - [X] `pandora_actions/test/field/journal/journal_read_policy_test.dart::补写的本人日志在创建后24小时内可从全文编辑`
+- Assertion scope: 替身回传创建时刻且未满 24 小时时，补写成功后页面保留正文输入与保存勾；修改后再保存记录数仍为 1 且正文更新；业务日期跨到 D-3 后仍可保存；全文页显示修改和标签入口。
+- Coverage note: 全文页用例断言标签入口，未断言标签增删结果。替身默认不回传创建时刻，`confirmBackfillSubmitsOnceWithTagsAndBecomesReadOnly` 仍覆盖旧接口的只读兜底。
 
 #### Scenario: 创建时刻缺失时按今天兜底
 
@@ -275,9 +278,9 @@
 #### Scenario: 切换到已有日志的日期
 
 - Test/check:
-  - [ ] `pandora_actions/test/field/journal/field_journal_page_test.dart::编辑器内切到昨天已有日志时载入对应正文`
+  - [X] `pandora_actions/test/field/journal/field_journal_page_test.dart::编辑器内切到昨天已有日志时载入对应正文`
 - Assertion scope: 编辑器内切到已有日志的日期且窗口内时载入可编辑正文，超窗时载入只读正文与标签。
-- Coverage note: 该用例待新增（当前不存在）；编辑器内切到已有日志的分支没有自动化覆盖，首页摘要只会调用只读全文路由（`openJournalRead`），也不渲染全文。
+- Coverage note: 首页摘要的只读全文路由由单独用例覆盖。
 
 ### Requirement: 已保存日志提供独立评论区
 

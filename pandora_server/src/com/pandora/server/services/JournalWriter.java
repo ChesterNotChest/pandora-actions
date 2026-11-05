@@ -140,7 +140,17 @@ public class JournalWriter {
             if (existing != null) {
                 existingFlag[0] = true;
                 targetId[0] = existing.getId();
+                if (knownExistingId != null && !knownExistingId.equals(existing.getId())) {
+                    throw BusinessException.conflict();
+                }
+                // 历史日期的 daily 请求代表首次补写；更新必须携带已知日志 id。
+                if (knownExistingId == null && !date.equals(dates.today())) {
+                    throw BusinessException.conflict();
+                }
                 return update(actor, existing, date, content, initialTagIds);
+            }
+            if (knownExistingId != null) {
+                throw BusinessException.conflict();
             }
             return create(actor, creatorId, date, content, initialTagIds);
         } catch (RuntimeException ex) {

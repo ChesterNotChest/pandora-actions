@@ -87,7 +87,7 @@ class JournalWritePolicyMysqlTest {
             LocalDate target = dates.today().minusDays(age);
             var saved = writer.save(owner, owner.id(), target, "补写" + age);
             assertEquals(target, saved.date());
-            var updated = writer.save(owner, owner.id(), target, "补写后再改" + age);
+            var updated = writer.rewrite(owner, saved.id(), "补写后再改" + age);
             assertEquals(saved.id(), updated.id());
             assertEquals(target, updated.date());
             assertEquals("补写后再改" + age, reader.get(owner, saved.id()).content());
@@ -102,7 +102,7 @@ class JournalWritePolicyMysqlTest {
         LocalDate target = dates.today().minusDays(1);
         var saved = writer.save(owner, owner.id(), target, "补写原文", java.util.List.of(tag.tagId()));
         assertTrue(tags.editable(owner, TargetType.JOURNAL, saved.id()));
-        var updated = writer.save(admin, owner.id(), target, "管理员改写");
+        var updated = writer.rewrite(admin, saved.id(), "管理员改写");
         assertEquals(saved.id(), updated.id());
         assertEquals("管理员改写", updated.content());
         var rewritten = writer.rewrite(admin, saved.id(), "按 id 改写");

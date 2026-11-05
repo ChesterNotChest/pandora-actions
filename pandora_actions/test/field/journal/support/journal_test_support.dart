@@ -145,7 +145,8 @@ class FakeJournalRepository
     implements
         JournalRepository,
         JournalMonthRepository,
-        JournalDateRepository {
+        JournalDateRepository,
+        JournalRewriteRepository {
   FakeJournalRepository({
     JournalEntry? todayEntry,
     List<JournalEntry>? entries,
@@ -299,6 +300,16 @@ class FakeJournalRepository
   }) {
     businessDate = date;
     return saveTodayJournal(draft, initialTagIds: initialTagIds);
+  }
+
+  @override
+  Future<JournalSaveResult> rewriteJournal(String id, JournalDraft draft) {
+    final entry = _byId[id];
+    if (entry == null) {
+      throw const JournalFailure(JournalFailureKind.notFound, '日志不存在');
+    }
+    _today = entry;
+    return saveJournalForDate(entry.businessDate, draft);
   }
 
   @override

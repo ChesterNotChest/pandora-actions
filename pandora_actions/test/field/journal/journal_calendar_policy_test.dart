@@ -405,7 +405,9 @@ void main() {
     expect(find.byType(JournalEditorPage), findsOneWidget);
   });
 
-  testWidgets('tappingYesterdayWithoutJournalOpensBackfillForm', (tester) async {
+  testWidgets('tappingYesterdayWithoutJournalOpensBackfillForm', (
+    tester,
+  ) async {
     await pumpPolicy(tester, FakeJournalRepository());
     await tester.tap(find.byKey(const ValueKey('journal-recent-day-1')));
     await tester.pumpAndSettle();

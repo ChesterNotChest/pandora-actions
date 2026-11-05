@@ -137,7 +137,10 @@ void main() {
         createdAt: now.subtract(const Duration(hours: 24)),
       );
       expect(entry.editableAt(now), isFalse);
-      expect(entry.editableAt(now.subtract(const Duration(seconds: 1))), isTrue);
+      expect(
+        entry.editableAt(now.subtract(const Duration(seconds: 1))),
+        isTrue,
+      );
     });
 
     test('缺少创建时刻或创建时刻晚于当前瞬时都不可编辑', () {

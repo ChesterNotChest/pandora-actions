@@ -100,9 +100,12 @@ class JournalMysqlTest {
         code(409,()->writer.rewrite(admin,historical,"历史补写成功后不可再改"));
         code(403,()->writer.rewrite(peer,historical,"无权"));
         seed(owner,today.minusDays(3),"窗口外",false);
-        code(409,()->writer.save(owner,owner.id(),today.minusDays(3),"不得修改"));
-        assertEquals(today.minusDays(2),writer.save(admin,owner.id(),today.minusDays(2),"允许补写前天").date());
-        assertEquals("补写后仍可改",writer.save(admin,owner.id(),today.minusDays(2),"补写后仍可改").content());
+        jdbc.update("update journal set created_at=utc_timestamp(3)-interval 3 day where creator_id=? and business_date=?",owner.id(),today.minusDays(3));
+        long oldId=jdbc.queryForObject("select id from journal where creator_id=? and business_date=?",Long.class,owner.id(),today.minusDays(3));
+        code(409,()->writer.rewrite(owner,oldId,"不得修改"));
+        JournalView backfilled=writer.save(admin,owner.id(),today.minusDays(2),"允许补写前天");
+        assertEquals(today.minusDays(2),backfilled.date());
+        assertEquals("补写后仍可改",writer.rewrite(admin,backfilled.id(),"补写后仍可改").content());
         code(409,()->writer.save(owner,owner.id(),today.plusDays(1),"不允许未来"));
         code(404,()->writer.rewrite(owner,Long.MAX_VALUE,"不存在"));
         code(404,()->writer.save(admin,Long.MAX_VALUE,today,"用户不存在"));
@@ -258,15 +261,16 @@ class JournalMysqlTest {
         seed(owner,LocalDate.of(2026,10,14),"窗口边界原文",false);
         // 创建时刻恰好让这次写入在事务中途满 24 小时。
         jdbc.update("update journal set created_at=? where creator_id=?",
-                LocalDateTime.of(2026,10,15,16,0,1),owner.id());
-        code(409,()->new TransactionTemplate(manager).execute(status -> crossingWriter.save(owner,owner.id(),
-                LocalDate.of(2026,10,14),"超过窗口不能保存")));
+                LocalDateTime.of(2026,10,15,16,0,0),owner.id());
+        long firstId=jdbc.queryForObject("select id from journal where creator_id=?",Long.class,owner.id());
+        code(409,()->new TransactionTemplate(manager).execute(status -> crossingWriter.rewrite(owner,firstId,
+                "超过窗口不能保存")));
         assertEquals("窗口边界原文",jdbc.queryForObject("select content from journal where creator_id=?",String.class,owner.id()));
         PermissionEvaluator.UserFact boundaryOwner=user(Role.EMPLOYEE);
         LocalDate beforeMidnight=LocalDate.of(2026,10,14);
         seed(boundaryOwner,beforeMidnight,"越界前原文",false);
         jdbc.update("update journal set created_at=? where creator_id=?",
-                LocalDateTime.of(2026,10,15,16,0,1),boundaryOwner.id());
+                LocalDateTime.of(2026,10,15,16,0,0),boundaryOwner.id());
         calls.set(0);
         Clock crossingAfterRewrite=new Clock() {
             public ZoneId getZone() { return ZoneOffset.ofHours(8); }
@@ -275,8 +279,9 @@ class JournalMysqlTest {
                     ? "2026-10-16T15:59:59Z" : "2026-10-16T16:00:00Z"); }
         };
         JournalWriter rewritingWriter=new JournalWriter(journals,users,access,new BusinessDate(crossingAfterRewrite,"+08:00"));
+        long boundaryId=jdbc.queryForObject("select id from journal where creator_id=?",Long.class,boundaryOwner.id());
         code(409,()->new TransactionTemplate(manager).execute(status ->
-                rewritingWriter.save(boundaryOwner,boundaryOwner.id(),beforeMidnight,"不得越界修改")));
+                rewritingWriter.rewrite(boundaryOwner,boundaryId,"不得越界修改")));
         assertEquals(false,jdbc.queryForObject("select disabled from journal where creator_id=?",Boolean.class,boundaryOwner.id()));
         assertEquals("越界前原文",jdbc.queryForObject("select content from journal where creator_id=?",String.class,boundaryOwner.id()));
     }

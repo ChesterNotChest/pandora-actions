@@ -120,10 +120,25 @@ class JournalWriteConcurrencyMysqlTest {
         assertEquals(1, jdbc.queryForObject("select count(*) from journal where creator_id=? and business_date=?",
                 Long.class, owner.id(), target));
         String content = jdbc.queryForObject("select content from journal where id=?", String.class, id);
-        assertTrue(content.equals("甲正文") || content.equals("乙正文"));
+        assertEquals(results.get(0).conflict() ? "乙正文" : "甲正文", content,
+                "后到的失败请求不得覆盖成功请求的正文");
         List<TagView> selected = tags.selected(owner, TargetType.JOURNAL, id);
         assertEquals(1, selected.size(), "只写入胜者的一个标签");
         assertEquals(content.equals("甲正文") ? first.tagId() : second.tagId(), selected.get(0).tagId());
+    }
+
+    @Test void concurrentBackfillWithoutTagsPreservesWinningContent() throws Exception {
+        var owner = user(Role.EMPLOYEE);
+        persistUser(owner.id());
+        LocalDate target = dates.today().minusDays(1);
+        List<Attempt> results = race(owner, target, "甲正文", null, "乙正文", null);
+        assertEquals(1, results.stream().filter(Attempt::conflict).count());
+        long winner = results.stream().filter(result -> !result.conflict()).findFirst().orElseThrow().id();
+        String content = jdbc.queryForObject("select content from journal where id=?", String.class, winner);
+        assertEquals(results.get(0).conflict() ? "乙正文" : "甲正文", content,
+                "后到的失败请求不得覆盖成功请求的正文");
+        assertEquals(1, jdbc.queryForObject("select count(*) from journal where creator_id=? and business_date=?",
+                Long.class, owner.id(), target));
     }
 
     @Test void concurrentBackfillDoesNotOverwriteTags() throws Exception {

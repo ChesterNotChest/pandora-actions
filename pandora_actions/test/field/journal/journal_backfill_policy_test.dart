@@ -52,6 +52,35 @@ Future<void> tapSave(WidgetTester tester) async {
 }
 
 void main() {
+  test('补写日期跨到三天前仍可按创建时刻在窗口内保存', () async {
+    final initial = DateTime.utc(2026, 11, 4, 15, 30);
+    final clock = TestJournalClock(initial);
+    final target = DateTime(2026, 11, 2);
+    final repository = FakeJournalRepository(
+      entries: [
+        JournalEntry(
+          id: 'recent',
+          businessDate: target,
+          body: '原文',
+          createdAt: initial,
+          isOwn: true,
+        ),
+      ],
+    );
+    final controller = JournalEditorController(
+      repository: repository,
+      clock: clock,
+      targetDate: target,
+    );
+    addTearDown(controller.dispose);
+    await controller.load();
+    clock.instant = initial.add(const Duration(hours: 1));
+    controller.updateBody('跨日后修改');
+    final outcome = await controller.submit();
+    expect(outcome.status, JournalSubmitStatus.saved);
+    expect(repository.storedEntries.single.body, '跨日后修改');
+  });
+
   testWidgets('confirmBackfillSubmitsOnceWithTagsAndBecomesReadOnly', (
     tester,
   ) async {
@@ -69,10 +98,7 @@ void main() {
 
     await tapSave(tester);
     expect(find.text('确认补写历史日志？'), findsOneWidget);
-    expect(
-      find.text('将为该日期新建一条日志，保存后 24 小时内仍可编辑。'),
-      findsOneWidget,
-    );
+    expect(find.text('将为该日期新建一条日志，保存后 24 小时内仍可编辑。'), findsOneWidget);
     expect(repository.saveCount, 0);
     await tester.tap(find.text('确认补写'));
     await tester.pumpAndSettle();

@@ -548,7 +548,8 @@ class JournalEditorController extends ChangeNotifier {
         );
       }
     } else {
-      if (!JournalBusinessDay.canBackfill(openBusinessDate, today)) {
+      if (!hasExistingEntry &&
+          !JournalBusinessDay.canBackfill(openBusinessDate, today)) {
         _phase = JournalEditorPhase.dayRolledOver;
         _statusMessage = '该日期已超出补写范围（仅限昨天、前天），输入内容已保留。';
         _lastSubmitStatus = JournalSubmitStatus.dayRolledOver;
@@ -590,7 +591,17 @@ class JournalEditorController extends ChangeNotifier {
     _safeNotify();
 
     try {
-      final JournalSaveResult result = _activeTargetDate == null
+      if (!_openedAsToday &&
+          _existingEntry != null &&
+          repository is! JournalRewriteRepository) {
+        throw journalBackendUnavailable;
+      }
+      final JournalSaveResult result = !_openedAsToday && _existingEntry != null
+          ? await (repository as JournalRewriteRepository).rewriteJournal(
+              _existingEntry!.id,
+              submittedDraft,
+            )
+          : _activeTargetDate == null
           ? await repository.saveTodayJournal(
               submittedDraft,
               initialTagIds: submittedInitialTagIds,
