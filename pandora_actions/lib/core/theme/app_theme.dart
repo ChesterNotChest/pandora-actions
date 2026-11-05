@@ -2,9 +2,11 @@ import 'package:flutter/material.dart';
 
 import 'app_colors.dart';
 import 'app_tokens.dart';
+import 'home_palette.dart';
 
 export 'app_colors.dart';
 export 'app_tokens.dart';
+export 'home_palette.dart';
 
 /// 员工端与管理端共用的主题 —— `standard--frontend-visual-style` 的实现入口。
 ///
@@ -55,7 +57,10 @@ class AppTheme {
       canvasColor: colors.paper,
       dividerColor: colors.hairline,
       splashFactory: InkSparkle.splashFactory,
-      extensions: <ThemeExtension<dynamic>>[colors],
+      extensions: <ThemeExtension<dynamic>>[
+        colors,
+        brightness == Brightness.dark ? HomePalette.dark : HomePalette.light,
+      ],
       textTheme: text.applyTo(
         (brightness == Brightness.dark ? ThemeData.dark() : ThemeData.light())
             .textTheme,

@@ -160,6 +160,26 @@ Map<String, dynamic> _$ApiResponseCountResultToJson(
   'success': instance.success,
 };
 
+ApiResponseDailyItemView _$ApiResponseDailyItemViewFromJson(
+  Map<String, dynamic> json,
+) => ApiResponseDailyItemView(
+  data: json['data'] == null
+      ? null
+      : DailyItemView.fromJson(json['data'] as Map<String, dynamic>),
+  error: json['error'] == null
+      ? null
+      : ApiError.fromJson(json['error'] as Map<String, dynamic>),
+  success: json['success'] as bool?,
+);
+
+Map<String, dynamic> _$ApiResponseDailyItemViewToJson(
+  ApiResponseDailyItemView instance,
+) => <String, dynamic>{
+  'data': instance.data?.toJson(),
+  'error': instance.error?.toJson(),
+  'success': instance.success,
+};
+
 ApiResponseDepartmentDetail _$ApiResponseDepartmentDetailFromJson(
   Map<String, dynamic> json,
 ) => ApiResponseDepartmentDetail(
@@ -295,6 +315,28 @@ Map<String, dynamic> _$ApiResponseJournalViewToJson(
   ApiResponseJournalView instance,
 ) => <String, dynamic>{
   'data': instance.data?.toJson(),
+  'error': instance.error?.toJson(),
+  'success': instance.success,
+};
+
+ApiResponseListDailyItemView _$ApiResponseListDailyItemViewFromJson(
+  Map<String, dynamic> json,
+) => ApiResponseListDailyItemView(
+  data:
+      (json['data'] as List<dynamic>?)
+          ?.map((e) => DailyItemView.fromJson(e as Map<String, dynamic>))
+          .toList() ??
+      [],
+  error: json['error'] == null
+      ? null
+      : ApiError.fromJson(json['error'] as Map<String, dynamic>),
+  success: json['success'] as bool?,
+);
+
+Map<String, dynamic> _$ApiResponseListDailyItemViewToJson(
+  ApiResponseListDailyItemView instance,
+) => <String, dynamic>{
+  'data': instance.data?.map((e) => e.toJson()).toList(),
   'error': instance.error?.toJson(),
   'success': instance.success,
 };
@@ -1225,6 +1267,52 @@ CreateUserDepartmentRequest _$CreateUserDepartmentRequestFromJson(
 Map<String, dynamic> _$CreateUserDepartmentRequestToJson(
   CreateUserDepartmentRequest instance,
 ) => <String, dynamic>{'deptId': instance.deptId, 'userId': instance.userId};
+
+DailyItemCreateRequest _$DailyItemCreateRequestFromJson(
+  Map<String, dynamic> json,
+) => DailyItemCreateRequest(
+  content: json['content'] as String,
+  startTime: DateTime.parse(json['start_time'] as String),
+);
+
+Map<String, dynamic> _$DailyItemCreateRequestToJson(
+  DailyItemCreateRequest instance,
+) => <String, dynamic>{
+  'content': instance.content,
+  'start_time': instance.startTime.toIso8601String(),
+};
+
+DailyItemEditRequest _$DailyItemEditRequestFromJson(
+  Map<String, dynamic> json,
+) => DailyItemEditRequest(
+  content: json['content'] as String?,
+  startTime: json['start_time'] == null
+      ? null
+      : DateTime.parse(json['start_time'] as String),
+);
+
+Map<String, dynamic> _$DailyItemEditRequestToJson(
+  DailyItemEditRequest instance,
+) => <String, dynamic>{
+  'content': instance.content,
+  'start_time': instance.startTime?.toIso8601String(),
+};
+
+DailyItemView _$DailyItemViewFromJson(Map<String, dynamic> json) =>
+    DailyItemView(
+      content: json['content'] as String?,
+      id: (json['id'] as num?)?.toInt(),
+      startTime: json['start_time'] == null
+          ? null
+          : DateTime.parse(json['start_time'] as String),
+    );
+
+Map<String, dynamic> _$DailyItemViewToJson(DailyItemView instance) =>
+    <String, dynamic>{
+      'content': instance.content,
+      'id': instance.id,
+      'start_time': instance.startTime?.toIso8601String(),
+    };
 
 DepartmentDetail _$DepartmentDetailFromJson(Map<String, dynamic> json) =>
     DepartmentDetail(

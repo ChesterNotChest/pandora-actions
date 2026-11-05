@@ -1,7 +1,7 @@
 # frontend--admin-reference-appearance Specification
 
 ## Purpose
-TBD - created by archiving change restyle-admin-reference-previews. Update Purpose after archive.
+统一管理端各页面的视觉层级、导航、布局和响应式行为，使其符合已审核的效果图，并保留真实数据、权限和业务交互。
 
 ## Requirements
 

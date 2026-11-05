@@ -14,6 +14,14 @@ import 'calendar_period_transition.dart';
 import 'calendar_repository.dart';
 import 'calendar_status_strip.dart';
 
+/// 替换共享视图状态浮层的可选构建器。
+typedef CalendarStatusOverlayBuilder = Widget Function(
+  BuildContext context,
+  CalendarPagePhase phase,
+  CalendarFailure? failure,
+  bool truncated,
+);
+
 /// 本人主月视图 —— **按真实周序列连续纵向滚动**的月历。
 ///
 /// 结构：
@@ -47,6 +55,13 @@ class CalendarContinuousMonthView extends StatefulWidget {
     this.dayDecorator,
     this.hasJournalDay,
     this.onOpenJournalDay,
+    this.laneCount = MonthCellSummary.maxRows,
+    this.weekGeometry,
+    this.weekdayHeader,
+    this.weekOverlayBuilder,
+    this.statusOverlayBuilder,
+    this.suspendUserScroll = false,
+    this.keepAliveWeekStart,
   });
 
   /// 首次挂载时作为零滚动位置的月份；后续页眉月份变化不改变滚动原点。
@@ -79,6 +94,28 @@ class CalendarContinuousMonthView extends StatefulWidget {
   final bool Function(DateTime day)? hasJournalDay;
   final ValueChanged<DateTime>? onOpenJournalDay;
 
+  /// 任务月历默认 3；每日事项传 2，周行只预留两条可见 lane。
+  final int laneCount;
+
+  /// 可选几何/样式覆盖；null 时保持共享日历默认周高与日期圆。
+  final CalendarWeekGeometry? weekGeometry;
+
+  /// 可选星期表头；null 时保持共享 [CalendarWeekdayHeader]。
+  final Widget? weekdayHeader;
+
+  /// 可选周覆盖层：每日事项绘制两条与 `+n`；任务/人员月历为 null。
+  final CalendarWeekOverlayBuilder? weekOverlayBuilder;
+
+  /// 可选状态浮层：每日事项可替换任务状态文案；null 保持原状态条。
+  final CalendarStatusOverlayBuilder? statusOverlayBuilder;
+
+  /// 拖动进行中暂停用户手势滚动，程序化 [scrollBy] 仍可用。
+  final bool suspendUserScroll;
+
+  /// 拖动源所在周；提供时让该周在拖动期间保持挂载，避免源 Draggable 因
+  /// 自动滚动离开缓存被卸载而丢失后续 update/end 回调。
+  final DateTime? keepAliveWeekStart;
+
   @override
   State<CalendarContinuousMonthView> createState() =>
       CalendarContinuousMonthViewState();
@@ -95,6 +132,7 @@ class CalendarContinuousMonthViewState
   static const int _weekGrowthMargin = 8;
 
   final GlobalKey _centerKey = GlobalKey();
+  final GlobalKey _scrollViewportKey = GlobalKey();
   final ScrollController _scrollController = ScrollController();
 
   late final int _centerWeekIndex;
@@ -201,6 +239,55 @@ class CalendarContinuousMonthViewState
       duration: CalendarPeriodMotion.duration,
       curve: CalendarPeriodMotion.curve,
     );
+  }
+
+  /// 拖动边缘自动滚动使用；仍触发原有可见范围回调与跨月加载。
+  void scrollBy(double delta) {
+    if (!mounted || !_scrollController.hasClients || delta == 0) return;
+    final ScrollPosition position = _scrollController.position;
+    if (!position.hasContentDimensions) return;
+    final double target = (position.pixels + delta).clamp(
+      position.minScrollExtent,
+      position.maxScrollExtent,
+    );
+    if ((target - position.pixels).abs() < 0.5) return;
+    _scrollController.jumpTo(target);
+  }
+
+  /// 把真实全局指尖映射到当前布局下的业务日期。
+  ///
+  /// 自动滚动后手指可能保持静止，Flutter 不会重新命中 DragTarget；拖放层
+  /// 每帧调用本方法，使用最新滚动 offset 与实际列宽重新计算落点，释放时就能
+  /// 提交正确日期。返回 null 表示指尖不在月历滚动视口内。
+  DateTime? dayAtGlobalOffset(Offset globalOffset) {
+    if (!mounted || _weekHeight <= 0 || !_scrollController.hasClients) {
+      return null;
+    }
+    final RenderBox? box =
+        _scrollViewportKey.currentContext?.findRenderObject() as RenderBox?;
+    if (box == null || !box.hasSize) return null;
+    final Offset local = box.globalToLocal(globalOffset);
+    if (local.dx < 0 ||
+        local.dx > box.size.width ||
+        local.dy < 0 ||
+        local.dy > box.size.height) {
+      return null;
+    }
+    final ScrollPosition position = _scrollController.position;
+    if (!position.hasContentDimensions) return null;
+    final int weekIndex =
+        _centerWeekIndex + ((position.pixels + local.dy) / _weekHeight).floor();
+    final double horizontalPadding = widget.compact
+        ? CalendarMetrics.compactMonthPagePadding
+        : CalendarMetrics.monthPagePadding;
+    final double gridWidth = box.size.width - horizontalPadding * 2;
+    if (gridWidth <= 0) return null;
+    final double x = local.dx - horizontalPadding;
+    if (x < 0 || x >= gridWidth) return null;
+    final int column = (x / (gridWidth / CalendarDateMath.daysPerWeek))
+        .floor()
+        .clamp(0, CalendarDateMath.daysPerWeek - 1);
+    return CalendarDateMath.addDays(_weekStartForIndex(weekIndex), column);
   }
 
   void _scheduleInitialSync() {
@@ -379,7 +466,7 @@ class CalendarContinuousMonthViewState
   Widget _buildWeek(int weekIndex) {
     final DateTime weekStart = _weekStartForIndex(weekIndex);
     final MonthWeekBands bands = widget.weekBands(weekStart);
-    return Padding(
+    final Widget row = Padding(
       padding: EdgeInsets.symmetric(
         horizontal: widget.compact
             ? CalendarMetrics.compactMonthPagePadding
@@ -402,7 +489,19 @@ class CalendarContinuousMonthViewState
         dayDecorator: widget.dayDecorator,
         hasJournalDay: widget.hasJournalDay,
         onOpenJournalDay: widget.onOpenJournalDay,
+        laneCount: widget.laneCount,
+        weekGeometry: widget.weekGeometry,
+        overlayBuilder: widget.weekOverlayBuilder,
       ),
+    );
+    final DateTime? keepAliveWeek = widget.keepAliveWeekStart;
+    // 始终保持同一种子树形态：拖动开始时只切换 wantKeepAlive，不能把
+    // Padding 换成另一种父组件，否则源 Draggable 会被重建并丢失后续回调。
+    return _KeepAliveWeek(
+      keepAlive:
+          keepAliveWeek != null &&
+          CalendarDateMath.isSameDay(weekStart, keepAliveWeek),
+      child: row,
     );
   }
 
@@ -411,18 +510,26 @@ class CalendarContinuousMonthViewState
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
-        CalendarWeekdayHeader(compact: widget.compact),
+        widget.weekdayHeader ?? CalendarWeekdayHeader(compact: widget.compact),
         Expanded(
           child: LayoutBuilder(
             builder: (BuildContext context, BoxConstraints constraints) {
               final double minWeekHeight = widget.compact
-                  ? CalendarMetrics.compactMonthWeekHeight(context)
-                  : CalendarMetrics.monthWeekHeight(context);
+                  ? CalendarMetrics.compactMonthWeekHeight(
+                      context,
+                      laneCount: widget.laneCount,
+                    )
+                  : CalendarMetrics.monthWeekHeight(
+                      context,
+                      laneCount: widget.laneCount,
+                    );
               // 五周月优先铺满正文高度（与原整月视图一致）；不足最小可读高度
               // 时保持最小周高并连续滚动，六周月与放大字号不会把任务行压扁。
-              final double nextWeekHeight = widget.compact
-                  ? minWeekHeight
-                  : math.max(minWeekHeight, constraints.maxHeight / 5);
+              final double nextWeekHeight =
+                  widget.weekGeometry?.weekHeight ??
+                  (widget.compact
+                      ? minWeekHeight
+                      : math.max(minWeekHeight, constraints.maxHeight / 5));
               if ((_weekHeight - nextWeekHeight).abs() > 0.5) {
                 _weekHeight = nextWeekHeight;
                 _scheduleInitialSync();
@@ -443,42 +550,47 @@ class CalendarContinuousMonthViewState
                           }
                           return false;
                         },
-                        child: CustomScrollView(
-                          key: CalendarKeys.monthGrid,
-                          controller: _scrollController,
-                          center: _centerKey,
-                          anchor: 0,
-                          // 手势被识别后立即把已移动距离计入滚动，和手指保持同一
-                          // 位置；短位移拖动也能留下真实落点，不按月/按周吸附。
-                          dragStartBehavior: DragStartBehavior.down,
-                          scrollCacheExtent: ScrollCacheExtent.pixels(
-                            _weekHeight * 4,
-                          ),
-                          physics: const AlwaysScrollableScrollPhysics(
-                            parent: ClampingScrollPhysics(),
-                          ),
-                          slivers: <Widget>[
-                            // 零滚动位置之前：index 0 是紧邻当前月首周的上一周，
-                            // 越往后越早；到边缘前按 52 周继续扩展。
-                            SliverFixedExtentList(
-                              itemExtent: _weekHeight,
-                              delegate: SliverChildBuilderDelegate(
-                                (BuildContext context, int index) =>
-                                    _buildWeek(_centerWeekIndex - 1 - index),
-                                childCount: _backwardCount,
-                              ),
+                        child: SizedBox.expand(
+                          key: _scrollViewportKey,
+                          child: CustomScrollView(
+                            key: CalendarKeys.monthGrid,
+                            controller: _scrollController,
+                            center: _centerKey,
+                            anchor: 0,
+                            // 手势被识别后立即把已移动距离计入滚动，和手指保持同一
+                            // 位置；短位移拖动也能留下真实落点，不按月/按周吸附。
+                            dragStartBehavior: DragStartBehavior.down,
+                            scrollCacheExtent: ScrollCacheExtent.pixels(
+                              _weekHeight * 4,
                             ),
-                            // 零滚动位置：当前月首周，之后按自然周持续延伸。
-                            SliverFixedExtentList(
-                              key: _centerKey,
-                              itemExtent: _weekHeight,
-                              delegate: SliverChildBuilderDelegate(
-                                (BuildContext context, int index) =>
-                                    _buildWeek(_centerWeekIndex + index),
-                                childCount: _forwardCount,
+                            physics: widget.suspendUserScroll
+                                ? const NeverScrollableScrollPhysics()
+                                : const AlwaysScrollableScrollPhysics(
+                                    parent: ClampingScrollPhysics(),
+                                  ),
+                            slivers: <Widget>[
+                              // 零滚动位置之前：index 0 是紧邻当前月首周的上一周，
+                              // 越往后越早；到边缘前按 52 周继续扩展。
+                              SliverFixedExtentList(
+                                itemExtent: _weekHeight,
+                                delegate: SliverChildBuilderDelegate(
+                                  (BuildContext context, int index) =>
+                                      _buildWeek(_centerWeekIndex - 1 - index),
+                                  childCount: _backwardCount,
+                                ),
                               ),
-                            ),
-                          ],
+                              // 零滚动位置：当前月首周，之后按自然周持续延伸。
+                              SliverFixedExtentList(
+                                key: _centerKey,
+                                itemExtent: _weekHeight,
+                                delegate: SliverChildBuilderDelegate(
+                                  (BuildContext context, int index) =>
+                                      _buildWeek(_centerWeekIndex + index),
+                                  childCount: _forwardCount,
+                                ),
+                              ),
+                            ],
+                          ),
                         ),
                       ),
                     ),
@@ -487,14 +599,21 @@ class CalendarContinuousMonthViewState
                     top: AppSpace.xxs,
                     left: CalendarMetrics.monthPagePadding,
                     right: CalendarMetrics.monthPagePadding,
-                    child: CalendarStatusStrip(
-                      phase: widget.phase,
-                      failure: widget.failure,
-                      truncated: widget.truncated,
-                      loadingLabel: '正在读取本月任务…',
-                      refreshingLabel: '正在刷新本月任务…',
-                      onRetry: widget.onRetry,
-                    ),
+                    child:
+                        widget.statusOverlayBuilder?.call(
+                          context,
+                          widget.phase,
+                          widget.failure,
+                          widget.truncated,
+                        ) ??
+                        CalendarStatusStrip(
+                          phase: widget.phase,
+                          failure: widget.failure,
+                          truncated: widget.truncated,
+                          loadingLabel: '正在读取本月任务…',
+                          refreshingLabel: '正在刷新本月任务…',
+                          onRetry: widget.onRetry,
+                        ),
                   ),
                 ],
               );
@@ -503,5 +622,40 @@ class CalendarContinuousMonthViewState
         ),
       ],
     );
+  }
+}
+
+/// 拖动源所在周的保持挂载壳。
+///
+/// 不能直接嵌套 `KeepAlive`：sliver 的 `AutomaticKeepAlive`/`RepaintBoundary`
+/// 会改变父数据链。这里通过 `AutomaticKeepAliveClientMixin` 在拖动期间请求
+/// 保留该周，确保源 Draggable 不因自动滚动越过缓存被卸载。
+class _KeepAliveWeek extends StatefulWidget {
+  const _KeepAliveWeek({required this.keepAlive, required this.child});
+
+  final bool keepAlive;
+  final Widget child;
+
+  @override
+  State<_KeepAliveWeek> createState() => _KeepAliveWeekState();
+}
+
+class _KeepAliveWeekState extends State<_KeepAliveWeek>
+    with AutomaticKeepAliveClientMixin<_KeepAliveWeek> {
+  @override
+  bool get wantKeepAlive => widget.keepAlive;
+
+  @override
+  void didUpdateWidget(_KeepAliveWeek oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.keepAlive != widget.keepAlive) {
+      updateKeepAlive();
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    super.build(context);
+    return widget.child;
   }
 }

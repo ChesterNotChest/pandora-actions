@@ -287,6 +287,97 @@ void main() {
       );
     });
 
+    testWidgets('未传backgroundGradient保持原pageGradient与paper', (tester) async {
+      await pumpPaper(
+        tester,
+        const FieldPageFrame(
+          header: PageHeader(),
+          child: Center(child: Text('默认帧')),
+        ),
+      );
+      final Finder frame = find.byType(FieldPageFrame);
+      final BoxDecoration defaultDecoration =
+          tester
+                  .widget<DecoratedBox>(
+                    find
+                        .descendant(
+                          of: frame,
+                          matching: find.byType(DecoratedBox),
+                        )
+                        .first,
+                  )
+                  .decoration
+              as BoxDecoration;
+      final Scaffold defaultScaffold = tester.widget<Scaffold>(
+        find.descendant(of: frame, matching: find.byType(Scaffold)),
+      );
+      expect(defaultDecoration.gradient, isNull);
+      expect(defaultScaffold.backgroundColor, AppColors.light.paper);
+
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.fieldLight(),
+          home: Scaffold(
+            body: FieldPageFrame(child: const Center(child: Text('员工帧'))),
+          ),
+        ),
+      );
+      await tester.pump();
+      final Finder fieldFrame = find.byType(FieldPageFrame);
+      final BoxDecoration fieldDecoration =
+          tester
+                  .widget<DecoratedBox>(
+                    find
+                        .descendant(
+                          of: fieldFrame,
+                          matching: find.byType(DecoratedBox),
+                        )
+                        .first,
+                  )
+                  .decoration
+              as BoxDecoration;
+      final Scaffold fieldScaffold = tester.widget<Scaffold>(
+        find.descendant(of: fieldFrame, matching: find.byType(Scaffold)),
+      );
+      expect(fieldDecoration.gradient, AppColors.fieldLight.pageGradient);
+      expect(fieldScaffold.backgroundColor, Colors.transparent);
+    });
+
+    testWidgets('自定义backgroundGradient只在显式传入时替换默认渐变', (tester) async {
+      final HomeBackgroundGradient gradient =
+          HomePalette.light.backgroundGradient as HomeBackgroundGradient;
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.fieldLight(),
+          home: Scaffold(
+            body: FieldPageFrame(
+              backgroundGradient: gradient,
+              child: const Center(child: Text('自定义帧')),
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+      final Finder frame = find.byType(FieldPageFrame);
+      final BoxDecoration decoration =
+          tester
+                  .widget<DecoratedBox>(
+                    find
+                        .descendant(
+                          of: frame,
+                          matching: find.byType(DecoratedBox),
+                        )
+                        .first,
+                  )
+                  .decoration
+              as BoxDecoration;
+      final Scaffold scaffold = tester.widget<Scaffold>(
+        find.descendant(of: frame, matching: find.byType(Scaffold)),
+      );
+      expect(decoration.gradient, gradient);
+      expect(scaffold.backgroundColor, Colors.transparent);
+    });
+
     testWidgets('二级页面在无显式页眉时保留必要返回导航', (tester) async {
       final SemanticsHandle handle = tester.ensureSemantics();
       await tester.pumpWidget(

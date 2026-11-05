@@ -86,7 +86,9 @@ class _JsonObjectState extends State<_JsonObject> {
       mainAxisSize: MainAxisSize.min,
       children: <Widget>[
         InkWell(
-          key: ValueKey<String>('audit-json-toggle-${widget.side}-${widget.path}'),
+          key: ValueKey<String>(
+            'audit-json-toggle-${widget.side}-${widget.path}',
+          ),
           onTap: () => setState(() => _expanded = !_expanded),
           borderRadius: AppRadius.chipBorder,
           child: Padding(
@@ -95,7 +97,9 @@ class _JsonObjectState extends State<_JsonObject> {
               mainAxisSize: MainAxisSize.min,
               children: <Widget>[
                 Icon(
-                  _expanded ? Icons.keyboard_arrow_down : Icons.keyboard_arrow_right,
+                  _expanded
+                      ? Icons.keyboard_arrow_down
+                      : Icons.keyboard_arrow_right,
                   size: 16,
                   color: colors.inkMuted,
                 ),
@@ -148,8 +152,10 @@ class _JsonValueRow extends StatelessWidget {
     final Widget content;
     if (value is Map) {
       final List<MapEntry<String, dynamic>> entries = value.entries
-          .map((MapEntry<dynamic, dynamic> e) =>
-              MapEntry<String, dynamic>(e.key.toString(), e.value))
+          .map(
+            (MapEntry<dynamic, dynamic> e) =>
+                MapEntry<String, dynamic>(e.key.toString(), e.value),
+          )
           .toList();
       content = _JsonObject(
         side: side,

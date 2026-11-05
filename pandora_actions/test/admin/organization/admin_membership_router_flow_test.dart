@@ -105,7 +105,9 @@ void main() {
     // 在组织页真实移除团队成员关系，返回后人员详情应重新读取。
     await tester.tap(find.byKey(OrganizationKeys.teamNode('t1')));
     await tester.pumpAndSettle();
-    await tester.ensureVisible(find.byKey(OrganizationKeys.removeMember('u-1')));
+    await tester.ensureVisible(
+      find.byKey(OrganizationKeys.removeMember('u-1')),
+    );
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(OrganizationKeys.removeMember('u-1')));
     await tester.pumpAndSettle();

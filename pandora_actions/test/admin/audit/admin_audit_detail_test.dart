@@ -57,14 +57,8 @@ void main() {
     expect(find.text('2026-10-23T07:20:00.000Z'), findsOneWidget);
     expect(find.text(AuditTexts.detailBeforeTitle), findsOneWidget);
     expect(find.text(AuditTexts.detailAfterTitle), findsOneWidget);
-    expect(
-      find.byKey(AuditJsonTree.treeKey('before')),
-      findsOneWidget,
-    );
-    expect(
-      find.byKey(AuditJsonTree.treeKey('after')),
-      findsOneWidget,
-    );
+    expect(find.byKey(AuditJsonTree.treeKey('before')), findsOneWidget);
+    expect(find.byKey(AuditJsonTree.treeKey('after')), findsOneWidget);
     expect(
       find.byKey(const ValueKey<String>('audit-json-value-before-\$.name')),
       findsOneWidget,

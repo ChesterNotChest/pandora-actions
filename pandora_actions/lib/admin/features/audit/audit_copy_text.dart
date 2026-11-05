@@ -31,8 +31,10 @@ String buildAuditCopyText(AuditEntry entry, BusinessTime businessTime) {
   if (related != null) {
     buffer.writeln('${AuditTexts.detailRelated}：$related');
   }
-  buffer.writeln('${AuditTexts.detailResult}：${entry.resultLabel}'
-      '${entry.isTrigger ? '（${AuditTexts.triggerLabel}）' : ''}');
+  buffer.writeln(
+    '${AuditTexts.detailResult}：${entry.resultLabel}'
+    '${entry.isTrigger ? '（${AuditTexts.triggerLabel}）' : ''}',
+  );
   if (entry.isFailure) {
     buffer.writeln('${AuditTexts.detailErrorCode}：${entry.errorCode ?? '未提供'}');
     buffer.writeln(

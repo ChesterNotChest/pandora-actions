@@ -346,10 +346,7 @@ void main() {
       await _pumpFrames(tester);
 
       // 覆盖范围变化时只更新统计范围，不额外显示缺口说明。
-      for (final String note in <String>[
-        '2026.08.20',
-        '最近 12 周，含今天',
-      ]) {
+      for (final String note in <String>['2026.08.20', '最近 12 周，含今天']) {
         expect(
           find.descendant(
             of: find.byType(JournalWallCard),

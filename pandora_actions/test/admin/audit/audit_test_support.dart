@@ -293,14 +293,8 @@ AuditEntry taskUpdateEntry() => AuditEntry(
   actionCode: AuditAction.taskUpdate.code,
   targetTypeCode: AuditTargetType.task.code,
   targetId: '9',
-  beforeJson: <String, dynamic>{
-    'name': '完成季度复盘',
-    'status': 'IN_PROGRESS',
-  },
-  afterJson: <String, dynamic>{
-    'name': '完成季度复盘',
-    'status': 'PENDING_REVIEW',
-  },
+  beforeJson: <String, dynamic>{'name': '完成季度复盘', 'status': 'IN_PROGRESS'},
+  afterJson: <String, dynamic>{'name': '完成季度复盘', 'status': 'PENDING_REVIEW'},
 );
 
 AuditEntry truncatedEntry() => AuditEntry(
