@@ -220,7 +220,7 @@ void _expectProfileCompactTop(WidgetTester tester) {
   expect(find.byType(PullToRefresh), findsOneWidget);
 }
 
-/// 首页无 PageHeader，安全区下直接展示公司摘要，通知位于独立右列。
+/// 首页无 PageHeader，安全区下直接展示公司摘要；通知铃铛位于问候页眉右侧。
 void _expectHomeCompactTop(WidgetTester tester, _HeaderExample example) {
   expect(find.byType(PageHeader), findsNothing, reason: '首页不应有完整页眉');
 
@@ -260,8 +260,26 @@ void _expectHomeCompactTop(WidgetTester tester, _HeaderExample example) {
   final bellRect = tester.getRect(bell);
   expect(bellRect.width, greaterThanOrEqualTo(48));
   expect(bellRect.height, greaterThanOrEqualTo(48));
-  expect(topRect.contains(bellRect.topLeft), isTrue);
-  expect(bellRect.right, lessThanOrEqualTo(topRect.right));
+  // 铃铛已从摘要卡右列移入问候页眉：断言新位置、完整包含与不压摘要卡。
+  expect(
+    greetingRect.contains(bellRect.center),
+    isTrue,
+    reason: '通知铃铛应位于问候页眉内',
+  );
+  expect(
+    bellRect.center.dx,
+    greaterThan(greetingRect.center.dx),
+    reason: '通知铃铛应位于问候页眉右半区',
+  );
+  expect(bellRect.left, greaterThanOrEqualTo(greetingRect.left));
+  expect(bellRect.right, lessThanOrEqualTo(greetingRect.right));
+  expect(bellRect.top, greaterThanOrEqualTo(greetingRect.top));
+  expect(bellRect.bottom, lessThanOrEqualTo(greetingRect.bottom));
+  expect(
+    bellRect.bottom,
+    lessThanOrEqualTo(topRect.top),
+    reason: '通知铃铛不应压住公司摘要卡',
+  );
 }
 
 const Key _boundaryKey = Key('header-audit-boundary');
