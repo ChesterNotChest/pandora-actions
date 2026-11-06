@@ -33,6 +33,7 @@ enum AuditAction {
   taskResubmit('TASK_RESUBMIT', '重提任务'),
   taskTerminate('TASK_TERMINATE', '申请关闭任务'),
   taskAssigneesReplace('TASK_ASSIGNEES_REPLACE', '替换任务关联人'),
+  taskRestore('TASK_RESTORE', '恢复任务版本'),
   personalTopTasksUpdate('PERSONAL_TOP_TASKS_UPDATE', '保存个人十大任务顺序'),
   journalCreate('JOURNAL_CREATE', '创建日志'),
   journalUpdate('JOURNAL_UPDATE', '修改日志'),

@@ -11,6 +11,7 @@ import '../features/goal_archive/api/backend_goal_archive_repository.dart';
 import '../features/home/api/backend_admin_home_repository.dart';
 import '../features/organization/api/backend_organization_repository.dart';
 import '../features/personnel/api/backend_personnel_repository.dart';
+import '../features/task_history/backend_task_history_repository.dart';
 import 'admin_page_dependencies.dart';
 
 /// 共享后端客户端与管理端真实端口的生产装配。
@@ -58,6 +59,7 @@ class AdminBackendDependencies {
         goals: BackendAdminGoalRepository(context),
         goalArchive: BackendGoalArchiveRepository(context),
         audit: auditRepository,
+        taskHistory: BackendTaskHistoryRepository(context.api),
       );
     } on Object {
       // 运行时尚未配置完整时失败关闭：页面走各自的显式不可用实现。
@@ -77,6 +79,7 @@ class _RuntimeDependencies extends AdminPageDependencies {
     required super.goals,
     required super.goalArchive,
     required super.audit,
+    required super.taskHistory,
   });
 
   final BackendApi _backend;

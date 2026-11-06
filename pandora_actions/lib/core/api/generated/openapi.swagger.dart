@@ -118,6 +118,194 @@ abstract class Openapi extends ChopperService {
 
   ///
   ///@param Authorization
+  ///@param keyword
+  ///@param page
+  ///@param size
+  Future<chopper.Response<ApiResponsePageResultTaskHistoryTask>>
+  apiAdminTaskHistoryGet({
+    String? authorization,
+    String? keyword,
+    int? page,
+    int? size,
+  }) {
+    generatedMapping.putIfAbsent(
+      ApiResponsePageResultTaskHistoryTask,
+      () => ApiResponsePageResultTaskHistoryTask.fromJsonFactory,
+    );
+
+    return _apiAdminTaskHistoryGet(
+      authorization: authorization?.toString(),
+      keyword: keyword,
+      page: page,
+      size: size,
+    );
+  }
+
+  ///
+  ///@param Authorization
+  ///@param keyword
+  ///@param page
+  ///@param size
+  @GET(path: '/api/admin/task-history')
+  Future<chopper.Response<ApiResponsePageResultTaskHistoryTask>>
+  _apiAdminTaskHistoryGet({
+    @Header('Authorization') String? authorization,
+    @Query('keyword') String? keyword,
+    @Query('page') int? page,
+    @Query('size') int? size,
+    @chopper.Tag()
+    SwaggerMetaData swaggerMetaData = const SwaggerMetaData(
+      description: '',
+      summary: '',
+      operationId: 'tasks',
+      consumes: [],
+      produces: [],
+      security: [],
+      tags: ["task-history-controller"],
+      deprecated: false,
+    ),
+  });
+
+  ///
+  ///@param Authorization
+  ///@param taskId
+  Future<chopper.Response<ApiResponseTaskHistoryDetail>>
+  apiAdminTaskHistoryTaskIdRestorePost({
+    String? authorization,
+    required int? taskId,
+    required TaskHistoryRestoreRequest? body,
+  }) {
+    generatedMapping.putIfAbsent(
+      ApiResponseTaskHistoryDetail,
+      () => ApiResponseTaskHistoryDetail.fromJsonFactory,
+    );
+
+    return _apiAdminTaskHistoryTaskIdRestorePost(
+      authorization: authorization?.toString(),
+      taskId: taskId,
+      body: body,
+    );
+  }
+
+  ///
+  ///@param Authorization
+  ///@param taskId
+  @POST(path: '/api/admin/task-history/{taskId}/restore', optionalBody: true)
+  Future<chopper.Response<ApiResponseTaskHistoryDetail>>
+  _apiAdminTaskHistoryTaskIdRestorePost({
+    @Header('Authorization') String? authorization,
+    @Path('taskId') required int? taskId,
+    @Body() required TaskHistoryRestoreRequest? body,
+    @chopper.Tag()
+    SwaggerMetaData swaggerMetaData = const SwaggerMetaData(
+      description: '',
+      summary: '',
+      operationId: 'restore',
+      consumes: [],
+      produces: [],
+      security: [],
+      tags: ["task-history-controller"],
+      deprecated: false,
+    ),
+  });
+
+  ///
+  ///@param Authorization
+  ///@param taskId
+  ///@param page
+  ///@param size
+  Future<chopper.Response<ApiResponsePageResultTaskHistoryVersion>>
+  apiAdminTaskHistoryTaskIdVersionsGet({
+    String? authorization,
+    required int? taskId,
+    int? page,
+    int? size,
+  }) {
+    generatedMapping.putIfAbsent(
+      ApiResponsePageResultTaskHistoryVersion,
+      () => ApiResponsePageResultTaskHistoryVersion.fromJsonFactory,
+    );
+
+    return _apiAdminTaskHistoryTaskIdVersionsGet(
+      authorization: authorization?.toString(),
+      taskId: taskId,
+      page: page,
+      size: size,
+    );
+  }
+
+  ///
+  ///@param Authorization
+  ///@param taskId
+  ///@param page
+  ///@param size
+  @GET(path: '/api/admin/task-history/{taskId}/versions')
+  Future<chopper.Response<ApiResponsePageResultTaskHistoryVersion>>
+  _apiAdminTaskHistoryTaskIdVersionsGet({
+    @Header('Authorization') String? authorization,
+    @Path('taskId') required int? taskId,
+    @Query('page') int? page,
+    @Query('size') int? size,
+    @chopper.Tag()
+    SwaggerMetaData swaggerMetaData = const SwaggerMetaData(
+      description: '',
+      summary: '',
+      operationId: 'versions',
+      consumes: [],
+      produces: [],
+      security: [],
+      tags: ["task-history-controller"],
+      deprecated: false,
+    ),
+  });
+
+  ///
+  ///@param Authorization
+  ///@param taskId
+  ///@param versionId
+  Future<chopper.Response<ApiResponseTaskHistoryDetail>>
+  apiAdminTaskHistoryTaskIdVersionsVersionIdGet({
+    String? authorization,
+    required int? taskId,
+    required int? versionId,
+  }) {
+    generatedMapping.putIfAbsent(
+      ApiResponseTaskHistoryDetail,
+      () => ApiResponseTaskHistoryDetail.fromJsonFactory,
+    );
+
+    return _apiAdminTaskHistoryTaskIdVersionsVersionIdGet(
+      authorization: authorization?.toString(),
+      taskId: taskId,
+      versionId: versionId,
+    );
+  }
+
+  ///
+  ///@param Authorization
+  ///@param taskId
+  ///@param versionId
+  @GET(path: '/api/admin/task-history/{taskId}/versions/{versionId}')
+  Future<chopper.Response<ApiResponseTaskHistoryDetail>>
+  _apiAdminTaskHistoryTaskIdVersionsVersionIdGet({
+    @Header('Authorization') String? authorization,
+    @Path('taskId') required int? taskId,
+    @Path('versionId') required int? versionId,
+    @chopper.Tag()
+    SwaggerMetaData swaggerMetaData = const SwaggerMetaData(
+      description: '',
+      summary: '',
+      operationId: 'detail_3',
+      consumes: [],
+      produces: [],
+      security: [],
+      tags: ["task-history-controller"],
+      deprecated: false,
+    ),
+  });
+
+  ///
+  ///@param Authorization
   ///@param holderId
   ///@param date
   Future<chopper.Response<ApiResponseReportReadResult>> apiAiReportsGet({
@@ -6403,6 +6591,155 @@ extension $ApiResponsePageResultTagViewExtension
 }
 
 @JsonSerializable(explicitToJson: true)
+class ApiResponsePageResultTaskHistoryTask {
+  const ApiResponsePageResultTaskHistoryTask({
+    this.data,
+    this.error,
+    this.success,
+  });
+
+  factory ApiResponsePageResultTaskHistoryTask.fromJson(
+    Map<String, dynamic> json,
+  ) => _$ApiResponsePageResultTaskHistoryTaskFromJson(json);
+
+  static const toJsonFactory = _$ApiResponsePageResultTaskHistoryTaskToJson;
+  Map<String, dynamic> toJson() =>
+      _$ApiResponsePageResultTaskHistoryTaskToJson(this);
+
+  @JsonKey(name: 'data')
+  final PageResultTaskHistoryTask? data;
+  @JsonKey(name: 'error')
+  final ApiError? error;
+  @JsonKey(name: 'success')
+  final bool? success;
+  static const fromJsonFactory = _$ApiResponsePageResultTaskHistoryTaskFromJson;
+
+  @override
+  bool operator ==(Object other) {
+    return identical(this, other) ||
+        (other is ApiResponsePageResultTaskHistoryTask &&
+            (identical(other.data, data) ||
+                const DeepCollectionEquality().equals(other.data, data)) &&
+            (identical(other.error, error) ||
+                const DeepCollectionEquality().equals(other.error, error)) &&
+            (identical(other.success, success) ||
+                const DeepCollectionEquality().equals(other.success, success)));
+  }
+
+  @override
+  String toString() => jsonEncode(this);
+
+  @override
+  int get hashCode =>
+      const DeepCollectionEquality().hash(data) ^
+      const DeepCollectionEquality().hash(error) ^
+      const DeepCollectionEquality().hash(success) ^
+      runtimeType.hashCode;
+}
+
+extension $ApiResponsePageResultTaskHistoryTaskExtension
+    on ApiResponsePageResultTaskHistoryTask {
+  ApiResponsePageResultTaskHistoryTask copyWith({
+    PageResultTaskHistoryTask? data,
+    ApiError? error,
+    bool? success,
+  }) {
+    return ApiResponsePageResultTaskHistoryTask(
+      data: data ?? this.data,
+      error: error ?? this.error,
+      success: success ?? this.success,
+    );
+  }
+
+  ApiResponsePageResultTaskHistoryTask copyWithWrapped({
+    Wrapped<PageResultTaskHistoryTask?>? data,
+    Wrapped<ApiError?>? error,
+    Wrapped<bool?>? success,
+  }) {
+    return ApiResponsePageResultTaskHistoryTask(
+      data: (data != null ? data.value : this.data),
+      error: (error != null ? error.value : this.error),
+      success: (success != null ? success.value : this.success),
+    );
+  }
+}
+
+@JsonSerializable(explicitToJson: true)
+class ApiResponsePageResultTaskHistoryVersion {
+  const ApiResponsePageResultTaskHistoryVersion({
+    this.data,
+    this.error,
+    this.success,
+  });
+
+  factory ApiResponsePageResultTaskHistoryVersion.fromJson(
+    Map<String, dynamic> json,
+  ) => _$ApiResponsePageResultTaskHistoryVersionFromJson(json);
+
+  static const toJsonFactory = _$ApiResponsePageResultTaskHistoryVersionToJson;
+  Map<String, dynamic> toJson() =>
+      _$ApiResponsePageResultTaskHistoryVersionToJson(this);
+
+  @JsonKey(name: 'data')
+  final PageResultTaskHistoryVersion? data;
+  @JsonKey(name: 'error')
+  final ApiError? error;
+  @JsonKey(name: 'success')
+  final bool? success;
+  static const fromJsonFactory =
+      _$ApiResponsePageResultTaskHistoryVersionFromJson;
+
+  @override
+  bool operator ==(Object other) {
+    return identical(this, other) ||
+        (other is ApiResponsePageResultTaskHistoryVersion &&
+            (identical(other.data, data) ||
+                const DeepCollectionEquality().equals(other.data, data)) &&
+            (identical(other.error, error) ||
+                const DeepCollectionEquality().equals(other.error, error)) &&
+            (identical(other.success, success) ||
+                const DeepCollectionEquality().equals(other.success, success)));
+  }
+
+  @override
+  String toString() => jsonEncode(this);
+
+  @override
+  int get hashCode =>
+      const DeepCollectionEquality().hash(data) ^
+      const DeepCollectionEquality().hash(error) ^
+      const DeepCollectionEquality().hash(success) ^
+      runtimeType.hashCode;
+}
+
+extension $ApiResponsePageResultTaskHistoryVersionExtension
+    on ApiResponsePageResultTaskHistoryVersion {
+  ApiResponsePageResultTaskHistoryVersion copyWith({
+    PageResultTaskHistoryVersion? data,
+    ApiError? error,
+    bool? success,
+  }) {
+    return ApiResponsePageResultTaskHistoryVersion(
+      data: data ?? this.data,
+      error: error ?? this.error,
+      success: success ?? this.success,
+    );
+  }
+
+  ApiResponsePageResultTaskHistoryVersion copyWithWrapped({
+    Wrapped<PageResultTaskHistoryVersion?>? data,
+    Wrapped<ApiError?>? error,
+    Wrapped<bool?>? success,
+  }) {
+    return ApiResponsePageResultTaskHistoryVersion(
+      data: (data != null ? data.value : this.data),
+      error: (error != null ? error.value : this.error),
+      success: (success != null ? success.value : this.success),
+    );
+  }
+}
+
+@JsonSerializable(explicitToJson: true)
 class ApiResponsePageResultTaskSummaryResponse {
   const ApiResponsePageResultTaskSummaryResponse({
     this.data,
@@ -6955,6 +7292,74 @@ extension $ApiResponseTaskDetailResponseExtension
     Wrapped<bool?>? success,
   }) {
     return ApiResponseTaskDetailResponse(
+      data: (data != null ? data.value : this.data),
+      error: (error != null ? error.value : this.error),
+      success: (success != null ? success.value : this.success),
+    );
+  }
+}
+
+@JsonSerializable(explicitToJson: true)
+class ApiResponseTaskHistoryDetail {
+  const ApiResponseTaskHistoryDetail({this.data, this.error, this.success});
+
+  factory ApiResponseTaskHistoryDetail.fromJson(Map<String, dynamic> json) =>
+      _$ApiResponseTaskHistoryDetailFromJson(json);
+
+  static const toJsonFactory = _$ApiResponseTaskHistoryDetailToJson;
+  Map<String, dynamic> toJson() => _$ApiResponseTaskHistoryDetailToJson(this);
+
+  @JsonKey(name: 'data')
+  final TaskHistoryDetail? data;
+  @JsonKey(name: 'error')
+  final ApiError? error;
+  @JsonKey(name: 'success')
+  final bool? success;
+  static const fromJsonFactory = _$ApiResponseTaskHistoryDetailFromJson;
+
+  @override
+  bool operator ==(Object other) {
+    return identical(this, other) ||
+        (other is ApiResponseTaskHistoryDetail &&
+            (identical(other.data, data) ||
+                const DeepCollectionEquality().equals(other.data, data)) &&
+            (identical(other.error, error) ||
+                const DeepCollectionEquality().equals(other.error, error)) &&
+            (identical(other.success, success) ||
+                const DeepCollectionEquality().equals(other.success, success)));
+  }
+
+  @override
+  String toString() => jsonEncode(this);
+
+  @override
+  int get hashCode =>
+      const DeepCollectionEquality().hash(data) ^
+      const DeepCollectionEquality().hash(error) ^
+      const DeepCollectionEquality().hash(success) ^
+      runtimeType.hashCode;
+}
+
+extension $ApiResponseTaskHistoryDetailExtension
+    on ApiResponseTaskHistoryDetail {
+  ApiResponseTaskHistoryDetail copyWith({
+    TaskHistoryDetail? data,
+    ApiError? error,
+    bool? success,
+  }) {
+    return ApiResponseTaskHistoryDetail(
+      data: data ?? this.data,
+      error: error ?? this.error,
+      success: success ?? this.success,
+    );
+  }
+
+  ApiResponseTaskHistoryDetail copyWithWrapped({
+    Wrapped<TaskHistoryDetail?>? data,
+    Wrapped<ApiError?>? error,
+    Wrapped<bool?>? success,
+  }) {
+    return ApiResponseTaskHistoryDetail(
       data: (data != null ? data.value : this.data),
       error: (error != null ? error.value : this.error),
       success: (success != null ? success.value : this.success),
@@ -11750,6 +12155,189 @@ extension $PageResultTagViewExtension on PageResultTagView {
 }
 
 @JsonSerializable(explicitToJson: true)
+class PageResultTaskHistoryTask {
+  const PageResultTaskHistoryTask({
+    this.items,
+    this.last,
+    this.page,
+    this.size,
+    this.total,
+  });
+
+  factory PageResultTaskHistoryTask.fromJson(Map<String, dynamic> json) =>
+      _$PageResultTaskHistoryTaskFromJson(json);
+
+  static const toJsonFactory = _$PageResultTaskHistoryTaskToJson;
+  Map<String, dynamic> toJson() => _$PageResultTaskHistoryTaskToJson(this);
+
+  @JsonKey(name: 'items', defaultValue: <TaskHistoryTask>[])
+  final List<TaskHistoryTask>? items;
+  @JsonKey(name: 'last')
+  final bool? last;
+  @JsonKey(name: 'page')
+  final int? page;
+  @JsonKey(name: 'size')
+  final int? size;
+  @JsonKey(name: 'total')
+  final int? total;
+  static const fromJsonFactory = _$PageResultTaskHistoryTaskFromJson;
+
+  @override
+  bool operator ==(Object other) {
+    return identical(this, other) ||
+        (other is PageResultTaskHistoryTask &&
+            (identical(other.items, items) ||
+                const DeepCollectionEquality().equals(other.items, items)) &&
+            (identical(other.last, last) ||
+                const DeepCollectionEquality().equals(other.last, last)) &&
+            (identical(other.page, page) ||
+                const DeepCollectionEquality().equals(other.page, page)) &&
+            (identical(other.size, size) ||
+                const DeepCollectionEquality().equals(other.size, size)) &&
+            (identical(other.total, total) ||
+                const DeepCollectionEquality().equals(other.total, total)));
+  }
+
+  @override
+  String toString() => jsonEncode(this);
+
+  @override
+  int get hashCode =>
+      const DeepCollectionEquality().hash(items) ^
+      const DeepCollectionEquality().hash(last) ^
+      const DeepCollectionEquality().hash(page) ^
+      const DeepCollectionEquality().hash(size) ^
+      const DeepCollectionEquality().hash(total) ^
+      runtimeType.hashCode;
+}
+
+extension $PageResultTaskHistoryTaskExtension on PageResultTaskHistoryTask {
+  PageResultTaskHistoryTask copyWith({
+    List<TaskHistoryTask>? items,
+    bool? last,
+    int? page,
+    int? size,
+    int? total,
+  }) {
+    return PageResultTaskHistoryTask(
+      items: items ?? this.items,
+      last: last ?? this.last,
+      page: page ?? this.page,
+      size: size ?? this.size,
+      total: total ?? this.total,
+    );
+  }
+
+  PageResultTaskHistoryTask copyWithWrapped({
+    Wrapped<List<TaskHistoryTask>?>? items,
+    Wrapped<bool?>? last,
+    Wrapped<int?>? page,
+    Wrapped<int?>? size,
+    Wrapped<int?>? total,
+  }) {
+    return PageResultTaskHistoryTask(
+      items: (items != null ? items.value : this.items),
+      last: (last != null ? last.value : this.last),
+      page: (page != null ? page.value : this.page),
+      size: (size != null ? size.value : this.size),
+      total: (total != null ? total.value : this.total),
+    );
+  }
+}
+
+@JsonSerializable(explicitToJson: true)
+class PageResultTaskHistoryVersion {
+  const PageResultTaskHistoryVersion({
+    this.items,
+    this.last,
+    this.page,
+    this.size,
+    this.total,
+  });
+
+  factory PageResultTaskHistoryVersion.fromJson(Map<String, dynamic> json) =>
+      _$PageResultTaskHistoryVersionFromJson(json);
+
+  static const toJsonFactory = _$PageResultTaskHistoryVersionToJson;
+  Map<String, dynamic> toJson() => _$PageResultTaskHistoryVersionToJson(this);
+
+  @JsonKey(name: 'items', defaultValue: <TaskHistoryVersion>[])
+  final List<TaskHistoryVersion>? items;
+  @JsonKey(name: 'last')
+  final bool? last;
+  @JsonKey(name: 'page')
+  final int? page;
+  @JsonKey(name: 'size')
+  final int? size;
+  @JsonKey(name: 'total')
+  final int? total;
+  static const fromJsonFactory = _$PageResultTaskHistoryVersionFromJson;
+
+  @override
+  bool operator ==(Object other) {
+    return identical(this, other) ||
+        (other is PageResultTaskHistoryVersion &&
+            (identical(other.items, items) ||
+                const DeepCollectionEquality().equals(other.items, items)) &&
+            (identical(other.last, last) ||
+                const DeepCollectionEquality().equals(other.last, last)) &&
+            (identical(other.page, page) ||
+                const DeepCollectionEquality().equals(other.page, page)) &&
+            (identical(other.size, size) ||
+                const DeepCollectionEquality().equals(other.size, size)) &&
+            (identical(other.total, total) ||
+                const DeepCollectionEquality().equals(other.total, total)));
+  }
+
+  @override
+  String toString() => jsonEncode(this);
+
+  @override
+  int get hashCode =>
+      const DeepCollectionEquality().hash(items) ^
+      const DeepCollectionEquality().hash(last) ^
+      const DeepCollectionEquality().hash(page) ^
+      const DeepCollectionEquality().hash(size) ^
+      const DeepCollectionEquality().hash(total) ^
+      runtimeType.hashCode;
+}
+
+extension $PageResultTaskHistoryVersionExtension
+    on PageResultTaskHistoryVersion {
+  PageResultTaskHistoryVersion copyWith({
+    List<TaskHistoryVersion>? items,
+    bool? last,
+    int? page,
+    int? size,
+    int? total,
+  }) {
+    return PageResultTaskHistoryVersion(
+      items: items ?? this.items,
+      last: last ?? this.last,
+      page: page ?? this.page,
+      size: size ?? this.size,
+      total: total ?? this.total,
+    );
+  }
+
+  PageResultTaskHistoryVersion copyWithWrapped({
+    Wrapped<List<TaskHistoryVersion>?>? items,
+    Wrapped<bool?>? last,
+    Wrapped<int?>? page,
+    Wrapped<int?>? size,
+    Wrapped<int?>? total,
+  }) {
+    return PageResultTaskHistoryVersion(
+      items: (items != null ? items.value : this.items),
+      last: (last != null ? last.value : this.last),
+      page: (page != null ? page.value : this.page),
+      size: (size != null ? size.value : this.size),
+      total: (total != null ? total.value : this.total),
+    );
+  }
+}
+
+@JsonSerializable(explicitToJson: true)
 class PageResultTaskSummaryResponse {
   const PageResultTaskSummaryResponse({
     this.items,
@@ -13469,6 +14057,799 @@ extension $TaskEditRequestExtension on TaskEditRequest {
       endTime: (endTime != null ? endTime.value : this.endTime),
       name: (name != null ? name.value : this.name),
       startTime: (startTime != null ? startTime.value : this.startTime),
+    );
+  }
+}
+
+@JsonSerializable(explicitToJson: true)
+class TaskHistoryDetail {
+  const TaskHistoryDetail({
+    this.canRestore,
+    this.currentToken,
+    this.latestVersionId,
+    this.snapshot,
+    this.version,
+  });
+
+  factory TaskHistoryDetail.fromJson(Map<String, dynamic> json) =>
+      _$TaskHistoryDetailFromJson(json);
+
+  static const toJsonFactory = _$TaskHistoryDetailToJson;
+  Map<String, dynamic> toJson() => _$TaskHistoryDetailToJson(this);
+
+  @JsonKey(name: 'canRestore')
+  final bool? canRestore;
+  @JsonKey(name: 'currentToken')
+  final String? currentToken;
+  @JsonKey(name: 'latestVersionId')
+  final int? latestVersionId;
+  @JsonKey(name: 'snapshot')
+  final TaskHistorySnapshot? snapshot;
+  @JsonKey(name: 'version')
+  final TaskHistoryVersion? version;
+  static const fromJsonFactory = _$TaskHistoryDetailFromJson;
+
+  @override
+  bool operator ==(Object other) {
+    return identical(this, other) ||
+        (other is TaskHistoryDetail &&
+            (identical(other.canRestore, canRestore) ||
+                const DeepCollectionEquality().equals(
+                  other.canRestore,
+                  canRestore,
+                )) &&
+            (identical(other.currentToken, currentToken) ||
+                const DeepCollectionEquality().equals(
+                  other.currentToken,
+                  currentToken,
+                )) &&
+            (identical(other.latestVersionId, latestVersionId) ||
+                const DeepCollectionEquality().equals(
+                  other.latestVersionId,
+                  latestVersionId,
+                )) &&
+            (identical(other.snapshot, snapshot) ||
+                const DeepCollectionEquality().equals(
+                  other.snapshot,
+                  snapshot,
+                )) &&
+            (identical(other.version, version) ||
+                const DeepCollectionEquality().equals(other.version, version)));
+  }
+
+  @override
+  String toString() => jsonEncode(this);
+
+  @override
+  int get hashCode =>
+      const DeepCollectionEquality().hash(canRestore) ^
+      const DeepCollectionEquality().hash(currentToken) ^
+      const DeepCollectionEquality().hash(latestVersionId) ^
+      const DeepCollectionEquality().hash(snapshot) ^
+      const DeepCollectionEquality().hash(version) ^
+      runtimeType.hashCode;
+}
+
+extension $TaskHistoryDetailExtension on TaskHistoryDetail {
+  TaskHistoryDetail copyWith({
+    bool? canRestore,
+    String? currentToken,
+    int? latestVersionId,
+    TaskHistorySnapshot? snapshot,
+    TaskHistoryVersion? version,
+  }) {
+    return TaskHistoryDetail(
+      canRestore: canRestore ?? this.canRestore,
+      currentToken: currentToken ?? this.currentToken,
+      latestVersionId: latestVersionId ?? this.latestVersionId,
+      snapshot: snapshot ?? this.snapshot,
+      version: version ?? this.version,
+    );
+  }
+
+  TaskHistoryDetail copyWithWrapped({
+    Wrapped<bool?>? canRestore,
+    Wrapped<String?>? currentToken,
+    Wrapped<int?>? latestVersionId,
+    Wrapped<TaskHistorySnapshot?>? snapshot,
+    Wrapped<TaskHistoryVersion?>? version,
+  }) {
+    return TaskHistoryDetail(
+      canRestore: (canRestore != null ? canRestore.value : this.canRestore),
+      currentToken: (currentToken != null
+          ? currentToken.value
+          : this.currentToken),
+      latestVersionId: (latestVersionId != null
+          ? latestVersionId.value
+          : this.latestVersionId),
+      snapshot: (snapshot != null ? snapshot.value : this.snapshot),
+      version: (version != null ? version.value : this.version),
+    );
+  }
+}
+
+@JsonSerializable(explicitToJson: true)
+class TaskHistoryPerson {
+  const TaskHistoryPerson({this.id, this.name});
+
+  factory TaskHistoryPerson.fromJson(Map<String, dynamic> json) =>
+      _$TaskHistoryPersonFromJson(json);
+
+  static const toJsonFactory = _$TaskHistoryPersonToJson;
+  Map<String, dynamic> toJson() => _$TaskHistoryPersonToJson(this);
+
+  @JsonKey(name: 'id')
+  final int? id;
+  @JsonKey(name: 'name')
+  final String? name;
+  static const fromJsonFactory = _$TaskHistoryPersonFromJson;
+
+  @override
+  bool operator ==(Object other) {
+    return identical(this, other) ||
+        (other is TaskHistoryPerson &&
+            (identical(other.id, id) ||
+                const DeepCollectionEquality().equals(other.id, id)) &&
+            (identical(other.name, name) ||
+                const DeepCollectionEquality().equals(other.name, name)));
+  }
+
+  @override
+  String toString() => jsonEncode(this);
+
+  @override
+  int get hashCode =>
+      const DeepCollectionEquality().hash(id) ^
+      const DeepCollectionEquality().hash(name) ^
+      runtimeType.hashCode;
+}
+
+extension $TaskHistoryPersonExtension on TaskHistoryPerson {
+  TaskHistoryPerson copyWith({int? id, String? name}) {
+    return TaskHistoryPerson(id: id ?? this.id, name: name ?? this.name);
+  }
+
+  TaskHistoryPerson copyWithWrapped({
+    Wrapped<int?>? id,
+    Wrapped<String?>? name,
+  }) {
+    return TaskHistoryPerson(
+      id: (id != null ? id.value : this.id),
+      name: (name != null ? name.value : this.name),
+    );
+  }
+}
+
+@JsonSerializable(explicitToJson: true)
+class TaskHistoryRestoreRequest {
+  const TaskHistoryRestoreRequest({
+    required this.expectedToken,
+    this.restoreAssignees,
+    this.restoreTags,
+    required this.versionId,
+  });
+
+  factory TaskHistoryRestoreRequest.fromJson(Map<String, dynamic> json) =>
+      _$TaskHistoryRestoreRequestFromJson(json);
+
+  static const toJsonFactory = _$TaskHistoryRestoreRequestToJson;
+  Map<String, dynamic> toJson() => _$TaskHistoryRestoreRequestToJson(this);
+
+  @JsonKey(name: 'expectedToken')
+  final String expectedToken;
+  @JsonKey(name: 'restoreAssignees')
+  final bool? restoreAssignees;
+  @JsonKey(name: 'restoreTags')
+  final bool? restoreTags;
+  @JsonKey(name: 'versionId')
+  final int versionId;
+  static const fromJsonFactory = _$TaskHistoryRestoreRequestFromJson;
+
+  @override
+  bool operator ==(Object other) {
+    return identical(this, other) ||
+        (other is TaskHistoryRestoreRequest &&
+            (identical(other.expectedToken, expectedToken) ||
+                const DeepCollectionEquality().equals(
+                  other.expectedToken,
+                  expectedToken,
+                )) &&
+            (identical(other.restoreAssignees, restoreAssignees) ||
+                const DeepCollectionEquality().equals(
+                  other.restoreAssignees,
+                  restoreAssignees,
+                )) &&
+            (identical(other.restoreTags, restoreTags) ||
+                const DeepCollectionEquality().equals(
+                  other.restoreTags,
+                  restoreTags,
+                )) &&
+            (identical(other.versionId, versionId) ||
+                const DeepCollectionEquality().equals(
+                  other.versionId,
+                  versionId,
+                )));
+  }
+
+  @override
+  String toString() => jsonEncode(this);
+
+  @override
+  int get hashCode =>
+      const DeepCollectionEquality().hash(expectedToken) ^
+      const DeepCollectionEquality().hash(restoreAssignees) ^
+      const DeepCollectionEquality().hash(restoreTags) ^
+      const DeepCollectionEquality().hash(versionId) ^
+      runtimeType.hashCode;
+}
+
+extension $TaskHistoryRestoreRequestExtension on TaskHistoryRestoreRequest {
+  TaskHistoryRestoreRequest copyWith({
+    String? expectedToken,
+    bool? restoreAssignees,
+    bool? restoreTags,
+    int? versionId,
+  }) {
+    return TaskHistoryRestoreRequest(
+      expectedToken: expectedToken ?? this.expectedToken,
+      restoreAssignees: restoreAssignees ?? this.restoreAssignees,
+      restoreTags: restoreTags ?? this.restoreTags,
+      versionId: versionId ?? this.versionId,
+    );
+  }
+
+  TaskHistoryRestoreRequest copyWithWrapped({
+    Wrapped<String>? expectedToken,
+    Wrapped<bool?>? restoreAssignees,
+    Wrapped<bool?>? restoreTags,
+    Wrapped<int>? versionId,
+  }) {
+    return TaskHistoryRestoreRequest(
+      expectedToken: (expectedToken != null
+          ? expectedToken.value
+          : this.expectedToken),
+      restoreAssignees: (restoreAssignees != null
+          ? restoreAssignees.value
+          : this.restoreAssignees),
+      restoreTags: (restoreTags != null ? restoreTags.value : this.restoreTags),
+      versionId: (versionId != null ? versionId.value : this.versionId),
+    );
+  }
+}
+
+@JsonSerializable(explicitToJson: true)
+class TaskHistorySnapshot {
+  const TaskHistorySnapshot({
+    this.allDay,
+    this.assignees,
+    this.completedTime,
+    this.createdTime,
+    this.creatorId,
+    this.creatorName,
+    this.detail,
+    this.disabled,
+    this.endTime,
+    this.name,
+    this.startTime,
+    this.status,
+    this.tags,
+  });
+
+  factory TaskHistorySnapshot.fromJson(Map<String, dynamic> json) =>
+      _$TaskHistorySnapshotFromJson(json);
+
+  static const toJsonFactory = _$TaskHistorySnapshotToJson;
+  Map<String, dynamic> toJson() => _$TaskHistorySnapshotToJson(this);
+
+  @JsonKey(name: 'allDay')
+  final bool? allDay;
+  @JsonKey(name: 'assignees', defaultValue: <TaskHistoryPerson>[])
+  final List<TaskHistoryPerson>? assignees;
+  @JsonKey(name: 'completedTime')
+  final String? completedTime;
+  @JsonKey(name: 'createdTime')
+  final String? createdTime;
+  @JsonKey(name: 'creatorId')
+  final int? creatorId;
+  @JsonKey(name: 'creatorName')
+  final String? creatorName;
+  @JsonKey(name: 'detail')
+  final String? detail;
+  @JsonKey(name: 'disabled')
+  final bool? disabled;
+  @JsonKey(name: 'endTime')
+  final String? endTime;
+  @JsonKey(name: 'name')
+  final String? name;
+  @JsonKey(name: 'startTime')
+  final String? startTime;
+  @JsonKey(name: 'status')
+  final String? status;
+  @JsonKey(name: 'tags', defaultValue: <TaskHistoryTag>[])
+  final List<TaskHistoryTag>? tags;
+  static const fromJsonFactory = _$TaskHistorySnapshotFromJson;
+
+  @override
+  bool operator ==(Object other) {
+    return identical(this, other) ||
+        (other is TaskHistorySnapshot &&
+            (identical(other.allDay, allDay) ||
+                const DeepCollectionEquality().equals(other.allDay, allDay)) &&
+            (identical(other.assignees, assignees) ||
+                const DeepCollectionEquality().equals(
+                  other.assignees,
+                  assignees,
+                )) &&
+            (identical(other.completedTime, completedTime) ||
+                const DeepCollectionEquality().equals(
+                  other.completedTime,
+                  completedTime,
+                )) &&
+            (identical(other.createdTime, createdTime) ||
+                const DeepCollectionEquality().equals(
+                  other.createdTime,
+                  createdTime,
+                )) &&
+            (identical(other.creatorId, creatorId) ||
+                const DeepCollectionEquality().equals(
+                  other.creatorId,
+                  creatorId,
+                )) &&
+            (identical(other.creatorName, creatorName) ||
+                const DeepCollectionEquality().equals(
+                  other.creatorName,
+                  creatorName,
+                )) &&
+            (identical(other.detail, detail) ||
+                const DeepCollectionEquality().equals(other.detail, detail)) &&
+            (identical(other.disabled, disabled) ||
+                const DeepCollectionEquality().equals(
+                  other.disabled,
+                  disabled,
+                )) &&
+            (identical(other.endTime, endTime) ||
+                const DeepCollectionEquality().equals(
+                  other.endTime,
+                  endTime,
+                )) &&
+            (identical(other.name, name) ||
+                const DeepCollectionEquality().equals(other.name, name)) &&
+            (identical(other.startTime, startTime) ||
+                const DeepCollectionEquality().equals(
+                  other.startTime,
+                  startTime,
+                )) &&
+            (identical(other.status, status) ||
+                const DeepCollectionEquality().equals(other.status, status)) &&
+            (identical(other.tags, tags) ||
+                const DeepCollectionEquality().equals(other.tags, tags)));
+  }
+
+  @override
+  String toString() => jsonEncode(this);
+
+  @override
+  int get hashCode =>
+      const DeepCollectionEquality().hash(allDay) ^
+      const DeepCollectionEquality().hash(assignees) ^
+      const DeepCollectionEquality().hash(completedTime) ^
+      const DeepCollectionEquality().hash(createdTime) ^
+      const DeepCollectionEquality().hash(creatorId) ^
+      const DeepCollectionEquality().hash(creatorName) ^
+      const DeepCollectionEquality().hash(detail) ^
+      const DeepCollectionEquality().hash(disabled) ^
+      const DeepCollectionEquality().hash(endTime) ^
+      const DeepCollectionEquality().hash(name) ^
+      const DeepCollectionEquality().hash(startTime) ^
+      const DeepCollectionEquality().hash(status) ^
+      const DeepCollectionEquality().hash(tags) ^
+      runtimeType.hashCode;
+}
+
+extension $TaskHistorySnapshotExtension on TaskHistorySnapshot {
+  TaskHistorySnapshot copyWith({
+    bool? allDay,
+    List<TaskHistoryPerson>? assignees,
+    String? completedTime,
+    String? createdTime,
+    int? creatorId,
+    String? creatorName,
+    String? detail,
+    bool? disabled,
+    String? endTime,
+    String? name,
+    String? startTime,
+    String? status,
+    List<TaskHistoryTag>? tags,
+  }) {
+    return TaskHistorySnapshot(
+      allDay: allDay ?? this.allDay,
+      assignees: assignees ?? this.assignees,
+      completedTime: completedTime ?? this.completedTime,
+      createdTime: createdTime ?? this.createdTime,
+      creatorId: creatorId ?? this.creatorId,
+      creatorName: creatorName ?? this.creatorName,
+      detail: detail ?? this.detail,
+      disabled: disabled ?? this.disabled,
+      endTime: endTime ?? this.endTime,
+      name: name ?? this.name,
+      startTime: startTime ?? this.startTime,
+      status: status ?? this.status,
+      tags: tags ?? this.tags,
+    );
+  }
+
+  TaskHistorySnapshot copyWithWrapped({
+    Wrapped<bool?>? allDay,
+    Wrapped<List<TaskHistoryPerson>?>? assignees,
+    Wrapped<String?>? completedTime,
+    Wrapped<String?>? createdTime,
+    Wrapped<int?>? creatorId,
+    Wrapped<String?>? creatorName,
+    Wrapped<String?>? detail,
+    Wrapped<bool?>? disabled,
+    Wrapped<String?>? endTime,
+    Wrapped<String?>? name,
+    Wrapped<String?>? startTime,
+    Wrapped<String?>? status,
+    Wrapped<List<TaskHistoryTag>?>? tags,
+  }) {
+    return TaskHistorySnapshot(
+      allDay: (allDay != null ? allDay.value : this.allDay),
+      assignees: (assignees != null ? assignees.value : this.assignees),
+      completedTime: (completedTime != null
+          ? completedTime.value
+          : this.completedTime),
+      createdTime: (createdTime != null ? createdTime.value : this.createdTime),
+      creatorId: (creatorId != null ? creatorId.value : this.creatorId),
+      creatorName: (creatorName != null ? creatorName.value : this.creatorName),
+      detail: (detail != null ? detail.value : this.detail),
+      disabled: (disabled != null ? disabled.value : this.disabled),
+      endTime: (endTime != null ? endTime.value : this.endTime),
+      name: (name != null ? name.value : this.name),
+      startTime: (startTime != null ? startTime.value : this.startTime),
+      status: (status != null ? status.value : this.status),
+      tags: (tags != null ? tags.value : this.tags),
+    );
+  }
+}
+
+@JsonSerializable(explicitToJson: true)
+class TaskHistoryTag {
+  const TaskHistoryTag({this.color, this.id, this.name});
+
+  factory TaskHistoryTag.fromJson(Map<String, dynamic> json) =>
+      _$TaskHistoryTagFromJson(json);
+
+  static const toJsonFactory = _$TaskHistoryTagToJson;
+  Map<String, dynamic> toJson() => _$TaskHistoryTagToJson(this);
+
+  @JsonKey(name: 'color')
+  final String? color;
+  @JsonKey(name: 'id')
+  final int? id;
+  @JsonKey(name: 'name')
+  final String? name;
+  static const fromJsonFactory = _$TaskHistoryTagFromJson;
+
+  @override
+  bool operator ==(Object other) {
+    return identical(this, other) ||
+        (other is TaskHistoryTag &&
+            (identical(other.color, color) ||
+                const DeepCollectionEquality().equals(other.color, color)) &&
+            (identical(other.id, id) ||
+                const DeepCollectionEquality().equals(other.id, id)) &&
+            (identical(other.name, name) ||
+                const DeepCollectionEquality().equals(other.name, name)));
+  }
+
+  @override
+  String toString() => jsonEncode(this);
+
+  @override
+  int get hashCode =>
+      const DeepCollectionEquality().hash(color) ^
+      const DeepCollectionEquality().hash(id) ^
+      const DeepCollectionEquality().hash(name) ^
+      runtimeType.hashCode;
+}
+
+extension $TaskHistoryTagExtension on TaskHistoryTag {
+  TaskHistoryTag copyWith({String? color, int? id, String? name}) {
+    return TaskHistoryTag(
+      color: color ?? this.color,
+      id: id ?? this.id,
+      name: name ?? this.name,
+    );
+  }
+
+  TaskHistoryTag copyWithWrapped({
+    Wrapped<String?>? color,
+    Wrapped<int?>? id,
+    Wrapped<String?>? name,
+  }) {
+    return TaskHistoryTag(
+      color: (color != null ? color.value : this.color),
+      id: (id != null ? id.value : this.id),
+      name: (name != null ? name.value : this.name),
+    );
+  }
+}
+
+@JsonSerializable(explicitToJson: true)
+class TaskHistoryTask {
+  const TaskHistoryTask({
+    this.disabled,
+    this.id,
+    this.lastChangedAt,
+    this.lastChangedBy,
+    this.name,
+    this.status,
+    this.versionCount,
+  });
+
+  factory TaskHistoryTask.fromJson(Map<String, dynamic> json) =>
+      _$TaskHistoryTaskFromJson(json);
+
+  static const toJsonFactory = _$TaskHistoryTaskToJson;
+  Map<String, dynamic> toJson() => _$TaskHistoryTaskToJson(this);
+
+  @JsonKey(name: 'disabled')
+  final bool? disabled;
+  @JsonKey(name: 'id')
+  final int? id;
+  @JsonKey(name: 'lastChangedAt')
+  final String? lastChangedAt;
+  @JsonKey(name: 'lastChangedBy')
+  final String? lastChangedBy;
+  @JsonKey(name: 'name')
+  final String? name;
+  @JsonKey(name: 'status')
+  final String? status;
+  @JsonKey(name: 'versionCount')
+  final int? versionCount;
+  static const fromJsonFactory = _$TaskHistoryTaskFromJson;
+
+  @override
+  bool operator ==(Object other) {
+    return identical(this, other) ||
+        (other is TaskHistoryTask &&
+            (identical(other.disabled, disabled) ||
+                const DeepCollectionEquality().equals(
+                  other.disabled,
+                  disabled,
+                )) &&
+            (identical(other.id, id) ||
+                const DeepCollectionEquality().equals(other.id, id)) &&
+            (identical(other.lastChangedAt, lastChangedAt) ||
+                const DeepCollectionEquality().equals(
+                  other.lastChangedAt,
+                  lastChangedAt,
+                )) &&
+            (identical(other.lastChangedBy, lastChangedBy) ||
+                const DeepCollectionEquality().equals(
+                  other.lastChangedBy,
+                  lastChangedBy,
+                )) &&
+            (identical(other.name, name) ||
+                const DeepCollectionEquality().equals(other.name, name)) &&
+            (identical(other.status, status) ||
+                const DeepCollectionEquality().equals(other.status, status)) &&
+            (identical(other.versionCount, versionCount) ||
+                const DeepCollectionEquality().equals(
+                  other.versionCount,
+                  versionCount,
+                )));
+  }
+
+  @override
+  String toString() => jsonEncode(this);
+
+  @override
+  int get hashCode =>
+      const DeepCollectionEquality().hash(disabled) ^
+      const DeepCollectionEquality().hash(id) ^
+      const DeepCollectionEquality().hash(lastChangedAt) ^
+      const DeepCollectionEquality().hash(lastChangedBy) ^
+      const DeepCollectionEquality().hash(name) ^
+      const DeepCollectionEquality().hash(status) ^
+      const DeepCollectionEquality().hash(versionCount) ^
+      runtimeType.hashCode;
+}
+
+extension $TaskHistoryTaskExtension on TaskHistoryTask {
+  TaskHistoryTask copyWith({
+    bool? disabled,
+    int? id,
+    String? lastChangedAt,
+    String? lastChangedBy,
+    String? name,
+    String? status,
+    int? versionCount,
+  }) {
+    return TaskHistoryTask(
+      disabled: disabled ?? this.disabled,
+      id: id ?? this.id,
+      lastChangedAt: lastChangedAt ?? this.lastChangedAt,
+      lastChangedBy: lastChangedBy ?? this.lastChangedBy,
+      name: name ?? this.name,
+      status: status ?? this.status,
+      versionCount: versionCount ?? this.versionCount,
+    );
+  }
+
+  TaskHistoryTask copyWithWrapped({
+    Wrapped<bool?>? disabled,
+    Wrapped<int?>? id,
+    Wrapped<String?>? lastChangedAt,
+    Wrapped<String?>? lastChangedBy,
+    Wrapped<String?>? name,
+    Wrapped<String?>? status,
+    Wrapped<int?>? versionCount,
+  }) {
+    return TaskHistoryTask(
+      disabled: (disabled != null ? disabled.value : this.disabled),
+      id: (id != null ? id.value : this.id),
+      lastChangedAt: (lastChangedAt != null
+          ? lastChangedAt.value
+          : this.lastChangedAt),
+      lastChangedBy: (lastChangedBy != null
+          ? lastChangedBy.value
+          : this.lastChangedBy),
+      name: (name != null ? name.value : this.name),
+      status: (status != null ? status.value : this.status),
+      versionCount: (versionCount != null
+          ? versionCount.value
+          : this.versionCount),
+    );
+  }
+}
+
+@JsonSerializable(explicitToJson: true)
+class TaskHistoryVersion {
+  const TaskHistoryVersion({
+    this.action,
+    this.actorId,
+    this.actorName,
+    this.id,
+    this.recordedAt,
+    this.sourceVersionId,
+    this.summary,
+    this.taskId,
+    this.version,
+  });
+
+  factory TaskHistoryVersion.fromJson(Map<String, dynamic> json) =>
+      _$TaskHistoryVersionFromJson(json);
+
+  static const toJsonFactory = _$TaskHistoryVersionToJson;
+  Map<String, dynamic> toJson() => _$TaskHistoryVersionToJson(this);
+
+  @JsonKey(name: 'action')
+  final String? action;
+  @JsonKey(name: 'actorId')
+  final int? actorId;
+  @JsonKey(name: 'actorName')
+  final String? actorName;
+  @JsonKey(name: 'id')
+  final int? id;
+  @JsonKey(name: 'recordedAt')
+  final String? recordedAt;
+  @JsonKey(name: 'sourceVersionId')
+  final int? sourceVersionId;
+  @JsonKey(name: 'summary')
+  final String? summary;
+  @JsonKey(name: 'taskId')
+  final int? taskId;
+  @JsonKey(name: 'version')
+  final int? version;
+  static const fromJsonFactory = _$TaskHistoryVersionFromJson;
+
+  @override
+  bool operator ==(Object other) {
+    return identical(this, other) ||
+        (other is TaskHistoryVersion &&
+            (identical(other.action, action) ||
+                const DeepCollectionEquality().equals(other.action, action)) &&
+            (identical(other.actorId, actorId) ||
+                const DeepCollectionEquality().equals(
+                  other.actorId,
+                  actorId,
+                )) &&
+            (identical(other.actorName, actorName) ||
+                const DeepCollectionEquality().equals(
+                  other.actorName,
+                  actorName,
+                )) &&
+            (identical(other.id, id) ||
+                const DeepCollectionEquality().equals(other.id, id)) &&
+            (identical(other.recordedAt, recordedAt) ||
+                const DeepCollectionEquality().equals(
+                  other.recordedAt,
+                  recordedAt,
+                )) &&
+            (identical(other.sourceVersionId, sourceVersionId) ||
+                const DeepCollectionEquality().equals(
+                  other.sourceVersionId,
+                  sourceVersionId,
+                )) &&
+            (identical(other.summary, summary) ||
+                const DeepCollectionEquality().equals(
+                  other.summary,
+                  summary,
+                )) &&
+            (identical(other.taskId, taskId) ||
+                const DeepCollectionEquality().equals(other.taskId, taskId)) &&
+            (identical(other.version, version) ||
+                const DeepCollectionEquality().equals(other.version, version)));
+  }
+
+  @override
+  String toString() => jsonEncode(this);
+
+  @override
+  int get hashCode =>
+      const DeepCollectionEquality().hash(action) ^
+      const DeepCollectionEquality().hash(actorId) ^
+      const DeepCollectionEquality().hash(actorName) ^
+      const DeepCollectionEquality().hash(id) ^
+      const DeepCollectionEquality().hash(recordedAt) ^
+      const DeepCollectionEquality().hash(sourceVersionId) ^
+      const DeepCollectionEquality().hash(summary) ^
+      const DeepCollectionEquality().hash(taskId) ^
+      const DeepCollectionEquality().hash(version) ^
+      runtimeType.hashCode;
+}
+
+extension $TaskHistoryVersionExtension on TaskHistoryVersion {
+  TaskHistoryVersion copyWith({
+    String? action,
+    int? actorId,
+    String? actorName,
+    int? id,
+    String? recordedAt,
+    int? sourceVersionId,
+    String? summary,
+    int? taskId,
+    int? version,
+  }) {
+    return TaskHistoryVersion(
+      action: action ?? this.action,
+      actorId: actorId ?? this.actorId,
+      actorName: actorName ?? this.actorName,
+      id: id ?? this.id,
+      recordedAt: recordedAt ?? this.recordedAt,
+      sourceVersionId: sourceVersionId ?? this.sourceVersionId,
+      summary: summary ?? this.summary,
+      taskId: taskId ?? this.taskId,
+      version: version ?? this.version,
+    );
+  }
+
+  TaskHistoryVersion copyWithWrapped({
+    Wrapped<String?>? action,
+    Wrapped<int?>? actorId,
+    Wrapped<String?>? actorName,
+    Wrapped<int?>? id,
+    Wrapped<String?>? recordedAt,
+    Wrapped<int?>? sourceVersionId,
+    Wrapped<String?>? summary,
+    Wrapped<int?>? taskId,
+    Wrapped<int?>? version,
+  }) {
+    return TaskHistoryVersion(
+      action: (action != null ? action.value : this.action),
+      actorId: (actorId != null ? actorId.value : this.actorId),
+      actorName: (actorName != null ? actorName.value : this.actorName),
+      id: (id != null ? id.value : this.id),
+      recordedAt: (recordedAt != null ? recordedAt.value : this.recordedAt),
+      sourceVersionId: (sourceVersionId != null
+          ? sourceVersionId.value
+          : this.sourceVersionId),
+      summary: (summary != null ? summary.value : this.summary),
+      taskId: (taskId != null ? taskId.value : this.taskId),
+      version: (version != null ? version.value : this.version),
     );
   }
 }

@@ -6,6 +6,7 @@ import '../features/home/admin_home_repository.dart';
 import '../features/audit/audit_repository.dart';
 import '../features/organization/organization_repository.dart';
 import '../features/personnel/personnel_repository.dart';
+import '../features/task_history/task_history_repository.dart';
 
 /// 管理端页面在运行时使用的真实应用层端口集合。
 ///
@@ -20,6 +21,7 @@ class AdminPageDependencies {
     required this.goals,
     required this.goalArchive,
     required this.audit,
+    this.taskHistory = const UnavailableTaskHistoryRepository(),
   });
 
   final AdminHomeRepository home;
@@ -28,6 +30,7 @@ class AdminPageDependencies {
   final AdminGoalRepository goals;
   final GoalArchiveRepository goalArchive;
   final AdminAuditRepository audit;
+  final TaskHistoryRepository taskHistory;
 
   /// 释放由本对象拥有的运行时资源；测试替身默认无操作。
   void dispose() {
