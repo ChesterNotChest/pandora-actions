@@ -714,7 +714,7 @@ void main() {
       await tester.tap(find.text('添加关联人'));
       await tester.pumpAndSettle();
 
-      expect(find.text('当前服务暂不可用，请稍后再试。'), findsOneWidget);
+      expect(find.text('服务暂时不可用，请稍后重试。'), findsOneWidget);
       expect(find.text('没有可关联的人员'), findsNothing);
       expect(find.text('重试'), findsOneWidget);
     });
@@ -932,28 +932,28 @@ void main() {
   });
 
   group('终止（进行中 + 创建者）', () {
-    testWidgets('确认对话框：取消不产生请求；确认后待关闭且不记录完成时间', (WidgetTester tester) async {
+    testWidgets('确认对话框：取消不产生请求；确认后待验收且不记录完成时间', (WidgetTester tester) async {
       final FakeTaskDetailRepository repository = FakeTaskDetailRepository(
         view: buildView(status: TaskStatus.ongoing),
       );
       await pumpPage(tester, repository: repository);
 
-      await tester.tap(find.text('申请关闭'));
+      await tester.tap(find.text('申请验收'));
       await tester.pumpAndSettle();
-      expect(find.text('申请关闭任务？'), findsOneWidget);
+      expect(find.text('申请验收任务？'), findsOneWidget);
 
       await tester.tap(find.text('取消'));
       await tester.pumpAndSettle();
       expect(repository.calls, <String>['load']);
       expect(find.text('进行中'), findsWidgets);
 
-      await tester.tap(find.text('申请关闭'));
+      await tester.tap(find.text('申请验收'));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('申请关闭').last);
+      await tester.tap(find.text('申请验收').last);
       await tester.pumpAndSettle();
 
       expect(repository.calls, <String>['load', 'terminate']);
-      expect(find.text('待关闭'), findsWidgets);
+      expect(find.text('待验收'), findsWidgets);
       expect(find.text('完成时间'), findsNothing);
       await drainSnackBar(tester);
     });
@@ -967,13 +967,13 @@ void main() {
       );
       await pumpPage(tester, repository: repository);
 
-      expect(find.text('申请关闭'), findsNothing);
+      expect(find.text('申请验收'), findsNothing);
       expect(find.text('进行中'), findsWidgets);
       expect(find.text('任务正在执行中。'), findsNothing);
       expect(find.text('说明'), findsNothing);
     });
 
-    testWidgets('已关闭任务不提供审核重提或终止，不常驻重复规则说明', (WidgetTester tester) async {
+    testWidgets('已完成任务不提供审核重提或终止，不常驻重复规则说明', (WidgetTester tester) async {
       final FakeTaskDetailRepository repository = FakeTaskDetailRepository(
         view: buildView(
           status: TaskStatus.closed,
@@ -982,17 +982,17 @@ void main() {
       );
       await pumpPage(tester, repository: repository);
 
-      expect(find.text('申请关闭'), findsNothing);
+      expect(find.text('申请验收'), findsNothing);
       expect(find.text('修改并重新提交'), findsNothing);
       expect(find.text('接受'), findsNothing);
       expect(find.text('驳回'), findsNothing);
       expect(find.text('编辑任务'), findsNothing);
-      expect(find.text('已关闭'), findsWidgets);
-      expect(find.text('任务已关闭：不能重新提交，也不能再次终止。'), findsNothing);
+      expect(find.text('已完成'), findsWidgets);
+      expect(find.text('任务已完成：不能重新提交，也不能再次终止。'), findsNothing);
       expect(find.text('完成时间'), findsOneWidget);
     });
 
-    testWidgets('待审核与已驳回不提供删除入口，进行中与已关闭保留', (WidgetTester tester) async {
+    testWidgets('待审核与已驳回不提供删除入口，进行中与已完成保留', (WidgetTester tester) async {
       Future<void> pumpWithStatus(TaskStatus status) async {
         final FakeTaskDetailRepository repository = FakeTaskDetailRepository(
           view: buildView(status: status),

@@ -10,6 +10,7 @@ import 'package:pandora_actions/core/ui/task_status.dart';
 import 'package:pandora_actions/field/features/annotations/annotation_repository.dart';
 import 'package:pandora_actions/field/features/task_detail/task_detail_models.dart';
 import 'package:pandora_actions/field/features/task_detail/task_detail_repository.dart';
+import 'package:pandora_actions/shared/people_lookup/people_lookup_repository.dart';
 
 /// 构造一个可读的任务视图，测试按需覆写字段。
 TaskDetailView buildView({
@@ -308,7 +309,33 @@ class FakeAnnotationRepository implements AnnotationRepository {
 }
 
 /// 人员目录替身。
-class FakeAssigneeDirectory implements TaskAssigneeDirectory {
+class FakeAssigneeDirectory
+    implements
+        TaskAssigneeDirectory,
+        PeopleLookupSource,
+        PeopleLookupRepository {
+  @override
+  PeopleLookupRepository get peopleLookupRepository => this;
+  @override
+  void invalidate() {}
+  @override
+  Future<List<PeopleLookupRow>> load(
+    PeopleLookupLocation location, {
+    required String keyword,
+    required PeopleLookupScope scope,
+  }) async => [
+    for (final person in await searchAssignable(keyword))
+      if (scope.allows(person.id))
+        PeopleLookupRow.person(
+          LookupPerson(
+            id: person.id,
+            name: person.name,
+            username: '',
+            position: '员工',
+          ),
+        ),
+  ];
+
   /// 目录里的人员；测试可直接改写（不通过构造参数）。
   List<TaskPerson> people = const <TaskPerson>[
     TaskPerson(id: 'u2', name: '李二'),

@@ -9,6 +9,7 @@ import 'package:pandora_actions/admin/features/organization/organization_models.
 import 'package:pandora_actions/admin/features/organization/organization_repository.dart';
 import 'package:pandora_actions/admin/features/organization/widgets/organization_common.dart';
 import 'package:pandora_actions/core/theme/app_theme.dart';
+import 'package:pandora_actions/core/ui/paper_ui.dart';
 
 /// 产品文案与界面中**不得出现**的实现状态词（接口 / 契约 / 端点 / 适配器 / 接入方式等）。
 ///
@@ -762,7 +763,7 @@ Future<void> pumpOrganizationPage(
   await tester.pumpAndSettle();
 }
 
-/// 在 `PaperDropdownField` 中选择一个人员。
+/// 在职工树选择页搜索并确认一个人员。
 ///
 /// 用**可点中**的候选项作为条件（下拉内部为测量而构建的隐藏项不可点中），
 /// 选完后等到对话框提交按钮重新可交互（菜单遮罩消失），再交给调用方继续断言。
@@ -771,12 +772,53 @@ Future<void> selectPersonOption(
   Key fieldKey,
   String personLabel,
 ) async {
-  await tester.tap(find.byKey(fieldKey));
+  await openPersonOptions(tester, fieldKey);
+  await confirmPersonOption(tester, personLabel);
+  await pumpUntilDialogSubmittable(tester);
+}
+
+Future<void> openPersonOptions(WidgetTester tester, Key fieldKey) async {
+  final button = find
+      .descendant(of: find.byKey(fieldKey), matching: find.byType(PaperButton))
+      .last;
+  await tester.ensureVisible(button);
+  await tester.tap(button);
   await pumpUntil(
     tester,
-    () => find.text(personLabel).hitTestable().evaluate().isNotEmpty,
-    describe: '候选「$personLabel」可点',
+    () => find.byKey(const Key('people-lookup-search')).evaluate().isNotEmpty,
+    describe: '职工树选择页面出现',
   );
-  await tester.tap(find.text(personLabel).hitTestable().last);
-  await pumpUntilDialogSubmittable(tester);
+  await tester.pumpAndSettle();
+}
+
+Future<void> searchPersonOption(WidgetTester tester, String label) async {
+  await tester.enterText(
+    find.byKey(const Key('people-lookup-search')),
+    label.split('（').first,
+  );
+  await tester.pumpAndSettle();
+}
+
+Finder personOption(String label) => find.descendant(
+  of: find.byType(ListTile),
+  matching: find.text(label.split('（').first),
+);
+
+Future<void> expectPersonOption(
+  WidgetTester tester,
+  String label,
+  Matcher matcher, {
+  String? reason,
+}) async {
+  await searchPersonOption(tester, label);
+  expect(personOption(label), matcher, reason: reason);
+}
+
+Future<void> confirmPersonOption(WidgetTester tester, String label) async {
+  await searchPersonOption(tester, label);
+  await tester.tap(personOption(label).last);
+  await tester.pumpAndSettle();
+  expect(tester.widget<Checkbox>(find.byType(Checkbox).last).value, isTrue);
+  await tester.tap(find.text('确认').hitTestable().last);
+  await tester.pumpAndSettle();
 }

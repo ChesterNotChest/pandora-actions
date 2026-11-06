@@ -69,8 +69,12 @@ public class TaskReviewReopener {
 
     /** 带操作者的实际编辑接缝；最高层操作者的有权编辑免审核。 */
     public void afterEdit(long taskId, long actorId) {
+        if (TaskRestoreContext.active()) return;
         evaluate(taskId, actorId, true);
     }
+
+    /** 同一次恢复的内容、关系、标签写完后只做一次重判。 */
+    public void afterRestore(long taskId, long actorId) { evaluate(taskId, actorId, true); }
 
     private void evaluate(long taskId, long actorId, boolean notify) {
         TaskAccessSnapshot task = repository.findAccessSnapshotByIdForUpdate(taskId)

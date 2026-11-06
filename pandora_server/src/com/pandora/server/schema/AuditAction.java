@@ -48,6 +48,7 @@ public enum AuditAction {
     TASK_RESUBMIT(AuditTargetType.TASK, false),
     TASK_TERMINATE(AuditTargetType.TASK, false),
     TASK_ASSIGNEES_REPLACE(AuditTargetType.TASK, false),
+    TASK_RESTORE(AuditTargetType.TASK, false),
     PERSONAL_TOP_TASKS_UPDATE(AuditTargetType.USER, false),
 
     JOURNAL_CREATE(AuditTargetType.JOURNAL, false),

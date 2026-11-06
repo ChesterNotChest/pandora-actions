@@ -64,6 +64,8 @@ enum AuditLogItemAction {
   taskTerminate('TASK_TERMINATE'),
   @JsonValue('TASK_ASSIGNEES_REPLACE')
   taskAssigneesReplace('TASK_ASSIGNEES_REPLACE'),
+  @JsonValue('TASK_RESTORE')
+  taskRestore('TASK_RESTORE'),
   @JsonValue('PERSONAL_TOP_TASKS_UPDATE')
   personalTopTasksUpdate('PERSONAL_TOP_TASKS_UPDATE'),
   @JsonValue('JOURNAL_CREATE')
