@@ -73,7 +73,8 @@ class TaskApiTest {
 
     private static final String VALID_BODY = """
             {"name":"写周报","detail":"本周详情",
-             "startTime":"2026-10-01T09:00:00+08:00","endTime":"2026-10-05T09:00:00+08:00"}
+             "startTime":"2026-10-01T09:00:00+08:00","endTime":"2026-10-05T09:00:00+08:00",
+             "assigneeUserIds":[2]}
             """;
 
     @Autowired
@@ -169,6 +170,7 @@ class TaskApiTest {
                                 {"name":"写周报","detail":"本周详情",
                                  "startTime":"2026-10-01T09:00:00+08:00",
                                  "endTime":"2026-10-05T09:00:00+08:00",
+                                 "assigneeUserIds":[2],
                                  "initialTagIds":[9,7,9]}
                                 """))
                 .andExpect(status().isOk());
@@ -285,6 +287,34 @@ class TaskApiTest {
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.error.code").value("VALIDATION_FAILED"))
                 .andExpect(jsonPath("$.error.fields.name").exists());
+
+        verifyNoInteractions(taskService);
+    }
+
+    @Test
+    @DisplayName("创建任务必须至少一个关联人：缺省与空数组都 400，且不进入服务层")
+    void missingAssigneesIsRejected() throws Exception {
+        String base = "{\"name\":\"写周报\","
+                + "\"startTime\":\"2026-10-01T09:00:00+08:00\","
+                + "\"endTime\":\"2026-10-05T09:00:00+08:00\"";
+
+        mockMvc.perform(post("/api/tasks")
+                        .header(TaskController.AUTHORIZATION_HEADER, AUTHORIZATION)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(base + "}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error.code").value("VALIDATION_FAILED"))
+                .andExpect(jsonPath("$.error.fields.assigneeUserIds")
+                        .value("请至少选择一个关联人"));
+
+        mockMvc.perform(post("/api/tasks")
+                        .header(TaskController.AUTHORIZATION_HEADER, AUTHORIZATION)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(base + ",\"assigneeUserIds\":[]}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error.code").value("VALIDATION_FAILED"))
+                .andExpect(jsonPath("$.error.fields.assigneeUserIds")
+                        .value("请至少选择一个关联人"));
 
         verifyNoInteractions(taskService);
     }

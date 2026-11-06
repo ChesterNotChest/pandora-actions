@@ -106,7 +106,8 @@ class TaskTextLimitHttpTest {
             throws Exception {
         String body = "{\"name\":\"" + name + "\",\"detail\":\"" + detail
                 + "\",\"startTime\":\"2026-10-01T09:00:00+08:00\","
-                + "\"endTime\":\"2026-10-05T09:00:00+08:00\"}";
+                + "\"endTime\":\"2026-10-05T09:00:00+08:00\","
+                + "\"assigneeUserIds\":[2]}";
         return mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders
                 .post("/api/tasks")
                 .header(TaskController.AUTHORIZATION_HEADER, AUTHORIZATION)

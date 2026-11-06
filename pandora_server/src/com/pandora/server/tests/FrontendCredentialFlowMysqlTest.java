@@ -171,7 +171,8 @@ class FrontendCredentialFlowMysqlTest {
         assertThat(report.path("canRetry").asBoolean()).isTrue();
 
         JsonNode submission = ok(post("/api/tasks").header("Authorization", staff), Map.of(
-                "name", "接口验收任务", "detail", "通过真实会话提交", "startTime", "2026-10-18T09:00:00+08:00", "endTime", "2026-10-19T09:00:00+08:00"));
+                "name", "接口验收任务", "detail", "通过真实会话提交", "startTime", "2026-10-18T09:00:00+08:00", "endTime", "2026-10-19T09:00:00+08:00",
+                "assigneeUserIds", java.util.List.of(staffId)));
         long taskId = submission.path("task").path("id").asLong();
         assertThat(submission.path("task").path("status").asText()).isEqualTo("PENDING_REVIEW");
         ok(post("/api/tasks/" + taskId + "/review").header("Authorization", admin), Map.of("decision", "ACCEPT"));

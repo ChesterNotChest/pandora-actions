@@ -31,6 +31,10 @@ class _GatedAvatarRepository implements AvatarRepository {
   final Map<String, Uint8List?> data = <String, Uint8List?>{};
   final Map<String, Completer<Uint8List?>> gates =
       <String, Completer<Uint8List?>>{};
+  final ChangeNotifier _updates = ChangeNotifier();
+
+  @override
+  Listenable get updates => _updates;
 
   @override
   Future<Uint8List?> read(String userId, {bool refresh = false}) {
@@ -43,12 +47,16 @@ class _GatedAvatarRepository implements AvatarRepository {
   Future<Uint8List> uploadOwn(Uint8List bytes) async => bytes;
 
   @override
-  void put(String userId, Uint8List bytes) => data[userId] = bytes;
+  void put(String userId, Uint8List bytes) {
+    data[userId] = bytes;
+    _updates.notifyListeners();
+  }
 
   @override
   void invalidate(String userId) {
     data.remove(userId);
     gates.remove(userId);
+    _updates.notifyListeners();
   }
 }
 
@@ -140,6 +148,31 @@ void main() {
           tester.widget<Baseline>(baselineWidget).baseline,
       closeTo(46, .5),
     );
+  });
+
+  testWidgets('本人上传新头像后首页问候立即刷新，无需重建页面', (WidgetTester tester) async {
+    final FakeAvatarRepository avatars = FakeAvatarRepository();
+    await pumpHome(
+      tester,
+      user: testUser(name: '顾言'),
+      avatarRepository: avatars,
+      clock: _MutableClock(_instantAt(10, 0)),
+    );
+
+    final Finder avatarImage = find.descendant(
+      of: find.byType(UserAvatar),
+      matching: find.byType(Image),
+    );
+    expect(avatarImage, findsNothing);
+    expect(find.text('顾'), findsOneWidget);
+
+    // 换头像发生在「我的」页：端口写入新字节并广播，首页保持挂载也要换图。
+    avatars.put('user-a', testAvatarPng());
+    await tester.pump();
+    await tester.pump();
+
+    expect(avatarImage, findsOneWidget);
+    expect(find.text('顾'), findsNothing);
   });
 
   testWidgets('时段在 04-59-05-00-11-00-13-00-18-00 边界切换', (

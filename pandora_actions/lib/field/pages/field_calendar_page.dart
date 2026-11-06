@@ -98,6 +98,11 @@ class FieldCalendarPageState extends State<FieldCalendarPage>
   bool _dragging = false;
   bool _reduceMotion = false;
 
+  /// 月视图定时刷新：页面可见且处于月层级时每 15 秒静默重读一次。
+  static const Duration _monthRefreshInterval = Duration(seconds: 15);
+  Timer? _monthRefreshTimer;
+  bool _monthRefreshing = false;
+
   CalendarLevel? _deckLevel;
   String? _activeSignature;
   DateTime? _activeAnchor;
@@ -161,6 +166,8 @@ class FieldCalendarPageState extends State<FieldCalendarPage>
 
   @override
   void dispose() {
+    _monthRefreshTimer?.cancel();
+    _monthRefreshTimer = null;
     _controller.removeListener(_onControllerChanged);
     _controller.dispose();
     _deckAnimation
@@ -173,6 +180,8 @@ class FieldCalendarPageState extends State<FieldCalendarPage>
   }
 
   void _onControllerChanged() {
+    // 层级切换（月/周/日）时同步定时器：只有月视图需要定期刷新。
+    _syncMonthRefreshTimer();
     if (mounted) setState(() {});
   }
 
@@ -193,6 +202,43 @@ class FieldCalendarPageState extends State<FieldCalendarPage>
     }
     _controller.setVisible(effective);
     if (effective) unawaited(_controller.ensureLoaded());
+    _syncMonthRefreshTimer();
+  }
+
+  /// 月视图的 15 秒定期刷新开关。
+  ///
+  /// 只在「页面可见 + 月层级」时计时：不可见、被详情遮挡、应用退到后台
+  /// （由 [FieldPageFrame] 回调为不可见）或切到周/日视图都立即停止，
+  /// 避免后台请求与无意义的流量。刷新沿用 [CalendarController.refresh]，
+  /// 保留旧内容与滚动位置，不打断用户操作。
+  void _syncMonthRefreshTimer() {
+    final bool shouldRefresh =
+        _scopeVisible &&
+        _frameVisible &&
+        _controller.level == CalendarLevel.month;
+    if (!shouldRefresh) {
+      _monthRefreshTimer?.cancel();
+      _monthRefreshTimer = null;
+      return;
+    }
+    _monthRefreshTimer ??= Timer.periodic(
+      _monthRefreshInterval,
+      (_) => unawaited(_refreshVisibleMonth()),
+    );
+  }
+
+  Future<void> _refreshVisibleMonth() async {
+    if (!mounted || _monthRefreshing) return;
+    if (!_scopeVisible || !_frameVisible) return;
+    if (_controller.level != CalendarLevel.month) return;
+    _monthRefreshing = true;
+    try {
+      await _controller.refresh();
+    } catch (_) {
+      // 定时刷新失败保留现有内容；页面自己的读取反馈负责展示失败与重试。
+    } finally {
+      _monthRefreshing = false;
+    }
   }
 
   // ---- 整页轨道 ---------------------------------------------------------

@@ -341,11 +341,17 @@ class TaskDetailDraft {
   /// 提交前的校验。返回字段 → 明确错误文字；空表示可提交。
   ///
   /// 只校验已确认的业务约束：必填字段缺失、起止时间非法
-  /// （`backend--task` 的 `VALIDATION_FAILED`）。不新增未确认的必填项。
-  Map<TaskDraftField, String> validate() {
+  /// （`backend--task` 的 `VALIDATION_FAILED`）。
+  ///
+  /// [requireAssignees] 仅创建任务时为 true：创建必须至少有一个关联人，
+  /// 与服务端创建接口的边界校验同一口径；编辑/重提沿用默认 false，不新增必填。
+  Map<TaskDraftField, String> validate({bool requireAssignees = false}) {
     final Map<TaskDraftField, String> errors = <TaskDraftField, String>{};
     if (name.trim().isEmpty) {
       errors[TaskDraftField.name] = '请填写任务名称';
+    }
+    if (requireAssignees && assignees.isEmpty) {
+      errors[TaskDraftField.assignees] = '请至少选择一个关联人';
     }
     final String? nameOverflow = TaskTextLimits.nameOverflowError(name);
     if (nameOverflow != null) {

@@ -78,6 +78,11 @@ public class TaskController {
     public ApiResponse<TaskSubmissionResponse> create(
             @RequestHeader(name = AUTHORIZATION_HEADER, required = false) String token,
             @Valid @RequestBody TaskCreateRequest request) {
+        // 创建任务必须有至少一个关联人：在 HTTP 边界拒绝，避免产生无责任人任务。
+        // 放在请求体校验之后、服务层之前，错误结构与其它字段校验一致。
+        if (request.assigneeUserIds() == null || request.assigneeUserIds().isEmpty()) {
+            throw ApiException.validation("assigneeUserIds", "请至少选择一个关联人");
+        }
         return ApiResponse.ok(taskService.create(actorId(token), request));
     }
 

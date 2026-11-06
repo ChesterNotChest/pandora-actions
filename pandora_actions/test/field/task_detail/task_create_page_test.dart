@@ -126,6 +126,31 @@ Future<void> _submit(WidgetTester tester) async {
   await tester.pump(const Duration(milliseconds: 300));
 }
 
+/// 创建任务必须至少一个关联人：从假目录里选第一位并确认。
+///
+/// 选择浮层里有搜索输入框，光标闪烁会让 `pumpAndSettle` 永不收敛；
+/// 这里用定长帧推进代替。
+Future<void> _pickAssignee(WidgetTester tester) async {
+  final Finder add = find.text('添加关联人');
+  await tester.ensureVisible(add);
+  await tester.pump();
+  await tester.tap(add);
+  await tester.pump();
+  await tester.pump(const Duration(milliseconds: 400));
+  await tester.pump();
+  await tester.tap(
+    find.descendant(
+      of: find.widgetWithText(PaperCheckboxField, '李二'),
+      matching: find.byType(Checkbox),
+    ),
+  );
+  await tester.pump();
+  await tester.pump(const Duration(milliseconds: 200));
+  await tester.tap(find.text('确认'));
+  await tester.pump();
+  await tester.pump(const Duration(milliseconds: 400));
+}
+
 void main() {
   testWidgets('新建任务页提交生成真实领域草稿并回到详情回调', (tester) async {
     _useTallViewport(tester);
@@ -153,15 +178,44 @@ void main() {
 
     await tester.enterText(find.byKey(const Key('task-create-name')), '新任务');
     await tester.enterText(find.byKey(const Key('task-create-detail')), '创建详情');
+    await _pickAssignee(tester);
 
     await _submit(tester);
 
     expect(repository.calls, contains('create'));
     expect(repository.lastDraft?.name, '新任务');
     expect(repository.lastDraft?.detail, '创建详情');
-    expect(repository.lastDraft?.assignees, isEmpty);
+    expect(repository.lastDraft?.assignees, hasLength(1));
     expect(created?.id, isNotEmpty);
     expect(find.byKey(const Key('task-create-error')), findsNothing);
+  });
+
+  testWidgets('未选择关联人时创建被拦下，不发请求并提示必填', (tester) async {
+    _useTallViewport(tester);
+    final FakeTaskDetailRepository repository = FakeTaskDetailRepository(
+      view: buildView(),
+    );
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.light(),
+        home: FieldTaskCreatePage(
+          repository: repository,
+          assigneeDirectory: FakeAssigneeDirectory(),
+          onBack: () {},
+          onCreated: (_) {},
+        ),
+      ),
+    );
+
+    await tester.enterText(find.byKey(const Key('task-create-name')), '没有关联人');
+    await _submit(tester);
+
+    expect(repository.calls, isNot(contains('create')));
+    expect(
+      find.byKey(const Key('task-create-assignees-error')),
+      findsOneWidget,
+    );
+    expect(find.text('请至少选择一个关联人'), findsOneWidget);
   });
 
   testWidgets('新建任务页服务端失败保留输入并显示领域失败文字', (tester) async {
@@ -186,6 +240,7 @@ void main() {
     );
 
     await tester.enterText(find.byKey(const Key('task-create-name')), '重复任务');
+    await _pickAssignee(tester);
     await _submit(tester);
 
     expect(find.byKey(const Key('task-create-error')), findsOneWidget);
@@ -312,6 +367,7 @@ void main() {
       findsOneWidget,
     );
 
+    await _pickAssignee(tester);
     await _submit(tester);
     expect(repository.calls, contains('create'));
     expect(repository.lastDraft?.startAt, DateTime.utc(2026, 9, 20));
@@ -344,6 +400,7 @@ void main() {
     );
     await _selectDay(tester, year: 2026, month: 9, day: 20);
     await _confirmPicker(tester);
+    await _pickAssignee(tester);
 
     await _scrollToSubmit(tester);
     await tester.pump();
@@ -452,6 +509,7 @@ void main() {
       findsOneWidget,
     );
 
+    await _pickAssignee(tester);
     await _submit(tester);
     expect(repository.calls, contains('create'));
     expect(repository.lastDraft?.startAt, DateTime.utc(2026, 10, 23, 14, 30));
@@ -582,6 +640,7 @@ void main() {
       find.byKey(const Key('task-create-name')),
       '提交中不可改时间',
     );
+    await _pickAssignee(tester);
     await _scrollToSubmit(tester);
     await tester.tap(find.byKey(const Key('task-create-submit')));
     await tester.pump();
@@ -641,6 +700,7 @@ void main() {
     );
     await tester.enterText(find.byKey(const Key('task-create-name')), '跨日默认值');
 
+    await _pickAssignee(tester);
     await _submit(tester);
     expect(repository.lastDraft?.startAt, DateTime.utc(2026, 10, 23));
     expect(repository.lastDraft?.deadline, DateTime.utc(2026, 10, 23, 1));
@@ -691,6 +751,7 @@ void main() {
       findsOneWidget,
     );
 
+    await _pickAssignee(tester);
     await _submit(tester);
     expect(find.text('截止时间不能早于开始时间'), findsOneWidget);
     expect(repository.calls, isNot(contains('create')));
@@ -805,6 +866,7 @@ void main() {
     await tester.enterText(find.byKey(const Key('task-create-name')), '全天任务');
 
     await toggleAllDay(tester);
+    await _pickAssignee(tester);
     await _submit(tester);
 
     expect(repository.calls, contains('create'));
@@ -828,6 +890,7 @@ void main() {
       findsOneWidget,
     );
 
+    await _pickAssignee(tester);
     await _submit(tester);
 
     expect(repository.lastDraft?.allDay, isFalse);
@@ -849,6 +912,7 @@ void main() {
       findsOneWidget,
     );
 
+    await _pickAssignee(tester);
     await _submit(tester);
     expect(find.text('截止日期不能早于开始日期'), findsOneWidget);
     expect(repository.calls, isNot(contains('create')));

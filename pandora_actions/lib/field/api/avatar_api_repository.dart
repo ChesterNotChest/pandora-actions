@@ -1,5 +1,4 @@
-import 'dart:typed_data';
-
+import 'package:flutter/foundation.dart';
 import 'package:pandora_actions/core/errors/app_failure.dart';
 import 'package:pandora_actions/shared/avatar/avatar_repository.dart';
 import 'package:pandora_actions/shared/avatar/avatar_transport.dart';
@@ -9,11 +8,17 @@ import 'package:pandora_actions/shared/avatar/avatar_transport.dart';
 /// 读取结果按用户 id 缓存在本会话内；未设置、无权限、文件缺失都按“无图”
 /// 返回 null，由 UI 回退文字头像。网络/服务端错误继续抛出，避免把失败伪装成
 /// 没有头像。
-class AvatarApiRepository implements AvatarRepository {
+///
+/// 自身也是头像变化的通知源：上传成功写入缓存后广播，已挂载的头像组件
+/// （首页问候、「我的」页、人员页）无需重建即可重读新字节。
+class AvatarApiRepository extends ChangeNotifier implements AvatarRepository {
   AvatarApiRepository(this.transport);
 
   final AvatarTransport transport;
   final Map<String, Future<Uint8List?>> _cache = <String, Future<Uint8List?>>{};
+
+  @override
+  Listenable get updates => this;
 
   @override
   Future<Uint8List?> read(String userId, {bool refresh = false}) async {
@@ -69,8 +74,12 @@ class AvatarApiRepository implements AvatarRepository {
   void put(String userId, Uint8List bytes) {
     final Uint8List copy = Uint8List.fromList(bytes);
     _cache[userId] = Future<Uint8List?>.value(copy);
+    notifyListeners();
   }
 
   @override
-  void invalidate(String userId) => _cache.remove(userId);
+  void invalidate(String userId) {
+    if (_cache.remove(userId) == null) return;
+    notifyListeners();
+  }
 }

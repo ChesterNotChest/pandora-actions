@@ -52,6 +52,7 @@ class UserAvatar extends StatefulWidget {
 
 class _UserAvatarState extends State<UserAvatar> {
   AvatarRepository? _repository;
+  Listenable? _updates;
   Future<Uint8List?>? _future;
   int _generation = 0;
   bool _forceRefresh = false;
@@ -69,6 +70,7 @@ class _UserAvatarState extends State<UserAvatar> {
         widget.repository ?? AvatarRepositoryScope.maybeOf(context);
     if (!identical(resolved, _repository)) {
       _repository = resolved;
+      _bindUpdates(resolved);
       _load();
     }
   }
@@ -78,6 +80,8 @@ class _UserAvatarState extends State<UserAvatar> {
     super.didUpdateWidget(oldWidget);
     if (widget.userId != oldWidget.userId ||
         !identical(widget.repository, oldWidget.repository)) {
+      _repository = widget.repository ?? _repository;
+      _bindUpdates(_repository);
       _forceRefresh = true;
       _load();
       return;
@@ -87,6 +91,28 @@ class _UserAvatarState extends State<UserAvatar> {
       // 若此时再次强制走网络，回读失败会把已成功的上传显示成文字回退。
       _load();
     }
+  }
+
+  /// 订阅头像端口的字节变化：本人上传成功后，首页等已挂载的头像不必重建
+  /// 也能重读会话缓存拿到新图。
+  void _bindUpdates(AvatarRepository? repository) {
+    final Listenable? next = repository?.updates;
+    if (identical(next, _updates)) return;
+    _updates?.removeListener(_onUpdates);
+    _updates = next;
+    _updates?.addListener(_onUpdates);
+  }
+
+  void _onUpdates() {
+    if (!mounted) return;
+    _load();
+  }
+
+  @override
+  void dispose() {
+    _updates?.removeListener(_onUpdates);
+    _updates = null;
+    super.dispose();
   }
 
   void _load() {

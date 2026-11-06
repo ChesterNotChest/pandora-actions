@@ -186,7 +186,9 @@ class _FieldTaskCreatePageState extends State<FieldTaskCreatePage> {
       allDay: _allDay,
       initialTags: List<TagLabel>.unmodifiable(_initialTags),
     );
-    final Map<TaskDraftField, String> errors = draft.validate();
+    final Map<TaskDraftField, String> errors = draft.validate(
+      requireAssignees: true,
+    );
     if (errors.isNotEmpty) {
       setState(() {
         _errors = errors;
@@ -388,6 +390,16 @@ class _FieldTaskCreatePageState extends State<FieldTaskCreatePage> {
                         ),
                     ],
                   ),
+                if (_errors[TaskDraftField.assignees] != null) ...<Widget>[
+                  const SizedBox(height: AppSpace.xs),
+                  Text(
+                    _errors[TaskDraftField.assignees]!,
+                    key: const Key('task-create-assignees-error'),
+                    style: text.body.copyWith(
+                      color: AppTheme.colors(context).danger,
+                    ),
+                  ),
+                ],
                 const SizedBox(height: AppSpace.xs),
                 Align(
                   alignment: Alignment.centerLeft,

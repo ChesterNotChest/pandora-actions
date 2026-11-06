@@ -213,6 +213,10 @@ class _GatedAvatarRepository implements AvatarRepository {
   final Map<String, Uint8List?> data = <String, Uint8List?>{};
   final Map<String, Completer<Uint8List?>> gates =
       <String, Completer<Uint8List?>>{};
+  final ChangeNotifier _updates = ChangeNotifier();
+
+  @override
+  Listenable get updates => _updates;
 
   @override
   Future<Uint8List?> read(String userId, {bool refresh = false}) {
@@ -225,8 +229,14 @@ class _GatedAvatarRepository implements AvatarRepository {
   Future<Uint8List> uploadOwn(Uint8List bytes) async => bytes;
 
   @override
-  void put(String userId, Uint8List bytes) => data[userId] = bytes;
+  void put(String userId, Uint8List bytes) {
+    data[userId] = bytes;
+    _updates.notifyListeners();
+  }
 
   @override
-  void invalidate(String userId) => data.remove(userId);
+  void invalidate(String userId) {
+    data.remove(userId);
+    _updates.notifyListeners();
+  }
 }
