@@ -245,11 +245,11 @@ void _expectHomeCompactTop(WidgetTester tester, _HeaderExample example) {
   expect(topRect.top, closeTo(greetingRect.bottom, 0.5));
   expect(topRect.height, greaterThanOrEqualTo(48));
   expect(
-    find.descendant(of: summary, matching: find.text('公司十大目标')),
+    find.descendant(of: summary, matching: find.text('事件纪')),
     findsOneWidget,
   );
   expect(
-    find.descendant(of: summary, matching: find.text('公司十大重要事项')),
+    find.descendant(of: summary, matching: find.text('任务看板')),
     findsOneWidget,
   );
 
