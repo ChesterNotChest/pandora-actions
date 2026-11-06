@@ -1,20 +1,32 @@
 # Spec Delta
 
+## RENAMED Requirements
+
+- FROM: `### Requirement: 本人资料更新仅写四个字段`
+- TO: `### Requirement: 本人资料更新仅写三个字段`
+
 ## MODIFIED Requirements
 
 ### Requirement: 本人资料更新仅写三个字段
 
-本人资料更新 SHALL 只写入邮箱、电话号码与 MBTI 三个字段。自助修改的请求形状 SHALL NOT 包含姓名、身份证号、职位与生日；请求即使携带生日字段，系统 SHALL 视为未知字段忽略，SHALL NOT 改写既有生日。管理端人员更新仍按管理形状保留生日与职位。
+本人资料更新 SHALL 只写入电话号码、邮箱与 MBTI 三个字段。自助修改的请求形状 SHALL NOT 包含姓名、身份证号、职位与生日。请求体携带的未知字段仍按 `backend--user`「请求体未知字段被拒绝」处理：整单返回 400 `VALIDATION_FAILED`，服务端不读取、不写入这些字段 —— 旧客户端携带生日的请求将整单被拒，生日不可再经本人路径改写。管理端人员更新仍按管理形状保留生日与职位。
 
-#### Scenario: 本人不再改生日
+姓名与身份证号只出现在管理端形状中，「仅管理员可改」由形状与服务层的字段读取范围共同保证，SHALL NOT 依赖前端隐藏控件实现。
 
-- **WHEN** 用户提交不含生日的资料更新
-- **THEN** 邮箱、电话与 MBTI 按请求更新，生日保持原值
+#### Scenario: 本人更新三个字段
 
-#### Scenario: 携带生日被忽略
+- **WHEN** 本人提交电话号码、邮箱或 MBTI
+- **THEN** 只写这三个字段，其余字段（含生日）保持原值
 
-- **WHEN** 旧客户端或脚本在本人资料更新请求中携带生日字段
-- **THEN** 生日字段被忽略，既有生日不变，其余合法字段照常更新
+#### Scenario: 本人资料提交不改变身份或职位
+
+- **WHEN** 本人请求体携带 `realName`、`idCard`、`birthday` 或 `position`
+- **THEN** 整单返回 HTTP 400 与 `VALIDATION_FAILED`，三个可写字段也不写入；不得忽略未声明字段后继续保存
+
+#### Scenario: 管理员本人资料入口同样受限
+
+- **WHEN** 管理员走本人的自助入口提交姓名、身份证号或生日
+- **THEN** 同样整单拒绝 —— 改身份字段与生日只能走管理端更新接口
 
 ## ADDED Requirements
 
