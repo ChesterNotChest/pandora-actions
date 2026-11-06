@@ -138,7 +138,11 @@ void main() {
       expect(AdminRoutes.businessPaths, isNot(contains('/system')));
       expect(AdminPageBindings.production.forPath('/system'), isNull);
       expect(AdminRoutes.businessPaths, contains(AdminRoutes.audit));
-      await pumpAdminApp(tester, session: admittedSession(), initialLocation: '/system');
+      await pumpAdminApp(
+        tester,
+        session: admittedSession(),
+        initialLocation: '/system',
+      );
       expect(find.text('找不到该页面'), findsOneWidget);
       expect(find.text('系统信息'), findsNothing);
     });

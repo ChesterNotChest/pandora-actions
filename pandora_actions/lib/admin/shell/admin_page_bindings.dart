@@ -331,7 +331,6 @@ void returnFromGoalArchive(BuildContext context) {
   context.go(AdminRoutes.goals);
 }
 
-
 Widget _auditPage(BuildContext context, GoRouterState state) {
   final dependencies = AdminPageDependenciesScope.maybeOf(context);
   final runtime = RuntimeScope.maybeOf(context);

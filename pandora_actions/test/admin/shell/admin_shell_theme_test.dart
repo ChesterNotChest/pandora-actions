@@ -155,11 +155,7 @@ void main() {
     }
     // 面包屑与页脚使用同一主题角色，检查工作区两端的对比度。
     final Color muted = AppTheme.dark().colorScheme.onSurfaceVariant;
-    _expectReadable(
-      muted,
-      gradient.colors.first,
-      '工作区左上面包屑',
-    );
+    _expectReadable(muted, gradient.colors.first, '工作区左上面包屑');
     _expectReadable(muted, gradient.colors.last, '工作区右下页脚');
   });
 
@@ -231,19 +227,33 @@ void main() {
       size: const Size(320, 240),
       textScale: 2,
     );
-    expect(find.byKey(const ValueKey<String>('admin-shell-vertical-scroll')), findsOneWidget);
-    expect(find.byKey(const ValueKey<String>('admin-shell-horizontal-scroll')), findsOneWidget);
+    expect(
+      find.byKey(const ValueKey<String>('admin-shell-vertical-scroll')),
+      findsOneWidget,
+    );
+    expect(
+      find.byKey(const ValueKey<String>('admin-shell-horizontal-scroll')),
+      findsOneWidget,
+    );
     final vertical = tester.state<ScrollableState>(
-      find.descendant(
-        of: find.byKey(const ValueKey<String>('admin-shell-vertical-scroll')),
-        matching: find.byType(Scrollable),
-      ).first,
+      find
+          .descendant(
+            of: find.byKey(
+              const ValueKey<String>('admin-shell-vertical-scroll'),
+            ),
+            matching: find.byType(Scrollable),
+          )
+          .first,
     );
     final horizontal = tester.state<ScrollableState>(
-      find.descendant(
-        of: find.byKey(const ValueKey<String>('admin-shell-horizontal-scroll')),
-        matching: find.byType(Scrollable),
-      ).first,
+      find
+          .descendant(
+            of: find.byKey(
+              const ValueKey<String>('admin-shell-horizontal-scroll'),
+            ),
+            matching: find.byType(Scrollable),
+          )
+          .first,
     );
     expect(vertical.position.maxScrollExtent, greaterThan(0));
     expect(horizontal.position.maxScrollExtent, greaterThan(0));

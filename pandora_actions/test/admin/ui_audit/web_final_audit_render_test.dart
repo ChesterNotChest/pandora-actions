@@ -291,7 +291,6 @@ void main() {
       expect(find.text('没有更多了'), findsOneWidget);
       await capture(tester, 'archive-$suffix');
     });
-
   }
 
   testWidgets('人员详情浮层 1024×768、1.3：标签与操作可读', (WidgetTester tester) async {
