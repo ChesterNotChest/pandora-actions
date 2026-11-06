@@ -172,8 +172,11 @@ class _ConfigRow extends StatelessWidget {
     return Material(
       type: MaterialType.transparency,
       child: Container(
-        margin: const EdgeInsets.only(bottom: 7),
-        padding: const EdgeInsets.symmetric(vertical: 2, horizontal: 8),
+        // 1600×900、100% 下十项配置与底部“保存配置”必须同屏可见。
+        // 行间距压到 4，行内不再加垂直内边距；44/48 的拖动与移出命中范围
+        // 保持不变，保证紧凑后仍可直接操作。
+        margin: const EdgeInsets.only(bottom: AppSpace.xxs),
+        padding: const EdgeInsets.symmetric(horizontal: 8),
         decoration: BoxDecoration(
           color: colors.surface,
           borderRadius: BorderRadius.circular(12),

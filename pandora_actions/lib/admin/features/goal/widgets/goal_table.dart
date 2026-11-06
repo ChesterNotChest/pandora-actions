@@ -213,7 +213,9 @@ class GoalTableRow extends StatelessWidget {
     }
 
     return Container(
-      padding: const EdgeInsets.symmetric(vertical: AppSpace.xs),
+      // 1600×900 下目标池十行与底部“没有更多了”必须同时可见。
+      // 只压缩行内上下留白；加入配置/编辑/归档的 44/48 命中区域不缩小。
+      padding: const EdgeInsets.symmetric(vertical: 6),
       decoration: decoration,
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.center,

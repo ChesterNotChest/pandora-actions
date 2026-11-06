@@ -1,4 +1,7 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pandora_actions/admin/features/audit/audit_models.dart';
 import 'package:pandora_actions/admin/features/audit/audit_repository.dart';
@@ -14,6 +17,27 @@ DateTime auditClock() => DateTime.utc(2026, 10, 25, 4);
 DateTime auditStatsAsOf() => DateTime.utc(2026, 10, 28);
 
 const BusinessTime auditBusinessTime = BusinessTime.defaults;
+
+bool _auditNotoLoaded = false;
+
+/// 载入产物内嵌的 NotoSansSC，让日期等宽度断言按生产字体而不是测试替身
+/// Ahem 计算；每个测试文件调用一次即可。
+Future<void> loadAuditNotoFont() async {
+  if (_auditNotoLoaded) return;
+  final File font = File(
+    '${Directory.current.path}${Platform.pathSeparator}assets'
+    '${Platform.pathSeparator}fonts'
+    '${Platform.pathSeparator}NotoSansSC-VF.ttf',
+  );
+  if (!font.existsSync()) {
+    throw StateError('找不到内嵌字体：${font.path}');
+  }
+  final Uint8List bytes = font.readAsBytesSync();
+  final FontLoader loader = FontLoader(AppTheme.fontFamily)
+    ..addFont(Future<ByteData>.value(ByteData.sublistView(bytes)));
+  await loader.load();
+  _auditNotoLoaded = true;
+}
 
 /// 测试替身：记录每次查询，可注入列表/统计响应或挂起 Future。
 class FakeAdminAuditRepository implements AdminAuditRepository {

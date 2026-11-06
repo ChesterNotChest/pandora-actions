@@ -57,7 +57,7 @@ class AppColors extends ThemeExtension<AppColors> implements TaskColors {
     paper: const Color(0xFFEAF4FA),
     surface: const Color(0xFFFEFEFE),
     ink: const Color(0xFF121416),
-    inkMuted: const Color(0xFF758399),
+    inkMuted: const Color(0xFF5A6678),
     butter: const Color(0xFFFBF4E2),
     coral: const Color(0xFFFBEFF3),
     mint: const Color(0xFFECF6E8),

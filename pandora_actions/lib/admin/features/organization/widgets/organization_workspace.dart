@@ -51,6 +51,17 @@ class OrganizationWorkspace extends StatefulWidget {
   /// 并排布局中的组织树栏宽度。
   static const double treePaneWidth = 500;
 
+  /// 上下堆叠时每个面板的最小高度。低于该高度时整页纵向滚动，
+  /// 而不是把组织树和详情各压成一条窄缝。
+  static const double stackedPanelMinHeight = 300;
+
+  /// 上下堆叠时单个面板的最大高度，避免超高层窗口里一屏只看到一个面板。
+  static const double stackedPanelMaxHeight = 560;
+
+  /// 堆叠区域低于该高度时才启用整页滚动。1024×768、1.0/1.3 字号下
+  /// 仍保持原 1:1 分栏，避免滚动改变既有键盘/指针操作路径。
+  static const double stackedScrollMinBodyHeight = 400;
+
   @override
   State<OrganizationWorkspace> createState() => _OrganizationWorkspaceState();
 }
@@ -167,7 +178,7 @@ class _WorkspaceBody extends StatelessWidget {
         ],
       );
     }
-    return AsyncRegion(
+    final Widget state = AsyncRegion(
       phase: controller.phase,
       loadingLabel: '正在加载组织架构',
       errorTitle: '组织架构加载失败',
@@ -189,6 +200,24 @@ class _WorkspaceBody extends StatelessWidget {
             )
           : null,
       onRefreshSemanticsAction: controller.refresh,
+    );
+    return LayoutBuilder(
+      builder: (BuildContext context, BoxConstraints constraints) {
+        // 空态/失败态的固定面板在矮窗口、2 倍字号下也会超过可用高度；
+        // 与主从布局一样改为可滚动，保证说明与动作都可达。
+        if (!constraints.hasBoundedHeight ||
+            constraints.maxHeight >=
+                OrganizationWorkspace.stackedScrollMinBodyHeight) {
+          return state;
+        }
+        return SingleChildScrollView(
+          key: const Key('org.state.scroll'),
+          child: ConstrainedBox(
+            constraints: BoxConstraints(minHeight: constraints.maxHeight),
+            child: state,
+          ),
+        );
+      },
     );
   }
 }
@@ -242,44 +271,78 @@ class _MasterDetail extends StatelessWidget {
         final stacked =
             constraints.maxWidth < OrganizationWorkspace.sideBySideMinWidth ||
             textScale > OrganizationWorkspace.stackedTextScale;
-        final panels = stacked
-            ? Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  // 组织树是浏览主体：堆叠时不再让它只占 2/5。1:1 给树列表留出
-                  // 可浏览的高度（1024×768、1.3 字号下从不足一行提升到两行以上），
-                  // 详情仍在自身区域内滚动、动作区固定在底部。
-                  Expanded(
-                    child: OrganizationTreePanel(controller: controller),
-                  ),
-                  const SizedBox(height: AppSpace.md),
-                  Expanded(
-                    child: OrganizationDetailPanel(
-                      controller: controller,
-                      onOpenPersonnel: onOpenPersonnel,
-                    ),
-                  ),
-                ],
-              )
-            : Row(
+        if (stacked) {
+          final double available = boundedHeight
+              ? constraints.maxHeight
+              : math.max(320.0, MediaQuery.sizeOf(context).height * 0.5);
+          // 只有矮窗口或文字放大时才让整页滚动。常规 1024×768、1.0/1.3
+          // 字号仍按原 1:1 分栏，树节点与详情动作保持既有可达路径。
+          if (available < OrganizationWorkspace.stackedScrollMinBodyHeight ||
+              textScale > OrganizationWorkspace.stackedTextScale) {
+            // 上下堆叠不再把两个面板强行各分一半高度。矮窗口（例如工作区
+            // 只有 250 高）里 1:1 会让树头和筛选占满全部高度，列表被压到 0
+            // 并盖住筛选。这里给每个面板保留可浏览高度，整页纵向滚动。
+            final double panelHeight = math.max(
+              OrganizationWorkspace.stackedPanelMinHeight,
+              math.min(
+                OrganizationWorkspace.stackedPanelMaxHeight,
+                available * 0.65,
+              ),
+            );
+            return SingleChildScrollView(
+              key: const Key('org.workspace.scroll'),
+              child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   SizedBox(
-                    width: math.min(
-                      OrganizationWorkspace.treePaneWidth,
-                      constraints.maxWidth * 0.42,
-                    ),
+                    height: panelHeight,
                     child: OrganizationTreePanel(controller: controller),
                   ),
-                  const SizedBox(width: AppSpace.lg),
-                  Expanded(
+                  const SizedBox(height: AppSpace.md),
+                  SizedBox(
+                    height: panelHeight,
                     child: OrganizationDetailPanel(
                       controller: controller,
                       onOpenPersonnel: onOpenPersonnel,
                     ),
                   ),
                 ],
-              );
+              ),
+            );
+          }
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Expanded(child: OrganizationTreePanel(controller: controller)),
+              const SizedBox(height: AppSpace.md),
+              Expanded(
+                child: OrganizationDetailPanel(
+                  controller: controller,
+                  onOpenPersonnel: onOpenPersonnel,
+                ),
+              ),
+            ],
+          );
+        }
+        final panels = Row(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            SizedBox(
+              width: math.min(
+                OrganizationWorkspace.treePaneWidth,
+                constraints.maxWidth * 0.42,
+              ),
+              child: OrganizationTreePanel(controller: controller),
+            ),
+            const SizedBox(width: AppSpace.lg),
+            Expanded(
+              child: OrganizationDetailPanel(
+                controller: controller,
+                onOpenPersonnel: onOpenPersonnel,
+              ),
+            ),
+          ],
+        );
         if (boundedHeight) return panels;
         // 宿主若以无界滚动区承载内容：退化为按视口计算的固定高度，
         // 保证区内滚动与主从边界成立，不产生无界约束。
@@ -309,61 +372,116 @@ class _ScopeBar extends StatelessWidget {
     final viewer = controller.viewer;
     final policy = controller.policy;
     final snapshot = controller.snapshot;
+    final String viewerLabel = viewer == null
+        ? '正在加载身份…'
+        : '${viewer.displayName} · ${viewer.position.label}';
+    final String? countLabel = snapshot == null
+        ? null
+        : '${snapshot.departments.length} 个部门 / ${snapshot.teamCount} 个团队';
+    final List<Widget> actions = <Widget>[
+      if (onReturn != null)
+        PaperButton(
+          key: OrganizationKeys.returnToOrigin,
+          label: returnLabel,
+          icon: PaperGlyph.back,
+          variant: PaperButtonVariant.secondary,
+          onPressed: onReturn,
+        ),
+      if (policy?.canCreateDepartment ?? false)
+        PaperButton(
+          key: OrganizationKeys.createDepartment,
+          label: '新建部门',
+          icon: PaperGlyph.plus,
+          variant: PaperButtonVariant.secondary,
+          // 打开对话框的动作不返回 Future（见上：避免按钮停留在提交中）。
+          onPressed: () =>
+              unawaited(showCreateDepartmentDialog(context, controller)),
+        ),
+    ];
     return PaperCard(
       key: OrganizationKeys.scopeBar,
       padding: const EdgeInsets.all(AppSpace.sm),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          PaperIcon(PaperGlyph.person, semanticLabel: '当前登录身份'),
-          const SizedBox(width: AppSpace.iconText),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
+      child: LayoutBuilder(
+        builder: (BuildContext context, BoxConstraints constraints) {
+          final double textScale = MediaQuery.textScalerOf(context).scale(1);
+          // 1024×768 的卡片内容宽约 684，仍保持单行身份 + 数量 + 动作；
+          // 960 及以下窗口或文字放大时才拆成两段。
+          final bool compact = constraints.maxWidth < 660 || textScale > 1.3;
+          if (compact) {
+            // 窄栏或文字放大时，把身份/数量与动作分成两段；动作可换行，
+            // 不再让固定宽度按钮把身份文字挤成一列单字。
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: <Widget>[
                 Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
+                    PaperIcon(PaperGlyph.person, semanticLabel: '当前登录身份'),
+                    const SizedBox(width: AppSpace.iconText),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: <Widget>[
+                          OrganizationEllipsisText(
+                            viewerLabel,
+                            style: text.nav,
+                          ),
+                          if (countLabel != null)
+                            Padding(
+                              padding: const EdgeInsets.only(top: AppSpace.xxs),
+                              child: Text(
+                                countLabel,
+                                style: text.dense.copyWith(
+                                  color: colors.inkMuted,
+                                ),
+                              ),
+                            ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+                if (actions.isNotEmpty) ...<Widget>[
+                  const SizedBox(height: AppSpace.xs),
+                  Wrap(
+                    spacing: AppSpace.sm,
+                    runSpacing: AppSpace.xs,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: actions,
+                  ),
+                ],
+              ],
+            );
+          }
+          return Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: <Widget>[
+              PaperIcon(PaperGlyph.person, semanticLabel: '当前登录身份'),
+              const SizedBox(width: AppSpace.iconText),
+              Expanded(
+                child: Row(
                   children: [
                     Expanded(
                       child: OrganizationEllipsisText(
-                        viewer == null
-                            ? '正在加载身份…'
-                            : '${viewer.displayName} · ${viewer.position.label}',
+                        viewerLabel,
                         style: text.nav,
                       ),
                     ),
-                    if (snapshot != null)
+                    if (countLabel != null)
                       Text(
-                        '${snapshot.departments.length} 个部门 / ${snapshot.teamCount} 个团队',
+                        countLabel,
                         style: text.dense.copyWith(color: colors.inkMuted),
                       ),
                   ],
                 ),
+              ),
+              for (final action in actions) ...<Widget>[
+                const SizedBox(width: AppSpace.sm),
+                action,
               ],
-            ),
-          ),
-          if (onReturn != null) ...[
-            const SizedBox(width: AppSpace.sm),
-            PaperButton(
-              key: OrganizationKeys.returnToOrigin,
-              label: returnLabel,
-              icon: PaperGlyph.back,
-              variant: PaperButtonVariant.secondary,
-              onPressed: onReturn,
-            ),
-          ],
-          if (policy?.canCreateDepartment ?? false) ...[
-            const SizedBox(width: AppSpace.sm),
-            PaperButton(
-              key: OrganizationKeys.createDepartment,
-              label: '新建部门',
-              icon: PaperGlyph.plus,
-              variant: PaperButtonVariant.secondary,
-              // 打开对话框的动作不返回 Future（见上：避免按钮停留在提交中）。
-              onPressed: () =>
-                  unawaited(showCreateDepartmentDialog(context, controller)),
-            ),
-          ],
-        ],
+            ],
+          );
+        },
       ),
     );
   }

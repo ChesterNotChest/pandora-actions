@@ -55,34 +55,36 @@ class _PersonnelCredentialDialog extends StatelessWidget {
       title: Text(isReset ? '密码已重置' : '人员已创建', style: text.section),
       content: SizedBox(
         width: 420,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: <Widget>[
-            Text(
-              isReset
-                  ? '系统已为 $subject 生成新密码，旧密码立即失效。'
-                  : '系统已为 $subject 生成初始密码。',
-              style: text.body,
-            ),
-            const SizedBox(height: AppSpace.sm),
-            Text(
-              '密码只显示这一次，关闭后无法再次查看。请立即交付给本人。',
-              style: text.dense.copyWith(color: colors.danger),
-            ),
-            const SizedBox(height: AppSpace.md),
-            PaperCard(
-              emphasized: true,
-              padding: const EdgeInsets.symmetric(
-                horizontal: AppSpace.md,
-                vertical: AppSpace.sm,
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: <Widget>[
+              Text(
+                isReset
+                    ? '系统已为 $subject 生成新密码，旧密码立即失效。'
+                    : '系统已为 $subject 生成初始密码。',
+                style: text.body,
               ),
-              child: Semantics(
-                label: '一次性密码',
-                child: ReadOnlyText(credential.password, style: text.section),
+              const SizedBox(height: AppSpace.sm),
+              Text(
+                '密码只显示这一次，关闭后无法再次查看。请立即交付给本人。',
+                style: text.dense.copyWith(color: colors.danger),
               ),
-            ),
-          ],
+              const SizedBox(height: AppSpace.md),
+              PaperCard(
+                emphasized: true,
+                padding: const EdgeInsets.symmetric(
+                  horizontal: AppSpace.md,
+                  vertical: AppSpace.sm,
+                ),
+                child: Semantics(
+                  label: '一次性密码',
+                  child: ReadOnlyText(credential.password, style: text.section),
+                ),
+              ),
+            ],
+          ),
         ),
       ),
       actions: <Widget>[

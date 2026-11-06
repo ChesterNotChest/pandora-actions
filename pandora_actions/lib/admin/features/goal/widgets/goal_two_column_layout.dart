@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:pandora_actions/core/theme/app_theme.dart';
 
@@ -23,10 +25,42 @@ class GoalTwoColumnLayout extends StatelessWidget {
   final double minHeight;
   final double gap;
 
+  /// 低于该可用宽度时改为上下排列（1024 工作区、200% 系统缩放下仍可用）。
+  static const double stackedBreakpoint = 700;
+
+  /// 文字放大超过该倍数时改为上下排列，避免两个窄列里标题与动作互相挤压。
+  static const double stackedTextScale = 1.6;
+
   @override
   Widget build(BuildContext context) {
     return LayoutBuilder(
       builder: (BuildContext context, BoxConstraints constraints) {
+        final double textScale = MediaQuery.textScalerOf(context).scale(1);
+        final bool stacked =
+            constraints.maxWidth < stackedBreakpoint ||
+            textScale > stackedTextScale;
+        final double available = constraints.maxHeight.isFinite
+            ? constraints.maxHeight
+            : math.max(minHeight, MediaQuery.sizeOf(context).height);
+        if (stacked) {
+          // 上下排列时不再把两栏各压进半屏：每栏保留完整列头、可滚动列表
+          // 与页脚，整页纵向滚动。桌面 1600×900、100% 仍走下面的并排布局。
+          final double panelHeight = math.max(
+            minHeight,
+            math.min(560.0, available * 0.78),
+          );
+          return SingleChildScrollView(
+            key: const ValueKey<String>('goal-layout-scroll'),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: <Widget>[
+                SizedBox(height: panelHeight, child: left),
+                SizedBox(height: gap),
+                SizedBox(height: panelHeight, child: right),
+              ],
+            ),
+          );
+        }
         final double height = constraints.maxHeight.isFinite
             ? constraints.maxHeight
             : minHeight;

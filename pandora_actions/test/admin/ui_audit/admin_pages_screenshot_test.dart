@@ -9,8 +9,6 @@ import 'package:pandora_actions/admin/pages/admin_goal_page.dart';
 import 'package:pandora_actions/admin/pages/admin_home_page.dart';
 import 'package:pandora_actions/admin/pages/admin_organization_page.dart';
 import 'package:pandora_actions/admin/pages/admin_personnel_page.dart';
-import 'package:pandora_actions/admin/pages/admin_system_page.dart';
-import 'package:pandora_actions/admin/features/system/system_models.dart';
 import 'package:pandora_actions/admin/shell/admin_routes.dart';
 
 import '../audit/audit_test_support.dart'
@@ -28,7 +26,6 @@ import '../audit/audit_test_support.dart'
         taskUpdateEntry;
 import '../goal_archive/goal_archive_test_doubles.dart';
 import '../organization/organization_test_support.dart';
-import '../system/system_widget_test_support.dart';
 import 'web_final_audit_fixtures.dart';
 import 'web_ui_audit_support.dart';
 
@@ -129,6 +126,28 @@ void main() {
     );
   });
 
+  testWidgets('深色系统日志页截图', (WidgetTester tester) async {
+    final repository = FakeAdminAuditRepository(
+      handler: (AuditQuery query) => Future<AuditPage>.value(
+        auditPageOf(<AuditEntry>[taskUpdateEntry(), failedCreateEntry()]),
+      ),
+      statsHandler: () async => auditZeroStats(),
+    );
+    await pumpAuditPage(
+      tester,
+      viewport: const Size(1600, 900),
+      location: AdminRoutes.audit,
+      brightness: Brightness.dark,
+      page: AdminAuditPage(
+        repository: repository,
+        clock: auditClock,
+        businessTime: auditBusinessTime,
+      ),
+    );
+    expect(drainLayoutExceptions(tester), isEmpty);
+    await captureAuditPng(tester, 'admin-audit-list-1600x900-dark', directory: output);
+  });
+
   testWidgets('系统日志页截图（展开 JSON 树）', (WidgetTester tester) async {
     final FakeAdminAuditRepository repository = FakeAdminAuditRepository(
       handler: (AuditQuery query) => Future<AuditPage>.value(
@@ -222,18 +241,4 @@ void main() {
     auditNote('admin page screenshot audit trigger -> $path');
   });
 
-  testWidgets('系统信息页截图', (WidgetTester tester) async {
-    await shot(
-      tester,
-      'admin-system-1366x768-light',
-      AdminSystemPage(
-        factsSource: FakeRuntimeFactsSource(
-          platformIdentifier: 'web/wasm',
-          buildMode: RuntimeBuildMode.release,
-          rendererName: 'CanvasKit（WebAssembly 2D 渲染）',
-        ),
-      ),
-      AdminRoutes.system,
-    );
-  });
 }

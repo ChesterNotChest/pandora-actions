@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
@@ -68,7 +69,7 @@ class AdminShell extends StatelessWidget {
         body: LayoutBuilder(
           builder: (context, constraints) {
             final narrow = constraints.maxWidth < narrowBreakpoint;
-            return Row(
+            final Widget workspace = Row(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: <Widget>[
                 AdminNavRail(
@@ -84,9 +85,9 @@ class AdminShell extends StatelessWidget {
                       children: <Widget>[
                         Text(
                           '管理后台 / ${location.contains('archive') ? '目标管理 / 已归档目标' : AdminNav.items.where((item) => item.matches(location)).map((item) => item.label).firstOrNull ?? '首页'}',
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 12,
-                            color: Color(0xFF758399),
+                            color: scheme.onSurfaceVariant,
                           ),
                         ),
                         const SizedBox(height: 20),
@@ -127,12 +128,12 @@ class AdminShell extends StatelessWidget {
                           const SizedBox(height: 32),
                         Expanded(child: child),
                         const SizedBox(height: 20),
-                        const Text(
+                        Text(
                           'PANDORA ACTIONS / WORKSPACE',
                           style: TextStyle(
                             fontSize: 10,
                             letterSpacing: 1.5,
-                            color: Color(0xFF92A4BD),
+                            color: scheme.onSurfaceVariant,
                             fontWeight: FontWeight.w700,
                           ),
                         ),
@@ -142,6 +143,27 @@ class AdminShell extends StatelessWidget {
                 ),
               ],
             );
+            // 极小视口或大字号时，保留页面可读的最小空间并允许双向滚动，
+            // 不把整个界面压缩到不可读，也不让固定页眉挤占工作区。
+            final double scale = MediaQuery.textScalerOf(context).scale(1);
+            final double minWidth = math.max(480, 360 * scale);
+            final double minHeight = 300 * math.max(1, scale);
+            if (constraints.maxWidth < minWidth ||
+                constraints.maxHeight < minHeight) {
+              return SingleChildScrollView(
+                key: const ValueKey<String>('admin-shell-vertical-scroll'),
+                child: SingleChildScrollView(
+                  key: const ValueKey<String>('admin-shell-horizontal-scroll'),
+                  scrollDirection: Axis.horizontal,
+                  child: SizedBox(
+                    width: math.max(minWidth, constraints.maxWidth),
+                    height: math.max(minHeight, constraints.maxHeight),
+                    child: workspace,
+                  ),
+                ),
+              );
+            }
+            return workspace;
           },
         ),
       ),

@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:pandora_actions/core/theme/app_theme.dart';
@@ -68,6 +69,18 @@ class AdminPersonnelPage extends StatefulWidget {
 }
 
 class _AdminPersonnelPageState extends State<AdminPersonnelPage> {
+  /// 低于该可用高度时，页头与列表改为整页纵向滚动，避免页头把列表和
+  /// 分页页脚压到不可见；1600×900 等常规桌面高度不会触发。
+  static const double _compactHeightBreakpoint = 480;
+
+  /// 整页滚动时给列表保留的最小内容高度，列表继续在自己的区域内分页滚动。
+  static const double _scrollContentMinHeight = 560;
+
+  /// 工具栏单行排布所需的最小内容宽度；窄于该值时搜索框独占一行。
+  /// 1024×768 的工作区内容宽约 660，仍保持单行（与既有参考一致）；
+  /// 960 及以下窗口才拆成两行。
+  static const double _toolbarRowMinWidth = 640;
+
   late PersonnelListController _controller;
   final TextEditingController _keywordController = TextEditingController();
   bool _openingForm = false;
@@ -311,33 +324,58 @@ class _AdminPersonnelPageState extends State<AdminPersonnelPage> {
       child: AnimatedBuilder(
         animation: _controller,
         builder: (BuildContext context, Widget? child) {
-          return Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: <Widget>[
-              PaperCard(
-                color: AppTheme.colors(context).sky,
-                padding: const EdgeInsets.fromLTRB(24, 18, 24, 12),
-                child: Column(
-                  children: <Widget>[
-                    _buildHeader(context, text),
-                    _buildToolbar(context),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 20),
-              Expanded(
-                child: PullToRefresh(
-                  onRefresh: _controller.refresh,
-                  child: PaperCard(
-                    padding: const EdgeInsets.all(24),
-                    child: _buildContent(context),
+          final Widget page = _buildPageContent(context, text);
+          return LayoutBuilder(
+            builder: (BuildContext context, BoxConstraints constraints) {
+              // 矮窗口（例如 1080p 系统缩放到 200%，或 960×540 工作区）里，
+              // 页头 + 分页页脚会比可用高度还高。此时让整页纵向滚动，并给
+              // 列表保留一个可浏览的最小高度；不压缩字号、不裁切页脚。
+              final bool needsPageScroll =
+                  constraints.maxHeight.isFinite &&
+                  constraints.maxHeight < _compactHeightBreakpoint;
+              if (!needsPageScroll) return page;
+              return SingleChildScrollView(
+                key: const Key('personnel-page-scroll'),
+                child: SizedBox(
+                  height: math.max(
+                    _scrollContentMinHeight,
+                    constraints.maxHeight,
                   ),
+                  child: page,
                 ),
-              ),
-            ],
+              );
+            },
           );
         },
       ),
+    );
+  }
+
+  Widget _buildPageContent(BuildContext context, AppTextStyles text) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: <Widget>[
+        PaperCard(
+          color: AppTheme.colors(context).sky,
+          padding: const EdgeInsets.fromLTRB(24, 18, 24, 12),
+          child: Column(
+            children: <Widget>[
+              _buildHeader(context, text),
+              _buildToolbar(context),
+            ],
+          ),
+        ),
+        const SizedBox(height: 20),
+        Expanded(
+          child: PullToRefresh(
+            onRefresh: _controller.refresh,
+            child: PaperCard(
+              padding: const EdgeInsets.all(24),
+              child: _buildContent(context),
+            ),
+          ),
+        ),
+      ],
     );
   }
 
@@ -377,63 +415,92 @@ class _AdminPersonnelPageState extends State<AdminPersonnelPage> {
   }
 
   Widget _buildToolbar(BuildContext context) {
+    final Widget search = PaperTextField(
+      key: const Key('personnel-search'),
+      label: '搜索人员',
+      hintText: '姓名、登录名或电话',
+      controller: _keywordController,
+      textInputAction: TextInputAction.search,
+      onFieldSubmitted: (String value) => _applyKeyword(),
+    );
+    final Widget status = PaperDropdownField<PersonnelStatusFilter>(
+      key: const Key('personnel-status-filter'),
+      label: '状态',
+      value: _controller.query.status,
+      items: <PaperDropdownItem<PersonnelStatusFilter>>[
+        for (final PersonnelStatusFilter filter in PersonnelStatusFilter.values)
+          PaperDropdownItem<PersonnelStatusFilter>(
+            value: filter,
+            label: filter.label,
+          ),
+      ],
+      onChanged: _applyStatus,
+    );
+    final Widget searchButton = PaperButton(
+      label: '搜索',
+      icon: PaperGlyph.search,
+      variant: PaperButtonVariant.secondary,
+      height: 40,
+      onPressed: _applyKeyword,
+    );
+    final PaperButton? clearButton = _controller.query.hasFilters
+        ? PaperButton(
+            label: '清除筛选',
+            variant: PaperButtonVariant.secondary,
+            height: 40,
+            onPressed: _clearFilters,
+          )
+        : null;
+
     return Padding(
       padding: const EdgeInsets.only(bottom: AppSpace.sm),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: <Widget>[
-          Expanded(
-            child: PaperTextField(
-              key: const Key('personnel-search'),
-              label: '搜索人员',
-              hintText: '姓名、登录名或电话',
-              controller: _keywordController,
-              textInputAction: TextInputAction.search,
-              onFieldSubmitted: (String value) => _applyKeyword(),
-            ),
-          ),
-          const SizedBox(width: AppSpace.sm),
-          SizedBox(
-            width: 160,
-            child: PaperDropdownField<PersonnelStatusFilter>(
-              key: const Key('personnel-status-filter'),
-              label: '状态',
-              value: _controller.query.status,
-              items: <PaperDropdownItem<PersonnelStatusFilter>>[
-                for (final PersonnelStatusFilter filter
-                    in PersonnelStatusFilter.values)
-                  PaperDropdownItem<PersonnelStatusFilter>(
-                    value: filter,
-                    label: filter.label,
-                  ),
+      child: LayoutBuilder(
+        builder: (BuildContext context, BoxConstraints constraints) {
+          final double textScale = MediaQuery.textScalerOf(context).scale(1);
+          // 窄工具栏不再把搜索、状态、按钮硬塞进一行：搜索独占一行，
+          // 筛选项与动作在下一行换行排列。页面本身在矮视口下已可滚动。
+          if (constraints.maxWidth < _toolbarRowMinWidth) {
+            final double statusWidth =
+                160 * textScale.clamp(1.0, 1.6).toDouble();
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: <Widget>[
+                search,
+                const SizedBox(height: AppSpace.xs),
+                Wrap(
+                  spacing: AppSpace.sm,
+                  runSpacing: AppSpace.xs,
+                  crossAxisAlignment: WrapCrossAlignment.end,
+                  children: <Widget>[
+                    SizedBox(width: statusWidth, child: status),
+                    searchButton,
+                    ?clearButton,
+                  ],
+                ),
               ],
-              onChanged: _applyStatus,
-            ),
-          ),
-          const SizedBox(width: AppSpace.sm),
-          Padding(
-            padding: const EdgeInsets.only(top: AppSpace.md),
-            child: PaperButton(
-              label: '搜索',
-              icon: PaperGlyph.search,
-              variant: PaperButtonVariant.secondary,
-              height: 40,
-              onPressed: _applyKeyword,
-            ),
-          ),
-          if (_controller.query.hasFilters) ...<Widget>[
-            const SizedBox(width: AppSpace.sm),
-            Padding(
-              padding: const EdgeInsets.only(top: AppSpace.md),
-              child: PaperButton(
-                label: '清除筛选',
-                variant: PaperButtonVariant.secondary,
-                height: 40,
-                onPressed: _clearFilters,
+            );
+          }
+          return Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: <Widget>[
+              Expanded(child: search),
+              const SizedBox(width: AppSpace.sm),
+              SizedBox(width: 160, child: status),
+              const SizedBox(width: AppSpace.sm),
+              Padding(
+                padding: const EdgeInsets.only(top: AppSpace.md),
+                child: searchButton,
               ),
-            ),
-          ],
-        ],
+              if (clearButton != null) ...<Widget>[
+                const SizedBox(width: AppSpace.sm),
+                Padding(
+                  padding: const EdgeInsets.only(top: AppSpace.md),
+                  child: clearButton,
+                ),
+              ],
+            ],
+          );
+        },
       ),
     );
   }

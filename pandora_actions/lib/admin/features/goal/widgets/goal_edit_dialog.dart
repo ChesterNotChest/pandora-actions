@@ -108,28 +108,30 @@ class _GoalEditDialogState extends State<GoalEditDialog> {
       title: Text(widget.title, style: text.section),
       content: SizedBox(
         width: 420,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: <Widget>[
-            PaperTextField(
-              label: widget.fieldLabel,
-              controller: _controller,
-              errorText: _fieldError,
-              minLines: 2,
-              maxLines: 4,
-              enabled: !_submitting,
-              textInputAction: TextInputAction.newline,
-            ),
-            if (_submitError != null)
-              Padding(
-                padding: const EdgeInsets.only(top: AppSpace.xs),
-                child: Text(
-                  _submitError!,
-                  style: text.dense.copyWith(color: colors.danger),
-                ),
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: <Widget>[
+              PaperTextField(
+                label: widget.fieldLabel,
+                controller: _controller,
+                errorText: _fieldError,
+                minLines: 2,
+                maxLines: 4,
+                enabled: !_submitting,
+                textInputAction: TextInputAction.newline,
               ),
-          ],
+              if (_submitError != null)
+                Padding(
+                  padding: const EdgeInsets.only(top: AppSpace.xs),
+                  child: Text(
+                    _submitError!,
+                    style: text.dense.copyWith(color: colors.danger),
+                  ),
+                ),
+            ],
+          ),
         ),
       ),
       actions: <Widget>[

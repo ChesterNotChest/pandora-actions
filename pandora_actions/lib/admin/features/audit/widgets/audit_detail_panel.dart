@@ -105,34 +105,41 @@ class AuditDetailPanel extends StatelessWidget {
                           ),
                         ),
                         const SizedBox(width: AppSpace.xs),
-                        Text(entry.resultLabel, style: styles.dense),
-                        if (entry.isTrigger) ...<Widget>[
-                          const SizedBox(width: AppSpace.xs),
-                          Container(
-                            key: triggerKey(entry.id),
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: AppSpace.sm,
-                              vertical: 1,
-                            ),
-                            decoration: BoxDecoration(
-                              color: Color.alphaBlend(
-                                colors.butter.withValues(alpha: 0.65),
-                                colors.surface,
-                              ),
-                              borderRadius: AppRadius.chipBorder,
-                              border: Border.all(
-                                color: colors.hairline,
-                                width: AppStroke.hair,
-                              ),
-                            ),
-                            child: Text(
-                              AuditTexts.triggerLabel,
-                              style: styles.dense.copyWith(
-                                fontWeight: FontWeight.w600,
-                              ),
-                            ),
+                        Expanded(
+                          child: Wrap(
+                            crossAxisAlignment: WrapCrossAlignment.center,
+                            spacing: AppSpace.xs,
+                            runSpacing: AppSpace.xxs,
+                            children: <Widget>[
+                              Text(entry.resultLabel, style: styles.dense),
+                              if (entry.isTrigger)
+                                Container(
+                                  key: triggerKey(entry.id),
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: AppSpace.sm,
+                                    vertical: 1,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: Color.alphaBlend(
+                                      colors.butter.withValues(alpha: 0.65),
+                                      colors.surface,
+                                    ),
+                                    borderRadius: AppRadius.chipBorder,
+                                    border: Border.all(
+                                      color: colors.hairline,
+                                      width: AppStroke.hair,
+                                    ),
+                                  ),
+                                  child: Text(
+                                    AuditTexts.triggerLabel,
+                                    style: styles.dense.copyWith(
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                  ),
+                                ),
+                            ],
                           ),
-                        ],
+                        ),
                       ],
                     ),
                     if (entry.isFailure) ...<Widget>[
@@ -197,7 +204,15 @@ class AuditDetailPanel extends StatelessWidget {
                   ],
                 ),
               ];
-              if (constraints.maxWidth < 900) {
+              // 三栏详情需要足够的横向空间；浏览器字号或缩放放大后按同比例
+              // 提高门槛，提前改为单栏纵向阅读，避免快照列被挤到不可读。
+              final TextScaler scaler = MediaQuery.textScalerOf(context);
+              final double textScale =
+                  (scaler.scale(AppDims.denseSize) / AppDims.denseSize).clamp(
+                    1.0,
+                    2.0,
+                  );
+              if (constraints.maxWidth < 900 * textScale) {
                 return Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: sections,

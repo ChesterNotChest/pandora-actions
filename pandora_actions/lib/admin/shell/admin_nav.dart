@@ -9,7 +9,7 @@ import 'admin_routes.dart';
 /// 目标（目标设定与归档）→ 系统与运行时（运行时信息）。
 ///
 /// 分组名与条目名不重复：分组是闭环名，条目才是页面名
-/// （例如分组「系统与运行时」下的条目是「系统信息」）。
+/// 分组名称描述导航条目的业务领域。
 enum AdminNavGroup {
   overview('概览'),
   organization('组织与人事'),
@@ -102,12 +102,11 @@ class AdminRouteContext {
 
 /// 管理端导航注册表。
 ///
-/// 六个条目固定为 首页 / 人员管理 / 组织架构 / 目标管理 / 系统信息 / 系统日志：
+/// 条目为首页 / 人员管理 / 组织架构 / 目标管理 / 系统日志：
 /// - 「目标管理」是目标管理页入口（含公司十大目标展示配置与目标池）；
 /// - Web 不提供任务管理，导航与分组文案不得继续暗示任务闭环；
 /// - 归档目标页**不是**导航项，只由目标管理页进入；
-/// - “系统日志”与“系统信息”同属“系统与运行时”，其中系统日志只在管理员
-///   会话下展示；导航可见性不承担授权，业务动作仍由服务端判定。
+/// - “系统日志”只在管理员会话下展示；导航可见性不承担授权，业务动作仍由服务端判定。
 class AdminNav {
   const AdminNav._();
 
@@ -150,16 +149,6 @@ class AdminNav {
     matchesSubPaths: true,
   );
 
-  static const AdminNavItem system = AdminNavItem(
-    id: 'system',
-    path: AdminRoutes.system,
-    label: '系统信息',
-    description: '运行平台、构建模式与渲染器',
-    group: AdminNavGroup.system,
-    icon: Icons.info_outline,
-    matchesSubPaths: true,
-  );
-
   /// 系统日志：技术上是已提交业务写操作的操作审计，UI 名称为“系统日志”。
   ///
   /// 入口只对管理员展示；服务端 `mng:view:audt` 仍是唯一授权判据。
@@ -179,7 +168,6 @@ class AdminNav {
     personnel,
     organization,
     goals,
-    system,
     audit,
   ];
 
@@ -197,7 +185,7 @@ class AdminNav {
         AdminNavGroup.overview: <AdminNavItem>[home],
         AdminNavGroup.organization: <AdminNavItem>[personnel, organization],
         AdminNavGroup.operation: <AdminNavItem>[goals],
-        AdminNavGroup.system: <AdminNavItem>[system, audit],
+        AdminNavGroup.system: <AdminNavItem>[audit],
       };
 
   /// 指定会话事实下可见的导航条目。

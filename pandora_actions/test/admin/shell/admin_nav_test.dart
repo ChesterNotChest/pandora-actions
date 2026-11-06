@@ -10,13 +10,12 @@ import 'support/admin_shell_test_support.dart';
 /// 主规格「导航按业务闭环组织」与「管理端导航提供目标管理入口」的行为验证。
 void main() {
   group('导航按业务闭环分组', () {
-    test('恰好六个条目，顺序与路径固定', () {
+    test('恰好五个条目，顺序与路径固定', () {
       expect(AdminNav.items.map((item) => item.id).toList(), <String>[
         'home',
         'personnel',
         'organization',
         'goals',
-        'system',
         'audit',
       ]);
       expect(AdminNav.items.map((item) => item.path).toList(), <String>[
@@ -24,7 +23,6 @@ void main() {
         '/personnel',
         '/org',
         '/goals',
-        '/system',
         '/audit',
       ]);
     });
@@ -87,7 +85,7 @@ void main() {
       );
       expect(
         AdminNav.groupedItems[AdminNavGroup.system]!.map((item) => item.id),
-        <String>['system', 'audit'],
+        <String>['audit'],
       );
 
       // 分组覆盖全部条目，且没有条目落在多个分组。
@@ -235,22 +233,15 @@ void main() {
   });
 
   group('导航与授权分离', () {
-    testWidgets('systemGroupContainsSystemLogAndSystemInfo', (tester) async {
+    testWidgets('systemGroupContainsOnlySystemLog', (tester) async {
       await pumpAdminApp(tester, session: admittedSession());
 
       expect(find.text('系统与运行时'), findsOneWidget);
-      final Finder systemTile = find.byKey(
-        const ValueKey<String>('admin-nav-system'),
-      );
       final Finder auditTile = find.byKey(
         const ValueKey<String>('admin-nav-audit'),
       );
-      expect(systemTile, findsOneWidget);
+      expect(find.text('系统信息'), findsNothing);
       expect(auditTile, findsOneWidget);
-      expect(
-        find.descendant(of: systemTile, matching: find.text('系统信息')),
-        findsOneWidget,
-      );
       expect(
         find.descendant(of: auditTile, matching: find.text('系统日志')),
         findsOneWidget,
@@ -263,7 +254,7 @@ void main() {
       expect(tester.widget<AdminNavTile>(auditTile).selected, isTrue);
     });
 
-    testWidgets('五个基础条目对五种已认证职位一致可见，系统日志仅管理员可见', (tester) async {
+    testWidgets('四个基础条目对五种已认证职位一致可见，系统日志仅管理员可见', (tester) async {
       const positions = <AdminPosition>[
         AdminPosition.administrator,
         AdminPosition.founder,

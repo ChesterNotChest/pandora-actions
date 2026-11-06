@@ -24,8 +24,6 @@ class AdminRoutes {
   /// 归档目标页：由目标管理页进入，不是导航项。
   static const String goalArchive = '/goals/archive';
 
-  static const String system = '/system';
-
   /// 管理端系统日志（只读操作审计）。
   static const String audit = '/audit';
 
@@ -42,7 +40,6 @@ class AdminRoutes {
     organization,
     goals,
     goalArchive,
-    system,
     audit,
   ];
 
@@ -61,7 +58,6 @@ class AdminRoutes {
     organization: 'frontend--admin-organization',
     goals: 'frontend--admin-goal',
     goalArchive: 'frontend--admin-goal-archive',
-    system: 'frontend--admin-system',
     audit: 'frontend--admin-operation-audit',
   };
 

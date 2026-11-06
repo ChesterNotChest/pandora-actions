@@ -48,6 +48,10 @@ Future<void> _pumpProductionAuditRoute(
 }
 
 void main() {
+  setUpAll(() async {
+    await loadAuditNotoFont();
+  });
+
   testWidgets('adminRouteShowsSystemLogListNotRuntimeFacts', (
     WidgetTester tester,
   ) async {

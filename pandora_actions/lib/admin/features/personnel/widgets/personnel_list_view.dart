@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:pandora_actions/admin/shell/admin_long_text.dart';
@@ -39,7 +40,11 @@ class PersonnelListView extends StatelessWidget {
   Widget build(BuildContext context) {
     return LayoutBuilder(
       builder: (BuildContext context, BoxConstraints constraints) {
-        final bool wide = constraints.maxWidth >= wideBreakpoint;
+        // 固定宽度的表格列在文字放大后会互相挤压；按“等效列宽”切换卡片，
+        // 保证 1600×900、100% 仍是参考表格，放大文字时改用同字段卡片。
+        final double textScale = MediaQuery.textScalerOf(context).scale(1);
+        final bool wide =
+            constraints.maxWidth >= wideBreakpoint * math.max(1.0, textScale);
         return PagedListView<Personnel>(
           controller: controller.paged,
           header: wide ? const _TableHeader() : null,
