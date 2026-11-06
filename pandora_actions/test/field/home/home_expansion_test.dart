@@ -24,13 +24,13 @@ void main() {
 
     expect(find.byType(HomeExpandedPage), findsOneWidget);
     expect(find.byType(FieldTaskDetailPage), findsNothing);
-    expect(find.text('公司十大重要事项'), findsOneWidget);
+    expect(find.text('任务看板'), findsOneWidget);
   });
 
   testWidgets('公司目标摘要展开到板块页并返回', (WidgetTester tester) async {
     await pumpHome(tester, viewport: const Size(800, 1200));
 
-    await tester.tap(find.text('公司十大目标'));
+    await tester.tap(find.text('事件纪'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 40));
     expect(find.byType(HomeExpandedPage), findsOneWidget);
@@ -50,7 +50,7 @@ void main() {
     await pumpHome(tester, repository: repo, viewport: const Size(800, 1200));
 
     expect(find.byKey(const Key('home-overflow-label')), findsOneWidget);
-    await tester.tap(find.text('公司十大重要事项'));
+    await tester.tap(find.text('任务看板'));
     await tester.pump();
     await tester.pumpAndSettle();
     expect(find.byType(HomeExpandedPage), findsOneWidget);
@@ -80,7 +80,7 @@ void main() {
     );
     expect(tester.takeException(), isNull);
 
-    await tester.tap(find.text('公司十大目标'));
+    await tester.tap(find.text('事件纪'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 40));
     expect(find.byType(HomeExpandedPage), findsOneWidget);
@@ -118,7 +118,7 @@ void main() {
       ];
     await pumpHome(tester, repository: repo, viewport: const Size(800, 1200));
 
-    await tester.tap(find.text('公司十大重要事项'));
+    await tester.tap(find.text('任务看板'));
     await tester.pump();
     await tester.pumpAndSettle();
     final Finder page = find.byType(HomeExpandedPage);
@@ -214,7 +214,7 @@ void main() {
       ];
     await pumpHome(tester, repository: repo, viewport: const Size(800, 1200));
 
-    await tester.tap(find.text('公司十大目标'));
+    await tester.tap(find.text('事件纪'));
     await tester.pump();
     await tester.pumpAndSettle();
     final Finder page = find.byType(HomeExpandedPage);
@@ -257,13 +257,13 @@ void main() {
 
   testWidgets('展开页只保留对应公司板块，不出现个人任务日志或新建', (WidgetTester tester) async {
     await pumpHome(tester, viewport: const Size(800, 1200));
-    await tester.tap(find.text('公司十大重要事项'));
+    await tester.tap(find.text('任务看板'));
     await tester.pump();
     await tester.pumpAndSettle();
 
     expect(find.byType(HomeExpandedPage), findsOneWidget);
-    expect(find.text('公司十大重要事项'), findsOneWidget);
-    expect(find.text('公司十大目标'), findsNothing);
+    expect(find.text('任务看板'), findsOneWidget);
+    expect(find.text('事件纪'), findsNothing);
     expect(find.text('个人十大任务'), findsNothing);
     expect(find.text('今天的日志'), findsNothing);
     expect(find.byTooltip('新建任务'), findsNothing);
@@ -280,7 +280,7 @@ void main() {
     await pumpHome(tester, repository: repo, viewport: const Size(800, 1200));
     expect(find.text('任务 t1'), findsOneWidget);
 
-    await tester.tap(find.text('公司十大目标'));
+    await tester.tap(find.text('事件纪'));
     await tester.pump();
     await tester.pumpAndSettle();
     final Finder page = find.byType(HomeExpandedPage);

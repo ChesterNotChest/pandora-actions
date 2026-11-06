@@ -516,7 +516,7 @@ void main() {
     test('标题与顺序固定为两区规格', () {
       expect(
         HomeSectionId.values.map((HomeSectionId id) => id.title).toList(),
-        <String>['公司十大目标', '公司十大重要事项'],
+        <String>['事件纪', '任务看板'],
       );
     });
 

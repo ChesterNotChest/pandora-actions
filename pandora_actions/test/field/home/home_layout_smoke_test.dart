@@ -75,8 +75,8 @@ void main() {
     final repo = readyHomeRepository();
     await pumpHome(tester, repository: repo, withDownloads: true);
     expect(find.byType(HomeSummaryStrip), findsOneWidget);
-    expect(find.text('公司十大目标'), findsOneWidget);
-    expect(find.text('公司十大重要事项'), findsOneWidget);
+    expect(find.text('事件纪'), findsOneWidget);
+    expect(find.text('任务看板'), findsOneWidget);
     expect(find.text('每日事项'), findsOneWidget);
     expect(find.byKey(DailyPlansKeys.calendar), findsOneWidget);
     expect(find.text('个人十大任务'), findsNothing);
@@ -171,7 +171,7 @@ void main() {
     expect(find.byKey(DailyPlansKeys.editor), findsOneWidget);
     expect(find.byType(HomeExpandedPage), findsNothing);
     expect(find.text('上午整理计划'), findsWidgets);
-    expect(find.text('公司十大重要事项'), findsOneWidget);
+    expect(find.text('任务看板'), findsOneWidget);
   });
 
   testWidgets('首页点击每日事项加号打开新建', (WidgetTester tester) async {
@@ -227,7 +227,7 @@ void main() {
     expect(
       find.descendant(
         of: find.byType(HomeExpandedPage),
-        matching: find.text('公司十大重要事项'),
+        matching: find.text('任务看板'),
       ),
       findsOneWidget,
     );

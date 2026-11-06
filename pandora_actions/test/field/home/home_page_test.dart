@@ -69,8 +69,8 @@ void main() {
       ..companyTasksGate = Completer<List<HomeTaskSummary>>();
     await pumpHome(tester, repository: repo, viewport: const Size(800, 1200));
 
-    expect(find.text('公司十大目标'), findsOneWidget);
-    expect(find.text('公司十大重要事项'), findsOneWidget);
+    expect(find.text('事件纪'), findsOneWidget);
+    expect(find.text('任务看板'), findsOneWidget);
     expect(find.byType(HomeSectionCard), findsNWidgets(2));
     expect(tester.takeException(), isNull);
 
@@ -213,7 +213,7 @@ void main() {
   testWidgets('公司目标摘要可展开并返回首页', (WidgetTester tester) async {
     await pumpHome(tester, viewport: const Size(800, 1200));
 
-    await tester.tap(find.text('公司十大目标'));
+    await tester.tap(find.text('事件纪'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 40));
     expect(find.byType(HomeExpandedPage), findsOneWidget);
@@ -221,7 +221,7 @@ void main() {
     await tester.tap(find.byTooltip('返回上一页'));
     await tester.pumpAndSettle();
     expect(find.byType(HomeExpandedPage), findsNothing);
-    expect(find.text('公司十大目标'), findsOneWidget);
+    expect(find.text('事件纪'), findsOneWidget);
   });
 
   testWidgets('注入另一个仓库实例后重新读取，页面构造不变', (WidgetTester tester) async {

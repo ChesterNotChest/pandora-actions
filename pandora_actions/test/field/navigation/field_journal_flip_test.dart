@@ -28,7 +28,7 @@ void main() {
     testWidgets('入口在视图页眉：push 视图栏子路由，底部仍选视图', (tester) async {
       final harness = await pumpHarness(tester);
 
-      final BuildContext context = tester.element(find.text('视图').last);
+      final BuildContext context = tester.element(find.text('公司').last);
       FieldPageActions.of(context).openJournalPersonalTopTasks!();
       await pumpFrames(tester);
 
@@ -47,7 +47,7 @@ void main() {
     testWidgets('系统返回/页眉返回都落回 /calendar，十大任务页仍保活', (tester) async {
       final harness = await pumpHarness(tester);
 
-      final BuildContext context = tester.element(find.text('视图').last);
+      final BuildContext context = tester.element(find.text('公司').last);
       FieldPageActions.of(context).openJournalPersonalTopTasks!();
       await pumpFrames(tester);
       final topTasksState = harness.probe<BranchProbeState>(
@@ -71,7 +71,7 @@ void main() {
       );
 
       // 再次进入仍是同一份页面 State，未保存草稿可恢复。
-      FieldPageActions.of(tester.element(find.text('视图').last))
+      FieldPageActions.of(tester.element(find.text('公司').last))
           .openJournalPersonalTopTasks!();
       await pumpFrames(tester);
       expect(
@@ -87,7 +87,7 @@ void main() {
     testWidgets('切到日志再从底部回视图，落在 /calendar 且草稿页仍保活', (tester) async {
       final harness = await pumpHarness(tester);
 
-      FieldPageActions.of(tester.element(find.text('视图').last))
+      FieldPageActions.of(tester.element(find.text('公司').last))
           .openJournalPersonalTopTasks!();
       await pumpFrames(tester);
       final topTasksState = harness.probe<BranchProbeState>(
@@ -98,7 +98,7 @@ void main() {
       expect(harness.router.state.uri.path, FieldRoutes.journal);
       expect(harness.shellState.activeBranch, FieldBranch.journal);
 
-      await harness.tapTab(tester, '视图');
+      await harness.tapTab(tester, '公司');
       expect(harness.router.state.uri.path, FieldRoutes.calendar);
       expect(harness.shellState.activeBranch, FieldBranch.calendar);
       expect(harness.isPageVisible(FieldRoutes.calendar), isTrue);
@@ -112,7 +112,7 @@ void main() {
       );
 
       // 从视图页眉重新进入，仍是同一份保活 State。
-      FieldPageActions.of(tester.element(find.text('视图').last))
+      FieldPageActions.of(tester.element(find.text('公司').last))
           .openJournalPersonalTopTasks!();
       await pumpFrames(tester);
       expect(

@@ -289,7 +289,7 @@ void main() {
       avatarRepository: FakeAvatarRepository(),
       withDownloads: true,
     );
-    final Rect rightTitle = tester.getRect(find.text('公司十大重要事项'));
+    final Rect rightTitle = tester.getRect(find.text('任务看板'));
     final Rect bell = tester.getRect(find.byType(NotificationBell));
     debugPrint('320 right title: $rightTitle bell: $bell');
     expect(rightTitle.overlaps(bell), isFalse);

@@ -15,16 +15,16 @@ import '../../../core/ui/task_status.dart';
 
 /// 顶部两区标识 —— 位置与标题的唯一来源。
 ///
-/// 顺序即版式顺序：左侧公司目标，右侧公司十大重要事项。
+/// 顺序即版式顺序：左侧事件纪，右侧任务看板。
 enum HomeSectionId {
   /// 左侧：管理端设置的公司目标。
-  companyGoals('公司十大目标'),
+  companyGoals('事件纪'),
 
   /// 右侧：与本人关联、今天或未来到期的公司任务摘要。
   ///
-  /// 可见标题按本轮需求使用「公司十大重要事项」，数据仍来自现有
+  /// 可见标题为「任务看板」，数据仍来自现有
   /// upcoming-home 查询，不新建“重要事项”后端资源。
-  companyTasks('公司十大重要事项');
+  companyTasks('任务看板');
 
   const HomeSectionId(this.title);
 

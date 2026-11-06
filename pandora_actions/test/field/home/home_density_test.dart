@@ -105,8 +105,8 @@ void main() {
       ];
     await pumpHome(tester, repository: repo);
 
-    expect(find.text('公司十大目标'), findsOneWidget);
-    expect(find.text('公司十大重要事项'), findsOneWidget);
+    expect(find.text('事件纪'), findsOneWidget);
+    expect(find.text('任务看板'), findsOneWidget);
     expect(find.text(longText), findsWidgets);
     expect(tester.takeException(), isNull);
   });
@@ -214,7 +214,7 @@ void main() {
       reason: '未展示条数必须等于总数减去实际可见目标条数',
     );
 
-    await tester.tap(find.text('公司十大目标'));
+    await tester.tap(find.text('事件纪'));
     await tester.pump();
     await tester.pumpAndSettle();
     expect(find.byType(HomeExpandedPage), findsOneWidget);
@@ -228,8 +228,8 @@ void main() {
       brightness: Brightness.dark,
     );
 
-    expect(find.text('公司十大目标'), findsOneWidget);
-    expect(find.text('公司十大重要事项'), findsOneWidget);
+    expect(find.text('事件纪'), findsOneWidget);
+    expect(find.text('任务看板'), findsOneWidget);
     expect(find.text('每日事项'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });

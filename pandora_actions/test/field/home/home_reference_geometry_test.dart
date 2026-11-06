@@ -114,8 +114,8 @@ void main() {
     expect(divider.top, closeTo(100, .5));
     expect(divider.height, closeTo(94, .5));
 
-    final Finder leftTitle = find.text('公司十大目标');
-    final Finder rightTitle = find.text('公司十大重要事项');
+    final Finder leftTitle = find.text('事件纪');
+    final Finder rightTitle = find.text('任务看板');
     expect(tester.getRect(leftTitle).left, closeTo(32, .5));
     expect(tester.getRect(rightTitle).left, closeTo(205, .5));
     expect(_style(tester, leftTitle).fontSize, 17);

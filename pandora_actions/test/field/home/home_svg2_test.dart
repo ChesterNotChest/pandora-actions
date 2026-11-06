@@ -26,8 +26,8 @@ void main() {
     );
 
     expect(find.byType(HomeSummaryStrip), findsOneWidget);
-    expect(find.text('公司十大目标'), findsOneWidget);
-    expect(find.text('公司十大重要事项'), findsOneWidget);
+    expect(find.text('事件纪'), findsOneWidget);
+    expect(find.text('任务看板'), findsOneWidget);
     expect(find.text('每日事项'), findsOneWidget);
     expect(find.byKey(DailyPlansKeys.calendar), findsOneWidget);
     expect(find.text('个人十大任务'), findsNothing);

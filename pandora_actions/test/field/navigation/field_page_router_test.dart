@@ -219,7 +219,7 @@ void main() {
       await tester.pumpWidget(FieldAuthHarness.app(runtime));
       await pumpFrames(tester);
 
-      await tester.tap(find.text('视图').hitTestable().first);
+      await tester.tap(find.text('公司').hitTestable().first);
       await pumpFrames(tester);
       expect(find.byType(FieldCalendarPage), findsOneWidget);
 
@@ -235,7 +235,7 @@ void main() {
       await pumpFrames(tester);
       expect(find.byType(FieldProfilePage), findsOneWidget);
 
-      await tester.tap(find.text('主页').hitTestable().first);
+      await tester.tap(find.text('首页').hitTestable().first);
       await pumpFrames(tester);
       expect(find.byType(FieldHomePage), findsOneWidget);
     });
@@ -247,7 +247,7 @@ void main() {
       await tester.pumpWidget(FieldAuthHarness.app(runtime));
       await pumpFrames(tester);
 
-      await tester.tap(find.text('视图').hitTestable().first);
+      await tester.tap(find.text('公司').hitTestable().first);
       await pumpFrames(tester);
       final calendarState = tester.state<State<FieldCalendarPage>>(
         find.byType(FieldCalendarPage),
@@ -315,7 +315,7 @@ void main() {
       );
       expect(find.byType(FieldJournalPage), findsOneWidget);
 
-      await tester.tap(find.text('视图').hitTestable().first);
+      await tester.tap(find.text('公司').hitTestable().first);
       await pumpFrames(tester);
       expect(
         find.descendant(
@@ -342,7 +342,7 @@ void main() {
       );
       await pumpFrames(tester);
 
-      await tester.tap(find.text('视图').hitTestable().first);
+      await tester.tap(find.text('公司').hitTestable().first);
       await pumpFrames(tester);
 
       expect(find.text('日历页替身'), findsOneWidget);
@@ -374,7 +374,7 @@ void main() {
       );
       await pumpFrames(tester);
 
-      await tester.tap(find.text('视图').hitTestable().first);
+      await tester.tap(find.text('公司').hitTestable().first);
       await pumpFrames(tester);
       await tester.tap(find.text('打开任务'));
       await pumpFrames(tester);
@@ -424,7 +424,7 @@ void main() {
         ),
       );
       await pumpFrames(tester);
-      await tester.tap(find.text('视图').hitTestable().first);
+      await tester.tap(find.text('公司').hitTestable().first);
       await pumpFrames(tester);
 
       expect(

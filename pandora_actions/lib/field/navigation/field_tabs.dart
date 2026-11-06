@@ -16,14 +16,14 @@ class FieldTabRegistry {
   static const List<FieldTabDescriptor> descriptors = <FieldTabDescriptor>[
     FieldTabDescriptor(
       branch: FieldBranch.home,
-      label: '主页',
-      tooltip: '主页',
+      label: '首页',
+      tooltip: '首页',
       glyph: PaperGlyph.home,
     ),
     FieldTabDescriptor(
       branch: FieldBranch.calendar,
-      label: '视图',
-      tooltip: '视图（日历）',
+      label: '公司',
+      tooltip: '公司（日历）',
       glyph: PaperGlyph.calendar,
     ),
     FieldTabDescriptor(

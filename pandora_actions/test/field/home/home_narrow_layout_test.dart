@@ -19,8 +19,8 @@ void main() {
       textScale: 1.3,
     );
 
-    expect(find.text('公司十大目标'), findsOneWidget);
-    expect(find.text('公司十大重要事项'), findsOneWidget);
+    expect(find.text('事件纪'), findsOneWidget);
+    expect(find.text('任务看板'), findsOneWidget);
     expect(find.text('每日事项'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });

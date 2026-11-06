@@ -163,7 +163,7 @@ class HomeTaskTile extends StatelessWidget {
           : palette.taskPreviewInk;
       return Semantics(
         label: '${task.title}，${TaskColor.accessibleLabel(task.status)}',
-        hint: '展开公司十大重要事项',
+        hint: '展开任务看板',
         child: DecoratedBox(
           decoration: BoxDecoration(
             color: fill,

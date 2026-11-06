@@ -103,7 +103,7 @@ void main() {
       find.byType(FieldHomePage, skipOffstage: false),
     );
     expect(home.repository, same(sources.homeRepository));
-    await tester.tap(find.text('视图'));
+    await tester.tap(find.text('公司'));
     await tester.pumpAndSettle();
     final calendarState = tester.state(find.byType(FieldCalendarPage));
     await tester.tap(find.byKey(const ValueKey('calendar-mode-week')));

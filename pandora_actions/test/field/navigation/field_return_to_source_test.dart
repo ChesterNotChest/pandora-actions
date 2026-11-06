@@ -32,7 +32,7 @@ void main() {
         ),
       );
       await pumpFrames(tester);
-      await tester.tap(find.text('视图').hitTestable().first);
+      await tester.tap(find.text('公司').hitTestable().first);
       await pumpFrames(tester);
       await tester.tap(find.byTooltip('人员查找'));
       await pumpFrames(tester);
