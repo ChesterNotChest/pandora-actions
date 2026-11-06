@@ -30,5 +30,5 @@
 
 ## 6. 集成交付
 
-- [ ] 6.1 严格校验 OpenSpec 变更（本机无 Node，由 CI `specs` 作业校验）。
-- [ ] 6.2 按 `Llw222` 提交并创建 PR。
+- [X] 6.1 严格校验 OpenSpec 变更：CI `specs` 作业通过（增量改为 RENAMED+MODIFIED 并保留既有场景名）。
+- [X] 6.2 按 `Llw222` 提交并创建 PR #67，全部 CI 作业通过。
