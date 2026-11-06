@@ -10,6 +10,30 @@
         },
         "type": "object"
       },
+      "AffectedRange": {
+        "properties": {
+          "endExclusive": {
+            "description": "影响终点，不包含",
+            "format": "date",
+            "type": "string"
+          },
+          "primaryFailure": {
+            "description": "NO_PRIMARY_SOURCE/SOURCE_UNAVAILABLE/INVALID_DATA/STALE_SNAPSHOT/NO_COVERAGE",
+            "type": "string"
+          },
+          "startInclusive": {
+            "description": "影响起点，包含",
+            "format": "date",
+            "type": "string"
+          }
+        },
+        "required": [
+          "endExclusive",
+          "primaryFailure",
+          "startInclusive"
+        ],
+        "type": "object"
+      },
       "ApiError": {
         "properties": {
           "code": {
@@ -252,6 +276,33 @@
             "type": "boolean"
           }
         },
+        "type": "object"
+      },
+      "ApiResponseListHolidayCalendarDayView": {
+        "description": "节假日日历范围响应；diagnostics 仅在真实降级时出现，前端不消费",
+        "properties": {
+          "data": {
+            "items": {
+              "$ref": "#/components/schemas/HolidayCalendarDayView"
+            },
+            "type": "array"
+          },
+          "diagnostics": {
+            "$ref": "#/components/schemas/HolidayCalendarDiagnosticsView",
+            "description": "仅真实降级到备选源时出现的后端检修诊断；前端不消费"
+          },
+          "error": {
+            "$ref": "#/components/schemas/ApiError",
+            "description": "统一错误；本成功响应中为 null"
+          },
+          "success": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "data",
+          "success"
+        ],
         "type": "object"
       },
       "ApiResponseListJournalDayCount": {
@@ -1029,6 +1080,25 @@
         },
         "type": "object"
       },
+      "Coverage": {
+        "properties": {
+          "endExclusive": {
+            "description": "覆盖终点，不包含",
+            "format": "date",
+            "type": "string"
+          },
+          "startInclusive": {
+            "description": "覆盖起点，包含",
+            "format": "date",
+            "type": "string"
+          }
+        },
+        "required": [
+          "endExclusive",
+          "startInclusive"
+        ],
+        "type": "object"
+      },
       "CreateDepartmentRequest": {
         "properties": {
           "deptName": {
@@ -1401,6 +1471,77 @@
         },
         "required": [
           "content"
+        ],
+        "type": "object"
+      },
+      "HolidayCalendarDayView": {
+        "properties": {
+          "date": {
+            "description": "中国大陆民用日期，YYYY-MM-DD",
+            "format": "date",
+            "type": "string"
+          },
+          "kind": {
+            "description": "单日类型；UNKNOWN 表示没有可信数据",
+            "enum": [
+              "HOLIDAY_REST",
+              "MAKEUP_WORK",
+              "REGULAR_WORK",
+              "WEEKEND_REST",
+              "UNKNOWN"
+            ],
+            "type": "string"
+          },
+          "name": {
+            "description": "公告放假或补班名称；普通日与未知日期省略",
+            "type": "string"
+          }
+        },
+        "required": [
+          "date",
+          "kind"
+        ],
+        "type": "object"
+      },
+      "HolidayCalendarDiagnosticsView": {
+        "properties": {
+          "affectedRanges": {
+            "description": "实际由备选回答的日期段；不含主源日期和双源都未知的日期",
+            "items": {
+              "$ref": "#/components/schemas/AffectedRange"
+            },
+            "type": "array"
+          },
+          "degradedAt": {
+            "description": "生成诊断的 UTC 时刻",
+            "format": "date-time",
+            "type": "string"
+          },
+          "fallbackCoverage": {
+            "$ref": "#/components/schemas/Coverage",
+            "description": "备选快照明确覆盖的区间"
+          },
+          "fallbackObservedAt": {
+            "description": "备选快照声明的取得/核验 UTC 时刻",
+            "format": "date-time",
+            "type": "string"
+          },
+          "fallbackSourceId": {
+            "description": "实际回答部分日期的备选来源标识",
+            "type": "string"
+          },
+          "primarySourceId": {
+            "description": "主来源标识；未配置时为 none",
+            "type": "string"
+          }
+        },
+        "required": [
+          "affectedRanges",
+          "degradedAt",
+          "fallbackCoverage",
+          "fallbackObservedAt",
+          "fallbackSourceId",
+          "primarySourceId"
         ],
         "type": "object"
       },
@@ -3992,6 +4133,56 @@
         },
         "tags": [
           "goal-controller"
+        ]
+      }
+    },
+    "/api/holiday-calendar": {
+      "get": {
+        "description": "左闭右开 [from,to)，最多 366 天；缺失可信覆盖的日期返回 UNKNOWN。仅在主源真实降级到备选源时附加后端检修 diagnostics；前端不消费。",
+        "operationId": "holidayCalendarRange",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Authorization",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "起始日期 YYYY-MM-DD，包含",
+            "in": "query",
+            "name": "from",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "结束日期 YYYY-MM-DD，不包含",
+            "in": "query",
+            "name": "to",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseListHolidayCalendarDayView"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "读取节假日日历范围",
+        "tags": [
+          "节假日日历"
         ]
       }
     },
@@ -6939,6 +7130,10 @@
     {
       "description": "目标员工月概览，只读",
       "name": "人员概览"
+    },
+    {
+      "description": "公共只读节假日与调休工作日，供月历复用",
+      "name": "节假日日历"
     },
     {
       "description": "部门组织单元的读取与维护",

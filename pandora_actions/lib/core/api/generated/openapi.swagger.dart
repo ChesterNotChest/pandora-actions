@@ -1209,6 +1209,51 @@ abstract class Openapi extends ChopperService {
     ),
   });
 
+  ///读取节假日日历范围
+  ///@param Authorization
+  ///@param from 起始日期 YYYY-MM-DD，包含
+  ///@param to 结束日期 YYYY-MM-DD，不包含
+  Future<chopper.Response<ApiResponseListHolidayCalendarDayView>>
+  apiHolidayCalendarGet({
+    String? authorization,
+    required String? from,
+    required String? to,
+  }) {
+    generatedMapping.putIfAbsent(
+      ApiResponseListHolidayCalendarDayView,
+      () => ApiResponseListHolidayCalendarDayView.fromJsonFactory,
+    );
+
+    return _apiHolidayCalendarGet(
+      authorization: authorization?.toString(),
+      from: from,
+      to: to,
+    );
+  }
+
+  ///读取节假日日历范围
+  ///@param Authorization
+  ///@param from 起始日期 YYYY-MM-DD，包含
+  ///@param to 结束日期 YYYY-MM-DD，不包含
+  @GET(path: '/api/holiday-calendar')
+  Future<chopper.Response<ApiResponseListHolidayCalendarDayView>>
+  _apiHolidayCalendarGet({
+    @Header('Authorization') String? authorization,
+    @Query('from') required String? from,
+    @Query('to') required String? to,
+    @chopper.Tag()
+    SwaggerMetaData swaggerMetaData = const SwaggerMetaData(
+      description: '左闭右开 [from,to)，最多 366 天；缺失可信覆盖的日期返回 UNKNOWN。仅在主源真实降级到备选源时附加后端检修 diagnostics；前端不消费。',
+      summary: '读取节假日日历范围',
+      operationId: 'holidayCalendarRange',
+      consumes: [],
+      produces: [],
+      security: [],
+      tags: ["节假日日历"],
+      deprecated: false,
+    ),
+  });
+
   ///
   ///@param Authorization
   ///@param creatorId
@@ -3854,6 +3899,92 @@ extension $ActiveCountExtension on ActiveCount {
 }
 
 @JsonSerializable(explicitToJson: true)
+class AffectedRange {
+  const AffectedRange({
+    required this.endExclusive,
+    required this.primaryFailure,
+    required this.startInclusive,
+  });
+
+  factory AffectedRange.fromJson(Map<String, dynamic> json) =>
+      _$AffectedRangeFromJson(json);
+
+  static const toJsonFactory = _$AffectedRangeToJson;
+  Map<String, dynamic> toJson() => _$AffectedRangeToJson(this);
+
+  @JsonKey(name: 'endExclusive', toJson: _dateToJson)
+  final DateTime endExclusive;
+  @JsonKey(name: 'primaryFailure')
+  final String primaryFailure;
+  @JsonKey(name: 'startInclusive', toJson: _dateToJson)
+  final DateTime startInclusive;
+  static const fromJsonFactory = _$AffectedRangeFromJson;
+
+  @override
+  bool operator ==(Object other) {
+    return identical(this, other) ||
+        (other is AffectedRange &&
+            (identical(other.endExclusive, endExclusive) ||
+                const DeepCollectionEquality().equals(
+                  other.endExclusive,
+                  endExclusive,
+                )) &&
+            (identical(other.primaryFailure, primaryFailure) ||
+                const DeepCollectionEquality().equals(
+                  other.primaryFailure,
+                  primaryFailure,
+                )) &&
+            (identical(other.startInclusive, startInclusive) ||
+                const DeepCollectionEquality().equals(
+                  other.startInclusive,
+                  startInclusive,
+                )));
+  }
+
+  @override
+  String toString() => jsonEncode(this);
+
+  @override
+  int get hashCode =>
+      const DeepCollectionEquality().hash(endExclusive) ^
+      const DeepCollectionEquality().hash(primaryFailure) ^
+      const DeepCollectionEquality().hash(startInclusive) ^
+      runtimeType.hashCode;
+}
+
+extension $AffectedRangeExtension on AffectedRange {
+  AffectedRange copyWith({
+    DateTime? endExclusive,
+    String? primaryFailure,
+    DateTime? startInclusive,
+  }) {
+    return AffectedRange(
+      endExclusive: endExclusive ?? this.endExclusive,
+      primaryFailure: primaryFailure ?? this.primaryFailure,
+      startInclusive: startInclusive ?? this.startInclusive,
+    );
+  }
+
+  AffectedRange copyWithWrapped({
+    Wrapped<DateTime>? endExclusive,
+    Wrapped<String>? primaryFailure,
+    Wrapped<DateTime>? startInclusive,
+  }) {
+    return AffectedRange(
+      endExclusive: (endExclusive != null
+          ? endExclusive.value
+          : this.endExclusive),
+      primaryFailure: (primaryFailure != null
+          ? primaryFailure.value
+          : this.primaryFailure),
+      startInclusive: (startInclusive != null
+          ? startInclusive.value
+          : this.startInclusive),
+    );
+  }
+}
+
+@JsonSerializable(explicitToJson: true)
 class ApiError {
   const ApiError({this.code, this.fields, this.message});
 
@@ -4995,6 +5126,94 @@ extension $ApiResponseListDailyItemViewExtension
   }) {
     return ApiResponseListDailyItemView(
       data: (data != null ? data.value : this.data),
+      error: (error != null ? error.value : this.error),
+      success: (success != null ? success.value : this.success),
+    );
+  }
+}
+
+@JsonSerializable(explicitToJson: true)
+class ApiResponseListHolidayCalendarDayView {
+  const ApiResponseListHolidayCalendarDayView({
+    required this.data,
+    this.diagnostics,
+    this.error,
+    required this.success,
+  });
+
+  factory ApiResponseListHolidayCalendarDayView.fromJson(
+    Map<String, dynamic> json,
+  ) => _$ApiResponseListHolidayCalendarDayViewFromJson(json);
+
+  static const toJsonFactory = _$ApiResponseListHolidayCalendarDayViewToJson;
+  Map<String, dynamic> toJson() =>
+      _$ApiResponseListHolidayCalendarDayViewToJson(this);
+
+  @JsonKey(name: 'data', defaultValue: <HolidayCalendarDayView>[])
+  final List<HolidayCalendarDayView> data;
+  @JsonKey(name: 'diagnostics')
+  final HolidayCalendarDiagnosticsView? diagnostics;
+  @JsonKey(name: 'error')
+  final ApiError? error;
+  @JsonKey(name: 'success')
+  final bool success;
+  static const fromJsonFactory =
+      _$ApiResponseListHolidayCalendarDayViewFromJson;
+
+  @override
+  bool operator ==(Object other) {
+    return identical(this, other) ||
+        (other is ApiResponseListHolidayCalendarDayView &&
+            (identical(other.data, data) ||
+                const DeepCollectionEquality().equals(other.data, data)) &&
+            (identical(other.diagnostics, diagnostics) ||
+                const DeepCollectionEquality().equals(
+                  other.diagnostics,
+                  diagnostics,
+                )) &&
+            (identical(other.error, error) ||
+                const DeepCollectionEquality().equals(other.error, error)) &&
+            (identical(other.success, success) ||
+                const DeepCollectionEquality().equals(other.success, success)));
+  }
+
+  @override
+  String toString() => jsonEncode(this);
+
+  @override
+  int get hashCode =>
+      const DeepCollectionEquality().hash(data) ^
+      const DeepCollectionEquality().hash(diagnostics) ^
+      const DeepCollectionEquality().hash(error) ^
+      const DeepCollectionEquality().hash(success) ^
+      runtimeType.hashCode;
+}
+
+extension $ApiResponseListHolidayCalendarDayViewExtension
+    on ApiResponseListHolidayCalendarDayView {
+  ApiResponseListHolidayCalendarDayView copyWith({
+    List<HolidayCalendarDayView>? data,
+    HolidayCalendarDiagnosticsView? diagnostics,
+    ApiError? error,
+    bool? success,
+  }) {
+    return ApiResponseListHolidayCalendarDayView(
+      data: data ?? this.data,
+      diagnostics: diagnostics ?? this.diagnostics,
+      error: error ?? this.error,
+      success: success ?? this.success,
+    );
+  }
+
+  ApiResponseListHolidayCalendarDayView copyWithWrapped({
+    Wrapped<List<HolidayCalendarDayView>>? data,
+    Wrapped<HolidayCalendarDiagnosticsView?>? diagnostics,
+    Wrapped<ApiError?>? error,
+    Wrapped<bool>? success,
+  }) {
+    return ApiResponseListHolidayCalendarDayView(
+      data: (data != null ? data.value : this.data),
+      diagnostics: (diagnostics != null ? diagnostics.value : this.diagnostics),
       error: (error != null ? error.value : this.error),
       success: (success != null ? success.value : this.success),
     );
@@ -8326,6 +8545,71 @@ extension $CountResultExtension on CountResult {
 }
 
 @JsonSerializable(explicitToJson: true)
+class Coverage {
+  const Coverage({required this.endExclusive, required this.startInclusive});
+
+  factory Coverage.fromJson(Map<String, dynamic> json) =>
+      _$CoverageFromJson(json);
+
+  static const toJsonFactory = _$CoverageToJson;
+  Map<String, dynamic> toJson() => _$CoverageToJson(this);
+
+  @JsonKey(name: 'endExclusive', toJson: _dateToJson)
+  final DateTime endExclusive;
+  @JsonKey(name: 'startInclusive', toJson: _dateToJson)
+  final DateTime startInclusive;
+  static const fromJsonFactory = _$CoverageFromJson;
+
+  @override
+  bool operator ==(Object other) {
+    return identical(this, other) ||
+        (other is Coverage &&
+            (identical(other.endExclusive, endExclusive) ||
+                const DeepCollectionEquality().equals(
+                  other.endExclusive,
+                  endExclusive,
+                )) &&
+            (identical(other.startInclusive, startInclusive) ||
+                const DeepCollectionEquality().equals(
+                  other.startInclusive,
+                  startInclusive,
+                )));
+  }
+
+  @override
+  String toString() => jsonEncode(this);
+
+  @override
+  int get hashCode =>
+      const DeepCollectionEquality().hash(endExclusive) ^
+      const DeepCollectionEquality().hash(startInclusive) ^
+      runtimeType.hashCode;
+}
+
+extension $CoverageExtension on Coverage {
+  Coverage copyWith({DateTime? endExclusive, DateTime? startInclusive}) {
+    return Coverage(
+      endExclusive: endExclusive ?? this.endExclusive,
+      startInclusive: startInclusive ?? this.startInclusive,
+    );
+  }
+
+  Coverage copyWithWrapped({
+    Wrapped<DateTime>? endExclusive,
+    Wrapped<DateTime>? startInclusive,
+  }) {
+    return Coverage(
+      endExclusive: (endExclusive != null
+          ? endExclusive.value
+          : this.endExclusive),
+      startInclusive: (startInclusive != null
+          ? startInclusive.value
+          : this.startInclusive),
+    );
+  }
+}
+
+@JsonSerializable(explicitToJson: true)
 class CreateDepartmentRequest {
   const CreateDepartmentRequest({required this.deptName, this.leaderId});
 
@@ -9694,6 +9978,211 @@ extension $GoalWriteExtension on GoalWrite {
 
   GoalWrite copyWithWrapped({Wrapped<String>? content}) {
     return GoalWrite(content: (content != null ? content.value : this.content));
+  }
+}
+
+@JsonSerializable(explicitToJson: true)
+class HolidayCalendarDayView {
+  const HolidayCalendarDayView({
+    required this.date,
+    required this.kind,
+    this.name,
+  });
+
+  factory HolidayCalendarDayView.fromJson(Map<String, dynamic> json) =>
+      _$HolidayCalendarDayViewFromJson(json);
+
+  static const toJsonFactory = _$HolidayCalendarDayViewToJson;
+  Map<String, dynamic> toJson() => _$HolidayCalendarDayViewToJson(this);
+
+  @JsonKey(name: 'date', toJson: _dateToJson)
+  final DateTime date;
+  @JsonKey(
+    name: 'kind',
+    toJson: holidayCalendarDayViewKindToJson,
+    fromJson: holidayCalendarDayViewKindFromJson,
+  )
+  final enums.HolidayCalendarDayViewKind kind;
+  @JsonKey(name: 'name')
+  final String? name;
+  static const fromJsonFactory = _$HolidayCalendarDayViewFromJson;
+
+  @override
+  bool operator ==(Object other) {
+    return identical(this, other) ||
+        (other is HolidayCalendarDayView &&
+            (identical(other.date, date) ||
+                const DeepCollectionEquality().equals(other.date, date)) &&
+            (identical(other.kind, kind) ||
+                const DeepCollectionEquality().equals(other.kind, kind)) &&
+            (identical(other.name, name) ||
+                const DeepCollectionEquality().equals(other.name, name)));
+  }
+
+  @override
+  String toString() => jsonEncode(this);
+
+  @override
+  int get hashCode =>
+      const DeepCollectionEquality().hash(date) ^
+      const DeepCollectionEquality().hash(kind) ^
+      const DeepCollectionEquality().hash(name) ^
+      runtimeType.hashCode;
+}
+
+extension $HolidayCalendarDayViewExtension on HolidayCalendarDayView {
+  HolidayCalendarDayView copyWith({
+    DateTime? date,
+    enums.HolidayCalendarDayViewKind? kind,
+    String? name,
+  }) {
+    return HolidayCalendarDayView(
+      date: date ?? this.date,
+      kind: kind ?? this.kind,
+      name: name ?? this.name,
+    );
+  }
+
+  HolidayCalendarDayView copyWithWrapped({
+    Wrapped<DateTime>? date,
+    Wrapped<enums.HolidayCalendarDayViewKind>? kind,
+    Wrapped<String?>? name,
+  }) {
+    return HolidayCalendarDayView(
+      date: (date != null ? date.value : this.date),
+      kind: (kind != null ? kind.value : this.kind),
+      name: (name != null ? name.value : this.name),
+    );
+  }
+}
+
+@JsonSerializable(explicitToJson: true)
+class HolidayCalendarDiagnosticsView {
+  const HolidayCalendarDiagnosticsView({
+    required this.affectedRanges,
+    required this.degradedAt,
+    required this.fallbackCoverage,
+    required this.fallbackObservedAt,
+    required this.fallbackSourceId,
+    required this.primarySourceId,
+  });
+
+  factory HolidayCalendarDiagnosticsView.fromJson(Map<String, dynamic> json) =>
+      _$HolidayCalendarDiagnosticsViewFromJson(json);
+
+  static const toJsonFactory = _$HolidayCalendarDiagnosticsViewToJson;
+  Map<String, dynamic> toJson() => _$HolidayCalendarDiagnosticsViewToJson(this);
+
+  @JsonKey(name: 'affectedRanges', defaultValue: <AffectedRange>[])
+  final List<AffectedRange> affectedRanges;
+  @JsonKey(name: 'degradedAt')
+  final DateTime degradedAt;
+  @JsonKey(name: 'fallbackCoverage')
+  final Coverage fallbackCoverage;
+  @JsonKey(name: 'fallbackObservedAt')
+  final DateTime fallbackObservedAt;
+  @JsonKey(name: 'fallbackSourceId')
+  final String fallbackSourceId;
+  @JsonKey(name: 'primarySourceId')
+  final String primarySourceId;
+  static const fromJsonFactory = _$HolidayCalendarDiagnosticsViewFromJson;
+
+  @override
+  bool operator ==(Object other) {
+    return identical(this, other) ||
+        (other is HolidayCalendarDiagnosticsView &&
+            (identical(other.affectedRanges, affectedRanges) ||
+                const DeepCollectionEquality().equals(
+                  other.affectedRanges,
+                  affectedRanges,
+                )) &&
+            (identical(other.degradedAt, degradedAt) ||
+                const DeepCollectionEquality().equals(
+                  other.degradedAt,
+                  degradedAt,
+                )) &&
+            (identical(other.fallbackCoverage, fallbackCoverage) ||
+                const DeepCollectionEquality().equals(
+                  other.fallbackCoverage,
+                  fallbackCoverage,
+                )) &&
+            (identical(other.fallbackObservedAt, fallbackObservedAt) ||
+                const DeepCollectionEquality().equals(
+                  other.fallbackObservedAt,
+                  fallbackObservedAt,
+                )) &&
+            (identical(other.fallbackSourceId, fallbackSourceId) ||
+                const DeepCollectionEquality().equals(
+                  other.fallbackSourceId,
+                  fallbackSourceId,
+                )) &&
+            (identical(other.primarySourceId, primarySourceId) ||
+                const DeepCollectionEquality().equals(
+                  other.primarySourceId,
+                  primarySourceId,
+                )));
+  }
+
+  @override
+  String toString() => jsonEncode(this);
+
+  @override
+  int get hashCode =>
+      const DeepCollectionEquality().hash(affectedRanges) ^
+      const DeepCollectionEquality().hash(degradedAt) ^
+      const DeepCollectionEquality().hash(fallbackCoverage) ^
+      const DeepCollectionEquality().hash(fallbackObservedAt) ^
+      const DeepCollectionEquality().hash(fallbackSourceId) ^
+      const DeepCollectionEquality().hash(primarySourceId) ^
+      runtimeType.hashCode;
+}
+
+extension $HolidayCalendarDiagnosticsViewExtension
+    on HolidayCalendarDiagnosticsView {
+  HolidayCalendarDiagnosticsView copyWith({
+    List<AffectedRange>? affectedRanges,
+    DateTime? degradedAt,
+    Coverage? fallbackCoverage,
+    DateTime? fallbackObservedAt,
+    String? fallbackSourceId,
+    String? primarySourceId,
+  }) {
+    return HolidayCalendarDiagnosticsView(
+      affectedRanges: affectedRanges ?? this.affectedRanges,
+      degradedAt: degradedAt ?? this.degradedAt,
+      fallbackCoverage: fallbackCoverage ?? this.fallbackCoverage,
+      fallbackObservedAt: fallbackObservedAt ?? this.fallbackObservedAt,
+      fallbackSourceId: fallbackSourceId ?? this.fallbackSourceId,
+      primarySourceId: primarySourceId ?? this.primarySourceId,
+    );
+  }
+
+  HolidayCalendarDiagnosticsView copyWithWrapped({
+    Wrapped<List<AffectedRange>>? affectedRanges,
+    Wrapped<DateTime>? degradedAt,
+    Wrapped<Coverage>? fallbackCoverage,
+    Wrapped<DateTime>? fallbackObservedAt,
+    Wrapped<String>? fallbackSourceId,
+    Wrapped<String>? primarySourceId,
+  }) {
+    return HolidayCalendarDiagnosticsView(
+      affectedRanges: (affectedRanges != null
+          ? affectedRanges.value
+          : this.affectedRanges),
+      degradedAt: (degradedAt != null ? degradedAt.value : this.degradedAt),
+      fallbackCoverage: (fallbackCoverage != null
+          ? fallbackCoverage.value
+          : this.fallbackCoverage),
+      fallbackObservedAt: (fallbackObservedAt != null
+          ? fallbackObservedAt.value
+          : this.fallbackObservedAt),
+      fallbackSourceId: (fallbackSourceId != null
+          ? fallbackSourceId.value
+          : this.fallbackSourceId),
+      primarySourceId: (primarySourceId != null
+          ? primarySourceId.value
+          : this.primarySourceId),
+    );
   }
 }
 
@@ -14784,6 +15273,85 @@ List<enums.GoalViewState>? goalViewStateNullableListFromJson(
   }
 
   return goalViewState.map((e) => goalViewStateFromJson(e.toString())).toList();
+}
+
+String? holidayCalendarDayViewKindNullableToJson(
+  enums.HolidayCalendarDayViewKind? holidayCalendarDayViewKind,
+) {
+  return holidayCalendarDayViewKind?.value;
+}
+
+String? holidayCalendarDayViewKindToJson(
+  enums.HolidayCalendarDayViewKind holidayCalendarDayViewKind,
+) {
+  return holidayCalendarDayViewKind.value;
+}
+
+enums.HolidayCalendarDayViewKind holidayCalendarDayViewKindFromJson(
+  Object? holidayCalendarDayViewKind, [
+  enums.HolidayCalendarDayViewKind? defaultValue,
+]) {
+  return enums.HolidayCalendarDayViewKind.values.firstWhereOrNull(
+        (e) => e.value == holidayCalendarDayViewKind,
+      ) ??
+      defaultValue ??
+      enums.HolidayCalendarDayViewKind.swaggerGeneratedUnknown;
+}
+
+enums.HolidayCalendarDayViewKind? holidayCalendarDayViewKindNullableFromJson(
+  Object? holidayCalendarDayViewKind, [
+  enums.HolidayCalendarDayViewKind? defaultValue,
+]) {
+  if (holidayCalendarDayViewKind == null) {
+    return null;
+  }
+  return enums.HolidayCalendarDayViewKind.values.firstWhereOrNull(
+        (e) => e.value == holidayCalendarDayViewKind,
+      ) ??
+      defaultValue;
+}
+
+String holidayCalendarDayViewKindExplodedListToJson(
+  List<enums.HolidayCalendarDayViewKind>? holidayCalendarDayViewKind,
+) {
+  return holidayCalendarDayViewKind?.map((e) => e.value!).join(',') ?? '';
+}
+
+List<String> holidayCalendarDayViewKindListToJson(
+  List<enums.HolidayCalendarDayViewKind>? holidayCalendarDayViewKind,
+) {
+  if (holidayCalendarDayViewKind == null) {
+    return [];
+  }
+
+  return holidayCalendarDayViewKind.map((e) => e.value!).toList();
+}
+
+List<enums.HolidayCalendarDayViewKind> holidayCalendarDayViewKindListFromJson(
+  List? holidayCalendarDayViewKind, [
+  List<enums.HolidayCalendarDayViewKind>? defaultValue,
+]) {
+  if (holidayCalendarDayViewKind == null) {
+    return defaultValue ?? [];
+  }
+
+  return holidayCalendarDayViewKind
+      .map((e) => holidayCalendarDayViewKindFromJson(e.toString()))
+      .toList();
+}
+
+List<enums.HolidayCalendarDayViewKind>?
+holidayCalendarDayViewKindNullableListFromJson(
+  List? holidayCalendarDayViewKind, [
+  List<enums.HolidayCalendarDayViewKind>? defaultValue,
+]) {
+  if (holidayCalendarDayViewKind == null) {
+    return defaultValue;
+  }
+
+  return holidayCalendarDayViewKind
+      .map((e) => holidayCalendarDayViewKindFromJson(e.toString()))
+      .toList();
 }
 
 String? notificationDetailEventTypeNullableToJson(

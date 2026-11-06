@@ -25,6 +25,7 @@ import '../features/calendar/calendar_period_transition.dart';
 import '../features/calendar/calendar_repository.dart';
 import '../features/calendar/calendar_week_time_layout.dart';
 import '../features/calendar/calendar_week_view.dart';
+import '../features/holiday/holiday_store.dart';
 import '../features/person_calendar/person_calendar_launcher.dart';
 import '../navigation/field_page_actions.dart';
 import '../navigation/field_page_visibility.dart';
@@ -54,6 +55,7 @@ class FieldCalendarPage extends StatefulWidget {
     this.repository,
     this.clock,
     this.businessTime,
+    this.holidayCalendarStore,
   });
 
   /// 视图数据读取端口；未注入时使用未连接的真实失败实现。
@@ -65,6 +67,9 @@ class FieldCalendarPage extends StatefulWidget {
   /// 业务时区；省略时读取构建配置 `PANDORA_TIME_ZONE`。
   final BusinessTime? businessTime;
 
+  /// 公共节假日缓存；省略时读取页面依赖，未连接则不显示标记。
+  final HolidayCalendarStore? holidayCalendarStore;
+
   @override
   State<FieldCalendarPage> createState() => FieldCalendarPageState();
 }
@@ -72,6 +77,7 @@ class FieldCalendarPage extends StatefulWidget {
 class FieldCalendarPageState extends State<FieldCalendarPage>
     with TickerProviderStateMixin {
   late final CalendarController _controller;
+  HolidayCalendarStore? _holidayStore;
 
   /// 整页轨道动画。位置用 [CalendarPeriodMotion.duration] 从上一页滑到目标页。
   late final AnimationController _deckAnimation;
@@ -156,11 +162,20 @@ class FieldCalendarPageState extends State<FieldCalendarPage>
   void didChangeDependencies() {
     super.didChangeDependencies();
     _scopeVisible = FieldPageVisibilityScope.isPageVisible(context);
+    final HolidayCalendarStore? store =
+        widget.holidayCalendarStore ??
+        FieldPageDependencies.of(context).holidayCalendarStore;
+    if (!identical(store, _holidayStore)) {
+      _holidayStore?.removeListener(_onHolidayChanged);
+      _holidayStore = store;
+      _holidayStore?.addListener(_onHolidayChanged);
+    }
     _syncVisibility();
   }
 
   @override
   void dispose() {
+    _holidayStore?.removeListener(_onHolidayChanged);
     _controller.removeListener(_onControllerChanged);
     _controller.dispose();
     _deckAnimation
@@ -174,6 +189,18 @@ class FieldCalendarPageState extends State<FieldCalendarPage>
 
   void _onControllerChanged() {
     if (mounted) setState(() {});
+  }
+
+  void _onHolidayChanged() {
+    if (mounted) setState(() {});
+  }
+
+  void _ensureHolidayRange(DateTime first, DateTime last) {
+    final HolidayCalendarStore? store = _holidayStore;
+    if (store == null) return;
+    final DateTime from = CalendarDateMath.addDays(first, -14);
+    final DateTime toExclusive = CalendarDateMath.addDays(last, 15);
+    unawaited(store.ensureRange(from, toExclusive));
   }
 
   void _syncVisibility() {
@@ -897,8 +924,12 @@ class FieldCalendarPageState extends State<FieldCalendarPage>
           truncated: controller.rangeTruncated,
           onOpenWeek: controller.openWeekFor,
           onVisibleMonthChanged: controller.setVisibleMonth,
-          onVisibleRangeChanged: controller.ensureContinuousRange,
+          onVisibleRangeChanged: (DateTime first, DateTime last) {
+            controller.ensureContinuousRange(first, last);
+            _ensureHolidayRange(first, last);
+          },
           onRetry: () => unawaited(controller.retry()),
+          holidayMarkFor: _holidayStore?.markFor,
         );
 
       case CalendarLevel.week:

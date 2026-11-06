@@ -1013,6 +1013,45 @@ final class _$Openapi extends Openapi {
   }
 
   @override
+  Future<Response<ApiResponseListHolidayCalendarDayView>>
+  _apiHolidayCalendarGet({
+    String? authorization,
+    required String? from,
+    required String? to,
+    SwaggerMetaData swaggerMetaData = const SwaggerMetaData(
+      description: '左闭右开 [from,to)，最多 366 天；缺失可信覆盖的日期返回 UNKNOWN。仅在主源真实降级到备选源时附加后端检修 diagnostics；前端不消费。',
+      summary: '读取节假日日历范围',
+      operationId: 'holidayCalendarRange',
+      consumes: [],
+      produces: [],
+      security: [],
+      tags: ["节假日日历"],
+      deprecated: false,
+    ),
+  }) {
+    final Uri $url = Uri.parse('/api/holiday-calendar');
+    final Map<String, dynamic> $params = <String, dynamic>{
+      'from': from,
+      'to': to,
+    };
+    final Map<String, String> $headers = {
+      if (authorization != null) 'Authorization': authorization,
+    };
+    final Request $request = Request(
+      'GET',
+      $url,
+      client.baseUrl,
+      parameters: $params,
+      headers: $headers,
+      tag: swaggerMetaData,
+    );
+    return client.send<
+      ApiResponseListHolidayCalendarDayView,
+      ApiResponseListHolidayCalendarDayView
+    >($request);
+  }
+
+  @override
   Future<Response<ApiResponsePageResultJournalView>> _apiJournalsGet({
     String? authorization,
     required int? creatorId,

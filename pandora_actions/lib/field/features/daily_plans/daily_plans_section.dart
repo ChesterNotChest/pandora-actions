@@ -14,6 +14,7 @@ import '../calendar/calendar_metrics.dart';
 import '../calendar/calendar_repository.dart';
 import '../calendar/calendar_status_strip.dart';
 import '../calendar/calendar_continuous_month_view.dart';
+import '../holiday/holiday_store.dart';
 import 'daily_plan_editor_sheet.dart';
 import 'daily_plan_models.dart';
 import 'daily_plans_controller.dart';
@@ -28,11 +29,13 @@ class DailyPlansSection extends StatefulWidget {
     required this.controller,
     required this.businessTime,
     this.isVisible = true,
+    this.holidayCalendarStore,
   });
 
   final DailyPlansController controller;
   final BusinessTime businessTime;
   final bool isVisible;
+  final HolidayCalendarStore? holidayCalendarStore;
 
   @override
   State<DailyPlansSection> createState() => _DailyPlansSectionState();
@@ -170,6 +173,14 @@ class _DailyPlansSectionState extends State<DailyPlansSection>
 
   void _onVisibleRange(DateTime first, DateTime last) {
     widget.controller.ensureRange(first, last);
+    final HolidayCalendarStore? store = widget.holidayCalendarStore;
+    if (store == null) return;
+    unawaited(
+      store.ensureRange(
+        CalendarDateMath.addDays(first, -14),
+        CalendarDateMath.addDays(last, 15),
+      ),
+    );
   }
 
   void _onVisibleMonth(DateTime month) {
@@ -693,6 +704,8 @@ class _DailyPlansSectionState extends State<DailyPlansSection>
       ruleColor: palette.rule,
       dateColor: palette.ink,
       adjacentDateColor: palette.inkFaint,
+      weekendDateColor: palette.inkMuted,
+      adjacentWeekendDateColor: palette.inkFaint,
       selectedFill: palette.accent,
     );
   }
@@ -704,7 +717,10 @@ class _DailyPlansSectionState extends State<DailyPlansSection>
       onPointerDown: (_) => _pointerCanceled = false,
       onPointerCancel: (_) => _pointerCanceled = true,
       child: AnimatedBuilder(
-        animation: widget.controller,
+        animation: Listenable.merge(<Listenable?>[
+          widget.controller,
+          widget.holidayCalendarStore,
+        ]),
         builder: (BuildContext context, Widget? _) {
           final HomePalette palette = HomePalette.of(context);
           final double scale = _layoutScale(context);
@@ -754,6 +770,7 @@ class _DailyPlansSectionState extends State<DailyPlansSection>
                         statusOverlayBuilder: _buildStatusOverlay,
                         suspendUserScroll: _dragActive,
                         keepAliveWeekStart: _dragSourceWeek,
+                        holidayMarkFor: widget.holidayCalendarStore?.markFor,
                       ),
                     ),
                   ),

@@ -8,6 +8,7 @@ import 'package:pandora_actions/core/ui/task_status.dart';
 import 'package:pandora_actions/field/features/calendar/calendar_clock.dart';
 import 'package:pandora_actions/field/features/calendar/calendar_metrics.dart';
 import 'package:pandora_actions/field/features/calendar/calendar_models.dart';
+import 'package:pandora_actions/field/features/holiday/holiday_store.dart';
 import 'package:pandora_actions/field/features/journal/domain/journal_entry.dart';
 import 'package:pandora_actions/field/features/journal/domain/journal_repository.dart';
 import 'package:pandora_actions/field/features/person_calendar/field_person_calendar_page.dart';
@@ -136,6 +137,7 @@ Future<void> pumpPersonCalendar(
   Brightness brightness = Brightness.light,
   bool disableAnimations = false,
   AvatarRepository? avatarRepository,
+  HolidayCalendarStore? holidayCalendarStore,
 }) async {
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
@@ -152,6 +154,7 @@ Future<void> pumpPersonCalendar(
     onOpenTask: onOpenTask,
     onBack: onBack,
     clock: clock ?? fixedClock(targetToday),
+    holidayCalendarStore: holidayCalendarStore,
   );
   await tester.pumpWidget(
     MaterialApp(

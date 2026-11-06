@@ -13,6 +13,8 @@ import '../features/calendar/api/calendar_api_repository.dart';
 import '../features/calendar/calendar_repository.dart';
 import '../features/daily_plans/daily_plans_repository.dart';
 import '../features/daily_plans/api/daily_plans_api_repository.dart';
+import '../features/holiday/api/holiday_api_repository.dart';
+import '../features/holiday/holiday_store.dart';
 import '../features/home/api/home_api_repository.dart';
 import '../features/home/api/pending_review_api_probe.dart';
 import '../features/home/home_repository.dart';
@@ -46,6 +48,7 @@ class FieldDataSources {
     this.notificationRepository,
     required this.calendarRepository,
     this.dailyPlansRepository = const UnavailableDailyPlansRepository(),
+    this.holidayCalendarStore,
     this.personCalendarRepository,
     required this.journalRepository,
     this.personJournalMonthRepository,
@@ -66,6 +69,9 @@ class FieldDataSources {
   final FieldHomeRepository homeRepository;
   final FieldCalendarRepository calendarRepository;
   final DailyPlansRepository dailyPlansRepository;
+
+  /// 四处月历共享的公共节假日缓存；生产装配注入真实 API 适配器。
+  final HolidayCalendarStore? holidayCalendarStore;
 
   /// 目标员工的任务读取：按人员 id 构造，强制带 `associatedUserId`。
   final FieldCalendarRepository Function(String personId)?
@@ -107,6 +113,9 @@ class FieldDataSources {
       clock: now,
       time: businessTime,
     );
+    final HolidayCalendarStore holidayCalendarStore = HolidayCalendarStore(
+      repository: HolidayCalendarApiRepository(api, time: businessTime),
+    );
     final AvatarRepository? avatars = api is AvatarTransport
         ? AvatarApiRepository(api as AvatarTransport)
         : null;
@@ -116,6 +125,7 @@ class FieldDataSources {
       homeRepository: HomeApiRepository(api, time: businessTime),
       calendarRepository: CalendarApiRepository(api, time: businessTime),
       dailyPlansRepository: DailyPlansApiRepository(api, time: businessTime),
+      holidayCalendarStore: holidayCalendarStore,
       personCalendarRepository: (String personId) => CalendarApiRepository(
         api,
         time: businessTime,

@@ -17,6 +17,8 @@ class JournalDayMarker extends StatelessWidget {
     this.inMonth = true,
     this.diameter = 28,
     this.fontSize,
+    this.weekendDateColor,
+    this.adjacentWeekendDateColor,
   });
 
   /// 业务日期（只使用 day 字段显示日号）。
@@ -37,10 +39,24 @@ class JournalDayMarker extends StatelessWidget {
   /// 目标详情 compact 月/周可显式传 11dp；null 保持原 body 字号。
   final double? fontSize;
 
+  /// 本月周六/周日文字色；null 使用主题的次要文字色（较淡）。
+  final Color? weekendDateColor;
+
+  /// 相邻月周六/周日文字色；null 使用更淡的次要文字色。
+  final Color? adjacentWeekendDateColor;
+
   @override
   Widget build(BuildContext context) {
     final AppColors colors = AppTheme.colors(context);
     final AppTextStyles text = AppTheme.text(context);
+    final bool weekend =
+        day.weekday == DateTime.saturday || day.weekday == DateTime.sunday;
+    final Color dateColor = !inMonth
+        ? (weekend
+              ? (adjacentWeekendDateColor ??
+                    colors.inkMuted.withValues(alpha: 0.7))
+              : colors.inkMuted)
+        : (weekend ? (weekendDateColor ?? colors.inkMuted) : colors.ink);
     return SizedBox(
       width: diameter,
       height: diameter,
@@ -57,7 +73,7 @@ class JournalDayMarker extends StatelessWidget {
             softWrap: false,
             textAlign: TextAlign.center,
             style: text.body.copyWith(
-              color: inMonth ? colors.ink : colors.inkMuted,
+              color: dateColor,
               fontSize: fontSize,
               height: fontSize == null ? null : 1,
               fontWeight: hasJournal || isToday || inMonth

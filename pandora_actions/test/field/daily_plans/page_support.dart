@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:pandora_actions/core/theme/app_theme.dart';
 import 'package:pandora_actions/field/features/daily_plans/daily_plans_controller.dart';
 import 'package:pandora_actions/field/features/daily_plans/daily_plans_section.dart';
+import 'package:pandora_actions/field/features/holiday/holiday_store.dart';
 
 import 'support.dart';
 
@@ -15,6 +16,7 @@ Future<DailyPlansController> pumpDailySection(
   ValueListenable<bool>? visibility,
   ValueListenable<int>? sessionGeneration,
   DateTime Function()? now,
+  HolidayCalendarStore? holidayCalendarStore,
 }) async {
   tester.view.physicalSize = viewport;
   tester.view.devicePixelRatio = 1;
@@ -29,6 +31,7 @@ Future<DailyPlansController> pumpDailySection(
     controller: controller,
     businessTime: testBusinessTime,
     isVisible: visibility?.value ?? true,
+    holidayCalendarStore: holidayCalendarStore,
   );
   Widget body = section();
   final List<Listenable> listenables = <Listenable>[

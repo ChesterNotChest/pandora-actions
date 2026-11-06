@@ -53,6 +53,7 @@ class CalendarContinuousMonthView extends StatefulWidget {
     this.onOpenTask,
     this.onOpenDayTasks,
     this.dayDecorator,
+    this.holidayMarkFor,
     this.hasJournalDay,
     this.onOpenJournalDay,
     this.laneCount = MonthCellSummary.maxRows,
@@ -91,6 +92,7 @@ class CalendarContinuousMonthView extends StatefulWidget {
   final ValueChanged<String>? onOpenTask;
   final ValueChanged<DateTime>? onOpenDayTasks;
   final CalendarMonthDayDecorator? dayDecorator;
+  final CalendarHolidayMarkLookup? holidayMarkFor;
   final bool Function(DateTime day)? hasJournalDay;
   final ValueChanged<DateTime>? onOpenJournalDay;
 
@@ -487,6 +489,7 @@ class CalendarContinuousMonthViewState
         onOpenTask: widget.onOpenTask,
         onOpenDayTasks: widget.onOpenDayTasks,
         dayDecorator: widget.dayDecorator,
+        holidayMarkFor: widget.holidayMarkFor,
         hasJournalDay: widget.hasJournalDay,
         onOpenJournalDay: widget.onOpenJournalDay,
         laneCount: widget.laneCount,

@@ -33,6 +33,8 @@ class CalendarWeekGeometry {
     this.ruleColor = const Color(0xFFCCD2D2),
     this.dateColor = const Color(0xFF303A3A),
     this.adjacentDateColor = const Color(0xFF89908F),
+    this.weekendDateColor,
+    this.adjacentWeekendDateColor,
     this.selectedFill = const Color(0xFFFFDDA2),
   });
 
@@ -45,6 +47,14 @@ class CalendarWeekGeometry {
   final Color ruleColor;
   final Color dateColor;
   final Color adjacentDateColor;
+
+  /// 本月周六/周日的日期文字色；null 时由共享日期格回退到主题的次要文字色。
+  ///
+  /// 只按 `day.weekday` 取值，与节假日「休／班」状态无关。
+  final Color? weekendDateColor;
+
+  /// 相邻月份周六/周日的日期文字色；null 时回退到相邻月文字色。
+  final Color? adjacentWeekendDateColor;
   final Color selectedFill;
 }
 
@@ -289,6 +299,10 @@ class CalendarKeys {
   /// 月视图的一个日期格。
   static Key dayCell(DateTime day) =>
       ValueKey<String>('calendar-cell-${AppDate.dayShort(day)}');
+
+  /// 日期旁的「休／班」徽标；未知、普通日或普通周末不渲染。
+  static Key holidayBadge(DateTime day) =>
+      ValueKey<String>('calendar-holiday-${AppDate.dayShort(day)}');
 
   /// 目标员工月视图中作为独立动作的日志日号。
   static Key journalDay(DateTime day) =>
