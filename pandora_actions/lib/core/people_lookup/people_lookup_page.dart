@@ -6,10 +6,10 @@ import 'package:pandora_actions/core/errors/app_failure.dart';
 import 'package:pandora_actions/core/runtime/runtime_scope.dart';
 import 'package:pandora_actions/core/theme/app_theme.dart';
 import 'package:pandora_actions/core/ui/paper_ui.dart';
-import 'package:pandora_actions/shared/avatar/avatar_repository.dart';
-import 'package:pandora_actions/shared/avatar/user_avatar.dart';
+import 'package:pandora_actions/core/avatar/avatar_repository.dart';
+import 'package:pandora_actions/core/avatar/user_avatar.dart';
 
-import 'people_lookup_repository.dart';
+import 'package:pandora_actions/core/people_lookup/people_lookup_repository.dart';
 
 /// 共享根路由只接受只读端口和业务范围，不依赖某个功能页面。
 Future<void> openPeopleLookup(

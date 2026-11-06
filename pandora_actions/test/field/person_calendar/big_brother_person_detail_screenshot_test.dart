@@ -10,7 +10,7 @@ import 'package:pandora_actions/field/features/calendar/calendar_week_view.dart'
 import 'package:pandora_actions/field/features/journal/domain/journal_entry.dart';
 import 'package:pandora_actions/field/features/journal/ui/journal_day_marker.dart';
 import 'package:pandora_actions/field/features/person_calendar/field_person_calendar_page.dart';
-import 'package:pandora_actions/shared/people_lookup/people_lookup_repository.dart';
+import 'package:pandora_actions/core/people_lookup/people_lookup_repository.dart';
 
 import '../calendar/calendar_test_support.dart';
 import '../calendar/calendar_visual_support.dart';

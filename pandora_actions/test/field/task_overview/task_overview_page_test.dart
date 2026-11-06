@@ -298,7 +298,7 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('完成情况显示真实状态，待关闭不被显示为已完成', (tester) async {
+  testWidgets('完成情况显示真实状态，待验收与已完成按任务区分', (tester) async {
     final repo = Repo()
       ..read = (_) async => OverviewPage(
         items: [
@@ -320,7 +320,22 @@ void main() {
     for (final status in TaskStatus.values) {
       expect(find.text(status.label), findsOneWidget);
     }
-    expect(find.text('已完成'), findsNothing);
+    for (final status in [TaskStatus.toBeClosed, TaskStatus.closed]) {
+      final chip = find.byWidgetPredicate(
+        (widget) => widget is TaskStatusChip && widget.status == status,
+      );
+      expect(
+        find.descendant(of: chip, matching: find.text(status.label)),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(
+          of: chip,
+          matching: find.text(status == TaskStatus.toBeClosed ? '已完成' : '待验收'),
+        ),
+        findsNothing,
+      );
+    }
     expect(tester.takeException(), isNull);
   });
 

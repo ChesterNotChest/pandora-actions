@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
-import 'package:pandora_actions/shared/people_lookup/people_lookup_page.dart';
-import 'package:pandora_actions/shared/people_lookup/people_lookup_repository.dart';
+import 'package:pandora_actions/core/people_lookup/people_lookup_page.dart';
+import 'package:pandora_actions/core/people_lookup/people_lookup_repository.dart';
 
 import 'task_detail_models.dart';
 import 'task_detail_repository.dart';

@@ -624,7 +624,7 @@ void main() {
       );
     });
 
-    testWidgets('已关闭任务照常展示、不自动替换；状态未识别按原文显示', (WidgetTester tester) async {
+    testWidgets('已完成任务照常展示、不自动替换；状态未识别按原文显示', (WidgetTester tester) async {
       final FakePersonalTopTasksRepository repository =
           FakePersonalTopTasksRepository(
             saved: <PersonalTopTaskSummary>[
@@ -640,7 +640,7 @@ void main() {
         't2',
         't3',
       ]);
-      expect(find.text('已关闭'), findsOneWidget);
+      expect(find.text('已完成'), findsOneWidget);
       expect(find.text('待排期'), findsOneWidget);
       // 未识别的状态不猜测成四状态之一：只有两条真实识别到状态的行用状态标签。
       expect(find.byType(TaskStatusChip), findsNWidgets(2));

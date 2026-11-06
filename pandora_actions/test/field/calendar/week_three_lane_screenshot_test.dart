@@ -9,7 +9,7 @@ import 'package:pandora_actions/core/ui/task_status.dart';
 import 'package:pandora_actions/field/features/calendar/calendar_metrics.dart';
 import 'package:pandora_actions/field/features/calendar/calendar_models.dart';
 import 'package:pandora_actions/field/features/person_calendar/field_person_calendar_page.dart';
-import 'package:pandora_actions/shared/people_lookup/people_lookup_repository.dart';
+import 'package:pandora_actions/core/people_lookup/people_lookup_repository.dart';
 
 import 'calendar_test_support.dart';
 import 'calendar_visual_support.dart';

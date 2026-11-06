@@ -3,7 +3,7 @@ import 'dart:typed_data';
 import 'package:pandora_actions/core/api/generated/openapi.swagger.dart' as gen;
 import 'package:pandora_actions/core/errors/app_failure.dart';
 import 'package:pandora_actions/core/time/business_time.dart';
-import 'package:pandora_actions/shared/avatar/avatar_repository.dart';
+import 'package:pandora_actions/core/avatar/avatar_repository.dart';
 
 import '../../../api/field_api.dart';
 import '../../../api/field_api_mapping.dart';

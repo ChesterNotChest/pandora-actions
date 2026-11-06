@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:pandora_actions/shared/avatar/user_avatar.dart';
+import 'package:pandora_actions/core/avatar/user_avatar.dart';
 
 import '../../../core/theme/app_theme.dart';
 import '../../../core/ui/paper_ui.dart';

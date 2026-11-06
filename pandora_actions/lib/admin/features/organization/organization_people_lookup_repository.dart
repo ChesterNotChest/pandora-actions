@@ -1,4 +1,4 @@
-import 'package:pandora_actions/shared/people_lookup/people_lookup_repository.dart';
+import 'package:pandora_actions/core/people_lookup/people_lookup_repository.dart';
 
 import 'organization_models.dart';
 

@@ -3,7 +3,7 @@ import 'package:pandora_actions/core/errors/app_failure.dart';
 import 'package:pandora_actions/core/time/business_time.dart';
 import 'package:pandora_actions/core/ui/task_status.dart';
 import 'package:pandora_actions/shared/people_lookup/people_lookup_api_repository.dart';
-import 'package:pandora_actions/shared/people_lookup/people_lookup_repository.dart';
+import 'package:pandora_actions/core/people_lookup/people_lookup_repository.dart';
 
 import '../../../api/field_api.dart';
 import '../../../api/field_api_mapping.dart';

@@ -109,7 +109,7 @@ void main() {
       expect(controller.isDirty, isFalse);
     });
 
-    test('已关闭任务照常展示，不自动替换也不自动补位', () async {
+    test('已完成任务照常展示，不自动替换也不自动补位', () async {
       final FakePersonalTopTasksRepository repository =
           FakePersonalTopTasksRepository(
             saved: <PersonalTopTaskSummary>[
@@ -125,7 +125,7 @@ void main() {
       await controller.loadInitialIfNeeded();
 
       expect(idsOf(controller.draft), <String>['t1', 't2']);
-      expect(controller.draft.last.displayStatusLabel, '已关闭');
+      expect(controller.draft.last.displayStatusLabel, '已完成');
 
       // 移出一项后不自动换入其它任务，刷新也不补位。
       expect(controller.removeAt(0), isTrue);

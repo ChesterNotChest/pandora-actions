@@ -14,7 +14,7 @@ import 'package:pandora_actions/field/features/journal/ui/journal_subordinate_pa
 import 'package:pandora_actions/field/features/journal/ui/journal_read_page.dart';
 import 'package:pandora_actions/field/features/journal/ui/journal_task_picker_page.dart';
 import 'package:pandora_actions/field/features/person_calendar/field_person_calendar_page.dart';
-import 'package:pandora_actions/shared/people_lookup/people_lookup_page.dart';
+import 'package:pandora_actions/core/people_lookup/people_lookup_page.dart';
 import 'package:pandora_actions/field/pages/field_home_page.dart';
 import 'package:pandora_actions/field/pages/field_calendar_page.dart';
 import 'package:pandora_actions/field/pages/field_journal_page.dart';

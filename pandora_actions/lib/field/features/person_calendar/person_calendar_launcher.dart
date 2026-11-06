@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:pandora_actions/core/auth/session_gate.dart';
-import 'package:pandora_actions/shared/people_lookup/people_lookup_repository.dart';
+import 'package:pandora_actions/core/people_lookup/people_lookup_repository.dart';
 
 import '../../navigation/field_page_dependencies.dart';
 import '../../navigation/session_bound_route.dart';

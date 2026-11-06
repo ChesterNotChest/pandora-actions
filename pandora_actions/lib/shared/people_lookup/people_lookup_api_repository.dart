@@ -3,7 +3,7 @@ import 'package:pandora_actions/core/api/generated/openapi.swagger.dart' as gen;
 import 'package:pandora_actions/core/errors/app_failure.dart';
 import 'package:pandora_actions/core/time/business_time.dart';
 
-import 'people_lookup_repository.dart';
+import 'package:pandora_actions/core/people_lookup/people_lookup_repository.dart';
 
 typedef PeopleLookupRequest = Future<Response<dynamic>> Function(
   gen.Openapi client,

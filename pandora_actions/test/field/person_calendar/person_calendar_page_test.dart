@@ -14,7 +14,7 @@ import 'package:pandora_actions/field/features/journal/domain/journal_failure.da
 import 'package:pandora_actions/field/features/journal/ui/journal_day_marker.dart';
 import 'package:pandora_actions/field/features/person_calendar/field_person_calendar_page.dart';
 import 'package:pandora_actions/field/features/person_calendar/person_calendar_overview.dart';
-import 'package:pandora_actions/shared/people_lookup/people_lookup_repository.dart';
+import 'package:pandora_actions/core/people_lookup/people_lookup_repository.dart';
 
 import '../calendar/calendar_test_support.dart';
 import 'support/person_calendar_support.dart';

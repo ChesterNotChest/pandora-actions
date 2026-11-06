@@ -11,7 +11,7 @@ import '../features/goal_archive/api/backend_goal_archive_repository.dart';
 import '../features/home/api/backend_admin_home_repository.dart';
 import '../features/organization/api/backend_organization_repository.dart';
 import '../features/personnel/api/backend_personnel_repository.dart';
-import '../features/task_history/backend_task_history_repository.dart';
+import '../features/task_history/api/backend_task_history_repository.dart';
 import 'admin_page_dependencies.dart';
 
 /// 共享后端客户端与管理端真实端口的生产装配。

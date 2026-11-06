@@ -1,9 +1,9 @@
 import 'package:pandora_actions/core/api/generated/openapi.swagger.dart' as gen;
 import 'package:pandora_actions/core/errors/app_failure.dart';
 
-import '../api/admin_api.dart';
-import '../api/admin_api_context.dart' show asJsonMap;
-import 'task_history_repository.dart';
+import '../../api/admin_api.dart';
+import '../../api/admin_api_context.dart' show asJsonMap;
+import '../task_history_repository.dart';
 
 /// 复用管理端认证及生成客户端，不另写 HTTP 路径或复制凭据。
 class BackendTaskHistoryRepository implements TaskHistoryRepository {

@@ -12,7 +12,7 @@ import 'package:pandora_actions/field/features/person_calendar/person_calendar_o
 import 'package:pandora_actions/field/features/personal_top_tasks/personal_top_tasks_repository.dart';
 import 'package:pandora_actions/field/features/profile/profile_repository.dart';
 import 'package:pandora_actions/field/features/task_detail/task_detail_repository.dart';
-import 'package:pandora_actions/shared/avatar/avatar_repository.dart';
+import 'package:pandora_actions/core/avatar/avatar_repository.dart';
 import 'package:pandora_actions/field/navigation/auth_session_profile_port.dart';
 
 /// 路由交给页面的依赖包。

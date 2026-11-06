@@ -598,7 +598,7 @@ void main() {
       );
       expect(find.text('待审核'), findsNothing);
       expect(find.text('已驳回'), findsNothing);
-      expect(find.text('待关闭'), findsOneWidget);
+      expect(find.text('待验收'), findsOneWidget);
       final PaperCard reviewCard = tester.widget<PaperCard>(
         find.byKey(CalendarKeys.dayTaskItem('d-review')),
       );

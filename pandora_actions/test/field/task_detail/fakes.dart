@@ -10,7 +10,7 @@ import 'package:pandora_actions/core/ui/task_status.dart';
 import 'package:pandora_actions/field/features/annotations/annotation_repository.dart';
 import 'package:pandora_actions/field/features/task_detail/task_detail_models.dart';
 import 'package:pandora_actions/field/features/task_detail/task_detail_repository.dart';
-import 'package:pandora_actions/shared/people_lookup/people_lookup_repository.dart';
+import 'package:pandora_actions/core/people_lookup/people_lookup_repository.dart';
 
 /// 构造一个可读的任务视图，测试按需覆写字段。
 TaskDetailView buildView({
