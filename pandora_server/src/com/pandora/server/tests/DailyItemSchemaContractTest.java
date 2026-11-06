@@ -38,13 +38,13 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class DailyItemSchemaContractTest {
 
     @Test
-    @DisplayName("实体与 V42 只含最小列，没有 end_time/状态等任务字段")
+    @DisplayName("实体包含结束时间，V42 原始迁移保持不变")
     void tableAndEntityHaveNoEndTimeOrStatus() throws Exception {
         Set<String> fields = Arrays.stream(DailyItem.class.getDeclaredFields())
                 .map(Field::getName)
                 .collect(Collectors.toSet());
         assertEquals(Set.of("id", "ownerId", "content", "startTime",
-                "createdAt", "updatedAt", "disabled"), fields);
+                "createdAt", "updatedAt", "disabled", "endTime"), fields);
 
         String migration = resource("db/migration/V42__daily_item.sql");
         String sql = migration.lines()
@@ -71,7 +71,7 @@ class DailyItemSchemaContractTest {
                     .collect(Collectors.toSet());
             assertFalse(components.contains("ownerId"), type.getSimpleName());
             assertFalse(components.contains("owner_id"), type.getSimpleName());
-            assertFalse(components.contains("endTime"), type.getSimpleName());
+            assertTrue(components.contains("endTime"), type.getSimpleName());
             assertFalse(components.contains("createdAt"), type.getSimpleName());
             assertFalse(components.contains("updatedAt"), type.getSimpleName());
             assertFalse(components.contains("disabled"), type.getSimpleName());

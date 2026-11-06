@@ -10,6 +10,9 @@ import 'package:pandora_actions/field/features/journal/domain/journal_task_ref.d
 import 'package:pandora_actions/field/features/journal/state/journal_editor_controller.dart';
 
 import 'support/journal_test_support.dart';
+import '../daily_plans/support.dart';
+
+import 'package:pandora_actions/field/features/daily_plans/daily_plan_models.dart';
 
 void main() {
   JournalEditorController build(
@@ -21,6 +24,41 @@ void main() {
       clock: TestJournalClock(instant ?? journalTestInstant),
     );
   }
+
+  test('新日志逐条带入当天覆盖的事项，已有日志不受影响', () async {
+    final day = testBusinessTime.dateOfInstant(journalTestInstant);
+    final start = testBusinessTime.toInstant(
+      day.subtract(const Duration(days: 1)),
+    );
+    final end = testBusinessTime.toInstant(day.add(const Duration(hours: 12)));
+    final plans = FakeDailyPlansRepository(
+      plans: [
+        DailyPlan(id: 1, content: '跨天事项', startInstant: start, endInstant: end),
+        DailyPlan(id: 2, content: '当天事项', startInstant: end, endInstant: end),
+      ],
+    );
+    final fresh = JournalEditorController(
+      repository: FakeJournalRepository(),
+      dailyPlansRepository: plans,
+      clock: TestJournalClock(journalTestInstant),
+      businessTime: testBusinessTime,
+    );
+    addTearDown(fresh.dispose);
+    await fresh.load();
+    expect(fresh.draft.body, '• 跨天事项\n• 当天事项');
+    fresh.updateBody('用户编辑');
+    await fresh.refresh();
+    expect(fresh.draft.body, '用户编辑');
+    final existing = JournalEditorController(
+      repository: FakeJournalRepository(todayEntry: sampleEntry(body: '原文')),
+      dailyPlansRepository: plans,
+      clock: TestJournalClock(journalTestInstant),
+      businessTime: testBusinessTime,
+    );
+    addTearDown(existing.dispose);
+    await existing.load();
+    expect(existing.draft.body, '原文');
+  });
 
   group('进入当天日志与默认动作状态', () {
     test('当天已有日志：单一正文预填，未改动时保存禁用', () async {

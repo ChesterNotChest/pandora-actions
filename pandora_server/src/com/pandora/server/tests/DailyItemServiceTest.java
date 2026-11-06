@@ -49,6 +49,21 @@ class DailyItemServiceTest {
             repository, new BusinessTime(clock, ZoneOffset.UTC));
 
     @Test
+    @DisplayName("跨天结束时刻保存并拒绝逆序")
+    void createStoresEndAndRejectsReversedRange() {
+        when(repository.save(any())).thenAnswer(invocation -> {
+            DailyItem item = invocation.getArgument(0);
+            ReflectionTestUtils.setField(item, "id", 42L);
+            return item;
+        });
+        OffsetDateTime start = OffsetDateTime.ofInstant(START, ZoneOffset.UTC);
+        OffsetDateTime end = OffsetDateTime.ofInstant(NEW_START, ZoneOffset.UTC);
+        DailyItemView view = service.create(ACTOR, new DailyItemCreateRequest("跨天", start, end));
+        assertEquals(NEW_START, view.endTime());
+        assertValidation("end_time", () -> service.create(ACTOR, new DailyItemCreateRequest("逆序", end, start)));
+    }
+
+    @Test
     @DisplayName("创建以 actor 为 owner，trim 内容并使用服务端时钟")
     void createTrimsContentAndUsesActorAsOwner() {
         when(repository.save(any())).thenAnswer(invocation -> {
@@ -142,7 +157,8 @@ class DailyItemServiceTest {
         when(repository.lockActiveByIdAndOwner(1L, ACTOR)).thenReturn(Optional.of(item));
 
         DailyItemView view = service.edit(ACTOR, 1L, new DailyItemEditRequest(
-                null, OffsetDateTime.ofInstant(NEW_START, ZoneOffset.ofHours(8))));
+                null, OffsetDateTime.ofInstant(NEW_START, ZoneOffset.ofHours(8)),
+                OffsetDateTime.ofInstant(NEW_START, ZoneOffset.ofHours(8))));
 
         assertEquals("old", view.content());
         assertEquals(NEW_START, view.startTime());
