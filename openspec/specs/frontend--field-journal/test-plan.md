@@ -466,3 +466,16 @@ Spec: [spec.md](spec.md)
   - [X] `pandora_actions/test/field/journal/journal_read_controller_test.dart::读取成功：得到原文，且只发生读取（无任何写入）`
 - Assertion scope: 旧 v1 两段原文按原顺序合并为同一篇正文且旧计划文字与引用均保留；无法识别的旧原文整篇作为正文不被标题拆分；读取旧内容只发生读取、不发生写入。
 - Coverage note: 后端原文始终只有 `content` 单字段，两侧用例覆盖编码合并与只读读取；旧内容在 24 小时窗口内仍可编辑由「补写确认与建后编辑窗口」的场景覆盖。
+
+### Requirement: 下级日志筛选控件
+
+#### Scenario: 空结果后改筛选
+
+- Test/check:
+  - [X] pandora_actions/test/field/journal/journal_subordinate_page_test.dart::空列表仍可按人员筛选并重置，条件从第一页生效
+  - [X] pandora_actions/test/field/journal/journal_subordinate_page_test.dart::切换筛选后旧请求不能覆盖新结果
+  - [X] pandora_actions/test/field/journal/journal_subordinate_page_test.dart::320宽放大文字时筛选控件可换行且不溢出
+  - [X] pandora_actions/test/api_field/journal_api_test.dart::下级日志人员和日期筛选使用服务端参数而非当前页过滤
+  - [ ] pandora_actions/test/field/journal/journal_subordinate_page_test.dart::读取失败后筛选控件仍可用（planned, 未创建）
+- Assertion scope: 空态下仍可输入人员关键词并应用，请求从 offset 0 开始；重置后 creatorKeyword/start/end 均为 null；旧筛选响应不能覆盖新结果；320 宽 1.6 字号下开始/结束日期控件仍存在且无溢出异常；API 用例断言 creatorKeyword/start/end/page 走服务端查询参数。
+- Coverage note: 日期范围的实际选择/应用、逆序日期提示和分页刷新保留条件没有单独断言；现有失败用例 `读取失败可重试，重试后显示列表` 只断言错误与重试，未断言筛选控件仍可用；这两项由待创建的计划用例覆盖。

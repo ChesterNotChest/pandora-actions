@@ -123,9 +123,11 @@ Spec: [spec.md](spec.md)
 #### Scenario: 拼音或电话搜索
 
 - Test/check:
+  - [X] pandora_actions/test/field/home/home_review_entry_test.dart::pendingPreset_visibleList_returnsHome
   - [X] pandora_actions/test/field/task_overview/task_overview_page_test.dart::关键词防抖、旧响应隔离、清空重查
-- Assertion scope: 关键词原样交给服务端从第一页读取，沿用当前状态与范围；不在客户端当前页过滤。
-- Coverage note: 搜索框提示文案（姓名/账号/拼音/电话）未单独断言；扩展匹配本身由 `backend--task` 的拼音/电话用例覆盖。
+  - [ ] pandora_actions/test/field/task_overview/task_overview_page_test.dart::拼音或电话关键词从第一页请求并保留状态分页（planned, 未创建）
+- Assertion scope: 任务总表实际显示“搜索任务、关联人姓名/账号/拼音/电话”；现有测试用中文关键词验证 350ms 防抖、作用域保持 `mine`、旧请求不覆盖新结果、清空后重新请求。
+- Coverage note: 现有测试没有单独覆盖拼音/电话输入，也没有断言关键词变化后请求页码为 0、分页状态与关键词共同保留；待创建的计划用例覆盖这两项。提示文案本身由 `pandora_actions/lib/field/features/task_overview/task_overview_page.dart:208` 实现，测试只覆盖渲染结果。
 
 ### Requirement: 分类下拉组合筛选
 

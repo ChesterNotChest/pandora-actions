@@ -98,3 +98,15 @@
 - Test/check:
   - [X] pandora_server/src/com/pandora/server/tests/AuditLogApiTest.java::audtHasNoWriteResource
 - Assertion scope: 只存在 view；无写端点，edit 缺省拦截。
+
+### Requirement: Web 准入不赋予额外服务权限
+
+#### Scenario: 员工登录与受限服务
+
+- Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/AuthServiceTest.java::employeeCanLoginToAdminConsole
+  - [X] pandora_server/src/com/pandora/server/tests/AuthControllerTest.java::employeeAdminLoginIsGrantedWithoutPositionGate
+  - [X] pandora_server/src/com/pandora/server/tests/RolePermissionMysqlTest.java::employeeWebAdmissionDoesNotGrantCompanyGoalWrites
+  - [X] pandora_actions/test/admin/shell/admin_admission_test.dart::普通业务权限不足不触发退出管理端
+- Assertion scope: 员工有效凭据登录管理端得到签发会话和 `ADMISSION_GRANTED`；HTTP 返回同样结果；员工调用公司目标写权限被 `403`；前端遇到普通业务 `FORBIDDEN` 不清除管理端会话、不误报准入拒绝。
+- Coverage note: `RolePermissionMysqlTest` 受 MySQL 条件启用；没有单个端到端测试同时完成“Web 登录 + 调受限服务 + 断言 403”，现有覆盖由登录、权限矩阵和 UI 三组测试组合。design/proposal 所述 Web 任务导航退役没有对应 delta Scenario，本计划不把它算作已覆盖；现有 admin 路由/导航测试可作为后续核对入口。

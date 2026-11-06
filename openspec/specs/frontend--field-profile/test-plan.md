@@ -430,6 +430,7 @@ Spec: [spec.md](spec.md)
 - Test/check:
   - [X] pandora_actions/test/shared/people_lookup_avatar_test.dart::人员行复用认证头像；无图回退姓名首字
 - Assertion scope: 人员列表行使用 `UserAvatar` 渲染真实头像；无头像时显示姓名首字文字回退。
+- Coverage note: 该测试没有断言姓名、副标题或点击目标在头像替换后保持不变；场景 THEN 的这部分未覆盖。
 
 #### Scenario: 人员详情读取头像
 
@@ -443,7 +444,7 @@ Spec: [spec.md](spec.md)
 - Test/check:
   - [X] pandora_actions/test/api_field/avatar_api_repository_test.dart::读取缓存、强制刷新与 404/403 回退为 null
   - [X] pandora_actions/test/shared/user_avatar_test.dart::读取失败回退文字，不显示破图
-  - [ ] 覆盖缺口：没有以「当前身份无权查看某人员」的人员列表/详情集成测试，断言该人员头像读取失败并显示文字回退。
+  - [ ] pandora_actions/test/shared/people_lookup_avatar_test.dart::无权人员显示文字且不显示他人头像（planned, 未创建）
 - Assertion scope: 仓储层把 403 归为 null，组件层对读取失败显示文字回退、不显示破图；两者没有被同一个无权限人员页面用例串起来。
 - Coverage note: `[ ]` 行是「不可见人员」页面级组合的覆盖缺口。
 
