@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 
 import '../../../core/theme/app_theme.dart';
-import '../../../core/time/business_time.dart';
 import '../../../core/ui/paper_ui.dart';
 import 'profile_controller.dart';
 import 'profile_models.dart';
@@ -9,10 +8,10 @@ import 'profile_widgets.dart';
 
 /// 修改个人信息子页（页内子页，路径 `/profile/edit` 由 `FieldProfileRoutes` 预留）。
 ///
-/// 只能改邮箱、生日、电话号码与 MBTI：姓名、身份证号与职位名显示为只读
+/// 只能改电话号码、邮箱与 MBTI：姓名、身份证号与职位名显示为只读
 /// （姓名与身份证号是身份字段 —— 契约只为管理员提供改写路径；职位按 Q-94
-/// 临时边界保留在只读区，本人资料路径不得改变权限来源，也不由页面代替服务端
-/// 校验）。用户 id 仅用于内部身份与头像，不在页面展示。
+/// 临时边界保留在只读区）。生日已退出本人可写形状，表单不再提供该控件。
+/// 用户 id 仅用于内部身份与头像，不在页面展示。
 ///
 /// 草稿保存在 [FieldProfileController] 上：刷新、切回概览再回来都不丢未保存输入。
 /// 字段与按钮取自 `core/ui/paper_ui.dart`；校验由控制器单点负责，失败时给出字段
@@ -28,9 +27,6 @@ class ProfileEditSection extends StatefulWidget {
   final VoidCallback onClose;
 
   static const Key emailFieldKey = ValueKey<String>('profile-field-email');
-  static const Key birthdayFieldKey = ValueKey<String>(
-    'profile-field-birthday',
-  );
   static const Key phoneFieldKey = ValueKey<String>('profile-field-phone');
   static const Key mbtiFieldKey = ValueKey<String>('profile-field-mbti');
   static const Key saveButtonKey = ValueKey<String>('profile-save-button');
@@ -49,9 +45,6 @@ class _ProfileEditSectionState extends State<ProfileEditSection> {
   late final TextEditingController _phone;
   late final TextEditingController _mbti;
 
-  /// 生日没有文本输入：它由日期选择器维护，`null` 表示未登记。
-  late DateTime? _birthday;
-
   final FocusNode _emailFocus = FocusNode();
   final FocusNode _phoneFocus = FocusNode();
   final FocusNode _mbtiFocus = FocusNode();
@@ -69,7 +62,6 @@ class _ProfileEditSectionState extends State<ProfileEditSection> {
     _email = TextEditingController(text: draft.email);
     _phone = TextEditingController(text: draft.phone);
     _mbti = TextEditingController(text: draft.mbti);
-    _birthday = draft.birthday;
     for (final TextEditingController controller in <TextEditingController>[
       _email,
       _phone,
@@ -100,7 +92,6 @@ class _ProfileEditSectionState extends State<ProfileEditSection> {
     if (_syncing) return;
     final ProfileDraft next = ProfileDraft(
       email: _email.text,
-      birthday: _birthday,
       phone: _phone.text,
       mbti: _mbti.text,
     );
@@ -132,11 +123,6 @@ class _ProfileEditSectionState extends State<ProfileEditSection> {
     _phone.text = draft.phone;
     _mbti.text = draft.mbti;
     _syncing = false;
-    if (_birthday != draft.birthday && mounted) {
-      setState(() => _birthday = draft.birthday);
-    } else {
-      _birthday = draft.birthday;
-    }
   }
 
   Future<void> _save() async {
@@ -156,8 +142,6 @@ class _ProfileEditSectionState extends State<ProfileEditSection> {
     if (errors.isEmpty) return;
     final Map<ProfileField, FocusNode?> nodes = <ProfileField, FocusNode?>{
       ProfileField.email: _emailFocus,
-      // 生日由日期选择器维护：没有可聚焦的文本输入，错误文字已在字段旁。
-      ProfileField.birthday: null,
       ProfileField.phone: _phoneFocus,
       ProfileField.mbti: _mbtiFocus,
     };
@@ -229,24 +213,6 @@ class _ProfileEditSectionState extends State<ProfileEditSection> {
           onFieldSubmitted: (_) => _phoneFocus.requestFocus(),
         ),
         const SizedBox(height: AppSpace.formRow),
-        PaperOptionalDateField(
-          key: ProfileEditSection.birthdayFieldKey,
-          date: _birthday,
-          label: '生日',
-          // 生日没有清除语义：服务端把 null 视为保留原值，因此不提供清除动作。
-          helperText: '可留空，保存时保留原生日',
-          errorText: errors[ProfileField.birthday],
-          enabled: !saving,
-          firstDate: ProfileDraft.minBirthday,
-          // 上限取业务时区的今天：设备本地日可能比业务日早或晚一天。
-          lastDate: BusinessTime.fromEnvironment().today(),
-          onChanged: (DateTime? value) {
-            if (value == null) return;
-            setState(() => _birthday = value);
-            _pushDraft();
-          },
-        ),
-        const SizedBox(height: AppSpace.formRow),
         PaperTextField(
           key: ProfileEditSection.phoneFieldKey,
           controller: _phone,
@@ -299,7 +265,7 @@ class _ProfileEditSectionState extends State<ProfileEditSection> {
           expand: true,
           // onPressed 返回 Future → 提交中显示进度并忽略重复提交（控制器同样拒绝并发）。
           onPressed: _save,
-          semanticHint: '保存邮箱、生日、电话号码与 MBTI',
+          semanticHint: '保存电话号码、邮箱与 MBTI',
         ),
         const SizedBox(height: AppSpace.xs),
         PaperButton(

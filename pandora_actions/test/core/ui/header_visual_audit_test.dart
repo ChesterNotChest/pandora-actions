@@ -244,12 +244,13 @@ void _expectHomeCompactTop(WidgetTester tester, _HeaderExample example) {
   final Rect topRect = tester.getRect(summary);
   expect(topRect.top, closeTo(greetingRect.bottom, 0.5));
   expect(topRect.height, greaterThanOrEqualTo(48));
+  // 栏目标题按 244bffd9「更新首页与公司导航名称」后的正式文案断言。
   expect(
-    find.descendant(of: summary, matching: find.text('公司十大目标')),
+    find.descendant(of: summary, matching: find.text('事件纪')),
     findsOneWidget,
   );
   expect(
-    find.descendant(of: summary, matching: find.text('公司十大重要事项')),
+    find.descendant(of: summary, matching: find.text('任务看板')),
     findsOneWidget,
   );
 

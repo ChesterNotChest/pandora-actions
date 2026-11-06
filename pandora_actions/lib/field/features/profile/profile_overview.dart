@@ -177,11 +177,6 @@ class ProfileOverviewSection extends StatelessWidget {
     final AppColors colors = AppTheme.colors(context);
     final AppTextStyles text = AppTheme.text(context);
     final ProfileUser? user = controller.user;
-    final String phoneText = user?.phone?.trim() ?? '';
-    final String emailText = user?.email?.trim() ?? '';
-    final String idCardText = user?.idCard?.trim() ?? '';
-    final String mbtiText = user?.mbti?.trim() ?? '';
-    final DateTime? birthday = user?.birthday;
 
     return PaperCard(
       child: _region(
@@ -222,8 +217,6 @@ class ProfileOverviewSection extends StatelessWidget {
                         style: text.section,
                         semanticsLabel: '姓名 ${user?.name ?? '未读取'}',
                       ),
-                      const SizedBox(height: AppSpace.xxs),
-                      Text(user?.positionLabel ?? '职位未记录', style: text.dense),
                       const SizedBox(height: AppSpace.xxs),
                       Text(
                         '点击头像更换，选择后自动上传',
@@ -269,32 +262,10 @@ class ProfileOverviewSection extends StatelessWidget {
               readOnlyHint: '职位由管理员维护，本人不能修改',
             ),
             ProfileInfoRow(
-              label: '姓名',
-              value: user?.name ?? '',
+              label: '在职天数',
+              value: user?.employmentDaysLabel ?? '未记录',
               readOnly: true,
-              readOnlyHint: '姓名仅管理员可修改',
-            ),
-            ProfileInfoRow(
-              label: '身份证号',
-              value: idCardText.isEmpty ? '未填写' : idCardText,
-              readOnly: true,
-              readOnlyHint: '身份证号仅管理员可修改',
-            ),
-            ProfileInfoRow(
-              label: '邮箱',
-              value: emailText.isEmpty ? '未填写' : emailText,
-            ),
-            ProfileInfoRow(
-              label: '生日',
-              value: birthday == null ? '未填写' : AppDate.dayShort(birthday),
-            ),
-            ProfileInfoRow(
-              label: '电话号码',
-              value: phoneText.isEmpty ? '未填写' : phoneText,
-            ),
-            ProfileInfoRow(
-              label: 'MBTI',
-              value: mbtiText.isEmpty ? '未填写' : mbtiText.toUpperCase(),
+              readOnlyHint: '在职天数按账号开通日期自动计算',
             ),
           ],
         ),

@@ -206,11 +206,12 @@ void main() {
     semantics.dispose();
   });
 
-  testWidgets('公司目标展开只描边完整换行且无编辑入口', (WidgetTester tester) async {
-    final String longText = '公司目标原文需要完整换行展示，不提供单目标编辑或详情入口。' * 5;
+  testWidgets('公司目标展开按序编号，超两行默认折叠并可展开收起', (WidgetTester tester) async {
+    final String longText = '公司目标原文超过两行时需要折叠，展开后完整换行展示，不提供单目标编辑或详情入口。' * 4;
     final TestHomeRepository repo = TestHomeRepository()
       ..goals = <HomeGoalSummary>[
         HomeGoalSummary(id: 'g-long', text: longText),
+        HomeGoalSummary(id: 'g-short', text: '短目标'),
       ];
     await pumpHome(tester, repository: repo, viewport: const Size(800, 1200));
 
@@ -220,12 +221,12 @@ void main() {
     final Finder page = find.byType(HomeExpandedPage);
     final Finder goalTile = find.descendant(
       of: page,
-      matching: find.byType(HomeGoalTile),
+      matching: find.byType(NumberedGoalTile),
     );
-    expect(goalTile, findsOneWidget);
+    expect(goalTile, findsNWidgets(2));
 
     final Finder decorated = find.descendant(
-      of: goalTile,
+      of: goalTile.first,
       matching: find.byType(DecoratedBox),
     );
     expect(decorated, findsOneWidget);
@@ -234,24 +235,33 @@ void main() {
     expect(decoration.color, isNull, reason: '目标只描边，不填充底色');
     expect(decoration.border, isNotNull);
     expect(
-      find.descendant(of: goalTile, matching: find.byType(InkWell)),
+      find.descendant(of: page, matching: find.byType(TextField)),
       findsNothing,
     );
+
+    // 序号按配置顺序给出，只用于呈现，不写回原文。
+    expect(find.textContaining('1. ', findRichText: true), findsOneWidget);
+    expect(find.textContaining('2. ', findRichText: true), findsOneWidget);
+
+    // 长目标默认折叠两行，可展开为完整文字再收起。
+    final Finder longTextWidget = find
+        .descendant(of: goalTile.first, matching: find.byType(Text))
+        .first;
+    expect(tester.widget<Text>(longTextWidget).maxLines, 2);
+    final Finder expand = find.text('展开全文');
+    expect(expand, findsOneWidget);
+    await tester.tap(expand);
+    await tester.pumpAndSettle();
+    expect(tester.widget<Text>(longTextWidget).maxLines, isNull);
+    expect(find.text('收起'), findsOneWidget);
+    await tester.tap(find.text('收起'));
+    await tester.pumpAndSettle();
+    expect(tester.widget<Text>(longTextWidget).maxLines, 2);
+
+    // 短目标不超过两行：不出现切换控件。
     expect(
-      find.descendant(of: goalTile, matching: find.byType(TextButton)),
+      find.descendant(of: goalTile.last, matching: find.byType(TextButton)),
       findsNothing,
-    );
-    expect(
-      find.descendant(of: goalTile, matching: find.byType(IconButton)),
-      findsNothing,
-    );
-    expect(
-      find.descendant(of: goalTile, matching: find.byType(TextField)),
-      findsNothing,
-    );
-    expect(
-      find.descendant(of: page, matching: find.text(longText)),
-      findsOneWidget,
     );
   });
 
@@ -295,7 +305,7 @@ void main() {
     await tester.pump();
     await tester.pumpAndSettle();
     expect(
-      find.descendant(of: page, matching: find.byType(HomeGoalTile)),
+      find.descendant(of: page, matching: find.byType(NumberedGoalTile)),
       findsOneWidget,
     );
 

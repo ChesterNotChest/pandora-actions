@@ -1364,6 +1364,7 @@ Detail _$DetailFromJson(Map<String, dynamic> json) => Detail(
           .toList() ??
       [],
   email: json['email'] as String?,
+  employmentDays: (json['employmentDays'] as num?)?.toInt(),
   idCard: json['idCard'] as String?,
   mbti: json['mbti'] as String?,
   phone: json['phone'] as String?,
@@ -1388,6 +1389,7 @@ Map<String, dynamic> _$DetailToJson(Detail instance) => <String, dynamic>{
   'createdAt': instance.createdAt?.toIso8601String(),
   'departments': instance.departments?.map((e) => e.toJson()).toList(),
   'email': instance.email,
+  'employmentDays': instance.employmentDays,
   'idCard': instance.idCard,
   'mbti': instance.mbti,
   'phone': instance.phone,
@@ -2173,9 +2175,6 @@ Map<String, dynamic> _$ReportViewToJson(ReportView instance) =>
 
 SelfUpdateRequest _$SelfUpdateRequestFromJson(Map<String, dynamic> json) =>
     SelfUpdateRequest(
-      birthday: json['birthday'] == null
-          ? null
-          : DateTime.parse(json['birthday'] as String),
       email: json['email'] as String?,
       mbti: json['mbti'] as String?,
       phone: json['phone'] as String?,
@@ -2183,7 +2182,6 @@ SelfUpdateRequest _$SelfUpdateRequestFromJson(Map<String, dynamic> json) =>
 
 Map<String, dynamic> _$SelfUpdateRequestToJson(SelfUpdateRequest instance) =>
     <String, dynamic>{
-      'birthday': _dateToJson(instance.birthday),
       'email': instance.email,
       'mbti': instance.mbti,
       'phone': instance.phone,

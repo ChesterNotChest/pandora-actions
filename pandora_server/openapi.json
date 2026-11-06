@@ -1239,6 +1239,10 @@
           "email": {
             "type": "string"
           },
+          "employmentDays": {
+            "format": "int64",
+            "type": "integer"
+          },
           "idCard": {
             "type": "string"
           },
@@ -2173,11 +2177,6 @@
       },
       "SelfUpdateRequest": {
         "properties": {
-          "birthday": {
-            "description": "生日；缺省或 null 保留原值，空串被拒绝（不支持清空）",
-            "format": "date",
-            "type": "string"
-          },
           "email": {
             "description": "邮箱；空串或纯空白清除，缺省或 null 保留原值",
             "maxLength": 128,
