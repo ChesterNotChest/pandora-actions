@@ -32,6 +32,9 @@ class GoalArchiveView extends StatefulWidget {
 class _GoalArchiveViewState extends State<GoalArchiveView> {
   final ScrollController _scroll = ScrollController();
 
+  /// 非列表状态（加载/空/失败/拒绝）在矮窗口下改为可滚动所需的高度阈值。
+  static const double _stateScrollMinHeight = 320;
+
   GoalArchiveController get _controller => widget.controller;
 
   @override
@@ -151,6 +154,28 @@ class _GoalArchiveViewState extends State<GoalArchiveView> {
       );
     }
 
+    final AsyncPhase phase = _asyncPhase;
+    final Widget region = AsyncRegion(
+      phase: phase,
+      // 不启用 AsyncRegion 的刷新条：它的 ready+isRefreshing 分支把 child 放进
+      // Column，滚动子视图会拿到无界高度。刷新进行中改为列表头内的等价内联提示
+      // （同样不遮挡旧内容），见 [_buildListHeader]。
+      loadingLabel: '正在读取归档目标',
+      emptyTitle: GoalArchiveTexts.emptyTitle,
+      errorTitle: GoalArchiveTexts.errorTitle,
+      errorMessage: GoalArchiveTexts.failureMessage(failure),
+      onRetry: _controller.retry,
+      deniedTitle: failure == null
+          ? GoalArchiveTexts.deniedTitle
+          : GoalArchiveTexts.deniedTitleOf(failure.kind),
+      deniedMessage: failure == null
+          ? GoalArchiveTexts.deniedMessage
+          : GoalArchiveTexts.deniedMessageOf(failure),
+      // 权限/准入被拒同样保留「重新读取」这一读取恢复入口（不是写操作）。
+      deniedAction: _recoveryReadButton(),
+      onRefreshSemanticsAction: _controller.refresh,
+      child: _buildList(styles),
+    );
     return Material(
       color: Colors.transparent,
       child: Column(
@@ -167,27 +192,29 @@ class _GoalArchiveViewState extends State<GoalArchiveView> {
           Expanded(
             child: PaperCard(
               padding: const EdgeInsets.all(24),
-              child: AsyncRegion(
-                phase: _asyncPhase,
-                // 不启用 AsyncRegion 的刷新条：它的 ready+isRefreshing 分支把 child 放进
-                // Column，滚动子视图会拿到无界高度。刷新进行中改为列表头内的等价内联提示
-                // （同样不遮挡旧内容），见 [_buildListHeader]。
-                loadingLabel: '正在读取归档目标',
-                emptyTitle: GoalArchiveTexts.emptyTitle,
-                errorTitle: GoalArchiveTexts.errorTitle,
-                errorMessage: GoalArchiveTexts.failureMessage(failure),
-                onRetry: _controller.retry,
-                deniedTitle: failure == null
-                    ? GoalArchiveTexts.deniedTitle
-                    : GoalArchiveTexts.deniedTitleOf(failure.kind),
-                deniedMessage: failure == null
-                    ? GoalArchiveTexts.deniedMessage
-                    : GoalArchiveTexts.deniedMessageOf(failure),
-                // 权限/准入被拒同样保留「重新读取」这一读取恢复入口（不是写操作）。
-                deniedAction: _recoveryReadButton(),
-                onRefreshSemanticsAction: _controller.refresh,
-                child: _buildList(styles),
-              ),
+              child: phase == AsyncPhase.ready
+                  ? region
+                  : LayoutBuilder(
+                      builder:
+                          (BuildContext context, BoxConstraints constraints) {
+                            // 失败说明与恢复按钮在 2 倍字号、矮工作区下会超过卡片
+                            // 高度；非列表状态改为可滚动，恢复入口始终可达。
+                            if (!constraints.hasBoundedHeight ||
+                                constraints.maxHeight >=
+                                    _stateScrollMinHeight) {
+                              return region;
+                            }
+                            return SingleChildScrollView(
+                              key: const Key('archive-state-scroll'),
+                              child: ConstrainedBox(
+                                constraints: BoxConstraints(
+                                  minHeight: constraints.maxHeight,
+                                ),
+                                child: region,
+                              ),
+                            );
+                          },
+                    ),
             ),
           ),
         ],
@@ -246,28 +273,37 @@ class _GoalArchiveViewState extends State<GoalArchiveView> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
-          Row(
-            children: <Widget>[
-              Text(
-                GoalArchiveTexts.countSummary(
-                  total: _controller.total,
-                  loaded: _controller.loadedCount,
+          // 窄栏或文字放大时，计数与刷新入口换行而不是互相挤出可视区。
+          // 外层先占满列表宽度，spaceBetween 才能保持「左计数、右刷新」的
+          // 参考布局；空间不足时同一 Wrap 自动换行。
+          SizedBox(
+            width: double.infinity,
+            child: Wrap(
+              alignment: WrapAlignment.spaceBetween,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              spacing: AppSpace.sm,
+              runSpacing: AppSpace.xs,
+              children: <Widget>[
+                Text(
+                  GoalArchiveTexts.countSummary(
+                    total: _controller.total,
+                    loaded: _controller.loadedCount,
+                  ),
+                  style: styles.dense,
                 ),
-                style: styles.dense,
-              ),
-              const Spacer(),
-              // 管理端为鼠标键盘语境：刷新入口放在数据区（页眉不放刷新按钮）。
-              PaperButton(
-                label: GoalArchiveTexts.refreshLabel,
-                icon: PaperGlyph.refreshHint,
-                variant: PaperButtonVariant.secondary,
-                height: 36,
-                semanticHint: '重新读取归档目标',
-                onPressed: _controller.isRefreshing
-                    ? null
-                    : _controller.refresh,
-              ),
-            ],
+                // 管理端为鼠标键盘语境：刷新入口放在数据区（页眉不放刷新按钮）。
+                PaperButton(
+                  label: GoalArchiveTexts.refreshLabel,
+                  icon: PaperGlyph.refreshHint,
+                  variant: PaperButtonVariant.secondary,
+                  height: 36,
+                  semanticHint: '重新读取归档目标',
+                  onPressed: _controller.isRefreshing
+                      ? null
+                      : _controller.refresh,
+                ),
+              ],
+            ),
           ),
           // 刷新进行中只给轻量提示；本页不保留上一次结果，失败时列表会被失败态整体替换。
           if (_controller.isRefreshing)
@@ -300,7 +336,11 @@ class _ColumnHeader extends StatelessWidget {
   Widget build(BuildContext context) {
     return LayoutBuilder(
       builder: (BuildContext context, BoxConstraints constraints) {
-        if (constraints.maxWidth < GoalArchiveRow.narrowBreakpoint) {
+        final double textScale = MediaQuery.textScalerOf(context).scale(1);
+        // 用等效列宽判断：固定 160/190 的创建者与时间列在文字放大后
+        // 不再硬排，改为行内标注。
+        if (constraints.maxWidth / (textScale > 1 ? textScale : 1) <
+            GoalArchiveRow.narrowBreakpoint) {
           return const SizedBox.shrink();
         }
         return Row(
@@ -335,8 +375,12 @@ class GoalArchiveRow extends StatelessWidget {
     this.showTopHairline = false,
   });
 
-  /// 窄于该宽度时同一行改为纵向堆叠，字段不隐藏。
-  static const double narrowBreakpoint = 640;
+  /// 窄于该“等效宽度”时同一行改为纵向堆叠，字段不隐藏。
+  ///
+  /// 640 是纯单行布局所需宽度；固定创建者/时间列在 1.3 字号的
+  /// 1024 工作区仍能完整呈现，因此取 500 作为换行阈值，避免无谓地把
+  /// 每行抬高、把列表页脚推出首屏。
+  static const double narrowBreakpoint = 500;
 
   static const double creatorWidth = 160;
 
@@ -361,7 +405,10 @@ class GoalArchiveRow extends StatelessWidget {
           padding: const EdgeInsets.symmetric(vertical: AppSpace.sm),
           child: LayoutBuilder(
             builder: (BuildContext context, BoxConstraints constraints) {
-              if (constraints.maxWidth < narrowBreakpoint) {
+              final double textScale = MediaQuery.textScalerOf(context)
+                  .scale(1);
+              if (constraints.maxWidth / (textScale > 1 ? textScale : 1) <
+                  narrowBreakpoint) {
                 return Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: <Widget>[

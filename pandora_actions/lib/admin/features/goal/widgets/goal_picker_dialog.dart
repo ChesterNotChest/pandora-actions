@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:pandora_actions/core/theme/app_theme.dart';
 import 'package:pandora_actions/core/ui/paper_ui.dart';
@@ -124,7 +126,9 @@ class _GoalPickerDialogState extends State<GoalPickerDialog> {
       title: Text(widget.title, style: text.section),
       content: SizedBox(
         width: 460,
-        height: 360,
+        // 以视口高度为上限：文字放大或矮窗口里标题与动作仍留在屏幕内，
+        // 候选列表在自己的区域内滚动，不改整体缩放。
+        height: math.min(360.0, MediaQuery.sizeOf(context).height * 0.45),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: <Widget>[
