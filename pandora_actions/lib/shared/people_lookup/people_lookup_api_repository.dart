@@ -127,6 +127,7 @@ class PeopleLookupApiRepository implements PeopleLookupRepository {
     // 每次进入人员层或刷新均复核，不缓存授权结果。最多两个候选并发，
     // 每人两种资源各读一条；不以职位/目录可见性猜测业务权限。
     final candidates = unique.values.toList();
+    if (!scope.requireBusinessAccess) return List.unmodifiable(candidates);
     final checked = <PeopleLookupRow>[];
     for (var start = 0; start < candidates.length; start += 2) {
       final end = start + 2 < candidates.length ? start + 2 : candidates.length;

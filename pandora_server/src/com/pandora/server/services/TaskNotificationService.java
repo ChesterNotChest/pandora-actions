@@ -112,12 +112,21 @@ public class TaskNotificationService {
     /** Exempt transitions publish the same result as a human approval, without a request. */
     @Transactional(propagation=Propagation.MANDATORY)
     public Notification approveImmediately(long taskId,long actor) {
+        return approveImmediately(taskId, actor, NotificationEventType.TASK_REVIEW_APPROVED);
+    }
+    /** 免审验收不创建待处理申请，直接发布自动完成结果。 */
+    @Transactional(propagation=Propagation.MANDATORY)
+    public Notification completeImmediately(long taskId, long actor) {
+        return approveImmediately(taskId, actor, NotificationEventType.TASK_CLOSED);
+    }
+    private Notification approveImmediately(long taskId, long actor, NotificationEventType type) {
         Task task=tasks.findByIdAndDisabledFalse(taskId).orElseThrow(ApiException::taskNotFound);
         Long active=task.getActiveRequestNotificationId();
         if(active!=null) events.findById(active).ifPresent(n -> n.resolve(
                 NotificationResolution.SUPERSEDED,null,null,clock.now(),"已由即时审核通过替代"));
+        task.setActiveRequestNotificationId(null);
         task.nextNotificationRevision();tasks.save(task);
-        Notification result=publishTaskEvent(task,NotificationEventType.TASK_REVIEW_APPROVED,actor,null);
+        Notification result=publishTaskEvent(task,type,actor,null);
         result.markAutomaticApproval();
         return result;
     }

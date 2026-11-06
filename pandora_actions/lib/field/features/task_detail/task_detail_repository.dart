@@ -47,7 +47,7 @@ abstract interface class TaskDetailRepository {
   /// 逻辑删除。服务端保留记录并使其不再出现在任务读取中。
   Future<void> deleteTask(String taskId);
 
-  /// 申请关闭（兼容 terminate 路径）：进行中 → 待关闭，不记录完成时间。
+  /// 申请验收（兼容 terminate 路径）：进行中 → 待验收，不记录完成时间。
   Future<TaskDetailView> terminateTask(String taskId);
 }
 

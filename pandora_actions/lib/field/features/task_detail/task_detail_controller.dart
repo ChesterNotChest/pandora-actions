@@ -18,7 +18,7 @@ enum TaskDetailPhase { idle, loading, ready, failed, denied, notFound }
 /// `frontend--design-language`）：
 ///
 /// * 动作矩阵只来自 [TaskDetailView.availableActions]：待审核仅严格上级可审核、
-///   已驳回仅创建者可重提、进行中仅创建者可终止、已关闭不再编辑或重提，
+///   已驳回仅创建者可重提、进行中仅创建者可终止、已完成不再编辑或重提，
 ///   创建者仅保留逻辑删除；
 /// * 一般保存不改写状态；已驳回任务仅改关联人时保存关系，不重新提交；
 ///   内容、关联人与标签变化后的重判与重提后的状态都由服务端判定；
@@ -267,11 +267,11 @@ class TaskDetailController extends ChangeNotifier {
     notAllowedMessage: '只有严格高于创建者职位的上级可以审核该任务。',
   );
 
-  /// 申请关闭：进行中任务由创建者执行，上级审核后才完成。
+  /// 申请验收：进行中任务由创建者执行，上级审核后才完成。
   Future<bool> terminate() => _perform(
     TaskDetailAction.terminate,
     () => _repository.terminateTask(taskId),
-    notAllowedMessage: '只有任务创建者可以申请关闭进行中的任务。',
+    notAllowedMessage: '只有任务创建者可以申请验收进行中的任务。',
   );
 
   /// 逻辑删除：从任务读取中移除，记录仍在服务端保留。

@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:pandora_actions/core/auth/auth_session_controller.dart';
 import 'package:pandora_actions/core/errors/app_failure.dart';
+import 'package:pandora_actions/core/runtime/runtime_scope.dart';
 import 'package:pandora_actions/core/theme/app_theme.dart';
 import 'package:pandora_actions/core/ui/paper_ui.dart';
 import 'package:pandora_actions/shared/avatar/avatar_repository.dart';
@@ -35,6 +36,41 @@ Future<void> openPeopleLookup(
   );
 }
 
+/// 返回 null 表示取消，空集合表示明确确认清空。
+Future<List<LookupPerson>?> showPeoplePicker(
+  BuildContext context, {
+  required PeopleLookupRepository repository,
+  required List<LookupPerson> selected,
+  PeopleLookupScope scope = const PeopleLookupScope(
+    key: 'selection',
+    requireBusinessAccess: false,
+  ),
+  bool multiple = true,
+  String title = '选择职工',
+  AuthSessionController? sessionController,
+}) {
+  final avatars = AvatarRepositoryScope.maybeOf(context);
+  return Navigator.of(context, rootNavigator: true).push<List<LookupPerson>>(
+    MaterialPageRoute(
+      builder: (_) => _PeopleSessionBoundary(
+        controller: sessionController ?? RuntimeScope.maybeOf(context)?.session,
+        repository: repository,
+        child: PeopleLookupPage(
+          repository: repository,
+          scope: scope,
+          avatarRepository: avatars,
+          selectionMode: true,
+          multiple: multiple,
+          initialSelected: selected,
+          selectionTitle: title,
+          onSelectionConfirmed: (people) =>
+              Navigator.of(context, rootNavigator: true).pop(people),
+        ),
+      ),
+    ),
+  );
+}
+
 class PeopleLookupPage extends StatefulWidget {
   const PeopleLookupPage({
     super.key,
@@ -42,6 +78,11 @@ class PeopleLookupPage extends StatefulWidget {
     this.scope = PeopleLookupScope.directory,
     this.avatarRepository,
     this.onPersonTap,
+    this.selectionMode = false,
+    this.multiple = true,
+    this.initialSelected = const [],
+    this.selectionTitle = '选择职工',
+    this.onSelectionConfirmed,
   });
   final PeopleLookupRepository repository;
   final PeopleLookupScope scope;
@@ -54,6 +95,11 @@ class PeopleLookupPage extends StatefulWidget {
   /// 未提供时人员行保持只读：没有 onTap、选中态或占位提示，也不产生虚假的
   /// 可点击无障碍文案。回调不是授权范围，目标数据仍由服务端判定。
   final ValueChanged<LookupPerson>? onPersonTap;
+  final bool selectionMode;
+  final bool multiple;
+  final List<LookupPerson> initialSelected;
+  final String selectionTitle;
+  final ValueChanged<List<LookupPerson>>? onSelectionConfirmed;
   @override
   State<PeopleLookupPage> createState() => _PeopleLookupPageState();
 }
@@ -74,11 +120,16 @@ class _PeopleLookupPageState extends State<PeopleLookupPage> {
   int _generation = 0;
   bool _loading = true;
   String? _error;
+  final Map<String, LookupPerson> _selected = {};
   _PeopleFrame get _frame => _frames.last;
 
   @override
   void initState() {
     super.initState();
+    for (final person in widget.initialSelected) {
+      if (!widget.multiple && _selected.isNotEmpty) break;
+      _selected[person.id] = person;
+    }
     scheduleMicrotask(_load);
   }
 
@@ -185,13 +236,31 @@ class _PeopleLookupPageState extends State<PeopleLookupPage> {
       Navigator.of(context).maybePop();
       return;
     }
+    _goToFrame(_frames.length - 2);
+  }
+
+  void _goToFrame(int index) {
+    if (index < 0 || index >= _frames.length - 1) return;
+    FocusScope.of(context).unfocus();
     _debounce?.cancel();
     _generation++;
     setState(() {
-      _frames.removeLast();
+      _frames.removeRange(index + 1, _frames.length);
       _search.text = _frame.keyword;
     });
     unawaited(_load());
+  }
+
+  void _togglePerson(LookupPerson person) {
+    if (!widget.scope.allows(person.id)) return;
+    setState(() {
+      if (_selected.containsKey(person.id)) {
+        _selected.remove(person.id);
+      } else {
+        if (!widget.multiple) _selected.clear();
+        _selected[person.id] = person;
+      }
+    });
   }
 
   @override
@@ -205,7 +274,9 @@ class _PeopleLookupPageState extends State<PeopleLookupPage> {
       child: FieldPageFrame(
         key: const Key('people-lookup-page'),
         header: PageHeader(
-          contextLabel: _frame.location.label,
+          contextLabel: widget.selectionMode
+              ? widget.selectionTitle
+              : _frame.location.label,
           showBack: true,
           onBack: _back,
         ),
@@ -217,13 +288,52 @@ class _PeopleLookupPageState extends State<PeopleLookupPage> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Text(
-                    _frames.map((frame) => frame.location.label).join(' / '),
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: Theme.of(context).textTheme.bodySmall
-                        ?.copyWith(color: colors.inkMuted),
+                  SingleChildScrollView(
+                    scrollDirection: Axis.horizontal,
+                    child: Row(
+                      children: [
+                        for (
+                          var index = 0;
+                          index < _frames.length;
+                          index++
+                        ) ...[
+                          if (index > 0) const Text(' / '),
+                          TextButton(
+                            key: ValueKey('people-path-$index'),
+                            onPressed: index == _frames.length - 1
+                                ? null
+                                : () => _goToFrame(index),
+                            child: Text(_frames[index].location.label),
+                          ),
+                        ],
+                      ],
+                    ),
                   ),
+                  if (widget.selectionMode) ...[
+                    Text(
+                      '已选 ${_selected.length} 人',
+                      style: Theme.of(context).textTheme.bodySmall,
+                    ),
+                    ConstrainedBox(
+                      constraints: const BoxConstraints(maxHeight: 112),
+                      child: SingleChildScrollView(
+                        child: Wrap(
+                          spacing: 8,
+                          runSpacing: 4,
+                          children: [
+                            for (final person in _selected.values)
+                              InputChip(
+                                key: ValueKey('people-selected-${person.id}'),
+                                label: Text(person.name),
+                                deleteButtonTooltipMessage: '移除 ${person.name}',
+                                onDeleted: () =>
+                                    setState(() => _selected.remove(person.id)),
+                              ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ],
                   const SizedBox(height: AppSpace.sm),
                   TextField(
                     key: const Key('people-lookup-search'),
@@ -283,7 +393,9 @@ class _PeopleLookupPageState extends State<PeopleLookupPage> {
                     ),
                   for (final row in _rows) ...[
                     Material(
-                      color: row.person?.canViewBusiness == false
+                      color:
+                          !widget.selectionMode &&
+                              row.person?.canViewBusiness == false
                           ? Theme.of(context).brightness == Brightness.dark
                                 ? const Color(0xFF343434)
                                 : const Color(0xFFF0F0F0)
@@ -296,7 +408,9 @@ class _PeopleLookupPageState extends State<PeopleLookupPage> {
                         leading: row.person == null
                             ? const PaperIcon(PaperGlyph.list)
                             : ColorFiltered(
-                                colorFilter: row.person!.canViewBusiness
+                                colorFilter:
+                                    widget.selectionMode ||
+                                        row.person!.canViewBusiness
                                     ? const ColorFilter.mode(
                                         Colors.transparent,
                                         BlendMode.srcOver,
@@ -338,7 +452,9 @@ class _PeopleLookupPageState extends State<PeopleLookupPage> {
                               ),
                         title: Text(
                           row.label,
-                          style: row.person?.canViewBusiness == false
+                          style:
+                              !widget.selectionMode &&
+                                  row.person?.canViewBusiness == false
                               ? TextStyle(
                                   color:
                                       Theme.of(context).brightness ==
@@ -352,15 +468,28 @@ class _PeopleLookupPageState extends State<PeopleLookupPage> {
                             ? null
                             : Text(
                                 row.subtitle,
-                                style: row.person?.canViewBusiness == false
+                                style:
+                                    !widget.selectionMode &&
+                                        row.person?.canViewBusiness == false
                                     ? const TextStyle(color: Color(0xFF808080))
                                     : null,
                               ),
-                        trailing: row.destination == null
-                            ? null
-                            : const PaperIcon(PaperGlyph.chevronRight),
+                        selected:
+                            widget.selectionMode &&
+                            row.person != null &&
+                            _selected.containsKey(row.person!.id),
+                        trailing: row.destination != null
+                            ? const PaperIcon(PaperGlyph.chevronRight)
+                            : widget.selectionMode && row.person != null
+                            ? Checkbox(
+                                value: _selected.containsKey(row.person!.id),
+                                onChanged: (_) => _togglePerson(row.person!),
+                              )
+                            : null,
                         onTap: row.destination != null
                             ? () => _go(row.destination!)
+                            : widget.selectionMode && row.person != null
+                            ? () => _togglePerson(row.person!)
                             : row.person != null &&
                                   row.person!.canViewBusiness &&
                                   widget.onPersonTap != null
@@ -374,6 +503,33 @@ class _PeopleLookupPageState extends State<PeopleLookupPage> {
                 ],
               ),
             ),
+            if (widget.selectionMode)
+              SafeArea(
+                top: false,
+                child: Padding(
+                  padding: const EdgeInsets.all(AppSpace.fieldPage),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: PaperButton(
+                          label: '取消',
+                          variant: PaperButtonVariant.secondary,
+                          onPressed: () => Navigator.of(context).pop(),
+                        ),
+                      ),
+                      const SizedBox(width: AppSpace.sm),
+                      Expanded(
+                        child: PaperButton(
+                          label: '确认',
+                          onPressed: () => widget.onSelectionConfirmed?.call(
+                            List.unmodifiable(_selected.values),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
           ],
         ),
       ),

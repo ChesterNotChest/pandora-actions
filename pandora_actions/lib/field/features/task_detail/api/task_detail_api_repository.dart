@@ -2,6 +2,8 @@ import 'package:pandora_actions/core/api/generated/openapi.swagger.dart' as gen;
 import 'package:pandora_actions/core/errors/app_failure.dart';
 import 'package:pandora_actions/core/time/business_time.dart';
 import 'package:pandora_actions/core/ui/task_status.dart';
+import 'package:pandora_actions/shared/people_lookup/people_lookup_api_repository.dart';
+import 'package:pandora_actions/shared/people_lookup/people_lookup_repository.dart';
 
 import '../../../api/field_api.dart';
 import '../../../api/field_api_mapping.dart';
@@ -29,6 +31,7 @@ class TaskDetailApiRepository
     implements
         TaskDetailRepository,
         TaskAssigneeDirectory,
+        PeopleLookupSource,
         TaskRequestReviewRepository {
   TaskDetailApiRepository(this.api, {BusinessTime? time})
     : time = time ?? BusinessTime.fromEnvironment();
@@ -37,6 +40,14 @@ class TaskDetailApiRepository
 
   /// 统一业务时区编解码。
   final BusinessTime time;
+
+  @override
+  late final PeopleLookupRepository peopleLookupRepository =
+      PeopleLookupApiRepository(
+        api.invoke,
+        currentUserId: () => api.currentUserId,
+        time: time,
+      );
 
   final Map<int, gen.Detail> _userCache = <int, gen.Detail>{};
   List<gen.Summary>? _allUsersCache;

@@ -26,4 +26,13 @@ public class TaskReviewPolicy {
     public boolean requiresReview(TaskActorFacts actorFacts, long creatorId) {
         return actorFacts.levelOf(creatorId) < TaskActorFacts.LEVEL_ADMIN;
     }
+
+    /** 仅决定审核去向，不授予写权限；调用者须先完成动作授权。 */
+    public boolean requiresReview(TaskActorFacts actorFacts, long creatorId, long actorId) {
+        return !isExemptActor(actorFacts, actorId) && requiresReview(actorFacts, creatorId);
+    }
+
+    public boolean isExemptActor(TaskActorFacts actorFacts, long actorId) {
+        return actorId >= 0 && actorFacts.levelOf(actorId) >= TaskActorFacts.LEVEL_ADMIN;
+    }
 }
