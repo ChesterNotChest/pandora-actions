@@ -213,6 +213,33 @@ void main() {
     expect(find.text(AuditTexts.lastPageLabel), findsOneWidget);
   });
 
+  testWidgets('1366ReferenceWidthKeepsPageSizeLabelReadable', (
+    WidgetTester tester,
+  ) async {
+    // 1600 视口扣掉导航与工作区边距为 1284；1366 视口对应 1050。
+    const double pageWidth = 1050;
+    await pumpWithTextScale(
+      tester,
+      width: pageWidth,
+      textScale: 1,
+      repository: repositoryWithEntries(),
+    );
+
+    expectNoLayoutException(tester, '1366×768 参考布局不应有溢出');
+    final Finder pageSize = find.byKey(AuditFilterBar.pageSizeKey);
+    expect(pageSize, findsOneWidget);
+    expect(
+      tester.getSize(pageSize).width,
+      greaterThanOrEqualTo(90),
+      reason: '“每页条数”标签与下拉箭头不得在 1366 宽被截断',
+    );
+    final Finder label = find.descendant(
+      of: pageSize,
+      matching: find.text(AuditTexts.pageSizeLabel),
+    );
+    expect(label, findsOneWidget);
+  });
+
   testWidgets('compactDateClearAndCalendarActionsStayOperable', (
     WidgetTester tester,
   ) async {

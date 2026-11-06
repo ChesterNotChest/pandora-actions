@@ -289,14 +289,17 @@ class _MasterDetail extends StatelessWidget {
                 available * 0.65,
               ),
             );
+            // 固矮堆叠布局下，整页只能有一个滚轮接管者：树面板按内容展开并由
+            // 外层页面滚动，详情面板保留自己的固定高度与区内滚动。若让树列表
+            // 继续独立滚动，滚轮会停在树里，200% 缩放下详情永远到不了。
             return SingleChildScrollView(
               key: const Key('org.workspace.scroll'),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  SizedBox(
-                    height: panelHeight,
-                    child: OrganizationTreePanel(controller: controller),
+                  OrganizationTreePanel(
+                    controller: controller,
+                    internallyScrollable: false,
                   ),
                   const SizedBox(height: AppSpace.md),
                   SizedBox(
