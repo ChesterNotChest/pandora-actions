@@ -257,6 +257,19 @@ class _FieldHomePageState extends State<FieldHomePage> {
                 businessTime: businessTime,
                 avatarRepository: dependencies.avatarRepository,
                 isVisible: visible,
+                trailing: KeyedSubtree(
+                  key: FieldHomePage.notificationBellKey,
+                  child: NotificationBell(
+                    key: _bellKey,
+                    repository: widget.notificationRepository,
+                    size: 48 * layoutScale,
+                    icon: HomeBellIcon(
+                      size: 24 * layoutScale,
+                      color: palette.ink,
+                      fill: palette.bellFill,
+                    ),
+                  ),
+                ),
               ),
               SizedBox(
                 height: 126 * layoutScale,
@@ -267,19 +280,6 @@ class _FieldHomePageState extends State<FieldHomePage> {
                         controller: _home,
                         onExpand: (HomeSectionId section) =>
                             unawaited(_expand(section)),
-                        trailing: KeyedSubtree(
-                          key: FieldHomePage.notificationBellKey,
-                          child: NotificationBell(
-                            key: _bellKey,
-                            repository: widget.notificationRepository,
-                            size: 48 * layoutScale,
-                            icon: HomeBellIcon(
-                              size: 24 * layoutScale,
-                              color: palette.ink,
-                              fill: palette.bellFill,
-                            ),
-                          ),
-                        ),
                       ),
                 ),
               ),

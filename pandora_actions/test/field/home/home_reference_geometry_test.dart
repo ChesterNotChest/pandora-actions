@@ -140,11 +140,12 @@ void main() {
 
     final Rect bell = tester.getRect(find.byType(NotificationBell));
     expect(bell.size, const Size(48, 48));
-    expect(bell.center.dx, closeTo(348, .5));
-    expect(bell.center.dy, closeTo(115, .5));
+    expect(bell.center.dx, closeTo(350, .5));
+    expect(bell.center.dy, closeTo(39, .5));
     final Rect summary = tester.getRect(find.byType(HomeSummaryStrip));
-    expect(summary.contains(bell.topLeft), isTrue);
-    expect(summary.contains(bell.bottomRight), isTrue);
+    final Rect header = tester.getRect(find.byType(HomeGreetingHeader));
+    expect(header.contains(bell.center), isTrue);
+    expect(bell.bottom, lessThanOrEqualTo(summary.top));
   });
 
   testWidgets('390x844 关键文本字号字重与基线', (WidgetTester tester) async {

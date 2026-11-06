@@ -153,41 +153,44 @@ Spec: [spec.md](spec.md)
 - Test/check:
   - [X] pandora_actions/test/field/daily_plans/daily_plans_calendar_test.dart::加载状态文案使用每日事项且不出现任务
   - [X] pandora_actions/test/field/home/home_layout_smoke_test.dart::smoke home renders top summary and daily calendar
-- Assertion scope: 读取挂起时每日事项区域显示轻量状态且文案只含「每日事项」；首页 smoke 同时保持顶部摘要和每日事项月历存在。
-- Coverage note: 没有单条「首取较慢」测试在同一个挂起帧中断言顶部摘要、通知和月历仍可见；当前由加载状态和首页 smoke 组合覆盖。
+- Assertion scope: 读取挂起时每日事项区域显示轻量状态，状态文本包含「每日事项」且不出现「任务」；就绪首页同时存在公司摘要、`每日事项` 标题和 `DailyPlansKeys.calendar` 月历，不出现旧板块。
+- Coverage note: 没有在同一个慢读取挂起帧中断言首页顶部摘要、通知入口和月历网格仍可见；加载用例是独立的每日事项区域，首页 smoke 使用即时返回数据，未直接证明没有整页 loading 替换。
 
 #### Scenario: 刷新失败保留旧内容
 
 - Test/check:
   - [X] pandora_actions/test/field/daily_plans/daily_plans_controller_test.dart::网络中断或坏解析不发布部分快照并保留最近完整快照
   - [X] pandora_actions/test/field/daily_plans/daily_plans_calendar_test.dart::刷新失败保留旧条目并显示每日事项失败说明
-- Assertion scope: 旧完整快照在失败后仍在，failure 非空；页面旧 bar 仍可读，显示「本次刷新失败」且不出现任务文案。
+  - [ ] pandora_actions/test/field/daily_plans/daily_plans_calendar_test.dart::刷新失败后旧条目仍可编辑
+  - [ ] pandora_actions/test/field/daily_plans/daily_plans_calendar_test.dart::刷新失败后显示重试入口
+- Assertion scope: controller 在 malformed 失败后仍保留原 `currentPlans` 且 `failure` 非空；页面刷新失败后原条目 bar 仍存在，显示「本次刷新失败」，不出现「任务」文案。
+- Coverage note: 页面用例只断言旧 bar 存在、显示「本次刷新失败」和没有「任务」文案；未断言旧条目仍可编辑，也未断言刷新失败后出现重试入口。controller 的旧快照保留和页面旧 bar 存在不能覆盖这两项，目前没有真实测试验证；上述两个 `[ ]` 是计划测试，尚未创建。
 
 #### Scenario: 刷新中保留旧快照
 
 - Test/check:
   - [X] pandora_actions/test/field/daily_plans/daily_plans_controller_test.dart::刷新中保留完整快照并只标记refreshing
   - [X] pandora_actions/test/field/daily_plans/daily_plans_calendar_test.dart::刷新状态文案使用每日事项且不出现任务
-- Assertion scope: controller 在刷新挂起时 phase 为 refreshing 且 currentPlans 仍是旧快照；UI 显示「正在刷新本月每日事项…」且不出现任务文案。
-- Coverage note: UI 刷新用例未在挂起帧断言旧 bar/+n 仍渲染；旧快照保留由 controller 用例覆盖。
+- Assertion scope: 刷新挂起时 controller 的 `phase` 为 `refreshing`，`currentPlans` 仍是旧条目；页面显示「正在刷新本月每日事项…」且不出现「任务」文案。
+- Coverage note: 页面用例没有在刷新挂起帧断言旧 bar 和 `+n` 仍渲染，也没有在同一帧断言顶部摘要和月历存在；旧快照保留由 controller 用例覆盖。
 
 #### Scenario: 同账号刷新不取消在途PATCH
 
 - Test/check:
   - [X] pandora_actions/test/field/daily_plans/daily_plans_controller_test.dart::同账号刷新不取消在途PATCH且旧GET不覆盖已提交日期
-- Assertion scope: PATCH 挂起时 refresh 发起，PATCH 仍完成；旧 GET 返回源日期后不覆盖已提交目标日期，最终目标日有条目、源日为空。
+- Assertion scope: PATCH 挂起时发起同账号刷新，PATCH 仍完成；旧 GET 返回源日期后，最终目标日有条目、源日为空。
 
 #### Scenario: 同账号刷新不取消在途POST
 
 - Test/check:
   - [X] pandora_actions/test/field/daily_plans/daily_plans_controller_test.dart::同账号刷新不取消在途POST且旧GET不覆盖新建事项
-- Assertion scope: POST 挂起时 refresh 发起，POST 仍完成；不包含新条目的旧 GET 不覆盖创建结果，最终目标日有 id 9 条目。
+- Assertion scope: POST 挂起时发起同账号刷新，POST 仍完成；不包含新条目的旧 GET 不覆盖创建结果，最终目标日包含 id 9 的新建事项。
 
 #### Scenario: 同账号刷新不取消在途DELETE
 
 - Test/check:
   - [X] pandora_actions/test/field/daily_plans/daily_plans_controller_test.dart::同账号刷新不取消在途DELETE且旧GET不恢复已删除事项
-- Assertion scope: DELETE 挂起时 refresh 发起，DELETE 仍完成；仍含旧条目的 GET 不恢复删除结果，最终源日为空。
+- Assertion scope: DELETE 挂起时发起同账号刷新，DELETE 仍完成；仍包含旧条目的 GET 不恢复删除结果，最终源日为空且 `currentPlans` 为空。
 
 #### Scenario: 状态文案使用每日事项
 
@@ -196,7 +199,9 @@ Spec: [spec.md](spec.md)
   - [X] pandora_actions/test/field/daily_plans/daily_plans_calendar_test.dart::刷新状态文案使用每日事项且不出现任务
   - [X] pandora_actions/test/field/daily_plans/daily_plans_calendar_test.dart::失败态显示每日事项文案和重试且不出现任务
   - [X] pandora_actions/test/field/daily_plans/daily_plans_calendar_test.dart::无权限状态文案使用每日事项且不出现任务
-- Assertion scope: 加载、刷新、网络失败、403 denied 四种状态都显示「每日事项」相关文案，不出现「任务」；失败/denied 显示「重新读取」。
+  - [ ] pandora_actions/test/field/daily_plans/daily_plans_calendar_test.dart::网络失败状态显示「每日事项」文案
+- Assertion scope: 加载状态包含「每日事项」；刷新状态显示「正在刷新本月每日事项…」；403 denied 显示「没有权限查看或修改每日事项。」；这三种状态、网络失败状态都断言不出现「任务」，网络失败和 denied 还显示「重新读取」。网络失败测试只断言「网络不可用，请检查连接后重试。」、重试入口和无「任务」文案，没有断言「每日事项」；该状态文案目前未验证。
+- Coverage note: 现有 `失败态显示每日事项文案和重试且不出现任务` 的名称包含「每日事项」，但实际断言只有通用网络文案、`重新读取` 和无「任务」；它没有断言「每日事项」文案。新增的 `[ ]` 计划测试用于补齐这一缺口，尚未创建。用例还都在独立的每日事项区域运行，不是整页首页。
 
 #### Scenario: 空态、断网与无权限可区分
 
@@ -204,15 +209,17 @@ Spec: [spec.md](spec.md)
   - [X] pandora_actions/test/field/daily_plans/daily_plans_calendar_test.dart::空结果是真实空态且不显示重试
   - [X] pandora_actions/test/field/daily_plans/daily_plans_calendar_test.dart::失败态显示每日事项文案和重试且不出现任务
   - [X] pandora_actions/test/field/daily_plans/daily_plans_calendar_test.dart::无权限状态文案使用每日事项且不出现任务
-- Assertion scope: 空态显示「本月还没有每日事项」且无重试；网络失败和 denied 分别显示各自消息和「重新读取」，不混为空态。
+- Assertion scope: 成功空结果不显示旧「本月还没有每日事项」提示，保留 `DailyPlansKeys.calendar` 空月历和 `DailyPlansKeys.addButton` 新建入口，且没有「重新读取」；网络失败显示「网络不可用，请检查连接后重试。」和重试，403 显示「没有权限查看或修改每日事项。」和重试，两者都不出现「任务」文案。
+- Coverage note: 空态用例只断言旧空态文案不存在，未断言页面上不存在其他任意提示文案；断网与无权限由两个独立用例分别断言，未在同一帧对照两者的差异。
 
 #### Scenario: 坏数据不覆盖完整快照
 
 - Test/check:
   - [X] pandora_actions/test/field/daily_plans/daily_plans_controller_test.dart::网络中断或坏解析不发布部分快照并保留最近完整快照
   - [X] pandora_actions/test/field/daily_plans/daily_plans_calendar_test.dart::刷新失败保留旧条目并显示每日事项失败说明
-- Assertion scope: controller 对 malformed 失败保留旧完整快照并设置 failure；页面网络失败保留旧 bar 并显示本次刷新失败。
-- Coverage note: 页面级用例使用网络失败而非 malformed；没有直接断言坏解析时 `+n` 不变，坏解析保留快照由 controller 覆盖。
+  - [X] pandora_actions/test/field/daily_plans/daily_plans_calendar_test.dart::失败态显示每日事项文案和重试且不出现任务
+- Assertion scope: controller 收到 malformed 失败后保留旧 `currentPlans` 并设置 `failure`；页面网络失败保留旧 bar 并显示「本次刷新失败」，不清空月历；无旧快照的初始网络失败显示失败说明和重试。
+- Coverage note: 页面用例使用的是网络失败而不是无法解析的响应；没有直接断言坏解析后 `+n` 不变。坏解析下的快照保留由 controller 用例覆盖，页面级只覆盖网络失败保留旧 bar 和无旧快照失败层。
 
 ### Requirement: 账号隔离与迟到响应
 

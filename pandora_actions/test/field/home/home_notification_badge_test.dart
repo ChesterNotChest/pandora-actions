@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pandora_actions/field/features/home/home_grid.dart';
+import 'package:pandora_actions/field/features/home/home_greeting_header.dart';
 import 'package:pandora_actions/field/features/notifications/notification_bell.dart';
 
 import 'home_test_support.dart';
@@ -25,9 +26,10 @@ void main() {
         final bell = find.byType(NotificationBell);
         final Rect button = tester.getRect(bell);
         final Rect card = tester.getRect(find.byType(HomeSummaryStrip));
+        final Rect header = tester.getRect(find.byType(HomeGreetingHeader));
         expect(button.size, const Size(48, 48));
-        expect(card.contains(button.topLeft), isTrue);
-        expect(card.contains(button.bottomRight), isTrue);
+        expect(header.contains(button.center), isTrue);
+        expect(button.bottom, lessThanOrEqualTo(card.top));
         final text = find.descendant(
           of: bell,
           matching: find.text(count > 99 ? '99+' : '$count'),

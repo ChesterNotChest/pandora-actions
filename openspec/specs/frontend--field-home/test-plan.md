@@ -12,8 +12,11 @@ Spec: [spec.md](spec.md)
   - [X] pandora_actions/test/field/home/home_controller_test.dart::公司重要事项先过滤进行中与非空今天/未来截止，再截取前十条
   - [X] pandora_actions/test/field/home/home_controller_test.dart::公司任务保留服务端顺序和截止日期字段
   - [X] pandora_actions/test/field/home/home_layout_smoke_test.dart::公司重要事项只保留进行中且截止今天/未来
-- Assertion scope: 过滤 closed/no-due/past 后从合法项取前十条，保持输入服务端顺序，不按客户端 due 重排；dueAt 字段正确保留；smoke 验证状态/截止过滤。
-- Coverage note: 截止时间升序、同时间 id 升序属于服务端口径；前端测试只证明不重排服务端结果，没有客户端排序断言。
+  - [X] pandora_server/src/com/pandora/server/tests/TaskUserServiceTest.java::upcomingHomeOnlyKeepsInProgressAndOrdersByDeadline
+  - [X] pandora_server/src/com/pandora/server/tests/TaskUserServiceTest.java::upcomingHomeFiltersAndSortsBeforeLimit
+  - [X] pandora_server/src/com/pandora/server/tests/TaskUserRepositoryContractTest.java::upcomingHomeQueriesFilterStatusBeforeOrderingByDeadline
+- Assertion scope: 前端过滤 closed/no-due/past 后从合法项取前十条，保持输入服务端顺序，不按客户端 due 重排，dueAt 正确保留；服务端用例断言进行中任务的截止时间升序和过滤后取前十条，仓储契约用例直接断言 SQL 为 `ORDER BY t.effectiveEndTime ASC, t.id ASC`，覆盖同截止时间的 id 兜底。
+- Coverage note: 前端没有客户端排序断言；截止时间与 id 兜底排序由服务端行为用例和仓储契约用例共同覆盖。
 
 #### Scenario: 仅进行中
 
@@ -37,7 +40,7 @@ Spec: [spec.md](spec.md)
 - Test/check:
   - [X] pandora_actions/test/field/home/home_page_test.dart::两区使用固定标题与左右位置，不出现旧四宫格标题
   - [X] pandora_actions/test/api_field/home_api_test.dart::公司目标与公司重要事项使用真实路径和 Bearer 头读取
-- Assertion scope: 可见标题为「公司十大重要事项」；API 从公司任务路径读取并映射任务字段，未请求个人任务或日志。
+- Assertion scope: 可见标题为「任务看板」；API 从公司任务路径读取并映射任务字段，未请求个人任务或日志。
 - Coverage note: 没有单条测试同时断言「标题绑定 companyTasks 数据源」；标题和真实数据路径分别覆盖，标题与数据同源是组合结论。
 
 ### Requirement: 公司目标条目使用仅描边圆角框
@@ -64,7 +67,17 @@ Spec: [spec.md](spec.md)
   - [X] pandora_actions/test/field/home/home_review_entry_test.dart::首页读取本人未读数，铃铛打开通知列表而非任务总表
   - [X] pandora_actions/test/field/home/home_layout_smoke_test.dart::light主题滚动每日事项后铃铛固定不遮挡
   - [X] pandora_actions/test/field/home/home_layout_smoke_test.dart::dark主题滚动每日事项后铃铛固定不遮挡
-- Assertion scope: 铃铛读取 `/api/notifications/unread-count`，点击进入通知列表而非任务总表；浅/深主题滚动每日事项后铃铛 rect 不变，不与公司卡或日历相交，触控至少 48×48。
+  - [ ] pandora_actions/test/core/ui/header_visual_audit_test.dart::360x800 / 1.3 / light / 首页（无完整页眉，外壳带新建回调也不出加号）
+  - [ ] pandora_actions/test/core/ui/header_visual_audit_test.dart::360x800 / 1.3 / light / 首页（无完整页眉 + 空动作留白）
+  - [ ] pandora_actions/test/core/ui/header_visual_audit_test.dart::360x800 / 1.3 / dark / 首页（无完整页眉，外壳带新建回调也不出加号）
+  - [ ] pandora_actions/test/core/ui/header_visual_audit_test.dart::360x800 / 1.3 / dark / 首页（无完整页眉 + 空动作留白）
+  - [ ] pandora_actions/test/core/ui/header_visual_audit_test.dart::390x844 / 1.3 / light / 首页（无完整页眉，外壳带新建回调也不出加号）
+  - [ ] pandora_actions/test/core/ui/header_visual_audit_test.dart::390x844 / 1.3 / light / 首页（无完整页眉 + 空动作留白）
+  - [ ] pandora_actions/test/core/ui/header_visual_audit_test.dart::390x844 / 1.3 / dark / 首页（无完整页眉，外壳带新建回调也不出加号）
+  - [ ] pandora_actions/test/core/ui/header_visual_audit_test.dart::390x844 / 1.3 / dark / 首页（无完整页眉 + 空动作留白）
+  - [X] pandora_actions/test/field/home/home_reference_geometry_test.dart::390x844 摘要卡内部几何与右标题双行
+- Assertion scope: 浅/深色 layout smoke 断言滚动每日事项后铃铛 rect 不变、仍与 `HomeGreetingHeader` 相交、底边不高于摘要卡顶部、触控至少 48×48；review entry 断言先读取 `/api/notifications/unread-count`，点击进入通知列表/空态而非任务总表，且未请求 `/api/tasks?size=1`。e109 geometry 用例通过，断言铃铛 48×48、中心 (350,39)、在页眉内且底边不高于摘要卡顶部。8 个 header audit 首页用例在 e109 原始第 263 行仍断言 `HomeSummaryStrip` 包含铃铛左上角，**实际 8/8 失败**；它们没有验证问候页眉右侧或与日期内容不重叠。
+- Coverage note: e109 `header_visual_audit_test.dart` 的 8 个首页用例失败（另 8 个 profile 用例通过），失败点为旧摘要卡位置断言 `topRect.contains(bellRect.topLeft)`；修复后的 header 测试未入库，不能作为覆盖。没有单条用例同时执行「滚动后点击铃铛」：滚动位置由 layout smoke 覆盖，导航由 review entry 覆盖。右侧坐标与不重叠断言在 e109 中仅有浅色 geometry 的中心/页眉包含，未覆盖深色/尺寸的完整右侧与日期不重叠。
 
 #### Scenario: 未读数量边界
 
@@ -74,14 +87,26 @@ Spec: [spec.md](spec.md)
   - [X] pandora_actions/test/field/notifications/notification_bell_test.dart::bell count 99 preserves clickability and accessible actual count
   - [X] pandora_actions/test/field/notifications/notification_bell_test.dart::bell count 100 preserves clickability and accessible actual count
   - [X] pandora_actions/test/field/notifications/notification_bell_test.dart::bell count 128 preserves clickability and accessible actual count
-- Assertion scope: 0 不显示数字；1/99 显示原数；100/128 显示 99+；各计数语义仍报告真实未读数，铃铛可点击且触控 ≥48。
+  - [X] pandora_actions/test/field/home/home_notification_badge_test.dart::首页light未读数0在铃铛内完整显示
+  - [X] pandora_actions/test/field/home/home_notification_badge_test.dart::首页light未读数1在铃铛内完整显示
+  - [X] pandora_actions/test/field/home/home_notification_badge_test.dart::首页light未读数99在铃铛内完整显示
+  - [X] pandora_actions/test/field/home/home_notification_badge_test.dart::首页light未读数100在铃铛内完整显示
+  - [X] pandora_actions/test/field/home/home_notification_badge_test.dart::首页light未读数128在铃铛内完整显示
+  - [X] pandora_actions/test/field/home/home_notification_badge_test.dart::首页dark未读数0在铃铛内完整显示
+  - [X] pandora_actions/test/field/home/home_notification_badge_test.dart::首页dark未读数1在铃铛内完整显示
+  - [X] pandora_actions/test/field/home/home_notification_badge_test.dart::首页dark未读数99在铃铛内完整显示
+  - [X] pandora_actions/test/field/home/home_notification_badge_test.dart::首页dark未读数100在铃铛内完整显示
+  - [X] pandora_actions/test/field/home/home_notification_badge_test.dart::首页dark未读数128在铃铛内完整显示
+- Assertion scope: 0 隐藏数字；1/99 显示原数；100/128 显示 `99+`；`notification_bell_test` 的 0/1/99/100/128 用例保留铃铛可点击、至少 48×48 和实际未读数语义；首页浅/深色的 0/1/99/100/128 用例断言徽标完整落在 48×48 铃铛范围内，铃铛在问候页眉内且底边不高于摘要卡顶部。
+- Coverage note: 首页 0 计数用例只断言数字隐藏、48×48 和页眉位置，不检查 0 的读屏语义；该分支由 `notification_bell_test.dart::bell count 0` 补齐。现有 bell 1/99/100/128 行保留，补足实际未读数语义与可点击性。
 
 #### Scenario: 全部已读仍可查看历史
 
 - Test/check:
   - [X] pandora_actions/test/field/notifications/notification_bell_test.dart::bell count 0 preserves clickability and accessible actual count
   - [X] pandora_actions/test/field/home/home_review_entry_test.dart::无未读时铃铛仍可进入通知历史或真实空态
-- Assertion scope: 0 未读时铃铛仍启用，点击进入通知列表并显示「暂无通知」，不打开任务总表。
+  - [X] pandora_actions/test/field/home/home_review_entry_test.dart::首页读取本人未读数，铃铛打开通知列表而非任务总表
+- Assertion scope: 0 未读时铃铛仍启用，tooltip 包含「0 条未读」（实际文案为「通知，0 条未读」）；点击进入 `NotificationListPage` 并显示「暂无通知」真实空态，不出现 `TaskOverviewPage`。3 未读用例先读取本人通知未读端点，未请求 `/api/tasks?size=1` 旧任务总数，也未请求 `/api/tasks` 任务总表列表；0 计数组件仍可点击且语义可读。
 
 ### Requirement: 未读徽标来自本人收件关系并按生命周期刷新
 
@@ -135,7 +160,9 @@ Spec: [spec.md](spec.md)
 - Test/check:
   - [X] pandora_actions/test/field/home/home_controller_test.dart::目标只展示进行中配置，归档项移除且不补位
   - [X] pandora_actions/test/field/home/home_page_test.dart::空摘要使用各自的空态说明
-- Assertion scope: 进行中目标保留，归档目标移除，后续前移，最多十条；空配置显示真实目标空态和任务空态，不用其他板块补位。
+  - [X] pandora_actions/test/field/home/home_page_test.dart::两区使用固定标题与左右位置，不出现旧四宫格标题
+- Assertion scope: 进行中目标保留，归档目标移除，后续前移，最多十条；空配置显示真实目标空态和任务空态，不用其他板块补位；`两区使用固定标题...` 断言左侧可见标题为「事件纪」、右侧为「任务看板」及左右位置。
+- Coverage note: 本场景同时覆盖目标条目范围、空态与可见标题；没有一条用例同时断言标题绑定 `companyGoals` 数据源，标题与数据路径分别覆盖。
 
 #### Scenario: 归档目标不补位
 
@@ -184,10 +211,10 @@ Spec: [spec.md](spec.md)
 
 ### Requirement: 顶部摘要密度与每日事项文本
 
-#### Scenario: 参考摘要内几何与双行标题
+#### Scenario: 参考摘要内几何与单行标题
 
 - Test/check:
-  - [X] pandora_actions/test/field/home/home_reference_geometry_test.dart::390x844 摘要卡内部几何与右标题双行
+  - [ ] pandora_actions/test/field/home/home_reference_geometry_test.dart::390x844 摘要卡内部几何与右标题双行
   - [X] pandora_actions/test/field/notifications/notification_bell_test.dart::bell count 0 preserves clickability and accessible actual count
   - [X] pandora_actions/test/field/notifications/notification_bell_test.dart::bell count 1 preserves clickability and accessible actual count
   - [X] pandora_actions/test/field/notifications/notification_bell_test.dart::bell count 99 preserves clickability and accessible actual count
@@ -195,17 +222,18 @@ Spec: [spec.md](spec.md)
   - [X] pandora_actions/test/field/notifications/notification_bell_test.dart::bell count 128 preserves clickability and accessible actual count
   - [X] pandora_actions/test/field/home/home_notification_badge_test.dart::首页light未读数128在铃铛内完整显示
   - [X] pandora_actions/test/field/home/home_notification_badge_test.dart::首页dark未读数128在铃铛内完整显示
-- Assertion scope: 计划断言左标题 x32/基线 112、右标题 x205/基线 112/136、分栏线 x190/y100..194、目标框 Rect(32,148,142,33)/圆角 10、任务框 Rect(205,148,112,33)/圆角 10、目标/任务正文 left 42/228 且基线 170、铃铛中心 (348,115)；铃铛实际 `SizedBox`/语义 bounds 48×48 且右缘不越 card 374，99+/128 徽标不被裁切，不是外包 48 或 Transform；右标题仍为单个 Text 数据「公司十大重要事项」，视觉上分为「公司十大」「重要事项」两行且两框文字不重叠。
-- Coverage note: 现有 `home_page_test` 只断言铃铛 ≥48/不遮挡；5 个 bell count 用例名由 count 参数化生成，本行写运行时名称，覆盖 0/1/99/100/128 和可点击；首页 48 精确 bounds、徽标裁切由 `home_notification_badge_test` 的浅/深 128 用例补足。
+- Assertion scope: e109 的 `home_reference_geometry_test.dart` 用例通过，但测试名仍为「右标题双行」：它断言摘要分栏线 x≈190、top≈100、高≈94；左标题「事件纪」x≈32、17/600、基线≈112；右标题「任务看板」x≈205、基线≈112、行高 24/17、`maxLines=2`；目标框 Rect(32,148,142,33)，任务框 Rect(205,148,112,33)，正文基线≈170；铃铛 48×48、中心 (350,39)、在页眉内且底边不高于摘要卡顶部。它没有断言实际单行高度、右标题字号/字重、标题彼此/预览框不重叠。
+- Coverage note: e109 geometry 测试 12/12 通过，但它只断言 `maxLines=2`，不能证明规格要求的单行标题；修复后增加高度 17/24、右标题 17/600 与不重叠断言的测试未入库。现有 bell count 0/1/99/100/128 与首页 128 浅/深徽标行只覆盖徽标/触控边界，不补足标题行数或几何。
 
 #### Scenario: 长内容不撑高顶部
 
 - Test/check:
   - [X] pandora_actions/test/field/home/home_density_test.dart::长内容/加载/空/失败都不改变顶部摘要高度
-  - [X] pandora_actions/test/field/home/home_density_test.dart::长公司任务标题最多两行并明确省略
   - [X] pandora_actions/test/field/home/home_reference_geometry_test.dart::长内容与加载态仍保持126高
-- Assertion scope: 现有用例断言基准/长文本/空/失败/加载的摘要高度一致，长任务标题 maxLines 在 1..2 且 `TextOverflow.ellipsis`；计划用例补充新基线 126 高及长内容下标题/预览/铃铛位置不变。
-- Coverage note: 现有高度不变用例基于旧 1:6 高度，迁移时只替换目标高度；它证明“不撑高”，不证明新 126 的绝对值。
+  - [X] pandora_actions/test/field/home/home_density_test.dart::长公司任务标题最多两行并明确省略
+  - [X] pandora_actions/test/field/home/home_density_test.dart::长目标与长任务自然换行，不破坏两区版式
+- Assertion scope: 390×844、1.3 字号下，基准/长文本/空/失败/加载五种状态的摘要高度与基准相差不超过 0.5；390×844、1.0 下长内容和加载态摘要高度仍为 126；长公司任务标题的 `maxLines` 为 1 或 2 且 `TextOverflow.ellipsis`；长目标/长任务存在，当前可见标题存在且无异常。
+- Coverage note: 未在长内容、空态或失败态下直接断言两区坐标和每日事项卡 top 不变；空态/失败态只有 1.3 字号下的相对等高，没有 1.0 字号的 126 绝对值；长文本用例只断言标题/内容存在和无异常，未断言 `+n` 或每日事项卡仍留在首屏。
 
 #### Scenario: 溢出提示可展开
 
@@ -213,8 +241,8 @@ Spec: [spec.md](spec.md)
   - [X] pandora_actions/test/field/home/home_density_test.dart::公司目标摘要显示准确+n并可进入对应展开页
   - [X] pandora_actions/test/field/home/home_expansion_test.dart::公司重要事项超过首屏容量时摘要显示溢出提示，展开可滚动
   - [X] pandora_actions/test/api_field/home_api_test.dart::公司目标与公司重要事项使用真实路径和 Bearer 头读取
-- Assertion scope: `+n` 等于总数减实际可见目标数，显示 `home-overflow-label` 并点击进入展开页；12 条任务时展开列表只显示原查询上限内的 t10、不显示 t12；真实 API 只请求 `/api/goals/home` 与 `/api/tasks/assigned/upcoming-home`，带 Bearer，不带分页/owner。
-- Coverage note: 参考图只显示一条预览，实施后摘要可见数会收敛为 1；现有用例按“实际可见数”计算，仍应成立。若迁移时改为固定 1 条，需要保留 `+n = total - 1` 的断言，不能改成硬编码。
+- Assertion scope: 10 个目标时实际可见 tile 少于 10，`home-overflow-label` 的文本为 `+${10-visible}`，点击左标题进入 `HomeExpandedPage`；12 个任务时出现溢出提示，点击右标题进入展开页，展开列表包含「任务 t10」且不包含「任务 t12」；首页 API 只请求 `/api/goals/home` 和 `/api/tasks/assigned/upcoming-home`，带 Bearer，不附 page/size/limit/offset 等分页参数。
+- Coverage note: 任务溢出用例只断言提示存在和 t10/t12 边界，未断言任务 `+n` 的精确数值；API 用例只证明客户端不附分页参数，未直接断言服务端目标/任务查询上限为 10。目标 `+n` 的精确条数已覆盖。
 
 ### Requirement: 首页三区独立读取状态
 

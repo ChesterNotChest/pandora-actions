@@ -154,8 +154,8 @@ void main() {
     final Rect bell = tester.getRect(find.byType(NotificationBell));
     expect(bell.size, const Size(48, 48));
     expect(bell.right, lessThanOrEqualTo(374));
-    expect(bell.center.dx, closeTo(348, .5));
-    expect(bell.center.dy, closeTo(115, .5));
+    expect(bell.center.dx, closeTo(350, .5));
+    expect(bell.center.dy, closeTo(39, .5));
 
     expect(
       tester.getRect(find.byType(DailyPlansSection)).top,

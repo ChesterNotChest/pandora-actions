@@ -465,13 +465,8 @@ class _DailyPlansSectionState extends State<DailyPlansSection>
       );
     }
     final DailyPlansPhase dailyPhase = widget.controller.phase;
-    if (dailyPhase == DailyPlansPhase.empty) {
-      return const KeyedSubtree(
-        key: DailyPlansKeys.status,
-        child: _DailyPlansEmptyHint(),
-      );
-    }
-    if (dailyPhase == DailyPlansPhase.ready ||
+    if (dailyPhase == DailyPlansPhase.empty ||
+        dailyPhase == DailyPlansPhase.ready ||
         dailyPhase == DailyPlansPhase.idle) {
       return const SizedBox.shrink();
     }
@@ -1228,20 +1223,6 @@ class _DailyPlansStaleStatus extends StatelessWidget {
           ],
         ),
       ),
-    );
-  }
-}
-
-class _DailyPlansEmptyHint extends StatelessWidget {
-  const _DailyPlansEmptyHint();
-
-  @override
-  Widget build(BuildContext context) {
-    final AppTextStyles text = AppTheme.text(context);
-    return Text(
-      '本月还没有每日事项，点击 + 新建',
-      style: text.dense,
-      textAlign: TextAlign.center,
     );
   }
 }
