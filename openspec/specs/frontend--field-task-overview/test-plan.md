@@ -189,34 +189,52 @@ Spec: [spec.md](spec.md)
 
 - Test/check:
   - [X] pandora_actions/test/field/task_overview/task_overview_page_test.dart::飞书五列表格：表头、字段映射与左右滑动，输出审核截图
+  - [X] pandora_actions/test/field/task_overview/task_table_test.dart::表头与数据行共用同一组列宽令牌
   - [X] cd pandora_actions && flutter test --no-pub test/field/page_catalog/all_app_pages_capture.dart --plain-name "all production app pages light" --dart-define=APP_CAPTURE_OUT=.ci-artifacts/task-list-review
-- Assertion scope: 表头依次为任务名称、截止日期、完成情况、进度备注、负责人；每行显示标签、`YYYY.MM.DD 周X` 日期、完整状态文字、详情正文与负责人姓名；进度备注最多两行且溢出省略；点击任务名触发详情回调；截图命令输出两张 390 宽评审图。
-- Coverage note: 截图命令只产出评审图，不替代断言。
+- Assertion scope: 五个表头各出现一次，旧字段「名字」「标签」「关联人」「紧急程度」不出现；两行日期均为 `2026.11.12 周四`；详情正文出现两次，首条进度文本 `maxLines=2` 且 `overflow=ellipsis`；负责人「设计组」「采购组」各出现一次；点击任务名把 id `1` 交给详情回调；表格宽度等于 `TaskTableColumn.totalWidth` 且无异常。表格用例逐列断言表头与数据行左边界相同、单元格宽度等于列令牌；表头底色等于 `TaskTableSkin.headerFill`，行底色不等于标签原色且亮度大于 `0.6`，存在横向网格线，名称单元格高度不低于 `cellMinHeight`。
+- Coverage note: 截图命令只产出 390 宽评审图，不替代上述断言。本场景未直接断言任务名称文本与完成情况文字；完成情况由「完成情况显示真实状态」用例覆盖，标签名称由「补充信息失败保留名字和标签并明确提示」的富文本断言覆盖，名称入口仅以 Key 点击和回调断言。
 
 #### Scenario: 左右滑动访问负责人列
 
 - Test/check:
   - [X] pandora_actions/test/field/task_overview/task_overview_page_test.dart::飞书五列表格：表头、字段映射与左右滑动，输出审核截图
   - [X] pandora_actions/test/field/task_overview/task_table_test.dart::窄屏下表格保持固定列宽并可横向滚动
-- Assertion scope: 390 与 320 宽下列宽恒等于令牌总宽、无溢出异常；横滑后负责人表头与单元格进入可视范围，表头与数据行同步；不显示左右滑动提示。
+  - [X] pandora_actions/test/field/task_overview/task_overview_page_test.dart::窄屏放大字体不横向溢出，刷新旧响应和销毁后响应不回填
+- Assertion scope: 390 宽下表宽等于令牌总宽；横滑前负责人「设计组」在 390 之外，横滑后其右边界不大于 390；页面不出现「左右滑动」提示。320 宽下令牌总宽大于 320，横滑前「负责人」表头右边界大于 320，横滑后表头与「陈默」右边界均不大于 320，且无异常。320 宽、1.6 倍字体下表宽仍等于令牌总宽且无异常。
+- Coverage note: 1.6 倍字体用例未实际执行横滑；表头与数据行同步由二者处于同一 Table 和横向滚动容器、且横滑前后分别断言表头与负责人姓名进入视口间接覆盖，未比较两者位移差值。
 
 #### Scenario: 完成情况显示真实状态
 
 - Test/check:
   - [X] pandora_actions/test/field/task_overview/task_overview_page_test.dart::完成情况显示真实状态，待关闭不被显示为已完成
-- Assertion scope: 五种状态分别显示完整文字，待审核与待关闭不显示为已完成，也不出现「已完成」二值文案。
+  - [X] pandora_actions/test/field/task_overview/task_table_test.dart::完成情况复用统一状态胶囊并显示完整状态名称
+- Assertion scope: 页面为五种状态各渲染一条任务，`TaskStatusChip` 共 5 个，每个 `status.label` 出现一次，「已完成」不出现；表格用例在 1.6 倍字体下同样得到 5 个胶囊、五种 `status.label` 各一次，首个胶囊 `dense=true`，且无异常。
+- Coverage note: 未断言「未完成」不出现；`find.text(status.label)` 即使字形被省略或裁切也可能匹配，因此也未单独验证 1.6 倍字体下状态文字不截断。
 
 #### Scenario: 补充信息失败与空值
 
 - Test/check:
   - [X] pandora_actions/test/field/task_overview/task_overview_page_test.dart::补充信息失败保留名字和标签并明确提示
-- Assertion scope: 详情读取失败时保留任务名与标签、提示补充信息读取失败、进度备注与负责人显示读取未完成；无正文显示未填写、无标签/无关联人显示未设置，失败不被当作未设置。
+  - [X] pandora_actions/test/field/task_overview/task_table_test.dart::空标签不占位，负责人空值与详情失败保留，已有标签收紧
+- Assertion scope: 详情失败行保留任务名，「补充信息读取失败」出现一次，「读取未完成」全局共两次。含「产品」的富文本出现一次。无正文显示「未填写」一次；无关联人显示「未设置」，全局仅一次。表格用例进一步断言：空标签任务的名称单元格内没有 `TagLabels` 且没有「未设置」，任务名顶部与单元格顶部差值等于 `cellPaddingV`，即不保留标签占位或标签区与任务名之间的间距；有标签行仍渲染 `TagLabels`，详情失败行仍提示失败与两次「读取未完成」，且无异常。
+- Coverage note: 「读取未完成」只断言全局两次，未按进度备注/负责人单元格限定查找，列归属未验证。
 
 #### Scenario: 标签与负责人余量准确
 
 - Test/check:
   - [X] pandora_actions/test/field/task_overview/task_overview_page_test.dart::标签与负责人余量准确显示 +n
-- Assertion scope: 五个标签三个负责人显示前两个与 `+3`、`+1`，只有一个的条目显示全部且无余量提示，顺序不变。
+- Assertion scope: 构造 3 个标签与 3 个负责人时，`+1` 出现两次；第三个标签「隐藏标签三」不出现；第三位负责人「第三位成员」不出现；负责人「林晓」出现；无异常。
+- Coverage note: 规格要求 5 个标签、3 个负责人显示 `+3`/`+1`，并有另一条各 1 个且无余量的对照；当前用例只覆盖 3 个标签、3 个负责人和两个 `+1`，未断言 `+3`、各 1 个时无余量、前两个标签与负责人文本及原顺序。
+
+#### Scenario: 标签紧凑展示
+
+- Test/check:
+  - [X] pandora_actions/test/field/task_overview/task_table_test.dart::空标签不占位，负责人空值与详情失败保留，已有标签收紧
+  - [X] pandora_actions/test/field/task_overview/task_overview_page_test.dart::补充信息失败保留名字和标签并明确提示
+  - [X] pandora_actions/test/field/task_overview/task_overview_page_test.dart::标签与负责人余量准确显示 +n
+  - [X] pandora_actions/test/field/annotations/tag_labels_test.dart::默认标签保持原字号、内边距和间距
+- Assertion scope: 表格内 `TagLabels.compact=true`，标签文字 `fontSize=12`、`height=1.3`，标签容器内边距为水平 6、垂直 1，单个标签区高度小于 24；有标签行仍渲染标签组件（共 2 个 `TagLabels`），含「产品」的标签富文本仍出现一次；3 个标签场景仍显示两个 `+1` 且第三个标签不显示。默认 `TagLabels` 仍保持 `Wrap.spacing=8`、`runSpacing=6`、`Text.style=null`、容器内边距水平 8、垂直 4、圆角 `AppRadius.chipBorder`、圆点大小 10，高度大于 24。
+- Coverage note: 未断言标签胶囊实际背景色或边框色；名称由富文本「产品」断言覆盖，专用紧凑用例只按 `Text` 类型取样样式，未断言文本内容；余量仅由现有 `+1` 用例覆盖；紧凑 `4 / 2` 标签间距与圆角 `8` 未在任务表用例中断言；其他页面以共享组件的默认参数断言作为回归护栏，未逐页渲染首页、日历、日志与详情。
 
 ### Requirement: 事件类型筛选
 

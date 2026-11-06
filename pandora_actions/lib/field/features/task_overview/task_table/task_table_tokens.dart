@@ -49,6 +49,9 @@ abstract final class TaskTableSkin {
   /// 单元格最小内容高度；加内边距后约一行完成情况胶囊的高度。
   static const double cellMinHeight = 48;
 
+  /// 紧凑标签区与任务名之间的间距；无标签时整段不占位。
+  static const double tagGap = AppSpace.xxs / 2;
+
   /// 表头最小内容高度，加内边距后为 `40`。
   static const double headerMinHeight = 24;
 
