@@ -145,7 +145,11 @@ void main() {
       ),
     );
     expect(drainLayoutExceptions(tester), isEmpty);
-    await captureAuditPng(tester, 'admin-audit-list-1600x900-dark', directory: output);
+    await captureAuditPng(
+      tester,
+      'admin-audit-list-1600x900-dark',
+      directory: output,
+    );
   });
 
   testWidgets('系统日志页截图（展开 JSON 树）', (WidgetTester tester) async {
@@ -240,5 +244,4 @@ void main() {
     expect(File(path).existsSync(), isTrue);
     auditNote('admin page screenshot audit trigger -> $path');
   });
-
 }
