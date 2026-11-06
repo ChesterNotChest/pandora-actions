@@ -104,11 +104,13 @@ class _JsonObjectState extends State<_JsonObject> {
                   color: colors.inkMuted,
                 ),
                 const SizedBox(width: 2),
-                Text(
-                  '${widget.path} {${widget.entries.length}}',
-                  style: styles.dense.copyWith(
-                    color: colors.inkMuted,
-                    fontWeight: FontWeight.w600,
+                Flexible(
+                  child: Text(
+                    '${widget.path} {${widget.entries.length}}',
+                    style: styles.dense.copyWith(
+                      color: colors.inkMuted,
+                      fontWeight: FontWeight.w600,
+                    ),
                   ),
                 ),
               ],
@@ -182,10 +184,13 @@ class _JsonValueRow extends StatelessWidget {
         ),
       );
     }
+    // 字段名与值按可用宽度自然换行：长字段名或放大字号时值换到下一行，
+    // 而不是让行内容挤出快照容器。字段名与值仍保持独立文本节点。
     return Padding(
       padding: EdgeInsets.only(left: depth * 14.0, top: 1, bottom: 1),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
+      child: Wrap(
+        crossAxisAlignment: WrapCrossAlignment.start,
+        runSpacing: 2,
         children: <Widget>[
           Text(
             '$name: ',
@@ -195,7 +200,7 @@ class _JsonValueRow extends StatelessWidget {
               fontWeight: FontWeight.w600,
             ),
           ),
-          Expanded(child: content),
+          content,
         ],
       ),
     );

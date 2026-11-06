@@ -205,8 +205,8 @@ class _AdminAuditPageState extends State<AdminAuditPage> {
           _buildPager(context),
           const SizedBox(height: AppSpace.md),
         ] else
-          SizedBox(
-            height: 280,
+          ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 280),
             child: AsyncRegion(
               phase: _asyncPhase,
               loadingLabel: AuditTexts.loadingLabel,
@@ -233,14 +233,17 @@ class _AdminAuditPageState extends State<AdminAuditPage> {
     final AppTextStyles styles = AppTheme.text(context);
     final AppColors colors = AppTheme.colors(context);
     final int total = _controller.total ?? _controller.items.length;
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.center,
+    // 两段说明在宽屏保持左右两端；窄屏或放大字号时允许换行，不互相挤出。
+    return Wrap(
+      alignment: WrapAlignment.spaceBetween,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      spacing: AppSpace.sm,
+      runSpacing: AppSpace.xxs,
       children: <Widget>[
         Text(
           AuditTexts.countSummary(total: total),
           style: styles.dense.copyWith(color: colors.inkMuted),
         ),
-        const Spacer(),
         if (_controller.last && _controller.items.isNotEmpty)
           Text(
             AuditTexts.lastPageLabel,
@@ -253,9 +256,12 @@ class _AdminAuditPageState extends State<AdminAuditPage> {
   Widget _buildPager(BuildContext context) {
     final AppTextStyles styles = AppTheme.text(context);
     final AppColors colors = AppTheme.colors(context);
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.end,
-      crossAxisAlignment: CrossAxisAlignment.center,
+    // 翻页按钮保持右对齐；窄屏放不下时按顺序换行，页码与两端按钮仍可达。
+    return Wrap(
+      alignment: WrapAlignment.end,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      spacing: AppSpace.sm,
+      runSpacing: AppSpace.xs,
       children: <Widget>[
         PaperButton(
           key: AdminAuditPage.previousPageKey,
@@ -264,12 +270,10 @@ class _AdminAuditPageState extends State<AdminAuditPage> {
           icon: PaperGlyph.chevronLeft,
           onPressed: _controller.hasPreviousPage ? _previousPage : null,
         ),
-        const SizedBox(width: AppSpace.sm),
         Text(
           AuditTexts.pageLabel(_controller.page),
           style: styles.dense.copyWith(color: colors.inkMuted),
         ),
-        const SizedBox(width: AppSpace.sm),
         PaperButton(
           key: AdminAuditPage.nextPageKey,
           label: AuditTexts.nextPageLabel,

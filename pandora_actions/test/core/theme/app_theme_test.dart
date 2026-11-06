@@ -384,7 +384,11 @@ void main() {
         return (hi + 0.05) / (lo + 0.05);
       }
 
-      for (final AppColors c in <AppColors>[AppColors.light, AppColors.dark]) {
+      for (final AppColors c in <AppColors>[
+        AppColors.light,
+        AppColors.dark,
+        AppColors.adminLight,
+      ]) {
         expect(contrast(c.ink, c.paper), greaterThanOrEqualTo(4.5));
         expect(contrast(c.ink, c.surface), greaterThanOrEqualTo(4.5));
         expect(contrast(c.inkMuted, c.surface), greaterThanOrEqualTo(4.5));

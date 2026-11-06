@@ -12,7 +12,6 @@ import '../pages/admin_goal_page.dart' show AdminGoalPage;
 import '../pages/admin_home_page.dart' show AdminHomePage;
 import '../pages/admin_organization_page.dart' show AdminOrganizationPage;
 import '../pages/admin_personnel_page.dart' show AdminPersonnelPage;
-import '../pages/admin_system_page.dart' show AdminSystemPage;
 import 'admin_page_dependencies.dart';
 import 'admin_routes.dart';
 import 'admin_session.dart';
@@ -41,7 +40,6 @@ class AdminPageBindings {
     this.organization,
     this.goals,
     this.goalArchive,
-    this.system,
     this.audit,
   });
 
@@ -50,7 +48,6 @@ class AdminPageBindings {
   final AdminPageBuilder? organization;
   final AdminPageBuilder? goals;
   final AdminPageBuilder? goalArchive;
-  final AdminPageBuilder? system;
   final AdminPageBuilder? audit;
 
   /// 全部未绑定（测试与集成边界验证使用）。
@@ -67,7 +64,6 @@ class AdminPageBindings {
     organization: _organizationPage,
     goals: _goalsPage,
     goalArchive: _goalArchivePage,
-    system: _systemPage,
     audit: _auditPage,
   );
 
@@ -78,7 +74,6 @@ class AdminPageBindings {
     if (path == AdminRoutes.organization) return organization;
     if (path == AdminRoutes.goals) return goals;
     if (path == AdminRoutes.goalArchive) return goalArchive;
-    if (path == AdminRoutes.system) return system;
     if (path == AdminRoutes.audit) return audit;
     return null;
   }
@@ -336,8 +331,6 @@ void returnFromGoalArchive(BuildContext context) {
   context.go(AdminRoutes.goals);
 }
 
-Widget _systemPage(BuildContext context, GoRouterState state) =>
-    const AdminSystemPage();
 
 Widget _auditPage(BuildContext context, GoRouterState state) {
   final dependencies = AdminPageDependenciesScope.maybeOf(context);

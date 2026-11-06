@@ -79,7 +79,7 @@ void main() {
       await pumpAdminApp(
         tester,
         session: session,
-        initialLocation: AdminRoutes.system,
+        initialLocation: AdminRoutes.home,
       );
 
       await tester.tap(logoutButton());

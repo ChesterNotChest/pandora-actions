@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:pandora_actions/admin/shell/admin_long_text.dart';
 import 'package:pandora_actions/core/theme/app_theme.dart';
@@ -233,13 +235,19 @@ class OrganizationFieldRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = AppTheme.colors(context);
     final text = AppTheme.text(context);
+    // 标签列随系统字号放宽，但设上限：2 倍字号下四个中文字仍完整，
+    // 同时给右侧值留出阅读宽度，不把长值压成单字竖排。
+    final double scaledLabelWidth = math.min(
+      labelWidth * 1.67,
+      labelWidth * MediaQuery.textScalerOf(context).scale(1),
+    );
     return Padding(
       padding: const EdgeInsets.only(bottom: AppSpace.formRow),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           SizedBox(
-            width: labelWidth,
+            width: scaledLabelWidth,
             child: Text(
               label,
               style: text.dense.copyWith(color: colors.inkMuted),

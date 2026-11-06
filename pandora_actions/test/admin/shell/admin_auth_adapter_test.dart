@@ -318,14 +318,14 @@ void main() {
           handle: handle,
           child: AdminApp(
             bindings: shellTestBindings(),
-            initialLocation: AdminRoutes.system,
+            initialLocation: AdminRoutes.home,
           ),
         ),
       );
       await tester.pumpAndSettle();
 
       expect(find.byType(AdminWorkArea), findsOneWidget);
-      expect(find.text('测试页面：系统'), findsOneWidget);
+      expect(find.text('测试页面：首页'), findsOneWidget);
       expect(find.text('管理员甲 · 管理员'), findsOneWidget);
     });
   });
@@ -425,7 +425,7 @@ void main() {
       await pumpAdminApp(
         tester,
         session: adapter,
-        initialLocation: AdminRoutes.system,
+        initialLocation: AdminRoutes.home,
       );
       expect(find.byType(AdminWorkArea), findsOneWidget);
 

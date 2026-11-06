@@ -4,20 +4,17 @@ import 'package:pandora_actions/admin/features/goal_archive/goal_archive_reposit
 import 'package:pandora_actions/admin/features/home/widgets/journal_wall_card.dart';
 import 'package:pandora_actions/admin/features/organization/widgets/organization_common.dart';
 import 'package:pandora_actions/admin/features/organization/widgets/organization_workspace.dart';
-import 'package:pandora_actions/admin/features/system/system_models.dart';
 import 'package:pandora_actions/admin/pages/admin_goal_archive_page.dart';
 import 'package:pandora_actions/admin/pages/admin_goal_page.dart';
 import 'package:pandora_actions/admin/pages/admin_home_page.dart';
 import 'package:pandora_actions/admin/pages/admin_organization_page.dart';
 import 'package:pandora_actions/admin/pages/admin_personnel_page.dart';
-import 'package:pandora_actions/admin/pages/admin_system_page.dart';
 import 'package:pandora_actions/admin/shell/admin_routes.dart';
 import 'package:pandora_actions/admin/shell/admin_work_area.dart';
 import 'package:pandora_actions/core/ui/paper_ui.dart';
 
 import '../goal_archive/goal_archive_test_doubles.dart';
 import '../organization/organization_test_support.dart';
-import '../system/system_widget_test_support.dart';
 import 'web_final_audit_fixtures.dart';
 import 'web_ui_audit_support.dart';
 
@@ -93,6 +90,21 @@ void main() {
     await tester.tap(target);
     await tester.pumpAndSettle(const Duration(milliseconds: 50));
   }
+
+  testWidgets('深色首页 1600×900 渲染预览', (WidgetTester tester) async {
+    await pumpAuditPage(
+      tester,
+      viewport: const Size(1600, 900),
+      location: AdminRoutes.home,
+      brightness: Brightness.dark,
+      page: AdminHomePage(
+        repository: auditHomeRepository(),
+        clock: () => DateTime.utc(2026, 9, 1, 3),
+      ),
+    );
+    await expectClean(tester, '深色首页不应有布局异常');
+    await capture(tester, 'home-1600x900-dark');
+  });
 
   for (final (Size viewport, double scale) in combos) {
     final String vp = viewportToken(viewport);
@@ -280,27 +292,6 @@ void main() {
       await capture(tester, 'archive-$suffix');
     });
 
-    testWidgets('系统信息 $suffix：内容在工作区内', (WidgetTester tester) async {
-      await pumpAuditPage(
-        tester,
-        viewport: viewport,
-        location: AdminRoutes.system,
-        textScale: scale,
-        page: AdminSystemPage(
-          factsSource: FakeRuntimeFactsSource(
-            platformIdentifier: 'web/wasm',
-            buildMode: RuntimeBuildMode.release,
-            rendererName: 'CanvasKit（WebAssembly 2D 渲染）',
-          ),
-        ),
-      );
-      await expectClean(tester, '系统信息 $suffix 不应有布局异常');
-      final Rect work = workRect(tester);
-      final Rect card = tester.getRect(find.byType(PaperCard).first);
-      expect(work.contains(card.topLeft), isTrue);
-      expect(card.right, lessThanOrEqualTo(work.right));
-      await capture(tester, 'system-$suffix');
-    });
   }
 
   testWidgets('人员详情浮层 1024×768、1.3：标签与操作可读', (WidgetTester tester) async {

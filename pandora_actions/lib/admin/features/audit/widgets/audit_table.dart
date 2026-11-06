@@ -47,18 +47,56 @@ class _AuditTableState extends State<AuditTable> {
 
   @override
   Widget build(BuildContext context) {
+    final double textScale = _textScaleOf(context);
+    // 固定列等比例放大后，仍需给“目标”列留出可读宽度；不足时改用堆叠
+    // 卡片，而不是把目标压成一条窄缝。基准 980 在 100% 字号下保持不变。
+    final double scaledFixedWidth =
+        (_timeWidth +
+            _actorWidth +
+            _actionWidth +
+            _resultWidth +
+            _detailWidth) *
+        textScale;
+    final double requiredForColumns = scaledFixedWidth + AppSpace.md * 2 + 240;
+    final double breakpoint = requiredForColumns > _wideBreakpoint
+        ? requiredForColumns
+        : _wideBreakpoint;
     return LayoutBuilder(
       builder: (BuildContext context, BoxConstraints constraints) {
-        if (constraints.maxWidth >= _wideBreakpoint) {
-          return _wideTable(context);
+        if (constraints.maxWidth >= breakpoint) {
+          return _wideTable(context, textScale);
         }
         return _stackedList(context);
       },
     );
   }
 
-  Widget _wideTable(BuildContext context) {
+  /// 列宽随文字放大同步增长：固定列里的结果标签、时间与动作标签不会因
+  /// 浏览器字号或缩放变大而互相挤压；窄到放不下时整体改用堆叠卡片。
+  static double _textScaleOf(BuildContext context) {
+    final TextScaler scaler = MediaQuery.textScalerOf(context);
+    return (scaler.scale(AppDims.denseSize) / AppDims.denseSize).clamp(
+      1.0,
+      2.0,
+    );
+  }
+
+  Widget _wideTable(BuildContext context, double textScale) {
     final AppColors colors = AppTheme.colors(context);
+    final ({
+      double time,
+      double actor,
+      double action,
+      double result,
+      double detail,
+    })
+    columns = (
+      time: _timeWidth * textScale,
+      actor: _actorWidth * textScale,
+      action: _actionWidth * textScale,
+      result: _resultWidth * textScale,
+      detail: _detailWidth * textScale,
+    );
     return PaperCard(
       padding: EdgeInsets.zero,
       clip: true,
@@ -71,26 +109,26 @@ class _AuditTableState extends State<AuditTable> {
               horizontal: AppSpace.md,
               vertical: AppSpace.sm,
             ),
-            child: const Row(
+            child: Row(
               children: <Widget>[
                 SizedBox(
-                  width: _timeWidth,
-                  child: _HeaderText(AuditTexts.timeColumn),
+                  width: columns.time,
+                  child: const _HeaderText(AuditTexts.timeColumn),
                 ),
                 SizedBox(
-                  width: _actorWidth,
-                  child: _HeaderText(AuditTexts.actorColumn),
+                  width: columns.actor,
+                  child: const _HeaderText(AuditTexts.actorColumn),
                 ),
                 SizedBox(
-                  width: _actionWidth,
-                  child: _HeaderText(AuditTexts.actionColumn),
+                  width: columns.action,
+                  child: const _HeaderText(AuditTexts.actionColumn),
                 ),
                 SizedBox(
-                  width: _resultWidth,
-                  child: _HeaderText(AuditTexts.resultColumn),
+                  width: columns.result,
+                  child: const _HeaderText(AuditTexts.resultColumn),
                 ),
-                Expanded(child: _HeaderText(AuditTexts.targetColumn)),
-                SizedBox(width: _detailWidth),
+                const Expanded(child: _HeaderText(AuditTexts.targetColumn)),
+                SizedBox(width: columns.detail),
               ],
             ),
           ),
@@ -102,6 +140,7 @@ class _AuditTableState extends State<AuditTable> {
               businessTime: widget.businessTime,
               expanded: _expanded.contains(widget.items[index].id),
               onToggle: () => _toggle(widget.items[index].id),
+              columns: columns,
             ),
             if (_expanded.contains(widget.items[index].id))
               AuditDetailPanel(
@@ -172,12 +211,21 @@ class _WideAuditRow extends StatelessWidget {
     required this.businessTime,
     required this.expanded,
     required this.onToggle,
+    required this.columns,
   });
 
   final AuditEntry entry;
   final BusinessTime businessTime;
   final bool expanded;
   final VoidCallback onToggle;
+  final ({
+    double time,
+    double actor,
+    double action,
+    double result,
+    double detail,
+  })
+  columns;
 
   @override
   Widget build(BuildContext context) {
@@ -188,25 +236,25 @@ class _WideAuditRow extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
           SizedBox(
-            width: _AuditTableState._timeWidth,
+            width: columns.time,
             child: Text(
               AppDate.dateTime(businessTime.parseInstant(entry.occurredAt)),
               style: styles.dense,
             ),
           ),
           SizedBox(
-            width: _AuditTableState._actorWidth,
+            width: columns.actor,
             child: _ActorBlock(entry: entry),
           ),
           SizedBox(
-            width: _AuditTableState._actionWidth,
+            width: columns.action,
             child: Align(
               alignment: Alignment.topLeft,
               child: _ActionTag(entry: entry),
             ),
           ),
           SizedBox(
-            width: _AuditTableState._resultWidth,
+            width: columns.result,
             child: Align(
               alignment: Alignment.topLeft,
               child: _ResultTag(success: entry.success),
@@ -216,7 +264,7 @@ class _WideAuditRow extends StatelessWidget {
             child: _TargetBlock(entry: entry, styles: styles),
           ),
           SizedBox(
-            width: _AuditTableState._detailWidth,
+            width: columns.detail,
             child: Align(
               alignment: Alignment.topRight,
               child: _DetailToggle(
@@ -434,11 +482,13 @@ class _ResultTag extends StatelessWidget {
             color: colors.ink,
           ),
           const SizedBox(width: 4),
-          Text(
-            success ? AuditTexts.successLabel : AuditTexts.failureLabel,
-            style: styles.dense.copyWith(
-              color: colors.ink,
-              fontWeight: FontWeight.w600,
+          Flexible(
+            child: Text(
+              success ? AuditTexts.successLabel : AuditTexts.failureLabel,
+              style: styles.dense.copyWith(
+                color: colors.ink,
+                fontWeight: FontWeight.w600,
+              ),
             ),
           ),
         ],

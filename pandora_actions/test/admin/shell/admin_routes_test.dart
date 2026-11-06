@@ -134,6 +134,15 @@ void main() {
       expect(AdminPageBindings.production.forPath('/tasks'), isNull);
     });
 
+    testWidgets('系统信息旧地址不再提供页面，系统日志仍保留', (tester) async {
+      expect(AdminRoutes.businessPaths, isNot(contains('/system')));
+      expect(AdminPageBindings.production.forPath('/system'), isNull);
+      expect(AdminRoutes.businessPaths, contains(AdminRoutes.audit));
+      await pumpAdminApp(tester, session: admittedSession(), initialLocation: '/system');
+      expect(find.text('找不到该页面'), findsOneWidget);
+      expect(find.text('系统信息'), findsNothing);
+    });
+
     testWidgets('tasksDeepLinkShowsNotFound', (tester) async {
       await pumpAdminApp(
         tester,
@@ -160,7 +169,7 @@ void main() {
       for (final path in AdminRoutes.businessPaths) {
         expect(fieldPaths.contains(path), isFalse, reason: '$path 属于员工端');
       }
-      expect(AdminRoutes.businessPaths.length, 7);
+      expect(AdminRoutes.businessPaths.length, 6);
       expect(
         AdminRoutes.capabilities.keys.toSet(),
         AdminRoutes.businessPaths.toSet(),

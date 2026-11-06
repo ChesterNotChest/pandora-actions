@@ -121,7 +121,6 @@ AdminPageBindings shellTestBindings() {
     organization: (context, state) => const ShellTestPage(label: '测试页面：组织'),
     goals: (context, state) => const ShellTestPage(label: '测试页面：目标'),
     goalArchive: (context, state) => const ShellTestPage(label: '测试页面：归档目标'),
-    system: (context, state) => const ShellTestPage(label: '测试页面：系统'),
     audit: (context, state) => const ShellTestPage(label: '测试页面：系统日志'),
   );
 }

@@ -124,7 +124,11 @@ class _OrganizationTreePanelState extends State<OrganizationTreePanel> {
           // 堆叠布局下组织树占满工作区宽（≥600）。把标题与筛选放到同一行，
           // 可把 1.3 字号下原本约 148 高的固定头部压到约 80，给树列表留出
           // 至少两行节点；并排布局的 340 窄栏仍保持标题、筛选上下排列。
-          final bool horizontalHeader = constraints.maxWidth >= 600;
+          // 文字放大到 1.3 以上时仍上下排列：300 宽的筛选栏在 2 倍字号下
+          // 会让输入提示折成多行，反而比纵向排列更高。
+          final double textScale = MediaQuery.textScalerOf(context).scale(1);
+          final bool horizontalHeader =
+              constraints.maxWidth >= 600 && textScale <= 1.3;
           return Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
@@ -244,68 +248,90 @@ class _DepartmentTreeTile extends StatelessWidget {
     final selected =
         controller.selection == OrgSelection.department(department.id);
     final expanded = controller.isDepartmentExpanded(department.id);
+    final String countLabel =
+        '团队 ${department.teamCount} · 成员 ${department.memberCount}';
     return Semantics(
       selected: selected,
       button: true,
       child: Padding(
         padding: const EdgeInsets.only(bottom: AppSpace.xxs),
-        child: PaperCard(
-          key: OrganizationKeys.departmentNode(department.id),
-          padding: const EdgeInsets.symmetric(
-            horizontal: AppSpace.xs,
-            vertical: AppSpace.xxs,
-          ),
-          color: selected ? colors.sky : colors.surface,
-          emphasized: false,
-          onTap: () =>
-              controller.select(OrgSelection.department(department.id)),
-          child: Row(
-            children: [
-              PaperIconButton(
-                key: OrganizationKeys.departmentToggle(department.id),
-                glyph: expanded
-                    ? PaperGlyph.chevronDown
-                    : PaperGlyph.chevronRight,
-                semanticLabel: expanded
-                    ? '收起部门「${department.name}」'
-                    : '展开部门「${department.name}」',
-                tooltip: expanded ? '收起' : '展开',
-                onPressed: () => controller.toggleDepartment(department.id),
+        child: LayoutBuilder(
+          builder: (BuildContext context, BoxConstraints constraints) {
+            final double textScale = MediaQuery.textScalerOf(context).scale(1);
+            final double effectiveWidth =
+                constraints.maxWidth / (textScale > 1 ? textScale : 1);
+            // 窄树的计数移到名称下方，避免固定宽度的「团队…成员…」把姓名
+            // 挤成省略号；1600×900 的并排树仍保持单行计数。
+            final bool compact = effectiveWidth < 420;
+            return PaperCard(
+              key: OrganizationKeys.departmentNode(department.id),
+              padding: const EdgeInsets.symmetric(
+                horizontal: AppSpace.xs,
+                vertical: AppSpace.xxs,
               ),
-              PaperIcon(
-                PaperGlyph.list,
-                size: AppIconSize.action,
-                color: colors.inkMuted,
-                semanticLabel: '部门',
-              ),
-              const SizedBox(width: AppSpace.iconText),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    OrganizationEllipsisText(department.name, style: text.nav),
-                    OrganizationEllipsisText(
-                      '负责人：${leaderLabel(department.leader)}',
+              color: selected ? colors.sky : colors.surface,
+              emphasized: false,
+              onTap: () =>
+                  controller.select(OrgSelection.department(department.id)),
+              child: Row(
+                children: [
+                  PaperIconButton(
+                    key: OrganizationKeys.departmentToggle(department.id),
+                    glyph: expanded
+                        ? PaperGlyph.chevronDown
+                        : PaperGlyph.chevronRight,
+                    semanticLabel: expanded
+                        ? '收起部门「${department.name}」'
+                        : '展开部门「${department.name}」',
+                    tooltip: expanded ? '收起' : '展开',
+                    onPressed: () => controller.toggleDepartment(department.id),
+                  ),
+                  PaperIcon(
+                    PaperGlyph.list,
+                    size: AppIconSize.action,
+                    color: colors.inkMuted,
+                    semanticLabel: '部门',
+                  ),
+                  const SizedBox(width: AppSpace.iconText),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        OrganizationEllipsisText(
+                          department.name,
+                          style: text.nav,
+                        ),
+                        OrganizationEllipsisText(
+                          '负责人：${leaderLabel(department.leader)}',
+                          style: text.dense.copyWith(color: colors.inkMuted),
+                        ),
+                        if (compact)
+                          Text(
+                            countLabel,
+                            style: text.dense.copyWith(color: colors.inkMuted),
+                          ),
+                      ],
+                    ),
+                  ),
+                  if (!compact) ...[
+                    const SizedBox(width: AppSpace.xs),
+                    Text(
+                      countLabel,
                       style: text.dense.copyWith(color: colors.inkMuted),
                     ),
                   ],
-                ),
+                  if (selected) ...[
+                    const SizedBox(width: AppSpace.xxs),
+                    const PaperIcon(
+                      PaperGlyph.check,
+                      semanticLabel: '当前选中的部门',
+                      size: AppIconSize.action,
+                    ),
+                  ],
+                ],
               ),
-              const SizedBox(width: AppSpace.xs),
-              Text(
-                '团队 ${department.teamCount} · 成员 ${department.memberCount}',
-                style: text.dense.copyWith(color: colors.inkMuted),
-              ),
-              if (selected) ...[
-                const SizedBox(width: AppSpace.xxs),
-                const PaperIcon(
-                  PaperGlyph.check,
-                  semanticLabel: '当前选中的部门',
-                  size: AppIconSize.action,
-                ),
-              ],
-            ],
-          ),
+            );
+          },
         ),
       ),
     );
