@@ -120,6 +120,13 @@ Web 管理端 SHALL NOT 注册任务管理页面、任务列表、任务表单�
 - **WHEN** 检查员工端任务创建、任务详情、日历与共享任务接口
 - **THEN** 这些能力及其权限判定继续存在，不因 Web 任务管理移除而改变
 
+### Requirement: 管理端清退系统信息页面
+管理端 SHALL 移除系统信息页面、导航入口及 `/system` 路由；系统日志仍可按现有权限访问。
+
+#### Scenario: 访问旧地址
+- **WHEN** 已登录用户访问 `/system`
+- **THEN** 页面显示未找到，不加载系统信息；系统日志入口不受影响
+
 ## 边界与依赖
 
 本规格承载管理端的登录边界、布局与跨页面导航，不承载各业务页面的内容。管理端登录不按职位拦截，具体登录规则与资源操作判定引用 `backend--role-permission`；目标管理页与归档目标页的页面行为分别见 `frontend--admin-goal`、`frontend--admin-goal-archive`，本规格只负责入口。Web 不提供任务管理入口、路由或页面；员工端登录、任务能力与导航不受本规格约束。新增入口不改变任何职位的业务操作权限。
@@ -141,9 +148,3 @@ Web 管理端 SHALL NOT 注册任务管理页面、任务列表、任务表单�
 | 公共能力 | Feature | [71163437 员工端导航与管理端外壳](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163437) | 管理端采用左侧导航加右侧工作区、导航按业务闭环组织、管理端导航提供目标管理入口 |
 | 公共能力 | Story | [71163440 管理端左导航右工作区与闭环分组](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163440) | 管理端采用左侧导航加右侧工作区、导航按业务闭环组织、管理端导航提供目标管理入口 |
 
-### Requirement: 管理端清退系统信息页面
-管理端 SHALL 移除系统信息页面、导航入口及 `/system` 路由；系统日志仍可按现有权限访问。
-
-#### Scenario: 访问旧地址
-- **WHEN** 已登录用户访问 `/system`
-- **THEN** 页面显示未找到，不加载系统信息；系统日志入口不受影响
