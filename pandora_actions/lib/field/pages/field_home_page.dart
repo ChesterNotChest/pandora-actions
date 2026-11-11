@@ -185,6 +185,7 @@ class _FieldHomePageState extends State<FieldHomePage> {
         builder: (_) {
           final page = HomeExpandedPage(
             section: section,
+            clock: _homeClock,
             repository:
                 widget.repository ?? const UnconnectedFieldHomeRepository(),
           );
