@@ -147,4 +147,3 @@ Web 管理端 SHALL NOT 注册任务管理页面、任务列表、任务表单�
 | 公共能力 | Epic | [71163317 公共基础与工程规范](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163317) | 管理端采用左侧导航加右侧工作区、导航按业务闭环组织、管理端导航提供目标管理入口（公共能力 段） |
 | 公共能力 | Feature | [71163437 员工端导航与管理端外壳](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163437) | 管理端采用左侧导航加右侧工作区、导航按业务闭环组织、管理端导航提供目标管理入口 |
 | 公共能力 | Story | [71163440 管理端左导航右工作区与闭环分组](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163440) | 管理端采用左侧导航加右侧工作区、导航按业务闭环组织、管理端导航提供目标管理入口 |
-
