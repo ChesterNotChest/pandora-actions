@@ -50,9 +50,10 @@ class HomeGoalTile extends StatelessWidget {
       final double scale = MediaQuery.textScalerOf(context)
           .scale(1)
           .clamp(1.0, 1.3);
+      // 三行压缩预览：单行 20 高、字号 12.5、基线 15，仍只描边不填充。
       return DecoratedBox(
         decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(10 * scale),
+          borderRadius: BorderRadius.circular(8 * scale),
           border: Border.all(
             color: palette.taskPreviewBorder,
             width: HomePalette.previewBorderWidth,
@@ -61,11 +62,11 @@ class HomeGoalTile extends StatelessWidget {
         child: Stack(
           children: <Widget>[
             Positioned(
-              left: 10 * scale,
+              left: 8 * scale,
               top: 0,
-              right: 6 * scale,
+              right: 5 * scale,
               child: Baseline(
-                baseline: 22 * scale,
+                baseline: 15 * scale,
                 baselineType: TextBaseline.alphabetic,
                 child: Text(
                   goal.text,
@@ -73,7 +74,7 @@ class HomeGoalTile extends StatelessWidget {
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
                     fontFamily: AppTheme.fontFamily,
-                    fontSize: 14,
+                    fontSize: 12.5,
                     height: 1,
                     fontWeight: FontWeight.w400,
                     color: palette.ink,
@@ -100,6 +101,107 @@ class HomeGoalTile extends StatelessWidget {
             style: text.dense.copyWith(color: colors.ink),
             // 目标无详情：完整换行，不能用省略号丢失原文。
             softWrap: true,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// 事件纪展开详情页的一条目标：带序号，超过两行时默认折叠并可展开/收起。
+///
+/// 序号只用于呈现，不写回原文或服务端数据；单条不超过两行时不出现切换控件。
+class NumberedGoalTile extends StatefulWidget {
+  const NumberedGoalTile({
+    super.key,
+    required this.goal,
+    required this.ordinal,
+    this.contentPadding = const EdgeInsets.all(AppSpace.xs),
+  });
+
+  final HomeGoalSummary goal;
+
+  /// 从 1 开始的显示序号，按配置顺序生成。
+  final int ordinal;
+
+  final EdgeInsetsGeometry contentPadding;
+
+  @override
+  State<NumberedGoalTile> createState() => _NumberedGoalTileState();
+}
+
+class _NumberedGoalTileState extends State<NumberedGoalTile> {
+  bool _expanded = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final AppColors colors = AppTheme.colors(context);
+    final AppTextStyles text = AppTheme.text(context);
+    final TextStyle style = text.dense.copyWith(color: colors.ink);
+    final String prefix = '${widget.ordinal}. ';
+
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: AppSpace.xxs),
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          borderRadius: AppRadius.chipBorder,
+          border: Border.all(color: colors.hairline, width: AppStroke.hair),
+        ),
+        child: Padding(
+          padding: widget.contentPadding,
+          child: LayoutBuilder(
+            builder: (BuildContext context, BoxConstraints constraints) {
+              // 先按两行试排：不超过两行就不提供展开控件，避免无意义切换。
+              final TextPainter painter = TextPainter(
+                text: TextSpan(
+                  text: '$prefix${widget.goal.text}',
+                  style: style,
+                ),
+                maxLines: 2,
+                textDirection: Directionality.of(context),
+                textScaler: MediaQuery.textScalerOf(context),
+              )..layout(maxWidth: constraints.maxWidth);
+              final bool overflows = painter.didExceedMaxLines;
+              painter.dispose();
+
+              final bool collapsed = overflows && !_expanded;
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: <Widget>[
+                  Text.rich(
+                    TextSpan(
+                      children: <InlineSpan>[
+                        TextSpan(
+                          text: prefix,
+                          style: style.copyWith(fontWeight: FontWeight.w600),
+                        ),
+                        TextSpan(text: widget.goal.text, style: style),
+                      ],
+                    ),
+                    maxLines: collapsed ? 2 : null,
+                    softWrap: true,
+                    overflow: collapsed
+                        ? TextOverflow.ellipsis
+                        : TextOverflow.clip,
+                  ),
+                  if (overflows)
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: TextButton(
+                        onPressed: () => setState(() => _expanded = !_expanded),
+                        style: TextButton.styleFrom(
+                          minimumSize: Size.zero,
+                          padding: const EdgeInsets.only(top: AppSpace.xxs),
+                          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                          foregroundColor: colors.inkMuted,
+                          textStyle: text.dense,
+                        ),
+                        child: Text(_expanded ? '收起' : '展开全文'),
+                      ),
+                    ),
+                ],
+              );
+            },
           ),
         ),
       ),
@@ -167,13 +269,13 @@ class HomeTaskTile extends StatelessWidget {
         child: DecoratedBox(
           decoration: BoxDecoration(
             color: fill,
-            borderRadius: BorderRadius.circular(10 * scale),
+            borderRadius: BorderRadius.circular(8 * scale),
           ),
           child: Stack(
             children: <Widget>[
               Positioned(
-                left: 10 * scale,
-                top: 10.5 * scale,
+                left: 6 * scale,
+                top: 5 * scale,
                 child: PaperIcon(
                   switch (task.status) {
                     TaskStatus.toBeClosed => PaperGlyph.warning,
@@ -182,16 +284,16 @@ class HomeTaskTile extends StatelessWidget {
                     TaskStatus.ongoing => PaperGlyph.edit,
                     TaskStatus.closed => PaperGlyph.check,
                   },
-                  size: 12 * scale,
+                  size: 10 * scale,
                   color: statusInk,
                 ),
               ),
               Positioned(
-                left: 23 * scale,
+                left: 17 * scale,
                 top: 0,
-                right: 6 * scale,
+                right: 5 * scale,
                 child: Baseline(
-                  baseline: 22 * scale,
+                  baseline: 15 * scale,
                   baselineType: TextBaseline.alphabetic,
                   child: Text(
                     task.title,
@@ -199,7 +301,7 @@ class HomeTaskTile extends StatelessWidget {
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
                       fontFamily: AppTheme.fontFamily,
-                      fontSize: 14,
+                      fontSize: 12.5,
                       height: 1,
                       fontWeight: FontWeight.w400,
                       color: titleInk,

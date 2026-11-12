@@ -128,25 +128,30 @@ void main() {
       expect(userZhang(positionName: '  ').hasPosition, isFalse);
     });
 
-    test('toDraft 只带本人可写字段：姓名与身份证号不进草稿', () {
+    test('toDraft 只带本人可写字段：姓名、身份证号与生日不进草稿', () {
       final ProfileDraft draft = userZhang().toDraft();
 
       expect(draft.email, 'zhangsan@example.com');
-      expect(draft.birthday, DateTime(1990, 1, 1));
       expect(draft.phone, '+86 138-0000-0000');
       expect(draft.mbti, 'INTJ');
+      expect(draft.toString(), isNot(contains('1990')));
       expect(draft.toString(), isNot(contains('张三')));
       expect(draft.toString(), isNot(contains('110101199001011234')));
     });
 
-    test('字段闭集不含职称、姓名与身份证号（身份字段只读）', () {
+    test('字段闭集不含职称、姓名、身份证号与生日（只读字段）', () {
       // 结构性守卫：一旦有人把身份字段加回可写集合，这条会失败。
       expect(ProfileField.values, <ProfileField>[
         ProfileField.email,
-        ProfileField.birthday,
         ProfileField.phone,
         ProfileField.mbti,
       ]);
+    });
+
+    test('在职天数直接消费后端派生值，缺失时如实说明', () {
+      expect(userZhang(employmentDays: 37).employmentDaysLabel, '在职 37 天');
+      expect(userZhang(employmentDays: 0).employmentDaysLabel, '在职 0 天');
+      expect(userZhang(employmentDays: null).employmentDaysLabel, '未记录');
     });
   });
 
@@ -183,29 +188,10 @@ void main() {
       expect(ProfileDraft(email: 'a$exactly128').isValid, isFalse);
     });
 
-    test('生日可留空；非空时不得晚于今天，也不得早于 1900-01-01', () {
-      final DateTime today = DateTime(2026, 10, 22);
-
-      expect(const ProfileDraft().isValid, isTrue);
-      expect(ProfileDraft(birthday: today).validate(today: today), isEmpty);
-      expect(
-        ProfileDraft(birthday: DateTime(1990, 1, 1)).validate(today: today),
-        isEmpty,
-      );
-      expect(
-        ProfileDraft(birthday: DateTime(2026, 10, 23))
-            .validate(today: today)[ProfileField.birthday],
-        '生日不能晚于今天',
-      );
-      expect(
-        ProfileDraft(birthday: DateTime(1899, 12, 31))
-            .validate(today: today)[ProfileField.birthday],
-        '生日不能早于 1900-01-01',
-      );
-      expect(
-        ProfileDraft(birthday: DateTime(1900, 1, 1)).validate(today: today),
-        isEmpty,
-      );
+    test('生日退出本人可写形状：草稿没有生日，校验也不产生生日错误', () {
+      // 结构性守卫：草稿只有三个可写字段，生日错误键不可能出现。
+      expect(const ProfileDraft().validate(), isEmpty);
+      expect(ProfileField.values.length, 3);
     });
 
     test('电话可留空，trim 后最多 32 个代码点并拒绝控制字符', () {

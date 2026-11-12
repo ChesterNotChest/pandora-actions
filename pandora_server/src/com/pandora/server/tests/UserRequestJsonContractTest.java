@@ -34,20 +34,29 @@ class UserRequestJsonContractTest {
     }
 
     @Test
-    @DisplayName("本人资料请求携带身份/职位字段：整单拒绝，不静默丢弃")
+    @DisplayName("本人资料请求携带身份/职位/生日字段：整单拒绝，不静默丢弃")
     void unknownFieldsOnSelfUpdateAreRejected() {
         String body = "{\"realName\":\"不应写入\",\"idCard\":\"110101199001011234\","
-                + "\"position\":\"部门老总\",\"email\":\"me@example.com\"}";
+                + "\"position\":\"部门老总\",\"birthday\":\"1990-01-01\",\"email\":\"me@example.com\"}";
 
         assertThrows(
                 JacksonException.class,
                 () -> json.readValue(body, UserDtos.SelfUpdateRequest.class),
-                "多传身份/职位字段必须明确失败，不能看起来保存成功");
+                "多传身份/职位/生日字段必须明确失败，不能看起来保存成功");
         assertTrue(
                 java.util.Arrays.stream(UserDtos.SelfUpdateRequest.class.getRecordComponents())
                         .noneMatch(c -> c.getName().equals("realName") || c.getName().equals("idCard")
-                                || c.getName().equals("position")),
-                "自助形状不接收身份与职位字段");
+                                || c.getName().equals("position") || c.getName().equals("birthday")),
+                "自助形状不接收身份、职位与生日字段");
+    }
+
+    @Test
+    @DisplayName("本人资料请求单独携带生日：作为未知字段拒绝")
+    void birthdayOnSelfUpdateIsRejected() {
+        assertThrows(
+                JacksonException.class,
+                () -> json.readValue("{\"birthday\":\"1990-01-01\"}", UserDtos.SelfUpdateRequest.class),
+                "生日已退出本人可写形状，携带即拒绝");
     }
 
     @Test
