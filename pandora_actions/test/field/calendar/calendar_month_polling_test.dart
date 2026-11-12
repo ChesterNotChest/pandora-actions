@@ -171,9 +171,14 @@ void main() {
     navigator.pop();
     await settle(tester);
     expect(find.textContaining('回到页面的新任务'), findsWidgets);
+    final int afterResume = repository.calls;
     await tester.pump(const Duration(seconds: 15));
     await settle(tester);
-    expect(repository.calls, greaterThan(covered), reason: '真正回到月视图后应重新开始轮询');
+    expect(
+      repository.calls,
+      greaterThan(afterResume),
+      reason: '真正回到月视图后应重新开始轮询',
+    );
 
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pump(const Duration(seconds: 30));
