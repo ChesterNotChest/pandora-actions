@@ -1,4 +1,4 @@
-/// 首页顶部公司摘要卡：固定 126 高、左右两区与独立通知触控区。
+/// 首页顶部公司摘要卡：固定 126 高，分为左右两区。
 ///
 /// 两区共享一张卡面，但读取、空/失败/权限状态与重试保持独立。任务预览优先
 /// 使用真实首标签原色；无有效标签时才使用首页局部 #E6EAE6。
@@ -14,14 +14,9 @@ import 'home_controller.dart';
 import 'home_models.dart';
 import 'home_tiles.dart';
 
-/// 顶部公司摘要条：公司目标 | 公司十大重要事项 | 通知列。
+/// 顶部公司摘要条：公司目标 | 公司十大重要事项。
 class HomeSummaryStrip extends StatelessWidget {
-  const HomeSummaryStrip({
-    super.key,
-    required this.controller,
-    this.onExpand,
-    this.trailing,
-  });
+  const HomeSummaryStrip({super.key, required this.controller, this.onExpand});
 
   static const Key goalsDividerKey = Key('field-home-goals-company-divider');
 
@@ -30,7 +25,6 @@ class HomeSummaryStrip extends StatelessWidget {
 
   final FieldHomeController controller;
   final ValueChanged<HomeSectionId>? onExpand;
-  final Widget? trailing;
 
   @override
   Widget build(BuildContext context) {
@@ -77,14 +71,6 @@ class HomeSummaryStrip extends StatelessWidget {
                     color: palette.rule,
                   ),
                 ),
-                if (trailing != null)
-                  Positioned(
-                    right: 2 * scale,
-                    top: 7 * scale,
-                    width: 48 * scale,
-                    height: 48 * scale,
-                    child: trailing!,
-                  ),
               ],
             );
           },
@@ -165,24 +151,15 @@ class HomeSectionCard extends StatelessWidget {
           child: LayoutBuilder(
             builder: (BuildContext context, BoxConstraints constraints) {
               final double inset = (left ? 16 : 15) * scale;
-              final double previewWidth = left
-                  ? (constraints.maxWidth - 32 * scale).clamp(0.0, 9999.0)
-                  : (constraints.maxWidth - 72 * scale).clamp(0.0, 9999.0);
-              // 窄屏大字下不让固定标题宽压到铃铛触控区；剩余空间内换行/省略。
-              final double titleWidth = left
-                  ? 0
-                  : math.min(
-                      69.5 * scale,
-                      math.max(0, constraints.maxWidth - (50 + 15 + 4) * scale),
-                    );
+              final double previewWidth = (constraints.maxWidth - 2 * inset)
+                  .clamp(0.0, 9999.0);
               return Stack(
                 clipBehavior: Clip.none,
                 children: <Widget>[
                   Positioned(
                     left: inset,
                     top: 0,
-                    width: left ? null : titleWidth,
-                    right: left ? inset : null,
+                    right: inset,
                     child: Baseline(
                       baseline: 28 * scale,
                       baselineType: TextBaseline.alphabetic,
@@ -190,12 +167,12 @@ class HomeSectionCard extends StatelessWidget {
                         header: true,
                         child: Text(
                           section.title,
-                          maxLines: 2,
+                          maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: TextStyle(
                             fontFamily: AppTheme.fontFamily,
                             fontSize: 17,
-                            height: left ? 1 : 24 / 17,
+                            height: 1,
                             fontWeight: FontWeight.w600,
                             color: palette.ink,
                           ),

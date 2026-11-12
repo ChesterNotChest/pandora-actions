@@ -104,7 +104,7 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('390x844 摘要卡内部几何与右标题双行', (WidgetTester tester) async {
+  testWidgets('390x844 摘要卡标题单行且任务预览利用可用宽度', (WidgetTester tester) async {
     await pumpHome(tester, user: testUser(name: '顾言'), withDownloads: true);
 
     final Rect divider = tester.getRect(
@@ -122,8 +122,8 @@ void main() {
     expect(_style(tester, leftTitle).fontWeight, FontWeight.w600);
     expect(_baseline(tester, leftTitle), closeTo(112, .5));
     expect(_baseline(tester, rightTitle), closeTo(112, .5));
-    expect(_style(tester, rightTitle).height, closeTo(24 / 17, .001));
-    expect(tester.widget<Text>(rightTitle).maxLines, 2);
+    expect(_style(tester, rightTitle).height, 1);
+    expect(tester.widget<Text>(rightTitle).maxLines, 1);
 
     // 三行压缩预览：行高 20、基线 15、字号 12.5，126 高的卡片不变。
     expect(
@@ -132,7 +132,7 @@ void main() {
     );
     expect(
       tester.getRect(find.byType(HomeTaskTile)),
-      const Rect.fromLTWH(205, 118, 112, 20),
+      const Rect.fromLTWH(205, 118, 154, 20),
     );
     expect(_baseline(tester, find.text('目标 g1')), closeTo(133, .5));
     expect(_baseline(tester, find.text('任务 t1')), closeTo(133, .5));

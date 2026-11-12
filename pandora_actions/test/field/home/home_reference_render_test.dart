@@ -149,7 +149,7 @@ void main() {
     final Rect taskPreview = tester.getRect(find.byType(HomeTaskTile).first);
     expect(taskPreview.left, closeTo(205, .5));
     expect(taskPreview.top, closeTo(118, .5));
-    expect(taskPreview.width, closeTo(112, .5));
+    expect(taskPreview.width, closeTo(154, .5));
     expect(taskPreview.height, closeTo(20, .5));
 
     final Rect bell = tester.getRect(find.byType(NotificationBell));
