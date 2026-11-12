@@ -183,7 +183,7 @@ pipeline {
                     echo "等待应用就绪..."
                     # -k：本环境用自签名证书（原因见 application.yml 的 server.ssl 段）
                     for i in $(seq 1 30); do
-                        if curl -fsSk "https://$DEPLOY_HOST:$APP_PORT/actuator/health" > /dev/null 2>&1; then
+                        if curl --noproxy "$DEPLOY_HOST" -fsSk "https://$DEPLOY_HOST:$APP_PORT/actuator/health" > /dev/null 2>&1; then
                             echo "健康检查通过（第 $i 次尝试）"
                             exit 0
                         fi
