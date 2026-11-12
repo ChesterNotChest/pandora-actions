@@ -163,6 +163,22 @@ class LoadCoordinator extends ChangeNotifier {
 
   bool isInFlight(Object key) => _entry(key).inFlight != null;
 
+  /// 该 key 当前是否已被取消（迟到响应不写回，也不应继续后续分页）。
+  ///
+  /// [cancel] 只作废代次、不中断底层请求；需要停止分页的调用方应在每页
+  /// 返回后、发下一页前用本方法自检。
+  bool isCancelled(Object key) => _entries[key]?.cancelled ?? false;
+
+  /// 保存当前读取的身份，避免同一 key 重启或重建后旧读取继续执行。
+  bool Function() cancellationCheck(Object key) {
+    final _Entry entry = _entry(key);
+    final int epoch = entry.epoch;
+    return () =>
+        !identical(_entries[key], entry) ||
+        entry.cancelled ||
+        entry.epoch != epoch;
+  }
+
   // ---- 本地草稿 ---------------------------------------------------------
 
   final Map<Object, Object?> _drafts = <Object, Object?>{};

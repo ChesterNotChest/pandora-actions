@@ -123,10 +123,14 @@ public class TaskService {
      * <p>初值由创建者当前职位决定：部门老总、团队长与员工进入待审核，
      * 管理员与创始人没有更高职位，进入进行中。「创建成功」不等于「审核通过」。
      *
-     * <p>可选关联人、初始标签与任务创建同事务：先校验用户与标签存在、再落任务、
+     * <p>关联人、初始标签与任务创建同事务：先校验用户与标签存在、再落任务、
      * 再写关联与有序标记。校验放在落库之前，是为了让「关联端或标签不可用则整体
      * 失败」不依赖事务回滚也能成立；落库之后的写入失败仍由
      * {@code @Transactional} 整体回滚。
+     *
+     * <p>「创建时至少一个关联人」由请求体校验拦截
+     * （{@link TaskCreateRequest} 的 {@code @NotNull} + {@code @Size(min = 1)}）；
+     * 本方法保留对已给出关联人的存在性校验。
      */
     @Transactional
     public TaskSubmissionResponse create(long actorId, TaskCreateRequest request) {

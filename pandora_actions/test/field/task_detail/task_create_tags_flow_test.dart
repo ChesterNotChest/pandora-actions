@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:pandora_actions/core/runtime/runtime_scope.dart';
-import 'package:pandora_actions/core/ui/task_status.dart';
+import 'package:pandora_actions/core/ui/paper_ui.dart';
 import 'package:pandora_actions/field/api/field_data_sources.dart';
 import 'package:pandora_actions/field/features/annotations/annotation_repository.dart';
 import 'package:pandora_actions/field/features/annotations/annotation_sections.dart'
@@ -23,6 +23,29 @@ import 'fakes.dart';
 /// - 创建成功后由生产路由直接进入任务详情；
 /// - 初始标签只随创建请求提交一次，不再补发普通标记接口；
 /// - 创建被拒绝时只创建一次，表单与已选标签保留。
+
+/// 创建任务必须至少一个关联人：从假目录里选第一位并确认。
+Future<void> pickAssignee(WidgetTester tester) async {
+  final Finder add = find.text('添加关联人');
+  await tester.ensureVisible(add);
+  await tester.pump();
+  await tester.tap(add);
+  await tester.pump();
+  await tester.pump(const Duration(milliseconds: 400));
+  await tester.pump();
+  await tester.tap(
+    find.descendant(
+      of: find.widgetWithText(ListTile, '李二'),
+      matching: find.byType(Checkbox),
+    ),
+  );
+  await tester.pump();
+  await tester.pump(const Duration(milliseconds: 200));
+  await tester.tap(find.text('确认'));
+  await tester.pump();
+  await tester.pump(const Duration(milliseconds: 400));
+}
+
 void main() {
   testWidgets('新建任务带初始标签创建成功后直接进入详情且不补发标记请求', (tester) async {
     tester.view.physicalSize = const Size(800, 1600);
@@ -94,6 +117,7 @@ void main() {
     );
     await tester.pumpAndSettle();
 
+    await pickAssignee(tester);
     final submit = find.byKey(const Key('task-create-submit'));
     await tester.ensureVisible(submit);
     await tester.pump();
@@ -159,6 +183,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('task-create-tags-confirm')));
     await tester.pumpAndSettle();
+    await pickAssignee(tester);
     final submit = find.byKey(const Key('task-create-submit'));
     await tester.ensureVisible(submit);
     await tester.tap(submit);

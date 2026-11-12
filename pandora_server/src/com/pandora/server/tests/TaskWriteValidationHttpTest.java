@@ -136,6 +136,7 @@ class TaskWriteValidationHttpTest {
     private static String body(String name, String detail) {
         return "{\"name\":\"" + name + "\",\"detail\":\"" + detail
                 + "\",\"startTime\":\"2026-10-01T09:00:00+08:00\","
-                + "\"endTime\":\"2026-10-05T09:00:00+08:00\"}";
+                + "\"endTime\":\"2026-10-05T09:00:00+08:00\","
+                + "\"assigneeUserIds\":[2]}";
     }
 }

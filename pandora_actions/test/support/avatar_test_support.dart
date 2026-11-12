@@ -1,7 +1,7 @@
 import 'dart:async';
 import 'dart:io';
-import 'dart:typed_data';
 
+import 'package:flutter/foundation.dart';
 import 'package:pandora_actions/shared/avatar/avatar_picker.dart';
 import 'package:pandora_actions/core/avatar/avatar_repository.dart';
 
@@ -25,6 +25,10 @@ class FakeAvatarRepository implements AvatarRepository {
   int uploadCalls = 0;
   Uint8List? lastUploaded;
   final List<String> readIds = <String>[];
+  final ChangeNotifier _updates = ChangeNotifier();
+
+  @override
+  Listenable get updates => _updates;
 
   @override
   Future<Uint8List?> read(String userId, {bool refresh = false}) async {
@@ -49,10 +53,13 @@ class FakeAvatarRepository implements AvatarRepository {
   @override
   void put(String userId, Uint8List bytes) {
     data[userId] = Uint8List.fromList(bytes);
+    _updates.notifyListeners();
   }
 
   @override
-  void invalidate(String userId) => data.remove(userId);
+  void invalidate(String userId) {
+    if (data.remove(userId) != null) _updates.notifyListeners();
+  }
 }
 
 class FakeAvatarPicker implements AvatarPicker {

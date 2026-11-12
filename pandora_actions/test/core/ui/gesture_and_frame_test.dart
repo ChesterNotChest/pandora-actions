@@ -683,6 +683,46 @@ void main() {
       await tester.pumpAndSettle();
       expect(reported, <bool>[true]);
     });
+
+    testWidgets('路由仍被遮挡时恢复前台不报告可见', (tester) async {
+      final List<bool> reported = <bool>[];
+      await tester.pumpWidget(
+        PaperTestHost(
+          child: FieldPageFrame(
+            onVisibilityChanged: reported.add,
+            child: const Center(child: Text('内容')),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(reported, <bool>[true]);
+
+      final NavigatorState navigator = Navigator.of(
+        tester.element(find.byType(FieldPageFrame)),
+      );
+      unawaited(
+        navigator.push<void>(
+          MaterialPageRoute<void>(
+            builder: (_) => const Scaffold(body: Center(child: Text('详情'))),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(reported.last, isFalse, reason: '新路由覆盖后页面不可见');
+
+      // 组合场景：页面被详情遮挡时切后台再恢复，不能把页面误报为可见。
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+      await tester.pumpAndSettle();
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await tester.pumpAndSettle();
+
+      expect(tester.takeException(), isNull);
+      expect(reported.last, isFalse, reason: '详情仍覆盖时，恢复前台不得报告可见');
+
+      navigator.pop();
+      await tester.pumpAndSettle();
+      expect(reported.last, isTrue, reason: '回到该路由后应按真实遮挡状态恢复可见');
+    });
   });
 
   group('刷新反馈在成功、失败与离开页面时都会结束', () {

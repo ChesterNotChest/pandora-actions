@@ -19,11 +19,20 @@ abstract interface class AvatarRepository {
 
   /// 丢弃某用户的缓存，下一次读取重新请求。
   void invalidate(String userId);
+
+  /// 头像字节变化通知（写入、失效）。
+  ///
+  /// 已挂载的头像组件（首页问候、「我的」、人员页）都监听同一个端口：
+  /// 本人上传成功后，无需重建页面也能重读本会话缓存拿到新图。
+  Listenable get updates;
 }
 
 /// 未接线时的显式回退：读取无图，上传明确失败。
 class UnavailableAvatarRepository implements AvatarRepository {
   const UnavailableAvatarRepository();
+
+  /// 从不发通知：该实现没有任何字节写入。
+  static final ChangeNotifier _never = ChangeNotifier();
 
   @override
   Future<Uint8List?> read(String userId, {bool refresh = false}) async => null;
@@ -38,6 +47,9 @@ class UnavailableAvatarRepository implements AvatarRepository {
 
   @override
   void invalidate(String userId) {}
+
+  @override
+  Listenable get updates => _never;
 }
 
 /// 把共享头像端口放到路由树上方；独立测试可显式包一层。
