@@ -25,6 +25,9 @@ class HomeSummaryStrip extends StatelessWidget {
 
   static const Key goalsDividerKey = Key('field-home-goals-company-divider');
 
+  /// 每区最多预览条数：多余条目折叠为 `+n`。
+  static const int previewLimit = 3;
+
   final FieldHomeController controller;
   final ValueChanged<HomeSectionId>? onExpand;
   final Widget? trailing;
@@ -200,21 +203,22 @@ class HomeSectionCard extends StatelessWidget {
                       ),
                     ),
                   ),
+                  // 三行压缩预览：标题基线以下到 `+n` 之上，每行 20 高、单行省略。
                   Positioned(
                     left: inset,
-                    top: 64 * scale,
+                    top: _rowsTop * scale,
                     width: previewWidth,
-                    height: 33 * scale,
-                    child: _preview(context, palette, scale),
+                    height: _rowsHeight * scale,
+                    child: _preview(context, palette, scale, items),
                   ),
                   if (state.status == HomeSectionStatus.ready &&
-                      items.length > 1)
+                      items.length > HomeSummaryStrip.previewLimit)
                     Positioned(
-                      top: 102 * scale,
+                      top: 100 * scale,
                       right: constraints.maxWidth - inset - previewWidth,
                       height: 18 * scale,
                       child: Text(
-                        '+${items.length - 1}',
+                        '+${items.length - HomeSummaryStrip.previewLimit}',
                         key: const Key('home-overflow-label'),
                         maxLines: 1,
                         style: TextStyle(
@@ -258,11 +262,25 @@ class HomeSectionCard extends StatelessWidget {
     );
   }
 
-  Widget _preview(BuildContext context, HomePalette palette, double scale) {
+  /// 预览区起点与高度（卡内坐标）：标题基线 28 之下留 6，三行 20 加两处 1 的间隙。
+  static const double _rowsTop = 34;
+  static const double _rowsHeight = 62;
+  static const double _rowHeight = 20;
+  static const double _rowGap = 1;
+
+  Widget _preview(
+    BuildContext context,
+    HomePalette palette,
+    double scale,
+    List<Widget> items,
+  ) {
     switch (state.status) {
       case HomeSectionStatus.idle:
       case HomeSectionStatus.loading:
-        return _loading(context, palette);
+        return Align(
+          alignment: Alignment.topLeft,
+          child: _loading(context, palette),
+        );
       case HomeSectionStatus.empty:
         return _message(section.emptyMessage, palette.inkMuted, maxLines: 3);
       case HomeSectionStatus.denied:
@@ -272,12 +290,25 @@ class HomeSectionCard extends StatelessWidget {
           maxLines: 3,
         );
       case HomeSectionStatus.failed:
-        return _failed(context, palette, scale);
+        return Align(
+          alignment: Alignment.topLeft,
+          child: _failed(context, palette, scale),
+        );
       case HomeSectionStatus.ready:
         if (items.isEmpty) {
           return _message(section.emptyMessage, palette.inkMuted, maxLines: 3);
         }
-        return items.first;
+        final int count = math.min(items.length, HomeSummaryStrip.previewLimit);
+        return Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: <Widget>[
+            for (int i = 0; i < count; i++) ...<Widget>[
+              if (i > 0) const SizedBox(height: _rowGap),
+              SizedBox(height: _rowHeight, child: items[i]),
+            ],
+          ],
+        );
     }
   }
 
@@ -315,7 +346,7 @@ class HomeSectionCard extends StatelessWidget {
 
   Widget _message(String text, Color color, {required int maxLines}) {
     return Align(
-      alignment: Alignment.centerLeft,
+      alignment: Alignment.topLeft,
       child: Text(
         text,
         maxLines: maxLines,

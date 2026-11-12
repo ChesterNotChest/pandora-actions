@@ -125,18 +125,19 @@ void main() {
     expect(_style(tester, rightTitle).height, closeTo(24 / 17, .001));
     expect(tester.widget<Text>(rightTitle).maxLines, 2);
 
+    // 三行压缩预览：行高 20、基线 15、字号 12.5，126 高的卡片不变。
     expect(
       tester.getRect(find.byType(HomeGoalTile)),
-      const Rect.fromLTWH(32, 148, 142, 33),
+      const Rect.fromLTWH(32, 118, 142, 20),
     );
     expect(
       tester.getRect(find.byType(HomeTaskTile)),
-      const Rect.fromLTWH(205, 148, 112, 33),
+      const Rect.fromLTWH(205, 118, 112, 20),
     );
-    expect(_baseline(tester, find.text('目标 g1')), closeTo(170, .5));
-    expect(_baseline(tester, find.text('任务 t1')), closeTo(170, .5));
-    expect(_style(tester, find.text('目标 g1')).fontSize, 14);
-    expect(_style(tester, find.text('任务 t1')).fontSize, 14);
+    expect(_baseline(tester, find.text('目标 g1')), closeTo(133, .5));
+    expect(_baseline(tester, find.text('任务 t1')), closeTo(133, .5));
+    expect(_style(tester, find.text('目标 g1')).fontSize, 12.5);
+    expect(_style(tester, find.text('任务 t1')).fontSize, 12.5);
 
     final Rect bell = tester.getRect(find.byType(NotificationBell));
     expect(bell.size, const Size(48, 48));
@@ -255,7 +256,32 @@ void main() {
     expect(goal.border, isNotNull);
     expect(goal.border!.top.color, HomePalette.light.taskPreviewBorder);
     expect(goal.border!.top.width, HomePalette.previewBorderWidth);
-    expect(goal.borderRadius, BorderRadius.circular(10));
+    expect(goal.borderRadius, BorderRadius.circular(8));
+  });
+
+  testWidgets('摘要每栏最多三行预览，溢出计数为总数减三', (WidgetTester tester) async {
+    final TestHomeRepository repository = TestHomeRepository()
+      ..goals = <HomeGoalSummary>[
+        for (int i = 1; i <= 5; i++) HomeGoalSummary(id: 'g$i', text: '目标 $i'),
+      ]
+      ..companyTasks = <HomeTaskSummary>[
+        for (int i = 1; i <= 2; i++) _taggedTask('t$i'),
+      ];
+    await pumpHome(tester, repository: repository, withDownloads: true);
+
+    final Finder goals = find.byType(HomeGoalTile);
+    expect(goals, findsNWidgets(HomeSummaryStrip.previewLimit));
+    final Finder overflow = find.byKey(const Key('home-overflow-label'));
+    expect(overflow, findsOneWidget);
+    expect(tester.widget<Text>(overflow).data, '+2');
+    // 溢出计数在第三行之下，不与预览行重叠。
+    expect(
+      tester.getRect(overflow).top,
+      greaterThan(tester.getRect(goals.at(2)).bottom),
+    );
+    // 任务看板只有两条：全部显示，不出现第二个溢出计数。
+    expect(find.byType(HomeTaskTile), findsNWidgets(2));
+    expect(overflow, findsOneWidget);
   });
 
   testWidgets('首页#737C7B/#89908F有界对比例外与完整语义', (WidgetTester tester) async {

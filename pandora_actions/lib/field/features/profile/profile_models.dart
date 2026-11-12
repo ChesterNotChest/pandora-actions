@@ -110,8 +110,12 @@ class ProfileClock {
 /// 本人资料读数。
 ///
 /// 字段闭集来自 `backend--user`：用户 id、姓名、身份证号、邮箱、生日、职位名、
-/// 电话号码、MBTI。本轮**没有**职称字段：模型不设、页面不显示。年龄已删除：
-/// 它是生日的派生值，两者同存必然漂移。
+/// 电话号码、MBTI，以及后端派生的在职天数。本轮**没有**职称字段：模型不设、
+/// 页面不显示。年龄已删除：它是生日的派生值，两者同存必然漂移。
+///
+/// 生日仍在模型里（后端详情会返回、管理员可改），但本人既不能改也不在
+/// 「我的」页陈列；「在职天数」只消费后端派生值，不在客户端按生日或创建时间
+/// 自行换算。
 @immutable
 class ProfileUser {
   const ProfileUser({
@@ -123,6 +127,7 @@ class ProfileUser {
     this.positionName,
     this.phone,
     this.mbti,
+    this.employmentDays,
   });
 
   /// 用户 id。仅用于内部身份与头像读取，不在资料页展示。
@@ -147,6 +152,13 @@ class ProfileUser {
 
   final String? mbti;
 
+  /// 后端派生的在职天数：创建日的业务日历日到读取当日的自然日差，同日为 0。
+  final int? employmentDays;
+
+  /// 在职天数展示；派生值缺失时如实说明，不伪造数值。
+  String get employmentDaysLabel =>
+      employmentDays == null ? '未记录' : '在职 $employmentDays 天';
+
   /// 头像标识。
   ///
   /// `backend--user` 没有头像列，也不允许引入外部素材，因此用姓名首个字素做
@@ -164,38 +176,25 @@ class ProfileUser {
   String get positionLabel => hasPosition ? positionName!.trim() : '职位未记录';
 
   /// 进入编辑时的草稿基线（只含本人可写字段）。
-  ProfileDraft toDraft() => ProfileDraft(
-    email: email ?? '',
-    birthday: birthday,
-    phone: phone ?? '',
-    mbti: mbti ?? '',
-  );
+  ProfileDraft toDraft() =>
+      ProfileDraft(email: email ?? '', phone: phone ?? '', mbti: mbti ?? '');
 }
 
 /// 本人资料表单字段（用于把错误文字定位到字段）。
 ///
-/// 只包含本人可写字段：姓名与身份证号是身份字段，契约的本人改资料形状里
-/// 没有它们，本页因此不提供编辑控件，也不进字段错误集合。
-enum ProfileField { email, birthday, phone, mbti }
+/// 只包含本人可写字段：姓名、身份证号与生日都不在契约的本人改资料形状里，
+/// 本页因此不提供编辑控件，也不进字段错误集合。
+enum ProfileField { email, phone, mbti }
 
 /// 本人可写字段的表单草稿。
 ///
-/// 只含本人可改的四个字段；姓名、身份证号与职位名留在只读区，用户 id 不展示。
-/// 生日用 `DateTime?` 表达未填写：生日没有「清除」语义（服务端把 `null`
-/// 视为保留原值），因此草稿的空值只出现在从未登记的情形。
+/// 只含本人可改的三个字段：电话、邮箱与 MBTI；姓名、身份证号、职位与生日
+/// 不进入草稿，用户 id 不展示。
 @immutable
 class ProfileDraft {
-  const ProfileDraft({
-    this.email = '',
-    this.birthday,
-    this.phone = '',
-    this.mbti = '',
-  });
+  const ProfileDraft({this.email = '', this.phone = '', this.mbti = ''});
 
   final String email;
-
-  /// 生日；`null` 表示未登记 / 保留原值。
-  final DateTime? birthday;
 
   final String phone;
 
@@ -210,32 +209,20 @@ class ProfileDraft {
   }
 
   bool get isEmpty =>
-      email.trim().isEmpty &&
-      birthday == null &&
-      phone.trim().isEmpty &&
-      mbti.trim().isEmpty;
+      email.trim().isEmpty && phone.trim().isEmpty && mbti.trim().isEmpty;
 
-  ProfileDraft copyWith({
-    String? email,
-    DateTime? birthday,
-    String? phone,
-    String? mbti,
-  }) => ProfileDraft(
-    email: email ?? this.email,
-    // 生日没有清除语义：null 表示保留当前输入。
-    birthday: birthday ?? this.birthday,
-    phone: phone ?? this.phone,
-    mbti: mbti ?? this.mbti,
-  );
+  ProfileDraft copyWith({String? email, String? phone, String? mbti}) =>
+      ProfileDraft(
+        email: email ?? this.email,
+        phone: phone ?? this.phone,
+        mbti: mbti ?? this.mbti,
+      );
 
   /// 电话上限，按去除首尾空白后的 Unicode 代码点计（Q-97）。
   static const int phoneMaxCodePoints = 32;
 
   /// 邮箱长度上限，与服务端列宽一致。
   static const int maxEmailLength = 128;
-
-  /// 生日的合理下界：早于它一律视为录入错误。
-  static final DateTime minBirthday = DateTime(1900, 1, 1);
 
   /// 与后端 `Character.isISOControl` 对齐：C0、DEL 与 C1 控制字符。
   static final RegExp _isoControls = RegExp(r'[\x00-\x1F\x7F-\x9F]');
@@ -247,9 +234,8 @@ class ProfileDraft {
 
   /// 前端结构性校验：与服务端同口径的字段边界。
   ///
-  /// 邮箱与生日都可留空；邮箱非空时须符合地址形状，生日非空时不得晚于
-  /// [today]（供测试注入），也不得早于 1900-01-01。
-  Map<ProfileField, String> validate({DateTime? today}) {
+  /// 邮箱可留空；非空时须符合地址形状。生日已退出本人可写形状，不再校验。
+  Map<ProfileField, String> validate() {
     final Map<ProfileField, String> errors = <ProfileField, String>{};
 
     final String emailValue = email.trim();
@@ -257,23 +243,6 @@ class ProfileDraft {
         (emailValue.length > maxEmailLength ||
             !_emailPattern.hasMatch(emailValue))) {
       errors[ProfileField.email] = '邮箱请填写如 name@example.com 的地址';
-    }
-
-    final DateTime? birthdayValue = birthday;
-    if (birthdayValue != null) {
-      final DateTime date = DateTime(
-        birthdayValue.year,
-        birthdayValue.month,
-        birthdayValue.day,
-      );
-      // 「今天」按业务时区取：设备本地日不等于业务日，跨日窗口会误拒业务当天。
-      final DateTime now = today ?? BusinessTime.fromEnvironment().today();
-      final DateTime limit = DateTime(now.year, now.month, now.day);
-      if (date.isAfter(limit)) {
-        errors[ProfileField.birthday] = '生日不能晚于今天';
-      } else if (date.isBefore(minBirthday)) {
-        errors[ProfileField.birthday] = '生日不能早于 1900-01-01';
-      }
     }
 
     final String phoneValue = phone.trim();
@@ -301,17 +270,15 @@ class ProfileDraft {
   bool operator ==(Object other) =>
       other is ProfileDraft &&
       other.email == email &&
-      other.birthday == birthday &&
       other.phone == phone &&
       other.mbti == mbti;
 
   @override
-  int get hashCode => Object.hash(email, birthday, phone, mbti);
+  int get hashCode => Object.hash(email, phone, mbti);
 
   @override
   String toString() =>
-      'ProfileDraft(email: $email, birthday: $birthday, '
-      'phone: $phone, mbti: $mbti)';
+      'ProfileDraft(email: $email, phone: $phone, mbti: $mbti)';
 }
 
 /// MBTI 的已确认取值集合（16 型），大小写不敏感。

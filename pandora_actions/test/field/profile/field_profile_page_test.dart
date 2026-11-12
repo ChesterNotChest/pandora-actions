@@ -248,7 +248,7 @@ void main() {
   });
 
   group('陈列个人信息', () {
-    testWidgets('呈现头像标识与本人字段，职位只读且不展示用户标识或职称', (tester) async {
+    testWidgets('呈现头像姓名，陈列区只有职位与在职天数', (tester) async {
       final FakeProfileRepository repo = FakeProfileRepository(
         stats: ProfileMonthlyStats.of(
           month: february,
@@ -262,21 +262,33 @@ void main() {
       expect(find.text('张三'), findsWidgets);
       expect(find.text('u-1001'), findsNothing, reason: '用户 id 不面向用户展示');
       expect(find.text('用户标识'), findsNothing);
-      expect(find.text('110101199001011234'), findsOneWidget);
-      expect(find.text('zhangsan@example.com'), findsOneWidget);
-      expect(find.text('1990.01.01'), findsOneWidget);
-      expect(find.text('+86 138-0000-0000'), findsOneWidget);
-      expect(find.text('INTJ'), findsOneWidget);
+      // 陈列区只剩两行：职位、在职天数。
       expect(find.text('职位'), findsOneWidget);
+      expect(find.text('在职天数'), findsOneWidget);
+      expect(find.text('在职 88 天'), findsOneWidget);
+      // 其余资料字段不再陈列。
+      for (final String hidden in <String>[
+        '110101199001011234',
+        'zhangsan@example.com',
+        '1990.01.01',
+        '+86 138-0000-0000',
+        'INTJ',
+        '邮箱',
+        '生日',
+        '电话号码',
+        'MBTI',
+        '身份证号',
+      ]) {
+        expect(find.text(hidden), findsNothing, reason: '$hidden 不应陈列');
+      }
       // 年龄已删除：概览不再出现它，也不出现由它派生的数字。
       expect(find.text('年龄'), findsNothing);
       // 只读标志不再常驻显示；不可编辑事实改由 tooltip + 非可见语义表达。
       expect(find.text('只读'), findsNothing);
       expect(find.byType(PaperTextField), findsNothing);
       for (final String hint in <String>[
-        '姓名仅管理员可修改',
-        '身份证号仅管理员可修改',
         '职位由管理员维护，本人不能修改',
+        '在职天数按账号开通日期自动计算',
       ]) {
         expect(find.byTooltip(hint), findsOneWidget, reason: hint);
         expect(
@@ -302,13 +314,14 @@ void main() {
       }
     });
 
-    testWidgets('邮箱/电话/MBTI 缺失时如实显示未填写，不伪造', (tester) async {
+    testWidgets('在职天数缺失时如实显示未记录，不伪造数值', (tester) async {
       final FakeProfileRepository repo = FakeProfileRepository(
-        user: userZhang(email: null, phone: null, mbti: null),
+        user: userZhang(employmentDays: null),
       );
       await pumpProfile(tester, repository: repo);
 
-      expect(find.text('未填写'), findsNWidgets(3)); // 邮箱、电话、MBTI
+      expect(find.text('在职天数'), findsOneWidget);
+      expect(find.text('未记录'), findsOneWidget);
     });
 
     testWidgets('概览 SafeArea 保留：紧凑留白从安全区下方开始，子页返回栏恢复', (tester) async {
@@ -541,21 +554,15 @@ void main() {
   });
 
   group('修改个人信息', () {
-    testWidgets('入口进入表单：四个可写字段 + 身份字段与职位只读 + 子页页眉为本人上下文', (tester) async {
+    testWidgets('入口进入表单：三个可写字段 + 身份字段与职位只读 + 子页页眉为本人上下文', (tester) async {
       await pumpProfile(tester, repository: FakeProfileRepository());
       await openEdit(tester);
 
       expect(find.text('修改个人信息'), findsOneWidget);
       expect(find.byType(PaperTextField), findsNWidgets(3));
       expect(fieldLabels(tester), <String>['邮箱', '电话号码', 'MBTI']);
-      expect(
-        tester
-            .widget<PaperOptionalDateField>(
-              find.byKey(ProfileEditSection.birthdayFieldKey),
-            )
-            .date,
-        DateTime(1990, 1, 1),
-      );
+      // 生日已退出本人可写形状：表单不出现日期控件。
+      expect(find.byType(PaperOptionalDateField), findsNothing);
       expect(
         fieldText(tester, ProfileEditSection.emailFieldKey),
         'zhangsan@example.com',
@@ -614,10 +621,12 @@ void main() {
       expect(find.byKey(ProfileEditSection.saveErrorKey), findsNothing);
 
       await tapHeaderBack(tester);
-      expect(find.text('zhangsanfeng@example.com'), findsWidgets);
+      // 概览不再陈列邮箱：以服务端确认值与在职天数行为准。
+      expect(repo.currentUser.email, 'zhangsanfeng@example.com');
+      expect(find.text('在职 88 天'), findsOneWidget);
     });
 
-    testWidgets('留空电话/邮箱/MBTI 清除，生日未改动时回读保留的原生日', (tester) async {
+    testWidgets('留空电话/邮箱/MBTI 清除，生日不在本人可写形状', (tester) async {
       final FakeProfileRepository repo = FakeProfileRepository();
       await pumpProfile(tester, repository: repo);
       await openEdit(tester);
@@ -633,22 +642,13 @@ void main() {
       expect(repo.lastDraft?.phone, '', reason: '电话留空提交空文本表示清除');
       expect(repo.lastDraft?.mbti, '', reason: 'MBTI 留空提交空文本表示清除');
       expect(
-        repo.lastDraft?.birthday,
+        repo.currentUser.birthday,
         DateTime(1990, 1, 1),
-        reason: '生日未被改动，按原值提交',
+        reason: '本人请求不改生日',
       );
       expect(find.byKey(ProfileEditSection.saveSuccessKey), findsOneWidget);
       expect(find.byKey(ProfileEditSection.saveErrorKey), findsNothing);
 
-      // 服务端保留了生日：日期字段与概览都回读 1990.01.01，不是伪造的哨兵值。
-      expect(
-        tester
-            .widget<PaperOptionalDateField>(
-              find.byKey(ProfileEditSection.birthdayFieldKey),
-            )
-            .date,
-        DateTime(1990, 1, 1),
-      );
       expect(fieldText(tester, ProfileEditSection.emailFieldKey), '');
       expect(fieldText(tester, ProfileEditSection.phoneFieldKey), '');
       expect(fieldText(tester, ProfileEditSection.mbtiFieldKey), '');
@@ -657,8 +657,10 @@ void main() {
       expect(find.text('清除'), findsNothing);
 
       await tapHeaderBack(tester);
-      expect(find.text('1990.01.01'), findsWidgets);
-      expect(find.text('未填写'), findsWidgets);
+      // 概览只陈列职位与在职天数：清空的邮箱/电话/MBTI 不出现在陈列区。
+      expect(find.text('在职 88 天'), findsOneWidget);
+      expect(find.text('未填写'), findsNothing);
+      expect(find.text('1990.01.01'), findsNothing);
     });
 
     testWidgets('校验失败不发请求，并聚焦枚举顺序里第一个出错字段', (tester) async {
@@ -870,7 +872,9 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('temp@example.com'), findsNothing);
-      expect(find.text('zhangsan@example.com'), findsWidgets);
+      // 概览只陈列职位与在职天数：邮箱不再出现，回读以编辑页为准。
+      expect(find.text('zhangsan@example.com'), findsNothing);
+      expect(find.text('在职 88 天'), findsOneWidget);
 
       await openEdit(tester);
       expect(
@@ -885,7 +889,8 @@ void main() {
       // 编辑区内只有区块标题带「修改个人信息」字样。
       expect(find.text('修改个人信息'), findsOneWidget);
       expect(find.byType(PaperTextField), findsNWidgets(3));
-      expect(find.byType(PaperOptionalDateField), findsOneWidget);
+      // 生日已退出本人可写形状：表单没有日期控件。
+      expect(find.byType(PaperOptionalDateField), findsNothing);
 
       await tapHeaderBack(tester);
 

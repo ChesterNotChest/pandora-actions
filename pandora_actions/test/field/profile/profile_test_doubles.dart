@@ -55,6 +55,9 @@ class FakeProfileRepository implements ProfileRepository {
 
   void setUser(ProfileUser user) => _user = user;
 
+  /// 当前替身持有的资料读数（用于断言提交后服务端侧字段）。
+  ProfileUser get currentUser => _user;
+
   void setStats(ProfileMonthlyStats? stats) => _monthlyStats = stats;
 
   @override
@@ -89,17 +92,18 @@ class FakeProfileRepository implements ProfileRepository {
     if (gate != null) await gate.future;
     final Object? error = updateError;
     if (error != null) throw error;
-    // 按真实后端语义模拟：电话/邮箱/MBTI 留空清除；生日 null 保留原值。
-    // 姓名与身份证号不在本人改资料形状里 —— 替身也不改它们。
+    // 按真实后端语义模拟：电话/邮箱/MBTI 留空清除；生日不在本人可写形状里，
+    // 请求无法改变它。姓名与身份证号同理。
     _user = ProfileUser(
       id: _user.id,
       name: _user.name,
       idCard: _user.idCard,
       email: draft.email.trim().isEmpty ? null : draft.email.trim(),
-      birthday: draft.birthday ?? _user.birthday,
+      birthday: _user.birthday,
       positionName: _user.positionName,
       phone: draft.phone.trim().isEmpty ? null : draft.phone.trim(),
       mbti: draft.normalizedMbti,
+      employmentDays: _user.employmentDays,
     );
     return _user;
   }
@@ -190,6 +194,7 @@ ProfileUser userZhang({
   String? positionName = '团队长',
   String? phone = '+86 138-0000-0000',
   String? mbti = 'INTJ',
+  int? employmentDays = 88,
 }) => ProfileUser(
   id: id,
   name: name,
@@ -199,6 +204,7 @@ ProfileUser userZhang({
   positionName: positionName,
   phone: phone,
   mbti: mbti,
+  employmentDays: employmentDays,
 );
 
 /// 固定业务时刻：东八区 2026-02-15 12:00（UTC 2026-02-15 04:00）。

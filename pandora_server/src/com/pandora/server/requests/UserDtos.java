@@ -102,21 +102,18 @@ public final class UserDtos {
     /**
      * 本人变更自己的资料。
      *
-     * <p>本人能改的比管理员少两档：<b>职位不在其中</b>，<b>姓名与身份证号
-     * 也不在其中</b>。前者的理由是「不该自己给自己升职」，后者的理由是
-     * 需求明确要求这两个字段只有管理员能改 —— 身份类信息不接受本人自陈。
+     * <p>本人能改的比管理员少几档：<b>职位、姓名、身份证号与生日都不在
+     * 其中</b>。前三者的理由是身份与权限类信息只有管理员能改；生日自本轮
+     * 起同样退出本人可写形状 —— 携带该字段的请求视为未知字段忽略，不改变
+     * 既有生日。
      *
-     * @param email    邮箱；空串/空白清除，缺省/null 保持
-     * @param birthday 生日；缺省/null 保持
-     * @param phone    电话号码；空串/空白清除，缺省/null 保持
-     * @param mbti     MBTI 类型，十六型之一；空串/空白清除，缺省/null 保持
+     * @param email 邮箱；空串/空白清除，缺省/null 保持
+     * @param phone 电话号码；空串/空白清除，缺省/null 保持
+     * @param mbti  MBTI 类型，十六型之一；空串/空白清除，缺省/null 保持
      */
     public record SelfUpdateRequest(
             @Schema(maxLength = 128, description = "邮箱；空串或纯空白清除，缺省或 null 保留原值")
             String email,
-            @Schema(description = "生日；缺省或 null 保留原值，空串被拒绝（不支持清空）")
-            @JsonDeserialize(using = StrictBirthdayDeserializer.class)
-            LocalDate birthday,
             @Schema(maxLength = 32, description = "电话号码；空串或纯空白清除，缺省或 null 保留原值")
             String phone,
             @Schema(maxLength = 4, description = "MBTI 十六型之一；空串或纯空白清除，缺省或 null 保留原值")
@@ -173,6 +170,8 @@ public final class UserDtos {
      * @param avatarUrl 服务端生成的头像读取入口；未设置时为 null，不暴露存储路径
      * @param createdAt 建立时间
      * @param updatedAt 最后变更时间
+     * @param employmentDays 在职天数派生字段：创建时刻的业务日历日到读取当日
+     *                       的自然日差（东八区），同日为 0；实时计算，不落库
      */
     public record Detail(
             Long userId,
@@ -189,7 +188,8 @@ public final class UserDtos {
             List<TeamSummary> teams,
             String avatarUrl,
             Instant createdAt,
-            Instant updatedAt
+            Instant updatedAt,
+            long employmentDays
     ) {
     }
 

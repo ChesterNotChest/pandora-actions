@@ -9358,6 +9358,7 @@ class Detail {
     this.createdAt,
     this.departments,
     this.email,
+    this.employmentDays,
     this.idCard,
     this.mbti,
     this.phone,
@@ -9385,6 +9386,8 @@ class Detail {
   final List<DepartmentSummary>? departments;
   @JsonKey(name: 'email')
   final String? email;
+  @JsonKey(name: 'employmentDays')
+  final int? employmentDays;
   @JsonKey(name: 'idCard')
   final String? idCard;
   @JsonKey(name: 'mbti')
@@ -9433,6 +9436,11 @@ class Detail {
                 )) &&
             (identical(other.email, email) ||
                 const DeepCollectionEquality().equals(other.email, email)) &&
+            (identical(other.employmentDays, employmentDays) ||
+                const DeepCollectionEquality().equals(
+                  other.employmentDays,
+                  employmentDays,
+                )) &&
             (identical(other.idCard, idCard) ||
                 const DeepCollectionEquality().equals(other.idCard, idCard)) &&
             (identical(other.mbti, mbti) ||
@@ -9477,6 +9485,7 @@ class Detail {
       const DeepCollectionEquality().hash(createdAt) ^
       const DeepCollectionEquality().hash(departments) ^
       const DeepCollectionEquality().hash(email) ^
+      const DeepCollectionEquality().hash(employmentDays) ^
       const DeepCollectionEquality().hash(idCard) ^
       const DeepCollectionEquality().hash(mbti) ^
       const DeepCollectionEquality().hash(phone) ^
@@ -9497,6 +9506,7 @@ extension $DetailExtension on Detail {
     DateTime? createdAt,
     List<DepartmentSummary>? departments,
     String? email,
+    int? employmentDays,
     String? idCard,
     String? mbti,
     String? phone,
@@ -9514,6 +9524,7 @@ extension $DetailExtension on Detail {
       createdAt: createdAt ?? this.createdAt,
       departments: departments ?? this.departments,
       email: email ?? this.email,
+      employmentDays: employmentDays ?? this.employmentDays,
       idCard: idCard ?? this.idCard,
       mbti: mbti ?? this.mbti,
       phone: phone ?? this.phone,
@@ -9533,6 +9544,7 @@ extension $DetailExtension on Detail {
     Wrapped<DateTime?>? createdAt,
     Wrapped<List<DepartmentSummary>?>? departments,
     Wrapped<String?>? email,
+    Wrapped<int?>? employmentDays,
     Wrapped<String?>? idCard,
     Wrapped<String?>? mbti,
     Wrapped<String?>? phone,
@@ -9550,6 +9562,9 @@ extension $DetailExtension on Detail {
       createdAt: (createdAt != null ? createdAt.value : this.createdAt),
       departments: (departments != null ? departments.value : this.departments),
       email: (email != null ? email.value : this.email),
+      employmentDays: (employmentDays != null
+          ? employmentDays.value
+          : this.employmentDays),
       idCard: (idCard != null ? idCard.value : this.idCard),
       mbti: (mbti != null ? mbti.value : this.mbti),
       phone: (phone != null ? phone.value : this.phone),
@@ -13117,7 +13132,7 @@ extension $ReportViewExtension on ReportView {
 
 @JsonSerializable(explicitToJson: true)
 class SelfUpdateRequest {
-  const SelfUpdateRequest({this.birthday, this.email, this.mbti, this.phone});
+  const SelfUpdateRequest({this.email, this.mbti, this.phone});
 
   factory SelfUpdateRequest.fromJson(Map<String, dynamic> json) =>
       _$SelfUpdateRequestFromJson(json);
@@ -13125,8 +13140,6 @@ class SelfUpdateRequest {
   static const toJsonFactory = _$SelfUpdateRequestToJson;
   Map<String, dynamic> toJson() => _$SelfUpdateRequestToJson(this);
 
-  @JsonKey(name: 'birthday', toJson: _dateToJson)
-  final DateTime? birthday;
   @JsonKey(name: 'email')
   final String? email;
   @JsonKey(name: 'mbti')
@@ -13139,11 +13152,6 @@ class SelfUpdateRequest {
   bool operator ==(Object other) {
     return identical(this, other) ||
         (other is SelfUpdateRequest &&
-            (identical(other.birthday, birthday) ||
-                const DeepCollectionEquality().equals(
-                  other.birthday,
-                  birthday,
-                )) &&
             (identical(other.email, email) ||
                 const DeepCollectionEquality().equals(other.email, email)) &&
             (identical(other.mbti, mbti) ||
@@ -13157,7 +13165,6 @@ class SelfUpdateRequest {
 
   @override
   int get hashCode =>
-      const DeepCollectionEquality().hash(birthday) ^
       const DeepCollectionEquality().hash(email) ^
       const DeepCollectionEquality().hash(mbti) ^
       const DeepCollectionEquality().hash(phone) ^
@@ -13165,14 +13172,8 @@ class SelfUpdateRequest {
 }
 
 extension $SelfUpdateRequestExtension on SelfUpdateRequest {
-  SelfUpdateRequest copyWith({
-    DateTime? birthday,
-    String? email,
-    String? mbti,
-    String? phone,
-  }) {
+  SelfUpdateRequest copyWith({String? email, String? mbti, String? phone}) {
     return SelfUpdateRequest(
-      birthday: birthday ?? this.birthday,
       email: email ?? this.email,
       mbti: mbti ?? this.mbti,
       phone: phone ?? this.phone,
@@ -13180,13 +13181,11 @@ extension $SelfUpdateRequestExtension on SelfUpdateRequest {
   }
 
   SelfUpdateRequest copyWithWrapped({
-    Wrapped<DateTime?>? birthday,
     Wrapped<String?>? email,
     Wrapped<String?>? mbti,
     Wrapped<String?>? phone,
   }) {
     return SelfUpdateRequest(
-      birthday: (birthday != null ? birthday.value : this.birthday),
       email: (email != null ? email.value : this.email),
       mbti: (mbti != null ? mbti.value : this.mbti),
       phone: (phone != null ? phone.value : this.phone),
