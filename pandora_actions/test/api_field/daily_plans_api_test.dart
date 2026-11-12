@@ -18,7 +18,13 @@ Map<String, Object?> _item({
   int id = 7,
   String content = '整理工作计划',
   String start = '2026-11-05T06:30:45.123Z',
-}) => <String, Object?>{'id': id, 'content': content, 'start_time': start};
+  String? end,
+}) => <String, Object?>{
+  'id': id,
+  'content': content,
+  'start_time': start,
+  'end_time': end ?? start,
+};
 
 void main() {
   test('每日事项请求只带Bearer和时间范围且不带owner-page-size', () async {
@@ -65,6 +71,9 @@ void main() {
     // 任一条不完整都拒绝整份快照，不能静默丢弃或返回部分成功。
     for (final invalid in <Object?>[
       <String, Object?>{'id': 9, 'start_time': '2026-11-05T06:30:45.123Z'},
+      {..._item()}..remove('end_time'),
+      _item(end: '2026-11-04T06:30:45.123Z'),
+      _item(end: '2026-11-05T06:30:45'),
       _item(id: 0),
       _item(content: '  '),
       _item(start: '2026-11-05T06:30:45'),
@@ -128,6 +137,7 @@ void main() {
           id: request.method == 'POST' ? 8 : 7,
           content: body['content'] as String? ?? '整理工作计划',
           start: body['start_time'] as String,
+          end: body['end_time'] as String,
         ),
       );
     });
@@ -167,8 +177,12 @@ void main() {
     );
     expect(request.url.queryParameters, isEmpty);
     final body = jsonDecode(request.body) as Map<String, dynamic>;
-    expect(body.keys, unorderedEquals(<String>['content', 'start_time']));
+    expect(
+      body.keys,
+      unorderedEquals(<String>['content', 'start_time', 'end_time']),
+    );
     expect(body['start_time'], expectedTime);
+    expect(body['end_time'], expectedTime);
     expect(
       body['content'],
       move

@@ -44,6 +44,7 @@ class DailyPlansApiRepository implements DailyPlansRepository {
   Future<DailyPlan> create({
     required String content,
     required DateTime startInstant,
+    DateTime? endInstant,
   }) async {
     try {
       final raw = await api.invoke(
@@ -52,6 +53,7 @@ class DailyPlansApiRepository implements DailyPlansRepository {
           body: gen.DailyItemCreateRequest(
             content: content,
             startTime: startInstant.toUtc(),
+            endTime: (endInstant ?? startInstant).toUtc(),
           ),
         ),
       );
@@ -66,6 +68,7 @@ class DailyPlansApiRepository implements DailyPlansRepository {
     int id, {
     String? content,
     DateTime? startInstant,
+    DateTime? endInstant,
   }) async {
     try {
       final raw = await api.invoke(
@@ -75,6 +78,7 @@ class DailyPlansApiRepository implements DailyPlansRepository {
           body: gen.DailyItemEditRequest(
             content: content,
             startTime: startInstant?.toUtc(),
+            endTime: endInstant?.toUtc(),
           ),
         ),
       );
@@ -108,17 +112,27 @@ class DailyPlansApiRepository implements DailyPlansRepository {
     final id = item.id;
     final content = item.content;
     final instant = item.startTime;
+    final end = item.endTime;
     if (id == null ||
         id <= 0 ||
         content == null ||
         content.trim().isEmpty ||
         instant == null ||
         !instant.isUtc ||
-        instant.microsecond != 0) {
+        instant.microsecond != 0 ||
+        end == null ||
+        !end.isUtc ||
+        end.microsecond != 0 ||
+        end.isBefore(instant)) {
       throw AppFailure.malformedResponse(
-        developerDetail: '每日事项缺少有效 id/content 或毫秒精度的带时区 start_time。',
+        developerDetail: '每日事项缺少有效 id/content 或合法的 UTC 起止时刻。',
       );
     }
-    return DailyPlan(id: id, content: content, startInstant: instant);
+    return DailyPlan(
+      id: id,
+      content: content,
+      startInstant: instant,
+      endInstant: end,
+    );
   }
 }

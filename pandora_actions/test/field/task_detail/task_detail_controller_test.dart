@@ -9,6 +9,51 @@ import 'package:pandora_actions/field/features/task_detail/task_detail_repositor
 import 'fakes.dart';
 
 void main() {
+  test('目标日期预填保留任务时间与跨度', () async {
+    final repository = FakeTaskDetailRepository(
+      view: buildView(status: TaskStatus.rejected),
+    );
+    final controller = TaskDetailController(
+      taskId: 't1',
+      repository: repository,
+    );
+    addTearDown(controller.dispose);
+    await controller.ensureLoaded();
+    final view = controller.view!;
+    final originalStart = view.startAt;
+    final originalEnd = view.deadline;
+    final target = DateTime.utc(
+      originalStart.year,
+      originalStart.month,
+      originalStart.day + 3,
+    );
+    expect(controller.beginMoveToDay(target), isTrue);
+    expect(
+      controller.draft!.startAt,
+      originalStart.add(const Duration(days: 3)),
+    );
+    expect(
+      controller.draft!.deadline,
+      originalEnd.add(const Duration(days: 3)),
+    );
+    expect(controller.hasUnsavedDraft, isTrue);
+  });
+
+  test('没有编辑权限时不创建日期变更草稿', () async {
+    final repository = FakeTaskDetailRepository(
+      view: buildView(viewerRole: TaskViewerRole.other),
+    );
+    final controller = TaskDetailController(
+      taskId: 't1',
+      repository: repository,
+    );
+    addTearDown(controller.dispose);
+    await controller.ensureLoaded();
+    expect(controller.beginMoveToDay(DateTime.utc(2026, 10, 1)), isFalse);
+    expect(controller.draft, isNull);
+    expect(repository.lastDraft, isNull);
+  });
+
   group('未连接真实适配器', () {
     test('默认实现显式失败，不返回空任务', () async {
       const UnavailableTaskDetailRepository repository =

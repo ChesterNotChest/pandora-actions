@@ -12,7 +12,7 @@ import java.time.Instant;
 /**
  * 用户私有每日事项。
  *
- * <p>表结构见 {@code V42__daily_item.sql}。这里刻意没有结束时间、状态、关联人、
+ * <p>表结构见 {@code V42__daily_item.sql}。支持开始与结束时间，不含状态、关联人、
  * 标签或审核字段：每日事项不是任务，不进入任务审核、任务列表或公司可见范围。
  *
  * <p>{@code ownerId} 只存共享用户标识，不加跨模块物理外键。创建时间与更新时间
@@ -35,6 +35,9 @@ public class DailyItem {
     @Column(name = "start_time", nullable = false, columnDefinition = "DATETIME(3)")
     private Instant startTime;
 
+    @Column(name = "end_time", nullable = false, columnDefinition = "DATETIME(3)")
+    private Instant endTime;
+
     @Column(name = "created_at", nullable = false, updatable = false, columnDefinition = "DATETIME(3)")
     private Instant createdAt;
 
@@ -52,6 +55,7 @@ public class DailyItem {
         this.ownerId = ownerId;
         this.content = content;
         this.startTime = startTime;
+        this.endTime = startTime;
         this.createdAt = now;
         this.updatedAt = now;
         this.disabled = false;
@@ -70,6 +74,7 @@ public class DailyItem {
     public void edit(String content, Instant startTime, Instant updatedAt) {
         this.content = content;
         this.startTime = startTime;
+        this.endTime = startTime;
         this.updatedAt = updatedAt;
     }
 
@@ -94,6 +99,10 @@ public class DailyItem {
     public Instant getStartTime() {
         return startTime;
     }
+
+    public Instant getEndTime() { return endTime; }
+
+    public void setEndTime(Instant endTime) { this.endTime = endTime; }
 
     public Instant getCreatedAt() {
         return createdAt;

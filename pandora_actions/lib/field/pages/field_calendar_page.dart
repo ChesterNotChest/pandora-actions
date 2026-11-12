@@ -5,6 +5,7 @@ import 'package:pandora_actions/core/people_lookup/people_lookup_page.dart';
 import 'package:pandora_actions/core/people_lookup/people_lookup_repository.dart';
 
 import '../navigation/field_page_dependencies.dart';
+import 'field_task_detail_page.dart';
 
 import 'package:go_router/go_router.dart';
 
@@ -21,6 +22,7 @@ import '../features/calendar/calendar_day_view.dart';
 import '../features/calendar/calendar_metrics.dart';
 import '../features/calendar/calendar_month_picker.dart';
 import '../features/calendar/calendar_month_view.dart';
+import '../features/calendar/calendar_models.dart';
 import '../features/calendar/calendar_period_transition.dart';
 import '../features/calendar/calendar_repository.dart';
 import '../features/calendar/calendar_week_time_layout.dart';
@@ -558,6 +560,23 @@ class FieldCalendarPageState extends State<FieldCalendarPage>
     actions.openTaskDetail(taskId);
   }
 
+  Future<void> _moveTask(CalendarTask task, DateTime day) async {
+    if (CalendarDateMath.isSameDay(task.startDay, day)) return;
+    final dependencies = FieldPageDependencies.of(context);
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (routeContext) => FieldTaskDetailPage(
+          onBack: () => Navigator.of(routeContext).pop(),
+          taskId: task.id,
+          repository: dependencies.taskDetailRepository,
+          assigneeDirectory: dependencies.assigneeDirectory,
+          initialMoveDay: day,
+        ),
+      ),
+    );
+    if (mounted) await _controller.refresh();
+  }
+
   /// 年月面板：**确认后**才生效；取消、点遮罩或返回都不改变显示月份。
   Future<void> _pickMonth() async {
     final CalendarController controller = _controller;
@@ -885,38 +904,44 @@ class FieldCalendarPageState extends State<FieldCalendarPage>
   Widget _body(CalendarController controller) {
     switch (controller.level) {
       case CalendarLevel.month:
-        return CalendarContinuousMonthView(
-          key: _continuousMonthKey,
-          anchorMonth: controller.visibleMonth,
-          visibleMonth: controller.visibleMonth,
-          today: controller.today,
-          selectedDay: controller.selectedDay,
-          weekBands: controller.continuousWeekBands,
-          phase: controller.phase,
-          failure: controller.failure,
-          truncated: controller.rangeTruncated,
-          onOpenWeek: controller.openWeekFor,
-          onVisibleMonthChanged: controller.setVisibleMonth,
-          onVisibleRangeChanged: controller.ensureContinuousRange,
-          onRetry: () => unawaited(controller.retry()),
+        return CalendarTaskMoveScope(
+          onMove: (task, day) => unawaited(_moveTask(task, day)),
+          child: CalendarContinuousMonthView(
+            key: _continuousMonthKey,
+            anchorMonth: controller.visibleMonth,
+            visibleMonth: controller.visibleMonth,
+            today: controller.today,
+            selectedDay: controller.selectedDay,
+            weekBands: controller.continuousWeekBands,
+            phase: controller.phase,
+            failure: controller.failure,
+            truncated: controller.rangeTruncated,
+            onOpenWeek: controller.openWeekFor,
+            onVisibleMonthChanged: controller.setVisibleMonth,
+            onVisibleRangeChanged: controller.ensureContinuousRange,
+            onRetry: () => unawaited(controller.retry()),
+          ),
         );
 
       case CalendarLevel.week:
-        return CalendarWeekView(
-          weekStart: controller.weekStart,
-          today: controller.today,
-          selectedDay: controller.selectedDay,
-          layout: CalendarWeekTimeLayout.compute(
+        return CalendarTaskMoveScope(
+          onMove: (task, day) => unawaited(_moveTask(task, day)),
+          child: CalendarWeekView(
             weekStart: controller.weekStart,
-            tasks: controller.rangeTasks,
-            minVisibleMinutes: CalendarMetrics.weekMinBlockMinutes(context),
+            today: controller.today,
+            selectedDay: controller.selectedDay,
+            layout: CalendarWeekTimeLayout.compute(
+              weekStart: controller.weekStart,
+              tasks: controller.rangeTasks,
+              minVisibleMinutes: CalendarMetrics.weekMinBlockMinutes(context),
+            ),
+            phase: controller.phase,
+            failure: controller.failure,
+            truncated: controller.rangeTruncated,
+            onRetry: () => unawaited(controller.retry()),
+            onOpenDay: controller.openDay,
+            onOpenTask: _openTaskDetail,
           ),
-          phase: controller.phase,
-          failure: controller.failure,
-          truncated: controller.rangeTruncated,
-          onRetry: () => unawaited(controller.retry()),
-          onOpenDay: controller.openDay,
-          onOpenTask: _openTaskDetail,
         );
 
       case CalendarLevel.day:

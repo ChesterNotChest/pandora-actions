@@ -162,7 +162,10 @@ class DailyPlansController extends ChangeNotifier {
       if (!_monthMayOverlap(entry.key, first, last)) continue;
       for (final DailyPlan plan in entry.value) {
         final DateTime day = businessTime.dateOfInstant(plan.startInstant);
-        if (day.isBefore(first) || day.isAfter(last)) continue;
+        if (businessTime.dateOfInstant(plan.endInstant).isBefore(first) ||
+            day.isAfter(last)) {
+          continue;
+        }
         byId[plan.id] = plan;
       }
     }
@@ -175,7 +178,10 @@ class DailyPlansController extends ChangeNotifier {
       plansForWeek(target)
           .where(
             (DailyPlan plan) =>
-                businessTime.dateOfInstant(plan.startInstant) == target,
+                !businessTime
+                    .dateOfInstant(plan.startInstant)
+                    .isAfter(target) &&
+                !businessTime.dateOfInstant(plan.endInstant).isBefore(target),
           )
           .toList(growable: false),
     );
@@ -291,15 +297,13 @@ class DailyPlansController extends ChangeNotifier {
   Future<DailyPlan> create(DailyPlanDraft draft) async {
     _ensureActive();
     _validateDraft(draft);
-    final DateTime startInstant = DailyPlanTimes.instantForDate(
-      businessTime,
-      draft.businessDate,
-    );
+    final DateTime startInstant = businessTime.toInstant(draft.midnightWall);
     final int session = _beginMutation();
     try {
       final DailyPlan plan = await repository.create(
         content: draft.normalizedContent,
         startInstant: startInstant,
+        endInstant: businessTime.toInstant(draft.endWall ?? draft.midnightWall),
       );
       if (_isStaleMutation(session)) return plan;
       _upsertPlan(plan);
@@ -319,16 +323,14 @@ class DailyPlansController extends ChangeNotifier {
     _ensureActive();
     _validateDraft(draft);
     _lockPlan(plan.id);
-    final DateTime startInstant = DailyPlanTimes.instantForDate(
-      businessTime,
-      draft.businessDate,
-    );
+    final DateTime startInstant = businessTime.toInstant(draft.midnightWall);
     final int session = _beginMutation();
     try {
       final DailyPlan updated = await repository.update(
         plan.id,
         content: draft.normalizedContent,
         startInstant: startInstant,
+        endInstant: businessTime.toInstant(draft.endWall ?? draft.midnightWall),
       );
       if (_isStaleMutation(session)) return updated;
       _replacePlan(plan, updated);
@@ -375,7 +377,12 @@ class DailyPlansController extends ChangeNotifier {
     );
     if (movedInstant == plan.startInstant) return plan;
     _lockPlan(plan.id);
-    final DailyPlan optimistic = plan.copyWith(startInstant: movedInstant);
+    final DailyPlan optimistic = plan.copyWith(
+      startInstant: movedInstant,
+      endInstant: plan.endInstant.add(
+        movedInstant.difference(plan.startInstant),
+      ),
+    );
     final int session = _beginMutation();
     _replacePlan(plan, optimistic);
     _notify();
@@ -383,6 +390,7 @@ class DailyPlansController extends ChangeNotifier {
       final DailyPlan updated = await repository.update(
         plan.id,
         startInstant: movedInstant,
+        endInstant: optimistic.endInstant,
       );
       if (_isStaleMutation(session)) return updated;
       _replacePlan(optimistic, updated);
@@ -544,19 +552,23 @@ class DailyPlansController extends ChangeNotifier {
   }
 
   void _upsertPlan(DailyPlan plan) {
-    final DateTime month = CalendarDateMath.startOfMonth(
+    final DateTime first = CalendarDateMath.startOfMonth(
       businessTime.dateOfInstant(plan.startInstant),
     );
-    final List<DailyPlan>? existing = _completeByMonth[month];
-    if (existing == null) {
-      _dirtyMonths.add(month);
-      _scheduleReloads();
-      return;
+    final DateTime last = CalendarDateMath.startOfMonth(
+      businessTime.dateOfInstant(plan.endInstant),
+    );
+    for (final entry in _completeByMonth.entries.toList(growable: false)) {
+      if (entry.key.isBefore(first) || entry.key.isAfter(last)) continue;
+      _completeByMonth[entry.key] = _sorted(<DailyPlan>[
+        ...entry.value.where((value) => value.id != plan.id),
+        plan,
+      ]);
     }
-    _completeByMonth[month] = _sorted(<DailyPlan>[
-      ...existing.where((DailyPlan value) => value.id != plan.id),
-      plan,
-    ]);
+    if (!_completeByMonth.containsKey(first)) {
+      _dirtyMonths.add(first);
+      _scheduleReloads();
+    }
   }
 
   void _replacePlan(DailyPlan oldPlan, DailyPlan newPlan) {

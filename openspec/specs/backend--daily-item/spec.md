@@ -36,11 +36,15 @@
 
 ### Requirement: 每日事项表保持最小形状
 
-`daily_item` 表 SHALL 只含 `id`、`owner_id`、`content`、`start_time`、`created_at`、`updated_at`、`disabled`；SHALL NOT 含 `end_time`、状态、关联人、标签、审核或恢复字段。`content` 去除首尾空白后 SHALL 为 1 至 200 个 UTF-16 代码单元；`start_time` 必填。`created_at` 和 `updated_at` SHALL 由服务端以 UTC 毫秒写入，创建后 `created_at` 不变；`disabled` 只表达逻辑删除。迁移 V42 SHALL 只新增表与索引，不回填历史数据。
+`daily_item` SHALL 含 id、owner_id、content、start_time、end_time、created_at、updated_at、disabled，不含状态、关联人、标签或审核字段。V42 保持不变；V45 SHALL 将旧事项结束时间回填为开始时间。审计时间由服务端设置。
+
+#### Scenario: 旧事项迁移
+- **WHEN** V45 迁移旧记录
+- **THEN** end_time 等于 start_time，且不得为空
 
 #### Scenario: V42 建立最小表
 - **WHEN** 在空数据库上执行到 V42 的迁移
-- **THEN** 存在 `daily_item` 表及本章要求的列和 owner 范围索引，且不存在 `end_time` 或状态列
+- **THEN** 存在 V42 原有列和 owner 范围索引；V42 阶段不存在 `end_time` 或状态列
 
 #### Scenario: 审计字段由服务端写入
 - **WHEN** 创建或修改一条每日事项
@@ -52,11 +56,15 @@
 
 ### Requirement: 创建与时间输入
 
-`POST /api/daily-items` SHALL 接受 `content` 与 `start_time`。`content` 去空白后为 1 至 200 个 UTF-16 代码单元；`start_time` SHALL 是带 `Z` 或 `±HH:MM` 的 ISO 8601 时刻，小数位最多 3 位。服务端 SHALL 按同一 UTC 瞬时保存并输出 3 位毫秒，SHALL NOT 按业务日取整或重建时分秒。创建者只取自当前身份，请求体中的 owner、范围之外的身份字段和未知字段 SHALL 被拒绝。成功 SHALL 返回 200 和统一响应体中的 `id`、`content`、`start_time`，不返回 owner 或审计列。
+POST SHALL 接受内容、开始和结束时刻，结束省略时沿用开始时刻；时刻 SHALL 带偏移且最多毫秒精度，结束不得早于开始。返回 id、content、start_time、end_time，不返回 owner 或审计字段；未知字段被拒绝。
+
+#### Scenario: 创建跨天事项
+- **WHEN** 提交合法跨天起止时刻
+- **THEN** 保存相同瞬时并返回包含起止时刻的响应
 
 #### Scenario: 创建成功返回最小形状
 - **WHEN** 已认证用户提交合法 `content` 与带偏移的 `start_time`
-- **THEN** 返回 200 和统一响应体，数据只含 `id`、`content`、`start_time`，时刻为 UTC `Z` 三位毫秒，不含 owner、`created_at` 或 `updated_at`
+- **THEN** 返回 200 和统一响应体，数据只含 `id`、`content`、`start_time`、`end_time`，时刻为 UTC `Z` 三位毫秒，不含 owner、`created_at` 或 `updated_at`
 
 #### Scenario: 内容为空或超长被拒绝
 - **WHEN** 提交去除首尾空白后为空或超过 200 个 UTF-16 代码单元的 `content`
@@ -67,7 +75,7 @@
 - **THEN** 返回 400 `VALIDATION_FAILED`，不按服务端时区猜测或截断，也不创建记录
 
 #### Scenario: 未知字段被拒绝且不落库
-- **WHEN** 创建请求体携带 owner、`end_time` 或其他未知字段
+- **WHEN** 创建请求体携带 owner 或其他未知字段
 - **THEN** 返回 400 `VALIDATION_FAILED`，不创建记录
 
 #### Scenario: 服务端不按业务日取整
@@ -76,7 +84,11 @@
 
 ### Requirement: 时间范围读取
 
-`GET /api/daily-items` SHALL 要求 `start_time_from` 与 `start_time_to`，两者均为带偏移的 ISO 8601 时刻且 `start_time_from < start_time_to`。读取 SHALL 只返回当前操作者有效事项中 `start_time_from <= start_time < start_time_to` 的记录，按 `start_time` 升序、`id` 升序稳定排序。该读取 SHALL 在统一响应体的 `data` 中返回该范围的完整数组，不使用 `page`/`size`；无匹配时 SHALL 成功返回空数组。缺失、格式错误或倒置的边界 SHALL 返回 `VALIDATION_FAILED` 并定位字段。两份 OpenAPI 快照 SHALL 将两参数声明为必填 `string` 且无 `date-time` format；生成客户端 SHALL 保持 `String`。控制器 SHALL 认证先于边界校验，未认证缺参返回 `UNAUTHENTICATED`。
+GET SHALL 要求有效的 start_time_from 和 start_time_to，且前者早于后者；返回本人有效事项中 start_time < start_time_to 且 end_time >= start_time_from 的完整集合，按开始时刻和 id 升序排列。无结果返回空数组；无效边界返回校验错误，认证先于参数校验。
+
+#### Scenario: 跨天事项与查询区间相交
+- **WHEN** 事项开始于区间之前且结束在区间起点或之后
+- **THEN** 结果包含该事项；开始于区间终点的事项不包含
 
 #### Scenario: 左闭右开边界
 
@@ -115,22 +127,26 @@
 
 ### Requirement: 部分更新
 
-`PATCH /api/daily-items/{id}` SHALL 接受可选的 `content` 与可选的 `start_time`，但至少一个字段非 `null`；省略或 `null` 的字段保持原值，给出的字段按创建规则校验并写入。更新 SHALL NOT 改变 owner、`created_at` 或 `disabled`；SHALL 将 `updated_at` 刷新为服务端当前 UTC 毫秒。请求体中的 owner、未知字段 SHALL 被拒绝；他人事项 SHALL 返回 `FORBIDDEN`，不存在 SHALL 返回 `NOT_FOUND`。成功 SHALL 返回 200 和更新后的 `id`、`content`、`start_time`。
+PATCH SHALL 接受 content、start_time、end_time 中至少一个非空字段，省略字段保持原值；更新后结束不得早于开始。owner、创建时间及删除标记不变；更新时间由服务端写入。未知字段拒绝，越权和不存在分别返回 FORBIDDEN 与 NOT_FOUND。
+
+#### Scenario: 更新结束时刻
+- **WHEN** 只提供合法 end_time
+- **THEN** 仅更新结束时刻及更新时间，并返回完整起止时刻
 
 #### Scenario: 只改内容保留时间
 - **WHEN** PATCH 只提供合法 `content`
 - **THEN** 内容被更新，`start_time`、owner、`created_at` 保持不变
 
 #### Scenario: 只改时间保留内容
-- **WHEN** PATCH 只提供合法 `start_time`
+- **WHEN** PATCH 只提供合法 `start_time`，且不晚于原结束时刻
 - **THEN** 时刻按同一瞬时更新，`content`、owner、`created_at` 保持不变
 
 #### Scenario: 空更新被拒绝
-- **WHEN** PATCH 请求体不含 `content` 和 `start_time`，或两者都为 `null`
+- **WHEN** PATCH 请求体不含 content、start_time 和 end_time，或三者都为 null
 - **THEN** 返回 400 `VALIDATION_FAILED`，不刷新 `updated_at`
 
 #### Scenario: owner 与未知字段被拒绝
-- **WHEN** PATCH 请求体携带 owner、`end_time` 或其他未知字段
+- **WHEN** PATCH 请求体携带 owner 或其他未知字段
 - **THEN** 返回 400 `VALIDATION_FAILED`，目标记录保持不变
 
 #### Scenario: 更新时间刷新而创建时间不变
@@ -164,3 +180,15 @@
 #### Scenario: OpenAPI 与生成客户端同步
 - **WHEN** 实现完成后执行契约导出与客户端生成检查
 - **THEN** 两份契约快照包含四个每日事项端点及其稳定 operationId，生成客户端与契约一致且静态分析通过，不出现契约漂移
+
+### Requirement: 每日事项支持跨天结束时刻
+
+每日事项 SHALL 保存并返回 `end_time`；旧记录的结束时刻 SHALL 回填为其开始时刻。结束时刻不得早于开始时刻。带偏移时刻按同一 UTC 瞬时保存，保留毫秒精度。
+
+#### Scenario: 跨天事项覆盖查询区间
+- **WHEN** 事项开始于查询区间之前且结束于区间起点或之后
+- **THEN** 范围查询返回该事项；开始于区间终点的事项不返回
+
+#### Scenario: 迁移旧记录
+- **WHEN** V45 应用于已有每日事项
+- **THEN** 每条旧记录的结束时刻等于原开始时刻

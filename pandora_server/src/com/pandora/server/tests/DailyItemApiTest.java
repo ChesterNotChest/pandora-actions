@@ -87,6 +87,25 @@ class DailyItemApiTest {
     }
 
     @Test
+    @DisplayName("跨天结束时刻经 HTTP 解析并在响应中返回")
+    void createAcceptsAndReturnsEndTime() throws Exception {
+        Instant end = Instant.parse("2026-11-05T09:45:00Z");
+        when(dailyItems.create(eq(员工), any())).thenReturn(
+                new DailyItemView(1L, "跨天", FROM, end));
+        mockMvc.perform(post(DailyItemController.BASE_PATH)
+                        .header(DailyItemController.AUTHORIZATION_HEADER, AUTHORIZATION)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"content":"跨天","start_time":"2026-11-04T00:00:00+08:00","end_time":"2026-11-05T17:45:00+08:00"}
+                                """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.end_time").value("2026-11-05T09:45:00.000Z"));
+        ArgumentCaptor<DailyItemCreateRequest> captor = ArgumentCaptor.forClass(DailyItemCreateRequest.class);
+        verify(dailyItems).create(eq(员工), captor.capture());
+        assertEquals(end, captor.getValue().endTime().toInstant());
+    }
+
+    @Test
     @DisplayName("四个接口都要求 Bearer 身份")
     void allEndpointsRequireAuthorization() throws Exception {
         List<MockHttpServletRequestBuilder> requests = List.of(
@@ -215,7 +234,6 @@ class DailyItemApiTest {
         List<String> bodies = List.of(
                 "{\"content\":\"写周报\",\"start_time\":\"2026-11-04T14:30:45.123+08:00\",\"owner_id\":999}",
                 "{\"content\":\"写周报\",\"start_time\":\"2026-11-04T14:30:45.123+08:00\",\"ownerId\":999}",
-                "{\"content\":\"写周报\",\"start_time\":\"2026-11-04T14:30:45.123+08:00\",\"end_time\":\"2026-11-04T16:00:00Z\"}",
                 "{\"content\":\"写周报\",\"start_time\":\"2026-11-04T14:30:45.123+08:00\",\"created_at\":\"2026-11-04T06:30:45.123Z\"}",
                 "{\"content\":\"写周报\",\"start_time\":\"2026-11-04T14:30:45.123+08:00\",\"disabled\":true}");
         for (String body : bodies) {
@@ -234,8 +252,7 @@ class DailyItemApiTest {
     void patchRejectsOwnerAndUnknownFields() throws Exception {
         List<String> bodies = List.of(
                 "{\"content\":\"改内容\",\"owner_id\":999}",
-                "{\"content\":\"改内容\",\"ownerId\":999}",
-                "{\"content\":\"改内容\",\"end_time\":\"2026-11-04T16:00:00Z\"}");
+                "{\"content\":\"改内容\",\"ownerId\":999}");
         for (String body : bodies) {
             mockMvc.perform(patch(DailyItemController.BASE_PATH + "/1")
                             .header(DailyItemController.AUTHORIZATION_HEADER, AUTHORIZATION)

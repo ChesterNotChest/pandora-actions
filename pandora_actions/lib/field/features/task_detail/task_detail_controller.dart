@@ -578,6 +578,21 @@ class TaskDetailController extends ChangeNotifier {
     _safeNotify();
   }
 
+  /// 按目标起始日预填日期变更，保留原时间与跨度；仍须由用户提交。
+  bool beginMoveToDay(DateTime targetDay) {
+    beginEdit();
+    final draft = _draft;
+    if (draft == null) return false;
+    final start = draft.startAt;
+    final oldDay = DateTime.utc(start.year, start.month, start.day);
+    final newDay = DateTime.utc(targetDay.year, targetDay.month, targetDay.day);
+    final days = newDay.difference(oldDay).inDays;
+    if (days == 0) return true;
+    final delta = Duration(days: days);
+    updateDraft(startAt: start.add(delta), deadline: draft.deadline.add(delta));
+    return true;
+  }
+
   void updateDraft({
     String? name,
     String? detail,

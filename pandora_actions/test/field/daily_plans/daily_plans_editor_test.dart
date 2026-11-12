@@ -66,7 +66,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(repo.creates.single.content.length, 200);
   });
-  testWidgets('新建每日事项表单只有内容与日期并POST目标日零点', (WidgetTester tester) async {
+  testWidgets('新建每日事项可选择起始日期并保存', (WidgetTester tester) async {
     final repo = FakeDailyPlansRepository();
     final controller = await pumpDailySection(tester, repository: repo);
     await _openAdd(tester);
@@ -99,7 +99,7 @@ void main() {
     expect(find.byKey(DailyPlansKeys.editor), findsNothing);
   });
 
-  testWidgets('表单编辑提交目标日零点且不保留旧14:30:45.123', (WidgetTester tester) async {
+  testWidgets('表单编辑保留原时分', (WidgetTester tester) async {
     final old = testPlan(
       1,
       DateTime.utc(2026, 11, 5, 14, 30, 45, 123),
@@ -128,12 +128,12 @@ void main() {
         controller.businessTime,
         repo.updates.single.startInstant!,
       ),
-      '2026-11-05T16:00:00.000Z',
+      '2026-11-06T06:30:00.000Z',
     );
     expect(find.byKey(DailyPlansKeys.editor), findsNothing);
   });
 
-  testWidgets('仅改内容仍按原业务日零点提交', (WidgetTester tester) async {
+  testWidgets('仅改内容保留原时分', (WidgetTester tester) async {
     final old = testPlan(
       1,
       DateTime.utc(2026, 11, 5, 14, 30, 45, 123),
@@ -151,7 +151,7 @@ void main() {
         controller.businessTime,
         repo.updates.single.startInstant!,
       ),
-      '2026-11-04T16:00:00.000Z',
+      '2026-11-05T06:30:00.000Z',
     );
     expect(find.byKey(DailyPlansKeys.editor), findsNothing);
   });

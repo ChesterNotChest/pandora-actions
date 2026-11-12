@@ -113,6 +113,44 @@ Future<void> pumpPage(
 }
 
 void main() {
+  testWidgets('拖动进入详情后表单预填目标日期且返回确认放弃', (tester) async {
+    tester.view.physicalSize = const Size(1000, 2400);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final original = buildView(
+      startAt: DateTime.utc(2026, 9, 10, 9, 15),
+      deadline: DateTime.utc(2026, 9, 12, 17, 45),
+    );
+    final repository = FakeTaskDetailRepository(view: original);
+    var returned = false;
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.light(),
+        home: TaskDetailBody(
+          taskId: 't1',
+          repository: repository,
+          assigneeDirectory: const UnavailableTaskAssigneeDirectory(),
+          initialMoveDay: DateTime.utc(2026, 9, 13),
+          onBack: () => returned = true,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final start = tester.widget<PaperDateTimeField>(
+      find.byKey(const Key('task-resubmit-start')),
+    );
+    final end = tester.widget<PaperDateTimeField>(
+      find.byKey(const Key('task-resubmit-deadline')),
+    );
+    expect(start.dateTime, DateTime.utc(2026, 9, 13, 9, 15));
+    expect(end.dateTime, DateTime.utc(2026, 9, 15, 17, 45));
+    expect(repository.lastDraft, isNull);
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(find.text('放弃未提交的修改？'), findsOneWidget);
+    expect(returned, isFalse);
+  });
+
   for (final status in [TaskStatus.ongoing, TaskStatus.rejected]) {
     testWidgets('编辑与重提可修改完整时分、取消保留原值 $status', (tester) async {
       final repo = FakeTaskDetailRepository(

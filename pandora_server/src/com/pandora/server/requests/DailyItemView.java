@@ -16,9 +16,15 @@ public record DailyItemView(
         String content,
         @JsonProperty("start_time")
         @Schema(type = "string", format = "date-time", description = "UTC 毫秒时刻")
-        Instant startTime
+        Instant startTime,
+        @JsonProperty("end_time")
+        Instant endTime
 ) {
+    public DailyItemView(long id, String content, Instant startTime) {
+        this(id, content, startTime, startTime);
+    }
+
     public static DailyItemView of(DailyItem item) {
-        return new DailyItemView(item.getId(), item.getContent(), item.getStartTime());
+        return new DailyItemView(item.getId(), item.getContent(), item.getStartTime(), item.getEndTime());
     }
 }

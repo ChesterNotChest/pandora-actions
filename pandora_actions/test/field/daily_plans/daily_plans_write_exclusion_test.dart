@@ -116,6 +116,7 @@ void main() {
       plan.copyWith(
         content: '服务端新内容',
         startInstant: testInstant(2026, 11, 7, 9, 0),
+        endInstant: testInstant(2026, 11, 7, 9, 0),
       ),
     );
     await newWrite;
@@ -170,6 +171,7 @@ void main() {
       } else {
         final saved = original.copyWith(
           startInstant: testInstant(2026, 11, 6, 9, 0),
+          endInstant: testInstant(2026, 11, 6, 9, 0),
         );
         repo.plans[0] = saved;
         gate.complete(saved);

@@ -7,6 +7,39 @@ import 'package:pandora_actions/field/features/daily_plans/daily_plans_controlle
 import 'support.dart';
 
 void main() {
+  test('跨月事项在覆盖日显示，移动后保留时间和跨度', () async {
+    final start = testBusinessTime.toInstant(
+      DateTime.utc(2026, 11, 30, 14, 30),
+    );
+    final end = testBusinessTime.toInstant(DateTime.utc(2026, 12, 2, 16, 45));
+    final plan = DailyPlan(
+      id: 42,
+      content: '跨月事项',
+      startInstant: start,
+      endInstant: end,
+    );
+    final repo = FakeDailyPlansRepository(plans: [plan]);
+    final controller = testController(repository: repo);
+    addTearDown(controller.dispose);
+    await controller.ensureLoaded();
+    expect(controller.plansOnDay(DateTime.utc(2026, 12, 1)), contains(plan));
+    final moved = await controller.move(plan, DateTime.utc(2026, 12, 1));
+    expect(
+      moved.endInstant.difference(moved.startInstant),
+      end.difference(start),
+    );
+    expect(
+      testBusinessTime.toWall(moved.startInstant),
+      DateTime.utc(2026, 12, 1, 14, 30),
+    );
+    expect(
+      testBusinessTime.toWall(moved.endInstant),
+      DateTime.utc(2026, 12, 3, 16, 45),
+    );
+    expect(controller.plansOnDay(DateTime.utc(2026, 11, 30)), isEmpty);
+    expect(controller.plansOnDay(DateTime.utc(2026, 12, 3)), contains(moved));
+  });
+
   group('每日事项月缓存与显示', () {
     test('两条件不生成隐藏计数', () async {
       final DailyPlan a = testPlan(1, DateTime.utc(2026, 11, 5, 9));
@@ -335,6 +368,7 @@ void main() {
       );
       final DailyPlan moved = original.copyWith(
         startInstant: testInstant(2026, 11, 6, 14, 30, 45, 123),
+        endInstant: testInstant(2026, 11, 6, 14, 30, 45, 123),
       );
       final Completer<List<DailyPlan>> staleRead = Completer<List<DailyPlan>>();
       int novemberReads = 0;
@@ -525,6 +559,7 @@ void main() {
       );
       final DailyPlan moved = plan.copyWith(
         startInstant: testInstant(2026, 11, 6, 14, 30, 45, 123),
+        endInstant: testInstant(2026, 11, 6, 14, 30, 45, 123),
       );
       final FakeDailyPlansRepository repo = FakeDailyPlansRepository(
         plans: <DailyPlan>[plan],
@@ -741,6 +776,9 @@ _PendingMutation _startMutation(
         update.complete(
           plan.copyWith(
             startInstant: testBusinessTime.toInstant(
+              DateTime.utc(2026, 11, 6, 14, 30, 45, 123),
+            ),
+            endInstant: testBusinessTime.toInstant(
               DateTime.utc(2026, 11, 6, 14, 30, 45, 123),
             ),
           ),

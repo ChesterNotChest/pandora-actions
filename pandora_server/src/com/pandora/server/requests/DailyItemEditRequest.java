@@ -27,8 +27,15 @@ public record DailyItemEditRequest(
         @JsonProperty("start_time")
         @Schema(type = "string", format = "date-time",
                 description = "更新后的开始时刻；省略或 null 表示保持原值；必须带 Z 或偏移")
-        OffsetDateTime startTime
+        OffsetDateTime startTime,
+        @JsonProperty("end_time")
+        @Schema(type = "string", format = "date-time", description = "结束时刻，不得早于开始时刻")
+        OffsetDateTime endTime
 ) {
+    public DailyItemEditRequest(String content, OffsetDateTime startTime) {
+        this(content, startTime, null);
+    }
+
     /** 在 Bean Validation 之前去除内容首尾空白，使长度上限按实际内容判断。 */
     public DailyItemEditRequest {
         content = content == null ? null : content.strip();
@@ -39,6 +46,6 @@ public record DailyItemEditRequest(
     @Schema(hidden = true)
     @AssertTrue(message = "至少提供 content 或 start_time")
     public boolean isAnyFieldPresent() {
-        return content != null || startTime != null;
+        return content != null || startTime != null || endTime != null;
     }
 }

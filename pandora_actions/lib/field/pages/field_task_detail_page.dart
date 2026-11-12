@@ -32,6 +32,7 @@ class FieldTaskDetailPage extends StatelessWidget {
     this.assigneeDirectory,
     this.source = TaskDetailSource.unknown,
     this.onBack,
+    this.initialMoveDay,
   });
 
   /// 任务标识（`/task/:id` 的路径参数）。必填。
@@ -48,6 +49,7 @@ class FieldTaskDetailPage extends StatelessWidget {
 
   /// 路由 owner 若要接管返回动作，可注入。
   final VoidCallback? onBack;
+  final DateTime? initialMoveDay;
 
   @override
   Widget build(BuildContext context) {
@@ -58,6 +60,7 @@ class FieldTaskDetailPage extends StatelessWidget {
           assigneeDirectory ?? const UnavailableTaskAssigneeDirectory(),
       source: source,
       onBack: onBack,
+      initialMoveDay: initialMoveDay,
     );
   }
 }
