@@ -214,7 +214,7 @@ Spec: [spec.md](spec.md)
 #### Scenario: 参考摘要内几何与单行标题
 
 - Test/check:
-  - [ ] pandora_actions/test/field/home/home_reference_geometry_test.dart::390x844 摘要卡内部几何与右标题双行
+  - [X] pandora_actions/test/field/home/home_reference_geometry_test.dart::390x844 摘要卡内部几何与右标题双行
   - [X] pandora_actions/test/field/notifications/notification_bell_test.dart::bell count 0 preserves clickability and accessible actual count
   - [X] pandora_actions/test/field/notifications/notification_bell_test.dart::bell count 1 preserves clickability and accessible actual count
   - [X] pandora_actions/test/field/notifications/notification_bell_test.dart::bell count 99 preserves clickability and accessible actual count
@@ -222,8 +222,8 @@ Spec: [spec.md](spec.md)
   - [X] pandora_actions/test/field/notifications/notification_bell_test.dart::bell count 128 preserves clickability and accessible actual count
   - [X] pandora_actions/test/field/home/home_notification_badge_test.dart::首页light未读数128在铃铛内完整显示
   - [X] pandora_actions/test/field/home/home_notification_badge_test.dart::首页dark未读数128在铃铛内完整显示
-- Assertion scope: e109 的 `home_reference_geometry_test.dart` 用例通过，但测试名仍为「右标题双行」：它断言摘要分栏线 x≈190、top≈100、高≈94；左标题「事件纪」x≈32、17/600、基线≈112；右标题「任务看板」x≈205、基线≈112、行高 24/17、`maxLines=2`；目标框 Rect(32,148,142,33)，任务框 Rect(205,148,112,33)，正文基线≈170；铃铛 48×48、中心 (350,39)、在页眉内且底边不高于摘要卡顶部。它没有断言实际单行高度、右标题字号/字重、标题彼此/预览框不重叠。
-- Coverage note: e109 geometry 测试 12/12 通过，但它只断言 `maxLines=2`，不能证明规格要求的单行标题；修复后增加高度 17/24、右标题 17/600 与不重叠断言的测试未入库。现有 bell count 0/1/99/100/128 与首页 128 浅/深徽标行只覆盖徽标/触控边界，不补足标题行数或几何。
+- Assertion scope: 几何用例断言摘要分栏线 x≈190、top≈100、高≈94；左标题「事件纪」x≈32、17/600、基线≈112；右标题「任务看板」x≈205、基线≈112、行高 24/17、`maxLines=2`；首行目标框 Rect(32,118,142,20)、任务框 Rect(205,118,112,20)，正文基线≈133；铃铛 48×48、中心 (350,39)、在页眉内且底边不高于摘要卡顶部。
+- Coverage note: 该用例名仍为「右标题双行」，只断言 `maxLines=2`，未直接断言实际单行高度、右标题字号/字重及标题与预览不重叠。徽标用例只覆盖数量与触控边界，不补足标题行数或几何。
 
 #### Scenario: 长内容不撑高顶部
 
