@@ -128,8 +128,9 @@ public class TaskService {
      * 失败」不依赖事务回滚也能成立；落库之后的写入失败仍由
      * {@code @Transactional} 整体回滚。
      *
-     * <p>「创建时至少一个关联人」由创建接口在 HTTP 边界拦截
-     * （见 {@code TaskController#create}）；本方法保留对已给出关联人的存在性校验。
+     * <p>「创建时至少一个关联人」由请求体校验拦截
+     * （{@link TaskCreateRequest} 的 {@code @NotNull} + {@code @Size(min = 1)}）；
+     * 本方法保留对已给出关联人的存在性校验。
      */
     @Transactional
     public TaskSubmissionResponse create(long actorId, TaskCreateRequest request) {

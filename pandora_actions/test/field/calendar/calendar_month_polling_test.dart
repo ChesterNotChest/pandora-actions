@@ -1,5 +1,8 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:pandora_actions/field/pages/field_calendar_page.dart';
 
 import 'calendar_test_support.dart';
 
@@ -62,5 +65,44 @@ void main() {
     expect(repository.calls, baseline);
 
     await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets('被详情遮挡时切后台再恢复，不重启月视图轮询', (WidgetTester tester) async {
+    final FakeCalendarRepository repository = FakeCalendarRepository();
+    await pumpCalendarPage(tester, repository: repository);
+    await settle(tester);
+
+    final NavigatorState navigator = Navigator.of(
+      tester.element(find.byType(FieldCalendarPage)),
+    );
+    unawaited(
+      navigator.push<void>(
+        MaterialPageRoute<void>(
+          builder: (_) => const Scaffold(body: Center(child: Text('任务详情'))),
+        ),
+      ),
+    );
+    await settle(tester);
+    final int covered = repository.calls;
+
+    // 组合场景：详情覆盖期间切到后台，再恢复前台。
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+    await settle(tester);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await settle(tester);
+
+    await tester.pump(const Duration(seconds: 16));
+    await settle(tester);
+    expect(repository.calls, covered, reason: '详情仍覆盖时恢复前台不得重启月视图轮询');
+
+    navigator.pop();
+    await settle(tester);
+    await tester.pump(const Duration(seconds: 15));
+    await settle(tester);
+    expect(repository.calls, greaterThan(covered), reason: '真正回到月视图后应重新开始轮询');
+
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump(const Duration(seconds: 30));
+    expect(tester.takeException(), isNull);
   });
 }

@@ -56,6 +56,10 @@ public record TaskCreateRequest(
                 description = "ISO-8601 时刻，必须带 Z 或偏移；服务端归一为 UTC 毫秒")
         OffsetDateTime endTime,
 
+        @NotNull(message = "请至少选择一个关联人")
+        @Size(min = 1, message = "请至少选择一个关联人")
+        @Schema(description = "创建任务时的关联人标识；必填且至少一个，"
+                + "任一用户不存在时整次创建失败")
         List<@NotNull(message = "关联人标识不能为空") Long> assigneeUserIds,
 
         @Schema(defaultValue = "false",

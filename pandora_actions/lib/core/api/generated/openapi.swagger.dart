@@ -13086,7 +13086,7 @@ extension $TaskAssigneesRequestExtension on TaskAssigneesRequest {
 class TaskCreateRequest {
   const TaskCreateRequest({
     this.allDay,
-    this.assigneeUserIds,
+    required this.assigneeUserIds,
     this.detail,
     required this.endTime,
     this.initialTagIds,
@@ -13103,7 +13103,7 @@ class TaskCreateRequest {
   @JsonKey(name: 'allDay', defaultValue: false)
   final bool? allDay;
   @JsonKey(name: 'assigneeUserIds', defaultValue: <int>[])
-  final List<int>? assigneeUserIds;
+  final List<int> assigneeUserIds;
   @JsonKey(name: 'detail')
   final String? detail;
   @JsonKey(name: 'endTime')
@@ -13186,7 +13186,7 @@ extension $TaskCreateRequestExtension on TaskCreateRequest {
 
   TaskCreateRequest copyWithWrapped({
     Wrapped<bool?>? allDay,
-    Wrapped<List<int>?>? assigneeUserIds,
+    Wrapped<List<int>>? assigneeUserIds,
     Wrapped<String?>? detail,
     Wrapped<DateTime>? endTime,
     Wrapped<List<int>?>? initialTagIds,

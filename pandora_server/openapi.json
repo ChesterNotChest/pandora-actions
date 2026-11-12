@@ -2308,10 +2308,13 @@
             "type": "boolean"
           },
           "assigneeUserIds": {
+            "description": "创建任务时的关联人标识；必填且至少一个，任一用户不存在时整次创建失败",
             "items": {
               "format": "int64",
               "type": "integer"
             },
+            "maxItems": 2147483647,
+            "minItems": 1,
             "type": "array"
           },
           "detail": {
@@ -2347,6 +2350,7 @@
           }
         },
         "required": [
+          "assigneeUserIds",
           "endTime",
           "name",
           "startTime"
