@@ -41,7 +41,7 @@ class DailyItemMigrationMysqlTest {
             sql.execute("create database " + schema + " character set utf8mb4");
             String url = server + schema + OPTIONS;
             try {
-                migrateAll(url, user, password);
+                migrateTo(url, user, password, "42");
                 try (Connection connection = DriverManager.getConnection(url, user, password)) {
                     List<Column> columns = columns(connection, schema);
                     assertEquals(List.of(
@@ -106,6 +106,33 @@ class DailyItemMigrationMysqlTest {
                     assertEquals(schemaBefore, existingSchemaSnapshot(connection, schema),
                             "V42 不得修改既有表的列或索引");
                     assertEquals(0, count(connection, "select count(*) from daily_item"));
+                }
+            } finally {
+                sql.execute("drop database if exists " + schema);
+            }
+        }
+    }
+
+    @Test
+    @DisplayName("V45 将旧事项结束时间回填为开始时间并设为非空")
+    void v45BackfillsExistingItems() throws Exception {
+        String schema = TestDatabaseFixtures.migrationDatabaseName();
+        assertNotEquals(System.getenv("TEST_DB_NAME"), schema);
+        String server = server();
+        String user = System.getenv().getOrDefault("DB_USER", "root");
+        String password = System.getenv().getOrDefault("DB_PASSWORD", "");
+        try (Connection admin = DriverManager.getConnection(server + OPTIONS, user, password);
+             Statement sql = admin.createStatement()) {
+            sql.execute("create database " + schema + " character set utf8mb4");
+            String url = server + schema + OPTIONS;
+            try {
+                migrateTo(url, user, password, "44");
+                try (Connection connection = DriverManager.getConnection(url, user, password)) {
+                    connection.createStatement().executeUpdate("insert into daily_item (owner_id, content, start_time, created_at, updated_at, disabled) values (7, 'old', '2026-11-05 14:30:00.000', '2026-11-05 00:00:00.000', '2026-11-05 00:00:00.000', false)");
+                    migrateAll(url, user, password);
+                    assertEquals(1, count(connection, "select count(*) from daily_item where end_time = start_time"));
+                    Column end = columns(connection, schema).stream().filter(c -> c.name().equals("end_time")).findFirst().orElseThrow();
+                    assertEquals("NO", end.nullable());
                 }
             } finally {
                 sql.execute("drop database if exists " + schema);

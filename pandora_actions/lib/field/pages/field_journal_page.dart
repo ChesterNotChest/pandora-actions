@@ -157,6 +157,8 @@ class _JournalEditorPageState extends State<JournalEditorPage> {
       _editor?.dispose();
       _editor = JournalEditorController(
         repository: repository,
+        dailyPlansRepository: FieldPageDependencies.of(context)
+            .dailyPlansRepository,
         clock: _clock,
         businessTime: _businessTime,
         draftStore: draftStore,

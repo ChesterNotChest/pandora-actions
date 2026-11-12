@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:pandora_actions/core/time/business_time.dart';
 
 import '../../annotations/annotation_repository.dart';
+import '../../daily_plans/daily_plans_repository.dart';
 import '../domain/journal_day.dart';
 import '../domain/journal_draft.dart';
 import '../domain/journal_draft_store.dart';
@@ -115,6 +116,7 @@ class JournalSubmitOutcome {
 class JournalEditorController extends ChangeNotifier {
   JournalEditorController({
     required this.repository,
+    this.dailyPlansRepository,
     this.clock = const SystemJournalClock(),
     BusinessTime? businessTime,
     this.draftStore,
@@ -125,6 +127,8 @@ class JournalEditorController extends ChangeNotifier {
 
   /// 日志读写端口（页面注入；测试用替身，生产未连接时显式失败）。
   final JournalRepository repository;
+  final DailyPlansRepository? dailyPlansRepository;
+  final Set<DateTime> _seededDays = <DateTime>{};
 
   /// 补写页固定的业务日期；主页面省略时使用今天。
   final DateTime? targetDate;
@@ -344,6 +348,7 @@ class JournalEditorController extends ChangeNotifier {
       final JournalEntry? entry = await _loadJournal();
       if (_disposed || epoch != _readEpoch) return;
       _applyLoadedEntry(entry);
+      await _seedDailyPlans(epoch);
     } on JournalFailure catch (failure) {
       if (_disposed || epoch != _readEpoch) return;
       _applyLoadFailure(failure);
@@ -356,6 +361,53 @@ class JournalEditorController extends ChangeNotifier {
           journalErrorMessage(error),
         ),
       );
+      _safeNotify();
+    }
+  }
+
+  Future<void> _seedDailyPlans(int epoch) async {
+    final source = dailyPlansRepository;
+    final day = _loadDate;
+    if (source == null ||
+        hasExistingEntry ||
+        isDirty ||
+        _readStoredDraft() != null ||
+        _seededDays.contains(day)) {
+      return;
+    }
+    try {
+      final start = businessTime.toInstant(
+        DateTime.utc(day.year, day.month, day.day),
+      );
+      final end = businessTime.toInstant(
+        DateTime.utc(day.year, day.month, day.day + 1),
+      );
+      final items = await source.readRange(start: start, end: end);
+      if (_disposed ||
+          epoch != _readEpoch ||
+          isDirty ||
+          hasExistingEntry ||
+          _submitting) {
+        return;
+      }
+      _seededDays.add(day);
+      final covered =
+          items
+              .where(
+                (item) =>
+                    item.startInstant.isBefore(end) &&
+                    !item.endInstant.isBefore(start),
+              )
+              .toList()
+            ..sort((a, b) {
+              final byTime = a.startInstant.compareTo(b.startInstant);
+              return byTime == 0 ? a.id.compareTo(b.id) : byTime;
+            });
+      if (covered.isEmpty) return;
+      updateBody(covered.map((item) => '• ${item.content}').join('\n'));
+    } catch (_) {
+      if (_disposed || epoch != _readEpoch) return;
+      _statusMessage = '每日事项载入失败，可刷新重试；仍可填写日志。';
       _safeNotify();
     }
   }
@@ -377,6 +429,7 @@ class JournalEditorController extends ChangeNotifier {
       final JournalEntry? entry = await _loadJournal();
       if (_disposed || epoch != _readEpoch) return;
       _applyLoadedEntry(entry);
+      await _seedDailyPlans(epoch);
     } on JournalFailure catch (failure) {
       if (_disposed || epoch != _readEpoch) return;
       if (hadContent) {

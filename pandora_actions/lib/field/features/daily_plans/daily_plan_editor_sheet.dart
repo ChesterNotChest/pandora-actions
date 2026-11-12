@@ -6,7 +6,7 @@ import '../../../core/ui/paper_ui.dart';
 import 'daily_plan_models.dart';
 import 'daily_plans_controller.dart';
 
-/// 打开每日事项表单；新建和编辑都只有内容 + 业务日期。
+/// 打开每日事项表单；新建和编辑包含内容及起止日期时间。
 Future<bool?> showDailyPlanEditor(
   BuildContext context, {
   required DailyPlansController controller,
@@ -52,7 +52,10 @@ class _DailyPlanEditorSheetState extends State<DailyPlanEditorSheet> {
   );
   late DateTime _businessDate = widget.plan == null
       ? (widget.initialDate ?? widget.controller.today)
-      : widget.businessTime.dateOfInstant(widget.plan!.startInstant);
+      : widget.businessTime.toWall(widget.plan!.startInstant);
+  late DateTime _endWall = widget.plan == null
+      ? _businessDate
+      : widget.businessTime.toWall(widget.plan!.endInstant);
   String? _contentError;
   String? _failureMessage;
   bool _submitting = false;
@@ -82,6 +85,10 @@ class _DailyPlanEditorSheetState extends State<DailyPlanEditorSheet> {
       });
       return;
     }
+    if (_endWall.isBefore(_businessDate)) {
+      setState(() => _failureMessage = "结束时间不得早于开始时间。");
+      return;
+    }
     setState(() {
       _submitting = true;
       _contentError = null;
@@ -90,11 +97,8 @@ class _DailyPlanEditorSheetState extends State<DailyPlanEditorSheet> {
     try {
       final DailyPlanDraft draft = DailyPlanDraft(
         content: text,
-        businessDate: DateTime.utc(
-          _businessDate.year,
-          _businessDate.month,
-          _businessDate.day,
-        ),
+        businessDate: _businessDate,
+        endWall: _endWall,
       );
       final DailyPlan? plan = widget.plan;
       if (plan == null) {
@@ -221,18 +225,23 @@ class _DailyPlanEditorSheetState extends State<DailyPlanEditorSheet> {
               },
             ),
             const SizedBox(height: AppSpace.formRow),
-            PaperDateField(
+            PaperDateTimeField(
               key: DailyPlansKeys.editorDate,
-              label: '日期',
-              date: _businessDate,
+              label: '开始日期与时间',
+              dateTime: _businessDate,
               enabled: !_submitting,
-              onChanged: (DateTime value) => setState(() {
-                _businessDate = DateTime.utc(
-                  value.year,
-                  value.month,
-                  value.day,
-                );
+              onChanged: (value) => setState(() {
+                _businessDate = value;
+                if (_endWall.isBefore(value)) _endWall = value;
               }),
+            ),
+            const SizedBox(height: AppSpace.formRow),
+            PaperDateTimeField(
+              key: const Key('daily-plan-end-time'),
+              label: '结束日期与时间',
+              dateTime: _endWall,
+              enabled: !_submitting,
+              onChanged: (value) => setState(() => _endWall = value),
             ),
             const SizedBox(height: AppSpace.md),
             Row(

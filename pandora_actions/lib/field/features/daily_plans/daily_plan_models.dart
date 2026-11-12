@@ -7,20 +7,21 @@ import '../../../core/time/business_time.dart';
 
 /// 一条私有每日事项。
 ///
-/// 只承载服务端最终合同中的 `id`、正文和开始时刻；没有 owner、审计字段、
-/// 任务状态、标签或结束时间。`startInstant` 始终是 UTC 瞬时，业务日期和
-/// 墙钟通过 [BusinessTime] 派生，不把设备本地时间带入领域对象。
+/// 承载服务端返回的标识、正文及起止 UTC 瞬时，不含 owner、审计字段、
+/// 任务状态或标签。业务日期和墙钟通过 [BusinessTime] 派生。
 @immutable
 class DailyPlan {
   const DailyPlan({
     required this.id,
     required this.content,
     required this.startInstant,
-  });
+    DateTime? endInstant,
+  }) : endInstant = endInstant ?? startInstant;
 
   final int id;
   final String content;
   final DateTime startInstant;
+  final DateTime endInstant;
 
   /// 事项所属业务日历日（UTC 标记、只含年月日）。
   DateTime businessDate(BusinessTime time) => time.dateOfInstant(startInstant);
@@ -28,10 +29,15 @@ class DailyPlan {
   /// 事项的业务墙钟（UTC 标记的年月日时分秒毫秒组件）。
   DateTime wallStart(BusinessTime time) => time.toWall(startInstant);
 
-  DailyPlan copyWith({String? content, DateTime? startInstant}) => DailyPlan(
+  DailyPlan copyWith({
+    String? content,
+    DateTime? startInstant,
+    DateTime? endInstant,
+  }) => DailyPlan(
     id: id,
     content: content ?? this.content,
     startInstant: startInstant ?? this.startInstant,
+    endInstant: endInstant ?? this.endInstant,
   );
 
   @override
@@ -39,10 +45,11 @@ class DailyPlan {
       other is DailyPlan &&
       other.id == id &&
       other.content == content &&
-      other.startInstant == startInstant;
+      other.startInstant == startInstant &&
+      other.endInstant == endInstant;
 
   @override
-  int get hashCode => Object.hash(id, content, startInstant);
+  int get hashCode => Object.hash(id, content, startInstant, endInstant);
 
   @override
   String toString() => 'DailyPlan($id, $content, $startInstant)';
@@ -50,28 +57,41 @@ class DailyPlan {
 
 /// 表单提交的每日事项草稿。
 ///
-/// 表单只有内容与业务日期；业务日期使用 UTC 标记的日历日，保存时按该日
-/// 业务零点编码 `start_time`。不存在时分秒字段，也不保留旧事项的时刻。
+/// 表单内容与起止业务墙钟；保存时按业务时区编码为 UTC 瞬时。
 @immutable
 class DailyPlanDraft {
-  const DailyPlanDraft({required this.content, required this.businessDate});
+  const DailyPlanDraft({
+    required this.content,
+    required this.businessDate,
+    this.endWall,
+  });
 
   final String content;
   final DateTime businessDate;
+  final DateTime? endWall;
 
   String get normalizedContent => content.trim();
 
   bool get hasContent => normalizedContent.isNotEmpty;
 
-  /// 业务日期零点，只取年月日；不读取设备本地时区。
-  DateTime get midnightWall =>
-      DateTime.utc(businessDate.year, businessDate.month, businessDate.day);
+  /// 起始业务墙钟，按界面精度保留年月日、时和分。
+  DateTime get midnightWall => DateTime.utc(
+    businessDate.year,
+    businessDate.month,
+    businessDate.day,
+    businessDate.hour,
+    businessDate.minute,
+  );
 
-  DailyPlanDraft copyWith({String? content, DateTime? businessDate}) =>
-      DailyPlanDraft(
-        content: content ?? this.content,
-        businessDate: businessDate ?? this.businessDate,
-      );
+  DailyPlanDraft copyWith({
+    String? content,
+    DateTime? businessDate,
+    DateTime? endWall,
+  }) => DailyPlanDraft(
+    content: content ?? this.content,
+    businessDate: businessDate ?? this.businessDate,
+    endWall: endWall ?? this.endWall,
+  );
 }
 
 /// 每日事项的时间计算统一入口。
