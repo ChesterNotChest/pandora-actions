@@ -70,7 +70,7 @@ public class DailyItemRepository {
         return em.createQuery(
                         "select d from DailyItem d "
                                 + "where d.ownerId=:ownerId and d.disabled=false "
-                                + "and d.startTime>=:from and d.startTime<:to "
+                                + "and d.endTime>=:from and d.startTime<:to "
                                 + "order by d.startTime,d.id",
                         DailyItem.class)
                 .setParameter("ownerId", ownerId)

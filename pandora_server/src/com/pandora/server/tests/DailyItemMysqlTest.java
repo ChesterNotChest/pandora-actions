@@ -90,6 +90,20 @@ class DailyItemMysqlTest {
     }
 
     @Test
+    @DisplayName("跨天事项按覆盖范围查询且隔离其他用户")
+    void overlappingRangeIncludesSpanningItems() {
+        UserFact owner = user(Role.EMPLOYEE);
+        UserFact other = user(Role.EMPLOYEE);
+        Instant start = FROM.minusSeconds(3600);
+        Instant end = FROM.plusSeconds(3600);
+        DailyItemCreateRequest spanning = new DailyItemCreateRequest("跨天", OffsetDateTime.ofInstant(start, ZoneOffset.UTC), OffsetDateTime.ofInstant(end, ZoneOffset.UTC));
+        service.create(owner.id(), spanning);
+        service.create(other.id(), spanning);
+        create(owner.id(), "终点", TO);
+        assertEquals(List.of("跨天"), service.list(owner.id(), FROM, TO).stream().map(DailyItemView::content).toList());
+    }
+
+    @Test
     @DisplayName("范围左闭右开，按开始时刻和 id 稳定升序")
     void rangeIsLeftClosedRightOpenAndSorted() {
         UserFact owner = user(Role.EMPLOYEE);
@@ -171,7 +185,8 @@ class DailyItemMysqlTest {
 
         Instant moved = Instant.parse("2026-11-04T08:41:52.987Z");
         DailyItemView changedTime = service.edit(owner.id(), created.id(), new DailyItemEditRequest(
-                null, OffsetDateTime.ofInstant(moved, ZoneOffset.ofHours(8))));
+                null, OffsetDateTime.ofInstant(moved, ZoneOffset.ofHours(8)),
+                OffsetDateTime.ofInstant(moved, ZoneOffset.ofHours(8))));
         assertEquals(moved, changedTime.startTime());
         assertEquals("updated", changedTime.content());
         assertEquals("2026-11-04 08:41:52.987000", row(created.id()).get("start_time"));

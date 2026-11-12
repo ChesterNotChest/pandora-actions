@@ -26,8 +26,15 @@ public record DailyItemCreateRequest(
         @JsonProperty("start_time")
         @Schema(type = "string", format = "date-time",
                 description = "ISO-8601 时刻，必须带 Z 或偏移；服务端按同一瞬时保存")
-        OffsetDateTime startTime
+        OffsetDateTime startTime,
+        @JsonProperty("end_time")
+        @Schema(type = "string", format = "date-time", description = "结束时刻，不得早于开始时刻")
+        OffsetDateTime endTime
 ) {
+    public DailyItemCreateRequest(String content, OffsetDateTime startTime) {
+        this(content, startTime, null);
+    }
+
     /** 在 Bean Validation 之前去除内容首尾空白，使长度上限按实际内容判断。 */
     public DailyItemCreateRequest {
         content = content == null ? null : content.strip();

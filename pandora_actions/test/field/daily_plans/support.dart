@@ -58,7 +58,7 @@ class FakeDailyPlansRepository implements DailyPlansRepository {
       plans
           .where(
             (DailyPlan plan) =>
-                !plan.startInstant.isBefore(start) &&
+                !plan.endInstant.isBefore(start) &&
                 plan.startInstant.isBefore(end),
           )
           .toList(growable: false),
@@ -69,6 +69,7 @@ class FakeDailyPlansRepository implements DailyPlansRepository {
   Future<DailyPlan> create({
     required String content,
     required DateTime startInstant,
+    DateTime? endInstant,
   }) {
     creates.add((content: content, startInstant: startInstant));
     final handler = onCreate;
@@ -77,13 +78,19 @@ class FakeDailyPlansRepository implements DailyPlansRepository {
       id: _nextId++,
       content: content,
       startInstant: startInstant,
+      endInstant: endInstant,
     );
     plans.add(plan);
     return Future<DailyPlan>.value(plan);
   }
 
   @override
-  Future<DailyPlan> update(int id, {String? content, DateTime? startInstant}) {
+  Future<DailyPlan> update(
+    int id, {
+    String? content,
+    DateTime? startInstant,
+    DateTime? endInstant,
+  }) {
     updates.add((id: id, content: content, startInstant: startInstant));
     final handler = onUpdate;
     if (handler != null) return handler(id, content, startInstant);
@@ -99,6 +106,7 @@ class FakeDailyPlansRepository implements DailyPlansRepository {
     final DailyPlan next = plans[index].copyWith(
       content: content,
       startInstant: startInstant,
+      endInstant: endInstant,
     );
     plans[index] = next;
     return Future<DailyPlan>.value(next);

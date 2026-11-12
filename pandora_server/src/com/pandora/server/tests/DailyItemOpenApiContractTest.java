@@ -48,11 +48,11 @@ class DailyItemOpenApiContractTest {
                 assertTrue(properties.has("start_time"), path + " / " + schema + " 缺少 start_time");
                 assertFalse(properties.has("owner_id"), path + " / " + schema + " 暴露 owner_id");
                 assertFalse(properties.has("ownerId"), path + " / " + schema + " 暴露 ownerId");
-                assertFalse(properties.has("end_time"), path + " / " + schema + " 暴露 end_time");
+                assertTrue(properties.has("end_time"), path + " / " + schema + " 缺少 end_time");
             }
 
             JsonNode view = schemas.path("DailyItemView").path("properties");
-            assertEquals(Set.of("id", "content", "start_time"), Set.copyOf(fieldNames(view)),
+            assertEquals(Set.of("id", "content", "start_time", "end_time"), Set.copyOf(fieldNames(view)),
                     path + " 的 DailyItemView 应只暴露最小字段");
         }
     }
