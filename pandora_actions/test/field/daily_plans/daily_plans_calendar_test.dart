@@ -2,7 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:pandora_actions/core/ui/paper_date_field.dart';
+import 'package:pandora_actions/core/ui/paper_date_time_field.dart';
 import 'package:pandora_actions/field/features/calendar/calendar_continuous_month_view.dart';
 import 'package:pandora_actions/field/features/daily_plans/daily_plan_models.dart';
 
@@ -357,10 +357,10 @@ void main() {
 
     await tester.tap(find.byKey(DailyPlansKeys.addButton));
     await tester.pumpAndSettle();
-    final PaperDateField field = tester.widget<PaperDateField>(
+    final PaperDateTimeField field = tester.widget<PaperDateTimeField>(
       find.byKey(DailyPlansKeys.editorDate),
     );
-    expect(field.date, DateTime.utc(2026, 11, 6));
+    expect(field.dateTime, DateTime.utc(2026, 11, 6));
   });
 
   testWidgets('恢复前台同步业务当天标识', (WidgetTester tester) async {

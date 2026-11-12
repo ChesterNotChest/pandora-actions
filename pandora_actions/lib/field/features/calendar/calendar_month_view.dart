@@ -15,6 +15,21 @@ import 'calendar_period_transition.dart';
 import 'calendar_repository.dart';
 import 'calendar_status_strip.dart';
 
+/// 任务拖动释放后由页面接管日期变更申请。
+class CalendarTaskMoveScope extends InheritedWidget {
+  const CalendarTaskMoveScope({
+    super.key,
+    required this.onMove,
+    required super.child,
+  });
+  final void Function(CalendarTask task, DateTime day) onMove;
+  static CalendarTaskMoveScope? maybeOf(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<CalendarTaskMoveScope>();
+  @override
+  bool updateShouldNotify(CalendarTaskMoveScope oldWidget) =>
+      onMove != oldWidget.onMove;
+}
+
 /// 月视图日期格的可选日号装饰。
 ///
 /// 只替换日号圆点本身，不改变日期格点击进入所在周的路径；调用方必须同时
@@ -708,59 +723,73 @@ class CalendarMonthWeekRow extends StatelessWidget {
           builder: (BuildContext context, BoxConstraints constraints) {
             final double columnWidth =
                 constraints.maxWidth / CalendarDateMath.daysPerWeek;
-            return Stack(
-              children: <Widget>[
-                Row(
-                  children: <Widget>[
-                    for (final DateTime day in days)
-                      Expanded(
-                        child: _MonthDayCell(
-                          day: day,
-                          inMonth: CalendarDateMath.isSameMonth(day, month),
-                          isToday: AppDate.isSameDay(day, today),
-                          isSelected: AppDate.isSameDay(day, selectedDay),
-                          hiddenCount: bands.hiddenCounts[day] ?? 0,
-                          onOpenWeek: onOpenWeek,
-                          onSelectDay: onSelectDay,
-                          onOpenDayTasks: onOpenDayTasks,
-                          dayDecorator: dayDecorator,
-                          holidayMarkFor: holidayMarkFor,
-                          hasJournalDay: hasJournalDay,
-                          onOpenJournalDay: onOpenJournalDay,
-                          compact: compact,
-                          weekGeometry: geometry,
+            return DragTarget<CalendarTask>(
+              onWillAcceptWithDetails: (_) =>
+                  CalendarTaskMoveScope.maybeOf(context) != null,
+              onAcceptWithDetails: (details) {
+                final box = context.findRenderObject() as RenderBox;
+                final local = box.globalToLocal(details.offset);
+                final column = (local.dx / columnWidth).floor().clamp(
+                  0,
+                  days.length - 1,
+                );
+                CalendarTaskMoveScope.maybeOf(context)
+                    ?.onMove(details.data, days[column]);
+              },
+              builder: (context, candidates, rejected) => Stack(
+                children: <Widget>[
+                  Row(
+                    children: <Widget>[
+                      for (final DateTime day in days)
+                        Expanded(
+                          child: _MonthDayCell(
+                            day: day,
+                            inMonth: CalendarDateMath.isSameMonth(day, month),
+                            isToday: AppDate.isSameDay(day, today),
+                            isSelected: AppDate.isSameDay(day, selectedDay),
+                            hiddenCount: bands.hiddenCounts[day] ?? 0,
+                            onOpenWeek: onOpenWeek,
+                            onSelectDay: onSelectDay,
+                            onOpenDayTasks: onOpenDayTasks,
+                            dayDecorator: dayDecorator,
+                            holidayMarkFor: holidayMarkFor,
+                            hasJournalDay: hasJournalDay,
+                            onOpenJournalDay: onOpenJournalDay,
+                            compact: compact,
+                            weekGeometry: geometry,
+                          ),
                         ),
+                    ],
+                  ),
+                  // 连续条画在七列之上：一条任务在一周内只有这一块几何体。
+                  for (final MonthBandSegment segment in bands.segments)
+                    Positioned(
+                      left: segment.startColumn * columnWidth + inset,
+                      top:
+                          topPadding +
+                          dateRow +
+                          segment.lane * laneHeight +
+                          laneInset,
+                      width: segment.spanColumns * columnWidth - 2 * inset,
+                      height: barHeight,
+                      child: _MonthTaskBar(
+                        segment: segment,
+                        onOpenWeek: onOpenWeek,
+                        onOpenTask: onOpenTask,
+                        compact: compact,
                       ),
-                  ],
-                ),
-                // 连续条画在七列之上：一条任务在一周内只有这一块几何体。
-                for (final MonthBandSegment segment in bands.segments)
-                  Positioned(
-                    left: segment.startColumn * columnWidth + inset,
-                    top:
-                        topPadding +
-                        dateRow +
-                        segment.lane * laneHeight +
-                        laneInset,
-                    width: segment.spanColumns * columnWidth - 2 * inset,
-                    height: barHeight,
-                    child: _MonthTaskBar(
-                      segment: segment,
-                      onOpenWeek: onOpenWeek,
-                      onOpenTask: onOpenTask,
-                      compact: compact,
                     ),
-                  ),
-                if (overlayBuilder != null)
-                  Positioned.fill(
-                    child: overlayBuilder!(
-                      context,
-                      days.first,
-                      weekHeight,
-                      compact,
+                  if (overlayBuilder != null)
+                    Positioned.fill(
+                      child: overlayBuilder!(
+                        context,
+                        days.first,
+                        weekHeight,
+                        compact,
+                      ),
                     ),
-                  ),
-              ],
+                ],
+              ),
             );
           },
         ),
@@ -1135,7 +1164,7 @@ class _MonthTaskBar extends StatelessWidget {
         ? () => weekAction(segment.weekStart)
         : null;
 
-    return Semantics(
+    final child = Semantics(
       container: true,
       button: onTap != null,
       label: label,
@@ -1188,6 +1217,25 @@ class _MonthTaskBar extends StatelessWidget {
           ),
         ),
       ),
+    );
+    if (CalendarTaskMoveScope.maybeOf(context) == null) return child;
+    return LongPressDraggable<CalendarTask>(
+      data: task,
+      dragAnchorStrategy: pointerDragAnchorStrategy,
+      feedback: Material(
+        color: Colors.transparent,
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            color: fill,
+            borderRadius: AppRadius.chipBorder,
+          ),
+          child: Padding(
+            padding: const EdgeInsets.all(8),
+            child: Text(task.title, style: text.dense),
+          ),
+        ),
+      ),
+      child: child,
     );
   }
 }

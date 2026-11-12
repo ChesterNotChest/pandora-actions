@@ -1199,6 +1199,11 @@
             "minLength": 0,
             "type": "string"
           },
+          "end_time": {
+            "description": "结束时刻，不得早于开始时刻",
+            "format": "date-time",
+            "type": "string"
+          },
           "start_time": {
             "description": "ISO-8601 时刻，必须带 Z 或偏移；服务端按同一瞬时保存",
             "format": "date-time",
@@ -1220,6 +1225,11 @@
             "pattern": "(?s).*\\S.*",
             "type": "string"
           },
+          "end_time": {
+            "description": "结束时刻，不得早于开始时刻",
+            "format": "date-time",
+            "type": "string"
+          },
           "start_time": {
             "description": "更新后的开始时刻；省略或 null 表示保持原值；必须带 Z 或偏移",
             "format": "date-time",
@@ -1231,6 +1241,10 @@
       "DailyItemView": {
         "properties": {
           "content": {
+            "type": "string"
+          },
+          "end_time": {
+            "format": "date-time",
             "type": "string"
           },
           "id": {

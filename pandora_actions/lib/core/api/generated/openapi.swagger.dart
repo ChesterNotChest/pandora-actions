@@ -8931,6 +8931,7 @@ extension $CreateUserDepartmentRequestExtension on CreateUserDepartmentRequest {
 class DailyItemCreateRequest {
   const DailyItemCreateRequest({
     required this.content,
+    this.endTime,
     required this.startTime,
   });
 
@@ -8942,6 +8943,8 @@ class DailyItemCreateRequest {
 
   @JsonKey(name: 'content')
   final String content;
+  @JsonKey(name: 'end_time')
+  final DateTime? endTime;
   @JsonKey(name: 'start_time')
   final DateTime startTime;
   static const fromJsonFactory = _$DailyItemCreateRequestFromJson;
@@ -8955,66 +8958,10 @@ class DailyItemCreateRequest {
                   other.content,
                   content,
                 )) &&
-            (identical(other.startTime, startTime) ||
+            (identical(other.endTime, endTime) ||
                 const DeepCollectionEquality().equals(
-                  other.startTime,
-                  startTime,
-                )));
-  }
-
-  @override
-  String toString() => jsonEncode(this);
-
-  @override
-  int get hashCode =>
-      const DeepCollectionEquality().hash(content) ^
-      const DeepCollectionEquality().hash(startTime) ^
-      runtimeType.hashCode;
-}
-
-extension $DailyItemCreateRequestExtension on DailyItemCreateRequest {
-  DailyItemCreateRequest copyWith({String? content, DateTime? startTime}) {
-    return DailyItemCreateRequest(
-      content: content ?? this.content,
-      startTime: startTime ?? this.startTime,
-    );
-  }
-
-  DailyItemCreateRequest copyWithWrapped({
-    Wrapped<String>? content,
-    Wrapped<DateTime>? startTime,
-  }) {
-    return DailyItemCreateRequest(
-      content: (content != null ? content.value : this.content),
-      startTime: (startTime != null ? startTime.value : this.startTime),
-    );
-  }
-}
-
-@JsonSerializable(explicitToJson: true)
-class DailyItemEditRequest {
-  const DailyItemEditRequest({this.content, this.startTime});
-
-  factory DailyItemEditRequest.fromJson(Map<String, dynamic> json) =>
-      _$DailyItemEditRequestFromJson(json);
-
-  static const toJsonFactory = _$DailyItemEditRequestToJson;
-  Map<String, dynamic> toJson() => _$DailyItemEditRequestToJson(this);
-
-  @JsonKey(name: 'content')
-  final String? content;
-  @JsonKey(name: 'start_time')
-  final DateTime? startTime;
-  static const fromJsonFactory = _$DailyItemEditRequestFromJson;
-
-  @override
-  bool operator ==(Object other) {
-    return identical(this, other) ||
-        (other is DailyItemEditRequest &&
-            (identical(other.content, content) ||
-                const DeepCollectionEquality().equals(
-                  other.content,
-                  content,
+                  other.endTime,
+                  endTime,
                 )) &&
             (identical(other.startTime, startTime) ||
                 const DeepCollectionEquality().equals(
@@ -9029,24 +8976,108 @@ class DailyItemEditRequest {
   @override
   int get hashCode =>
       const DeepCollectionEquality().hash(content) ^
+      const DeepCollectionEquality().hash(endTime) ^
+      const DeepCollectionEquality().hash(startTime) ^
+      runtimeType.hashCode;
+}
+
+extension $DailyItemCreateRequestExtension on DailyItemCreateRequest {
+  DailyItemCreateRequest copyWith({
+    String? content,
+    DateTime? endTime,
+    DateTime? startTime,
+  }) {
+    return DailyItemCreateRequest(
+      content: content ?? this.content,
+      endTime: endTime ?? this.endTime,
+      startTime: startTime ?? this.startTime,
+    );
+  }
+
+  DailyItemCreateRequest copyWithWrapped({
+    Wrapped<String>? content,
+    Wrapped<DateTime?>? endTime,
+    Wrapped<DateTime>? startTime,
+  }) {
+    return DailyItemCreateRequest(
+      content: (content != null ? content.value : this.content),
+      endTime: (endTime != null ? endTime.value : this.endTime),
+      startTime: (startTime != null ? startTime.value : this.startTime),
+    );
+  }
+}
+
+@JsonSerializable(explicitToJson: true)
+class DailyItemEditRequest {
+  const DailyItemEditRequest({this.content, this.endTime, this.startTime});
+
+  factory DailyItemEditRequest.fromJson(Map<String, dynamic> json) =>
+      _$DailyItemEditRequestFromJson(json);
+
+  static const toJsonFactory = _$DailyItemEditRequestToJson;
+  Map<String, dynamic> toJson() => _$DailyItemEditRequestToJson(this);
+
+  @JsonKey(name: 'content')
+  final String? content;
+  @JsonKey(name: 'end_time')
+  final DateTime? endTime;
+  @JsonKey(name: 'start_time')
+  final DateTime? startTime;
+  static const fromJsonFactory = _$DailyItemEditRequestFromJson;
+
+  @override
+  bool operator ==(Object other) {
+    return identical(this, other) ||
+        (other is DailyItemEditRequest &&
+            (identical(other.content, content) ||
+                const DeepCollectionEquality().equals(
+                  other.content,
+                  content,
+                )) &&
+            (identical(other.endTime, endTime) ||
+                const DeepCollectionEquality().equals(
+                  other.endTime,
+                  endTime,
+                )) &&
+            (identical(other.startTime, startTime) ||
+                const DeepCollectionEquality().equals(
+                  other.startTime,
+                  startTime,
+                )));
+  }
+
+  @override
+  String toString() => jsonEncode(this);
+
+  @override
+  int get hashCode =>
+      const DeepCollectionEquality().hash(content) ^
+      const DeepCollectionEquality().hash(endTime) ^
       const DeepCollectionEquality().hash(startTime) ^
       runtimeType.hashCode;
 }
 
 extension $DailyItemEditRequestExtension on DailyItemEditRequest {
-  DailyItemEditRequest copyWith({String? content, DateTime? startTime}) {
+  DailyItemEditRequest copyWith({
+    String? content,
+    DateTime? endTime,
+    DateTime? startTime,
+  }) {
     return DailyItemEditRequest(
       content: content ?? this.content,
+      endTime: endTime ?? this.endTime,
       startTime: startTime ?? this.startTime,
     );
   }
 
   DailyItemEditRequest copyWithWrapped({
     Wrapped<String?>? content,
+    Wrapped<DateTime?>? endTime,
     Wrapped<DateTime?>? startTime,
   }) {
     return DailyItemEditRequest(
       content: (content != null ? content.value : this.content),
+      endTime: (endTime != null ? endTime.value : this.endTime),
       startTime: (startTime != null ? startTime.value : this.startTime),
     );
   }
@@ -9054,7 +9085,7 @@ extension $DailyItemEditRequestExtension on DailyItemEditRequest {
 
 @JsonSerializable(explicitToJson: true)
 class DailyItemView {
-  const DailyItemView({this.content, this.id, this.startTime});
+  const DailyItemView({this.content, this.endTime, this.id, this.startTime});
 
   factory DailyItemView.fromJson(Map<String, dynamic> json) =>
       _$DailyItemViewFromJson(json);
@@ -9064,6 +9095,8 @@ class DailyItemView {
 
   @JsonKey(name: 'content')
   final String? content;
+  @JsonKey(name: 'end_time')
+  final DateTime? endTime;
   @JsonKey(name: 'id')
   final int? id;
   @JsonKey(name: 'start_time')
@@ -9078,6 +9111,11 @@ class DailyItemView {
                 const DeepCollectionEquality().equals(
                   other.content,
                   content,
+                )) &&
+            (identical(other.endTime, endTime) ||
+                const DeepCollectionEquality().equals(
+                  other.endTime,
+                  endTime,
                 )) &&
             (identical(other.id, id) ||
                 const DeepCollectionEquality().equals(other.id, id)) &&
@@ -9094,15 +9132,22 @@ class DailyItemView {
   @override
   int get hashCode =>
       const DeepCollectionEquality().hash(content) ^
+      const DeepCollectionEquality().hash(endTime) ^
       const DeepCollectionEquality().hash(id) ^
       const DeepCollectionEquality().hash(startTime) ^
       runtimeType.hashCode;
 }
 
 extension $DailyItemViewExtension on DailyItemView {
-  DailyItemView copyWith({String? content, int? id, DateTime? startTime}) {
+  DailyItemView copyWith({
+    String? content,
+    DateTime? endTime,
+    int? id,
+    DateTime? startTime,
+  }) {
     return DailyItemView(
       content: content ?? this.content,
+      endTime: endTime ?? this.endTime,
       id: id ?? this.id,
       startTime: startTime ?? this.startTime,
     );
@@ -9110,11 +9155,13 @@ extension $DailyItemViewExtension on DailyItemView {
 
   DailyItemView copyWithWrapped({
     Wrapped<String?>? content,
+    Wrapped<DateTime?>? endTime,
     Wrapped<int?>? id,
     Wrapped<DateTime?>? startTime,
   }) {
     return DailyItemView(
       content: (content != null ? content.value : this.content),
+      endTime: (endTime != null ? endTime.value : this.endTime),
       id: (id != null ? id.value : this.id),
       startTime: (startTime != null ? startTime.value : this.startTime),
     );

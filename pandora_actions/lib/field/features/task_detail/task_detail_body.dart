@@ -32,6 +32,7 @@ class TaskDetailBody extends StatefulWidget {
     this.onBack,
     this.notificationNotice,
     this.focusCommentId,
+    this.initialMoveDay,
   });
 
   /// 任务标识（路由 `/task/:id`）。必填；空串会如实报「不存在」，不发请求。
@@ -48,6 +49,7 @@ class TaskDetailBody extends StatefulWidget {
   final VoidCallback? onBack;
   final Widget? notificationNotice;
   final int? focusCommentId;
+  final DateTime? initialMoveDay;
 
   @override
   State<TaskDetailBody> createState() => TaskDetailBodyState();
@@ -68,6 +70,7 @@ class TaskDetailBodyState extends State<TaskDetailBody> {
   bool? _syncedVisible;
 
   bool _visibilityScheduled = false;
+  bool _moveAttempted = false;
 
   /// 页面此刻是否真的可见（声明值 ∧ 路由值），用于加载与空态判断。
   bool get _effectiveVisible => _declaredVisible && _routeVisible;
@@ -87,6 +90,7 @@ class TaskDetailBodyState extends State<TaskDetailBody> {
       _controller.removeListener(_onControllerChanged);
       _controller.dispose();
       _controller = _createController();
+      _moveAttempted = false;
       _syncedVisible = null; // 新控制器必须重新同步一次（同值也要）
       _syncControllerVisibility();
     }
@@ -119,6 +123,17 @@ class TaskDetailBodyState extends State<TaskDetailBody> {
   }
 
   void _onControllerChanged() {
+    final target = widget.initialMoveDay;
+    if (target != null && !_moveAttempted && _controller.isReady) {
+      _moveAttempted = true;
+      scheduleMicrotask(() {
+        if (!mounted) return;
+        if (!_controller.beginMoveToDay(target)) {
+          ScaffoldMessenger.maybeOf(context)
+              ?.showSnackBar(const SnackBar(content: Text('当前任务不允许修改日期。')));
+        }
+      });
+    }
     if (mounted) setState(() {});
   }
 

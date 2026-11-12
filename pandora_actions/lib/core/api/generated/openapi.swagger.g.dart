@@ -1327,6 +1327,9 @@ DailyItemCreateRequest _$DailyItemCreateRequestFromJson(
   Map<String, dynamic> json,
 ) => DailyItemCreateRequest(
   content: json['content'] as String,
+  endTime: json['end_time'] == null
+      ? null
+      : DateTime.parse(json['end_time'] as String),
   startTime: DateTime.parse(json['start_time'] as String),
 );
 
@@ -1334,6 +1337,7 @@ Map<String, dynamic> _$DailyItemCreateRequestToJson(
   DailyItemCreateRequest instance,
 ) => <String, dynamic>{
   'content': instance.content,
+  'end_time': instance.endTime?.toIso8601String(),
   'start_time': instance.startTime.toIso8601String(),
 };
 
@@ -1341,6 +1345,9 @@ DailyItemEditRequest _$DailyItemEditRequestFromJson(
   Map<String, dynamic> json,
 ) => DailyItemEditRequest(
   content: json['content'] as String?,
+  endTime: json['end_time'] == null
+      ? null
+      : DateTime.parse(json['end_time'] as String),
   startTime: json['start_time'] == null
       ? null
       : DateTime.parse(json['start_time'] as String),
@@ -1350,12 +1357,16 @@ Map<String, dynamic> _$DailyItemEditRequestToJson(
   DailyItemEditRequest instance,
 ) => <String, dynamic>{
   'content': instance.content,
+  'end_time': instance.endTime?.toIso8601String(),
   'start_time': instance.startTime?.toIso8601String(),
 };
 
 DailyItemView _$DailyItemViewFromJson(Map<String, dynamic> json) =>
     DailyItemView(
       content: json['content'] as String?,
+      endTime: json['end_time'] == null
+          ? null
+          : DateTime.parse(json['end_time'] as String),
       id: (json['id'] as num?)?.toInt(),
       startTime: json['start_time'] == null
           ? null
@@ -1365,6 +1376,7 @@ DailyItemView _$DailyItemViewFromJson(Map<String, dynamic> json) =>
 Map<String, dynamic> _$DailyItemViewToJson(DailyItemView instance) =>
     <String, dynamic>{
       'content': instance.content,
+      'end_time': instance.endTime?.toIso8601String(),
       'id': instance.id,
       'start_time': instance.startTime?.toIso8601String(),
     };
