@@ -11,7 +11,7 @@ enum NotificationInboxFilter {
 
 enum NotificationCategory {
   all('ALL', '全部类型'),
-  review('REVIEW', '审核与关闭'),
+  review('REVIEW', '审核与验收'),
   comment('COMMENT', '评论'),
   update('UPDATE', '任务变更');
 

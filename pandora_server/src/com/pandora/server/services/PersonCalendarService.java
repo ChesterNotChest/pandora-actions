@@ -22,8 +22,8 @@ import java.util.List;
  * 人员目录/资料可见性不替代该授权。目标不存在或停用返回 404，无权返回 403。
  *
  * <p>计数同时 AND 三件事：目标人员有效 {@code task_user} 关联、查看者原有任务范围、
- * 截止时间落在业务月半开区间。{@code completed} 只计已关闭；{@code executable}
- * 计进行中+已关闭；待审核/已驳回排除。不在服务端计算或舍入百分比。
+ * 截止时间落在业务月半开区间。{@code completed} 只计已完成；{@code executable}
+ * 计进行中+已完成；待审核/已驳回排除。不在服务端计算或舍入百分比。
  */
 @Service
 public class PersonCalendarService {

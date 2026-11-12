@@ -32,6 +32,8 @@ public class JpaAdminAuditRecorder implements AdminAuditRecorder {
 
     private final AuditAppender appender;
     private final AuditFailureWriter failureWriter;
+    @org.springframework.beans.factory.annotation.Autowired
+    private TaskVersionRecorder versions;
 
     public JpaAdminAuditRecorder(AuditAppender appender, AuditFailureWriter failureWriter) {
         this.appender = appender;
@@ -43,12 +45,17 @@ public class JpaAdminAuditRecorder implements AdminAuditRecorder {
     public void record(long actorId, AuditAction action, AuditTargetType targetType,
                        Long targetId, AuditRelatedType relatedType, Long relatedId,
                        AuditSnapshot before, AuditSnapshot after) {
+        if (TaskRestoreContext.active() && targetType == AuditTargetType.TASK && action != AuditAction.TASK_RESTORE) return;
         appender.appendSuccess(actorId, action, targetType, targetId,
                 relatedType, relatedId, before, after);
+        if (versions != null && targetType == AuditTargetType.TASK && targetId != null && action != AuditAction.TASK_RESTORE) {
+            versions.record(actorId, action, targetId, null);
+        }
     }
 
     @Override
     public void failure(AuditEvent event, RuntimeException cause) {
+        if (TaskRestoreContext.active() && event != null && event.targetType() == AuditTargetType.TASK) return;
         if (event == null || cause == null) {
             return;
         }

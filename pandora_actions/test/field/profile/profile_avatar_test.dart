@@ -13,7 +13,7 @@ import 'package:pandora_actions/field/features/profile/profile_models.dart';
 import 'package:pandora_actions/field/features/profile/profile_overview.dart';
 import 'package:pandora_actions/field/pages/field_profile_page.dart';
 import 'package:pandora_actions/shared/avatar/avatar_picker.dart';
-import 'package:pandora_actions/shared/avatar/avatar_repository.dart';
+import 'package:pandora_actions/core/avatar/avatar_repository.dart';
 
 import '../../support/avatar_test_support.dart';
 import 'profile_test_doubles.dart';

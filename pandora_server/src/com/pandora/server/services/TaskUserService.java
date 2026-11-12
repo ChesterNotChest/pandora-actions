@@ -38,7 +38,7 @@ import java.util.Set;
  * <p>本类持有事务边界，控制器只做请求接入。三条不变量：
  * <ol>
  *   <li><b>关联写入不改变任务状态。</b>关联人不是任务的内容字段，写入它不触发审核，
- *       也不因任务已通过而重审；已关闭任务不允许写入关联人。</li>
+ *       也不因任务已通过而重审；已完成任务不允许写入关联人。</li>
  *   <li><b>个人名单只改本人关系行的展示顺序。</b>不要求任务增改权限，不改变任务状态，
  *       不删除关联事实；取消展示只清空顺序。</li>
  *   <li><b>移除关联与清空展示顺序在同一个对象操作里完成</b>（{@link TaskUser#disable()}），
@@ -145,7 +145,7 @@ public class TaskUserService {
      * <p>移除的关联<b>同时清空展示顺序</b>，个人名单不会残留已失效任务的顺序。
      * 重复提交同一用户按一条处理（幂等成功），不映射成唯一性冲突。
      *
-     * @throws ApiException 任务不存在、无权限、任务已关闭，或锁后出现未覆盖锁的新关联
+     * @throws ApiException 任务不存在、无权限、任务已完成，或锁后出现未覆盖锁的新关联
      *                      （{@code STATE_CONFLICT}）
      */
     @Transactional
@@ -156,7 +156,7 @@ public class TaskUserService {
             throw ApiException.forbidden();
         }
         if (snapshot.status() == TaskStatus.CLOSED || snapshot.status() == TaskStatus.TO_BE_CLOSED) {
-            throw ApiException.stateConflict("已关闭或待关闭的任务不可修改关联人");
+            throw ApiException.stateConflict("已完成或待验收的任务不可修改关联人");
         }
         List<Long> lockedUserIds = affectedUserIds(taskId, userIds);
         lockAssignees(lockedUserIds);
@@ -167,7 +167,7 @@ public class TaskUserService {
             throw ApiException.forbidden();
         }
         if (locked.status() == TaskStatus.CLOSED || locked.status() == TaskStatus.TO_BE_CLOSED) {
-            throw ApiException.stateConflict("已关闭或待关闭的任务不可修改关联人");
+            throw ApiException.stateConflict("已完成或待验收的任务不可修改关联人");
         }
         List<TaskUser> current = repository.findByTaskIdOrderByIdAscForUpdate(taskId);
         requireAssigneeLocksCoverCurrent(current, lockedUserIds);
@@ -292,7 +292,7 @@ public class TaskUserService {
      *
      * <p>十条上限<b>只</b>作用于这个场景：候选读取与日周月视图都不受它限制。
      * 有效关联不足十条就返回实际条数，不伪造、不重复补足。任务状态如实返回 ——
-     * 待审核与已驳回不会因为出现在这里而被显示成进行中或已关闭。
+     * 待审核与已驳回不会因为出现在这里而被显示成进行中或已完成。
      */
     @Transactional(readOnly = true)
     public List<TaskSummaryResponse> homeTopTen(long actorId) {
@@ -310,7 +310,7 @@ public class TaskUserService {
      * 因此今天上午 8 点的任务在上午 10 点查询时仍然入选；昨天 23:59 的任务不入选。
      * 边界日来自 {@link BusinessTime}，与任务模块共用业务时区（默认 +08:00）。
      *
-     * <p>只展示进行中任务，待审核、已驳回与已关闭都不进入本场景；任务逻辑删除、关联
+     * <p>只展示进行中任务，待审核、已驳回与已完成都不进入本场景；任务逻辑删除、关联
      * 失效或无查看权限同样排除。状态、日期、权限过滤与排序先于十条上限在同一条 SQL
      * 内完成（过滤先于 limit），不足十条返回实际条数，不补假数据。
      *

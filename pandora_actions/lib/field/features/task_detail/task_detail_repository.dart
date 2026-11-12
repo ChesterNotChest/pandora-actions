@@ -47,7 +47,7 @@ abstract interface class TaskDetailRepository {
   /// 逻辑删除。服务端保留记录并使其不再出现在任务读取中。
   Future<void> deleteTask(String taskId);
 
-  /// 申请关闭（兼容 terminate 路径）：进行中 → 待关闭，不记录完成时间。
+  /// 申请验收（兼容 terminate 路径）：进行中 → 待验收，不记录完成时间。
   Future<TaskDetailView> terminateTask(String taskId);
 }
 
@@ -95,27 +95,6 @@ class UnavailableTaskDetailRepository implements TaskDetailRepository {
   @override
   Future<TaskDetailView> terminateTask(String taskId) =>
       Future<TaskDetailView>.error(TaskDetailFailure.unavailable);
-}
-
-/// 关联人候选读取端口（编辑任务关联人时使用）。
-///
-/// 与任务详情分开：关联人候选来自人员目录，属于另一份读取关注点，且必须
-/// 只返回「本人有效关联且可查看」的对象（`backend--task-user`）。分页/搜索
-/// 形状由真实契约确定，本端口只声明页面需要的最小能力。
-abstract interface class TaskAssigneeDirectory {
-  Future<List<TaskPerson>> searchAssignable(String query);
-}
-
-/// 未连接人员目录时的默认实现：**显式失败**。
-///
-/// 返回空列表会被读成「没有可选人员」，那是把「能力未接入」伪装成真实的空结果，
-/// 因此这里必须报失败。
-class UnavailableTaskAssigneeDirectory implements TaskAssigneeDirectory {
-  const UnavailableTaskAssigneeDirectory();
-
-  @override
-  Future<List<TaskPerson>> searchAssignable(String query) =>
-      Future<List<TaskPerson>>.error(TaskDetailFailure.unavailable);
 }
 
 /// A task review bound to the original notification request, never a newer round.

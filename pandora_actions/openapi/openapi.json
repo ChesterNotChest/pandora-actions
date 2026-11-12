@@ -554,6 +554,34 @@
         },
         "type": "object"
       },
+      "ApiResponsePageResultTaskHistoryTask": {
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/PageResultTaskHistoryTask"
+          },
+          "error": {
+            "$ref": "#/components/schemas/ApiError"
+          },
+          "success": {
+            "type": "boolean"
+          }
+        },
+        "type": "object"
+      },
+      "ApiResponsePageResultTaskHistoryVersion": {
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/PageResultTaskHistoryVersion"
+          },
+          "error": {
+            "$ref": "#/components/schemas/ApiError"
+          },
+          "success": {
+            "type": "boolean"
+          }
+        },
+        "type": "object"
+      },
       "ApiResponsePageResultTaskSummaryResponse": {
         "properties": {
           "data": {
@@ -656,6 +684,20 @@
         "properties": {
           "data": {
             "$ref": "#/components/schemas/TaskDetailResponse"
+          },
+          "error": {
+            "$ref": "#/components/schemas/ApiError"
+          },
+          "success": {
+            "type": "boolean"
+          }
+        },
+        "type": "object"
+      },
+      "ApiResponseTaskHistoryDetail": {
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/TaskHistoryDetail"
           },
           "error": {
             "$ref": "#/components/schemas/ApiError"
@@ -790,6 +832,7 @@
               "TASK_RESUBMIT",
               "TASK_TERMINATE",
               "TASK_ASSIGNEES_REPLACE",
+              "TASK_RESTORE",
               "PERSONAL_TOP_TASKS_UPDATE",
               "JOURNAL_CREATE",
               "JOURNAL_UPDATE",
@@ -1982,6 +2025,58 @@
         },
         "type": "object"
       },
+      "PageResultTaskHistoryTask": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/TaskHistoryTask"
+            },
+            "type": "array"
+          },
+          "last": {
+            "type": "boolean"
+          },
+          "page": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "size": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "total": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "PageResultTaskHistoryVersion": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/TaskHistoryVersion"
+            },
+            "type": "array"
+          },
+          "last": {
+            "type": "boolean"
+          },
+          "page": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "size": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "total": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
       "PageResultTaskSummaryResponse": {
         "properties": {
           "items": {
@@ -2459,6 +2554,195 @@
         ],
         "type": "object"
       },
+      "TaskHistoryDetail": {
+        "properties": {
+          "canRestore": {
+            "type": "boolean"
+          },
+          "currentToken": {
+            "type": "string"
+          },
+          "latestVersionId": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "snapshot": {
+            "$ref": "#/components/schemas/TaskHistorySnapshot"
+          },
+          "version": {
+            "$ref": "#/components/schemas/TaskHistoryVersion"
+          }
+        },
+        "type": "object"
+      },
+      "TaskHistoryPerson": {
+        "properties": {
+          "id": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "TaskHistoryRestoreRequest": {
+        "properties": {
+          "expectedToken": {
+            "minLength": 1,
+            "pattern": "[a-f0-9]{64}",
+            "type": "string"
+          },
+          "restoreAssignees": {
+            "type": "boolean"
+          },
+          "restoreTags": {
+            "type": "boolean"
+          },
+          "versionId": {
+            "exclusiveMinimum": 0,
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "expectedToken",
+          "versionId"
+        ],
+        "type": "object"
+      },
+      "TaskHistorySnapshot": {
+        "properties": {
+          "allDay": {
+            "type": "boolean"
+          },
+          "assignees": {
+            "items": {
+              "$ref": "#/components/schemas/TaskHistoryPerson"
+            },
+            "type": "array"
+          },
+          "completedTime": {
+            "type": "string"
+          },
+          "createdTime": {
+            "type": "string"
+          },
+          "creatorId": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "creatorName": {
+            "type": "string"
+          },
+          "detail": {
+            "type": "string"
+          },
+          "disabled": {
+            "type": "boolean"
+          },
+          "endTime": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "startTime": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "tags": {
+            "items": {
+              "$ref": "#/components/schemas/TaskHistoryTag"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "TaskHistoryTag": {
+        "properties": {
+          "color": {
+            "type": "string"
+          },
+          "id": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "TaskHistoryTask": {
+        "properties": {
+          "disabled": {
+            "type": "boolean"
+          },
+          "id": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "lastChangedAt": {
+            "type": "string"
+          },
+          "lastChangedBy": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "versionCount": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "TaskHistoryVersion": {
+        "properties": {
+          "action": {
+            "type": "string"
+          },
+          "actorId": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "actorName": {
+            "type": "string"
+          },
+          "id": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "recordedAt": {
+            "type": "string"
+          },
+          "sourceVersionId": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "summary": {
+            "type": "string"
+          },
+          "taskId": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "version": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
       "TaskReviewRequest": {
         "properties": {
           "decision": {
@@ -2772,6 +3056,220 @@
         "summary": "校验当前管理端会话",
         "tags": [
           "认证"
+        ]
+      }
+    },
+    "/api/admin/task-history": {
+      "get": {
+        "operationId": "tasks",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Authorization",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "keyword",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "format": "int32",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "size",
+            "required": false,
+            "schema": {
+              "default": 20,
+              "format": "int32",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponsePageResultTaskHistoryTask"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "tags": [
+          "task-history-controller"
+        ]
+      }
+    },
+    "/api/admin/task-history/{taskId}/restore": {
+      "post": {
+        "operationId": "restore",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Authorization",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "taskId",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TaskHistoryRestoreRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseTaskHistoryDetail"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "tags": [
+          "task-history-controller"
+        ]
+      }
+    },
+    "/api/admin/task-history/{taskId}/versions": {
+      "get": {
+        "operationId": "versions",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Authorization",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "taskId",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "format": "int32",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "size",
+            "required": false,
+            "schema": {
+              "default": 20,
+              "format": "int32",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponsePageResultTaskHistoryVersion"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "tags": [
+          "task-history-controller"
+        ]
+      }
+    },
+    "/api/admin/task-history/{taskId}/versions/{versionId}": {
+      "get": {
+        "operationId": "detail_3",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Authorization",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "taskId",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "path",
+            "name": "versionId",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseTaskHistoryDetail"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "tags": [
+          "task-history-controller"
         ]
       }
     },

@@ -212,7 +212,7 @@ void main() {
       addTearDown(harness.dispose);
       final repository = TaskDetailApiRepository(api);
       final pending = await repository.loadTask('55');
-      expect(pending.status.label, '待关闭');
+      expect(pending.status.label, '待验收');
       expect(pending.completedAt, isNull);
       expect(pending.availableActions, {
         TaskDetailAction.accept,
@@ -221,7 +221,7 @@ void main() {
       final result = accept
           ? await repository.acceptTask('55')
           : await repository.rejectTask('55');
-      expect(result.status.label, accept ? '已关闭' : '进行中');
+      expect(result.status.label, accept ? '已完成' : '进行中');
       expect(result.completedAt != null, accept);
     });
   }

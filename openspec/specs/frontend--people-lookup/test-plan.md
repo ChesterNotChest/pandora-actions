@@ -125,3 +125,37 @@ Mapping only. Each concrete test/check locator has its own nested checkbox: `[X]
   - [X] pandora_actions/test/shared/people_lookup_api_repository_test.dart::Business access empty success, forbidden, revocation and errors
 - Assertion scope: 日志探测收到 400 时抛出读取错误，`canViewBusiness` 不会变成 false；500/401 同样抛出。
 - Coverage note: API 层断言错误不被当作无权；人员页对 400 的具体错误文案/重试未直接断言。
+
+### Requirement: 职工树选择模式与可移除已选标签
+
+#### Scenario: 跨团队多选及移除
+
+- Test/check:
+  - [X] pandora_actions/test/field/task_detail/task_detail_page_test.dart::关联人：只读展示与编辑态移除、浮层选择（真实交互）
+- Assertion scope: 调用方详情页移除一个关联人，再在共享选择器勾回确认后该人员显示。
+- Coverage note: 未直接覆盖跨团队多选、移除某标签后其余选择保留、列表勾选同步以及确认只返回剩余人员。
+
+#### Scenario: 单选及取消
+
+- Test/check:
+  - [X] pandora_actions/test/admin/organization/organization_empty_picker_test.dart::空候选显示字段说明、禁用选择且可清空已有可选负责人
+- Assertion scope: 表单初始负责人标签可移除，保存回调收到空负责人。
+- Coverage note: 未覆盖树内甲改乙只剩乙标签、取消保持甲及确认空选择返回调用方的单选模式合同。
+
+#### Scenario: 浏览与选人权限分离
+
+- Test/check:
+  - [X] pandora_actions/test/shared/people_lookup_page_test.dart::deniedPeopleAreGrayAndDisabledWithoutDialog
+  - [X] pandora_actions/test/shared/people_lookup_page_test.dart::allowedPersonIdsOnlyNarrowsCandidatesNotAuthorizes
+- Assertion scope: 纯浏览明确无权人员灰显、禁用且不弹对话框；allowedPersonIds 仅收窄候选并回调人员摘要，不授予目标数据权限。
+- Coverage note: 两例均不是 selectionMode；尚未验证同一无权查看日志人员在选择模式可选且写入仍由服务端授权。
+
+### Requirement: 人员树路径可点击定位祖先层级
+
+#### Scenario: 点击部门路径
+
+- Test/check:
+  - [X] pandora_actions/test/shared/people_lookup_page_test.dart::逐级进入返回、限定候选去重、最底层点击人员不执行操作
+  - [X] pandora_actions/test/shared/people_lookup_page_test.dart::迟到搜索响应不能覆盖新查询，失败不冒充空结果并可重试
+- Assertion scope: 逐级进入后通过返回按钮回到团队/部门，限定候选去重；同层旧搜索结果不覆盖新搜索，失败可重试。
+- Coverage note: 未点击部门 breadcrumb，未带已选人员跨层返回，也未断言旧团队请求对部门结果的隔离或恢复搜索/滚动位置。

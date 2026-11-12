@@ -10,8 +10,8 @@ Spec: [spec.md](spec.md)
 
 - Test/check:
   - [X] pandora_actions/test/field/task_detail/task_detail_annotation_flow_test.dart::已关闭任务仍可发表评论且评论区内没有删除入口
-  - [X] pandora_actions/test/field/annotations/annotation_sections_test.dart::task本人及他人评论均无删除入口，新发表后仍不可删除
-- Assertion scope: 页面用例用 `closed` 任务视图和注入的评论/标签端口，断言一般编辑与标签编辑入口都不出现、评论输入仍可发表、发表后评论区范围内没有删除文字，且创建者逻辑删除入口仍在；组件用例断言本人、他人和新发表评论都没有删除入口。
+  - [X] pandora_actions/test/field/annotations/annotation_sections_test.dart::${type.name}本人及他人评论均无删除入口，新发表后仍不可删除
+- Assertion scope: type 遍历 AnnotationTarget.values（task、journal）；页面用例用 `closed` 任务视图和注入的评论/标签端口，断言一般编辑与标签编辑入口都不出现、评论输入仍可发表、发表后评论区范围内没有删除文字，且创建者逻辑删除入口仍在；组件用例断言本人、他人和新发表评论都没有删除入口。
 - Coverage note: 页面用例补齐旧表缺失的“已关闭任务仍可评论”页面集成断言；组件用例负责评论组件自身的删除入口缺失。
 
 #### Scenario: 独立失败
@@ -26,10 +26,9 @@ Spec: [spec.md](spec.md)
 #### Scenario: 新旧任务评论均不可删除
 
 - Test/check:
-  - [X] pandora_actions/test/field/annotations/annotation_sections_test.dart::task本人及他人评论均无删除入口，新发表后仍不可删除
-  - [X] pandora_actions/test/field/annotations/annotation_sections_test.dart::journal本人及他人评论均无删除入口，新发表后仍不可删除
+  - [X] pandora_actions/test/field/annotations/annotation_sections_test.dart::${type.name}本人及他人评论均无删除入口，新发表后仍不可删除
   - [X] pandora_actions/test/field/task_detail/task_detail_annotation_flow_test.dart::已关闭任务仍可发表评论且评论区内没有删除入口
-- Assertion scope: 任务和日志两个宿主都断言本人、他人、新发表三类评论没有删除入口；页面用例把断言限定在评论区范围内，另证明任务自身的逻辑删除入口不会与评论删除混淆。
+- Assertion scope: type 遍历 AnnotationTarget.values（task、journal）；任务和日志两个宿主都断言本人、他人、新发表三类评论没有删除入口；页面用例把断言限定在评论区范围内，另证明任务自身的逻辑删除入口不会与评论删除混淆。
 - Coverage note: 旧评论、新评论与两个评论宿主均已覆盖。
 
 ### Requirement: 任务详情支持多标签且独立保存标记
@@ -111,8 +110,8 @@ Spec: [spec.md](spec.md)
 #### Scenario: 已关闭任务没有后续动作
 
 - Test/check:
-  - [X] pandora_actions/test/field/task_detail/task_detail_page_test.dart::已关闭任务不提供审核重提或终止，不常驻重复规则说明
-  - [X] pandora_actions/test/field/task_detail/task_detail_page_test.dart::待审核与已驳回不提供删除入口，进行中与已关闭保留
+  - [X] pandora_actions/test/field/task_detail/task_detail_page_test.dart::已完成任务不提供审核重提或终止，不常驻重复规则说明
+  - [X] pandora_actions/test/field/task_detail/task_detail_page_test.dart::待审核与已驳回不提供删除入口，进行中与已完成保留
   - [X] pandora_actions/test/field/task_detail/task_detail_controller_test.dart::已关闭任务不能进入编辑，也不能提交内容或关系变更
   - [X] pandora_actions/test/field/task_detail/task_detail_annotation_flow_test.dart::已关闭任务仍可发表评论且评论区内没有删除入口
 - Assertion scope: 已关闭页面断言没有编辑、重提、接受、驳回、申请关闭，状态仍为已关闭且完成时间可显示；删除矩阵断言已关闭创建者仍保留删除入口；控制器断言不能开始编辑或提交内容/关联人；评论页用例断言关闭后仍可评论且没有标签编辑入口。
@@ -123,8 +122,8 @@ Spec: [spec.md](spec.md)
 - Test/check:
   - [X] pandora_actions/test/field/task_detail/task_detail_page_test.dart::名称、进度、详情、关联人、截止时间在场；不出现优先级/紧急程度/职称/百分比
   - [X] pandora_actions/test/field/task_detail/task_detail_page_test.dart::四种状态各自如实呈现，不把待审核伪装成进行中
-- Assertion scope: 第一例断言页面没有 `%`，进度区显示真实状态；第二例遍历状态断言各状态文字本身出现，不存在零值、日志数或时间比例生成的百分比文本。
-- Coverage note: 两条页面用例共同覆盖“进度区域显示真实状态”。
+- Assertion scope: 默认进行中页面断言没有百分号并显示真实状态；另一用例遍历 TaskStatus.values，只断言各状态标签和任务名称出现。
+- Coverage note: 尚未逐一在五状态下断言百分比缺失；状态循环不直接检查零值、日志数或时间比例生成的百分比，不能由状态标签存在推断。
 
 ### Requirement: 员工端任务文本编辑栏显示计数上限
 
@@ -210,7 +209,7 @@ Spec: [spec.md](spec.md)
 #### Scenario: 已关闭任务没有编辑入口
 
 - Test/check:
-  - [X] pandora_actions/test/field/task_detail/task_detail_page_test.dart::已关闭任务不提供审核重提或终止，不常驻重复规则说明
+  - [X] pandora_actions/test/field/task_detail/task_detail_page_test.dart::已完成任务不提供审核重提或终止，不常驻重复规则说明
   - [X] pandora_actions/test/field/task_detail/task_detail_controller_test.dart::已关闭任务不能进入编辑，也不能提交内容或关系变更
   - [X] pandora_actions/test/field/task_detail/task_detail_time_and_limits_test.dart::过期编辑提交被服务端拒绝时保留详情并提示刷新
   - [X] pandora_actions/test/field/task_detail/task_detail_page_test.dart::服务端校验失败：字段错误展示且草稿保留
@@ -400,25 +399,25 @@ Spec: [spec.md](spec.md)
 #### Scenario: 待审核详情没有删除入口
 
 - Test/check:
-  - [X] pandora_actions/test/field/task_detail/task_detail_page_test.dart::待审核与已驳回不提供删除入口，进行中与已关闭保留
-  - [X] pandora_actions/test/field/task_detail/task_close_review_test.dart::待关闭仅上级可审核，通过关闭、驳回恢复进行中
+  - [X] pandora_actions/test/field/task_detail/task_detail_page_test.dart::待审核与已驳回不提供删除入口，进行中与已完成保留
+  - [X] pandora_actions/test/field/task_detail/task_close_review_test.dart::待验收仅上级可审核，通过关闭、驳回恢复进行中
 - Assertion scope: 待审核创建者页面没有“删除任务”；待关闭待处理时同样没有删除入口。
 - Coverage note: 删除矩阵按状态逐项断言，待关闭另由关闭审核用例覆盖。
 
 #### Scenario: 已驳回详情没有删除入口
 
 - Test/check:
-  - [X] pandora_actions/test/field/task_detail/task_detail_page_test.dart::待审核与已驳回不提供删除入口，进行中与已关闭保留
+  - [X] pandora_actions/test/field/task_detail/task_detail_page_test.dart::待审核与已驳回不提供删除入口，进行中与已完成保留
 - Assertion scope: 已驳回创建者页面只有“修改并重新提交”，没有“删除任务”。
 - Coverage note: 同一用例还断言进行中/已关闭保留删除入口。
 
 #### Scenario: 进行中与已关闭仍可删除
 
 - Test/check:
-  - [X] pandora_actions/test/field/task_detail/task_detail_page_test.dart::待审核与已驳回不提供删除入口，进行中与已关闭保留
+  - [X] pandora_actions/test/field/task_detail/task_detail_page_test.dart::待审核与已驳回不提供删除入口，进行中与已完成保留
   - [X] pandora_actions/test/field/task_detail/task_detail_time_and_limits_test.dart::确认删除后调用删除接口并离开详情
-- Assertion scope: 进行中、已关闭创建者页面都出现“删除任务”；确认后只调用删除接口，成功后按来源合同离开详情。
-- Coverage note: 入口矩阵与成功确认分别由页面用例和删除用例覆盖；失败/冲突路径由下列场景覆盖。
+- Assertion scope: 进行中、已完成创建者页面都出现“删除任务”；进行中确认用例只调用删除接口，成功后按来源合同离开详情。
+- Coverage note: 状态矩阵只核对进行中/已完成可见删除入口；点击确认成功并离开详情的用例仅构造进行中，已完成的完整删除交互尚无直接断言。
 
 #### Scenario: 服务端状态冲突不当作删除成功
 
@@ -433,16 +432,23 @@ Spec: [spec.md](spec.md)
 #### Scenario: 创建者申请关闭
 
 - Test/check:
-  - [X] pandora_actions/test/field/task_detail/task_detail_page_test.dart::确认对话框：取消不产生请求；确认后待关闭且不记录完成时间
-- Assertion scope: 取消不产生请求；确认后只调用 `terminate`，页面显示待关闭，不显示完成时间。
+  - [X] pandora_actions/test/field/task_detail/task_detail_page_test.dart::确认对话框：取消不产生请求；确认后待验收且不记录完成时间
+- Assertion scope: 取消不产生请求；确认后只调用 `terminate`，页面显示待验收，不显示完成时间。
 - Coverage note: 同一用例覆盖取消与确认两个分支。
 
 #### Scenario: 上级审核关闭申请
 
 - Test/check:
-  - [X] pandora_actions/test/field/task_detail/task_close_review_test.dart::待关闭仅上级可审核，通过关闭、驳回恢复进行中
-- Assertion scope: 待关闭仅严格上级出现接受/驳回；接受后状态 closed 且记录完成时间；驳回后状态 ongoing 且无完成时间；成功提示与结果一致。
+  - [X] pandora_actions/test/field/task_detail/task_close_review_test.dart::待验收仅上级可审核，通过关闭、驳回恢复进行中
+- Assertion scope: 待验收仅严格上级出现接受/驳回；接受后状态 closed 且记录完成时间；驳回后状态 ongoing 且无完成时间；成功提示与结果一致。
 - Coverage note: 创建者视角同时断言没有审核、删除、编辑或申请关闭入口。
+
+#### Scenario: 最高层创建者直接完成
+
+- Test/check:
+  - [X] pandora_actions/test/field/task_detail/task_detail_page_test.dart::已完成任务不提供审核重提或终止，不常驻重复规则说明
+- Assertion scope: 注入 closed 响应后的页面显示已完成/完成时间，不显示验收、重提、审核、编辑或重复规则提示。
+- Coverage note: 没有从最高层进行中任务点击验收到直接完成的交互用例，未断言该次成功提示不称等待上级审核。此用例只覆盖已完成结果的静态呈现。
 
 ### Requirement: 新建任务表单提供初始标签选择
 
@@ -496,11 +502,11 @@ Spec: [spec.md](spec.md)
 
 - Test/check:
   - [X] pandora_actions/test/api_field/task_detail_api_test.dart::审核资格只消费服务端投影且不扫描组织目录
-  - [X] pandora_actions/test/api_field/task_detail_api_test.dart::关闭申请通过生成 DTO 解码并审核：true
+  - [X] pandora_actions/test/api_field/task_detail_api_test.dart::关闭申请通过生成 DTO 解码并审核：$accept
   - [X] pandora_actions/test/field/task_detail/task_detail_page_test.dart::严格上级接受后进行中，并给出成功文字
   - [X] pandora_actions/test/field/task_detail/task_detail_page_test.dart::严格上级驳回后转为已驳回，不显示完成时间
-  - [X] pandora_actions/test/field/task_detail/task_close_review_test.dart::待关闭仅上级可审核，通过关闭、驳回恢复进行中
-- Assertion scope: 待审核 API 用例断言 `reviewEligible=true` 时角色为严格上级、接受与驳回都在动作集合，且没有部门/团队/成员/用户关系或 `/api/users` 集合扫描；待关闭 API 用例断言接受/驳回动作；页面用例断言接受/驳回按钮及状态结果。
+  - [X] pandora_actions/test/field/task_detail/task_close_review_test.dart::待验收仅上级可审核，通过关闭、驳回恢复进行中
+- Assertion scope: accept 遍历 true、false；待审核 API 用例断言 `reviewEligible=true` 时角色为严格上级、接受与驳回都在动作集合，且没有部门/团队/成员/用户关系或 `/api/users` 集合扫描；待关闭 API 用例断言接受/驳回动作；页面用例断言接受/驳回按钮及状态结果。
 - Coverage note: 页面用例使用假仓储的 `viewerRole.strictSuperior`，不经过真实 API 投影；API 用例覆盖投影解码与禁止扫描。两类合起来覆盖场景，但没有单条“真实 API + 页面渲染”的端到端用例。
 
 #### Scenario: 投影为无权或字段缺失
@@ -579,3 +585,13 @@ Spec: [spec.md](spec.md)
   - [X] pandora_actions/test/field/home/home_review_entry_test.dart::通知实际返回链：列表、详情、任务、详情、列表、首页并更新已读
 - Assertion scope: 新用例让 `TASK_CONTENT_UPDATED` 通知进入待审核任务，且任务投影明确为 `strictSuperior`；仍断言详情可读、没有接受/驳回或“同意”，不把查看型来源当作审核令牌。任务评论通知用例断言进入任务详情后高亮“通知对应评论”并显示原评论正文，没有接受/驳回。生产链用例断言 `TASK_CONTENT_UPDATED` 实际返回链并更新已读，任务页没有接受/驳回。
 - Coverage note: 新用例补上了旧生产链用例未设置 `reviewEligible` 的资格边界；通知说明、commentId 定位和返回链分别由任务评论通知用例与生产链用例覆盖。
+
+### Requirement: 任务关联人选择复用职工树
+
+#### Scenario: 新建与编辑共享交互
+
+- Test/check:
+  - [X] pandora_actions/test/field/task_detail/task_detail_page_test.dart::关联人：只读展示与编辑态移除、浮层选择（真实交互）
+  - [X] pandora_actions/test/field/task_detail/task_create_page_test.dart::新建任务页提交生成真实领域草稿并回到详情回调
+- Assertion scope: 详情编辑移除李二后通过共享选择器勾回并确认，人员重新出现；创建页只验证空关联人草稿随 create 提交。
+- Coverage note: 未覆盖创建页非空已选标签、跨团队选择/取消回写；详情用例只核对单人移除与确认选回，不能证明完整共享交互矩阵。

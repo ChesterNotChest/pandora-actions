@@ -1,3 +1,4 @@
+import 'package:pandora_actions/core/people_lookup/people_lookup_repository.dart';
 import 'package:flutter/widgets.dart';
 import 'package:pandora_actions/core/auth/auth.dart';
 import 'package:pandora_actions/core/time/business_time.dart';
@@ -12,7 +13,7 @@ import 'package:pandora_actions/field/features/person_calendar/person_calendar_o
 import 'package:pandora_actions/field/features/personal_top_tasks/personal_top_tasks_repository.dart';
 import 'package:pandora_actions/field/features/profile/profile_repository.dart';
 import 'package:pandora_actions/field/features/task_detail/task_detail_repository.dart';
-import 'package:pandora_actions/shared/avatar/avatar_repository.dart';
+import 'package:pandora_actions/core/avatar/avatar_repository.dart';
 import 'package:pandora_actions/field/navigation/auth_session_profile_port.dart';
 
 /// 路由交给页面的依赖包。
@@ -91,7 +92,7 @@ class FieldPageDependencies {
   TaskDetailRepository? get taskDetailRepository =>
       dataSources?.taskDetailRepository;
 
-  TaskAssigneeDirectory? get assigneeDirectory =>
+  PeopleLookupRepository? get assigneeDirectory =>
       dataSources?.assigneeDirectory;
 
   AiAnalysisRepository? get aiRepository => dataSources?.aiRepository;

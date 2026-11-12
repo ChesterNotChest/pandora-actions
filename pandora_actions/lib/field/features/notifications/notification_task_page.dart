@@ -1,3 +1,4 @@
+import 'package:pandora_actions/core/people_lookup/people_lookup_repository.dart';
 import 'package:flutter/material.dart';
 import 'package:pandora_actions/core/errors/app_failure.dart';
 
@@ -136,7 +137,7 @@ class NotificationTaskPage extends StatefulWidget {
   final int notificationId;
   final NotificationRepository notifications;
   final TaskDetailRepository tasks;
-  final TaskAssigneeDirectory directory;
+  final PeopleLookupRepository directory;
   @override
   State<NotificationTaskPage> createState() => _TaskPageState();
 }

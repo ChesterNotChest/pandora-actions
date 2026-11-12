@@ -41,3 +41,13 @@
 - 构建：`flutter build web --no-pub -t lib/main_admin.dart --base-href=/admins/` 成功；静态分析无问题。
 - 后端全套真实 MySQL：`mvnw.cmd test`，`PANDORA_MYSQL_TEST=true`、`AI_REAL_MODEL_TEST=false` → 778 项中 777 通过、0 失败/错误、1 外部模型人工验收跳过；隔离库与账号已清理。
 - 范围：本轮只更新上述变化场景；未受影响的既有条目与有效历史记录保留。完整验证及限制见 [verify.md](../../changes/refine-calendar-time-admin-scope/verify.md)。
+
+### Requirement: 仅管理员提供独立任务历史入口
+
+#### Scenario: 管理员导航
+
+- Test/check:
+  - [X] pandora_actions/test/admin/shell/admin_nav_test.dart::六个条目包含独立任务历史入口，顺序与路径固定
+  - [X] pandora_actions/test/admin/shell/admin_nav_test.dart::四个基础条目对五种已认证职位一致可见，系统日志仅管理员可见
+- Assertion scope: 导航项及路径包含 task-history，遍历五种职位仅 administrator 能看到任务历史/系统日志，其他基础导航保持。
+- Coverage note: 未直接从非管理员深链进入任务历史页面并断言敏感数据为空；导航可见性不代替路由/API 鉴权。

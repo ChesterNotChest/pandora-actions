@@ -5,8 +5,10 @@ import 'package:flutter/material.dart';
 import '../../../core/auth/auth.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/time/business_time.dart';
-import '../../../shared/avatar/avatar_repository.dart';
-import '../../../shared/avatar/user_avatar.dart';
+
+import 'package:pandora_actions/core/avatar/avatar_repository.dart';
+import 'package:pandora_actions/core/avatar/user_avatar.dart';
+
 import 'home_models.dart';
 
 /// 首页真实会话问候：头像、姓名与业务时段。

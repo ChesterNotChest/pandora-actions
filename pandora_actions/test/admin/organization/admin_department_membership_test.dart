@@ -216,21 +216,19 @@ void main() {
       await tester.tap(find.byKey(OrganizationKeys.addDepartmentMember));
       await pumpUntilDialogSubmittable(tester);
 
-      await tester.tap(
-        find.byKey(OrganizationKeys.formField(OrgFieldIds.member)),
-      );
-      await pumpUntil(
+      await openPersonOptions(
         tester,
-        () => find.text('无部门庚（员工）').hitTestable().evaluate().isNotEmpty,
-        describe: '普通员工候选可见',
+        OrganizationKeys.formField(OrgFieldIds.member),
       );
-      expect(
-        find.text('安管（管理员）').hitTestable(),
+      await expectPersonOption(tester, '无部门庚（员工）', findsOneWidget);
+      await expectPersonOption(
+        tester,
+        '安管（管理员）',
         findsNothing,
         reason: '管理员不能被纳入部门',
       );
-      expect(find.text('创始（创始人）').hitTestable(), findsNothing);
-      expect(find.text('职位未知壬').hitTestable(), findsNothing);
+      await expectPersonOption(tester, '创始（创始人）', findsNothing);
+      await expectPersonOption(tester, '职位未知壬', findsNothing);
     });
   });
 
@@ -258,17 +256,14 @@ void main() {
       await tester.tap(find.byKey(OrganizationKeys.addMember));
       await pumpUntilDialogSubmittable(tester);
 
-      await tester.tap(
-        find.byKey(OrganizationKeys.formField(OrgFieldIds.member)),
-      );
-      await pumpUntil(
+      await openPersonOptions(
         tester,
-        () => find.text('队长戊（团队长）').hitTestable().evaluate().isNotEmpty,
-        describe: '合法团队成员候选可见',
+        OrganizationKeys.formField(OrgFieldIds.member),
       );
-      expect(find.text('老总甲（部门老总）').hitTestable(), findsNothing);
+      await expectPersonOption(tester, '队长戊（团队长）', findsOneWidget);
+      await expectPersonOption(tester, '老总甲（部门老总）', findsNothing);
 
-      await tester.tap(find.text('队长戊（团队长）').hitTestable().last);
+      await confirmPersonOption(tester, '队长戊（团队长）');
       await pumpUntilDialogSubmittable(tester);
       await tester.tap(find.byKey(OrganizationKeys.dialogSubmit));
       await pumpUntilDialogClosed(tester);
@@ -296,21 +291,20 @@ void main() {
       await tester.tap(find.text('团队长').hitTestable().last);
       await pumpUntilDialogSubmittable(tester);
 
-      await tester.tap(
-        find.byKey(OrganizationKeys.formField(OrgFieldIds.member)),
-      );
-      await pumpUntil(
+      await openPersonOptions(
         tester,
-        () => find.text('队长乙（团队长）').hitTestable().evaluate().isNotEmpty,
-        describe: '团队长候选可见',
+        OrganizationKeys.formField(OrgFieldIds.member),
       );
-      expect(
-        find.text('老总甲（部门老总）').hitTestable(),
+      await expectPersonOption(tester, '队长乙（团队长）', findsOneWidget);
+      await expectPersonOption(
+        tester,
+        '老总甲（部门老总）',
         findsNothing,
         reason: '身份筛选只呈现团队长',
       );
-      expect(
-        find.text('职位未知壬').hitTestable(),
+      await expectPersonOption(
+        tester,
+        '职位未知壬',
         findsNothing,
         reason: '未知身份不作为可添加候选',
       );
@@ -479,37 +473,31 @@ void main() {
       await pumpOrganizationPage(tester, repository: adminRepository());
       await tester.tap(find.byKey(OrganizationKeys.createDepartment));
       await pumpUntilDialogSubmittable(tester);
-      await tester.tap(
-        find.byKey(OrganizationKeys.formField(OrgFieldIds.leader)),
-      );
-      await pumpUntil(
+      await openPersonOptions(
         tester,
-        () => find.text('老总乙（部门老总）').hitTestable().evaluate().isNotEmpty,
-        describe: '部门负责人合法候选可见',
+        OrganizationKeys.formField(OrgFieldIds.leader),
       );
-      expect(find.text('老总甲（部门老总）').hitTestable(), findsOneWidget);
-      expect(find.text('队长乙（团队长）').hitTestable(), findsNothing);
-      expect(find.text('成员丙（员工）').hitTestable(), findsNothing);
-      expect(find.text('安管（管理员）').hitTestable(), findsNothing);
-      expect(find.text('创始（创始人）').hitTestable(), findsNothing);
+      await expectPersonOption(tester, '老总乙（部门老总）', findsOneWidget);
+      await expectPersonOption(tester, '老总甲（部门老总）', findsOneWidget);
+      await expectPersonOption(tester, '队长乙（团队长）', findsNothing);
+      await expectPersonOption(tester, '成员丙（员工）', findsNothing);
+      await expectPersonOption(tester, '安管（管理员）', findsNothing);
+      await expectPersonOption(tester, '创始（创始人）', findsNothing);
     });
 
     testWidgets('团队负责人候选仅团队长', (tester) async {
       await pumpOrganizationPage(tester, repository: adminRepository());
       await tester.tap(find.byKey(OrganizationKeys.createTeam));
       await pumpUntilDialogSubmittable(tester);
-      await tester.tap(
-        find.byKey(OrganizationKeys.formField(OrgFieldIds.leader)),
-      );
-      await pumpUntil(
+      await openPersonOptions(
         tester,
-        () => find.text('队长乙（团队长）').hitTestable().evaluate().isNotEmpty,
-        describe: '团队负责人合法候选可见',
+        OrganizationKeys.formField(OrgFieldIds.leader),
       );
-      expect(find.text('成员丙（员工）').hitTestable(), findsNothing);
-      expect(find.text('老总甲（部门老总）').hitTestable(), findsNothing);
-      expect(find.text('安管（管理员）').hitTestable(), findsNothing);
-      expect(find.text('创始（创始人）').hitTestable(), findsNothing);
+      await expectPersonOption(tester, '队长乙（团队长）', findsOneWidget);
+      await expectPersonOption(tester, '成员丙（员工）', findsNothing);
+      await expectPersonOption(tester, '老总甲（部门老总）', findsNothing);
+      await expectPersonOption(tester, '安管（管理员）', findsNothing);
+      await expectPersonOption(tester, '创始（创始人）', findsNothing);
     });
 
     testWidgets('深链预选合法团队成员并可直接提交', (tester) async {

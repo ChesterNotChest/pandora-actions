@@ -4,7 +4,7 @@ import 'package:flutter/foundation.dart';
 ///
 /// 五项与 `openspec/specs/frontend--admin-home/spec.md` 一致：在岗人数、部门数、
 /// 团队数、目标数、绿墙。这里**刻意不定义任务统计与效率指标** —— 首页不展示
-/// 任务总数、进行中任务数、已关闭任务数，也不引入完成率、效率一类未确认的度量。
+/// 任务总数、进行中任务数、已完成任务数，也不引入完成率、效率一类未确认的度量。
 enum HomeMetricId {
   activeHeadcount(label: '在岗人数'),
   departmentCount(label: '部门数'),

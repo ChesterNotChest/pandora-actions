@@ -2,7 +2,7 @@ import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:pandora_actions/shared/avatar/user_avatar.dart';
+import 'package:pandora_actions/core/avatar/user_avatar.dart';
 
 import '../../support/avatar_test_support.dart';
 import 'support/person_calendar_support.dart';

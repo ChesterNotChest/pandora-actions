@@ -1,3 +1,5 @@
+import 'package:pandora_actions/core/people_lookup/people_lookup_repository.dart';
+
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -9,7 +11,6 @@ import 'package:pandora_actions/core/ui/paper_ui.dart';
 import 'task_detail_assignee_picker.dart';
 import 'task_detail_controller.dart';
 import 'task_detail_models.dart';
-import 'task_detail_repository.dart';
 
 /// 任务编辑表单（一般编辑与已驳回任务的「修改并重新提交」共用）。
 ///
@@ -27,7 +28,7 @@ class TaskDetailResubmitForm extends StatefulWidget {
   final TaskDetailController controller;
 
   /// 关联人候选读取端口（未接入时显式失败，不显示成「没有可选人员」）。
-  final TaskAssigneeDirectory directory;
+  final PeopleLookupRepository directory;
 
   @override
   State<TaskDetailResubmitForm> createState() => TaskDetailResubmitFormState();
