@@ -42,8 +42,8 @@ class ProfileApiRepository implements ProfileRepository {
   @override
   Future<ProfileUser> updateOwnProfile(ProfileDraft draft) async {
     try {
-      // 电话、邮箱与 MBTI 以空串清除；生日留空以 null 保留原值（生日没有
-      // 清除语义）。姓名与身份证号不在本人改资料形状里 —— 只有管理员能改。
+      // 电话、邮箱与 MBTI 以空串清除；姓名、身份证号、职位与生日不在本人改
+      // 资料形状里 —— 只有管理员能改。
       // 不能再用 cleanText/normalizedMbti 把留空转成 null —— 后端把 null 视为
       // 「不修改」，那样会让清空动作静默变成保留。
       final Object? raw = await api.invoke(
@@ -51,7 +51,6 @@ class ProfileApiRepository implements ProfileRepository {
           authorization: authorization,
           body: gen.SelfUpdateRequest(
             email: draft.email.trim(),
-            birthday: _dateOnly(draft.birthday),
             phone: draft.phone.trim(),
             mbti: draft.normalizedMbti ?? '',
           ),
@@ -167,6 +166,8 @@ class ProfileApiRepository implements ProfileRepository {
       positionName: FieldApiMapping.cleanText(detail.position),
       phone: FieldApiMapping.cleanText(detail.phone),
       mbti: FieldApiMapping.cleanText(detail.mbti),
+      // 在职天数直接消费后端派生产物，不在客户端按生日/创建时间换算。
+      employmentDays: detail.employmentDays,
     );
   }
 

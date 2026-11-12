@@ -341,7 +341,7 @@ class AuditTrailMysqlTest {
         var reset = userService.resetPassword(admin, created.userId());
         var target = new PermissionEvaluator.UserFact(created.userId(), Role.EMPLOYEE);
         userService.changeOwnPassword(target, reset.initialPassword(), "NewPassw0rd!");
-        userService.updateSelf(target, new UserDtos.SelfUpdateRequest(null, null, "13800000000", null));
+        userService.updateSelf(target, new UserDtos.SelfUpdateRequest(null, "13800000000", null));
         userService.disable(admin, created.userId());
         assertEvent(AuditAction.USER_CREATE, created.userId(), admin.id());
         assertEvent(AuditAction.USER_UPDATE, created.userId(), admin.id());

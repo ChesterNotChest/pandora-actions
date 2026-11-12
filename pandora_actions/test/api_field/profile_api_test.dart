@@ -18,6 +18,7 @@ Map<String, Object?> detailJson({
   String? birthday = '1990-01-01',
   String? phone = '13800000000',
   String? mbti = 'INTJ',
+  int employmentDays = 88,
 }) => <String, Object?>{
   'userId': 42,
   'username': 'me',
@@ -31,6 +32,8 @@ Map<String, Object?> detailJson({
   'status': 'ENABLED',
   'createdAt': '2026-01-01T00:00:00.000Z',
   'updatedAt': '2026-10-01T00:00:00.000Z',
+  // 后端派生的在职天数：客户端只消费，不自行换算。
+  'employmentDays': employmentDays,
 };
 
 void main() {
@@ -50,11 +53,11 @@ void main() {
       if (request.url.path == '/api/profile' && request.method == 'PUT') {
         final Map<String, dynamic> body =
             jsonDecode(request.body) as Map<String, dynamic>;
-        // 姓名与身份证号不在本人改资料形状里：请求不得带它们。
+        // 姓名、身份证号与生日不在本人改资料形状里：请求不得带它们。
         expect(body.containsKey('realName'), isFalse);
         expect(body.containsKey('idCard'), isFalse);
+        expect(body.containsKey('birthday'), isFalse);
         expect(body['email'], 'lisi@example.com');
-        expect(body['birthday'], '1991-02-03');
         expect(body['phone'], '13900000000');
         expect(body['mbti'], 'ENFP');
         return jsonResponse(
@@ -110,16 +113,21 @@ void main() {
     expect(user.positionName, '部门老总');
 
     final ProfileUser updated = await repository.updateOwnProfile(
-      ProfileDraft(
+      const ProfileDraft(
         email: ' lisi@example.com ',
-        birthday: DateTime(1991, 2, 3),
         phone: ' 13900000000 ',
         mbti: 'enfp',
       ),
     );
     expect(updated.email, 'lisi@example.com');
-    expect(updated.birthday, DateTime(1991, 2, 3));
     expect(updated.mbti, 'ENFP');
+    // 在职天数只消费后端派生值。
+    expect(updated.employmentDays, 88);
+    // 本人请求不带生日：服务端保留原值，客户端只消费返回。
+    final http.Request put = harness.requests.firstWhere(
+      (http.Request r) => r.method == 'PUT' && r.url.path == '/api/profile',
+    );
+    expect(put.body, isNot(contains('birthday')));
 
     await repository.changeOwnPassword(
       const ProfilePasswordChange(
@@ -145,7 +153,7 @@ void main() {
     );
   });
 
-  test('profile 留空电话/邮箱/MBTI 提交空串清除，生日留空提交 null 并回读保留值', () async {
+  test('profile 留空电话/邮箱/MBTI 提交空串清除，生日不在请求形状内', () async {
     final FieldApiTestHarness harness = FieldApiTestHarness((
       http.Request request,
     ) async {
@@ -155,8 +163,7 @@ void main() {
           jsonDecode(request.body) as Map<String, dynamic>;
       expect(body.containsKey('realName'), isFalse);
       expect(body.containsKey('idCard'), isFalse);
-      expect(body.containsKey('birthday'), isTrue);
-      expect(body['birthday'], isNull, reason: '生日留空以 null 表达保留，不能造哨兵日期');
+      expect(body.containsKey('birthday'), isFalse, reason: '生日已退出本人可写形状');
       expect(body['email'], '', reason: '邮箱清空必须发空串；null 会被后端当成保留');
       expect(body['phone'], '', reason: '电话清空必须发空串；null 会被后端当成保留');
       expect(body['mbti'], '', reason: 'MBTI 清空必须发空串；null 会被后端当成保留');
@@ -184,7 +191,7 @@ void main() {
     expect(harness.requests.length, 1, reason: '清空不应被旧防卫挡下，也不应额外读取一次资料');
   });
 
-  test('profile 服务端字段错误映射到应用层字段，不丢掉邮箱/生日/电话/MBTI', () async {
+  test('profile 服务端字段错误映射到应用层字段，不丢掉邮箱/电话/MBTI', () async {
     final FieldApiTestHarness harness = FieldApiTestHarness(
       (http.Request request) async => errorResponse(
         400,
@@ -204,19 +211,14 @@ void main() {
 
     await expectLater(
       repository.updateOwnProfile(
-        ProfileDraft(
-          email: 'bad@',
-          birthday: DateTime(1990, 1, 1),
-          phone: '13800000000',
-          mbti: 'INTJ',
-        ),
+        const ProfileDraft(email: 'bad@', phone: '13800000000', mbti: 'INTJ'),
       ),
       throwsA(
         isA<ProfileFailure>()
             .having(
               (ProfileFailure f) => f.fieldErrors.keys,
               'fieldErrors keys',
-              containsAll(<String>['email', 'birthday', 'phone', 'mbti']),
+              containsAll(<String>['email', 'phone', 'mbti']),
             )
             .having(
               (ProfileFailure f) => f.fieldErrors['email'],
