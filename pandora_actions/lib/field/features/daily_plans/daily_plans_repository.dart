@@ -2,8 +2,8 @@ import 'daily_plan_models.dart';
 
 /// 每日事项读写端口。
 ///
-/// 读取返回调用者可见范围内的完整数组；开始时刻是 UTC 瞬时，范围左闭右开。
-/// 写入接口只接收内容与开始时刻，不接受 owner、分页或审计字段。
+/// 读取返回与查询范围相交的完整数组；起止时刻均为 UTC 瞬时。
+/// 写入接口只接收内容与起止时刻，不接受 owner、分页或审计字段。
 abstract interface class DailyPlansRepository {
   Future<List<DailyPlan>> readRange({
     required DateTime start,
@@ -13,9 +13,15 @@ abstract interface class DailyPlansRepository {
   Future<DailyPlan> create({
     required String content,
     required DateTime startInstant,
+    DateTime? endInstant,
   });
 
-  Future<DailyPlan> update(int id, {String? content, DateTime? startInstant});
+  Future<DailyPlan> update(
+    int id, {
+    String? content,
+    DateTime? startInstant,
+    DateTime? endInstant,
+  });
 
   Future<void> delete(int id);
 }
@@ -36,6 +42,7 @@ class UnavailableDailyPlansRepository implements DailyPlansRepository {
   Future<DailyPlan> create({
     required String content,
     required DateTime startInstant,
+    DateTime? endInstant,
   }) async => throw unavailable;
 
   @override
@@ -43,6 +50,7 @@ class UnavailableDailyPlansRepository implements DailyPlansRepository {
     int id, {
     String? content,
     DateTime? startInstant,
+    DateTime? endInstant,
   }) async => throw unavailable;
 
   @override

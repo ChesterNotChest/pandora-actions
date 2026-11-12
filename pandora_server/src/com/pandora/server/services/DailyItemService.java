@@ -53,13 +53,16 @@ public class DailyItemService {
         }
         String content = validateContent(request.content());
         Instant startTime = apiInstant(request.startTime(), "start_time");
+        Instant endTime = request.endTime() == null ? startTime : apiInstant(request.endTime(), "end_time");
+        validateRange(startTime, endTime);
         DailyItem created = DailyItem.create(ownerId, content, startTime, time.now());
+        created.setEndTime(endTime);
         return DailyItemView.of(repository.save(created));
     }
 
     @Transactional
     public DailyItemView edit(long ownerId, long itemId, DailyItemEditRequest request) {
-        if (request == null || (request.content() == null && request.startTime() == null)) {
+        if (request == null || (request.content() == null && request.startTime() == null && request.endTime() == null)) {
             throw ApiException.validation("request", "至少提供 content 或 start_time");
         }
         DailyItem item = ownedItem(ownerId, itemId);
@@ -67,7 +70,10 @@ public class DailyItemService {
                 ? item.getContent() : validateContent(request.content());
         Instant startTime = request.startTime() == null
                 ? item.getStartTime() : apiInstant(request.startTime(), "start_time");
+        Instant endTime = request.endTime() == null ? item.getEndTime() : apiInstant(request.endTime(), "end_time");
+        validateRange(startTime, endTime);
         item.edit(content, startTime, time.now());
+        item.setEndTime(endTime);
         repository.flush();
         return DailyItemView.of(item);
     }
@@ -88,6 +94,12 @@ public class DailyItemService {
         }
         return repository.lockActiveByIdAndOwner(itemId, ownerId)
                 .orElseThrow(ApiException::dailyItemNotFound);
+    }
+
+    private static void validateRange(Instant start, Instant end) {
+        if (end.isBefore(start)) {
+            throw ApiException.validation("end_time", "结束时间不得早于开始时间");
+        }
     }
 
     private static String validateContent(String content) {
