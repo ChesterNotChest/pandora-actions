@@ -590,7 +590,10 @@ class CalendarController extends ChangeNotifier {
             .refresh(
               LoadRequest(
                 key: _monthLoadKey(month),
-                load: () => _readRange(_monthLoadQuery(month)),
+                load: () => _readRange(
+                  _monthLoadQuery(month),
+                  key: _monthLoadKey(month),
+                ),
               ),
             )
             .then<void>((_) {}),
@@ -672,7 +675,12 @@ class CalendarController extends ChangeNotifier {
     _visible = visible;
     if (!visible) {
       _coordinator.cancel(rangeKey);
-      for (final DateTime month in _activeContinuousMonths) {
+      // 取消范围要覆盖「正在刷新的可见月份」而不只是预取窗口：
+      // 轮询刷新可能在 active 为空时直接读取可见月份。
+      for (final DateTime month in <DateTime>{
+        ..._activeContinuousMonths,
+        ..._visibleMonthSet,
+      }) {
         _coordinator.cancel(_monthLoadKey(month));
       }
       _continuousLoadQueue.clear();
@@ -766,7 +774,10 @@ class CalendarController extends ChangeNotifier {
   void _cancelContinuousLoads() {
     _continuousLoadQueue.clear();
     _continuousQueuedMonths.clear();
-    for (final DateTime month in _activeContinuousMonths) {
+    for (final DateTime month in <DateTime>{
+      ..._activeContinuousMonths,
+      ..._visibleMonthSet,
+    }) {
       final Object key = _monthLoadKey(month);
       _coordinator.cancel(key);
       if (_coordinator.dataOf(key) == null) {
@@ -795,7 +806,7 @@ class CalendarController extends ChangeNotifier {
       _continuousInFlight += 1;
       final LoadRequest request = LoadRequest(
         key: key,
-        load: () => _readRange(_monthLoadQuery(month)),
+        load: () => _readRange(_monthLoadQuery(month), key: key),
       );
       unawaited(
         _coordinator.read(request).whenComplete(() {
@@ -838,17 +849,32 @@ class CalendarController extends ChangeNotifier {
     await _coordinator.read(_rangeRequest(key, rangeQuery));
   }
 
-  LoadRequest _rangeRequest(Object key, CalendarQuery query) =>
-      LoadRequest(key: key, load: () => _readRange(query));
+  LoadRequest _rangeRequest(Object key, CalendarQuery query) => LoadRequest(
+    key: key,
+    load: () => _readRange(query, key: key),
+  );
 
   /// 分页取到末页后合并：月/周需要**完整**范围才能算月格条数与周条跨度。
-  Future<CalendarRangeData> _readRange(CalendarQuery query) async {
+  ///
+  /// [key] 非空时，每页返回后、发下一页前检查该轮是否已被取消：
+  /// [LoadCoordinator.cancel] 只作废代次，不会中断底层请求；若不在这里自检，
+  /// 页面退到后台或被遮挡后仍会继续发后续分页请求。
+  Future<CalendarRangeData> _readRange(
+    CalendarQuery query, {
+    required Object key,
+  }) async {
     final int requestOrder = ++_nextRangeRequestOrder;
     final List<CalendarTask> collected = <CalendarTask>[];
     CalendarQuery current = query;
     for (int page = 0; page < maxRangePages; page++) {
+      if (_coordinator.isCancelled(key)) {
+        throw const LoadCancelled('本轮范围读取已随页面不可见取消');
+      }
       final CalendarTaskPage result = await _repository.readTasks(current);
       collected.addAll(result.tasks);
+      if (_coordinator.isCancelled(key)) {
+        throw const LoadCancelled('本轮范围读取已随页面不可见取消');
+      }
       if (!result.hasMore) {
         return CalendarRangeData(
           tasks: CalendarTaskLayout.sortTasks(collected),

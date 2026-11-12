@@ -19,6 +19,8 @@
 - 计时开关集中在 `_syncMonthRefreshTimer()`：可见性变化（`_syncVisibility`）、层级变化（`_onControllerChanged`）都会重新评估；页面 `dispose` 取消。
 - tick 内调用既有 `CalendarController.refresh()`：月层级走 `_refreshContinuousMonths()`，保留旧内容与滚动位置；`_monthRefreshing` 防止上一轮未完成时叠加请求；失败不弹额外提示，由数据区自身状态呈现。
 - 可见性来源拆分（修复「详情遮挡时切后台再恢复会误启动轮询」）：`FieldPageFrame` 分别维护 `_appForeground`（前后台）与 `_routeVisible`（`TickerMode` 遮挡），`_frameVisible = 两者交集`。`AppLifecycleState.resumed` 只恢复 `_appForeground`，不碰路由遮挡；只有 `didChangeDependencies` 读到 `TickerMode` 真正恢复时才解除遮挡。因此「打开详情 → 切后台 → 恢复前台 → 详情仍覆盖」保持不可见，轮询不会重启。
+- 分页读取可取消：`LoadCoordinator.cancel` 只作废代次，不会中断底层请求。`_readRange` 接收本轮 key，在「发下一页前 / 每页返回后」用新增的 `LoadCoordinator.isCancelled(key)` 自检，已取消则抛 `LoadCancelled`，因此第一页在途时退后台、被遮挡或切周都不会继续后续分页。`setVisible(false)` 与 `_cancelContinuousLoads` 的取消范围扩展到「预取窗口 ∪ 当前可见月份」，覆盖轮询刷新使用的月份 key。
+- 首帧可见性同步：页面的 `_frameVisible` 改为可空，未收到 `FieldPageFrame` 回调前用 `didChangeDependencies` 中同步取得的 `WidgetsBinding.instance.lifecycleState` 与 `TickerMode.valuesOf(context).enabled` 计算真实可见性。应用已在后台时首次构建不会先发一次随后被作废的读取。
 - 页面不重复注册生命周期观察者，统一由 `FieldPageFrame` 回调。
 
 ## 3. 创建任务必填关联人
@@ -31,7 +33,8 @@
 
 ## 4. 测试
 
-- `calendar_month_polling_test.dart`：15 秒刷新、周视图停止、不可见不启动、详情遮挡后切后台再恢复不重启、卸载无残留计时器。
+- `calendar_month_polling_test.dart`：15 秒刷新、周视图停止、不可见不启动、详情遮挡后切后台再恢复不重启、后台首帧不读取、卸载无残留计时器。
+- `calendar_inflight_cancel_test.dart`：第一页在途时切周或退后台，返回后不再请求下一页。
 - `gesture_and_frame_test.dart`：路由仍被遮挡时恢复前台不报告可见，关闭详情后恢复可见。
 - `home_greeting_test.dart`：端口 `put` 后首页头像立即从首字回退切换为图片。
 - `user_avatar_test.dart`：同一端口广播时多个已挂载头像一起刷新；销毁后退订；未接线端口回退首字不报错。

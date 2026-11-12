@@ -52,6 +52,19 @@
   - [X] `pandora_actions/test/core/ui/gesture_and_frame_test.dart::路由仍被遮挡时恢复前台不报告可见`
 - Assertion scope: 不可见时不启动；详情遮挡期间切后台再恢复，页面仍报告不可见且不产生读取；关闭详情后恢复可见并重新开始轮询。
 
+#### Scenario: 分页读取途中离开月视图
+
+- Test/check:
+  - [X] `pandora_actions/test/field/calendar/calendar_inflight_cancel_test.dart::月刷新第一页返回前切到周视图，不再请求下一页`
+  - [X] `pandora_actions/test/field/calendar/calendar_inflight_cancel_test.dart::月刷新第一页返回前退到后台，不再请求下一页`
+- Assertion scope: 第一页挂起期间切周或退后台，第一页返回 `hasMore` 后不再出现同月份的下一页请求。
+
+#### Scenario: 应用在后台首次构建月视图
+
+- Test/check:
+  - [X] `pandora_actions/test/field/calendar/calendar_month_polling_test.dart::应用在后台时首次构建不发起读取`
+- Assertion scope: 后台首帧的读取次数为 0，不在收到不可见通知前先发一次无效读取。
+
 #### Scenario: 刷新失败不打断阅读
 
 - Test/check:

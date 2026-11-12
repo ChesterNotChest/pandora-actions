@@ -105,4 +105,26 @@ void main() {
     await tester.pump(const Duration(seconds: 30));
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets('应用在后台时首次构建不发起读取', (WidgetTester tester) async {
+    addTearDown(
+      () => tester.binding.handleAppLifecycleStateChanged(
+        AppLifecycleState.resumed,
+      ),
+    );
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+
+    final FakeCalendarRepository repository = FakeCalendarRepository();
+    await pumpCalendarPage(tester, repository: repository);
+    await settle(tester);
+
+    expect(repository.calls, 0, reason: '后台首帧不应先发一次随后被作废的读取');
+
+    // 回到前台且页面可见后才读取。
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await settle(tester);
+    expect(repository.calls, greaterThan(0), reason: '恢复前台后应正常读取');
+
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
 }
