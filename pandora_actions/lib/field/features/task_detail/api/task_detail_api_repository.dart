@@ -28,11 +28,7 @@ import '../task_detail_repository.dart';
 /// 只消费服务端 `reviewEligible` 投影；不扫描组织或人员目录，最终仍由服务端
 /// `review` 权限判定。
 class TaskDetailApiRepository
-    implements
-        TaskDetailRepository,
-        TaskAssigneeDirectory,
-        PeopleLookupSource,
-        TaskRequestReviewRepository {
+    implements TaskDetailRepository, TaskRequestReviewRepository {
   TaskDetailApiRepository(this.api, {BusinessTime? time})
     : time = time ?? BusinessTime.fromEnvironment();
 
@@ -41,7 +37,6 @@ class TaskDetailApiRepository
   /// 统一业务时区编解码。
   final BusinessTime time;
 
-  @override
   late final PeopleLookupRepository peopleLookupRepository =
       PeopleLookupApiRepository(
         api.invoke,
@@ -50,7 +45,6 @@ class TaskDetailApiRepository
       );
 
   final Map<int, gen.Detail> _userCache = <int, gen.Detail>{};
-  List<gen.Summary>? _allUsersCache;
 
   @override
   Future<TaskDetailView> loadTask(String taskId) async {
@@ -368,26 +362,6 @@ class TaskDetailApiRepository
     requestNotificationId: requestNotificationId,
   );
 
-  @override
-  Future<List<TaskPerson>> searchAssignable(String query) async {
-    try {
-      final String keyword = query.trim();
-      final List<gen.Summary> people = await _allUsers();
-      return <TaskPerson>[
-        for (final gen.Summary user in people)
-          if (keyword.isEmpty ||
-              (user.realName ?? '').contains(keyword) ||
-              (user.username ?? '').contains(keyword))
-            TaskPerson(
-              id: FieldApiMapping.idOf(user.userId, 'users[].userId'),
-              name: _displayName(user.realName, user.username),
-            ),
-      ];
-    } catch (error) {
-      throw _failure(error);
-    }
-  }
-
   Future<TaskDetailView> _view(gen.TaskDetailResponse raw) async {
     final int? creatorId = raw.creatorId;
     if (creatorId == null) {
@@ -475,34 +449,6 @@ class TaskDetailApiRepository
     );
     _userCache[id] = detail;
     return detail;
-  }
-
-  Future<List<gen.Summary>> _allUsers() async {
-    final List<gen.Summary>? cached = _allUsersCache;
-    if (cached != null) return cached;
-    final List<gen.Summary> collected = <gen.Summary>[];
-    for (int page = 0; page < 100; page++) {
-      final Object? raw = await api.invoke(
-        (client, authorization) => client.apiUsersGet(
-          authorization: authorization,
-          page: page,
-          size: 100,
-        ),
-      );
-      final Map<String, dynamic> data = FieldApiMapping.mapOf(raw, 'users');
-      collected.addAll(
-        FieldApiMapping.decodeItems<gen.Summary>(
-          data,
-          gen.Summary.fromJson,
-          'users',
-        ),
-      );
-      if (FieldApiMapping.lastOf(data['last'], 'users.last')) {
-        _allUsersCache = List<gen.Summary>.unmodifiable(collected);
-        return _allUsersCache!;
-      }
-    }
-    throw AppFailure.backendUnavailable(message: '人员目录较大，暂时无法完整读取。');
   }
 
   int _requireTaskId(String raw) {

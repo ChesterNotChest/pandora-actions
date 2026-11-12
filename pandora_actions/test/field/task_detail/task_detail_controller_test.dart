@@ -1,3 +1,6 @@
+import 'package:pandora_actions/core/errors/app_failure.dart';
+import 'package:pandora_actions/core/people_lookup/people_lookup_repository.dart';
+
 import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -100,15 +103,19 @@ void main() {
     });
 
     test('未接入人员目录时显式失败，不返回空列表当成功', () async {
-      const UnavailableTaskAssigneeDirectory directory =
-          UnavailableTaskAssigneeDirectory();
+      const UnavailablePeopleLookupRepository directory =
+          UnavailablePeopleLookupRepository();
       await expectLater(
-        directory.searchAssignable(''),
+        directory.load(
+          const PeopleLookupLocation.root(),
+          keyword: '',
+          scope: PeopleLookupScope.directory,
+        ),
         throwsA(
-          isA<TaskDetailFailure>().having(
-            (TaskDetailFailure failure) => failure.kind,
+          isA<AppFailure>().having(
+            (AppFailure failure) => failure.kind,
             'kind',
-            TaskDetailFailureKind.backendUnavailable,
+            FailureKind.backendUnavailable,
           ),
         ),
       );

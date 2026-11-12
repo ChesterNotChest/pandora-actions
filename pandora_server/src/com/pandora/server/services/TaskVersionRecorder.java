@@ -48,9 +48,15 @@ public class TaskVersionRecorder {
         jdbc.query("select user_id,real_name from app_user where user_id in ("+placeholders(namedIds.size())+")",
                 (org.springframework.jdbc.core.RowCallbackHandler)rs->names.put(rs.getLong(1),rs.getString(2)),namedIds.toArray());
         var people=personIds.stream().map(id->new TaskHistoryPerson(id,names.get(id))).toList();
-        var tagIds=jdbc.queryForList("select tag_id from tag_target where target_type='TASK' and target_id=? and disabled=false order by tag_id"+locking,Long.class,taskId);
-        List<TaskHistoryTag> tags=tagIds.isEmpty()?List.of():jdbc.query("select tag_id,content,color_tag_HEX from tag where disabled=false and tag_id in ("+placeholders(tagIds.size())+") order by tag_id",
-                (rs,n) -> new TaskHistoryTag(rs.getLong(1),rs.getString(2),rs.getString(3)),tagIds.toArray());
+        var tagIds=jdbc.queryForList("select tag_id from tag_target where target_type='TASK' and target_id=? and disabled=false order by selection_order,id"+locking,Long.class,taskId);
+        Map<Long,TaskHistoryTag> tagsById=new HashMap<>();
+        if(!tagIds.isEmpty()) {
+            for(var tag:jdbc.query("select tag_id,content,color_tag_HEX from tag where disabled=false and tag_id in ("+placeholders(tagIds.size())+")",
+                    (rs,n) -> new TaskHistoryTag(rs.getLong(1),rs.getString(2),rs.getString(3)),tagIds.toArray())) {
+                tagsById.put(tag.id(),tag);
+            }
+        }
+        List<TaskHistoryTag> tags=tagIds.stream().filter(tagsById::containsKey).map(tagsById::get).toList();
         return new TaskHistorySnapshot(task.name(),task.detail(),task.startTime(),task.endTime(),task.allDay(),task.status(),task.completedTime(),
                 task.creatorId(),names.get(task.creatorId()),task.createdTime(),task.disabled(),people,tags);
     }

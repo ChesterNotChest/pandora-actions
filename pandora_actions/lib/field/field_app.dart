@@ -1,3 +1,5 @@
+import 'package:pandora_actions/core/people_lookup/people_lookup_repository.dart';
+
 import 'features/notifications/notification_journal_page.dart';
 import 'features/journal/domain/journal_repository.dart';
 import 'features/notifications/notification_repository.dart';
@@ -300,7 +302,7 @@ class _FieldAppState extends State<FieldApp> {
                       const UnavailableTaskDetailRepository(),
                   assigneeDirectory:
                       _dependencies.assigneeDirectory ??
-                      const UnavailableTaskAssigneeDirectory(),
+                      const UnavailablePeopleLookupRepository(),
                   businessTime: _runtime?.businessTime,
                   onBack: () => context.canPop()
                       ? context.pop()
@@ -332,7 +334,7 @@ class _FieldAppState extends State<FieldApp> {
                       const UnavailableTaskDetailRepository(),
                   directory:
                       _dependencies.assigneeDirectory ??
-                      const UnavailableTaskAssigneeDirectory(),
+                      const UnavailablePeopleLookupRepository(),
                 ),
               );
             }

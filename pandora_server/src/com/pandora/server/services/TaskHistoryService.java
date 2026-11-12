@@ -142,9 +142,13 @@ public class TaskHistoryService {
                 }
                 if(request.restoreAssignees()) taskService.replaceAssignees(actor.id(),taskId,old.assignees().stream().map(TaskHistoryPerson::id).toList());
                 if(request.restoreTags()) {
-                    Set<Long> desired=tagIds(old.tags()), current=tagIds(before.tags());
-                    for(long id:current) if(!desired.contains(id)) tagService.mark(actor,TargetType.TASK,taskId,id,false);
-                    for(long id:desired) if(!current.contains(id)) tagService.mark(actor,TargetType.TASK,taskId,id,true);
+                    List<Long> desired=tagIds(old.tags()), current=tagIds(before.tags());
+                    if(!desired.equals(current)) {
+                        // Reapply in historical selection order, including same-set reordering.
+                        // Existing tag locks and TaskRestoreContext preserve atomicity and one audit/version.
+                        for(long id:current) tagService.mark(actor,TargetType.TASK,taskId,id,false);
+                        for(long id:desired) tagService.mark(actor,TargetType.TASK,taskId,id,true);
+                    }
                 }
                 if(changed) review.afterRestore(taskId,actor.id());
                 long created=versions.record(actor.id(),AuditAction.TASK_RESTORE,taskId,request.versionId());
@@ -159,7 +163,7 @@ public class TaskHistoryService {
     private static BusinessException invalid(String field,String text) { return new BusinessException("VALIDATION_FAILED",400,text,Map.of(field,text)); }
     private static String label(String name,long id) { return (name==null?"人员/标签":name)+" (#"+id+")"; }
     private static Set<Long> ids(List<TaskHistoryPerson> people) { return new TreeSet<>(people.stream().map(TaskHistoryPerson::id).toList()); }
-    private static Set<Long> tagIds(List<TaskHistoryTag> tags) { return new TreeSet<>(tags.stream().map(TaskHistoryTag::id).toList()); }
+    private static List<Long> tagIds(List<TaskHistoryTag> tags) { return tags.stream().map(TaskHistoryTag::id).toList(); }
     private static AuditSnapshot safe(TaskHistorySnapshot value) {
         return AuditSnapshot.of("name",value.name()).put("status",value.status()).put("startTime",value.startTime()).put("endTime",value.endTime())
                 .put("allDay",value.allDay()).put("assigneeCount",value.assignees().size()).put("tagCount",value.tags().size());

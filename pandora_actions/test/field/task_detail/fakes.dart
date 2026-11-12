@@ -309,53 +309,39 @@ class FakeAnnotationRepository implements AnnotationRepository {
 }
 
 /// 人员目录替身。
-class FakeAssigneeDirectory
-    implements
-        TaskAssigneeDirectory,
-        PeopleLookupSource,
-        PeopleLookupRepository {
-  @override
-  PeopleLookupRepository get peopleLookupRepository => this;
+class FakeAssigneeDirectory implements PeopleLookupRepository {
+  List<TaskPerson> people = const <TaskPerson>[
+    TaskPerson(id: 'u2', name: '李二'),
+    TaskPerson(id: 'u4', name: '赵四'),
+  ];
+  TaskDetailFailure? failure;
+  final List<String> queries = <String>[];
+
   @override
   void invalidate() {}
+
   @override
   Future<List<PeopleLookupRow>> load(
     PeopleLookupLocation location, {
     required String keyword,
     required PeopleLookupScope scope,
-  }) async => [
-    for (final person in await searchAssignable(keyword))
-      if (scope.allows(person.id))
-        PeopleLookupRow.person(
-          LookupPerson(
-            id: person.id,
-            name: person.name,
-            username: '',
-            position: '员工',
+  }) async {
+    queries.add(keyword);
+    final error = failure;
+    if (error != null) throw error;
+    final query = keyword.trim();
+    return [
+      for (final person in people)
+        if (scope.allows(person.id) &&
+            (query.isEmpty || person.name.contains(query)))
+          PeopleLookupRow.person(
+            LookupPerson(
+              id: person.id,
+              name: person.name,
+              username: '',
+              position: '员工',
+            ),
           ),
-        ),
-  ];
-
-  /// 目录里的人员；测试可直接改写（不通过构造参数）。
-  List<TaskPerson> people = const <TaskPerson>[
-    TaskPerson(id: 'u2', name: '李二'),
-    TaskPerson(id: 'u4', name: '赵四'),
-  ];
-
-  /// 设置后读取失败（用于断言「读不到」不显示成「没有可选人员」）。
-  TaskDetailFailure? failure;
-
-  final List<String> queries = <String>[];
-
-  @override
-  Future<List<TaskPerson>> searchAssignable(String query) async {
-    queries.add(query);
-    final TaskDetailFailure? failure = this.failure;
-    if (failure != null) throw failure;
-    final String keyword = query.trim();
-    if (keyword.isEmpty) return people;
-    return people
-        .where((TaskPerson person) => person.name.contains(keyword))
-        .toList(growable: false);
+    ];
   }
 }

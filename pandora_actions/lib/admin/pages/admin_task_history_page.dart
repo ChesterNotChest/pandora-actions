@@ -59,16 +59,26 @@ class _HistoryState extends State<AdminTaskHistoryPage> {
         _tasks = null;
         _versions = null;
         _task = null;
-        _detail = null;
+        _clearDetailSelection();
+        _tasksLoading = false;
+        _versionsLoading = false;
         _taskRequest++;
         _selection++;
-        _detailRequest++;
       }
       return error.fields.isEmpty
           ? error.userMessage
           : error.fields.values.join('\n');
     }
     return '读取失败，请稍后重试。';
+  }
+
+  void _clearDetailSelection() {
+    _detailRequest++;
+    _detail = null;
+    _detailLoading = false;
+    _detailError = null;
+    _requestedVersion = null;
+    _restoreError = null;
   }
 
   Future<void> _loadTasks({int page = 0, bool reset = true}) async {
@@ -79,12 +89,12 @@ class _HistoryState extends State<AdminTaskHistoryPage> {
       _taskError = null;
       if (reset) {
         _selection++;
-        _detailRequest++;
+        _clearDetailSelection();
         _task = null;
         _versions = null;
-        _detail = null;
+        _versionsLoading = false;
+        _versionError = null;
         _pane = 0;
-        _restoreError = null;
       }
     });
     try {
@@ -109,12 +119,10 @@ class _HistoryState extends State<AdminTaskHistoryPage> {
     if (_saving) return;
     setState(() {
       _selection++;
-      _detailRequest++;
+      _clearDetailSelection();
       _task = task;
       _versions = null;
-      _detail = null;
-      _detailError = null;
-      _restoreError = null;
+      _versionError = null;
       _pane = 1;
     });
     unawaited(_loadVersions());
@@ -127,12 +135,10 @@ class _HistoryState extends State<AdminTaskHistoryPage> {
     final task = _task;
     if (task == null || !mounted) return;
     final selection = ++_selection;
-    _detailRequest++;
     setState(() {
+      _clearDetailSelection();
       _versionsLoading = true;
       _versionError = null;
-      _detail = null;
-      _detailError = null;
     });
     try {
       final result = await widget.repository.versions(task.id, page);

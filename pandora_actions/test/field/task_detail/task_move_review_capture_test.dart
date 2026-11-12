@@ -1,3 +1,5 @@
+import 'package:pandora_actions/core/people_lookup/people_lookup_repository.dart';
+
 import 'dart:io';
 import 'dart:ui' as ui;
 
@@ -7,7 +9,6 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pandora_actions/core/theme/app_theme.dart';
 import 'package:pandora_actions/field/features/task_detail/task_detail_body.dart';
-import 'package:pandora_actions/field/features/task_detail/task_detail_repository.dart';
 
 import 'fakes.dart';
 
@@ -38,7 +39,7 @@ void main() {
           home: TaskDetailBody(
             taskId: 't1',
             repository: repo,
-            assigneeDirectory: const UnavailableTaskAssigneeDirectory(),
+            assigneeDirectory: const UnavailablePeopleLookupRepository(),
             initialMoveDay: DateTime.utc(2026, 11, 8),
           ),
         ),

@@ -1,3 +1,5 @@
+import 'package:pandora_actions/core/people_lookup/people_lookup_repository.dart';
+
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -34,7 +36,7 @@ class FieldTaskCreatePage extends StatefulWidget {
   });
 
   final TaskDetailRepository repository;
-  final TaskAssigneeDirectory assigneeDirectory;
+  final PeopleLookupRepository assigneeDirectory;
 
   /// 已有标签目录；省略时从页面依赖读取，独立测试可显式注入。
   final AnnotationRepository? tagRepository;

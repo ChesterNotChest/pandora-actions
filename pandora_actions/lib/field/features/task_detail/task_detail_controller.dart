@@ -386,7 +386,7 @@ class TaskDetailController extends ChangeNotifier {
       },
       notAllowedMessage: resubmit
           ? '只有已驳回任务的创建者可以修改并重新提交。'
-          : '只有任务创建者可以编辑未关闭的任务。',
+          : '只有任务创建者可以编辑尚未完成的任务。',
       permitted: general || resubmit,
     );
     if (ok) {
@@ -562,7 +562,7 @@ class TaskDetailController extends ChangeNotifier {
 
   // ------------------------------------------------------------------ 编辑草稿
 
-  /// 进入编辑。仅创建者、且任务未关闭时生效；已驳回走重提入口，其他走
+  /// 进入编辑。仅创建者、且任务尚未完成时生效；已驳回走重提入口，其他走
   /// 一般编辑。提交时再按草稿是否改了关键内容决定重提或只保存关联人。
   void beginEdit() {
     if (_disposed) return;

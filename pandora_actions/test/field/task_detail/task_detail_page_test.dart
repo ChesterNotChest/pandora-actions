@@ -1,3 +1,5 @@
+import 'package:pandora_actions/core/people_lookup/people_lookup_repository.dart';
+
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -77,7 +79,7 @@ Future<void> _openDateField(WidgetTester tester, Key key) async {
 Future<void> pumpPage(
   WidgetTester tester, {
   required TaskDetailRepository repository,
-  TaskAssigneeDirectory? directory,
+  PeopleLookupRepository? directory,
   TaskDetailSource source = TaskDetailSource.unknown,
   VoidCallback? onBack,
   bool tallViewport = true,
@@ -129,7 +131,7 @@ void main() {
         home: TaskDetailBody(
           taskId: 't1',
           repository: repository,
-          assigneeDirectory: const UnavailableTaskAssigneeDirectory(),
+          assigneeDirectory: const UnavailablePeopleLookupRepository(),
           initialMoveDay: DateTime.utc(2026, 9, 13),
           onBack: () => returned = true,
         ),
@@ -744,7 +746,7 @@ void main() {
       await pumpPage(
         tester,
         repository: repository,
-        directory: const UnavailableTaskAssigneeDirectory(),
+        directory: const UnavailablePeopleLookupRepository(),
       );
 
       await tester.tap(find.text('修改并重新提交'));

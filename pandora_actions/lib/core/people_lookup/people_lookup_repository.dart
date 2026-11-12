@@ -87,11 +87,6 @@ abstract interface class PeopleLookupRepository {
   void invalidate();
 }
 
-/// 业务适配器提供真实目录树；没有接入时不能用平面结果伪造组织。
-abstract interface class PeopleLookupSource {
-  PeopleLookupRepository get peopleLookupRepository;
-}
-
 class UnavailablePeopleLookupRepository implements PeopleLookupRepository {
   const UnavailablePeopleLookupRepository();
   @override

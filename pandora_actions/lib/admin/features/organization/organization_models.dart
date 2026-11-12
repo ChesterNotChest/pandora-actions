@@ -84,12 +84,14 @@ class OrgPerson {
   const OrgPerson({
     required this.id,
     required this.name,
+    this.username = '',
     this.position = OrgPosition.unknown,
     this.departmentIds,
   });
 
   final String id;
   final String name;
+  final String username;
   final OrgPosition position;
 
   /// 已知的用户—部门关系部门 id 集合（`backend--user-department`）。
@@ -115,6 +117,7 @@ class OrgPerson {
   OrgPerson withDepartmentIds(Set<String>? departmentIds) => OrgPerson(
     id: id,
     name: name,
+    username: username,
     position: position,
     departmentIds: departmentIds,
   );
@@ -124,6 +127,7 @@ class OrgPerson {
       other is OrgPerson &&
       other.id == id &&
       other.name == name &&
+      other.username == username &&
       other.position == position &&
       setEquals(other.departmentIds, departmentIds);
 
@@ -131,6 +135,7 @@ class OrgPerson {
   int get hashCode => Object.hash(
     id,
     name,
+    username,
     position,
     departmentIds == null ? null : Object.hashAllUnordered(departmentIds!),
   );

@@ -2,6 +2,7 @@ package com.pandora.server.tests;
 
 import com.pandora.server.requests.TaskHistoryDtos.*;
 import com.pandora.server.requests.TagWrite;
+import com.pandora.server.requests.TagView;
 import com.pandora.server.schema.*;
 import com.pandora.server.services.*;
 import com.pandora.server.services.PermissionEvaluator.UserFact;
@@ -137,6 +138,42 @@ class TaskHistoryMysqlTest {
         assertEquals("VALIDATION_FAILED",assertThrows(BusinessException.class,()->history.restore(admin,id,request(source,false,true))).code());
         assertEquals(before,count(id)); assertEquals("新内容",oldestCurrentName(id));
         assertTrue(history.restore(admin,id,request(source,false,false)).snapshot().tags().isEmpty());
+    }
+    @Test void tagHistoryPreservesSelectionOrderAcrossReaddAndRestore() {
+        long id=create(); var founder=user(Role.FOUNDER);
+        var a=tags.create(founder,new TagWrite("order-A-"+UUID.randomUUID(),"#112233"));
+        var b=tags.create(founder,new TagWrite("order-B-"+UUID.randomUUID(),"#445566"));
+        tagIds.add(a.tagId()); tagIds.add(b.tagId());
+        tags.mark(admin,TargetType.TASK,id,b.tagId(),true);
+        tags.mark(admin,TargetType.TASK,id,a.tagId(),true);
+        long sourceId=history.versions(admin,id,0,20).items().get(0).id();
+        var original=history.detail(admin,id,sourceId);
+        assertEquals(List.of(b.tagId(),a.tagId()),original.snapshot().tags().stream().map(TaskHistoryTag::id).toList());
+        tags.mark(admin,TargetType.TASK,id,b.tagId(),false);
+        tags.mark(admin,TargetType.TASK,id,b.tagId(),true);
+        assertEquals(List.of(a.tagId(),b.tagId()),tags.selected(admin,TargetType.TASK,id).stream().map(TagView::tagId).toList());
+        var source=history.detail(admin,id,sourceId); long before=count(id);
+        var restored=history.restore(admin,id,request(source,false,true));
+        assertEquals(List.of(b.tagId(),a.tagId()),restored.snapshot().tags().stream().map(TaskHistoryTag::id).toList());
+        assertEquals("#445566",tags.selected(admin,TargetType.TASK,id).get(0).colorTagHex());
+        assertEquals(before+1,count(id));
+        assertEquals(List.of(b.tagId(),a.tagId()),history.detail(admin,id,sourceId).snapshot().tags().stream().map(TaskHistoryTag::id).toList());
+        assertEquals(1,jdbc.queryForObject("select count(*) from business_audit_log where target_id=? and action_code='TASK_RESTORE' and success=true",Integer.class,id));
+    }
+    @Test void lateRestoreFailureRollsBackTagReordering() {
+        long id=create(); var founder=user(Role.FOUNDER);
+        var a=tags.create(founder,new TagWrite("rollback-A-"+UUID.randomUUID(),"#112233"));
+        var b=tags.create(founder,new TagWrite("rollback-B-"+UUID.randomUUID(),"#445566"));
+        tagIds.add(a.tagId()); tagIds.add(b.tagId());
+        tags.mark(admin,TargetType.TASK,id,b.tagId(),true); tags.mark(admin,TargetType.TASK,id,a.tagId(),true);
+        long sourceId=history.versions(admin,id,0,20).items().get(0).id();
+        tags.mark(admin,TargetType.TASK,id,b.tagId(),false); tags.mark(admin,TargetType.TASK,id,b.tagId(),true);
+        var source=history.detail(admin,id,sourceId); long before=count(id);
+        doThrow(new IllegalStateException("forced ordered restore failure")).when(recorder).record(anyLong(),eq(AuditAction.TASK_RESTORE),eq(id),anyLong());
+        assertThrows(IllegalStateException.class,()->history.restore(admin,id,request(source,false,true)));
+        assertEquals(List.of(a.tagId(),b.tagId()),tags.selected(admin,TargetType.TASK,id).stream().map(TagView::tagId).toList());
+        assertEquals(before,count(id));
+        assertEquals(0,jdbc.queryForObject("select count(*) from business_audit_log where target_id=? and action_code='TASK_RESTORE' and success=true",Integer.class,id));
     }
     @Test void completedTaskCannotBeRestored() {
         long id=create(); edit(id,"第二版"); jdbc.update("update task set status='CLOSED' where id=?",id);

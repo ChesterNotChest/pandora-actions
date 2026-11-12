@@ -10,7 +10,7 @@ class OrganizationPeopleLookupRepository implements PeopleLookupRepository {
   LookupPerson _person(OrgPerson person) => LookupPerson(
     id: person.id,
     name: person.name,
-    username: '',
+    username: person.username,
     position: person.position.label,
   );
 
@@ -116,7 +116,9 @@ class OrganizationPeopleLookupRepository implements PeopleLookupRepository {
       for (final person in people.values)
         if (scope.allows(person.id) &&
             (ids == null || ids.contains(person.id)) &&
-            (query.isEmpty || person.name.toLowerCase().contains(query)))
+            (query.isEmpty ||
+                person.name.toLowerCase().contains(query) ||
+                person.username.toLowerCase().contains(query)))
           PeopleLookupRow.person(_person(person)),
     ];
   }

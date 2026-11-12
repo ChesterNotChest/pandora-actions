@@ -3,25 +3,19 @@ import 'package:pandora_actions/core/people_lookup/people_lookup_page.dart';
 import 'package:pandora_actions/core/people_lookup/people_lookup_repository.dart';
 
 import 'task_detail_models.dart';
-import 'task_detail_repository.dart';
 
 LookupPerson _lookup(TaskPerson person) =>
     LookupPerson(id: person.id, name: person.name, username: '', position: '');
 
-PeopleLookupRepository _tree(TaskAssigneeDirectory directory) =>
-    directory is PeopleLookupSource
-    ? (directory as PeopleLookupSource).peopleLookupRepository
-    : const UnavailablePeopleLookupRepository();
-
 /// 新建、编辑、重提及通知详情共用；取消保留原草稿。
 Future<List<TaskPerson>?> showTaskAssigneePicker(
   BuildContext context, {
-  required TaskAssigneeDirectory directory,
+  required PeopleLookupRepository directory,
   required List<TaskPerson> selected,
 }) async {
   final people = await showPeoplePicker(
     context,
-    repository: _tree(directory),
+    repository: directory,
     selected: selected.map(_lookup).toList(),
     title: '选择关联人',
   );
@@ -37,12 +31,12 @@ class TaskAssigneePickerSheet extends StatelessWidget {
     required this.directory,
     required this.selected,
   });
-  final TaskAssigneeDirectory directory;
+  final PeopleLookupRepository directory;
   final List<TaskPerson> selected;
 
   @override
   Widget build(BuildContext context) => PeopleLookupPage(
-    repository: _tree(directory),
+    repository: directory,
     scope: const PeopleLookupScope(
       key: 'task-assignees',
       requireBusinessAccess: false,

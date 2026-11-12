@@ -429,12 +429,14 @@ class _OrganizationFormDialogState extends State<OrganizationFormDialog> {
             ],
             if (visibleCandidates.isEmpty)
               OrganizationNoticeBlock(
-                lines: const <String>[
-                  OrgValidationMessages.noIdentityCandidates,
+                lines: <String>[
+                  field.candidates.isEmpty
+                      ? field.emptyMessage ?? '没有可选用户。'
+                      : OrgValidationMessages.noIdentityCandidates,
                 ],
                 icon: PaperGlyph.info,
                 tone: OrganizationNoticeTone.info,
-                semanticLabel: '当前身份筛选没有可选项',
+                semanticLabel: '${field.label}没有可选人员',
               ),
             Column(
               key: OrganizationKeys.formField(field.id),
@@ -459,7 +461,7 @@ class _OrganizationFormDialogState extends State<OrganizationFormDialog> {
                 PaperButton(
                   label: '选择职工',
                   variant: PaperButtonVariant.secondary,
-                  onPressed: _submitting
+                  onPressed: _submitting || visibleCandidates.isEmpty
                       ? null
                       : () async {
                           final result = await showPeoplePicker(
@@ -479,7 +481,7 @@ class _OrganizationFormDialogState extends State<OrganizationFormDialog> {
                                 LookupPerson(
                                   id: value,
                                   name: selectedPerson?.name ?? '当前人员信息不完整',
-                                  username: '',
+                                  username: selectedPerson?.username ?? '',
                                   position:
                                       selectedPerson?.position.label ?? '',
                                 ),

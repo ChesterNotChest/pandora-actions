@@ -1,3 +1,5 @@
+import 'package:pandora_actions/core/people_lookup/people_lookup_repository.dart';
+
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -40,7 +42,7 @@ class TaskDetailBody extends StatefulWidget {
 
   final TaskDetailRepository repository;
 
-  final TaskAssigneeDirectory assigneeDirectory;
+  final PeopleLookupRepository assigneeDirectory;
 
   /// 进入详情的来源（返回落点）。
   final TaskDetailSource source;

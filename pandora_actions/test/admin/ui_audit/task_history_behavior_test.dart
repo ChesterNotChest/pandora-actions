@@ -15,6 +15,18 @@ class ControlledHistory extends PreviewHistory {
   Object? restoreError;
   Completer<HistoryDetail>? pendingRestore;
   final pendingVersions = <String, Completer<HistoryPage<HistoryVersion>>>{};
+  final pendingDetails = <String, Completer<HistoryDetail>>{};
+  final detailErrors = <String, Object>{};
+  Future<HistoryDetail> sampleDetail(String taskId, String versionId) =>
+      super.detail(taskId, versionId);
+  @override
+  Future<HistoryDetail> detail(String taskId, String versionId) {
+    final key = '$taskId/$versionId';
+    final error = detailErrors[key];
+    if (error != null) return Future.error(error);
+    return pendingDetails[key]?.future ?? super.detail(taskId, versionId);
+  }
+
   @override
   Future<HistoryPage<HistoryVersion>> versions(String taskId, int page) =>
       pendingVersions[taskId]?.future ?? super.versions(taskId, page);
@@ -114,6 +126,63 @@ void main() {
     expect(find.textContaining('已恢复并生成'), findsNothing);
     expect(find.text('刷新版本详情'), findsOneWidget);
     expect(find.text('恢复到此版本'), findsOneWidget);
+  });
+  testWidgets('详情在途切换任务，旧响应不留下加载或覆盖未选版本的空白', (tester) async {
+    final repo = ControlledHistory();
+    final late = await repo.sampleDetail('128', '502');
+    repo.pendingDetails['128/502'] = Completer();
+    await pump(tester, repo);
+    await tester.tap(find.text('完成客户服务平台首页优化'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('V2 · 林雨'));
+    await tester.pump();
+    expect(find.byType(CircularProgressIndicator), findsOneWidget);
+    await tester.tap(find.text('整理本周项目交付文档'));
+    await tester.pumpAndSettle();
+    expect(find.byType(CircularProgressIndicator), findsNothing);
+    expect(find.text('恢复到此版本'), findsNothing);
+    repo.pendingDetails['128/502']!.complete(late);
+    await tester.pumpAndSettle();
+    expect(find.text('恢复到此版本'), findsNothing);
+    await tester.tap(find.text('V2 · 林雨'));
+    await tester.pumpAndSettle();
+    expect(find.text('恢复到此版本'), findsOneWidget);
+  });
+  testWidgets('搜索作废在途详情，迟到失败不恢复错误或加载', (tester) async {
+    final repo = ControlledHistory();
+    repo.pendingDetails['128/502'] = Completer();
+    await pump(tester, repo);
+    await tester.tap(find.text('完成客户服务平台首页优化'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('V2 · 林雨'));
+    await tester.pump();
+    await tester.enterText(find.byType(TextField), '文档');
+    await tester.tap(find.text('搜索'));
+    await tester.pumpAndSettle();
+    expect(find.byType(CircularProgressIndicator), findsNothing);
+    repo.pendingDetails['128/502']!.completeError(
+      const AppFailure(FailureKind.network, message: '旧详情读取失败'),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('旧详情读取失败'), findsNothing);
+    expect(find.text('重试'), findsNothing);
+  });
+  testWidgets('详情失败后搜索清除错误和无效重试目标', (tester) async {
+    final repo = ControlledHistory();
+    repo.detailErrors['128/502'] = const AppFailure(
+      FailureKind.network,
+      message: '旧详情读取失败',
+    );
+    await pump(tester, repo);
+    await choose(tester);
+    expect(find.text('旧详情读取失败'), findsOneWidget);
+    await tester.enterText(find.byType(TextField), '文档');
+    await tester.tap(find.text('搜索'));
+    await tester.pumpAndSettle();
+    expect(find.text('旧详情读取失败'), findsNothing);
+    expect(find.text('重试'), findsNothing);
+    expect(find.byType(CircularProgressIndicator), findsNothing);
+    expect(find.text('V2 · 林雨'), findsNothing);
   });
   testWidgets('任务切换后旧时间线响应不可覆盖新任务', (tester) async {
     final repo = ControlledHistory();

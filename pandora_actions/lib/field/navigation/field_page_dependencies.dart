@@ -1,3 +1,4 @@
+import 'package:pandora_actions/core/people_lookup/people_lookup_repository.dart';
 import 'package:flutter/widgets.dart';
 import 'package:pandora_actions/core/auth/auth.dart';
 import 'package:pandora_actions/core/time/business_time.dart';
@@ -91,7 +92,7 @@ class FieldPageDependencies {
   TaskDetailRepository? get taskDetailRepository =>
       dataSources?.taskDetailRepository;
 
-  TaskAssigneeDirectory? get assigneeDirectory =>
+  PeopleLookupRepository? get assigneeDirectory =>
       dataSources?.assigneeDirectory;
 
   AiAnalysisRepository? get aiRepository => dataSources?.aiRepository;

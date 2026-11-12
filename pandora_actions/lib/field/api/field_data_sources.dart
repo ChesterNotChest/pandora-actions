@@ -80,7 +80,7 @@ class FieldDataSources {
   final PersonCalendarOverviewRepository? personCalendarOverviewRepository;
   final PersonalTopTasksRepository personalTopTasksRepository;
   final TaskDetailRepository taskDetailRepository;
-  final TaskAssigneeDirectory assigneeDirectory;
+  final PeopleLookupRepository assigneeDirectory;
   final AiAnalysisRepository aiRepository;
   final ProfileRepository profileRepository;
   final AvatarRepository? avatarRepository;
@@ -129,7 +129,7 @@ class FieldDataSources {
       ),
       personalTopTasksRepository: PersonalTopTasksApiRepository(api),
       taskDetailRepository: taskDetail,
-      assigneeDirectory: taskDetail,
+      assigneeDirectory: taskDetail.peopleLookupRepository,
       aiRepository: AiAnalysisApiRepository(api, time: businessTime),
       profileRepository: ProfileApiRepository(api, avatars: avatars),
       avatarRepository: avatars,
