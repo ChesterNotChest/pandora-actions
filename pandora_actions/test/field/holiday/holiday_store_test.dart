@@ -8,6 +8,79 @@ import 'package:pandora_actions/field/features/holiday/holiday_store.dart';
 import 'support.dart';
 
 void main() {
+  test('缓存到期后再次查看会重读未知日期并显示新公告', () async {
+    final day = DateTime.utc(2027, 1, 1);
+    var now = DateTime.utc(2026, 11, 1);
+    final repository = FakeHolidayCalendarRepository(
+      days: {day: holidayDay(day, HolidayCalendarKind.unknown)},
+    );
+    final store = HolidayCalendarStore(
+      repository: repository,
+      clock: () => now,
+    );
+    addTearDown(store.dispose);
+
+    await store.ensureRange(day, day.add(const Duration(days: 1)));
+    expect(store.markFor(day), isNull);
+    repository.days[day] = holidayDay(day, HolidayCalendarKind.holidayRest);
+    now = now.add(const Duration(minutes: 59));
+    await store.ensureRange(day, day.add(const Duration(days: 1)));
+    expect(repository.reads, hasLength(1));
+    now = now.add(const Duration(minutes: 1));
+    await store.ensureRange(day, day.add(const Duration(days: 1)));
+    expect(repository.reads, hasLength(2));
+    expect(store.markFor(day), CalendarHolidayMark.rest);
+  });
+
+  test('缓存到期重读失败保留旧标记，随后允许重试', () async {
+    final day = DateTime.utc(2027, 1, 1);
+    var now = DateTime.utc(2026, 11, 1);
+    final repository = FakeHolidayCalendarRepository(
+      days: {day: holidayDay(day, HolidayCalendarKind.holidayRest)},
+    );
+    final store = HolidayCalendarStore(
+      repository: repository,
+      clock: () => now,
+    );
+    addTearDown(store.dispose);
+
+    await store.ensureRange(day, day.add(const Duration(days: 1)));
+    now = now.add(const Duration(hours: 1));
+    repository.failure = StateError('offline');
+    await store.ensureRange(day, day.add(const Duration(days: 1)));
+    expect(store.markFor(day), CalendarHolidayMark.rest);
+    expect(store.lastFailure, isNotNull);
+    repository.failure = null;
+    repository.days[day] = holidayDay(day, HolidayCalendarKind.makeupWork);
+    await store.ensureRange(day, day.add(const Duration(days: 1)));
+    expect(store.markFor(day), CalendarHolidayMark.work);
+    expect(repository.reads, hasLength(3));
+  });
+
+  test('到期后同范围并发查看共用重读并可刷新已知日期', () async {
+    final day = DateTime.utc(2027, 1, 1);
+    var now = DateTime.utc(2026, 11, 1);
+    final repository = FakeHolidayCalendarRepository(
+      days: {day: holidayDay(day, HolidayCalendarKind.regularWork)},
+    );
+    final store = HolidayCalendarStore(
+      repository: repository,
+      clock: () => now,
+    );
+    addTearDown(store.dispose);
+    await store.ensureRange(day, day.add(const Duration(days: 1)));
+
+    now = now.add(const Duration(hours: 1));
+    repository.days[day] = holidayDay(day, HolidayCalendarKind.holidayRest);
+    repository.gate = Completer<void>();
+    final first = store.ensureRange(day, day.add(const Duration(days: 1)));
+    final second = store.ensureRange(day, day.add(const Duration(days: 1)));
+    expect(repository.reads, hasLength(2));
+    repository.gate!.complete();
+    await Future.wait([first, second]);
+    expect(store.markFor(day), CalendarHolidayMark.rest);
+  });
+
   test('只把公告休息/补班映射为休/班，普通周末与未知不标记', () async {
     final DateTime rest = DateTime.utc(2026, 10, 1);
     final DateTime makeup = DateTime.utc(2026, 10, 10);

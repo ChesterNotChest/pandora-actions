@@ -14,9 +14,12 @@ import 'holiday_repository.dart';
 ///
 /// 周末颜色不在这里计算；调用方始终按 `day.weekday` 决定，与节假日 kind 无关。
 class HolidayCalendarStore extends ChangeNotifier {
-  HolidayCalendarStore({required this.repository});
+  HolidayCalendarStore({required this.repository, DateTime Function()? clock})
+    : _clock = clock ?? DateTime.now;
 
   final HolidayCalendarRepository repository;
+  final DateTime Function() _clock;
+  static const Duration cacheLifetime = Duration(hours: 1);
 
   final Map<DateTime, HolidayCalendarDay> _days =
       <DateTime, HolidayCalendarDay>{};
@@ -24,9 +27,9 @@ class HolidayCalendarStore extends ChangeNotifier {
   /// 每个日期最近一次请求的序号；用于丢弃迟到旧响应。
   final Map<DateTime, int> _dateSerial = <DateTime, int>{};
 
-  /// 已经成功请求且通过完整性校验的区间；部分/重复/越界响应不会写入这里。
-  final List<({DateTime start, DateTime end})> _covered =
-      <({DateTime start, DateTime end})>[];
+  /// 完整响应的覆盖区间及过期时刻；过期后保留旧值但下次查看时重读。
+  final List<({DateTime start, DateTime end, DateTime expiresAt})> _covered =
+      <({DateTime start, DateTime end, DateTime expiresAt})>[];
 
   final Map<String, Future<void>> _inflight = <String, Future<void>>{};
 
@@ -61,6 +64,7 @@ class HolidayCalendarStore extends ChangeNotifier {
     final DateTime end = _dateOnly(toExclusive);
     if (!end.isAfter(start)) return Future<void>.value();
 
+    _covered.removeWhere((range) => !_clock().isBefore(range.expiresAt));
     final String key = _rangeKey(start, end);
     if (!force) {
       if (_isCovered(start, end)) return Future<void>.value();
@@ -113,7 +117,11 @@ class HolidayCalendarStore extends ChangeNotifier {
           changed = true;
         }
       }
-      _covered.add((start: start, end: end));
+      _covered.add((
+        start: start,
+        end: end,
+        expiresAt: _clock().add(cacheLifetime),
+      ));
       _lastFailure = null;
       if (changed) notifyListeners();
     } on Object catch (error) {
@@ -123,7 +131,7 @@ class HolidayCalendarStore extends ChangeNotifier {
   }
 
   bool _isCovered(DateTime start, DateTime end) {
-    for (final ({DateTime start, DateTime end}) range in _covered) {
+    for (final range in _covered) {
       if (!range.start.isAfter(start) && !range.end.isBefore(end)) return true;
     }
     return false;

@@ -46,6 +46,15 @@ Spec: [spec.md](spec.md)
 - Assertion scope: store 只将公告休息/补班映射为休/班，普通周末与未知无标记；明确 `UNKNOWN` 会清除同日期旧标记；读取失败保留已确认标记并记录 failure，不产生新猜测；API 失败抛给 store，不返回空数组。四处页面失败测试均断言无休/班徽标；员工、首页、人员用例另断言 `takeException()` 为空，日志用例断言日期格、日志标记与“日志”文本存在但未断言 `takeException()`。各页可继续渲染任务条、日志入口或月历；首页每日事项失败用例只断言 `DailyPlansKeys.calendar` 存在。
 - Coverage note: 首页每日事项失败用例没有断言 `DailyPlansKeys.bar` 或事项文本仍显示，因此“私人事项仍正常可用”仅有成功场景断言，未在公共日历失败场景验证；日志失败用例没有显式 `takeException()` 断言。
 
+#### Scenario: 缓存到期后重新查看
+
+- Test/check:
+  - [X] pandora_actions/test/field/holiday/holiday_store_test.dart::缓存到期后再次查看会重读未知日期并显示新公告
+  - [X] pandora_actions/test/field/holiday/holiday_store_test.dart::缓存到期重读失败保留旧标记，随后允许重试
+  - [X] pandora_actions/test/field/holiday/holiday_store_test.dart::到期后同范围并发查看共用重读并可刷新已知日期
+- Assertion scope: 一小时内复用未知结果；到期重读后显示新公告；重读失败保留原标记，后续重试可更新；到期并发查看复用同一请求，并刷新已知日期。
+- Coverage note: 断言覆盖共享 store，未直接模拟四处页面跨一小时后重新进入。
+
 #### Scenario: 跨月连续滚动
 
 - Test/check:
