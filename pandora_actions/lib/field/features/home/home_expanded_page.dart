@@ -21,11 +21,13 @@ class HomeExpandedPage extends StatefulWidget {
     super.key,
     required this.section,
     required this.repository,
+    this.clock,
     this.onOpenTask,
   });
 
   final HomeSectionId section;
   final FieldHomeRepository repository;
+  final FieldHomeClock? clock;
   final void Function(HomeTaskSummary task)? onOpenTask;
 
   @override
@@ -36,6 +38,7 @@ class _HomeExpandedPageState extends State<HomeExpandedPage>
     with WidgetsBindingObserver {
   late final FieldHomeController _controller = FieldHomeController(
     repository: widget.repository,
+    clock: widget.clock,
   );
   final ScrollController _scroll = ScrollController();
 
