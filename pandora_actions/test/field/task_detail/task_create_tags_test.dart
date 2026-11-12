@@ -78,7 +78,7 @@ Future<void> _pickAssignee(WidgetTester tester) async {
   await tester.pump();
   await tester.tap(
     find.descendant(
-      of: find.widgetWithText(PaperCheckboxField, '李二'),
+      of: find.widgetWithText(ListTile, '李二'),
       matching: find.byType(Checkbox),
     ),
   );
