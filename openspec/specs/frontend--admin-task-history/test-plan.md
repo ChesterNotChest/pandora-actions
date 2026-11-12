@@ -41,8 +41,6 @@ Spec: [spec.md](spec.md)
 #### Scenario: 恢复期间列表重试互斥
 
 - Test/check:
-  - [ ] pandora_actions/test/admin/ui_audit/task_history_behavior_test.dart::列表刷新失败后恢复在途禁用重试，成功后释放交互
-  - [ ] pandora_actions/test/admin/ui_audit/task_history_behavior_test.dart::列表刷新失败后恢复在途禁用重试，失败后释放交互
-  - [ ] pandora_actions/test/admin/ui_audit/task_history_behavior_test.dart::版本列表失败重试在恢复期间禁用
-- Assertion scope: 模拟首次恢复后的列表失败并保留上下文；再次延迟恢复时重试 disabled、仓库读取次数不变；成功和失败后 saving 清除、搜索与恢复按钮重新启用。版本列表错误态与延迟恢复并存时版本重试禁用。
-- Coverage note: 计划新增源码；最后一项若无法由公开交互构造则保留待确认，不用私有状态注入冒充真实交互。选择失效后 finally 释放的防御分支需静态检查，真实端到端未覆盖。
+  - [X] pandora_actions/test/admin/ui_audit/task_history_behavior_test.dart::列表刷新失败后恢复在途禁用重试，${fails ? '失败' : '成功'}后释放交互
+- Assertion scope: 循环 fails=false/true 生成成功与失败两例；首次恢复后列表失败保留详情，再次延迟恢复时任务重试禁用、点击不增加 tasks 读取、恢复提交次数为2、搜索禁用；请求结束搜索/重试启用，失败时恢复按钮可再用，成功时显示 V3；随后重试可恢复列表。
+- Coverage note: 未构造版本/详情错误态与恢复请求并存的真实交互；选择失效后 finally 释放的防御分支、成功来源关系及真实端到端仍无直接运行断言。

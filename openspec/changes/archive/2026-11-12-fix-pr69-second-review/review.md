@@ -1,13 +1,13 @@
-﻿# Plan Review
+# Plan Review
 
 ## Review Record
 
-- Change: fix-pr69-second-review
-- Reviewer: independent fresh-context subagent /root/review_anvil_plans; authoring context not used.
+- Change: archive/2026-11-12-fix-pr69-second-review
+- Reviewer: independent fresh-context subagent /root/review_testplan_refresh; not the plan author.
 - Access: read-only; this review.md is the only write for this change.
-- Reviewed plan: proposal.md, specs/frontend--admin-task-history/spec.md, design.md, test-plan.md; relevant main spec and existing task_history_behavior_test.dart assertions read as context.
-- Invalidation scope: any semantic change to a requirement, scenario, design decision, scenario mapping, test/check locator, Assertion scope, or Coverage note invalidates this review. Recomputing a checkbox against unchanged assertions or external run/log changes alone does not.
-- Scope limit: planning only; no implementation, task completion, test execution, or archive readiness verdict. No local tests executed. Pending test rows and explicitly stated coverage gaps remain pending.
+- Reviewed plan: proposal.md, design.md, every specs/**/spec.md, and the current test-plan.md; relevant current main specs and affected main test-plan.md sidecars were compared. Referenced test locators and relevant Java/Dart assertions were inspected as source, including shared and parameterized mappings.
+- Invalidation scope: any semantic change to a requirement, scenario, design decision, scenario mapping, test/check locator, Assertion scope, or Coverage note invalidates this verdict. Recomputing a checkbox against unchanged assertions, or external run/log changes alone, does not.
+- Scope limit: retrospective mapping refresh only. This record reviews the current mapping documents; it does not establish approval before the original implementation or supersede historical execution records. Implementation correctness, task completion, test execution, and archive readiness are outside scope. No tests were run. Checked rows confirm mappings, not execution or full scenario coverage; explicit Coverage notes retain partial and missing behavior.
 
 ## Findings
 

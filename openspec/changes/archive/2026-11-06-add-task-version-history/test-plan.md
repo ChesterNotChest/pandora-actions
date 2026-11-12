@@ -51,9 +51,10 @@
 #### Scenario: 管理员导航
 
 - Test/check:
-  - [ ] pandora_actions/test/pr69_scenario_coverage_test.dart::管理员导航
-- Assertion scope: 计划断言：只有管理员看到任务历史，原有导航和系统日志保留；非管理员直接进入不显示历史数据
-- Coverage note: 此具名测试尚未创建，尚未确认现有用例能完整替代；覆盖缺口保留。
+  - [X] pandora_actions/test/admin/shell/admin_nav_test.dart::六个条目包含独立任务历史入口，顺序与路径固定
+  - [X] pandora_actions/test/admin/shell/admin_nav_test.dart::四个基础条目对五种已认证职位一致可见，系统日志仅管理员可见
+- Assertion scope: 导航项及路径包含 task-history，遍历五种职位仅 administrator 能看到任务历史/系统日志，其他基础导航保持。
+- Coverage note: 未直接从非管理员深链进入任务历史页面并断言敏感数据为空；导航可见性不代替路由/API 鉴权。
 
 ## frontend--admin-task-history
 
