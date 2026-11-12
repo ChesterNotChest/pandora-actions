@@ -15,7 +15,7 @@ import 'package:pandora_actions/field/features/ai/ai_month.dart';
 import 'fakes.dart';
 
 void main() {
-  test('待关闭计入执行阶段分母且不计完成', () {
+  test('待验收计入执行阶段分母且不计完成', () {
     final stats = AiTaskMonthStats(
       month: const AiMonth(2026, 10),
       statusCounts: {TaskStatus.toBeClosed: 2, TaskStatus.closed: 1},
@@ -26,7 +26,7 @@ void main() {
     expect(stats.closed, 1);
   });
 
-  testWidgets('待关闭仅上级可审核，通过关闭、驳回恢复进行中', (tester) async {
+  testWidgets('待验收仅上级可审核，通过关闭、驳回恢复进行中', (tester) async {
     final font = FontLoader('NotoSansSC')
       ..addFont(rootBundle.load('assets/fonts/NotoSansSC-VF.ttf'));
     await font.load();
@@ -71,11 +71,11 @@ void main() {
       view: buildView(status: TaskStatus.toBeClosed),
     );
     await pump(creator);
-    expect(find.text('待关闭'), findsWidgets);
+    expect(find.text('待验收'), findsWidgets);
     expect(find.text('接受'), findsNothing);
     expect(find.text('删除任务'), findsNothing);
     expect(find.text('编辑任务'), findsNothing);
-    expect(find.text('申请关闭'), findsNothing);
+    expect(find.text('申请验收'), findsNothing);
     expect(find.text('完成时间'), findsNothing);
     await capture('pending-creator');
 
@@ -97,7 +97,7 @@ void main() {
       expect(repo.view.status, accept ? TaskStatus.closed : TaskStatus.ongoing);
       expect(repo.view.completedAt != null, accept);
       expect(
-        find.text(accept ? '已通过，任务已关闭。' : '关闭申请已驳回，任务恢复进行中。'),
+        find.text(accept ? '已通过，任务已完成。' : '验收申请已驳回，任务恢复进行中。'),
         findsOneWidget,
       );
       expect(tester.takeException(), isNull);

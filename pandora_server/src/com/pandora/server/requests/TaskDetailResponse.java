@@ -21,8 +21,8 @@ import java.util.List;
  * 不在关系模块里复制一份可能过期的副本。关联人不等于创建者，也不自动成为审核人。
  *
  * <p>{@code reviewEligible} 是相对<b>当前查看者</b>实时计算的审核入口投影：只有
- * 待审核/待关闭、非本人且通过统一下级审核资格判定时为 true。它只用于收窄界面动作，
- * 不是审核授权；审核写入仍会重新校验。已关闭、进行中、已驳回与本人一律 false。
+ * 待审核/待验收、非本人且通过统一下级审核资格判定时为 true。它只用于收窄界面动作，
+ * 不是审核授权；审核写入仍会重新校验。已完成、进行中、已驳回与本人一律 false。
  *
  * <p>见 openspec/specs/backend--task/spec.md、openspec/specs/backend--task-user/spec.md
  * 与 openspec/specs/frontend--field-task-detail/spec.md。

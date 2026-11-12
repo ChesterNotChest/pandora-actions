@@ -23,10 +23,17 @@ class PeopleLookupLocation {
 /// 只用于进一步收窄结果，不能替代数据源的服务端授权。
 @immutable
 class PeopleLookupScope {
-  const PeopleLookupScope({required this.key, this.allowedPersonIds});
+  const PeopleLookupScope({
+    required this.key,
+    this.allowedPersonIds,
+    this.requireBusinessAccess = true,
+  });
   static const directory = PeopleLookupScope(key: 'directory');
   final String key;
   final Set<String>? allowedPersonIds;
+
+  /// 选人只读取目录候选，不以能否查看其日志/任务决定可选资格。
+  final bool requireBusinessAccess;
   bool allows(String id) => allowedPersonIds?.contains(id) ?? true;
 }
 

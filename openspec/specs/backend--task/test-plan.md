@@ -127,7 +127,7 @@ Spec: [spec.md](spec.md)
   - [X] pandora_server/src/com/pandora/server/tests/TaskServiceTest.java::employeeWithoutActualSuperiorStillEntersPendingReview
   - [X] pandora_server/src/com/pandora/server/tests/TaskServiceTest.java::departmentHeadWithoutActualSuperiorStillEntersPendingReview
 - Assertion scope: 分别断言创建（员工/部门老总/团队长/顶级职位）进入待审核或进行中、待审核接受与驳回、驳回后重提进入待审核或进行中、进行中实际编辑在需要/不需要审核时的两种去向、关闭申请审核通过/驳回、待关闭拒绝编辑类动作与标签增删拒绝、已关闭拒绝后续动作（含已关闭标签写入 409）、无实际上级账号仍按职位判定。
-- Coverage note: 未新增单一矩阵驱动测试；矩阵是合取合同。待关闭标签增删由 `toBeClosedTagWriteRejected` 覆盖；标签免审由 `tagEditOnNoReviewCreatorStaysInProgress` 覆盖；已关闭标签移除/关系保持、内容免审分支仍为部分覆盖，不声称所有转换行均已完整断言。
+- Coverage note: 未新增单一矩阵驱动测试；矩阵是合取合同。待关闭标签增删由 `toBeClosedTagWriteRejected` 覆盖；标签新增免审由 `tagEditOnNoReviewCreatorStaysInProgress` 覆盖；已关闭标签移除/关系保持、内容免审分支仍为部分覆盖，不声称所有转换行均已完整断言。 免审创建者标签移除后状态保持的独立分支尚未直接断言。
 
 #### Scenario: 状态取值
 
@@ -173,7 +173,8 @@ Spec: [spec.md](spec.md)
   - [X] pandora_server/src/com/pandora/server/tests/TaskEditReviewMysqlTest.java::contentEditAuditUsesReopenedStatus
   - [X] pandora_server/src/com/pandora/server/tests/TaskEditReviewMysqlTest.java::tagEditOnNoReviewCreatorStaysInProgress
   - [X] pandora_server/src/com/pandora/server/tests/TaskLifecycleContractTest.java::contentEditOnExemptCreatorStaysInProgress
-- Assertion scope: 内容、关联人或标签实际变化后，需要审核的创建者回到待审核；免审创建者的内容与标签编辑保持进行中；MySQL 用例验证真实事务与审计详情。
+- Assertion scope: 内容、关联人或标签实际变化后，需要审核的创建者回到待审核；免审创建者的内容编辑与标签新增保持进行中；MySQL 用例验证真实事务与审计详情。
+- Coverage note: 现有免审用例主要构造最高层创建者本人操作；尚未确认最高层操作者编辑低职位创建者任务的内容/关联人/标签完整矩阵。 免审创建者标签移除后状态保持的独立分支尚未直接断言。
 
 #### Scenario: 职位变化不追溯既有状态
 
@@ -191,8 +192,8 @@ Spec: [spec.md](spec.md)
   - [X] pandora_server/src/com/pandora/server/tests/TaskEditReviewMysqlTest.java::editingTagsReopensReview
   - [X] pandora_server/src/com/pandora/server/tests/TaskServiceTest.java::topLevelTaskStaysInProgressWhenAssigneesChange
   - [X] pandora_server/src/com/pandora/server/tests/TaskEditReviewMysqlTest.java::tagEditOnNoReviewCreatorStaysInProgress
-- Assertion scope: 关联人集合实际变化后，需要审核的创建者回到待审核，免审创建者的关联人路径保持进行中；`editingTagsReopensReview` 断言任务标签新增和移除都回到待审核，重复增删保持进行中；`tagEditOnNoReviewCreatorStaysInProgress` 断言免审创建者标签编辑保持进行中。
-- Coverage note: 关联人需审/免审与标签需审/免审均已覆盖；不再保留标签免审缺口。
+- Assertion scope: 关联人集合实际变化后，需要审核的创建者回到待审核，免审创建者的关联人路径保持进行中；`editingTagsReopensReview` 断言任务标签新增和移除都回到待审核，重复增删保持进行中；`tagEditOnNoReviewCreatorStaysInProgress` 断言免审创建者标签新增保持进行中。
+- Coverage note: 现有免审分支是免审创建者本人操作，不能证明最高层操作者对低职位创建者的关联人/标签编辑豁免；此操作者与创建者分离的组合仍缺直接断言。 免审创建者标签移除后状态保持的独立分支尚未直接断言。
 
 #### Scenario: 原样重放不触发重新判定
 
@@ -254,6 +255,23 @@ Spec: [spec.md](spec.md)
   - [X] pandora_server/src/com/pandora/server/tests/TaskMutationAtomicityMysqlTest.java::rejudgeFailurePreservesCommittedStateAction
 - Assertion scope: 条件更新返回 0 时整次内容/关联/标签编辑回滚；同事务成功审计不落库，失败审计按独立事务追加；已提交的审核状态动作不被覆盖。
 
+#### Scenario: 最高层有权编辑免审
+
+- Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/TaskReviewNotificationMergeTest.java::exemptCreatorPublishesApprovalWithoutReviewRequest
+  - [X] pandora_server/src/com/pandora/server/tests/NotificationMysqlTest.java::exemptContentAssigneeAndTagEditsEachApproveOnce
+- Assertion scope: 协作者单测在免审分支只发布通过、不发申请；真实 MySQL 测试构造管理员本人任务，内容/关联/标签变更各增加一次通过并保持进行中。
+- Coverage note: 未构造管理员/创始人作为操作者编辑低职位创建者任务的完整三路径矩阵，也未由这些用例证明无权/不可编辑状态均不豁免；mock 免审分支不证明真实身份规则。
+
+#### Scenario: 最高层实际编辑待审核任务
+
+- Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/TaskReviewNotificationMergeTest.java::exemptActorApprovesPendingTaskWithoutAnotherRequest
+  - [X] pandora_server/src/com/pandora/server/tests/TaskReviewNotificationMergeTest.java::alreadyPendingDoesNotReplaceExistingNotificationRound
+  - [X] pandora_server/src/com/pandora/server/tests/TaskReviewTest.java::editingCannotBypassReview
+- Assertion scope: mock 免审操作者对待审核任务更新为进行中、只发布通过；普通待审核协作器不通知，员工实际内容编辑后仍待审核。
+- Coverage note: 尚缺真实最高层身份端到端编辑待审核任务、旧开放请求失效及无变化保存不自动通过的联合断言。
+
 ### Requirement: 创建者申请关闭进行中的任务
 
 #### Scenario: 申请后审核通过
@@ -275,8 +293,17 @@ Spec: [spec.md](spec.md)
 - Test/check:
   - [X] pandora_server/src/com/pandora/server/tests/TaskCloseReviewTest.java::closureRequiresCreatorAndIndependentStrictSuperior
   - [X] pandora_server/src/com/pandora/server/tests/TaskCloseReviewTest.java::pendingClosureRejectsMutationDeletionAndDuplicateRequest
-  - [X] pandora_server/src/com/pandora/server/tests/TaskCloseReviewTest.java::highestRoleDoesNotBypassReview
-- Assertion scope: 非创建者申请、创建者自审均 FORBIDDEN；重复处理/重复申请 STATE_CONFLICT；最高职位也不能自审或自动通过。
+- Assertion scope: 非创建者申请和普通创建者自审 FORBIDDEN；待验收时重复申请以及编辑/重提/关联人/删除 STATE_CONFLICT，任务详情不变。
+- Coverage note: 最高层本人免审完成另由同 requirement 的独立场景映射，不能把它写成禁止自动完成。
+
+#### Scenario: 最高层创建者免审完成
+
+- Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/TaskCloseReviewTest.java::highestRoleCompletesWithoutReview
+  - [X] pandora_server/src/com/pandora/server/tests/TaskReviewTest.java::onlyCreatorCanTerminate
+  - [X] pandora_server/src/com/pandora/server/tests/TaskCloseReviewTest.java::pendingClosureRejectsMutationDeletionAndDuplicateRequest
+- Assertion scope: 管理员/创始人本人验收直接 CLOSED、完成时间非空且本人不可再审核；管理员不能替他人验收 FORBIDDEN，普通待验收任务重复申请 STATE_CONFLICT。
+- Coverage note: 未直接断言最高层已完成后再次申请的错误码及自动完成通知；普通待验收的重复申请不能替代该分支。
 
 ### Requirement: 完成率分子仅统计已关闭任务
 

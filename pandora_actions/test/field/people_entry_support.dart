@@ -6,7 +6,7 @@ import 'package:pandora_actions/core/runtime/runtime_scope.dart';
 import 'package:pandora_actions/field/api/field_api.dart';
 import 'package:pandora_actions/field/api/field_data_sources.dart';
 import 'package:pandora_actions/field/navigation/field_page_dependencies.dart';
-import 'package:pandora_actions/shared/people_lookup/people_lookup_repository.dart';
+import 'package:pandora_actions/core/people_lookup/people_lookup_repository.dart';
 
 import '../core/auth/fakes.dart';
 import 'calendar/calendar_test_support.dart';

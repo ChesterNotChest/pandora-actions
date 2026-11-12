@@ -77,6 +77,159 @@ final class _$Openapi extends Openapi {
   }
 
   @override
+  Future<Response<ApiResponsePageResultTaskHistoryTask>>
+  _apiAdminTaskHistoryGet({
+    String? authorization,
+    String? keyword,
+    int? page,
+    int? size,
+    SwaggerMetaData swaggerMetaData = const SwaggerMetaData(
+      description: '',
+      summary: '',
+      operationId: 'tasks',
+      consumes: [],
+      produces: [],
+      security: [],
+      tags: ["task-history-controller"],
+      deprecated: false,
+    ),
+  }) {
+    final Uri $url = Uri.parse('/api/admin/task-history');
+    final Map<String, dynamic> $params = <String, dynamic>{
+      'keyword': keyword,
+      'page': page,
+      'size': size,
+    };
+    final Map<String, String> $headers = {
+      if (authorization != null) 'Authorization': authorization,
+    };
+    final Request $request = Request(
+      'GET',
+      $url,
+      client.baseUrl,
+      parameters: $params,
+      headers: $headers,
+      tag: swaggerMetaData,
+    );
+    return client.send<
+      ApiResponsePageResultTaskHistoryTask,
+      ApiResponsePageResultTaskHistoryTask
+    >($request);
+  }
+
+  @override
+  Future<Response<ApiResponseTaskHistoryDetail>>
+  _apiAdminTaskHistoryTaskIdRestorePost({
+    String? authorization,
+    required int? taskId,
+    required TaskHistoryRestoreRequest? body,
+    SwaggerMetaData swaggerMetaData = const SwaggerMetaData(
+      description: '',
+      summary: '',
+      operationId: 'restore',
+      consumes: [],
+      produces: [],
+      security: [],
+      tags: ["task-history-controller"],
+      deprecated: false,
+    ),
+  }) {
+    final Uri $url = Uri.parse('/api/admin/task-history/${taskId}/restore');
+    final Map<String, String> $headers = {
+      if (authorization != null) 'Authorization': authorization,
+    };
+    final $body = body;
+    final Request $request = Request(
+      'POST',
+      $url,
+      client.baseUrl,
+      body: $body,
+      headers: $headers,
+      tag: swaggerMetaData,
+    );
+    return client
+        .send<ApiResponseTaskHistoryDetail, ApiResponseTaskHistoryDetail>(
+          $request,
+        );
+  }
+
+  @override
+  Future<Response<ApiResponsePageResultTaskHistoryVersion>>
+  _apiAdminTaskHistoryTaskIdVersionsGet({
+    String? authorization,
+    required int? taskId,
+    int? page,
+    int? size,
+    SwaggerMetaData swaggerMetaData = const SwaggerMetaData(
+      description: '',
+      summary: '',
+      operationId: 'versions',
+      consumes: [],
+      produces: [],
+      security: [],
+      tags: ["task-history-controller"],
+      deprecated: false,
+    ),
+  }) {
+    final Uri $url = Uri.parse('/api/admin/task-history/${taskId}/versions');
+    final Map<String, dynamic> $params = <String, dynamic>{
+      'page': page,
+      'size': size,
+    };
+    final Map<String, String> $headers = {
+      if (authorization != null) 'Authorization': authorization,
+    };
+    final Request $request = Request(
+      'GET',
+      $url,
+      client.baseUrl,
+      parameters: $params,
+      headers: $headers,
+      tag: swaggerMetaData,
+    );
+    return client.send<
+      ApiResponsePageResultTaskHistoryVersion,
+      ApiResponsePageResultTaskHistoryVersion
+    >($request);
+  }
+
+  @override
+  Future<Response<ApiResponseTaskHistoryDetail>>
+  _apiAdminTaskHistoryTaskIdVersionsVersionIdGet({
+    String? authorization,
+    required int? taskId,
+    required int? versionId,
+    SwaggerMetaData swaggerMetaData = const SwaggerMetaData(
+      description: '',
+      summary: '',
+      operationId: 'detail_3',
+      consumes: [],
+      produces: [],
+      security: [],
+      tags: ["task-history-controller"],
+      deprecated: false,
+    ),
+  }) {
+    final Uri $url = Uri.parse(
+      '/api/admin/task-history/${taskId}/versions/${versionId}',
+    );
+    final Map<String, String> $headers = {
+      if (authorization != null) 'Authorization': authorization,
+    };
+    final Request $request = Request(
+      'GET',
+      $url,
+      client.baseUrl,
+      headers: $headers,
+      tag: swaggerMetaData,
+    );
+    return client
+        .send<ApiResponseTaskHistoryDetail, ApiResponseTaskHistoryDetail>(
+          $request,
+        );
+  }
+
+  @override
   Future<Response<ApiResponseReportReadResult>> _apiAiReportsGet({
     String? authorization,
     int? holderId,

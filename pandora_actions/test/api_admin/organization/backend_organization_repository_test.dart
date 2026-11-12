@@ -1,3 +1,5 @@
+import 'package:pandora_actions/admin/features/organization/organization_people_lookup_repository.dart';
+import 'package:pandora_actions/core/people_lookup/people_lookup_repository.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:pandora_actions/admin/features/api/admin_api_context.dart';
@@ -147,6 +149,21 @@ void main() {
       '2',
       '3',
     ]);
+    expect(department.leader?.username, 'head');
+    expect(department.teams.single.members.single.username, 'member');
+    expect(overview.snapshot.directory.map((person) => person.username), [
+      'admin',
+      'head',
+      'member',
+    ]);
+    final accountRows =
+        await OrganizationPeopleLookupRepository(overview.snapshot).load(
+          const PeopleLookupLocation.root(),
+          keyword: 'MEMBER',
+          scope: PeopleLookupScope.directory,
+        );
+    expect(accountRows.single.person!.id, '3');
+    expect(accountRows.single.person!.username, 'member');
     expect(overview.snapshot.isPartial, isFalse);
   });
 

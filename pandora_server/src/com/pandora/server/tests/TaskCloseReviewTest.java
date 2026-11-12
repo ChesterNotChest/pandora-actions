@@ -74,12 +74,14 @@ class TaskCloseReviewTest {
         assertEquals(TaskStatus.TO_BE_CLOSED, fixture.service.detail(员工, id).status());
     }
 
-    @Test void highestRoleDoesNotBypassReview() {
-        long id = fixture.service.create(管理员, createRequest("最高职位", at(1), at(5))).task().id();
-        assertEquals(TaskStatus.TO_BE_CLOSED, fixture.service.terminate(管理员, id).status());
-        assertEquals(ErrorCode.FORBIDDEN, assertThrows(ApiException.class,
-                () -> fixture.service.review(创始人, id, ReviewDecision.ACCEPT)).getCode());
-        assertNull(fixture.service.detail(管理员, id).completedTime());
+    @Test void highestRoleCompletesWithoutReview() {
+        for (long actor : new long[]{管理员, 创始人}) {
+            long id = fixture.service.create(actor, createRequest("最高职位", at(1), at(5))).task().id();
+            assertEquals(TaskStatus.CLOSED, fixture.service.terminate(actor, id).status());
+            assertNotNull(fixture.service.detail(actor, id).completedTime());
+            assertEquals(ErrorCode.FORBIDDEN, assertThrows(ApiException.class,
+                    () -> fixture.service.review(actor, id, ReviewDecision.ACCEPT)).getCode());
+        }
     }
 
     private void conflict(Runnable action) {

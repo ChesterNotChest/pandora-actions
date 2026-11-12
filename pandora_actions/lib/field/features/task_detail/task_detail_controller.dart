@@ -18,7 +18,7 @@ enum TaskDetailPhase { idle, loading, ready, failed, denied, notFound }
 /// `frontend--design-language`）：
 ///
 /// * 动作矩阵只来自 [TaskDetailView.availableActions]：待审核仅严格上级可审核、
-///   已驳回仅创建者可重提、进行中仅创建者可终止、已关闭不再编辑或重提，
+///   已驳回仅创建者可重提、进行中仅创建者可终止、已完成不再编辑或重提，
 ///   创建者仅保留逻辑删除；
 /// * 一般保存不改写状态；已驳回任务仅改关联人时保存关系，不重新提交；
 ///   内容、关联人与标签变化后的重判与重提后的状态都由服务端判定；
@@ -267,11 +267,11 @@ class TaskDetailController extends ChangeNotifier {
     notAllowedMessage: '只有严格高于创建者职位的上级可以审核该任务。',
   );
 
-  /// 申请关闭：进行中任务由创建者执行，上级审核后才完成。
+  /// 申请验收：进行中任务由创建者执行，上级审核后才完成。
   Future<bool> terminate() => _perform(
     TaskDetailAction.terminate,
     () => _repository.terminateTask(taskId),
-    notAllowedMessage: '只有任务创建者可以申请关闭进行中的任务。',
+    notAllowedMessage: '只有任务创建者可以申请验收进行中的任务。',
   );
 
   /// 逻辑删除：从任务读取中移除，记录仍在服务端保留。
@@ -386,7 +386,7 @@ class TaskDetailController extends ChangeNotifier {
       },
       notAllowedMessage: resubmit
           ? '只有已驳回任务的创建者可以修改并重新提交。'
-          : '只有任务创建者可以编辑未关闭的任务。',
+          : '只有任务创建者可以编辑尚未完成的任务。',
       permitted: general || resubmit,
     );
     if (ok) {
@@ -562,7 +562,7 @@ class TaskDetailController extends ChangeNotifier {
 
   // ------------------------------------------------------------------ 编辑草稿
 
-  /// 进入编辑。仅创建者、且任务未关闭时生效；已驳回走重提入口，其他走
+  /// 进入编辑。仅创建者、且任务尚未完成时生效；已驳回走重提入口，其他走
   /// 一般编辑。提交时再按草稿是否改了关键内容决定重提或只保存关联人。
   void beginEdit() {
     if (_disposed) return;

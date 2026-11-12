@@ -237,7 +237,8 @@ Spec: [spec.md](spec.md)
 - Test/check:
   - [X] pandora_server/src/com/pandora/server/tests/NotificationMysqlTest.java::exemptContentAssigneeAndTagEditsEachApproveOnce
   - [X] pandora_server/src/com/pandora/server/tests/TaskReviewNotificationMergeTest.java::exemptCreatorPublishesApprovalWithoutReviewRequest
-- Assertion scope: 真实内容、关联和标签编辑每次实际变更仅发一个通过结果，收件人为变更后当前合法相关人，无申请或内容更新。
+- Assertion scope: 管理员本人创建任务后，内容、关联人和标签实际变化各新增一次通过结果；最终通过通知收件人为变更后 owner/member/added，无申请或内容更新。协作者 mock 用例只证明免审分支通知端口调用，不证明真实职位规则。
+- Coverage note: 尚缺最高层操作者编辑低职位创建者任务的三条路径通知联合断言；现有本人任务和 mock 政策不能替代操作者/创建者分离场景。
 
 #### Scenario: 无变化保存不通知
 
@@ -256,3 +257,19 @@ Spec: [spec.md](spec.md)
 - Test/check:
   - [X] pandora_server/src/com/pandora/server/tests/NotificationMysqlTest.java::automaticApprovalRecipientFailureRollsBackMutation
 - Assertion scope: 向收件关系仓储注入失败，真实服务创建、编辑和重提均回滚，业务状态/内容、revision、事件和关系不留半成品。
+
+#### Scenario: 最高层本人验收即时完成
+
+- Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/TaskCloseReviewTest.java::highestRoleCompletesWithoutReview
+  - [X] pandora_server/src/com/pandora/server/tests/TaskAutomaticApprovalNotificationTest.java::approvalAndCloseBodiesUseWorkChangeMessages
+- Assertion scope: 管理员和创始人创建后本人验收直接 CLOSED，详情完成时间非空且自审 FORBIDDEN；通知服务单测验证 TASK_CLOSED 正文。
+- Coverage note: 尚无任务验收调用链与通知数据库联合断言：自动关闭结果次数、无关闭申请、旧请求失效、收件权限过滤及通知失败整体回滚均未确认；正文单测不能证明这些行为。
+
+#### Scenario: 最高层实际编辑待审核任务即时通过
+
+- Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/TaskReviewNotificationMergeTest.java::exemptActorApprovesPendingTaskWithoutAnotherRequest
+  - [X] pandora_server/src/com/pandora/server/tests/TaskReviewNotificationMergeTest.java::alreadyPendingDoesNotReplaceExistingNotificationRound
+- Assertion scope: 重审协作者单测构造待审核任务，免审操作者条件更新为进行中并且通知端口只调用 approveImmediately；普通待审核编辑不调用通知。
+- Coverage note: 使用 mock 政策与通知端口，未验证真实最高层身份/写入事务、旧开放请求失效及普通编辑完整业务组合。

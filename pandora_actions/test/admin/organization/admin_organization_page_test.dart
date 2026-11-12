@@ -448,8 +448,8 @@ void main() {
       await pumpUntilDialogSubmittable(tester);
       expect(
         find.byKey(OrganizationKeys.formField(OrgFieldIds.leader)),
-        findsNothing,
-        reason: '没有候选时不显示负责人选择控件，但不阻止留空创建',
+        findsOneWidget,
+        reason: '统一职工树入口保留，空候选不阻止留空创建',
       );
 
       await tester.enterText(
@@ -480,7 +480,7 @@ void main() {
       await pumpUntilDialogSubmittable(tester);
       expect(
         find.byKey(OrganizationKeys.formField(OrgFieldIds.leader)),
-        findsNothing,
+        findsOneWidget,
       );
 
       await tester.enterText(
@@ -559,28 +559,27 @@ void main() {
         find.byKey(OrganizationKeys.formField(OrgFieldIds.name)),
         '研发部改名',
       );
-      await tester.tap(
-        find.byKey(OrganizationKeys.formField(OrgFieldIds.leader)),
-      );
-      await pumpUntil(
+      await openPersonOptions(
         tester,
-        () => find.text('老总乙（部门老总）').hitTestable().evaluate().isNotEmpty,
-        describe: '修改负责人时合法候选可见',
+        OrganizationKeys.formField(OrgFieldIds.leader),
       );
-      expect(find.text('老总甲（部门老总）').hitTestable(), findsOneWidget);
-      expect(
-        find.text('成员丙（员工）').hitTestable(),
+      await expectPersonOption(tester, '老总乙（部门老总）', findsOneWidget);
+      await expectPersonOption(tester, '老总甲（部门老总）', findsOneWidget);
+      await expectPersonOption(
+        tester,
+        '成员丙（员工）',
         findsNothing,
         reason: '员工不能担任部门负责人',
       );
-      expect(find.text('队长乙（团队长）').hitTestable(), findsNothing);
-      expect(
-        find.text('安管（管理员）').hitTestable(),
+      await expectPersonOption(tester, '队长乙（团队长）', findsNothing);
+      await expectPersonOption(
+        tester,
+        '安管（管理员）',
         findsNothing,
         reason: '管理员仍不能被选为部门负责人',
       );
-      expect(find.text('创始（创始人）').hitTestable(), findsNothing);
-      await tester.tap(find.text('老总乙（部门老总）').hitTestable().last);
+      await expectPersonOption(tester, '创始（创始人）', findsNothing);
+      await confirmPersonOption(tester, '老总乙（部门老总）');
       await pumpUntilDialogSubmittable(tester);
       await tester.tap(find.byKey(OrganizationKeys.dialogSubmit));
       await pumpUntilDialogClosed(tester);

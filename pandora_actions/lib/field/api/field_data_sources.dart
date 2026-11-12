@@ -2,9 +2,9 @@ import '../features/notifications/api/notification_api_repository.dart';
 import '../features/notifications/notification_repository.dart';
 
 import 'package:pandora_actions/core/time/business_time.dart';
-import 'package:pandora_actions/shared/avatar/avatar_repository.dart';
+import 'package:pandora_actions/core/avatar/avatar_repository.dart';
 import 'package:pandora_actions/shared/avatar/avatar_transport.dart';
-import 'package:pandora_actions/shared/people_lookup/people_lookup_repository.dart';
+import 'package:pandora_actions/core/people_lookup/people_lookup_repository.dart';
 import 'package:pandora_actions/shared/people_lookup/people_lookup_api_repository.dart';
 
 import '../features/ai/ai_analysis_repository.dart';
@@ -86,7 +86,7 @@ class FieldDataSources {
   final PersonCalendarOverviewRepository? personCalendarOverviewRepository;
   final PersonalTopTasksRepository personalTopTasksRepository;
   final TaskDetailRepository taskDetailRepository;
-  final TaskAssigneeDirectory assigneeDirectory;
+  final PeopleLookupRepository assigneeDirectory;
   final AiAnalysisRepository aiRepository;
   final ProfileRepository profileRepository;
   final AvatarRepository? avatarRepository;
@@ -139,7 +139,7 @@ class FieldDataSources {
       ),
       personalTopTasksRepository: PersonalTopTasksApiRepository(api),
       taskDetailRepository: taskDetail,
-      assigneeDirectory: taskDetail,
+      assigneeDirectory: taskDetail.peopleLookupRepository,
       aiRepository: AiAnalysisApiRepository(api, time: businessTime),
       profileRepository: ProfileApiRepository(api, avatars: avatars),
       avatarRepository: avatars,

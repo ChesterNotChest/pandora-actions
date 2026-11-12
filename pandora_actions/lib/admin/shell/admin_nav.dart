@@ -162,6 +162,16 @@ class AdminNav {
     requiresAdministrator: true,
   );
 
+  static const AdminNavItem taskHistory = AdminNavItem(
+    id: 'task-history',
+    path: AdminRoutes.taskHistory,
+    label: '任务历史',
+    description: '查看任务版本与恢复历史内容',
+    group: AdminNavGroup.system,
+    icon: Icons.history_outlined,
+    requiresAdministrator: true,
+  );
+
   /// 导航条目全集，顺序即展示顺序。
   static const List<AdminNavItem> items = <AdminNavItem>[
     home,
@@ -169,6 +179,7 @@ class AdminNav {
     organization,
     goals,
     audit,
+    taskHistory,
   ];
 
   /// 分组顺序。
@@ -185,7 +196,7 @@ class AdminNav {
         AdminNavGroup.overview: <AdminNavItem>[home],
         AdminNavGroup.organization: <AdminNavItem>[personnel, organization],
         AdminNavGroup.operation: <AdminNavItem>[goals],
-        AdminNavGroup.system: <AdminNavItem>[audit],
+        AdminNavGroup.system: <AdminNavItem>[audit, taskHistory],
       };
 
   /// 指定会话事实下可见的导航条目。

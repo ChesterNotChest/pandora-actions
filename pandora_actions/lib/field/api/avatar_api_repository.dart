@@ -1,7 +1,7 @@
 import 'dart:typed_data';
 
 import 'package:pandora_actions/core/errors/app_failure.dart';
-import 'package:pandora_actions/shared/avatar/avatar_repository.dart';
+import 'package:pandora_actions/core/avatar/avatar_repository.dart';
 import 'package:pandora_actions/shared/avatar/avatar_transport.dart';
 
 /// 真实头像端口：读取/上传都走共享认证/TLS 请求边界。

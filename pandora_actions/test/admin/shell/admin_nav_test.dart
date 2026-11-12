@@ -10,13 +10,14 @@ import 'support/admin_shell_test_support.dart';
 /// 主规格「导航按业务闭环组织」与「管理端导航提供目标管理入口」的行为验证。
 void main() {
   group('导航按业务闭环分组', () {
-    test('恰好五个条目，顺序与路径固定', () {
+    test('六个条目包含独立任务历史入口，顺序与路径固定', () {
       expect(AdminNav.items.map((item) => item.id).toList(), <String>[
         'home',
         'personnel',
         'organization',
         'goals',
         'audit',
+        'task-history',
       ]);
       expect(AdminNav.items.map((item) => item.path).toList(), <String>[
         '/',
@@ -24,6 +25,7 @@ void main() {
         '/org',
         '/goals',
         '/audit',
+        '/task-history',
       ]);
     });
 
@@ -33,8 +35,9 @@ void main() {
           (item) =>
               item.id == 'tasks' ||
               item.path == '/tasks' ||
-              item.label.contains('任务') ||
-              item.description.contains('任务'),
+              (item.id != 'task-history' &&
+                  (item.label.contains('任务') ||
+                      item.description.contains('任务'))),
         ),
         isEmpty,
       );
@@ -85,7 +88,7 @@ void main() {
       );
       expect(
         AdminNav.groupedItems[AdminNavGroup.system]!.map((item) => item.id),
-        <String>['audit'],
+        <String>['audit', 'task-history'],
       );
 
       // 分组覆盖全部条目，且没有条目落在多个分组。
@@ -283,6 +286,11 @@ void main() {
           find.byKey(const ValueKey<String>('admin-nav-audit')),
           isAdmin ? findsOneWidget : findsNothing,
           reason: '${position.label} 的系统日志入口可见性不正确',
+        );
+        expect(
+          find.byKey(const ValueKey<String>('admin-nav-task-history')),
+          isAdmin ? findsOneWidget : findsNothing,
+          reason: '${position.label} 的任务历史入口可见性不正确',
         );
       }
     });

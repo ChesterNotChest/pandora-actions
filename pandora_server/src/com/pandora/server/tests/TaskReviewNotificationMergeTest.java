@@ -20,7 +20,7 @@ class TaskReviewNotificationMergeTest {
     }
     @Test void actualReopenPublishesOneRequestWithRealActor() {
         current(TaskStatus.IN_PROGRESS);
-        when(policy.requiresReview(actors,5)).thenReturn(true);
+        when(policy.requiresReview(actors,5,6)).thenReturn(true);
         when(tasks.updateStatusIfCurrent(71L,TaskStatus.IN_PROGRESS,TaskStatus.PENDING_REVIEW,null)).thenReturn(1);
         reopener.afterEdit(71,6);
         verify(notifications).request(71,6,false);
@@ -29,7 +29,9 @@ class TaskReviewNotificationMergeTest {
     @Test void alreadyPendingDoesNotReplaceExistingNotificationRound() {
         current(TaskStatus.PENDING_REVIEW);
         reopener.afterEdit(71,6);
-        verifyNoInteractions(notifications,policy);
+        verifyNoInteractions(notifications);
+        verify(policy).isExemptActor(actors,6);
+        verifyNoMoreInteractions(policy);
     }
     @Test void exemptCreatorPublishesApprovalWithoutReviewRequest() {
         current(TaskStatus.IN_PROGRESS);
@@ -40,8 +42,16 @@ class TaskReviewNotificationMergeTest {
     }
     @Test void conflictingStateDoesNotLeaveNotification() {
         current(TaskStatus.IN_PROGRESS);
-        when(policy.requiresReview(actors,5)).thenReturn(true);
+        when(policy.requiresReview(actors,5,6)).thenReturn(true);
         assertEquals(ErrorCode.STATE_CONFLICT,assertThrows(ApiException.class,()->reopener.afterEdit(71,6)).getCode());
         verifyNoInteractions(notifications);
+    }
+    @Test void exemptActorApprovesPendingTaskWithoutAnotherRequest() {
+        current(TaskStatus.PENDING_REVIEW);
+        when(policy.isExemptActor(actors,6)).thenReturn(true);
+        when(tasks.updateStatusIfCurrent(71L,TaskStatus.PENDING_REVIEW,TaskStatus.IN_PROGRESS,null)).thenReturn(1);
+        reopener.afterEdit(71,6);
+        verify(notifications).approveImmediately(71,6);
+        verifyNoMoreInteractions(notifications);
     }
 }

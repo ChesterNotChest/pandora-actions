@@ -5,12 +5,15 @@ import 'package:flutter/material.dart';
 import 'package:pandora_actions/core/errors/app_failure.dart';
 import 'package:pandora_actions/core/theme/app_theme.dart';
 import 'package:pandora_actions/core/ui/paper_ui.dart';
+import 'package:pandora_actions/core/people_lookup/people_lookup_page.dart';
+import 'package:pandora_actions/core/people_lookup/people_lookup_repository.dart';
 
 import '../organization_controller.dart';
 import '../organization_drafts.dart';
 import '../organization_failure.dart';
 import '../organization_messages.dart';
 import '../organization_models.dart';
+import '../organization_people_lookup_repository.dart';
 import 'organization_common.dart';
 
 /// 表单字段类型：单行文本或人员选择。
@@ -75,12 +78,14 @@ class OrganizationFormDialog extends StatefulWidget {
     this.noticeLines = const <String>[],
     this.danger = false,
     this.onJoinDepartment,
+    this.peopleRepository = const UnavailablePeopleLookupRepository(),
   });
 
   /// 表单承载区最大宽度（布局宽度，不是视觉档位）。
   static const double maxWidth = 560;
 
   final String title;
+  final PeopleLookupRepository peopleRepository;
 
   /// 当前动作及其目标（例如「为团队「A 组」任命负责人（部门：研发部）」）。
   final String target;
@@ -370,26 +375,6 @@ class _OrganizationFormDialogState extends State<OrganizationFormDialog> {
           },
         );
       case OrgFormFieldKind.person:
-        if (field.candidates.isEmpty) {
-          return Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Text(
-                field.label,
-                style: text.dense.copyWith(color: colors.inkMuted),
-              ),
-              const SizedBox(height: AppSpace.xxs),
-              OrganizationNoticeBlock(
-                lines: <String>[
-                  field.emptyMessage ?? OrgValidationMessages.noCandidateUsers,
-                ],
-                icon: PaperGlyph.warning,
-                tone: OrganizationNoticeTone.warning,
-                semanticLabel: '${field.label}没有可选人员',
-              ),
-            ],
-          );
-        }
         final identityFilter = _identityFilters[field.id] ?? '';
         final positions = <OrgPosition>{
           for (final person in field.candidates)
@@ -404,20 +389,9 @@ class _OrganizationFormDialogState extends State<OrganizationFormDialog> {
         final valueInCandidates = field.candidates.any(
           (person) => person.id == value,
         );
-        final placeholder = value.isNotEmpty && !valueInCandidates;
-        final items = <PaperDropdownItem<String>>[
-          for (final person in visibleCandidates)
-            PaperDropdownItem<String>(
-              value: person.id,
-              label: person.displayLabel,
-            ),
-          if (placeholder)
-            PaperDropdownItem<String>(
-              value: value,
-              label: '当前人员信息不完整',
-              enabled: false,
-            ),
-        ];
+        final selectedPerson = field.candidates.firstWhereOrNull(
+          (person) => person.id == value,
+        );
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: <Widget>[
@@ -453,29 +427,86 @@ class _OrganizationFormDialogState extends State<OrganizationFormDialog> {
               ),
               const SizedBox(height: AppSpace.xs),
             ],
-            if (items.isEmpty)
+            if (visibleCandidates.isEmpty)
               OrganizationNoticeBlock(
-                lines: const <String>[
-                  OrgValidationMessages.noIdentityCandidates,
+                lines: <String>[
+                  field.candidates.isEmpty
+                      ? field.emptyMessage ?? '没有可选用户。'
+                      : OrgValidationMessages.noIdentityCandidates,
                 ],
                 icon: PaperGlyph.info,
                 tone: OrganizationNoticeTone.info,
-                semanticLabel: '当前身份筛选没有可选项',
-              )
-            else
-              PaperDropdownField<String>(
-                key: OrganizationKeys.formField(field.id),
-                label: field.label,
-                hintText: field.hint ?? '按姓名选择',
-                value: value.isEmpty ? null : value,
-                errorText: error,
-                items: items,
-                onChanged: (String? selected) => setState(() {
-                  _values[field.id] = selected ?? '';
-                  _joinProposal = null;
-                  _recoveryMessage = null;
-                }),
+                semanticLabel: '${field.label}没有可选人员',
               ),
+            Column(
+              key: OrganizationKeys.formField(field.id),
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(field.label, style: text.dense),
+                if (value.isNotEmpty)
+                  InputChip(
+                    label: Text(
+                      valueInCandidates
+                          ? selectedPerson!.displayLabel
+                          : '当前人员信息不完整',
+                    ),
+                    deleteButtonTooltipMessage: '移除已选人员',
+                    onDeleted: _submitting
+                        ? null
+                        : () => setState(() {
+                            _values[field.id] = '';
+                            _markEdited();
+                          }),
+                  ),
+                PaperButton(
+                  label: '选择职工',
+                  variant: PaperButtonVariant.secondary,
+                  onPressed: _submitting || visibleCandidates.isEmpty
+                      ? null
+                      : () async {
+                          final result = await showPeoplePicker(
+                            context,
+                            repository: widget.peopleRepository,
+                            title: field.label,
+                            multiple: false,
+                            scope: PeopleLookupScope(
+                              key: 'organization-${field.id}',
+                              allowedPersonIds: visibleCandidates
+                                  .map((person) => person.id)
+                                  .toSet(),
+                              requireBusinessAccess: false,
+                            ),
+                            selected: [
+                              if (value.isNotEmpty)
+                                LookupPerson(
+                                  id: value,
+                                  name: selectedPerson?.name ?? '当前人员信息不完整',
+                                  username: selectedPerson?.username ?? '',
+                                  position:
+                                      selectedPerson?.position.label ?? '',
+                                ),
+                            ],
+                          );
+                          if (!mounted || result == null) return;
+                          if (result.any(
+                            (person) => !visibleCandidates.any(
+                              (candidate) => candidate.id == person.id,
+                            ),
+                          )) {
+                            return;
+                          }
+                          setState(() {
+                            _values[field.id] = result.isEmpty
+                                ? ''
+                                : result.single.id;
+                            _markEdited();
+                          });
+                        },
+                ),
+                if (error != null)
+                  Text(error, style: text.dense.copyWith(color: colors.danger)),
+              ],
+            ),
           ],
         );
     }
@@ -800,6 +831,9 @@ Future<void> showCreateDepartmentDialog(
   await showDialog<bool>(
     context: context,
     builder: (_) => OrganizationFormDialog(
+      peopleRepository: OrganizationPeopleLookupRepository(
+        controller.snapshot ?? OrganizationSnapshot.empty,
+      ),
       title: '新建部门',
       target: '新建部门。',
       noticeLines: <String>['部门名称必填；负责人可暂不指定，指定时须为部门老总。'],
@@ -839,6 +873,9 @@ Future<void> showUpdateDepartmentDialog(
   await showDialog<bool>(
     context: context,
     builder: (_) => OrganizationFormDialog(
+      peopleRepository: OrganizationPeopleLookupRepository(
+        controller.snapshot ?? OrganizationSnapshot.empty,
+      ),
       title: '修改部门',
       target: '修改部门「${department.name}」的名称与负责人。',
       noticeLines: <String>['部门名称必填；负责人可留空，指定时须为部门老总。'],
@@ -909,6 +946,9 @@ Future<void> showCreateTeamDialog(
   await showDialog<bool>(
     context: context,
     builder: (_) => OrganizationFormDialog(
+      peopleRepository: OrganizationPeopleLookupRepository(
+        controller.snapshot ?? OrganizationSnapshot.empty,
+      ),
       title: '新建团队',
       target: '在部门「${department.name}」下新建团队，并任命团队负责人。',
       noticeLines: <String>[
@@ -959,6 +999,9 @@ Future<void> showUpdateTeamDialog(
   await showDialog<bool>(
     context: context,
     builder: (_) => OrganizationFormDialog(
+      peopleRepository: OrganizationPeopleLookupRepository(
+        controller.snapshot ?? OrganizationSnapshot.empty,
+      ),
       title: '修改团队',
       target: '团队「${team.name}」（归属部门：${department.name}）',
       noticeLines: <String>[
@@ -1011,6 +1054,9 @@ Future<void> showRenameTeamDialog(
   await showDialog<bool>(
     context: context,
     builder: (_) => OrganizationFormDialog(
+      peopleRepository: OrganizationPeopleLookupRepository(
+        controller.snapshot ?? OrganizationSnapshot.empty,
+      ),
       title: '修改名称',
       target: '团队「${team.name}」（部门：${department.name}）',
       fields: <OrgFormFieldSpec>[
@@ -1061,6 +1107,9 @@ Future<void> showAssignLeaderDialog(
   await showDialog<bool>(
     context: context,
     builder: (_) => OrganizationFormDialog(
+      peopleRepository: OrganizationPeopleLookupRepository(
+        controller.snapshot ?? OrganizationSnapshot.empty,
+      ),
       title: team.leader == null ? '任命团队负责人' : '更换团队负责人',
       target: '团队「${team.name}」（部门：${department.name}）',
       noticeLines: <String>[
@@ -1112,6 +1161,9 @@ Future<void> showAddMemberDialog(
   await showDialog<bool>(
     context: context,
     builder: (_) => OrganizationFormDialog(
+      peopleRepository: OrganizationPeopleLookupRepository(
+        controller.snapshot ?? OrganizationSnapshot.empty,
+      ),
       title: '添加团队成员',
       target: '团队「${team.name}」（部门：$departmentName）',
       noticeLines: <String>[
@@ -1154,6 +1206,9 @@ Future<void> showAddDepartmentMemberDialog(
   await showDialog<bool>(
     context: context,
     builder: (_) => OrganizationFormDialog(
+      peopleRepository: OrganizationPeopleLookupRepository(
+        controller.snapshot ?? OrganizationSnapshot.empty,
+      ),
       title: '添加部门成员',
       target: '部门「${department.name}」（当前成员 ${department.memberCount} 名）',
       noticeLines: <String>[
