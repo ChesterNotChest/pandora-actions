@@ -30,7 +30,7 @@ pipeline {
         DEPLOY_USER  = 'root'
         DEPLOY_DIR   = '/opt/pandora'
         APP_PORT     = '8080'
-        APP_MEMORY   = '512m'          // 部署目标 1.7GB，与数据库容器共享
+        APP_MEMORY   = '768m'          // 部署目标 1.7GB，与数据库容器共享
         IMAGE_NAME   = 'pandora-server'
         DOCKER_NET   = 'pandora-net'
         DB_CONTAINER = 'pandora-mysql' // 应用经容器名访问数据库，不走宿主机端口
@@ -178,21 +178,23 @@ pipeline {
             steps {
                 // 应用启动含数据库迁移，需等待其真正就绪而非只等容器起来
                 // 同上：dash 不支持 pipefail，这里只用 set -eu
-                sh '''
-                    set -eu
-                    echo "等待应用就绪..."
-                    # -k：本环境用自签名证书（原因见 application.yml 的 server.ssl 段）
-                    for i in $(seq 1 30); do
-                        if curl --noproxy "$DEPLOY_HOST" -fsSk "https://$DEPLOY_HOST:$APP_PORT/actuator/health" > /dev/null 2>&1; then
-                            echo "健康检查通过（第 $i 次尝试）"
-                            exit 0
-                        fi
-                        sleep 3
-                    done
-                    echo "!! 健康检查 90 秒内未通过" >&2
-                    ssh "$DEPLOY_USER@$DEPLOY_HOST" "docker logs --tail 50 pandora" >&2 || true
-                    exit 1
-                '''
+                sshagent(credentials: ['ecs-deploy-key']) {
+                    sh '''
+                        set -eu
+                        echo "等待应用就绪..."
+                        # -k：本环境用自签名证书（原因见 application.yml 的 server.ssl 段）
+                        for i in $(seq 1 60); do
+                            if curl --noproxy "$DEPLOY_HOST" -fsSk "https://$DEPLOY_HOST:$APP_PORT/actuator/health" > /dev/null 2>&1; then
+                                echo "健康检查通过（第 $i 次尝试）"
+                                exit 0
+                            fi
+                            sleep 3
+                        done
+                        echo "!! 健康检查 180 秒内未通过" >&2
+                        ssh -o BatchMode=yes -o ConnectTimeout=10 "$DEPLOY_USER@$DEPLOY_HOST" "docker logs --tail 50 pandora" >&2 || true
+                        exit 1
+                    '''
+                }
             }
         }
     }
