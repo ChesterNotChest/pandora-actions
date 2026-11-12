@@ -14,6 +14,26 @@ void main() {
   setUp(() => coordinator = LoadCoordinator());
   tearDown(() => coordinator.dispose());
 
+  test('读取重建后旧读取仍被视为取消', () async {
+    final Completer<void> oldGate = Completer<void>();
+    late bool Function() oldCancelled;
+    final Future<LoadResult<Object?>> old = coordinator.read(
+      LoadRequest(
+        key: 'month',
+        load: () async {
+          oldCancelled = coordinator.cancellationCheck('month');
+          await oldGate.future;
+          return null;
+        },
+      ),
+    );
+    coordinator.reset('month');
+    await coordinator.read(LoadRequest(key: 'month', load: () async => 'new'));
+    expect(oldCancelled(), isTrue);
+    oldGate.complete();
+    expect((await old).phase, LoadPhase.stale);
+  });
+
   group('同一数据源不重复并发', () {
     test('同 key 的并发读取合并为一次真实请求', () async {
       int loads = 0;

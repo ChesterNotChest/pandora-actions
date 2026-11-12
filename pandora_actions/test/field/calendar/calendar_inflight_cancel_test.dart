@@ -17,9 +17,10 @@ class _GatedPagingRepository implements FieldCalendarRepository {
   @override
   Future<CalendarTaskPage> readTasks(CalendarQuery query) async {
     queries.add(query);
+    final bool wasPaged = paged;
     final Completer<void>? pending = gate;
-    if (paged && pending != null) await pending.future;
-    if (!paged) {
+    if (wasPaged && pending != null) await pending.future;
+    if (!wasPaged) {
       return CalendarTaskPage.empty;
     }
     if (query.offset == 0) {
@@ -72,6 +73,42 @@ void main() {
           ),
     );
   }
+
+  testWidgets('取消后重新进入月视图，旧读取不继续分页', (tester) async {
+    final _GatedPagingRepository repository = _GatedPagingRepository();
+    await pumpCalendarPage(tester, repository: repository);
+    await settle(tester);
+    final List<CalendarQuery> firstPages = await startPagedRefresh(
+      tester,
+      repository,
+    );
+    final Completer<void> oldGate = repository.gate!;
+
+    await tester.tap(find.byKey(const ValueKey<String>('calendar-mode-week')));
+    await settle(tester);
+    repository.paged = false;
+    repository.gate = null;
+    await tester.tap(find.byKey(const ValueKey<String>('calendar-mode-month')));
+    await settle(tester);
+    expect(
+      repository.queries
+          .where(
+            (query) =>
+                query.offset == 0 &&
+                firstPages.any(
+                  (first) =>
+                      first.start == query.start && first.end == query.end,
+                ),
+          )
+          .length,
+      greaterThan(firstPages.length),
+    );
+    oldGate.complete();
+    await settle(tester);
+
+    expect(hasNextPageOf(repository, firstPages), isFalse);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
 
   testWidgets('月刷新第一页返回前切到周视图，不再请求下一页', (WidgetTester tester) async {
     final _GatedPagingRepository repository = _GatedPagingRepository();

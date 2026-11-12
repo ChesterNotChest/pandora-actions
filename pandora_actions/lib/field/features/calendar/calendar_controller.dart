@@ -865,15 +865,16 @@ class CalendarController extends ChangeNotifier {
     required Object key,
   }) async {
     final int requestOrder = ++_nextRangeRequestOrder;
+    final bool Function() isCancelled = _coordinator.cancellationCheck(key);
     final List<CalendarTask> collected = <CalendarTask>[];
     CalendarQuery current = query;
     for (int page = 0; page < maxRangePages; page++) {
-      if (_coordinator.isCancelled(key)) {
+      if (isCancelled()) {
         throw const LoadCancelled('本轮范围读取已随页面不可见取消');
       }
       final CalendarTaskPage result = await _repository.readTasks(current);
       collected.addAll(result.tasks);
-      if (_coordinator.isCancelled(key)) {
+      if (isCancelled()) {
         throw const LoadCancelled('本轮范围读取已随页面不可见取消');
       }
       if (!result.hasMore) {

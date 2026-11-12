@@ -23,6 +23,13 @@
 - Assertion scope: 从周视图及详情返回后无需等待轮询即可展示新任务；返回周视图后读取期间原任务保留。
 <!-- Coverage note: 进入月视图后的滚动位置保持尚无独立断言。 -->
 
+#### Scenario: 离开后立即返回
+
+- Test/check:
+  - [X] `pandora_actions/test/field/calendar/calendar_inflight_cancel_test.dart::取消后重新进入月视图，旧读取不继续分页`
+  - [X] `pandora_actions/test/core/ui/load_coordinator_test.dart::读取重建后旧读取仍被视为取消`
+- Assertion scope: 旧分页读取在重新进入及条目重建后保持取消；重新进入会启动新的读取。
+
 本台账为本轮增量：只记录本 change 涉及或改变的 Requirement/Scenario；未涉及的既有映射未逐条重审。新增/变化行已复核实际断言与测试 nodeid；本轮映射修正未重跑测试，执行结果见下文历史记录。
 
 > 当前主 spec 已在本轮更新。下方历史运行记录与 SHA256 仅适用于当时版本；本轮新增/变更场景的真实证据见「本轮实现证据」，未运行的全项目 Flutter/analyze 仍待父侧整合。

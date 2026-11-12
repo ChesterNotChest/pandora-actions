@@ -169,6 +169,16 @@ class LoadCoordinator extends ChangeNotifier {
   /// 返回后、发下一页前用本方法自检。
   bool isCancelled(Object key) => _entries[key]?.cancelled ?? false;
 
+  /// 保存当前读取的身份，避免同一 key 重启或重建后旧读取继续执行。
+  bool Function() cancellationCheck(Object key) {
+    final _Entry entry = _entry(key);
+    final int epoch = entry.epoch;
+    return () =>
+        !identical(_entries[key], entry) ||
+        entry.cancelled ||
+        entry.epoch != epoch;
+  }
+
   // ---- 本地草稿 ---------------------------------------------------------
 
   final Map<Object, Object?> _drafts = <Object, Object?>{};
