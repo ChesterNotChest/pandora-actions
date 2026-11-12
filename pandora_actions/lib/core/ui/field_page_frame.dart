@@ -83,7 +83,15 @@ class FieldPageFrame extends StatefulWidget {
 class FieldPageFrameState extends State<FieldPageFrame>
     with WidgetsBindingObserver {
   RefreshController? _ownedController;
+
+  /// 路由遮挡状态（`TickerMode`）：被详情等新路由覆盖时为 false。
   bool _routeVisible = true;
+
+  /// 应用前后台状态：后台为 false，恢复前台为 true。
+  ///
+  /// 与 [_routeVisible] 分开维护：恢复前台不能把「仍被路由遮挡」的页面
+  /// 误报为可见，否则页面会在被遮挡时重启轮询/请求。
+  bool _appForeground = true;
 
   /// 最近一次**已经通知出去**的可见性；用于去重，避免同值反复回调。
   bool? _reportedVisible;
@@ -91,8 +99,11 @@ class FieldPageFrameState extends State<FieldPageFrame>
   /// 已排队的可见性通知（帧末统一派发）。
   bool _notificationScheduled = false;
 
-  /// 当前实际可见性 = 页面声明 ∧ 路由/应用可见性。
-  bool get isVisible => widget.isVisible && _routeVisible;
+  /// 框架自身判定：应用在前台且当前路由未被遮挡。
+  bool get _frameVisible => _appForeground && _routeVisible;
+
+  /// 当前实际可见性 = 页面声明 ∧ 应用前后台 ∧ 路由遮挡。
+  bool get isVisible => widget.isVisible && _frameVisible;
 
   RefreshController get refreshController =>
       widget.refreshController ?? (_ownedController ??= RefreshController());
@@ -101,6 +112,10 @@ class FieldPageFrameState extends State<FieldPageFrame>
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    // 启动时可能已处于后台（例如从通知直接构建页面），按真实状态初始化，
+    // 不把「默认 true」当成前台。
+    final AppLifecycleState? state = WidgetsBinding.instance.lifecycleState;
+    _appForeground = state == null || state == AppLifecycleState.resumed;
   }
 
   @override
@@ -125,16 +140,26 @@ class FieldPageFrameState extends State<FieldPageFrame>
   void didChangeAppLifecycleState(AppLifecycleState state) {
     switch (state) {
       case AppLifecycleState.resumed:
-        _setRouteVisible(true);
+        // 只恢复前台状态，不动路由遮挡：详情仍在前时 TickerMode 仍是关闭的，
+        // 交给 didChangeDependencies 在真正回到该路由时再解除遮挡。
+        _setAppForeground(true);
       case AppLifecycleState.inactive:
       case AppLifecycleState.hidden:
       case AppLifecycleState.paused:
       case AppLifecycleState.detached:
-        _setRouteVisible(false);
+        _setAppForeground(false);
     }
   }
 
-  /// 路由/应用可见性变化。
+  /// 应用前后台变化：与路由遮挡分开，最终可见性取两者交集。
+  void _setAppForeground(bool value) {
+    if (_appForeground == value) return;
+    _appForeground = value;
+    if (mounted) setState(() {});
+    _scheduleVisibilityNotification();
+  }
+
+  /// 路由遮挡变化（`TickerMode` 开关）。
   ///
   /// **通知必须推到帧末**：本方法会在 `didChangeDependencies`（即 build 阶段）里被调用，
   /// 此时同步回调页面会让页面监听者（如 `FieldHomeController.setVisible` →

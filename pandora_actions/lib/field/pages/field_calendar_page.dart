@@ -94,11 +94,24 @@ class FieldCalendarPageState extends State<FieldCalendarPage>
   bool _scopeVisible = true;
 
   /// 路由/应用可见性（页面被详情等路由遮挡、应用退到后台时为 false）。
-  bool _frameVisible = true;
+  ///
+  /// `null` 表示尚未收到 [FieldPageFrame] 的首次回调：此时用
+  /// [_frameVisibleNow] 同步读取真实前后台与 `TickerMode`，避免在后台首帧
+  /// 先发起一次无效读取，等到帧末通知才作废。
+  bool? _frameVisible;
+
+  /// 首帧依赖解析时同步取得的前台与路由遮挡状态（仅 [_frameVisible] 为空时使用）。
+  bool _foregroundAtBuild = true;
+  bool _tickerEnabledAtBuild = true;
 
   bool _deckInitialized = false;
   bool _dragging = false;
   bool _reduceMotion = false;
+
+  /// 月视图定时刷新：页面可见且处于月层级时每 15 秒静默重读一次。
+  static const Duration _monthRefreshInterval = Duration(seconds: 15);
+  Timer? _monthRefreshTimer;
+  bool _monthRefreshing = false;
 
   CalendarLevel? _deckLevel;
   String? _activeSignature;
@@ -158,11 +171,21 @@ class FieldCalendarPageState extends State<FieldCalendarPage>
   void didChangeDependencies() {
     super.didChangeDependencies();
     _scopeVisible = FieldPageVisibilityScope.isPageVisible(context);
+    final AppLifecycleState? lifecycle = WidgetsBinding.instance.lifecycleState;
+    _foregroundAtBuild =
+        lifecycle == null || lifecycle == AppLifecycleState.resumed;
+    _tickerEnabledAtBuild = TickerMode.valuesOf(context).enabled;
     _syncVisibility();
   }
 
+  /// 框架尚未回调时的真实可见性：应用在前台且当前路由未被遮挡。
+  bool get _frameVisibleNow =>
+      _frameVisible ?? (_foregroundAtBuild && _tickerEnabledAtBuild);
+
   @override
   void dispose() {
+    _monthRefreshTimer?.cancel();
+    _monthRefreshTimer = null;
     _controller.removeListener(_onControllerChanged);
     _controller.dispose();
     _deckAnimation
@@ -175,11 +198,13 @@ class FieldCalendarPageState extends State<FieldCalendarPage>
   }
 
   void _onControllerChanged() {
+    // 层级切换（月/周/日）时同步定时器：只有月视图需要定期刷新。
+    _syncMonthRefreshTimer();
     if (mounted) setState(() {});
   }
 
   void _syncVisibility() {
-    final bool effective = _scopeVisible && _frameVisible;
+    final bool effective = _scopeVisible && _frameVisibleNow;
     if (!effective && _deckInitialized) {
       // 切到底部其它栏目或被详情覆盖时收束到目标页；快速返回也不出现半程页。
       _deckAnimation.stop();
@@ -195,6 +220,43 @@ class FieldCalendarPageState extends State<FieldCalendarPage>
     }
     _controller.setVisible(effective);
     if (effective) unawaited(_controller.ensureLoaded());
+    _syncMonthRefreshTimer();
+  }
+
+  /// 月视图的 15 秒定期刷新开关。
+  ///
+  /// 只在「页面可见 + 月层级」时计时：不可见、被详情遮挡、应用退到后台
+  /// （由 [FieldPageFrame] 回调为不可见）或切到周/日视图都立即停止，
+  /// 避免后台请求与无意义的流量。刷新沿用 [CalendarController.refresh]，
+  /// 保留旧内容与滚动位置，不打断用户操作。
+  void _syncMonthRefreshTimer() {
+    final bool shouldRefresh =
+        _scopeVisible &&
+        _frameVisibleNow &&
+        _controller.level == CalendarLevel.month;
+    if (!shouldRefresh) {
+      _monthRefreshTimer?.cancel();
+      _monthRefreshTimer = null;
+      return;
+    }
+    _monthRefreshTimer ??= Timer.periodic(
+      _monthRefreshInterval,
+      (_) => unawaited(_refreshVisibleMonth()),
+    );
+  }
+
+  Future<void> _refreshVisibleMonth() async {
+    if (!mounted || _monthRefreshing) return;
+    if (!_scopeVisible || !_frameVisibleNow) return;
+    if (_controller.level != CalendarLevel.month) return;
+    _monthRefreshing = true;
+    try {
+      await _controller.refresh();
+    } catch (_) {
+      // 定时刷新失败保留现有内容；页面自己的读取反馈负责展示失败与重试。
+    } finally {
+      _monthRefreshing = false;
+    }
   }
 
   // ---- 整页轨道 ---------------------------------------------------------
@@ -437,7 +499,7 @@ class FieldCalendarPageState extends State<FieldCalendarPage>
   // ---- 横滑手势 ---------------------------------------------------------
 
   void _startHorizontalDrag(DragStartDetails details) {
-    if (!(_scopeVisible && _frameVisible)) return;
+    if (!(_scopeVisible && _frameVisibleNow)) return;
     _horizontalTravel = 0;
     _dragReturnAnimation.stop();
     _dragReturnFrom = 0;
@@ -448,7 +510,7 @@ class FieldCalendarPageState extends State<FieldCalendarPage>
   }
 
   void _updateHorizontalDrag(DragUpdateDetails details) {
-    if (!(_scopeVisible && _frameVisible) || !_dragging) return;
+    if (!(_scopeVisible && _frameVisibleNow) || !_dragging) return;
     final double delta = details.primaryDelta ?? 0;
     _horizontalTravel += delta;
     if (_reduceMotion) return;
@@ -476,7 +538,7 @@ class FieldCalendarPageState extends State<FieldCalendarPage>
     required double extent,
   }) {
     if (!mounted) return;
-    if (!(_scopeVisible && _frameVisible)) {
+    if (!(_scopeVisible && _frameVisibleNow)) {
       _dragging = false;
       _settleDragBack();
       return;

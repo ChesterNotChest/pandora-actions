@@ -3,7 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pandora_actions/core/theme/app_theme.dart';
-import 'package:pandora_actions/core/ui/task_status.dart';
+import 'package:pandora_actions/core/ui/paper_ui.dart';
 import 'package:pandora_actions/field/features/annotations/annotation_repository.dart';
 import 'package:pandora_actions/field/features/task_detail/task_detail_models.dart';
 import 'package:pandora_actions/field/pages/field_task_create_page.dart';
@@ -65,6 +65,28 @@ Future<void> _submit(WidgetTester tester) async {
   await tester.tap(submit);
   await tester.pump();
   await tester.pump(const Duration(milliseconds: 300));
+}
+
+/// 创建任务必须至少一个关联人：从假目录里选第一位并确认。
+Future<void> _pickAssignee(WidgetTester tester) async {
+  final Finder add = find.text('添加关联人');
+  await tester.ensureVisible(add);
+  await tester.pump();
+  await tester.tap(add);
+  await tester.pump();
+  await tester.pump(const Duration(milliseconds: 400));
+  await tester.pump();
+  await tester.tap(
+    find.descendant(
+      of: find.widgetWithText(ListTile, '李二'),
+      matching: find.byType(Checkbox),
+    ),
+  );
+  await tester.pump();
+  await tester.pump(const Duration(milliseconds: 200));
+  await tester.tap(find.text('确认'));
+  await tester.pump();
+  await tester.pump(const Duration(milliseconds: 400));
 }
 
 void main() {
@@ -144,6 +166,7 @@ void main() {
     await _selectTag(tester, _design.id);
     await _selectTag(tester, _important.id);
     await _confirmPicker(tester);
+    await _pickAssignee(tester);
     await _submit(tester);
 
     expect(tasks.calls.where((String call) => call == 'create').length, 1);
@@ -173,6 +196,7 @@ void main() {
     expect(find.byKey(const Key('task-create-tags-choose')), findsOneWidget);
 
     await tester.enterText(find.byKey(const Key('task-create-name')), '无标签任务');
+    await _pickAssignee(tester);
     await _submit(tester);
     expect(tasks.calls, contains('create'));
     expect(tasks.lastDraft?.initialTags, isEmpty);
@@ -199,6 +223,7 @@ void main() {
     await _openPicker(tester);
     await _selectTag(tester, _important.id);
     await _confirmPicker(tester);
+    await _pickAssignee(tester);
     await _submit(tester);
     await tester.pumpAndSettle();
 
@@ -302,6 +327,7 @@ void main() {
     await _openPicker(tester);
     await _selectTag(tester, _important.id);
     await _confirmPicker(tester);
+    await _pickAssignee(tester);
 
     tasks.actionGate = Completer<void>();
     await _submit(tester);
