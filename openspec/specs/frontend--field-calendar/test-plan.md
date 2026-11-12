@@ -28,7 +28,8 @@ Spec: [spec.md](spec.md)
   - [X] `pandora_actions/test/field/calendar/calendar_month_polling_test.dart::轮询和重新进入月视图都展示更新后的任务`
   - [X] `pandora_actions/test/field/calendar/calendar_month_polling_test.dart::轮询和返回月视图读取期间保留已有任务`
   - [X] `pandora_actions/test/field/calendar/calendar_month_polling_test.dart::被详情遮挡时切后台再恢复，不重启月视图轮询`
-- Assertion scope: 从周视图及详情返回后无需等待轮询即可展示新任务；返回周视图后读取期间原任务保留。
+  - [X] `pandora_actions/test/field/calendar/calendar_holiday_return_test.dart::恢复月视图时重读过期节假日标记`
+- Assertion scope: 从周视图、详情及后台返回后无需等待轮询即可展示新任务；返回周视图后读取期间原任务保留。
 <!-- Coverage note: 进入月视图后的滚动位置保持尚无独立断言。 -->
 
 #### Scenario: 离开后立即返回

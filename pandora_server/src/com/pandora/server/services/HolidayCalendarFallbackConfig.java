@@ -20,7 +20,7 @@ import org.springframework.context.annotation.Configuration;
  * 组合计划的一部分存在。
  *
  * <p>两处路径都是本地 classpath 或本地文件，构造时不读取网络。实际读取仍由
- * {@link com.pandora.server.services.holiday.HolidayCalendarService} 在主源失败时触发。
+ * {@link com.pandora.server.services.holiday.HolidayCalendarService} 启动刷新时加载，主源不可用时可用于降级。
  */
 @Configuration
 public class HolidayCalendarFallbackConfig {

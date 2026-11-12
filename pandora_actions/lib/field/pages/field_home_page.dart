@@ -83,6 +83,7 @@ class _FieldHomePageState extends State<FieldHomePage> {
   FieldHomeClock? _dailyClock;
 
   final _bellKey = GlobalKey<NotificationBellState>();
+  final _dailySectionKey = GlobalKey<DailyPlansSectionState>();
 
   @override
   void initState() {
@@ -241,6 +242,7 @@ class _FieldHomePageState extends State<FieldHomePage> {
         _home.setVisible(value);
         daily.setVisible(value);
         if (value) {
+          _dailySectionKey.currentState?.refreshHolidayRange();
           unawaited(_home.loadAllIfNeeded());
           unawaited(daily.ensureLoaded(force: true));
         }
@@ -292,6 +294,7 @@ class _FieldHomePageState extends State<FieldHomePage> {
               SizedBox(height: gap),
               Expanded(
                 child: DailyPlansSection(
+                  key: _dailySectionKey,
                   controller: daily,
                   businessTime: daily.businessTime,
                   isVisible: visible,

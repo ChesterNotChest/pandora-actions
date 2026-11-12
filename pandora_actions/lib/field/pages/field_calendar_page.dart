@@ -77,9 +77,12 @@ class FieldCalendarPage extends StatefulWidget {
 }
 
 class FieldCalendarPageState extends State<FieldCalendarPage>
-    with TickerProviderStateMixin {
+    with TickerProviderStateMixin, WidgetsBindingObserver {
   late final CalendarController _controller;
   HolidayCalendarStore? _holidayStore;
+  DateTime? _holidayVisibleFirst;
+  DateTime? _holidayVisibleLast;
+  bool _holidayPageVisible = false;
 
   /// 整页轨道动画。位置用 [CalendarPeriodMotion.duration] 从上一页滑到目标页。
   late final AnimationController _deckAnimation;
@@ -150,6 +153,7 @@ class FieldCalendarPageState extends State<FieldCalendarPage>
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _controller = CalendarController(
       repository: widget.repository,
       clock:
@@ -198,6 +202,7 @@ class FieldCalendarPageState extends State<FieldCalendarPage>
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _holidayStore?.removeListener(_onHolidayChanged);
     _monthRefreshTimer?.cancel();
     _monthRefreshTimer = null;
@@ -223,6 +228,8 @@ class FieldCalendarPageState extends State<FieldCalendarPage>
   }
 
   void _ensureHolidayRange(DateTime first, DateTime last) {
+    _holidayVisibleFirst = first;
+    _holidayVisibleLast = last;
     final HolidayCalendarStore? store = _holidayStore;
     if (store == null) return;
     final DateTime from = CalendarDateMath.addDays(first, -14);
@@ -232,6 +239,8 @@ class FieldCalendarPageState extends State<FieldCalendarPage>
 
   void _syncVisibility() {
     final bool effective = _scopeVisible && _frameVisibleNow;
+    final bool becameVisible = effective && !_holidayPageVisible;
+    _holidayPageVisible = effective;
     if (!effective && _deckInitialized) {
       // 切到底部其它栏目或被详情覆盖时收束到目标页；快速返回也不出现半程页。
       _deckAnimation.stop();
@@ -247,7 +256,28 @@ class FieldCalendarPageState extends State<FieldCalendarPage>
     }
     _controller.setVisible(effective);
     if (effective) unawaited(_controller.ensureLoaded());
+    if (becameVisible &&
+        _holidayVisibleFirst != null &&
+        _holidayVisibleLast != null) {
+      _ensureHolidayRange(_holidayVisibleFirst!, _holidayVisibleLast!);
+    }
     _syncMonthRefreshTimer();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state != AppLifecycleState.resumed) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || !_scopeVisible || !TickerMode.valuesOf(context).enabled) {
+        return;
+      }
+      if (_controller.level == CalendarLevel.month) {
+        unawaited(_controller.refresh());
+      }
+      if (_holidayVisibleFirst != null && _holidayVisibleLast != null) {
+        _ensureHolidayRange(_holidayVisibleFirst!, _holidayVisibleLast!);
+      }
+    });
   }
 
   /// 月视图的 15 秒定期刷新开关。

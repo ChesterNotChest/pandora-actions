@@ -38,10 +38,10 @@ class DailyPlansSection extends StatefulWidget {
   final HolidayCalendarStore? holidayCalendarStore;
 
   @override
-  State<DailyPlansSection> createState() => _DailyPlansSectionState();
+  State<DailyPlansSection> createState() => DailyPlansSectionState();
 }
 
-class _DailyPlansSectionState extends State<DailyPlansSection>
+class DailyPlansSectionState extends State<DailyPlansSection>
     with WidgetsBindingObserver {
   final GlobalKey<CalendarContinuousMonthViewState> _calendarKey =
       GlobalKey<CalendarContinuousMonthViewState>();
@@ -61,6 +61,8 @@ class _DailyPlansSectionState extends State<DailyPlansSection>
   bool _dragActive = false;
   bool _dragFromPopover = false;
   bool _pointerCanceled = false;
+  DateTime? _holidayVisibleFirst;
+  DateTime? _holidayVisibleLast;
   DailyPlan? _draggingPlan;
   DateTime? _dragSourceWeek;
   Offset? _lastDragGlobal;
@@ -99,6 +101,7 @@ class _DailyPlansSectionState extends State<DailyPlansSection>
     }
     if (!oldWidget.isVisible && widget.isVisible) {
       _syncTodaySoon();
+      refreshHolidayRange();
     }
     if (oldWidget.isVisible && !widget.isVisible) {
       _closeHiddenMenu();
@@ -119,6 +122,9 @@ class _DailyPlansSectionState extends State<DailyPlansSection>
     if (state != AppLifecycleState.resumed || !mounted) return;
     widget.controller.syncToday();
     _scheduleMidnightSync();
+    if (widget.isVisible && TickerMode.valuesOf(context).enabled) {
+      refreshHolidayRange();
+    }
   }
 
   void _scheduleMidnightSync() {
@@ -173,8 +179,17 @@ class _DailyPlansSectionState extends State<DailyPlansSection>
 
   void _onVisibleRange(DateTime first, DateTime last) {
     widget.controller.ensureRange(first, last);
+    _holidayVisibleFirst = first;
+    _holidayVisibleLast = last;
+    refreshHolidayRange();
+  }
+
+  /// 返回首页时按缓存有效期更新当前可见日期的节假日标记。
+  void refreshHolidayRange() {
     final HolidayCalendarStore? store = widget.holidayCalendarStore;
-    if (store == null) return;
+    final DateTime? first = _holidayVisibleFirst;
+    final DateTime? last = _holidayVisibleLast;
+    if (store == null || first == null || last == null) return;
     unawaited(
       store.ensureRange(
         CalendarDateMath.addDays(first, -14),

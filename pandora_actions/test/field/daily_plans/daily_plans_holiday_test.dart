@@ -25,6 +25,35 @@ Color? _dateColor(WidgetTester tester, DateTime day) =>
     tester.widget<Text>(_date(day)).style?.color;
 
 void main() {
+  testWidgets('返回每日事项时重读已过期节假日标记', (tester) async {
+    final DateTime day = DateTime.utc(2026, 11, 5);
+    DateTime now = DateTime.utc(2026, 11, 1);
+    final repository = FakeHolidayCalendarRepository();
+    final store = HolidayCalendarStore(
+      repository: repository,
+      clock: () => now,
+    );
+    final visibility = ValueNotifier<bool>(true);
+    addTearDown(store.dispose);
+    addTearDown(visibility.dispose);
+    await pumpDailySection(
+      tester,
+      holidayCalendarStore: store,
+      visibility: visibility,
+    );
+    expect(find.byKey(CalendarKeys.holidayBadge(day)), findsNothing);
+    final int before = repository.reads.length;
+    repository.days[day] = holidayDay(day, HolidayCalendarKind.holidayRest);
+    now = now.add(const Duration(hours: 2));
+    visibility.value = false;
+    await tester.pump();
+    visibility.value = true;
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(repository.reads.length, greaterThan(before));
+    expect(find.byKey(CalendarKeys.holidayBadge(day)), findsOneWidget);
+  });
+
   testWidgets('首页每日事项日期格显示休/班且不挤掉两条事项与+n', (WidgetTester tester) async {
     final DateTime rest = DateTime.utc(2026, 11, 5);
     final DateTime makeup = DateTime.utc(2026, 11, 7);

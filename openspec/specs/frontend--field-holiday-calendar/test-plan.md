@@ -52,8 +52,11 @@ Spec: [spec.md](spec.md)
   - [X] pandora_actions/test/field/holiday/holiday_store_test.dart::缓存到期后再次查看会重读未知日期并显示新公告
   - [X] pandora_actions/test/field/holiday/holiday_store_test.dart::缓存到期重读失败保留旧标记，随后允许重试
   - [X] pandora_actions/test/field/holiday/holiday_store_test.dart::到期后同范围并发查看共用重读并可刷新已知日期
-- Assertion scope: 一小时内复用未知结果；到期重读后显示新公告；重读失败保留原标记，后续重试可更新；到期并发查看复用同一请求，并刷新已知日期。
-- Coverage note: 断言覆盖共享 store，未直接模拟四处页面跨一小时后重新进入。
+  - [X] pandora_actions/test/field/calendar/calendar_holiday_return_test.dart::恢复月视图时重读过期节假日标记
+  - [X] pandora_actions/test/field/daily_plans/daily_plans_holiday_test.dart::返回每日事项时重读已过期节假日标记
+  - [X] pandora_actions/test/field/home/home_holiday_return_test.dart::返回首页时重读已过期节假日标记
+- Assertion scope: 一小时内复用未知结果；到期重读后显示新公告；重读失败保留原标记，后续重试可更新；到期并发查看复用同一请求，并刷新已知日期；任务月历恢复前台及每日事项重新可见时重读并显示新标记。
+- Coverage note: 日志与人员详情未直接模拟跨一小时后重新进入。
 
 #### Scenario: 跨月连续滚动
 
