@@ -13,6 +13,15 @@ import 'web_ui_audit_support.dart';
 class ControlledHistory extends PreviewHistory {
   final restores = <(bool, bool)>[];
   Object? restoreError;
+  Object? taskError;
+  int taskReads = 0;
+  @override
+  Future<HistoryPage<HistoryTask>> tasks(String keyword, int page) {
+    taskReads++;
+    if (taskError != null) return Future.error(taskError!);
+    return super.tasks(keyword, page);
+  }
+
   Completer<HistoryDetail>? pendingRestore;
   final pendingVersions = <String, Completer<HistoryPage<HistoryVersion>>>{};
   final pendingDetails = <String, Completer<HistoryDetail>>{};
@@ -212,4 +221,62 @@ void main() {
     expect(find.text('完成客户服务平台首页优化'), findsNothing);
     expect(find.text('V2 · 林雨'), findsNothing);
   });
+  for (final fails in [false, true]) {
+    testWidgets('列表刷新失败后恢复在途禁用重试，${fails ? '失败' : '成功'}后释放交互', (tester) async {
+      final repo = ControlledHistory();
+      await pump(tester, repo);
+      await choose(tester);
+      repo.taskError = const AppFailure(
+        FailureKind.network,
+        message: '任务列表刷新失败',
+      );
+      await dialog(tester);
+      await tester.tap(find.text('确认恢复'));
+      await tester.pumpAndSettle();
+      expect(find.text('任务列表刷新失败'), findsOneWidget);
+      await tester.tap(find.text('V2 · 林雨'));
+      await tester.pumpAndSettle();
+      repo.pendingRestore = Completer();
+      await dialog(tester);
+      await tester.tap(find.text('确认恢复'));
+      await tester.pump();
+      final retry = find.widgetWithText(TextButton, '重试');
+      expect(tester.widget<TextButton>(retry).onPressed, isNull);
+      final reads = repo.taskReads;
+      await tester.tap(retry);
+      await tester.pump();
+      expect(repo.taskReads, reads);
+      expect(repo.restores.length, 2);
+      expect(find.text('正在恢复…'), findsOneWidget);
+      expect(tester.widget<TextField>(find.byType(TextField)).enabled, isFalse);
+      if (fails) {
+        repo.pendingRestore!.completeError(
+          const AppFailure(FailureKind.network, message: '本次恢复失败'),
+        );
+      } else {
+        repo.pendingRestore!.complete(await repo.sampleDetail('128', '503'));
+      }
+      await tester.pumpAndSettle();
+      expect(find.text('正在恢复…'), findsNothing);
+      expect(tester.widget<TextField>(find.byType(TextField)).enabled, isTrue);
+      expect(tester.widget<TextButton>(retry).onPressed, isNotNull);
+      if (fails) {
+        expect(find.text('本次恢复失败'), findsOneWidget);
+        expect(
+          tester
+              .widget<FilledButton>(find.widgetWithText(FilledButton, '恢复到此版本'))
+              .onPressed,
+          isNotNull,
+        );
+      } else {
+        expect(find.text('V3 · 陈晓（管理员）'), findsNWidgets(2));
+      }
+      repo.taskError = null;
+      await tester.tap(retry);
+      await tester.pumpAndSettle();
+      expect(repo.taskReads, greaterThan(reads));
+      expect(find.text('任务列表刷新失败'), findsNothing);
+      expect(find.text('正在恢复…'), findsNothing);
+    });
+  }
 }

@@ -33,6 +33,7 @@ class _HistoryState extends State<AdminTaskHistoryPage> {
       _saving = false,
       _denied = false;
   int _taskRequest = 0, _selection = 0, _detailRequest = 0, _pane = 0;
+  int _restoreRequest = 0;
   String _keyword = '';
   BusinessTime get _time => widget.businessTime ?? BusinessTime.defaults;
   @override
@@ -82,7 +83,7 @@ class _HistoryState extends State<AdminTaskHistoryPage> {
   }
 
   Future<void> _loadTasks({int page = 0, bool reset = true}) async {
-    if (!mounted) return;
+    if (!mounted || _saving) return;
     final request = ++_taskRequest;
     setState(() {
       _tasksLoading = true;
@@ -133,7 +134,7 @@ class _HistoryState extends State<AdminTaskHistoryPage> {
     HistoryVersion? selectedVersion,
   }) async {
     final task = _task;
-    if (task == null || !mounted) return;
+    if (task == null || !mounted || _saving) return;
     final selection = ++_selection;
     setState(() {
       _clearDetailSelection();
@@ -239,7 +240,8 @@ class _HistoryState extends State<AdminTaskHistoryPage> {
       ),
     );
     if (!mounted || confirmed != true || task.id != _task?.id) return;
-    final selection = _selection;
+    final selection = _selection, restoreRequest = ++_restoreRequest;
+    HistoryDetail? restored;
     setState(() {
       _saving = true;
       _restoreError = null;
@@ -252,22 +254,26 @@ class _HistoryState extends State<AdminTaskHistoryPage> {
         tags: tags,
       );
       if (!mounted || selection != _selection) return;
-      setState(() {
-        _saving = false;
-        _detail = result;
-      });
+      restored = result;
+      setState(() => _detail = result);
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text('已恢复并生成 V${result.version.number}。')),
       );
-      unawaited(_loadTasks(page: _tasks?.page ?? 0, reset: false));
-      unawaited(_loadVersions(selectedVersion: result.version));
     } catch (e) {
       if (mounted && selection == _selection) {
         setState(() {
-          _saving = false;
           _restoreError = _error(e);
         });
       }
+    } finally {
+      // A stale selection must release the state owned by this request.
+      if (mounted && restoreRequest == _restoreRequest) {
+        setState(() => _saving = false);
+      }
+    }
+    if (mounted && selection == _selection && restored != null) {
+      unawaited(_loadTasks(page: _tasks?.page ?? 0, reset: false));
+      unawaited(_loadVersions(selectedVersion: restored.version));
     }
   }
 
@@ -282,7 +288,10 @@ class _HistoryState extends State<AdminTaskHistoryPage> {
         children: [
           Text(text),
           if (retry != null)
-            TextButton(onPressed: retry, child: const Text('重试')),
+            TextButton(
+              onPressed: _saving ? null : retry,
+              child: const Text('重试'),
+            ),
         ],
       ),
     ),
