@@ -140,16 +140,17 @@ void main() {
       tester.getRect(find.byType(HomeSummaryStrip)).height,
       closeTo(126, .5),
     );
-    final Rect goalPreview = tester.getRect(find.byType(HomeGoalTile));
+    // 三行压缩预览：首行 20 高，起点在标题基线之下。
+    final Rect goalPreview = tester.getRect(find.byType(HomeGoalTile).first);
     expect(goalPreview.left, closeTo(32, .5));
-    expect(goalPreview.top, closeTo(148, .5));
+    expect(goalPreview.top, closeTo(118, .5));
     expect(goalPreview.width, closeTo(142, .5));
-    expect(goalPreview.height, closeTo(33, .5));
-    final Rect taskPreview = tester.getRect(find.byType(HomeTaskTile));
+    expect(goalPreview.height, closeTo(20, .5));
+    final Rect taskPreview = tester.getRect(find.byType(HomeTaskTile).first);
     expect(taskPreview.left, closeTo(205, .5));
-    expect(taskPreview.top, closeTo(148, .5));
+    expect(taskPreview.top, closeTo(118, .5));
     expect(taskPreview.width, closeTo(112, .5));
-    expect(taskPreview.height, closeTo(33, .5));
+    expect(taskPreview.height, closeTo(20, .5));
 
     final Rect bell = tester.getRect(find.byType(NotificationBell));
     expect(bell.size, const Size(48, 48));

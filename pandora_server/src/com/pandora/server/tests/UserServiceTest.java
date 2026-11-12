@@ -21,6 +21,7 @@ import org.junit.jupiter.api.Test;
 
 import java.time.Instant;
 import java.time.LocalDate;
+import java.time.ZoneId;
 import java.time.ZoneOffset;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
@@ -285,7 +286,7 @@ class UserServiceTest {
 
         BusinessException selfControl = assertThrows(BusinessException.class,
                 () -> userService.updateSelf(actor(staff),
-                        new UserDtos.SelfUpdateRequest(null, null, "123\u0001", null)));
+                        new UserDtos.SelfUpdateRequest(null, "123\u0001", null)));
         assertEquals("VALIDATION_FAILED", selfControl.code());
         assertEquals(phone32, repository.findById(staff.getId()).orElseThrow().getPhone());
     }
@@ -617,15 +618,15 @@ class UserServiceTest {
     }
 
     @Test
-    @DisplayName("资料更新：电话/MBTI空串清空，生日 null 保留，提供时可更新")
-    void blankTextClearsAndNullBirthdayPreserves() {
+    @DisplayName("本人资料更新：电话/MBTI空串清空，生日不随本人请求改变")
+    void blankTextClearsAndSelfUpdateKeepsBirthday() {
         User staff = givenUser("staff", "Staff", "010-1234");
         staff.setBirthday(LocalDate.of(1990, 5, 20));
         staff.setMbti("INFP");
         repository.save(staff);
 
         UserDtos.Detail cleared = userService.updateSelf(actor(staff),
-                new UserDtos.SelfUpdateRequest(null, null, "", ""));
+                new UserDtos.SelfUpdateRequest(null, "", ""));
         assertNull(cleared.phone());
         assertNull(cleared.mbti());
         assertEquals(LocalDate.of(1990, 5, 20), cleared.birthday());
@@ -634,15 +635,15 @@ class UserServiceTest {
         staff.setMbti("ENFJ");
         repository.save(staff);
         UserDtos.Detail preserved = userService.updateSelf(actor(staff),
-                new UserDtos.SelfUpdateRequest(null, null, null, null));
+                new UserDtos.SelfUpdateRequest(null, null, null));
         assertEquals("020-5678", preserved.phone());
         assertEquals("ENFJ", preserved.mbti());
         assertEquals(LocalDate.of(1990, 5, 20), preserved.birthday());
 
-        UserDtos.Detail dated = userService.updateSelf(actor(staff),
-                new UserDtos.SelfUpdateRequest("me@example.com", LocalDate.of(1992, 2, 2), null, null));
-        assertEquals("me@example.com", dated.email());
-        assertEquals(LocalDate.of(1992, 2, 2), dated.birthday());
+        UserDtos.Detail emailed = userService.updateSelf(actor(staff),
+                new UserDtos.SelfUpdateRequest("me@example.com", null, null));
+        assertEquals("me@example.com", emailed.email());
+        assertEquals(LocalDate.of(1990, 5, 20), emailed.birthday());
     }
 
     @Test
@@ -732,7 +733,7 @@ class UserServiceTest {
         User staff = givenUser("staff", Position.STAFF);
 
         UserDtos.Detail updated = userService.updateSelf(actor(staff),
-                new UserDtos.SelfUpdateRequest(null, null, null, "infp"));
+                new UserDtos.SelfUpdateRequest(null, null, "infp"));
 
         assertEquals(List.of(new DepartmentSummary(10, "研发部", 7L)), updated.departments());
         for (Class<?> shape : List.of(UserDtos.CreateRequest.class, UserDtos.UpdateRequest.class,
@@ -767,7 +768,7 @@ class UserServiceTest {
 
         locks.clear();
         lockedService.updateSelf(actor(staff),
-                new UserDtos.SelfUpdateRequest(null, null, null, "INFP"));
+                new UserDtos.SelfUpdateRequest(null, null, "INFP"));
         assertEquals(List.of(staff.getId()), locks.locked());
 
         locks.clear();
@@ -893,7 +894,7 @@ class UserServiceTest {
 
         for (String type : types) {
             UserDtos.Detail detail = userService.updateSelf(actor(staff),
-                    new UserDtos.SelfUpdateRequest(null, null, null, type));
+                    new UserDtos.SelfUpdateRequest(null, null, type));
             assertEquals(type.toUpperCase(Locale.ROOT), detail.mbti());
         }
         assertEquals("ENTJ", repository.findById(staff.getId()).orElseThrow().getMbti());
@@ -904,14 +905,14 @@ class UserServiceTest {
     void blankMbtiClearsAndNullPreserves() {
         User staff = givenUser("staff", Position.STAFF);
 
-        userService.updateSelf(actor(staff), new UserDtos.SelfUpdateRequest(null, null, null, "infp"));
+        userService.updateSelf(actor(staff), new UserDtos.SelfUpdateRequest(null, null, "infp"));
         assertEquals("INFP", repository.findById(staff.getId()).orElseThrow().getMbti());
 
-        userService.updateSelf(actor(staff), new UserDtos.SelfUpdateRequest(null, null, null, ""));
+        userService.updateSelf(actor(staff), new UserDtos.SelfUpdateRequest(null, null, ""));
         assertNull(repository.findById(staff.getId()).orElseThrow().getMbti());
 
-        userService.updateSelf(actor(staff), new UserDtos.SelfUpdateRequest(null, null, null, "ENFJ"));
-        userService.updateSelf(actor(staff), new UserDtos.SelfUpdateRequest(null, null, null, null));
+        userService.updateSelf(actor(staff), new UserDtos.SelfUpdateRequest(null, null, "ENFJ"));
+        userService.updateSelf(actor(staff), new UserDtos.SelfUpdateRequest(null, null, null));
         assertEquals("ENFJ", repository.findById(staff.getId()).orElseThrow().getMbti());
     }
 
@@ -1040,6 +1041,7 @@ class UserServiceTest {
     @Test
     @DisplayName("生日「今天」按业务时区判定：业务日领先 UTC 时仍接受业务当天")
     void birthdayTodayUsesBusinessZone() {
+        User admin = givenUser("root", Position.ADMIN);
         User staff = givenUser("staff", Position.STAFF);
 
         // 固定瞬时：UTC 当天的 17:30 → 默认 +08:00 已是次日，业务今天比 UTC 日大一天。
@@ -1051,14 +1053,36 @@ class UserServiceTest {
                 revokedUserIds::add, affiliationFacts, ignored -> {
                 }, departureRelations, businessDate);
 
-        UserDtos.Detail accepted = crossDay.updateSelf(actor(staff),
-                new UserDtos.SelfUpdateRequest(null, businessToday, null, null));
+        UserDtos.Detail accepted = crossDay.update(actor(admin), staff.getId(),
+                new UserDtos.UpdateRequest(null, null, null, businessToday, null, null, null));
         assertEquals(businessToday, accepted.birthday());
 
         BusinessException future = assertThrows(BusinessException.class,
-                () -> crossDay.updateSelf(actor(staff),
-                        new UserDtos.SelfUpdateRequest(null, businessToday.plusDays(1), null, null)));
+                () -> crossDay.update(actor(admin), staff.getId(),
+                        new UserDtos.UpdateRequest(null, null, null, businessToday.plusDays(1), null, null, null)));
         assertEquals("VALIDATION_FAILED", future.code());
         assertTrue(future.fields().containsKey("birthday"));
+    }
+
+    @Test
+    @DisplayName("在职天数派生：按业务日历日差，同日为 0，未来创建不为负")
+    void employmentDaysUsesBusinessCalendarDays() {
+        ZoneId zone = ZoneId.of("+08:00");
+        LocalDate today = LocalDate.of(2026, 1, 10);
+
+        // UTC 2026-01-09 16:30 → 东八区 2026-01-10 00:30，仍是当前业务日。
+        assertEquals(0L, UserService.employmentDays(Instant.parse("2026-01-09T16:30:00Z"), today, zone));
+        assertEquals(9L, UserService.employmentDays(Instant.parse("2026-01-01T00:30:00+08:00"), today, zone));
+        // 创建时刻晚于今天：不为负。
+        assertEquals(0L, UserService.employmentDays(Instant.parse("2026-01-20T02:00:00Z"), today, zone));
+        assertEquals(0L, UserService.employmentDays(null, today, zone));
+    }
+
+    @Test
+    @DisplayName("详情返回在职天数派生字段：新建账号同日为 0")
+    void detailExposesEmploymentDays() {
+        User staff = givenUser("staff", Position.STAFF);
+
+        assertEquals(0L, userService.detail(actor(staff), staff.getId()).employmentDays());
     }
 }

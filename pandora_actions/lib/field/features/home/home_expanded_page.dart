@@ -100,8 +100,13 @@ class _HomeExpandedPageState extends State<HomeExpandedPage>
       );
       final List<Widget> items = switch (widget.section) {
         HomeSectionId.companyGoals => <Widget>[
-          for (final HomeGoalSummary goal in _controller.companyGoals.items)
-            HomeGoalTile(goal: goal, contentPadding: const EdgeInsets.all(16)),
+          // 事件纪详情：按配置顺序标序号，超两行的条目默认折叠可展开。
+          for (int i = 0; i < _controller.companyGoals.items.length; i++)
+            NumberedGoalTile(
+              goal: _controller.companyGoals.items[i],
+              ordinal: i + 1,
+              contentPadding: const EdgeInsets.all(16),
+            ),
         ],
         HomeSectionId.companyTasks => <Widget>[
           for (final HomeTaskSummary task in _controller.companyTasks.items)

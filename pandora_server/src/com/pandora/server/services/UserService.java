@@ -24,7 +24,10 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.Instant;
 import java.time.LocalDate;
+import java.time.ZoneId;
+import java.time.temporal.ChronoUnit;
 import java.util.Locale;
 import java.util.Objects;
 import java.util.Set;
@@ -375,7 +378,6 @@ public class UserService {
                     ResourceFacts.ownedBy(factOf(target)));
 
             String email = request.email() == null ? null : validateEmail(request.email());
-            LocalDate birthday = validateBirthday(request.birthday());
             String phone = request.phone() == null ? null : validatePhone(request.phone());
             String mbti = request.mbti() == null ? null : normalizeMbti(request.mbti());
 
@@ -383,9 +385,6 @@ public class UserService {
             failure = failure.withBefore(before);
             if (request.email() != null) {
                 target.setEmail(email);
-            }
-            if (request.birthday() != null) {
-                target.setBirthday(birthday);
             }
             if (request.phone() != null) {
                 target.setPhone(phone);
@@ -768,14 +767,13 @@ public class UserService {
         return String.join(",", fields);
     }
 
-    /** 本人可改字段名集合；同样只记录字段名。 */
+    /** 本人可改字段名集合（邮箱、电话、MBTI）；同样只记录字段名。 */
     private static String changedFields(UserDtos.SelfUpdateRequest request) {
         if (request == null) {
             return "";
         }
         java.util.List<String> fields = new java.util.ArrayList<>();
         if (request.email() != null) fields.add("email");
-        if (request.birthday() != null) fields.add("birthday");
         if (request.phone() != null) fields.add("phone");
         if (request.mbti() != null) fields.add("mbti");
         return String.join(",", fields);
@@ -797,7 +795,7 @@ public class UserService {
         return toDetail(user, affiliationFacts.find(user.getId()));
     }
 
-    private static UserDtos.Detail toDetail(User user, UserAffiliationFacts.Affiliations affiliations) {
+    private UserDtos.Detail toDetail(User user, UserAffiliationFacts.Affiliations affiliations) {
         return new UserDtos.Detail(
                 user.getId(),
                 user.getUsername(),
@@ -813,6 +811,28 @@ public class UserService {
                 affiliations.teams(),
                 AvatarPaths.url(user.getId(), user.getAvatarPath()),
                 user.getCreatedAt(),
-                user.getUpdatedAt());
+                user.getUpdatedAt(),
+                employmentDays(user));
+    }
+
+    /**
+     * 在职天数：账号创建时刻的东八区业务日历日到今天（同一业务时区）的
+     * 自然日差，同日为 0，不为负。纯派生值，不落库，随每次读取实时计算。
+     */
+    private long employmentDays(User user) {
+        return employmentDays(user.getCreatedAt(), businessDate.today(), businessDate.zone());
+    }
+
+    /**
+     * 纯函数形式：创建时刻先按业务时区落到日历日，再与业务当天做自然日差。
+     *
+     * <p>公开只为让口径可被独立验证；业务读写仍只经 {@link UserDtos.Detail}。
+     */
+    public static long employmentDays(Instant createdAt, LocalDate today, ZoneId zone) {
+        if (createdAt == null) {
+            return 0L;
+        }
+        long days = ChronoUnit.DAYS.between(createdAt.atZone(zone).toLocalDate(), today);
+        return Math.max(0L, days);
     }
 }
