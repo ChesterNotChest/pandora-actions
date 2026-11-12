@@ -11,8 +11,8 @@ import 'package:pandora_actions/field/features/home/home_grid.dart';
 import 'package:pandora_actions/field/features/home/home_models.dart';
 import 'package:pandora_actions/field/navigation/field_page_dependencies.dart';
 import 'package:pandora_actions/field/pages/field_home_page.dart';
-import 'package:pandora_actions/shared/avatar/avatar_repository.dart';
-import 'package:pandora_actions/shared/avatar/user_avatar.dart';
+import 'package:pandora_actions/core/avatar/avatar_repository.dart';
+import 'package:pandora_actions/core/avatar/user_avatar.dart';
 
 import '../../support/avatar_test_support.dart';
 import '../daily_plans/support.dart';

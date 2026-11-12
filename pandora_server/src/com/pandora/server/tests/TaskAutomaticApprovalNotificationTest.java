@@ -104,7 +104,7 @@ class TaskAutomaticApprovalNotificationTest {
         when(associations.findByTaskIdAndDisabledFalseOrderByIdAsc(72L)).thenReturn(List.of());
         when(targetAccess.canView(new UserFact(5, Role.EMPLOYEE), TargetType.TASK, 72)).thenReturn(true);
         Notification closed = service.publishTaskEvent(closeTask, NotificationEventType.TASK_CLOSED, 9, null);
-        assertEquals("乙任务任务成功被关闭，请留意工作动向。", closed.getBodySummary());
+        assertEquals("乙任务任务已完成，请留意工作动向。", closed.getBodySummary());
     }
 
     @Test void historicalResultBodiesUseUnifiedMessagesInListAndDetail() {
@@ -133,7 +133,7 @@ class TaskAutomaticApprovalNotificationTest {
         var visibleApproved = service.detail(6, 101L);
         var visibleClosed = service.detail(6, 102L);
         String approvedBody = "历史审核任务任务审核通过了，请留意工作变动。";
-        String closedBody = "历史关闭任务任务成功被关闭，请留意工作动向。";
+        String closedBody = "历史关闭任务任务已完成，请留意工作动向。";
         assertEquals(2, visibleList.total());
         assertEquals(approvedBody, visibleList.items().get(0).summary());
         assertEquals(closedBody, visibleList.items().get(1).summary());

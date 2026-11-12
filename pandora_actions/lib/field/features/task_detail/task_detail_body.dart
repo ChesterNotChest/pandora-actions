@@ -1,3 +1,5 @@
+import 'package:pandora_actions/core/people_lookup/people_lookup_repository.dart';
+
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -19,8 +21,8 @@ import '../annotations/annotation_sections.dart';
 /// 呈现 SPEC Requirement 1 的可见属性（名称、进度、详情、关联人、截止时间），
 /// 进度区域直接显示真实五状态而**不换算百分比**，且不出现优先级、紧急程度或职称。
 /// 状态与业务动作严格按 `backend--task` 的状态机：
-/// 待审核只由严格上级审核、已驳回只由创建者修改重提、进行中只由创建者申请关闭、待关闭只由严格上级审核、
-/// 已关闭不再编辑、重提、审核或终止，创建者仅保留逻辑删除；一般编辑不改写状态，
+/// 待审核只由严格上级审核、已驳回只由创建者修改重提、进行中只由创建者申请验收、待验收只由严格上级审核、
+/// 已完成不再编辑、重提、审核或终止，创建者仅保留逻辑删除；一般编辑不改写状态，
 /// 已驳回任务仅改关联人时保存关系而不重新提交。
 class TaskDetailBody extends StatefulWidget {
   const TaskDetailBody({
@@ -40,7 +42,7 @@ class TaskDetailBody extends StatefulWidget {
 
   final TaskDetailRepository repository;
 
-  final TaskAssigneeDirectory assigneeDirectory;
+  final PeopleLookupRepository assigneeDirectory;
 
   /// 进入详情的来源（返回落点）。
   final TaskDetailSource source;
@@ -200,7 +202,7 @@ class TaskDetailBodyState extends State<TaskDetailBody> {
         .showSnackBar(SnackBar(content: Text(successMessage)));
   }
 
-  /// 申请关闭前先确认。
+  /// 申请验收前先确认。
   ///
   /// **不要把这个 Future 交给按钮**：`PaperButton` 的 `onPressed` 返回 Future 时
   /// 会一直显示「提交中」，而这里的第一步只是让用户确认 —— 那会让按钮在用户还在
@@ -213,13 +215,22 @@ class TaskDetailBodyState extends State<TaskDetailBody> {
   Future<void> _confirmAndTerminate() async {
     final bool confirmed = await showPaperConfirmDialog(
       context,
-      title: '申请关闭任务？',
-      message: '申请后任务进入待关闭，由上级审核；通过后关闭，驳回后恢复进行中。',
-      confirmLabel: '申请关闭',
+      title: '申请验收任务？',
+      message: '管理员和创始人提交后直接完成；其他创建者等待上级验收，通过后完成，驳回后恢复进行中。',
+      confirmLabel: '申请验收',
       danger: true,
     );
     if (!confirmed || !mounted) return;
-    await _run(_controller.terminate, '已申请关闭，等待上级审核。');
+    final ok = await _controller.terminate();
+    if (!mounted || !ok) return;
+    final status = _controller.view?.status;
+    final message = status == TaskStatus.closed
+        ? '任务已完成。'
+        : status == TaskStatus.toBeClosed
+        ? '已申请验收，等待上级审核。'
+        : '任务已更新，请查看当前状态。';
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text(message)));
   }
 
   void _confirmDelete() {
@@ -539,7 +550,7 @@ class TaskDetailBodyState extends State<TaskDetailBody> {
                   return _run(
                     _controller.accept,
                     view.status == TaskStatus.toBeClosed
-                        ? '已通过，任务已关闭。'
+                        ? '已通过，任务已完成。'
                         : '已接受，任务进入进行中。',
                   );
                 },
@@ -558,7 +569,7 @@ class TaskDetailBodyState extends State<TaskDetailBody> {
               : () => _run(
                   _controller.reject,
                   view.status == TaskStatus.toBeClosed
-                      ? '关闭申请已驳回，任务恢复进行中。'
+                      ? '验收申请已驳回，任务恢复进行中。'
                       : '已驳回，任务回到创建者修改。',
                 ),
           semanticHint: '驳回当前申请，不计为完成',
@@ -588,11 +599,11 @@ class TaskDetailBodyState extends State<TaskDetailBody> {
     if (actions.contains(TaskDetailAction.terminate)) {
       buttons.add(
         PaperButton(
-          label: '申请关闭',
+          label: '申请验收',
           variant: PaperButtonVariant.danger,
           icon: PaperGlyph.check,
           onPressed: busy ? null : _confirmTerminate,
-          semanticHint: '申请关闭进行中的任务，等待上级审核',
+          semanticHint: '申请验收进行中的任务，最高层本人操作免审核',
         ),
       );
     }

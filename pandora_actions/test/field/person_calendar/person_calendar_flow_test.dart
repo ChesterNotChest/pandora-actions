@@ -15,8 +15,8 @@ import 'package:pandora_actions/field/features/person_calendar/field_person_cale
 import 'package:pandora_actions/field/features/person_calendar/person_calendar_launcher.dart';
 import 'package:pandora_actions/field/navigation/field_page_dependencies.dart';
 import 'package:pandora_actions/field/navigation/session_bound_route.dart';
-import 'package:pandora_actions/shared/people_lookup/people_lookup_page.dart';
-import 'package:pandora_actions/shared/people_lookup/people_lookup_repository.dart';
+import 'package:pandora_actions/core/people_lookup/people_lookup_page.dart';
+import 'package:pandora_actions/core/people_lookup/people_lookup_repository.dart';
 
 import '../calendar/calendar_test_support.dart';
 import '../journal/support/journal_test_support.dart';
@@ -190,7 +190,21 @@ void main() {
     await tester.tap(find.byTooltip('返回上一页'));
     await tester.pumpAndSettle();
     expect(find.byType(PeopleLookupPage), findsOneWidget);
-    expect(find.text('人员查找 / 研发部'), findsOneWidget);
+    expect(find.widgetWithText(TextButton, '人员查找'), findsOneWidget);
+    expect(find.widgetWithText(TextButton, '研发部'), findsOneWidget);
+    expect(
+      tester
+          .widget<TextButton>(find.byKey(const ValueKey('people-path-1')))
+          .onPressed,
+      isNull,
+      reason: '当前层级仍是研发部，根路径可返回',
+    );
+    expect(
+      tester
+          .widget<TextButton>(find.byKey(const ValueKey('people-path-0')))
+          .onPressed,
+      isNotNull,
+    );
     expect(find.text('张三'), findsOneWidget);
   });
 

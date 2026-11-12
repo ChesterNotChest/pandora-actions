@@ -13,8 +13,8 @@ import 'ai_month.dart';
 /// * 按**东八区自然月**统计，任务以结束（截止）时间归属月份；跨月后切换新月份，
 ///   不是滚动 30 天窗口；
 /// * 只统计当前用户在 `backend--task-user` 中有效关联且可查看的任务；
-/// * 分子 = 截止日在该月且已关闭的任务；
-/// * 分母 = 截止日在该月且已进入执行阶段的任务，即**进行中 + 待关闭 + 已关闭**；
+/// * 分子 = 截止日在该月且已完成的任务；
+/// * 分母 = 截止日在该月且已进入执行阶段的任务，即**进行中 + 待验收 + 已完成**；
 /// * 待审核与已驳回**同时**排除在分子与分母之外；
 /// * 分母为零时没有可统计任务 —— [completionPercent] 为 `null`，页面显示
 ///   「暂无可统计任务」，绝不显示 `0%`。
@@ -41,7 +41,7 @@ class AiTaskMonthStats {
 
   int countOf(TaskStatus status) => statusCounts[status] ?? 0;
 
-  /// 分子：所选月份截止且已关闭的任务数。
+  /// 分子：所选月份截止且已完成的任务数。
   int get closed => countOf(TaskStatus.closed);
 
   /// 分母的一部分。
@@ -53,7 +53,7 @@ class AiTaskMonthStats {
   /// 不计入分子与分母，仅作为客观事实呈现。
   int get rejected => countOf(TaskStatus.rejected);
 
-  /// 分母 = 进行中 + 待关闭 + 已关闭。
+  /// 分母 = 进行中 + 待验收 + 已完成。
   int get denominator => ongoing + countOf(TaskStatus.toBeClosed) + closed;
 
   /// 是否存在可统计的任务（分母 > 0）。

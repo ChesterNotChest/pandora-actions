@@ -3,9 +3,9 @@ import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pandora_actions/core/theme/app_theme.dart';
-import 'package:pandora_actions/shared/avatar/user_avatar.dart';
-import 'package:pandora_actions/shared/people_lookup/people_lookup_page.dart';
-import 'package:pandora_actions/shared/people_lookup/people_lookup_repository.dart';
+import 'package:pandora_actions/core/avatar/user_avatar.dart';
+import 'package:pandora_actions/core/people_lookup/people_lookup_page.dart';
+import 'package:pandora_actions/core/people_lookup/people_lookup_repository.dart';
 
 import '../support/avatar_test_support.dart';
 

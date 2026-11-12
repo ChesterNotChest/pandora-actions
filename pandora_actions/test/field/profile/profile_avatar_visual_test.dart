@@ -8,7 +8,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:pandora_actions/core/theme/app_theme.dart';
 import 'package:pandora_actions/field/features/profile/profile_models.dart';
 import 'package:pandora_actions/field/pages/field_profile_page.dart';
-import 'package:pandora_actions/shared/avatar/avatar_repository.dart';
+import 'package:pandora_actions/core/avatar/avatar_repository.dart';
 
 import '../../support/avatar_test_support.dart';
 import '../calendar/calendar_visual_support.dart';

@@ -757,6 +757,50 @@ Map<String, dynamic> _$ApiResponsePageResultTagViewToJson(
   'success': instance.success,
 };
 
+ApiResponsePageResultTaskHistoryTask
+_$ApiResponsePageResultTaskHistoryTaskFromJson(Map<String, dynamic> json) =>
+    ApiResponsePageResultTaskHistoryTask(
+      data: json['data'] == null
+          ? null
+          : PageResultTaskHistoryTask.fromJson(
+              json['data'] as Map<String, dynamic>,
+            ),
+      error: json['error'] == null
+          ? null
+          : ApiError.fromJson(json['error'] as Map<String, dynamic>),
+      success: json['success'] as bool?,
+    );
+
+Map<String, dynamic> _$ApiResponsePageResultTaskHistoryTaskToJson(
+  ApiResponsePageResultTaskHistoryTask instance,
+) => <String, dynamic>{
+  'data': instance.data?.toJson(),
+  'error': instance.error?.toJson(),
+  'success': instance.success,
+};
+
+ApiResponsePageResultTaskHistoryVersion
+_$ApiResponsePageResultTaskHistoryVersionFromJson(Map<String, dynamic> json) =>
+    ApiResponsePageResultTaskHistoryVersion(
+      data: json['data'] == null
+          ? null
+          : PageResultTaskHistoryVersion.fromJson(
+              json['data'] as Map<String, dynamic>,
+            ),
+      error: json['error'] == null
+          ? null
+          : ApiError.fromJson(json['error'] as Map<String, dynamic>),
+      success: json['success'] as bool?,
+    );
+
+Map<String, dynamic> _$ApiResponsePageResultTaskHistoryVersionToJson(
+  ApiResponsePageResultTaskHistoryVersion instance,
+) => <String, dynamic>{
+  'data': instance.data?.toJson(),
+  'error': instance.error?.toJson(),
+  'success': instance.success,
+};
+
 ApiResponsePageResultTaskSummaryResponse
 _$ApiResponsePageResultTaskSummaryResponseFromJson(Map<String, dynamic> json) =>
     ApiResponsePageResultTaskSummaryResponse(
@@ -914,6 +958,26 @@ ApiResponseTaskDetailResponse _$ApiResponseTaskDetailResponseFromJson(
 
 Map<String, dynamic> _$ApiResponseTaskDetailResponseToJson(
   ApiResponseTaskDetailResponse instance,
+) => <String, dynamic>{
+  'data': instance.data?.toJson(),
+  'error': instance.error?.toJson(),
+  'success': instance.success,
+};
+
+ApiResponseTaskHistoryDetail _$ApiResponseTaskHistoryDetailFromJson(
+  Map<String, dynamic> json,
+) => ApiResponseTaskHistoryDetail(
+  data: json['data'] == null
+      ? null
+      : TaskHistoryDetail.fromJson(json['data'] as Map<String, dynamic>),
+  error: json['error'] == null
+      ? null
+      : ApiError.fromJson(json['error'] as Map<String, dynamic>),
+  success: json['success'] as bool?,
+);
+
+Map<String, dynamic> _$ApiResponseTaskHistoryDetailToJson(
+  ApiResponseTaskHistoryDetail instance,
 ) => <String, dynamic>{
   'data': instance.data?.toJson(),
   'error': instance.error?.toJson(),
@@ -1986,6 +2050,54 @@ Map<String, dynamic> _$PageResultTagViewToJson(PageResultTagView instance) =>
       'total': instance.total,
     };
 
+PageResultTaskHistoryTask _$PageResultTaskHistoryTaskFromJson(
+  Map<String, dynamic> json,
+) => PageResultTaskHistoryTask(
+  items:
+      (json['items'] as List<dynamic>?)
+          ?.map((e) => TaskHistoryTask.fromJson(e as Map<String, dynamic>))
+          .toList() ??
+      [],
+  last: json['last'] as bool?,
+  page: (json['page'] as num?)?.toInt(),
+  size: (json['size'] as num?)?.toInt(),
+  total: (json['total'] as num?)?.toInt(),
+);
+
+Map<String, dynamic> _$PageResultTaskHistoryTaskToJson(
+  PageResultTaskHistoryTask instance,
+) => <String, dynamic>{
+  'items': instance.items?.map((e) => e.toJson()).toList(),
+  'last': instance.last,
+  'page': instance.page,
+  'size': instance.size,
+  'total': instance.total,
+};
+
+PageResultTaskHistoryVersion _$PageResultTaskHistoryVersionFromJson(
+  Map<String, dynamic> json,
+) => PageResultTaskHistoryVersion(
+  items:
+      (json['items'] as List<dynamic>?)
+          ?.map((e) => TaskHistoryVersion.fromJson(e as Map<String, dynamic>))
+          .toList() ??
+      [],
+  last: json['last'] as bool?,
+  page: (json['page'] as num?)?.toInt(),
+  size: (json['size'] as num?)?.toInt(),
+  total: (json['total'] as num?)?.toInt(),
+);
+
+Map<String, dynamic> _$PageResultTaskHistoryVersionToJson(
+  PageResultTaskHistoryVersion instance,
+) => <String, dynamic>{
+  'items': instance.items?.map((e) => e.toJson()).toList(),
+  'last': instance.last,
+  'page': instance.page,
+  'size': instance.size,
+  'total': instance.total,
+};
+
 PageResultTaskSummaryResponse _$PageResultTaskSummaryResponseFromJson(
   Map<String, dynamic> json,
 ) => PageResultTaskSummaryResponse(
@@ -2372,6 +2484,163 @@ Map<String, dynamic> _$TaskEditRequestToJson(TaskEditRequest instance) =>
       'endTime': instance.endTime.toIso8601String(),
       'name': instance.name,
       'startTime': instance.startTime.toIso8601String(),
+    };
+
+TaskHistoryDetail _$TaskHistoryDetailFromJson(
+  Map<String, dynamic> json,
+) => TaskHistoryDetail(
+  canRestore: json['canRestore'] as bool?,
+  currentToken: json['currentToken'] as String?,
+  latestVersionId: (json['latestVersionId'] as num?)?.toInt(),
+  snapshot: json['snapshot'] == null
+      ? null
+      : TaskHistorySnapshot.fromJson(json['snapshot'] as Map<String, dynamic>),
+  version: json['version'] == null
+      ? null
+      : TaskHistoryVersion.fromJson(json['version'] as Map<String, dynamic>),
+);
+
+Map<String, dynamic> _$TaskHistoryDetailToJson(TaskHistoryDetail instance) =>
+    <String, dynamic>{
+      'canRestore': instance.canRestore,
+      'currentToken': instance.currentToken,
+      'latestVersionId': instance.latestVersionId,
+      'snapshot': instance.snapshot?.toJson(),
+      'version': instance.version?.toJson(),
+    };
+
+TaskHistoryPerson _$TaskHistoryPersonFromJson(Map<String, dynamic> json) =>
+    TaskHistoryPerson(
+      id: (json['id'] as num?)?.toInt(),
+      name: json['name'] as String?,
+    );
+
+Map<String, dynamic> _$TaskHistoryPersonToJson(TaskHistoryPerson instance) =>
+    <String, dynamic>{'id': instance.id, 'name': instance.name};
+
+TaskHistoryRestoreRequest _$TaskHistoryRestoreRequestFromJson(
+  Map<String, dynamic> json,
+) => TaskHistoryRestoreRequest(
+  expectedToken: json['expectedToken'] as String,
+  restoreAssignees: json['restoreAssignees'] as bool?,
+  restoreTags: json['restoreTags'] as bool?,
+  versionId: (json['versionId'] as num).toInt(),
+);
+
+Map<String, dynamic> _$TaskHistoryRestoreRequestToJson(
+  TaskHistoryRestoreRequest instance,
+) => <String, dynamic>{
+  'expectedToken': instance.expectedToken,
+  'restoreAssignees': instance.restoreAssignees,
+  'restoreTags': instance.restoreTags,
+  'versionId': instance.versionId,
+};
+
+TaskHistorySnapshot _$TaskHistorySnapshotFromJson(Map<String, dynamic> json) =>
+    TaskHistorySnapshot(
+      allDay: json['allDay'] as bool?,
+      assignees:
+          (json['assignees'] as List<dynamic>?)
+              ?.map(
+                (e) => TaskHistoryPerson.fromJson(e as Map<String, dynamic>),
+              )
+              .toList() ??
+          [],
+      completedTime: json['completedTime'] as String?,
+      createdTime: json['createdTime'] as String?,
+      creatorId: (json['creatorId'] as num?)?.toInt(),
+      creatorName: json['creatorName'] as String?,
+      detail: json['detail'] as String?,
+      disabled: json['disabled'] as bool?,
+      endTime: json['endTime'] as String?,
+      name: json['name'] as String?,
+      startTime: json['startTime'] as String?,
+      status: json['status'] as String?,
+      tags:
+          (json['tags'] as List<dynamic>?)
+              ?.map((e) => TaskHistoryTag.fromJson(e as Map<String, dynamic>))
+              .toList() ??
+          [],
+    );
+
+Map<String, dynamic> _$TaskHistorySnapshotToJson(
+  TaskHistorySnapshot instance,
+) => <String, dynamic>{
+  'allDay': instance.allDay,
+  'assignees': instance.assignees?.map((e) => e.toJson()).toList(),
+  'completedTime': instance.completedTime,
+  'createdTime': instance.createdTime,
+  'creatorId': instance.creatorId,
+  'creatorName': instance.creatorName,
+  'detail': instance.detail,
+  'disabled': instance.disabled,
+  'endTime': instance.endTime,
+  'name': instance.name,
+  'startTime': instance.startTime,
+  'status': instance.status,
+  'tags': instance.tags?.map((e) => e.toJson()).toList(),
+};
+
+TaskHistoryTag _$TaskHistoryTagFromJson(Map<String, dynamic> json) =>
+    TaskHistoryTag(
+      color: json['color'] as String?,
+      id: (json['id'] as num?)?.toInt(),
+      name: json['name'] as String?,
+    );
+
+Map<String, dynamic> _$TaskHistoryTagToJson(TaskHistoryTag instance) =>
+    <String, dynamic>{
+      'color': instance.color,
+      'id': instance.id,
+      'name': instance.name,
+    };
+
+TaskHistoryTask _$TaskHistoryTaskFromJson(Map<String, dynamic> json) =>
+    TaskHistoryTask(
+      disabled: json['disabled'] as bool?,
+      id: (json['id'] as num?)?.toInt(),
+      lastChangedAt: json['lastChangedAt'] as String?,
+      lastChangedBy: json['lastChangedBy'] as String?,
+      name: json['name'] as String?,
+      status: json['status'] as String?,
+      versionCount: (json['versionCount'] as num?)?.toInt(),
+    );
+
+Map<String, dynamic> _$TaskHistoryTaskToJson(TaskHistoryTask instance) =>
+    <String, dynamic>{
+      'disabled': instance.disabled,
+      'id': instance.id,
+      'lastChangedAt': instance.lastChangedAt,
+      'lastChangedBy': instance.lastChangedBy,
+      'name': instance.name,
+      'status': instance.status,
+      'versionCount': instance.versionCount,
+    };
+
+TaskHistoryVersion _$TaskHistoryVersionFromJson(Map<String, dynamic> json) =>
+    TaskHistoryVersion(
+      action: json['action'] as String?,
+      actorId: (json['actorId'] as num?)?.toInt(),
+      actorName: json['actorName'] as String?,
+      id: (json['id'] as num?)?.toInt(),
+      recordedAt: json['recordedAt'] as String?,
+      sourceVersionId: (json['sourceVersionId'] as num?)?.toInt(),
+      summary: json['summary'] as String?,
+      taskId: (json['taskId'] as num?)?.toInt(),
+      version: (json['version'] as num?)?.toInt(),
+    );
+
+Map<String, dynamic> _$TaskHistoryVersionToJson(TaskHistoryVersion instance) =>
+    <String, dynamic>{
+      'action': instance.action,
+      'actorId': instance.actorId,
+      'actorName': instance.actorName,
+      'id': instance.id,
+      'recordedAt': instance.recordedAt,
+      'sourceVersionId': instance.sourceVersionId,
+      'summary': instance.summary,
+      'taskId': instance.taskId,
+      'version': instance.version,
     };
 
 TaskReviewRequest _$TaskReviewRequestFromJson(Map<String, dynamic> json) =>

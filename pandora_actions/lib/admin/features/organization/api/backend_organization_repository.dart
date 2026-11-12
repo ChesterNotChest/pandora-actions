@@ -151,6 +151,7 @@ class BackendOrganizationRepository implements OrganizationRepository {
     return OrgPerson(
       id: '$userId',
       name: user?.name ?? '$userId',
+      username: user?.username ?? '',
       position: OrgPosition.parse(user?.positionName),
       departmentIds: Set<String>.unmodifiable(<String>{
         for (final deptId in departmentIdsByUser[userId] ?? const <int>{})

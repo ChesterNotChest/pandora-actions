@@ -3,7 +3,7 @@ import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 import 'package:pandora_actions/shared/avatar/avatar_picker.dart';
-import 'package:pandora_actions/shared/avatar/avatar_repository.dart';
+import 'package:pandora_actions/core/avatar/avatar_repository.dart';
 
 /// 真实 PNG 测试图（160×160）；用于 Image.memory 与截图，不是伪造文件头。
 Uint8List testAvatarPng() =>

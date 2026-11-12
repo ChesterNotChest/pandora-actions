@@ -140,6 +140,30 @@ class DailyItemMigrationMysqlTest {
         }
     }
 
+    @Test
+    @DisplayName("V45 每日事项与 V46 任务版本依次升级且可重放")
+    void v46TaskHistoryFollowsDailyItemMigration() throws Exception {
+        String schema=TestDatabaseFixtures.migrationDatabaseName();
+        assertNotEquals(System.getenv("TEST_DB_NAME"),schema);
+        String user=System.getenv().getOrDefault("DB_USER","root");
+        String password=System.getenv().getOrDefault("DB_PASSWORD","");
+        try(Connection admin=DriverManager.getConnection(server()+OPTIONS,user,password); Statement sql=admin.createStatement()) {
+            sql.execute("create database "+schema+" character set utf8mb4");
+            String url=server()+schema+OPTIONS;
+            try {
+                migrateTo(url,user,password,"45");
+                try(Connection connection=DriverManager.getConnection(url,user,password)) {
+                    connection.createStatement().executeUpdate("insert into daily_item(owner_id,content,start_time,end_time,created_at,updated_at,disabled) values(7,'migration-sentinel','2026-11-05 00:00:00','2026-11-06 00:00:00','2026-11-05 00:00:00','2026-11-05 00:00:00',false)");
+                    migrateTo(url,user,password,"46");
+                    migrateAll(url,user,password);
+                    assertEquals(2,count(connection,"select count(*) from flyway_schema_history where version in ('45','46') and success=1"));
+                    assertEquals(1,count(connection,"select count(*) from daily_item where content='migration-sentinel' and end_time>start_time"));
+                    assertEquals(0,count(connection,"select count(*) from task_version"));
+                }
+            } finally { sql.execute("drop database if exists "+schema); }
+        }
+    }
+
     private static String server() {
         String host = System.getenv().getOrDefault("DB_HOST", "localhost");
         String port = System.getenv().getOrDefault("DB_PORT", "3306");

@@ -9,8 +9,9 @@ import org.springframework.stereotype.Component;
  * 任务被编辑之后的统一审核接缝：内容、关联人与标签都算编辑。
  *
  * <p>需要上级审核的创建者，实际编辑将任务从进行中改为待审核并发布一轮审核请求；
- * 免审创建者保持进行中，并发布一条即时审核通过结果。待审核已在审核中、已驳回走
- * 「修改并重新提交」、待关闭与已关闭不可编辑，这些状态在这里都不改变。
+ * 免审创建者或最高层操作者保持进行中，并发布一条即时审核通过结果。最高层有权
+ * 实际编辑待审核任务时直接通过；普通待审核编辑不重复请求。已驳回走「修改并重新
+ * 提交」，待验收与已完成不可编辑。
  *
  * <p>为什么单独成类：内容编辑在 {@link TaskService}，关联人同样在 {@link TaskService}，
  * 而标签写入在 {@link TagService}。三处各写一遍判定，迟早出现「改标签可以绕过审核」
@@ -66,18 +67,32 @@ public class TaskReviewReopener {
         evaluate(taskId, -1, false);
     }
 
-    /** 带操作者的实际编辑接缝；操作者只用于通知，不改变审核范围。 */
+    /** 带操作者的实际编辑接缝；最高层操作者的有权编辑免审核。 */
     public void afterEdit(long taskId, long actorId) {
+        if (TaskRestoreContext.active()) return;
         evaluate(taskId, actorId, true);
     }
+
+    /** 同一次恢复的内容、关系、标签写完后只做一次重判。 */
+    public void afterRestore(long taskId, long actorId) { evaluate(taskId, actorId, true); }
 
     private void evaluate(long taskId, long actorId, boolean notify) {
         TaskAccessSnapshot task = repository.findAccessSnapshotByIdForUpdate(taskId)
                 .orElseThrow(ApiException::taskNotFound);
+        boolean exemptActor = reviewPolicy.isExemptActor(actorFacts, actorId);
+        if (task.status() == TaskStatus.PENDING_REVIEW && exemptActor) {
+            int updated = repository.updateStatusIfCurrent(
+                    taskId, TaskStatus.PENDING_REVIEW, TaskStatus.IN_PROGRESS, null);
+            if (updated == 0) {
+                throw ApiException.stateConflict("任务状态已变化，变更未生效");
+            }
+            if (notify && notifications != null) notifications.approveImmediately(taskId, actorId);
+            return;
+        }
         if (task.status() != TaskStatus.IN_PROGRESS) {
             return;
         }
-        if (!reviewPolicy.requiresReview(actorFacts, task.creatorId())) {
+        if (!reviewPolicy.requiresReview(actorFacts, task.creatorId(), actorId)) {
             if (notify && notifications != null) notifications.approveImmediately(taskId, actorId);
             return;
         }

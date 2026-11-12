@@ -1,3 +1,4 @@
+import 'package:pandora_actions/core/people_lookup/people_lookup_repository.dart';
 import 'package:flutter/widgets.dart';
 
 import '../features/task_detail/task_detail_body.dart';
@@ -42,7 +43,7 @@ class FieldTaskDetailPage extends StatelessWidget {
   final TaskDetailRepository? repository;
 
   /// 关联人候选读取端口；`null` → 未接入人员目录（显式失败）。
-  final TaskAssigneeDirectory? assigneeDirectory;
+  final PeopleLookupRepository? assigneeDirectory;
 
   /// 进入详情的来源，决定返回落点；默认未知（由外壳公开状态推断，仍取不到才回首页）。
   final TaskDetailSource source;
@@ -57,7 +58,7 @@ class FieldTaskDetailPage extends StatelessWidget {
       taskId: taskId,
       repository: repository ?? const UnavailableTaskDetailRepository(),
       assigneeDirectory:
-          assigneeDirectory ?? const UnavailableTaskAssigneeDirectory(),
+          assigneeDirectory ?? const UnavailablePeopleLookupRepository(),
       source: source,
       onBack: onBack,
       initialMoveDay: initialMoveDay,
@@ -85,7 +86,7 @@ class TaskDetailPage extends StatelessWidget {
 
   final TaskDetailRepository? repository;
 
-  final TaskAssigneeDirectory? assigneeDirectory;
+  final PeopleLookupRepository? assigneeDirectory;
 
   final TaskDetailSource source;
 

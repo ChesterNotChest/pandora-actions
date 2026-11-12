@@ -1,3 +1,5 @@
+import 'package:pandora_actions/core/people_lookup/people_lookup_repository.dart';
+
 import 'features/notifications/notification_journal_page.dart';
 import 'features/journal/domain/journal_repository.dart';
 import 'features/notifications/notification_repository.dart';
@@ -26,7 +28,7 @@ import 'package:pandora_actions/field/navigation/field_page_slots.dart';
 import 'package:pandora_actions/field/navigation/field_routes.dart';
 import 'package:pandora_actions/field/navigation/field_shell.dart';
 import 'package:pandora_actions/field/pages/field_task_create_page.dart';
-import 'package:pandora_actions/shared/avatar/avatar_repository.dart';
+import 'package:pandora_actions/core/avatar/avatar_repository.dart';
 
 /// 员工端应用根。入口文件为 `lib/main_field.dart`。
 ///
@@ -300,7 +302,7 @@ class _FieldAppState extends State<FieldApp> {
                       const UnavailableTaskDetailRepository(),
                   assigneeDirectory:
                       _dependencies.assigneeDirectory ??
-                      const UnavailableTaskAssigneeDirectory(),
+                      const UnavailablePeopleLookupRepository(),
                   businessTime: _runtime?.businessTime,
                   onBack: () => context.canPop()
                       ? context.pop()
@@ -332,7 +334,7 @@ class _FieldAppState extends State<FieldApp> {
                       const UnavailableTaskDetailRepository(),
                   directory:
                       _dependencies.assigneeDirectory ??
-                      const UnavailableTaskAssigneeDirectory(),
+                      const UnavailablePeopleLookupRepository(),
                 ),
               );
             }

@@ -9,7 +9,7 @@ import 'package:pandora_actions/field/navigation/field_shell.dart';
 import 'package:pandora_actions/field/pages/field_calendar_page.dart';
 import 'package:pandora_actions/field/pages/field_task_detail_page.dart';
 import 'package:pandora_actions/field/features/person_calendar/field_person_calendar_page.dart';
-import 'package:pandora_actions/shared/people_lookup/people_lookup_page.dart';
+import 'package:pandora_actions/core/people_lookup/people_lookup_page.dart';
 
 import '../task_detail/fakes.dart';
 import '../people_entry_support.dart';
@@ -55,7 +55,21 @@ void main() {
       await pumpFrames(tester);
       expect(find.byType(FieldPersonCalendarPage), findsNothing);
       expect(find.byType(PeopleLookupPage), findsOneWidget);
-      expect(find.text('人员查找 / 研发部'), findsOneWidget);
+      expect(find.widgetWithText(TextButton, '人员查找'), findsOneWidget);
+      expect(find.widgetWithText(TextButton, '研发部'), findsOneWidget);
+      expect(
+        tester
+            .widget<TextButton>(find.byKey(const ValueKey('people-path-1')))
+            .onPressed,
+        isNull,
+        reason: '当前层级仍是研发部，根路径可返回',
+      );
+      expect(
+        tester
+            .widget<TextButton>(find.byKey(const ValueKey('people-path-0')))
+            .onPressed,
+        isNotNull,
+      );
       expect(
         tester
             .widget<TextField>(find.byKey(const Key('people-lookup-search')))

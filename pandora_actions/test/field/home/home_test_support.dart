@@ -13,7 +13,7 @@ import 'package:pandora_actions/field/features/home/home_repository.dart';
 import 'package:pandora_actions/field/features/notifications/notification_repository.dart';
 import 'package:pandora_actions/field/navigation/field_page_dependencies.dart';
 import 'package:pandora_actions/field/pages/field_home_page.dart';
-import 'package:pandora_actions/shared/avatar/avatar_repository.dart';
+import 'package:pandora_actions/core/avatar/avatar_repository.dart';
 
 import '../daily_plans/support.dart';
 

@@ -13,8 +13,8 @@ import java.time.YearMonth;
  * 客户端据 {@code applicable} 显示「暂无可统计任务」。
  *
  * @param month       统计所属的自然月，格式 {@code YYYY-MM}，业务时区（默认 +08:00）
- * @param completed   分子：截止日在该月且已关闭的任务数
- * @param executable  分母：截止日在该月且已进入执行阶段（进行中或已关闭）的任务数
+ * @param completed   分子：截止日在该月且已完成的任务数
+ * @param executable  分母：截止日在该月且已进入执行阶段（进行中或已完成）的任务数
  * @param applicable  分母是否大于零
  * @param ratePercent 完成率百分比（0–100，一位小数）；不适用时为 {@code null}
  */

@@ -2,8 +2,8 @@ import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 
-import '../../core/theme/app_theme.dart';
-import 'avatar_repository.dart';
+import 'package:pandora_actions/core/theme/app_theme.dart';
+import 'package:pandora_actions/core/avatar/avatar_repository.dart';
 
 /// 统一头像：真实图片只经认证端口读取，失败/未设置回退姓名首字。
 ///

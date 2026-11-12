@@ -3,7 +3,7 @@ import 'package:flutter/foundation.dart';
 /// 目标生命周期 —— 直接对应 `backend--goal` 的两态，**不是**任务状态。
 ///
 /// 目标只有「进行中」「已归档」两种取值；本页（归档目标）只呈现 [archived]。
-/// 这里刻意不复用任务的待审核 / 已驳回 / 已关闭，也不为其配色。
+/// 这里刻意不复用任务的待审核 / 已驳回 / 已完成，也不为其配色。
 enum GoalLifecycle {
   ongoing('进行中'),
   archived('已归档');

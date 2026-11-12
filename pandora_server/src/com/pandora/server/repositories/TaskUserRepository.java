@@ -180,7 +180,7 @@ public interface TaskUserRepository extends Repository<TaskUser, Long> {
      * <p><b>为什么另立一条查询而不复用 {@link #findAssignedTasks}</b>：主页自动前十条
      * 仍按任务模块的四键排序（进行中先于其它状态）。这个场景要求按截止时间直接排序，
      * 两种顺序不能共用同一条 {@code ORDER BY}。若在内存里重排或先取十条再筛状态，
-     * 已关闭/待审核任务会挤掉本应在首页出现的进行中任务；故状态过滤、日期过滤、排序
+     * 已完成/待审核任务会挤掉本应在首页出现的进行中任务；故状态过滤、日期过滤、排序
      * 与上限必须在同一条 SQL 内完成，且过滤先于 {@code Pageable} 的 limit。
      *
      * <p>{@code Pageable} 只承载 {@code limit}，不参与过滤。调用方必须在权限范围

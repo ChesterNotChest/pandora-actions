@@ -7,6 +7,8 @@ import '../features/personnel/personnel_models.dart'
 import '../features/audit/audit_repository.dart'
     show UnavailableAdminAuditRepository;
 import '../pages/admin_audit_page.dart' show AdminAuditPage;
+import '../pages/admin_task_history_page.dart';
+import '../features/task_history/task_history_repository.dart';
 import '../pages/admin_goal_archive_page.dart' show AdminGoalArchivePage;
 import '../pages/admin_goal_page.dart' show AdminGoalPage;
 import '../pages/admin_home_page.dart' show AdminHomePage;
@@ -41,6 +43,7 @@ class AdminPageBindings {
     this.goals,
     this.goalArchive,
     this.audit,
+    this.taskHistory,
   });
 
   final AdminPageBuilder? home;
@@ -49,6 +52,7 @@ class AdminPageBindings {
   final AdminPageBuilder? goals;
   final AdminPageBuilder? goalArchive;
   final AdminPageBuilder? audit;
+  final AdminPageBuilder? taskHistory;
 
   /// 全部未绑定（测试与集成边界验证使用）。
   static const AdminPageBindings unbound = AdminPageBindings();
@@ -65,6 +69,7 @@ class AdminPageBindings {
     goals: _goalsPage,
     goalArchive: _goalArchivePage,
     audit: _auditPage,
+    taskHistory: _taskHistoryPage,
   );
 
   /// 该路径的页面构建器；未绑定时为 null。
@@ -75,6 +80,7 @@ class AdminPageBindings {
     if (path == AdminRoutes.goals) return goals;
     if (path == AdminRoutes.goalArchive) return goalArchive;
     if (path == AdminRoutes.audit) return audit;
+    if (path == AdminRoutes.taskHistory) return taskHistory;
     return null;
   }
 
@@ -344,6 +350,25 @@ Widget _auditPage(BuildContext context, GoRouterState state) {
             dependencies?.audit ?? const UnavailableAdminAuditRepository(),
         businessTime: runtime?.businessTime,
         onBack: () => context.go(AdminRoutes.home),
+      );
+    },
+  );
+}
+
+Widget _taskHistoryPage(BuildContext context, GoRouterState state) {
+  final dependencies = AdminPageDependenciesScope.maybeOf(context);
+  final runtime = RuntimeScope.maybeOf(context);
+  return AdminSessionConsumer(
+    builder: (context, snapshot) {
+      if (snapshot.principal?.position != AdminPosition.administrator) {
+        return const Center(child: Text('无权限查看任务历史，请使用管理员账号。'));
+      }
+      return AdminTaskHistoryPage(
+        key: ValueKey('task-history-${_sessionFactsKey(snapshot)}'),
+        repository:
+            dependencies?.taskHistory ??
+            const UnavailableTaskHistoryRepository(),
+        businessTime: runtime?.businessTime,
       );
     },
   );
