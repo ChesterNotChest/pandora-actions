@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:pandora_actions/field/features/calendar/calendar_metrics.dart';
 import 'package:pandora_actions/field/pages/field_calendar_page.dart';
 
 import 'calendar_test_support.dart';
@@ -54,6 +55,77 @@ void main() {
     await tester.pumpWidget(const SizedBox.shrink());
   });
 
+  testWidgets('轮询和重新进入月视图都展示更新后的任务', (WidgetTester tester) async {
+    final FakeCalendarRepository repository = FakeCalendarRepository();
+    await pumpCalendarPage(tester, repository: repository);
+    await settle(tester);
+
+    repository.tasks = [calendarTask('1', '轮询后的任务', defaultBusinessToday)];
+    await tester.pump(const Duration(seconds: 16));
+    await settle(tester);
+    expect(find.textContaining('轮询后的任务'), findsWidgets);
+
+    await tester.tap(find.byKey(const ValueKey<String>('calendar-mode-week')));
+    await settle(tester);
+    repository.tasks = [calendarTask('2', '返回后的任务', defaultBusinessToday)];
+    await tester.tap(find.byKey(const ValueKey<String>('calendar-mode-month')));
+    await settle(tester);
+    expect(find.textContaining('返回后的任务'), findsWidgets);
+    expect(find.textContaining('轮询后的任务'), findsNothing);
+
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets('轮询和返回月视图读取期间保留已有任务', (WidgetTester tester) async {
+    final FakeCalendarRepository repository = FakeCalendarRepository([
+      calendarTask('1', '原有任务', defaultBusinessToday),
+    ]);
+    await pumpCalendarPage(tester, repository: repository);
+    await settle(tester);
+    expect(find.textContaining('原有任务'), findsWidgets);
+
+    repository.gate = Completer<void>();
+    repository.tasks = [calendarTask('2', '轮询新任务', defaultBusinessToday)];
+    await tester.pump(const Duration(seconds: 16));
+    await tester.pump();
+    expect(find.textContaining('原有任务'), findsWidgets);
+    repository.gate!.complete();
+    repository.gate = null;
+    await settle(tester);
+    expect(find.textContaining('轮询新任务'), findsWidgets);
+
+    await tester.tap(find.byKey(const ValueKey<String>('calendar-mode-week')));
+    await settle(tester);
+    repository.gate = Completer<void>();
+    repository.tasks = [calendarTask('3', '返回新任务', defaultBusinessToday)];
+    await tester.tap(find.byKey(const ValueKey<String>('calendar-mode-month')));
+    await settle(tester);
+    expect(find.textContaining('轮询新任务'), findsWidgets);
+    repository.gate!.complete();
+    repository.gate = null;
+    await settle(tester);
+    expect(find.textContaining('返回新任务'), findsWidgets);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets('月视图静默轮询保留滚动位置', (WidgetTester tester) async {
+    final FakeCalendarRepository repository = FakeCalendarRepository();
+    await pumpCalendarPage(tester, repository: repository);
+    await settle(tester);
+    final Finder grid = find.byKey(CalendarKeys.monthGrid);
+    await tester.drag(grid, const Offset(0, -180));
+    await settle(tester);
+    final ScrollableState scroll = tester.state<ScrollableState>(
+      find.descendant(of: grid, matching: find.byType(Scrollable)).first,
+    );
+    final double before = scroll.position.pixels;
+    expect(before, isNot(0));
+    await tester.pump(const Duration(seconds: 16));
+    await settle(tester);
+    expect(scroll.position.pixels, closeTo(before, .01));
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
   testWidgets('页面不可见时不启动轮询', (WidgetTester tester) async {
     final FakeCalendarRepository repository = FakeCalendarRepository();
     await pumpCalendarPage(tester, repository: repository, visible: false);
@@ -95,8 +167,10 @@ void main() {
     await settle(tester);
     expect(repository.calls, covered, reason: '详情仍覆盖时恢复前台不得重启月视图轮询');
 
+    repository.tasks = [calendarTask('3', '回到页面的新任务', defaultBusinessToday)];
     navigator.pop();
     await settle(tester);
+    expect(find.textContaining('回到页面的新任务'), findsWidgets);
     await tester.pump(const Duration(seconds: 15));
     await settle(tester);
     expect(repository.calls, greaterThan(covered), reason: '真正回到月视图后应重新开始轮询');

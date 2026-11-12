@@ -2,6 +2,27 @@
 
 规格：[spec.md](spec.md)
 
+## 月视图静默更新任务
+
+### Requirement: 月视图静默更新任务
+
+#### Scenario: 月视图停留时更新
+
+- Test/check:
+  - [X] `pandora_actions/test/field/calendar/calendar_month_polling_test.dart::轮询和重新进入月视图都展示更新后的任务`
+  - [X] `pandora_actions/test/field/calendar/calendar_month_polling_test.dart::轮询和返回月视图读取期间保留已有任务`
+  - [X] `pandora_actions/test/field/calendar/calendar_month_polling_test.dart::月视图静默轮询保留滚动位置`
+- Assertion scope: 15 秒后任务更新；请求在途时原任务保留；滚动位置不变。
+
+#### Scenario: 进入月视图时更新
+
+- Test/check:
+  - [X] `pandora_actions/test/field/calendar/calendar_month_polling_test.dart::轮询和重新进入月视图都展示更新后的任务`
+  - [X] `pandora_actions/test/field/calendar/calendar_month_polling_test.dart::轮询和返回月视图读取期间保留已有任务`
+  - [X] `pandora_actions/test/field/calendar/calendar_month_polling_test.dart::被详情遮挡时切后台再恢复，不重启月视图轮询`
+- Assertion scope: 从周视图及详情返回后无需等待轮询即可展示新任务；返回周视图后读取期间原任务保留。
+<!-- Coverage note: 进入月视图后的滚动位置保持尚无独立断言。 -->
+
 本台账为本轮增量：只记录本 change 涉及或改变的 Requirement/Scenario；未涉及的既有映射未逐条重审。新增/变化行已复核实际断言与测试 nodeid；本轮映射修正未重跑测试，执行结果见下文历史记录。
 
 > 当前主 spec 已在本轮更新。下方历史运行记录与 SHA256 仅适用于当时版本；本轮新增/变更场景的真实证据见「本轮实现证据」，未运行的全项目 Flutter/analyze 仍待父侧整合。

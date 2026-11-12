@@ -438,7 +438,7 @@ class CalendarController extends ChangeNotifier {
     if (_level == CalendarLevel.month) return;
     _level = CalendarLevel.month;
     _notify();
-    unawaited(ensureLoaded());
+    unawaited(refresh());
   }
 
   /// 月视图点日期 / `+n` 提示 / 任务行 → 进入该日期所在**周**（不直接进任务详情）。
@@ -477,7 +477,7 @@ class CalendarController extends ChangeNotifier {
       case CalendarLevel.week:
         _level = CalendarLevel.month;
         _notify();
-        unawaited(ensureLoaded());
+        unawaited(refresh());
         return true;
       case CalendarLevel.month:
         return false;
@@ -699,6 +699,7 @@ class CalendarController extends ChangeNotifier {
     syncToday();
     _notify();
     unawaited(ensureLoaded());
+    if (_level == CalendarLevel.month) unawaited(refresh());
     if (_level == CalendarLevel.month &&
         _continuousVisibleStart != null &&
         _continuousVisibleEnd != null) {
