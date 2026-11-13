@@ -50,14 +50,22 @@ Spec: [spec.md](spec.md)
 - Test/check:
   - [X] pandora_actions/test/field/home/home_density_test.dart::长内容/加载/空/失败都不改变顶部摘要高度
   - [X] pandora_actions/test/field/home/home_density_test.dart::公司目标摘要显示准确+n并可进入对应展开页
-  - [X] pandora_actions/test/field/home/home_expansion_test.dart::公司目标展开只描边完整换行且无编辑入口
-- Assertion scope: 长文本/放大字号场景顶部高度稳定；目标 `+n` 按可见 tile 数精确；展开页长目标完整换行、只描边。
+  - [X] pandora_actions/test/field/home/home_expansion_test.dart::公司目标展开按序编号，超两行默认折叠并可展开收起
+  - [X] pandora_actions/test/field/home/home_expansion_test.dart::窄屏大字长文本展开页可读且不溢出
+- Assertion scope: 长文本/放大字号场景顶部高度稳定；目标 `+n` 按可见 tile 数精确；展开页长目标完整换行不溢出，只描边。
 
 #### Scenario: 仅描边且无新入口
 
 - Test/check:
-  - [X] pandora_actions/test/field/home/home_expansion_test.dart::公司目标展开只描边完整换行且无编辑入口
+  - [X] pandora_actions/test/field/home/home_expansion_test.dart::公司目标展开按序编号，超两行默认折叠并可展开收起
+  - [X] pandora_actions/test/field/home/home_reference_geometry_test.dart::目标预览仅描边无填充
 - Assertion scope: 展开目标只描边无填充；无 InkWell/TextButton/IconButton/TextField，因此没有编辑、保存或单目标详情入口。
+
+#### Scenario: 展开页编号与折叠切换
+
+- Test/check:
+  - [X] pandora_actions/test/field/home/home_expansion_test.dart::公司目标展开按序编号，超两行默认折叠并可展开收起
+- Assertion scope: 展开页每条目标按顺序带 `1.`、`2.` 序号且只用于呈现、不写回原文；长目标默认 `maxLines: 2`，点「展开全文」完整显示、再点「收起」回到两行；未超过两行的条目不出现切换控件。
 
 ### Requirement: 首页固定通知入口与未读徽标
 
@@ -75,7 +83,7 @@ Spec: [spec.md](spec.md)
   - [ ] pandora_actions/test/core/ui/header_visual_audit_test.dart::390x844 / 1.3 / light / 首页（无完整页眉 + 空动作留白）
   - [ ] pandora_actions/test/core/ui/header_visual_audit_test.dart::390x844 / 1.3 / dark / 首页（无完整页眉，外壳带新建回调也不出加号）
   - [ ] pandora_actions/test/core/ui/header_visual_audit_test.dart::390x844 / 1.3 / dark / 首页（无完整页眉 + 空动作留白）
-  - [X] pandora_actions/test/field/home/home_reference_geometry_test.dart::390x844 摘要卡内部几何与右标题双行
+  - [X] pandora_actions/test/field/home/home_reference_geometry_test.dart::390x844 摘要卡标题单行且任务预览利用可用宽度
 - Assertion scope: 浅/深色 layout smoke 断言滚动每日事项后铃铛 rect 不变、仍与 `HomeGreetingHeader` 相交、底边不高于摘要卡顶部、触控至少 48×48；review entry 断言先读取 `/api/notifications/unread-count`，点击进入通知列表/空态而非任务总表，且未请求 `/api/tasks?size=1`。e109 geometry 用例通过，断言铃铛 48×48、中心 (350,39)、在页眉内且底边不高于摘要卡顶部。8 个 header audit 首页用例在 e109 原始第 263 行仍断言 `HomeSummaryStrip` 包含铃铛左上角，**实际 8/8 失败**；它们没有验证问候页眉右侧或与日期内容不重叠。
 - Coverage note: e109 `header_visual_audit_test.dart` 的 8 个首页用例失败（另 8 个 profile 用例通过），失败点为旧摘要卡位置断言 `topRect.contains(bellRect.topLeft)`；修复后的 header 测试未入库，不能作为覆盖。没有单条用例同时执行「滚动后点击铃铛」：滚动位置由 layout smoke 覆盖，导航由 review entry 覆盖。右侧坐标与不重叠断言在 e109 中仅有浅色 geometry 的中心/页眉包含，未覆盖深色/尺寸的完整右侧与日期不重叠。
 
@@ -194,7 +202,7 @@ Spec: [spec.md](spec.md)
 - Test/check:
   - [X] pandora_actions/test/field/home/home_density_test.dart::任务摘要只显示视觉状态，不显示可见状态标签
   - [X] pandora_actions/test/field/home/home_density_test.dart::长目标与长任务自然换行，不破坏两区版式
-  - [X] pandora_actions/test/field/home/home_expansion_test.dart::公司目标展开只描边完整换行且无编辑入口
+  - [X] pandora_actions/test/field/home/home_expansion_test.dart::公司目标展开按序编号，超两行默认折叠并可展开收起
   - [X] pandora_actions/test/field/home/home_layout_smoke_test.dart::长公司任务展开列表保留完整原文
   - [X] pandora_actions/test/field/daily_plans/daily_plans_editor_test.dart::长每日事项内容编辑可读完整原文
   - [X] pandora_actions/test/field/home/home_expanded_navigation_test.dart::公司任务长标题进入详情后保留完整原文
@@ -214,7 +222,7 @@ Spec: [spec.md](spec.md)
 #### Scenario: 参考摘要内几何与单行标题
 
 - Test/check:
-  - [X] pandora_actions/test/field/home/home_reference_geometry_test.dart::390x844 摘要卡内部几何与右标题双行
+  - [X] pandora_actions/test/field/home/home_reference_geometry_test.dart::390x844 摘要卡标题单行且任务预览利用可用宽度
   - [X] pandora_actions/test/field/notifications/notification_bell_test.dart::bell count 0 preserves clickability and accessible actual count
   - [X] pandora_actions/test/field/notifications/notification_bell_test.dart::bell count 1 preserves clickability and accessible actual count
   - [X] pandora_actions/test/field/notifications/notification_bell_test.dart::bell count 99 preserves clickability and accessible actual count
@@ -222,8 +230,8 @@ Spec: [spec.md](spec.md)
   - [X] pandora_actions/test/field/notifications/notification_bell_test.dart::bell count 128 preserves clickability and accessible actual count
   - [X] pandora_actions/test/field/home/home_notification_badge_test.dart::首页light未读数128在铃铛内完整显示
   - [X] pandora_actions/test/field/home/home_notification_badge_test.dart::首页dark未读数128在铃铛内完整显示
-- Assertion scope: 几何用例断言摘要分栏线 x≈190、top≈100、高≈94；左标题「事件纪」x≈32、17/600、基线≈112；右标题「任务看板」x≈205、基线≈112、行高 24/17、`maxLines=2`；首行目标框 Rect(32,118,142,20)、任务框 Rect(205,118,112,20)，正文基线≈133；铃铛 48×48、中心 (350,39)、在页眉内且底边不高于摘要卡顶部。
-- Coverage note: 该用例名仍为「右标题双行」，只断言 `maxLines=2`，未直接断言实际单行高度、右标题字号/字重及标题与预览不重叠。徽标用例只覆盖数量与触控边界，不补足标题行数或几何。
+- Assertion scope: 几何用例断言摘要分栏线 x≈190、top≈100、高≈94；左标题「事件纪」x≈32、17/600、基线≈112；右标题「任务看板」x≈205、基线≈112、`maxLines=1`；首行目标框 Rect(32,118,142,20)、任务框 Rect(205,118,154,20)，正文基线≈133、字号 12.5；铃铛 48×48、中心 (350,39)、在页眉内。
+- Coverage note: 徽标用例只覆盖数量与触控边界；标题行数与几何由几何用例断言。
 
 #### Scenario: 长内容不撑高顶部
 
@@ -288,8 +296,8 @@ Spec: [spec.md](spec.md)
 
 - Test/check:
   - [X] pandora_actions/test/field/home/home_layout_smoke_test.dart::首页点击每日事项加号打开新建
-  - [X] pandora_actions/test/field/daily_plans/daily_plans_editor_test.dart::新建每日事项表单只有内容与日期并POST目标日零点
-- Assertion scope: 点击每日事项 `+` 打开 `DailyPlansKeys.editor`，不出现 `HomeExpandedPage`；表单只有内容/日期，保存走每日事项 POST 并成功后关闭。
+  - [X] pandora_actions/test/field/daily_plans/daily_plans_editor_test.dart::新建每日事项可选择起始日期并保存
+- Assertion scope: 点击每日事项 `+` 打开 `DailyPlansKeys.editor`，不出现 `HomeExpandedPage`；表单无「时间/时刻」控件，内容 trim 后保存；选 2026-11-06 后 POST 的 startInstant 为目标日东八区零点（2026-11-05T16:00:00.000Z），成功后编辑器关闭。
 - Coverage note: 没有 spy 断言共享任务创建回调为零；本场景只证明入口进入每日事项表单并走每日事项仓储。
 
 ### Requirement: 首页问候使用真实会话与业务时段

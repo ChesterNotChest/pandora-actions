@@ -46,9 +46,8 @@ Spec: [spec.md](spec.md)
 - Test/check:
   - [X] pandora_actions/test/field/navigation/field_page_router_test.dart::五个入口逐个点开都渲染各自真实页面
   - [X] pandora_actions/test/field/profile/field_profile_page_test.dart::呈现头像姓名，陈列区只有职位与在职天数
-  - [ ] 覆盖缺口：概览已不陈列身份证号、邮箱、生日、电话与 MBTI（现只陈列头像、姓名、职位、在职天数），这些字段的「列出」断言不存在；职位实际值（如「团队长」）也未断言，只找到「职位」标签。
-- Assertion scope: 从底部「我的」入口进入真实 `FieldProfilePage`；概览显示姓名首字头像与姓名，信息区只有「职位」与「在职天数」两行，且不出现年龄、职称、晋升通道或用户标识。
-- Coverage note: 主规格「陈列个人信息」段仍写着旧字段集合（姓名、身份证号、邮箱、生日、电话、MBTI、职位），与当前实现不一致；本行只映射现状断言。
+  - [ ] 覆盖缺口：职位实际值（如「团队长」）未断言，测试只找到「职位」标签。
+- Assertion scope: 从底部「我的」入口进入真实 `FieldProfilePage`；概览显示姓名首字头像与姓名「在职 88 天」，信息区只有「职位」与「在职天数」两行，不出现身份证号、邮箱、生日、电话、MBTI 陈列行，也没有年龄项或用户标识。
 
 #### Scenario: 身份类字段只读
 
@@ -59,8 +58,18 @@ Spec: [spec.md](spec.md)
 #### Scenario: 未登记字段
 
 - Test/check:
-  - [ ] 覆盖缺口：概览不再渲染「未填写」占位（现有断言是 `find.text('未填写')` findsNothing，出现在读取失败态用例里），邮箱/生日/电话/MBTI 已不在概览陈列；在职天数缺失时显示的是「未记录」而非「未填写」。
-- Assertion scope: 无。主规格要求「未登记字段显示未填写」与当前实现、当前断言都不一致，需先确认以规格还是以实现为准，再补用例。
+  - [X] pandora_actions/test/field/profile/field_profile_page_test.dart::在职天数缺失时如实显示未记录，不伪造数值
+  - [X] pandora_actions/test/field/profile/profile_models_test.dart::在职天数直接消费后端派生值，缺失时如实说明
+- Assertion scope: 派生值缺失时在职天数行显示「未记录」；模型层 0 天显示「在职 0 天」、缺失显示「未记录」，不用空串、`0` 之外的哨兵值或客户端换算伪造。
+
+#### Scenario: 在职天数来自派生字段
+
+- Test/check:
+  - [X] pandora_actions/test/field/profile/field_profile_page_test.dart::呈现头像姓名，陈列区只有职位与在职天数
+  - [X] pandora_actions/test/field/profile/profile_models_test.dart::在职天数直接消费后端派生值，缺失时如实说明
+  - [X] pandora_server/src/com/pandora/server/tests/UserServiceTest.java::在职天数派生：按业务日历日差，同日为 0，未来创建不为负
+  - [X] pandora_server/src/com/pandora/server/tests/UserServiceTest.java::详情返回在职天数派生字段：新建账号同日为 0
+- Assertion scope: 页面显示「在职 88 天」等后端派生值；模型直接把 `employmentDays` 映射为「在职 N 天」（0 天即 0）；服务端按东八区业务日历自然日差派生（同日 0、不为负、缺失为 null），详情实时返回且不落库。
 
 ### Requirement: 修改个人信息
 
@@ -71,15 +80,15 @@ Spec: [spec.md](spec.md)
   - [X] pandora_actions/test/field/profile/field_profile_page_test.dart::入口与底部退出按钮不因数据源缺失而消失
 - Assertion scope: 概览存在可点击的「修改个人信息」入口；数据源不可用时入口仍存在；点击后进入资料编辑子页。
 
-### Requirement: 本人资料表单仅四个可写字段
+### Requirement: 本人资料表单仅三个可写字段
 
 #### Scenario: 表单仅四个可写字段
 
 - Test/check:
   - [X] pandora_actions/test/field/profile/field_profile_page_test.dart::入口进入表单：三个可写字段 + 身份字段与职位只读 + 子页页眉为本人上下文
   - [X] pandora_actions/test/field/profile/profile_models_test.dart::toDraft 只带本人可写字段：姓名、身份证号与生日不进草稿
-  - [X] pandora_actions/test/field/profile/profile_models_test.dart::字段闭集不含职称、姓名、身份证号与生日（只读字段））
-- Assertion scope: 编辑表单只有邮箱、生日、电话号码、MBTI 四个可写项（三个文本输入加生日日期字段）；姓名、身份证号与职位只有只读文本/提示、没有输入控件，用户标识不展示；`ProfileField` 闭集不包含身份字段、职称或年龄。职位值本身未断言。
+  - [X] pandora_actions/test/field/profile/profile_models_test.dart::字段闭集不含职称、姓名、身份证号与生日（只读字段）
+- Assertion scope: 编辑表单只有电话号码、邮箱与 MBTI 三个可写项，没有生日控件或生日只读行；姓名、身份证号与职位只读呈现、没有输入控件，用户标识不展示；`ProfileField` 闭集不含身份字段、生日、职称或年龄。职位值本身未断言。
 - Coverage note: 职位只验证「由管理员维护」tooltip/语义与无输入控件，未断言 `团队长` 等实际值。
 
 #### Scenario: 提交不携带身份或职位
@@ -88,14 +97,14 @@ Spec: [spec.md](spec.md)
   - [X] pandora_actions/test/api_field/profile_api_test.dart::profile 本人资料读取/字段修改/改密/当月工作量来自真实响应与日志引用
   - [X] pandora_actions/test/api_field/profile_api_test.dart::profile 留空电话/邮箱/MBTI 提交空串清除，生日不在请求形状内
   - [X] pandora_server/src/com/pandora/server/tests/UserRequestJsonContractTest.java::unknownFieldsOnSelfUpdateAreRejected
-- Assertion scope: 真实 PUT `/api/profile` 的请求体包含四个可写字段的值，并显式断言不包含 `realName`、`idCard`；服务端契约测试显式拒绝携带 `realName`/`idCard`/`position` 的 JSON，并断言 `SelfUpdateRequest` 记录组件不含这三个字段。`userId` 未逐键断言。
+- Assertion scope: 真实 PUT `/api/profile` 的请求体只包含电话、邮箱与 MBTI 三个字段值，并显式断言不含 `realName`、`idCard` 与 `birthday`；服务端契约测试显式拒绝携带 `realName`/`idCard`/`position`/`birthday` 的 JSON，并断言 `SelfUpdateRequest` 记录组件不含这些字段。`userId` 未逐键断言。
 - Coverage note: `realName`/`idCard`/`position` 有显式缺席断言；`userId` 仍只靠请求类型形状排除，未被 HTTP 请求体或契约测试逐键断言。
 
 #### Scenario: 管理员本人资料入口同样受限
 
 - Test/check:
   - [ ] 覆盖缺口：没有以管理员会话进入同一本人资料入口的测试；现有表单与字段闭集测试使用通用本人用户，未按管理员角色参数化。
-- Assertion scope: 无自动化断言覆盖「管理员经本人资料入口编辑自己仍只有四个可写项」。
+- Assertion scope: 无自动化断言覆盖「管理员经本人资料入口编辑自己仍只有三个可写项」。
 - Coverage note: 管理端人员维护入口不在本场景的测试范围内；本场景特指同一本人资料入口。
 
 #### Scenario: 保存不改变归属与密码
@@ -259,12 +268,9 @@ Spec: [spec.md](spec.md)
 #### Scenario: 生日边界
 
 - Test/check:
-  - [X] pandora_actions/test/field/profile/profile_controller_test.dart::邮箱/电话超界不发请求，并给出字段文字
-  - [X] pandora_actions/test/field/profile/profile_controller_test.dart::边界值本身允许保存：邮箱 128、电话 32、MBTI 合法
   - [X] pandora_actions/test/field/profile/profile_models_test.dart::生日退出本人可写形状：草稿没有生日，校验也不产生生日错误
-  - [ ] 覆盖缺口：早于 1900-01-01 的保存拦截与 1900-01-01 本身可保存只在模型校验中断言，未在控制器/页面断言「不发送请求」与「实际保存」。
-- Assertion scope: 晚于今天的生日在控制器中产生「不能晚于今天」字段错误且不发送请求；今天可保存；模型层同时验证 1899-12-31 被拒绝、1900-01-01 与今天合法。
-- Coverage note: `[ ]` 行是 1900 下界在请求/页面路径上的覆盖缺口；页面用例的邮箱/电话错误不构成本场景证据。
+  - [X] pandora_actions/test/api_field/profile_api_test.dart::profile 留空电话/邮箱/MBTI 提交空串清除，生日不在请求形状内
+- Assertion scope: 草稿没有生日字段、校验不产生生日字段错误；请求形状不含 `birthday`；生日不可由本人提交，也不因本人保存而改变。
 
 #### Scenario: 电话边界与控制字符
 
@@ -304,7 +310,7 @@ Spec: [spec.md](spec.md)
   - [X] pandora_actions/test/field/profile/field_profile_page_test.dart::留空电话/邮箱/MBTI 清除，生日不在本人可写形状
   - [X] pandora_actions/test/field/profile/profile_controller_test.dart::留空电话/邮箱/MBTI 清除，生日不被本人请求改写
   - [X] pandora_actions/test/api_field/profile_api_test.dart::profile 留空电话/邮箱/MBTI 提交空串清除，生日不在请求形状内
-- Assertion scope: 三个字段留空时请求提交空文本，服务端响应清除为 null，页面回读「未填写」；表单没有额外的「清空」/`null` 选项，生日不提供清除控件。
+- Assertion scope: 三个字段留空时请求提交空文本，服务端响应清除为 null，保存后表单回读为空文本；表单没有额外的「清空」/`null` 选项，生日不提供清除控件。
 
 #### Scenario: 生日留空保留原生日
 
@@ -312,16 +318,14 @@ Spec: [spec.md](spec.md)
   - [X] pandora_actions/test/field/profile/profile_controller_test.dart::留空电话/邮箱/MBTI 清除，生日不被本人请求改写
   - [X] pandora_actions/test/api_field/profile_api_test.dart::profile 留空电话/邮箱/MBTI 提交空串清除，生日不在请求形状内
   - [X] pandora_actions/test/field/profile/field_profile_page_test.dart::留空电话/邮箱/MBTI 清除，生日不在本人可写形状
-  - [ ] 覆盖缺口：页面用例未单独断言生日行不显示「未填写」或哨兵日期；同一页面还有由其它字段清空产生的「未填写」。
-- Assertion scope: 生日留空时请求以 `null` 表达、服务端保留原生日，控制器与 API 回读均为原日期；页面在生日未改动时能看到 `1990.01.01`。该页面用例同时出现由清空邮箱/电话/MBTI 产生的「未填写」，未单独断言生日行不是「未填写」，也未断言无哨兵日期。
-- Coverage note: 页面级用例是「生日未改动」路径，不是「用户把生日输入清空」路径；控制器/API 用例显式覆盖 `null` 请求与回读。生日行的无「未填写」/无哨兵断言仍缺。
+- Assertion scope: 本人保存请求不含生日字段（无 `birthday` 键、无清除/保留控件），既有生日由服务端原值保留，页面不提供改变或清除生日的任何控件。
 
 #### Scenario: 原生日缺失时留空
 
 - Test/check:
-  - [ ] 覆盖缺口：没有测试构造原生日为未登记的用户，再清空生日保存并断言仍为未填写、不产生 `1900-01-01` 或替代值。
-- Assertion scope: 无自动化断言覆盖该场景。
-- Coverage note: 现有生日留空用例都以原生日 `1990-01-01` 为基线，不能证明缺失生日时的行为。
+  - [X] pandora_actions/test/field/profile/field_profile_page_test.dart::入口进入表单：三个可写字段 + 身份字段与职位只读 + 子页页眉为本人上下文
+  - [X] pandora_actions/test/field/profile/profile_models_test.dart::生日退出本人可写形状：草稿没有生日，校验也不产生生日错误
+- Assertion scope: 表单没有生日输入或 `1900-01-01` 等哨兵日期，草稿也不含生日字段；生日仍由管理员在管理端维护。
 
 #### Scenario: 允许留空不放宽取值校验
 
