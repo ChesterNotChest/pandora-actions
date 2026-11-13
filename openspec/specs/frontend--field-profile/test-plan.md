@@ -94,7 +94,7 @@ Spec: [spec.md](spec.md)
 #### Scenario: 提交不携带身份或职位
 
 - Test/check:
-  - [X] pandora_actions/test/api_field/profile_api_test.dart::profile 本人资料读取/字段修改/改密/当月工作量来自真实响应与日志引用
+  - [X] pandora_actions/test/api_field/profile_api_test.dart::profile 本人资料读取/字段修改/改密/当月统计来自真实响应
   - [X] pandora_actions/test/api_field/profile_api_test.dart::profile 留空电话/邮箱/MBTI 提交空串清除，生日不在请求形状内
   - [X] pandora_server/src/com/pandora/server/tests/UserRequestJsonContractTest.java::unknownFieldsOnSelfUpdateAreRejected
 - Assertion scope: 真实 PUT `/api/profile` 的请求体只包含电话、邮箱与 MBTI 三个字段值，并显式断言不含 `realName`、`idCard` 与 `birthday`；服务端契约测试显式拒绝携带 `realName`/`idCard`/`position`/`birthday` 的 JSON，并断言 `SelfUpdateRequest` 记录组件不含这些字段。`userId` 未逐键断言。
@@ -236,15 +236,15 @@ Spec: [spec.md](spec.md)
   - [X] pandora_actions/test/field/profile/profile_models_test.dart::越界日期被丢弃，不进入热图
   - [X] pandora_actions/test/field/profile/profile_models_test.dart::工作量按不同任务去重，空任务 id 不计
   - [X] pandora_actions/test/field/profile/profile_models_test.dart::无日志无引用是真实零值，不是失败或空态
-  - [X] pandora_actions/test/field/profile/field_profile_page_test.dart::真实零值显示 0 并说明不是读取失败
+  - [X] pandora_actions/test/field/profile/field_profile_page_test.dart::真实零值显示 0 且不冒充读取失败或解释性空态
   - [X] pandora_actions/test/field/profile/field_profile_page_test.dart::统计读取失败时不显示任何数字（失败与零值可区分）
   - [X] pandora_actions/test/field/profile/profile_models_test.dart::UTC+8 跨日边界决定月份（UTC 15:59:59 仍是上月最后一天）
   - [X] pandora_actions/test/field/profile/profile_models_test.dart::业务日期按固定偏移换算，不使用本机时区
   - [X] pandora_actions/test/field/profile/profile_controller_test.dart::不可见时不发请求；可见后按东八区当前月读取一次
   - [X] pandora_actions/test/field/profile/profile_controller_test.dart::跨月自动切换窗口，并重新读取新月份的统计
-  - [X] pandora_actions/test/api_field/profile_api_test.dart::profile 本人资料读取/字段修改/改密/当月工作量来自真实响应与日志引用
-- Assertion scope: 热图按日 0/1，重复日期只算一次，越界日期丢弃；工作量按不同任务 id 去重（页面与模型测试）；无数据是真实零值；统计窗口按 UTC+8 当前自然月，跨月切换后读取新月份；API 从当月日志中的单个任务引用计算出工作量 1，未用重复引用验证去重。
-- Coverage note: API 用例只有一条任务引用，去重由页面与 `ProfileMonthlyStats` 模型测试证明，不能把 API 映射外推为 API 去重覆盖。
+  - [X] pandora_actions/test/api_field/profile_api_test.dart::profile 本人资料读取/字段修改/改密/当月统计来自真实响应
+- Assertion scope: 热图按日 0/1，重复日期只算一次，越界日期丢弃；工作量按不同任务 id 去重（页面与模型测试）；无数据是真实零值；统计窗口按 UTC+8 当前自然月，跨月切换后读取新月份；API 根据本人关联任务的截止月份与 CLOSED 状态计算工作量 1，日志引用不参与计算。
+- Coverage note: 页面与 `ProfileMonthlyStats` 模型测试覆盖任务 ID 去重；API 夹具未覆盖重复任务 ID，不能外推为 API 去重覆盖。
 
 ### Requirement: 统计随数据变化
 
