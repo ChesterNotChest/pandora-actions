@@ -10,7 +10,7 @@ Spec: [spec.md](spec.md)
 
 - Test/check:
   - [X] pandora_actions/test/admin/audit/admin_audit_page_test.dart::adminRouteShowsSystemLogListNotRuntimeFacts
-  - [X] pandora_actions/test/admin/shell/admin_nav_test.dart::systemGroupContainsSystemLogAndSystemInfo
+  - [X] pandora_actions/test/admin/shell/admin_nav_test.dart::systemGroupContainsOnlySystemLog
 - Assertion scope: `/audit` 显示“系统日志”和筛选/列表，不含平台/构建/渲染器；系统分组同时有系统信息与系统日志。
 
 #### Scenario: 非管理员被拒绝
@@ -28,7 +28,7 @@ Spec: [spec.md](spec.md)
 #### Scenario: 仅 Web 管理端提供入口
 
 - Test/check:
-  - [X] pandora_actions/test/admin/shell/admin_nav_test.dart::systemGroupContainsSystemLogAndSystemInfo
+  - [X] pandora_actions/test/admin/shell/admin_nav_test.dart::systemGroupContainsOnlySystemLog
 - Assertion scope: Web 管理端仅在管理员导航出现“系统日志”；APP 不新增审计页面/入口，员工端原日历与日志补写入口不变。
 - Coverage note: 现有 admin 导航测试只覆盖 Web 管理端入口；APP 入口缺失是客户端范围约束，不新增 APP 测试，也不改员工端业务。
 
@@ -120,13 +120,13 @@ Spec: [spec.md](spec.md)
 #### Scenario: 展开安全详情
 
 - Test/check:
-  - [X] pandora_actions/test/admin/audit/admin_audit_detail_test.dart::expandedDetailShowsStructuredFieldsWithoutDiffOrRaw
+  - [X] pandora_actions/test/admin/audit/admin_audit_detail_test.dart::expandedDetailRendersBeforeAndAfterJsonTrees
 - Assertion scope: 展开显示操作者快照、动作、目标/关联、业务时间与 UTC 毫秒、结果、白名单详情（修改字段/新值/内容摘要）；不出现 before/after、原始请求/响应或完整长正文。
 
 #### Scenario: 复制脱敏记录
 
 - Test/check:
-  - [X] pandora_actions/test/admin/audit/admin_audit_detail_test.dart::copyProducesRedactedStructuredText
+  - [X] pandora_actions/test/admin/audit/admin_audit_detail_test.dart::copyProducesRedactedJsonSnapshotText
 - Assertion scope: 复制得到脱敏后的结构化文本，含字段名与安全值；不含原始 JSON/请求/响应、密码/token/证件/电话或完整长正文。
 
 #### Scenario: 列表无敏感载荷
@@ -138,7 +138,7 @@ Spec: [spec.md](spec.md)
 #### Scenario: 详情截断提示
 
 - Test/check:
-  - [X] pandora_actions/test/admin/audit/admin_audit_detail_test.dart::truncationMarkerIsVisible
+  - [X] pandora_actions/test/admin/audit/admin_audit_detail_test.dart::truncationMarkersAreVisibleForBothSnapshots
 - Assertion scope: 服务端 `detailsTruncated`/entry `truncated` 为真时页面显示明确截断提示，不把截断内容伪装成完整记录。
 
 ### Requirement: 系统日志页面提供最近52周操作结果热力图

@@ -252,6 +252,22 @@ class TaskUserServiceTest {
                 "关系写入保持状态中立，重新判定由任务侧的入口执行");
     }
 
+    @Test
+    @DisplayName("待关闭任务不可替换关联人：409 且既有关系不变")
+    void toBeClosedTaskCannotReplaceAssignees() {
+        Task task = seedTask(fixture, TaskFixture.员工, TaskStatus.TO_BE_CLOSED, TaskFixture.at(5));
+        assign(fixture, task, TaskFixture.队长);
+
+        ApiException failure = assertThrows(ApiException.class, () ->
+                fixture.taskUserService.replaceAssignees(
+                        TaskFixture.员工, task.getId(), List.of(TaskFixture.员工)));
+
+        assertEquals(ErrorCode.STATE_CONFLICT, failure.getCode());
+        assertEquals(List.of(TaskFixture.队长),
+                fixture.taskUserService.listAssigneeIds(TaskFixture.员工, task.getId()),
+                "拒绝写入后既有关系不变");
+    }
+
     // ── 主页前十条 ───────────────────────────────────────────────
 
     @Test

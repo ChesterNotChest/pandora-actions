@@ -68,7 +68,7 @@ Mapping only. `[X]` 表示对应测试已核对存在；`[ ]` 表示尚无确认
 - Test/check:
   - [X] pandora_server/src/com/pandora/server/tests/AnnotationMysqlTest.java::journalTagWriteRequiresTodayAndViewOnlyCanRead
   - [X] pandora_server/src/com/pandora/server/tests/AnnotationMysqlTest.java::journalTagEligibilityUsesCreationWindow
-- Assertion scope: 只有当前业务日日志可增删标签，D-1/D-2 只读；仅有查看资格时写接口 403，但仍可读取已有标签。
+- Assertion scope: 创建未满 24 小时的日志可增删标签；越过窗口后与正文一起只读；仅有查看资格时写接口 403，但仍可读取已有标签。
 
 #### Scenario: 当天日志正文与标签使用同一编辑状态
 
@@ -78,21 +78,19 @@ Mapping only. `[X]` 表示对应测试已核对存在；`[ ]` 表示尚无确认
 - Assertion scope: `viewOnlyUser...` 断言今天日志仅有查看资格时 `tag-editable=false`、写接口 403，且读回空集合；`journalTagWriteRequiresTodayAndViewOnlyCanRead` 先建立并标记一个标签，再断言仅有查看资格的用户能读到该标签且写入返回 403。
 - Coverage note: 查看资格、403 与非空已有标签只读由两条用例联合覆盖，不再另列计划测试。
 
-#### Scenario: 刚补写的历史日志不可再加标签
+#### Scenario: 刚补写的日志在窗口内仍可加标签
 
 - Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/AnnotationMysqlTest.java::backfilledJournalTagEditsAllowedWithinWindow
   - [X] pandora_server/src/com/pandora/server/tests/AnnotationMysqlTest.java::backfilledJournalTagEditsRejectedAfterWindow
-  - [ ] pandora_server/src/com/pandora/server/tests/AnnotationMysqlTest.java::backfilledJournalTagAddRejected
-  - [ ] pandora_server/src/com/pandora/server/tests/AnnotationMysqlTest.java::backfilledD2TagEditRejected
-- Assertion scope: `backfilledJournalTagEditsRejectedAfterWindow` 调用 helper 断言补写后的 D-1 日志资格为 false、移除标签返回 409，原文与已有标签关系不变；添加标签与 D-2 分支没有独立断言。
-- Coverage note: `backfilledJournalNormalTagEditsRejected` 与 `backfilledJournalTagEditsRejectedAfterWindow` 共用同一 helper，不能计作互补覆盖；添加标签与 D-2 标为 `[ ]`。
+- Assertion scope: 补写成功后 24 小时内可增删标签；越过窗口后资格为 false、写接口 409，原文与已有标签关系不变。
 
-#### Scenario: 跨业务日后标签资格立即失效
+#### Scenario: 跨业务日仍在创建窗口内可写
 
 - Test/check:
-  - [ ] 原台账引用的 `tagEligibilityRollsBackAcrossMidnight` 已不存在，当前无对应测试
-- Assertion scope: 暂无。
-- Coverage note: **需产品确认**：现行实现与测试按「创建后 24 小时窗口」判定（`AnnotationMysqlTest::tagEligibilitySurvivesMidnightWithinWindow` 断言跨午夜仍在窗口内可写），与本场景「跨业务日即失效」不一致；未擅自改实现或规格，先在台账标为未覆盖。
+  - [X] pandora_server/src/com/pandora/server/tests/AnnotationMysqlTest.java::tagEligibilitySurvivesMidnightWithinWindow
+- Assertion scope: 日志在业务日 D 创建、操作跨到 D+1 但距创建未满 24 小时，标签写入按创建时刻复核仍被允许；超过 24 小时后按窗口拒绝。
+- Coverage note: 窗口判据以创建时刻为准，不按业务日是否等于今天；原台账引用的 `tagEligibilityRollsBackAcrossMidnight` 已不存在。
 
 #### Scenario: 创建任务时随请求建立首次关系
 
