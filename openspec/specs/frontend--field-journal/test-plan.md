@@ -17,10 +17,12 @@ Spec: [spec.md](spec.md)
 
 #### Scenario: 近三天含未提交日期
 
-- 今天缺失可新建；D-1/D-2 缺失经确认后可补写一次，补写成功后只读；历史列表保持只读，不新增补写入口。
-- `journal_backfill_test.dart`：三日窗口、跨日仍在窗口内成功、越界/未来拒绝、按日期隔离草稿、失败保留输入、历史记录保留身份与引用，以及日期选择器和编辑页入口。
-- `journal_api_test.dart`：按指定业务日期读取和保存，不把补写日期替换为今天。
-- 不提供日志删除操作，移除该操作的恢复场景；评论仅可读取和发表、不可删除；标签自身的既有操作不变。
+- Test/check:
+  - [X] pandora_actions/test/field/journal/journal_calendar_page_test.dart::日期单独一行，正文间隔12且最多两行，窗口外空日期不能补写
+  - [X] pandora_actions/test/field/journal/journal_calendar_page_test.dart::journal calendar has no history view all and still browses months
+  - [X] pandora_actions/test/api_field/journal_api_test.dart::补写按指定日期读取和保存，不替换成今天
+- Assertion scope: 月历显示近三天已提交摘要与未提交提示；长内容在最后可见行省略；窗口外空日期不能补写；按月历史仍可浏览；接口按指定业务日期读写，不替换成今天。
+- Coverage note: 主规格本场景不要求「补写成功后只读」，旧台账该描述已删除；补写后的编辑窗口由 `backend--tag-target` 的 24 小时规则决定。
 
 #### Scenario: 月初查看之前月份
 
@@ -504,9 +506,9 @@ Spec: [spec.md](spec.md)
 #### Scenario: 小外框仍容易点按
 
 - Test/check:
-  - [X] pandora_actions/test/field/journal/journal_reference_section_test.dart::Tag 视觉更紧凑但文字字号不缩小，移除仍保留 44dp 命中
-- Assertion scope: 引用 Tag 视觉更紧凑但字号不缩小，移除动作保留 44dp 命中范围。
-- Coverage note: 「引用任务」入口胶囊本身的 48dp 命中与放大字号自适应未单独断言，现有用例只覆盖已引用 Tag。
+  - [ ] 「引用任务」入口胶囊本身的命中范围与放大字号自适应没有对应用例
+- Assertion scope: 暂无。
+- Coverage note: 现有 `journal_reference_section_test.dart::Tag 视觉更紧凑但文字字号不缩小，移除仍保留 44dp 命中` 断言的是**已引用 Tag 的移除按钮** 44dp 命中，不是入口胶囊；不作为本场景覆盖。
 
 ### Requirement: 可以关联任务
 
@@ -515,8 +517,8 @@ Spec: [spec.md](spec.md)
 - Test/check:
   - [X] pandora_actions/test/field/journal/field_journal_page_test.dart::引用很多时 Tag 区限高并可滚动，正文卡和保存勾仍在
   - [X] pandora_actions/test/field/journal/journal_reference_section_test.dart::空态与有引用时内容区同高、空态有友好说明且不新增按钮
-  - [X] pandora_actions/test/field/journal/journal_reference_visual_audit_test.dart::360×800 / 1.3 / light：区内滚动后高度不变
 - Assertion scope: 空态、少量与大量引用保持同一高度；超出时区内滚动，正文、保存与历史入口位置不变。
+- Coverage note: `journal_reference_visual_audit_test.dart::360×800 / 1.3 / light：区内滚动后高度不变` 是视觉审计，只作辅助证据，不计入本场景覆盖。
 
 #### Scenario: 引用任务
 

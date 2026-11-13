@@ -60,20 +60,20 @@ Checkboxes do not record execution, pass/fail, or recency.
 #### Scenario: 全系统只有一个应用容器
 
 - Test/check:
-  - [ ] g -n 'services:|container_name' deploy/docker-compose.yml\（静态检查，未执行）
+  - [ ] `rg -n 'services:|container_name' deploy/docker-compose.yml`（静态检查，未执行）
 - Assertion scope: 编排只声明一个应用容器；未在真实宿主验证。
 - Coverage note: 部署编排属静态证据，无容器运行时测试。
 
 #### Scenario: 不存在独立的前端静态资源服务
 
 - Test/check:
-  - [ ] g -n 'nginx|frontend|static' deploy/docker-compose.yml Dockerfile\（静态检查）
+  - [ ] `rg -n 'nginx|frontend|static' deploy/docker-compose.yml Dockerfile`（静态检查，未执行）
 - Assertion scope: 没有独立前端静态资源服务；管理端产物由应用容器托管。
 
 #### Scenario: 管理端与接口同源
 
 - Test/check:
-  - [ ] g -n '/admins|admin_web|static' Dockerfile deploy\（静态检查）
+  - [ ] `rg -n '/admins|admin_web|static' Dockerfile deploy`（静态检查，未执行）
 - Assertion scope: 管理端页面与 API 由同一应用进程提供，同源访问。
 
 ### Requirement: 镜像不包含构建工具链
@@ -81,19 +81,19 @@ Checkboxes do not record execution, pass/fail, or recency.
 #### Scenario: 镜像中不含构建工具
 
 - Test/check:
-  - [ ] g -n 'maven|gradle|flutter|jdk' Dockerfile\（静态检查）
+  - [ ] `rg -n 'maven|gradle|flutter|jdk' Dockerfile`（静态检查，未执行）
 - Assertion scope: 运行镜像只含 JRE 与产物，不含编译工具链。
 
 #### Scenario: 镜像中不含客户端源码
 
 - Test/check:
-  - [ ] g -n 'COPY' Dockerfile\（静态检查）
+  - [ ] `rg -n 'COPY' Dockerfile`（静态检查，未执行）
 - Assertion scope: 只复制构建产物，不复制客户端源码。
 
 #### Scenario: 构建上下文经过收敛
 
 - Test/check:
-  - [ ] \.dockerignore\ 内容核对（静态检查）
+  - [ ] `.dockerignore` 内容核对（静态检查，未执行）
 - Assertion scope: 构建上下文排除源码、测试与本地缓存。
 
 ### Requirement: 运行时配置经环境变量注入
@@ -101,7 +101,7 @@ Checkboxes do not record execution, pass/fail, or recency.
 #### Scenario: 镜像中不含凭据
 
 - Test/check:
-  - [ ] g -n 'PASSWORD|SECRET|TOKEN' Dockerfile deploy\（静态检查）
+  - [ ] `rg -n 'PASSWORD|SECRET|TOKEN' Dockerfile deploy`（静态检查，未执行）
 - Assertion scope: 镜像与编排不含明文凭据，凭据由运行环境注入。
 
 #### Scenario: 缺少必需配置时启动失败
@@ -114,7 +114,7 @@ Checkboxes do not record execution, pass/fail, or recency.
 #### Scenario: 同一镜像可用于不同环境
 
 - Test/check:
-  - [ ] g -n 'DB_HOST|DB_PORT|DB_NAME' deploy Jenkinsfile\（静态检查）
+  - [ ] `rg -n 'DB_HOST|DB_PORT|DB_NAME' deploy Jenkinsfile`（静态检查，未执行）
 - Assertion scope: 环境差异只通过环境变量注入，镜像本身不区分环境。
 
 ### Requirement: 资源受限运行
@@ -122,13 +122,13 @@ Checkboxes do not record execution, pass/fail, or recency.
 #### Scenario: 容器设置了内存上限
 
 - Test/check:
-  - [ ] g -n 'mem_limit|memory' deploy/docker-compose.yml\（静态检查）
+  - [ ] `rg -n 'mem_limit|memory' deploy/docker-compose.yml`（静态检查，未执行）
 - Assertion scope: 应用容器声明内存上限。
 
 #### Scenario: 部署目标补充交换空间
 
 - Test/check:
-  - [ ] g -n 'swap' deploy/init-ecs.sh\（静态检查）
+  - [ ] `rg -n 'swap' deploy/init-ecs.sh`（静态检查，未执行）
 - Assertion scope: 部署脚本为内存受限目标补充交换空间。
 
 ### Requirement: 数据库不对公网暴露
@@ -136,7 +136,7 @@ Checkboxes do not record execution, pass/fail, or recency.
 #### Scenario: 数据库端口未映射到宿主机
 
 - Test/check:
-  - [ ] g -n '3306|ports' deploy/docker-compose.yml\（静态检查）
+  - [ ] `rg -n '3306|ports' deploy/docker-compose.yml`（静态检查，未执行）
 - Assertion scope: MySQL 端口不映射到宿主机。
 
 #### Scenario: 从公网无法访问数据库
@@ -148,7 +148,7 @@ Checkboxes do not record execution, pass/fail, or recency.
 #### Scenario: 应用经容器网络访问数据库
 
 - Test/check:
-  - [ ] g -n 'DB_HOST|mysql' deploy/docker-compose.yml\（静态检查）
+  - [ ] `rg -n 'DB_HOST|mysql' deploy/docker-compose.yml`（静态检查，未执行）
 - Assertion scope: 应用通过容器网络内的服务名访问数据库。
 
 ### Requirement: 数据持久化
@@ -156,7 +156,7 @@ Checkboxes do not record execution, pass/fail, or recency.
 #### Scenario: 重建容器后数据仍在
 
 - Test/check:
-  - [ ] g -n 'volumes|/var/lib/mysql' deploy/docker-compose.yml\（静态检查）
+  - [ ] `rg -n 'volumes|/var/lib/mysql' deploy/docker-compose.yml`（静态检查，未执行）
 - Assertion scope: 数据库与应用数据目录使用命名卷或宿主目录，重建容器不丢数据。
 - Coverage note: 未执行重建容器的持久化演练。
 
@@ -166,17 +166,17 @@ Checkboxes do not record execution, pass/fail, or recency.
 
 - Test/check:
   - [X] scripts/ci/tests/test_deployment_init.py::test_application_container_reaps_healthcheck_children
-- Assertion scope: 应用容器作为 init 进程正确回收健康检查子进程，说明健康检查由镜像声明并运行。
+- Assertion scope: 应用容器以 init 进程运行并正确回收健康检查子进程，证明镜像声明的健康检查真实执行。
+- Coverage note: 只证明健康检查进程被回收，未断言探测端点与就绪判据。
 
 #### Scenario: 应用未就绪时容器标记为不健康
 
 - Test/check:
-  - [ ] g -n 'healthcheck|HEALTHCHECK' Dockerfile deploy\（静态检查）
+  - [ ] `rg -n 'healthcheck|HEALTHCHECK' Dockerfile deploy`（静态检查，未执行）
 - Assertion scope: 健康检查以应用就绪为判据，未就绪时不返回健康。
 
 #### Scenario: 启动宽限期覆盖实际启动耗时
 
 - Test/check:
-  - [ ] g -n 'start_period|start-period' Dockerfile deploy\（静态检查）
+  - [ ] `rg -n 'start_period|start-period' Dockerfile deploy`（静态检查，未执行）
 - Assertion scope: 宽限期大于实际启动耗时。
-
