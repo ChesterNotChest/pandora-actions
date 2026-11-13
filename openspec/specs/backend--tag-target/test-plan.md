@@ -1,26 +1,47 @@
-# backend--tag-target 测试覆盖
+# backend--tag-target Test Plan
 
-规格：[spec.md](spec.md)
+Spec: [spec.md](spec.md)
 
-本台账为本分支增量：只记录 `feat-tag-n-comment` 新增的标签—目标关系场景；覆盖状态表示断言覆盖，运行结果单列。
-
-## 当前场景映射
-
-| Requirement | Scenario | 覆盖状态 | 测试位置与 nodeid/参数 | 验证范围或缺口 |
-|---|---|---|---|---|
-| 标记关系以类型区分目标并保持唯一 | 重复添加 | 已覆盖 | [AnnotationMysqlTest.java](../../../pandora_server/src/com/pandora/server/tests/AnnotationMysqlTest.java)::selectionOrderSurvivesRetriesRemovalReadditionAndDefinitionChanges<br>[AnnotationMysqlTest.java](../../../pandora_server/src/com/pandora/server/tests/AnnotationMysqlTest.java)::concurrentSelectionsHaveOneStableServerOrder | 同一用户重复添加同一标签不新增关系；并发添加两个不同标签后恰好两条不同 `selection_order`，关系表唯一约束也在迁移中建立。 |
-| 第一个所选标签决定任务颜色 | 移除与重新添加 | 部分覆盖 | [AnnotationMysqlTest.java](../../../pandora_server/src/com/pandora/server/tests/AnnotationMysqlTest.java)::selectionOrderSurvivesRetriesRemovalReadditionAndDefinitionChanges | 服务端顺序 B、A 在移除/重加后正确；首标签颜色在任务详情/首页/日历的映射由前端 `tag_color_test.dart`、`home_density_test.dart`、`calendar` 回归覆盖，未在 MySQL 测试中直接断言颜色值。 |
-| 标记接口返回完整有序结果 | 重复移除不重排 | 已覆盖 | [AnnotationMysqlTest.java](../../../pandora_server/src/com/pandora/server/tests/AnnotationMysqlTest.java)::selectionOrderSurvivesRetriesRemovalReadditionAndDefinitionChanges | 连续移除 A 两次返回 B；重新添加 A 后为 B、A；原文不变。 |
-| 客户端读取真实标记编辑资格 | 只读目标不出现标记编辑 | 已覆盖 | [AnnotationMysqlTest.java](../../../pandora_server/src/com/pandora/server/tests/AnnotationMysqlTest.java)::historicalAndClosedTargetsAllowCommentsButNotTags | 窗口外日志和已关闭任务的资格接口为 false，直接写仍返回 409；未覆盖“无查看权限时接口返回 403/404”的 HTTP 细节。 |
-
-## 新增场景索引
-
-- `AnnotationMysqlTest::viewPermissionNeverGrantsTagWritesOrBreaksEditableReads`：查看不赋予标签写权限；只读资格查询不破坏事务。
-- `AnnotationMysqlTest::recentJournalTagsFollowTheSameEditWindowAsContent`：今天、昨天、前天允许；窗口外、未来日志拒绝。
-- `AnnotationMysqlTest::subordinateJournalTagsAreBatchedAndFailuresRemainVisible`：仅对当前授权页批量查一次，空标签保留空数组，空页不查询，真实批量失败继续报错。
-- `journal_api_test.dart` 下级日志用例：有/无标签同页只请求一次列表，不请求逐条标签接口。
+Mapping only. `[X]` 表示对应测试已核对存在；`[ ]` 表示尚无确认覆盖。勾选不代表最近一次运行结果，运行结果见测试日志与 CI。
 
 ## Current Mapping
+
+### Requirement: 标记关系以类型区分目标并保持唯一
+
+#### Scenario: 重复添加
+
+- Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/AnnotationMysqlTest.java::selectionOrderSurvivesRetriesRemovalReadditionAndDefinitionChanges
+  - [X] pandora_server/src/com/pandora/server/tests/AnnotationMysqlTest.java::concurrentSelectionsHaveOneStableServerOrder
+- Assertion scope: 同一用户重复添加同一标签不新增关系；并发添加两个不同标签后恰好两条不同 `selection_order`，关系表唯一约束在迁移中建立。
+
+### Requirement: 第一个所选标签决定任务颜色
+
+#### Scenario: 移除与重新添加
+
+- Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/AnnotationMysqlTest.java::selectionOrderSurvivesRetriesRemovalReadditionAndDefinitionChanges
+  - [X] pandora_actions/test/field/annotations/tag_color_test.dart::标签决定颜色，任务状态不再决定主体底色，极端HEX仍有文字对比
+- Assertion scope: 服务端移除/重加后标签顺序正确（B、A）；前端任务主体底色取第一个标签，任务状态不再决定颜色。
+- Coverage note: 颜色断言在前端组件用例，MySQL 用例只断言顺序与关系，不重复断言颜色值。
+
+### Requirement: 标记接口返回完整有序结果
+
+#### Scenario: 重复移除不重排
+
+- Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/AnnotationMysqlTest.java::selectionOrderSurvivesRetriesRemovalReadditionAndDefinitionChanges
+- Assertion scope: 连续移除同一标签两次后剩余顺序不变；重新添加回到末尾，原文正文不变。
+
+### Requirement: 客户端读取真实标记编辑资格
+
+#### Scenario: 只读目标不出现标记编辑
+
+- Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/AnnotationMysqlTest.java::historicalAndClosedTargetsAllowCommentsButNotTags
+- Assertion scope: 窗口外日志与已关闭任务的资格接口返回不可编辑，直接写入返回 409；界面据此不显示标记编辑入口。
+- Coverage note: 无查看权限时接口返回 403/404 的 HTTP 细节未单独断言。
+
 
 ### Requirement: 标记写入遵循目标的完整编辑资格
 
@@ -29,10 +50,10 @@
 - Test/check:
   - [X] pandora_server/src/com/pandora/server/tests/AnnotationMysqlTest.java::historicalAndClosedTargetsAllowCommentsButNotTags
   - [X] pandora_server/src/com/pandora/server/tests/AnnotationMysqlTest.java::journalTagWriteRequiresTodayAndViewOnlyCanRead
-  - [X] pandora_server/src/com/pandora/server/tests/AnnotationMysqlTest.java::journalTagEligibilityUsesTodayOnly
+  - [X] pandora_server/src/com/pandora/server/tests/AnnotationMysqlTest.java::journalTagEligibilityUsesCreationWindow
   - [X] pandora_server/src/com/pandora/server/tests/AnnotationMysqlTest.java::viewOnlyUserHasFalseTagEditableAndForbiddenWrite
   - [ ] pandora_server/src/com/pandora/server/tests/AnnotationMysqlTest.java::closedTaskTagRejectionKeepsRelations
-- Assertion scope: `historicalAndClosed...` 断言历史日志与已关闭任务的 `editable=false` 且写入返回 409；`journalTagWrite...` 断言仅有查看资格时写接口 403；`journalTagEligibilityUsesTodayOnly` 断言历史日期失败后日志标签关系数量不变；`viewOnlyUser...` 断言任务/日志只读用户 `tag-editable=false` 且写接口 403。已关闭任务失败后标签关系不变尚无显式断言。
+- Assertion scope: `historicalAndClosed...` 断言历史日志与已关闭任务的 `editable=false` 且写入返回 409；`journalTagWrite...` 断言仅有查看资格时写接口 403；`journalTagEligibilityUsesCreationWindow` 断言历史日期失败后日志标签关系数量不变；`viewOnlyUser...` 断言任务/日志只读用户 `tag-editable=false` 且写接口 403。已关闭任务失败后标签关系不变尚无显式断言。
 - Coverage note: 403 由查看资格用例覆盖，409 由历史/已关闭用例覆盖；已关闭任务的关系保持不变标为 `[ ]`，不把 `editable=false` 外推为关系未变。
 
 #### Scenario: 待关闭任务不可修改标签
@@ -46,7 +67,7 @@
 
 - Test/check:
   - [X] pandora_server/src/com/pandora/server/tests/AnnotationMysqlTest.java::journalTagWriteRequiresTodayAndViewOnlyCanRead
-  - [X] pandora_server/src/com/pandora/server/tests/AnnotationMysqlTest.java::journalTagEligibilityUsesTodayOnly
+  - [X] pandora_server/src/com/pandora/server/tests/AnnotationMysqlTest.java::journalTagEligibilityUsesCreationWindow
 - Assertion scope: 只有当前业务日日志可增删标签，D-1/D-2 只读；仅有查看资格时写接口 403，但仍可读取已有标签。
 
 #### Scenario: 当天日志正文与标签使用同一编辑状态
@@ -60,19 +81,18 @@
 #### Scenario: 刚补写的历史日志不可再加标签
 
 - Test/check:
-  - [X] pandora_server/src/com/pandora/server/tests/AnnotationMysqlTest.java::backfilledJournalTagEditsRejected
+  - [X] pandora_server/src/com/pandora/server/tests/AnnotationMysqlTest.java::backfilledJournalTagEditsRejectedAfterWindow
   - [ ] pandora_server/src/com/pandora/server/tests/AnnotationMysqlTest.java::backfilledJournalTagAddRejected
   - [ ] pandora_server/src/com/pandora/server/tests/AnnotationMysqlTest.java::backfilledD2TagEditRejected
-- Assertion scope: `backfilledJournalTagEditsRejected` 调用 helper 断言补写后的 D-1 日志资格为 false、移除标签返回 409，原文与已有标签关系不变；添加标签与 D-2 分支没有独立断言。
-- Coverage note: `backfilledJournalNormalTagEditsRejected` 与 `backfilledJournalTagEditsRejected` 共用同一 helper，不能计作互补覆盖；添加标签与 D-2 标为 `[ ]`。
+- Assertion scope: `backfilledJournalTagEditsRejectedAfterWindow` 调用 helper 断言补写后的 D-1 日志资格为 false、移除标签返回 409，原文与已有标签关系不变；添加标签与 D-2 分支没有独立断言。
+- Coverage note: `backfilledJournalNormalTagEditsRejected` 与 `backfilledJournalTagEditsRejectedAfterWindow` 共用同一 helper，不能计作互补覆盖；添加标签与 D-2 标为 `[ ]`。
 
 #### Scenario: 跨业务日后标签资格立即失效
 
 - Test/check:
-  - [X] pandora_server/src/com/pandora/server/tests/AnnotationMysqlTest.java::tagEligibilityRollsBackAcrossMidnight
-  - [ ] pandora_server/src/com/pandora/server/tests/AnnotationMysqlTest.java::tagEligibilityRollsBackKeepsExistingTag
-- Assertion scope: 操作跨到下一业务日后事务内复核拒绝写入，新标签未落库（标签集合为空）且正文不变；该日志初始没有标签，未证明已有非空标签关系被保留。
-- Coverage note: 拒绝写入、新标签未落库与正文不变已覆盖；非空已有标签保留标为 `[ ]`。
+  - [ ] 原台账引用的 `tagEligibilityRollsBackAcrossMidnight` 已不存在，当前无对应测试
+- Assertion scope: 暂无。
+- Coverage note: **需产品确认**：现行实现与测试按「创建后 24 小时窗口」判定（`AnnotationMysqlTest::tagEligibilitySurvivesMidnightWithinWindow` 断言跨午夜仍在窗口内可写），与本场景「跨业务日即失效」不一致；未擅自改实现或规格，先在台账标为未覆盖。
 
 #### Scenario: 创建任务时随请求建立首次关系
 

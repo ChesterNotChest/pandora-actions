@@ -1,0 +1,57 @@
+# standard--test-coverage Test Plan
+
+Spec: [spec.md](spec.md)
+
+Mapping only. `[X]` 表示对应测试/检查已核对存在；`[ ]` 表示尚无确认覆盖。勾选不代表最近一次运行结果，运行结果见 CI 与测试日志。
+
+## Current Mapping
+
+### Requirement: 各端覆盖率分别报告
+
+#### Scenario: 前端没有分支数据
+
+- Test/check:
+  - [X] scripts/ci/tests/test_coverage.py::test_missing_branches_are_absent
+- Assertion scope: LCOV 仅有行记录时，分支指标返回未采集（`None`），不写成 0，也不把行覆盖当成完全覆盖。
+
+#### Scenario: 后端与前端分别产出报告
+
+- Test/check:
+  - [X] scripts/ci/tests/test_coverage.py::test_jacoco_uses_root_totals_only
+  - [X] scripts/ci/tests/test_coverage.py::test_lcov_merges_repeated_sources
+- Assertion scope: JaCoCo 只取根 `counter` 汇总；LCOV 合并重复源文件时行与分支分别累计，两类报告互不混用。
+
+### Requirement: 覆盖率报告必须来自有效执行数据
+
+#### Scenario: 没有执行数据
+
+- Test/check:
+  - [X] scripts/ci/tests/test_coverage.py::test_missing_report
+  - [X] scripts/ci/tests/test_coverage.py::test_report_only_cli_and_invalid_input_failure
+- Assertion scope: 报告缺失或输入不可解析时命令以非零退出，不输出默认百分比。
+
+#### Scenario: 生成代码排除不扩散
+
+- Test/check:
+  - [X] scripts/ci/tests/test_coverage.py::test_generated_exclusion_does_not_hide_business
+  - [X] scripts/ci/tests/test_coverage.py::test_invalid_lcov
+  - [X] scripts/ci/tests/test_coverage.py::test_invalid_xml_counters
+- Assertion scope: 仅排除明确列出的生成目录；格式损坏的 LCOV/JaCoCo 计数被视为失败，业务代码不会被顺带排除。
+
+### Requirement: 初始基线不擅自形成阻断阈值
+
+#### Scenario: 基线以后增加代码
+
+- Test/check:
+  - [ ] 当前没有覆盖「覆盖率低于基线仍不阻断合入」的自动化检查
+- Assertion scope: 暂无；`report_coverage.py` 只在报告中计算 `Baseline delta`，没有阈值门禁。
+- Coverage note: 实现层面确实只展示 delta（`scripts/ci/report_coverage.py` 的 `--baseline` 分支），但缺少回归测试锁定「不因低于基线而失败」。属于已知缺口。
+
+### Requirement: 测试语义与覆盖率分别验收
+
+#### Scenario: 执行了分支但没有验证结果
+
+- Test/check:
+  - [ ] 该要求是验收原则，没有可执行断言
+- Assertion scope: 暂无；覆盖率工具只统计执行范围，无法判断断言是否验证了业务结果。
+- Coverage note: 由评审流程约束，非自动化测试可覆盖对象；不以覆盖率数字代替断言验收。

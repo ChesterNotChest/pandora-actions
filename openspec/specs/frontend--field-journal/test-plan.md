@@ -479,3 +479,72 @@ Spec: [spec.md](spec.md)
   - [ ] pandora_actions/test/field/journal/journal_subordinate_page_test.dart::读取失败后筛选控件仍可用（planned, 未创建）
 - Assertion scope: 空态下仍可输入人员关键词并应用，请求从 offset 0 开始；重置后 creatorKeyword/start/end 均为 null；旧筛选响应不能覆盖新结果；320 宽 1.6 字号下开始/结束日期控件仍存在且无溢出异常；API 用例断言 creatorKeyword/start/end/page 走服务端查询参数。
 - Coverage note: 日期范围的实际选择/应用、逆序日期提示和分页刷新保留条件没有单独断言；现有失败用例 `读取失败可重试，重试后显示列表` 只断言错误与重试，未断言筛选控件仍可用；这两项由待创建的计划用例覆盖。
+
+### Requirement: 「日志」指个人日志而非运行日志
+
+#### Scenario: 命名不冲突
+
+- Test/check:
+  - [ ] 无自动化检查：当前没有断言界面文案与代码标识统一使用「日志」指个人日志
+- Assertion scope: 暂无。
+- Coverage note: 属于命名约定，需人工检查 UI 文案与代码标识；未用文案用例冒充。
+
+### Requirement: 每人每天一条
+
+#### Scenario: 同一天再次进入
+
+- Test/check:
+  - [X] pandora_actions/test/field/journal/field_journal_page_test.dart::输入新正文并保存：同一条生效，成功后保存勾禁用
+  - [X] pandora_server/src/com/pandora/server/tests/JournalRecentEditTest.java::todayCreateAndUpdateReuseOneRow
+- Assertion scope: 保存后仍落在同一条记录（不新建第二条）；服务端当天创建与更新复用同一行。
+- Coverage note: 未直接模拟「已有当日日志时再次进入页面」，由同一条生效与后端唯一行为联合保证。
+
+### Requirement: 引用入口使用紧凑胶囊
+
+#### Scenario: 小外框仍容易点按
+
+- Test/check:
+  - [X] pandora_actions/test/field/journal/journal_reference_section_test.dart::Tag 视觉更紧凑但文字字号不缩小，移除仍保留 44dp 命中
+- Assertion scope: 引用 Tag 视觉更紧凑但字号不缩小，移除动作保留 44dp 命中范围。
+- Coverage note: 「引用任务」入口胶囊本身的 48dp 命中与放大字号自适应未单独断言，现有用例只覆盖已引用 Tag。
+
+### Requirement: 可以关联任务
+
+#### Scenario: 引用条数变化不改变布局
+
+- Test/check:
+  - [X] pandora_actions/test/field/journal/field_journal_page_test.dart::引用很多时 Tag 区限高并可滚动，正文卡和保存勾仍在
+  - [X] pandora_actions/test/field/journal/journal_reference_section_test.dart::空态与有引用时内容区同高、空态有友好说明且不新增按钮
+  - [X] pandora_actions/test/field/journal/journal_reference_visual_audit_test.dart::360×800 / 1.3 / light：区内滚动后高度不变
+- Assertion scope: 空态、少量与大量引用保持同一高度；超出时区内滚动，正文、保存与历史入口位置不变。
+
+#### Scenario: 引用任务
+
+- Test/check:
+  - [X] pandora_actions/test/field/journal/field_journal_page_test.dart::引用任务打开全屏选择页；取消不改草稿，确认只更新草稿
+- Assertion scope: 引用从全屏选择页完成，确认后任务进入当天草稿。
+- Coverage note: 未直接断言「与原任务保持关联」，该关系由后端引用写入与读取接口覆盖。
+
+#### Scenario: 引用选择确认与取消
+
+- Test/check:
+  - [X] pandora_actions/test/field/journal/field_journal_page_test.dart::引用任务打开全屏选择页；取消不改草稿，确认只更新草稿
+  - [X] pandora_actions/test/field/journal/journal_task_picker_controller_test.dart::确认只回写草稿集合，不代表已保存
+  - [X] pandora_actions/test/field/journal/journal_navigation_integration_test.dart::引用任务进任务详情再返回：详情 push 在外壳之上，来源与草稿都保留
+- Assertion scope: 确认只更新草稿不保存日志；取消保持原引用与正文；从引用进入任务详情返回后草稿仍在。
+
+#### Scenario: 已选可见与长名称可读
+
+- Test/check:
+  - [X] pandora_actions/test/field/journal/field_journal_page_test.dart::引用 Tag 长名可横向查看，移除按钮有语义与足够命中
+  - [X] pandora_actions/test/field/journal/journal_task_picker_controller_test.dart::跨分页保留勾选，且已勾选条目的展示数据随候选刷新
+- Assertion scope: 长名称可横向完整查看且不缩小字号；跨分页勾选保留，顶部已选名单可见。
+
+### Requirement: 新日志带入当天覆盖的每日事项
+
+#### Scenario: 跨天事项覆盖当天
+
+- Test/check:
+  - [X] pandora_actions/test/field/journal/journal_daily_page_integration_test.dart::日志页面通过运行时依赖读取覆盖当天的事项
+- Assertion scope: 日志页面按运行时依赖读取覆盖当天的事项。
+- Coverage note: 未直接断言「新建日志正文自动包含该事项的一行」，现有用例只证明当天覆盖事项被读取。
