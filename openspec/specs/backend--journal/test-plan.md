@@ -170,6 +170,7 @@ Spec: [spec.md](spec.md)
 #### Scenario: 无查看权
 - Test/check:
   - [ ] 覆盖缺口：`jrnl` 查看矩阵中没有任何职位配置为 `stp`（V2__role_permissions.sql 五职位均为 `hie`/`mng`），`JournalAccess.scope` 的拒绝分支无可构造路径，也无测试守护。
+- Assertion scope: 无自动化断言。检查范围为对 `pandora_server/src/resources/db/migration/V2__role_permissions.sql` 与 `JournalAccess` 源码的人工复核：查看矩阵无 `stp` 配置，拒绝分支当前不可构造。
 
 ### Requirement: 下级日志按人员日期筛选
 
@@ -299,6 +300,7 @@ Spec: [spec.md](spec.md)
 #### Scenario: 升级回填历史创建时刻
 - Test/check:
   - [ ] 覆盖缺口：pandora_server/src/resources/db/migration/V43__journal_created_at.sql 存在但无任何自动化用例执行迁移并断言回填值（`business_date-8h`）、历史行落窗口外与当日行仍可编辑；仅 JournalWritePolicyMysqlTest.java::existingHistoricalJournalCannotBeRewrittenOrTagged 以显式 created_at 夹具间接体现。
+- Assertion scope: 无自动化断言。检查范围为对 `V43__journal_created_at.sql` 迁移脚本的人工复核：回填值为 `business_date-8h`；历史行为仅由 `JournalWritePolicyMysqlTest::existingHistoricalJournalCannotBeRewrittenOrTagged` 用显式 created_at 夹具间接体现，未验证真实迁移路径。
 
 ## 缺口汇总
 

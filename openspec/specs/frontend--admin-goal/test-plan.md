@@ -148,7 +148,7 @@ Spec: [spec.md](spec.md)
 - Test/check:
   - [X] pandora_actions/test/admin/goal/admin_goal_page_test.dart::版本冲突后重新读取配置，草稿保留并可再次保存
   - [X] pandora_actions/test/admin/goal/goal_controller_test.dart::版本冲突后重新读取配置可恢复，草稿保留且再次保存成功
-  - [X] pandora_actions/test/admin/goal/lib/admin/features/goal 对应仓储层：pandora_actions/test/api_admin/goal/backend_goal_repository_test.dart::保存冲突后重新读取配置取得新 revision，再用新版本保存成功
+  - [X] pandora_actions/test/api_admin/goal/backend_goal_repository_test.dart::保存冲突后重新读取配置取得新 revision，再用新版本保存成功
 - Assertion scope: conflict 后断言「保存失败」+「重新读取配置」出现、草稿保留；刷新取到新 version 后恢复动作消失、再次保存成功且用新 revision（非旧版本反复提交）。
 
 ### Requirement: 目标的创建编辑与归档动作可验收
