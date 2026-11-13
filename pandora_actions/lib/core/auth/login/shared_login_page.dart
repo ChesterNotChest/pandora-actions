@@ -380,6 +380,7 @@ class _SharedLoginPageState extends State<SharedLoginPage> {
                 suffixIcon: PaperIconButton(
                   glyph: PaperGlyph.visibilityOff,
                   semanticLabel: _obscurePassword ? '显示密码' : '隐藏密码',
+                  label: _obscurePassword ? '显示' : '隐藏',
                   tooltip: _obscurePassword ? '显示密码' : '隐藏密码',
                   enabled: !_submitting,
                   onPressed: () =>

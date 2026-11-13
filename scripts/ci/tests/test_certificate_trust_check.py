@@ -108,6 +108,30 @@ class CertificateTrustCheckTest(unittest.TestCase):
         self.assertEqual(result, 1)
         self.assertIn('重新构建', error.getvalue())
 
+    def test_host_match_rejects_invalid_wildcards_and_san_fallback(self):
+        certificate = {'subjectAltName': (('DNS', '*.example.com'),),
+                       'subject': ((('commonName', 'ignored.example.net'),),)}
+        check.match_certificate_host(certificate, 'app.example.com')
+        for name in ('example.com', 'a.b.example.com', 'ignored.example.net'):
+            with self.subTest(name=name), self.assertRaises(ValueError):
+                check.match_certificate_host(certificate, name)
+        with self.assertRaises(ValueError):
+            check.match_certificate_host({'subjectAltName': (('DNS', 'f*.example.com'),)},
+                                         'foo.example.com')
+        check.match_certificate_host({'subject': ((('commonName', 'legacy.example.com'),),)},
+                                     'legacy.example.com')
+        with self.assertRaises(ValueError):
+            check.match_certificate_host({'subjectAltName': (('IP Address', '127.0.0.1'),),
+                                          'subject': ((('commonName', 'legacy.example.com'),),)},
+                                         'legacy.example.com')
+
+    def test_host_match_ip_requires_ip_san(self):
+        check.match_certificate_host({'subjectAltName': (('IP Address', '::1'),)},
+                                     '0:0:0:0:0:0:0:1')
+        with self.assertRaises(ValueError):
+            check.match_certificate_host({'subjectAltName': (('DNS', '127.0.0.1'),)},
+                                         '127.0.0.1')
+
     def test_malformed_fingerprint_is_rejected(self):
         with self.assertRaisesRegex(ValueError, '指纹格式'):
             check.compare(self.der, 'localhost', 'invalid')

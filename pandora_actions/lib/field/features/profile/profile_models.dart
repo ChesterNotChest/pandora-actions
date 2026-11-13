@@ -389,7 +389,7 @@ class ProfileMonthlyStats {
   /// 规范化入口：按东八区自然月收敛数据。
   ///
   /// 越界日期（0、32…）与空任务 id 一律丢弃：它们不进入热图，也不计入工作量。
-  /// 任务引用在这里去重 —— 同一任务被多天或多篇日志引用只计一次。
+  /// 任务标识在这里去重，同一已完成任务只计一次。
   factory ProfileMonthlyStats.of({
     required ProfileMonth month,
     Iterable<int> savedDays = const <int>[],
@@ -420,13 +420,12 @@ class ProfileMonthlyStats {
   /// 有日志记为 1 的日期（当月内）；不在集合里即 0。
   final Set<int> savedDays;
 
-  /// 当月日志实际引用过的**不同**任务 id（已去重）。
+  /// 本月截止的本人已完成任务 id（已去重）；名称沿用既有数据结构。
   final Set<String> referencedTaskIds;
 
-  /// 显式标记本次统计是否成功从日志原文恢复引用数据。
+  /// 显式标记本次任务统计是否可用。
   ///
-  /// 正常路径由 [JournalContentCodec] 从原文尾部还原；若未来读取不到可
-  /// 识别的原文，页面必须说明工作量暂不可得，不能把缺失映射成 0。
+  /// 读取失败时不能把缺失映射成 0。
   final bool workloadAvailable;
 
   bool hasLogOn(int day) => savedDays.contains(day);
@@ -434,12 +433,12 @@ class ProfileMonthlyStats {
   /// 活跃度：本月保存过日志的天数（同一天多次编辑只计一次）。
   int get activeDayCount => savedDays.length;
 
-  /// 工作量：本月日志引用的不同任务数量（同一任务多天引用只计一次）。
+  /// 工作量：本月截止的本人已完成任务数量。
   ///
   /// [workloadAvailable] 为 false 时该值没有业务含义，页面不得直接显示它。
   int get workloadTaskCount => referencedTaskIds.length;
 
-  /// 真实零值（无日志、无任务引用）——页面如实显示 0，不当作失败或空态。
+  /// 真实零值（无日志、无已完成任务）。
   bool get isZero => savedDays.isEmpty && referencedTaskIds.isEmpty;
 
   @override

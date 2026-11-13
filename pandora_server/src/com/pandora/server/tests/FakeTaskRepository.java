@@ -27,7 +27,7 @@ import java.util.function.Function;
  *
  * <h2>它能证明什么、不能证明什么</h2>
  *
- * <p><b>能</b>：状态机的每一步、来源的派生、可见范围的收窄、分页与完成率口径 ——
+ * <p><b>能</b>：状态机的每一步、可见范围的收窄、分页与完成率口径 ——
  * 这些都在服务层，替身只负责按接口语义存取。
  *
  * <p><b>不能</b>：生产实现的 JPQL 是否写对。替身里的排序与条件更新是<b>另一份实现</b>，
@@ -148,7 +148,7 @@ final class FakeTaskRepository implements TaskRepository {
             Instant rangeDayStart, Instant rangeDayEndExclusive,
             boolean unrestricted, Collection<Long> creatorIds,
             Collection<Long> associatedUserIds, boolean associatedOnly,
-            boolean mineOnly, String eventType, Long actorId, Pageable pageable) {
+            boolean mineOnly, Long actorId, Pageable pageable) {
         throw new UnsupportedOperationException("扩展人员匹配须使用真实 SQL 集成测试");
     }
 
@@ -159,7 +159,7 @@ final class FakeTaskRepository implements TaskRepository {
             Instant rangeDayStart, Instant rangeDayEndExclusive,
             boolean unrestricted, Collection<Long> creatorIds,
             Collection<Long> associatedUserIds, Long targetUserId,
-            boolean mineOnly, String eventType, Long actorId, Pageable pageable) {
+            boolean mineOnly, Long actorId, Pageable pageable) {
         throw new UnsupportedOperationException("扩展人员匹配须使用真实 SQL 集成测试");
     }
 
@@ -176,7 +176,6 @@ final class FakeTaskRepository implements TaskRepository {
                                             Collection<Long> associatedUserIds,
                                             Long targetUserId,
                                             boolean mineOnly,
-                                            String eventType,
                                             Long actorId,
                                             Pageable pageable) {
         Collection<Long> taskIds = associatedUserIds.isEmpty()
@@ -191,7 +190,6 @@ final class FakeTaskRepository implements TaskRepository {
                 .filter(task -> unrestricted || visibleByFacts(task, creatorIds, taskIds))
                 .filter(task -> targetTaskIds.contains(task.getId()))
                 .filter(task -> matchesMine(task, mineOnly, actorId))
-                .filter(task -> matchesEventType(task, eventType, actorId))
                 .filter(task -> matchesKeyword(task, keyword))
                 .filter(task -> intersectsRange(task, rangeStart, rangeEnd))
                 .sorted(orderWith(firstStatus))
@@ -212,7 +210,6 @@ final class FakeTaskRepository implements TaskRepository {
                                             Collection<Long> associatedUserIds,
                                             boolean associatedOnly,
                                             boolean mineOnly,
-                                            String eventType,
                                             Long actorId,
                                             Pageable pageable) {
         Collection<Long> taskIds = associatedUserIds.isEmpty()
@@ -229,7 +226,6 @@ final class FakeTaskRepository implements TaskRepository {
                 .filter(task -> !associatedOnly || actorId == null
                         || myAssociatedTaskIds.contains(task.getId()))
                 .filter(task -> matchesMine(task, mineOnly, actorId))
-                .filter(task -> matchesEventType(task, eventType, actorId))
                 .filter(task -> matchesKeyword(task, keyword))
                 .filter(task -> intersectsRange(task, rangeStart, rangeEnd))
                 .sorted(orderWith(firstStatus))
@@ -242,17 +238,6 @@ final class FakeTaskRepository implements TaskRepository {
         if (!mineOnly || actorId == null) return true;
         return actorId.equals(task.getCreatorId())
                 || associatedTaskIds.apply(List.of(actorId)).contains(task.getId());
-    }
-
-    /** 与生产 JPQL 的 EVENT_TYPE_FILTER 对应：按查看者派生个人/公司事件。 */
-    private boolean matchesEventType(Task task, String eventType, Long actorId) {
-        if (eventType == null || actorId == null) return true;
-        boolean mine = actorId.equals(task.getCreatorId());
-        return switch (eventType) {
-            case "PERSONAL" -> mine;
-            case "COMPANY" -> !mine;
-            default -> throw new UnsupportedOperationException("未知事件类型：" + eventType);
-        };
     }
 
     @Override

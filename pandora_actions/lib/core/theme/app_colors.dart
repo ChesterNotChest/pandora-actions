@@ -299,6 +299,18 @@ class AppTextStyles {
   /// 导航与标签：`14 / 600 / 1.4`。
   final TextStyle nav;
 
+  /// 图标动作底部的可见小字：`10 / 600 / 1.1`。
+  ///
+  /// 只用于图标按钮内的短标签；默认跟随当前主题的主文字色，调用方可按
+  /// 动作状态覆写颜色。完整语义仍由图标按钮的无障碍名称承担。
+  TextStyle get iconLabel => TextStyle(
+    fontFamily: AppThemeFont.family,
+    fontSize: AppDims.iconLabelSize,
+    fontWeight: AppDims.iconLabelWeight,
+    height: AppDims.iconLabelHeight,
+    color: body.color,
+  );
+
   factory AppTextStyles.of(AppColors colors) {
     const family = AppThemeFont.family;
     return AppTextStyles(

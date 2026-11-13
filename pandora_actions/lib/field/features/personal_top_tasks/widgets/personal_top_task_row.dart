@@ -96,6 +96,7 @@ class PersonalTopTaskRow extends StatelessWidget {
           // `remove` 是「圆形 X」：图标控件，不套用文字按钮的胶囊外形。
           glyph: PaperGlyph.remove,
           semanticLabel: '从个人十大任务移出：${task.title}',
+          label: '移出',
           tooltip: '从个人十大任务移出（只取消本人展示，不删除任务与关联）',
           onPressed: onRemove,
         ),

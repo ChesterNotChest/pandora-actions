@@ -6,6 +6,7 @@ it is not a substitute for the client's normal TLS verification.
 import argparse
 import hashlib
 import hmac
+import ipaddress
 import os
 from pathlib import Path
 import re
@@ -14,7 +15,6 @@ import ssl
 import sys
 import tempfile
 import time
-import warnings
 
 
 def fetch_certificate(host, port, timeout):
@@ -35,6 +35,46 @@ def decode_certificate(der):
         return ssl._ssl._test_decode_cert(str(path))
 
 
+def match_certificate_host(certificate, host):
+    """Match DNS/IP SANs, with common-name fallback only when no DNS SAN exists."""
+    host = host.rstrip('.')
+    try:
+        address = ipaddress.ip_address(host)
+    except ValueError:
+        address = None
+    alternatives = certificate.get('subjectAltName', ())
+    if address is not None:
+        for kind, value in alternatives:
+            if kind == 'IP Address':
+                try:
+                    if ipaddress.ip_address(value) == address:
+                        return
+                except ValueError:
+                    continue
+        raise ValueError('certificate IP address does not match host')
+    try:
+        hostname = host.encode('idna').decode('ascii').lower()
+    except UnicodeError as exc:
+        raise ValueError('invalid host name') from exc
+    names = [value for kind, value in alternatives if kind == 'DNS']
+    if not any(kind in ('DNS', 'IP Address') for kind, _ in alternatives):
+        names = [value for rdn in certificate.get('subject', ())
+                 for key, value in rdn if key == 'commonName']
+    for name in names:
+        try:
+            pattern = name.rstrip('.').encode('idna').decode('ascii').lower()
+        except UnicodeError:
+            continue
+        if '*' not in pattern and pattern == hostname:
+            return
+        labels, host_labels = pattern.split('.'), hostname.split('.')
+        if (labels[0] == '*' and len(labels) >= 3 and len(labels) == len(host_labels)
+                and all('*' not in label for label in labels[1:])
+                and host_labels[0] and labels[1:] == host_labels[1:]):
+            return
+    raise ValueError('certificate DNS name does not match host')
+
+
 def compare(der, host, fingerprint, now=None):
     normalized = fingerprint.replace(':', '').lower()
     if not re.fullmatch(r'[0-9a-f]{64}', normalized):
@@ -42,9 +82,7 @@ def compare(der, host, fingerprint, now=None):
     if not hmac.compare_digest(hashlib.sha256(der).hexdigest(), normalized):
         raise ValueError('证书指纹不一致')
     certificate = decode_certificate(der)
-    with warnings.catch_warnings():
-        warnings.simplefilter('ignore', DeprecationWarning)
-        ssl.match_hostname(certificate, host)
+    match_certificate_host(certificate, host)
     current = time.time() if now is None else now
     if not ssl.cert_time_to_seconds(certificate['notBefore']) <= current <= ssl.cert_time_to_seconds(certificate['notAfter']):
         raise ValueError('证书不在有效期内')

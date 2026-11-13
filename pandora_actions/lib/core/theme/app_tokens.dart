@@ -78,6 +78,21 @@ class AppDims {
   static const double navSize = 14;
   static const FontWeight navWeight = FontWeight.w600;
   static const double navHeight = 1.4;
+
+  /// 图标动作底部的可见小字：`10 / 600 / 1.1`。
+  ///
+  /// 小字与图标共用同一命中范围，不把页眉或图标按钮撑高。它只补充
+  /// 图形含义，完整操作名称仍由无障碍标签承担。
+  static const double iconLabelSize = 10;
+  static const FontWeight iconLabelWeight = FontWeight.w600;
+  static const double iconLabelHeight = 1.1;
+
+  /// 紧凑触点（小于 48）与四字标签使用的字号。
+  static const double iconLabelCompactSize = 9;
+
+  /// 小字允许跟随系统放大的上限；超过后仍保留完整无障碍名称与提示。
+  static const double iconLabelMaxScale = 1.5;
+  static const double iconLabelCompactMaxScale = 1.3;
 }
 
 /// 间距档位 `4 / 8 / 12 / 16 / 24 / 32`。

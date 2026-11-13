@@ -5,6 +5,7 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 
 import '../theme/app_theme.dart';
 import 'paper_icon.dart';
+import 'paper_icon_button.dart';
 
 /// 日期选择器统一使用官方中文 Material 本地化。
 ///
@@ -211,18 +212,17 @@ class _PaperOptionalDateFieldState extends State<PaperOptionalDateField> {
             mainAxisSize: MainAxisSize.min,
             children: <Widget>[
               if (widget.clearable && hasValue)
-                IconButton(
+                PaperIconButton(
                   key: const ValueKey<String>('paper-optional-date-clear'),
+                  glyph: PaperGlyph.close,
+                  semanticLabel: '清除日期',
+                  label: '清除',
                   tooltip: '清除日期',
-                  visualDensity: VisualDensity.compact,
-                  onPressed: widget.enabled
-                      ? () => widget.onChanged(null)
-                      : null,
-                  icon: PaperIcon(
-                    PaperGlyph.close,
-                    size: AppIconSize.action,
-                    color: colors.inkMuted,
-                  ),
+                  size: 20,
+                  hitSize: 40,
+                  color: colors.inkMuted,
+                  enabled: widget.enabled,
+                  onPressed: () => widget.onChanged(null),
                 ),
               Padding(
                 padding: const EdgeInsets.only(

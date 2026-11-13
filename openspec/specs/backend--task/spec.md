@@ -2,7 +2,7 @@
 
 ## Purpose
 
-任务表的字段、五状态及上级审核合同：创建按创建者当前职位固定判定进入待审核或进行中（部门老总、团队长与员工须审核，无更高职位的管理员与创始人免审），符合统一下级定义的上级审核接受或驳回，创建者仅对进行中任务申请关闭，由符合统一下级定义的上级审核通过后关闭或驳回后恢复进行中，已关闭是生命周期终点且不可再编辑或重新打开；保留来源派生与起止时间约束，任务查询先过滤后按已确认口径排序，任务优先级概念与字段已废除；进度以状态表达，完成率按当前自然月统计。
+任务表的字段、五状态及上级审核合同：创建按创建者当前职位固定判定进入待审核或进行中（部门老总、团队长与员工须审核，无更高职位的管理员与创始人免审），符合统一下级定义的上级审核接受或驳回，创建者仅对进行中任务申请关闭，由符合统一下级定义的上级审核通过后关闭或驳回后恢复进行中，已关闭是生命周期终点且不可再编辑或重新打开；保留起止时间约束，任务查询先过滤后按已确认口径排序，任务优先级概念与字段已废除；进度以状态表达，完成率按当前自然月统计。
 
 ## Scope
 
@@ -13,11 +13,11 @@
 ## Requirements
 
 ### Requirement: 任务以总体为单位持久化
-系统 SHALL 持久化任务，一条任务 SHALL 记录其名称、创建者、开始时间、结束时间、**完成时间**、**全天标记**与状态。「来源」SHALL NOT 作为任务的记录字段写入；读取时 SHALL 按创建者与当前用户两个事实派生为「公司」或「个人」的返回事实，SHALL NOT 为它额外写入存储列。
+系统 SHALL 持久化任务，一条任务 SHALL 记录其名称、创建者、开始时间、结束时间、**完成时间**、**全天标记**与状态。
 
 #### Scenario: 一条任务的完整记录
 - **WHEN** 一项任务被创建
-- **THEN** 其名称、创建者、开始时间、结束时间、全天标记与状态均被记录，来源作为由创建者与当前用户派生的返回事实给出而不落列
+- **THEN** 其名称、创建者、开始时间、结束时间、全天标记与状态均被记录
 
 #### Scenario: 完成时间
 - **WHEN** 一项待关闭任务由严格上级审核通过
@@ -42,24 +42,6 @@
 - **WHEN** 创建、一般编辑与驳回重提分别收到超限名称或详情
 - **THEN** 三个入口都按同一 200/20,000 口径拒绝并指明字段，不出现某入口放宽
 
-### Requirement: 任务的两组取值集合
-任务 SHALL 具有两组受限取值：来源 SHALL 为「公司」或「个人」；状态 SHALL 为「待审核」、「已驳回」、「进行中」、「待关闭」或「已关闭」。状态转换 SHALL 引用 `backend--task`，审核驳回 SHALL 记录为已驳回，SHALL NOT 记录为已关闭。任务 SHALL NOT 具有优先级取值 —— 任务优先级概念与字段已废除。
-
-#### Scenario: 取值不越界
-- **WHEN** 写入一项任务的来源或状态
-- **THEN** 取值落在上述集合内，其它取值被拒绝，且不存在优先级取值可写入
-
-### Requirement: 来源不是任务的存储列
-「来源」SHALL 由「创建者是谁」与「当前用户是谁」两个事实算出，SHALL NOT 作为任务的固有属性存储。
-
-同一项由上级创建并派发的任务，对下级算「公司」、对上级本人算「个人」—— 这是需求方确认的预期行为，也是「来源不能是存储列」的直接证据：一列数据无法同时是这两个值。
-
-> 需求材料把「来源」列为任务表的一个字段。本条是对该字段的**再解释**：它描述的是一个判定，不是一个持久化属性。表结构上不设该列。
-
-#### Scenario: 同一条任务两个来源
-- **WHEN** 同一项上级创建并派发的任务分别对上级与下级求其来源
-- **THEN** 对下级的值为公司，对上级本人的值为个人
-
 ### Requirement: 进度不由任务承载
 任务 SHALL NOT 持久化「进度」字段。
 
@@ -67,27 +49,9 @@
 - **WHEN** 检查任务的持久化字段
 - **THEN** 其中没有进度字段
 
-### Requirement: 任务的来源是相对当前用户的判定
-任务的来源 SHALL 取值「公司」或「个人」，其含义是**该任务相对于某个用户**属于公司任务还是个人任务：
-
-- 他人派发给该用户的 → 「公司」
-- 该用户自己创建的 → 「个人」
-
-来源 SHALL NOT 被理解为任务的固有属性。同一条任务对不同的人可以是不同的来源 —— 上级派发给下级的任务，对下级是「公司」，对上级自己则是「个人」（因为创建者是他本人），后者是需求方明确确认的预期行为。
-
-> 需求材料把「来源」列为任务表的一个字段。按上述语义，它不是一个存储列，而是由「创建者是谁」与「当前用户是谁」两个事实算出来的判定。数据模型上的处理见 `standard--backend-data-model-common`。
-
-#### Scenario: 对下级是公司任务
-- **WHEN** 一名下级查看上级派发给自己的任务
-- **THEN** 该任务对其来源为公司
-
-#### Scenario: 对上级本人是个人任务
-- **WHEN** 一名上级查看自己创建并派发出去的任务
-- **THEN** 该任务对其来源为个人
-
 ### Requirement: 任务状态
 
-任务 SHALL 具有状态，取值 SHALL 为「待审核」、「已驳回」、「进行中」、「待验收」或「已完成」。需要审核的创建 SHALL 进入待审核，无需审核的创建 SHALL 进入进行中。是否需要审核 SHALL 固定按创建者当前职位判定：部门老总、团队长与员工 SHALL 需要上级审核；管理员与创始人没有更高职位，SHALL 无需审核。该判定 SHALL NOT 依赖可调整的审核起始层配置或实际账号集合。一般编辑 SHALL NOT 直接指定状态；内容、关联人集合或标签集合实际变化时，SHALL 按本需求重新判定。已驳回与已完成 SHALL 保持不同语义；已完成 SHALL 是任务生命周期的终点，已完成任务 SHALL NOT 被一般编辑、重新提交、审核、终止、关联人或标签变更重新打开，也 SHALL NOT 改写其内容、完成时间、关联关系或标签关系。逻辑删除 SHALL 仍按既有删除合同适用，SHALL NOT 因已完成的终态约束被禁止。职位变化本身 SHALL NOT 自动改写既有状态。
+任务 SHALL 具有状态，取值 SHALL 为「待审核」、「已驳回」、「进行中」、「待验收」或「已完成」。需要审核的创建 SHALL 进入待审核，无需审核的创建 SHALL 进入进行中。是否需要审核 SHALL 固定按创建者当前职位判定：部门老总、团队长与员工 SHALL 需要上级审核；管理员与创始人没有更高职位，SHALL 无需审核。该判定 SHALL NOT 依赖可调整的审核起始层配置或实际账号集合。一般编辑 SHALL NOT 直接指定状态；内容、关联人集合或标签集合实际变化时，SHALL 按本需求重新判定。已驳回与已完成 SHALL 保持不同语义；已完成 SHALL 是任务生命周期的终点，已完成任务 SHALL NOT 被一般编辑、重新提交、审核、终止、关联人或标签变更重新打开，也 SHALL NOT 改写其内容、完成时间、关联关系或标签关系。逻辑删除 SHALL 仍按既有删除合同适用，SHALL NOT 因已完成的终态约束被禁止。职位变化本身 SHALL NOT 自动改写既有状态。任务 SHALL NOT 具有优先级取值 —— 任务优先级概念与字段已废除。
 
 #### Scenario: 状态转换矩阵
 
@@ -383,19 +347,11 @@
 - **THEN** 因其没有更高职位，任务进入进行中
 
 ### Requirement: 上级可向下级无条件派发任务
-用户的上级 SHALL 能够向其下级派发任务，且该派发 SHALL NOT 需要下级确认。任务创建者本人需要上级审核时 SHALL 仍保持待审核，向下级派发 SHALL NOT 自动免除创建者的审核义务。来源仍由创建者与查看者关系决定。
+用户的上级 SHALL 能够向其下级派发任务，且该派发 SHALL NOT 需要下级确认。任务创建者本人需要上级审核时 SHALL 仍保持待审核，向下级派发 SHALL NOT 自动免除创建者的审核义务。
 
 #### Scenario: 上级派发
 - **WHEN** 上级向下级派发任务
 - **THEN** 保存下级关联且不需要下级确认，任务是否待审核按创建者当前职位判定
-
-#### Scenario: 派发产生的任务对下级是公司任务
-- **WHEN** 上级向下级派发一项任务
-- **THEN** 该任务对下级而言来源为公司
-
-#### Scenario: 本人创建的任务对本人是个人任务
-- **WHEN** 用户创建一项仅供自己的任务
-- **THEN** 该任务对创建者本人而言来源为个人；需要上级审核时仍进入待审核
 
 ### Requirement: 审核范围按创建者当前职位判定
 任务创建审核范围 SHALL 固定按创建者当前职位判定，SHALL NOT 作为部署期配置或运行期开关，SHALL NOT 提供调整审核起始层的配置入口。部门老总、团队长与员工创建任务 SHALL 需要上级审核并进入待审核；管理员与创始人 SHALL 因没有更高职位而无需审核并进入进行中。审核判定 SHALL 只看职位层级，SHALL NOT 查询更高职位是否存在实际账号；实际账号集合 SHALL NOT 改变任务去向。该判定 SHALL NOT 用部门成员关系或前端隐藏按钮替代服务端判定。
@@ -456,7 +412,7 @@
 
 | code | HTTP | 触发条件 | 结果约束 |
 |---|---|---|---|
-| `VALIDATION_FAILED` | 400 | 状态或来源取值越界、必填字段缺失、起止时间非法、初始标签无效或停用 | 指明失败字段，不写入任务，既有记录不变 |
+| `VALIDATION_FAILED` | 400 | 状态取值越界、必填字段缺失、起止时间非法、初始标签无效或停用 | 指明失败字段，不写入任务，既有记录不变 |
 | `NOT_FOUND` | 404 | 按标识读取不存在的任务；创建或关联时引用的用户不存在；标记引用不存在的标签或目标；任务在并发中被逻辑删除后仍按标识写入 | 不返回内部细节；不生成孤立任务或悬空关联 |
 | `FORBIDDEN` | 403 | 非创建者终止进行中任务；操作者不符合创建者上级的职位或组织范围而请求审核；一般编辑、关联人替换或标签写入被任务修改权限拦截 | 与不存在相区分；message 统一且不枚举无权任务 |
 | `STATE_CONFLICT` | 409 | 审核非待审核且非待关闭任务；终止非进行中任务；一般编辑直接指定状态；对已关闭任务的一般编辑、重新提交、审核、终止、关联人或标签变更；对待关闭任务的一般编辑、重新提交、终止、关联人或标签变更；锁内重判读取后条件更新失败；并发审核同一待审核任务 | 说明冲突，不改写数据；并发时仅一个转换成功；逻辑删除分支按 `NOT_FOUND`，不归入本行 |
@@ -464,7 +420,7 @@
 
 #### Scenario: 越界取值被拒
 
-- **WHEN** 写入上述五态之外的状态或不存在的来源取值
+- **WHEN** 写入上述五态之外的状态
 - **THEN** 返回 `VALIDATION_FAILED` 并指明字段，任务与关联不被写入
 
 #### Scenario: 无权限与不存在相区分
@@ -819,39 +775,69 @@
 - **WHEN** 进行中任务合法修改关联人或标签并实际触发既有重审转换
 - **THEN** 同事务产生新的 TASK_REVIEW_REQUESTED，请求按当前审核/查看权投递；仅关联人或标签变化不产生 TASK_CONTENT_UPDATED，无变化与已待审核时不重复建立请求
 
-### Requirement: 任务集合读取支持我的任务与事件类型过滤
+### Requirement: 任务集合读取支持我的任务过滤
 
-`GET /api/tasks` SHALL 接受可选布尔 `mineOnly`（默认 `false`）和可选枚举 `eventType`（`PERSONAL` / `COMPANY`）。`mineOnly=true` 时集合 SHALL 只含当前操作者创建的任务或当前操作者在 `task_user` 存在有效关联的任务；`eventType=PERSONAL` SHALL 只含当前操作者创建的任务，`COMPANY` SHALL 只含他人创建的任务。两个条件 SHALL 与权限范围、逻辑删除、`status`、`keyword`、日期交集及彼此全部 AND，`count` 与取页 SHALL 使用同一谓词和既有排序。事件类型 SHALL 由创建者与查看者派生，SHALL NOT 新增存储列。参数 SHALL NOT 扩大查看范围；未知 `eventType` SHALL 返回 `VALIDATION_FAILED`；不提供参数时既有行为不变。
+`GET /api/tasks` SHALL 接受可选布尔 `mineOnly`（默认 `false`）。`mineOnly=true` 时集合 SHALL 只含当前操作者创建的任务或当前操作者在 `task_user` 存在有效关联的任务。该条件 SHALL 与权限范围、逻辑删除、`status`、`keyword`、日期交集全部 AND，`count` 与取页 SHALL 使用同一谓词和既有排序。参数 SHALL NOT 扩大查看范围；不提供参数时既有行为不变。
+
+任务总表已清退事件类型分类，公开契约 SHALL NOT 再声明 `eventType`，服务端 SHALL NOT 以该查询参数收窄集合；客户端发送历史参数也不得改变读取结果。
 
 #### Scenario: 我的任务只含我创建或我关联
 
 - **WHEN** 操作者被关联到任务 A、创建了未关联自己的任务 B、并且下级创建了既未关联操作者又不是操作者创建的任务 C，请求 `GET /api/tasks?mineOnly=true`
 - **THEN** 集合只返回 A 和 B，C 不出现，`total` 与取页同源
 
-#### Scenario: 事件类型按查看者派生
-
-- **WHEN** 同一任务由他人创建并关联给操作者，先请求 `eventType=COMPANY` 再请求 `eventType=PERSONAL`
-- **THEN** 前者的集合包含该任务、后者不包含；操作者自己创建的任务结果相反，且与摘要 `source` 一致
-
-#### Scenario: 我的任务与事件类型组合
-
-- **WHEN** 请求同时给出 `mineOnly=true` 与 `eventType=COMPANY`
-- **THEN** 只返回他人创建并有效关联操作者的任务，我创建但未关联我的任务不出现
-
 #### Scenario: 组合条件与总数同源
 
-- **WHEN** 请求同时给出 `mineOnly=true`、`eventType=PERSONAL`、部分 `status`、`keyword` 与日期交集
+- **WHEN** 请求同时给出 `mineOnly=true`、部分 `status`、`keyword` 与日期交集
 - **THEN** 每页与 `count` 使用同一谓词，排序仍为既有四键，分页不因先取回再筛而错位
-
-#### Scenario: 未知事件类型被拒绝
-
-- **WHEN** 请求 `eventType` 取 `PERSONAL`、`COMPANY` 之外的值
-- **THEN** 返回 `VALIDATION_FAILED` 并在字段集中指明 `eventType`，不读取任务集合
 
 #### Scenario: 不提供参数时行为不变
 
-- **WHEN** 请求 `GET /api/tasks` 不提供 `mineOnly` 与 `eventType`
+- **WHEN** 请求 `GET /api/tasks` 不提供 `mineOnly`
 - **THEN** 集合仍按既有权限范围、`associatedOnly`、`associatedUserId`、状态、关键词、日期与排序返回
+
+#### Scenario: 历史事件类型参数不再生效
+
+- **WHEN** 请求携带历史 `eventType=PERSONAL` 或 `COMPANY`
+- **THEN** 公开契约不声明该参数，服务端不按事件类型收窄；集合仍按权限范围、`mineOnly`、状态、关键词、日期与排序返回，且结果与该参数不存在时一致
+
+### Requirement: 创建任务请求必须包含关联人
+
+`POST /api/tasks` 的请求体 SHALL 要求 `assigneeUserIds` 非空：缺省、`null` 或空数组 SHALL 返回 400 `VALIDATION_FAILED`，并在 `error.fields.assigneeUserIds` 给出「请至少选择一个关联人」，且不得进入服务层创建逻辑。
+
+导出的 OpenAPI 契约 SHALL 同步表达该约束：`TaskCreateRequest.required` 包含 `assigneeUserIds`，且该属性带 `minItems: 1`；`pandora_server/openapi.json`、`pandora_actions/openapi/openapi.json` 与生成客户端 SHALL 保持一致。
+
+关联人存在性校验、初始标签校验与任务创建仍 SHALL 在同一事务内完成；编辑（`PUT /api/tasks/{id}`）、驳回后重提与关联人整组替换接口 SHALL NOT 受此约束影响。
+
+#### Scenario: 缺省关联人
+
+- **GIVEN** 用户具备任务创建权限
+- **WHEN** 用户提交不含 `assigneeUserIds` 的创建请求
+- **THEN** 返回 400 `VALIDATION_FAILED`，`error.fields.assigneeUserIds` 为「请至少选择一个关联人」，任务不被创建
+
+#### Scenario: 空关联人数组
+
+- **GIVEN** 用户具备任务创建权限
+- **WHEN** 用户提交 `assigneeUserIds: []`
+- **THEN** 返回同样的 400 校验失败，任务不被创建
+
+#### Scenario: 至少一个关联人
+
+- **GIVEN** 用户提交一个存在的用户标识
+- **WHEN** 其余字段校验通过
+- **THEN** 任务按既有规则创建并写入该关联关系
+
+#### Scenario: 契约表达必填与数量下限
+
+- **GIVEN** 从当前代码导出的 OpenAPI 文档
+- **WHEN** 读取 `components.schemas.TaskCreateRequest`
+- **THEN** `required` 包含 `assigneeUserIds`，该属性带 `minItems: 1`，两份快照与生成客户端同形
+
+#### Scenario: 编辑与重提不受影响
+
+- **GIVEN** 已存在任务的编辑请求或驳回重提请求
+- **WHEN** 用户提交内容修改
+- **THEN** 请求体不含关联人字段也能成功，既有关系保持不变
 
 ## Related Specifications
 
@@ -866,11 +852,11 @@
 
 | 模块 | 层级 | CodeArts 链接 | 本 SPEC 覆盖范围 |
 |---|---|---|---|
-| 任务 | Epic | [71163452 任务管理](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163452) | 任务以总体为单位持久化、任务的两组取值集合、来源不是任务的存储列、进度不由任务承载、任务的来源是相对当前用户的判定、任务状态、创建者终止进行中的任务、完成率分子仅统计已关闭任务、任务具有 UTC 起止时刻、任务查询先过滤后排序、公司成员均可创建任务、上级可向下级无条件派发任务、审核范围按创建者当前职位判定、上级审核是有状态约束的独立动作、任务进度以状态表达（任务 段） |
-| 任务 | Feature | [71163454 任务记录与受限取值](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163454) | 任务以总体为单位持久化、任务的两组取值集合、来源不是任务的存储列、任务的来源是相对当前用户的判定、任务具有 UTC 起止时刻 |
+| 任务 | Epic | [71163452 任务管理](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163452) | 任务以总体为单位持久化、进度不由任务承载、任务状态、创建者终止进行中的任务、完成率分子仅统计已关闭任务、任务具有 UTC 起止时刻、任务查询先过滤后排序、公司成员均可创建任务、上级可向下级无条件派发任务、审核范围按创建者当前职位判定、上级审核是有状态约束的独立动作、任务进度以状态表达（任务 段） |
+| 任务 | Feature | [71163454 任务记录与受限取值](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163454) | 任务以总体为单位持久化、任务具有 UTC 起止时刻 |
 | 任务 | Story | [71163456 任务完整记录与起止时间](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163456) | 任务以总体为单位持久化、任务具有 UTC 起止时刻 |
-| 任务 | Story | [71163460 限定任务来源与状态取值](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163460) | 任务的两组取值集合 |
-| 任务 | Story | [71163464 来源由创建者与当前用户判定](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163464) | 来源不是任务的存储列、任务的来源是相对当前用户的判定 |
+| 任务 | Story | [71163460 限定任务来源与状态取值](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163460) | 任务状态（来源分类已清退） |
+| 任务 | Story | [71163464 来源由创建者与当前用户判定](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163464) | 已清退：来源分类不再作为任务合同 |
 | 任务 | Feature | [71163468 创建与审核状态机](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163468) | 任务状态、公司成员均可创建任务、上级可向下级无条件派发任务、审核范围按创建者当前职位判定、上级审核是有状态约束的独立动作 |
 | 任务 | Story | [71163473 公司成员创建与向下级派发任务](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163473) | 公司成员均可创建任务、上级可向下级无条件派发任务 |
 | 任务 | Story | [71163477 审核起始层集中配置](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163477) | 已废除：不再提供集中配置；审核范围改由「审核范围按创建者当前职位判定」固定 |
