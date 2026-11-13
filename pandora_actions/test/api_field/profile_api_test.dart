@@ -37,7 +37,7 @@ Map<String, Object?> detailJson({
 };
 
 void main() {
-  test('profile 本人资料读取/字段修改/改密/当月工作量来自真实响应与日志引用', () async {
+  test('profile 本人资料读取/字段修改/改密/当月统计来自真实响应', () async {
     final String dayOne = JournalContentCodec.encode(
       const JournalDraft(
         body: '一天的日志正文',
@@ -75,6 +75,44 @@ void main() {
         expect(body['currentPassword'], 'old-pass');
         expect(body['newPassword'], 'new-pass');
         return jsonResponse(null);
+      }
+      if (request.url.path == '/api/tasks/assigned/candidates') {
+        // 工作量与 AI 同口径：只读本人有效关联任务，按截止月份与 CLOSED
+        // 状态在客户端统计；日志是否引用任务不影响该结果。
+        expect(request.url.queryParameters['page'], '0');
+        expect(request.url.queryParameters['size'], '100');
+        expect(request.url.queryParameters.containsKey('creatorId'), isFalse);
+        expect(request.url.queryParameters.containsKey('userId'), isFalse);
+        expect(request.url.queryParameters.containsKey('month'), isFalse);
+        return jsonResponse(<String, Object?>{
+          'items': <Object?>[
+            <String, Object?>{
+              'id': 8,
+              'name': '十月截止的已完成任务',
+              'status': 'CLOSED',
+              'startTime': '2026-10-01T00:00:00.000Z',
+              'endTime': '2026-10-15T00:00:00.000Z',
+            },
+            <String, Object?>{
+              'id': 9,
+              'name': '十月截止的进行中任务',
+              'status': 'IN_PROGRESS',
+              'startTime': '2026-10-01T00:00:00.000Z',
+              'endTime': '2026-10-16T00:00:00.000Z',
+            },
+            <String, Object?>{
+              'id': 10,
+              'name': '九月截止的已完成任务',
+              'status': 'CLOSED',
+              'startTime': '2026-09-01T00:00:00.000Z',
+              'endTime': '2026-09-15T00:00:00.000Z',
+            },
+          ],
+          'page': 0,
+          'size': 100,
+          'total': 3,
+          'last': true,
+        });
       }
       if (request.url.path == '/api/journals') {
         expect(request.url.queryParameters['creatorId'], '42');
@@ -141,8 +179,9 @@ void main() {
     );
     expect(stats.activeDayCount, 2);
     expect(stats.savedDays, <int>{2, 5});
+    // 日志里的任务引用不参与工作量；只统计本月截止的本人已完成任务。
     expect(stats.workloadTaskCount, 1);
-    expect(stats.referencedTaskIds, <String>{'7'});
+    expect(stats.referencedTaskIds, <String>{'8'});
     expect(stats.workloadAvailable, isTrue);
 
     expect(

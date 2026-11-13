@@ -152,6 +152,11 @@ class NotificationBellState extends State<NotificationBell>
                           await open();
                           if (mounted) await refresh();
                         },
+                  // 图标与可见小字共用这个 48/56 的盒子。IconButton 默认
+                  // 8dp 内边距只给内容留下 32/40dp，首页 48 尺寸下 24dp
+                  // 图标加 10dp 小字会溢出 4dp。保留完整命中区与小字，让
+                  // 内容使用整个盒子。
+                  padding: EdgeInsets.zero,
                   icon: Column(
                     mainAxisSize: MainAxisSize.min,
                     mainAxisAlignment: MainAxisAlignment.center,

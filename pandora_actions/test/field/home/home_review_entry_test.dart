@@ -216,7 +216,7 @@ void main() {
     expect(
       list.url.queryParameters.containsKey('eventType'),
       isFalse,
-      reason: '默认全部事件类型，不追加事件类型参数',
+      reason: '现行任务契约已移除事件类型筛选，不追加该参数',
     );
     expect(
       find.byKey(const ValueKey('scope-dropdown')),
@@ -843,12 +843,15 @@ String _bellTooltip(WidgetTester tester) {
 
 bool _statusSelected(WidgetTester tester, TaskStatus status) {
   final finder = find.byKey(const ValueKey('status-dropdown'));
-  final menu = tester.widget<PopupMenuButton<TaskStatus>>(finder);
-  return menu
-      .itemBuilder(tester.element(finder))
-      .whereType<CheckedPopupMenuItem<TaskStatus>>()
-      .singleWhere((item) => item.value == status)
-      .checked;
+  final menu = tester.widget<MenuAnchor>(
+    find.ancestor(of: finder, matching: find.byType(MenuAnchor)),
+  );
+  final item = menu.menuChildren.whereType<Semantics>().singleWhere((item) {
+    final child = item.child;
+    return child is MenuItemButton &&
+        child.key == ValueKey('filter-${status.name}');
+  });
+  return item.properties.checked ?? false;
 }
 
 Future<void> _pumpUntil(
