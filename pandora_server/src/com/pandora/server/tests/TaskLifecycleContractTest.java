@@ -5,7 +5,6 @@ import com.pandora.server.requests.TaskCreateRequest;
 import com.pandora.server.requests.TaskDetailResponse;
 import com.pandora.server.requests.TaskEditRequest;
 import com.pandora.server.requests.TaskReviewRequest.ReviewDecision;
-import com.pandora.server.requests.TaskSource;
 import com.pandora.server.requests.TaskSubmissionResponse;
 import com.pandora.server.schema.Tag;
 import com.pandora.server.schema.Task;
@@ -38,11 +37,10 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * 任务生命周期、来源与写入合同的业务测试。
+ * 任务生命周期与写入合同的业务测试。
  *
  * <p>覆盖完整任务记录、关闭完成时间、审核通过/驳回保留内容与关联、重提保留原文、
- * 免审创建者的内容编辑、关联人换序重放、删除后编辑、派生截止时刻、派发来源与
- * 初始标签首色。
+ * 免审创建者的内容编辑、关联人换序重放、删除后编辑、派生截止时刻与初始标签首色。
  */
 class TaskLifecycleContractTest {
 
@@ -65,7 +63,6 @@ class TaskLifecycleContractTest {
         assertEquals(Instant.parse("2026-10-24T15:59:59.999Z"), detail.endTime());
         assertTrue(detail.allDay());
         assertEquals(TaskStatus.IN_PROGRESS, detail.status());
-        assertEquals(TaskSource.PERSONAL, detail.source());
     }
 
     @Test
@@ -201,31 +198,31 @@ class TaskLifecycleContractTest {
     }
 
     @Test
-    @DisplayName("员工创建的任务，关联上级能看到真实待审核状态，创建者看到个人来源")
+    @DisplayName("员工创建的任务，关联上级能看到真实待审核状态")
     void employeeCreationIsVisibleToAssigneeWithTrueStatus() {
         long id = fixture.service.create(员工,
                 createRequest("员工创建", at(1), at(5), List.of(队长))).task().id();
 
         TaskDetailResponse asAssignee = fixture.service.detail(队长, id);
         assertEquals(TaskStatus.PENDING_REVIEW, asAssignee.status());
-        assertEquals(TaskSource.COMPANY, asAssignee.source());
+        assertEquals(员工, asAssignee.creatorId());
         assertEquals(List.of(队长), asAssignee.assigneeIds());
 
-        assertEquals(TaskSource.PERSONAL, fixture.service.detail(员工, id).source());
+        assertEquals(员工, fixture.service.detail(员工, id).creatorId());
     }
 
     @Test
-    @DisplayName("上级向下级派发后，下级看到公司来源与真实待审核状态，上级看到个人来源")
-    void superiorDispatchBecomesCompanyTaskForSubordinate() {
+    @DisplayName("上级向下级派发后，下级能看到真实待审核状态与关联人")
+    void superiorDispatchIsVisibleToSubordinate() {
         long id = fixture.service.create(队长,
                 createRequest("上级派发", at(1), at(5), List.of(员工))).task().id();
 
         TaskDetailResponse asSubordinate = fixture.service.detail(员工, id);
         assertEquals(TaskStatus.PENDING_REVIEW, asSubordinate.status());
-        assertEquals(TaskSource.COMPANY, asSubordinate.source());
+        assertEquals(队长, asSubordinate.creatorId());
         assertEquals(List.of(员工), asSubordinate.assigneeIds());
 
-        assertEquals(TaskSource.PERSONAL, fixture.service.detail(队长, id).source());
+        assertEquals(队长, fixture.service.detail(队长, id).creatorId());
     }
 
     @Test
