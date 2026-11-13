@@ -1,7 +1,6 @@
 package com.pandora.server.tests;
 
 import com.pandora.server.requests.TaskDetailResponse;
-import com.pandora.server.requests.TaskSource;
 import com.pandora.server.schema.TaskStatus;
 import com.pandora.server.services.ApiException;
 import com.pandora.server.services.BusinessException;
@@ -273,7 +272,6 @@ class ReportJournalContextTest {
                 "当前任务-" + id,
                 "DETAIL-MUST-NOT-LEAK-" + id,
                 TaskStatus.IN_PROGRESS,
-                TaskSource.PERSONAL,
                 9000L + id,
                 Instant.parse("2030-01-01T00:00:00Z"),
                 Instant.parse("2030-01-05T00:00:00Z"),

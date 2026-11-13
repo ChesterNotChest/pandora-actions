@@ -99,7 +99,7 @@ class TaskRepositoryQueryContractTest {
                 Collection.class, TaskStatus.class, String.class, Instant.class, Instant.class,
                 Instant.class, Instant.class,
                 boolean.class, Collection.class, Collection.class, boolean.class,
-                boolean.class, String.class, Long.class,
+                boolean.class, Long.class,
                 Pageable.class);
         Query query = method.getAnnotation(Query.class);
 
@@ -107,7 +107,6 @@ class TaskRepositoryQueryContractTest {
         for (String text : List.of(query.value(), query.countQuery())) {
             assertTrue(text.contains(":associatedOnly = false"), "默认不收窄：" + text);
             assertTrue(text.contains(":mineOnly = false"), "默认不收窄我的任务：" + text);
-            assertTrue(text.contains(":eventType IS NULL"), "默认不限事件类型：" + text);
             assertTrue(text.contains("t.creatorId = :actorId"), "我的任务包含我创建的：" + text);
             assertTrue(text.contains("tu3.userId = :actorId"), "我的任务包含我有效关联的：" + text);
             assertTrue(text.contains("tu3.disabled = false"), "只认有效关联：" + text);
@@ -129,11 +128,10 @@ class TaskRepositoryQueryContractTest {
     }
 
     @Test
-    @DisplayName("我的任务与事件类型片段不排除本人创建且关联的任务，也不新增存储列")
-    void mineOnlyAndEventTypeFragmentsStayWithinVisibility() throws Exception {
+    @DisplayName("我的任务片段不排除本人创建且关联的任务，也不新增存储列")
+    void mineOnlyFragmentStaysWithinVisibility() {
         String associatedOnly = TaskRepository.ASSOCIATED_ONLY_FILTER;
         String mineOnly = TaskRepository.MINE_ONLY_FILTER;
-        String eventType = TaskRepository.EVENT_TYPE_FILTER;
 
         assertFalse(associatedOnly.contains("t.creatorId <> :actorId"),
                 "associatedOnly 不得排除创建且关联的本人任务：" + associatedOnly);
@@ -141,36 +139,32 @@ class TaskRepositoryQueryContractTest {
         assertTrue(mineOnly.contains("tu3.userId = :actorId")
                         && mineOnly.contains("tu3.disabled = false"),
                 "我的任务按我的有效关联取并集：" + mineOnly);
-        assertTrue(eventType.contains(":eventType = 'PERSONAL' AND t.creatorId = :actorId"),
-                "个人事件按创建者派生：" + eventType);
-        assertTrue(eventType.contains(":eventType = 'COMPANY' AND t.creatorId <> :actorId"),
-                "公司事件按创建者派生：" + eventType);
     }
 
     @Test
-    @DisplayName("四条摘要查询的 value 与 countQuery 都包含我的任务与事件类型片段且排序不变")
-    void allSummaryQueriesCarryMineAndEventTypeFragments() throws Exception {
+    @DisplayName("四条摘要查询的 value 与 countQuery 都包含我的任务片段且排序不变")
+    void allSummaryQueriesCarryMineFragment() throws Exception {
         List<Method> queries = List.of(
                 method("findSummaryRowsFiltered",
                         Collection.class, TaskStatus.class, String.class, Instant.class,
                         Instant.class, Instant.class, Instant.class,
                         boolean.class, Collection.class, Collection.class, boolean.class,
-                        boolean.class, String.class, Long.class, Pageable.class),
+                        boolean.class, Long.class, Pageable.class),
                 method("findSummaryRowsWithPeopleFiltered",
                         Collection.class, TaskStatus.class, String.class, Collection.class,
                         Instant.class, Instant.class, Instant.class, Instant.class,
                         boolean.class, Collection.class, Collection.class, boolean.class,
-                        boolean.class, String.class, Long.class, Pageable.class),
+                        boolean.class, Long.class, Pageable.class),
                 method("findSummaryRowsForTargetFiltered",
                         Collection.class, TaskStatus.class, String.class, Instant.class,
                         Instant.class, Instant.class, Instant.class,
                         boolean.class, Collection.class, Collection.class, Long.class,
-                        boolean.class, String.class, Long.class, Pageable.class),
+                        boolean.class, Long.class, Pageable.class),
                 method("findSummaryRowsWithPeopleForTargetFiltered",
                         Collection.class, TaskStatus.class, String.class, Collection.class,
                         Instant.class, Instant.class, Instant.class, Instant.class,
                         boolean.class, Collection.class, Collection.class, Long.class,
-                        boolean.class, String.class, Long.class, Pageable.class));
+                        boolean.class, Long.class, Pageable.class));
 
         for (Method method : queries) {
             Query query = method.getAnnotation(Query.class);
@@ -178,8 +172,6 @@ class TaskRepositoryQueryContractTest {
             for (String text : List.of(query.value(), query.countQuery())) {
                 assertTrue(text.contains(TaskRepository.MINE_ONLY_FILTER),
                         method.getName() + " 缺少我的任务片段：" + text);
-                assertTrue(text.contains(TaskRepository.EVENT_TYPE_FILTER),
-                        method.getName() + " 缺少事件类型片段：" + text);
                 assertTrue(text.contains("LOCATE(LOWER(:keyword), LOWER(t.name))"),
                         method.getName() + " 丢失关键词过滤：" + text);
                 assertTrue(text.contains("t.startTime <= :rangeEnd"),

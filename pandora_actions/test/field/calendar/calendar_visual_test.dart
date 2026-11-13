@@ -320,7 +320,13 @@ void main() {
             reason: '紧凑图标仍保留标准 48dp 命中区',
           );
           expect(find.byTooltip('显示当前月份'), findsOneWidget);
-          expect(find.text('回到本月'), findsNothing, reason: '非本月动作不常驻文字');
+          final Finder actionLabel = find.text('回到本月');
+          expect(actionLabel, findsOneWidget, reason: '非本月动作显示可见小字');
+          expect(
+            find.descendant(of: back, matching: actionLabel),
+            findsOneWidget,
+            reason: '可见小字属于回到本月动作，不另起文字按钮',
+          );
 
           final SemanticsHandle semantics = tester.ensureSemantics();
           expect(find.bySemanticsLabel('回到本月'), findsOneWidget);

@@ -202,6 +202,7 @@ class _ListState extends State<NotificationListPage> {
     header: PageHeader(
       showBack: true,
       onBack: () => notificationBack(context, FieldRoutes.home),
+      showActionLabels: true,
     ),
     onRefresh: () => _load(reset: true),
     child: Column(
@@ -650,6 +651,7 @@ class _DetailState extends State<NotificationDetailPage> {
       header: PageHeader(
         showBack: true,
         onBack: () => notificationBack(context, FieldRoutes.notifications),
+        showActionLabels: true,
       ),
       onRefresh: _load,
       child: ListView(

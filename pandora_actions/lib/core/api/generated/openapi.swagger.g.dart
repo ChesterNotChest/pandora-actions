@@ -1813,6 +1813,7 @@ LoginResult _$LoginResultFromJson(Map<String, dynamic> json) => LoginResult(
   expiresAt: json['expiresAt'] == null
       ? null
       : DateTime.parse(json['expiresAt'] as String),
+  refreshToken: json['refreshToken'] as String?,
   token: json['token'] as String?,
   user: json['user'] == null
       ? null
@@ -1823,6 +1824,7 @@ Map<String, dynamic> _$LoginResultToJson(LoginResult instance) =>
     <String, dynamic>{
       'adminAdmission': instance.adminAdmission,
       'expiresAt': instance.expiresAt?.toIso8601String(),
+      'refreshToken': instance.refreshToken,
       'token': instance.token,
       'user': instance.user?.toJson(),
     };
@@ -2537,7 +2539,6 @@ TaskDetailResponse _$TaskDetailResponseFromJson(Map<String, dynamic> json) =>
       id: (json['id'] as num?)?.toInt(),
       name: json['name'] as String?,
       reviewEligible: json['reviewEligible'] as bool?,
-      source: taskDetailResponseSourceNullableFromJson(json['source']),
       startTime: json['startTime'] == null
           ? null
           : DateTime.parse(json['startTime'] as String),
@@ -2561,7 +2562,6 @@ Map<String, dynamic> _$TaskDetailResponseToJson(TaskDetailResponse instance) =>
       'id': instance.id,
       'name': instance.name,
       'reviewEligible': instance.reviewEligible,
-      'source': taskDetailResponseSourceNullableToJson(instance.source),
       'startTime': instance.startTime?.toIso8601String(),
       'status': taskDetailResponseStatusNullableToJson(instance.status),
       'tags': instance.tags?.map((e) => e.toJson()).toList(),
@@ -2781,7 +2781,6 @@ TaskSummaryResponse _$TaskSummaryResponseFromJson(Map<String, dynamic> json) =>
           : DateTime.parse(json['endTime'] as String),
       id: (json['id'] as num?)?.toInt(),
       name: json['name'] as String?,
-      source: taskSummaryResponseSourceNullableFromJson(json['source']),
       startTime: json['startTime'] == null
           ? null
           : DateTime.parse(json['startTime'] as String),
@@ -2801,7 +2800,6 @@ Map<String, dynamic> _$TaskSummaryResponseToJson(
   'endTime': instance.endTime?.toIso8601String(),
   'id': instance.id,
   'name': instance.name,
-  'source': taskSummaryResponseSourceNullableToJson(instance.source),
   'startTime': instance.startTime?.toIso8601String(),
   'status': taskSummaryResponseStatusNullableToJson(instance.status),
   'tags': instance.tags?.map((e) => e.toJson()).toList(),

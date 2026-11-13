@@ -87,35 +87,75 @@ class BackendAuthRepository implements AuthRepository {
 
   @override
   Future<AuthSession> refreshSession(AuthSession session) async {
+    try {
+      final dynamic data = await _api.invoke(
+        (client, _) => endpoint.isAdmin
+            ? client.apiAdminAuthMeGet(authorization: _authorization(session))
+            : client.apiAuthMeGet(authorization: _authorization(session)),
+      );
+      final map = _map(data, '会话校验结果');
+      final user = _sessionUser(map['user']);
+      final expiresAt = _dateTime(map['expiresAt']) ?? session.expiresAt;
+      return AuthSession(
+        endpoint: endpoint,
+        token: session.token,
+        refreshToken: session.refreshToken,
+        user: user,
+        issuedAt: session.issuedAt,
+        expiresAt: expiresAt,
+        adminAdmission: endpoint.isAdmin
+            ? _admission(map['adminAdmission'], adminConsole: true)
+            : AdminAdmission.notApplicable,
+      );
+    } on AppFailure catch (failure) {
+      // 访问凭据到期时 /me 返回 401；员工端改用长期刷新凭据换取新的
+      // 访问凭据。刷新凭据本身被撤销时仍按 401 失败，不伪造登录。
+      final refreshToken = session.refreshToken;
+      if (endpoint.isAdmin ||
+          !failure.requiresReauthentication ||
+          refreshToken == null ||
+          refreshToken.isEmpty) {
+        rethrow;
+      }
+      return _refreshAccessToken(session, refreshToken);
+    }
+  }
+
+  Future<AuthSession> _refreshAccessToken(
+    AuthSession previous,
+    String refreshToken,
+  ) async {
     final dynamic data = await _api.invoke(
-      (client, _) => endpoint.isAdmin
-          ? client.apiAdminAuthMeGet(authorization: _authorization(session))
-          : client.apiAuthMeGet(authorization: _authorization(session)),
+      (client, _) => client.apiAuthRefreshPost(
+        authorization: _authorizationForToken(refreshToken),
+      ),
     );
-    final map = _map(data, '会话校验结果');
-    final user = _sessionUser(map['user']);
-    final expiresAt = _dateTime(map['expiresAt']) ?? session.expiresAt;
-    return AuthSession(
-      endpoint: endpoint,
-      token: session.token,
-      user: user,
-      issuedAt: session.issuedAt,
-      expiresAt: expiresAt,
-      adminAdmission: endpoint.isAdmin
-          ? _admission(map['adminAdmission'], adminConsole: true)
-          : AdminAdmission.notApplicable,
+    return _sessionFromLogin(
+      data,
+      adminConsole: false,
+      previous: previous,
+      issuedAt: DateTime.now().toUtc(),
     );
   }
 
-  AuthSession _sessionFromLogin(dynamic data, {required bool adminConsole}) {
+  AuthSession _sessionFromLogin(
+    dynamic data, {
+    required bool adminConsole,
+    AuthSession? previous,
+    DateTime? issuedAt,
+  }) {
     final map = _map(data, '登录结果');
     final token = _requiredString(map['token'], 'token');
     final user = _sessionUser(map['user']);
+    final refreshToken = _string(map['refreshToken']) ?? previous?.refreshToken;
     return AuthSession(
       endpoint: endpoint,
       token: token,
+      refreshToken: refreshToken == null || refreshToken.isEmpty
+          ? null
+          : refreshToken,
       user: user,
-      issuedAt: DateTime.now().toUtc(),
+      issuedAt: issuedAt ?? DateTime.now().toUtc(),
       expiresAt: _dateTime(map['expiresAt']),
       adminAdmission: adminConsole
           ? _admission(map['adminAdmission'], adminConsole: true)
@@ -181,8 +221,11 @@ class BackendAuthRepository implements AuthRepository {
     return null;
   }
 
-  static String _authorization(AuthSession session) {
-    final token = session.token.trim();
+  static String _authorization(AuthSession session) =>
+      _authorizationForToken(session.token);
+
+  static String _authorizationForToken(String rawToken) {
+    final token = rawToken.trim();
     if (token.toLowerCase().startsWith('bearer ')) {
       return token;
     }

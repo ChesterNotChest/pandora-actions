@@ -13,6 +13,7 @@ class HeaderAction {
   const HeaderAction({
     required this.glyph,
     required this.semanticLabel,
+    this.label,
     this.tooltip,
     this.onPressed,
     this.enabled = true,
@@ -34,6 +35,11 @@ class HeaderAction {
 
   /// 准确的无障碍名称。
   final String semanticLabel;
+
+  /// 按钮底部的可见短标签；为空时只显示图标。
+  ///
+  /// 只在页眉开启 [PageHeader.showActionLabels] 时呈现，典型值为「返回」。
+  final String? label;
 
   /// 图形含义不明确时提供的、可发现的简短文字说明。
   final String? tooltip;
@@ -66,6 +72,8 @@ class PageHeader extends StatelessWidget implements PreferredSizeWidget {
     this.bottomHeight = 56,
     this.automaticallyImplyLeading = true,
     this.denseWhenEmpty = true,
+    this.showActionLabels = true,
+    this.backLabel = '返回',
   }) : assert(contextLabel == null || contextWidget == null);
 
   /// 页眉内容区的稳定高度（不含状态栏安全区）。
@@ -105,6 +113,18 @@ class PageHeader extends StatelessWidget implements PreferredSizeWidget {
 
   final bool automaticallyImplyLeading;
 
+  /// 是否在页眉图标动作下方显示一行小字。
+  ///
+  /// 页眉仍保持 [standardHeight]，小字与图标共用 48 的命中范围，不额外
+  /// 增高。默认开启，现有页面均显示；如未来确有同屏重名，须在页面规格
+  /// 说明原因，不得静默退回纯图标。
+  final bool showActionLabels;
+
+  /// 返回动作的可见小字；仅在 [showActionLabels] 为真时显示。
+  ///
+  /// 个别页面已有正文「返回」动作时可用「上一页」等短标签避免同屏重名。
+  final String backLabel;
+
   /// 兼容旧调用保留；**不再控制高度**。
   ///
   /// 空页眉同样保留 [standardHeight]，不允许收成 4 / 0。旧页面若显式传
@@ -124,6 +144,31 @@ class PageHeader extends StatelessWidget implements PreferredSizeWidget {
       actions.isEmpty &&
       !showBack;
 
+  /// 页眉动作的可见短标签。
+  ///
+  /// 优先使用动作显式给出的 [HeaderAction.label]；没有时只在 tooltip 或
+  /// 无障碍名称本身就是两到四个字的动作词时沿用，避免把整句说明塞进
+  /// 48 像素宽的按钮底部。日历等页面的长动作可由所属页面补短标签。
+  static String? _labelFor(HeaderAction action) {
+    final String? explicit = action.label?.trim();
+    if (explicit != null && explicit.isNotEmpty) return explicit;
+    for (final String? candidate in <String?>[
+      action.tooltip,
+      action.semanticLabel,
+    ]) {
+      final String text = candidate?.trim() ?? '';
+      if (text.isEmpty || text.runes.length > 4) continue;
+      if (text.contains('：') ||
+          text.contains(':') ||
+          text.contains('，') ||
+          text.contains(',')) {
+        continue;
+      }
+      return text;
+    }
+    return null;
+  }
+
   @override
   Widget build(BuildContext context) {
     final AppColors colors = AppTheme.colors(context);
@@ -136,6 +181,7 @@ class PageHeader extends StatelessWidget implements PreferredSizeWidget {
         PaperIconButton(
           glyph: PaperGlyph.back,
           semanticLabel: '返回',
+          label: showActionLabels ? backLabel : null,
           tooltip: '返回上一页',
           onPressed: onBack ?? () => Navigator.of(context).maybePop(),
         )
@@ -145,6 +191,7 @@ class PageHeader extends StatelessWidget implements PreferredSizeWidget {
         PaperIconButton(
           glyph: PaperGlyph.back,
           semanticLabel: '返回',
+          label: showActionLabels ? backLabel : null,
           tooltip: '返回上一页',
           onPressed: () => Navigator.of(context).maybePop(),
         ),
@@ -187,6 +234,7 @@ class PageHeader extends StatelessWidget implements PreferredSizeWidget {
             PaperIconButton(
               glyph: action.glyph,
               semanticLabel: action.semanticLabel,
+              label: showActionLabels ? _labelFor(action) : null,
               tooltip: action.tooltip,
               enabled: action.enabled,
               onPressed: action.onPressed,
