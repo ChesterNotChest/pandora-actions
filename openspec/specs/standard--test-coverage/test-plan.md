@@ -11,10 +11,11 @@ Mapping only. `[X]` 表示对应测试/检查已核对存在；`[ ]` 表示尚�
 #### Scenario: 前端没有分支数据
 
 - Test/check:
-  - [X] scripts/ci/tests/test_coverage.py::test_missing_branches_are_absent
-- Assertion scope: LCOV 仅有行记录时，分支指标返回未采集（`None`），不写成 0，也不把行覆盖当成完全覆盖。
+  - [X] scripts/ci/tests/test_coverage.py::test_generated_exclusion_does_not_hide_business
+- Assertion scope: LCOV 无分支记录时，解析结果的分支指标为 `None`；该测试断言行覆盖率为 50%。
+- Coverage note: 尚未单独断言完整报告对未采集分支指标的展示。
 
-#### Requirement-level check: 后端与前端分别产出报告
+**Requirement-level check：后端与前端分别产出报告**
 
 - Test/check:
   - [X] scripts/ci/tests/test_coverage.py::test_jacoco_uses_root_totals_only
@@ -28,15 +29,15 @@ Mapping only. `[X]` 表示对应测试/检查已核对存在；`[ ]` 表示尚�
 - Test/check:
   - [X] scripts/ci/tests/test_coverage.py::test_missing_report
   - [X] scripts/ci/tests/test_coverage.py::test_report_only_cli_and_invalid_input_failure
-- Assertion scope: 报告缺失或输入不可解析时命令以非零退出，不输出默认百分比。
+- Assertion scope: 缺失 LCOV 文件时解析抛出 `OSError`；CLI 对无效输入返回非零。未断言缺失文件时 CLI 的退出码及输出内容。
 
-#### Requirement-level check: 生成代码排除不扩散
+**Requirement-level check：生成代码排除不扩散**
 
 - Test/check:
   - [X] scripts/ci/tests/test_coverage.py::test_generated_exclusion_does_not_hide_business
   - [X] scripts/ci/tests/test_coverage.py::test_invalid_lcov
   - [X] scripts/ci/tests/test_coverage.py::test_invalid_xml_counters
-- Assertion scope: 仅排除明确列出的生成目录；格式损坏的 LCOV/JaCoCo 计数被视为失败，业务代码不会被顺带排除。
+- Assertion scope: 给定生成文件与业务文件混合的夹具中，业务行覆盖率为 50%；非法 LCOV 或 JaCoCo 计数抛出 `ValueError`。未穷举所有生成路径和业务路径。
 
 ### Requirement: 初始基线不擅自形成阻断阈值
 
