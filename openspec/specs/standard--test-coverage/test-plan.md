@@ -14,12 +14,12 @@ Mapping only. `[X]` 表示对应测试/检查已核对存在；`[ ]` 表示尚�
   - [X] scripts/ci/tests/test_coverage.py::test_missing_branches_are_absent
 - Assertion scope: LCOV 仅有行记录时，分支指标返回未采集（`None`），不写成 0，也不把行覆盖当成完全覆盖。
 
-#### Scenario: 后端与前端分别产出报告
+#### Requirement-level check: 后端与前端分别产出报告
 
 - Test/check:
   - [X] scripts/ci/tests/test_coverage.py::test_jacoco_uses_root_totals_only
   - [X] scripts/ci/tests/test_coverage.py::test_lcov_merges_repeated_sources
-- Assertion scope: JaCoCo 只取根 `counter` 汇总；LCOV 合并重复源文件时行与分支分别累计，两类报告互不混用。
+- Assertion scope: 分别检查 JaCoCo 根 `counter` 汇总和 LCOV 重复源文件的行、分支合并；未验证两端完整报告生成流程。
 
 ### Requirement: 覆盖率报告必须来自有效执行数据
 
@@ -30,7 +30,7 @@ Mapping only. `[X]` 表示对应测试/检查已核对存在；`[ ]` 表示尚�
   - [X] scripts/ci/tests/test_coverage.py::test_report_only_cli_and_invalid_input_failure
 - Assertion scope: 报告缺失或输入不可解析时命令以非零退出，不输出默认百分比。
 
-#### Scenario: 生成代码排除不扩散
+#### Requirement-level check: 生成代码排除不扩散
 
 - Test/check:
   - [X] scripts/ci/tests/test_coverage.py::test_generated_exclusion_does_not_hide_business

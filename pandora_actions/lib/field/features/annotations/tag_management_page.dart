@@ -222,6 +222,7 @@ class _TagManagementPageState extends State<TagManagementPage> {
       contextLabel: '标签管理',
       showBack: true,
       onBack: () => Navigator.of(context).pop(),
+      showActionLabels: true,
     ),
     onRefresh: () => _load(reset: true),
     child: !_allowed
@@ -256,10 +257,13 @@ class _TagManagementPageState extends State<TagManagementPage> {
                     title: Text(tag.content),
                     subtitle: Text(tag.hex),
                     onTap: _busy ? null : () => _edit(tag),
-                    trailing: IconButton(
+                    trailing: PaperIconButton(
+                      glyph: PaperGlyph.remove,
+                      semanticLabel: '删除标签',
+                      label: '移除',
                       tooltip: '删除标签',
-                      onPressed: _busy ? null : () => _delete(tag),
-                      icon: const PaperIcon(PaperGlyph.remove),
+                      enabled: !_busy,
+                      onPressed: () => _delete(tag),
                     ),
                   ),
                 if (!_last && _items.isNotEmpty)

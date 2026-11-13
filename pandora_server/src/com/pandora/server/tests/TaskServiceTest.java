@@ -2,7 +2,6 @@ package com.pandora.server.tests;
 
 import com.pandora.server.requests.PageResult;
 import com.pandora.server.requests.TaskCreateRequest;
-import com.pandora.server.requests.TaskSource;
 import com.pandora.server.requests.TaskSubmissionResponse;
 import com.pandora.server.requests.TaskSummaryResponse;
 import com.pandora.server.schema.PermissionCriterion;
@@ -35,7 +34,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * 任务的创建、来源派生与读取。
+ * 任务的创建、读取与可见范围。
  *
  * <p>逐条对照 {@code backend--task} 的要求与场景，覆盖不到的部分（生产 JPQL 本身）
  * 见 {@link TaskRepositoryQueryContractTest} 与变更 design 的风险说明。
@@ -153,18 +152,6 @@ class TaskServiceTest {
         assertEquals(0, fixture.repository.all().size(), "校验失败不留下任务");
     }
 
-    // ── 来源派生 ─────────────────────────────────────────────────
-
-    @Test
-    @DisplayName("来源相对查看者：同一条任务对创建者是个人、对上级是公司")
-    void sourceIsRelativeToTheViewer() {
-        long taskId = fixture.service.create(队长, createRequest("派发任务", at(1), at(5))).task().id();
-
-        assertEquals(TaskSource.PERSONAL, fixture.service.detail(队长, taskId).source());
-        assertEquals(TaskSource.COMPANY, fixture.service.detail(老总, taskId).source(),
-                "同一条任务对上级是公司任务 —— 这正是它不能是存储列的原因");
-    }
-
     // ── 读取与权限 ───────────────────────────────────────────────
 
     @Test
@@ -196,7 +183,7 @@ class TaskServiceTest {
 
         PageResult<TaskSummaryResponse> byEmployee = fixture.service.list(员工, null, 0, 10);
         assertEquals(2, byEmployee.total(), "员工看不到队长创建的任务");
-        assertTrue(byEmployee.items().stream().allMatch(item -> item.source() == TaskSource.PERSONAL));
+        assertTrue(byEmployee.items().stream().allMatch(item -> item.creatorId() == 员工));
 
         PageResult<TaskSummaryResponse> byDepartmentHead = fixture.service.list(老总, null, 0, 10);
         assertEquals(3, byDepartmentHead.total(), "老总看自己或下级：三名下级创建的任务都可见");
@@ -499,40 +486,29 @@ class TaskServiceTest {
     }
 
     @Test
-    @DisplayName("我的任务：只保留我创建或我有效关联，事件类型再按来源收窄")
-    void mineOnlyAndEventTypeNarrowTheCollection() {
+    @DisplayName("我的任务：只保留我创建或我有效关联")
+    void mineOnlyNarrowsTheCollection() {
         // 1 由他人创建且未关联我：默认我的任务不含它。
         fixture.repository.seed(1, 员工, TaskStatus.IN_PROGRESS, at(1), at(5), at(1), null);
-        // 2 由他人创建并关联我：属于我的任务，且来源是公司事件。
+        // 2 由他人创建并关联我：属于我的任务。
         fixture.repository.seed(2, 员工, TaskStatus.IN_PROGRESS, at(1), at(6), at(1), null);
         fixture.taskUsers.seed(2, 队长, null);
-        // 3 我创建但未关联我：属于我的任务，来源是个人事件。
+        // 3 我创建但未关联我：属于我的任务。
         fixture.repository.seed(3, 队长, TaskStatus.IN_PROGRESS, at(1), at(7), at(2), null);
-        // 4 我创建并关联我：既属于我的任务，也是个人事件。
+        // 4 我创建并关联我：属于我的任务。
         fixture.repository.seed(4, 队长, TaskStatus.IN_PROGRESS, at(1), at(8), at(3), null);
         fixture.taskUsers.seed(4, 队长, null);
 
         List<Long> mine = fixture.service
-                .list(队长, null, null, null, null, false, null, true, null, 0, 10)
+                .list(队长, null, null, null, null, false, null, true, 0, 10)
                 .items().stream().map(TaskSummaryResponse::id).toList();
         assertEquals(List.of(2L, 3L, 4L), mine,
                 "我的任务只含我创建或我有效关联，按截止时间升序");
 
-        List<Long> personal = fixture.service
-                .list(队长, null, null, null, null, false, null, true, TaskSource.PERSONAL, 0, 10)
-                .items().stream().map(TaskSummaryResponse::id).toList();
-        assertEquals(List.of(3L, 4L), personal, "个人事件只含我创建的任务");
-
-        PageResult<TaskSummaryResponse> company = fixture.service
-                .list(队长, null, null, null, null, false, null, true, TaskSource.COMPANY, 0, 10);
-        assertEquals(List.of(2L), company.items().stream().map(TaskSummaryResponse::id).toList(),
-                "我的任务与公司事件组合时，只含他人创建并关联我的任务");
-        assertEquals(1, company.total(), "total 与事件类型过滤同源");
-
-        assertEquals(List.of(1L, 2L), fixture.service
-                        .list(队长, null, null, null, null, false, null, false, TaskSource.COMPANY, 0, 10)
-                        .items().stream().map(TaskSummaryResponse::id).toList(),
-                "不限我的任务时，公司事件含他人创建但未关联我的任务");
+        assertTrue(fixture.service
+                        .list(队长, null, null, null, null, false, null, false, 0, 10)
+                        .items().stream().map(TaskSummaryResponse::id).toList().contains(1L),
+                "mineOnly=false 时回到既有可见范围，含他人创建且未关联我的任务");
 
         assertEquals(4, fixture.service.list(队长, null, 0, 10).total(),
                 "不传 mineOnly 时保持既有可见范围口径");
@@ -548,7 +524,7 @@ class TaskServiceTest {
         fixture.repository.seed(3, 队长, TaskStatus.IN_PROGRESS, at(1), at(7), at(1), null);
 
         PageResult<TaskSummaryResponse> result = fixture.service.list(队长,
-                List.of(TaskStatus.IN_PROGRESS), null, null, null, false, null, true, null, 0, 10);
+                List.of(TaskStatus.IN_PROGRESS), null, null, null, false, null, true, 0, 10);
 
         assertEquals(List.of(1L, 3L),
                 result.items().stream().map(TaskSummaryResponse::id).toList(),

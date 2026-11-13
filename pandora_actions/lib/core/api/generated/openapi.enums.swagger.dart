@@ -288,20 +288,6 @@ enum NotificationSummaryResolutionState {
   const NotificationSummaryResolutionState(this.value);
 }
 
-enum TaskDetailResponseSource {
-  @JsonValue(null)
-  swaggerGeneratedUnknown(null),
-
-  @JsonValue('COMPANY')
-  company('COMPANY'),
-  @JsonValue('PERSONAL')
-  personal('PERSONAL');
-
-  final String? value;
-
-  const TaskDetailResponseSource(this.value);
-}
-
 enum TaskDetailResponseStatus {
   @JsonValue(null)
   swaggerGeneratedUnknown(null),
@@ -334,20 +320,6 @@ enum TaskReviewRequestDecision {
   final String? value;
 
   const TaskReviewRequestDecision(this.value);
-}
-
-enum TaskSummaryResponseSource {
-  @JsonValue(null)
-  swaggerGeneratedUnknown(null),
-
-  @JsonValue('COMPANY')
-  company('COMPANY'),
-  @JsonValue('PERSONAL')
-  personal('PERSONAL');
-
-  final String? value;
-
-  const TaskSummaryResponseSource(this.value);
 }
 
 enum TaskSummaryResponseStatus {
@@ -486,18 +458,4 @@ enum ApiTargetsTargetTypeTargetIdTagsTagIdPutTargetType {
   final String? value;
 
   const ApiTargetsTargetTypeTargetIdTagsTagIdPutTargetType(this.value);
-}
-
-enum ApiTasksGetEventType {
-  @JsonValue(null)
-  swaggerGeneratedUnknown(null),
-
-  @JsonValue('COMPANY')
-  company('COMPANY'),
-  @JsonValue('PERSONAL')
-  personal('PERSONAL');
-
-  final String? value;
-
-  const ApiTasksGetEventType(this.value);
 }

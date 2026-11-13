@@ -98,6 +98,7 @@ class JournalReferenceTag extends StatelessWidget {
                     ),
                     glyph: PaperGlyph.close,
                     semanticLabel: '移除引用：${reference.title}',
+                    label: '移除',
                     tooltip: '移除引用',
                     onPressed: onRemove,
                     color: colors.inkMuted,

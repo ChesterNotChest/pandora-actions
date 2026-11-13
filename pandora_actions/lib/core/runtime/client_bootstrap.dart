@@ -28,6 +28,11 @@ class ClientBootstrap {
   ///
   /// [isWeb] 与 [isRelease]/[isProfile] 一样是可注入的平台事实（默认取编译期常量），
   /// 用于在测试里验证 Web 部署属性（管理端默认基础路径 `/admins/`）。
+  ///
+  /// 员工端从安全存储恢复出会话后，默认再向服务端确认一次：访问凭据
+  /// 已到期时用长期刷新凭据换取新访问凭据并持久化，已撤销但仍留在本机
+  /// 的凭据也会立即失效。确认不阻塞首帧，也不读取任何登录后的业务数据；
+  /// 管理端保持原有确认路径。
   static Future<RuntimeHandle> start(
     ClientEndpoint endpoint, {
     AuthRepositoryFactory? repositoryFactory,
@@ -35,6 +40,7 @@ class ClientBootstrap {
     Map<String, String> defines = RuntimeDefines.all,
     DateTime Function()? clock,
     bool restoreSessionOnStart = true,
+    bool confirmRestoredFieldSession = true,
     bool initializeBindings = true,
     bool usePathRouting = true,
     bool isWeb = kIsWeb,
@@ -72,7 +78,19 @@ class ClientBootstrap {
     );
     if (restoreSessionOnStart) {
       // 不阻塞首帧：登录页必须尽快可用；恢复完成后由 refreshListenable 重新判定。
-      unawaited(session.restore());
+      unawaited(
+        session.restore().then((_) {
+          if (endpoint != ClientEndpoint.field ||
+              !confirmRestoredFieldSession ||
+              !session.isSignedIn ||
+              repository is UnavailableAuthRepository) {
+            return;
+          }
+          // 确认成功会把顺延后的 expiresAt 写回安全存储；服务端已撤销或
+          // 过期时由控制器清除本机会话并回到登录页。不能把失败伪造成登录。
+          unawaited(session.validateSession());
+        }),
+      );
     }
     return handle;
   }

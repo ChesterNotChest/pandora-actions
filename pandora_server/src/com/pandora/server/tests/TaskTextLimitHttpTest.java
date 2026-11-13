@@ -4,7 +4,6 @@ import com.pandora.server.controller.ApiTimeJsonConfig;
 import com.pandora.server.controller.TaskController;
 import com.pandora.server.requests.TaskCreateRequest;
 import com.pandora.server.requests.TaskDetailResponse;
-import com.pandora.server.requests.TaskSource;
 import com.pandora.server.requests.TaskSubmissionResponse;
 import com.pandora.server.schema.Role;
 import com.pandora.server.schema.TaskStatus;
@@ -56,7 +55,7 @@ class TaskTextLimitHttpTest {
     void setUp() {
         when(permissions.currentActor(any())).thenReturn(new UserFact(员工, Role.EMPLOYEE));
         TaskDetailResponse detail = new TaskDetailResponse(
-                1L, "任务", "详情", TaskStatus.IN_PROGRESS, TaskSource.PERSONAL, 员工,
+                1L, "任务", "详情", TaskStatus.IN_PROGRESS, 员工,
                 Instant.parse("2026-10-01T01:00:00Z"),
                 Instant.parse("2026-10-05T01:00:00Z"),
                 null,

@@ -38,23 +38,6 @@ enum OverviewScope {
       };
 }
 
-/// 事件类型：任务相对查看者的来源。
-///
-/// 数据表没有独立的「事件类型」列，取值由「创建者是不是我」派生：我创建的是
-/// 个人事件，他人创建并关联给我的是公司事件。服务端以 `eventType` 参数执行同一
-/// 判定，因此列表筛选与摘要 `source` 不会出现两套口径。
-enum OverviewEventType {
-  all('全部类型', null),
-  personal('个人事件', 'PERSONAL'),
-  company('公司事件', 'COMPANY');
-
-  const OverviewEventType(this.label, this.wire);
-  final String label;
-
-  /// 服务端查询参数取值；`null` 表示不限事件类型。
-  final String? wire;
-}
-
 class OverviewTask {
   final List<TagLabel> tags;
   const OverviewTask({
@@ -97,7 +80,6 @@ abstract interface class TaskOverviewRepository {
     Set<TaskStatus>? statuses,
     String? keyword,
     OverviewScope scope = OverviewScope.mine,
-    OverviewEventType eventType = OverviewEventType.all,
     OverviewPeriod period = OverviewPeriod.all,
   });
 }
@@ -110,7 +92,6 @@ class UnavailableTaskOverviewRepository implements TaskOverviewRepository {
     Set<TaskStatus>? statuses,
     String? keyword,
     OverviewScope scope = OverviewScope.mine,
-    OverviewEventType eventType = OverviewEventType.all,
     OverviewPeriod period = OverviewPeriod.all,
   }) =>
       Future.error(AppFailure.backendUnavailable(message: '任务总表暂时无法连接，请稍后重试。'));

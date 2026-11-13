@@ -202,6 +202,7 @@ class _FieldPersonalTopTasksPageState extends State<FieldPersonalTopTasksPage> {
       HeaderAction(
         glyph: PaperGlyph.back,
         semanticLabel: '返回视图',
+        label: '返回',
         tooltip: '返回视图',
         onPressed: _returnToView,
       ),
@@ -286,7 +287,10 @@ class _FieldPersonalTopTasksPageState extends State<FieldPersonalTopTasksPage> {
             key: _frameKey,
             // 页眉只保留正常高度的 PageHeader：不放栏目重复标题、分割线或刷新；
             // 「返回视图」动作固定在这里，滚动正文不会把它带走。
-            header: PageHeader(actions: _headerActions(context)),
+            header: PageHeader(
+              actions: _headerActions(context),
+              showActionLabels: true,
+            ),
             isVisible: _controller.isVisible,
             padding: const EdgeInsets.all(AppSpace.fieldPage),
             onRefresh: _refreshCurrent,

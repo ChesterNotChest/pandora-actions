@@ -8,7 +8,6 @@ import com.pandora.server.requests.TaskDetailResponse;
 import com.pandora.server.requests.TaskEditRequest;
 import com.pandora.server.requests.TaskReviewRequest;
 import com.pandora.server.requests.TaskSubmissionResponse;
-import com.pandora.server.requests.TaskSource;
 import com.pandora.server.requests.TaskSummaryResponse;
 import com.pandora.server.schema.TaskStatus;
 import com.pandora.server.services.ApiException;
@@ -94,8 +93,6 @@ public class TaskController {
      *                         与 associatedOnly 互斥
      * @param mineOnly   可选；为 true 时只返回我创建或我有效关联的任务（任务列表默认口径），
      *                   仍在既有权限范围内收窄
-     * @param eventType  可选事件类型；{@code PERSONAL} 只看我创建，{@code COMPANY} 只看
-     *                   他人创建给我的任务。它是相对查看者的派生条件，不是存储列
      */
     @GetMapping
     public ApiResponse<PageResult<TaskSummaryResponse>> list(
@@ -107,7 +104,6 @@ public class TaskController {
             @RequestParam(defaultValue = "false") boolean associatedOnly,
             @RequestParam(required = false) Long associatedUserId,
             @RequestParam(defaultValue = "false") boolean mineOnly,
-            @RequestParam(required = false) TaskSource eventType,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "20") int size) {
         long actorId = actorId(token);
@@ -116,7 +112,7 @@ public class TaskController {
         Instant end = parseDateTime(rangeEnd, "rangeEnd");
         return ApiResponse.ok(taskService.list(
                 actorId, status, keyword, start, end, associatedOnly, associatedUserId,
-                mineOnly, eventType, page, size));
+                mineOnly, page, size));
     }
 
     /**

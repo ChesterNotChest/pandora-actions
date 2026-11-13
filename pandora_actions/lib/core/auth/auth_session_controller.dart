@@ -200,15 +200,20 @@ class AuthSessionController extends ChangeNotifier {
 
   /// 启动时恢复本机会话。
   ///
-  /// 只读取本机存储：不调用 [AuthRepository]，因此登录页首屏不会预取任何
-  /// 登录后页面的业务数据。需要向服务端确认时由调用方按需调用
+  /// 通常只读取本机存储，不预取任何登录后页面的业务数据。只有本机访问
+  /// 凭据已到期且仍持有员工端长期刷新凭据时，才向服务端换取新的访问凭据；
+  /// 这是会话延续，不是业务数据读取。其它需要确认的场景由调用方按需调用
   /// [validateSession]。
   Future<void> restore() async {
+    final int epoch = _authEpoch;
     _set(_state.copyWith(status: AuthStatus.restoring, clearFailure: true));
     AuthSession? restored;
     try {
       restored = await store.read(endpoint);
     } on AppFailure catch (failure) {
+      if (_restoreSuperseded(epoch)) {
+        return;
+      }
       _set(
         AuthSessionState(
           status: AuthStatus.signedOut,
@@ -218,7 +223,7 @@ class AuthSessionController extends ChangeNotifier {
       );
       return;
     }
-    if (_state.status != AuthStatus.restoring) {
+    if (_restoreSuperseded(epoch)) {
       // 恢复期间已经发生了登录/登出：以更新的状态为准，不用旧记录覆盖。
       return;
     }
@@ -227,6 +232,94 @@ class AuthSessionController extends ChangeNotifier {
       return;
     }
     if (restored.isExpiredAt(_clock())) {
+      final String? refreshToken = restored.refreshToken;
+      if (!endpoint.isAdmin &&
+          refreshToken != null &&
+          refreshToken.isNotEmpty) {
+        // 访问凭据到期不等于用户主动退出：用长期刷新凭据换取新的访问
+        // 凭据。只有刷新凭据本身被撤销时才清除本机会话。
+        try {
+          final AuthSession refreshedRaw = await repository.refreshSession(
+            restored,
+          );
+          // 刷新响应若未回传新的长期凭据，沿用本机已验证的那一枚，避免
+          // 一次成功刷新反而丢掉后续保持登录所需的凭据。
+          final AuthSession refreshed = refreshedRaw.refreshToken == null
+              ? refreshedRaw.copyWith(refreshToken: refreshToken)
+              : refreshedRaw;
+          if (_restoreSuperseded(epoch)) {
+            return;
+          }
+          if (refreshed.endpoint != endpoint) {
+            final warning = await _clearStored();
+            _set(
+              AuthSessionState(
+                status: AuthStatus.signedOut,
+                failure: AppFailure.unauthorized(
+                  message: '请重新登录。',
+                  developerDetail: '刷新后的会话入口与当前入口不一致。',
+                ),
+                persistenceWarning: warning,
+              ),
+            );
+            return;
+          }
+          AppFailure? warning;
+          try {
+            await _serializedStorage(() => store.write(endpoint, refreshed));
+          } on Object catch (error, stackTrace) {
+            warning = _asStorageFailure(error, stackTrace);
+          }
+          if (_restoreSuperseded(epoch)) {
+            return;
+          }
+          _set(
+            AuthSessionState(
+              status: AuthStatus.signedIn,
+              session: refreshed,
+              persistenceWarning: warning,
+            ),
+          );
+          return;
+        } on AppFailure catch (failure) {
+          if (_restoreSuperseded(epoch)) {
+            return;
+          }
+          if (failure.requiresReauthentication) {
+            final warning = await _clearStored();
+            _set(
+              AuthSessionState(
+                status: AuthStatus.signedOut,
+                failure: failure,
+                persistenceWarning: warning,
+              ),
+            );
+            return;
+          }
+          // 网络或契约问题无法确认刷新结果：不得把用户登出。保留已持久化
+          // 的会话，下一次请求/启动仍会用刷新凭据重试。
+          _set(
+            AuthSessionState(
+              status: AuthStatus.signedIn,
+              session: restored,
+              failure: failure,
+            ),
+          );
+          return;
+        } on Object catch (error, stackTrace) {
+          if (_restoreSuperseded(epoch)) {
+            return;
+          }
+          _set(
+            AuthSessionState(
+              status: AuthStatus.signedIn,
+              session: restored,
+              failure: AppFailure.from(error, stackTrace),
+            ),
+          );
+          return;
+        }
+      }
       final warning = await _clearStored();
       _set(
         AuthSessionState(
@@ -351,6 +444,9 @@ class AuthSessionController extends ChangeNotifier {
   ///
   /// 返回 false 表示服务端撤销失败或无法确认：会话保留、[state] 的
   /// failure 已设置，界面应提示失败并允许重试，不得宣称退出完成。
+  ///
+  /// 服务端以 401 明确判定该凭据已经无效时，撤销目标已经达成：此时仍继续
+  /// 清除本机会话并返回 true，避免一个已失效凭据把本机永久卡在登录态。
   Future<bool> logout() async {
     final current = _state.session;
     final int epoch = ++_authEpoch;
@@ -362,17 +458,25 @@ class AuthSessionController extends ChangeNotifier {
     try {
       await repository.logout(current);
     } on AppFailure catch (failure) {
-      if (epoch != _authEpoch) {
+      if (!failure.requiresReauthentication) {
+        if (epoch != _authEpoch) {
+          return false;
+        }
+        _set(
+          AuthSessionState(
+            status: AuthStatus.signedIn,
+            session: current,
+            failure: failure,
+          ),
+        );
         return false;
       }
-      _set(
-        AuthSessionState(
-          status: AuthStatus.signedIn,
-          session: current,
-          failure: failure,
-        ),
-      );
-      return false;
+      // 401 表示服务端已确认该凭据不可用：不把它当作“撤销失败”，继续执行
+      // 本机清理。请求层可能已经收到同一个 401 并清除了本机会话；那同样
+      // 是退出完成，不得因为代次变化把它报成失败。
+      if (epoch != _authEpoch) {
+        return _state.status == AuthStatus.signedOut && _state.session == null;
+      }
     } on Object catch (error, stackTrace) {
       if (epoch != _authEpoch) {
         return false;
@@ -388,7 +492,8 @@ class AuthSessionController extends ChangeNotifier {
       return false;
     }
     final warning = await _clearStored();
-    if (epoch != _authEpoch) {
+    if (epoch != _authEpoch &&
+        !(_state.status == AuthStatus.signedOut && _state.session == null)) {
       return false;
     }
     _set(
@@ -415,7 +520,7 @@ class AuthSessionController extends ChangeNotifier {
       if (!_isCurrentSession(epoch, token)) {
         return _staleValidation();
       }
-      await handleFailure(failure);
+      await handleFailure(failure, allowRefresh: false);
       if (_hasNewerAuthActivity(token)) {
         // 清除期间已有新登录完成或正在登录：旧请求的失败不得再表达为
         // 当前会话被拒。
@@ -429,7 +534,7 @@ class AuthSessionController extends ChangeNotifier {
         return _staleValidation();
       }
       final failure = AppFailure.from(error, stackTrace);
-      await handleFailure(failure);
+      await handleFailure(failure, allowRefresh: false);
       if (_hasNewerAuthActivity(token)) {
         return _staleValidation();
       }
@@ -448,7 +553,7 @@ class AuthSessionController extends ChangeNotifier {
             '会话校验结果入口为 ${updated.endpoint.name}，'
             '与当前入口 ${endpoint.name} 不匹配。',
       );
-      await handleFailure(failure);
+      await handleFailure(failure, allowRefresh: false);
       if (_hasNewerAuthActivity(token)) {
         return _staleValidation();
       }
@@ -460,16 +565,19 @@ class AuthSessionController extends ChangeNotifier {
             ? AppFailure.adminAdmissionUnavailable().userMessage
             : null,
       );
-      await handleFailure(failure);
+      await handleFailure(failure, allowRefresh: false);
       if (_hasNewerAuthActivity(token)) {
         return _staleValidation();
       }
       return AuthValidationRejected(failure);
     }
 
+    final AuthSession validated = updated.refreshToken == null
+        ? updated.copyWith(refreshToken: current.refreshToken)
+        : updated;
     AppFailure? warning;
     try {
-      await _serializedStorage(() => store.write(endpoint, updated));
+      await _serializedStorage(() => store.write(endpoint, validated));
     } on Object catch (error, stackTrace) {
       warning = _asStorageFailure(error, stackTrace);
     }
@@ -479,32 +587,97 @@ class AuthSessionController extends ChangeNotifier {
     _set(
       AuthSessionState(
         status: AuthStatus.signedIn,
-        session: updated,
+        session: validated,
         persistenceWarning: warning,
       ),
     );
-    return AuthValidationValid(updated);
+    return AuthValidationValid(validated);
   }
 
   /// 请求层失败回调。
   ///
-  /// - [FailureKind.unauthorized]：服务端已判定凭据失效 → 清除本机会话；
+  /// - 员工端访问凭据 401 且仍有长期刷新凭据：先换取新访问凭据，成功则
+  ///   保持登录；**不把访问凭据到期当成主动退出**；
+  /// - 刷新凭据本身失效、或管理端凭据失效：清除本机会话；
   /// - 准入被拒/未给出结论且当前是管理端 → 清除管理端会话（降级），
   ///   **不触碰员工端**；
   /// - 其它失败（网络、超时、契约未就绪）只记录，不登出。
-  Future<void> handleFailure(AppFailure failure) async {
+  ///
+  /// [allowRefresh] 为 false 时只处理失败，不再发起刷新请求。校验入口已经
+  /// 由适配器完成刷新，避免同一 401 触发两次刷新。
+  Future<void> handleFailure(
+    AppFailure failure, {
+    bool allowRefresh = true,
+  }) async {
     if (!_state.isSignedIn) {
       _set(_state.copyWith(failure: failure));
       return;
     }
+    AppFailure effectiveFailure = failure;
+    final AuthSession expected = _state.session!;
+    final String? refreshToken = expected.refreshToken;
+    final bool canRefresh =
+        allowRefresh &&
+        failure.requiresReauthentication &&
+        !endpoint.isAdmin &&
+        refreshToken != null &&
+        refreshToken.isNotEmpty;
+    if (canRefresh) {
+      final int epoch = _authEpoch;
+      final String token = expected.token;
+      try {
+        final AuthSession renewedRaw = await repository.refreshSession(
+          expected,
+        );
+        if (!_isCurrentSession(epoch, token)) {
+          return;
+        }
+        final AuthSession renewed = renewedRaw.refreshToken == null
+            ? renewedRaw.copyWith(refreshToken: refreshToken)
+            : renewedRaw;
+        AppFailure? warning;
+        try {
+          await _serializedStorage(() => store.write(endpoint, renewed));
+        } on Object catch (error, stackTrace) {
+          warning = _asStorageFailure(error, stackTrace);
+        }
+        if (!_isCurrentSession(epoch, token)) {
+          return;
+        }
+        _set(
+          AuthSessionState(
+            status: AuthStatus.signedIn,
+            session: renewed,
+            persistenceWarning: warning,
+          ),
+        );
+        return;
+      } on AppFailure catch (refreshFailure) {
+        if (!_isCurrentSession(epoch, token)) {
+          return;
+        }
+        if (!refreshFailure.requiresReauthentication) {
+          // 网络等问题无法确认刷新结果：保留登录态，下一次请求重试。
+          _set(_state.copyWith(failure: refreshFailure));
+          return;
+        }
+        // 刷新凭据已被撤销：按服务端结论登出。
+        effectiveFailure = refreshFailure;
+      } on Object catch (error, stackTrace) {
+        if (!_isCurrentSession(epoch, token)) {
+          return;
+        }
+        _set(_state.copyWith(failure: AppFailure.from(error, stackTrace)));
+        return;
+      }
+    }
     final shouldClear =
-        failure.requiresReauthentication ||
-        (endpoint.isAdmin && failure.blocksAdminWorkspace);
+        effectiveFailure.requiresReauthentication ||
+        (endpoint.isAdmin && effectiveFailure.blocksAdminWorkspace);
     if (!shouldClear) {
-      _set(_state.copyWith(failure: failure));
+      _set(_state.copyWith(failure: effectiveFailure));
       return;
     }
-    final AuthSession expected = _state.session!;
     final int epoch = ++_authEpoch;
     final warning = await _clearStored();
     if (epoch != _authEpoch || _state.session?.token != expected.token) {
@@ -515,7 +688,7 @@ class AuthSessionController extends ChangeNotifier {
     _set(
       AuthSessionState(
         status: AuthStatus.signedOut,
-        failure: failure,
+        failure: effectiveFailure,
         persistenceWarning: warning,
       ),
     );
@@ -570,6 +743,13 @@ class AuthSessionController extends ChangeNotifier {
       }
     }();
   }
+
+  /// 恢复期间是否已被登录/退出/新的恢复操作取代。
+  ///
+  /// 恢复不递增代次；登录、退出与失效清除会递增。写入本机前必须再检查，
+  /// 否则恢复期间发出的旧刷新结果可能在退出清理之后又写回存储。
+  bool _restoreSuperseded(int epoch) =>
+      epoch != _authEpoch || _state.status != AuthStatus.restoring;
 
   /// 异步结果回来时，原会话是否仍是当前状态。
   bool _isCurrentSession(int epoch, String token) =>
