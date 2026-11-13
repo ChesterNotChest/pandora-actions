@@ -788,13 +788,16 @@ Spec: [spec.md](spec.md)
 #### Scenario: 扩展匹配不改变授权分页
 
 - Test/check:
-  - [X] pandora_server/src/com/pandora/server/tests/TaskSearchSqliteTest.java::expandedPeopleSearchUsesTheSamePermissionStatusDateAndPageSet
-  - [X] pandora_server/src/com/pandora/server/tests/TaskSearchSqliteTest.java::keywordMatchesActiveAssignees
   - [X] pandora_server/src/com/pandora/server/tests/TaskKeywordMatcherTest.java::matchesLiteralPinyinInitialsAndPhone
   - [X] pandora_server/src/com/pandora/server/tests/TaskKeywordMatcherTest.java::acceptsOneCodePointInsertionDeletionOrReplacementInNameAndAccount
   - [X] pandora_server/src/com/pandora/server/tests/TaskKeywordMatcherTest.java::shortSymbolsEmptyAndPhoneTyposDoNotBecomeBroadMatches
   - [X] pandora_server/src/com/pandora/server/tests/TaskKeywordMatcherTest.java::matchesPolyphonicReadingsAndInitialsWithoutCombinatorialExpansion
-- Assertion scope: 拼音/首字母、错字与电话命中只作为候选，仍与查看范围、状态、日期共同过滤后计数分页；失效关联/停用账号不参与；单字符与 %/_ 保持字面匹配。
+  - [X] pandora_server/src/com/pandora/server/tests/TaskSearchSqliteTest.java::expandedPeopleSearchUsesTheSamePermissionStatusDateAndPageSet
+  - [X] pandora_server/src/com/pandora/server/tests/TaskSearchSqliteTest.java::keywordMatchesActiveAssignees
+  - [X] pandora_server/src/com/pandora/server/tests/LiteralKeywordMysqlTest.java::expandedAssigneeKeywordsPreserveAuthorizationAndPaginationOnMysql
+  - [X] pandora_server/src/com/pandora/server/tests/TaskRepositoryQueryContractTest.java::allSummaryQueriesCarryMineAndEventTypeFragments
+- Assertion scope: 全拼、首字母、无声调多音字、姓名插入/替换及账号插入/删除/替换、电话字面匹配通过；单字仍按字面命中，`%`、`_`、空串、电话错字不扩展匹配；MySQL 用例在管理员/外部人员两种身份下断言授权交集、状态/日期交集、total/分页、失效关联与停用账号；SQLite 用例在 `unrestricted=true` 夹具下只证明状态/日期交集与分页一致，不证明授权交集；`keywordMatchesActiveAssignees` 证明失效关联/停用账号不参与；四条摘要 JPQL（含人员查询）的 value/countQuery 含关键词、日期、逻辑删除、我的任务/事件类型片段与排序，但该契约用例未断言 creator/associated 可见范围。
+- Coverage note: `LiteralKeywordMysqlTest` 受 `PANDORA_MYSQL_TEST=true` 条件启用；其授权证据来自管理员可见、外部人员 0 结果。姓名删除组合未单列（现有用例覆盖姓名插入/替换与账号插入/删除/替换）。
 
 ### Requirement: 全天任务以业务日覆盖
 

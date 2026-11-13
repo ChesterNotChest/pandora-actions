@@ -5,6 +5,8 @@
 > Mapping-only：`已覆盖`/`部分覆盖`/`未覆盖` 依据测试源码中的 nodeid 与断言范围核对，**不表示本轮执行结果**；本次只修正映射，未重跑耗时测试。
 >
 > 本表聚焦本轮视图栏入口迁移及三个代表内容合同；未列出的拖动、详情、空状态等 Scenario 未在本次逐条重审。
+>
+> 2026-11-06 归档收口：旧表格保留为既有映射；`fix-task-tag-surfaces` 新增的候选任务行标签底色映射见文末 `Current Mapping`。
 
 ## 当前场景映射
 
@@ -36,3 +38,20 @@
 - 命令与环境：`flutter test --no-pub test/field/navigation test/field/personal_top_tasks test/field/journal test/field/home test/field/calendar test/api_field/profile_api_test.dart`；Windows 10，Flutter 3.47.5。
 - 结果：744 通过、0 失败、0 跳过。
 - 限制：未运行真实后端端到端；草稿保活是路由/widget 级验证，不是设备实测。
+
+## Current Mapping
+
+### Requirement: 候选任务行整行使用首标签底色
+
+#### Scenario: 候选行整行着色
+
+- Test/check:
+  - [X] pandora_actions/test/field/task_tags/task_tag_surfaces_test.dart::个人十大候选行最外层卡片背景取标签底色
+  - [X] pandora_actions/test/field/personal_top_tasks/personal_top_tasks_visual_test.dart::候选任务行整行标签底色 png
+- Assertion scope: 选择列表渲染带有效首标签 `#AABBCC` 的候选 `tagged` 与无标签候选 `untagged`，分别读取最外层 `PaperCard.color`；带标签行等于 `AppColors.light.tagTint('#AABBCC')`。视觉用例在真实候选页渲染同一底色并写出 PNG，不以左侧色条或 chip 代替整行背景。
+
+#### Scenario: 候选行无标签回退
+
+- Test/check:
+  - [X] pandora_actions/test/field/task_tags/task_tag_surfaces_test.dart::个人十大候选行最外层卡片背景取标签底色
+- Assertion scope: 无标签候选行最外层 `PaperCard.color` 等于 `AppColors.light.tagTint(null)`，即共享中性回退；同一用例同时断言带标签与无标签两行，避免只看局部装饰。

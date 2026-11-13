@@ -219,8 +219,8 @@ class _DepartmentDetail extends StatelessWidget {
         ),
     ];
     // 详情头部、资格说明与字段一起区内滚动，动作区固定在底部。
-    // 这样在 1024×768、字号 1.3 等详情高度较小时，固定块本身不会超过卡片高度
-    // 而溢出；关键动作始终可见，长内容滚动读到末尾。
+    // 动作区必须按内容高度布局；给它 Flexible(flex: 1) 会与滚动区各分一半
+    // 高度，1600×900 下成员与团队列表被压到半张卡片，1024×768 下只剩标题。
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -346,9 +346,7 @@ class _DepartmentDetail extends StatelessWidget {
             ),
           ),
         ),
-        Flexible(
-          child: SingleChildScrollView(child: _ActionArea(actions: actions)),
-        ),
+        _ActionArea(actions: actions),
       ],
     );
   }
@@ -522,9 +520,7 @@ class _TeamDetail extends StatelessWidget {
             ),
           ),
         ),
-        Flexible(
-          child: SingleChildScrollView(child: _ActionArea(actions: actions)),
-        ),
+        _ActionArea(actions: actions),
       ],
     );
   }
@@ -674,6 +670,7 @@ class _ActionArea extends StatelessWidget {
   Widget build(BuildContext context) {
     if (actions.isEmpty) return const SizedBox.shrink();
     return Column(
+      mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         const SizedBox(height: AppSpace.sm),

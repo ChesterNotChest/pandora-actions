@@ -264,3 +264,26 @@
   - [X] `pandora_server/src/com/pandora/server/tests/JournalMysqlTest.java::rewritePreservesIdentityAndRejectsHistoricalAndUnauthorizedWrites`
 - Assertion scope: 指向不存在创建人的保存返回 404。
 - Coverage note: 未断言记录数或孤立行，只断言状态码；不存在创建人由 `creator_id` 外键与用户存在性校验共同保证。
+
+### Requirement: 下级日志按人员日期筛选
+
+#### Scenario: 人员与日期共同过滤
+
+- Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/JournalMysqlTest.java::subordinatePersonAndDateFiltersKeepScopeSelfExclusionAndCounts
+  - [X] pandora_server/src/com/pandora/server/tests/JournalMysqlTest.java::subordinateListExcludesSelfAndHigherPositions
+  - [X] pandora_server/src/com/pandora/server/tests/JournalControllerTest.java::subordinateListCarriesAuthorFacts
+  - [ ] pandora_server/src/com/pandora/server/tests/JournalMysqlTest.java::subordinateDefaultTenBusinessDaysEmptyFilterAndTieOrdering（planned, 未创建）
+- Assertion scope: 人员关键词与日期范围共同过滤后只返回可见非本人日志；本人和更高职位不进入结果；大小写不敏感，`%` 是字面量；逆序日期返回 400；total 与分页同源，跨页内容不重复；HTTP 响应断言 `id`、`creatorId`、`creatorName`、`positionName`、`date`、`total`，未断言正文/摘要。
+- Coverage note: `JournalMysqlTest` 受 `PANDORA_MYSQL_TEST=true` 条件启用；`JournalControllerTest` 没有传入/断言 `creatorKeyword`、`start`、`end` 的 HTTP 参数透传，筛选参数在 controller 层的契约未被单独断言。默认最近十个业务日、空串等价未筛选、同日按 id 倒序没有直接断言：`subordinateListExcludesSelfAndHigherPositions` 只在单条今天记录下调用 null 日期，`subordinatePersonAndDateFilters...` 使用显式日期。待创建的计划用例覆盖这三项。
+
+### Requirement: 下级日志摘要整页携带标签
+
+#### Scenario: 单次批量读取与错误边界
+
+- Test/check:
+  - [X] pandora_actions/test/api_field/journal_api_test.dart::journal 下级日志：走 /api/journals/subordinates，映射姓名、职位与摘要
+  - [X] pandora_server/src/com/pandora/server/tests/AnnotationMysqlTest.java::subordinateJournalTagsAreBatchedAndFailuresRemainVisible
+  - [ ] pandora_actions/test/api_field/journal_api_test.dart::下级日志标签 id 被映射（planned, 未创建）
+- Assertion scope: 客户端调用 `/api/journals/subordinates` 只发出一次列表请求；服务端一页三条只对当前页 id 调用一次 `forTargets`，有标签/无标签结果正确，空页不查询，批量异常继续抛出；客户端断言 `content`/`colorTagHex`，未断言映射后的 `TagLabel.id`/`tagId`。
+- Coverage note: `AnnotationMysqlTest` 受 `PANDORA_MYSQL_TEST=true` 条件启用；`journal_api_test.dart` 的 JSON 带 `tagId`，但测试只断言 `content`/`hex`，标签 id 映射由待创建的计划用例覆盖。

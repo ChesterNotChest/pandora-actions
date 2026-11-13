@@ -6,6 +6,7 @@ import 'package:pandora_actions/field/api/field_data_sources.dart';
 import 'package:pandora_actions/field/features/ai/ai_analysis_repository.dart';
 import 'package:pandora_actions/field/features/calendar/calendar_repository.dart';
 import 'package:pandora_actions/field/features/daily_plans/daily_plans_repository.dart';
+import 'package:pandora_actions/field/features/holiday/holiday_store.dart';
 import 'package:pandora_actions/field/features/home/home_repository.dart';
 import 'package:pandora_actions/field/features/home/pending_review_probe.dart';
 import 'package:pandora_actions/field/features/journal/domain/journal_repository.dart';
@@ -71,6 +72,10 @@ class FieldPageDependencies {
   DailyPlansRepository get dailyPlansRepository =>
       dataSources?.dailyPlansRepository ??
       const UnavailableDailyPlansRepository();
+
+  /// 四处月历共享的公共节假日缓存；未接真实数据源时为 null（不显示标记）。
+  HolidayCalendarStore? get holidayCalendarStore =>
+      dataSources?.holidayCalendarStore;
 
   /// 目标员工的只读任务读取（必须由调用方传入人员 id）。
   FieldCalendarRepository? personCalendarRepository(String personId) =>

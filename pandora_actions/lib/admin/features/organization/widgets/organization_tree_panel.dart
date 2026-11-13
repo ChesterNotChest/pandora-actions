@@ -11,9 +11,17 @@ import 'organization_common.dart';
 /// 呈现部门 → 团队 → 负责人/成员摘要；筛选只作用于已读取的可见节点，
 /// 不伪造节点、不把维护范围当成查看范围。
 class OrganizationTreePanel extends StatefulWidget {
-  const OrganizationTreePanel({super.key, required this.controller});
+  const OrganizationTreePanel({
+    super.key,
+    required this.controller,
+    this.internallyScrollable = true,
+  });
 
   final AdminOrganizationController controller;
+
+  /// 固矮堆叠布局下由外层页面统一滚动：关闭树列表的独立滚动，
+  /// 避免滚轮被内层列表吞掉、外层详情无法到达。
+  final bool internallyScrollable;
 
   @override
   State<OrganizationTreePanel> createState() => _OrganizationTreePanelState();
@@ -148,7 +156,10 @@ class _OrganizationTreePanelState extends State<OrganizationTreePanel> {
               ],
               ...notices,
               const SizedBox(height: AppSpace.xs),
-              Expanded(child: _buildTreeList(context, controller)),
+              if (widget.internallyScrollable)
+                Expanded(child: _buildTreeList(context, controller))
+              else
+                _buildTreeList(context, controller),
             ],
           );
         },
@@ -161,26 +172,27 @@ class _OrganizationTreePanelState extends State<OrganizationTreePanel> {
     AdminOrganizationController controller,
   ) {
     if (controller.isFiltered && !controller.hasFilterMatches) {
-      return SingleChildScrollView(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            OrganizationNoticeBlock(
-              lines: <String>['没有匹配「${controller.filter.trim()}」的部门或团队。'],
-              icon: PaperGlyph.info,
-              tone: OrganizationNoticeTone.info,
-              semanticLabel: '筛选无结果',
-            ),
-            const SizedBox(height: AppSpace.sm),
-            PaperButton(
-              label: '清除筛选',
-              variant: PaperButtonVariant.secondary,
-              icon: PaperGlyph.close,
-              onPressed: _clearFilter,
-            ),
-          ],
-        ),
+      final Widget empty = Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          OrganizationNoticeBlock(
+            lines: <String>['没有匹配「${controller.filter.trim()}」的部门或团队。'],
+            icon: PaperGlyph.info,
+            tone: OrganizationNoticeTone.info,
+            semanticLabel: '筛选无结果',
+          ),
+          const SizedBox(height: AppSpace.sm),
+          PaperButton(
+            label: '清除筛选',
+            variant: PaperButtonVariant.secondary,
+            icon: PaperGlyph.close,
+            onPressed: _clearFilter,
+          ),
+        ],
       );
+      return widget.internallyScrollable
+          ? SingleChildScrollView(child: empty)
+          : empty;
     }
     final nodes = <Widget>[];
     for (final department in controller.visibleDepartments) {
@@ -222,6 +234,14 @@ class _OrganizationTreePanelState extends State<OrganizationTreePanel> {
           ),
         );
       }
+    }
+    if (!widget.internallyScrollable) {
+      // 不创建内层 Scrollable：外层页面接管滚轮，详情区才能被滚到。
+      return Column(
+        key: OrganizationKeys.treeList,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: nodes,
+      );
     }
     return ListView.builder(
       key: OrganizationKeys.treeList,

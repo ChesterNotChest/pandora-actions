@@ -223,9 +223,10 @@ class _AuditFilterBarState extends State<AuditFilterBar> {
               const double gap = AppSpace.md;
               const double epsilon = 0.5;
               // 参考图的七字段同一行：日期约 170、姓名 200、动作 160、
-              // 目标 150、结果 110、条数 70，间距约 16。这里以生产字体下
+              // 目标 150、结果 110、条数 96，间距约 16。这里以生产字体下
               // 各字段真正放得下内容的最小宽度为下限，再把多余宽度按权重
-              // 分给更需要横向空间的文本/下拉字段。
+              // 分给更需要横向空间的文本/下拉字段。条数 96 是「每页条数」
+              // 标签 + 下拉箭头在 1366 宽的真实浏览器里不再被截断的下限。
               final List<double> minWidths = <double>[
                 170,
                 170,
@@ -233,7 +234,7 @@ class _AuditFilterBarState extends State<AuditFilterBar> {
                 130,
                 120,
                 95,
-                65,
+                96,
               ].map((double base) => base * textScale).toList(growable: false);
               const List<double> weights = <double>[
                 0.3,

@@ -2,7 +2,7 @@
 
 规格：[spec.md](spec.md)
 
-本台账为本分支增量：只记录 `feat-tag-n-comment` 对任务首标签着色、独立状态表达和首页密度的修改；覆盖状态表示断言覆盖，运行结果单列。
+本台账记录 `feat-tag-n-comment` 与 `compact-task-table-tags` 的相关映射；覆盖状态表示断言覆盖，运行结果单列。
 
 ## 当前场景映射
 
@@ -65,6 +65,60 @@
   - [X] pandora_actions/test/field/profile/field_profile_page_test.dart::概览 SafeArea 保留：紧凑留白从安全区下方开始，子页返回栏恢复
 - Assertion scope: 「我的」概览保留 24px 紧凑留白、无完整空页眉/栏目名/返回/刷新；安全区后开始；资料/改密子页恢复标准页眉与返回。
 - Coverage note: 该场景是本次修改的 standard 要求中未改动的另一局部例外；保留映射用于证明修改首页段没有连带改掉「我的」。
+
+### Requirement: 字体具有中文层次并优先保证信息可读
+
+#### Scenario: 标题与正文同时呈现
+
+- Test/check:
+  - [X] pandora_actions/test/core/theme/app_theme_test.dart::字号/字重/行高逐档与规格一致
+  - [X] pandora_actions/test/core/theme/app_theme_test.dart::所有 Material 文字槽位使用内嵌字体与规定字号，包含登录标题
+- Assertion scope: 页面标题 `28 / 700 / 1.25`、区块标题 `20 / 600 / 1.3`、正文 `16 / 400 / 1.5`、密集数据字号 `14` 与行高 `1.5`、导航与标签 `14 / 600 / 1.4`；两套主题的所有 Material 文本槽位使用 `NotoSansSC` 且字号落在 `14 / 16 / 20 / 28`。
+- Coverage note: `AppTextStyles.dense.fontWeight` 未被断言，密集数据 `400` 字重仍为缺口；列出的测试也未渲染真实页面并排检查标题、正文和辅助说明，未断言辅助说明浅色/小字号可读性及具体页面层级。
+
+#### Scenario: 两主题与两端的标题字体一致
+
+- Test/check:
+  - [X] pandora_actions/test/core/theme/app_theme_test.dart::两主题的字级完全相同，只有颜色不同
+  - [X] pandora_actions/test/core/theme/app_theme_test.dart::主题带出内嵌中文字体与纸面底色
+  - [X] pandora_actions/test/core/theme/app_theme_test.dart::所有 Material 文字槽位使用内嵌字体与规定字号，包含登录标题
+- Assertion scope: 浅色与深色主题的正文 `body` 字号/字重/行高相同而颜色不同；页面标题仅字号相同被断言；两主题的 `bodyMedium`/`bodyLarge` 均使用 `NotoSansSC`；所有 Material 文本槽位使用内嵌字体且字号在 `14 / 16 / 20 / 28`。
+- Coverage note: 页面标题的 `fontWeight`、`height` 与颜色未被断言；`两主题的字级完全相同，只有颜色不同` 只针对页面标题断言了 `fontSize`，并断言正文尺寸/字重/行高/颜色及字体族。未分别实例化员工端与管理端页面；未验证运行时不会请求在线字体，也未断言标题不是图片。
+
+### Requirement: 圆角与间距使用有限的统一档位
+
+#### Scenario: 两端文字动作按钮采用胶囊外形
+
+- Test/check:
+  - [X] pandora_actions/test/core/theme/app_theme_test.dart::文字动作按钮为胶囊：圆角随高度取一半
+  - [X] pandora_actions/test/core/ui/paper_components_test.dart::主要按钮为胶囊，圆角随高度取一半
+  - [X] pandora_actions/test/core/ui/paper_components_test.dart::危险按钮：失败色实心 + 明确动作文字
+  - [X] pandora_actions/test/core/ui/paper_components_test.dart::次要按钮：纸面底色 + 1 像素主文字色轮廓
+  - [X] pandora_actions/test/core/ui/paper_components_test.dart::禁用：不接受操作
+  - [X] pandora_actions/test/core/ui/paper_components_test.dart::异步动作：显示进度并禁止重复提交，完成后恢复
+  - [X] pandora_actions/test/core/ui/paper_components_test.dart::失败不产生未处理异常，按钮回到可用状态（错误文字由调用方给出）
+  - [X] pandora_actions/test/core/ui/paper_components_test.dart::键盘焦点有清晰轮廓
+- Assertion scope: 主题层断言 filled、outlined、text 三种 `ButtonStyle` 的圆角均为 `24`；主要 `PaperButton` 使用主文字色实心、圆角为 `24`、高度 `48`；次要 `PaperButton` 使用纸面底色和 `1` 像素主文字色轮廓；危险 `PaperButton` 使用失败色实心、显示明确动作文字且圆角为 `24`；禁用按钮 `semantics.enabled=false`；异步动作显示进度、重复点击不产生第二次提交并在完成后恢复；失败用例断言无未处理异常且动作文字「保存」仍在，未断言 `Semantics.enabled`、`onPressed` 或 `busy`；焦点用例断言 `FocusNode` 可获焦、`FocusableActionDetector.enabled=true` 且存在 `DecoratedBox`。
+- Coverage note: 颜色角色由主要/次要/危险行覆盖；缺口为次要按钮动作文字「取消」未显式 `find.text`，失败后是否恢复可用/可点击未断言（只断言无异常与动作文字），按下反馈未断言，焦点用例只断言 `FocusNode`/`enabled`/`DecoratedBox` 而未断言轮廓颜色/粗细，员工端/管理端页面实例未分别渲染。
+
+#### Scenario: 多个页面并排检查
+
+- Test/check:
+  - [X] pandora_actions/test/core/theme/app_theme_test.dart::间距 / 圆角 / 轮廓 / 图标
+  - [X] pandora_actions/test/core/theme/app_theme_test.dart::输入框圆角 12，聚焦用 2 像素主文字色轮廓
+  - [X] pandora_actions/test/core/ui/paper_components_test.dart::内容表面、圆角 20；重点容器用 2 像素主文字色轮廓
+  - [X] pandora_actions/test/core/ui/paper_components_test.dart::所有状态含待关闭都显示完整名称，底色为低饱和半透明合成色
+  - [X] pandora_actions/test/core/ui/paper_components_test.dart::主要按钮为胶囊，圆角随高度取一半
+- Assertion scope: 共享间距档位为 `4 / 8 / 12 / 16 / 24 / 32`，圆角档位为 `8 / 12 / 20`，按钮胶囊半径 `24`；输入框圆角 `12`，卡片圆角 `20`，状态胶囊圆角 `8`，主要按钮胶囊半径 `24`。
+- Coverage note: 未并排渲染多个真实页面，也未断言页面间差异可由组件用途或信息密度解释；当前只验证共享档位与代表性组件取值。
+
+#### Scenario: 任务表格标签使用有界紧凑尺寸
+
+- Test/check:
+  - [X] pandora_actions/test/field/task_overview/task_table_test.dart::空标签不占位，负责人空值与详情失败保留，已有标签收紧
+  - [X] pandora_actions/test/field/annotations/tag_labels_test.dart::默认标签保持原字号、内边距和间距
+- Assertion scope: 任务表格标签 `TagLabels.compact=true`，标签文字 `fontSize=12`、`height=1.3`，容器内边距为水平 6、垂直 1，单个标签区高度小于 24；默认 `TagLabels` 仍保持 `Wrap.spacing=8`、`runSpacing=6`、容器内边距 `8×4`、圆角 `AppRadius.chipBorder`、圆点大小 10，高度大于 24。
+- Coverage note: 未断言紧凑标签间距 `4 / 2` 或紧凑圆角仍为 `8`；默认用例只以组件参数证明其他页面默认档位未变，未逐页渲染首页、日历、日志与详情。
 
 ### Requirement: 首页参考图局部视觉例外
 

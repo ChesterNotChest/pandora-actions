@@ -92,13 +92,13 @@ class TaskOverviewTable extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 mainAxisSize: MainAxisSize.min,
                 children: <Widget>[
-                  if (task.tags.isEmpty)
-                    _muted(context, '未设置')
-                  else
-                    TagLabels(tags: task.tags.take(2).toList()),
-                  if (task.tags.length > 2)
-                    _more(context, task.tags.length - 2, '标签'),
-                  const SizedBox(height: AppSpace.xxs),
+                  // 无标签时整段标签区不占位；负责人与详情读取失败仍保留明确提示。
+                  if (task.tags.isNotEmpty) ...[
+                    TagLabels(tags: task.tags.take(2).toList(), compact: true),
+                    if (task.tags.length > 2)
+                      _more(context, task.tags.length - 2, '标签'),
+                    const SizedBox(height: TaskTableSkin.tagGap),
+                  ],
                   Semantics(
                     button: true,
                     label: '查看任务详情',

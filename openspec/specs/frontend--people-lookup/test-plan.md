@@ -74,6 +74,7 @@ Mapping only. Each concrete test/check locator has its own nested checkbox: `[X]
 - Test/check:
   - [X] pandora_actions/test/shared/people_lookup_avatar_test.dart::人员行复用认证头像；无图回退姓名首字
 - Assertion scope: 有认证头像数据时人员行实际渲染 `UserAvatar` 图片，不使用姓名首字占位。
+- Coverage note: 该测试没有断言该人员行的名称、副标题或点击目标在头像存在时保持不变。
 
 #### Scenario: 无头像或读取失败
 

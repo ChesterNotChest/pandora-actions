@@ -9,6 +9,10 @@ import 'package:pandora_actions/core/ui/paper_ui.dart';
 import 'package:pandora_actions/field/navigation/field_page_dependencies.dart';
 import 'package:pandora_actions/field/navigation/field_page_visibility.dart';
 
+import '../../calendar/calendar_metrics.dart';
+import '../../holiday/holiday_models.dart';
+import '../../holiday/holiday_store.dart';
+import '../../holiday/ui/calendar_holiday_badge.dart';
 import '../domain/journal_day.dart';
 import '../domain/journal_draft_store.dart';
 import '../domain/journal_entry.dart';
@@ -27,6 +31,7 @@ class JournalCalendarPage extends StatefulWidget {
     this.navigator,
     this.clock,
     this.businessTime,
+    this.holidayCalendarStore,
     required this.editorBuilder,
   });
 
@@ -34,6 +39,7 @@ class JournalCalendarPage extends StatefulWidget {
   final JournalNavigator? navigator;
   final JournalClock? clock;
   final BusinessTime? businessTime;
+  final HolidayCalendarStore? holidayCalendarStore;
   final Widget Function(DateTime date) editorBuilder;
 
   @override
@@ -43,6 +49,7 @@ class JournalCalendarPage extends StatefulWidget {
 class _JournalCalendarPageState extends State<JournalCalendarPage>
     with WidgetsBindingObserver {
   JournalRepository? _repository;
+  HolidayCalendarStore? _holidayStore;
   late final JournalClock _clock = widget.clock ?? const SystemJournalClock();
   late BusinessTime _time;
   late DateTime _month;
@@ -89,6 +96,13 @@ class _JournalCalendarPageState extends State<JournalCalendarPage>
       _initialized = true;
     }
     final dependencies = FieldPageDependencies.of(context);
+    final HolidayCalendarStore? store =
+        widget.holidayCalendarStore ?? dependencies.holidayCalendarStore;
+    if (!identical(store, _holidayStore)) {
+      _holidayStore?.removeListener(_onHolidayChanged);
+      _holidayStore = store;
+      _holidayStore?.addListener(_onHolidayChanged);
+    }
     final repository =
         widget.repository ??
         JournalRepositoryScope.maybeOf(context) ??
@@ -140,6 +154,7 @@ class _JournalCalendarPageState extends State<JournalCalendarPage>
     if (!mounted || !_visible) return;
     final generation = ++_generation;
     final month = _month;
+    _ensureHolidayRange(month);
     setState(() {
       _loading = true;
       _error = null;
@@ -200,6 +215,21 @@ class _JournalCalendarPageState extends State<JournalCalendarPage>
         setState(() => _loading = false);
       }
     }
+  }
+
+  void _onHolidayChanged() {
+    if (mounted) setState(() {});
+  }
+
+  void _ensureHolidayRange(DateTime month) {
+    final HolidayCalendarStore? store = _holidayStore;
+    if (store == null) return;
+    unawaited(
+      store.ensureRange(
+        DateTime.utc(month.year, month.month),
+        DateTime.utc(month.year, month.month + 1),
+      ),
+    );
   }
 
   void _changeMonth(int offset) {
@@ -491,9 +521,12 @@ class _JournalCalendarPageState extends State<JournalCalendarPage>
                       final selected =
                           _selected != null &&
                           JournalBusinessDay.isSameDay(date, _selected!);
+                      final CalendarHolidayMark? holidayMark = _holidayStore
+                          ?.markFor(date);
                       return Semantics(
                         label:
-                            '${AppDate.day(date)}${isToday ? '，今天' : ''}，${written ? '已写日志' : '未写日志'}',
+                            '${AppDate.day(date)}${isToday ? '，今天' : ''}，${written ? '已写日志' : '未写日志'}'
+                            '${holidayMark == null ? '' : '，${holidayMark.semanticsLabel}'}',
                         selected: selected,
                         button: true,
                         child: Tooltip(
@@ -514,13 +547,30 @@ class _JournalCalendarPageState extends State<JournalCalendarPage>
                             // 已写填充由 JournalDayMarker 自己承担。
                             child: Padding(
                               padding: const EdgeInsets.all(2),
-                              child: Center(
-                                child: JournalDayMarker(
-                                  key: ValueKey('journal-day-marker-$number'),
-                                  day: date,
-                                  hasJournal: written,
-                                  isToday: isToday,
-                                  diameter: 36,
+                              child: SizedBox.expand(
+                                child: Stack(
+                                  children: <Widget>[
+                                    Center(
+                                      child: JournalDayMarker(
+                                        key: ValueKey(
+                                          'journal-day-marker-$number',
+                                        ),
+                                        day: date,
+                                        hasJournal: written,
+                                        isToday: isToday,
+                                        diameter: 36,
+                                      ),
+                                    ),
+                                    if (holidayMark != null)
+                                      Positioned(
+                                        top: 0,
+                                        right: 0,
+                                        child: CalendarHolidayBadge(
+                                          key: CalendarKeys.holidayBadge(date),
+                                          mark: holidayMark,
+                                        ),
+                                      ),
+                                  ],
                                 ),
                               ),
                             ),
@@ -665,6 +715,7 @@ class _JournalCalendarPageState extends State<JournalCalendarPage>
   @override
   void dispose() {
     _generation++;
+    _holidayStore?.removeListener(_onHolidayChanged);
     _dayTimer?.cancel();
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();

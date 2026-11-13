@@ -8,6 +8,7 @@ import 'package:pandora_actions/core/runtime/client_endpoint.dart';
 import 'package:pandora_actions/core/theme/app_theme.dart';
 import 'package:pandora_actions/core/ui/task_status.dart';
 import 'package:pandora_actions/field/features/daily_plans/daily_plan_models.dart';
+import 'package:pandora_actions/field/features/holiday/holiday_store.dart';
 import 'package:pandora_actions/field/features/home/home_models.dart';
 import 'package:pandora_actions/field/features/home/home_repository.dart';
 import 'package:pandora_actions/field/features/notifications/notification_repository.dart';
@@ -157,6 +158,7 @@ Future<void> pumpHome(
   bool withDownloads = false,
   SessionUser? user,
   AvatarRepository? avatarRepository,
+  HolidayCalendarStore? holidayCalendarStore,
   FieldPageDependencies? dependencies,
   FieldHomeClock? clock,
   EdgeInsets padding = EdgeInsets.zero,
@@ -213,6 +215,7 @@ Future<void> pumpHome(
               sessionKey: sessionKey,
               notificationRepository:
                   notificationRepository ?? FixedNotificationRepository(0),
+              holidayCalendarStore: holidayCalendarStore,
             ),
           ),
         ),

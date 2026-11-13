@@ -14,6 +14,7 @@ import 'package:pandora_actions/field/features/calendar/calendar_clock.dart';
 import 'package:pandora_actions/field/features/calendar/calendar_layout.dart';
 import 'package:pandora_actions/field/features/calendar/calendar_models.dart';
 import 'package:pandora_actions/field/features/calendar/calendar_repository.dart';
+import 'package:pandora_actions/field/features/holiday/holiday_store.dart';
 import 'package:pandora_actions/field/navigation/field_branch.dart';
 import 'package:pandora_actions/field/navigation/field_page_actions.dart';
 import 'package:pandora_actions/field/navigation/field_page_dependencies.dart';
@@ -136,6 +137,7 @@ Future<void> pumpCalendarPage(
   Size size = const Size(500, 1400),
   DateTime? businessToday,
   FieldPageDependencies? dependencies,
+  HolidayCalendarStore? holidayCalendarStore,
 }) async {
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1.0;
@@ -148,6 +150,7 @@ Future<void> pumpCalendarPage(
   Widget page = FieldCalendarPage(
     repository: repository,
     clock: fixedClock(businessToday ?? defaultBusinessToday),
+    holidayCalendarStore: holidayCalendarStore,
   );
   if (recorder != null) {
     page = FieldPageActionsScope(actions: recorder.actions, child: page);

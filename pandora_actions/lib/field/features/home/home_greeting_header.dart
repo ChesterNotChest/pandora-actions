@@ -22,6 +22,7 @@ class HomeGreetingHeader extends StatefulWidget {
     required this.businessTime,
     this.avatarRepository,
     this.isVisible = true,
+    this.trailing,
   });
 
   final SessionUser? user;
@@ -29,6 +30,7 @@ class HomeGreetingHeader extends StatefulWidget {
   final BusinessTime businessTime;
   final AvatarRepository? avatarRepository;
   final bool isVisible;
+  final Widget? trailing;
 
   static const Key nameKey = ValueKey<String>('home-greeting-name');
 
@@ -135,7 +137,7 @@ class _HomeGreetingHeaderState extends State<HomeGreetingHeader>
           Positioned(
             left: hasAvatar ? 61 * scale : 0,
             top: 0,
-            right: 0,
+            right: widget.trailing == null ? 0 : 56 * scale,
             child: Baseline(
               baseline: 46 * scale,
               baselineType: TextBaseline.alphabetic,
@@ -157,6 +159,14 @@ class _HomeGreetingHeaderState extends State<HomeGreetingHeader>
               ),
             ),
           ),
+          if (widget.trailing != null)
+            Positioned(
+              right: 0,
+              top: 15 * scale,
+              width: 48 * scale,
+              height: 48 * scale,
+              child: widget.trailing!,
+            ),
         ],
       ),
     );

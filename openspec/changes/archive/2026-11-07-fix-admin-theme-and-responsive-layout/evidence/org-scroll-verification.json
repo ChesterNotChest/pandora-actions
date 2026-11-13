@@ -1,0 +1,78 @@
+{
+  "viewport": {
+    "width": 800,
+    "height": 450,
+    "devicePixelRatio": 2
+  },
+  "wheelPoint": {
+    "x": 600,
+    "y": 360
+  },
+  "stages": {
+    "before": {
+      "deleteDepartment": {
+        "ariaLabel": "",
+        "left": 264,
+        "top": 1012,
+        "right": 384.984375,
+        "bottom": 1060,
+        "width": 120.984375,
+        "height": 48
+      },
+      "addDepartmentMember": {
+        "ariaLabel": "",
+        "left": 396.999755859375,
+        "top": 956,
+        "right": 548.484130859375,
+        "bottom": 1004,
+        "width": 151.484375,
+        "height": 48
+      }
+    },
+    "afterTreeWheel": {
+      "deleteDepartment": {
+        "ariaLabel": "",
+        "left": 264,
+        "top": 712,
+        "right": 384.984375,
+        "bottom": 760,
+        "width": 120.984375,
+        "height": 48
+      },
+      "addDepartmentMember": {
+        "ariaLabel": "",
+        "left": 396.999755859375,
+        "top": 656,
+        "right": 548.484130859375,
+        "bottom": 704,
+        "width": 151.484375,
+        "height": 48
+      }
+    },
+    "afterDetailWheel": {
+      "deleteDepartment": {
+        "ariaLabel": "",
+        "left": 264,
+        "top": 337,
+        "right": 384.984375,
+        "bottom": 385,
+        "width": 120.984375,
+        "height": 48
+      },
+      "addDepartmentMember": {
+        "ariaLabel": "",
+        "left": 396.999755859375,
+        "top": 300,
+        "right": 548.484130859375,
+        "bottom": 329,
+        "width": 151.484375,
+        "height": 29
+      }
+    }
+  },
+  "detailActionMovedByWheel": true,
+  "detailActionVisibleAfterDetailWheel": true,
+  "detailMemberActionVisibleAfterDetailWheel": true,
+  "memberVisibilityNote": "成员行由 admin_organization_responsive_test.dart 的 ensureVisible 回归覆盖；浏览器语义树中成员姓名同时出现在组织树与详情，不能用同名文本单独证明详情成员。",
+  "pass": true
+}

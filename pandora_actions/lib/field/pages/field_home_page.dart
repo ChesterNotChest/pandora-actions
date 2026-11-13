@@ -15,6 +15,7 @@ import '../../core/ui/paper_ui.dart';
 import '../features/daily_plans/daily_plans_controller.dart';
 import '../features/daily_plans/daily_plans_repository.dart';
 import '../features/daily_plans/daily_plans_section.dart';
+import '../features/holiday/holiday_store.dart';
 import '../features/home/home_bell_icon.dart';
 import '../features/home/home_controller.dart';
 import '../features/home/home_greeting_header.dart';
@@ -40,6 +41,7 @@ class FieldHomePage extends StatefulWidget {
     this.sessionKey,
     this.pendingReviewProbe,
     this.notificationRepository,
+    this.holidayCalendarStore,
   });
 
   /// 顶部公司摘要读取端口。
@@ -60,6 +62,9 @@ class FieldHomePage extends StatefulWidget {
   final PendingReviewProbe? pendingReviewProbe;
   final NotificationRepository? notificationRepository;
 
+  /// 公共节假日缓存；省略时读取页面依赖，未连接则不显示标记。
+  final HolidayCalendarStore? holidayCalendarStore;
+
   static const Key notificationBellKey = ValueKey<String>(
     'field-home-notification-bell',
   );
@@ -78,6 +83,7 @@ class _FieldHomePageState extends State<FieldHomePage> {
   FieldHomeClock? _dailyClock;
 
   final _bellKey = GlobalKey<NotificationBellState>();
+  final _dailySectionKey = GlobalKey<DailyPlansSectionState>();
 
   @override
   void initState() {
@@ -236,6 +242,7 @@ class _FieldHomePageState extends State<FieldHomePage> {
         _home.setVisible(value);
         daily.setVisible(value);
         if (value) {
+          _dailySectionKey.currentState?.refreshHolidayRange();
           unawaited(_home.loadAllIfNeeded());
           unawaited(daily.ensureLoaded(force: true));
         }
@@ -258,6 +265,19 @@ class _FieldHomePageState extends State<FieldHomePage> {
                 businessTime: businessTime,
                 avatarRepository: dependencies.avatarRepository,
                 isVisible: visible,
+                trailing: KeyedSubtree(
+                  key: FieldHomePage.notificationBellKey,
+                  child: NotificationBell(
+                    key: _bellKey,
+                    repository: widget.notificationRepository,
+                    size: 48 * layoutScale,
+                    icon: HomeBellIcon(
+                      size: 24 * layoutScale,
+                      color: palette.ink,
+                      fill: palette.bellFill,
+                    ),
+                  ),
+                ),
               ),
               SizedBox(
                 height: 126 * layoutScale,
@@ -268,28 +288,19 @@ class _FieldHomePageState extends State<FieldHomePage> {
                         controller: _home,
                         onExpand: (HomeSectionId section) =>
                             unawaited(_expand(section)),
-                        trailing: KeyedSubtree(
-                          key: FieldHomePage.notificationBellKey,
-                          child: NotificationBell(
-                            key: _bellKey,
-                            repository: widget.notificationRepository,
-                            size: 48 * layoutScale,
-                            icon: HomeBellIcon(
-                              size: 24 * layoutScale,
-                              color: palette.ink,
-                              fill: palette.bellFill,
-                            ),
-                          ),
-                        ),
                       ),
                 ),
               ),
               SizedBox(height: gap),
               Expanded(
                 child: DailyPlansSection(
+                  key: _dailySectionKey,
                   controller: daily,
                   businessTime: daily.businessTime,
                   isVisible: visible,
+                  holidayCalendarStore:
+                      widget.holidayCalendarStore ??
+                      dependencies.holidayCalendarStore,
                 ),
               ),
             ],

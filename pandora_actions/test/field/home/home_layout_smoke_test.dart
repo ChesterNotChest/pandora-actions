@@ -6,6 +6,7 @@ import 'package:pandora_actions/field/features/daily_plans/daily_plan_models.dar
 import 'package:pandora_actions/field/features/home/home_controller.dart';
 import 'package:pandora_actions/field/features/home/home_expanded_page.dart';
 import 'package:pandora_actions/field/features/home/home_grid.dart';
+import 'package:pandora_actions/field/features/home/home_greeting_header.dart';
 import 'package:pandora_actions/field/features/home/home_models.dart';
 import 'package:pandora_actions/field/features/home/home_tiles.dart';
 import 'package:pandora_actions/field/pages/field_home_page.dart';
@@ -118,8 +119,9 @@ void main() {
       final Rect summary = tester.getRect(find.byType(HomeSummaryStrip));
       final Rect taskPreview = tester.getRect(find.byType(HomeTaskTile));
       expect(before.overlaps(taskPreview), isFalse);
-      expect(summary.contains(before.topLeft), isTrue);
-      expect(summary.contains(before.bottomRight), isTrue);
+      final Rect header = tester.getRect(find.byType(HomeGreetingHeader));
+      expect(header.contains(before.center), isTrue);
+      expect(before.bottom, lessThanOrEqualTo(summary.top));
       expect(before.width, greaterThanOrEqualTo(48));
       expect(before.height, greaterThanOrEqualTo(48));
 

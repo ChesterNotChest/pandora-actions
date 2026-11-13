@@ -168,6 +168,26 @@ enum GoalViewState {
   const GoalViewState(this.value);
 }
 
+enum HolidayCalendarDayViewKind {
+  @JsonValue(null)
+  swaggerGeneratedUnknown(null),
+
+  @JsonValue('HOLIDAY_REST')
+  holidayRest('HOLIDAY_REST'),
+  @JsonValue('MAKEUP_WORK')
+  makeupWork('MAKEUP_WORK'),
+  @JsonValue('REGULAR_WORK')
+  regularWork('REGULAR_WORK'),
+  @JsonValue('WEEKEND_REST')
+  weekendRest('WEEKEND_REST'),
+  @JsonValue('UNKNOWN')
+  unknown('UNKNOWN');
+
+  final String? value;
+
+  const HolidayCalendarDayViewKind(this.value);
+}
+
 enum NotificationDetailEventType {
   @JsonValue(null)
   swaggerGeneratedUnknown(null),

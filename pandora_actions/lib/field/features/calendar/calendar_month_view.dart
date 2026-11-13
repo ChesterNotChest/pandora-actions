@@ -4,6 +4,8 @@ import 'package:flutter/material.dart';
 
 import '../../../core/theme/app_theme.dart';
 import '../../../core/ui/paper_ui.dart';
+import '../holiday/holiday_models.dart';
+import '../holiday/ui/calendar_holiday_badge.dart';
 import 'calendar_controller.dart';
 import 'calendar_date_math.dart';
 import 'calendar_layout.dart';
@@ -41,6 +43,9 @@ typedef CalendarMonthDayDecorator = Widget Function(
   required bool isSelected,
 });
 
+/// 某日期应显示的「休／班」；null 表示普通日、普通周末、未知或未读取。
+typedef CalendarHolidayMarkLookup = CalendarHolidayMark? Function(DateTime day);
+
 /// 月视图 —— 整月七列网格 + **连续跨天任务条**。
 ///
 /// 契约（`frontend--field-calendar`）：
@@ -69,6 +74,7 @@ class CalendarMonthView extends StatelessWidget {
     this.onOpenDayTasks,
     required this.onRetry,
     this.dayDecorator,
+    this.holidayMarkFor,
     this.hasJournalDay,
     this.onOpenJournalDay,
     this.focusDay,
@@ -77,6 +83,9 @@ class CalendarMonthView extends StatelessWidget {
 
   /// 可选日号装饰；仅目标员工视图使用。
   final CalendarMonthDayDecorator? dayDecorator;
+
+  /// 可选公共节假日标记查询；null 时不渲染「休／班」。
+  final CalendarHolidayMarkLookup? holidayMarkFor;
 
   /// 某业务日是否存在**已保存**日志。
   ///
@@ -151,6 +160,7 @@ class CalendarMonthView extends StatelessWidget {
             onOpenDayTasks: onOpenDayTasks,
             onRetry: onRetry,
             dayDecorator: dayDecorator,
+            holidayMarkFor: holidayMarkFor,
             hasJournalDay: hasJournalDay,
             onOpenJournalDay: onOpenJournalDay,
             focusDay: focusDay,
@@ -359,6 +369,7 @@ class _MonthBody extends StatelessWidget {
     required this.onOpenDayTasks,
     required this.onRetry,
     required this.dayDecorator,
+    required this.holidayMarkFor,
     required this.hasJournalDay,
     required this.onOpenJournalDay,
     required this.focusDay,
@@ -378,6 +389,7 @@ class _MonthBody extends StatelessWidget {
   final ValueChanged<DateTime>? onOpenDayTasks;
   final VoidCallback onRetry;
   final CalendarMonthDayDecorator? dayDecorator;
+  final CalendarHolidayMarkLookup? holidayMarkFor;
   final bool Function(DateTime day)? hasJournalDay;
   final ValueChanged<DateTime>? onOpenJournalDay;
   final DateTime? focusDay;
@@ -425,6 +437,7 @@ class _MonthBody extends StatelessWidget {
           onOpenTask: onOpenTask,
           onOpenDayTasks: onOpenDayTasks,
           dayDecorator: dayDecorator,
+          holidayMarkFor: holidayMarkFor,
           hasJournalDay: hasJournalDay,
           onOpenJournalDay: onOpenJournalDay,
         );
@@ -539,6 +552,7 @@ class _MonthWeeks extends StatelessWidget {
     required this.onOpenTask,
     required this.onOpenDayTasks,
     required this.dayDecorator,
+    required this.holidayMarkFor,
     required this.hasJournalDay,
     required this.onOpenJournalDay,
   });
@@ -554,6 +568,7 @@ class _MonthWeeks extends StatelessWidget {
   final ValueChanged<String>? onOpenTask;
   final ValueChanged<DateTime>? onOpenDayTasks;
   final CalendarMonthDayDecorator? dayDecorator;
+  final CalendarHolidayMarkLookup? holidayMarkFor;
   final bool Function(DateTime day)? hasJournalDay;
   final ValueChanged<DateTime>? onOpenJournalDay;
 
@@ -588,6 +603,7 @@ class _MonthWeeks extends StatelessWidget {
             onOpenTask: onOpenTask,
             onOpenDayTasks: onOpenDayTasks,
             dayDecorator: dayDecorator,
+            holidayMarkFor: holidayMarkFor,
             hasJournalDay: hasJournalDay,
             onOpenJournalDay: onOpenJournalDay,
           ),
@@ -628,6 +644,7 @@ class CalendarMonthWeekRow extends StatelessWidget {
     required this.onOpenTask,
     required this.onOpenDayTasks,
     required this.dayDecorator,
+    this.holidayMarkFor,
     required this.hasJournalDay,
     required this.onOpenJournalDay,
     this.rowKey,
@@ -649,6 +666,7 @@ class CalendarMonthWeekRow extends StatelessWidget {
   final ValueChanged<String>? onOpenTask;
   final ValueChanged<DateTime>? onOpenDayTasks;
   final CalendarMonthDayDecorator? dayDecorator;
+  final CalendarHolidayMarkLookup? holidayMarkFor;
   final bool Function(DateTime day)? hasJournalDay;
   final ValueChanged<DateTime>? onOpenJournalDay;
   final int laneCount;
@@ -734,6 +752,7 @@ class CalendarMonthWeekRow extends StatelessWidget {
                             onSelectDay: onSelectDay,
                             onOpenDayTasks: onOpenDayTasks,
                             dayDecorator: dayDecorator,
+                            holidayMarkFor: holidayMarkFor,
                             hasJournalDay: hasJournalDay,
                             onOpenJournalDay: onOpenJournalDay,
                             compact: compact,
@@ -795,6 +814,7 @@ class _MonthDayCell extends StatelessWidget {
     required this.onSelectDay,
     required this.onOpenDayTasks,
     required this.dayDecorator,
+    this.holidayMarkFor,
     required this.hasJournalDay,
     required this.onOpenJournalDay,
     required this.compact,
@@ -812,6 +832,7 @@ class _MonthDayCell extends StatelessWidget {
   final ValueChanged<DateTime>? onSelectDay;
   final ValueChanged<DateTime>? onOpenDayTasks;
   final CalendarMonthDayDecorator? dayDecorator;
+  final CalendarHolidayMarkLookup? holidayMarkFor;
   final bool Function(DateTime day)? hasJournalDay;
   final ValueChanged<DateTime>? onOpenJournalDay;
   final bool compact;
@@ -841,6 +862,7 @@ class _MonthDayCell extends StatelessWidget {
     final bool hasJournal = hasJournalDay?.call(day) ?? false;
     final bool hasJournalAction =
         hasJournal && onOpenJournalDay != null && hasJournalDay != null;
+    final CalendarHolidayMark? holidayMark = holidayMarkFor?.call(day);
     final Widget marker = _marker(context, dateRow);
     // 目标月历没有日期格点击；marker 的数字不进入整格语义，避免重复朗读。
     final Widget visibleMarker = canOpenWeek
@@ -852,6 +874,7 @@ class _MonthDayCell extends StatelessWidget {
       if (isToday) '今天',
       if (isSelected) '所选日期',
       if (hasJournal) '已写日志',
+      if (holidayMark != null) holidayMark.semanticsLabel,
       if (hiddenCount > 0) '还有 $hiddenCount 个任务未显示',
       if (canOpenWeek) '点击进入所在周',
       if (canSelect) '点击选择这一天',
@@ -883,13 +906,30 @@ class _MonthDayCell extends StatelessWidget {
         ),
       ],
     );
+    final Widget contentWithHoliday = holidayMark == null
+        ? content
+        : Stack(
+            clipBehavior: Clip.none,
+            children: <Widget>[
+              content,
+              Positioned(
+                top: topPadding,
+                right: 0,
+                child: CalendarHolidayBadge(
+                  key: CalendarKeys.holidayBadge(day),
+                  mark: holidayMark,
+                  compact: compact,
+                ),
+              ),
+            ],
+          );
 
     if (cellActionable) {
       final Widget cell = GestureDetector(
         key: CalendarKeys.dayCell(day),
         behavior: HitTestBehavior.opaque,
         onTap: cellAction,
-        child: content,
+        child: contentWithHoliday,
       );
       if (!hasJournalAction) {
         return Semantics(
@@ -917,7 +957,13 @@ class _MonthDayCell extends StatelessWidget {
               child: cell,
             ),
           ),
-          _journalMarkerAction(context, dateRow, topPadding, marker),
+          _journalMarkerAction(
+            context,
+            dateRow,
+            topPadding,
+            marker,
+            holidayMark,
+          ),
         ],
       );
     }
@@ -928,7 +974,7 @@ class _MonthDayCell extends StatelessWidget {
         container: true,
         selected: isSelected,
         label: cellLabel,
-        child: content,
+        child: contentWithHoliday,
       );
     }
 
@@ -939,10 +985,10 @@ class _MonthDayCell extends StatelessWidget {
             container: true,
             selected: isSelected,
             label: cellLabel,
-            child: content,
+            child: contentWithHoliday,
           ),
         ),
-        _journalMarkerAction(context, dateRow, topPadding, marker),
+        _journalMarkerAction(context, dateRow, topPadding, marker, holidayMark),
       ],
     );
   }
@@ -952,6 +998,7 @@ class _MonthDayCell extends StatelessWidget {
     double dateRow,
     double topPadding,
     Widget marker,
+    CalendarHolidayMark? holidayMark,
   ) => Positioned(
     top: topPadding,
     left: 0,
@@ -964,7 +1011,9 @@ class _MonthDayCell extends StatelessWidget {
           button: true,
           label:
               '${AppDate.day(day)}'
-              '${isToday ? '，今天' : ''}，已写日志，打开日志全文',
+              '${isToday ? '，今天' : ''}'
+              '${holidayMark == null ? '' : '，${holidayMark.semanticsLabel}'}'
+              '，已写日志，打开日志全文',
           onTap: () => onOpenJournalDay!(day),
           excludeSemantics: true,
           child: GestureDetector(
@@ -992,6 +1041,16 @@ class _MonthDayCell extends StatelessWidget {
     final CalendarWeekGeometry? geometry = weekGeometry;
     if (geometry != null) {
       final bool selected = isToday || isSelected;
+      final bool weekend = _isWeekend;
+      final Color color = inMonth
+          ? (weekend
+                ? (geometry.weekendDateColor ??
+                      AppTheme.colors(context).inkMuted)
+                : geometry.dateColor)
+          : (weekend
+                ? (geometry.adjacentWeekendDateColor ??
+                      geometry.adjacentDateColor.withValues(alpha: 0.7))
+                : geometry.adjacentDateColor);
       return SizedBox(
         width: dateRow,
         height: dateRow,
@@ -1024,9 +1083,7 @@ class _MonthDayCell extends StatelessWidget {
                       fontFamily: AppTheme.fontFamily,
                       fontSize: geometry.dateFontSize,
                       height: 1,
-                      color: inMonth
-                          ? geometry.dateColor
-                          : geometry.adjacentDateColor,
+                      color: color,
                       fontWeight: inMonth || selected
                           ? FontWeight.w600
                           : FontWeight.w400,
@@ -1041,6 +1098,10 @@ class _MonthDayCell extends StatelessWidget {
     }
     final AppColors colors = AppTheme.colors(context);
     final AppTextStyles text = AppTheme.text(context);
+    final bool weekend = _isWeekend;
+    final Color dateColor = inMonth
+        ? (weekend ? colors.inkMuted : colors.ink)
+        : (weekend ? colors.inkMuted.withValues(alpha: 0.7) : colors.inkMuted);
     return Container(
       width: dateRow,
       height: dateRow,
@@ -1052,7 +1113,7 @@ class _MonthDayCell extends StatelessWidget {
       child: Text(
         '${day.day}',
         style: text.body.copyWith(
-          color: inMonth ? colors.ink : colors.inkMuted,
+          color: dateColor,
           fontSize: compact ? CalendarMetrics.compactMonthDateFontSize : null,
           height: compact ? 1 : null,
           fontWeight: inMonth || isToday || isSelected
@@ -1063,6 +1124,9 @@ class _MonthDayCell extends StatelessWidget {
       ),
     );
   }
+
+  bool get _isWeekend =>
+      day.weekday == DateTime.saturday || day.weekday == DateTime.sunday;
 }
 
 /// 连续跨天任务条：周内一根，标题单行；跨周边界用 chevron 表达续接。

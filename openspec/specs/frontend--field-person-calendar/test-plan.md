@@ -138,7 +138,8 @@ Spec: [spec.md](spec.md)
 
 - Test/check:
   - [X] pandora_actions/test/field/person_calendar/person_calendar_marker_test.dart::savedLogDayUsesSharedMintFillAndOpensExistingFullText
-- Assertion scope: 日号用共享浅绿 marker；数字是独立按钮，点击打开该日志既有全文；非本人/历史按原规则只读；月/周/日视图分别覆盖。
+- Assertion scope: 月份日号显示共享浅绿 marker，数字是独立按钮，点击打开该日志既有全文；本用例只覆盖月视图，不切换周/日。
+- Coverage note: 周/日视图的 marker 显示与日志动作没有在本用例中断言；目标页复用同一 marker widget 由“选中不叠加内环”中的 `targetUsesSharedJournalDayMarkerWidget` 覆盖，但该断言也不是周/日视图切换。
 
 #### Scenario: 本人目标的今天日志
 
@@ -187,23 +188,28 @@ Spec: [spec.md](spec.md)
   - [X] pandora_actions/test/field/person_calendar/person_calendar_layout_test.dart::sixWeekMonthUsesSameBoundedCardAndScroll
   - [X] pandora_actions/test/field/person_calendar/big_brother_person_detail_screenshot_test.dart::person detail month week day 390 png
   - [X] pandora_actions/test/field/person_calendar/big_brother_person_detail_screenshot_test.dart::person detail six week month png
-- Assertion scope: 390×844/1.0 月卡宽 358、高 396，360×800/1.3 月卡用可用宽（约 328）×396；3 lane、任务字约 11px、周行约 88px；默认内滚至 selectedDay 附近且至少 3 个完整周日期+任务可见；6 周月（2026-08）只改滚动、不缩字/不减 lane；保留任务颜色/跨天/三行/`+n`，任务条进既有详情。
+- Assertion scope: 390×844/1.0 月卡宽 358、高 396，360×800/1.3 月卡用可用宽（约 328）×396；3 lane、任务字约 11px、周行约 88px、至少 3 个完整周日期+任务可见；6 周月（2026-08）只改滚动、不缩字/不减 lane；保留任务颜色/跨天/三行/`+n`，任务条进既有详情。默认内滚至 selectedDay 附近没有由这些用例读取滚动偏移。
+- Coverage note: 没有测试断言月卡初始滚动位置或 selectedDay 附近的偏移；`compactMonthCardKeeps3Lanes...` 只证明 lane/字号/行高/完整周数，不能替代“默认内滚”的证明。
 
 #### Scenario: 周任务泳道与日志日轴
 
 - Test/check:
   - [X] pandora_actions/test/field/person_calendar/person_calendar_week_test.dart::weekReusesOwnSwimlanesAndJournalDayAxis
   - [X] pandora_actions/test/field/person_calendar/person_calendar_week_test.dart::weekDayNumberOpensJournalFullText
-  - [X] pandora_actions/test/field/person_calendar/person_calendar_week_test.dart::weekOverlapUsesExistingAlgorithmPlusN
+  - [X] pandora_actions/test/field/person_calendar/person_calendar_week_test.dart::personWeek_threeOverlaps_showThreeColumnsWithoutPlusN
+  - [X] pandora_actions/test/field/person_calendar/person_calendar_week_test.dart::personWeek_fourOverlaps_showThirdColumnPlus4_andPopoverAll
+  - [X] pandora_actions/test/field/person_calendar/person_calendar_week_test.dart::personWeek_longAB_stayContinuousInCompactHeight396
   - [X] pandora_actions/test/field/person_calendar/big_brother_person_detail_screenshot_test.dart::person detail month week day 390 png
   - [X] pandora_actions/test/field/person_calendar/big_brother_person_detail_screenshot_test.dart::person detail month 360 text130 png
-- Assertion scope: 周卡 390×844/1.0 宽 358、高 396，360×800/1.3 用可用宽（约 328）×396；7 日日期轴+全天跨天条+真实时轴（图稿约 09:00–13:00）+3 lane；重叠沿既有算法用 `+N` 聚合，不引入新算法/不横向挤压；复用任务数据/权限/导航，不铺满整页/长周小时画布；日期轴共享 marker/今天边框；有日志日号优先全文、空日号进日；单张资料卡在区外。
+- Assertion scope: 周卡 390×844/1.0 宽 358、高 396，360×800/1.3 用可用宽（约 328）×396；7 日日期轴+全天跨天条+真实时轴（图稿约 09:00–13:00）+3 lane；同日重叠复用连通组峰值列宽与最多三列布局：纯 3 条显示三个直显列且无 `+n`，4 条时第三列显示 `+4` 且浮窗列出 A/B/C/D 全部活动任务（含前两列直显项）；A/B 在 396 高卡内保持同列连续矩形；复用任务数据/权限/导航，不铺满整页/长周小时画布；日期轴共享 marker/今天边框；有日志日号优先全文、空日号进日；单张资料卡在区外。
+- Coverage note: 没有单条用例同时覆盖「396 高卡内滚动 + 三种重叠密度 + 浮窗全部状态」；`weekReuses...` 覆盖紧凑宿主与滚动，三个 `personWeek_*` 用例分别覆盖 3 条、4 条浮窗和 A/B 连续。旧定位已由上述实际用例替换，不能再用旧定位作为旧聚合算法仍生效的证据。
 
 #### Scenario: 日视图今日日志区
 
 - Test/check:
   - [X] pandora_actions/test/field/person_calendar/person_calendar_day_log_test.dart::dayViewShowsSavedLogSummaryOrNotRecorded
-- Assertion scope: 日视图顶部（默认今天）有已保存日志显示摘要/全文入口；没有已保存日志显示真实“未记录”，草稿/失败不冒充已记录，不渲染伪入口。
+- Assertion scope: 日视图顶部（默认今天）有已保存日志显示摘要/全文入口；没有已保存日志显示真实“未记录”。
+- Coverage note: 映射用例只覆盖已保存日志与空仓库，没有在日视图顶部注入草稿或日志读取失败；`draftOrFailureDoesNotFillDay` 属于月 marker/整页失败场景，不是日视图日志条。因此本行不证明“草稿/失败不冒充”的日视图行为。
 
 #### Scenario: 日视图任务列表
 
@@ -211,13 +217,16 @@ Spec: [spec.md](spec.md)
   - [X] pandora_actions/test/field/person_calendar/person_calendar_day_log_test.dart::dayViewReusesOriginalDayTaskList
   - [X] pandora_actions/test/field/person_calendar/big_brother_person_detail_screenshot_test.dart::person detail month week day 390 png
   - [X] pandora_actions/test/field/person_calendar/big_brother_person_detail_screenshot_test.dart::person detail month 360 text130 png
-- Assertion scope: 日卡 358×396，顶部日志摘要约 96 高（已记录/查看全文或真实未记录），下方紧凑任务行；常规 fixture 至少 3 项可读，更大字号卡内滚动；复用任务数据/权限/导航/点击/分页；单张资料卡在区外。
+- Assertion scope: 日卡 358×396，顶部日志摘要约 96 高（已记录/查看全文或真实未记录），下方存在共享 `CalendarDayView`/`dayList` 与原日任务列表；390×844/1.0 常规 fixture 3 项可见；360×800/1.3 下卡片保持 396 高，切周/日无异常；单张资料卡在区外。
+- Coverage note: `dayViewReusesOriginalDayTaskList` 只证明共享 `CalendarDayView`/`dayList` 结构和 1 条任务可见；两张截图只补 3 项可见与无异常。没有映射断言点击任务、权限拒绝、分页，也没有验证日列表对原权限/导航的实际委托。`person detail month 360 text130 png` 还没有断言大字号任务文字可读或卡内滚动偏移；“更大字号可卡内滚动”仍无直接断言。
 
 #### Scenario: 目标员工的任务集合
 
 - Test/check:
   - [X] pandora_actions/test/field/person_calendar/person_calendar_task_parity_test.dart::targetOnlyActiveClosedAssignedAcrossLevels
-- Assertion scope: 待审核/已驳回/仅创建未关联不进入日/周/月视图；有效关联 IN_PROGRESS/CLOSED 进入。
+  - [X] pandora_actions/test/api_field/calendar_api_test.dart::待关闭保留在人员详情日历 1 天查询中
+- Assertion scope: 月视图 fixture 只放入 ongoing/closed 正向任务并显示其月条；人员详情请求的 `status` 包含 `TO_BE_CLOSED`，响应的待关闭任务保留 `TaskStatus.toBeClosed`。没有构造待审核、已驳回或仅创建未关联的负向夹具，也没有切换日/周/月验证排除。
+- Coverage note: 该映射只证明月视图正向显示与人员详情请求状态集，不证明“待审核/已驳回/仅创建未关联不进入日/周/月”的完整排除；也不能把 `targetOnlyActiveClosedAssignedAcrossLevels` 的名称当作跨视图负向断言。
 
 #### Scenario: 业务时区边界
 
@@ -245,6 +254,37 @@ Spec: [spec.md](spec.md)
   - [X] pandora_actions/test/field/person_calendar/person_calendar_month_journal_test.dart::monthJournalListCountsUniqueSavedBusinessDatesAndDoesNotRequestNewApi
   - [X] pandora_actions/test/field/person_calendar/person_calendar_page_test.dart::logOrTaskFailureOrTargetValidationFailureShowsWholePageRetry
 - Assertion scope: selectedDay 2026-10-01、周周一 2026-09-28 时，资料卡标签 `2026年9月 · 完成率` 与列表标题 `2026年10月 · 日志` 同时存在且不混月；列表按 selectedDay 所属月从已装两月缓存取摘要；`N 天` 为已保存日志业务日期去重数（非自然日数）；有/空列表真实，点击进既有只读全文；不新增 API/请求、不编辑/补写；三源初始失败复用整页清空测试。
+
+### Requirement: 人员详情紧凑日卡整卡使用首标签底色
+
+#### Scenario: 紧凑日卡整卡着色
+
+- Test/check:
+  - [X] pandora_actions/test/field/task_tags/task_tag_surfaces_test.dart::日视图完整卡与紧凑卡的最外层背景都取标签底色
+- Assertion scope: 以 `CalendarDayView(compact: true)` 渲染带有效首标签 `#AABBCC` 的任务，按 `CalendarKeys.dayTaskItem('tagged')` 读取最外层 `PaperCard.color`，断言等于 `AppColors.light.tagTint('#AABBCC')`，不是只看左侧色条或状态 chip。
+- Coverage note: 该用例直接渲染紧凑 `CalendarDayView`，不是完整人员详情页；人员详情页的紧凑卡截图存在，但未在该用例中断言整卡 `PaperCard.color`。
+
+#### Scenario: 紧凑日卡无标签回退
+
+- Test/check:
+  - [X] pandora_actions/test/field/task_tags/task_tag_surfaces_test.dart::日视图完整卡与紧凑卡的最外层背景都取标签底色
+- Assertion scope: 同一紧凑渲染中的无标签任务 `PaperCard.color` 等于 `AppColors.light.tagTint(null)`；完整卡与紧凑卡共用该断言循环，覆盖无标签中性回退。
+
+### Requirement: 人员详情月溢出任务行整行使用首标签底色
+
+#### Scenario: 溢出列表行整行着色
+
+- Test/check:
+  - [X] pandora_actions/test/field/task_tags/task_tag_surfaces_test.dart::人员详情月 +n 列表任务行最外层 tileColor 取标签底色
+  - [X] pandora_actions/test/field/person_calendar/big_brother_field_screenshot_test.dart::employee month plus n task rows use tag tint png
+- Assertion scope: 人员详情月 `+n` 简单任务列表中的第一条带标签任务，其 `ListTile.tileColor` 等于 `AppColors.light.tagTint('#AABBCC')`；截图用例在真实人员详情页渲染同一天的五条任务并写出 PNG，覆盖整行标签底色，不以头像圆点或标签 chip 代替。
+- Coverage note: widget 用例直接断言 `ListTile.tileColor`；截图用例证明真实页面渲染与落图，但不在截图断言中读取 `tileColor`。
+
+#### Scenario: 溢出列表行无标签回退
+
+- Test/check:
+  - [X] pandora_actions/test/field/task_tags/task_tag_surfaces_test.dart::人员详情月 +n 列表任务行最外层 tileColor 取标签底色
+- Assertion scope: 同一 `+n` 列表第二条无标签任务的 `ListTile.tileColor` 等于 `AppColors.light.tagTint(null)`，证明无标签时仍走共享中性回退。
 
 ### Requirement: 本人视图不变而目标交互与状态如实呈现
 
@@ -275,7 +315,7 @@ Spec: [spec.md](spec.md)
   - [X] pandora_actions/test/field/person_calendar/big_brother_person_detail_screenshot_test.dart::person detail month week day 390 png
   - [X] pandora_actions/test/field/person_calendar/big_brother_person_detail_screenshot_test.dart::person detail month 360 text130 png
   - [X] pandora_actions/test/field/person_calendar/big_brother_person_detail_screenshot_test.dart::person detail six week month png
-- Assertion scope: selectedDay 2026-09-30 时月=2026-09、周=2026-09-28–10-04（资料卡统计 2026-09）、日=2026-09-30（统计 2026-09）；切换模式不改 selectedDay；月日期格点击只更新 selectedDay、不自动切视图；翻月同日夹月底、翻周±7、翻日±1；周日期轴空日号点 10-01 后 selectedDay/日统计月为 2026-10，有日志日号优先全文；单张资料卡 390×844/1.0 基线宽 358/高 112、360×800/1.3 可用宽约 328/最小高 112 可自然增高不裁字，在日历区外，日历卡 390 下 358×396/360 下可用宽×396；同一 fixture 切换日/周/月前后卡外资料卡/日志列表屏幕位置不变；390×844/1.0 至少 3 个完整周、月 3 lane/任务字约 11px/周行约 88px；周 7 日轴+全天+09:00–13:00 时轴，重叠沿既有算法 `+N`；日常规 fixture 至少 3 项；360×800/1.3 与 390×844/1.0 日期/小时行沿共享 metrics 可读、无 overflow、不缩字/不减 lane/不 FittedBox/不强制 textScale1，内部可滚动且外层可达资料卡/日志列表；fixture 固定林知远/13800002026/zhiyuan.lin@pandora.example/21-24=88%。
+- Assertion scope: selectedDay 2026-09-30 时月=2026-09、周=2026-09-28–10-04（资料卡统计 2026-09）、日=2026-09-30（统计 2026-09）；切换模式不改 selectedDay；月日期格点击只更新 selectedDay、不自动切视图；翻月同日夹月底、翻周±7、翻日±1；周日期轴空日号点 10-01 后 selectedDay/日统计月为 2026-10，有日志日号优先全文；单张资料卡 390×844/1.0 基线宽 358/高 112、360×800/1.3 可用宽约 328/最小高 112 可自然增高不裁字，在日历区外，日历卡 390 下 358×396/360 下可用宽×396；同一 fixture 切换日/周/月前后卡外资料卡/日志列表屏幕位置不变；390×844/1.0 至少 3 个完整周、月 3 lane/任务字约 11px/周行约 88px；周 7 日轴+全天+09:00–13:00 时轴；日常规 fixture 至少 3 项；360×800/1.3 与 390×844/1.0 日期/小时行沿共享 metrics 可读、无 overflow、不缩字/不减 lane/不 FittedBox/不强制 textScale1，内部可滚动且外层可达资料卡/日志列表；fixture 固定林知远/13800002026/zhiyuan.lin@pandora.example/21-24=88%。
 
 #### Scenario: 查询窗口按视图
 
@@ -470,3 +510,29 @@ Spec: [spec.md](spec.md)
   - [X] `pandora_actions/test/field/calendar/calendar_week_grid_test.dart::weekGrid_verticalScrollDoesNotChangeWeek`
 - Assertion scope: 本人月视图无 `JournalDayMarker`/目标日志动作且今天日期格存在；日→周→日路径可到达 `CalendarWeekView`/`CalendarDayView`。本人日历纵滑翻月、横滑翻周/翻日测试断言视图层级和查询范围；周视图纵向滚动测试断言滚动偏移增加、查询调用数不变、七个日期轴仍在。
 - Coverage note: 没有直接以待测 key 断言本人主日历“不存在目标人员资料卡”；该行为由本人页面既有结构和 `selfMonthView...` 的无目标日志装饰断言间接覆盖。新增的人员详情横滑测试不运行本人主日历路径，主日历回归由上述既有测试守护。
+
+### Requirement: 人员详情头像槽复用认证头像
+
+#### Scenario: 详情显示真实头像
+
+- Test/check:
+  - [X] pandora_actions/test/field/person_calendar/person_detail_avatar_test.dart::人员详情从统一认证端口显示真实头像
+  - [ ] pandora_actions/test/field/person_calendar/person_detail_avatar_test.dart::详情真实头像加载时姓名与职位保持原数据（planned, 未创建）
+- Assertion scope: 人员详情头像槽内部渲染真实 `Image`，不出现文字回退，无异常；现有 locator 未断言姓名文本或职位。
+- Coverage note: 同文件另一用例只断言 `person-detail-name` key 存在，未断言其文本；`person-detail-position` 没有断言。待创建的计划用例用于覆盖“姓名与职位仍按原数据呈现”。
+
+#### Scenario: 无头像或失败
+
+- Test/check:
+  - [X] pandora_actions/test/field/person_calendar/person_detail_avatar_test.dart::人员详情已有头像槽使用统一头像组件并保留文字回退
+  - [X] pandora_actions/test/shared/user_avatar_test.dart::读取失败回退文字，不显示破图
+- Assertion scope: 人员详情无头像时显示 `person-detail-avatar-initial` 和姓名首字；通用组件读取失败时回退文字。
+- Coverage note: 没有人员详情专用的“读取失败/无权限”用例；失败路径只由共享组件测试覆盖。
+
+#### Scenario: 不影响日历内容
+
+- Test/check:
+  - [X] pandora_actions/test/field/person_calendar/person_detail_avatar_test.dart::人员详情已有头像槽使用统一头像组件并保留文字回退
+  - [ ] pandora_actions/test/field/person_calendar/person_detail_avatar_test.dart::头像三态下日历任务与滚动布局不变（planned, 未创建）
+- Assertion scope: 头像测试在真实人员日历页中加载任务数据并断言 `takeException()` 为空；姓名存在。
+- Coverage note: 只证明页面可加载、无异常；没有对日历几何、任务列表或滚动位置在头像三态下保持不变的断言。

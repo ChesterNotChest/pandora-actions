@@ -11,7 +11,8 @@ Spec: [spec.md](spec.md)
 - Test/check:
   - [X] pandora_actions/test/field/navigation/field_tabs_test.dart::五个入口在界面上都可点，且各自呈现自己的栏
   - [X] pandora_actions/test/field/navigation/field_tabs_test.dart::恰好五个入口，名称对应主页/视图/日志/AI 分析/我的
-- Assertion scope: 底部导航恰好五个入口，名称与顺序对应主页、视图、日志、AI 分析、我的；逐个点击呈现各自栏。
+- Assertion scope: 底部导航恰好五个入口，显示名称与顺序为首页、公司、日志、AI 分析、我的，分别对应既有主页、日历、日志、AI 分析、我的入口；逐个点击呈现各自栏。
+- Coverage note: 静态用例的方法名仍写旧的「主页/视图」，实际标签数组断言为「首页/公司」；导航入口点击用例也按「首页/公司」遍历。方法名是过期文本，不作为旧显示名仍生效的证据。
 
 ### Requirement: 无导航不可达的顶层页面
 

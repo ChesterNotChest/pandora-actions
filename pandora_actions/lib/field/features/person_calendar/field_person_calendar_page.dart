@@ -28,6 +28,7 @@ import '../calendar/calendar_period_transition.dart';
 import '../calendar/calendar_repository.dart';
 import '../calendar/calendar_week_time_layout.dart';
 import '../calendar/calendar_week_view.dart';
+import '../holiday/holiday_store.dart';
 import '../journal/domain/journal_entry.dart';
 import '../journal/domain/journal_failure.dart';
 import '../journal/domain/journal_repository.dart';
@@ -57,6 +58,7 @@ class FieldPersonCalendarPage extends StatelessWidget {
     this.clock,
     this.businessTime,
     this.sessionController,
+    this.holidayCalendarStore,
   });
 
   final String personId;
@@ -75,6 +77,7 @@ class FieldPersonCalendarPage extends StatelessWidget {
   final CalendarClock? clock;
   final BusinessTime? businessTime;
   final AuthSessionController? sessionController;
+  final HolidayCalendarStore? holidayCalendarStore;
 
   @override
   Widget build(BuildContext context) {
@@ -109,6 +112,8 @@ class FieldPersonCalendarPage extends StatelessWidget {
       clock: clock ?? CalendarClock(time: time),
       businessTime: time,
       sessionController: sessionController ?? dependencies.sessionController,
+      holidayCalendarStore:
+          holidayCalendarStore ?? dependencies.holidayCalendarStore,
       dependencies: dependencies,
     );
   }
@@ -131,6 +136,7 @@ class _PersonCalendarView extends StatefulWidget {
     this.onOpenTask,
     this.onBack,
     this.sessionController,
+    this.holidayCalendarStore,
   });
 
   final String personId;
@@ -147,6 +153,7 @@ class _PersonCalendarView extends StatefulWidget {
   final ValueChanged<String>? onOpenTask;
   final VoidCallback? onBack;
   final AuthSessionController? sessionController;
+  final HolidayCalendarStore? holidayCalendarStore;
 
   @override
   State<_PersonCalendarView> createState() => _PersonCalendarViewState();
@@ -297,6 +304,7 @@ class _PersonCalendarViewState extends State<_PersonCalendarView>
       duration: CalendarPeriodMotion.dragReturnDuration,
     );
     _controller.addListener(_onControllerChanged);
+    widget.holidayCalendarStore?.addListener(_onHolidayChanged);
     _observeSession();
     scheduleMicrotask(() => _loadWindow());
   }
@@ -337,6 +345,7 @@ class _PersonCalendarViewState extends State<_PersonCalendarView>
     _generation++;
     _swipeSettle.dispose();
     _observedSession?.removeListener(_onSessionControllerChanged);
+    widget.holidayCalendarStore?.removeListener(_onHolidayChanged);
     _controller.removeListener(_onControllerChanged);
     _controller.dispose();
     super.dispose();
@@ -363,6 +372,10 @@ class _PersonCalendarViewState extends State<_PersonCalendarView>
       return;
     }
     setState(() {});
+  }
+
+  void _onHolidayChanged() {
+    if (mounted) setState(() {});
   }
 
   void _observeSession() {
@@ -629,6 +642,15 @@ class _PersonCalendarViewState extends State<_PersonCalendarView>
   void _onContinuousRange(DateTime first, DateTime last) {
     if (_mode != _PersonCalendarMode.month) return;
     _controller.ensureContinuousRange(first, last);
+    final HolidayCalendarStore? store = widget.holidayCalendarStore;
+    if (store != null) {
+      unawaited(
+        store.ensureRange(
+          CalendarDateMath.addDays(first, -14),
+          CalendarDateMath.addDays(last, 15),
+        ),
+      );
+    }
     final Set<DateTime> months = <DateTime>{};
     DateTime month = _monthKey(first);
     final DateTime end = _monthKey(last);
@@ -1331,6 +1353,7 @@ class _PersonCalendarViewState extends State<_PersonCalendarView>
           onOpenDayTasks: (DateTime day) => unawaited(_showDayTasks(day)),
           onRetry: () => unawaited(_loadWindow()),
           dayDecorator: _dayDecorator(context),
+          holidayMarkFor: widget.holidayCalendarStore?.markFor,
           hasJournalDay: ready ? _hasJournal : null,
           onOpenJournalDay: ready && _hasJournalAction ? _openJournalDay : null,
           compact: true,

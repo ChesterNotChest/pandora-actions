@@ -195,7 +195,9 @@ void main() {
 
   testWidgets('空结果是真实空态且不显示重试', (WidgetTester tester) async {
     await pumpDailySection(tester, repository: FakeDailyPlansRepository());
-    expect(find.textContaining('本月还没有每日事项'), findsOneWidget);
+    expect(find.textContaining('本月还没有每日事项'), findsNothing);
+    expect(find.byKey(DailyPlansKeys.calendar), findsOneWidget);
+    expect(find.byKey(DailyPlansKeys.addButton), findsOneWidget);
     expect(find.text('重新读取'), findsNothing);
   });
 

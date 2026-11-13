@@ -14,6 +14,7 @@ import '../calendar/calendar_metrics.dart';
 import '../calendar/calendar_repository.dart';
 import '../calendar/calendar_status_strip.dart';
 import '../calendar/calendar_continuous_month_view.dart';
+import '../holiday/holiday_store.dart';
 import 'daily_plan_editor_sheet.dart';
 import 'daily_plan_models.dart';
 import 'daily_plans_controller.dart';
@@ -28,17 +29,19 @@ class DailyPlansSection extends StatefulWidget {
     required this.controller,
     required this.businessTime,
     this.isVisible = true,
+    this.holidayCalendarStore,
   });
 
   final DailyPlansController controller;
   final BusinessTime businessTime;
   final bool isVisible;
+  final HolidayCalendarStore? holidayCalendarStore;
 
   @override
-  State<DailyPlansSection> createState() => _DailyPlansSectionState();
+  State<DailyPlansSection> createState() => DailyPlansSectionState();
 }
 
-class _DailyPlansSectionState extends State<DailyPlansSection>
+class DailyPlansSectionState extends State<DailyPlansSection>
     with WidgetsBindingObserver {
   final GlobalKey<CalendarContinuousMonthViewState> _calendarKey =
       GlobalKey<CalendarContinuousMonthViewState>();
@@ -58,6 +61,8 @@ class _DailyPlansSectionState extends State<DailyPlansSection>
   bool _dragActive = false;
   bool _dragFromPopover = false;
   bool _pointerCanceled = false;
+  DateTime? _holidayVisibleFirst;
+  DateTime? _holidayVisibleLast;
   DailyPlan? _draggingPlan;
   DateTime? _dragSourceWeek;
   Offset? _lastDragGlobal;
@@ -96,6 +101,7 @@ class _DailyPlansSectionState extends State<DailyPlansSection>
     }
     if (!oldWidget.isVisible && widget.isVisible) {
       _syncTodaySoon();
+      refreshHolidayRange();
     }
     if (oldWidget.isVisible && !widget.isVisible) {
       _closeHiddenMenu();
@@ -116,6 +122,9 @@ class _DailyPlansSectionState extends State<DailyPlansSection>
     if (state != AppLifecycleState.resumed || !mounted) return;
     widget.controller.syncToday();
     _scheduleMidnightSync();
+    if (widget.isVisible && TickerMode.valuesOf(context).enabled) {
+      refreshHolidayRange();
+    }
   }
 
   void _scheduleMidnightSync() {
@@ -170,6 +179,23 @@ class _DailyPlansSectionState extends State<DailyPlansSection>
 
   void _onVisibleRange(DateTime first, DateTime last) {
     widget.controller.ensureRange(first, last);
+    _holidayVisibleFirst = first;
+    _holidayVisibleLast = last;
+    refreshHolidayRange();
+  }
+
+  /// 返回首页时按缓存有效期更新当前可见日期的节假日标记。
+  void refreshHolidayRange() {
+    final HolidayCalendarStore? store = widget.holidayCalendarStore;
+    final DateTime? first = _holidayVisibleFirst;
+    final DateTime? last = _holidayVisibleLast;
+    if (store == null || first == null || last == null) return;
+    unawaited(
+      store.ensureRange(
+        CalendarDateMath.addDays(first, -14),
+        CalendarDateMath.addDays(last, 15),
+      ),
+    );
   }
 
   void _onVisibleMonth(DateTime month) {
@@ -465,13 +491,8 @@ class _DailyPlansSectionState extends State<DailyPlansSection>
       );
     }
     final DailyPlansPhase dailyPhase = widget.controller.phase;
-    if (dailyPhase == DailyPlansPhase.empty) {
-      return const KeyedSubtree(
-        key: DailyPlansKeys.status,
-        child: _DailyPlansEmptyHint(),
-      );
-    }
-    if (dailyPhase == DailyPlansPhase.ready ||
+    if (dailyPhase == DailyPlansPhase.empty ||
+        dailyPhase == DailyPlansPhase.ready ||
         dailyPhase == DailyPlansPhase.idle) {
       return const SizedBox.shrink();
     }
@@ -698,6 +719,8 @@ class _DailyPlansSectionState extends State<DailyPlansSection>
       ruleColor: palette.rule,
       dateColor: palette.ink,
       adjacentDateColor: palette.inkFaint,
+      weekendDateColor: palette.inkMuted,
+      adjacentWeekendDateColor: palette.inkFaint,
       selectedFill: palette.accent,
     );
   }
@@ -709,7 +732,10 @@ class _DailyPlansSectionState extends State<DailyPlansSection>
       onPointerDown: (_) => _pointerCanceled = false,
       onPointerCancel: (_) => _pointerCanceled = true,
       child: AnimatedBuilder(
-        animation: widget.controller,
+        animation: Listenable.merge(<Listenable?>[
+          widget.controller,
+          widget.holidayCalendarStore,
+        ]),
         builder: (BuildContext context, Widget? _) {
           final HomePalette palette = HomePalette.of(context);
           final double scale = _layoutScale(context);
@@ -759,6 +785,7 @@ class _DailyPlansSectionState extends State<DailyPlansSection>
                         statusOverlayBuilder: _buildStatusOverlay,
                         suspendUserScroll: _dragActive,
                         keepAliveWeekStart: _dragSourceWeek,
+                        holidayMarkFor: widget.holidayCalendarStore?.markFor,
                       ),
                     ),
                   ),
@@ -1228,20 +1255,6 @@ class _DailyPlansStaleStatus extends StatelessWidget {
           ],
         ),
       ),
-    );
-  }
-}
-
-class _DailyPlansEmptyHint extends StatelessWidget {
-  const _DailyPlansEmptyHint();
-
-  @override
-  Widget build(BuildContext context) {
-    final AppTextStyles text = AppTheme.text(context);
-    return Text(
-      '本月还没有每日事项，点击 + 新建',
-      style: text.dense,
-      textAlign: TextAlign.center,
     );
   }
 }

@@ -233,7 +233,7 @@ void main() {
     expect(progress.overflow, TextOverflow.ellipsis);
     expect(find.text('设计组'), findsOneWidget);
     expect(find.text('采购组'), findsOneWidget);
-    expect(find.text('未设置'), findsNWidgets(2));
+    expect(find.text('未设置'), findsOneWidget, reason: '无标签不显示占位；只有负责人空值仍显示未设置');
     expect(
       tester.getSize(find.byKey(const ValueKey('task-table'))).width,
       TaskTableColumn.totalWidth,
@@ -705,9 +705,10 @@ void main() {
     expect(find.textContaining('补充信息读取失败'), findsOneWidget);
     expect(find.text('读取未完成'), findsNWidgets(2));
     expect(find.textContaining('产品', findRichText: true), findsOneWidget);
-    // 空值不是读取失败：没有正文显示未填写，没有标签与关联人显示未设置。
+    // 空值不是读取失败：没有正文显示未填写，没有关联人显示未设置；
+    // 标签为空不再显示「未设置」占位。
     expect(find.text('未填写'), findsOneWidget);
-    expect(find.text('未设置'), findsNWidgets(2));
+    expect(find.text('未设置'), findsOneWidget);
   });
 
   testWidgets('窄屏放大字体不横向溢出，刷新旧响应和销毁后响应不回填', (tester) async {

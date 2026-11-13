@@ -27,6 +27,7 @@ import '../features/calendar/calendar_period_transition.dart';
 import '../features/calendar/calendar_repository.dart';
 import '../features/calendar/calendar_week_time_layout.dart';
 import '../features/calendar/calendar_week_view.dart';
+import '../features/holiday/holiday_store.dart';
 import '../features/person_calendar/person_calendar_launcher.dart';
 import '../navigation/field_page_actions.dart';
 import '../navigation/field_page_visibility.dart';
@@ -56,6 +57,7 @@ class FieldCalendarPage extends StatefulWidget {
     this.repository,
     this.clock,
     this.businessTime,
+    this.holidayCalendarStore,
   });
 
   /// 视图数据读取端口；未注入时使用未连接的真实失败实现。
@@ -67,13 +69,20 @@ class FieldCalendarPage extends StatefulWidget {
   /// 业务时区；省略时读取构建配置 `PANDORA_TIME_ZONE`。
   final BusinessTime? businessTime;
 
+  /// 公共节假日缓存；省略时读取页面依赖，未连接则不显示标记。
+  final HolidayCalendarStore? holidayCalendarStore;
+
   @override
   State<FieldCalendarPage> createState() => FieldCalendarPageState();
 }
 
 class FieldCalendarPageState extends State<FieldCalendarPage>
-    with TickerProviderStateMixin {
+    with TickerProviderStateMixin, WidgetsBindingObserver {
   late final CalendarController _controller;
+  HolidayCalendarStore? _holidayStore;
+  DateTime? _holidayVisibleFirst;
+  DateTime? _holidayVisibleLast;
+  bool _holidayPageVisible = false;
 
   /// 整页轨道动画。位置用 [CalendarPeriodMotion.duration] 从上一页滑到目标页。
   late final AnimationController _deckAnimation;
@@ -144,6 +153,7 @@ class FieldCalendarPageState extends State<FieldCalendarPage>
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _controller = CalendarController(
       repository: widget.repository,
       clock:
@@ -171,6 +181,14 @@ class FieldCalendarPageState extends State<FieldCalendarPage>
   void didChangeDependencies() {
     super.didChangeDependencies();
     _scopeVisible = FieldPageVisibilityScope.isPageVisible(context);
+    final HolidayCalendarStore? store =
+        widget.holidayCalendarStore ??
+        FieldPageDependencies.of(context).holidayCalendarStore;
+    if (!identical(store, _holidayStore)) {
+      _holidayStore?.removeListener(_onHolidayChanged);
+      _holidayStore = store;
+      _holidayStore?.addListener(_onHolidayChanged);
+    }
     final AppLifecycleState? lifecycle = WidgetsBinding.instance.lifecycleState;
     _foregroundAtBuild =
         lifecycle == null || lifecycle == AppLifecycleState.resumed;
@@ -184,6 +202,8 @@ class FieldCalendarPageState extends State<FieldCalendarPage>
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _holidayStore?.removeListener(_onHolidayChanged);
     _monthRefreshTimer?.cancel();
     _monthRefreshTimer = null;
     _controller.removeListener(_onControllerChanged);
@@ -203,8 +223,24 @@ class FieldCalendarPageState extends State<FieldCalendarPage>
     if (mounted) setState(() {});
   }
 
+  void _onHolidayChanged() {
+    if (mounted) setState(() {});
+  }
+
+  void _ensureHolidayRange(DateTime first, DateTime last) {
+    _holidayVisibleFirst = first;
+    _holidayVisibleLast = last;
+    final HolidayCalendarStore? store = _holidayStore;
+    if (store == null) return;
+    final DateTime from = CalendarDateMath.addDays(first, -14);
+    final DateTime toExclusive = CalendarDateMath.addDays(last, 15);
+    unawaited(store.ensureRange(from, toExclusive));
+  }
+
   void _syncVisibility() {
     final bool effective = _scopeVisible && _frameVisibleNow;
+    final bool becameVisible = effective && !_holidayPageVisible;
+    _holidayPageVisible = effective;
     if (!effective && _deckInitialized) {
       // 切到底部其它栏目或被详情覆盖时收束到目标页；快速返回也不出现半程页。
       _deckAnimation.stop();
@@ -220,7 +256,28 @@ class FieldCalendarPageState extends State<FieldCalendarPage>
     }
     _controller.setVisible(effective);
     if (effective) unawaited(_controller.ensureLoaded());
+    if (becameVisible &&
+        _holidayVisibleFirst != null &&
+        _holidayVisibleLast != null) {
+      _ensureHolidayRange(_holidayVisibleFirst!, _holidayVisibleLast!);
+    }
     _syncMonthRefreshTimer();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state != AppLifecycleState.resumed) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || !_scopeVisible || !TickerMode.valuesOf(context).enabled) {
+        return;
+      }
+      if (_controller.level == CalendarLevel.month) {
+        unawaited(_controller.refresh());
+      }
+      if (_holidayVisibleFirst != null && _holidayVisibleLast != null) {
+        _ensureHolidayRange(_holidayVisibleFirst!, _holidayVisibleLast!);
+      }
+    });
   }
 
   /// 月视图的 15 秒定期刷新开关。
@@ -980,8 +1037,12 @@ class FieldCalendarPageState extends State<FieldCalendarPage>
             truncated: controller.rangeTruncated,
             onOpenWeek: controller.openWeekFor,
             onVisibleMonthChanged: controller.setVisibleMonth,
-            onVisibleRangeChanged: controller.ensureContinuousRange,
+            onVisibleRangeChanged: (DateTime first, DateTime last) {
+              controller.ensureContinuousRange(first, last);
+              _ensureHolidayRange(first, last);
+            },
             onRetry: () => unawaited(controller.retry()),
+            holidayMarkFor: _holidayStore?.markFor,
           ),
         );
 

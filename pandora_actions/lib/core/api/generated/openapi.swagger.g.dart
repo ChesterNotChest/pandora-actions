@@ -12,6 +12,20 @@ ActiveCount _$ActiveCountFromJson(Map<String, dynamic> json) =>
 Map<String, dynamic> _$ActiveCountToJson(ActiveCount instance) =>
     <String, dynamic>{'activeCount': instance.activeCount};
 
+AffectedRange _$AffectedRangeFromJson(Map<String, dynamic> json) =>
+    AffectedRange(
+      endExclusive: DateTime.parse(json['endExclusive'] as String),
+      primaryFailure: json['primaryFailure'] as String,
+      startInclusive: DateTime.parse(json['startInclusive'] as String),
+    );
+
+Map<String, dynamic> _$AffectedRangeToJson(AffectedRange instance) =>
+    <String, dynamic>{
+      'endExclusive': _dateToJson(instance.endExclusive),
+      'primaryFailure': instance.primaryFailure,
+      'startInclusive': _dateToJson(instance.startInclusive),
+    };
+
 ApiError _$ApiErrorFromJson(Map<String, dynamic> json) => ApiError(
   code: json['code'] as String?,
   fields: json['fields'] as Map<String, dynamic>?,
@@ -337,6 +351,37 @@ Map<String, dynamic> _$ApiResponseListDailyItemViewToJson(
   ApiResponseListDailyItemView instance,
 ) => <String, dynamic>{
   'data': instance.data?.map((e) => e.toJson()).toList(),
+  'error': instance.error?.toJson(),
+  'success': instance.success,
+};
+
+ApiResponseListHolidayCalendarDayView
+_$ApiResponseListHolidayCalendarDayViewFromJson(Map<String, dynamic> json) =>
+    ApiResponseListHolidayCalendarDayView(
+      data:
+          (json['data'] as List<dynamic>?)
+              ?.map(
+                (e) =>
+                    HolidayCalendarDayView.fromJson(e as Map<String, dynamic>),
+              )
+              .toList() ??
+          [],
+      diagnostics: json['diagnostics'] == null
+          ? null
+          : HolidayCalendarDiagnosticsView.fromJson(
+              json['diagnostics'] as Map<String, dynamic>,
+            ),
+      error: json['error'] == null
+          ? null
+          : ApiError.fromJson(json['error'] as Map<String, dynamic>),
+      success: json['success'] as bool,
+    );
+
+Map<String, dynamic> _$ApiResponseListHolidayCalendarDayViewToJson(
+  ApiResponseListHolidayCalendarDayView instance,
+) => <String, dynamic>{
+  'data': instance.data.map((e) => e.toJson()).toList(),
+  'diagnostics': instance.diagnostics?.toJson(),
   'error': instance.error?.toJson(),
   'success': instance.success,
 };
@@ -1267,6 +1312,16 @@ CountResult _$CountResultFromJson(Map<String, dynamic> json) =>
 Map<String, dynamic> _$CountResultToJson(CountResult instance) =>
     <String, dynamic>{'count': instance.count};
 
+Coverage _$CoverageFromJson(Map<String, dynamic> json) => Coverage(
+  endExclusive: DateTime.parse(json['endExclusive'] as String),
+  startInclusive: DateTime.parse(json['startInclusive'] as String),
+);
+
+Map<String, dynamic> _$CoverageToJson(Coverage instance) => <String, dynamic>{
+  'endExclusive': _dateToJson(instance.endExclusive),
+  'startInclusive': _dateToJson(instance.startInclusive),
+};
+
 CreateDepartmentRequest _$CreateDepartmentRequestFromJson(
   Map<String, dynamic> json,
 ) => CreateDepartmentRequest(
@@ -1574,6 +1629,50 @@ GoalWrite _$GoalWriteFromJson(Map<String, dynamic> json) =>
 
 Map<String, dynamic> _$GoalWriteToJson(GoalWrite instance) => <String, dynamic>{
   'content': instance.content,
+};
+
+HolidayCalendarDayView _$HolidayCalendarDayViewFromJson(
+  Map<String, dynamic> json,
+) => HolidayCalendarDayView(
+  date: DateTime.parse(json['date'] as String),
+  kind: holidayCalendarDayViewKindFromJson(json['kind']),
+  name: json['name'] as String?,
+);
+
+Map<String, dynamic> _$HolidayCalendarDayViewToJson(
+  HolidayCalendarDayView instance,
+) => <String, dynamic>{
+  'date': _dateToJson(instance.date),
+  'kind': holidayCalendarDayViewKindToJson(instance.kind),
+  'name': instance.name,
+};
+
+HolidayCalendarDiagnosticsView _$HolidayCalendarDiagnosticsViewFromJson(
+  Map<String, dynamic> json,
+) => HolidayCalendarDiagnosticsView(
+  affectedRanges:
+      (json['affectedRanges'] as List<dynamic>?)
+          ?.map((e) => AffectedRange.fromJson(e as Map<String, dynamic>))
+          .toList() ??
+      [],
+  degradedAt: DateTime.parse(json['degradedAt'] as String),
+  fallbackCoverage: Coverage.fromJson(
+    json['fallbackCoverage'] as Map<String, dynamic>,
+  ),
+  fallbackObservedAt: DateTime.parse(json['fallbackObservedAt'] as String),
+  fallbackSourceId: json['fallbackSourceId'] as String,
+  primarySourceId: json['primarySourceId'] as String,
+);
+
+Map<String, dynamic> _$HolidayCalendarDiagnosticsViewToJson(
+  HolidayCalendarDiagnosticsView instance,
+) => <String, dynamic>{
+  'affectedRanges': instance.affectedRanges.map((e) => e.toJson()).toList(),
+  'degradedAt': instance.degradedAt.toIso8601String(),
+  'fallbackCoverage': instance.fallbackCoverage.toJson(),
+  'fallbackObservedAt': instance.fallbackObservedAt.toIso8601String(),
+  'fallbackSourceId': instance.fallbackSourceId,
+  'primarySourceId': instance.primarySourceId,
 };
 
 InitialPasswordDelivered _$InitialPasswordDeliveredFromJson(
