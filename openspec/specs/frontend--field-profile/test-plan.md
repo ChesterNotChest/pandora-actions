@@ -479,8 +479,8 @@ Spec: [spec.md](spec.md)
 - Test/check:
   - [X] pandora_actions/test/field/profile/profile_avatar_test.dart::上传中显示本地预览；失败后清预览并保留旧文字头像与重试
   - [X] pandora_actions/test/field/profile/profile_avatar_controller_test.dart::服务端失败保留旧头像并暴露错误；预览不残留
-  - [ ] 覆盖缺口：缺「上传前已存在真实头像字节时，失败后仍显示该旧图而非回退文字头像」的断言；页面用例起点是文字头像。
-- Assertion scope: 服务端失败后清除本地预览、`avatarImage()` 消失并回到原文字头像，出现错误文案与 `avatarRetry` 入口；控制器 `avatarPhase = failed`、`avatarRevision = 0`、`avatarPreview = null`。
+  - [X] pandora_actions/test/field/profile/profile_avatar_test.dart::已有头像时上传失败：保留原头像图，不回退文字头像
+- Assertion scope: 有旧头像时上传失败：仍显示旧头像图、不出现文字头像，出现错误文案与 `avatarRetry` 入口；无旧头像时清除本地预览、回到文字头像；控制器 `avatarPhase = failed`、`avatarRevision = 0`、`avatarPreview = null`。
 
 #### Scenario: 过期选择不上传
 

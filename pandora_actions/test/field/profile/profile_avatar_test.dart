@@ -303,6 +303,37 @@ void main() {
     expect(find.byKey(ProfileOverviewSection.avatarRetryKey), findsOneWidget);
   });
 
+  testWidgets('已有头像时上传失败：保留原头像图，不回退文字头像', (tester) async {
+    final FakeProfileRepository repository = FakeProfileRepository();
+    final FakeAvatarRepository avatars = FakeAvatarRepository(
+      currentUserId: 'u-1001',
+      data: <String, Uint8List?>{'u-1001': testAvatarPng()},
+    );
+    final FakeAvatarPicker picker = FakeAvatarPicker()
+      ..next = PickedAvatar(testAvatarPng());
+    repository.uploadAvatarError = const ProfileFailure(
+      ProfileFailureKind.server,
+      message: '头像上传失败，请重试',
+    );
+    await pumpProfile(
+      tester,
+      repository: repository,
+      picker: picker,
+      avatars: avatars,
+    );
+
+    expect(avatarImage(), findsOneWidget);
+    expect(find.byKey(const Key('profile-avatar-initial')), findsNothing);
+    await tester.tap(find.byKey(ProfileOverviewSection.avatarKey));
+    await tester.pumpAndSettle();
+
+    expect(repository.uploadAvatarCalls, 1);
+    expect(avatarImage(), findsOneWidget);
+    expect(find.byKey(const Key('profile-avatar-initial')), findsNothing);
+    expect(find.text('头像上传失败，请重试'), findsOneWidget);
+    expect(find.byKey(ProfileOverviewSection.avatarRetryKey), findsOneWidget);
+  });
+
   testWidgets('客户端预检：超限/伪格式不调用上传，旧头像与资料保留', (tester) async {
     final FakeProfileRepository repository = FakeProfileRepository();
     final FakeAvatarPicker picker = FakeAvatarPicker()

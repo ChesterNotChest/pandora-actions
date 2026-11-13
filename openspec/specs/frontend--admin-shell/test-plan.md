@@ -72,8 +72,8 @@ Spec: [spec.md](spec.md)
 
 - Test/check:
   - [X] pandora_actions/test/admin/shell/admin_logout_test.dart::撤销失败时保持登录并显示可重试提示，不宣称退出完成
-  - [ ] 覆盖缺口：未覆盖「结果无法确认」（超时/未知结果）分支的保持登录与重试提示，只覆盖明确的撤销失败。
-- Assertion scope: 撤销失败后管理端存储仍在、工作区仍可见，显示「退出未完成，请重试。」且按钮恢复。
+  - [X] pandora_actions/test/admin/shell/admin_logout_test.dart::撤销结果无法确认（超时）时同样保持登录，不宣称退出完成
+- Assertion scope: 撤销失败与超时（结果未知）两种情形下管理端存储仍在、工作区仍可见、登录页不出现，显示「退出未完成，请重试。」且按钮恢复为「登出」。
 
 ### Requirement: 管理端只读长文本可通过鼠标与键盘完整阅读
 

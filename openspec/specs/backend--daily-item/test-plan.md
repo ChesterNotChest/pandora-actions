@@ -182,8 +182,8 @@ Spec: [spec.md](spec.md)
 #### Scenario: 更新结束时刻
 
 - Test/check:
-  - [ ] 覆盖缺口：缺「PATCH 仅提交 end_time 时 content 与 start_time 保持原值、updated_at 刷新、响应返回完整起止时刻」的断言；现有 PATCH 用例只覆盖 content-only、start_time-only 与 start+end 同时提交，end_time 从未单独出现。
-- Assertion scope: `DailyItemService.edit` 对 `endTime` 为 null 才沿用原值（DailyItemService.java:73），实现存在但没有用例以只带 `end_time` 的请求验证保留内容与开始时刻。
+  - [X] pandora_server/src/com/pandora/server/tests/DailyItemServiceTest.java::只改结束时刻时保留原内容与开始时间
+- Assertion scope: `DailyItemEditRequest(null, null, end)` 只带结束时刻时，视图 content 仍为原值、startTime 不变、endTime 为提交值；`created_at` 保持、`updated_at` 刷新为服务端时钟，行未被逻辑删除且 flush 一次。
 
 #### Scenario: 只改内容保留时间
 
