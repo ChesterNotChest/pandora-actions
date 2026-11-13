@@ -2,15 +2,22 @@
 
 Spec: [spec.md](spec.md)
 
-
-
-
-
-
-
-
-
 ## Current Mapping
+
+### Requirement: 任务名称不拼接展示前缀
+
+#### Scenario: 保留真实名称
+
+- Test/check:
+  - [X] pandora_actions/test/field/calendar/calendar_visual_test.dart::390×844 浅色：状态、起止与发起/接收层级完整
+- Assertion scope: 日卡显示真实任务名「需求评审」；状态作为独立文字「进行中」出现在同一卡片内，不拼进名称；待审核、已驳回不出现，待关闭独立显示。
+
+#### Scenario: 效果图沿用真实任务集合
+
+- Test/check:
+  - [X] pandora_actions/test/field/calendar/calendar_visual_fixture_contract_test.dart::日历视觉夹具仅使用实际视图允许的任务状态
+- Assertion scope: 日历视觉夹具的状态仅为 `ongoing/toBeClosed/closed`，待审核与已驳回只作为排除边界输入，不作为截图中的可显示任务。
+- Coverage note: 该用例覆盖截图夹具的状态合法性，不逐项断言所有日历截图中的任务名称都来自真实业务集合。
 
 ### Requirement: 月视图静默更新任务
 
@@ -39,16 +46,13 @@ Spec: [spec.md](spec.md)
   - [X] `pandora_actions/test/core/ui/load_coordinator_test.dart::读取重建后旧读取仍被视为取消`
 - Assertion scope: 旧分页读取在重新进入及条目重建后保持取消；重新进入会启动新的读取。
 
-### Requirement: 视图页眉提供人员查找入口
+### Requirement: 默认进入月视图
 
-#### Scenario: 从视图查找人员后返回
+#### Scenario: 打开视图页面
 
 - Test/check:
-  - [X] pandora_actions/test/field/calendar/field_calendar_page_test.dart::视图正式入口人员查找打开PeopleLookupPage，人员行进入目标视图并保留查找层级；退出/换账号关闭且不显示旧数据
-  - [X] pandora_actions/test/field/calendar/field_calendar_page_test.dart::人员视图拒绝访问不显示目标数据且返回仍保留查找层级
-  - [X] pandora_actions/test/field/journal/journal_calendar_page_test.dart::日志页眉只保留创建日志，不提供人员查找或下级日志入口
-- Assertion scope: 月、周、日页眉均打开共享 `PeopleLookupPage` 并注入同一只读 repository/当前会话；点击人员行进入对应 `FieldPersonCalendarPage`，personId、会话与依赖正确；从目标页返回保留部门层级与搜索词，退出查找保留原日期和视图；logout 关闭查找页、清空旧行并 invalidate repository。拒绝概览时显示“没有访问权限”，资料卡、目标日历与日志标记均不出现，返回仍保留人员查找层级。“唯一入口”由日志页用例的否定断言保证：日志页眉没有人员查找按钮。
-- Coverage note: 未直接断言查找列表滚动位置，也未单独覆盖 A→B 换账号；测试没有可触发“人员维护/选择提交”的写入口，因此该否定行为只有路径层面保障。拒绝路径在当前 main spec 中无独立 scenario，归入本 requirement 的服务端权限约束。
+  - [X] pandora_actions/test/field/calendar/field_calendar_page_test.dart::打开视图页面呈现月视图：月份标题 + 星期表头 + 整月七列网格
+- Assertion scope: 页面顶层是真实 `PageHeader` 加月份标题、星期表头与整月七列网格，且 `weekStack`、`dayList` 均不存在。
 
 ### Requirement: 视图呈现的内容为任务
 
@@ -78,7 +82,7 @@ Spec: [spec.md](spec.md)
 
 - Test/check:
   - [X] pandora_actions/test/field/calendar/calendar_layout_test.dart::进行中先于已关闭，即使已关闭任务截止时间更近
-  - [ ] pandora_actions/test/field/calendar/calendar_approval_transition_test.dart::approvalTransitionRefreshesCalendarVisibility — 计划中，文件尚未创建
+  - [ ] 覆盖缺口：无现成用例（原计划 approvalTransitionRefreshesCalendarVisibility 尚未创建）。
 - Assertion scope: 已关闭任务可参与日历布局排序，证明 `CLOSED` 不是布局层排除状态；布局仍能把进行中与已关闭放在同一日期范围。
 - Coverage note: 现有测试只证明 `CLOSED` 任务能进入布局；审批动作、服务端状态变更和重新读取后的可见性没有端到端用例。计划中的 `calendar_approval_transition_test.dart` 尚未创建，故保持未勾选，不能把本行当作“审批通过后刷新出现”的完整证据。
 
@@ -99,20 +103,506 @@ Spec: [spec.md](spec.md)
 - Assertion scope: 无任务时 controller 进入真实空态；页面显示「这一天没有任务」，不显示重试，也不混入其他日期任务或占位条目。
 - Coverage note: 两个用例只构造“完全没有任务”或“任务在其它日期”的夹具；没有在空态夹具中混入仅本人创建未关联、待审核或已驳回任务，因此不证明这三类被排除后的空态。排除集合的请求过滤另见“只出现我参与且已通过的任务”，不是本场景的页面级证明。
 
-### Requirement: 任务名称不拼接展示前缀
+### Requirement: 月周日三级视图与逐级返回
 
-#### Scenario: 保留真实名称
+#### Scenario: 月视图的样子
 
 - Test/check:
+  - [X] pandora_actions/test/field/calendar/field_calendar_page_test.dart::打开视图页面呈现月视图：月份标题 + 星期表头 + 整月七列网格
+  - [X] pandora_actions/test/field/calendar/field_calendar_page_test.dart::点击日期格进入该日期所在周（周一起始的七个自然日）
+- Assertion scope: 月标题、星期表头与全部日期格铺开；点日期格进入周一起始的七天周，前一日不在其中。
+
+#### Scenario: 点击日期或剩余 `+n`
+
+- Test/check:
+  - [X] pandora_actions/test/field/calendar/field_calendar_page_test.dart::点击日期格、`+n` 提示与任务行都进入同一个周视图，任务行不直接进详情
+- Assertion scope: 日期格与 `hiddenHint`（`+n`）分别触发后都出现该日期所在周的七个表头，两路径进入同一周视图。
+
+#### Scenario: 月点击任务行
+
+- Test/check:
+  - [X] pandora_actions/test/field/calendar/field_calendar_page_test.dart::点击日期格、`+n` 提示与任务行都进入同一个周视图，任务行不直接进详情
+- Assertion scope: 点月格任务行后进入该任务日期的周视图，且 `recorder.openedTaskIds` 为空，证明未直接进详情。
+
+#### Scenario: 由周进入日
+
+- Test/check:
+  - [X] pandora_actions/test/field/calendar/calendar_week_grid_test.dart::weekGrid_dateColumnOpensDay
+  - [X] pandora_actions/test/field/calendar/calendar_controller_test.dart::月点日期进入所在周，周点日期进入该日，返回逐级回退
+- Assertion scope: 周日期列点击后呈现该日的 `CalendarDayView`；控制器层级与所选日期同步切到日。
+
+#### Scenario: 周与日点击任务项
+
+- Test/check:
+  - [X] pandora_actions/test/field/calendar/field_calendar_page_test.dart::点任务项进入完整详情（周视图与日视图一致）
+- Assertion scope: 周任务块与日任务卡点击都调用同一 `openTaskDetail`，传入对应任务 id。
+
+#### Scenario: 逐级返回
+
+- Test/check:
+  - [X] pandora_actions/test/field/calendar/field_calendar_page_test.dart::日返回原周、周返回原月，不直接从日跳回月
+  - [X] pandora_actions/test/field/calendar/field_calendar_page_test.dart::系统返回同样逐级回退：日→周→月，不落到退出应用
+- Assertion scope: 页眉返回与系统返回都先回周、再回月，中间不停留在日或直接跳月。
+
+#### Scenario: 从任务详情返回
+
+- Test/check:
+  - [X] pandora_actions/test/field/calendar/calendar_week_overlap_markers_test.dart::浮窗任务行打开详情，返回后仍是周视图
+- Assertion scope: 由周视图进入详情后返回仍是 `weekStack`，`dayList` 与浮窗都不出现，层级与日期未变。
+
+#### Scenario: 跨月周的返回
+
+- Test/check:
+  - [X] pandora_actions/test/field/calendar/field_calendar_page_test.dart::跨月周：日返回同一周，周返回最初进入的月份（不跟随周里其它月份）
+- Assertion scope: 跨月一周内日返回仍回该周；周返回落到最初进入的月份，不跟随周里其它月份。
+
+### Requirement: 翻页时固定页眉并同步日期上下文
+
+#### Scenario: 固定页眉与新日期上下文
+
+- Test/check:
+  - [X] pandora_actions/test/field/calendar/calendar_period_animation_test.dart::月视图向上连续滚动跨月：正文移动、页眉固定、无整页轨道
+  - [X] pandora_actions/test/field/calendar/calendar_period_animation_test.dart::周视图翻页保持周视图，两个七日轴滑入滑出
+- Assertion scope: 跨月滚动后 `PageHeader` 矩形与滚动前完全一致而页眉年月更新为目标月；翻周后页眉周范围文字为新周。
+
+#### Scenario: 页眉操作保持可用
+
+- Test/check:
+  - [X] pandora_actions/test/field/calendar/calendar_period_animation_test.dart::翻页中途返回上一层级，不残留半程日页
+  - [ ] 覆盖缺口：翻页进行中点击页眉新建入口仍可操作、且点半程旧页不改层级的断言
+- Assertion scope: 翻日动画中间帧点击页眉「返回上一页」可立即回周且无半程日页残留；新建入口在动画期间的可用性未被断言。
+
+### Requirement: 视图页眉提供新建任务入口
+
+#### Scenario: 从任一视图新建任务
+
+- Test/check:
+  - [X] pandora_actions/test/field/calendar/calendar_period_swipe_test.dart::$width 宽放大字号：月周日页眉加号均调用同一个新建入口
+- Assertion scope: 页眉「新建任务」在月、周、日三种视图下分别点击都使同一 `openTaskCreate` 计数递增。
+
+### Requirement: 视图页眉提供个人十大任务入口
+
+#### Scenario: 从视图页眉进入个人十大任务面
+
+- Test/check:
+  - [X] pandora_actions/test/field/navigation/field_shell_integration_test.dart::从视图页眉进入后底部仍选视图，地址是视图栏子路由
+- Assertion scope: 点视图页眉「个人十大任务」后地址为 `FieldRoutes.calendarPersonalTopTasks`，底部仍选中视图栏而非新增顶层入口。
+
+#### Scenario: 日志页眉不再提供同一入口
+
+- Test/check:
+  - [X] pandora_actions/test/field/navigation/field_shell_integration_test.dart::日志页眉不含个人十大任务入口
+- Assertion scope: 日志页眉找不到「个人十大任务」tooltip，也不存在「切换到…」面切换入口。
+
+### Requirement: 月格最多三个任务行并可进入所在周
+
+#### Scenario: 三个任务行以内
+
+- Test/check:
+  - [X] pandora_actions/test/field/calendar/field_calendar_page_test.dart::三条以内显示任务行且没有 `+n` 提示
+  - [X] pandora_actions/test/field/calendar/calendar_layout_test.dart::0、1、2、3 条都不显示 `+n` 提示
+- Assertion scope: 当天不超过三条时每个任务行 key 都在，且 `hiddenHint` 不出现。
+
+#### Scenario: 超过三个任务行
+
+- Test/check:
+  - [X] pandora_actions/test/field/calendar/field_calendar_page_test.dart::五条任务显示前三条，并以 +2 提示未显示的条数
+- Assertion scope: 只画出前三条任务行，第四条位置显示 `+2`，不出现省略号提示。
+
+#### Scenario: `+n` 进入所在周
+
+- Test/check:
+  - [X] pandora_actions/test/field/calendar/field_calendar_page_test.dart::点击日期格、`+n` 提示与任务行都进入同一个周视图，任务行不直接进详情
+- Assertion scope: 点 `hiddenHint` 后出现该日期所在周七个表头，且未打开任何任务详情。
+
+#### Scenario: 查看未显示任务
+
+- Test/check:
+  - [X] pandora_actions/test/field/calendar/field_calendar_page_test.dart::日视图可看到该日完整任务，包含月格中未显示的任务
+- Assertion scope: 从 `+n` 进周再点该日进日视图后，五个任务项全部出现，含月格未画出的条目。
+
+#### Scenario: 计数按任务而非文字行
+
+- Test/check:
+  - [X] pandora_actions/test/field/calendar/field_calendar_page_test.dart::计数按任务条目：超长标题仍是一条任务行
+  - [X] pandora_actions/test/field/calendar/calendar_layout_test.dart::计数按任务条目而不是标题折成的文字行数
+- Assertion scope: 两条任务（其一标题极长）各占一个任务行，不因文字折行产生 `+n`；计数等于任务条目数。
+
+#### Scenario: 长标题静态可读路径
+
+- Test/check:
+  - [X] pandora_actions/test/field/calendar/calendar_text_gesture_test.dart::monthBar_longTitle_staticEllipsis
+  - [X] pandora_actions/test/field/calendar/calendar_text_gesture_test.dart::calendarText_fullTitleInSemanticsAndDetail
+- Assertion scope: 月条超长名称静态省略且不自动移动；读屏与任务详情仍可取得完整原文名称。
+
+#### Scenario: 跨天条不重复计数
+
+- Test/check:
+  - [X] pandora_actions/test/field/calendar/calendar_layout_test.dart::跨天条与当天任务共同占用覆盖数，隐藏计数不重复
+- Assertion scope: 同一天普通任务与跨天条各计一次，`+n` 等于当天覆盖任务数减去实际画出条数，跨天条不重复累加。
+
+#### Scenario: 优先显示跨天较长任务
+
+- Test/check:
+  - [X] pandora_actions/test/field/calendar/calendar_layout_test.dart::长跨度任务优先展示，短任务隐藏数准确
+  - [X] pandora_actions/test/field/calendar/calendar_layout_test.dart::同跨度使用既有排序，跨月长任务在边界周保持显示
+- Assertion scope: 按实际覆盖业务日数从大到小取条，等跨度沿用原查询顺序；隐藏数等于覆盖总数减绘制数。
+
+### Requirement: 月视图跨天任务连续连接
+
+#### Scenario: 同周连续跨天
+
+- Test/check:
+  - [X] pandora_actions/test/field/calendar/calendar_layout_test.dart::同一周跨天任务只生成一根连续条，不按天拆成多个 pill
+- Assertion scope: 周一到周三连续可见的同一任务生成一条跨三列的 segment，只有一条标题，不拆成三个孤立条。
+
+#### Scenario: 跨周与可见上限
+
+- Test/check:
+  - [X] pandora_actions/test/field/calendar/calendar_layout_test.dart::跨周任务在周边界分成两根条，并标注续接方向
+  - [X] pandora_actions/test/field/calendar/calendar_layout_test.dart::每天只取前 3 条可见；第 4 条计入隐藏计数，不给它虚构日期
+- Assertion scope: 只在周边界分段并带续接标记；超限日期只计入隐藏数，可见片段不虚构跨越隐藏日期的连接。
+
+### Requirement: 月周任务条仅显示任务名称
+
+#### Scenario: 月周名称与日状态
+
+- Test/check:
+  - [X] pandora_actions/test/field/calendar/calendar_week_grid_test.dart::weekBlock_showsNameOnly_statusInSemantics
   - [X] pandora_actions/test/field/calendar/calendar_visual_test.dart::390×844 浅色：状态、起止与发起/接收层级完整
-- Assertion scope: 日卡显示真实任务名「需求评审」；状态作为独立文字「进行中」出现在同一卡片内，不拼进名称；待审核、已驳回不出现，待关闭独立显示。
+- Assertion scope: 周块内只有任务名称、无可见状态文字；日视图卡片仍独立显示「进行中」等真实状态，状态未被删改。
 
-#### Scenario: 效果图沿用真实任务集合
+#### Scenario: 周时间块不省略状态语义
 
 - Test/check:
-  - [X] pandora_actions/test/field/calendar/calendar_visual_fixture_contract_test.dart::日历视觉夹具仅使用实际视图允许的任务状态
-- Assertion scope: 日历视觉夹具的状态仅为 `ongoing/toBeClosed/closed`，待审核与已驳回只作为排除边界输入，不作为截图中的可显示任务。
-- Coverage note: 该用例覆盖截图夹具的状态合法性，不逐项断言所有日历截图中的任务名称都来自真实业务集合。
+  - [X] pandora_actions/test/field/calendar/calendar_week_grid_test.dart::weekBlock_showsNameOnly_statusInSemantics
+- Assertion scope: 语义 label 同时包含名称「需求评审」、真实状态「待审核」与完整起止 `2026.09.10 09:15`–`10:45`。
+
+### Requirement: 年月选择面板确认后生效
+
+#### Scenario: 年月与翻月操作位于页眉
+
+- Test/check:
+  - [X] pandora_actions/test/field/calendar/field_calendar_page_test.dart::打开视图页面呈现月视图：月份标题 + 星期表头 + 整月七列网格
+- Assertion scope: `monthTitle` 位于真实 `PageHeader` 内，正文紧接星期行与日期网格，没有重复的年月工具栏；实现已移除页眉前后月箭头。
+
+#### Scenario: 选择并确认
+
+- Test/check:
+  - [X] pandora_actions/test/field/calendar/field_calendar_page_test.dart::选择年月并确认后标题与网格切换到所选月份
+- Assertion scope: 点击年月标题打开 `monthPicker`，确认后标题文字与日期格集合切到所选月份。
+
+#### Scenario: 未确认不切换
+
+- Test/check:
+  - [X] pandora_actions/test/field/calendar/field_calendar_page_test.dart::取消不切换月份
+  - [X] pandora_actions/test/field/calendar/field_calendar_page_test.dart::点面板外关闭（未确认）不切换月份
+- Assertion scope: 取消与点面板外关闭两条路径都保留打开面板前的显示月份与网格。
+
+#### Scenario: 非本月时按需出现
+
+- Test/check:
+  - [X] pandora_actions/test/field/calendar/field_calendar_page_test.dart::切到相邻月份后出现「回到本月」，点击即回到当前月
+- Assertion scope: 非当前月时出现 `backToCurrentMonth`，点击后回到当前月并再次隐藏该入口。
+
+#### Scenario: 当前月不占控件
+
+- Test/check:
+  - [X] pandora_actions/test/field/calendar/field_calendar_page_test.dart::当前月不呈现「回到本月」，也不为它保留占位或置灰控件
+- Assertion scope: 当前月下 `backToCurrentMonth`、文字「回到本月」「回到今天」均不存在，无占位控件。
+
+#### Scenario: 保留快捷入口
+
+- Test/check:
+  - [X] pandora_actions/test/field/calendar/field_calendar_page_test.dart::连续滚动无需打开面板即可切换相邻月份
+- Assertion scope: 不打开选择面板，仅靠连续滚动即可前后切换相邻月份并回到当前月。
+
+### Requirement: 月视图页眉在窄屏完整显示年月
+
+#### Scenario: 窄屏与放大字号
+
+- Test/check:
+  - [X] pandora_actions/test/field/calendar/calendar_visual_test.dart::360×800 浅色 1.3：页眉内非本月紧凑「回到本月」仍可操作且不溢出
+  - [X] pandora_actions/test/field/calendar/calendar_period_swipe_test.dart::$width 宽放大字号：月周日页眉加号均调用同一个新建入口
+- Assertion scope: 360 宽 1.3 字号下 `2026.09` 未超行且保留年份，「回到本月」在 `PageHeader` 内、tooltip「显示当前月份」、命中区 48×48。
+
+#### Scenario: 翻月与固定页眉
+
+- Test/check:
+  - [X] pandora_actions/test/field/calendar/calendar_visual_test.dart::360×800 浅色 1.3、6 周月：整网格滚动可达第 6 行且不裁切
+  - [X] pandora_actions/test/field/calendar/calendar_period_animation_test.dart::月视图向上连续滚动跨月：正文移动、页眉固定、无整页轨道
+- Assertion scope: 窄屏滚动跨月时页眉保持原位并完整更新年月；回到当前月后 `backToCurrentMonth` 消失。
+
+### Requirement: 日视图按日期筛选并覆盖该日完整任务
+
+#### Scenario: 只含所选日期
+
+- Test/check:
+  - [X] pandora_actions/test/field/calendar/field_calendar_page_test.dart::只包含归属所选日期的任务，不含其它日期任务
+- Assertion scope: 日列表只出现归属于所选日期的任务项，其它日期任务不渲染。
+
+#### Scenario: 完整列表可达
+
+- Test/check:
+  - [X] pandora_actions/test/field/calendar/field_calendar_page_test.dart::多于一屏时继续加载到该日完整任务并可到达末页
+- Assertion scope: 多于一屏时继续加载可到达末页并展示该日全部任务，不停在首屏。
+
+#### Scenario: 空日
+
+- Test/check:
+  - [X] pandora_actions/test/field/calendar/field_calendar_page_test.dart::该日没有任务时呈现空状态，不用其它日期任务或占位条目填充
+- Assertion scope: 空日显示空状态文案，不出现其它日期任务或占位条目，也不显示重试。
+
+#### Scenario: 点任务进详情
+
+- Test/check:
+  - [X] pandora_actions/test/field/calendar/field_calendar_page_test.dart::点任务项进入完整详情（周视图与日视图一致）
+- Assertion scope: 日任务卡点击调用既有 `openTaskDetail`，传入该任务 id 进入完整详情。
+
+### Requirement: 日期范围读取使用服务端闭区间交集
+
+#### Scenario: 日期范围包含最后一天下午与末秒毫秒
+
+- Test/check:
+  - [X] pandora_actions/test/api_field/calendar_api_test.dart::末毫秒任务进入范围：rangeEnd 精确到 23:59:59.999
+  - [X] pandora_actions/test/api_field/calendar_api_test.dart::日视图只补当前页人员，且单日 rangeEnd 不漏当日下午任务
+- Assertion scope: 请求 `rangeEnd` 为结束日 `23:59:59.999`，23:59:59.500 与 15:00 开始的任务都进入结果。
+
+### Requirement: 日期范围分页与服务端 total/last 一致
+
+#### Scenario: 按需读取窗口分页
+
+- Test/check:
+  - [X] pandora_actions/test/api_field/calendar_api_test.dart::limit 超过后端 100 时拆页读取，total 保留服务端过滤后总数
+  - [X] pandora_actions/test/api_field/calendar_api_test.dart::服务端日期交集与按需分页：日粒度归一、offset 非对齐、total/last 判末页
+- Assertion scope: 超过 100 的窗口拆成连续页、非页边界 offset 跳过页内前几条；`hasMore` 由服务端 `last`/`total` 判定而非满页推断。
+
+### Requirement: 月视图在加载与失败时保持整月平铺
+
+#### Scenario: 加载中的网格
+
+- Test/check:
+  - [X] pandora_actions/test/field/calendar/field_calendar_page_test.dart::首取加载中整月网格照常平铺，数据到达后日期格位置不变
+- Assertion scope: 首取未返回时整月七列网格已铺开，日期格矩形与有数据时一致，无缩略月卡。
+
+#### Scenario: 失败时的网格
+
+- Test/check:
+  - [X] pandora_actions/test/field/calendar/field_calendar_page_test.dart::取数失败时网格仍平铺，失败说明与重试在不改变网格形状的位置呈现
+- Assertion scope: 读取失败时网格与日期格矩形保持不变，失败说明与重试入口在不改形状的位置出现。
+
+#### Scenario: 数据到达后不变形
+
+- Test/check:
+  - [X] pandora_actions/test/field/calendar/field_calendar_page_test.dart::首取加载中整月网格照常平铺，数据到达后日期格位置不变
+- Assertion scope: 数据到达并填入任务行后日期格矩形与加载中一致，不发生重排。
+
+### Requirement: 日视图人员信息使用真实任务详情与用户资料
+
+#### Scenario: 显示真实发起人与接收人
+
+- Test/check:
+  - [X] pandora_actions/test/field/calendar/calendar_people_integration_test.dart::真实适配器到日视图人员显示，${dark ? '暗色' : '浅色'} 360 宽 1.3 字号
+- Assertion scope: 日卡显示「创建人 李维 · 关联者 苏文岚」真实姓名，不出现用户 ID 或「姓名未提供」；同用户只读取一次未单独断言。
+
+#### Scenario: 人员读取部分失败
+
+- Test/check:
+  - [X] pandora_actions/test/field/calendar/calendar_people_integration_test.dart::真实无接收人与人员读取失败在日视图区分显示，任务仍可进入详情
+- Assertion scope: 失败任务显示「人员信息暂不可用」且仍可点击进详情，不渲染「接收 未提供」这类虚假空名单。
+
+#### Scenario: 正常空名单与刷新
+
+- Test/check:
+  - [X] pandora_actions/test/field/calendar/calendar_people_integration_test.dart::真实无接收人与人员读取失败在日视图区分显示，任务仍可进入详情
+- Assertion scope: 详情成功且接收人为空时显示「创建人 李维 · 关联者 暂无」；刷新后重查并展示新增接收人的断言未覆盖。
+
+### Requirement: 参考图只限定周视图主体结构
+
+#### Scenario: 采用主体结构而不照搬内容
+
+- Test/check:
+  - [X] pandora_actions/test/field/calendar/calendar_week_grid_test.dart::weekGrid_referenceStructure_noChrome
+  - [X] pandora_actions/test/field/calendar/field_calendar_page_test.dart::参考实现的能力不构成本系统要求：无日程/待办分栏、无专注/统计入口、无年视图
+- Assertion scope: 周视图只有七列泳道、小时刻度与全天区，无会员、广告、兔子角色或底部导航等参考内容。
+
+#### Scenario: 全天区按真实整日覆盖派生
+
+- Test/check:
+  - [X] pandora_actions/test/field/calendar/calendar_week_time_layout_test.dart::weekGrid_allDay_partialAndFullDaysAreMutuallyExclusive
+  - [X] pandora_actions/test/field/calendar/calendar_week_time_layout_test.dart::weekGrid_allDay_connectsConsecutiveDaysIntoOneBar
+- Assertion scope: 周二/周三整日在顶部连成一根横条，周一 15:00–24:00 与周四 00:00–11:00 只留在下方泳道，分区由起止时刻派生。
+
+### Requirement: 周视图按周一开始并采用固定日期轴
+
+#### Scenario: 周的范围
+
+- Test/check:
+  - [X] pandora_actions/test/field/calendar/calendar_week_grid_test.dart::weekGrid_sevenColumns_mondayToSunday_headerRange
+  - [X] pandora_actions/test/field/calendar/field_calendar_page_test.dart::点击日期格进入该日期所在周（周一起始的七个自然日）
+- Assertion scope: 进入周视图后覆盖该日期的周一至周日七天，页眉给出完整起止范围，同时存在日期轴、全天区与 24 小时时间轴。
+
+#### Scenario: 跨月或跨年
+
+- Test/check:
+  - [X] pandora_actions/test/field/calendar/calendar_week_grid_test.dart::weekGrid_crossMonthAndYear_keepsSevenDays
+  - [X] pandora_actions/test/field/calendar/field_calendar_page_test.dart::从月末日期进入的周仍覆盖连续七天（可跨月）
+- Assertion scope: 跨月与跨年的一周仍是连续七天，不截断于月末或年末，页眉保留完整起止日期。
+
+#### Scenario: 窄屏七列日期可读
+
+- Test/check:
+  - [X] pandora_actions/test/field/calendar/calendar_week_grid_test.dart::weekGrid_narrowScale_keepsSevenColumnsReadable
+- Assertion scope: 360/390 宽 1.3 字号下七个日号与星期分行显示、互不覆盖，点击某列仍进入该日日视图。
+
+#### Scenario: 日期轴与全天区固定而泳道滚动
+
+- Test/check:
+  - [X] pandora_actions/test/field/calendar/calendar_week_grid_test.dart::weekGrid_fixedDateAxis_whileTimelineScrolls
+  - [X] pandora_actions/test/field/calendar/calendar_week_grid_test.dart::weekGrid_allDayBand_staysFixedWhileTimelineScrolls
+- Assertion scope: 纵向滚动时间轴后日期轴与全天区的矩形位置不变，只有下方泳道内容移动。
+
+### Requirement: 周视图使用七列日期泳道与二十四小时时间轴
+
+#### Scenario: 七列与小时刻度同时成立
+
+- Test/check:
+  - [X] pandora_actions/test/field/calendar/calendar_week_grid_test.dart::weekGrid_rendersSevenColumnsAndHourRuler
+- Assertion scope: 390 宽下左侧出现两位小时刻度，七个日期泳道等宽并与日期轴逐列对齐，无横向滚动。
+
+#### Scenario: 紧凑小时刻度为日期列让宽
+
+- Test/check:
+  - [X] pandora_actions/test/field/calendar/calendar_week_reference_visual_test.dart::weekReference_compactHourLabels_leaveWidthToDateColumns
+  - [X] pandora_actions/test/field/calendar/calendar_week_reference_visual_test.dart::weekReference_fullWidthSevenColumns_360And390
+- Assertion scope: 刻度只占两位小时与必要间距，七个日期列取得剩余全宽；完整 `HH:00` 由读屏取得。
+
+#### Scenario: 小时泳道高度按可读性增大
+
+- Test/check:
+  - [X] pandora_actions/test/field/calendar/calendar_week_reference_visual_test.dart::weekReference_hourLaneHeight_matchesReference
+  - [X] pandora_actions/test/field/calendar/calendar_week_overlap_markers_test.dart::外观参数：小时跨度 36，泳道与全天标题字号 12
+- Assertion scope: 每小时纵向跨度为 36 并随 `textScaler` 放大，短任务仍保留可点击区域。
+
+#### Scenario: 时间轴不画满横向小时格线
+
+- Test/check:
+  - [X] pandora_actions/test/field/calendar/calendar_week_reference_visual_test.dart::weekReference_noHourGridLines_leaveCleanSwimlanes
+- Assertion scope: 无任务覆盖的小时不出现横贯七列的深色格线，日期泳道分隔线保持轻量。
+
+#### Scenario: 泳道与全天字号紧凑但语义完整
+
+- Test/check:
+  - [X] pandora_actions/test/field/calendar/calendar_week_overlap_markers_test.dart::外观参数：小时跨度 36，泳道与全天标题字号 12
+  - [X] pandora_actions/test/field/calendar/calendar_week_grid_test.dart::weekGrid_allDayBand_singleRowShowsMergedHiddenCount
+- Assertion scope: 泳道块与全天横条可见名称均为 12sp 基线，全天区固定一行横条加一行 `+N`；横条读屏完整名称与起止未被该用例断言。
+
+#### Scenario: 空周仍保留泳道与刻度
+
+- Test/check:
+  - [X] pandora_actions/test/field/calendar/calendar_week_grid_test.dart::weekGrid_emptyWeek_keepsGrid
+  - [X] pandora_actions/test/field/calendar/calendar_week_grid_test.dart::weekGrid_failed_keepsGrid
+- Assertion scope: 空数据与读取失败时七列日期轴与 24 小时刻度仍在，状态说明不替换结构也不改列宽。
+
+#### Scenario: 纵向滚动不翻周
+
+- Test/check:
+  - [X] pandora_actions/test/field/calendar/calendar_week_grid_test.dart::weekGrid_verticalScrollDoesNotChangeWeek
+- Assertion scope: 时间网格内纵向拖动只改时间轴偏移，周范围与日期上下文不变，也不触发横向翻周。
+
+#### Scenario: 闭区间日末的全天任务进入顶部全天区
+
+- Test/check:
+  - [X] pandora_actions/test/field/calendar/calendar_week_time_layout_test.dart::weekGrid_allDay_singleDayEndingAtLastMillisecond
+  - [X] pandora_actions/test/field/calendar/calendar_week_time_layout_test.dart::weekGrid_allDay_crossWeekLastDayEndingAtLastMillisecond
+- Assertion scope: 结束为当日 `23:59:59.999` 的整日任务只进顶部全天区，不再出现在下方时间轴；跨日与跨周末日同样处理。
+
+### Requirement: 周视图以固定全天区承载连续整日片段
+
+#### Scenario: 首末不足整日与中间整日互斥分区
+
+- Test/check:
+  - [X] pandora_actions/test/field/calendar/calendar_week_time_layout_test.dart::weekGrid_allDay_partialAndFullDaysAreMutuallyExclusive
+- Assertion scope: 周一 15:00–24:00 与周四 00:00–11:00 只在泳道，周二/周三只在全天区，任何一天不同时出现在两处。
+
+#### Scenario: 连续整日跨列连接
+
+- Test/check:
+  - [X] pandora_actions/test/field/calendar/calendar_week_time_layout_test.dart::weekGrid_allDay_connectsConsecutiveDaysIntoOneBar
+- Assertion scope: 周二、周三合并为一根跨两列的连续横条，不按天拆成两根；周四片段留在下方泳道。
+
+#### Scenario: 两行容量在后续日期恢复
+
+- Test/check:
+  - [X] pandora_actions/test/field/calendar/calendar_week_time_layout_test.dart::weekGrid_allDay_capacityRecoversWhenEarlierRunsEnd
+  - [X] pandora_actions/test/field/calendar/calendar_week_grid_test.dart::weekGrid_allDayBand_fillsVacatedRowsAndKeepsRecoveredBarClickable
+- Assertion scope: 周一显示 A 并计 `+2`、周二轮到 B、周三轮到 C，隐藏计数逐日回落且不出现空行加 `+N`。
+
+#### Scenario: 隐藏日期断开横条且恢复后仍可点击
+
+- Test/check:
+  - [X] pandora_actions/test/field/calendar/calendar_week_grid_test.dart::weekGrid_allDayBand_fillsVacatedRowsAndKeepsRecoveredBarClickable
+- Assertion scope: 被折叠的整日任务恢复后从轮到它的首日重新起条、不与折叠日虚构连接，点击该横条仍打开同一任务详情。
+
+#### Scenario: 同日超过两行按日计数
+
+- Test/check:
+  - [X] pandora_actions/test/field/calendar/calendar_week_time_layout_test.dart::weekGrid_allDay_overlappingRunsShareSingleRowAndHideExtras
+  - [X] pandora_actions/test/field/calendar/calendar_week_grid_test.dart::weekGrid_allDayBand_singleRowShowsMergedHiddenCount
+- Assertion scope: 同一天三条整日任务只画一条，计数行显示 `+2`，点击 `+N` 进入该日日视图且列表含被隐藏的两条。
+
+#### Scenario: 跨天同数合并为一个 +N
+
+- Test/check:
+  - [X] pandora_actions/test/field/calendar/calendar_week_grid_test.dart::weekGrid_allDayBand_singleRowShowsMergedHiddenCount
+- Assertion scope: 三条整日任务都覆盖周三与周四时只在周四列显示一个 `+2`，周三列不再重复该数字。
+
+#### Scenario: 全天区与 +N 不随泳道滚动
+
+- Test/check:
+  - [X] pandora_actions/test/field/calendar/calendar_week_grid_test.dart::weekGrid_allDayBand_hiddenRunAndCountStayFixedOnScroll
+  - [X] pandora_actions/test/field/calendar/calendar_week_grid_test.dart::weekGrid_allDayBand_staysFixedWhileTimelineScrolls
+- Assertion scope: 纵向滚动时间轴后全天区与 `+N` 的矩形位置完全不变，不进入滚动容器也不滚出视口。
+
+#### Scenario: 无整日片段不占高
+
+- Test/check:
+  - [X] pandora_actions/test/field/calendar/calendar_week_grid_test.dart::weekGrid_withoutFullDay_hasNoAllDayBand
+  - [X] pandora_actions/test/field/calendar/field_calendar_page_test.dart::周视图使用二十四小时时间轴且无整日片段不显示全天区
+- Assertion scope: 本周无完整整日片段时不渲染 `weekAllDayBand`，时间轴直接从日期轴下方开始，初始滚动不变。
+
+#### Scenario: UTC 时刻按业务日判断整日覆盖
+
+- Test/check:
+  - [X] pandora_actions/test/api_field/calendar_api_test.dart::calendarApi_utcFullDaysUseBusinessDayAllDayPartition
+- Assertion scope: `2026-10-21T16:00Z`–`2026-10-23T16:00Z` 按 +08:00 换算为 10.22 00:00–10.24 00:00，整日分区落在 10.22 与 10.23。
+
+### Requirement: 周视图初始滚动取本周可见片段
+
+#### Scenario: 默认定位到 07:00
+
+- Test/check:
+  - [X] pandora_actions/test/field/calendar/calendar_week_grid_test.dart::weekGrid_initialScroll_defaultsTo0700_whenRangeIsSufficient
+  - [X] pandora_actions/test/field/calendar/calendar_week_grid_test.dart::weekGrid_initialScroll_clampsWhenRangeIsInsufficient
+- Assertion scope: 无早于 07:00 的可见片段时初始偏移对齐 07:00；范围不足时停在最大合法偏移仍显示该时刻。
+
+#### Scenario: 更早任务进入初始视口
+
+- Test/check:
+  - [X] pandora_actions/test/field/calendar/calendar_week_time_layout_test.dart::weekGrid_initialScroll_usesVisibleSegment
+- Assertion scope: 本周最早可见片段 05:30 开始时初始偏移改为 5*60 分钟，该片段落在首屏。
+
+#### Scenario: 跨周任务按本周裁剪后的片段定位
+
+- Test/check:
+  - [X] pandora_actions/test/field/calendar/calendar_week_time_layout_test.dart::weekGrid_initialScroll_clipsCrossWeekTask
+- Assertion scope: 上周 20:00 延续到本周的任务按裁剪后的周一 00:00 片段定位，初始偏移为 0，不使用周外原始时刻。
+
+#### Scenario: 只有全天片段时不改变初始位置
+
+- Test/check:
+  - [X] pandora_actions/test/field/calendar/calendar_week_time_layout_test.dart::weekGrid_allDay_ignoredByInitialScroll
+- Assertion scope: 只有完整整日片段时初始滚动仍按 07:00 计算，全天区不把初始偏移拉到 00:00。
 
 ### Requirement: 周视图任务按业务时刻定位
 
@@ -178,7 +668,7 @@ Spec: [spec.md](spec.md)
 
 - Test/check:
   - [X] pandora_actions/test/field/calendar/calendar_week_overlap_markers_test.dart::weekThreeLane_fourTasks_renderTwoDirectAndThirdPlus4EqualColumns
-  - [ ] pandora_actions/test/field/calendar/calendar_week_overlap_markers_test.dart::weekThreeLane_aggregateBlock_hidesAggregatedTaskNames — 计划中，文件尚未创建
+  - [ ] 覆盖缺口：无现成用例（原计划 weekThreeLane_aggregateBlock_hidesAggregatedTaskNames 尚未创建）。
 - Assertion scope: 第三列聚合块显示 `+4` 等总数，C/D 不绘制普通任务块；该用例没有在 `+4` 子树内查找被聚合任务名。
 - Coverage note: 现有用例证明 C/D 不渲染独立任务块，但没有断言聚合块内部不出现 C/D 名称；计划中的用例尚未创建，故保持未勾选。
 
@@ -231,7 +721,7 @@ Spec: [spec.md](spec.md)
 
 - Test/check:
   - [X] pandora_actions/test/field/calendar/calendar_week_overlap_layout_test.dart::weekThreeLane_pureTwoGroup_usesHalfWidths_withoutPlusN
-  - [ ] pandora_actions/test/field/calendar/calendar_week_overlap_layout_test.dart::weekThreeLane_partialTwoTasks_keepHalfWidthOutsideIntersection — 计划中，文件尚未创建
+  - [ ] 覆盖缺口：无现成用例（原计划 weekThreeLane_partialTwoTasks_keepHalfWidthOutsideIntersection 尚未创建）。
 - Assertion scope: 两条完全重叠 A/B 属于峰值 2 连通组，两列直显且不产生 `+n`，不因端点/最小矩形规则漏计；该夹具没有非交集段。
 - Coverage note: delta 的 GIVEN 是 A 09:00–11:00、B 10:00–12:00，并要求 09:00–10:00 与 11:00–12:00 的单任务段仍保持半宽；现有用例不能证明该非交集几何。计划中的 partial 用例尚未创建，故保持未勾选。
 
@@ -247,7 +737,7 @@ Spec: [spec.md](spec.md)
 - Test/check:
   - [X] pandora_actions/test/field/calendar/calendar_week_overlap_markers_test.dart::weekThreeLane_allDay_doesNotIncreaseIntervalCount
   - [X] pandora_actions/test/field/calendar/calendar_week_overlap_layout_test.dart::weekThreeLane_allDayAndZeroDuration_doNotIncreaseCount
-  - [ ] pandora_actions/test/field/calendar/calendar_week_overlap_layout_test.dart::weekThreeLane_allDayWithTwoAfternoonOverlaps_showTwoColumns — 计划中，文件尚未创建
+  - [ ] 覆盖缺口：无现成用例（原计划 weekThreeLane_allDayWithTwoAfternoonOverlaps_showTwoColumns 尚未创建）。
 - Assertion scope: 完整全天任务只进顶部全天区，不进入下方泳道或 `+n`；零时长标记不增加计数；现有用例没有断言下午 A/B 形成两列。
 - Coverage note: 当前主规格写「单行横条容量（另有一行 `+N` 计数）」，测试断言 `allDayLaneCount=1`，与之一致。另有缺口：现有用例只断言 `overlapBlocks` 为空和零时长 marker 的 `columnCount == 1`，没有断言下午两条普通任务按峰值 2 两列直显；计划中的用例尚未创建。
 
@@ -257,7 +747,7 @@ Spec: [spec.md](spec.md)
 
 - Test/check:
   - [X] pandora_actions/test/field/calendar/calendar_week_overlap_markers_test.dart::weekThreeLane_fourTasks_renderTwoDirectAndThirdPlus4EqualColumns
-  - [ ] pandora_actions/test/field/calendar/calendar_week_overlap_markers_test.dart::weekThreeLane_thirdColumnAdjacentSegments_stayContiguous — 计划中，文件尚未创建
+  - [ ] 覆盖缺口：无现成用例（原计划 weekThreeLane_thirdColumnAdjacentSegments_stayContiguous 尚未创建）。
 - Assertion scope: 前两列 A/B 与第三列 `+4` 水平等宽，三列边界不互相覆盖；该用例只有一个 `+4` 块，没有 C 在 `09:30–10:00`、`10:30–11:00` 的相邻第三列任务块。
 - Coverage note: 现有用例证明水平等宽，不证明 delta 场景要求的三个第三列段纵向贴合；计划中的相邻第三列用例尚未创建，故保持未勾选。
 
@@ -266,6 +756,38 @@ Spec: [spec.md](spec.md)
 - Test/check:
   - [X] pandora_actions/test/field/calendar/calendar_week_overlap_markers_test.dart::weekThreeLane_eightTasks_showPlus8_withEightColorTabs
 - Assertion scope: 窄列下八个标签色标仍可见，`+8` 可读，色标不挤占计数；色标不是唯一信息，读屏仍可取得任务数与浮窗入口。
+
+### Requirement: 短任务与零时长最小矩形不参与重叠统计
+
+#### Scenario: 短任务提升高度仍不覆盖
+
+- Test/check:
+  - [X] pandora_actions/test/field/calendar/calendar_week_time_layout_test.dart::weekGrid_minimumHitRect_noOverlapCount
+- Assertion scope: 短任务真实起止不变、视觉高度可扩到最小点击矩形，但不生成 `+n`、不横向并排，也不覆盖下一块。
+
+#### Scenario: 一分钟端点相接不并排且语义可定位
+
+- Test/check:
+  - [X] pandora_actions/test/field/calendar/calendar_week_overlap_markers_test.dart::weekGrid_oneMinuteEndpoints_notPlus2_semanticsLocatable
+- Assertion scope: 一分钟端点相接的两个任务不并排、不产生旧聚合计数；各自保留真实时刻、语义与可点击定位。
+
+#### Scenario: 相邻半小时任务各自可点击
+
+- Test/check:
+  - [X] pandora_actions/test/field/calendar/calendar_week_grid_test.dart::weekGrid_adjacentHalfHours_areVisibleAndIndependentlyClickable
+- Assertion scope: 390×844 下相邻半小时任务矩形不互相覆盖，分别点击打开对应任务 id。
+
+#### Scenario: 日终短任务留在画布内
+
+- Test/check:
+  - [X] pandora_actions/test/field/calendar/calendar_week_time_layout_test.dart::weekGrid_dayEndMinimumRect_clipsToCanvas
+- Assertion scope: 23:59 的短任务以 24:00 为底边向上扩展到最小高度，仍留在当日画布内，不进入次日。
+
+#### Scenario: 零时长任务可见且语义完整
+
+- Test/check:
+  - [X] pandora_actions/test/field/calendar/calendar_week_overlap_markers_test.dart::weekGrid_zeroDurationMarkerStaysAtStart_semanticsClickable
+- Assertion scope: 零时长标记位于真实开始时刻，可点击且语义保留零时长事实；纯布局用例另断言它不参与正时长重叠计数。
 
 ### Requirement: 重叠段浮窗锚定与尺寸
 
@@ -309,13 +831,292 @@ Spec: [spec.md](spec.md)
   - [X] pandora_actions/test/field/calendar/calendar_week_overlap_markers_test.dart::overlapPopover_eachTaskRowUsesFullTagTint
 - Assertion scope: 浮窗每条任务整行背景取该任务标签低饱和色，无标签行取中性底；不是只有左侧色条或标签 chip。
 
+### Requirement: 重叠段浮窗交互与无障碍
+
+#### Scenario: 点项进详情并返回保留滚动
+
+- Test/check:
+  - [X] pandora_actions/test/field/calendar/calendar_week_overlap_markers_test.dart::overlapPopover_detailUsesFieldPageActionsAndRealDeps
+  - [X] pandora_actions/test/field/calendar/calendar_week_overlap_markers_test.dart::浮窗任务行打开详情，返回后仍是周视图
+- Assertion scope: 浮窗任务行复用真实 `FieldPageActions.openTaskDetail` 与依赖打开详情；返回后仍停在周视图，日期、层级与滚动保留。
+
+#### Scenario: 浮窗详情复用依赖快照并显示真实内容
+
+- Test/check:
+  - [X] pandora_actions/test/field/calendar/calendar_week_overlap_markers_test.dart::overlapPopover_detailUsesFieldPageActionsAndRealDeps
+- Assertion scope: 浮窗详情使用页面注入的真实依赖快照，不新建第二套详情入口；显示的是该任务真实数据。
+
+#### Scenario: 关闭浮窗回到原泳道
+
+- Test/check:
+  - [X] pandora_actions/test/field/calendar/calendar_week_overlap_markers_test.dart::点击浮窗外关闭并回到周视图，不误进日视图
+- Assertion scope: 点击遮罩关闭浮窗后回到原周泳道，日期与层级不变，不误进日视图；关闭后仍可再次打开。
+
+#### Scenario: 读屏与键盘可操作
+
+- Test/check:
+  - [X] pandora_actions/test/field/calendar/calendar_week_overlap_markers_test.dart::overlapPopover_a11y_focusSemantics48dp
+- Assertion scope: `+n` 语义包含时间段与任务数；浮窗焦点、任务项和关闭动作均可操作且命中区至少 48dp；关闭后焦点回到 `+n`。
+
+### Requirement: 周/月日期标记不以黑色轮廓表示选中
+
+#### Scenario: 今天保留黄色提示
+
+- Test/check:
+  - [X] pandora_actions/test/field/calendar/calendar_week_overlap_markers_test.dart::周视图去掉所选日黑色边框，今天仍为黄色，点击日期仍进日视图
+- Assertion scope: 今天仍使用 butter/黄色提示并保留「今天」读屏；选中日期没有 ink 黑色边框。
+
+#### Scenario: 选中日期没有黑色圈或框
+
+- Test/check:
+  - [X] pandora_actions/test/field/calendar/calendar_week_overlap_markers_test.dart::月视图去掉所选日黑色圆圈，今天仍为黄色，点击日期仍进周
+- Assertion scope: 月格选中日没有 ink 圆圈，selected 语义保留；今天仍为黄色，点击日期仍进周。
+
+#### Scenario: 今天与选中同日不叠加轮廓
+
+- Test/check:
+  - [X] pandora_actions/test/field/calendar/calendar_week_overlap_markers_test.dart::calendarDateMarker_todaySelected_noDoubleOutline
+- Assertion scope: 今天与选中同一天时只显示 butter + selected，不出现黑色边框或双圈。
+
+#### Scenario: 日期点击与日视图不变
+
+- Test/check:
+  - [X] pandora_actions/test/field/calendar/calendar_week_overlap_markers_test.dart::周视图去掉所选日黑色边框，今天仍为黄色，点击日期仍进日视图
+- Assertion scope: 点击周日期仍进入日视图；月格与省略号路径由既有日期点击用例保留。
+- Coverage note: 本行只映射周日期点击；月格/省略号进入周或日的路径没有在本行单独断言。
+
+#### Scenario: 窄屏与大字号不因去轮廓而溢出
+
+- Test/check:
+  - [X] pandora_actions/test/field/calendar/calendar_week_overlap_markers_test.dart::calendarDateMarker_narrowScale_noOverflow
+- Assertion scope: 360/390 宽、1.3 字号下日号与星期分行，无裁切、重叠或横向溢出。
+
+### Requirement: 日历视图文本不自动滚动
+
+#### Scenario: 月条长名称保持不动
+
+- Test/check:
+  - [X] pandora_actions/test/field/calendar/calendar_text_gesture_test.dart::calendarText_monthBarStaysStatic
+  - [X] pandora_actions/test/field/calendar/calendar_text_gesture_test.dart::monthBar_longTitle_staticEllipsis
+- Assertion scope: 静置观察与滚动后月条文字相对任务条偏移不变，显示省略号，任务条位置与日期归属不变。
+
+#### Scenario: 周时间块长名称保持不动
+
+- Test/check:
+  - [X] pandora_actions/test/field/calendar/calendar_text_gesture_test.dart::calendarText_weekBlockWrapsWithoutAutoScroll
+  - [X] pandora_actions/test/field/calendar/calendar_text_gesture_test.dart::calendarText_doesNotConsumePageSwipe
+- Assertion scope: 块内名称静态换行不自动滚动；从块上横向拖动达到阈值时翻周而非移动文字，时间坐标不变。
+
+#### Scenario: 日卡名称最多两行
+
+- Test/check:
+  - [X] pandora_actions/test/field/calendar/calendar_text_gesture_test.dart::calendarText_dayCardMaxTwoLines
+- Assertion scope: 日卡名称最多两行后省略，不启动自动滚动，点击仍打开完整详情。
+
+#### Scenario: 完整名称可由语义与详情取得
+
+- Test/check:
+  - [X] pandora_actions/test/field/calendar/calendar_text_gesture_test.dart::calendarText_fullTitleInSemanticsAndDetail
+- Assertion scope: 被省略的日历任务名称在读屏语义与任务详情中取得同一份完整原文，不因省略丢失。
+
+### Requirement: 授权任务总表入口
+
+#### Scenario: 从任一日历层级查看全部任务
+
+- Test/check:
+  - [X] pandora_actions/test/field/navigation/field_page_slots_api_injection_test.dart::FieldApp 把注入的真实适配器集交给生产路由页面
+- Assertion scope: 从日历页眉点「授权任务总表」打开 `TaskOverviewPage` 并注入真实 repository；返回后日历 State、周起始与所选日期不变。
+
+### Requirement: 周与日视图左右滑动翻阅相邻周与日
+
+#### Scenario: 周与日按各自粒度翻阅
+
+- Test/check:
+  - [X] pandora_actions/test/field/calendar/calendar_period_swipe_test.dart::上下连续滚动跨月、左右滑动翻周与翻日，保持层级并更新日期查询
+  - [X] pandora_actions/test/field/calendar/calendar_period_swipe_test.dart::跨年翻周、闰年翻日以及返回上下文
+- Assertion scope: 周视图滑动只切相邻七天、日视图只切一天，视图类型不变，查询范围同步更新且返回上下文正确。
+
+#### Scenario: 翻日跨周及快速连续翻阅
+
+- Test/check:
+  - [X] pandora_actions/test/field/calendar/calendar_period_swipe_test.dart::快速翻日清除旧日任务与分页，迟到响应不能覆盖当前日期
+  - [X] pandora_actions/test/field/calendar/calendar_period_animation_test.dart::翻日读取中：新页不沿用旧日任务，迟到响应只落到新日期
+- Assertion scope: 跨周连续翻日时新日期不显示旧日任务、不沿用旧分页，迟到响应不回写当前日期，返回回到当前日期所在周。
+
+#### Scenario: 文字上横拖达到阈值仍翻页
+
+- Test/check:
+  - [X] pandora_actions/test/field/calendar/calendar_text_gesture_test.dart::calendarText_doesNotConsumePageSwipe
+  - [X] pandora_actions/test/field/calendar/calendar_text_gesture_test.dart::calendarText_dragStaysStatic_andUsesPageThreshold
+- Assertion scope: 从周块或日卡名称起手横拖达到阈值时翻周/翻日，文字自身不移位，也不进入详情。
+
+#### Scenario: 短横拖与纵向手势不翻页
+
+- Test/check:
+  - [X] pandora_actions/test/field/calendar/calendar_text_gesture_test.dart::periodFlip_taskTextShortDrag_andCrossAxisDrag_doNotFlip
+  - [X] pandora_actions/test/field/calendar/calendar_week_grid_test.dart::weekGrid_nonTopVerticalDragScrollsWithoutRefresh
+- Assertion scope: 短横拖、纵向滚动与下拉都不改变日期范围，文字静止；纵向手势按既有滚动/刷新合同处理。
+
+### Requirement: 主月视图连续双向滚动
+
+#### Scenario: 向后连续跨月
+
+- Test/check:
+  - [X] pandora_actions/test/field/calendar/calendar_period_animation_test.dart::月视图向上连续滚动跨月：正文移动、页眉固定、无整页轨道
+- Assertion scope: 连续上滑越过月份边界后新月份日期格按自然顺序出现，正文随滚动移动，不存在整页翻月轨道与吸附。
+
+#### Scenario: 向前连续跨月
+
+- Test/check:
+  - [X] pandora_actions/test/field/calendar/calendar_period_animation_test.dart::月视图向下连续滚动回到上个月
+- Assertion scope: 向下滚动可连续回到上一个月，页眉年月随之更新，不出现边界卡点或整页翻月轨道。
+
+#### Scenario: 长距离快速滑动与反向
+
+- Test/check:
+  - [X] pandora_actions/test/field/calendar/calendar_period_animation_test.dart::长距离滚动与中途反向：连续经过多个日期，不按月吸附
+- Assertion scope: 连续两次长距离滚动跨到 10 月、11 月，反向滚动立即回 10 月，不强制落到某月边界。
+
+#### Scenario: 跨年闰日和月份天数变化
+
+- Test/check:
+  - [X] pandora_actions/test/field/calendar/calendar_period_swipe_test.dart::连续上滑跨年继续滚动，没有可翻阅上限
+  - [X] pandora_actions/test/field/calendar/calendar_continuous_scroll_acceptance_test.dart::连续滑过一年后反向滑回，不存在月份边界卡点
+- Assertion scope: 连续上滑可达次年 2 月且无月份上限，反向滑回同样连续；每个真实业务日期按顺序可达。
+
+#### Scenario: 短位移与静止落点
+
+- Test/check:
+  - [X] pandora_actions/test/field/calendar/calendar_continuous_scroll_acceptance_test.dart::短距离拖动释放后停在当前位置而不是按月吸附
+  - [X] pandora_actions/test/field/calendar/calendar_period_release_continuity_test.dart::月视图滚动后页面被覆盖再返回：保持真实落点，不回到月初
+- Assertion scope: 短距离拖动释放后停在真实滚动位置、不回到整月起点；离开再返回仍保留该落点。
+
+#### Scenario: 小屏大字号与六周月份
+
+- Test/check:
+  - [X] pandora_actions/test/field/calendar/calendar_continuous_scroll_acceptance_test.dart::$width 小屏大字号连续滚动穿过六周月份：方向 $direction
+- Assertion scope: 360/390 宽、矮屏与 1.3 字号下五周与六周月份两个方向都能跨越月份，日期与任务仍可读可点。
+
+#### Scenario: 数据加载期间连续浏览
+
+- Test/check:
+  - [X] pandora_actions/test/field/calendar/calendar_period_animation_test.dart::跨入尚未加载的月份：连续滚动不被拦截，加载态真实可见
+  - [X] pandora_actions/test/field/calendar/calendar_period_animation_test.dart::跨入读取失败的月份：失败态可见且重试后恢复
+- Assertion scope: 跨入未加载或失败的月份仍可继续滚动，加载与失败状态真实呈现并可重试恢复，迟到请求不改写当前日期。
+
+#### Scenario: 保留既有行为和权限
+
+- Test/check:
+  - [X] pandora_actions/test/field/calendar/calendar_continuous_default_regression_test.dart::默认overlay为空且laneCount为3时任务月历保留+n状态层和点击
+  - [X] pandora_actions/test/field/calendar/calendar_period_animation_test.dart::任务条上纵向拖动由连续月历消费，不打开任务详情
+- Assertion scope: 连续月历保留 `+n` 状态层与点击，任务条上纵向拖动只滚动月历、不误开详情，原有导航与过滤仍有效。
+
+### Requirement: 跨月边界与月中展示一致
+
+#### Scenario: 任务跨月连续展示
+
+- Test/check:
+  - [X] pandora_actions/test/field/calendar/calendar_continuous_month_test.dart::跨月任务在月份边界与月中使用同一任务条，不断裂
+  - [X] pandora_actions/test/field/calendar/calendar_layout_test.dart::跨月任务在月末格里连续，月末后在次月网格续接
+- Assertion scope: 边界处的日期排列、任务条外观与延续关系和月中一致，每个实际覆盖日期准确显示，不断开、不漏显。
+
+#### Scenario: 跨年和闰年任务
+
+- Test/check:
+  - [X] pandora_actions/test/field/calendar/calendar_continuous_month_test.dart::跨年任务在 12 月与次年 1 月的真实周上连续显示
+  - [X] pandora_actions/test/field/calendar/calendar_continuous_month_test.dart::闰年 2 月末到 3 月的任务覆盖 2 月 29 日且连续
+- Assertion scope: 12 月到次年 1 月与闰年 2 月末到 3 月的任务按同一任务条规则显示，覆盖正确年份与 2 月 29 日。
+
+#### Scenario: 边界重叠与点击
+
+- Test/check:
+  - [X] pandora_actions/test/field/calendar/calendar_continuous_scroll_acceptance_test.dart::跨月周与月中周的重叠任务使用相同条数及隐藏数量
+- Assertion scope: 跨月边界周与月中周的重叠条数与隐藏数量一致，说明边界不产生额外断条或不同遮挡；点击目标一致性未单独断言。
+
+#### Scenario: 加载回收后保持跨月一致
+
+- Test/check:
+  - [X] pandora_actions/test/field/calendar/calendar_continuous_scroll_acceptance_test.dart::跨多年移动窗口并反向返回时，迟到的旧窗口不会污染当前任务
+  - [X] pandora_actions/test/field/calendar/calendar_continuous_scroll_acceptance_test.dart::相邻月份中较早发起的迟到请求不能覆盖新任务
+- Assertion scope: 迟到响应不把旧日期任务覆盖到当前可见日期，滚远再返回后跨月任务仍按月中规则显示，不重复不断条。
+
+### Requirement: 翻阅使用与手势方向一致的滑移动效
+
+#### Scenario: 月视图中间帧上下错位
+
+- Test/check:
+  - [X] pandora_actions/test/field/calendar/calendar_period_animation_test.dart::月视图向上连续滚动跨月：正文移动、页眉固定、无整页轨道
+  - [X] pandora_actions/test/field/calendar/calendar_period_animation_visual_test.dart::390×844 月视图连续滚动起点/中间帧/松手落点
+- Assertion scope: 中间位置相邻月份日期连续可见，正文随实际滚动位置移动，不以整月卡扣或重叠旧页代替。
+
+#### Scenario: 周与日中间帧左右错位
+
+- Test/check:
+  - [X] pandora_actions/test/field/calendar/calendar_period_animation_test.dart::周视图翻页保持周视图，两个七日轴滑入滑出
+  - [X] pandora_actions/test/field/calendar/calendar_period_animation_test.dart::日视图翻页保持日视图，空日也随页面一起滑入
+- Assertion scope: 翻页中间帧旧页 left<0、新页 left>0 同时可见，动画结束后只剩目标日期范围一页。
+
+#### Scenario: 跟手后连续滑入
+
+- Test/check:
+  - [X] pandora_actions/test/field/calendar/calendar_period_animation_test.dart::长距离滚动与中途反向：连续经过多个日期，不按月吸附
+  - [ ] 覆盖缺口：周/日拖动达到阈值抬手后从抬手位置继续滑入、不先归零的断言
+- Assertion scope: 主月历拖动与松手后都停在真实滚动轨迹上、不按月落位；周/日跟手续接的连续滑入未被断言。
+
+#### Scenario: 减少动画
+
+- Test/check:
+  - [X] pandora_actions/test/field/calendar/calendar_period_animation_test.dart::系统 reduce motion：月历仍可自由滚动
+  - [X] pandora_actions/test/field/calendar/calendar_period_release_continuity_test.dart::减少动画：短拖仍保留中间位置，继续滚动可跨月
+- Assertion scope: 开启减少动画后月历仍可自由停在中间位置、不出现月边界吸附；周/日直接呈现目标页未被这两个用例断言。
+
+### Requirement: 翻页加载状态、快速连续与中断收束
+
+#### Scenario: 加载或失败状态随页运动
+
+- Test/check:
+  - [X] pandora_actions/test/field/calendar/calendar_period_animation_test.dart::跨入尚未加载的月份：连续滚动不被拦截，加载态真实可见
+  - [X] pandora_actions/test/field/calendar/calendar_period_animation_test.dart::跨入读取失败的月份：失败态可见且重试后恢复
+- Assertion scope: 加载/失败状态与对应日期范围一起显示，数据到达后更新，旧结果不接管新日期。
+
+#### Scenario: 快速连续与中途离开
+
+- Test/check:
+  - [X] pandora_actions/test/field/calendar/calendar_period_animation_test.dart::翻页中途返回上一层级，不残留半程日页
+- Assertion scope: 翻页过程中返回上一层级后只留周视图，无半程日页与错误层级残留。
+
+#### Scenario: 各方向短滑与轻触不误翻
+
+- Test/check:
+  - [X] pandora_actions/test/field/calendar/calendar_period_swipe_test.dart::短纵向拖动保留落点但不翻月，横向滑动也不翻月
+  - [X] pandora_actions/test/field/calendar/calendar_text_gesture_test.dart::periodFlip_taskTextShortDrag_andCrossAxisDrag_doNotFlip
+- Assertion scope: 月视图短纵向拖动保持实际落点不吸附、横向滑动不翻月；周/日短横拖不改变日期范围且文字不自滚动。
+
+#### Scenario: 标题手势达到阈值仍翻页
+
+- Test/check:
+  - [X] pandora_actions/test/field/calendar/calendar_text_gesture_test.dart::calendarText_dragStaysStatic_andUsesPageThreshold
+  - [X] pandora_actions/test/field/calendar/calendar_period_animation_test.dart::任务条上纵向拖动由连续月历消费，不打开任务详情
+- Assertion scope: 从任务条起手纵向拖动使月历正文连续滚动并跨月，文字不单独移动，也不误触任务详情或刷新。
+
+### Requirement: 视图页眉提供人员查找入口
+
+#### Scenario: 从视图查找人员后返回
+
+- Test/check:
+  - [X] pandora_actions/test/field/calendar/field_calendar_page_test.dart::视图正式入口人员查找打开PeopleLookupPage，人员行进入目标视图并保留查找层级；退出/换账号关闭且不显示旧数据
+  - [X] pandora_actions/test/field/calendar/field_calendar_page_test.dart::人员视图拒绝访问不显示目标数据且返回仍保留查找层级
+  - [X] pandora_actions/test/field/journal/journal_calendar_page_test.dart::日志页眉只保留创建日志，不提供人员查找或下级日志入口
+- Assertion scope: 月、周、日页眉均打开共享 `PeopleLookupPage` 并注入同一只读 repository/当前会话；点击人员行进入对应 `FieldPersonCalendarPage`，personId、会话与依赖正确；从目标页返回保留部门层级与搜索词，退出查找保留原日期和视图；logout 关闭查找页、清空旧行并 invalidate repository。拒绝概览时显示“没有访问权限”，资料卡、目标日历与日志标记均不出现，返回仍保留人员查找层级。“唯一入口”由日志页用例的否定断言保证：日志页眉没有人员查找按钮。
+- Coverage note: 未直接断言查找列表滚动位置，也未单独覆盖 A→B 换账号；测试没有可触发“人员维护/选择提交”的写入口，因此该否定行为只有路径层面保障。拒绝路径在当前 main spec 中无独立 scenario，归入本 requirement 的服务端权限约束。
+
 ### Requirement: 同日重叠按真实半开边界分段
 
 #### Scenario: 部分重叠只按交集并排
 
 - Test/check:
   - [X] pandora_actions/test/field/calendar/calendar_week_overlap_markers_test.dart::weekThreeLane_twoTasks_renderTwoHalfColumns_withoutPlusN
-  - [ ] pandora_actions/test/field/calendar/calendar_week_overlap_markers_test.dart::weekThreeLane_partialTwoTasks_renderTwoColumns_withoutPlusN — 计划中，文件尚未创建
+  - [ ] 覆盖缺口：无现成用例（原计划 weekThreeLane_partialTwoTasks_renderTwoColumns_withoutPlusN 尚未创建）。
 - Assertion scope: 两条完全重叠任务各占半宽且不出现 `+n`；该夹具没有非交集段，不证明 A 的 `09:00–10:00`、`11:00–12:00` 单任务段仍保持半宽。
 - Coverage note: delta 场景要求 A `09:00–12:00`、B `10:00–11:00` 的部分重叠几何；现有用例是全重叠夹具。计划中的 partial 用例尚未创建，故保持未勾选。
 
@@ -415,94 +1216,19 @@ Spec: [spec.md](spec.md)
   - [X] pandora_actions/test/field/task_tags/task_tag_surfaces_test.dart::日视图完整卡与紧凑卡的最外层背景都取标签底色
 - Assertion scope: 无标签任务的最外层 `PaperCard.color` 等于 `AppColors.light.tagTint(null)`；完整卡和紧凑卡都走同一中性回退。
 
-### Requirement: 短任务与零时长最小矩形不参与重叠统计
+### Requirement: 主视图页眉支持月周日切换
 
-#### Scenario: 短任务提升高度仍不覆盖
-
-- Test/check:
-  - [X] pandora_actions/test/field/calendar/calendar_week_time_layout_test.dart::weekGrid_minimumHitRect_noOverlapCount
-- Assertion scope: 短任务真实起止不变、视觉高度可扩到最小点击矩形，但不生成 `+n`、不横向并排，也不覆盖下一块。
-
-#### Scenario: 一分钟端点相接不并排且语义可定位
+#### Scenario: 直接切换视图
 
 - Test/check:
-  - [X] pandora_actions/test/field/calendar/calendar_week_overlap_markers_test.dart::weekGrid_oneMinuteEndpoints_notPlus2_semanticsLocatable
-- Assertion scope: 一分钟端点相接的两个任务不并排、不产生旧聚合计数；各自保留真实时刻、语义与可点击定位。
+  - [X] pandora_actions/test/field/navigation/field_page_slots_api_injection_test.dart::FieldApp 把注入的真实适配器集交给生产路由页面
+- Assertion scope: 点页眉 `calendar-mode-week` 后页面切为 `CalendarWeekView` 并保留同一日历 State；当前模式标示与其他模式方向的切换未被断言。
 
-#### Scenario: 相邻半小时任务各自可点击
+### Requirement: 任务长按拖动发起日期变更
 
-- Test/check:
-  - [X] pandora_actions/test/field/calendar/calendar_week_grid_test.dart::weekGrid_adjacentHalfHours_areVisibleAndIndependentlyClickable
-- Assertion scope: 390×844 下相邻半小时任务矩形不互相覆盖，分别点击打开对应任务 id。
-
-#### Scenario: 日终短任务留在画布内
+#### Scenario: 跨日任务拖动
 
 - Test/check:
-  - [X] pandora_actions/test/field/calendar/calendar_week_time_layout_test.dart::weekGrid_dayEndMinimumRect_clipsToCanvas
-- Assertion scope: 23:59 的短任务以 24:00 为底边向上扩展到最小高度，仍留在当日画布内，不进入次日。
-
-#### Scenario: 零时长任务可见且语义完整
-
-- Test/check:
-  - [X] pandora_actions/test/field/calendar/calendar_week_overlap_markers_test.dart::weekGrid_zeroDurationMarkerStaysAtStart_semanticsClickable
-- Assertion scope: 零时长标记位于真实开始时刻，可点击且语义保留零时长事实；纯布局用例另断言它不参与正时长重叠计数。
-
-### Requirement: 重叠段浮窗交互与无障碍
-
-#### Scenario: 点项进详情并返回保留滚动
-
-- Test/check:
-  - [X] pandora_actions/test/field/calendar/calendar_week_overlap_markers_test.dart::overlapPopover_detailUsesFieldPageActionsAndRealDeps
-  - [X] pandora_actions/test/field/calendar/calendar_week_overlap_markers_test.dart::浮窗任务行打开详情，返回后仍是周视图
-- Assertion scope: 浮窗任务行复用真实 `FieldPageActions.openTaskDetail` 与依赖打开详情；返回后仍停在周视图，日期、层级与滚动保留。
-
-#### Scenario: 浮窗详情复用依赖快照并显示真实内容
-
-- Test/check:
-  - [X] pandora_actions/test/field/calendar/calendar_week_overlap_markers_test.dart::overlapPopover_detailUsesFieldPageActionsAndRealDeps
-- Assertion scope: 浮窗详情使用页面注入的真实依赖快照，不新建第二套详情入口；显示的是该任务真实数据。
-
-#### Scenario: 关闭浮窗回到原泳道
-
-- Test/check:
-  - [X] pandora_actions/test/field/calendar/calendar_week_overlap_markers_test.dart::点击浮窗外关闭并回到周视图，不误进日视图
-- Assertion scope: 点击遮罩关闭浮窗后回到原周泳道，日期与层级不变，不误进日视图；关闭后仍可再次打开。
-
-#### Scenario: 读屏与键盘可操作
-
-- Test/check:
-  - [X] pandora_actions/test/field/calendar/calendar_week_overlap_markers_test.dart::overlapPopover_a11y_focusSemantics48dp
-- Assertion scope: `+n` 语义包含时间段与任务数；浮窗焦点、任务项和关闭动作均可操作且命中区至少 48dp；关闭后焦点回到 `+n`。
-
-### Requirement: 周/月日期标记不以黑色轮廓表示选中
-
-#### Scenario: 今天保留黄色提示
-
-- Test/check:
-  - [X] pandora_actions/test/field/calendar/calendar_week_overlap_markers_test.dart::周视图去掉所选日黑色边框，今天仍为黄色，点击日期仍进日视图
-- Assertion scope: 今天仍使用 butter/黄色提示并保留「今天」读屏；选中日期没有 ink 黑色边框。
-
-#### Scenario: 选中日期没有黑色圈或框
-
-- Test/check:
-  - [X] pandora_actions/test/field/calendar/calendar_week_overlap_markers_test.dart::月视图去掉所选日黑色圆圈，今天仍为黄色，点击日期仍进周
-- Assertion scope: 月格选中日没有 ink 圆圈，selected 语义保留；今天仍为黄色，点击日期仍进周。
-
-#### Scenario: 今天与选中同日不叠加轮廓
-
-- Test/check:
-  - [X] pandora_actions/test/field/calendar/calendar_week_overlap_markers_test.dart::calendarDateMarker_todaySelected_noDoubleOutline
-- Assertion scope: 今天与选中同一天时只显示 butter + selected，不出现黑色边框或双圈。
-
-#### Scenario: 日期点击与日视图不变
-
-- Test/check:
-  - [X] pandora_actions/test/field/calendar/calendar_week_overlap_markers_test.dart::周视图去掉所选日黑色边框，今天仍为黄色，点击日期仍进日视图
-- Assertion scope: 点击周日期仍进入日视图；月格与省略号路径由既有日期点击用例保留。
-- Coverage note: 本行只映射周日期点击；月格/省略号进入周或日的路径没有在本行单独断言。
-
-#### Scenario: 窄屏与大字号不因去轮廓而溢出
-
-- Test/check:
-  - [X] pandora_actions/test/field/calendar/calendar_week_overlap_markers_test.dart::calendarDateMarker_narrowScale_noOverflow
-- Assertion scope: 360/390 宽、1.3 字号下日号与星期分行，无裁切、重叠或横向溢出。
+  - [X] pandora_actions/test/field/calendar/calendar_move_integration_test.dart::从月历拖动打开预填表单并提交
+  - [X] pandora_actions/test/field/calendar/calendar_task_move_test.dart::拖到被任务条覆盖的日期仍按释放列定位
+- Assertion scope: 拖到另一日期释放后按释放列设置开始日并打开预填变更表单，被任务条覆盖的日期也按释放列而非遮挡层定位。
