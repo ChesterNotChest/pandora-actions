@@ -1761,6 +1761,9 @@
             "format": "date-time",
             "type": "string"
           },
+          "refreshToken": {
+            "type": "string"
+          },
           "token": {
             "type": "string"
           },
@@ -2633,13 +2636,6 @@
           "reviewEligible": {
             "type": "boolean"
           },
-          "source": {
-            "enum": [
-              "COMPANY",
-              "PERSONAL"
-            ],
-            "type": "string"
-          },
           "startTime": {
             "format": "date-time",
             "type": "string"
@@ -2938,13 +2934,6 @@
             "type": "integer"
           },
           "name": {
-            "type": "string"
-          },
-          "source": {
-            "enum": [
-              "COMPANY",
-              "PERSONAL"
-            ],
             "type": "string"
           },
           "startTime": {
@@ -3725,6 +3714,37 @@
           }
         },
         "summary": "校验当前员工端会话",
+        "tags": [
+          "认证"
+        ]
+      }
+    },
+    "/api/auth/refresh": {
+      "post": {
+        "operationId": "authRefresh",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Authorization",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseLoginResult"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "刷新员工端访问凭据",
         "tags": [
           "认证"
         ]
@@ -6028,18 +6048,6 @@
             "schema": {
               "default": false,
               "type": "boolean"
-            }
-          },
-          {
-            "in": "query",
-            "name": "eventType",
-            "required": false,
-            "schema": {
-              "enum": [
-                "COMPANY",
-                "PERSONAL"
-              ],
-              "type": "string"
             }
           },
           {

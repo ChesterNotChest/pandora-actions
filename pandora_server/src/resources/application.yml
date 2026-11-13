@@ -134,7 +134,7 @@ pandora:
     storage-root: ${AVATAR_STORAGE_ROOT:./storage}
 
   # ── 认证与登录失败防护 ──────────────────────────────────────
-  # session-seconds：会话绝对有效期，签发后不延长。
+  # session-seconds：访问凭据有效期；员工端另用长期刷新凭据保持登录。
   # account/source-threshold：账号维度与来源维度的失败阈值。
   # window-seconds：计数窗口；block-seconds：单次防护时长；
   # max-block-seconds：重复触发时防护延长的总上限。

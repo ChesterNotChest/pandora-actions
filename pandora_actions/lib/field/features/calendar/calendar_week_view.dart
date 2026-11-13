@@ -1459,7 +1459,30 @@ class _WeekOverlapPopoverCard extends StatelessWidget {
                     tooltip: '关闭',
                     autofocus: true,
                     onPressed: onClose,
-                    icon: Icon(Icons.close, size: 20, color: colors.ink),
+                    icon: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: <Widget>[
+                        Icon(Icons.close, size: 16, color: colors.ink),
+                        const SizedBox(height: 1),
+                        MediaQuery.withClampedTextScaling(
+                          maxScaleFactor: AppDims.iconLabelCompactMaxScale,
+                          child: ExcludeSemantics(
+                            child: Text(
+                              '关闭',
+                              maxLines: 1,
+                              softWrap: false,
+                              overflow: TextOverflow.ellipsis,
+                              textAlign: TextAlign.center,
+                              style: text.iconLabel.copyWith(
+                                fontSize: AppDims.iconLabelCompactSize,
+                                color: colors.ink,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
                     constraints: const BoxConstraints.tightFor(
                       width: 48,
                       height: 48,

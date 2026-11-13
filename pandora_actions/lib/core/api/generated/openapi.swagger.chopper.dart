@@ -466,6 +466,36 @@ final class _$Openapi extends Openapi {
   }
 
   @override
+  Future<Response<ApiResponseLoginResult>> _apiAuthRefreshPost({
+    String? authorization,
+    SwaggerMetaData swaggerMetaData = const SwaggerMetaData(
+      description: '',
+      summary: '刷新员工端访问凭据',
+      operationId: 'authRefresh',
+      consumes: [],
+      produces: [],
+      security: [],
+      tags: ["认证"],
+      deprecated: false,
+    ),
+  }) {
+    final Uri $url = Uri.parse('/api/auth/refresh');
+    final Map<String, String> $headers = {
+      if (authorization != null) 'Authorization': authorization,
+    };
+    final Request $request = Request(
+      'POST',
+      $url,
+      client.baseUrl,
+      headers: $headers,
+      tag: swaggerMetaData,
+    );
+    return client.send<ApiResponseLoginResult, ApiResponseLoginResult>(
+      $request,
+    );
+  }
+
+  @override
   Future<Response<ApiResponsePageResultCommentView>> _apiCommentsGet({
     String? authorization,
     required String? targetType,
@@ -2114,7 +2144,6 @@ final class _$Openapi extends Openapi {
     bool? associatedOnly,
     int? associatedUserId,
     bool? mineOnly,
-    String? eventType,
     int? page,
     int? size,
     SwaggerMetaData swaggerMetaData = const SwaggerMetaData(
@@ -2137,7 +2166,6 @@ final class _$Openapi extends Openapi {
       'associatedOnly': associatedOnly,
       'associatedUserId': associatedUserId,
       'mineOnly': mineOnly,
-      'eventType': eventType,
       'page': page,
       'size': size,
     };

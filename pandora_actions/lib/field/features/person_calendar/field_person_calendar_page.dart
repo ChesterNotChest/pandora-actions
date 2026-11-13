@@ -1547,10 +1547,34 @@ class _PeriodBar extends StatelessWidget {
       String keyName,
       IconData icon,
       String semanticLabel,
+      String visibleLabel,
       VoidCallback? onPressed,
     ) => IconButton(
       key: ValueKey<String>(keyName),
-      icon: Icon(icon, size: 20),
+      icon: Column(
+        mainAxisSize: MainAxisSize.min,
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: <Widget>[
+          Icon(icon, size: 18),
+          const SizedBox(height: 1),
+          MediaQuery.withClampedTextScaling(
+            maxScaleFactor: AppDims.iconLabelCompactMaxScale,
+            child: ExcludeSemantics(
+              child: Text(
+                visibleLabel,
+                maxLines: 1,
+                softWrap: false,
+                overflow: TextOverflow.ellipsis,
+                textAlign: TextAlign.center,
+                style: text.iconLabel.copyWith(
+                  fontSize: AppDims.iconLabelCompactSize,
+                  color: colors.inkMuted,
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
       tooltip: semanticLabel,
       padding: EdgeInsets.zero,
       constraints: const BoxConstraints.tightFor(width: 34, height: 34),
@@ -1567,18 +1591,21 @@ class _PeriodBar extends StatelessWidget {
               'calendar-back-to-current-month',
               Icons.today_outlined,
               '回到今天',
+              '今天',
               onToday,
             ),
           control(
             'calendar-previous-month',
             Icons.chevron_left,
             mode == _PersonCalendarMode.month ? '上一个月' : '上一段',
+            mode == _PersonCalendarMode.month ? '上月' : '上段',
             onPrevious,
           ),
           control(
             'calendar-next-month',
             Icons.chevron_right,
             mode == _PersonCalendarMode.month ? '下一个月' : '下一段',
+            mode == _PersonCalendarMode.month ? '下月' : '下段',
             onNext,
           ),
         ],

@@ -256,7 +256,7 @@ class _FieldTaskCreatePageState extends State<FieldTaskCreatePage> {
   Widget build(BuildContext context) {
     final AppTextStyles text = AppTheme.text(context);
     return FieldPageFrame(
-      header: PageHeader(showBack: true, onBack: _back),
+      header: PageHeader(showBack: true, onBack: _back, showActionLabels: true),
       onVisibilityChanged: (_) {},
       child: ListView(
         padding: const EdgeInsets.all(AppSpace.fieldPage),

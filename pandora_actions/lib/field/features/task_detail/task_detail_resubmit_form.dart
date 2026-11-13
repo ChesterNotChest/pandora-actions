@@ -336,6 +336,7 @@ class TaskPersonChip extends StatelessWidget {
             PaperIconButton(
               glyph: PaperGlyph.close,
               semanticLabel: '移除关联人 ${person.name}',
+              label: '移除',
               tooltip: '移除 ${person.name}',
               hitSize: AppIconSize.headerHit,
               enabled: enabled,

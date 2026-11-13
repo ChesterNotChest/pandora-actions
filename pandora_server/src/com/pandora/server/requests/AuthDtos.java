@@ -51,25 +51,28 @@ public final class AuthDtos {
     /**
      * 登录成功的结果。
      *
-     * @param token           会话凭据，后续请求放在 {@code Authorization: Bearer} 里
-     * @param expiresAt       绝对到期时刻
+     * @param token           访问凭据，后续请求放在 {@code Authorization: Bearer} 里
+     * @param expiresAt       访问凭据的绝对到期时刻
      * @param user            当前身份
      * @param adminAdmission  服务端准入结论：GRANTED / NOT_APPLICABLE
+     * @param refreshToken    员工端长期刷新凭据；管理端为空。只在登录/刷新响应中交付
      */
     public record LoginResult(
             String token,
             Instant expiresAt,
             AuthUser user,
-            String adminAdmission
+            String adminAdmission,
+            String refreshToken
     ) {
 
-        /** 不输出令牌。 */
+        /** 不输出任何令牌。 */
         @Override
         public String toString() {
             return "LoginResult(expiresAt=" + expiresAt
                     + ", user=" + (user == null ? null : user.userId())
                     + ", adminAdmission=" + adminAdmission
-                    + ", token=<redacted>)";
+                    + ", refreshable=" + (refreshToken != null)
+                    + ", token=<redacted>, refreshToken=<redacted>)";
         }
     }
 

@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:pandora_actions/core/theme/app_theme.dart';
 import 'package:pandora_actions/core/ui/paper_ui.dart';
 
 import '../../navigation/field_page_actions.dart';
@@ -121,6 +122,8 @@ class NotificationBellState extends State<NotificationBell>
 
   @override
   Widget build(BuildContext context) {
+    final AppColors colors = AppTheme.colors(context);
+    final AppTextStyles text = AppTheme.text(context);
     final open = FieldPageActions.maybeOf(context)?.openNotifications;
     final label = _failed
         ? '通知数量暂未更新，可下拉刷新'
@@ -149,9 +152,31 @@ class NotificationBellState extends State<NotificationBell>
                           await open();
                           if (mounted) await refresh();
                         },
-                  icon:
+                  icon: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: <Widget>[
                       widget.icon ??
-                      PaperIcon(PaperGlyph.bell, size: widget.size * 26 / 56),
+                          PaperIcon(
+                            PaperGlyph.bell,
+                            size: widget.size * 26 / 56,
+                          ),
+                      const SizedBox(height: 1),
+                      MediaQuery.withClampedTextScaling(
+                        maxScaleFactor: AppDims.iconLabelMaxScale,
+                        child: ExcludeSemantics(
+                          child: Text(
+                            '通知',
+                            maxLines: 1,
+                            softWrap: false,
+                            overflow: TextOverflow.ellipsis,
+                            textAlign: TextAlign.center,
+                            style: text.iconLabel.copyWith(color: colors.ink),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
               ),
               if ((_count ?? 0) > 0)

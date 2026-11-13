@@ -265,6 +265,7 @@ class _CommentSectionState extends State<CommentSection> {
               PaperIconButton(
                 glyph: PaperGlyph.refreshHint,
                 semanticLabel: '刷新评论',
+                label: '刷新',
                 tooltip: '刷新评论',
                 onPressed: _loading || _writing
                     ? null
@@ -524,6 +525,7 @@ class _TargetTagSectionState extends State<TargetTagSection> {
                   PaperIconButton(
                     glyph: PaperGlyph.plus,
                     semanticLabel: '添加标签',
+                    label: '添加',
                     tooltip: '添加标签',
                     onPressed: _busy ? null : _choose,
                   ),
@@ -555,10 +557,15 @@ class _TargetTagSectionState extends State<TargetTagSection> {
                       children: [
                         Flexible(child: TagLabels(tags: [tag])),
                         if (_editable)
-                          IconButton(
+                          PaperIconButton(
+                            glyph: PaperGlyph.remove,
+                            semanticLabel: '移除标签 ${tag.content}',
+                            label: '移除',
                             tooltip: '移除标签 ${tag.content}',
-                            onPressed: _busy ? null : () => _mark(tag, false),
-                            icon: const Icon(Icons.close, size: 18),
+                            size: 18,
+                            hitSize: 40,
+                            enabled: !_busy,
+                            onPressed: () => _mark(tag, false),
                           ),
                       ],
                     ),
@@ -609,12 +616,15 @@ class _TargetTagSectionState extends State<TargetTagSection> {
             ),
           ),
           if (_editable)
-            IconButton(
+            PaperIconButton(
+              glyph: PaperGlyph.remove,
+              semanticLabel: '移除标签 ${tag.content}',
+              label: '移除',
               tooltip: '移除标签 ${tag.content}',
-              constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
-              padding: const EdgeInsets.all(8),
-              onPressed: _busy ? null : () => _mark(tag, false),
-              icon: const Icon(Icons.close, size: 18),
+              size: 18,
+              hitSize: 40,
+              enabled: !_busy,
+              onPressed: () => _mark(tag, false),
             ),
         ],
       ),
@@ -683,6 +693,7 @@ class _TagPickerPageState extends State<TagPickerPage> {
       contextLabel: '选择标签',
       showBack: true,
       onBack: () => Navigator.of(context).pop(),
+      showActionLabels: true,
     ),
     child: Material(
       type: MaterialType.transparency,

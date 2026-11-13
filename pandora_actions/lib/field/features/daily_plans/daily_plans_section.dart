@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/time/business_time.dart';
 import '../../../core/ui/paper_ui.dart';
+import '../calendar/calendar_compact_action.dart';
 import '../calendar/calendar_controller.dart';
 import '../calendar/calendar_date_math.dart';
 import '../calendar/calendar_layout.dart';
@@ -204,6 +205,17 @@ class DailyPlansSectionState extends State<DailyPlansSection>
     if (!CalendarDateMath.isSameMonth(value, _visibleMonth)) {
       setState(() => _visibleMonth = value);
     }
+  }
+
+  /// 回到业务当前月，并把日历定位到业务今天；只在非当前月提供。
+  void _returnToCurrentMonth() {
+    final DateTime today = widget.controller.today;
+    final DateTime month = CalendarDateMath.startOfMonth(today);
+    widget.controller.setVisibleMonth(month);
+    if (!CalendarDateMath.isSameMonth(month, _visibleMonth)) {
+      setState(() => _visibleMonth = month);
+    }
+    _calendarKey.currentState?.scrollToMonth(today, focusDay: today);
   }
 
   void _closeHiddenMenu() {
@@ -840,6 +852,10 @@ class DailyPlansSectionState extends State<DailyPlansSection>
   Widget _header(BuildContext context) {
     final HomePalette palette = HomePalette.of(context);
     final double scale = _layoutScale(context);
+    final bool showBackToCurrentMonth = !CalendarDateMath.isSameMonth(
+      _visibleMonth,
+      widget.controller.today,
+    );
     return SizedBox(
       key: DailyPlansKeys.header,
       height: 112 * scale,
@@ -909,6 +925,21 @@ class DailyPlansSectionState extends State<DailyPlansSection>
                   ),
                 ),
               ),
+              if (showBackToCurrentMonth)
+                Positioned(
+                  top: 62 * scale,
+                  right: 16 * scale,
+                  child: CalendarCompactLabeledAction(
+                    key: DailyPlansKeys.backToCurrentMonth,
+                    glyph: PaperGlyph.calendar,
+                    label: '回到本月',
+                    semanticLabel: '回到本月',
+                    tooltip: '回到本月',
+                    width: 64,
+                    color: palette.ink,
+                    onPressed: _returnToCurrentMonth,
+                  ),
+                ),
               Positioned(
                 right: 4 * scale,
                 top: 12 * scale,
@@ -953,9 +984,30 @@ class _HomePlusButton extends StatelessWidget {
             width: size,
             height: size,
             child: Center(
-              child: CustomPaint(
-                size: const Size.square(14),
-                painter: _PlusPainter(color),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: <Widget>[
+                  CustomPaint(
+                    size: const Size.square(14),
+                    painter: _PlusPainter(color),
+                  ),
+                  const SizedBox(height: 1),
+                  MediaQuery.withClampedTextScaling(
+                    maxScaleFactor: AppDims.iconLabelMaxScale,
+                    child: ExcludeSemantics(
+                      child: Text(
+                        '新建',
+                        maxLines: 1,
+                        softWrap: false,
+                        overflow: TextOverflow.ellipsis,
+                        textAlign: TextAlign.center,
+                        style: AppTheme.text(context).iconLabel
+                            .copyWith(color: color),
+                      ),
+                    ),
+                  ),
+                ],
               ),
             ),
           ),
