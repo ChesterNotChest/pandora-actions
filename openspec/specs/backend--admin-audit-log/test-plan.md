@@ -120,8 +120,10 @@ Spec: [spec.md](spec.md)
 #### Scenario: 响应包含稳定记录 id 与结果
 
 - Test/check:
-  - [X] pandora_server/src/com/pandora/server/tests/AuditLogApiTest.java::responseIncludesStableIdResultAndDetails
+  - [ ] pandora_server/src/com/pandora/server/tests/AuditLogApiTest.java::responseIncludesStableIdResultAndDetails
 - Assertion scope: 每条带稳定非空 id；成功记录 success=true、失败字段为空；失败记录 success=false、errorCode/errorReason 非空；details 为结构化列表，detailsTruncated 明确。
+- Coverage note: 上述未勾选位置在当前代码中不存在，相关断言尚未确认。
+
 
 #### Scenario: 非管理员查询
 
@@ -152,21 +154,27 @@ Spec: [spec.md](spec.md)
 #### Scenario: 结构化详情包含有意义的改动内容
 
 - Test/check:
-  - [X] pandora_server/src/com/pandora/server/tests/AuditDetailsMysqlTest.java::perActionDetailsIncludeChangedFieldsWithoutBeforeAfter
+  - [ ] pandora_server/src/com/pandora/server/tests/AuditDetailsMysqlTest.java::perActionDetailsIncludeChangedFieldsWithoutBeforeAfter
 - Assertion scope: 任务更新/人员资料更新/日志补写等代表动作的 details 含目标、修改字段或新值/内容摘要，不是仅动作+目标 id；不出现 before/after 或字段前后差异。
+- Coverage note: 上述未勾选位置在当前代码中不存在，相关断言尚未确认。
+
 
 #### Scenario: 详情截断
 
 - Test/check:
-  - [X] pandora_server/src/com/pandora/server/tests/AuditDetailsTest.java::capsAndTruncationMarkers
+  - [ ] pandora_server/src/com/pandora/server/tests/AuditDetailsTest.java::capsAndTruncationMarkers
 - Assertion scope: 超过条目数/单值/体积上限时按上限截断并标记 truncated，保留明确提示；不静默丢弃，不保存完整长正文。
+- Coverage note: 上述未勾选位置在当前代码中不存在，相关断言尚未确认。
+
 
 #### Scenario: 不保存原始载荷与敏感字段
 
 - Test/check:
   - [X] pandora_server/src/com/pandora/server/tests/AuditRedactionTest.java::rawRequestAndSensitiveFieldsAreAbsent
-  - [X] pandora_server/src/com/pandora/server/tests/AuditRedactionTest.java::detailsOmitSecretsAndRawPayload
+  - [ ] pandora_server/src/com/pandora/server/tests/AuditRedactionTest.java::detailsOmitSecretsAndRawPayload
 - Assertion scope: 密码/初始密码/token/会话凭据/身份证号/电话/日志评论全文/原始请求响应/前后差异/堆栈均不进入表、详情或查询响应；白名单短字段可保留。
+- Coverage note: 上述未勾选位置在当前代码中不存在，相关断言尚未确认。
+
 
 #### Scenario: 失败原因安全
 

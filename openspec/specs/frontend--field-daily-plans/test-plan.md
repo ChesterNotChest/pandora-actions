@@ -84,27 +84,30 @@ Spec: [spec.md](spec.md)
 #### Scenario: 新建提交业务日零点
 
 - Test/check:
-  - [X] pandora_actions/test/field/daily_plans/daily_plans_editor_test.dart::新建每日事项表单只有内容与日期并POST目标日零点
+  - [ ] pandora_actions/test/field/daily_plans/daily_plans_editor_test.dart::新建每日事项表单只有内容与日期并POST目标日零点
   - [X] pandora_actions/test/field/daily_plans/daily_plans_controller_test.dart::新建提交业务日零点并更新月历
   - [X] pandora_actions/test/api_field/daily_plans_api_test.dart::POST start_time 精确为2026-11-05T16:00:00.000Z且响应只含id-content-start_time
   - [X] pandora_actions/test/field/daily_plans/daily_plans_calendar_test.dart::跨业务日午夜定时同步today且滚到他月新建使用业务当天
   - [X] pandora_actions/test/field/daily_plans/daily_plans_calendar_test.dart::恢复前台同步业务当天标识
-- Assertion scope: 表单无「时间/时刻」字段，内容去空白；业务日 2026-11-06（+08）提交 `2026-11-05T16:00:00.000Z`；POST body 只有 content/start_time，响应解析 id/content/start_time，新条目进入对应日期，成功后表单关闭；跨业务日午夜 timer、前台恢复会同步 today，滚到他月后点击新建仍默认业务当天 2026-11-06。
+- Assertion scope: 内容去空白；业务日 2026-11-06（+08）提交 `2026-11-05T16:00:00.000Z`；POST body 只有 content/start_time，响应解析 id/content/start_time，新条目进入对应日期；跨业务日午夜 timer、前台恢复会同步 today，滚到他月后点击新建仍默认业务当天 2026-11-06。
+- Coverage note: 编辑器测试中未找到未勾选的名称；对应表单显示和关闭断言尚未确认。
 
 #### Scenario: 表单编辑提交业务日零点
 
 - Test/check:
-  - [X] pandora_actions/test/field/daily_plans/daily_plans_editor_test.dart::表单编辑提交目标日零点且不保留旧14:30:45.123
+  - [ ] pandora_actions/test/field/daily_plans/daily_plans_editor_test.dart::表单编辑提交目标日零点且不保留旧14:30:45.123
   - [X] pandora_actions/test/field/daily_plans/daily_plans_controller_test.dart::表单编辑提交目标日零点且不保留旧14:30:45.123
-- Assertion scope: 编辑表单有内容/日期；原记录 2026-11-05 14:30:45.123（+08）改到 2026-11-06 时 PATCH 为 `2026-11-05T16:00:00.000Z`，内容更新，旧时分秒不保留，成功后表单关闭。
+- Assertion scope: 原记录 2026-11-05 14:30:45.123（+08）改到 2026-11-06 时 PATCH 为 `2026-11-05T16:00:00.000Z`，内容更新，旧时分秒不保留。
+- Coverage note: 编辑器测试中未找到未勾选的名称；对应表单显示和关闭断言尚未确认。
 
 #### Scenario: 仅改内容也提交业务日零点
 
 - Test/check:
-  - [X] pandora_actions/test/field/daily_plans/daily_plans_editor_test.dart::仅改内容仍按原业务日零点提交
+  - [ ] pandora_actions/test/field/daily_plans/daily_plans_editor_test.dart::仅改内容仍按原业务日零点提交
   - [X] pandora_actions/test/field/daily_plans/daily_plans_controller_test.dart::仅改内容仍按原业务日零点提交
   - [X] pandora_actions/test/api_field/daily_plans_api_test.dart::仅改内容PATCH start_time精确为2026-11-04T16:00:00.000Z
-- Assertion scope: 原记录 2026-11-05 14:30:45.123（+08）只改正文时 PATCH 为 `2026-11-04T16:00:00.000Z`，旧时刻归零，成功后表单关闭。
+- Assertion scope: 原记录 2026-11-05 14:30:45.123（+08）只改正文时 PATCH 为 `2026-11-04T16:00:00.000Z`，旧时刻归零。
+- Coverage note: 编辑器测试中未找到未勾选的名称；对应表单显示和关闭断言尚未确认。
 
 #### Scenario: 空内容被拒绝
 
@@ -317,14 +320,14 @@ Spec: [spec.md](spec.md)
   - [X] pandora_actions/test/field/daily_plans/daily_plans_drag_test.dart::浮窗拖出仅视觉隐藏源Draggable保持挂载且边缘连续更新
   - [X] pandora_actions/test/field/daily_plans/daily_plans_drag_test.dart::取消拖动不发请求且停止边缘滚动
   - [X] pandora_actions/test/field/daily_plans/daily_plans_drag_test.dart::更新失败回滚日期并显示可读错误
-  - [X] pandora_actions/test/field/daily_plans/daily_plans_editor_test.dart::新建每日事项表单只有内容与日期并POST目标日零点
-  - [X] pandora_actions/test/field/daily_plans/daily_plans_editor_test.dart::表单编辑提交目标日零点且不保留旧14:30:45.123
+  - [ ] pandora_actions/test/field/daily_plans/daily_plans_editor_test.dart::新建每日事项表单只有内容与日期并POST目标日零点
+  - [ ] pandora_actions/test/field/daily_plans/daily_plans_editor_test.dart::表单编辑提交目标日零点且不保留旧14:30:45.123
   - [X] pandora_actions/test/field/daily_plans/daily_plans_editor_test.dart::删除成功后移除条目且失败时保留并显示错误
   - [X] pandora_actions/test/field/daily_plans/daily_plans_controller_test.dart::A读取在途时切换账号只显示B的数据
   - [X] pandora_actions/test/field/daily_plans/daily_plans_controller_test.dart::网络中断或坏解析不发布部分快照并保留最近完整快照
   - [X] pandora_actions/test/field/daily_plans/daily_plans_controller_test.dart::同账号刷新不取消在途PATCH且旧GET不覆盖已提交日期
-- Assertion scope: 跨月真实手势不吸附；跨业务日/前台恢复同步 today；拖动只改年月日并保留 14:30:45.123，浮窗拖出源 Draggable 保持挂载、边缘滚动持续，取消/失败回滚；表单新建/删除走真实每日事项仓储；A 在途切换 B 不继承 A，坏解析保留旧快照，同账号刷新不覆盖在途 PATCH。
-- Coverage note: 这些 locator 覆盖视觉改造必须保留的主路径，但不覆盖每一个失败分支；未列出的账号隔离/可见性/写入失败分支继续由现有每日事项测试套件运行，不在本行重复堆叠。
+- Assertion scope: 跨月真实手势不吸附；跨业务日/前台恢复同步 today；拖动只改年月日并保留 14:30:45.123，浮窗拖出源 Draggable 保持挂载、边缘滚动持续，取消/失败回滚；表单删除走每日事项仓储；A 在途切换 B 不继承 A，坏解析保留旧快照，同账号刷新不覆盖在途 PATCH。
+- Coverage note: 编辑器测试中未找到未勾选的名称；对应表单显示和关闭断言尚未确认。 这些 locator 覆盖视觉改造必须保留的主路径，但不覆盖每一个失败分支；未列出的账号隔离/可见性/写入失败分支继续由现有每日事项测试套件运行，不在本行重复堆叠。
 
 ### Requirement: 同一事项的写入互斥
 
