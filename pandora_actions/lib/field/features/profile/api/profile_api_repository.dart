@@ -4,10 +4,10 @@ import 'package:pandora_actions/core/api/generated/openapi.swagger.dart' as gen;
 import 'package:pandora_actions/core/errors/app_failure.dart';
 import 'package:pandora_actions/core/time/business_time.dart';
 import 'package:pandora_actions/core/avatar/avatar_repository.dart';
+import 'package:pandora_actions/core/ui/task_status.dart';
 
 import '../../../api/field_api.dart';
 import '../../../api/field_api_mapping.dart';
-import '../../journal/api/journal_content_codec.dart';
 import '../profile_models.dart';
 import '../profile_repository.dart';
 
@@ -15,8 +15,7 @@ import '../profile_repository.dart';
 ///
 /// 已连接：本人资料读取/修改、本人改密、本人当月日志读取（活跃度来源）。
 ///
-/// 工作量来自本月日志原文中由 [JournalContentCodec] 保存的用户主动引用；
-/// 同一任务去重，不读取也不伪造服务端日志-任务关系。
+/// 工作量与 AI 页面一致，按本人关联任务的截止月份统计已完成任务。
 class ProfileApiRepository implements ProfileRepository {
   ProfileApiRepository(this.api, {AvatarRepository? avatars})
     : _avatars = avatars ?? const UnavailableAvatarRepository();
@@ -129,13 +128,10 @@ class ProfileApiRepository implements ProfileRepository {
               date.year == month.year &&
               date.month == month.month) {
             days.add(date.day);
-            referencedTaskIds.addAll(
-              JournalContentCodec.decode(journal.content ?? '').references
-                  .map((ref) => ref.taskId),
-            );
           }
         }
         if (FieldApiMapping.lastOf(data['last'], 'journals.last')) {
+          referencedTaskIds.addAll(await _completedTaskIds(month));
           return ProfileMonthlyStats.of(
             month: month,
             savedDays: days,
@@ -150,6 +146,53 @@ class ProfileApiRepository implements ProfileRepository {
     } catch (error) {
       throw _failure(error);
     }
+  }
+
+  Future<Set<String>> _completedTaskIds(ProfileMonth month) async {
+    final Set<String> result = <String>{};
+    final Set<String> seen = <String>{};
+    final BusinessTime time = BusinessTime.fromEnvironment();
+    for (int page = 0; page < 100; page++) {
+      final Object? raw = await api.invoke(
+        (client, authorization) => client.apiTasksAssignedCandidatesGet(
+          authorization: authorization,
+          page: page,
+          size: 100,
+        ),
+      );
+      final data = FieldApiMapping.mapOf(raw, 'profile 本人关联任务分页');
+      final items = FieldApiMapping.decodeItems<gen.TaskSummaryResponse>(
+        data,
+        gen.TaskSummaryResponse.fromJson,
+        'profile 本人关联任务',
+      );
+      for (final task in items) {
+        final id = FieldApiMapping.idOf(task.id, 'profile 任务 id');
+        if (!seen.add(id)) continue;
+        final status = FieldApiMapping.taskStatus(task.status);
+        if (status == null) {
+          throw AppFailure.malformedResponse(
+            developerDetail: 'profile 遇到未知任务状态 ${task.status?.value}。',
+          );
+        }
+        final due = task.endTime == null
+            ? null
+            : time.parseInstant(task.endTime!);
+        if (status == TaskStatus.closed &&
+            due != null &&
+            due.year == month.year &&
+            due.month == month.month) {
+          result.add(id);
+        }
+      }
+      if (FieldApiMapping.lastOf(
+        data['last'],
+        'tasks/assigned/candidates.last',
+      )) {
+        return result;
+      }
+    }
+    throw AppFailure.backendUnavailable(message: '本人任务较多，暂时无法完整统计。');
   }
 
   ProfileUser _profile(gen.Detail detail) {

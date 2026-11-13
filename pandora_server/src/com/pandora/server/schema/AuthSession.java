@@ -12,20 +12,34 @@ import java.time.Instant;
 /**
  * 服务端会话记录。
  *
- * <p>令牌本身不落库：只保存它的 SHA-256 摘要。即使数据库被读走，摘要在
- * 不知道原令牌的情况下也不能直接拿来访问接口。退出把记录标为撤销而不删除，
- * 重复退出不会把凭据退活。
+ * <p>访问令牌与长期刷新令牌本身都不落库：只保存各自的 SHA-256 摘要。即使
+ * 数据库被读走，摘要在不知道原令牌的情况下也不能直接拿来访问接口。退出把
+ * 记录标为撤销而不删除，重复退出不会把凭据退活。
  *
- * <p>绝对到期时刻由签发时写入，之后不再延长；过期凭据一律按未认证处理。
+ * <p>访问凭据的到期时刻由签发时写入，且始终是一个绝对时刻：过期访问凭据
+ * 一律按未认证处理。员工端（{@link AuthChannel#FIELD}）的访问凭据之外另有
+ * 一个长期刷新凭据摘要 {@link #refreshDigest}，它不随时间到期，只由显式
+ * 退出、改密、重置、停用等安全撤销终止；刷新只签发新的访问凭据，不会让
+ * 已撤销的会话恢复。管理端通道没有刷新凭据，仍按签发时的绝对到期时刻失效。
  */
 @Entity
 @Table(name = "auth_session")
 public class AuthSession {
 
-    /** 令牌摘要，主键。 */
+    /** 访问令牌摘要，主键。 */
     @Id
     @Column(name = "token_digest", nullable = false, length = 64)
     private String tokenDigest;
+
+    /**
+     * 员工端长期刷新凭据摘要。
+     *
+     * <p>只保存摘要，原文只在登录/刷新响应中交付；为空表示该会话没有刷新
+     * 能力（管理端与改造前的历史会话）。刷新凭据不随访问凭据到期，退出与
+     * 安全撤销会把同一刷新凭据下所有访问记录一并撤销。
+     */
+    @Column(name = "refresh_digest", length = 64)
+    private String refreshDigest;
 
     /** 持有者。 */
     @Column(name = "user_id", nullable = false)
@@ -51,11 +65,17 @@ public class AuthSession {
 
     public AuthSession(String tokenDigest, Long userId, AuthChannel channel,
                        Instant issuedAt, Instant expiresAt) {
+        this(tokenDigest, userId, channel, issuedAt, expiresAt, null);
+    }
+
+    public AuthSession(String tokenDigest, Long userId, AuthChannel channel,
+                       Instant issuedAt, Instant expiresAt, String refreshDigest) {
         this.tokenDigest = tokenDigest;
         this.userId = userId;
         this.channel = channel;
         this.issuedAt = issuedAt;
         this.expiresAt = expiresAt;
+        this.refreshDigest = refreshDigest;
         this.revoked = false;
     }
 
@@ -69,6 +89,14 @@ public class AuthSession {
 
     public AuthChannel getChannel() {
         return channel;
+    }
+
+    public String getRefreshDigest() {
+        return refreshDigest;
+    }
+
+    public boolean hasRefreshCredential() {
+        return refreshDigest != null;
     }
 
     public Instant getIssuedAt() {

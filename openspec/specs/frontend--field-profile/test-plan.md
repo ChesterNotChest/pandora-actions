@@ -82,7 +82,7 @@ Spec: [spec.md](spec.md)
 
 ### Requirement: 本人资料表单仅三个可写字段
 
-#### Scenario: 表单仅四个可写字段
+#### Scenario: 表单仅三个可写字段
 
 - Test/check:
   - [X] pandora_actions/test/field/profile/field_profile_page_test.dart::入口进入表单：三个可写字段 + 身份字段与职位只读 + 子页页眉为本人上下文

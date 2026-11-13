@@ -9,7 +9,6 @@ import com.pandora.server.requests.TaskDetailResponse;
 import com.pandora.server.requests.TaskEditRequest;
 import com.pandora.server.requests.TaskListRow;
 import com.pandora.server.requests.TaskReviewRequest.ReviewDecision;
-import com.pandora.server.requests.TaskSource;
 import com.pandora.server.requests.TaskSubmissionResponse;
 import com.pandora.server.requests.TaskSummaryResponse;
 import com.pandora.server.schema.AuditAction;
@@ -260,24 +259,19 @@ public class TaskService {
                                                  int page,
                                                  int size) {
         return list(actorId, statuses, keyword, rangeStart, rangeEnd,
-                associatedOnly, associatedUserId, false, null, page, size);
+                associatedOnly, associatedUserId, false, page, size);
     }
 
     /**
-     * 集合读取，可再按「我的任务」与事件类型收窄。
+     * 集合读取，可再按「我的任务」收窄。
      *
      * <p>任务列表的默认口径是 {@code mineOnly=true}：只保留当前操作者创建的任务与
      * 当前操作者存在有效关联的任务。它仍 AND 既有可见范围，因此不会扩大任何人能看到的
      * 集合；下级创建且当前操作者既未创建也未关联的任务不再出现在默认列表里，
      * 需要审核这类任务时以 {@code mineOnly=false} 显式读取原可见范围。
      *
-     * <p>{@code eventType}（{@code PERSONAL}/{@code COMPANY}）是<b>相对查看者</b>的
-     * 派生条件：前者只看我创建，后者只看他人创建给我的任务。它与
-     * {@code TaskSummaryResponse.source} 同一判定，不新增存储列。
-     *
      * @param associatedUserId 目标人员；与 {@code associatedOnly} 互斥
      * @param mineOnly         为 true 时只保留我创建或我有效关联的任务
-     * @param eventType        可选事件类型；{@code null} 表示不限
      */
     @Transactional(readOnly = true)
     public PageResult<TaskSummaryResponse> list(long actorId,
@@ -288,7 +282,6 @@ public class TaskService {
                                                  boolean associatedOnly,
                                                  Long associatedUserId,
                                                  boolean mineOnly,
-                                                 TaskSource eventType,
                                                  int page,
                                                  int size) {
         if (associatedUserId != null && associatedOnly) {
@@ -337,35 +330,34 @@ public class TaskService {
         Instant rangeDayEndExclusive = rangeEnd == null
                 ? null : time.startOfDay(time.dateOf(rangeEnd).plusDays(1));
         Page<TaskListRow> found;
-        String eventTypeName = eventType == null ? null : eventType.name();
         if (associatedUserId == null) {
             found = searchUserIds.isEmpty()
                     ? repository.findSummaryRowsFiltered(
                         boundary, TaskStatus.IN_PROGRESS, normalizedKeyword, rangeStart, rangeEnd,
                         rangeDayStart, rangeDayEndExclusive,
                         scope.unrestricted(), creatorIds, associatedIds, associatedOnly,
-                        mineOnly, eventTypeName, actorId, pageable)
+                        mineOnly, actorId, pageable)
                     : repository.findSummaryRowsWithPeopleFiltered(
                         boundary, TaskStatus.IN_PROGRESS, normalizedKeyword, searchUserIds, rangeStart, rangeEnd,
                         rangeDayStart, rangeDayEndExclusive,
                         scope.unrestricted(), creatorIds, associatedIds, associatedOnly,
-                        mineOnly, eventTypeName, actorId, pageable);
+                        mineOnly, actorId, pageable);
         } else {
             found = searchUserIds.isEmpty()
                     ? repository.findSummaryRowsForTargetFiltered(
                         boundary, TaskStatus.IN_PROGRESS, normalizedKeyword, rangeStart, rangeEnd,
                         rangeDayStart, rangeDayEndExclusive,
                         scope.unrestricted(), creatorIds, associatedIds, associatedUserId,
-                        mineOnly, eventTypeName, actorId, pageable)
+                        mineOnly, actorId, pageable)
                     : repository.findSummaryRowsWithPeopleForTargetFiltered(
                         boundary, TaskStatus.IN_PROGRESS, normalizedKeyword, searchUserIds, rangeStart, rangeEnd,
                         rangeDayStart, rangeDayEndExclusive,
                         scope.unrestricted(), creatorIds, associatedIds, associatedUserId,
-                        mineOnly, eventTypeName, actorId, pageable);
+                        mineOnly, actorId, pageable);
         }
 
         List<TaskSummaryResponse> items = found.getContent().stream()
-                .map(task -> summary(task, actorId))
+                .map(this::summary)
                 .toList();
         return PageResult.of(tags.summaries(items), page, size, found.getTotalElements());
     }
@@ -889,17 +881,6 @@ public class TaskService {
         return trimmed.isEmpty() ? null : trimmed;
     }
 
-    /**
-     * 来源：相对查看者算出的判定，不是任务的固有属性。
-     *
-     * <p>同一条上级派发的任务，对下级是公司任务、对上级本人是个人任务 ——
-     * 这正是它不能是存储列的直接证据。摘要形状的同一派生见
-     * {@link TaskSummaryResponse#of}，集合读取与本人关联任务读取共用它。
-     */
-    private TaskSource sourceFor(Task task, long viewerId) {
-        return isCreator(viewerId, task) ? TaskSource.PERSONAL : TaskSource.COMPANY;
-    }
-
     private TaskDetailResponse toDetail(Task task, long viewerId) {
         TaskTimes times = TaskTimes.of(
                 task.getStartTime(), task.getEndTime(), task.isAllDay(), time);
@@ -908,7 +889,6 @@ public class TaskService {
                 task.getName(),
                 task.getDetail(),
                 task.getStatus(),
-                sourceFor(task, viewerId),
                 task.getCreatorId(),
                 times.startTime(),
                 times.endTime(),
@@ -938,8 +918,8 @@ public class TaskService {
     }
 
     /** 摘要装配：全天任务先按业务日归整时刻，再交给共享工厂。 */
-    private TaskSummaryResponse summary(TaskListRow row, long viewerId) {
+    private TaskSummaryResponse summary(TaskListRow row) {
         TaskTimes times = TaskTimes.of(row.startTime(), row.endTime(), row.allDay(), time);
-        return TaskSummaryResponse.of(row, viewerId, times.startTime(), times.endTime());
+        return TaskSummaryResponse.of(row, times.startTime(), times.endTime());
     }
 }

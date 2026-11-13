@@ -216,6 +216,9 @@ class DailyPlansKeys {
   static const Key header = ValueKey<String>('daily-plans-header');
   static const Key monthLabel = ValueKey<String>('daily-plans-month-label');
   static const Key addButton = ValueKey<String>('daily-plans-add');
+  static const Key backToCurrentMonth = ValueKey<String>(
+    'daily-plans-back-to-current-month',
+  );
   static const Key status = ValueKey<String>('daily-plans-status');
   static const Key hiddenMenu = ValueKey<String>('daily-plans-hidden-menu');
   static const Key editor = ValueKey<String>('daily-plans-editor');

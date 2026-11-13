@@ -39,8 +39,8 @@ enum AdminAdmission {
 
 /// 一次登录产生的会话。
 ///
-/// [token] 是服务端凭据：只允许写入本机安全存储，禁止进入日志、界面、
-/// 异常消息与 [toString] 输出。
+/// [token] 是短期访问凭据，[refreshToken] 是员工端长期刷新凭据。两者都只
+/// 允许写入本机安全存储，禁止进入日志、界面、异常消息与 [toString] 输出。
 @immutable
 class AuthSession {
   const AuthSession({
@@ -50,10 +50,19 @@ class AuthSession {
     required this.issuedAt,
     this.expiresAt,
     this.adminAdmission = AdminAdmission.notApplicable,
+    this.refreshToken,
   });
 
   final ClientEndpoint endpoint;
+
+  /// 短期访问凭据；到期后由 [refreshToken] 换取新的访问凭据。
   final String token;
+
+  /// 员工端长期刷新凭据；管理端与历史会话为空。
+  ///
+  /// 与 [token] 一样只允许写入本机安全存储，禁止进入日志、界面或异常消息。
+  final String? refreshToken;
+
   final SessionUser user;
   final DateTime issuedAt;
   final DateTime? expiresAt;
@@ -72,6 +81,7 @@ class AuthSession {
 
   AuthSession copyWith({
     String? token,
+    String? refreshToken,
     SessionUser? user,
     DateTime? expiresAt,
     AdminAdmission? adminAdmission,
@@ -79,6 +89,7 @@ class AuthSession {
     return AuthSession(
       endpoint: endpoint,
       token: token ?? this.token,
+      refreshToken: refreshToken ?? this.refreshToken,
       user: user ?? this.user,
       issuedAt: issuedAt,
       expiresAt: expiresAt ?? this.expiresAt,
@@ -92,6 +103,8 @@ class AuthSession {
   Map<String, Object?> toStorageJson() => <String, Object?>{
     'endpoint': endpoint.name,
     'token': token,
+    if (refreshToken != null && refreshToken!.isNotEmpty)
+      'refreshToken': refreshToken,
     'issuedAt': issuedAt.toUtc().toIso8601String(),
     if (expiresAt != null) 'expiresAt': expiresAt!.toUtc().toIso8601String(),
     'adminAdmission': adminAdmission.name,
@@ -115,6 +128,7 @@ class AuthSession {
     return AuthSession(
       endpoint: endpoint,
       token: token,
+      refreshToken: _asString(json['refreshToken']),
       user: SessionUser.fromStorageJson(Map<String, Object?>.from(userJson)),
       issuedAt:
           _parseTime(json['issuedAt']) ??
@@ -139,17 +153,26 @@ class AuthSession {
       other is AuthSession &&
       other.endpoint == endpoint &&
       other.token == token &&
+      other.refreshToken == refreshToken &&
       other.user == user &&
       other.issuedAt == issuedAt &&
       other.expiresAt == expiresAt &&
       other.adminAdmission == adminAdmission;
 
   @override
-  int get hashCode =>
-      Object.hash(endpoint, token, user, issuedAt, expiresAt, adminAdmission);
+  int get hashCode => Object.hash(
+    endpoint,
+    token,
+    refreshToken,
+    user,
+    issuedAt,
+    expiresAt,
+    adminAdmission,
+  );
 
-  /// 凭据已脱敏：不得输出 token。
+  /// 凭据已脱敏：不得输出访问令牌或刷新令牌。
   @override
   String toString() =>
-      'AuthSession(${endpoint.name}, user: ${user.id}, token: <redacted>)';
+      'AuthSession(${endpoint.name}, user: ${user.id}, '
+      'refreshable: ${refreshToken != null}, token: <redacted>)';
 }

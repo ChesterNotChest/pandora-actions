@@ -7,6 +7,7 @@ import com.pandora.server.schema.AuthSession;
 import com.pandora.server.schema.Position;
 import com.pandora.server.schema.User;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Clock;
@@ -115,11 +116,46 @@ public class AuthService {
                 issued.token(),
                 expiresAt(issued.session()),
                 toAuthUser(user),
-                admission);
+                admission,
+                issued.refreshToken());
     }
 
     /**
-     * 校验当前会话并返回当前身份。
+     * 用员工端长期刷新凭据换取新的访问凭据。
+     *
+     * <p>刷新凭据只由员工端登录签发；管理端没有刷新能力。刷新记录已撤销、
+     * 账号已停用或凭据无效时一律返回统一 401；停用账号还会撤销其全部会话。
+     * 刷新不会让旧访问凭据重新可用，也不会恢复已撤销的记录。
+     *
+     * <p>刷新事务使用 {@code READ_COMMITTED}，使家族撤销检查看到并发退出/
+     * 停用已提交的最新状态，而不是本事务开始时的旧快照。
+     *
+     * @param authorization 携带刷新凭据的原始请求头
+     */
+    @Transactional(isolation = Isolation.READ_COMMITTED)
+    public AuthDtos.LoginResult refresh(String authorization) {
+        AuthSessionService.IssuedSession issued = sessions.refresh(authorization)
+                .orElseThrow(AuthService::unauthenticated);
+        User user;
+        try {
+            user = activeUser(issued.session().getUserId());
+        } catch (BusinessException unavailable) {
+            sessions.revokeAllOf(issued.session().getUserId());
+            throw unavailable;
+        }
+        return new AuthDtos.LoginResult(
+                issued.token(),
+                expiresAt(issued.session()),
+                toAuthUser(user),
+                AuthDtos.ADMISSION_NOT_APPLICABLE,
+                issued.refreshToken());
+    }
+
+    /**
+     * 校验当前访问会话并返回当前身份。
+     *
+     * <p>本方法不刷新、不顺延：访问凭据过期后由员工端用长期刷新凭据换取
+     * 新访问凭据；管理端没有刷新能力，过期即失效。
      *
      * @param adminConsole 是否要求管理端通道（不按职位复核）
      */

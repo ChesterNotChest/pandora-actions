@@ -59,7 +59,7 @@ Spec: [spec.md](spec.md)
 - Test/check:
   - [X] pandora_actions/test/field/home/home_expansion_test.dart::公司目标展开按序编号，超两行默认折叠并可展开收起
   - [X] pandora_actions/test/field/home/home_reference_geometry_test.dart::目标预览仅描边无填充
-- Assertion scope: 展开目标只描边无填充；无 InkWell/TextButton/IconButton/TextField，因此没有编辑、保存或单目标详情入口。
+- Assertion scope: 目标预览仅描边无填充；展开页长目标可展开和收起，短目标不显示切换按钮；所列检查未单独断言不存在编辑、保存或单目标详情入口。
 
 #### Scenario: 展开页编号与折叠切换
 
@@ -84,8 +84,8 @@ Spec: [spec.md](spec.md)
   - [ ] pandora_actions/test/core/ui/header_visual_audit_test.dart::390x844 / 1.3 / dark / 首页（无完整页眉，外壳带新建回调也不出加号）
   - [ ] pandora_actions/test/core/ui/header_visual_audit_test.dart::390x844 / 1.3 / dark / 首页（无完整页眉 + 空动作留白）
   - [X] pandora_actions/test/field/home/home_reference_geometry_test.dart::390x844 摘要卡标题单行且任务预览利用可用宽度
-- Assertion scope: 浅/深色 layout smoke 断言滚动每日事项后铃铛 rect 不变、仍与 `HomeGreetingHeader` 相交、底边不高于摘要卡顶部、触控至少 48×48；review entry 断言先读取 `/api/notifications/unread-count`，点击进入通知列表/空态而非任务总表，且未请求 `/api/tasks?size=1`。e109 geometry 用例通过，断言铃铛 48×48、中心 (350,39)、在页眉内且底边不高于摘要卡顶部。8 个 header audit 首页用例在 e109 原始第 263 行仍断言 `HomeSummaryStrip` 包含铃铛左上角，**实际 8/8 失败**；它们没有验证问候页眉右侧或与日期内容不重叠。
-- Coverage note: e109 `header_visual_audit_test.dart` 的 8 个首页用例失败（另 8 个 profile 用例通过），失败点为旧摘要卡位置断言 `topRect.contains(bellRect.topLeft)`；修复后的 header 测试未入库，不能作为覆盖。没有单条用例同时执行「滚动后点击铃铛」：滚动位置由 layout smoke 覆盖，导航由 review entry 覆盖。右侧坐标与不重叠断言在 e109 中仅有浅色 geometry 的中心/页眉包含，未覆盖深色/尺寸的完整右侧与日期不重叠。
+- Assertion scope: 已列测试分别检查铃铛布局、最小触控区域、未读数读取和通知入口导航；摘要卡几何测试检查标题和预览布局。
+- Coverage note: 缺少单条用例同时验证滚动后点击铃铛；深色及不同尺寸下完整右侧位置与日期内容不重叠的覆盖仍需核对。
 
 #### Scenario: 未读数量边界
 

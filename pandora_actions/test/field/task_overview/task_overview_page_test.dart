@@ -55,7 +55,6 @@ class Repo implements TaskOverviewRepository {
   final calls = <int>[];
   final keywords = <String?>[];
   final scopeCalls = <OverviewScope>[];
-  final eventTypeCalls = <OverviewEventType>[];
   final periodCalls = <OverviewPeriod>[];
   final statusCalls = <Set<TaskStatus>?>[];
   bool ignoreStatusFilter = false;
@@ -66,12 +65,10 @@ class Repo implements TaskOverviewRepository {
     Set<TaskStatus>? statuses,
     String? keyword,
     OverviewScope scope = OverviewScope.mine,
-    OverviewEventType eventType = OverviewEventType.all,
     OverviewPeriod period = OverviewPeriod.all,
   }) async {
     calls.add(page);
     scopeCalls.add(scope);
-    eventTypeCalls.add(eventType);
     periodCalls.add(period);
     keywords.add(keyword);
     statusCalls.add(statuses == null ? null : Set<TaskStatus>.of(statuses));
@@ -351,16 +348,17 @@ void main() {
     final status = tester.getRect(
       find.byKey(const ValueKey('status-dropdown')),
     );
-    final event = tester.getRect(
-      find.byKey(const ValueKey('event-type-dropdown')),
-    );
     final period = tester.getRect(
       find.byKey(const ValueKey('period-dropdown')),
     );
-    expect(event.top, status.top);
     expect(period.top, status.top);
-    expect(status.bottom, event.bottom);
-    expect(event.bottom, period.bottom);
+    expect(status.bottom, period.bottom);
+    expect(
+      find.byKey(const ValueKey('event-type-dropdown')),
+      findsNothing,
+      reason: '事件类型分类已从现行契约移除',
+    );
+    expect(find.textContaining('事件类型'), findsNothing);
     expect(
       find.byKey(const ValueKey('scope-dropdown')),
       findsNothing,
@@ -389,31 +387,25 @@ void main() {
     await tester.pumpAndSettle();
   });
 
-  testWidgets('普通列表固定我的任务，事件类型从第一页读取且不提供扩大范围', (tester) async {
+  testWidgets('普通列表固定我的任务，不提供范围或事件类型分类切换', (tester) async {
     final repo = Repo()
       ..read = (_) async =>
           OverviewPage(items: [item('1')], total: 1, last: true);
     await tester.pumpWidget(host(repo));
     await tester.pumpAndSettle();
     expect(repo.scopeCalls.single, OverviewScope.mine);
-    expect(repo.eventTypeCalls.single, OverviewEventType.all);
     expect(find.byKey(const ValueKey('scope-dropdown')), findsNothing);
+    expect(find.byKey(const ValueKey('event-type-dropdown')), findsNothing);
+    expect(find.textContaining('全部可见'), findsNothing);
+    expect(find.textContaining('事件类型'), findsNothing);
 
-    await selectMenu(tester, 'event-type-dropdown', '个人事件');
-    expect(repo.eventTypeCalls.last, OverviewEventType.personal);
-    expect(repo.calls.last, 0);
-
-    await selectMenu(tester, 'event-type-dropdown', '公司事件');
-    expect(repo.eventTypeCalls.last, OverviewEventType.company);
-    expect(repo.scopeCalls.last, OverviewScope.mine);
-
-    // 普通入口重置仍回到我的任务与全部事件类型，不因重置扩大范围。
+    // 普通入口重置仍回到我的任务，不因重置扩大范围。
     await tester.ensureVisible(find.text('重置筛选'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('重置筛选'));
     await tester.pumpAndSettle();
     expect(repo.scopeCalls.last, OverviewScope.mine);
-    expect(repo.eventTypeCalls.last, OverviewEventType.all);
+    expect(repo.calls.last, 0);
     expect(tester.takeException(), isNull);
   });
 
@@ -435,7 +427,6 @@ void main() {
     await tester.pumpAndSettle();
     expect(repo.statusCalls.single, {TaskStatus.pendingReview});
     expect(repo.scopeCalls.single, OverviewScope.visible);
-    expect(repo.eventTypeCalls.single, OverviewEventType.all);
     expect(find.byKey(const ValueKey('1')), findsOneWidget);
     expect(find.byKey(const ValueKey('2')), findsNothing);
     expect(find.byKey(const ValueKey('scope-dropdown')), findsOneWidget);
@@ -541,7 +532,7 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    await selectMenu(tester, 'event-type-dropdown', '公司事件');
+    await selectMenu(tester, 'scope-dropdown', '我的任务');
     await selectMenu(tester, 'period-dropdown', '本周');
     await toggleStatus(tester, TaskStatus.pendingReview);
     await tester.enterText(find.byType(TextField), '包装');
@@ -552,8 +543,7 @@ void main() {
     await tester.tap(find.text('加载更多任务'));
     await tester.pumpAndSettle();
     expect(repo.calls.last, 1);
-    expect(repo.scopeCalls.last, OverviewScope.visible);
-    expect(repo.eventTypeCalls.last, OverviewEventType.company);
+    expect(repo.scopeCalls.last, OverviewScope.mine);
     expect(repo.periodCalls.last, OverviewPeriod.thisWeek);
     expect(repo.keywords.last, '包装');
     expect(repo.statusCalls.last, isNot(contains(TaskStatus.pendingReview)));
@@ -564,8 +554,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(opened, '0');
     expect(repo.calls.last, 0);
-    expect(repo.scopeCalls.last, OverviewScope.visible);
-    expect(repo.eventTypeCalls.last, OverviewEventType.company);
+    expect(repo.scopeCalls.last, OverviewScope.mine);
     expect(repo.periodCalls.last, OverviewPeriod.thisWeek);
 
     expect(repo.keywords.last, '包装');
@@ -583,7 +572,6 @@ void main() {
     expect(repo.calls.last, 0);
     expect(repo.statusCalls.last, TaskStatus.values.toSet());
     expect(repo.scopeCalls.last, OverviewScope.visible);
-    expect(repo.eventTypeCalls.last, OverviewEventType.all);
     expect(repo.periodCalls.last, OverviewPeriod.all);
     expect(repo.keywords.last, '');
     expect(tester.takeException(), isNull);
