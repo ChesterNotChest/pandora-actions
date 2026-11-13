@@ -19,7 +19,7 @@ Map<String, Object?> task(int id, {String status = 'IN_PROGRESS'}) => {
 };
 
 void main() {
-  test('范围、事件类型与业务时区日期筛选完整传给服务端，支持跨月周界和重置', () async {
+  test('范围、状态、关键词与业务时区日期筛选完整传给服务端，支持跨月周界和重置', () async {
     final harness = FieldApiTestHarness(
       (request) async => jsonResponse({'items': [], 'total': 0, 'last': true}),
     );
@@ -50,14 +50,13 @@ void main() {
           statuses: {TaskStatus.ongoing},
           keyword: ' 包装 ',
           scope: OverviewScope.visible,
-          eventType: OverviewEventType.company,
           period: entry.key,
         );
         final query = harness.requests.last.url.queryParameters;
         expect(query['rangeStart'], entry.value[0]);
         expect(query['rangeEnd'], entry.value[1]);
         expect(query['mineOnly'], 'false');
-        expect(query['eventType'], 'COMPANY');
+        expect(query.containsKey('eventType'), isFalse);
         expect(query['page'], '$page');
         expect(query['keyword'], '包装');
         expect(query['status'], 'IN_PROGRESS');
@@ -73,7 +72,7 @@ void main() {
     expect(query.containsKey('status'), isFalse);
   });
 
-  test('我的任务与事件类型参数交给服务端，默认 mineOnly=true', () async {
+  test('范围映射 mineOnly，默认我的任务，不发送已删除的事件类型参数', () async {
     final harness = FieldApiTestHarness(
       (request) async => jsonResponse({'items': [], 'total': 0, 'last': true}),
     );
@@ -81,17 +80,19 @@ void main() {
     addTearDown(harness.dispose);
     final repo = TaskOverviewApiRepository(api, BusinessTime.defaults);
 
-    await repo.loadPage(0, eventType: OverviewEventType.personal);
+    await repo.loadPage(0);
     var query = harness.requests.last.url.queryParameters;
     expect(query['mineOnly'], 'true');
-    expect(query['eventType'], 'PERSONAL');
+    expect(query.containsKey('eventType'), isFalse);
 
-    await repo.loadPage(0, eventType: OverviewEventType.company);
+    await repo.loadPage(0, scope: OverviewScope.visible);
     query = harness.requests.last.url.queryParameters;
-    expect(query['eventType'], 'COMPANY');
+    expect(query['mineOnly'], 'false');
+    expect(query.containsKey('eventType'), isFalse);
 
-    await repo.loadPage(0, eventType: OverviewEventType.all);
+    await repo.loadPage(0, scope: OverviewScope.mine);
     query = harness.requests.last.url.queryParameters;
+    expect(query['mineOnly'], 'true');
     expect(query.containsKey('eventType'), isFalse);
     expect(query.containsKey('associatedOnly'), isFalse);
   });

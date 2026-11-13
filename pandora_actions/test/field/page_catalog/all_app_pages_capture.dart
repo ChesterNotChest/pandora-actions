@@ -61,7 +61,6 @@ class CatalogOverview implements TaskOverviewRepository {
     Set<TaskStatus>? statuses,
     String? keyword,
     OverviewScope scope = OverviewScope.mine,
-    OverviewEventType eventType = OverviewEventType.all,
     OverviewPeriod period = OverviewPeriod.all,
   }) async => OverviewPage(
     items: [
