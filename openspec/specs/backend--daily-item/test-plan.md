@@ -54,6 +54,12 @@ Spec: [spec.md](spec.md)
 
 ### Requirement: 每日事项表保持最小形状
 
+#### Scenario: 旧事项迁移
+
+- Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/DailyItemMigrationMysqlTest.java::V45 将旧事项结束时间回填为开始时间并设为非空
+- Assertion scope: 先迁移到 V44 并插入一条只有 `start_time` 的旧记录，再执行全量迁移；`select count(*) from daily_item where end_time = start_time` 必须为 1，且 `information_schema` 中 `end_time` 的 `IS_NULLABLE` 为 `NO`，即回填值等于开始时刻且不得为空。
+
 #### Scenario: V42 建立最小表
 
 - Test/check:
@@ -75,6 +81,13 @@ Spec: [spec.md](spec.md)
 - Assertion scope: 先迁移到 V41 并写入一条哨兵业务行，再执行 V42；哨兵行的列值不变，`daily_item` 为空，迁移只新增表与索引。
 
 ### Requirement: 创建与时间输入
+
+#### Scenario: 创建跨天事项
+
+- Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/DailyItemApiTest.java::跨天结束时刻经 HTTP 解析并在响应中返回
+  - [X] pandora_server/src/com/pandora/server/tests/DailyItemServiceTest.java::跨天结束时刻保存并拒绝逆序
+- Assertion scope: POST `start_time=2026-11-04T00:00:00+08:00`、`end_time=2026-11-05T17:45:00+08:00` 返回 200 且 `data.end_time` 为同一瞬时；Service 断言视图 `endTime` 等于提交值，逆序返回 `end_time` 字段的 `VALIDATION_FAILED`。
 
 #### Scenario: 创建成功返回最小形状
 
@@ -110,6 +123,12 @@ Spec: [spec.md](spec.md)
 - Assertion scope: 以 `2026-11-04T14:30:45.123+08:00` 创建后，数据库与读回响应对应 `2026-11-04T06:30:45.123Z`，不是业务日 00:00 或整秒；PATCH 只改内容时该时刻不变。
 
 ### Requirement: 时间范围读取
+
+#### Scenario: 跨天事项与查询区间相交
+
+- Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/DailyItemMysqlTest.java::跨天事项按覆盖范围查询且隔离其他用户
+- Assertion scope: 真实 MySQL 中创建 `start=FROM-3600s`、`end=FROM+3600s` 的跨天事项，`list(owner, FROM, TO)` 命中；开始时刻恰为 `TO` 的事项不返回。
 
 #### Scenario: 左闭右开边界
 
@@ -159,6 +178,12 @@ Spec: [spec.md](spec.md)
 - Coverage note: 未覆盖携带无效、过期或格式错误 Bearer 且缺参的组合；现有用例覆盖无凭据和有效凭据两侧，足以固定顺序回归的主要分界。
 
 ### Requirement: 部分更新
+
+#### Scenario: 更新结束时刻
+
+- Test/check:
+  - [ ] 覆盖缺口：缺「PATCH 仅提交 end_time 时 content 与 start_time 保持原值、updated_at 刷新、响应返回完整起止时刻」的断言；现有 PATCH 用例只覆盖 content-only、start_time-only 与 start+end 同时提交，end_time 从未单独出现。
+- Assertion scope: `DailyItemService.edit` 对 `endTime` 为 null 才沿用原值（DailyItemService.java:73），实现存在但没有用例以只带 `end_time` 的请求验证保留内容与开始时刻。
 
 #### Scenario: 只改内容保留时间
 
@@ -239,3 +264,17 @@ Spec: [spec.md](spec.md)
   - [X] python scripts/ci/check_contract.py
 - Assertion scope: 两份已提交快照都含 `/api/daily-items` 的 GET/POST 与 `/api/daily-items/{id}` 的 PATCH/DELETE，operationId 精确为 `dailyItemList`、`dailyItemCreate`、`dailyItemUpdate`、`dailyItemDelete`，并含 `start_time`、`start_time_from`、`start_time_to` 属性，且不存在 `owner_id`/`ownerId` 请求或查询属性；随后从 test profile 服务端导出实际 OpenAPI，与两份快照比较，重新生成共享客户端后 `flutter analyze --no-pub` 通过，生成目录无未提交变化或未跟踪文件。任一差异使检查失败。
 - Coverage note: 快照内容用例验证端点与字段确实写入契约；`check_contract.py` 负责机械漂移检查；`--refresh` 生成步骤在 design D8，检查行验证提交后的快照与生成物一致。
+
+### Requirement: 每日事项支持跨天结束时刻
+
+#### Scenario: 跨天事项覆盖查询区间
+
+- Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/DailyItemMysqlTest.java::跨天事项按覆盖范围查询且隔离其他用户
+- Assertion scope: 同一用例以 `FROM-1h → FROM+1h` 证明「开始于区间之前、结束于区间起点或之后」被 `findActiveByOwnerAndRange` 命中；开始于 `TO` 的事项与他人事项都不进入结果。
+
+#### Scenario: 迁移旧记录
+
+- Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/DailyItemMigrationMysqlTest.java::V45 将旧事项结束时间回填为开始时间并设为非空
+- Assertion scope: 对既有每日事项行应用 V45 后逐行满足 `end_time = start_time`，且该列被设为 NOT NULL，旧记录不会留下空结束时刻。
