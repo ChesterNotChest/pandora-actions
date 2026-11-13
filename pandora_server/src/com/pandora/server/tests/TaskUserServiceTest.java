@@ -304,10 +304,15 @@ class TaskUserServiceTest {
     @Test
     @DisplayName("本人创建但未关联本人的任务不进入本人关联任务")
     void tasksCreatedButNotAssignedAreExcluded() {
-        createTaskAs(TaskFixture.员工, 5);
+        long taskId = createTaskAs(TaskFixture.员工, 5);
 
         assertTrue(fixture.taskUserService.homeTopTen(TaskFixture.员工).isEmpty());
         assertTrue(fixture.taskUserService.personalTop(TaskFixture.员工).isEmpty());
+        assertEquals(0, fixture.taskUserService.candidateTasks(TaskFixture.员工, 0, 20).total());
+        ApiException failure = assertThrows(ApiException.class, () ->
+                fixture.taskUserService.replacePersonalTop(TaskFixture.员工,
+                        List.of(new PersonalTopTasksRequest.Entry(taskId, 1))));
+        assertEquals(ErrorCode.NOT_FOUND, failure.getCode());
     }
 
     @Test
@@ -723,6 +728,20 @@ class TaskUserServiceTest {
         List<PersonalTopTaskResponse> saved = fixture.taskUserService.replacePersonalTop(
                 TaskFixture.队长, List.of(new PersonalTopTasksRequest.Entry(taskId, 1)));
 
+        assertEquals(List.of(taskId), taskIds(saved));
+    }
+
+    @Test
+    void employeeCanSelectAssociatedViewableTaskWithoutEditPermission() {
+        long taskId = createTaskAs(TaskFixture.管理员, 1);
+        fixture.taskUserService.replaceAssignees(TaskFixture.管理员, taskId, List.of(TaskFixture.员工));
+
+        assertFalse(fixture.taskPermission.canEdit(TaskFixture.员工, taskId, TaskFixture.管理员));
+        assertTrue(fixture.taskPermission.canView(TaskFixture.员工, taskId, TaskFixture.管理员));
+        assertEquals(List.of(taskId), fixture.taskUserService.candidateTasks(TaskFixture.员工, 0, 20)
+                .items().stream().map(TaskSummaryResponse::id).toList());
+        var saved = fixture.taskUserService.replacePersonalTop(TaskFixture.员工,
+                List.of(new PersonalTopTasksRequest.Entry(taskId, 1)));
         assertEquals(List.of(taskId), taskIds(saved));
     }
 

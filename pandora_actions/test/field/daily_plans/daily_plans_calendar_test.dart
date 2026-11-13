@@ -170,7 +170,7 @@ void main() {
       );
     await pumpDailySection(tester, repository: repo);
     expect(find.byKey(DailyPlansKeys.status), findsOneWidget);
-    expect(find.text('网络不可用，请检查连接后重试。'), findsOneWidget);
+    expect(find.text('每日事项：网络不可用，请检查连接后重试。'), findsOneWidget);
     expect(find.textContaining('任务'), findsNothing);
     expect(find.text('重新读取'), findsOneWidget);
   });
@@ -191,6 +191,21 @@ void main() {
     expect(find.byKey(DailyPlansKeys.bar(1)), findsOneWidget);
     expect(find.textContaining('本次刷新失败'), findsOneWidget);
     expect(find.textContaining('任务'), findsNothing);
+    expect(find.textContaining('每日事项'), findsWidgets);
+    expect(find.text('重试'), findsOneWidget);
+    await tester.tap(find.byKey(DailyPlansKeys.bar(1)));
+    await tester.pumpAndSettle();
+    expect(find.byKey(DailyPlansKeys.editor), findsOneWidget);
+    expect(find.text('保留的条目'), findsWidgets);
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    final readsBeforeRetry = repo.reads.length;
+    repo.onRead = null;
+    await tester.tap(find.text('重试'));
+    await tester.pumpAndSettle();
+    expect(repo.reads.length, greaterThan(readsBeforeRetry));
+    expect(find.textContaining('本次刷新失败'), findsNothing);
+    expect(find.byKey(DailyPlansKeys.bar(1)), findsOneWidget);
   });
 
   testWidgets('空结果是真实空态且不显示重试', (WidgetTester tester) async {

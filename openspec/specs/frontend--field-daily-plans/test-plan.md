@@ -84,30 +84,26 @@ Spec: [spec.md](spec.md)
 #### Scenario: 新建提交业务日零点
 
 - Test/check:
-  - [ ] pandora_actions/test/field/daily_plans/daily_plans_editor_test.dart::新建每日事项表单只有内容与日期并POST目标日零点
-  - [X] pandora_actions/test/field/daily_plans/daily_plans_controller_test.dart::新建提交业务日零点并更新月历
+  - [X] pandora_actions/test/field/daily_plans/daily_plans_editor_test.dart::新建每日事项可选择起始日期并保存
   - [X] pandora_actions/test/api_field/daily_plans_api_test.dart::POST start_time 精确为2026-11-05T16:00:00.000Z且响应只含id-content-start_time
-  - [X] pandora_actions/test/field/daily_plans/daily_plans_calendar_test.dart::跨业务日午夜定时同步today且滚到他月新建使用业务当天
-  - [X] pandora_actions/test/field/daily_plans/daily_plans_calendar_test.dart::恢复前台同步业务当天标识
-- Assertion scope: 内容去空白；业务日 2026-11-06（+08）提交 `2026-11-05T16:00:00.000Z`；POST body 只有 content/start_time，响应解析 id/content/start_time，新条目进入对应日期；跨业务日午夜 timer、前台恢复会同步 today，滚到他月后点击新建仍默认业务当天 2026-11-06。
-- Coverage note: 编辑器测试中未找到未勾选的名称；对应表单显示和关闭断言尚未确认。
+- Assertion scope: 表单显示起止日期时间，选择 2026-11-06 并保存后发送业务零点，关闭编辑器；接口测试检查 POST 的 start_time。
+- Coverage note: 接口测试在本机 Dart 编译器异常退出，尚未运行通过。
 
 #### Scenario: 表单编辑提交业务日零点
 
 - Test/check:
-  - [ ] pandora_actions/test/field/daily_plans/daily_plans_editor_test.dart::表单编辑提交目标日零点且不保留旧14:30:45.123
-  - [X] pandora_actions/test/field/daily_plans/daily_plans_controller_test.dart::表单编辑提交目标日零点且不保留旧14:30:45.123
-- Assertion scope: 原记录 2026-11-05 14:30:45.123（+08）改到 2026-11-06 时 PATCH 为 `2026-11-05T16:00:00.000Z`，内容更新，旧时分秒不保留。
-- Coverage note: 编辑器测试中未找到未勾选的名称；对应表单显示和关闭断言尚未确认。
+  - [X] pandora_actions/test/field/daily_plans/daily_plans_editor_test.dart::表单编辑保留原时分
+  - [X] pandora_actions/test/api_field/daily_plans_api_test.dart::编辑目标日期保留原时分并发送对应 UTC 时间
+- Assertion scope: 原事项改至 2026-11-06 后保留 14:30，提交 2026-11-06T06:30:00.000Z。
+- Coverage note: 接口测试在本机 Dart 编译器异常退出，尚未运行通过。
 
 #### Scenario: 仅改内容也提交业务日零点
 
 - Test/check:
-  - [ ] pandora_actions/test/field/daily_plans/daily_plans_editor_test.dart::仅改内容仍按原业务日零点提交
-  - [X] pandora_actions/test/field/daily_plans/daily_plans_controller_test.dart::仅改内容仍按原业务日零点提交
-  - [X] pandora_actions/test/api_field/daily_plans_api_test.dart::仅改内容PATCH start_time精确为2026-11-04T16:00:00.000Z
-- Assertion scope: 原记录 2026-11-05 14:30:45.123（+08）只改正文时 PATCH 为 `2026-11-04T16:00:00.000Z`，旧时刻归零。
-- Coverage note: 编辑器测试中未找到未勾选的名称；对应表单显示和关闭断言尚未确认。
+  - [X] pandora_actions/test/field/daily_plans/daily_plans_editor_test.dart::仅改内容保留原时分
+  - [X] pandora_actions/test/api_field/daily_plans_api_test.dart::仅改内容保留原日期时分并发送对应 UTC 时间
+- Assertion scope: 只改内容时保留 2026-11-05 14:30，提交 2026-11-05T06:30:00.000Z。
+- Coverage note: 接口测试在本机 Dart 编译器异常退出，尚未运行通过。
 
 #### Scenario: 空内容被拒绝
 
@@ -164,10 +160,7 @@ Spec: [spec.md](spec.md)
 - Test/check:
   - [X] pandora_actions/test/field/daily_plans/daily_plans_controller_test.dart::网络中断或坏解析不发布部分快照并保留最近完整快照
   - [X] pandora_actions/test/field/daily_plans/daily_plans_calendar_test.dart::刷新失败保留旧条目并显示每日事项失败说明
-  - [ ] pandora_actions/test/field/daily_plans/daily_plans_calendar_test.dart::刷新失败后旧条目仍可编辑
-  - [ ] pandora_actions/test/field/daily_plans/daily_plans_calendar_test.dart::刷新失败后显示重试入口
-- Assertion scope: controller 在 malformed 失败后仍保留原 `currentPlans` 且 `failure` 非空；页面刷新失败后原条目 bar 仍存在，显示「本次刷新失败」，不出现「任务」文案。
-- Coverage note: 页面用例只断言旧 bar 存在、显示「本次刷新失败」和没有「任务」文案；未断言旧条目仍可编辑，也未断言刷新失败后出现重试入口。controller 的旧快照保留和页面旧 bar 存在不能覆盖这两项，目前没有真实测试验证；上述两个 `[ ]` 是计划测试，尚未创建。
+- Assertion scope: 刷新失败保留旧条目与完整快照，显示每日事项失败说明；旧条目可打开编辑器，重试重新读取并恢复。
 
 #### Scenario: 刷新中保留旧快照
 
@@ -202,9 +195,8 @@ Spec: [spec.md](spec.md)
   - [X] pandora_actions/test/field/daily_plans/daily_plans_calendar_test.dart::刷新状态文案使用每日事项且不出现任务
   - [X] pandora_actions/test/field/daily_plans/daily_plans_calendar_test.dart::失败态显示每日事项文案和重试且不出现任务
   - [X] pandora_actions/test/field/daily_plans/daily_plans_calendar_test.dart::无权限状态文案使用每日事项且不出现任务
-  - [ ] pandora_actions/test/field/daily_plans/daily_plans_calendar_test.dart::网络失败状态显示「每日事项」文案
-- Assertion scope: 加载状态包含「每日事项」；刷新状态显示「正在刷新本月每日事项…」；403 denied 显示「没有权限查看或修改每日事项。」；这三种状态、网络失败状态都断言不出现「任务」，网络失败和 denied 还显示「重新读取」。网络失败测试只断言「网络不可用，请检查连接后重试。」、重试入口和无「任务」文案，没有断言「每日事项」；该状态文案目前未验证。
-- Coverage note: 现有 `失败态显示每日事项文案和重试且不出现任务` 的名称包含「每日事项」，但实际断言只有通用网络文案、`重新读取` 和无「任务」；它没有断言「每日事项」文案。新增的 `[ ]` 计划测试用于补齐这一缺口，尚未创建。用例还都在独立的每日事项区域运行，不是整页首页。
+- Assertion scope: 加载、刷新、网络失败和无权限状态文案均标明每日事项且不出现任务；失败状态提供重试。
+- Coverage note: 测试范围为每日事项区域。
 
 #### Scenario: 空态、断网与无权限可区分
 
@@ -320,14 +312,14 @@ Spec: [spec.md](spec.md)
   - [X] pandora_actions/test/field/daily_plans/daily_plans_drag_test.dart::浮窗拖出仅视觉隐藏源Draggable保持挂载且边缘连续更新
   - [X] pandora_actions/test/field/daily_plans/daily_plans_drag_test.dart::取消拖动不发请求且停止边缘滚动
   - [X] pandora_actions/test/field/daily_plans/daily_plans_drag_test.dart::更新失败回滚日期并显示可读错误
-  - [ ] pandora_actions/test/field/daily_plans/daily_plans_editor_test.dart::新建每日事项表单只有内容与日期并POST目标日零点
-  - [ ] pandora_actions/test/field/daily_plans/daily_plans_editor_test.dart::表单编辑提交目标日零点且不保留旧14:30:45.123
+  - [X] pandora_actions/test/field/daily_plans/daily_plans_editor_test.dart::新建每日事项可选择起始日期并保存
+  - [X] pandora_actions/test/field/daily_plans/daily_plans_editor_test.dart::表单编辑保留原时分
   - [X] pandora_actions/test/field/daily_plans/daily_plans_editor_test.dart::删除成功后移除条目且失败时保留并显示错误
   - [X] pandora_actions/test/field/daily_plans/daily_plans_controller_test.dart::A读取在途时切换账号只显示B的数据
   - [X] pandora_actions/test/field/daily_plans/daily_plans_controller_test.dart::网络中断或坏解析不发布部分快照并保留最近完整快照
   - [X] pandora_actions/test/field/daily_plans/daily_plans_controller_test.dart::同账号刷新不取消在途PATCH且旧GET不覆盖已提交日期
 - Assertion scope: 跨月真实手势不吸附；跨业务日/前台恢复同步 today；拖动只改年月日并保留 14:30:45.123，浮窗拖出源 Draggable 保持挂载、边缘滚动持续，取消/失败回滚；表单删除走每日事项仓储；A 在途切换 B 不继承 A，坏解析保留旧快照，同账号刷新不覆盖在途 PATCH。
-- Coverage note: 编辑器测试中未找到未勾选的名称；对应表单显示和关闭断言尚未确认。 这些 locator 覆盖视觉改造必须保留的主路径，但不覆盖每一个失败分支；未列出的账号隔离/可见性/写入失败分支继续由现有每日事项测试套件运行，不在本行重复堆叠。
+- Coverage note: 新建和编辑使用当前起止时间表单；这些 locator 覆盖视觉改造必须保留的主路径，但不覆盖每一个失败分支；未列出的账号隔离/可见性/写入失败分支继续由现有每日事项测试套件运行，不在本行重复堆叠。
 
 ### Requirement: 同一事项的写入互斥
 

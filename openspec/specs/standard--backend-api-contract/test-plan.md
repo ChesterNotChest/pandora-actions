@@ -177,14 +177,12 @@ Spec: [spec.md](spec.md)
 
 - Test/check:
   - [X] `scripts/ci/tests/test_generate_clients.py::GenerateClientsTest.test_uses_same_sdk_dart_and_ignores_path_decoy`
-  - [ ] `pandora_server/src/com/pandora/server/tests/BackendApiContractPlanTest.java::test_PATH_中有另一份_Dart`
-- Assertion scope: 已确认：隔离环境中验证与 Flutter 同源的 Dart 被选用，忽略 PATH 中的替代程序。 计划验证生成器使用指定 Flutter SDK 自带的 Dart，依赖解析继续遵守锁文件。
-- Coverage note: 其余测试位置为计划项，尚未创建或确认；未覆盖部分仍需检查。
+- Assertion scope: 在隔离的模拟 SDK 中验证使用所选 Flutter 配套 Dart、忽略 PATH 中的诱饵，并以 --enforce-lockfile 解析依赖。
+- Coverage note: 使用隔离 SDK 替身验证脚本决策。
 
 #### Scenario: 缺少配对 Dart
 
 - Test/check:
   - [X] `scripts/ci/tests/test_generate_clients.py::GenerateClientsTest.test_missing_paired_dart_fails_without_path_fallback`
-  - [ ] `pandora_server/src/com/pandora/server/tests/BackendApiContractPlanTest.java::test_缺少配对_Dart`
-- Assertion scope: 已确认：缺少配对 Dart 时脚本失败且不回退到 PATH 中的 Dart。 计划验证生成在修改客户端契约前失败，并给出所缺工具的定位信息。
-- Coverage note: 其余测试位置为计划项，尚未创建或确认；未覆盖部分仍需检查。
+- Assertion scope: 配套 Dart 缺失时以非零码退出、错误提示包含 Dart 与 PATH，且没有调用生成工具或复制契约。
+- Coverage note: 使用隔离 SDK 替身验证脚本决策。

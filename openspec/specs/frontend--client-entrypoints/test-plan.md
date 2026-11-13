@@ -10,18 +10,14 @@ Spec: [spec.md](spec.md)
 
 - Test/check:
   - [X] `pandora_actions/test/entrypoints_test.dart::两个入口文件与共享目录都存在`
-  - [ ] `pandora_actions/test/client_entrypoints_contract_plan_test.dart::入口与共享目录存在`
-- Assertion scope: 已确认：两个入口文件和 lib/core 目录存在。 计划验证存在员工端入口、管理端入口两个入口文件，以及一个共享代码目录。
-- Coverage note: 其余计划位置尚未创建或确认；已确认测试不一定覆盖完整场景。
+- Assertion scope: 两个入口文件与 lib/core 共享目录均存在。
 
 #### Scenario: 两个入口均可独立启动
 
 - Test/check:
   - [X] `pandora_actions/test/entrypoints_test.dart::员工端入口 main() 可启动并渲染员工端界面`
   - [X] `pandora_actions/test/entrypoints_test.dart::管理端入口 main() 可启动并渲染管理端界面`
-  - [ ] `pandora_actions/test/client_entrypoints_contract_plan_test.dart::两个入口均可独立启动`
-- Assertion scope: 已确认：两个 main 分别渲染对应应用而不渲染另一端。 计划验证两者均能正常启动并渲染各自的初始界面。
-- Coverage note: 其余计划位置尚未创建或确认；已确认测试不一定覆盖完整场景。
+- Assertion scope: 两端 main 分别渲染各自应用，不渲染另一端。
 
 ### Requirement: 两套产物独立构建
 
@@ -54,25 +50,24 @@ Spec: [spec.md](spec.md)
 #### Scenario: 登录界面复用
 
 - Test/check:
-  - [ ] `pandora_actions/test/client_entrypoints_contract_plan_test.dart::登录界面复用`
-- Assertion scope: 计划验证登录界面的实现只存在一份，两个入口共同引用，不存在复制出的第二份。
-- Coverage note: 测试位置为计划项，尚未创建或确认；尚无已核对的断言。
+  - [X] `pandora_actions/test/entrypoints_test.dart::登录界面全工程只有一份实现`
+- Assertion scope: 公开登录页类仅一份，位于共享目录，两个应用源文件均引用 SharedLoginPage。
 
 ### Requirement: 员工端登录表单下移并预留上方品牌区域
 
 #### Scenario: 常规竖屏上方留白
 
 - Test/check:
-  - [ ] `pandora_actions/test/client_entrypoints_contract_plan_test.dart::常规竖屏上方留白`
-- Assertion scope: 计划验证登录卡片整体下移，上方预留连续品牌留白，无占位图片或文字。
-- Coverage note: 测试位置为计划项，尚未创建或确认；尚无已核对的断言。
+  - [X] `pandora_actions/test/core/auth/shared_login_page_test.dart::卡片整体下移，上方为连续留白且无占位素材或文字`
+- Assertion scope: 400×800 竖屏卡片位于下半部；品牌区具有连续高度且无文本、图片或 Logo 占位文字。
 
 #### Scenario: 键盘与小屏适配
 
 - Test/check:
-  - [ ] `pandora_actions/test/client_entrypoints_contract_plan_test.dart::键盘与小屏适配`
-- Assertion scope: 计划验证允许收缩品牌留白并滚动表单，全部字段、错误提示和登录操作仍可访问。
-- Coverage note: 测试位置为计划项，尚未创建或确认；尚无已核对的断言。
+  - [X] `pandora_actions/test/core/auth/shared_login_page_test.dart::软键盘展开时留白收缩且表单可滚动，字段与提交始终可达`
+  - [X] `pandora_actions/test/core/auth/shared_login_page_test.dart::小屏键盘展开时字段错误可滚动查看且不提交`
+  - [X] `pandora_actions/test/core/auth/shared_login_page_test.dart::文字放大到 2 倍时不溢出且操作可达`
+- Assertion scope: 小屏键盘展开时留白收缩，字段与提交可访问、表单可滚动；空值错误可滚动查看且无登录请求；2 倍文字时操作可达且不溢出。
 
 ### Requirement: 管理端以发布构建加载当前页面所需资源
 

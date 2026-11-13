@@ -156,6 +156,22 @@ class AvatarServiceTest {
     }
 
     @Test
+    void tooLargeDimensionReturnsFileValidationAndKeepsOldAvatar() throws Exception {
+        service.uploadOwn(actor, pngFile(64, 64));
+        String oldPath = users.findById(employee.getId()).orElseThrow().getAvatarPath();
+        byte[] oldBytes = storage.read(employee.getId(), oldPath).orElseThrow();
+
+        BusinessException failure = assertThrows(BusinessException.class,
+                () -> service.uploadOwn(actor, pngFile(4097, 16)));
+
+        assertEquals("VALIDATION_FAILED", failure.code());
+        assertTrue(failure.fields().containsKey("file"));
+        assertEquals(oldPath, users.findById(employee.getId()).orElseThrow().getAvatarPath());
+        assertArrayEquals(oldBytes, storage.read(employee.getId(), oldPath).orElseThrow());
+        assertEquals(1, regularFileCount(employee.getId()));
+    }
+
+    @Test
     @DisplayName("事务提交前保留旧文件，afterCommit 才清理旧文件")
     void transactionCommitControlsOldFileCleanup() {
         service.uploadOwn(actor, pngFile(64, 64));

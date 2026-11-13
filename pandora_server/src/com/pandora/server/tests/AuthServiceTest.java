@@ -1,6 +1,7 @@
 package com.pandora.server.tests;
 
 import com.pandora.server.requests.AuthDtos;
+import com.pandora.server.repositories.UserRepository;
 import com.pandora.server.schema.AccountStatus;
 import com.pandora.server.schema.AuthChannel;
 import com.pandora.server.schema.Position;
@@ -16,6 +17,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 
 import java.time.Duration;
+import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -133,6 +135,33 @@ class AuthServiceTest {
     }
 
     @Test
+    void invalidOrDisabledCredentialsNeverReadPosition() {
+        UserRepository repository = org.mockito.Mockito.mock(UserRepository.class);
+        User wrongPasswordUser = org.mockito.Mockito.mock(User.class);
+        User disabledUser = org.mockito.Mockito.mock(User.class);
+        org.mockito.Mockito.when(repository.findByUsername("wrong"))
+                .thenReturn(Optional.of(wrongPasswordUser));
+        org.mockito.Mockito.when(repository.findByUsername("disabled"))
+                .thenReturn(Optional.of(disabledUser));
+        org.mockito.Mockito.when(repository.passwordMatches(wrongPasswordUser, "bad"))
+                .thenReturn(false);
+        org.mockito.Mockito.when(repository.passwordMatches(disabledUser, PASSWORD))
+                .thenReturn(true);
+        org.mockito.Mockito.when(disabledUser.isActive()).thenReturn(false);
+        AuthService underTest = new AuthService(repository, sessionService,
+                new LoginAttemptGuard(clock, 10, 50, 900, 300, 600), metrics, clock);
+
+        for (String[] attempt : new String[][]{{"wrong", "bad"}, {"disabled", PASSWORD}}) {
+            BusinessException failure = assertThrows(BusinessException.class,
+                    () -> underTest.loginAdminConsole(attempt[0], attempt[1], SOURCE));
+            assertEquals("UNAUTHENTICATED", failure.code());
+            assertEquals(401, failure.status());
+        }
+        org.mockito.Mockito.verify(wrongPasswordUser, org.mockito.Mockito.never()).getPosition();
+        org.mockito.Mockito.verify(disabledUser, org.mockito.Mockito.never()).getPosition();
+    }
+
+    @Test
     @DisplayName("同一账号连续失败达到阈值后，正确凭据也被拒绝")
     void accountThresholdBlocksCorrectCredentials() {
         auth = authWith(2, 50);
@@ -147,6 +176,25 @@ class AuthServiceTest {
 
         assertEquals("RATE_LIMITED", blocked.code());
         assertEquals(429, blocked.status());
+    }
+
+    @Test
+    void failedLoginThresholdAppliesToAdministratorsAndEmployees() {
+        auth = authWith(2, 50);
+        givenUser("rate-admin", Position.ADMIN, PASSWORD);
+        givenUser("rate-staff", Position.STAFF, PASSWORD);
+
+        for (String username : new String[]{"rate-admin", "rate-staff"}) {
+            for (int attempt = 0; attempt < 2; attempt++) {
+                BusinessException failure = assertThrows(BusinessException.class,
+                        () -> auth.loginAdminConsole(username, "wrong-password", SOURCE));
+                assertEquals("UNAUTHENTICATED", failure.code());
+            }
+            BusinessException blocked = assertThrows(BusinessException.class,
+                    () -> auth.loginAdminConsole(username, PASSWORD, SOURCE));
+            assertEquals("RATE_LIMITED", blocked.code());
+            assertEquals(429, blocked.status());
+        }
     }
 
     @Test

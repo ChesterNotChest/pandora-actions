@@ -107,6 +107,16 @@ flutter build apk -t lib/main_field.dart \
 正常系统信任链仍按默认方式验证；仅对指定主机、匹配指纹且处于有效期内的
 证书追加原生信任。Web 仍由浏览器处理信任。换证书后须更新指纹并重新分发 APK。
 
+从仓库根目录可用以下命令核对部署证书，`--host` 和 `--fingerprint` 也可分别
+通过 `PANDORA_TLS_PIN_HOST`、`PANDORA_TLS_PIN_SHA256` 环境变量提供：
+
+```bash
+python scripts/ci/check_certificate_pin.py --host <host> --port <port> --fingerprint <sha256>
+```
+
+退出码 0 表示指纹、主机和有效期一致；1 表示不一致或证书内容无法判定；
+2 表示无法连接或获取证书。此检查不替代客户端的 TLS 信任校验。
+
 ```bash
 flutter run -t lib/main_field.dart     # 跑员工端
 flutter run -t lib/main_admin.dart     # 跑管理端

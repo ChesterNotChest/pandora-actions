@@ -2,6 +2,7 @@ package com.pandora.server.tests;
 
 import com.pandora.server.adapters.UserFactsAdapter;
 import com.pandora.server.controller.GlobalExceptionHandler;
+import com.pandora.server.controller.ProfileController;
 import com.pandora.server.controller.UserController;
 import com.pandora.server.controller.UserRequestJsonStrictness;
 import com.pandora.server.ports.CurrentActorPort;
@@ -64,7 +65,8 @@ class UserControllerTest {
         RelationReadGate readGate = org.mockito.Mockito.mock(RelationReadGate.class);
         JsonMapper.Builder mapper = JsonMapper.builder().findAndAddModules();
         UserRequestJsonStrictness.configure(mapper);
-        mvc = MockMvcBuilders.standaloneSetup(new UserController(permissions, userService, readGate))
+        mvc = MockMvcBuilders.standaloneSetup(new UserController(permissions, userService, readGate),
+                        new ProfileController(permissions, userService, readGate))
                 .setMessageConverters(new JacksonJsonHttpMessageConverter(mapper))
                 .setControllerAdvice(new GlobalExceptionHandler())
                 .build();
@@ -95,11 +97,12 @@ class UserControllerTest {
     void unknownFieldsOnUserRequestsAreRejectedOverHttp() throws Exception {
         mvc.perform(put("/api/users/" + target.getId())
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"realName\":\"不应写入\",\"age\":28}"))
+                        .content("{\"realName\":\"不应写入\",\"age\":28,\"email\":\"changed@example.com\"}"))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.error.code").value("VALIDATION_FAILED"));
 
         assertEquals("目标", users.findById(target.getId()).orElseThrow().getRealName());
+        assertNull(users.findById(target.getId()).orElseThrow().getEmail());
 
         mvc.perform(post("/api/users")
                         .contentType(MediaType.APPLICATION_JSON)
@@ -109,6 +112,64 @@ class UserControllerTest {
                 .andExpect(jsonPath("$.error.code").value("VALIDATION_FAILED"));
 
         assertTrue(users.findByUsername("unknown-field").isEmpty());
+    }
+
+    @Test
+    void selfUpdateWithIdentityFieldsRejectsEntireRequest() throws Exception {
+        String beforeName = admin.getRealName();
+        String beforeIdCard = admin.getIdCard();
+        String beforeEmail = admin.getEmail();
+        Position beforePosition = admin.getPosition();
+        mvc.perform(put("/api/profile")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"realName\":\"不应写入\",\"idCard\":\"110101199001011234\","
+                                + "\"email\":\"changed@example.com\"}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error.code").value("VALIDATION_FAILED"));
+        User stored = users.findById(admin.getId()).orElseThrow();
+        assertEquals(beforeName, stored.getRealName());
+        assertEquals(beforeIdCard, stored.getIdCard());
+        assertEquals(beforeEmail, stored.getEmail());
+        assertEquals(beforePosition, stored.getPosition());
+    }
+
+    @Test
+    void invalidCalendarDateIsRejectedWithoutChangingUser() throws Exception {
+        target.setBirthday(LocalDate.of(1990, 1, 2));
+        mvc.perform(put("/api/users/" + target.getId())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"birthday\":\"2026-02-30\",\"realName\":\"不应写入\"}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error.code").value("VALIDATION_FAILED"));
+        User stored = users.findById(target.getId()).orElseThrow();
+        assertEquals(LocalDate.of(1990, 1, 2), stored.getBirthday());
+        assertEquals("目标", stored.getRealName());
+    }
+
+    @Test
+    void blankBirthdayIsRejectedWithoutClearingExistingValue() throws Exception {
+        target.setBirthday(LocalDate.of(1990, 1, 2));
+        for (String value : List.of("", "   ")) {
+            mvc.perform(put("/api/users/" + target.getId())
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content("{\"birthday\":\"" + value + "\"}"))
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.error.code").value("VALIDATION_FAILED"));
+            assertEquals(LocalDate.of(1990, 1, 2), users.findById(target.getId()).orElseThrow().getBirthday());
+        }
+    }
+
+    @Test
+    void misspelledBirthdayFieldIsRejectedWithoutChangingUser() throws Exception {
+        target.setBirthday(LocalDate.of(1990, 1, 2));
+        mvc.perform(put("/api/users/" + target.getId())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"birthDay\":\"2000-01-01\",\"realName\":\"不应写入\"}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error.code").value("VALIDATION_FAILED"));
+        User stored = users.findById(target.getId()).orElseThrow();
+        assertEquals(LocalDate.of(1990, 1, 2), stored.getBirthday());
+        assertEquals("目标", stored.getRealName());
     }
 
     @Test

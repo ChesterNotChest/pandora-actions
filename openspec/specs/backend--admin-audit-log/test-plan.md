@@ -11,7 +11,7 @@ Spec: [spec.md](spec.md)
 - Test/check:
   - [X] pandora_server/src/com/pandora/server/tests/AuditTrailMysqlTest.java::mixedRolesAndChannelsAppendOneEach
   - [X] pandora_server/src/com/pandora/server/tests/AuditTrailMysqlTest.java::actorSnapshotAndOccurredAtRemainHistorical
-- Assertion scope: 各入口成功写入只产生一条记录，操作者为真实认证身份；旧审计保存旧姓名/职位快照；UTC 毫秒准确；新增断言 success=true 且 details 为可用详情。
+- Assertion scope: 各入口成功写入只产生一条记录，操作者为真实认证身份；旧审计保存旧姓名/职位快照；UTC 毫秒准确；记录 success=true 且前后快照可用。
 
 #### Scenario: 已认证失败写入产生失败记录
 
@@ -120,10 +120,10 @@ Spec: [spec.md](spec.md)
 #### Scenario: 响应包含稳定记录 id 与结果
 
 - Test/check:
-  - [ ] pandora_server/src/com/pandora/server/tests/AuditLogApiTest.java::responseIncludesStableIdResultAndDetails
-- Assertion scope: 每条带稳定非空 id；成功记录 success=true、失败字段为空；失败记录 success=false、errorCode/errorReason 非空；details 为结构化列表，detailsTruncated 明确。
-- Coverage note: 上述未勾选位置在当前代码中不存在，相关断言尚未确认。
-
+  - [X] pandora_server/src/com/pandora/server/tests/AuditSnapshotResponseTest.java::pageContainsStableIdsResultsAndSeparateSnapshotFlags
+  - [X] pandora_server/src/com/pandora/server/tests/AuditLogApiTest.java::responseIncludesStableIdResultAndBeforeAfterJson
+- Assertion scope: 混合结果响应包含稳定 id、成功状态、失败安全码与原因、前后快照及各自截断标志；成功无失败字段，失败无操作后快照。
+- Coverage note: 控制器测试使用服务替身；MySQL 测试覆盖失败记录持久化与查询。
 
 #### Scenario: 非管理员查询
 
@@ -149,32 +149,37 @@ Spec: [spec.md](spec.md)
 
 - Test/check:
   - [X] pandora_server/src/com/pandora/server/tests/AuditLogApiTest.java::responseFieldsAreMinimalAllowlistWithRelated
-- Assertion scope: 返回 id、时刻、actor id/姓名/职位、动作、目标类型/id、按需关联、success、失败时 errorCode/errorReason、details/detailsTruncated；不含被禁止字段。
+  - [X] pandora_server/src/com/pandora/server/tests/AuditSnapshotResponseTest.java::pageContainsStableIdsResultsAndSeparateSnapshotFlags
+- Assertion scope: 查询包含操作者、动作、目标及关联；响应含结果、错误码、前后快照及独立截断标志，不含敏感字段。
+- Coverage note: MySQL 查询用例未在本轮运行。
 
 #### Scenario: 结构化详情包含有意义的改动内容
 
 - Test/check:
-  - [ ] pandora_server/src/com/pandora/server/tests/AuditDetailsMysqlTest.java::perActionDetailsIncludeChangedFieldsWithoutBeforeAfter
-- Assertion scope: 任务更新/人员资料更新/日志补写等代表动作的 details 含目标、修改字段或新值/内容摘要，不是仅动作+目标 id；不出现 before/after 或字段前后差异。
-- Coverage note: 上述未勾选位置在当前代码中不存在，相关断言尚未确认。
-
+  - [X] pandora_server/src/com/pandora/server/tests/AuditSnapshotTest.java::snapshotsCaptureSafeTaskUserAndJournalChanges
+- Assertion scope: 任务名称、人员姓名和日志摘要的前后投影各保留相应业务值；长日志正文不会完整放入摘要。
+- Coverage note: 单元测试使用实体替身，未验证动作写入数据库及查询全链路。
 
 #### Scenario: 详情截断
 
 - Test/check:
-  - [ ] pandora_server/src/com/pandora/server/tests/AuditDetailsTest.java::capsAndTruncationMarkers
-- Assertion scope: 超过条目数/单值/体积上限时按上限截断并标记 truncated，保留明确提示；不静默丢弃，不保存完整长正文。
-- Coverage note: 上述未勾选位置在当前代码中不存在，相关断言尚未确认。
-
+  - [X] pandora_server/src/com/pandora/server/tests/AuditSnapshotTest.java::capsValueLengthAndMarksTruncated
+  - [X] pandora_server/src/com/pandora/server/tests/AuditSnapshotTest.java::capsEntryCount
+  - [X] pandora_server/src/com/pandora/server/tests/AuditSnapshotTest.java::codecCapsWholeJsonAtByteLimit
+  - [X] pandora_server/src/com/pandora/server/tests/AuditSnapshotResponseTest.java::pageContainsStableIdsResultsAndSeparateSnapshotFlags
+- Assertion scope: 单值、条目数与编码体积超限时标记截断；响应分别呈现前后截断标志。
+- Coverage note: 单元测试未覆盖真实数据库写入路径。
 
 #### Scenario: 不保存原始载荷与敏感字段
 
 - Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/AuditSnapshotTest.java::dropsCredentialAndRawPayloadKeys
+  - [X] pandora_server/src/com/pandora/server/tests/AuditSnapshotTest.java::masksFormattedPiiInValues
+  - [X] pandora_server/src/com/pandora/server/tests/AuditSnapshotTest.java::journalAndCommentSummariesNeverContainCompleteBodies
   - [X] pandora_server/src/com/pandora/server/tests/AuditRedactionTest.java::rawRequestAndSensitiveFieldsAreAbsent
-  - [ ] pandora_server/src/com/pandora/server/tests/AuditRedactionTest.java::detailsOmitSecretsAndRawPayload
-- Assertion scope: 密码/初始密码/token/会话凭据/身份证号/电话/日志评论全文/原始请求响应/前后差异/堆栈均不进入表、详情或查询响应；白名单短字段可保留。
-- Coverage note: 上述未勾选位置在当前代码中不存在，相关断言尚未确认。
-
+  - [X] pandora_server/src/com/pandora/server/tests/AuditRedactionTest.java::snapshotsOmitSecretsAndRawPayload
+- Assertion scope: 凭据及原始载荷字段被丢弃，文本中的证件、电话和邮箱脱敏；长短日志及评论正文均不完整保存且标记截断；数据库测试检查响应及前后快照不包含敏感值。
+- Coverage note: MySQL 测试本轮未运行；短正文处理由单元测试验证。
 
 #### Scenario: 失败原因安全
 

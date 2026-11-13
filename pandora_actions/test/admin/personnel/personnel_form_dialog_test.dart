@@ -158,6 +158,36 @@ void main() {
     expect(repository.createCallCount, 0);
   });
 
+  testWidgets('无效邮箱、未来生日与电话控制字符就近显示且不提交', (WidgetTester tester) async {
+    tester.view.physicalSize = const Size(1400, 2200);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final repository = FakePersonnelRepository();
+    final controller = await openForm(tester, repository);
+    controller.updateUsername('li-si');
+    controller.updateName('李四');
+    controller.updatePosition(PositionName.staff);
+    controller.updateEmail('abc@def');
+    controller.updateBirthday(DateTime.now().add(const Duration(days: 2)));
+    controller.updatePhone('010\u00001234');
+    await pumpFrames(tester);
+    await tester.tap(find.text('创建人员'));
+    await pumpFrames(tester);
+
+    for (final (key, message) in [
+      ('personnel-form-email', '邮箱格式不正确，请填写如 name@example.com 的地址。'),
+      ('personnel-form-birthday', '生日不能晚于今天。'),
+      ('personnel-form-phone', '电话号码不能包含换行或控制字符。'),
+    ]) {
+      expect(
+        find.descendant(of: find.byKey(Key(key)), matching: find.text(message)),
+        findsOneWidget,
+      );
+    }
+    expect(repository.createCallCount, 0);
+  });
+
   testWidgets('编辑表单：预填原值、无密码字段', (WidgetTester tester) async {
     final FakePersonnelRepository repository = FakePersonnelRepository();
     final Personnel person = testPersonnel(
