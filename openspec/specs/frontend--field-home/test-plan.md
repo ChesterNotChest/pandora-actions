@@ -428,3 +428,29 @@ Spec: [spec.md](spec.md)
   - [X] pandora_actions/test/field/home/home_controller_test.dart::跨天重新可见 跨天后重新可见会重读公司重要事项并按新业务日过滤
   - [X] pandora_actions/test/field/home/home_controller_test.dart::跨天重新可见 失败后切回仅重读失败槽位，空结果同日复用
 - Assertion scope: 同日返回时公司任务已有结果及目标为空时不重复读取，跨日公司任务重新读取；公司目标不随跨日重复读取。
+
+### Requirement: 问候头像随本人换头像即时刷新
+
+#### Scenario: 在「我的」页换头像后返回首页
+
+- Test/check:
+  - [X] pandora_actions/test/field/home/home_greeting_test.dart::本人上传新头像后首页问候立即刷新，无需重建页面
+- Assertion scope: 首页已挂载且停留在其它栏目时，「我的」页上传成功、头像端口写入新字节并广播后，首页问候头像立即刷新为新图，不重建页面、不丢状态。
+
+#### Scenario: 其他页面的头像同步刷新
+
+- Test/check:
+  - [X] pandora_actions/test/shared/user_avatar_test.dart::同一端口广播时多个已挂载头像一起刷新
+- Assertion scope: 同一用户或他人的多个已挂载头像组件在同一端口广播后一起刷新为新字节，不遗漏任一挂载实例。
+
+#### Scenario: 组件销毁后不再响应
+
+- Test/check:
+  - [X] pandora_actions/test/shared/user_avatar_test.dart::销毁后不再响应端口通知
+- Assertion scope: 头像组件从树上移除后，端口再次广播不再触发其刷新或状态写入。
+
+#### Scenario: 头像端口未接线
+
+- Test/check:
+  - [X] pandora_actions/test/shared/user_avatar_test.dart::未接线端口回退姓名首字且不报错
+- Assertion scope: 端口为未接线的显式回退实现时，首页构建问候头部不报错，头像回退姓名首字。

@@ -595,3 +595,52 @@ Spec: [spec.md](spec.md)
   - [X] pandora_actions/test/field/task_detail/task_create_page_test.dart::新建任务页提交生成真实领域草稿并回到详情回调
 - Assertion scope: 详情编辑移除李二后通过共享选择器勾回并确认，人员重新出现；创建页只验证空关联人草稿随 create 提交。
 - Coverage note: 未覆盖创建页非空已选标签、跨团队选择/取消回写；详情用例只核对单人移除与确认选回，不能证明完整共享交互矩阵。
+
+### Requirement: 详情返回保留来源栈与登记来源
+
+#### Scenario: 状态变更后返回仍在原来源
+
+- Test/check:
+  - [X] pandora_actions/test/field/task_detail/task_detail_return_test.dart::从日历进入：返回日历栏根，所选日期不被重置为今天
+  - [X] pandora_actions/test/field/task_detail/task_detail_return_test.dart::从个人十大任务面进入：返回该面而不是日志面或首页
+  - [X] pandora_actions/test/field/task_detail/task_detail_return_test.dart::push 进入详情：返回弹出到来源页并保留其未保存输入
+  - [ ] 覆盖缺口：没有用例在完成审核、驳回、申请验收或编辑后再返回，验证页面重建不清空已登记来源；现有用例只在未做状态变更时进出详情。
+- Assertion scope: 从日历（日期保留）、个人十大任务面与 push 进入后经页眉返回回到来源页且未保存输入仍在；「状态变更引起的页面重建不改写来源」无自动化断言。
+
+#### Scenario: 栈丢失时回到进入前登记的来源
+
+- Test/check:
+  - [X] pandora_actions/test/field/task_detail/task_detail_return_test.dart::显式来源优先于推断：未在外壳内也能回到日历
+  - [X] pandora_actions/test/field/task_detail/task_detail_return_test.dart::深链直达且无来源信息：才退回首页（唯一兜底分支）
+- Assertion scope: 无可弹页面时返回回到进入前登记的来源（显式来源优先于推断）；只有从未登记来源时才回首页，不关闭应用。
+
+### Requirement: 详情的最后一份页面不得被返回成退出应用
+
+#### Scenario: 系统返回与页眉返回一致
+
+- Test/check:
+  - [X] pandora_actions/test/field/task_detail/task_detail_return_test.dart::push 进入详情：返回弹出到来源页并保留其未保存输入
+  - [X] pandora_actions/test/field/task_detail/task_detail_return_test.dart::深链直达且无来源信息：才退回首页（唯一兜底分支）
+  - [ ] 覆盖缺口：用例的返回都经由页眉返回按钮（`byTooltip('返回上一页')`）触发，未单独模拟系统返回/物理返回键路径，两种方式一致性无直接断言。
+- Assertion scope: 有可弹页面时返回弹出详情回到来源页、无可弹页面时兜底回首页且不退出应用；系统返回路径未单列。
+
+### Requirement: 创建任务必须至少一个关联人
+
+#### Scenario: 未选关联人直接提交
+
+- Test/check:
+  - [X] pandora_actions/test/field/task_detail/task_create_page_test.dart::未选择关联人时创建被拦下，不发请求并提示必填
+- Assertion scope: 已填名称、关联人为空时点击创建停留在创建页，关联人下方显示「请至少选择一个关联人」，不发创建请求。
+
+#### Scenario: 选择关联人后提交
+
+- Test/check:
+  - [X] pandora_actions/test/field/task_detail/task_create_page_test.dart::新建任务页提交生成真实领域草稿并回到详情回调
+- Assertion scope: 已选关联人且其它校验通过时创建请求携带所选关联人正常提交，成功后经回调回到详情。
+
+#### Scenario: 编辑已有任务
+
+- Test/check:
+  - [X] pandora_actions/test/field/task_detail/task_detail_controller_test.dart::已驳回任务仅改关联人：只保存关系，不重新提交
+  - [X] pandora_actions/test/field/task_detail/task_detail_controller_test.dart::重新提交后按服务端判定进入待审核（编辑没有绕过审核）
+- Assertion scope: 编辑/重提表单提交内容修改不被「至少一个关联人」拦截，关联人仍由独立的关联管理入口维护，不被内容提交连带改写。

@@ -419,9 +419,9 @@ Spec: [spec.md](spec.md)
   - [X] pandora_actions/test/shared/user_avatar_test.dart::读取失败回退文字，不显示破图
   - [X] pandora_actions/test/api_field/avatar_api_repository_test.dart::读取缓存、强制刷新与 404/403 回退为 null
   - [X] pandora_actions/test/api_field/avatar_api_repository_test.dart::网络/服务端失败继续抛错，不伪装成没有头像
-  - [ ] 覆盖缺口：没有用真实网络/服务端 `AppFailure` 驱动 `UserAvatar` 回退；现有“网络/服务端失败”用例实际只注入 `AppFailure.server()`，并验证仓储层抛错和失败后再次读取会重试；也没有图片字节解码失败用例。
+  - [ ] 覆盖缺口：没有用真实网络/服务端 `AppFailure` 驱动 `UserAvatar` 回退；现有"网络/服务端失败"用例实际只注入 `AppFailure.server()`，并验证仓储层抛错和失败后再次读取会重试；也没有图片字节解码失败用例。
 - Assertion scope: 通用读取异常（测试注入 `StateError('network')`）时组件回退姓名首字且无异常/破图；404/403 在仓储层回退 null；服务端 `AppFailure.server()` 在仓储层继续抛错；网络 `AppFailure` 与图片解码失败未测试，且未接到组件回退。
-- Coverage note: 测试名中的“网络失败”未被实际注入，不要把 `AppFailure.server()` 或通用 `StateError` 外推为网络失败/解码失败已覆盖，也不要把仓储层抛错外推为 UI 已回退。
+- Coverage note: 测试名中的"网络失败"未被实际注入，不要把 `AppFailure.server()` 或通用 `StateError` 外推为网络失败/解码失败已覆盖，也不要把仓储层抛错外推为 UI 已回退。
 
 ### Requirement: 我的、人员列表与详情复用统一头像
 
@@ -491,3 +491,34 @@ Spec: [spec.md](spec.md)
 - Test/check:
   - [X] pandora_actions/test/field/profile/profile_avatar_test.dart::staleSelectionIsDiscarded
 - Assertion scope: 销毁或替换会话后完成选择/异常：无上传、无旧提示、无销毁后状态异常。
+
+### Requirement: 退出后不能恢复原登录状态
+
+#### Scenario: 进程重启保留登录
+
+- Test/check:
+  - [X] pandora_actions/test/core/auth/auth_session_controller_test.dart::本机有有效会话时恢复为已登录，且不发起任何后端请求
+  - [ ] 覆盖缺口：访问凭据已到期时「用长期刷新凭据换取新的访问凭据并持久化」的重启分支无用例；现有恢复用例只覆盖凭据仍有效的直恢复路径。
+- Assertion scope: 未退出时重启从安全存储恢复登录且不发后端请求；到期后经刷新凭据换新凭据的路径无自动化断言（实现见 `auth_session_controller.dart` 恢复流程人工复核）。
+
+#### Scenario: 长时间关闭后仍保持登录
+
+- Test/check:
+  - [X] pandora_actions/test/core/auth/auth_session_controller_test.dart::会话已过期时清除本机记录并要求重新登录
+  - [ ] 覆盖缺口：该用例覆盖的是「无刷新凭据的旧会话过期即清除」；持有长期刷新凭据、关闭超过访问凭据有效期后重开自动刷新并保持登录的路径无用例。
+- Assertion scope: 无刷新凭据的会话过期按未登录处理；有刷新凭据时自动刷新保持登录、不把到期显示成退出登录的断言缺失。
+
+#### Scenario: 重启后发现服务端已撤销
+
+- Test/check:
+  - [X] pandora_actions/test/core/auth/auth_session_controller_test.dart::401 清除本机会话
+  - [X] pandora_server/src/com/pandora/server/services/AuthSessionService.java:225-260（源码人工复核，非自动化断言）：家族撤销判定使已撤销长期会话的刷新与后续访问都被拒绝
+  - [ ] 覆盖缺口：客户端「重启后刷新被拒 → 清除本机凭据并显示登录页」的完整链路无用例；服务端刷新/家族撤销逻辑本身也无自动化用例（属 backend--user 侧缺口），前端 401 清除有控制器用例。
+- Assertion scope: 凭据失效响应清除本机会话（前端）；服务端拒绝行为与重启串联链路未验证。
+
+#### Scenario: 刷新结果无法确认
+
+- Test/check:
+  - [X] pandora_actions/test/core/auth/auth_session_controller_test.dart::网络故障时结论为不确定：不得当作已登出
+  - [X] pandora_actions/test/core/auth/auth_session_controller_test.dart::网络或契约失败不会把用户登出
+- Assertion scope: 网络、超时或契约失败时保留本机登录态并如实提示失败，不擅自清除凭据或宣称已退出，后续请求可重试。

@@ -1,4 +1,4 @@
-# frontend--field-calendar Test Plan
+﻿# frontend--field-calendar Test Plan
 
 Spec: [spec.md](spec.md)
 
@@ -1232,3 +1232,56 @@ Spec: [spec.md](spec.md)
   - [X] pandora_actions/test/field/calendar/calendar_move_integration_test.dart::从月历拖动打开预填表单并提交
   - [X] pandora_actions/test/field/calendar/calendar_task_move_test.dart::拖到被任务条覆盖的日期仍按释放列定位
 - Assertion scope: 拖到另一日期释放后按释放列设置开始日并打开预填变更表单，被任务条覆盖的日期也按释放列而非遮挡层定位。
+
+### Requirement: 月视图静默更新任务
+
+#### Scenario: 分页读取途中离开月视图
+
+- Test/check:
+  - [X] pandora_actions/test/field/calendar/calendar_inflight_cancel_test.dart::月刷新第一页返回前切到周视图，不再请求下一页
+  - [X] pandora_actions/test/field/calendar/calendar_inflight_cancel_test.dart::月刷新第一页返回前退到后台，不再请求下一页
+- Assertion scope: 第一页在途时切到周视图或退到后台，返回后不再请求下一页，也不回写旧结果。
+
+#### Scenario: 切换到周视图
+
+- Test/check:
+  - [X] pandora_actions/test/field/calendar/calendar_month_polling_test.dart::切到周视图后停止轮询
+- Assertion scope: 切到周视图或日视图后月视图计时立即停止，不再发起月视图轮询读取。
+
+#### Scenario: 页面不可见或退到后台
+
+- Test/check:
+  - [X] pandora_actions/test/field/calendar/calendar_month_polling_test.dart::页面不可见时不启动轮询
+  - [X] pandora_actions/test/field/calendar/calendar_month_polling_test.dart::被详情遮挡时切后台再恢复，不重启月视图轮询
+  - [X] pandora_actions/test/field/calendar/calendar_controller_test.dart::不可见时不发起读取，重新可见时才读取
+- Assertion scope: 页面被路由遮挡或应用进入后台时计时停止；恢复可见且仍处于月视图时重新计时（被详情遮挡恢复不重启，属于遮挡语义）。
+
+#### Scenario: 应用在后台首次构建月视图
+
+- Test/check:
+  - [X] pandora_actions/test/field/calendar/calendar_month_polling_test.dart::应用在后台时首次构建不发起读取
+- Assertion scope: 应用已在后台时月视图首次构建不发首次读取；回前台且页面可见后才读取。
+
+#### Scenario: 刷新失败不打断阅读
+
+- Test/check:
+  - [X] pandora_actions/test/field/calendar/calendar_month_polling_test.dart::轮询和返回月视图读取期间保留已有任务
+  - [X] pandora_actions/test/field/calendar/calendar_period_animation_test.dart::跨入读取失败的月份：失败态可见且重试后恢复
+  - [ ] 覆盖缺口：没有用例直接断言「定时刷新请求失败」这一路径（在途读取保留已有任务覆盖了在途竞争，月份读取失败覆盖了进入失败月份），定时失败回包到达后的呈现未单列。
+- Assertion scope: 在途轮询与重新进入不丢失已有任务；失败月份呈现失败态并有数据区重试；定时刷新失败的直接断言缺失。
+
+### Requirement: 视图页眉图标动作显示底部小字
+
+#### Scenario: 页眉动作保留可见小字
+
+- Test/check:
+  - [X] pandora_actions/lib/core/ui/paper_icon_button.dart:95-120（源码人工复核，非自动化断言）：图标动作渲染底部小字并按 `AppDims.iconLabelMaxScale` 钳制放大
+  - [X] pandora_actions/lib/field/features/calendar/calendar_compact_action.dart:55-70（源码人工复核，非自动化断言）：日历页眉紧凑动作同样带底部小字
+  - [ ] 覆盖缺口：没有针对日历页眉逐个动作「各有简短底部小字」的页面级断言；同类行为仅首页铃铛有用例（48 紧凑尺寸最大字号不溢出）。
+- Assertion scope: 组件实现按源码人工复核带底部小字且字号放大受钳制；日历页眉动作小字的自动化断言缺失。
+
+#### Scenario: 窄屏动作行保持小字
+
+- Test/check:
+  - [ ] 覆盖缺口：没有 360 宽或系统字号放大下「页眉动作移到下方动作行且小字不换行、不溢出、不遮挡相邻动作」的日历用例。
+- Assertion scope: 无自动化断言。检查范围为对 `calendar_compact_action.dart` 布局逻辑的人工复核，运行时行为未验证。

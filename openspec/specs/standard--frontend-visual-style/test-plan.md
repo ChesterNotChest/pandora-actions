@@ -328,3 +328,43 @@ Spec: [spec.md](spec.md)
   - [X] pandora_actions/test/field/home/home_reference_geometry_test.dart:287：`首页#737C7B/#89908F有界对比例外与完整语义`，断言颜色保持参考值、合成底对比约 4.28/3.25（与批准 4.25/3.23 的 ±0.1 内）、文字内容完整且不泛化豁免
   - [X] pandora_actions/test/core/theme/app_theme_test.dart:378-398：首页之外的墨色/次要文字仍 ≥4.5
 - Assertion scope: 例外被限定在首页两个辅助色且有实测记录；未断言深色主题下同位置文字（用例只针对浅色首页合成底）。
+
+### Requirement: 操作图标按钮带一行可见小字
+
+#### Scenario: 页眉返回带短标签
+
+- Test/check:
+  - [X] pandora_actions/lib/core/ui/page_header.dart:181-196（源码人工复核，非自动化断言）：返回动作传入 `label: showActionLabels ? backLabel : null`，由 PaperIconButton 渲染底部小字
+  - [X] pandora_actions/test/field/navigation/field_return_to_source_test.dart::$page${system ? "系统" : "页眉"}返回保留进入前的页面
+  - [ ] 覆盖缺口：没有用例断言返回图形底部实际渲染「返回」文字与页眉高度、命中范围不变。
+- Assertion scope: 返回动作带短标签为源码人工复核；返回行为本身有导航回归护栏，标签渲染与几何无自动化断言。
+
+#### Scenario: 页眉页面动作带短标签
+
+- Test/check:
+  - [X] pandora_actions/lib/core/ui/page_header.dart:230-240（源码人工复核，非自动化断言）：页眉动作按 `_labelFor(action)` 传入标签，未提供时退回语义说明的前两到四字
+  - [X] pandora_actions/test/field/notifications/notification_bell_test.dart::首页48紧凑铃铛在最大字号下容纳图标与小字且不溢出
+  - [ ] 覆盖缺口：没有逐动作断言页眉小字文本与「不把整句说明塞进按钮」的用例。
+- Assertion scope: 首页铃铛证明 48 命中范围下图标+小字可容纳且不溢出；其余页眉动作的标签文本与几何无逐项断言。
+
+#### Scenario: 行内工具图标同样带字
+
+- Test/check:
+  - [X] pandora_actions/lib/core/ui/paper_icon_button.dart:95-125（源码人工复核，非自动化断言）：命中范围 ≥28 时渲染底部小字，行内与页眉共用同一组件
+  - [ ] 覆盖缺口：输入框清空、行内移除、密码显隐、评论刷新、日期翻页等行内上下文没有「图形底部显示对应短词、行高按需增高、不裁标签不遮输入」的用例。
+- Assertion scope: 行内工具图标带字为组件级实现的人工复核；各行内上下文的呈现无自动化断言。
+
+#### Scenario: 紧凑触点使用紧凑字级
+
+- Test/check:
+  - [X] pandora_actions/lib/core/ui/paper_icon_button.dart:88-102（源码人工复核，非自动化断言）：命中范围 ≥28 才显示小字，`compact`（<48）时图形按 0.55 命中高收紧并使用 `iconLabelCompactSize`
+  - [ ] 覆盖缺口：没有 28-47 命中范围下「图形与小字同步收紧、仍单行、命中不小于 28」的组件级用例。
+- Assertion scope: 紧凑字级与收紧逻辑为源码人工复核；运行时几何无自动化断言。
+
+#### Scenario: 系统字号放大
+
+- Test/check:
+  - [X] pandora_actions/test/field/notifications/notification_bell_test.dart::首页48紧凑铃铛在最大字号下容纳图标与小字且不溢出
+  - [X] pandora_actions/lib/core/ui/paper_icon_button.dart:99-116（源码人工复核，非自动化断言）：标准触点 1.5 倍、紧凑触点按 `iconLabelCompactMaxScale` 钳制，`maxLines: 1` 与省略号收束
+  - [ ] 覆盖缺口：除首页铃铛外，没有其他页眉/行内动作在放大字号下的省略号收束与相邻动作不遮挡断言。
+- Assertion scope: 首页铃铛在 1.5 倍字号下 48×48 不溢出；钳制上限与省略号收束为源码人工复核；其余触点的放大行为无自动化断言。
