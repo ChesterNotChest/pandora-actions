@@ -1,3 +1,6 @@
+import '../../ui/cheerful_art.dart';
+import '../../ui/cheerful_paper.dart';
+
 import 'package:flutter/material.dart';
 
 import '../../errors/app_failure.dart';
@@ -250,65 +253,90 @@ class _SharedLoginPageState extends State<SharedLoginPage> {
 
     final colors = AppTheme.colors(context);
     return DecoratedBox(
-      decoration: BoxDecoration(gradient: colors.pageGradient),
-      child: Scaffold(
-        backgroundColor: colors.isFieldLight
-            ? Colors.transparent
-            : Theme.of(context).scaffoldBackgroundColor,
-        body: SafeArea(
-          child: LayoutBuilder(
-            builder: (context, constraints) {
-              final media = MediaQuery.of(context);
-              final keyboardInset = media.viewInsets.bottom;
-              final textScale = media.textScaler.scale(16) / 16;
-              final spec = _spec;
-              final availableHeight = constraints.maxHeight.isFinite
-                  ? constraints.maxHeight
-                  : media.size.height;
-              // 小屏 / 文字放大 / 软键盘展开时收缩品牌留白，让表单可滚动。
-              final compact =
-                  keyboardInset > 0 || availableHeight < 560 || textScale > 1.3;
-              final brandSpace = compact
-                  ? 24.0
-                  : (availableHeight * spec.brandSpaceFactor)
-                        .clamp(0.0, spec.brandSpaceMax)
-                        .toDouble();
+      decoration: BoxDecoration(
+        color: colors.paper,
+        gradient: colors.pageGradient,
+      ),
+      child: CheerfulPaper(
+        child: Scaffold(
+          backgroundColor: CheerfulSkin.enabled(context) || colors.isFieldLight
+              ? Colors.transparent
+              : Theme.of(context).scaffoldBackgroundColor,
+          body: SafeArea(
+            child: LayoutBuilder(
+              builder: (context, constraints) {
+                final media = MediaQuery.of(context);
+                final keyboardInset = media.viewInsets.bottom;
+                final textScale = media.textScaler.scale(16) / 16;
+                final spec = _spec;
+                final availableHeight = constraints.maxHeight.isFinite
+                    ? constraints.maxHeight
+                    : media.size.height;
+                // 小屏 / 文字放大 / 软键盘展开时收缩品牌留白，让表单可滚动。
+                final compact =
+                    keyboardInset > 0 ||
+                    availableHeight < 560 ||
+                    textScale > 1.3;
+                final brandSpace = compact
+                    ? 24.0
+                    : (availableHeight * spec.brandSpaceFactor)
+                          .clamp(0.0, spec.brandSpaceMax)
+                          .toDouble();
 
-              return SingleChildScrollView(
-                key: LoginKeys.formScroll,
-                keyboardDismissBehavior:
-                    ScrollViewKeyboardDismissBehavior.onDrag,
-                padding: EdgeInsets.only(bottom: keyboardInset),
-                child: ConstrainedBox(
-                  constraints: BoxConstraints(minHeight: availableHeight),
-                  child: Column(
-                    children: [
-                      // 品牌留白：只占位，不含图片、边框、占位文字，
-                      // 后续加入品牌标识不改变账号/密码/登录动作的语义。
-                      SizedBox(
-                        key: LoginKeys.brandWhitespace,
-                        height: brandSpace,
-                        width: double.infinity,
-                      ),
-                      Padding(
-                        padding: EdgeInsets.symmetric(
-                          horizontal: spec.horizontalPadding,
+                return SingleChildScrollView(
+                  key: LoginKeys.formScroll,
+                  keyboardDismissBehavior:
+                      ScrollViewKeyboardDismissBehavior.onDrag,
+                  padding: EdgeInsets.only(bottom: keyboardInset),
+                  child: ConstrainedBox(
+                    constraints: BoxConstraints(minHeight: availableHeight),
+                    child: Column(
+                      children: [
+                        // 品牌留白：只占位，不含图片、边框、占位文字，
+                        // 后续加入品牌标识不改变账号/密码/登录动作的语义。
+                        SizedBox(
+                          key: LoginKeys.brandWhitespace,
+                          height: brandSpace,
+                          width: double.infinity,
+                          child:
+                              widget.variant == LoginVariant.field &&
+                                  CheerfulSkin.enabled(context) &&
+                                  !compact
+                              ? Center(
+                                  child: Column(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      const CheerfulArt(size: Size(192, 144)),
+                                      const SizedBox(height: 12),
+                                      Text(
+                                        '让工作轻松一点',
+                                        style: AppTheme.text(context).section,
+                                      ),
+                                    ],
+                                  ),
+                                )
+                              : null,
                         ),
-                        child: Center(
-                          child: ConstrainedBox(
-                            constraints: BoxConstraints(
-                              maxWidth: spec.maxCardWidth,
+                        Padding(
+                          padding: EdgeInsets.symmetric(
+                            horizontal: spec.horizontalPadding,
+                          ),
+                          child: Center(
+                            child: ConstrainedBox(
+                              constraints: BoxConstraints(
+                                maxWidth: spec.maxCardWidth,
+                              ),
+                              child: _buildCard(context, failure),
                             ),
-                            child: _buildCard(context, failure),
                           ),
                         ),
-                      ),
-                      const SizedBox(height: 32),
-                    ],
+                        const SizedBox(height: 32),
+                      ],
+                    ),
                   ),
-                ),
-              );
-            },
+                );
+              },
+            ),
           ),
         ),
       ),

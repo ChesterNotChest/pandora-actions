@@ -272,6 +272,7 @@ class _PeopleLookupPageState extends State<PeopleLookupPage> {
         if (!didPop) _back();
       },
       child: FieldPageFrame(
+        artMotif: CheerfulMotif.coffee,
         key: const Key('people-lookup-page'),
         header: PageHeader(
           contextLabel: widget.selectionMode
@@ -456,9 +457,10 @@ class _PeopleLookupPageState extends State<PeopleLookupPage> {
                               !widget.selectionMode &&
                                   row.person?.canViewBusiness == false
                               ? TextStyle(
-                                  color:
-                                      Theme.of(context).brightness ==
-                                          Brightness.dark
+                                  color: CheerfulSkin.enabled(context)
+                                      ? colors.inkMuted
+                                      : Theme.of(context).brightness ==
+                                            Brightness.dark
                                       ? const Color(0xFFB0B0B0)
                                       : const Color(0xFF757575),
                                 )
@@ -471,7 +473,11 @@ class _PeopleLookupPageState extends State<PeopleLookupPage> {
                                 style:
                                     !widget.selectionMode &&
                                         row.person?.canViewBusiness == false
-                                    ? const TextStyle(color: Color(0xFF808080))
+                                    ? TextStyle(
+                                        color: CheerfulSkin.enabled(context)
+                                            ? colors.inkMuted
+                                            : const Color(0xFF808080),
+                                      )
                                     : null,
                               ),
                         selected:

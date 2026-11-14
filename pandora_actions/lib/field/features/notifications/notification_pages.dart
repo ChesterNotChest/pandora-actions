@@ -1,3 +1,5 @@
+import '../../../core/theme/app_theme.dart';
+
 import 'package:flutter/material.dart';
 import 'package:pandora_actions/core/time/business_time.dart';
 import 'package:go_router/go_router.dart';
@@ -198,8 +200,10 @@ class _ListState extends State<NotificationListPage> {
 
   @override
   Widget build(BuildContext context) => FieldPageFrame(
+    artMotif: CheerfulMotif.envelope,
     backgroundColor: Theme.of(context).colorScheme.surface,
     header: PageHeader(
+      showCheerfulArt: false,
       showBack: true,
       onBack: () => notificationBack(context, FieldRoutes.home),
     ),
@@ -209,10 +213,14 @@ class _ListState extends State<NotificationListPage> {
       children: [
         Padding(
           padding: const EdgeInsets.fromLTRB(20, 4, 20, 12),
-          child: Text(
-            '通知',
-            style: Theme.of(context).textTheme.headlineLarge
-                ?.copyWith(fontWeight: FontWeight.w700),
+          child: CheerfulIllustratedRow(
+            child: CheerfulMarker(
+              child: Text(
+                '通知',
+                style: Theme.of(context).textTheme.headlineLarge
+                    ?.copyWith(fontWeight: FontWeight.w700),
+              ),
+            ),
           ),
         ),
         Padding(
@@ -249,7 +257,10 @@ class _ListState extends State<NotificationListPage> {
                       children: [
                         Text(_category.label),
                         const SizedBox(width: 4),
-                        const Icon(Icons.expand_more_rounded, size: 18),
+                        const CheerfulMaterialIcon(
+                          Icons.expand_more_rounded,
+                          size: 18,
+                        ),
                       ],
                     ),
                   ),
@@ -258,6 +269,7 @@ class _ListState extends State<NotificationListPage> {
             ),
           ),
         ),
+        const CheerfulDoodleDivider(),
         const Divider(height: 1, thickness: 0.5),
         Expanded(
           child: ListView(
@@ -372,7 +384,7 @@ class _SwipeNotificationActions extends StatelessWidget {
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              Icon(icon, size: 21),
+              CheerfulMaterialIcon(icon, size: 21),
               const SizedBox(height: 4),
               Text(label, textAlign: TextAlign.center),
             ],
@@ -439,7 +451,9 @@ class _SwipeNotificationActions extends StatelessWidget {
                     if (dragDistance > 24 && open) onOpen(false);
                   },
             child: AnimatedContainer(
-              duration: const Duration(milliseconds: 180),
+              duration: MediaQuery.disableAnimationsOf(context)
+                  ? Duration.zero
+                  : const Duration(milliseconds: 180),
               curve: Curves.easeOut,
               transform: Matrix4.translationValues(open ? -width : 0, 0, 0),
               color: theme.colorScheme.surface,
@@ -460,7 +474,8 @@ class _NotificationRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final muted = theme.colorScheme.onSurfaceVariant;
-    final color = item.settled ? Colors.grey : theme.colorScheme.onSurface;
+    final settledColor = CheerfulSkin.enabled(context) ? muted : Colors.grey;
+    final color = item.settled ? settledColor : theme.colorScheme.onSurface;
     final icon = item.comment
         ? Icons.chat_bubble_outline_rounded
         : item.informational
@@ -481,11 +496,11 @@ class _NotificationRow extends StatelessWidget {
                 children: [
                   Align(
                     alignment: Alignment.centerLeft,
-                    child: Icon(
+                    child: CheerfulMaterialIcon(
                       icon,
                       size: 25,
                       color: item.settled
-                          ? Colors.grey
+                          ? settledColor
                           : theme.colorScheme.primary,
                     ),
                   ),
@@ -548,7 +563,7 @@ class _NotificationRow extends StatelessWidget {
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
                     style: theme.textTheme.bodySmall?.copyWith(
-                      color: item.settled ? Colors.grey : muted,
+                      color: item.settled ? settledColor : muted,
                       height: 1.3,
                     ),
                   ),
@@ -557,7 +572,7 @@ class _NotificationRow extends StatelessWidget {
                     item.stateLabel,
                     style: theme.textTheme.labelSmall?.copyWith(
                       color: item.settled
-                          ? Colors.grey
+                          ? settledColor
                           : item.request
                           ? theme.colorScheme.primary
                           : muted,
@@ -647,7 +662,9 @@ class _DetailState extends State<NotificationDetailPage> {
   Widget build(BuildContext context) {
     final item = _item;
     return FieldPageFrame(
+      artMotif: CheerfulMotif.letter,
       header: PageHeader(
+        showCheerfulArt: false,
         showBack: true,
         onBack: () => notificationBack(context, FieldRoutes.notifications),
       ),
@@ -662,7 +679,14 @@ class _DetailState extends State<NotificationDetailPage> {
             TextButton(onPressed: _load, child: const Text('重试')),
           ],
           if (item != null) ...[
-            Text(item.title, style: Theme.of(context).textTheme.headlineSmall),
+            CheerfulIllustratedRow(
+              child: CheerfulMarker(
+                child: Text(
+                  item.title,
+                  style: Theme.of(context).textTheme.headlineSmall,
+                ),
+              ),
+            ),
             const SizedBox(height: 12),
             Text(
               '${_read ? '已读' : '未读'} · ${item.stateLabel} · ${notificationTime(item.occurredAt)}',

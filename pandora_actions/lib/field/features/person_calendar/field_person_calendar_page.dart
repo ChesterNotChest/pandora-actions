@@ -1125,6 +1125,7 @@ class _PersonCalendarViewState extends State<_PersonCalendarView>
   @override
   Widget build(BuildContext context) {
     return FieldPageFrame(
+      artMotif: CheerfulMotif.calendar,
       key: const Key('person-calendar-frame'),
       header: PageHeader(
         key: const Key('person-calendar-header'),
@@ -1533,7 +1534,7 @@ class _PeriodBar extends StatelessWidget {
                     ),
                   ),
                   const SizedBox(width: 2),
-                  Icon(
+                  CheerfulMaterialIcon(
                     Icons.keyboard_arrow_down,
                     size: 18,
                     color: colors.inkMuted,
@@ -1550,7 +1551,7 @@ class _PeriodBar extends StatelessWidget {
       VoidCallback? onPressed,
     ) => IconButton(
       key: ValueKey<String>(keyName),
-      icon: Icon(icon, size: 20),
+      icon: CheerfulMaterialIcon(icon, size: 20),
       tooltip: semanticLabel,
       padding: EdgeInsets.zero,
       constraints: const BoxConstraints.tightFor(width: 34, height: 34),
@@ -1607,7 +1608,11 @@ class _RefreshErrorBanner extends StatelessWidget {
       ),
       child: Row(
         children: <Widget>[
-          Icon(Icons.error_outline, size: 18, color: colors.danger),
+          CheerfulMaterialIcon(
+            Icons.error_outline,
+            size: 18,
+            color: colors.danger,
+          ),
           const SizedBox(width: 8),
           Expanded(
             child: Text(
@@ -1828,7 +1833,11 @@ class _MonthJournalSection extends StatelessWidget {
                       ),
                     ),
                     const SizedBox(width: 4),
-                    Icon(Icons.chevron_right, size: 18, color: colors.inkMuted),
+                    CheerfulMaterialIcon(
+                      Icons.chevron_right,
+                      size: 18,
+                      color: colors.inkMuted,
+                    ),
                   ],
                 ),
               ),

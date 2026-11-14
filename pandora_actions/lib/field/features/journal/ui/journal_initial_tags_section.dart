@@ -27,28 +27,31 @@ class JournalInitialTagsSection extends StatelessWidget {
   Widget build(BuildContext context) {
     if (!controller.canChooseInitialTags) return const SizedBox.shrink();
     final String? fieldError = controller.fieldErrors[JournalField.initialTags];
-    return PaperCard(
-      key: const Key('journal-initial-tags'),
-      padding: EdgeInsets.zero,
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: <Widget>[
-            const Text('初始标签'),
-            const SizedBox(height: AppSpace.xs),
-            InitialTagSelector(
-              repository: repository,
-              selected: controller.initialTags,
-              onChanged: controller.setInitialTags,
-              keyPrefix: 'journal-initial',
-              enabled: !controller.isSubmitting,
-              errorText: fieldError,
-              emptyHint: '未选择初始标签',
-              unavailableHint: '标签目录暂不可用，仍可保存日志。',
-              dialogTitle: '选择初始标签',
-            ),
-          ],
+    return CheerfulPanel(
+      style: CheerfulPanelStyle.journalTags,
+      child: PaperCard(
+        key: const Key('journal-initial-tags'),
+        padding: EdgeInsets.zero,
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: <Widget>[
+              const Text('初始标签'),
+              const SizedBox(height: AppSpace.xs),
+              InitialTagSelector(
+                repository: repository,
+                selected: controller.initialTags,
+                onChanged: controller.setInitialTags,
+                keyPrefix: 'journal-initial',
+                enabled: !controller.isSubmitting,
+                errorText: fieldError,
+                emptyHint: '未选择初始标签',
+                unavailableHint: '标签目录暂不可用，仍可保存日志。',
+                dialogTitle: '选择初始标签',
+              ),
+            ],
+          ),
         ),
       ),
     );

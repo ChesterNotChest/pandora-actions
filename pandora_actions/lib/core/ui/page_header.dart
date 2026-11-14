@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../theme/app_theme.dart';
 import 'paper_icon.dart';
+import 'cheerful_art.dart';
 import 'paper_icon_button.dart';
 
 /// 页眉中的一个页级动作。
@@ -49,7 +50,7 @@ class HeaderAction {
 ///
 /// - 仅承载必要返回导航、已确认需常驻的业务上下文与页级动作；
 /// - **不**重复显示「主页」「我的」「任务详情」等栏目或页面类型标题，
-///   也不以栏目图标或标志填空（顶层入口由底部导航识别）；
+///   classic不以栏目图标或标志填空；cheerful可在独立留白槽位放无语义装饰；
 /// - **不**提供刷新图标、刷新文字或把刷新藏进更多菜单；
 /// - 沿用页面纸面底色，无底部分割线、栏框或投影；
 /// - 没有上下文或动作时仍保留**标准高度的真实页眉区域**，只留纸面留白，
@@ -61,11 +62,13 @@ class PageHeader extends StatelessWidget implements PreferredSizeWidget {
     this.contextWidget,
     this.showBack = false,
     this.onBack,
+    this.leadingAction,
     this.actions = const <HeaderAction>[],
     this.bottom,
     this.bottomHeight = 56,
     this.automaticallyImplyLeading = true,
     this.denseWhenEmpty = true,
+    this.showCheerfulArt = true,
   }) : assert(contextLabel == null || contextWidget == null);
 
   /// 页眉内容区的稳定高度（不含状态栏安全区）。
@@ -91,6 +94,9 @@ class PageHeader extends StatelessWidget implements PreferredSizeWidget {
 
   final VoidCallback? onBack;
 
+  /// Explicit return action retains its original semantics and callback.
+  final HeaderAction? leadingAction;
+
   /// 页级动作（页面已定义业务的那些）。
   final List<HeaderAction> actions;
 
@@ -110,6 +116,7 @@ class PageHeader extends StatelessWidget implements PreferredSizeWidget {
   /// 空页眉同样保留 [standardHeight]，不允许收成 4 / 0。旧页面若显式传
   /// `false` 也不会改变高度；不要再用它表达「移除页眉」。
   final bool denseWhenEmpty;
+  final bool showCheerfulArt;
 
   /// 页眉永不提供刷新动作（供集成断言）。
   static const bool exposesRefreshAction = false;
@@ -122,7 +129,8 @@ class PageHeader extends StatelessWidget implements PreferredSizeWidget {
       contextWidget == null &&
       (contextLabel == null || contextLabel!.trim().isEmpty) &&
       actions.isEmpty &&
-      !showBack;
+      !showBack &&
+      leadingAction == null;
 
   @override
   Widget build(BuildContext context) {
@@ -132,7 +140,15 @@ class PageHeader extends StatelessWidget implements PreferredSizeWidget {
         contextLabel != null && contextLabel!.trim().isNotEmpty;
 
     final List<Widget> leading = <Widget>[
-      if (showBack)
+      if (leadingAction case final action?)
+        PaperIconButton(
+          glyph: action.glyph,
+          semanticLabel: action.semanticLabel,
+          tooltip: action.tooltip,
+          enabled: action.enabled,
+          onPressed: action.onPressed,
+        )
+      else if (showBack)
         PaperIconButton(
           glyph: PaperGlyph.back,
           semanticLabel: '返回',
@@ -150,53 +166,75 @@ class PageHeader extends StatelessWidget implements PreferredSizeWidget {
         ),
     ];
 
-    final Widget content = Row(
-      children: <Widget>[
-        ...leading,
-        if (contextWidget != null)
-          Expanded(child: contextWidget!)
-        else if (hasLabel)
-          Expanded(
-            child: Padding(
-              padding: const EdgeInsets.only(
-                left: AppSpace.xxs,
-                right: AppSpace.xs,
-              ),
-              child: Semantics(
-                header: true,
-                child: Text(
-                  contextLabel!,
-                  style: text.body.copyWith(fontWeight: FontWeight.w600),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
+    final Widget content = LayoutBuilder(
+      builder: (context, constraints) {
+        final showArt =
+            showCheerfulArt &&
+            CheerfulSkin.enabled(context) &&
+            constraints.maxWidth >= 352 &&
+            MediaQuery.textScalerOf(context).scale(1) <= 1.3 &&
+            contextWidget == null &&
+            !actions.any((action) => action.isContext) &&
+            actions.length <= 2;
+        return Row(
+          children: <Widget>[
+            ...leading,
+            if (contextWidget != null)
+              Expanded(child: contextWidget!)
+            else if (hasLabel)
+              Expanded(
+                child: Padding(
+                  padding: const EdgeInsets.only(
+                    left: AppSpace.xxs,
+                    right: AppSpace.xs,
+                  ),
+                  child: Semantics(
+                    header: true,
+                    child: Text(
+                      contextLabel!,
+                      style: text.body.copyWith(fontWeight: FontWeight.w600),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                ),
+              )
+            else
+              const Spacer(),
+            if (showArt)
+              const Padding(
+                padding: EdgeInsets.symmetric(horizontal: 8),
+                child: CheerfulArt(
+                  key: ValueKey('cheerful-header-art'),
+                  size: Size(48, 36),
                 ),
               ),
-            ),
-          )
-        else
-          const Spacer(),
-        for (final HeaderAction action in actions)
-          if (action.isContext)
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: AppSpace.xs),
-              child: Center(
-                child: Text(action.semanticLabel, style: text.dense),
-              ),
-            )
-          else
-            PaperIconButton(
-              glyph: action.glyph,
-              semanticLabel: action.semanticLabel,
-              tooltip: action.tooltip,
-              enabled: action.enabled,
-              onPressed: action.onPressed,
-            ),
-      ],
+            for (final HeaderAction action in actions)
+              if (action.isContext)
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: AppSpace.xs),
+                  child: Center(
+                    child: Text(action.semanticLabel, style: text.dense),
+                  ),
+                )
+              else
+                PaperIconButton(
+                  glyph: action.glyph,
+                  semanticLabel: action.semanticLabel,
+                  tooltip: action.tooltip,
+                  enabled: action.enabled,
+                  onPressed: action.onPressed,
+                ),
+          ],
+        );
+      },
     );
 
     return Material(
       // 页眉与页面共用纸面底色：无底部分割线、独立栏框或投影。
-      color: colors.isFieldLight ? Colors.transparent : colors.paper,
+      color: CheerfulSkin.enabled(context) || colors.isFieldLight
+          ? Colors.transparent
+          : colors.paper,
       elevation: 0,
       child: SafeArea(
         bottom: false,

@@ -1,3 +1,5 @@
+import 'cheerful_art.dart';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart';
 
@@ -113,6 +115,7 @@ class AsyncRegion extends StatelessWidget {
     required this.phase,
     this.child,
     this.emptyTitle = '暂无数据',
+    this.illustratedEmpty = false,
     this.emptyMessage,
     this.emptyAction,
     this.errorTitle = '读取失败',
@@ -133,6 +136,9 @@ class AsyncRegion extends StatelessWidget {
   final Widget? child;
 
   final String emptyTitle;
+
+  /// Whole-page normal empty only; local loading/error/denied regions never opt in.
+  final bool illustratedEmpty;
   final String? emptyMessage;
   final Widget? emptyAction;
 
@@ -233,6 +239,7 @@ class AsyncRegion extends StatelessWidget {
             glyph: PaperGlyph.overflowVertical,
             title: emptyTitle,
             message: emptyMessage,
+            illustrated: illustratedEmpty,
             // 业务动作（新建 / 新增等）照常可见；空态本身没有重试按钮。
             action: emptyAction,
             // 空不是失败：等价刷新只作为读屏的自定义动作，不占可见位置。
@@ -292,6 +299,7 @@ class AsyncRegion extends StatelessWidget {
     Widget? action,
     VoidCallback? refreshAction,
     bool isError = false,
+    bool illustrated = false,
   }) {
     final AppColors colors = AppTheme.colors(context);
     final AppTextStyles text = AppTheme.text(context);
@@ -301,11 +309,19 @@ class AsyncRegion extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       children: <Widget>[
         // 提示不靠颜色单表意：图标（形状）+ 文字同时在场。
-        PaperIcon(
-          glyph,
-          size: AppIconSize.navigation,
-          color: isError ? colors.danger : colors.ink,
-        ),
+        if (illustrated &&
+            !isError &&
+            CheerfulSkin.enabled(context) &&
+            MediaQuery.sizeOf(context).width >= 360 &&
+            MediaQuery.sizeOf(context).height >= 600 &&
+            MediaQuery.textScalerOf(context).scale(1) <= 1.3)
+          const CheerfulArt(size: Size(96, 72), motif: CheerfulMotif.bookmark)
+        else
+          PaperIcon(
+            glyph,
+            size: AppIconSize.navigation,
+            color: isError ? colors.danger : colors.ink,
+          ),
         const SizedBox(height: AppSpace.xs),
         Text(
           title,

@@ -309,6 +309,7 @@ class _FieldProfilePageState extends State<FieldProfilePage> {
           if (_section != ProfileSection.overview) _closeSection();
         },
         child: FieldPageFrame(
+          artMotif: CheerfulMotif.coffee,
           // 概览是顶层入口：不渲染完整空页眉，只在安全区之后保留 24px
           // 紧凑顶部；子页恢复标准 PageHeader（返回 + 本人姓名）。
           showAppBar: !overview,

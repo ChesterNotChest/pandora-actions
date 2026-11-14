@@ -21,9 +21,15 @@ class AppColors extends ThemeExtension<AppColors> implements TaskColors {
     required this.lilac,
     required this.coralAccent,
     required this.danger,
+    this.exactTagColors = false,
+    this.hairlineColor,
   });
 
   final Brightness brightness;
+
+  /// 显式控制标签原色，避免用新主题纸面色猜测标签语义。
+  final bool exactTagColors;
+  final Color? hairlineColor;
 
   /// SVG-2 员工端浅色主题；管理端继续使用共享基线。
   bool get isFieldLight => paper == const Color(0xFFE5F4FC);
@@ -38,6 +44,7 @@ class AppColors extends ThemeExtension<AppColors> implements TaskColors {
       : null;
 
   static final AppColors fieldLight = light.copyWith(
+    exactTagColors: true,
     paper: const Color(0xFFE5F4FC),
     surface: const Color(0xFFFDFEFE),
     ink: const Color(0xFF3A3C3A),
@@ -126,10 +133,10 @@ class AppColors extends ThemeExtension<AppColors> implements TaskColors {
         ? int.tryParse(hex.substring(1), radix: 16)
         : null;
     if (value == null) {
-      if (isFieldLight) return const Color(0xFFE5E8E5);
+      if (isFieldLight || exactTagColors) return const Color(0xFFE5E8E5);
       return Color.alphaBlend(ink.withValues(alpha: 0.06), surface);
     }
-    if (isFieldLight) return Color(0xFF000000 | value);
+    if (isFieldLight || exactTagColors) return Color(0xFF000000 | value);
     final hue = HSLColor.fromColor(Color(0xFF000000 | value));
     final tint = hue
         .withSaturation(hue.saturation.clamp(0.0, 0.25))
@@ -147,9 +154,11 @@ class AppColors extends ThemeExtension<AppColors> implements TaskColors {
   Color get taskBorder => ink;
 
   /// 普通列表分隔、表格网格与日历辅助线的轻视觉重量。
-  Color get hairline => isAdminLight
-      ? const Color(0xFFE5EDF6)
-      : ink.withValues(alpha: isFieldLight ? 0.42 : 0.18);
+  Color get hairline =>
+      hairlineColor ??
+      (isAdminLight
+          ? const Color(0xFFE5EDF6)
+          : ink.withValues(alpha: isFieldLight ? 0.42 : 0.18));
 
   /// 键盘焦点轮廓（`2` 像素重点轮廓）。
   Color get focus =>
@@ -202,6 +211,8 @@ class AppColors extends ThemeExtension<AppColors> implements TaskColors {
     Color? lilac,
     Color? coralAccent,
     Color? danger,
+    bool? exactTagColors,
+    Color? hairlineColor,
   }) {
     return AppColors(
       brightness: brightness ?? this.brightness,
@@ -216,6 +227,8 @@ class AppColors extends ThemeExtension<AppColors> implements TaskColors {
       lilac: lilac ?? this.lilac,
       coralAccent: coralAccent ?? this.coralAccent,
       danger: danger ?? this.danger,
+      exactTagColors: exactTagColors ?? this.exactTagColors,
+      hairlineColor: hairlineColor ?? this.hairlineColor,
     );
   }
 
@@ -235,6 +248,8 @@ class AppColors extends ThemeExtension<AppColors> implements TaskColors {
       lilac: Color.lerp(lilac, other.lilac, t)!,
       coralAccent: Color.lerp(coralAccent, other.coralAccent, t)!,
       danger: Color.lerp(danger, other.danger, t)!,
+      exactTagColors: t < .5 ? exactTagColors : other.exactTagColors,
+      hairlineColor: Color.lerp(hairlineColor, other.hairlineColor, t),
     );
   }
 
@@ -253,7 +268,9 @@ class AppColors extends ThemeExtension<AppColors> implements TaskColors {
         other.sky == sky &&
         other.lilac == lilac &&
         other.coralAccent == coralAccent &&
-        other.danger == danger;
+        other.danger == danger &&
+        other.exactTagColors == exactTagColors &&
+        other.hairlineColor == hairlineColor;
   }
 
   @override
@@ -270,6 +287,8 @@ class AppColors extends ThemeExtension<AppColors> implements TaskColors {
     lilac,
     coralAccent,
     danger,
+    exactTagColors,
+    hairlineColor,
   );
 }
 

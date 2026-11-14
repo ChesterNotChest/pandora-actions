@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pandora_actions/admin/admin_app.dart';
 import 'package:pandora_actions/core/runtime/client_endpoint.dart';
@@ -22,6 +23,17 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   group('双入口结构', () {
+    const themeStorage = MethodChannel(
+      'plugins.it_nomads.com/flutter_secure_storage',
+    );
+    setUp(() {
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(themeStorage, (_) async => null);
+    });
+    tearDown(() {
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(themeStorage, null);
+    });
     test('两个入口文件与共享目录都存在', () {
       expect(File('lib/main_field.dart').existsSync(), isTrue);
       expect(File('lib/main_admin.dart').existsSync(), isTrue);
@@ -38,13 +50,25 @@ void main() {
       expect(adminSource, isNot(contains("import 'field/")));
     });
 
-    test('入口通过 RuntimeScope 注入运行时上下文，并用各自的应用根', () {
+    testWidgets('入口通过 RuntimeScope 注入运行时上下文，并用各自的应用根', (tester) async {
       final handle = fakeRuntimeHandle();
       addTearDown(handle.dispose);
 
       final fieldRoot = main_field.fieldAppRoot(handle);
       expect(fieldRoot, isA<RuntimeScope>());
-      expect((fieldRoot as RuntimeScope).child, isA<FieldApp>());
+      expect((fieldRoot as RuntimeScope).handle, same(handle));
+      await tester.pumpWidget(fieldRoot);
+      for (var frame = 0; frame < 20; frame++) {
+        await tester.pump(const Duration(milliseconds: 16));
+        if (find.byType(FieldApp).evaluate().isNotEmpty) break;
+      }
+      expect(find.byType(FieldApp), findsOneWidget);
+      expect(find.byType(AdminApp), findsNothing);
+      expect(
+        RuntimeScope.of(tester.element(find.byType(FieldApp))),
+        same(handle),
+      );
+      await tester.pumpWidget(const SizedBox.shrink());
 
       final adminHandle = fakeRuntimeHandle(endpoint: ClientEndpoint.admin);
       addTearDown(adminHandle.dispose);
@@ -79,8 +103,11 @@ void main() {
 
     testWidgets('员工端入口 main() 可启动并渲染员工端界面', (tester) async {
       await main_field.main();
-      // 只用 pump：外壳可能有常驻加载动画，pumpAndSettle 会等待不收敛。
-      await tester.pump();
+      // 等待本机主题读取完成后才会挂载员工端应用。
+      for (var frame = 0; frame < 20; frame++) {
+        await tester.pump(const Duration(milliseconds: 16));
+        if (find.byType(FieldApp).evaluate().isNotEmpty) break;
+      }
 
       expect(find.byType(RuntimeScope), findsOneWidget);
       expect(find.byType(FieldApp), findsOneWidget);

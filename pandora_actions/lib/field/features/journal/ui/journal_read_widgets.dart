@@ -16,20 +16,23 @@ class JournalReadBodyCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final AppTextStyles text = AppTheme.text(context);
-    return PaperCard(
-      key: const Key('journal-read-body-card'),
-      hairline: false,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: <Widget>[
-          Text('正文', style: text.dense),
-          const SizedBox(height: AppSpace.xs),
-          ReadOnlyText(
-            // 原文不 trim：空白也是用户输入的一部分；只在字符为空时如实提示。
-            body.isEmpty ? '（正文为空）' : body,
-            style: text.body,
-          ),
-        ],
+    return CheerfulPanel(
+      style: CheerfulPanelStyle.journalBody,
+      child: PaperCard(
+        key: const Key('journal-read-body-card'),
+        hairline: false,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: <Widget>[
+            CheerfulMarker(child: Text('正文', style: text.dense)),
+            const SizedBox(height: AppSpace.xs),
+            ReadOnlyText(
+              // 原文不 trim：空白也是用户输入的一部分；只在字符为空时如实提示。
+              body.isEmpty ? '（正文为空）' : body,
+              style: text.body,
+            ),
+          ],
+        ),
       ),
     );
   }

@@ -1459,7 +1459,11 @@ class _WeekOverlapPopoverCard extends StatelessWidget {
                     tooltip: '关闭',
                     autofocus: true,
                     onPressed: onClose,
-                    icon: Icon(Icons.close, size: 20, color: colors.ink),
+                    icon: CheerfulMaterialIcon(
+                      Icons.close,
+                      size: 20,
+                      color: colors.ink,
+                    ),
                     constraints: const BoxConstraints.tightFor(
                       width: 48,
                       height: 48,
@@ -1564,7 +1568,11 @@ class _WeekOverlapPopoverItem extends StatelessWidget {
                     ),
                   ),
                   const SizedBox(width: 8),
-                  Icon(Icons.chevron_right, size: 20, color: colors.inkMuted),
+                  CheerfulMaterialIcon(
+                    Icons.chevron_right,
+                    size: 20,
+                    color: colors.inkMuted,
+                  ),
                 ],
               ),
             ),

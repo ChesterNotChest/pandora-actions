@@ -1,3 +1,5 @@
+import '../../../core/ui/cheerful_art.dart';
+
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -159,6 +161,26 @@ class _HomeGreetingHeaderState extends State<HomeGreetingHeader>
               ),
             ),
           ),
+          if (CheerfulSkin.enabled(context) &&
+              MediaQuery.sizeOf(context).width >= 350 &&
+              scale <= 1.1) ...[
+            Positioned(
+              left: hasAvatar ? 61 : 0,
+              bottom: 2,
+              child: const CheerfulArt(size: Size(36, 27), notebook: false),
+            ),
+            Positioned(
+              left: hasAvatar ? 105 : 44,
+              right: 56,
+              bottom: 8,
+              child: Text(
+                '今天也从容一点',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: AppTheme.text(context).dense.copyWith(fontSize: 12),
+              ),
+            ),
+          ],
           if (widget.trailing != null)
             Positioned(
               right: 0,

@@ -977,6 +977,7 @@ class FieldCalendarPageState extends State<FieldCalendarPage>
         controller.goBackOneLevel();
       },
       child: FieldPageFrame(
+        artMotif: CheerfulMotif.calendar,
         header: _header(controller),
         isVisible: _scopeVisible,
         onRefresh: controller.refresh,

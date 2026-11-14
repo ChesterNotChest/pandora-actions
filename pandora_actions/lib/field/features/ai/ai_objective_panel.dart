@@ -48,56 +48,63 @@ class _TaskCard extends StatelessWidget {
     final AppTextStyles styles = AppTheme.text(context);
     final int? percent = stats.completionPercent;
 
-    return PaperCard(
-      key: AiKeys.objectiveTaskCard,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: <Widget>[
-          Row(
-            children: <Widget>[
-              Expanded(
-                child: Text(AiCopy.taskCardTitle, style: styles.section),
+    return CheerfulPanel(
+      style: CheerfulPanelStyle.aiTasks,
+      child: PaperCard(
+        key: AiKeys.objectiveTaskCard,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: <Widget>[
+            CheerfulIllustratedRow(
+              child: Row(
+                children: <Widget>[
+                  Expanded(
+                    child: CheerfulMarker(
+                      child: Text(AiCopy.taskCardTitle, style: styles.section),
+                    ),
+                  ),
+                  Tooltip(
+                    message: AiCopy.monthSwitchHint,
+                    child: PaperButton(
+                      key: AiKeys.monthSwitch,
+                      label: aiMonthLabel(stats.month),
+                      icon: PaperGlyph.calendar,
+                      semanticHint: AiCopy.monthSwitchHint,
+                      variant: PaperButtonVariant.secondary,
+                      height: 40,
+                      onPressed: onPickMonth,
+                    ),
+                  ),
+                ],
               ),
-              Tooltip(
-                message: AiCopy.monthSwitchHint,
-                child: PaperButton(
-                  key: AiKeys.monthSwitch,
-                  label: aiMonthLabel(stats.month),
-                  icon: PaperGlyph.calendar,
-                  semanticHint: AiCopy.monthSwitchHint,
-                  variant: PaperButtonVariant.secondary,
-                  height: 40,
-                  onPressed: onPickMonth,
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: AppSpace.sm),
-          Text(AiCopy.completionRateLabel, style: styles.dense),
-          const SizedBox(height: AppSpace.xxs),
-          Text(
-            // 分母为零时不显示 0%，而显示「暂无可统计任务」。
-            percent == null ? AiCopy.noStatableTasks : '$percent%',
-            key: AiKeys.completionRateValue,
-            style: percent == null ? styles.section : styles.pageTitle,
-          ),
-          const SizedBox(height: AppSpace.sm),
-          Text(AiCopy.monthlyDueTitle, style: styles.nav),
-          const SizedBox(height: AppSpace.xs),
-          if (stats.hasTasksDueInMonth)
-            _StatusGrid(stats: stats)
-          else
-            Text(AiCopy.monthlyDueEmpty, style: styles.dense),
-          const SizedBox(height: AppSpace.sm),
-          Text(AiCopy.nearestDueLabel, style: styles.nav),
-          const SizedBox(height: AppSpace.xxs),
-          Text(
-            stats.nearestOngoingDue == null
-                ? AiCopy.noOngoingDue
-                : aiDayLabel(AiDay.fromWall(stats.nearestOngoingDue!)),
-            style: styles.body,
-          ),
-        ],
+            ),
+            const SizedBox(height: AppSpace.sm),
+            Text(AiCopy.completionRateLabel, style: styles.dense),
+            const SizedBox(height: AppSpace.xxs),
+            Text(
+              // 分母为零时不显示 0%，而显示「暂无可统计任务」。
+              percent == null ? AiCopy.noStatableTasks : '$percent%',
+              key: AiKeys.completionRateValue,
+              style: percent == null ? styles.section : styles.pageTitle,
+            ),
+            const SizedBox(height: AppSpace.sm),
+            Text(AiCopy.monthlyDueTitle, style: styles.nav),
+            const SizedBox(height: AppSpace.xs),
+            if (stats.hasTasksDueInMonth)
+              _StatusGrid(stats: stats)
+            else
+              Text(AiCopy.monthlyDueEmpty, style: styles.dense),
+            const SizedBox(height: AppSpace.sm),
+            Text(AiCopy.nearestDueLabel, style: styles.nav),
+            const SizedBox(height: AppSpace.xxs),
+            Text(
+              stats.nearestOngoingDue == null
+                  ? AiCopy.noOngoingDue
+                  : aiDayLabel(AiDay.fromWall(stats.nearestOngoingDue!)),
+              style: styles.body,
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -192,36 +199,43 @@ class _JournalCard extends StatelessWidget {
     final AppTextStyles styles = AppTheme.text(context);
     final AiDay? latest = stats.latestDay;
 
-    return PaperCard(
-      key: AiKeys.objectiveJournalCard,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: <Widget>[
-          Text(AiCopy.journalCardTitle, style: styles.section),
-          const SizedBox(height: AppSpace.sm),
-          Text(AiCopy.journalRecordedInMonthLabel, style: styles.dense),
-          const SizedBox(height: AppSpace.xxs),
-          Text(
-            stats.hasRecordInMonth
-                ? AiCopy.journalRecordedInMonth(stats.recordedDaysInMonth)
-                : AiCopy.journalNoneInMonth,
-            style: styles.section,
-          ),
-          const SizedBox(height: AppSpace.sm),
-          Text(AiCopy.journalLatestLabel, style: styles.nav),
-          const SizedBox(height: AppSpace.xxs),
-          Text(
-            latest == null ? AiCopy.journalNoneAtAll : aiDayLabel(latest),
-            style: styles.body,
-          ),
-          const SizedBox(height: AppSpace.xs),
-          Text(
-            stats.recordedToday
-                ? AiCopy.journalTodayRecorded
-                : AiCopy.journalTodayMissing,
-            style: styles.dense,
-          ),
-        ],
+    return CheerfulPanel(
+      style: CheerfulPanelStyle.aiJournal,
+      child: PaperCard(
+        key: AiKeys.objectiveJournalCard,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: <Widget>[
+            CheerfulIllustratedRow(
+              child: CheerfulMarker(
+                child: Text(AiCopy.journalCardTitle, style: styles.section),
+              ),
+            ),
+            const SizedBox(height: AppSpace.sm),
+            Text(AiCopy.journalRecordedInMonthLabel, style: styles.dense),
+            const SizedBox(height: AppSpace.xxs),
+            Text(
+              stats.hasRecordInMonth
+                  ? AiCopy.journalRecordedInMonth(stats.recordedDaysInMonth)
+                  : AiCopy.journalNoneInMonth,
+              style: styles.section,
+            ),
+            const SizedBox(height: AppSpace.sm),
+            Text(AiCopy.journalLatestLabel, style: styles.nav),
+            const SizedBox(height: AppSpace.xxs),
+            Text(
+              latest == null ? AiCopy.journalNoneAtAll : aiDayLabel(latest),
+              style: styles.body,
+            ),
+            const SizedBox(height: AppSpace.xs),
+            Text(
+              stats.recordedToday
+                  ? AiCopy.journalTodayRecorded
+                  : AiCopy.journalTodayMissing,
+              style: styles.dense,
+            ),
+          ],
+        ),
       ),
     );
   }

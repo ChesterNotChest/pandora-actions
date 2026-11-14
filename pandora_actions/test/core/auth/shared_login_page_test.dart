@@ -1,3 +1,6 @@
+import 'package:pandora_actions/core/theme/app_theme.dart';
+import 'package:pandora_actions/core/ui/cheerful_art.dart';
+import 'package:pandora_actions/field/style/field_visual_style.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pandora_actions/core/auth/auth_repository.dart';
@@ -21,6 +24,7 @@ void main() {
     Size surface = const Size(400, 800),
     double textScale = 1,
     double keyboardInset = 0,
+    ThemeData? theme,
   }) {
     final handle = RuntimeHandle(
       info: RuntimeInfo.resolve(
@@ -36,6 +40,7 @@ void main() {
       sessionStore: controller.store,
     );
     return MaterialApp(
+      theme: theme,
       home: RuntimeScope(
         handle: handle,
         child: MediaQuery(
@@ -409,5 +414,96 @@ void main() {
         isNull,
       );
     });
+  });
+
+  testWidgets('classic登录仍保留上方连续留白', (tester) async {
+    await setSurface(tester, const Size(390, 844));
+    await tester.pumpWidget(
+      host(
+        controller: controllerWith(),
+        theme: FieldVisualStyle.classic.theme(Brightness.light),
+      ),
+    );
+    await settleForm(tester);
+    expect(
+      tester.getSize(find.byKey(LoginKeys.brandWhitespace)).height,
+      greaterThan(200),
+    );
+    expect(find.byType(CheerfulArt), findsNothing);
+    expect(find.text('Logo'), findsNothing);
+    expect(tester.getTopLeft(find.byKey(LoginKeys.card)).dy, greaterThan(200));
+  });
+  testWidgets('双风格小屏大字键盘下字段错误和提交均可达', (tester) async {
+    await setSurface(tester, const Size(320, 640));
+    for (final style in FieldVisualStyle.values) {
+      for (final scale in [1.5, 2.0]) {
+        await tester.pumpWidget(
+          host(
+            controller: controllerWith(),
+            theme: style.theme(Brightness.light),
+            surface: const Size(320, 640),
+            textScale: scale,
+            keyboardInset: 220,
+          ),
+        );
+        await settleForm(tester);
+        expect(find.byType(CheerfulArt), findsNothing);
+        await tester.ensureVisible(find.byKey(LoginKeys.submitButton));
+        await settleForm(tester);
+        await tester.tap(find.byKey(LoginKeys.submitButton));
+        await settleForm(tester);
+        expect(find.text('请输入账号'), findsOneWidget);
+        expect(find.text('请输入密码'), findsOneWidget);
+        for (final key in [
+          LoginKeys.usernameField,
+          LoginKeys.passwordField,
+          LoginKeys.submitButton,
+        ]) {
+          await tester.ensureVisible(find.byKey(key));
+          await settleForm(tester);
+          expect(find.byKey(key).hitTestable(), findsOneWidget);
+        }
+        expect(tester.takeException(), isNull);
+        await tester.pumpWidget(const SizedBox.shrink());
+      }
+    }
+  });
+  testWidgets('cheerful员工登录装饰与管理端隔离且失败关闭', (tester) async {
+    await setSurface(tester, const Size(390, 844));
+    var successes = 0;
+    final repo = FakeAuthRepository(loginFailure: AppFailure.network());
+    final c = controllerWith(repository: repo);
+    await tester.pumpWidget(
+      host(
+        controller: c,
+        theme: FieldVisualStyle.cheerful.theme(Brightness.light),
+        onAuthenticated: (_) => successes++,
+      ),
+    );
+    await settleForm(tester);
+    expect(find.byType(CheerfulArt), findsOneWidget);
+    expect(find.byType(SharedLoginPage), findsOneWidget);
+    await tester.enterText(find.byKey(LoginKeys.usernameField), 'demo');
+    await tester.enterText(find.byKey(LoginKeys.passwordField), 'demo');
+    await tester.ensureVisible(find.byKey(LoginKeys.submitButton));
+    await tester.tap(find.byKey(LoginKeys.submitButton));
+    await settleForm(tester);
+    expect(repo.loginCalls, 1);
+    expect(successes, 0);
+    expect(find.byKey(LoginKeys.errorRegion), findsOneWidget);
+    await tester.pumpWidget(
+      host(
+        variant: LoginVariant.admin,
+        controller: controllerWith(endpoint: ClientEndpoint.admin),
+        theme: AppTheme.of(Brightness.light, palette: AppColors.adminLight),
+      ),
+    );
+    await settleForm(tester);
+    expect(find.byType(SharedLoginPage), findsOneWidget);
+    expect(find.byType(CheerfulArt), findsNothing);
+    expect(
+      tester.getSize(find.byKey(LoginKeys.brandWhitespace)).height,
+      lessThan(100),
+    );
   });
 }

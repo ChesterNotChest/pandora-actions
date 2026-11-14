@@ -135,6 +135,7 @@ class PaperIcon extends StatelessWidget {
           glyph: glyph,
           color: stroke,
           fillColor: resolvedFill,
+          cheerful: CheerfulSkin.enabled(context),
         ),
         isComplex: false,
         willChange: false,
@@ -154,11 +155,13 @@ class PaperIconPainter extends CustomPainter {
     required this.glyph,
     required this.color,
     required this.fillColor,
+    this.cheerful = false,
   });
 
   final PaperGlyph glyph;
   final Color color;
   final Color fillColor;
+  final bool cheerful;
 
   /// 设计栅格：24 × 24 逻辑单位。
   static const double grid = 24;
@@ -177,6 +180,7 @@ class PaperIconPainter extends CustomPainter {
       color: color,
       fillColor: fillColor,
       width: AppStroke.glyphStroke(grid),
+      cheerful: cheerful,
     );
     _painters[glyph]!(pen);
     canvas.restore();
@@ -186,7 +190,8 @@ class PaperIconPainter extends CustomPainter {
   bool shouldRepaint(PaperIconPainter oldDelegate) =>
       oldDelegate.glyph != glyph ||
       oldDelegate.color != color ||
-      oldDelegate.fillColor != fillColor;
+      oldDelegate.fillColor != fillColor ||
+      oldDelegate.cheerful != cheerful;
 }
 
 typedef _GlyphPainter = void Function(_Pen pen);
@@ -198,6 +203,7 @@ class _Pen {
     required this.color,
     required this.fillColor,
     required this.width,
+    this.cheerful = false,
   }) : _stroke = Paint()
          ..style = PaintingStyle.stroke
          ..strokeCap = StrokeCap.round
@@ -214,6 +220,7 @@ class _Pen {
   final Color color;
   final Color fillColor;
   final double width;
+  final bool cheerful;
   final Paint _stroke;
   final Paint _fill;
   int _seed = 0;
@@ -236,6 +243,19 @@ class _Pen {
       path.lineTo(p.dx, p.dy);
     }
     if (closed) path.close();
+    if (cheerful) {
+      // A stable fine second stroke, never a changing transform or hit target.
+      canvas.drawPath(
+        path.shift(const Offset(.20, .12)),
+        Paint()
+          ..color = color.withValues(alpha: color.a * .35)
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = width * .5
+          ..strokeCap = StrokeCap.round
+          ..strokeJoin = StrokeJoin.round,
+      );
+      _stroke.strokeWidth = width * .85;
+    }
     canvas.drawPath(path, _stroke);
   }
 

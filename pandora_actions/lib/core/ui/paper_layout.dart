@@ -1,3 +1,6 @@
+import 'cheerful_art.dart';
+import 'cheerful_stationery.dart';
+
 import 'package:flutter/material.dart';
 
 import '../theme/app_theme.dart';
@@ -55,11 +58,13 @@ class PaperSectionTitle extends StatelessWidget {
     super.key,
     this.trailing,
     this.subtitle,
+    this.illustrated = false,
   });
 
   final String title;
   final Widget? trailing;
   final String? subtitle;
+  final bool illustrated;
 
   @override
   Widget build(BuildContext context) {
@@ -75,12 +80,21 @@ class PaperSectionTitle extends StatelessWidget {
               children: <Widget>[
                 Semantics(
                   header: true,
-                  child: Text(title, style: text.section),
+                  child: CheerfulMarker(
+                    child: Text(title, style: text.section),
+                  ),
                 ),
                 ?(subtitle == null ? null : Text(subtitle!, style: text.dense)),
               ],
             ),
           ),
+          if (illustrated &&
+              trailing == null &&
+              CheerfulPanel.of(context) != null &&
+              CheerfulSkin.enabled(context) &&
+              MediaQuery.sizeOf(context).width >= 360 &&
+              MediaQuery.textScalerOf(context).scale(1) <= 1.3)
+            const CheerfulArt(size: Size(36, 27)),
           ?trailing,
         ],
       ),

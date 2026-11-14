@@ -38,9 +38,14 @@ void main() {
         find.byType(PageHeader),
       );
       expect(header.preferredSize.height, PageHeader.standardHeight);
-      expect(header.actions, hasLength(1));
-      expect(header.actions.single.glyph, PaperGlyph.journal);
-      expect(header.actions.single.tooltip, '切换到日志');
+      expect(header.actions, isEmpty);
+      expect(header.leadingAction, isNotNull);
+      expect(header.leadingAction!.glyph, PaperGlyph.journal);
+      expect(header.leadingAction!.tooltip, '切换到日志');
+      final actionRect = tester.getRect(find.byTooltip('切换到日志'));
+      expect(actionRect.center.dx, lessThan(390 / 2));
+      expect(actionRect.width, greaterThanOrEqualTo(48));
+      expect(actionRect.height, greaterThanOrEqualTo(48));
 
       final Offset before = tester.getCenter(find.byTooltip('切换到日志'));
       await tester.drag(

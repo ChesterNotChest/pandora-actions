@@ -3,10 +3,13 @@ import 'package:pandora_actions/core/avatar/user_avatar.dart';
 
 import '../../../core/theme/app_theme.dart';
 import '../../../core/ui/paper_ui.dart';
+import '../../../core/ui/cheerful_art.dart';
 import 'profile_activity_heatmap.dart';
 import 'profile_controller.dart';
 import 'profile_models.dart';
 import 'profile_widgets.dart';
+import '../../style/field_visual_style.dart';
+import 'profile_theme_switch.dart';
 import '../../navigation/field_page_dependencies.dart';
 import '../annotations/tag_management_page.dart';
 
@@ -178,96 +181,111 @@ class ProfileOverviewSection extends StatelessWidget {
     final AppTextStyles text = AppTheme.text(context);
     final ProfileUser? user = controller.user;
 
-    return PaperCard(
-      child: _region(
-        key: identityRegionKey,
-        phase: controller.profilePhase,
-        error: controller.profileError,
-        onRetry: onRetryData,
-        loadingLabel: '正在读取本人资料',
-        errorTitle: '本人资料读取失败',
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: <Widget>[
-            Row(
-              children: <Widget>[
-                UserAvatar(
-                  key: avatarKey,
-                  userId: user?.id ?? '',
-                  name: user?.name ?? '',
-                  radius: 28,
-                  onTap: controller.isUploadingAvatar || isSelectingAvatar
-                      ? null
-                      : onAvatarTap,
-                  isUploading:
-                      controller.isUploadingAvatar || isSelectingAvatar,
-                  previewBytes: controller.avatarPreview,
-                  refreshToken: controller.avatarRevision,
-                  fallbackTextKey: const ValueKey<String>(
-                    'profile-avatar-initial',
+    return CheerfulPanel(
+      style: CheerfulPanelStyle.profileIdentity,
+      child: PaperCard(
+        child: _region(
+          key: identityRegionKey,
+          phase: controller.profilePhase,
+          error: controller.profileError,
+          onRetry: onRetryData,
+          loadingLabel: '正在读取本人资料',
+          errorTitle: '本人资料读取失败',
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: <Widget>[
+              Row(
+                children: <Widget>[
+                  UserAvatar(
+                    key: avatarKey,
+                    userId: user?.id ?? '',
+                    name: user?.name ?? '',
+                    radius: 28,
+                    onTap: controller.isUploadingAvatar || isSelectingAvatar
+                        ? null
+                        : onAvatarTap,
+                    isUploading:
+                        controller.isUploadingAvatar || isSelectingAvatar,
+                    previewBytes: controller.avatarPreview,
+                    refreshToken: controller.avatarRevision,
+                    fallbackTextKey: const ValueKey<String>(
+                      'profile-avatar-initial',
+                    ),
                   ),
-                ),
-                const SizedBox(width: AppSpace.sm),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: <Widget>[
-                      OverflowText(
-                        user?.name ?? '',
-                        style: text.section,
-                        semanticsLabel: '姓名 ${user?.name ?? '未读取'}',
+                  const SizedBox(width: AppSpace.sm),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: <Widget>[
+                        OverflowText(
+                          user?.name ?? '',
+                          style: text.section,
+                          semanticsLabel: '姓名 ${user?.name ?? '未读取'}',
+                        ),
+                        const SizedBox(height: AppSpace.xxs),
+                        Text(
+                          '点击头像更换，选择后自动上传',
+                          key: const ValueKey<String>('profile-avatar-hint'),
+                          style: text.dense.copyWith(color: colors.inkMuted),
+                        ),
+                      ],
+                    ),
+                  ),
+                  if (CheerfulSkin.enabled(context) &&
+                      MediaQuery.sizeOf(context).width >= 360 &&
+                      MediaQuery.textScalerOf(context).scale(1) <= 1.3)
+                    const Padding(
+                      padding: EdgeInsets.only(left: 8),
+                      child: CheerfulArt(
+                        key: ValueKey('cheerful-profile-art'),
+                        size: Size(48, 36),
+                        notebook: false,
                       ),
-                      const SizedBox(height: AppSpace.xxs),
-                      Text(
-                        '点击头像更换，选择后自动上传',
-                        key: const ValueKey<String>('profile-avatar-hint'),
-                        style: text.dense.copyWith(color: colors.inkMuted),
-                      ),
-                    ],
+                    ),
+                ],
+              ),
+              if (isSelectingAvatar ||
+                  controller.isUploadingAvatar) ...<Widget>[
+                const SizedBox(height: AppSpace.xs),
+                Semantics(
+                  liveRegion: true,
+                  child: Text(
+                    isSelectingAvatar ? '正在打开相册' : '正在上传头像',
+                    style: text.dense,
                   ),
                 ),
               ],
-            ),
-            if (isSelectingAvatar || controller.isUploadingAvatar) ...<Widget>[
-              const SizedBox(height: AppSpace.xs),
-              Semantics(
-                liveRegion: true,
-                child: Text(
-                  isSelectingAvatar ? '正在打开相册' : '正在上传头像',
-                  style: text.dense,
+              if (controller.avatarError != null) ...<Widget>[
+                const SizedBox(height: AppSpace.sm),
+                ProfileNotice(
+                  key: avatarErrorKey,
+                  title: '头像未更新',
+                  message: describeProfileError(controller.avatarError!),
+                  glyph: PaperGlyph.warning,
+                  isError: true,
+                  actionLabel: '重新选择',
+                  actionKey: avatarRetryKey,
+                  onAction: controller.isUploadingAvatar || isSelectingAvatar
+                      ? null
+                      : onRetryAvatar,
                 ),
-              ),
-            ],
-            if (controller.avatarError != null) ...<Widget>[
+              ],
               const SizedBox(height: AppSpace.sm),
-              ProfileNotice(
-                key: avatarErrorKey,
-                title: '头像未更新',
-                message: describeProfileError(controller.avatarError!),
-                glyph: PaperGlyph.warning,
-                isError: true,
-                actionLabel: '重新选择',
-                actionKey: avatarRetryKey,
-                onAction: controller.isUploadingAvatar || isSelectingAvatar
-                    ? null
-                    : onRetryAvatar,
+              Divider(height: AppSpace.md, color: colors.hairline),
+              ProfileInfoRow(
+                label: '职位',
+                value: user?.positionLabel ?? '',
+                readOnly: true,
+                readOnlyHint: '职位由管理员维护，本人不能修改',
+              ),
+              ProfileInfoRow(
+                label: '在职天数',
+                value: user?.employmentDaysLabel ?? '未记录',
+                readOnly: true,
+                readOnlyHint: '在职天数按账号开通日期自动计算',
               ),
             ],
-            const SizedBox(height: AppSpace.sm),
-            Divider(height: AppSpace.md, color: colors.hairline),
-            ProfileInfoRow(
-              label: '职位',
-              value: user?.positionLabel ?? '',
-              readOnly: true,
-              readOnlyHint: '职位由管理员维护，本人不能修改',
-            ),
-            ProfileInfoRow(
-              label: '在职天数',
-              value: user?.employmentDaysLabel ?? '未记录',
-              readOnly: true,
-              readOnlyHint: '在职天数按账号开通日期自动计算',
-            ),
-          ],
+          ),
         ),
       ),
     );
@@ -289,6 +307,10 @@ class ProfileOverviewSection extends StatelessWidget {
           label: '修改密码',
           onTap: onOpenPassword,
         ),
+        if (FieldVisualStyleScope.maybeOf(context) != null) ...[
+          const SizedBox(height: AppSpace.xs),
+          const ProfileThemeSwitch(),
+        ],
         if (isTagFounder(
           FieldPageDependencies.of(context).user?.positionName,
         )) ...[
@@ -322,7 +344,10 @@ class ProfileOverviewSection extends StatelessWidget {
                 style: text.body,
               ),
               const SizedBox(height: AppSpace.md),
-              const PaperSectionTitle('工作量'),
+              const CheerfulPanel(
+                style: CheerfulPanelStyle.profileWorkload,
+                child: PaperSectionTitle('工作量', illustrated: true),
+              ),
               if (!stats.workloadAvailable)
                 ReadOnlyText(
                   '本月工作量暂无法统计。',
@@ -361,25 +386,28 @@ class ProfileOverviewSection extends StatelessWidget {
             ],
           );
 
-    return PaperCard(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: <Widget>[
-          PaperSectionTitle(
-            '本月活跃度',
-            trailing: Text(controller.month.label, style: text.dense),
-          ),
-          const SizedBox(height: AppSpace.xs),
-          _region(
-            key: statsRegionKey,
-            phase: controller.activityPhase,
-            error: controller.activityError,
-            onRetry: onRetryData,
-            loadingLabel: '正在读取本月统计',
-            errorTitle: '本月统计读取失败',
-            child: readyChild,
-          ),
-        ],
+    return CheerfulPanel(
+      style: CheerfulPanelStyle.profileActivity,
+      child: PaperCard(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: <Widget>[
+            PaperSectionTitle(
+              '本月活跃度',
+              trailing: Text(controller.month.label, style: text.dense),
+            ),
+            const SizedBox(height: AppSpace.xs),
+            _region(
+              key: statsRegionKey,
+              phase: controller.activityPhase,
+              error: controller.activityError,
+              onRetry: onRetryData,
+              loadingLabel: '正在读取本月统计',
+              errorTitle: '本月统计读取失败',
+              child: readyChild,
+            ),
+          ],
+        ),
       ),
     );
   }

@@ -1,3 +1,5 @@
+import '../../../core/theme/app_theme.dart';
+
 import 'package:flutter/material.dart';
 import 'package:pandora_actions/core/ui/paper_ui.dart';
 import 'package:pandora_actions/core/errors/app_failure.dart';
@@ -276,18 +278,22 @@ class _CommentSectionState extends State<CommentSection> {
             const Text('已发表'),
             _comment(_posted!),
             if (comments.isNotEmpty)
-              const Divider(
+              Divider(
                 height: 17,
                 thickness: .5,
-                color: Color(0xFFD0D0D0),
+                color: CheerfulSkin.enabled(context)
+                    ? AppTheme.colors(context).hairline
+                    : const Color(0xFFD0D0D0),
               ),
           ],
           for (var index = 0; index < comments.length; index++) ...[
             if (index > 0)
-              const Divider(
+              Divider(
                 height: 17,
                 thickness: .5,
-                color: Color(0xFFD0D0D0),
+                color: CheerfulSkin.enabled(context)
+                    ? AppTheme.colors(context).hairline
+                    : const Color(0xFFD0D0D0),
               ),
             _comment(comments[index]),
           ],
@@ -558,7 +564,10 @@ class _TargetTagSectionState extends State<TargetTagSection> {
                           IconButton(
                             tooltip: '移除标签 ${tag.content}',
                             onPressed: _busy ? null : () => _mark(tag, false),
-                            icon: const Icon(Icons.close, size: 18),
+                            icon: const CheerfulMaterialIcon(
+                              Icons.close,
+                              size: 18,
+                            ),
                           ),
                       ],
                     ),
@@ -614,7 +623,7 @@ class _TargetTagSectionState extends State<TargetTagSection> {
               constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
               padding: const EdgeInsets.all(8),
               onPressed: _busy ? null : () => _mark(tag, false),
-              icon: const Icon(Icons.close, size: 18),
+              icon: const CheerfulMaterialIcon(Icons.close, size: 18),
             ),
         ],
       ),
@@ -679,6 +688,7 @@ class _TagPickerPageState extends State<TagPickerPage> {
 
   @override
   Widget build(BuildContext context) => FieldPageFrame(
+    artMotif: CheerfulMotif.journal,
     header: PageHeader(
       contextLabel: '选择标签',
       showBack: true,

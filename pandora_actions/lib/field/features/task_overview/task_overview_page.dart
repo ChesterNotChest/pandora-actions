@@ -190,6 +190,7 @@ class _TaskOverviewPageState extends State<TaskOverviewPage> {
 
   @override
   Widget build(BuildContext context) => FieldPageFrame(
+    artMotif: CheerfulMotif.checklist,
     header: PageHeader(
       contextLabel: '任务列表',
       showBack: true,
@@ -311,6 +312,7 @@ class _TaskOverviewPageState extends State<TaskOverviewPage> {
             ],
           ),
         ),
+        const CheerfulDoodleDivider(),
         if (_period != OverviewPeriod.all)
           const Padding(
             padding: EdgeInsets.only(top: 8),
