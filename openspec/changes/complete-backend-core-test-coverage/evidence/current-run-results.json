@@ -1,0 +1,41 @@
+{
+  "counts": {
+    "passed": 1381,
+    "failure": 1,
+    "skipped": 1
+  },
+  "maven_exit_code": "1",
+  "coverage": {
+    "INSTRUCTION": {
+      "covered": 35199,
+      "missed": 2861
+    },
+    "BRANCH": {
+      "covered": 3007,
+      "missed": 827
+    },
+    "LINE": {
+      "covered": 6846,
+      "missed": 567
+    },
+    "COMPLEXITY": {
+      "covered": 2809,
+      "missed": 875
+    },
+    "METHOD": {
+      "covered": 1636,
+      "missed": 111
+    },
+    "CLASS": {
+      "covered": 327,
+      "missed": 3
+    }
+  },
+  "method_counts": {
+    "pending": 198,
+    "failed": 1,
+    "verified": 25,
+    "excluded": 3
+  },
+  "limitations": "Whole-suite execution is complete; per-method evidence work is incomplete. Failed method remains included."
+}

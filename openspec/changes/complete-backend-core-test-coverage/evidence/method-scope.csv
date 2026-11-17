@@ -1,0 +1,228 @@
+﻿signature,batch,included_in_core_check,exclusion_reason,minimum_semantic_cases,state
+"AuthService.login(String, String, String)",B1,True,,3,pending
+"AuthService.loginAdminConsole(String, String, String)",B1,True,,3,pending
+AuthService.refresh(String),B1,True,,3,failed
+"AuthService.currentSession(String, boolean)",B1,True,,3,pending
+AuthService.currentActorId(String),B1,True,,3,pending
+AuthService.logout(String),B1,True,,3,pending
+"AuthSessionService.issue(long, AuthChannel)",B1,True,,3,pending
+AuthSessionService.resolve(String),B1,True,,3,verified
+AuthSessionService.refresh(String),B1,True,,3,verified
+AuthSessionService.revoke(String),B1,True,,3,verified
+AuthSessionService.revokeAllOf(long),B1,True,,3,verified
+AuthSessionService.digest(String),B1,True,,3,pending
+"UserService.list(UserFact, int, int, String)",B1,True,,3,pending
+"UserService.list(UserFact, int, int, String, String)",B1,True,,3,pending
+"UserService.detail(UserFact, Long)",B1,True,,3,pending
+"UserService.create(UserFact, UserDtos.CreateRequest)",B1,True,,3,verified
+"UserService.update(UserFact, Long, UserDtos.UpdateRequest)",B1,True,,3,verified
+"UserService.updateSelf(UserFact, UserDtos.SelfUpdateRequest)",B1,True,,3,verified
+"UserService.disable(UserFact, Long)",B1,True,,3,pending
+UserService.activeCount(UserFact),B1,True,,3,pending
+"UserService.changeOwnPassword(UserFact, String, String)",B1,True,,3,pending
+"UserService.resetPassword(UserFact, Long)",B1,True,,3,pending
+"UserService.employmentDays(Instant, LocalDate, ZoneId)",B1,True,,3,pending
+"AvatarService.uploadOwn(UserFact, MultipartFile)",B1,True,,3,pending
+"AvatarService.read(UserFact, Long)",B1,True,,3,pending
+"LoginAttemptGuard.guardFor(String, String)",B1,True,,3,pending
+"LoginAttemptGuard.recordFailure(String, String)",B1,True,,3,pending
+LoginAttemptGuard.recordSuccess(String),B1,True,,3,pending
+"LoginAttemptGuard.recordRejected(String, String)",B1,True,,3,pending
+PasswordPolicy.generateInitial(),B1,False,无外部输入，保留生成长度/字符集/准入性质测试。,0,excluded
+PasswordPolicy.requireAcceptable(String),B1,True,,3,verified
+"DepartmentService.readDepartments(String, Integer, Integer)",B3,True,,3,pending
+DepartmentService.countDepartments(),B3,True,,3,pending
+DepartmentService.readDepartment(Integer),B3,True,,3,pending
+DepartmentService.createDepartment(CreateDepartmentRequest),B3,True,,3,pending
+"DepartmentService.updateDepartment(Integer, UpdateDepartmentRequest)",B3,True,,3,pending
+DepartmentService.deleteDepartment(Integer),B3,True,,3,pending
+DepartmentService.requireEnabledDepartment(Integer),B3,True,,3,pending
+DepartmentService.lockEnabledDepartment(Integer),B3,True,,3,pending
+DepartmentService.lockDepartmentOfTeam(Integer),B3,True,,3,pending
+DepartmentService.findEnabledDepartment(Integer),B3,True,,3,pending
+"TeamService.readTeams(String, Integer, Integer)",B3,True,,3,pending
+TeamService.countTeams(),B3,True,,3,pending
+TeamService.readTeam(Integer),B3,True,,3,pending
+TeamService.createTeam(CreateTeamRequest),B3,True,,3,pending
+"TeamService.updateTeam(Integer, UpdateTeamRequest)",B3,True,,3,pending
+TeamService.deleteTeam(Integer),B3,True,,3,pending
+TeamService.findEnabledTeamFact(Integer),B3,True,,3,pending
+TeamService.findEnabledTeamLocation(Integer),B3,True,,3,pending
+TeamService.enabledTeamIdsOfDepartment(Integer),B3,True,,3,pending
+"UserDepartmentService.readRelations(Long, Integer)",B3,True,,3,pending
+UserDepartmentService.add(CreateUserDepartmentRequest),B3,True,,3,pending
+"UserDepartmentService.remove(Long, Integer)",B3,True,,3,pending
+"UserDepartmentService.userBelongsToDepartment(Long, Integer)",B3,True,,3,pending
+"UserDepartmentService.lockActiveMembership(Long, Integer)",B3,True,,3,pending
+"UserTeamService.addMember(long, int, long)",B3,True,,3,pending
+"UserTeamService.removeMember(long, int, long)",B3,True,,3,pending
+"UserTeamService.membersOfTeam(UserFact, int, int, int)",B3,True,,3,pending
+"UserTeamService.teamsOfUser(UserFact, long, int, int)",B3,True,,3,pending
+UserTeamPermission.baseAccess(long),B3,True,,3,pending
+"UserTeamPermission.canMaintainMembers(long, int)",B3,True,,3,pending
+RelationLifecycleService.disableTaskRelationsForTask(long),B3,True,,3,pending
+RelationLifecycleService.disableTaskRelationsForUser(long),B3,True,,3,pending
+RelationLifecycleService.disableTeamRelationsForTeam(int),B3,True,,3,pending
+RelationLifecycleService.disableTeamRelationsForDepartment(int),B3,True,,3,pending
+RelationLifecycleService.reconcileUserViewRelations(long),B3,True,,3,pending
+RelationLifecycleService.reconcileAllViewRelations(),B3,True,,3,pending
+"GoalService.get(PermissionEvaluator.UserFact, long)",B2,True,,3,pending
+"GoalService.page(PermissionEvaluator.UserFact, GoalState, int, int)",B2,True,,3,pending
+GoalService.count(PermissionEvaluator.UserFact),B2,True,,3,pending
+"GoalService.create(PermissionEvaluator.UserFact, String)",B2,True,,3,pending
+"GoalService.edit(PermissionEvaluator.UserFact, long, String)",B2,True,,3,pending
+"GoalService.archive(PermissionEvaluator.UserFact, long, long)",B2,True,,3,pending
+"GoalService.disable(PermissionEvaluator.UserFact, long, long)",B2,True,,3,pending
+"GoalService.configure(PermissionEvaluator.UserFact, long, List<Long>)",B2,True,,3,pending
+GoalService.home(PermissionEvaluator.UserFact),B2,True,,3,pending
+"TaskService.create(long, TaskCreateRequest)",B2,True,,3,verified
+"TaskService.list(long, Collection<TaskStatus>, int, int)",B2,True,,3,pending
+"TaskService.list(long, Collection<TaskStatus>, String, Instant, Instant, int, int)",B2,True,,3,verified
+"TaskService.list(long, Collection<TaskStatus>, String, Instant, Instant, boolean, int, int)",B2,True,,3,pending
+"TaskService.list(long, Collection<TaskStatus>, String, Instant, Instant, boolean, Long, int, int)",B2,True,,3,pending
+"TaskService.list(long, Collection<TaskStatus>, String, Instant, Instant, boolean, Long, boolean, int, int)",B2,True,,3,pending
+"TaskService.detail(long, long)",B2,True,,3,pending
+"TaskService.replaceAssignees(long, long, List<Long>)",B2,True,,3,pending
+"TaskService.review(long, long, ReviewDecision)",B2,True,,3,pending
+"TaskService.review(long, long, ReviewDecision, Long)",B2,True,,3,pending
+"TaskService.disable(long, long)",B2,True,,3,pending
+"TaskService.edit(long, long, TaskEditRequest)",B2,True,,3,pending
+"TaskService.resubmit(long, long, TaskEditRequest)",B2,True,,3,pending
+"TaskService.terminate(long, long)",B2,True,,3,pending
+TaskService.completionRate(YearMonth),B2,True,,3,pending
+"TaskUserService.replaceAssignees(long, long, List<Long>)",B2,True,,3,pending
+TaskUserService.lockAssignees(List<Long>),B2,True,,3,pending
+"TaskUserService.assignForNewTask(long, List<Long>)",B2,True,,3,pending
+TaskUserService.requireUsersExist(List<Long>),B2,True,,3,pending
+"TaskUserService.listAssigneeIds(long, long)",B2,True,,3,pending
+TaskUserService.listAssigneeIds(long),B2,True,,3,pending
+TaskUserService.relatedTaskIdsOfUser(long),B2,True,,3,pending
+TaskUserService.homeTopTen(long),B2,True,,3,pending
+TaskUserService.upcomingHome(long),B2,True,,3,pending
+"TaskUserService.candidateTasks(long, int, int)",B2,True,,3,pending
+TaskUserService.personalTop(long),B2,True,,3,pending
+"TaskUserService.replacePersonalTop(long, List<PersonalTopTasksRequest.Entry>)",B2,True,,3,pending
+"TaskPermission.canView(long, long, long)",B2,True,,3,pending
+"TaskPermission.canEdit(long, long, long)",B2,True,,3,pending
+TaskPermission.canCreate(long),B2,True,,3,pending
+"TaskPermission.canReview(long, long)",B2,True,,3,pending
+TaskPermission.reviewableCreatorIds(long),B2,True,,3,pending
+TaskPermission.viewScope(long),B2,True,,3,pending
+"TaskPermission.canViewPersonCalendar(long, long)",B2,True,,3,pending
+"TaskReviewPolicy.requiresReview(TaskActorFacts, long)",B2,True,,3,pending
+"TaskReviewPolicy.requiresReview(TaskActorFacts, long, long)",B2,True,,3,verified
+"TaskReviewPolicy.isExemptActor(TaskActorFacts, long)",B2,True,,3,verified
+TaskReviewReopener.afterEdit(long),B2,True,,3,pending
+"TaskReviewReopener.afterEdit(long, long)",B2,True,,3,pending
+"TaskReviewReopener.afterRestore(long, long)",B2,True,,3,pending
+"TaskHistoryService.tasks(UserFact, String, int, int)",B2,True,,3,pending
+"TaskHistoryService.versions(UserFact, long, int, int)",B2,True,,3,pending
+"TaskHistoryService.detail(UserFact, long, long)",B2,True,,3,pending
+"TaskHistoryService.restore(UserFact, long, TaskHistoryRestoreRequest)",B2,True,,3,verified
+TaskVersionRecorder.snapshot(long),B2,True,,3,pending
+TaskVersionRecorder.lockedSnapshot(long),B2,True,,3,pending
+TaskVersionRecorder.encode(TaskHistorySnapshot),B2,True,,3,pending
+TaskVersionRecorder.decode(String),B2,True,,3,pending
+TaskVersionRecorder.token(TaskHistorySnapshot),B2,True,,3,pending
+"TaskVersionRecorder.token(TaskHistorySnapshot, long)",B2,True,,3,pending
+"TaskVersionRecorder.record(long, AuditAction, long, Long)",B2,True,,3,pending
+"TaskNotificationService.publishTaskEvent(Task, NotificationEventType, long, Long)",B2,True,,3,pending
+TaskNotificationService.commentCreated(Comment),B2,True,,3,pending
+"TaskNotificationService.assigned(long, long, Collection<Long>)",B2,True,,3,pending
+"TaskNotificationService.approveImmediately(long, long)",B2,True,,3,pending
+"TaskNotificationService.completeImmediately(long, long)",B2,True,,3,pending
+"TaskNotificationService.request(long, long, boolean)",B2,True,,3,pending
+"TaskNotificationService.requireCurrentRequest(Task, Long)",B2,True,,3,pending
+"TaskNotificationService.resolve(long, long, boolean, ReviewDecision)",B2,True,,3,pending
+"TaskNotificationService.page(long, int, int)",B2,True,,3,pending
+"TaskNotificationService.page(long, int, int, InboxFilter, EventCategory)",B2,True,,3,pending
+"TaskNotificationService.detail(long, long)",B2,True,,3,pending
+TaskNotificationService.unread(long),B2,True,,3,pending
+"TaskNotificationService.read(long, long)",B2,True,,3,pending
+"TaskNotificationService.markUnread(long, long)",B2,True,,3,pending
+"TaskNotificationService.delete(long, long)",B2,True,,3,pending
+"JournalService.save(UserFact, long, LocalDate, String)",B3,True,,3,pending
+"JournalService.save(UserFact, long, LocalDate, String, List<Long>)",B3,True,,3,verified
+"JournalService.rewrite(UserFact, long, String)",B3,True,,3,pending
+"JournalWriter.save(PermissionEvaluator.UserFact, long, LocalDate, String)",B3,True,,3,verified
+"JournalWriter.save(PermissionEvaluator.UserFact, long, LocalDate, String, List<Long>)",B3,True,,3,pending
+"JournalWriter.rewrite(PermissionEvaluator.UserFact, long, String)",B3,True,,3,pending
+JournalWriter.view(Journal),B3,True,,3,pending
+"JournalReader.get(PermissionEvaluator.UserFact, long)",B3,True,,3,pending
+"JournalReader.page(PermissionEvaluator.UserFact, long, LocalDate, LocalDate, int, int)",B3,True,,3,pending
+"JournalReader.recent(PermissionEvaluator.UserFact, long, int, int)",B3,True,,3,pending
+"JournalReader.greenWall(PermissionEvaluator.UserFact, LocalDate, LocalDate)",B3,True,,3,pending
+"JournalReader.subordinates(PermissionEvaluator.UserFact, LocalDate, LocalDate, int, int)",B3,True,,3,pending
+"JournalReader.subordinates(PermissionEvaluator.UserFact, LocalDate, LocalDate, String, int, int)",B3,True,,3,pending
+"JournalAccess.require(UserFact, UserFact, PermissionOperation)",B3,True,,3,pending
+"JournalAccess.can(UserFact, UserFact, PermissionOperation)",B3,True,,3,pending
+"JournalAccess.isEditable(java.time.Instant, java.time.Instant)",B3,True,,3,pending
+"JournalAccess.isToday(LocalDate, LocalDate)",B3,True,,3,pending
+"JournalAccess.withinBackfillWindow(LocalDate, LocalDate)",B3,True,,3,pending
+JournalAccess.scope(UserFact),B3,True,,3,pending
+"DailyItemService.list(long, Instant, Instant)",B3,True,,3,pending
+"DailyItemService.create(long, DailyItemCreateRequest)",B3,True,,3,pending
+"DailyItemService.edit(long, long, DailyItemEditRequest)",B3,True,,3,verified
+"DailyItemService.delete(long, long)",B3,True,,3,pending
+"PersonCalendarService.overview(long, long, String)",B3,True,,3,pending
+"CommentService.page(PermissionEvaluator.UserFact, TargetType, long, int, int)",B3,True,,3,pending
+"CommentService.create(PermissionEvaluator.UserFact, CommentWrite)",B3,True,,3,pending
+"CommentService.pagination(int, int)",B3,True,,3,pending
+"TagService.page(int, int)",B3,True,,3,pending
+"TagService.create(PermissionEvaluator.UserFact, TagWrite)",B3,True,,3,pending
+"TagService.edit(PermissionEvaluator.UserFact, long, TagWrite)",B3,True,,3,pending
+"TagService.delete(PermissionEvaluator.UserFact, long)",B3,True,,3,pending
+"TagService.editable(PermissionEvaluator.UserFact, TargetType, long)",B3,True,,3,pending
+"TagService.selected(PermissionEvaluator.UserFact, TargetType, long)",B3,True,,3,pending
+"TagService.mark(PermissionEvaluator.UserFact, TargetType, long, long, boolean)",B3,True,,3,pending
+PermissionService.currentActor(String),B1,True,,3,verified
+"PermissionService.criterion(Role, PermissionOperation, PermissionResource)",B1,True,,3,verified
+"PermissionService.require(PermissionEvaluator.UserFact, PermissionOperation, PermissionResource, PermissionEvaluator.ResourceFacts)",B1,True,,3,verified
+"PermissionService.can(PermissionEvaluator.UserFact, PermissionOperation, PermissionResource, PermissionEvaluator.ResourceFacts)",B1,True,,3,verified
+"PermissionService.configure(Role, String)",B1,True,,3,pending
+"PermissionEvaluator.allows(UserFact, PermissionCriterion, ResourceFacts)",B1,True,,3,pending
+"PermissionEvaluator.allows(UserFact, PermissionCriterion, ResourceFacts, BiPredicate<Long, Long>)",B1,True,,3,pending
+"PermissionEvaluator.canAudit(UserFact, UserFact)",B1,True,,3,pending
+"PermissionEvaluator.canAudit(UserFact, UserFact, BiPredicate<Long, Long>)",B1,True,,3,pending
+PermissionEvaluator.canEnterAdmin(Role),B1,True,,3,pending
+PermissionEvaluator.canConfigureCompanyTasks(Role),B1,True,,3,pending
+"PermissionEvaluator.strictlyHigher(Role, Role)",B1,True,,3,pending
+"AuditLogService.page(UserFact, String, String, String, String, String, int, int)",B1,True,,3,pending
+"AuditLogService.page(UserFact, String, String, String, String, String, Boolean, int, int)",B1,True,,3,pending
+AuditLogService.stats(UserFact),B1,True,,3,pending
+"AuditAppender.appendSuccess(long, AuditAction, AuditTargetType, Long, AuditRelatedType, Long, AuditSnapshot, AuditSnapshot)",B1,True,,3,pending
+AuditAppender.appendFailure(AuditEvent),B1,True,,3,pending
+"JpaAdminAuditRecorder.record(long, AuditAction, AuditTargetType, Long, AuditRelatedType, Long, AuditSnapshot, AuditSnapshot)",B1,True,,3,pending
+"JpaAdminAuditRecorder.failure(AuditEvent, RuntimeException)",B1,True,,3,pending
+AuditFailureWriter.write(AuditEvent),B1,True,,3,pending
+InsightService.generate(JournalView),B4,True,,3,pending
+"InsightService.generate(JournalView, Ticket)",B4,True,,3,pending
+"InsightService.read(UserFact, Long, LocalDate)",B4,True,,3,pending
+InsightRetryService.retry(UserFact),B4,True,,3,pending
+AsyncReportGenerationService.submit(JournalView),B4,True,,3,pending
+BusinessTime.now(),B4,False,无外部输入，返回注入时钟时刻；保留性质测试。,0,excluded
+BusinessTime.zone(),B4,False,无外部输入，返回注入时区；保留性质测试。,0,excluded
+BusinessTime.dateOf(Instant),B4,True,,3,pending
+BusinessTime.startOfDay(LocalDate),B4,True,,3,pending
+"BusinessTime.withTimeOfDayFrom(Instant, Instant)",B4,True,,3,pending
+"BusinessTime.effectiveEnd(Instant, boolean)",B4,True,,3,pending
+BusinessTime.startOfMonth(YearMonth),B4,True,,3,pending
+BusinessTime.startOfNextMonth(YearMonth),B4,True,,3,pending
+"BusinessTime.requireMillisecondPrecision(Instant, String)",B4,True,,3,verified
+BusinessTime.truncateToMillis(Instant),B4,True,,3,pending
+"BusinessTime.parseApiInstant(String, String)",B4,True,,3,verified
+BusinessTime.parseApiOffsetDateTime(String),B4,True,,3,verified
+BusinessTime.formatInstant(Instant),B4,True,,3,pending
+"Paging.requireValid(int, int)",B4,True,,3,verified
+HolidayCalendarService.refresh(HolidayCalendarSource),B4,True,,3,pending
+HolidayCalendarService.refresh(HolidayCalendarSourcePlan),B4,True,,3,pending
+HolidayCalendarService.lookup(LocalDate),B4,True,,3,pending
+"HolidayCalendarService.lookup(LocalDate, HolidayCalendarStalenessPolicy)",B4,True,,3,pending
+"HolidayCalendarService.range(LocalDate, LocalDate)",B4,True,,3,verified
+"HolidayCalendarService.range(LocalDate, LocalDate, HolidayCalendarStalenessPolicy)",B4,True,,3,pending
+"HolidayCalendarService.rangeWithDiagnostics(LocalDate, LocalDate)",B4,True,,3,pending
+"HolidayCalendarService.rangeWithDiagnostics(LocalDate, LocalDate, HolidayCalendarStalenessPolicy)",B4,True,,3,pending
+HolidayCalendarService.metadata(),B4,True,,3,pending
+HolidayCalendarService.lastError(),B4,True,,3,pending
+LocalHolidaySnapshotSource.sourceId(),B4,True,,3,pending
+LocalHolidaySnapshotSource.load(),B4,True,,3,pending
