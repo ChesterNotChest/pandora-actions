@@ -2,8 +2,6 @@
 
 Spec: [spec.md](spec.md)
 
-本文件为 mapping-only：`[X]` 表示对应测试/检查在当前源码中确实存在，且其断言已按本场景核对；不表示测试已执行或通过。`[ ]` 表示尚未建立或尚未被断言覆盖的缺口，同一场景的 `Coverage note` 说明具体缺口。
-
 ## Current Mapping
 
 ### Requirement: 创始人的标签管理入口
@@ -47,59 +45,66 @@ Spec: [spec.md](spec.md)
 
 - Test/check:
   - [X] pandora_actions/test/field/navigation/field_page_router_test.dart::五个入口逐个点开都渲染各自真实页面
-  - [X] pandora_actions/test/field/profile/field_profile_page_test.dart::呈现头像标识与本人字段，职位只读且不展示用户标识或职称
-  - [ ] 覆盖缺口：未断言职位实际值（如 `团队长`）显示；测试只找到「职位」标签。
-- Assertion scope: 从底部「我的」入口进入真实 `FieldProfilePage`；概览显示姓名首字头像、姓名、身份证号、邮箱、生日、电话与 MBTI，并显示「职位」标签；职位值未直接断言；不显示年龄、职称、晋升通道或用户标识。
-- Coverage note: 导航测试只断言进入的是真实资料页；字段内容与「无年龄项」由资料页测试断言。职位只验证标签与只读提示，未验证实际值。
+  - [X] pandora_actions/test/field/profile/field_profile_page_test.dart::呈现头像姓名，陈列区只有职位与在职天数
+  - [ ] 覆盖缺口：职位实际值（如「团队长」）未断言，测试只找到「职位」标签。
+- Assertion scope: 从底部「我的」入口进入真实 `FieldProfilePage`；概览显示姓名首字头像与姓名「在职 88 天」，信息区只有「职位」与「在职天数」两行，不出现身份证号、邮箱、生日、电话、MBTI 陈列行，也没有年龄项或用户标识。
 
 #### Scenario: 身份类字段只读
 
 - Test/check:
-  - [X] pandora_actions/test/field/profile/field_profile_page_test.dart::呈现头像标识与本人字段，职位只读且不展示用户标识或职称
-- Assertion scope: 概览没有 `PaperTextField`；姓名、身份证号与职位各有「仅管理员可修改/由管理员维护」的 tooltip 与语义 hint，姓名与身份证号只有文本；用户标识不出现在文本或语义树中。
+  - [X] pandora_actions/test/field/profile/field_profile_page_test.dart::呈现头像姓名，陈列区只有职位与在职天数
+- Assertion scope: 概览没有任何 `PaperTextField`；职位行只读并带「由管理员维护」的说明与语义 hint；姓名只作文本展示；用户标识不出现在可见文本与语义树中。
 
 #### Scenario: 未登记字段
 
 - Test/check:
-  - [X] pandora_actions/test/field/profile/field_profile_page_test.dart::邮箱/电话/MBTI 缺失时如实显示未填写，不伪造
-  - [ ] 覆盖缺口：未测试生日缺失时的「未填写」；现有用例只把邮箱、电话、MBTI 置空，未断言 `0`、`1900-01-01` 等哨兵值不出现。
-- Assertion scope: 邮箱、电话、MBTI 都置空时，页面共出现 3 处「未填写」；该断言只证明出现次数，未逐行定位到字段，也未证明不显示空串、`0` 或 `1900-01-01` 等哨兵值，更未覆盖生日缺失。
-- Coverage note: `[ ]` 行同时是生日缺失与“无哨兵值/空串”断言的覆盖缺口。
+  - [X] pandora_actions/test/field/profile/field_profile_page_test.dart::在职天数缺失时如实显示未记录，不伪造数值
+  - [X] pandora_actions/test/field/profile/profile_models_test.dart::在职天数直接消费后端派生值，缺失时如实说明
+- Assertion scope: 派生值缺失时在职天数行显示「未记录」；模型层 0 天显示「在职 0 天」、缺失显示「未记录」，不用空串、`0` 之外的哨兵值或客户端换算伪造。
+
+#### Scenario: 在职天数来自派生字段
+
+- Test/check:
+  - [X] pandora_actions/test/field/profile/field_profile_page_test.dart::呈现头像姓名，陈列区只有职位与在职天数
+  - [X] pandora_actions/test/field/profile/profile_models_test.dart::在职天数直接消费后端派生值，缺失时如实说明
+  - [X] pandora_server/src/com/pandora/server/tests/UserServiceTest.java::在职天数派生：按业务日历日差，同日为 0，未来创建不为负
+  - [X] pandora_server/src/com/pandora/server/tests/UserServiceTest.java::详情返回在职天数派生字段：新建账号同日为 0
+- Assertion scope: 页面显示「在职 88 天」等后端派生值；模型直接把 `employmentDays` 映射为「在职 N 天」（0 天即 0）；服务端按东八区业务日历自然日差派生（同日 0、不为负、缺失为 null），详情实时返回且不落库。
 
 ### Requirement: 修改个人信息
 
 #### Scenario: 修改入口存在
 
 - Test/check:
-  - [X] pandora_actions/test/field/profile/field_profile_page_test.dart::入口进入表单：四个可写字段 + 身份字段与职位只读 + 子页页眉为本人上下文
+  - [X] pandora_actions/test/field/profile/field_profile_page_test.dart::入口进入表单：三个可写字段 + 身份字段与职位只读 + 子页页眉为本人上下文
   - [X] pandora_actions/test/field/profile/field_profile_page_test.dart::入口与底部退出按钮不因数据源缺失而消失
 - Assertion scope: 概览存在可点击的「修改个人信息」入口；数据源不可用时入口仍存在；点击后进入资料编辑子页。
 
-### Requirement: 本人资料表单仅四个可写字段
+### Requirement: 本人资料表单仅三个可写字段
 
-#### Scenario: 表单仅四个可写字段
+#### Scenario: 表单仅三个可写字段
 
 - Test/check:
-  - [X] pandora_actions/test/field/profile/field_profile_page_test.dart::入口进入表单：四个可写字段 + 身份字段与职位只读 + 子页页眉为本人上下文
-  - [X] pandora_actions/test/field/profile/profile_models_test.dart::toDraft 只带本人可写字段：姓名与身份证号不进草稿
-  - [X] pandora_actions/test/field/profile/profile_models_test.dart::字段闭集不含职称、姓名与身份证号（身份字段只读）
-- Assertion scope: 编辑表单只有邮箱、生日、电话号码、MBTI 四个可写项（三个文本输入加生日日期字段）；姓名、身份证号与职位只有只读文本/提示、没有输入控件，用户标识不展示；`ProfileField` 闭集不包含身份字段、职称或年龄。职位值本身未断言。
+  - [X] pandora_actions/test/field/profile/field_profile_page_test.dart::入口进入表单：三个可写字段 + 身份字段与职位只读 + 子页页眉为本人上下文
+  - [X] pandora_actions/test/field/profile/profile_models_test.dart::toDraft 只带本人可写字段：姓名、身份证号与生日不进草稿
+  - [X] pandora_actions/test/field/profile/profile_models_test.dart::字段闭集不含职称、姓名、身份证号与生日（只读字段）
+- Assertion scope: 编辑表单只有电话号码、邮箱与 MBTI 三个可写项，没有生日控件或生日只读行；姓名、身份证号与职位只读呈现、没有输入控件，用户标识不展示；`ProfileField` 闭集不含身份字段、生日、职称或年龄。职位值本身未断言。
 - Coverage note: 职位只验证「由管理员维护」tooltip/语义与无输入控件，未断言 `团队长` 等实际值。
 
 #### Scenario: 提交不携带身份或职位
 
 - Test/check:
-  - [X] pandora_actions/test/api_field/profile_api_test.dart::profile 本人资料读取/字段修改/改密/当月工作量来自真实响应与日志引用
-  - [X] pandora_actions/test/api_field/profile_api_test.dart::profile 留空电话/邮箱/MBTI 提交空串清除，生日留空提交 null 并回读保留值
+  - [X] pandora_actions/test/api_field/profile_api_test.dart::profile 本人资料读取/字段修改/改密/当月统计来自真实响应
+  - [X] pandora_actions/test/api_field/profile_api_test.dart::profile 留空电话/邮箱/MBTI 提交空串清除，生日不在请求形状内
   - [X] pandora_server/src/com/pandora/server/tests/UserRequestJsonContractTest.java::unknownFieldsOnSelfUpdateAreRejected
-- Assertion scope: 真实 PUT `/api/profile` 的请求体包含四个可写字段的值，并显式断言不包含 `realName`、`idCard`；服务端契约测试显式拒绝携带 `realName`/`idCard`/`position` 的 JSON，并断言 `SelfUpdateRequest` 记录组件不含这三个字段。`userId` 未逐键断言。
+- Assertion scope: 真实 PUT `/api/profile` 的请求体只包含电话、邮箱与 MBTI 三个字段值，并显式断言不含 `realName`、`idCard` 与 `birthday`；服务端契约测试显式拒绝携带 `realName`/`idCard`/`position`/`birthday` 的 JSON，并断言 `SelfUpdateRequest` 记录组件不含这些字段。`userId` 未逐键断言。
 - Coverage note: `realName`/`idCard`/`position` 有显式缺席断言；`userId` 仍只靠请求类型形状排除，未被 HTTP 请求体或契约测试逐键断言。
 
 #### Scenario: 管理员本人资料入口同样受限
 
 - Test/check:
   - [ ] 覆盖缺口：没有以管理员会话进入同一本人资料入口的测试；现有表单与字段闭集测试使用通用本人用户，未按管理员角色参数化。
-- Assertion scope: 无自动化断言覆盖「管理员经本人资料入口编辑自己仍只有四个可写项」。
+- Assertion scope: 无自动化断言覆盖「管理员经本人资料入口编辑自己仍只有三个可写项」。
 - Coverage note: 管理端人员维护入口不在本场景的测试范围内；本场景特指同一本人资料入口。
 
 #### Scenario: 保存不改变归属与密码
@@ -231,15 +236,15 @@ Spec: [spec.md](spec.md)
   - [X] pandora_actions/test/field/profile/profile_models_test.dart::越界日期被丢弃，不进入热图
   - [X] pandora_actions/test/field/profile/profile_models_test.dart::工作量按不同任务去重，空任务 id 不计
   - [X] pandora_actions/test/field/profile/profile_models_test.dart::无日志无引用是真实零值，不是失败或空态
-  - [X] pandora_actions/test/field/profile/field_profile_page_test.dart::真实零值显示 0 并说明不是读取失败
+  - [X] pandora_actions/test/field/profile/field_profile_page_test.dart::真实零值显示 0 且不冒充读取失败或解释性空态
   - [X] pandora_actions/test/field/profile/field_profile_page_test.dart::统计读取失败时不显示任何数字（失败与零值可区分）
   - [X] pandora_actions/test/field/profile/profile_models_test.dart::UTC+8 跨日边界决定月份（UTC 15:59:59 仍是上月最后一天）
   - [X] pandora_actions/test/field/profile/profile_models_test.dart::业务日期按固定偏移换算，不使用本机时区
   - [X] pandora_actions/test/field/profile/profile_controller_test.dart::不可见时不发请求；可见后按东八区当前月读取一次
   - [X] pandora_actions/test/field/profile/profile_controller_test.dart::跨月自动切换窗口，并重新读取新月份的统计
-  - [X] pandora_actions/test/api_field/profile_api_test.dart::profile 本人资料读取/字段修改/改密/当月工作量来自真实响应与日志引用
-- Assertion scope: 热图按日 0/1，重复日期只算一次，越界日期丢弃；工作量按不同任务 id 去重（页面与模型测试）；无数据是真实零值；统计窗口按 UTC+8 当前自然月，跨月切换后读取新月份；API 从当月日志中的单个任务引用计算出工作量 1，未用重复引用验证去重。
-- Coverage note: API 用例只有一条任务引用，去重由页面与 `ProfileMonthlyStats` 模型测试证明，不能把 API 映射外推为 API 去重覆盖。
+  - [X] pandora_actions/test/api_field/profile_api_test.dart::profile 本人资料读取/字段修改/改密/当月统计来自真实响应
+- Assertion scope: 热图按日 0/1，重复日期只算一次，越界日期丢弃；工作量按不同任务 id 去重（页面与模型测试）；无数据是真实零值；统计窗口按 UTC+8 当前自然月，跨月切换后读取新月份；API 根据本人关联任务的截止月份与 CLOSED 状态计算工作量 1，日志引用不参与计算。
+- Coverage note: 页面与 `ProfileMonthlyStats` 模型测试覆盖任务 ID 去重；API 夹具未覆盖重复任务 ID，不能外推为 API 去重覆盖。
 
 ### Requirement: 统计随数据变化
 
@@ -257,27 +262,24 @@ Spec: [spec.md](spec.md)
 - Test/check:
   - [X] pandora_actions/test/field/profile/field_profile_page_test.dart::边界：邮箱超 128、电话 33 给出字段错误且不发请求
   - [X] pandora_actions/test/field/profile/profile_models_test.dart::邮箱可留空；非空时须符合单个 @ 的地址形状
-  - [X] pandora_actions/test/field/profile/profile_controller_test.dart::边界值本身允许保存：邮箱 128、生日今天、电话 32、MBTI 合法
+  - [X] pandora_actions/test/field/profile/profile_controller_test.dart::边界值本身允许保存：邮箱 128、电话 32、MBTI 合法
 - Assertion scope: 128 个 Unicode 代码点的合法地址可保存；129 个代码点的地址和缺少域名点号的 `abc@def` 给出字段错误且不发送保存请求；留空合法。
 
 #### Scenario: 生日边界
 
 - Test/check:
-  - [X] pandora_actions/test/field/profile/profile_controller_test.dart::姓名/电话/年龄超界不发请求，并给出字段文字
-  - [X] pandora_actions/test/field/profile/profile_controller_test.dart::边界值本身允许保存：邮箱 128、生日今天、电话 32、MBTI 合法
-  - [X] pandora_actions/test/field/profile/profile_models_test.dart::生日可留空；非空时不得晚于今天，也不得早于 1900-01-01
-  - [ ] 覆盖缺口：早于 1900-01-01 的保存拦截与 1900-01-01 本身可保存只在模型校验中断言，未在控制器/页面断言「不发送请求」与「实际保存」。
-- Assertion scope: 晚于今天的生日在控制器中产生「不能晚于今天」字段错误且不发送请求；今天可保存；模型层同时验证 1899-12-31 被拒绝、1900-01-01 与今天合法。
-- Coverage note: `[ ]` 行是 1900 下界在请求/页面路径上的覆盖缺口；页面用例的邮箱/电话错误不构成本场景证据。
+  - [X] pandora_actions/test/field/profile/profile_models_test.dart::生日退出本人可写形状：草稿没有生日，校验也不产生生日错误
+  - [X] pandora_actions/test/api_field/profile_api_test.dart::profile 留空电话/邮箱/MBTI 提交空串清除，生日不在请求形状内
+- Assertion scope: 草稿没有生日字段、校验不产生生日字段错误；请求形状不含 `birthday`；生日不可由本人提交，也不因本人保存而改变。
 
 #### Scenario: 电话边界与控制字符
 
 - Test/check:
   - [X] pandora_actions/test/field/profile/field_profile_page_test.dart::边界：邮箱超 128、电话 33 给出字段错误且不发请求
   - [X] pandora_actions/test/field/profile/field_profile_page_test.dart::Q-97 边界：电话控制字符给出字段错误且不发请求
-  - [X] pandora_actions/test/field/profile/profile_controller_test.dart::边界值本身允许保存：邮箱 128、生日今天、电话 32、MBTI 合法
+  - [X] pandora_actions/test/field/profile/profile_controller_test.dart::边界值本身允许保存：邮箱 128、电话 32、MBTI 合法
   - [X] pandora_actions/test/field/profile/profile_models_test.dart::电话可留空，trim 后最多 32 个代码点并拒绝控制字符
-  - [X] pandora_actions/test/field/profile/field_profile_page_test.dart::留空电话/邮箱/MBTI 清除，生日未改动时回读保留的原生日
+  - [X] pandora_actions/test/field/profile/field_profile_page_test.dart::留空电话/邮箱/MBTI 清除，生日不在本人可写形状
 - Assertion scope: 32 个代码点可保存；33 个代码点与 ISO 控制字符给出字段错误且不发送请求；留空按清除处理；模型层覆盖 emoji 的代码点计数与前导零/分隔符保留。
 
 #### Scenario: MBTI 边界
@@ -286,7 +288,7 @@ Spec: [spec.md](spec.md)
   - [X] pandora_actions/test/field/profile/field_profile_page_test.dart::MBTI 非 16 型：给出文字且不发请求
   - [X] pandora_actions/test/field/profile/profile_controller_test.dart::MBTI 非 16 型（IIII）不发请求并给出文字
   - [X] pandora_actions/test/field/profile/profile_models_test.dart::MBTI 必须是真实 16 型之一（拒绝 IIII 这类不存在的组合）
-  - [X] pandora_actions/test/field/profile/field_profile_page_test.dart::留空电话/邮箱/MBTI 清除，生日未改动时回读保留的原生日
+  - [X] pandora_actions/test/field/profile/field_profile_page_test.dart::留空电话/邮箱/MBTI 清除，生日不在本人可写形状
 - Assertion scope: 空值按清除处理；`IIII` 在页面和控制器中给出字段错误且不发送请求；`XXXX`/`INT`/`INTX` 只在模型校验中被拒绝，未断言不发送请求；16 型大小写归一化后合法。
 - Coverage note: 除 `IIII` 外的非法组合只有模型层断言，不能外推为请求/页面路径也覆盖。
 
@@ -296,7 +298,7 @@ Spec: [spec.md](spec.md)
   - [X] pandora_actions/test/field/profile/field_profile_page_test.dart::服务端失败：显示字段错误、保留输入、不伪装成功
   - [X] pandora_actions/test/field/profile/field_profile_page_test.dart::服务端字段错误与服务端文案同样按用户语言呈现
   - [X] pandora_actions/test/field/profile/profile_controller_test.dart::服务端失败保留输入、回填字段错误、不伪装成功
-  - [X] pandora_actions/test/api_field/profile_api_test.dart::profile 服务端字段错误映射到应用层字段，不丢掉邮箱/生日/电话/MBTI
+  - [X] pandora_actions/test/api_field/profile_api_test.dart::profile 服务端字段错误映射到应用层字段，不丢掉邮箱/电话/MBTI
 - Assertion scope: 服务端 `VALIDATION_FAILED` 的字段错误按字段名回填，页面显示服务端文案并保留已输入的出错电话值；控制器用例另保留邮箱草稿；API 层断言邮箱/生日/电话/MBTI 四个字段错误均映射。测试未同时覆盖四个字段的内容保留，也未做几何位置断言。
 - Coverage note: 本场景列出的用例中，仅电话输入（页面）与邮箱草稿（控制器）有内容保留断言；控件使用 `errorText` 挂在对应字段上，但未做几何位置/遮挡断言。
 
@@ -305,27 +307,25 @@ Spec: [spec.md](spec.md)
 #### Scenario: 电话、MBTI 与邮箱留空清除
 
 - Test/check:
-  - [X] pandora_actions/test/field/profile/field_profile_page_test.dart::留空电话/邮箱/MBTI 清除，生日未改动时回读保留的原生日
-  - [X] pandora_actions/test/field/profile/profile_controller_test.dart::留空电话/邮箱/MBTI 清除，生日 null 保留并回读服务端原值
-  - [X] pandora_actions/test/api_field/profile_api_test.dart::profile 留空电话/邮箱/MBTI 提交空串清除，生日留空提交 null 并回读保留值
-- Assertion scope: 三个字段留空时请求提交空文本，服务端响应清除为 null，页面回读「未填写」；表单没有额外的「清空」/`null` 选项，生日不提供清除控件。
+  - [X] pandora_actions/test/field/profile/field_profile_page_test.dart::留空电话/邮箱/MBTI 清除，生日不在本人可写形状
+  - [X] pandora_actions/test/field/profile/profile_controller_test.dart::留空电话/邮箱/MBTI 清除，生日不被本人请求改写
+  - [X] pandora_actions/test/api_field/profile_api_test.dart::profile 留空电话/邮箱/MBTI 提交空串清除，生日不在请求形状内
+- Assertion scope: 三个字段留空时请求提交空文本，服务端响应清除为 null，保存后表单回读为空文本；表单没有额外的「清空」/`null` 选项，生日不提供清除控件。
 
 #### Scenario: 生日留空保留原生日
 
 - Test/check:
-  - [X] pandora_actions/test/field/profile/profile_controller_test.dart::留空电话/邮箱/MBTI 清除，生日 null 保留并回读服务端原值
-  - [X] pandora_actions/test/api_field/profile_api_test.dart::profile 留空电话/邮箱/MBTI 提交空串清除，生日留空提交 null 并回读保留值
-  - [X] pandora_actions/test/field/profile/field_profile_page_test.dart::留空电话/邮箱/MBTI 清除，生日未改动时回读保留的原生日
-  - [ ] 覆盖缺口：页面用例未单独断言生日行不显示「未填写」或哨兵日期；同一页面还有由其它字段清空产生的「未填写」。
-- Assertion scope: 生日留空时请求以 `null` 表达、服务端保留原生日，控制器与 API 回读均为原日期；页面在生日未改动时能看到 `1990.01.01`。该页面用例同时出现由清空邮箱/电话/MBTI 产生的「未填写」，未单独断言生日行不是「未填写」，也未断言无哨兵日期。
-- Coverage note: 页面级用例是「生日未改动」路径，不是「用户把生日输入清空」路径；控制器/API 用例显式覆盖 `null` 请求与回读。生日行的无「未填写」/无哨兵断言仍缺。
+  - [X] pandora_actions/test/field/profile/profile_controller_test.dart::留空电话/邮箱/MBTI 清除，生日不被本人请求改写
+  - [X] pandora_actions/test/api_field/profile_api_test.dart::profile 留空电话/邮箱/MBTI 提交空串清除，生日不在请求形状内
+  - [X] pandora_actions/test/field/profile/field_profile_page_test.dart::留空电话/邮箱/MBTI 清除，生日不在本人可写形状
+- Assertion scope: 本人保存请求不含生日字段（无 `birthday` 键、无清除/保留控件），既有生日由服务端原值保留，页面不提供改变或清除生日的任何控件。
 
 #### Scenario: 原生日缺失时留空
 
 - Test/check:
-  - [ ] 覆盖缺口：没有测试构造原生日为未登记的用户，再清空生日保存并断言仍为未填写、不产生 `1900-01-01` 或替代值。
-- Assertion scope: 无自动化断言覆盖该场景。
-- Coverage note: 现有生日留空用例都以原生日 `1990-01-01` 为基线，不能证明缺失生日时的行为。
+  - [X] pandora_actions/test/field/profile/field_profile_page_test.dart::入口进入表单：三个可写字段 + 身份字段与职位只读 + 子页页眉为本人上下文
+  - [X] pandora_actions/test/field/profile/profile_models_test.dart::生日退出本人可写形状：草稿没有生日，校验也不产生生日错误
+- Assertion scope: 表单没有生日输入或 `1900-01-01` 等哨兵日期，草稿也不含生日字段；生日仍由管理员在管理端维护。
 
 #### Scenario: 允许留空不放宽取值校验
 
@@ -342,7 +342,7 @@ Spec: [spec.md](spec.md)
 
 - Test/check:
   - [X] pandora_actions/test/field/profile/profile_avatar_test.dart::概览现有头像直接选图并立即生效，不经过资料编辑表单
-  - [X] pandora_actions/test/field/profile/profile_avatar_test.dart::avatarAndButtonOpenPicker
+  - [X] pandora_actions/test/field/profile/profile_avatar_test.dart::头像本身是唯一入口并打开选图
 - Assertion scope: 概览显示可点击头像，点击后直接调用图片选择适配器，不构建 `ProfileEditSection`，无需进入资料编辑表单。
 
 #### Scenario: 资料表单之外仍可更换
@@ -419,9 +419,9 @@ Spec: [spec.md](spec.md)
   - [X] pandora_actions/test/shared/user_avatar_test.dart::读取失败回退文字，不显示破图
   - [X] pandora_actions/test/api_field/avatar_api_repository_test.dart::读取缓存、强制刷新与 404/403 回退为 null
   - [X] pandora_actions/test/api_field/avatar_api_repository_test.dart::网络/服务端失败继续抛错，不伪装成没有头像
-  - [ ] 覆盖缺口：没有用真实网络/服务端 `AppFailure` 驱动 `UserAvatar` 回退；现有“网络/服务端失败”用例实际只注入 `AppFailure.server()`，并验证仓储层抛错和失败后再次读取会重试；也没有图片字节解码失败用例。
+  - [ ] 覆盖缺口：没有用真实网络/服务端 `AppFailure` 驱动 `UserAvatar` 回退；现有"网络/服务端失败"用例实际只注入 `AppFailure.server()`，并验证仓储层抛错和失败后再次读取会重试；也没有图片字节解码失败用例。
 - Assertion scope: 通用读取异常（测试注入 `StateError('network')`）时组件回退姓名首字且无异常/破图；404/403 在仓储层回退 null；服务端 `AppFailure.server()` 在仓储层继续抛错；网络 `AppFailure` 与图片解码失败未测试，且未接到组件回退。
-- Coverage note: 测试名中的“网络失败”未被实际注入，不要把 `AppFailure.server()` 或通用 `StateError` 外推为网络失败/解码失败已覆盖，也不要把仓储层抛错外推为 UI 已回退。
+- Coverage note: 测试名中的"网络失败"未被实际注入，不要把 `AppFailure.server()` 或通用 `StateError` 外推为网络失败/解码失败已覆盖，也不要把仓储层抛错外推为 UI 已回退。
 
 ### Requirement: 我的、人员列表与详情复用统一头像
 
@@ -444,7 +444,7 @@ Spec: [spec.md](spec.md)
 - Test/check:
   - [X] pandora_actions/test/api_field/avatar_api_repository_test.dart::读取缓存、强制刷新与 404/403 回退为 null
   - [X] pandora_actions/test/shared/user_avatar_test.dart::读取失败回退文字，不显示破图
-  - [ ] pandora_actions/test/shared/people_lookup_avatar_test.dart::无权人员显示文字且不显示他人头像（planned, 未创建）
+  - [ ] 覆盖缺口：无权人员不显示他人头像的用例尚未创建。
 - Assertion scope: 仓储层把 403 归为 null，组件层对读取失败显示文字回退、不显示破图；两者没有被同一个无权限人员页面用例串起来。
 - Coverage note: `[ ]` 行是「不可见人员」页面级组合的覆盖缺口。
 
@@ -453,25 +453,72 @@ Spec: [spec.md](spec.md)
 #### Scenario: 头像与按钮均可打开选图
 
 - Test/check:
-  - [X] pandora_actions/test/field/profile/profile_avatar_test.dart::avatarAndButtonOpenPicker
+  - [X] pandora_actions/test/field/profile/profile_avatar_test.dart::头像本身是唯一入口并打开选图
   - [X] pandora_actions/test/shared/avatar_picker_test.dart::androidPhotoPickerAndGalleryOptions
 - Assertion scope: 两处点击分别启动一次选择，显式按钮高度至少 48，未进入资料表单。Android 实现启用 `useAndroidPhotoPicker`；适配器真实调用 gallery、1024、质量 90 和关闭元数据并读回字节；非 Android 不改选择实现。
 - Coverage note: 应用侧入口、适配器配置和参数可由测试证明；Android 系统窗口显示与旧系统回退仍需真机验收。
 
+#### Scenario: 选择后自动上传并告知结果
+
+- Test/check:
+  - [X] pandora_actions/test/field/profile/profile_avatar_test.dart::概览现有头像直接选图并立即生效，不经过资料编辑表单
+  - [X] pandora_actions/test/field/profile/profile_avatar_test.dart::上传中显示本地预览；失败后清预览并保留旧文字头像与重试
+  - [X] pandora_actions/test/field/profile/profile_avatar_test.dart::上传进行中重复点击不发起第二次上传
+- Assertion scope: 点击头像后 `picker.calls == 1`、`uploadAvatarCalls == 1`，上传期间显示「正在上传头像」与本地预览；成功后出现「头像已更新」且头像槽切换为新图字节；上传中再次点击不重复发起。
+
 #### Scenario: 等待选择时防重与取消恢复
 
 - Test/check:
-  - [X] pandora_actions/test/field/profile/profile_avatar_test.dart::selectionBusyAndCancel
+  - [X] pandora_actions/test/field/profile/profile_avatar_test.dart::打开相册期间防重，取消后恢复且不上传
 - Assertion scope: 等待选择时显示状态、两处入口禁用，快速重复点击只调用一次；取消无上传无错误，旧头像保持且可再次选择。
 
 #### Scenario: 选图失败明确提示并可重试
 
 - Test/check:
-  - [X] pandora_actions/test/field/profile/profile_avatar_test.dart::pickerFailureAndRetry
+  - [X] pandora_actions/test/field/profile/profile_avatar_test.dart::选图失败按原因提示并可重试
 - Assertion scope: 参数化权限、无系统处理程序、插件缺失、`no_valid_image_uri`、`already_active` 及其他平台异常的安全提示、恢复建议，旧头像不变，重试入口恢复可用。
+
+#### Scenario: 上传失败保留旧头像并可重试
+
+- Test/check:
+  - [X] pandora_actions/test/field/profile/profile_avatar_test.dart::上传中显示本地预览；失败后清预览并保留旧文字头像与重试
+  - [X] pandora_actions/test/field/profile/profile_avatar_controller_test.dart::服务端失败保留旧头像并暴露错误；预览不残留
+  - [X] pandora_actions/test/field/profile/profile_avatar_test.dart::已有头像时上传失败：保留原头像图，不回退文字头像
+- Assertion scope: 有旧头像时上传失败：仍显示旧头像图、不出现文字头像，出现错误文案与 `avatarRetry` 入口；无旧头像时清除本地预览、回到文字头像；控制器 `avatarPhase = failed`、`avatarRevision = 0`、`avatarPreview = null`。
 
 #### Scenario: 过期选择不上传
 
 - Test/check:
   - [X] pandora_actions/test/field/profile/profile_avatar_test.dart::staleSelectionIsDiscarded
 - Assertion scope: 销毁或替换会话后完成选择/异常：无上传、无旧提示、无销毁后状态异常。
+
+### Requirement: 退出后不能恢复原登录状态
+
+#### Scenario: 进程重启保留登录
+
+- Test/check:
+  - [X] pandora_actions/test/core/auth/auth_session_controller_test.dart::本机有有效会话时恢复为已登录，且不发起任何后端请求
+  - [ ] 覆盖缺口：访问凭据已到期时「用长期刷新凭据换取新的访问凭据并持久化」的重启分支无用例；现有恢复用例只覆盖凭据仍有效的直恢复路径。
+- Assertion scope: 未退出时重启从安全存储恢复登录且不发后端请求；到期后经刷新凭据换新凭据的路径无自动化断言（实现见 `auth_session_controller.dart` 恢复流程人工复核）。
+
+#### Scenario: 长时间关闭后仍保持登录
+
+- Test/check:
+  - [X] pandora_actions/test/core/auth/auth_session_controller_test.dart::会话已过期时清除本机记录并要求重新登录
+  - [ ] 覆盖缺口：该用例覆盖的是「无刷新凭据的旧会话过期即清除」；持有长期刷新凭据、关闭超过访问凭据有效期后重开自动刷新并保持登录的路径无用例。
+- Assertion scope: 无刷新凭据的会话过期按未登录处理；有刷新凭据时自动刷新保持登录、不把到期显示成退出登录的断言缺失。
+
+#### Scenario: 重启后发现服务端已撤销
+
+- Test/check:
+  - [X] pandora_actions/test/core/auth/auth_session_controller_test.dart::401 清除本机会话
+  - [X] pandora_server/src/com/pandora/server/services/AuthSessionService.java:225-260（源码人工复核，非自动化断言）：家族撤销判定使已撤销长期会话的刷新与后续访问都被拒绝
+  - [ ] 覆盖缺口：客户端「重启后刷新被拒 → 清除本机凭据并显示登录页」的完整链路无用例；服务端刷新/家族撤销逻辑本身也无自动化用例（属 backend--user 侧缺口），前端 401 清除有控制器用例。
+- Assertion scope: 凭据失效响应清除本机会话（前端）；服务端拒绝行为与重启串联链路未验证。
+
+#### Scenario: 刷新结果无法确认
+
+- Test/check:
+  - [X] pandora_actions/test/core/auth/auth_session_controller_test.dart::网络故障时结论为不确定：不得当作已登出
+  - [X] pandora_actions/test/core/auth/auth_session_controller_test.dart::网络或契约失败不会把用户登出
+- Assertion scope: 网络、超时或契约失败时保留本机登录态并如实提示失败，不擅自清除凭据或宣称已退出，后续请求可重试。

@@ -170,6 +170,26 @@ class DailyItemServiceTest {
     }
 
     @Test
+    @DisplayName("只改结束时刻时保留原内容与开始时间")
+    void patchOnlyEndTimeKeepsContentAndStart() {
+        DailyItem item = item(1L, ACTOR, "old", START, PAST);
+        when(repository.lockActiveOwnership(1L))
+                .thenReturn(Optional.of(new DailyItemRepository.Ownership(ACTOR)));
+        when(repository.lockActiveByIdAndOwner(1L, ACTOR)).thenReturn(Optional.of(item));
+
+        OffsetDateTime end = OffsetDateTime.ofInstant(NEW_START, ZoneOffset.UTC);
+        DailyItemView view = service.edit(ACTOR, 1L, new DailyItemEditRequest(null, null, end));
+
+        assertEquals("old", view.content());
+        assertEquals(START, view.startTime());
+        assertEquals(NEW_START, view.endTime());
+        assertEquals(PAST, item.getCreatedAt());
+        assertEquals(FIXED, item.getUpdatedAt());
+        assertFalse(item.isDisabled());
+        verify(repository).flush();
+    }
+
+    @Test
     @DisplayName("空 PATCH 在 Service 防御性拒绝")
     void emptyPatchIsRejected() {
         assertValidation("request", () -> service.edit(

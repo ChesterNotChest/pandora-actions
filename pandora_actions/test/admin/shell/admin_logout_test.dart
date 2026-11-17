@@ -195,5 +195,28 @@ void main() {
       expect(find.text('退出未完成，请重试。'), findsOneWidget);
       expect(find.text('登出'), findsOneWidget);
     });
+
+    testWidgets('撤销结果无法确认（超时）时同样保持登录，不宣称退出完成', (tester) async {
+      final (adapter, repository, store) = await buildRealAdapter(
+        logoutFailure: AppFailure.timeout(message: '退出请求超时，结果未知。'),
+      );
+      await pumpAdminApp(
+        tester,
+        session: adapter,
+        initialLocation: AdminRoutes.personnel,
+      );
+
+      await tester.tap(logoutButton());
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('确认退出'));
+      await tester.pumpAndSettle();
+
+      expect(repository.logoutCalls, 1);
+      expect(store.contains(ClientEndpoint.admin), isTrue);
+      expect(find.byType(AdminWorkArea), findsOneWidget);
+      expect(find.byType(AdminLoginGate), findsNothing);
+      expect(find.text('退出未完成，请重试。'), findsOneWidget);
+      expect(find.text('登出'), findsOneWidget);
+    });
   });
 }

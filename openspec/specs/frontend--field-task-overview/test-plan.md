@@ -28,6 +28,13 @@ Spec: [spec.md](spec.md)
   - [X] pandora_actions/test/field/task_overview/task_overview_page_test.dart::状态多选并集，全灭不请求并提示，重新选中从第一页读
 - Assertion scope: 熄灭进行中后，进行中记录不显示、其他已选状态的记录仍显示；仓储收到的状态集合等于当前选中集合。
 
+#### Scenario: 连续切换多个状态
+
+- Test/check:
+  - [X] pandora_actions/test/field/task_overview/task_overview_page_test.dart::状态多选并集，全灭不请求并提示，重新选中从第一页读
+  - [ ] 覆盖缺口：用例每次切换前都重新点开状态下拉，未断言「菜单保持展开、复选项即时更新」，也没有点击「完成」或菜单外区域关闭菜单的断言。
+- Assertion scope: 依次切换进行中→待审核→已驳回→待验收→（全灭）→重新点亮进行中，每次切换后仓储都从第 0 页按当前并集读取；「菜单保持展开」无自动化断言。
+
 #### Scenario: 全部熄灭与重新点亮
 
 - Test/check:
@@ -144,7 +151,7 @@ Spec: [spec.md](spec.md)
   - [X] pandora_actions/test/field/task_overview/task_overview_page_test.dart::筛选行保持同一行，普通列表不提供扩大范围，可横滑访问时间与重置
   - [X] pandora_actions/test/api_field/task_overview_api_test.dart::范围映射 mineOnly，默认我的任务，不发送已删除的事件类型参数
   - [X] pandora_server/src/com/pandora/server/tests/TaskSearchSqliteTest.java::mineOnlyFiltersInSql
-- Assertion scope: 普通入口每次仓储调用都以 `OverviewScope.mine` 发起，页面没有范围下拉或「全部可见」选项；服务端仍按 `mineOnly=true` 收窄。
+- Assertion scope: 普通入口每次仓储调用都以 `OverviewScope.mine` 发起，页面没有范围下拉、「全部可见」选项或事件类型切换；服务端仍按 `mineOnly=true` 收窄。
 
 #### Scenario: 业务时区与周月边界
 
@@ -157,9 +164,8 @@ Spec: [spec.md](spec.md)
 
 - Test/check:
   - [X] pandora_actions/test/field/task_overview/task_overview_page_test.dart::审核上下文组合筛选保持到后续页与详情返回，重置恢复初始范围
-  - [X] pandora_actions/test/field/task_overview/task_overview_page_test.dart::普通列表固定我的任务，不提供范围或事件类型分类切换
   - [X] pandora_actions/test/field/task_overview/task_overview_page_test.dart::重置筛选作废搜索中的旧响应且只读取第一页
-- Assertion scope: 审核上下文重置后状态全选、范围恢复全部可见、时间不限、关键词为空，取消待触发防抖并从第 0 页读取一次；普通入口重置后范围仍为我的任务。
+- Assertion scope: 审核上下文重置后状态全选、范围恢复全部可见、时间不限、关键词为空，取消待触发防抖并从第 0 页读取一次；普通入口重置后范围仍为我的任务、状态恢复全选。
 
 ### Requirement: 我的任务分页
 
@@ -169,7 +175,7 @@ Spec: [spec.md](spec.md)
   - [X] pandora_actions/test/field/task_overview/task_overview_page_test.dart::普通列表固定我的任务，不提供范围或事件类型分类切换
   - [X] pandora_actions/test/api_field/task_overview_api_test.dart::范围映射 mineOnly，默认我的任务，不发送已删除的事件类型参数
   - [X] pandora_server/src/com/pandora/server/tests/TaskSearchSqliteTest.java::mineOnlyFiltersInSql
-- Assertion scope: 首次加载范围为我；请求带 `mineOnly=true` 且不带 `eventType`；页面不提供范围放宽入口；服务端 SQL 不返回下级创建且我未参与的任务。
+- Assertion scope: 首次加载范围为我；请求带 `mineOnly=true` 且不发送已删除的 `eventType` 参数；页面不提供范围放宽入口；服务端 SQL 不返回下级创建且我未参与的任务。
 
 #### Scenario: 多页任务
 
