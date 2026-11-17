@@ -18,7 +18,7 @@ Spec: [spec.md](spec.md)
 
 - Test/check:
   - [X] pandora_actions/test/field/task_overview/task_overview_page_test.dart::审核上下文组合筛选保持到后续页与详情返回，重置恢复初始范围
-- Assertion scope: 点击任务名把该任务 id 交给详情回调，返回后再次以第 0 页读取，且仍带进入前的范围、事件类型、状态与关键词。
+- Assertion scope: 点击任务名把该任务 id 交给详情回调，返回后再次以第 0 页读取，且仍带进入前的范围、状态与关键词。
 
 ### Requirement: 状态标签并集筛选
 
@@ -61,7 +61,7 @@ Spec: [spec.md](spec.md)
 
 - Test/check:
   - [X] pandora_actions/test/field/task_overview/task_overview_page_test.dart::筛选行保持同一行，普通列表不提供扩大范围，可横滑访问时间与重置
-- Assertion scope: 页眉为「任务列表」；普通入口正文有搜索、状态/事件类型/时间下拉、重置与五列数据表，没有范围下拉或「全部可见」文案；三个下拉 top 与 bottom 两两相等；滑到最右后重置进入可视范围；不显示已加载计数、冗余总数或左右滑动提示文案。
+- Assertion scope: 页眉为「任务列表」；普通入口正文有搜索、状态/时间下拉、重置与五列数据表，没有范围下拉或「全部可见」文案；筛选控件保持同一行；滑到最右后重置进入可视范围；不显示已加载计数、冗余总数或左右滑动提示文案。
 
 ### Requirement: 任务列表关键词搜索
 
@@ -142,7 +142,7 @@ Spec: [spec.md](spec.md)
 
 - Test/check:
   - [X] pandora_actions/test/field/task_overview/task_overview_page_test.dart::审核上下文组合筛选保持到后续页与详情返回，重置恢复初始范围
-- Assertion scope: 审核上下文选择全部可见 + 公司事件 + 部分状态 + 关键词时，后续页与详情返回仍传同一组条件，不在已加载页上伪筛选。
+- Assertion scope: 审核上下文选择全部可见 + 部分状态 + 关键词时，后续页与详情返回仍传同一组条件，不在已加载页上伪筛选。
 
 #### Scenario: 普通入口不能扩大范围
 
@@ -182,7 +182,7 @@ Spec: [spec.md](spec.md)
 - Test/check:
   - [X] pandora_actions/test/field/task_overview/task_overview_page_test.dart::分页失败重试原页，追加任务去重直至末页
   - [X] pandora_server/src/com/pandora/server/tests/TaskSearchSqliteTest.java::rangeStatusAndPaginationShareOneSet
-- Assertion scope: 后续页沿用同一范围与事件类型，不重复追加，末页后不再显示加载更多；服务端分页与 total 使用同一状态/日期谓词。
+- Assertion scope: 后续页沿用同一范围与筛选条件，不重复追加，末页后不再显示加载更多；服务端分页与 total 使用同一状态/日期谓词。
 
 #### Scenario: 读取失败与权限失效
 
