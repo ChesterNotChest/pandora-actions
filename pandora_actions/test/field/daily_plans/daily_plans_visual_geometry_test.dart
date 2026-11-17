@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pandora_actions/core/theme/app_theme.dart';
 import 'package:pandora_actions/field/features/calendar/calendar_continuous_month_view.dart';
@@ -7,6 +8,7 @@ import 'package:pandora_actions/field/features/daily_plans/daily_plan_models.dar
 
 import '../daily_plans/support.dart';
 import '../home/home_test_support.dart';
+import 'page_support.dart';
 
 Finder _row(DateTime firstDay) => find.byWidgetPredicate(
   (Widget widget) =>
@@ -138,6 +140,70 @@ void main() {
       const Offset(0, -160),
     );
     await tester.pump(const Duration(milliseconds: 250));
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('360×800 1.3 倍字号非当前月回到本月完整可达且不溢出', (WidgetTester tester) async {
+    await pumpDailySection(
+      tester,
+      viewport: const Size(360, 800),
+      textScale: 1.3,
+    );
+    await scrollDailyPlansToAdjacentMonth(tester);
+
+    final Finder back = find.byKey(DailyPlansKeys.backToCurrentMonth);
+    expect(back, findsOneWidget);
+    final Finder label = find.descendant(of: back, matching: find.text('回到本月'));
+    expect(label, findsOneWidget);
+    expect(
+      tester.renderObject<RenderParagraph>(label).didExceedMaxLines,
+      isFalse,
+    );
+    expect(find.byTooltip('回到本月'), findsOneWidget);
+
+    final Rect backRect = tester.getRect(back);
+    expect(backRect.height, closeTo(48, 0.01));
+    expect(backRect.width, greaterThanOrEqualTo(48));
+    expect(
+      backRect.overlaps(tester.getRect(find.byKey(DailyPlansKeys.monthLabel))),
+      isFalse,
+      reason: '回到本月不得遮挡月份',
+    );
+    expect(
+      backRect.overlaps(tester.getRect(find.byKey(DailyPlansKeys.addButton))),
+      isFalse,
+      reason: '回到本月不得遮挡新建入口',
+    );
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('360×800 1.3 倍字号新建小字单行且与加号共用命中范围', (WidgetTester tester) async {
+    await pumpDailySection(
+      tester,
+      viewport: const Size(360, 800),
+      textScale: 1.3,
+    );
+
+    final Finder add = find.byKey(DailyPlansKeys.addButton);
+    final Finder label = find.descendant(of: add, matching: find.text('新建'));
+    expect(label, findsOneWidget);
+    final Text text = tester.widget<Text>(label);
+    expect(text.maxLines, 1);
+    expect(text.softWrap, isFalse);
+    expect(
+      tester.renderObject<RenderParagraph>(label).didExceedMaxLines,
+      isFalse,
+    );
+
+    final Rect addRect = tester.getRect(add);
+    expect(addRect.width, greaterThanOrEqualTo(48));
+    expect(addRect.height, greaterThanOrEqualTo(48));
+    expect(addRect.contains(tester.getCenter(label)), isTrue);
+    expect(
+      addRect.overlaps(tester.getRect(find.byKey(DailyPlansKeys.monthLabel))),
+      isFalse,
+      reason: '新建小字与按钮不得遮挡月份',
+    );
     expect(tester.takeException(), isNull);
   });
 }

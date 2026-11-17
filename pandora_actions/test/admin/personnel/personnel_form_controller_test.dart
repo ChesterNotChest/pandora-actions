@@ -100,6 +100,9 @@ void main() {
       final PersonnelFormResult? result = await form.submit();
 
       expect(result, isNotNull);
+      expect(result!.personnel.idCard, isEmpty);
+      expect(result.personnel.email, isEmpty);
+      expect(result.personnel.birthday, isNull);
       final PersonnelDraft draft = repository.lastCreateDraft!;
       expect(draft.idCard, isEmpty);
       expect(draft.email, isEmpty);

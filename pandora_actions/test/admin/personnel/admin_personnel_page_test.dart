@@ -136,6 +136,7 @@ void main() {
       expect(find.text('部门老总'), findsWidgets);
       expect(find.text('INTJ'), findsOneWidget);
       expect(find.text('共 2 名人员'), findsOneWidget);
+      expect(find.text('110101199001011234'), findsNothing);
 
       // 状态带完整文字 + 图标，不靠颜色单独表意。
       expect(find.byType(PersonnelStatusChip), findsNWidgets(2));
@@ -237,6 +238,11 @@ void main() {
       await tester.tap(find.text('查看'));
       await pumpFrames(tester);
 
+      expect(find.text('张三'), findsWidgets);
+      expect(find.text('110101199001011234'), findsOneWidget);
+      expect(find.byKey(const Key('personnel-form-name')), findsNothing);
+      expect(find.byKey(const Key('personnel-form-idcard')), findsNothing);
+      expect(find.text('保存'), findsNothing);
       expect(find.text('编辑资料'), findsNothing);
       expect(find.text('重置密码'), findsNothing);
       expect(find.text('离职'), findsNothing);
@@ -475,6 +481,14 @@ void main() {
       expect(fields.where((TextField field) => field.obscureText), isEmpty);
 
       await tester.enterText(
+        find.byKey(const Key('personnel-form-name')),
+        '张新',
+      );
+      await tester.enterText(
+        find.byKey(const Key('personnel-form-idcard')),
+        '11010119900101123X',
+      );
+      await tester.enterText(
         find.byKey(const Key('personnel-form-phone')),
         '+86 010-0002',
       );
@@ -487,6 +501,8 @@ void main() {
 
       expect(repository.updateCallCount, 1);
       expect(repository.lastUpdateUserId, 'u-1');
+      expect(repository.lastUpdateDraft!.name, '张新');
+      expect(repository.lastUpdateDraft!.idCard, '11010119900101123X');
       expect(repository.lastUpdateDraft!.phone, '+86 010-0002');
       expect(repository.lastUpdateDraft!.email, 'zhangsan@example.com');
       expect(find.text('资料已保存。'), findsOneWidget);

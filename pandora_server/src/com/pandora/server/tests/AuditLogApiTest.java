@@ -169,8 +169,19 @@ class AuditLogApiTest {
                 .andExpect(jsonPath("$.error.fields.targetType").exists());
         mvc.perform(get("/api/audit-logs").header("Authorization", auth).param("size", "0"))
                 .andExpect(status().isBadRequest());
+        mvc.perform(get("/api/audit-logs").header("Authorization", auth).param("size", "101"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error.fields.size").exists());
         mvc.perform(get("/api/audit-logs").header("Authorization", auth).param("page", "-1"))
                 .andExpect(status().isBadRequest());
+        mvc.perform(get("/api/audit-logs").header("Authorization", auth)
+                        .param("page", "0").param("size", "1"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.size").value(1));
+        mvc.perform(get("/api/audit-logs").header("Authorization", auth)
+                        .param("page", "0").param("size", "100"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.size").value(100));
     }
 
     @Test void defaultRangeIsCurrentAndPreviousSixBusinessDays() throws Exception {
@@ -227,6 +238,18 @@ class AuditLogApiTest {
                 .andExpect(jsonPath("$.data.items", hasSize(1)))
                 .andExpect(jsonPath("$.data.last").value(true))
                 .andExpect(jsonPath("$.data.items[0].occurredAt").value("2026-10-22T01:00:00.000Z"));
+
+        mvc.perform(get("/api/audit-logs").header("Authorization", users.authorization(admin))
+                        .param("actorKeyword", name)
+                        .param("action", "TAG_CREATE")
+                        .param("targetType", "TAG")
+                        .param("start", "2026-10-22")
+                        .param("end", "2026-10-22")
+                        .param("page", "2").param("size", "2"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.total").value(3))
+                .andExpect(jsonPath("$.data.items", hasSize(0)))
+                .andExpect(jsonPath("$.data.last").value(true));
     }
 
     @Test void responseFieldsAreMinimalAllowlistWithRelated() throws Exception {

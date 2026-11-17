@@ -11,7 +11,7 @@ Spec: [spec.md](spec.md)
 - Test/check:
   - [X] pandora_server/src/com/pandora/server/tests/AuditTrailMysqlTest.java::mixedRolesAndChannelsAppendOneEach
   - [X] pandora_server/src/com/pandora/server/tests/AuditTrailMysqlTest.java::actorSnapshotAndOccurredAtRemainHistorical
-- Assertion scope: 各入口成功写入只产生一条记录，操作者为真实认证身份；旧审计保存旧姓名/职位快照；UTC 毫秒准确；新增断言 success=true 且 details 为可用详情。
+- Assertion scope: 各入口成功写入只产生一条记录，操作者为真实认证身份；旧审计保存旧姓名/职位快照；UTC 毫秒准确；记录 success=true 且前后快照可用。
 
 #### Scenario: 已认证失败写入产生失败记录
 
@@ -109,7 +109,7 @@ Spec: [spec.md](spec.md)
 
 - Test/check:
   - [X] pandora_server/src/com/pandora/server/tests/AuditLogApiTest.java::filtersAndPaginationUseSameSet
-- Assertion scope: 日期、操作者关键词、动作、目标类型、结果 AND 生效；items/total/last 同源，稳定排序无重漏；每条带稳定 id、success 与详情。
+- Assertion scope: 日期、操作者关键词、动作、目标类型、结果 AND 生效；items/total/last 同源，稳定排序无重漏；每条带稳定 id、success 与详情；页码/页大小边界与超出末页复用同一筛选集合，超出末页返回空 items 且 last=true。
 
 #### Scenario: 按结果筛选
 
@@ -120,8 +120,10 @@ Spec: [spec.md](spec.md)
 #### Scenario: 响应包含稳定记录 id 与结果
 
 - Test/check:
-  - [X] pandora_server/src/com/pandora/server/tests/AuditLogApiTest.java::responseIncludesStableIdResultAndDetails
-- Assertion scope: 每条带稳定非空 id；成功记录 success=true、失败字段为空；失败记录 success=false、errorCode/errorReason 非空；details 为结构化列表，detailsTruncated 明确。
+  - [X] pandora_server/src/com/pandora/server/tests/AuditSnapshotResponseTest.java::pageContainsStableIdsResultsAndSeparateSnapshotFlags
+  - [X] pandora_server/src/com/pandora/server/tests/AuditLogApiTest.java::responseIncludesStableIdResultAndBeforeAfterJson
+- Assertion scope: 混合结果响应包含稳定 id、成功状态、失败安全码与原因、前后快照及各自截断标志；成功无失败字段，失败无操作后快照。
+- Coverage note: 控制器测试使用服务替身；MySQL 测试覆盖失败记录持久化与查询。
 
 #### Scenario: 非管理员查询
 
@@ -133,7 +135,7 @@ Spec: [spec.md](spec.md)
 
 - Test/check:
   - [X] pandora_server/src/com/pandora/server/tests/AuditLogApiTest.java::invalidDateRangeAndUnknownFilterReturn400
-- Assertion scope: 只给一端、逆序、超过 31 个业务日、未知 action/targetType 返回 400，不执行无边界查询。
+- Assertion scope: 只给一端、逆序、超过 31 个业务日、未知 action/targetType 返回 400；`page<0`、`size<1`/`size>100` 返回 400 并定位字段，`size=1`/`size=100` 是可用边界值；不执行无边界查询。
 
 #### Scenario: 默认范围
 
@@ -147,26 +149,36 @@ Spec: [spec.md](spec.md)
 
 - Test/check:
   - [X] pandora_server/src/com/pandora/server/tests/AuditLogApiTest.java::responseFieldsAreMinimalAllowlistWithRelated
-- Assertion scope: 返回 id、时刻、actor id/姓名/职位、动作、目标类型/id、按需关联、success、失败时 errorCode/errorReason、details/detailsTruncated；不含被禁止字段。
+  - [X] pandora_server/src/com/pandora/server/tests/AuditSnapshotResponseTest.java::pageContainsStableIdsResultsAndSeparateSnapshotFlags
+- Assertion scope: 查询包含操作者、动作、目标及关联；响应含结果、错误码、前后快照及独立截断标志，不含敏感字段。
 
 #### Scenario: 结构化详情包含有意义的改动内容
 
 - Test/check:
-  - [X] pandora_server/src/com/pandora/server/tests/AuditDetailsMysqlTest.java::perActionDetailsIncludeChangedFieldsWithoutBeforeAfter
-- Assertion scope: 任务更新/人员资料更新/日志补写等代表动作的 details 含目标、修改字段或新值/内容摘要，不是仅动作+目标 id；不出现 before/after 或字段前后差异。
+  - [X] pandora_server/src/com/pandora/server/tests/AuditSnapshotTest.java::snapshotsCaptureSafeTaskUserAndJournalChanges
+- Assertion scope: 任务名称、人员姓名和日志摘要的前后投影各保留相应业务值；长日志正文不会完整放入摘要。
+- Coverage note: 单元测试使用实体替身，未验证动作写入数据库及查询全链路。
 
 #### Scenario: 详情截断
 
 - Test/check:
-  - [X] pandora_server/src/com/pandora/server/tests/AuditDetailsTest.java::capsAndTruncationMarkers
-- Assertion scope: 超过条目数/单值/体积上限时按上限截断并标记 truncated，保留明确提示；不静默丢弃，不保存完整长正文。
+  - [X] pandora_server/src/com/pandora/server/tests/AuditSnapshotTest.java::capsValueLengthAndMarksTruncated
+  - [X] pandora_server/src/com/pandora/server/tests/AuditSnapshotTest.java::capsEntryCount
+  - [X] pandora_server/src/com/pandora/server/tests/AuditSnapshotTest.java::codecCapsWholeJsonAtByteLimit
+  - [X] pandora_server/src/com/pandora/server/tests/AuditSnapshotResponseTest.java::pageContainsStableIdsResultsAndSeparateSnapshotFlags
+- Assertion scope: 单值、条目数与编码体积超限时标记截断；响应分别呈现前后截断标志。
+- Coverage note: 单元测试未覆盖真实数据库写入路径。
 
 #### Scenario: 不保存原始载荷与敏感字段
 
 - Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/AuditSnapshotTest.java::dropsCredentialAndRawPayloadKeys
+  - [X] pandora_server/src/com/pandora/server/tests/AuditSnapshotTest.java::masksFormattedPiiInValues
+  - [X] pandora_server/src/com/pandora/server/tests/AuditSnapshotTest.java::journalAndCommentSummariesNeverContainCompleteBodies
   - [X] pandora_server/src/com/pandora/server/tests/AuditRedactionTest.java::rawRequestAndSensitiveFieldsAreAbsent
-  - [X] pandora_server/src/com/pandora/server/tests/AuditRedactionTest.java::detailsOmitSecretsAndRawPayload
-- Assertion scope: 密码/初始密码/token/会话凭据/身份证号/电话/日志评论全文/原始请求响应/前后差异/堆栈均不进入表、详情或查询响应；白名单短字段可保留。
+  - [X] pandora_server/src/com/pandora/server/tests/AuditRedactionTest.java::snapshotsOmitSecretsAndRawPayload
+- Assertion scope: 凭据及原始载荷字段被丢弃，文本中的证件、电话和邮箱脱敏；长短日志及评论正文均不完整保存且标记截断；数据库测试检查响应及前后快照不包含敏感值。
+- Coverage note: 短正文处理由单元测试验证；数据库写入与查询由 MySQL 用例覆盖。
 
 #### Scenario: 失败原因安全
 
@@ -223,3 +235,23 @@ Spec: [spec.md](spec.md)
 - Test/check:
   - [X] pandora_server/src/com/pandora/server/tests/AuditStatsApiTest.java::statsFailureIsNotZeroFilled
 - Assertion scope: 聚合/查询失败返回稳定内部失败，不返回全零 200；不读 stdout，不把失败伪装成空墙。
+
+### Requirement: 前后快照必须反映真实业务状态
+
+#### Scenario: 标签改名冲突
+
+- Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/AuditFailureMysqlTest.java::duplicateTagEditAuditsActualOldValueAndUnauthorizedEditHasNoSnapshot
+- Assertion scope: 标签改名冲突失败后业务回滚，失败审计 `before.name` 为实际旧值 old 而非尝试值 other；无权编辑的 before 为空对象，审计不回显目标原文。
+
+#### Scenario: 首次加入、重复加入与停用恢复
+
+- Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/AuditTrailMysqlTest.java::concurrentMemberRetriesRecordOneJoinAndOneReplayThenDisabledRestore
+- Assertion scope: 并发重复加入在既有锁下串行读取实际旧关系，成功审计 `before.selected` 依次为 false、true；停用关系后恢复再次记录 `before.selected=false`，不把请求尝试值当作旧状态。
+
+#### Scenario: 历史截断详情升级
+
+- Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/AuditSnapshotMigrationMysqlTest.java::preservesRecordAndEntryTruncationWhenUpgradingHistoricalDetails
+- Assertion scope: V44 升级后，记录级 `details_truncated=true` 或任一条目 `truncated=true` 的历史详情映射为 `after_truncated=true`；完整记录保持 false 且原 key/value 保留。

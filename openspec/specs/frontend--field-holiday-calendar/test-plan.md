@@ -64,6 +64,6 @@ Spec: [spec.md](spec.md)
 - Test/check:
   - [X] pandora_actions/test/field/calendar/field_calendar_holiday_test.dart::跨月连续滚动后新月份日期按实际日期显示标记
   - [X] pandora_actions/test/field/holiday/holiday_store_test.dart::旧区间迟到响应不覆盖同日期的新请求结果
-  - [ ] pandora_actions/test/field/calendar/field_calendar_holiday_test.dart::连续滚动期间旧区间响应迟到不回退
-- Assertion scope: 触摸月网格连续滚动到 2026-10 后，10-01 的休息徽标按实际日期出现且无异常；较旧区间请求晚于新区间返回时，同日期仍保留新区间的补班标记，旧区间只补充自己的独立日期，不回退共享日期。
-- Coverage note: 现有测试分别覆盖「连续滚动后新日期正确」和「store 层旧响应迟到」，没有组合的 Widget 级滚动+迟到响应回归；计划行尚未创建。
+  - [X] pandora_actions/test/field/calendar/field_calendar_holiday_test.dart::连续滚动期间旧区间响应迟到不回退共享日期标记
+- Assertion scope: 触摸月网格连续滚动到 2026-10 后，10-01 的休息徽标按实际日期出现且无异常；较旧区间请求晚于新区间返回时，同日期仍保留新区间的补班标记，旧区间只补充自己的独立日期，不回退共享日期。Widget 用例先让新区间返回「班」、旧区间再迟到返回「休」，断言共享日期仍显示「班」且无异常。
+- Coverage note: store 层用例覆盖旧区间补充独立日期；Widget 用例覆盖共享日期不被迟到旧响应回退。两段合起来覆盖连续滚动与迟到响应的组合。

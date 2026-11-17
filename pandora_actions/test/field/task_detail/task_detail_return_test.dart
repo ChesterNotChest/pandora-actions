@@ -123,6 +123,67 @@ void main() {
     await tester.pumpAndSettle();
   }
 
+  Finder fieldWithLabel(String label) =>
+      find.ancestor(of: find.text(label), matching: find.byType(TextFormField));
+
+  Future<void> drainSnackBar(WidgetTester tester) async {
+    await tester.pump(const Duration(seconds: 5));
+    await tester.pumpAndSettle();
+  }
+
+  /// 从日历来源进入详情、执行一次状态变更，再返回；断言仍在日历来源且
+  /// 所选日期未被重置。这也是「页面重建后登记来源仍在」的直接证据。
+  Future<void> expectStateChangeKeepsCalendarSource(
+    WidgetTester tester, {
+    required TaskDetailView view,
+    required String actionCall,
+    required Future<void> Function(
+      WidgetTester tester,
+      FakeTaskDetailRepository repository,
+    )
+    action,
+  }) async {
+    tester.view.physicalSize = const Size(1000, 2400);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final FakeTaskDetailRepository repository = FakeTaskDetailRepository(
+      view: view,
+    );
+    final ValueNotifier<String> calendarDate = ValueNotifier<String>(
+      '2026.09.01 周二',
+    );
+    addTearDown(calendarDate.dispose);
+
+    await pumpFieldApp(
+      tester,
+      repository: repository,
+      calendarDate: calendarDate,
+    );
+    await tester.tap(find.text('公司').hitTestable().first);
+    await tester.pumpAndSettle();
+    expect(currentLocation(tester), FieldRoutes.calendar);
+    await openDetail(tester);
+
+    await action(tester, repository);
+    await tester.pumpAndSettle();
+    expect(repository.calls, contains(actionCall));
+    await drainSnackBar(tester);
+
+    await goBack(tester);
+
+    expect(
+      currentLocation(tester),
+      FieldRoutes.calendar,
+      reason: '状态变更引起页面重建后，返回仍应回到进入详情时的来源',
+    );
+    expect(activeBranchOf(tester), FieldBranch.calendar);
+    expect(
+      find.text('所选日期 2026.09.01 周二').hitTestable(),
+      findsWidgets,
+      reason: '来源页的所选日期不应被重置或丢失',
+    );
+  }
+
   group('详情返回进入它的来源页面（Requirement 3，生产外壳 + 真实会话）', () {
     testWidgets('从首页进入：返回首页栏根', (WidgetTester tester) async {
       final FakeTaskDetailRepository repository = FakeTaskDetailRepository(
@@ -232,6 +293,75 @@ void main() {
       expect(activeBranchOf(tester), FieldBranch.calendar);
       expect(find.text('个人名单来源').hitTestable(), findsWidgets);
       expect(find.text('日志来源').hitTestable(), findsNothing);
+    });
+  });
+
+  group('状态变更后返回仍在原来源', () {
+    testWidgets('审核接受后返回仍在原来源且所选日期保留', (WidgetTester tester) async {
+      await expectStateChangeKeepsCalendarSource(
+        tester,
+        view: buildView(
+          status: TaskStatus.pendingReview,
+          viewerRole: TaskViewerRole.strictSuperior,
+        ),
+        actionCall: 'accept',
+        action:
+            (WidgetTester tester, FakeTaskDetailRepository repository) async {
+              await tester.tap(find.text('接受'));
+              await tester.pumpAndSettle();
+              expect(find.text('进行中'), findsWidgets);
+            },
+      );
+    });
+
+    testWidgets('审核驳回后返回仍在原来源且所选日期保留', (WidgetTester tester) async {
+      await expectStateChangeKeepsCalendarSource(
+        tester,
+        view: buildView(
+          status: TaskStatus.pendingReview,
+          viewerRole: TaskViewerRole.strictSuperior,
+        ),
+        actionCall: 'reject',
+        action:
+            (WidgetTester tester, FakeTaskDetailRepository repository) async {
+              await tester.tap(find.text('驳回'));
+              await tester.pumpAndSettle();
+              expect(find.text('已驳回'), findsWidgets);
+            },
+      );
+    });
+
+    testWidgets('申请验收后返回仍在原来源且所选日期保留', (WidgetTester tester) async {
+      await expectStateChangeKeepsCalendarSource(
+        tester,
+        view: buildView(status: TaskStatus.ongoing),
+        actionCall: 'terminate',
+        action:
+            (WidgetTester tester, FakeTaskDetailRepository repository) async {
+              await tester.tap(find.text('申请验收'));
+              await tester.pumpAndSettle();
+              await tester.tap(find.text('申请验收').last);
+              await tester.pumpAndSettle();
+              expect(find.text('待验收'), findsWidgets);
+            },
+      );
+    });
+
+    testWidgets('编辑保存后返回仍在原来源且所选日期保留', (WidgetTester tester) async {
+      await expectStateChangeKeepsCalendarSource(
+        tester,
+        view: buildView(status: TaskStatus.ongoing),
+        actionCall: 'edit',
+        action:
+            (WidgetTester tester, FakeTaskDetailRepository repository) async {
+              await tester.tap(find.text('编辑任务'));
+              await tester.pumpAndSettle();
+              await tester.enterText(fieldWithLabel('任务名称'), '状态变更后的名称');
+              await tester.tap(find.text('提交'));
+              await tester.pumpAndSettle();
+              expect(repository.view.name, '状态变更后的名称');
+            },
+      );
     });
   });
 

@@ -3,6 +3,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:pandora_actions/field/features/calendar/calendar_metrics.dart';
 import 'package:pandora_actions/field/features/calendar/calendar_day_view.dart';
 import 'package:pandora_actions/field/features/calendar/calendar_week_view.dart';
+import 'package:pandora_actions/field/features/journal/domain/journal_entry.dart';
+import 'package:pandora_actions/field/features/journal/domain/journal_failure.dart';
+import 'package:pandora_actions/field/features/journal/ui/journal_day_marker.dart';
 
 import '../calendar/calendar_test_support.dart';
 import 'support/person_calendar_support.dart';
@@ -101,6 +104,57 @@ void main() {
       await tester.pumpAndSettle();
     }
     expect(scrollable.position.pixels, lessThan(before));
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('连续滚动时日志读取被拒绝清空旧授权内容', (tester) async {
+    final FakePersonJournalRepository journals = FakePersonJournalRepository(
+      months: <DateTime, List<JournalSummary>>{
+        DateTime.utc(2026, 10): <JournalSummary>[
+          targetJournal('j-15', targetToday),
+        ],
+      },
+    );
+    await pumpPersonCalendar(
+      tester,
+      tasks: targetTasks(),
+      journals: journals,
+      onOpenJournal: (_) {},
+    );
+
+    expect(find.text('张三'), findsOneWidget);
+    expect(
+      find.byKey(CalendarKeys.monthTaskBar('t-1', targetToday)),
+      findsOneWidget,
+    );
+    expect(find.byType(JournalDayMarker), findsWidgets);
+
+    // 10 月已授权并完成渲染；继续向下滚动时 11 月日志读取被拒绝。
+    journals.failure = const JournalFailure(
+      JournalFailureKind.permissionDenied,
+      '无权查看该员工日志',
+    );
+    final Finder grid = find.byKey(CalendarKeys.monthGrid);
+    for (int i = 0; i < 8 && find.text('没有访问权限').evaluate().isEmpty; i++) {
+      await tester.drag(grid, const Offset(0, -600));
+      await tester.pumpAndSettle();
+    }
+
+    expect(find.text('没有访问权限'), findsOneWidget);
+    expect(find.byKey(const Key('person-detail-identity')), findsNothing);
+    expect(
+      find.byKey(const Key('person-contact-completion-card')),
+      findsNothing,
+    );
+    expect(find.byKey(const Key('person-calendar-card')), findsNothing);
+    expect(find.byType(JournalDayMarker), findsNothing);
+    expect(find.text('张三'), findsNothing);
+    expect(find.text('13800000000'), findsNothing);
+    expect(find.text('zhangsan@example.com'), findsNothing);
+    expect(
+      find.byKey(CalendarKeys.monthTaskBar('t-1', targetToday)),
+      findsNothing,
+    );
     expect(tester.takeException(), isNull);
   });
 }

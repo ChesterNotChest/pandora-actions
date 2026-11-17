@@ -71,6 +71,7 @@ class NotificationApiMysqlTest {
         users.role(reviewer.id(),Role.EMPLOYEE);
         assertEquals(0,notices.page(reviewer.id(),0,1,pending,any).total());
         assertEquals(4,notices.page(reviewer.id(),0,1,all,any).total());
+        assertEquals(3,notices.unread(reviewer.id()).unreadCount());
         String auth=users.authorization(reviewer);
         http.perform(get("/api/notifications?filter=unknown").header("Authorization",auth)).andExpect(status().isBadRequest());
         http.perform(get("/api/notifications?category=unknown").header("Authorization",auth)).andExpect(status().isBadRequest());

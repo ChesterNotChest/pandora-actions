@@ -56,14 +56,27 @@ class AnnotationMysqlTest {
     }
     @Test void namesAreUniqueOnCreateAndRenameAndReusableAfterDeletion() {
         var founder = users.create(Role.FOUNDER);
+        var owner = users.create(Role.EMPLOYEE);
         String name = "唯一-" + UUID.randomUUID();
+        long journal = journal(owner);
         var a = tags.create(founder, new TagWrite("  " + name + "  ", "#FFFFFF"));
+        tags.mark(owner, TargetType.JOURNAL, journal, a.tagId(), true);
         code(409, () -> tags.create(founder, new TagWrite(name, "#000000")));
         var b = tag(founder, "其他");
         code(409, () -> tags.edit(founder, b.tagId(), new TagWrite(name, "#000000")));
-        assertEquals(name, tags.edit(founder, a.tagId(), new TagWrite(name, "#123456")).content());
+        assertEquals(List.of(a), tags.selected(owner, TargetType.JOURNAL, journal),
+                "冲突后原标签与已选关系都不变");
+        var recolored = tags.edit(founder, a.tagId(), new TagWrite(name, "#123456"));
+        assertEquals(name, recolored.content());
+        assertEquals("#123456", recolored.colorTagHex());
+        assertEquals(List.of(recolored), tags.selected(owner, TargetType.JOURNAL, journal));
         tags.delete(founder, a.tagId());
-        assertNotNull(tags.create(founder, new TagWrite(name, "#000000")));
+        assertTrue(tags.selected(owner, TargetType.JOURNAL, journal).isEmpty());
+        var recreated = tags.create(founder, new TagWrite(name, "#000000"));
+        assertEquals(name, recreated.content());
+        assertNotEquals(a.tagId(), recreated.tagId());
+        assertEquals(1, jdbc.queryForObject("select count(*) from tag where content=? and disabled=true", Integer.class, name));
+        assertEquals(0, jdbc.queryForObject("select count(*) from tag_target where tag_id=? and disabled=false", Integer.class, a.tagId()));
     }
     @Test void concurrentDuplicateNamesHaveExactlyOneWinner() throws Exception {
         var founder = users.create(Role.FOUNDER);
@@ -284,6 +297,12 @@ class AnnotationMysqlTest {
         code(400, () -> tags.create(founder, new TagWrite("a".repeat(1000001), "#FFFFFF")));
         code(400, () -> tags.create(founder, new TagWrite("a", "#FFFFFFFF")));
         code(400, () -> tags.create(founder, new TagWrite("a", "red")));
+        long tagsBeforeInvalidColors = jdbc.queryForObject("select count(*) from tag", Long.class);
+        code(400, () -> tags.create(founder, new TagWrite("a", "12abEF")));
+        code(400, () -> tags.create(founder, new TagWrite("a", "#GGGGGG")));
+        assertEquals(tagsBeforeInvalidColors,
+                jdbc.queryForObject("select count(*) from tag", Long.class),
+                "非法颜色不得新增标签");
         String longName = UUID.randomUUID() + "a".repeat(1000000 - 36);
         assertNotNull(tags.create(founder, new TagWrite(longName, "#000000")));
     }
@@ -332,10 +351,15 @@ class AnnotationMysqlTest {
     @Test void selectionOrderSurvivesRetriesRemovalReadditionAndDefinitionChanges() {
         var founder = users.create(Role.FOUNDER);
         var owner = users.create(Role.EMPLOYEE);
+        var admin = users.create(Role.ADMIN);
         long id = journal(owner);
+        String taskName = "tag-delete-" + UUID.randomUUID();
+        long task = tasks.create(admin.id(), TaskFixture.createRequest(taskName,
+                TaskFixture.at(1), TaskFixture.at(5), List.of())).task().id();
         var a = tag(founder, "A"); var b = tag(founder, "B");
         tags.mark(owner, TargetType.JOURNAL, id, a.tagId(), true);
         tags.mark(owner, TargetType.JOURNAL, id, b.tagId(), true);
+        tags.mark(admin, TargetType.TASK, task, b.tagId(), true);
         assertEquals(List.of(a,b), tags.mark(owner, TargetType.JOURNAL, id, a.tagId(), true));
         tags.mark(owner, TargetType.JOURNAL, id, a.tagId(), false);
         tags.mark(owner, TargetType.JOURNAL, id, a.tagId(), false);
@@ -345,6 +369,9 @@ class AnnotationMysqlTest {
         tags.delete(founder, b.tagId());
         assertEquals(List.of(a), tags.selected(owner, TargetType.JOURNAL, id));
         assertEquals("原文不变", jdbc.queryForObject("select content from journal where id=?", String.class, id));
+        assertTrue(tags.selected(admin, TargetType.TASK, task).isEmpty());
+        assertEquals(taskName, tasks.detail(admin.id(), task).name());
+        assertTrue(tasks.detail(admin.id(), task).tags().isEmpty());
     }
     @Test void concurrentSelectionsHaveOneStableServerOrder() throws Exception {
         var founder = users.create(Role.FOUNDER); var owner = users.create(Role.EMPLOYEE);

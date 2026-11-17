@@ -497,7 +497,7 @@ class DailyPlansSectionState extends State<DailyPlansSection>
       return KeyedSubtree(
         key: DailyPlansKeys.status,
         child: _DailyPlansStaleStatus(
-          message: '本次刷新失败：${failure.userMessage}',
+          message: '每日事项本次刷新失败：${failure.userMessage}',
           onRetry: () => unawaited(widget.controller.refresh()),
         ),
       );
@@ -514,11 +514,17 @@ class DailyPlansSectionState extends State<DailyPlansSection>
         phase: _calendarPhase(dailyPhase),
         loadingLabel: '正在读取本月每日事项…',
         refreshingLabel: '正在刷新本月每日事项…',
-        failedMessage: failure?.userMessage,
-        deniedMessage: failure?.userMessage,
+        failedMessage: _dailyPlansFailureMessage(failure),
+        deniedMessage: _dailyPlansFailureMessage(failure),
         onRetry: () => unawaited(widget.controller.refresh()),
       ),
     );
+  }
+
+  String? _dailyPlansFailureMessage(DailyPlansFailure? failure) {
+    final message = failure?.userMessage;
+    if (message == null || message.contains('每日事项')) return message;
+    return '每日事项：$message';
   }
 
   Widget _buildWeekOverlay(

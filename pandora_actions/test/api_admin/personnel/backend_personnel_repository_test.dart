@@ -133,6 +133,24 @@ void main() {
     expect(slice.total, 2);
   });
 
+  test('特殊字符关键词只 trim 后按字面提交', () async {
+    backend.handler = (http.Request request) async => ok(<String, dynamic>{
+      'items': <Map<String, dynamic>>[],
+      'page': 0,
+      'size': 20,
+      'total': 0,
+      'last': true,
+    });
+
+    await repository.listPersonnel(
+      query: const PersonnelQuery(keyword: '  A%_!  '),
+      offset: 0,
+      limit: 20,
+    );
+
+    expect(backend.requests.single.url.queryParameters['keyword'], 'A%_!');
+  });
+
   test('状态筛选映射为 ALL / ENABLED / DISABLED', () async {
     backend.handler = (http.Request request) async => ok(<String, dynamic>{
       'items': <Map<String, dynamic>>[],

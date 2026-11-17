@@ -212,6 +212,13 @@ void main() {
           contains('#SharedLoginPage'),
         ),
       );
+      for (final path in [
+        'lib/field/field_app.dart',
+        'lib/admin/admin_app.dart',
+      ]) {
+        final source = File(path).readAsStringSync();
+        expect(source, contains('SharedLoginPage('), reason: '$path 应使用共用登录页');
+      }
     });
   });
 
