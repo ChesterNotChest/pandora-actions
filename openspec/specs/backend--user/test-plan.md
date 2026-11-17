@@ -186,7 +186,8 @@
 - Test/check:
   - [X] pandora_server/src/com/pandora/server/tests/UserServiceTest.java::资料读取形状里没有口令：列表与详情都不带
   - [X] pandora_server/src/com/pandora/server/tests/UserControllerTest.java::HTTP 详情：返回有效部门/团队归属与团队所属部门标识
-- Assertion scope: 详情/列表形状覆盖姓名、登录名、职位、电话、邮箱、身份证、MBTI、头像 URL 等基础字段且不含口令；字段闭集由请求契约测试（形状外字段整单拒绝）从写侧反向约束。
+- Assertion scope: 详情及列表 DTO 不含口令字段；HTTP 详情返回有效部门和团队归属。
+- Coverage note: 所列检查未完整断言详情返回姓名、身份证号、邮箱、生日、职位、电话、MBTI、在岗状态且不含年龄。
 
 #### Scenario: 归属通过关系表表达
 
@@ -207,8 +208,9 @@
 #### Scenario: 姓名 64/65 字符边界
 
 - Test/check:
-  - [X] pandora_server/src/com/pandora/server/tests/UserServiceTest.java::姓名边界：trim 后按 Unicode 代码点 64 可入、65 拒绝，创建与两更新入口一致
-- Assertion scope: trim 后按 Unicode 代码点计数，64 可入、65 拒绝，创建与管理员/本人两个更新入口行为一致。
+  - [X] pandora_server/src/com/pandora/server/tests/UserServiceTest.java::nameBoundaryUsesCodePointsAtAllWriteEntries
+  - [X] pandora_server/src/com/pandora/server/tests/UserRequestJsonContractTest.java::unknownFieldsOnSelfUpdateAreRejected
+- Assertion scope: 创建与管理员更新时，姓名 trim 后按 Unicode 代码点计数，64 可入、65 拒绝；本人资料更新不接受姓名字段。
 
 #### Scenario: 电话 32/33 字符与控制字符
 
