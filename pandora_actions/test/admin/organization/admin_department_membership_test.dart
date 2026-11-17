@@ -109,6 +109,25 @@ void main() {
       );
     });
 
+    testWidgets('空部门成员显示空结果且不提供失败重试', (tester) async {
+      const OrgDepartment emptyDepartment = OrgDepartment(
+        id: 'd-empty',
+        name: '空部门',
+        leader: personDeptHead,
+      );
+      final fake = FakeOrganizationRepository(
+        overview: overviewFixture(
+          departments: const <OrgDepartment>[emptyDepartment],
+        ),
+      );
+      await pumpOrganizationPage(tester, repository: fake);
+
+      expect(find.text('空部门'), findsWidgets);
+      expect(find.text('该部门暂无成员。'), findsOneWidget);
+      expect(find.textContaining('失败'), findsNothing);
+      expect(find.text('重试'), findsNothing);
+    });
+
     testWidgets('团队长与员工看不到部门关系写入口', (tester) async {
       await pumpOrganizationPage(
         tester,
