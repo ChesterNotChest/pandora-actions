@@ -58,6 +58,9 @@ class BootstrapAdminRunnerTest {
                 () -> new BootstrapAdminRunner(users, "root", "", "管理员").run(null));
         assertThrows(IllegalStateException.class,
                 () -> new BootstrapAdminRunner(users, "root", "short", "管理员").run(null));
+        // 73 个 UTF-8 字节超过 BCrypt 的 72 字节有效输入上限。
+        assertThrows(IllegalStateException.class,
+                () -> new BootstrapAdminRunner(users, "root", "a".repeat(73), "管理员").run(null));
         assertTrue(users.findByUsername("root").isEmpty());
     }
 }

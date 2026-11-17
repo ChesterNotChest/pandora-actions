@@ -118,6 +118,7 @@ class UserServiceTest {
 
         assertNotNull(delivered.initialPassword());
         assertTrue(delivered.initialPassword().length() >= 8);
+        assertTrue(delivered.initialPassword().getBytes(java.nio.charset.StandardCharsets.UTF_8).length <= 72);
         // record 默认 toString 会带出一次性口令；响应日志不得泄露。
         assertFalse(delivered.toString().contains(delivered.initialPassword()));
         // 覆写 toString 不改变 JSON 交付：接口仍一次性返回该口令。
@@ -319,6 +320,23 @@ class UserServiceTest {
         assertEquals("VALIDATION_FAILED", badEmail.code());
         assertTrue(badEmail.fields().containsKey("email"));
 
+        // 邮箱长度边界：128 个字符可入，129 个字符按字段拒绝。
+        String email128 = "a".repeat(122) + "@a.com";
+        String email129 = "a".repeat(123) + "@a.com";
+        assertEquals(128, email128.length());
+        assertEquals(129, email129.length());
+        UserDtos.InitialPasswordDelivered emailOk = userService.create(actor(admin),
+                new UserDtos.CreateRequest("mail-128", "邮箱甲", null,
+                        email128, null, "员工", null, null));
+        assertEquals(email128, repository.findById(emailOk.userId()).orElseThrow().getEmail());
+        BusinessException emailTooLong = assertThrows(BusinessException.class,
+                () -> userService.create(actor(admin),
+                        new UserDtos.CreateRequest("mail-129", "邮箱乙", null,
+                                email129, null, "员工", null, null)));
+        assertEquals("VALIDATION_FAILED", emailTooLong.code());
+        assertTrue(emailTooLong.fields().containsKey("email"));
+        assertTrue(repository.findByUsername("mail-129").isEmpty());
+
         // 一号一人：同一号码再录一个人是写入冲突，不是字段校验失败。
         BusinessException duplicate = assertThrows(BusinessException.class,
                 () -> userService.create(actor(admin),
@@ -326,10 +344,27 @@ class UserServiceTest {
                                 null, null, "员工", null, null)));
         assertEquals("STATE_CONFLICT", duplicate.code());
 
+        User second = givenUser("id-second", "证件丁", "010");
+        BusinessException duplicateUpdate = assertThrows(BusinessException.class,
+                () -> userService.update(actor(admin), second.getId(),
+                        new UserDtos.UpdateRequest(null, "11010519491231002X",
+                                null, null, null, null, null)));
+        assertEquals("STATE_CONFLICT", duplicateUpdate.code());
+        assertNull(repository.findById(second.getId()).orElseThrow().getIdCard());
+
         User staff = givenUser("staff", "Staff", "010");
         userService.update(actor(admin), staff.getId(),
                 new UserDtos.UpdateRequest(null, "110105194912310021", null, null, null, null, null));
         assertEquals("110105194912310021", repository.findById(staff.getId()).orElseThrow().getIdCard());
+
+        // 更新请求中的邮箱非法时，同请求的其他资料也不得写入。
+        BusinessException badEmailUpdate = assertThrows(BusinessException.class,
+                () -> userService.update(actor(admin), staff.getId(),
+                        new UserDtos.UpdateRequest("不应写入", null, email129,
+                                null, null, null, null)));
+        assertEquals("VALIDATION_FAILED", badEmailUpdate.code());
+        assertEquals("Staff", repository.findById(staff.getId()).orElseThrow().getRealName());
+        assertNull(repository.findById(staff.getId()).orElseThrow().getEmail());
     }
 
     @Test
@@ -622,11 +657,13 @@ class UserServiceTest {
     void blankTextClearsAndSelfUpdateKeepsBirthday() {
         User staff = givenUser("staff", "Staff", "010-1234");
         staff.setBirthday(LocalDate.of(1990, 5, 20));
+        staff.setEmail("staff@example.com");
         staff.setMbti("INFP");
         repository.save(staff);
 
         UserDtos.Detail cleared = userService.updateSelf(actor(staff),
-                new UserDtos.SelfUpdateRequest(null, "", ""));
+                new UserDtos.SelfUpdateRequest("", "", ""));
+        assertNull(cleared.email());
         assertNull(cleared.phone());
         assertNull(cleared.mbti());
         assertEquals(LocalDate.of(1990, 5, 20), cleared.birthday());
@@ -652,12 +689,14 @@ class UserServiceTest {
         User admin = givenUser("root", Position.ADMIN);
         User staff = givenUser("staff", "Staff", "010-1234");
         staff.setBirthday(LocalDate.of(1990, 5, 20));
+        staff.setEmail("staff@example.com");
         staff.setMbti("INFP");
         repository.save(staff);
 
         UserDtos.Detail updated = userService.update(actor(admin), staff.getId(),
-                new UserDtos.UpdateRequest(null, null, null, null, null, "", ""));
+                new UserDtos.UpdateRequest(null, null, "", null, null, "", ""));
 
+        assertNull(updated.email());
         assertNull(updated.phone());
         assertNull(updated.mbti());
         assertEquals(LocalDate.of(1990, 5, 20), updated.birthday());
@@ -672,6 +711,81 @@ class UserServiceTest {
                 () -> userService.detail(actor(admin), 99999L));
 
         assertEquals("NOT_FOUND", ex.code());
+    }
+
+    @Test
+    @DisplayName("未登记身份证号/邮箱/生日：详情返回空值而不是空串或占位值")
+    void unregisteredIdentityFieldsStayNullInDetail() {
+        User staff = givenUser("staff-no-identity", Position.STAFF);
+
+        UserDtos.Detail detail = userService.detail(actor(staff), staff.getId());
+
+        assertNull(detail.idCard());
+        assertNull(detail.email());
+        assertNull(detail.birthday());
+        assertNull(detail.phone());
+        assertNull(detail.mbti());
+    }
+
+    @Test
+    @DisplayName("详情：无查看权限先 403，不读取组织归属")
+    void detailRequiresViewPermissionBeforeAffiliationRead() {
+        User staff = givenUser("staff", Position.STAFF);
+        User peer = givenUser("peer", Position.STAFF);
+        UserService denied = new UserService(repository,
+                TestPermissions.denyingUsers(repository), revokedUserIds::add, affiliationFacts,
+                ignored -> {
+                }, departureRelations, TestBusinessDate.configured());
+
+        BusinessException ex = assertThrows(BusinessException.class,
+                () -> denied.detail(actor(staff), peer.getId()));
+
+        assertEquals("FORBIDDEN", ex.code());
+        assertEquals(0, affiliationFacts.findCalls());
+    }
+
+    @Test
+    @DisplayName("不存在用户办理离职：返回 NOT_FOUND 且不创建记录")
+    void missingUserDisableReturnsNotFoundWithoutCreatingRow() {
+        User admin = givenUser("root", Position.ADMIN);
+
+        BusinessException ex = assertThrows(BusinessException.class,
+                () -> userService.disable(actor(admin), 99999L));
+
+        assertEquals("NOT_FOUND", ex.code());
+        assertTrue(repository.findById(99999L).isEmpty());
+    }
+
+    @Test
+    @DisplayName("非管理员不能办理离职或重置口令，失败不改变目标")
+    void nonAdminCannotDisableOrResetPassword() {
+        User founder = givenUser("founder", Position.FOUNDER);
+        User staff = givenUser("staff", Position.STAFF);
+
+        BusinessException disable = assertThrows(BusinessException.class,
+                () -> userService.disable(actor(founder), staff.getId()));
+        assertEquals("FORBIDDEN", disable.code());
+        assertEquals(AccountStatus.ENABLED,
+                repository.findById(staff.getId()).orElseThrow().getStatus());
+
+        BusinessException reset = assertThrows(BusinessException.class,
+                () -> userService.resetPassword(actor(founder), staff.getId()));
+        assertEquals("FORBIDDEN", reset.code());
+        assertTrue(repository.passwordMatches(
+                repository.findById(staff.getId()).orElseThrow(), "initial-password"));
+        assertTrue(revokedUserIds.isEmpty());
+    }
+
+    @Test
+    @DisplayName("管理员重置不存在用户：返回 NOT_FOUND，不交付新口令")
+    void resetMissingUserDeliversNothing() {
+        User admin = givenUser("root", Position.ADMIN);
+
+        BusinessException ex = assertThrows(BusinessException.class,
+                () -> userService.resetPassword(actor(admin), 99999L));
+
+        assertEquals("NOT_FOUND", ex.code());
+        assertTrue(revokedUserIds.isEmpty());
     }
 
     @Test
@@ -731,11 +845,13 @@ class UserServiceTest {
     void profileUpdatesCarryNoAffiliationFields() {
         affiliationFacts.withDepartments(new DepartmentSummary(10, "研发部", 7L));
         User staff = givenUser("staff", Position.STAFF);
+        String passwordHash = staff.getPasswordHash();
 
         UserDtos.Detail updated = userService.updateSelf(actor(staff),
                 new UserDtos.SelfUpdateRequest(null, null, "infp"));
 
         assertEquals(List.of(new DepartmentSummary(10, "研发部", 7L)), updated.departments());
+        assertEquals(passwordHash, repository.findById(staff.getId()).orElseThrow().getPasswordHash());
         for (Class<?> shape : List.of(UserDtos.CreateRequest.class, UserDtos.UpdateRequest.class,
                 UserDtos.SelfUpdateRequest.class)) {
             assertTrue(Arrays.stream(shape.getRecordComponents())
@@ -1019,9 +1135,26 @@ class UserServiceTest {
     @DisplayName("非管理员改身份证号：先判字段权限，已登记与未登记号码都返回 FORBIDDEN")
     void nonAdminIdentityChangeForbidsBeforeUniquenessCheck() {
         User staff = givenUser("staff", Position.STAFF);
+        staff.setIdCard("110101199303031234");
+        repository.save(staff);
         User owner = givenUser("owner", Position.STAFF);
         owner.setIdCard("110101199001011234");
         repository.save(owner);
+
+        // 姓名与身份证号走同一字段权限：非管理员改姓名同样整单拒绝。
+        BusinessException renamed = assertThrows(BusinessException.class,
+                () -> userService.update(actor(staff), staff.getId(),
+                        new UserDtos.UpdateRequest("不应写入", null, null, null, null, null, null)));
+        assertEquals("FORBIDDEN", renamed.code());
+        assertEquals("staff姓名", repository.findById(staff.getId()).orElseThrow().getRealName());
+
+        // 空串表示清空身份证号，同样算改动，必须在查重前拒绝。
+        BusinessException cleared = assertThrows(BusinessException.class,
+                () -> userService.update(actor(staff), staff.getId(),
+                        new UserDtos.UpdateRequest(null, "", null, null, null, null, null)));
+        assertEquals("FORBIDDEN", cleared.code());
+        assertEquals("110101199303031234",
+                repository.findById(staff.getId()).orElseThrow().getIdCard());
 
         // 号码已被他人占用：若先查重，会返回 409，从而让人反推「这个号已登记」。
         BusinessException used = assertThrows(BusinessException.class,
@@ -1035,7 +1168,14 @@ class UserServiceTest {
                         new UserDtos.UpdateRequest(null, "11010119920202123X", null, null, null, null, null)));
         assertEquals("FORBIDDEN", unused.code());
 
-        assertNull(repository.findById(staff.getId()).orElseThrow().getIdCard());
+        assertEquals("110101199303031234",
+                repository.findById(staff.getId()).orElseThrow().getIdCard());
+
+        // 原值回填不算改动：可以同时修改电话，身份证号保持原值。
+        UserDtos.Detail refilled = userService.update(actor(staff), staff.getId(),
+                new UserDtos.UpdateRequest(null, "110101199303031234", null, null, null, "010-7777", null));
+        assertEquals("110101199303031234", refilled.idCard());
+        assertEquals("010-7777", refilled.phone());
     }
 
     @Test

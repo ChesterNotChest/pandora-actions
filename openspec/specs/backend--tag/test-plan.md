@@ -17,23 +17,22 @@ Spec: [spec.md](spec.md)
 
 - Test/check:
   - [X] `pandora_server/src/com/pandora/server/tests/AnnotationMysqlTest.java::definitionsAreFounderOnlyAndValidated`
-- Assertion scope: 颜色名和八位 HEX 创建请求返回 400。
-- Coverage note: 缺少井号、非法十六进制及被拒绝后原标签不变尚未在该测试中断言。
+- Assertion scope: 颜色名、八位 HEX、缺少井号与非法十六进制创建请求均返回 400，且标签总数不变。
+- Coverage note: 更新请求传入非法颜色后原标签定义不变尚未单独断言。
 
 #### Scenario: 创建和改名不得同名
 
 - Test/check:
   - [X] `pandora_server/src/com/pandora/server/tests/AnnotationMysqlTest.java::namesAreUniqueOnCreateAndRenameAndReusableAfterDeletion`
   - [X] `pandora_server/src/com/pandora/server/tests/AnnotationMysqlTest.java::concurrentDuplicateNamesHaveExactlyOneWinner`
-- Assertion scope: 去空白后的同名创建和改名返回 409；并发创建一成功一冲突，数据库仅一条有效记录。
-- Coverage note: 冲突后原定义及标记不变未在这些测试中直接断言。
+- Assertion scope: 去空白后的同名创建和改名返回 409，冲突后原标签名称/颜色与已选关系不变；并发创建一成功一冲突，数据库仅一条有效记录。
+- Coverage note: 并发用例未逐个断言冲突方不修改原定义。
 
 #### Scenario: 自身改色和已删除名称复用
 
 - Test/check:
   - [X] `pandora_server/src/com/pandora/server/tests/AnnotationMysqlTest.java::namesAreUniqueOnCreateAndRenameAndReusableAfterDeletion`
-- Assertion scope: 自身同名改色成功；删除后同名创建成功。
-- Coverage note: 新建后旧定义和旧标记未恢复尚未直接断言。
+- Assertion scope: 自身同名改色成功且颜色写入新值；删除后同名创建得到新 tag_id，旧定义仍为 disabled，旧标记关系不再有效，不恢复旧定义或旧标记。
 
 ### Requirement: 只有创始人管理标签定义
 
@@ -44,7 +43,7 @@ Spec: [spec.md](spec.md)
   - [X] `pandora_server/src/com/pandora/server/tests/AnnotationMysqlTest.java::definitionsAreFounderOnlyAndValidated`
   - [X] `pandora_server/src/com/pandora/server/tests/AnnotationMysqlTest.java::realHttpAuthenticationValidationAndAuthorOwnership`
 - Assertion scope: 全部非创始人角色创建、编辑和删除返回 403；单元测试断言未触及仓储，HTTP 测试断言员工创建被拒。
-- Coverage note: 数据库测试未直接断言各拒绝请求后数据不变。
+- Coverage note: MySQL 角色循环只断言 403，数据不变的断言来自 TagServiceTest 的 `verifyNoInteractions(repository)`。
 
 ### Requirement: 标签修改和删除传播到引用
 
@@ -52,5 +51,5 @@ Spec: [spec.md](spec.md)
 
 - Test/check:
   - [X] `pandora_server/src/com/pandora/server/tests/AnnotationMysqlTest.java::selectionOrderSurvivesRetriesRemovalReadditionAndDefinitionChanges`
-- Assertion scope: 删除日志引用的标签后，已选标签列表不再包含它，日志正文仍在。
-- Coverage note: 未直接断言任务保留、标签不再可选及任务颜色重新计算。
+- Assertion scope: 删除标签后已选标签列表不再包含它，日志正文与任务名称仍存在，任务与日志的目标读取均保留；任务标签投影为空。
+- Coverage note: 任务颜色重算（下一个有效标签或中性色）属客户端展示投影，后端未暴露颜色字段，未在此断言。

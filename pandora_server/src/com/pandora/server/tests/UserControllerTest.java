@@ -116,20 +116,24 @@ class UserControllerTest {
 
     @Test
     void selfUpdateWithIdentityFieldsRejectsEntireRequest() throws Exception {
+        admin.setBirthday(LocalDate.of(1980, 1, 1));
+        users.save(admin);
         String beforeName = admin.getRealName();
         String beforeIdCard = admin.getIdCard();
         String beforeEmail = admin.getEmail();
+        LocalDate beforeBirthday = admin.getBirthday();
         Position beforePosition = admin.getPosition();
         mvc.perform(put("/api/profile")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"realName\":\"不应写入\",\"idCard\":\"110101199001011234\","
-                                + "\"email\":\"changed@example.com\"}"))
+                                + "\"birthday\":\"2000-01-01\",\"email\":\"changed@example.com\"}"))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.error.code").value("VALIDATION_FAILED"));
         User stored = users.findById(admin.getId()).orElseThrow();
         assertEquals(beforeName, stored.getRealName());
         assertEquals(beforeIdCard, stored.getIdCard());
         assertEquals(beforeEmail, stored.getEmail());
+        assertEquals(beforeBirthday, stored.getBirthday());
         assertEquals(beforePosition, stored.getPosition());
     }
 
@@ -253,7 +257,9 @@ class UserControllerTest {
                         .param("size", "20"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.total").value(2))
-                .andExpect(jsonPath("$.data.items.length()").value(2));
+                .andExpect(jsonPath("$.data.items.length()").value(2))
+                .andExpect(jsonPath("$.data.items[0].departments").doesNotExist())
+                .andExpect(jsonPath("$.data.items[0].teams").doesNotExist());
     }
 
     @Test
@@ -292,9 +298,54 @@ class UserControllerTest {
     }
 
     @Test
+    @DisplayName("HTTP 详情：返回姓名/身份证/邮箱/生日/职位/电话/MBTI/在岗状态且不含年龄")
+    void detailExposesProfileFieldsWithoutAge() throws Exception {
+        target.setIdCard("11010519491231002X");
+        target.setEmail("target@example.com");
+        target.setBirthday(LocalDate.of(1990, 1, 2));
+        target.setPhone("010-1234");
+        target.setMbti("INFP");
+        users.save(target);
+
+        mvc.perform(get("/api/users/" + target.getId()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.realName").value("目标"))
+                .andExpect(jsonPath("$.data.idCard").value("11010519491231002X"))
+                .andExpect(jsonPath("$.data.email").value("target@example.com"))
+                .andExpect(jsonPath("$.data.birthday").value("1990-01-02"))
+                .andExpect(jsonPath("$.data.position").value("员工"))
+                .andExpect(jsonPath("$.data.phone").value("010-1234"))
+                .andExpect(jsonPath("$.data.mbti").value("INFP"))
+                .andExpect(jsonPath("$.data.status").value("ENABLED"))
+                .andExpect(jsonPath("$.data.age").doesNotExist());
+    }
+
+    @Test
+    @DisplayName("HTTP 详情：未登记身份证号/邮箱/生日时字段为空，不是空串或占位值")
+    void detailWithoutIdentityFieldsKeepsThemNull() throws Exception {
+        User unregistered = users.saveWithPassword(
+                new User("unregistered", "未登记", Position.STAFF), "initial-password");
+
+        mvc.perform(get("/api/users/" + unregistered.getId()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.idCard").doesNotExist())
+                .andExpect(jsonPath("$.data.email").doesNotExist())
+                .andExpect(jsonPath("$.data.birthday").doesNotExist());
+    }
+
+    @Test
     @DisplayName("HTTP 用户详情/列表只暴露受控 avatarUrl，不泄露存储路径")
     void avatarUrlIsExposedWithoutStoragePath() throws Exception {
         String version = "00000000-0000-0000-0000-000000000001";
+
+        // 从未上传头像时，详情与摘要都不返回 avatarUrl。
+        mvc.perform(get("/api/users/" + target.getId()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.avatarUrl").doesNotExist());
+        mvc.perform(get("/api/users").param("keyword", "target"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.items[0].avatarUrl").doesNotExist());
+
         target.setAvatarPath("avatars/" + target.getId() + "/" + version + ".png");
         users.save(target);
 

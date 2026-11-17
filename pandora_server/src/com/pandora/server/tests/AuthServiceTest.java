@@ -165,7 +165,7 @@ class AuthServiceTest {
     @DisplayName("同一账号连续失败达到阈值后，正确凭据也被拒绝")
     void accountThresholdBlocksCorrectCredentials() {
         auth = authWith(2, 50);
-        givenUser("alice", Position.STAFF, PASSWORD);
+        User alice = givenUser("alice", Position.STAFF, PASSWORD);
 
         for (int i = 0; i < 2; i++) {
             assertThrows(BusinessException.class,
@@ -176,6 +176,10 @@ class AuthServiceTest {
 
         assertEquals("RATE_LIMITED", blocked.code());
         assertEquals(429, blocked.status());
+        assertEquals(AccountStatus.ENABLED,
+                users.findById(alice.getId()).orElseThrow().getStatus(),
+                "防护不得改写账号状态");
+        assertTrue(users.passwordMatches(alice, PASSWORD), "防护不得改写口令");
     }
 
     @Test

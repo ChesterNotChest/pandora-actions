@@ -92,7 +92,58 @@ class NotificationMysqlTest {
         assignees.replaceAssignees(owner.id(),task,List.of());
         assignees.replaceAssignees(owner.id(),task,List.of(member.id()));
         assertEquals(2,jdbc.queryForObject("select count(*) from notification where target_id=? and event_type='TASK_ASSIGNED'",Integer.class,task));
+        assertEquals(Set.of(member.id()),recipientsOf(latestEvent(task,"TASK_ASSIGNED")));
         assertEquals(request,request(task));
+    }
+
+    @Test void lateEligibleReviewerProcessesWithoutBackfilledRequestRecipient() {
+        var owner=users.create(Role.EMPLOYEE);
+        long task=create(owner.id()), request=request(task);
+        // 该审核人在请求发出后才获得管理员资格，旧请求没有他的收件关系。
+        var lateReviewer=users.create(Role.ADMIN);
+        assertEquals(0,jdbc.queryForObject("select count(*) from notification_user where notification_id=? and user_id=?",
+                Integer.class,request,lateReviewer.id()));
+
+        tasks.review(lateReviewer.id(),task,ReviewDecision.ACCEPT,request);
+
+        assertEquals(TaskStatus.IN_PROGRESS,tasks.detail(owner.id(),task).status());
+        long result=latestEvent(task,"TASK_REVIEW_APPROVED");
+        assertEquals(lateReviewer.id(),
+                jdbc.queryForObject("select processed_by from notification where id=?",Long.class,result));
+        assertEquals(0,jdbc.queryForObject("select count(*) from notification_user where notification_id=? and user_id=?",
+                Integer.class,request,lateReviewer.id()),
+                "处理旧请求不得补建处理人的历史收件关系");
+        var resultDetail=notices.detail(owner.id(),result);
+        assertEquals(NotificationResolution.NOT_REQUIRED,resultDetail.resolutionState());
+        assertFalse(resultDetail.canProcess());
+        assertEquals(lateReviewer.id(),resultDetail.processedBy());
+    }
+
+    @Test void closedTaskCommentCreatesReadOnlyNotificationWithoutMutatingTask() {
+        var owner=users.create(Role.EMPLOYEE);
+        var reviewer=users.create(Role.ADMIN);
+        var commenter=users.create(Role.ADMIN);
+        long task=create(owner.id()), request=request(task);
+        tasks.review(reviewer.id(),task,ReviewDecision.ACCEPT,request);
+        tasks.terminate(owner.id(),task);
+        tasks.review(reviewer.id(),task,ReviewDecision.ACCEPT,request(task));
+        assertEquals(TaskStatus.CLOSED,tasks.detail(owner.id(),task).status());
+        String name=tasks.detail(owner.id(),task).name();
+
+        var comment=comments.create(commenter,
+                new com.pandora.server.requests.CommentWrite(TargetType.TASK,task,"closed target comment"));
+
+        long event=jdbc.queryForObject("select id from notification where target_id=? and event_type='TASK_COMMENT_CREATED' and comment_id=?",
+                Long.class,task,comment.commentId());
+        var detail=notices.detail(owner.id(),event);
+        assertEquals(TargetType.TASK.name(),detail.targetType());
+        assertEquals(comment.commentId(),detail.commentId());
+        assertFalse(detail.canProcess());
+        assertNull(detail.processedBy());
+        assertEquals(NotificationResolution.NOT_REQUIRED,detail.resolutionState());
+        assertEquals(TaskStatus.CLOSED,tasks.detail(owner.id(),task).status());
+        assertEquals(name,tasks.detail(owner.id(),task).name());
+        assertEquals(0,countEvent(task,"TASK_CONTENT_UPDATED"));
     }
 
     @Test void rejectResubmitAndCloseCyclesKeepDistinctSharedRequests() {
