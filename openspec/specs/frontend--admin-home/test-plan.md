@@ -1,0 +1,101 @@
+# frontend--admin-home Test Plan
+
+Spec: [spec.md](spec.md)
+
+## Current Mapping
+
+### Requirement: 管理端有首页并展示统计信息
+
+#### Scenario: 登录后进入首页
+
+- Test/check:
+  - [X] pandora_actions/test/admin/home/admin_home_page_test.dart::五项都在，全部如实报暂不可用，不显示 0、不显示任务统计
+  - [X] pandora_actions/test/admin/home/admin_home_models_test.dart::恰好是规格规定的五项，且不含任务统计或效率指标
+  - [X] pandora_actions/test/admin/shell/admin_page_dependencies_wiring_test.dart::生产页面绑定从 AdminPageDependenciesScope 取得真实端口
+  - [X] pandora_actions/test/admin/ui_audit/web_ui_audit_render_test.dart::首页 $viewportName $scaleName：保存生产渲染并记录指标卡几何
+- Assertion scope: 页面渲染五个指标标签各一次且顺序固定；AdminApp 以初始路由 `/` 启动并显示注入端口读数；真实外壳下存在 4 张指标卡与 1 张绿墙卡。
+- Coverage note: 「登录成功后跳转到首页」没有本规格内的断言，由 `frontend--admin-shell` 的准入用例间接覆盖。
+
+#### Scenario: 不展示任务统计
+
+- Test/check:
+  - [X] pandora_actions/test/admin/home/admin_home_page_test.dart::五项都在，全部如实报暂不可用，不显示 0、不显示任务统计
+  - [X] pandora_actions/test/admin/home/admin_home_page_test.dart::显示五项真实数值，真实零显示 0
+  - [X] pandora_actions/test/admin/home/admin_home_models_test.dart::恰好是规格规定的五项，且不含任务统计或效率指标
+- Assertion scope: 首页全部文本不含「任务/效率/完成率/进行中/已关闭」，指标拼接名不含任务类字眼，计数指标恰为 4 项且不含绿墙。
+
+### Requirement: 首页各指标取自各自实体的真实计数
+
+#### Scenario: 离职者不计入在岗人数
+
+- Test/check:
+  - [ ] 覆盖缺口：无用例构造 `DISABLED` 用户并断言其不计入在岗人数；前端只断言卡面不出现 `DISABLED` 字样，计数层无证据。
+- Assertion scope: 无。
+
+#### Scenario: 空集合显示零
+
+- Test/check:
+  - [X] pandora_actions/test/admin/home/admin_home_page_test.dart::显示五项真实数值，真实零显示 0
+  - [X] pandora_actions/test/admin/home/admin_home_controller_test.dart::五项各自读取一次，真实零显示 0 而不是暂不可用
+  - [X] pandora_actions/test/admin/home/admin_home_models_test.dart::ready 才有数值，真实零也是 ready
+  - [X] pandora_actions/test/api_admin/home/backend_admin_home_repository_test.dart::缺少计数字段时显式失败，不返回 0
+- Assertion scope: 真实零渲染为 `0` 且五项都是 ready；缺字段的响应抛 `BackendUnavailable` 而不是补 0，两侧边界都覆盖。
+
+#### Scenario: 已归档目标仍计入目标数
+
+- Test/check:
+  - [X] pandora_actions/test/admin/home/admin_home_controller_test.dart::目标数按来源读数原样呈现，不做客户端加减
+  - [ ] 覆盖缺口：没有「目标归档前后目标数不变」的用例；归档计入属来源表口径，前端只证明原样透传。
+- Assertion scope: 目标数按来源读数原样呈现并随刷新更新，客户端不做加减或过滤。
+
+### Requirement: 绿墙按业务日期聚合真实日志量
+
+#### Scenario: 当天重写不重复计数
+
+- Test/check:
+  - [X] pandora_actions/test/admin/home/journal_wall_test.dart::同一业务日期只出现一次（同一人同日改写不重复计数）
+  - [X] pandora_actions/test/admin/home/admin_home_controller_test.dart::同一业务日期出现多个值按不可信处理：不求和、不重复计数
+  - [ ] 覆盖缺口：后端「一人一日一值」的聚合实现无测试；前端只验证不累加、重复读数判为不可信。
+- Assertion scope: 同一业务日期只保留一个读数；重复读数按不可信失败处理，不求和抬高当日量。
+
+#### Scenario: 不暴露个人明细
+
+- Test/check:
+  - [X] pandora_actions/test/admin/home/admin_home_page_test.dart::按天呈现每天保存的日志数，格提示只有日期与条数
+  - [X] pandora_actions/test/admin/home/admin_home_models_test.dart::每日读数只有业务日期与条数，相等性按两者判定
+- Assertion scope: 32 个格提示全部匹配「日期 · N 条」，不含作者与原文；模型只有日期与条数两个字段。
+
+#### Scenario: 格的深浅只反映真实量
+
+- Test/check:
+  - [X] pandora_actions/test/admin/home/journal_wall_test.dart::两个不同条数一定得到不同深浅
+  - [X] pandora_actions/test/admin/home/journal_wall_test.dart::0 条为空白格；只有真实条数决定深浅且严格单调
+  - [X] pandora_actions/test/admin/home/admin_home_controller_test.dart::按日条数换算成展示数据：最大值为最深，深浅随条数单调
+  - [X] pandora_actions/test/admin/home/admin_home_page_test.dart::浅深主题下格的深浅都取自当前主题角色
+- Assertion scope: 标尺对 1..max 严格递增并落在 (0,1]；0 条为空白格；深浅取自主题角色（浅/深主题色不同），无硬编码色阶与等级名。
+
+### Requirement: 首页统计跨模块聚合且不建立统计表
+
+#### Scenario: 计数责任留在来源表
+
+- Test/check:
+  - [X] pandora_actions/test/api_admin/home/backend_admin_home_repository_test.dart::五项指标读取真实端点、Bearer 头与参数
+  - [ ] 覆盖缺口：无「不存在另建统计表/汇总实体/缓存快照」的结构性检查；前端只证明五项各打各自来源端点、没有单一聚合端点。
+- Assertion scope: 五项分别请求 `/api/users/active-count`、`/api/departments/count`、`/api/teams/count`、`/api/goals/count`、`/api/journals/green-wall`，均带 Bearer，绿墙只带 start/end。
+
+#### Scenario: 单项来源失败
+
+- Test/check:
+  - [X] pandora_actions/test/admin/home/admin_home_page_test.dart::单项来源失败只影响该项，其余照常显示真实数值
+  - [X] pandora_actions/test/admin/home/admin_home_controller_test.dart::团队数失败时只有该项暂不可用，其余照常显示真实数据
+  - [X] pandora_actions/test/admin/home/admin_home_page_test.dart::绿墙无权限只影响绿墙，其余指标照常
+  - [X] pandora_actions/test/api_admin/home/backend_admin_home_repository_test.dart::权限拒绝映射为 MetricDenied，服务端失败映射为 BackendUnavailable
+- Assertion scope: 失败项显示「暂不可用」而不冒零，其余项保持真实值；绿墙被拒只影响绿墙。
+
+## 缺口汇总
+
+- `离职者不计入在岗人数`：缺 `DISABLED` 用户参与计数的断言（计数层）。
+- `已归档目标仍计入目标数`：缺归档前后计数不变用例。
+- `当天重写不重复计数`：缺后端一人一日一值聚合的测试。
+- `计数责任留在来源表`：缺「无统计表/汇总实体」的结构性检查。
+- `登录后进入首页`：缺登录成功→首页的路由级断言（由 shell 准入用例间接覆盖）。

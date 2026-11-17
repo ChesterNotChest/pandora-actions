@@ -421,3 +421,13 @@ Spec: [spec.md](spec.md)
 - 待关闭不可编辑、替换关联人、修改标签、逻辑删除或重复申请；内容、关联和完成率口径保持一致。
 - 首页审核提醒与总表筛选包含待关闭，前端 API 能解析新状态；统计网格支持五状态。
 - 证据与运行限制见 `openspec/changes/add-task-close-review/verification.md`；MySQL 迁移与并发用例须在可用测试库执行，不以本地 SQLite 代替。
+
+### Requirement: 待关闭任务关联保持且不可替换
+
+#### Scenario: 待关闭替换关联人
+
+- Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/TaskUserServiceTest.java::toBeClosedTaskCannotReplaceAssignees
+- Assertion scope: 待关闭任务替换关联人返回 409 STATE_CONFLICT，既有关系保持不变。
+- Coverage note: 只覆盖服务层拒绝；关联人端点的 HTTP 409 映射未单独断言。
+

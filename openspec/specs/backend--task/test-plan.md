@@ -10,9 +10,8 @@ Spec: [spec.md](spec.md)
 
 - Test/check:
   - [X] pandora_server/src/com/pandora/server/tests/TaskLifecycleContractTest.java::taskRecordKeepsNameCreatorTimesAllDayAndStatus
-  - [X] pandora_server/src/com/pandora/server/tests/TaskServiceTest.java::sourceIsRelativeToTheViewer
-  - [X] pandora_server/src/com/pandora/server/tests/TaskSchemaContractTest.java::taskTableHasNoSourceProgressOrPriorityColumn
-- Assertion scope: 创建后读回名称、创建者、起止、全天标记与状态；来源随查看者派生；实体与迁移都没有来源存储列。
+  - [X] pandora_server/src/com/pandora/server/tests/TaskSchemaContractTest.java::任务表与实体没有来源、进度、优先级列，状态检查含五态
+- Assertion scope: 创建后读回名称、创建者、起止、全天标记与状态；实体与迁移都没有来源存储列。
 
 #### Scenario: 完成时间
 
@@ -58,50 +57,25 @@ Spec: [spec.md](spec.md)
   - [X] pandora_server/src/com/pandora/server/tests/TaskWriteValidationHttpTest.java::resubmitRejectsOverLimitNameAndDetail
 - Assertion scope: 创建、一般编辑与驳回重提分别对超限名称/详情返回 400 并定位字段；编辑与重提在控制器校验前即失败，不出现某入口放宽。
 
-### Requirement: 任务的两组取值集合
+### Requirement: 任务状态（取值）
 
-#### Scenario: 取值不越界
+#### Scenario: 状态取值
 
 - Test/check:
-  - [X] pandora_server/src/com/pandora/server/tests/TaskSchemaContractTest.java::taskStatusAndSourceValueSetsAreClosed
-  - [X] pandora_server/src/com/pandora/server/tests/TaskSchemaContractTest.java::taskTableHasNoSourceProgressOrPriorityColumn
+  - [X] pandora_server/src/com/pandora/server/tests/TaskSchemaContractTest.java::任务状态恰好五态，且不存在优先级取值
+  - [X] pandora_server/src/com/pandora/server/tests/TaskSchemaContractTest.java::任务表与实体没有来源、进度、优先级列，状态检查含五态
   - [X] pandora_server/src/com/pandora/server/tests/TaskApiTest.java::wrongQueryParameterTypeIsValidationFailure
-- Assertion scope: 状态枚举恰为五态、来源枚举恰为两值；任务表 CHECK 覆盖五态；不存在优先级列；查询参数写非法状态返回 400 并定位 status。
-- Coverage note: 写请求不暴露原始 status/source 字段，越界取值的最后防线是枚举类型与数据库 CHECK；本条不把查询参数校验当作写接口字段定位。
-
-### Requirement: 来源不是任务的存储列
-
-#### Scenario: 同一条任务两个来源
-
-- Test/check:
-  - [X] pandora_server/src/com/pandora/server/tests/TaskServiceTest.java::sourceIsRelativeToTheViewer
-  - [X] pandora_server/src/com/pandora/server/tests/TaskSchemaContractTest.java::taskTableHasNoSourceProgressOrPriorityColumn
-- Assertion scope: 同一任务对创建者为 PERSONAL、对上级为 COMPANY；实体与任务表没有来源列。
+- Assertion scope: 状态枚举恰为五态、无优先级取值；任务表 CHECK 覆盖五态且不存在来源/进度/优先级列；查询参数写非法状态返回 400 并定位 status。
+- Coverage note: 写请求不暴露原始 status 字段，越界取值的最后防线是枚举类型与数据库 CHECK；本条不把查询参数校验当作写接口字段定位。
 
 ### Requirement: 进度不由任务承载
 
 #### Scenario: 任务无进度存储列
 
 - Test/check:
-  - [X] pandora_server/src/com/pandora/server/tests/TaskSchemaContractTest.java::taskTableHasNoSourceProgressOrPriorityColumn
-  - [X] pandora_server/src/com/pandora/server/tests/TaskSchemaContractTest.java::effectiveEndTimeIsNotPartOfApiRequestsOrResponses
+  - [X] pandora_server/src/com/pandora/server/tests/TaskSchemaContractTest.java::任务表与实体没有来源、进度、优先级列，状态检查含五态
+  - [X] pandora_server/src/com/pandora/server/tests/TaskSchemaContractTest.java::派生截止列存在，但不是创建/编辑/详情/摘要的接口字段
 - Assertion scope: 实体字段、任务表列与详情/摘要响应都没有 progress/progressPercent 字段；进度只能由 status 表达。
-
-### Requirement: 任务的来源是相对当前用户的判定
-
-#### Scenario: 对下级是公司任务
-
-- Test/check:
-  - [X] pandora_server/src/com/pandora/server/tests/TaskLifecycleContractTest.java::superiorDispatchBecomesCompanyTaskForSubordinate
-  - [X] pandora_server/src/com/pandora/server/tests/TaskServiceTest.java::sourceIsRelativeToTheViewer
-- Assertion scope: 上级派发给下级的任务，下级读取时为 COMPANY；同任务对上级本人为 PERSONAL。
-
-#### Scenario: 对上级本人是个人任务
-
-- Test/check:
-  - [X] pandora_server/src/com/pandora/server/tests/TaskServiceTest.java::sourceIsRelativeToTheViewer
-  - [X] pandora_server/src/com/pandora/server/tests/TaskLifecycleContractTest.java::superiorDispatchBecomesCompanyTaskForSubordinate
-- Assertion scope: 上级读取自己创建并派发的任务为 PERSONAL；同一任务对下级仍为 COMPANY，证明来源不是存储值。
 
 ### Requirement: 任务状态
 
@@ -573,21 +547,7 @@ Spec: [spec.md](spec.md)
 - Test/check:
   - [X] pandora_server/src/com/pandora/server/tests/TaskServiceTest.java::creationWithAssigneesWritesRelations
   - [X] pandora_server/src/com/pandora/server/tests/TaskServiceTest.java::employeeCreationEntersPendingReview
-  - [X] pandora_server/src/com/pandora/server/tests/TaskLifecycleContractTest.java::superiorDispatchBecomesCompanyTaskForSubordinate
 - Assertion scope: 上级创建时保存下级关联，创建即完成、不需要下级确认；是否待审核按创建者当前职位判定。
-
-#### Scenario: 派发产生的任务对下级是公司任务
-
-- Test/check:
-  - [X] pandora_server/src/com/pandora/server/tests/TaskLifecycleContractTest.java::superiorDispatchBecomesCompanyTaskForSubordinate
-- Assertion scope: 上级派发给下级的任务，下级读取时为 COMPANY，且关联人列表包含该下级。
-
-#### Scenario: 本人创建的任务对本人是个人任务
-
-- Test/check:
-  - [X] pandora_server/src/com/pandora/server/tests/TaskServiceTest.java::sourceIsRelativeToTheViewer
-  - [X] pandora_server/src/com/pandora/server/tests/TaskServiceTest.java::employeeCreationEntersPendingReview
-- Assertion scope: 创建者读取自己创建的任务为 PERSONAL；需要审核时仍进入待审核。
 
 ### Requirement: 审核范围按创建者当前职位判定
 
@@ -687,11 +647,10 @@ Spec: [spec.md](spec.md)
 - Test/check:
   - [X] pandora_server/src/com/pandora/server/tests/TaskApiTest.java::unknownEnumValueIsValidationFailure
   - [X] pandora_server/src/com/pandora/server/tests/TaskApiTest.java::wrongQueryParameterTypeIsValidationFailure
-  - [X] pandora_server/src/com/pandora/server/tests/TaskServiceTest.java::sourceIsRelativeToTheViewer
-  - [X] pandora_server/src/com/pandora/server/tests/TaskSchemaContractTest.java::taskStatusAndSourceValueSetsAreClosed
-  - [X] pandora_server/src/com/pandora/server/tests/TaskSchemaContractTest.java::taskTableHasNoSourceProgressOrPriorityColumn
-- Assertion scope: 状态枚举恰为五态、来源枚举恰为两值，任务表 CHECK 覆盖五态且无优先级列；查询参数写非法状态返回 400 并定位 status。
-- Coverage note: 写请求不暴露原始 status/source 字段；越界写入由枚举类型与数据库 CHECK 拦截，本条不把查询参数校验冒充写接口字段定位。
+  - [X] pandora_server/src/com/pandora/server/tests/TaskSchemaContractTest.java::任务状态恰好五态，且不存在优先级取值
+  - [X] pandora_server/src/com/pandora/server/tests/TaskSchemaContractTest.java::任务表与实体没有来源、进度、优先级列，状态检查含五态
+- Assertion scope: 状态枚举恰为五态、无优先级取值，任务表 CHECK 覆盖五态且无来源/优先级列；查询参数写非法状态返回 400 并定位 status。
+- Coverage note: 写请求不暴露原始 status 字段；越界写入由枚举类型与数据库 CHECK 拦截，本条不把查询参数校验冒充写接口字段定位。
 
 #### Scenario: 无权限与不存在相区分
 
@@ -795,8 +754,8 @@ Spec: [spec.md](spec.md)
   - [X] pandora_server/src/com/pandora/server/tests/TaskSearchSqliteTest.java::expandedPeopleSearchUsesTheSamePermissionStatusDateAndPageSet
   - [X] pandora_server/src/com/pandora/server/tests/TaskSearchSqliteTest.java::keywordMatchesActiveAssignees
   - [X] pandora_server/src/com/pandora/server/tests/LiteralKeywordMysqlTest.java::expandedAssigneeKeywordsPreserveAuthorizationAndPaginationOnMysql
-  - [X] pandora_server/src/com/pandora/server/tests/TaskRepositoryQueryContractTest.java::allSummaryQueriesCarryMineAndEventTypeFragments
-- Assertion scope: 全拼、首字母、无声调多音字、姓名插入/替换及账号插入/删除/替换、电话字面匹配通过；单字仍按字面命中，`%`、`_`、空串、电话错字不扩展匹配；MySQL 用例在管理员/外部人员两种身份下断言授权交集、状态/日期交集、total/分页、失效关联与停用账号；SQLite 用例在 `unrestricted=true` 夹具下只证明状态/日期交集与分页一致，不证明授权交集；`keywordMatchesActiveAssignees` 证明失效关联/停用账号不参与；四条摘要 JPQL（含人员查询）的 value/countQuery 含关键词、日期、逻辑删除、我的任务/事件类型片段与排序，但该契约用例未断言 creator/associated 可见范围。
+  - [X] pandora_server/src/com/pandora/server/tests/TaskRepositoryQueryContractTest.java::allSummaryQueriesCarryMineFragment
+- Assertion scope: 全拼、首字母、无声调多音字、姓名插入/替换及账号插入/删除/替换、电话字面匹配通过；单字仍按字面命中，`%`、`_`、空串、电话错字不扩展匹配；MySQL 用例在管理员/外部人员两种身份下断言授权交集、状态/日期交集、total/分页、失效关联与停用账号；SQLite 用例在 `unrestricted=true` 夹具下只证明状态/日期交集与分页一致，不证明授权交集；`keywordMatchesActiveAssignees` 证明失效关联/停用账号不参与；四条摘要 JPQL（含人员查询）的 value/countQuery 含关键词、日期、逻辑删除、我的任务片段与排序，但该契约用例未断言 creator/associated 可见范围。
 - Coverage note: `LiteralKeywordMysqlTest` 受 `PANDORA_MYSQL_TEST=true` 条件启用；其授权证据来自管理员可见、外部人员 0 结果。姓名删除组合未单列（现有用例覆盖姓名插入/替换与账号插入/删除/替换）。
 
 ### Requirement: 全天任务以业务日覆盖
@@ -1186,49 +1145,71 @@ Spec: [spec.md](spec.md)
   - [X] pandora_server/src/com/pandora/server/tests/TaskReviewNotificationMergeTest.java::alreadyPendingDoesNotReplaceExistingNotificationRound
 - Assertion scope: 关联和标签实际重审各产生新请求，合法审核人可处理；无变化和已待审核不重复建立请求，不发布内容更新。
 
-### Requirement: 任务集合读取支持我的任务与事件类型过滤
+### Requirement: 任务集合读取支持我的任务过滤
 
 #### Scenario: 我的任务只含我创建或我关联
 
 - Test/check:
-  - [X] pandora_server/src/com/pandora/server/tests/TaskServiceTest.java::mineOnlyAndEventTypeNarrowTheCollection
-  - [X] pandora_server/src/com/pandora/server/tests/TaskSearchSqliteTest.java::mineOnlyAndEventTypeFilterInSql
+  - [X] pandora_server/src/com/pandora/server/tests/TaskServiceTest.java::mineOnlyNarrowsTheCollection
+  - [X] pandora_server/src/com/pandora/server/tests/TaskSearchSqliteTest.java::mineOnlyFiltersInSql
 - Assertion scope: 内存假仓储与 SQLite 实际 JPQL 都返回我创建与我有效关联的并集，未关联我且非我创建的任务与失效关联不出现；SQLite 断言 total 与取页同源。
-
-#### Scenario: 事件类型按查看者派生
-
-- Test/check:
-  - [X] pandora_server/src/com/pandora/server/tests/TaskServiceTest.java::mineOnlyAndEventTypeNarrowTheCollection
-  - [X] pandora_server/src/com/pandora/server/tests/TaskSearchSqliteTest.java::mineOnlyAndEventTypeFilterInSql
-- Assertion scope: PERSONAL 只含我创建的任务；COMPANY 在全部可见下含他人创建但未关联我的任务，在我的任务下只剩他人创建并关联我的任务；SQL 按 creatorId 派生，不新增存储列。
-
-#### Scenario: 我的任务与事件类型组合
-
-- Test/check:
-  - [X] pandora_server/src/com/pandora/server/tests/TaskServiceTest.java::mineOnlyAndEventTypeNarrowTheCollection
-  - [X] pandora_server/src/com/pandora/server/tests/TaskSearchSqliteTest.java::mineOnlyAndEventTypeFilterInSql
-- Assertion scope: 两个条件的交集只含他人创建并关联我的任务，我创建但未关联我的任务被排除。
 
 #### Scenario: 组合条件与总数同源
 
 - Test/check:
   - [X] pandora_server/src/com/pandora/server/tests/TaskServiceTest.java::mineOnlyComposesWithOtherFiltersWithoutWideningScope
-  - [X] pandora_server/src/com/pandora/server/tests/TaskSearchSqliteTest.java::mineOnlyAndEventTypeFilterInSql
-  - [X] pandora_server/src/com/pandora/server/tests/TaskRepositoryQueryContractTest.java::allSummaryQueriesCarryMineAndEventTypeFragments
-- Assertion scope: 状态边界与我的任务取交集，total 等于同谓词条数；契约反射确认四条摘要查询的 value 与 countQuery 都含两个片段，关键词、日期、逻辑删除与排序键未变。
+  - [X] pandora_server/src/com/pandora/server/tests/TaskSearchSqliteTest.java::mineOnlyFiltersInSql
+  - [X] pandora_server/src/com/pandora/server/tests/TaskRepositoryQueryContractTest.java::allSummaryQueriesCarryMineFragment
+  - [X] pandora_server/src/com/pandora/server/tests/TaskRepositoryQueryContractTest.java::mineOnlyFragmentStaysWithinVisibility
+- Assertion scope: 状态边界与我的任务取交集，total 等于同谓词条数；契约反射确认四条摘要查询的 value 与 countQuery 都含 mineOnly 片段且该片段不扩大可见范围，关键词、日期、逻辑删除与排序键未变。
 
-#### Scenario: 未知事件类型被拒绝
+#### Scenario: 历史事件类型参数不再生效
 
 - Test/check:
-  - [X] pandora_server/src/com/pandora/server/tests/TaskApiTest.java::unknownEventTypeIsValidationFailure
-- Assertion scope: eventType=TEAM 返回 400 与 VALIDATION_FAILED，错误字段含 eventType。
+  - [X] pandora_server/src/com/pandora/server/controller/TaskController.java:97-118（源码人工复核，非自动化断言）：`GET /api/tasks` 的参数表不再声明 `eventType`，服务层 `list` 亦无该参数
+  - [X] pandora_server/src/com/pandora/server/tests/TaskRepositoryQueryContractTest.java::mineOnlyFragmentStaysWithinVisibility
+  - [ ] 覆盖缺口：没有用例向 `GET /api/tasks` 发送历史 `eventType=PERSONAL`/`COMPANY` 并断言结果与不发送一致；当前由契约快照不含该参数与控制器无此参数兜底。
+- Assertion scope: 服务端已无事件类型收窄逻辑（源码人工复核 + 契约反射仅含 mineOnly 片段）；「发送历史参数结果不变」无自动化断言。
 
 #### Scenario: 不提供参数时行为不变
 
 - Test/check:
-  - [X] pandora_server/src/com/pandora/server/tests/TaskApiTest.java::listDefaultsMineOnlyAndEventType
+  - [X] pandora_server/src/com/pandora/server/tests/TaskApiTest.java::listDefaultsMineOnly
   - [X] pandora_server/src/com/pandora/server/tests/TaskApiTest.java::listPassesKeywordAndRangeToService
   - [X] pandora_server/src/com/pandora/server/tests/TaskTargetPersonApiTest.java::associatedUserAndAssociatedOnlyConflict
-  - [X] pandora_server/src/com/pandora/server/tests/TaskServiceTest.java::mineOnlyAndEventTypeNarrowTheCollection
-  - [X] pandora_server/src/com/pandora/server/tests/TaskRepositoryQueryContractTest.java::allSummaryQueriesCarryMineAndEventTypeFragments
-- Assertion scope: 缺省 mineOnly=false、eventType=null 交服务层；既有 associatedOnly、关键词与日期仍原样转发，associatedUserId 与 associatedOnly 的冲突仍是带两个字段的 400；不传新参数时集合总数不变。
+  - [X] pandora_server/src/com/pandora/server/tests/TaskServiceTest.java::mineOnlyNarrowsTheCollection
+- Assertion scope: 缺省 mineOnly=false 交服务层；既有 associatedOnly、关键词与日期仍原样转发，associatedUserId 与 associatedOnly 的冲突仍是带两个字段的 400；不传参数时集合总数不变。
+
+### Requirement: 创建任务请求必须包含关联人
+
+#### Scenario: 缺省关联人
+
+- Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/TaskApiTest.java::创建任务必须至少一个关联人：缺省与空数组都 400，且不进入服务层
+- Assertion scope: 缺省 `assigneeUserIds` 返回 400 `VALIDATION_FAILED`，`error.fields.assigneeUserIds` 为「请至少选择一个关联人」，`verifyNoInteractions(taskService)` 证明不进入服务层创建逻辑。
+
+#### Scenario: 空关联人数组
+
+- Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/TaskApiTest.java::创建任务必须至少一个关联人：缺省与空数组都 400，且不进入服务层
+- Assertion scope: `assigneeUserIds: []` 与缺省同错同文案，同样 400 且不进入服务层。
+
+#### Scenario: 至少一个关联人
+
+- Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/TaskApiTest.java::创建成功：统一响应体的 success 为 true，数据位于 data
+  - [X] pandora_server/src/com/pandora/server/tests/TaskLifecycleContractTest.java::一条任务被创建后，名称、创建者、起止、全天与状态都可读回
+- Assertion scope: 携带 `assigneeUserIds: [2]` 的创建请求按既有规则成功创建并写入关联关系，任务摘要与详情可读回。
+
+#### Scenario: 契约表达必填与数量下限
+
+- Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/TaskOpenApiContractTest.java::两份契约快照都把关联人声明为必填且至少一项
+- Assertion scope: 服务端与客户端两份 `openapi.json` 快照中 `TaskCreateRequest.required` 含 `assigneeUserIds` 且 `minItems=1`，生成客户端同形。
+
+#### Scenario: 编辑与重提不受影响
+
+- Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/TaskLifecycleContractTest.java::驳回后修改名称并重提：保留原详情、关联与同一任务标识
+  - [X] pandora_server/src/com/pandora/server/tests/TaskLifecycleContractTest.java::免审创建者的内容编辑保持进行中
+- Assertion scope: `TaskEditRequest` 形状不含关联人字段，编辑与重提不携带 `assigneeUserIds` 也能成功，既有 `task_user` 关联保持不变。
