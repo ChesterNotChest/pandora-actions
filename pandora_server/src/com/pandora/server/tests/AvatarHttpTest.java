@@ -10,6 +10,7 @@ import com.pandora.server.services.AvatarService;
 import com.pandora.server.services.AvatarStorage;
 import com.pandora.server.services.BusinessException;
 import com.pandora.server.services.PermissionService;
+import com.pandora.server.services.PermissionEvaluator.UserFact;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -21,9 +22,11 @@ import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 
 import java.nio.file.Path;
+import java.nio.file.Files;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
@@ -40,6 +43,7 @@ class AvatarHttpTest {
     private InMemoryUserRepository users;
     private User employee;
     private MockMvc mvc;
+    private AvatarService avatars;
 
     @BeforeEach
     void setUp() {
@@ -54,7 +58,7 @@ class AvatarHttpTest {
         };
         PermissionService permissions = new PermissionService(
                 new MatrixRolePermissions(), actors, new UserFactsAdapter(users));
-        AvatarService avatars = new AvatarService(
+        avatars = new AvatarService(
                 users, permissions, new FakeUserLifecycleLock(), storage);
         mvc = MockMvcBuilders.standaloneSetup(new AvatarController(permissions, avatars))
                 .setControllerAdvice(new GlobalExceptionHandler())
@@ -75,6 +79,25 @@ class AvatarHttpTest {
                 .andExpect(jsonPath("$.data.avatarUrl").value(
                         org.hamcrest.Matchers.not(
                                 org.hamcrest.Matchers.containsString("avatars/"))));
+    }
+
+    @Test
+    void multipartPathAndFilenameAreIgnored() throws Exception {
+        MockMultipartFile file = new MockMultipartFile("file", "../../intruder.png", "image/png",
+                AvatarTestImages.png(64, 64));
+        mvc.perform(multipart("/api/profile/avatar").file(file)
+                        .param("path", "../../intruder.png")
+                        .header("Authorization", "Bearer token"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.avatarUrl").value(
+                        org.hamcrest.Matchers.startsWith("/api/users/" + employee.getId() + "/avatar?v=")));
+
+        String stored = users.findById(employee.getId()).orElseThrow().getAvatarPath();
+        assertTrue(stored.startsWith("avatars/" + employee.getId() + "/"));
+        assertFalse(stored.contains("intruder"));
+        assertFalse(stored.contains(".."));
+        assertTrue(Files.isRegularFile(temp.resolve("storage-root").resolve(stored)));
+        assertFalse(Files.exists(temp.resolve("intruder.png")));
     }
 
     @Test
@@ -99,6 +122,20 @@ class AvatarHttpTest {
                         .header("Authorization", "Bearer token")
                         .header("If-None-Match", etag))
                 .andExpect(status().isNotModified());
+    }
+
+    @Test
+    void colleagueWithViewPermissionReadsTargetAvatar() throws Exception {
+        User colleague = users.saveWithPassword(new User("bob", "同事", Position.STAFF), "password-2");
+        avatars.uploadOwn(new UserFact(colleague.getId(), colleague.getPosition().role()), pngFile());
+
+        MvcResult result = mvc.perform(get("/api/users/" + colleague.getId() + "/avatar")
+                        .header("Authorization", "Bearer token"))
+                .andExpect(status().isOk())
+                .andExpect(content().contentType(MediaType.IMAGE_PNG))
+                .andExpect(header().exists("ETag"))
+                .andReturn();
+        assertEquals((byte) 0x89, result.getResponse().getContentAsByteArray()[0]);
     }
 
     @Test

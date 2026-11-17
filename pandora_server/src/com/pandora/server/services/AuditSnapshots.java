@@ -109,23 +109,27 @@ public final class AuditSnapshots {
         if (journal == null) {
             return AuditSnapshot.empty();
         }
-        return AuditSnapshot.empty()
+        String contentSummary = summary(journal.getContent());
+        AuditSnapshot snapshot = AuditSnapshot.empty()
                 .put("businessDate", text(journal.getDate()))
-                .put("contentSummary", summary(journal.getContent()))
+                .put("contentSummary", contentSummary)
                 .put("creatorId", journal.getCreatorId())
                 .put("tagCount", tagCount)
                 .put("referenceCount", referenceCount);
+        return contentSummary == null ? snapshot : snapshot.markTruncated();
     }
 
     public static AuditSnapshot comment(Comment comment) {
         if (comment == null) {
             return AuditSnapshot.empty();
         }
-        return AuditSnapshot.empty()
+        String contentSummary = summary(comment.getComment());
+        AuditSnapshot snapshot = AuditSnapshot.empty()
                 .put("commentId", comment.getId())
-                .put("contentSummary", summary(comment.getComment()))
+                .put("contentSummary", contentSummary)
                 .put("targetType", name(comment.getTargetType()))
                 .put("targetId", comment.getTargetId());
+        return contentSummary == null ? snapshot : snapshot.markTruncated();
     }
 
     /** 成员关系（部门成员/团队成员）的前后快照。 */
@@ -147,10 +151,9 @@ public final class AuditSnapshots {
         if (trimmed.isEmpty()) {
             return null;
         }
-        if (trimmed.codePointCount(0, trimmed.length()) <= SUMMARY_LENGTH) {
-            return trimmed;
-        }
-        int end = trimmed.offsetByCodePoints(0, SUMMARY_LENGTH - 1);
+        // Even a short body must not be persisted verbatim as an audit summary.
+        int length = trimmed.codePointCount(0, trimmed.length());
+        int end = trimmed.offsetByCodePoints(0, Math.min(length - 1, SUMMARY_LENGTH - 1));
         return trimmed.substring(0, end) + "…";
     }
 

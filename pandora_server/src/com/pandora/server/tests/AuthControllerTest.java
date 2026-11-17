@@ -66,6 +66,8 @@ class AuthControllerTest {
                 .andExpect(jsonPath("$.data.user.username").value("alice"))
                 .andExpect(jsonPath("$.data.user.position").value("员工"))
                 .andExpect(jsonPath("$.data.adminAdmission").value("NOT_APPLICABLE"))
+                .andExpect(jsonPath("$.data.mustChangePassword").doesNotExist())
+                .andExpect(jsonPath("$.data.user.mustChangePassword").doesNotExist())
                 .andExpect(jsonPath("$.data.token").isNotEmpty())
                 .andReturn().getResponse().getContentAsString();
 

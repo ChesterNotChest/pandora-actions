@@ -10,8 +10,9 @@ Spec: [spec.md](spec.md)
 
 - Test/check:
   - [X] pandora_actions/test/field/task_detail/task_detail_annotation_flow_test.dart::已关闭任务仍可发表评论且评论区内没有删除入口
-  - [X] pandora_actions/test/field/annotations/annotation_sections_test.dart::${type.name}本人及他人评论均无删除入口，新发表后仍不可删除
-- Assertion scope: type 遍历 AnnotationTarget.values（task、journal）；页面用例用 `closed` 任务视图和注入的评论/标签端口，断言一般编辑与标签编辑入口都不出现、评论输入仍可发表、发表后评论区范围内没有删除文字，且创建者逻辑删除入口仍在；组件用例断言本人、他人和新发表评论都没有删除入口。
+  - [X] pandora_actions/test/field/annotations/annotation_sections_test.dart::task本人及他人评论均无删除入口，新发表后仍不可删除
+  - [X] pandora_actions/test/field/annotations/annotation_sections_test.dart::journal本人及他人评论均无删除入口，新发表后仍不可删除
+- Assertion scope: 组件用例由 `AnnotationTarget.values` 生成 task、journal 两条，分别断言本人、他人和新发表评论都没有删除入口；页面用例用 `closed` 任务视图和注入的评论/标签端口，断言一般编辑与标签编辑入口都不出现、评论输入仍可发表、发表后评论区范围内没有删除文字，且创建者逻辑删除入口仍在。
 - Coverage note: 页面用例补齐旧表缺失的“已关闭任务仍可评论”页面集成断言；组件用例负责评论组件自身的删除入口缺失。
 
 #### Scenario: 独立失败
@@ -26,9 +27,10 @@ Spec: [spec.md](spec.md)
 #### Scenario: 新旧任务评论均不可删除
 
 - Test/check:
-  - [X] pandora_actions/test/field/annotations/annotation_sections_test.dart::${type.name}本人及他人评论均无删除入口，新发表后仍不可删除
+  - [X] pandora_actions/test/field/annotations/annotation_sections_test.dart::task本人及他人评论均无删除入口，新发表后仍不可删除
+  - [X] pandora_actions/test/field/annotations/annotation_sections_test.dart::journal本人及他人评论均无删除入口，新发表后仍不可删除
   - [X] pandora_actions/test/field/task_detail/task_detail_annotation_flow_test.dart::已关闭任务仍可发表评论且评论区内没有删除入口
-- Assertion scope: type 遍历 AnnotationTarget.values（task、journal）；任务和日志两个宿主都断言本人、他人、新发表三类评论没有删除入口；页面用例把断言限定在评论区范围内，另证明任务自身的逻辑删除入口不会与评论删除混淆。
+- Assertion scope: 组件用例由 `AnnotationTarget.values` 生成 task、journal 两条，任务和日志两个宿主都断言本人、他人、新发表三类评论没有删除入口；页面用例把断言限定在评论区范围内，另证明任务自身的逻辑删除入口不会与评论删除混淆。
 - Coverage note: 旧评论、新评论与两个评论宿主均已覆盖。
 
 ### Requirement: 任务详情支持多标签且独立保存标记
@@ -222,7 +224,7 @@ Spec: [spec.md](spec.md)
 
 - Test/check:
   - [X] pandora_actions/test/field/home/home_expanded_navigation_test.dart::HomeSectionId.companyTasks 展开列表打开任务详情时，详情是最上层路由且返回保留列表
-  - [X] pandora_actions/test/field/home/home_expanded_navigation_test.dart::HomeSectionId.myRelatedTasks 展开列表打开任务详情时，详情是最上层路由且返回保留列表
+  - [X] pandora_actions/test/field/navigation/field_shell_integration_test.dart::任务详情从十大任务 push 后返回，仍在十大任务且草稿不丢
   - [X] pandora_actions/test/field/task_detail/task_detail_return_test.dart::从首页进入：返回首页栏根
   - [X] pandora_actions/test/field/task_detail/task_detail_return_test.dart::从日历进入：返回日历栏根，所选日期不被重置为今天
   - [X] pandora_actions/test/field/task_detail/task_detail_return_test.dart::从个人十大任务面进入：返回该面而不是日志面或首页
@@ -233,8 +235,8 @@ Spec: [spec.md](spec.md)
   - [X] pandora_actions/test/field/navigation/field_return_to_source_test.dart::任务详情系统返回保留进入前的页面
   - [X] pandora_actions/test/field/navigation/field_return_to_source_test.dart::任务详情有未提交修改时页眉返回先确认再回首页
   - [X] pandora_actions/test/field/navigation/field_return_to_source_test.dart::任务详情有未提交修改时系统返回先确认再回首页
-- Assertion scope: 从首页、日历和个人十大任务进入可读任务详情后，页眉返回原来源，日历所选日期与来源未保存输入保留；从首页任务展开列表进入后返回同一列表并保留滚动偏移。`field_return_to_source_test` 使用生产 `FieldApp` 和测试认证运行时，断言无草稿的详情页眉/系统返回都回到首页且外壳 State 不变；有草稿时先确认，取消保留草稿，放弃后回首页。
-- Coverage note: 来源页面和数据端口使用测试替身；未在真机重复三来源矩阵。原根页用例仅证明无确认框，不能单独作为已离开详情的证据。
+- Assertion scope: 从首页、日历和个人十大任务进入可读任务详情后，页眉返回原来源，日历所选日期与来源未保存输入保留；从首页任务展开列表进入后返回同一列表并保留滚动偏移。生产外壳用例从视图页眉的十大任务进入详情，返回后地址仍是 `/calendar` 的十大任务子路由、底部仍选视图，且未保存的名单草稿和未保存提示仍在。`field_return_to_source_test` 使用生产 `FieldApp` 和测试认证运行时，断言无草稿的详情页眉/系统返回都回到来源页且外壳 State 不变；有草稿时先确认，取消保留草稿，放弃后回首页。
+- Coverage note: 来源页面和数据端口使用测试替身；未在真机重复三来源矩阵。原根页用例仅证明无确认框，不能单独作为已离开详情的证据。**已移除过时的 `HomeSectionId.myRelatedTasks` 映射**：当前 `HomeSectionId` 只有 `companyGoals`/`companyTasks`，`home_expanded_navigation_test.dart` 只参数化 `companyTasks`；个人十大任务是视图页眉页面而非首页展开格，其详情返回由 `task_detail_return_test.dart::从个人十大任务面进入：返回该面而不是日志面或首页` 与 `field_shell_integration_test.dart::任务详情从十大任务 push 后返回，仍在十大任务且草稿不丢` 覆盖。
 
 ### Requirement: 新建任务表单以整合日期时间弹窗选择起止
 
@@ -502,7 +504,8 @@ Spec: [spec.md](spec.md)
 
 - Test/check:
   - [X] pandora_actions/test/api_field/task_detail_api_test.dart::审核资格只消费服务端投影且不扫描组织目录
-  - [X] pandora_actions/test/api_field/task_detail_api_test.dart::关闭申请通过生成 DTO 解码并审核：$accept
+  - [X] pandora_actions/test/api_field/task_detail_api_test.dart::关闭申请通过生成 DTO 解码并审核：true
+  - [X] pandora_actions/test/api_field/task_detail_api_test.dart::关闭申请通过生成 DTO 解码并审核：false
   - [X] pandora_actions/test/field/task_detail/task_detail_page_test.dart::严格上级接受后进行中，并给出成功文字
   - [X] pandora_actions/test/field/task_detail/task_detail_page_test.dart::严格上级驳回后转为已驳回，不显示完成时间
   - [X] pandora_actions/test/field/task_detail/task_close_review_test.dart::待验收仅上级可审核，通过关闭、驳回恢复进行中
@@ -604,8 +607,12 @@ Spec: [spec.md](spec.md)
   - [X] pandora_actions/test/field/task_detail/task_detail_return_test.dart::从日历进入：返回日历栏根，所选日期不被重置为今天
   - [X] pandora_actions/test/field/task_detail/task_detail_return_test.dart::从个人十大任务面进入：返回该面而不是日志面或首页
   - [X] pandora_actions/test/field/task_detail/task_detail_return_test.dart::push 进入详情：返回弹出到来源页并保留其未保存输入
-  - [ ] 覆盖缺口：没有用例在完成审核、驳回、申请验收或编辑后再返回，验证页面重建不清空已登记来源；现有用例只在未做状态变更时进出详情。
-- Assertion scope: 从日历（日期保留）、个人十大任务面与 push 进入后经页眉返回回到来源页且未保存输入仍在；「状态变更引起的页面重建不改写来源」无自动化断言。
+  - [X] pandora_actions/test/field/task_detail/task_detail_return_test.dart::审核接受后返回仍在原来源且所选日期保留
+  - [X] pandora_actions/test/field/task_detail/task_detail_return_test.dart::审核驳回后返回仍在原来源且所选日期保留
+  - [X] pandora_actions/test/field/task_detail/task_detail_return_test.dart::申请验收后返回仍在原来源且所选日期保留
+  - [X] pandora_actions/test/field/task_detail/task_detail_return_test.dart::编辑保存后返回仍在原来源且所选日期保留
+- Assertion scope: 从日历（日期保留）、个人十大任务面与 push 进入后经页眉返回回到来源页且未保存输入仍在。状态变更用例从日历来源进入详情，分别执行审核接受、审核驳回、申请验收和编辑保存；每次先断言服务端调用与页面新状态，再返回并断言仍落在 `/calendar`、底部仍选视图、来源页所选日期文本未被重置。
+- Coverage note: 状态变更路径只在日历来源上验证；个人十大任务面来源的无状态变更返回由既有用例覆盖，未在状态变更后重复四种动作。
 
 #### Scenario: 栈丢失时回到进入前登记的来源
 
@@ -621,8 +628,12 @@ Spec: [spec.md](spec.md)
 - Test/check:
   - [X] pandora_actions/test/field/task_detail/task_detail_return_test.dart::push 进入详情：返回弹出到来源页并保留其未保存输入
   - [X] pandora_actions/test/field/task_detail/task_detail_return_test.dart::深链直达且无来源信息：才退回首页（唯一兜底分支）
-  - [ ] 覆盖缺口：用例的返回都经由页眉返回按钮（`byTooltip('返回上一页')`）触发，未单独模拟系统返回/物理返回键路径，两种方式一致性无直接断言。
-- Assertion scope: 有可弹页面时返回弹出详情回到来源页、无可弹页面时兜底回首页且不退出应用；系统返回路径未单列。
+  - [X] pandora_actions/test/field/navigation/field_return_to_source_test.dart::任务详情页眉返回保留进入前的页面
+  - [X] pandora_actions/test/field/navigation/field_return_to_source_test.dart::任务详情系统返回保留进入前的页面
+  - [X] pandora_actions/test/field/task_detail/task_detail_page_test.dart::有未保存修改时返回需要确认；取消则留在编辑态
+  - [X] pandora_actions/test/field/task_detail/task_detail_page_test.dart::系统返回有未保存修改时同样需要确认，不能直接丢草稿
+- Assertion scope: 有可弹页面时返回弹出详情回到来源页、无可弹页面时兜底回首页且不退出应用。`field_return_to_source_test` 对同一任务详情分别生成页眉返回与系统返回（`handlePopRoute`）两条用例，都断言回到进入前页面且外壳 State 不变；有未保存草稿时，页面用例分别覆盖页眉返回与系统返回弹出确认、取消后仍留在编辑态。
+- Coverage note: 两条路径各自有独立用例，但由同一测试模板生成，未在真机分别触发物理返回键与页眉按钮。
 
 ### Requirement: 创建任务必须至少一个关联人
 

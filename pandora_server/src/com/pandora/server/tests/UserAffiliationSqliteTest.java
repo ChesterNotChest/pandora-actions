@@ -209,4 +209,27 @@ class UserAffiliationSqliteTest {
         assertTrue(facts.find(99L).ledDepartmentIds().isEmpty());
         assertTrue(facts.find(99L).ledTeamIds().isEmpty());
     }
+
+    @Test
+    @DisplayName("真实关系：已停用的部门/团队关系不参与详情投影与职位上限判定")
+    void disabledRelationsDoNotAffectAffiliationOrPositionLimits() {
+        Department engineering = departments.save(new Department("研发部", 1L));
+        Team platform = teams.save(new Team("平台组", engineering.getDeptId(), 2L));
+        UserDepartment membership = userDepartments.save(
+                new UserDepartment(8L, engineering.getDeptId()));
+        membership.setStatus(RecordStatus.DISABLED);
+        userDepartments.save(membership);
+        UserTeam teamMembership = userTeams.save(
+                UserTeam.create(8L, platform.getTeamId()));
+        teamMembership.disable();
+        userTeams.save(teamMembership);
+        entityManager.flush();
+
+        OrganizationAffiliationFacts facts = facts();
+
+        assertTrue(facts.find(8L).departments().isEmpty());
+        assertTrue(facts.find(8L).teams().isEmpty());
+        assertTrue(facts.fitsPosition(8L, Position.ADMIN),
+                "失效关系不应再限制职位变更");
+    }
 }

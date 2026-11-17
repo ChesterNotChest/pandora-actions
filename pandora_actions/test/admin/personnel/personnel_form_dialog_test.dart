@@ -91,6 +91,51 @@ void main() {
     expect(repository.createCallCount, 0);
   });
 
+  testWidgets('职位字段周边不新增授权差异解释文案', (WidgetTester tester) async {
+    final FakePersonnelRepository repository = FakePersonnelRepository();
+
+    Future<void> expectNoAuthorizationCopy() async {
+      final PaperDropdownField<PositionName> position = tester
+          .widget<PaperDropdownField<PositionName>>(
+            find.byKey(const Key('personnel-form-position')),
+          );
+      expect(position.label, '职位');
+      expect(position.hintText, '请选择职位');
+
+      final Iterable<String> visibleTexts = tester
+          .widgetList<Text>(find.byType(Text))
+          .map((Text text) => text.data ?? '')
+          .where((String text) => text.isNotEmpty);
+      for (final String forbidden in <String>[
+        '仅管理员',
+        '管理员可',
+        '权限',
+        '授权',
+        '职位变更',
+      ]) {
+        expect(
+          visibleTexts.where((String text) => text.contains(forbidden)),
+          isEmpty,
+          reason: '职位字段周边不得出现授权差异解释文案「$forbidden」',
+        );
+      }
+    }
+
+    await openForm(tester, repository);
+    await expectNoAuthorizationCopy();
+    await tester.tap(find.text('取消'));
+    await pumpFrames(tester);
+    expect(find.byKey(const Key('personnel-form-position')), findsNothing);
+
+    await openForm(
+      tester,
+      repository,
+      editing: testPersonnel(id: 'u-1', name: '张三'),
+    );
+    expect(find.text('编辑人员资料'), findsOneWidget);
+    await expectNoAuthorizationCopy();
+  });
+
   testWidgets('姓名/电话/身份证号/邮箱边界错误就近显示且不提交', (WidgetTester tester) async {
     tester.view.physicalSize = const Size(1400, 2200);
     tester.view.devicePixelRatio = 1.0;
@@ -155,6 +200,36 @@ void main() {
     );
     expect(controller.values.name.runes.length, 65);
     expect(controller.values.phone.runes.length, 33);
+    expect(repository.createCallCount, 0);
+  });
+
+  testWidgets('无效邮箱、未来生日与电话控制字符就近显示且不提交', (WidgetTester tester) async {
+    tester.view.physicalSize = const Size(1400, 2200);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final repository = FakePersonnelRepository();
+    final controller = await openForm(tester, repository);
+    controller.updateUsername('li-si');
+    controller.updateName('李四');
+    controller.updatePosition(PositionName.staff);
+    controller.updateEmail('abc@def');
+    controller.updateBirthday(DateTime.now().add(const Duration(days: 2)));
+    controller.updatePhone('010\u00001234');
+    await pumpFrames(tester);
+    await tester.tap(find.text('创建人员'));
+    await pumpFrames(tester);
+
+    for (final (key, message) in [
+      ('personnel-form-email', '邮箱格式不正确，请填写如 name@example.com 的地址。'),
+      ('personnel-form-birthday', '生日不能晚于今天。'),
+      ('personnel-form-phone', '电话号码不能包含换行或控制字符。'),
+    ]) {
+      expect(
+        find.descendant(of: find.byKey(Key(key)), matching: find.text(message)),
+        findsOneWidget,
+      );
+    }
     expect(repository.createCallCount, 0);
   });
 

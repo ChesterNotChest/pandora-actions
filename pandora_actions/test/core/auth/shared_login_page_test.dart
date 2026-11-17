@@ -160,6 +160,38 @@ void main() {
       expect(tester.takeException(), isNull, reason: '小屏 + 键盘不得溢出');
     });
 
+    testWidgets('小屏键盘展开时字段错误可滚动查看且不提交', (tester) async {
+      await setSurface(tester, const Size(400, 520));
+      final repository = FakeAuthRepository();
+      final controller = controllerWith(repository: repository);
+
+      await tester.pumpWidget(
+        host(
+          controller: controller,
+          surface: const Size(400, 520),
+          keyboardInset: 320,
+        ),
+      );
+      await tester.ensureVisible(find.byKey(LoginKeys.submitButton));
+      await tester.tap(find.byKey(LoginKeys.submitButton));
+      await settleForm(tester);
+
+      for (final message in ['请输入账号', '请输入密码']) {
+        final error = find.text(message);
+        expect(error, findsOneWidget);
+        await tester.ensureVisible(error);
+        await tester.pumpAndSettle();
+        expect(
+          tester
+              .getRect(error)
+              .overlaps(tester.getRect(find.byKey(LoginKeys.formScroll))),
+          isTrue,
+        );
+      }
+      expect(repository.loginCalls, 0);
+      expect(tester.takeException(), isNull);
+    });
+
     testWidgets('文字放大到 2 倍时不溢出且操作可达', (tester) async {
       await setSurface(tester, const Size(400, 800));
       final controller = controllerWith();

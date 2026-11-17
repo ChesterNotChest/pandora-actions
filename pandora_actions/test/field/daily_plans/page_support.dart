@@ -2,6 +2,8 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pandora_actions/core/theme/app_theme.dart';
+import 'package:pandora_actions/field/features/calendar/calendar_continuous_month_view.dart';
+import 'package:pandora_actions/field/features/daily_plans/daily_plan_models.dart';
 import 'package:pandora_actions/field/features/daily_plans/daily_plans_controller.dart';
 import 'package:pandora_actions/field/features/daily_plans/daily_plans_section.dart';
 import 'package:pandora_actions/field/features/holiday/holiday_store.dart';
@@ -63,4 +65,21 @@ Future<DailyPlansController> pumpDailySection(
   await tester.pump(const Duration(milliseconds: 300));
   await tester.pump(const Duration(milliseconds: 100));
   return controller;
+}
+
+/// 用真实纵向手势滚到相邻月份，直到页头月份标签发生变化。
+Future<void> scrollDailyPlansToAdjacentMonth(WidgetTester tester) async {
+  final String before = tester
+      .widget<Text>(find.byKey(DailyPlansKeys.monthLabel))
+      .data!;
+  final Finder calendar = find.byType(CalendarContinuousMonthView);
+  for (int i = 0; i < 10; i++) {
+    if (tester.widget<Text>(find.byKey(DailyPlansKeys.monthLabel)).data !=
+        before) {
+      return;
+    }
+    await tester.drag(calendar, const Offset(0, -450));
+    await tester.pumpAndSettle();
+  }
+  fail('未能通过真实滚动进入相邻月份');
 }

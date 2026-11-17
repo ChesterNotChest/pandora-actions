@@ -1,6 +1,7 @@
 package com.pandora.server.tests;
 
 import com.pandora.server.requests.AuthDtos;
+import com.pandora.server.repositories.UserRepository;
 import com.pandora.server.schema.AccountStatus;
 import com.pandora.server.schema.AuthChannel;
 import com.pandora.server.schema.Position;
@@ -16,11 +17,13 @@ import org.junit.jupiter.api.Test;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 
 import java.time.Duration;
+import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -90,6 +93,124 @@ class AuthServiceTest {
     }
 
     @Test
+    @DisplayName("员工端访问凭据过期后可用刷新凭据换取新访问凭据")
+    void refreshAfterAccessExpiryRotatesAccess() {
+        givenUser("alice", Position.STAFF, PASSWORD);
+        AuthDtos.LoginResult first = loginField("alice", PASSWORD);
+        assertNotNull(first.refreshToken());
+
+        clock.advance(Duration.ofSeconds(3601));
+        assertThrows(BusinessException.class,
+                () -> auth.currentActorId(bearer(first)));
+
+        AuthDtos.LoginResult refreshed =
+                auth.refresh("Bearer " + first.refreshToken());
+
+        assertNotEquals(first.token(), refreshed.token());
+        assertEquals(first.refreshToken(), refreshed.refreshToken());
+        assertTrue(sessionService.resolve("Bearer " + refreshed.token()).isPresent());
+        assertTrue(sessionService.resolve(bearer(first)).isEmpty(),
+                "刷新不得让旧访问凭据复活");
+    }
+
+    @Test
+    @DisplayName("退出后同族刷新凭据被拒")
+    void logoutRejectsRefreshFamily() {
+        givenUser("alice", Position.STAFF, PASSWORD);
+        AuthDtos.LoginResult result = loginField("alice", PASSWORD);
+
+        auth.logout(bearer(result));
+
+        BusinessException error = assertThrows(BusinessException.class,
+                () -> auth.refresh("Bearer " + result.refreshToken()));
+        assertEquals("UNAUTHENTICATED", error.code());
+        assertTrue(sessionService.resolve(bearer(result)).isEmpty());
+    }
+
+    @Test
+    @DisplayName("停用账号刷新被拒并撤销全部会话")
+    void disabledUserRefreshIsRejectedAndRevokesAccess() {
+        User user = givenUser("alice", Position.STAFF, PASSWORD);
+        AuthDtos.LoginResult result = loginField("alice", PASSWORD);
+        user.setStatus(AccountStatus.DISABLED);
+        users.save(user);
+
+        BusinessException error = assertThrows(BusinessException.class,
+                () -> auth.refresh("Bearer " + result.refreshToken()));
+        assertEquals("UNAUTHENTICATED", error.code());
+        assertTrue(sessionService.resolve(bearer(result)).isEmpty());
+        assertThrows(BusinessException.class,
+                () -> auth.refresh("Bearer " + result.refreshToken()));
+    }
+
+    @Test
+    @DisplayName("管理端登录没有刷新凭据，访问凭据不能当刷新凭据")
+    void adminSessionHasNoRefreshCredential() {
+        givenUser("admin", Position.ADMIN, PASSWORD);
+        AuthDtos.LoginResult admin = auth.loginAdminConsole("admin", PASSWORD, SOURCE);
+
+        assertNull(admin.refreshToken());
+        BusinessException error = assertThrows(BusinessException.class,
+                () -> auth.refresh("Bearer " + admin.token()));
+        assertEquals("UNAUTHENTICATED", error.code());
+    }
+
+    @Test
+    @DisplayName("失败潮的防护计数可观测，指标与日志不含口令和令牌")
+    void guardMetricsCountBurstAndLogsRedactCredentials() {
+        auth = authWith(2, 50);
+        givenUser("metrics-burst", Position.STAFF, PASSWORD);
+        ch.qos.logback.classic.Logger logger =
+                (ch.qos.logback.classic.Logger) org.slf4j.LoggerFactory
+                        .getLogger("pandora.auth");
+        ch.qos.logback.core.read.ListAppender<ch.qos.logback.classic.spi.ILoggingEvent>
+                appender = new ch.qos.logback.core.read.ListAppender<>();
+        appender.start();
+        logger.addAppender(appender);
+        try {
+            for (int i = 0; i < 2; i++) {
+                assertThrows(BusinessException.class,
+                        () -> auth.login("metrics-burst", "wrong-password", SOURCE));
+            }
+            BusinessException blocked = assertThrows(BusinessException.class,
+                    () -> auth.login("metrics-burst", PASSWORD, SOURCE));
+            assertEquals("RATE_LIMITED", blocked.code());
+
+            givenUser("metrics-ok", Position.STAFF, PASSWORD);
+            AuthDtos.LoginResult success =
+                    auth.login("metrics-ok", PASSWORD, SOURCE + "-ok");
+
+            var snapshot = metrics.snapshot();
+            assertEquals(3L, snapshot.get("ATTEMPT"));
+            assertEquals(2L, snapshot.get("FAILURE"));
+            assertEquals(1L, snapshot.get("GUARD_TRIGGERED"));
+            assertEquals(1L, snapshot.get("REJECTED"));
+            assertEquals(1L, snapshot.get("SUCCESS"));
+
+            String logs = appender.list.stream()
+                    .map(ch.qos.logback.classic.spi.ILoggingEvent::getFormattedMessage)
+                    .reduce("", (a, b) -> a + b);
+            assertTrue(logs.contains("event=FAILURE"));
+            assertTrue(logs.contains("event=GUARD_TRIGGERED"));
+            assertTrue(logs.contains("event=REJECTED"));
+            assertTrue(logs.contains("event=SUCCESS"));
+            assertTrue(logs.contains("source=" + SOURCE));
+            assertTrue(logs.contains("account=metrics-burst"));
+            assertTrue(logs.contains("at="));
+            assertFalse(logs.contains(PASSWORD));
+            assertFalse(logs.contains("wrong-password"));
+            assertFalse(logs.contains(success.token()));
+            assertFalse(logs.contains(success.refreshToken()));
+            assertFalse(snapshot.toString().contains(PASSWORD));
+            assertFalse(snapshot.toString().contains(success.token()));
+            assertFalse(snapshot.toString().contains(success.refreshToken()));
+        } finally {
+            logger.detachAppender(appender);
+            appender.stop();
+        }
+    }
+
+    @Test
     @DisplayName("账号不存在、口令错误、账号停用：同一 code、状态与文案")
     void credentialFailuresAreIndistinguishable() {
         givenUser("alice", Position.STAFF, PASSWORD);
@@ -133,10 +254,37 @@ class AuthServiceTest {
     }
 
     @Test
+    void invalidOrDisabledCredentialsNeverReadPosition() {
+        UserRepository repository = org.mockito.Mockito.mock(UserRepository.class);
+        User wrongPasswordUser = org.mockito.Mockito.mock(User.class);
+        User disabledUser = org.mockito.Mockito.mock(User.class);
+        org.mockito.Mockito.when(repository.findByUsername("wrong"))
+                .thenReturn(Optional.of(wrongPasswordUser));
+        org.mockito.Mockito.when(repository.findByUsername("disabled"))
+                .thenReturn(Optional.of(disabledUser));
+        org.mockito.Mockito.when(repository.passwordMatches(wrongPasswordUser, "bad"))
+                .thenReturn(false);
+        org.mockito.Mockito.when(repository.passwordMatches(disabledUser, PASSWORD))
+                .thenReturn(true);
+        org.mockito.Mockito.when(disabledUser.isActive()).thenReturn(false);
+        AuthService underTest = new AuthService(repository, sessionService,
+                new LoginAttemptGuard(clock, 10, 50, 900, 300, 600), metrics, clock);
+
+        for (String[] attempt : new String[][]{{"wrong", "bad"}, {"disabled", PASSWORD}}) {
+            BusinessException failure = assertThrows(BusinessException.class,
+                    () -> underTest.loginAdminConsole(attempt[0], attempt[1], SOURCE));
+            assertEquals("UNAUTHENTICATED", failure.code());
+            assertEquals(401, failure.status());
+        }
+        org.mockito.Mockito.verify(wrongPasswordUser, org.mockito.Mockito.never()).getPosition();
+        org.mockito.Mockito.verify(disabledUser, org.mockito.Mockito.never()).getPosition();
+    }
+
+    @Test
     @DisplayName("同一账号连续失败达到阈值后，正确凭据也被拒绝")
     void accountThresholdBlocksCorrectCredentials() {
         auth = authWith(2, 50);
-        givenUser("alice", Position.STAFF, PASSWORD);
+        User alice = givenUser("alice", Position.STAFF, PASSWORD);
 
         for (int i = 0; i < 2; i++) {
             assertThrows(BusinessException.class,
@@ -147,6 +295,29 @@ class AuthServiceTest {
 
         assertEquals("RATE_LIMITED", blocked.code());
         assertEquals(429, blocked.status());
+        assertEquals(AccountStatus.ENABLED,
+                users.findById(alice.getId()).orElseThrow().getStatus(),
+                "防护不得改写账号状态");
+        assertTrue(users.passwordMatches(alice, PASSWORD), "防护不得改写口令");
+    }
+
+    @Test
+    void failedLoginThresholdAppliesToAdministratorsAndEmployees() {
+        auth = authWith(2, 50);
+        givenUser("rate-admin", Position.ADMIN, PASSWORD);
+        givenUser("rate-staff", Position.STAFF, PASSWORD);
+
+        for (String username : new String[]{"rate-admin", "rate-staff"}) {
+            for (int attempt = 0; attempt < 2; attempt++) {
+                BusinessException failure = assertThrows(BusinessException.class,
+                        () -> auth.loginAdminConsole(username, "wrong-password", SOURCE));
+                assertEquals("UNAUTHENTICATED", failure.code());
+            }
+            BusinessException blocked = assertThrows(BusinessException.class,
+                    () -> auth.loginAdminConsole(username, PASSWORD, SOURCE));
+            assertEquals("RATE_LIMITED", blocked.code());
+            assertEquals(429, blocked.status());
+        }
     }
 
     @Test

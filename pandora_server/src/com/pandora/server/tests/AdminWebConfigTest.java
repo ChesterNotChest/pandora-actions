@@ -61,6 +61,7 @@ class AdminWebConfigTest {
     private static final byte[] INDEX_BYTES;
     private static final byte[] SCRIPT_BYTES;
     private static final byte[] FONT_BYTES;
+    private static final byte[] WASM_BYTES;
     private static final byte[] MUTABLE_ORIGINAL =
             "console.log('mutable-v1');\n".repeat(10).getBytes(StandardCharsets.UTF_8);
     private static final byte[] PLUS_NAME_BYTES =
@@ -79,6 +80,10 @@ class AdminWebConfigTest {
             for (int i = 0; i < FONT_BYTES.length; i++) {
                 FONT_BYTES[i] = (byte) (i % 251);
             }
+            WASM_BYTES = new byte[4096];
+            for (int i = 0; i < WASM_BYTES.length; i++) {
+                WASM_BYTES[i] = (byte) (i % 241);
+            }
 
             write("index.html", INDEX_BYTES);
             write("index.html.gz", gzip(INDEX_BYTES));
@@ -89,7 +94,8 @@ class AdminWebConfigTest {
             write("mutable.js.gz", gzip(MUTABLE_ORIGINAL));
             write("assets/fonts/NotoSansSC-VF.ttf", FONT_BYTES);
             write("assets/fonts/NotoSansSC-VF.ttf.gz", gzip(FONT_BYTES));
-            write("canvaskit/canvaskit.wasm", new byte[] {0, 97, 115, 109});
+            write("canvaskit/canvaskit.wasm", WASM_BYTES);
+            write("canvaskit/canvaskit.wasm.gz", gzip(WASM_BYTES));
             write("manifest.json", "{}".getBytes(StandardCharsets.UTF_8));
             // 文件名含 '+'：URI path 解码不得把它变成空格。
             write("assets/plus+name.js", PLUS_NAME_BYTES);
@@ -202,6 +208,20 @@ class AdminWebConfigTest {
 
         assertEquals("font/ttf", result.getResponse().getContentType());
         assertArrayEquals(FONT_BYTES, gunzip(result.getResponse().getContentAsByteArray()));
+    }
+
+    @Test
+    @DisplayName("引擎 Wasm：gzip 正文解压后与源文件逐字节一致、MIME 为 application/wasm")
+    void wasmGzipMatchesSourceBytes() throws Exception {
+        MvcResult result = mockMvc.perform(get("/admins/canvaskit/canvaskit.wasm")
+                        .header("Accept-Encoding", "gzip"))
+                .andExpect(status().isOk())
+                .andExpect(header().string("Content-Encoding", "gzip"))
+                .andExpect(header().string("Vary", "Accept-Encoding"))
+                .andReturn();
+
+        assertEquals("application/wasm", result.getResponse().getContentType());
+        assertArrayEquals(WASM_BYTES, gunzip(result.getResponse().getContentAsByteArray()));
     }
 
     @Test
