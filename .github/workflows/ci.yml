@@ -23,42 +23,78 @@ jobs:
 
   specs:
     name: specs
-    runs-on: [self-hosted, Linux, X64, pandora-ci]
+    # GitHub-hosted Ubuntu; every tool below is installed in this job instead of
+    # relying on a preinstalled runner image.
+    runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - name: Verify preinstalled specs toolchain
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '22'
+      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
+        with:
+          python-version: '3.12'
+      - name: Install OpenSpec 1.14.1
+        run: npm install --global @fission-ai/openspec@1.14.1
+      - name: Verify specs toolchain
         run: |
-          set -eu
+          set -euo pipefail
           node --version | grep -Eq '^v22\.'
-          python3 --version
+          python --version
           openspec --version | grep -q '1.14.1'
-      - run: python3 scripts/ci/run_checks.py specs
-      - run: python3 scripts/ci/run_checks.py infrastructure
+      - run: python scripts/ci/run_checks.py specs
+      - run: python scripts/ci/run_checks.py infrastructure
 
   backend:
     name: backend
-    runs-on: [self-hosted, Linux, X64, pandora-ci]
-    timeout-minutes: 20
-    # Isolated native MySQL test schemas; never use business databases.
-    # Isolated native MySQL test schemas; never use business databases.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    # Every job receives its own disposable MySQL 8.4 container; no shared
+    # runner configuration and no business database are involved.
+    services:
+      mysql:
+        image: mysql:8.4
+        env:
+          MYSQL_ALLOW_EMPTY_PASSWORD: 'yes'
+          MYSQL_DATABASE: pandora_test
+          MYSQL_ROOT_HOST: '%'
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping --silent"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=24
+    env:
+      PANDORA_MYSQL_TEST: 'true'
+      DB_HOST: 127.0.0.1
+      DB_PORT: '3306'
+      DB_NAME: pandora_test
+      TEST_DB_NAME: pandora_test
+      TEST_MIGRATION_DB_NAME: pandora_test_case_migration
+      DB_USER: root
+      DB_PASSWORD: ''
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - name: Load isolated runner MySQL settings
-        run: bash scripts/ci/runner_mysql_env.sh backend "$GITHUB_ENV"
-      - name: Reset isolated runner test schemas
-        run: bash scripts/ci/runner_mysql_reset.sh backend
-      - name: Verify isolated runner MySQL grants
-        run: bash scripts/ci/runner_mysql_preflight.sh backend
-      - name: Verify preinstalled backend toolchain
+      - uses: actions/setup-java@de7274f081f381c8f8158605e0321c36c376e2e6 # v6.0.1
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: maven
+          cache-dependency-path: pandora_server/pom.xml
+      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
+        with:
+          python-version: '3.12'
+      - name: Verify backend toolchain
         run: |
-          set -eu
+          set -euo pipefail
           java -version 2>&1 | awk -F'"' '/version/ {print $2}' | grep -Eq '^17\.'
-          python3 --version
-      - run: python3 scripts/ci/run_checks.py backend
+          python --version
+      - run: python scripts/ci/run_checks.py backend
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
-        # 报告是诊断产物；上传服务短暂 stalled 不应否定已经通过的测试。
+        # Upload failures must not hide the actual test result.
         continue-on-error: true
         with:
           name: backend-reports
@@ -71,21 +107,30 @@ jobs:
 
   frontend:
     name: frontend
-    runs-on: [self-hosted, Linux, X64, pandora-ci]
-    timeout-minutes: 25
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - name: Verify preinstalled Flutter toolchain
+      - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
+        with:
+          flutter-version: '3.47.5'
+          channel: stable
+          cache: true
+      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
+        with:
+          python-version: '3.12'
+      - name: Verify Flutter toolchain
         run: |
-          set -eu
+          set -euo pipefail
           flutter --version | grep -q 'Flutter 3.47.5'
-          python3 --version
-      - run: python3 scripts/ci/run_checks.py frontend
-      - run: python3 scripts/ci/run_checks.py frontend-build
-      - run: python3 scripts/ci/run_checks.py frontend-android-plugin
+          dart --version
+          python --version
+      - run: python scripts/ci/run_checks.py frontend
+      - run: python scripts/ci/run_checks.py frontend-build
+      - run: python scripts/ci/run_checks.py frontend-android-plugin
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
-        # 报告是诊断产物；上传服务短暂 stalled 不应否定已经通过的测试。
+        # Upload failures must not hide the actual test result.
         continue-on-error: true
         with:
           name: frontend-reports
@@ -97,26 +142,55 @@ jobs:
 
   contract:
     name: contract
-    runs-on: [self-hosted, Linux, X64, pandora-ci]
-    timeout-minutes: 25
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    # Isolated, disposable MySQL 8.4 for contract export only.
+    services:
+      mysql:
+        image: mysql:8.4
+        env:
+          MYSQL_ALLOW_EMPTY_PASSWORD: 'yes'
+          MYSQL_DATABASE: pandora_ci
+          MYSQL_ROOT_HOST: '%'
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping --silent"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=24
+    env:
+      CI_DB_HOST: 127.0.0.1
+      CI_DB_PORT: '3306'
+      CI_DB_NAME: pandora_ci
+      CI_DB_USER: root
+      CI_DB_PASSWORD: ''
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - name: Load isolated runner MySQL settings
-        run: bash scripts/ci/runner_mysql_env.sh contract "$GITHUB_ENV"
-      - name: Reset isolated runner contract schema
-        run: bash scripts/ci/runner_mysql_reset.sh contract
-      - name: Verify isolated runner MySQL grants
-        run: bash scripts/ci/runner_mysql_preflight.sh contract
-      - name: Verify preinstalled contract toolchain
+      - uses: actions/setup-java@de7274f081f381c8f8158605e0321c36c376e2e6 # v6.0.1
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: maven
+          cache-dependency-path: pandora_server/pom.xml
+      - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
+        with:
+          flutter-version: '3.47.5'
+          channel: stable
+          cache: true
+      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
+        with:
+          python-version: '3.12'
+      - name: Verify contract toolchain
         run: |
-          set -eu
+          set -euo pipefail
           java -version 2>&1 | awk -F'"' '/version/ {print $2}' | grep -Eq '^17\.'
           flutter --version | grep -q 'Flutter 3.47.5'
-          python3 --version
-      - run: python3 scripts/ci/run_checks.py contract
+          python --version
+      - run: python scripts/ci/run_checks.py contract
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
-        # 诊断产物上传失败不应覆盖契约检查本身的结论。
+        # Diagnostic upload failure must not override the contract result.
         continue-on-error: true
         with:
           name: contract-diagnostics
@@ -130,7 +204,7 @@ jobs:
     name: quality-gate
     if: always()
     needs: [specs, backend, frontend, contract]
-    runs-on: [self-hosted, Linux, X64, pandora-ci]
+    runs-on: ubuntu-24.04
     timeout-minutes: 2
     steps:
       - name: Require every regression job to succeed
