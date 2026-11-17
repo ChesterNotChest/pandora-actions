@@ -119,7 +119,7 @@ Spec: [spec.md](spec.md)
   - [X] `pandora_server/src/com/pandora/server/tests/OrganizationAccessEndToEndMysqlTest.java::taskReadsAndReviewsUseProductionOrganizationScope`
   - [X] `pandora_server/src/com/pandora/server/tests/OrganizationAccessEndToEndMysqlTest.java::journalReadsUseProductionOrganizationScope`
 - Assertion scope: 真实 MySQL + 生产 UserFactsAdapter；任务列表、详情、审核与日志单条、列表、下级列表对创始人、部门老总、团队长按组织范围放行或拒绝，越界返回 403；任务与日志继续按各自规则判定。
-- Coverage note: 后端 E2E 覆盖任务/日志读取与任务审核按组织范围判定，未执行“先做组织维护写、再读任务/日志”的完整时序。前端组织页没有重复实现跨资源授权。
+- Coverage note: 后端 E2E 覆盖任务/日志读取与任务审核按组织范围判定，缺少“先做组织维护写、再读任务/日志”的完整时序测试。前端组织页没有重复实现跨资源授权。
 
 ### Requirement: 负责人字段可暂不指定
 

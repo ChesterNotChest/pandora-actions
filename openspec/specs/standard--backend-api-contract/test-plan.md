@@ -163,7 +163,7 @@ Spec: [spec.md](spec.md)
 - Test/check:
   - [ ] `manual check: delete pandora_actions/lib/core/api/generated/**, rerun scripts/generate-clients.sh, and compare the generated output`
 - Assertion scope: 计划删除生成目录后重跑生成脚本，确认重新得到与契约一致的生成物，且没有只能手工维护的部分。
-- Coverage note: 现有 `check_contract.py` 会重新生成并 diff，但不会先删除生成目录；删除后重建尚未自动化，也未执行。
+- Coverage note: 现有 `check_contract.py` 会重新生成并 diff，但不会先删除生成目录；删除后重建尚无自动化测试。
 
 ### Requirement: 契约链路纳入持续集成
 

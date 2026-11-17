@@ -222,7 +222,7 @@ Spec: [spec.md](spec.md)
   - [X] scripts/ci/tests/test_check_android_plugin_registrant.py::RegistrantChecks.test_missing_registrant_fails_with_official_instruction
   - [ ] `manual/planned check: run flutter build apk --no-pub in a clean workspace and assert the gate rejects the missing registrant`
 - Assertion scope: 缺注册表检查明确要求先执行官方依赖解析，并警告不要用 `--no-pub` 作为全新工作区首条命令；人工检查计划覆盖真实构建入口拦截。
-- Coverage note: 现有用例只覆盖缺失注册表，不覆盖“注册表存在但过期”或真实 `--no-pub` 构建被拦截；未执行。
+- Coverage note: 现有用例只覆盖缺失注册表，不覆盖“注册表存在但过期”或真实 `--no-pub` 构建被拦截。
 
 ### Requirement: 干净工作区与 cherry-pick 后从锁定依赖重建
 
@@ -240,7 +240,7 @@ Spec: [spec.md](spec.md)
 - Test/check:
   - [ ] `manual/planned check: cherry-pick the change into a fresh worktree and run scripts/build-field-apk.py`
 - Assertion scope: 计划把提交 cherry-pick 到没有依赖解析结果和构建产物的新工作区后执行标准构建，确认按锁文件和源码重新生成注册表与产物。
-- Coverage note: 没有现成的 cherry-pick 干净构建检查；未执行。
+- Coverage note: 没有现成的 cherry-pick 干净构建检查。
 
 #### Scenario: 锁文件或依赖变化
 
