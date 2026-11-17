@@ -1,8 +1,11 @@
+import contextlib
 import importlib.util
+import io
 from pathlib import Path
 import subprocess
 import tempfile
 import unittest
+from unittest.mock import patch
 
 spec = importlib.util.spec_from_file_location("check_no_docs", Path(__file__).resolve().parents[1] / "check_no_docs.py")
 module = importlib.util.module_from_spec(spec)
@@ -40,6 +43,28 @@ class NoDocsTest(unittest.TestCase):
         p.parent.mkdir(parents=True)
         p.write_text("ignored")
         self.assertEqual(module.find_docs(self.root), [])
+
+    def test_main_reports_root_docs_and_exits_nonzero(self):
+        (self.root / "docs").mkdir()
+        errors = io.StringIO()
+        with patch.object(module, "ROOT", self.root), contextlib.redirect_stderr(errors):
+            self.assertEqual(module.main(), 1)
+        self.assertIn("docs/", errors.getvalue())
+
+    def test_main_reports_nested_docs_and_exits_nonzero(self):
+        p = self.root / "module/docs/file.md"
+        p.parent.mkdir(parents=True)
+        p.write_text("content")
+        errors = io.StringIO()
+        with patch.object(module, "ROOT", self.root), contextlib.redirect_stderr(errors):
+            self.assertEqual(module.main(), 1)
+        self.assertIn("module/docs/file.md", errors.getvalue())
+
+    def test_main_passes_clean_tree(self):
+        output = io.StringIO()
+        with patch.object(module, "ROOT", self.root), contextlib.redirect_stdout(output):
+            self.assertEqual(module.main(), 0)
+        self.assertIn("通过", output.getvalue())
 
 
 if __name__ == "__main__":

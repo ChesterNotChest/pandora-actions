@@ -44,6 +44,91 @@ class ContractTest(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, 'Contract drift'):
                 compare({'openapi': '3.1.0', 'paths': {'/added': {}}}, path)
 
+    def test_paginated_operations_use_shared_defaults_and_result_shape(self):
+        document = json.loads((ROOT / 'pandora_server/openapi.json').read_text(encoding='utf-8'))
+        operations = 0
+        for path, methods in document['paths'].items():
+            for method, operation in methods.items():
+                if not isinstance(operation, dict):
+                    continue
+                parameters = {
+                    parameter.get('name'): parameter
+                    for parameter in operation.get('parameters', [])
+                    if isinstance(parameter, dict)
+                }
+                if 'page' not in parameters and 'size' not in parameters:
+                    continue
+                operations += 1
+                with self.subTest(path=path, method=method):
+                    self.assertEqual(parameters['page']['schema']['default'], 0)
+                    self.assertEqual(parameters['size']['schema']['default'], 20)
+        self.assertGreaterEqual(operations, 10, 'the shared paging contract is not exercised')
+
+        page_schemas = [
+            schema for name, schema in document['components']['schemas'].items()
+            if name.startswith('PageResult')
+        ]
+        self.assertTrue(page_schemas, 'no PageResult schema in the contract')
+        for schema in page_schemas:
+            with self.subTest(schema=list(schema.get('properties', {}))):
+                self.assertEqual(
+                    set(schema['properties']),
+                    {'items', 'page', 'size', 'total', 'last'},
+                )
+
+    def test_collection_and_non_collection_paths_keep_their_names(self):
+        document = json.loads((ROOT / 'pandora_server/openapi.json').read_text(encoding='utf-8'))
+        paths = document['paths']
+        for path in (
+            '/api/tasks',
+            '/api/teams',
+            '/api/teams/{teamId}/members',
+            '/api/users',
+            '/api/departments',
+            '/api/tags',
+            '/api/comments',
+            '/api/notifications',
+        ):
+            with self.subTest(collection=path):
+                self.assertIn(path, paths)
+        for path in (
+            '/api/departments/count',
+            '/api/goals/count',
+            '/api/teams/count',
+            '/api/users/active-count',
+            '/api/tasks/completion-rate',
+            '/api/notifications/unread-count',
+        ):
+            with self.subTest(non_collection=path):
+                self.assertIn(path, paths)
+
+    def test_contract_snapshots_are_tracked(self):
+        result = subprocess.run(
+            ['git', '-C', str(ROOT), 'ls-files', '--error-unmatch',
+             'pandora_server/openapi.json', 'pandora_actions/openapi/openapi.json'],
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            text=True,
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn('pandora_server/openapi.json', result.stdout)
+        self.assertIn('pandora_actions/openapi/openapi.json', result.stdout)
+
+    def test_both_entrypoints_use_the_shared_generated_boundary(self):
+        generated = ROOT / 'pandora_actions/lib/core/api/generated'
+        self.assertTrue((generated / 'openapi.swagger.dart').is_file())
+        client_index = (generated / 'client_index.dart').read_text(encoding='utf-8')
+        self.assertIn("openapi.swagger.dart' show Openapi", client_index)
+
+        for relative in (
+            'pandora_actions/lib/field/api/field_api.dart',
+            'pandora_actions/lib/admin/shell/admin_backend_dependencies.dart',
+        ):
+            source = (ROOT / relative).read_text(encoding='utf-8')
+            with self.subTest(client=relative):
+                self.assertIn('BackendApi', source)
+                self.assertIn('Openapi', source)
+
     def test_integrated_contract_keeps_tag_and_avatar_surfaces(self):
         server = json.loads((ROOT / 'pandora_server/openapi.json').read_text(encoding='utf-8'))
         client = json.loads((ROOT / 'pandora_actions/openapi/openapi.json').read_text(encoding='utf-8'))

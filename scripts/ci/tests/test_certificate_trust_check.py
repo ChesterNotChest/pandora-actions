@@ -100,6 +100,16 @@ class CertificateTrustCheckTest(unittest.TestCase):
         self.assertIn('有效期', error.getvalue())
         self.assertIn('重新构建', error.getvalue())
 
+    def test_not_yet_valid_certificate_fails_at_entrypoint(self):
+        error = io.StringIO()
+        with patch.object(check, 'fetch_certificate', return_value=self.der):
+            with patch.object(check.time, 'time', return_value=time.time() - 3 * 86400):
+                with contextlib.redirect_stderr(error):
+                    result = check.main(['--host', 'localhost', '--fingerprint', self.fingerprint])
+        self.assertEqual(result, 1)
+        self.assertIn('有效期', error.getvalue())
+        self.assertIn('重新构建', error.getvalue())
+
     def test_wrong_host_fails_at_entrypoint(self):
         error = io.StringIO()
         with patch.object(check, 'fetch_certificate', return_value=self.der):
