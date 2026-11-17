@@ -303,7 +303,7 @@
 
 - Test/check:
   - [X] pandora_server/src/com/pandora/server/tests/UserServiceTest.java::详情返回在职天数派生字段：新建账号同日为 0
-  - [X] pandora_server/src/com/pandora/server/entity/User.java:1-60（源码人工复核，非自动化断言）：实体与迁移没有 employmentDays 存储列
+  - [X] pandora_server/src/com/pandora/server/schema/User.java（源码人工复核，非自动化断言）：实体没有 employmentDays 字段
 - Assertion scope: 详情实时返回派生值且不落库；实体无对应列由源码人工复核佐证。
 
 ### Requirement: 本人资料更新不改变归属与密码
@@ -861,7 +861,7 @@
 
 - Test/check:
   - [X] pandora_server/src/com/pandora/server/tests/PasswordPolicyBoundaryTest.java::minimumRetainsUtf16LengthSemantics
-  - [X] pandora_server/src/com/pandora/server/lib/security/PasswordPolicy.java:1-60（源码人工复核，非自动化断言）：规则只校验长度，不含字符类别要求
+  - [X] pandora_server/src/com/pandora/server/services/PasswordPolicy.java::requireAcceptable（源码人工复核，非自动化断言）：拒绝空白并校验长度，不含字符类别要求
 - Assertion scope: 长度边界有用例；「无复杂度要求」由源码人工复核佐证。
 
 #### Scenario: 纯空白不是有效口令
@@ -889,7 +889,7 @@
 
 - Test/check:
   - [X] pandora_server/src/com/pandora/server/tests/PasswordContractTest.java::不双重散列：重写一次后仍只有一个散列层
-  - [X] pandora_server/src/com/pandora/server/repository/UserRepository.java:1-80（源码人工复核，非自动化断言）：散列转换收敛在仓储入口
+  - [X] pandora_server/src/com/pandora/server/repositories/UserRepository.java::saveWithPassword（源码人工复核，非自动化断言）：仓储入口负责散列转换
 - Assertion scope: 重复写入不叠加散列层；统一入口由源码人工复核佐证。
 
 #### Scenario: 同一密码两次入库不可比
@@ -944,8 +944,8 @@
 #### Scenario: 更改他人密码
 
 - Test/check:
-  - [X] pandora_server/src/com/pandora/server/controller/PasswordController.java:1-60（源码人工复核，非自动化断言）：改密入口只作用于当前会话用户，无目标用户参数
-- Assertion scope: 改密入口只作用于本人；他人改密路径不存在（人工复核），前端无法经该入口指定他人。
+  - [X] pandora_server/src/com/pandora/server/controller/ProfileController.java::changePassword（源码人工复核，非自动化断言）：本人改密入口使用当前会话用户，无目标用户参数
+- Assertion scope: 本人改密入口使用当前会话用户，不接受目标用户参数；另有受权限约束的管理员密码重置入口。
 
 #### Scenario: 失败不改变有效密码
 
