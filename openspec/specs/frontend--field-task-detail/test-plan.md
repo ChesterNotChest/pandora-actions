@@ -607,9 +607,12 @@ Spec: [spec.md](spec.md)
   - [X] pandora_actions/test/field/task_detail/task_detail_return_test.dart::从日历进入：返回日历栏根，所选日期不被重置为今天
   - [X] pandora_actions/test/field/task_detail/task_detail_return_test.dart::从个人十大任务面进入：返回该面而不是日志面或首页
   - [X] pandora_actions/test/field/task_detail/task_detail_return_test.dart::push 进入详情：返回弹出到来源页并保留其未保存输入
-  - [ ] pandora_actions/test/field/task_detail/task_detail_return_test.dart::状态变更后返回仍在原来源且登记来源未被清空（planned, 未创建）
-- Assertion scope: 从日历（日期保留）、个人十大任务面与 push 进入后经页眉返回回到来源页且未保存输入仍在。
-- Coverage note: **部分覆盖**：现有用例只在未做审核、驳回、申请验收或编辑等状态变更时进出详情；没有用例在状态变更引起页面重建后再返回并断言登记来源未被清空。计划中的用例尚未创建。
+  - [X] pandora_actions/test/field/task_detail/task_detail_return_test.dart::审核接受后返回仍在原来源且所选日期保留
+  - [X] pandora_actions/test/field/task_detail/task_detail_return_test.dart::审核驳回后返回仍在原来源且所选日期保留
+  - [X] pandora_actions/test/field/task_detail/task_detail_return_test.dart::申请验收后返回仍在原来源且所选日期保留
+  - [X] pandora_actions/test/field/task_detail/task_detail_return_test.dart::编辑保存后返回仍在原来源且所选日期保留
+- Assertion scope: 从日历（日期保留）、个人十大任务面与 push 进入后经页眉返回回到来源页且未保存输入仍在。状态变更用例从日历来源进入详情，分别执行审核接受、审核驳回、申请验收和编辑保存；每次先断言服务端调用与页面新状态，再返回并断言仍落在 `/calendar`、底部仍选视图、来源页所选日期文本未被重置。
+- Coverage note: 状态变更路径只在日历来源上验证；个人十大任务面来源的无状态变更返回由既有用例覆盖，未在状态变更后重复四种动作。
 
 #### Scenario: 栈丢失时回到进入前登记的来源
 

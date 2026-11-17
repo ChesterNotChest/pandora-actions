@@ -49,46 +49,46 @@ Spec: [spec.md](spec.md)
 #### Scenario: 非当前月出现回到本月
 
 - Test/check:
-  - [ ] pandora_actions/test/field/daily_plans/daily_plans_calendar_test.dart::非当前月显示回到本月图标与底部小字且具有无障碍名称（planned, 未创建）
-- Assertion scope: 计划断言滚动到相邻月份后月份区出现「回到本月」图标与可见底部小字、语义名称和提示准确，且不以额外一行文字按钮呈现。
-- Coverage note: **未创建**。现有 `daily_plans_calendar_test.dart` 只覆盖跨月滚动与日期内容，未断言每日事项页头的「回到本月」动作；实现中的 `DailyPlansKeys.backToCurrentMonth` 尚无对应页面测试。
+  - [X] pandora_actions/test/field/daily_plans/daily_plans_calendar_test.dart::非当前月显示回到本月图标与底部小字且具有无障碍名称
+- Assertion scope: 用真实纵向拖动进入相邻月份后，断言「回到本月」动作存在；小字为单行且 `didExceedMaxLines=false`，文字颜色等于页头 `HomePalette.ink`；动作有 tooltip 与语义名称「回到本月」，不以额外文字按钮呈现，命中高度 48、宽度不少于 48。
+- Coverage note: 该用例在 390×844/1.0 下断言；窄屏 1.3 倍字号由「窄屏与放大字号」用例补证。
 
 #### Scenario: 当前月不占位
 
 - Test/check:
-  - [ ] pandora_actions/test/field/daily_plans/daily_plans_calendar_test.dart::当前月不呈现回到本月也不保留占位或置灰控件（planned, 未创建）
-- Assertion scope: 计划断言业务当前月时不存在「回到本月」动作，也不存在占用其位置的占位/置灰控件。
-- Coverage note: **未创建**。该分支目前没有自动化断言。
+  - [X] pandora_actions/test/field/daily_plans/daily_plans_calendar_test.dart::当前月不呈现回到本月也不保留占位或置灰控件
+- Assertion scope: 业务当前月 2026.11 时，月标签为 `2026.11`；`DailyPlansKeys.backToCurrentMonth`、文字「回到本月」和对应语义均不存在；页头高度仍为 112，新建入口仍在。
+- Coverage note: 没有逐一枚举所有可能占位 Widget；以动作 key/文字/语义均不存在且页头尺寸不变证明没有动作占位。
 
 #### Scenario: 点击回到本月
 
 - Test/check:
-  - [ ] pandora_actions/test/field/daily_plans/daily_plans_calendar_test.dart::点击回到本月回到业务当前月并定位今天且保留已有事项（planned, 未创建）
-- Assertion scope: 计划断言点击图标或底部文字后月历回到业务当前月、定位业务今天，已有事项和编辑入口仍可用。
-- Coverage note: **未创建**。共享日历的「回到本月」测试渲染的是本人任务月历，不是每日事项卡，不能替代本场景。
+  - [X] pandora_actions/test/field/daily_plans/daily_plans_calendar_test.dart::点击回到本月回到业务当前月并定位今天且保留已有事项
+- Assertion scope: 先从当前月真实滚动到相邻月，再点击「回到本月」；断言月标签恢复 `2026.11`、动作消失、11 月 5 日的事项条仍在；今日日期格 `dayTarget(2026-11-05)` 的中心仍落在日历卡内；点击新建入口仍打开编辑器。
+- Coverage note: “定位今天”以今日日期格中心仍在日历可视范围内证明，没有读取精确滚动 offset。
 
 #### Scenario: 窄屏与放大字号
 
 - Test/check:
-  - [ ] pandora_actions/test/field/daily_plans/daily_plans_visual_geometry_test.dart::360×800 1.3 倍字号非当前月回到本月完整可达且不溢出（planned, 未创建）
-- Assertion scope: 计划断言 360 宽、1.3 倍字号下「回到本月」图标与底部文字完整可达，不溢出、不遮挡月份、新建入口或相邻内容。
-- Coverage note: **未创建**。现有 `daily_plans_visual_geometry_test.dart` 的 360×800/1.3 用例只检查日期与两条事项不重叠，没有检查页头动作。
+  - [X] pandora_actions/test/field/daily_plans/daily_plans_visual_geometry_test.dart::360×800 1.3 倍字号非当前月回到本月完整可达且不溢出
+- Assertion scope: 360×800、1.3 倍字号下真实滚动到相邻月；「回到本月」高度约 48、宽度不少于 48，底部小字 `didExceedMaxLines=false`；动作矩形不与月份标签或新建入口相交；tooltip 存在且无布局异常。
+- Coverage note: 只断言几何、单行与无重叠，没有做像素截图比对。
 
 ### Requirement: 每日事项卡页级图标动作底部小字
 
 #### Scenario: 新建动作显示底部小字
 
 - Test/check:
-  - [ ] pandora_actions/test/field/daily_plans/daily_plans_calendar_test.dart::新建动作显示底部新建小字且不增高卡头（planned, 未创建）
-- Assertion scope: 计划断言加号下方显示单行「新建」小字，卡片标题、月份与星期表头位置不变，点击仍打开新建表单。
-- Coverage note: **未创建**。实现中的 `_HomePlusButton` 已渲染「新建」文字，但现有测试只通过 tooltip「新建任务」或编辑结果间接操作，没有断言该可见小字或卡头几何。
+  - [X] pandora_actions/test/field/daily_plans/daily_plans_calendar_test.dart::新建动作显示底部新建小字且不增高卡头
+- Assertion scope: 加号按钮内存在单行「新建」小字，颜色等于 `HomePalette.ink`；按钮 tooltip 与语义名称均为「新建每日事项」；页头高度仍为 112，加号命中范围恰为 48×48，小字中心位于按钮矩形内；点击按钮打开编辑器。
+- Coverage note: “卡片标题、月份与星期表头位置不被增高或挤动”由页头固定 112 高与按钮/小字结构断言证明，没有逐项读取每个标题的基线。
 
 #### Scenario: 底部小字不溢出
 
 - Test/check:
-  - [ ] pandora_actions/test/field/daily_plans/daily_plans_visual_geometry_test.dart::360×800 1.3 倍字号新建小字单行且与加号共用命中范围（planned, 未创建）
-- Assertion scope: 计划断言 360 宽、1.3 倍字号下「新建」保持单行、与加号共用同一命中范围且不溢出按钮或遮挡月份与相邻内容。
-- Coverage note: **未创建**。现有窄屏几何用例没有检查新建动作的小字或命中范围。
+  - [X] pandora_actions/test/field/daily_plans/daily_plans_visual_geometry_test.dart::360×800 1.3 倍字号新建小字单行且与加号共用命中范围
+- Assertion scope: 360×800、1.3 倍字号下「新建」为单行（`maxLines=1`、`softWrap=false`）且 `didExceedMaxLines=false`；加号命中范围不少于 48×48，小字中心在按钮矩形内，按钮矩形不与月份标签相交；无布局异常。
+- Coverage note: 未做像素截图比对；“与加号共用同一命中范围”以同一按钮内的子树与中心点归属证明。
 
 ### Requirement: 每日前两条与隐藏计数
 

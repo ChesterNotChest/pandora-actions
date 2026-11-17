@@ -529,9 +529,8 @@ Spec: [spec.md](spec.md)
 
 - Test/check:
   - [X] pandora_actions/test/field/person_calendar/person_detail_avatar_test.dart::人员详情从统一认证端口显示真实头像
-  - [ ] pandora_actions/test/field/person_calendar/person_detail_avatar_test.dart::详情真实头像加载时姓名与职位保持原数据（planned, 未创建）
-- Assertion scope: 人员详情头像槽内部渲染真实 `Image`，不出现文字回退，无异常；现有 locator 未断言姓名文本或职位。
-- Coverage note: 同文件另一用例只断言 `person-detail-name` key 存在，未断言其文本；`person-detail-position` 没有断言。待创建的计划用例用于覆盖“姓名与职位仍按原数据呈现”。
+  - [X] pandora_actions/test/field/person_calendar/person_detail_avatar_test.dart::详情真实头像加载时姓名与职位保持原数据
+- Assertion scope: 人员详情头像槽内部渲染真实 `Image`，不出现文字回退；姓名文本仍为「张三」、职位文本仍为「员工」；认证端口以目标 id `77` 读取头像（`77:cached`），无异常。
 
 #### Scenario: 无头像或失败
 
@@ -545,9 +544,9 @@ Spec: [spec.md](spec.md)
 
 - Test/check:
   - [X] pandora_actions/test/field/person_calendar/person_detail_avatar_test.dart::人员详情已有头像槽使用统一头像组件并保留文字回退
-  - [ ] pandora_actions/test/field/person_calendar/person_detail_avatar_test.dart::头像三态下日历任务与滚动布局不变（planned, 未创建）
-- Assertion scope: 头像测试在真实人员日历页中加载任务数据并断言 `takeException()` 为空；姓名存在。
-- Coverage note: 只证明页面可加载、无异常；没有对日历几何、任务列表或滚动位置在头像三态下保持不变的断言。
+  - [X] pandora_actions/test/field/person_calendar/person_detail_avatar_test.dart::头像加载、成功、失败三态下日历任务与滚动布局不变
+- Assertion scope: 同一已授权页面依次处于头像读取挂起、真实图片成功、读取失败三种状态；日历卡矩形、月任务条矩形与月历内部滚动 offset 在三种状态下完全相同。挂起和失败时显示文字回退，成功时显示真实 `Image`；测试结束无异常。
+- Coverage note: 三态通过同一页面的 pending→success→failure 转换覆盖，没有分别重建三个独立页面；几何断言使用 `Rect` 与滚动 offset，未做像素截图比对。
 
 ### Requirement: 人员工作月历连续浏览
 
@@ -563,6 +562,6 @@ Spec: [spec.md](spec.md)
 
 - Test/check:
   - [X] pandora_actions/test/field/person_calendar/person_calendar_window_loading_test.dart::windowSwitch403_clearsPreviousAuthorizedData
-  - [ ] pandora_actions/test/field/person_calendar/person_calendar_continuous_mode_test.dart::连续滚动中目标人员任务或日志读取被拒绝时清空未授权内容（planned, 未创建）
-- Assertion scope: 已授权页面在切换到相邻月份时概览返回 403，页面进入整页“没有访问权限”，身份、联系方式、完成率、日历卡、日志 marker、姓名/电话/邮箱与旧任务条全部消失。
-- Coverage note: **部分覆盖**：403 用例通过上一月按钮切换窗口，不经过连续月历滚动；没有用例在连续滚动路径注入任务或日志拒绝。连续滚动用例只使用成功仓储，不能证明滚动中的权限变化处理。
+  - [X] pandora_actions/test/field/person_calendar/person_calendar_continuous_mode_test.dart::连续滚动时日志读取被拒绝清空旧授权内容
+- Assertion scope: 403 用例通过上一月按钮切换窗口，页面进入整页“没有访问权限”，身份、联系方式、完成率、日历卡、日志 marker、姓名/电话/邮箱与旧任务条全部消失。连续滚动用例先在 10 月完成授权渲染并确认姓名、任务条和日志 marker 在场，再把 11 月日志读取改为 `permissionDenied`，通过真实纵向滚动触发新月份窗口；页面进入整页“没有访问权限”，同样的旧授权内容全部消失且无异常。
+- Coverage note: 连续滚动路径只注入日志源拒绝；任务源拒绝会走同一 `_deny` 清空合同，但没有在滚动路径单独注入验证。窗口切换路径的 403 用例仍保留。
