@@ -43,8 +43,9 @@ Spec: [spec.md](spec.md)
 #### Scenario: 不新增解释性文案
 
 - Test/check:
-  - [ ] 计划检查：职位字段与职位变更控件周边不新增授权差异说明文案（当前无自动化断言）
-- Coverage note: 现有表单测试只断言字段错误与控件存在，没有断言这类解释性文案的缺失。
+  - [X] `pandora_actions/test/admin/personnel/personnel_form_dialog_test.dart::职位字段周边不新增授权差异解释文案`
+- Assertion scope: 新建与编辑表单的职位字段仅显示既有字段标签“职位”和提示“请选择职位”；可见文本中不出现“仅管理员/管理员可/权限/授权/职位变更”等授权差异解释。
+- Coverage note: 这是负向文案守卫，只覆盖当前表单可见文本与列出的措辞；不会阻止未来以其他措辞新增解释性文案。
 
 ### Requirement: 完整的人员生命周期
 

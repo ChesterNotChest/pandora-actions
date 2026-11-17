@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pandora_actions/field/features/calendar/calendar_metrics.dart';
 import 'package:pandora_actions/field/features/calendar/calendar_models.dart';
@@ -86,4 +88,86 @@ void main() {
     expect(find.byKey(CalendarKeys.holidayBadge(octoberRest)), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets('连续滚动期间旧区间响应迟到不回退共享日期标记', (WidgetTester tester) async {
+    final DateTime sharedDate = DateTime.utc(2026, 10, 1);
+    final repository = _LateOldRangeHolidayRepository(sharedDate);
+    final store = HolidayCalendarStore(repository: repository);
+    addTearDown(store.dispose);
+    addTearDown(() {
+      if (!repository.oldRangeGate.isCompleted) {
+        repository.oldRangeGate.complete();
+      }
+    });
+
+    await pumpCalendarPage(
+      tester,
+      repository: FakeCalendarRepository(),
+      holidayCalendarStore: store,
+    );
+    for (int i = 0; i < 10 && repository.reads.isEmpty; i++) {
+      await tester.pump(const Duration(milliseconds: 20));
+    }
+    expect(repository.reads, hasLength(1), reason: '首屏应先发起旧区间请求');
+
+    await tester.drag(
+      find.byKey(CalendarKeys.monthGrid),
+      const Offset(0, -250),
+    );
+    await tester.pumpAndSettle();
+    expect(repository.reads.length, greaterThan(1), reason: '连续滚动应发起新区间请求');
+
+    final Finder badge = find.byKey(CalendarKeys.holidayBadge(sharedDate));
+    expect(badge, findsOneWidget);
+    expect(
+      find.descendant(of: badge, matching: find.text('班')),
+      findsOneWidget,
+      reason: '新区间返回后共享日期应显示补班',
+    );
+
+    repository.oldRangeGate.complete();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 50));
+
+    expect(badge, findsOneWidget);
+    expect(
+      find.descendant(of: badge, matching: find.text('班')),
+      findsOneWidget,
+      reason: '旧区间迟到不得把共享日期回退为休息',
+    );
+    expect(find.descendant(of: badge, matching: find.text('休')), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+}
+
+class _LateOldRangeHolidayRepository extends FakeHolidayCalendarRepository {
+  _LateOldRangeHolidayRepository(this.sharedDate);
+
+  final DateTime sharedDate;
+  final Completer<void> oldRangeGate = Completer<void>();
+
+  @override
+  Future<List<HolidayCalendarDay>> readRange({
+    required DateTime from,
+    required DateTime toExclusive,
+  }) async {
+    reads.add((from: from, toExclusive: toExclusive));
+    if (reads.length == 1) {
+      await oldRangeGate.future;
+      return completeHolidayRange(
+        from: from,
+        toExclusive: toExclusive,
+        overrides: <DateTime, HolidayCalendarDay>{
+          sharedDate: holidayDay(sharedDate, HolidayCalendarKind.holidayRest),
+        },
+      );
+    }
+    return completeHolidayRange(
+      from: from,
+      toExclusive: toExclusive,
+      overrides: <DateTime, HolidayCalendarDay>{
+        sharedDate: holidayDay(sharedDate, HolidayCalendarKind.makeupWork),
+      },
+    );
+  }
 }

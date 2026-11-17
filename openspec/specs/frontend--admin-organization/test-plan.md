@@ -116,8 +116,10 @@ Spec: [spec.md](spec.md)
 #### Scenario: 组织范围不改写其他资源权限
 
 - Test/check:
-  - [ ] 计划新增回归：组织范围维护只影响组织动作，任务/日志等资源权限不变（当前无自动化用例）
-- Coverage note: 现有组织测试只验证组织维护资格与页面动作，未覆盖任务、日志等资源权限不因组织归属获得或失去；真实缺口。
+  - [X] `pandora_server/src/com/pandora/server/tests/OrganizationAccessEndToEndMysqlTest.java::taskReadsAndReviewsUseProductionOrganizationScope`
+  - [X] `pandora_server/src/com/pandora/server/tests/OrganizationAccessEndToEndMysqlTest.java::journalReadsUseProductionOrganizationScope`
+- Assertion scope: 真实 MySQL + 生产 UserFactsAdapter；任务列表、详情、审核与日志单条、列表、下级列表对创始人、部门老总、团队长按组织范围放行或拒绝，越界返回 403；任务与日志继续按各自规则判定。
+- Coverage note: 后端 E2E 覆盖任务/日志读取与任务审核按组织范围判定，未执行“先做组织维护写、再读任务/日志”的完整时序；该 MySQL 用例本 worktree 未运行。前端组织页没有重复实现跨资源授权。
 
 ### Requirement: 负责人字段可暂不指定
 

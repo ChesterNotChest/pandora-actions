@@ -91,6 +91,51 @@ void main() {
     expect(repository.createCallCount, 0);
   });
 
+  testWidgets('职位字段周边不新增授权差异解释文案', (WidgetTester tester) async {
+    final FakePersonnelRepository repository = FakePersonnelRepository();
+
+    Future<void> expectNoAuthorizationCopy() async {
+      final PaperDropdownField<PositionName> position = tester
+          .widget<PaperDropdownField<PositionName>>(
+            find.byKey(const Key('personnel-form-position')),
+          );
+      expect(position.label, '职位');
+      expect(position.hintText, '请选择职位');
+
+      final Iterable<String> visibleTexts = tester
+          .widgetList<Text>(find.byType(Text))
+          .map((Text text) => text.data ?? '')
+          .where((String text) => text.isNotEmpty);
+      for (final String forbidden in <String>[
+        '仅管理员',
+        '管理员可',
+        '权限',
+        '授权',
+        '职位变更',
+      ]) {
+        expect(
+          visibleTexts.where((String text) => text.contains(forbidden)),
+          isEmpty,
+          reason: '职位字段周边不得出现授权差异解释文案「$forbidden」',
+        );
+      }
+    }
+
+    await openForm(tester, repository);
+    await expectNoAuthorizationCopy();
+    await tester.tap(find.text('取消'));
+    await pumpFrames(tester);
+    expect(find.byKey(const Key('personnel-form-position')), findsNothing);
+
+    await openForm(
+      tester,
+      repository,
+      editing: testPersonnel(id: 'u-1', name: '张三'),
+    );
+    expect(find.text('编辑人员资料'), findsOneWidget);
+    await expectNoAuthorizationCopy();
+  });
+
   testWidgets('姓名/电话/身份证号/邮箱边界错误就近显示且不提交', (WidgetTester tester) async {
     tester.view.physicalSize = const Size(1400, 2200);
     tester.view.devicePixelRatio = 1.0;
