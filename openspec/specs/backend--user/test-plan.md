@@ -1027,17 +1027,19 @@ Spec: [spec.md](spec.md)
 #### Scenario: 攻击量可观测
 
 - Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/AuthServiceTest.java::失败潮的防护计数可观测，指标与日志不含口令和令牌
   - [X] pandora_server/src/com/pandora/server/tests/LoginAttemptGuardTest.java::来源维度跨账号生效，且成功登录不清来源计数
-  - [ ] 覆盖缺口：防护计数暴露为可观测指标的接线没有用例（metrics 端点断言缺失）。
-- Assertion scope: 失败计数按账号与来源累计可查询（守卫级）；指标暴露的端到端断言缺失。
+  - [ ] 覆盖缺口：`AuthMetrics.snapshot()` 只有全局事件计数，没有来源/时间维度、过滤参数或查询接口；日志虽含 `source`/`at`，但不能按来源与时间过滤。规格要求的“可按来源与时间过滤”未实现。
+- Assertion scope: 连续失败、触发防护、被拒绝与成功可由 `AuthMetrics.snapshot()` 的 ATTEMPT/FAILURE/GUARD_TRIGGERED/REJECTED/SUCCESS 计数看出；守卫级来源计数可查询。
 
 #### Scenario: 指标不含凭据
 
 - Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/AuthServiceTest.java::失败潮的防护计数可观测，指标与日志不含口令和令牌
   - [X] pandora_server/src/com/pandora/server/tests/AuditRedactionTest.java::snapshotsOmitSecretsAndRawPayload
   - [X] pandora_server/src/com/pandora/server/tests/AuditRedactionTest.java::rawRequestAndSensitiveFieldsAreAbsent
-  - [ ] 覆盖缺口：登录防护指标侧的脱敏没有专测，现有脱敏断言在审计日志侧。
-- Assertion scope: 审计快照不含秘密与原始载荷；指标侧脱敏断言缺失。
+- Assertion scope: 认证日志与 `AuthMetrics.snapshot()` 不含明文口令、错误口令、访问令牌或刷新令牌；审计快照同样不含秘密与原始载荷。
+- Coverage note: 未检查请求 URL 内容；当前也没有 actuator/HTTP 指标端点可断言，指标只存在于进程内 `AuthMetrics`。
 
 ### Requirement: 会话凭据退出后在服务端撤销且员工端长期保持
 
@@ -1066,50 +1068,61 @@ Spec: [spec.md](spec.md)
 #### Scenario: 员工端长期关闭后刷新
 
 - Test/check:
-  - [X] pandora_server/src/com/pandora/server/services/AuthSessionService.java:205-270（源码人工复核，非自动化断言）：FIELD 会话凭据过期时用长期刷新凭据换取新访问凭据，家族撤销检查先于签发
-  - [ ] 覆盖缺口：刷新签发与到期的服务端用例不存在（AuthSessionService 无刷新分支测试）；行为仅由源码人工复核佐证。
-- Assertion scope: 长期关闭后经刷新凭据换新访问凭据为源码人工复核；服务端刷新路径无自动化断言。
+  - [X] pandora_server/src/com/pandora/server/tests/AuthSessionServiceTest.java::refreshAfterExpiryIssuesNewAccessAndKeepsRefreshCredential
+  - [X] pandora_server/src/com/pandora/server/tests/AuthServiceTest.java::refreshAfterAccessExpiryRotatesAccess
+  - [X] pandora_server/src/com/pandora/server/tests/AuthSessionRefreshMysqlTest.java::refreshUsesDatabaseRefreshIndexAndRevokesFamily
+- Assertion scope: 访问凭据过期后使用刷新凭据换取新访问凭据；刷新凭据本身保持同值，新访问记录写入摘要，旧访问凭据仍过期；真实 MySQL 下通过 `refresh_digest` 查找锚点并完成刷新。
+- Coverage note: 单元用例使用进程内刷新索引构造器；`AuthSessionRefreshMysqlTest` 覆盖生产仓储构造器与真实事务路径，但未覆盖进程重启后的会话恢复。
 
 #### Scenario: 刷新不复活旧访问凭据
 
 - Test/check:
-  - [X] pandora_server/src/com/pandora/server/services/AuthSessionService.java:205-270（源码人工复核，非自动化断言）：刷新不改写旧会话行，旧访问凭据到期语义不变
-  - [ ] 覆盖缺口：无「刷新后旧访问凭据仍被拒」的用例。
-- Assertion scope: 刷新不复活旧访问凭据为人工复核；直接断言缺失。
+  - [X] pandora_server/src/com/pandora/server/tests/AuthSessionServiceTest.java::refreshAfterExpiryIssuesNewAccessAndKeepsRefreshCredential
+  - [X] pandora_server/src/com/pandora/server/tests/AuthServiceTest.java::refreshAfterAccessExpiryRotatesAccess
+  - [X] pandora_server/src/com/pandora/server/tests/AuthSessionRefreshMysqlTest.java::refreshUsesDatabaseRefreshIndexAndRevokesFamily
+- Assertion scope: 刷新只新增访问记录，不改写旧访问记录；旧访问凭据刷新后仍不可用，刷新凭据也不能当访问凭据使用。
 
 #### Scenario: 管理端没有刷新能力
 
 - Test/check:
-  - [X] pandora_server/src/com/pandora/server/controller/AuthController.java:1-90（源码人工复核，非自动化断言）：刷新入口仅对 FIELD 客户端会话签发刷新凭据
-  - [ ] 覆盖缺口：管理端会话调用刷新被拒的用例不存在。
-- Assertion scope: 管理端无刷新能力由人工复核；拒绝行为无自动化断言。
+  - [X] pandora_server/src/com/pandora/server/tests/AuthSessionServiceTest.java::adminAndLegacySessionsCannotRefresh
+  - [X] pandora_server/src/com/pandora/server/tests/AuthServiceTest.java::adminSessionHasNoRefreshCredential
+  - [X] pandora_server/src/com/pandora/server/tests/AuthSessionRefreshMysqlTest.java::adminAndLegacySessionsCannotRefresh
+  - [X] pandora_server/src/com/pandora/server/controller/AuthController.java:81-85（源码人工复核，非自动化断言）：刷新入口仅调用服务层，不按通道另行放行
+- Assertion scope: 管理端签发结果没有刷新凭据；拿管理端访问凭据调用刷新同样返回 401/UNAUTHENTICATED。
 
 #### Scenario: 撤销后刷新被拒
 
 - Test/check:
-  - [X] pandora_server/src/com/pandora/server/services/AuthSessionService.java:225-260（源码人工复核，非自动化断言）：家族撤销判定（家族内任一行被撤销即拒绝）先于刷新签发
-  - [ ] 覆盖缺口：改密/退出撤销后刷新被拒的用例不存在。
-- Assertion scope: 家族撤销使刷新被拒为人工复核；自动化断言缺失。
+  - [X] pandora_server/src/com/pandora/server/tests/AuthSessionServiceTest.java::revokedFamilyCannotRefresh
+  - [X] pandora_server/src/com/pandora/server/tests/AuthServiceTest.java::logoutRejectsRefreshFamily
+  - [X] pandora_server/src/com/pandora/server/tests/AuthServiceTest.java::disabledUserRefreshIsRejectedAndRevokesAccess
+  - [X] pandora_server/src/com/pandora/server/tests/AuthSessionRefreshMysqlTest.java::revokeAllOfUsesDatabaseAndRejectsRefresh
+- Assertion scope: 退出撤销整族、`revokeAllOf` 或停用账号后，刷新凭据返回空/401；真实 MySQL 的 `revokeAllOf` 同样使刷新被拒；访问凭据同时不可用，重复刷新仍被拒。
 
 #### Scenario: 并发撤销与同毫秒并列
 
 - Test/check:
-  - [X] pandora_server/src/com/pandora/server/services/AuthSessionService.java:230-256（源码人工复核，非自动化断言）：READ_COMMITTED 预检、签发后复查与并发撤销同毫秒并列的补偿处理
-  - [ ] 覆盖缺口：并发撤销与刷新竞争的用例不存在。
-- Assertion scope: 并发安全设计为人工复核；竞争路径无自动化断言。
+  - [X] pandora_server/src/com/pandora/server/tests/AuthSessionServiceTest.java::revokeDuringRefreshDoesNotIssueUsableCredential
+  - [X] pandora_server/src/com/pandora/server/services/AuthSessionService.java:205-270（源码人工复核，非自动化断言）：READ_COMMITTED 预检、签发后复查与并发撤销的补偿处理
+- Assertion scope: 在刷新签发写入被阻塞期间执行撤销，刷新返回空并撤回刚签发的访问记录；不会把撤销后的长期会话交给客户端。
+- Coverage note: 未真实构造“同毫秒并列”的两次事务排序，也未在真实 MySQL 上强制并发竞争；确定性单元用例只覆盖撤销发生在刷新保存期间的补偿路径。
 
 #### Scenario: 历史会话不能刷新
 
 - Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/AuthSessionServiceTest.java::adminAndLegacySessionsCannotRefresh
+  - [X] pandora_server/src/com/pandora/server/tests/AuthSessionRefreshMysqlTest.java::adminAndLegacySessionsCannotRefresh
   - [X] pandora_server/src/resources/db/migration/V47__auth_session_refresh.sql:1-23（源码人工复核，非自动化断言）：存量会话 refresh_digest 为空，不迁移、不补发刷新凭据
-  - [ ] 覆盖缺口：历史会话刷新被拒的用例不存在。
-- Assertion scope: 历史会话无刷新凭据、不能刷新由迁移与源码人工复核；断言缺失。
+- Assertion scope: 无 `refresh_digest` 的 FIELD 会话在到期前仍可按访问凭据解析，但不能刷新；真实 MySQL 下同样返回空。
 
 #### Scenario: 升级时仍有效的旧会话
 
 - Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/AuthSessionServiceTest.java::adminAndLegacySessionsCannotRefresh
+  - [X] pandora_server/src/com/pandora/server/tests/AuthSessionRefreshMysqlTest.java::adminAndLegacySessionsCannotRefresh
   - [X] pandora_server/src/resources/db/migration/V47__auth_session_refresh.sql:1-23（源码人工复核，非自动化断言）：升级不撤销仍有效的旧会话，只在原到期时刻自然失效
-- Assertion scope: 升级不中断存量会话由迁移人工复核；运行时断言缺失。
+- Assertion scope: 改造前的旧会话仍按原到期时刻可用，不被迁移撤销；到期后按未认证处理，且没有补发刷新凭据。
 
 ### Requirement: 凭据形式由实现选择但受本规格合同约束
 
