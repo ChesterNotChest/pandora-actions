@@ -44,6 +44,52 @@ Spec: [spec.md](spec.md)
   - [X] pandora_actions/test/field/person_calendar/person_calendar_continuous_default_regression_test.dart::默认参数人员月历保留+n状态层和点击
 - Assertion scope: 任务月历跨月条不间断；人员月历双月滚动、外壳稳定和按目标人员取日志；默认 overlay/laneCount 下任务与人员月历的 `+n`、状态层和点击仍工作。
 
+### Requirement: 每日事项页头月份控制
+
+#### Scenario: 非当前月出现回到本月
+
+- Test/check:
+  - [ ] pandora_actions/test/field/daily_plans/daily_plans_calendar_test.dart::非当前月显示回到本月图标与底部小字且具有无障碍名称（planned, 未创建）
+- Assertion scope: 计划断言滚动到相邻月份后月份区出现「回到本月」图标与可见底部小字、语义名称和提示准确，且不以额外一行文字按钮呈现。
+- Coverage note: **未创建**。现有 `daily_plans_calendar_test.dart` 只覆盖跨月滚动与日期内容，未断言每日事项页头的「回到本月」动作；实现中的 `DailyPlansKeys.backToCurrentMonth` 尚无对应页面测试。
+
+#### Scenario: 当前月不占位
+
+- Test/check:
+  - [ ] pandora_actions/test/field/daily_plans/daily_plans_calendar_test.dart::当前月不呈现回到本月也不保留占位或置灰控件（planned, 未创建）
+- Assertion scope: 计划断言业务当前月时不存在「回到本月」动作，也不存在占用其位置的占位/置灰控件。
+- Coverage note: **未创建**。该分支目前没有自动化断言。
+
+#### Scenario: 点击回到本月
+
+- Test/check:
+  - [ ] pandora_actions/test/field/daily_plans/daily_plans_calendar_test.dart::点击回到本月回到业务当前月并定位今天且保留已有事项（planned, 未创建）
+- Assertion scope: 计划断言点击图标或底部文字后月历回到业务当前月、定位业务今天，已有事项和编辑入口仍可用。
+- Coverage note: **未创建**。共享日历的「回到本月」测试渲染的是本人任务月历，不是每日事项卡，不能替代本场景。
+
+#### Scenario: 窄屏与放大字号
+
+- Test/check:
+  - [ ] pandora_actions/test/field/daily_plans/daily_plans_visual_geometry_test.dart::360×800 1.3 倍字号非当前月回到本月完整可达且不溢出（planned, 未创建）
+- Assertion scope: 计划断言 360 宽、1.3 倍字号下「回到本月」图标与底部文字完整可达，不溢出、不遮挡月份、新建入口或相邻内容。
+- Coverage note: **未创建**。现有 `daily_plans_visual_geometry_test.dart` 的 360×800/1.3 用例只检查日期与两条事项不重叠，没有检查页头动作。
+
+### Requirement: 每日事项卡页级图标动作底部小字
+
+#### Scenario: 新建动作显示底部小字
+
+- Test/check:
+  - [ ] pandora_actions/test/field/daily_plans/daily_plans_calendar_test.dart::新建动作显示底部新建小字且不增高卡头（planned, 未创建）
+- Assertion scope: 计划断言加号下方显示单行「新建」小字，卡片标题、月份与星期表头位置不变，点击仍打开新建表单。
+- Coverage note: **未创建**。实现中的 `_HomePlusButton` 已渲染「新建」文字，但现有测试只通过 tooltip「新建任务」或编辑结果间接操作，没有断言该可见小字或卡头几何。
+
+#### Scenario: 底部小字不溢出
+
+- Test/check:
+  - [ ] pandora_actions/test/field/daily_plans/daily_plans_visual_geometry_test.dart::360×800 1.3 倍字号新建小字单行且与加号共用命中范围（planned, 未创建）
+- Assertion scope: 计划断言 360 宽、1.3 倍字号下「新建」保持单行、与加号共用同一命中范围且不溢出按钮或遮挡月份与相邻内容。
+- Coverage note: **未创建**。现有窄屏几何用例没有检查新建动作的小字或命中范围。
+
 ### Requirement: 每日前两条与隐藏计数
 
 #### Scenario: 恰好两条
@@ -81,29 +127,34 @@ Spec: [spec.md](spec.md)
 
 ### Requirement: 新建、编辑与删除
 
+#### Scenario: 编辑时保留时分
+
+- Test/check:
+  - [X] pandora_actions/test/field/daily_plans/daily_plans_editor_test.dart::仅改内容保留原时分
+  - [X] pandora_actions/test/api_field/daily_plans_api_test.dart::仅改内容保留原日期时分并发送对应 UTC 时间
+- Assertion scope: 原事项业务时间 2026-11-05 14:30:45.123，只改内容保存后 PATCH body 的 `start_time` 为 `2026-11-05T06:30:00.000Z`，没有被重置为业务零点；API 用例同时断言 `end_time` 与 `start_time` 相同。
+- Coverage note: 页面用例只断言开始时刻保留 14:30，没有单独断言原结束时刻；API 用例的结束时刻由同一业务日期写入，未构造“开始与结束时分不同”的只改内容场景。
+
 #### Scenario: 新建提交业务日零点
 
 - Test/check:
   - [X] pandora_actions/test/field/daily_plans/daily_plans_editor_test.dart::新建每日事项可选择起始日期并保存
   - [X] pandora_actions/test/api_field/daily_plans_api_test.dart::POST start_time 精确为2026-11-05T16:00:00.000Z且响应只含id-content-start_time
-- Assertion scope: 表单显示起止日期时间，选择 2026-11-06 并保存后发送业务零点，关闭编辑器；接口测试检查 POST 的 start_time。
-- Coverage note: 接口测试在本机 Dart 编译器异常退出，尚未运行通过。
+- Assertion scope: 表单显示起止日期时间，选择 2026-11-06 并保存后发送业务零点，关闭编辑器；接口测试检查 POST 的 `start_time` 与 `end_time` 为同一业务零点。
 
 #### Scenario: 表单编辑提交业务日零点
 
 - Test/check:
   - [X] pandora_actions/test/field/daily_plans/daily_plans_editor_test.dart::表单编辑保留原时分
   - [X] pandora_actions/test/api_field/daily_plans_api_test.dart::编辑目标日期保留原时分并发送对应 UTC 时间
-- Assertion scope: 原事项改至 2026-11-06 后保留 14:30，提交 2026-11-06T06:30:00.000Z。
-- Coverage note: 接口测试在本机 Dart 编译器异常退出，尚未运行通过。
+- Assertion scope: 原事项改至 2026-11-06 后保留 14:30，提交 `2026-11-06T06:30:00.000Z`；接口用例同时断言 `start_time` 与 `end_time`。
 
 #### Scenario: 仅改内容也提交业务日零点
 
 - Test/check:
   - [X] pandora_actions/test/field/daily_plans/daily_plans_editor_test.dart::仅改内容保留原时分
   - [X] pandora_actions/test/api_field/daily_plans_api_test.dart::仅改内容保留原日期时分并发送对应 UTC 时间
-- Assertion scope: 只改内容时保留 2026-11-05 14:30，提交 2026-11-05T06:30:00.000Z。
-- Coverage note: 接口测试在本机 Dart 编译器异常退出，尚未运行通过。
+- Assertion scope: 只改内容时保留 2026-11-05 14:30，提交 `2026-11-05T06:30:00.000Z`；接口用例同时断言 `start_time` 与 `end_time`。
 
 #### Scenario: 空内容被拒绝
 
@@ -121,6 +172,13 @@ Spec: [spec.md](spec.md)
 - Assertion scope: 确认删除成功时 DELETE 一次、条目和表单移除；网络失败时条目和表单保留并显示错误；API 删除使用 DELETE `/api/daily-items/{id}`、空 body，成功解析 null，403/404 映射 denied/notFound。
 
 ### Requirement: 长按拖放改期
+
+#### Scenario: 跨日事项改期
+
+- Test/check:
+  - [X] pandora_actions/test/field/daily_plans/daily_plans_controller_test.dart::跨月事项在覆盖日显示，移动后保留时间和跨度
+- Assertion scope: 一条 2026-11-30 14:30 至 2026-12-02 16:45 的跨日事项在覆盖日 12-01 可见；移动到 12-01 后开始为 12-01 14:30、结束为 12-03 16:45，起止差值与移动前完全相同，原 11-30 不再显示、12-03 显示移动后事项。
+- Coverage note: 该用例在控制器层验证跨日跨度同步平移，没有通过真实长按拖动手势或页面渲染验证同一跨日事项；单日拖动由“可见条目换日”用例覆盖。
 
 #### Scenario: 可见条目换日
 
@@ -381,3 +439,13 @@ Spec: [spec.md](spec.md)
   - [X] pandora_actions/test/field/daily_plans/daily_plans_drag_test.dart::浮窗拖出仅视觉隐藏源Draggable保持挂载且边缘连续更新
   - [X] pandora_actions/test/field/daily_plans/daily_plans_drag_test.dart::浮窗拖动期间刷新移除事项仍保留源至手势结束
 - Assertion scope: 浮窗长按拖动后源浮窗保持挂载，边缘滚动跨月，释放按最终日期发送更新并关闭浮窗；拖动期间刷新移除原事项，源仍挂载，取消后关闭且无写请求。
+
+### Requirement: 每日事项可编辑跨天时分
+
+#### Scenario: 跨月事项
+
+- Test/check:
+  - [X] pandora_actions/test/field/daily_plans/daily_plans_controller_test.dart::跨月事项在覆盖日显示，移动后保留时间和跨度
+  - [X] pandora_actions/test/field/daily_plans/daily_plans_editor_test.dart::表单编辑保留原时分
+- Assertion scope: 控制器构造 2026-11-30 14:30 至 2026-12-02 16:45 的跨月事项，断言 12-01 覆盖日显示该事项；移动到 12-01 后开始为 12-01 14:30、结束为 12-03 16:45，跨度不变。编辑表单用例断言修改日期后仍保留 14:30 时分，不重置为零点。
+- Coverage note: 没有单条用例从跨月事项打开编辑表单并同时断言起止时分与跨度；覆盖日显示/跨度由控制器用例、编辑保留时分由单日表单用例分别覆盖。
