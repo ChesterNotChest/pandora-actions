@@ -3,6 +3,8 @@ package com.pandora.server.tests;
 import com.pandora.server.repositories.GoalHomeRepository;
 import com.pandora.server.repositories.GoalHomeSlotRepository;
 import com.pandora.server.repositories.GoalRepository;
+import com.pandora.server.requests.GoalView;
+import com.pandora.server.requests.PageResult;
 import com.pandora.server.schema.Goal;
 import com.pandora.server.schema.GoalHome;
 import com.pandora.server.schema.GoalHomeSlot;
@@ -15,11 +17,13 @@ import com.pandora.server.services.GoalService;
 import com.pandora.server.services.PermissionEvaluator;
 import com.pandora.server.services.PermissionService;
 import org.junit.jupiter.api.Test;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.test.util.ReflectionTestUtils;
 
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
+import java.util.Arrays;
 import java.util.Optional;
 import java.util.ArrayList;
 import java.util.List;
@@ -167,5 +171,116 @@ class GoalServiceUnitTest {
         assertTrue(page.items().isEmpty());
         assertTrue(page.last());
         verify(goals, never()).page(any(), any());
+    }
+
+    @Test void pageRejectsNegativePageAndOutOfRangeSize() {
+        for (int[] paging : new int[][]{{-1, 20}, {0, 0}, {0, 101}}) {
+            BusinessException error = assertThrows(BusinessException.class,
+                    () -> service.page(actor, null, paging[0], paging[1]));
+            assertEquals("VALIDATION_FAILED", error.code());
+            assertEquals(400, error.status());
+            assertTrue(error.fields().containsKey(paging[0] < 0 ? "page" : "size"));
+        }
+        verifyNoInteractions(goals);
+    }
+
+    @Test void pageAcceptsBoundarySizesAndEmptyTotal() {
+        when(goals.countActive(null)).thenReturn(0L);
+
+        for (int size : new int[]{1, 100}) {
+            PageResult<GoalView> page = service.page(actor, null, 0, size);
+            assertEquals(0L, page.total());
+            assertTrue(page.items().isEmpty());
+            assertTrue(page.last());
+        }
+        verify(goals, never()).page(any(), any());
+    }
+
+    @Test void pageUsesStateFilterAndMarksExactLastBoundary() {
+        GoalView firstItem = new GoalView(1L, "一", 3L, initial, GoalState.IN_PROGRESS);
+        GoalView lastItem = new GoalView(21L, "二", 3L, initial, GoalState.IN_PROGRESS);
+        when(goals.countActive(GoalState.IN_PROGRESS)).thenReturn(40L);
+        when(goals.page(GoalState.IN_PROGRESS, PageRequest.of(0, 20))).thenReturn(List.of(firstItem));
+        when(goals.page(GoalState.IN_PROGRESS, PageRequest.of(1, 20))).thenReturn(List.of(lastItem));
+
+        PageResult<GoalView> first = service.page(actor, GoalState.IN_PROGRESS, 0, 20);
+        assertEquals(List.of(firstItem), first.items());
+        assertEquals(40L, first.total());
+        assertFalse(first.last());
+
+        PageResult<GoalView> last = service.page(actor, GoalState.IN_PROGRESS, 1, 20);
+        assertEquals(List.of(lastItem), last.items());
+        assertEquals(40L, last.total());
+        assertTrue(last.last());
+    }
+
+    @Test void pageReturnsEmptyBeyondLastPageWithoutQueryingRepository() {
+        when(goals.countActive(null)).thenReturn(40L);
+
+        PageResult<GoalView> page = service.page(actor, null, 2, 20);
+
+        assertEquals(40L, page.total());
+        assertTrue(page.items().isEmpty());
+        assertTrue(page.last());
+        verify(goals, never()).page(any(), any());
+    }
+
+    @Test void viewAndEditPermissionsAreIndependent() {
+        when(goals.findActive(42)).thenReturn(Optional.of(existingGoal()));
+        doThrow(BusinessException.forbidden()).when(permissions).require(eq(actor),
+                eq(PermissionOperation.edit), eq(PermissionResource.goal), any());
+
+        assertEquals("原文", service.get(actor, 42).content());
+        for (Runnable write : List.<Runnable>of(
+                () -> service.edit(actor, 42, "不得保存"),
+                () -> service.archive(actor, 42, 0),
+                () -> service.disable(actor, 42, 0))) {
+            BusinessException error = assertThrows(BusinessException.class, write::run);
+            assertEquals("FORBIDDEN", error.code());
+            assertEquals(403, error.status());
+        }
+        verify(goals, never()).lockActive(anyLong());
+    }
+
+    @Test void archiveRejectsStaleRevisionAndArchivedGoal() {
+        GoalHome home = mock(GoalHome.class);
+        when(homes.lockRoot()).thenReturn(home);
+        when(home.getRevision()).thenReturn(5L);
+
+        BusinessException stale = assertThrows(BusinessException.class,
+                () -> service.archive(actor, 42, 4L));
+        assertEquals("STATE_CONFLICT", stale.code());
+        assertEquals(409, stale.status());
+        verify(goals, never()).lockActive(anyLong());
+
+        Goal archived = existingGoal();
+        archived.archive(initial);
+        when(goals.lockActive(42)).thenReturn(Optional.of(archived));
+        BusinessException alreadyArchived = assertThrows(BusinessException.class,
+                () -> service.archive(actor, 42, 5L));
+        assertEquals("STATE_CONFLICT", alreadyArchived.code());
+        assertEquals(409, alreadyArchived.status());
+        verify(home, never()).advance();
+    }
+
+    @Test void configureRejectsNonPositiveOrNullGoalIdsBeforeChanges() {
+        for (List<Long> ids : List.of(List.of(0L), List.of(-1L),
+                Arrays.asList((Long) null))) {
+            BusinessException error = assertThrows(BusinessException.class,
+                    () -> service.configure(actor, 0, ids));
+            assertEquals("VALIDATION_FAILED", error.code());
+            assertEquals(400, error.status());
+            assertTrue(error.fields().containsKey("goalIds"));
+        }
+        verifyNoInteractions(goals, homes, slots);
+    }
+
+    @Test void createRejectsBlankContentBeforeWrite() {
+        BusinessException error = assertThrows(BusinessException.class,
+                () -> service.create(actor, "  "));
+        assertEquals("VALIDATION_FAILED", error.code());
+        assertEquals(400, error.status());
+        assertTrue(error.fields().containsKey("content"));
+        verify(goals, never()).save(any());
     }
 }

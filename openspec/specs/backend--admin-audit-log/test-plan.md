@@ -109,7 +109,7 @@ Spec: [spec.md](spec.md)
 
 - Test/check:
   - [X] pandora_server/src/com/pandora/server/tests/AuditLogApiTest.java::filtersAndPaginationUseSameSet
-- Assertion scope: 日期、操作者关键词、动作、目标类型、结果 AND 生效；items/total/last 同源，稳定排序无重漏；每条带稳定 id、success 与详情。
+- Assertion scope: 日期、操作者关键词、动作、目标类型、结果 AND 生效；items/total/last 同源，稳定排序无重漏；每条带稳定 id、success 与详情；页码/页大小边界与超出末页复用同一筛选集合，超出末页返回空 items 且 last=true。
 
 #### Scenario: 按结果筛选
 
@@ -135,7 +135,7 @@ Spec: [spec.md](spec.md)
 
 - Test/check:
   - [X] pandora_server/src/com/pandora/server/tests/AuditLogApiTest.java::invalidDateRangeAndUnknownFilterReturn400
-- Assertion scope: 只给一端、逆序、超过 31 个业务日、未知 action/targetType 返回 400，不执行无边界查询。
+- Assertion scope: 只给一端、逆序、超过 31 个业务日、未知 action/targetType 返回 400；`page<0`、`size<1`/`size>100` 返回 400 并定位字段，`size=1`/`size=100` 是可用边界值；不执行无边界查询。
 
 #### Scenario: 默认范围
 
@@ -151,7 +151,6 @@ Spec: [spec.md](spec.md)
   - [X] pandora_server/src/com/pandora/server/tests/AuditLogApiTest.java::responseFieldsAreMinimalAllowlistWithRelated
   - [X] pandora_server/src/com/pandora/server/tests/AuditSnapshotResponseTest.java::pageContainsStableIdsResultsAndSeparateSnapshotFlags
 - Assertion scope: 查询包含操作者、动作、目标及关联；响应含结果、错误码、前后快照及独立截断标志，不含敏感字段。
-- Coverage note: MySQL 查询用例未在本轮运行。
 
 #### Scenario: 结构化详情包含有意义的改动内容
 
@@ -179,7 +178,7 @@ Spec: [spec.md](spec.md)
   - [X] pandora_server/src/com/pandora/server/tests/AuditRedactionTest.java::rawRequestAndSensitiveFieldsAreAbsent
   - [X] pandora_server/src/com/pandora/server/tests/AuditRedactionTest.java::snapshotsOmitSecretsAndRawPayload
 - Assertion scope: 凭据及原始载荷字段被丢弃，文本中的证件、电话和邮箱脱敏；长短日志及评论正文均不完整保存且标记截断；数据库测试检查响应及前后快照不包含敏感值。
-- Coverage note: MySQL 测试本轮未运行；短正文处理由单元测试验证。
+- Coverage note: 短正文处理由单元测试验证；数据库写入与查询由 MySQL 用例覆盖。
 
 #### Scenario: 失败原因安全
 
@@ -236,3 +235,23 @@ Spec: [spec.md](spec.md)
 - Test/check:
   - [X] pandora_server/src/com/pandora/server/tests/AuditStatsApiTest.java::statsFailureIsNotZeroFilled
 - Assertion scope: 聚合/查询失败返回稳定内部失败，不返回全零 200；不读 stdout，不把失败伪装成空墙。
+
+### Requirement: 前后快照必须反映真实业务状态
+
+#### Scenario: 标签改名冲突
+
+- Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/AuditFailureMysqlTest.java::duplicateTagEditAuditsActualOldValueAndUnauthorizedEditHasNoSnapshot
+- Assertion scope: 标签改名冲突失败后业务回滚，失败审计 `before.name` 为实际旧值 old 而非尝试值 other；无权编辑的 before 为空对象，审计不回显目标原文。
+
+#### Scenario: 首次加入、重复加入与停用恢复
+
+- Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/AuditTrailMysqlTest.java::concurrentMemberRetriesRecordOneJoinAndOneReplayThenDisabledRestore
+- Assertion scope: 并发重复加入在既有锁下串行读取实际旧关系，成功审计 `before.selected` 依次为 false、true；停用关系后恢复再次记录 `before.selected=false`，不把请求尝试值当作旧状态。
+
+#### Scenario: 历史截断详情升级
+
+- Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/AuditSnapshotMigrationMysqlTest.java::preservesRecordAndEntryTruncationWhenUpgradingHistoricalDetails
+- Assertion scope: V44 升级后，记录级 `details_truncated=true` 或任一条目 `truncated=true` 的历史详情映射为 `after_truncated=true`；完整记录保持 false 且原 key/value 保留。

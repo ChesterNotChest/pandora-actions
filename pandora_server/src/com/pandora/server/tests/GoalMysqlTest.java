@@ -8,6 +8,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.dao.DataAccessException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.transaction.PlatformTransactionManager;
@@ -84,11 +85,17 @@ class GoalMysqlTest {
         assertEquals(GoalState.ARCHIVED, archived.state());
         assertEquals(before, service.count(admin));
         assertEquals(archived, service.get(user(Role.EMPLOYEE), goal.id()));
+        assertTrue(service.page(admin, GoalState.IN_PROGRESS, 0, 100).items().stream()
+                .noneMatch(view -> view.id() == archived.id()));
+        assertTrue(service.page(admin, GoalState.ARCHIVED, 0, 100).items().stream()
+                .anyMatch(view -> view.id() == archived.id()));
         code(400, () -> service.edit(admin, goal.id(), " "));
         assertEquals(archived, service.get(admin, goal.id()));
         service.disable(admin, goal.id(), revision(admin));
         code(404, () -> service.get(admin, goal.id()));
         assertEquals(before - 1, service.count(admin));
+        assertTrue(service.page(admin, null, 0, 100).items().stream()
+                .noneMatch(view -> view.id() == goal.id()));
         assertEquals(1, jdbc.queryForObject("select count(*) from goal where id=? and disabled=true", Integer.class, goal.id()));
     }
     @Test void orderedConfigurationValidationAndCompaction() {
@@ -155,5 +162,26 @@ class GoalMysqlTest {
         assertTrue(service.page(actor,GoalState.ARCHIVED,0,100).items().stream().allMatch(g->g.state()==GoalState.ARCHIVED));
         assertTrue(service.page(actor,null,Integer.MAX_VALUE,100).items().isEmpty());
         assertTrue(service.page(actor,null,Integer.MAX_VALUE,100).last());
+    }
+    @Test void goalWritesDoNotTouchTaskTables() {
+        PermissionEvaluator.UserFact actor = user(Role.ADMIN);
+        long taskCount = jdbc.queryForObject("select count(*) from task", Long.class);
+        long taskUserCount = jdbc.queryForObject("select count(*) from task_user", Long.class);
+
+        GoalView goal = service.create(actor, "跨表目标");
+        service.edit(actor, goal.id(), "跨表目标改");
+        service.archive(actor, goal.id(), revision(actor));
+
+        assertEquals(taskCount, jdbc.queryForObject("select count(*) from task", Long.class).longValue());
+        assertEquals(taskUserCount, jdbc.queryForObject("select count(*) from task_user", Long.class).longValue());
+    }
+    @Test void goalStateIsRestrictedToTwoValuesByDatabase() {
+        PermissionEvaluator.UserFact actor = user(Role.ADMIN);
+        GoalView goal = service.create(actor, "状态约束");
+
+        assertThrows(DataAccessException.class, () ->
+                jdbc.update("update goal set state='CLOSED' where id=?", goal.id()));
+
+        assertEquals(GoalState.IN_PROGRESS, service.get(actor, goal.id()).state());
     }
 }

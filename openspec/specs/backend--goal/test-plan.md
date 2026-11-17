@@ -15,16 +15,16 @@ Spec: [spec.md](spec.md)
 #### Scenario: 创建者不存在
 
 - Test/check:
-  - [ ] `pandora_server/src/com/pandora/server/tests/GoalContractPlanTest.java::test_创建者不存在`
-- Assertion scope: 计划验证写入失败，不生成孤立目标。
-- Coverage note: 测试位置为计划项，尚未创建或确认；尚无已核对的断言。
+  - [ ] 覆盖缺口：创建者取自认证身份，目标服务与数据库未对不存在的 creator_id 做独立校验。
+- Assertion scope: 未验证创建者不存在时的拒绝写入；该约束当前依赖认证入口，而非目标服务或数据库外键。
+- Coverage note: 若要覆盖此场景，需要补充用户存在性校验或数据库外键；此处不虚构不存在的测试位置。
 
 #### Scenario: 状态取值受两态约束
 
 - Test/check:
-  - [ ] `pandora_server/src/com/pandora/server/tests/GoalContractPlanTest.java::test_状态取值受两态约束`
-- Assertion scope: 计划验证拒绝写入，既有记录不变。
-- Coverage note: 测试位置为计划项，尚未创建或确认；尚无已核对的断言。
+  - [X] `pandora_server/src/com/pandora/server/tests/GoalMysqlTest.java::goalStateIsRestrictedToTwoValuesByDatabase`
+  - [X] `pandora_server/src/com/pandora/server/tests/GoalMysqlTest.java::httpUsesTrustedIdentityAndRejectsInvalidRequestsWithoutMutation`
+- Assertion scope: 数据库 CHECK 约束拒绝 `CLOSED` 等两态外状态且原记录保持；HTTP 对非法 `state` 参数返回 400。公开写接口不接收状态字段，状态只由创建/归档路径设置。
 
 ### Requirement: 目标编辑保留身份并记录时间
 
@@ -32,7 +32,7 @@ Spec: [spec.md](spec.md)
 
 - Test/check:
   - [X] `pandora_server/src/com/pandora/server/tests/GoalServiceUnitTest.java::editChangesContentAndTimeButPreservesIdentity`
-- Assertion scope: 修改目标原文后编辑时间更新，id 和创建者不变。
+- Assertion scope: 修改目标原文后编辑时间更新，id、创建者与状态不变。
 
 #### Scenario: 归档目标
 
@@ -45,25 +45,23 @@ Spec: [spec.md](spec.md)
 - Test/check:
   - [X] `pandora_server/src/com/pandora/server/tests/GoalServiceUnitTest.java::rejectedEditLeavesExistingGoalUnchanged`
   - [X] `pandora_server/src/com/pandora/server/tests/GoalMysqlTest.java::httpUsesTrustedIdentityAndRejectsInvalidRequestsWithoutMutation`
-  - [ ] `pandora_server/src/com/pandora/server/tests/GoalContractPlanTest.java::test_修改失败`
-- Assertion scope: 已确认：空内容或无权修改失败后目标与原对象相同；单元测试也验证空内容拒绝前后目标不变。 计划验证原有内容、状态、创建者和最近编辑时间保持不变。
-- Coverage note: 其余计划位置尚未创建或确认；已确认测试不一定覆盖完整场景。
+- Assertion scope: 空白原文被拒绝且既有目标不变；HTTP 空白内容返回 400，原目标保持不变。
 
 ### Requirement: 已归档目标退出未结束集合并与展示配置同事务生效
 
 #### Scenario: 归档后不在未结束集合
 
 - Test/check:
-  - [ ] `pandora_server/src/com/pandora/server/tests/GoalContractPlanTest.java::test_归档后不在未结束集合`
-- Assertion scope: 计划验证该目标不出现。
-- Coverage note: 测试位置为计划项，尚未创建或确认；尚无已核对的断言。
+  - [X] `pandora_server/src/com/pandora/server/tests/GoalMysqlTest.java::permissionsIdentityStateAndLogicalDeletion`
+  - [X] `pandora_server/src/com/pandora/server/tests/GoalMysqlTest.java::stableDatabasePaginationAndFiltering`
+- Assertion scope: 归档后 `ARCHIVED` 集合包含该目标、`IN_PROGRESS` 集合不包含；逻辑删除后默认集合不再包含；数据库分页的 `ARCHIVED` 过滤只返回已归档目标。
 
 #### Scenario: 归档与展示配置一致
 
 - Test/check:
-  - [ ] `pandora_server/src/com/pandora/server/tests/GoalContractPlanTest.java::test_归档与展示配置一致`
-- Assertion scope: 计划验证状态变更与展示配置的变更同时提交，不出现半完成状态，也不自动补入其它目标。
-- Coverage note: 测试位置为计划项，尚未创建或确认；尚无已核对的断言。
+  - [X] `pandora_server/src/com/pandora/server/tests/GoalMysqlTest.java::competingArchiveAndConfigurationCannotLeaveArchivedReference`
+  - [X] `pandora_server/src/com/pandora/server/tests/GoalMysqlTest.java::orderedConfigurationValidationAndCompaction`
+- Assertion scope: 并发归档与配置只有一个成功（另一个 409）；成功后主页 revision 前进且不残留已归档引用；归档会压实槽位但不自动补入其它目标。
 
 ### Requirement: 目标读写采用目标资源权限
 
@@ -71,44 +69,40 @@ Spec: [spec.md](spec.md)
 
 - Test/check:
   - [X] `pandora_server/src/com/pandora/server/tests/GoalMysqlTest.java::permissionsIdentityStateAndLogicalDeletion`
-- Assertion scope: 所有角色可读取目标，员工可读取已归档目标。
+- Assertion scope: 五种职位均可读取目标，员工可读取已归档目标。
 
 #### Scenario: 创始人编辑
 
 - Test/check:
   - [X] `pandora_server/src/com/pandora/server/tests/GoalMysqlTest.java::permissionsIdentityStateAndLogicalDeletion`
-  - [ ] `pandora_server/src/com/pandora/server/tests/GoalContractPlanTest.java::test_创始人编辑`
-- Assertion scope: 已确认：创始人编辑成功且创建者不变。 计划验证按目标增改的完全放行配置允许保存。
-- Coverage note: 其余计划位置尚未创建或确认；已确认测试不一定覆盖完整场景。
+- Assertion scope: 创始人编辑成功且创建者保持不变。
 
 #### Scenario: 老总编辑
 
 - Test/check:
   - [X] `pandora_server/src/com/pandora/server/tests/GoalMysqlTest.java::permissionsIdentityStateAndLogicalDeletion`
-- Assertion scope: 非管理员与创始人的角色编辑、归档、删除和创建均返回 403，原记录不变。
+- Assertion scope: 部门老总、团队长和员工编辑、归档、逻辑删除、创建均返回 403，原记录不变。
 
 #### Scenario: 查看与增改分开判定
 
 - Test/check:
-  - [ ] `pandora_server/src/com/pandora/server/tests/GoalContractPlanTest.java::test_查看与增改分开判定`
-- Assertion scope: 计划验证可以查看，但不因此获得编辑、归档或恢复能力。
-- Coverage note: 测试位置为计划项，尚未创建或确认；尚无已核对的断言。
+  - [X] `pandora_server/src/com/pandora/server/tests/GoalServiceUnitTest.java::viewAndEditPermissionsAreIndependent`
+  - [X] `pandora_server/src/com/pandora/server/tests/GoalMysqlTest.java::permissionsIdentityStateAndLogicalDeletion`
+- Assertion scope: 同一操作者查看成功，但编辑/归档/逻辑删除均 403，且不进入锁或写路径；MySQL 用例覆盖五职位查看、管理员/创始人编辑、其他职位写入被拒。
 
 ### Requirement: 公司十大动向使用目标记录
 
 #### Scenario: 编辑大动向内容
 
 - Test/check:
-  - [ ] `pandora_server/src/com/pandora/server/tests/GoalContractPlanTest.java::test_编辑大动向内容`
-- Assertion scope: 计划验证变动落在目标记录，任务表和任务—用户关系不被改写。
-- Coverage note: 测试位置为计划项，尚未创建或确认；尚无已核对的断言。
+  - [X] `pandora_server/src/com/pandora/server/tests/GoalMysqlTest.java::goalWritesDoNotTouchTaskTables`
+- Assertion scope: 目标创建、修改、归档前后 `task` 与 `task_user` 行数不变，变动只落在目标记录。
 
 #### Scenario: 设置公司十大目标
 
 - Test/check:
-  - [ ] `pandora_server/src/com/pandora/server/tests/GoalContractPlanTest.java::test_设置公司十大目标`
-- Assertion scope: 计划验证保存独立的有序配置，目标记录本身不新增首页标记或顺序字段。
-- Coverage note: 测试位置为计划项，尚未创建或确认；尚无已核对的断言。
+  - [X] `pandora_server/src/com/pandora/server/tests/GoalMysqlTest.java::orderedConfigurationValidationAndCompaction`
+- Assertion scope: 指定顺序保存到独立主页槽位（10 个位置），目标记录本身不承载首页标记或顺序字段；重复、超量、不存在目标被拒。
 
 #### Scenario: 已归档或删除目标不自动补位
 
@@ -124,52 +118,58 @@ Spec: [spec.md](spec.md)
 
 - Test/check:
   - [X] `pandora_server/src/com/pandora/server/tests/GoalMysqlTest.java::permissionsIdentityStateAndLogicalDeletion`
-- Assertion scope: 归档前后目标总数相同。
+- Assertion scope: 归档前后目标总数相同；逻辑删除后才减少。
 
 #### Scenario: 逻辑删除与空集合
 
 - Test/check:
   - [X] `pandora_server/src/com/pandora/server/tests/GoalServiceUnitTest.java::emptyGoalCollectionReturnsZeroAndAnEmptyLastPage`
   - [X] `pandora_server/src/com/pandora/server/tests/GoalMysqlTest.java::permissionsIdentityStateAndLogicalDeletion`
-  - [ ] `pandora_server/src/com/pandora/server/tests/GoalContractPlanTest.java::test_逻辑删除与空集合`
 - Assertion scope: 空集合返回零与空末页；数据库测试断言逻辑删除后数量减少且详情不可读。
-- Coverage note: 尚需验证真实数据库中无目标时的成功空集合。
+- Coverage note: 真实数据库在完全没有目标时的成功空集合仍无专测；单元用例覆盖 zero/空末页。
 
 #### Scenario: 集合分页稳定
 
 - Test/check:
+  - [X] `pandora_server/src/com/pandora/server/tests/GoalServiceUnitTest.java::pageRejectsNegativePageAndOutOfRangeSize`
+  - [X] `pandora_server/src/com/pandora/server/tests/GoalServiceUnitTest.java::pageAcceptsBoundarySizesAndEmptyTotal`
+  - [X] `pandora_server/src/com/pandora/server/tests/GoalServiceUnitTest.java::pageUsesStateFilterAndMarksExactLastBoundary`
+  - [X] `pandora_server/src/com/pandora/server/tests/GoalServiceUnitTest.java::pageReturnsEmptyBeyondLastPageWithoutQueryingRepository`
   - [X] `pandora_server/src/com/pandora/server/tests/GoalMysqlTest.java::stableDatabasePaginationAndFiltering`
-  - [ ] `pandora_server/src/com/pandora/server/tests/GoalContractPlanTest.java::test_集合分页稳定`
-- Assertion scope: 已确认：重复读取首页相同，逐页结果无重复且总数一致，超大页为空。 计划验证顺序一致，跨页不重不漏，分页结束判据见 `standard--api-read-pattern`。
-- Coverage note: 其余计划位置尚未创建或确认；已确认测试不一定覆盖完整场景。
+- Assertion scope: `page<0`、`size<1`/`size>100` 返回 400 且不查仓储；`size=1`/`size=100` 可接受；空集合返回 total=0、空 items、last=true；超出末页返回空 items、保留 total、last=true 且不再查仓储；精确末页 last=true；state 过滤传入 count/page；数据库连续读取顺序一致、跨页不重不漏。
 
 ### Requirement: 目标业务异常按统一错误族映射
 
 #### Scenario: 目标失败按操作条件映射
 
 - Test/check:
-  - [ ] `pandora_server/src/com/pandora/server/tests/GoalContractPlanTest.java::test_目标失败按操作条件映射`
-- Assertion scope: 计划验证返回对应稳定 code 和 HTTP 状态，并保持所列数据效果。
-- Coverage note: 测试位置为计划项，尚未创建或确认；尚无已核对的断言。
+  - [X] `pandora_server/src/com/pandora/server/tests/GoalServiceUnitTest.java::createRejectsBlankContentBeforeWrite`
+  - [X] `pandora_server/src/com/pandora/server/tests/GoalServiceUnitTest.java::pageRejectsNegativePageAndOutOfRangeSize`
+  - [X] `pandora_server/src/com/pandora/server/tests/GoalServiceUnitTest.java::configureRejectsNonPositiveOrNullGoalIdsBeforeChanges`
+  - [X] `pandora_server/src/com/pandora/server/tests/GoalServiceUnitTest.java::missingGoalAndForbiddenEditHaveDifferentSafeErrors`
+  - [X] `pandora_server/src/com/pandora/server/tests/GoalServiceUnitTest.java::archiveRejectsStaleRevisionAndArchivedGoal`
+  - [X] `pandora_server/src/com/pandora/server/tests/GoalMysqlTest.java::httpUsesTrustedIdentityAndRejectsInvalidRequestsWithoutMutation`
+- Assertion scope: 400 覆盖空白原文、非法分页与非法配置 id；404 覆盖不存在目标；403 覆盖无权增改且不泄露原文；409 覆盖 revision 冲突与已归档再归档；HTTP 用例覆盖非法 state 与无权写。
+- Coverage note: `INTERNAL_ERROR` 的 HTTP 500 统一映射未在目标模块直接断言；事务回滚数据效果见“归档事务失败整体回滚”。
 
 #### Scenario: 展示配置重复或超量
 
 - Test/check:
   - [X] `pandora_server/src/com/pandora/server/tests/GoalServiceUnitTest.java::duplicateAndOversizedConfigurationAreRejectedBeforeChanges`
+  - [X] `pandora_server/src/com/pandora/server/tests/GoalServiceUnitTest.java::configureRejectsNonPositiveOrNullGoalIdsBeforeChanges`
   - [X] `pandora_server/src/com/pandora/server/tests/GoalMysqlTest.java::orderedConfigurationValidationAndCompaction`
-- Assertion scope: 重复或超过十项返回 400 与 VALIDATION_FAILED，目标、配置根和槽位仓储未被访问；数据库测试确认既有主页配置不变。
+- Assertion scope: 重复、超过十项、0/负数/null 目标均返回 400 与 `VALIDATION_FAILED`，且业务仓储未被访问；数据库测试确认既有主页配置不变。
 
 #### Scenario: 归档事务失败整体回滚
 
 - Test/check:
   - [X] `pandora_server/src/com/pandora/server/tests/GoalMysqlTest.java::rollbackRestoresStateTimestampAndConfiguration`
-  - [ ] `pandora_server/src/com/pandora/server/tests/GoalContractPlanTest.java::test_归档事务失败整体回滚`
-- Assertion scope: 已确认：模拟事务失败后目标及展示配置与原值相同。 计划验证返回 `INTERNAL_ERROR`，状态与展示配置都保持原值，不留下半完成状态。
-- Coverage note: 其余计划位置尚未创建或确认；已确认测试不一定覆盖完整场景。
+- Assertion scope: 模拟事务后续失败后，目标状态、原文、编辑时间与主页配置都保持原值，不出现半完成状态。
+- Coverage note: 用例验证数据回滚；未断言 HTTP 500 `INTERNAL_ERROR` 的响应映射。
 
 #### Scenario: 无权与不存在相区分
 
 - Test/check:
   - [X] `pandora_server/src/com/pandora/server/tests/GoalServiceUnitTest.java::missingGoalAndForbiddenEditHaveDifferentSafeErrors`
-- Assertion scope: 不存在的目标返回 404 NOT_FOUND；有读取权限但无编辑权限的目标返回 403 FORBIDDEN，错误消息不含目标原文。
+- Assertion scope: 不存在的目标返回 404 `NOT_FOUND`；有读取权限但无编辑权限的目标返回 403 `FORBIDDEN`，错误消息不含目标原文。
 - Coverage note: 使用模拟授权和仓储；真实角色矩阵由权限及 MySQL 测试覆盖。
