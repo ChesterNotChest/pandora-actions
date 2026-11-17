@@ -72,7 +72,7 @@ Spec: [spec.md](spec.md)
 #### Scenario: 目标只描边且完整换行
 
 - Test/check:
-  - [X] pandora_actions/test/field/home/home_expansion_test.dart::公司目标展开只描边完整换行且无编辑入口
+  - [X] pandora_actions/test/field/home/home_expansion_test.dart::公司目标展开按序编号，超两行默认折叠并可展开收起
 - Assertion scope: 长目标完整换行；BoxDecoration 无填充色、有边框；无 InkWell/TextButton/IconButton/TextField。
 
 #### Scenario: 展开任务信息分层
