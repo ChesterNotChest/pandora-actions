@@ -130,7 +130,10 @@ Mapping only. `[X]` 表示对应测试已核对存在；`[ ]` 表示尚无确认
 - Test/check:
   - [X] pandora_server/src/com/pandora/server/tests/DepartmentServiceTest.java::deleteDepartmentCascadesToSubordinateTeams
   - [X] pandora_server/src/com/pandora/server/tests/OrganizationBusinessIntegrationTest.java::cascadeSoftDeletePreservesRelationsAndOtherDepartment
-- Assertion scope: 删除部门级联停用下属团队，不影响其他部门。
+  - [X] pandora_server/src/com/pandora/server/tests/RelationLifecycleSqliteTest.java::departmentDeletionDisablesMembershipsOfItsTeams
+  - [X] pandora_server/src/com/pandora/server/tests/RelationLifecycleSqliteTest.java::invalidDepartmentIdDoesNotDisableUnrelatedMembership
+- Assertion scope: 删除部门级联停用下属团队，不影响其他部门。 补充真实SQLite中部门目标级联停用团队成员；负deptId返回0且无关成员关系仍有效，未模拟生产MySQL并发。
+
 
 ### Requirement: 部门集合读取与部门数计数
 
@@ -295,7 +298,9 @@ Mapping only. `[X]` 表示对应测试已核对存在；`[ ]` 表示尚无确认
 
 - Test/check:
   - [X] pandora_server/src/com/pandora/server/tests/DepartmentServiceTest.java::readDepartmentsReportsLastPage
-- Assertion scope: 末页明确没有下一页，客户端据此停止翻页。
+  - [X] pandora_server/src/com/pandora/server/tests/DepartmentServiceTest.java::readDepartmentsAcceptsFivePointPageSizes
+- Assertion scope: 末页明确没有下一页，客户端据此停止翻页。 补充服务层size=1、2、50、99、100，总数100时保留size/total，last仅在size=100为true；仓储为替身。
+
 
 #### Scenario: 跨页不重不漏
 
