@@ -559,6 +559,10 @@ class TaskUserServiceTest {
     @Test
     @DisplayName("候选分页参数越界返回校验失败")
     void candidatesRejectInvalidPaging() {
+        ApiException zeroSize = assertThrows(ApiException.class, () ->
+                fixture.taskUserService.candidateTasks(TaskFixture.员工, 0, 0));
+        assertEquals(ErrorCode.VALIDATION_FAILED, zeroSize.getCode());
+
         ApiException tooLarge = assertThrows(ApiException.class, () ->
                 fixture.taskUserService.candidateTasks(TaskFixture.员工, 0, 101));
         assertEquals(ErrorCode.VALIDATION_FAILED, tooLarge.getCode());
@@ -790,11 +794,13 @@ class TaskUserServiceTest {
     }
 
     @Test
-    @DisplayName("候选每页端点：size=1 每页一条，size=100 一页取全量")
+    @DisplayName("候选每页代表值：size=1/2/50/99/100 均在合法区间内正确分页")
     void candidatesAcceptSizeEndpoints() {
         Set<Long> expected = new HashSet<>();
-        for (int day = 1; day <= 3; day++) {
-            long taskId = createTaskAs(TaskFixture.员工, day);
+        for (int day = 1; day <= 104; day++) {
+            long taskId = fixture.service.create(TaskFixture.员工, TaskFixture.createRequest(
+                    "候选任务" + day, TaskFixture.at(1), TaskFixture.at(((day - 1) % 28) + 1)))
+                    .task().id();
             fixture.taskUserService.replaceAssignees(
                     TaskFixture.员工, taskId, List.of(TaskFixture.员工));
             expected.add(taskId);
@@ -802,16 +808,31 @@ class TaskUserServiceTest {
 
         var single = fixture.taskUserService.candidateTasks(TaskFixture.员工, 0, 1);
         assertEquals(1, single.items().size());
-        assertEquals(3, single.total());
+        assertEquals(104, single.total());
         assertFalse(single.last());
 
+        var twoPer = fixture.taskUserService.candidateTasks(TaskFixture.员工, 0, 2);
+        assertEquals(2, twoPer.items().size());
+        assertEquals(104, twoPer.total());
+        assertFalse(twoPer.last());
+
+        var fifty = fixture.taskUserService.candidateTasks(TaskFixture.员工, 0, 50);
+        assertEquals(50, fifty.items().size());
+        assertEquals(104, fifty.total());
+        assertFalse(fifty.last());
+
+        var ninetyNine = fixture.taskUserService.candidateTasks(TaskFixture.员工, 0, 99);
+        assertEquals(99, ninetyNine.items().size());
+        assertEquals(104, ninetyNine.total());
+        assertFalse(ninetyNine.last());
+
         var full = fixture.taskUserService.candidateTasks(TaskFixture.员工, 0, 100);
-        assertEquals(3, full.items().size());
-        assertEquals(3, full.total());
-        assertTrue(full.last());
-        Set<Long> fullIds = new HashSet<>();
-        full.items().forEach(item -> fullIds.add(item.id()));
-        assertEquals(expected, fullIds, "size=100 端点一页取回全部候选");
+        assertEquals(100, full.items().size());
+        assertEquals(104, full.total());
+        assertFalse(full.last());
+        Set<Long> firstHundred = new HashSet<>();
+        full.items().forEach(item -> firstHundred.add(item.id()));
+        assertTrue(expected.containsAll(firstHundred), "size=100 首页取回前 100 条候选");
     }
 
     @Test

@@ -157,4 +157,28 @@ class TaskUserRelationBoundaryTest {
                         List.of(TaskFixture.员工))).getCode());
         assertTrue(fixture.taskUserService.listAssigneeIds(closed.getId()).isEmpty());
     }
+
+    @Test void replacePersonalTopAcceptsFiveAndNineItemLists() {
+        List<PersonalTopTasksRequest.Entry> nine = new java.util.ArrayList<>();
+        List<Long> nineIds = new java.util.ArrayList<>();
+        for (int i = 1; i <= 9; i++) {
+            long taskId = fixture.service.create(TaskFixture.员工,
+                    createRequest("容量名单" + i, at(1), at(i))).task().id();
+            fixture.taskUserService.assignForNewTask(taskId, List.of(TaskFixture.员工));
+            nine.add(new PersonalTopTasksRequest.Entry(taskId, i));
+            nineIds.add(taskId);
+        }
+
+        var five = fixture.taskUserService.replacePersonalTop(
+                TaskFixture.员工, nine.subList(0, 5));
+        assertEquals(5, five.size());
+        assertEquals(nineIds.subList(0, 5),
+                fixture.taskUserService.personalTop(TaskFixture.员工).stream()
+                        .map(entry -> entry.task().id()).toList());
+
+        var savedNine = fixture.taskUserService.replacePersonalTop(TaskFixture.员工, nine);
+        assertEquals(9, savedNine.size());
+        assertEquals(nineIds, fixture.taskUserService.personalTop(TaskFixture.员工).stream()
+                .map(entry -> entry.task().id()).toList(), "9 项名单全部保存且顺序一致");
+    }
 }
