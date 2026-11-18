@@ -3,9 +3,9 @@ package com.pandora.server.services.holiday;
 /**
  * 主来源与备选来源的显式组合。
  *
- * <p>主源优先；主源不可用、数据非法或快照过期时才尝试备选源。两个来源都是
- * 本地、不可变的 {@link HolidayCalendarSource}，运行期读取不访问公网。
- * 允许只配置其中一个来源，但不允许两者都为空。
+ * <p>主源优先；主源不可用、数据非法或快照过期时才尝试备选源。来源可以是本地
+ * 快照或后端自动抓取适配器；服务查询不会因为组合而直接访问网络。允许只配置
+ * 其中一个来源，但不允许两者都为空。
  */
 public record HolidayCalendarSourcePlan(
         HolidayCalendarSource primary,

@@ -1,12 +1,9 @@
 package com.pandora.server.services.holiday;
 
 /**
- * 快照验证状态。
- *
- * <p>{@link #VALIDATED} 表示快照没有冲突；{@link #PARTIAL} 表示基础快照可用，
- * 但存在已保留证据的冲突日期，查询会把那些日期标为 UNKNOWN。
+ * 快照验证状态。只有通过完整覆盖、条目冲突、类型与星期一致性等校验的快照
+ * 才会被发布；因此服务对外可见的快照目前只有 {@link #VALIDATED}。
  */
 public enum HolidayCalendarValidationStatus {
-    VALIDATED,
-    PARTIAL
+    VALIDATED
 }

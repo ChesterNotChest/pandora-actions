@@ -21,8 +21,11 @@ import java.util.Objects;
  */
 final class HolidayCalendarSnapshot {
 
-    /** 约 50 年；防止坏来源用超大覆盖区间撑爆内存。 */
-    private static final long MAX_COVERAGE_DAYS = 18_300L;
+    /**
+     * 纯内存保护上限（约 1000 年），远大于按来源最早年份到当前年份的实际窗口；
+     * 不用于限制正常年度更新，未来年度增加不会被该值卡住。
+     */
+    private static final long MAX_COVERAGE_DAYS = 366_000L;
 
     private final String sourceId;
     private final String version;
@@ -88,16 +91,9 @@ final class HolidayCalendarSnapshot {
                 }
                 HolidayCalendarDay day = new HolidayCalendarDay(
                         entry.date(), entry.type(), entry.name());
-                HolidayCalendarDay previous = explicit.get(entry.date());
-                if (previous != null) {
-                    String kind = previous.type() == day.type()
-                            && Objects.equals(previous.name(), day.name())
-                            ? "重复日期" : "冲突日期";
-                    throw new HolidayCalendarDataException(kind + " " + entry.date()
-                            + ": " + previous.type() + "/" + previous.name()
-                            + " 与 " + day.type() + "/" + day.name());
+                if (explicit.putIfAbsent(entry.date(), day) != null) {
+                    throw new HolidayCalendarDataException("重复日期: " + entry.date());
                 }
-                explicit.put(entry.date(), day);
             } catch (HolidayCalendarDataException ex) {
                 throw ex;
             } catch (RuntimeException ex) {

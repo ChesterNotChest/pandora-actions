@@ -2,6 +2,12 @@
 #
 # 指向独立的测试库，绝不与开发库或生产库共用。
 
+pandora:
+  holiday:
+    remote:
+      # 测试不得访问真实外网；远程适配器由测试显式注入 HTTP 替身验证。
+      enabled: false
+
 spring:
   datasource:
     # characterEncoding 取 Java 字符集名 UTF-8（非 MySQL 的 utf8mb4），详见 dev 配置中的说明。

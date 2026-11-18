@@ -4,6 +4,12 @@
 # 缺少任何一项环境变量都会导致启动失败 —— 这是刻意的，
 # 避免用本机默认值静默连上生产库。
 
+pandora:
+  holiday:
+    remote:
+      # 生产由后端自动抓取并定时更新；部署网络需允许访问两个来源域名。
+      enabled: true
+
 spring:
   datasource:
     # characterEncoding 取 Java 字符集名 UTF-8（非 MySQL 的 utf8mb4），详见 dev 配置中的说明。
