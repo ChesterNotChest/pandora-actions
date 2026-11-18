@@ -46,6 +46,7 @@ class CoreInputPartitionTest {
 
     @Test void passwordNormal() {
         assertDoesNotThrow(() -> PasswordPolicy.requireAcceptable("normal-9!"));
+        assertDoesNotThrow(() -> PasswordPolicy.requireAcceptable("a".repeat(40)));
     }
 
     @Test void passwordMinimumBoundary() {

@@ -839,7 +839,8 @@ Spec: [spec.md](spec.md)
   - [X] pandora_server/src/com/pandora/server/tests/CoreInputPartitionTest.java::passwordBelowMinimumRejected
   - [X] pandora_server/src/com/pandora/server/tests/CoreInputPartitionTest.java::passwordMaximumBoundary
   - [X] pandora_server/src/com/pandora/server/tests/CoreInputPartitionTest.java::passwordAboveMaximumRejected
-- Assertion scope: 长度下限按 UTF-16 码元计数。ASCII 样本接受 8、9、71、72，拒绝 7、73 并定位 newPassword。
+  - [X] pandora_server/src/com/pandora/server/tests/CoreInputPartitionTest.java::passwordNormal
+- Assertion scope: 长度下限按 UTF-16 码元计数。ASCII 五点样本接受 8、9、40、71、72，越界的 7、73 被拒绝并定位 newPassword。
 
 #### Scenario: 上限按 UTF-8 字节而非字符
 
