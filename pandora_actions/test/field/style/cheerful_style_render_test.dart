@@ -94,16 +94,20 @@ void main() {
         final actual = File(
           '../outputs/style-review/classic/$page-${brightness.name}.png',
         ).readAsBytesSync();
-        final original = File(
-          'test/field/style/goldens/classic/$page-${brightness.name}.png',
-        ).readAsBytesSync();
-        expect(
-          actual,
-          original,
-          reason: page == 'tasks'
-              ? 'classic 任务列表保留本次个人置顶与横向筛选提示，其他样式与业务不变'
-              : 'classic $page ${brightness.name} 应与 origin/dev 28284678 使用相同数据和字体的渲染一致',
-        );
+        // Font rasterization differs between Windows and Linux. Keep exact
+        // pixel checks against the baseline for the rendering host.
+        final baselineFolder = Platform.isLinux
+            ? 'goldens/classic/linux'
+            : 'goldens/classic';
+        await tester.runAsync(() async {
+          await expectLater(
+            actual,
+            matchesGoldenFile('$baselineFolder/$page-${brightness.name}.png'),
+            reason: page == 'tasks'
+                ? 'classic 任务列表保留本次个人置顶与横向筛选提示，其他样式与业务不变'
+                : 'classic $page ${brightness.name} 应与 origin/dev 28284678 使用相同数据和字体的渲染一致',
+          );
+        });
         await tester.pumpWidget(const SizedBox.shrink());
       }
     }
