@@ -29,7 +29,6 @@ import java.time.LocalDate;
 import java.time.ZoneId;
 import java.time.temporal.ChronoUnit;
 import java.util.Locale;
-import java.util.Objects;
 import java.util.Set;
 import java.util.regex.Pattern;
 
@@ -76,7 +75,25 @@ public class UserService {
     private static final int MAX_PAGE_SIZE = 100;
 
     /** 身份证号形状：17 位数字 + 数字或 X，长度固定 18。 */
-    private static final Pattern ID_CARD_PATTERN = Pattern.compile("\\d{17}[\\dX]");
+    private static final Pattern ID_CARD_PATTERN = Pattern.compile("[0-9]{17}[0-9X]");
+
+    /** GB 11643 校验位加权因子，按前 17 位从左到右。 */
+    private static final int[] ID_CARD_WEIGHTS = {7, 9, 10, 5, 8, 4, 2, 1, 6, 3, 7, 9, 10, 5, 8, 4, 2};
+
+    /** 余数到校验字符的映射：0→1，1→0，2→X，3→9 …… 10→2。 */
+    private static final String ID_CARD_CHECK_CODES = "10X98765432";
+
+    /**
+     * 姓名允许的字符：Unicode 字母/组合标记、内部空格、间隔号、连字符与撇号。
+     *
+     * <p>数字、emoji、换行和控制字符都不在集合内；首尾空白在匹配前已去掉，
+     * 但原始首尾的换行/制表符会先被显式拒绝，不能靠 trim 悄悄吞掉。
+     */
+    private static final Pattern NAME_PATTERN = Pattern.compile(
+            "^[\\p{L}\\p{M} ·‐‑'’\\-]+$");
+
+    /** 中国大陆手机号：11 位 ASCII，1 开头，第二位 3–9。 */
+    private static final Pattern PHONE_PATTERN = Pattern.compile("^1[3-9][0-9]{9}$");
 
     /** 邮箱形状：单个 @，本地段与域名段非空，顶级域至少两位字母。 */
     private static final Pattern EMAIL_PATTERN =
@@ -89,10 +106,7 @@ public class UserService {
     private static final LocalDate MIN_BIRTHDAY = LocalDate.of(1900, 1, 1);
 
     /** 姓名上限按 trim 后的 Unicode 代码点计，和 JSON Schema maxLength 对齐。 */
-    private static final int MAX_NAME_CODE_POINTS = 64;
-
-    /** 电话号码上限按 trim 后的 Unicode 代码点计。 */
-    private static final int MAX_PHONE_CODE_POINTS = 32;
+    private static final int MAX_NAME_CODE_POINTS = 32;
 
     /** 十六型 MBTI 的规范大写集合；未列入的四个字母组合一律拒绝。 */
     private static final Set<String> MBTI_TYPES = Set.of(
@@ -230,20 +244,20 @@ public class UserService {
 
             Position position = parsePosition(request.position());
             String realName = requireName(request.realName());
-            String idCard = validateIdCard(request.idCard());
-            if (idCard != null && userRepository.existsByIdCard(idCard)) {
+            NormalizedIdCard idCard = validateIdCard(request.idCard(), true);
+            if (userRepository.existsByIdCard(idCard.value())) {
                 // 一号一人：身份证号重复是写入冲突，与登录名同理。
                 throw BusinessException.conflict();
             }
             String email = validateEmail(request.email());
-            LocalDate birthday = validateBirthday(request.birthday());
             String mbti = normalizeMbti(request.mbti());
             String phone = validatePhone(request.phone());
 
             User user = new User(username, realName, position);
-            user.setIdCard(idCard);
+            user.setIdCard(idCard.value());
             user.setEmail(email);
-            user.setBirthday(birthday);
+            // 生日不是独立写入字段：只由合法身份证号中的出生日期推导。
+            user.setBirthday(idCard.birthday());
             user.setPhone(phone);
             user.setMbti(mbti);
 
@@ -266,9 +280,11 @@ public class UserService {
      * 「自己」，因此非管理员只能改自己；<b>并且任何人都不能借这个接口给自己或
      * 他人改职位</b> —— 只有管理员可以改职位。
      *
-     * <p>留空语义保持既有可空合同：{@code phone}/{@code mbti}/{@code idCard}/
-     * {@code email} 空串清除，字段缺省或 {@code null} 保持；{@code birthday}
-     * 是日期字段，缺省或 {@code null} 保持原值，不以空串或哨兵值清空。
+     * <p>留空语义保持既有可空合同：{@code phone}/{@code mbti}/{@code email}
+     * 空串清除，字段缺省或 {@code null} 保持；{@code idCard} 不是可空清除字段，
+     * 缺省或 {@code null} 保持原值，一旦提供就必须是合法 18 位号码，空白输入
+     * 按字段校验失败拒绝。生日不是独立写入字段：随合法身份证号同步推导，
+     * 历史空/无效证件不会在普通资料更新时被伪造或清空。
      *
      * @param actor   操作者
      * @param userId  目标用户
@@ -300,22 +316,25 @@ public class UserService {
                 }
             }
             String realName = request.realName() == null ? null : requireName(request.realName());
-            String idCard = request.idCard() == null ? null : validateIdCard(request.idCard());
-            String email = request.email() == null ? null : validateEmail(request.email());
-            LocalDate birthday = validateBirthday(request.birthday());
-            String phone = request.phone() == null ? null : validatePhone(request.phone());
-            String mbti = request.mbti() == null ? null : normalizeMbti(request.mbti());
+            String providedIdCard = request.idCard() == null
+                    ? null : request.idCard().strip().toUpperCase(Locale.ROOT);
 
             // 权限矩阵之外的加严：姓名与身份证号只有管理员能改。矩阵里 user 的 edit
             // 对非管理员是「自己」，若不额外拦一道，本人就能自己改姓名与身份证号。
-            // 必须先判这条再查号码占用：否则非管理员换个号码就能用 409/403 的差别
-            // 反推某个身份证号是否已被登记，等于泄露了他人的身份信息。
-            if (actor.role() != Role.ADMIN && changesIdentity(target, request, realName, idCard)) {
+            // 必须先判这条再查号码占用与号码合法性：否则非管理员换个号码就能用
+            // 409/400/403 的差别反推某个身份证号是否已被登记。
+            if (actor.role() != Role.ADMIN && changesIdentity(target, realName, providedIdCard)) {
                 throw BusinessException.forbidden();
             }
 
-            if (idCard != null && !idCard.equals(target.getIdCard())
-                    && userRepository.existsByIdCard(idCard)) {
+            NormalizedIdCard idCard = request.idCard() == null
+                    ? null : validateIdCard(request.idCard(), false);
+            String email = request.email() == null ? null : validateEmail(request.email());
+            String phone = request.phone() == null ? null : validatePhone(request.phone());
+            String mbti = request.mbti() == null ? null : normalizeMbti(request.mbti());
+
+            if (idCard != null && !idCard.value().equals(target.getIdCard())
+                    && userRepository.existsByIdCard(idCard.value())) {
                 // 一号一人：换成一个已被占用的号码同样是写入冲突。
                 throw BusinessException.conflict();
             }
@@ -328,14 +347,17 @@ public class UserService {
             if (request.realName() != null) {
                 target.setRealName(realName);
             }
-            if (request.idCard() != null) {
-                target.setIdCard(idCard);
+            if (idCard != null) {
+                boolean idCardChanged = !idCard.value().equals(target.getIdCard());
+                target.setIdCard(idCard.value());
+                // 换证件后生日同步为新证件中的出生日期；原值回填不改动历史生日，
+                // 历史非法/空证件也不在读取时伪造。
+                if (idCardChanged) {
+                    target.setBirthday(idCard.birthday());
+                }
             }
             if (request.email() != null) {
                 target.setEmail(email);
-            }
-            if (request.birthday() != null) {
-                target.setBirthday(birthday);
             }
             if (request.phone() != null) {
                 target.setPhone(phone);
@@ -618,38 +640,87 @@ public class UserService {
     }
 
     /**
-     * 校验姓名：必填；trim 后按 Unicode 代码点不超过 64。
+     * 校验姓名：必填；trim 后 1–32 个 Unicode 代码点，且限定为姓名可用字符。
      *
-     * <p>用 {@link String#codePointCount(int, int)} 而不是 {@link String#length()}，
-     * 与前端 runes、JSON Schema {@code maxLength} 的字符口径一致；emoji 不会因
-     * UTF-16 代理对多算一倍。
+     * <p>长度用 {@link String#codePointCount(int, int)}，与前端 runes、JSON
+     * Schema 的字符口径一致。允许 Unicode 字母/组合标记、内部空格、间隔号、
+     * 连字符和撇号；数字、emoji、换行、控制字符一律拒绝。原始首尾的换行/制表符
+     * 必须先拒绝，不能靠 trim 吞掉后再当作合法姓名。
      */
     private static String requireName(String value) {
-        String trimmed = requireText(value, "realName", "姓名不能为空");
+        if (value == null || value.isBlank()) {
+            throw BusinessException.invalid("realName", "姓名不能为空");
+        }
+        for (int i = 0; i < value.length(); ) {
+            int codePoint = value.codePointAt(i);
+            if (Character.isISOControl(codePoint) || codePoint == 0x2028 || codePoint == 0x2029) {
+                throw BusinessException.invalid("realName",
+                        "姓名不能包含数字、表情或控制字符");
+            }
+            i += Character.charCount(codePoint);
+        }
+        String trimmed = value.strip();
+        if (trimmed.isEmpty()) {
+            throw BusinessException.invalid("realName", "姓名不能为空");
+        }
         if (trimmed.codePointCount(0, trimmed.length()) > MAX_NAME_CODE_POINTS) {
-            throw BusinessException.invalid("realName", "姓名最多 64 个字符");
+            throw BusinessException.invalid("realName", "姓名最多 32 个字符");
+        }
+        if (!NAME_PATTERN.matcher(trimmed).matches()) {
+            throw BusinessException.invalid("realName",
+                    "姓名只能包含汉字、字母、内部空格、·、连字符或撇号，不能包含数字、表情或控制字符");
         }
         return trimmed;
     }
 
     /**
-     * 校验身份证号：空串/纯空白按未填写处理；非空时须为 18 位，末位可为 X。
+     * 校验身份证号：18 位、出生日期有效且 GB 11643 校验位正确。
      *
-     * <p>只做形状校验，不校验末位校验码 —— 校验码算法判定的是号码真伪，
-     * 本轮需求只要求可登记且仅管理员可改，登记时不做真实性判定。
+     * <p>创建时必填；更新时 {@code null} 表示保持旧值，但空白不是「清除」——
+     * 一旦提供就必须是合法号码。末位小写 {@code x} 归一为大写。出生日期限定在
+     * 1900-01-01 至业务当天。历史数据不因读取而被伪造：本方法只在写入时使用。
      */
-    private static String validateIdCard(String idCard) {
+    private NormalizedIdCard validateIdCard(String idCard, boolean required) {
         if (idCard == null) {
+            if (required) {
+                throw BusinessException.invalid("idCard", "身份证号不能为空");
+            }
             return null;
         }
-        String trimmed = idCard.trim().toUpperCase(Locale.ROOT);
+        String trimmed = idCard.strip().toUpperCase(Locale.ROOT);
         if (trimmed.isEmpty()) {
-            return null;
+            throw BusinessException.invalid("idCard",
+                    required ? "身份证号不能为空" : "身份证号不能清空");
         }
         if (!ID_CARD_PATTERN.matcher(trimmed).matches()) {
-            throw BusinessException.invalid("idCard", "身份证号需为 18 位，末位可为 X");
+            throw BusinessException.invalid("idCard", "身份证号需为 18 位，前 17 位为数字，末位为数字或 X");
         }
-        return trimmed;
+
+        LocalDate birthday;
+        try {
+            birthday = LocalDate.of(
+                    Integer.parseInt(trimmed.substring(6, 10)),
+                    Integer.parseInt(trimmed.substring(10, 12)),
+                    Integer.parseInt(trimmed.substring(12, 14)));
+        } catch (java.time.DateTimeException ex) {
+            throw BusinessException.invalid("idCard", "身份证号中的出生日期无效");
+        }
+        if (birthday.isBefore(MIN_BIRTHDAY) || birthday.isAfter(businessDate.today())) {
+            throw BusinessException.invalid("idCard", "身份证号中的出生日期无效");
+        }
+
+        int sum = 0;
+        for (int i = 0; i < ID_CARD_WEIGHTS.length; i++) {
+            sum += Character.digit(trimmed.charAt(i), 10) * ID_CARD_WEIGHTS[i];
+        }
+        if (trimmed.charAt(17) != ID_CARD_CHECK_CODES.charAt(sum % 11)) {
+            throw BusinessException.invalid("idCard", "身份证号校验位不正确");
+        }
+        return new NormalizedIdCard(trimmed, birthday);
+    }
+
+    /** 写入时使用的规范化身份证号及其推导生日。 */
+    private record NormalizedIdCard(String value, LocalDate birthday) {
     }
 
     /**
@@ -672,41 +743,22 @@ public class UserService {
     }
 
     /**
-     * 校验生日：可空；不得晚于**业务今天**，也不得早于 1900-01-01。
-     *
-     * <p>「今天」取 {@link BusinessDate#today()} 而不是 {@code LocalDate.now()}：
-     * 容器的 JVM 时区固定 UTC，业务时区默认 `+08:00`，用 JVM 本地日会在业务日
-     * 00:00–07:59 之间把业务当天当成「未来」而拒绝。日期字段本身不带时区，
-     * 归属日必须由业务时区换算。
-     *
-     * <p>早于下界视为录入错误而不是「更早出生」，避免 {@code 0001-01-01} 这类
-     * 明显误填进入画像；年龄由生日推算，因此这里不额外限制年龄上限。
-     */
-    private LocalDate validateBirthday(LocalDate birthday) {
-        if (birthday == null) {
-            return null;
-        }
-        if (birthday.isAfter(businessDate.today())) {
-            throw BusinessException.invalid("birthday", "生日不能晚于今天");
-        }
-        if (birthday.isBefore(MIN_BIRTHDAY)) {
-            throw BusinessException.invalid("birthday", "生日不能早于 1900-01-01");
-        }
-        return birthday;
-    }
-
-    /**
      * 请求是否改动了「仅管理员可改」的两个字段：姓名、身份证号。
      *
-     * <p>只在字段真的被提供且与现值不同时才算改动：把原值原样回填不算改，
-     * 清空（空串 → null）算改。
+     * <p>身份证号在完整校验之前先按 trim/大写归一比较，确保非管理员的改号尝试
+     * 一律得到 403，不会因为号码是否合法、是否被占用而暴露差异。把原值原样
+     * 回填不算改；清空（空串 → null）算改。
      */
-    private static boolean changesIdentity(User target, UserDtos.UpdateRequest request,
-                                           String realName, String idCard) {
-        if (request.realName() != null && !realName.equals(target.getRealName())) {
+    private static boolean changesIdentity(User target, String realName, String providedIdCard) {
+        if (realName != null && !realName.equals(target.getRealName())) {
             return true;
         }
-        return request.idCard() != null && !Objects.equals(idCard, target.getIdCard());
+        if (providedIdCard == null) {
+            return false;
+        }
+        String current = target.getIdCard() == null
+                ? null : target.getIdCard().strip().toUpperCase(Locale.ROOT);
+        return !providedIdCard.equals(current);
     }
 
     /**
@@ -728,25 +780,23 @@ public class UserService {
     }
 
     /**
-     * 校验电话号码。
+     * 校验中国大陆手机号。
      *
-     * <p><b>不做整数转换</b>：前导零与国际区号必须原样留下。只挡控制字符与
-     * 超长，不规定号码的书写格式 —— 号码的格式千奇百怪，收紧了就会把人挡在
-     * 门外。
+     * <p>创建、管理员修改与本人修改共用一个口径：先 trim；trim 后为空表示
+     * 未填写/清除，否则必须是 11 位 ASCII 号码，1 开头且第二位为 3–9。
+     * 不做整数转换，也不接受国际区号或其他书写格式。
      */
     private static String validatePhone(String phone) {
-        if (phone == null || phone.isBlank()) {
+        if (phone == null) {
             return null;
         }
-        // 只去掉空白，不在 trim 阶段悄悄吞掉控制字符；控制字符必须被显式拒绝。
         String trimmed = phone.strip();
-        if (trimmed.codePointCount(0, trimmed.length()) > MAX_PHONE_CODE_POINTS) {
-            throw BusinessException.invalid("phone", "电话号码最多 32 个字符");
+        if (trimmed.isEmpty()) {
+            return null;
         }
-        for (int i = 0; i < trimmed.length(); i++) {
-            if (Character.isISOControl(trimmed.charAt(i))) {
-                throw BusinessException.invalid("phone", "电话号码含有非法字符");
-            }
+        if (!PHONE_PATTERN.matcher(trimmed).matches()) {
+            throw BusinessException.invalid("phone",
+                    "手机号需为 11 位中国大陆号码，1 开头且第二位为 3–9");
         }
         return trimmed;
     }
@@ -760,7 +810,6 @@ public class UserService {
         if (request.realName() != null) fields.add("realName");
         if (request.idCard() != null) fields.add("idCard");
         if (request.email() != null) fields.add("email");
-        if (request.birthday() != null) fields.add("birthday");
         if (request.position() != null) fields.add("position");
         if (request.phone() != null) fields.add("phone");
         if (request.mbti() != null) fields.add("mbti");

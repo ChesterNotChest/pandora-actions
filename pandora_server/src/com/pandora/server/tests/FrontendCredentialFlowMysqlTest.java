@@ -110,7 +110,8 @@ class FrontendCredentialFlowMysqlTest {
         ok(get("/api/admin/auth/me").header("Authorization", admin), null);
 
         JsonNode created = ok(post("/api/users").header("Authorization", admin), Map.of(
-                "username", "api_staff_" + suffix, "realName", "接口验收员工", "position", "员工"));
+                "username", "api_staff_" + suffix, "realName", "接口验收员工",
+                "idCard", TestIdCards.next(), "position", "员工"));
         long staffId = created.path("userId").asLong();
         String staffPassword = created.path("initialPassword").asText();
         JsonNode staffLogin = ok(post("/api/auth/login"), Map.of(
@@ -130,7 +131,8 @@ class FrontendCredentialFlowMysqlTest {
 
         // 团队负责人按规定只能是团队长；员工 staff 只作为团队成员，不担任负责人。
         JsonNode teamLeadCreated = ok(post("/api/users").header("Authorization", admin), Map.of(
-                "username", "api_teamlead_" + suffix, "realName", "接口验收团队长", "position", "团队长"));
+                "username", "api_teamlead_" + suffix, "realName", "接口验收团队长",
+                "idCard", TestIdCards.next(), "position", "团队长"));
         long teamLeadId = teamLeadCreated.path("userId").asLong();
         ok(post("/api/user-departments").header("Authorization", admin),
                 Map.of("userId", teamLeadId, "deptId", departmentId));

@@ -1,7 +1,6 @@
 package com.pandora.server.requests;
 
 import io.swagger.v3.oas.annotations.media.Schema;
-import tools.jackson.databind.annotation.JsonDeserialize;
 
 import java.time.Instant;
 import java.time.LocalDate;
@@ -41,26 +40,27 @@ public final class UserDtos {
      *
      * @param username 登录名，唯一
      * @param realName 姓名
-     * @param idCard   身份证号，18 位，末位可为 X，可空
+     * @param idCard   身份证号，必填；18 位，出生日期有效且校验位正确
      * @param email    邮箱，可空
-     * @param birthday 生日，可空
      * @param position 职位名（管理员 / 创始人 / 部门老总 / 团队长 / 员工）
-     * @param phone    电话号码，按文本保存
+     * @param phone    手机号，可空；trim 后为空表示未填写，否则须为 11 位中国大陆号码
      * @param mbti     MBTI 类型，十六型之一，可空
      */
     public record CreateRequest(
             String username,
-            @Schema(maxLength = 64, description = "姓名，必填；trim 后最多 64 个 Unicode 字符")
+            @Schema(maxLength = 32, requiredMode = Schema.RequiredMode.REQUIRED,
+                    pattern = "^[\\p{L}\\p{M} ·‐‑'’\\-]+$",
+                    description = "姓名，必填；trim 后最多 32 个 Unicode 字符，允许字母/组合标记、内部空格、·、连字符与撇号")
             String realName,
-            @Schema(maxLength = 18, description = "身份证号，可空；18 位，末位可为 X")
+            @Schema(maxLength = 18, requiredMode = Schema.RequiredMode.REQUIRED,
+                    pattern = "^[0-9]{17}[0-9X]$",
+                    description = "身份证号，必填；18 位，末位可为 X，出生日期有效且校验位正确")
             String idCard,
             @Schema(maxLength = 128, description = "邮箱，可空；须为单个 @ 的地址形状")
             String email,
-            @Schema(description = "生日，可空；yyyy-MM-dd，不晚于今天；空串被拒绝")
-            @JsonDeserialize(using = StrictBirthdayDeserializer.class)
-            LocalDate birthday,
             String position,
-            @Schema(maxLength = 32, description = "电话号码，可空；trim 后最多 32 个字符，拒绝控制字符")
+            @Schema(maxLength = 11, pattern = "^1[3-9][0-9]{9}$",
+                    description = "手机号，可空；trim 后为空表示未填写，否则须为 11 位中国大陆号码")
             String phone,
             @Schema(maxLength = 4, description = "MBTI 十六型之一，可空")
             String mbti
@@ -74,25 +74,25 @@ public final class UserDtos {
      * 「管理员以独立授权重置他人密码」）、不含归属（归属由关系模块负责）。
      *
      * @param realName 姓名
-     * @param idCard   身份证号；空串/空白清除，缺省/null 保持
+     * @param idCard   身份证号；缺省/null 保持，提供时必须合法，不能空白清除
      * @param email    邮箱；空串/空白清除，缺省/null 保持
-     * @param birthday 生日；缺省/null 保持，无法用空串清除
      * @param position 职位名
-     * @param phone    电话号码；空串/空白清除，缺省/null 保持
+     * @param phone    手机号；空串/空白清除，缺省/null 保持，否则须为 11 位中国大陆号码
      * @param mbti     MBTI 类型，十六型之一；空串/空白清除，缺省/null 保持
      */
     public record UpdateRequest(
-            @Schema(maxLength = 64, description = "姓名；缺省或 null 保留原值，提供时 trim 后最多 64 个 Unicode 字符")
+            @Schema(maxLength = 32,
+                    pattern = "^[\\p{L}\\p{M} ·‐‑'’\\-]+$",
+                    description = "姓名；缺省或 null 保留原值，提供时 trim 后最多 32 个 Unicode 字符")
             String realName,
-            @Schema(maxLength = 18, description = "身份证号；空串或纯空白清除，缺省或 null 保留原值")
+            @Schema(maxLength = 18, pattern = "^[0-9]{17}[0-9X]$",
+                    description = "身份证号；缺省或 null 保留原值，提供时必须为合法 18 位号码，不能空白清除；生日随证件同步")
             String idCard,
             @Schema(maxLength = 128, description = "邮箱；空串或纯空白清除，缺省或 null 保留原值")
             String email,
-            @Schema(description = "生日；缺省或 null 保留原值，空串被拒绝（不支持清空）")
-            @JsonDeserialize(using = StrictBirthdayDeserializer.class)
-            LocalDate birthday,
             String position,
-            @Schema(maxLength = 32, description = "电话号码；空串或纯空白清除，缺省或 null 保留原值")
+            @Schema(maxLength = 11, pattern = "^1[3-9][0-9]{9}$",
+                    description = "手机号；空串或纯空白清除，缺省或 null 保留原值")
             String phone,
             @Schema(maxLength = 4, description = "MBTI 十六型之一；空串或纯空白清除，缺省或 null 保留原值")
             String mbti
@@ -104,17 +104,18 @@ public final class UserDtos {
      *
      * <p>本人能改的比管理员少几档：<b>职位、姓名、身份证号与生日都不在
      * 其中</b>。前三者的理由是身份与权限类信息只有管理员能改；生日自本轮
-     * 起同样退出本人可写形状 —— 携带该字段的请求视为未知字段忽略，不改变
+     * 起同样退出本人可写形状 —— 携带该字段的请求按未知字段整单拒绝，不改变
      * 既有生日。
      *
      * @param email 邮箱；空串/空白清除，缺省/null 保持
-     * @param phone 电话号码；空串/空白清除，缺省/null 保持
+     * @param phone 手机号；空串/空白清除，缺省/null 保持，否则须为 11 位中国大陆号码
      * @param mbti  MBTI 类型，十六型之一；空串/空白清除，缺省/null 保持
      */
     public record SelfUpdateRequest(
             @Schema(maxLength = 128, description = "邮箱；空串或纯空白清除，缺省或 null 保留原值")
             String email,
-            @Schema(maxLength = 32, description = "电话号码；空串或纯空白清除，缺省或 null 保留原值")
+            @Schema(maxLength = 11, pattern = "^1[3-9][0-9]{9}$",
+                    description = "手机号；空串或纯空白清除，缺省或 null 保留原值")
             String phone,
             @Schema(maxLength = 4, description = "MBTI 十六型之一；空串或纯空白清除，缺省或 null 保留原值")
             String mbti
@@ -158,9 +159,9 @@ public final class UserDtos {
      * @param userId    用户 id，与列表一致
      * @param username  登录名
      * @param realName  姓名
-     * @param idCard    身份证号；未登记时为空
+     * @param idCard    身份证号；未登记时为空（历史数据原样返回，不伪造）
      * @param email     邮箱；未登记时为空
-     * @param birthday  生日；未登记时为空
+     * @param birthday  生日，只读；新写入由身份证号推导，历史数据原样返回
      * @param position  职位名
      * @param phone     电话号码
      * @param mbti      MBTI

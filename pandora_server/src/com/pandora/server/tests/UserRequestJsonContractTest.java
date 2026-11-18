@@ -8,10 +8,9 @@ import org.junit.jupiter.api.Test;
 import tools.jackson.core.JacksonException;
 import tools.jackson.databind.json.JsonMapper;
 
-import java.time.LocalDate;
+import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -60,6 +59,33 @@ class UserRequestJsonContractTest {
     }
 
     @Test
+    @DisplayName("录入/更新请求单独携带生日：包括 null 与合法日期都作为未知字段整单拒绝")
+    void birthdayOnCreateOrUpdateIsRejected() {
+        for (String body : List.of(
+                "{\"birthday\":null}",
+                "{\"birthday\":\"1990-01-01\"}",
+                "{\"birthday\":\"\"}",
+                "{\"birthday\":\"   \"}")) {
+            assertThrows(
+                    JacksonException.class,
+                    () -> json.readValue(body, UserDtos.UpdateRequest.class),
+                    "生日不是可独立写入字段，携带即拒绝：" + body);
+            assertThrows(
+                    JacksonException.class,
+                    () -> json.readValue(body, UserDtos.CreateRequest.class),
+                    "生日不是可独立写入字段，携带即拒绝：" + body);
+        }
+        assertTrue(
+                java.util.Arrays.stream(UserDtos.UpdateRequest.class.getRecordComponents())
+                        .noneMatch(c -> c.getName().equals("birthday")),
+                "更新形状不再有独立生日字段");
+        assertTrue(
+                java.util.Arrays.stream(UserDtos.CreateRequest.class.getRecordComponents())
+                        .noneMatch(c -> c.getName().equals("birthday")),
+                "录入形状不再有独立生日字段");
+    }
+
+    @Test
     @DisplayName("请求携带已删除的 age：新增与更新都拒绝")
     void legacyAgeIsRejected() {
         assertThrows(
@@ -68,12 +94,13 @@ class UserRequestJsonContractTest {
         assertThrows(
                 JacksonException.class,
                 () -> json.readValue(
-                        "{\"age\":28,\"username\":\"u\",\"realName\":\"名字\",\"position\":\"员工\"}",
+                        "{\"age\":28,\"username\":\"u\",\"realName\":\"名字\","
+                                + "\"idCard\":\"11010519491231002X\",\"position\":\"员工\"}",
                         UserDtos.CreateRequest.class));
     }
 
     @Test
-    @DisplayName("生日空串/空白：被拒绝，不读成 null")
+    @DisplayName("生日空串/空白：录入、更新与本人入口都拒绝，不读成 null")
     void blankBirthdayIsRejected() {
         assertThrows(
                 JacksonException.class,
@@ -83,17 +110,10 @@ class UserRequestJsonContractTest {
                 () -> json.readValue("{\"birthday\":\"   \"}", UserDtos.UpdateRequest.class));
         assertThrows(
                 JacksonException.class,
+                () -> json.readValue("{\"birthday\":\"\"}", UserDtos.CreateRequest.class));
+        assertThrows(
+                JacksonException.class,
                 () -> json.readValue("{\"birthday\":\"\"}", UserDtos.SelfUpdateRequest.class));
-    }
-
-    @Test
-    @DisplayName("生日缺省或 null：保持原值；合法日期照常解析")
-    void nullAndValidBirthdayStillWork() {
-        assertNull(json.readValue("{}", UserDtos.UpdateRequest.class).birthday());
-        assertNull(json.readValue("{\"birthday\":null}", UserDtos.UpdateRequest.class).birthday());
-        assertEquals(
-                LocalDate.of(1990, 1, 1),
-                json.readValue("{\"birthday\":\"1990-01-01\"}", UserDtos.UpdateRequest.class).birthday());
     }
 
     @Test
