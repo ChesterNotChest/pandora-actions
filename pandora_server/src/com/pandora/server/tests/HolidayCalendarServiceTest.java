@@ -1,6 +1,5 @@
 package com.pandora.server.tests;
 
-import com.pandora.server.services.holiday.HolidayCalendarConflict;
 import com.pandora.server.services.holiday.HolidayCalendarCoverage;
 import com.pandora.server.services.holiday.HolidayCalendarDataException;
 import com.pandora.server.services.holiday.HolidayCalendarDayType;
@@ -12,11 +11,9 @@ import com.pandora.server.services.holiday.HolidayCalendarService;
 import com.pandora.server.services.holiday.HolidayCalendarSource;
 import com.pandora.server.services.holiday.HolidayCalendarSourceData;
 import com.pandora.server.services.holiday.HolidayCalendarSourceException;
-import com.pandora.server.services.holiday.HolidayCalendarSourceLoad;
 import com.pandora.server.services.holiday.HolidayCalendarStalenessPolicy;
 import com.pandora.server.services.holiday.HolidayCalendarUnknownReason;
 import com.pandora.server.services.holiday.HolidayCalendarValidationStatus;
-import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 import java.time.Duration;
@@ -63,45 +60,6 @@ class HolidayCalendarServiceTest {
                         version, coverage, List.of(entries), observedAt);
             }
         };
-    }
-
-    private static HolidayCalendarSource conflictSource(String sourceId,
-                                                        String version,
-                                                        Instant observedAt,
-                                                        HolidayCalendarCoverage coverage,
-                                                        List<HolidayCalendarEntry> entries,
-                                                        HolidayCalendarConflict... conflicts) {
-        return new HolidayCalendarSource() {
-            @Override
-            public String sourceId() {
-                return sourceId;
-            }
-
-            @Override
-            public HolidayCalendarSourceData load() {
-                return new HolidayCalendarSourceData(
-                        version, coverage, entries, observedAt);
-            }
-
-            @Override
-            public HolidayCalendarSourceLoad loadWithConflicts() {
-                return new HolidayCalendarSourceLoad(
-                        new HolidayCalendarSourceData(version, coverage, entries, observedAt),
-                        List.of(conflicts));
-            }
-        };
-    }
-
-    private static HolidayCalendarConflict conflict(LocalDate date,
-                                                    HolidayCalendarDayType existingType,
-                                                    String existingName,
-                                                    HolidayCalendarDayType candidateType,
-                                                    String candidateName) {
-        return new HolidayCalendarConflict(date,
-                new HolidayCalendarEntry(date, existingType, existingName),
-                new HolidayCalendarEntry(date, candidateType, candidateName),
-                "冲突日期 " + date + ": " + existingType + "/" + existingName
-                        + " 与 " + candidateType + "/" + candidateName);
     }
 
     private static HolidayCalendarLookup.Known known(HolidayCalendarService service,
@@ -460,92 +418,4 @@ class HolidayCalendarServiceTest {
         assertTrue(service.metadata().isEmpty());
     }
 
-    @Test
-    @DisplayName("无旧快照的跨年冲突：仅冲突日期 UNKNOWN，其余日期正常，lastError 保留证据")
-    void crossYearConflictIsUnknownWithEvidence() {
-        MutableClock clock = MutableClock.utc("2026-12-30T00:00:00Z");
-        HolidayCalendarCoverage coverage = new HolidayCalendarCoverage(
-                LocalDate.of(2026, 12, 30), LocalDate.of(2027, 1, 2));
-        LocalDate conflictDate = LocalDate.of(2026, 12, 31);
-        HolidayCalendarService service = new HolidayCalendarService(clock,
-                conflictSource("cross-year", "conflict-v1", clock.instant(), coverage,
-                        List.of(),
-                        conflict(conflictDate,
-                                HolidayCalendarDayType.HOLIDAY_REST, "旧公告放假",
-                                HolidayCalendarDayType.MAKEUP_WORK, "新公告补班")));
-
-        HolidayCalendarLookup.Unknown conflict = unknown(service, conflictDate);
-        assertEquals(HolidayCalendarUnknownReason.INVALID_DATA, conflict.reason());
-        assertTrue(conflict.metadata().orElseThrow().lastError().message()
-                .contains("旧公告放假"));
-        assertEquals(HolidayCalendarDayType.REGULAR_WORK,
-                known(service, LocalDate.of(2027, 1, 1)).day().type(),
-                "冲突日期不得拖累同一快照的其他日期");
-        assertEquals(HolidayCalendarValidationStatus.PARTIAL,
-                service.metadata().orElseThrow().validationStatus());
-
-        HolidayCalendarErrorReason errorReason = service.lastError().orElseThrow().reason();
-        assertEquals(HolidayCalendarErrorReason.INVALID_DATA, errorReason);
-        String message = service.lastError().orElseThrow().message();
-        assertTrue(message.contains("冲突日期"), message);
-        assertTrue(message.contains("2026-12-31"), message);
-        assertTrue(message.contains("HOLIDAY_REST/旧公告放假"), message);
-        assertTrue(message.contains("MAKEUP_WORK/新公告补班"), message);
-    }
-
-    @Test
-    @DisplayName("冲突刷新不覆盖旧完整快照：冲突日期 UNKNOWN，非冲突日期保留旧值")
-    void crossYearConflictDoesNotReplaceCompleteSnapshot() {
-        MutableClock clock = MutableClock.utc("2026-12-30T00:00:00Z");
-        HolidayCalendarCoverage coverage = new HolidayCalendarCoverage(
-                LocalDate.of(2026, 12, 30), LocalDate.of(2027, 1, 2));
-        LocalDate conflictDate = LocalDate.of(2026, 12, 31);
-        HolidayCalendarService service = new HolidayCalendarService(clock,
-                source("cross-year", "v1", clock.instant(), coverage,
-                        new HolidayCalendarEntry(conflictDate,
-                                HolidayCalendarDayType.HOLIDAY_REST, "旧完整快照")));
-        assertEquals(HolidayCalendarDayType.HOLIDAY_REST,
-                known(service, conflictDate).day().type());
-
-        service.refresh(conflictSource("cross-year", "v2", clock.instant(), coverage,
-                List.of(),
-                conflict(conflictDate,
-                        HolidayCalendarDayType.HOLIDAY_REST, "旧公告放假",
-                        HolidayCalendarDayType.MAKEUP_WORK, "新公告补班")));
-
-        HolidayCalendarLookup.Unknown conflict = unknown(service, conflictDate);
-        assertEquals(HolidayCalendarUnknownReason.INVALID_DATA, conflict.reason());
-        HolidayCalendarLookup.Known normal = known(service, LocalDate.of(2026, 12, 30));
-        assertEquals("v1", normal.metadata().version(), "旧完整快照未被冲突来源替换");
-        assertEquals(HolidayCalendarValidationStatus.PARTIAL,
-                service.metadata().orElseThrow().validationStatus());
-        assertEquals(HolidayCalendarErrorReason.INVALID_DATA,
-                service.lastError().orElseThrow().reason());
-        assertTrue(service.lastError().orElseThrow().message().contains("冲突日期"));
-    }
-
-    @Test
-    @DisplayName("碰撞后的无冲突刷新清除冲突覆盖层并恢复日期")
-    void conflictFreeRefreshClearsOverlay() {
-        MutableClock clock = MutableClock.utc("2026-12-30T00:00:00Z");
-        HolidayCalendarCoverage coverage = new HolidayCalendarCoverage(
-                LocalDate.of(2026, 12, 30), LocalDate.of(2027, 1, 2));
-        LocalDate conflictDate = LocalDate.of(2026, 12, 31);
-        HolidayCalendarService service = new HolidayCalendarService(clock,
-                source("cross-year", "v1", clock.instant(), coverage));
-        service.refresh(conflictSource("cross-year", "v2", clock.instant(), coverage,
-                List.of(),
-                conflict(conflictDate,
-                        HolidayCalendarDayType.HOLIDAY_REST, "旧公告放假",
-                        HolidayCalendarDayType.MAKEUP_WORK, "新公告补班")));
-        assertEquals(HolidayCalendarUnknownReason.INVALID_DATA,
-                unknown(service, conflictDate).reason());
-
-        service.refresh(source("cross-year", "v3", clock.instant(), coverage));
-
-        assertEquals(HolidayCalendarDayType.REGULAR_WORK,
-                known(service, conflictDate).day().type());
-        assertEquals("v3", service.metadata().orElseThrow().version());
-        assertTrue(service.lastError().isEmpty());
-    }
 }

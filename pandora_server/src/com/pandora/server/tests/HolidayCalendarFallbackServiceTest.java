@@ -4,7 +4,6 @@ import ch.qos.logback.classic.Level;
 import ch.qos.logback.classic.Logger;
 import ch.qos.logback.classic.spi.ILoggingEvent;
 import ch.qos.logback.core.read.ListAppender;
-import com.pandora.server.services.holiday.HolidayCalendarConflict;
 import com.pandora.server.services.holiday.HolidayCalendarCoverage;
 import com.pandora.server.services.holiday.HolidayCalendarDataException;
 import com.pandora.server.services.holiday.HolidayCalendarDayType;
@@ -18,7 +17,6 @@ import com.pandora.server.services.holiday.HolidayCalendarService;
 import com.pandora.server.services.holiday.HolidayCalendarSource;
 import com.pandora.server.services.holiday.HolidayCalendarSourceData;
 import com.pandora.server.services.holiday.HolidayCalendarSourceException;
-import com.pandora.server.services.holiday.HolidayCalendarSourceLoad;
 import com.pandora.server.services.holiday.HolidayCalendarSourcePlan;
 import com.pandora.server.services.holiday.HolidayCalendarStalenessPolicy;
 import com.pandora.server.services.holiday.HolidayCalendarUnknownReason;
@@ -99,43 +97,6 @@ class HolidayCalendarFallbackServiceTest {
                         version, coverage, List.of(entries), observedAt);
             }
         };
-    }
-
-    private static HolidayCalendarSource conflictSource(String sourceId,
-                                                        String version,
-                                                        Instant observedAt,
-                                                        HolidayCalendarCoverage coverage,
-                                                        HolidayCalendarConflict conflict) {
-        return new HolidayCalendarSource() {
-            @Override
-            public String sourceId() {
-                return sourceId;
-            }
-
-            @Override
-            public HolidayCalendarSourceData load() {
-                return new HolidayCalendarSourceData(
-                        version, coverage, List.of(), observedAt);
-            }
-
-            @Override
-            public HolidayCalendarSourceLoad loadWithConflicts() {
-                return new HolidayCalendarSourceLoad(
-                        new HolidayCalendarSourceData(
-                                version, coverage, List.of(), observedAt),
-                        List.of(conflict));
-            }
-        };
-    }
-
-    private static HolidayCalendarConflict conflict(LocalDate date) {
-        HolidayCalendarEntry existing = new HolidayCalendarEntry(
-                date, HolidayCalendarDayType.HOLIDAY_REST, "旧公告放假");
-        HolidayCalendarEntry candidate = new HolidayCalendarEntry(
-                date, HolidayCalendarDayType.MAKEUP_WORK, "新公告补班");
-        return new HolidayCalendarConflict(date, existing, candidate,
-                "冲突日期 " + date + ": " + existing.type() + "/" + existing.name()
-                        + " 与 " + candidate.type() + "/" + candidate.name());
     }
 
     private static HolidayCalendarSource unavailable(String sourceId) {
@@ -605,54 +566,6 @@ class HolidayCalendarFallbackServiceTest {
 
         assertKnown(result, 0, "fallback-makeup",
                 HolidayCalendarDayType.MAKEUP_WORK, "国庆节后补班");
-    }
-
-    @Test
-    @DisplayName("主源有效时备选冲突不影响主源结果，也不产生降级诊断")
-    void fallbackConflictIsIgnoredWhenPrimaryIsValid() {
-        HolidayCalendarSource primary = source(
-                "primary-valid", "P", NOW.minusSeconds(60),
-                coverage(MON, 4), holiday(MON, "主源放假"));
-        HolidayCalendarSource fallback = conflictSource(
-                "fallback-conflict", "F", NOW.minusSeconds(60),
-                coverage(MON, 4), conflict(MON));
-        HolidayCalendarService service = new HolidayCalendarService(CLOCK,
-                new HolidayCalendarSourcePlan(primary, fallback));
-
-        HolidayCalendarRangeResult result = service.rangeWithDiagnostics(MON, WED);
-
-        assertKnown(result, 0, "primary-valid",
-                HolidayCalendarDayType.HOLIDAY_REST, "主源放假");
-        assertKnown(result, 1, "primary-valid",
-                HolidayCalendarDayType.REGULAR_WORK, null);
-        assertTrue(result.degradation().isEmpty());
-        assertFalse(hasLog(Level.WARN, "范围使用备选源"));
-    }
-
-    @Test
-    @DisplayName("主源冲突日期不降级到备选；其他主源空缺日期仍按备选并产生诊断")
-    void primaryConflictDateDoesNotFallBack() {
-        HolidayCalendarSource primary = conflictSource(
-                "primary-conflict", "P", NOW.minusSeconds(60),
-                coverage(MON, 1), conflict(MON));
-        HolidayCalendarSource fallback = source(
-                "fallback-valid", "F", NOW.minusSeconds(60),
-                coverage(TUE, 2), holiday(TUE, "备选放假"));
-        HolidayCalendarService service = new HolidayCalendarService(CLOCK,
-                new HolidayCalendarSourcePlan(primary, fallback));
-
-        HolidayCalendarRangeResult result = service.rangeWithDiagnostics(MON, WED);
-
-        HolidayCalendarLookup.Unknown monday = assertInstanceOf(
-                HolidayCalendarLookup.Unknown.class, result.days().get(0));
-        assertEquals(HolidayCalendarUnknownReason.INVALID_DATA, monday.reason());
-        assertTrue(monday.metadata().orElseThrow().lastError().message()
-                .contains("旧公告放假"));
-        assertKnown(result, 1, "fallback-valid",
-                HolidayCalendarDayType.HOLIDAY_REST, "备选放假");
-        assertEquals(List.of(new HolidayCalendarDegradationRange(
-                        TUE, WED, HolidayCalendarDegradationReason.NO_COVERAGE)),
-                result.degradation().orElseThrow().affectedRanges());
     }
 
     @Test

@@ -1,0 +1,27 @@
+{
+  "year": 2001,
+  "region": "CN",
+  "dates": [
+    {
+      "date": "2000-12-30",
+      "name": "跨年",
+      "name_cn": "跨年",
+      "name_en": "Year End",
+      "type": "public_holiday"
+    },
+    {
+      "date": "2000-12-31",
+      "name": "新跨年补班",
+      "name_cn": "新跨年补班",
+      "name_en": "New Year Workday",
+      "type": "transfer_workday"
+    },
+    {
+      "date": "2001-01-01",
+      "name": "元旦",
+      "name_cn": "元旦",
+      "name_en": "New Year's Day",
+      "type": "public_holiday"
+    }
+  ]
+}

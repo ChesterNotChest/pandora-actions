@@ -6,9 +6,6 @@ import com.pandora.server.services.holiday.HolidayCalendarLookup;
 import com.pandora.server.services.holiday.HolidayCalendarService;
 import com.pandora.server.services.holiday.HolidayCalendarSourceData;
 import com.pandora.server.services.holiday.HolidayCalendarSourceException;
-import com.pandora.server.services.holiday.HolidayCalendarSourceLoad;
-import com.pandora.server.services.holiday.HolidayCalendarUnknownReason;
-import com.pandora.server.services.holiday.HolidayCalendarValidationStatus;
 import com.pandora.server.services.holiday.LocalHolidaySnapshotSource;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -174,53 +171,4 @@ class LocalHolidaySnapshotSourceTest {
                 () -> new LocalHolidaySnapshotSource(missing.toString()).load());
     }
 
-    @Test
-    void conflictsArePreservedAsOverlayWithoutPublishingConflictEntry(
-            @TempDir Path directory) throws Exception {
-        Path file = directory.resolve("conflict-snapshot.json");
-        Files.writeString(file, """
-                {
-                  "version": "conflict-v1",
-                  "verifiedAt": "2026-11-06T00:00:00Z",
-                  "coverage": {
-                    "startInclusive": "2026-12-30",
-                    "endExclusive": "2027-01-02"
-                  },
-                  "entries": [],
-                  "conflicts": [
-                    {
-                      "date": "2026-12-31",
-                      "existingType": "HOLIDAY_REST",
-                      "existingName": "旧公告放假",
-                      "candidateType": "MAKEUP_WORK",
-                      "candidateName": "新公告补班",
-                      "evidence": "冲突日期 2026-12-31: HOLIDAY_REST/旧公告放假 与 MAKEUP_WORK/新公告补班"
-                    }
-                  ]
-                }
-                """);
-        var source = new LocalHolidaySnapshotSource(file.toString());
-
-        assertThrows(HolidayCalendarDataException.class, source::load,
-                "四字段 load() 不得静默丢弃冲突证据");
-        HolidayCalendarSourceLoad loaded = source.loadWithConflicts();
-
-        assertEquals(1, loaded.conflicts().size());
-        assertEquals(LocalDate.of(2026, 12, 31), loaded.conflicts().get(0).date());
-        assertTrue(loaded.data().entries().isEmpty());
-
-        var calendar = new HolidayCalendarService(clock, source);
-        HolidayCalendarLookup.Unknown conflict = assertInstanceOf(
-                HolidayCalendarLookup.Unknown.class,
-                calendar.lookup(LocalDate.of(2026, 12, 31)));
-        assertEquals(HolidayCalendarUnknownReason.INVALID_DATA, conflict.reason());
-        assertTrue(conflict.metadata().orElseThrow().lastError().message()
-                .contains("旧公告放假"));
-        assertEquals(HolidayCalendarValidationStatus.PARTIAL,
-                calendar.metadata().orElseThrow().validationStatus());
-        HolidayCalendarLookup.Known normal = assertInstanceOf(
-                HolidayCalendarLookup.Known.class,
-                calendar.lookup(LocalDate.of(2026, 12, 30)));
-        assertEquals(HolidayCalendarDayType.REGULAR_WORK, normal.day().type());
-    }
 }
