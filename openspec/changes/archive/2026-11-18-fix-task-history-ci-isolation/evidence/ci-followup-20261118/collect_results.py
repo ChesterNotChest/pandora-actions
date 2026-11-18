@@ -3,7 +3,7 @@ from pathlib import Path
 import hashlib,json,re,subprocess,xml.etree.ElementTree as ET
 from datetime import datetime
 HERE=Path(__file__).resolve().parent
-ROOT=HERE.parents[4]
+ROOT=next(p for p in HERE.parents if (p/'pandora_server/pom.xml').is_file())
 BASE='cc7a5055a9e4cbae066b6226c0e8cb1d57e26852'
 SOURCE='pandora_server/src/com/pandora/server/tests/TaskHistoryMysqlTest.java'
 REPORT='openspec/后端核心业务测试用例报告.md'

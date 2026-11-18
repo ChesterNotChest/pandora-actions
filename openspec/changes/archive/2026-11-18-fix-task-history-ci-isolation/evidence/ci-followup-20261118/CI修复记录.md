@@ -35,4 +35,4 @@ mvn -B -ntp -f pandora_server/pom.xml clean verify
 
 ## 发布范围
 
-用户已明确授权推送同一test-D分支并更新PR79；此次修复按现有anvil计划完成独立计划复审，严格静态校验和提交差异检查另行执行。没有运行本环境不可用的official openspec-verify-change，也未归档变更。
+用户已明确授权推送同一test-D分支并更新PR79；此次修复按现有anvil计划完成独立计划复审，严格静态校验和提交差异检查另行执行。没有运行本环境不可用的official openspec-verify-change；归档另行按用户明确授权执行。
