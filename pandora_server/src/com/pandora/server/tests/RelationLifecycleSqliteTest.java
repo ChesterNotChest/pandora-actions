@@ -359,6 +359,15 @@ class RelationLifecycleSqliteTest {
         assertTrue(userTeam(teamId).isDisabled());
     }
 
+    @Test
+    @DisplayName("真实 SQL：全量重算在无任何关系时为空操作，不制造关系行")
+    void reconcileAllOnEmptyStateCreatesNoRelations() {
+        tx().executeWithoutResult(status -> lifecycle.reconcileAllViewRelations());
+
+        assertTrue(taskUsers.findAll().isEmpty(), "空状态不制造任务关系行");
+        assertTrue(userTeams.findAll().isEmpty(), "空状态不制造团队关系行");
+    }
+
     private long seedTaskWithRelation(Integer displayOrder) {
         return tx().execute(status -> {
             Task task = tasks.save(Task.create(
