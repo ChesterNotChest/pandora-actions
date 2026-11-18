@@ -349,6 +349,48 @@ final class _$Openapi extends Openapi {
   }
 
   @override
+  Future<Response<ApiResponseAuthMetricsResponse>> _apiAuditLogsAuthMetricsGet({
+    String? authorization,
+    required String? from,
+    required String? to,
+    String? source,
+    String? sourceKey,
+    SwaggerMetaData swaggerMetaData = const SwaggerMetaData(
+      description: '',
+      summary: '按时间与来源读取认证防护计数',
+      operationId: 'auditLogAuthMetrics',
+      consumes: [],
+      produces: [],
+      security: [],
+      tags: ["系统日志"],
+      deprecated: false,
+    ),
+  }) {
+    final Uri $url = Uri.parse('/api/audit-logs/auth-metrics');
+    final Map<String, dynamic> $params = <String, dynamic>{
+      'from': from,
+      'to': to,
+      'source': source,
+      'sourceKey': sourceKey,
+    };
+    final Map<String, String> $headers = {
+      if (authorization != null) 'Authorization': authorization,
+    };
+    final Request $request = Request(
+      'GET',
+      $url,
+      client.baseUrl,
+      parameters: $params,
+      headers: $headers,
+      tag: swaggerMetaData,
+    );
+    return client
+        .send<ApiResponseAuthMetricsResponse, ApiResponseAuthMetricsResponse>(
+          $request,
+        );
+  }
+
+  @override
   Future<Response<ApiResponseAuditStatsResponse>> _apiAuditLogsStatsGet({
     String? authorization,
     SwaggerMetaData swaggerMetaData = const SwaggerMetaData(
