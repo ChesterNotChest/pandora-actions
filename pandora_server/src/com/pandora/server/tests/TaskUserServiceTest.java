@@ -789,6 +789,49 @@ class TaskUserServiceTest {
         assertTrue(fixture.taskUserService.personalTop(TaskFixture.员工).isEmpty());
     }
 
+    @Test
+    @DisplayName("候选每页端点：size=1 每页一条，size=100 一页取全量")
+    void candidatesAcceptSizeEndpoints() {
+        Set<Long> expected = new HashSet<>();
+        for (int day = 1; day <= 3; day++) {
+            long taskId = createTaskAs(TaskFixture.员工, day);
+            fixture.taskUserService.replaceAssignees(
+                    TaskFixture.员工, taskId, List.of(TaskFixture.员工));
+            expected.add(taskId);
+        }
+
+        var single = fixture.taskUserService.candidateTasks(TaskFixture.员工, 0, 1);
+        assertEquals(1, single.items().size());
+        assertEquals(3, single.total());
+        assertFalse(single.last());
+
+        var full = fixture.taskUserService.candidateTasks(TaskFixture.员工, 0, 100);
+        assertEquals(3, full.items().size());
+        assertEquals(3, full.total());
+        assertTrue(full.last());
+        Set<Long> fullIds = new HashSet<>();
+        full.items().forEach(item -> fullIds.add(item.id()));
+        assertEquals(expected, fullIds, "size=100 端点一页取回全部候选");
+    }
+
+    @Test
+    @DisplayName("主页恰好十条关联时返回十条：不越上限也不少返回")
+    void homeReturnsExactlyTenAtLimitEndpoint() {
+        List<Long> ids = new ArrayList<>();
+        for (int day = 1; day <= 10; day++) {
+            long taskId = createTaskAs(TaskFixture.员工, day);
+            fixture.taskUserService.replaceAssignees(
+                    TaskFixture.员工, taskId, List.of(TaskFixture.员工));
+            ids.add(taskId);
+        }
+
+        List<TaskSummaryResponse> home = fixture.taskUserService.homeTopTen(TaskFixture.员工);
+
+        assertEquals(10, home.size());
+        assertEquals(ids, home.stream().map(TaskSummaryResponse::id).toList(),
+                "恰好到上限时全部返回，按任务查询口径排序");
+    }
+
     // ── 辅助 ─────────────────────────────────────────────────────
 
     /** 以指定用户创建一条截止时间在 fixture 当月的任务，返回任务标识。 */

@@ -242,4 +242,18 @@ class TaskPermissionTest {
         assertFalse(none.allowed());
         assertFalse(none.unrestricted());
     }
+
+    @Test
+    @DisplayName("创建资格按本人编辑准则分区：crt 的本人分区可建，仅 stp 拦截")
+    void createQualificationFollowsOwnEditCriterion() {
+        FakePermissionCriteria crt = FakePermissionCriteria.authoritativeMatrix()
+                .put(Role.EMPLOYEE, PermissionOperation.edit, PermissionResource.task,
+                        PermissionCriterion.crt);
+        assertTrue(permission(crt).canCreate(员工), "创建者是自己，crt 的本人分区放行");
+
+        FakePermissionCriteria stp = FakePermissionCriteria.authoritativeMatrix()
+                .put(Role.EMPLOYEE, PermissionOperation.edit, PermissionResource.task,
+                        PermissionCriterion.stp);
+        assertFalse(permission(stp).canCreate(员工), "stp 的空分区不放行创建");
+    }
 }
