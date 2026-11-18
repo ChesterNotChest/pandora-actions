@@ -34,6 +34,12 @@ class BusinessTimePartitionTest {
         assertEquals(LocalDate.of(2026, 11, 18), time.dateOf(Instant.parse("2026-11-17T16:00:00Z")));
     }
 
+    @Test void dateOfOutOfRangeInstantRejected() {
+        // Type-domain edge only: MIN/MAX have no representable business date in +08:00.
+        assertThrows(DateTimeException.class, () -> time.dateOf(Instant.MIN));
+        assertThrows(DateTimeException.class, () -> time.dateOf(Instant.MAX));
+    }
+
     @Test void startOfDayNormal() {
         assertEquals(Instant.parse("2026-11-16T16:00:00Z"), time.startOfDay(LocalDate.of(2026, 11, 17)));
     }
@@ -44,6 +50,12 @@ class BusinessTimePartitionTest {
 
     @Test void startOfDayYearBoundary() {
         assertEquals(Instant.parse("2025-12-31T16:00:00Z"), time.startOfDay(LocalDate.of(2026, 1, 1)));
+    }
+
+    @Test void startOfDayAcceptsDateRangeEdges() {
+        // LocalDate.MIN/MAX stay representable after the +08:00 offset conversion.
+        assertEquals(Instant.parse("-1000000000-12-31T16:00:00Z"), time.startOfDay(LocalDate.MIN));
+        assertEquals(Instant.parse("+999999999-12-30T16:00:00Z"), time.startOfDay(LocalDate.MAX));
     }
 
     @Test void withTimeNormal() {
@@ -62,6 +74,12 @@ class BusinessTimePartitionTest {
                 Instant.parse("2025-12-31T23:00:00Z"), Instant.parse("2026-11-17T16:00:00.001Z")));
     }
 
+    @Test void withTimeOutOfRangeInstantRejected() {
+        // Both arguments pass through the business zone; either type edge can overflow.
+        assertThrows(DateTimeException.class, () -> time.withTimeOfDayFrom(Instant.MAX, NOW));
+        assertThrows(DateTimeException.class, () -> time.withTimeOfDayFrom(NOW, Instant.MIN));
+    }
+
     @Test void effectiveEndNormal() {
         assertEquals(NOW, time.effectiveEnd(NOW, false));
     }
@@ -77,6 +95,12 @@ class BusinessTimePartitionTest {
                 time.effectiveEnd(Instant.parse("2024-02-29T04:00:00Z"), true));
     }
 
+    @Test void effectiveEndAllDayOutOfRangeInstantRejected() {
+        // allDay=false is a pass-through; allDay=true must resolve the next business date.
+        assertEquals(Instant.MAX, time.effectiveEnd(Instant.MAX, false));
+        assertThrows(DateTimeException.class, () -> time.effectiveEnd(Instant.MAX, true));
+    }
+
     @Test void startOfMonthNormal() {
         assertEquals(Instant.parse("2026-10-31T16:00:00Z"), time.startOfMonth(YearMonth.of(2026, 11)));
     }
@@ -89,6 +113,12 @@ class BusinessTimePartitionTest {
         assertEquals(Instant.parse("2025-12-31T16:00:00Z"), time.startOfMonth(YearMonth.of(2026, 1)));
     }
 
+    @Test void startOfMonthMaximumBoundary() {
+        // Every valid YearMonth has a first day, including the type maximum.
+        assertEquals(Instant.parse("+999999999-11-30T16:00:00Z"),
+                time.startOfMonth(YearMonth.of(999999999, 12)));
+    }
+
     @Test void startOfNextMonthNormal() {
         assertEquals(Instant.parse("2026-11-30T16:00:00Z"), time.startOfNextMonth(YearMonth.of(2026, 11)));
     }
@@ -99,6 +129,12 @@ class BusinessTimePartitionTest {
 
     @Test void startOfNextMonthYearBoundary() {
         assertEquals(Instant.parse("2026-12-31T16:00:00Z"), time.startOfNextMonth(YearMonth.of(2026, 12)));
+    }
+
+    @Test void startOfNextMonthMaximumRejected() {
+        // The maximum month itself converts; there is no representable next month.
+        assertThrows(DateTimeException.class,
+                () -> time.startOfNextMonth(YearMonth.of(999999999, 12)));
     }
 
     @Test void precisionNormal() {
@@ -134,6 +170,13 @@ class BusinessTimePartitionTest {
 
     @Test void truncateNullPreserved() {
         assertNull(BusinessTime.truncateToMillis(null));
+    }
+
+    @Test void truncateKeepsInstantRangeEdges() {
+        // The helper is total: it must not narrow the Instant domain.
+        assertEquals(Instant.MIN, BusinessTime.truncateToMillis(Instant.MIN));
+        assertEquals(Instant.parse("+1000000000-12-31T23:59:59.999Z"),
+                BusinessTime.truncateToMillis(Instant.MAX));
     }
 
     @Test void parseInstantNormal() {
@@ -244,5 +287,11 @@ class BusinessTimePartitionTest {
     @Test void formatLastMillisecondBoundary() {
         assertEquals("2026-12-31T23:59:59.999Z",
                 BusinessTime.formatInstant(Instant.parse("2026-12-31T23:59:59.999Z")));
+    }
+
+    @Test void formatOutOfRangeInstantRejected() {
+        // Type-domain edge only: formatting requires a representable LocalDateTime.
+        assertThrows(DateTimeException.class, () -> BusinessTime.formatInstant(Instant.MIN));
+        assertThrows(DateTimeException.class, () -> BusinessTime.formatInstant(Instant.MAX));
     }
 }

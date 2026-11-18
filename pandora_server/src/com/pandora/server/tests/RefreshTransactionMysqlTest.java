@@ -87,13 +87,36 @@ class RefreshTransactionMysqlTest {
 
     @Test void disabledRefreshRevokesFamilyPersistently() {
         var original = sessions.issue(userId, AuthChannel.FIELD);
-        // Deliberately test refresh's defensive contract, not UserService.disable's separate cleanup.
-        jdbc.update("update app_user set status='DISABLED' where user_id=?", userId);
-        BusinessException failure = assertThrows(BusinessException.class,
-                () -> auth.refresh("Bearer " + original.refreshToken()));
-        assertEquals("UNAUTHENTICATED", failure.code());
-        assertEquals(401, failure.status());
-        assertEquals(0L, jdbc.queryForObject("select count(*) from auth_session where user_id=? and revoked=false", Long.class, userId),
-                "refresh promises to revoke a disabled account's sessions; revocation must survive the rejected request transaction");
+        long otherUserId = users.saveWithPassword(
+                new User("refresh_witness_" + UUID.randomUUID(), "Refresh witness", Position.STAFF),
+                "valid-password-8").getId();
+        try {
+            var witness = sessions.issue(otherUserId, AuthChannel.FIELD);
+
+            // Deliberately test refresh's defensive contract, not UserService.disable's separate cleanup.
+            jdbc.update("update app_user set status='DISABLED' where user_id=?", userId);
+            BusinessException failure = assertThrows(BusinessException.class,
+                    () -> auth.refresh("Bearer " + original.refreshToken()));
+            assertEquals("UNAUTHENTICATED", failure.code());
+            assertEquals(401, failure.status());
+            assertEquals(0L, jdbc.queryForObject("select count(*) from auth_session where user_id=? and revoked=false", Long.class, userId),
+                    "refresh promises to revoke a disabled account's sessions; revocation must survive the rejected request transaction");
+            assertTrue(sessions.resolve("Bearer " + witness.token()).isPresent(),
+                    "defensive revocation must not affect unrelated users");
+            assertTrue(sessions.resolve("Bearer " + original.token()).isEmpty());
+
+            // Re-enabling the account must not revive the rejected refresh family.
+            jdbc.update("update app_user set status='ENABLED' where user_id=?", userId);
+            BusinessException repeated = assertThrows(BusinessException.class,
+                    () -> auth.refresh("Bearer " + original.refreshToken()));
+            assertEquals("UNAUTHENTICATED", repeated.code());
+            assertEquals(401, repeated.status());
+            assertEquals(0L, jdbc.queryForObject(
+                    "select count(*) from auth_session where user_id=? and revoked=false",
+                    Long.class, userId));
+        } finally {
+            jdbc.update("delete from auth_session where user_id=?", otherUserId);
+            jdbc.update("delete from app_user where user_id=?", otherUserId);
+        }
     }
 }

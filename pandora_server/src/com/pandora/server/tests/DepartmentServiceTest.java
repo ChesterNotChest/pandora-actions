@@ -332,6 +332,24 @@ class DepartmentServiceTest {
     }
 
     @Test
+    @DisplayName("修改部门：管理员传 null 负责人可清空既有任命")
+    void adminClearsDepartmentLeaderWithNull() {
+        givenOperator(Role.ADMIN);
+        givenCriterion(Role.ADMIN, PermissionOperation.edit, PermissionResource.dept, "mng:edit:dept");
+        Department department = givenLockedDepartment(
+                3, OrganizationFixtures.department(3, "研发部", OPERATOR_ID));
+        when(departmentRepository.save(department)).thenReturn(department);
+
+        DepartmentDetail detail = departmentService.updateDepartment(
+                3, new UpdateDepartmentRequest("研发部", null));
+
+        assertThat(department.getLeaderId()).isNull();
+        assertThat(detail.leaderId()).isNull();
+        assertThat(detail.leaderName()).isNull();
+        verify(departmentRepository).save(department);
+    }
+
+    @Test
     @DisplayName("修改部门：部门老总改别人负责的部门被拒绝")
     void departmentHeadCannotUpdateOthersDepartment() {
         givenOperator(Role.DEPARTMENT_HEAD);
@@ -554,5 +572,192 @@ class DepartmentServiceTest {
 
         assertThat(departmentService.findEnabledDepartment(9)).isEmpty();
         assertThat(departmentService.findEnabledDepartment(null)).isEmpty();
+    }
+
+    @Test
+    @DisplayName("集合读取：名称 trim，页码与页大小缺省取 0/20")
+    void readDepartmentsTrimsNameAndUsesDefaultPaging() {
+        givenOperator(Role.EMPLOYEE);
+        givenCriterion(Role.EMPLOYEE, PermissionOperation.view, PermissionResource.dept, "mng:view:dept");
+        when(departmentRepository.findSummaries(eq(RecordStatus.ENABLED), eq("研发"), any(Pageable.class)))
+                .thenReturn(new PageImpl<>(
+                        List.of(new DepartmentSummary(3, "研发部", 9L)), PageRequest.of(0, 20), 1));
+
+        PageResult<DepartmentSummary> result = departmentService.readDepartments(" 研发 ", null, null);
+
+        assertThat(result.page()).isZero();
+        assertThat(result.size()).isEqualTo(20);
+        assertThat(result.total()).isEqualTo(1);
+        assertThat(result.last()).isTrue();
+        ArgumentCaptor<Pageable> captor = ArgumentCaptor.forClass(Pageable.class);
+        verify(departmentRepository).findSummaries(eq(RecordStatus.ENABLED), eq("研发"), captor.capture());
+        assertThat(captor.getValue().getPageNumber()).isZero();
+        assertThat(captor.getValue().getPageSize()).isEqualTo(20);
+    }
+
+    @Test
+    @DisplayName("集合读取：负页码与 1..100 之外的页大小在查询前拒绝")
+    void readDepartmentsRejectsInvalidPagingBeforeQuery() {
+        givenOperator(Role.EMPLOYEE);
+        givenCriterion(Role.EMPLOYEE, PermissionOperation.view, PermissionResource.dept, "mng:view:dept");
+
+        assertThatThrownBy(() -> departmentService.readDepartments(null, -1, 20))
+                .isInstanceOf(BusinessException.class)
+                .satisfies(ex -> assertThat(((BusinessException) ex).fields()).containsKey("page"));
+        assertThatThrownBy(() -> departmentService.readDepartments(null, 0, 0))
+                .isInstanceOf(BusinessException.class)
+                .satisfies(ex -> assertThat(((BusinessException) ex).fields()).containsKey("size"));
+        assertThatThrownBy(() -> departmentService.readDepartments(null, 0, 101))
+                .isInstanceOf(BusinessException.class)
+                .satisfies(ex -> assertThat(((BusinessException) ex).fields()).containsKey("size"));
+        verifyNoInteractions(departmentRepository);
+    }
+
+    @Test
+    @DisplayName("集合读取：无查看准则时在分页查询前拒绝")
+    void readDepartmentsRejectsWithoutViewBeforeQuery() {
+        givenOperator(Role.EMPLOYEE);
+        givenCriterion(Role.EMPLOYEE, PermissionOperation.view, PermissionResource.dept, "stp:view:dept");
+
+        assertThatThrownBy(() -> departmentService.readDepartments(null, 0, 20))
+                .isInstanceOf(BusinessException.class)
+                .extracting(ex -> ((BusinessException) ex).code())
+                .isEqualTo("FORBIDDEN");
+        verifyNoInteractions(departmentRepository);
+    }
+
+    @Test
+    @DisplayName("部门数：正数原样返回，不是只处理零的占位实现")
+    void countDepartmentsReturnsPositiveCount() {
+        givenOperator(Role.EMPLOYEE);
+        givenCriterion(Role.EMPLOYEE, PermissionOperation.view, PermissionResource.dept, "mng:view:dept");
+        when(departmentRepository.countByStatus(RecordStatus.ENABLED)).thenReturn(7L);
+
+        CountResult result = departmentService.countDepartments();
+
+        assertThat(result.count()).isEqualTo(7L);
+    }
+
+    @Test
+    @DisplayName("部门数：没有查看准则时拒绝且不读取计数")
+    void countDepartmentsRequiresView() {
+        givenOperator(Role.EMPLOYEE);
+        givenCriterion(Role.EMPLOYEE, PermissionOperation.view, PermissionResource.dept, "stp:view:dept");
+
+        assertThatThrownBy(() -> departmentService.countDepartments())
+                .isInstanceOf(BusinessException.class)
+                .extracting(ex -> ((BusinessException) ex).code())
+                .isEqualTo("FORBIDDEN");
+        verifyNoInteractions(departmentRepository);
+    }
+
+    @Test
+    @DisplayName("跨模块严格读取：有效部门原样返回")
+    void requireEnabledDepartmentReturnsEnabledDepartment() {
+        Department department = OrganizationFixtures.department(9, "研发部", OPERATOR_ID);
+        when(departmentRepository.findByDeptIdAndStatus(9, RecordStatus.ENABLED))
+                .thenReturn(Optional.of(department));
+
+        assertThat(departmentService.requireEnabledDepartment(9)).isSameAs(department);
+    }
+
+    @Test
+    @DisplayName("跨模块严格读取：null 标识按不存在处理，不查仓储")
+    void requireEnabledDepartmentRejectsNull() {
+        assertThatThrownBy(() -> departmentService.requireEnabledDepartment(null))
+                .isInstanceOf(BusinessException.class)
+                .extracting(ex -> ((BusinessException) ex).code())
+                .isEqualTo("NOT_FOUND");
+        verifyNoInteractions(departmentRepository);
+    }
+
+    @Test
+    @DisplayName("跨模块锁读：null 标识直接 NOT_FOUND")
+    void lockEnabledDepartmentRejectsNullBeforeLock() {
+        assertThatThrownBy(() -> departmentService.lockEnabledDepartment(null))
+                .isInstanceOf(BusinessException.class)
+                .extracting(ex -> ((BusinessException) ex).code())
+                .isEqualTo("NOT_FOUND");
+        verifyNoInteractions(departmentRepository);
+    }
+
+    @Test
+    @DisplayName("按团队锁部门：null 返回 0，有效团队返回影响行数")
+    void lockDepartmentOfTeamHandlesNullAndDelegates() {
+        when(departmentRepository.lockByTeamId(11, RecordStatus.ENABLED, RecordStatus.ENABLED))
+                .thenReturn(1);
+        when(departmentRepository.lockByTeamId(12, RecordStatus.ENABLED, RecordStatus.ENABLED))
+                .thenReturn(0);
+
+        assertThat(departmentService.lockDepartmentOfTeam(null)).isZero();
+        assertThat(departmentService.lockDepartmentOfTeam(11)).isEqualTo(1);
+        assertThat(departmentService.lockDepartmentOfTeam(12)).isZero();
+        verify(departmentRepository).lockByTeamId(11, RecordStatus.ENABLED, RecordStatus.ENABLED);
+        verify(departmentRepository).lockByTeamId(12, RecordStatus.ENABLED, RecordStatus.ENABLED);
+    }
+
+    @Test
+    @DisplayName("详情读取：无查看准则时在读取部门前拒绝")
+    void readDepartmentRejectsWithoutViewBeforeLookup() {
+        givenOperator(Role.EMPLOYEE);
+        givenCriterion(Role.EMPLOYEE, PermissionOperation.view, PermissionResource.dept, "stp:view:dept");
+
+        assertThatThrownBy(() -> departmentService.readDepartment(3))
+                .isInstanceOf(BusinessException.class)
+                .extracting(ex -> ((BusinessException) ex).code())
+                .isEqualTo("FORBIDDEN");
+        verifyNoInteractions(departmentRepository);
+    }
+
+    @Test
+    @DisplayName("详情读取：有效部门返回负责人姓名")
+    void readDepartmentReturnsLeaderName() {
+        givenOperator(Role.EMPLOYEE);
+        givenCriterion(Role.EMPLOYEE, PermissionOperation.view, PermissionResource.dept, "mng:view:dept");
+        Department department = OrganizationFixtures.department(3, "研发部", 55L);
+        when(departmentRepository.findByDeptIdAndStatus(3, RecordStatus.ENABLED))
+                .thenReturn(Optional.of(department));
+        when(userFacts.realNameOf(55L)).thenReturn(Optional.of("张三"));
+
+        DepartmentDetail detail = departmentService.readDepartment(3);
+
+        assertThat(detail.deptId()).isEqualTo(3);
+        assertThat(detail.deptName()).isEqualTo("研发部");
+        assertThat(detail.leaderId()).isEqualTo(55L);
+        assertThat(detail.leaderName()).isEqualTo("张三");
+    }
+
+    @Test
+    @DisplayName("跨模块展示读取：null 标识直接给空且不查仓储")
+    void findEnabledDepartmentTreatsNullAsAbsent() {
+        assertThat(departmentService.findEnabledDepartment(null)).isEmpty();
+        verifyNoInteractions(departmentRepository);
+    }
+
+    @Test
+    @DisplayName("跨模块展示读取：有效部门原样返回")
+    void findEnabledDepartmentReturnsEnabledDepartment() {
+        Department department = OrganizationFixtures.department(9, "研发部", OPERATOR_ID);
+        when(departmentRepository.findByDeptIdAndStatus(9, RecordStatus.ENABLED))
+                .thenReturn(Optional.of(department));
+
+        assertThat(departmentService.findEnabledDepartment(9).orElseThrow()).isSameAs(department);
+    }
+
+    @Test
+    @DisplayName("删除部门：没有下属团队时仍停用部门并调用关系失效")
+    void deleteDepartmentWithoutTeamsStillDisablesAndCascades() {
+        givenOperator(Role.ADMIN);
+        givenCriterion(Role.ADMIN, PermissionOperation.edit, PermissionResource.dept, "mng:edit:dept");
+        Department department = givenLockedDepartment(
+                3, OrganizationFixtures.department(3, "研发部", OPERATOR_ID));
+        when(teamRepository.findByDeptIdAndStatus(3, RecordStatus.ENABLED)).thenReturn(List.of());
+
+        departmentService.deleteDepartment(3);
+
+        assertThat(department.getStatus()).isEqualTo(RecordStatus.DISABLED);
+        verify(departmentRepository).save(department);
+        verify(teamRepository, never()).save(any(Team.class));
+        verify(relationLifecycle).disableTeamRelationsForDepartment(3);
     }
 }

@@ -575,5 +575,31 @@ class UserDepartmentServiceTest {
 
         assertThat(userDepartmentService.userBelongsToDepartment(TARGET_USER_ID, DEPARTMENT_ID)).isTrue();
         assertThat(userDepartmentService.userBelongsToDepartment(null, DEPARTMENT_ID)).isFalse();
+        assertThat(userDepartmentService.userBelongsToDepartment(TARGET_USER_ID, null)).isFalse();
+        assertThat(userDepartmentService.userBelongsToDepartment(999L, DEPARTMENT_ID)).isFalse();
+    }
+
+    @Test
+    @DisplayName("跨模块锁读：有效归属影响行数为正为真，null 端不查仓储")
+    void lockActiveMembershipReflectsAffectedRowsAndRejectsNullEnds() {
+        when(userDepartmentRepository.lockActiveByUserIdAndDeptId(
+                TARGET_USER_ID, DEPARTMENT_ID, RecordStatus.ENABLED)).thenReturn(1);
+
+        assertThat(userDepartmentService.lockActiveMembership(TARGET_USER_ID, DEPARTMENT_ID)).isTrue();
+        assertThat(userDepartmentService.lockActiveMembership(null, DEPARTMENT_ID)).isFalse();
+        assertThat(userDepartmentService.lockActiveMembership(TARGET_USER_ID, null)).isFalse();
+        verify(userDepartmentRepository, times(1))
+                .lockActiveByUserIdAndDeptId(TARGET_USER_ID, DEPARTMENT_ID, RecordStatus.ENABLED);
+    }
+
+    @Test
+    @DisplayName("跨模块锁读：影响行数为 0 时返回 false，不把未命中当有效归属")
+    void lockActiveMembershipReturnsFalseWhenNoRowMatches() {
+        when(userDepartmentRepository.lockActiveByUserIdAndDeptId(
+                TARGET_USER_ID, DEPARTMENT_ID, RecordStatus.ENABLED)).thenReturn(0);
+
+        assertThat(userDepartmentService.lockActiveMembership(TARGET_USER_ID, DEPARTMENT_ID)).isFalse();
+        verify(userDepartmentRepository)
+                .lockActiveByUserIdAndDeptId(TARGET_USER_ID, DEPARTMENT_ID, RecordStatus.ENABLED);
     }
 }
