@@ -327,7 +327,9 @@ Mapping only. `[X]` 表示对应测试已核对存在；`[ ]` 表示尚无确认
 
 - Test/check:
   - [X] pandora_server/src/com/pandora/server/tests/UserDepartmentControllerTest.java::removeBlockedByTeamConsistency
-- Assertion scope: 一致性冲突按 400 并指明字段，关系保持不变。
+  - [X] pandora_server/src/com/pandora/server/tests/UserDepartmentServiceTest.java::removeBlockedWhenTeamConsistencyBreaks
+- Assertion scope: 一致性冲突按 400 并指明字段，关系保持不变。 服务层以团队成员事实替身返回true，直接断言BusinessException/VALIDATION_FAILED及deptId字段，关系仓储不保存；不据此声明真实跨模块并发已验证。
+
 
 #### Scenario: 越权维护被拒绝
 

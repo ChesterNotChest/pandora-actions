@@ -129,6 +129,28 @@ class DepartmentServiceTest {
         return department;
     }
 
+    @org.junit.jupiter.params.ParameterizedTest
+    @org.junit.jupiter.params.provider.ValueSource(ints = {1, 2, 50, 99, 100})
+    @DisplayName("部门集合：页大小五点原样传给仓储，名称归一化且总数不变")
+    void readDepartmentsAcceptsFivePointPageSizes(int size) {
+        givenOperator(Role.EMPLOYEE);
+        givenCriterion(Role.EMPLOYEE, PermissionOperation.view, PermissionResource.dept, "mng:view:dept");
+        when(departmentRepository.findSummaries(eq(RecordStatus.ENABLED), eq("研发"), any(Pageable.class)))
+                .thenAnswer(invocation -> new PageImpl<>(
+                        List.of(new DepartmentSummary(3, "研发部", 9L)), invocation.getArgument(2), 100));
+
+        PageResult<DepartmentSummary> result = departmentService.readDepartments(" 研发 ", 0, size);
+
+        assertThat(result.items()).containsExactly(new DepartmentSummary(3, "研发部", 9L));
+        assertThat(result.page()).isZero();
+        assertThat(result.size()).isEqualTo(size);
+        assertThat(result.total()).isEqualTo(100);
+        assertThat(result.last()).isEqualTo(size == 100);
+        ArgumentCaptor<Pageable> captor = ArgumentCaptor.forClass(Pageable.class);
+        verify(departmentRepository).findSummaries(eq(RecordStatus.ENABLED), eq("研发"), captor.capture());
+        assertThat(captor.getValue().getPageSize()).isEqualTo(size);
+    }
+
     @Test
     @DisplayName("集合读取：仓储直接给出摘要，页码按 0 起对外，并明示还有下一页")
     void readDepartmentsReturnsPagedSummaries() {

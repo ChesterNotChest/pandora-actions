@@ -19,8 +19,11 @@ Mapping only. `[X]` 表示对应测试已核对存在且断言范围与本场景
 - Test/check:
   - [X] pandora_server/src/com/pandora/server/tests/AnnotationMysqlTest.java::commentInputAndPermissionAndStablePagination
   - [X] pandora_server/src/com/pandora/server/tests/AnnotationMysqlTest.java::realHttpAuthenticationValidationAndAuthorOwnership
-- Assertion scope: 空白正文、超长正文、未知 `targetType` 与非法分页返回 400；合法的作者与正文正常写入。
+  - [X] pandora_server/src/com/pandora/server/tests/AnnotationMysqlTest.java::commentContentAcceptsFivePointLengths
+  - [X] pandora_server/src/com/pandora/server/tests/AnnotationMysqlTest.java::commentPageAcceptsFivePointSizes
+- Assertion scope: 空白正文、超长正文、未知 `targetType` 与非法分页返回 400；合法的作者与正文正常写入。 隔离MySQL直接服务调用补充strip后UTF-16单元长度1、2、500000、999999、1000000精确写入读回及日志原文不变；size五点验证稳定首项、total和last，既有拒绝用例增加size=0。
 - Coverage note: `targetId<=0` 与 `comment=null` 由 Bean Validation 兜底，未单独形成 HTTP 断言。
+
 
 #### Scenario: 历史已删除记录不恢复
 

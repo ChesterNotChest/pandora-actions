@@ -549,6 +549,48 @@ class UserTeamServiceTest {
         assertTrue(second.last());
     }
 
+    @org.junit.jupiter.params.ParameterizedTest
+    @org.junit.jupiter.params.provider.ValueSource(ints = {1, 2, 50, 99, 100})
+    @DisplayName("成员双向分页：页大小五点均保留真实总量和结束判据")
+    void bothReadDirectionsAcceptFivePointPageSizes(int size) {
+        service.addMember(TaskFixture.管理员, 10, TaskFixture.员工);
+        service.addMember(TaskFixture.管理员, 20, TaskFixture.员工);
+        UserFact reader = actor(TaskFixture.管理员, Role.ADMIN);
+
+        var members = service.membersOfTeam(reader, 10, 0, size);
+        var teams = service.teamsOfUser(reader, TaskFixture.员工, 0, size);
+
+        assertEquals(size, members.size());
+        assertEquals(size, teams.size());
+        assertEquals(1L, members.total());
+        assertEquals(2L, teams.total());
+        assertEquals(List.of(new UserTeamRelationResponse(TaskFixture.员工, 10)), members.items());
+        assertEquals(Math.min(size, 2), teams.items().size());
+        assertEquals(new UserTeamRelationResponse(TaskFixture.员工, 10), teams.items().get(0));
+        assertTrue(members.last());
+        assertEquals(size >= 2, teams.last());
+    }
+
+    @Test
+    @DisplayName("成员双向分页：非法页码和越界页大小拒绝且不改变既有关系")
+    void bothReadDirectionsRejectInvalidPaging() {
+        service.addMember(TaskFixture.管理员, 10, TaskFixture.员工);
+        UserFact reader = actor(TaskFixture.管理员, Role.ADMIN);
+        for (int[] values : new int[][]{{-1, 20}, {0, 0}, {0, 101}}) {
+            ApiException members = assertThrows(ApiException.class,
+                    () -> service.membersOfTeam(reader, 10, values[0], values[1]));
+            ApiException teams = assertThrows(ApiException.class,
+                    () -> service.teamsOfUser(reader, TaskFixture.员工, values[0], values[1]));
+            assertEquals(ErrorCode.VALIDATION_FAILED, members.getCode());
+            assertEquals(ErrorCode.VALIDATION_FAILED, teams.getCode());
+            String field = values[0] < 0 ? "page" : "size";
+            assertTrue(members.getFields().containsKey(field));
+            assertTrue(teams.getFields().containsKey(field));
+        }
+        assertEquals(1, repository.all().size());
+        assertTrue(enabled(10, TaskFixture.员工));
+    }
+
     private boolean enabled(int teamId, long userId) {
         UserTeam relation = repository.findByUserIdAndTeamId(userId, teamId).orElse(null);
         return relation != null && !relation.isDisabled();

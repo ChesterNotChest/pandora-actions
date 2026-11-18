@@ -1,0 +1,1692 @@
+[
+  {
+    "core": 95,
+    "case_id": "TC-DEPT-001",
+    "kind": "VEC",
+    "input": "(null, null, null)",
+    "expected": "返回部门摘要[(3,研发部,9)]，page=0、size=20、total=40，不是末页。",
+    "source": "pandora_server/src/com/pandora/server/tests/DepartmentServiceTest.java",
+    "test": "readDepartmentsReturnsPagedSummaries",
+    "line": 156
+  },
+  {
+    "core": 95,
+    "case_id": "TC-DEPT-002",
+    "kind": "VEC",
+    "input": "(\" 研发 \", null, null)",
+    "expected": "按“研发”查询，page=0、size=20、total=1，为末页。",
+    "source": "pandora_server/src/com/pandora/server/tests/DepartmentServiceTest.java",
+    "test": "readDepartmentsTrimsNameAndUsesDefaultPaging",
+    "line": 601
+  },
+  {
+    "core": 95,
+    "case_id": "TC-DEPT-003",
+    "kind": "VEC",
+    "input": "(\"研发\", 2, 1)",
+    "expected": "返回page=2且为末页；仓储页大小为1，不在服务层附加排序。",
+    "source": "pandora_server/src/com/pandora/server/tests/DepartmentServiceTest.java",
+    "test": "readDepartmentsReportsLastPage",
+    "line": 174
+  },
+  {
+    "core": 95,
+    "case_id": "TC-DEPT-004",
+    "kind": "VEC",
+    "input": "(\" 研发 \", 0, 1)<br>(\" 研发 \", 0, 2)<br>(\" 研发 \", 0, 50)<br>(\" 研发 \", 0, 99)<br>(\" 研发 \", 0, 100)",
+    "expected": "五种size均原样传给仓储并返回；total始终为100，摘要为[(3,研发部,9)]，仅size=100时为末页。",
+    "source": "pandora_server/src/com/pandora/server/tests/DepartmentServiceTest.java",
+    "test": "readDepartmentsAcceptsFivePointPageSizes",
+    "line": 135
+  },
+  {
+    "core": 95,
+    "case_id": "TC-DEPT-005",
+    "kind": "IEC",
+    "input": "(null, -1, 20)<br>(null, 0, 0)<br>(null, 0, 101)",
+    "expected": "均抛BusinessException，错误字段分别为page、size、size；部门仓储无交互。",
+    "source": "pandora_server/src/com/pandora/server/tests/DepartmentServiceTest.java",
+    "test": "readDepartmentsRejectsInvalidPagingBeforeQuery",
+    "line": 622
+  },
+  {
+    "core": 95,
+    "case_id": "TC-DEPT-006",
+    "kind": "IEC",
+    "input": "(null, 0, 20)（EMPLOYEE，stp:view:dept）",
+    "expected": "返回FORBIDDEN，部门仓储无交互。",
+    "source": "pandora_server/src/com/pandora/server/tests/DepartmentServiceTest.java",
+    "test": "readDepartmentsRejectsWithoutViewBeforeQuery",
+    "line": 640
+  },
+  {
+    "core": 96,
+    "case_id": "TC-DEPT-007",
+    "kind": "VEC",
+    "input": "()（有效部门计数7）",
+    "expected": "返回count=7。",
+    "source": "pandora_server/src/com/pandora/server/tests/DepartmentServiceTest.java",
+    "test": "countDepartmentsReturnsPositiveCount",
+    "line": 653
+  },
+  {
+    "core": 96,
+    "case_id": "TC-DEPT-008",
+    "kind": "VEC",
+    "input": "()（有效部门计数0）",
+    "expected": "返回count=0，不制造占位。",
+    "source": "pandora_server/src/com/pandora/server/tests/DepartmentServiceTest.java",
+    "test": "countDepartmentsReturnsRealCount",
+    "line": 194
+  },
+  {
+    "core": 96,
+    "case_id": "TC-DEPT-009",
+    "kind": "IEC",
+    "input": "()（EMPLOYEE，stp:view:dept）",
+    "expected": "返回FORBIDDEN，不查询部门仓储。",
+    "source": "pandora_server/src/com/pandora/server/tests/DepartmentServiceTest.java",
+    "test": "countDepartmentsRequiresView",
+    "line": 665
+  },
+  {
+    "core": 97,
+    "case_id": "TC-DEPT-010",
+    "kind": "VEC",
+    "input": "(3)（部门名称研发部，负责人55、姓名张三）",
+    "expected": "返回deptId=3、deptName=研发部、leaderId=55、leaderName=张三。",
+    "source": "pandora_server/src/com/pandora/server/tests/DepartmentServiceTest.java",
+    "test": "readDepartmentReturnsLeaderName",
+    "line": 736
+  },
+  {
+    "core": 97,
+    "case_id": "TC-DEPT-011",
+    "kind": "VEC",
+    "input": "(3)（leaderId=null）",
+    "expected": "leaderId、leaderName均为空，不编造姓名。",
+    "source": "pandora_server/src/com/pandora/server/tests/DepartmentServiceTest.java",
+    "test": "detailWithoutLeaderHasNoFabricatedName",
+    "line": 473
+  },
+  {
+    "core": 97,
+    "case_id": "TC-DEPT-012",
+    "kind": "IEC",
+    "input": "(404)（不存在）",
+    "expected": "返回NOT_FOUND，不返回空详情对象。",
+    "source": "pandora_server/src/com/pandora/server/tests/DepartmentServiceTest.java",
+    "test": "readMissingDepartmentIsNotFound",
+    "line": 460
+  },
+  {
+    "core": 97,
+    "case_id": "TC-DEPT-013",
+    "kind": "IEC",
+    "input": "(3)（EMPLOYEE，stp:view:dept）",
+    "expected": "返回FORBIDDEN，部门仓储无交互。",
+    "source": "pandora_server/src/com/pandora/server/tests/DepartmentServiceTest.java",
+    "test": "readDepartmentRejectsWithoutViewBeforeLookup",
+    "line": 723
+  },
+  {
+    "core": 98,
+    "case_id": "TC-DEPT-014",
+    "kind": "VEC",
+    "input": "({\"deptName\":\"研发部\",\"leaderId\":55})（ADMIN；55为部门老总）",
+    "expected": "返回deptId=8、名称研发部、负责人姓名张三、状态ENABLED。",
+    "source": "pandora_server/src/com/pandora/server/tests/DepartmentServiceTest.java",
+    "test": "adminCreatesDepartment",
+    "line": 232
+  },
+  {
+    "core": 98,
+    "case_id": "TC-DEPT-015",
+    "kind": "VEC",
+    "input": "({\"deptName\":\"研发部\",\"leaderId\":null})（ADMIN）",
+    "expected": "创建成功，leaderId、leaderName均为空，并保存部门。",
+    "source": "pandora_server/src/com/pandora/server/tests/DepartmentServiceTest.java",
+    "test": "createDepartmentWithoutLeaderIsAllowed",
+    "line": 290
+  },
+  {
+    "core": 98,
+    "case_id": "TC-DEPT-016",
+    "kind": "VEC",
+    "input": "({\"deptName\":\"研发部\",\"leaderId\":55})（ADMIN）",
+    "expected": "先锁用户55，再读取负责人职位事实。",
+    "source": "pandora_server/src/com/pandora/server/tests/DepartmentServiceTest.java",
+    "test": "createDepartmentLocksLeaderBeforeReadingFacts",
+    "line": 536
+  },
+  {
+    "core": 98,
+    "case_id": "TC-DEPT-017",
+    "kind": "IEC",
+    "input": "({\"deptName\":\"研发部\",\"leaderId\":null})（DEPARTMENT_HEAD）",
+    "expected": "返回FORBIDDEN，部门仓储无交互。",
+    "source": "pandora_server/src/com/pandora/server/tests/DepartmentServiceTest.java",
+    "test": "departmentHeadCannotCreateDepartment",
+    "line": 206
+  },
+  {
+    "core": 98,
+    "case_id": "TC-DEPT-018",
+    "kind": "IEC",
+    "input": "({\"deptName\":\"研发部\",\"leaderId\":55})（55不存在）",
+    "expected": "返回NOT_FOUND，不保存部门。",
+    "source": "pandora_server/src/com/pandora/server/tests/DepartmentServiceTest.java",
+    "test": "createDepartmentWithUnknownLeaderIsRejected",
+    "line": 218
+  },
+  {
+    "core": 98,
+    "case_id": "TC-DEPT-019",
+    "kind": "IEC",
+    "input": "({\"deptName\":\"研发部\",\"leaderId\":55})<br>({\"deptName\":\"研发部\",\"leaderId\":56})<br>({\"deptName\":\"研发部\",\"leaderId\":57})<br>({\"deptName\":\"研发部\",\"leaderId\":58})（负责人依次为ADMIN、FOUNDER、TEAM_LEAD、EMPLOYEE）",
+    "expected": "四次均返回VALIDATION_FAILED并定位leaderId，不保存部门。",
+    "source": "pandora_server/src/com/pandora/server/tests/DepartmentServiceTest.java",
+    "test": "createDepartmentRejectsNonDepartmentHeadLeaders",
+    "line": 250
+  },
+  {
+    "core": 99,
+    "case_id": "TC-DEPT-020",
+    "kind": "VEC",
+    "input": "(3, {\"deptName\":\"研发一部\",\"leaderId\":100})（操作者100为该部门负责人）",
+    "expected": "返回及实体名称均更新为研发一部。",
+    "source": "pandora_server/src/com/pandora/server/tests/DepartmentServiceTest.java",
+    "test": "departmentHeadUpdatesOwnDepartment",
+    "line": 341
+  },
+  {
+    "core": 99,
+    "case_id": "TC-DEPT-021",
+    "kind": "VEC",
+    "input": "(3, {\"deptName\":\"研发部\",\"leaderId\":null})（ADMIN，原负责人100）",
+    "expected": "清空实体及详情leaderId，leaderName为空，保存该部门。",
+    "source": "pandora_server/src/com/pandora/server/tests/DepartmentServiceTest.java",
+    "test": "adminClearsDepartmentLeaderWithNull",
+    "line": 358
+  },
+  {
+    "core": 99,
+    "case_id": "TC-DEPT-022",
+    "kind": "VEC",
+    "input": "(3, {\"deptName\":\"研发一部\",\"leaderId\":55})（ADMIN）",
+    "expected": "先锁用户55，再锁部门3。",
+    "source": "pandora_server/src/com/pandora/server/tests/DepartmentServiceTest.java",
+    "test": "updateDepartmentLocksLeaderBeforeDepartment",
+    "line": 518
+  },
+  {
+    "core": 99,
+    "case_id": "TC-DEPT-023",
+    "kind": "IEC",
+    "input": "(3, {\"deptName\":\"研发一部\",\"leaderId\":null})（DEPARTMENT_HEAD，目标负责人200）",
+    "expected": "返回FORBIDDEN，部门名称仍为研发部。",
+    "source": "pandora_server/src/com/pandora/server/tests/DepartmentServiceTest.java",
+    "test": "departmentHeadCannotUpdateOthersDepartment",
+    "line": 376
+  },
+  {
+    "core": 99,
+    "case_id": "TC-DEPT-024",
+    "kind": "IEC",
+    "input": "(3, {\"deptName\":\"研发一部\",\"leaderId\":null})（EMPLOYEE）",
+    "expected": "返回FORBIDDEN，部门仓储无交互。",
+    "source": "pandora_server/src/com/pandora/server/tests/DepartmentServiceTest.java",
+    "test": "staffCannotUpdateDepartment",
+    "line": 392
+  },
+  {
+    "core": 99,
+    "case_id": "TC-DEPT-025",
+    "kind": "IEC",
+    "input": "(3, {\"deptName\":\"研发一部\",\"leaderId\":null})（DEPARTMENT_HEAD，目标不存在）",
+    "expected": "返回FORBIDDEN，不以404泄漏目标存在性。",
+    "source": "pandora_server/src/com/pandora/server/tests/DepartmentServiceTest.java",
+    "test": "departmentHeadUpdateMissingDepartmentIsForbidden",
+    "line": 405
+  },
+  {
+    "core": 99,
+    "case_id": "TC-DEPT-026",
+    "kind": "IEC",
+    "input": "(3, {\"deptName\":\"研发一部\",\"leaderId\":null})（ADMIN，目标不存在）",
+    "expected": "返回NOT_FOUND。",
+    "source": "pandora_server/src/com/pandora/server/tests/DepartmentServiceTest.java",
+    "test": "adminUpdateMissingDepartmentIsNotFound",
+    "line": 419
+  },
+  {
+    "core": 99,
+    "case_id": "TC-DEPT-027",
+    "kind": "IEC",
+    "input": "(3, {\"deptName\":\"研发一部\",\"leaderId\":55})（ADMIN；55为员工）",
+    "expected": "返回VALIDATION_FAILED并定位leaderId；名称仍为研发部，不保存。",
+    "source": "pandora_server/src/com/pandora/server/tests/DepartmentServiceTest.java",
+    "test": "updateDepartmentRejectsNonDepartmentHeadLeader",
+    "line": 306
+  },
+  {
+    "core": 100,
+    "case_id": "TC-DEPT-028",
+    "kind": "VEC",
+    "input": "(3)（ADMIN，下属团队11、12）",
+    "expected": "部门及两个团队均置DISABLED，保存两次团队，并调用部门成员关系失效。",
+    "source": "pandora_server/src/com/pandora/server/tests/DepartmentServiceTest.java",
+    "test": "deleteDepartmentCascadesToSubordinateTeams",
+    "line": 487
+  },
+  {
+    "core": 100,
+    "case_id": "TC-DEPT-029",
+    "kind": "VEC",
+    "input": "(3)（ADMIN，无下属团队）",
+    "expected": "部门置DISABLED并保存，不保存团队，仍调用部门关系失效。",
+    "source": "pandora_server/src/com/pandora/server/tests/DepartmentServiceTest.java",
+    "test": "deleteDepartmentWithoutTeamsStillDisablesAndCascades",
+    "line": 771
+  },
+  {
+    "core": 100,
+    "case_id": "TC-DEPT-030",
+    "kind": "IEC",
+    "input": "(3)（EMPLOYEE）",
+    "expected": "抛BusinessException；部门和团队仓储无交互。",
+    "source": "pandora_server/src/com/pandora/server/tests/DepartmentServiceTest.java",
+    "test": "deleteDepartmentWithoutPermissionChangesNothing",
+    "line": 507
+  },
+  {
+    "core": 100,
+    "case_id": "TC-DEPT-031",
+    "kind": "IEC",
+    "input": "(3)（DEPARTMENT_HEAD，目标不存在）",
+    "expected": "返回FORBIDDEN，团队仓储无交互。",
+    "source": "pandora_server/src/com/pandora/server/tests/DepartmentServiceTest.java",
+    "test": "departmentHeadDeleteMissingDepartmentIsForbidden",
+    "line": 433
+  },
+  {
+    "core": 101,
+    "case_id": "TC-TEAM-001",
+    "kind": "VEC",
+    "input": "(\" 研发 \", null, null)",
+    "expected": "名称归一化为研发；page=0、size=20、total=1，为末页，仓储参数一致。",
+    "source": "pandora_server/src/com/pandora/server/tests/TeamServiceTest.java",
+    "test": "readTeamsTrimsNameAndUsesDefaultPaging",
+    "line": 818
+  },
+  {
+    "core": 101,
+    "case_id": "TC-TEAM-002",
+    "kind": "VEC",
+    "input": "(null, 0, 100)（无结果）",
+    "expected": "total=0、page=0、size=100，为末页。",
+    "source": "pandora_server/src/com/pandora/server/tests/TeamServiceTest.java",
+    "test": "readTeamsAcceptsMaximumPageSizeAndEmptyResult",
+    "line": 840
+  },
+  {
+    "core": 101,
+    "case_id": "TC-TEAM-003",
+    "kind": "VEC",
+    "input": "(\" 研发 \", 0, 1)<br>(\" 研发 \", 0, 2)<br>(\" 研发 \", 0, 50)<br>(\" 研发 \", 0, 99)<br>(\" 研发 \", 0, 100)",
+    "expected": "五种size原样传入并返回；total均为100，摘要为[(21,研发一队,3,77)]，仅size=100为末页。",
+    "source": "pandora_server/src/com/pandora/server/tests/TeamServiceTest.java",
+    "test": "readTeamsAcceptsFivePointPageSizes",
+    "line": 796
+  },
+  {
+    "core": 101,
+    "case_id": "TC-TEAM-004",
+    "kind": "IEC",
+    "input": "(null, -1, 20)<br>(null, 0, 0)<br>(null, 0, 101)",
+    "expected": "错误字段依次为page、size、size，团队仓储无交互。",
+    "source": "pandora_server/src/com/pandora/server/tests/TeamServiceTest.java",
+    "test": "readTeamsRejectsInvalidPagingBeforeQuery",
+    "line": 858
+  },
+  {
+    "core": 101,
+    "case_id": "TC-TEAM-005",
+    "kind": "IEC",
+    "input": "(null, 0, 20)（EMPLOYEE，stp:view:team）",
+    "expected": "返回FORBIDDEN，团队仓储无交互。",
+    "source": "pandora_server/src/com/pandora/server/tests/TeamServiceTest.java",
+    "test": "readTeamsRejectsWithoutViewBeforeQuery",
+    "line": 876
+  },
+  {
+    "core": 102,
+    "case_id": "TC-TEAM-006",
+    "kind": "VEC",
+    "input": "()（有效团队计数7）",
+    "expected": "返回count=7。",
+    "source": "pandora_server/src/com/pandora/server/tests/TeamServiceTest.java",
+    "test": "countTeamsReturnsRealCount",
+    "line": 702
+  },
+  {
+    "core": 102,
+    "case_id": "TC-TEAM-007",
+    "kind": "VEC",
+    "input": "()（有效团队计数0）",
+    "expected": "返回count=0。",
+    "source": "pandora_server/src/com/pandora/server/tests/TeamServiceTest.java",
+    "test": "countTeamsReturnsZeroForEmptyTable",
+    "line": 714
+  },
+  {
+    "core": 102,
+    "case_id": "TC-TEAM-008",
+    "kind": "IEC",
+    "input": "()（EMPLOYEE，stp:view:team）",
+    "expected": "返回FORBIDDEN，团队仓储无交互。",
+    "source": "pandora_server/src/com/pandora/server/tests/TeamServiceTest.java",
+    "test": "countTeamsRequiresView",
+    "line": 724
+  },
+  {
+    "core": 103,
+    "case_id": "TC-TEAM-009",
+    "kind": "VEC",
+    "input": "(21)（研发一队，部门3研发部，负责人77张三）",
+    "expected": "返回teamId=21、teamName=研发一队、deptName=研发部、leaderName=张三。",
+    "source": "pandora_server/src/com/pandora/server/tests/TeamServiceTest.java",
+    "test": "readTeamReturnsDetail",
+    "line": 902
+  },
+  {
+    "core": 103,
+    "case_id": "TC-TEAM-010",
+    "kind": "IEC",
+    "input": "(404)（目标不存在）",
+    "expected": "返回NOT_FOUND。",
+    "source": "pandora_server/src/com/pandora/server/tests/TeamServiceTest.java",
+    "test": "readTeamRejectsMissingOrNullId",
+    "line": 921
+  },
+  {
+    "core": 103,
+    "case_id": "TC-TEAM-011",
+    "kind": "IEC",
+    "input": "(null)",
+    "expected": "返回NOT_FOUND，不查询null团队标识。",
+    "source": "pandora_server/src/com/pandora/server/tests/TeamServiceTest.java",
+    "test": "readTeamRejectsMissingOrNullId",
+    "line": 921
+  },
+  {
+    "core": 103,
+    "case_id": "TC-TEAM-012",
+    "kind": "IEC",
+    "input": "(21)（EMPLOYEE，stp:view:team）",
+    "expected": "返回FORBIDDEN，团队仓储无交互。",
+    "source": "pandora_server/src/com/pandora/server/tests/TeamServiceTest.java",
+    "test": "readTeamRejectsWithoutViewBeforeLookup",
+    "line": 889
+  },
+  {
+    "core": 104,
+    "case_id": "TC-TEAM-013",
+    "kind": "VEC",
+    "input": "({\"teamName\":\"研发一队\",\"deptId\":3,\"leaderId\":77})（DEPARTMENT_HEAD100负责部门3；77为部门内团队长）",
+    "expected": "创建成功，teamId=21、deptId=3、deptName=研发部、leaderName=王五。",
+    "source": "pandora_server/src/com/pandora/server/tests/TeamServiceTest.java",
+    "test": "departmentHeadCreatesTeam",
+    "line": 278
+  },
+  {
+    "core": 104,
+    "case_id": "TC-TEAM-014",
+    "kind": "VEC",
+    "input": "({\"teamName\":\"研发一队\",\"deptId\":3,\"leaderId\":null})（ADMIN）",
+    "expected": "创建成功且保存团队；leaderId、leaderName均为空。",
+    "source": "pandora_server/src/com/pandora/server/tests/TeamServiceTest.java",
+    "test": "createTeamWithoutLeaderIsAllowed",
+    "line": 400
+  },
+  {
+    "core": 104,
+    "case_id": "TC-TEAM-015",
+    "kind": "VEC",
+    "input": "({\"teamName\":\"研发一队\",\"deptId\":3,\"leaderId\":77})（ADMIN）",
+    "expected": "先锁用户77，再锁部门3。",
+    "source": "pandora_server/src/com/pandora/server/tests/TeamServiceTest.java",
+    "test": "createTeamLocksLeaderBeforeDepartment",
+    "line": 184
+  },
+  {
+    "core": 104,
+    "case_id": "TC-TEAM-016",
+    "kind": "IEC",
+    "input": "({\"teamName\":\"研发一队\",\"deptId\":null,\"leaderId\":null})（EMPLOYEE）",
+    "expected": "返回VALIDATION_FAILED并定位deptId，团队仓储无交互；字段校验先于权限拒绝。",
+    "source": "pandora_server/src/com/pandora/server/tests/TeamServiceTest.java",
+    "test": "employeeMissingDepartmentGetsValidationBeforeForbidden",
+    "line": 157
+  },
+  {
+    "core": 104,
+    "case_id": "TC-TEAM-017",
+    "kind": "IEC",
+    "input": "({\"teamName\":\"研发一队\",\"deptId\":3,\"leaderId\":null})（EMPLOYEE）",
+    "expected": "返回FORBIDDEN，部门及团队仓储无交互。",
+    "source": "pandora_server/src/com/pandora/server/tests/TeamServiceTest.java",
+    "test": "employeeCreateDeniedBeforeDepartmentRead",
+    "line": 299
+  },
+  {
+    "core": 104,
+    "case_id": "TC-TEAM-018",
+    "kind": "IEC",
+    "input": "({\"teamName\":\"研发一队\",\"deptId\":3,\"leaderId\":null})（TEAM_LEAD）",
+    "expected": "返回FORBIDDEN，部门及团队仓储无交互。",
+    "source": "pandora_server/src/com/pandora/server/tests/TeamServiceTest.java",
+    "test": "teamLeadCreateDeniedBeforeDepartmentRead",
+    "line": 313
+  },
+  {
+    "core": 104,
+    "case_id": "TC-TEAM-019",
+    "kind": "IEC",
+    "input": "({\"teamName\":\"研发一队\",\"deptId\":3,\"leaderId\":null})（DEPARTMENT_HEAD100，部门负责人200）",
+    "expected": "返回FORBIDDEN。",
+    "source": "pandora_server/src/com/pandora/server/tests/TeamServiceTest.java",
+    "test": "departmentHeadCannotCreateTeamInForeignDepartment",
+    "line": 235
+  },
+  {
+    "core": 104,
+    "case_id": "TC-TEAM-020",
+    "kind": "IEC",
+    "input": "({\"teamName\":\"研发一队\",\"deptId\":3,\"leaderId\":77})（77不存在）",
+    "expected": "返回NOT_FOUND。",
+    "source": "pandora_server/src/com/pandora/server/tests/TeamServiceTest.java",
+    "test": "createTeamRejectsUnknownLeader",
+    "line": 264
+  },
+  {
+    "core": 104,
+    "case_id": "TC-TEAM-021",
+    "kind": "IEC",
+    "input": "({\"teamName\":\"研发一队\",\"deptId\":3,\"leaderId\":77})（77为团队长但不属部门3）",
+    "expected": "返回VALIDATION_FAILED并定位leaderId，不保存团队。",
+    "source": "pandora_server/src/com/pandora/server/tests/TeamServiceTest.java",
+    "test": "createTeamRejectsLeaderOutsideDepartment",
+    "line": 248
+  },
+  {
+    "core": 104,
+    "case_id": "TC-TEAM-022",
+    "kind": "IEC",
+    "input": "({\"teamName\":\"研发一队\",\"deptId\":3,\"leaderId\":81})<br>({\"teamName\":\"研发一队\",\"deptId\":3,\"leaderId\":82})<br>({\"teamName\":\"研发一队\",\"deptId\":3,\"leaderId\":83})<br>({\"teamName\":\"研发一队\",\"deptId\":3,\"leaderId\":84})（职位依次为ADMIN、FOUNDER、DEPARTMENT_HEAD、EMPLOYEE）",
+    "expected": "均返回VALIDATION_FAILED并定位leaderId，不保存团队。",
+    "source": "pandora_server/src/com/pandora/server/tests/TeamServiceTest.java",
+    "test": "createTeamRejectsNonTeamLeadLeaders",
+    "line": 438
+  },
+  {
+    "core": 104,
+    "case_id": "TC-TEAM-023",
+    "kind": "IEC",
+    "input": "({\"teamName\":\"研发一队\",\"deptId\":3,\"leaderId\":null})（DEPARTMENT_HEAD，部门不存在）",
+    "expected": "返回FORBIDDEN。",
+    "source": "pandora_server/src/com/pandora/server/tests/TeamServiceTest.java",
+    "test": "departmentHeadCreateMissingDepartmentIsForbidden",
+    "line": 327
+  },
+  {
+    "core": 104,
+    "case_id": "TC-TEAM-024",
+    "kind": "IEC",
+    "input": "({\"teamName\":\"研发一队\",\"deptId\":3,\"leaderId\":null})（ADMIN，部门不存在）",
+    "expected": "返回NOT_FOUND，不保存团队。",
+    "source": "pandora_server/src/com/pandora/server/tests/TeamServiceTest.java",
+    "test": "createTeamInMissingDepartmentIsRejected",
+    "line": 169
+  },
+  {
+    "core": 105,
+    "case_id": "TC-TEAM-025",
+    "kind": "VEC",
+    "input": "(21, {\"teamName\":\"研发二队\",\"leaderId\":100})（TEAM_LEAD100，原负责人100）",
+    "expected": "名称更新为研发二队，负责人仍为100，所属部门仍为3，并保存团队。",
+    "source": "pandora_server/src/com/pandora/server/tests/TeamServiceTest.java",
+    "test": "teamLeaderRenamesOwnTeam",
+    "line": 515
+  },
+  {
+    "core": 105,
+    "case_id": "TC-TEAM-026",
+    "kind": "VEC",
+    "input": "(21, {\"teamName\":\"研发二队\",\"leaderId\":77})（DEPARTMENT_HEAD100负责部门3）",
+    "expected": "更新名称和负责人为77，所属部门仍为3。",
+    "source": "pandora_server/src/com/pandora/server/tests/TeamServiceTest.java",
+    "test": "departmentHeadUpdatesOwnDepartmentTeam",
+    "line": 640
+  },
+  {
+    "core": 105,
+    "case_id": "TC-TEAM-027",
+    "kind": "VEC",
+    "input": "(21, {\"teamName\":\"研发二队\",\"leaderId\":77})（ADMIN）",
+    "expected": "更新名称和负责人为77，所属部门仍为3。",
+    "source": "pandora_server/src/com/pandora/server/tests/TeamServiceTest.java",
+    "test": "adminUpdatesTeam",
+    "line": 662
+  },
+  {
+    "core": 105,
+    "case_id": "TC-TEAM-028",
+    "kind": "VEC",
+    "input": "(21, {\"teamName\":\"研发一队\",\"leaderId\":77})（ADMIN，原负责人null）",
+    "expected": "允许从未任命状态任命负责人77，实体及返回leaderId均为77。",
+    "source": "pandora_server/src/com/pandora/server/tests/TeamServiceTest.java",
+    "test": "updateTeamCanAssignLeaderAfterCreationWithoutOne",
+    "line": 418
+  },
+  {
+    "core": 105,
+    "case_id": "TC-TEAM-029",
+    "kind": "IEC",
+    "input": "(21, {\"teamName\":\"研发一队\",\"leaderId\":null,\"deptId\":9})（ADMIN）",
+    "expected": "拒绝改属，返回FORBIDDEN，不保存团队。",
+    "source": "pandora_server/src/com/pandora/server/tests/TeamServiceTest.java",
+    "test": "updateTeamRejectsDepartmentChange",
+    "line": 503
+  },
+  {
+    "core": 105,
+    "case_id": "TC-TEAM-030",
+    "kind": "IEC",
+    "input": "(21, {\"teamName\":\"研发二队\",\"leaderId\":88})（TEAM_LEAD100）",
+    "expected": "返回FORBIDDEN，名称仍为研发一队，不保存，也不读取88的用户事实。",
+    "source": "pandora_server/src/com/pandora/server/tests/TeamServiceTest.java",
+    "test": "teamLeaderCannotChangeLeader",
+    "line": 536
+  },
+  {
+    "core": 105,
+    "case_id": "TC-TEAM-031",
+    "kind": "IEC",
+    "input": "(21, {\"teamName\":\"研发二队\",\"leaderId\":null})（TEAM_LEAD100，原负责人100）",
+    "expected": "返回FORBIDDEN，原负责人仍为100，不保存。",
+    "source": "pandora_server/src/com/pandora/server/tests/TeamServiceTest.java",
+    "test": "teamLeaderCannotClearLeader",
+    "line": 556
+  },
+  {
+    "core": 105,
+    "case_id": "TC-TEAM-032",
+    "kind": "IEC",
+    "input": "(21, {\"teamName\":\"研发二队\",\"leaderId\":88})（TEAM_LEAD100，原负责人88）",
+    "expected": "返回FORBIDDEN，原名称不变，不保存团队。",
+    "source": "pandora_server/src/com/pandora/server/tests/TeamServiceTest.java",
+    "test": "teamLeaderCannotUpdateOtherTeam",
+    "line": 575
+  },
+  {
+    "core": 105,
+    "case_id": "TC-TEAM-033",
+    "kind": "IEC",
+    "input": "(21, {\"teamName\":\"研发二队\",\"leaderId\":100})（EMPLOYEE）",
+    "expected": "返回FORBIDDEN，团队仓储无交互。",
+    "source": "pandora_server/src/com/pandora/server/tests/TeamServiceTest.java",
+    "test": "employeeCannotUpdateTeam",
+    "line": 607
+  },
+  {
+    "core": 105,
+    "case_id": "TC-TEAM-034",
+    "kind": "IEC",
+    "input": "(21, {\"teamName\":\"研发二队\",\"leaderId\":55})（ADMIN，55为员工）",
+    "expected": "返回VALIDATION_FAILED并定位leaderId；名称不变，不保存团队。",
+    "source": "pandora_server/src/com/pandora/server/tests/TeamServiceTest.java",
+    "test": "updateTeamRejectsNonTeamLeadLeader",
+    "line": 482
+  },
+  {
+    "core": 105,
+    "case_id": "TC-TEAM-035",
+    "kind": "IEC",
+    "input": "(21, {\"teamName\":\"研发二队\",\"leaderId\":100})（TEAM_LEAD，目标不存在）",
+    "expected": "返回FORBIDDEN，不加载团队实体。",
+    "source": "pandora_server/src/com/pandora/server/tests/TeamServiceTest.java",
+    "test": "teamLeadUpdateMissingTeamIsForbidden",
+    "line": 356
+  },
+  {
+    "core": 105,
+    "case_id": "TC-TEAM-036",
+    "kind": "IEC",
+    "input": "(21, {\"teamName\":\"研发二队\",\"leaderId\":null})（ADMIN，目标不存在）",
+    "expected": "返回NOT_FOUND。",
+    "source": "pandora_server/src/com/pandora/server/tests/TeamServiceTest.java",
+    "test": "adminUpdateMissingTeamIsNotFound",
+    "line": 386
+  },
+  {
+    "core": 106,
+    "case_id": "TC-TEAM-037",
+    "kind": "VEC",
+    "input": "(21)（ADMIN，团队有效）",
+    "expected": "团队置DISABLED并保存，调用团队成员关系失效，不物理删除团队。",
+    "source": "pandora_server/src/com/pandora/server/tests/TeamServiceTest.java",
+    "test": "deleteTeamDisablesIt",
+    "line": 683
+  },
+  {
+    "core": 106,
+    "case_id": "TC-TEAM-038",
+    "kind": "IEC",
+    "input": "(404)（不存在）",
+    "expected": "返回NOT_FOUND，不进入部门模块和关系失效。",
+    "source": "pandora_server/src/com/pandora/server/tests/TeamServiceTest.java",
+    "test": "deleteTeamMissingIsNotFound",
+    "line": 939
+  },
+  {
+    "core": 106,
+    "case_id": "TC-TEAM-039",
+    "kind": "IEC",
+    "input": "(null)<br>(41)（41已停用）",
+    "expected": "均返回NOT_FOUND，不进入部门锁或关系失效。",
+    "source": "pandora_server/src/com/pandora/server/tests/TeamServiceTest.java",
+    "test": "deleteTeamNullAndAlreadyDisabledAreNotFound",
+    "line": 953
+  },
+  {
+    "core": 106,
+    "case_id": "TC-TEAM-040",
+    "kind": "IEC",
+    "input": "(21)（EMPLOYEE，团队有效）",
+    "expected": "返回FORBIDDEN，团队状态仍为ENABLED，不保存、不级联。",
+    "source": "pandora_server/src/com/pandora/server/tests/TeamServiceTest.java",
+    "test": "deleteTeamWithoutMaintainerIsForbidden",
+    "line": 971
+  },
+  {
+    "core": 107,
+    "case_id": "TC-UD-001",
+    "kind": "VEC",
+    "input": "(77, null)",
+    "expected": "返回且仅返回关系(77,3)。",
+    "source": "pandora_server/src/com/pandora/server/tests/UserDepartmentServiceTest.java",
+    "test": "readByUser",
+    "line": 152
+  },
+  {
+    "core": 107,
+    "case_id": "TC-UD-002",
+    "kind": "VEC",
+    "input": "(null, 3)",
+    "expected": "返回且仅返回关系(77,3)。",
+    "source": "pandora_server/src/com/pandora/server/tests/UserDepartmentServiceTest.java",
+    "test": "readByDepartment",
+    "line": 165
+  },
+  {
+    "core": 107,
+    "case_id": "TC-UD-003",
+    "kind": "VEC",
+    "input": "(77, null)（ADMIN、FOUNDER、DEPARTMENT_HEAD、TEAM_LEAD、EMPLOYEE分别读取）",
+    "expected": "五种职位在mng:view:dept下均返回关系(77,3)。",
+    "source": "pandora_server/src/com/pandora/server/tests/UserDepartmentServiceTest.java",
+    "test": "readWorksForAllFiveRoles",
+    "line": 178
+  },
+  {
+    "core": 107,
+    "case_id": "TC-UD-004",
+    "kind": "IEC",
+    "input": "(null, null)",
+    "expected": "返回VALIDATION_FAILED，错误字段含userId和deptId，不读取全量关系。",
+    "source": "pandora_server/src/com/pandora/server/tests/UserDepartmentServiceTest.java",
+    "test": "readRequiresOneEnd",
+    "line": 128
+  },
+  {
+    "core": 107,
+    "case_id": "TC-UD-005",
+    "kind": "IEC",
+    "input": "(77, 3)",
+    "expected": "返回VALIDATION_FAILED，错误字段含userId和deptId。",
+    "source": "pandora_server/src/com/pandora/server/tests/UserDepartmentServiceTest.java",
+    "test": "readRejectsBothEnds",
+    "line": 140
+  },
+  {
+    "core": 107,
+    "case_id": "TC-UD-006",
+    "kind": "IEC",
+    "input": "(77, null)（EMPLOYEE，stp:view:dept）",
+    "expected": "返回FORBIDDEN，不读取关系。",
+    "source": "pandora_server/src/com/pandora/server/tests/UserDepartmentServiceTest.java",
+    "test": "readRejectsWhenMatrixSaysStop",
+    "line": 193
+  },
+  {
+    "core": 107,
+    "case_id": "TC-UD-007",
+    "kind": "IEC",
+    "input": "(77, null)（未认证身份）",
+    "expected": "返回UNAUTHENTICATED，不读取关系。",
+    "source": "pandora_server/src/com/pandora/server/tests/UserDepartmentServiceTest.java",
+    "test": "readRejectsUnauthenticatedActor",
+    "line": 206
+  },
+  {
+    "core": 108,
+    "case_id": "TC-UD-008",
+    "kind": "VEC",
+    "input": "({\"userId\":77,\"deptId\":3})（DEPARTMENT_HEAD100负责部门3）",
+    "expected": "返回关系(77,3)，执行该关系upsert。",
+    "source": "pandora_server/src/com/pandora/server/tests/UserDepartmentServiceTest.java",
+    "test": "departmentHeadMaintainsOrdinaryMemberInOwnDepartment",
+    "line": 323
+  },
+  {
+    "core": 108,
+    "case_id": "TC-UD-009",
+    "kind": "VEC",
+    "input": "({\"userId\":77,\"deptId\":3})（ADMIN，连续两次）",
+    "expected": "两次返回相同关系，执行两次同参数原子upsert，不调用save另建行。",
+    "source": "pandora_server/src/com/pandora/server/tests/UserDepartmentServiceTest.java",
+    "test": "addIsIdempotent",
+    "line": 404
+  },
+  {
+    "core": 108,
+    "case_id": "TC-UD-010",
+    "kind": "VEC",
+    "input": "({\"userId\":77,\"deptId\":3})（ADMIN）",
+    "expected": "先锁用户77，再锁部门3，然后读取用户事实。",
+    "source": "pandora_server/src/com/pandora/server/tests/UserDepartmentServiceTest.java",
+    "test": "addLocksTargetUserBeforeDepartment",
+    "line": 339
+  },
+  {
+    "core": 108,
+    "case_id": "TC-UD-011",
+    "kind": "VEC",
+    "input": "({\"userId\":13,\"deptId\":3})<br>({\"userId\":14,\"deptId\":3})<br>({\"userId\":15,\"deptId\":3})（职位依次为DEPARTMENT_HEAD、TEAM_LEAD、EMPLOYEE）",
+    "expected": "三个目标均允许新增，合计upsert三次。",
+    "source": "pandora_server/src/com/pandora/server/tests/UserDepartmentServiceTest.java",
+    "test": "departmentMemberPositionCeiling",
+    "line": 372
+  },
+  {
+    "core": 108,
+    "case_id": "TC-UD-012",
+    "kind": "IEC",
+    "input": "({\"userId\":11,\"deptId\":3})<br>({\"userId\":12,\"deptId\":3})（职位分别为ADMIN、FOUNDER）",
+    "expected": "均返回VALIDATION_FAILED，定位userId，两次拒绝均未upsert。",
+    "source": "pandora_server/src/com/pandora/server/tests/UserDepartmentServiceTest.java",
+    "test": "departmentMemberPositionCeiling",
+    "line": 372
+  },
+  {
+    "core": 108,
+    "case_id": "TC-UD-013",
+    "kind": "IEC",
+    "input": "({\"userId\":null,\"deptId\":3})",
+    "expected": "抛BusinessException并定位userId，不upsert。",
+    "source": "pandora_server/src/com/pandora/server/tests/UserDepartmentServiceTest.java",
+    "test": "addRequiresBothEnds",
+    "line": 236
+  },
+  {
+    "core": 108,
+    "case_id": "TC-UD-014",
+    "kind": "IEC",
+    "input": "({\"userId\":77,\"deptId\":3})（EMPLOYEE）",
+    "expected": "返回FORBIDDEN，部门模块及关系仓储无交互。",
+    "source": "pandora_server/src/com/pandora/server/tests/UserDepartmentServiceTest.java",
+    "test": "staffAddDeniedBeforeDepartmentRead",
+    "line": 247
+  },
+  {
+    "core": 108,
+    "case_id": "TC-UD-015",
+    "kind": "IEC",
+    "input": "({\"userId\":77,\"deptId\":4})（DEPARTMENT_HEAD100，部门4负责人200）",
+    "expected": "返回FORBIDDEN，不upsert。",
+    "source": "pandora_server/src/com/pandora/server/tests/UserDepartmentServiceTest.java",
+    "test": "departmentHeadCannotMaintainOtherDepartment",
+    "line": 356
+  },
+  {
+    "core": 108,
+    "case_id": "TC-UD-016",
+    "kind": "IEC",
+    "input": "({\"userId\":77,\"deptId\":3})（ADMIN，用户77不存在）",
+    "expected": "返回NOT_FOUND，不upsert。",
+    "source": "pandora_server/src/com/pandora/server/tests/UserDepartmentServiceTest.java",
+    "test": "addRejectsUnknownUser",
+    "line": 293
+  },
+  {
+    "core": 108,
+    "case_id": "TC-UD-017",
+    "kind": "IEC",
+    "input": "({\"userId\":77,\"deptId\":3})（DEPARTMENT_HEAD，部门不存在）",
+    "expected": "返回FORBIDDEN，不upsert。",
+    "source": "pandora_server/src/com/pandora/server/tests/UserDepartmentServiceTest.java",
+    "test": "departmentHeadAddMissingDepartmentIsForbidden",
+    "line": 261
+  },
+  {
+    "core": 108,
+    "case_id": "TC-UD-018",
+    "kind": "IEC",
+    "input": "({\"userId\":77,\"deptId\":3})（ADMIN，部门不存在）",
+    "expected": "返回NOT_FOUND，不upsert。",
+    "source": "pandora_server/src/com/pandora/server/tests/UserDepartmentServiceTest.java",
+    "test": "adminAddMissingDepartmentIsNotFound",
+    "line": 277
+  },
+  {
+    "core": 109,
+    "case_id": "TC-UD-019",
+    "kind": "VEC",
+    "input": "(77, 3)（ADMIN，有效关系）",
+    "expected": "原关系状态置DISABLED并保存，保留关系行。",
+    "source": "pandora_server/src/com/pandora/server/tests/UserDepartmentServiceTest.java",
+    "test": "removeDisablesRelation",
+    "line": 535
+  },
+  {
+    "core": 109,
+    "case_id": "TC-UD-020",
+    "kind": "VEC",
+    "input": "(77, 3)（关系不存在）",
+    "expected": "保持成功，不保存关系。",
+    "source": "pandora_server/src/com/pandora/server/tests/UserDepartmentServiceTest.java",
+    "test": "removeMissingRelationSucceeds",
+    "line": 506
+  },
+  {
+    "core": 109,
+    "case_id": "TC-UD-021",
+    "kind": "VEC",
+    "input": "(77, 3)（关系已停用）",
+    "expected": "重复移除保持成功，不重复保存。",
+    "source": "pandora_server/src/com/pandora/server/tests/UserDepartmentServiceTest.java",
+    "test": "removeAlreadyDisabledSucceeds",
+    "line": 520
+  },
+  {
+    "core": 109,
+    "case_id": "TC-UD-022",
+    "kind": "VEC",
+    "input": "(77, 3)（既有有效关系；未提供目标职位事实）",
+    "expected": "既有关系状态变为DISABLED并保存；该fixture不证明特定高职位身份。",
+    "source": "pandora_server/src/com/pandora/server/tests/UserDepartmentServiceTest.java",
+    "test": "removeHighLevelHistoricalRelationIsNotBlocked",
+    "line": 553
+  },
+  {
+    "core": 109,
+    "case_id": "TC-UD-023",
+    "kind": "IEC",
+    "input": "(77, 3)（EMPLOYEE）",
+    "expected": "返回FORBIDDEN，部门模块和关系仓储无交互。",
+    "source": "pandora_server/src/com/pandora/server/tests/UserDepartmentServiceTest.java",
+    "test": "staffRemoveDeniedBeforeDepartmentRead",
+    "line": 442
+  },
+  {
+    "core": 109,
+    "case_id": "TC-UD-024",
+    "kind": "IEC",
+    "input": "(77, 4)（DEPARTMENT_HEAD100，部门4负责人200）",
+    "expected": "返回FORBIDDEN，不读关系、用户或团队成员事实，不保存。",
+    "source": "pandora_server/src/com/pandora/server/tests/UserDepartmentServiceTest.java",
+    "test": "departmentHeadCannotRemoveRelationInOtherDepartment",
+    "line": 488
+  },
+  {
+    "core": 109,
+    "case_id": "TC-UD-025",
+    "kind": "IEC",
+    "input": "(77, 3)（ADMIN，部门不存在）",
+    "expected": "返回NOT_FOUND，fields为空，不读取关系或后续一致性事实。",
+    "source": "pandora_server/src/com/pandora/server/tests/UserDepartmentServiceTest.java",
+    "test": "removeRejectsMissingDepartment",
+    "line": 470
+  },
+  {
+    "core": 109,
+    "case_id": "TC-UD-026",
+    "kind": "IEC",
+    "input": "(77, 3)（DEPARTMENT_HEAD，部门不存在）",
+    "expected": "返回FORBIDDEN，不保存关系。",
+    "source": "pandora_server/src/com/pandora/server/tests/UserDepartmentServiceTest.java",
+    "test": "departmentHeadRemoveMissingDepartmentIsForbidden",
+    "line": 455
+  },
+  {
+    "core": 109,
+    "case_id": "TC-UD-027",
+    "kind": "IEC",
+    "input": "(77, 3)（用户仍参与部门团队）",
+    "expected": "返回VALIDATION_FAILED并定位deptId，不保存关系。",
+    "source": "pandora_server/src/com/pandora/server/tests/UserDepartmentServiceTest.java",
+    "test": "removeBlockedWhenTeamConsistencyBreaks",
+    "line": 426
+  },
+  {
+    "core": 110,
+    "case_id": "TC-UT-001",
+    "kind": "VEC",
+    "input": "(1, 10)<br>(1, 30)<br>(2, 10)<br>(2, 30)",
+    "expected": "管理员和创始人在矩阵允许时均返回true。",
+    "source": "pandora_server/src/com/pandora/server/tests/UserTeamPermissionTest.java",
+    "test": "adminsMaintainAnyTeamThroughMatrix",
+    "line": 63
+  },
+  {
+    "core": 110,
+    "case_id": "TC-UT-002",
+    "kind": "VEC",
+    "input": "(3, 10)<br>(3, 20)",
+    "expected": "部门老总维护本人负责部门的两个团队均返回true。",
+    "source": "pandora_server/src/com/pandora/server/tests/UserTeamPermissionTest.java",
+    "test": "departmentHeadIsScopedToOwnDepartment",
+    "line": 72
+  },
+  {
+    "core": 110,
+    "case_id": "TC-UT-003",
+    "kind": "IEC",
+    "input": "(3, 30)",
+    "expected": "部门老总维护其他部门团队返回false。",
+    "source": "pandora_server/src/com/pandora/server/tests/UserTeamPermissionTest.java",
+    "test": "departmentHeadIsScopedToOwnDepartment",
+    "line": 72
+  },
+  {
+    "core": 110,
+    "case_id": "TC-UT-004",
+    "kind": "VEC",
+    "input": "(4, 10)",
+    "expected": "团队长维护本人负责团队返回true。",
+    "source": "pandora_server/src/com/pandora/server/tests/UserTeamPermissionTest.java",
+    "test": "teamLeadIsScopedToOwnedTeam",
+    "line": 87
+  },
+  {
+    "core": 110,
+    "case_id": "TC-UT-005",
+    "kind": "IEC",
+    "input": "(4, 20)<br>(4, 30)",
+    "expected": "团队长对同部门其他团队及跨部门团队均返回false。",
+    "source": "pandora_server/src/com/pandora/server/tests/UserTeamPermissionTest.java",
+    "test": "teamLeadIsScopedToOwnedTeam",
+    "line": 87
+  },
+  {
+    "core": 110,
+    "case_id": "TC-UT-006",
+    "kind": "IEC",
+    "input": "(5, 40)<br>(5, 10)",
+    "expected": "员工即使被列为负责人也返回false，不获得团队长权限。",
+    "source": "pandora_server/src/com/pandora/server/tests/UserTeamPermissionTest.java",
+    "test": "employeeOwnerDoesNotGainTeamLeadPermission",
+    "line": 96
+  },
+  {
+    "core": 110,
+    "case_id": "TC-UT-007",
+    "kind": "IEC",
+    "input": "(99, 10)",
+    "expected": "未登记用户按员工处理，返回false。",
+    "source": "pandora_server/src/com/pandora/server/tests/UserTeamPermissionTest.java",
+    "test": "unknownUserFallsBackToEmployee",
+    "line": 137
+  },
+  {
+    "core": 110,
+    "case_id": "TC-UT-008",
+    "kind": "IEC",
+    "input": "(1, 10)<br>(2, 10)<br>(3, 10)（对应edit:team改为stp）",
+    "expected": "三次均返回false，不因职位绕过矩阵。",
+    "source": "pandora_server/src/com/pandora/server/tests/UserTeamPermissionTest.java",
+    "test": "matrixPrecedesOrganizationScope",
+    "line": 103
+  },
+  {
+    "core": 111,
+    "case_id": "TC-UT-009",
+    "kind": "VEC",
+    "input": "(1)<br>(2)",
+    "expected": "管理员和创始人均返回UNCONDITIONAL。",
+    "source": "pandora_server/src/com/pandora/server/tests/OrganizationJournalTagBoundaryTest.java",
+    "test": "userTeamBaseAccessSeparatesRoles",
+    "line": 263
+  },
+  {
+    "core": 111,
+    "case_id": "TC-UT-010",
+    "kind": "VEC",
+    "input": "(3)<br>(4)",
+    "expected": "部门老总和团队长均返回TARGET_DEPENDENT。",
+    "source": "pandora_server/src/com/pandora/server/tests/OrganizationJournalTagBoundaryTest.java",
+    "test": "userTeamBaseAccessSeparatesRoles",
+    "line": 263
+  },
+  {
+    "core": 111,
+    "case_id": "TC-UT-011",
+    "kind": "IEC",
+    "input": "(5)<br>(99)",
+    "expected": "员工及未登记用户均返回DENIED。",
+    "source": "pandora_server/src/com/pandora/server/tests/OrganizationJournalTagBoundaryTest.java",
+    "test": "userTeamBaseAccessSeparatesRoles",
+    "line": 263
+  },
+  {
+    "core": 111,
+    "case_id": "TC-UT-012",
+    "kind": "IEC",
+    "input": "(1)<br>(2)（对应edit:team为stp）",
+    "expected": "管理员与创始人均返回DENIED。",
+    "source": "pandora_server/src/com/pandora/server/tests/OrganizationJournalTagBoundaryTest.java",
+    "test": "userTeamBaseAccessHonorsMatrixForAdmins",
+    "line": 279
+  },
+  {
+    "core": 112,
+    "case_id": "TC-UT-013",
+    "kind": "VEC",
+    "input": "(teamId)（有1条有效成员关系，真实SQLite事务）",
+    "expected": "关系disabled=true，行仍保留，成员关系总数为1。",
+    "source": "pandora_server/src/com/pandora/server/tests/RelationLifecycleSqliteTest.java",
+    "test": "teamDeletionDisablesMembership",
+    "line": 174
+  },
+  {
+    "core": 112,
+    "case_id": "TC-UT-014",
+    "kind": "VEC",
+    "input": "(999)（无关系）",
+    "expected": "返回影响行数0，关系集合仍为空。",
+    "source": "pandora_server/src/com/pandora/server/tests/RelationLifecycleSqliteTest.java",
+    "test": "batchInvalidationIsEmptySafe",
+    "line": 218
+  },
+  {
+    "core": 112,
+    "case_id": "TC-UT-015",
+    "kind": "VEC",
+    "input": "(teamToDelete)<br>(teamToDelete)（重复失效）",
+    "expected": "先返回1再返回0，关系保持停用且不复活。",
+    "source": "pandora_server/src/com/pandora/server/tests/RelationLifecycleSqliteTest.java",
+    "test": "batchInvalidationRepeatsAreIdempotent",
+    "line": 234
+  },
+  {
+    "core": 112,
+    "case_id": "TC-UT-016",
+    "kind": "IEC",
+    "input": "(-1)（另有1条有效团队成员关系）",
+    "expected": "返回0，原关系仍有效且行数仍为1，不误停用其他团队成员。",
+    "source": "pandora_server/src/com/pandora/server/tests/RelationLifecycleSqliteTest.java",
+    "test": "invalidTeamIdDoesNotDisableUnrelatedMembership",
+    "line": 198
+  },
+  {
+    "core": 113,
+    "case_id": "TC-UT-017",
+    "kind": "VEC",
+    "input": "(deptId)（部门下团队有有效成员关系）",
+    "expected": "该部门团队成员关系停用，关系行保留，总数为1。",
+    "source": "pandora_server/src/com/pandora/server/tests/RelationLifecycleSqliteTest.java",
+    "test": "departmentDeletionDisablesMembershipsOfItsTeams",
+    "line": 185
+  },
+  {
+    "core": 113,
+    "case_id": "TC-UT-018",
+    "kind": "VEC",
+    "input": "(999)（无关系）",
+    "expected": "返回影响行数0，关系集合仍为空。",
+    "source": "pandora_server/src/com/pandora/server/tests/RelationLifecycleSqliteTest.java",
+    "test": "batchInvalidationIsEmptySafe",
+    "line": 218
+  },
+  {
+    "core": 113,
+    "case_id": "TC-UT-019",
+    "kind": "VEC",
+    "input": "(deptId)<br>(deptId)（重复失效）",
+    "expected": "先返回1再返回0，部门下关系不复活，原关系行仍保留。",
+    "source": "pandora_server/src/com/pandora/server/tests/RelationLifecycleSqliteTest.java",
+    "test": "batchInvalidationRepeatsAreIdempotent",
+    "line": 234
+  },
+  {
+    "core": 113,
+    "case_id": "TC-UT-020",
+    "kind": "IEC",
+    "input": "(-1)（另有1条有效部门团队成员关系）",
+    "expected": "返回0，原关系仍有效且行数仍为1，不误停用其他部门成员。",
+    "source": "pandora_server/src/com/pandora/server/tests/RelationLifecycleSqliteTest.java",
+    "test": "invalidDepartmentIdDoesNotDisableUnrelatedMembership",
+    "line": 208
+  },
+  {
+    "core": 114,
+    "case_id": "TC-UT-021",
+    "kind": "VEC",
+    "input": "(4, 10, 5)",
+    "expected": "返回userId=5、teamId=10，有效成员关系存在。",
+    "source": "pandora_server/src/com/pandora/server/tests/UserTeamServiceTest.java",
+    "test": "teamLeadMaintainsOwnTeam",
+    "line": 141
+  },
+  {
+    "core": 114,
+    "case_id": "TC-UT-022",
+    "kind": "VEC",
+    "input": "(4, 10, 5)<br>(4, 10, 5)",
+    "expected": "重复新增保持成功，仅保留1条关系。",
+    "source": "pandora_server/src/com/pandora/server/tests/UserTeamServiceTest.java",
+    "test": "duplicateAddIsIdempotent",
+    "line": 359
+  },
+  {
+    "core": 114,
+    "case_id": "TC-UT-023",
+    "kind": "VEC",
+    "input": "(4, 10, 5)",
+    "expected": "先锁用户5，再锁部门100。",
+    "source": "pandora_server/src/com/pandora/server/tests/UserTeamServiceTest.java",
+    "test": "addMemberLocksTargetUserBeforeDepartment",
+    "line": 152
+  },
+  {
+    "core": 114,
+    "case_id": "TC-UT-024",
+    "kind": "VEC",
+    "input": "(4, 10, 8)（8同时属于100和200）",
+    "expected": "任一所属部门与团队部门100匹配即可加入，关系有效。",
+    "source": "pandora_server/src/com/pandora/server/tests/UserTeamServiceTest.java",
+    "test": "memberWithAnyMatchingDepartmentIsAccepted",
+    "line": 335
+  },
+  {
+    "core": 114,
+    "case_id": "TC-UT-025",
+    "kind": "IEC",
+    "input": "(5, 10, 6)",
+    "expected": "员工维护被拒绝，返回FORBIDDEN。",
+    "source": "pandora_server/src/com/pandora/server/tests/UserTeamServiceTest.java",
+    "test": "employeeCannotMaintainMembers",
+    "line": 190
+  },
+  {
+    "core": 114,
+    "case_id": "TC-UT-026",
+    "kind": "IEC",
+    "input": "(4, 20, 5)",
+    "expected": "返回FORBIDDEN，关系集合为空。",
+    "source": "pandora_server/src/com/pandora/server/tests/UserTeamServiceTest.java",
+    "test": "teamLeadCannotMaintainAnotherTeam",
+    "line": 162
+  },
+  {
+    "core": 114,
+    "case_id": "TC-UT-027",
+    "kind": "IEC",
+    "input": "(4, 99, 5)",
+    "expected": "返回FORBIDDEN，不泄漏不存在团队。",
+    "source": "pandora_server/src/com/pandora/server/tests/UserTeamServiceTest.java",
+    "test": "unknownTeamIsForbiddenForTargetDependent",
+    "line": 258
+  },
+  {
+    "core": 114,
+    "case_id": "TC-UT-028",
+    "kind": "IEC",
+    "input": "(1, 99, 5)",
+    "expected": "管理员访问不存在团队返回NOT_FOUND。",
+    "source": "pandora_server/src/com/pandora/server/tests/UserTeamServiceTest.java",
+    "test": "unknownTeamIsNotFoundForAdmin",
+    "line": 267
+  },
+  {
+    "core": 114,
+    "case_id": "TC-UT-029",
+    "kind": "IEC",
+    "input": "(4, 10, 99)",
+    "expected": "用户不存在返回NOT_FOUND，关系集合为空。",
+    "source": "pandora_server/src/com/pandora/server/tests/UserTeamServiceTest.java",
+    "test": "unknownUserIsNotFound",
+    "line": 301
+  },
+  {
+    "core": 114,
+    "case_id": "TC-UT-030",
+    "kind": "IEC",
+    "input": "(1, 10, 11)<br>(1, 10, 12)<br>(1, 10, 13)（成员职位分别为ADMIN、FOUNDER、DEPARTMENT_HEAD）",
+    "expected": "均返回VALIDATION_FAILED并定位userId，未写入任何关系。",
+    "source": "pandora_server/src/com/pandora/server/tests/UserTeamServiceTest.java",
+    "test": "teamMemberPositionCeiling",
+    "line": 199
+  },
+  {
+    "core": 114,
+    "case_id": "TC-UT-031",
+    "kind": "IEC",
+    "input": "(4, 10, 8)（8不属于部门100）",
+    "expected": "返回VALIDATION_FAILED并定位userId，不自动补建归属，关系集合为空。",
+    "source": "pandora_server/src/com/pandora/server/tests/UserTeamServiceTest.java",
+    "test": "memberOutsideTeamDepartmentIsRejected",
+    "line": 311
+  },
+  {
+    "core": 115,
+    "case_id": "TC-UT-032",
+    "kind": "VEC",
+    "input": "(4, 10, 5)（用户5同时属于团队10、20）",
+    "expected": "仅物理删除(5,10)，剩余1条(5,20)仍有效；用户5及团队10、20仍存在。",
+    "source": "pandora_server/src/com/pandora/server/tests/UserTeamServiceTest.java",
+    "test": "removalPhysicallyDeletesOnlyTargetRelation",
+    "line": 369
+  },
+  {
+    "core": 115,
+    "case_id": "TC-UT-033",
+    "kind": "VEC",
+    "input": "(4, 10, 11)（直接预置既有关系；未提供用户11职位事实）",
+    "expected": "物理删除该关系，仓储集合为空；该fixture不证明特定高职位身份。",
+    "source": "pandora_server/src/com/pandora/server/tests/UserTeamServiceTest.java",
+    "test": "removalOfHighLevelHistoricalMemberIsNotBlocked",
+    "line": 348
+  },
+  {
+    "core": 115,
+    "case_id": "TC-UT-034",
+    "kind": "IEC",
+    "input": "(4, 10, 5)（已经移除一次）",
+    "expected": "再次移除返回NOT_FOUND，关系仍不存在。",
+    "source": "pandora_server/src/com/pandora/server/tests/UserTeamServiceTest.java",
+    "test": "duplicateRemoveReturnsNotFound",
+    "line": 385
+  },
+  {
+    "core": 115,
+    "case_id": "TC-UT-035",
+    "kind": "IEC",
+    "input": "(4, 10, 6)（关系不存在）",
+    "expected": "返回NOT_FOUND，关系集合为空。",
+    "source": "pandora_server/src/com/pandora/server/tests/UserTeamServiceTest.java",
+    "test": "removingAbsentRelationIsNotFound",
+    "line": 398
+  },
+  {
+    "core": 115,
+    "case_id": "TC-UT-036",
+    "kind": "IEC",
+    "input": "(4, 99, 5)<br>(5, 99, 6)<br>(1, 99, 5)",
+    "expected": "团队长和员工返回FORBIDDEN，管理员返回NOT_FOUND。",
+    "source": "pandora_server/src/com/pandora/server/tests/UserTeamServiceTest.java",
+    "test": "removeUnknownTeamMapsByBaseAccess",
+    "line": 285
+  },
+  {
+    "core": 116,
+    "case_id": "TC-UT-037",
+    "kind": "VEC",
+    "input": "(admin, 10, 0, 20)<br>(founder, 10, 0, 20)<br>(departmentHead, 10, 0, 20)<br>(teamLead, 10, 0, 20)<br>(employee, 10, 0, 20)",
+    "expected": "五种角色均可读取有效团队成员，结果均非空。",
+    "source": "pandora_server/src/com/pandora/server/tests/UserTeamServiceTest.java",
+    "test": "allFiveRolesCanReadBothDirections",
+    "line": 452
+  },
+  {
+    "core": 116,
+    "case_id": "TC-UT-038",
+    "kind": "VEC",
+    "input": "(admin, 10, 0, 10)<br>(admin, 10, 1, 10)（12条关系）",
+    "expected": "首页10条、total=12、last=false；第二页2条、last=true。",
+    "source": "pandora_server/src/com/pandora/server/tests/UserTeamServiceTest.java",
+    "test": "membersPagingHasExplicitEnd",
+    "line": 535
+  },
+  {
+    "core": 116,
+    "case_id": "TC-UT-039",
+    "kind": "VEC",
+    "input": "(admin, 10, 0, 1)<br>(admin, 10, 0, 2)<br>(admin, 10, 0, 50)<br>(admin, 10, 0, 99)<br>(admin, 10, 0, 100)",
+    "expected": "五种size原样返回；total=1，结果均为[(5,10)]且为末页。",
+    "source": "pandora_server/src/com/pandora/server/tests/UserTeamServiceTest.java",
+    "test": "bothReadDirectionsAcceptFivePointPageSizes",
+    "line": 555
+  },
+  {
+    "core": 116,
+    "case_id": "TC-UT-040",
+    "kind": "IEC",
+    "input": "(admin, 10, -1, 20)<br>(admin, 10, 0, 0)<br>(admin, 10, 0, 101)",
+    "expected": "均返回VALIDATION_FAILED，错误字段分别为page、size、size；原1条成员关系仍有效。",
+    "source": "pandora_server/src/com/pandora/server/tests/UserTeamServiceTest.java",
+    "test": "bothReadDirectionsRejectInvalidPaging",
+    "line": 576
+  },
+  {
+    "core": 116,
+    "case_id": "TC-UT-041",
+    "kind": "IEC",
+    "input": "(admin, 10, 0, 20)（stp:view:team）",
+    "expected": "返回FORBIDDEN。",
+    "source": "pandora_server/src/com/pandora/server/tests/UserTeamServiceTest.java",
+    "test": "readStillRejectsWhenMatrixSaysStop",
+    "line": 474
+  },
+  {
+    "core": 117,
+    "case_id": "TC-UT-042",
+    "kind": "VEC",
+    "input": "(admin, 5, 0, 20)<br>(founder, 5, 0, 20)<br>(departmentHead, 5, 0, 20)<br>(teamLead, 5, 0, 20)<br>(employee, 5, 0, 20)",
+    "expected": "五种角色均可读取有效所属团队，结果均非空。",
+    "source": "pandora_server/src/com/pandora/server/tests/UserTeamServiceTest.java",
+    "test": "allFiveRolesCanReadBothDirections",
+    "line": 452
+  },
+  {
+    "core": 117,
+    "case_id": "TC-UT-043",
+    "kind": "VEC",
+    "input": "(admin, 5, 0, 1)<br>(admin, 5, 0, 2)<br>(admin, 5, 0, 50)<br>(admin, 5, 0, 99)<br>(admin, 5, 0, 100)",
+    "expected": "total始终为2，首条为(5,10)；size=1返回1条且非末页，其他四种返回2条且为末页。",
+    "source": "pandora_server/src/com/pandora/server/tests/UserTeamServiceTest.java",
+    "test": "bothReadDirectionsAcceptFivePointPageSizes",
+    "line": 555
+  },
+  {
+    "core": 117,
+    "case_id": "TC-UT-044",
+    "kind": "VEC",
+    "input": "(admin, 5, 0, 20)（关系已移除）",
+    "expected": "两个方向都返回空集合，不再列出已删除关系。",
+    "source": "pandora_server/src/com/pandora/server/tests/UserTeamServiceTest.java",
+    "test": "removedMemberDisappearsFromBothDirections",
+    "line": 515
+  },
+  {
+    "core": 117,
+    "case_id": "TC-UT-045",
+    "kind": "VEC",
+    "input": "(admin, 5, 0, 20)（同时属于团队10、20）",
+    "expected": "按团队与按用户查询均包含(5,10)，按用户查询还包含(5,20)。",
+    "source": "pandora_server/src/com/pandora/server/tests/UserTeamServiceTest.java",
+    "test": "queriesFromBothEndsAgree",
+    "line": 500
+  },
+  {
+    "core": 117,
+    "case_id": "TC-UT-046",
+    "kind": "IEC",
+    "input": "(admin, 99, 0, 20)",
+    "expected": "用户不存在返回NOT_FOUND。",
+    "source": "pandora_server/src/com/pandora/server/tests/UserTeamServiceTest.java",
+    "test": "teamsOfUnknownUserIsNotFound",
+    "line": 526
+  },
+  {
+    "core": 117,
+    "case_id": "TC-UT-047",
+    "kind": "IEC",
+    "input": "(admin, 5, -1, 20)<br>(admin, 5, 0, 0)<br>(admin, 5, 0, 101)",
+    "expected": "均返回VALIDATION_FAILED并定位page或size，原成员关系不变。",
+    "source": "pandora_server/src/com/pandora/server/tests/UserTeamServiceTest.java",
+    "test": "bothReadDirectionsRejectInvalidPaging",
+    "line": 576
+  },
+  {
+    "core": 118,
+    "case_id": "TC-COMMENT-001",
+    "kind": "VEC",
+    "input": "(owner, JOURNAL, id, 0, 1)<br>(owner, JOURNAL, id, 1, 1)（两条评论创建时间相同）",
+    "expected": "按comment_id稳定升序；第一页为首评论，第二页为次评论、total=2、last=true；日志原文不变。",
+    "source": "pandora_server/src/com/pandora/server/tests/AnnotationMysqlTest.java",
+    "test": "commentInputAndPermissionAndStablePagination",
+    "line": 159
+  },
+  {
+    "core": 118,
+    "case_id": "TC-COMMENT-002",
+    "kind": "VEC",
+    "input": "(owner, JOURNAL, id, 0, 1)<br>(owner, JOURNAL, id, 0, 2)<br>(owner, JOURNAL, id, 0, 50)<br>(owner, JOURNAL, id, 0, 99)<br>(owner, JOURNAL, id, 0, 100)",
+    "expected": "total始终为2，首条顺序稳定；size=1返回1条且非末页，其余返回2条且为末页，size原样返回。",
+    "source": "pandora_server/src/com/pandora/server/tests/AnnotationMysqlTest.java",
+    "test": "commentPageAcceptsFivePointSizes",
+    "line": 143
+  },
+  {
+    "core": 118,
+    "case_id": "TC-COMMENT-003",
+    "kind": "IEC",
+    "input": "(peer, JOURNAL, id, 0, 20)",
+    "expected": "无目标查看资格，返回HTTP403。",
+    "source": "pandora_server/src/com/pandora/server/tests/AnnotationMysqlTest.java",
+    "test": "commentInputAndPermissionAndStablePagination",
+    "line": 159
+  },
+  {
+    "core": 118,
+    "case_id": "TC-COMMENT-004",
+    "kind": "IEC",
+    "input": "(owner, JOURNAL, id, -1, 20)<br>(owner, JOURNAL, id, 0, 0)<br>(owner, JOURNAL, id, 0, 101)",
+    "expected": "三种非法分页均返回HTTP400。",
+    "source": "pandora_server/src/com/pandora/server/tests/AnnotationMysqlTest.java",
+    "test": "commentInputAndPermissionAndStablePagination",
+    "line": 159
+  },
+  {
+    "core": 119,
+    "case_id": "TC-COMMENT-005",
+    "kind": "VEC",
+    "input": "(owner, {\"targetType\":JOURNAL,\"targetId\":id,\"comment\":\"  文本 <script>纯文本</script>  \"})",
+    "expected": "返回真实owner为创建者；正文去首尾空格，保留纯文本标签字符串。",
+    "source": "pandora_server/src/com/pandora/server/tests/AnnotationMysqlTest.java",
+    "test": "commentsRemainReadableAndHaveNoDeletionEndpointForAnyRole",
+    "line": 97
+  },
+  {
+    "core": 119,
+    "case_id": "TC-COMMENT-006",
+    "kind": "VEC",
+    "input": "(owner, {\"targetType\":JOURNAL,\"targetId\":id,\"comment\":body})（body为1个a，单位为UTF-16码元）",
+    "expected": "写入并读回精确正文，长度为1；评论total=1，返回内容与保存结果一致；日志正文仍为原文不变。",
+    "source": "pandora_server/src/com/pandora/server/tests/AnnotationMysqlTest.java",
+    "test": "commentContentAcceptsFivePointLengths",
+    "line": 128
+  },
+  {
+    "core": 119,
+    "case_id": "TC-COMMENT-007",
+    "kind": "VEC",
+    "input": "(owner, {\"targetType\":JOURNAL,\"targetId\":id,\"comment\":body})（body为2个a，单位为UTF-16码元）",
+    "expected": "写入并读回精确正文，长度为2；评论total=1，返回内容与保存结果一致；日志正文仍为原文不变。",
+    "source": "pandora_server/src/com/pandora/server/tests/AnnotationMysqlTest.java",
+    "test": "commentContentAcceptsFivePointLengths",
+    "line": 128
+  },
+  {
+    "core": 119,
+    "case_id": "TC-COMMENT-008",
+    "kind": "VEC",
+    "input": "(owner, {\"targetType\":JOURNAL,\"targetId\":id,\"comment\":body})（body为500000个a，单位为UTF-16码元）",
+    "expected": "写入并读回精确正文，长度为500000；评论total=1，返回内容与保存结果一致；日志正文仍为原文不变。",
+    "source": "pandora_server/src/com/pandora/server/tests/AnnotationMysqlTest.java",
+    "test": "commentContentAcceptsFivePointLengths",
+    "line": 128
+  },
+  {
+    "core": 119,
+    "case_id": "TC-COMMENT-009",
+    "kind": "VEC",
+    "input": "(owner, {\"targetType\":JOURNAL,\"targetId\":id,\"comment\":body})（body为999999个a，单位为UTF-16码元）",
+    "expected": "写入并读回精确正文，长度为999999；评论total=1，返回内容与保存结果一致；日志正文仍为原文不变。",
+    "source": "pandora_server/src/com/pandora/server/tests/AnnotationMysqlTest.java",
+    "test": "commentContentAcceptsFivePointLengths",
+    "line": 128
+  },
+  {
+    "core": 119,
+    "case_id": "TC-COMMENT-010",
+    "kind": "VEC",
+    "input": "(owner, {\"targetType\":JOURNAL,\"targetId\":id,\"comment\":body})（body为1000000个a，单位为UTF-16码元）",
+    "expected": "写入并读回精确正文，长度为1000000；评论total=1，返回内容与保存结果一致；日志正文仍为原文不变。",
+    "source": "pandora_server/src/com/pandora/server/tests/AnnotationMysqlTest.java",
+    "test": "commentContentAcceptsFivePointLengths",
+    "line": 128
+  },
+  {
+    "core": 119,
+    "case_id": "TC-COMMENT-011",
+    "kind": "IEC",
+    "input": "(owner, {\"targetType\":JOURNAL,\"targetId\":id,\"comment\":\" \\n\"})",
+    "expected": "正文strip后为空，返回HTTP400。",
+    "source": "pandora_server/src/com/pandora/server/tests/AnnotationMysqlTest.java",
+    "test": "commentInputAndPermissionAndStablePagination",
+    "line": 159
+  },
+  {
+    "core": 119,
+    "case_id": "TC-COMMENT-012",
+    "kind": "IEC",
+    "input": "(owner, {\"targetType\":JOURNAL,\"targetId\":id,\"comment\":body})（body为1000001个a）",
+    "expected": "超出长度上界1个UTF-16码元，返回HTTP400。",
+    "source": "pandora_server/src/com/pandora/server/tests/AnnotationMysqlTest.java",
+    "test": "commentInputAndPermissionAndStablePagination",
+    "line": 159
+  },
+  {
+    "core": 119,
+    "case_id": "TC-COMMENT-013",
+    "kind": "IEC",
+    "input": "(peer, {\"targetType\":JOURNAL,\"targetId\":id,\"comment\":\"不允许\"})",
+    "expected": "无目标查看资格，返回HTTP403。",
+    "source": "pandora_server/src/com/pandora/server/tests/AnnotationMysqlTest.java",
+    "test": "commentInputAndPermissionAndStablePagination",
+    "line": 159
+  },
+  {
+    "core": 120,
+    "case_id": "TC-AUDIT-001",
+    "kind": "VEC",
+    "input": "(admin, null, null, null, null, null, true, 0, 20)<br>(admin, null, null, null, null, null, false, 0, 20)",
+    "expected": "分别返回成功与失败记录；count/page始终使用各自相同的success筛选。",
+    "source": "pandora_server/src/com/pandora/server/tests/AuthenticationPermissionAuditBoundaryTest.java",
+    "test": "auditPageSeparatesSucceededAndFailedRows",
+    "line": 518
+  },
+  {
+    "core": 120,
+    "case_id": "TC-AUDIT-002",
+    "kind": "VEC",
+    "input": "(admin, \"2026-11-10\", \"2026-11-17\", \" alice \", \"TAG_CREATE\", \"TAG\", true, 1, 2)",
+    "expected": "返回total=5、本页1条且id=11、非末页；关键词归一化为alice，count/page共用UTC区间，offset=2、limit=2。",
+    "source": "pandora_server/src/com/pandora/server/tests/AuthenticationPermissionAuditBoundaryTest.java",
+    "test": "auditPageUsesSameFilterSetForCountAndPage",
+    "line": 490
+  },
+  {
+    "core": 120,
+    "case_id": "TC-AUDIT-003",
+    "kind": "VEC",
+    "input": "(admin, null, null, null, null, null, false, 2, 2)（筛选total=1）",
+    "expected": "返回空items，total仍为1、last=true，只count一次，不调用page。",
+    "source": "pandora_server/src/com/pandora/server/tests/AuditLogPagingBoundaryTest.java",
+    "test": "pageBeyondLastKeepsFilteredTotalAndEndsPagination",
+    "line": 47
+  },
+  {
+    "core": 120,
+    "case_id": "TC-AUDIT-004",
+    "kind": "VEC",
+    "input": "(admin, null, null, null, null, null, false, 0, 1)<br>(admin, null, null, null, null, null, false, 0, 2)<br>(admin, null, null, null, null, null, false, 0, 50)<br>(admin, null, null, null, null, null, false, 0, 99)<br>(admin, null, null, null, null, null, false, 0, 100)",
+    "expected": "size原样返回、total=100，本测试仓储页为空；仅size=100为末页，查询保留success=false。",
+    "source": "pandora_server/src/com/pandora/server/tests/AuditLogPagingBoundaryTest.java",
+    "test": "pageAcceptsFivePointSizes",
+    "line": 66
+  },
+  {
+    "core": 120,
+    "case_id": "TC-AUDIT-005",
+    "kind": "VEC",
+    "input": "(admin, \"2026-11-17\", \"2026-11-17\", null, null, null, false, 0, 20)<br>(admin, \"2026-11-16\", \"2026-11-17\", null, null, null, false, 0, 20)<br>(admin, \"2026-11-02\", \"2026-11-17\", null, null, null, false, 0, 20)<br>(admin, \"2026-10-19\", \"2026-11-17\", null, null, null, false, 0, 20)<br>(admin, \"2026-10-18\", \"2026-11-17\", null, null, null, false, 0, 20)",
+    "expected": "分别为1、2、16、30、31个业务日；按+08:00转换为包含结束日的左闭右开UTC区间，total=0、items空且为末页。",
+    "source": "pandora_server/src/com/pandora/server/tests/AuditLogPagingBoundaryTest.java",
+    "test": "dateRangeAcceptsFivePointDayCounts",
+    "line": 81
+  },
+  {
+    "core": 120,
+    "case_id": "TC-AUDIT-006",
+    "kind": "IEC",
+    "input": "(admin, \"2026-11-18\", \"2026-11-17\", null, null, null, false, 0, 20)<br>(admin, \"2026-10-17\", \"2026-11-17\", null, null, null, false, 0, 20)",
+    "expected": "逆序与32个业务日均返回VALIDATION_FAILED、HTTP400，字段含start/end，仓储无交互。",
+    "source": "pandora_server/src/com/pandora/server/tests/AuditLogPagingBoundaryTest.java",
+    "test": "dateRangeRejectsReverseAndThirtyTwoDays",
+    "line": 96
+  },
+  {
+    "core": 120,
+    "case_id": "TC-AUDIT-007",
+    "kind": "IEC",
+    "input": "(admin, null, null, null, null, null, false, -1, 20)<br>(admin, null, null, null, null, null, false, 0, 0)<br>(admin, null, null, null, null, null, false, 0, 101)",
+    "expected": "均返回VALIDATION_FAILED、HTTP400，定位page或size，仓储无交互。",
+    "source": "pandora_server/src/com/pandora/server/tests/AuditLogPagingBoundaryTest.java",
+    "test": "pageRejectsInvalidPagingBeforeRepository",
+    "line": 108
+  },
+  {
+    "core": 120,
+    "case_id": "TC-AUDIT-008",
+    "kind": "IEC",
+    "input": "(employee, \"2026-11-10\", \"2026-11-17\", \"alice\", \"TAG_CREATE\", \"TAG\", true, 0, 20)",
+    "expected": "返回FORBIDDEN，仓储无交互，不返回total。",
+    "source": "pandora_server/src/com/pandora/server/tests/AuthenticationPermissionAuditBoundaryTest.java",
+    "test": "auditPageRejectsNonAdminBeforeReadingRows",
+    "line": 543
+  },
+  {
+    "core": 121,
+    "case_id": "TC-AUDIT-009",
+    "kind": "VEC",
+    "input": "(admin)（先以alice、TAG_CREATE、TAG、success=true、page=0、size=1读取列表）",
+    "expected": "统计仍只查询固定窗口一次，total=3，不继承任何列表条件或分页。",
+    "source": "pandora_server/src/com/pandora/server/tests/AuthenticationPermissionAuditBoundaryTest.java",
+    "test": "auditStatsIgnoreListFilters",
+    "line": 558
+  },
+  {
+    "core": 121,
+    "case_id": "TC-AUDIT-010",
+    "kind": "VEC",
+    "input": "(admin)（业务日2026-11-17；当天成功2、失败1；2026-11-18成功99、失败99）",
+    "expected": "窗口为2025-11-24～2026-11-22，共364日；总量3、成功2、失败1；未来一天future=true，成功、失败、总量均为0。",
+    "source": "pandora_server/src/com/pandora/server/tests/AuthenticationPermissionAuditBoundaryTest.java",
+    "test": "auditStatsFillsWindowAndSumsDays",
+    "line": 460
+  },
+  {
+    "core": 121,
+    "case_id": "TC-AUDIT-011",
+    "kind": "IEC",
+    "input": "(admin)（聚合仓储抛IllegalStateException，消息audit stats unavailable）",
+    "expected": "原样向上传播该异常及消息，不返回伪造的全零统计。",
+    "source": "pandora_server/src/com/pandora/server/tests/AuthenticationPermissionAuditBoundaryTest.java",
+    "test": "auditStatsPropagatesQueryFailure",
+    "line": 582
+  }
+]

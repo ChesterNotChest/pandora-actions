@@ -110,7 +110,10 @@ Spec: [spec.md](spec.md)
 - Test/check:
   - [X] pandora_server/src/com/pandora/server/tests/AuditLogApiTest.java::filtersAndPaginationUseSameSet
   - [X] pandora_server/src/com/pandora/server/tests/AuditLogPagingBoundaryTest.java::pageBeyondLastKeepsFilteredTotalAndEndsPagination
-- Assertion scope: 日期、操作者关键词、动作、目标类型、结果 AND 生效；items/total/last 同源，稳定排序无重漏；每条带稳定 id、success 与详情；页码/页大小边界与超出末页复用同一筛选集合，超出末页返回空 items 且 last=true。新增服务层直接用例：`success=false,page=2,size=2,total=1` 时只调用一次同筛选 count，不调用 page，total 保持 1 且 last=true。
+  - [X] pandora_server/src/com/pandora/server/tests/AuditLogPagingBoundaryTest.java::pageAcceptsFivePointSizes
+  - [X] pandora_server/src/com/pandora/server/tests/AuditLogPagingBoundaryTest.java::dateRangeAcceptsFivePointDayCounts
+- Assertion scope: 日期、操作者关键词、动作、目标类型、结果 AND 生效；items/total/last 同源，稳定排序无重漏；每条带稳定 id、success 与详情；页码/页大小边界与超出末页复用同一筛选集合，超出末页返回空 items 且 last=true。新增服务层直接用例：`success=false,page=2,size=2,total=1` 时只调用一次同筛选 count，不调用 page，total 保持 1 且 last=true。 补充服务层size五点与1、2、16、30、31业务日，核对+08:00左右查询边界和同一success筛选；仓储为Mock，不代表真实SQL日期聚合。
+
 
 #### Scenario: 按结果筛选
 
@@ -136,7 +139,10 @@ Spec: [spec.md](spec.md)
 
 - Test/check:
   - [X] pandora_server/src/com/pandora/server/tests/AuditLogApiTest.java::invalidDateRangeAndUnknownFilterReturn400
-- Assertion scope: 只给一端、逆序、超过 31 个业务日、未知 action/targetType 返回 400；`page<0`、`size<1`/`size>100` 返回 400 并定位字段，`size=1`/`size=100` 是可用边界值；不执行无边界查询。
+  - [X] pandora_server/src/com/pandora/server/tests/AuditLogPagingBoundaryTest.java::dateRangeRejectsReverseAndThirtyTwoDays
+  - [X] pandora_server/src/com/pandora/server/tests/AuditLogPagingBoundaryTest.java::pageRejectsInvalidPagingBeforeRepository
+- Assertion scope: 只给一端、逆序、超过 31 个业务日、未知 action/targetType 返回 400；`page<0`、`size<1`/`size>100` 返回 400 并定位字段，`size=1`/`size=100` 是可用边界值；不执行无边界查询。 直接服务调用核对逆序/32日及page=-1、size=0/101，返回VALIDATION_FAILED及相应字段，仓储无交互。
+
 
 #### Scenario: 默认范围
 
@@ -199,7 +205,9 @@ Spec: [spec.md](spec.md)
 
 - Test/check:
   - [X] pandora_server/src/com/pandora/server/tests/AuditStatsMysqlTest.java::windowIs52WeeksMondayToSundayIncludingCurrentWeek
-- Assertion scope: 业务日 2026-10-28 时 windowStart=2025-11-03、windowEnd=2026-11-01、days=364；含本周，未来日期 future=true 且计数 0。
+  - [X] pandora_server/src/com/pandora/server/tests/AuthenticationPermissionAuditBoundaryTest.java::auditStatsFillsWindowAndSumsDays
+- Assertion scope: 业务日 2026-10-28 时 windowStart=2025-11-03、windowEnd=2026-11-01、days=364；含本周，未来日期 future=true 且计数 0。 Mock额外输入未来一天成功99/失败99，断言future=true且该日success/failed/total均为0，当天2/1计入总数3；不代表真实数据库时区聚合。
+
 
 #### Scenario: 按业务日聚合跨UTC日界
 
