@@ -11,6 +11,9 @@
 #            ▼
 #   pandora_actions/lib/core/api/generated/    ← 生成的客户端（不手工修改）
 #
+# 生成目录中的 analysis_options.yaml 不由 build_runner 产生，而是从
+# pandora_actions/tool/templates/generated_analysis_options.yaml 原样复制。
+#
 # 用法（Git Bash / WSL / Linux）：
 #   ./scripts/generate-clients.sh
 #
@@ -30,6 +33,8 @@ CONTRACT_SRC="${REPO_ROOT}/pandora_server/openapi.json"
 CLIENT_DIR="${REPO_ROOT}/pandora_actions"
 CONTRACT_DST="${CLIENT_DIR}/openapi/openapi.json"
 GENERATED_DIR="${CLIENT_DIR}/lib/core/api/generated"
+GENERATED_ANALYSIS_TEMPLATE="${CLIENT_DIR}/tool/templates/generated_analysis_options.yaml"
+GENERATED_ANALYSIS="${GENERATED_DIR}/analysis_options.yaml"
 
 FLUTTER_BIN="${FLUTTER_BIN:-flutter}"
 
@@ -156,6 +161,12 @@ fi
   IFS= read -r DART_BIN
 } < "${RESOLVE_FILE}"
 
+if [ ! -f "${GENERATED_ANALYSIS_TEMPLATE}" ]; then
+  echo "!! 缺少生成目录分析配置模板：${GENERATED_ANALYSIS_TEMPLATE}" >&2
+  echo "   请从版本库恢复该模板；analysis_options.yaml 不由生成器自动创建。" >&2
+  exit 1
+fi
+
 echo "==> Flutter: ${FLUTTER_BIN}"
 if ! "${FLUTTER_BIN}" --version; then
   echo "!! Flutter 版本检查失败：${FLUTTER_BIN}" >&2
@@ -189,8 +200,17 @@ if [ ! -d "${GENERATED_DIR}" ] || ! find "${GENERATED_DIR}" -type f -name "*.dar
   exit 1
 fi
 
+echo "==> 写入生成目录分析配置"
+mkdir -p "${GENERATED_DIR}"
+cp "${GENERATED_ANALYSIS_TEMPLATE}" "${GENERATED_ANALYSIS}"
+
+if [ ! -f "${GENERATED_ANALYSIS}" ]; then
+  echo "!! 生成目录缺少 analysis_options.yaml：${GENERATED_ANALYSIS}" >&2
+  exit 1
+fi
+
 echo "==> 完成。生成的文件："
-find "${GENERATED_DIR}" -name "*.dart" | sed 's|^|    |'
+find "${GENERATED_DIR}" \( -name "*.dart" -o -name "analysis_options.yaml" \) | sed 's|^|    |'
 
 echo ""
 echo "注意：生成的代码是契约的派生物，不要手工修改。"

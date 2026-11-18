@@ -15,9 +15,10 @@ Spec: [spec.md](spec.md)
 #### Scenario: 创建者不存在
 
 - Test/check:
-  - [ ] 覆盖缺口：创建者取自认证身份，目标服务与数据库未对不存在的 creator_id 做独立校验。
-- Assertion scope: 未验证创建者不存在时的拒绝写入；该约束当前依赖认证入口，而非目标服务或数据库外键。
-- Coverage note: 若要覆盖此场景，需要补充用户存在性校验或数据库外键；此处不虚构不存在的测试位置。
+  - [X] `pandora_server/src/com/pandora/server/tests/GoalServiceBoundaryTest.java::createRejectsMissingCreatorBeforeWritingAndAcceptsExistingCreator`
+  - [X] `pandora_server/src/com/pandora/server/tests/GoalMysqlTest.java::createRejectsUnknownCreatorWithoutPersistingOrphanGoal`
+- Assertion scope: 生产装配下 `GoalService.create` 在写入前通过 `UserFacts.exists` 校验创建者；不存在返回 `NOT_FOUND` 且不调用 `goals.save`。真实 MySQL 用例用不存在的 creator id 调用服务，确认目标行数不变、不生成孤立目标；存在创建者时仍成功创建。
+- Coverage note: 认证入口 `PermissionService.currentActor` 已经过 `UserFactsPort.find` 只返回在职用户，正常 HTTP 路径在进入目标服务前就会以 401 拒绝失效/停用身份；本次补的是服务层独立校验，防止直接服务调用绕过认证入口。`GoalService` 只保留必需 `UserFacts` 的单一构造器，没有跳过校验的旁路。未新增数据库外键：用户生命周期是逻辑停用、正常应用路径不物理删除用户；若要求抵御库外硬删除的绝对并发保证，需要另行授权的 schema 变更。
 
 #### Scenario: 状态取值受两态约束
 

@@ -33,9 +33,17 @@ Spec: [spec.md](spec.md)
   - [X] pandora_server/src/com/pandora/server/tests/HolidayCalendarDataValidationTest.java::duplicateEntryIsInvalid
   - [X] pandora_server/tools/holiday-import/HolidayCnTest.java::testCrossYear2023
   - [X] pandora_server/tools/holiday-import/HolidayCnTest.java::testConflictAcrossAnnouncementYearsIsFatal
-  - [ ] pandora_server/src/com/pandora/server/tests/HolidayCalendarServiceTest.java::crossYearConflictIsUnknownWithEvidence
-- Assertion scope: 跨年范围 `[2025-12-31, 2026-01-02)` 只返回 2025-12-31 与 2026-01-01 两天且按日期排序，前者为 `REGULAR_WORK`、后者为 `HOLIDAY_REST`；空区间为空、倒置区间抛错；覆盖外日期为 `UNKNOWN`。适配器测试断言 2023 公告年的 2022-12-31 被纳入且 coverage 起点提前到该日、2024-01-01 不泄漏，跨公告年同日期冲突使整份转换失败；服务层重复条目被拒绝为 `INVALID_DATA` 并查询为 `UNKNOWN`。
-- Coverage note: 现有测试确认冲突会被适配器拒绝、坏快照会整体变 `UNKNOWN`，但没有确认“查询层只将冲突日期标为 `UNKNOWN` 并保留证据”的行为；`crossYearConflictIsUnknownWithEvidence` 计划行尚未创建对应测试，保持未勾选。
+  - [X] pandora_server/tools/holiday-import/HolidayCnTest.java::testConflictAcrossAnnouncementYearsIsPreserved
+  - [X] pandora_server/src/com/pandora/server/tests/LocalHolidaySnapshotSourceTest.java::conflictsArePreservedAsOverlayWithoutPublishingConflictEntry
+  - [X] pandora_server/src/com/pandora/server/tests/HolidayCalendarServiceTest.java::crossYearConflictIsUnknownWithEvidence
+  - [X] pandora_server/src/com/pandora/server/tests/HolidayCalendarServiceTest.java::crossYearConflictDoesNotReplaceCompleteSnapshot
+  - [X] pandora_server/src/com/pandora/server/tests/HolidayCalendarServiceTest.java::conflictFreeRefreshClearsOverlay
+  - [X] pandora_server/src/com/pandora/server/tests/HolidayCalendarFallbackServiceTest.java::primaryConflictDateDoesNotFallBack
+  - [X] pandora_server/src/com/pandora/server/tests/HolidayCalendarFallbackServiceTest.java::fallbackConflictIsIgnoredWhenPrimaryIsValid
+  - [X] pandora_server/src/com/pandora/server/tests/HolidayCalendarConcurrencyTest.java::conflictOverlayIsAtomicAndRecoversToCompleteSnapshot
+  - [X] pandora_server/src/com/pandora/server/tests/HolidayCalendarConcurrencyTest.java::concurrentConflictRefreshNeverMixesConflictOverlayDates
+- Assertion scope: 跨年范围 `[2025-12-31, 2026-01-02)` 只返回 2025-12-31 与 2026-01-01 两天且按日期排序，前者为 `REGULAR_WORK`、后者为 `HOLIDAY_REST`；空区间为空、倒置区间抛错；覆盖外日期为 `UNKNOWN`。HolidayCn 正式 CLI 默认保留冲突（`--strict-conflicts` 才整份失败），冲突日期从 entries 移出并写入 `conflicts` 证据；本地来源解析该字段并把冲突日期作为独立覆盖层，直接调用四字段 `load()` 遇到冲突会失败关闭而不是伪造普通日；服务查询对冲突日期返回 `UNKNOWN/INVALID_DATA`，冲突日期不进入旧快照的已知值；主源有效时备选冲突不参与，主源冲突时冲突日期不降级到备选；同一快照的其他日期保持已知。已有完整快照时刷新冲突来源保留旧快照对象与旧版本，仅叠加冲突日期 UNKNOWN；无冲突刷新清除覆盖层并恢复新快照。并发读写只看到完整的“旧快照/冲突覆盖层”状态，不混合日期。服务层重复条目仍被拒绝为 `INVALID_DATA` 并查询为 `UNKNOWN`。
+- Coverage note: 主规格冲突日期 UNKNOWN 与快照保全已通过“旧快照不替换 + 查询覆盖层”同时满足；正式 CLI 默认路径已实测产出 conflicts。局限：现有 `HolidayCalendar` 民事年适配器仍按自身契约拒绝跨年/重复日期，不产出冲突证据；本次端到端冲突证据覆盖 HolidayCn（跨公告年）及其本地快照/服务/主备/并发路径。若要将 HolidayCalendar 的重复日期也转为逐日 UNKNOWN，需要单独扩展该适配器。
 
 ### Requirement: 来源可替换并披露数据可靠性
 
@@ -49,8 +57,10 @@ Spec: [spec.md](spec.md)
   - [X] pandora_server/src/com/pandora/server/tests/HolidayCalendarServiceTest.java::metadataRetainsSourceVersionCoverageAndFreshness
   - [X] pandora_server/src/com/pandora/server/tests/HolidayCalendarDataValidationTest.java::duplicateEntryIsInvalid
   - [X] pandora_server/src/com/pandora/server/tests/HolidayCalendarConcurrencyTest.java::replacementNeverExposesPartialSnapshot
-- Assertion scope: 坏数据刷新后旧快照仍为原类型、原版本，`lastError` 为 `INVALID_DATA`；主源不可用刷新后仍保留此前可用的主/备快照结果与同一 degradation 段，`lastError` 存在并记录“继续使用可用完整快照/retainedSnapshot”WARN；服务重启/重读旧文件时 `observedAt` 不变，age 与 stale 按显式策略计算，默认过期查询为 `UNKNOWN`，只有 `ALLOW_STALE` 才返回旧值；非法重复条目不会发布。200 次并发刷新期间读者看到的整段范围始终来自同一快照，不会混入部分新旧数据。元数据断言 sourceId/version/coverage/observedAt/loadedAt/stale。
-- Coverage note: 来源“超时”没有单独的定时/阻塞用例；现有失败路径用 `SOURCE_UNAVAILABLE` 与 `INVALID_DATA` 覆盖不可用/坏数据语义。
+  - [X] pandora_server/src/com/pandora/server/tests/HolidayCalendarServiceTest.java::refreshInvalidSourceDirectlyPublishesErrorWithoutSnapshot
+  - [X] pandora_server/src/com/pandora/server/tests/HolidayCalendarBoundaryContractTest.java::policyOverloadAppliesExactFreshnessBoundaryDirectly
+- Assertion scope: 坏数据刷新后旧快照仍为原类型、原版本，`lastError` 为 `INVALID_DATA`；主源不可用刷新后仍保留此前可用的主/备快照结果与同一 degradation 段，`lastError` 存在并记录“继续使用可用完整快照/retainedSnapshot”WARN；服务重启/重读旧文件时 `observedAt` 不变，age 与 stale 按显式策略计算，默认过期查询为 `UNKNOWN`，只有 `ALLOW_STALE` 才返回旧值；直接 `refresh(source)` 无旧快照坏来源时返回 `UNKNOWN/INVALID_DATA`、`metadata` 为空；`lookup(date, policy)` 直接调用时 `age == maxAge` 仍新鲜，超过 1ms 的 `REQUIRE_FRESH` 返回 `STALE_SNAPSHOT`，`ALLOW_STALE` 可读；非法重复条目不会发布。200 次并发刷新期间读者看到的整段范围始终来自同一快照，不会混入部分新旧数据。元数据断言 sourceId/version/coverage/observedAt/loadedAt/stale。
+- Coverage note: 来源“超时”没有单独的定时/阻塞用例；现有失败路径用 `SOURCE_UNAVAILABLE` 与 `INVALID_DATA` 覆盖不可用/坏数据语义。新鲜度端点由 `policyOverloadAppliesExactFreshnessBoundaryDirectly` 直接覆盖，未用一参重载间接代替。
 
 #### Scenario: 发布前的未来年度
 
@@ -71,11 +81,12 @@ Spec: [spec.md](spec.md)
 
 - Test/check:
   - [X] pandora_server/src/com/pandora/server/tests/HolidayCalendarServiceTest.java::sourceIdDefaultsToUnknown
+  - [X] pandora_server/src/com/pandora/server/tests/LocalHolidaySnapshotSourceTest.java::sourceIdRemainsConfiguredAfterSuccessfulLoad
   - [X] pandora_server/src/com/pandora/server/tests/HolidayCalendarApiTest.java::rangeIsLeftClosedRightOpenAndCarriesKnownKinds
   - [X] pandora_server/src/com/pandora/server/tests/HolidayCalendarFallbackSnapshotTest.java::fallbackConnectsToServiceWithoutFabricatingOrdinaryDays
   - [X] pandora_server/tools/holiday-import/HolidayCalendarTest.java::testFallbackRegression
   - [X] pandora_actions/test/api_field/holiday_api_test.dart::公共日历请求使用 from/to 左闭右开并映射完整区间
-- Assertion scope: 匿名来源默认 sourceId 为 `unknown`；不同来源实现都通过同一个 `HolidayCalendarService` 返回领域结果；API 将领域结果映射为 date/kind/name DTO；第二个适配器用实际 2026/2027 fixtures 生成的 73 条目快照与既有 fallback 逐字节一致；Flutter API 客户端再映射为自身 `HolidayCalendarKind`/`CalendarHolidayMark`。
+- Assertion scope: 匿名来源默认 sourceId 为 `unknown`；本地来源显式配置的 `sourceId` 在成功加载前后保持稳定；不同来源实现都通过同一个 `HolidayCalendarService` 返回领域结果；API 将领域结果映射为 date/kind/name DTO；第二个适配器用实际 2026/2027 fixtures 生成的 73 条目快照与既有 fallback 逐字节一致；Flutter API 客户端再映射为自身 `HolidayCalendarKind`/`CalendarHolidayMark`。
 - Coverage note: 没有单独的接口/ABI 快照来证明“换来源不修改领域合同”；该结论由多来源共用服务、API 与客户端映射测试间接覆盖。
 
 #### Scenario: 公共接口返回未知日期
@@ -94,13 +105,15 @@ Spec: [spec.md](spec.md)
   - [X] pandora_server/tools/holiday-import/HolidayCnTest.java::testReal2026Conversion
   - [X] pandora_server/tools/holiday-import/HolidayCnTest.java::testCrossYear2023
   - [X] pandora_server/tools/holiday-import/HolidayCnTest.java::testConflictAcrossAnnouncementYearsIsFatal
+  - [X] pandora_server/tools/holiday-import/HolidayCnTest.java::testConflictAcrossAnnouncementYearsIsPreserved
+  - [X] pandora_server/src/com/pandora/server/tests/LocalHolidaySnapshotSourceTest.java::conflictsArePreservedAsOverlayWithoutPublishingConflictEntry
   - [X] pandora_server/tools/holiday-import/HolidayCnTest.java::testPartial2027StopsAtDecember1
   - [X] pandora_server/tools/holiday-import/HolidayCnTest.java::testVerifiedAtIsPreserved
   - [X] pandora_server/src/com/pandora/server/tests/LocalHolidaySnapshotSourceTest.java::bundledSnapshotConnectsHolidayAndMakeupDaysToPublicService
   - [X] pandora_server/src/com/pandora/server/tests/LocalHolidaySnapshotSourceTest.java::networkAddressesCannotBecomeRuntimeDataSources
   - [X] pandora_server/src/com/pandora/server/tests/HolidaySnapshotWiringTest.java::productionConfigurationLoadsBundledSnapshot
-- Assertion scope: 实际 2026 数据转换出 `HOLIDAY_REST`/`MAKEUP_WORK`、coverage 与显式 `verifiedAt`；2023 跨年覆盖到 2022-12-31；跨公告年冲突失败；2027 部分覆盖止于 2027-12-01。classpath 快照可驱动真实服务返回 2026/2027 已知日期，HTTP URL 被拒绝并产生错误；生产配置加载本地快照且正常范围无降级诊断。
-- Coverage note: `HolidayCnTest` 是无 JUnit 注解的单文件 main 测试入口；其映射有效性和断言已按源码核对，不代表执行结果。行内的 `test*` 名称是 `main` 内调用的检查函数，不是可独立运行的 JUnit 方法。
+- Assertion scope: 实际 2026 数据转换出 `HOLIDAY_REST`/`MAKEUP_WORK`、coverage 与显式 `verifiedAt`；2023 跨年覆盖到 2022-12-31；跨公告年冲突严格模式失败，保留模式把冲突日期移出 entries 并写入 `conflicts` 证据；本地来源解析该证据并以失败关闭的直接 `load()` 防止冲突日变为普通日；2027 部分覆盖止于 2027-12-01。classpath 快照可驱动真实服务返回 2026/2027 已知日期，HTTP URL 被拒绝并产生错误；生产配置加载本地快照且正常范围无降级诊断。
+- Coverage note: `HolidayCnTest` 是无 JUnit 注解的单文件 main 测试入口；其映射有效性和断言已按源码核对，不代表执行结果。行内的 `test*` 名称是 `main` 内调用的检查函数，不是可独立运行的 JUnit 方法。正式 CLI 默认保留 conflicts、`--strict-conflicts` 恢复整份失败，已通过独立命令行实测。
 
 #### Scenario: 内网服务端调用
 
@@ -108,9 +121,10 @@ Spec: [spec.md](spec.md)
   - [X] pandora_server/src/com/pandora/server/tests/LocalHolidaySnapshotSourceTest.java::bundledSnapshotConnectsHolidayAndMakeupDaysToPublicService
   - [X] pandora_server/src/com/pandora/server/tests/LocalHolidaySnapshotSourceTest.java::networkAddressesCannotBecomeRuntimeDataSources
   - [X] pandora_server/src/com/pandora/server/tests/LocalHolidaySnapshotSourceTest.java::missingOrInvalidSnapshotNeverInventsOrdinaryDays
+  - [X] pandora_server/src/com/pandora/server/tests/LocalHolidaySnapshotSourceTest.java::loadReportsUnreadableFileAsSourceException
   - [X] pandora_server/src/com/pandora/server/tests/HolidaySnapshotWiringTest.java::productionConfigurationLoadsBundledSnapshot
-- Assertion scope: `classpath:holiday-calendar/snapshot.json` 在内网环境驱动服务返回国庆休息日、补班日和覆盖边界外的 `UNKNOWN`；`https://example.invalid/...` 不能成为运行时来源且查询为 `UNKNOWN`、`lastError` 存在；损坏的本地快照不会按星期伪造普通日并保留错误；生产配置成功装载本地快照且正常查询无降级 diagnostics。
-- Coverage note: `missingOrInvalidSnapshotNeverInventsOrdinaryDays` 实际只写入损坏 JSON，未单独覆盖文件不存在；I/O 缺失路径无断言。
+- Assertion scope: `classpath:holiday-calendar/snapshot.json` 在内网环境驱动服务返回国庆休息日、补班日和覆盖边界外的 `UNKNOWN`；`https://example.invalid/...` 不能成为运行时来源且查询为 `UNKNOWN`、`lastError` 存在；损坏的本地快照不会按星期伪造普通日并保留错误；文件不存在时抛 `HolidayCalendarSourceException`；生产配置成功装载本地快照且正常查询无降级 diagnostics。
+- Coverage note: 缺失文件 I/O 路径由 `loadReportsUnreadableFileAsSourceException` 单独覆盖；`missingOrInvalidSnapshotNeverInventsOrdinaryDays` 覆盖损坏 JSON。
 
 ### Requirement: 备选来源的降级可审计
 
@@ -133,10 +147,11 @@ Spec: [spec.md](spec.md)
 
 - Test/check:
   - [X] pandora_server/src/com/pandora/server/tests/HolidayCalendarFallbackServiceTest.java::bothSourcesUnavailableWithoutFakeDegradation
+  - [X] pandora_server/src/com/pandora/server/tests/HolidayCalendarFallbackServiceTest.java::refreshPlanBothUnavailableDirectlyPublishesErrorState
   - [X] pandora_server/src/com/pandora/server/tests/HolidayCalendarFallbackServiceTest.java::staleFallbackIsNotPublishedOrDiagnosed
   - [X] pandora_server/src/com/pandora/server/tests/HolidayCalendarFallbackServiceTest.java::uncoveredDatesAreUnknownWithoutFakeDegradation
   - [X] pandora_server/src/com/pandora/server/tests/HolidayCalendarDegradationApiTest.java::fullyUnknownRangeHasNoDiagnostics
-- Assertion scope: 主源不可用且备选非法时所有日期为 `UNKNOWN`、metadata 为空、degradation 为空、无“范围使用备选源”WARN，并记录“主备来源均无可用快照”ERROR；过期备选不发布、不诊断；两源均无覆盖的边界日期为 `UNKNOWN` 且不产生 diagnostics；HTTP 层同样无 diagnostics。
+- Assertion scope: 主源不可用且备选非法时所有日期为 `UNKNOWN`、metadata 为空、degradation 为空、无“范围使用备选源”WARN，并记录“主备来源均无可用快照”ERROR；直接 `refresh(plan)` 主备均不可用时范围全为 `UNKNOWN/SOURCE_UNAVAILABLE`，degradation 为空且 `lastError` 为主源错误；过期备选不发布、不诊断；两源均无覆盖的边界日期为 `UNKNOWN` 且不产生 diagnostics；HTTP 层同样无 diagnostics。
 
 #### Scenario: 主来源恢复
 

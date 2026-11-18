@@ -197,7 +197,8 @@ Spec: [spec.md](spec.md)
 
 - Test/check:
   - [X] pandora_server/src/com/pandora/server/tests/DailyItemServiceTest.java::patchOnlyStartTimeKeepsContent
-- Assertion scope: PATCH 只带 start_time 时按同一瞬时更新，content、owner、created_at 不变；不按业务日取整或重建时分秒。
+  - [X] pandora_server/src/com/pandora/server/tests/DailyItemServiceTest.java::patchStartTimeToOriginalEndKeepsContentAndStaysInRange
+- Assertion scope: PATCH 只带 start_time 时按同一瞬时更新，content、owner、created_at 不变；不按业务日取整或重建时分秒。新增相等边界用例把 start_time 改到原 end_time：`start == end` 合法，content/owner/created_at 保持，updated_at 刷新，并 flush 一次。
 
 #### Scenario: 空更新被拒绝
 

@@ -210,8 +210,9 @@ Spec: [spec.md](spec.md)
 - Test/check:
   - [X] pandora_actions/test/field/daily_plans/daily_plans_calendar_test.dart::加载状态文案使用每日事项且不出现任务
   - [X] pandora_actions/test/field/home/home_layout_smoke_test.dart::smoke home renders top summary and daily calendar
-- Assertion scope: 读取挂起时每日事项区域显示轻量状态，状态文本包含「每日事项」且不出现「任务」；就绪首页同时存在公司摘要、`每日事项` 标题和 `DailyPlansKeys.calendar` 月历，不出现旧板块。
-- Coverage note: 没有在同一个慢读取挂起帧中断言首页顶部摘要、通知入口和月历网格仍可见；加载用例是独立的每日事项区域，首页 smoke 使用即时返回数据，未直接证明没有整页 loading 替换。
+  - [X] pandora_actions/test/field/home/home_loading_snapshot_test.dart::首次读取较慢时首页摘要与月历网格仍可见且不整页加载
+- Assertion scope: 读取挂起时每日事项区域显示轻量状态，状态文本包含「每日事项」且不出现「任务」；就绪首页同时存在公司摘要、`每日事项` 标题和 `DailyPlansKeys.calendar` 月历，不出现旧板块。慢读取用例在同一挂起帧断言 `HomeSummaryStrip`、问候头、通知入口、`事件纪`/`任务看板`、每日事项卡、`CalendarKeys.monthGrid` 与「正在读取本月每日事项…」同时存在；唯一的 `CircularProgressIndicator` 位于每日事项状态层内，证明没有整页 loading 替换。
+- Coverage note: 未做像素截图或整页路由级 loading 动画比对；以同帧 widget 可见性和进度指示器归属证明首页不闪整页。
 
 #### Scenario: 刷新失败保留旧内容
 
@@ -225,8 +226,9 @@ Spec: [spec.md](spec.md)
 - Test/check:
   - [X] pandora_actions/test/field/daily_plans/daily_plans_controller_test.dart::刷新中保留完整快照并只标记refreshing
   - [X] pandora_actions/test/field/daily_plans/daily_plans_calendar_test.dart::刷新状态文案使用每日事项且不出现任务
-- Assertion scope: 刷新挂起时 controller 的 `phase` 为 `refreshing`，`currentPlans` 仍是旧条目；页面显示「正在刷新本月每日事项…」且不出现「任务」文案。
-- Coverage note: 页面用例没有在刷新挂起帧断言旧 bar 和 `+n` 仍渲染，也没有在同一帧断言顶部摘要和月历存在；旧快照保留由 controller 用例覆盖。
+  - [X] pandora_actions/test/field/home/home_loading_snapshot_test.dart::刷新进行中保留旧条目与+n且首页摘要月历仍可见
+- Assertion scope: 刷新挂起时 controller 的 `phase` 为 `refreshing`，`currentPlans` 仍是旧条目；页面显示「正在刷新本月每日事项…」且不出现「任务」文案。首页刷新挂起帧同时断言旧 bar 1/2、`+1` 和隐藏的 bar 3 不出现，`HomeSummaryStrip`、问候头、通知入口、每日事项卡和 `CalendarKeys.monthGrid` 仍在；唯一进度指示器位于每日事项状态层。刷新完成后状态层消失且旧 bar/`+1` 仍可读。
+- Coverage note: 未做像素截图；以刷新挂起帧的旧内容与首页骨架同帧存在证明没有整页 loading 或旧快照清空。
 
 #### Scenario: 同账号刷新不取消在途PATCH
 

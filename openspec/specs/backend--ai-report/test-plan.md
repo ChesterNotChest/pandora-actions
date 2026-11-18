@@ -17,19 +17,20 @@ Spec: [spec.md](spec.md)
 - Test/check:
   - [X] pandora_server/src/com/pandora/server/tests/InsightServiceTest.java::同一天重复生成：仍只有一份报告
   - [X] pandora_server/src/com/pandora/server/tests/ReportWriteMysqlTest.java::同一人同一天：并发写入收敛为一行
-- Assertion scope: 两次生成后 `reports.count()==1`；SQL 层 `affected` 为 1 再 2（走更新）且行数仍为 1。
+- Assertion scope: `InsightServiceTest` 使用内存仓储，`同一天重复生成` 断言其全局 `reports.count()==1`；`ReportWriteMysqlTest` 的并发用例在真实 MySQL 中只断言当前 `HOLDER_ID+DAY` 条数为 1，其他持有人记录不参与该计数。SQL 层 `affected` 为 1 再 2（走更新）且当前键行数仍为 1。
 
 #### Scenario: 当天首次分析
 - Test/check:
   - [X] pandora_server/src/com/pandora/server/tests/InsightServiceTest.java::首次生成不调用修订工具
+  - [X] pandora_server/src/com/pandora/server/tests/InsightServiceTest.java::ticketPathWritesReportForCurrentTicket
   - [X] pandora_server/src/com/pandora/server/tests/ReportWriteMysqlTest.java::原文已被改写：晚到的旧结果影响 0 行，报告保持不动
-- Assertion scope: 首次生成 `model.calls==1 && revisionCalls==0` 且插入 1 行；`writeIfSourceCurrent` 首次 `assertEquals(1, first)`。
+- Assertion scope: 首次生成 `model.calls==1 && revisionCalls==0` 且插入 1 行；直接 ticket 路径首次写入 1 份报告、模型调用 1 次、最近尝试为 SUCCEEDED；该直接用例未断言修订工具次数，修订工具次数由 `首次生成不调用修订工具` 覆盖；`writeIfSourceCurrent` 首次 `assertEquals(1, first)`。
 
 #### Scenario: 当天再次分析
 - Test/check:
   - [X] pandora_server/src/com/pandora/server/tests/InsightServiceTest.java::已有报告：只走单工具修订，省略字段保留
   - [X] pandora_server/src/com/pandora/server/tests/ReportWriteMysqlTest.java::同一人同一天：并发写入收敛为一行
-- Assertion scope: 第二次 `revisionCalls==1` 且仍 `count()==1`，`portrait`/`careerAdvice` 保持原值，只有 `recentAdvice` 变化。
+- Assertion scope: `InsightServiceTest` 的 `已有报告：只走单工具修订` 断言其内存仓储全局 `reports.count()==1`；`ReportWriteMysqlTest` 的并发用例只断言当前 `HOLDER_ID+DAY` 仍只有 1 份。第二次 `revisionCalls==1`，`portrait`/`careerAdvice` 保持原值，只有 `recentAdvice` 变化。
 
 ### Requirement: 分析结果的可见范围由权限矩阵决定
 
@@ -89,19 +90,22 @@ Spec: [spec.md](spec.md)
 - Test/check:
   - [X] pandora_server/src/com/pandora/server/tests/JournalServiceTest.java::保存立即返回 accepted/IN_PROGRESS，后台任务尚未调用模型
   - [X] pandora_server/src/com/pandora/server/tests/JournalReportBoundaryTest.java::saveReturnsBeforeModelAndOriginalIsAlreadyCommitted
-- Assertion scope: 响应 `saved=true`、`generation.accepted=true`、`state=IN_PROGRESS`、`generation.report` 为空，此时 `model.calls==0`。
+  - [X] pandora_server/src/com/pandora/server/tests/AsyncReportGenerationServiceTest.java::acceptedSubmissionQueuesWithoutCallingModel
+- Assertion scope: 响应 `saved=true`、`generation.accepted=true`、`state=IN_PROGRESS`、`generation.report` 为空，此时 `model.calls==0`。直接投递层 `submit` 只登记 `IN_PROGRESS` 并排队，未调用模型；运行捕获的任务后才调用 `generate(journal,ticket)`。
 
 #### Scenario: 队列拒绝不回滚原文
 - Test/check:
   - [X] pandora_server/src/com/pandora/server/tests/JournalServiceTest.java::队列拒绝：记录 FAILED，保存仍成功，原文不回滚
   - [X] pandora_server/src/com/pandora/server/tests/JournalReportBoundaryTest.java::submitRunsOutsideOriginalTransactionAndFailureIsContained
-- Assertion scope: 拒绝分支 `saved=true`、`accepted=false`、`state=FAILED`，`reader.get` 仍读到原文。
+  - [X] pandora_server/src/com/pandora/server/tests/AsyncReportGenerationServiceTest.java::rejectedSubmissionRecordsFailedWithoutThrowing
+- Assertion scope: 拒绝分支 `saved=true`、`accepted=false`、`state=FAILED`，`reader.get` 仍读到原文。直接投递层拒绝返回 `accepted=false/FAILED/INTERNAL_ERROR`，记录“队列已满”且不向保存请求抛异常；原文不回滚仍由既有 `JournalServiceTest` 覆盖。
 
 #### Scenario: 后台异常收口
 - Test/check:
   - [X] pandora_server/src/com/pandora/server/tests/JournalServiceTest.java::后台任务异常：任务内收口为 FAILED，不抛回请求线程
   - [X] pandora_server/src/com/pandora/server/tests/JournalServiceTest.java::投递实现抛错：保存仍成功，generation 为 FAILED
-- Assertion scope: 异常不外抛，`generation.state=FAILED`、`code=INTERNAL_ERROR`、`report=null`，原文可读。
+  - [X] pandora_server/src/com/pandora/server/tests/AsyncReportGenerationServiceTest.java::runtimeSubmissionFailureIsContained
+- Assertion scope: 异常不外抛，`generation.state=FAILED`、`code=INTERNAL_ERROR`、`report=null`，原文可读。直接投递层执行器抛 `IllegalStateException` 时返回 `accepted=false/FAILED/INTERNAL_ERROR`，记录“投递失败”；worker 内部的失败收口仍由 `JournalServiceTest` 覆盖。
 
 #### Scenario: 软件触发不是人为发布
 - Test/check:
@@ -348,7 +352,8 @@ Spec: [spec.md](spec.md)
 - Test/check:
   - [X] pandora_server/src/com/pandora/server/tests/ReportWriteMysqlTest.java::较早生成尝试晚到：不能覆盖后来开始并成功的尝试状态
   - [X] pandora_server/src/com/pandora/server/tests/ReportAttemptLogTest.java::旧 ticket 的失败/成功不能覆盖新 ticket 的 IN_PROGRESS
-- Assertion scope: 旧 token 的 `record` 返回 false，最近尝试保持 SUCCEEDED/IN_PROGRESS。
+  - [X] pandora_server/src/com/pandora/server/tests/InsightServiceTest.java::ticketPathOlderTicketCannotOverwriteNewerAttempt
+- Assertion scope: 旧 token 的 `record` 返回 false，最近尝试保持 SUCCEEDED/IN_PROGRESS。直接 `generate(journal,ticket)` 用较旧 ticket 完成时，报告可写入但不会把较新的 IN_PROGRESS 尝试改成 SUCCEEDED。
 
 ### Requirement: 中断的生成尝试按租约恢复
 
@@ -427,8 +432,9 @@ Spec: [spec.md](spec.md)
 #### Scenario: 较早分析晚到
 - Test/check:
   - [X] pandora_server/src/com/pandora/server/tests/InsightServiceTest.java::较早分析晚到：过时结果不覆盖新原文对应的报告
+  - [X] pandora_server/src/com/pandora/server/tests/InsightServiceTest.java::ticketPathRejectsStaleSourceWithStateConflict
   - [X] pandora_server/src/com/pandora/server/tests/ReportWriteMysqlTest.java::原文已被改写：晚到的旧结果影响 0 行，报告保持不动
-- Assertion scope: 抛 `STATE_CONFLICT`（409）；SQL 层 affected 为 0 且 `storedContent()` 不变。
+- Assertion scope: 抛 `STATE_CONFLICT`（409）；SQL 层 affected 为 0 且 `storedContent()` 不变。直接 `generate(journal,ticket)` 用陈旧原文时也抛 `STATE_CONFLICT`，最近尝试记为 FAILED，报告仍只有 1 份。
 
 #### Scenario: 报告保存原文摘要
 - Test/check:

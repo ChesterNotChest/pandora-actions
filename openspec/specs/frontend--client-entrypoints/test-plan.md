@@ -28,9 +28,9 @@ Spec: [spec.md](spec.md)
 - Test/check:
   - [X] `pandora_actions/test/entrypoints_test.dart::入口只包含本端代码`
   - [X] `dart run tool/check_entrypoint_isolation.dart`
-  - [ ] `python scripts/build-field-apk.py`
-- Assertion scope: 入口静态导入不含管理端；隔离工具检查员工端完整 import 闭包不含 lib/admin/**；APK 构建脚本按 lib/main_field.dart 构建 release 并校验插件注册。
-- Coverage note: 本次对齐未执行 APK 构建，静态闭包不能证明最终产物内容；产物级隔离仍是真实缺口。
+  - [X] `python scripts/build-field-apk.py`
+- Assertion scope: 入口静态导入不含管理端；隔离工具检查员工端完整 import 闭包不含 lib/admin/**；标准 APK 入口以 lib/main_field.dart 构建 release，先执行锁文件依赖解析，再校验官方插件注册表并以 `--no-pub` 构建，最后校验实际 APK dex 的插件注册与 image_picker Pigeon 通道。
+- Coverage note: 标准入口已纳入映射；现有 APK 检查覆盖插件注册与 image_picker 通道，未对 APK 内管理端代码做独立内容级断言，产物级管理端隔离仍由 import 闭包检查承担。
 
 #### Scenario: 管理端构建
 
@@ -38,9 +38,9 @@ Spec: [spec.md](spec.md)
   - [X] `pandora_actions/test/entrypoints_test.dart::入口页面使用基础路径占位符且不引用外部域名`
   - [X] `pandora_actions/test/entrypoints_test.dart::路由表不手工重复 /admins 前缀（基础路径由构建参数提供）`
   - [X] `pandora_actions/test/core/runtime/web_release_tool_test.dart::缺少内嵌中文字体、占位符未替换、base href 不符都判失败`
-  - [ ] `./scripts/build-admin-web.sh`
-- Assertion scope: web/index.html 使用 $FLUTTER_BASE_HREF 且无外部域名；应用内路由不手工写 /admins/xxx；release 校验工具对 base href、占位符和字体做失败判定。
-- Coverage note: 未执行管理端 release 构建，未对真实产物断言全部资源引用以 /admins/ 为前缀；构建命令会把 --base-href=/admins/ 传给 flutter build 并运行 check_web_release，但本轮没有产物报告。
+  - [X] `./scripts/build-admin-web.sh`
+- Assertion scope: web/index.html 使用 `$FLUTTER_BASE_HREF` 且无外部域名；应用内路由不手工写 /admins/xxx；release 校验工具对 base href、占位符和字体做失败判定；标准构建检查产物 base href 为 `/admins/`，并核对 CanvasKit、字体与入口脚本请求使用 `/admins/` 前缀。
+- Coverage note: 该映射覆盖管理端 Web 构建与 `/admins/` 资源前缀；断网浏览器首屏渲染映射到 `standard--self-contained-build` 的“隔离网络中加载管理端”场景，未覆盖其他管理端页面或生产环境。
 
 ### Requirement: 共享代码的边界
 

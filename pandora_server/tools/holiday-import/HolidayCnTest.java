@@ -101,6 +101,7 @@ public final class HolidayCnTest {
             testCrossYear2023(root.resolve("cross-year"));
             testMissingNextYearIsFatal(root.resolve("missing-next"));
             testConflictAcrossAnnouncementYearsIsFatal(root.resolve("conflict"));
+            testConflictAcrossAnnouncementYearsIsPreserved(root.resolve("conflict-preserved"));
             testEmptyDaysIsFatal(root.resolve("empty"));
             testWrongYearIsFatal(root.resolve("wrong-year"));
             testDateOutsideWindowIsFatal(root.resolve("out-of-window"));
@@ -172,6 +173,33 @@ public final class HolidayCnTest {
         expectFailure("cross-announcement-year conflict must fail",
                 () -> HolidayCn.convert(dir, 2026, 2026, VERIFIED_AT));
         pass("conflicting cross-year date rejected");
+    }
+
+    private static void testConflictAcrossAnnouncementYearsIsPreserved(Path dir) throws IOException {
+        write(dir, 2026, source(2026,
+                day("2026-12-31", "旧公告放假", true),
+                day("2026-10-01", "国庆节", true)));
+        write(dir, 2027, source(2027,
+                day("2026-12-31", "新公告补班", false),
+                day("2027-01-01", "元旦", true)));
+
+        HolidayCn.Snapshot snapshot = HolidayCn.convertPreservingConflicts(
+                dir, 2026, 2026, VERIFIED_AT, HolidayCn.CoverageMode.FULL_YEAR);
+
+        eq(1, snapshot.conflicts().size(), "one cross-year conflict preserved");
+        HolidayCn.Conflict conflict = snapshot.conflicts().get(0);
+        eq(LocalDate.of(2026, 12, 31), conflict.date(), "conflict date");
+        eq(HolidayCn.Type.HOLIDAY_REST, conflict.existingType(), "existing type");
+        eq(HolidayCn.Type.MAKEUP_WORK, conflict.candidateType(), "candidate type");
+        check(snapshot.entries().stream().noneMatch(e -> e.date().equals(conflict.date())),
+                "conflict date must not be published as a known entry");
+        String json = HolidayCn.toJson(snapshot);
+        check(json.contains("\"conflicts\"")
+                        && json.contains("2026-12-31")
+                        && json.contains("旧公告放假")
+                        && json.contains("新公告补班"),
+                "snapshot JSON must carry conflict evidence");
+        pass("cross-announcement-year conflict evidence preserved");
     }
 
     private static void testEmptyDaysIsFatal(Path dir) throws IOException {

@@ -1,0 +1,73 @@
+{
+  "kind": "clean-field-apk-build",
+  "recorded_at": "2026-11-18T03:17:50+08:00",
+  "build_commit": "3c92068a0f9eb71e1393a34c7c3f723a2158bfa8",
+  "mapping_base_commit": "f7783c9561a7fd80337edc646c1e8d013d10e2f4",
+  "main_advance_note": "主工作区在构建 worktree 创建后推进到 f7783c95；差异仅为 2 个文档/test-plan 文件，不涉及 pandora_actions 或构建脚本。",
+  "build_worktree": "E:/AI/pandora-actions/.cache/pr71-clean-apk-retry-3c92068a",
+  "source_hashes": {
+    "scripts/build-field-apk.py": "db2e4450f43c1a99fcd82aae897a94771edeb2687c6d3ef70ca65a55bd016c3a",
+    "pandora_actions/pubspec.lock": "37bfd1ce2c08fc55b9cbd5e7f3f840d50867bb8fa66d896dda4614f866adb217",
+    "pandora_actions/pubspec.yaml": "45f197faba85ba8c7ad43104937abcb992c6d0a6f273d57e35fff3a9e18176e4"
+  },
+  "preconditions": {
+    "dart_tool": false,
+    "generated_plugin_registrant": false,
+    "build": false,
+    "flutter_plugins_dependencies": false
+  },
+  "command": "python scripts/build-field-apk.py",
+  "command_with_process_env": "$env:APPDATA = \"$env:TEMP\\flutter-appdata-pr71-clean-apk\"; python scripts/build-field-apk.py",
+  "environment": {
+    "os": "Windows",
+    "flutter": "3.47.5",
+    "dart": "3.13.4",
+    "python": "3.13.13",
+    "process_appdata": "C:\\Users\\chest\\AppData\\Local\\Temp\\flutter-appdata-pr71-clean-apk",
+    "process_flutter_settings": {
+      "enable-windows-desktop": false,
+      "enable-linux-desktop": false
+    },
+    "persistent_flutter_settings_unchanged": true
+  },
+  "result": {
+    "exit_code": 0,
+    "apk_path": "pandora_actions/build/app/outputs/flutter-apk/app-release.apk",
+    "apk_size": 74461333,
+    "apk_sha256": "ff6400da90cd628b8000bd42170453bf8fb4bee57a639b6ba8a090d0078f37ca",
+    "gradle_seconds": 535.8
+  },
+  "plugin_check": {
+    "expected_count": 5,
+    "plugins": [
+      {"name": "flutter_plugin_android_lifecycle", "class": "io.flutter.plugins.flutter_plugin_android_lifecycle.FlutterAndroidLifecyclePlugin"},
+      {"name": "flutter_secure_storage", "class": "com.it_nomads.fluttersecurestorage.FlutterSecureStoragePlugin"},
+      {"name": "image_picker_android", "class": "io.flutter.plugins.imagepicker.ImagePickerPlugin"},
+      {"name": "jni", "class": "com.github.dart_lang.jni.JniPlugin"},
+      {"name": "jni_flutter", "class": "com.github.dart_lang.jni_flutter.JniFlutterPlugin"}
+    ],
+    "registrant_errors": [],
+    "apk_errors": [],
+    "dex_files": ["classes.dex"],
+    "dex_bytes": 646116,
+    "image_picker_channel": true
+  },
+  "no_pub_gate_only": {
+    "command": "python scripts/ci/check_android_plugin_registrant.py --project pandora_actions",
+    "exit_code": 1,
+    "observed": "缺少 .flutter-plugins-dependencies；checker 返回 1，build/.dart_tool 仍不存在",
+    "note": "仅验证检查器门禁，未执行真实 flutter build apk --no-pub。"
+  },
+  "failed_first_attempt": {
+    "worktree": "E:/AI/pandora-actions/.cache/pr71-clean-apk-3c92068a",
+    "exit_code": 1,
+    "reason": "flutter pub get: Building with plugins requires symlink support (Windows Developer Mode not enabled)",
+    "apk_produced": false
+  },
+  "not_verified": [
+    "真实 flutter build apk --no-pub 首条命令构建拦截",
+    "设备安装、运行与系统图片选择",
+    "旧版 Android 兼容",
+    "APK 内管理端代码内容级检查"
+  ]
+}

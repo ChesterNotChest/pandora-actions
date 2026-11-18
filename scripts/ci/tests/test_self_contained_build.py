@@ -124,10 +124,14 @@ class SelfContainedBuildTest(unittest.TestCase):
             "run_checks.py frontend-build",
             "run_checks.py frontend-android-plugin",
             "run_checks.py contract",
+            "run_checks.py contract-skeleton",
         ):
             with self.subTest(command=command):
                 self.assertIn(command, workflow)
-        self.assertIn("needs: [specs, backend, frontend, contract]", workflow)
+        self.assertIn(
+            "needs: [specs, backend, frontend, contract, contract-skeleton]",
+            workflow,
+        )
 
     def test_server_external_http_is_confined_to_the_report_client(self):
         hits = []
