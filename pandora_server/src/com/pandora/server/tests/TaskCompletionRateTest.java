@@ -1,10 +1,15 @@
 package com.pandora.server.tests;
 
+import com.pandora.server.repositories.TaskRepository;
 import com.pandora.server.requests.CompletionRateResponse;
 import com.pandora.server.requests.TaskReviewRequest.ReviewDecision;
 import com.pandora.server.schema.TaskStatus;
+import com.pandora.server.services.AdminAuditRecorder;
+import com.pandora.server.services.TagProjection;
+import com.pandora.server.services.TaskService;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.springframework.dao.DataAccessResourceFailureException;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
@@ -19,6 +24,8 @@ import static com.pandora.server.tests.TaskFixture.createRequest;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
@@ -166,5 +173,25 @@ class TaskCompletionRateTest {
         CompletionRateResponse 默认当前月 = fixture.service.completionRate(null);
         assertEquals("2026-10", 默认当前月.month());
         assertEquals(1, 默认当前月.executable(), "默认取东八区当前月，范围仍是全公司");
+    }
+
+    @Test
+    @DisplayName("仓储依赖失败原样传播，不伪装成零完成率")
+    void repositoryFailurePropagatesInsteadOfFabricatingZeroRate() {
+        TaskRepository failing = org.mockito.Mockito.mock(TaskRepository.class);
+        DataAccessResourceFailureException failure =
+                new DataAccessResourceFailureException("completion-rate database unavailable");
+        org.mockito.Mockito.when(failing.countByStatusInWindow(
+                        org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any(),
+                        org.mockito.ArgumentMatchers.any()))
+                .thenThrow(failure);
+        TaskService service = new TaskService(failing, fixture.taskPermission, fixture.actors,
+                fixture.reviewPolicy, fixture.taskUserService, fixture.relationLifecycle,
+                fixture.businessTime, new TagProjection(fixture.tagRepository),
+                fixture.tagRepository, AdminAuditRecorder.NOOP);
+
+        DataAccessResourceFailureException thrown = assertThrows(
+                DataAccessResourceFailureException.class, () -> service.completionRate(null));
+        assertSame(failure, thrown);
     }
 }

@@ -1,0 +1,160 @@
+package com.pandora.server.tests;
+
+import com.pandora.server.requests.PersonalTopTasksRequest;
+import com.pandora.server.schema.PermissionCriterion;
+import com.pandora.server.schema.PermissionOperation;
+import com.pandora.server.schema.PermissionResource;
+import com.pandora.server.schema.Role;
+import com.pandora.server.schema.Task;
+import com.pandora.server.services.ApiException;
+import com.pandora.server.services.ErrorCode;
+import com.pandora.server.services.TagProjection;
+import com.pandora.server.services.TaskPermission;
+import com.pandora.server.services.TaskUserService;
+import org.junit.jupiter.api.Test;
+
+import java.util.Arrays;
+import java.util.List;
+
+import static com.pandora.server.tests.TaskFixture.at;
+import static com.pandora.server.tests.TaskFixture.createRequest;
+import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.Mockito.*;
+
+/** 任务用户关系核心方法的直接输入分区，补足仅有间接调用的路径。 */
+class TaskUserRelationBoundaryTest {
+
+    private final TaskFixture fixture = new TaskFixture();
+
+    @Test void lockAssigneesIgnoresNullsDeduplicatesAndSorts() {
+        fixture.taskUserService.lockAssignees(Arrays.asList(3L, null, 1L, 3L));
+        assertEquals(List.of(1L, 3L), fixture.lifecycleLock.locked());
+
+        fixture.lifecycleLock.clear();
+        fixture.taskUserService.lockAssignees(null);
+        fixture.taskUserService.lockAssignees(List.of());
+        assertTrue(fixture.lifecycleLock.locked().isEmpty());
+    }
+
+    @Test void assignForNewTaskWritesDistinctRelationsAndReplaysIdempotently() {
+        fixture.taskUserService.assignForNewTask(55L, Arrays.asList(5L, 3L, 5L));
+        assertEquals(List.of(5L, 3L), fixture.taskUserService.listAssigneeIds(55L));
+
+        fixture.taskUserService.assignForNewTask(55L, List.of(3L));
+        assertEquals(List.of(3L), fixture.taskUserService.listAssigneeIds(55L),
+                "整组替换后旧关联失效");
+        assertEquals(1, fixture.taskUserService.relatedTaskIdsOfUser(3L).size());
+
+        ApiException missing = assertThrows(ApiException.class,
+                () -> fixture.taskUserService.assignForNewTask(56L, List.of(99L)));
+        assertEquals(ErrorCode.NOT_FOUND, missing.getCode());
+        assertTrue(fixture.taskUserService.listAssigneeIds(56L).isEmpty(),
+                "未知关联人不得留下半写关系");
+    }
+
+    @Test void requireUsersExistRejectsNullElementAndUnknownUserWithoutWriting() {
+        fixture.taskUserService.requireUsersExist(List.of(5L, 3L));
+        fixture.taskUserService.requireUsersExist(List.of());
+        fixture.taskUserService.requireUsersExist(null);
+
+        ApiException nullId = assertThrows(ApiException.class,
+                () -> fixture.taskUserService.requireUsersExist(Arrays.asList(5L, null)));
+        assertEquals(ErrorCode.VALIDATION_FAILED, nullId.getCode());
+
+        ApiException missing = assertThrows(ApiException.class,
+                () -> fixture.taskUserService.requireUsersExist(List.of(99L)));
+        assertEquals(ErrorCode.NOT_FOUND, missing.getCode());
+        assertTrue(fixture.taskUserService.listAssigneeIds(99L).isEmpty());
+    }
+
+    @Test void assigneeReadsCoverPermissionMissingTaskAndEmptyBoundary() {
+        long taskId = fixture.service.create(TaskFixture.员工,
+                createRequest("关联读取", at(1), at(5))).task().id();
+        fixture.taskUserService.assignForNewTask(taskId, List.of(TaskFixture.队长));
+
+        assertEquals(List.of(TaskFixture.队长),
+                fixture.taskUserService.listAssigneeIds(TaskFixture.员工, taskId));
+        assertEquals(ErrorCode.NOT_FOUND, assertThrows(ApiException.class,
+                () -> fixture.taskUserService.listAssigneeIds(TaskFixture.员工, 999L)).getCode());
+        for (long invalid : new long[]{0L, -1L}) {
+            assertEquals(ErrorCode.NOT_FOUND, assertThrows(ApiException.class,
+                    () -> fixture.taskUserService.listAssigneeIds(TaskFixture.员工, invalid)).getCode());
+        }
+        fixture.actors.employee(6L);
+        assertEquals(ErrorCode.FORBIDDEN, assertThrows(ApiException.class,
+                () -> fixture.taskUserService.listAssigneeIds(6L, taskId)).getCode());
+
+        assertEquals(List.of(), fixture.taskUserService.listAssigneeIds(999L));
+    }
+
+    @Test void relatedTaskIdsExcludeDisabledRelationsAndEmptyUser() {
+        fixture.taskUserService.assignForNewTask(1L, List.of(TaskFixture.员工));
+        fixture.taskUserService.assignForNewTask(2L, List.of(TaskFixture.员工));
+        fixture.taskUserService.assignForNewTask(2L, List.of(TaskFixture.队长));
+
+        assertEquals(List.of(1L), fixture.taskUserService.relatedTaskIdsOfUser(TaskFixture.员工));
+        assertEquals(List.of(2L), fixture.taskUserService.relatedTaskIdsOfUser(TaskFixture.队长));
+        assertEquals(List.of(), fixture.taskUserService.relatedTaskIdsOfUser(999L));
+    }
+
+    @Test void listAssigneeIdsWithoutPermissionCheckReturnsActiveRowsOnly() {
+        Task task = fixture.repository.seed(31L, TaskFixture.员工,
+                com.pandora.server.schema.TaskStatus.IN_PROGRESS, at(1), at(5), at(1), null);
+        fixture.taskUserService.assignForNewTask(task.getId(), List.of(TaskFixture.队长));
+        assertEquals(List.of(TaskFixture.队长), fixture.taskUserService.listAssigneeIds(task.getId()));
+
+        fixture.taskUserService.assignForNewTask(task.getId(), List.of());
+        assertEquals(List.of(), fixture.taskUserService.listAssigneeIds(task.getId()));
+    }
+
+    @Test void replacePersonalTopAcceptsEmptyAndTenItemBoundaries() {
+        List<PersonalTopTasksRequest.Entry> ten = new java.util.ArrayList<>();
+        for (int i = 1; i <= 10; i++) {
+            long taskId = fixture.service.create(TaskFixture.员工,
+                    createRequest("个人名单" + i, at(1), at(i))).task().id();
+            fixture.taskUserService.assignForNewTask(taskId, List.of(TaskFixture.员工));
+            ten.add(new PersonalTopTasksRequest.Entry(taskId, i));
+        }
+
+        var saved = fixture.taskUserService.replacePersonalTop(TaskFixture.员工, ten);
+        assertEquals(10, saved.size());
+        assertEquals(10, fixture.taskUserService.personalTop(TaskFixture.员工).size());
+
+        assertTrue(fixture.taskUserService.replacePersonalTop(TaskFixture.员工, List.of()).isEmpty());
+        assertTrue(fixture.taskUserService.personalTop(TaskFixture.员工).isEmpty());
+    }
+
+    @Test void deniedViewScopeReturnsEmptyPersonalPortalsWithoutLeakage() {
+        long taskId = fixture.service.create(TaskFixture.员工,
+                createRequest("无权门户", at(1), at(5))).task().id();
+        fixture.taskUserService.assignForNewTask(taskId, List.of(TaskFixture.员工));
+        fixture.taskUserService.replacePersonalTop(TaskFixture.员工,
+                List.of(new PersonalTopTasksRequest.Entry(taskId, 1)));
+
+        FakePermissionCriteria blockedMatrix = FakePermissionCriteria.authoritativeMatrix()
+                .put(Role.EMPLOYEE, PermissionOperation.view, PermissionResource.task,
+                        PermissionCriterion.stp);
+        TaskPermission blockedPermission = new TaskPermission(fixture.actors, blockedMatrix,
+                fixture.taskUsers);
+        TaskUserService blocked = new TaskUserService(fixture.taskUsers, fixture.repository,
+                blockedPermission, fixture.organization, fixture.businessTime,
+                fixture.lifecycleLock, new TagProjection(fixture.tagRepository));
+
+        assertTrue(blocked.homeTopTen(TaskFixture.员工).isEmpty());
+        assertTrue(blocked.upcomingHome(TaskFixture.员工).isEmpty());
+        assertTrue(blocked.personalTop(TaskFixture.员工).isEmpty());
+    }
+
+    @Test void replaceAssigneesRejectsMissingTaskAndCompletedState() {
+        assertEquals(ErrorCode.NOT_FOUND, assertThrows(ApiException.class,
+                () -> fixture.taskUserService.replaceAssignees(TaskFixture.管理员, 999L,
+                        List.of(TaskFixture.员工))).getCode());
+
+        Task closed = fixture.repository.seed(32L, TaskFixture.员工,
+                com.pandora.server.schema.TaskStatus.CLOSED, at(1), at(5), at(1), at(5));
+        assertEquals(ErrorCode.STATE_CONFLICT, assertThrows(ApiException.class,
+                () -> fixture.taskUserService.replaceAssignees(TaskFixture.管理员, closed.getId(),
+                        List.of(TaskFixture.员工))).getCode());
+        assertTrue(fixture.taskUserService.listAssigneeIds(closed.getId()).isEmpty());
+    }
+}
