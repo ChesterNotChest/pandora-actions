@@ -48,6 +48,7 @@ class OverviewTask {
     required this.deadline,
     this.detail,
     this.detailError,
+    this.pinned = false,
   });
   final String id;
   final String name;
@@ -55,6 +56,7 @@ class OverviewTask {
   final DateTime deadline;
   final TaskDetailView? detail;
   final String? detailError;
+  final bool pinned;
 
   /// 进度备注：任务详情正文；没有正文时为空串。
   String get progressNote => detail?.detail ?? '';
@@ -75,6 +77,8 @@ class OverviewPage {
 }
 
 abstract interface class TaskOverviewRepository {
+  Future<void> setPinned(String taskId, bool pinned);
+
   Future<OverviewPage> loadPage(
     int page, {
     Set<TaskStatus>? statuses,
@@ -86,6 +90,9 @@ abstract interface class TaskOverviewRepository {
 
 class UnavailableTaskOverviewRepository implements TaskOverviewRepository {
   const UnavailableTaskOverviewRepository();
+  @override
+  Future<void> setPinned(String taskId, bool pinned) =>
+      Future.error(AppFailure.backendUnavailable(message: '任务置顶暂时无法连接，请稍后重试。'));
   @override
   Future<OverviewPage> loadPage(
     int page, {

@@ -256,194 +256,198 @@ class _FieldTaskCreatePageState extends State<FieldTaskCreatePage> {
   Widget build(BuildContext context) {
     final AppTextStyles text = AppTheme.text(context);
     return FieldPageFrame(
-      header: PageHeader(showBack: true, onBack: _back, showActionLabels: true),
+      artMotif: CheerfulMotif.checklist,
+      header: PageHeader(showBack: true, onBack: _back),
       onVisibilityChanged: (_) {},
       child: ListView(
         padding: const EdgeInsets.all(AppSpace.fieldPage),
         children: <Widget>[
           const PaperSectionTitle('新建任务'),
           const SizedBox(height: AppSpace.md),
-          PaperCard(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: <Widget>[
-                PaperTextField(
-                  key: const Key('task-create-name'),
-                  label: '任务名称',
-                  controller: _name,
-                  enabled: !_submitting,
-                  counterText: TaskTextLimits.nameCounter(_name.text),
-                  errorText:
-                      _errors[TaskDraftField.name] ??
-                      TaskTextLimits.nameOverflowError(_name.text),
-                  onChanged: (_) => setState(() {
-                    _errors = Map<TaskDraftField, String>.of(_errors)
-                      ..remove(TaskDraftField.name);
-                    _failureMessage = null;
-                  }),
-                ),
-                const SizedBox(height: AppSpace.formRow),
-                PaperTextField(
-                  key: const Key('task-create-detail'),
-                  label: '详情',
-                  controller: _detail,
-                  enabled: !_submitting,
-                  minLines: 3,
-                  maxLines: 8,
-                  counterText: TaskTextLimits.detailCounter(_detail.text),
-                  errorText:
-                      _errors[TaskDraftField.detail] ??
-                      TaskTextLimits.detailOverflowError(_detail.text),
-                  onChanged: (_) => setState(() {
-                    _errors = Map<TaskDraftField, String>.of(_errors)
-                      ..remove(TaskDraftField.detail);
-                    _failureMessage = null;
-                  }),
-                ),
-                const SizedBox(height: AppSpace.sm),
-                PaperCheckboxField(
-                  key: const Key('task-create-all-day'),
-                  value: _allDay,
-                  label: '全天任务',
-                  enabled: !_submitting,
-                  onChanged: _toggleAllDay,
-                ),
-                const SizedBox(height: AppSpace.formRow),
-                if (_allDay) ...<Widget>[
-                  PaperDateField(
-                    key: const Key('task-create-start'),
-                    label: '开始日期',
-                    date: _startAt,
+          CheerfulPanel(
+            style: CheerfulPanelStyle.taskCreate,
+            child: PaperCard(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: <Widget>[
+                  PaperTextField(
+                    key: const Key('task-create-name'),
+                    label: '任务名称',
+                    controller: _name,
                     enabled: !_submitting,
-                    errorText: _errors[TaskDraftField.startAt],
-                    onChanged: (DateTime dateTime) =>
-                        _selectDateTime(start: true, dateTime: dateTime),
+                    counterText: TaskTextLimits.nameCounter(_name.text),
+                    errorText:
+                        _errors[TaskDraftField.name] ??
+                        TaskTextLimits.nameOverflowError(_name.text),
+                    onChanged: (_) => setState(() {
+                      _errors = Map<TaskDraftField, String>.of(_errors)
+                        ..remove(TaskDraftField.name);
+                      _failureMessage = null;
+                    }),
                   ),
                   const SizedBox(height: AppSpace.formRow),
-                  PaperDateField(
-                    key: const Key('task-create-deadline'),
-                    label: '截止日期',
-                    date: _deadline,
+                  PaperTextField(
+                    key: const Key('task-create-detail'),
+                    label: '详情',
+                    controller: _detail,
                     enabled: !_submitting,
-                    errorText: _errors[TaskDraftField.deadline],
-                    onChanged: (DateTime dateTime) =>
-                        _selectDateTime(start: false, dateTime: dateTime),
-                  ),
-                ] else ...<Widget>[
-                  PaperDateTimeField(
-                    key: const Key('task-create-start'),
-                    label: '开始日期与时间',
-                    dateTime: _startAt,
-                    enabled: !_submitting,
-                    errorText: _errors[TaskDraftField.startAt],
-                    onChanged: (DateTime dateTime) =>
-                        _selectDateTime(start: true, dateTime: dateTime),
-                  ),
-                  const SizedBox(height: AppSpace.formRow),
-                  PaperDateTimeField(
-                    key: const Key('task-create-deadline'),
-                    label: '截止日期与时间',
-                    dateTime: _deadline,
-                    enabled: !_submitting,
-                    errorText: _errors[TaskDraftField.deadline],
-                    onChanged: (DateTime dateTime) =>
-                        _selectDateTime(start: false, dateTime: dateTime),
-                  ),
-                ],
-                const SizedBox(height: AppSpace.md),
-                Column(
-                  key: const Key('task-create-tags'),
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: <Widget>[
-                    Text('标签', style: text.nav),
-                    const SizedBox(height: AppSpace.xs),
-                    InitialTagSelector(
-                      repository: _tagRepository,
-                      selected: _initialTags,
-                      onChanged: _setInitialTags,
-                      keyPrefix: 'task-create',
-                      enabled: !_submitting,
-                      errorText: _errors[TaskDraftField.initialTags],
-                      emptyHint: '未选择标签',
-                      unavailableHint: '标签目录暂不可用，仍可创建任务。',
-                      dialogTitle: '选择标签',
-                    ),
-                  ],
-                ),
-                const SizedBox(height: AppSpace.md),
-                Text('关联人', style: text.nav),
-                const SizedBox(height: AppSpace.xs),
-                if (_assignees.isEmpty)
-                  Text('暂无关联人', style: text.dense)
-                else
-                  Wrap(
-                    spacing: AppSpace.xs,
-                    runSpacing: AppSpace.xs,
-                    children: <Widget>[
-                      for (final TaskPerson person in _assignees)
-                        TaskPersonChip(
-                          person: person,
-                          enabled: !_submitting,
-                          onRemove: () => setState(() {
-                            _assignees.removeWhere(
-                              (TaskPerson item) => item.id == person.id,
-                            );
-                          }),
-                        ),
-                    ],
-                  ),
-                if (_errors[TaskDraftField.assignees] != null) ...<Widget>[
-                  const SizedBox(height: AppSpace.xs),
-                  Text(
-                    _errors[TaskDraftField.assignees]!,
-                    key: const Key('task-create-assignees-error'),
-                    style: text.body.copyWith(
-                      color: AppTheme.colors(context).danger,
-                    ),
-                  ),
-                ],
-                const SizedBox(height: AppSpace.xs),
-                Align(
-                  alignment: Alignment.centerLeft,
-                  child: PaperButton(
-                    label: '添加关联人',
-                    variant: PaperButtonVariant.secondary,
-                    icon: PaperGlyph.plus,
-                    onPressed: _submitting ? null : _pickAssignees,
-                  ),
-                ),
-                const SizedBox(height: AppSpace.md),
-                if (_failureMessage != null) ...<Widget>[
-                  Text(
-                    _failureMessage!,
-                    key: const Key('task-create-error'),
-                    style: text.body.copyWith(
-                      color: AppTheme.colors(context).danger,
-                    ),
+                    minLines: 3,
+                    maxLines: 8,
+                    counterText: TaskTextLimits.detailCounter(_detail.text),
+                    errorText:
+                        _errors[TaskDraftField.detail] ??
+                        TaskTextLimits.detailOverflowError(_detail.text),
+                    onChanged: (_) => setState(() {
+                      _errors = Map<TaskDraftField, String>.of(_errors)
+                        ..remove(TaskDraftField.detail);
+                      _failureMessage = null;
+                    }),
                   ),
                   const SizedBox(height: AppSpace.sm),
-                ],
-                Row(
-                  children: <Widget>[
-                    Expanded(
-                      child: PaperButton(
-                        label: '取消',
-                        variant: PaperButtonVariant.secondary,
-                        onPressed: _submitting ? null : _back,
-                      ),
+                  PaperCheckboxField(
+                    key: const Key('task-create-all-day'),
+                    value: _allDay,
+                    label: '全天任务',
+                    enabled: !_submitting,
+                    onChanged: _toggleAllDay,
+                  ),
+                  const SizedBox(height: AppSpace.formRow),
+                  if (_allDay) ...<Widget>[
+                    PaperDateField(
+                      key: const Key('task-create-start'),
+                      label: '开始日期',
+                      date: _startAt,
+                      enabled: !_submitting,
+                      errorText: _errors[TaskDraftField.startAt],
+                      onChanged: (DateTime dateTime) =>
+                          _selectDateTime(start: true, dateTime: dateTime),
                     ),
-                    const SizedBox(width: AppSpace.xs),
-                    Expanded(
-                      child: PaperButton(
-                        key: const Key('task-create-submit'),
-                        label: _submitting ? '正在创建…' : '创建任务',
-                        icon: PaperGlyph.save,
-                        onPressed: _submitting ? null : _submit,
+                    const SizedBox(height: AppSpace.formRow),
+                    PaperDateField(
+                      key: const Key('task-create-deadline'),
+                      label: '截止日期',
+                      date: _deadline,
+                      enabled: !_submitting,
+                      errorText: _errors[TaskDraftField.deadline],
+                      onChanged: (DateTime dateTime) =>
+                          _selectDateTime(start: false, dateTime: dateTime),
+                    ),
+                  ] else ...<Widget>[
+                    PaperDateTimeField(
+                      key: const Key('task-create-start'),
+                      label: '开始日期与时间',
+                      dateTime: _startAt,
+                      enabled: !_submitting,
+                      errorText: _errors[TaskDraftField.startAt],
+                      onChanged: (DateTime dateTime) =>
+                          _selectDateTime(start: true, dateTime: dateTime),
+                    ),
+                    const SizedBox(height: AppSpace.formRow),
+                    PaperDateTimeField(
+                      key: const Key('task-create-deadline'),
+                      label: '截止日期与时间',
+                      dateTime: _deadline,
+                      enabled: !_submitting,
+                      errorText: _errors[TaskDraftField.deadline],
+                      onChanged: (DateTime dateTime) =>
+                          _selectDateTime(start: false, dateTime: dateTime),
+                    ),
+                  ],
+                  const SizedBox(height: AppSpace.md),
+                  Column(
+                    key: const Key('task-create-tags'),
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: <Widget>[
+                      Text('标签', style: text.nav),
+                      const SizedBox(height: AppSpace.xs),
+                      InitialTagSelector(
+                        repository: _tagRepository,
+                        selected: _initialTags,
+                        onChanged: _setInitialTags,
+                        keyPrefix: 'task-create',
+                        enabled: !_submitting,
+                        errorText: _errors[TaskDraftField.initialTags],
+                        emptyHint: '未选择标签',
+                        unavailableHint: '标签目录暂不可用，仍可创建任务。',
+                        dialogTitle: '选择标签',
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: AppSpace.md),
+                  Text('关联人', style: text.nav),
+                  const SizedBox(height: AppSpace.xs),
+                  if (_assignees.isEmpty)
+                    Text('暂无关联人', style: text.dense)
+                  else
+                    Wrap(
+                      spacing: AppSpace.xs,
+                      runSpacing: AppSpace.xs,
+                      children: <Widget>[
+                        for (final TaskPerson person in _assignees)
+                          TaskPersonChip(
+                            person: person,
+                            enabled: !_submitting,
+                            onRemove: () => setState(() {
+                              _assignees.removeWhere(
+                                (TaskPerson item) => item.id == person.id,
+                              );
+                            }),
+                          ),
+                      ],
+                    ),
+                  if (_errors[TaskDraftField.assignees] != null) ...<Widget>[
+                    const SizedBox(height: AppSpace.xs),
+                    Text(
+                      _errors[TaskDraftField.assignees]!,
+                      key: const Key('task-create-assignees-error'),
+                      style: text.body.copyWith(
+                        color: AppTheme.colors(context).danger,
                       ),
                     ),
                   ],
-                ),
-              ],
+                  const SizedBox(height: AppSpace.xs),
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: PaperButton(
+                      label: '添加关联人',
+                      variant: PaperButtonVariant.secondary,
+                      icon: PaperGlyph.plus,
+                      onPressed: _submitting ? null : _pickAssignees,
+                    ),
+                  ),
+                  const SizedBox(height: AppSpace.md),
+                  if (_failureMessage != null) ...<Widget>[
+                    Text(
+                      _failureMessage!,
+                      key: const Key('task-create-error'),
+                      style: text.body.copyWith(
+                        color: AppTheme.colors(context).danger,
+                      ),
+                    ),
+                    const SizedBox(height: AppSpace.sm),
+                  ],
+                  Row(
+                    children: <Widget>[
+                      Expanded(
+                        child: PaperButton(
+                          label: '取消',
+                          variant: PaperButtonVariant.secondary,
+                          onPressed: _submitting ? null : _back,
+                        ),
+                      ),
+                      const SizedBox(width: AppSpace.xs),
+                      Expanded(
+                        child: PaperButton(
+                          key: const Key('task-create-submit'),
+                          label: _submitting ? '正在创建…' : '创建任务',
+                          icon: PaperGlyph.save,
+                          onPressed: _submitting ? null : _submit,
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
             ),
           ),
         ],

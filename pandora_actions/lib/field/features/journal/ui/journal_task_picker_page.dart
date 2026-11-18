@@ -80,6 +80,7 @@ class _JournalTaskPickerPageState extends State<JournalTaskPickerPage> {
   @override
   Widget build(BuildContext context) {
     return FieldPageFrame(
+      artMotif: CheerfulMotif.journal,
       key: const Key('journal-task-picker-page'),
       header: PageHeader(
         contextLabel: '引用到当日日志',

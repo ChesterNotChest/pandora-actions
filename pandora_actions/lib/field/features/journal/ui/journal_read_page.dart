@@ -171,6 +171,7 @@ class _JournalReadPageState extends State<JournalReadPage> {
       builder: (BuildContext context, Widget? child) {
         final JournalEntry? entry = read.entry;
         return FieldPageFrame(
+          artMotif: CheerfulMotif.journal,
           key: const Key('journal-read-frame'),
           header: PageHeader(
             // 阅读对象的上下文（具体日期），不是「日志详情」这类页面类型标题。

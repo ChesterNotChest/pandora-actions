@@ -13,7 +13,8 @@
 | 任务列表字段与筛选（feat-task-list-apperence） | 10 |
 | 每日事项（feat-personal-plans-matter-backend） | 4 |
 | 首页每日事项（feat-personal-plans-matter-frontend） | 4 |
-| 合计 | 35 |
+| 资料与个人置顶（feat-better-for-eyes-8 至 10） | 3 |
+| 合计 | 38 |
 
 ## Q-feat-work-all-day-1
 
@@ -294,3 +295,21 @@ App SVG-2 截图审核相关问题的处理结果在哪里？
 已确定：每日事项按开始时刻升序、同一时刻按 id 升序，服务端返回顺序即直接显示顺序，前两条可见、其余进入浮窗。表单只有内容和业务日期，不提供时刻选择；新建、改日期或仅改内容都提交目标业务日 `00:00:00.000`（+08 下为前一日 `16:00:00.000Z`），即使原记录是 `14:30:45.123` 也在表单保存后归零。只有长按拖动保留原时分秒毫秒：`2026-11-05 14:30:45.123` 拖到 2026-11-06 时 PATCH 精确为 `2026-11-06T06:30:45.123Z`。条目 UI 可以只显示正文，不显示时刻或秒。
 
 引用：`openspec/changes/archive/2026-11-04-add-home-personal-plans-calendar/specs/frontend--field-daily-plans/spec.md`「新建、编辑与删除」「长按拖放改期」；`openspec/changes/archive/2026-11-04-add-home-personal-plans-calendar/design.md` D4、D7、D9。
+
+## Q-feat-better-for-eyes-8
+
+员工本人电话应兼容座机/国际号码，还是限定大陆手机号？
+
+2026-11-18 用户确认大陆手机号11位。本人表单仅允许最多11位ASCII数字，非空保存校验大陆手机号，留空仍清除；后端既有32字符兼容合同及历史数据不批量改写。
+
+## Q-feat-better-for-eyes-9
+
+任务置顶应只保存在本机，还是跨设备同步？
+
+2026-11-18 用户确认后端保存并跨设备同步。独立用户任务偏好不复用个人十大任务顺序；仅显式个人任务列表应用置顶排序，不改业务状态、关联、其他用户或其他视图。
+
+## Q-feat-better-for-eyes-10
+
+工龄遇到闰日、月末时如何表达年月日？
+
+实现决策：以创建日为统一锚点累计不超过读取日的完整日历月，遇月末夹到目标月末，再拆成完整年与0至11个月及余下自然日。例如2024-02-29至2025-02-28为1年0月0天，至2028-02-28为3年11月30天。业务日期由后端配置时区决定，前端不按固定365天/30天折算。详见 `openspec/changes/refine-profile-and-personal-task-pins/design.md`。

@@ -104,12 +104,17 @@ public class TaskController {
             @RequestParam(defaultValue = "false") boolean associatedOnly,
             @RequestParam(required = false) Long associatedUserId,
             @RequestParam(defaultValue = "false") boolean mineOnly,
+            @RequestParam(defaultValue = "false") boolean personalOrder,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "20") int size) {
         long actorId = actorId(token);
         relationReadGate.reconcileBeforeRead(actorId);
         Instant start = parseDateTime(rangeStart, "rangeStart");
         Instant end = parseDateTime(rangeEnd, "rangeEnd");
+        if (personalOrder) {
+            return ApiResponse.ok(taskService.list(actorId, status, keyword, start, end,
+                    associatedOnly, associatedUserId, mineOnly, true, page, size));
+        }
         return ApiResponse.ok(taskService.list(
                 actorId, status, keyword, start, end, associatedOnly, associatedUserId,
                 mineOnly, page, size));

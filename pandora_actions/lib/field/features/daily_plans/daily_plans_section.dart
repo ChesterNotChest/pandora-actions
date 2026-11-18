@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/time/business_time.dart';
 import '../../../core/ui/paper_ui.dart';
+import '../../../core/ui/cheerful_art.dart';
 import '../calendar/calendar_compact_action.dart';
 import '../calendar/calendar_controller.dart';
 import '../calendar/calendar_date_math.dart';
@@ -870,6 +871,19 @@ class DailyPlansSectionState extends State<DailyPlansSection>
           return Stack(
             clipBehavior: Clip.none,
             children: <Widget>[
+              if (CheerfulSkin.enabled(context) &&
+                  constraints.maxWidth >= 320 &&
+                  MediaQuery.sizeOf(context).width >= 360 &&
+                  MediaQuery.textScalerOf(context).scale(1) <= 1.3)
+                Positioned(
+                  right: 72 * scale,
+                  top: 10 * scale,
+                  child: const CheerfulArt(
+                    motif: CheerfulMotif.calendar,
+                    size: Size(40, 30),
+                  ),
+                ),
+
               Positioned(
                 left: 16 * scale,
                 top: 0,

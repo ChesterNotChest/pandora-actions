@@ -104,6 +104,7 @@ class FakeProfileRepository implements ProfileRepository {
       phone: draft.phone.trim().isEmpty ? null : draft.phone.trim(),
       mbti: draft.normalizedMbti,
       employmentDays: _user.employmentDays,
+      employmentDuration: _user.employmentDuration,
     );
     return _user;
   }
@@ -192,9 +193,10 @@ ProfileUser userZhang({
   String? email = 'zhangsan@example.com',
   DateTime? birthday,
   String? positionName = '团队长',
-  String? phone = '+86 138-0000-0000',
+  String? phone = '13800000000',
   String? mbti = 'INTJ',
   int? employmentDays = 88,
+  String? employmentDuration = '0年2月28天',
 }) => ProfileUser(
   id: id,
   name: name,
@@ -205,6 +207,7 @@ ProfileUser userZhang({
   phone: phone,
   mbti: mbti,
   employmentDays: employmentDays,
+  employmentDuration: employmentDuration,
 );
 
 /// 固定业务时刻：东八区 2026-02-15 12:00（UTC 2026-02-15 04:00）。

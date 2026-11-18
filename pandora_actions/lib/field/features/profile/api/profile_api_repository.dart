@@ -211,6 +211,7 @@ class ProfileApiRepository implements ProfileRepository {
       mbti: FieldApiMapping.cleanText(detail.mbti),
       // 在职天数直接消费后端派生产物，不在客户端按生日/创建时间换算。
       employmentDays: detail.employmentDays,
+      employmentDuration: detail.employmentDuration,
     );
   }
 

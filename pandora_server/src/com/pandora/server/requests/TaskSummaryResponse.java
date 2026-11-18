@@ -29,8 +29,19 @@ public record TaskSummaryResponse(
         Instant startTime,
         Instant endTime,
         Instant createdTime,
-        java.util.List<TagView> tags
+        java.util.List<TagView> tags,
+        boolean pinned
 ) {
+    public TaskSummaryResponse(long id, String name, TaskStatus status, long creatorId,
+                               Instant startTime, Instant endTime, Instant createdTime,
+                               java.util.List<TagView> tags) {
+        this(id, name, status, creatorId, startTime, endTime, createdTime, tags, false);
+    }
+
+    public TaskSummaryResponse withPinned(boolean value) {
+        return new TaskSummaryResponse(id, name, status, creatorId, startTime, endTime, createdTime, tags, value);
+    }
+
     public TaskSummaryResponse(long id, String name, TaskStatus status,
                                long creatorId, Instant startTime, Instant endTime, Instant createdTime) {
         this(id, name, status, creatorId, startTime, endTime, createdTime, java.util.List.of());

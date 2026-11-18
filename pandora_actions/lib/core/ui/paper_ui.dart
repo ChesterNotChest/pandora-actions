@@ -108,3 +108,16 @@ export 'pull_to_refresh.dart'
         refreshSemanticsAction;
 export 'refresh_control.dart' show RefreshController, RefreshHost, RefreshState;
 export 'task_status.dart' show TaskColor, TaskColors, TaskStatus;
+
+export 'cheerful_art.dart'
+    show CheerfulMotif, CheerfulPanel, CheerfulPanelStyle;
+export 'cheerful_stationery.dart'
+    show
+        CheerfulIllustratedRow,
+        CheerfulMarker,
+        CheerfulCardTrim,
+        CheerfulRuledPaper,
+        CheerfulDoodleDivider;
+
+export 'cheerful_paper.dart' show CheerfulWorkFrame;
+export 'cheerful_material_icon.dart' show CheerfulMaterialIcon;

@@ -132,7 +132,7 @@ void main() {
       final ProfileDraft draft = userZhang().toDraft();
 
       expect(draft.email, 'zhangsan@example.com');
-      expect(draft.phone, '+86 138-0000-0000');
+      expect(draft.phone, '13800000000');
       expect(draft.mbti, 'INTJ');
       expect(draft.toString(), isNot(contains('1990')));
       expect(draft.toString(), isNot(contains('张三')));
@@ -149,9 +149,27 @@ void main() {
     });
 
     test('在职天数直接消费后端派生值，缺失时如实说明', () {
-      expect(userZhang(employmentDays: 37).employmentDaysLabel, '在职 37 天');
-      expect(userZhang(employmentDays: 0).employmentDaysLabel, '在职 0 天');
-      expect(userZhang(employmentDays: null).employmentDaysLabel, '未记录');
+      expect(
+        userZhang(
+          employmentDays: 37,
+          employmentDuration: '0年1月6天',
+        ).employmentDaysLabel,
+        '0年1月6天',
+      );
+      expect(
+        userZhang(
+          employmentDays: 0,
+          employmentDuration: '0年0月0天',
+        ).employmentDaysLabel,
+        '0年0月0天',
+      );
+      expect(
+        userZhang(
+          employmentDays: null,
+          employmentDuration: null,
+        ).employmentDaysLabel,
+        '未记录',
+      );
     });
   });
 
@@ -194,29 +212,22 @@ void main() {
       expect(ProfileField.values.length, 3);
     });
 
-    test('电话可留空，trim 后最多 32 个代码点并拒绝控制字符', () {
-      expect(const ProfileDraft(phone: '010-12345678').isValid, isTrue);
-      expect(const ProfileDraft(phone: '+86 138-0000-0000').isValid, isTrue);
-      expect(const ProfileDraft(phone: '138 0013 8000 转 123').isValid, isTrue);
+    test('大陆手机号11位数字，可留空，拒绝其他非空号码', () {
+      expect(const ProfileDraft(phone: '13800138000').isValid, isTrue);
+      expect(const ProfileDraft(phone: ' 13900139000 ').isValid, isTrue);
       expect(const ProfileDraft(phone: '').isValid, isTrue);
-      expect(ProfileDraft(phone: '1' * 32).isValid, isTrue);
-      expect(ProfileDraft(phone: ' ${'1' * 32} ').isValid, isTrue);
-      expect(
-        ProfileDraft(phone: '1' * 33).validate()[ProfileField.phone],
-        '电话号码最多 32 个字符',
-      );
-      expect(ProfileDraft(phone: '😀' * 32).isValid, isTrue);
-      expect(ProfileDraft(phone: '😀' * 33).isValid, isFalse);
-
-      for (final String control in <String>[
-        '010\u0000123',
-        '010\u007f123',
-        '010\u009f123',
+      for (final invalid in [
+        '010-12345678',
+        '+86 13800138000',
+        '1380013800',
+        '138001380000',
+        '12800138000',
+        '😀',
+        '138\u000000138000',
       ]) {
         expect(
-          ProfileDraft(phone: control).validate()[ProfileField.phone],
-          '电话号码不能包含控制字符',
-          reason: control,
+          ProfileDraft(phone: invalid).validate()[ProfileField.phone],
+          '请填写11位中国大陆手机号',
         );
       }
     });

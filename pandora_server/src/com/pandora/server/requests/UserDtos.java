@@ -189,7 +189,8 @@ public final class UserDtos {
             String avatarUrl,
             Instant createdAt,
             Instant updatedAt,
-            long employmentDays
+            long employmentDays,
+            String employmentDuration
     ) {
     }
 

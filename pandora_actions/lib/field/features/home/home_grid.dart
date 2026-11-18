@@ -10,6 +10,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
 import '../../../core/theme/app_theme.dart';
+import '../../../core/ui/cheerful_art.dart';
 import 'home_controller.dart';
 import 'home_models.dart';
 import 'home_tiles.dart';
@@ -156,6 +157,23 @@ class HomeSectionCard extends StatelessWidget {
               return Stack(
                 clipBehavior: Clip.none,
                 children: <Widget>[
+                  if (CheerfulSkin.enabled(context) &&
+                      MediaQuery.sizeOf(context).width >= 360 &&
+                      MediaQuery.textScalerOf(context).scale(1) <= 1.3 &&
+                      state.status == HomeSectionStatus.ready &&
+                      !state.refreshFailed &&
+                      items.length <= 2)
+                    Positioned(
+                      right: inset,
+                      bottom: 8,
+                      child: CheerfulArt(
+                        key: ValueKey('home-preview-art-${section.name}'),
+                        size: const Size(32, 24),
+                        motif: left
+                            ? CheerfulMotif.journal
+                            : CheerfulMotif.checklist,
+                      ),
+                    ),
                   Positioned(
                     left: inset,
                     top: 0,

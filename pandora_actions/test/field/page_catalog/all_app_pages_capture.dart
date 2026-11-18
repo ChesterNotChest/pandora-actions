@@ -56,6 +56,9 @@ const out = String.fromEnvironment(
 
 class CatalogOverview implements TaskOverviewRepository {
   @override
+  Future<void> setPinned(String taskId, bool pinned) async {}
+
+  @override
   Future<OverviewPage> loadPage(
     int page, {
     Set<TaskStatus>? statuses,

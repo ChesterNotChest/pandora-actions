@@ -77,12 +77,14 @@ class ProfileActionRow extends StatelessWidget {
     required this.label,
     required this.onTap,
     this.description,
+    this.trailing,
   });
 
   final PaperGlyph glyph;
   final String label;
   final String? description;
-  final VoidCallback onTap;
+  final VoidCallback? onTap;
+  final Widget? trailing;
 
   @override
   Widget build(BuildContext context) {
@@ -108,11 +110,12 @@ class ProfileActionRow extends StatelessWidget {
               ],
             ),
           ),
-          PaperIcon(
-            PaperGlyph.chevronRight,
-            size: AppIconSize.action,
-            color: colors.inkMuted,
-          ),
+          trailing ??
+              PaperIcon(
+                PaperGlyph.chevronRight,
+                size: AppIconSize.action,
+                color: colors.inkMuted,
+              ),
         ],
       ),
     );
