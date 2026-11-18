@@ -293,7 +293,7 @@ Spec: [spec.md](spec.md)
   - [X] pandora_server/src/com/pandora/server/tests/JournalRecentEditTest.java::backfilledJournalStaysEditableWithinWindow
   - [X] pandora_server/src/com/pandora/server/tests/JournalWritePolicyMysqlTest.java::backfilledHistoryStaysEditableWithinWindow
   - [X] pandora_server/src/com/pandora/server/tests/OrganizationJournalTagBoundaryTest.java::journalEditWindowHasInclusiveStartAndExclusiveEnd
-- Assertion scope: 补写后 24 小时内再次提交按 id 更新成功，id/创建人/业务日期不变、不产生第二条；标签资格保持 true 且既有标签保留；窗口端点 23:59:59.999 仍可编辑。
+- Assertion scope: 补写后 24 小时内再次提交按 id 更新成功，id/创建人/业务日期不变、不产生第二条；标签资格保持 true 且既有标签保留；编辑窗口按毫秒五点覆盖：0ms、1ms、12h、上界前 1ms 均可编辑，满 24h 与上界后 1ms 拒绝。
 
 #### Scenario: 超过建后 24 小时
 - Test/check:
