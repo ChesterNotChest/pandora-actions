@@ -1,17 +1,17 @@
-import 'package:pandora_actions/core/time/business_time.dart';
+import 'package:pandora_actions/shared/identity/china_identity_rules.dart';
 
 import 'personnel_models.dart';
 
 /// 字段级校验 —— 纯函数，表单控制器与测试共用同一套规则。
 ///
-/// 口径与服务端 `UserService` 对齐（`backend--user`）：
-/// - 姓名：必填（去首尾空白后非空）、单行，最多 **64 个 Unicode 代码点**；
-/// - 身份证号：可留空；非空时为 **18 位**，前 17 位数字，末位数字或 `X`
-///   （小写 `x` 按大写归一，与服务端一致）；
+/// 员工资料录入规则，与服务端字段校验保持一致：
+/// - 姓名：必填（去首尾空白后非空）、单行，最多 **32 个 Unicode 代码点**；
+///   只允许汉字/其它字母组合、内部空格、间隔号、连字符与撇号；
+/// - 身份证号：必填，18 位；出生日期有效，GB 11643 校验位正确，小写 `x`
+///   按大写归一；
 /// - 邮箱：可留空；非空时需符合单个 `@` 的地址形状，长度不超过 **128**；
-/// - 生日：可留空；非空时不得晚于今天，也不得早于 **1900-01-01**；
-/// - 电话号码：可留空；去首尾空白后最多 **32 个 Unicode 代码点**，非空时拒绝控制字符；
-///   按文本保存，保留前导零与国际区号，不做整数转换；变更时留空清除；
+/// - 电话号码：可留空；非空时为 11 位中国大陆手机号；
+/// - 生日只从身份证号推导，不是独立可写字段；
 /// - 职位：必填（记录的身份事实，五个取值之一）；
 /// - MBTI：可留空；填写时必须是标准 **16 型之一**；密码规则保持既有。
 ///
@@ -21,28 +21,18 @@ class PersonnelValidation {
   const PersonnelValidation._();
 
   /// 姓名去首尾空白后的最大 Unicode 代码点数。
-  static const int maxNameCodePoints = 64;
+  static const int maxNameCodePoints = ChinaIdentityRules.nameMaxCodePoints;
 
-  /// 电话号码去首尾空白后的最大 Unicode 代码点数。
-  static const int maxPhoneCodePoints = 32;
+  /// 中国大陆手机号的位数。
+  static const int maxPhoneCodePoints = 11;
 
   /// 邮箱长度上限，与服务端列宽一致。
   static const int maxEmailLength = 128;
 
-  /// 生日的合理下界：早于它一律视为录入错误，不是「更早出生」。
-  static final DateTime minBirthday = DateTime(1900, 1, 1);
-
-  static const String _nameTooLong = '姓名最多 64 个字符。';
-  static const String _phoneTooLong = '电话号码最多 32 个字符。';
-  static const String _idCardShape = '身份证号需为 18 位，前 17 位为数字，末位为数字或 X。';
+  static final RegExp _phonePattern = RegExp(r'^1[3-9][0-9]{9}$');
   static const String _emailShape = '邮箱格式不正确，请填写如 name@example.com 的地址。';
-  static const String _birthdayTooLate = '生日不能晚于今天。';
-  static const String _birthdayTooEarly = '生日不能早于 1900-01-01。';
 
   static final RegExp _controlCharacters = RegExp(r'[\x00-\x1F\x7F]');
-
-  /// 身份证号形状：17 位数字 + 数字或大写 `X`（归一后）。
-  static final RegExp _idCardPattern = RegExp(r'^\d{17}[\dX]$');
 
   /// 邮箱形状：与服务端同一条正则 —— 单个 `@`，域名含点号，顶级域至少两位字母。
   static final RegExp _emailPattern = RegExp(
@@ -60,27 +50,25 @@ class PersonnelValidation {
     return null;
   }
 
-  /// 姓名：必填、单行；trim 后最多 64 个 Unicode 代码点。
-  static String? validateName(String raw) {
-    final String value = raw.trim();
-    if (value.isEmpty) return '请填写姓名。';
-    if (_controlCharacters.hasMatch(value)) return '姓名不能包含换行或控制字符。';
-    if (value.runes.length > maxNameCodePoints) return _nameTooLong;
-    return null;
-  }
+  /// 姓名：必填、单行；trim 后最多 32 个 Unicode 代码点，只允许姓名可用字符。
+  static String? validateName(String raw) =>
+      ChinaIdentityRules.validateName(raw);
+
+  /// 姓名归一：只去掉首尾空白，内部空格与连接符原样保留。
+  static String normalizeName(String raw) =>
+      ChinaIdentityRules.normalizeName(raw);
 
   /// 身份证号的归一读法：去首尾空白并转大写（末位 `x` → `X`）。
-  static String normalizeIdCard(String raw) => raw.trim().toUpperCase();
+  static String normalizeIdCard(String raw) =>
+      ChinaIdentityRules.normalizeIdCard(raw);
 
-  /// 身份证号：可留空；非空时须为 18 位，末位可为 `X`。
-  ///
-  /// 只做形状校验，不校验末位校验码 —— 那判定的是号码真伪，不是登记要求。
-  static String? validateIdCard(String raw) {
-    final String value = normalizeIdCard(raw);
-    if (value.isEmpty) return null;
-    if (!_idCardPattern.hasMatch(value)) return _idCardShape;
-    return null;
-  }
+  /// 身份证号：必填、18 位、日期有效、校验位正确。
+  static String? validateIdCard(String raw, {DateTime? today}) =>
+      ChinaIdentityRules.validateIdCard(raw, today: today);
+
+  /// 从身份证号推导生日；无效证件号返回 `null`，不读取独立生日字段。
+  static DateTime? birthdayFromIdCard(String raw, {DateTime? today}) =>
+      ChinaIdentityRules.birthdayFromIdCard(raw, today: today);
 
   /// 邮箱：可留空；非空时须符合单个 `@` 的地址形状。
   static String? validateEmail(String raw) {
@@ -92,36 +80,17 @@ class PersonnelValidation {
     return null;
   }
 
-  /// 生日：可留空；非空时不得晚于 [today]，不得早于 1900-01-01。
-  ///
-  /// 只比较日历日组件，不做时区换算：生日是日历日期，不是时刻。
-  /// 「今天」取**业务时区**（`BUSINESS_ZONE`，默认 +08:00），不是设备本地日 ——
-  /// 设备与业务时区不同时，本地日会把业务当天误判成「未来」。
-  /// [today] 供测试注入。
-  static String? validateBirthday(DateTime? value, {DateTime? today}) {
-    if (value == null) return null;
-    final DateTime date = DateTime(value.year, value.month, value.day);
-    final DateTime now = today ?? BusinessTime.fromEnvironment().today();
-    final DateTime limit = DateTime(now.year, now.month, now.day);
-    if (date.isAfter(limit)) return _birthdayTooLate;
-    if (date.isBefore(minBirthday)) return _birthdayTooEarly;
-    return null;
-  }
-
   /// 职位：必填，取 `backend--user` 的五值之一。
   static String? validatePosition(PositionName? value) {
     if (value == null) return '请选择职位。';
     return null;
   }
 
-  /// 电话号码：可留空；trim 后最多 32 个 Unicode 代码点。
-  ///
-  /// 按文本保存，保留前导零与区号，不做整数转换；非空时拒绝控制字符。
+  /// 电话号码：可留空；非空时须为 11 位中国大陆手机号。
   static String? validatePhone(String raw) {
     final String value = raw.trim();
     if (value.isEmpty) return null;
-    if (_controlCharacters.hasMatch(value)) return '电话号码不能包含换行或控制字符。';
-    if (value.runes.length > maxPhoneCodePoints) return _phoneTooLong;
+    if (!_phonePattern.hasMatch(value)) return '请填写 11 位中国大陆手机号。';
     return null;
   }
 
@@ -147,7 +116,6 @@ class PersonnelValidation {
     required String name,
     required String idCard,
     required String email,
-    DateTime? birthday,
     required PositionName? position,
     required String phone,
     MbtiType? mbti,
@@ -156,12 +124,10 @@ class PersonnelValidation {
     final Map<PersonnelField, String> errors = <PersonnelField, String>{};
     final String? nameError = validateName(name);
     if (nameError != null) errors[PersonnelField.name] = nameError;
-    final String? idCardError = validateIdCard(idCard);
+    final String? idCardError = validateIdCard(idCard, today: today);
     if (idCardError != null) errors[PersonnelField.idCard] = idCardError;
     final String? emailError = validateEmail(email);
     if (emailError != null) errors[PersonnelField.email] = emailError;
-    final String? birthdayError = validateBirthday(birthday, today: today);
-    if (birthdayError != null) errors[PersonnelField.birthday] = birthdayError;
     final String? positionError = validatePosition(position);
     if (positionError != null) errors[PersonnelField.position] = positionError;
     final String? phoneError = validatePhone(phone);

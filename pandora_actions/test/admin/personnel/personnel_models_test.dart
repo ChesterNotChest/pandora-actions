@@ -174,22 +174,21 @@ void main() {
     });
   });
 
-  group('PersonnelDraft —— 写入形状不含密码', () {
-    test('构造只接受资料字段', () {
+  group('PersonnelDraft —— 写入形状不含密码、生日或独立日期', () {
+    test('构造只接受资料字段，生日不在写入形状', () {
       final PersonnelDraft draft = PersonnelDraft(
         name: '赵六',
-        idCard: '110101199001011234',
+        idCard: '110101199001011237',
         email: 'zhaoliu@example.com',
-        birthday: DateTime(1998, 3, 2),
         position: PositionName.staff,
         phone: '0000-1111',
         mbti: MbtiType.intp,
       );
       expect(draft.phone, '0000-1111');
       expect(draft.mbti, MbtiType.intp);
-      expect(draft.idCard, '110101199001011234');
+      expect(draft.idCard, '110101199001011237');
       expect(draft.email, 'zhaoliu@example.com');
-      expect(draft.birthday, DateTime(1998, 3, 2));
+      expect(draft.toString(), isNot(contains('生日')));
     });
   });
 

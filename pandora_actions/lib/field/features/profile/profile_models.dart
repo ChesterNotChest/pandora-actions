@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
 import 'package:pandora_actions/core/time/business_time.dart';
+import 'package:pandora_actions/shared/identity/china_identity_rules.dart';
 
 // 「我的」页（frontend--field-profile）的应用层视图模型与失败类型。
 //
@@ -143,8 +144,14 @@ class ProfileUser {
   /// 邮箱；未登记时为空。
   final String? email;
 
-  /// 生日；未登记时为 `null`。
+  /// 生日；未登记时为 `null`。这是后端旧只读字段，页面展示另以证件号推导值为准。
   final DateTime? birthday;
+
+  /// 只从合法身份证号推导的生日；证件号缺失或无效时为 `null`。
+  ///
+  /// 独立 [birthday] 字段仍可随详情返回，但不得覆盖或替代这里的证件日期。
+  DateTime? get birthdayFromIdCard =>
+      ChinaIdentityRules.birthdayFromIdCard(idCard ?? '');
 
   /// 职位名。只读（Q-94 临时边界：本人改职位会改动权限来源，本页不提供该入口）。
   final String? positionName;

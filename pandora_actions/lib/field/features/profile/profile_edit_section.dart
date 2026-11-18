@@ -9,10 +9,10 @@ import 'profile_widgets.dart';
 
 /// 修改个人信息子页（页内子页，路径 `/profile/edit` 由 `FieldProfileRoutes` 预留）。
 ///
-/// 只能改电话号码、邮箱与 MBTI：姓名、身份证号与职位名显示为只读
-/// （姓名与身份证号是身份字段 —— 契约只为管理员提供改写路径；职位按 Q-94
-/// 临时边界保留在只读区）。生日已退出本人可写形状，表单不再提供该控件。
-/// 用户 id 仅用于内部身份与头像，不在页面展示。
+/// 只能改电话号码、邮箱与 MBTI：姓名、身份证号、生日与职位名显示为只读。
+/// 姓名与身份证号是身份字段 —— 契约只为管理员提供改写路径；生日只从合法
+/// 身份证号推导，独立后端生日字段不作为展示依据；职位按 Q-94 临时边界保留在
+/// 只读区。表单不提供日期控件。用户 id 仅用于内部身份与头像，不在页面展示。
 ///
 /// 草稿保存在 [FieldProfileController] 上：刷新、切回概览再回来都不丢未保存输入。
 /// 字段与按钮取自 `core/ui/paper_ui.dart`；校验由控制器单点负责，失败时给出字段
@@ -30,6 +30,9 @@ class ProfileEditSection extends StatefulWidget {
   static const Key emailFieldKey = ValueKey<String>('profile-field-email');
   static const Key phoneFieldKey = ValueKey<String>('profile-field-phone');
   static const Key mbtiFieldKey = ValueKey<String>('profile-field-mbti');
+  static const Key birthdayReadOnlyKey = ValueKey<String>(
+    'profile-birthday-readonly',
+  );
   static const Key saveButtonKey = ValueKey<String>('profile-save-button');
   static const Key discardButtonKey = ValueKey<String>(
     'profile-discard-button',
@@ -166,6 +169,7 @@ class _ProfileEditSectionState extends State<ProfileEditSection> {
     final Map<ProfileField, String> errors = controller.draftErrors;
     final Object? saveError = controller.saveError;
     final String idCardText = user?.idCard?.trim() ?? '';
+    final DateTime? derivedBirthday = user?.birthdayFromIdCard;
 
     return ListView(
       key: const ValueKey<String>('profile-edit-scroll'),
@@ -192,6 +196,15 @@ class _ProfileEditSectionState extends State<ProfileEditSection> {
                   value: idCardText.isEmpty ? '未填写' : idCardText,
                   readOnly: true,
                   readOnlyHint: '身份证号仅管理员可修改',
+                ),
+                ProfileInfoRow(
+                  key: ProfileEditSection.birthdayReadOnlyKey,
+                  label: '生日',
+                  value: derivedBirthday == null
+                      ? '未推导'
+                      : AppDate.dayShort(derivedBirthday),
+                  readOnly: true,
+                  readOnlyHint: '生日只从有效身份证号推导，本人不能修改',
                 ),
                 ProfileInfoRow(
                   label: '职位',

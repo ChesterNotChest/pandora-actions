@@ -27,7 +27,7 @@ void main() {
     'userId': id,
     'username': username,
     'realName': name,
-    'idCard': '110101199001011234',
+    'idCard': '110101199001011237',
     'email': '$username@example.com',
     'birthday': '1990-01-01',
     'position': position,
@@ -187,9 +187,8 @@ void main() {
       PersonnelDraft(
         username: 'new-user',
         name: '新同事',
-        idCard: '110101199001011234',
+        idCard: '110101199001011237',
         email: 'new-user@example.com',
-        birthday: DateTime(1995, 7, 8),
         position: PositionName.teamLead,
         phone: '13800000000',
         mbti: MbtiType.entj,
@@ -199,9 +198,9 @@ void main() {
     expect(creation.personnel.id, '9');
     expect(creation.personnel.username, 'new-user');
     expect(creation.personnel.position, PositionName.teamLead);
-    expect(creation.personnel.idCard, '110101199001011234');
+    expect(creation.personnel.idCard, '110101199001011237');
     expect(creation.personnel.email, 'new-user@example.com');
-    expect(creation.personnel.birthday, DateTime(1995, 7, 8));
+    expect(creation.personnel.birthday, isNull);
     expect(creation.credential.userId, '9');
     expect(creation.credential.password, 'One-Time!42');
     expect(creation.credential.isUsable, isTrue);
@@ -209,21 +208,25 @@ void main() {
     final body = requestJson(backend.requests.single);
     expect(body['username'], 'new-user');
     expect(body['realName'], '新同事');
-    expect(body['idCard'], '110101199001011234');
+    expect(body['idCard'], '110101199001011237');
     expect(body['email'], 'new-user@example.com');
-    expect(body['birthday'], '1995-07-08', reason: '生日按 yyyy-MM-dd 传输');
+    expect(
+      body.containsKey('birthday'),
+      isFalse,
+      reason: '生日只从身份证推导，写入请求不提交独立 birthday',
+    );
     expect(body['position'], '团队长');
     expect(body['mbti'], 'ENTJ');
     expect(body.containsKey('age'), isFalse);
     expect(body.containsKey('password'), isFalse);
   });
 
-  test('变更资料：电话/MBTI/身份证号/邮箱用空串清除，生日 null 保留并回读原生日', () async {
+  test('变更资料：电话/MBTI/邮箱用空串清除，保留合法证件且不提交生日', () async {
     backend.handler = (http.Request request) async => ok(<String, dynamic>{
       'userId': 9,
       'username': 'new-user',
       'realName': '新名字',
-      'idCard': null,
+      'idCard': '110101199001011237',
       'email': null,
       'birthday': '1990-01-01',
       'position': '员工',
@@ -236,18 +239,19 @@ void main() {
       userId: '9',
       draft: const PersonnelDraft(
         name: '新名字',
+        idCard: '110101199001011237',
         position: PositionName.staff,
         phone: '',
       ),
     );
 
     expect(updated.name, '新名字');
-    expect(updated.idCard, '');
+    expect(updated.idCard, '110101199001011237');
     expect(updated.email, '');
     expect(
       updated.birthday,
       DateTime(1990, 1, 1),
-      reason: '请求 birthday=null，服务端保留原生日，详情回读 1990-01-01',
+      reason: '请求省略 birthday，证件不变，详情回读 1990-01-01',
     );
     expect(updated.phone, '');
     expect(updated.mbti, isNull);
@@ -257,9 +261,13 @@ void main() {
     expect(body.containsKey('password'), isFalse);
     expect(body['phone'], '', reason: '清空电话必须发空串；null 会被后端当成保留');
     expect(body['mbti'], '', reason: '清空 MBTI 必须发空串；null 会被后端当成保留');
-    expect(body['idCard'], '', reason: '清空身份证号必须发空串；null 会被后端当成保留');
+    expect(body['idCard'], '110101199001011237', reason: '身份证必填，不能通过空串清除');
     expect(body['email'], '', reason: '清空邮箱必须发空串；null 会被后端当成保留');
-    expect(body['birthday'], isNull, reason: '生日没有清除语义，也不能造 1900-01-01 哨兵');
+    expect(
+      body.containsKey('birthday'),
+      isFalse,
+      reason: '生日只能从身份证推导，变更请求不提交独立 birthday',
+    );
   });
 
   test('离职保留记录并返回 DISABLED；重置密码交付一次性凭据', () async {

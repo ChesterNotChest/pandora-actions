@@ -1,11 +1,10 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:pandora_actions/core/theme/app_theme.dart';
-import 'package:pandora_actions/core/time/business_time.dart';
 import 'package:pandora_actions/core/ui/paper_ui.dart';
 
 import '../personnel_form_controller.dart';
 import '../personnel_models.dart';
-import '../personnel_validation.dart';
 
 /// 打开人员表单（新增 / 变更资料）。
 ///
@@ -112,7 +111,7 @@ class _PersonnelFormDialogState extends State<_PersonnelFormDialog> {
                       key: const Key('personnel-form-name'),
                       label: '姓名',
                       controller: _name,
-                      helperText: '必填；去除首尾空白后最多 64 个字符',
+                      helperText: '必填；汉字/字母组合，可含内部空格、·、连字符或撇号，最多 32 个字符',
                       errorText: controller.fieldError(PersonnelField.name),
                       onChanged: controller.updateName,
                       textInputAction: TextInputAction.next,
@@ -130,7 +129,7 @@ class _PersonnelFormDialogState extends State<_PersonnelFormDialog> {
                       key: const Key('personnel-form-idcard'),
                       label: '身份证号',
                       controller: _idCard,
-                      helperText: '可留空；18 位，末位可为 X；一人一号',
+                      helperText: '必填；18 位有效身份证号，末位可为 X；生日由证件号推导',
                       errorText: controller.fieldError(PersonnelField.idCard),
                       onChanged: controller.updateIdCard,
                       textInputAction: TextInputAction.next,
@@ -143,6 +142,15 @@ class _PersonnelFormDialogState extends State<_PersonnelFormDialog> {
                       hint: '身份证号仅管理员可改',
                     ),
                   const SizedBox(height: AppSpace.formRow),
+                  _ReadOnlyField(
+                    key: const Key('personnel-form-birthday-derived'),
+                    label: '生日',
+                    value: controller.derivedBirthday == null
+                        ? '未推导'
+                        : AppDate.dayShort(controller.derivedBirthday!),
+                    hint: '只从有效身份证号推导，不能单独录入或修改',
+                  ),
+                  const SizedBox(height: AppSpace.formRow),
                   PaperTextField(
                     key: const Key('personnel-form-email'),
                     label: '邮箱',
@@ -154,23 +162,6 @@ class _PersonnelFormDialogState extends State<_PersonnelFormDialog> {
                     onChanged: controller.updateEmail,
                     keyboardType: TextInputType.emailAddress,
                     textInputAction: TextInputAction.next,
-                  ),
-                  const SizedBox(height: AppSpace.formRow),
-                  PaperOptionalDateField(
-                    key: const Key('personnel-form-birthday'),
-                    label: '生日',
-                    date: controller.values.birthday,
-                    // 生日没有清除语义：编辑时不提供清除，null 由服务端保留原值。
-                    clearable: editing == null,
-                    helperText: editing == null
-                        ? '可留空；留空表示未登记'
-                        : '可留空，保存时保留原生日',
-                    errorText: controller.fieldError(PersonnelField.birthday),
-                    enabled: !submitting,
-                    firstDate: PersonnelValidation.minBirthday,
-                    // 上限取业务时区的今天：设备本地日可能比业务日早或晚一天。
-                    lastDate: BusinessTime.fromEnvironment().today(),
-                    onChanged: controller.updateBirthday,
                   ),
                   const SizedBox(height: AppSpace.formRow),
                   PaperDropdownField<PositionName>(
@@ -194,11 +185,15 @@ class _PersonnelFormDialogState extends State<_PersonnelFormDialog> {
                     label: '电话号码',
                     controller: _phone,
                     helperText: editing == null
-                        ? '可留空；最多 32 个字符，按原样保存，保留前导零与国际区号'
-                        : '可留空，保存后清除；最多 32 个字符，保留前导零与国际区号',
+                        ? '可留空；填写 11 位中国大陆手机号'
+                        : '可留空，保存后清除；填写 11 位中国大陆手机号',
                     errorText: controller.fieldError(PersonnelField.phone),
                     onChanged: controller.updatePhone,
                     keyboardType: TextInputType.phone,
+                    inputFormatters: <TextInputFormatter>[
+                      FilteringTextInputFormatter.digitsOnly,
+                      LengthLimitingTextInputFormatter(11),
+                    ],
                     textInputAction: TextInputAction.next,
                   ),
                   const SizedBox(height: AppSpace.formRow),

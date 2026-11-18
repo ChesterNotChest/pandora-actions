@@ -104,10 +104,10 @@ class BackendAdminPersonnelRepository implements AdminPersonnelRepository {
           body: CreateRequest(
             username: username,
             realName: draft.name.trim(),
-            // 新增时空串/null 都表示未登记，不需要清除语义。
+            // 身份证号由表单按必填校验，保留规范化后的文本。
             idCard: draft.idCard.trim(),
             email: draft.email.trim(),
-            birthday: _dateOnly(draft.birthday),
+            // 生日只能从身份证推导，写入请求不提交独立 birthday。
             position: draft.position.label,
             phone: draft.phone,
             mbti: draft.mbti?.label,
@@ -129,7 +129,6 @@ class BackendAdminPersonnelRepository implements AdminPersonnelRepository {
         name: draft.name.trim(),
         idCard: draft.idCard.trim(),
         email: draft.email.trim(),
-        birthday: _dateOnly(draft.birthday),
         position: draft.position,
         phone: draft.phone,
         mbti: draft.mbti,
@@ -159,11 +158,10 @@ class BackendAdminPersonnelRepository implements AdminPersonnelRepository {
           userId: _id(userId),
           body: UpdateRequest(
             realName: draft.name.trim(),
-            // 身份证号与邮箱：空串表示清除登记（null 会被服务端当作「不修改」）。
+            // 身份证号由表单按必填校验；邮箱仍允许用空串清除。
             idCard: draft.idCard.trim(),
             email: draft.email.trim(),
-            // 生日 null 表示保留原值：生日没有清除语义，也不能造 1900-01-01 哨兵。
-            birthday: _dateOnly(draft.birthday),
+            // 生日只能从身份证推导，变更请求不提交独立 birthday。
             position: draft.position.label,
             // 服务端以 null 表示「不修改」，因此清除电话/MBTI 必须发空串。
             phone: draft.phone.trim(),

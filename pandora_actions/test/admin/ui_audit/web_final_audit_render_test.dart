@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pandora_actions/admin/features/goal_archive/goal_archive_repository.dart';
@@ -353,6 +355,53 @@ void main() {
     expect(create.right, lessThanOrEqualTo(1024));
     expect(create.bottom, lessThanOrEqualTo(768));
     await capture(tester, 'personnel-form-1024x768-scale-1.3');
+  });
+
+  testWidgets('人员表单：姓名、必填证件号与推导生日截图', (WidgetTester tester) async {
+    await pumpAuditPage(
+      tester,
+      viewport: const Size(1024, 1100),
+      location: AdminRoutes.personnel,
+      page: AdminPersonnelPage(
+        repository: auditPersonnelRepository(),
+        viewer: auditAdminViewer,
+      ),
+    );
+    await tester.tap(find.text('新建人员'));
+    await tester.pumpAndSettle(const Duration(milliseconds: 50));
+    await tester.enterText(
+      find.byKey(const Key('personnel-form-username')),
+      'li.si',
+    );
+    await tester.enterText(find.byKey(const Key('personnel-form-name')), '李·四');
+    await tester.enterText(
+      find.byKey(const Key('personnel-form-idcard')),
+      '110101199001011237',
+    );
+    await tester.enterText(
+      find.byKey(const Key('personnel-form-email')),
+      'li.si@example.com',
+    );
+    await tester.enterText(
+      find.byKey(const Key('personnel-form-phone')),
+      '13800000000',
+    );
+    await tester.pumpAndSettle(const Duration(milliseconds: 50));
+
+    await expectClean(tester, '人员表单截图前不应有布局异常');
+    expect(find.text('1990.01.01'), findsOneWidget);
+    expect(find.byType(PaperOptionalDateField), findsNothing);
+
+    final Directory output = Directory(
+      '${Directory.current.parent.path}${Platform.pathSeparator}.cache'
+      '${Platform.pathSeparator}personnel-fields-review',
+    )..createSync(recursive: true);
+    final String path = await captureAuditPng(
+      tester,
+      'personnel-form-derived-birthday',
+      directory: output,
+    );
+    auditNote('captured=$path');
   });
 
   testWidgets('目标选择浮层 1024×768、1.3：宽度与动作可用', (WidgetTester tester) async {

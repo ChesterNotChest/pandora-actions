@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:pandora_actions/core/ui/paper_ui.dart';
 import 'package:pandora_actions/field/style/field_visual_style.dart';
 import 'package:pandora_actions/field/features/profile/profile_controller.dart';
 import 'package:pandora_actions/field/features/profile/profile_models.dart';
@@ -122,7 +123,9 @@ void main() {
   testWidgets('生日边界', (t) async {
     final (c, _) = await editor(t);
     expect(ProfileField.values.map((e) => e.name), isNot(contains('birthday')));
-    expect(find.text('生日'), findsNothing);
+    // 生日只读展示，不是可写字段，也没有独立日期控件或生日校验错误。
+    expect(find.text('生日'), findsOneWidget);
+    expect(find.byType(PaperOptionalDateField), findsNothing);
     expect(c.draftErrors, isEmpty);
   });
   testWidgets('MBTI 边界', (t) async {

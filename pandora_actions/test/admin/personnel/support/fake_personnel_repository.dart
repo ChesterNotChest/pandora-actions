@@ -103,7 +103,6 @@ class FakePersonnelRepository implements AdminPersonnelRepository {
       name: draft.name,
       idCard: draft.idCard,
       email: draft.email,
-      birthday: draft.birthday,
       position: draft.position,
       phone: draft.phone,
       mbti: draft.mbti,
@@ -135,13 +134,12 @@ class FakePersonnelRepository implements AdminPersonnelRepository {
     if (index < 0) {
       throw const PersonnelFailure(PersonnelFailureKind.notFound);
     }
-    // 按真实后端语义模拟：电话/邮箱/MBTI 与身份证号留空清除；生日 null 保留原值。
-    // 不能把 draft.birthday == null 解释为清空，也不能回落成 1900-01-01。
+    // 按真实后端语义模拟：电话/邮箱/MBTI 与身份证号留空清除；生日不在写入形状，
+    // 服务端保留原值，展示时只从身份证号推导。
     final Personnel updated = records[index].copyWith(
       name: draft.name,
       idCard: draft.idCard,
       email: draft.email,
-      birthday: draft.birthday,
       position: draft.position,
       phone: draft.phone,
       mbti: draft.mbti,
@@ -220,7 +218,7 @@ Personnel testPersonnel({
   String id = 'u-1',
   String username = '',
   String name = '张三',
-  String idCard = '110101199001011234',
+  String idCard = '110101199001011237',
   String email = 'zhangsan@example.com',
   DateTime? birthday,
   PositionName position = PositionName.staff,

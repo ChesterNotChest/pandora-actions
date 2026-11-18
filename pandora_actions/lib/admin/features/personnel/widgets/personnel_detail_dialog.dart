@@ -11,6 +11,7 @@ import '../personnel_detail_controller.dart';
 import '../personnel_form_controller.dart';
 import '../personnel_models.dart';
 import '../personnel_repository.dart';
+import '../personnel_validation.dart';
 import '../../organization/organization_models.dart';
 import '../../organization/organization_repository.dart';
 import 'personnel_confirm_dialog.dart';
@@ -305,6 +306,9 @@ class _PersonnelDetailDialogState extends State<_PersonnelDetailDialog> {
       );
     }
 
+    final DateTime? derivedBirthday = PersonnelValidation.birthdayFromIdCard(
+      person.idCard,
+    );
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: <Widget>[
@@ -323,9 +327,10 @@ class _PersonnelDetailDialogState extends State<_PersonnelDetailDialog> {
         ),
         _DetailLine(
           label: '生日',
-          value: person.birthday == null
-              ? '未填写'
-              : AppDate.dayShort(person.birthday!),
+          // 独立 birthday 只是后端旧字段；展示一律以合法身份证号推导为准。
+          value: derivedBirthday == null
+              ? '未推导'
+              : AppDate.dayShort(derivedBirthday),
         ),
         _DetailLine(label: '职位', value: person.position.label),
         _DetailLine(

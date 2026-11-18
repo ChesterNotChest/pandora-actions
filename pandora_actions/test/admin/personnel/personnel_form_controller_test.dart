@@ -3,7 +3,6 @@ import 'dart:async';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pandora_actions/admin/features/personnel/personnel_form_controller.dart';
 import 'package:pandora_actions/admin/features/personnel/personnel_models.dart';
-import 'package:pandora_actions/core/time/business_time.dart';
 
 import 'support/fake_personnel_repository.dart';
 
@@ -22,11 +21,10 @@ void main() {
 
   void fillValid(PersonnelFormController form) {
     form.updateName('李四');
-    form.updateIdCard('11010119900101123X');
+    form.updateIdCard('110101199001011237');
     form.updateEmail('lisi@example.com');
-    form.updateBirthday(DateTime(1998, 3, 2));
     form.updatePosition(PositionName.teamLead);
-    form.updatePhone('0000-1234 5678');
+    form.updatePhone('13800138000');
     form.updateMbti(MbtiType.intj);
   }
 
@@ -49,12 +47,12 @@ void main() {
 
       final PersonnelDraft draft = repository.lastCreateDraft!;
       expect(draft.name, '李四');
-      expect(draft.idCard, '11010119900101123X');
+      expect(draft.idCard, '110101199001011237');
       expect(draft.email, 'lisi@example.com');
-      expect(draft.birthday, DateTime(1998, 3, 2));
       expect(draft.position, PositionName.teamLead);
-      expect(draft.phone, '0000-1234 5678', reason: '号码按原样提交，不丢前导零');
+      expect(draft.phone, '13800138000', reason: '号码按文本提交');
       expect(draft.mbti, MbtiType.intj);
+      expect(form.derivedBirthday, DateTime(1990, 1, 1));
     });
 
     test('结构检查失败时不调用 repository，也不产生成功结果', () async {
@@ -70,18 +68,13 @@ void main() {
       expect(form.fieldError(PersonnelField.position), isNotNull);
       expect(
         form.fieldError(PersonnelField.idCard),
-        isNull,
-        reason: '身份证号留空属于允许输入（留空表示未登记）',
+        isNotNull,
+        reason: '身份证号必填',
       );
       expect(
         form.fieldError(PersonnelField.email),
         isNull,
         reason: '邮箱留空属于允许输入',
-      );
-      expect(
-        form.fieldError(PersonnelField.birthday),
-        isNull,
-        reason: '生日留空属于允许输入',
       );
       expect(
         form.fieldError(PersonnelField.phone),
@@ -90,28 +83,40 @@ void main() {
       );
     });
 
-    test('身份证号、邮箱、生日与电话可留空提交，草稿保持未登记', () async {
+    test('身份证号必填；邮箱与电话仍可留空提交', () async {
       final FakePersonnelRepository repository = FakePersonnelRepository();
       final PersonnelFormController form = buildCreate(repository);
       addTearDown(form.dispose);
       form.updateName('李四');
       form.updatePosition(PositionName.staff);
 
+      expect(await form.submit(), isNull);
+      expect(form.fieldError(PersonnelField.idCard), isNotNull);
+      expect(repository.createCallCount, 0);
+    });
+
+    test('身份证号填写后，邮箱与电话可留空提交', () async {
+      final FakePersonnelRepository repository = FakePersonnelRepository();
+      final PersonnelFormController form = buildCreate(repository);
+      addTearDown(form.dispose);
+      form.updateName('李四');
+      form.updateIdCard('110101199001011237');
+      form.updatePosition(PositionName.staff);
+
       final PersonnelFormResult? result = await form.submit();
 
       expect(result, isNotNull);
-      expect(result!.personnel.idCard, isEmpty);
+      expect(result!.personnel.idCard, '110101199001011237');
       expect(result.personnel.email, isEmpty);
       expect(result.personnel.birthday, isNull);
       final PersonnelDraft draft = repository.lastCreateDraft!;
-      expect(draft.idCard, isEmpty);
+      expect(draft.idCard, '110101199001011237');
       expect(draft.email, isEmpty);
-      expect(draft.birthday, isNull);
       expect(draft.phone, isEmpty);
       expect(draft.mbti, isNull);
     });
 
-    test('身份证号形状非法时本地拦截', () async {
+    test('身份证号形状、日期或校验位非法时本地拦截', () async {
       final FakePersonnelRepository repository = FakePersonnelRepository();
       final PersonnelFormController form = buildCreate(repository);
       addTearDown(form.dispose);
@@ -123,47 +128,43 @@ void main() {
       expect(repository.createCallCount, 0);
     });
 
-    test('姓名/电话/身份证号/邮箱/生日超出边界时本地拦截，不调用 repository', () async {
+    test('姓名/电话/身份证号/邮箱超界或非法时本地拦截，不调用 repository', () async {
       final FakePersonnelRepository repository = FakePersonnelRepository();
       final PersonnelFormController form = buildCreate(repository);
       addTearDown(form.dispose);
       fillValid(form);
-      form.updateName(List<String>.filled(65, '张').join());
+      form.updateName(List<String>.filled(33, '张').join());
       form.updatePhone(List<String>.filled(33, '1').join());
-      form.updateIdCard('11010119900101123Y');
+      form.updateIdCard('110101199001011234');
       form.updateEmail('lisi@');
-      form.updateBirthday(
-        BusinessTime.fromEnvironment().today().add(const Duration(days: 1)),
-      );
 
       expect(await form.submit(), isNull);
       expect(form.fieldError(PersonnelField.name), isNotNull);
       expect(form.fieldError(PersonnelField.phone), isNotNull);
       expect(form.fieldError(PersonnelField.idCard), isNotNull);
       expect(form.fieldError(PersonnelField.email), isNotNull);
-      expect(form.fieldError(PersonnelField.birthday), isNotNull);
       expect(repository.createCallCount, 0);
     });
 
-    test('边界值 64/32/18 在 trim 后提交', () async {
+    test('边界值 32/11/18 在 trim 后提交', () async {
       final FakePersonnelRepository repository = FakePersonnelRepository();
       final PersonnelFormController form = buildCreate(repository);
       addTearDown(form.dispose);
-      final String name64 = List<String>.filled(64, '张').join();
-      final String phone32 = List<String>.filled(32, '1').join();
-      form.updateName('  $name64  ');
-      form.updateIdCard(' 110101199001011234 ');
+      final String name32 = List<String>.filled(32, '张').join();
+      const String phone11 = '13800138000';
+      form.updateName('  $name32  ');
+      form.updateIdCard(' 110101199001011237 ');
       form.updatePosition(PositionName.staff);
-      form.updatePhone('  $phone32  ');
+      form.updatePhone('  $phone11  ');
 
       final PersonnelFormResult? result = await form.submit();
 
       expect(result, isNotNull);
-      expect(repository.lastCreateDraft!.name, name64);
-      expect(repository.lastCreateDraft!.name.runes.length, 64);
-      expect(repository.lastCreateDraft!.phone, phone32);
-      expect(repository.lastCreateDraft!.phone.runes.length, 32);
-      expect(repository.lastCreateDraft!.idCard, '110101199001011234');
+      expect(repository.lastCreateDraft!.name, name32);
+      expect(repository.lastCreateDraft!.name.runes.length, 32);
+      expect(repository.lastCreateDraft!.phone, phone11);
+      expect(repository.lastCreateDraft!.phone.runes.length, 11);
+      expect(repository.lastCreateDraft!.idCard, '110101199001011237');
       expect(repository.lastCreateDraft!.idCard.length, 18);
     });
 
@@ -172,12 +173,13 @@ void main() {
       final PersonnelFormController form = buildCreate(repository);
       addTearDown(form.dispose);
       fillValid(form);
-      form.updateIdCard('11010119900101123x');
+      form.updateIdCard('11010519491231002x');
 
       final PersonnelFormResult? result = await form.submit();
 
       expect(result, isNotNull);
-      expect(repository.lastCreateDraft!.idCard, '11010119900101123X');
+      expect(repository.lastCreateDraft!.idCard, '11010519491231002X');
+      expect(form.derivedBirthday, DateTime(1949, 12, 31));
     });
 
     test('MBTI 可留空（未填写不是错误）', () async {
@@ -199,7 +201,7 @@ void main() {
       final Personnel person = testPersonnel(
         id: 'u-7',
         name: '王五',
-        idCard: '110101199001011234',
+        idCard: '110101199001011237',
         email: 'wangwu@example.com',
         birthday: DateTime(1990, 1, 1),
         position: PositionName.departmentHead,
@@ -218,14 +220,14 @@ void main() {
 
       expect(form.mode, PersonnelFormMode.edit);
       expect(form.values.name, '王五');
-      expect(form.values.idCard, '110101199001011234');
+      expect(form.values.idCard, '110101199001011237');
       expect(form.values.email, 'wangwu@example.com');
-      expect(form.values.birthday, DateTime(1990, 1, 1));
+      expect(form.derivedBirthday, DateTime(1990, 1, 1));
       expect(form.values.position, PositionName.departmentHead);
       expect(form.values.phone, '+86 010-0007');
       expect(form.values.mbti, MbtiType.estj);
 
-      form.updatePhone('+86 010-0008');
+      form.updatePhone('13900139000');
       final PersonnelFormResult? result = await form.submit();
 
       expect(result, isNotNull);
@@ -233,11 +235,15 @@ void main() {
       expect(repository.updateCallCount, 1);
       expect(repository.createCallCount, 0);
       expect(repository.lastUpdateUserId, 'u-7');
-      expect(repository.lastUpdateDraft!.phone, '+86 010-0008');
+      expect(repository.lastUpdateDraft!.phone, '13900139000');
     });
 
     test('清空 MBTI 会写回未填写', () async {
-      final Personnel person = testPersonnel(id: 'u-8', mbti: MbtiType.infp);
+      final Personnel person = testPersonnel(
+        id: 'u-8',
+        mbti: MbtiType.infp,
+        phone: '13800138000',
+      );
       final FakePersonnelRepository repository = FakePersonnelRepository(
         records: <Personnel>[person],
       );
@@ -255,10 +261,12 @@ void main() {
       expect(repository.records.single.mbti, isNull);
     });
 
-    test('生日留空保存：请求为 null，服务端保留原生日并回读', () async {
+    test('生日只从身份证推导；独立旧生日不覆盖证件日期且不进入提交形状', () async {
       final Personnel person = testPersonnel(
         id: 'u-9',
-        birthday: DateTime(1990, 1, 1),
+        phone: '13800138000',
+        idCard: '110101199001011237',
+        birthday: DateTime(1980, 5, 6),
       );
       final FakePersonnelRepository repository = FakePersonnelRepository(
         records: <Personnel>[person],
@@ -270,22 +278,21 @@ void main() {
       );
       addTearDown(form.dispose);
 
-      expect(form.values.birthday, DateTime(1990, 1, 1));
-      form.updateBirthday(null);
+      expect(form.derivedBirthday, DateTime(1990, 1, 1));
       final PersonnelFormResult? result = await form.submit();
 
-      expect(repository.lastUpdateDraft!.birthday, isNull);
+      expect(repository.lastUpdateDraft, isNotNull);
+      expect(
+        repository.lastUpdateDraft.toString(),
+        isNot(contains('1980')),
+        reason: '写入形状没有独立生日字段，旧值不会被提交',
+      );
       expect(
         repository.records.single.birthday,
-        DateTime(1990, 1, 1),
-        reason: 'null 表示保留，不是清空',
+        DateTime(1980, 5, 6),
+        reason: '旧后端生日字段保留，但展示与写入都以证件日期为准',
       );
-      expect(
-        result?.personnel.birthday,
-        DateTime(1990, 1, 1),
-        reason: '保存结果回读保留的原生日',
-      );
-      expect(form.values.birthday, isNull, reason: '表单只记录本次输入（留空），回读值不覆盖操作者输入');
+      expect(result?.personnel.birthday, DateTime(1980, 5, 6));
     });
 
     test('电话与 MBTI 留空保存：清除并回读未填写，不新增清空入口', () async {
@@ -375,14 +382,13 @@ void main() {
       expect(form.submitError, contains('请检查表单中标出的内容'));
       // 服务端拒绝只回填字段错误，不清空操作者草稿。
       expect(form.values.name, '李四');
-      expect(form.values.idCard, '11010119900101123X');
+      expect(form.values.idCard, '110101199001011237');
       expect(form.values.email, 'lisi@example.com');
-      expect(form.values.birthday, DateTime(1998, 3, 2));
-      expect(form.values.phone, '0000-1234 5678');
+      expect(form.values.phone, '13800138000');
       expect(form.values.position, PositionName.teamLead);
       expect(form.values.mbti, MbtiType.intj);
 
-      form.updatePhone('0000-9999');
+      form.updatePhone('13900139000');
       expect(form.fieldError(PersonnelField.phone), isNull);
     });
 
