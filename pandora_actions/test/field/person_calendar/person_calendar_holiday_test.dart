@@ -25,7 +25,7 @@ BoxDecoration _markerDecoration(WidgetTester tester, int day) {
     of: _marker(day),
     matching: find.byType(DecoratedBox),
   );
-  return tester.widget<DecoratedBox>(decoration).decoration! as BoxDecoration;
+  return tester.widget<DecoratedBox>(decoration).decoration as BoxDecoration;
 }
 
 void main() {

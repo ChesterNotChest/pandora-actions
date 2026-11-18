@@ -133,7 +133,7 @@ class SelfContainedBuildTest(unittest.TestCase):
             workflow,
         )
 
-    def test_server_external_http_is_confined_to_the_report_client(self):
+    def test_server_external_http_is_confined_to_configured_integrations(self):
         hits = []
         for path in SERVER.rglob("*.java"):
             if "/tests/" in path.as_posix():
@@ -150,7 +150,10 @@ class SelfContainedBuildTest(unittest.TestCase):
                 )
             ):
                 hits.append(path.relative_to(SERVER).as_posix())
-        self.assertEqual(hits, ["services/ExternalModelClient.java"])
+        self.assertEqual(sorted(hits), [
+            "services/ExternalModelClient.java",
+            "services/holiday/JdkHolidayHttpTransport.java",
+        ])
 
     def test_client_sources_do_not_embed_ai_endpoint_or_credentials(self):
         for path in (ACTION / "lib").rglob("*.dart"):

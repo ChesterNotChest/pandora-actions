@@ -23,7 +23,7 @@ BoxDecoration _markerDecoration(WidgetTester tester, Key markerKey) {
     of: find.byKey(markerKey),
     matching: find.byType(DecoratedBox),
   );
-  return tester.widget<DecoratedBox>(decoration).decoration! as BoxDecoration;
+  return tester.widget<DecoratedBox>(decoration).decoration as BoxDecoration;
 }
 
 Future<void> _pump(

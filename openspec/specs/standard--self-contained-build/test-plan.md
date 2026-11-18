@@ -28,19 +28,19 @@ Spec: [spec.md](spec.md)
 #### Scenario: 服务端除报告生成外不依赖外网
 
 - Test/check:
-  - [X] scripts/ci/tests/test_self_contained_build.py::SelfContainedBuildTest.test_server_external_http_is_confined_to_the_report_client
-- Assertion scope: 扫描服务端主源码，外部 HTTP 客户端相关代码只出现在 `services/ExternalModelClient.java`；其他业务代码没有直接使用 `java.net.http`/`HttpClient`/`RestTemplate`/`WebClient`。
+  - [X] scripts/ci/tests/test_self_contained_build.py::SelfContainedBuildTest.test_server_external_http_is_confined_to_configured_integrations
+- Assertion scope: 扫描服务端主源码，外部 HTTP 客户端相关代码仅位于 `services/ExternalModelClient.java` 和 `services/holiday/JdkHolidayHttpTransport.java`；其他业务代码没有直接使用 `java.net.http`/`HttpClient`/`RestTemplate`/`WebClient`。
 - Coverage note: 源码级检查不能证明所有依赖库在运行期都不访问外网，也没有在隔离网络中启动服务端处理请求。
 
-#### Scenario: 报告生成是唯一例外
+#### Scenario: 对外请求限定于已配置集成
 
 - Test/check:
-  - [X] scripts/ci/tests/test_self_contained_build.py::SelfContainedBuildTest.test_server_external_http_is_confined_to_the_report_client
+  - [X] scripts/ci/tests/test_self_contained_build.py::SelfContainedBuildTest.test_server_external_http_is_confined_to_configured_integrations
   - [X] pandora_server/src/com/pandora/server/tests/InsightServiceTest.java::validOutputIsWritten
   - [X] pandora_server/src/com/pandora/server/tests/InsightServiceTest.java::invalidOutputIsNotPersisted
   - [X] pandora_server/src/com/pandora/server/tests/InsightServiceTest.java::upstreamFailureIsNotDegraded
   - [X] pandora_server/src/com/pandora/server/tests/ExternalModelClientTest.java::missingConfigurationListsOnlyNames
-- Assertion scope: 外部 HTTP 客户端只有报告生成路径；成功输出会写入报告，不合格输出/上游失败映射为 `AI_UPSTREAM_FAILED`(502)，不写报告、不用旧报告或本地规则顶替；缺配置只列出缺项名称。
+- Assertion scope: 外部 HTTP 客户端限定为报告生成和节假日后台传输适配器；报告成功输出会写入，不合格输出/上游失败映射为 `AI_UPSTREAM_FAILED`(502)，不写报告、不用旧报告或本地规则顶替；缺配置只列出缺项名称。节假日刷新与查询隔离的行为映射见 `backend--holiday-calendar/test-plan.md`。
 - Coverage note: 没有在真实隔离网络中验证 AI 调用是唯一出网路径；动态库或部署配置仍可能引入其他外部调用。
 
 ### Requirement: 渲染引擎本地化
