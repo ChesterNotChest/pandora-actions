@@ -1,0 +1,10 @@
+{
+  "tests": "20",
+  "failures": "0",
+  "errors": "0",
+  "skipped": "0",
+  "java.version": "17.0.11",
+  "source_sha256": "51c3874124086978e8c27be408483ee1548a7b2d6ba3633316f78917ea2bca89",
+  "database": "isolated local MySQL 8.4",
+  "test_method": "historyPagingUsesDocumentedSizeAndKeywordBounds"
+}

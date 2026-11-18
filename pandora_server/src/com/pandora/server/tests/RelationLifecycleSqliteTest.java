@@ -194,6 +194,26 @@ class RelationLifecycleSqliteTest {
     }
 
     @Test
+    @DisplayName("真实 SQL：负团队编号影响0行，不误停用其他有效成员关系")
+    void invalidTeamIdDoesNotDisableUnrelatedMembership() {
+        int teamId = seedTeamMembership();
+        assertEquals(0, tx().execute(
+                status -> lifecycle.disableTeamRelationsForTeam(-1)).intValue());
+        assertFalse(userTeam(teamId).isDisabled());
+        assertEquals(1, userTeams.findAll().size());
+    }
+
+    @Test
+    @DisplayName("真实 SQL：负部门编号影响0行，不误停用其他部门的有效成员关系")
+    void invalidDepartmentIdDoesNotDisableUnrelatedMembership() {
+        int teamId = seedTeamMembership();
+        assertEquals(0, tx().execute(
+                status -> lifecycle.disableTeamRelationsForDepartment(-1)).intValue());
+        assertFalse(userTeam(teamId).isDisabled());
+        assertEquals(1, userTeams.findAll().size());
+    }
+
+    @Test
     @DisplayName("真实 SQL：四个批量失效入口在空集合上都返回 0 且不制造关系行")
     void batchInvalidationIsEmptySafe() {
         assertEquals(0, tx().execute(

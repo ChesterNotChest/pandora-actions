@@ -1,0 +1,136 @@
+[
+  {
+    "capability": "backend--department",
+    "scenario": "客户端可判断末页",
+    "tests": [
+      [
+        "DepartmentServiceTest",
+        "readDepartmentsAcceptsFivePointPageSizes"
+      ]
+    ],
+    "added_scope": "补充服务层size=1、2、50、99、100，总数100时保留size/total，last仅在size=100为true；仓储为替身。"
+  },
+  {
+    "capability": "backend--team",
+    "scenario": "客户端可判断末页",
+    "tests": [
+      [
+        "TeamServiceTest",
+        "readTeamsAcceptsFivePointPageSizes"
+      ]
+    ],
+    "added_scope": "补充服务层size=1、2、50、99、100，总数100时保留size/total，last仅在size=100为true；仓储为替身。"
+  },
+  {
+    "capability": "backend--user-department",
+    "scenario": "移除破坏团队一致性",
+    "tests": [
+      [
+        "UserDepartmentServiceTest",
+        "removeBlockedWhenTeamConsistencyBreaks"
+      ]
+    ],
+    "added_scope": "服务层以团队成员事实替身返回true，直接断言BusinessException/VALIDATION_FAILED及deptId字段，关系仓储不保存；不据此声明真实跨模块并发已验证。"
+  },
+  {
+    "capability": "backend--user-team",
+    "scenario": "双向查询一致",
+    "tests": [
+      [
+        "UserTeamServiceTest",
+        "bothReadDirectionsAcceptFivePointPageSizes"
+      ],
+      [
+        "UserTeamServiceTest",
+        "bothReadDirectionsRejectInvalidPaging"
+      ]
+    ],
+    "added_scope": "补充两方向size五点1、2、50、99、100，校验items/total/last和size回显；page=-1、size=0/101均拒绝且既有关系不变，使用内存仓储。"
+  },
+  {
+    "capability": "backend--user-team",
+    "scenario": "团队删除联动失效",
+    "tests": [
+      [
+        "RelationLifecycleSqliteTest",
+        "teamDeletionDisablesMembership"
+      ],
+      [
+        "RelationLifecycleSqliteTest",
+        "invalidTeamIdDoesNotDisableUnrelatedMembership"
+      ]
+    ],
+    "added_scope": "真实SQLite写事务验证联动后行保留且disabled=true；负teamId返回0且无关有效关系保持不变。该直接调用不验证Spring代理强制事务或生产MySQL并发。"
+  },
+  {
+    "capability": "backend--department",
+    "scenario": "删除含团队的部门",
+    "tests": [
+      [
+        "RelationLifecycleSqliteTest",
+        "departmentDeletionDisablesMembershipsOfItsTeams"
+      ],
+      [
+        "RelationLifecycleSqliteTest",
+        "invalidDepartmentIdDoesNotDisableUnrelatedMembership"
+      ]
+    ],
+    "added_scope": "补充真实SQLite中部门目标级联停用团队成员；负deptId返回0且无关成员关系仍有效，未模拟生产MySQL并发。"
+  },
+  {
+    "capability": "backend--comment",
+    "scenario": "非法输入",
+    "tests": [
+      [
+        "AnnotationMysqlTest",
+        "commentContentAcceptsFivePointLengths"
+      ],
+      [
+        "AnnotationMysqlTest",
+        "commentPageAcceptsFivePointSizes"
+      ]
+    ],
+    "added_scope": "隔离MySQL直接服务调用补充strip后UTF-16单元长度1、2、500000、999999、1000000精确写入读回及日志原文不变；size五点验证稳定首项、total和last，既有拒绝用例增加size=0。"
+  },
+  {
+    "capability": "backend--admin-audit-log",
+    "scenario": "管理员按条件查询",
+    "tests": [
+      [
+        "AuditLogPagingBoundaryTest",
+        "pageAcceptsFivePointSizes"
+      ],
+      [
+        "AuditLogPagingBoundaryTest",
+        "dateRangeAcceptsFivePointDayCounts"
+      ]
+    ],
+    "added_scope": "补充服务层size五点与1、2、16、30、31业务日，核对+08:00左右查询边界和同一success筛选；仓储为Mock，不代表真实SQL日期聚合。"
+  },
+  {
+    "capability": "backend--admin-audit-log",
+    "scenario": "非法日期范围",
+    "tests": [
+      [
+        "AuditLogPagingBoundaryTest",
+        "dateRangeRejectsReverseAndThirtyTwoDays"
+      ],
+      [
+        "AuditLogPagingBoundaryTest",
+        "pageRejectsInvalidPagingBeforeRepository"
+      ]
+    ],
+    "added_scope": "直接服务调用核对逆序/32日及page=-1、size=0/101，返回VALIDATION_FAILED及相应字段，仓储无交互。"
+  },
+  {
+    "capability": "backend--admin-audit-log",
+    "scenario": "最近52周窗口含本周",
+    "tests": [
+      [
+        "AuthenticationPermissionAuditBoundaryTest",
+        "auditStatsFillsWindowAndSumsDays"
+      ]
+    ],
+    "added_scope": "Mock额外输入未来一天成功99/失败99，断言future=true且该日success/failed/total均为0，当天2/1计入总数3；不代表真实数据库时区聚合。"
+  }
+]

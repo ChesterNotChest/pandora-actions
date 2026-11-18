@@ -1,6 +1,7 @@
 package com.pandora.server.tests;
 
 import com.pandora.server.requests.*;
+import com.pandora.server.ports.JournalReportPort;
 import com.pandora.server.schema.*;
 import com.pandora.server.services.*;
 import org.junit.jupiter.api.Test;
@@ -10,6 +11,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import com.pandora.server.repositories.TagRepository;
 import org.springframework.http.MediaType;
 import org.springframework.context.annotation.Import;
@@ -44,6 +46,7 @@ class AnnotationMysqlTest {
     @Autowired MockMvc http;
     @Autowired JournalReader journals;
     @MockitoSpyBean TagRepository tagRepository;
+    @MockitoBean JournalReportPort reports;
 
     private long journal(PermissionEvaluator.UserFact owner) {
         return writer.save(owner, owner.id(), dates.today(), "原文不变").id();
@@ -123,6 +126,89 @@ class AnnotationMysqlTest {
         assertEquals(1, page.total());
         assertEquals(created.commentId(), page.items().get(0).commentId());
     }
+    @org.junit.jupiter.params.ParameterizedTest
+    @org.junit.jupiter.params.provider.ValueSource(ints = {1, 2, 500000, 999999, 1000000})
+    void commentContentAcceptsFivePointLengths(int length) {
+        var owner = users.create(Role.EMPLOYEE);
+        long id = journal(owner);
+        String body = "a".repeat(length);
+        var saved = comments.create(owner, new CommentWrite(TargetType.JOURNAL, id, body));
+        assertEquals(length, saved.comment().length());
+        assertEquals(body, saved.comment());
+        var page = comments.page(owner, TargetType.JOURNAL, id, 0, 20);
+        assertEquals(1L, page.total());
+        assertEquals(saved, page.items().get(0));
+        assertEquals("原文不变", jdbc.queryForObject("select content from journal where id=?", String.class, id));
+    }
+
+    @org.junit.jupiter.params.ParameterizedTest
+    @org.junit.jupiter.params.provider.ValueSource(ints = {1, 2, 50, 99, 100})
+    void commentPageAcceptsFivePointSizes(int size) {
+        var owner = users.create(Role.EMPLOYEE);
+        long id = journal(owner);
+        var first = comments.create(owner, new CommentWrite(TargetType.JOURNAL, id, "第一条"));
+        var second = comments.create(owner, new CommentWrite(TargetType.JOURNAL, id, "第二条"));
+        jdbc.update("update comment set created_at='2026-10-22 00:00:00.000' where target_type='JOURNAL' and target_id=?", id);
+        var page = comments.page(owner, TargetType.JOURNAL, id, 0, size);
+        assertEquals(0, page.page());
+        assertEquals(size, page.size());
+        assertEquals(2L, page.total());
+        assertEquals(Math.min(size, 2), page.items().size());
+        assertEquals(first.commentId(), page.items().get(0).commentId());
+        if (size >= 2) assertEquals(second.commentId(), page.items().get(1).commentId());
+        assertEquals(size >= 2, page.last());
+    }
+
+    @Test void commentAuthorLosesReadAndWriteAfterJournalViewRevoked() {
+        var owner = users.create(Role.EMPLOYEE);
+        long id = journal(owner);
+        comments.create(owner, new CommentWrite(TargetType.JOURNAL, id, "撤权前评论"));
+        try {
+            jdbc.update("update role_permission set permission_entity_name='stp:view:jrnl' "
+                    + "where role_name='EMPLOYEE' and operation_name='view' and resource_name='jrnl'");
+            code(403, () -> comments.page(owner, TargetType.JOURNAL, id, 0, 20));
+            code(403, () -> comments.create(owner, new CommentWrite(TargetType.JOURNAL, id, "撤权后评论")));
+            assertEquals(1, jdbc.queryForObject("select count(*) from comment "
+                    + "where target_type='JOURNAL' and target_id=?", Integer.class, id));
+        } finally {
+            jdbc.update("update role_permission set permission_entity_name='hie:view:jrnl' "
+                    + "where role_name='EMPLOYEE' and operation_name='view' and resource_name='jrnl'");
+        }
+        assertEquals(1, comments.page(owner, TargetType.JOURNAL, id, 0, 20).total());
+    }
+
+    @Test void deletedJournalCommentPageHidesTotalAndKeepsCommentRows() {
+        var owner = users.create(Role.EMPLOYEE);
+        long id = journal(owner);
+        comments.create(owner, new CommentWrite(TargetType.JOURNAL, id, "评论一"));
+        comments.create(owner, new CommentWrite(TargetType.JOURNAL, id, "评论二"));
+        jdbc.update("update journal set disabled=true where id=?", id);
+
+        BusinessException failure = assertThrows(BusinessException.class,
+                () -> comments.page(owner, TargetType.JOURNAL, id, 0, 20));
+
+        assertEquals("NOT_FOUND", failure.code());
+        assertEquals(404, failure.status());
+        assertTrue(failure.fields().isEmpty(), "分页失败不得泄露total或items");
+        assertEquals(2, jdbc.queryForObject("select count(*) from comment "
+                + "where target_type='JOURNAL' and target_id=?", Integer.class, id));
+        code(404, () -> comments.create(owner, new CommentWrite(TargetType.JOURNAL, id, "已删目标")));
+    }
+
+    // 修改输入：改评论正文和目标日志；正文不变、评论写入成功且报告投递端口零调用必须同时成立。
+    @Test void journalCommentsDoNotDispatchAiReports() {
+        var owner = users.create(Role.EMPLOYEE);
+        long id = journal(owner);
+        Mockito.clearInvocations(reports);
+
+        var saved = comments.create(owner, new CommentWrite(TargetType.JOURNAL, id, "仅追加评论"));
+
+        assertEquals("仅追加评论", saved.comment());
+        assertEquals(1, comments.page(owner, TargetType.JOURNAL, id, 0, 20).total());
+        assertEquals("原文不变", jdbc.queryForObject("select content from journal where id=?", String.class, id));
+        Mockito.verifyNoInteractions(reports);
+    }
+
     @Test void commentInputAndPermissionAndStablePagination() {
         var owner = users.create(Role.EMPLOYEE);
         var peer = users.create(Role.EMPLOYEE);
@@ -132,6 +218,7 @@ class AnnotationMysqlTest {
         code(403, () -> comments.create(peer, new CommentWrite(TargetType.JOURNAL, id, "不允许")));
         code(403, () -> comments.page(peer, TargetType.JOURNAL, id, 0, 20));
         code(400, () -> comments.page(owner, TargetType.JOURNAL, id, -1, 20));
+        code(400, () -> comments.page(owner, TargetType.JOURNAL, id, 0, 0));
         code(400, () -> comments.page(owner, TargetType.JOURNAL, id, 0, 101));
         var a = comments.create(owner, new CommentWrite(TargetType.JOURNAL, id, "a".repeat(1000000)));
         var b = comments.create(owner, new CommentWrite(TargetType.JOURNAL, id, "第二条"));

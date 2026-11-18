@@ -1,0 +1,1900 @@
+{
+  "baseline": "cc7a5055a9e4cbae066b6226c0e8cb1d57e26852",
+  "source": "pandora_server/src/com/pandora/server/tests/TaskHistoryMysqlTest.java",
+  "source_sha256": "51c3874124086978e8c27be408483ee1548a7b2d6ba3633316f78917ea2bca89",
+  "report_change": "C TC-HISTORY-019 expected total and TaskHistoryMysqlTest source links only; A/B/D/E unchanged",
+  "d_report_locators_in_full_run": 175,
+  "remote_failure": {
+    "run_id": 44305556715,
+    "backend_job": 134806070425,
+    "tests": 1762,
+    "failures": 1,
+    "errors": 0,
+    "skipped": 1,
+    "failure": "historyPagingUsesDocumentedSizeAndKeywordBounds:136 expected1 actual15",
+    "quality_gate": "downstream failure caused by backend"
+  },
+  "local_before": {
+    "tests": 20,
+    "failures": 1,
+    "errors": 0,
+    "skipped": 0,
+    "failure": "expected1 actual9"
+  },
+  "local_scoped_after": {
+    "name": "com.pandora.server.tests.TaskHistoryMysqlTest",
+    "tests": 20,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0,
+    "xml_sha256": "651fea797c573a8e63a02fa7bec48b4de712cabba96f39034c0d5d149564c56a",
+    "skipped_cases": []
+  },
+  "local_full_after": {
+    "exit_code": 0,
+    "tests": 1767,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 1,
+    "suites": [
+      {
+        "name": "com.pandora.server.services.ExternalModelClientTest",
+        "tests": 7,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "xml_sha256": "9dcb989a87b2752734a6c4ebc93ab0b52f5b83bf7fda5ad7c85ca52acd4a9dbf",
+        "skipped_cases": []
+      },
+      {
+        "name": "com.pandora.server.services.ExternalModelClientTraceTest",
+        "tests": 2,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "xml_sha256": "4d38eb2174ba023c1427265d68ad973f79ef9cf3325245f33f030b2c28b83fe2",
+        "skipped_cases": []
+      },
+      {
+        "name": "com.pandora.server.tests.AdminWebConfigTest",
+        "tests": 20,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "xml_sha256": "48328ec9e7730808e812c9bb1f2649cdb5c59dca4c4f26d73d8f5c3db6062cc0",
+        "skipped_cases": []
+      },
+      {
+        "name": "com.pandora.server.tests.AiConfigurationHealthIndicatorTest",
+        "tests": 2,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "xml_sha256": "2f854db61b846de44c0230d8da803e2b55378fa3884d78c469d292031e0773a5",
+        "skipped_cases": []
+      },
+      {
+        "name": "com.pandora.server.tests.AIReportControllerTest",
+        "tests": 3,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "xml_sha256": "167cdd4ac5395411bc48fb41e98e7ef836a7da7eca19dcec7c318c8f5894bd92",
+        "skipped_cases": []
+      },
+      {
+        "name": "com.pandora.server.tests.AiSchemasTest",
+        "tests": 24,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "xml_sha256": "9e1385196a6f0d00f8b351b3b27c7744c55359d06dc3a902c65f493e22d80d85",
+        "skipped_cases": []
+      },
+      {
+        "name": "com.pandora.server.tests.AnnotationMigrationMysqlTest",
+        "tests": 2,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "xml_sha256": "648f68c1597d28ed9464dfbf651e5877bd0f8b42303f0d0af6304141fce243a8",
+        "skipped_cases": []
+      },
+      {
+        "name": "com.pandora.server.tests.AnnotationMysqlTest",
+        "tests": 38,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "xml_sha256": "0ef4402aee57e92c7769a598ce3cb1338202024b3dde02216aac6bacf01e4b12",
+        "skipped_cases": []
+      },
+      {
+        "name": "com.pandora.server.tests.ApiResponseTest",
+        "tests": 4,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "xml_sha256": "e927ddbdbebd672ad6fc998a73e6f9e40becea43b20bce724eaca66fe111b850",
+        "skipped_cases": []
+      },
+      {
+        "name": "com.pandora.server.tests.AsyncReportGenerationServiceTest",
+        "tests": 3,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "xml_sha256": "0e8e9a21f03329ea716c6e8d4d9835219464ffc7d13fcc344d0f12f4bdc74051",
+        "skipped_cases": []
+      },
+      {
+        "name": "com.pandora.server.tests.AuditAtomicityMysqlTest",
+        "tests": 1,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "xml_sha256": "ac9b534a45e74c8a21eeac3e975ba0424b4efe68871951355a9425c2c9ab608d",
+        "skipped_cases": []
+      },
+      {
+        "name": "com.pandora.server.tests.AuditFailureMysqlTest",
+        "tests": 13,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "xml_sha256": "be7ab2a46c01bbcc31edfd8f1cdf96b3ccd49f743121e68d1244e4807ca14b09",
+        "skipped_cases": []
+      },
+      {
+        "name": "com.pandora.server.tests.AuditLogApiTest",
+        "tests": 14,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "xml_sha256": "cd0af6063c6b45d62c272b78e857cc83fb76c3b08cccf4aebb81a84c91cc6bc4",
+        "skipped_cases": []
+      },
+      {
+        "name": "com.pandora.server.tests.AuditLogPagingBoundaryTest",
+        "tests": 13,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "xml_sha256": "006a262196f64f189c94ac8391008a9c05a42bc0cd3b605a5cfcef4cfbf302c7",
+        "skipped_cases": []
+      },
+      {
+        "name": "com.pandora.server.tests.AuditRedactionTest",
+        "tests": 2,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "xml_sha256": "5ee31219e79d9f24ff9dc368532bb4e7fb07f63f328cdb1a665a07c42c6d522e",
+        "skipped_cases": []
+      },
+      {
+        "name": "com.pandora.server.tests.AuditSnapshotMigrationMysqlTest",
+        "tests": 1,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "xml_sha256": "02784570ebe16dfababd5569010a841c3d4acd393ebd8e3a78432c39c3623c04",
+        "skipped_cases": []
+      },
+      {
+        "name": "com.pandora.server.tests.AuditSnapshotResponseTest",
+        "tests": 1,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "xml_sha256": "8b72406de9072391aed1532a81d95e3afc4748003d7952447acea1c595d3c73e",
+        "skipped_cases": []
+      },
+      {
+        "name": "com.pandora.server.tests.AuditSnapshotTest",
+        "tests": 12,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "xml_sha256": "b2ab1b159def988dd7f655c7433690421ce9e5bc021fb608379bc850eb99cd5c",
+        "skipped_cases": []
+      },
+      {
+        "name": "com.pandora.server.tests.AuditStatsApiTest",
+        "tests": 3,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "xml_sha256": "cde35b40d97a882486f61576d753e0aad4822fc4b83cf4e3ad00ebeeb4f4d148",
+        "skipped_cases": []
+      },
+      {
+        "name": "com.pandora.server.tests.AuditStatsMysqlTest",
+        "tests": 6,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "xml_sha256": "220601017e8aa7d6855c5e0d46c5836d216296840dd0e1f947410f3dfb507a29",
+        "skipped_cases": []
+      },
+      {
+        "name": "com.pandora.server.tests.AuditTrailMysqlTest",
+        "tests": 11,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "xml_sha256": "44b3ae281b6feb4293454186a08b54b13713cb916000ec6084e04d1e4d5ce6bf",
+        "skipped_cases": []
+      },
+      {
+        "name": "com.pandora.server.tests.AuthControllerTest",
+        "tests": 6,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "xml_sha256": "9d7399eb3c3b7010c3abb3dccc89ef9d864ab49f14cba4ee3025cf3c5fa93b9b",
+        "skipped_cases": []
+      },
+      {
+        "name": "com.pandora.server.tests.AuthenticationPermissionAuditBoundaryTest",
+        "tests": 23,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "xml_sha256": "cd2fee2a99a44a25a2e95b401a17975ea5894010b41bc0210349e1d875826ce1",
+        "skipped_cases": []
+      },
+      {
+        "name": "com.pandora.server.tests.AuthMetricsApiTest",
+        "tests": 10,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "xml_sha256": "b4b9832e285aee5dbac17d4224606319cc6b018455de562bb837ea4ba79f8484",
+        "skipped_cases": []
+      },
+      {
+        "name": "com.pandora.server.tests.AuthMetricsQueryTest",
+        "tests": 16,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "xml_sha256": "e24b42943410e5a70fa056337fd2e26e93ced60ce86c5552aae7fab471413c97",
+        "skipped_cases": []
+      },
+      {
+        "name": "com.pandora.server.tests.AuthServiceTest",
+        "tests": 18,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "xml_sha256": "85c6e5031fc789a74b52f1ebf15f605c087288373af60e9a7d101a4854a203cc",
+        "skipped_cases": []
+      },
+      {
+        "name": "com.pandora.server.tests.AuthSessionRefreshMysqlTest",
+        "tests": 3,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "xml_sha256": "5c2f820c3c531a2892a8a440db6721a6ab71f371b4c5f3a0b8e6751bac06997f",
+        "skipped_cases": []
+      },
+      {
+        "name": "com.pandora.server.tests.AuthSessionServiceTest",
+        "tests": 7,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "xml_sha256": "a6acc3ff1b95e46bc6731e76974a086d2638024616278a63bf9a587e97eb156d",
+        "skipped_cases": []
+      },
+      {
+        "name": "com.pandora.server.tests.AvatarHttpTest",
+        "tests": 8,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "xml_sha256": "99a50ace10215ab7b9cc100d9a16cbfe6196f5eff1fdbf3b63fdf510f2580017",
+        "skipped_cases": []
+      },
+      {
+        "name": "com.pandora.server.tests.AvatarImageNormalizerTest",
+        "tests": 7,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "xml_sha256": "0433811f703765b62329bd8866c6ab64465fd77f57e65965d12504debdb62ae5",
+        "skipped_cases": []
+      },
+      {
+        "name": "com.pandora.server.tests.AvatarServiceTest",
+        "tests": 14,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "xml_sha256": "c4ecd6e7e490a6ebb4baa2eafe46c2c1d781071c387b8c381958f2a1a5a491b9",
+        "skipped_cases": []
+      },
+      {
+        "name": "com.pandora.server.tests.AvatarStorageTest",
+        "tests": 5,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "xml_sha256": "39228b8509d74a6b4cfaae9a6223c6bc57eb3a0f84b9cd553a9e9880d1d12414",
+        "skipped_cases": []
+      },
+      {
+        "name": "com.pandora.server.tests.BootstrapAdminRunnerTest",
+        "tests": 4,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "xml_sha256": "0acea296a1ea613410cc0a3de9cefe062b172cb23b5aec896c216367651870fb",
+        "skipped_cases": []
+      },
+      {
+        "name": "com.pandora.server.tests.BusinessTimePartitionTest",
+        "tests": 52,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "xml_sha256": "be73e68f9ab70ffb53514b42f361da476120a1b869eaef74b75a417579be021b",
+        "skipped_cases": []
+      },
+      {
+        "name": "com.pandora.server.tests.ClientAddressTest",
+        "tests": 5,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "xml_sha256": "1521309db8ae45394472f23c8822767c7e1d629fb92d8db01501489e7a140206",
+        "skipped_cases": []
+      },
+      {
+        "name": "com.pandora.server.tests.CommentAppendOnlyContractTest",
+        "tests": 2,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "xml_sha256": "b23c71f68dfa112a25169d043f84d39a434d21e8fbfdad869fcdbd6b1539e185",
+        "skipped_cases": []
+      },
+      {
+        "name": "com.pandora.server.tests.CoreInputPartitionTest",
+        "tests": 19,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "xml_sha256": "6e69af4924e92093544f90a28c04d902f0ae5b0950c1acac2abc5d5e588dd82f",
+        "skipped_cases": []
+      },
+      {
+        "name": "com.pandora.server.tests.CredentialAccessLogTest",
+        "tests": 1,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "xml_sha256": "3315f866719a83d789b0b450c1aece23daea41389d9e0977b8d6299f6c1e645e",
+        "skipped_cases": []
+      },
+      {
+        "name": "com.pandora.server.tests.DailyItemApiTest",
+        "tests": 22,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "xml_sha256": "212f8342d79729cf47293ebb8d045e7beb449351f002a4d2c4049f2d501caeda",
+        "skipped_cases": []
+      },
+      {
+        "name": "com.pandora.server.tests.DailyItemMigrationMysqlTest",
+        "tests": 4,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "xml_sha256": "91b16ad933add128e65b20f370bdf71b0e1b765d4ff95e279869538566c489ef",
+        "skipped_cases": []
+      },
+      {
+        "name": "com.pandora.server.tests.DailyItemMysqlTest",
+        "tests": 7,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "xml_sha256": "68f0c4467e7375e8be128983421cea591a5c61517177c09531b74f230aedade0",
+        "skipped_cases": []
+      },
+      {
+        "name": "com.pandora.server.tests.DailyItemOpenApiContractTest",
+        "tests": 3,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "xml_sha256": "30e598a1f0c5ea97f0e58ee926975910357fbdaec06c59404293af7c62460459",
+        "skipped_cases": []
+      },
+      {
+        "name": "com.pandora.server.tests.DailyItemRangeSqliteTest",
+        "tests": 2,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "xml_sha256": "45e993247a2ac4ed4e2ae9910135c4d843fd421108ee693e418cee81a732a7e7",
+        "skipped_cases": []
+      },
+      {
+        "name": "com.pandora.server.tests.DailyItemSchemaContractTest",
+        "tests": 4,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "xml_sha256": "c4c4ed62ddfe0099f56e26f8f592e961af5156b7943df0114089ce3e23487fd8",
+        "skipped_cases": []
+      },
+      {
+        "name": "com.pandora.server.tests.DailyItemServiceTest",
+        "tests": 16,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "xml_sha256": "c04b3ae12332ee64a8970fe9ab0f0f38ba8c04f3ef0f21b07be965d26b2871e9",
+        "skipped_cases": []
+      },
+      {
+        "name": "com.pandora.server.tests.DepartmentControllerTest",
+        "tests": 10,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "xml_sha256": "d4bd06dabfa1109805d274baaccc6c642b16a56197d980bf131734df497c6a4e",
+        "skipped_cases": []
+      },
+      {
+        "name": "com.pandora.server.tests.DepartmentServiceTest",
+        "tests": 48,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "xml_sha256": "6c6177f36bd03ff2eff1fe936c38f39cbbfcab99cb21ac2fb3f5717eb6824c69",
+        "skipped_cases": []
+      },
+      {
+        "name": "com.pandora.server.tests.DuplicateUsernameMysqlTest",
+        "tests": 1,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "xml_sha256": "efbafb46f973bd64c130c02b903449a8c1671585cd031e20d46bc42791735301",
+        "skipped_cases": []
+      },
+      {
+        "name": "com.pandora.server.tests.FeatTaskMigrationMysqlTest",
+        "tests": 1,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "xml_sha256": "322daa2d2eea91e0589415a31d9f72888b064a200953a0a84022c81c56ceff05",
+        "skipped_cases": []
+      },
+      {
+        "name": "com.pandora.server.tests.FrontendCredentialFlowMysqlTest",
+        "tests": 1,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "xml_sha256": "e8d0ffc6cb16164c9997727bc959e91c50eeff751d991d8bb4d1aa4dae83a24e",
+        "skipped_cases": []
+      },
+      {
+        "name": "com.pandora.server.tests.GlobalExceptionHandlerTest",
+        "tests": 7,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "xml_sha256": "52a135e47a15a5fe545964de1019731756da23ebbdc5804140d150057c365409",
+        "skipped_cases": []
+      },
+      {
+        "name": "com.pandora.server.tests.GoalFirstLoginAuthorizationTest",
+        "tests": 1,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "xml_sha256": "92a75f28bc185e7ff0c9649cc64c5fe3d34ad455ed040a8d9ca7affb7de8a649",
+        "skipped_cases": []
+      },
+      {
+        "name": "com.pandora.server.tests.GoalHomeConcurrencyMysqlTest",
+        "tests": 3,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "xml_sha256": "dcbe97d9857588deb1c596f2991bc560ddf13897b802137f476b5f479f8b410d",
+        "skipped_cases": []
+      },
+      {
+        "name": "com.pandora.server.tests.GoalMysqlTest",
+        "tests": 9,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "xml_sha256": "4fc854738ca754d57b5cb726a9c71dd8d4dcf1ff12dbfad3fb5f24573f22d748",
+        "skipped_cases": []
+      },
+      {
+        "name": "com.pandora.server.tests.GoalServiceBoundaryTest",
+        "tests": 16,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "xml_sha256": "dc66ed2d1ed7fa7c4d088bab7db74881de4173901e2919236bfbc96087e4df56",
+        "skipped_cases": []
+      },
+      {
+        "name": "com.pandora.server.tests.GoalServiceUnitTest",
+        "tests": 17,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "xml_sha256": "70e179c87725a779567ce398eb3c7d0b226e9b6c8231b2b5b85b3779ae3fc45e",
+        "skipped_cases": []
+      },
+      {
+        "name": "com.pandora.server.tests.HealthEndpointDatabaseDownTest",
+        "tests": 1,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "xml_sha256": "e8be6dccaebea4eee32e764efcab14370076d58bcab7a2de7ab262f2f082f664",
+        "skipped_cases": []
+      },
+      {
+        "name": "com.pandora.server.tests.HolidayCalendarApiTest",
+        "tests": 6,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "xml_sha256": "c559422dbde570f9d69c5348ea8349584d177ae49446045c5c0ab7931ede270d",
+        "skipped_cases": []
+      },
+      {
+        "name": "com.pandora.server.tests.HolidayCalendarBoundaryContractTest",
+        "tests": 9,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "xml_sha256": "5d3681a80acbd7ac4ed26c8996401993aa251601b71e3cd226fa411e06d81e7d",
+        "skipped_cases": []
+      },
+      {
+        "name": "com.pandora.server.tests.HolidayCalendarConcurrencyTest",
+        "tests": 1,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "xml_sha256": "5d51dfe572fffef35e2a92416a0121194ee962b32685bfdf9df3b27b02da91f3",
+        "skipped_cases": []
+      },
+      {
+        "name": "com.pandora.server.tests.HolidayCalendarConfigTest",
+        "tests": 1,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "xml_sha256": "2bd9683a9570d34f938e56f097ec00f0c90d84a3943d2678fb3f884cdba1613a",
+        "skipped_cases": []
+      },
+      {
+        "name": "com.pandora.server.tests.HolidayCalendarDataValidationTest",
+        "tests": 15,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "xml_sha256": "af88824c1d2ef3b7f58d9914f701bef359bff43c868d868adbc0e817e69d1558",
+        "skipped_cases": []
+      },
+      {
+        "name": "com.pandora.server.tests.HolidayCalendarDegradationApiTest",
+        "tests": 5,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "xml_sha256": "2153fded2e5614809eb83106a0739f5dc4e3779181cc75125a16d8705964fc48",
+        "skipped_cases": []
+      },
+      {
+        "name": "com.pandora.server.tests.HolidayCalendarFallbackConcurrencyTest",
+        "tests": 2,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "xml_sha256": "bf8f9490c95980045fcb9eec7230bfcb20ec7e014da56797b9742361b7a3171f",
+        "skipped_cases": []
+      },
+      {
+        "name": "com.pandora.server.tests.HolidayCalendarFallbackServiceTest",
+        "tests": 17,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "xml_sha256": "1a2b30380966c4b1b63fa16bb452a598f95155a83ee1ec318d2e077b85738cde",
+        "skipped_cases": []
+      },
+      {
+        "name": "com.pandora.server.tests.HolidayCalendarFallbackSnapshotTest",
+        "tests": 4,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "xml_sha256": "8813e2917bc1217db3c549bb2376c964b66470c56a59226aba134d2affa0be1c",
+        "skipped_cases": []
+      },
+      {
+        "name": "com.pandora.server.tests.HolidayCalendarFallbackWiringTest",
+        "tests": 1,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "xml_sha256": "891c59a619eb74b12dd3218ba584cbf6e8f093e64bc412ccd05f70053ef10421",
+        "skipped_cases": []
+      },
+      {
+        "name": "com.pandora.server.tests.HolidayCalendarFixtureTest",
+        "tests": 3,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "xml_sha256": "647d915af4f899bbfbb15f2faccf0a74b48b5ebdbbad44a9ef416d3f9f653955",
+        "skipped_cases": []
+      },
+      {
+        "name": "com.pandora.server.tests.HolidayCalendarRemoteSourceTest",
+        "tests": 7,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "xml_sha256": "a0a6856dcc0c54f9a492b1fe84c53b2555da50d387cb6bbbdeae8962a57ef098",
+        "skipped_cases": []
+      },
+      {
+        "name": "com.pandora.server.tests.HolidayCalendarServiceTest",
+        "tests": 14,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "xml_sha256": "4e1cd8f13ae543bdbf3ec9c73e11e7c2f4ac6850f90c8803c1aae0119e391ce4",
+        "skipped_cases": []
+      },
+      {
+        "name": "com.pandora.server.tests.HolidayCnRemoteSourceTest",
+        "tests": 5,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "xml_sha256": "ecd47a9f4ddfa66e58349ad972b5e4c1ff95f376891547fc4ac32f5d91b09cd7",
+        "skipped_cases": []
+      },
+      {
+        "name": "com.pandora.server.tests.HolidayRemoteRefreshTest",
+        "tests": 3,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "xml_sha256": "6030424ee2b042000787139ab0fc085dce0293ebcb7aefc43256ab3290c31822",
+        "skipped_cases": []
+      },
+      {
+        "name": "com.pandora.server.tests.HolidayRemoteWiringTest",
+        "tests": 2,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "xml_sha256": "ab573c329d0dcf3c73a401f3e0a26c8e639d31f273bfee09d4abf343b1a26386",
+        "skipped_cases": []
+      },
+      {
+        "name": "com.pandora.server.tests.HolidaySnapshotWiringTest",
+        "tests": 1,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "xml_sha256": "e30c9aabe847fdcb2d2edf1d5370e47d5eeef477bc29f92edfdd18689472b19d",
+        "skipped_cases": []
+      },
+      {
+        "name": "com.pandora.server.tests.HolidaySourceYearsTest",
+        "tests": 4,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "xml_sha256": "07ecc7253ff6eb4edc16231808f2834c24529696010bf23a156acdb05dac045a",
+        "skipped_cases": []
+      },
+      {
+        "name": "com.pandora.server.tests.InformationalNotificationTest",
+        "tests": 5,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "xml_sha256": "1a584686fde92de8b46086424e9bcafd66fe080628fdac02079d43d996017f9f",
+        "skipped_cases": []
+      },
+      {
+        "name": "com.pandora.server.tests.InsightServiceTest",
+        "tests": 54,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "xml_sha256": "5a907a1effe6fb5e55456c8fd97b583539b57d02c2c50cee03b9bcc8e36be0ad",
+        "skipped_cases": []
+      },
+      {
+        "name": "com.pandora.server.tests.JournalControllerTest",
+        "tests": 4,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "xml_sha256": "c3bff36da35bc725dba37e4f04f67d731bbd2af1d77c035d1d5878096c0854a5",
+        "skipped_cases": []
+      },
+      {
+        "name": "com.pandora.server.tests.JournalCrossDayPolicyTest",
+        "tests": 4,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "xml_sha256": "aa67605d3497c0487a4efee7ea0c0dd85592802b3d817f6dee5ea80ec0b83544",
+        "skipped_cases": []
+      },
+      {
+        "name": "com.pandora.server.tests.JournalErrorMappingApiTest",
+        "tests": 3,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "xml_sha256": "1bf1acda4fb0ad2531ca6718f379b46d17caf216f64dedcf59c80d68d032fb9d",
+        "skipped_cases": []
+      },
+      {
+        "name": "com.pandora.server.tests.JournalFacadePartitionTest",
+        "tests": 13,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "xml_sha256": "f8c5fa9e573e6bb4fecd569deeea9a5839a4f9abd9dff8863b27dca78e5e4c58",
+        "skipped_cases": []
+      },
+      {
+        "name": "com.pandora.server.tests.JournalInitialTagMysqlTest",
+        "tests": 6,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "xml_sha256": "8ab0360c18a1385855ebaa872145b2fea277e33a5e61100570e15699779ff1ce",
+        "skipped_cases": []
+      },
+      {
+        "name": "com.pandora.server.tests.JournalMysqlTest",
+        "tests": 14,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "xml_sha256": "d76d021c9ecd3b7ba8fd60db9a6b11a8318eff1354ee4d1792dcddf73f7799c7",
+        "skipped_cases": []
+      },
+      {
+        "name": "com.pandora.server.tests.JournalReaderBoundaryTest",
+        "tests": 8,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "xml_sha256": "77192ddf09ce52a6abcc4fabe761f8c949a3f632d346a17a554dda0fee403de1",
+        "skipped_cases": []
+      },
+      {
+        "name": "com.pandora.server.tests.JournalRecentEditTest",
+        "tests": 10,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "xml_sha256": "e13758e68bee48864feaed6fb56986e28a156979deb2a3eda6665eed3d030879",
+        "skipped_cases": []
+      },
+      {
+        "name": "com.pandora.server.tests.JournalReportBoundaryTest",
+        "tests": 4,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "xml_sha256": "5f559ccc4e9583aea0e7554d287191c44cc0d62a58b2407b1d2071ac117f527d",
+        "skipped_cases": []
+      },
+      {
+        "name": "com.pandora.server.tests.JournalRewriteAuditTest",
+        "tests": 3,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "xml_sha256": "2bc91b69c9fd25bc4e6b7ce9311c8a259128c8278ad54273db2c4aea2957d3fa",
+        "skipped_cases": []
+      },
+      {
+        "name": "com.pandora.server.tests.JournalServiceTest",
+        "tests": 5,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "xml_sha256": "74210a3e57d75409f10b40dc74085ef7e7f1f7f1d8cd46e79c6e83c844fad16a",
+        "skipped_cases": []
+      },
+      {
+        "name": "com.pandora.server.tests.JournalUserDisableConcurrencyMysqlTest",
+        "tests": 1,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "xml_sha256": "40cf3266e46b8934fd721d2116de2cabc9d1efb97dcd72099a6eff65c771c975",
+        "skipped_cases": []
+      },
+      {
+        "name": "com.pandora.server.tests.JournalWriteConcurrencyMysqlTest",
+        "tests": 3,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "xml_sha256": "792a568ecc1583ddbfbbc87b13191507851ae7a0596bbfaa3c97935b2154f316",
+        "skipped_cases": []
+      },
+      {
+        "name": "com.pandora.server.tests.JournalWritePolicyMysqlTest",
+        "tests": 6,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "xml_sha256": "cfdf2bae30e046d5f3ce1f930a58c9e7585fdf3e4bd503e6202551784763a627",
+        "skipped_cases": []
+      },
+      {
+        "name": "com.pandora.server.tests.LiteralKeywordMysqlTest",
+        "tests": 4,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "xml_sha256": "bfca6451558999f309acb9e46ab2fb383b5b25664ab35f86f0fadfa23f17f6b1",
+        "skipped_cases": []
+      },
+      {
+        "name": "com.pandora.server.tests.LocalHolidaySnapshotSourceTest",
+        "tests": 13,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "xml_sha256": "f8b9674cd99faed340d3c8f1584b1ef1f534dc10a21f839476a9b1d897bbbdcf",
+        "skipped_cases": []
+      },
+      {
+        "name": "com.pandora.server.tests.LoginAttemptGuardTest",
+        "tests": 9,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "xml_sha256": "8974f3797acad1da02240b7b98e106b3311e1a911980b6dfcc119a0d7b72b0bd",
+        "skipped_cases": []
+      },
+      {
+        "name": "com.pandora.server.tests.NoEligibleProcessorNotificationMysqlTest",
+        "tests": 1,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "xml_sha256": "2b43e971497107aebbba395529fb0b1bc9bdf9f790f9deb35f5d7fb0dc269b5d",
+        "skipped_cases": []
+      },
+      {
+        "name": "com.pandora.server.tests.NotificationApiMysqlTest",
+        "tests": 9,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "xml_sha256": "5f76aacea7e2a858d8064d5ced05bac085af2cea646ecbd4bc634a70890a8810",
+        "skipped_cases": []
+      },
+      {
+        "name": "com.pandora.server.tests.NotificationJournalMaskingMysqlTest",
+        "tests": 1,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "xml_sha256": "cad43769473a960a489cfe7c403c058f37300dff2c8191b8a0e01e18b5bc8082",
+        "skipped_cases": []
+      },
+      {
+        "name": "com.pandora.server.tests.NotificationMigrationMysqlTest",
+        "tests": 1,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "xml_sha256": "6f2fbd6238275927b0e5be0804046c06e621b81cc7ce76f0a7cb74f8c877845b",
+        "skipped_cases": []
+      },
+      {
+        "name": "com.pandora.server.tests.NotificationMysqlTest",
+        "tests": 18,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "xml_sha256": "a5c173a487f0e44f3f5e4f1fa030670c55087e97a58ee6cf70b85d81ae16c22d",
+        "skipped_cases": []
+      },
+      {
+        "name": "com.pandora.server.tests.OrganizationAccessEndToEndMysqlTest",
+        "tests": 5,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "xml_sha256": "2edf59508ce0d0df6de4f8e5bec347ba7059779f7dd3e655dd3b5b00ba0a6263",
+        "skipped_cases": []
+      },
+      {
+        "name": "com.pandora.server.tests.OrganizationBusinessIntegrationTest",
+        "tests": 14,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "xml_sha256": "b075f7db883172bc05c1ae224c9a2632b50a4e4b410983175c8c0ed6de5228c7",
+        "skipped_cases": []
+      },
+      {
+        "name": "com.pandora.server.tests.OrganizationConcurrencyMysqlTest",
+        "tests": 4,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "xml_sha256": "21b02b08340a764dc9aed15a1f496167feebf4935b4d2418ea97bf1533cb7405",
+        "skipped_cases": []
+      },
+      {
+        "name": "com.pandora.server.tests.OrganizationInvariantConcurrencySqliteTest",
+        "tests": 3,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "xml_sha256": "f981c224f96a1f205d998384b50576b37fd72c6217a7caf0699f9e5c65ee36eb",
+        "skipped_cases": []
+      },
+      {
+        "name": "com.pandora.server.tests.OrganizationJournalTagBoundaryTest",
+        "tests": 15,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "xml_sha256": "7db9d98a2a1bb0e0ce1a5392429df110f032733083cfd95767c74071d89bfec5",
+        "skipped_cases": []
+      },
+      {
+        "name": "com.pandora.server.tests.OrganizationModuleFactsTest",
+        "tests": 6,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "xml_sha256": "416a01f5c465022cd9ffd669eea2e68c26f1ef37d29489f99a27cee00e63b3f0",
+        "skipped_cases": []
+      },
+      {
+        "name": "com.pandora.server.tests.OrganizationPortAdaptersTest",
+        "tests": 3,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "xml_sha256": "5ed3c0dcf835a8939f8315aac94e8430e7591842a13c1eddae6df53c42a454de",
+        "skipped_cases": []
+      },
+      {
+        "name": "com.pandora.server.tests.OrganizationReadVisibilitySqliteTest",
+        "tests": 3,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "xml_sha256": "27ff016a1c80de42d88c52c3647bc698945eeb59a7c5fe7560db03f71f851cc7",
+        "skipped_cases": []
+      },
+      {
+        "name": "com.pandora.server.tests.OrganizationSubordinateSqliteTest",
+        "tests": 7,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "xml_sha256": "e2a329a26729edd1d40737b1e447f8ef9f755fa9de9496e1eb19c5c684c573ec",
+        "skipped_cases": []
+      },
+      {
+        "name": "com.pandora.server.tests.OrganizationSummaryQueryTest",
+        "tests": 4,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "xml_sha256": "97c5f56b619b08f53b199f93094857312734a3c87fc05b5125aa0b84ceee0bf5",
+        "skipped_cases": []
+      },
+      {
+        "name": "com.pandora.server.tests.PasswordContractTest",
+        "tests": 8,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "xml_sha256": "f7f1c6c43c2274d0c889bd067a7c0939af4eb182bbfb3994b1717e0688203077",
+        "skipped_cases": []
+      },
+      {
+        "name": "com.pandora.server.tests.PasswordPolicyBoundaryTest",
+        "tests": 2,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "xml_sha256": "1c2d5b8e2283c2f53622a83df261fec99703d3880928010a3ca7b0b4c5269061",
+        "skipped_cases": []
+      },
+      {
+        "name": "com.pandora.server.tests.PermissionBoundaryContractTest",
+        "tests": 12,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "xml_sha256": "a8cb0c0118401d0feca1bbf41e351ffc8b0372720ec95cca4a6d6839b88b834d",
+        "skipped_cases": []
+      },
+      {
+        "name": "com.pandora.server.tests.PermissionEvaluatorTest",
+        "tests": 8,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "xml_sha256": "40f0f35ba9b3b74730fbd7413db0e02f37e06975d390888a6b3706305a7868c9",
+        "skipped_cases": []
+      },
+      {
+        "name": "com.pandora.server.tests.PermissionMatrixSeedTest",
+        "tests": 4,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "xml_sha256": "6237c004ace6eedaf77e25650ea32d0c41c37174082c700ce361c69b90701001",
+        "skipped_cases": []
+      },
+      {
+        "name": "com.pandora.server.tests.PositionTest",
+        "tests": 2,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "xml_sha256": "1a077fbaed08cfc1eec76a76779aababbace62813466ac41c05e5afe98b11ba3",
+        "skipped_cases": []
+      },
+      {
+        "name": "com.pandora.server.tests.RefreshTransactionMysqlTest",
+        "tests": 3,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "xml_sha256": "edf928d1ad6b52c2cb4d9d8ccbd340388e003d8a249e4c5ec3757843bf0284a1",
+        "skipped_cases": []
+      },
+      {
+        "name": "com.pandora.server.tests.RelationLifecycleSqliteTest",
+        "tests": 13,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "xml_sha256": "97e5b7b8928f64f10059bad790f4b7a3ebe49ecd4c8763e34ef320f7e74ce5c2",
+        "skipped_cases": []
+      },
+      {
+        "name": "com.pandora.server.tests.ReportAttemptLogTest",
+        "tests": 8,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "xml_sha256": "1c9afa002945bf4ed5fbbf2abb0489f4b18f07443ae8c33fb27b37d7bfb003cf",
+        "skipped_cases": []
+      },
+      {
+        "name": "com.pandora.server.tests.ReportJournalContextTest",
+        "tests": 5,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "xml_sha256": "d790d821499ad03e67ba1823509e854ccfca8acd78bdf581e639662593eb1e2d",
+        "skipped_cases": []
+      },
+      {
+        "name": "com.pandora.server.tests.ReportReadRecoveryMysqlTest",
+        "tests": 1,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "xml_sha256": "8c73bfa34c0c018b843c1dbed66884743708ba968f18e5d1c6b42e2be3dd5833",
+        "skipped_cases": []
+      },
+      {
+        "name": "com.pandora.server.tests.ReportRevisionRealModelTest",
+        "tests": 1,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 1,
+        "xml_sha256": "03872a778d77e77fec83eb18d9d0523d9c7c3d84556802ff7599db8cdeaff4fb",
+        "skipped_cases": [
+          {
+            "name": "correctsAttributionThroughRealModel",
+            "reason": "Environment variable [AI_REAL_MODEL_TEST] does not exist"
+          }
+        ]
+      },
+      {
+        "name": "com.pandora.server.tests.ReportWriteMysqlTest",
+        "tests": 8,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "xml_sha256": "70b8f9b90c9604bcbcc50c27399c01cbf2f9b6de76b0f5f61db16516fa982b05",
+        "skipped_cases": []
+      },
+      {
+        "name": "com.pandora.server.tests.RolePermissionMysqlTest",
+        "tests": 5,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "xml_sha256": "f7943c3df5a9a76c6b6751f29ec6fb34ddeca789a69e96158a5a586c75d0b9f5",
+        "skipped_cases": []
+      },
+      {
+        "name": "com.pandora.server.tests.SessionBoundaryContractTest",
+        "tests": 13,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "xml_sha256": "3b28b559b89ac30b25efa15373a7449462111661210872139b9b849491d3dee0",
+        "skipped_cases": []
+      },
+      {
+        "name": "com.pandora.server.tests.TagServiceTest",
+        "tests": 8,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "xml_sha256": "659cee9b7b4d613b6d85e19aff84c5d698c1b2fe83fc9e94dac007386806a26c",
+        "skipped_cases": []
+      },
+      {
+        "name": "com.pandora.server.tests.TaskAllDayTest",
+        "tests": 10,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "xml_sha256": "c8de20f8ff1a7da259b1b4af5fe5990143fea79865985867c4b8138624f08a91",
+        "skipped_cases": []
+      },
+      {
+        "name": "com.pandora.server.tests.TaskApiTest",
+        "tests": 30,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "xml_sha256": "65e03c4ab3f1f2d653c0be4a1d71a4d1a46356e127d08c190e06787621cc4fea",
+        "skipped_cases": []
+      },
+      {
+        "name": "com.pandora.server.tests.TaskAutomaticApprovalNotificationTest",
+        "tests": 3,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "xml_sha256": "0e4520f4df88f55e7cb3cfe0d75733ce051ab4b4a069f6058256e4ed892a292e",
+        "skipped_cases": []
+      },
+      {
+        "name": "com.pandora.server.tests.TaskCloseContractTest",
+        "tests": 1,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "xml_sha256": "7b4093659b6d0edfc5d3be083a32e3678a581007966e32401ba49698f6b72aad",
+        "skipped_cases": []
+      },
+      {
+        "name": "com.pandora.server.tests.TaskClosedLifecycleSqliteTest",
+        "tests": 4,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "xml_sha256": "80ecf3281262f06ff9a719098e8ff2dbdc26822f0387534ef537887a38f40b8c",
+        "skipped_cases": []
+      },
+      {
+        "name": "com.pandora.server.tests.TaskClosedLifecycleTest",
+        "tests": 3,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "xml_sha256": "4c3ca47e7c9ed04a3204ca95107999c929e01920f0b15a40be2bda1b18f08ee1",
+        "skipped_cases": []
+      },
+      {
+        "name": "com.pandora.server.tests.TaskCloseReviewTest",
+        "tests": 5,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "xml_sha256": "32b6e6386cdb99955020c2a48c67dbf8961a3c9eb2fb4d32ca824ef5352dde21",
+        "skipped_cases": []
+      },
+      {
+        "name": "com.pandora.server.tests.TaskCompletionRateTest",
+        "tests": 9,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "xml_sha256": "fc90aa31d0c38a29a54ff0e7f9487e5559987855c5a699270b480c1559aac500",
+        "skipped_cases": []
+      },
+      {
+        "name": "com.pandora.server.tests.TaskContractMysqlTest",
+        "tests": 2,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "xml_sha256": "8516696e0391be11faa970793f2b6e5ffcb6c0e7072190cca06d722ed0414bac",
+        "skipped_cases": []
+      },
+      {
+        "name": "com.pandora.server.tests.TaskDeletionTest",
+        "tests": 6,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "xml_sha256": "2ea6a7660d2db355001ea50f85bc70a513ce7731bb3ef7b00005d9cda2543ce1",
+        "skipped_cases": []
+      },
+      {
+        "name": "com.pandora.server.tests.TaskEditReviewMysqlTest",
+        "tests": 7,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "xml_sha256": "a773085ed807bf4fa1dbb0a957e5c0974e811bf98fbfecd14a8dff5ea65c402a",
+        "skipped_cases": []
+      },
+      {
+        "name": "com.pandora.server.tests.TaskEffectiveEndTimeMigrationMysqlTest",
+        "tests": 1,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "xml_sha256": "0268a99efc4634a04dc765b22bf3ec887e6fdb609eaea7cbd25c595c6809d726",
+        "skipped_cases": []
+      },
+      {
+        "name": "com.pandora.server.tests.TaskHistoryMysqlTest",
+        "tests": 20,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "xml_sha256": "2e11b2356a1b9d2bb189d11f4045922f50eb66a83f42c78f9c43cf2d5ccc9f45",
+        "skipped_cases": []
+      },
+      {
+        "name": "com.pandora.server.tests.TaskInitialTagMysqlTest",
+        "tests": 3,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "xml_sha256": "69043a9e0ffc18b23e0a649c0e3e6d5872fbc76d9735f996edaa467dfde2cace",
+        "skipped_cases": []
+      },
+      {
+        "name": "com.pandora.server.tests.TaskInitialTagSqliteTest",
+        "tests": 1,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "xml_sha256": "0ed632e5ee2afb9f26c11803dbbc114c7dfb1c332eed38741d330a28d5dd5fba",
+        "skipped_cases": []
+      },
+      {
+        "name": "com.pandora.server.tests.TaskInitialTagTest",
+        "tests": 6,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "xml_sha256": "77efe8d694f615a13f8314805805ebe08fff45186796a8e6cdddde2dd240d879",
+        "skipped_cases": []
+      },
+      {
+        "name": "com.pandora.server.tests.TaskKeywordMatcherTest",
+        "tests": 4,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "xml_sha256": "2b2185e7b34a3f61ba2eb0a71d68dae3a3d35630be597916a11976fb2be20c83",
+        "skipped_cases": []
+      },
+      {
+        "name": "com.pandora.server.tests.TaskLifecycleContractTest",
+        "tests": 13,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "xml_sha256": "9caf1ca0fd2a46729924d1e41a1bdcdd23fd3843c1cd1df6ff1ae92f0fe43dae",
+        "skipped_cases": []
+      },
+      {
+        "name": "com.pandora.server.tests.TaskMergeCompositionMysqlTest",
+        "tests": 5,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "xml_sha256": "1e57d7d2ba69614d1956f8e5a8b4cd1e6d4732a4d581cc931a0226d323ecd682",
+        "skipped_cases": []
+      },
+      {
+        "name": "com.pandora.server.tests.TaskMonthBoundaryTest",
+        "tests": 2,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "xml_sha256": "b6c7d35a8ce1f0ee8b46fd5f1aee453b1efdddd7072ae8ba8e1004c624c8ed57",
+        "skipped_cases": []
+      },
+      {
+        "name": "com.pandora.server.tests.TaskMutationAtomicityMysqlTest",
+        "tests": 9,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "xml_sha256": "9d7c2a15e34d75e8fa1f47c493c95731584d8bf82a1dafd8d3f3a7c315cfb316",
+        "skipped_cases": []
+      },
+      {
+        "name": "com.pandora.server.tests.TaskNotificationInboxContractTest",
+        "tests": 17,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "xml_sha256": "54e07e7d9a174ab497ae6ea41926b8ca7281f9eccbcb85513f9ad1adcb14c369",
+        "skipped_cases": []
+      },
+      {
+        "name": "com.pandora.server.tests.TaskNotificationServiceTest",
+        "tests": 6,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "xml_sha256": "986880433548cee376534fcfaf6a6f196aa51683139a720b655e3574da5b1f69",
+        "skipped_cases": []
+      },
+      {
+        "name": "com.pandora.server.tests.TaskOpenApiContractTest",
+        "tests": 1,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "xml_sha256": "43122620e353fe83396929762b462d6d89509a0223de08dccd17baa4e96ca644",
+        "skipped_cases": []
+      },
+      {
+        "name": "com.pandora.server.tests.TaskPermissionPersonScopeTest",
+        "tests": 5,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "xml_sha256": "5d2e885f34f138d67d6a22e2874e4c08196c525165d0b95bc308844198f524df",
+        "skipped_cases": []
+      },
+      {
+        "name": "com.pandora.server.tests.TaskPermissionTest",
+        "tests": 15,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "xml_sha256": "b0eca1ed8c378fc4b8622a76ff205f171213f68ddb7db917c8db8c43e1e1de88",
+        "skipped_cases": []
+      },
+      {
+        "name": "com.pandora.server.tests.TaskRelationConcurrencyMysqlTest",
+        "tests": 7,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "xml_sha256": "b5d4566b6a23ac13d542b6e5a283f6ebc6cb86032eabdd8fa79c15a3cf9d1360",
+        "skipped_cases": []
+      },
+      {
+        "name": "com.pandora.server.tests.TaskRepositoryQueryContractTest",
+        "tests": 8,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "xml_sha256": "d7a9799b41f3205830e54c6e15e6d36f0242b040452e77fb922ebb0b7a4f37f1",
+        "skipped_cases": []
+      },
+      {
+        "name": "com.pandora.server.tests.TaskResubmitConcurrencyMysqlTest",
+        "tests": 1,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "xml_sha256": "01e8b8b9ed2fa1aaa14e58fa7728f005a907449c26f8fb3a8fc4ed6025a309cf",
+        "skipped_cases": []
+      },
+      {
+        "name": "com.pandora.server.tests.TaskReviewNotificationMergeTest",
+        "tests": 5,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "xml_sha256": "4213af1dde4f9e8f22dab3c7f45d5813f8ff82c96435155d2bca20f38485b13e",
+        "skipped_cases": []
+      },
+      {
+        "name": "com.pandora.server.tests.TaskReviewPolicyLevelBoundaryTest",
+        "tests": 2,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "xml_sha256": "31bfb56eb1cabb43c4c46ce8acc22f2e3188766c4474ad4e48ed28d2eb00206c",
+        "skipped_cases": []
+      },
+      {
+        "name": "com.pandora.server.tests.TaskReviewPolicyPartitionTest",
+        "tests": 9,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "xml_sha256": "20745fabe393cef2a2cc2e7e37b1f69fb6b2942ca499d20eaeffbbb9a7355eb1",
+        "skipped_cases": []
+      },
+      {
+        "name": "com.pandora.server.tests.TaskReviewReopenerContractTest",
+        "tests": 8,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "xml_sha256": "30d8eb265a45b6febfd1b41a83d28d968a88dcd8c638531df3bc9e91e77f8c74",
+        "skipped_cases": []
+      },
+      {
+        "name": "com.pandora.server.tests.TaskReviewTest",
+        "tests": 21,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "xml_sha256": "fd530789612d4e820690c51c05bd63a090add609924f9d282e1bb7203fa3e53b",
+        "skipped_cases": []
+      },
+      {
+        "name": "com.pandora.server.tests.TaskSchemaContractTest",
+        "tests": 4,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "xml_sha256": "8c01adfa2261277187dbde2acb80dacbafd5dc4d3fcf7b948b0cecc8edc872b3",
+        "skipped_cases": []
+      },
+      {
+        "name": "com.pandora.server.tests.TaskSearchSqliteTest",
+        "tests": 9,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "xml_sha256": "e941ddfc9c9258d294edf8e1263dfef7d3c3b155c2240152d19b08b378f71f4f",
+        "skipped_cases": []
+      },
+      {
+        "name": "com.pandora.server.tests.TaskServiceOverloadBoundaryTest",
+        "tests": 10,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "xml_sha256": "498bcfdb9584a201b2a5fa35d21f39338a31e1935ce199b75a855555e8796868",
+        "skipped_cases": []
+      },
+      {
+        "name": "com.pandora.server.tests.TaskServiceTest",
+        "tests": 53,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "xml_sha256": "39acbeab5ec7864b27fcf2661666cd40f319eb92108b43a3eeb0f904127197bd",
+        "skipped_cases": []
+      },
+      {
+        "name": "com.pandora.server.tests.TaskTargetOverviewApiTest",
+        "tests": 7,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "xml_sha256": "186e99f0b00f37bb872c8b97e8e83b08ae12780dcc3fe6555a353bbf6218c60d",
+        "skipped_cases": []
+      },
+      {
+        "name": "com.pandora.server.tests.TaskTargetOverviewMysqlTest",
+        "tests": 5,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "xml_sha256": "1a45ad318963640ef564befc0c192dff2b393153816ab0d2430049b9f94fff95",
+        "skipped_cases": []
+      },
+      {
+        "name": "com.pandora.server.tests.TaskTargetPersonApiTest",
+        "tests": 5,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "xml_sha256": "6c105e0fc38db80c8295ad3ff6f0352b271f2206b66862eaf7e8a6a505dd6acd",
+        "skipped_cases": []
+      },
+      {
+        "name": "com.pandora.server.tests.TaskTargetPersonMysqlTest",
+        "tests": 6,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "xml_sha256": "e43d5d917153ed76f98f39a154df2495a13ca6b5167ed69a94d4a5a2f7d96f1f",
+        "skipped_cases": []
+      },
+      {
+        "name": "com.pandora.server.tests.TaskTextLimitHttpTest",
+        "tests": 4,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "xml_sha256": "e6acba3d724a9223997c758102517656865fbdce835b9fea7814798006b99fe3",
+        "skipped_cases": []
+      },
+      {
+        "name": "com.pandora.server.tests.TaskUpcomingHomeSqliteTest",
+        "tests": 3,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "xml_sha256": "1baf8c0af22236600f2a99e26d4c413ec97397010c78f914f05f6392d2bfe55b",
+        "skipped_cases": []
+      },
+      {
+        "name": "com.pandora.server.tests.TaskUserApiTest",
+        "tests": 15,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "xml_sha256": "98038978d8c40a6f6ca568b88a4c4cd621277244f2673a1bf1ec7020bd1f1577",
+        "skipped_cases": []
+      },
+      {
+        "name": "com.pandora.server.tests.TaskUserForeignKeyMigrationMysqlTest",
+        "tests": 3,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "xml_sha256": "80a4c0950bd053939a752489f74459a32494bd1783a61ebc7f08c802a047cb21",
+        "skipped_cases": []
+      },
+      {
+        "name": "com.pandora.server.tests.TaskUserRelationBoundaryTest",
+        "tests": 9,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "xml_sha256": "471457b51d236b50f85c084f98daa64aa14ce303acc24a46956a65017906ce16",
+        "skipped_cases": []
+      },
+      {
+        "name": "com.pandora.server.tests.TaskUserRepositoryContractTest",
+        "tests": 4,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "xml_sha256": "675d68e7f5b01eac108da36c73de2f328cd0b6f6afabc2ea98018148506664a1",
+        "skipped_cases": []
+      },
+      {
+        "name": "com.pandora.server.tests.TaskUserServiceTest",
+        "tests": 42,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "xml_sha256": "2f0dd4f0b281b8946029282f3323ee7fa517cfdfb54727e04be35137e2b4d628",
+        "skipped_cases": []
+      },
+      {
+        "name": "com.pandora.server.tests.TaskVersionCodecTest",
+        "tests": 5,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "xml_sha256": "da3b78637fe816c4ee45307e5e5a9015ea7296b4e57985994050a92834930304",
+        "skipped_cases": []
+      },
+      {
+        "name": "com.pandora.server.tests.TaskWriteValidationHttpTest",
+        "tests": 5,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "xml_sha256": "bf81e75067cf7f5eb2cf2d22d88ede8469fdda907bcca8305af2849ea8befce3",
+        "skipped_cases": []
+      },
+      {
+        "name": "com.pandora.server.tests.TeamControllerTest",
+        "tests": 6,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "xml_sha256": "85909b8dbbefef6e51355868994ff706b9959343fcad50051ac1810824770351",
+        "skipped_cases": []
+      },
+      {
+        "name": "com.pandora.server.tests.TeamMaintainerConcurrencyMysqlTest",
+        "tests": 1,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "xml_sha256": "c9b33b67b2cfa202271be9637033d44e3e7f7f51294e079f140173dbb1b30e4f",
+        "skipped_cases": []
+      },
+      {
+        "name": "com.pandora.server.tests.TeamServiceTest",
+        "tests": 57,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "xml_sha256": "843ffc61974015d8da2048fdac0f3b23c7eada726aa49fd91331a0d13750c508",
+        "skipped_cases": []
+      },
+      {
+        "name": "com.pandora.server.tests.TestDatabaseFixturesMigrationNameTest",
+        "tests": 3,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "xml_sha256": "5e9e075d200baf26aa4c000f7ffd64999db3f11862d3989254c97213e11fc695",
+        "skipped_cases": []
+      },
+      {
+        "name": "com.pandora.server.tests.TimeMigrationMysqlTest",
+        "tests": 1,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "xml_sha256": "f0fae437b8f1005eac4b4635b5eaf6549197d448265580c41b8bb704ccf56dab",
+        "skipped_cases": []
+      },
+      {
+        "name": "com.pandora.server.tests.TimeStorageMysqlTest",
+        "tests": 5,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "xml_sha256": "309dfcebfd19767a3cc5ef47657ae233f5edf45d03c2a26bd87ebb72677f0357",
+        "skipped_cases": []
+      },
+      {
+        "name": "com.pandora.server.tests.TimeZoneProtocolTest",
+        "tests": 5,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "xml_sha256": "3dca068f0fb305c9c11c71e206799a13a07f9d5e814eaba7eb0c950d8cc84307",
+        "skipped_cases": []
+      },
+      {
+        "name": "com.pandora.server.tests.UnavailableDependenciesTest",
+        "tests": 1,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "xml_sha256": "c2f8e8e9d1c2cbc6b32f59883e8e3f0cb39280e46fae554332c30fe9baae3b3b",
+        "skipped_cases": []
+      },
+      {
+        "name": "com.pandora.server.tests.UserActiveCountHttpTest",
+        "tests": 3,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "xml_sha256": "b71af8a6ea569c3547cbf2b4c25b4bd9fffb1d04da6b422cab7d6dcb25b89717",
+        "skipped_cases": []
+      },
+      {
+        "name": "com.pandora.server.tests.UserActiveCountTest",
+        "tests": 4,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "xml_sha256": "75963bab447d6981a44f17e1709c170a0ec6a42b5e335330eb069c8902f961c2",
+        "skipped_cases": []
+      },
+      {
+        "name": "com.pandora.server.tests.UserAffiliationSqliteTest",
+        "tests": 3,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "xml_sha256": "aa1053c482f317fb768f1cdaa1f7249f3bdd8c03c732f2f4f663bb0dc86207b6",
+        "skipped_cases": []
+      },
+      {
+        "name": "com.pandora.server.tests.UserControllerTest",
+        "tests": 16,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "xml_sha256": "e81cfe6c8792d23d176628ce5b8d9d1432104e002fb2a709b170ba710db5c191",
+        "skipped_cases": []
+      },
+      {
+        "name": "com.pandora.server.tests.UserDepartmentControllerTest",
+        "tests": 6,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "xml_sha256": "ec59abdd3d27be071837478e27a59f5b58eeb4c46d5f6cd9752d4b9938106439",
+        "skipped_cases": []
+      },
+      {
+        "name": "com.pandora.server.tests.UserDepartmentServiceTest",
+        "tests": 32,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "xml_sha256": "c1c31213b461589af173da4587cbbb6df7b02b39020689412795689665de7177",
+        "skipped_cases": []
+      },
+      {
+        "name": "com.pandora.server.tests.UserDepartmentUpsertSqliteTest",
+        "tests": 2,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "xml_sha256": "bfddcb9889013a398ca33d8ba83e4d34c53bd3cb6f09ff3225bfc1ce6e369c81",
+        "skipped_cases": []
+      },
+      {
+        "name": "com.pandora.server.tests.UserDepartureCascadeSqliteTest",
+        "tests": 9,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "xml_sha256": "d87028da69328fc82dae4cacbfe2624108f3027310cb03ed9ccf76469a5d7e11",
+        "skipped_cases": []
+      },
+      {
+        "name": "com.pandora.server.tests.UserIdCardMysqlTest",
+        "tests": 1,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "xml_sha256": "e16eee38df1fa2f75f51c33ced2e1414a70514d3423f8fd967e5df0e6e97485e",
+        "skipped_cases": []
+      },
+      {
+        "name": "com.pandora.server.tests.UserLifecycleLockSqliteTest",
+        "tests": 3,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "xml_sha256": "32ca3c332ad8d53a1ef1ef2f262a07193133ac0641e1a6871c060d0914f88391",
+        "skipped_cases": []
+      },
+      {
+        "name": "com.pandora.server.tests.UsernameCaseMigrationMysqlTest",
+        "tests": 1,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "xml_sha256": "eea9e5835c1619ff1928ab30f23e5058ef7caf8f46c11cefa9b31cd71c32e299",
+        "skipped_cases": []
+      },
+      {
+        "name": "com.pandora.server.tests.UsernameCaseSensitivityMysqlTest",
+        "tests": 3,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "xml_sha256": "79db61d46e42f2d780bf9c8e71e543edcb6e46e6c55c833f96d3a2e04462c1ed",
+        "skipped_cases": []
+      },
+      {
+        "name": "com.pandora.server.tests.UserRequestJsonContractTest",
+        "tests": 6,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "xml_sha256": "6fc486501107ceeb929b981e6fe41d1ab1cff1e9488788c0358bff2d5cc48341",
+        "skipped_cases": []
+      },
+      {
+        "name": "com.pandora.server.tests.UserSearchSqliteTest",
+        "tests": 7,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "xml_sha256": "32075b2a20429f4ee446179ce33a87956fad90ab19111c1529b62e64ebcdfb78",
+        "skipped_cases": []
+      },
+      {
+        "name": "com.pandora.server.tests.UserServiceTest",
+        "tests": 66,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "xml_sha256": "5af8f8d5693cbe79cefd37844b4108e19291f58fe3b876ab525d970d47e6b64b",
+        "skipped_cases": []
+      },
+      {
+        "name": "com.pandora.server.tests.UserTaskActorFactsTest",
+        "tests": 7,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "xml_sha256": "8f86960301db4e05e39e5b3a3dcec509957092be205ae2bb2b55e1e7d46bb666",
+        "skipped_cases": []
+      },
+      {
+        "name": "com.pandora.server.tests.UserTeamApiTest",
+        "tests": 11,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "xml_sha256": "25a96e6646429d5f4b97b9c190ecae3027f0b102d84194459d2be66a1e347f93",
+        "skipped_cases": []
+      },
+      {
+        "name": "com.pandora.server.tests.UserTeamPermissionTest",
+        "tests": 8,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "xml_sha256": "d12bdd2f23cc1a2f7d1f81d5c4bf3ba2dabed9ad24dc0c0bc1c5ff825c697382",
+        "skipped_cases": []
+      },
+      {
+        "name": "com.pandora.server.tests.UserTeamRemovalSqliteTest",
+        "tests": 2,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "xml_sha256": "a5ce123ae77e9eaf773e110a6a47cbe813e6156cba14a9432254ab0e2fb1729d",
+        "skipped_cases": []
+      },
+      {
+        "name": "com.pandora.server.tests.UserTeamRepositoryContractTest",
+        "tests": 2,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "xml_sha256": "4f8d45b239b7d2a6993043afc5fb7075b8602e66132f9926406aca35fcfee6ba",
+        "skipped_cases": []
+      },
+      {
+        "name": "com.pandora.server.tests.UserTeamServiceTest",
+        "tests": 39,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "xml_sha256": "d8822885b3f3fdde902e0d372f82b2f807b0a1054a391ee5c1c8f604a6faea94",
+        "skipped_cases": []
+      }
+    ]
+  },
+  "environment": {
+    "java": "24.0.1",
+    "maven": "3.9.10",
+    "mysql": "9.3",
+    "database": "pandora_test_core_d_20261118",
+    "port": 23366
+  },
+  "limits": "Original D 285-test evidence stays historical. CI uses Java17/MySQL8.4; remote rerun must be checked separately."
+}
