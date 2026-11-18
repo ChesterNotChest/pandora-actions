@@ -63,3 +63,19 @@ class CoverageTest(unittest.TestCase):
         self.assertEqual(json.loads(output.read_text())['frontend']['line']['percent'], 0)
         self.path.write_text('invalid', encoding='utf-8')
         self.assertNotEqual(subprocess.run(args, capture_output=True).returncode, 0)
+
+    def test_baseline_below_does_not_fail_or_hide_the_delta(self):
+        self.path.write_text('SF:lib/business.dart\nDA:1,0\nend_of_record', encoding='utf-8')
+        baseline = Path(self.temp.name) / 'baseline.json'
+        baseline.write_text(json.dumps({
+            'coverage': {'frontend': {'line': {'percent': 99.0}}},
+        }), encoding='utf-8')
+        output = Path(self.temp.name) / 'out.json'
+        script = Path(__file__).resolve().parents[1] / 'report_coverage.py'
+        result = subprocess.run([
+            sys.executable, str(script), '--lcov', str(self.path),
+            '--output', str(output), '--baseline', str(baseline),
+        ], capture_output=True, text=True)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn('-99.00 pp', result.stdout)
+        self.assertEqual(json.loads(output.read_text())['frontend']['line']['percent'], 0)

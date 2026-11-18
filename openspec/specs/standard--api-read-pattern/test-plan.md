@@ -35,9 +35,11 @@ Mapping only. `[X]` 表示对应测试已核对存在；`[ ]` 表示尚无确认
 #### Scenario: 以人员列表与人员详情为例
 
 - Test/check:
-  - [ ] 未找到人员域成对的列表/详情用例
-- Assertion scope: 暂无。
-- Coverage note: 现有人员相关用例只覆盖关系读取，没有同时断言人员列表摘要与人员详情字段差异。
+  - [X] pandora_server/src/com/pandora/server/tests/UserServiceTest.java::summaryCarriesNoAffiliationFields
+  - [X] pandora_server/src/com/pandora/server/tests/UserServiceTest.java::detailReturnsActiveAffiliationProjection
+  - [X] pandora_server/src/com/pandora/server/tests/UserControllerTest.java::detailExposesProfileFieldsWithoutAge
+- Assertion scope: 人员列表摘要 `UserDtos.Summary` 不包含 departments/teams 归属字段；人员详情返回有效的部门/团队归属投影，并暴露资料字段而不暴露年龄。
+- Coverage note: 未用同一个真实请求同时抓取列表项与详情做逐字段对照；摘要与详情形状由各自服务/控制器用例证明。
 
 ### Requirement: 集合与详情使用同一资源权限
 
@@ -98,9 +100,9 @@ Mapping only. `[X]` 表示对应测试已核对存在；`[ ]` 表示尚无确认
 #### Scenario: 特殊字符按字面匹配
 
 - Test/check:
-  - [ ] 未找到特殊字符（`%`、`_`、引号）字面匹配的测试
-- Assertion scope: 暂无。
-- Coverage note: 现有用例覆盖大小写与 trim，未覆盖 LIKE 通配符转义。
+  - [X] pandora_server/src/com/pandora/server/tests/UserServiceTest.java::searchSpecialCharactersAreLiteral
+- Assertion scope: `%`、`_`、`!` 作为关键词时按字面匹配，`%` 不展开为任意字符、`_` 不展开为单字符通配。
+- Coverage note: 覆盖人员搜索；任务侧另有 `TaskServiceTest.listKeywordTreatsPercentAndUnderscoreLiterally`，未把两者合并为一个参数化用例。
 
 #### Scenario: 未声明字段不参与搜索
 
