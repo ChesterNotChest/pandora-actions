@@ -168,21 +168,19 @@ class _TaskOverviewPageState extends State<TaskOverviewPage> {
   Future<void> _pin(OverviewTask task) async {
     if (_pinOperations.containsKey(task.id)) return;
     final repository = widget.repository;
-    final generation = _generation;
     final operation = Object();
     setState(() => _pinOperations[task.id] = operation);
     try {
       await repository.setPinned(task.id, !task.pinned);
-      if (!mounted ||
-          !identical(repository, widget.repository) ||
-          generation != _generation) {
+      if (!mounted || !identical(repository, widget.repository)) {
         return;
       }
+      // Query changes invalidate reads, not a write for the same account.
+      // Re-read with the current filters rather than applying an old snapshot.
+      _searchTimer?.cancel();
       await _refresh();
     } catch (error) {
-      if (mounted &&
-          identical(repository, widget.repository) &&
-          generation == _generation) {
+      if (mounted && identical(repository, widget.repository)) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(

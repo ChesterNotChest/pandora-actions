@@ -128,7 +128,7 @@
 
 - Test/check:
   - [ ] pandora_actions/test/field/task_overview/task_personal_preferences_test.dart::pin stale context
-- Assertion scope: 用延迟请求切换筛选及repository账号实例，断言旧响应不污染新列表
+- Assertion scope: 用延迟写入切换关键词及状态筛选，断言同账号成功按当前条件重读第一页并可取消置顶、失败仍提示；切换repository账号实例后旧写入成功/失败均不刷新新账号或显示旧账号提示，旧列表读取响应不污染新列表
 
 ## backend--task
 

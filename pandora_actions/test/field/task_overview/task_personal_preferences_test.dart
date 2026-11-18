@@ -12,7 +12,10 @@ class PinRepo implements TaskOverviewRepository {
   bool fail = false;
   int writes = 0;
   final pages = <int>[];
+  final keywords = <String?>[];
+  final selections = <Set<TaskStatus>>[];
   Completer<void>? gate;
+  Completer<OverviewPage>? readGate;
   @override
   Future<void> setPinned(String id, bool value) async {
     writes++;
@@ -30,6 +33,9 @@ class PinRepo implements TaskOverviewRepository {
     OverviewPeriod period = OverviewPeriod.all,
   }) async {
     pages.add(page);
+    keywords.add(keyword);
+    selections.add(Set.of(statuses ?? TaskStatus.values));
+    if (readGate case final pending?) return pending.future;
     return OverviewPage(
       items: [
         OverviewTask(
@@ -155,28 +161,88 @@ void main() {
     tester.view.devicePixelRatio = 1;
     tester.view.physicalSize = const Size(390, 844);
     addTearDown(tester.view.reset);
-    final old = PinRepo()..gate = Completer<void>();
-    await pump(tester, old);
-    await tester.tap(find.byKey(const ValueKey('task-pin-1')));
+    final button = find.byKey(const ValueKey('task-pin-1'));
+    for (final style in FieldVisualStyle.values) {
+      await tester.pumpWidget(const SizedBox.shrink());
+      final repo = PinRepo()..gate = Completer<void>();
+      await pump(tester, repo, style: style);
+      await tester.tap(button);
+      await tester.pump();
+      await tester.enterText(find.byType(TextField), '新筛选');
+      await tester.pump(const Duration(milliseconds: 350));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('status-dropdown')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('filter-closed')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('status-done')));
+      await tester.pumpAndSettle();
+      final calls = repo.pages.length;
+      repo.gate!.complete();
+      await tester.pumpAndSettle();
+      expect(repo.pages.length, calls + 1);
+      expect(repo.pages.last, 0);
+      expect(repo.keywords.last, '新筛选');
+      expect(repo.selections.last, isNot(contains(TaskStatus.closed)));
+      expect(find.text('取消置顶'), findsOneWidget);
+      repo.gate = null;
+      await tester.tap(button);
+      await tester.pumpAndSettle();
+      expect(repo.pinned, isFalse);
+
+      // Same-account failure remains visible after another search change.
+      repo.fail = true;
+      repo.gate = Completer<void>();
+      await tester.tap(button);
+      await tester.pump();
+      await tester.enterText(find.byType(TextField), '失败筛选');
+      await tester.pump(const Duration(milliseconds: 350));
+      await tester.pumpAndSettle();
+      repo.gate!.complete();
+      await tester.pumpAndSettle();
+      expect(find.text('置顶保存失败，请重试。'), findsOneWidget);
+      expect(repo.pinned, isFalse);
+      expect(find.text('取消置顶'), findsNothing);
+    }
+
+    for (final fail in [false, true]) {
+      await tester.pumpWidget(const SizedBox.shrink());
+      final old = PinRepo()
+        ..fail = fail
+        ..gate = Completer<void>();
+      await pump(tester, old);
+      await tester.tap(button);
+      await tester.pump();
+      final next = PinRepo();
+      await pump(tester, next);
+      final calls = next.pages.length;
+      old.gate!.complete();
+      await tester.pumpAndSettle();
+      expect(next.pages.length, calls);
+      expect(next.writes, 0);
+      expect(next.pinned, isFalse);
+      expect(find.text('取消置顶'), findsNothing);
+      expect(find.text('置顶保存失败，请重试。'), findsNothing);
+    }
+
+    // A pre-write read finishing last must not overwrite the fresh result.
+    await tester.pumpWidget(const SizedBox.shrink());
+    final repo = PinRepo()..gate = Completer<void>();
+    await pump(tester, repo);
+    await tester.tap(button);
     await tester.pump();
-    await tester.enterText(find.byType(TextField), '新筛选');
+    final staleRead = Completer<OverviewPage>();
+    repo.readGate = staleRead;
+    await tester.enterText(find.byType(TextField), '延迟筛选');
     await tester.pump(const Duration(milliseconds: 350));
+    repo.readGate = null;
+    repo.gate!.complete();
     await tester.pumpAndSettle();
-    final calls = old.pages.length;
-    old.gate!.complete();
+    expect(find.text('取消置顶'), findsOneWidget);
+    staleRead.complete(const OverviewPage(items: [], total: 0, last: true));
     await tester.pumpAndSettle();
-    expect(old.pages.length, calls);
-    expect(find.text('取消置顶'), findsNothing);
-    old.gate = Completer<void>();
-    await tester.tap(find.byKey(const ValueKey('task-pin-1')));
-    await tester.pump();
-    final next = PinRepo();
-    await pump(tester, next);
-    old.gate!.complete();
-    await tester.pumpAndSettle();
-    expect(next.writes, 0);
-    expect(next.pinned, isFalse);
-    expect(find.text('取消置顶'), findsNothing);
+    expect(find.text('取消置顶'), findsOneWidget);
+    expect(repo.keywords.last, '延迟筛选');
     expect(tester.takeException(), isNull);
   });
 }
