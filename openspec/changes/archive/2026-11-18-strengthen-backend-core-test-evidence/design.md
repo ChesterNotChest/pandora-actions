@@ -2,7 +2,7 @@
 
 ## Context
 
-基线 dev 09394af1，42 个选定核心类、227 个 public 方法。首轮 1270 项、1269 通过、1 跳过（历史）；旧发布 1383/1（1 失败、1 跳过，历史）；当前共享全量 1688/0/0/1（最后触达后端源的 9d296b71；33b302c0 与 3a42284f 的 pandora_server/src 与之相同，真实模型测试跳过）。静态直接调用仅提供候选，不能确认断言含义；静态方法、间接调用及同一测试内多输入会导致漏计。
+基线 dev 09394af1，42 个选定核心类、227 个 public 方法。首轮 1270 项、1269 通过、1 跳过（历史）；旧发布 1383/1（1 失败、1 跳过，历史）；1688/0/0/1 是**节假日来源自动抓取改造之前**的共享全量结果（最后触达后端源的 9d296b71；33b302c0 与 3a42284f 的 pandora_server/src 与之相同，真实模型测试跳过）。改造后尚未重跑全量，当前只确认 `*Holiday*Test,BusinessTimePartitionTest` 定向 165 项通过（含节假日 113 项）。静态直接调用仅提供候选，不能确认断言含义；静态方法、间接调用及同一测试内多输入会导致漏计。
 
 ## Goals / Non-Goals
 
@@ -17,7 +17,7 @@ Non-Goals：改生产实现；为无输入的 getter/生成器伪造异常输入
 3. 审核规则的无效身份使用负 actorId，不把 null 依赖导致的 NPE 作为业务异常；验证短路不读取身份事实。不对 requiresReview(creator) 无负身份合同强行增加新要求。
 4. 日志门面用真实 JournalService、依赖 JournalWriter/JournalReportPort 用 mock；验证保存顺序、最小/空标签集合转发、写入拒绝不调投递、投递抛错/null 不反转原文提交结果。
 5. 用清单记录每个新增测试的被测签名、类别、输入、预期、是否业务异常/仅前置条件、执行来源。每条测试为独立 @Test，不把循环次数当用例数。
-6. 唯一报告保持原样，不把运行结果写回报告；当前共享全量结果由 `complete-backend-core-test-coverage` 写入其 `openspec/changes/complete-backend-core-test-coverage/evidence/current-run-results.json`，本变更只引用其中的四个类级结果，不写入该共享记录。`complete-backend-core-test-coverage` 已将 09394af1 的 1383/1 CSV/JUnit/JaCoCo/覆盖率图/中期报告 DOCX/退出码/manifest 移入 `evidence/historical/`，不得称为 current。
+6. 唯一报告保持原样，不把运行结果写回报告；改造前共享全量结果由 `complete-backend-core-test-coverage` 写入其 `openspec/changes/complete-backend-core-test-coverage/evidence/current-run-results.json`，本变更只引用其中的四个类级结果，不写入该共享记录。`complete-backend-core-test-coverage` 已将 09394af1 的 1383/1 CSV/JUnit/JaCoCo/覆盖率图/中期报告 DOCX/退出码/manifest 移入 `evidence/historical/`，不得称为 current；1688 也不是改造后当前树的全量结果。
 7. 独立 review：旧 `review.md` 仅覆盖初始计划；test-plan 勾选和证据归属更新后，必须由新的 fresh-context reviewer 重新审阅，旧 APPROVE 不得用于归档。
 
 ## Risks / Trade-offs

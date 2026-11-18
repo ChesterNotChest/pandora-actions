@@ -1,4 +1,4 @@
-﻿signature,batch,included_in_core_check,exclusion_reason,minimum_semantic_cases,state
+signature,batch,included_in_core_check,exclusion_reason,minimum_semantic_cases,state
 "AuthService.login(String, String, String)",B1,True,,3,verified
 "AuthService.loginAdminConsole(String, String, String)",B1,True,,3,verified
 AuthService.refresh(String),B1,True,,3,verified
@@ -202,17 +202,17 @@ InsightRetryService.retry(UserFact),B4,True,,3,verified
 AsyncReportGenerationService.submit(JournalView),B4,True,,3,verified
 BusinessTime.now(),B4,False,无外部输入，返回注入时钟时刻；保留性质测试。,0,excluded
 BusinessTime.zone(),B4,False,无外部输入，返回注入时区；保留性质测试。,0,excluded
-BusinessTime.dateOf(Instant),B4,True,,3,verified_nb
+BusinessTime.dateOf(Instant),B4,True,,3,verified
 BusinessTime.startOfDay(LocalDate),B4,True,,3,verified_nb
-"BusinessTime.withTimeOfDayFrom(Instant, Instant)",B4,True,,3,verified_nb
-"BusinessTime.effectiveEnd(Instant, boolean)",B4,True,,3,verified_nb
+"BusinessTime.withTimeOfDayFrom(Instant, Instant)",B4,True,,3,verified
+"BusinessTime.effectiveEnd(Instant, boolean)",B4,True,,3,verified
 BusinessTime.startOfMonth(YearMonth),B4,True,,3,verified_nb
-BusinessTime.startOfNextMonth(YearMonth),B4,True,,3,verified_nb
+BusinessTime.startOfNextMonth(YearMonth),B4,True,,3,verified
 "BusinessTime.requireMillisecondPrecision(Instant, String)",B4,True,,3,verified
 BusinessTime.truncateToMillis(Instant),B4,True,,3,verified_nb
 "BusinessTime.parseApiInstant(String, String)",B4,True,,3,verified
 BusinessTime.parseApiOffsetDateTime(String),B4,True,,3,verified
-BusinessTime.formatInstant(Instant),B4,True,,3,verified_nb
+BusinessTime.formatInstant(Instant),B4,True,,3,verified
 "Paging.requireValid(int, int)",B4,True,,3,verified
 HolidayCalendarService.refresh(HolidayCalendarSource),B4,True,,3,verified
 HolidayCalendarService.refresh(HolidayCalendarSourcePlan),B4,True,,3,verified

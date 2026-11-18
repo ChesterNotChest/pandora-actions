@@ -1309,8 +1309,9 @@ skip_specs=true，无新增/修改业务场景，不编造 delta spec 映射。�
 
   - Test/check:
     - [x] `HolidayCalendarServiceTest.java::rangeIsLeftClosedRightOpenAndCrossesYear`
-    - [x] `HolidayCalendarServiceTest.java::crossYearConflictIsUnknownWithEvidence`
-  - Assertion scope: 跨年范围合并并按日期排序；冲突日期 UNKNOWN 且保留来源冲突证据。
+    - [x] `HolidayCnRemoteSourceTest.java::normalLoadUsesNewerYearForTypeConflictAndBoundedRequests`
+    - [x] `HolidayCnRemoteSourceTest.java::newerYearWinsNameConflictForSameType`
+  - Assertion scope: 跨年范围按日期排序；holiday-cn 跨年度同日类型或名称冲突采用较新年度文件；每次加载按年度固定请求。
 
 ### Requirement: 来源可替换并披露数据可靠性
 
@@ -1319,19 +1320,32 @@ skip_specs=true，无新增/修改业务场景，不编造 delta spec 映射。�
   - Test/check:
     - [x] `HolidayCalendarServiceTest.java::refreshFailureKeepsLastGoodSnapshot`
     - [x] `HolidayCalendarServiceTest.java::refreshInvalidSourceDirectlyPublishesErrorWithoutSnapshot`
-    - [x] `HolidayCalendarServiceTest.java::crossYearConflictIsUnknownWithEvidence`
-    - [x] `HolidayCalendarServiceTest.java::crossYearConflictDoesNotReplaceCompleteSnapshot`
     - [x] `HolidayCalendarServiceTest.java::staleSnapshotRequiresExplicitOptIn`
-  - Assertion scope: 坏数据/刷新失败保留最后良好快照并记录错误；冲突日期 UNKNOWN 并保留证据；过期快照日期 UNKNOWN(STALE_SNAPSHOT)，需显式 ALLOW_STALE，刷新后恢复。
-  - Coverage note: 未构造“获取超时且已有快照”的分支；过期/新鲜度边界由 staleSnapshotRequiresExplicitOptIn 覆盖。
+    - [x] `HolidayRemoteRefreshTest.java::refreshFailureRetainsLastSuccessfulSnapshotsAndExposesError`
+    - [x] `HolidayCnRemoteSourceTest.java::requiredYearFailuresAreSourceErrorsAndDoNotPublishPartialData`
+    - [x] `HolidayCalendarRemoteSourceTest.java::missingOrFailedYearIsASourceError`
+  - Assertion scope: 坏数据/网络失败保留最后良好快照并记录错误；远程适配器整份失败不发布部分数据；过期快照日期 UNKNOWN(STALE_SNAPSHOT)，需显式 ALLOW_STALE，刷新后恢复。
+  - Coverage note: 网络超时由注入替身抛 `SOURCE_UNAVAILABLE` 覆盖，不使用真实外网。
 
 #### Scenario: 发布前的未来年度
 
   - Test/check:
     - [x] `HolidayCalendarFallbackSnapshotTest.java::fallbackConnectsToServiceWithoutFabricatingOrdinaryDays`
     - [x] `HolidayCalendarServiceTest.java::outsideCoverageIsUnknownNotWeekend`
-  - Assertion scope: 2027-12-01 与 2028-01-01 无可信覆盖时返回 Unknown；覆盖外返回 BEFORE/AFTER_COVERAGE 原因，不伪造普通日。
-  - Coverage note: 未来年度未单独断言年度未支持原因码，仅断言 Unknown 与覆盖外原因。
+    - [x] `HolidayCnRemoteSourceTest.java::unpublishedNextYearCapsCoverageAtDecemberFirst`
+  - Assertion scope: 2027-12-01 与 2028-01-01 无可信覆盖时返回 Unknown；覆盖外返回 BEFORE/AFTER_COVERAGE 原因，不伪造普通日；holiday-cn 次年文件 404 时只截止到当前年 12-01。
+  - Coverage note: 未单独断言年度未支持原因码。
+
+#### Scenario: 自动获取、后台刷新和查询隔离
+
+  - Test/check:
+    - [x] `HolidayRemoteWiringTest.java::remoteConfigStartsFromBootstrapThenRefreshesOrRetainsSafely`
+    - [x] `HolidayRemoteWiringTest.java::refreshRecalculatesYearWindowAfterBusinessYearRollover`
+    - [x] `HolidayRemoteRefreshTest.java::normalQueriesUseLoadedDataAndRefreshUpdatesWithoutPerDateRequests`
+    - [x] `HolidaySourceYearsTest.java::resolvesEveryYearFromSourceEarliestThroughCurrentYear`
+    - [x] `HolidaySourceYearsTest.java::recalculatesAcrossBusinessYearBoundary`
+    - [x] `HolidaySourceYearsTest.java::doesNotApplyAnArtificialFiftyYearCap`
+  - Assertion scope: 启动使用本地基线，HTTP 替身零请求；后台刷新从来源最早年份到当前业务年份按年请求并更新，跨年后自动纳入新年份和次年探测；查询不增加请求；连续刷新只增加一轮年度请求；不设人为 50 年上限。
 
 #### Scenario: 公共接口返回未知日期
 

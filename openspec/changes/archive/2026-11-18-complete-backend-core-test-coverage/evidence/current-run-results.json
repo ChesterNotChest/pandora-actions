@@ -10,8 +10,9 @@
     "head_short": "3a42284f",
     "head_subject": "- AMEND 精简测试用例表的辅助引用"
   },
-  "current_full_run": {
+  "previous_full_run_1688": {
     "kind": "backend_full_clean_verify",
+    "historical_note": "Pre-holiday historical full run; not the current full run. Current full run is 1715.",
     "build_result": "BUILD SUCCESS",
     "exit_code": 0,
     "exit_code_file": ".cache/pr75-current-full-configured-1118.exit",
@@ -144,13 +145,96 @@
     "database_evidence": "log lines 811/819/823 show jdbc:mysql://127.0.0.1:3306/pandora_test_final_1118",
     "migration_database_evidence": "log line 685 shows jdbc:mysql://127.0.0.1:3306/pandora_test_final_migration_1118"
   },
+  "current_full_run": {
+    "kind": "backend_full_clean_verify",
+    "build_result": "BUILD SUCCESS",
+    "exit_code": 0,
+    "exit_code_source": "operator-reported full run; log reports exit 0",
+    "runtime_code_head": {
+      "commit": "65315df2aea6ebe52a7109ecffc21ee96f203add",
+      "short": "65315df2",
+      "subject": "- AMEND 更新节假日后台来源规格"
+    },
+    "workspace_state": "runtime code tree at HEAD 65315df2; archived report/document changes were uncommitted at run time",
+    "command": "mvnw.cmd -B -ntp -Dspring.datasource.password= clean verify",
+    "working_directory": "pandora_server",
+    "environment": {
+      "PANDORA_MYSQL_TEST": "true",
+      "DB_HOST": "127.0.0.1",
+      "DB_PORT": "3306",
+      "DB_USER": "root",
+      "DB_PASSWORD": "",
+      "DB_NAME": "pandora_test_final_1118",
+      "TEST_DB_NAME": "pandora_test_final_1118",
+      "TEST_MIGRATION_DB_NAME": "pandora_test_final_migration_1118"
+    },
+    "database": "isolated local MySQL pandora_test_final_1118",
+    "migration_database": "pandora_test_final_migration_1118",
+    "finished_at": "2026-11-18T15:58:41+08:00",
+    "tests_run": 1715,
+    "passed": 1714,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 1,
+    "skipped_tests": [
+      "com.pandora.server.tests.ReportRevisionRealModelTest#correctsAttributionThroughRealModel"
+    ],
+    "real_model": {
+      "skipped_test": "ReportRevisionRealModelTest#correctsAttributionThroughRealModel",
+      "reason": "AI_REAL_MODEL_TEST not set"
+    },
+    "log": {
+      "repo_path": ".cache/pr75-full-current-mysql-1118.log",
+      "path": "E:\\AI\\pandora-actions\\.cache\\pr75-full-current-mysql-1118.log"
+    },
+    "note": "Current full clean verify after holiday automation work. previous_full_run_1688 remains historical. Only the real-model test was skipped because AI_REAL_MODEL_TEST was not set."
+  },
+  "latest_targeted_run": {
+    "kind": "backend_holiday_and_time_targeted",
+    "workspace": "E:\\AI\\pandora-actions",
+    "branch": "test-final-test",
+    "workspace_state": "holiday code/tests were uncommitted at run time; no commit SHA is recorded for this run",
+    "command": ".\\mvnw.cmd -B -ntp \"-Dtest=*Holiday*Test,BusinessTimePartitionTest\" -DfailIfNoTests=false test",
+    "working_directory": "pandora_server",
+    "finished_at": "2026-11-18T15:34:34+08:00",
+    "log": ".cache/holiday-current-focused-1118.log",
+    "jdk": "OpenJDK 17.0.11",
+    "tests_run": 165,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0,
+    "exit_code": 0,
+    "classes": {
+      "BusinessTimePartitionTest": 52,
+      "HolidayCalendarApiTest": 6,
+      "HolidayCalendarBoundaryContractTest": 9,
+      "HolidayCalendarConcurrencyTest": 1,
+      "HolidayCalendarConfigTest": 1,
+      "HolidayCalendarDataValidationTest": 15,
+      "HolidayCalendarDegradationApiTest": 5,
+      "HolidayCalendarFallbackConcurrencyTest": 2,
+      "HolidayCalendarFallbackServiceTest": 17,
+      "HolidayCalendarFallbackSnapshotTest": 4,
+      "HolidayCalendarFallbackWiringTest": 1,
+      "HolidayCalendarFixtureTest": 3,
+      "HolidayCalendarRemoteSourceTest": 7,
+      "HolidayCalendarServiceTest": 14,
+      "HolidayCnRemoteSourceTest": 5,
+      "HolidayRemoteRefreshTest": 3,
+      "HolidayRemoteWiringTest": 2,
+      "HolidaySnapshotWiringTest": 1,
+      "HolidaySourceYearsTest": 4,
+      "LocalHolidaySnapshotSourceTest": 13
+    },
+    "note": "Targeted run was executed in the test-final-test working tree while holiday changes were still uncommitted; no commit SHA is claimed. previous_full_run_1688 remains historical; current_full_run is the later 1715 full run."
+  },
   "method_ledger": {
     "source": "method-scope.csv",
     "scope_total": 227,
     "included": 224,
     "out_of_scope": 3,
-    "verified": 203,
-    "verified_nb": 9,
+    "verified": 208,
+    "verified_nb": 4,
     "internal_excluded": 12,
     "excluded_total": 15,
     "pending": 0,
@@ -189,21 +273,21 @@
       "B4": {
         "scope": 31,
         "included": 29,
-        "verified": 20,
-        "verified_nb": 9,
+        "verified": 25,
+        "verified_nb": 4,
         "internal_excluded": 0,
         "out_of_scope": 2,
         "pending": 0,
         "failed": 0
       }
     },
-    "arithmetic": "203 verified + 9 verified_nb + 12 internal_excluded = 224 included; + 3 out_of_scope = 227 total; 0 pending, 0 failed.",
+    "arithmetic": "208 verified + 4 verified_nb + 12 internal_excluded = 224 included; + 3 out_of_scope = 227 total; 0 pending, 0 failed.",
     "state_mapping": "B2-pr75-method-evidence.json uses state=excluded for 10 internal helpers; method-scope.csv keeps state=excluded with included_in_core_check=True. The 3 out_of_scope methods use state=excluded with included_in_core_check=False.",
     "basis": [
       "B1: proposal/tasks/report current confirmation; 50 verified + 1 out_of_scope (PasswordPolicy.generateInitial()).",
       "B2: evidence/B2-pr75-method-evidence.json; 65 verified + 10 internal excluded, 0 pending.",
       "B3: tasks.md 2.4 and report confirmation; 68 verified + 2 internal excluded (JournalWriter.rewrite, JournalService.save 4-arg), 0 pending.",
-      "B4: evidence/method-evidence-B4.json; 20 verified + 9 verified_nb + 2 out_of_scope (BusinessTime.now/zone)."
+      "B4: evidence/method-evidence-B4.json; 25 verified + 4 verified_nb + 2 out_of_scope (BusinessTime.now/zone). dateOf/withTimeOfDayFrom/effectiveEnd/startOfNextMonth/formatInstant now have DateTimeException extreme-value cases; startOfDay/startOfMonth/truncateToMillis/LocalHolidaySnapshotSource.sourceId keep documented no-exception semantics."
     ]
   },
   "historical_artifacts": [
@@ -379,20 +463,21 @@
     "owner_scope": "This change owns the shared 227-method ledger, the full-run/coverage summary, the historical split, and the sole use-case report.",
     "shared_scope": "strengthen-backend-core-test-evidence owns only its four partition test classes and 85 test-plan locators. It may cite this shared full run only for its class-level 85/85 result; it does not own the 227-method ledger or the sole report.",
     "sole_report": "evidence/后端核心业务测试用例报告.md",
-    "sole_report_modified": false,
-    "historical_note": "All files under evidence/historical are 09394af1-baseline or earlier-run records and must not be cited as current 1688 results."
+    "sole_report_modified": true,
+    "historical_note": "All files under evidence/historical are 09394af1-baseline or earlier-run records and must not be cited as current full-run results. previous_full_run_1688 is also historical; current_full_run is 1715."
   },
   "limitations": [
-    "The log does not embed the argv or run-time HEAD SHA; command and operator-reported 33b302c0 come from the prior record. The last backend-source commit before the run is 9d296b71, and pandora_server/src is identical at 9d296b71, 33b302c0, and current HEAD 3a42284f.",
-    "The dedicated real-model test was skipped; no real paid-model call is claimed for the 1688 run.",
-    "Surefire XML/HTML and JaCoCo HTML were not copied into the repository; only totals, class-level partition results, and hashes are recorded.",
-    "The sole report was not modified. This JSON is the run/ledger record, not a replacement report.",
+    "For previous_full_run_1688, the log did not embed the argv or run-time HEAD SHA; command and operator-reported 33b302c0 come from the prior record. The last backend-source commit before that run is 9d296b71, and pandora_server/src is identical at 9d296b71, 33b302c0, and 3a42284f.",
+    "The dedicated real-model test was skipped; no real paid-model call is claimed for previous_full_run_1688 or current_full_run.",
+    "For previous_full_run_1688, Surefire XML/HTML and JaCoCo HTML were not copied into the repository; only totals, class-level partition results, and hashes are recorded.",
+    "This JSON is the run/ledger record, not a replacement for the sole report; the report is maintained separately.",
     "Historical 1383/1 artifacts are retained for audit only; the 1 failure (D-001) was later fixed and is not a current failure."
   ],
   "report_locator_crosscheck": {
     "report": "后端核心业务测试用例报告.md",
     "report_sha256": "d494fd919d6bedec4dced0860180eea43e2da9b717ece4933df0025b60f8edcc",
-    "source": "local Surefire XML from current_full_run",
+    "crosscheck_scope": "Historical crosscheck of the previous_full_run_1688 Surefire results and the report snapshot above; not re-run for current_full_run 1715.",
+    "source": "local Surefire XML from previous_full_run_1688",
     "recognized_locator_syntax": "ClassTest#method (JUnit parameter suffix ignored)",
     "recognized_references": 700,
     "unique_locators": 536,
@@ -554,10 +639,11 @@
     ]
   },
   "reproduction_recipe": {
-    "status": "Reconstruction of conditions for a future rerun, not a claim that the historical shell command and all environment values were captured. Not executed as part of this documentation edit.",
+    "status": "Validated by the current 1715 full run; retained for future rerun.",
     "working_directory": "pandora_server",
-    "prerequisites": "Dedicated isolated local MySQL at 127.0.0.1:3306 with root/empty password; a pre-created disposable pandora_test_final_1118 schema and permission to create and drop migration test schemas. Test fixtures modify and can delete test data; never use a development or production database. Adjust isolated account/password when applicable.",
+    "prerequisites": "PANDORA_MYSQL_TEST=true enables MySQL tests. Dedicated isolated local MySQL at 127.0.0.1:3306 with root/empty password; a pre-created disposable pandora_test_final_1118 schema and permission to create and drop migration test schemas. Test fixtures modify and can delete test data; never use a development or production database. Adjust isolated account/password when applicable.",
     "powershell": [
+      "$env:PANDORA_MYSQL_TEST = \"true\"",
       "$env:DB_HOST = \"127.0.0.1\"",
       "$env:DB_PORT = \"3306\"",
       "$env:DB_USER = \"root\"",
@@ -567,6 +653,6 @@
       "$env:TEST_MIGRATION_DB_NAME = \"pandora_test_final_migration_1118\"",
       ".\\mvnw.cmd -B -ntp -Dspring.datasource.password= clean verify"
     ],
-    "source": "DB_NAME via application-test.yml; TEST_DB_NAME, DB_HOST/PORT/USER and TEST_MIGRATION_DB_NAME via test fixtures; database names and port from current full run record/log. Historical command was reported by operator; no shell argv was captured."
+    "source": "Current full run facts: PANDORA_MYSQL_TEST, DB_HOST/PORT/USER/PASSWORD, DB_NAME, TEST_DB_NAME and TEST_MIGRATION_DB_NAME; DB_NAME is also read via application-test.yml."
   }
 }

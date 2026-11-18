@@ -2,7 +2,7 @@
   "batch": "B4",
   "scope_source": "openspec/changes/complete-backend-core-test-coverage/evidence/method-scope.csv",
   "scope_rows": "198-228",
-  "scope_note": "B4 共 31 行：29 个纳入签名、2 个无外部输入排除（BusinessTime.now/zone）。本文件是独立 B4 证据，不修改共享 method-scope.csv、method-evidence.json 或 audit-B4.json。",
+  "scope_note": "B4 共 31 行：29 个纳入签名、2 个无外部输入排除（BusinessTime.now/zone）。本文件与共享 method-scope.csv 同步更新；不修改 method-evidence.json 或 audit-B4.json。",
   "run": {
     "command": ".\\mvnw.cmd -B -ntp \"-Dtest=AsyncReportGenerationServiceTest,HolidayCalendarBoundaryContractTest,LocalHolidaySnapshotSourceTest,InsightServiceTest,BusinessTimePartitionTest,CoreInputPartitionTest,HolidayCalendarServiceTest,HolidayCalendarFallbackServiceTest,HolidayCalendarDataValidationTest\" test",
     "working_directory": "pandora_server",
@@ -25,16 +25,54 @@
       "LocalHolidaySnapshotSourceTest": {"tests": 13, "failures": 0, "errors": 0, "skipped": 0}
     }
   },
+  "latest_targeted_run": {
+    "command": ".\\mvnw.cmd -B -ntp \"-Dtest=*Holiday*Test,BusinessTimePartitionTest\" -DfailIfNoTests=false test",
+    "working_directory": "pandora_server",
+    "branch": "test-final-test",
+    "workspace_state": "holiday code/tests were uncommitted at run time; no commit SHA is recorded for this run",
+    "finished_at": "2026-11-18T15:34:34+08:00",
+    "log": ".cache/holiday-current-focused-1118.log",
+    "jdk": "OpenJDK 17.0.11",
+    "tests_run": 165,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0,
+    "exit_code": 0,
+    "classes": {
+      "BusinessTimePartitionTest": {"tests": 52, "failures": 0, "errors": 0, "skipped": 0},
+      "HolidayCalendarApiTest": {"tests": 6, "failures": 0, "errors": 0, "skipped": 0},
+      "HolidayCalendarBoundaryContractTest": {"tests": 9, "failures": 0, "errors": 0, "skipped": 0},
+      "HolidayCalendarConcurrencyTest": {"tests": 1, "failures": 0, "errors": 0, "skipped": 0},
+      "HolidayCalendarConfigTest": {"tests": 1, "failures": 0, "errors": 0, "skipped": 0},
+      "HolidayCalendarDataValidationTest": {"tests": 15, "failures": 0, "errors": 0, "skipped": 0},
+      "HolidayCalendarDegradationApiTest": {"tests": 5, "failures": 0, "errors": 0, "skipped": 0},
+      "HolidayCalendarFallbackConcurrencyTest": {"tests": 2, "failures": 0, "errors": 0, "skipped": 0},
+      "HolidayCalendarFallbackServiceTest": {"tests": 17, "failures": 0, "errors": 0, "skipped": 0},
+      "HolidayCalendarFallbackSnapshotTest": {"tests": 4, "failures": 0, "errors": 0, "skipped": 0},
+      "HolidayCalendarFallbackWiringTest": {"tests": 1, "failures": 0, "errors": 0, "skipped": 0},
+      "HolidayCalendarFixtureTest": {"tests": 3, "failures": 0, "errors": 0, "skipped": 0},
+      "HolidayCalendarRemoteSourceTest": {"tests": 7, "failures": 0, "errors": 0, "skipped": 0},
+      "HolidayCalendarServiceTest": {"tests": 14, "failures": 0, "errors": 0, "skipped": 0},
+      "HolidayCnRemoteSourceTest": {"tests": 5, "failures": 0, "errors": 0, "skipped": 0},
+      "HolidayRemoteRefreshTest": {"tests": 3, "failures": 0, "errors": 0, "skipped": 0},
+      "HolidayRemoteWiringTest": {"tests": 2, "failures": 0, "errors": 0, "skipped": 0},
+      "HolidaySnapshotWiringTest": {"tests": 1, "failures": 0, "errors": 0, "skipped": 0},
+      "HolidaySourceYearsTest": {"tests": 4, "failures": 0, "errors": 0, "skipped": 0},
+      "LocalHolidaySnapshotSourceTest": {"tests": 13, "failures": 0, "errors": 0, "skipped": 0}
+    }
+  },
+  "run_note": "run 是节假日改造前的 B4 历史运行；latest_targeted_run 是当前节假日与 BusinessTime 定向运行，覆盖本次新增的 5 个 DateTimeException 越界用例。",
+  "test_source_sha256_note": "以下为当前工作区测试源哈希，不重写历史 run 的语义。",
   "test_source_sha256": {
     "pandora_server/src/com/pandora/server/tests/InsightServiceTest.java": "1232520b29025e1ecd5376287a00df84eb1420a5c4204fbe8dfa96dbe336aa92",
-    "pandora_server/src/com/pandora/server/tests/AsyncReportGenerationServiceTest.java": "395df85e7904a614dbdbdba7414de2e864ec6c048d63620a3d0686d0731f14b0",
-    "pandora_server/src/com/pandora/server/tests/BusinessTimePartitionTest.java": "b81453a626786d7958c2351eac0cf022d7bcddfb4312940f3ef0f1e93d1f40cc",
+    "pandora_server/src/com/pandora/server/tests/AsyncReportGenerationServiceTest.java": "59bf8b185a291252f72cfd5af5b2d4cb00fda647c98afaf6b1c6a3dba913ad98",
+    "pandora_server/src/com/pandora/server/tests/BusinessTimePartitionTest.java": "cea170624af6cd533db0e7b370d41134dde590df50fe1f16aac79b4ca37b270a",
     "pandora_server/src/com/pandora/server/tests/CoreInputPartitionTest.java": "d0d661246d606f7891b8855b9680c5c85bb1f7a52787db11bfc0e79ce9c2eaa9",
-    "pandora_server/src/com/pandora/server/tests/HolidayCalendarServiceTest.java": "f7c61313baed61105d77ed2c78b7c055cfd6be8ee56eea5140ad88aa6a19c869",
+    "pandora_server/src/com/pandora/server/tests/HolidayCalendarServiceTest.java": "87754e626fcebd961c5901472fcfde4f3d09510685da5e7e8c54156f32e51c8d",
     "pandora_server/src/com/pandora/server/tests/HolidayCalendarFallbackServiceTest.java": "b038b6a06a345bd8a5f3e2f924fff758b8f23553371b014784ed7ce687069993",
-    "pandora_server/src/com/pandora/server/tests/HolidayCalendarDataValidationTest.java": "ed862f427b4f4b996ad50893e60e4d5a0962412ff39cf4fcb1629133e9e69755",
-    "pandora_server/src/com/pandora/server/tests/HolidayCalendarBoundaryContractTest.java": "c2dbb8386dd7acec4af445642de5046e35163cecd9b50c598eb07b2ffee406ef",
-    "pandora_server/src/com/pandora/server/tests/LocalHolidaySnapshotSourceTest.java": "634edff4b2b086efc7ea32207b1c02e7ddce12bbcd0520073db7bc9a3ff8f0de"
+    "pandora_server/src/com/pandora/server/tests/HolidayCalendarDataValidationTest.java": "66e9a0a0eaf1753bce3624eebd959921567e41b42be8c41e4c60a6c62b6391b6",
+    "pandora_server/src/com/pandora/server/tests/HolidayCalendarBoundaryContractTest.java": "050d7edc719583433f7470a8b33bf32abea4a37c2de24fbbcb44e7b77105ed73",
+    "pandora_server/src/com/pandora/server/tests/LocalHolidaySnapshotSourceTest.java": "f191284712949c9d8b7a4c715ee28c15c8fac6b12541723ff0c1af2ac5d2f068"
   },
   "methods": [
     {
@@ -102,14 +140,15 @@
     {
       "signature": "BusinessTime.dateOf(Instant)",
       "spec": "openspec/specs/standard--backend-api-contract/spec.md",
-      "state": "verified_nb",
-      "categories": ["N", "B"],
+      "state": "verified",
+      "categories": ["N", "B", "E"],
       "cases": [
         {"kind": "N", "test": "BusinessTimePartitionTest::dateOfNormal", "assertion": "NOW=2026-11-17T02:03:04.123Z 在 +08:00 下映射为 2026-11-17。"},
         {"kind": "B", "test": "BusinessTimePartitionTest::dateOfBeforeMidnightBoundary", "assertion": "本地午夜前 1ms（15:59:59.999Z）仍属于 2026-11-17。"},
-        {"kind": "B", "test": "BusinessTimePartitionTest::dateOfMidnightBoundary", "assertion": "本地恰好午夜（16:00:00Z）进入 2026-11-18。"}
+        {"kind": "B", "test": "BusinessTimePartitionTest::dateOfMidnightBoundary", "assertion": "本地恰好午夜（16:00:00Z）进入 2026-11-18。"},
+        {"kind": "E", "test": "BusinessTimePartitionTest::dateOfOutOfRangeInstantRejected", "assertion": "Instant.MIN/MAX 在 +08:00 业务时区无法表示为 LocalDate，均抛 DateTimeException。"}
       ],
-      "limitations": "纯换算函数没有 SPEC 定义的业务异常输入；不把 null/极值 NPE 当异常证据。机械 N/B/E 判据在本方法上不适用。"
+      "limitations": "类型域极值已由 DateTimeException 越界用例覆盖；不把 null NPE 冒充业务异常。"
     },
     {
       "signature": "BusinessTime.startOfDay(LocalDate)",
@@ -126,26 +165,28 @@
     {
       "signature": "BusinessTime.withTimeOfDayFrom(Instant, Instant)",
       "spec": "openspec/specs/standard--backend-api-contract/spec.md",
-      "state": "verified_nb",
-      "categories": ["N", "B"],
+      "state": "verified",
+      "categories": ["N", "B", "E"],
       "cases": [
         {"kind": "N", "test": "BusinessTimePartitionTest::withTimeNormal", "assertion": "保留 timeSource 的 02:03:04.123Z 时分毫秒，改用 dateSource 的 2026-11-18 业务日期。"},
         {"kind": "B", "test": "BusinessTimePartitionTest::withTimeMillisBoundary", "assertion": "timeSource 为本地 23:59:59.999 时保留毫秒且不跨日。"},
-        {"kind": "B", "test": "BusinessTimePartitionTest::withTimeYearBoundary", "assertion": "dateSource 为本地 1 月 1 日、timeSource 为 00:00:00.001 时得到 2025-12-31T16:00:00.001Z。"}
+        {"kind": "B", "test": "BusinessTimePartitionTest::withTimeYearBoundary", "assertion": "dateSource 为本地 1 月 1 日、timeSource 为 00:00:00.001 时得到 2025-12-31T16:00:00.001Z。"},
+        {"kind": "E", "test": "BusinessTimePartitionTest::withTimeOutOfRangeInstantRejected", "assertion": "dateSource 或 timeSource 为 Instant.MIN/MAX 时，业务时区转换/组合溢出，抛 DateTimeException。"}
       ],
-      "limitations": "纯换算函数没有 SPEC 定义的业务异常输入；不制造 null NPE 证据。"
+      "limitations": "类型域极值已由 DateTimeException 越界用例覆盖；不制造 null NPE 证据。"
     },
     {
       "signature": "BusinessTime.effectiveEnd(Instant, boolean)",
       "spec": "openspec/specs/backend--task/spec.md",
-      "state": "verified_nb",
-      "categories": ["N", "B"],
+      "state": "verified",
+      "categories": ["N", "B", "E"],
       "cases": [
         {"kind": "N", "test": "BusinessTimePartitionTest::effectiveEndNormal", "assertion": "非全天任务原样返回 endTime。"},
         {"kind": "B", "test": "BusinessTimePartitionTest::effectiveEndLastMillisecondBoundary", "assertion": "全天任务取结束业务日最后一毫秒 15:59:59.999Z；传入已是最后一毫秒时保持幂等。"},
-        {"kind": "B", "test": "BusinessTimePartitionTest::effectiveEndLeapBoundary", "assertion": "闰日全天任务取 2024-02-29T15:59:59.999Z。"}
+        {"kind": "B", "test": "BusinessTimePartitionTest::effectiveEndLeapBoundary", "assertion": "闰日全天任务取 2024-02-29T15:59:59.999Z。"},
+        {"kind": "E", "test": "BusinessTimePartitionTest::effectiveEndAllDayOutOfRangeInstantRejected", "assertion": "allDay=false 对 Instant.MAX 原样返回；allDay=true 需解析下一业务日，抛 DateTimeException。"}
       ],
-      "limitations": "boolean 入参无第三分区；纯换算函数没有 SPEC 定义的业务异常输入。"
+      "limitations": "boolean 入参无第三分区；allDay=true 的类型域越界已由 DateTimeException 用例覆盖。"
     },
     {
       "signature": "BusinessTime.startOfMonth(YearMonth)",
@@ -162,14 +203,15 @@
     {
       "signature": "BusinessTime.startOfNextMonth(YearMonth)",
       "spec": "openspec/specs/standard--backend-api-contract/spec.md",
-      "state": "verified_nb",
-      "categories": ["N", "B"],
+      "state": "verified",
+      "categories": ["N", "B", "E"],
       "cases": [
         {"kind": "N", "test": "BusinessTimePartitionTest::startOfNextMonthNormal", "assertion": "2026-11 的下月月初为 2026-11-30T16:00:00Z。"},
         {"kind": "B", "test": "BusinessTimePartitionTest::startOfNextMonthLeapBoundary", "assertion": "2024-02 的下月月初为 2024-02-29T16:00:00Z。"},
-        {"kind": "B", "test": "BusinessTimePartitionTest::startOfNextMonthYearBoundary", "assertion": "2026-12 的下月月初为 2026-12-31T16:00:00Z。"}
+        {"kind": "B", "test": "BusinessTimePartitionTest::startOfNextMonthYearBoundary", "assertion": "2026-12 的下月月初为 2026-12-31T16:00:00Z。"},
+        {"kind": "E", "test": "BusinessTimePartitionTest::startOfNextMonthMaximumRejected", "assertion": "最大 YearMonth（999999999-12）没有可表示的下月，抛 DateTimeException。"}
       ],
-      "limitations": "纯换算函数没有 SPEC 定义的业务异常输入；不制造 null NPE 证据。"
+      "limitations": "类型域极值已由 DateTimeException 越界用例覆盖；不制造 null NPE 证据。"
     },
     {
       "signature": "BusinessTime.requireMillisecondPrecision(Instant, String)",
@@ -225,14 +267,15 @@
     {
       "signature": "BusinessTime.formatInstant(Instant)",
       "spec": "openspec/specs/standard--backend-api-contract/spec.md",
-      "state": "verified_nb",
-      "categories": ["N", "B"],
+      "state": "verified",
+      "categories": ["N", "B", "E"],
       "cases": [
         {"kind": "N", "test": "BusinessTimePartitionTest::formatNormal", "assertion": "NOW 输出 2026-11-17T02:03:04.123Z。"},
         {"kind": "B", "test": "BusinessTimePartitionTest::formatZeroMillisecondsBoundary", "assertion": "整秒输出仍固定三位小数 .000Z。"},
-        {"kind": "B", "test": "BusinessTimePartitionTest::formatLastMillisecondBoundary", "assertion": "年末 .999 边界输出 2026-12-31T23:59:59.999Z。"}
+        {"kind": "B", "test": "BusinessTimePartitionTest::formatLastMillisecondBoundary", "assertion": "年末 .999 边界输出 2026-12-31T23:59:59.999Z。"},
+        {"kind": "E", "test": "BusinessTimePartitionTest::formatOutOfRangeInstantRejected", "assertion": "Instant.MIN/MAX 无法表示为 LocalDateTime 进行格式化，均抛 DateTimeException。"}
       ],
-      "limitations": "格式化函数没有 SPEC 定义的业务异常输入；不制造 null NPE 证据。"
+      "limitations": "类型域极值已由 DateTimeException 越界用例覆盖；不制造 null NPE 证据。"
     },
     {
       "signature": "Paging.requireValid(int, int)",
