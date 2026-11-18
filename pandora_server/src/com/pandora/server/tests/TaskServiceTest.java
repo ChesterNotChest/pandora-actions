@@ -376,6 +376,8 @@ class TaskServiceTest {
                 () -> fixture.service.edit(队长, taskId, editRequest("越权", at(1), at(5)))).getCode());
         assertEquals(ErrorCode.FORBIDDEN, assertThrows(ApiException.class,
                 () -> fixture.service.replaceAssignees(队长, taskId, List.of(员工))).getCode());
+        assertEquals(List.of(队长), fixture.service.detail(管理员, taskId).assigneeIds(),
+                "拒绝维护后关联集合保持不变");
         assertFalse(fixture.taskPermission.canReview(队长, 管理员),
                 "关联人不因关联成为审核人");
     }

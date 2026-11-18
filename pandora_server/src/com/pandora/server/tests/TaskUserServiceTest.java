@@ -559,6 +559,10 @@ class TaskUserServiceTest {
     @Test
     @DisplayName("候选分页参数越界返回校验失败")
     void candidatesRejectInvalidPaging() {
+        ApiException zeroSize = assertThrows(ApiException.class, () ->
+                fixture.taskUserService.candidateTasks(TaskFixture.员工, 0, 0));
+        assertEquals(ErrorCode.VALIDATION_FAILED, zeroSize.getCode());
+
         ApiException tooLarge = assertThrows(ApiException.class, () ->
                 fixture.taskUserService.candidateTasks(TaskFixture.员工, 0, 101));
         assertEquals(ErrorCode.VALIDATION_FAILED, tooLarge.getCode());
@@ -787,6 +791,66 @@ class TaskUserServiceTest {
         fixture.taskUsers.rowOf(taskId, TaskFixture.员工).disable();
 
         assertTrue(fixture.taskUserService.personalTop(TaskFixture.员工).isEmpty());
+    }
+
+    @Test
+    @DisplayName("候选每页代表值：size=1/2/50/99/100 均在合法区间内正确分页")
+    void candidatesAcceptSizeEndpoints() {
+        Set<Long> expected = new HashSet<>();
+        for (int day = 1; day <= 104; day++) {
+            long taskId = fixture.service.create(TaskFixture.员工, TaskFixture.createRequest(
+                    "候选任务" + day, TaskFixture.at(1), TaskFixture.at(((day - 1) % 28) + 1)))
+                    .task().id();
+            fixture.taskUserService.replaceAssignees(
+                    TaskFixture.员工, taskId, List.of(TaskFixture.员工));
+            expected.add(taskId);
+        }
+
+        var single = fixture.taskUserService.candidateTasks(TaskFixture.员工, 0, 1);
+        assertEquals(1, single.items().size());
+        assertEquals(104, single.total());
+        assertFalse(single.last());
+
+        var twoPer = fixture.taskUserService.candidateTasks(TaskFixture.员工, 0, 2);
+        assertEquals(2, twoPer.items().size());
+        assertEquals(104, twoPer.total());
+        assertFalse(twoPer.last());
+
+        var fifty = fixture.taskUserService.candidateTasks(TaskFixture.员工, 0, 50);
+        assertEquals(50, fifty.items().size());
+        assertEquals(104, fifty.total());
+        assertFalse(fifty.last());
+
+        var ninetyNine = fixture.taskUserService.candidateTasks(TaskFixture.员工, 0, 99);
+        assertEquals(99, ninetyNine.items().size());
+        assertEquals(104, ninetyNine.total());
+        assertFalse(ninetyNine.last());
+
+        var full = fixture.taskUserService.candidateTasks(TaskFixture.员工, 0, 100);
+        assertEquals(100, full.items().size());
+        assertEquals(104, full.total());
+        assertFalse(full.last());
+        Set<Long> firstHundred = new HashSet<>();
+        full.items().forEach(item -> firstHundred.add(item.id()));
+        assertTrue(expected.containsAll(firstHundred), "size=100 首页取回前 100 条候选");
+    }
+
+    @Test
+    @DisplayName("主页恰好十条关联时返回十条：不越上限也不少返回")
+    void homeReturnsExactlyTenAtLimitEndpoint() {
+        List<Long> ids = new ArrayList<>();
+        for (int day = 1; day <= 10; day++) {
+            long taskId = createTaskAs(TaskFixture.员工, day);
+            fixture.taskUserService.replaceAssignees(
+                    TaskFixture.员工, taskId, List.of(TaskFixture.员工));
+            ids.add(taskId);
+        }
+
+        List<TaskSummaryResponse> home = fixture.taskUserService.homeTopTen(TaskFixture.员工);
+
+        assertEquals(10, home.size());
+        assertEquals(ids, home.stream().map(TaskSummaryResponse::id).toList(),
+                "恰好到上限时全部返回，按任务查询口径排序");
     }
 
     // ── 辅助 ─────────────────────────────────────────────────────
