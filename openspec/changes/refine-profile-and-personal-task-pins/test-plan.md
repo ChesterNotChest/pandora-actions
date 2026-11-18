@@ -246,3 +246,98 @@
   - [ ] pandora_server/src/com/pandora/server/tests/TaskTargetPersonApiTest.java::associatedUserAndAssociatedOnlyConflict
   - [ ] pandora_server/src/com/pandora/server/tests/TaskServiceTest.java::mineOnlyNarrowsTheCollection
 - Assertion scope: 缺省 mineOnly=false 交服务层；既有 associatedOnly、关键词与日期仍原样转发，associatedUserId 与 associatedOnly 的冲突仍是带两个字段的 400；不传参数时集合总数不变。
+
+### Requirement: 员工姓名按字符集与码点长度校验
+
+#### Scenario: 姓名五点边界
+
+- Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/UserServiceTest.java::nameBoundaryUsesCodePointsAtAllWriteEntries
+  - [X] pandora_server/src/com/pandora/server/tests/UserServiceTest.java::createAndUpdateAcceptFiveRepresentativeNameLengths
+- Assertion scope: 创建及更新验证 1、2、16、31、32 码点与允许姓名字符；空白、33 码点、数字、emoji 和控制字符拒绝，原姓名保持。
+
+#### Scenario: 姓名空值与非法字符
+
+- Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/UserServiceTest.java::nameBoundaryUsesCodePointsAtAllWriteEntries
+  - [X] pandora_server/src/com/pandora/server/tests/UserServiceTest.java::createAndUpdateAcceptFiveRepresentativeNameLengths
+- Assertion scope: 创建及更新验证 1、2、16、31、32 码点与允许姓名字符；空白、33 码点、数字、emoji 和控制字符拒绝，原姓名保持。
+
+#### Scenario: 允许的外文姓名与分隔符
+
+- Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/UserServiceTest.java::nameBoundaryUsesCodePointsAtAllWriteEntries
+  - [X] pandora_server/src/com/pandora/server/tests/UserServiceTest.java::createAndUpdateAcceptFiveRepresentativeNameLengths
+- Assertion scope: 创建及更新验证 1、2、16、31、32 码点与允许姓名字符；空白、33 码点、数字、emoji 和控制字符拒绝，原姓名保持。
+
+### Requirement: 身份证必填、真实出生日期与校验位
+
+#### Scenario: 合法证件推导生日
+
+- Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/UserServiceTest.java::idCardRequiredDateAndChecksumRules
+  - [X] pandora_server/src/com/pandora/server/tests/UserServiceTest.java::identityAndEmailValidation
+  - [X] pandora_server/src/com/pandora/server/tests/UserServiceTest.java::legacyMissingOrInvalidIdCardDoesNotLockProfileUpdates
+  - [X] pandora_server/src/com/pandora/server/tests/UserServiceTest.java::nonAdminIdentityChangeForbidsBeforeUniquenessCheck
+- Assertion scope: 覆盖必填、形状、真实日期、上下限、校验位、X 归一、重复冲突、非管理员拒绝、换证推导及历史非身份资料更新。
+
+#### Scenario: 缺省、空白与历史数据
+
+- Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/UserServiceTest.java::idCardRequiredDateAndChecksumRules
+  - [X] pandora_server/src/com/pandora/server/tests/UserServiceTest.java::identityAndEmailValidation
+  - [X] pandora_server/src/com/pandora/server/tests/UserServiceTest.java::legacyMissingOrInvalidIdCardDoesNotLockProfileUpdates
+  - [X] pandora_server/src/com/pandora/server/tests/UserServiceTest.java::nonAdminIdentityChangeForbidsBeforeUniquenessCheck
+- Assertion scope: 覆盖必填、形状、真实日期、上下限、校验位、X 归一、重复冲突、非管理员拒绝、换证推导及历史非身份资料更新。
+
+#### Scenario: 非法证件与重复证件
+
+- Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/UserServiceTest.java::idCardRequiredDateAndChecksumRules
+  - [X] pandora_server/src/com/pandora/server/tests/UserServiceTest.java::identityAndEmailValidation
+  - [X] pandora_server/src/com/pandora/server/tests/UserServiceTest.java::legacyMissingOrInvalidIdCardDoesNotLockProfileUpdates
+  - [X] pandora_server/src/com/pandora/server/tests/UserServiceTest.java::nonAdminIdentityChangeForbidsBeforeUniquenessCheck
+- Assertion scope: 覆盖必填、形状、真实日期、上下限、校验位、X 归一、重复冲突、非管理员拒绝、换证推导及历史非身份资料更新。
+
+#### Scenario: 身份修改权限
+
+- Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/UserServiceTest.java::idCardRequiredDateAndChecksumRules
+  - [X] pandora_server/src/com/pandora/server/tests/UserServiceTest.java::identityAndEmailValidation
+  - [X] pandora_server/src/com/pandora/server/tests/UserServiceTest.java::legacyMissingOrInvalidIdCardDoesNotLockProfileUpdates
+  - [X] pandora_server/src/com/pandora/server/tests/UserServiceTest.java::nonAdminIdentityChangeForbidsBeforeUniquenessCheck
+- Assertion scope: 覆盖必填、形状、真实日期、上下限、校验位、X 归一、重复冲突、非管理员拒绝、换证推导及历史非身份资料更新。
+
+### Requirement: 生日只读且仅由身份证推导
+
+#### Scenario: 独立生日写入被拒
+
+- Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/UserRequestJsonContractTest.java::birthdayOnCreateOrUpdateIsRejected
+  - [X] pandora_server/src/com/pandora/server/tests/UserRequestJsonContractTest.java::birthdayOnSelfUpdateIsRejected
+  - [X] pandora_server/src/com/pandora/server/tests/UserControllerTest.java::independentBirthdayIsRejectedWithoutChangingUser
+  - [X] pandora_server/src/com/pandora/server/tests/UserServiceTest.java::idCardRequiredDateAndChecksumRules
+- Assertion scope: 生日独立写入含 null 均拒绝且整单不写；合法新证件推导生日，改证同步，缺省保留历史资料。
+
+#### Scenario: 换证同步生日
+
+- Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/UserRequestJsonContractTest.java::birthdayOnCreateOrUpdateIsRejected
+  - [X] pandora_server/src/com/pandora/server/tests/UserRequestJsonContractTest.java::birthdayOnSelfUpdateIsRejected
+  - [X] pandora_server/src/com/pandora/server/tests/UserControllerTest.java::independentBirthdayIsRejectedWithoutChangingUser
+  - [X] pandora_server/src/com/pandora/server/tests/UserServiceTest.java::idCardRequiredDateAndChecksumRules
+- Assertion scope: 生日独立写入含 null 均拒绝且整单不写；合法新证件推导生日，改证同步，缺省保留历史资料。
+
+### Requirement: 手机号统一为可空中国大陆 11 位
+
+#### Scenario: 合法手机号与空清除
+
+- Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/UserServiceTest.java::phoneBoundaryAtAllWriteEntries
+- Assertion scope: 创建/管理员更新/本人更新共用手机号校验；合法号码、非法分区与空清除断言按实际入口覆盖，拒绝时不留半写。
+
+#### Scenario: 非法手机号
+
+- Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/UserServiceTest.java::phoneBoundaryAtAllWriteEntries
+- Assertion scope: 创建/管理员更新/本人更新共用手机号校验；合法号码、非法分区与空清除断言按实际入口覆盖，拒绝时不留半写。
