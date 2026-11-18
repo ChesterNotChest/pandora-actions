@@ -790,6 +790,29 @@ class TeamServiceTest {
         verifyNoInteractions(teamRepository);
     }
 
+    @org.junit.jupiter.params.ParameterizedTest
+    @org.junit.jupiter.params.provider.ValueSource(ints = {1, 2, 50, 99, 100})
+    @DisplayName("团队集合：页大小五点原样传给仓储，名称归一化且总数不变")
+    void readTeamsAcceptsFivePointPageSizes(int size) {
+        givenOperator(Role.EMPLOYEE);
+        givenCriterion(Role.EMPLOYEE, PermissionOperation.view, PermissionResource.team, "mng:view:team");
+        when(teamRepository.findSummaries(eq(RecordStatus.ENABLED), eq("研发"), any(Pageable.class)))
+                .thenAnswer(invocation -> new PageImpl<>(
+                        List.of(new TeamSummary(21, "研发一队", DEPARTMENT_ID, 77L)),
+                        invocation.getArgument(2), 100));
+
+        PageResult<TeamSummary> result = teamService.readTeams(" 研发 ", 0, size);
+
+        assertThat(result.items()).containsExactly(new TeamSummary(21, "研发一队", DEPARTMENT_ID, 77L));
+        assertThat(result.page()).isZero();
+        assertThat(result.size()).isEqualTo(size);
+        assertThat(result.total()).isEqualTo(100);
+        assertThat(result.last()).isEqualTo(size == 100);
+        ArgumentCaptor<Pageable> captor = ArgumentCaptor.forClass(Pageable.class);
+        verify(teamRepository).findSummaries(eq(RecordStatus.ENABLED), eq("研发"), captor.capture());
+        assertThat(captor.getValue().getPageSize()).isEqualTo(size);
+    }
+
     @Test
     @DisplayName("集合读取：名称 trim，缺省页码/页大小取 0/20")
     void readTeamsTrimsNameAndUsesDefaultPaging() {

@@ -462,7 +462,8 @@ class AuthenticationPermissionAuditBoundaryTest {
         AuditLogService service = auditService(logs, true);
         LocalDate today = LocalDate.of(2026, 11, 17);
         when(logs.countDailyByBusinessDate(any(), any(), any()))
-                .thenReturn(List.<Object[]>of(new Object[]{today, 2L, 1L}));
+                .thenReturn(List.<Object[]>of(new Object[]{today, 2L, 1L},
+                        new Object[]{today.plusDays(1), 99L, 99L}));
 
         AuditStatsResponse stats = service.stats(new UserFact(1L, Role.ADMIN));
 
@@ -476,6 +477,12 @@ class AuthenticationPermissionAuditBoundaryTest {
         assertEquals(today, todayRow.date());
         assertEquals(3L, todayRow.total());
         assertTrue(stats.days().stream().anyMatch(AuditStatsResponse.AuditDayStat::future));
+        var futureRow = stats.days().stream()
+                .filter(day -> day.date().equals(today.plusDays(1))).findFirst().orElseThrow();
+        assertTrue(futureRow.future());
+        assertEquals(0L, futureRow.success());
+        assertEquals(0L, futureRow.failed());
+        assertEquals(0L, futureRow.total());
     }
 
     @Test

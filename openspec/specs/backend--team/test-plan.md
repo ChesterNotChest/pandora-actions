@@ -411,7 +411,9 @@ Spec: [spec.md](spec.md)
   - [X] pandora_server/src/com/pandora/server/tests/OrganizationBusinessIntegrationTest.java::memberFactBlocksRemovalAndRelationsAreBidirectional
   - [X] pandora_server/src/com/pandora/server/tests/OrganizationBusinessIntegrationTest.java::paginationBoundariesAndStableTraversal
   - [X] pandora_server/src/com/pandora/server/tests/TeamServiceTest.java::readTeamsAcceptsMaximumPageSizeAndEmptyResult
-- Assertion scope: 响应同时给出 total 与 last，客户端可判断末页；页大小 100 且无结果时 total=0、last=true。
+  - [X] pandora_server/src/com/pandora/server/tests/TeamServiceTest.java::readTeamsAcceptsFivePointPageSizes
+- Assertion scope: 响应同时给出 total 与 last，客户端可判断末页；页大小 100 且无结果时 total=0、last=true。 补充服务层size=1、2、50、99、100，总数100时保留size/total，last仅在size=100为true；仓储为替身。
+
 
 #### Scenario: 成员关联不重复计数
 

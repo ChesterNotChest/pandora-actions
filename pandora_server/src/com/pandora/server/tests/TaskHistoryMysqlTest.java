@@ -47,8 +47,9 @@ class TaskHistoryMysqlTest {
         return value;
     }
     @BeforeEach void setup() { TestDatabaseFixtures.requireIsolatedDatabase(jdbc); admin=user(Role.ADMIN); }
-    long create() {
-        long id=tasks.create(admin.id(),TaskFixture.createRequest("历史原文",at(8),at(10),List.of())).task().id();
+    long create() { return create("历史原文"); }
+    long create(String name) {
+        long id=tasks.create(admin.id(),TaskFixture.createRequest(name,at(8),at(10),List.of())).task().id();
         taskIds.add(id); return id;
     }
     void edit(long id,String name) { tasks.edit(admin.id(),id,TaskFixture.editRequest(name,at(9),at(11))); }
@@ -110,7 +111,14 @@ class TaskHistoryMysqlTest {
     // 修改输入：改本方法 size 数据集 List.of(1,2,50,99,100) 及步长 1、越界值 0/101，keyword 长度数据集 List.of(0,1,100,199,200) 和越界 201，以及页码 -1。
     // 基础任务“历史原文”由 create() 经 TaskFixture.createRequest 生成。
     @Test void historyPagingUsesDocumentedSizeAndKeywordBounds() {
+        long existingTotal=jdbc.queryForObject("select count(*) from task",Long.class);
+        Map<Integer,Long> existingKeywordMatches=new HashMap<>();
+        for(int length:List.of(1,100,199,200)) {
+            existingKeywordMatches.put(length,jdbc.queryForObject(
+                    "select count(*) from task where name like ?",Long.class,"%"+"x".repeat(length)+"%"));
+        }
         long id=create();
+        create("无关目录夹具");
         // size 合法区间 [1,100]，step=1：min、min+step、nominal、max-step、max。
         for(int size:List.of(1,2,50,99,100)) {
             var taskPage=history.tasks(admin,"历史",0,size);
@@ -133,7 +141,7 @@ class TaskHistoryMysqlTest {
         assertEquals(ErrorCode.VALIDATION_FAILED,pageError.getCode());
         assertTrue(pageError.getFields().containsKey("page"));
         // strip 后 keyword 长度 [0,200]，UTF-16 单元五点：0/1/100/199/200；201 越界。
-        for(int length:List.of(0,1,100,199,200)) assertEquals(length==0?1:0,history.tasks(admin,"x".repeat(length),0,20).total());
+        for(int length:List.of(0,1,100,199,200)) assertEquals(length==0?existingTotal+2:existingKeywordMatches.get(length),history.tasks(admin,"x".repeat(length),0,20).total());
         assertEquals("VALIDATION_FAILED",assertThrows(BusinessException.class,
                 ()->history.tasks(admin,"x".repeat(201),0,20)).code());
         assertEquals("NOT_FOUND",assertThrows(BusinessException.class,

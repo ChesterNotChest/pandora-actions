@@ -1,0 +1,15 @@
+[INFO] Tests run: 35, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 36.57 s -- in com.pandora.server.tests.AnnotationMysqlTest
+[INFO] Tests run: 13, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.200 s -- in com.pandora.server.tests.AuditLogPagingBoundaryTest
+[INFO] Tests run: 23, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 1.302 s -- in com.pandora.server.tests.AuthenticationPermissionAuditBoundaryTest
+[INFO] Tests run: 48, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.879 s -- in com.pandora.server.tests.DepartmentServiceTest
+[INFO] Tests run: 15, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.097 s -- in com.pandora.server.tests.OrganizationJournalTagBoundaryTest
+[INFO] Tests run: 3, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 1.909 s -- in com.pandora.server.tests.OrganizationReadVisibilitySqliteTest
+[INFO] Tests run: 13, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 1.601 s -- in com.pandora.server.tests.RelationLifecycleSqliteTest
+[INFO] Tests run: 57, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.479 s -- in com.pandora.server.tests.TeamServiceTest
+[INFO] Tests run: 31, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.253 s -- in com.pandora.server.tests.UserDepartmentServiceTest
+[INFO] Tests run: 8, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.011 s -- in com.pandora.server.tests.UserTeamPermissionTest
+[INFO] Tests run: 39, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.273 s -- in com.pandora.server.tests.UserTeamServiceTest
+[INFO] Tests run: 285, Failures: 0, Errors: 0, Skipped: 0
+[INFO] BUILD SUCCESS
+[INFO] Total time:  59.631 s
+[INFO] Finished at: 2026-11-18T19:30:49+08:00
