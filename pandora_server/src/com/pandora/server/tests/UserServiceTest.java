@@ -1349,4 +1349,31 @@ class UserServiceTest {
 
         assertEquals(0L, userService.detail(actor(staff), staff.getId()).employmentDays());
     }
+
+    @Test
+    void createAndUpdateAcceptFiveRepresentativeNameLengths() {
+        User admin = givenUser("root", Position.ADMIN);
+        User staff = givenUser("staff", Position.STAFF);
+        var invalidCreate = assertThrows(BusinessException.class, () -> userService.create(actor(admin),
+                new UserDtos.CreateRequest("blank-name", " ", null, null, null, "员工", null, null)));
+        assertTrue(invalidCreate.fields().containsKey("realName"));
+        assertTrue(repository.findByUsername("blank-name").isEmpty());
+
+        var invalidUpdate = assertThrows(BusinessException.class, () -> userService.update(actor(admin),
+                staff.getId(), new UserDtos.UpdateRequest(" ", null, null, null, null, null, null)));
+        assertTrue(invalidUpdate.fields().containsKey("realName"));
+        assertEquals(staff.getRealName(), repository.findById(staff.getId()).orElseThrow().getRealName());
+
+        for (int length : new int[]{1, 2, 32, 63, 64}) {
+            String name = "😀".repeat(length);
+            var created = userService.create(actor(admin), new UserDtos.CreateRequest(
+                    "name-" + length, " " + name + " ", null, null, null, "员工", null, null));
+            assertEquals(name, repository.findById(created.userId()).orElseThrow().getRealName());
+
+            var updated = userService.update(actor(admin), staff.getId(),
+                    new UserDtos.UpdateRequest(name, null, null, null, null, null, null));
+            assertEquals(name, updated.realName());
+            assertEquals(name, repository.findById(staff.getId()).orElseThrow().getRealName());
+        }
+    }
 }

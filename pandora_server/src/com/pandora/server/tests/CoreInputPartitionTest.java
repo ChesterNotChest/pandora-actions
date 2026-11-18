@@ -50,6 +50,7 @@ class CoreInputPartitionTest {
 
     @Test void passwordMinimumBoundary() {
         assertDoesNotThrow(() -> PasswordPolicy.requireAcceptable("12345678"));
+        assertDoesNotThrow(() -> PasswordPolicy.requireAcceptable("123456789"));
     }
 
     @Test void passwordBelowMinimumRejected() {

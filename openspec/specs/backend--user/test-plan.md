@@ -63,7 +63,8 @@ Spec: [spec.md](spec.md)
   - [X] pandora_server/src/com/pandora/server/tests/AvatarImageNormalizerTest.java::rejectsTooSmall
   - [X] pandora_server/src/com/pandora/server/tests/AvatarImageNormalizerTest.java::rejectsTooLargeDimension
   - [X] pandora_server/src/com/pandora/server/tests/AvatarServiceTest.java::tooLargeDimensionReturnsFileValidationAndKeepsOldAvatar
-- Assertion scope: 8×8 与 4097×16 的 PNG 被拒；4097×16 在服务层返回 `VALIDATION_FAILED(file)`，旧路径和字节不变且没有额外文件。
+  - [X] pandora_server/src/com/pandora/server/tests/AvatarServiceTest.java::uploadAcceptsWidthBoundariesAndRejectsWidthBelowMinimum
+- Assertion scope: 8×8 与 4097×16 的 PNG 被拒；4097×16 在服务层返回 `VALIDATION_FAILED(file)`，旧路径和字节不变且没有额外文件。高度固定 16 像素时，宽度 16、17、64、4095、4096 均生成可读取的版本资源，15 与 4097 均返回 file 校验错误并保留原图。
 - Coverage note: 尚未直接断言拒绝发生在完整解码前；总像素超限没有独立用例。
 
 #### Scenario: 上传不存在审核态
@@ -169,7 +170,8 @@ Spec: [spec.md](spec.md)
 - Test/check:
   - [X] pandora_server/src/com/pandora/server/tests/UserServiceTest.java::nameBoundaryUsesCodePointsAtAllWriteEntries
   - [X] pandora_server/src/com/pandora/server/tests/UserRequestJsonContractTest.java::unknownFieldsOnSelfUpdateAreRejected
-- Assertion scope: 创建与管理员更新时，姓名 trim 后按 Unicode 代码点计数，64 可入、65 拒绝；本人资料更新不接受姓名字段。
+  - [X] pandora_server/src/com/pandora/server/tests/UserServiceTest.java::createAndUpdateAcceptFiveRepresentativeNameLengths
+- Assertion scope: 创建与管理员更新时，姓名 trim 后按 Unicode 代码点计数，64 可入、65 拒绝；本人资料更新不接受姓名字段。创建与管理员更新验证 1、2、32、63、64 个码点读回一致，空白与 65 个码点均定位 realName，拒绝写入。
 
 #### Scenario: 电话 32/33 字符与控制字符
 
@@ -327,6 +329,8 @@ Spec: [spec.md](spec.md)
 - Test/check:
   - [X] pandora_server/src/com/pandora/server/tests/UserServiceTest.java::录入限管理员：创始人也不能录入
   - [X] pandora_server/src/com/pandora/server/tests/UserServiceTest.java::非管理员不能办理离职或重置口令，失败不改变目标
+  - [X] pandora_server/src/com/pandora/server/tests/UserServiceTest.java::createIsAdministratorOnly
+  - [X] pandora_server/src/com/pandora/server/tests/UserServiceTest.java::nonAdminCannotDisableOrResetPassword
 - Assertion scope: 创始人不能录入；非管理员也不能办理离职，目标仍为 ENABLED，失败不改变状态。
 
 #### Scenario: 删除即离职且无 DELETE
@@ -429,6 +433,7 @@ Spec: [spec.md](spec.md)
 - Test/check:
   - [X] pandora_server/src/com/pandora/server/tests/UserDepartureCascadeSqliteTest.java::重复离职：再次清理离职后遗留的有效关系与负责人引用，且不复活历史行
   - [X] pandora_server/src/com/pandora/server/tests/UserServiceTest.java::重复离职：每次都再次清理遗留组织引用，不因已 DISABLED 跳过
+  - [X] pandora_server/src/com/pandora/server/tests/UserServiceTest.java::repeatedDisableCascadesAgain
 - Assertion scope: 重复离职再次清理遗留引用且不复活历史行。
 
 ### Requirement: 组织新增成员与任命先锁目标用户
@@ -521,6 +526,7 @@ Spec: [spec.md](spec.md)
 - Test/check:
   - [X] pandora_server/src/com/pandora/server/tests/UserServiceTest.java::搜索：分页不重不漏，total 等于最终去重集合
   - [X] pandora_server/src/com/pandora/server/tests/UserSearchSqliteTest.java::真实 SQL：分页不重不漏，total 与最终去重集合一致
+  - [X] pandora_server/src/com/pandora/server/tests/UserServiceTest.java::keywordPaginationAndTotalUseSameFinalSet
 - Assertion scope: 分页取自同一去重集合，total 与最终集合一致，不重不漏。
 
 #### Scenario: 空关键词不限制内容
@@ -563,6 +569,7 @@ Spec: [spec.md](spec.md)
 
 - Test/check:
   - [X] pandora_server/src/com/pandora/server/tests/UserServiceTest.java::搜索：非法状态 400 且不执行内容查询
+  - [X] pandora_server/src/com/pandora/server/tests/UserServiceTest.java::invalidStatusIsRejectedBeforeSearch
 - Assertion scope: 非法 status 返回 400 且不执行内容查询。
 
 ### Requirement: 职位变更仅管理员且独立于 user.edit
@@ -690,6 +697,7 @@ Spec: [spec.md](spec.md)
 
 - Test/check:
   - [X] pandora_server/src/com/pandora/server/tests/UserServiceTest.java::详情：无归属返回空数组而不是 null
+  - [X] pandora_server/src/com/pandora/server/tests/UserServiceTest.java::detailWithoutAffiliationsReturnsEmptyArrays
 - Assertion scope: 无归属时详情返回空数组而不是 null。
 
 #### Scenario: 失效关系与失效组织不返回
@@ -771,6 +779,7 @@ Spec: [spec.md](spec.md)
 
 - Test/check:
   - [X] pandora_server/src/com/pandora/server/tests/UserServiceTest.java::管理员录入：初始口令由系统生成并一次性交付，存储里只有散列
+  - [X] pandora_server/src/com/pandora/server/tests/UserServiceTest.java::adminCreatesUserWithGeneratedPassword
 - Assertion scope: 初始口令由系统生成并一次性交付，存储里只有散列。
 
 #### Scenario: 录入请求不决定初始密码
@@ -811,6 +820,7 @@ Spec: [spec.md](spec.md)
 - Test/check:
   - [X] pandora_server/src/com/pandora/server/tests/LoginAttemptGuardTest.java::账号维度区分大小写：Admin 的失败不锁 admin
   - [X] pandora_server/src/com/pandora/server/tests/LoginAttemptGuardTest.java::成功只清原字符账号桶，不清另一个大小写账号
+  - [X] pandora_server/src/com/pandora/server/tests/LoginAttemptGuardTest.java::successClearsOnlyExactCaseAccountBucket
 - Assertion scope: 账号频控按原字符区分大小写，成功只清精确账号桶。
 
 #### Scenario: 搜索仍不区分大小写
@@ -825,13 +835,19 @@ Spec: [spec.md](spec.md)
 
 - Test/check:
   - [X] pandora_server/src/com/pandora/server/tests/PasswordPolicyBoundaryTest.java::minimumRetainsUtf16LengthSemantics
-- Assertion scope: 长度下限按 UTF-16 码元计数。
+  - [X] pandora_server/src/com/pandora/server/tests/CoreInputPartitionTest.java::passwordMinimumBoundary
+  - [X] pandora_server/src/com/pandora/server/tests/CoreInputPartitionTest.java::passwordBelowMinimumRejected
+  - [X] pandora_server/src/com/pandora/server/tests/CoreInputPartitionTest.java::passwordMaximumBoundary
+  - [X] pandora_server/src/com/pandora/server/tests/CoreInputPartitionTest.java::passwordAboveMaximumRejected
+- Assertion scope: 长度下限按 UTF-16 码元计数。ASCII 样本接受 8、9、71、72，拒绝 7、73 并定位 newPassword。
 
 #### Scenario: 上限按 UTF-8 字节而非字符
 
 - Test/check:
   - [X] pandora_server/src/com/pandora/server/tests/PasswordPolicyBoundaryTest.java::maximumCountsUtf8Bytes
-- Assertion scope: 长度上限按 UTF-8 字节计数。
+  - [X] pandora_server/src/com/pandora/server/tests/CoreInputPartitionTest.java::passwordMultibyteMaximumBoundary
+  - [X] pandora_server/src/com/pandora/server/tests/CoreInputPartitionTest.java::passwordMultibyteOverflowRejected
+- Assertion scope: 长度上限按 UTF-8 字节计数。24 个汉字恰好 72 字节，接受；25 个汉字为 75 字节，定位 newPassword。
 
 #### Scenario: 不要求复杂度
 
@@ -845,6 +861,7 @@ Spec: [spec.md](spec.md)
 - Test/check:
   - [X] pandora_server/src/com/pandora/server/tests/PasswordPolicyBoundaryTest.java::minimumRetainsUtf16LengthSemantics
   - [X] pandora_server/src/com/pandora/server/tests/PasswordContractTest.java::空口令不接受：口令不能写成一个空串
+  - [X] pandora_server/src/com/pandora/server/tests/CoreInputPartitionTest.java::passwordBlankRejected
 - Assertion scope: 只含空格的 8 个 UTF-16 单元口令被策略拒绝；空串与 null 在仓储入口被拒绝。
 
 #### Scenario: 生成口令满足同一规则
@@ -918,6 +935,8 @@ Spec: [spec.md](spec.md)
 
 - Test/check:
   - [X] pandora_server/src/com/pandora/server/tests/UserServiceTest.java::本人改密：核验当前口令后写新散列，旧口令失效并撤销全部会话
+  - [X] pandora_server/src/com/pandora/server/tests/UserServiceTest.java::changeOwnPasswordAcceptsMinimumLengthBoundary
+  - [X] pandora_server/src/com/pandora/server/tests/UserServiceTest.java::changeOwnPasswordAcceptsMaximumUtf8ByteBoundary
 - Assertion scope: 核验当前口令后写新散列，旧口令失效并撤销本人全部会话。
 
 #### Scenario: 更改他人密码
@@ -930,6 +949,8 @@ Spec: [spec.md](spec.md)
 
 - Test/check:
   - [X] pandora_server/src/com/pandora/server/tests/UserServiceTest.java::本人改密失败：当前口令不变、不撤销会话
+  - [X] pandora_server/src/com/pandora/server/tests/UserServiceTest.java::changeOwnPasswordRejectsAboveMaximumWithoutRevocation
+  - [X] pandora_server/src/com/pandora/server/tests/UserServiceTest.java::failedPasswordChangeChangesNothing
 - Assertion scope: 当前口令校验失败时口令不变、会话不撤销。
 
 ### Requirement: 管理员以独立授权重置他人密码
@@ -938,7 +959,9 @@ Spec: [spec.md](spec.md)
 
 - Test/check:
   - [X] pandora_server/src/com/pandora/server/tests/UserServiceTest.java::管理员重置他人密码：旧口令失效、新口令一次性交付并撤销目标全部会话
-- Assertion scope: 管理员重置使旧口令失效、新口令一次性交付并撤销目标全部会话。
+  - [X] pandora_server/src/com/pandora/server/tests/UserServiceTest.java::resetPasswordRevokesTargetSessions
+  - [X] pandora_server/src/com/pandora/server/tests/UserServiceTest.java::repeatedResetInvalidatesPreviousDeliveredPassword
+- Assertion scope: 管理员重置使旧口令失效、新口令一次性交付并撤销目标全部会话。连续重置两次时第一次交付的口令失效，第二次有效，记录两次会话撤销。
 
 #### Scenario: 资料编辑不能改密码
 
@@ -976,7 +999,9 @@ Spec: [spec.md](spec.md)
 
 - Test/check:
   - [X] pandora_server/src/com/pandora/server/tests/AuthServiceTest.java::同一账号连续失败达到阈值后，正确凭据也被拒绝
-- Assertion scope: 同一账号连续失败达到阈值后进入防护，正确凭据也被拒。
+  - [X] pandora_server/src/com/pandora/server/tests/LoginAttemptGuardTest.java::accountLockExpires
+  - [X] pandora_server/src/com/pandora/server/tests/AuthServiceTest.java::accountThresholdBlocksCorrectCredentials
+- Assertion scope: 同一账号连续失败达到阈值后进入防护，正确凭据也被拒。领域测试中第一次失败返回 false、第二次返回 true，锁定后续失败返回 false；认证入口返回 429，并保留账号状态及口令。
 
 #### Scenario: 分发尝试被限制
 
@@ -1000,12 +1025,14 @@ Spec: [spec.md](spec.md)
 
 - Test/check:
   - [X] pandora_server/src/com/pandora/server/tests/LoginAttemptGuardTest.java::账号阈值触发防护，到期自动恢复
-- Assertion scope: 防护到期后自动恢复，无需人工干预。
+  - [X] pandora_server/src/com/pandora/server/tests/LoginAttemptGuardTest.java::accountLockExpires
+- Assertion scope: 防护到期后自动恢复，无需人工干预。10 秒锁定配置下，第 9999 毫秒剩余 1 毫秒，第 10000 与 10001 毫秒均返回空。
 
 #### Scenario: 重复触发仍受恢复上限约束
 
 - Test/check:
   - [X] pandora_server/src/com/pandora/server/tests/LoginAttemptGuardTest.java::重复触发延长防护但有上限，到点恢复
+  - [X] pandora_server/src/com/pandora/server/tests/LoginAttemptGuardTest.java::repeatedTriggersHaveRecoveryCap
 - Assertion scope: 重复触发延长防护但受恢复上限约束，到点恢复。
 
 #### Scenario: 防护期内的尝试不改变账号状态
@@ -1066,12 +1093,16 @@ Spec: [spec.md](spec.md)
 - Test/check:
   - [X] pandora_server/src/com/pandora/server/tests/AuthServiceTest.java::退出在服务端撤销，重复退出不恢复
   - [X] pandora_server/src/com/pandora/server/tests/AuthSessionServiceTest.java::解析只接受 Bearer 且未过期、未撤销
+  - [X] pandora_server/src/com/pandora/server/tests/SessionBoundaryContractTest.java::revokeNormal
+  - [X] pandora_server/src/com/pandora/server/tests/SessionBoundaryContractTest.java::revokeAllNormal
 - Assertion scope: 服务端撤销后同一凭据复用被拒；解析只接受未过期未撤销的 Bearer。
 
 #### Scenario: 重复退出不恢复
 
 - Test/check:
   - [X] pandora_server/src/com/pandora/server/tests/AuthServiceTest.java::退出在服务端撤销，重复退出不恢复
+  - [X] pandora_server/src/com/pandora/server/tests/AuthServiceTest.java::logoutRevokesAndRepeatedLogoutDoesNotRestore
+  - [X] pandora_server/src/com/pandora/server/tests/SessionBoundaryContractTest.java::revokeRepeated
 - Assertion scope: 重复退出幂等，已撤销凭据不会恢复。
 
 #### Scenario: 过期访问凭据被拒
@@ -1079,7 +1110,11 @@ Spec: [spec.md](spec.md)
 - Test/check:
   - [X] pandora_server/src/com/pandora/server/tests/AuthServiceTest.java::过期凭据按未认证处理
   - [X] pandora_server/src/com/pandora/server/tests/AuthSessionServiceTest.java::解析只接受 Bearer 且未过期、未撤销
-- Assertion scope: 过期凭据按未认证处理；解析器拒绝过期令牌。
+  - [X] pandora_server/src/com/pandora/server/tests/SessionBoundaryContractTest.java::resolveOneMillisecondBeforeExpiry
+  - [X] pandora_server/src/com/pandora/server/tests/SessionBoundaryContractTest.java::resolveExactlyAtExpiry
+  - [X] pandora_server/src/com/pandora/server/tests/SessionBoundaryContractTest.java::resolveMalformedHeader
+  - [X] pandora_server/src/com/pandora/server/tests/AuthServiceTest.java::expiredSessionIsRejected
+- Assertion scope: 过期凭据按未认证处理；解析器拒绝过期令牌。60 秒会话的到期前 1 毫秒仍可解析，到期时及之后均返回空；仓储唯一会话仍未撤销。
 
 ### Requirement: 员工端长期刷新凭据保持登录且不削弱撤销
 
@@ -1089,6 +1124,8 @@ Spec: [spec.md](spec.md)
   - [X] pandora_server/src/com/pandora/server/tests/AuthSessionServiceTest.java::refreshAfterExpiryIssuesNewAccessAndKeepsRefreshCredential
   - [X] pandora_server/src/com/pandora/server/tests/AuthServiceTest.java::refreshAfterAccessExpiryRotatesAccess
   - [X] pandora_server/src/com/pandora/server/tests/AuthSessionRefreshMysqlTest.java::refreshUsesDatabaseRefreshIndexAndRevokesFamily
+  - [X] pandora_server/src/com/pandora/server/tests/SessionBoundaryContractTest.java::refreshNormal
+  - [X] pandora_server/src/com/pandora/server/tests/RefreshTransactionMysqlTest.java::normalRefreshPersistsFamilyAcrossTransactions
 - Assertion scope: 访问凭据过期后使用刷新凭据换取新访问凭据；刷新凭据本身保持同值，新访问记录写入摘要，旧访问凭据仍过期；真实 MySQL 下通过 `refresh_digest` 查找锚点并完成刷新。
 - Coverage note: 单元用例使用进程内刷新索引构造器；`AuthSessionRefreshMysqlTest` 覆盖生产仓储构造器与真实事务路径，但未覆盖进程重启后的会话恢复。
 
@@ -1098,7 +1135,9 @@ Spec: [spec.md](spec.md)
   - [X] pandora_server/src/com/pandora/server/tests/AuthSessionServiceTest.java::refreshAfterExpiryIssuesNewAccessAndKeepsRefreshCredential
   - [X] pandora_server/src/com/pandora/server/tests/AuthServiceTest.java::refreshAfterAccessExpiryRotatesAccess
   - [X] pandora_server/src/com/pandora/server/tests/AuthSessionRefreshMysqlTest.java::refreshUsesDatabaseRefreshIndexAndRevokesFamily
-- Assertion scope: 刷新只新增访问记录，不改写旧访问记录；旧访问凭据刷新后仍不可用，刷新凭据也不能当访问凭据使用。
+  - [X] pandora_server/src/com/pandora/server/tests/SessionBoundaryContractTest.java::refreshAfterAccessExpiry
+  - [X] pandora_server/src/com/pandora/server/tests/RefreshTransactionMysqlTest.java::expiredAccessStillRefreshesAtBoundary
+- Assertion scope: 刷新只新增访问记录，不改写旧访问记录；旧访问凭据刷新后仍不可用，刷新凭据也不能当访问凭据使用。MySQL 中旧访问恰好到期，刷新后旧行到期时间保持，新访问到期时间为当前加 60 秒。
 
 #### Scenario: 管理端没有刷新能力
 
@@ -1107,7 +1146,8 @@ Spec: [spec.md](spec.md)
   - [X] pandora_server/src/com/pandora/server/tests/AuthServiceTest.java::adminSessionHasNoRefreshCredential
   - [X] pandora_server/src/com/pandora/server/tests/AuthSessionRefreshMysqlTest.java::adminAndLegacySessionsCannotRefresh
   - [X] pandora_server/src/com/pandora/server/controller/AuthController.java:81-85（源码人工复核，非自动化断言）：刷新入口仅调用服务层，不按通道另行放行
-- Assertion scope: 管理端签发结果没有刷新凭据；拿管理端访问凭据调用刷新同样返回 401/UNAUTHENTICATED。
+  - [X] pandora_server/src/com/pandora/server/tests/AuthSessionServiceTest.java::issueWithOneSecondAccessTtl
+- Assertion scope: 管理端签发结果没有刷新凭据；拿管理端访问凭据调用刷新同样返回 401/UNAUTHENTICATED。访问有效期设为 1 秒时，ADMIN 签发结果仍没有刷新凭据，用户与通道正确且记录增加一条。
 
 #### Scenario: 撤销后刷新被拒
 
@@ -1116,7 +1156,9 @@ Spec: [spec.md](spec.md)
   - [X] pandora_server/src/com/pandora/server/tests/AuthServiceTest.java::logoutRejectsRefreshFamily
   - [X] pandora_server/src/com/pandora/server/tests/AuthServiceTest.java::disabledUserRefreshIsRejectedAndRevokesAccess
   - [X] pandora_server/src/com/pandora/server/tests/AuthSessionRefreshMysqlTest.java::revokeAllOfUsesDatabaseAndRejectsRefresh
-- Assertion scope: 退出撤销整族、`revokeAllOf` 或停用账号后，刷新凭据返回空/401；真实 MySQL 的 `revokeAllOf` 同样使刷新被拒；访问凭据同时不可用，重复刷新仍被拒。
+  - [X] pandora_server/src/com/pandora/server/tests/SessionBoundaryContractTest.java::refreshRevokedFamily
+  - [X] pandora_server/src/com/pandora/server/tests/RefreshTransactionMysqlTest.java::disabledRefreshRevokesFamilyPersistently
+- Assertion scope: 退出撤销整族、`revokeAllOf` 或停用账号后，刷新凭据返回空/401；真实 MySQL 的 `revokeAllOf` 同样使刷新被拒；访问凭据同时不可用，重复刷新仍被拒。撤销会话族后拒绝刷新且记录不增加；停用账号的刷新请求返回 401，撤销在事务外可见且其他用户会话仍有效。
 
 #### Scenario: 并发撤销与同毫秒并列
 
@@ -1239,6 +1281,8 @@ Spec: [spec.md](spec.md)
 - Test/check:
   - [X] pandora_server/src/com/pandora/server/tests/UserActiveCountTest.java::真空人员集合返回 0
   - [X] pandora_server/src/com/pandora/server/tests/UserActiveCountTest.java::计数查询失败向外传播，不伪装成 0
+  - [X] pandora_server/src/com/pandora/server/tests/UserActiveCountTest.java::emptyCompanyReturnsZero
+  - [X] pandora_server/src/com/pandora/server/tests/UserActiveCountTest.java::countFailurePropagatesInsteadOfZero
 - Assertion scope: 空集合返回 0；查询失败向外传播，不伪装成 0。
 
 ### Requirement: 用户业务失败映射到稳定错误码
@@ -1256,6 +1300,7 @@ Spec: [spec.md](spec.md)
 - Test/check:
   - [X] pandora_server/src/com/pandora/server/tests/UserServiceTest.java::管理员重置不存在用户：返回 NOT_FOUND，不交付新口令
   - [X] pandora_server/src/com/pandora/server/tests/UserServiceTest.java::本人改密失败：当前口令不变、不撤销会话
+  - [X] pandora_server/src/com/pandora/server/tests/UserServiceTest.java::resetMissingUserDeliversNothing
 - Assertion scope: 目标不存在时重置返回 NOT_FOUND，没有交付响应、没有新口令写入且不撤销会话；本人改密失败同样保持旧口令。
 
 #### Scenario: 无权限与不存在分别处理

@@ -26,7 +26,11 @@ class LoginAttemptGuardTest {
         // 已在防护中也计入失败，但不重复报告「首次触发」。
         assertFalse(guard.recordFailure("alice", "198.51.100.1"));
 
-        clock.advance(Duration.ofSeconds(11));
+        clock.advance(Duration.ofMillis(9_999));
+        assertEquals(Duration.ofMillis(1), guard.guardFor("alice", "198.51.100.1").orElseThrow());
+        clock.advance(Duration.ofMillis(1));
+        assertTrue(guard.guardFor("alice", "198.51.100.1").isEmpty());
+        clock.advance(Duration.ofMillis(1));
         assertTrue(guard.guardFor("alice", "198.51.100.1").isEmpty());
     }
 

@@ -29,6 +29,19 @@ class AuthSessionServiceTest {
     private final AuthSessionService sessions = new AuthSessionService(repository, clock, 60);
 
     @Test
+    @DisplayName("最短有效 TTL 为一秒，签发沿用配置并保持用户与通道")
+    void issueWithOneSecondAccessTtl() {
+        AuthSessionService shortLived = new AuthSessionService(repository, clock, 1);
+        var issued = shortLived.issue(8, AuthChannel.ADMIN);
+
+        assertEquals(8L, issued.session().getUserId());
+        assertEquals(AuthChannel.ADMIN, issued.session().getChannel());
+        assertEquals(clock.instant().plusSeconds(1), issued.session().getExpiresAt());
+        assertNull(issued.refreshToken());
+        assertEquals(1, repository.size());
+    }
+
+    @Test
     @DisplayName("签发只存摘要；toString 不输出令牌")
     void issueStoresOnlyDigestAndRedacts() {
         AuthSessionService.IssuedSession issued = sessions.issue(7, AuthChannel.FIELD);

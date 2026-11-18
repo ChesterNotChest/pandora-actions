@@ -102,13 +102,15 @@ Spec: [spec.md](spec.md)
 
 - Test/check:
   - [X] pandora_server/src/com/pandora/server/tests/DailyItemApiTest.java::createValidatesContentLengthBoundaries
-- Assertion scope: DTO compact constructor 先 strip；Bean Validation 对纯空白和 201 个 UTF-16 代码单元的 content 在进入 Controller 前返回 400 `VALIDATION_FAILED`，字段定位 `content`，Service 零交互；恰好 200 个代码单元的 content，以及原始 202 个代码单元但首尾包含可去除空白、strip 后 200 的 content，均通过校验并调用 Service；拒绝路径不产生写入。
+  - [X] pandora_server/src/com/pandora/server/tests/DailyItemServiceTest.java::createContentLengthBoundary
+- Assertion scope: DTO compact constructor 先 strip；Bean Validation 对纯空白和 201 个 UTF-16 代码单元的 content 在进入 Controller 前返回 400 `VALIDATION_FAILED`，字段定位 `content`，Service 零交互；恰好 200 个代码单元的 content，以及原始 202 个代码单元但首尾包含可去除空白、strip 后 200 的 content，均通过校验并调用 Service；拒绝路径不产生写入。Service 直接拒绝空白与 201 单元且仓储零交互；1、2、100、199、200 个 UTF-16 单元均原样返回。
 
 #### Scenario: 时间缺少偏移或超过毫秒被拒绝
 
 - Test/check:
   - [X] pandora_server/src/com/pandora/server/tests/DailyItemApiTest.java::createRejectsTimeWithoutOffsetOrExcessPrecision
-- Assertion scope: 不带 `Z`/偏移的 `start_time` 和小数位为 4 位的 `start_time` 均返回 400 `VALIDATION_FAILED`；请求体反序列化失败沿用统一 `body` 字段语义；Service 零交互，不按 JVM 时区猜测、不截断。
+  - [X] pandora_server/src/com/pandora/server/tests/DailyItemServiceTest.java::createRejectsNullRequestAndSubMillisecondPrecision
+- Assertion scope: 不带 `Z`/偏移的 `start_time` 和小数位为 4 位的 `start_time` 均返回 400 `VALIDATION_FAILED`；请求体反序列化失败沿用统一 `body` 字段语义；Service 零交互，不按 JVM 时区猜测、不截断。Service 直接判定起止时刻多出 1 纳秒分别定位 start_time 和 end_time，null 请求定位 request。
 
 #### Scenario: 未知字段被拒绝且不落库
 
@@ -134,7 +136,8 @@ Spec: [spec.md](spec.md)
 
 - Test/check:
   - [X] pandora_server/src/com/pandora/server/tests/DailyItemMysqlTest.java::rangeIsLeftClosedRightOpenAndSorted
-- Assertion scope: 真实 MySQL 中在 `FROM`、`INSIDE`、`TO` 各创建事项；`list(owner, FROM, TO)` 只返回 `from`、`inside-1`、`inside-2`，不返回终点 `to`；以 `TO` 为起点、`TO.plusSeconds(1)` 为终点时返回 `to`，证明右端点为下一区间的左闭起点；从毫秒后一位起读和从 `INSIDE` 起读都不包含 `FROM` 起点项。
+  - [X] pandora_server/src/com/pandora/server/tests/DailyItemRangeSqliteTest.java::rangeReadsClosedStartAndOpenEnd
+- Assertion scope: 真实 MySQL 中在 `FROM`、`INSIDE`、`TO` 各创建事项；`list(owner, FROM, TO)` 只返回 `from`、`inside-1`、`inside-2`，不返回终点 `to`；以 `TO` 为起点、`TO.plusSeconds(1)` 为终点时返回 `to`，证明右端点为下一区间的左闭起点；从毫秒后一位起读和从 `INSIDE` 起读都不包含 `FROM` 起点项。SQLite 验证结束恰好落在左边界及右边界的事项均可返回，开始恰好落在右边界的事项排除。
 
 #### Scenario: 稳定排序
 
@@ -147,6 +150,7 @@ Spec: [spec.md](spec.md)
 
 - Test/check:
   - [X] pandora_server/src/com/pandora/server/tests/DailyItemApiTest.java::emptyRangeReturnsEmptyArray
+  - [X] pandora_server/src/com/pandora/server/tests/DailyItemRangeSqliteTest.java::rangeWithoutMatchingItemsIsEmpty
 - Assertion scope: 已认证 GET 带两个范围参数、Service 返回空集合时，HTTP 200、`success=true`、`data` 为数组且为空，不返回错误体。
 
 #### Scenario: 缺少或倒置的边界被拒绝
@@ -154,7 +158,8 @@ Spec: [spec.md](spec.md)
 - Test/check:
   - [X] pandora_server/src/com/pandora/server/tests/DailyItemApiTest.java::rangeRequiresBothBoundsAndFromBeforeTo
   - [X] pandora_server/src/com/pandora/server/tests/DailyItemServiceTest.java::listRejectsInvalidRangeAndScopesToActor
-- Assertion scope: 已认证请求缺 `start_time_from`、缺 `start_time_to`、格式无效、起点等于或晚于终点时返回 400 `VALIDATION_FAILED`，分别定位 `start_time_from` 或 `start_time_to`，Service 零交互；Service 直接收到 `null` 边界或倒置边界时抛出同字段的校验错误，合法调用以 actor id 作为 owner 并向下传递起止时刻。
+  - [X] pandora_server/src/com/pandora/server/tests/DailyItemServiceTest.java::listRejectsEqualBounds
+- Assertion scope: 已认证请求缺 `start_time_from`、缺 `start_time_to`、格式无效、起点等于或晚于终点时返回 400 `VALIDATION_FAILED`，分别定位 `start_time_from` 或 `start_time_to`，Service 零交互；Service 直接收到 `null` 边界或倒置边界时抛出同字段的校验错误，合法调用以 actor id 作为 owner 并向下传递起止时刻。相等边界定位 start_time_to，仓储零交互。
 
 #### Scenario: 不返回他人或已删除事项
 
@@ -245,7 +250,8 @@ Spec: [spec.md](spec.md)
 - Test/check:
   - [X] pandora_server/src/com/pandora/server/tests/DailyItemMysqlTest.java::deleteKeepsPhysicalRowAndHidesFromRange
   - [X] pandora_server/src/com/pandora/server/tests/DailyItemSchemaContractTest.java::repositoryExposesNoPhysicalDelete
-- Assertion scope: 删除后按 id 仍能查到原行且 disabled 为真；`DailyItemRepository` 的公开方法中不存在 `delete`、`deleteById`、`deleteAll`、`remove` 或批量物理删除方法。
+  - [X] pandora_server/src/com/pandora/server/tests/DailyItemServiceTest.java::deleteMarksDisabledAndRefreshesUpdatedAt
+- Assertion scope: 删除后按 id 仍能查到原行且 disabled 为真；`DailyItemRepository` 的公开方法中不存在 `delete`、`deleteById`、`deleteAll`、`remove` 或批量物理删除方法。Service 置 disabled、保留 created_at、刷新 updated_at 并调用 flush。
 - Coverage note: MySQL 用例证明行被保留，结构合同用例证明数据访问层没有物理删除入口。
 
 ### Requirement: 统一错误与契约同步

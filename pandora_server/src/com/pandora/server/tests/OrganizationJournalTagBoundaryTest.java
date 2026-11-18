@@ -36,10 +36,13 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.intThat;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 /**
@@ -244,6 +247,26 @@ class OrganizationJournalTagBoundaryTest {
     }
 
     @Test
+    @DisplayName("标签分页：每页条数的合法边界与代表值")
+    void tagPageAcceptsSizeBoundary() {
+        TagRepository repository = mock(TagRepository.class);
+        TagService service = new TagService(repository, mock(TargetAccess.class));
+        TagView first = new TagView(11L, "标签A", "#112233");
+        TagView second = new TagView(12L, "标签B", "#445566");
+        when(repository.count()).thenReturn(2L);
+        when(repository.page(0, 1)).thenReturn(List.of(first));
+        when(repository.page(eq(0), intThat(size -> size >= 2))).thenReturn(List.of(first, second));
+
+        for (int size : new int[]{1, 2, 50, 99, 100}) {
+            var page = service.page(0, size);
+            assertEquals(2, page.total());
+            assertEquals(size == 1 ? List.of(first) : List.of(first, second), page.items());
+            assertEquals(size != 1, page.last());
+            verify(repository).page(0, size);
+        }
+    }
+
+    @Test
     @DisplayName("标签分页：非法页码或页大小在查询前拒绝")
     void tagPageRejectsInvalidPagingBeforeCounting() {
         TagRepository repository = mock(TagRepository.class);
@@ -254,8 +277,7 @@ class OrganizationJournalTagBoundaryTest {
                     () -> service.page(value[0], value[1]));
             assertEquals(400, failure.status());
         }
-        verify(repository, never()).count();
-        verify(repository, never()).page(0, 0);
+        verifyNoInteractions(repository);
     }
 
     @Test

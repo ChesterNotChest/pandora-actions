@@ -30,7 +30,10 @@ class SessionBoundaryContractTest {
         var issued = sessions.issue(7L, AuthChannel.ADMIN);
         clock.advance(Duration.ofSeconds(60));
         assertTrue(sessions.resolve("Bearer " + issued.token()).isEmpty());
+        clock.advance(Duration.ofMillis(1));
+        assertTrue(sessions.resolve("Bearer " + issued.token()).isEmpty());
         assertFalse(issued.session().isRevoked(), "expiration must not mutate the stored session");
+        assertEquals(1, repository.size());
     }
 
     @Test void resolveMalformedHeader() {

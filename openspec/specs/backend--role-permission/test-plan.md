@@ -303,18 +303,21 @@ Spec: [spec.md](spec.md)
 - Test/check:
   - [X] pandora_server/src/com/pandora/server/tests/AuthServiceTest.java::员工以有效凭据登录管理端：签发管理端会话且准入通过
   - [X] pandora_server/src/com/pandora/server/tests/AuthControllerTest.java::员工以正确凭据登录管理端：签发管理端会话与准入通过
+  - [X] pandora_server/src/com/pandora/server/tests/AuthServiceTest.java::employeeCanLoginToAdminConsole
 - Assertion scope: 员工凭据登录管理端返回成功会话且准入结论为通过，响应中不出现职位不足的拒绝。
 
 #### Scenario: 职位变化不使管理端会话失效
 - Test/check:
   - [X] pandora_server/src/com/pandora/server/tests/AuthServiceTest.java::职位变化不使管理端会话失效，资源仍按当前职位判定
   - [X] pandora_server/src/com/pandora/server/tests/AuthControllerTest.java::有效凭据不因职位而拒绝；职位变化后管理端会话仍有效
-- Assertion scope: 改职位后同一管理端会话仍通过准入，资源判定改用变化后的当前职位矩阵结果。
+  - [X] pandora_server/src/com/pandora/server/tests/AuthServiceTest.java::positionChangeDoesNotDenyAdminSession
+- Assertion scope: 改职位后同一管理端会话仍通过准入，资源判定改用变化后的当前职位矩阵结果。服务层同时验证 currentActorId 仍返回同一人，currentSession 返回当前员工职位。
 
 #### Scenario: 凭据错误与停用账号仍被拒绝
 - Test/check:
   - [X] pandora_server/src/com/pandora/server/tests/AuthServiceTest.java::账号不存在、口令错误、账号停用：同一 code、状态与文案
   - [X] pandora_server/src/com/pandora/server/tests/AuthControllerTest.java::管理端登录的未知账号、错误密码与停用账号统一 401
+  - [X] pandora_server/src/com/pandora/server/tests/AuthServiceTest.java::credentialFailuresAreIndistinguishable
 - Assertion scope: 未知账号、错密码、停用账号三种失败返回同一 code/状态/文案（401），不签发会话，文案不泄露账号是否存在。
 
 #### Scenario: 资源权限矩阵保持不变
