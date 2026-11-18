@@ -164,13 +164,14 @@ class _FieldAiPageState extends State<FieldAiPage> {
     final AiObjectiveData? objective = _controller.objective;
 
     return FieldPageFrame(
+      artMotif: CheerfulMotif.bulb,
       key: _frameKey,
       isVisible: visible,
       // 下拉刷新只重新读取现有客观数据与报告，不借此重新发起模型生成。
       onRefresh: _controller.refresh,
       // 任务统计月份入口放在任务卡内，入口语义只作用于任务统计与完成率；
       // 页眉不再挂一个容易被理解为整页/报告日期的月份。
-      header: const PageHeader(),
+      header: const PageHeader(showCheerfulArt: false),
       // 已有内容时的刷新进行中提示走共用 AsyncRegion.isRefreshing
       // （该 owner 已修好「可滚动 child 拿到无界高度」的缺陷：改成 LayoutBuilder +
       // Flexible(loose) 给出有界高度，见 core/ui/paper_feedback.dart）。

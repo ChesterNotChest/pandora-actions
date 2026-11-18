@@ -106,6 +106,7 @@ class _JournalHistoryPageState extends State<JournalHistoryPage> {
   Widget build(BuildContext context) {
     final JournalHistoryController history = _history!;
     return FieldPageFrame(
+      artMotif: CheerfulMotif.journal,
       key: const Key('journal-history-frame'),
       header: PageHeader(
         actions: [
@@ -140,6 +141,7 @@ class _JournalHistoryPageState extends State<JournalHistoryPage> {
       errorMessage: history.failureMessage,
       deniedMessage: history.failureMessage ?? '当前账号没有查看本人日志的权限。',
       emptyTitle: '还没有历史日志',
+      illustratedEmpty: true,
       emptyMessage: '保存过的日志会按日期倒序出现在这里。',
       onRetry: () => history.retry(),
       child: _buildList(context, history),

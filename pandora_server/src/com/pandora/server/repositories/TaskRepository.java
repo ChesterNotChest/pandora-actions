@@ -49,10 +49,12 @@ public interface TaskRepository extends Repository<Task, Long> {
      * ④ 任务 id 兜底。第 ④ 项只用于让同一输入两次查询得到同一顺序，
      * <b>不是新的业务优先级</b>；排序不含优先级概念（该概念与字段已废除）。
      */
-    String ORDER_BY = "ORDER BY CASE WHEN t.status = :firstStatus THEN 0 ELSE 1 END ASC, "
+    String ORDER_KEYS = "CASE WHEN t.status = :firstStatus THEN 0 ELSE 1 END ASC, "
             + "t.effectiveEndTime ASC, "
             + "t.createdTime DESC, "
             + "t.id ASC";
+
+    String ORDER_BY = "ORDER BY " + ORDER_KEYS;
 
     String FILTER = "FROM Task t WHERE t.disabled = false AND t.status IN :statuses";
 

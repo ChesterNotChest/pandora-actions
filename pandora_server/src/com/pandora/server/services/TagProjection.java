@@ -14,7 +14,7 @@ public class TagProjection {
     public List<TaskSummaryResponse> summaries(List<TaskSummaryResponse> rows) {
         var tags = repository.forTargets(TargetType.TASK, rows.stream().map(TaskSummaryResponse::id).toList());
         return rows.stream().map(r -> new TaskSummaryResponse(r.id(), r.name(), r.status(), r.creatorId(),
-                r.startTime(), r.endTime(), r.createdTime(), tags.getOrDefault(r.id(), List.of()))).toList();
+                r.startTime(), r.endTime(), r.createdTime(), tags.getOrDefault(r.id(), List.of()), r.pinned())).toList();
     }
     public List<PersonalTopTaskResponse> personal(List<PersonalTopTaskResponse> rows) {
         var enriched = summaries(rows.stream().map(PersonalTopTaskResponse::task).toList());

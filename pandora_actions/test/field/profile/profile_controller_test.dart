@@ -264,7 +264,7 @@ void main() {
 
       expect(controller.hasDraft, isTrue);
       expect(controller.draft.email, 'zhangsan@example.com');
-      expect(controller.draft.phone, '+86 138-0000-0000');
+      expect(controller.draft.phone, '13800000000');
       expect(controller.draftDirty, isFalse);
 
       controller.updateDraft(
@@ -354,7 +354,7 @@ void main() {
       controller.updateDraft(
         const ProfileDraft(
           email: ' zhangsanfeng@example.com ',
-          phone: '010-12345678',
+          phone: '13900139000',
           mbti: 'enfp',
         ),
       );
@@ -378,7 +378,7 @@ void main() {
       final FakeProfileRepository repo = FakeProfileRepository(
         user: userZhang(
           birthday: DateTime(1990, 1, 1),
-          phone: '+86 138-0000-0000',
+          phone: '13800000000',
           mbti: 'INTJ',
         ),
       );
@@ -452,7 +452,10 @@ void main() {
       await settleAsync();
       controller.beginEdit();
       controller.updateDraft(
-        const ProfileDraft(email: 'zhangsanfeng@example.com', phone: '138abc'),
+        const ProfileDraft(
+          email: 'zhangsanfeng@example.com',
+          phone: '13900139000',
+        ),
       );
 
       final bool ok = await controller.saveProfile();
@@ -848,11 +851,11 @@ void main() {
       expect(await controller.saveProfile(), isFalse);
       expect(repo.updateCalls, 0);
       expect(controller.draftErrors[ProfileField.email], contains('@'));
-      expect(controller.draftErrors[ProfileField.phone], contains('32'));
+      expect(controller.draftErrors[ProfileField.phone], contains('11'));
       expect(controller.hasDraft, isTrue);
     });
 
-    test('边界值本身允许保存：邮箱 128、电话 32、MBTI 合法', () async {
+    test('边界值本身允许保存：邮箱 128、电话 11、MBTI 合法', () async {
       final FakeProfileRepository repo = FakeProfileRepository();
       final FieldProfileController controller = controllerWith(
         repository: repo,
@@ -864,13 +867,13 @@ void main() {
       await settleAsync();
       controller.beginEdit();
       controller.updateDraft(
-        ProfileDraft(email: email128, phone: '1' * 32, mbti: 'intj'),
+        ProfileDraft(email: email128, phone: '13800138000', mbti: 'intj'),
       );
 
       expect(await controller.saveProfile(), isTrue);
       expect(repo.updateCalls, 1);
       expect(repo.lastDraft?.email.length, 128);
-      expect(repo.lastDraft?.phone.runes.length, 32);
+      expect(repo.lastDraft?.phone.runes.length, 11);
     });
 
     test('MBTI 非 16 型（IIII）不发请求并给出文字', () async {

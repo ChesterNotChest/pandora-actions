@@ -1,3 +1,5 @@
+import 'style/field_visual_style.dart';
+
 import 'package:pandora_actions/core/people_lookup/people_lookup_repository.dart';
 
 import 'features/notifications/notification_journal_page.dart';
@@ -13,7 +15,6 @@ import 'package:go_router/go_router.dart';
 import 'package:pandora_actions/core/auth/auth.dart';
 import 'package:pandora_actions/core/router/app_router.dart';
 import 'package:pandora_actions/core/runtime/runtime.dart';
-import 'package:pandora_actions/core/theme/app_theme.dart';
 import 'package:pandora_actions/core/ui/task_status.dart';
 import 'package:pandora_actions/field/api/field_backend_dependencies.dart';
 import 'package:pandora_actions/field/api/field_data_sources.dart';
@@ -78,10 +79,14 @@ class FieldApp extends StatefulWidget {
     this.slots = const FieldPageSlots(),
     this.dataSources,
     this.dataSourcesFactory,
+    this.visualStyle,
   });
 
   /// 页面接线点；见 [FieldPageSlots]。默认全部为各页真实实现。
   final FieldPageSlots slots;
+
+  /// 程序级运行时风格源；切换仅重建主题，不重建会话与路由。
+  final FieldVisualStyleController? visualStyle;
 
   /// 测试或嵌入方注入的真实适配器集合；生产省略时从 RuntimeScope 创建。
   final FieldDataSources? dataSources;
@@ -95,6 +100,10 @@ class FieldApp extends StatefulWidget {
 }
 
 class _FieldAppState extends State<FieldApp> {
+  FieldVisualStyleController? _ownedVisualStyle;
+  FieldVisualStyleController get _style =>
+      widget.visualStyle ??
+      (_ownedVisualStyle ??= FieldVisualStyleController());
   AuthSessionController? _session;
   AuthRepository? _authRepository;
   GoRouter? _router;
@@ -210,6 +219,7 @@ class _FieldAppState extends State<FieldApp> {
 
   @override
   void dispose() {
+    _ownedVisualStyle?.dispose();
     _session?.removeListener(_onSessionChanged);
     _disposeRouter();
     _routeOrigin.dispose();
@@ -250,16 +260,21 @@ class _FieldAppState extends State<FieldApp> {
       );
     }
 
-    // 原入口登记簿放在 MaterialApp 之上：go_router overlay 与根 Navigator 上的
-    // 原生覆盖层都能读到同一个来源位置，返回时不会互相对不上。
     return FieldRouteOriginScope(
       origin: _routeOrigin,
-      child: MaterialApp(
-        title: 'Pandora Actions',
-        debugShowCheckedModeBanner: false,
-        theme: AppTheme.fieldLight(),
-        darkTheme: AppTheme.dark(),
-        home: content,
+      child: FieldVisualStyleScope(
+        controller: _style,
+        child: ValueListenableBuilder<FieldVisualStyle>(
+          valueListenable: _style,
+          child: content,
+          builder: (context, style, child) => MaterialApp(
+            title: 'Pandora Actions',
+            debugShowCheckedModeBanner: false,
+            theme: style.theme(Brightness.light),
+            darkTheme: style.theme(Brightness.dark),
+            home: child,
+          ),
+        ),
       ),
     );
   }

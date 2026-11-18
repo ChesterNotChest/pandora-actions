@@ -97,66 +97,77 @@ class _AiSectionCardState extends State<AiSectionCard> {
         : AiReportBlocks.empty;
     final bool summaryIsItem = blocks.hasItems;
 
-    return PaperCard(
-      key: AiKeys.section(widget.section),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: <Widget>[
-          Row(
-            children: <Widget>[
-              Expanded(
-                child: Text(widget.section.label, style: styles.section),
-              ),
-              if (hasContent && blocks.summary != null)
-                PaperButton(
-                  key: AiKeys.sectionToggle(widget.section),
-                  label: widget.expanded
-                      ? AiCopy.collapseSection
-                      : AiCopy.expandSection,
-                  variant: PaperButtonVariant.secondary,
-                  icon: widget.expanded
-                      ? PaperGlyph.chevronDown
-                      : PaperGlyph.chevronRight,
-                  semanticHint:
-                      '${widget.section.label}：'
-                      '${widget.expanded ? AiCopy.collapseSection : AiCopy.expandSection}',
-                  onPressed: widget.onToggle,
+    return CheerfulPanel(
+      style: switch (widget.section) {
+        AiSection.portrait => CheerfulPanelStyle.aiPortrait,
+        AiSection.recentAdvice => CheerfulPanelStyle.aiAdvice,
+        AiSection.careerAdvice => CheerfulPanelStyle.aiCareer,
+      },
+      child: PaperCard(
+        key: AiKeys.section(widget.section),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: <Widget>[
+            Row(
+              children: <Widget>[
+                Expanded(
+                  child: CheerfulIllustratedRow(
+                    child: CheerfulMarker(
+                      child: Text(widget.section.label, style: styles.section),
+                    ),
+                  ),
                 ),
-            ],
-          ),
-          const SizedBox(height: AppSpace.sm),
-          if (widget.report == null)
-            Text(
-              widget.absentMessage ?? AiCopy.noReport,
-              key: AiKeys.sectionAbsent(widget.section),
-              style: styles.body,
-            )
-          else if (!hasContent || blocks.summary == null)
-            Text(
-              // 只说明「该板块内容缺失」，不写后端字段名一类的契约细节。
-              AiCopy.sectionMissingMessage,
-              key: AiKeys.sectionMissing(widget.section),
-              style: styles.body,
-            )
-          else if (widget.expanded)
-            AiReportBody(
-              key: AiKeys.sectionFull(widget.section),
-              section: widget.section,
-              blocks: blocks,
-              expandedItems: _expandedItems,
-              onToggleItem: _toggleItem,
-              focusNodeFor: _focusNodeFor,
-            )
-          else
-            AiTextRegion(
-              key: AiKeys.sectionSummary(widget.section),
-              text: blocks.summary!,
-              semanticsLabel: '${widget.section.label}摘要',
-              itemExpanded: summaryIsItem ? _expandedItems.contains(1) : null,
-              onToggleItem: summaryIsItem ? () => _toggleItem(1) : null,
-              itemFocusNode: summaryIsItem ? _focusNodeFor(1) : null,
+                if (hasContent && blocks.summary != null)
+                  PaperButton(
+                    key: AiKeys.sectionToggle(widget.section),
+                    label: widget.expanded
+                        ? AiCopy.collapseSection
+                        : AiCopy.expandSection,
+                    variant: PaperButtonVariant.secondary,
+                    icon: widget.expanded
+                        ? PaperGlyph.chevronDown
+                        : PaperGlyph.chevronRight,
+                    semanticHint:
+                        '${widget.section.label}：'
+                        '${widget.expanded ? AiCopy.collapseSection : AiCopy.expandSection}',
+                    onPressed: widget.onToggle,
+                  ),
+              ],
             ),
-        ],
+            const SizedBox(height: AppSpace.sm),
+            if (widget.report == null)
+              Text(
+                widget.absentMessage ?? AiCopy.noReport,
+                key: AiKeys.sectionAbsent(widget.section),
+                style: styles.body,
+              )
+            else if (!hasContent || blocks.summary == null)
+              Text(
+                // 只说明「该板块内容缺失」，不写后端字段名一类的契约细节。
+                AiCopy.sectionMissingMessage,
+                key: AiKeys.sectionMissing(widget.section),
+                style: styles.body,
+              )
+            else if (widget.expanded)
+              AiReportBody(
+                key: AiKeys.sectionFull(widget.section),
+                section: widget.section,
+                blocks: blocks,
+                expandedItems: _expandedItems,
+                onToggleItem: _toggleItem,
+                focusNodeFor: _focusNodeFor,
+              )
+            else
+              AiTextRegion(
+                key: AiKeys.sectionSummary(widget.section),
+                text: blocks.summary!,
+                semanticsLabel: '${widget.section.label}摘要',
+                itemExpanded: summaryIsItem ? _expandedItems.contains(1) : null,
+                onToggleItem: summaryIsItem ? () => _toggleItem(1) : null,
+                itemFocusNode: summaryIsItem ? _focusNodeFor(1) : null,
+              ),
+          ],
+        ),
       ),
     );
   }

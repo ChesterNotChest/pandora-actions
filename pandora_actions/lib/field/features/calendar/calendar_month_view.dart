@@ -141,33 +141,35 @@ class CalendarMonthView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: <Widget>[
-        CalendarWeekdayHeader(compact: compact),
-        Expanded(
-          child: _MonthBody(
-            compact: compact,
-            grid: grid,
-            bands: bands,
-            today: today,
-            selectedDay: selectedDay,
-            phase: phase,
-            failure: failure,
-            truncated: truncated,
-            onOpenWeek: onOpenWeek,
-            onSelectDay: onSelectDay,
-            onOpenTask: onOpenTask,
-            onOpenDayTasks: onOpenDayTasks,
-            onRetry: onRetry,
-            dayDecorator: dayDecorator,
-            holidayMarkFor: holidayMarkFor,
-            hasJournalDay: hasJournalDay,
-            onOpenJournalDay: onOpenJournalDay,
-            focusDay: focusDay,
+    return CheerfulWorkFrame(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: <Widget>[
+          CalendarWeekdayHeader(compact: compact),
+          Expanded(
+            child: _MonthBody(
+              compact: compact,
+              grid: grid,
+              bands: bands,
+              today: today,
+              selectedDay: selectedDay,
+              phase: phase,
+              failure: failure,
+              truncated: truncated,
+              onOpenWeek: onOpenWeek,
+              onSelectDay: onSelectDay,
+              onOpenTask: onOpenTask,
+              onOpenDayTasks: onOpenDayTasks,
+              onRetry: onRetry,
+              dayDecorator: dayDecorator,
+              holidayMarkFor: holidayMarkFor,
+              hasJournalDay: hasJournalDay,
+              onOpenJournalDay: onOpenJournalDay,
+              focusDay: focusDay,
+            ),
           ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 }
@@ -228,6 +230,11 @@ class CalendarMonthHeader extends StatelessWidget {
                     constraints.maxWidth >=
                     fullTitleWidth + AppSpace.xxs + AppSpace.lg + 0.5;
 
+                final showArt =
+                    CheerfulSkin.enabled(context) &&
+                    MediaQuery.textScalerOf(context).scale(1) <= 1.3 &&
+                    constraints.maxWidth >=
+                        fullTitleWidth + AppSpace.xxs + AppSpace.lg + 28;
                 return Align(
                   alignment: Alignment.centerLeft,
                   child: Semantics(
@@ -257,6 +264,32 @@ class CalendarMonthHeader extends StatelessWidget {
                                 PaperGlyph.chevronDown,
                                 size: AppSpace.lg,
                                 color: colors.ink,
+                              ),
+                            ],
+                            if (showArt) ...<Widget>[
+                              const SizedBox(width: 8),
+                              ExcludeSemantics(
+                                child: IgnorePointer(
+                                  child: SizedBox(
+                                    key: const ValueKey(
+                                      'cheerful-calendar-art',
+                                    ),
+                                    width: 20,
+                                    height: 20,
+                                    child: Center(
+                                      child: Container(
+                                        width: 12,
+                                        height: 3,
+                                        decoration: BoxDecoration(
+                                          color: colors.mint,
+                                          borderRadius: BorderRadius.circular(
+                                            2,
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                ),
                               ),
                             ],
                           ],

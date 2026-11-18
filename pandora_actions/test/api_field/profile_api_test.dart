@@ -34,6 +34,7 @@ Map<String, Object?> detailJson({
   'updatedAt': '2026-10-01T00:00:00.000Z',
   // 后端派生的在职天数：客户端只消费，不自行换算。
   'employmentDays': employmentDays,
+  'employmentDuration': '0年2月28天',
 };
 
 void main() {
@@ -161,6 +162,7 @@ void main() {
     expect(updated.mbti, 'ENFP');
     // 在职天数只消费后端派生值。
     expect(updated.employmentDays, 88);
+    expect(updated.employmentDaysLabel, '0年2月28天');
     // 本人请求不带生日：服务端保留原值，客户端只消费返回。
     final http.Request put = harness.requests.firstWhere(
       (http.Request r) => r.method == 'PUT' && r.url.path == '/api/profile',

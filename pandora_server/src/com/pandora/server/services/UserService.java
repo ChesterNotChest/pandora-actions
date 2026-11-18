@@ -812,7 +812,8 @@ public class UserService {
                 AvatarPaths.url(user.getId(), user.getAvatarPath()),
                 user.getCreatedAt(),
                 user.getUpdatedAt(),
-                employmentDays(user));
+                employmentDays(user),
+                EmploymentDuration.label(user.getCreatedAt(), businessDate.today(), businessDate.zone()));
     }
 
     /**

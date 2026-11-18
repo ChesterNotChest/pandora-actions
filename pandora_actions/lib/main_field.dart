@@ -5,6 +5,8 @@ import 'core/auth/auth_repository.dart';
 import 'core/auth/session_store.dart';
 import 'core/runtime/runtime.dart';
 import 'field/field_app.dart';
+import 'field/style/field_visual_style.dart';
+import 'field/style/field_visual_style_store.dart';
 
 /// 员工端入口。
 ///
@@ -54,4 +56,44 @@ Future<RuntimeHandle> startFieldRuntime({
 
 /// 员工端应用根（运行时上下文 + 员工端外壳）。
 Widget fieldAppRoot(RuntimeHandle runtime) =>
-    RuntimeScope(handle: runtime, child: const FieldApp());
+    RuntimeScope(handle: runtime, child: const _FieldVisualStyleRoot());
+
+/// 生产入口持有本机偏好；FieldApp 本身仍支持无插件的程序注入。
+class _FieldVisualStyleRoot extends StatefulWidget {
+  const _FieldVisualStyleRoot();
+  @override
+  State<_FieldVisualStyleRoot> createState() => _FieldVisualStyleRootState();
+}
+
+class _FieldVisualStyleRootState extends State<_FieldVisualStyleRoot> {
+  late final FieldVisualStyleController _style;
+  bool _ready = false;
+  @override
+  void initState() {
+    super.initState();
+    _style = FieldVisualStyleController(
+      null,
+      const SecureFieldVisualStyleStore(),
+    );
+    _style.restore().then((_) {
+      if (mounted) setState(() => _ready = true);
+    });
+  }
+
+  @override
+  void dispose() {
+    _style.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (_ready) return FieldApp(visualStyle: _style);
+    return MaterialApp(
+      debugShowCheckedModeBanner: false,
+      theme: _style.value.theme(Brightness.light),
+      darkTheme: _style.value.theme(Brightness.dark),
+      home: const Scaffold(body: Center(child: Text('正在读取主题设置'))),
+    );
+  }
+}

@@ -144,13 +144,16 @@ class _ProfilePasswordSectionState extends State<ProfilePasswordSection> {
       children: <Widget>[
         const PaperSectionTitle('修改密码'),
         const SizedBox(height: AppSpace.md),
-        PaperCard(
-          padding: const EdgeInsets.all(AppSpace.sm),
-          child: ProfileInfoRow(
-            label: '当前账号',
-            value: user?.name ?? '本人',
-            readOnly: true,
-            readOnlyHint: '只能修改当前登录账号的密码',
+        CheerfulPanel(
+          style: CheerfulPanelStyle.profilePassword,
+          child: PaperCard(
+            padding: const EdgeInsets.all(AppSpace.sm),
+            child: ProfileInfoRow(
+              label: '当前账号',
+              value: user?.name ?? '本人',
+              readOnly: true,
+              readOnlyHint: '只能修改当前登录账号的密码',
+            ),
           ),
         ),
         const SizedBox(height: AppSpace.md),

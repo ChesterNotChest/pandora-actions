@@ -1,0 +1,36 @@
+package com.pandora.server.services;
+
+import com.pandora.server.ports.UserLifecycleLockPort;
+import com.pandora.server.repositories.TaskPinRepository;
+import com.pandora.server.repositories.TaskRepository;
+import com.pandora.server.schema.TaskPin;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+@Service
+public class TaskPinService {
+    private final TaskPinRepository pins;
+    private final TaskRepository tasks;
+    private final TaskPermission permission;
+    private final UserLifecycleLockPort users;
+
+    public TaskPinService(TaskPinRepository pins, TaskRepository tasks,
+                          TaskPermission permission, UserLifecycleLockPort users) {
+        this.pins = pins; this.tasks = tasks; this.permission = permission; this.users = users;
+    }
+
+    @Transactional
+    public boolean setPinned(long actorId, long taskId, boolean pinned) {
+        users.lock(actorId);
+        var task = tasks.findAccessSnapshotByIdForUpdate(taskId)
+                .orElseThrow(ApiException::taskNotFound);
+        if (!permission.canView(actorId, taskId, task.creatorId())) throw ApiException.forbidden();
+        var existing = pins.findByUserIdAndTaskId(actorId, taskId);
+        // 取消一个从未置顶的任务不必制造一条停用记录。
+        if (existing.isEmpty() && !pinned) return false;
+        var pin = existing.orElseGet(() -> TaskPin.create(actorId, taskId));
+        pin.setPinned(pinned);
+        pins.save(pin);
+        return pinned;
+    }
+}

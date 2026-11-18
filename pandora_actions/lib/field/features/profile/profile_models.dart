@@ -128,6 +128,7 @@ class ProfileUser {
     this.phone,
     this.mbti,
     this.employmentDays,
+    this.employmentDuration,
   });
 
   /// 用户 id。仅用于内部身份与头像读取，不在资料页展示。
@@ -155,9 +156,14 @@ class ProfileUser {
   /// 后端派生的在职天数：创建日的业务日历日到读取当日的自然日差，同日为 0。
   final int? employmentDays;
 
-  /// 在职天数展示；派生值缺失时如实说明，不伪造数值。
+  /// 后端按业务日历派生的完整年、月和剩余天数。
+  final String? employmentDuration;
+
+  /// 只展示后端业务日历工龄；缺失时不从本机日期或天数自行折算。
   String get employmentDaysLabel =>
-      employmentDays == null ? '未记录' : '在职 $employmentDays 天';
+      employmentDuration?.trim().isNotEmpty == true
+      ? employmentDuration!.trim()
+      : '未记录';
 
   /// 头像标识。
   ///
@@ -218,14 +224,13 @@ class ProfileDraft {
         mbti: mbti ?? this.mbti,
       );
 
-  /// 电话上限，按去除首尾空白后的 Unicode 代码点计（Q-97）。
-  static const int phoneMaxCodePoints = 32;
+  /// 员工本人表单的大陆手机号长度；后端历史电话兼容规则不受影响。
+  static const int phoneMaxCodePoints = 11;
 
   /// 邮箱长度上限，与服务端列宽一致。
   static const int maxEmailLength = 128;
 
-  /// 与后端 `Character.isISOControl` 对齐：C0、DEL 与 C1 控制字符。
-  static final RegExp _isoControls = RegExp(r'[\x00-\x1F\x7F-\x9F]');
+  static final RegExp _mobilePattern = RegExp(r'^1[3-9][0-9]{9}$');
 
   /// 邮箱形状：与服务端同一条正则 —— 单个 `@`，域名含点号，顶级域至少两位字母。
   static final RegExp _emailPattern = RegExp(
@@ -246,10 +251,8 @@ class ProfileDraft {
     }
 
     final String phoneValue = phone.trim();
-    if (phoneValue.runes.length > phoneMaxCodePoints) {
-      errors[ProfileField.phone] = '电话号码最多 $phoneMaxCodePoints 个字符';
-    } else if (_isoControls.hasMatch(phoneValue)) {
-      errors[ProfileField.phone] = '电话号码不能包含控制字符';
+    if (phoneValue.isNotEmpty && !_mobilePattern.hasMatch(phoneValue)) {
+      errors[ProfileField.phone] = '请填写11位中国大陆手机号';
     }
 
     final String mbtiValue = mbti.trim();
