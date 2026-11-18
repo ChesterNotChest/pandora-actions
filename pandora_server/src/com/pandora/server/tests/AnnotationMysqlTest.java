@@ -1,6 +1,7 @@
 package com.pandora.server.tests;
 
 import com.pandora.server.requests.*;
+import com.pandora.server.ports.JournalReportPort;
 import com.pandora.server.schema.*;
 import com.pandora.server.services.*;
 import org.junit.jupiter.api.Test;
@@ -10,6 +11,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import com.pandora.server.repositories.TagRepository;
 import org.springframework.http.MediaType;
 import org.springframework.context.annotation.Import;
@@ -44,6 +46,7 @@ class AnnotationMysqlTest {
     @Autowired MockMvc http;
     @Autowired JournalReader journals;
     @MockitoSpyBean TagRepository tagRepository;
+    @MockitoBean JournalReportPort reports;
 
     private long journal(PermissionEvaluator.UserFact owner) {
         return writer.save(owner, owner.id(), dates.today(), "原文不变").id();
@@ -154,6 +157,56 @@ class AnnotationMysqlTest {
         assertEquals(first.commentId(), page.items().get(0).commentId());
         if (size >= 2) assertEquals(second.commentId(), page.items().get(1).commentId());
         assertEquals(size >= 2, page.last());
+    }
+
+    @Test void commentAuthorLosesReadAndWriteAfterJournalViewRevoked() {
+        var owner = users.create(Role.EMPLOYEE);
+        long id = journal(owner);
+        comments.create(owner, new CommentWrite(TargetType.JOURNAL, id, "撤权前评论"));
+        try {
+            jdbc.update("update role_permission set permission_entity_name='stp:view:jrnl' "
+                    + "where role_name='EMPLOYEE' and operation_name='view' and resource_name='jrnl'");
+            code(403, () -> comments.page(owner, TargetType.JOURNAL, id, 0, 20));
+            code(403, () -> comments.create(owner, new CommentWrite(TargetType.JOURNAL, id, "撤权后评论")));
+            assertEquals(1, jdbc.queryForObject("select count(*) from comment "
+                    + "where target_type='JOURNAL' and target_id=?", Integer.class, id));
+        } finally {
+            jdbc.update("update role_permission set permission_entity_name='hie:view:jrnl' "
+                    + "where role_name='EMPLOYEE' and operation_name='view' and resource_name='jrnl'");
+        }
+        assertEquals(1, comments.page(owner, TargetType.JOURNAL, id, 0, 20).total());
+    }
+
+    @Test void deletedJournalCommentPageHidesTotalAndKeepsCommentRows() {
+        var owner = users.create(Role.EMPLOYEE);
+        long id = journal(owner);
+        comments.create(owner, new CommentWrite(TargetType.JOURNAL, id, "评论一"));
+        comments.create(owner, new CommentWrite(TargetType.JOURNAL, id, "评论二"));
+        jdbc.update("update journal set disabled=true where id=?", id);
+
+        BusinessException failure = assertThrows(BusinessException.class,
+                () -> comments.page(owner, TargetType.JOURNAL, id, 0, 20));
+
+        assertEquals("NOT_FOUND", failure.code());
+        assertEquals(404, failure.status());
+        assertTrue(failure.fields().isEmpty(), "分页失败不得泄露total或items");
+        assertEquals(2, jdbc.queryForObject("select count(*) from comment "
+                + "where target_type='JOURNAL' and target_id=?", Integer.class, id));
+        code(404, () -> comments.create(owner, new CommentWrite(TargetType.JOURNAL, id, "已删目标")));
+    }
+
+    // 修改输入：改评论正文和目标日志；正文不变、评论写入成功且报告投递端口零调用必须同时成立。
+    @Test void journalCommentsDoNotDispatchAiReports() {
+        var owner = users.create(Role.EMPLOYEE);
+        long id = journal(owner);
+        Mockito.clearInvocations(reports);
+
+        var saved = comments.create(owner, new CommentWrite(TargetType.JOURNAL, id, "仅追加评论"));
+
+        assertEquals("仅追加评论", saved.comment());
+        assertEquals(1, comments.page(owner, TargetType.JOURNAL, id, 0, 20).total());
+        assertEquals("原文不变", jdbc.queryForObject("select content from journal where id=?", String.class, id));
+        Mockito.verifyNoInteractions(reports);
     }
 
     @Test void commentInputAndPermissionAndStablePagination() {

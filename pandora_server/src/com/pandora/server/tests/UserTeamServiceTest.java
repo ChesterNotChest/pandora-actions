@@ -346,6 +346,7 @@ class UserTeamServiceTest {
     @Test
     @DisplayName("移除历史高位成员不被新增资格检查堵住")
     void removalOfHighLevelHistoricalMemberIsNotBlocked() {
+        fixture.organization.role(11L, Role.FOUNDER);
         repository.save(UserTeam.create(11L, 10));
 
         service.removeMember(TaskFixture.队长, 10, 11L);

@@ -2,7 +2,10 @@
 from pathlib import Path
 import json,csv
 HERE=Path(__file__).resolve().parent
-ROOT=HERE.parents[3]
+# 原始执行/生成工具保留供追溯；补足后的主报告与case-design.json不由此历史脚本覆盖。
+if (Path(__file__).resolve().parent/'supplement-results.json').exists():
+    raise SystemExit('Archived original generator; use check_d_report.py to validate the current report.')
+ROOT=next(p for p in HERE.parents if (p/'pandora_server/pom.xml').is_file())
 data=json.loads((HERE/'validation-results.json').read_text(encoding='utf-8'))
 classes=[s['name'] for s in data['suites']]
 command='mvn -B -ntp -f pandora_server/pom.xml -Dtest='+','.join(classes)+' test'
@@ -49,7 +52,7 @@ note=f'''# D 范围测试执行记录
 - [运行前源码指纹](execution-manifest.json)：绑定本次运行源文件与基准；报告机械检查同时确认源码未在执行后变化、XML产生时间晚于开始时间。
 - [用例登记](case-design.json)、[旧编号追溯](case-traceability.json)：原组合行按输入拆分，保留CORE业务追溯，不宣称旧新用例一一等价。
 - [映射增量](mapping-changes.json)：6份侧车10个既有Scenario增量补充，不增加规格Scenario。映射勾选仅代表定位和断言已核对，不代表执行结果。
-- `python openspec/changes/complete-core-d-test-cases/evidence/check_d_report.py`：校验27个CORE、每方法至少3行及两类等价类、五列/参数tuple/唯一编号/有效源码行、全部表内定位实际进入本轮JUnit记录、汇总一致及A/B/C/E正文不变。该脚本不替代人工语义核对，也不声称完整业务覆盖率。
+- `python openspec/changes/archive/2026-11-18-complete-core-d-test-cases/evidence/check_d_report.py`：校验27个CORE、每方法至少3行及两类等价类、五列/参数tuple/唯一编号/有效源码行、全部表内定位实际进入本轮JUnit记录、汇总一致及A/B/C/E正文不变。该脚本不替代人工语义核对，也不声称完整业务覆盖率。
 
 ## 结论与限制
 

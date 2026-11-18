@@ -168,7 +168,8 @@ Mapping only. `[X]` 表示对应测试已核对存在；`[ ]` 表示尚无确认
 
 - Test/check:
   - [X] pandora_server/src/com/pandora/server/tests/UserTeamServiceTest.java::removalPhysicallyDeletesOnlyTargetRelation
-- Assertion scope: 只物理删除目标关系，用户、团队与其它团队归属保留。
+  - [X] pandora_server/src/com/pandora/server/tests/UserTeamServiceTest.java::removalOfHighLevelHistoricalMemberIsNotBlocked
+- Assertion scope: 只物理删除目标关系，用户、团队与其它团队归属保留。 历史高位目标显式设为 FOUNDER 后仍可物理删除既有关系，不因新增职位上限阻断清理。
 
 #### Scenario: 重复移除
 

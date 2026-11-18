@@ -4,7 +4,7 @@ import hashlib,json,re,subprocess,xml.etree.ElementTree as ET
 from datetime import datetime
 HERE=Path(__file__).resolve().parent
 ROOT=HERE.parents[4]
-BASE='453c0124977dfac0ece26c58491f61819d831faf'
+BASE='cc7a5055a9e4cbae066b6226c0e8cb1d57e26852'
 SOURCE='pandora_server/src/com/pandora/server/tests/TaskHistoryMysqlTest.java'
 REPORT='openspec/后端核心业务测试用例报告.md'
 def gitfile(path):return subprocess.check_output(['git','show',BASE+':'+path],cwd=ROOT).decode('utf-8').replace('\r\n','\n')
@@ -14,8 +14,7 @@ old='关键词长度为0时返回1个任务；长度分别为1、100、199、200
 new='创建前独立SQL统计全局任务数N及各关键词匹配基数；本用例创建“历史原文”和“无关目录夹具”两条任务；关键词长度为0时总数为N+2，长度1、100、199、200的x字符串总数精确等于各自基数，不假设已有匹配数为0。'
 normalize=lambda text:re.sub(r'TaskHistoryMysqlTest.java#L\d+','TaskHistoryMysqlTest.java#L<source-line>',text)
 assert normalize(after)==normalize(before.replace(old,new)),'unexpected report changes'
-manifest=json.loads((HERE.parent/'execution-manifest.json').read_text(encoding='utf-8'))
-changed=[p for p,digest in manifest['java_sources'].items() if hashlib.sha256((ROOT/p).read_bytes()).hexdigest()!=digest]
+changed=subprocess.check_output(['git','diff',BASE,'--name-only','--','pandora_server/src/com/pandora/server'],cwd=ROOT).decode('utf-8').splitlines()
 assert changed==[SOURCE],changed
 def readlog(name):
     data=(ROOT/'.cache'/name).read_bytes()
@@ -36,7 +35,7 @@ for p in sorted((ROOT/'pandora_server/target/surefire-reports').glob('TEST-*.xml
 totals={k:sum(s[k] for s in full) for k in ('tests','failures','errors','skipped')}
 exit_code=int((ROOT/'.cache/ci-backend-full-exit.txt').read_text().strip())
 assert exit_code==0 and totals['failures']==totals['errors']==0,totals
-design=json.loads((HERE.parent/'case-design.json').read_text(encoding='utf-8'))
+design=json.loads((ROOT/'openspec/changes/archive/2026-11-18-complete-core-d-test-cases/evidence/case-design.json').read_text(encoding='utf-8'))
 for row in design:
     names=executed[Path(row['source']).stem]
     assert any(n==row['test'] or n.startswith(row['test']+'(') or n.startswith(row['test']+'[') for n in names),row
