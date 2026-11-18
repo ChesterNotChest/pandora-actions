@@ -202,5 +202,5 @@ Spec: [spec.md](spec.md)
 
 - Test/check:
   - [X] pandora_server/src/com/pandora/server/services/ClientAddress.java:27 与 :42：仅声明并读取 `X-Forwarded-For`，全文无 `Forwarded`/`X-Real-IP`
-  - [ ] 覆盖缺口：无针对"只带 `Forwarded` 或 `X-Real-IP`"的测试用例
-- Assertion scope: 代码层只存在 XFF 一个转发头读取点，缺对应用例。
+  - [X] pandora_server/src/com/pandora/server/tests/ClientAddressTest.java::otherForwardingHeadersAreIgnored：`@DisplayName("只带 Forwarded 或 X-Real-IP 时不采信，仍取直接对端")`
+- Assertion scope: 请求同时带 `Forwarded` 与 `X-Real-IP` 时来源仍为直接对端地址，证明实现只读取 `X-Forwarded-For`。

@@ -1,0 +1,81 @@
+{
+  "kind": "field-apk-build-verification",
+  "recorded_at": "2026-11-18T04:14:50+08:00",
+  "main_source_commit": "c811d16a",
+  "environment": {
+    "os": "Windows",
+    "flutter": "3.47.5",
+    "dart": "3.13.4",
+    "python": "3.13.13",
+    "process_appdata": "<worktree>/.isolated-appdata",
+    "process_flutter_settings": {
+      "enable-windows-desktop": false,
+      "enable-linux-desktop": false
+    },
+    "persistent_flutter_settings_unchanged": true
+  },
+  "reused_clean_build": {
+    "evidence": "openspec/changes/complete-backend-core-test-coverage/evidence/field-apk-clean-build-20261118.json",
+    "build_commit": "3c92068a0f9eb71e1393a34c7c3f723a2158bfa8",
+    "apk_sha256": "ff6400da90cd628b8000bd42170453bf8fb4bee57a639b6ba8a090d0078f37ca",
+    "apk_size": 74461333,
+    "note": "Reused only for the already-covered clean first-build scenario; not reused for no-pub, cherry-pick, or stale checks."
+  },
+  "no_pub_clean_workspace": {
+    "source_commit": "c811d16a",
+    "worktree": "E:/AI/pandora-actions/.cache/pr71-apk-nopub-verify",
+    "initial_state": "fresh detached checkout; no .flutter-plugins-dependencies before commands",
+    "checker_command": "python scripts/ci/check_android_plugin_registrant.py --project pandora_actions",
+    "checker_exit_code": 1,
+    "checker_observed": "missing .flutter-plugins-dependencies; instructs to run flutter pub get and not use --no-pub as the first command",
+    "build_command": "flutter build apk --release --no-pub -t lib/main_field.dart --android-project-arg=kotlin.incremental=false",
+    "build_working_directory": "pandora_actions",
+    "build_exit_code": 1,
+    "build_seconds": 80,
+    "build_observed": ".dart_tool/package_config.json does not exist; target gen_dart_plugin_registrant/build_hooks failed; Gradle compileFlutterBuildRelease failed",
+    "apk_produced": false
+  },
+  "cherry_pick_build": {
+    "base_commit": "ed10fee56d7ddc0be182836d3d921542915d2922",
+    "cherry_picked_commit": "6ea302ea506096b0b28de0e658fbc06716895d5d",
+    "resulting_commit": "1b9e9b37",
+    "worktree": "E:/AI/pandora-actions/.cache/pr71-apk-cherry-verify",
+    "command": "python scripts/build-field-apk.py",
+    "exit_code": 0,
+    "gradle_seconds": 212.6,
+    "apk_path": "E:/AI/pandora-actions/.cache/pr71-apk-cherry-verify/pandora_actions/build/app/outputs/flutter-apk/app-release.apk",
+    "apk_size": 73018965,
+    "apk_sha256": "36f11be28263cb9ae908286e9ee37899775c97f9738d8be9726344fc4eae01a6",
+    "plugin_check": {
+      "expected_count": 5,
+      "registrant_ok": true,
+      "apk_dex_ok": true,
+      "image_picker_channel": true
+    }
+  },
+  "stale_lockfile_check": {
+    "worktree": "E:/AI/pandora-actions/.cache/pr71-apk-cherry-verify",
+    "mutation": "pandora_actions/pubspec.yaml: crypto ^3.0.7 -> ^99.0.0",
+    "command": "python scripts/build-field-apk.py",
+    "exit_code": 1,
+    "observed": "flutter pub get --enforce-lockfile failed during dependency resolution; version solving failed",
+    "apk_sha256_before": "36f11be28263cb9ae908286e9ee37899775c97f9738d8be9726344fc4eae01a6",
+    "apk_sha256_after": "36f11be28263cb9ae908286e9ee37899775c97f9738d8be9726344fc4eae01a6",
+    "apk_unchanged": true,
+    "mutation_restored": true,
+    "scope": "Lock/dependency mismatch is rejected before a replacement APK is produced; a successful dependency change followed by a new registrant/APK rebuild is not covered."
+  },
+  "focused_tests": {
+    "command": "cmd /d /c \"python -m unittest scripts.ci.tests.test_check_android_plugin_registrant 2>&1\"",
+    "tests": 7,
+    "result": "OK",
+    "exit_code": 0
+  },
+  "not_verified": [
+    "device installation, launch, and system image picker interaction",
+    "font cmap/weight comparison before or after subsetting",
+    "current main HEAD APK build after all later commits",
+    "old Android versions",
+    "successful dependency change followed by new registrant/APK replacement"
+  ]
+}

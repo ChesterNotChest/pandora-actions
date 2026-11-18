@@ -109,7 +109,8 @@ Spec: [spec.md](spec.md)
 
 - Test/check:
   - [X] pandora_server/src/com/pandora/server/tests/AuditLogApiTest.java::filtersAndPaginationUseSameSet
-- Assertion scope: 日期、操作者关键词、动作、目标类型、结果 AND 生效；items/total/last 同源，稳定排序无重漏；每条带稳定 id、success 与详情；页码/页大小边界与超出末页复用同一筛选集合，超出末页返回空 items 且 last=true。
+  - [X] pandora_server/src/com/pandora/server/tests/AuditLogPagingBoundaryTest.java::pageBeyondLastKeepsFilteredTotalAndEndsPagination
+- Assertion scope: 日期、操作者关键词、动作、目标类型、结果 AND 生效；items/total/last 同源，稳定排序无重漏；每条带稳定 id、success 与详情；页码/页大小边界与超出末页复用同一筛选集合，超出末页返回空 items 且 last=true。新增服务层直接用例：`success=false,page=2,size=2,total=1` 时只调用一次同筛选 count，不调用 page，total 保持 1 且 last=true。
 
 #### Scenario: 按结果筛选
 

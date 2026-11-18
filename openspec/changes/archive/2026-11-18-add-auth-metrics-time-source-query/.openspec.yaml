@@ -1,0 +1,4 @@
+schema: anvil
+created: 2026-11-18
+goal: 按 backend--user 679-688 补齐认证/防护计数按时间与来源过滤的最小查询能力
+skip_specs: true

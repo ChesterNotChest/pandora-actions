@@ -1,0 +1,352 @@
+{
+  "source_fingerprint_matches": true,
+  "counts": {
+    "pending": 24,
+    "excluded": 2,
+    "verified": 5
+  },
+  "methods": [
+    {
+      "signature": "InsightService.generate(JournalView)",
+      "batch": "B4",
+      "state": "pending",
+      "reviewed_case_rows": 0,
+      "current_valid_cases": 0,
+      "current_categories": "",
+      "reason": "",
+      "failed_tests": [],
+      "limitations": ""
+    },
+    {
+      "signature": "InsightService.generate(JournalView, Ticket)",
+      "batch": "B4",
+      "state": "pending",
+      "reviewed_case_rows": 0,
+      "current_valid_cases": 0,
+      "current_categories": "",
+      "reason": "",
+      "failed_tests": [],
+      "limitations": ""
+    },
+    {
+      "signature": "InsightService.read(UserFact, Long, LocalDate)",
+      "batch": "B4",
+      "state": "pending",
+      "reviewed_case_rows": 0,
+      "current_valid_cases": 0,
+      "current_categories": "",
+      "reason": "",
+      "failed_tests": [],
+      "limitations": ""
+    },
+    {
+      "signature": "InsightRetryService.retry(UserFact)",
+      "batch": "B4",
+      "state": "pending",
+      "reviewed_case_rows": 0,
+      "current_valid_cases": 0,
+      "current_categories": "",
+      "reason": "",
+      "failed_tests": [],
+      "limitations": ""
+    },
+    {
+      "signature": "AsyncReportGenerationService.submit(JournalView)",
+      "batch": "B4",
+      "state": "pending",
+      "reviewed_case_rows": 0,
+      "current_valid_cases": 0,
+      "current_categories": "",
+      "reason": "",
+      "failed_tests": [],
+      "limitations": ""
+    },
+    {
+      "signature": "BusinessTime.now()",
+      "batch": "B4",
+      "state": "excluded",
+      "reviewed_case_rows": 1,
+      "current_valid_cases": 1,
+      "current_categories": "P",
+      "reason": "无外部输入，返回注入时钟时刻；保留性质测试。",
+      "failed_tests": [],
+      "limitations": ""
+    },
+    {
+      "signature": "BusinessTime.zone()",
+      "batch": "B4",
+      "state": "excluded",
+      "reviewed_case_rows": 1,
+      "current_valid_cases": 1,
+      "current_categories": "P",
+      "reason": "无外部输入，返回注入时区；保留性质测试。",
+      "failed_tests": [],
+      "limitations": ""
+    },
+    {
+      "signature": "BusinessTime.dateOf(Instant)",
+      "batch": "B4",
+      "state": "pending",
+      "reviewed_case_rows": 3,
+      "current_valid_cases": 3,
+      "current_categories": "B,N",
+      "reason": "",
+      "failed_tests": [],
+      "limitations": ""
+    },
+    {
+      "signature": "BusinessTime.startOfDay(LocalDate)",
+      "batch": "B4",
+      "state": "pending",
+      "reviewed_case_rows": 3,
+      "current_valid_cases": 3,
+      "current_categories": "B,N",
+      "reason": "",
+      "failed_tests": [],
+      "limitations": ""
+    },
+    {
+      "signature": "BusinessTime.withTimeOfDayFrom(Instant, Instant)",
+      "batch": "B4",
+      "state": "pending",
+      "reviewed_case_rows": 3,
+      "current_valid_cases": 3,
+      "current_categories": "B,N",
+      "reason": "",
+      "failed_tests": [],
+      "limitations": ""
+    },
+    {
+      "signature": "BusinessTime.effectiveEnd(Instant, boolean)",
+      "batch": "B4",
+      "state": "pending",
+      "reviewed_case_rows": 3,
+      "current_valid_cases": 3,
+      "current_categories": "B,N",
+      "reason": "",
+      "failed_tests": [],
+      "limitations": ""
+    },
+    {
+      "signature": "BusinessTime.startOfMonth(YearMonth)",
+      "batch": "B4",
+      "state": "pending",
+      "reviewed_case_rows": 3,
+      "current_valid_cases": 3,
+      "current_categories": "B,N",
+      "reason": "",
+      "failed_tests": [],
+      "limitations": ""
+    },
+    {
+      "signature": "BusinessTime.startOfNextMonth(YearMonth)",
+      "batch": "B4",
+      "state": "pending",
+      "reviewed_case_rows": 3,
+      "current_valid_cases": 3,
+      "current_categories": "B,N",
+      "reason": "",
+      "failed_tests": [],
+      "limitations": ""
+    },
+    {
+      "signature": "BusinessTime.requireMillisecondPrecision(Instant, String)",
+      "batch": "B4",
+      "state": "verified",
+      "reviewed_case_rows": 4,
+      "current_valid_cases": 4,
+      "current_categories": "B,E,N",
+      "reason": "",
+      "failed_tests": [],
+      "limitations": ""
+    },
+    {
+      "signature": "BusinessTime.truncateToMillis(Instant)",
+      "batch": "B4",
+      "state": "pending",
+      "reviewed_case_rows": 3,
+      "current_valid_cases": 3,
+      "current_categories": "B,N",
+      "reason": "",
+      "failed_tests": [],
+      "limitations": ""
+    },
+    {
+      "signature": "BusinessTime.parseApiInstant(String, String)",
+      "batch": "B4",
+      "state": "verified",
+      "reviewed_case_rows": 8,
+      "current_valid_cases": 8,
+      "current_categories": "B,E,N",
+      "reason": "",
+      "failed_tests": [],
+      "limitations": ""
+    },
+    {
+      "signature": "BusinessTime.parseApiOffsetDateTime(String)",
+      "batch": "B4",
+      "state": "verified",
+      "reviewed_case_rows": 6,
+      "current_valid_cases": 6,
+      "current_categories": "B,E,N",
+      "reason": "",
+      "failed_tests": [],
+      "limitations": ""
+    },
+    {
+      "signature": "BusinessTime.formatInstant(Instant)",
+      "batch": "B4",
+      "state": "pending",
+      "reviewed_case_rows": 3,
+      "current_valid_cases": 3,
+      "current_categories": "B,N",
+      "reason": "",
+      "failed_tests": [],
+      "limitations": ""
+    },
+    {
+      "signature": "Paging.requireValid(int, int)",
+      "batch": "B4",
+      "state": "verified",
+      "reviewed_case_rows": 6,
+      "current_valid_cases": 6,
+      "current_categories": "B,E,N",
+      "reason": "",
+      "failed_tests": [],
+      "limitations": ""
+    },
+    {
+      "signature": "HolidayCalendarService.refresh(HolidayCalendarSource)",
+      "batch": "B4",
+      "state": "pending",
+      "reviewed_case_rows": 0,
+      "current_valid_cases": 0,
+      "current_categories": "",
+      "reason": "",
+      "failed_tests": [],
+      "limitations": ""
+    },
+    {
+      "signature": "HolidayCalendarService.refresh(HolidayCalendarSourcePlan)",
+      "batch": "B4",
+      "state": "pending",
+      "reviewed_case_rows": 0,
+      "current_valid_cases": 0,
+      "current_categories": "",
+      "reason": "",
+      "failed_tests": [],
+      "limitations": ""
+    },
+    {
+      "signature": "HolidayCalendarService.lookup(LocalDate)",
+      "batch": "B4",
+      "state": "pending",
+      "reviewed_case_rows": 0,
+      "current_valid_cases": 0,
+      "current_categories": "",
+      "reason": "",
+      "failed_tests": [],
+      "limitations": ""
+    },
+    {
+      "signature": "HolidayCalendarService.lookup(LocalDate, HolidayCalendarStalenessPolicy)",
+      "batch": "B4",
+      "state": "pending",
+      "reviewed_case_rows": 0,
+      "current_valid_cases": 0,
+      "current_categories": "",
+      "reason": "",
+      "failed_tests": [],
+      "limitations": ""
+    },
+    {
+      "signature": "HolidayCalendarService.range(LocalDate, LocalDate)",
+      "batch": "B4",
+      "state": "verified",
+      "reviewed_case_rows": 3,
+      "current_valid_cases": 3,
+      "current_categories": "B,E,N",
+      "reason": "",
+      "failed_tests": [],
+      "limitations": ""
+    },
+    {
+      "signature": "HolidayCalendarService.range(LocalDate, LocalDate, HolidayCalendarStalenessPolicy)",
+      "batch": "B4",
+      "state": "pending",
+      "reviewed_case_rows": 0,
+      "current_valid_cases": 0,
+      "current_categories": "",
+      "reason": "",
+      "failed_tests": [],
+      "limitations": ""
+    },
+    {
+      "signature": "HolidayCalendarService.rangeWithDiagnostics(LocalDate, LocalDate)",
+      "batch": "B4",
+      "state": "pending",
+      "reviewed_case_rows": 0,
+      "current_valid_cases": 0,
+      "current_categories": "",
+      "reason": "",
+      "failed_tests": [],
+      "limitations": ""
+    },
+    {
+      "signature": "HolidayCalendarService.rangeWithDiagnostics(LocalDate, LocalDate, HolidayCalendarStalenessPolicy)",
+      "batch": "B4",
+      "state": "pending",
+      "reviewed_case_rows": 0,
+      "current_valid_cases": 0,
+      "current_categories": "",
+      "reason": "",
+      "failed_tests": [],
+      "limitations": ""
+    },
+    {
+      "signature": "HolidayCalendarService.metadata()",
+      "batch": "B4",
+      "state": "pending",
+      "reviewed_case_rows": 0,
+      "current_valid_cases": 0,
+      "current_categories": "",
+      "reason": "",
+      "failed_tests": [],
+      "limitations": ""
+    },
+    {
+      "signature": "HolidayCalendarService.lastError()",
+      "batch": "B4",
+      "state": "pending",
+      "reviewed_case_rows": 0,
+      "current_valid_cases": 0,
+      "current_categories": "",
+      "reason": "",
+      "failed_tests": [],
+      "limitations": ""
+    },
+    {
+      "signature": "LocalHolidaySnapshotSource.sourceId()",
+      "batch": "B4",
+      "state": "pending",
+      "reviewed_case_rows": 0,
+      "current_valid_cases": 0,
+      "current_categories": "",
+      "reason": "",
+      "failed_tests": [],
+      "limitations": ""
+    },
+    {
+      "signature": "LocalHolidaySnapshotSource.load()",
+      "batch": "B4",
+      "state": "pending",
+      "reviewed_case_rows": 0,
+      "current_valid_cases": 0,
+      "current_categories": "",
+      "reason": "",
+      "failed_tests": [],
+      "limitations": ""
+    }
+  ],
+  "limitation": "Structural/source/execution check only; author-reviewed assertions are not independently proven by this program."
+}

@@ -12,10 +12,11 @@ import java.time.Clock;
 /**
  * 公共节假日日历服务的装配。
  *
- * <p>优先使用 {@link HolidayCalendarSourcePlan}：主备快照均在本地加载，按日期
- * 优先使用主源，仅在主源不可信或不覆盖时使用可信备选。若未提供组合计划，则保持单来源装配；两者都未提供时服务
- * 仍可创建，所有日期如实返回 {@code UNKNOWN}。本类不创建网络客户端、不安排
- * 定时任务，也不读取远端数据。
+ * <p>优先使用 {@link HolidayCalendarSourcePlan}：按日期优先使用主源，仅在主源
+ * 不可信或不覆盖时使用可信备选。若未提供组合计划，则保持单来源装配；两者都未
+ * 提供时服务仍可创建，所有日期如实返回 {@code UNKNOWN}。本类不创建网络客户端、
+ * 不安排定时任务；来源可以是本地快照，也可以是后端自动抓取适配器，刷新调度由
+ * 单独的配置负责。
  */
 @Configuration
 public class HolidayCalendarConfig {

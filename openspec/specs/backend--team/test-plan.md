@@ -279,7 +279,9 @@ Spec: [spec.md](spec.md)
   - [X] pandora_server/src/com/pandora/server/tests/TeamServiceTest.java::创建团队：员工基准无权时先 FORBIDDEN，不读部门
   - [X] pandora_server/src/com/pandora/server/tests/TeamServiceTest.java::创建团队：团队长基准无权时先 FORBIDDEN，不读部门
   - [X] pandora_server/src/com/pandora/server/tests/TeamServiceTest.java::修改团队：员工基准无权时先 FORBIDDEN，不读团队
-- Assertion scope: 无权路径先返回 FORBIDDEN，不读取部门或团队数据。
+  - [X] pandora_server/src/com/pandora/server/tests/TeamServiceTest.java::readTeamsRejectsWithoutViewBeforeQuery
+  - [X] pandora_server/src/com/pandora/server/tests/TeamServiceTest.java::readTeamRejectsWithoutViewBeforeLookup
+- Assertion scope: 无权路径先返回 FORBIDDEN，不读取部门或团队数据；集合与详情读取在 `stp:view:team` 下均返回 403 且团队仓储零访问。
 
 #### Scenario: 部门老总遇不存在部门或团队
 
@@ -321,8 +323,8 @@ Spec: [spec.md](spec.md)
 #### Scenario: 按名称过滤
 
 - Test/check:
-  - [ ] 覆盖缺口：团队 name 过滤无用例（`OrganizationBusinessIntegrationTest::paginationBoundariesAndStableTraversal` 的 name 过滤只覆盖 departments），`TeamService.readTeams` 无单测。
-- Assertion scope: 无自动化断言。
+  - [X] pandora_server/src/com/pandora/server/tests/OrganizationReadVisibilitySqliteTest.java::teamSummaryQueryFiltersByNameAndKeepsTotalInSamePredicate
+- Assertion scope: 真实 SQL 中名称包含匹配；停用团队排除；`total` 与条目使用同一谓词；无匹配时 total=0。
 
 #### Scenario: 员工创建被拦截
 
@@ -408,7 +410,8 @@ Spec: [spec.md](spec.md)
 - Test/check:
   - [X] pandora_server/src/com/pandora/server/tests/OrganizationBusinessIntegrationTest.java::memberFactBlocksRemovalAndRelationsAreBidirectional
   - [X] pandora_server/src/com/pandora/server/tests/OrganizationBusinessIntegrationTest.java::paginationBoundariesAndStableTraversal
-- Assertion scope: 响应同时给出 total 与 last，客户端可判断末页。
+  - [X] pandora_server/src/com/pandora/server/tests/TeamServiceTest.java::readTeamsAcceptsMaximumPageSizeAndEmptyResult
+- Assertion scope: 响应同时给出 total 与 last，客户端可判断末页；页大小 100 且无结果时 total=0、last=true。
 
 #### Scenario: 成员关联不重复计数
 

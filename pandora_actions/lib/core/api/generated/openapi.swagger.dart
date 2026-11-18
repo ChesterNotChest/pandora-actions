@@ -451,6 +451,61 @@ abstract class Openapi extends ChopperService {
     ),
   });
 
+  ///按时间与来源读取认证防护计数
+  ///@param Authorization
+  ///@param from 起始时刻，带 Z/偏移的 ISO-8601；包含
+  ///@param to 结束时刻，带 Z/偏移的 ISO-8601；不包含
+  ///@param source 原始来源精确过滤；与 sourceKey 互斥，缺省汇总全部
+  ///@param sourceKey 日志中的稳定来源键 h:<sha256>；与 source 互斥
+  Future<chopper.Response<ApiResponseAuthMetricsResponse>>
+  apiAuditLogsAuthMetricsGet({
+    String? authorization,
+    required String? from,
+    required String? to,
+    String? source,
+    String? sourceKey,
+  }) {
+    generatedMapping.putIfAbsent(
+      ApiResponseAuthMetricsResponse,
+      () => ApiResponseAuthMetricsResponse.fromJsonFactory,
+    );
+
+    return _apiAuditLogsAuthMetricsGet(
+      authorization: authorization?.toString(),
+      from: from,
+      to: to,
+      source: source,
+      sourceKey: sourceKey,
+    );
+  }
+
+  ///按时间与来源读取认证防护计数
+  ///@param Authorization
+  ///@param from 起始时刻，带 Z/偏移的 ISO-8601；包含
+  ///@param to 结束时刻，带 Z/偏移的 ISO-8601；不包含
+  ///@param source 原始来源精确过滤；与 sourceKey 互斥，缺省汇总全部
+  ///@param sourceKey 日志中的稳定来源键 h:<sha256>；与 source 互斥
+  @GET(path: '/api/audit-logs/auth-metrics')
+  Future<chopper.Response<ApiResponseAuthMetricsResponse>>
+  _apiAuditLogsAuthMetricsGet({
+    @Header('Authorization') String? authorization,
+    @Query('from') required String? from,
+    @Query('to') required String? to,
+    @Query('source') String? source,
+    @Query('sourceKey') String? sourceKey,
+    @chopper.Tag()
+    SwaggerMetaData swaggerMetaData = const SwaggerMetaData(
+      description: '',
+      summary: '按时间与来源读取认证防护计数',
+      operationId: 'auditLogAuthMetrics',
+      consumes: [],
+      produces: [],
+      security: [],
+      tags: ["系统日志"],
+      deprecated: false,
+    ),
+  });
+
   ///最近52周操作结果统计
   ///@param Authorization
   Future<chopper.Response<ApiResponseAuditStatsResponse>> apiAuditLogsStatsGet({
@@ -4393,6 +4448,74 @@ extension $ApiResponseAuditStatsResponseExtension
     Wrapped<bool?>? success,
   }) {
     return ApiResponseAuditStatsResponse(
+      data: (data != null ? data.value : this.data),
+      error: (error != null ? error.value : this.error),
+      success: (success != null ? success.value : this.success),
+    );
+  }
+}
+
+@JsonSerializable(explicitToJson: true)
+class ApiResponseAuthMetricsResponse {
+  const ApiResponseAuthMetricsResponse({this.data, this.error, this.success});
+
+  factory ApiResponseAuthMetricsResponse.fromJson(Map<String, dynamic> json) =>
+      _$ApiResponseAuthMetricsResponseFromJson(json);
+
+  static const toJsonFactory = _$ApiResponseAuthMetricsResponseToJson;
+  Map<String, dynamic> toJson() => _$ApiResponseAuthMetricsResponseToJson(this);
+
+  @JsonKey(name: 'data')
+  final AuthMetricsResponse? data;
+  @JsonKey(name: 'error')
+  final ApiError? error;
+  @JsonKey(name: 'success')
+  final bool? success;
+  static const fromJsonFactory = _$ApiResponseAuthMetricsResponseFromJson;
+
+  @override
+  bool operator ==(Object other) {
+    return identical(this, other) ||
+        (other is ApiResponseAuthMetricsResponse &&
+            (identical(other.data, data) ||
+                const DeepCollectionEquality().equals(other.data, data)) &&
+            (identical(other.error, error) ||
+                const DeepCollectionEquality().equals(other.error, error)) &&
+            (identical(other.success, success) ||
+                const DeepCollectionEquality().equals(other.success, success)));
+  }
+
+  @override
+  String toString() => jsonEncode(this);
+
+  @override
+  int get hashCode =>
+      const DeepCollectionEquality().hash(data) ^
+      const DeepCollectionEquality().hash(error) ^
+      const DeepCollectionEquality().hash(success) ^
+      runtimeType.hashCode;
+}
+
+extension $ApiResponseAuthMetricsResponseExtension
+    on ApiResponseAuthMetricsResponse {
+  ApiResponseAuthMetricsResponse copyWith({
+    AuthMetricsResponse? data,
+    ApiError? error,
+    bool? success,
+  }) {
+    return ApiResponseAuthMetricsResponse(
+      data: data ?? this.data,
+      error: error ?? this.error,
+      success: success ?? this.success,
+    );
+  }
+
+  ApiResponseAuthMetricsResponse copyWithWrapped({
+    Wrapped<AuthMetricsResponse?>? data,
+    Wrapped<ApiError?>? error,
+    Wrapped<bool?>? success,
+  }) {
+    return ApiResponseAuthMetricsResponse(
       data: (data != null ? data.value : this.data),
       error: (error != null ? error.value : this.error),
       success: (success != null ? success.value : this.success),
@@ -8442,6 +8565,135 @@ extension $AuditStatsResponseExtension on AuditStatsResponse {
       total: (total != null ? total.value : this.total),
       windowEnd: (windowEnd != null ? windowEnd.value : this.windowEnd),
       windowStart: (windowStart != null ? windowStart.value : this.windowStart),
+    );
+  }
+}
+
+@JsonSerializable(explicitToJson: true)
+class AuthMetricsResponse {
+  const AuthMetricsResponse({
+    this.counts,
+    this.droppedSinceStartup,
+    this.from,
+    this.oldestRetainedAt,
+    this.sampledEvents,
+    this.to,
+    this.truncated,
+  });
+
+  factory AuthMetricsResponse.fromJson(Map<String, dynamic> json) =>
+      _$AuthMetricsResponseFromJson(json);
+
+  static const toJsonFactory = _$AuthMetricsResponseToJson;
+  Map<String, dynamic> toJson() => _$AuthMetricsResponseToJson(this);
+
+  @JsonKey(name: 'counts')
+  final Map<String, dynamic>? counts;
+  @JsonKey(name: 'droppedSinceStartup')
+  final int? droppedSinceStartup;
+  @JsonKey(name: 'from')
+  final DateTime? from;
+  @JsonKey(name: 'oldestRetainedAt')
+  final DateTime? oldestRetainedAt;
+  @JsonKey(name: 'sampledEvents')
+  final int? sampledEvents;
+  @JsonKey(name: 'to')
+  final DateTime? to;
+  @JsonKey(name: 'truncated')
+  final bool? truncated;
+  static const fromJsonFactory = _$AuthMetricsResponseFromJson;
+
+  @override
+  bool operator ==(Object other) {
+    return identical(this, other) ||
+        (other is AuthMetricsResponse &&
+            (identical(other.counts, counts) ||
+                const DeepCollectionEquality().equals(other.counts, counts)) &&
+            (identical(other.droppedSinceStartup, droppedSinceStartup) ||
+                const DeepCollectionEquality().equals(
+                  other.droppedSinceStartup,
+                  droppedSinceStartup,
+                )) &&
+            (identical(other.from, from) ||
+                const DeepCollectionEquality().equals(other.from, from)) &&
+            (identical(other.oldestRetainedAt, oldestRetainedAt) ||
+                const DeepCollectionEquality().equals(
+                  other.oldestRetainedAt,
+                  oldestRetainedAt,
+                )) &&
+            (identical(other.sampledEvents, sampledEvents) ||
+                const DeepCollectionEquality().equals(
+                  other.sampledEvents,
+                  sampledEvents,
+                )) &&
+            (identical(other.to, to) ||
+                const DeepCollectionEquality().equals(other.to, to)) &&
+            (identical(other.truncated, truncated) ||
+                const DeepCollectionEquality().equals(
+                  other.truncated,
+                  truncated,
+                )));
+  }
+
+  @override
+  String toString() => jsonEncode(this);
+
+  @override
+  int get hashCode =>
+      const DeepCollectionEquality().hash(counts) ^
+      const DeepCollectionEquality().hash(droppedSinceStartup) ^
+      const DeepCollectionEquality().hash(from) ^
+      const DeepCollectionEquality().hash(oldestRetainedAt) ^
+      const DeepCollectionEquality().hash(sampledEvents) ^
+      const DeepCollectionEquality().hash(to) ^
+      const DeepCollectionEquality().hash(truncated) ^
+      runtimeType.hashCode;
+}
+
+extension $AuthMetricsResponseExtension on AuthMetricsResponse {
+  AuthMetricsResponse copyWith({
+    Map<String, dynamic>? counts,
+    int? droppedSinceStartup,
+    DateTime? from,
+    DateTime? oldestRetainedAt,
+    int? sampledEvents,
+    DateTime? to,
+    bool? truncated,
+  }) {
+    return AuthMetricsResponse(
+      counts: counts ?? this.counts,
+      droppedSinceStartup: droppedSinceStartup ?? this.droppedSinceStartup,
+      from: from ?? this.from,
+      oldestRetainedAt: oldestRetainedAt ?? this.oldestRetainedAt,
+      sampledEvents: sampledEvents ?? this.sampledEvents,
+      to: to ?? this.to,
+      truncated: truncated ?? this.truncated,
+    );
+  }
+
+  AuthMetricsResponse copyWithWrapped({
+    Wrapped<Map<String, dynamic>?>? counts,
+    Wrapped<int?>? droppedSinceStartup,
+    Wrapped<DateTime?>? from,
+    Wrapped<DateTime?>? oldestRetainedAt,
+    Wrapped<int?>? sampledEvents,
+    Wrapped<DateTime?>? to,
+    Wrapped<bool?>? truncated,
+  }) {
+    return AuthMetricsResponse(
+      counts: (counts != null ? counts.value : this.counts),
+      droppedSinceStartup: (droppedSinceStartup != null
+          ? droppedSinceStartup.value
+          : this.droppedSinceStartup),
+      from: (from != null ? from.value : this.from),
+      oldestRetainedAt: (oldestRetainedAt != null
+          ? oldestRetainedAt.value
+          : this.oldestRetainedAt),
+      sampledEvents: (sampledEvents != null
+          ? sampledEvents.value
+          : this.sampledEvents),
+      to: (to != null ? to.value : this.to),
+      truncated: (truncated != null ? truncated.value : this.truncated),
     );
   }
 }

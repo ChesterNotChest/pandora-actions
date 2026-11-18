@@ -609,6 +609,58 @@ class InsightServiceTest {
     }
 
     @Test
+    @DisplayName("直接 ticket 路径：当前 ticket 成功写入并记账")
+    void ticketPathWritesReportForCurrentTicket() {
+        User holder = givenUser("ticket-direct-success", Position.STAFF);
+        reports.journal(JOURNAL_ID, "已提交原文");
+        var ticket = attemptLog.begin(holder.getId(), DAY);
+
+        ReportView view = insight.generate(
+                new JournalView(JOURNAL_ID, "已提交原文", holder.getId(), DAY), ticket);
+
+        assertTrue(view.present());
+        assertEquals(1, model.calls);
+        assertEquals(1, reports.count());
+        assertEquals("SUCCEEDED", attemptLog.last(holder.getId(), DAY).orElseThrow().outcome());
+    }
+
+    @Test
+    @DisplayName("直接 ticket 路径：较旧 ticket 不能覆盖较新尝试")
+    void ticketPathOlderTicketCannotOverwriteNewerAttempt() {
+        User holder = givenUser("ticket-direct-fence", Position.STAFF);
+        reports.journal(JOURNAL_ID, "原文");
+        var older = attemptLog.begin(holder.getId(), DAY);
+        attemptLog.begin(holder.getId(), DAY);
+
+        ReportView view = insight.generate(
+                new JournalView(JOURNAL_ID, "原文", holder.getId(), DAY), older);
+
+        assertTrue(view.present());
+        assertEquals(1, reports.count());
+        assertEquals("IN_PROGRESS", attemptLog.last(holder.getId(), DAY).orElseThrow().outcome(),
+                "旧 ticket 完成时不能改写更新的 IN_PROGRESS 尝试");
+    }
+
+    @Test
+    @DisplayName("直接 ticket 路径：原文已改写时 STATE_CONFLICT 且记录 FAILED")
+    void ticketPathRejectsStaleSourceWithStateConflict() {
+        User holder = givenUser("ticket-direct-stale", Position.STAFF);
+        reports.journal(JOURNAL_ID, "甲版原文");
+        var first = attemptLog.begin(holder.getId(), DAY);
+        insight.generate(new JournalView(JOURNAL_ID, "甲版原文", holder.getId(), DAY), first);
+
+        reports.journal(JOURNAL_ID, "乙版原文");
+        var stale = attemptLog.begin(holder.getId(), DAY);
+        BusinessException ex = assertThrows(BusinessException.class,
+                () -> insight.generate(
+                        new JournalView(JOURNAL_ID, "甲版原文", holder.getId(), DAY), stale));
+
+        assertEquals("STATE_CONFLICT", ex.code());
+        assertEquals("FAILED", attemptLog.last(holder.getId(), DAY).orElseThrow().outcome());
+        assertEquals(1, reports.count());
+    }
+
+    @Test
     @DisplayName("读取报告按矩阵判定：同级同事互相看不到")
     void readIsForbiddenForPeer() {
         User holder = givenUser("alice", Position.STAFF);

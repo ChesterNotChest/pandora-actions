@@ -12,10 +12,13 @@ import com.pandora.server.schema.GoalState;
 import com.pandora.server.schema.PermissionOperation;
 import com.pandora.server.schema.PermissionResource;
 import com.pandora.server.schema.Role;
+import com.pandora.server.services.AdminAuditRecorder;
 import com.pandora.server.services.BusinessException;
 import com.pandora.server.services.GoalService;
 import com.pandora.server.services.PermissionEvaluator;
 import com.pandora.server.services.PermissionService;
+import com.pandora.server.services.UserFacts;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.test.util.ReflectionTestUtils;
@@ -39,8 +42,13 @@ class GoalServiceUnitTest {
     private final Instant initial = Instant.parse("2026-01-01T00:00:00Z");
     private final Instant edited = Instant.parse("2026-01-02T00:00:00Z");
     private final PermissionEvaluator.UserFact actor = new PermissionEvaluator.UserFact(7, Role.ADMIN);
+    private final UserFacts users = mock(UserFacts.class);
     private final GoalService service = new GoalService(goals, homes, slots,
-            permissions, Clock.fixed(edited, ZoneOffset.UTC));
+            permissions, Clock.fixed(edited, ZoneOffset.UTC), AdminAuditRecorder.NOOP, users);
+
+    @BeforeEach void creatorExistsByDefault() {
+        when(users.exists(anyLong())).thenReturn(true);
+    }
 
     private Goal existingGoal() {
         Goal goal = new Goal("原文", 3, initial);

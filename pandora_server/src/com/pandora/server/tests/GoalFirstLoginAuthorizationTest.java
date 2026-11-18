@@ -11,12 +11,14 @@ import com.pandora.server.schema.Position;
 import com.pandora.server.schema.Role;
 import com.pandora.server.schema.RolePermission;
 import com.pandora.server.schema.User;
+import com.pandora.server.services.AdminAuditRecorder;
 import com.pandora.server.services.AuthMetrics;
 import com.pandora.server.services.AuthService;
 import com.pandora.server.services.AuthSessionService;
 import com.pandora.server.services.GoalService;
 import com.pandora.server.services.LoginAttemptGuard;
 import com.pandora.server.services.PermissionService;
+import com.pandora.server.services.UserFacts;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
@@ -44,7 +46,8 @@ class GoalFirstLoginAuthorizationTest {
         var permissions = new PermissionService(rules, auth::currentActorId, new UserFactsAdapter(users));
         var goals = mock(GoalRepository.class);
         var service = new GoalService(goals, mock(GoalHomeRepository.class),
-                mock(GoalHomeSlotRepository.class), permissions, clock);
+                mock(GoalHomeSlotRepository.class), permissions, clock,
+                AdminAuditRecorder.NOOP, mock(UserFacts.class));
         var mvc = MockMvcBuilders.standaloneSetup(new GoalController(permissions, service))
                 .setControllerAdvice(new GlobalExceptionHandler()).build();
 

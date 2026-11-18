@@ -1,0 +1,39 @@
+{
+  "baseline_commit": "09394af18c9a2138a5e1cb51865ee8e0af7273b6",
+  "new_junit_tests": 113,
+  "existing_run_counts": {
+    "passed": 1381,
+    "failure": 1,
+    "skipped": 1
+  },
+  "java_fingerprint_matches_before_publication": true,
+  "not_a_new_test_execution": true,
+  "new_test_sha256_lf": {
+    "pandora_server/src/com/pandora/server/tests/BusinessTimePartitionTest.java": "1bbc84ec1a015007421f50ca04ba0dba642b35eb5e4fccf6a284d608e396d148",
+    "pandora_server/src/com/pandora/server/tests/CoreInputPartitionTest.java": "a9593fe613ee3613fdc17f02fdb5dacae19eaaef3f39afc9f178c8de2af05b8a",
+    "pandora_server/src/com/pandora/server/tests/JournalFacadePartitionTest.java": "ac0f44bc6d7f14b5fc3678a0c0e063e4108ad57dbef48201b3c0537e1ba3903a",
+    "pandora_server/src/com/pandora/server/tests/PermissionBoundaryContractTest.java": "f8237950fb888dde2de07aed4f6ccd26023dbb10ce10324beccdfa5720959b5b",
+    "pandora_server/src/com/pandora/server/tests/RefreshTransactionMysqlTest.java": "1cbdf47536f6ab5fdd141d79dfe0f6c82de410d54fbd845e72bba26c180cf634",
+    "pandora_server/src/com/pandora/server/tests/SessionBoundaryContractTest.java": "883019dc229978685be1b96fbaa607f84e6240be7d7897beb7a6b37fd897968d",
+    "pandora_server/src/com/pandora/server/tests/TaskReviewPolicyPartitionTest.java": "c7df2ee76bb7149352e991671ebf90269652c9a076c88af74f426fce44aa3ff2"
+  },
+  "artifact_sha256": {
+    "audit-B1.json": "9a32fb2fb10eb683a7cacb30516a22640e7011b6d9d44b792f257bf9c0030585",
+    "audit-B2.json": "3b58ecb1935dbc48f221500629cd22ec491adb990c065afcbea0aa0157688065",
+    "audit-B3.json": "d0ca473079f5af2cbbd38b3f434a25c52918a439fe3e67fd609a45a7885bfdee",
+    "audit-B4.json": "308ee0388869da5cd1fef6e7bc8fed9c6946638cc5d5cf5141c4d56713fefe72",
+    "current-coverage-overview.png": "3cc55644459d6c9757c869b04e8a37c0b62d582b3f6dc97de75c6039994371f6",
+    "current-run-results.json": "cb7baa0142b4c9411ba10cdd684046f7e5a5743b31c31c17fc93e8c048b966c1",
+    "execution-manifest.json": "db44ac6352ebac906f3cc74cae4e129efc49bf9a17012511173af082e352ca9a",
+    "full-regression-exit-code.txt": "f1b2f662800122bed0ff255693df89c4487fbdcf453d3524a42d4ec20c3d9c04",
+    "jacoco.xml": "3842023e265643f0f7532906b461168959de3995e372f8dfb6ac0bfa1952fa7d",
+    "method-evidence.json": "ba12c7bc123a77fc4c578a761bb2f942f5d640cf108165343716eed822eaa261",
+    "method-scope.csv": "7efd45ee28aa9640881b80750f03b0fe4eb506e006b8041cc1bde53cffafcdf9",
+    "README.md": "64311812867500183edbd9d524a528abe0d78f32efb3b91c8e741c0cd75a81a0",
+    "results.junit.xml": "eea7b5a99ac7b10887be1a9fe9984211a6f9ffa24ef9dac0ac61da5aa35f2858",
+    "test-results-current.csv": "e868720095a5ba71793ea00ee8e87248aed015e98e8f152ac934085c325da9f5",
+    "后端核心业务中期测试报告.docx": "ebe961178e9d207a41ab8d378abc930c1742fc50864e45d91007c4c4ccce9d6e",
+    "本轮测试执行报告.md": "10afa8966f5ca7a7b540fe255ae6ad9aa0aa108fb7d767688ce350bb87260a59",
+    "补测发现的缺陷与规格矛盾.md": "794f1a4465dc484ee781ac9921a6563e2020290fee8956155eb8b9825abb79d0"
+  }
+}

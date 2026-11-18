@@ -21,9 +21,10 @@ Mapping only. `[X]` 表示对应测试已核对存在；`[ ]` 表示尚无确认
 
 - Test/check:
   - [X] pandora_server/src/com/pandora/server/tests/AnnotationMysqlTest.java::selectionOrderSurvivesRetriesRemovalReadditionAndDefinitionChanges
+  - [X] pandora_server/src/com/pandora/server/tests/TaskHistoryMysqlTest.java::tagHistoryPreservesSelectionOrderAcrossReaddAndRestore
   - [X] pandora_actions/test/field/annotations/tag_color_test.dart::标签决定颜色，任务状态不再决定主体底色，极端HEX仍有文字对比
 - Assertion scope: 服务端移除/重加后标签顺序正确（B、A）；前端任务主体底色取第一个标签，任务状态不再决定颜色。
-- Coverage note: 颜色断言在前端组件用例，MySQL 用例只断言顺序与关系，不重复断言颜色值。
+- Coverage note: 服务端颜色断言由 `TaskHistoryMysqlTest#tagHistoryPreservesSelectionOrderAcrossReaddAndRestore` 的恢复后首标签 HEX 覆盖，前端组件用例覆盖底色；移除/重加后当次首标签颜色、刷新及第二设备读取未单独构造。
 
 ### Requirement: 标记接口返回完整有序结果
 
@@ -39,8 +40,9 @@ Mapping only. `[X]` 表示对应测试已核对存在；`[ ]` 表示尚无确认
 
 - Test/check:
   - [X] pandora_server/src/com/pandora/server/tests/AnnotationMysqlTest.java::historicalAndClosedTargetsAllowCommentsButNotTags
-- Assertion scope: 窗口外日志与已关闭任务的资格接口返回不可编辑，直接写入返回 409；界面据此不显示标记编辑入口。
-- Coverage note: 无查看权限时接口返回 403/404 的 HTTP 细节未单独断言。
+  - [X] pandora_server/src/com/pandora/server/tests/TagServiceTest.java::editableRejectsActorWithoutTargetViewPermission
+- Assertion scope: 窗口外日志与已关闭任务的资格接口返回不可编辑，直接写入返回 409；界面据此不显示标记编辑入口；无查看权时 `editable` 直接返回 FORBIDDEN/403 且不读取标签关系。
+- Coverage note: 服务层已直接断言无查看权 403；未单独断言 HTTP 响应体/状态映射。
 
 
 ### Requirement: 标记写入遵循目标的完整编辑资格
@@ -52,9 +54,9 @@ Mapping only. `[X]` 表示对应测试已核对存在；`[ ]` 表示尚无确认
   - [X] pandora_server/src/com/pandora/server/tests/AnnotationMysqlTest.java::journalTagWriteRequiresTodayAndViewOnlyCanRead
   - [X] pandora_server/src/com/pandora/server/tests/AnnotationMysqlTest.java::journalTagEligibilityUsesCreationWindow
   - [X] pandora_server/src/com/pandora/server/tests/AnnotationMysqlTest.java::viewOnlyUserHasFalseTagEditableAndForbiddenWrite
-  - [ ] pandora_server/src/com/pandora/server/tests/AnnotationMysqlTest.java::closedTaskTagRejectionKeepsRelations
-- Assertion scope: `historicalAndClosed...` 断言历史日志与已关闭任务的 `editable=false` 且写入返回 409；`journalTagWrite...` 断言仅有查看资格时写接口 403；`journalTagEligibilityUsesCreationWindow` 断言历史日期失败后日志标签关系数量不变；`viewOnlyUser...` 断言任务/日志只读用户 `tag-editable=false` 且写接口 403。已关闭任务失败后标签关系不变尚无显式断言。
-- Coverage note: 403 由查看资格用例覆盖，409 由历史/已关闭用例覆盖；已关闭任务的关系保持不变标为 `[ ]`，不把 `editable=false` 外推为关系未变。
+  - [X] pandora_server/src/com/pandora/server/tests/TagServiceTest.java::closedTaskTagRejectionKeepsRelations
+- Assertion scope: `historicalAndClosed...` 断言历史日志与已关闭任务的 `editable=false` 且写入返回 409；`journalTagWrite...` 断言仅有查看资格时写接口 403；`journalTagEligibilityUsesCreationWindow` 断言历史日期失败后日志标签关系数量不变；`viewOnlyUser...` 断言任务/日志只读用户 `tag-editable=false` 且写接口 403；`closedTaskTagRejectionKeepsRelations` 断言关闭任务拒绝后既有标签关系仍有效、未被禁用。
+- Coverage note: 403 由查看资格用例覆盖，409 由历史/已关闭用例覆盖；已关闭任务拒绝后的既有关系保持由内存真实关系集合断言，不把 `editable=false` 外推为关系未变。
 
 #### Scenario: 待关闭任务不可修改标签
 

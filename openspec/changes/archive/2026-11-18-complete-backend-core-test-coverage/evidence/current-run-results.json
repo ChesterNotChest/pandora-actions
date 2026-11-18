@@ -1,0 +1,658 @@
+{
+  "schema_version": 3,
+  "kind": "backend-current-evidence-ledger",
+  "recorded_at": "2026-11-18T05:34:57+08:00",
+  "workspace": {
+    "evidence_worktree": "E:\\AI\\pandora-actions\\.cache\\pr75-historical-evidence",
+    "main_workspace": "E:\\AI\\pandora-actions",
+    "branch": "test-final-test",
+    "head": "3a42284ff7dc9ceba309687fc5356fd2540cf5ca",
+    "head_short": "3a42284f",
+    "head_subject": "- AMEND 精简测试用例表的辅助引用"
+  },
+  "previous_full_run_1688": {
+    "kind": "backend_full_clean_verify",
+    "historical_note": "Pre-holiday historical full run; not the current full run. Current full run is 1715.",
+    "build_result": "BUILD SUCCESS",
+    "exit_code": 0,
+    "exit_code_file": ".cache/pr75-current-full-configured-1118.exit",
+    "maven_exit_code_source": "exit file contains 0",
+    "operator_reported_code_commit": "33b302c0",
+    "operator_reported_code_commit_source": "prior operator record; the log has no embedded HEAD SHA",
+    "last_backend_source_commit_before_run": {
+      "commit": "9d296b7159d75c1b3fd84ae9e06ea6a7d175d886",
+      "subject": "- AMEND 补充团队列表合法分页上界测试"
+    },
+    "backend_source_equal_to_current_head": true,
+    "backend_source_equivalence": "git diff 9d296b71..3a42284f -- pandora_server/src is empty; later commits are evidence/report docs",
+    "command": "mvnw.cmd -B -ntp -Dspring.datasource.password= clean verify",
+    "command_source": "operator-provided in the prior run record; the log records clean/verify lifecycle but not argv",
+    "database": "isolated local MySQL pandora_test_final_1118",
+    "migration_database": "pandora_test_final_migration_1118",
+    "test_db_name_explicit": true,
+    "first_test_log_at": "2026-11-18T05:06:25+08:00",
+    "finished_at": "2026-11-18T05:13:58+08:00",
+    "tests_run": 1688,
+    "passed": 1687,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 1,
+    "skipped_tests": [
+      "com.pandora.server.tests.ReportRevisionRealModelTest#correctsAttributionThroughRealModel"
+    ],
+    "real_model": {
+      "skipped_test": "ReportRevisionRealModelTest#correctsAttributionThroughRealModel",
+      "reason": "AI_REAL_MODEL_TEST not set",
+      "note": "Dedicated real-model test skipped. Two log entries report deepseek-v4.1-flash-1017 HTTP 200; whether they reached an external provider has not been independently established.",
+      "external_call_verified": false,
+      "log_lines": [
+        44309,
+        44914
+      ]
+    },
+    "log": {
+      "path": "E:\\AI\\pandora-actions\\.cache\\pr75-current-full-configured-1118.log",
+      "repo_path": ".cache/pr75-current-full-configured-1118.log",
+      "size": 18745558,
+      "sha256": "08c51a648166e886b68ee41d3aeb48dd4d999f9932bde7b9a4510ea68b4ddeca",
+      "summary_line": 115446
+    },
+    "surefire": {
+      "path": "E:\\AI\\pandora-actions\\pandora_server\\target\\surefire-reports",
+      "xml_files": 199,
+      "tests": 1688,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 1,
+      "oldest_report_at": "2026-11-18T05:06:25+08:00",
+      "newest_report_at": "2026-11-18T05:13:45+08:00",
+      "skipped_tests": [
+        "com.pandora.server.tests.ReportRevisionRealModelTest#correctsAttributionThroughRealModel"
+      ]
+    },
+    "jacoco": {
+      "path": "E:\\AI\\pandora-actions\\pandora_server\\target\\site\\jacoco\\jacoco.xml",
+      "generated_at": "2026-11-18T05:13:58+08:00",
+      "sha256": "bc00460700856b2dae7c1f194b5ecc6797bc6bbbe9b27f53d5e683d9f1992070",
+      "classes_analyzed": 337,
+      "counters": {
+        "INSTRUCTION": {
+          "covered": 36876,
+          "missed": 2535
+        },
+        "BRANCH": {
+          "covered": 3260,
+          "missed": 744
+        },
+        "LINE": {
+          "covered": 7177,
+          "missed": 505
+        },
+        "COMPLEXITY": {
+          "covered": 3020,
+          "missed": 793
+        },
+        "METHOD": {
+          "covered": 1688,
+          "missed": 103
+        },
+        "CLASS": {
+          "covered": 334,
+          "missed": 3
+        }
+      },
+      "note": "Raw JaCoCo counters from the same full run; JaCoCo METHOD covered is not a test count or a per-method certification."
+    },
+    "partition_test_classes": [
+      {
+        "class": "com.pandora.server.tests.CoreInputPartitionTest",
+        "source": "pandora_server/src/com/pandora/server/tests/CoreInputPartitionTest.java",
+        "tests": 19,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "report_at": "2026-11-18T05:08:22+08:00"
+      },
+      {
+        "class": "com.pandora.server.tests.BusinessTimePartitionTest",
+        "source": "pandora_server/src/com/pandora/server/tests/BusinessTimePartitionTest.java",
+        "tests": 44,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "report_at": "2026-11-18T05:08:22+08:00"
+      },
+      {
+        "class": "com.pandora.server.tests.TaskReviewPolicyPartitionTest",
+        "source": "pandora_server/src/com/pandora/server/tests/TaskReviewPolicyPartitionTest.java",
+        "tests": 9,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "report_at": "2026-11-18T05:11:48+08:00"
+      },
+      {
+        "class": "com.pandora.server.tests.JournalFacadePartitionTest",
+        "source": "pandora_server/src/com/pandora/server/tests/JournalFacadePartitionTest.java",
+        "tests": 13,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "report_at": "2026-11-18T05:09:36+08:00"
+      }
+    ],
+    "partition_test_total": 85,
+    "database_evidence": "log lines 811/819/823 show jdbc:mysql://127.0.0.1:3306/pandora_test_final_1118",
+    "migration_database_evidence": "log line 685 shows jdbc:mysql://127.0.0.1:3306/pandora_test_final_migration_1118"
+  },
+  "current_full_run": {
+    "kind": "backend_full_clean_verify",
+    "build_result": "BUILD SUCCESS",
+    "exit_code": 0,
+    "exit_code_source": "operator-reported full run; log reports exit 0",
+    "runtime_code_head": {
+      "commit": "65315df2aea6ebe52a7109ecffc21ee96f203add",
+      "short": "65315df2",
+      "subject": "- AMEND 更新节假日后台来源规格"
+    },
+    "workspace_state": "runtime code tree at HEAD 65315df2; archived report/document changes were uncommitted at run time",
+    "command": "mvnw.cmd -B -ntp -Dspring.datasource.password= clean verify",
+    "working_directory": "pandora_server",
+    "environment": {
+      "PANDORA_MYSQL_TEST": "true",
+      "DB_HOST": "127.0.0.1",
+      "DB_PORT": "3306",
+      "DB_USER": "root",
+      "DB_PASSWORD": "",
+      "DB_NAME": "pandora_test_final_1118",
+      "TEST_DB_NAME": "pandora_test_final_1118",
+      "TEST_MIGRATION_DB_NAME": "pandora_test_final_migration_1118"
+    },
+    "database": "isolated local MySQL pandora_test_final_1118",
+    "migration_database": "pandora_test_final_migration_1118",
+    "finished_at": "2026-11-18T15:58:41+08:00",
+    "tests_run": 1715,
+    "passed": 1714,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 1,
+    "skipped_tests": [
+      "com.pandora.server.tests.ReportRevisionRealModelTest#correctsAttributionThroughRealModel"
+    ],
+    "real_model": {
+      "skipped_test": "ReportRevisionRealModelTest#correctsAttributionThroughRealModel",
+      "reason": "AI_REAL_MODEL_TEST not set"
+    },
+    "log": {
+      "repo_path": ".cache/pr75-full-current-mysql-1118.log",
+      "path": "E:\\AI\\pandora-actions\\.cache\\pr75-full-current-mysql-1118.log"
+    },
+    "note": "Current full clean verify after holiday automation work. previous_full_run_1688 remains historical. Only the real-model test was skipped because AI_REAL_MODEL_TEST was not set."
+  },
+  "latest_targeted_run": {
+    "kind": "backend_holiday_and_time_targeted",
+    "workspace": "E:\\AI\\pandora-actions",
+    "branch": "test-final-test",
+    "workspace_state": "holiday code/tests were uncommitted at run time; no commit SHA is recorded for this run",
+    "command": ".\\mvnw.cmd -B -ntp \"-Dtest=*Holiday*Test,BusinessTimePartitionTest\" -DfailIfNoTests=false test",
+    "working_directory": "pandora_server",
+    "finished_at": "2026-11-18T15:34:34+08:00",
+    "log": ".cache/holiday-current-focused-1118.log",
+    "jdk": "OpenJDK 17.0.11",
+    "tests_run": 165,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0,
+    "exit_code": 0,
+    "classes": {
+      "BusinessTimePartitionTest": 52,
+      "HolidayCalendarApiTest": 6,
+      "HolidayCalendarBoundaryContractTest": 9,
+      "HolidayCalendarConcurrencyTest": 1,
+      "HolidayCalendarConfigTest": 1,
+      "HolidayCalendarDataValidationTest": 15,
+      "HolidayCalendarDegradationApiTest": 5,
+      "HolidayCalendarFallbackConcurrencyTest": 2,
+      "HolidayCalendarFallbackServiceTest": 17,
+      "HolidayCalendarFallbackSnapshotTest": 4,
+      "HolidayCalendarFallbackWiringTest": 1,
+      "HolidayCalendarFixtureTest": 3,
+      "HolidayCalendarRemoteSourceTest": 7,
+      "HolidayCalendarServiceTest": 14,
+      "HolidayCnRemoteSourceTest": 5,
+      "HolidayRemoteRefreshTest": 3,
+      "HolidayRemoteWiringTest": 2,
+      "HolidaySnapshotWiringTest": 1,
+      "HolidaySourceYearsTest": 4,
+      "LocalHolidaySnapshotSourceTest": 13
+    },
+    "note": "Targeted run was executed in the test-final-test working tree while holiday changes were still uncommitted; no commit SHA is claimed. previous_full_run_1688 remains historical; current_full_run is the later 1715 full run."
+  },
+  "method_ledger": {
+    "source": "method-scope.csv",
+    "scope_total": 227,
+    "included": 224,
+    "out_of_scope": 3,
+    "verified": 208,
+    "verified_nb": 4,
+    "internal_excluded": 12,
+    "excluded_total": 15,
+    "pending": 0,
+    "failed": 0,
+    "by_batch": {
+      "B1": {
+        "scope": 51,
+        "included": 50,
+        "verified": 50,
+        "verified_nb": 0,
+        "internal_excluded": 0,
+        "out_of_scope": 1,
+        "pending": 0,
+        "failed": 0
+      },
+      "B2": {
+        "scope": 75,
+        "included": 75,
+        "verified": 65,
+        "verified_nb": 0,
+        "internal_excluded": 10,
+        "out_of_scope": 0,
+        "pending": 0,
+        "failed": 0
+      },
+      "B3": {
+        "scope": 70,
+        "included": 70,
+        "verified": 68,
+        "verified_nb": 0,
+        "internal_excluded": 2,
+        "out_of_scope": 0,
+        "pending": 0,
+        "failed": 0
+      },
+      "B4": {
+        "scope": 31,
+        "included": 29,
+        "verified": 25,
+        "verified_nb": 4,
+        "internal_excluded": 0,
+        "out_of_scope": 2,
+        "pending": 0,
+        "failed": 0
+      }
+    },
+    "arithmetic": "208 verified + 4 verified_nb + 12 internal_excluded = 224 included; + 3 out_of_scope = 227 total; 0 pending, 0 failed.",
+    "state_mapping": "B2-pr75-method-evidence.json uses state=excluded for 10 internal helpers; method-scope.csv keeps state=excluded with included_in_core_check=True. The 3 out_of_scope methods use state=excluded with included_in_core_check=False.",
+    "basis": [
+      "B1: proposal/tasks/report current confirmation; 50 verified + 1 out_of_scope (PasswordPolicy.generateInitial()).",
+      "B2: evidence/B2-pr75-method-evidence.json; 65 verified + 10 internal excluded, 0 pending.",
+      "B3: tasks.md 2.4 and report confirmation; 68 verified + 2 internal excluded (JournalWriter.rewrite, JournalService.save 4-arg), 0 pending.",
+      "B4: evidence/method-evidence-B4.json; 25 verified + 4 verified_nb + 2 out_of_scope (BusinessTime.now/zone). dateOf/withTimeOfDayFrom/effectiveEnd/startOfNextMonth/formatInstant now have DateTimeException extreme-value cases; startOfDay/startOfMonth/truncateToMillis/LocalHolidaySnapshotSource.sourceId keep documented no-exception semantics."
+    ]
+  },
+  "historical_artifacts": [
+    {
+      "path": "openspec/changes/complete-backend-core-test-coverage/evidence/historical/test-results-09394af1-1383-1.csv",
+      "original_name": "test-results-current.csv",
+      "sha256": "e868720095a5ba71793ea00ee8e87248aed015e98e8f152ac934085c325da9f5",
+      "size": 137895,
+      "note": "09394af1 baseline CSV: 1383 tests, 1 failure, 1 skipped; not current.",
+      "rows": 1383,
+      "states": {
+        "passed": 1381,
+        "failure": 1,
+        "skipped": 1
+      }
+    },
+    {
+      "path": "openspec/changes/complete-backend-core-test-coverage/evidence/historical/results-09394af1-1383-1.junit.xml",
+      "original_name": "results.junit.xml",
+      "sha256": "eea7b5a99ac7b10887be1a9fe9984211a6f9ffa24ef9dac0ac61da5aa35f2858",
+      "size": 212985,
+      "note": "09394af1 baseline JUnit XML; the failure is RefreshTransactionMysqlTest#disabledRefreshRevokesFamilyPersistently (D-001, later fixed).",
+      "tests": 1383,
+      "failures": 1,
+      "errors": 0,
+      "skipped": 1,
+      "failed_tests": [
+        "com.pandora.server.tests.RefreshTransactionMysqlTest#disabledRefreshRevokesFamilyPersistently"
+      ],
+      "skipped_tests": [
+        "com.pandora.server.tests.ReportRevisionRealModelTest#correctsAttributionThroughRealModel"
+      ]
+    },
+    {
+      "path": "openspec/changes/complete-backend-core-test-coverage/evidence/historical/jacoco-09394af1.xml",
+      "original_name": "jacoco.xml",
+      "sha256": "3842023e265643f0f7532906b461168959de3995e372f8dfb6ac0bfa1952fa7d",
+      "size": 1118918,
+      "note": "09394af1 baseline JaCoCo XML; counters below are historical, not the 1688 run.",
+      "counters": {
+        "INSTRUCTION": {
+          "covered": 35199,
+          "missed": 2861
+        },
+        "BRANCH": {
+          "covered": 3007,
+          "missed": 827
+        },
+        "LINE": {
+          "covered": 6846,
+          "missed": 567
+        },
+        "COMPLEXITY": {
+          "covered": 2809,
+          "missed": 875
+        },
+        "METHOD": {
+          "covered": 1636,
+          "missed": 111
+        },
+        "CLASS": {
+          "covered": 327,
+          "missed": 3
+        }
+      }
+    },
+    {
+      "path": "openspec/changes/complete-backend-core-test-coverage/evidence/historical/coverage-overview-09394af1.png",
+      "original_name": "current-coverage-overview.png",
+      "sha256": "3cc55644459d6c9757c869b04e8a37c0b62d582b3f6dc97de75c6039994371f6",
+      "size": 70493,
+      "note": "09394af1 baseline coverage image; retained only as history, not a current screenshot."
+    },
+    {
+      "path": "openspec/changes/complete-backend-core-test-coverage/evidence/historical/full-regression-exit-code-09394af1.txt",
+      "original_name": "full-regression-exit-code.txt",
+      "sha256": "f1b2f662800122bed0ff255693df89c4487fbdcf453d3524a42d4ec20c3d9c04",
+      "size": 3,
+      "note": "Exit code 1 for the 09394af1 baseline run; historical failure record.",
+      "content": "1"
+    },
+    {
+      "path": "openspec/changes/complete-backend-core-test-coverage/evidence/historical/midterm-report-09394af1.docx",
+      "original_name": "后端核心业务中期测试报告.docx",
+      "sha256": "ebe961178e9d207a41ab8d378abc930c1742fc50864e45d91007c4c4ccce9d6e",
+      "size": 112276,
+      "note": "09394af1 baseline midterm report DOCX; historical, not the sole current MD use-case report."
+    },
+    {
+      "path": "openspec/changes/complete-backend-core-test-coverage/evidence/historical/publication-manifest-09394af1.json",
+      "original_name": "publication-manifest.json",
+      "sha256": "e033aa23a89bc090c155ff67f9c7c23ec6f31dee3267f2021c9cc54134198358",
+      "size": 3079,
+      "note": "Publication manifest for the 09394af1 baseline; records 1381 passed / 1 failure / 1 skipped and is not a new execution.",
+      "baseline_commit": "09394af18c9a2138a5e1cb51865ee8e0af7273b6",
+      "existing_run_counts": {
+        "passed": 1381,
+        "failure": 1,
+        "skipped": 1
+      },
+      "not_a_new_test_execution": true
+    },
+    {
+      "path": "openspec/changes/complete-backend-core-test-coverage/evidence/historical/execution-manifest-09394af1.json",
+      "original_name": "execution-manifest.json",
+      "sha256": "db44ac6352ebac906f3cc74cae4e129efc49bf9a17012511173af082e352ca9a",
+      "size": 72651,
+      "note": "Source fingerprint manifest for the 09394af1 baseline.",
+      "commit": "09394af18c9a2138a5e1cb51865ee8e0af7273b6",
+      "started_utc": "2026-11-17T14:02:19.302131+00:00"
+    },
+    {
+      "path": "openspec/changes/complete-backend-core-test-coverage/evidence/historical/run-results-20261118-0426.json",
+      "original_name": "current-run-results.json",
+      "sha256": "5345d148df0f30f96da738a6ef6621609ce85298751a44a1ba89efee1e851a4e",
+      "size": 8575,
+      "note": "Earlier 0f6577e3 run record (1682 tests); preserved because its method counts were stale and are not the current ledger.",
+      "recorded_at": "2026-11-18T04:26:20+08:00",
+      "primary_tests": 1682,
+      "primary_commit": "0f6577e3"
+    },
+    {
+      "path": "openspec/changes/complete-backend-core-test-coverage/evidence/historical/audit-B1-09394af1.json",
+      "original_name": "audit-B1.json",
+      "sha256": "9a32fb2fb10eb683a7cacb30516a22640e7011b6d9d44b792f257bf9c0030585",
+      "size": 16441,
+      "note": "Structural source/execution snapshot for B1 at 09394af1; not the current author-reviewed method ledger.",
+      "structural_counts": {
+        "pending": 37,
+        "failed": 1,
+        "verified": 12,
+        "excluded": 1
+      }
+    },
+    {
+      "path": "openspec/changes/complete-backend-core-test-coverage/evidence/historical/audit-B2-09394af1.json",
+      "original_name": "audit-B2.json",
+      "sha256": "3b58ecb1935dbc48f221500629cd22ec491adb990c065afcbea0aa0157688065",
+      "size": 23493,
+      "note": "Structural source/execution snapshot for B2 at 09394af1; not the current author-reviewed method ledger.",
+      "structural_counts": {
+        "pending": 70,
+        "verified": 5
+      }
+    },
+    {
+      "path": "openspec/changes/complete-backend-core-test-coverage/evidence/historical/audit-B3-09394af1.json",
+      "original_name": "audit-B3.json",
+      "sha256": "d0ca473079f5af2cbbd38b3f434a25c52918a439fe3e67fd609a45a7885bfdee",
+      "size": 22168,
+      "note": "Structural source/execution snapshot for B3 at 09394af1; not the current author-reviewed method ledger.",
+      "structural_counts": {
+        "pending": 67,
+        "verified": 3
+      }
+    },
+    {
+      "path": "openspec/changes/complete-backend-core-test-coverage/evidence/historical/audit-B4-09394af1.json",
+      "original_name": "audit-B4.json",
+      "sha256": "308ee0388869da5cd1fef6e7bc8fed9c6946638cc5d5cf5141c4d56713fefe72",
+      "size": 9863,
+      "note": "Structural source/execution snapshot for B4 at 09394af1; not the current author-reviewed method ledger.",
+      "structural_counts": {
+        "pending": 24,
+        "excluded": 2,
+        "verified": 5
+      }
+    }
+  ],
+  "evidence_ownership": {
+    "owner": "complete-backend-core-test-coverage",
+    "shared_with": "strengthen-backend-core-test-evidence",
+    "owner_scope": "This change owns the shared 227-method ledger, the full-run/coverage summary, the historical split, and the sole use-case report.",
+    "shared_scope": "strengthen-backend-core-test-evidence owns only its four partition test classes and 85 test-plan locators. It may cite this shared full run only for its class-level 85/85 result; it does not own the 227-method ledger or the sole report.",
+    "sole_report": "evidence/后端核心业务测试用例报告.md",
+    "sole_report_modified": true,
+    "historical_note": "All files under evidence/historical are 09394af1-baseline or earlier-run records and must not be cited as current full-run results. previous_full_run_1688 is also historical; current_full_run is 1715."
+  },
+  "limitations": [
+    "For previous_full_run_1688, the log did not embed the argv or run-time HEAD SHA; command and operator-reported 33b302c0 come from the prior record. The last backend-source commit before that run is 9d296b71, and pandora_server/src is identical at 9d296b71, 33b302c0, and 3a42284f.",
+    "The dedicated real-model test was skipped; no real paid-model call is claimed for previous_full_run_1688 or current_full_run.",
+    "For previous_full_run_1688, Surefire XML/HTML and JaCoCo HTML were not copied into the repository; only totals, class-level partition results, and hashes are recorded.",
+    "This JSON is the run/ledger record, not a replacement for the sole report; the report is maintained separately.",
+    "Historical 1383/1 artifacts are retained for audit only; the 1 failure (D-001) was later fixed and is not a current failure."
+  ],
+  "report_locator_crosscheck": {
+    "report": "后端核心业务测试用例报告.md",
+    "report_sha256": "d494fd919d6bedec4dced0860180eea43e2da9b717ece4933df0025b60f8edcc",
+    "crosscheck_scope": "Historical crosscheck of the previous_full_run_1688 Surefire results and the report snapshot above; not re-run for current_full_run 1715.",
+    "source": "local Surefire XML from previous_full_run_1688",
+    "recognized_locator_syntax": "ClassTest#method (JUnit parameter suffix ignored)",
+    "recognized_references": 700,
+    "unique_locators": 536,
+    "missing": 0,
+    "not_passed": 0,
+    "limitation": "Signature check normalizes nested-type qualifiers and whitespace; it is a name match and does not verify assertion semantics.",
+    "ledger_included_signatures": 224,
+    "ledger_missing_class_method_headings": 0,
+    "ledger_missing_normalized_signature_headings": 0
+  },
+  "pr71_scope_mapping_audit": {
+    "scope": "The 22 capabilities in the user-provided PR71 assignment, current worktree. Checkbox count is mapping status, not full test coverage or execution.",
+    "capabilities": 22,
+    "plans_missing": 0,
+    "unchecked_total": 7,
+    "items": [
+      {
+        "spec": "backend--admin-audit-log",
+        "plan_exists": true,
+        "unchecked": []
+      },
+      {
+        "spec": "backend--goal",
+        "plan_exists": true,
+        "unchecked": []
+      },
+      {
+        "spec": "backend--holiday-calendar",
+        "plan_exists": true,
+        "unchecked": []
+      },
+      {
+        "spec": "backend--notification",
+        "plan_exists": true,
+        "unchecked": []
+      },
+      {
+        "spec": "backend--tag",
+        "plan_exists": true,
+        "unchecked": []
+      },
+      {
+        "spec": "backend--user",
+        "plan_exists": true,
+        "unchecked": []
+      },
+      {
+        "spec": "frontend--admin-organization",
+        "plan_exists": true,
+        "unchecked": []
+      },
+      {
+        "spec": "frontend--admin-personnel",
+        "plan_exists": true,
+        "unchecked": []
+      },
+      {
+        "spec": "frontend--admin-reference-appearance",
+        "plan_exists": true,
+        "unchecked": []
+      },
+      {
+        "spec": "frontend--client-entrypoints",
+        "plan_exists": true,
+        "unchecked": []
+      },
+      {
+        "spec": "frontend--field-daily-plans",
+        "plan_exists": true,
+        "unchecked": []
+      },
+      {
+        "spec": "frontend--field-holiday-calendar",
+        "plan_exists": true,
+        "unchecked": []
+      },
+      {
+        "spec": "frontend--field-navigation",
+        "plan_exists": true,
+        "unchecked": []
+      },
+      {
+        "spec": "frontend--field-notification",
+        "plan_exists": true,
+        "unchecked": []
+      },
+      {
+        "spec": "frontend--field-person-calendar",
+        "plan_exists": true,
+        "unchecked": []
+      },
+      {
+        "spec": "frontend--field-personal-top-tasks",
+        "plan_exists": true,
+        "unchecked": []
+      },
+      {
+        "spec": "frontend--field-task-detail",
+        "plan_exists": true,
+        "unchecked": []
+      },
+      {
+        "spec": "standard--backend-api-contract",
+        "plan_exists": true,
+        "unchecked": []
+      },
+      {
+        "spec": "standard--backend-server-foundation",
+        "plan_exists": true,
+        "unchecked": [
+          {
+            "line": 42,
+            "text": "- [ ] `manual/structural check: a Service split into facade+Module keeps the same public methods and controller calls`"
+          },
+          {
+            "line": 59,
+            "text": "- [ ] `manual/structural check: a caller of a split domain injects the target XxxModule, not its facade`"
+          }
+        ]
+      },
+      {
+        "spec": "standard--client-certificate-trust",
+        "plan_exists": true,
+        "unchecked": [
+          {
+            "line": 97,
+            "text": "- [ ] `manual release check: update PANDORA_TLS_PIN_SHA256, rebuild the APK, and verify an old build cannot connect`"
+          }
+        ]
+      },
+      {
+        "spec": "standard--repo-layout",
+        "plan_exists": true,
+        "unchecked": [
+          {
+            "line": 13,
+            "text": "- [ ] `manual check: enumerate the repository root and compare it with the three-directory rule`"
+          }
+        ]
+      },
+      {
+        "spec": "standard--self-contained-build",
+        "plan_exists": true,
+        "unchecked": [
+          {
+            "line": 123,
+            "text": "- [ ] `manual comparison: verify the shipped font's cmap and weights before/after any subsetting or format change`"
+          },
+          {
+            "line": 261,
+            "text": "- [ ] `adb install -r pandora_actions/build/app/outputs/flutter-apk/app-release.apk`"
+          },
+          {
+            "line": 271,
+            "text": "- [ ] `manual/planned device check: exercise a device without a Photo Picker and verify the fallback path`"
+          }
+        ]
+      }
+    ]
+  },
+  "reproduction_recipe": {
+    "status": "Validated by the current 1715 full run; retained for future rerun.",
+    "working_directory": "pandora_server",
+    "prerequisites": "PANDORA_MYSQL_TEST=true enables MySQL tests. Dedicated isolated local MySQL at 127.0.0.1:3306 with root/empty password; a pre-created disposable pandora_test_final_1118 schema and permission to create and drop migration test schemas. Test fixtures modify and can delete test data; never use a development or production database. Adjust isolated account/password when applicable.",
+    "powershell": [
+      "$env:PANDORA_MYSQL_TEST = \"true\"",
+      "$env:DB_HOST = \"127.0.0.1\"",
+      "$env:DB_PORT = \"3306\"",
+      "$env:DB_USER = \"root\"",
+      "$env:DB_PASSWORD = \"\"",
+      "$env:DB_NAME = \"pandora_test_final_1118\"",
+      "$env:TEST_DB_NAME = \"pandora_test_final_1118\"",
+      "$env:TEST_MIGRATION_DB_NAME = \"pandora_test_final_migration_1118\"",
+      ".\\mvnw.cmd -B -ntp -Dspring.datasource.password= clean verify"
+    ],
+    "source": "Current full run facts: PANDORA_MYSQL_TEST, DB_HOST/PORT/USER/PASSWORD, DB_NAME, TEST_DB_NAME and TEST_MIGRATION_DB_NAME; DB_NAME is also read via application-test.yml."
+  }
+}

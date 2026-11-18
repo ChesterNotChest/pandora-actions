@@ -131,9 +131,9 @@ Spec: [spec.md](spec.md)
 #### Scenario: 数据库不可用
 
 - Test/check:
-  - [ ] `planned test: start the server with an unreachable test database and assert health is DOWN with the unavailable dependency named`
-- Assertion scope: 计划在数据库连接失败时请求健康端点，断言整体状态不健康且响应指明数据库依赖不可用。
-- Coverage note: 当前没有数据库不可用的健康端点自动化测试；`show-details: always` 已在配置中，但未被断言。
+  - [X] pandora_server/src/com/pandora/server/tests/HealthEndpointDatabaseDownTest.java::databaseFailureAfterStartupReturnsServiceUnavailableAndNamesDatabase
+- Assertion scope: 服务正常启动后模拟数据库连接失败，请求健康端点，断言 HTTP 503、整体 DOWN 且 components.db 为 DOWN。启动前数据库不可达时的行为未在该场景中规定，未由此测试证明。
+- Coverage note: 本测试使用隔离测试库完成启动，再用可切换数据源模拟断连；启动时数据库不可达曾导致应用初始化失败，尚不能断言此时端点可用。
 
 ### Requirement: 分环境配置
 

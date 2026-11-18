@@ -87,6 +87,39 @@ class TaskHistoryMysqlTest {
         assertEquals(2,history.versions(admin,id,0,1).total());
         assertFalse(history.versions(admin,id,0,1).last());
     }
+    @Test void administratorTaskDirectoryFiltersKeywordAndValidatesBoundaries() {
+        long id=create();
+        var matched=history.tasks(admin,"历史",0,20);
+        assertEquals(1,matched.total());
+        assertEquals(id,matched.items().get(0).id());
+        var page=history.tasks(admin,"历史",0,1);
+        assertEquals(1,page.total());
+        assertEquals(1,page.items().size());
+        assertTrue(page.last());
+        assertTrue(history.tasks(admin,"  ",0,1).items().size()<=1);
+        assertEquals("VALIDATION_FAILED",assertThrows(BusinessException.class,
+                ()->history.tasks(admin,"x".repeat(201),0,20)).code());
+        assertEquals(ErrorCode.VALIDATION_FAILED,assertThrows(ApiException.class,
+                ()->history.tasks(admin,null,-1,20)).getCode());
+    }
+    @Test void versionSnapshotReadsExistingTaskAndRejectsMissingIdentifiers() {
+        long id=create();
+        assertEquals("历史原文",recorder.snapshot(id).name());
+        assertEquals("历史原文",recorder.lockedSnapshot(id).name());
+        assertEquals("NOT_FOUND",assertThrows(BusinessException.class,
+                ()->recorder.snapshot(999999L)).code());
+        assertEquals("NOT_FOUND",assertThrows(BusinessException.class,
+                ()->recorder.lockedSnapshot(999999L)).code());
+    }
+    @Test void versionSnapshotPreservesAllDayOriginalTimeDirectly() {
+        long id=tasks.create(admin.id(),TaskFixture.createRequest("全天历史",at(8),at(9),true)).task().id();
+        taskIds.add(id);
+        var snapshot=recorder.snapshot(id);
+        var locked=recorder.lockedSnapshot(id);
+        assertTrue(snapshot.allDay());
+        assertEquals(snapshot.startTime(),locked.startTime());
+        assertEquals(snapshot.endTime(),locked.endTime());
+    }
     @Test void restoreAppendsVersionAndOneSafeAudit() {
         long id=create(); edit(id,"第二版");
         var source=oldest(id); var restored=history.restore(admin,id,request(source,false,false));

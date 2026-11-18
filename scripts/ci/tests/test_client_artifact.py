@@ -36,6 +36,12 @@ class ClientArtifactTest(unittest.TestCase):
         self.assertEqual(self.manifest['toolchain'], self.versions)
         self.assertIn('sha256', self.manifest['files'][SNAPSHOTS[0]])
 
+    def test_generated_analysis_options_template_is_a_recorded_input(self):
+        self.assertIn(
+            'pandora_actions/tool/templates/generated_analysis_options.yaml',
+            INPUTS,
+        )
+
     def test_modified_missing_and_extra_outputs_rejected(self):
         path = self.root / GENERATED / 'openapi.swagger.dart'
         for action in ['modify', 'remove', 'extra']:

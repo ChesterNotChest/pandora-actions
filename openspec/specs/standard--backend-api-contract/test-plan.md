@@ -34,9 +34,9 @@ Spec: [spec.md](spec.md)
 #### Scenario: 端点与字段细节不重复维护
 
 - Test/check:
-  - [ ] `manual spec review: spec.md keeps shared conventions/examples, not an endpoint or field inventory`
-- Assertion scope: 人工核对规格正文只保留路径与分页的共同约定及示例，具体端点、参数和字段以 OpenAPI 为准。
-- Coverage note: 没有自动化检查；这是文档职责边界，不能用代码测试代替。
+  - [X] `manual spec review: spec.md keeps shared conventions/examples, not an endpoint or field inventory`
+- Assertion scope: `spec.md` 正文与 Scenario 只保留资源路径、分页、时刻等共同约定及示例，未列端点清单、请求参数表或响应字段表；CodeArts 关联表只列覆盖范围，不构成端点/字段清单。具体端点、参数和字段以提交的 OpenAPI 为准。
+- Coverage note: 这是人工文档职责边界检查，不能替代代码测试；不验证 OpenAPI 是否覆盖全部实现，后者由契约导出/漂移用例负责。
 
 ### Requirement: 对外集合资源路径使用英文复数
 
@@ -161,9 +161,15 @@ Spec: [spec.md](spec.md)
 #### Scenario: 生成产物可重新生成
 
 - Test/check:
-  - [ ] `manual check: delete pandora_actions/lib/core/api/generated/**, rerun scripts/generate-clients.sh, and compare the generated output`
-- Assertion scope: 计划删除生成目录后重跑生成脚本，确认重新得到与契约一致的生成物，且没有只能手工维护的部分。
-- Coverage note: 现有 `check_contract.py` 会重新生成并 diff，但不会先删除生成目录；删除后重建尚无自动化测试。
+  - [X] `manual check: delete pandora_actions/lib/core/api/generated/**, rerun scripts/generate-clients.sh, and compare the generated output`
+  - [X] scripts/ci/tests/test_generate_clients.py::GenerateClientsTest.test_copies_generated_analysis_options_into_empty_output_dir
+  - [X] scripts/ci/tests/test_generate_clients.py::GenerateClientsTest.test_missing_generated_analysis_options_template_fails_without_side_effects
+  - [X] scripts/ci/tests/test_generate_clients.py::GenerateClientsTest.test_analysis_options_copy_failure_is_not_success
+  - [X] scripts/ci/tests/test_generate_clients.py::GeneratedAnalysisOptionsTemplateTest.test_template_matches_checked_in_generated_analysis_options
+  - [X] scripts/ci/tests/test_generate_clients.py::GeneratedAnalysisOptionsTemplateTest.test_template_keeps_expected_analysis_rules
+  - [X] scripts/ci/tests/test_client_artifact.py::ClientArtifactTest.test_generated_analysis_options_template_is_a_recorded_input
+- Assertion scope: `scripts/generate-clients.sh` 从 `pandora_actions/tool/templates/generated_analysis_options.yaml` 复制分析配置，因此删除 `pandora_actions/lib/core/api/generated/**` 的全部 8 个已跟踪文件后重新运行标准生成，可重建 7 个 Dart 文件与 `analysis_options.yaml`；8 个文件按 Git blob 与 HEAD 一致，未跟踪生成文件为 0。模板缺失时脚本在调用 Flutter/Dart 和同步契约前以非零码退出；复制后目标不是普通文件时脚本同样非零退出。模板保留 `unused_import: ignore` 与工程级 include，且已纳入 `client_artifact.py` 的生成输入指纹。
+- Coverage note: 本次实测环境为 Windows 11 + Flutter 3.47.5 + Dart 3.13.4；本机未开启 Developer Mode，按脚本提示临时关闭 Windows/Linux 桌面支持以绕过插件 symlink，生成后恢复。已在隔离工作树实际删除/重建并用 Git blob 排除 CRLF/LF 差异；未在 Linux CI 重跑完整重建，也未遍历其他 Flutter/生成器版本。
 
 ### Requirement: 契约链路纳入持续集成
 
@@ -179,9 +185,13 @@ Spec: [spec.md](spec.md)
 #### Scenario: 骨架期链路完整
 
 - Test/check:
-  - [ ] `manual/ historical check: a server with only health endpoints still exports a valid contract and generates a client`
-- Assertion scope: 计划在仅有健康检查端点的服务端上运行契约导出与客户端生成，确认链路不因端点稀少而跳过或降级。
-- Coverage note: 当前仓库已不是骨架期，没有 health-only 服务端 fixture；历史骨架构建不能作为当前自动化测试证据。
+  - [X] `python scripts/ci/run_checks.py contract-skeleton`
+  - [X] scripts/ci/tests/test_contract_skeleton.py::HealthOnlyContractFixtureTest.test_fixture_tracks_server_toolchain
+  - [X] scripts/ci/tests/test_contract_skeleton.py::HealthOnlyContractFixtureTest.test_fixture_has_no_business_controllers
+  - [X] scripts/ci/tests/test_contract_skeleton.py::HealthOnlyContractFixtureTest.test_fixture_is_wired_into_ci
+  - [X] scripts/ci/tests/test_contract_skeleton.py::SkeletonContractTest.test_rejects_business_paths
+- Assertion scope: `contract-skeleton` 用真实 Spring Boot fixture 启动仅有 actuator health 的服务端，经与 `contract` 检查相同的 `check_contract.export` HTTP 路径拉取 `/v3/api-docs`，确认 OpenAPI 3、`info.title` 为 `Pandora Actions API` 且 `paths` 为空；把该契约写入临时仓库根后原样执行 `scripts/generate-clients.sh`（真实 Flutter/Dart、生产 `pubspec`/`build.yaml`、仓库已提交的生成目录分析配置），生成 `openapi.swagger.dart`（含 `Openapi` Chopper 服务）、`openapi.swagger.chopper.dart`、`client_index.dart`、`client_mapping.dart`、`openapi.metadata.swagger.dart` 五个 Dart 文件，`flutter analyze --no-pub` 通过，且临时客户端 `openapi/openapi.json` 与导出契约内容一致。静态用例还锁定 fixture 的 Spring Boot/springdoc 版本与主服务端 pom 一致、fixture 无业务控制器、服务端配置只暴露 health、命令与 CI 作业/quality-gate 已接线。
+- Coverage note: fixture 只保留 actuator health，OpenAPI 故意没有业务 path，与历史骨架的 `paths: {}` 一致；它验证空/骨架契约下导出与生成不跳过、不降级。完整端点契约、快照漂移和生产生成物仍由 `python scripts/ci/run_checks.py contract` 覆盖；本检查不启动 MySQL、不比较生产契约快照，也不替代两端全部调用点的静态引用检查。
 
 #### Scenario: 契约漂移被检出
 

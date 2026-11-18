@@ -34,7 +34,7 @@ class HolidaySnapshotWiringTest {
                     service.lookup(LocalDate.of(2027, 1, 31)));
             assertEquals(HolidayCalendarDayType.HOLIDAY_REST, holiday.day().type());
             assertEquals(HolidayCalendarDayType.MAKEUP_WORK, makeup.day().type());
-            assertEquals("holiday-cn-local", holiday.metadata().sourceId());
+            assertEquals("holiday-cn", holiday.metadata().sourceId());
             assertTrue(service.rangeWithDiagnostics(
                     LocalDate.of(2026, 10, 1),
                     LocalDate.of(2026, 10, 2)).degradation().isEmpty());

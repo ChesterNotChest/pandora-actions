@@ -5,7 +5,7 @@ import java.util.List;
 import java.util.Objects;
 
 /**
- * 本地来源一次返回的不可变快照数据。
+ * 来源一次返回的不可变快照数据。
  *
  * <p>{@code observedAt} 与 {@code version}/{@code coverage}/{@code entries} 是同一次
  * 加载返回的不可变字段，服务不需要再向来源发起第二次时间读取，因此不会出现

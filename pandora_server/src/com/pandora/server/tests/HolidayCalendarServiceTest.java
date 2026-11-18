@@ -399,4 +399,23 @@ class HolidayCalendarServiceTest {
         assertTrue(unknown.metadata().isEmpty());
         assertTrue(service.metadata().isEmpty());
     }
+
+    @Test
+    void refreshInvalidSourceDirectlyPublishesErrorWithoutSnapshot() {
+        MutableClock clock = MutableClock.utc("2026-01-01T00:00:00Z");
+        HolidayCalendarService service = new HolidayCalendarService(clock);
+        HolidayCalendarSource invalid = () -> {
+            throw new HolidayCalendarDataException("直接刷新的坏数据");
+        };
+
+        service.refresh(invalid);
+
+        HolidayCalendarLookup.Unknown unknown = unknown(service, MON);
+        assertEquals(HolidayCalendarUnknownReason.INVALID_DATA, unknown.reason());
+        assertEquals(HolidayCalendarErrorReason.INVALID_DATA,
+                service.lastError().orElseThrow().reason());
+        assertTrue(unknown.metadata().isEmpty());
+        assertTrue(service.metadata().isEmpty());
+    }
+
 }

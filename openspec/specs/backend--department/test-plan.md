@@ -190,7 +190,9 @@ Mapping only. `[X]` 表示对应测试已核对存在；`[ ]` 表示尚无确认
 - Test/check:
   - [X] pandora_server/src/com/pandora/server/tests/DepartmentServiceTest.java::staffCannotUpdateDepartment
   - [X] pandora_server/src/com/pandora/server/tests/UserDepartmentServiceTest.java::staffAddDeniedBeforeDepartmentRead
-- Assertion scope: 基准无权时不读取目标部门，避免泄露存在性。
+  - [X] pandora_server/src/com/pandora/server/tests/DepartmentServiceTest.java::readDepartmentsRejectsWithoutViewBeforeQuery
+  - [X] pandora_server/src/com/pandora/server/tests/DepartmentServiceTest.java::readDepartmentRejectsWithoutViewBeforeLookup
+- Assertion scope: 基准无权时不读取目标部门，避免泄露存在性；集合与详情读取在 `stp:view:dept` 下均返回 FORBIDDEN/403 且部门仓储零访问。
 
 #### Scenario: 部门老总遇不存在部门
 

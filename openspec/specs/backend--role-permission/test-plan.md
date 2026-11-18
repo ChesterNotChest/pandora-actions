@@ -294,7 +294,8 @@ Spec: [spec.md](spec.md)
 - Test/check:
   - [X] pandora_server/src/com/pandora/server/tests/AnnotationMysqlTest.java::definitionsAreFounderOnlyAndValidated
   - [X] pandora_server/src/com/pandora/server/tests/AnnotationMysqlTest.java::targetResponsesIncludeFreshOrderedTags
-- Assertion scope: 非创始人（含管理员）标签 create/edit/delete 全 403，创始人可建；管理员为目标创建者时可给进行中任务增标签，详情与列表 tags 同步反映且按选择顺序返回。
+  - [X] pandora_server/src/com/pandora/server/tests/TagServiceTest.java::selectedRejectsActorWithoutTargetViewPermission
+- Assertion scope: 非创始人（含管理员）标签 create/edit/delete 全 403，创始人可建；管理员为目标创建者时可给进行中任务增标签，详情与列表 tags 同步反映且按选择顺序返回。`selectedRejectsActorWithoutTargetViewPermission` 补选择侧的拒绝分支：员工对日志目标没有查看权时读取已选标签返回 `FORBIDDEN`/403，且不读取标签仓储，证明“读取已选标签继承目标查看权限”与标签定义管理权限相互独立。该用例的 Mock 范围为：`RolePermissionRepository` 返回员工 `hie:view:jrnl`、`UserFactsPort` 返回日志创建人且下属集合为空、`EntityManager` 返回目标日志；`TargetAccess`/`JournalAccess` 使用真实权限判定，标签仓储为 Mock 并断言零交互。该用例不验证管理员可增删标签的正向路径，正向路径由上述 MySQL 用例覆盖；也不以 HTTP 状态码为断言对象。
 
 ### Requirement: 管理端登录不按职位拦截
 

@@ -1029,17 +1029,35 @@ Spec: [spec.md](spec.md)
 - Test/check:
   - [X] pandora_server/src/com/pandora/server/tests/AuthServiceTest.java::失败潮的防护计数可观测，指标与日志不含口令和令牌
   - [X] pandora_server/src/com/pandora/server/tests/LoginAttemptGuardTest.java::来源维度跨账号生效，且成功登录不清来源计数
-  - [ ] 覆盖缺口：`AuthMetrics.snapshot()` 只有全局事件计数，没有来源/时间维度、过滤参数或查询接口；日志虽含 `source`/`at`，但不能按来源与时间过滤。规格要求的“可按来源与时间过滤”未实现。
-- Assertion scope: 连续失败、触发防护、被拒绝与成功可由 `AuthMetrics.snapshot()` 的 ATTEMPT/FAILURE/GUARD_TRIGGERED/REJECTED/SUCCESS 计数看出；守卫级来源计数可查询。
+  - [X] pandora_server/src/com/pandora/server/tests/AuthMetricsQueryTest.java::queryFiltersByHalfOpenTimeRangeAndSource
+  - [X] pandora_server/src/com/pandora/server/tests/AuthMetricsQueryTest.java::queryTreatsFromInclusiveAndToExclusive
+  - [X] pandora_server/src/com/pandora/server/tests/AuthMetricsQueryTest.java::truncationRespectsSourceFilter
+  - [X] pandora_server/src/com/pandora/server/tests/AuthMetricsQueryTest.java::concurrentOverflowAtSameTimestampReportsTruncation
+  - [X] pandora_server/src/com/pandora/server/tests/AuthMetricsQueryTest.java::overwrittenSampleNewerThanOldestRetainedIsReported
+  - [X] pandora_server/src/com/pandora/server/tests/AuthMetricsQueryTest.java::droppedSourceTrackingOverflowNeverHidesTruncation
+  - [X] pandora_server/src/com/pandora/server/tests/AuthMetricsQueryTest.java::longSourceIsBoundedAndFilteredByExactValue
+  - [X] pandora_server/src/com/pandora/server/tests/AuthMetricsQueryTest.java::controlCharactersInSourceAreEscapedInLogsAndFilterable
+  - [X] pandora_server/src/com/pandora/server/tests/AuthMetricsQueryTest.java::concurrentWritesAndQueriesRemainConsistent
+  - [X] pandora_server/src/com/pandora/server/tests/AuthMetricsApiTest.java::adminQueriesAuthMetricsByTimeAndSource
+  - [X] pandora_server/src/com/pandora/server/tests/AuthMetricsApiTest.java::adminFiltersByStableSourceKey
+  - [X] pandora_server/src/com/pandora/server/tests/AuthMetricsApiTest.java::sourceAndSourceKeyAreMutuallyExclusive
+  - [X] pandora_server/src/com/pandora/server/tests/AuthMetricsApiTest.java::malformedSourceKeyReturnsFieldValidation
+  - [X] pandora_server/src/com/pandora/server/tests/AuthMetricsApiTest.java::emptyBufferReturnsNullOldestAndZeroCounts
+- Assertion scope: 连续失败、触发防护、被拒绝与成功可由 `AuthMetrics.snapshot()` 的 ATTEMPT/FAILURE/GUARD_TRIGGERED/REJECTED/SUCCESS 计数看出；HTTP 查询按半开 `[from,to)` 与精确来源过滤并返回有界采样元数据；同毫秒/并发覆盖、时钟回拨和来源范围淘汰时 `truncated` 不漏报；日志 `sourceKey` 是固定长度 SHA-256、可直接筛选且不含原文，`sourceDisplay` 可能截断/转义、不能作为筛选值，`source` 与 `sourceKey` 互斥；写入与查询同时运行的用例保持计数、截断和最终快照一致；空缓冲返回 null `oldestRetainedAt` 与 0 计数。
+- Coverage note: 指标是进程内、固定容量的最近样本，不是跨重启/多实例的持久聚合；容量覆盖后查询计数不完整，`truncated` 只表示“可能不完整”，来源范围淘汰后可能保守多报。HTTP 端点复用 `audt:view`，仅 ADMIN 可读；矩阵由 `RolePermissionMysqlTest` 覆盖。
 
 #### Scenario: 指标不含凭据
 
 - Test/check:
   - [X] pandora_server/src/com/pandora/server/tests/AuthServiceTest.java::失败潮的防护计数可观测，指标与日志不含口令和令牌
+  - [X] pandora_server/src/com/pandora/server/tests/AuthMetricsApiTest.java::adminQueriesAuthMetricsByTimeAndSource
+  - [X] pandora_server/src/com/pandora/server/tests/AuthMetricsApiTest.java::adminFiltersByStableSourceKey
+  - [X] pandora_server/src/com/pandora/server/tests/UserServiceTest.java::oneTimePasswordIsNotLoggedOnCreateOrReset
   - [X] pandora_server/src/com/pandora/server/tests/AuditRedactionTest.java::snapshotsOmitSecretsAndRawPayload
   - [X] pandora_server/src/com/pandora/server/tests/AuditRedactionTest.java::rawRequestAndSensitiveFieldsAreAbsent
-- Assertion scope: 认证日志与 `AuthMetrics.snapshot()` 不含明文口令、错误口令、访问令牌或刷新令牌；审计快照同样不含秘密与原始载荷。
-- Coverage note: 未检查请求 URL 内容；当前也没有 actuator/HTTP 指标端点可断言，指标只存在于进程内 `AuthMetrics`。
+  - [X] pandora_server/src/com/pandora/server/tests/CredentialAccessLogTest.java::accessLogOmitsCredentialsButShowsQueryStringProbe
+- Assertion scope: 认证日志与 `AuthMetrics.snapshot()` 不含明文口令、错误口令、访问令牌或刷新令牌；建立/重置的一次性口令不出现在日志；测试专用访问日志不含正常请求中的口令、令牌及一次性口令，正常 URL 不携带凭据；认证指标 HTTP 响应白名单不含来源原值、来源键、账号、密码、散列或令牌；审计快照同样不含秘密与原始载荷。
+- Coverage note: 测试专用 Tomcat access log 检查正常认证请求的请求行、口令与令牌；测试需要隔离 MySQL，生产默认未启用 access log。查询字符串会被记录，本测试不证明主动将凭据放入 URL 时会被脱敏。一次性交付值已补日志断言；认证指标查询路径本身不接收该值，不存在可再断言的指标输入路径。认证指标查询路径不接收凭据，除响应白名单和日志脱敏外没有可有意义新增的凭据断言；`adminFiltersByStableSourceKey` 已补“稳定键与原文均不回显”。来源/账号控制字符转义由 `AuthMetricsQueryTest::controlCharactersInSourceAreEscapedInLogsAndFilterable` 覆盖，属于日志注入防护而非凭据泄露断言。
 
 ### Requirement: 会话凭据退出后在服务端撤销且员工端长期保持
 

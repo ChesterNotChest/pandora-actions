@@ -1,0 +1,441 @@
+{
+  "batch": "B4",
+  "scope_source": "openspec/changes/complete-backend-core-test-coverage/evidence/method-scope.csv",
+  "scope_rows": "198-228",
+  "scope_note": "B4 共 31 行：29 个纳入签名、2 个无外部输入排除（BusinessTime.now/zone）。本文件与共享 method-scope.csv 同步更新；不修改 method-evidence.json 或 audit-B4.json。",
+  "run": {
+    "command": ".\\mvnw.cmd -B -ntp \"-Dtest=AsyncReportGenerationServiceTest,HolidayCalendarBoundaryContractTest,LocalHolidaySnapshotSourceTest,InsightServiceTest,BusinessTimePartitionTest,CoreInputPartitionTest,HolidayCalendarServiceTest,HolidayCalendarFallbackServiceTest,HolidayCalendarDataValidationTest\" test",
+    "working_directory": "pandora_server",
+    "finished_at": "2026-11-18T01:13:15+08:00",
+    "jdk": "OpenJDK 17.0.11",
+    "tests_run": 187,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0,
+    "exit_code": 0,
+    "classes": {
+      "AsyncReportGenerationServiceTest": {"tests": 3, "failures": 0, "errors": 0, "skipped": 0},
+      "BusinessTimePartitionTest": {"tests": 44, "failures": 0, "errors": 0, "skipped": 0},
+      "CoreInputPartitionTest": {"tests": 19, "failures": 0, "errors": 0, "skipped": 0},
+      "HolidayCalendarBoundaryContractTest": {"tests": 9, "failures": 0, "errors": 0, "skipped": 0},
+      "HolidayCalendarDataValidationTest": {"tests": 14, "failures": 0, "errors": 0, "skipped": 0},
+      "HolidayCalendarFallbackServiceTest": {"tests": 17, "failures": 0, "errors": 0, "skipped": 0},
+      "HolidayCalendarServiceTest": {"tests": 14, "failures": 0, "errors": 0, "skipped": 0},
+      "InsightServiceTest": {"tests": 54, "failures": 0, "errors": 0, "skipped": 0},
+      "LocalHolidaySnapshotSourceTest": {"tests": 13, "failures": 0, "errors": 0, "skipped": 0}
+    }
+  },
+  "latest_targeted_run": {
+    "command": ".\\mvnw.cmd -B -ntp \"-Dtest=*Holiday*Test,BusinessTimePartitionTest\" -DfailIfNoTests=false test",
+    "working_directory": "pandora_server",
+    "branch": "test-final-test",
+    "workspace_state": "holiday code/tests were uncommitted at run time; no commit SHA is recorded for this run",
+    "finished_at": "2026-11-18T15:34:34+08:00",
+    "log": ".cache/holiday-current-focused-1118.log",
+    "jdk": "OpenJDK 17.0.11",
+    "tests_run": 165,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0,
+    "exit_code": 0,
+    "classes": {
+      "BusinessTimePartitionTest": {"tests": 52, "failures": 0, "errors": 0, "skipped": 0},
+      "HolidayCalendarApiTest": {"tests": 6, "failures": 0, "errors": 0, "skipped": 0},
+      "HolidayCalendarBoundaryContractTest": {"tests": 9, "failures": 0, "errors": 0, "skipped": 0},
+      "HolidayCalendarConcurrencyTest": {"tests": 1, "failures": 0, "errors": 0, "skipped": 0},
+      "HolidayCalendarConfigTest": {"tests": 1, "failures": 0, "errors": 0, "skipped": 0},
+      "HolidayCalendarDataValidationTest": {"tests": 15, "failures": 0, "errors": 0, "skipped": 0},
+      "HolidayCalendarDegradationApiTest": {"tests": 5, "failures": 0, "errors": 0, "skipped": 0},
+      "HolidayCalendarFallbackConcurrencyTest": {"tests": 2, "failures": 0, "errors": 0, "skipped": 0},
+      "HolidayCalendarFallbackServiceTest": {"tests": 17, "failures": 0, "errors": 0, "skipped": 0},
+      "HolidayCalendarFallbackSnapshotTest": {"tests": 4, "failures": 0, "errors": 0, "skipped": 0},
+      "HolidayCalendarFallbackWiringTest": {"tests": 1, "failures": 0, "errors": 0, "skipped": 0},
+      "HolidayCalendarFixtureTest": {"tests": 3, "failures": 0, "errors": 0, "skipped": 0},
+      "HolidayCalendarRemoteSourceTest": {"tests": 7, "failures": 0, "errors": 0, "skipped": 0},
+      "HolidayCalendarServiceTest": {"tests": 14, "failures": 0, "errors": 0, "skipped": 0},
+      "HolidayCnRemoteSourceTest": {"tests": 5, "failures": 0, "errors": 0, "skipped": 0},
+      "HolidayRemoteRefreshTest": {"tests": 3, "failures": 0, "errors": 0, "skipped": 0},
+      "HolidayRemoteWiringTest": {"tests": 2, "failures": 0, "errors": 0, "skipped": 0},
+      "HolidaySnapshotWiringTest": {"tests": 1, "failures": 0, "errors": 0, "skipped": 0},
+      "HolidaySourceYearsTest": {"tests": 4, "failures": 0, "errors": 0, "skipped": 0},
+      "LocalHolidaySnapshotSourceTest": {"tests": 13, "failures": 0, "errors": 0, "skipped": 0}
+    }
+  },
+  "run_note": "run 是节假日改造前的 B4 历史运行；latest_targeted_run 是当前节假日与 BusinessTime 定向运行，覆盖本次新增的 5 个 DateTimeException 越界用例。",
+  "test_source_sha256_note": "以下为当前工作区测试源哈希，不重写历史 run 的语义。",
+  "test_source_sha256": {
+    "pandora_server/src/com/pandora/server/tests/InsightServiceTest.java": "1232520b29025e1ecd5376287a00df84eb1420a5c4204fbe8dfa96dbe336aa92",
+    "pandora_server/src/com/pandora/server/tests/AsyncReportGenerationServiceTest.java": "59bf8b185a291252f72cfd5af5b2d4cb00fda647c98afaf6b1c6a3dba913ad98",
+    "pandora_server/src/com/pandora/server/tests/BusinessTimePartitionTest.java": "cea170624af6cd533db0e7b370d41134dde590df50fe1f16aac79b4ca37b270a",
+    "pandora_server/src/com/pandora/server/tests/CoreInputPartitionTest.java": "d0d661246d606f7891b8855b9680c5c85bb1f7a52787db11bfc0e79ce9c2eaa9",
+    "pandora_server/src/com/pandora/server/tests/HolidayCalendarServiceTest.java": "87754e626fcebd961c5901472fcfde4f3d09510685da5e7e8c54156f32e51c8d",
+    "pandora_server/src/com/pandora/server/tests/HolidayCalendarFallbackServiceTest.java": "b038b6a06a345bd8a5f3e2f924fff758b8f23553371b014784ed7ce687069993",
+    "pandora_server/src/com/pandora/server/tests/HolidayCalendarDataValidationTest.java": "66e9a0a0eaf1753bce3624eebd959921567e41b42be8c41e4c60a6c62b6391b6",
+    "pandora_server/src/com/pandora/server/tests/HolidayCalendarBoundaryContractTest.java": "050d7edc719583433f7470a8b33bf32abea4a37c2de24fbbcb44e7b77105ed73",
+    "pandora_server/src/com/pandora/server/tests/LocalHolidaySnapshotSourceTest.java": "f191284712949c9d8b7a4c715ee28c15c8fac6b12541723ff0c1af2ac5d2f068"
+  },
+  "methods": [
+    {
+      "signature": "InsightService.generate(JournalView)",
+      "spec": "openspec/specs/backend--ai-report/spec.md",
+      "state": "verified",
+      "categories": ["N", "B", "E"],
+      "cases": [
+        {"kind": "N", "test": "InsightServiceTest::validOutputIsWritten", "assertion": "已提交原文『今天写了两段代码』；模型只调用 1 次，报告 1 份，view.present=true，读取 AVAILABLE 且三字段可还原。"},
+        {"kind": "B", "test": "InsightServiceTest::noContentDoesNotCallModel", "assertion": "原文为空白『   』；不调用模型、不写报告，尝试记录 NO_CONTENT，读取 ABSENT。"},
+        {"kind": "E", "test": "InsightServiceTest::invalidOutputIsNotPersisted", "assertion": "模型输出缺少要点前缀；抛 AI_UPSTREAM_FAILED/502，报告数 0，最近尝试 FAILED，不保留部分结果。"}
+      ],
+      "limitations": ""
+    },
+    {
+      "signature": "InsightService.generate(JournalView, Ticket)",
+      "spec": "openspec/specs/backend--ai-report/spec.md",
+      "state": "verified",
+      "categories": ["N", "B", "E"],
+      "cases": [
+        {"kind": "N", "test": "InsightServiceTest::ticketPathWritesReportForCurrentTicket", "assertion": "直接调用 generate(JournalView, Ticket)：当前 ticket 生成报告 1 份，模型调用 1 次，最近尝试 SUCCEEDED。"},
+        {"kind": "B", "test": "InsightServiceTest::ticketPathOlderTicketCannotOverwriteNewerAttempt", "assertion": "直接调用旧 ticket：报告可写入，但旧 ticket 完成不能把较新的 IN_PROGRESS 尝试改成 SUCCEEDED。"},
+        {"kind": "E", "test": "InsightServiceTest::ticketPathRejectsStaleSourceWithStateConflict", "assertion": "直接调用 ticket 且原文已改写：抛 STATE_CONFLICT，最近尝试 FAILED，报告仍只有 1 份。"}
+      ],
+      "limitations": ""
+    },
+    {
+      "signature": "InsightService.read(UserFact, Long, LocalDate)",
+      "spec": "openspec/specs/backend--ai-report/spec.md",
+      "state": "verified",
+      "categories": ["N", "B", "E"],
+      "cases": [
+        {"kind": "N", "test": "InsightServiceTest::validOutputIsWritten", "assertion": "本人读取当天报告；status=AVAILABLE，reportDate=DAY，三字段正确，lastAttempt=SUCCEEDED，generatedAt 非空。"},
+        {"kind": "B", "test": "InsightServiceTest::defaultDateUsesBusinessToday", "assertion": "holderId/date 均省略时按 +08:00 业务当天读取；返回 DAY/AVAILABLE，不随机器 UTC 日期偏移。显式旧日期由 explicitDateIsPreserved 断言返回 ABSENT。"},
+        {"kind": "E", "test": "InsightServiceTest::readIsForbiddenForPeer", "assertion": "同级同事读取他人报告；抛 FORBIDDEN，不返回内容。"},
+        {"kind": "E", "test": "InsightServiceTest::missingHolderIsNotFound", "assertion": "目标用户不存在；抛 NOT_FOUND，与 ABSENT 读取结果区分。"}
+      ],
+      "limitations": ""
+    },
+    {
+      "signature": "InsightRetryService.retry(UserFact)",
+      "spec": "openspec/specs/backend--ai-report/spec.md",
+      "state": "verified",
+      "categories": ["N", "B", "E"],
+      "cases": [
+        {"kind": "N", "test": "InsightServiceTest::retryFromCurrentJournalSucceeds", "assertion": "最近一次真实失败且有当前原文；retry 只入队并返回 IN_PROGRESS 快照，HTTP 返回时未调用模型；后台成功后可读且模型共调用 2 次。"},
+        {"kind": "B", "test": "InsightServiceTest::retryWithoutFailureIsRejected", "assertion": "没有最近失败；抛 STATE_CONFLICT，不调用模型、不启动任务。retryInProgressIsRejected 覆盖已在运行时的重复点击。"},
+        {"kind": "E", "test": "InsightServiceTest::retryQueueRejectionIsRecorded", "assertion": "执行器拒绝任务；抛 INTERNAL_ERROR，尝试为 FAILED，canRetry 恢复为 true，原文不回滚。"},
+        {"kind": "E", "test": "InsightServiceTest::retryWithoutCurrentJournalIsRejected", "assertion": "失败后当前原文已被删除；抛 STATE_CONFLICT，尝试记录 NO_CONTENT，不调用模型。"}
+      ],
+      "limitations": ""
+    },
+    {
+      "signature": "AsyncReportGenerationService.submit(JournalView)",
+      "spec": "openspec/specs/backend--ai-report/spec.md",
+      "state": "verified",
+      "categories": ["N", "B", "E"],
+      "cases": [
+        {"kind": "N", "test": "AsyncReportGenerationServiceTest::acceptedSubmissionQueuesWithoutCallingModel", "assertion": "正常投递只登记 IN_PROGRESS 并 execute 排队，不调用模型；运行捕获的任务后才调用 generate(journal,ticket)。"},
+        {"kind": "B", "test": "AsyncReportGenerationServiceTest::rejectedSubmissionRecordsFailedWithoutThrowing", "assertion": "有界队列拒绝（RejectedExecutionException）；返回 accepted=false/FAILED/INTERNAL_ERROR，尝试记录 FAILED『报告生成队列已满』，不抛给保存请求。"},
+        {"kind": "E", "test": "AsyncReportGenerationServiceTest::runtimeSubmissionFailureIsContained", "assertion": "执行器实现抛 IllegalStateException；返回 accepted=false/FAILED/INTERNAL_ERROR，尝试记录 FAILED『报告生成任务投递失败』，不向调用方抛异常。"}
+      ],
+      "limitations": ""
+    },
+    {
+      "signature": "BusinessTime.dateOf(Instant)",
+      "spec": "openspec/specs/standard--backend-api-contract/spec.md",
+      "state": "verified",
+      "categories": ["N", "B", "E"],
+      "cases": [
+        {"kind": "N", "test": "BusinessTimePartitionTest::dateOfNormal", "assertion": "NOW=2026-11-17T02:03:04.123Z 在 +08:00 下映射为 2026-11-17。"},
+        {"kind": "B", "test": "BusinessTimePartitionTest::dateOfBeforeMidnightBoundary", "assertion": "本地午夜前 1ms（15:59:59.999Z）仍属于 2026-11-17。"},
+        {"kind": "B", "test": "BusinessTimePartitionTest::dateOfMidnightBoundary", "assertion": "本地恰好午夜（16:00:00Z）进入 2026-11-18。"},
+        {"kind": "E", "test": "BusinessTimePartitionTest::dateOfOutOfRangeInstantRejected", "assertion": "Instant.MIN/MAX 在 +08:00 业务时区无法表示为 LocalDate，均抛 DateTimeException。"}
+      ],
+      "limitations": "类型域极值已由 DateTimeException 越界用例覆盖；不把 null NPE 冒充业务异常。"
+    },
+    {
+      "signature": "BusinessTime.startOfDay(LocalDate)",
+      "spec": "openspec/specs/standard--backend-api-contract/spec.md",
+      "state": "verified_nb",
+      "categories": ["N", "B"],
+      "cases": [
+        {"kind": "N", "test": "BusinessTimePartitionTest::startOfDayNormal", "assertion": "2026-11-17 的 +08:00 日始于 2026-11-16T16:00:00Z。"},
+        {"kind": "B", "test": "BusinessTimePartitionTest::startOfDayLeapBoundary", "assertion": "闰日 2024-02-29 的日始于 2024-02-28T16:00:00Z。"},
+        {"kind": "B", "test": "BusinessTimePartitionTest::startOfDayYearBoundary", "assertion": "2026-01-01 的日始于 2025-12-31T16:00:00Z。"}
+      ],
+      "limitations": "纯换算函数没有 SPEC 定义的业务异常输入；不制造 null NPE 证据。"
+    },
+    {
+      "signature": "BusinessTime.withTimeOfDayFrom(Instant, Instant)",
+      "spec": "openspec/specs/standard--backend-api-contract/spec.md",
+      "state": "verified",
+      "categories": ["N", "B", "E"],
+      "cases": [
+        {"kind": "N", "test": "BusinessTimePartitionTest::withTimeNormal", "assertion": "保留 timeSource 的 02:03:04.123Z 时分毫秒，改用 dateSource 的 2026-11-18 业务日期。"},
+        {"kind": "B", "test": "BusinessTimePartitionTest::withTimeMillisBoundary", "assertion": "timeSource 为本地 23:59:59.999 时保留毫秒且不跨日。"},
+        {"kind": "B", "test": "BusinessTimePartitionTest::withTimeYearBoundary", "assertion": "dateSource 为本地 1 月 1 日、timeSource 为 00:00:00.001 时得到 2025-12-31T16:00:00.001Z。"},
+        {"kind": "E", "test": "BusinessTimePartitionTest::withTimeOutOfRangeInstantRejected", "assertion": "dateSource 或 timeSource 为 Instant.MIN/MAX 时，业务时区转换/组合溢出，抛 DateTimeException。"}
+      ],
+      "limitations": "类型域极值已由 DateTimeException 越界用例覆盖；不制造 null NPE 证据。"
+    },
+    {
+      "signature": "BusinessTime.effectiveEnd(Instant, boolean)",
+      "spec": "openspec/specs/backend--task/spec.md",
+      "state": "verified",
+      "categories": ["N", "B", "E"],
+      "cases": [
+        {"kind": "N", "test": "BusinessTimePartitionTest::effectiveEndNormal", "assertion": "非全天任务原样返回 endTime。"},
+        {"kind": "B", "test": "BusinessTimePartitionTest::effectiveEndLastMillisecondBoundary", "assertion": "全天任务取结束业务日最后一毫秒 15:59:59.999Z；传入已是最后一毫秒时保持幂等。"},
+        {"kind": "B", "test": "BusinessTimePartitionTest::effectiveEndLeapBoundary", "assertion": "闰日全天任务取 2024-02-29T15:59:59.999Z。"},
+        {"kind": "E", "test": "BusinessTimePartitionTest::effectiveEndAllDayOutOfRangeInstantRejected", "assertion": "allDay=false 对 Instant.MAX 原样返回；allDay=true 需解析下一业务日，抛 DateTimeException。"}
+      ],
+      "limitations": "boolean 入参无第三分区；allDay=true 的类型域越界已由 DateTimeException 用例覆盖。"
+    },
+    {
+      "signature": "BusinessTime.startOfMonth(YearMonth)",
+      "spec": "openspec/specs/standard--backend-api-contract/spec.md",
+      "state": "verified_nb",
+      "categories": ["N", "B"],
+      "cases": [
+        {"kind": "N", "test": "BusinessTimePartitionTest::startOfMonthNormal", "assertion": "2026-11 的 +08:00 月初为 2026-10-31T16:00:00Z。"},
+        {"kind": "B", "test": "BusinessTimePartitionTest::startOfMonthLeapBoundary", "assertion": "2024-02 的月初为 2024-01-31T16:00:00Z。"},
+        {"kind": "B", "test": "BusinessTimePartitionTest::startOfMonthYearBoundary", "assertion": "2026-01 的月初为 2025-12-31T16:00:00Z。"}
+      ],
+      "limitations": "纯换算函数没有 SPEC 定义的业务异常输入；不制造 null NPE 证据。"
+    },
+    {
+      "signature": "BusinessTime.startOfNextMonth(YearMonth)",
+      "spec": "openspec/specs/standard--backend-api-contract/spec.md",
+      "state": "verified",
+      "categories": ["N", "B", "E"],
+      "cases": [
+        {"kind": "N", "test": "BusinessTimePartitionTest::startOfNextMonthNormal", "assertion": "2026-11 的下月月初为 2026-11-30T16:00:00Z。"},
+        {"kind": "B", "test": "BusinessTimePartitionTest::startOfNextMonthLeapBoundary", "assertion": "2024-02 的下月月初为 2024-02-29T16:00:00Z。"},
+        {"kind": "B", "test": "BusinessTimePartitionTest::startOfNextMonthYearBoundary", "assertion": "2026-12 的下月月初为 2026-12-31T16:00:00Z。"},
+        {"kind": "E", "test": "BusinessTimePartitionTest::startOfNextMonthMaximumRejected", "assertion": "最大 YearMonth（999999999-12）没有可表示的下月，抛 DateTimeException。"}
+      ],
+      "limitations": "类型域极值已由 DateTimeException 越界用例覆盖；不制造 null NPE 证据。"
+    },
+    {
+      "signature": "BusinessTime.requireMillisecondPrecision(Instant, String)",
+      "spec": "openspec/specs/standard--backend-api-contract/spec.md",
+      "state": "verified",
+      "categories": ["N", "B", "E"],
+      "cases": [
+        {"kind": "N", "test": "BusinessTimePartitionTest::precisionNormal", "assertion": "毫秒整数倍 NOW 原样返回同一瞬时。"},
+        {"kind": "B", "test": "BusinessTimePartitionTest::precisionLastMillisecondBoundary", "assertion": ".999 秒边界仍通过，返回同一瞬时。"},
+        {"kind": "E", "test": "BusinessTimePartitionTest::precisionSubMillisecondRejected", "assertion": "NOW+1ns 抛 VALIDATION_FAILED，字段含 start。"},
+        {"kind": "E", "test": "BusinessTimePartitionTest::precisionNullRejected", "assertion": "null 抛 VALIDATION_FAILED，字段含 start。"}
+      ],
+      "limitations": ""
+    },
+    {
+      "signature": "BusinessTime.truncateToMillis(Instant)",
+      "spec": "openspec/specs/standard--backend-api-contract/spec.md",
+      "state": "verified_nb",
+      "categories": ["N", "B"],
+      "cases": [
+        {"kind": "N", "test": "BusinessTimePartitionTest::truncateNormal", "assertion": "已为毫秒精度的 NOW 保持不变。"},
+        {"kind": "B", "test": "BusinessTimePartitionTest::truncateSubMillisecondBoundary", "assertion": ".123999999 截断为 .123 的同一毫秒瞬时。"},
+        {"kind": "B", "test": "BusinessTimePartitionTest::truncateNullPreserved", "assertion": "null 按内部辅助合同保留为 null，不抛异常。"}
+      ],
+      "limitations": "方法明确把 null 定义为可保留边界，没有业务异常域；不制造 NPE。"
+    },
+    {
+      "signature": "BusinessTime.parseApiInstant(String, String)",
+      "spec": "openspec/specs/standard--backend-api-contract/spec.md",
+      "state": "verified",
+      "categories": ["N", "B", "E"],
+      "cases": [
+        {"kind": "N", "test": "BusinessTimePartitionTest::parseInstantNormal", "assertion": "带首尾空白和 +08:00 的完整时刻解析为 NOW。"},
+        {"kind": "B", "test": "BusinessTimePartitionTest::parseInstantOffsetBounds", "assertion": "-12:00 与 +14:00 两个偏移端点均可解析。"},
+        {"kind": "B", "test": "BusinessTimePartitionTest::parseInstantPrecisionBoundary", "assertion": "0 位和 3 位小数（.999）均可解析。"},
+        {"kind": "E", "test": "BusinessTimePartitionTest::parseInstantExcessPrecisionRejected", "assertion": "4 位小数与 .123000 六位小数均抛 VALIDATION_FAILED，字段含 start。"}
+      ],
+      "limitations": ""
+    },
+    {
+      "signature": "BusinessTime.parseApiOffsetDateTime(String)",
+      "spec": "openspec/specs/standard--backend-api-contract/spec.md",
+      "state": "verified",
+      "categories": ["N", "B", "E"],
+      "cases": [
+        {"kind": "N", "test": "BusinessTimePartitionTest::parseOffsetNormal", "assertion": "带首尾空白的 +08:00 时刻解析为同一 OffsetDateTime。"},
+        {"kind": "B", "test": "BusinessTimePartitionTest::parseOffsetBoundary", "assertion": "-12:00 与 +14:00 偏移端点保留。"},
+        {"kind": "B", "test": "BusinessTimePartitionTest::parseOffsetPrecisionBoundary", "assertion": "0 位和 3 位小数的 nano 分别为 0 与 999000000。"},
+        {"kind": "E", "test": "BusinessTimePartitionTest::parseOffsetMissingRejected", "assertion": "null 与缺偏移文本均抛 IllegalArgumentException。"}
+      ],
+      "limitations": ""
+    },
+    {
+      "signature": "BusinessTime.formatInstant(Instant)",
+      "spec": "openspec/specs/standard--backend-api-contract/spec.md",
+      "state": "verified",
+      "categories": ["N", "B", "E"],
+      "cases": [
+        {"kind": "N", "test": "BusinessTimePartitionTest::formatNormal", "assertion": "NOW 输出 2026-11-17T02:03:04.123Z。"},
+        {"kind": "B", "test": "BusinessTimePartitionTest::formatZeroMillisecondsBoundary", "assertion": "整秒输出仍固定三位小数 .000Z。"},
+        {"kind": "B", "test": "BusinessTimePartitionTest::formatLastMillisecondBoundary", "assertion": "年末 .999 边界输出 2026-12-31T23:59:59.999Z。"},
+        {"kind": "E", "test": "BusinessTimePartitionTest::formatOutOfRangeInstantRejected", "assertion": "Instant.MIN/MAX 无法表示为 LocalDateTime 进行格式化，均抛 DateTimeException。"}
+      ],
+      "limitations": "类型域极值已由 DateTimeException 越界用例覆盖；不制造 null NPE 证据。"
+    },
+    {
+      "signature": "Paging.requireValid(int, int)",
+      "spec": "openspec/specs/standard--backend-api-contract/spec.md",
+      "state": "verified",
+      "categories": ["N", "B", "E"],
+      "cases": [
+        {"kind": "N", "test": "CoreInputPartitionTest::pagingNormal", "assertion": "page=2,size=20 通过。"},
+        {"kind": "B", "test": "CoreInputPartitionTest::pagingLowerBoundary", "assertion": "page=0,size=1 通过。"},
+        {"kind": "B", "test": "CoreInputPartitionTest::pagingUpperBoundary", "assertion": "page=0,size=100 通过。"},
+        {"kind": "E", "test": "CoreInputPartitionTest::pagingNegativePageRejected", "assertion": "page=-1 抛 VALIDATION_FAILED，仅字段 page。"},
+        {"kind": "E", "test": "CoreInputPartitionTest::pagingZeroSizeRejected", "assertion": "size=0 抛 VALIDATION_FAILED，仅字段 size。"},
+        {"kind": "E", "test": "CoreInputPartitionTest::pagingSizeAboveMaxRejected", "assertion": "size=101 抛 VALIDATION_FAILED，仅字段 size。"}
+      ],
+      "limitations": ""
+    },
+    {
+      "signature": "HolidayCalendarService.refresh(HolidayCalendarSource)",
+      "spec": "openspec/specs/backend--holiday-calendar/spec.md",
+      "state": "verified",
+      "categories": ["N", "B", "E"],
+      "cases": [
+        {"kind": "N", "test": "HolidayCalendarServiceTest::refreshSuccessClearsPreviousError", "assertion": "先加载坏数据，再 refresh 同源好数据；lastError 清空，MON 变为 REGULAR_WORK，metadata.lastError 为 null。"},
+        {"kind": "B", "test": "HolidayCalendarServiceTest::refreshFailureKeepsLastGoodSnapshot", "assertion": "已有 v1 完整快照后 refresh 重复日期坏数据；旧类型与 v1 版本保留，metadata/lastError 暴露 INVALID_DATA。"},
+        {"kind": "E", "test": "HolidayCalendarServiceTest::refreshInvalidSourceDirectlyPublishesErrorWithoutSnapshot", "assertion": "无旧快照时直接调用 refresh(source)，来源抛 HolidayCalendarDataException；查询 UNKNOWN/INVALID_DATA，metadata 为空。"}
+      ],
+      "limitations": ""
+    },
+    {
+      "signature": "HolidayCalendarService.refresh(HolidayCalendarSourcePlan)",
+      "spec": "openspec/specs/backend--holiday-calendar/spec.md",
+      "state": "verified",
+      "categories": ["N", "B", "E"],
+      "cases": [
+        {"kind": "N", "test": "HolidayCalendarFallbackServiceTest::primaryRecoveryClearsRangeDiagnosticsAndLogsStateChange", "assertion": "主源恢复后 refresh(plan)；范围回到主源，diagnostics 为空，并记录主源恢复日志。"},
+        {"kind": "B", "test": "HolidayCalendarFallbackServiceTest::refreshFailureRetainsPreviousCompleteSnapshot", "assertion": "主源刷新失败但旧完整快照保留；覆盖内主源日、覆盖外备选日继续可用，lastError 暴露失败。"},
+        {"kind": "E", "test": "HolidayCalendarFallbackServiceTest::refreshPlanBothUnavailableDirectlyPublishesErrorState", "assertion": "直接调用 refresh(plan)，主备均不可用；所有日期 UNKNOWN，degradation 为空，lastError 暴露主源错误。"}
+      ],
+      "limitations": ""
+    },
+    {
+      "signature": "HolidayCalendarService.lookup(LocalDate)",
+      "spec": "openspec/specs/backend--holiday-calendar/spec.md",
+      "state": "verified",
+      "categories": ["N", "B", "E"],
+      "cases": [
+        {"kind": "N", "test": "HolidayCalendarServiceTest::normalWorkdaysAndWeekendsAreDerivedOnlyInsideExplicitCoverage", "assertion": "覆盖内周一至周五为 REGULAR_WORK，周六/周日为 WEEKEND_REST，metadata 为 local-test/v1/非过期。"},
+        {"kind": "B", "test": "HolidayCalendarServiceTest::outsideCoverageIsUnknownNotWeekend", "assertion": "覆盖开始前一天为 BEFORE_COVERAGE，覆盖结束当天为 AFTER_COVERAGE，metadata 仍存在但不伪造普通日。"},
+        {"kind": "E", "test": "HolidayCalendarServiceTest::staleSnapshotRequiresExplicitOptIn", "assertion": "快照超过 maxAge 后 lookup 返回 UNKNOWN/STALE_SNAPSHOT；ALLOW_STALE 才返回 Known。"}
+      ],
+      "limitations": ""
+    },
+    {
+      "signature": "HolidayCalendarService.lookup(LocalDate, HolidayCalendarStalenessPolicy)",
+      "spec": "openspec/specs/backend--holiday-calendar/spec.md",
+      "state": "verified",
+      "categories": ["N", "B", "E"],
+      "cases": [
+        {"kind": "N", "test": "HolidayCalendarServiceTest::staleSnapshotRequiresExplicitOptIn", "assertion": "直接调用 lookup(MON, ALLOW_STALE) 时过期快照返回 Known，metadata.stale=true。"},
+        {"kind": "B", "test": "HolidayCalendarBoundaryContractTest::policyOverloadAppliesExactFreshnessBoundaryDirectly", "assertion": "直接调用 lookup(MON, REQUIRE_FRESH)：age 恰好等于 maxAge 时仍新鲜。"},
+        {"kind": "E", "test": "HolidayCalendarBoundaryContractTest::policyOverloadAppliesExactFreshnessBoundaryDirectly", "assertion": "直接调用 lookup(MON, REQUIRE_FRESH) 在超过阈值 1ms 后返回 UNKNOWN/STALE_SNAPSHOT；ALLOW_STALE 才读得到。"}
+      ],
+      "limitations": ""
+    },
+    {
+      "signature": "HolidayCalendarService.range(LocalDate, LocalDate)",
+      "spec": "openspec/specs/backend--holiday-calendar/spec.md",
+      "state": "verified",
+      "categories": ["N", "B", "E"],
+      "cases": [
+        {"kind": "N", "test": "HolidayCalendarServiceTest::rangeIsLeftClosedRightOpenAndCrossesYear", "assertion": "[2025-12-31,2026-01-02) 返回 12-31 与 01-01 两天，保留工作日/节假日类型。"},
+        {"kind": "B", "test": "HolidayCalendarServiceTest::rangeIsLeftClosedRightOpenAndCrossesYear", "assertion": "start=end=MON 返回空集合，证明左闭右开零长度边界。"},
+        {"kind": "E", "test": "HolidayCalendarServiceTest::rangeIsLeftClosedRightOpenAndCrossesYear", "assertion": "start > end 抛 IllegalArgumentException。"}
+      ],
+      "limitations": ""
+    },
+    {
+      "signature": "HolidayCalendarService.range(LocalDate, LocalDate, HolidayCalendarStalenessPolicy)",
+      "spec": "openspec/specs/backend--holiday-calendar/spec.md",
+      "state": "verified",
+      "categories": ["N", "B", "E"],
+      "cases": [
+        {"kind": "N", "test": "HolidayCalendarBoundaryContractTest::policyRangeHandlesStaleEmptyAndReversedBounds", "assertion": "过期快照 + ALLOW_STALE 返回两天 Known，metadata.stale=true。"},
+        {"kind": "B", "test": "HolidayCalendarBoundaryContractTest::policyRangeHandlesStaleEmptyAndReversedBounds", "assertion": "start=end=MON + ALLOW_STALE 返回空集合。"},
+        {"kind": "E", "test": "HolidayCalendarBoundaryContractTest::policyRangeHandlesStaleEmptyAndReversedBounds", "assertion": "start > end + ALLOW_STALE 抛 IllegalArgumentException。"}
+      ],
+      "limitations": ""
+    },
+    {
+      "signature": "HolidayCalendarService.rangeWithDiagnostics(LocalDate, LocalDate)",
+      "spec": "openspec/specs/backend--holiday-calendar/spec.md",
+      "state": "verified",
+      "categories": ["N", "B", "E"],
+      "cases": [
+        {"kind": "N", "test": "HolidayCalendarFallbackServiceTest::mixedRangeUsesCorrectSourcePerDate", "assertion": "同次范围混合主备；逐日来源正确，degradation 只含实际备选日期段，日志带 impacted ranges。"},
+        {"kind": "B", "test": "HolidayCalendarBoundaryContractTest::diagnosticsRangeHandlesEmptyNormalAndReversedBounds", "assertion": "start=end 时 days 与 degradation 均为空。"},
+        {"kind": "E", "test": "HolidayCalendarBoundaryContractTest::diagnosticsRangeHandlesEmptyNormalAndReversedBounds", "assertion": "start > end 抛 IllegalArgumentException。"}
+      ],
+      "limitations": ""
+    },
+    {
+      "signature": "HolidayCalendarService.rangeWithDiagnostics(LocalDate, LocalDate, HolidayCalendarStalenessPolicy)",
+      "spec": "openspec/specs/backend--holiday-calendar/spec.md",
+      "state": "verified",
+      "categories": ["N", "B", "E"],
+      "cases": [
+        {"kind": "N", "test": "HolidayCalendarFallbackServiceTest::stalePrimaryUsesFallbackUnlessStaleIsExplicitlyAllowed", "assertion": "REQUIRE_FRESH 时过期主源改用新鲜备选并给 diagnostic；ALLOW_STALE 时回到过期主源且 diagnostics 为空。"},
+        {"kind": "B", "test": "HolidayCalendarBoundaryContractTest::diagnosticsPolicyHonorsStaleOptIn", "assertion": "start=end + ALLOW_STALE 返回空 days；REQUIRE_FRESH 时两日均为 UNKNOWN/STALE_SNAPSHOT。"},
+        {"kind": "E", "test": "HolidayCalendarBoundaryContractTest::diagnosticsPolicyHonorsStaleOptIn", "assertion": "start > end + ALLOW_STALE 抛 IllegalArgumentException。"}
+      ],
+      "limitations": ""
+    },
+    {
+      "signature": "HolidayCalendarService.metadata()",
+      "spec": "openspec/specs/backend--holiday-calendar/spec.md",
+      "state": "verified",
+      "categories": ["N", "B", "E"],
+      "cases": [
+        {"kind": "N", "test": "HolidayCalendarServiceTest::metadataRetainsSourceVersionCoverageAndFreshness", "assertion": "返回 sourceId/version/VALIDATED/coverage/observedAt/loadedAt/age/stale，时钟推进 2h 后 age 增长。"},
+        {"kind": "B", "test": "HolidayCalendarBoundaryContractTest::metadataPrefersFreshFallbackThenFallsBackToStalePrimary", "assertion": "主源过期、备选新鲜时返回备选；两者都过期时返回主源并标 stale。"},
+        {"kind": "E", "test": "HolidayCalendarServiceTest::noSourceMeansUnknown", "assertion": "无来源时 metadata 为空，不伪造元数据。"}
+      ],
+      "limitations": ""
+    },
+    {
+      "signature": "HolidayCalendarService.lastError()",
+      "spec": "openspec/specs/backend--holiday-calendar/spec.md",
+      "state": "verified",
+      "categories": ["N", "B", "E"],
+      "cases": [
+        {"kind": "N", "test": "HolidayCalendarServiceTest::sourceFailureWithoutSnapshotIsUnknown", "assertion": "来源抛 SOURCE_UNAVAILABLE；lastError 返回 sourceId=offline 的错误。"},
+        {"kind": "B", "test": "HolidayCalendarServiceTest::refreshSuccessClearsPreviousError", "assertion": "坏数据后再刷新好数据；lastError 从 present 变为 empty。"},
+        {"kind": "E", "test": "HolidayCalendarBoundaryContractTest::lastErrorFallsBackToFallbackErrorWhenPrimaryIsAbsent", "assertion": "主源缺席、备选非法；lastError 返回备选 sourceId 与 INVALID_DATA，不伪装无错误。"}
+      ],
+      "limitations": ""
+    },
+    {
+      "signature": "LocalHolidaySnapshotSource.sourceId()",
+      "spec": "openspec/specs/backend--holiday-calendar/spec.md",
+      "state": "verified_nb",
+      "categories": ["N", "B"],
+      "cases": [
+        {"kind": "N", "test": "LocalHolidaySnapshotSourceTest::sourceIdDefaultsToLocalSnapshotAndTrimsConfiguredValue", "assertion": "单参构造默认 sourceId 为 local-snapshot。"},
+        {"kind": "B", "test": "LocalHolidaySnapshotSourceTest::sourceIdDefaultsToLocalSnapshotAndTrimsConfiguredValue", "assertion": "显式 sourceId 带首尾空白时返回 trim 后的 verified-source。"},
+        {"kind": "B", "test": "LocalHolidaySnapshotSourceTest::sourceIdRemainsConfiguredAfterSuccessfulLoad", "assertion": "加载成功前后 sourceId 均保持 stable-source，不被快照内容替换。"}
+      ],
+      "limitations": "sourceId() 只是读取构造时保存的标识，没有异常分支；空白 location/sourceId 的 IllegalArgumentException 属于构造器合同，不是 sourceId() 的异常用例。E 不适用，未伪造。"
+    },
+    {
+      "signature": "LocalHolidaySnapshotSource.load()",
+      "spec": "openspec/specs/backend--holiday-calendar/spec.md",
+      "state": "verified",
+      "categories": ["N", "B", "E"],
+      "cases": [
+        {"kind": "N", "test": "LocalHolidaySnapshotSourceTest::bundledSnapshotConnectsHolidayAndMakeupDaysToPublicService", "assertion": "classpath 快照加载为 observedAt/version/coverage/entries，并接入服务得到国庆、补班与覆盖外 UNKNOWN。"},
+        {"kind": "B", "test": "LocalHolidaySnapshotSourceTest::emptyEntryListIsAValidSnapshotBoundary", "assertion": "entries=[] 且 coverage 明确时加载成功，服务按星期补出 REGULAR_WORK。"},
+        {"kind": "E", "test": "LocalHolidaySnapshotSourceTest::loadRejectsNetworkAddressDirectly", "assertion": "https 地址直接抛 HolidayCalendarDataException，不访问网络。"},
+        {"kind": "E", "test": "LocalHolidaySnapshotSourceTest::loadRejectsOversizedSnapshot", "assertion": "超过 1MiB 的快照抛 HolidayCalendarDataException。"}
+      ],
+      "limitations": ""
+    }
+  ]
+}

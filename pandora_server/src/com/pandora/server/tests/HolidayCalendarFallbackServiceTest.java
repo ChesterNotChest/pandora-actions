@@ -567,4 +567,23 @@ class HolidayCalendarFallbackServiceTest {
         assertKnown(result, 0, "fallback-makeup",
                 HolidayCalendarDayType.MAKEUP_WORK, "国庆节后补班");
     }
+
+    @Test
+    @DisplayName("直接 refresh(plan)：主备都不可用发布错误，范围不伪造降级")
+    void refreshPlanBothUnavailableDirectlyPublishesErrorState() {
+        HolidayCalendarService service = new HolidayCalendarService(CLOCK);
+
+        service.refresh(new HolidayCalendarSourcePlan(
+                unavailable("primary-direct"), invalid("fallback-direct")));
+
+        HolidayCalendarRangeResult result = service.rangeWithDiagnostics(MON, TUE);
+        for (HolidayCalendarLookup lookup : result.days()) {
+            HolidayCalendarLookup.Unknown unknown = assertInstanceOf(
+                    HolidayCalendarLookup.Unknown.class, lookup);
+            assertEquals(HolidayCalendarUnknownReason.SOURCE_UNAVAILABLE, unknown.reason());
+            assertTrue(unknown.metadata().isEmpty());
+        }
+        assertTrue(result.degradation().isEmpty());
+        assertEquals("primary-direct", service.lastError().orElseThrow().sourceId());
+    }
 }

@@ -11,6 +11,21 @@ import 'package:pandora_actions/field/features/journal/ui/journal_day_marker.dar
 import '../holiday/support.dart';
 import 'support/journal_test_support.dart';
 
+Color? _markerDateColor(WidgetTester tester, Key markerKey, int day) => tester
+    .widget<Text>(
+      find.descendant(of: find.byKey(markerKey), matching: find.text('$day')),
+    )
+    .style
+    ?.color;
+
+BoxDecoration _markerDecoration(WidgetTester tester, Key markerKey) {
+  final Finder decoration = find.descendant(
+    of: find.byKey(markerKey),
+    matching: find.byType(DecoratedBox),
+  );
+  return tester.widget<DecoratedBox>(decoration).decoration! as BoxDecoration;
+}
+
 Future<void> _pump(
   WidgetTester tester, {
   required FakeJournalRepository repository,
@@ -81,7 +96,16 @@ void main() {
         matching: find.text('10'),
       ),
     );
-    expect(saturdayNumber.style?.color, AppTheme.colors(context).inkMuted);
+    final AppColors colors = AppTheme.colors(context);
+    expect(saturdayNumber.style?.color, colors.inkMuted);
+    expect(
+      _markerDateColor(tester, const ValueKey('journal-day-marker-11'), 11),
+      colors.inkMuted,
+    );
+    expect(
+      _markerDateColor(tester, const ValueKey('journal-day-marker-1'), 1),
+      colors.ink,
+    );
     expect(
       find.byKey(CalendarKeys.holidayBadge(DateTime.utc(2026, 10, 11))),
       findsNothing,
@@ -93,6 +117,22 @@ void main() {
     expect(todayMarker.hasJournal, isTrue);
     expect(todayMarker.isToday, isTrue);
     expect(find.byKey(CalendarKeys.holidayBadge(today)), findsOneWidget);
+
+    // marker 的 hasJournal/isToday 只是输入；这里直接检查装饰，确认休息日
+    // 仍保留日志填充、今天仍有描边，且徽标没有替换这些状态。
+    final BoxDecoration restDecoration = _markerDecoration(
+      tester,
+      const ValueKey('journal-day-marker-1'),
+    );
+    expect(restDecoration.color, colors.mint);
+    expect(restDecoration.border, isNull);
+    final BoxDecoration todayDecoration = _markerDecoration(
+      tester,
+      const ValueKey('journal-day-marker-25'),
+    );
+    expect(todayDecoration.color, colors.mint);
+    expect(todayDecoration.border, isNotNull);
+    expect((todayDecoration.border! as Border).top.color, colors.ink);
 
     await tester.tap(find.byKey(const ValueKey('journal-calendar-day-1')));
     await tester.pumpAndSettle();
@@ -151,5 +191,6 @@ void main() {
     );
     expect(find.byKey(const ValueKey('journal-day-marker-1')), findsOneWidget);
     expect(find.text('日志'), findsOneWidget);
+    expect(tester.takeException(), isNull);
   });
 }

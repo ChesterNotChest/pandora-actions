@@ -224,10 +224,62 @@ jobs:
             .ci-artifacts/openapi.actual.json
           retention-days: 7
 
+  contract-skeleton:
+    name: contract-skeleton
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-java@de7274f081f381c8f8158605e0321c36c376e2e6 # v6.0.1
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: maven
+          cache-dependency-path: |
+            pandora_server/pom.xml
+            scripts/ci/fixtures/health-only-server/pom.xml
+      - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
+        with:
+          flutter-version: '3.47.5'
+          channel: stable
+          cache: true
+      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
+        with:
+          python-version: '3.12'
+      - name: Prepare Maven wrapper with retry
+        run: |
+          set -euo pipefail
+          for attempt in 1 2 3; do
+            if ./pandora_server/mvnw -v; then
+              exit 0
+            fi
+            if [ "$attempt" -eq 3 ]; then
+              exit 1
+            fi
+            sleep $((attempt * 5))
+          done
+      - name: Verify health-only contract toolchain
+        run: |
+          set -euo pipefail
+          java -version 2>&1 | awk -F'"' '/version/ {print $2}' | grep -Eq '^17\.'
+          flutter --version | grep -q 'Flutter 3.47.5'
+          python --version
+      - run: python scripts/ci/run_checks.py contract-skeleton
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        # Diagnostic upload failure must not override the contract result.
+        continue-on-error: true
+        with:
+          name: contract-skeleton-diagnostics
+          include-hidden-files: true
+          path: |
+            .ci-artifacts/contract-skeleton-server.log
+          retention-days: 7
+
   quality-gate:
     name: quality-gate
     if: always()
-    needs: [specs, backend, frontend, contract]
+    needs: [specs, backend, frontend, contract, contract-skeleton]
     runs-on: ubuntu-24.04
     timeout-minutes: 2
     steps:

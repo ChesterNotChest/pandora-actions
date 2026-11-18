@@ -75,6 +75,34 @@ class AvatarServiceTest {
     }
 
     @Test
+    @DisplayName("读取本人头像：返回原字节与带引号的版本 ETag")
+    void readsOwnAvatarWithVersionEtag() {
+        service.uploadOwn(actor, pngFile(64, 64));
+        User stored = users.findById(employee.getId()).orElseThrow();
+        byte[] expected = storage.read(employee.getId(), stored.getAvatarPath()).orElseThrow();
+
+        AvatarService.AvatarContent content = service.read(actor, employee.getId());
+
+        assertArrayEquals(expected, content.bytes());
+        assertNotNull(content.etag());
+        assertTrue(content.etag().startsWith("\""));
+        assertTrue(content.etag().endsWith("\""));
+        assertEquals(AvatarPaths.version(stored.getAvatarPath()),
+                content.etag().substring(1, content.etag().length() - 1));
+    }
+
+    @Test
+    @DisplayName("读取头像的用户标识边界：null 与 0 都按字段校验拒绝")
+    void readRejectsNullAndNonPositiveUserIdBoundary() {
+        for (Long invalid : new Long[]{null, 0L, -1L}) {
+            BusinessException failure = assertThrows(BusinessException.class,
+                    () -> service.read(actor, invalid));
+            assertEquals("VALIDATION_FAILED", failure.code());
+            assertTrue(failure.fields().containsKey("userId"));
+        }
+    }
+
+    @Test
     @DisplayName("替换成功删除旧文件")
     void replacementDeletesOldFileAfterSuccess() {
         service.uploadOwn(actor, pngFile(64, 64));

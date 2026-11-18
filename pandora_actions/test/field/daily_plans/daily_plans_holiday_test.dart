@@ -94,6 +94,12 @@ void main() {
       findsNothing,
     );
     expect(tester.getSize(_row(DateTime.utc(2026, 11, 2))).height, 132);
+    // 周末色由星期决定：工作日休息仍是主文字色，普通周日也较淡。
+    expect(_dateColor(tester, rest), HomePalette.light.ink);
+    expect(
+      _dateColor(tester, DateTime.utc(2026, 11, 8)),
+      HomePalette.light.inkMuted,
+    );
   });
 
   testWidgets('补班周六仍使用较淡周末颜色，普通周五保持主文字色', (WidgetTester tester) async {
@@ -111,22 +117,40 @@ void main() {
 
     await pumpDailySection(tester, holidayCalendarStore: store);
 
+    final DateTime sunday = DateTime.utc(2026, 11, 8);
     expect(_dateColor(tester, makeup), HomePalette.light.inkMuted);
+    expect(_dateColor(tester, sunday), HomePalette.light.inkMuted);
     expect(_dateColor(tester, friday), HomePalette.light.ink);
     expect(find.byKey(CalendarKeys.holidayBadge(makeup)), findsOneWidget);
   });
 
   testWidgets('公共日历失败时首页每日事项仍显示，无标记', (WidgetTester tester) async {
     final DateTime rest = DateTime.utc(2026, 11, 5);
+    final FakeDailyPlansRepository plans = FakeDailyPlansRepository(
+      plans: <DailyPlan>[
+        testPlan(1, DateTime.utc(2026, 11, 5, 9), content: '第一条'),
+        testPlan(2, DateTime.utc(2026, 11, 5, 10), content: '第二条'),
+        testPlan(3, DateTime.utc(2026, 11, 5, 11), content: '第三条'),
+      ],
+    );
     final store = HolidayCalendarStore(
       repository: FakeHolidayCalendarRepository(failure: StateError('offline')),
     );
     addTearDown(store.dispose);
 
-    await pumpDailySection(tester, holidayCalendarStore: store);
+    await pumpDailySection(
+      tester,
+      repository: plans,
+      holidayCalendarStore: store,
+    );
 
     expect(find.byKey(CalendarKeys.holidayBadge(rest)), findsNothing);
     expect(find.byKey(DailyPlansKeys.calendar), findsOneWidget);
+    expect(find.byKey(DailyPlansKeys.bar(1)), findsOneWidget);
+    expect(find.byKey(DailyPlansKeys.bar(2)), findsOneWidget);
+    expect(find.byKey(DailyPlansKeys.bar(3)), findsNothing);
+    expect(find.text('+1'), findsOneWidget);
+    expect(find.text('第一条'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 }

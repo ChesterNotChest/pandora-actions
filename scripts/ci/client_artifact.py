@@ -14,8 +14,9 @@ from run_checks import ROOT
 SNAPSHOTS = ('pandora_server/openapi.json', 'pandora_actions/openapi/openapi.json')
 GENERATED = 'pandora_actions/lib/core/api/generated'
 INPUTS = ('pandora_actions/pubspec.yaml', 'pandora_actions/pubspec.lock',
-          'pandora_actions/build.yaml', 'scripts/generate-clients.sh',
-          'scripts/ci/check_contract.py')
+          'pandora_actions/build.yaml',
+          'pandora_actions/tool/templates/generated_analysis_options.yaml',
+          'scripts/generate-clients.sh', 'scripts/ci/check_contract.py')
 DEFAULT_MANIFEST = ROOT / '.ci-artifacts/client-generation.json'
 
 

@@ -7,6 +7,7 @@ import com.pandora.server.schema.AuditAction;
 import com.pandora.server.schema.AuditTargetType;
 import com.pandora.server.schema.Role;
 import com.pandora.server.services.AuditLogService;
+import com.pandora.server.services.AuthMetrics;
 import com.pandora.server.services.PermissionEvaluator.UserFact;
 import com.pandora.server.services.PermissionService;
 import org.junit.jupiter.api.Test;
@@ -37,7 +38,8 @@ class AuditSnapshotResponseTest {
                 false, "STATE_CONFLICT", "当前状态不允许此操作", Map.of("name", "旧"), null, true, false);
         when(logs.page(eq(actor), isNull(), isNull(), isNull(), isNull(), isNull(),
                 isNull(), eq(0), eq(20))).thenReturn(new PageResult<>(List.of(success, failed), 0, 20, 2, true));
-        var mvc = MockMvcBuilders.standaloneSetup(new AuditLogController(logs, permissions)).build();
+        var mvc = MockMvcBuilders.standaloneSetup(
+                new AuditLogController(logs, permissions, new AuthMetrics())).build();
 
         mvc.perform(get("/api/audit-logs").header("Authorization", "Bearer test"))
                 .andExpect(status().isOk())

@@ -184,4 +184,13 @@ class GoalMysqlTest {
 
         assertEquals(GoalState.IN_PROGRESS, service.get(actor, goal.id()).state());
     }
+    @Test void createRejectsUnknownCreatorWithoutPersistingOrphanGoal() {
+        long before = jdbc.queryForObject("select count(*) from goal", Long.class);
+        PermissionEvaluator.UserFact ghost =
+                new PermissionEvaluator.UserFact(Long.MAX_VALUE, Role.ADMIN);
+
+        assertEquals("NOT_FOUND", assertThrows(BusinessException.class,
+                () -> service.create(ghost, "孤立目标")).code());
+        assertEquals(before, jdbc.queryForObject("select count(*) from goal", Long.class));
+    }
 }

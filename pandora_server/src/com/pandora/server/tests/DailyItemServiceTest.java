@@ -107,6 +107,43 @@ class DailyItemServiceTest {
     }
 
     @Test
+    @DisplayName("创建允许开始与结束为同一时刻")
+    void createAllowsEqualStartAndEnd() {
+        when(repository.save(any())).thenAnswer(invocation -> {
+            DailyItem item = invocation.getArgument(0);
+            ReflectionTestUtils.setField(item, "id", 43L);
+            return item;
+        });
+        OffsetDateTime instant = OffsetDateTime.ofInstant(START, ZoneOffset.UTC);
+
+        DailyItemView view = service.create(ACTOR,
+                new DailyItemCreateRequest("点事项", instant, instant));
+
+        assertEquals(START, view.startTime());
+        assertEquals(START, view.endTime());
+    }
+
+    @Test
+    @DisplayName("创建拒绝 null 请求与非毫秒精度的起止时刻")
+    void createRejectsNullRequestAndSubMillisecondPrecision() {
+        assertValidation("request", () -> service.create(ACTOR, null));
+        OffsetDateTime start = OffsetDateTime.ofInstant(START, ZoneOffset.UTC);
+        OffsetDateTime precise = OffsetDateTime.ofInstant(START.plusNanos(1), ZoneOffset.UTC);
+
+        assertValidation("start_time", () -> service.create(ACTOR,
+                new DailyItemCreateRequest("精度", precise, start)));
+        assertValidation("end_time", () -> service.create(ACTOR,
+                new DailyItemCreateRequest("精度", start, precise)));
+    }
+
+    @Test
+    @DisplayName("列表拒绝开始与结束相等的空区间")
+    void listRejectsEqualBounds() {
+        assertValidation("start_time_to", () -> service.list(ACTOR, START, START));
+        verifyNoInteractions(repository);
+    }
+
+    @Test
     @DisplayName("他人有效事项修改/删除返回 FORBIDDEN，且不读取更新行")
     void nonOwnerCannotEditOrDelete() {
         when(repository.lockActiveOwnership(1L))
@@ -145,6 +182,28 @@ class DailyItemServiceTest {
         assertEquals(PAST, item.getCreatedAt());
         assertEquals(FIXED, item.getUpdatedAt());
         assertEquals(ACTOR, item.getOwnerId());
+        verify(repository).flush();
+    }
+
+    @Test
+    @DisplayName("只改开始时刻到原结束时刻：相等边界允许，内容/归属/创建时间保持")
+    void patchStartTimeToOriginalEndKeepsContentAndStaysInRange() {
+        DailyItem item = item(1L, ACTOR, "old", START, PAST);
+        item.setEndTime(NEW_START);
+        when(repository.lockActiveOwnership(1L))
+                .thenReturn(Optional.of(new DailyItemRepository.Ownership(ACTOR)));
+        when(repository.lockActiveByIdAndOwner(1L, ACTOR)).thenReturn(Optional.of(item));
+
+        DailyItemView view = service.edit(ACTOR, 1L, new DailyItemEditRequest(
+                null, OffsetDateTime.ofInstant(NEW_START, ZoneOffset.UTC), null));
+
+        assertEquals("old", view.content());
+        assertEquals(NEW_START, view.startTime());
+        assertEquals(NEW_START, view.endTime());
+        assertEquals(PAST, item.getCreatedAt());
+        assertEquals(FIXED, item.getUpdatedAt());
+        assertEquals(ACTOR, item.getOwnerId());
+        assertFalse(item.isDisabled());
         verify(repository).flush();
     }
 
@@ -211,6 +270,37 @@ class DailyItemServiceTest {
         assertEquals(PAST, item.getCreatedAt());
         assertEquals(FIXED, item.getUpdatedAt());
         verify(repository).flush();
+    }
+
+    @Test
+    @DisplayName("删除边界：0 与最大标识按不存在返回 NOT_FOUND，不读取可更新行")
+    void deleteRejectsBoundaryIdsAsNotFound() {
+        when(repository.lockActiveOwnership(0L)).thenReturn(Optional.empty());
+        when(repository.lockActiveOwnership(Long.MAX_VALUE)).thenReturn(Optional.empty());
+
+        assertNotFound(() -> service.delete(ACTOR, 0L));
+        assertNotFound(() -> service.delete(ACTOR, Long.MAX_VALUE));
+
+        verify(repository, never()).lockActiveByIdAndOwner(anyLong(), anyLong());
+        verify(repository, never()).flush();
+    }
+
+    @Test
+    @DisplayName("内容边界：空白拒绝，200 个 UTF-16 代码单元接受，201 拒绝")
+    void createContentLengthBoundary() {
+        OffsetDateTime start = OffsetDateTime.ofInstant(START, ZoneOffset.UTC);
+        assertValidation("content", () -> service.create(ACTOR, new DailyItemCreateRequest("   ", start)));
+        assertValidation("content", () -> service.create(
+                ACTOR, new DailyItemCreateRequest("a".repeat(201), start)));
+
+        when(repository.save(any())).thenAnswer(invocation -> {
+            DailyItem saved = invocation.getArgument(0);
+            ReflectionTestUtils.setField(saved, "id", 12L);
+            return saved;
+        });
+        DailyItemView view = service.create(ACTOR, new DailyItemCreateRequest("a".repeat(200), start));
+        assertEquals(200, view.content().length());
+        verify(repository).save(any(DailyItem.class));
     }
 
     private static DailyItem item(long id, long owner, String content, Instant start, Instant createdAt) {

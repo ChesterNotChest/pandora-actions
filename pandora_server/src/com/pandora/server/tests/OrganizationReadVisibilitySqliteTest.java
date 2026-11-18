@@ -4,6 +4,7 @@ import com.pandora.server.repositories.UserDepartmentRepository;
 import com.pandora.server.repositories.DepartmentRepository;
 import com.pandora.server.repositories.TeamRepository;
 import com.pandora.server.repositories.UserTeamRepository;
+import com.pandora.server.requests.TeamSummary;
 import com.pandora.server.requests.UserDepartmentEntry;
 import com.pandora.server.schema.Department;
 import com.pandora.server.schema.RecordStatus;
@@ -140,5 +141,30 @@ class OrganizationReadVisibilitySqliteTest {
         assertEquals(1, userTeams.findReadableByTeamIdOrderByIdAsc(
                 visible.getTeamId(), RecordStatus.ENABLED, PageRequest.of(0, 10))
                 .getTotalElements());
+    }
+
+    @Test
+    @DisplayName("真实 SQL：团队摘要按名称过滤，total 与条目使用同一谓词")
+    void teamSummaryQueryFiltersByNameAndKeepsTotalInSamePredicate() {
+        Department dept = departments.save(new Department("研发部", null));
+        teams.save(new Team("研发一队", dept.getDeptId(), null));
+        teams.save(new Team("研发二队", dept.getDeptId(), null));
+        teams.save(new Team("市场队", dept.getDeptId(), null));
+        Team disabled = teams.save(new Team("研发旧队", dept.getDeptId(), null));
+        disabled.setStatus(RecordStatus.DISABLED);
+        teams.save(disabled);
+        entityManager.flush();
+
+        Page<TeamSummary> found = teams.findSummaries(
+                RecordStatus.ENABLED, "研发", PageRequest.of(0, 20));
+
+        assertEquals(2, found.getTotalElements());
+        assertEquals(List.of("研发一队", "研发二队"),
+                found.getContent().stream().map(TeamSummary::teamName).toList());
+
+        Page<TeamSummary> none = teams.findSummaries(
+                RecordStatus.ENABLED, "不存在", PageRequest.of(0, 20));
+        assertTrue(none.getContent().isEmpty());
+        assertEquals(0, none.getTotalElements());
     }
 }

@@ -1,26 +1,38 @@
 package com.pandora.server.tests;
 
+import com.pandora.server.ports.UserFactsPort;
+import com.pandora.server.repositories.RolePermissionRepository;
 import com.pandora.server.repositories.TagRepository;
+import com.pandora.server.requests.TagView;
 import com.pandora.server.requests.TagWrite;
+import com.pandora.server.schema.Journal;
 import com.pandora.server.schema.Role;
 import com.pandora.server.schema.Tag;
 import com.pandora.server.schema.TagTarget;
 import com.pandora.server.schema.TargetType;
+import com.pandora.server.services.BusinessDate;
 import com.pandora.server.services.BusinessException;
+import com.pandora.server.services.JournalAccess;
 import com.pandora.server.services.PermissionEvaluator;
+import com.pandora.server.services.PermissionService;
 import com.pandora.server.services.TagService;
 import com.pandora.server.services.TargetAccess;
+import com.pandora.server.services.TaskPermission;
+import jakarta.persistence.EntityManager;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.function.Executable;
 
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -102,6 +114,85 @@ class TagServiceTest {
         verify(tag).edit("标签", "#112233");
         verify(tag).disable();
         verify(repository).disableRelations(9);
+    }
+
+    @Test
+    @DisplayName("读取已选标签：hie 下非本人且无下级时返回 403，且不查询标签关系")
+    void selectedRejectsActorWithoutTargetViewPermission() {
+        long journalId = 7L;
+        long ownerId = 9L;
+        EntityManager entityManager = mock(EntityManager.class);
+        Journal journal = new Journal("原文", ownerId, LocalDate.of(2026, 11, 17));
+        when(entityManager.find(Journal.class, journalId)).thenReturn(journal);
+
+        RolePermissionRepository permissionRows = mock(RolePermissionRepository.class);
+        when(permissionRows.findActive(Role.EMPLOYEE, "view", "jrnl"))
+                .thenReturn(Optional.of(OrganizationFixtures.config(Role.EMPLOYEE, "hie:view:jrnl")));
+        UserFactsPort users = mock(UserFactsPort.class);
+        when(users.find(ownerId)).thenReturn(Optional.of(actor(ownerId, Role.EMPLOYEE)));
+        when(users.subordinateIds(7L)).thenReturn(java.util.Set.of());
+        JournalAccess journalAccess = new JournalAccess(
+                new PermissionService(permissionRows, authorization -> 0L, users), users);
+        TargetAccess realTargets = new TargetAccess(
+                entityManager, mock(TaskPermission.class), journalAccess, users, mock(BusinessDate.class));
+        TagService subject = new TagService(repository, realTargets);
+
+        BusinessException failure = assertThrows(BusinessException.class,
+                () -> subject.selected(actor(7L, Role.EMPLOYEE), TargetType.JOURNAL, journalId));
+
+        assertEquals("FORBIDDEN", failure.code());
+        assertEquals(403, failure.status());
+        verifyNoInteractions(repository);
+    }
+
+    @Test
+    @DisplayName("标签可编辑查询：无查看权返回 403 且不读取标签关系")
+    void editableRejectsActorWithoutTargetViewPermission() {
+        long journalId = 7L;
+        long ownerId = 9L;
+        EntityManager entityManager = mock(EntityManager.class);
+        Journal journal = new Journal("原文", ownerId, LocalDate.of(2026, 11, 17));
+        when(entityManager.find(Journal.class, journalId)).thenReturn(journal);
+
+        RolePermissionRepository permissionRows = mock(RolePermissionRepository.class);
+        when(permissionRows.findActive(Role.EMPLOYEE, "view", "jrnl"))
+                .thenReturn(Optional.of(OrganizationFixtures.config(Role.EMPLOYEE, "hie:view:jrnl")));
+        UserFactsPort users = mock(UserFactsPort.class);
+        when(users.find(ownerId)).thenReturn(Optional.of(actor(ownerId, Role.EMPLOYEE)));
+        when(users.subordinateIds(7L)).thenReturn(java.util.Set.of());
+        JournalAccess journalAccess = new JournalAccess(
+                new PermissionService(permissionRows, authorization -> 0L, users), users);
+        TargetAccess realTargets = new TargetAccess(
+                entityManager, mock(TaskPermission.class), journalAccess, users, mock(BusinessDate.class));
+        TagService subject = new TagService(repository, realTargets);
+
+        BusinessException failure = assertThrows(BusinessException.class,
+                () -> subject.editable(actor(7L, Role.EMPLOYEE), TargetType.JOURNAL, journalId));
+
+        assertEquals("FORBIDDEN", failure.code());
+        assertEquals(403, failure.status());
+        verifyNoInteractions(repository);
+    }
+
+    @Test
+    @DisplayName("关闭任务标签写入被拒时既有关系保持不变")
+    void closedTaskTagRejectionKeepsRelations() {
+        FakeTagRepository tags = new FakeTagRepository();
+        Tag tag = tags.addTag(9L, "既有标签", "#123456");
+        tags.save(new TagTarget(9L, TargetType.TASK, 3L, 1));
+        TargetAccess deniedTargets = mock(TargetAccess.class);
+        var employee = actor(7L, Role.EMPLOYEE);
+        doThrow(BusinessException.conflict())
+                .when(deniedTargets).require(employee, TargetType.TASK, 3L, true, true);
+        TagService subject = new TagService(tags, deniedTargets);
+
+        BusinessException failure = assertThrows(BusinessException.class,
+                () -> subject.mark(employee, TargetType.TASK, 3L, 9L, true));
+
+        assertEquals("STATE_CONFLICT", failure.code());
+        assertEquals(1, tags.relations().size());
+        assertFalse(tags.relations().get(0).isDisabled());
+        assertEquals(List.of(TagView.of(tag)), tags.forTargets(TargetType.TASK, List.of(3L)).get(3L));
     }
 
     @Test
