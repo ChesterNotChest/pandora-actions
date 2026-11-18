@@ -109,9 +109,19 @@ class JournalReaderBoundaryTest {
         when(users.find(7L)).thenReturn(Optional.of(ACTOR));
         when(access.scope(ACTOR)).thenReturn(scope);
         when(journals.count(scope, 7L, DAY, DAY)).thenReturn(101L);
+        when(journals.page(scope, 7L, DAY, DAY, 0, 50)).thenReturn(List.of(row));
+        when(journals.page(scope, 7L, DAY, DAY, 0, 99)).thenReturn(List.of(row));
         when(journals.page(scope, 7L, DAY, DAY, 0, 100)).thenReturn(List.of(row));
         when(journals.page(scope, 7L, DAY, DAY, 100, 100)).thenReturn(List.of(row));
         when(tags.journals(anyList())).thenAnswer(invocation -> invocation.getArgument(0));
+
+        PageResult<JournalView> half = reader.page(ACTOR, 7L, DAY, DAY, 0, 50);
+        assertEquals(List.of(row), half.items());
+        assertFalse(half.last(), "每页 50 时只消费 50/101，仍有下一页");
+
+        PageResult<JournalView> nearMax = reader.page(ACTOR, 7L, DAY, DAY, 0, 99);
+        assertEquals(List.of(row), nearMax.items());
+        assertFalse(nearMax.last(), "每页 99 时只消费 99/101，仍有下一页");
 
         PageResult<JournalView> first = reader.page(ACTOR, 7L, DAY, DAY, 0, 100);
         assertEquals(List.of(row), first.items());

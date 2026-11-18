@@ -55,13 +55,19 @@ class OrganizationJournalTagBoundaryTest {
     private static final Instant CREATED = Instant.parse("2026-11-17T00:00:00Z");
 
     @Test
-    @DisplayName("日志可编辑窗口：创建时刻闭区间，满 24 小时开区间")
+    @DisplayName("日志可编辑窗口：毫秒五点覆盖，创建时刻闭区间、满 24 小时开区间")
     void journalEditWindowHasInclusiveStartAndExclusiveEnd() {
-        assertTrue(JournalAccess.isEditable(CREATED, CREATED), "elapsed=0 必须可编辑");
-        assertTrue(JournalAccess.isEditable(CREATED, CREATED.plusSeconds(24 * 60 * 60 - 1)),
-                "23:59:59.999 必须可编辑");
-        assertFalse(JournalAccess.isEditable(CREATED, CREATED.plusSeconds(24 * 60 * 60)),
-                "恰好 24 小时必须拒绝");
+        long boundary = 24L * 60 * 60 * 1000;
+        assertTrue(JournalAccess.isEditable(CREATED, CREATED), "elapsed=0ms 下界");
+        assertTrue(JournalAccess.isEditable(CREATED, CREATED.plusMillis(1)), "elapsed=1ms");
+        assertTrue(JournalAccess.isEditable(CREATED, CREATED.plusMillis(boundary / 2)),
+                "代表值 12h");
+        assertTrue(JournalAccess.isEditable(CREATED, CREATED.plusMillis(boundary - 1)),
+                "上界前 1ms（23:59:59.999）");
+        assertFalse(JournalAccess.isEditable(CREATED, CREATED.plusMillis(boundary)),
+                "上界 24:00:00.000 必须拒绝");
+        assertFalse(JournalAccess.isEditable(CREATED, CREATED.plusMillis(boundary + 1)),
+                "上界后 1ms 必须拒绝");
     }
 
     @Test
@@ -124,6 +130,11 @@ class OrganizationJournalTagBoundaryTest {
 
         assertTrue(access.can(actor, owner, PermissionOperation.view));
         verify(permissions).can(actor, PermissionOperation.view, PermissionResource.jrnl, facts);
+
+        when(permissions.can(actor, PermissionOperation.edit, PermissionResource.jrnl, facts))
+                .thenReturn(true);
+        assertTrue(access.can(actor, owner, PermissionOperation.edit));
+        verify(permissions).can(actor, PermissionOperation.edit, PermissionResource.jrnl, facts);
 
         access.require(actor, owner, PermissionOperation.edit);
         verify(permissions).require(actor, PermissionOperation.edit, PermissionResource.jrnl, facts);
