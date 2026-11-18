@@ -79,78 +79,85 @@ class _JournalEditorCardState extends State<JournalEditorCard> {
     final JournalEditorController controller = widget.controller;
     final String? bodyError = controller.fieldErrors[JournalField.body];
 
-    return PaperCard(
-      key: const Key('journal-editor-card'),
-      hairline: false,
-      padding: EdgeInsets.zero,
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(
-          AppSpace.md,
-          AppSpace.md,
-          AppSpace.md,
-          AppSpace.md,
-        ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: <Widget>[
-            Row(
-              children: [
-                Expanded(child: Text('正文', style: text.dense)),
-                _buildSaveControl(context, controller),
-              ],
-            ),
-            const SizedBox(height: AppSpace.xs),
-            Theme(
-              // 正文是卡片本身的一部分：局部去掉输入框轮廓与填充，
-              // 不修改共享输入框主题；边框/描边由卡片提供。
-              data: Theme.of(context).copyWith(
-                inputDecorationTheme: const InputDecorationTheme(
-                  border: InputBorder.none,
-                  enabledBorder: InputBorder.none,
-                  focusedBorder: InputBorder.none,
-                  disabledBorder: InputBorder.none,
-                  errorBorder: InputBorder.none,
-                  focusedErrorBorder: InputBorder.none,
-                  filled: false,
-                  isDense: true,
-                  contentPadding: EdgeInsets.zero,
-                ),
+    return CheerfulPanel(
+      style: CheerfulPanelStyle.journalBody,
+      child: PaperCard(
+        key: const Key('journal-editor-card'),
+        hairline: false,
+        padding: EdgeInsets.zero,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(
+            AppSpace.md,
+            AppSpace.md,
+            AppSpace.md,
+            AppSpace.md,
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: <Widget>[
+              Row(
+                children: [
+                  Expanded(child: Text('正文', style: text.dense)),
+                  _buildSaveControl(context, controller),
+                ],
               ),
-              child: Semantics(
-                textField: true,
-                label: '正文',
-                child: TextField(
-                  key: const Key('journal-body-field'),
-                  controller: _body,
-                  scrollController: _bodyScroll,
-                  expands: false,
-                  maxLines: null,
-                  minLines: 1,
-                  textAlignVertical: TextAlignVertical.top,
-                  keyboardType: TextInputType.multiline,
-                  textInputAction: TextInputAction.newline,
-                  style: text.body,
-                  cursorColor: colors.ink,
-                  decoration: const InputDecoration.collapsed(
-                    hintText: '记录今天的工作、进展和计划',
-                  ),
-                  onChanged: controller.updateBody,
-                ),
-              ),
-            ),
-            SizedBox(
-              height:
-                  MediaQuery.textScalerOf(context).scale(text.body.fontSize!) *
-                  (text.body.height ?? 1.4) *
-                  2,
-            ),
-            if (bodyError != null) ...<Widget>[
               const SizedBox(height: AppSpace.xs),
-              Text(bodyError, style: text.dense.copyWith(color: colors.danger)),
+              Theme(
+                // 正文是卡片本身的一部分：局部去掉输入框轮廓与填充，
+                // 不修改共享输入框主题；边框/描边由卡片提供。
+                data: Theme.of(context).copyWith(
+                  inputDecorationTheme: const InputDecorationTheme(
+                    border: InputBorder.none,
+                    enabledBorder: InputBorder.none,
+                    focusedBorder: InputBorder.none,
+                    disabledBorder: InputBorder.none,
+                    errorBorder: InputBorder.none,
+                    focusedErrorBorder: InputBorder.none,
+                    filled: false,
+                    isDense: true,
+                    contentPadding: EdgeInsets.zero,
+                  ),
+                ),
+                child: Semantics(
+                  textField: true,
+                  label: '正文',
+                  child: TextField(
+                    key: const Key('journal-body-field'),
+                    controller: _body,
+                    scrollController: _bodyScroll,
+                    expands: false,
+                    maxLines: null,
+                    minLines: 1,
+                    textAlignVertical: TextAlignVertical.top,
+                    keyboardType: TextInputType.multiline,
+                    textInputAction: TextInputAction.newline,
+                    style: text.body,
+                    cursorColor: colors.ink,
+                    decoration: const InputDecoration.collapsed(
+                      hintText: '记录今天的工作、进展和计划',
+                    ),
+                    onChanged: controller.updateBody,
+                  ),
+                ),
+              ),
+              SizedBox(
+                height:
+                    MediaQuery.textScalerOf(context)
+                        .scale(text.body.fontSize!) *
+                    (text.body.height ?? 1.4) *
+                    2,
+              ),
+              if (bodyError != null) ...<Widget>[
+                const SizedBox(height: AppSpace.xs),
+                Text(
+                  bodyError,
+                  style: text.dense.copyWith(color: colors.danger),
+                ),
+              ],
+              _buildFeedback(context),
             ],
-            _buildFeedback(context),
-          ],
+          ),
         ),
       ),
     );

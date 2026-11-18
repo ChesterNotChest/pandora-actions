@@ -265,13 +265,13 @@ void main() {
       // 陈列区只剩两行：职位、在职天数。
       expect(find.text('职位'), findsOneWidget);
       expect(find.text('在职天数'), findsOneWidget);
-      expect(find.text('在职 88 天'), findsOneWidget);
+      expect(find.text('0年2月28天'), findsOneWidget);
       // 其余资料字段不再陈列。
       for (final String hidden in <String>[
         '110101199001011234',
         'zhangsan@example.com',
         '1990.01.01',
-        '+86 138-0000-0000',
+        '13800000000',
         'INTJ',
         '邮箱',
         '生日',
@@ -316,7 +316,7 @@ void main() {
 
     testWidgets('在职天数缺失时如实显示未记录，不伪造数值', (tester) async {
       final FakeProfileRepository repo = FakeProfileRepository(
-        user: userZhang(employmentDays: null),
+        user: userZhang(employmentDays: null, employmentDuration: null),
       );
       await pumpProfile(tester, repository: repo);
 
@@ -570,7 +570,7 @@ void main() {
       );
       expect(
         fieldText(tester, ProfileEditSection.phoneFieldKey),
-        '+86 138-0000-0000',
+        '13800000000',
       );
       expect(fieldText(tester, ProfileEditSection.mbtiFieldKey), 'INTJ');
       expect(find.text('u-1001'), findsNothing, reason: '编辑页也不展示用户 id');
@@ -624,7 +624,7 @@ void main() {
       await tapHeaderBack(tester);
       // 概览不再陈列邮箱：以服务端确认值与在职天数行为准。
       expect(repo.currentUser.email, 'zhangsanfeng@example.com');
-      expect(find.text('在职 88 天'), findsOneWidget);
+      expect(find.text('0年2月28天'), findsOneWidget);
     });
 
     testWidgets('留空电话/邮箱/MBTI 清除，生日不在本人可写形状', (tester) async {
@@ -659,7 +659,7 @@ void main() {
 
       await tapHeaderBack(tester);
       // 概览只陈列职位与在职天数：清空的邮箱/电话/MBTI 不出现在陈列区。
-      expect(find.text('在职 88 天'), findsOneWidget);
+      expect(find.text('0年2月28天'), findsOneWidget);
       expect(find.text('未填写'), findsNothing);
       expect(find.text('1990.01.01'), findsNothing);
     });
@@ -671,7 +671,7 @@ void main() {
 
       await tester.enterText(
         find.byKey(ProfileEditSection.phoneFieldKey),
-        '1' * 33,
+        '123',
       );
       // 最后输入的是邮箱（形状非法），但邮箱先于电话出错。
       await tester.enterText(
@@ -722,7 +722,7 @@ void main() {
       expect(fieldText(tester, ProfileEditSection.mbtiFieldKey), 'enfp');
     });
 
-    testWidgets('边界：邮箱超 128、电话 33 给出字段错误且不发请求', (tester) async {
+    testWidgets('边界：邮箱超 128、电话非法给出字段错误且不发请求', (tester) async {
       final FakeProfileRepository repo = FakeProfileRepository();
       await pumpProfile(tester, repository: repo);
       await openEdit(tester);
@@ -733,7 +733,7 @@ void main() {
       );
       await tester.enterText(
         find.byKey(ProfileEditSection.phoneFieldKey),
-        '1' * 33,
+        '123',
       );
       await tester.enterText(
         find.byKey(ProfileEditSection.mbtiFieldKey),
@@ -744,7 +744,7 @@ void main() {
 
       expect(repo.updateCalls, 0);
       expect(find.text('邮箱请填写如 name@example.com 的地址'), findsOneWidget);
-      expect(find.text('电话号码最多 32 个字符'), findsOneWidget);
+      expect(find.text('请填写11位中国大陆手机号'), findsOneWidget);
       expect(find.byKey(ProfileEditSection.saveErrorKey), findsOneWidget);
       expect(find.byKey(ProfileEditSection.saveSuccessKey), findsNothing);
     });
@@ -762,7 +762,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(repo.updateCalls, 0);
-      expect(find.text('电话号码不能包含控制字符'), findsOneWidget);
+      expect(find.text('请填写11位中国大陆手机号'), findsOneWidget);
     });
 
     testWidgets('MBTI 非 16 型：给出文字且不发请求', (tester) async {
@@ -795,7 +795,7 @@ void main() {
 
       await tester.enterText(
         find.byKey(ProfileEditSection.phoneFieldKey),
-        '010-12345678',
+        '13900139000',
       );
       await tester.tap(find.byKey(ProfileEditSection.saveButtonKey));
       await tester.pumpAndSettle();
@@ -805,7 +805,7 @@ void main() {
       expect(find.text('号码格式不正确'), findsOneWidget);
       expect(
         fieldText(tester, ProfileEditSection.phoneFieldKey),
-        '010-12345678',
+        '13900139000',
       );
     });
 
@@ -875,7 +875,7 @@ void main() {
       expect(find.text('temp@example.com'), findsNothing);
       // 概览只陈列职位与在职天数：邮箱不再出现，回读以编辑页为准。
       expect(find.text('zhangsan@example.com'), findsNothing);
-      expect(find.text('在职 88 天'), findsOneWidget);
+      expect(find.text('0年2月28天'), findsOneWidget);
 
       await openEdit(tester);
       expect(

@@ -23,6 +23,7 @@ import '../journal_draft_scope.dart';
 import '../journal_navigator.dart';
 import '../journal_repository_scope.dart';
 import 'journal_day_marker.dart';
+import '../../../../core/ui/cheerful_art.dart';
 
 /// 本人日志月历；已写标记只来自服务端已保存摘要。
 class JournalCalendarPage extends StatefulWidget {
@@ -420,6 +421,7 @@ class _JournalCalendarPageState extends State<JournalCalendarPage>
     final currentMonth =
         today.year == _month.year && today.month == _month.month;
     return FieldPageFrame(
+      artMotif: CheerfulMotif.journal,
       key: const Key('journal-calendar-frame'),
       header: PageHeader(
         key: const Key('journal-page-header'),
@@ -611,7 +613,10 @@ class _JournalCalendarPageState extends State<JournalCalendarPage>
                     },
                   ),
                   const SizedBox(height: AppSpace.sm),
-                  const SizedBox(height: 48),
+                  const SizedBox(
+                    height: 48,
+                    child: Center(child: CheerfulDoodleDivider()),
+                  ),
                   for (var index = 0; index < 3; index++)
                     SizedBox(
                       height: recentCardHeight,
@@ -644,15 +649,23 @@ class _JournalCalendarPageState extends State<JournalCalendarPage>
     return Padding(
       padding: const EdgeInsets.only(bottom: 8),
       child: Material(
-        color: index == 0
+        color: CheerfulSkin.enabled(context)
+            ? colors.surface
+            : index == 0
             ? Color.alphaBlend(
                 colors.butter.withValues(alpha: .18),
                 colors.surface,
               )
             : colors.surface,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(16),
-          side: BorderSide(color: colors.hairline.withValues(alpha: .12)),
+          borderRadius: BorderRadius.circular(
+            CheerfulSkin.enabled(context) ? AppRadius.card : 16,
+          ),
+          side: BorderSide(
+            color: CheerfulSkin.enabled(context)
+                ? colors.hairline
+                : colors.hairline.withValues(alpha: .12),
+          ),
         ),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
@@ -706,6 +719,20 @@ class _JournalCalendarPageState extends State<JournalCalendarPage>
                                   ?.copyWith(color: colors.inkMuted),
                             ),
                           ),
+                          if (CheerfulSkin.enabled(context) &&
+                              MediaQuery.sizeOf(context).width >= 360 &&
+                              MediaQuery.textScalerOf(context).scale(1) <= 1.3)
+                            Padding(
+                              padding: const EdgeInsets.only(right: 8),
+                              child: CheerfulArt(
+                                size: const Size(20, 16),
+                                motif: switch (index) {
+                                  0 => CheerfulMotif.calendar,
+                                  1 => CheerfulMotif.pencil,
+                                  _ => CheerfulMotif.bookmark,
+                                },
+                              ),
+                            ),
                           const PaperIcon(PaperGlyph.chevronRight, size: 16),
                         ],
                       ),
@@ -721,13 +748,16 @@ class _JournalCalendarPageState extends State<JournalCalendarPage>
                                   .scale(style.fontSize!) *
                               1.4;
                           return ClipRect(
-                            child: Text(
-                              preview,
-                              style: style,
-                              maxLines: (box.maxHeight / lineHeight)
-                                  .floor()
-                                  .clamp(1, 2),
-                              overflow: TextOverflow.ellipsis,
+                            child: CheerfulRuledPaper(
+                              lineHeight: lineHeight,
+                              child: Text(
+                                preview,
+                                style: style,
+                                maxLines: (box.maxHeight / lineHeight)
+                                    .floor()
+                                    .clamp(1, 2),
+                                overflow: TextOverflow.ellipsis,
+                              ),
                             ),
                           );
                         },

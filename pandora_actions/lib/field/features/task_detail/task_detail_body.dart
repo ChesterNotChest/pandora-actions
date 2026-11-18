@@ -282,6 +282,7 @@ class TaskDetailBodyState extends State<TaskDetailBody> {
         unawaited(_handleBack());
       },
       child: FieldPageFrame(
+        artMotif: CheerfulMotif.checklist,
         // 页眉只保留必要返回导航：不显示「任务详情」这类页面类型标题，也不放刷新入口。
         header: PageHeader(
           showBack: true,
@@ -449,89 +450,101 @@ class TaskDetailBodyState extends State<TaskDetailBody> {
   }
 
   Widget _progressCard(BuildContext context, TaskDetailView view) {
-    return PaperCard(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: <Widget>[
-          const PaperSectionTitle('进度'),
-          TaskStatusChip(status: view.status),
-        ],
+    return CheerfulPanel(
+      style: CheerfulPanelStyle.taskProgress,
+      child: PaperCard(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: <Widget>[
+            const PaperSectionTitle('进度', illustrated: true),
+            TaskStatusChip(status: view.status),
+          ],
+        ),
       ),
     );
   }
 
   Widget _detailCard(BuildContext context, TaskDetailView view) {
     final AppTextStyles text = AppTheme.text(context);
-    return PaperCard(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: <Widget>[
-          const PaperSectionTitle('详情'),
-          if (!view.hasDetail)
-            Text('未填写', style: text.dense)
-          else
-            // 多行文本块：独立纵向可滚动、不截断、可选中阅读。
-            ReadOnlyText(
-              view.detail,
-              style: text.body,
-              maxHeight: 240,
-              semanticsLabel: '任务详情全文',
-            ),
-        ],
+    return CheerfulPanel(
+      style: CheerfulPanelStyle.taskDescription,
+      child: PaperCard(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: <Widget>[
+            const PaperSectionTitle('详情', illustrated: true),
+            if (!view.hasDetail)
+              Text('未填写', style: text.dense)
+            else
+              // 多行文本块：独立纵向可滚动、不截断、可选中阅读。
+              ReadOnlyText(
+                view.detail,
+                style: text.body,
+                maxHeight: 240,
+                semanticsLabel: '任务详情全文',
+              ),
+          ],
+        ),
       ),
     );
   }
 
   Widget _assigneesCard(BuildContext context, TaskDetailView view) {
     final AppTextStyles text = AppTheme.text(context);
-    return PaperCard(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: <Widget>[
-          const PaperSectionTitle('关联人'),
-          if (!view.hasAssignees)
-            Text('暂无关联人', style: text.dense)
-          else
-            Wrap(
-              spacing: AppSpace.xs,
-              runSpacing: AppSpace.xs,
-              children: <Widget>[
-                for (final TaskPerson person in view.assignees)
-                  TaskPersonChip(person: person),
-              ],
-            ),
-        ],
+    return CheerfulPanel(
+      style: CheerfulPanelStyle.taskPeople,
+      child: PaperCard(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: <Widget>[
+            const PaperSectionTitle('关联人', illustrated: true),
+            if (!view.hasAssignees)
+              Text('暂无关联人', style: text.dense)
+            else
+              Wrap(
+                spacing: AppSpace.xs,
+                runSpacing: AppSpace.xs,
+                children: <Widget>[
+                  for (final TaskPerson person in view.assignees)
+                    TaskPersonChip(person: person),
+                ],
+              ),
+          ],
+        ),
       ),
     );
   }
 
   Widget _timelineCard(BuildContext context, TaskDetailView view) {
-    return PaperCard(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: <Widget>[
-          const PaperSectionTitle('时间'),
-          // 全天任务只呈现业务日，不显示时分；完成时间是真实发生的时刻，保持完整。
-          _labelled(
-            context,
-            '开始时间',
-            view.allDay
-                ? AppDate.day(view.startAt)
-                : AppDate.dateTime(view.startAt),
-          ),
-          const SizedBox(height: AppSpace.xxs),
-          _labelled(
-            context,
-            '截止时间',
-            view.allDay
-                ? AppDate.day(view.deadline)
-                : AppDate.dateTime(view.deadline),
-          ),
-          if (view.completedAt != null) ...<Widget>[
+    return CheerfulPanel(
+      style: CheerfulPanelStyle.taskTime,
+      child: PaperCard(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: <Widget>[
+            const PaperSectionTitle('时间', illustrated: true),
+            // 全天任务只呈现业务日，不显示时分；完成时间是真实发生的时刻，保持完整。
+            _labelled(
+              context,
+              '开始时间',
+              view.allDay
+                  ? AppDate.day(view.startAt)
+                  : AppDate.dateTime(view.startAt),
+            ),
             const SizedBox(height: AppSpace.xxs),
-            _labelled(context, '完成时间', AppDate.dateTime(view.completedAt!)),
+            _labelled(
+              context,
+              '截止时间',
+              view.allDay
+                  ? AppDate.day(view.deadline)
+                  : AppDate.dateTime(view.deadline),
+            ),
+            if (view.completedAt != null) ...<Widget>[
+              const SizedBox(height: AppSpace.xxs),
+              _labelled(context, '完成时间', AppDate.dateTime(view.completedAt!)),
+            ],
           ],
-        ],
+        ),
       ),
     );
   }

@@ -152,6 +152,7 @@ class PaperButtonState extends State<PaperButton> {
   @override
   Widget build(BuildContext context) {
     final AppColors colors = AppTheme.colors(context);
+    final CheerfulSkin? skin = CheerfulSkin.maybeOf(context);
     final AppTextStyles text = AppTheme.text(context);
     final bool disabled = widget.onPressed == null;
     final bool busy = _controller.busy;
@@ -161,8 +162,8 @@ class PaperButtonState extends State<PaperButton> {
     BorderSide? side;
     switch (widget.variant) {
       case PaperButtonVariant.primary:
-        background = colors.ink;
-        foreground = colors.paper;
+        background = skin?.primary ?? colors.ink;
+        foreground = skin?.onPrimary ?? colors.paper;
       case PaperButtonVariant.secondary:
         background = colors.isAdminLight ? colors.surface : colors.paper;
         foreground = colors.ink;
@@ -223,7 +224,9 @@ class PaperButtonState extends State<PaperButton> {
           );
 
     Widget surface = AnimatedContainer(
-      duration: const Duration(milliseconds: 90),
+      duration: MediaQuery.disableAnimationsOf(context)
+          ? Duration.zero
+          : const Duration(milliseconds: 90),
       curve: Curves.easeOut,
       height: widget.height,
       width: widget.expand ? double.infinity : null,

@@ -4,6 +4,8 @@ import 'package:flutter/material.dart';
 
 import '../theme/app_theme.dart';
 import 'load_coordinator.dart';
+import 'cheerful_art.dart';
+import 'cheerful_paper.dart';
 import 'page_header.dart';
 import 'pull_to_refresh.dart';
 import 'refresh_control.dart';
@@ -33,6 +35,7 @@ class FieldPageFrame extends StatefulWidget {
     this.onVisibilityChanged,
     this.showBackWhenNoHeader = true,
     this.showAppBar = true,
+    this.artMotif = CheerfulMotif.cat,
   }) : assert(
          showAppBar || header == null,
          'showAppBar=false 时不接受 PageHeader；无页眉页面由内容自行提供顶部留白。',
@@ -47,6 +50,7 @@ class FieldPageFrame extends StatefulWidget {
   /// [KeepAlive] —— 只是把顶部空间交给页面自己的紧凑操作区。
   final bool showAppBar;
   final Widget child;
+  final CheerfulMotif artMotif;
 
   /// 真实刷新动作；为 `null` 时不虚构刷新请求（纯静态说明页不接刷新）。
   final Future<void> Function()? onRefresh;
@@ -224,9 +228,11 @@ class FieldPageFrameState extends State<FieldPageFrame>
             onRefresh: widget.onRefresh,
             isVisible: isVisible,
             semanticsLabel: '下拉刷新',
-            backgroundColor: widget.backgroundGradient == null
-                ? null
-                : Colors.transparent,
+            backgroundColor:
+                CheerfulSkin.enabled(context) ||
+                    widget.backgroundGradient != null
+                ? Colors.transparent
+                : null,
             child: body,
           );
 
@@ -243,16 +249,24 @@ class FieldPageFrameState extends State<FieldPageFrame>
         (colors.isFieldLight && widget.backgroundColor == null
             ? colors.pageGradient
             : null);
-    return DecoratedBox(
-      decoration: BoxDecoration(gradient: gradient),
-      child: Scaffold(
-        backgroundColor: gradient != null
-            ? Colors.transparent
-            : widget.backgroundColor ?? colors.paper,
-        resizeToAvoidBottomInset: widget.resizeToAvoidBottomInset,
-        // 页眉无底部分割线、无投影，与正文自然衔接。
-        appBar: header,
-        body: KeepAlive(keepAlive: widget.keepAlive, child: refreshed),
+    return CheerfulArtScope(
+      motif: widget.artMotif,
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          color: widget.backgroundColor ?? colors.paper,
+          gradient: gradient,
+        ),
+        child: CheerfulPaper(
+          child: Scaffold(
+            backgroundColor: CheerfulSkin.enabled(context) || gradient != null
+                ? Colors.transparent
+                : widget.backgroundColor ?? colors.paper,
+            resizeToAvoidBottomInset: widget.resizeToAvoidBottomInset,
+            // 页眉无底部分割线、无投影，与正文自然衔接。
+            appBar: header,
+            body: KeepAlive(keepAlive: widget.keepAlive, child: refreshed),
+          ),
+        ),
       ),
     );
   }

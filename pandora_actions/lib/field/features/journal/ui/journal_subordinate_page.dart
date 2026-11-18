@@ -91,6 +91,7 @@ class _JournalSubordinatePageState extends State<JournalSubordinatePage> {
   Widget build(BuildContext context) {
     final JournalSubordinateController list = _list!;
     return FieldPageFrame(
+      artMotif: CheerfulMotif.journal,
       key: const Key('journal-subordinate-frame'),
       header: PageHeader(
         showBack: true,

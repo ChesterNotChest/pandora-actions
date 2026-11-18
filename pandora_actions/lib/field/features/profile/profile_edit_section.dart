@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../../../core/theme/app_theme.dart';
 import '../../../core/ui/paper_ui.dart';
@@ -173,30 +174,33 @@ class _ProfileEditSectionState extends State<ProfileEditSection> {
       children: <Widget>[
         const PaperSectionTitle('修改个人信息'),
         const SizedBox(height: AppSpace.md),
-        PaperCard(
-          padding: const EdgeInsets.all(AppSpace.sm),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: <Widget>[
-              ProfileInfoRow(
-                label: '姓名',
-                value: user?.name ?? '尚未读取',
-                readOnly: true,
-                readOnlyHint: '姓名仅管理员可修改',
-              ),
-              ProfileInfoRow(
-                label: '身份证号',
-                value: idCardText.isEmpty ? '未填写' : idCardText,
-                readOnly: true,
-                readOnlyHint: '身份证号仅管理员可修改',
-              ),
-              ProfileInfoRow(
-                label: '职位',
-                value: user?.positionLabel ?? '尚未读取',
-                readOnly: true,
-                readOnlyHint: '职位由管理员维护，本人不能修改',
-              ),
-            ],
+        CheerfulPanel(
+          style: CheerfulPanelStyle.profileEdit,
+          child: PaperCard(
+            padding: const EdgeInsets.all(AppSpace.sm),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                ProfileInfoRow(
+                  label: '姓名',
+                  value: user?.name ?? '尚未读取',
+                  readOnly: true,
+                  readOnlyHint: '姓名仅管理员可修改',
+                ),
+                ProfileInfoRow(
+                  label: '身份证号',
+                  value: idCardText.isEmpty ? '未填写' : idCardText,
+                  readOnly: true,
+                  readOnlyHint: '身份证号仅管理员可修改',
+                ),
+                ProfileInfoRow(
+                  label: '职位',
+                  value: user?.positionLabel ?? '尚未读取',
+                  readOnly: true,
+                  readOnlyHint: '职位由管理员维护，本人不能修改',
+                ),
+              ],
+            ),
           ),
         ),
         const SizedBox(height: AppSpace.md),
@@ -219,7 +223,11 @@ class _ProfileEditSectionState extends State<ProfileEditSection> {
           focusNode: _phoneFocus,
           enabled: !saving,
           label: '电话号码',
-          helperText: '可留空，保存后清除；最多 32 字符',
+          helperText: '中国大陆手机号，11位数字；留空可清除',
+          inputFormatters: [
+            FilteringTextInputFormatter.digitsOnly,
+            LengthLimitingTextInputFormatter(11),
+          ],
           errorText: errors[ProfileField.phone],
           keyboardType: TextInputType.phone,
           textInputAction: TextInputAction.next,

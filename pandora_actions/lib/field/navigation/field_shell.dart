@@ -1,3 +1,4 @@
+import 'package:pandora_actions/core/theme/app_theme.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:pandora_actions/core/ui/paper_icon.dart';
@@ -226,6 +227,10 @@ class FieldShellState extends State<FieldShell> {
                     selectedIcon: PaperIcon(
                       descriptor.glyph,
                       size: descriptor.iconSize,
+                      color: CheerfulSkin.maybeOf(context)?.navInk,
+                      fill: CheerfulSkin.enabled(context)
+                          ? AppTheme.colors(context).sky
+                          : null,
                     ),
                     label: descriptor.label,
                     tooltip: descriptor.tooltip,

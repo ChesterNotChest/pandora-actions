@@ -218,6 +218,7 @@ class _TagManagementPageState extends State<TagManagementPage> {
 
   @override
   Widget build(BuildContext context) => FieldPageFrame(
+    artMotif: CheerfulMotif.journal,
     header: PageHeader(
       contextLabel: '标签管理',
       showBack: true,
@@ -404,7 +405,7 @@ class _TagEditorState extends State<_TagEditor> {
                                   ),
                                   child: selected
                                       ? const Center(
-                                          child: Icon(
+                                          child: CheerfulMaterialIcon(
                                             Icons.check,
                                             size: 18,
                                             color: Colors.white,

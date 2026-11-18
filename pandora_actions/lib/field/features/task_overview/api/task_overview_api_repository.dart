@@ -12,6 +12,25 @@ import '../task_overview_repository.dart';
 /// 组合后分页。界面不传「全部可见」以外的扩大条件。
 class TaskOverviewApiRepository implements TaskOverviewRepository {
   TaskOverviewApiRepository(this.api, this.time, {this.clock});
+  @override
+  Future<void> setPinned(String taskId, bool pinned) async {
+    final id = int.tryParse(taskId);
+    if (id == null || id <= 0) {
+      throw AppFailure.malformedResponse(developerDetail: '无效的任务标识');
+    }
+    try {
+      await api.invoke(
+        (client, authorization) => client.apiTasksTaskIdPinPut(
+          authorization: authorization,
+          taskId: id,
+          body: gen.TaskPinRequest(pinned: pinned),
+        ),
+      );
+    } catch (error) {
+      throw FieldApiMapping.failure(error);
+    }
+  }
+
   final DateTime Function()? clock;
   final FieldApi api;
   final BusinessTime time;
@@ -48,6 +67,7 @@ class TaskOverviewApiRepository implements TaskOverviewRepository {
           page: page,
           size: 20,
           mineOnly: scope.mineOnly,
+          personalOrder: true,
           rangeStart: start == null ? null : time.businessDayStartToApi(start),
           rangeEnd: end == null ? null : time.businessDayEndToApi(end),
           keyword: keyword == null || keyword.trim().isEmpty
@@ -192,6 +212,7 @@ class TaskOverviewApiRepository implements TaskOverviewRepository {
               return OverviewTask(
                 tags: FieldApiMapping.tagLabels(item.tags),
                 id: id,
+                pinned: item.pinned ?? false,
                 name: detail?.name ?? item.name ?? '',
                 status: resolvedStatus,
                 deadline:

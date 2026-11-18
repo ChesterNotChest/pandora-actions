@@ -168,12 +168,14 @@ void main() {
       'TO_BE_CLOSED',
     ]);
     expect(list.url.queryParameters['mineOnly'], 'false');
+    expect(list.url.queryParameters['personalOrder'], 'true');
     expect(list.url.queryParameters.containsKey('associatedOnly'), isFalse);
     expect(list.url.queryParameters.keys.toSet(), {
       'status',
       'page',
       'size',
       'mineOnly',
+      'personalOrder',
     });
     expect(find.byKey(const ValueKey('scope-dropdown')), findsOneWidget);
     for (final status in TaskStatus.values) {

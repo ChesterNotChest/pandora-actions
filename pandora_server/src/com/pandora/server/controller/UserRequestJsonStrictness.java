@@ -33,7 +33,8 @@ public class UserRequestJsonStrictness {
     private static final Set<Class<?>> STRICT_TYPES = Set.of(
             UserDtos.CreateRequest.class,
             UserDtos.UpdateRequest.class,
-            UserDtos.SelfUpdateRequest.class);
+            UserDtos.SelfUpdateRequest.class,
+            com.pandora.server.requests.TaskPinRequest.class);
 
     @Bean
     public JsonMapperBuilderCustomizer strictUserRequestJsonCustomizer() {

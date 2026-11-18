@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pandora_actions/core/errors/app_failure.dart';
 import 'package:pandora_actions/core/time/business_time.dart';
@@ -19,6 +21,37 @@ Map<String, Object?> task(int id, {String status = 'IN_PROGRESS'}) => {
 };
 
 void main() {
+  test('个人排序和置顶写入仅提交本人偏好', () async {
+    final harness = FieldApiTestHarness((request) async {
+      if (request.method == 'PUT') return jsonResponse(true);
+      if (request.url.path == '/api/tasks') {
+        return jsonResponse({
+          'items': [
+            {...task(7), 'pinned': true},
+          ],
+          'total': 1,
+          'last': true,
+        });
+      }
+      if (request.url.path == '/api/tasks/7') return jsonResponse(task(7));
+      return jsonResponse({'userId': 6, 'realName': '关联人'});
+    });
+    final api = await harness.build();
+    addTearDown(harness.dispose);
+    final repo = TaskOverviewApiRepository(api, BusinessTime.defaults);
+    final page = await repo.loadPage(0);
+    expect(page.items.single.pinned, isTrue);
+    final query = harness.requests
+        .firstWhere((r) => r.url.path == '/api/tasks')
+        .url
+        .queryParameters;
+    expect(query['personalOrder'], 'true');
+    await repo.setPinned('7', false);
+    final request = harness.requests.last;
+    expect(request.url.path, '/api/tasks/7/pin');
+    expect(request.method, 'PUT');
+    expect(jsonDecode(request.body), {'pinned': false});
+  });
   test('范围、状态、关键词与业务时区日期筛选完整传给服务端，支持跨月周界和重置', () async {
     final harness = FieldApiTestHarness(
       (request) async => jsonResponse({'items': [], 'total': 0, 'last': true}),
@@ -189,6 +222,7 @@ void main() {
           'page': '2',
           'size': '20',
           'mineOnly': 'true',
+          'personalOrder': 'true',
         });
         return jsonResponse({
           'items': [task(7), task(8)],

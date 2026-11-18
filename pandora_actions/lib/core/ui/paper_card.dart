@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
 
 import '../theme/app_theme.dart';
+import 'cheerful_stationery.dart';
+import 'cheerful_sketch_border.dart';
+import 'cheerful_art.dart';
 
 /// 信息卡片 —— 内容表面、主文字色文字、圆角 `20`。
 ///
@@ -56,6 +59,36 @@ class _PaperCardState extends State<PaperCard> {
 
     final bool interactive = widget.onTap != null;
     final Color base = widget.color ?? colors.surface;
+    final bool sketchBorder =
+        CheerfulSkin.enabled(context) && widget.hairline && !widget.emphasized;
+    final insets = (widget.padding ?? const EdgeInsets.all(AppSpace.md))
+        .resolve(Directionality.of(context));
+    final detailedFrame =
+        MediaQuery.sizeOf(context).width >= 360 &&
+        MediaQuery.textScalerOf(context).scale(1) <= 1.3 &&
+        insets.left >= 8 &&
+        insets.right >= 8 &&
+        insets.top >= 8 &&
+        insets.bottom >= 8;
+    final frameStyle = !detailedFrame
+        ? CheerfulFrameStyle.safe
+        : CheerfulPanel.of(context)?.frameVariant ??
+              switch (CheerfulArtScope.of(context)) {
+                CheerfulMotif.checklist ||
+                CheerfulMotif.envelope ||
+                CheerfulMotif.letter => CheerfulFrameStyle.ticket,
+                CheerfulMotif.journal ||
+                CheerfulMotif.calendar ||
+                CheerfulMotif.bookmark => CheerfulFrameStyle.notebook,
+                CheerfulMotif.bulb ||
+                CheerfulMotif.portrait => CheerfulFrameStyle.stitched,
+                CheerfulMotif.coffee ||
+                CheerfulMotif.leaf => CheerfulFrameStyle.scalloped,
+                CheerfulMotif.cat ||
+                CheerfulMotif.signpost ||
+                CheerfulMotif.pencil ||
+                CheerfulMotif.ruler => CheerfulFrameStyle.folded,
+              };
     // 按下有即时反馈；悬停只做轻微提示，不改变层级判断。
     final Color background = !interactive
         ? base
@@ -68,23 +101,33 @@ class _PaperCardState extends State<PaperCard> {
     final BoxBorder? border = widget.emphasized
         ? Border.all(color: colors.ink, width: AppStroke.strong)
         : widget.hairline && !colors.isAdminLight
-        ? Border.all(color: colors.hairline, width: AppStroke.hair)
+        ? Border.all(
+            color: sketchBorder ? Colors.transparent : colors.hairline,
+            width: AppStroke.hair,
+          )
         : null;
 
     Widget content = Padding(
       padding: widget.padding ?? const EdgeInsets.all(AppSpace.md),
       child: widget.child,
     );
+    if (widget.color == null && widget.padding == null) {
+      content = CheerfulCardTrim(enabled: !sketchBorder, child: content);
+    }
     Widget card = AnimatedContainer(
-      duration: const Duration(milliseconds: 90),
+      duration: MediaQuery.disableAnimationsOf(context)
+          ? Duration.zero
+          : const Duration(milliseconds: 90),
       curve: Curves.easeOut,
       height: widget.height,
       width: widget.width,
       decoration: BoxDecoration(
-        color: background,
+        color: sketchBorder ? Colors.transparent : background,
         borderRadius: radius,
         border: border,
-        boxShadow: colors.isAdminLight
+        boxShadow: sketchBorder
+            ? null
+            : colors.isAdminLight
             ? const <BoxShadow>[
                 BoxShadow(
                   color: Color(0x06657B69),
@@ -92,10 +135,35 @@ class _PaperCardState extends State<PaperCard> {
                   offset: Offset(0, 10),
                 ),
               ]
+            : CheerfulSkin.enabled(context)
+            ? <BoxShadow>[
+                BoxShadow(
+                  color: colors.ink.withValues(alpha: .055),
+                  blurRadius: 1,
+                  offset: const Offset(0, 2),
+                ),
+              ]
             : null,
       ),
       clipBehavior: widget.clip ? Clip.antiAlias : Clip.none,
       child: content,
+    );
+
+    // Keep this wrapper stable when switching themes; the child retains its state.
+    card = CustomPaint(
+      painter: sketchBorder
+          ? CheerfulSketchFramePainter(
+              colors.ink.withValues(alpha: .82),
+              style: frameStyle,
+              cornerSpace:
+                  (insets.top < insets.right ? insets.top : insets.right)
+                      .clamp(0.0, 18.0)
+                      .toDouble(),
+              fillColor: background,
+              accent: widget.color == null ? stationeryTint(context) : null,
+            )
+          : null,
+      child: card,
     );
 
     if (interactive) {

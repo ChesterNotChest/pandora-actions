@@ -274,6 +274,7 @@ class _FieldPersonalTopTasksPageState extends State<FieldPersonalTopTasksPage> {
     return AnimatedBuilder(
       animation: _repaint,
       builder: (BuildContext context, Widget? child) {
+        final returnActions = _headerActions(context);
         return PopScope<Object?>(
           // 任务选择列表是页内模式：系统返回等同「取消」，退回编辑页且不改草稿。
           canPop: !_controller.isPickerOpen,
@@ -284,12 +285,13 @@ class _FieldPersonalTopTasksPageState extends State<FieldPersonalTopTasksPage> {
             _cancelPicker();
           },
           child: FieldPageFrame(
+            artMotif: CheerfulMotif.checklist,
             key: _frameKey,
             // 页眉只保留正常高度的 PageHeader：不放栏目重复标题、分割线或刷新；
             // 「返回视图」动作固定在这里，滚动正文不会把它带走。
             header: PageHeader(
-              actions: _headerActions(context),
-              showActionLabels: true,
+              leadingAction: returnActions.isEmpty ? null : returnActions.first,
+              automaticallyImplyLeading: false,
             ),
             isVisible: _controller.isVisible,
             padding: const EdgeInsets.all(AppSpace.fieldPage),
@@ -346,6 +348,7 @@ class _FieldPersonalTopTasksPageState extends State<FieldPersonalTopTasksPage> {
 
     return AsyncRegion(
       phase: _listPhase,
+      illustratedEmpty: true,
       onRetry: _retryRegion,
       loadingLabel: '正在读取个人十大任务',
       emptyTitle: '还没有个人十大任务',
