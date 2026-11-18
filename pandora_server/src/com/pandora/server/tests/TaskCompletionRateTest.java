@@ -54,6 +54,8 @@ class TaskCompletionRateTest {
 
     @Test
     @DisplayName("只有待审核或已驳回时：分母为零并标为不适用，不把它们算作未完成")
+    // 修改输入：改本方法两处 repository.seed 的任务状态以及 completionRate 的 YearMonth.of(2026,10)。
+    // seed 的创建者、at 时间和完成时间控制月份与分母；默认时间在 TaskFixture.at 中生成。
     void onlyPendingOrRejectedMeansNotApplicable() {
         fixture.repository.seed(1, 员工, TaskStatus.PENDING_REVIEW, at(1), at(10), at(1), null);
         fixture.repository.seed(2, 员工, TaskStatus.REJECTED, at(1), at(11), at(1), null);
@@ -68,6 +70,8 @@ class TaskCompletionRateTest {
 
     @Test
     @DisplayName("分子分母口径：进行中一条 + 已关闭一条 → 分母 2、分子 1、50%")
+    // 修改输入：改本方法两条 repository.seed 的 TaskStatus 以及 completionRate 的参数。
+    // 把 CLOSED 改成其他状态会同时改变分子和分母；创建者与 at 时间默认来自 TaskFixture。
     void numeratorCountsOnlyClosedWhileDenominatorCountsExecuting() {
         fixture.repository.seed(1, 员工, TaskStatus.IN_PROGRESS, at(1), at(10), at(1), null);
         fixture.repository.seed(2, 员工, TaskStatus.CLOSED, at(1), at(11), at(1), at(11));
@@ -99,6 +103,8 @@ class TaskCompletionRateTest {
 
     @Test
     @DisplayName("跨月切换：不传月份取当前自然月，不用滚动 30 天窗口")
+    // 修改输入：改本方法两条 repository.seed 的结束时间和 completionRate 的月份参数。
+    // 不传月份时取固定时钟当前月；固定时钟与 at 时间在 TaskFixture 中生成。
     void defaultMonthIsTheCurrentCalendarMonth() {
         fixture.repository.seed(1, 员工, TaskStatus.IN_PROGRESS,
                 LocalDateTime.of(2026, 9, 1, 9, 0),
@@ -116,6 +122,8 @@ class TaskCompletionRateTest {
 
     @Test
     @DisplayName("月末边界：截止时间落在当月最后一刻仍计入当月")
+    // 修改输入：改本方法两条 repository.seed 的结束时间以及 completionRate 的 YearMonth.of(2026,10) 和 2026,11。
+    // 月末 23:59:59 与月初 00:00 直接写在 LocalDateTime 中；改月份时同步调整两条分母断言。
     void lastInstantOfTheMonthStillBelongsToIt() {
         fixture.repository.seed(1, 员工, TaskStatus.IN_PROGRESS, at(1),
                 LocalDateTime.of(2026, 10, 31, 23, 59, 59), at(1), null);
@@ -177,6 +185,8 @@ class TaskCompletionRateTest {
 
     @Test
     @DisplayName("仓储依赖失败原样传播，不伪装成零完成率")
+    // 修改输入：改本方法 mock 的 TaskRepository、DataAccessResourceFailureException 的消息和 service.completionRate 的参数。
+    // 换异常类型时需同步改 when(...).thenThrow 与 assertThrows；不要改共享 fixture。
     void repositoryFailurePropagatesInsteadOfFabricatingZeroRate() {
         TaskRepository failing = org.mockito.Mockito.mock(TaskRepository.class);
         DataAccessResourceFailureException failure =

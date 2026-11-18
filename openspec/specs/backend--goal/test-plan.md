@@ -88,8 +88,9 @@ Spec: [spec.md](spec.md)
 
 - Test/check:
   - [X] `pandora_server/src/com/pandora/server/tests/GoalServiceUnitTest.java::viewAndEditPermissionsAreIndependent`
+  - [X] `pandora_server/src/com/pandora/server/tests/GoalFirstLoginAuthorizationTest.java::firstEmployeeLoginStillCannotEditEvenWithForgedRoleHeader`
   - [X] `pandora_server/src/com/pandora/server/tests/GoalMysqlTest.java::permissionsIdentityStateAndLogicalDeletion`
-- Assertion scope: 同一操作者查看成功，但编辑/归档/逻辑删除均 403，且不进入锁或写路径；MySQL 用例覆盖五职位查看、管理员/创始人编辑、其他职位写入被拒。
+- Assertion scope: 同一操作者查看成功，但编辑/归档/逻辑删除/主页配置均 403，且不进入锁或写路径；首次登录员工伪造 `X-Role: ADMIN` 仍被 `goal` 的 `stp:edit` 配置拒绝，不访问目标仓储；MySQL 用例覆盖五职位查看、管理员/创始人编辑、其他职位写入被拒。
 
 ### Requirement: 公司十大动向使用目标记录
 
@@ -102,8 +103,9 @@ Spec: [spec.md](spec.md)
 #### Scenario: 设置公司十大目标
 
 - Test/check:
+  - [X] `pandora_server/src/com/pandora/server/tests/GoalServiceBoundaryTest.java::configureEmptyAndTenItemBoundariesSucceed`
   - [X] `pandora_server/src/com/pandora/server/tests/GoalMysqlTest.java::orderedConfigurationValidationAndCompaction`
-- Assertion scope: 指定顺序保存到独立主页槽位（10 个位置），目标记录本身不承载首页标记或顺序字段；重复、超量、不存在目标被拒。
+- Assertion scope: 指定顺序保存到独立主页槽位（10 个位置），目标记录本身不承载首页标记或顺序字段；配置条数 `0/1/5/9/10` 均成功并按序占位，重复、超量、不存在目标被拒。
 
 #### Scenario: 已归档或删除目标不自动补位
 
@@ -133,11 +135,13 @@ Spec: [spec.md](spec.md)
 
 - Test/check:
   - [X] `pandora_server/src/com/pandora/server/tests/GoalServiceUnitTest.java::pageRejectsNegativePageAndOutOfRangeSize`
+  - [X] `pandora_server/src/com/pandora/server/tests/GoalServiceBoundaryTest.java::pageRejectsOperationWithoutViewPermissionBeforeCounting`
   - [X] `pandora_server/src/com/pandora/server/tests/GoalServiceUnitTest.java::pageAcceptsBoundarySizesAndEmptyTotal`
+  - [X] `pandora_server/src/com/pandora/server/tests/GoalServiceUnitTest.java::pageSendsFivePointSizesToRepositoryAndComputesExactLastPage`
   - [X] `pandora_server/src/com/pandora/server/tests/GoalServiceUnitTest.java::pageUsesStateFilterAndMarksExactLastBoundary`
   - [X] `pandora_server/src/com/pandora/server/tests/GoalServiceUnitTest.java::pageReturnsEmptyBeyondLastPageWithoutQueryingRepository`
   - [X] `pandora_server/src/com/pandora/server/tests/GoalMysqlTest.java::stableDatabasePaginationAndFiltering`
-- Assertion scope: `page<0`、`size<1`/`size>100` 返回 400 且不查仓储；`size=1`/`size=100` 可接受；空集合返回 total=0、空 items、last=true；超出末页返回空 items、保留 total、last=true 且不再查仓储；精确末页 last=true；state 过滤传入 count/page；数据库连续读取顺序一致、跨页不重不漏。
+- Assertion scope: `page<0`、`size<1`/`size>100` 返回 400 且不查仓储；`size=1/2/50/99/100` 五点均接受并原样传给 `PageRequest`，空集合返回 total=0、空 items、last=true；超出末页返回空 items、保留 total、last=true 且不再查仓储；精确末页 last=true；state 过滤传入 count/page；数据库连续读取顺序一致、跨页不重不漏。
 
 ### Requirement: 目标业务异常按统一错误族映射
 

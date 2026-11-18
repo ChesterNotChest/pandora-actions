@@ -18,6 +18,8 @@ class TaskServiceOverloadBoundaryTest {
 
     private final TaskFixture fixture = new TaskFixture();
 
+    // 修改输入：改本方法 createRequest("等时任务", at(1), at(1)) 的名称和两个时间；两个时间保持相等以验证端点。
+    // 默认请求字段与 at 时间在 TaskFixture 生成。
     @Test void createAcceptsEqualStartAndEndInstantBoundary() {
         var response = fixture.service.create(TaskFixture.员工,
                 createRequest("等时任务", at(1), at(1)));
@@ -45,6 +47,35 @@ class TaskServiceOverloadBoundaryTest {
         assertDoesNotThrow(() -> fixture.service.list(TaskFixture.员工, null, 0, 100));
     }
 
+    // 修改输入：改本方法两条 createRequest 的名称/起止，以及 for (int size : new int[]{...}) 的每页数据集。
+    // 每页步长为 1，当前取 1/2/50/99/100；改数据集后同步调整条数和末页断言。
+    @Test void listPageSizeFivePointValidBoundary() {
+        fixture.service.create(TaskFixture.员工, createRequest("分页一", at(1), at(5)));
+        fixture.service.create(TaskFixture.员工, createRequest("分页二", at(1), at(6)));
+
+        // 合法区间 [1,100]，step=1 条：min / min+step / 代表性值 / max-step / max。
+        for (int size : new int[]{1, 2, 50, 99, 100}) {
+            var page = fixture.service.list(TaskFixture.员工, null, 0, size);
+
+            assertEquals(2, page.total(), "size=" + size + " 时 total 仍为过滤后集合总数");
+            assertEquals(Math.min(2, size), page.items().size(), "size=" + size);
+            assertEquals(size >= 2, page.last(), "size=" + size + " 时末页判据");
+        }
+    }
+
+    // 修改输入：改本方法 for (int size : new int[]{0, 101}) 的越界每页数据集。
+    // 合法区间是 1 到 100，步长 1；改越界值后仍应断言 VALIDATION_FAILED。
+    @Test void listPageSizeFivePointOutsideBoundaryRejected() {
+        // min-step=0、max+step=101；校验在仓储查询前完成，不读取任何任务。
+        for (int size : new int[]{0, 101}) {
+            ApiException failure = assertThrows(ApiException.class, () -> fixture.service
+                    .list(TaskFixture.员工, null, 0, size));
+            assertEquals(ErrorCode.VALIDATION_FAILED, failure.getCode(), "size=" + size);
+            assertTrue(failure.getFields().containsKey("size"), "size=" + size);
+        }
+        assertTrue(fixture.repository.all().isEmpty());
+    }
+
     @Test void replaceAssigneesAcceptsEmptySetBoundary() {
         long id = fixture.service.create(TaskFixture.员工,
                 createRequest("清空关联", at(1), at(5))).task().id();
@@ -56,6 +87,8 @@ class TaskServiceOverloadBoundaryTest {
         assertTrue(fixture.taskUserService.listAssigneeIds(id).isEmpty());
     }
 
+    // 修改输入：改本方法 for (long invalid : new long[]{0L, -1L}) 的任务编号数据集。
+    // 两个值都应是非法或不存在编号；改值后同步调整 NOT_FOUND 断言。
     @Test void detailRejectsInvalidIdentifiersAsNotFound() {
         for (long invalid : new long[]{0L, -1L}) {
             assertEquals(ErrorCode.NOT_FOUND, assertThrows(ApiException.class,
@@ -63,6 +96,8 @@ class TaskServiceOverloadBoundaryTest {
         }
     }
 
+    // 修改输入：改本方法两处 list(...) 调用中的页码 -1 和每页 101，或改 associatedOnly 布尔值。
+    // 当前分别验证页码下界和每页上限；改值后同步调整 fields 断言。
     @Test void associatedOnlyOverloadRejectsInvalidPaging() {
         ApiException page = assertThrows(ApiException.class, () -> fixture.service
                 .list(TaskFixture.员工, null, null, null, null, true, -1, 10));
@@ -75,6 +110,8 @@ class TaskServiceOverloadBoundaryTest {
         assertTrue(size.getFields().containsKey("size"));
     }
 
+    // 修改输入：改本方法 list(...) 中的 associatedOnly=true、目标人员 TaskFixture.员工 和 mineOnly=true。
+    // 目标人员与仅本人关联互斥；改参数后同步调整两个 fields 断言。
     @Test void mineOnlyOverloadRejectsAssociatedUserAndAssociatedOnlyTogether() {
         ApiException failure = assertThrows(ApiException.class, () -> fixture.service
                 .list(TaskFixture.员工, null, null, null, null, true,
@@ -84,6 +121,8 @@ class TaskServiceOverloadBoundaryTest {
         assertTrue(failure.getFields().containsKey("associatedOnly"));
     }
 
+    // 修改输入：改本方法 List.of(...) 中三组 Instant 数组的起止值或空值。
+    // 三组分别覆盖只给开始、只给结束和开始晚于结束；改组合后同步调整 fields 断言。
     @Test void rangeOverloadRejectsUnpairedAndReversedBoundsBeforeQuerying() {
         for (var bounds : java.util.List.of(
                 new java.time.Instant[]{atInstant(1), null},
@@ -98,6 +137,8 @@ class TaskServiceOverloadBoundaryTest {
         assertTrue(fixture.repository.all().isEmpty());
     }
 
+    // 修改输入：改本方法 createRequest("待审核", at(1), at(5))、两次 review(队长, id, ACCEPT/REJECT, null) 的决定和 null 通知编号。
+    // id 由员工创建为待审核任务；改第一次决定会改变第二次冲突前提。
     @Test void reviewOverloadWithoutRequestIdStillAppliesStateMachine() {
         long id = fixture.service.create(TaskFixture.员工,
                 createRequest("待审核", at(1), at(5))).task().id();

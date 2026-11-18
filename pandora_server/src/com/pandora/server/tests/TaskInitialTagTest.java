@@ -107,6 +107,8 @@ class TaskInitialTagTest {
     }
 
     @Test
+    // 修改输入：改本方法 addTag 的 101L/标签值、when(denied.canCreate(...)) 的返回值和 createRequestWithInitialTags("越权创建", List.of(101L))。
+    // 权限替身 denied 与任务服务装配在本方法内；共享请求默认值由 TaskFixture 生成。
     void initialTagsCannotBypassTaskCreatePermission() {
         TaskFixture fixture = new TaskFixture();
         fixture.tagRepository.addTag(101L, "可见标签", "#AA0000");

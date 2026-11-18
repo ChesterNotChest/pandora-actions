@@ -100,6 +100,8 @@ class TaskAllDayTest {
 
     @Test
     @DisplayName("全天任务按业务日校验：同日不同时分合法，结束日更早被拒绝")
+    // 修改输入：改本方法 createRequest 的 "同日逆序时分"、两个 LocalDateTime 和 true；下一条 "结束日更早" 的日期与 true 同样可改。
+    // 默认请求字段、详情和 +08:00 时区在 TaskFixture.createRequest 中生成。
     void validatesAllDayRangesByBusinessDay() {
         TaskDetailResponse detail = fixture.service.create(
                 TaskFixture.管理员,

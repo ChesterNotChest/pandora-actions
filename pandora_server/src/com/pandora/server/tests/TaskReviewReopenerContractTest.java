@@ -56,6 +56,8 @@ class TaskReviewReopenerContractTest {
         verifyNoInteractions(notifications);
     }
 
+    // 修改输入：改本方法两处 task(...) 的状态、levels(...) 的层级，以及 afterEdit(TASK) 的任务编号。
+    // 本方法覆盖待审核与已驳回 no-op；改状态会改变是否发生更新。
     @Test void legacyAfterEditBoundaryPendingTaskAndRejectedTaskAreNoOps() {
         task(TaskStatus.PENDING_REVIEW, CREATOR);
         levels(TaskActorFacts.LEVEL_EMPLOYEE, TaskActorFacts.LEVEL_TEAM_LEAD);
@@ -68,6 +70,8 @@ class TaskReviewReopenerContractTest {
         verify(repository, never()).updateStatusIfCurrent(anyLong(), any(), any(), any());
     }
 
+    // 修改输入：改本方法 findAccessSnapshotByIdForUpdate(99L)、task(...) 状态/创建者、updateStatusIfCurrent 返回值和 afterEdit 的任务编号。
+    // 前半段验证不存在，后半段验证条件更新 0 行；改返回值需同步调整错误码断言。
     @Test void legacyAfterEditRejectsMissingTaskAndLosingConditionalUpdate() {
         when(repository.findAccessSnapshotByIdForUpdate(99L)).thenReturn(Optional.empty());
         assertEquals(ErrorCode.NOT_FOUND, assertThrows(ApiException.class,
@@ -81,6 +85,8 @@ class TaskReviewReopenerContractTest {
                 () -> reopener.afterEdit(TASK)).getCode());
     }
 
+    // 修改输入：改本方法 task(PENDING_REVIEW, CREATOR)、levels(...LEVEL_ADMIN)、updateStatusIfCurrent 返回值和 afterEdit(TASK, ADMIN)。
+    // ADMIN/ACTOR 常量在类顶部；改操作者或层级需同步调整通过/请求断言。
     @Test void exemptActorApprovesPendingTaskAndNotifies() {
         task(TaskStatus.PENDING_REVIEW, CREATOR);
         levels(TaskActorFacts.LEVEL_EMPLOYEE, TaskActorFacts.LEVEL_ADMIN);
@@ -93,6 +99,8 @@ class TaskReviewReopenerContractTest {
         verify(notifications, never()).request(anyLong(), anyLong(), anyBoolean());
     }
 
+    // 修改输入：改本方法两段 task(...) 状态、levels(...) 和 afterEdit(TASK, ACTOR/ADMIN)；第二段还改 update 验证的 no-op 分支。
+    // ACTOR/ADMIN 常量在类顶部；两段分别覆盖普通编辑重审和豁免操作者即时通过。
     @Test void ordinaryEditorRequestsReviewAndExemptEditorOnInProgressApprovesImmediately() {
         task(TaskStatus.IN_PROGRESS, CREATOR);
         levels(TaskActorFacts.LEVEL_EMPLOYEE, TaskActorFacts.LEVEL_TEAM_LEAD);
@@ -109,6 +117,8 @@ class TaskReviewReopenerContractTest {
         verify(repository, never()).updateStatusIfCurrent(anyLong(), any(), any(), any());
     }
 
+    // 修改输入：改本方法 task(...) 状态/创建者、levels(...)、updateStatusIfCurrent 返回值 0 和 afterEdit(TASK, ACTOR)。
+    // 返回 0 是冲突前提；改返回值需同步调整 STATE_CONFLICT 断言。
     @Test void afterEditConflictFailsWholeEdit() {
         task(TaskStatus.IN_PROGRESS, CREATOR);
         levels(TaskActorFacts.LEVEL_EMPLOYEE, TaskActorFacts.LEVEL_TEAM_LEAD);
@@ -119,6 +129,20 @@ class TaskReviewReopenerContractTest {
                 () -> reopener.afterEdit(TASK, ACTOR)).getCode());
     }
 
+    // 修改输入：改本方法 task(PENDING_REVIEW, CREATOR)、levels(...LEVEL_ADMIN)、updateStatusIfCurrent 返回值 0 和 afterRestore(TASK, ADMIN)。
+    // 返回 0 是冲突前提；改返回值需同步调整 STATE_CONFLICT 断言。
+    @Test void afterRestoreLosingConditionalUpdateIsStateConflict() {
+        task(TaskStatus.PENDING_REVIEW, CREATOR);
+        levels(TaskActorFacts.LEVEL_EMPLOYEE, TaskActorFacts.LEVEL_ADMIN);
+        when(repository.updateStatusIfCurrent(TASK, TaskStatus.PENDING_REVIEW,
+                TaskStatus.IN_PROGRESS, null)).thenReturn(0);
+
+        assertEquals(ErrorCode.STATE_CONFLICT, assertThrows(ApiException.class,
+                () -> reopener.afterRestore(TASK, ADMIN)).getCode());
+    }
+
+    // 修改输入：改本方法第一段 task(PENDING_REVIEW, CREATOR)/levels/afterRestore(TASK, ADMIN)，第二段 task(REJECTED, CREATOR)/afterRestore(TASK, ACTOR)，以及缺失任务编号 99L。
+    // TASK/CREATOR/ACTOR/ADMIN 常量在类顶部；三段分别覆盖即时通过、已驳回 no-op 和不存在。
     @Test void afterRestoreReevaluatesAndRejectsMissingOrArchivedStatus() {
         task(TaskStatus.PENDING_REVIEW, CREATOR);
         levels(TaskActorFacts.LEVEL_EMPLOYEE, TaskActorFacts.LEVEL_ADMIN);

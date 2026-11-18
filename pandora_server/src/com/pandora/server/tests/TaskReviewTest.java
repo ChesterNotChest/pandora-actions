@@ -38,6 +38,8 @@ class TaskReviewTest {
 
     @Test
     @DisplayName("上级接受待审核任务：原子转为进行中，不写完成时间")
+    // 修改输入：改本方法 review(队长, id, ReviewDecision.ACCEPT) 的操作者/决定；id 由 pendingTaskOfEmployee 创建为待审核员工任务。
+    // pendingTaskOfEmployee 中的 createRequest 默认值在 TaskFixture 生成；改创建者或先审核会改变状态前提。
     void acceptMovesPendingToInProgress() {
         long id = pendingTaskOfEmployee();
 
@@ -49,6 +51,8 @@ class TaskReviewTest {
 
     @Test
     @DisplayName("上级驳回待审核任务：转为已驳回，且不把驳回记为完成")
+    // 修改输入：改本方法 review(队长, id, ReviewDecision.REJECT) 的操作者/决定；id 由 pendingTaskOfEmployee 创建为待审核员工任务。
+    // pendingTaskOfEmployee 中的默认请求在 TaskFixture 生成；把 REJECT 改成 ACCEPT 会改变结果。
     void rejectMovesPendingToRejectedWithoutCompletionTime() {
         long id = pendingTaskOfEmployee();
 
@@ -73,6 +77,8 @@ class TaskReviewTest {
 
     @Test
     @DisplayName("下级不可审核上级：严格更高是审核资格的唯一判据")
+    // 修改输入：改本方法 repository.seed(8, 老总, PENDING_REVIEW, at(1), at(5), at(1), null) 的任务编号/创建者/状态/时间，以及 review(队长, 8, ACCEPT) 的操作者/任务/决定。
+    // seed 的创建者层级直接决定审核资格；改创建者后同步调整 FORBIDDEN 断言。
     void subordinatesCannotReviewSuperiors() {
         fixture.repository.seed(8, 老总, TaskStatus.PENDING_REVIEW, at(1), at(5), at(1), null);
 
@@ -84,6 +90,8 @@ class TaskReviewTest {
 
     @Test
     @DisplayName("并发审核：输掉的那一次得到状态冲突，且不改写数据")
+    // 修改输入：改本方法 review(队长, id, ACCEPT) 的参数，并在 pendingTaskOfEmployee 后设置或取消 loseNextUpdateRace。
+    // 该标志触发条件更新 0 行；去掉它需同步调整 STATE_CONFLICT 断言。
     void losingConcurrentReviewGetsStateConflict() {
         long id = pendingTaskOfEmployee();
         fixture.repository.loseNextUpdateRace = true;
@@ -98,6 +106,8 @@ class TaskReviewTest {
 
     @Test
     @DisplayName("已离开待审核后不再被审核改变：已完成的决定不被覆盖")
+    // 修改输入：改本方法第一次 review(队长, id, ACCEPT) 和第二次 review(老总, id, REJECT) 的操作者/决定。
+    // id 由 pendingTaskOfEmployee 创建为待审核员工任务；改第一次决定会改变第二次的状态前提。
     void reviewedTaskCannotBeReviewedAgain() {
         long id = pendingTaskOfEmployee();
         fixture.service.review(队长, id, ReviewDecision.ACCEPT);
@@ -113,6 +123,8 @@ class TaskReviewTest {
 
     @Test
     @DisplayName("待审核任务不能直接完成：创建者终止被拒，审核仍须由有资格的上级执行")
+    // 修改输入：改本方法 terminate(员工, id) 的操作者；id 由 pendingTaskOfEmployee 创建为待审核任务。
+    // 若先审核或改创建者，需同步调整 STATE_CONFLICT 和状态断言。
     void pendingTaskCannotBeTerminated() {
         long id = pendingTaskOfEmployee();
 
@@ -124,6 +136,8 @@ class TaskReviewTest {
 
     @Test
     @DisplayName("创建者申请关闭进行中的任务：进入待关闭且尚未记录完成时间")
+    // 修改输入：改本方法 terminate(员工, id) 的操作者；id 由 inProgressTaskOfEmployee 先创建待审核任务再接受为进行中。
+    // inProgressTaskOfEmployee 内的创建与审核参数需一起改，默认请求在 TaskFixture 生成。
     void creatorTerminatesInProgressTask() {
         long id = inProgressTaskOfEmployee();
 
@@ -135,6 +149,8 @@ class TaskReviewTest {
 
     @Test
     @DisplayName("非创建者不能终止：管理员也不能替他人终止")
+    // 修改输入：改本方法 terminate(管理员, id) 的非创建者操作者；id 由 inProgressTaskOfEmployee 创建并进行中。
+    // 改操作者或创建者需同步调整 FORBIDDEN 和状态断言。
     void onlyCreatorCanTerminate() {
         long id = inProgressTaskOfEmployee();
 
@@ -146,6 +162,8 @@ class TaskReviewTest {
 
     @Test
     @DisplayName("已驳回任务不能被终止为已关闭，也不记录完成时间")
+    // 修改输入：改本方法 review(队长, id, REJECT) 的决定和 terminate(员工, id) 的操作者；id 由 pendingTaskOfEmployee 创建。
+    // REJECT 使任务进入已驳回；改决定会改变终止前提。
     void rejectedTaskCannotBeTerminated() {
         long id = pendingTaskOfEmployee();
         fixture.service.review(队长, id, ReviewDecision.REJECT);
@@ -162,6 +180,8 @@ class TaskReviewTest {
 
     @Test
     @DisplayName("一般编辑不改写状态：待审核仍是待审核，不能借编辑绕过审核")
+    // 修改输入：改本方法 edit(员工, id, editRequest("改了名字", at(2), at(6))) 的操作者、名称和起止；id 由 pendingTaskOfEmployee 创建为待审核任务。
+    // editRequest 的详情默认在 TaskFixture 生成；改内容或状态前提后同步调整断言。
     void editingCannotBypassReview() {
         long id = pendingTaskOfEmployee();
 
@@ -173,6 +193,8 @@ class TaskReviewTest {
 
     @Test
     @DisplayName("一般编辑不改写已驳回状态：驳回后须走重新提交入口")
+    // 修改输入：改本方法 review(队长, id, REJECT) 的决定和 edit(员工, id, editRequest("改了但没重提", at(2), at(7))) 的名称/起止。
+    // id 由 pendingTaskOfEmployee 创建；驳回后再编辑，改状态操作会改变前提。
     void editingRejectedTaskKeepsRejected() {
         long id = pendingTaskOfEmployee();
         fixture.service.review(队长, id, ReviewDecision.REJECT);
@@ -184,6 +206,8 @@ class TaskReviewTest {
 
     @Test
     @DisplayName("已通过任务的关键内容变更后重新判定：需要审核则回到待审核")
+    // 修改输入：改本方法 edit(员工, id, editRequest("改了名称", at(2), at(6))) 的名称和起止；id 由 inProgressTaskOfEmployee 创建并审核为进行中。
+    // 改内容或创建者职位会改变重审结果；默认请求在 TaskFixture 生成。
     void contentChangeOnApprovedTaskReopensReview() {
         long id = inProgressTaskOfEmployee();
 
@@ -212,6 +236,8 @@ class TaskReviewTest {
 
     @Test
     @DisplayName("关键内容未变的编辑不触发重新审核")
+    // 修改输入：改本方法 edit(员工, id, editRequest("员工任务", at(1), at(5))) 的名称和起止，必须与创建时一致才是未变。
+    // id 由 inProgressTaskOfEmployee 创建；改任意一项都会触发重审。
     void unchangedContentDoesNotReopenReview() {
         long id = inProgressTaskOfEmployee();
 
@@ -237,6 +263,8 @@ class TaskReviewTest {
 
     @Test
     @DisplayName("已关闭的任务不可再修改")
+    // 修改输入：改本方法 terminate(员工, id)、review(队长, id, ACCEPT) 和 edit(员工, id, editRequest("改已关闭的", at(1), at(5))) 的参数。
+    // id 由 inProgressTaskOfEmployee 创建；先终止再接受才成为已关闭，改顺序会改变状态前提。
     void closedTaskIsFinal() {
         long id = inProgressTaskOfEmployee();
         fixture.service.terminate(员工, id);
@@ -252,6 +280,8 @@ class TaskReviewTest {
 
     @Test
     @DisplayName("驳回后修改并重新提交：保留同一任务标识，按提交时创建者的当前职位重新判定")
+    // 修改输入：改本方法 review(队长, id, REJECT) 的决定和 resubmit(员工, id, editRequest("整改后的任务", at(2), at(7))) 的名称/起止。
+    // id 由 pendingTaskOfEmployee 创建；重提前必须已驳回，默认请求在 TaskFixture 生成。
     void resubmitKeepsIdentityAndReevaluates() {
         long id = pendingTaskOfEmployee();
         fixture.service.review(队长, id, ReviewDecision.REJECT);
@@ -281,6 +311,8 @@ class TaskReviewTest {
 
     @Test
     @DisplayName("重新提交按提交时的当前职位判定：晋升为管理员后已无需审核，直接进行中")
+    // 修改输入：改本方法 create(老总, createRequest("老总任务", at(1), at(5)))、review(管理员, id, REJECT)、actors.role(老总, Role.ADMIN) 和 resubmit(老总, id, editRequest("整改", at(2), at(7)))。
+    // 角色变化决定重提去向；改角色或决定需同步调整 IN_PROGRESS 断言。
     void resubmitEntersInProgressWhenCurrentRoleNoLongerNeedsReview() {
         long id = fixture.service.create(老总, createRequest("老总任务", at(1), at(5))).task().id();
         fixture.service.review(管理员, id, ReviewDecision.REJECT);
@@ -295,6 +327,8 @@ class TaskReviewTest {
 
     @Test
     @DisplayName("非创建者不能重新提交他人被驳回的任务")
+    // 修改输入：改本方法 review(队长, id, REJECT) 和 resubmit(队长, id, editRequest("越权整改", at(2), at(7))) 的操作者/名称/起止。
+    // id 由 pendingTaskOfEmployee 创建；要验证其他权限分支，替换重提操作者。
     void onlyCreatorCanResubmit() {
         long id = pendingTaskOfEmployee();
         fixture.service.review(队长, id, ReviewDecision.REJECT);
