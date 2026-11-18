@@ -26,4 +26,14 @@ public interface HolidayCalendarSource {
      * 都不会发布部分快照。
      */
     HolidayCalendarSourceData load();
+
+    /**
+     * 加载数据及可选的逐日冲突证据。
+     *
+     * <p>默认实现保持既有四字段来源兼容；能识别冲突的本地来源应覆盖本方法，
+     * 让服务在查询时把冲突日期标为 UNKNOWN，而不是整份丢弃或覆盖旧快照。
+     */
+    default HolidayCalendarSourceLoad loadWithConflicts() {
+        return new HolidayCalendarSourceLoad(load(), java.util.List.of());
+    }
 }

@@ -88,9 +88,16 @@ final class HolidayCalendarSnapshot {
                 }
                 HolidayCalendarDay day = new HolidayCalendarDay(
                         entry.date(), entry.type(), entry.name());
-                if (explicit.putIfAbsent(entry.date(), day) != null) {
-                    throw new HolidayCalendarDataException("重复日期: " + entry.date());
+                HolidayCalendarDay previous = explicit.get(entry.date());
+                if (previous != null) {
+                    String kind = previous.type() == day.type()
+                            && Objects.equals(previous.name(), day.name())
+                            ? "重复日期" : "冲突日期";
+                    throw new HolidayCalendarDataException(kind + " " + entry.date()
+                            + ": " + previous.type() + "/" + previous.name()
+                            + " 与 " + day.type() + "/" + day.name());
                 }
+                explicit.put(entry.date(), day);
             } catch (HolidayCalendarDataException ex) {
                 throw ex;
             } catch (RuntimeException ex) {

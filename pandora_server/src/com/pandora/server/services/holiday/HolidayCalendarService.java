@@ -8,7 +8,9 @@ import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.concurrent.atomic.AtomicReference;
@@ -113,18 +115,20 @@ public final class HolidayCalendarService {
         LoadedSource attempt = loadSource(source, clock.instant());
         LoadedSource primary;
         if (attempt.snapshot() != null) {
-            primary = attempt;
+            if (!attempt.conflicts().isEmpty() && current.primary().snapshot() != null) {
+                // 冲突不能覆盖旧完整快照；只把冲突日期作为查询覆盖层。
+                primary = current.primary().withConflicts(attempt.conflicts(), attempt.error());
+            } else {
+                primary = attempt;
+            }
         } else if (current.primary().snapshot() != null) {
-            primary = new LoadedSource(
-                    current.primary().sourceId(),
-                    current.primary().snapshot(),
-                    attempt.error(),
-                    attempt.failureReason());
+            primary = current.primary().withError(attempt.error());
         } else {
             primary = attempt;
         }
         state.set(new State(primary, LoadedSource.absent("none"),
                 current.generation() + 1));
+        logConflicts(primary, LoadedSource.absent("none"), clock.instant());
     }
 
     /**
@@ -287,10 +291,20 @@ public final class HolidayCalendarService {
                                    SourceView fallback,
                                    LocalDate date,
                                    HolidayCalendarStalenessPolicy stalenessPolicy) {
+        HolidayCalendarConflict primaryConflict = primary.conflict(date);
+        if (primaryConflict != null) {
+            return new DaySelection(
+                    conflictUnknown(primary, date, primaryConflict), false, null);
+        }
         if (primary.usable(date, stalenessPolicy)) {
             return new DaySelection(new HolidayCalendarLookup.Known(
                     date, primary.snapshot().day(date), primary.metadata().orElseThrow()),
                     false, null);
+        }
+        HolidayCalendarConflict fallbackConflict = fallback.conflict(date);
+        if (fallbackConflict != null) {
+            return new DaySelection(
+                    conflictUnknown(fallback, date, fallbackConflict), false, null);
         }
         if (fallback.usable(date, stalenessPolicy)) {
             HolidayCalendarDegradationReason reason =
@@ -304,6 +318,32 @@ public final class HolidayCalendarService {
                 unknownReason(primary, fallback, date, stalenessPolicy),
                 unknownMetadata(primary, fallback, date)),
                 false, null);
+    }
+
+    private static HolidayCalendarLookup.Unknown conflictUnknown(
+            SourceView view, LocalDate date, HolidayCalendarConflict conflict) {
+        return new HolidayCalendarLookup.Unknown(
+                date,
+                HolidayCalendarUnknownReason.INVALID_DATA,
+                conflictMetadata(view, conflict));
+    }
+
+    private static Optional<HolidayCalendarMetadata> conflictMetadata(
+            SourceView view, HolidayCalendarConflict conflict) {
+        return view.metadata().map(metadata -> new HolidayCalendarMetadata(
+                metadata.sourceId(),
+                metadata.version(),
+                metadata.validationStatus(),
+                metadata.coverage(),
+                metadata.observedAt(),
+                metadata.loadedAt(),
+                metadata.age(),
+                metadata.stale(),
+                new HolidayCalendarError(
+                        metadata.sourceId(),
+                        HolidayCalendarErrorReason.INVALID_DATA,
+                        conflict.evidence(),
+                        metadata.loadedAt())));
     }
 
     private HolidayCalendarDegradationReason primaryFailure(SourceView primary,
@@ -428,7 +468,9 @@ public final class HolidayCalendarService {
         return Optional.of(new HolidayCalendarMetadata(
                 snapshot.sourceId(),
                 snapshot.version(),
-                HolidayCalendarValidationStatus.VALIDATED,
+                source.conflicts().isEmpty()
+                        ? HolidayCalendarValidationStatus.VALIDATED
+                        : HolidayCalendarValidationStatus.PARTIAL,
                 snapshot.coverage(),
                 snapshot.observedAt(),
                 snapshot.loadedAt(),
@@ -442,6 +484,10 @@ public final class HolidayCalendarService {
                                       Instant now) {
         LoadedSource attempt = loadSource(source, now);
         if (attempt.snapshot() != null) {
+            if (!attempt.conflicts().isEmpty() && previous.snapshot() != null) {
+                // 冲突不能覆盖旧完整快照；只把冲突日期作为查询覆盖层。
+                return previous.withConflicts(attempt.conflicts(), attempt.error());
+            }
             return attempt;
         }
         if (previous.snapshot() != null
@@ -449,8 +495,7 @@ public final class HolidayCalendarService {
                 && previous.sourceId().equals(attempt.sourceId())) {
             // 刷新失败不能用“没有快照”覆盖上一份完整快照；错误仍会通过 lastError/
             // 元数据和日志暴露，查询继续按快照覆盖与新鲜度决定是否可用。
-            return new LoadedSource(previous.sourceId(), previous.snapshot(),
-                    attempt.error(), attempt.failureReason());
+            return previous.withError(attempt.error());
         }
         return attempt;
     }
@@ -458,13 +503,13 @@ public final class HolidayCalendarService {
     private LoadedSource loadSource(HolidayCalendarSource source, Instant loadedAt) {
         String sourceId = safeSourceId(source);
         try {
-            HolidayCalendarSourceData data = source.load();
-            if (data == null) {
+            HolidayCalendarSourceLoad loaded = source.loadWithConflicts();
+            if (loaded == null || loaded.data() == null) {
                 throw new HolidayCalendarDataException("来源返回空数据");
             }
             HolidayCalendarSnapshot snapshot = HolidayCalendarSnapshot.from(
-                    sourceId, data, loadedAt);
-            return LoadedSource.success(sourceId, snapshot);
+                    sourceId, loaded.data(), loadedAt);
+            return LoadedSource.success(sourceId, snapshot, loaded.conflicts());
         } catch (HolidayCalendarSourceException ex) {
             return LoadedSource.failure(sourceId,
                     HolidayCalendarUnknownReason.SOURCE_UNAVAILABLE, ex.getMessage(), loadedAt);
@@ -488,9 +533,21 @@ public final class HolidayCalendarService {
         return !age.isNegative() && age.compareTo(maxAge) <= 0;
     }
 
+    private static void logConflicts(LoadedSource primary,
+                                     LoadedSource fallback,
+                                     Instant now) {
+        if (!primary.conflicts().isEmpty() || !fallback.conflicts().isEmpty()) {
+            log.warn("节假日日历冲突日期保留为 UNKNOWN: primary={} primaryConflicts={} "
+                            + "fallback={} fallbackConflicts={} at={}",
+                    primary.sourceId(), primary.conflicts().keySet(),
+                    fallback.sourceId(), fallback.conflicts().keySet(), now);
+        }
+    }
+
     private void logRefresh(State previous, State next, Instant now) {
         LoadedSource primary = next.primary();
         LoadedSource fallback = next.fallback();
+        logConflicts(primary, fallback, now);
         boolean previousPrimaryUsable = isFresh(previous.primary().snapshot(), now);
         boolean primaryUsable = isFresh(primary.snapshot(), now);
         boolean fallbackUsable = isFresh(fallback.snapshot(), now);
@@ -542,6 +599,9 @@ public final class HolidayCalendarService {
     }
 
     private String sourceState(LoadedSource source, Instant now) {
+        if (!source.conflicts().isEmpty()) {
+            return "CONFLICT:" + source.conflicts().keySet();
+        }
         if (source.error() != null) {
             String retained = source.snapshot() == null
                     ? ""
@@ -674,11 +734,32 @@ public final class HolidayCalendarService {
 
     private record LoadedSource(String sourceId,
                                 HolidayCalendarSnapshot snapshot,
+                                Map<LocalDate, HolidayCalendarConflict> conflicts,
                                 HolidayCalendarError error,
                                 HolidayCalendarUnknownReason failureReason) {
 
         static LoadedSource success(String sourceId, HolidayCalendarSnapshot snapshot) {
-            return new LoadedSource(sourceId, snapshot, null, null);
+            return success(sourceId, snapshot, List.of());
+        }
+
+        static LoadedSource success(String sourceId,
+                                    HolidayCalendarSnapshot snapshot,
+                                    List<HolidayCalendarConflict> conflicts) {
+            Map<LocalDate, HolidayCalendarConflict> byDate = new LinkedHashMap<>();
+            for (HolidayCalendarConflict conflict : conflicts) {
+                byDate.put(conflict.date(), conflict);
+            }
+            HolidayCalendarError error = null;
+            if (!byDate.isEmpty()) {
+                String evidence = byDate.values().stream()
+                        .map(conflict -> conflict.date() + " " + conflict.evidence())
+                        .reduce((left, right) -> left + "; " + right)
+                        .orElse("存在冲突日期");
+                error = new HolidayCalendarError(sourceId,
+                        HolidayCalendarErrorReason.INVALID_DATA,
+                        evidence, snapshot.loadedAt());
+            }
+            return new LoadedSource(sourceId, snapshot, Map.copyOf(byDate), error, null);
         }
 
         static LoadedSource failure(String sourceId,
@@ -689,15 +770,25 @@ public final class HolidayCalendarService {
                     reason == HolidayCalendarUnknownReason.SOURCE_UNAVAILABLE
                             ? HolidayCalendarErrorReason.SOURCE_UNAVAILABLE
                             : HolidayCalendarErrorReason.INVALID_DATA;
-            return new LoadedSource(sourceId, null,
+            return new LoadedSource(sourceId, null, Map.of(),
                     new HolidayCalendarError(sourceId, errorReason,
                             safeMessage(reason, message), at),
                     reason);
         }
 
         static LoadedSource absent(String sourceId) {
-            return new LoadedSource(sourceId, null, null,
+            return new LoadedSource(sourceId, null, Map.of(), null,
                     HolidayCalendarUnknownReason.NO_SOURCE);
+        }
+
+        LoadedSource withConflicts(Map<LocalDate, HolidayCalendarConflict> conflicts,
+                                   HolidayCalendarError error) {
+            return new LoadedSource(sourceId, snapshot, Map.copyOf(conflicts), error,
+                    failureReason);
+        }
+
+        LoadedSource withError(HolidayCalendarError error) {
+            return new LoadedSource(sourceId, snapshot, conflicts, error, failureReason);
         }
     }
 
@@ -706,6 +797,10 @@ public final class HolidayCalendarService {
 
         HolidayCalendarSnapshot snapshot() {
             return source.snapshot();
+        }
+
+        HolidayCalendarConflict conflict(LocalDate date) {
+            return source.conflicts().get(date);
         }
 
         boolean usable(LocalDate date, HolidayCalendarStalenessPolicy policy) {

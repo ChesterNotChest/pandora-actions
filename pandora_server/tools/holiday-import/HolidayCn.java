@@ -83,8 +83,14 @@ public final class HolidayCn {
             String version,
             Instant verifiedAt,
             Coverage coverage,
-            List<Entry> entries
+            List<Entry> entries,
+            List<Conflict> conflicts
     ) {
+        public Snapshot(String version, Instant verifiedAt, Coverage coverage,
+                        List<Entry> entries) {
+            this(version, verifiedAt, coverage, entries, List.of());
+        }
+
         public Snapshot {
             Objects.requireNonNull(version, "version");
             version = version.strip();
@@ -105,6 +111,34 @@ public final class HolidayCn {
                     throw new IllegalArgumentException("entries 必须按日期严格升序");
                 }
                 previous = entry.date();
+            }
+            conflicts = List.copyOf(Objects.requireNonNull(conflicts, "conflicts"));
+            for (Conflict conflict : conflicts) {
+                Objects.requireNonNull(conflict, "conflict");
+                if (!coverage.covers(conflict.date())) {
+                    throw new IllegalArgumentException("冲突日期超出覆盖区间: " + conflict.date());
+                }
+            }
+        }
+    }
+
+    /** 同一日期在两个公告年中的明确冲突证据。 */
+    public record Conflict(
+            LocalDate date,
+            Type existingType,
+            String existingName,
+            Type candidateType,
+            String candidateName,
+            String evidence
+    ) {
+        public Conflict {
+            Objects.requireNonNull(date, "date");
+            Objects.requireNonNull(existingType, "existingType");
+            Objects.requireNonNull(candidateType, "candidateType");
+            Objects.requireNonNull(evidence, "evidence");
+            evidence = evidence.strip();
+            if (evidence.isEmpty()) {
+                throw new IllegalArgumentException("冲突证据不能为空");
             }
         }
     }
@@ -189,6 +223,28 @@ public final class HolidayCn {
      */
     public static Snapshot convert(Path inputDirectory, int fromYear, int toYear,
                                    Instant verifiedAt, CoverageMode coverageMode) {
+        return convertInternal(inputDirectory, fromYear, toYear, verifiedAt,
+                coverageMode, false);
+    }
+
+    /**
+     * 与 {@link #convert(Path, int, int, Instant, CoverageMode)} 相同，但把跨公告年
+     * 冲突保留为证据，不静默选择也不整份丢弃。
+     *
+     * <p>冲突日期不进入 {@code entries}，由服务端查询层标为 UNKNOWN；其余日期仍可
+     * 正常发布。调用方可用 {@link #toJson(Snapshot)} 写出带 {@code conflicts} 的本地
+     * 快照。
+     */
+    public static Snapshot convertPreservingConflicts(
+            Path inputDirectory, int fromYear, int toYear,
+            Instant verifiedAt, CoverageMode coverageMode) {
+        return convertInternal(inputDirectory, fromYear, toYear, verifiedAt,
+                coverageMode, true);
+    }
+
+    private static Snapshot convertInternal(Path inputDirectory, int fromYear, int toYear,
+                                            Instant verifiedAt, CoverageMode coverageMode,
+                                            boolean preserveConflicts) {
         Objects.requireNonNull(inputDirectory, "inputDirectory");
         Objects.requireNonNull(coverageMode, "coverageMode");
         if (verifiedAt == null) {
@@ -221,9 +277,11 @@ public final class HolidayCn {
 
         TreeMap<LocalDate, Entry> entries = new TreeMap<>();
         Map<LocalDate, Integer> sourceYear = new HashMap<>();
+        List<Conflict> conflicts = new ArrayList<>();
+        Set<LocalDate> conflicted = new HashSet<>();
         for (YearData source : sources.values()) {
             for (Day day : source.days()) {
-                if (!coverage.covers(day.date())) {
+                if (!coverage.covers(day.date()) || conflicted.contains(day.date())) {
                     continue;
                 }
                 Type type = day.offDay() ? Type.HOLIDAY_REST : Type.MAKEUP_WORK;
@@ -231,14 +289,23 @@ public final class HolidayCn {
                 Entry existing = entries.get(day.date());
                 if (existing != null) {
                     if (existing.type() == candidate.type()
-                            && existing.name().equals(candidate.name())) {
+                            && Objects.equals(existing.name(), candidate.name())) {
                         continue; // 两个年度文件的一致重复，保留一条。
                     }
-                    throw new AdapterException("跨公告年冲突: " + day.date()
+                    String evidence = "跨公告年冲突 " + day.date()
                             + " 在 " + sourceYear.get(day.date()) + " 与 " + source.year()
                             + " 中分别被标为 " + existing.type() + "/" + existing.name()
-                            + " 和 " + candidate.type() + "/" + candidate.name()
-                            + "；拒绝静默选择。");
+                            + " 和 " + candidate.type() + "/" + candidate.name();
+                    if (preserveConflicts) {
+                        entries.remove(day.date());
+                        sourceYear.remove(day.date());
+                        conflicted.add(day.date());
+                        conflicts.add(new Conflict(day.date(),
+                                existing.type(), existing.name(),
+                                candidate.type(), candidate.name(), evidence));
+                        continue;
+                    }
+                    throw new AdapterException(evidence + "；拒绝静默选择。");
                 }
                 entries.put(day.date(), candidate);
                 sourceYear.put(day.date(), source.year());
@@ -253,11 +320,18 @@ public final class HolidayCn {
                 .append(fromYear).append("..").append(toYear).append('\n');
         sources.forEach((year, data) -> seed.append(year).append(':')
                 .append(data.sha256()).append('\n'));
+        for (Conflict conflict : conflicts) {
+            seed.append("conflict=").append(conflict.date()).append(':')
+                    .append(conflict.existingType()).append('/').append(conflict.existingName())
+                    .append("->").append(conflict.candidateType()).append('/')
+                    .append(conflict.candidateName()).append('\n');
+        }
         String digest = sha256(seed.toString().getBytes(StandardCharsets.UTF_8));
         String version = "holiday-cn-" + fromYear + "-" + toYear + "-"
                 + digest.substring(0, 16);
         // version 标识来源内容与目标范围；verifiedAt 是独立的新鲜度声明，不参与内容版本。
-        return new Snapshot(version, verifiedAt, coverage, List.copyOf(entries.values()));
+        return new Snapshot(version, verifiedAt, coverage,
+                List.copyOf(entries.values()), List.copyOf(conflicts));
     }
 
     /** 输出可直接交给本地 loader 的标准 JSON。 */
@@ -281,8 +355,34 @@ public final class HolidayCn {
         if (!snapshot.entries().isEmpty()) {
             out.append('\n');
         }
-        out.append("  ]\n}\n");
+        out.append("  ]");
+        if (!snapshot.conflicts().isEmpty()) {
+            out.append(",\n  \"conflicts\": [");
+            for (int i = 0; i < snapshot.conflicts().size(); i++) {
+                Conflict conflict = snapshot.conflicts().get(i);
+                out.append(i == 0 ? "\n" : ",\n")
+                        .append("    {\n      \"date\": ")
+                        .append(quote(conflict.date().toString()))
+                        .append(",\n      \"existingType\": ")
+                        .append(quote(conflict.existingType().name()))
+                        .append(",\n      \"existingName\": ")
+                        .append(nullableQuote(conflict.existingName()))
+                        .append(",\n      \"candidateType\": ")
+                        .append(quote(conflict.candidateType().name()))
+                        .append(",\n      \"candidateName\": ")
+                        .append(nullableQuote(conflict.candidateName()))
+                        .append(",\n      \"evidence\": ")
+                        .append(quote(conflict.evidence()))
+                        .append("\n    }");
+            }
+            out.append("\n  ]");
+        }
+        out.append("\n}\n");
         return out.toString();
+    }
+
+    private static String nullableQuote(String value) {
+        return value == null ? "null" : quote(value);
     }
 
     /**
@@ -378,7 +478,9 @@ public final class HolidayCn {
                 throw new IllegalArgumentException("不支持的位置参数: " + args[i]);
             }
             String key = args[i].substring(2);
-            if ("force".equals(key) || "partial-through-december-1".equals(key)) {
+            if ("force".equals(key) || "partial-through-december-1".equals(key)
+                    || "preserve-conflicts".equals(key)
+                    || "strict-conflicts".equals(key)) {
                 flags.add(key);
             } else {
                 if (i + 1 >= args.length || args[i + 1].startsWith("--")) {
@@ -403,15 +505,27 @@ public final class HolidayCn {
                 rejectUnknown(options, Set.of(
                         "input-dir", "from-year", "to-year", "verified-at", "out"));
                 rejectUnknownFlags(flags, Set.of(
-                        "force", "partial-through-december-1"));
+                        "force", "partial-through-december-1", "preserve-conflicts",
+                        "strict-conflicts"));
                 boolean partial = flags.contains("partial-through-december-1");
-                Snapshot snapshot = convert(Path.of(required(options, "input-dir")),
-                        integer(options, "from-year"),
-                        integer(options, "to-year"),
-                        parseVerifiedAt(required(options, "verified-at")),
-                        partial
-                                ? CoverageMode.PARTIAL_THROUGH_DECEMBER_1
-                                : CoverageMode.FULL_YEAR);
+                // 正式导入默认保留冲突证据，避免记录只留在失败日志里而到不了查询层。
+                boolean preserveConflicts = !flags.contains("strict-conflicts");
+                Snapshot snapshot = preserveConflicts
+                        ? convertPreservingConflicts(
+                                Path.of(required(options, "input-dir")),
+                                integer(options, "from-year"),
+                                integer(options, "to-year"),
+                                parseVerifiedAt(required(options, "verified-at")),
+                                partial
+                                        ? CoverageMode.PARTIAL_THROUGH_DECEMBER_1
+                                        : CoverageMode.FULL_YEAR)
+                        : convert(Path.of(required(options, "input-dir")),
+                                integer(options, "from-year"),
+                                integer(options, "to-year"),
+                                parseVerifiedAt(required(options, "verified-at")),
+                                partial
+                                        ? CoverageMode.PARTIAL_THROUGH_DECEMBER_1
+                                        : CoverageMode.FULL_YEAR);
                 if (partial) {
                     System.err.println("PARTIAL COVERAGE: ["
                             + snapshot.coverage().startInclusive() + ", "
@@ -439,22 +553,27 @@ public final class HolidayCn {
                       唯一联网命令；只在服务端以外的离线导入环境执行。
                   java HolidayCn convert --input-dir raw --from-year 2026 --to-year 2026 \\
                       --verified-at 2026-11-06T12:00:00Z [--out snapshot.json] [--force] \\
-                      [--partial-through-december-1]
+                      [--partial-through-december-1] [--strict-conflicts]
                       只读本地 raw/<year>.json。完整年要求 Y.json 与 Y+1.json；缺失直接失败。
                       --partial-through-december-1 明确只覆盖到 toYear-12-01（不含），
                       只读 fromYear..toYear，2027 可用于 1–11 月，12 月及以后未知。
+                      默认把跨公告年冲突写入 conflicts 证据，冲突日期不进入 entries；
+                      --strict-conflicts 恢复整份失败。--preserve-conflicts 仍兼容接受。
                       --verified-at 必填，是整组输入的真实核验时间（ISO UTC），不由系统时钟生成。
                   java HolidayCn help
 
                 输出 JSON:
                   {"version":"...","verifiedAt":"2026-11-06T12:00:00Z",
                    "coverage":{"startInclusive":"...","endExclusive":"..."},
-                   "entries":[{"date":"...","type":"HOLIDAY_REST|MAKEUP_WORK","name":"..."}]}
+                   "entries":[{"date":"...","type":"HOLIDAY_REST|MAKEUP_WORK","name":"..."}],
+                   "conflicts":[{"date":"...","existingType":"...","existingName":"...",
+                                 "candidateType":"...","candidateName":"...","evidence":"..."}]}
 
                 默认完整覆盖需要 Y.json 与 Y+1.json。部分覆盖必须显式使用
                 --partial-through-december-1，终点固定为 toYear-12-01（不含），
-                即使目录里存在 Y+1 也不会读取。404、空 days、跨年冲突、年度不符、
-                日期越界和缺失完整年所需文件都不会生成“部分但看似完整”的快照。""");
+                即使目录里存在 Y+1 也不会读取。404、空 days、年度不符、日期越界和
+                缺失完整年所需文件都不会生成“部分但看似完整”的快照；默认保留跨年冲突
+                证据并交由查询层标 UNKNOWN，--strict-conflicts 才整份失败。""");
     }
 
     private static void rejectUnknown(Map<String, String> options, Set<String> allowed) {

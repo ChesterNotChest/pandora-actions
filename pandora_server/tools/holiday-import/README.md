@@ -40,7 +40,8 @@
 
 ## 快照格式
 
-输出只保留四个顶层字段，名称与 `HolidayCalendarSourceData` 的字段语义一一对应：
+无冲突时输出四个顶层字段，名称与 `HolidayCalendarSourceData` 的字段语义一一对应；
+保留冲突时额外输出 `conflicts` 证据数组，冲突日期不进入 `entries`：
 
 ```json
 {
@@ -145,19 +146,21 @@ java HolidayCn fetch --from-year 2026 --to-year 2027 --out-dir raw
 # 纯本地转换；完整目标年 2026 还需要 raw/2027.json。
 # verified-at 是实际核验时间，不是执行命令的时间。
 java HolidayCn convert --input-dir raw --from-year 2026 --to-year 2026 `
-  --verified-at 2026-11-06T12:00:00Z --out holiday-cn-2026.json
+  --verified-at 2026-11-06T12:00:00Z --preserve-conflicts --out holiday-cn-2026.json
 
 # 2027 公告已核验、2028 尚不存在时的显式部分覆盖：
 # 只读取 raw/2027.json，coverage 截止 [2027-01-01, 2027-12-01)，12 月及以后未知。
 java HolidayCn convert --input-dir raw --from-year 2027 --to-year 2027 `
   --verified-at 2027-11-30T12:00:00Z --partial-through-december-1 `
-  --out holiday-cn-2027-partial.json
+  --preserve-conflicts --out holiday-cn-2027-partial.json
 ```
 
 `fetch` 使用固定来源 URL，不接收任意 URL；`convert` 只读本地文件，不联网。输出不写时
 打印到 stdout。已存在输出默认拒绝覆盖，显式传 `--force` 才覆盖。`--verified-at` 缺失或
 非法时不会生成任何文件。部分覆盖必须显式传 `--partial-through-december-1`；此模式即使
-看到 `2028.json` 也不会读取或用它补 12 月。
+看到 `2028.json` 也不会读取或用它补 12 月。`convert` 默认保留跨公告年冲突证据
+（`conflicts`），冲突日期不进入 `entries`，由查询层返回 `UNKNOWN`；需要旧的整份失败
+行为时显式传 `--strict-conflicts`。
 
 `HolidayCnTest` 不访问网络，测试内容包括：
 
