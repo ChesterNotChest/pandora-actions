@@ -23,3 +23,7 @@
 ## Impact
 
 openspec/后端核心业务测试用例报告.md的D部分及顶部汇总、6份主规格test-plan.md、对应既有Java测试、此变更的计划与本地证据。业务代码、A/B/C/E正文、依赖、CI、迁移不改；不提交、推送或归档。
+
+## Authorized CI Follow-up
+
+用户随后授权发布test-D及PR79，并修复远端CI后推送同分支、更新PR。本阶段额外修正TaskHistoryMysqlTest::historyPagingUsesDocumentedSizeAndKeywordBounds对空关键词全局总量的错误单任务假设，及C表TC-HISTORY-019的空关键词和x长度代表值基数预期文字；其余A/B/C/E正文保持原样。业务代码、CI门禁和主规格不改。原D执行记录是原阶段证据，CI修复另留记录，不覆盖历史结果。

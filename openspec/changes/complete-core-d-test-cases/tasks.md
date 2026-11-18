@@ -1,5 +1,10 @@
 # Tasks
 
+## 4. Authorized CI Follow-up
+
+- [x] 4.1 复现TaskHistoryMysqlTest空关键词全局计数失败，按已审计划增加显式无关夹具、全局基数断言并保留边界拒绝；核对C单行预期及链接。
+- [x] 4.2 使用隔离MySQL执行受影响类及后端clean verify，另存CI修复记录与结果，保留原D证据；严格校验与差异检查后推送test-D并更新PR79。
+
 ## 1. 组织与成员测试及用例
 
 - [x] 1.1 按test-plan补部门、团队与成员双向读取的五点分页及越界断言，保留既有fixture和权限用例；对应JUnit与报告CORE-095～CORE-117定位可核对。
