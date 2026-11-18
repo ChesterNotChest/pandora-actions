@@ -135,6 +135,8 @@ class TaskPinTest {
         }
         verifyNoInteractions(service);
     }
+    // 修改输入：改本方法四个 task(...) 的创建者/状态/截止日、两处置顶任务编号，以及 read(...) 的页大小和筛选条件。
+    // 置顶任务须在筛选后、分页前先于未置顶任务；改任务或页大小后同步调整 total、页序列和筛选结果断言。
     @Test void filteredPagination() {
         long first=task("match-one","IN_PROGRESS",2,1);
         long second=task("match-two","IN_PROGRESS",3,1);
@@ -145,6 +147,7 @@ class TaskPinTest {
         assertEquals(pinned,read(service,1,true,0,1).items().get(0).id());
         var ids=new ArrayList<Long>();
         for(int page=0;page<4;page++) {var result=read(service,1,true,page,1);assertEquals(4,result.total());ids.add(result.items().get(0).id());}
+        assertEquals(List.of(pinned,wrong,first,second),ids,"置顶先在过滤集合内排序，再按原四键顺序分页");
         assertEquals(4,new HashSet<>(ids).size());
         var filtered=service.list(1,List.of(TaskStatus.CLOSED),"match",at(1),at(4),false,null,true,true,0,20);
         assertEquals(List.of(pinned),filtered.items().stream().map(TaskSummaryResponse::id).toList());assertEquals(1,filtered.total());

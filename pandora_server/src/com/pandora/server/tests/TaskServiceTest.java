@@ -461,6 +461,8 @@ class TaskServiceTest {
 
     // ── 过滤与排序 ───────────────────────────────────────────────
 
+    // 修改输入：改本方法三条 repository.seed 的状态/时间，以及新旧两个 list(...) 的状态集合与个人排序布尔值。
+    // personalOrder=false 沿用默认重载的过滤与原排序；改 seed 后需同步调整两份任务编号和 total 断言。
     @Test
     @DisplayName("先过滤后排序：状态边界决定集合，待审核不因排序需要被纳入")
     void statusBoundaryDecidesTheSetBeforeSorting() {
@@ -473,6 +475,15 @@ class TaskServiceTest {
                 .items().stream().map(TaskSummaryResponse::id).toList();
 
         assertEquals(List.of(2L, 3L), ids, "待审核任务不因排序被纳入集合");
+
+        PageResult<TaskSummaryResponse> unpinned = fixture.service.list(
+                员工, List.of(TaskStatus.IN_PROGRESS, TaskStatus.CLOSED),
+                null, null, null, false, null, false, false, 0, 10);
+        assertEquals(ids, unpinned.items().stream().map(TaskSummaryResponse::id).toList(),
+                "personalOrder=false 保持默认过滤与原排序");
+        assertEquals(2, unpinned.total(), "新重载的 total 与默认路径同源");
+        assertTrue(unpinned.items().stream().noneMatch(TaskSummaryResponse::pinned),
+                "未显式启用个人排序时条目不解锁置顶标记");
     }
 
     @Test
