@@ -2144,6 +2144,7 @@ final class _$Openapi extends Openapi {
     bool? associatedOnly,
     int? associatedUserId,
     bool? mineOnly,
+    bool? personalOrder,
     int? page,
     int? size,
     SwaggerMetaData swaggerMetaData = const SwaggerMetaData(
@@ -2166,6 +2167,7 @@ final class _$Openapi extends Openapi {
       'associatedOnly': associatedOnly,
       'associatedUserId': associatedUserId,
       'mineOnly': mineOnly,
+      'personalOrder': personalOrder,
       'page': page,
       'size': size,
     };
@@ -2583,6 +2585,38 @@ final class _$Openapi extends Openapi {
         .send<ApiResponseTaskDetailResponse, ApiResponseTaskDetailResponse>(
           $request,
         );
+  }
+
+  @override
+  Future<Response<ApiResponseBoolean>> _apiTasksTaskIdPinPut({
+    String? authorization,
+    required int? taskId,
+    required TaskPinRequest? body,
+    SwaggerMetaData swaggerMetaData = const SwaggerMetaData(
+      description: '',
+      summary: '',
+      operationId: 'setPin',
+      consumes: [],
+      produces: [],
+      security: [],
+      tags: ["task-pin-controller"],
+      deprecated: false,
+    ),
+  }) {
+    final Uri $url = Uri.parse('/api/tasks/${taskId}/pin');
+    final Map<String, String> $headers = {
+      if (authorization != null) 'Authorization': authorization,
+    };
+    final $body = body;
+    final Request $request = Request(
+      'PUT',
+      $url,
+      client.baseUrl,
+      body: $body,
+      headers: $headers,
+      tag: swaggerMetaData,
+    );
+    return client.send<ApiResponseBoolean, ApiResponseBoolean>($request);
   }
 
   @override

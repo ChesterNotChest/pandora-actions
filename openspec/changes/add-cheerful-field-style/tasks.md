@@ -169,3 +169,7 @@ OpenSpec全量69通过、1个本地头像evidence残留目录失败；本change�
 - Flutter analyze: no issues. Dart format: 721 files unchanged. Targeted navigation/theme/annotation tests: 69 passed. Style suite: 145 passed initially; its remaining classic baseline check passed after updating the baseline against pure dev.
 - All 10 classic screenshots match pure dev byte-for-byte with identical fixture data and viewports. Golden assets now track dev 28284678. No backend/full regression or physical-device verification performed in this merge; remaining acceptance gaps stay open.
 - Local merge only; no push, PR or archive. Earlier latest-dev integration gap is resolved for the above commit.
+
+## 2026-11-18 PR发布授权
+
+用户明确授权在feat-limit-phonenum分支连同资料/个人任务置顶变更一并提交推送，创建向dev合并的PR并说明卡通画风；覆盖此前仅推送不建PR的阶段限制。此前选择的暂不归档及尚未完成的实机/组合验收缺口保留，不伪造验收或同步主规格。

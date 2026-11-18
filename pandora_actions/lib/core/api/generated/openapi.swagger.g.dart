@@ -1496,6 +1496,7 @@ Detail _$DetailFromJson(Map<String, dynamic> json) => Detail(
       [],
   email: json['email'] as String?,
   employmentDays: (json['employmentDays'] as num?)?.toInt(),
+  employmentDuration: json['employmentDuration'] as String?,
   idCard: json['idCard'] as String?,
   mbti: json['mbti'] as String?,
   phone: json['phone'] as String?,
@@ -1521,6 +1522,7 @@ Map<String, dynamic> _$DetailToJson(Detail instance) => <String, dynamic>{
   'departments': instance.departments?.map((e) => e.toJson()).toList(),
   'email': instance.email,
   'employmentDays': instance.employmentDays,
+  'employmentDuration': instance.employmentDuration,
   'idCard': instance.idCard,
   'mbti': instance.mbti,
   'phone': instance.phone,
@@ -2742,6 +2744,12 @@ Map<String, dynamic> _$TaskHistoryVersionToJson(TaskHistoryVersion instance) =>
       'version': instance.version,
     };
 
+TaskPinRequest _$TaskPinRequestFromJson(Map<String, dynamic> json) =>
+    TaskPinRequest(pinned: json['pinned'] as bool);
+
+Map<String, dynamic> _$TaskPinRequestToJson(TaskPinRequest instance) =>
+    <String, dynamic>{'pinned': instance.pinned};
+
 TaskReviewRequest _$TaskReviewRequestFromJson(Map<String, dynamic> json) =>
     TaskReviewRequest(
       decision: taskReviewRequestDecisionFromJson(json['decision']),
@@ -2781,6 +2789,7 @@ TaskSummaryResponse _$TaskSummaryResponseFromJson(Map<String, dynamic> json) =>
           : DateTime.parse(json['endTime'] as String),
       id: (json['id'] as num?)?.toInt(),
       name: json['name'] as String?,
+      pinned: json['pinned'] as bool?,
       startTime: json['startTime'] == null
           ? null
           : DateTime.parse(json['startTime'] as String),
@@ -2800,6 +2809,7 @@ Map<String, dynamic> _$TaskSummaryResponseToJson(
   'endTime': instance.endTime?.toIso8601String(),
   'id': instance.id,
   'name': instance.name,
+  'pinned': instance.pinned,
   'startTime': instance.startTime?.toIso8601String(),
   'status': taskSummaryResponseStatusNullableToJson(instance.status),
   'tags': instance.tags?.map((e) => e.toJson()).toList(),

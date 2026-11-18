@@ -52,6 +52,9 @@ OverviewTask pendingItem(String id) {
 }
 
 class Repo implements TaskOverviewRepository {
+  @override
+  Future<void> setPinned(String taskId, bool pinned) async {}
+
   final calls = <int>[];
   final keywords = <String?>[];
   final scopeCalls = <OverviewScope>[];

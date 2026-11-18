@@ -2576,6 +2576,7 @@ abstract class Openapi extends ChopperService {
   ///@param associatedOnly
   ///@param associatedUserId
   ///@param mineOnly
+  ///@param personalOrder
   ///@param page
   ///@param size
   Future<chopper.Response<ApiResponsePageResultTaskSummaryResponse>>
@@ -2588,6 +2589,7 @@ abstract class Openapi extends ChopperService {
     bool? associatedOnly,
     int? associatedUserId,
     bool? mineOnly,
+    bool? personalOrder,
     int? page,
     int? size,
   }) {
@@ -2605,6 +2607,7 @@ abstract class Openapi extends ChopperService {
       associatedOnly: associatedOnly,
       associatedUserId: associatedUserId,
       mineOnly: mineOnly,
+      personalOrder: personalOrder,
       page: page,
       size: size,
     );
@@ -2619,6 +2622,7 @@ abstract class Openapi extends ChopperService {
   ///@param associatedOnly
   ///@param associatedUserId
   ///@param mineOnly
+  ///@param personalOrder
   ///@param page
   ///@param size
   @GET(path: '/api/tasks')
@@ -2632,6 +2636,7 @@ abstract class Openapi extends ChopperService {
     @Query('associatedOnly') bool? associatedOnly,
     @Query('associatedUserId') int? associatedUserId,
     @Query('mineOnly') bool? mineOnly,
+    @Query('personalOrder') bool? personalOrder,
     @Query('page') int? page,
     @Query('size') int? size,
     @chopper.Tag()
@@ -3089,6 +3094,47 @@ abstract class Openapi extends ChopperService {
       produces: [],
       security: [],
       tags: ["task-user-controller"],
+      deprecated: false,
+    ),
+  });
+
+  ///
+  ///@param Authorization
+  ///@param taskId
+  Future<chopper.Response<ApiResponseBoolean>> apiTasksTaskIdPinPut({
+    String? authorization,
+    required int? taskId,
+    required TaskPinRequest? body,
+  }) {
+    generatedMapping.putIfAbsent(
+      ApiResponseBoolean,
+      () => ApiResponseBoolean.fromJsonFactory,
+    );
+
+    return _apiTasksTaskIdPinPut(
+      authorization: authorization?.toString(),
+      taskId: taskId,
+      body: body,
+    );
+  }
+
+  ///
+  ///@param Authorization
+  ///@param taskId
+  @PUT(path: '/api/tasks/{taskId}/pin', optionalBody: true)
+  Future<chopper.Response<ApiResponseBoolean>> _apiTasksTaskIdPinPut({
+    @Header('Authorization') String? authorization,
+    @Path('taskId') required int? taskId,
+    @Body() required TaskPinRequest? body,
+    @chopper.Tag()
+    SwaggerMetaData swaggerMetaData = const SwaggerMetaData(
+      description: '',
+      summary: '',
+      operationId: 'setPin',
+      consumes: [],
+      produces: [],
+      security: [],
+      tags: ["task-pin-controller"],
       deprecated: false,
     ),
   });
@@ -9790,6 +9836,7 @@ class Detail {
     this.departments,
     this.email,
     this.employmentDays,
+    this.employmentDuration,
     this.idCard,
     this.mbti,
     this.phone,
@@ -9819,6 +9866,8 @@ class Detail {
   final String? email;
   @JsonKey(name: 'employmentDays')
   final int? employmentDays;
+  @JsonKey(name: 'employmentDuration')
+  final String? employmentDuration;
   @JsonKey(name: 'idCard')
   final String? idCard;
   @JsonKey(name: 'mbti')
@@ -9872,6 +9921,11 @@ class Detail {
                   other.employmentDays,
                   employmentDays,
                 )) &&
+            (identical(other.employmentDuration, employmentDuration) ||
+                const DeepCollectionEquality().equals(
+                  other.employmentDuration,
+                  employmentDuration,
+                )) &&
             (identical(other.idCard, idCard) ||
                 const DeepCollectionEquality().equals(other.idCard, idCard)) &&
             (identical(other.mbti, mbti) ||
@@ -9917,6 +9971,7 @@ class Detail {
       const DeepCollectionEquality().hash(departments) ^
       const DeepCollectionEquality().hash(email) ^
       const DeepCollectionEquality().hash(employmentDays) ^
+      const DeepCollectionEquality().hash(employmentDuration) ^
       const DeepCollectionEquality().hash(idCard) ^
       const DeepCollectionEquality().hash(mbti) ^
       const DeepCollectionEquality().hash(phone) ^
@@ -9938,6 +9993,7 @@ extension $DetailExtension on Detail {
     List<DepartmentSummary>? departments,
     String? email,
     int? employmentDays,
+    String? employmentDuration,
     String? idCard,
     String? mbti,
     String? phone,
@@ -9956,6 +10012,7 @@ extension $DetailExtension on Detail {
       departments: departments ?? this.departments,
       email: email ?? this.email,
       employmentDays: employmentDays ?? this.employmentDays,
+      employmentDuration: employmentDuration ?? this.employmentDuration,
       idCard: idCard ?? this.idCard,
       mbti: mbti ?? this.mbti,
       phone: phone ?? this.phone,
@@ -9976,6 +10033,7 @@ extension $DetailExtension on Detail {
     Wrapped<List<DepartmentSummary>?>? departments,
     Wrapped<String?>? email,
     Wrapped<int?>? employmentDays,
+    Wrapped<String?>? employmentDuration,
     Wrapped<String?>? idCard,
     Wrapped<String?>? mbti,
     Wrapped<String?>? phone,
@@ -9996,6 +10054,9 @@ extension $DetailExtension on Detail {
       employmentDays: (employmentDays != null
           ? employmentDays.value
           : this.employmentDays),
+      employmentDuration: (employmentDuration != null
+          ? employmentDuration.value
+          : this.employmentDuration),
       idCard: (idCard != null ? idCard.value : this.idCard),
       mbti: (mbti != null ? mbti.value : this.mbti),
       phone: (phone != null ? phone.value : this.phone),
@@ -15417,6 +15478,48 @@ extension $TaskHistoryVersionExtension on TaskHistoryVersion {
 }
 
 @JsonSerializable(explicitToJson: true)
+class TaskPinRequest {
+  const TaskPinRequest({required this.pinned});
+
+  factory TaskPinRequest.fromJson(Map<String, dynamic> json) =>
+      _$TaskPinRequestFromJson(json);
+
+  static const toJsonFactory = _$TaskPinRequestToJson;
+  Map<String, dynamic> toJson() => _$TaskPinRequestToJson(this);
+
+  @JsonKey(name: 'pinned')
+  final bool pinned;
+  static const fromJsonFactory = _$TaskPinRequestFromJson;
+
+  @override
+  bool operator ==(Object other) {
+    return identical(this, other) ||
+        (other is TaskPinRequest &&
+            (identical(other.pinned, pinned) ||
+                const DeepCollectionEquality().equals(other.pinned, pinned)));
+  }
+
+  @override
+  String toString() => jsonEncode(this);
+
+  @override
+  int get hashCode =>
+      const DeepCollectionEquality().hash(pinned) ^ runtimeType.hashCode;
+}
+
+extension $TaskPinRequestExtension on TaskPinRequest {
+  TaskPinRequest copyWith({bool? pinned}) {
+    return TaskPinRequest(pinned: pinned ?? this.pinned);
+  }
+
+  TaskPinRequest copyWithWrapped({Wrapped<bool>? pinned}) {
+    return TaskPinRequest(
+      pinned: (pinned != null ? pinned.value : this.pinned),
+    );
+  }
+}
+
+@JsonSerializable(explicitToJson: true)
 class TaskReviewRequest {
   const TaskReviewRequest({required this.decision, this.requestNotificationId});
 
@@ -15550,6 +15653,7 @@ class TaskSummaryResponse {
     this.endTime,
     this.id,
     this.name,
+    this.pinned,
     this.startTime,
     this.status,
     this.tags,
@@ -15571,6 +15675,8 @@ class TaskSummaryResponse {
   final int? id;
   @JsonKey(name: 'name')
   final String? name;
+  @JsonKey(name: 'pinned')
+  final bool? pinned;
   @JsonKey(name: 'startTime')
   final DateTime? startTime;
   @JsonKey(
@@ -15606,6 +15712,8 @@ class TaskSummaryResponse {
                 const DeepCollectionEquality().equals(other.id, id)) &&
             (identical(other.name, name) ||
                 const DeepCollectionEquality().equals(other.name, name)) &&
+            (identical(other.pinned, pinned) ||
+                const DeepCollectionEquality().equals(other.pinned, pinned)) &&
             (identical(other.startTime, startTime) ||
                 const DeepCollectionEquality().equals(
                   other.startTime,
@@ -15627,6 +15735,7 @@ class TaskSummaryResponse {
       const DeepCollectionEquality().hash(endTime) ^
       const DeepCollectionEquality().hash(id) ^
       const DeepCollectionEquality().hash(name) ^
+      const DeepCollectionEquality().hash(pinned) ^
       const DeepCollectionEquality().hash(startTime) ^
       const DeepCollectionEquality().hash(status) ^
       const DeepCollectionEquality().hash(tags) ^
@@ -15640,6 +15749,7 @@ extension $TaskSummaryResponseExtension on TaskSummaryResponse {
     DateTime? endTime,
     int? id,
     String? name,
+    bool? pinned,
     DateTime? startTime,
     enums.TaskSummaryResponseStatus? status,
     List<TagView>? tags,
@@ -15650,6 +15760,7 @@ extension $TaskSummaryResponseExtension on TaskSummaryResponse {
       endTime: endTime ?? this.endTime,
       id: id ?? this.id,
       name: name ?? this.name,
+      pinned: pinned ?? this.pinned,
       startTime: startTime ?? this.startTime,
       status: status ?? this.status,
       tags: tags ?? this.tags,
@@ -15662,6 +15773,7 @@ extension $TaskSummaryResponseExtension on TaskSummaryResponse {
     Wrapped<DateTime?>? endTime,
     Wrapped<int?>? id,
     Wrapped<String?>? name,
+    Wrapped<bool?>? pinned,
     Wrapped<DateTime?>? startTime,
     Wrapped<enums.TaskSummaryResponseStatus?>? status,
     Wrapped<List<TagView>?>? tags,
@@ -15672,6 +15784,7 @@ extension $TaskSummaryResponseExtension on TaskSummaryResponse {
       endTime: (endTime != null ? endTime.value : this.endTime),
       id: (id != null ? id.value : this.id),
       name: (name != null ? name.value : this.name),
+      pinned: (pinned != null ? pinned.value : this.pinned),
       startTime: (startTime != null ? startTime.value : this.startTime),
       status: (status != null ? status.value : this.status),
       tags: (tags != null ? tags.value : this.tags),

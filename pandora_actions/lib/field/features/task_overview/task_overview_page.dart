@@ -45,6 +45,7 @@ class TaskOverviewPage extends StatefulWidget {
 
 class _TaskOverviewPageState extends State<TaskOverviewPage> {
   final _items = <OverviewTask>[];
+  final _pinOperations = <String, Object>{};
   late final Set<TaskStatus> _selected;
   late OverviewScope _scope;
   bool _loading = false, _last = false, _loaded = false;
@@ -78,6 +79,7 @@ class _TaskOverviewPageState extends State<TaskOverviewPage> {
         oldWidget.allowScopeChange != widget.allowScopeChange ||
         !identical(oldWidget.repository, widget.repository)) {
       _searchTimer?.cancel();
+      _pinOperations.clear();
       _search.clear();
       _scope = widget.initialScope;
       _period = OverviewPeriod.all;
@@ -163,6 +165,39 @@ class _TaskOverviewPageState extends State<TaskOverviewPage> {
     }
   }
 
+  Future<void> _pin(OverviewTask task) async {
+    if (_pinOperations.containsKey(task.id)) return;
+    final repository = widget.repository;
+    final generation = _generation;
+    final operation = Object();
+    setState(() => _pinOperations[task.id] = operation);
+    try {
+      await repository.setPinned(task.id, !task.pinned);
+      if (!mounted ||
+          !identical(repository, widget.repository) ||
+          generation != _generation) {
+        return;
+      }
+      await _refresh();
+    } catch (error) {
+      if (mounted &&
+          identical(repository, widget.repository) &&
+          generation == _generation) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              error is AppFailure ? error.userMessage : '置顶保存失败，请重试。',
+            ),
+          ),
+        );
+      }
+    } finally {
+      if (mounted && identical(_pinOperations[task.id], operation)) {
+        setState(() => _pinOperations.remove(task.id));
+      }
+    }
+  }
+
   Future<void> _open(OverviewTask task) async {
     if (widget.onOpenTask != null) {
       await widget.onOpenTask!(task.id);
@@ -239,9 +274,7 @@ class _TaskOverviewPageState extends State<TaskOverviewPage> {
           },
         ),
         const SizedBox(height: 12),
-        SingleChildScrollView(
-          key: const ValueKey('filter-strip'),
-          scrollDirection: Axis.horizontal,
+        _OverflowFilterStrip(
           child: Row(
             spacing: 8,
             children: [
@@ -339,7 +372,12 @@ class _TaskOverviewPageState extends State<TaskOverviewPage> {
             child: Text('时间按任务起止日期与所选时段重叠筛选'),
           ),
         const SizedBox(height: 12),
-        TaskOverviewTable(tasks: _items, onOpen: _open),
+        TaskOverviewTable(
+          tasks: _items,
+          onOpen: _open,
+          onPin: _pin,
+          pinBusy: _pinOperations.keys.toSet(),
+        ),
         if (_loaded && _items.isEmpty && _last && _error == null)
           Padding(
             padding: const EdgeInsets.all(24),
@@ -381,4 +419,86 @@ class _TaskOverviewPageState extends State<TaskOverviewPage> {
       ],
     ),
   );
+}
+
+class _OverflowFilterStrip extends StatefulWidget {
+  const _OverflowFilterStrip({required this.child});
+  final Widget child;
+  @override
+  State<_OverflowFilterStrip> createState() => _OverflowFilterStripState();
+}
+
+class _OverflowFilterStripState extends State<_OverflowFilterStrip> {
+  final _controller = ScrollController();
+  bool _more = false;
+  void _update() {
+    if (!mounted || !_controller.hasClients) return;
+    final more = _controller.position.extentAfter > 1;
+    if (more != _more) setState(() => _more = more);
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _controller.addListener(_update);
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    WidgetsBinding.instance.addPostFrameCallback((_) => _update());
+    return NotificationListener<ScrollMetricsNotification>(
+      onNotification: (_) {
+        WidgetsBinding.instance.addPostFrameCallback((_) => _update());
+        return false;
+      },
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.center,
+        children: [
+          Expanded(
+            child: ClipRect(
+              key: const ValueKey('filter-content-clip'),
+              child: SingleChildScrollView(
+                key: const ValueKey('filter-strip'),
+                controller: _controller,
+                scrollDirection: Axis.horizontal,
+                clipBehavior: Clip.hardEdge,
+                child: widget.child,
+              ),
+            ),
+          ),
+          if (_more) ...[
+            const SizedBox(width: 8),
+            Material(
+              type: MaterialType.transparency,
+              child: IconButton(
+                key: const ValueKey('filter-scroll-right'),
+                style: IconButton.styleFrom(
+                  backgroundColor: Colors.transparent,
+                  padding: EdgeInsets.zero,
+                  minimumSize: const Size(40, 48),
+                  maximumSize: const Size(40, 48),
+                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                ),
+                tooltip: '向右查看更多筛选',
+                icon: const PaperIcon(PaperGlyph.chevronRight, size: 20),
+                onPressed: () => _controller.animateTo(
+                  (_controller.offset +
+                          _controller.position.viewportDimension * .7)
+                      .clamp(0, _controller.position.maxScrollExtent),
+                  duration: const Duration(milliseconds: 220),
+                  curve: Curves.easeOut,
+                ),
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
 }

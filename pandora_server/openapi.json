@@ -1370,6 +1370,9 @@
             "format": "int64",
             "type": "integer"
           },
+          "employmentDuration": {
+            "type": "string"
+          },
           "idCard": {
             "type": "string"
           },
@@ -2884,6 +2887,17 @@
         },
         "type": "object"
       },
+      "TaskPinRequest": {
+        "properties": {
+          "pinned": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "pinned"
+        ],
+        "type": "object"
+      },
       "TaskReviewRequest": {
         "properties": {
           "decision": {
@@ -2935,6 +2949,9 @@
           },
           "name": {
             "type": "string"
+          },
+          "pinned": {
+            "type": "boolean"
           },
           "startTime": {
             "format": "date-time",
@@ -6052,6 +6069,15 @@
           },
           {
             "in": "query",
+            "name": "personalOrder",
+            "required": false,
+            "schema": {
+              "default": false,
+              "type": "boolean"
+            }
+          },
+          {
+            "in": "query",
             "name": "page",
             "required": false,
             "schema": {
@@ -6548,6 +6574,55 @@
         },
         "tags": [
           "task-user-controller"
+        ]
+      }
+    },
+    "/api/tasks/{taskId}/pin": {
+      "put": {
+        "operationId": "setPin",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Authorization",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "taskId",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TaskPinRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseBoolean"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "tags": [
+          "task-pin-controller"
         ]
       }
     },

@@ -53,6 +53,9 @@ import java.util.Objects;
 @Service
 public class TaskService {
 
+    @Autowired
+    private com.pandora.server.repositories.TaskPinRepository pins;
+
     private final TaskRepository repository;
     private final TaskPermission permission;
     private final TaskActorFacts actorFacts;
@@ -284,6 +287,22 @@ public class TaskService {
                                                  boolean mineOnly,
                                                  int page,
                                                  int size) {
+        return list(actorId, statuses, keyword, rangeStart, rangeEnd, associatedOnly,
+                associatedUserId, mineOnly, false, page, size);
+    }
+
+    @Transactional(readOnly = true)
+    public PageResult<TaskSummaryResponse> list(long actorId,
+                                                 Collection<TaskStatus> statuses,
+                                                 String keyword,
+                                                 Instant rangeStart,
+                                                 Instant rangeEnd,
+                                                 boolean associatedOnly,
+                                                 Long associatedUserId,
+                                                 boolean mineOnly,
+                                                 boolean personalOrder,
+                                                 int page,
+                                                 int size) {
         if (associatedUserId != null && associatedOnly) {
             throw ApiException.validation("请求参数校验失败", Map.of(
                     "associatedUserId", "associatedUserId 不能与 associatedOnly=true 同时使用",
@@ -329,8 +348,21 @@ public class TaskService {
         Instant rangeDayStart = rangeStart == null ? null : time.startOfDay(time.dateOf(rangeStart));
         Instant rangeDayEndExclusive = rangeEnd == null
                 ? null : time.startOfDay(time.dateOf(rangeEnd).plusDays(1));
+        boolean usePins = personalOrder && associatedUserId == null && !associatedOnly;
         Page<TaskListRow> found;
-        if (associatedUserId == null) {
+        if (usePins) {
+            found = searchUserIds.isEmpty()
+                    ? pins.findSummaryRowsFilteredPinned(
+                        boundary, TaskStatus.IN_PROGRESS, normalizedKeyword, rangeStart, rangeEnd,
+                        rangeDayStart, rangeDayEndExclusive,
+                        scope.unrestricted(), creatorIds, associatedIds, associatedOnly,
+                        mineOnly, actorId, pageable)
+                    : pins.findSummaryRowsWithPeopleFilteredPinned(
+                        boundary, TaskStatus.IN_PROGRESS, normalizedKeyword, searchUserIds, rangeStart, rangeEnd,
+                        rangeDayStart, rangeDayEndExclusive,
+                        scope.unrestricted(), creatorIds, associatedIds, associatedOnly,
+                        mineOnly, actorId, pageable);
+        } else if (associatedUserId == null) {
             found = searchUserIds.isEmpty()
                     ? repository.findSummaryRowsFiltered(
                         boundary, TaskStatus.IN_PROGRESS, normalizedKeyword, rangeStart, rangeEnd,
@@ -359,7 +391,14 @@ public class TaskService {
         List<TaskSummaryResponse> items = found.getContent().stream()
                 .map(this::summary)
                 .toList();
-        return PageResult.of(tags.summaries(items), page, size, found.getTotalElements());
+        items = tags.summaries(items);
+        if (usePins && !items.isEmpty()) {
+            var pinnedIds = pins.findByUserIdAndTaskIdInAndDisabledFalse(
+                    actorId, items.stream().map(TaskSummaryResponse::id).toList()).stream()
+                    .map(com.pandora.server.schema.TaskPin::getTaskId).collect(java.util.stream.Collectors.toSet());
+            items = items.stream().map(item -> item.withPinned(pinnedIds.contains(item.id()))).toList();
+        }
+        return PageResult.of(items, page, size, found.getTotalElements());
     }
 
     /** 单对象详情读取。 */

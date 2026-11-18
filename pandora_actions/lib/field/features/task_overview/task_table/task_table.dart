@@ -18,10 +18,14 @@ class TaskOverviewTable extends StatelessWidget {
     super.key,
     required this.tasks,
     required this.onOpen,
+    this.onPin,
+    this.pinBusy = const {},
   });
 
   final List<OverviewTask> tasks;
   final ValueChanged<OverviewTask> onOpen;
+  final ValueChanged<OverviewTask>? onPin;
+  final Set<String> pinBusy;
 
   @override
   Widget build(BuildContext context) {
@@ -109,6 +113,27 @@ class TaskOverviewTable extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             mainAxisSize: MainAxisSize.min,
             children: <Widget>[
+              if (onPin != null)
+                Align(
+                  alignment: Alignment.centerRight,
+                  child: TextButton.icon(
+                    key: ValueKey('task-pin-${task.id}'),
+                    onPressed: pinBusy.contains(task.id)
+                        ? null
+                        : () => onPin!(task),
+                    icon: Icon(
+                      task.pinned ? Icons.push_pin : Icons.push_pin_outlined,
+                      size: 16,
+                    ),
+                    label: Text(
+                      pinBusy.contains(task.id)
+                          ? '保存中'
+                          : task.pinned
+                          ? '取消置顶'
+                          : '置顶',
+                    ),
+                  ),
+                ),
               // 无标签时整段标签区不占位；负责人与详情读取失败仍保留明确提示。
               if (task.tags.isNotEmpty) ...[
                 TagLabels(tags: task.tags.take(2).toList(), compact: true),

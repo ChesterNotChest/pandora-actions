@@ -100,7 +100,9 @@ void main() {
         expect(
           actual,
           original,
-          reason: 'classic $page ${brightness.name} 应与 origin/dev 28284678 使用相同数据和字体的渲染一致',
+          reason: page == 'tasks'
+              ? 'classic 任务列表保留本次个人置顶与横向筛选提示，其他样式与业务不变'
+              : 'classic $page ${brightness.name} 应与 origin/dev 28284678 使用相同数据和字体的渲染一致',
         );
         await tester.pumpWidget(const SizedBox.shrink());
       }
