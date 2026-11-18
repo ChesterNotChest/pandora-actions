@@ -20,6 +20,8 @@ class TaskCloseReviewTest {
         return id;
     }
 
+    // 修改输入：改本方法 executingTask 准备的任务内容与关联人，以及 terminate 的员工编号、review 的队长编号和 ACCEPT。
+    // executingTask 中的 createRequest、replaceAssignees、review 参数在本文件内；默认任务请求在 TaskFixture 生成。
     @Test void approvalClosesOnlyAfterReviewAndPreservesRelations() {
         long id = executingTask();
         var pending = fixture.service.terminate(员工, id);
@@ -36,6 +38,8 @@ class TaskCloseReviewTest {
         assertEquals(closed, fixture.service.detail(队长, id));
     }
 
+    // 修改输入：改本方法 executingTask 的任务内容与关联人，以及 terminate 的员工编号、review 的队长编号和 REJECT。
+    // executingTask 中的创建与接受参数在本文件内；把 REJECT 改成 ACCEPT 会改变关闭结果。
     @Test void rejectionRestoresExecutionAndAllowsAnotherRequest() {
         long id = executingTask();
         var before = fixture.service.detail(员工, id);
@@ -48,6 +52,8 @@ class TaskCloseReviewTest {
         assertEquals(TaskStatus.TO_BE_CLOSED, fixture.service.terminate(员工, id).status());
     }
 
+    // 修改输入：先改 executingTask 的任务与关联人，再改 terminate、editRequest、resubmit 的 editRequest、replaceAssignees 和 disable 的参数。
+    // 四个动作分别验证重复申请、编辑、重提和删除；改状态或参数后同步调整对应 STATE_CONFLICT 断言。
     @Test void pendingClosureRejectsMutationDeletionAndDuplicateRequest() {
         long id = executingTask();
         var pending = fixture.service.terminate(员工, id);
@@ -74,6 +80,8 @@ class TaskCloseReviewTest {
         assertEquals(TaskStatus.TO_BE_CLOSED, fixture.service.detail(员工, id).status());
     }
 
+    // 修改输入：改本方法 new long[]{管理员, 创始人} 的创建者编号，以及 createRequest("最高职位", at(1), at(5)) 的名称和起止。
+    // 默认请求字段与 at 时间在 TaskFixture 中生成；换低层级创建者会改变直接关闭的前提。
     @Test void highestRoleCompletesWithoutReview() {
         for (long actor : new long[]{管理员, 创始人}) {
             long id = fixture.service.create(actor, createRequest("最高职位", at(1), at(5))).task().id();

@@ -7,7 +7,9 @@ import com.pandora.server.repositories.RolePermissionRepository;
 import com.pandora.server.repositories.TeamRepository;
 import com.pandora.server.requests.CountResult;
 import com.pandora.server.requests.CreateTeamRequest;
+import com.pandora.server.requests.PageResult;
 import com.pandora.server.requests.TeamDetail;
+import com.pandora.server.requests.TeamSummary;
 import com.pandora.server.requests.UpdateTeamRequest;
 import com.pandora.server.schema.Department;
 import com.pandora.server.schema.PermissionOperation;
@@ -27,9 +29,13 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
 import org.mockito.InOrder;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
 
 import java.util.List;
 import java.util.Optional;
@@ -37,6 +43,7 @@ import java.util.Optional;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -703,6 +710,29 @@ class TeamServiceTest {
     }
 
     @Test
+    @DisplayName("团队数：零就是零，不伪造占位")
+    void countTeamsReturnsZeroForEmptyTable() {
+        givenOperator(Role.EMPLOYEE);
+        givenCriterion(Role.EMPLOYEE, PermissionOperation.view, PermissionResource.team, "mng:view:team");
+        when(teamRepository.countByStatus(RecordStatus.ENABLED)).thenReturn(0L);
+
+        assertThat(teamService.countTeams().count()).isZero();
+    }
+
+    @Test
+    @DisplayName("团队数：没有查看准则时拒绝且不读取计数")
+    void countTeamsRequiresView() {
+        givenOperator(Role.EMPLOYEE);
+        givenCriterion(Role.EMPLOYEE, PermissionOperation.view, PermissionResource.team, "stp:view:team");
+
+        assertThatThrownBy(() -> teamService.countTeams())
+                .isInstanceOf(BusinessException.class)
+                .extracting(ex -> ((BusinessException) ex).code())
+                .isEqualTo("FORBIDDEN");
+        verifyNoInteractions(teamRepository);
+    }
+
+    @Test
     @DisplayName("内部事实：读取有效团队不触发鉴权，且只返回窄记录")
     void enabledTeamFactNeedsNoAuthorization() {
         Team team = OrganizationFixtures.team(21, "研发一队", DEPARTMENT_ID, 77L);
@@ -731,6 +761,26 @@ class TeamServiceTest {
     }
 
     @Test
+    @DisplayName("内部事实：不存在的团队返回空，不伪造定位")
+    void missingEnabledTeamFactIsEmpty() {
+        when(teamRepository.findByTeamIdAndStatus(404, RecordStatus.ENABLED))
+                .thenReturn(Optional.empty());
+
+        assertThat(teamService.findEnabledTeamFact(404)).isEmpty();
+        verifyNoInteractions(currentOperatorProvider, rolePermissionRepository);
+    }
+
+    @Test
+    @DisplayName("内部事实：空部门下的有效团队标识集合为空")
+    void enabledTeamIdsOfEmptyDepartmentAreEmpty() {
+        when(teamRepository.findByDeptIdAndStatus(DEPARTMENT_ID, RecordStatus.ENABLED))
+                .thenReturn(List.of());
+
+        assertThat(teamService.enabledTeamIdsOfDepartment(DEPARTMENT_ID)).isEmpty();
+        verifyNoInteractions(currentOperatorProvider, rolePermissionRepository);
+    }
+
+    @Test
     @DisplayName("内部事实：无效标识不查询团队仓储")
     void invalidTeamFactIdIsEmpty() {
         assertThat(teamService.findEnabledTeamFact(0)).isEmpty();
@@ -738,5 +788,201 @@ class TeamServiceTest {
         assertThat(teamService.enabledTeamIdsOfDepartment(0)).isEmpty();
         assertThat(teamService.enabledTeamIdsOfDepartment(null)).isEmpty();
         verifyNoInteractions(teamRepository);
+    }
+
+    @Test
+    @DisplayName("集合读取：名称 trim，缺省页码/页大小取 0/20")
+    void readTeamsTrimsNameAndUsesDefaultPaging() {
+        givenOperator(Role.EMPLOYEE);
+        givenCriterion(Role.EMPLOYEE, PermissionOperation.view, PermissionResource.team, "mng:view:team");
+        when(teamRepository.findSummaries(eq(RecordStatus.ENABLED), eq("研发"), any(Pageable.class)))
+                .thenReturn(new PageImpl<>(
+                        List.of(new TeamSummary(21, "研发一队", DEPARTMENT_ID, 77L)),
+                        PageRequest.of(0, 20), 1));
+
+        PageResult<TeamSummary> result = teamService.readTeams(" 研发 ", null, null);
+
+        assertThat(result.page()).isZero();
+        assertThat(result.size()).isEqualTo(20);
+        assertThat(result.total()).isEqualTo(1);
+        assertThat(result.last()).isTrue();
+        ArgumentCaptor<Pageable> captor = ArgumentCaptor.forClass(Pageable.class);
+        verify(teamRepository).findSummaries(eq(RecordStatus.ENABLED), eq("研发"), captor.capture());
+        assertThat(captor.getValue().getPageNumber()).isZero();
+        assertThat(captor.getValue().getPageSize()).isEqualTo(20);
+    }
+
+    @Test
+    @DisplayName("集合读取：页大小上限 100 可用且空结果为末页")
+    void readTeamsAcceptsMaximumPageSizeAndEmptyResult() {
+        givenOperator(Role.EMPLOYEE);
+        givenCriterion(Role.EMPLOYEE, PermissionOperation.view, PermissionResource.team, "mng:view:team");
+        when(teamRepository.findSummaries(eq(RecordStatus.ENABLED), eq(""), any(Pageable.class)))
+                .thenReturn(new PageImpl<>(List.of(), PageRequest.of(0, 100), 0));
+
+        PageResult<TeamSummary> result = teamService.readTeams(null, 0, 100);
+
+        assertThat(result.page()).isZero();
+        assertThat(result.size()).isEqualTo(100);
+        assertThat(result.total()).isZero();
+        assertThat(result.last()).isTrue();
+        ArgumentCaptor<Pageable> captor = ArgumentCaptor.forClass(Pageable.class);
+        verify(teamRepository).findSummaries(eq(RecordStatus.ENABLED), eq(""), captor.capture());
+        assertThat(captor.getValue().getPageSize()).isEqualTo(100);
+    }
+    @Test
+    @DisplayName("集合读取：负页码与 1..100 之外的页大小在查询前拒绝")
+    void readTeamsRejectsInvalidPagingBeforeQuery() {
+        givenOperator(Role.EMPLOYEE);
+        givenCriterion(Role.EMPLOYEE, PermissionOperation.view, PermissionResource.team, "mng:view:team");
+
+        assertThatThrownBy(() -> teamService.readTeams(null, -1, 20))
+                .isInstanceOf(BusinessException.class)
+                .satisfies(ex -> assertThat(((BusinessException) ex).fields()).containsKey("page"));
+        assertThatThrownBy(() -> teamService.readTeams(null, 0, 0))
+                .isInstanceOf(BusinessException.class)
+                .satisfies(ex -> assertThat(((BusinessException) ex).fields()).containsKey("size"));
+        assertThatThrownBy(() -> teamService.readTeams(null, 0, 101))
+                .isInstanceOf(BusinessException.class)
+                .satisfies(ex -> assertThat(((BusinessException) ex).fields()).containsKey("size"));
+        verifyNoInteractions(teamRepository);
+    }
+
+    @Test
+    @DisplayName("集合读取：无查看准则时在分页查询前拒绝")
+    void readTeamsRejectsWithoutViewBeforeQuery() {
+        givenOperator(Role.EMPLOYEE);
+        givenCriterion(Role.EMPLOYEE, PermissionOperation.view, PermissionResource.team, "stp:view:team");
+
+        assertThatThrownBy(() -> teamService.readTeams(null, 0, 20))
+                .isInstanceOf(BusinessException.class)
+                .extracting(ex -> ((BusinessException) ex).code())
+                .isEqualTo("FORBIDDEN");
+        verifyNoInteractions(teamRepository);
+    }
+
+    @Test
+    @DisplayName("详情读取：无查看准则时在读取团队前拒绝")
+    void readTeamRejectsWithoutViewBeforeLookup() {
+        givenOperator(Role.EMPLOYEE);
+        givenCriterion(Role.EMPLOYEE, PermissionOperation.view, PermissionResource.team, "stp:view:team");
+
+        assertThatThrownBy(() -> teamService.readTeam(21))
+                .isInstanceOf(BusinessException.class)
+                .extracting(ex -> ((BusinessException) ex).code())
+                .isEqualTo("FORBIDDEN");
+        verifyNoInteractions(teamRepository);
+    }
+
+    @Test
+    @DisplayName("详情读取：返回团队、所属部门与负责人姓名")
+    void readTeamReturnsDetail() {
+        givenOperator(Role.EMPLOYEE);
+        givenCriterion(Role.EMPLOYEE, PermissionOperation.view, PermissionResource.team, "mng:view:team");
+        Team team = OrganizationFixtures.team(21, "研发一队", DEPARTMENT_ID, 77L);
+        when(teamRepository.findByTeamIdAndStatus(21, RecordStatus.ENABLED)).thenReturn(Optional.of(team));
+        when(departmentService.findEnabledDepartment(DEPARTMENT_ID))
+                .thenReturn(Optional.of(OrganizationFixtures.department(DEPARTMENT_ID, "研发部", 100L)));
+        when(userFacts.realNameOf(77L)).thenReturn(Optional.of("张三"));
+
+        TeamDetail detail = teamService.readTeam(21);
+
+        assertThat(detail.teamId()).isEqualTo(21);
+        assertThat(detail.teamName()).isEqualTo("研发一队");
+        assertThat(detail.deptName()).isEqualTo("研发部");
+        assertThat(detail.leaderName()).isEqualTo("张三");
+    }
+
+    @Test
+    @DisplayName("详情读取：不存在或 null 标识返回 NOT_FOUND")
+    void readTeamRejectsMissingOrNullId() {
+        givenOperator(Role.EMPLOYEE);
+        givenCriterion(Role.EMPLOYEE, PermissionOperation.view, PermissionResource.team, "mng:view:team");
+        when(teamRepository.findByTeamIdAndStatus(404, RecordStatus.ENABLED)).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> teamService.readTeam(404))
+                .isInstanceOf(BusinessException.class)
+                .extracting(ex -> ((BusinessException) ex).code())
+                .isEqualTo("NOT_FOUND");
+        assertThatThrownBy(() -> teamService.readTeam(null))
+                .isInstanceOf(BusinessException.class)
+                .extracting(ex -> ((BusinessException) ex).code())
+                .isEqualTo("NOT_FOUND");
+        verify(teamRepository, never()).findByTeamIdAndStatus(null, RecordStatus.ENABLED);
+    }
+
+    @Test
+    @DisplayName("删除团队：目标不存在时返回 NOT_FOUND，不进入授权判定")
+    void deleteTeamMissingIsNotFound() {
+        givenOperator(Role.EMPLOYEE);
+        when(teamRepository.findDeptIdByTeamIdAndStatus(404, RecordStatus.ENABLED))
+                .thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> teamService.deleteTeam(404))
+                .isInstanceOf(BusinessException.class)
+                .extracting(ex -> ((BusinessException) ex).code())
+                .isEqualTo("NOT_FOUND");
+        verifyNoInteractions(departmentService, relationLifecycle);
+    }
+
+    @Test
+    @DisplayName("删除团队：null 标识与已停用目标按 NOT_FOUND 处理，不进入部门锁")
+    void deleteTeamNullAndAlreadyDisabledAreNotFound() {
+        givenOperator(Role.EMPLOYEE);
+        when(teamRepository.findDeptIdByTeamIdAndStatus(null, RecordStatus.ENABLED))
+                .thenReturn(Optional.empty());
+        when(teamRepository.findDeptIdByTeamIdAndStatus(41, RecordStatus.ENABLED))
+                .thenReturn(Optional.empty());
+
+        for (Integer teamId : new Integer[]{null, 41}) {
+            assertThatThrownBy(() -> teamService.deleteTeam(teamId))
+                    .isInstanceOf(BusinessException.class)
+                    .extracting(ex -> ((BusinessException) ex).code())
+                    .isEqualTo("NOT_FOUND");
+        }
+        verifyNoInteractions(departmentService, relationLifecycle);
+    }
+
+    @Test
+    @DisplayName("删除团队：员工在现有团队上被维护资格拒绝且不改状态")
+    void deleteTeamWithoutMaintainerIsForbidden() {
+        givenOperator(Role.EMPLOYEE);
+        Department department = OrganizationFixtures.department(DEPARTMENT_ID, "研发部", 100L);
+        Team team = OrganizationFixtures.team(21, "研发一队", DEPARTMENT_ID, 77L);
+        when(teamRepository.findDeptIdByTeamIdAndStatus(21, RecordStatus.ENABLED))
+                .thenReturn(Optional.of(DEPARTMENT_ID));
+        when(departmentService.lockEnabledDepartment(DEPARTMENT_ID)).thenReturn(department);
+        when(teamRepository.findByTeamIdAndStatus(21, RecordStatus.ENABLED)).thenReturn(Optional.of(team));
+
+        assertThatThrownBy(() -> teamService.deleteTeam(21))
+                .isInstanceOf(BusinessException.class)
+                .extracting(ex -> ((BusinessException) ex).code())
+                .isEqualTo("FORBIDDEN");
+        assertThat(team.getStatus()).isEqualTo(RecordStatus.ENABLED);
+        verify(teamRepository, never()).save(any(Team.class));
+        verifyNoInteractions(relationLifecycle);
+    }
+
+    @Test
+    @DisplayName("内部事实：标量定位有效团队，null 与非正标识不查仓储")
+    void findEnabledTeamLocationReturnsFactAndRejectsInvalidIds() {
+        TeamRepository.TeamLocation location = org.mockito.Mockito.mock(TeamRepository.TeamLocation.class);
+        when(location.getTeamId()).thenReturn(21);
+        when(location.getDeptId()).thenReturn(DEPARTMENT_ID);
+        when(location.getLeaderId()).thenReturn(77L);
+        when(teamRepository.findLocationByTeamIdAndStatus(21, RecordStatus.ENABLED))
+                .thenReturn(Optional.of(location));
+        when(teamRepository.findLocationByTeamIdAndStatus(404, RecordStatus.ENABLED))
+                .thenReturn(Optional.empty());
+
+        TeamService.TeamFact fact = teamService.findEnabledTeamLocation(21).orElseThrow();
+
+        assertThat(fact.teamId()).isEqualTo(21);
+        assertThat(fact.deptId()).isEqualTo(DEPARTMENT_ID);
+        assertThat(fact.leaderId()).isEqualTo(77L);
+        assertThat(teamService.findEnabledTeamLocation(404)).isEmpty();
+        assertThat(teamService.findEnabledTeamLocation(null)).isEmpty();
+        assertThat(teamService.findEnabledTeamLocation(0)).isEmpty();
+        verify(teamRepository, never()).findLocationByTeamIdAndStatus(null, RecordStatus.ENABLED);
     }
 }

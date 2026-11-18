@@ -105,4 +105,16 @@ class PermissionEvaluatorTest {
                     .isEqualTo(role == Role.ADMIN || role == Role.FOUNDER);
         }
     }
+
+    @Test
+    void lowerPositionCannotAuditThroughTwoArgumentEntry() {
+        assertThat(PermissionEvaluator.canAudit(employee, lead)).isFalse();
+        assertThat(PermissionEvaluator.canAudit(employee, new UserFact(4, Role.ADMIN))).isFalse();
+        assertThat(PermissionEvaluator.canAudit(employee, peer)).isFalse();
+    }
+
+    @Test
+    void companyTaskConfigurationRejectsNullRole() {
+        assertThat(PermissionEvaluator.canConfigureCompanyTasks(null)).isFalse();
+    }
 }

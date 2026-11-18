@@ -3,8 +3,14 @@ package com.pandora.server.controller;
 import com.pandora.server.requests.ApiResponse;
 import com.pandora.server.requests.AuditLogItem;
 import com.pandora.server.requests.AuditStatsResponse;
+import com.pandora.server.requests.AuthMetricsResponse;
 import com.pandora.server.requests.PageResult;
+import com.pandora.server.schema.PermissionOperation;
+import com.pandora.server.schema.PermissionResource;
 import com.pandora.server.services.AuditLogService;
+import com.pandora.server.services.AuthMetrics;
+import com.pandora.server.services.BusinessTime;
+import com.pandora.server.services.PermissionEvaluator.ResourceFacts;
 import com.pandora.server.services.PermissionService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
@@ -15,6 +21,9 @@ import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+
+import java.time.Instant;
+import java.util.List;
 
 /**
  * 系统日志只读接口。
@@ -30,10 +39,13 @@ public class AuditLogController {
 
     private final AuditLogService auditLogs;
     private final PermissionService permissions;
+    private final AuthMetrics authMetrics;
 
-    public AuditLogController(AuditLogService auditLogs, PermissionService permissions) {
+    public AuditLogController(AuditLogService auditLogs, PermissionService permissions,
+                              AuthMetrics authMetrics) {
         this.auditLogs = auditLogs;
         this.permissions = permissions;
+        this.authMetrics = authMetrics;
     }
 
     /**
@@ -73,6 +85,35 @@ public class AuditLogController {
             @RequestParam(defaultValue = "20") int size) {
         return ApiResponse.ok(auditLogs.page(permissions.currentActor(token),
                 start, end, actorKeyword, action, targetType, success, page, size));
+    }
+
+    /**
+     * 按时间与来源读取认证/防护计数。
+     *
+     * <p>先做审计查看授权，再解析时间参数，避免无权限者通过字段错误探测。
+     * {@code from}/{@code to} 在 OpenAPI 中仍是必填（{@link Parameter#required()}），
+     * 绑定层故意设为可选，使缺失参数也先经过权限判定；随后仍由解析器报字段错误。
+     * 时间窗口为 {@code [from,to)}；日志中的 {@code sourceKey} 可直接用于筛选，
+     * {@code sourceDisplay} 仅供人读，可能截断或转义，不可当作完整来源。
+     */
+    @GetMapping("/auth-metrics")
+    @Operation(summary = "按时间与来源读取认证防护计数", operationId = "auditLogAuthMetrics")
+    public ApiResponse<AuthMetricsResponse> authMetrics(
+            @RequestHeader(value = "Authorization", required = false) String token,
+            @Parameter(description = "起始时刻，带 Z/偏移的 ISO-8601；包含", required = true)
+            @RequestParam(required = false) String from,
+            @Parameter(description = "结束时刻，带 Z/偏移的 ISO-8601；不包含", required = true)
+            @RequestParam(required = false) String to,
+            @Parameter(description = "原始来源精确过滤；与 sourceKey 互斥，缺省汇总全部")
+            @RequestParam(required = false) String source,
+            @Parameter(description = "日志中的稳定来源键 h:<sha256>；与 source 互斥")
+            @RequestParam(required = false) String sourceKey) {
+        var actor = permissions.currentActor(token);
+        permissions.require(actor, PermissionOperation.view, PermissionResource.audt,
+                new ResourceFacts(null, List.of()));
+        Instant fromInstant = BusinessTime.parseApiInstant(from, "from");
+        Instant toInstant = BusinessTime.parseApiInstant(to, "to");
+        return ApiResponse.ok(authMetrics.query(fromInstant, toInstant, source, sourceKey));
     }
 
     /**

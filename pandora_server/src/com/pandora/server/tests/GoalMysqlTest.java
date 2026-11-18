@@ -37,6 +37,8 @@ class GoalMysqlTest {
     private void code(int expected, Runnable work) {
         assertEquals(expected, assertThrows(BusinessException.class, work::run).status());
     }
+// 修改输入：改本方法创建的 HTTP 原文、非法状态 CLOSED、PUT 的空白原文与“不得保存”原文；目标编号取 before.id()。
+// 角色切换和 token 在本方法内生成，改状态或内容后需同步调整 400/403/200 断言。
     @Test void httpUsesTrustedIdentityAndRejectsInvalidRequestsWithoutMutation() throws Exception {
         PermissionEvaluator.UserFact actor=user(Role.ADMIN);
         String token=users.authorization(actor);
@@ -60,6 +62,8 @@ class GoalMysqlTest {
                 .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.status().isOk());
         assertEquals(before,service.get(actor,before.id()));
     }
+// 修改输入：改 service.create(admin, "原文\n保留") 的原文，以及后续 edit/archive/disable 使用的 goal.id() 和 revision(admin)。
+// 五种角色由本类 GoalMysqlTest.user(role) 生成，主页版本由 revision(admin) 读取；归档与逻辑删除在方法内推进，改流程后需同步调整计数、过滤和 404 断言。
     @Test void permissionsIdentityStateAndLogicalDeletion() {
         PermissionEvaluator.UserFact admin = user(Role.ADMIN);
         GoalView goal = service.create(admin, "原文\n保留");
@@ -98,6 +102,8 @@ class GoalMysqlTest {
                 .noneMatch(view -> view.id() == goal.id()));
         assertEquals(1, jdbc.queryForObject("select count(*) from goal where id=? and disabled=true", Integer.class, goal.id()));
     }
+// 修改输入：改 service.create 创建的一、二、三原文，以及 configure 的编号顺序 [third, first, second]。
+// 后续重复、11 个编号、Long.MAX_VALUE、旧版本和归档引用均在方法内构造；主页版本由本类 revision(admin) 读取，改顺序或数据后需同步调整顺序与 400/404/409 断言。
     @Test void orderedConfigurationValidationAndCompaction() {
         PermissionEvaluator.UserFact admin = user(Role.FOUNDER);
         long first = service.create(admin, "一").id(), second = service.create(admin, "二").id(), third = service.create(admin, "三").id();
@@ -117,6 +123,8 @@ class GoalMysqlTest {
         assertEquals(List.of(second), service.home(admin).goals().stream().map(GoalView::id).toList());
         assertEquals(10, jdbc.queryForObject("select count(*) from goal_home_slot", Integer.class));
     }
+// 修改输入：改 service.create(actor, "事务原文") 的原文，以及 configure 使用的 original.id() 和 home.revision()。
+// 失败由事务内抛出的 IllegalStateException 触发；主页版本由本类 revision(actor) 读取，改前置后需同步调整回滚后的目标与主页断言。
     @Test void rollbackRestoresStateTimestampAndConfiguration() {
         PermissionEvaluator.UserFact actor = user(Role.ADMIN);
         GoalView original = service.create(actor, "事务原文");
@@ -147,6 +155,8 @@ class GoalMysqlTest {
             assertEquals(revision+1, home.revision());
         } finally { pool.shutdownNow(); }
     }
+// 修改输入：改 service.create 的“分页一/分页二”原文、首次 page 的 0/2、循环页码与每页数量，以及归档和极大页码查询参数。
+// 数据库已有目标会影响跨页总数，测试角色由本类 user(Role.ADMIN) 生成；改分页参数后需同步调整不重不漏和末页断言。
     @Test void stableDatabasePaginationAndFiltering() {
         PermissionEvaluator.UserFact actor=user(Role.ADMIN);
         service.create(actor,"分页一"); service.create(actor,"分页二");
@@ -183,5 +193,16 @@ class GoalMysqlTest {
                 jdbc.update("update goal set state='CLOSED' where id=?", goal.id()));
 
         assertEquals(GoalState.IN_PROGRESS, service.get(actor, goal.id()).state());
+    }
+// 修改输入：改服务调用中 ghost 的创建者编号 Long.MAX_VALUE 和原文“孤立目标”。
+// ghost 在本方法构造，改编号或原文后需同步调整 NOT_FOUND 与目标总数不变断言。
+    @Test void createRejectsUnknownCreatorWithoutPersistingOrphanGoal() {
+        long before = jdbc.queryForObject("select count(*) from goal", Long.class);
+        PermissionEvaluator.UserFact ghost =
+                new PermissionEvaluator.UserFact(Long.MAX_VALUE, Role.ADMIN);
+
+        assertEquals("NOT_FOUND", assertThrows(BusinessException.class,
+                () -> service.create(ghost, "孤立目标")).code());
+        assertEquals(before, jdbc.queryForObject("select count(*) from goal", Long.class));
     }
 }

@@ -55,7 +55,7 @@ def maven(*args):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('check', choices=['specs', 'infrastructure', 'backend', 'frontend', 'frontend-build', 'frontend-android-plugin', 'contract'])
+    parser.add_argument('check', choices=['specs', 'infrastructure', 'backend', 'frontend', 'frontend-build', 'frontend-android-plugin', 'contract', 'contract-skeleton'])
     args = parser.parse_args()
     try:
         if args.check == 'specs':
@@ -94,6 +94,8 @@ def main():
                  '--project', str(directory)], cwd=ROOT)
         elif args.check == 'contract':
             run([sys.executable, 'scripts/ci/check_contract.py'])
+        elif args.check == 'contract-skeleton':
+            run([sys.executable, 'scripts/ci/check_contract_skeleton.py'])
     except (OSError, RuntimeError, subprocess.CalledProcessError) as exc:
         parser.exit(1, f'Check failed: {exc}\n')
 

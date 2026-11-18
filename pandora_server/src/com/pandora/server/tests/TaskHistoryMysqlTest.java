@@ -79,14 +79,86 @@ class TaskHistoryMysqlTest {
             jdbc.update("delete from app_user where user_id=?",id);
         }
     }
+    // 修改输入：改本方法 create() 生成的基础任务、两次 edit(id,"第二版") 的名称，以及 versions(...) 的页码和每页条数。
+    // 基础名称“历史原文”和时间 at(8)/at(10) 由本类 create() 经 TaskFixture.createRequest 生成；编辑时间 at(9)/at(11) 由 edit() 经 TaskFixture.editRequest 生成。
     @Test void recordsImmutableVersionsAndDeduplicates() {
         long id=create(); assertEquals(1,count(id));
         var original=oldest(id); edit(id,"第二版"); edit(id,"第二版");
         assertEquals(2,count(id));
         assertEquals("历史原文",history.detail(admin,id,original.version().id()).snapshot().name());
+        assertTrue(history.detail(admin,id,original.version().id()).canRestore());
         assertEquals(2,history.versions(admin,id,0,1).total());
         assertFalse(history.versions(admin,id,0,1).last());
     }
+    // 修改输入：改本方法 create() 的任务名、tasks(...) 的关键词/页码/每页条数，以及 x.repeat(201) 和页码 -1 的边界值。
+    // 基础任务“历史原文”和时间 at(8)/at(10) 由本类 create() 经 TaskFixture.createRequest 生成。
+    @Test void administratorTaskDirectoryFiltersKeywordAndValidatesBoundaries() {
+        long id=create();
+        var matched=history.tasks(admin,"历史",0,20);
+        assertEquals(1,matched.total());
+        assertEquals(id,matched.items().get(0).id());
+        var page=history.tasks(admin,"历史",0,1);
+        assertEquals(1,page.total());
+        assertEquals(1,page.items().size());
+        assertTrue(page.last());
+        assertTrue(history.tasks(admin,"  ",0,1).items().size()<=1);
+        assertEquals("VALIDATION_FAILED",assertThrows(BusinessException.class,
+                ()->history.tasks(admin,"x".repeat(201),0,20)).code());
+        assertEquals(ErrorCode.VALIDATION_FAILED,assertThrows(ApiException.class,
+                ()->history.tasks(admin,null,-1,20)).getCode());
+    }
+    // 修改输入：改本方法 size 数据集 List.of(1,2,50,99,100) 及步长 1、越界值 0/101，keyword 长度数据集 List.of(0,1,100,199,200) 和越界 201，以及页码 -1。
+    // 基础任务“历史原文”由 create() 经 TaskFixture.createRequest 生成。
+    @Test void historyPagingUsesDocumentedSizeAndKeywordBounds() {
+        long id=create();
+        // size 合法区间 [1,100]，step=1：min、min+step、nominal、max-step、max。
+        for(int size:List.of(1,2,50,99,100)) {
+            var taskPage=history.tasks(admin,"历史",0,size);
+            assertEquals(1,taskPage.total());
+            assertEquals(1,taskPage.items().size());
+            var versionPage=history.versions(admin,id,0,size);
+            assertEquals(1,versionPage.total());
+            assertEquals(1,versionPage.items().size());
+        }
+        // 越界 size 0/101 在读取前拒绝，并指明 size；版本列表同口径。
+        for(int size:List.of(0,101)) {
+            var taskError=assertThrows(ApiException.class,()->history.tasks(admin,"历史",0,size));
+            assertEquals(ErrorCode.VALIDATION_FAILED,taskError.getCode());
+            assertTrue(taskError.getFields().containsKey("size"));
+            var versionError=assertThrows(ApiException.class,()->history.versions(admin,id,0,size));
+            assertEquals(ErrorCode.VALIDATION_FAILED,versionError.getCode());
+            assertTrue(versionError.getFields().containsKey("size"));
+        }
+        var pageError=assertThrows(ApiException.class,()->history.versions(admin,id,-1,20));
+        assertEquals(ErrorCode.VALIDATION_FAILED,pageError.getCode());
+        assertTrue(pageError.getFields().containsKey("page"));
+        // strip 后 keyword 长度 [0,200]，UTF-16 单元五点：0/1/100/199/200；201 越界。
+        for(int length:List.of(0,1,100,199,200)) assertEquals(length==0?1:0,history.tasks(admin,"x".repeat(length),0,20).total());
+        assertEquals("VALIDATION_FAILED",assertThrows(BusinessException.class,
+                ()->history.tasks(admin,"x".repeat(201),0,20)).code());
+        assertEquals("NOT_FOUND",assertThrows(BusinessException.class,
+                ()->history.versions(admin,999999L,0,20)).code());
+    }
+    @Test void versionSnapshotReadsExistingTaskAndRejectsMissingIdentifiers() {
+        long id=create();
+        assertEquals("历史原文",recorder.snapshot(id).name());
+        assertEquals("历史原文",recorder.lockedSnapshot(id).name());
+        assertEquals("NOT_FOUND",assertThrows(BusinessException.class,
+                ()->recorder.snapshot(999999L)).code());
+        assertEquals("NOT_FOUND",assertThrows(BusinessException.class,
+                ()->recorder.lockedSnapshot(999999L)).code());
+    }
+    @Test void versionSnapshotPreservesAllDayOriginalTimeDirectly() {
+        long id=tasks.create(admin.id(),TaskFixture.createRequest("全天历史",at(8),at(9),true)).task().id();
+        taskIds.add(id);
+        var snapshot=recorder.snapshot(id);
+        var locked=recorder.lockedSnapshot(id);
+        assertTrue(snapshot.allDay());
+        assertEquals(snapshot.startTime(),locked.startTime());
+        assertEquals(snapshot.endTime(),locked.endTime());
+    }
+    // 修改输入：改本方法 edit(id,"第二版") 的名称、restore 请求的两个关系开关（此处均为 false），以及 create() 生成的基础任务。
+    // 基础名称“历史原文”和时间 at(8)/at(10) 由 create() 经 TaskFixture.createRequest 生成，编辑时间 at(9)/at(11) 由 edit() 经 TaskFixture.editRequest 生成；request() 复用 source 的版本号和令牌。
     @Test void restoreAppendsVersionAndOneSafeAudit() {
         long id=create(); edit(id,"第二版");
         var source=oldest(id); var restored=history.restore(admin,id,request(source,false,false));
@@ -98,6 +170,8 @@ class TaskHistoryMysqlTest {
         String audit=jdbc.queryForObject("select after_json from business_audit_log where target_id=? and action_code='TASK_RESTORE'",String.class,id);
         assertTrue(audit.contains("sourceVersionId")); assertFalse(audit.contains("detail"));
     }
+    // 修改输入：改本方法两次 edit(...) 的名称（第二次“并发编辑”用于制造过期令牌）、restore 的关系开关，以及 create() 生成的基础任务。
+    // 基础名称/时间在 create() 经 TaskFixture.createRequest 生成，编辑时间在 edit() 经 TaskFixture.editRequest 生成；request() 使用首次 oldest() 的版本号和令牌。
     @Test void staleTokenRejectsWithoutPartialWrite() {
         long id=create(); edit(id,"第二版"); var source=oldest(id); edit(id,"并发编辑");
         var ex=assertThrows(BusinessException.class,()->history.restore(admin,id,request(source,false,false)));
@@ -106,6 +180,34 @@ class TaskHistoryMysqlTest {
         assertEquals(0,jdbc.queryForObject("select count(*) from business_audit_log where target_id=? and action_code='TASK_RESTORE' and success=true",Integer.class,id));
     }
     String oldestCurrentName(long id) { return jdbc.queryForObject("select name from task where id=?",String.class,id); }
+    // 修改输入：改本方法 TaskHistoryRestoreRequest 的 versionId（此处 0）、令牌数据集 List.of("a".repeat(63),"a".repeat(65),"z".repeat(64))、null 令牌与 null 请求。
+    // 基础任务“历史原文”由 create() 经 TaskFixture.createRequest 生成，编辑“第二版”由 edit() 经 TaskFixture.editRequest 生成；source 提供有效版本号和令牌。
+    @Test void restoreValidatesVersionAndTokenFormatBeforeAnyWrite() {
+        long id=create(); edit(id,"第二版"); var source=oldest(id); long before=count(id);
+        var versionError=assertThrows(BusinessException.class,
+                ()->history.restore(admin,id,new TaskHistoryRestoreRequest(0L,source.currentToken(),false,false)));
+        assertEquals("VALIDATION_FAILED",versionError.code());
+        assertTrue(versionError.fields().containsKey("versionId"));
+        // expectedToken 是固定 64 位小写十六进制：63/65 位或非十六进制字符均越界。
+        for(String token:List.of("a".repeat(63),"a".repeat(65),"z".repeat(64))) {
+            var tokenError=assertThrows(BusinessException.class,
+                    ()->history.restore(admin,id,new TaskHistoryRestoreRequest(source.version().id(),token,false,false)));
+            assertEquals("VALIDATION_FAILED",tokenError.code());
+            assertTrue(tokenError.fields().containsKey("expectedToken"));
+        }
+        var nullToken=assertThrows(BusinessException.class,
+                ()->history.restore(admin,id,new TaskHistoryRestoreRequest(source.version().id(),null,false,false)));
+        assertEquals("VALIDATION_FAILED",nullToken.code());
+        assertTrue(nullToken.fields().containsKey("expectedToken"));
+        var nullRequest=assertThrows(BusinessException.class,()->history.restore(admin,id,null));
+        assertEquals("VALIDATION_FAILED",nullRequest.code());
+        assertTrue(nullRequest.fields().containsKey("versionId"));
+        assertEquals(before,count(id)); assertEquals("第二版",oldestCurrentName(id));
+        assertEquals(0,jdbc.queryForObject("select count(*) from business_audit_log where target_id=? and action_code='TASK_RESTORE' and success=true",Integer.class,id));
+    }
+    // 修改输入：改本方法 user(Role.FOUNDER) 的角色、各调用传入的 actor/task/version，以及 other=create() 生成的另一任务。
+    // 创始人用户由本类 user() 调用 ModuleTestConfiguration.TestUsers.create 并写入 TestDatabaseFixtures；基础任务由 create() 经 TaskFixture.createRequest 生成。
+    // 改角色会改变 FORBIDDEN 预期，需同步调整断言。
     @Test void rejectsFounderAndCrossTaskVersion() {
         long id=create(); var founder=user(Role.FOUNDER);
         assertEquals("FORBIDDEN",assertThrows(BusinessException.class,()->history.tasks(founder,null,0,20)).code());
@@ -114,8 +216,11 @@ class TaskHistoryMysqlTest {
         assertEquals("FORBIDDEN",assertThrows(BusinessException.class,()->history.detail(founder,id,source.version().id())).code());
         assertEquals("FORBIDDEN",assertThrows(BusinessException.class,()->history.restore(founder,id,request(source,false,false))).code());
         long other=create();
+        assertEquals("NOT_FOUND",assertThrows(BusinessException.class,()->history.detail(admin,other,source.version().id())).code());
         assertEquals("NOT_FOUND",assertThrows(BusinessException.class,()->history.restore(admin,other,request(source,false,false))).code());
     }
+    // 修改输入：改本方法 person=user(Role.EMPLOYEE) 的人员、replaceAssignees 的关联人、edit(id,"新内容")、jdbc 停用状态，以及 restore 的 true/false 关系开关。
+    // 人员由本类 user() 经 ModuleTestConfiguration/TestDatabaseFixtures 创建；基础任务由 create() 经 TaskFixture.createRequest 生成，版本令牌由 history.detail(...) 提供。
     @Test void invalidPeopleBlockSelectedRestoreButUncheckedKeepsCurrent() {
         var person=user(Role.EMPLOYEE); long id=create();
         tasks.replaceAssignees(admin.id(),id,List.of(person.id()));
@@ -129,6 +234,8 @@ class TaskHistoryMysqlTest {
         var result=history.restore(admin,id,request(source,false,false));
         assertTrue(result.snapshot().assignees().isEmpty());
     }
+    // 修改输入：改本方法 TagWrite 的标签名/颜色、tags.mark 的启用状态、edit(id,"新内容")、jdbc 停用标签，以及 restore 的 false/true 关系开关。
+    // 标签创建者由 user(Role.FOUNDER) 提供；基础任务由 create() 经 TaskFixture.createRequest 生成，版本令牌由 history.detail(...) 提供。
     @Test void invalidTagsBlockSelectedRestoreAndRollback() {
         long id=create(); var tag=tags.create(user(Role.FOUNDER),new TagWrite("历史标签-"+UUID.randomUUID(),"#FF0000")); tagIds.add(tag.tagId());
         tags.mark(admin,TargetType.TASK,id,tag.tagId(),true);
@@ -139,6 +246,8 @@ class TaskHistoryMysqlTest {
         assertEquals(before,count(id)); assertEquals("新内容",oldestCurrentName(id));
         assertTrue(history.restore(admin,id,request(source,false,false)).snapshot().tags().isEmpty());
     }
+    // 修改输入：改本方法 tags.create 的 a/b 标签名与颜色、tags.mark 的选择/移除/重加顺序、edit 与 restore 的 false/true 开关。
+    // 先 b 后 a 的顺序由两条 tags.mark 调用决定，改顺序会改变 [2,1] 预期；基础任务由 create() 经 TaskFixture.createRequest 生成。
     @Test void tagHistoryPreservesSelectionOrderAcrossReaddAndRestore() {
         long id=create(); var founder=user(Role.FOUNDER);
         var a=tags.create(founder,new TagWrite("order-A-"+UUID.randomUUID(),"#112233"));
@@ -175,12 +284,16 @@ class TaskHistoryMysqlTest {
         assertEquals(before,count(id));
         assertEquals(0,jdbc.queryForObject("select count(*) from business_audit_log where target_id=? and action_code='TASK_RESTORE' and success=true",Integer.class,id));
     }
+    // 修改输入：改本方法 edit(id,"第二版")、jdbc 状态 CLOSED、restore 的关系开关；基础任务由 create() 经 TaskFixture.createRequest 生成。
+    // 改任务状态会改变可恢复结果和 STATE_CONFLICT 预期，需同步调整断言。
     @Test void completedTaskCannotBeRestored() {
         long id=create(); edit(id,"第二版"); jdbc.update("update task set status='CLOSED' where id=?",id);
         var source=oldest(id); assertFalse(source.canRestore());
         assertEquals("STATE_CONFLICT",assertThrows(BusinessException.class,()->history.restore(admin,id,request(source,false,false))).code());
         assertEquals(2,count(id));
     }
+    // 修改输入：改本方法 edit(id,"第二版")、并发线程数 2（Executors.newFixedThreadPool(2)）、restore 的关系开关；基础任务由 create() 经 TaskFixture.createRequest 生成。
+    // source 的版本号和令牌由 oldest() 提供；改线程数或令牌来源会改变“1 成功、1 冲突”的预期。
     @Test void concurrentRestoresUsingSameTokenHaveExactlyOneWinner() throws Exception {
         long id=create(); edit(id,"第二版"); var source=oldest(id); var start=new CountDownLatch(1);
         var pool=Executors.newFixedThreadPool(2);
@@ -191,6 +304,8 @@ class TaskHistoryMysqlTest {
             assertEquals(1,Collections.frequency(results,"OK")); assertEquals(1,Collections.frequency(results,"STATE_CONFLICT")); assertEquals(3,count(id));
         } finally { pool.shutdownNow(); }
     }
+    // 修改输入：改本方法 GET 地址 /api/admin/task-history 与 Authorization 用户（无凭据、user(Role.FOUNDER)、admin）。
+    // 用户由本类 user() 经 ModuleTestConfiguration.TestUsers 创建；改角色会改变 401/403/200 预期。
     @Test void httpRequiresAuthenticationAndAdministrator() throws Exception {
         http.perform(get("/api/admin/task-history")).andExpect(status().isUnauthorized());
         http.perform(get("/api/admin/task-history").header("Authorization",users.authorization(user(Role.FOUNDER))))
@@ -198,6 +313,8 @@ class TaskHistoryMysqlTest {
         http.perform(get("/api/admin/task-history").header("Authorization",users.authorization(admin)))
                 .andExpect(status().isOk());
     }
+    // 修改输入：改本方法 person=user(Role.EMPLOYEE)、TagWrite 的标签名/颜色、replaceAssignees/tags.mark 的有效关系、edit(id,"新内容") 与 restore 的 true/true 开关。
+    // 人员和标签创建者由 user() 经 ModuleTestConfiguration/TestDatabaseFixtures 创建；基础任务由 create() 经 TaskFixture.createRequest 生成，source 由 history.detail(...) 提供。
     @Test void restoresSelectedValidPeopleAndTags() {
         long id=create(); var person=user(Role.EMPLOYEE);
         var tag=tags.create(user(Role.FOUNDER),new TagWrite("有效标签-"+UUID.randomUUID(),"#FF0000")); tagIds.add(tag.tagId());
@@ -229,6 +346,8 @@ class TaskHistoryMysqlTest {
         assertEquals(source.snapshot().createdTime(),result.snapshot().createdTime());
         assertEquals("完整正文",result.snapshot().detail());
     }
+    // 修改输入：改本方法员工 tasks.create 的 TaskFixture.createRequest("员工原文",at(8),at(10),...) 与 tasks.edit 的 TaskFixture.editRequest("员工新版本",at(9),at(11))，以及 restore 的关系开关。
+    // 员工由 user(Role.EMPLOYEE) 经 ModuleTestConfiguration/TestDatabaseFixtures 创建；source 的旧版本状态 PENDING_REVIEW 由上述创建/编辑决定。
     @Test void administratorRestoreOfEmployeeTaskUsesActorExemptionOnce() {
         var employee=user(Role.EMPLOYEE);
         long id=tasks.create(employee.id(),TaskFixture.createRequest("员工原文",at(8),at(10),List.of())).task().id();

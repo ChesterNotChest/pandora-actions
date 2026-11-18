@@ -19,23 +19,28 @@ public class GoalService {
     private final PermissionService permissions;
     private final Clock clock;
     private final AdminAuditRecorder audit;
+    private final UserFacts users;
 
-    /** 既有直接构造测试兼容；生产装配使用带审计的构造器。 */
-    @Deprecated
-    public GoalService(GoalRepository goals, GoalHomeRepository homes, GoalHomeSlotRepository slots,
-                       PermissionService permissions, Clock clock) {
-        this(goals, homes, slots, permissions, clock, AdminAuditRecorder.NOOP);
-    }
-
+    /**
+     * 生产与测试统一装配：用户事实是创建者存在性校验的必需依赖，
+     * 不提供省略该依赖的构造路径，避免绕过服务层校验。
+     */
     @Autowired
     public GoalService(GoalRepository goals, GoalHomeRepository homes, GoalHomeSlotRepository slots,
-                       PermissionService permissions, Clock clock, AdminAuditRecorder audit) {
+                       PermissionService permissions, Clock clock, AdminAuditRecorder audit,
+                       UserFacts users) {
         this.goals = goals; this.homes = homes; this.slots = slots;
         this.permissions = permissions; this.clock = clock; this.audit = audit;
+        this.users = java.util.Objects.requireNonNull(users, "users");
     }
     private void require(PermissionEvaluator.UserFact actor, PermissionOperation operation) {
         permissions.require(actor, operation,
                 PermissionResource.goal, new PermissionEvaluator.ResourceFacts(null, List.of()));
+    }
+    private void requireExistingCreator(PermissionEvaluator.UserFact actor) {
+        if (!users.exists(actor.id())) {
+            throw BusinessException.notFound();
+        }
     }
     private static GoalView view(Goal goal) {
         return new GoalView(goal.getId(), goal.getContent(), goal.getCreatorId(), goal.getEditedAt(), goal.getState());
@@ -69,7 +74,9 @@ public class GoalService {
     public GoalView create(PermissionEvaluator.UserFact actor, String content) {
         AuditEvent failure = AuditEvent.failure(actor.id(), AuditAction.GOAL_CREATE, null, AuditSnapshot.empty());
         try {
-            require(actor, PermissionOperation.edit); content(content);
+            require(actor, PermissionOperation.edit);
+            requireExistingCreator(actor);
+            content(content);
             Goal saved = goals.save(new Goal(content, actor.id(), now()));
             audit.record(actor.id(), AuditAction.GOAL_CREATE, saved.getId(),
                     AuditSnapshot.empty(), AuditSnapshots.goal(saved));

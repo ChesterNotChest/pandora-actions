@@ -83,7 +83,8 @@ Spec: [spec.md](spec.md)
 #### Scenario: 最近十天中有缺席日期
 - Test/check:
   - [X] pandora_server/src/com/pandora/server/tests/JournalMysqlTest.java::queriesUseTenCalendarDaysStablePagesAndHierarchy
-- Assertion scope: 种 0/2/5/9/10 天数据后 `total=4`，两页倒序返回实际存在的四天，第 10 天被排除、不伪造补足十条。
+  - [X] pandora_server/src/com/pandora/server/tests/JournalReaderBoundaryTest.java::recentUsesInclusiveTenDayWindow
+- Assertion scope: 种 0/2/5/9/10 天数据后 `total=4`，两页倒序返回实际存在的四天，第 10 天被排除、不伪造补足十条；单元测试直接断言 `recent` 以 today-9 至 today 作为计数窗口。
 
 #### Scenario: 日期区间越界
 - Test/check:
@@ -106,7 +107,9 @@ Spec: [spec.md](spec.md)
 #### Scenario: 聚合不扩大查看范围
 - Test/check:
   - [X] pandora_server/src/com/pandora/server/tests/JournalMysqlTest.java::queryScopeUsesCurrentRoleFactsBeforeCountingPagingAndAggregation
-- Assertion scope: 职位提升后 page 返回 403 且 greenWall 求和减 1，空 scope 返回 0/空集合；peer 日志不计入聚合。
+  - [X] pandora_server/src/com/pandora/server/tests/JournalReaderBoundaryTest.java::greenWallRejectsNoJournalViewCriterionWithoutReadingRepository
+- Assertion scope: 职位提升后 page 返回 403 且 greenWall 求和减 1，空 scope 返回 0/空集合，peer 日志不计入聚合；同时用 Mock 权限仓储构造 `EMPLOYEE` 的 `jrnl:view` 缺行（等价于 `stp`），直接调用 `greenWall` 返回 `FORBIDDEN`/403，且不访问日志、创建人、标签仓储，证明拒绝先于任何读取短路。
+- Coverage note: 生产种子矩阵五个职位均为 `hie`/`mng`；MySQL 用例验证真实范围收窄，Mock 用例构造真实拒绝分支，不代表生产职位默认触发；无 HTTP 403 映射断言。
 
 ### Requirement: 日志业务异常按统一错误族映射
 
@@ -148,8 +151,9 @@ Spec: [spec.md](spec.md)
 - Test/check:
   - [X] pandora_server/src/com/pandora/server/tests/JournalMysqlTest.java::subordinateListExcludesSelfAndHigherPositions
   - [X] pandora_server/src/com/pandora/server/tests/JournalControllerTest.java::@DisplayName("下级日志列表：缺省日期与分页交给读取器，响应带创建人姓名与职位")
-  - [ ] 覆盖缺口：未断言多页结果、缺省「最近十个业务日」边界与同日按 id 兜底排序（旧计划的 planned 用例 subordinateDefaultTenBusinessDaysEmptyFilterAndTieOrdering 仍不存在）。
-- Assertion scope: team_lead 只读到本人负责的 1 名下属、`total=1`，每条含姓名/职位/日期；controller 断言缺省日期与分页交由读取器并映射响应字段。
+  - [X] pandora_server/src/com/pandora/server/tests/JournalReaderBoundaryTest.java::subordinateDefaultWindowUsesInclusiveTenDays
+  - [ ] 覆盖缺口：未断言多页结果与同日按 id 兜底排序（旧计划的 planned 用例 subordinateDefaultTenBusinessDaysEmptyFilterAndTieOrdering 仍不存在）。
+- Assertion scope: team_lead 只读到本人负责的 1 名下属、`total=1`，每条含姓名/职位/日期；controller 断言缺省日期与分页交由读取器并映射响应字段；单元测试断言缺省下级窗口为 today-9 至 today。
 
 #### Scenario: 本人日志不在该列表
 - Test/check:
@@ -169,8 +173,9 @@ Spec: [spec.md](spec.md)
 
 #### Scenario: 无查看权
 - Test/check:
-  - [ ] 覆盖缺口：`jrnl` 查看矩阵中没有任何职位配置为 `stp`（V2__role_permissions.sql 五职位均为 `hie`/`mng`），`JournalAccess.scope` 的拒绝分支无可构造路径，也无测试守护。
-- Assertion scope: 无自动化断言。检查范围为对 `pandora_server/src/resources/db/migration/V2__role_permissions.sql` 与 `JournalAccess` 源码的人工复核：查看矩阵无 `stp` 配置，拒绝分支当前不可构造。
+  - [X] pandora_server/src/com/pandora/server/tests/JournalReaderBoundaryTest.java::subordinateListRejectsNoJournalViewCriterion
+- Assertion scope: 该单元用例用 Mock 权限仓储构造 `EMPLOYEE` 的 `jrnl:view` 缺行（等价于 `stp`），调用看下级日志入口返回 `FORBIDDEN`/403，且不访问日志仓储；证明 `JournalAccess.scope` 的拒绝分支可构造并被守护。
+- Coverage note: 生产种子矩阵五个职位均为 `hie`/`mng`，该用例通过 Mock 权限矩阵构造真实拒绝分支，不代表生产职位默认会触发；无 HTTP 403 映射断言。
 
 ### Requirement: 下级日志按人员日期筛选
 

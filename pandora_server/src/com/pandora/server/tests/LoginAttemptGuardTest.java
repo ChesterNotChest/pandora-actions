@@ -6,6 +6,7 @@ import org.junit.jupiter.api.Test;
 
 import java.time.Duration;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -82,6 +83,60 @@ class LoginAttemptGuardTest {
 
         assertTrue(guard.guardFor("admin", "198.51.100.21").isPresent());
         assertFalse(guard.guardFor("Admin", "198.51.100.21").isPresent());
+    }
+
+    @Test
+    @DisplayName("空账号或空来源不匹配任何防护桶")
+    void blankKeysNeverReportAGuard() {
+        LoginAttemptGuard guard = new LoginAttemptGuard(clock, 2, 2, 60, 10, 30);
+
+        guard.recordFailure("alice", "203.0.113.90");
+        guard.recordFailure("alice", "203.0.113.90");
+
+        assertTrue(guard.guardFor("", "203.0.113.90").isPresent(), "空账号仍应看到来源锁");
+        assertTrue(guard.guardFor(null, "203.0.113.90").isPresent(), "null 账号仍应看到来源锁");
+        assertTrue(guard.guardFor("alice", " ").isPresent(), "空来源仍应看到账号锁");
+        assertTrue(guard.guardFor("alice", null).isPresent(), "null 来源仍应看到账号锁");
+        assertFalse(guard.guardFor("", " ").isPresent(), "两个空键都不命中任何桶");
+        assertFalse(guard.guardFor(null, null).isPresent(), "两个 null 键都不命中任何桶");
+    }
+
+    @Test
+    @DisplayName("成功清理传 null 账号是空操作，不清除其他账号的防护")
+    void nullSuccessDoesNotClearAnyAccountBucket() {
+        LoginAttemptGuard guard = new LoginAttemptGuard(clock, 2, 10, 60, 10, 30);
+
+        guard.recordFailure("alice", "198.51.100.31");
+        guard.recordFailure("alice", "198.51.100.31");
+        guard.recordSuccess(null);
+        guard.recordSuccess(" ");
+
+        assertTrue(guard.guardFor("alice", "198.51.100.31").isPresent(),
+                "null/空白账号不能清除 alice 的账号锁");
+    }
+
+    @Test
+    @DisplayName("被拒绝的尝试继续计数并延长防护，但不超过恢复上限")
+    void rejectedAttemptsKeepCountingAndExtendUntilRecoveryCap() {
+        LoginAttemptGuard guard = new LoginAttemptGuard(clock, 1, 10, 60, 10, 30);
+
+        guard.recordRejected("alice", "source");
+        assertTrue(guard.guardFor("alice", "source").isPresent());
+        assertEquals(Duration.ofSeconds(10), guard.guardFor("alice", "source").orElseThrow());
+
+        clock.advance(Duration.ofSeconds(8));
+        guard.recordRejected("alice", "source");
+        assertEquals(Duration.ofSeconds(10), guard.guardFor("alice", "source").orElseThrow(),
+                "再次被拒绝应重新计数并把防护延到当前 + 锁定时长");
+
+        clock.advance(Duration.ofSeconds(12));
+        assertTrue(guard.guardFor("alice", "source").isEmpty(),
+                "延长后仍应在锁定时长结束、上限未到之前恢复");
+
+        guard.recordRejected("alice", "source");
+        clock.advance(Duration.ofSeconds(31));
+        assertTrue(guard.guardFor("alice", "source").isEmpty(),
+                "恢复上限之后不再延长");
     }
 
     @Test

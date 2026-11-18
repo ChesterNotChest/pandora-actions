@@ -1,0 +1,29 @@
+﻿{
+    "note":  "Migration and case tests require TEST_DB_NAME; report tests used a global count and saw unrelated isolated database rows. These are not recorded as passed; targeted fixes and reruns follow.",
+    "failures":  2,
+    "command":  "mvnw -B -ntp -Dspring.datasource.password= clean verify",
+    "errors":  9,
+    "source_commit":  "bdc57cc6796efaca45b739f0c013de2b4a6cb5f4",
+    "mysql_enabled":  true,
+    "result":  "BUILD FAILURE",
+    "test_db_name_set":  false,
+    "skipped":  1,
+    "tests":  1647,
+    "database":  "isolated local MySQL pandora_test_b1",
+    "rerun":  {
+                  "source_commit":  "688dc96e",
+                  "command":  "mvnw.cmd -B -ntp -Dspring.datasource.password= clean verify",
+                  "mysql_enabled":  true,
+                  "database":  "isolated local MySQL pandora_test_b1",
+                  "migration_database":  "pandora_test_pr75_migration",
+                  "test_db_name_set":  true,
+                  "tests":  1647,
+                  "failures":  0,
+                  "errors":  0,
+                  "skipped":  1,
+                  "skipped_test":  "ReportRevisionRealModelTest: AI_REAL_MODEL_TEST not configured",
+                  "result":  "BUILD SUCCESS",
+                  "finished_at":  "2026-11-18T02:52:21+08:00",
+                  "log":  ".cache/pr75-full-retry-20261118.log"
+              }
+}

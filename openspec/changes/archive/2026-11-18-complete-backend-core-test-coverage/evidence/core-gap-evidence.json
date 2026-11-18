@@ -1,0 +1,291 @@
+{
+  "schemaVersion": 1,
+  "kind": "core-method-gap-evidence",
+  "generatedAt": "2026-11-18T00:43:03+08:00",
+  "workspace": {
+    "path": "E:/AI/pandora-actions/.cache/pr75-evidence-gaps",
+    "branch": "work/pr75-evidence-gaps",
+    "baseCommit": "ff8ee31a85d975ee1a4d045dca0f3d6e0f440070",
+    "mainWorkspace": "E:/AI/pandora-actions",
+    "mainWorkspaceModified": false,
+    "pushed": false
+  },
+  "sourceReport": "E:/AI/pandora-actions/openspec/changes/complete-backend-core-test-coverage/evidence/后端核心业务测试用例报告.md",
+  "targetedRun": {
+    "command": "mvn -B -ntp -f pandora_server/pom.xml -Dtest=AuthenticationPermissionAuditBoundaryTest,DailyItemRangeSqliteTest,DailyItemServiceTest,DepartmentServiceTest,LoginAttemptGuardTest,OrganizationJournalTagBoundaryTest,PermissionEvaluatorTest,RelationLifecycleSqliteTest,TeamServiceTest,UserDepartmentServiceTest,UserServiceTest test",
+    "tests": 260,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0,
+    "exitCode": 0,
+    "buildResult": "BUILD SUCCESS",
+    "log": "openspec/changes/complete-backend-core-test-coverage/evidence/targeted-run-summary.txt"
+  },
+  "cases": [
+    {
+      "caseId": "TC-B1-U-018",
+      "function": "AuthSessionService.issue(long, AuthChannel)",
+      "partition": "异常（TTL=0/-1）",
+      "input": "构造 AuthSessionService 时 sessionSeconds=0 与 -1；不进入 issue",
+      "expected": "构造阶段 IllegalArgumentException，不签发任何会话",
+      "test": "AuthenticationPermissionAuditBoundaryTest#issueRejectsNonPositiveTtlBoundary",
+      "executedInTargetedRun": true,
+      "status": "passed",
+      "note": "有效期校验位于构造器；无效 TTL 下 issue 在设计上不可达，未伪造 issue 调用。既有测试直接断言该真实边界。"
+    },
+    {
+      "caseId": "TC-B1-U-024",
+      "function": "UserService.list(UserFact,int,int,String)",
+      "partition": "异常（无查看权）",
+      "input": "四参重载，操作者无 user view 准则",
+      "expected": "FORBIDDEN，且不执行内容查询",
+      "test": "UserServiceTest#legacyListRequiresViewPermissionBeforeQuery",
+      "executedInTargetedRun": true,
+      "status": "passed"
+    },
+    {
+      "caseId": "TC-B1-U-054",
+      "function": "LoginAttemptGuard.guardFor(String,String)",
+      "partition": "异常/边界（空账号、空来源）",
+      "input": "账号与来源分别为空串、空白、null，同时另有真实账号/来源锁",
+      "expected": "空键不匹配任何桶；仍能通过另一有效维度看到锁",
+      "test": "LoginAttemptGuardTest#blankKeysNeverReportAGuard",
+      "executedInTargetedRun": true,
+      "status": "passed"
+    },
+    {
+      "caseId": "TC-B1-U-060",
+      "function": "LoginAttemptGuard.recordSuccess(String)",
+      "partition": "异常（null 账号）",
+      "input": "alice 已触发账号锁；recordSuccess(null) 与 recordSuccess(空白账号)",
+      "expected": "空操作，不清除 alice 的锁",
+      "test": "LoginAttemptGuardTest#nullSuccessDoesNotClearAnyAccountBucket",
+      "executedInTargetedRun": true,
+      "status": "passed"
+    },
+    {
+      "caseId": "TC-B1-U-063",
+      "function": "LoginAttemptGuard.recordRejected(String,String)",
+      "partition": "边界（拒绝后继续计数）",
+      "input": "阈值 1；首次拒绝后在锁定期内再次 recordRejected，再越过恢复上限",
+      "expected": "再次计入并延长到当前+锁定时长；到期恢复；上限后不再延长",
+      "test": "LoginAttemptGuardTest#rejectedAttemptsKeepCountingAndExtendUntilRecoveryCap",
+      "executedInTargetedRun": true,
+      "status": "passed"
+    },
+    {
+      "caseId": "TC-B1-P-012",
+      "function": "PermissionEvaluator.canAudit(UserFact,UserFact)",
+      "partition": "异常（低职位审批）",
+      "input": "员工审批团队长/管理员；员工审批同级",
+      "expected": "两参入口返回 false",
+      "test": "PermissionEvaluatorTest#lowerPositionCannotAuditThroughTwoArgumentEntry",
+      "executedInTargetedRun": true,
+      "status": "passed"
+    },
+    {
+      "caseId": "TC-B1-P-021",
+      "function": "PermissionEvaluator.canConfigureCompanyTasks(Role)",
+      "partition": "异常（null role）",
+      "input": "null",
+      "expected": "返回 false，无业务异常",
+      "test": "PermissionEvaluatorTest#companyTaskConfigurationRejectsNullRole",
+      "executedInTargetedRun": true,
+      "status": "passed"
+    },
+    {
+      "caseId": "TC-B1-A-001",
+      "function": "AuditLogService.page(UserFact,String,String,String,String,String,int,int)",
+      "partition": "正常（筛选与分页同源）",
+      "input": "日期 2026-11-10..2026-11-17、actorKeyword=\" alice \"、TAG_CREATE、TAG、page=1、size=2",
+      "expected": "count 与 page 使用同一 from/to/关键词/动作/目标；total=5、items=1、last=false",
+      "test": "AuthenticationPermissionAuditBoundaryTest#auditPageUsesSameFilterSetForCountAndPage",
+      "executedInTargetedRun": true,
+      "status": "passed"
+    },
+    {
+      "caseId": "TC-B1-A-004",
+      "function": "AuditLogService.page(...,Boolean,int,int)",
+      "partition": "正常（结果筛选）",
+      "input": "success=true 与 success=false 分别读取",
+      "expected": "count/page 都以同一 success 值过滤，返回各自结果",
+      "test": "AuthenticationPermissionAuditBoundaryTest#auditPageSeparatesSucceededAndFailedRows",
+      "executedInTargetedRun": true,
+      "status": "passed"
+    },
+    {
+      "caseId": "TC-B1-A-005",
+      "function": "AuditLogService.page(...,Boolean,int,int)",
+      "partition": "正常（筛选+分页）",
+      "input": "关键词、动作、目标、结果、page=1、size=2 同时给出",
+      "expected": "列表与 total 使用同一最终集合，offset=(page*size)",
+      "test": "AuthenticationPermissionAuditBoundaryTest#auditPageUsesSameFilterSetForCountAndPage",
+      "executedInTargetedRun": true,
+      "status": "passed"
+    },
+    {
+      "caseId": "TC-B1-A-006",
+      "function": "AuditLogService.page(...,Boolean,int,int)",
+      "partition": "异常（非管理员）",
+      "input": "EMPLOYEE 调用列表读取",
+      "expected": "FORBIDDEN，仓储零交互，不返回 total",
+      "test": "AuthenticationPermissionAuditBoundaryTest#auditPageRejectsNonAdminBeforeReadingRows",
+      "executedInTargetedRun": true,
+      "status": "passed"
+    },
+    {
+      "caseId": "TC-B1-A-007",
+      "function": "AuditLogService.stats(UserFact)",
+      "partition": "正常（统计独立于列表条件）",
+      "input": "先带筛选/分页读取列表，再调用 stats",
+      "expected": "stats 只查询固定 364 天窗口，不继承列表条件；总量按分日求和",
+      "test": "AuthenticationPermissionAuditBoundaryTest#auditStatsIgnoreListFilters",
+      "executedInTargetedRun": true,
+      "status": "passed"
+    },
+    {
+      "caseId": "TC-B1-A-009",
+      "function": "AuditLogService.stats(UserFact)",
+      "partition": "异常（统计查询失败）",
+      "input": "countDailyByBusinessDate 抛 IllegalStateException",
+      "expected": "异常原样冒泡，不伪装为全零",
+      "test": "AuthenticationPermissionAuditBoundaryTest#auditStatsPropagatesQueryFailure",
+      "executedInTargetedRun": true,
+      "status": "passed"
+    },
+    {
+      "caseId": "TC-B1-A-021",
+      "function": "JpaAdminAuditRecorder.failure(AuditEvent,RuntimeException)",
+      "partition": "异常（失败审计自身写入异常）",
+      "input": "AuditFailureWriter.write 抛 IllegalStateException；原始业务异常为 VALIDATION_FAILED",
+      "expected": "不抛出审计异常，原始业务错误不被覆盖",
+      "test": "AuthenticationPermissionAuditBoundaryTest#failureAuditWriteErrorDoesNotOverwriteOriginalBusinessError",
+      "executedInTargetedRun": true,
+      "status": "passed"
+    },
+    {
+      "caseId": "TC-B1-A-024",
+      "function": "AuditFailureWriter.write(AuditEvent)",
+      "partition": "异常（调用方吞异常）",
+      "input": "AuditAppender.appendFailure 抛同一 IllegalStateException",
+      "expected": "write 把异常交回调用方；由 JpaAdminAuditRecorder 吞掉，不覆盖原错误",
+      "test": "AuthenticationPermissionAuditBoundaryTest#failureWriterPropagatesAppenderFailureToCaller",
+      "executedInTargetedRun": true,
+      "status": "passed"
+    },
+    {
+      "caseId": "TC-B3-RP-005",
+      "function": "RelationLifecycleService.reconcileAllViewRelations()",
+      "partition": "边界（已 disabled 行）",
+      "input": "真实 SQLite 中预置 disabled=true 且 display_order=5 的 task_user，以及 disabled 的 user_team",
+      "expected": "全量重算跳过该行，不清空历史 display_order、不复活",
+      "test": "RelationLifecycleSqliteTest#reconcileAllSkipsAlreadyDisabledRelations",
+      "executedInTargetedRun": true,
+      "status": "passed"
+    },
+    {
+      "caseId": "TC-B3-JRN-009",
+      "function": "JournalAccess.require(UserFact,UserFact,PermissionOperation)",
+      "partition": "边界（权限矩阵委托）",
+      "input": "真实 PermissionService + slf:view:jrnl；owner=本人 / owner=他人",
+      "expected": "本人放行；他人 403；不读取下级集合",
+      "test": "OrganizationJournalTagBoundaryTest#journalRequireUsesOnlyOwnerFacts",
+      "executedInTargetedRun": true,
+      "status": "passed"
+    },
+    {
+      "caseId": "TC-B3-DI-002",
+      "function": "DailyItemService.list(long,Instant,Instant)",
+      "partition": "边界（左闭右开、无覆盖项、空区间）",
+      "input": "真实 SQLite：起点等于 from、终点等于 from、起点等于 to、终点等于 to；以及无覆盖项；另测 from==to",
+      "expected": "起始端点计入，结束端点由下一区间接收；无覆盖项为空列表；from==to 按服务契约返回 400",
+      "test": "DailyItemRangeSqliteTest#rangeReadsClosedStartAndOpenEnd; DailyItemRangeSqliteTest#rangeWithoutMatchingItemsIsEmpty; DailyItemServiceTest#listRejectsEqualBounds",
+      "executedInTargetedRun": true,
+      "status": "passed",
+      "note": "报告该行把空区间预期写成空结果；实现契约是 from<to，测试如实断言 VALIDATION_FAILED，未改实现。"
+    },
+    {
+      "caseId": "TC-B3-DI-006",
+      "function": "DailyItemService.create(long,DailyItemCreateRequest)",
+      "partition": "边界（结束等于开始）",
+      "input": "start_time=end_time=固定毫秒时刻",
+      "expected": "允许保存，读回起止相同",
+      "test": "DailyItemServiceTest#createAllowsEqualStartAndEnd",
+      "executedInTargetedRun": true,
+      "status": "passed"
+    },
+    {
+      "caseId": "TC-B3-DI-008",
+      "function": "DailyItemService.create(long,DailyItemCreateRequest)",
+      "partition": "异常（null、非毫秒精度）",
+      "input": "request=null；start/end 带 1ns 超精度",
+      "expected": "VALIDATION_FAILED，定位 request/start_time/end_time",
+      "test": "DailyItemServiceTest#createRejectsNullRequestAndSubMillisecondPrecision",
+      "executedInTargetedRun": true,
+      "status": "passed"
+    },
+    {
+      "caseId": "TC-B3-DEPT-015",
+      "function": "DepartmentService.updateDepartment(Integer,UpdateDepartmentRequest)",
+      "partition": "边界（清空负责人）",
+      "input": "管理员更新名称，leaderId=null，部门原负责人 OPERATOR_ID",
+      "expected": "允许清空 leaderId，详情不编造 leaderName",
+      "test": "DepartmentServiceTest#adminClearsDepartmentLeaderWithNull",
+      "executedInTargetedRun": true,
+      "status": "passed"
+    },
+    {
+      "caseId": "TC-B3-DEPT-030",
+      "function": "DepartmentService.findEnabledDepartment(Integer)",
+      "partition": "边界（null）",
+      "input": "null",
+      "expected": "Optional.empty，且不查仓储",
+      "test": "DepartmentServiceTest#findEnabledDepartmentTreatsNullAsAbsent",
+      "executedInTargetedRun": true,
+      "status": "passed"
+    },
+    {
+      "caseId": "TC-B3-TEAM-021",
+      "function": "TeamService.findEnabledTeamFact(Integer)",
+      "partition": "异常（不存在团队）",
+      "input": "id=404，仓储返回 empty",
+      "expected": "Optional.empty，不触发鉴权",
+      "test": "TeamServiceTest#missingEnabledTeamFactIsEmpty",
+      "executedInTargetedRun": true,
+      "status": "passed"
+    },
+    {
+      "caseId": "TC-B3-TEAM-027",
+      "function": "TeamService.enabledTeamIdsOfDepartment(Integer)",
+      "partition": "边界（空部门）",
+      "input": "部门下无有效团队，仓储返回空列表",
+      "expected": "返回空列表，不触发鉴权",
+      "test": "TeamServiceTest#enabledTeamIdsOfEmptyDepartmentAreEmpty",
+      "executedInTargetedRun": true,
+      "status": "passed"
+    },
+    {
+      "caseId": "TC-B3-UD-015",
+      "function": "UserDepartmentService.lockActiveMembership(Long,Integer)",
+      "partition": "异常（影响行数 0）",
+      "input": "仓储 lockActiveByUserIdAndDeptId 返回 0",
+      "expected": "返回 false",
+      "test": "UserDepartmentServiceTest#lockActiveMembershipReturnsFalseWhenNoRowMatches",
+      "executedInTargetedRun": true,
+      "status": "passed"
+    }
+  ],
+  "changedFiles": [
+    {"path": "pandora_server/src/com/pandora/server/tests/AuthenticationPermissionAuditBoundaryTest.java", "sha256": "9A864B5C0860085172708ADEA1984B97371FFAB0B54EEFA520EFAC1F5AF54568"},
+    {"path": "pandora_server/src/com/pandora/server/tests/LoginAttemptGuardTest.java", "sha256": "7D2BF9401EC94826684A896159FDE2BA97F1135CD9DBF3E51A755A2972DC2A4F"},
+    {"path": "pandora_server/src/com/pandora/server/tests/PermissionEvaluatorTest.java", "sha256": "F06867B122143767B9A1E7F761F2FAEA0B36E7BBD3C0A32118A10D6AF3EB7EF6"},
+    {"path": "pandora_server/src/com/pandora/server/tests/UserServiceTest.java", "sha256": "321EAC86F4D751704151FAFA76350587AF07C831B7A498A92354BE6175C4C48F"},
+    {"path": "pandora_server/src/com/pandora/server/tests/DepartmentServiceTest.java", "sha256": "42C6E27ACD3C1D6EFEE356224AC77D28FA3725B438AF6DB439DA9EFCF5241E76"},
+    {"path": "pandora_server/src/com/pandora/server/tests/TeamServiceTest.java", "sha256": "397B6C0EBC3FAC0E5DE36EFE51B1223AE2142548901CAD8698567CD630D8C29D"},
+    {"path": "pandora_server/src/com/pandora/server/tests/UserDepartmentServiceTest.java", "sha256": "C78D8DBFE2C524381A71CE8837CBDF129BCDF6C382FABC5BBB9C4C5A64DAADEC"},
+    {"path": "pandora_server/src/com/pandora/server/tests/DailyItemServiceTest.java", "sha256": "043E6E2B7318EC3918229116FBD84B4D0E5BE02152BFFC4A04437DFBE8251F0B"},
+    {"path": "pandora_server/src/com/pandora/server/tests/DailyItemRangeSqliteTest.java", "sha256": "D79B3109F0253B1796E81B4146F5C2FD4388C8DC9BE29410DB0D996115D99706"},
+    {"path": "pandora_server/src/com/pandora/server/tests/OrganizationJournalTagBoundaryTest.java", "sha256": "E0EA86394EBBFC1FA3223ACDC5E1043E9CF2E6D0AC261A8486A96B0FA2B5285C"},
+    {"path": "pandora_server/src/com/pandora/server/tests/RelationLifecycleSqliteTest.java", "sha256": "E08F28ADF9733A6BA27B792EEC01CAD37344F8374947F774490DF76EC1718110"}
+  ]
+}

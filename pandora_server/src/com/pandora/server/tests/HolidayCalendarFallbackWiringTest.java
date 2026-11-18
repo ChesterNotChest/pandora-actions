@@ -53,10 +53,10 @@ class HolidayCalendarFallbackWiringTest {
                     date, date.plusDays(1));
             HolidayCalendarLookup.Known holiday = assertInstanceOf(
                     HolidayCalendarLookup.Known.class, result.days().get(0));
-            assertEquals("holiday-calendar-local", holiday.metadata().sourceId());
+            assertEquals("holiday-calendar", holiday.metadata().sourceId());
             var degradation = result.degradation().orElseThrow();
             assertEquals("primary-test", degradation.primarySourceId());
-            assertEquals("holiday-calendar-local", degradation.fallbackSourceId());
+            assertEquals("holiday-calendar", degradation.fallbackSourceId());
             assertEquals(List.of(new HolidayCalendarDegradationRange(
                             date, date.plusDays(1),
                             HolidayCalendarDegradationReason.SOURCE_UNAVAILABLE)),

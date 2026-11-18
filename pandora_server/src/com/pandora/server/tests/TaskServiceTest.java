@@ -47,6 +47,8 @@ class TaskServiceTest {
 
     @Test
     @DisplayName("普通员工创建任务：接受并保存为待审核，不因职位低而被拒")
+    // 修改输入：改本方法 createRequest("写周报", at(1), at(5)) 的名称和起止；创建者固定为员工。
+    // 默认详情、关联人与 at 时间在 TaskFixture 生成；改创建者可切换审核状态断言。
     void employeeCreationEntersPendingReview() {
         TaskSubmissionResponse response = fixture.service.create(员工, createRequest("写周报", at(1), at(5)));
 
@@ -58,6 +60,8 @@ class TaskServiceTest {
 
     @Test
     @DisplayName("管理员与创始人没有更高职位：创建即进行中")
+    // 修改输入：改本方法两次 create 的第一个参数（管理员/创始人）和 createRequest 的名称/起止。
+    // 默认请求字段与 at 时间在 TaskFixture 生成；换低层级创建者需同步调整状态断言。
     void topLevelCreatesInProgress() {
         assertEquals(TaskStatus.IN_PROGRESS,
                 fixture.service.create(管理员, createRequest("管理任务", at(1), at(5))).task().status());
@@ -143,6 +147,8 @@ class TaskServiceTest {
 
     @Test
     @DisplayName("起止时间非法：结束早于开始被拒，且不写入任务")
+    // 修改输入：改本方法 createRequest("倒挂", at(10), at(1)) 的名称和结束时间；保持结束早于开始才是倒挂。
+    // 默认详情与 at 时间在 TaskFixture 生成。
     void invalidTimeRangeIsRejectedAndNothingIsWritten() {
         ApiException ex = assertThrows(ApiException.class,
                 () -> fixture.service.create(员工, createRequest("倒挂", at(10), at(1))));
@@ -156,6 +162,8 @@ class TaskServiceTest {
 
     @Test
     @DisplayName("读取不存在的任务：返回不存在语义，不用空对象冒充")
+    // 修改输入：改本方法 detail(员工, 999L) 的不存在任务编号；操作者也可替换。
+    // 编号应保持不存在，改值后仍应断言 NOT_FOUND。
     void missingTaskIsNotFound() {
         ApiException ex = assertThrows(ApiException.class, () -> fixture.service.detail(员工, 999L));
 
@@ -164,6 +172,8 @@ class TaskServiceTest {
 
     @Test
     @DisplayName("无权查看他人任务：与不存在区分，且文案不透露任务内容")
+    // 修改输入：改本方法 create(队长, createRequest("机密派发", at(1), at(5))) 的创建者/名称/起止，以及 detail(员工, taskId) 的查看者。
+    // 查看者必须既非创建者也非关联人；改任务名称后同步调整消息不含内容断言。
     void forbiddenIsDistinctFromMissingAndLeaksNothing() {
         long taskId = fixture.service.create(队长, createRequest("机密派发", at(1), at(5))).task().id();
 
@@ -343,6 +353,8 @@ class TaskServiceTest {
 
     @Test
     @DisplayName("员工经任务关联可查看创建者更高的任务，详情与列表一致")
+    // 修改输入：改本方法 create(管理员, createRequest("派发给员工", at(1), at(5), List.of(员工))) 的创建者、名称、起止和关联人，以及 detail/list 的查看者。
+    // 关联人决定可见性；改关联人后同步调整详情与列表总数断言。
     void employeeSeesTaskAssociatedByHigherCreator() {
         long taskId = fixture.service.create(管理员,
                 createRequest("派发给员工", at(1), at(5), List.of(员工))).task().id();
@@ -353,6 +365,8 @@ class TaskServiceTest {
 
     @Test
     @DisplayName("创建者准则不因关联放行编辑或关联人维护，审核资格也不因关联产生")
+    // 修改输入：改本方法 create(管理员, createRequest("管理任务", at(1), at(5), List.of(队长))) 的创建者/名称/起止/关联人，以及 edit/replaceAssignees 的操作者。
+    // 关联人只放行查看，不放行编辑；改关联人或操作者后同步调整 FORBIDDEN 断言。
     void associationDoesNotGrantCreatorCriterionActions() {
         long taskId = fixture.service.create(管理员,
                 createRequest("管理任务", at(1), at(5), List.of(队长))).task().id();
@@ -405,6 +419,8 @@ class TaskServiceTest {
 
     @Test
     @DisplayName("空结果是成功：没有可见任务时返回空集合而非错误")
+    // 修改输入：改本方法 list(员工, null, 0, 10) 的操作者、状态、页码和每页条数；仓储保持无任务。
+    // 任意过滤条件都不应改变空结果；改参数后同步调整 total、条数和末页断言。
     void emptyResultIsSuccess() {
         PageResult<TaskSummaryResponse> page = fixture.service.list(员工, null, 0, 10);
 
@@ -461,6 +477,8 @@ class TaskServiceTest {
 
     @Test
     @DisplayName("仅本人关联：包含本人创建并关联，排除未通过审核，只留已通过的关联任务")
+    // 修改输入：改本方法五条 repository.seed 的任务编号/创建者/状态/时间/关联，以及 list(队长, List.of(IN_PROGRESS, CLOSED), null, null, null, true, 0, 10) 的参数。
+    // 关联与状态共同决定结果；改 seed 或列表参数后同步调整任务编号和 total 断言。
     void associatedOnlyKeepsMyApprovedAssociations() {
         // 1 由本人创建且本人也被关联；应纳入集合。
         fixture.repository.seed(1, 队长, TaskStatus.IN_PROGRESS, at(1), at(5), at(1), null);
@@ -487,6 +505,8 @@ class TaskServiceTest {
 
     @Test
     @DisplayName("我的任务：只保留我创建或我有效关联")
+    // 修改输入：改本方法四条 repository.seed 和两条 taskUsers.seed 的任务、创建者、状态与关联，以及两次 list(...true/false...) 的参数。
+    // mineOnly 为 true 只留我创建或我关联；改 seed 或布尔值后同步调整任务编号列表断言。
     void mineOnlyNarrowsTheCollection() {
         // 1 由他人创建且未关联我：默认我的任务不含它。
         fixture.repository.seed(1, 员工, TaskStatus.IN_PROGRESS, at(1), at(5), at(1), null);
@@ -563,6 +583,8 @@ class TaskServiceTest {
 
     @Test
     @DisplayName("创建时指定关联人：关系与任务一同写入，详情返回关联人标识")
+    // 修改输入：改本方法 create(员工, createRequest("派发", at(1), at(5), List.of(创始人, 老总))) 的创建者、名称、起止和关联人，以及 detail 的查看者。
+    // 关联人集合会原样写入并读回；改集合后同步调整两处关联人断言。
     void creationWithAssigneesWritesRelations() {
         TaskSubmissionResponse response = fixture.service.create(员工,
                 createRequest("派发", at(1), at(5), List.of(创始人, 老总)));
@@ -672,6 +694,8 @@ class TaskServiceTest {
 
     @Test
     @DisplayName("重新判定撞上并发状态变化：整次提交返回状态冲突")
+    // 修改输入：改本方法 create(老总, createRequest("并发", at(1), at(5)))、review(管理员, id, ACCEPT)、repository.loseNextUpdateRace 和 edit(老总, id, editRequest(...)) 的参数。
+    // 标志触发重判条件更新 0 行；去掉它需同步调整 STATE_CONFLICT 断言。
     void rejudgeRaceIsStateConflict() {
         long taskId = fixture.service.create(老总, createRequest("并发", at(1), at(5))).task().id();
         fixture.service.review(管理员, taskId,

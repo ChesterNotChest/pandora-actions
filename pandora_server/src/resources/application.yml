@@ -126,6 +126,25 @@ springdoc:
 pandora:
   business-zone: ${BUSINESS_ZONE:+08:00}
 
+  # ── 节假日来源自动更新 ──────────────────────────────────────
+  # 生产 profile 默认开启；开发和测试默认读取本地快照，避免测试访问外网。
+  # 每次后台刷新从各来源最早记录年份抓到业务时区的当前年份，跨年时重新计算，
+  # 不设固定年数上限；holiday-cn 另行探测下一年度作为跨年完整性信号。
+  # 查询不会触发网络。
+  holiday:
+    remote:
+      enabled: ${HOLIDAY_REMOTE_ENABLED:false}
+      holiday-cn-earliest-year: ${HOLIDAY_CN_EARLIEST_YEAR:2007}
+      holiday-calendar-earliest-year: ${HOLIDAY_CALENDAR_EARLIEST_YEAR:2000}
+      connect-timeout-ms: ${HOLIDAY_CONNECT_TIMEOUT_MS:3000}
+      read-timeout-ms: ${HOLIDAY_READ_TIMEOUT_MS:8000}
+      max-bytes: ${HOLIDAY_MAX_BYTES:1048576}
+      holiday-cn-url: "${HOLIDAY_CN_URL:https://raw.githubusercontent.com/NateScarlet/holiday-cn/master/%d.json}"
+      holiday-calendar-url: "${HOLIDAY_CALENDAR_URL:https://unpkg.com/holiday-calendar@latest/data/CN/%d.json}"
+    refresh:
+      initial-delay-ms: ${HOLIDAY_REFRESH_INITIAL_DELAY_MS:60000}
+      interval-ms: ${HOLIDAY_REFRESH_INTERVAL_MS:86400000}
+
   # ── 头像持久化 ──────────────────────────────────────────────
   # 本地/裸启动默认仓库根 ./storage；容器镜像通过 Dockerfile ENV 设为
   # /var/lib/pandora/avatars。生产必须由部署环境挂载持久化目录，且位于

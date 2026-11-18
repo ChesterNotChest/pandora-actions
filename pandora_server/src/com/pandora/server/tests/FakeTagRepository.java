@@ -14,6 +14,7 @@ import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 
 /**
  * 标签仓储的内存替身：只实现任务创建与标签投影用到的读写。
@@ -85,6 +86,20 @@ final class FakeTagRepository extends TagRepository {
     @Override
     public void flush() {
         // 内存替身无需 flush。
+    }
+
+    @Override
+    public Optional<Tag> lock(long id) {
+        Tag tag = tags.get(id);
+        return tag == null || tag.isDisabled() ? Optional.empty() : Optional.of(tag);
+    }
+
+    @Override
+    public List<TagTarget> lockRelations(TargetType type, long targetId) {
+        return relations.stream()
+                .filter(relation -> relation.getTargetType() == type)
+                .filter(relation -> relation.getTargetId() == targetId)
+                .toList();
     }
 
     @Override

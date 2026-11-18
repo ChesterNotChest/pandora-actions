@@ -15,7 +15,11 @@ import com.pandora.server.services.BusinessException;
 import com.pandora.server.services.PermissionEvaluator.UserFact;
 import com.pandora.server.services.PermissionService;
 import com.pandora.server.services.UserService;
+import ch.qos.logback.classic.Logger;
+import ch.qos.logback.classic.spi.ILoggingEvent;
+import ch.qos.logback.core.read.ListAppender;
 import org.junit.jupiter.api.BeforeEach;
+import org.slf4j.LoggerFactory;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
@@ -133,6 +137,31 @@ class UserServiceTest {
         assertEquals(Position.STAFF, stored.getPosition());
         // MBTI 统一成大写。
         assertEquals("INFP", stored.getMbti());
+    }
+
+    @Test
+    @DisplayName("建立与重置的一次性口令不写入日志")
+    void oneTimePasswordIsNotLoggedOnCreateOrReset() {
+        User admin = givenUser("root", Position.ADMIN);
+        Logger root = (Logger) LoggerFactory.getLogger(Logger.ROOT_LOGGER_NAME);
+        ListAppender<ILoggingEvent> appender = new ListAppender<>();
+        appender.start();
+        root.addAppender(appender);
+        try {
+            UserDtos.InitialPasswordDelivered created =
+                    userService.create(actor(admin), create("log-newbie", "员工"));
+            UserDtos.InitialPasswordDelivered reset =
+                    userService.resetPassword(actor(admin), created.userId());
+
+            String logs = appender.list.stream()
+                    .map(ILoggingEvent::getFormattedMessage)
+                    .reduce("", (a, b) -> a + b);
+            assertFalse(logs.contains(created.initialPassword()), "建立口令不得进入日志");
+            assertFalse(logs.contains(reset.initialPassword()), "重置口令不得进入日志");
+        } finally {
+            root.detachAppender(appender);
+            appender.stop();
+        }
     }
 
     @Test
@@ -640,6 +669,22 @@ class UserServiceTest {
     }
 
     @Test
+    @DisplayName("列表：旧四参入口同样在内容查询前拒绝无查看权")
+    void legacyListRequiresViewPermissionBeforeQuery() {
+        User admin = givenUser("root", Position.ADMIN);
+        UserService denied = new UserService(repository,
+                TestPermissions.denyingUsers(repository), revokedUserIds::add, affiliationFacts,
+                ignored -> {
+                }, departureRelations, TestBusinessDate.configured());
+
+        BusinessException ex = assertThrows(BusinessException.class,
+                () -> denied.list(actor(admin), 0, 20, null));
+
+        assertEquals("FORBIDDEN", ex.code());
+        assertEquals(0, repository.statusKeywordCalls());
+    }
+
+    @Test
     @DisplayName("搜索：非法状态 400 且不执行内容查询")
     void invalidStatusIsRejectedBeforeSearch() {
         User admin = givenUser("root", Position.ADMIN);
@@ -1068,6 +1113,85 @@ class UserServiceTest {
         assertTrue(repository.passwordMatches(
                 repository.findById(staff.getId()).orElseThrow(), "initial-password"));
         assertTrue(revokedUserIds.isEmpty());
+    }
+
+    @Test
+    @DisplayName("本人改密：新口令低于长度边界时整单拒绝，旧口令与会话保持")
+    void changeOwnPasswordRejectsUnacceptableNewPasswordWithoutRevocation() {
+        User staff = givenUser("staff", Position.STAFF);
+
+        BusinessException error = assertThrows(BusinessException.class,
+                () -> userService.changeOwnPassword(actor(staff), "initial-password", "short"));
+
+        assertEquals("VALIDATION_FAILED", error.code());
+        assertTrue(error.fields().containsKey("newPassword"));
+        assertTrue(repository.passwordMatches(
+                repository.findById(staff.getId()).orElseThrow(), "initial-password"));
+        assertTrue(revokedUserIds.isEmpty());
+    }
+
+    @Test
+    @DisplayName("本人改密：恰好 8 个 UTF-16 单元是允许的最小边界，写新散列并撤销会话")
+    void changeOwnPasswordAcceptsMinimumLengthBoundary() {
+        User staff = givenUser("staff", Position.STAFF);
+        String newPassword = "Abcd1234";
+        assertEquals(8, newPassword.length());
+
+        userService.changeOwnPassword(actor(staff), "initial-password", newPassword);
+
+        User stored = repository.findById(staff.getId()).orElseThrow();
+        assertTrue(repository.passwordMatches(stored, newPassword));
+        assertFalse(repository.passwordMatches(stored, "initial-password"));
+        assertEquals(List.of(staff.getId()), revokedUserIds);
+    }
+
+    @Test
+    @DisplayName("本人改密：恰好 72 个 UTF-8 字节是允许的最大边界，写新散列并撤销会话")
+    void changeOwnPasswordAcceptsMaximumUtf8ByteBoundary() {
+        User staff = givenUser("staff", Position.STAFF);
+        String newPassword = "a".repeat(72);
+        assertEquals(72, newPassword.getBytes(java.nio.charset.StandardCharsets.UTF_8).length);
+
+        userService.changeOwnPassword(actor(staff), "initial-password", newPassword);
+
+        User stored = repository.findById(staff.getId()).orElseThrow();
+        assertTrue(repository.passwordMatches(stored, newPassword));
+        assertFalse(repository.passwordMatches(stored, "initial-password"));
+        assertEquals(List.of(staff.getId()), revokedUserIds);
+    }
+
+    @Test
+    @DisplayName("本人改密：73 个 UTF-8 字节越过上界时拒绝，旧口令与会话保持")
+    void changeOwnPasswordRejectsAboveMaximumWithoutRevocation() {
+        User staff = givenUser("staff", Position.STAFF);
+        String newPassword = "a".repeat(73);
+        assertEquals(73, newPassword.getBytes(java.nio.charset.StandardCharsets.UTF_8).length);
+
+        BusinessException error = assertThrows(BusinessException.class,
+                () -> userService.changeOwnPassword(actor(staff), "initial-password", newPassword));
+
+        assertEquals("VALIDATION_FAILED", error.code());
+        assertTrue(error.fields().containsKey("newPassword"));
+        assertTrue(repository.passwordMatches(
+                repository.findById(staff.getId()).orElseThrow(), "initial-password"));
+        assertTrue(revokedUserIds.isEmpty());
+    }
+
+    @Test
+    @DisplayName("重复重置同一目标：前一次交付的口令立即失效，并再次撤销会话")
+    void repeatedResetInvalidatesPreviousDeliveredPassword() {
+        User admin = givenUser("root", Position.ADMIN);
+        User staff = givenUser("staff", Position.STAFF);
+
+        UserDtos.InitialPasswordDelivered first =
+                userService.resetPassword(actor(admin), staff.getId());
+        UserDtos.InitialPasswordDelivered second =
+                userService.resetPassword(actor(admin), staff.getId());
+
+        User stored = repository.findById(staff.getId()).orElseThrow();
+        assertFalse(repository.passwordMatches(stored, first.initialPassword()));
+        assertTrue(repository.passwordMatches(stored, second.initialPassword()));
+        assertEquals(List.of(staff.getId(), staff.getId()), revokedUserIds);
     }
 
     @Test

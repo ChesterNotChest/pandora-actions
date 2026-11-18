@@ -1,6 +1,8 @@
 import 'dart:async';
 
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:pandora_actions/core/theme/app_theme.dart';
 import 'package:pandora_actions/field/features/calendar/calendar_metrics.dart';
 import 'package:pandora_actions/field/features/calendar/calendar_models.dart';
 import 'package:pandora_actions/field/features/holiday/holiday_models.dart';
@@ -38,6 +40,24 @@ void main() {
     expect(find.byKey(CalendarKeys.holidayBadge(makeup)), findsOneWidget);
     expect(find.byKey(CalendarKeys.holidayBadge(weekend)), findsNothing);
     expect(find.byKey(CalendarKeys.monthTaskBar('t1', rest)), findsOneWidget);
+
+    final AppColors colors = AppTheme.colors(
+      tester.element(find.byKey(CalendarKeys.monthGrid)),
+    );
+    Color? dateColor(DateTime day) => tester
+        .widget<Text>(
+          find.descendant(
+            of: find.byKey(CalendarKeys.dayCell(day)),
+            matching: find.text('${day.day}'),
+          ),
+        )
+        .style
+        ?.color;
+    // 周末色只由星期决定：补班周六和普通周日同为较淡主题色，工作日休息
+    // 仍使用主文字色，与首页/日志/人员日历一致。
+    expect(dateColor(makeup), colors.inkMuted);
+    expect(dateColor(weekend), colors.inkMuted);
+    expect(dateColor(rest), colors.ink);
     expect(tester.takeException(), isNull);
   });
 

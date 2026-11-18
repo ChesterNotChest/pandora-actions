@@ -11,12 +11,14 @@ import com.pandora.server.schema.Position;
 import com.pandora.server.schema.Role;
 import com.pandora.server.schema.RolePermission;
 import com.pandora.server.schema.User;
+import com.pandora.server.services.AdminAuditRecorder;
 import com.pandora.server.services.AuthMetrics;
 import com.pandora.server.services.AuthService;
 import com.pandora.server.services.AuthSessionService;
 import com.pandora.server.services.GoalService;
 import com.pandora.server.services.LoginAttemptGuard;
 import com.pandora.server.services.PermissionService;
+import com.pandora.server.services.UserFacts;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
@@ -30,6 +32,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 class GoalFirstLoginAuthorizationTest {
     @Test
+// 修改输入：改 users.saveWithPassword 的员工账号/密码、login 使用的账号密码，以及 PUT 请求的目标编号 42、伪造角色头和原文“不能保存”。
+// 权限拒绝数据由 rules.findActive 的 stp:edit:goal 设置；改账号、路径或原文后需同步调整 403 与 goals 零交互断言。
     void firstEmployeeLoginStillCannotEditEvenWithForgedRoleHeader() throws Exception {
         var clock = MutableClock.utc("2026-10-18T00:00:00Z");
         var users = new InMemoryUserRepository();
@@ -44,7 +48,8 @@ class GoalFirstLoginAuthorizationTest {
         var permissions = new PermissionService(rules, auth::currentActorId, new UserFactsAdapter(users));
         var goals = mock(GoalRepository.class);
         var service = new GoalService(goals, mock(GoalHomeRepository.class),
-                mock(GoalHomeSlotRepository.class), permissions, clock);
+                mock(GoalHomeSlotRepository.class), permissions, clock,
+                AdminAuditRecorder.NOOP, mock(UserFacts.class));
         var mvc = MockMvcBuilders.standaloneSetup(new GoalController(permissions, service))
                 .setControllerAdvice(new GlobalExceptionHandler()).build();
 

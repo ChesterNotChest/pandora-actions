@@ -86,4 +86,17 @@ class AvatarStorageTest {
                 () -> storage.write(userId, path, new byte[]{9, 9, 9}));
         assertArrayEquals(original, storage.read(userId, path).orElseThrow());
     }
+
+    @Test
+    @DisplayName("root 无法创建时启动失败，不回退工作区或临时目录")
+    void rootCannotBeCreatedFailsWithoutFallback() throws Exception {
+        Path file = temp.resolve("not-a-directory");
+        Files.writeString(file, "not a directory");
+
+        IllegalStateException failure = assertThrows(IllegalStateException.class,
+                () -> new AvatarStorage(file));
+
+        assertTrue(failure.getMessage().contains("无法创建头像存储目录"));
+        assertTrue(Files.isRegularFile(file));
+    }
 }

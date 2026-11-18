@@ -1,12 +1,13 @@
 package com.pandora.server.services.holiday;
 
 /**
- * 可注入的本地节假日来源。
+ * 可注入的节假日来源统一端口。
  *
- * <p>实现只能读取本地资源、内存或已挂载文件，<b>不得访问公网</b>，也不得提供
- * HTTP controller。来源可以在加载失败时抛出 {@link HolidayCalendarSourceException}，
- * 在数据非法时抛出 {@link HolidayCalendarDataException}；服务会保留错误原因，
- * 并在没有可用快照时返回 UNKNOWN，而不是伪造工作日。
+ * <p>实现可以读取本地快照，也可以在后台刷新时按年度通过注入的 HTTP 传输访问
+ * 第三方；不得提供 HTTP controller，也不得在查询路径中访问网络。来源可以在加载
+ * 失败时抛出 {@link HolidayCalendarSourceException}，在数据非法时抛出
+ * {@link HolidayCalendarDataException}；服务会保留错误原因，并在没有可用快照时
+ * 返回 UNKNOWN，而不是伪造工作日。
  *
  * <p>取得/核验时间必须与数据一起放在 {@link HolidayCalendarSourceData#observedAt()}
  * 中返回。服务不单独调用来源读取时间，避免数据与时间来自不同文件版本。

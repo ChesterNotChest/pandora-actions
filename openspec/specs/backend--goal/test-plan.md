@@ -15,9 +15,10 @@ Spec: [spec.md](spec.md)
 #### Scenario: 创建者不存在
 
 - Test/check:
-  - [ ] 覆盖缺口：创建者取自认证身份，目标服务与数据库未对不存在的 creator_id 做独立校验。
-- Assertion scope: 未验证创建者不存在时的拒绝写入；该约束当前依赖认证入口，而非目标服务或数据库外键。
-- Coverage note: 若要覆盖此场景，需要补充用户存在性校验或数据库外键；此处不虚构不存在的测试位置。
+  - [X] `pandora_server/src/com/pandora/server/tests/GoalServiceBoundaryTest.java::createRejectsMissingCreatorBeforeWritingAndAcceptsExistingCreator`
+  - [X] `pandora_server/src/com/pandora/server/tests/GoalMysqlTest.java::createRejectsUnknownCreatorWithoutPersistingOrphanGoal`
+- Assertion scope: 生产装配下 `GoalService.create` 在写入前通过 `UserFacts.exists` 校验创建者；不存在返回 `NOT_FOUND` 且不调用 `goals.save`。真实 MySQL 用例用不存在的 creator id 调用服务，确认目标行数不变、不生成孤立目标；存在创建者时仍成功创建。
+- Coverage note: 认证入口 `PermissionService.currentActor` 已经过 `UserFactsPort.find` 只返回在职用户，正常 HTTP 路径在进入目标服务前就会以 401 拒绝失效/停用身份；本次补的是服务层独立校验，防止直接服务调用绕过认证入口。`GoalService` 只保留必需 `UserFacts` 的单一构造器，没有跳过校验的旁路。未新增数据库外键：用户生命周期是逻辑停用、正常应用路径不物理删除用户；若要求抵御库外硬删除的绝对并发保证，需要另行授权的 schema 变更。
 
 #### Scenario: 状态取值受两态约束
 
@@ -87,8 +88,9 @@ Spec: [spec.md](spec.md)
 
 - Test/check:
   - [X] `pandora_server/src/com/pandora/server/tests/GoalServiceUnitTest.java::viewAndEditPermissionsAreIndependent`
+  - [X] `pandora_server/src/com/pandora/server/tests/GoalFirstLoginAuthorizationTest.java::firstEmployeeLoginStillCannotEditEvenWithForgedRoleHeader`
   - [X] `pandora_server/src/com/pandora/server/tests/GoalMysqlTest.java::permissionsIdentityStateAndLogicalDeletion`
-- Assertion scope: 同一操作者查看成功，但编辑/归档/逻辑删除均 403，且不进入锁或写路径；MySQL 用例覆盖五职位查看、管理员/创始人编辑、其他职位写入被拒。
+- Assertion scope: 同一操作者查看成功，但编辑/归档/逻辑删除/主页配置均 403，且不进入锁或写路径；首次登录员工伪造 `X-Role: ADMIN` 仍被 `goal` 的 `stp:edit` 配置拒绝，不访问目标仓储；MySQL 用例覆盖五职位查看、管理员/创始人编辑、其他职位写入被拒。
 
 ### Requirement: 公司十大动向使用目标记录
 
@@ -101,8 +103,9 @@ Spec: [spec.md](spec.md)
 #### Scenario: 设置公司十大目标
 
 - Test/check:
+  - [X] `pandora_server/src/com/pandora/server/tests/GoalServiceBoundaryTest.java::configureEmptyAndTenItemBoundariesSucceed`
   - [X] `pandora_server/src/com/pandora/server/tests/GoalMysqlTest.java::orderedConfigurationValidationAndCompaction`
-- Assertion scope: 指定顺序保存到独立主页槽位（10 个位置），目标记录本身不承载首页标记或顺序字段；重复、超量、不存在目标被拒。
+- Assertion scope: 指定顺序保存到独立主页槽位（10 个位置），目标记录本身不承载首页标记或顺序字段；配置条数 `0/1/5/9/10` 均成功并按序占位，重复、超量、不存在目标被拒。
 
 #### Scenario: 已归档或删除目标不自动补位
 
@@ -132,11 +135,13 @@ Spec: [spec.md](spec.md)
 
 - Test/check:
   - [X] `pandora_server/src/com/pandora/server/tests/GoalServiceUnitTest.java::pageRejectsNegativePageAndOutOfRangeSize`
+  - [X] `pandora_server/src/com/pandora/server/tests/GoalServiceBoundaryTest.java::pageRejectsOperationWithoutViewPermissionBeforeCounting`
   - [X] `pandora_server/src/com/pandora/server/tests/GoalServiceUnitTest.java::pageAcceptsBoundarySizesAndEmptyTotal`
+  - [X] `pandora_server/src/com/pandora/server/tests/GoalServiceUnitTest.java::pageSendsFivePointSizesToRepositoryAndComputesExactLastPage`
   - [X] `pandora_server/src/com/pandora/server/tests/GoalServiceUnitTest.java::pageUsesStateFilterAndMarksExactLastBoundary`
   - [X] `pandora_server/src/com/pandora/server/tests/GoalServiceUnitTest.java::pageReturnsEmptyBeyondLastPageWithoutQueryingRepository`
   - [X] `pandora_server/src/com/pandora/server/tests/GoalMysqlTest.java::stableDatabasePaginationAndFiltering`
-- Assertion scope: `page<0`、`size<1`/`size>100` 返回 400 且不查仓储；`size=1`/`size=100` 可接受；空集合返回 total=0、空 items、last=true；超出末页返回空 items、保留 total、last=true 且不再查仓储；精确末页 last=true；state 过滤传入 count/page；数据库连续读取顺序一致、跨页不重不漏。
+- Assertion scope: `page<0`、`size<1`/`size>100` 返回 400 且不查仓储；`size=1/2/50/99/100` 五点均接受并原样传给 `PageRequest`，空集合返回 total=0、空 items、last=true；超出末页返回空 items、保留 total、last=true 且不再查仓储；精确末页 last=true；state 过滤传入 count/page；数据库连续读取顺序一致、跨页不重不漏。
 
 ### Requirement: 目标业务异常按统一错误族映射
 

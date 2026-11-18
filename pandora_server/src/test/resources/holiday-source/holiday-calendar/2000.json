@@ -1,0 +1,27 @@
+{
+  "year": 2000,
+  "region": "CN",
+  "dates": [
+    {
+      "date": "1999-12-31",
+      "name": "旧跨年",
+      "name_cn": "旧跨年",
+      "name_en": "Old Year End",
+      "type": "public_holiday"
+    },
+    {
+      "date": "2000-01-01",
+      "name": "元旦",
+      "name_cn": "元旦",
+      "name_en": "New Year's Day",
+      "type": "public_holiday"
+    },
+    {
+      "date": "2000-12-31",
+      "name": "旧年末",
+      "name_cn": "旧年末",
+      "name_en": "Old Year End",
+      "type": "public_holiday"
+    }
+  ]
+}

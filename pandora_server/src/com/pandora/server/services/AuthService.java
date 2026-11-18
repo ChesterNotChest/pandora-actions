@@ -6,9 +6,12 @@ import com.pandora.server.schema.AuthChannel;
 import com.pandora.server.schema.AuthSession;
 import com.pandora.server.schema.Position;
 import com.pandora.server.schema.User;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Isolation;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import java.time.Clock;
 import java.time.Duration;
@@ -46,17 +49,33 @@ public class AuthService {
     private final LoginAttemptGuard guard;
     private final AuthMetrics metrics;
     private final Clock clock;
+    private final PlatformTransactionManager transactionManager;
 
+    /**
+     * 兼容既有直接构造测试：没有事务管理器时由调用方/测试控制事务，
+     * 刷新仍按同一业务顺序执行。
+     */
     public AuthService(UserRepository users,
                        AuthSessionService sessions,
                        LoginAttemptGuard guard,
                        AuthMetrics metrics,
                        Clock clock) {
+        this(users, sessions, guard, metrics, clock, null);
+    }
+
+    @Autowired
+    public AuthService(UserRepository users,
+                       AuthSessionService sessions,
+                       LoginAttemptGuard guard,
+                       AuthMetrics metrics,
+                       Clock clock,
+                       PlatformTransactionManager transactionManager) {
         this.users = users;
         this.sessions = sessions;
         this.guard = guard;
         this.metrics = metrics;
         this.clock = clock;
+        this.transactionManager = transactionManager;
     }
 
     /**
@@ -132,23 +151,46 @@ public class AuthService {
      *
      * @param authorization 携带刷新凭据的原始请求头
      */
-    @Transactional(isolation = Isolation.READ_COMMITTED)
     public AuthDtos.LoginResult refresh(String authorization) {
-        AuthSessionService.IssuedSession issued = sessions.refresh(authorization)
-                .orElseThrow(AuthService::unauthenticated);
+        RefreshOutcome outcome = executeRefresh(authorization);
+        if (outcome.failure() != null) {
+            // 401 必须在事务提交/回滚完成之后再抛：停用账号的防御性撤销
+            // 属于已审定的安全拒绝结果，不能随拒绝异常一起回滚。
+            throw outcome.failure();
+        }
+        return outcome.result();
+    }
+
+    private RefreshOutcome executeRefresh(String authorization) {
+        if (transactionManager == null) {
+            return refreshInTransaction(authorization);
+        }
+        TransactionTemplate transaction = new TransactionTemplate(transactionManager);
+        transaction.setIsolationLevel(TransactionDefinition.ISOLATION_READ_COMMITTED);
+        return transaction.execute(status -> refreshInTransaction(authorization));
+    }
+
+    private RefreshOutcome refreshInTransaction(String authorization) {
+        Optional<AuthSessionService.IssuedSession> refreshed = sessions.refresh(authorization);
+        if (refreshed.isEmpty()) {
+            return RefreshOutcome.rejected(unauthenticated());
+        }
+        AuthSessionService.IssuedSession issued = refreshed.get();
         User user;
         try {
             user = activeUser(issued.session().getUserId());
         } catch (BusinessException unavailable) {
+            // 返回拒绝决策而不是在事务内抛出：回调正常结束，撤销随本次
+            // 事务提交；调用方随后收到统一的 401。
             sessions.revokeAllOf(issued.session().getUserId());
-            throw unavailable;
+            return RefreshOutcome.rejected(unavailable);
         }
-        return new AuthDtos.LoginResult(
+        return RefreshOutcome.accepted(new AuthDtos.LoginResult(
                 issued.token(),
                 expiresAt(issued.session()),
                 toAuthUser(user),
                 AuthDtos.ADMISSION_NOT_APPLICABLE,
-                issued.refreshToken());
+                issued.refreshToken()));
     }
 
     /**
@@ -256,5 +298,16 @@ public class AuthService {
     }
 
     private record Authenticated(User user, AuthSession session) {
+    }
+
+    private record RefreshOutcome(AuthDtos.LoginResult result, BusinessException failure) {
+
+        private static RefreshOutcome accepted(AuthDtos.LoginResult result) {
+            return new RefreshOutcome(result, null);
+        }
+
+        private static RefreshOutcome rejected(BusinessException failure) {
+            return new RefreshOutcome(null, failure);
+        }
     }
 }

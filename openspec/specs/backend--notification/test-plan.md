@@ -228,7 +228,9 @@ Spec: [spec.md](spec.md)
 - Test/check:
   - [X] pandora_server/src/com/pandora/server/tests/NotificationApiMysqlTest.java::personalUnreadAndDeletionPersistWithoutChangingOtherRecipients
   - [X] pandora_server/src/com/pandora/server/tests/NotificationApiMysqlTest.java::delayedReadCannotRestoreDeletedMembership
-- Assertion scope: 个人设未读/幂等删除、统计及分页排除、401/403/404、他人独立、迟到标读不恢复已删除关系。
+  - [X] pandora_server/src/com/pandora/server/tests/TaskNotificationInboxContractTest.java::markUnreadAndDeleteApplyOnlyToCurrentRecipient
+  - [X] pandora_server/src/com/pandora/server/tests/TaskNotificationInboxContractTest.java::deleteRejectsMissingNotificationAndNonRecipientWithoutHide
+- Assertion scope: 个人设未读/幂等删除、统计及分页排除、401/403/404、他人独立、迟到标读不恢复已删除关系。单元用例补充：本人重复设为未读与重复删除均幂等调用收件仓储；事件不存在返回 404，非收件人删除返回 403 且不调用 hide。单元层不证明跨收件人数据库状态。
 - Coverage note: 删除后跨进程重登及原事件重放的联合端到端检查未单列；行保留与原事件去重分别验证。
 
 ### Requirement: 免审转换产生即时审核通过结果
@@ -270,8 +272,9 @@ Spec: [spec.md](spec.md)
 - Test/check:
   - [X] pandora_server/src/com/pandora/server/tests/TaskCloseReviewTest.java::highestRoleCompletesWithoutReview
   - [X] pandora_server/src/com/pandora/server/tests/TaskAutomaticApprovalNotificationTest.java::approvalAndCloseBodiesUseWorkChangeMessages
-- Assertion scope: 管理员和创始人创建后本人验收直接 CLOSED，详情完成时间非空且自审 FORBIDDEN；通知服务单测验证 TASK_CLOSED 正文。
-- Coverage note: 尚无任务验收调用链与通知数据库联合断言：自动关闭结果次数、无关闭申请、旧请求失效、收件权限过滤及通知失败整体回滚均未确认；正文单测不能证明这些行为。
+  - [X] pandora_server/src/com/pandora/server/tests/TaskNotificationInboxContractTest.java::completeImmediatelyPublishesClosedResultWithoutRequest
+- Assertion scope: 管理员和创始人创建后本人验收直接 CLOSED，详情完成时间非空且自审 FORBIDDEN；通知服务单测验证 TASK_CLOSED 正文。单元用例另直接调用 `completeImmediately`：发布 TASK_CLOSED 自动通过结果、无请求号；存在 active request 时先标 SUPERSEDED 并清空任务的活动请求；任务不存在返回 NOT_FOUND。
+- Coverage note: 尚无任务验收调用链与通知数据库联合断言：自动关闭结果次数、无关闭申请、旧请求失效、收件权限过滤及通知失败整体回滚均未确认；正文单测和通知服务单测不能证明这些端到端行为。
 
 #### Scenario: 最高层实际编辑待审核任务即时通过
 

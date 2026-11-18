@@ -47,6 +47,9 @@ class ReportWriteMysqlTest {
 
     private static final long HOLDER_ID = 900002L;
 
+    /** 隔离验证：另一个持有者的报告不得计入当前 key 的条数。 */
+    private static final long OTHER_HOLDER_ID = 900008L;
+
     /** 并发 claimRetry 用例独占的持有者/日期，与其他用例的键不重叠。 */
     private static final long CONCURRENT_CLAIM_HOLDER = 900004L;
     private static final LocalDate CONCURRENT_CLAIM_DAY = DAY.plusDays(1);
@@ -72,6 +75,7 @@ class ReportWriteMysqlTest {
     @DisplayName("原文已被改写：晚到的旧结果影响 0 行，报告保持不动")
     void staleInputNeverOverwritesNewerReport() {
         long journalId = givenJournal("甲版原文");
+        givenOtherHolderReport();
 
         int first = reports.writeIfSourceCurrent(HOLDER_ID, DAY, content("甲"), "digest-a",
                 journalId, "甲版原文");
@@ -90,7 +94,10 @@ class ReportWriteMysqlTest {
                 journalId, "乙版原文");
         assertTrue(fresh > 0, "当前原文对应的结果应当写入");
         assertTrue(storedContent().contains("乙"), "新原文对应的报告成为当前报告");
-        assertEquals(1, reports.count());
+        assertEquals(1, reportCount(HOLDER_ID, DAY),
+                "当前持有者+日期只能有一份报告；不能受其他持有者记录影响");
+        assertEquals(1, reportCount(OTHER_HOLDER_ID, DAY),
+                "隔离夹具中的其他持有者记录不应被当前写入删除");
         assertEquals("digest-b", jdbc.queryForObject(
                 "select source_digest from ai_report where holder_id = ? and report_date = ?",
                 String.class, HOLDER_ID, DAY));
@@ -122,6 +129,7 @@ class ReportWriteMysqlTest {
     @DisplayName("同一人同一天：并发写入收敛为一行")
     void concurrentWritesKeepSingleReport() {
         long journalId = givenJournal("并发原文");
+        givenOtherHolderReport();
 
         int a = reports.writeIfSourceCurrent(HOLDER_ID, DAY, content("第一次"), "digest-1",
                 journalId, "并发原文");
@@ -130,7 +138,10 @@ class ReportWriteMysqlTest {
 
         assertEquals(1, a);
         assertEquals(2, b, "第二次命中唯一键，走更新路径");
-        assertEquals(1, reports.count());
+        assertEquals(1, reportCount(HOLDER_ID, DAY),
+                "唯一性只约束当前持有者+日期，不受测试库其他记录影响");
+        assertEquals(1, reportCount(OTHER_HOLDER_ID, DAY),
+                "隔离夹具中的其他持有者记录仍存在");
         assertTrue(storedContent().contains("第二次"));
     }
 
@@ -350,6 +361,20 @@ class ReportWriteMysqlTest {
             assertTrue(pool.awaitTermination(10, TimeUnit.SECONDS));
             jdbc.update("delete from ai_report_attempt where holder_id = ? and report_date = ?", holder, DAY);
         }
+    }
+
+    private void givenOtherHolderReport() {
+        jdbc.update("insert into ai_report "
+                        + "(holder_id, report_date, report_content, source_digest, status) "
+                        + "values (?, ?, ?, ?, 'ENABLED') "
+                        + "on duplicate key update report_content = values(report_content), "
+                        + "source_digest = values(source_digest), status = 'ENABLED'",
+                OTHER_HOLDER_ID, DAY, content("其他持有人"), "other-digest");
+    }
+
+    private long reportCount(long holder, LocalDate day) {
+        return jdbc.queryForObject("select count(*) from ai_report "
+                + "where holder_id = ? and report_date = ?", Long.class, holder, day);
     }
 
     private long givenJournal(String content) {

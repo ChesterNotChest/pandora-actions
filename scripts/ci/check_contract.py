@@ -62,13 +62,12 @@ def stop(process):
             process.wait(timeout=15)
 
 
-def export(env):
-    jar = select_server_jar(ROOT / 'pandora_server/target')
+def export(jar, env, log_path=None):
     with socket.socket() as sock:
         sock.bind(('127.0.0.1', 0))
         port = sock.getsockname()[1]
-    ARTIFACTS.mkdir(exist_ok=True)
-    log_path = ARTIFACTS / 'contract-server.log'
+    log_path = Path(log_path) if log_path is not None else ARTIFACTS / 'contract-server.log'
+    log_path.parent.mkdir(parents=True, exist_ok=True)
     # CLI disables local .env imports and overrides inherited production settings.
     with log_path.open('w', encoding='utf-8') as log:
         process = subprocess.Popen([
@@ -106,7 +105,7 @@ def main():
     try:
         env = database_environment(os.environ)
         maven('package', '-DskipTests')
-        document = export(env)
+        document = export(select_server_jar(ROOT / 'pandora_server/target'), env)
         text = json.dumps(document, ensure_ascii=False, sort_keys=True, indent=2) + '\n'
         (ARTIFACTS / 'openapi.actual.json').write_text(text, encoding='utf-8')
         snapshots = [ROOT / 'pandora_server/openapi.json', ROOT / 'pandora_actions/openapi/openapi.json']

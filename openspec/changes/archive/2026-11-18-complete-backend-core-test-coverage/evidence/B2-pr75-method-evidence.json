@@ -1,0 +1,3593 @@
+{
+  "batch": "B2",
+  "worktree_branch": "work/pr75-core-b2",
+  "baseline_commit": "b6a8a097336c3e5fe0593e075de49672127b561e",
+  "generated_at": "2026-11-17T18:09:42.895663+00:00",
+  "scope": {
+    "source": "openspec/changes/complete-backend-core-test-coverage/evidence/method-scope.csv",
+    "method_count": 75,
+    "note": "独立 B2 证据；测试类名已去除批次编号并按业务/约束命名；未修改共享 method-scope.csv、method-evidence.json 或 audit-B2.json。10 个内部 helper 已按控制器调用链逐项核对并排除，见 exclusions。"
+  },
+  "counts": {
+    "methods": 75,
+    "verified": 65,
+    "pending": 0,
+    "excluded": 10,
+    "case_rows": 217,
+    "N": 75,
+    "B": 74,
+    "E": 68,
+    "arithmetic": "65 verified + 10 excluded = 75 methods"
+  },
+  "run": {
+    "unit_command": "mvnw.cmd -B -ntp -Dtest=GoalServiceUnitTest,GoalServiceBoundaryTest,TaskServiceTest,TaskServiceOverloadBoundaryTest,TaskUserServiceTest,TaskUserRelationBoundaryTest,TaskPermissionTest,TaskPermissionPersonScopeTest,TaskReviewPolicyPartitionTest,TaskReviewPolicyLevelBoundaryTest,TaskReviewTest,TaskReviewReopenerContractTest,TaskVersionCodecTest,TaskNotificationServiceTest,TaskNotificationInboxContractTest,TaskCompletionRateTest,TaskLifecycleContractTest,TaskClosedLifecycleTest,TaskCloseReviewTest,TaskAutomaticApprovalNotificationTest,TaskReviewNotificationMergeTest,TaskDeletionTest,TaskAllDayTest,TaskMonthBoundaryTest,TaskKeywordMatcherTest test",
+    "unit_result": "290/290 passed on 2026-11-18 after portal/helper split",
+    "mysql_command": "set PANDORA_MYSQL_TEST=true and isolated DB pandora_test_b2; mvnw.cmd -B -ntp -Dtest=GoalMysqlTest,TaskHistoryMysqlTest,NotificationMysqlTest,TaskEditReviewMysqlTest,TaskClosedLifecycleSqliteTest test",
+    "mysql_result": "56/56 passed on 2026-11-18 (GoalMysqlTest 9, NotificationMysqlTest 18, TaskClosedLifecycleSqliteTest 4, TaskEditReviewMysqlTest 7, TaskHistoryMysqlTest 18)",
+    "jdk": "OpenJDK 17.0.11",
+    "maven_wrapper": "3.9.16",
+    "final_review_recheck": {
+      "reviewed_at": "2026-11-18T04:56:00+08:00",
+      "head": "1999e8e0",
+      "scope": "10 个 pending 内部 helper 的直接 N/B 用例与相关门户替代用例；不重跑 MySQL 历史套件",
+      "commands": [
+        "pandora_server> .\\mvnw.cmd -B -ntp -Dtest=TaskUserRelationBoundaryTest,TaskPermissionTest,TaskReviewPolicyPartitionTest,TaskReviewPolicyLevelBoundaryTest,TaskVersionCodecTest,TaskServiceTest,TaskDeletionTest,TaskInitialTagTest,TaskPermissionPersonScopeTest,TaskReviewTest,TaskReviewReopenerContractTest,TaskUserServiceTest,TaskCompletionRateTest,TaskNotificationInboxContractTest,TaskNotificationServiceTest,TaskAutomaticApprovalNotificationTest,TaskWriteValidationHttpTest test"
+      ],
+      "tests_run": 220,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "exit_code": 0,
+      "logs": [
+        "E:/AI/pandora-actions/.cache/pr75-b2-final-combined-tests.log"
+      ],
+      "note": "单次合并定向复跑 220 tests / 0 failure / 0 error / 0 skipped；仅覆盖本次直接复核的本地 JUnit。MySQL 56/56 是前次隔离库结果，未在本轮重跑，故不写成当前 HEAD 的 MySQL 结果。",
+      "test_plan_mapping": "补齐 backend--task/task-user/task-history/role-permission/notification 的主规格 Scenario 映射；Requirement/Scenario 分组校验 0 mismatch，全部 test-plan locator 均存在于现有测试。"
+    }
+  },
+  "exclusions": [
+    {
+      "id": "B2-EX-01",
+      "signature": "TaskUserService.lockAssignees(List<Long>)",
+      "spec": "openspec/specs/backend--task-user/spec.md",
+      "controller_direct": false,
+      "controller_chain": [
+        "POST /api/tasks -> TaskController.create -> TaskService.create (TaskService.java:148) -> TaskUserService.lockAssignees",
+        "PUT /api/tasks/{taskId}/assignees -> TaskUserController.replaceAssignees -> TaskService.replaceAssignees -> TaskUserService.replaceAssignees (TaskUserService.java:162) -> lockAssignees",
+        "POST /api/admin/task-history/{taskId}/restore -> TaskHistoryController.restore -> TaskHistoryService.restore (TaskHistoryService.java:99) -> people.lockAssignees"
+      ],
+      "production_callers": [
+        "TaskService.create",
+        "TaskUserService.replaceAssignees",
+        "TaskHistoryService.restore"
+      ],
+      "exception_domain": "无 SPEC 业务异常；null 直接返回，null 元素/重复标识在过滤/去重后只锁有效 id；UserLifecycleLockPort.lock 的基础设施失败不属于业务异常域。",
+      "existing_nb": [
+        "TaskUserRelationBoundaryTest#lockAssigneesIgnoresNullsDeduplicatesAndSorts: N/B pass"
+      ],
+      "portal_alternative": [
+        "TaskServiceTest#creationWithAssigneesWritesRelations",
+        "TaskUserServiceTest#replacesAssigneeSetAsAWhole",
+        "TaskHistoryMysqlTest#restoreAppendsVersionAndOneSafeAudit (历史 MySQL 56/56)"
+      ],
+      "decision": "内部加锁 helper；排除；不伪造 E"
+    },
+    {
+      "id": "B2-EX-02",
+      "signature": "TaskUserService.listAssigneeIds(long)",
+      "spec": "openspec/specs/backend--task-user/spec.md",
+      "controller_direct": false,
+      "controller_chain": [
+        "GET /api/tasks/{taskId}/assignees -> TaskUserController.assignees (TaskUserController.java:132) -> TaskUserService.listAssigneeIds(actorId,taskId) (TaskUserService.java:254) -> listAssigneeIds(taskId)",
+        "POST /api/tasks -> TaskService.create -> toDetail (TaskService.java:897) -> listAssigneeIds(taskId)",
+        "PUT /api/tasks/{taskId}/assignees -> TaskService.replaceAssignees (TaskService.java:403) -> listAssigneeIds(taskId)"
+      ],
+      "production_callers": [
+        "TaskUserService.listAssigneeIds(long, long)",
+        "TaskService.toDetail",
+        "TaskService.replaceAssignees"
+      ],
+      "exception_domain": "无 SPEC 业务异常；方法本身不做权限判定，缺失/负数 taskId 返回空集合；仓储失败属于基础设施异常。",
+      "existing_nb": [
+        "TaskUserRelationBoundaryTest#listAssigneeIdsWithoutPermissionCheckReturnsActiveRowsOnly: N/B pass"
+      ],
+      "portal_alternative": [
+        "TaskUserServiceTest#listingAssigneesRequiresViewPermission",
+        "TaskUserRelationBoundaryTest#assigneeReadsCoverPermissionMissingTaskAndEmptyBoundary (2 参门户入口 N/B/E)"
+      ],
+      "decision": "内部读取 helper；排除；不伪造 E"
+    },
+    {
+      "id": "B2-EX-03",
+      "signature": "TaskUserService.relatedTaskIdsOfUser(long)",
+      "spec": "openspec/specs/backend--task-user/spec.md",
+      "controller_direct": false,
+      "controller_chain": [],
+      "production_callers": [],
+      "exception_domain": "无 SPEC 业务异常；无生产调用方，缺失/负数 userId 返回空集合；仓储失败属于基础设施异常。",
+      "existing_nb": [
+        "TaskUserRelationBoundaryTest#relatedTaskIdsExcludeDisabledRelationsAndEmptyUser: N/B pass",
+        "TaskUserServiceTest#queriesFromBothEndsAgree"
+      ],
+      "portal_alternative": [
+        "TaskUserServiceTest#queriesFromBothEndsAgree 覆盖任务端双向读取；没有暴露他人完整关联集合的控制器入口"
+      ],
+      "decision": "未被生产代码调用的内部 helper；排除；不伪造 E"
+    },
+    {
+      "id": "B2-EX-04",
+      "signature": "TaskPermission.canCreate(long)",
+      "spec": "openspec/specs/backend--role-permission/spec.md",
+      "controller_direct": false,
+      "controller_chain": [
+        "POST /api/tasks -> TaskController.create (TaskController.java:80) -> TaskService.create -> requireCreatableBy (TaskService.java:793) -> TaskPermission.canCreate (TaskPermission.java:73)"
+      ],
+      "production_callers": [
+        "TaskService.create"
+      ],
+      "exception_domain": "无 SPEC 业务异常；以 boolean 表达放行/拒绝。actorId<=0 会触发 PermissionEvaluator.UserFact 的前置 IllegalArgumentException，但门户 actor 来自认证且为正 id，不在 SPEC 业务输入内；不把它伪装成 E。",
+      "existing_nb": [
+        "TaskPermissionTest#createQualificationIgnoresAssociations: N + stp 拒绝 pass"
+      ],
+      "portal_alternative": [
+        "TaskServiceTest#creationQualificationCannotBeRaisedByAssignees",
+        "TaskInitialTagTest#initialTagsCannotBypassTaskCreatePermission"
+      ],
+      "decision": "内部权限 predicate；排除；不伪造边界/异常"
+    },
+    {
+      "id": "B2-EX-05",
+      "signature": "TaskReviewPolicy.requiresReview(TaskActorFacts, long)",
+      "spec": "openspec/specs/backend--task/spec.md",
+      "controller_direct": false,
+      "controller_chain": [
+        "POST /api/tasks -> TaskController.create -> TaskService.create (TaskService.java:151) -> TaskReviewPolicy.requiresReview(actorFacts, actorId)"
+      ],
+      "production_callers": [
+        "TaskService.create"
+      ],
+      "exception_domain": "无 SPEC 业务异常；返回 boolean，判据是创建者层级低于最顶层；未登记/负 creatorId 走替身默认层级，不是 SPEC 业务异常。",
+      "existing_nb": [
+        "TaskReviewPolicyLevelBoundaryTest#requiresReviewAtEachKnownLevel: N/B pass",
+        "TaskReviewPolicyPartitionTest#requiresReviewForEmployeeNormal"
+      ],
+      "portal_alternative": [
+        "TaskServiceTest#employeeCreationEntersPendingReview",
+        "TaskServiceTest#topLevelCreatesInProgress",
+        "TaskServiceTest#departmentHeadCreationEntersPendingReview"
+      ],
+      "decision": "内部审核范围 predicate；排除；不伪造 E"
+    },
+    {
+      "id": "B2-EX-06",
+      "signature": "TaskReviewPolicy.requiresReview(TaskActorFacts, long, long)",
+      "spec": "openspec/specs/backend--task/spec.md",
+      "controller_direct": false,
+      "controller_chain": [
+        "PUT /api/tasks/{taskId} -> TaskController.edit -> TaskService.edit (TaskService.java:518) -> TaskReviewReopener.afterEdit (TaskReviewReopener.java:95) -> requiresReview(actorFacts, creatorId, actorId)",
+        "PUT /api/tasks/{taskId}/assignees -> TaskUserController.replaceAssignees -> TaskService.replaceAssignees (TaskService.java:397) -> TaskReviewReopener.afterEdit (TaskReviewReopener.java:95) -> requiresReview(actorFacts, creatorId, actorId)",
+        "POST /api/tasks/{taskId}/resubmit -> TaskController.resubmit -> TaskService.resubmit (TaskService.java:581) -> requiresReview(actorFacts, creatorId, actorId) at TaskService.java:609",
+        "POST /api/tasks/{taskId}/terminate -> TaskController.terminate -> TaskService.terminate (TaskService.java:642) -> requiresReview(actorFacts, creatorId, actorId) at TaskService.java:653"
+      ],
+      "production_callers": [
+        "TaskService.edit",
+        "TaskService.resubmit",
+        "TaskService.terminate",
+        "TaskReviewReopener.afterEdit"
+      ],
+      "exception_domain": "无 SPEC 业务异常；返回 boolean，最高层操作者短路免审；actor=-1 是旧接口哨兵而不是 SPEC 业务异常。",
+      "existing_nb": [
+        "TaskReviewPolicyPartitionTest#requiresReviewForSubordinateActorNormal: N pass",
+        "TaskReviewPolicyPartitionTest#requiresReviewExemptTopActorBoundary: B pass"
+      ],
+      "portal_alternative": [
+        "TaskReviewTest#contentChangeOnApprovedTaskReopensReview",
+        "TaskReviewReopenerContractTest#ordinaryEditorRequestsReviewAndExemptEditorOnInProgressApprovesImmediately",
+        "TaskCloseReviewTest#highestRoleCompletesWithoutReview"
+      ],
+      "decision": "内部审核范围 helper；排除；不伪造 E"
+    },
+    {
+      "id": "B2-EX-07",
+      "signature": "TaskReviewPolicy.isExemptActor(TaskActorFacts, long)",
+      "spec": "openspec/specs/backend--task/spec.md",
+      "controller_direct": false,
+      "controller_chain": [
+        "PUT /api/tasks/{taskId} -> TaskController.edit -> TaskReviewReopener.afterEdit (TaskReviewReopener.java:82) -> reviewPolicy.isExemptActor",
+        "requiresReview(actorFacts, creatorId, actorId) (TaskReviewPolicy.java:32) -> isExemptActor"
+      ],
+      "production_callers": [
+        "TaskReviewPolicy.requiresReview(TaskActorFacts, long, long)",
+        "TaskReviewReopener.afterEdit"
+      ],
+      "exception_domain": "无 SPEC 业务异常；返回 boolean，负 actorId 防御性返回 false；不是 SPEC 业务输入。",
+      "existing_nb": [
+        "TaskReviewPolicyPartitionTest#isExemptEmployeeNormal: N pass",
+        "TaskReviewPolicyPartitionTest#isExemptAtTopBoundary: B pass"
+      ],
+      "portal_alternative": [
+        "TaskReviewReopenerContractTest#exemptActorApprovesPendingTaskAndNotifies",
+        "TaskReviewReopenerContractTest#ordinaryEditorRequestsReviewAndExemptEditorOnInProgressApprovesImmediately"
+      ],
+      "decision": "内部豁免 predicate；排除；不伪造 E"
+    },
+    {
+      "id": "B2-EX-08",
+      "signature": "TaskVersionRecorder.encode(TaskHistorySnapshot)",
+      "spec": "openspec/specs/backend--task-history/spec.md",
+      "controller_direct": false,
+      "controller_chain": [
+        "GET /api/admin/task-history/{taskId}/versions/{versionId} -> TaskHistoryController.detail -> TaskHistoryService.detail (TaskHistoryService.java:80) -> TaskVersionRecorder.token -> encode",
+        "POST /api/admin/task-history/{taskId}/restore -> TaskHistoryController.restore -> TaskHistoryService.restore (TaskHistoryService.java:112) -> TaskVersionRecorder.token -> encode",
+        "TaskVersionRecorder.record (TaskVersionRecorder.java:95) -> encode"
+      ],
+      "production_callers": [
+        "TaskVersionRecorder.token(TaskHistorySnapshot)",
+        "TaskVersionRecorder.token(TaskHistorySnapshot, long)",
+        "TaskVersionRecorder.record"
+      ],
+      "exception_domain": "无 SPEC 业务异常；输入是已构造的 record，畸形 JSON 属于 decode 而不是 encode；序列化实现异常不属于 SPEC 业务异常。",
+      "existing_nb": [
+        "TaskVersionCodecTest#encodeDecodeRoundTripsNormalSnapshot: N pass",
+        "TaskVersionCodecTest#encodeDecodeHandlesNullAndEmptyBoundary: B pass"
+      ],
+      "portal_alternative": [
+        "TaskHistoryMysqlTest#recordsImmutableVersionsAndDeduplicates",
+        "TaskHistoryMysqlTest#restoreAppendsVersionAndOneSafeAudit"
+      ],
+      "decision": "内部编解码 helper；排除；不伪造 E"
+    },
+    {
+      "id": "B2-EX-09",
+      "signature": "TaskVersionRecorder.token(TaskHistorySnapshot)",
+      "spec": "openspec/specs/backend--task-history/spec.md",
+      "controller_direct": false,
+      "controller_chain": [
+        "TaskVersionRecorder.record (TaskVersionRecorder.java:82) -> token(snapshot)；record 由任务创建/编辑/恢复写路径调用，无直接控制器入口"
+      ],
+      "production_callers": [
+        "TaskVersionRecorder.record"
+      ],
+      "exception_domain": "无 SPEC 业务异常；对 encode 结果做 SHA-256，JDK 保证算法可用；没有业务拒绝分支。",
+      "existing_nb": [
+        "TaskVersionCodecTest#tokenIsStableHexAndChangesWithSnapshot: N/B pass"
+      ],
+      "portal_alternative": [
+        "TaskHistoryMysqlTest#recordsImmutableVersionsAndDeduplicates (content_hash 去重)",
+        "TaskHistoryMysqlTest#lateVersionFailureRollsBackTaskAndRelationsAndSuccessAudit"
+      ],
+      "decision": "内部哈希 helper；排除；不伪造 E"
+    },
+    {
+      "id": "B2-EX-10",
+      "signature": "TaskVersionRecorder.token(TaskHistorySnapshot, long)",
+      "spec": "openspec/specs/backend--task-history/spec.md",
+      "controller_direct": false,
+      "controller_chain": [
+        "GET /api/admin/task-history/{taskId}/versions/{versionId} -> TaskHistoryController.detail -> TaskHistoryService.detail (TaskHistoryService.java:80) -> token(current, latest)",
+        "POST /api/admin/task-history/{taskId}/restore -> TaskHistoryController.restore -> TaskHistoryService.restore (TaskHistoryService.java:112) -> token(before, latest)"
+      ],
+      "production_callers": [
+        "TaskHistoryService.detail",
+        "TaskHistoryService.restore"
+      ],
+      "exception_domain": "无 SPEC 业务异常；latestVersion 是内部版本号，token 是乐观并发值；版本变化导致 token 变化不是异常。",
+      "existing_nb": [
+        "TaskVersionCodecTest#versionedTokenChangesWithLatestVersionBoundary: N/B pass"
+      ],
+      "portal_alternative": [
+        "TaskHistoryMysqlTest#staleTokenRejectsWithoutPartialWrite",
+        "TaskHistoryMysqlTest#concurrentRestoresUsingSameTokenHaveExactlyOneWinner"
+      ],
+      "decision": "内部令牌 helper；排除；不伪造 E"
+    }
+  ],
+  "methods": [
+    {
+      "signature": "GoalService.get(PermissionEvaluator.UserFact, long)",
+      "batch": "B2",
+      "spec": "backend--goal",
+      "requirement": "目标记录原文创建者编辑时间和状态；目标读写采用目标资源权限",
+      "state": "verified",
+      "reason": "",
+      "reviewed_case_rows": 3,
+      "current_valid_cases": 3,
+      "current_categories": "BEN",
+      "failed_tests": [],
+      "limitations": "N/B/E 已逐项按 SPEC 审计；pending 表示缺少真实边界或异常输入，不以普通等价类充数。",
+      "cases": [
+        {
+          "test": "GoalServiceUnitTest::readingReturnsIdentityContentCreatorTimeAndState",
+          "kind": "N",
+          "source": "pandora_server/src/com/pandora/server/tests/GoalServiceUnitTest.java",
+          "inputs_and_assertions": "actor=ADMIN,id=42；返回 id=42、原文、creator=3、editedAt、IN_PROGRESS。",
+          "scope": "真实服务/领域对象，仓储与身份为内存或 Mock；不替代真实数据库并发。",
+          "author_reviewed": true,
+          "result": "pass",
+          "test_source_sha256": "6b6679aeb75882df32b17457163bc3b7b514334f730478ea6dfdd4112830a909"
+        },
+        {
+          "test": "GoalServiceBoundaryTest::getRejectsMissingAndForbiddenWithStableCodes",
+          "kind": "B",
+          "source": "pandora_server/src/com/pandora/server/tests/GoalServiceBoundaryTest.java",
+          "inputs_and_assertions": "id=0/-1 是非法标识下界，均返回 NOT_FOUND/404；99 不存在同样 NOT_FOUND。",
+          "scope": "真实服务/领域对象，仓储与身份为内存或 Mock；不替代真实数据库并发。",
+          "author_reviewed": true,
+          "result": "pass",
+          "test_source_sha256": "727180cdfe4881cdd774c9e12a8a2bc1a45ad1aaefa5099bb6adb33a3bcce27c"
+        },
+        {
+          "test": "GoalServiceBoundaryTest::getRejectsMissingAndForbiddenWithStableCodes",
+          "kind": "E",
+          "source": "pandora_server/src/com/pandora/server/tests/GoalServiceBoundaryTest.java",
+          "inputs_and_assertions": "id=99 返回 NOT_FOUND/404；view 权限拒绝返回 FORBIDDEN/403。",
+          "scope": "真实服务/领域对象，仓储与身份为内存或 Mock；不替代真实数据库并发。",
+          "author_reviewed": true,
+          "result": "pass",
+          "test_source_sha256": "727180cdfe4881cdd774c9e12a8a2bc1a45ad1aaefa5099bb6adb33a3bcce27c"
+        }
+      ]
+    },
+    {
+      "signature": "GoalService.page(PermissionEvaluator.UserFact, GoalState, int, int)",
+      "batch": "B2",
+      "spec": "backend--goal",
+      "requirement": "目标集合读取与目标数计数",
+      "state": "verified",
+      "reason": "",
+      "reviewed_case_rows": 3,
+      "current_valid_cases": 3,
+      "current_categories": "BEN",
+      "failed_tests": [],
+      "limitations": "N/B/E 已逐项按 SPEC 审计；pending 表示缺少真实边界或异常输入，不以普通等价类充数。",
+      "cases": [
+        {
+          "test": "GoalServiceUnitTest::pageUsesStateFilterAndMarksExactLastBoundary",
+          "kind": "N",
+          "source": "pandora_server/src/com/pandora/server/tests/GoalServiceUnitTest.java",
+          "inputs_and_assertions": "state=IN_PROGRESS,page=0/1,size=20；count/page 都带状态，精确末页 last=true。",
+          "scope": "真实服务/领域对象，仓储与身份为内存或 Mock；不替代真实数据库并发。",
+          "author_reviewed": true,
+          "result": "pass",
+          "test_source_sha256": "6b6679aeb75882df32b17457163bc3b7b514334f730478ea6dfdd4112830a909"
+        },
+        {
+          "test": "GoalServiceUnitTest::pageAcceptsBoundarySizesAndEmptyTotal",
+          "kind": "B",
+          "source": "pandora_server/src/com/pandora/server/tests/GoalServiceUnitTest.java",
+          "inputs_and_assertions": "size=1 与 size=100 是分页上限/下限；page=0 是起始页边界。",
+          "scope": "真实服务/领域对象，仓储与身份为内存或 Mock；不替代真实数据库并发。",
+          "author_reviewed": true,
+          "result": "pass",
+          "test_source_sha256": "6b6679aeb75882df32b17457163bc3b7b514334f730478ea6dfdd4112830a909"
+        },
+        {
+          "test": "GoalServiceUnitTest::pageRejectsNegativePageAndOutOfRangeSize",
+          "kind": "E",
+          "source": "pandora_server/src/com/pandora/server/tests/GoalServiceUnitTest.java",
+          "inputs_and_assertions": "page=-1、size=0、size=101 均 VALIDATION_FAILED/400，字段为 page/size，且不查仓储。",
+          "scope": "真实服务/领域对象，仓储与身份为内存或 Mock；不替代真实数据库并发。",
+          "author_reviewed": true,
+          "result": "pass",
+          "test_source_sha256": "6b6679aeb75882df32b17457163bc3b7b514334f730478ea6dfdd4112830a909"
+        }
+      ]
+    },
+    {
+      "signature": "GoalService.count(PermissionEvaluator.UserFact)",
+      "batch": "B2",
+      "spec": "backend--goal",
+      "requirement": "目标集合读取与目标数计数",
+      "state": "verified",
+      "reason": "",
+      "reviewed_case_rows": 3,
+      "current_valid_cases": 3,
+      "current_categories": "BEN",
+      "failed_tests": [],
+      "limitations": "N/B/E 已逐项按 SPEC 审计；pending 表示缺少真实边界或异常输入，不以普通等价类充数。",
+      "cases": [
+        {
+          "test": "GoalServiceUnitTest::emptyGoalCollectionReturnsZeroAndAnEmptyLastPage",
+          "kind": "N",
+          "source": "pandora_server/src/com/pandora/server/tests/GoalServiceUnitTest.java",
+          "inputs_and_assertions": "countActive=0 时 count=0；同时 page 返回空集合。",
+          "scope": "真实服务/领域对象，仓储与身份为内存或 Mock；不替代真实数据库并发。",
+          "author_reviewed": true,
+          "result": "pass",
+          "test_source_sha256": "6b6679aeb75882df32b17457163bc3b7b514334f730478ea6dfdd4112830a909"
+        },
+        {
+          "test": "GoalMysqlTest::permissionsIdentityStateAndLogicalDeletion",
+          "kind": "B",
+          "source": "pandora_server/src/com/pandora/server/tests/GoalMysqlTest.java",
+          "inputs_and_assertions": "归档前后 count 不变；逻辑删除后 count 减 1，是“已归档仍计、已删除不计”的计数口径边界。",
+          "scope": "真实 Spring + MySQL。",
+          "author_reviewed": true,
+          "result": "pass",
+          "test_source_sha256": "96042eb091fea2c16ce37594939cd38295cf25a3d639c4146822a8b74278aefe"
+        },
+        {
+          "test": "GoalServiceBoundaryTest::countReturnsZeroAndPropagatesPermissionDenial",
+          "kind": "E",
+          "source": "pandora_server/src/com/pandora/server/tests/GoalServiceBoundaryTest.java",
+          "inputs_and_assertions": "countActive=3 返回 3；view 权限拒绝时 FORBIDDEN。",
+          "scope": "真实服务/领域对象，仓储与身份为内存或 Mock；不替代真实数据库并发。",
+          "author_reviewed": true,
+          "result": "pass",
+          "test_source_sha256": "727180cdfe4881cdd774c9e12a8a2bc1a45ad1aaefa5099bb6adb33a3bcce27c"
+        }
+      ]
+    },
+    {
+      "signature": "GoalService.create(PermissionEvaluator.UserFact, String)",
+      "batch": "B2",
+      "spec": "backend--goal",
+      "requirement": "目标编辑保留身份并记录时间；目标业务异常按统一错误族映射",
+      "state": "verified",
+      "reason": "",
+      "reviewed_case_rows": 5,
+      "current_valid_cases": 5,
+      "current_categories": "BEN",
+      "failed_tests": [],
+      "limitations": "GoalService 只保留必需 UserFacts 的单一构造器，所有生产/测试装配都必须注入用户事实；create 在写入前统一执行 UserFacts.exists 校验。未新增数据库外键，库外硬删除并发不在本应用合同内。",
+      "cases": [
+        {
+          "test": "GoalServiceBoundaryTest::createPersistsCreatorAndServerTimeAndRejectsBlankOrForbiddenInput",
+          "kind": "N",
+          "source": "pandora_server/src/com/pandora/server/tests/GoalServiceBoundaryTest.java",
+          "inputs_and_assertions": "保存 content、creator=actor.id、editedAt=固定时钟毫秒值、IN_PROGRESS。",
+          "scope": "真实服务/领域对象，仓储与身份为内存或 Mock；不替代真实数据库并发。",
+          "author_reviewed": true,
+          "result": "pass",
+          "test_source_sha256": "727180cdfe4881cdd774c9e12a8a2bc1a45ad1aaefa5099bb6adb33a3bcce27c"
+        },
+        {
+          "test": "GoalServiceBoundaryTest::createAcceptsSingleNonBlankContentBoundary",
+          "kind": "B",
+          "source": "pandora_server/src/com/pandora/server/tests/GoalServiceBoundaryTest.java",
+          "inputs_and_assertions": "content='x' 是非空原文的最小有效边界；空串/纯空白返回 400。",
+          "scope": "真实服务/领域对象，仓储与身份为内存或 Mock；不替代真实数据库并发。",
+          "author_reviewed": true,
+          "result": "pass",
+          "test_source_sha256": "727180cdfe4881cdd774c9e12a8a2bc1a45ad1aaefa5099bb6adb33a3bcce27c"
+        },
+        {
+          "test": "GoalServiceUnitTest::createRejectsBlankContentBeforeWrite",
+          "kind": "E",
+          "source": "pandora_server/src/com/pandora/server/tests/GoalServiceUnitTest.java",
+          "inputs_and_assertions": "content='  ' 返回 VALIDATION_FAILED/400(field=content)，goals.save 未调用。",
+          "scope": "真实服务/领域对象，仓储与身份为内存或 Mock；不替代真实数据库并发。",
+          "author_reviewed": true,
+          "result": "pass",
+          "test_source_sha256": "6b6679aeb75882df32b17457163bc3b7b514334f730478ea6dfdd4112830a909"
+        },
+        {
+          "test": "GoalServiceBoundaryTest::createRejectsMissingCreatorBeforeWritingAndAcceptsExistingCreator",
+          "kind": "E",
+          "source": "pandora_server/src/com/pandora/server/tests/GoalServiceBoundaryTest.java",
+          "inputs_and_assertions": "生产装配注入 UserFacts；exists=false 返回 NOT_FOUND/404 且 goals.save 未调用；exists=true 成功创建。",
+          "scope": "真实 GoalService 装配，用户事实为 Mock；验证服务层独立校验。",
+          "author_reviewed": true,
+          "result": "pass",
+          "test_source_sha256": "727180cdfe4881cdd774c9e12a8a2bc1a45ad1aaefa5099bb6adb33a3bcce27c"
+        },
+        {
+          "test": "GoalMysqlTest::createRejectsUnknownCreatorWithoutPersistingOrphanGoal",
+          "kind": "E",
+          "source": "pandora_server/src/com/pandora/server/tests/GoalMysqlTest.java",
+          "inputs_and_assertions": "真实 MySQL：creator=Long.MAX_VALUE 不存在，返回 NOT_FOUND，goal 行数保持不变。",
+          "scope": "真实 Spring + MySQL，隔离测试库。",
+          "author_reviewed": true,
+          "result": "pass",
+          "test_source_sha256": "96042eb091fea2c16ce37594939cd38295cf25a3d639c4146822a8b74278aefe"
+        }
+      ]
+    },
+    {
+      "signature": "GoalService.edit(PermissionEvaluator.UserFact, long, String)",
+      "batch": "B2",
+      "spec": "backend--goal",
+      "requirement": "目标编辑保留身份并记录时间",
+      "state": "verified",
+      "reason": "",
+      "reviewed_case_rows": 3,
+      "current_valid_cases": 3,
+      "current_categories": "BEN",
+      "failed_tests": [],
+      "limitations": "N/B/E 已逐项按 SPEC 审计；pending 表示缺少真实边界或异常输入，不以普通等价类充数。",
+      "cases": [
+        {
+          "test": "GoalServiceUnitTest::editChangesContentAndTimeButPreservesIdentity",
+          "kind": "N",
+          "source": "pandora_server/src/com/pandora/server/tests/GoalServiceUnitTest.java",
+          "inputs_and_assertions": "id=42 改为新原文；id/creator 保持不变，editedAt 更新，状态不变。",
+          "scope": "真实服务/领域对象，仓储与身份为内存或 Mock；不替代真实数据库并发。",
+          "author_reviewed": true,
+          "result": "pass",
+          "test_source_sha256": "6b6679aeb75882df32b17457163bc3b7b514334f730478ea6dfdd4112830a909"
+        },
+        {
+          "test": "GoalServiceBoundaryTest::editAcceptsSingleCharacterContentBoundary",
+          "kind": "B",
+          "source": "pandora_server/src/com/pandora/server/tests/GoalServiceBoundaryTest.java",
+          "inputs_and_assertions": "content='x' 接受并更新 editedAt，id=42 不变。",
+          "scope": "真实服务/领域对象，仓储与身份为内存或 Mock；不替代真实数据库并发。",
+          "author_reviewed": true,
+          "result": "pass",
+          "test_source_sha256": "727180cdfe4881cdd774c9e12a8a2bc1a45ad1aaefa5099bb6adb33a3bcce27c"
+        },
+        {
+          "test": "GoalServiceBoundaryTest::editMissingGoalIsNotFoundAfterPermissionCheck",
+          "kind": "E",
+          "source": "pandora_server/src/com/pandora/server/tests/GoalServiceBoundaryTest.java",
+          "inputs_and_assertions": "lockActive(99)=empty 返回 NOT_FOUND/404；空白内容在 GoalServiceUnitTest 中返回 400。",
+          "scope": "真实服务/领域对象，仓储与身份为内存或 Mock；不替代真实数据库并发。",
+          "author_reviewed": true,
+          "result": "pass",
+          "test_source_sha256": "727180cdfe4881cdd774c9e12a8a2bc1a45ad1aaefa5099bb6adb33a3bcce27c"
+        }
+      ]
+    },
+    {
+      "signature": "GoalService.archive(PermissionEvaluator.UserFact, long, long)",
+      "batch": "B2",
+      "spec": "backend--goal",
+      "requirement": "已归档目标退出未结束集合并与展示配置同事务生效；目标业务异常按统一错误族映射",
+      "state": "verified",
+      "reason": "",
+      "reviewed_case_rows": 3,
+      "current_valid_cases": 3,
+      "current_categories": "BEN",
+      "failed_tests": [],
+      "limitations": "N/B/E 已逐项按 SPEC 审计；pending 表示缺少真实边界或异常输入，不以普通等价类充数。",
+      "cases": [
+        {
+          "test": "GoalServiceUnitTest::archivePreservesGoalIdentityAndCompactsConfiguredSlots",
+          "kind": "N",
+          "source": "pandora_server/src/com/pandora/server/tests/GoalServiceUnitTest.java",
+          "inputs_and_assertions": "revision=5,id=42；归档后 ARCHIVED、editedAt 更新，id/content/creator 不变，槽位前移。",
+          "scope": "真实服务/领域对象，仓储与身份为内存或 Mock；不替代真实数据库并发。",
+          "author_reviewed": true,
+          "result": "pass",
+          "test_source_sha256": "6b6679aeb75882df32b17457163bc3b7b514334f730478ea6dfdd4112830a909"
+        },
+        {
+          "test": "GoalServiceUnitTest::archiveRejectsStaleRevisionAndArchivedGoal",
+          "kind": "B",
+          "source": "pandora_server/src/com/pandora/server/tests/GoalServiceUnitTest.java",
+          "inputs_and_assertions": "revision 精确值=5 与 stale=4 是版本边界；已归档再归档同属状态/版本边界。",
+          "scope": "真实服务/领域对象，仓储与身份为内存或 Mock；不替代真实数据库并发。",
+          "author_reviewed": true,
+          "result": "pass",
+          "test_source_sha256": "6b6679aeb75882df32b17457163bc3b7b514334f730478ea6dfdd4112830a909"
+        },
+        {
+          "test": "GoalServiceUnitTest::viewAndEditPermissionsAreIndependent",
+          "kind": "E",
+          "source": "pandora_server/src/com/pandora/server/tests/GoalServiceUnitTest.java",
+          "inputs_and_assertions": "只有 view 权限时 archive 返回 FORBIDDEN/403，且不进入 lockActive。",
+          "scope": "真实服务/领域对象，仓储与身份为内存或 Mock；不替代真实数据库并发。",
+          "author_reviewed": true,
+          "result": "pass",
+          "test_source_sha256": "6b6679aeb75882df32b17457163bc3b7b514334f730478ea6dfdd4112830a909"
+        }
+      ]
+    },
+    {
+      "signature": "GoalService.disable(PermissionEvaluator.UserFact, long, long)",
+      "batch": "B2",
+      "spec": "backend--goal",
+      "requirement": "目标编辑保留身份并记录时间；目标业务异常按统一错误族映射",
+      "state": "verified",
+      "reason": "",
+      "reviewed_case_rows": 3,
+      "current_valid_cases": 3,
+      "current_categories": "BEN",
+      "failed_tests": [],
+      "limitations": "N/B/E 已逐项按 SPEC 审计；pending 表示缺少真实边界或异常输入，不以普通等价类充数。",
+      "cases": [
+        {
+          "test": "GoalServiceUnitTest::disablingConfiguredGoalCompactsWithoutSelectingReplacement",
+          "kind": "N",
+          "source": "pandora_server/src/com/pandora/server/tests/GoalServiceUnitTest.java",
+          "inputs_and_assertions": "disable 后 disabled=true、槽位压实且不自动补位，home.advance 调用一次。",
+          "scope": "真实服务/领域对象，仓储与身份为内存或 Mock；不替代真实数据库并发。",
+          "author_reviewed": true,
+          "result": "pass",
+          "test_source_sha256": "6b6679aeb75882df32b17457163bc3b7b514334f730478ea6dfdd4112830a909"
+        },
+        {
+          "test": "GoalServiceBoundaryTest::disableArchivedGoalIsIdempotentButStillAdvancesConfiguration",
+          "kind": "B",
+          "source": "pandora_server/src/com/pandora/server/tests/GoalServiceBoundaryTest.java",
+          "inputs_and_assertions": "目标已归档时仍允许逻辑删除，状态边界不改变幂等结果。",
+          "scope": "真实服务/领域对象，仓储与身份为内存或 Mock；不替代真实数据库并发。",
+          "author_reviewed": true,
+          "result": "pass",
+          "test_source_sha256": "727180cdfe4881cdd774c9e12a8a2bc1a45ad1aaefa5099bb6adb33a3bcce27c"
+        },
+        {
+          "test": "GoalServiceBoundaryTest::disableRejectsStaleRevisionAndMissingGoal",
+          "kind": "E",
+          "source": "pandora_server/src/com/pandora/server/tests/GoalServiceBoundaryTest.java",
+          "inputs_and_assertions": "revision 4≠5 返回 STATE_CONFLICT；目标缺失返回 NOT_FOUND。",
+          "scope": "真实服务/领域对象，仓储与身份为内存或 Mock；不替代真实数据库并发。",
+          "author_reviewed": true,
+          "result": "pass",
+          "test_source_sha256": "727180cdfe4881cdd774c9e12a8a2bc1a45ad1aaefa5099bb6adb33a3bcce27c"
+        }
+      ]
+    },
+    {
+      "signature": "GoalService.configure(PermissionEvaluator.UserFact, long, List<Long>)",
+      "batch": "B2",
+      "spec": "backend--goal",
+      "requirement": "公司十大动向使用目标记录",
+      "state": "verified",
+      "reason": "",
+      "reviewed_case_rows": 3,
+      "current_valid_cases": 3,
+      "current_categories": "BEN",
+      "failed_tests": [],
+      "limitations": "N/B/E 已逐项按 SPEC 审计；pending 表示缺少真实边界或异常输入，不以普通等价类充数。",
+      "cases": [
+        {
+          "test": "GoalMysqlTest::orderedConfigurationValidationAndCompaction",
+          "kind": "N",
+          "source": "pandora_server/src/com/pandora/server/tests/GoalMysqlTest.java",
+          "inputs_and_assertions": "真实 MySQL 下有序配置保存独立槽位，目标记录不写回顺序。",
+          "scope": "真实 Spring + MySQL，隔离测试库。",
+          "author_reviewed": true,
+          "result": "pass",
+          "test_source_sha256": "96042eb091fea2c16ce37594939cd38295cf25a3d639c4146822a8b74278aefe"
+        },
+        {
+          "test": "GoalServiceBoundaryTest::configureEmptyAndTenItemBoundariesSucceed",
+          "kind": "B",
+          "source": "pandora_server/src/com/pandora/server/tests/GoalServiceBoundaryTest.java",
+          "inputs_and_assertions": "ids=[] 是 0 项下界，ids=1..10 是十条上限；空与满配置均成功。",
+          "scope": "真实服务/领域对象，仓储与身份为内存或 Mock；不替代真实数据库并发。",
+          "author_reviewed": true,
+          "result": "pass",
+          "test_source_sha256": "727180cdfe4881cdd774c9e12a8a2bc1a45ad1aaefa5099bb6adb33a3bcce27c"
+        },
+        {
+          "test": "GoalServiceBoundaryTest::configureRejectsArchivedReferenceWithoutAdvancingHome",
+          "kind": "E",
+          "source": "pandora_server/src/com/pandora/server/tests/GoalServiceBoundaryTest.java",
+          "inputs_and_assertions": "引用已归档目标返回 STATE_CONFLICT/409，home 不 advance。",
+          "scope": "真实服务/领域对象，仓储与身份为内存或 Mock；不替代真实数据库并发。",
+          "author_reviewed": true,
+          "result": "pass",
+          "test_source_sha256": "727180cdfe4881cdd774c9e12a8a2bc1a45ad1aaefa5099bb6adb33a3bcce27c"
+        }
+      ]
+    },
+    {
+      "signature": "GoalService.home(PermissionEvaluator.UserFact)",
+      "batch": "B2",
+      "spec": "backend--goal",
+      "requirement": "公司十大动向使用目标记录",
+      "state": "verified",
+      "reason": "",
+      "reviewed_case_rows": 3,
+      "current_valid_cases": 3,
+      "current_categories": "BEN",
+      "failed_tests": [],
+      "limitations": "N/B/E 已逐项按 SPEC 审计；pending 表示缺少真实边界或异常输入，不以普通等价类充数。",
+      "cases": [
+        {
+          "test": "GoalServiceBoundaryTest::homeReturnsOrderedActiveSlotsAndEmptyConfiguration",
+          "kind": "N",
+          "source": "pandora_server/src/com/pandora/server/tests/GoalServiceBoundaryTest.java",
+          "inputs_and_assertions": "revision=7，两个启用槽位按 42、99 顺序返回。",
+          "scope": "真实服务/领域对象，仓储与身份为内存或 Mock；不替代真实数据库并发。",
+          "author_reviewed": true,
+          "result": "pass",
+          "test_source_sha256": "727180cdfe4881cdd774c9e12a8a2bc1a45ad1aaefa5099bb6adb33a3bcce27c"
+        },
+        {
+          "test": "GoalServiceBoundaryTest::homeReturnsTenConfiguredSlotsAtCapacityBoundary",
+          "kind": "B",
+          "source": "pandora_server/src/com/pandora/server/tests/GoalServiceBoundaryTest.java",
+          "inputs_and_assertions": "10 个配置槽位全部启用，是展示配置容量上限边界；返回全部 10 个有序目标。",
+          "scope": "真实服务/领域对象，仓储与身份为内存或 Mock；不替代真实数据库并发。",
+          "author_reviewed": true,
+          "result": "pass",
+          "test_source_sha256": "727180cdfe4881cdd774c9e12a8a2bc1a45ad1aaefa5099bb6adb33a3bcce27c"
+        },
+        {
+          "test": "GoalServiceBoundaryTest::homeRejectsOperationWithoutViewPermission",
+          "kind": "E",
+          "source": "pandora_server/src/com/pandora/server/tests/GoalServiceBoundaryTest.java",
+          "inputs_and_assertions": "view 权限拒绝时返回 FORBIDDEN/403，且不读取配置根/槽位。",
+          "scope": "真实服务/领域对象，仓储与身份为内存或 Mock；不替代真实数据库并发。",
+          "author_reviewed": true,
+          "result": "pass",
+          "test_source_sha256": "727180cdfe4881cdd774c9e12a8a2bc1a45ad1aaefa5099bb6adb33a3bcce27c"
+        }
+      ]
+    },
+    {
+      "signature": "TaskService.create(long, TaskCreateRequest)",
+      "batch": "B2",
+      "spec": "backend--task",
+      "requirement": "公司成员均可创建任务；任务状态；任务具有 UTC 起止时刻",
+      "state": "verified",
+      "reason": "",
+      "reviewed_case_rows": 3,
+      "current_valid_cases": 3,
+      "current_categories": "BEN",
+      "failed_tests": [],
+      "limitations": "N/B/E 已逐项按 SPEC 审计；pending 表示缺少真实边界或异常输入，不以普通等价类充数。",
+      "cases": [
+        {
+          "test": "TaskServiceTest::employeeCreationEntersPendingReview",
+          "kind": "N",
+          "source": "pandora_server/src/com/pandora/server/tests/TaskServiceTest.java",
+          "inputs_and_assertions": "员工创建任务进入 PENDING_REVIEW，保存名称/时间/关联。",
+          "scope": "真实服务/领域对象，仓储与身份为内存或 Mock；不替代真实数据库并发。",
+          "author_reviewed": true,
+          "result": "pass",
+          "test_source_sha256": "448d82c29185b691aee71db85823111f9f7d230be62e92413cdc02e219fafe81"
+        },
+        {
+          "test": "TaskServiceOverloadBoundaryTest::createAcceptsEqualStartAndEndInstantBoundary",
+          "kind": "B",
+          "source": "pandora_server/src/com/pandora/server/tests/TaskServiceOverloadBoundaryTest.java",
+          "inputs_and_assertions": "start==end 是起止时间合法下界；start>end 才是异常。",
+          "scope": "真实服务/领域对象，仓储与身份为内存或 Mock；不替代真实数据库并发。",
+          "author_reviewed": true,
+          "result": "pass",
+          "test_source_sha256": "fae94e578f10d97bf5590247ebb8457f9bca7cf107358aa24ef608ef3cc05fdc"
+        },
+        {
+          "test": "TaskServiceTest::invalidTimeRangeIsRejectedAndNothingIsWritten",
+          "kind": "E",
+          "source": "pandora_server/src/com/pandora/server/tests/TaskServiceTest.java",
+          "inputs_and_assertions": "start=10日,end=1日 返回 VALIDATION_FAILED，仓储为空。",
+          "scope": "真实服务/领域对象，仓储与身份为内存或 Mock；不替代真实数据库并发。",
+          "author_reviewed": true,
+          "result": "pass",
+          "test_source_sha256": "448d82c29185b691aee71db85823111f9f7d230be62e92413cdc02e219fafe81"
+        }
+      ]
+    },
+    {
+      "signature": "TaskService.list(long, Collection<TaskStatus>, int, int)",
+      "batch": "B2",
+      "spec": "backend--task",
+      "requirement": "任务查询先过滤后排序；任务筛选、total 与分页使用同一集合",
+      "state": "verified",
+      "reason": "",
+      "reviewed_case_rows": 3,
+      "current_valid_cases": 3,
+      "current_categories": "BEN",
+      "failed_tests": [],
+      "limitations": "N/B/E 已逐项按 SPEC 审计；pending 表示缺少真实边界或异常输入，不以普通等价类充数。",
+      "cases": [
+        {
+          "test": "TaskServiceTest::listExcludesTasksTheViewerMayNotSee",
+          "kind": "N",
+          "source": "pandora_server/src/com/pandora/server/tests/TaskServiceTest.java",
+          "inputs_and_assertions": "员工只看到自己可见范围，状态/权限先于分页。",
+          "scope": "真实服务/领域对象，仓储与身份为内存或 Mock；不替代真实数据库并发。",
+          "author_reviewed": true,
+          "result": "pass",
+          "test_source_sha256": "448d82c29185b691aee71db85823111f9f7d230be62e92413cdc02e219fafe81"
+        },
+        {
+          "test": "TaskServiceOverloadBoundaryTest::listOverloadsAcceptLowerPagingBoundary",
+          "kind": "B",
+          "source": "pandora_server/src/com/pandora/server/tests/TaskServiceOverloadBoundaryTest.java",
+          "inputs_and_assertions": "page=0、size=1 是最小分页边界，size=100 是上限。",
+          "scope": "真实服务/领域对象，仓储与身份为内存或 Mock；不替代真实数据库并发。",
+          "author_reviewed": true,
+          "result": "pass",
+          "test_source_sha256": "fae94e578f10d97bf5590247ebb8457f9bca7cf107358aa24ef608ef3cc05fdc"
+        },
+        {
+          "test": "TaskServiceTest::pagingBoundsAreValidated",
+          "kind": "E",
+          "source": "pandora_server/src/com/pandora/server/tests/TaskServiceTest.java",
+          "inputs_and_assertions": "size=1000 与 page=-1 返回 VALIDATION_FAILED，字段 page/size。",
+          "scope": "真实服务/领域对象，仓储与身份为内存或 Mock；不替代真实数据库并发。",
+          "author_reviewed": true,
+          "result": "pass",
+          "test_source_sha256": "448d82c29185b691aee71db85823111f9f7d230be62e92413cdc02e219fafe81"
+        }
+      ]
+    },
+    {
+      "signature": "TaskService.list(long, Collection<TaskStatus>, String, Instant, Instant, int, int)",
+      "batch": "B2",
+      "spec": "backend--task",
+      "requirement": "任务集合读取支持时刻交集",
+      "state": "verified",
+      "reason": "",
+      "reviewed_case_rows": 3,
+      "current_valid_cases": 3,
+      "current_categories": "BEN",
+      "failed_tests": [],
+      "limitations": "N/B/E 已逐项按 SPEC 审计；pending 表示缺少真实边界或异常输入，不以普通等价类充数。",
+      "cases": [
+        {
+          "test": "TaskServiceTest::listCombinesStatusKeywordAndRangeWithAnd",
+          "kind": "N",
+          "source": "pandora_server/src/com/pandora/server/tests/TaskServiceTest.java",
+          "inputs_and_assertions": "status、keyword、range 条件同时 AND；total 与过滤后集合同源。",
+          "scope": "真实服务/领域对象，仓储与身份为内存或 Mock；不替代真实数据库并发。",
+          "author_reviewed": true,
+          "result": "pass",
+          "test_source_sha256": "448d82c29185b691aee71db85823111f9f7d230be62e92413cdc02e219fafe81"
+        },
+        {
+          "test": "TaskServiceTest::listRangeUsesClosedIntersection",
+          "kind": "B",
+          "source": "pandora_server/src/com/pandora/server/tests/TaskServiceTest.java",
+          "inputs_and_assertions": "任务结束/开始恰好等于查询边界时仍相交，是闭区间边界。",
+          "scope": "真实服务/领域对象，仓储与身份为内存或 Mock；不替代真实数据库并发。",
+          "author_reviewed": true,
+          "result": "pass",
+          "test_source_sha256": "448d82c29185b691aee71db85823111f9f7d230be62e92413cdc02e219fafe81"
+        },
+        {
+          "test": "TaskServiceTest::listRejectsInvalidRangeParameters",
+          "kind": "E",
+          "source": "pandora_server/src/com/pandora/server/tests/TaskServiceTest.java",
+          "inputs_and_assertions": "只给一端或 start>end 返回 VALIDATION_FAILED/400，不读取任务集合。",
+          "scope": "真实服务/领域对象，仓储与身份为内存或 Mock；不替代真实数据库并发。",
+          "author_reviewed": true,
+          "result": "pass",
+          "test_source_sha256": "448d82c29185b691aee71db85823111f9f7d230be62e92413cdc02e219fafe81"
+        }
+      ]
+    },
+    {
+      "signature": "TaskService.list(long, Collection<TaskStatus>, String, Instant, Instant, boolean, int, int)",
+      "batch": "B2",
+      "spec": "backend--task",
+      "requirement": "任务集合读取支持仅本人关联的过滤",
+      "state": "verified",
+      "reason": "",
+      "reviewed_case_rows": 3,
+      "current_valid_cases": 3,
+      "current_categories": "BEN",
+      "failed_tests": [],
+      "limitations": "N/B/E 已逐项按 SPEC 审计；pending 表示缺少真实边界或异常输入，不以普通等价类充数。",
+      "cases": [
+        {
+          "test": "TaskServiceTest::associatedOnlyKeepsMyApprovedAssociations",
+          "kind": "N",
+          "source": "pandora_server/src/com/pandora/server/tests/TaskServiceTest.java",
+          "inputs_and_assertions": "associatedOnly=true 只保留本人有效关联，含本人创建并关联。",
+          "scope": "真实服务/领域对象，仓储与身份为内存或 Mock；不替代真实数据库并发。",
+          "author_reviewed": true,
+          "result": "pass",
+          "test_source_sha256": "448d82c29185b691aee71db85823111f9f7d230be62e92413cdc02e219fafe81"
+        },
+        {
+          "test": "TaskServiceOverloadBoundaryTest::listOverloadsAcceptLowerPagingBoundary",
+          "kind": "B",
+          "source": "pandora_server/src/com/pandora/server/tests/TaskServiceOverloadBoundaryTest.java",
+          "inputs_and_assertions": "page=0、size=1 是该重载的最小分页边界。",
+          "scope": "真实服务/领域对象，仓储与身份为内存或 Mock；不替代真实数据库并发。",
+          "author_reviewed": true,
+          "result": "pass",
+          "test_source_sha256": "fae94e578f10d97bf5590247ebb8457f9bca7cf107358aa24ef608ef3cc05fdc"
+        },
+        {
+          "test": "TaskServiceOverloadBoundaryTest::associatedOnlyOverloadRejectsInvalidPaging",
+          "kind": "E",
+          "source": "pandora_server/src/com/pandora/server/tests/TaskServiceOverloadBoundaryTest.java",
+          "inputs_and_assertions": "page=-1、size=101 返回 VALIDATION_FAILED，字段 page/size。",
+          "scope": "真实服务/领域对象，仓储与身份为内存或 Mock；不替代真实数据库并发。",
+          "author_reviewed": true,
+          "result": "pass",
+          "test_source_sha256": "fae94e578f10d97bf5590247ebb8457f9bca7cf107358aa24ef608ef3cc05fdc"
+        }
+      ]
+    },
+    {
+      "signature": "TaskService.list(long, Collection<TaskStatus>, String, Instant, Instant, boolean, Long, int, int)",
+      "batch": "B2",
+      "spec": "backend--task",
+      "requirement": "任务集合按目标人员有效关联过滤；目标人员任务的人员级授权",
+      "state": "verified",
+      "reason": "",
+      "reviewed_case_rows": 3,
+      "current_valid_cases": 3,
+      "current_categories": "BEN",
+      "failed_tests": [],
+      "limitations": "N/B/E 已逐项按 SPEC 审计；pending 表示缺少真实边界或异常输入，不以普通等价类充数。",
+      "cases": [
+        {
+          "test": "TaskServiceTest::mineOnlyNarrowsTheCollection",
+          "kind": "N",
+          "source": "pandora_server/src/com/pandora/server/tests/TaskServiceTest.java",
+          "inputs_and_assertions": "mineOnly=true 只保留我创建或我有效关联；false 回到可见范围。",
+          "scope": "真实服务/领域对象，仓储与身份为内存或 Mock；不替代真实数据库并发。",
+          "author_reviewed": true,
+          "result": "pass",
+          "test_source_sha256": "448d82c29185b691aee71db85823111f9f7d230be62e92413cdc02e219fafe81"
+        },
+        {
+          "test": "TaskServiceOverloadBoundaryTest::listOverloadsAcceptLowerPagingBoundary",
+          "kind": "B",
+          "source": "pandora_server/src/com/pandora/server/tests/TaskServiceOverloadBoundaryTest.java",
+          "inputs_and_assertions": "page=0、size=1 是该重载的最小分页边界。",
+          "scope": "真实服务/领域对象，仓储与身份为内存或 Mock；不替代真实数据库并发。",
+          "author_reviewed": true,
+          "result": "pass",
+          "test_source_sha256": "fae94e578f10d97bf5590247ebb8457f9bca7cf107358aa24ef608ef3cc05fdc"
+        },
+        {
+          "test": "TaskServiceOverloadBoundaryTest::mineOnlyOverloadRejectsAssociatedUserAndAssociatedOnlyTogether",
+          "kind": "E",
+          "source": "pandora_server/src/com/pandora/server/tests/TaskServiceOverloadBoundaryTest.java",
+          "inputs_and_assertions": "associatedUserId 与 associatedOnly=true 同时出现返回 VALIDATION_FAILED，两个字段均定位。",
+          "scope": "真实服务/领域对象，仓储与身份为内存或 Mock；不替代真实数据库并发。",
+          "author_reviewed": true,
+          "result": "pass",
+          "test_source_sha256": "fae94e578f10d97bf5590247ebb8457f9bca7cf107358aa24ef608ef3cc05fdc"
+        }
+      ]
+    },
+    {
+      "signature": "TaskService.list(long, Collection<TaskStatus>, String, Instant, Instant, boolean, Long, boolean, int, int)",
+      "batch": "B2",
+      "spec": "backend--task",
+      "requirement": "任务集合读取支持我的任务过滤",
+      "state": "verified",
+      "reason": "",
+      "reviewed_case_rows": 3,
+      "current_valid_cases": 3,
+      "current_categories": "BEN",
+      "failed_tests": [],
+      "limitations": "N/B/E 已逐项按 SPEC 审计；pending 表示缺少真实边界或异常输入，不以普通等价类充数。",
+      "cases": [
+        {
+          "test": "TaskServiceTest::mineOnlyNarrowsTheCollection",
+          "kind": "N",
+          "source": "pandora_server/src/com/pandora/server/tests/TaskServiceTest.java",
+          "inputs_and_assertions": "9 参入口执行 mineOnly=true/false，结果与最终过滤集合一致。",
+          "scope": "真实服务/领域对象，仓储与身份为内存或 Mock；不替代真实数据库并发。",
+          "author_reviewed": true,
+          "result": "pass",
+          "test_source_sha256": "448d82c29185b691aee71db85823111f9f7d230be62e92413cdc02e219fafe81"
+        },
+        {
+          "test": "TaskServiceOverloadBoundaryTest::listOverloadsAcceptLowerPagingBoundary",
+          "kind": "B",
+          "source": "pandora_server/src/com/pandora/server/tests/TaskServiceOverloadBoundaryTest.java",
+          "inputs_and_assertions": "page=0、size=1 是该重载的最小分页边界。",
+          "scope": "真实服务/领域对象，仓储与身份为内存或 Mock；不替代真实数据库并发。",
+          "author_reviewed": true,
+          "result": "pass",
+          "test_source_sha256": "fae94e578f10d97bf5590247ebb8457f9bca7cf107358aa24ef608ef3cc05fdc"
+        },
+        {
+          "test": "TaskServiceOverloadBoundaryTest::mineOnlyOverloadRejectsAssociatedUserAndAssociatedOnlyTogether",
+          "kind": "E",
+          "source": "pandora_server/src/com/pandora/server/tests/TaskServiceOverloadBoundaryTest.java",
+          "inputs_and_assertions": "冲突参数组合在校验阶段拒绝，未进入仓储查询。",
+          "scope": "真实服务/领域对象，仓储与身份为内存或 Mock；不替代真实数据库并发。",
+          "author_reviewed": true,
+          "result": "pass",
+          "test_source_sha256": "fae94e578f10d97bf5590247ebb8457f9bca7cf107358aa24ef608ef3cc05fdc"
+        }
+      ]
+    },
+    {
+      "signature": "TaskService.detail(long, long)",
+      "batch": "B2",
+      "spec": "backend--task",
+      "requirement": "任务以总体为单位持久化；任务详情提供审核资格投影",
+      "state": "verified",
+      "reason": "",
+      "reviewed_case_rows": 3,
+      "current_valid_cases": 3,
+      "current_categories": "BEN",
+      "failed_tests": [],
+      "limitations": "N/B/E 已逐项按 SPEC 审计；pending 表示缺少真实边界或异常输入，不以普通等价类充数。",
+      "cases": [
+        {
+          "test": "TaskServiceTest::creationWithAssigneesWritesRelations",
+          "kind": "N",
+          "source": "pandora_server/src/com/pandora/server/tests/TaskServiceTest.java",
+          "inputs_and_assertions": "创建后详情返回关联人集合，内容与创建者来自同一任务。",
+          "scope": "真实服务/领域对象，仓储与身份为内存或 Mock；不替代真实数据库并发。",
+          "author_reviewed": true,
+          "result": "pass",
+          "test_source_sha256": "448d82c29185b691aee71db85823111f9f7d230be62e92413cdc02e219fafe81"
+        },
+        {
+          "test": "TaskServiceOverloadBoundaryTest::detailRejectsInvalidIdentifiersAsNotFound",
+          "kind": "B",
+          "source": "pandora_server/src/com/pandora/server/tests/TaskServiceOverloadBoundaryTest.java",
+          "inputs_and_assertions": "id=0/-1 是非法任务标识下界，均返回 NOT_FOUND。",
+          "scope": "真实服务/领域对象，仓储与身份为内存或 Mock；不替代真实数据库并发。",
+          "author_reviewed": true,
+          "result": "pass",
+          "test_source_sha256": "fae94e578f10d97bf5590247ebb8457f9bca7cf107358aa24ef608ef3cc05fdc"
+        },
+        {
+          "test": "TaskServiceTest::missingTaskIsNotFound",
+          "kind": "E",
+          "source": "pandora_server/src/com/pandora/server/tests/TaskServiceTest.java",
+          "inputs_and_assertions": "id=999 返回 NOT_FOUND；无权查看返回 FORBIDDEN 且不泄露内容。",
+          "scope": "真实服务/领域对象，仓储与身份为内存或 Mock；不替代真实数据库并发。",
+          "author_reviewed": true,
+          "result": "pass",
+          "test_source_sha256": "448d82c29185b691aee71db85823111f9f7d230be62e92413cdc02e219fafe81"
+        }
+      ]
+    },
+    {
+      "signature": "TaskService.replaceAssignees(long, long, List<Long>)",
+      "batch": "B2",
+      "spec": "backend--task-user",
+      "requirement": "关联人替换独立于任务内容写入；任务与用户的关联为多对多",
+      "state": "verified",
+      "reason": "",
+      "reviewed_case_rows": 3,
+      "current_valid_cases": 3,
+      "current_categories": "BEN",
+      "failed_tests": [],
+      "limitations": "N/B/E 已逐项按 SPEC 审计；pending 表示缺少真实边界或异常输入，不以普通等价类充数。",
+      "cases": [
+        {
+          "test": "TaskServiceTest::assigneeChangeReopensReview",
+          "kind": "N",
+          "source": "pandora_server/src/com/pandora/server/tests/TaskServiceTest.java",
+          "inputs_and_assertions": "实际改变关联人后任务回到 PENDING_REVIEW，关联集合同步。",
+          "scope": "真实服务/领域对象，仓储与身份为内存或 Mock；不替代真实数据库并发。",
+          "author_reviewed": true,
+          "result": "pass",
+          "test_source_sha256": "448d82c29185b691aee71db85823111f9f7d230be62e92413cdc02e219fafe81"
+        },
+        {
+          "test": "TaskServiceOverloadBoundaryTest::replaceAssigneesAcceptsEmptySetBoundary",
+          "kind": "B",
+          "source": "pandora_server/src/com/pandora/server/tests/TaskServiceOverloadBoundaryTest.java",
+          "inputs_and_assertions": "空集合是关联人集合的 0 项下界，允许清空。",
+          "scope": "真实服务/领域对象，仓储与身份为内存或 Mock；不替代真实数据库并发。",
+          "author_reviewed": true,
+          "result": "pass",
+          "test_source_sha256": "fae94e578f10d97bf5590247ebb8457f9bca7cf107358aa24ef608ef3cc05fdc"
+        },
+        {
+          "test": "TaskServiceTest::associationDoesNotGrantCreatorCriterionActions",
+          "kind": "E",
+          "source": "pandora_server/src/com/pandora/server/tests/TaskServiceTest.java",
+          "inputs_and_assertions": "关联不授予 crt 编辑资格，越权返回 FORBIDDEN；并发条件更新失败返回 STATE_CONFLICT。",
+          "scope": "真实服务/领域对象，仓储与身份为内存或 Mock；不替代真实数据库并发。",
+          "author_reviewed": true,
+          "result": "pass",
+          "test_source_sha256": "448d82c29185b691aee71db85823111f9f7d230be62e92413cdc02e219fafe81"
+        }
+      ]
+    },
+    {
+      "signature": "TaskService.review(long, long, ReviewDecision)",
+      "batch": "B2",
+      "spec": "backend--task",
+      "requirement": "上级审核是有状态约束的独立动作",
+      "state": "verified",
+      "reason": "",
+      "reviewed_case_rows": 3,
+      "current_valid_cases": 3,
+      "current_categories": "BEN",
+      "failed_tests": [],
+      "limitations": "N/B/E 已逐项按 SPEC 审计；pending 表示缺少真实边界或异常输入，不以普通等价类充数。",
+      "cases": [
+        {
+          "test": "TaskReviewTest::acceptMovesPendingToInProgress",
+          "kind": "N",
+          "source": "pandora_server/src/com/pandora/server/tests/TaskReviewTest.java",
+          "inputs_and_assertions": "待审核任务 ACCEPT 后 IN_PROGRESS，completedTime 仍为空。",
+          "scope": "真实服务/领域对象，仓储与身份为内存或 Mock；不替代真实数据库并发。",
+          "author_reviewed": true,
+          "result": "pass",
+          "test_source_sha256": "a21637005ec31e266023de0b8e8da7d54fbb0c086a1073d30dbe018d23e83134"
+        },
+        {
+          "test": "TaskCloseReviewTest::approvalClosesOnlyAfterReviewAndPreservesRelations",
+          "kind": "B",
+          "source": "pandora_server/src/com/pandora/server/tests/TaskCloseReviewTest.java",
+          "inputs_and_assertions": "待验收 ACCEPT 是关闭边界：只有通过时写 completedTime。",
+          "scope": "真实服务/领域对象，仓储与身份为内存或 Mock；不替代真实数据库并发。",
+          "author_reviewed": true,
+          "result": "pass",
+          "test_source_sha256": "938c13aa02aa5464b761bd84f3110665b0db80c909c1ba69136fd6114a16bc6c"
+        },
+        {
+          "test": "TaskReviewTest::peersCannotReviewEachOther",
+          "kind": "E",
+          "source": "pandora_server/src/com/pandora/server/tests/TaskReviewTest.java",
+          "inputs_and_assertions": "管理员审创始人返回 FORBIDDEN，任务仍 PENDING_REVIEW。",
+          "scope": "真实服务/领域对象，仓储与身份为内存或 Mock；不替代真实数据库并发。",
+          "author_reviewed": true,
+          "result": "pass",
+          "test_source_sha256": "a21637005ec31e266023de0b8e8da7d54fbb0c086a1073d30dbe018d23e83134"
+        }
+      ]
+    },
+    {
+      "signature": "TaskService.review(long, long, ReviewDecision, Long)",
+      "batch": "B2",
+      "spec": "backend--task",
+      "requirement": "通知来源处理必须匹配当前开放轮次",
+      "state": "verified",
+      "reason": "",
+      "reviewed_case_rows": 3,
+      "current_valid_cases": 3,
+      "current_categories": "BEN",
+      "failed_tests": [],
+      "limitations": "N/B/E 已逐项按 SPEC 审计；pending 表示缺少真实边界或异常输入，不以普通等价类充数。",
+      "cases": [
+        {
+          "test": "NotificationMysqlTest::mergedAssigneeAndTagEditsPublishNewRequestsOnlyForRealReopen",
+          "kind": "N",
+          "source": "pandora_server/src/com/pandora/server/tests/NotificationMysqlTest.java",
+          "inputs_and_assertions": "使用当前 requestNotificationId 审核成功。",
+          "scope": "真实 Spring + MySQL，隔离测试库。",
+          "author_reviewed": true,
+          "result": "pass",
+          "test_source_sha256": "19947bac6ffd5fda3d83fe305cae221e220b25a2fcd4b1fa35fcbad69e2e830e"
+        },
+        {
+          "test": "TaskServiceOverloadBoundaryTest::reviewOverloadWithoutRequestIdStillAppliesStateMachine",
+          "kind": "B",
+          "source": "pandora_server/src/com/pandora/server/tests/TaskServiceOverloadBoundaryTest.java",
+          "inputs_and_assertions": "requestNotificationId=null 是可选参数缺省边界。",
+          "scope": "真实服务/领域对象，仓储与身份为内存或 Mock；不替代真实数据库并发。",
+          "author_reviewed": true,
+          "result": "pass",
+          "test_source_sha256": "fae94e578f10d97bf5590247ebb8457f9bca7cf107358aa24ef608ef3cc05fdc"
+        },
+        {
+          "test": "NotificationMysqlTest::opposingConcurrentDecisionsHaveOneWinnerAndOneResult",
+          "kind": "E",
+          "source": "pandora_server/src/com/pandora/server/tests/NotificationMysqlTest.java",
+          "inputs_and_assertions": "并发审核仅一个成功，另一个 STATE_CONFLICT。",
+          "scope": "真实 Spring + MySQL，隔离测试库。",
+          "author_reviewed": true,
+          "result": "pass",
+          "test_source_sha256": "19947bac6ffd5fda3d83fe305cae221e220b25a2fcd4b1fa35fcbad69e2e830e"
+        }
+      ]
+    },
+    {
+      "signature": "TaskService.disable(long, long)",
+      "batch": "B2",
+      "spec": "backend--task",
+      "requirement": "删除受任务状态约束",
+      "state": "verified",
+      "reason": "",
+      "reviewed_case_rows": 3,
+      "current_valid_cases": 3,
+      "current_categories": "BEN",
+      "failed_tests": [],
+      "limitations": "N/B/E 已逐项按 SPEC 审计；pending 表示缺少真实边界或异常输入，不以普通等价类充数。",
+      "cases": [
+        {
+          "test": "TaskDeletionTest::authorizedDeletionRemovesTaskFromDetailAndCollectionWithoutCompletingIt",
+          "kind": "N",
+          "source": "pandora_server/src/com/pandora/server/tests/TaskDeletionTest.java",
+          "inputs_and_assertions": "有增改权限删除进行中任务：详情/集合消失，状态与完成时间不变，关联失效。",
+          "scope": "真实服务/领域对象，仓储与身份为内存或 Mock；不替代真实数据库并发。",
+          "author_reviewed": true,
+          "result": "pass",
+          "test_source_sha256": "18c6b8a0dc0c7d2ed33709b7096d3598f499f9872290d1034a05117ceccbe481"
+        },
+        {
+          "test": "TaskDeletionTest::closedTaskCanStillBeLogicallyDeleted",
+          "kind": "B",
+          "source": "pandora_server/src/com/pandora/server/tests/TaskDeletionTest.java",
+          "inputs_and_assertions": "CLOSED 是允许删除的状态边界。",
+          "scope": "真实服务/领域对象，仓储与身份为内存或 Mock；不替代真实数据库并发。",
+          "author_reviewed": true,
+          "result": "pass",
+          "test_source_sha256": "18c6b8a0dc0c7d2ed33709b7096d3598f499f9872290d1034a05117ceccbe481"
+        },
+        {
+          "test": "TaskDeletionTest::pendingReviewTaskCannotBeDeleted",
+          "kind": "E",
+          "source": "pandora_server/src/com/pandora/server/tests/TaskDeletionTest.java",
+          "inputs_and_assertions": "PENDING_REVIEW 删除返回 STATE_CONFLICT，任务仍可读且关联不变。",
+          "scope": "真实服务/领域对象，仓储与身份为内存或 Mock；不替代真实数据库并发。",
+          "author_reviewed": true,
+          "result": "pass",
+          "test_source_sha256": "18c6b8a0dc0c7d2ed33709b7096d3598f499f9872290d1034a05117ceccbe481"
+        }
+      ]
+    },
+    {
+      "signature": "TaskService.edit(long, long, TaskEditRequest)",
+      "batch": "B2",
+      "spec": "backend--task",
+      "requirement": "任务状态；任务业务异常按统一错误族映射",
+      "state": "verified",
+      "reason": "",
+      "reviewed_case_rows": 3,
+      "current_valid_cases": 3,
+      "current_categories": "BEN",
+      "failed_tests": [],
+      "limitations": "N/B/E 已逐项按 SPEC 审计；pending 表示缺少真实边界或异常输入，不以普通等价类充数。",
+      "cases": [
+        {
+          "test": "TaskReviewTest::contentChangeOnApprovedTaskReopensReview",
+          "kind": "N",
+          "source": "pandora_server/src/com/pandora/server/tests/TaskReviewTest.java",
+          "inputs_and_assertions": "进行中任务内容实际变化后按创建者职位进入 PENDING_REVIEW。",
+          "scope": "真实服务/领域对象，仓储与身份为内存或 Mock；不替代真实数据库并发。",
+          "author_reviewed": true,
+          "result": "pass",
+          "test_source_sha256": "a21637005ec31e266023de0b8e8da7d54fbb0c086a1073d30dbe018d23e83134"
+        },
+        {
+          "test": "TaskReviewTest::unchangedContentDoesNotReopenReview",
+          "kind": "B",
+          "source": "pandora_server/src/com/pandora/server/tests/TaskReviewTest.java",
+          "inputs_and_assertions": "内容未实际变化是“重判/不重判”的分界边界。",
+          "scope": "真实服务/领域对象，仓储与身份为内存或 Mock；不替代真实数据库并发。",
+          "author_reviewed": true,
+          "result": "pass",
+          "test_source_sha256": "a21637005ec31e266023de0b8e8da7d54fbb0c086a1073d30dbe018d23e83134"
+        },
+        {
+          "test": "TaskReviewTest::closedTaskIsFinal",
+          "kind": "E",
+          "source": "pandora_server/src/com/pandora/server/tests/TaskReviewTest.java",
+          "inputs_and_assertions": "CLOSED 任务编辑返回 STATE_CONFLICT，状态/内容不变。",
+          "scope": "真实服务/领域对象，仓储与身份为内存或 Mock；不替代真实数据库并发。",
+          "author_reviewed": true,
+          "result": "pass",
+          "test_source_sha256": "a21637005ec31e266023de0b8e8da7d54fbb0c086a1073d30dbe018d23e83134"
+        }
+      ]
+    },
+    {
+      "signature": "TaskService.resubmit(long, long, TaskEditRequest)",
+      "batch": "B2",
+      "spec": "backend--task",
+      "requirement": "任务状态；上级审核是有状态约束的独立动作",
+      "state": "verified",
+      "reason": "",
+      "reviewed_case_rows": 3,
+      "current_valid_cases": 3,
+      "current_categories": "BEN",
+      "failed_tests": [],
+      "limitations": "N/B/E 已逐项按 SPEC 审计；pending 表示缺少真实边界或异常输入，不以普通等价类充数。",
+      "cases": [
+        {
+          "test": "TaskReviewTest::resubmitKeepsIdentityAndReevaluates",
+          "kind": "N",
+          "source": "pandora_server/src/com/pandora/server/tests/TaskReviewTest.java",
+          "inputs_and_assertions": "REJECTED 任务重提保留 id，按当前职位回到 PENDING_REVIEW。",
+          "scope": "真实服务/领域对象，仓储与身份为内存或 Mock；不替代真实数据库并发。",
+          "author_reviewed": true,
+          "result": "pass",
+          "test_source_sha256": "a21637005ec31e266023de0b8e8da7d54fbb0c086a1073d30dbe018d23e83134"
+        },
+        {
+          "test": "TaskReviewTest::resubmitEntersInProgressWhenCurrentRoleNoLongerNeedsReview",
+          "kind": "B",
+          "source": "pandora_server/src/com/pandora/server/tests/TaskReviewTest.java",
+          "inputs_and_assertions": "创建者当前职位是否达到最高层，是重提去向的层级边界。",
+          "scope": "真实服务/领域对象，仓储与身份为内存或 Mock；不替代真实数据库并发。",
+          "author_reviewed": true,
+          "result": "pass",
+          "test_source_sha256": "a21637005ec31e266023de0b8e8da7d54fbb0c086a1073d30dbe018d23e83134"
+        },
+        {
+          "test": "TaskReviewTest::onlyCreatorCanResubmit",
+          "kind": "E",
+          "source": "pandora_server/src/com/pandora/server/tests/TaskReviewTest.java",
+          "inputs_and_assertions": "非创建者重提返回 FORBIDDEN，内容不变。",
+          "scope": "真实服务/领域对象，仓储与身份为内存或 Mock；不替代真实数据库并发。",
+          "author_reviewed": true,
+          "result": "pass",
+          "test_source_sha256": "a21637005ec31e266023de0b8e8da7d54fbb0c086a1073d30dbe018d23e83134"
+        }
+      ]
+    },
+    {
+      "signature": "TaskService.terminate(long, long)",
+      "batch": "B2",
+      "spec": "backend--task",
+      "requirement": "创建者申请关闭进行中的任务",
+      "state": "verified",
+      "reason": "",
+      "reviewed_case_rows": 3,
+      "current_valid_cases": 3,
+      "current_categories": "BEN",
+      "failed_tests": [],
+      "limitations": "N/B/E 已逐项按 SPEC 审计；pending 表示缺少真实边界或异常输入，不以普通等价类充数。",
+      "cases": [
+        {
+          "test": "TaskReviewTest::creatorTerminatesInProgressTask",
+          "kind": "N",
+          "source": "pandora_server/src/com/pandora/server/tests/TaskReviewTest.java",
+          "inputs_and_assertions": "创建者申请验收：IN_PROGRESS→TO_BE_CLOSED，completedTime 为空。",
+          "scope": "真实服务/领域对象，仓储与身份为内存或 Mock；不替代真实数据库并发。",
+          "author_reviewed": true,
+          "result": "pass",
+          "test_source_sha256": "a21637005ec31e266023de0b8e8da7d54fbb0c086a1073d30dbe018d23e83134"
+        },
+        {
+          "test": "TaskCloseReviewTest::highestRoleCompletesWithoutReview",
+          "kind": "B",
+          "source": "pandora_server/src/com/pandora/server/tests/TaskCloseReviewTest.java",
+          "inputs_and_assertions": "最高层创建者本人申请验收直接 CLOSED，是免审完成边界。",
+          "scope": "真实服务/领域对象，仓储与身份为内存或 Mock；不替代真实数据库并发。",
+          "author_reviewed": true,
+          "result": "pass",
+          "test_source_sha256": "938c13aa02aa5464b761bd84f3110665b0db80c909c1ba69136fd6114a16bc6c"
+        },
+        {
+          "test": "TaskReviewTest::onlyCreatorCanTerminate",
+          "kind": "E",
+          "source": "pandora_server/src/com/pandora/server/tests/TaskReviewTest.java",
+          "inputs_and_assertions": "非创建者（管理员）终止返回 FORBIDDEN，任务仍 IN_PROGRESS。",
+          "scope": "真实服务/领域对象，仓储与身份为内存或 Mock；不替代真实数据库并发。",
+          "author_reviewed": true,
+          "result": "pass",
+          "test_source_sha256": "a21637005ec31e266023de0b8e8da7d54fbb0c086a1073d30dbe018d23e83134"
+        }
+      ]
+    },
+    {
+      "signature": "TaskService.completionRate(YearMonth)",
+      "batch": "B2",
+      "spec": "backend--task",
+      "requirement": "完成率分子仅统计已关闭任务",
+      "state": "verified",
+      "reason": "",
+      "reviewed_case_rows": 3,
+      "current_valid_cases": 3,
+      "current_categories": "BEN",
+      "failed_tests": [],
+      "limitations": "非法 month 在 API 层字符串校验；服务层 YearMonth 无业务异常域，E 为仓储依赖失败传播。",
+      "cases": [
+        {
+          "test": "TaskCompletionRateTest::numeratorCountsOnlyClosedWhileDenominatorCountsExecuting",
+          "kind": "N",
+          "source": "pandora_server/src/com/pandora/server/tests/TaskCompletionRateTest.java",
+          "inputs_and_assertions": "分子只计 CLOSED，分母计进行中+待关闭+已关闭；待审核/已驳回排除。",
+          "scope": "真实服务/领域对象，仓储与身份为内存或 Mock；不替代真实数据库并发。",
+          "author_reviewed": true,
+          "result": "pass",
+          "test_source_sha256": "42347abf0d60b894ec7b5cb942126ba7b5fdb933985f08f28ca66ca133dd0943"
+        },
+        {
+          "test": "TaskCompletionRateTest::lastInstantOfTheMonthStillBelongsToIt",
+          "kind": "B",
+          "source": "pandora_server/src/com/pandora/server/tests/TaskCompletionRateTest.java",
+          "inputs_and_assertions": "月末最后一个瞬时仍归属当月，是自然月右边界。",
+          "scope": "真实服务/领域对象，仓储与身份为内存或 Mock；不替代真实数据库并发。",
+          "author_reviewed": true,
+          "result": "pass",
+          "test_source_sha256": "42347abf0d60b894ec7b5cb942126ba7b5fdb933985f08f28ca66ca133dd0943"
+        },
+        {
+          "test": "TaskCompletionRateTest::repositoryFailurePropagatesInsteadOfFabricatingZeroRate",
+          "kind": "E",
+          "source": "pandora_server/src/com/pandora/server/tests/TaskCompletionRateTest.java",
+          "inputs_and_assertions": "仓储 countByStatusInWindow 抛出 DataAccessResourceFailureException，服务原样传播，不返回零完成率。",
+          "scope": "真实 TaskService + Mock TaskRepository，验证依赖失败传播。",
+          "author_reviewed": true,
+          "result": "pass",
+          "test_source_sha256": "42347abf0d60b894ec7b5cb942126ba7b5fdb933985f08f28ca66ca133dd0943"
+        }
+      ]
+    },
+    {
+      "signature": "TaskUserService.replaceAssignees(long, long, List<Long>)",
+      "batch": "B2",
+      "spec": "backend--task-user",
+      "requirement": "任务与用户的关联为多对多；关系写入不能绕过任务审核",
+      "state": "verified",
+      "reason": "",
+      "reviewed_case_rows": 3,
+      "current_valid_cases": 3,
+      "current_categories": "BEN",
+      "failed_tests": [],
+      "limitations": "N/B/E 已逐项按 SPEC 审计；pending 表示缺少真实边界或异常输入，不以普通等价类充数。",
+      "cases": [
+        {
+          "test": "TaskUserServiceTest::replacesAssigneeSetAsAWhole",
+          "kind": "N",
+          "source": "pandora_server/src/com/pandora/server/tests/TaskUserServiceTest.java",
+          "inputs_and_assertions": "整组替换关联人，返回 changed 与替换后标识。",
+          "scope": "真实服务/领域对象，仓储与身份为内存或 Mock；不替代真实数据库并发。",
+          "author_reviewed": true,
+          "result": "pass",
+          "test_source_sha256": "3848c298f1096904ef5d467cf1eba77446f02a96f38d3792e9bdc26845d2bd30"
+        },
+        {
+          "test": "TaskUserServiceTest::deduplicatesRepeatedAssignees",
+          "kind": "B",
+          "source": "pandora_server/src/com/pandora/server/tests/TaskUserServiceTest.java",
+          "inputs_and_assertions": "重复标识按一条处理，是关系唯一键的输入边界。",
+          "scope": "真实服务/领域对象，仓储与身份为内存或 Mock；不替代真实数据库并发。",
+          "author_reviewed": true,
+          "result": "pass",
+          "test_source_sha256": "3848c298f1096904ef5d467cf1eba77446f02a96f38d3792e9bdc26845d2bd30"
+        },
+        {
+          "test": "TaskUserServiceTest::rejectsRelationWriteWithoutEditPermission",
+          "kind": "E",
+          "source": "pandora_server/src/com/pandora/server/tests/TaskUserServiceTest.java",
+          "inputs_and_assertions": "无增改权限返回 FORBIDDEN，已有关系不变；已完成任务返回 STATE_CONFLICT。",
+          "scope": "真实服务/领域对象，仓储与身份为内存或 Mock；不替代真实数据库并发。",
+          "author_reviewed": true,
+          "result": "pass",
+          "test_source_sha256": "3848c298f1096904ef5d467cf1eba77446f02a96f38d3792e9bdc26845d2bd30"
+        }
+      ]
+    },
+    {
+      "signature": "TaskUserService.lockAssignees(List<Long>)",
+      "batch": "B2",
+      "spec": "backend--task-user",
+      "requirement": "任务用户关系键与查询",
+      "state": "excluded",
+      "exclusion_id": "B2-EX-01",
+      "reason": "内部加锁 helper：无直接控制器入口；无 SPEC 业务异常域，N/B 直接证据保留，排除而不伪造 E。",
+      "reviewed_case_rows": 2,
+      "current_valid_cases": 2,
+      "current_categories": "BN",
+      "failed_tests": [],
+      "limitations": "已排除为内部 helper；null/空/重复是幂等过滤；不把基础设施锁失败伪装成业务异常。",
+      "cases": [
+        {
+          "test": "TaskUserRelationBoundaryTest::lockAssigneesIgnoresNullsDeduplicatesAndSorts",
+          "kind": "N",
+          "source": "pandora_server/src/com/pandora/server/tests/TaskUserRelationBoundaryTest.java",
+          "inputs_and_assertions": "输入 [3,null,1,3]，按 1、3 升序各锁一次。",
+          "scope": "真实服务/领域对象，仓储与身份为内存或 Mock；不替代真实数据库并发。",
+          "author_reviewed": true,
+          "result": "pass",
+          "test_source_sha256": "56fa25d4843cdcc1c70973745aa090bf1ab1e392315aa68cd0617507fe9e841f"
+        },
+        {
+          "test": "TaskUserRelationBoundaryTest::lockAssigneesIgnoresNullsDeduplicatesAndSorts",
+          "kind": "B",
+          "source": "pandora_server/src/com/pandora/server/tests/TaskUserRelationBoundaryTest.java",
+          "inputs_and_assertions": "null 与空集合不锁定，重复标识只锁一次。",
+          "scope": "真实服务/领域对象，仓储与身份为内存或 Mock；不替代真实数据库并发。",
+          "author_reviewed": true,
+          "result": "pass",
+          "test_source_sha256": "56fa25d4843cdcc1c70973745aa090bf1ab1e392315aa68cd0617507fe9e841f"
+        }
+      ]
+    },
+    {
+      "signature": "TaskUserService.assignForNewTask(long, List<Long>)",
+      "batch": "B2",
+      "spec": "backend--task-user",
+      "requirement": "任务用户关系键与查询；关联端不存在",
+      "state": "verified",
+      "reason": "",
+      "reviewed_case_rows": 3,
+      "current_valid_cases": 3,
+      "current_categories": "BEN",
+      "failed_tests": [],
+      "limitations": "N/B/E 已逐项按 SPEC 审计；pending 表示缺少真实边界或异常输入，不以普通等价类充数。",
+      "cases": [
+        {
+          "test": "TaskUserRelationBoundaryTest::assignForNewTaskWritesDistinctRelationsAndReplaysIdempotently",
+          "kind": "N",
+          "source": "pandora_server/src/com/pandora/server/tests/TaskUserRelationBoundaryTest.java",
+          "inputs_and_assertions": "[5,3,5] 写入有效关系 [5,3]，重复去重。",
+          "scope": "真实服务/领域对象，仓储与身份为内存或 Mock；不替代真实数据库并发。",
+          "author_reviewed": true,
+          "result": "pass",
+          "test_source_sha256": "56fa25d4843cdcc1c70973745aa090bf1ab1e392315aa68cd0617507fe9e841f"
+        },
+        {
+          "test": "TaskUserRelationBoundaryTest::assignForNewTaskWritesDistinctRelationsAndReplaysIdempotently",
+          "kind": "B",
+          "source": "pandora_server/src/com/pandora/server/tests/TaskUserRelationBoundaryTest.java",
+          "inputs_and_assertions": "重复标识 [5,3,5] 去重为 [5,3]，是唯一键输入边界。",
+          "scope": "真实服务/领域对象，仓储与身份为内存或 Mock；不替代真实数据库并发。",
+          "author_reviewed": true,
+          "result": "pass",
+          "test_source_sha256": "56fa25d4843cdcc1c70973745aa090bf1ab1e392315aa68cd0617507fe9e841f"
+        },
+        {
+          "test": "TaskUserRelationBoundaryTest::assignForNewTaskWritesDistinctRelationsAndReplaysIdempotently",
+          "kind": "E",
+          "source": "pandora_server/src/com/pandora/server/tests/TaskUserRelationBoundaryTest.java",
+          "inputs_and_assertions": "未知用户 99 返回 NOT_FOUND 且不留下关系。",
+          "scope": "真实服务/领域对象，仓储与身份为内存或 Mock；不替代真实数据库并发。",
+          "author_reviewed": true,
+          "result": "pass",
+          "test_source_sha256": "56fa25d4843cdcc1c70973745aa090bf1ab1e392315aa68cd0617507fe9e841f"
+        }
+      ]
+    },
+    {
+      "signature": "TaskUserService.requireUsersExist(List<Long>)",
+      "batch": "B2",
+      "spec": "backend--task-user",
+      "requirement": "任务用户关系键与查询；关联端不存在",
+      "state": "verified",
+      "reason": "",
+      "reviewed_case_rows": 3,
+      "current_valid_cases": 3,
+      "current_categories": "BEN",
+      "failed_tests": [],
+      "limitations": "N/B/E 已逐项按 SPEC 审计；pending 表示缺少真实边界或异常输入，不以普通等价类充数。",
+      "cases": [
+        {
+          "test": "TaskUserRelationBoundaryTest::requireUsersExistRejectsNullElementAndUnknownUserWithoutWriting",
+          "kind": "N",
+          "source": "pandora_server/src/com/pandora/server/tests/TaskUserRelationBoundaryTest.java",
+          "inputs_and_assertions": "[5,3] 均存在时正常返回。",
+          "scope": "真实服务/领域对象，仓储与身份为内存或 Mock；不替代真实数据库并发。",
+          "author_reviewed": true,
+          "result": "pass",
+          "test_source_sha256": "56fa25d4843cdcc1c70973745aa090bf1ab1e392315aa68cd0617507fe9e841f"
+        },
+        {
+          "test": "TaskUserRelationBoundaryTest::requireUsersExistRejectsNullElementAndUnknownUserWithoutWriting",
+          "kind": "B",
+          "source": "pandora_server/src/com/pandora/server/tests/TaskUserRelationBoundaryTest.java",
+          "inputs_and_assertions": "空列表是 0 项下界，直接成功。",
+          "scope": "真实服务/领域对象，仓储与身份为内存或 Mock；不替代真实数据库并发。",
+          "author_reviewed": true,
+          "result": "pass",
+          "test_source_sha256": "56fa25d4843cdcc1c70973745aa090bf1ab1e392315aa68cd0617507fe9e841f"
+        },
+        {
+          "test": "TaskUserRelationBoundaryTest::requireUsersExistRejectsNullElementAndUnknownUserWithoutWriting",
+          "kind": "E",
+          "source": "pandora_server/src/com/pandora/server/tests/TaskUserRelationBoundaryTest.java",
+          "inputs_and_assertions": "null 元素返回 VALIDATION_FAILED；未知用户返回 NOT_FOUND。",
+          "scope": "真实服务/领域对象，仓储与身份为内存或 Mock；不替代真实数据库并发。",
+          "author_reviewed": true,
+          "result": "pass",
+          "test_source_sha256": "56fa25d4843cdcc1c70973745aa090bf1ab1e392315aa68cd0617507fe9e841f"
+        }
+      ]
+    },
+    {
+      "signature": "TaskUserService.listAssigneeIds(long, long)",
+      "batch": "B2",
+      "spec": "backend--task-user",
+      "requirement": "任务用户关系记录两端标识；任务业务异常按统一错误族映射",
+      "state": "verified",
+      "reason": "",
+      "reviewed_case_rows": 3,
+      "current_valid_cases": 3,
+      "current_categories": "BEN",
+      "failed_tests": [],
+      "limitations": "N/B/E 已逐项按 SPEC 审计；pending 表示缺少真实边界或异常输入，不以普通等价类充数。",
+      "cases": [
+        {
+          "test": "TaskUserRelationBoundaryTest::assigneeReadsCoverPermissionMissingTaskAndEmptyBoundary",
+          "kind": "N",
+          "source": "pandora_server/src/com/pandora/server/tests/TaskUserRelationBoundaryTest.java",
+          "inputs_and_assertions": "创建者员工读取任务关联人，返回 [队长]。",
+          "scope": "真实服务/领域对象，仓储与身份为内存或 Mock；不替代真实数据库并发。",
+          "author_reviewed": true,
+          "result": "pass",
+          "test_source_sha256": "56fa25d4843cdcc1c70973745aa090bf1ab1e392315aa68cd0617507fe9e841f"
+        },
+        {
+          "test": "TaskUserRelationBoundaryTest::assigneeReadsCoverPermissionMissingTaskAndEmptyBoundary",
+          "kind": "B",
+          "source": "pandora_server/src/com/pandora/server/tests/TaskUserRelationBoundaryTest.java",
+          "inputs_and_assertions": "id=0/-1 是非法任务标识下界，均返回 NOT_FOUND；999 不存在也返回 NOT_FOUND。",
+          "scope": "真实服务/领域对象，仓储与身份为内存或 Mock；不替代真实数据库并发。",
+          "author_reviewed": true,
+          "result": "pass",
+          "test_source_sha256": "56fa25d4843cdcc1c70973745aa090bf1ab1e392315aa68cd0617507fe9e841f"
+        },
+        {
+          "test": "TaskUserRelationBoundaryTest::assigneeReadsCoverPermissionMissingTaskAndEmptyBoundary",
+          "kind": "E",
+          "source": "pandora_server/src/com/pandora/server/tests/TaskUserRelationBoundaryTest.java",
+          "inputs_and_assertions": "不存在的任务 NOT_FOUND；无查看权限 FORBIDDEN。",
+          "scope": "真实服务/领域对象，仓储与身份为内存或 Mock；不替代真实数据库并发。",
+          "author_reviewed": true,
+          "result": "pass",
+          "test_source_sha256": "56fa25d4843cdcc1c70973745aa090bf1ab1e392315aa68cd0617507fe9e841f"
+        }
+      ]
+    },
+    {
+      "signature": "TaskUserService.listAssigneeIds(long)",
+      "batch": "B2",
+      "spec": "backend--task-user",
+      "requirement": "任务用户关系记录两端标识",
+      "state": "excluded",
+      "exclusion_id": "B2-EX-02",
+      "reason": "内部读取 helper：仅由已核验查看权限的 2 参入口/详情装配调用，无直接控制器入口；无 SPEC 业务异常域。",
+      "reviewed_case_rows": 2,
+      "current_valid_cases": 2,
+      "current_categories": "BN",
+      "failed_tests": [],
+      "limitations": "已排除为内部 helper；缺失/负数 taskId 返回空集合；权限拒绝由 2 参门户入口负责。",
+      "cases": [
+        {
+          "test": "TaskUserRelationBoundaryTest::listAssigneeIdsWithoutPermissionCheckReturnsActiveRowsOnly",
+          "kind": "N",
+          "source": "pandora_server/src/com/pandora/server/tests/TaskUserRelationBoundaryTest.java",
+          "inputs_and_assertions": "已有有效关系时返回 [队长]。",
+          "scope": "真实服务/领域对象，仓储与身份为内存或 Mock；不替代真实数据库并发。",
+          "author_reviewed": true,
+          "result": "pass",
+          "test_source_sha256": "56fa25d4843cdcc1c70973745aa090bf1ab1e392315aa68cd0617507fe9e841f"
+        },
+        {
+          "test": "TaskUserRelationBoundaryTest::listAssigneeIdsWithoutPermissionCheckReturnsActiveRowsOnly",
+          "kind": "B",
+          "source": "pandora_server/src/com/pandora/server/tests/TaskUserRelationBoundaryTest.java",
+          "inputs_and_assertions": "整组替换为空后返回空集合；失效关系不返回。",
+          "scope": "真实服务/领域对象，仓储与身份为内存或 Mock；不替代真实数据库并发。",
+          "author_reviewed": true,
+          "result": "pass",
+          "test_source_sha256": "56fa25d4843cdcc1c70973745aa090bf1ab1e392315aa68cd0617507fe9e841f"
+        }
+      ]
+    },
+    {
+      "signature": "TaskUserService.relatedTaskIdsOfUser(long)",
+      "batch": "B2",
+      "spec": "backend--task-user",
+      "requirement": "任务用户关系记录两端标识；双向查询",
+      "state": "excluded",
+      "exclusion_id": "B2-EX-03",
+      "reason": "无生产调用方的内部 helper：控制器不暴露他人完整关联集合；无 SPEC 业务异常域，N/B 直接证据保留。",
+      "reviewed_case_rows": 2,
+      "current_valid_cases": 2,
+      "current_categories": "BN",
+      "failed_tests": [],
+      "limitations": "已排除为内部 helper；缺失/负数 userId 返回空集合；不使用无调用方的方法伪造 E。",
+      "cases": [
+        {
+          "test": "TaskUserRelationBoundaryTest::relatedTaskIdsExcludeDisabledRelationsAndEmptyUser",
+          "kind": "N",
+          "source": "pandora_server/src/com/pandora/server/tests/TaskUserRelationBoundaryTest.java",
+          "inputs_and_assertions": "用户 5 关联任务 1、2；替换任务 2 关联后只返回 [1]。",
+          "scope": "真实服务/领域对象，仓储与身份为内存或 Mock；不替代真实数据库并发。",
+          "author_reviewed": true,
+          "result": "pass",
+          "test_source_sha256": "56fa25d4843cdcc1c70973745aa090bf1ab1e392315aa68cd0617507fe9e841f"
+        },
+        {
+          "test": "TaskUserRelationBoundaryTest::relatedTaskIdsExcludeDisabledRelationsAndEmptyUser",
+          "kind": "B",
+          "source": "pandora_server/src/com/pandora/server/tests/TaskUserRelationBoundaryTest.java",
+          "inputs_and_assertions": "无关联返回空集合；失效关联不返回。",
+          "scope": "真实服务/领域对象，仓储与身份为内存或 Mock；不替代真实数据库并发。",
+          "author_reviewed": true,
+          "result": "pass",
+          "test_source_sha256": "56fa25d4843cdcc1c70973745aa090bf1ab1e392315aa68cd0617507fe9e841f"
+        }
+      ]
+    },
+    {
+      "signature": "TaskUserService.homeTopTen(long)",
+      "batch": "B2",
+      "spec": "backend--task-user",
+      "requirement": "本人关联任务查询最多返回十条",
+      "state": "verified",
+      "reason": "",
+      "reviewed_case_rows": 3,
+      "current_valid_cases": 3,
+      "current_categories": "BEN",
+      "failed_tests": [],
+      "limitations": "N/B/E 已逐项按 SPEC 审计；pending 表示缺少真实边界或异常输入，不以普通等价类充数。",
+      "cases": [
+        {
+          "test": "TaskUserServiceTest::homeReturnsAtMostTenInTaskOrder",
+          "kind": "N",
+          "source": "pandora_server/src/com/pandora/server/tests/TaskUserServiceTest.java",
+          "inputs_and_assertions": "返回最多十条，按任务四键排序。",
+          "scope": "真实服务/领域对象，仓储与身份为内存或 Mock；不替代真实数据库并发。",
+          "author_reviewed": true,
+          "result": "pass",
+          "test_source_sha256": "3848c298f1096904ef5d467cf1eba77446f02a96f38d3792e9bdc26845d2bd30"
+        },
+        {
+          "test": "TaskUserServiceTest::homeReturnsFewerThanTenWhenFewerAreAssigned",
+          "kind": "B",
+          "source": "pandora_server/src/com/pandora/server/tests/TaskUserServiceTest.java",
+          "inputs_and_assertions": "12 条关联任务只返回前 10 条，是十条上限边界。",
+          "scope": "真实服务/领域对象，仓储与身份为内存或 Mock；不替代真实数据库并发。",
+          "author_reviewed": true,
+          "result": "pass",
+          "test_source_sha256": "3848c298f1096904ef5d467cf1eba77446f02a96f38d3792e9bdc26845d2bd30"
+        },
+        {
+          "test": "TaskUserRelationBoundaryTest::deniedViewScopeReturnsEmptyPersonalPortalsWithoutLeakage",
+          "kind": "E",
+          "source": "pandora_server/src/com/pandora/server/tests/TaskUserRelationBoundaryTest.java",
+          "inputs_and_assertions": "stp 查看准则下操作者无可见范围，首页返回空集合，不泄露任何任务。",
+          "scope": "真实服务/领域对象，仓储与身份为内存或 Mock；不替代真实数据库并发。",
+          "author_reviewed": true,
+          "result": "pass",
+          "test_source_sha256": "56fa25d4843cdcc1c70973745aa090bf1ab1e392315aa68cd0617507fe9e841f"
+        }
+      ]
+    },
+    {
+      "signature": "TaskUserService.upcomingHome(long)",
+      "batch": "B2",
+      "spec": "backend--task-user",
+      "requirement": "首页公司十大任务按业务时区与截止时间读取",
+      "state": "verified",
+      "reason": "",
+      "reviewed_case_rows": 3,
+      "current_valid_cases": 3,
+      "current_categories": "BEN",
+      "failed_tests": [],
+      "limitations": "N/B/E 已逐项按 SPEC 审计；pending 表示缺少真实边界或异常输入，不以普通等价类充数。",
+      "cases": [
+        {
+          "test": "TaskUserServiceTest::upcomingHomeOnlyKeepsInProgressAndOrdersByDeadline",
+          "kind": "N",
+          "source": "pandora_server/src/com/pandora/server/tests/TaskUserServiceTest.java",
+          "inputs_and_assertions": "只保留 IN_PROGRESS，按截止时间升序、id 兜底。",
+          "scope": "真实服务/领域对象，仓储与身份为内存或 Mock；不替代真实数据库并发。",
+          "author_reviewed": true,
+          "result": "pass",
+          "test_source_sha256": "3848c298f1096904ef5d467cf1eba77446f02a96f38d3792e9bdc26845d2bd30"
+        },
+        {
+          "test": "TaskUserServiceTest::upcomingHomeReturnsActualCountBelowLimit",
+          "kind": "B",
+          "source": "pandora_server/src/com/pandora/server/tests/TaskUserServiceTest.java",
+          "inputs_and_assertions": "过滤后不足十条返回实际条数；业务日零点与截止边界见该用例。",
+          "scope": "真实服务/领域对象，仓储与身份为内存或 Mock；不替代真实数据库并发。",
+          "author_reviewed": true,
+          "result": "pass",
+          "test_source_sha256": "3848c298f1096904ef5d467cf1eba77446f02a96f38d3792e9bdc26845d2bd30"
+        },
+        {
+          "test": "TaskUserRelationBoundaryTest::deniedViewScopeReturnsEmptyPersonalPortalsWithoutLeakage",
+          "kind": "E",
+          "source": "pandora_server/src/com/pandora/server/tests/TaskUserRelationBoundaryTest.java",
+          "inputs_and_assertions": "stp 查看准则下无可见范围，右上首页返回空集合。",
+          "scope": "真实服务/领域对象，仓储与身份为内存或 Mock；不替代真实数据库并发。",
+          "author_reviewed": true,
+          "result": "pass",
+          "test_source_sha256": "56fa25d4843cdcc1c70973745aa090bf1ab1e392315aa68cd0617507fe9e841f"
+        }
+      ]
+    },
+    {
+      "signature": "TaskUserService.candidateTasks(long, int, int)",
+      "batch": "B2",
+      "spec": "backend--task-user",
+      "requirement": "个人十大任务候选读取分页返回全量",
+      "state": "verified",
+      "reason": "",
+      "reviewed_case_rows": 3,
+      "current_valid_cases": 3,
+      "current_categories": "BEN",
+      "failed_tests": [],
+      "limitations": "N/B/E 已逐项按 SPEC 审计；pending 表示缺少真实边界或异常输入，不以普通等价类充数。",
+      "cases": [
+        {
+          "test": "TaskUserServiceTest::candidatesPageThroughEverything",
+          "kind": "N",
+          "source": "pandora_server/src/com/pandora/server/tests/TaskUserServiceTest.java",
+          "inputs_and_assertions": "15 项可查看关联任务分页返回全部，total/last 与页一致。",
+          "scope": "真实服务/领域对象，仓储与身份为内存或 Mock；不替代真实数据库并发。",
+          "author_reviewed": true,
+          "result": "pass",
+          "test_source_sha256": "3848c298f1096904ef5d467cf1eba77446f02a96f38d3792e9bdc26845d2bd30"
+        },
+        {
+          "test": "TaskUserServiceTest::candidatesPageThroughEverything",
+          "kind": "B",
+          "source": "pandora_server/src/com/pandora/server/tests/TaskUserServiceTest.java",
+          "inputs_and_assertions": "第二页是末页边界：分页并集不重不漏。",
+          "scope": "真实服务/领域对象，仓储与身份为内存或 Mock；不替代真实数据库并发。",
+          "author_reviewed": true,
+          "result": "pass",
+          "test_source_sha256": "3848c298f1096904ef5d467cf1eba77446f02a96f38d3792e9bdc26845d2bd30"
+        },
+        {
+          "test": "TaskUserServiceTest::candidatesRejectInvalidPaging",
+          "kind": "E",
+          "source": "pandora_server/src/com/pandora/server/tests/TaskUserServiceTest.java",
+          "inputs_and_assertions": "page=-1、size=101 返回 VALIDATION_FAILED。",
+          "scope": "真实服务/领域对象，仓储与身份为内存或 Mock；不替代真实数据库并发。",
+          "author_reviewed": true,
+          "result": "pass",
+          "test_source_sha256": "3848c298f1096904ef5d467cf1eba77446f02a96f38d3792e9bdc26845d2bd30"
+        }
+      ]
+    },
+    {
+      "signature": "TaskUserService.personalTop(long)",
+      "batch": "B2",
+      "spec": "backend--task-user",
+      "requirement": "个人十大任务展示顺序存于任务—用户关系",
+      "state": "verified",
+      "reason": "",
+      "reviewed_case_rows": 3,
+      "current_valid_cases": 3,
+      "current_categories": "BEN",
+      "failed_tests": [],
+      "limitations": "N/B/E 已逐项按 SPEC 审计；pending 表示缺少真实边界或异常输入，不以普通等价类充数。",
+      "cases": [
+        {
+          "test": "TaskUserServiceTest::selectsAndReordersPersonalTop",
+          "kind": "N",
+          "source": "pandora_server/src/com/pandora/server/tests/TaskUserServiceTest.java",
+          "inputs_and_assertions": "按 displayOrder 返回已入选任务，换序后按新顺序。",
+          "scope": "真实服务/领域对象，仓储与身份为内存或 Mock；不替代真实数据库并发。",
+          "author_reviewed": true,
+          "result": "pass",
+          "test_source_sha256": "3848c298f1096904ef5d467cf1eba77446f02a96f38d3792e9bdc26845d2bd30"
+        },
+        {
+          "test": "TaskUserServiceTest::cancelingDisplayKeepsTheRelation",
+          "kind": "B",
+          "source": "pandora_server/src/com/pandora/server/tests/TaskUserServiceTest.java",
+          "inputs_and_assertions": "取消展示后 displayOrder 为空，是空名单边界。",
+          "scope": "真实服务/领域对象，仓储与身份为内存或 Mock；不替代真实数据库并发。",
+          "author_reviewed": true,
+          "result": "pass",
+          "test_source_sha256": "3848c298f1096904ef5d467cf1eba77446f02a96f38d3792e9bdc26845d2bd30"
+        },
+        {
+          "test": "TaskUserRelationBoundaryTest::deniedViewScopeReturnsEmptyPersonalPortalsWithoutLeakage",
+          "kind": "E",
+          "source": "pandora_server/src/com/pandora/server/tests/TaskUserRelationBoundaryTest.java",
+          "inputs_and_assertions": "stp 查看准则下个人名单过滤掉全部任务，返回空集合。",
+          "scope": "真实服务/领域对象，仓储与身份为内存或 Mock；不替代真实数据库并发。",
+          "author_reviewed": true,
+          "result": "pass",
+          "test_source_sha256": "56fa25d4843cdcc1c70973745aa090bf1ab1e392315aa68cd0617507fe9e841f"
+        }
+      ]
+    },
+    {
+      "signature": "TaskUserService.replacePersonalTop(long, List<PersonalTopTasksRequest.Entry>)",
+      "batch": "B2",
+      "spec": "backend--task-user",
+      "requirement": "个人名单写入只改本人展示顺序",
+      "state": "verified",
+      "reason": "",
+      "reviewed_case_rows": 3,
+      "current_valid_cases": 3,
+      "current_categories": "BEN",
+      "failed_tests": [],
+      "limitations": "N/B/E 已逐项按 SPEC 审计；pending 表示缺少真实边界或异常输入，不以普通等价类充数。",
+      "cases": [
+        {
+          "test": "TaskUserServiceTest::selectsAndReordersPersonalTop",
+          "kind": "N",
+          "source": "pandora_server/src/com/pandora/server/tests/TaskUserServiceTest.java",
+          "inputs_and_assertions": "完整名单替换后按提交顺序读回。",
+          "scope": "真实服务/领域对象，仓储与身份为内存或 Mock；不替代真实数据库并发。",
+          "author_reviewed": true,
+          "result": "pass",
+          "test_source_sha256": "3848c298f1096904ef5d467cf1eba77446f02a96f38d3792e9bdc26845d2bd30"
+        },
+        {
+          "test": "TaskUserRelationBoundaryTest::replacePersonalTopAcceptsEmptyAndTenItemBoundaries",
+          "kind": "B",
+          "source": "pandora_server/src/com/pandora/server/tests/TaskUserRelationBoundaryTest.java",
+          "inputs_and_assertions": "0 项与 10 项是名单容量边界，均成功。",
+          "scope": "真实服务/领域对象，仓储与身份为内存或 Mock；不替代真实数据库并发。",
+          "author_reviewed": true,
+          "result": "pass",
+          "test_source_sha256": "56fa25d4843cdcc1c70973745aa090bf1ab1e392315aa68cd0617507fe9e841f"
+        },
+        {
+          "test": "TaskUserServiceTest::duplicateOrderWithinRequestIsValidationFailure",
+          "kind": "E",
+          "source": "pandora_server/src/com/pandora/server/tests/TaskUserServiceTest.java",
+          "inputs_and_assertions": "重复顺序/重复任务/超过十条返回 VALIDATION_FAILED，原名单保持。",
+          "scope": "真实服务/领域对象，仓储与身份为内存或 Mock；不替代真实数据库并发。",
+          "author_reviewed": true,
+          "result": "pass",
+          "test_source_sha256": "3848c298f1096904ef5d467cf1eba77446f02a96f38d3792e9bdc26845d2bd30"
+        }
+      ]
+    },
+    {
+      "signature": "TaskPermission.canView(long, long, long)",
+      "batch": "B2",
+      "spec": "backend--role-permission",
+      "requirement": "放行准则的语义；权限矩阵决定放行结果",
+      "state": "verified",
+      "reason": "",
+      "reviewed_case_rows": 3,
+      "current_valid_cases": 3,
+      "current_categories": "BEN",
+      "failed_tests": [],
+      "limitations": "N/B/E 已逐项按 SPEC 审计；pending 表示缺少真实边界或异常输入，不以普通等价类充数。",
+      "cases": [
+        {
+          "test": "TaskPermissionTest::mngAlwaysAllows",
+          "kind": "N",
+          "source": "pandora_server/src/com/pandora/server/tests/TaskPermissionTest.java",
+          "inputs_and_assertions": "mng 准则对任何创建者放行。",
+          "scope": "真实服务/领域对象，仓储与身份为内存或 Mock；不替代真实数据库并发。",
+          "author_reviewed": true,
+          "result": "pass",
+          "test_source_sha256": "f2afadf4b90b24c14c1049d92de6c321fb9db433ea39a28aa10849aa9712e7b5"
+        },
+        {
+          "test": "TaskPermissionTest::hieAllowsSelfAndSubordinatesOnly",
+          "kind": "B",
+          "source": "pandora_server/src/com/pandora/server/tests/TaskPermissionTest.java",
+          "inputs_and_assertions": "hie 在“本人/严格下级”与“同级/更高”之间是审核与查看的层级边界。",
+          "scope": "真实服务/领域对象，仓储与身份为内存或 Mock；不替代真实数据库并发。",
+          "author_reviewed": true,
+          "result": "pass",
+          "test_source_sha256": "f2afadf4b90b24c14c1049d92de6c321fb9db433ea39a28aa10849aa9712e7b5"
+        },
+        {
+          "test": "TaskPermissionTest::stpDeniesEvenOwn",
+          "kind": "E",
+          "source": "pandora_server/src/com/pandora/server/tests/TaskPermissionTest.java",
+          "inputs_and_assertions": "stp 连本人任务也拒绝；失效关联不参与放行。",
+          "scope": "真实服务/领域对象，仓储与身份为内存或 Mock；不替代真实数据库并发。",
+          "author_reviewed": true,
+          "result": "pass",
+          "test_source_sha256": "f2afadf4b90b24c14c1049d92de6c321fb9db433ea39a28aa10849aa9712e7b5"
+        }
+      ]
+    },
+    {
+      "signature": "TaskPermission.canEdit(long, long, long)",
+      "batch": "B2",
+      "spec": "backend--role-permission",
+      "requirement": "放行准则的语义；权限矩阵决定放行结果",
+      "state": "verified",
+      "reason": "",
+      "reviewed_case_rows": 3,
+      "current_valid_cases": 3,
+      "current_categories": "BEN",
+      "failed_tests": [],
+      "limitations": "N/B/E 已逐项按 SPEC 审计；pending 表示缺少真实边界或异常输入，不以普通等价类充数。",
+      "cases": [
+        {
+          "test": "TaskPermissionTest::mngAlwaysAllows",
+          "kind": "N",
+          "source": "pandora_server/src/com/pandora/server/tests/TaskPermissionTest.java",
+          "inputs_and_assertions": "mng 对他人/创始人任务均可编辑。",
+          "scope": "真实服务/领域对象，仓储与身份为内存或 Mock；不替代真实数据库并发。",
+          "author_reviewed": true,
+          "result": "pass",
+          "test_source_sha256": "f2afadf4b90b24c14c1049d92de6c321fb9db433ea39a28aa10849aa9712e7b5"
+        },
+        {
+          "test": "TaskPermissionTest::hieEditUsesTheSameAssociationFacts",
+          "kind": "B",
+          "source": "pandora_server/src/com/pandora/server/tests/TaskPermissionTest.java",
+          "inputs_and_assertions": "hie 关联事实是增改放行的层级边界。",
+          "scope": "真实服务/领域对象，仓储与身份为内存或 Mock；不替代真实数据库并发。",
+          "author_reviewed": true,
+          "result": "pass",
+          "test_source_sha256": "f2afadf4b90b24c14c1049d92de6c321fb9db433ea39a28aa10849aa9712e7b5"
+        },
+        {
+          "test": "TaskPermissionTest::crtAllowsCreatorOnly",
+          "kind": "E",
+          "source": "pandora_server/src/com/pandora/server/tests/TaskPermissionTest.java",
+          "inputs_and_assertions": "crt 只认创建者，关联他人/团队长不能改下属任务。",
+          "scope": "真实服务/领域对象，仓储与身份为内存或 Mock；不替代真实数据库并发。",
+          "author_reviewed": true,
+          "result": "pass",
+          "test_source_sha256": "f2afadf4b90b24c14c1049d92de6c321fb9db433ea39a28aa10849aa9712e7b5"
+        }
+      ]
+    },
+    {
+      "signature": "TaskPermission.canCreate(long)",
+      "batch": "B2",
+      "spec": "backend--role-permission",
+      "requirement": "资源后缀覆盖八类资源；权限矩阵决定放行结果",
+      "state": "excluded",
+      "exclusion_id": "B2-EX-04",
+      "reason": "内部权限 predicate：由 POST /api/tasks 的服务入口调用，无直接控制器入口；无 SPEC 业务异常域，不能把 UserFact 前置校验伪装成 E。",
+      "reviewed_case_rows": 2,
+      "current_valid_cases": 2,
+      "current_categories": "EN",
+      "failed_tests": [],
+      "limitations": "已排除为内部 helper；boolean 表达放行/拒绝；actorId<=0 的 IllegalArgumentException 是门户不可达的前置防御，不计业务 E。",
+      "cases": [
+        {
+          "test": "TaskPermissionTest::createQualificationIgnoresAssociations",
+          "kind": "N",
+          "source": "pandora_server/src/com/pandora/server/tests/TaskPermissionTest.java",
+          "inputs_and_assertions": "员工 canCreate=true；请求体关联人不参与判定。",
+          "scope": "真实服务/领域对象，仓储与身份为内存或 Mock；不替代真实数据库并发。",
+          "author_reviewed": true,
+          "result": "pass",
+          "test_source_sha256": "f2afadf4b90b24c14c1049d92de6c321fb9db433ea39a28aa10849aa9712e7b5"
+        },
+        {
+          "test": "TaskPermissionTest::createQualificationIgnoresAssociations",
+          "kind": "E",
+          "source": "pandora_server/src/com/pandora/server/tests/TaskPermissionTest.java",
+          "inputs_and_assertions": "stp 准则下 canCreate=false，是不放行/拒绝输入。",
+          "scope": "真实服务/领域对象，仓储与身份为内存或 Mock；不替代真实数据库并发。",
+          "author_reviewed": true,
+          "result": "pass",
+          "test_source_sha256": "f2afadf4b90b24c14c1049d92de6c321fb9db433ea39a28aa10849aa9712e7b5"
+        }
+      ]
+    },
+    {
+      "signature": "TaskPermission.canReview(long, long)",
+      "batch": "B2",
+      "spec": "backend--role-permission",
+      "requirement": "任务审核资格独立核验上级关系；下级依职位层级判定",
+      "state": "verified",
+      "reason": "",
+      "reviewed_case_rows": 3,
+      "current_valid_cases": 3,
+      "current_categories": "BEN",
+      "failed_tests": [],
+      "limitations": "N/B/E 已逐项按 SPEC 审计；pending 表示缺少真实边界或异常输入，不以普通等价类充数。",
+      "cases": [
+        {
+          "test": "TaskPermissionTest::reviewIsIndependentOfEdit",
+          "kind": "N",
+          "source": "pandora_server/src/com/pandora/server/tests/TaskPermissionTest.java",
+          "inputs_and_assertions": "团队长不能编辑但能审核员工任务。",
+          "scope": "真实服务/领域对象，仓储与身份为内存或 Mock；不替代真实数据库并发。",
+          "author_reviewed": true,
+          "result": "pass",
+          "test_source_sha256": "f2afadf4b90b24c14c1049d92de6c321fb9db433ea39a28aa10849aa9712e7b5"
+        },
+        {
+          "test": "TaskPermissionTest::reviewRequiresStrictlyHigher",
+          "kind": "B",
+          "source": "pandora_server/src/com/pandora/server/tests/TaskPermissionTest.java",
+          "inputs_and_assertions": "严格更高 vs 本人/同级是审核资格的核心层级边界。",
+          "scope": "真实服务/领域对象，仓储与身份为内存或 Mock；不替代真实数据库并发。",
+          "author_reviewed": true,
+          "result": "pass",
+          "test_source_sha256": "f2afadf4b90b24c14c1049d92de6c321fb9db433ea39a28aa10849aa9712e7b5"
+        },
+        {
+          "test": "TaskPermissionPersonScopeTest::canReviewMissingCreatorIsFalse",
+          "kind": "E",
+          "source": "pandora_server/src/com/pandora/server/tests/TaskPermissionPersonScopeTest.java",
+          "inputs_and_assertions": "创建者不存在返回 false。",
+          "scope": "真实服务/领域对象，仓储与身份为内存或 Mock；不替代真实数据库并发。",
+          "author_reviewed": true,
+          "result": "pass",
+          "test_source_sha256": "e4602a03fa66f97e50292092e6b6edd0693cd474af1281c397601bedc7f81695"
+        }
+      ]
+    },
+    {
+      "signature": "TaskPermission.reviewableCreatorIds(long)",
+      "batch": "B2",
+      "spec": "backend--role-permission",
+      "requirement": "任务审核资格独立核验上级关系；下级依职位层级判定",
+      "state": "verified",
+      "reason": "",
+      "reviewed_case_rows": 3,
+      "current_valid_cases": 3,
+      "current_categories": "BEN",
+      "failed_tests": [],
+      "limitations": "N/B/E 已逐项按 SPEC 审计；pending 表示缺少真实边界或异常输入，不以普通等价类充数。",
+      "cases": [
+        {
+          "test": "TaskPermissionPersonScopeTest::reviewableCreatorIdsFiltersDeniedAndPeerAccounts",
+          "kind": "N",
+          "source": "pandora_server/src/com/pandora/server/tests/TaskPermissionPersonScopeTest.java",
+          "inputs_and_assertions": "团队长返回 [员工]，只含严格下级且与 canReview 同源。",
+          "scope": "真实服务/领域对象，仓储与身份为内存或 Mock；不替代真实数据库并发。",
+          "author_reviewed": true,
+          "result": "pass",
+          "test_source_sha256": "e4602a03fa66f97e50292092e6b6edd0693cd474af1281c397601bedc7f81695"
+        },
+        {
+          "test": "TaskPermissionPersonScopeTest::reviewableCreatorIdsFiltersDeniedAndPeerAccounts",
+          "kind": "B",
+          "source": "pandora_server/src/com/pandora/server/tests/TaskPermissionPersonScopeTest.java",
+          "inputs_and_assertions": "员工没有严格下级时返回空集合，是范围下界。",
+          "scope": "真实服务/领域对象，仓储与身份为内存或 Mock；不替代真实数据库并发。",
+          "author_reviewed": true,
+          "result": "pass",
+          "test_source_sha256": "e4602a03fa66f97e50292092e6b6edd0693cd474af1281c397601bedc7f81695"
+        },
+        {
+          "test": "TaskPermissionPersonScopeTest::reviewableCreatorIdsFiltersDeniedAndPeerAccounts",
+          "kind": "E",
+          "source": "pandora_server/src/com/pandora/server/tests/TaskPermissionPersonScopeTest.java",
+          "inputs_and_assertions": "组织范围拒绝的账号被过滤。",
+          "scope": "真实服务/领域对象，仓储与身份为内存或 Mock；不替代真实数据库并发。",
+          "author_reviewed": true,
+          "result": "pass",
+          "test_source_sha256": "e4602a03fa66f97e50292092e6b6edd0693cd474af1281c397601bedc7f81695"
+        }
+      ]
+    },
+    {
+      "signature": "TaskPermission.viewScope(long)",
+      "batch": "B2",
+      "spec": "backend--role-permission",
+      "requirement": "放行准则的语义；权限矩阵决定放行结果",
+      "state": "verified",
+      "reason": "",
+      "reviewed_case_rows": 3,
+      "current_valid_cases": 3,
+      "current_categories": "BEN",
+      "failed_tests": [],
+      "limitations": "N/B/E 已逐项按 SPEC 审计；pending 表示缺少真实边界或异常输入，不以普通等价类充数。",
+      "cases": [
+        {
+          "test": "TaskPermissionTest::viewScopeFollowsCriterion",
+          "kind": "N",
+          "source": "pandora_server/src/com/pandora/server/tests/TaskPermissionTest.java",
+          "inputs_and_assertions": "mng unrestricted=true；hie 范围含本人与全部严格下级。",
+          "scope": "真实服务/领域对象，仓储与身份为内存或 Mock；不替代真实数据库并发。",
+          "author_reviewed": true,
+          "result": "pass",
+          "test_source_sha256": "f2afadf4b90b24c14c1049d92de6c321fb9db433ea39a28aa10849aa9712e7b5"
+        },
+        {
+          "test": "TaskPermissionTest::crtAndStpScopesDoNotIncludeAssociations",
+          "kind": "B",
+          "source": "pandora_server/src/com/pandora/server/tests/TaskPermissionTest.java",
+          "inputs_and_assertions": "crt 分支的关联人集合为空，是准则分支边界。",
+          "scope": "真实服务/领域对象，仓储与身份为内存或 Mock；不替代真实数据库并发。",
+          "author_reviewed": true,
+          "result": "pass",
+          "test_source_sha256": "f2afadf4b90b24c14c1049d92de6c321fb9db433ea39a28aa10849aa9712e7b5"
+        },
+        {
+          "test": "TaskPermissionTest::crtAndStpScopesDoNotIncludeAssociations",
+          "kind": "E",
+          "source": "pandora_server/src/com/pandora/server/tests/TaskPermissionTest.java",
+          "inputs_and_assertions": "stp 分支 allowed=false，集合读取直接空页。",
+          "scope": "真实服务/领域对象，仓储与身份为内存或 Mock；不替代真实数据库并发。",
+          "author_reviewed": true,
+          "result": "pass",
+          "test_source_sha256": "f2afadf4b90b24c14c1049d92de6c321fb9db433ea39a28aa10849aa9712e7b5"
+        }
+      ]
+    },
+    {
+      "signature": "TaskPermission.canViewPersonCalendar(long, long)",
+      "batch": "B2",
+      "spec": "backend--task",
+      "requirement": "目标人员任务的人员级授权",
+      "state": "verified",
+      "reason": "",
+      "reviewed_case_rows": 3,
+      "current_valid_cases": 3,
+      "current_categories": "BEN",
+      "failed_tests": [],
+      "limitations": "N/B/E 已逐项按 SPEC 审计；pending 表示缺少真实边界或异常输入，不以普通等价类充数。",
+      "cases": [
+        {
+          "test": "TaskPermissionPersonScopeTest::canViewPersonCalendarAllowsSelfAndManagerScope",
+          "kind": "N",
+          "source": "pandora_server/src/com/pandora/server/tests/TaskPermissionPersonScopeTest.java",
+          "inputs_and_assertions": "本人目标允许；mng 允许他人；hie 允许严格下级。",
+          "scope": "真实服务/领域对象，仓储与身份为内存或 Mock；不替代真实数据库并发。",
+          "author_reviewed": true,
+          "result": "pass",
+          "test_source_sha256": "e4602a03fa66f97e50292092e6b6edd0693cd474af1281c397601bedc7f81695"
+        },
+        {
+          "test": "TaskPermissionPersonScopeTest::canViewPersonCalendarAllowsSelfAndManagerScope",
+          "kind": "B",
+          "source": "pandora_server/src/com/pandora/server/tests/TaskPermissionPersonScopeTest.java",
+          "inputs_and_assertions": "本人目标与严格下级目标分别是人员级授权的两个边界。",
+          "scope": "真实服务/领域对象，仓储与身份为内存或 Mock；不替代真实数据库并发。",
+          "author_reviewed": true,
+          "result": "pass",
+          "test_source_sha256": "e4602a03fa66f97e50292092e6b6edd0693cd474af1281c397601bedc7f81695"
+        },
+        {
+          "test": "TaskPermissionPersonScopeTest::canViewPersonCalendarAllowsSelfAndManagerScope",
+          "kind": "E",
+          "source": "pandora_server/src/com/pandora/server/tests/TaskPermissionPersonScopeTest.java",
+          "inputs_and_assertions": "目标不存在或准则拦截时返回 false。",
+          "scope": "真实服务/领域对象，仓储与身份为内存或 Mock；不替代真实数据库并发。",
+          "author_reviewed": true,
+          "result": "pass",
+          "test_source_sha256": "e4602a03fa66f97e50292092e6b6edd0693cd474af1281c397601bedc7f81695"
+        }
+      ]
+    },
+    {
+      "signature": "TaskReviewPolicy.requiresReview(TaskActorFacts, long)",
+      "batch": "B2",
+      "spec": "backend--task",
+      "requirement": "审核范围按创建者当前职位判定",
+      "state": "excluded",
+      "exclusion_id": "B2-EX-05",
+      "reason": "内部审核范围 predicate：由 POST /api/tasks 的服务入口调用，无直接控制器入口；层级 3 是真实边界，但没有 SPEC 异常输入。",
+      "reviewed_case_rows": 2,
+      "current_valid_cases": 2,
+      "current_categories": "BN",
+      "failed_tests": [],
+      "limitations": "已排除为内部 helper；未登记/负 creatorId 走替身默认层级，不伪装成业务异常。",
+      "cases": [
+        {
+          "test": "TaskReviewPolicyLevelBoundaryTest::requiresReviewAtEachKnownLevel",
+          "kind": "N",
+          "source": "pandora_server/src/com/pandora/server/tests/TaskReviewPolicyLevelBoundaryTest.java",
+          "inputs_and_assertions": "员工/团队长/部门老总均需要审核。",
+          "scope": "真实服务/领域对象，仓储与身份为内存或 Mock；不替代真实数据库并发。",
+          "author_reviewed": true,
+          "result": "pass",
+          "test_source_sha256": "d96069c1248a99770629fe65ea1fe4b9d7d905ad70624c4a073d2d92272dd536"
+        },
+        {
+          "test": "TaskReviewPolicyLevelBoundaryTest::requiresReviewAtEachKnownLevel",
+          "kind": "B",
+          "source": "pandora_server/src/com/pandora/server/tests/TaskReviewPolicyLevelBoundaryTest.java",
+          "inputs_and_assertions": "层级 2（部门老总）需要审核，层级 3（管理员/创始人）不需要，是唯一分界。",
+          "scope": "真实服务/领域对象，仓储与身份为内存或 Mock；不替代真实数据库并发。",
+          "author_reviewed": true,
+          "result": "pass",
+          "test_source_sha256": "d96069c1248a99770629fe65ea1fe4b9d7d905ad70624c4a073d2d92272dd536"
+        }
+      ]
+    },
+    {
+      "signature": "TaskReviewPolicy.requiresReview(TaskActorFacts, long, long)",
+      "batch": "B2",
+      "spec": "backend--task",
+      "requirement": "审核范围按创建者当前职位判定",
+      "state": "excluded",
+      "exclusion_id": "B2-EX-06",
+      "reason": "内部审核范围 helper：编辑/重提/终止/重判经服务入口调用，无直接控制器入口；最高层免审是边界但没有 SPEC 异常输入。",
+      "reviewed_case_rows": 2,
+      "current_valid_cases": 2,
+      "current_categories": "BN",
+      "failed_tests": [],
+      "limitations": "已排除为内部 helper；actor=-1 是旧接口哨兵，不计业务异常；短路免审行为已由 N/B 用例断言。",
+      "cases": [
+        {
+          "test": "TaskReviewPolicyPartitionTest::requiresReviewForSubordinateActorNormal",
+          "kind": "N",
+          "source": "pandora_server/src/com/pandora/server/tests/TaskReviewPolicyPartitionTest.java",
+          "inputs_and_assertions": "creator=员工, actor=团队长，二者均非最高层，需要审核。",
+          "scope": "真实服务/领域对象，仓储与身份为内存或 Mock；不替代真实数据库并发。",
+          "author_reviewed": true,
+          "result": "pass",
+          "test_source_sha256": "f923b886e6cb55ab152863ab87ad3a560c0b6a88d731faef461e49998c37f37d"
+        },
+        {
+          "test": "TaskReviewPolicyPartitionTest::requiresReviewExemptTopActorBoundary",
+          "kind": "B",
+          "source": "pandora_server/src/com/pandora/server/tests/TaskReviewPolicyPartitionTest.java",
+          "inputs_and_assertions": "最高层操作者直接免审，不再查询创建者层级。",
+          "scope": "真实服务/领域对象，仓储与身份为内存或 Mock；不替代真实数据库并发。",
+          "author_reviewed": true,
+          "result": "pass",
+          "test_source_sha256": "f923b886e6cb55ab152863ab87ad3a560c0b6a88d731faef461e49998c37f37d"
+        }
+      ]
+    },
+    {
+      "signature": "TaskReviewPolicy.isExemptActor(TaskActorFacts, long)",
+      "batch": "B2",
+      "spec": "backend--task",
+      "requirement": "审核范围按创建者当前职位判定",
+      "state": "excluded",
+      "exclusion_id": "B2-EX-07",
+      "reason": "内部豁免 predicate：由 requiresReview(3 参) 与任务重判入口调用，无直接控制器入口；层级=3 是真实边界，但没有 SPEC 异常输入。",
+      "reviewed_case_rows": 2,
+      "current_valid_cases": 2,
+      "current_categories": "BN",
+      "failed_tests": [],
+      "limitations": "已排除为内部 helper；负 id 的防御性 false 不是 SPEC 异常，不据此标 verified。",
+      "cases": [
+        {
+          "test": "TaskReviewPolicyPartitionTest::isExemptEmployeeNormal",
+          "kind": "N",
+          "source": "pandora_server/src/com/pandora/server/tests/TaskReviewPolicyPartitionTest.java",
+          "inputs_and_assertions": "员工层级 <3 返回 false。",
+          "scope": "真实服务/领域对象，仓储与身份为内存或 Mock；不替代真实数据库并发。",
+          "author_reviewed": true,
+          "result": "pass",
+          "test_source_sha256": "f923b886e6cb55ab152863ab87ad3a560c0b6a88d731faef461e49998c37f37d"
+        },
+        {
+          "test": "TaskReviewPolicyPartitionTest::isExemptAtTopBoundary",
+          "kind": "B",
+          "source": "pandora_server/src/com/pandora/server/tests/TaskReviewPolicyPartitionTest.java",
+          "inputs_and_assertions": "层级=3 是最高层豁免边界，低于 3 不豁免。",
+          "scope": "真实服务/领域对象，仓储与身份为内存或 Mock；不替代真实数据库并发。",
+          "author_reviewed": true,
+          "result": "pass",
+          "test_source_sha256": "f923b886e6cb55ab152863ab87ad3a560c0b6a88d731faef461e49998c37f37d"
+        }
+      ]
+    },
+    {
+      "signature": "TaskReviewReopener.afterEdit(long)",
+      "batch": "B2",
+      "spec": "backend--task",
+      "requirement": "任务状态；上级审核是有状态约束的独立动作",
+      "state": "verified",
+      "reason": "",
+      "reviewed_case_rows": 3,
+      "current_valid_cases": 3,
+      "current_categories": "BEN",
+      "failed_tests": [],
+      "limitations": "N/B/E 已逐项按 SPEC 审计；pending 表示缺少真实边界或异常输入，不以普通等价类充数。",
+      "cases": [
+        {
+          "test": "TaskReviewReopenerContractTest::legacyAfterEditMovesOrdinaryInProgressTaskBackToReview",
+          "kind": "N",
+          "source": "pandora_server/src/com/pandora/server/tests/TaskReviewReopenerContractTest.java",
+          "inputs_and_assertions": "进行中、员工创建，actor=-1 非豁免；条件更新 IN_PROGRESS→PENDING_REVIEW 成功。",
+          "scope": "真实服务/领域对象，仓储与身份为内存或 Mock；不替代真实数据库并发。",
+          "author_reviewed": true,
+          "result": "pass",
+          "test_source_sha256": "b809ca41d8c63a4c96c0b341cb116bf9895ad8168c004b78e3a8ceed53bea0e5"
+        },
+        {
+          "test": "TaskReviewReopenerContractTest::legacyAfterEditBoundaryPendingTaskAndRejectedTaskAreNoOps",
+          "kind": "B",
+          "source": "pandora_server/src/com/pandora/server/tests/TaskReviewReopenerContractTest.java",
+          "inputs_and_assertions": "PENDING_REVIEW/REJECTED 不重判，是状态边界。",
+          "scope": "真实服务/领域对象，仓储与身份为内存或 Mock；不替代真实数据库并发。",
+          "author_reviewed": true,
+          "result": "pass",
+          "test_source_sha256": "b809ca41d8c63a4c96c0b341cb116bf9895ad8168c004b78e3a8ceed53bea0e5"
+        },
+        {
+          "test": "TaskReviewReopenerContractTest::legacyAfterEditRejectsMissingTaskAndLosingConditionalUpdate",
+          "kind": "E",
+          "source": "pandora_server/src/com/pandora/server/tests/TaskReviewReopenerContractTest.java",
+          "inputs_and_assertions": "任务不存在 NOT_FOUND；条件更新 0 行 STATE_CONFLICT。",
+          "scope": "真实服务/领域对象，仓储与身份为内存或 Mock；不替代真实数据库并发。",
+          "author_reviewed": true,
+          "result": "pass",
+          "test_source_sha256": "b809ca41d8c63a4c96c0b341cb116bf9895ad8168c004b78e3a8ceed53bea0e5"
+        }
+      ]
+    },
+    {
+      "signature": "TaskReviewReopener.afterEdit(long, long)",
+      "batch": "B2",
+      "spec": "backend--task",
+      "requirement": "任务状态；上级审核是有状态约束的独立动作",
+      "state": "verified",
+      "reason": "",
+      "reviewed_case_rows": 3,
+      "current_valid_cases": 3,
+      "current_categories": "BEN",
+      "failed_tests": [],
+      "limitations": "N/B/E 已逐项按 SPEC 审计；pending 表示缺少真实边界或异常输入，不以普通等价类充数。",
+      "cases": [
+        {
+          "test": "TaskReviewReopenerContractTest::ordinaryEditorRequestsReviewAndExemptEditorOnInProgressApprovesImmediately",
+          "kind": "N",
+          "source": "pandora_server/src/com/pandora/server/tests/TaskReviewReopenerContractTest.java",
+          "inputs_and_assertions": "普通操作者实际编辑进行中任务→PENDING_REVIEW 并发布 request。",
+          "scope": "真实服务/领域对象，仓储与身份为内存或 Mock；不替代真实数据库并发。",
+          "author_reviewed": true,
+          "result": "pass",
+          "test_source_sha256": "b809ca41d8c63a4c96c0b341cb116bf9895ad8168c004b78e3a8ceed53bea0e5"
+        },
+        {
+          "test": "TaskReviewReopenerContractTest::exemptActorApprovesPendingTaskAndNotifies",
+          "kind": "B",
+          "source": "pandora_server/src/com/pandora/server/tests/TaskReviewReopenerContractTest.java",
+          "inputs_and_assertions": "最高层操作者编辑待审核任务直接通过，是豁免边界。",
+          "scope": "真实服务/领域对象，仓储与身份为内存或 Mock；不替代真实数据库并发。",
+          "author_reviewed": true,
+          "result": "pass",
+          "test_source_sha256": "b809ca41d8c63a4c96c0b341cb116bf9895ad8168c004b78e3a8ceed53bea0e5"
+        },
+        {
+          "test": "TaskReviewReopenerContractTest::afterEditConflictFailsWholeEdit",
+          "kind": "E",
+          "source": "pandora_server/src/com/pandora/server/tests/TaskReviewReopenerContractTest.java",
+          "inputs_and_assertions": "条件更新 0 行抛 STATE_CONFLICT，整次编辑回滚。",
+          "scope": "真实服务/领域对象，仓储与身份为内存或 Mock；不替代真实数据库并发。",
+          "author_reviewed": true,
+          "result": "pass",
+          "test_source_sha256": "b809ca41d8c63a4c96c0b341cb116bf9895ad8168c004b78e3a8ceed53bea0e5"
+        }
+      ]
+    },
+    {
+      "signature": "TaskReviewReopener.afterRestore(long, long)",
+      "batch": "B2",
+      "spec": "backend--task",
+      "requirement": "恢复生成新版本并原子审计；任务状态",
+      "state": "verified",
+      "reason": "",
+      "reviewed_case_rows": 3,
+      "current_valid_cases": 3,
+      "current_categories": "BEN",
+      "failed_tests": [],
+      "limitations": "N/B/E 已逐项按 SPEC 审计；pending 表示缺少真实边界或异常输入，不以普通等价类充数。",
+      "cases": [
+        {
+          "test": "TaskReviewReopenerContractTest::afterRestoreReevaluatesAndRejectsMissingOrArchivedStatus",
+          "kind": "N",
+          "source": "pandora_server/src/com/pandora/server/tests/TaskReviewReopenerContractTest.java",
+          "inputs_and_assertions": "恢复后 PENDING_REVIEW + 最高层→IN_PROGRESS 并即时通过。",
+          "scope": "真实服务/领域对象，仓储与身份为内存或 Mock；不替代真实数据库并发。",
+          "author_reviewed": true,
+          "result": "pass",
+          "test_source_sha256": "b809ca41d8c63a4c96c0b341cb116bf9895ad8168c004b78e3a8ceed53bea0e5"
+        },
+        {
+          "test": "TaskReviewReopenerContractTest::afterRestoreReevaluatesAndRejectsMissingOrArchivedStatus",
+          "kind": "B",
+          "source": "pandora_server/src/com/pandora/server/tests/TaskReviewReopenerContractTest.java",
+          "inputs_and_assertions": "REJECTED 状态恢复重判不更新，是状态边界。",
+          "scope": "真实服务/领域对象，仓储与身份为内存或 Mock；不替代真实数据库并发。",
+          "author_reviewed": true,
+          "result": "pass",
+          "test_source_sha256": "b809ca41d8c63a4c96c0b341cb116bf9895ad8168c004b78e3a8ceed53bea0e5"
+        },
+        {
+          "test": "TaskReviewReopenerContractTest::afterRestoreReevaluatesAndRejectsMissingOrArchivedStatus",
+          "kind": "E",
+          "source": "pandora_server/src/com/pandora/server/tests/TaskReviewReopenerContractTest.java",
+          "inputs_and_assertions": "任务不存在 NOT_FOUND；条件更新冲突 STATE_CONFLICT。",
+          "scope": "真实服务/领域对象，仓储与身份为内存或 Mock；不替代真实数据库并发。",
+          "author_reviewed": true,
+          "result": "pass",
+          "test_source_sha256": "b809ca41d8c63a4c96c0b341cb116bf9895ad8168c004b78e3a8ceed53bea0e5"
+        }
+      ]
+    },
+    {
+      "signature": "TaskHistoryService.tasks(UserFact, String, int, int)",
+      "batch": "B2",
+      "spec": "backend--task-history",
+      "requirement": "任务历史仅管理员可访问",
+      "state": "verified",
+      "reason": "",
+      "reviewed_case_rows": 3,
+      "current_valid_cases": 3,
+      "current_categories": "BEN",
+      "failed_tests": [],
+      "limitations": "N/B/E 已逐项按 SPEC 审计；pending 表示缺少真实边界或异常输入，不以普通等价类充数。",
+      "cases": [
+        {
+          "test": "TaskHistoryMysqlTest::administratorTaskDirectoryFiltersKeywordAndValidatesBoundaries",
+          "kind": "N",
+          "source": "pandora_server/src/com/pandora/server/tests/TaskHistoryMysqlTest.java",
+          "inputs_and_assertions": "管理员 keyword=历史 返回该任务，total=1。",
+          "scope": "真实 Spring + MySQL。",
+          "author_reviewed": true,
+          "result": "pass",
+          "test_source_sha256": "3dd952c8effd6bfda60ae414340b74faf3a7ce4a5ffae6ed3605e34a925b597b"
+        },
+        {
+          "test": "TaskHistoryMysqlTest::administratorTaskDirectoryFiltersKeywordAndValidatesBoundaries",
+          "kind": "B",
+          "source": "pandora_server/src/com/pandora/server/tests/TaskHistoryMysqlTest.java",
+          "inputs_and_assertions": "page=0,size=1,total=1 是分页起点与末页边界。",
+          "scope": "真实 Spring + MySQL。",
+          "author_reviewed": true,
+          "result": "pass",
+          "test_source_sha256": "3dd952c8effd6bfda60ae414340b74faf3a7ce4a5ffae6ed3605e34a925b597b"
+        },
+        {
+          "test": "TaskHistoryMysqlTest::administratorTaskDirectoryFiltersKeywordAndValidatesBoundaries",
+          "kind": "E",
+          "source": "pandora_server/src/com/pandora/server/tests/TaskHistoryMysqlTest.java",
+          "inputs_and_assertions": "page=-1 返回 VALIDATION_FAILED；非管理员 FORBIDDEN。",
+          "scope": "真实 Spring + MySQL。",
+          "author_reviewed": true,
+          "result": "pass",
+          "test_source_sha256": "3dd952c8effd6bfda60ae414340b74faf3a7ce4a5ffae6ed3605e34a925b597b"
+        }
+      ]
+    },
+    {
+      "signature": "TaskHistoryService.versions(UserFact, long, int, int)",
+      "batch": "B2",
+      "spec": "backend--task-history",
+      "requirement": "任务历史仅管理员可访问；成功任务操作记录完整版本",
+      "state": "verified",
+      "reason": "",
+      "reviewed_case_rows": 3,
+      "current_valid_cases": 3,
+      "current_categories": "BEN",
+      "failed_tests": [],
+      "limitations": "N/B/E 已逐项按 SPEC 审计；pending 表示缺少真实边界或异常输入，不以普通等价类充数。",
+      "cases": [
+        {
+          "test": "TaskHistoryMysqlTest::recordsImmutableVersionsAndDeduplicates",
+          "kind": "N",
+          "source": "pandora_server/src/com/pandora/server/tests/TaskHistoryMysqlTest.java",
+          "inputs_and_assertions": "创建后版本数 1，编辑两次去重后 2；版本分页 total=2。",
+          "scope": "真实 Spring + MySQL。",
+          "author_reviewed": true,
+          "result": "pass",
+          "test_source_sha256": "3dd952c8effd6bfda60ae414340b74faf3a7ce4a5ffae6ed3605e34a925b597b"
+        },
+        {
+          "test": "TaskHistoryMysqlTest::recordsImmutableVersionsAndDeduplicates",
+          "kind": "B",
+          "source": "pandora_server/src/com/pandora/server/tests/TaskHistoryMysqlTest.java",
+          "inputs_and_assertions": "page=0,size=1,total=2 时 last=false，也是分页边界。",
+          "scope": "真实 Spring + MySQL。",
+          "author_reviewed": true,
+          "result": "pass",
+          "test_source_sha256": "3dd952c8effd6bfda60ae414340b74faf3a7ce4a5ffae6ed3605e34a925b597b"
+        },
+        {
+          "test": "TaskHistoryMysqlTest::rejectsFounderAndCrossTaskVersion",
+          "kind": "E",
+          "source": "pandora_server/src/com/pandora/server/tests/TaskHistoryMysqlTest.java",
+          "inputs_and_assertions": "创始人读取 FORBIDDEN；跨任务版本拒绝。",
+          "scope": "真实 Spring + MySQL，隔离测试库。",
+          "author_reviewed": true,
+          "result": "pass",
+          "test_source_sha256": "3dd952c8effd6bfda60ae414340b74faf3a7ce4a5ffae6ed3605e34a925b597b"
+        }
+      ]
+    },
+    {
+      "signature": "TaskHistoryService.detail(UserFact, long, long)",
+      "batch": "B2",
+      "spec": "backend--task-history",
+      "requirement": "任务历史仅管理员可访问；恢复生成新版本并原子审计",
+      "state": "verified",
+      "reason": "",
+      "reviewed_case_rows": 3,
+      "current_valid_cases": 3,
+      "current_categories": "BEN",
+      "failed_tests": [],
+      "limitations": "N/B/E 已逐项按 SPEC 审计；pending 表示缺少真实边界或异常输入，不以普通等价类充数。",
+      "cases": [
+        {
+          "test": "TaskHistoryMysqlTest::recordsImmutableVersionsAndDeduplicates",
+          "kind": "N",
+          "source": "pandora_server/src/com/pandora/server/tests/TaskHistoryMysqlTest.java",
+          "inputs_and_assertions": "按版本 id 读取旧快照，名称仍为历史原文。",
+          "scope": "真实 Spring + MySQL。",
+          "author_reviewed": true,
+          "result": "pass",
+          "test_source_sha256": "3dd952c8effd6bfda60ae414340b74faf3a7ce4a5ffae6ed3605e34a925b597b"
+        },
+        {
+          "test": "TaskHistoryMysqlTest::restoreAppendsVersionAndOneSafeAudit",
+          "kind": "B",
+          "source": "pandora_server/src/com/pandora/server/tests/TaskHistoryMysqlTest.java",
+          "inputs_and_assertions": "最新版本 canRestore=false，是“可恢复/不可恢复”边界。",
+          "scope": "真实 Spring + MySQL。",
+          "author_reviewed": true,
+          "result": "pass",
+          "test_source_sha256": "3dd952c8effd6bfda60ae414340b74faf3a7ce4a5ffae6ed3605e34a925b597b"
+        },
+        {
+          "test": "TaskHistoryMysqlTest::rejectsFounderAndCrossTaskVersion",
+          "kind": "E",
+          "source": "pandora_server/src/com/pandora/server/tests/TaskHistoryMysqlTest.java",
+          "inputs_and_assertions": "创始人 detail 返回 FORBIDDEN；跨任务版本返回 NOT_FOUND。",
+          "scope": "真实 Spring + MySQL。",
+          "author_reviewed": true,
+          "result": "pass",
+          "test_source_sha256": "3dd952c8effd6bfda60ae414340b74faf3a7ce4a5ffae6ed3605e34a925b597b"
+        }
+      ]
+    },
+    {
+      "signature": "TaskHistoryService.restore(UserFact, long, TaskHistoryRestoreRequest)",
+      "batch": "B2",
+      "spec": "backend--task-history",
+      "requirement": "恢复生成新版本并原子审计",
+      "state": "verified",
+      "reason": "",
+      "reviewed_case_rows": 3,
+      "current_valid_cases": 3,
+      "current_categories": "BEN",
+      "failed_tests": [],
+      "limitations": "N/B/E 已逐项按 SPEC 审计；pending 表示缺少真实边界或异常输入，不以普通等价类充数。",
+      "cases": [
+        {
+          "test": "TaskHistoryMysqlTest::restoreAppendsVersionAndOneSafeAudit",
+          "kind": "N",
+          "source": "pandora_server/src/com/pandora/server/tests/TaskHistoryMysqlTest.java",
+          "inputs_and_assertions": "恢复旧名称生成新版本，sourceVersionId 正确，单次安全审计。",
+          "scope": "真实 Spring + MySQL。",
+          "author_reviewed": true,
+          "result": "pass",
+          "test_source_sha256": "3dd952c8effd6bfda60ae414340b74faf3a7ce4a5ffae6ed3605e34a925b597b"
+        },
+        {
+          "test": "TaskHistoryMysqlTest::invalidPeopleBlockSelectedRestoreButUncheckedKeepsCurrent",
+          "kind": "B",
+          "source": "pandora_server/src/com/pandora/server/tests/TaskHistoryMysqlTest.java",
+          "inputs_and_assertions": "restoreAssignees/restoreTags 的 false/true 是显式关系恢复边界。",
+          "scope": "真实 Spring + MySQL。",
+          "author_reviewed": true,
+          "result": "pass",
+          "test_source_sha256": "3dd952c8effd6bfda60ae414340b74faf3a7ce4a5ffae6ed3605e34a925b597b"
+        },
+        {
+          "test": "TaskHistoryMysqlTest::staleTokenRejectsWithoutPartialWrite",
+          "kind": "E",
+          "source": "pandora_server/src/com/pandora/server/tests/TaskHistoryMysqlTest.java",
+          "inputs_and_assertions": "过期 token 返回 STATE_CONFLICT，任务与版本无半写。",
+          "scope": "真实 Spring + MySQL。",
+          "author_reviewed": true,
+          "result": "pass",
+          "test_source_sha256": "3dd952c8effd6bfda60ae414340b74faf3a7ce4a5ffae6ed3605e34a925b597b"
+        }
+      ]
+    },
+    {
+      "signature": "TaskVersionRecorder.snapshot(long)",
+      "batch": "B2",
+      "spec": "backend--task-history",
+      "requirement": "成功任务操作记录完整版本",
+      "state": "verified",
+      "reason": "",
+      "reviewed_case_rows": 3,
+      "current_valid_cases": 3,
+      "current_categories": "BEN",
+      "failed_tests": [],
+      "limitations": "N/B/E 已逐项按 SPEC 审计；pending 表示缺少真实边界或异常输入，不以普通等价类充数。",
+      "cases": [
+        {
+          "test": "TaskHistoryMysqlTest::recordsImmutableVersionsAndDeduplicates",
+          "kind": "N",
+          "source": "pandora_server/src/com/pandora/server/tests/TaskHistoryMysqlTest.java",
+          "inputs_and_assertions": "真实 MySQL 间接覆盖：创建/编辑驱动不可变版本。",
+          "scope": "真实 Spring + MySQL；间接覆盖。",
+          "author_reviewed": true,
+          "result": "pass",
+          "test_source_sha256": "3dd952c8effd6bfda60ae414340b74faf3a7ce4a5ffae6ed3605e34a925b597b"
+        },
+        {
+          "test": "TaskHistoryMysqlTest::versionSnapshotPreservesAllDayOriginalTimeDirectly",
+          "kind": "B",
+          "source": "pandora_server/src/com/pandora/server/tests/TaskHistoryMysqlTest.java",
+          "inputs_and_assertions": "直接对全天任务调用 snapshot/lockedSnapshot，断言 allDay=true 且锁内快照原始起止一致。",
+          "scope": "真实 Spring + MySQL；直接调用目标方法。",
+          "author_reviewed": true,
+          "result": "pass",
+          "test_source_sha256": "3dd952c8effd6bfda60ae414340b74faf3a7ce4a5ffae6ed3605e34a925b597b"
+        },
+        {
+          "test": "TaskHistoryMysqlTest::versionSnapshotReadsExistingTaskAndRejectsMissingIdentifiers",
+          "kind": "E",
+          "source": "pandora_server/src/com/pandora/server/tests/TaskHistoryMysqlTest.java",
+          "inputs_and_assertions": "id=999999 不存在，snapshot 返回 NOT_FOUND；不生成空快照。",
+          "scope": "真实 Spring + MySQL。",
+          "author_reviewed": true,
+          "result": "pass",
+          "test_source_sha256": "3dd952c8effd6bfda60ae414340b74faf3a7ce4a5ffae6ed3605e34a925b597b"
+        }
+      ]
+    },
+    {
+      "signature": "TaskVersionRecorder.lockedSnapshot(long)",
+      "batch": "B2",
+      "spec": "backend--task-history",
+      "requirement": "成功任务操作记录完整版本",
+      "state": "verified",
+      "reason": "",
+      "reviewed_case_rows": 3,
+      "current_valid_cases": 3,
+      "current_categories": "BEN",
+      "failed_tests": [],
+      "limitations": "N/B/E 已逐项按 SPEC 审计；pending 表示缺少真实边界或异常输入，不以普通等价类充数。",
+      "cases": [
+        {
+          "test": "TaskHistoryMysqlTest::recordsImmutableVersionsAndDeduplicates",
+          "kind": "N",
+          "source": "pandora_server/src/com/pandora/server/tests/TaskHistoryMysqlTest.java",
+          "inputs_and_assertions": "真实 MySQL 间接覆盖：锁内快照驱动版本记录。",
+          "scope": "真实 Spring + MySQL；间接覆盖。",
+          "author_reviewed": true,
+          "result": "pass",
+          "test_source_sha256": "3dd952c8effd6bfda60ae414340b74faf3a7ce4a5ffae6ed3605e34a925b597b"
+        },
+        {
+          "test": "TaskHistoryMysqlTest::versionSnapshotPreservesAllDayOriginalTimeDirectly",
+          "kind": "B",
+          "source": "pandora_server/src/com/pandora/server/tests/TaskHistoryMysqlTest.java",
+          "inputs_and_assertions": "直接对全天任务调用 snapshot/lockedSnapshot，断言 allDay=true 且锁内快照原始起止一致。",
+          "scope": "真实 Spring + MySQL；直接调用目标方法。",
+          "author_reviewed": true,
+          "result": "pass",
+          "test_source_sha256": "3dd952c8effd6bfda60ae414340b74faf3a7ce4a5ffae6ed3605e34a925b597b"
+        },
+        {
+          "test": "TaskHistoryMysqlTest::versionSnapshotReadsExistingTaskAndRejectsMissingIdentifiers",
+          "kind": "E",
+          "source": "pandora_server/src/com/pandora/server/tests/TaskHistoryMysqlTest.java",
+          "inputs_and_assertions": "id=999999 不存在，lockedSnapshot 返回 NOT_FOUND；锁内读取不伪造快照。",
+          "scope": "真实 Spring + MySQL。",
+          "author_reviewed": true,
+          "result": "pass",
+          "test_source_sha256": "3dd952c8effd6bfda60ae414340b74faf3a7ce4a5ffae6ed3605e34a925b597b"
+        }
+      ]
+    },
+    {
+      "signature": "TaskVersionRecorder.encode(TaskHistorySnapshot)",
+      "batch": "B2",
+      "spec": "backend--task-history",
+      "requirement": "成功任务操作记录完整版本",
+      "state": "excluded",
+      "exclusion_id": "B2-EX-08",
+      "reason": "内部编解码 helper：由 token/record 调用，无直接控制器入口；输入是已构造 record，没有 SPEC 非法输入或异常。",
+      "reviewed_case_rows": 2,
+      "current_valid_cases": 2,
+      "current_categories": "BN",
+      "failed_tests": [],
+      "limitations": "已排除为内部 helper；畸形 JSON 属于 decode 而不是 encode；不伪造序列化异常。",
+      "cases": [
+        {
+          "test": "TaskVersionCodecTest::encodeDecodeRoundTripsNormalSnapshot",
+          "kind": "N",
+          "source": "pandora_server/src/com/pandora/server/tests/TaskVersionCodecTest.java",
+          "inputs_and_assertions": "正常快照编码包含 name/creatorId，解码与原对象相等。",
+          "scope": "真实服务/领域对象，仓储与身份为内存或 Mock；不替代真实数据库并发。",
+          "author_reviewed": true,
+          "result": "pass",
+          "test_source_sha256": "83974cff244c7c92f47e3b7fa8efb309dc7d48580a6858770290da7f98d3c496"
+        },
+        {
+          "test": "TaskVersionCodecTest::encodeDecodeHandlesNullAndEmptyBoundary",
+          "kind": "B",
+          "source": "pandora_server/src/com/pandora/server/tests/TaskVersionCodecTest.java",
+          "inputs_and_assertions": "null 字段/空关联/空标签是可编码的稀疏快照边界。",
+          "scope": "真实服务/领域对象，仓储与身份为内存或 Mock；不替代真实数据库并发。",
+          "author_reviewed": true,
+          "result": "pass",
+          "test_source_sha256": "83974cff244c7c92f47e3b7fa8efb309dc7d48580a6858770290da7f98d3c496"
+        }
+      ]
+    },
+    {
+      "signature": "TaskVersionRecorder.decode(String)",
+      "batch": "B2",
+      "spec": "backend--task-history",
+      "requirement": "成功任务操作记录完整版本",
+      "state": "verified",
+      "reason": "",
+      "reviewed_case_rows": 3,
+      "current_valid_cases": 3,
+      "current_categories": "BEN",
+      "failed_tests": [],
+      "limitations": "N/B/E 已逐项按 SPEC 审计；pending 表示缺少真实边界或异常输入，不以普通等价类充数。",
+      "cases": [
+        {
+          "test": "TaskVersionCodecTest::encodeDecodeRoundTripsNormalSnapshot",
+          "kind": "N",
+          "source": "pandora_server/src/com/pandora/server/tests/TaskVersionCodecTest.java",
+          "inputs_and_assertions": "正常 JSON 解码回原快照，字段完整。",
+          "scope": "真实服务/领域对象，仓储与身份为内存或 Mock；不替代真实数据库并发。",
+          "author_reviewed": true,
+          "result": "pass",
+          "test_source_sha256": "83974cff244c7c92f47e3b7fa8efb309dc7d48580a6858770290da7f98d3c496"
+        },
+        {
+          "test": "TaskVersionCodecTest::encodeDecodeHandlesNullAndEmptyBoundary",
+          "kind": "B",
+          "source": "pandora_server/src/com/pandora/server/tests/TaskVersionCodecTest.java",
+          "inputs_and_assertions": "稀疏快照 null/空集合解码保持。",
+          "scope": "真实服务/领域对象，仓储与身份为内存或 Mock；不替代真实数据库并发。",
+          "author_reviewed": true,
+          "result": "pass",
+          "test_source_sha256": "83974cff244c7c92f47e3b7fa8efb309dc7d48580a6858770290da7f98d3c496"
+        },
+        {
+          "test": "TaskVersionCodecTest::decodeRejectsMalformedOrWrongShapeInput",
+          "kind": "E",
+          "source": "pandora_server/src/com/pandora/server/tests/TaskVersionCodecTest.java",
+          "inputs_and_assertions": "`{`、`[]`、字段类型错误均拒绝。",
+          "scope": "真实服务/领域对象，仓储与身份为内存或 Mock；不替代真实数据库并发。",
+          "author_reviewed": true,
+          "result": "pass",
+          "test_source_sha256": "83974cff244c7c92f47e3b7fa8efb309dc7d48580a6858770290da7f98d3c496"
+        }
+      ]
+    },
+    {
+      "signature": "TaskVersionRecorder.token(TaskHistorySnapshot)",
+      "batch": "B2",
+      "spec": "backend--task-history",
+      "requirement": "成功任务操作记录完整版本",
+      "state": "excluded",
+      "exclusion_id": "B2-EX-09",
+      "reason": "内部哈希 helper：只由 record 写路径调用，无直接控制器入口；无 SPEC 异常域，不同快照产生不同 token 是正常确定性。",
+      "reviewed_case_rows": 2,
+      "current_valid_cases": 2,
+      "current_categories": "BN",
+      "failed_tests": [],
+      "limitations": "已排除为内部 helper；不把哈希确定性变化伪装成异常证据。",
+      "cases": [
+        {
+          "test": "TaskVersionCodecTest::tokenIsStableHexAndChangesWithSnapshot",
+          "kind": "N",
+          "source": "pandora_server/src/com/pandora/server/tests/TaskVersionCodecTest.java",
+          "inputs_and_assertions": "同一快照 token 相同，为 64 位小写十六进制。",
+          "scope": "真实服务/领域对象，仓储与身份为内存或 Mock；不替代真实数据库并发。",
+          "author_reviewed": true,
+          "result": "pass",
+          "test_source_sha256": "83974cff244c7c92f47e3b7fa8efb309dc7d48580a6858770290da7f98d3c496"
+        },
+        {
+          "test": "TaskVersionCodecTest::tokenIsStableHexAndChangesWithSnapshot",
+          "kind": "B",
+          "source": "pandora_server/src/com/pandora/server/tests/TaskVersionCodecTest.java",
+          "inputs_and_assertions": "同一快照稳定、不同快照不同，是输入变化边界。",
+          "scope": "真实服务/领域对象，仓储与身份为内存或 Mock；不替代真实数据库并发。",
+          "author_reviewed": true,
+          "result": "pass",
+          "test_source_sha256": "83974cff244c7c92f47e3b7fa8efb309dc7d48580a6858770290da7f98d3c496"
+        }
+      ]
+    },
+    {
+      "signature": "TaskVersionRecorder.token(TaskHistorySnapshot, long)",
+      "batch": "B2",
+      "spec": "backend--task-history",
+      "requirement": "成功任务操作记录完整版本",
+      "state": "excluded",
+      "exclusion_id": "B2-EX-10",
+      "reason": "内部令牌 helper：由历史详情/恢复服务调用，无直接控制器入口；latestVersion 是内部版本号，无 SPEC 异常输入。",
+      "reviewed_case_rows": 2,
+      "current_valid_cases": 2,
+      "current_categories": "BN",
+      "failed_tests": [],
+      "limitations": "已排除为内部 helper；版本变化导致 token 变化不等于异常；乐观并发拒绝由历史恢复门户用例覆盖。",
+      "cases": [
+        {
+          "test": "TaskVersionCodecTest::versionedTokenChangesWithLatestVersionBoundary",
+          "kind": "N",
+          "source": "pandora_server/src/com/pandora/server/tests/TaskVersionCodecTest.java",
+          "inputs_and_assertions": "同一快照+同一 latestVersion token 稳定。",
+          "scope": "真实服务/领域对象，仓储与身份为内存或 Mock；不替代真实数据库并发。",
+          "author_reviewed": true,
+          "result": "pass",
+          "test_source_sha256": "83974cff244c7c92f47e3b7fa8efb309dc7d48580a6858770290da7f98d3c496"
+        },
+        {
+          "test": "TaskVersionCodecTest::versionedTokenChangesWithLatestVersionBoundary",
+          "kind": "B",
+          "source": "pandora_server/src/com/pandora/server/tests/TaskVersionCodecTest.java",
+          "inputs_and_assertions": "latestVersion=1/2/10 是版本号边界。",
+          "scope": "真实服务/领域对象，仓储与身份为内存或 Mock；不替代真实数据库并发。",
+          "author_reviewed": true,
+          "result": "pass",
+          "test_source_sha256": "83974cff244c7c92f47e3b7fa8efb309dc7d48580a6858770290da7f98d3c496"
+        }
+      ]
+    },
+    {
+      "signature": "TaskVersionRecorder.record(long, AuditAction, long, Long)",
+      "batch": "B2",
+      "spec": "backend--task-history",
+      "requirement": "成功任务操作记录完整版本；恢复生成新版本并原子审计",
+      "state": "verified",
+      "reason": "",
+      "reviewed_case_rows": 3,
+      "current_valid_cases": 3,
+      "current_categories": "BEN",
+      "failed_tests": [],
+      "limitations": "N/B/E 已逐项按 SPEC 审计；pending 表示缺少真实边界或异常输入，不以普通等价类充数。",
+      "cases": [
+        {
+          "test": "TaskHistoryMysqlTest::recordsImmutableVersionsAndDeduplicates",
+          "kind": "N",
+          "source": "pandora_server/src/com/pandora/server/tests/TaskHistoryMysqlTest.java",
+          "inputs_and_assertions": "创建/编辑成功写版本；相同内容去重不新增。",
+          "scope": "真实 Spring + MySQL。",
+          "author_reviewed": true,
+          "result": "pass",
+          "test_source_sha256": "3dd952c8effd6bfda60ae414340b74faf3a7ce4a5ffae6ed3605e34a925b597b"
+        },
+        {
+          "test": "TaskHistoryMysqlTest::restoreAppendsVersionAndOneSafeAudit",
+          "kind": "B",
+          "source": "pandora_server/src/com/pandora/server/tests/TaskHistoryMysqlTest.java",
+          "inputs_and_assertions": "sourceVersionId 非空是恢复版本边界，生成新版本并保留来源。",
+          "scope": "真实 Spring + MySQL。",
+          "author_reviewed": true,
+          "result": "pass",
+          "test_source_sha256": "3dd952c8effd6bfda60ae414340b74faf3a7ce4a5ffae6ed3605e34a925b597b"
+        },
+        {
+          "test": "TaskHistoryMysqlTest::lateVersionFailureRollsBackTaskAndRelationsAndSuccessAudit",
+          "kind": "E",
+          "source": "pandora_server/src/com/pandora/server/tests/TaskHistoryMysqlTest.java",
+          "inputs_and_assertions": "版本写入失败时任务/关系/成功审计整体回滚。",
+          "scope": "真实 Spring + MySQL。",
+          "author_reviewed": true,
+          "result": "pass",
+          "test_source_sha256": "3dd952c8effd6bfda60ae414340b74faf3a7ce4a5ffae6ed3605e34a925b597b"
+        }
+      ]
+    },
+    {
+      "signature": "TaskNotificationService.publishTaskEvent(Task, NotificationEventType, long, Long)",
+      "batch": "B2",
+      "spec": "backend--notification",
+      "requirement": "通知事件与个人收件关系独立保存；任务审核与查看型事件具有明确分类",
+      "state": "verified",
+      "reason": "",
+      "reviewed_case_rows": 3,
+      "current_valid_cases": 3,
+      "current_categories": "BEN",
+      "failed_tests": [],
+      "limitations": "N/B/E 已逐项按 SPEC 审计；pending 表示缺少真实边界或异常输入，不以普通等价类充数。",
+      "cases": [
+        {
+          "test": "TaskNotificationServiceTest::requestRequiresActiveProcessingAndViewingRights",
+          "kind": "N",
+          "source": "pandora_server/src/com/pandora/server/tests/TaskNotificationServiceTest.java",
+          "inputs_and_assertions": "审核请求只向有效、可审核且可查看的候选人投递。",
+          "scope": "真实服务/领域对象，仓储与身份为内存或 Mock；不替代真实数据库并发。",
+          "author_reviewed": true,
+          "result": "pass",
+          "test_source_sha256": "8272b9782f850ef941632abbcf0dc8fefe2a43c40249d29f5f669180477fcdda"
+        },
+        {
+          "test": "TaskNotificationServiceTest::replayDoesNotRecomputeOrBackfillRecipients",
+          "kind": "B",
+          "source": "pandora_server/src/com/pandora/server/tests/TaskNotificationServiceTest.java",
+          "inputs_and_assertions": "同 revision/type 重放返回既有事件，是去重边界。",
+          "scope": "真实服务/领域对象，仓储与身份为内存或 Mock；不替代真实数据库并发。",
+          "author_reviewed": true,
+          "result": "pass",
+          "test_source_sha256": "8272b9782f850ef941632abbcf0dc8fefe2a43c40249d29f5f669180477fcdda"
+        },
+        {
+          "test": "TaskNotificationInboxContractTest::publishTaskEventRejectsViewingOnlyEventTypes",
+          "kind": "E",
+          "source": "pandora_server/src/com/pandora/server/tests/TaskNotificationInboxContractTest.java",
+          "inputs_and_assertions": "查看型事件走专用发布上下文，直接 publish 抛 IllegalArgumentException。",
+          "scope": "真实服务/领域对象，仓储与身份为内存或 Mock；不替代真实数据库并发。",
+          "author_reviewed": true,
+          "result": "pass",
+          "test_source_sha256": "202079d9d865b62eac8b1637114f071c8ab464b8f9adfe229b409c0cf1d432b9"
+        }
+      ]
+    },
+    {
+      "signature": "TaskNotificationService.commentCreated(Comment)",
+      "batch": "B2",
+      "spec": "backend--notification",
+      "requirement": "查看型事件仅投递给相关且当前可见的人",
+      "state": "verified",
+      "reason": "",
+      "reviewed_case_rows": 3,
+      "current_valid_cases": 3,
+      "current_categories": "BEN",
+      "failed_tests": [],
+      "limitations": "N/B/E 已逐项按 SPEC 审计；pending 表示缺少真实边界或异常输入，不以普通等价类充数。",
+      "cases": [
+        {
+          "test": "NotificationMysqlTest::journalCommentPersistsOriginalTargetAndNeverNeedsProcessing",
+          "kind": "N",
+          "source": "pandora_server/src/com/pandora/server/tests/NotificationMysqlTest.java",
+          "inputs_and_assertions": "日志评论持久化目标与评论编号，NOT_REQUIRED。",
+          "scope": "真实 Spring + MySQL。",
+          "author_reviewed": true,
+          "result": "pass",
+          "test_source_sha256": "19947bac6ffd5fda3d83fe305cae221e220b25a2fcd4b1fa35fcbad69e2e830e"
+        },
+        {
+          "test": "NotificationMysqlTest::taskCommentPersistsRecipientsWithoutChangingOpenRequest",
+          "kind": "B",
+          "source": "pandora_server/src/com/pandora/server/tests/NotificationMysqlTest.java",
+          "inputs_and_assertions": "任务评论只投递参与人/关联人，不改当前开放请求，是目标类型边界。",
+          "scope": "真实 Spring + MySQL。",
+          "author_reviewed": true,
+          "result": "pass",
+          "test_source_sha256": "19947bac6ffd5fda3d83fe305cae221e220b25a2fcd4b1fa35fcbad69e2e830e"
+        },
+        {
+          "test": "TaskNotificationInboxContractTest::commentCreatedRejectsMissingTaskOrJournalTarget",
+          "kind": "E",
+          "source": "pandora_server/src/com/pandora/server/tests/TaskNotificationInboxContractTest.java",
+          "inputs_and_assertions": "任务/日志目标不存在时分别返回 NOT_FOUND，不发布无目标事件。",
+          "scope": "真实服务/领域对象，仓储与身份为内存或 Mock；不替代真实数据库并发。",
+          "author_reviewed": true,
+          "result": "pass",
+          "test_source_sha256": "202079d9d865b62eac8b1637114f071c8ab464b8f9adfe229b409c0cf1d432b9"
+        }
+      ]
+    },
+    {
+      "signature": "TaskNotificationService.assigned(long, long, Collection<Long>)",
+      "batch": "B2",
+      "spec": "backend--notification",
+      "requirement": "新增关联与关键内容变更按实际差异通知",
+      "state": "verified",
+      "reason": "",
+      "reviewed_case_rows": 3,
+      "current_valid_cases": 3,
+      "current_categories": "BEN",
+      "failed_tests": [],
+      "limitations": "N/B/E 已逐项按 SPEC 审计；pending 表示缺少真实边界或异常输入，不以普通等价类充数。",
+      "cases": [
+        {
+          "test": "NotificationMysqlTest::initialAssignmentIsIdempotentAndReAddingCreatesAnotherEvent",
+          "kind": "N",
+          "source": "pandora_server/src/com/pandora/server/tests/NotificationMysqlTest.java",
+          "inputs_and_assertions": "首次分配产生事件；重复初始分配幂等。",
+          "scope": "真实 Spring + MySQL。",
+          "author_reviewed": true,
+          "result": "pass",
+          "test_source_sha256": "19947bac6ffd5fda3d83fe305cae221e220b25a2fcd4b1fa35fcbad69e2e830e"
+        },
+        {
+          "test": "TaskNotificationInboxContractTest::assignedEmptyAddedIsNoOpAndMissingTaskRejected",
+          "kind": "B",
+          "source": "pandora_server/src/com/pandora/server/tests/TaskNotificationInboxContractTest.java",
+          "inputs_and_assertions": "added 为空集合是 0 项边界，直接 no-op。",
+          "scope": "真实服务/领域对象，仓储与身份为内存或 Mock；不替代真实数据库并发。",
+          "author_reviewed": true,
+          "result": "pass",
+          "test_source_sha256": "202079d9d865b62eac8b1637114f071c8ab464b8f9adfe229b409c0cf1d432b9"
+        },
+        {
+          "test": "TaskNotificationInboxContractTest::assignedEmptyAddedIsNoOpAndMissingTaskRejected",
+          "kind": "E",
+          "source": "pandora_server/src/com/pandora/server/tests/TaskNotificationInboxContractTest.java",
+          "inputs_and_assertions": "任务不存在返回 NOT_FOUND。",
+          "scope": "真实服务/领域对象，仓储与身份为内存或 Mock；不替代真实数据库并发。",
+          "author_reviewed": true,
+          "result": "pass",
+          "test_source_sha256": "202079d9d865b62eac8b1637114f071c8ab464b8f9adfe229b409c0cf1d432b9"
+        }
+      ]
+    },
+    {
+      "signature": "TaskNotificationService.approveImmediately(long, long)",
+      "batch": "B2",
+      "spec": "backend--notification",
+      "requirement": "免审转换产生即时审核通过结果",
+      "state": "verified",
+      "reason": "",
+      "reviewed_case_rows": 3,
+      "current_valid_cases": 3,
+      "current_categories": "BEN",
+      "failed_tests": [],
+      "limitations": "N/B/E 已逐项按 SPEC 审计；pending 表示缺少真实边界或异常输入，不以普通等价类充数。",
+      "cases": [
+        {
+          "test": "TaskAutomaticApprovalNotificationTest::automaticApprovalUsesResultRecipientsAndNeverNeedsProcessing",
+          "kind": "N",
+          "source": "pandora_server/src/com/pandora/server/tests/TaskAutomaticApprovalNotificationTest.java",
+          "inputs_and_assertions": "自动通过发布 TASK_REVIEW_APPROVED，无请求号/处理人，recipients 去重。",
+          "scope": "真实服务/领域对象，仓储与身份为内存或 Mock；不替代真实数据库并发。",
+          "author_reviewed": true,
+          "result": "pass",
+          "test_source_sha256": "1d5eed99ce1b3029725d784012873d7a3e14f6b42d6e5b3a2f09cbf851151db4"
+        },
+        {
+          "test": "TaskNotificationInboxContractTest::approveImmediatelySupersedesActiveRequestBoundary",
+          "kind": "B",
+          "source": "pandora_server/src/com/pandora/server/tests/TaskNotificationInboxContractTest.java",
+          "inputs_and_assertions": "存在 active request 时先 SUPERSEDED，再发布自动通过结果。",
+          "scope": "真实服务/领域对象，仓储与身份为内存或 Mock；不替代真实数据库并发。",
+          "author_reviewed": true,
+          "result": "pass",
+          "test_source_sha256": "202079d9d865b62eac8b1637114f071c8ab464b8f9adfe229b409c0cf1d432b9"
+        },
+        {
+          "test": "NotificationMysqlTest::automaticApprovalRecipientFailureRollsBackMutation",
+          "kind": "E",
+          "source": "pandora_server/src/com/pandora/server/tests/NotificationMysqlTest.java",
+          "inputs_and_assertions": "收件人写入失败时任务/事件/收件关系整体回滚。",
+          "scope": "真实 Spring + MySQL，隔离测试库。",
+          "author_reviewed": true,
+          "result": "pass",
+          "test_source_sha256": "19947bac6ffd5fda3d83fe305cae221e220b25a2fcd4b1fa35fcbad69e2e830e"
+        }
+      ]
+    },
+    {
+      "signature": "TaskNotificationService.completeImmediately(long, long)",
+      "batch": "B2",
+      "spec": "backend--notification",
+      "requirement": "免审转换产生即时审核通过结果",
+      "state": "verified",
+      "reason": "",
+      "reviewed_case_rows": 3,
+      "current_valid_cases": 3,
+      "current_categories": "BEN",
+      "failed_tests": [],
+      "limitations": "N/B/E 已逐项按 SPEC 审计；pending 表示缺少真实边界或异常输入，不以普通等价类充数。",
+      "cases": [
+        {
+          "test": "TaskNotificationInboxContractTest::completeImmediatelyPublishesClosedResultWithoutRequest",
+          "kind": "N",
+          "source": "pandora_server/src/com/pandora/server/tests/TaskNotificationInboxContractTest.java",
+          "inputs_and_assertions": "发布 TASK_CLOSED、自动通过、无请求号。",
+          "scope": "真实服务/领域对象，仓储与身份为内存或 Mock；不替代真实数据库并发。",
+          "author_reviewed": true,
+          "result": "pass",
+          "test_source_sha256": "202079d9d865b62eac8b1637114f071c8ab464b8f9adfe229b409c0cf1d432b9"
+        },
+        {
+          "test": "TaskNotificationInboxContractTest::completeImmediatelyPublishesClosedResultWithoutRequest",
+          "kind": "B",
+          "source": "pandora_server/src/com/pandora/server/tests/TaskNotificationInboxContractTest.java",
+          "inputs_and_assertions": "存在 active request 时先 SUPERSEDED，再发布 TASK_CLOSED，是旧轮次失效边界。",
+          "scope": "真实服务/领域对象，仓储与身份为内存或 Mock；不替代真实数据库并发。",
+          "author_reviewed": true,
+          "result": "pass",
+          "test_source_sha256": "202079d9d865b62eac8b1637114f071c8ab464b8f9adfe229b409c0cf1d432b9"
+        },
+        {
+          "test": "TaskNotificationInboxContractTest::completeImmediatelyPublishesClosedResultWithoutRequest",
+          "kind": "E",
+          "source": "pandora_server/src/com/pandora/server/tests/TaskNotificationInboxContractTest.java",
+          "inputs_and_assertions": "任务 id=999 不存在时返回 NOT_FOUND。",
+          "scope": "真实服务/领域对象，仓储与身份为内存或 Mock；不替代真实数据库并发。",
+          "author_reviewed": true,
+          "result": "pass",
+          "test_source_sha256": "202079d9d865b62eac8b1637114f071c8ab464b8f9adfe229b409c0cf1d432b9"
+        }
+      ]
+    },
+    {
+      "signature": "TaskNotificationService.request(long, long, boolean)",
+      "batch": "B2",
+      "spec": "backend--notification",
+      "requirement": "请求按处理权限投递而结果按任务相关性投递",
+      "state": "verified",
+      "reason": "",
+      "reviewed_case_rows": 3,
+      "current_valid_cases": 3,
+      "current_categories": "BEN",
+      "failed_tests": [],
+      "limitations": "N/B/E 已逐项按 SPEC 审计；pending 表示缺少真实边界或异常输入，不以普通等价类充数。",
+      "cases": [
+        {
+          "test": "NotificationMysqlTest::contentEditRequestsReviewWithoutPrematureApproval",
+          "kind": "N",
+          "source": "pandora_server/src/com/pandora/server/tests/NotificationMysqlTest.java",
+          "inputs_and_assertions": "内容编辑实际变化发布 TASK_REVIEW_REQUESTED。",
+          "scope": "真实 Spring + MySQL，隔离测试库。",
+          "author_reviewed": true,
+          "result": "pass",
+          "test_source_sha256": "19947bac6ffd5fda3d83fe305cae221e220b25a2fcd4b1fa35fcbad69e2e830e"
+        },
+        {
+          "test": "TaskNotificationInboxContractTest::requestPublishesCloseRequestAndRejectsMissingTask",
+          "kind": "B",
+          "source": "pandora_server/src/com/pandora/server/tests/TaskNotificationInboxContractTest.java",
+          "inputs_and_assertions": "closing=true 发布 TASK_CLOSE_REQUESTED，是审核/关闭请求分支边界。",
+          "scope": "真实服务/领域对象，仓储与身份为内存或 Mock；不替代真实数据库并发。",
+          "author_reviewed": true,
+          "result": "pass",
+          "test_source_sha256": "202079d9d865b62eac8b1637114f071c8ab464b8f9adfe229b409c0cf1d432b9"
+        },
+        {
+          "test": "TaskNotificationInboxContractTest::requestPublishesCloseRequestAndRejectsMissingTask",
+          "kind": "E",
+          "source": "pandora_server/src/com/pandora/server/tests/TaskNotificationInboxContractTest.java",
+          "inputs_and_assertions": "任务不存在返回 NOT_FOUND。",
+          "scope": "真实服务/领域对象，仓储与身份为内存或 Mock；不替代真实数据库并发。",
+          "author_reviewed": true,
+          "result": "pass",
+          "test_source_sha256": "202079d9d865b62eac8b1637114f071c8ab464b8f9adfe229b409c0cf1d432b9"
+        }
+      ]
+    },
+    {
+      "signature": "TaskNotificationService.requireCurrentRequest(Task, Long)",
+      "batch": "B2",
+      "spec": "backend--notification",
+      "requirement": "通知来源处理必须匹配当前开放轮次",
+      "state": "verified",
+      "reason": "",
+      "reviewed_case_rows": 3,
+      "current_valid_cases": 3,
+      "current_categories": "BEN",
+      "failed_tests": [],
+      "limitations": "N/B/E 已逐项按 SPEC 审计；pending 表示缺少真实边界或异常输入，不以普通等价类充数。",
+      "cases": [
+        {
+          "test": "NotificationMysqlTest::mergedAssigneeAndTagEditsPublishNewRequestsOnlyForRealReopen",
+          "kind": "N",
+          "source": "pandora_server/src/com/pandora/server/tests/NotificationMysqlTest.java",
+          "inputs_and_assertions": "当前开放 requestNotificationId 通过校验并可用于审核。",
+          "scope": "真实 Spring + MySQL，隔离测试库。",
+          "author_reviewed": true,
+          "result": "pass",
+          "test_source_sha256": "19947bac6ffd5fda3d83fe305cae221e220b25a2fcd4b1fa35fcbad69e2e830e"
+        },
+        {
+          "test": "TaskNotificationInboxContractTest::requireCurrentRequestNullIsNoOp",
+          "kind": "B",
+          "source": "pandora_server/src/com/pandora/server/tests/TaskNotificationInboxContractTest.java",
+          "inputs_and_assertions": "requestId=null 是可选参数缺省边界，直接 no-op。",
+          "scope": "真实服务/领域对象，仓储与身份为内存或 Mock；不替代真实数据库并发。",
+          "author_reviewed": true,
+          "result": "pass",
+          "test_source_sha256": "202079d9d865b62eac8b1637114f071c8ab464b8f9adfe229b409c0cf1d432b9"
+        },
+        {
+          "test": "TaskNotificationServiceTest::oldRoundCannotBecomeValidWhenTaskIsPendingAgain",
+          "kind": "E",
+          "source": "pandora_server/src/com/pandora/server/tests/TaskNotificationServiceTest.java",
+          "inputs_and_assertions": "旧轮次 requestId 与 active 不一致返回 STATE_CONFLICT。",
+          "scope": "真实服务/领域对象，仓储与身份为内存或 Mock；不替代真实数据库并发。",
+          "author_reviewed": true,
+          "result": "pass",
+          "test_source_sha256": "8272b9782f850ef941632abbcf0dc8fefe2a43c40249d29f5f669180477fcdda"
+        }
+      ]
+    },
+    {
+      "signature": "TaskNotificationService.resolve(long, long, boolean, ReviewDecision)",
+      "batch": "B2",
+      "spec": "backend--notification",
+      "requirement": "同一请求的处理结果对全部收件人共享",
+      "state": "verified",
+      "reason": "",
+      "reviewed_case_rows": 3,
+      "current_valid_cases": 3,
+      "current_categories": "BEN",
+      "failed_tests": [],
+      "limitations": "N/B/E 已逐项按 SPEC 审计；pending 表示缺少真实边界或异常输入，不以普通等价类充数。",
+      "cases": [
+        {
+          "test": "NotificationMysqlTest::manualReviewWithoutRequestKeepsProcessorMetadata",
+          "kind": "N",
+          "source": "pandora_server/src/com/pandora/server/tests/NotificationMysqlTest.java",
+          "inputs_and_assertions": "人工审核记录真实处理人/时间/原因并发布结果。",
+          "scope": "真实 Spring + MySQL。",
+          "author_reviewed": true,
+          "result": "pass",
+          "test_source_sha256": "19947bac6ffd5fda3d83fe305cae221e220b25a2fcd4b1fa35fcbad69e2e830e"
+        },
+        {
+          "test": "NotificationMysqlTest::rejectResubmitAndCloseCyclesKeepDistinctSharedRequests",
+          "kind": "B",
+          "source": "pandora_server/src/com/pandora/server/tests/NotificationMysqlTest.java",
+          "inputs_and_assertions": "closing=true/false 与 ACCEPT/REJECT 的结果事件分支是状态边界。",
+          "scope": "真实 Spring + MySQL。",
+          "author_reviewed": true,
+          "result": "pass",
+          "test_source_sha256": "19947bac6ffd5fda3d83fe305cae221e220b25a2fcd4b1fa35fcbad69e2e830e"
+        },
+        {
+          "test": "NotificationMysqlTest::opposingConcurrentDecisionsHaveOneWinnerAndOneResult",
+          "kind": "E",
+          "source": "pandora_server/src/com/pandora/server/tests/NotificationMysqlTest.java",
+          "inputs_and_assertions": "并发一成一败，仅一个结果事件。",
+          "scope": "真实 Spring + MySQL。",
+          "author_reviewed": true,
+          "result": "pass",
+          "test_source_sha256": "19947bac6ffd5fda3d83fe305cae221e220b25a2fcd4b1fa35fcbad69e2e830e"
+        }
+      ]
+    },
+    {
+      "signature": "TaskNotificationService.page(long, int, int)",
+      "batch": "B2",
+      "spec": "backend--notification",
+      "requirement": "通知组合筛选在分页前执行",
+      "state": "verified",
+      "reason": "",
+      "reviewed_case_rows": 3,
+      "current_valid_cases": 3,
+      "current_categories": "BEN",
+      "failed_tests": [],
+      "limitations": "N/B/E 已逐项按 SPEC 审计；pending 表示缺少真实边界或异常输入，不以普通等价类充数。",
+      "cases": [
+        {
+          "test": "TaskNotificationInboxContractTest::pageWithoutFilterDelegatesToRepositoryAndRendersSummary",
+          "kind": "N",
+          "source": "pandora_server/src/com/pandora/server/tests/TaskNotificationInboxContractTest.java",
+          "inputs_and_assertions": "ALL/ALL 委托 filteredInbox，返回 total=1 的 Summary 并渲染 AVAILABLE。",
+          "scope": "真实服务/领域对象，仓储与身份为内存或 Mock；不替代真实数据库并发。",
+          "author_reviewed": true,
+          "result": "pass",
+          "test_source_sha256": "202079d9d865b62eac8b1637114f071c8ab464b8f9adfe229b409c0cf1d432b9"
+        },
+        {
+          "test": "TaskNotificationInboxContractTest::pagePendingShortCircuitsWithoutReviewersEvenIfEventsExist",
+          "kind": "B",
+          "source": "pandora_server/src/com/pandora/server/tests/TaskNotificationInboxContractTest.java",
+          "inputs_and_assertions": "PENDING 且无 reviewableCreatorIds 时直接空页，是审核范围下界。",
+          "scope": "真实服务/领域对象，仓储与身份为内存或 Mock；不替代真实数据库并发。",
+          "author_reviewed": true,
+          "result": "pass",
+          "test_source_sha256": "202079d9d865b62eac8b1637114f071c8ab464b8f9adfe229b409c0cf1d432b9"
+        },
+        {
+          "test": "TaskNotificationInboxContractTest::pageRejectsInvalidPagingAndRendersUnreadFilter",
+          "kind": "E",
+          "source": "pandora_server/src/com/pandora/server/tests/TaskNotificationInboxContractTest.java",
+          "inputs_and_assertions": "page=-1、size=0 返回 VALIDATION_FAILED。",
+          "scope": "真实服务/领域对象，仓储与身份为内存或 Mock；不替代真实数据库并发。",
+          "author_reviewed": true,
+          "result": "pass",
+          "test_source_sha256": "202079d9d865b62eac8b1637114f071c8ab464b8f9adfe229b409c0cf1d432b9"
+        }
+      ]
+    },
+    {
+      "signature": "TaskNotificationService.page(long, int, int, InboxFilter, EventCategory)",
+      "batch": "B2",
+      "spec": "backend--notification",
+      "requirement": "通知组合筛选在分页前执行",
+      "state": "verified",
+      "reason": "",
+      "reviewed_case_rows": 3,
+      "current_valid_cases": 3,
+      "current_categories": "BEN",
+      "failed_tests": [],
+      "limitations": "N/B/E 已逐项按 SPEC 审计；pending 表示缺少真实边界或异常输入，不以普通等价类充数。",
+      "cases": [
+        {
+          "test": "TaskNotificationInboxContractTest::pageRejectsInvalidPagingAndRendersUnreadFilter",
+          "kind": "N",
+          "source": "pandora_server/src/com/pandora/server/tests/TaskNotificationInboxContractTest.java",
+          "inputs_and_assertions": "UNREAD/UPDATE 委托正确参数并返回事件类型 TASK_ASSIGNED。",
+          "scope": "真实服务/领域对象，仓储与身份为内存或 Mock；不替代真实数据库并发。",
+          "author_reviewed": true,
+          "result": "pass",
+          "test_source_sha256": "202079d9d865b62eac8b1637114f071c8ab464b8f9adfe229b409c0cf1d432b9"
+        },
+        {
+          "test": "TaskNotificationInboxContractTest::pagePendingShortCircuitsWithoutReviewersEvenIfEventsExist",
+          "kind": "B",
+          "source": "pandora_server/src/com/pandora/server/tests/TaskNotificationInboxContractTest.java",
+          "inputs_and_assertions": "PENDING 无审核资格时短路为空页，是筛选下界。",
+          "scope": "真实服务/领域对象，仓储与身份为内存或 Mock；不替代真实数据库并发。",
+          "author_reviewed": true,
+          "result": "pass",
+          "test_source_sha256": "202079d9d865b62eac8b1637114f071c8ab464b8f9adfe229b409c0cf1d432b9"
+        },
+        {
+          "test": "TaskNotificationInboxContractTest::pagePendingShortCircuitsWithoutReviewersEvenIfEventsExist",
+          "kind": "E",
+          "source": "pandora_server/src/com/pandora/server/tests/TaskNotificationInboxContractTest.java",
+          "inputs_and_assertions": "page=-1/size=0 返回 VALIDATION_FAILED。",
+          "scope": "真实服务/领域对象，仓储与身份为内存或 Mock；不替代真实数据库并发。",
+          "author_reviewed": true,
+          "result": "pass",
+          "test_source_sha256": "202079d9d865b62eac8b1637114f071c8ab464b8f9adfe229b409c0cf1d432b9"
+        }
+      ]
+    },
+    {
+      "signature": "TaskNotificationService.detail(long, long)",
+      "batch": "B2",
+      "spec": "backend--notification",
+      "requirement": "通知列表与详情只按本人收件关系授权；历史通知不补发且按当前目标权限脱敏",
+      "state": "verified",
+      "reason": "",
+      "reviewed_case_rows": 3,
+      "current_valid_cases": 3,
+      "current_categories": "BEN",
+      "failed_tests": [],
+      "limitations": "N/B/E 已逐项按 SPEC 审计；pending 表示缺少真实边界或异常输入，不以普通等价类充数。",
+      "cases": [
+        {
+          "test": "TaskNotificationInboxContractTest::detailRendersVisibleTargetAndRejectsMissingOrUnrelatedRecipient",
+          "kind": "N",
+          "source": "pandora_server/src/com/pandora/server/tests/TaskNotificationInboxContractTest.java",
+          "inputs_and_assertions": "有收件关系且目标可见时返回 AVAILABLE 和完整目标字段。",
+          "scope": "真实服务/领域对象，仓储与身份为内存或 Mock；不替代真实数据库并发。",
+          "author_reviewed": true,
+          "result": "pass",
+          "test_source_sha256": "202079d9d865b62eac8b1637114f071c8ab464b8f9adfe229b409c0cf1d432b9"
+        },
+        {
+          "test": "TaskNotificationServiceTest::historicalRelationPersistsButAllTargetAndPeopleFieldsAreMasked",
+          "kind": "B",
+          "source": "pandora_server/src/com/pandora/server/tests/TaskNotificationServiceTest.java",
+          "inputs_and_assertions": "目标当前无权查看时详情脱敏为 FORBIDDEN，是可见性边界。",
+          "scope": "真实服务/领域对象，仓储与身份为内存或 Mock；不替代真实数据库并发。",
+          "author_reviewed": true,
+          "result": "pass",
+          "test_source_sha256": "8272b9782f850ef941632abbcf0dc8fefe2a43c40249d29f5f669180477fcdda"
+        },
+        {
+          "test": "TaskNotificationInboxContractTest::detailRendersVisibleTargetAndRejectsMissingOrUnrelatedRecipient",
+          "kind": "E",
+          "source": "pandora_server/src/com/pandora/server/tests/TaskNotificationInboxContractTest.java",
+          "inputs_and_assertions": "事件不存在 NOT_FOUND；非收件人 FORBIDDEN。",
+          "scope": "真实服务/领域对象，仓储与身份为内存或 Mock；不替代真实数据库并发。",
+          "author_reviewed": true,
+          "result": "pass",
+          "test_source_sha256": "202079d9d865b62eac8b1637114f071c8ab464b8f9adfe229b409c0cf1d432b9"
+        }
+      ]
+    },
+    {
+      "signature": "TaskNotificationService.unread(long)",
+      "batch": "B2",
+      "spec": "backend--notification",
+      "requirement": "每人已读独立且未读统计不排除已处理",
+      "state": "verified",
+      "reason": "",
+      "reviewed_case_rows": 3,
+      "current_valid_cases": 3,
+      "current_categories": "BEN",
+      "failed_tests": [],
+      "limitations": "0 是正常未读值而非业务异常；E 为收件仓储依赖失败传播。",
+      "cases": [
+        {
+          "test": "TaskNotificationInboxContractTest::unreadCountIncludesZeroBoundary",
+          "kind": "N",
+          "source": "pandora_server/src/com/pandora/server/tests/TaskNotificationInboxContractTest.java",
+          "inputs_and_assertions": "未读数=3 返回 Unread(3)。",
+          "scope": "真实服务/领域对象，仓储与身份为内存或 Mock；不替代真实数据库并发。",
+          "author_reviewed": true,
+          "result": "pass",
+          "test_source_sha256": "202079d9d865b62eac8b1637114f071c8ab464b8f9adfe229b409c0cf1d432b9"
+        },
+        {
+          "test": "TaskNotificationInboxContractTest::unreadCountIncludesZeroBoundary",
+          "kind": "B",
+          "source": "pandora_server/src/com/pandora/server/tests/TaskNotificationInboxContractTest.java",
+          "inputs_and_assertions": "0 与 3 是未读计数下界/正常值。",
+          "scope": "真实服务/领域对象，仓储与身份为内存或 Mock；不替代真实数据库并发。",
+          "author_reviewed": true,
+          "result": "pass",
+          "test_source_sha256": "202079d9d865b62eac8b1637114f071c8ab464b8f9adfe229b409c0cf1d432b9"
+        },
+        {
+          "test": "TaskNotificationInboxContractTest::unreadRepositoryFailurePropagatesInsteadOfReturningZero",
+          "kind": "E",
+          "source": "pandora_server/src/com/pandora/server/tests/TaskNotificationInboxContractTest.java",
+          "inputs_and_assertions": "收件仓储 countByUserIdAndReadAtIsNull 抛出 DataAccessResourceFailureException，服务原样传播，不伪装 0 未读。",
+          "scope": "真实 TaskNotificationService + Mock 收件仓储，验证依赖失败传播。",
+          "author_reviewed": true,
+          "result": "pass",
+          "test_source_sha256": "202079d9d865b62eac8b1637114f071c8ab464b8f9adfe229b409c0cf1d432b9"
+        }
+      ]
+    },
+    {
+      "signature": "TaskNotificationService.read(long, long)",
+      "batch": "B2",
+      "spec": "backend--notification",
+      "requirement": "每人已读独立且未读统计不排除已处理",
+      "state": "verified",
+      "reason": "",
+      "reviewed_case_rows": 3,
+      "current_valid_cases": 3,
+      "current_categories": "BEN",
+      "failed_tests": [],
+      "limitations": "N/B/E 已逐项按 SPEC 审计；pending 表示缺少真实边界或异常输入，不以普通等价类充数。",
+      "cases": [
+        {
+          "test": "NotificationMysqlTest::readingOneRecipientDoesNotReadOthersAndOrdinaryReviewClosesSharedRequest",
+          "kind": "N",
+          "source": "pandora_server/src/com/pandora/server/tests/NotificationMysqlTest.java",
+          "inputs_and_assertions": "真实 MySQL 下首读只标记本人收件关系。",
+          "scope": "真实 Spring + MySQL，隔离测试库。",
+          "author_reviewed": true,
+          "result": "pass",
+          "test_source_sha256": "19947bac6ffd5fda3d83fe305cae221e220b25a2fcd4b1fa35fcbad69e2e830e"
+        },
+        {
+          "test": "TaskNotificationInboxContractTest::readReturnsExistingReadAtAndCurrentUnreadCount",
+          "kind": "B",
+          "source": "pandora_server/src/com/pandora/server/tests/TaskNotificationInboxContractTest.java",
+          "inputs_and_assertions": "已有 readAt 时返回原时间，是已读/未读边界。",
+          "scope": "真实服务/领域对象，仓储与身份为内存或 Mock；不替代真实数据库并发。",
+          "author_reviewed": true,
+          "result": "pass",
+          "test_source_sha256": "202079d9d865b62eac8b1637114f071c8ab464b8f9adfe229b409c0cf1d432b9"
+        },
+        {
+          "test": "TaskNotificationInboxContractTest::readRejectsMissingNotificationAndNonRecipientWithoutUpdate",
+          "kind": "E",
+          "source": "pandora_server/src/com/pandora/server/tests/TaskNotificationInboxContractTest.java",
+          "inputs_and_assertions": "事件不存在 NOT_FOUND；非收件人 FORBIDDEN，markRead 未调用。",
+          "scope": "真实服务/领域对象，仓储与身份为内存或 Mock；不替代真实数据库并发。",
+          "author_reviewed": true,
+          "result": "pass",
+          "test_source_sha256": "202079d9d865b62eac8b1637114f071c8ab464b8f9adfe229b409c0cf1d432b9"
+        }
+      ]
+    },
+    {
+      "signature": "TaskNotificationService.markUnread(long, long)",
+      "batch": "B2",
+      "spec": "backend--notification",
+      "requirement": "个人通知软删除与设为未读",
+      "state": "verified",
+      "reason": "",
+      "reviewed_case_rows": 3,
+      "current_valid_cases": 3,
+      "current_categories": "BEN",
+      "failed_tests": [],
+      "limitations": "N/B/E 已逐项按 SPEC 审计；pending 表示缺少真实边界或异常输入，不以普通等价类充数。",
+      "cases": [
+        {
+          "test": "TaskNotificationInboxContractTest::markUnreadAndDeleteApplyOnlyToCurrentRecipient",
+          "kind": "N",
+          "source": "pandora_server/src/com/pandora/server/tests/TaskNotificationInboxContractTest.java",
+          "inputs_and_assertions": "收件人标记未读，返回当前未读数。",
+          "scope": "真实服务/领域对象，仓储与身份为内存或 Mock；不替代真实数据库并发。",
+          "author_reviewed": true,
+          "result": "pass",
+          "test_source_sha256": "202079d9d865b62eac8b1637114f071c8ab464b8f9adfe229b409c0cf1d432b9"
+        },
+        {
+          "test": "TaskNotificationInboxContractTest::markUnreadAndDeleteApplyOnlyToCurrentRecipient",
+          "kind": "B",
+          "source": "pandora_server/src/com/pandora/server/tests/TaskNotificationInboxContractTest.java",
+          "inputs_and_assertions": "重复 markUnread 仍成功，是 null/非 null 已读状态边界。",
+          "scope": "真实服务/领域对象，仓储与身份为内存或 Mock；不替代真实数据库并发。",
+          "author_reviewed": true,
+          "result": "pass",
+          "test_source_sha256": "202079d9d865b62eac8b1637114f071c8ab464b8f9adfe229b409c0cf1d432b9"
+        },
+        {
+          "test": "TaskNotificationInboxContractTest::markUnreadAndDeleteApplyOnlyToCurrentRecipient",
+          "kind": "E",
+          "source": "pandora_server/src/com/pandora/server/tests/TaskNotificationInboxContractTest.java",
+          "inputs_and_assertions": "事件不存在 NOT_FOUND；非收件人 FORBIDDEN。",
+          "scope": "真实服务/领域对象，仓储与身份为内存或 Mock；不替代真实数据库并发。",
+          "author_reviewed": true,
+          "result": "pass",
+          "test_source_sha256": "202079d9d865b62eac8b1637114f071c8ab464b8f9adfe229b409c0cf1d432b9"
+        }
+      ]
+    },
+    {
+      "signature": "TaskNotificationService.delete(long, long)",
+      "batch": "B2",
+      "spec": "backend--notification",
+      "requirement": "个人通知软删除与设为未读",
+      "state": "verified",
+      "reason": "",
+      "reviewed_case_rows": 3,
+      "current_valid_cases": 3,
+      "current_categories": "BEN",
+      "failed_tests": [],
+      "limitations": "N/B/E 已逐项按 SPEC 审计；pending 表示缺少真实边界或异常输入，不以普通等价类充数。",
+      "cases": [
+        {
+          "test": "TaskNotificationInboxContractTest::markUnreadAndDeleteApplyOnlyToCurrentRecipient",
+          "kind": "N",
+          "source": "pandora_server/src/com/pandora/server/tests/TaskNotificationInboxContractTest.java",
+          "inputs_and_assertions": "收件人删除通知返回未读数并调用 hide。",
+          "scope": "真实服务/领域对象，仓储与身份为内存或 Mock；不替代真实数据库并发。",
+          "author_reviewed": true,
+          "result": "pass",
+          "test_source_sha256": "202079d9d865b62eac8b1637114f071c8ab464b8f9adfe229b409c0cf1d432b9"
+        },
+        {
+          "test": "TaskNotificationInboxContractTest::markUnreadAndDeleteApplyOnlyToCurrentRecipient",
+          "kind": "B",
+          "source": "pandora_server/src/com/pandora/server/tests/TaskNotificationInboxContractTest.java",
+          "inputs_and_assertions": "同一收件人重复删除仍幂等成功，hide 被再次调用，是软删除幂等边界。",
+          "scope": "真实服务/领域对象，仓储与身份为内存或 Mock；不替代真实数据库并发。",
+          "author_reviewed": true,
+          "result": "pass",
+          "test_source_sha256": "202079d9d865b62eac8b1637114f071c8ab464b8f9adfe229b409c0cf1d432b9"
+        },
+        {
+          "test": "TaskNotificationInboxContractTest::markUnreadAndDeleteApplyOnlyToCurrentRecipient",
+          "kind": "E",
+          "source": "pandora_server/src/com/pandora/server/tests/TaskNotificationInboxContractTest.java",
+          "inputs_and_assertions": "事件不存在 NOT_FOUND；非收件人 FORBIDDEN，hide 未调用。",
+          "scope": "真实服务/领域对象，仓储与身份为内存或 Mock；不替代真实数据库并发。",
+          "author_reviewed": true,
+          "result": "pass",
+          "test_source_sha256": "202079d9d865b62eac8b1637114f071c8ab464b8f9adfe229b409c0cf1d432b9"
+        }
+      ]
+    }
+  ],
+  "limitations": "单元层使用内存/Mock 仓储；MySQL 用例使用隔离 schema pandora_test_b2，不外推生产并发。真实外部身份/部署未验证。B2 的 10 个内部 helper 已按控制器调用链归入排除：均无直接控制器入口且无 SPEC 业务异常域，N/B 直接证据保留，未伪造 E；门户行为由对应服务入口用例覆盖。"
+}

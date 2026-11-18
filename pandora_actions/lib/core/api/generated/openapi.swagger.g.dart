@@ -78,6 +78,26 @@ Map<String, dynamic> _$ApiResponseAuditStatsResponseToJson(
   'success': instance.success,
 };
 
+ApiResponseAuthMetricsResponse _$ApiResponseAuthMetricsResponseFromJson(
+  Map<String, dynamic> json,
+) => ApiResponseAuthMetricsResponse(
+  data: json['data'] == null
+      ? null
+      : AuthMetricsResponse.fromJson(json['data'] as Map<String, dynamic>),
+  error: json['error'] == null
+      ? null
+      : ApiError.fromJson(json['error'] as Map<String, dynamic>),
+  success: json['success'] as bool?,
+);
+
+Map<String, dynamic> _$ApiResponseAuthMetricsResponseToJson(
+  ApiResponseAuthMetricsResponse instance,
+) => <String, dynamic>{
+  'data': instance.data?.toJson(),
+  'error': instance.error?.toJson(),
+  'success': instance.success,
+};
+
 ApiResponseAvatarUpload _$ApiResponseAvatarUploadFromJson(
   Map<String, dynamic> json,
 ) => ApiResponseAvatarUpload(
@@ -1219,6 +1239,33 @@ Map<String, dynamic> _$AuditStatsResponseToJson(AuditStatsResponse instance) =>
       'windowEnd': _dateToJson(instance.windowEnd),
       'windowStart': _dateToJson(instance.windowStart),
     };
+
+AuthMetricsResponse _$AuthMetricsResponseFromJson(Map<String, dynamic> json) =>
+    AuthMetricsResponse(
+      counts: json['counts'] as Map<String, dynamic>?,
+      droppedSinceStartup: (json['droppedSinceStartup'] as num?)?.toInt(),
+      from: json['from'] == null
+          ? null
+          : DateTime.parse(json['from'] as String),
+      oldestRetainedAt: json['oldestRetainedAt'] == null
+          ? null
+          : DateTime.parse(json['oldestRetainedAt'] as String),
+      sampledEvents: (json['sampledEvents'] as num?)?.toInt(),
+      to: json['to'] == null ? null : DateTime.parse(json['to'] as String),
+      truncated: json['truncated'] as bool?,
+    );
+
+Map<String, dynamic> _$AuthMetricsResponseToJson(
+  AuthMetricsResponse instance,
+) => <String, dynamic>{
+  'counts': instance.counts,
+  'droppedSinceStartup': instance.droppedSinceStartup,
+  'from': instance.from?.toIso8601String(),
+  'oldestRetainedAt': instance.oldestRetainedAt?.toIso8601String(),
+  'sampledEvents': instance.sampledEvents,
+  'to': instance.to?.toIso8601String(),
+  'truncated': instance.truncated,
+};
 
 AuthUser _$AuthUserFromJson(Map<String, dynamic> json) => AuthUser(
   position: json['position'] as String?,

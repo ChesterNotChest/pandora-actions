@@ -79,6 +79,20 @@
         },
         "type": "object"
       },
+      "ApiResponseAuthMetricsResponse": {
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/AuthMetricsResponse"
+          },
+          "error": {
+            "$ref": "#/components/schemas/ApiError"
+          },
+          "success": {
+            "type": "boolean"
+          }
+        },
+        "type": "object"
+      },
       "ApiResponseAvatarUpload": {
         "properties": {
           "data": {
@@ -1004,6 +1018,45 @@
           "windowStart": {
             "format": "date",
             "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "AuthMetricsResponse": {
+        "properties": {
+          "counts": {
+            "additionalProperties": {
+              "format": "int64",
+              "type": "integer"
+            },
+            "type": "object"
+          },
+          "droppedSinceStartup": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "from": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "oldestRetainedAt": {
+            "description": "仍保留样本的最早时刻；缓冲为空时为 null",
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "sampledEvents": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "to": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "truncated": {
+            "type": "boolean"
           }
         },
         "type": "object"
@@ -3607,6 +3660,73 @@
           }
         },
         "summary": "读取系统日志",
+        "tags": [
+          "系统日志"
+        ]
+      }
+    },
+    "/api/audit-logs/auth-metrics": {
+      "get": {
+        "operationId": "auditLogAuthMetrics",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Authorization",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "起始时刻，带 Z/偏移的 ISO-8601；包含",
+            "in": "query",
+            "name": "from",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "结束时刻，带 Z/偏移的 ISO-8601；不包含",
+            "in": "query",
+            "name": "to",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "原始来源精确过滤；与 sourceKey 互斥，缺省汇总全部",
+            "in": "query",
+            "name": "source",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "日志中的稳定来源键 h:<sha256>；与 source 互斥",
+            "in": "query",
+            "name": "sourceKey",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseAuthMetricsResponse"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "按时间与来源读取认证防护计数",
         "tags": [
           "系统日志"
         ]

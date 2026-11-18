@@ -44,9 +44,9 @@ Mapping only. `[X]` 表示对应测试/检查已核对存在；`[ ]` 表示尚�
 #### Scenario: 基线以后增加代码
 
 - Test/check:
-  - [ ] 当前没有覆盖「覆盖率低于基线仍不阻断合入」的自动化检查
-- Assertion scope: 暂无；`report_coverage.py` 只在报告中计算 `Baseline delta`，没有阈值门禁。
-- Coverage note: 实现层面确实只展示 delta（`scripts/ci/report_coverage.py` 的 `--baseline` 分支），但缺少回归测试锁定「不因低于基线而失败」。属于已知缺口。
+  - [X] scripts/ci/tests/test_coverage.py::test_baseline_below_does_not_fail_or_hide_the_delta
+- Assertion scope: LCOV 当前行覆盖率为 0%，基线为 99%；CLI 仍以 0 退出，报告中出现 `-99.00 pp`，机器可读输出保留真实的 0% 覆盖率。
+- Coverage note: 覆盖单个 suite/metric 的基线变化；未验证所有 suite 与基线文件缺项/损坏组合。该用例锁定“初期不以低于基线阻断”，不表示以后不能另立阈值。
 
 ### Requirement: 测试语义与覆盖率分别验收
 

@@ -21,8 +21,11 @@ import java.util.Objects;
  */
 final class HolidayCalendarSnapshot {
 
-    /** 约 50 年；防止坏来源用超大覆盖区间撑爆内存。 */
-    private static final long MAX_COVERAGE_DAYS = 18_300L;
+    /**
+     * 纯内存保护上限（约 1000 年），远大于按来源最早年份到当前年份的实际窗口；
+     * 不用于限制正常年度更新，未来年度增加不会被该值卡住。
+     */
+    private static final long MAX_COVERAGE_DAYS = 366_000L;
 
     private final String sourceId;
     private final String version;

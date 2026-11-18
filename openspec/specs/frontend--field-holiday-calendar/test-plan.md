@@ -16,8 +16,8 @@ Spec: [spec.md](spec.md)
   - [X] pandora_actions/test/field/daily_plans/daily_plans_holiday_test.dart::补班周六仍使用较淡周末颜色，普通周五保持主文字色
   - [X] pandora_actions/test/field/journal/journal_calendar_holiday_test.dart::日志月历同时保留已写填充/今天边框并显示休/班
   - [X] pandora_actions/test/field/person_calendar/person_calendar_holiday_test.dart::人员详情紧凑月历显示休/班，并保留日志填充与今天边框
-- Assertion scope: 共享月视图断言补班周六仍使用周末色、工作日休息保持工作日色；每日事项页断言补班周六使用较淡周末色、普通周五为主文字色；日志页断言补班周六日期为 `inkMuted`。徽标「班」为红色实心圆、白字、无边框；普通周末和未知日期没有休/班徽标。员工端、日志、首页每日事项、人员详情四处均在对应日期显示备选/公告补班徽标。
-- Coverage note: 人员详情页测试只断言补班徽标，没有主题周末色断言；员工任务月视图测试也只断言徽标与任务条。共享 `CalendarContinuousMonthView` 用例使用自定义红/橙，只验证周末色由星期决定，不能证明真实主题“较淡”值；首页/日志另有 `inkMuted` 局部断言，四处真实主题色的一致性仍未验证。
+- Assertion scope: 共享月视图断言补班周六仍使用周末色、工作日休息保持工作日色；每日事项页断言补班周六使用较淡周末色、普通周五为主文字色；日志页断言补班周六日期为 `inkMuted`、工作日休息仍为主文字色；员工任务月视图和人员详情紧凑月历也分别断言补班周六与普通周日使用真实主题 `inkMuted`、工作日休息使用 `ink`。徽标「班」为红色实心圆、白字、无边框；普通周末和未知日期没有休/班徽标。员工端、日志、首页每日事项、人员详情四处均在对应日期显示备选/公告补班徽标。
+- Coverage note: 共享 `CalendarContinuousMonthView` 另有自定义红/橙用例验证周末色只由星期决定；四处页面现在都以真实主题 `inkMuted`/`ink` 断言周末与工作日休息的差异，未做像素截图或跨页面同帧并排比较。
 
 #### Scenario: 公告休息日
 
@@ -29,8 +29,8 @@ Spec: [spec.md](spec.md)
   - [X] pandora_actions/test/field/daily_plans/daily_plans_holiday_test.dart::首页每日事项日期格显示休/班且不挤掉两条事项与+n
   - [X] pandora_actions/test/field/journal/journal_calendar_holiday_test.dart::日志月历同时保留已写填充/今天边框并显示休/班
   - [X] pandora_actions/test/field/person_calendar/person_calendar_holiday_test.dart::人员详情紧凑月历显示休/班，并保留日志填充与今天边框
-- Assertion scope: 「休」是主题 danger 红字，徽标内无 `Container`/`DecoratedBox`（无框无底色）；「班」在深色主题仍固定白字。员工月视图断言任务条仍存在；日志/人员页断言 `JournalDayMarker.hasJournal` 与 `isToday` 标志为 true；首页每日事项断言两条事项与 `+n`；共享月视图行高保持 132，日志点击仍可导航。
-- Coverage note: 日志/人员页的“今天边框/已写日志填充”只验证 `JournalDayMarker` 的 `isToday`/`hasJournal` 标志，未直接验证边框或填充绘制；四处页面测试共享 `HolidayCalendarStore` 抽象但注入 fake repository，真实 HTTP 客户端→store→四处页面的单条端到端链路未找到，API 映射与页面装配分别覆盖。
+- Assertion scope: 「休」是主题 danger 红字，徽标内无 `Container`/`DecoratedBox`（无框无底色）；「班」在深色主题仍固定白字。员工月视图断言任务条仍存在；日志/人员页除断言 `JournalDayMarker.hasJournal`/`isToday` 标志外，还直接读取 marker 的 `DecoratedBox` 装饰，确认休息日保留 `colors.mint` 日志填充、今天保留 `colors.ink` 描边；首页每日事项断言两条事项与 `+n`；共享月视图行高保持 132，日志点击仍可导航。
+- Coverage note: 四处页面测试共享 `HolidayCalendarStore` 抽象但注入 fake repository，真实 HTTP 客户端→store→四处页面的单条端到端链路仍未覆盖；API 映射与页面装配由各自测试分别覆盖，页面装饰断言已补上原先仅验证输入标志的缺口。
 
 #### Scenario: 未知与读取失败
 
@@ -43,8 +43,8 @@ Spec: [spec.md](spec.md)
   - [X] pandora_actions/test/field/daily_plans/daily_plans_holiday_test.dart::公共日历失败时首页每日事项仍显示，无标记
   - [X] pandora_actions/test/field/journal/journal_calendar_holiday_test.dart::公共日历读取失败不阻塞日志月历且不显示臆测标记
   - [X] pandora_actions/test/field/person_calendar/person_calendar_holiday_test.dart::公共日历失败时人员月历、任务条与日志入口仍可用
-- Assertion scope: store 只将公告休息/补班映射为休/班，普通周末与未知无标记；明确 `UNKNOWN` 会清除同日期旧标记；读取失败保留已确认标记并记录 failure，不产生新猜测；API 失败抛给 store，不返回空数组。四处页面失败测试均断言无休/班徽标；员工、首页、人员用例另断言 `takeException()` 为空，日志用例断言日期格、日志标记与“日志”文本存在但未断言 `takeException()`。各页可继续渲染任务条、日志入口或月历；首页每日事项失败用例只断言 `DailyPlansKeys.calendar` 存在。
-- Coverage note: 首页每日事项失败用例没有断言 `DailyPlansKeys.bar` 或事项文本仍显示，因此“私人事项仍正常可用”仅有成功场景断言，未在公共日历失败场景验证；日志失败用例没有显式 `takeException()` 断言。
+- Assertion scope: store 只将公告休息/补班映射为休/班，普通周末与未知无标记；明确 `UNKNOWN` 会清除同日期旧标记；读取失败保留已确认标记并记录 failure，不产生新猜测；API 失败抛给 store，不返回空数组。四处页面失败测试均断言无休/班徽标且 `takeException()` 为空；员工/人员用例继续渲染任务条与日志入口，日志用例保留日期格与日志标记，首页每日事项失败帧还断言前两条 bar、`+1` 和事项正文仍显示。
+- Coverage note: 四处页面失败场景均以 fake holiday repository 注入；真实 HTTP 失败到页面的单条链路仍未覆盖，由 API 映射与页面装配测试分别承担。
 
 #### Scenario: 缓存到期后重新查看
 

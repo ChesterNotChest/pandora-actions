@@ -1,0 +1,11 @@
+﻿{
+    "command":  "mvnw -B -ntp -Dspring.datasource.password= clean verify",
+    "environment":  "isolated local MySQL pandora_test_b1",
+    "source_commit":  "bcc9c1380651778b902b07746f907a20c73423b3",
+    "tests":  1603,
+    "failures":  0,
+    "errors":  0,
+    "skipped":  268,
+    "result":  "BUILD SUCCESS",
+    "note":  "Skipped tests are not counted as executed successes."
+}

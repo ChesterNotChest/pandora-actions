@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:pandora_actions/core/theme/app_theme.dart';
 import 'package:pandora_actions/field/features/calendar/calendar_metrics.dart';
 import 'package:pandora_actions/field/features/holiday/holiday_models.dart';
 import 'package:pandora_actions/field/features/holiday/holiday_store.dart';
@@ -8,6 +9,24 @@ import 'package:pandora_actions/field/features/journal/ui/journal_day_marker.dar
 
 import '../holiday/support.dart';
 import 'support/person_calendar_support.dart';
+
+Finder _marker(int day) =>
+    find.byKey(ValueKey('person-calendar-day-marker-$day'));
+
+Color? _markerDateColor(WidgetTester tester, int day) => tester
+    .widget<Text>(
+      find.descendant(of: _marker(day), matching: find.text('$day')),
+    )
+    .style
+    ?.color;
+
+BoxDecoration _markerDecoration(WidgetTester tester, int day) {
+  final Finder decoration = find.descendant(
+    of: _marker(day),
+    matching: find.byType(DecoratedBox),
+  );
+  return tester.widget<DecoratedBox>(decoration).decoration as BoxDecoration;
+}
 
 void main() {
   testWidgets('人员详情紧凑月历显示休/班，并保留日志填充与今天边框', (WidgetTester tester) async {
@@ -57,6 +76,18 @@ void main() {
       ),
       findsNothing,
     );
+
+    final AppColors colors = AppTheme.colors(tester.element(_marker(10)));
+    // 与任务/首页/日志月历相同：补班周六和普通周日使用较淡主题周末色，
+    // 工作日休息保持主文字色，周末色不被「休/班」状态覆盖。
+    expect(_markerDateColor(tester, 10), colors.inkMuted);
+    expect(_markerDateColor(tester, 11), colors.inkMuted);
+    expect(_markerDateColor(tester, 8), colors.ink);
+    final BoxDecoration todayDecoration = _markerDecoration(tester, 15);
+    expect(todayDecoration.color, colors.mint);
+    expect(todayDecoration.border, isNotNull);
+    expect((todayDecoration.border! as Border).top.color, colors.ink);
+
     expect(tester.takeException(), isNull);
   });
 

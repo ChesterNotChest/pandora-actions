@@ -16,8 +16,10 @@ import java.util.concurrent.atomic.AtomicReference;
 /**
  * 中国法定节假日/调休工作日公共查询服务。
  *
- * <p>只读取注入的本地来源；不访问网络、不提供 HTTP controller、不依赖数据库。
- * 未注入来源时所有查询返回 {@link HolidayCalendarUnknownReason#NO_SOURCE}。
+ * <p>只通过注入的 {@link HolidayCalendarSource} 读取数据；本类不直接访问网络、
+ * 不提供 HTTP controller、不依赖数据库。来源可以是本地快照或后台自动抓取适配器；
+ * 查询路径不会触发来源刷新。未注入来源时所有查询返回
+ * {@link HolidayCalendarUnknownReason#NO_SOURCE}。
  *
  * <p>来源返回的数据先在内存中构造完整、不可变的 {@link HolidayCalendarSnapshot}，
  * 校验通过后才以 {@link AtomicReference} 一次性替换。主备两个来源在同一份
@@ -32,8 +34,9 @@ import java.util.concurrent.atomic.AtomicReference;
  * 没有该日期时不会虚报成功降级。
  *
  * <p>单来源路径保留既有“刷新失败保留旧完整快照”的语义；主备路径每次刷新同时
- * 加载两份快照并原子发布。快照新鲜度按来源声明的 {@code observedAt} 计算，
- * 不按本地 {@code loadedAt} 刷新。任何情况下都不会按星期伪造工作日。
+ * 加载两份快照并原子发布。后台定时刷新由外部调度组件调用 {@link #refresh}；
+ * 快照新鲜度按来源声明的 {@code observedAt} 计算，不按本地 {@code loadedAt}
+ * 刷新。任何情况下都不会按星期伪造工作日。
  */
 public final class HolidayCalendarService {
 
@@ -56,13 +59,13 @@ public final class HolidayCalendarService {
         this(clock, (HolidayCalendarSource) null, DEFAULT_MAX_AGE);
     }
 
-    /** 注入单一本地来源并立即尝试加载；失败时服务仍可用，查询返回 UNKNOWN。 */
+    /** 注入单一来源并立即尝试加载；失败时服务仍可用，查询返回 UNKNOWN。 */
     public HolidayCalendarService(Clock clock, HolidayCalendarSource source) {
         this(clock, source, DEFAULT_MAX_AGE);
     }
 
     /**
-     * 完整构造入口：注入时钟、可选单一本地来源与快照可用期限。
+     * 完整构造入口：注入时钟、可选单一来源与快照可用期限。
      *
      * @param maxAge 非负；超过该时长视为过期。零表示加载后立即过期（用于测试/严格场景）。
      */

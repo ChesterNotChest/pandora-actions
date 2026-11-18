@@ -88,9 +88,10 @@ Spec: [spec.md](spec.md)
 - Test/check:
   - [X] pandora_server/src/com/pandora/server/controller/AdminWebConfig.java:239-254（源码人工复核，非自动化断言）：按 `Accept-Encoding` 选 `.br`/`.gz` 变体作为正文
   - [X] pandora_server/src/com/pandora/server/tests/AdminWebConfigTest.java:178-205：JS 与字体两条用例断言 `Content-Encoding: gzip`、原 MIME、`Vary` 及解压后逐字节一致
+  - [X] pandora_server/src/com/pandora/server/tests/AdminWebConfigTest.java::wasmGzipMatchesSourceBytes：`@DisplayName("引擎 Wasm：gzip 正文解压后与源文件逐字节一致、MIME 为 application/wasm")`
   - [X] scripts/ci/tests/test_precompress_admin_web.py:24-29（源码人工复核，非自动化断言）：`main.dart.js`、`canvaskit.wasm`、`NotoSansSC-VF.ttf` 三类均生成 gzip 变体且解压还原
-  - [ ] 覆盖缺口：Wasm 在 `AdminWebConfigTest` 中只作为 404 样本出现（:167），没有"Wasm 经 gzip 协商传输"的 HTTP 用例；`canvaskit/canvaskit.wasm` 无同名 `.gz` 样本
-- Assertion scope: gzip 正文小于原文件（构建期校验）且解压一致（HTTP 层校验），两类证据需合看。
+- Assertion scope: JS、Wasm 与字体都经 HTTP gzip 协商返回，MIME 正确且解压后与源字节一致；预压缩测试另证明三类资源都能生成可复现变体。
+- Coverage note: HTTP 用例使用临时目录中的合成 Wasm/字体夹具，不是最终镜像；没有从真实服务端镜像读取 `canvaskit.wasm`。
 
 #### Scenario: 客户端只接受原始编码
 

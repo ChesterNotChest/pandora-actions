@@ -17,6 +17,7 @@ import java.util.List;
 import java.util.function.Supplier;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -129,12 +130,23 @@ class HolidayCalendarDataValidationTest {
     @Test
     void oversizedCoverageIsRejected() {
         HolidayCalendarCoverage huge = new HolidayCalendarCoverage(
-                LocalDate.of(1900, 1, 1), LocalDate.of(2051, 1, 1));
+                LocalDate.of(1500, 1, 1), LocalDate.of(2600, 1, 1));
         HolidayCalendarService service = new HolidayCalendarService(
                 CLOCK, source("v1", CLOCK.instant(), huge));
 
         assertEquals(HolidayCalendarUnknownReason.INVALID_DATA,
                 unknown(service, MON).reason());
+    }
+
+    @Test
+    void coverageLongerThanFiftyYearsIsAccepted() {
+        HolidayCalendarCoverage longCoverage = new HolidayCalendarCoverage(
+                LocalDate.of(2000, 1, 1), LocalDate.of(2061, 1, 1));
+        HolidayCalendarService service = new HolidayCalendarService(
+                CLOCK, source("v1", CLOCK.instant(), longCoverage));
+
+        assertInstanceOf(HolidayCalendarLookup.Known.class,
+                service.lookup(LocalDate.of(2050, 1, 5)));
     }
 
     @Test

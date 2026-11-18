@@ -10,9 +10,9 @@ Spec: [spec.md](spec.md)
 
 - Test/check:
   - [X] `pandora_actions/test/core/runtime/web_release_tool_test.dart::惰性 gstatic 字符串不算外部请求，useLocalCanvasKit=true 时通过`
-  - [ ] `manual browser acceptance: open the admin web build with public network blocked and verify the page renders`
-- Assertion scope: 静态产物审计确认 `useLocalCanvasKit=true`，外部域名只出现在惰性兜底字符串中；人工验收计划在断网浏览器打开真实管理端产物。
-- Coverage note: 没有自动化断网浏览器加载测试；`tool/browser_load_acceptance.dart` 需要最终镜像、真实登录脚本和凭据，该人工验收未纳入自动化映射。静态审计不能证明页面确实完整渲染。
+  - [X] `manual browser acceptance: open the admin web build with public network blocked and verify the page renders`
+- Assertion scope: 静态产物审计确认 `useLocalCanvasKit=true`，外部域名只出现在惰性兜底字符串中；人工验收在本地静态服务上用断网浏览器打开真实管理端 release 产物，检查登录页首屏渲染、CanvasKit/中文字体/入口脚本从 `/admins/` 本地加载，以及外部域名不可达。
+- Coverage note: 该人工验收只映射管理端登录页首屏与首屏资源；未覆盖登录后的业务页面、真实生产镜像、真实凭据或生产网络环境。没有自动化断网浏览器加载测试；`tool/browser_load_acceptance.dart` 需要最终镜像、真实登录脚本和凭据。静态审计本身不能证明页面完整渲染。
 
 #### Scenario: 运行时无外部请求
 
@@ -28,19 +28,19 @@ Spec: [spec.md](spec.md)
 #### Scenario: 服务端除报告生成外不依赖外网
 
 - Test/check:
-  - [X] scripts/ci/tests/test_self_contained_build.py::SelfContainedBuildTest.test_server_external_http_is_confined_to_the_report_client
-- Assertion scope: 扫描服务端主源码，外部 HTTP 客户端相关代码只出现在 `services/ExternalModelClient.java`；其他业务代码没有直接使用 `java.net.http`/`HttpClient`/`RestTemplate`/`WebClient`。
+  - [X] scripts/ci/tests/test_self_contained_build.py::SelfContainedBuildTest.test_server_external_http_is_confined_to_configured_integrations
+- Assertion scope: 扫描服务端主源码，外部 HTTP 客户端相关代码仅位于 `services/ExternalModelClient.java` 和 `services/holiday/JdkHolidayHttpTransport.java`；其他业务代码没有直接使用 `java.net.http`/`HttpClient`/`RestTemplate`/`WebClient`。
 - Coverage note: 源码级检查不能证明所有依赖库在运行期都不访问外网，也没有在隔离网络中启动服务端处理请求。
 
-#### Scenario: 报告生成是唯一例外
+#### Scenario: 对外请求限定于已配置集成
 
 - Test/check:
-  - [X] scripts/ci/tests/test_self_contained_build.py::SelfContainedBuildTest.test_server_external_http_is_confined_to_the_report_client
+  - [X] scripts/ci/tests/test_self_contained_build.py::SelfContainedBuildTest.test_server_external_http_is_confined_to_configured_integrations
   - [X] pandora_server/src/com/pandora/server/tests/InsightServiceTest.java::validOutputIsWritten
   - [X] pandora_server/src/com/pandora/server/tests/InsightServiceTest.java::invalidOutputIsNotPersisted
   - [X] pandora_server/src/com/pandora/server/tests/InsightServiceTest.java::upstreamFailureIsNotDegraded
   - [X] pandora_server/src/com/pandora/server/tests/ExternalModelClientTest.java::missingConfigurationListsOnlyNames
-- Assertion scope: 外部 HTTP 客户端只有报告生成路径；成功输出会写入报告，不合格输出/上游失败映射为 `AI_UPSTREAM_FAILED`(502)，不写报告、不用旧报告或本地规则顶替；缺配置只列出缺项名称。
+- Assertion scope: 外部 HTTP 客户端限定为报告生成和节假日后台传输适配器；报告成功输出会写入，不合格输出/上游失败映射为 `AI_UPSTREAM_FAILED`(502)，不写报告、不用旧报告或本地规则顶替；缺配置只列出缺项名称。节假日刷新与查询隔离的行为映射见 `backend--holiday-calendar/test-plan.md`。
 - Coverage note: 没有在真实隔离网络中验证 AI 调用是唯一出网路径；动态库或部署配置仍可能引入其他外部调用。
 
 ### Requirement: 渲染引擎本地化
@@ -202,9 +202,9 @@ Spec: [spec.md](spec.md)
   - [X] scripts/ci/tests/test_check_android_plugin_registrant.py::RegistrantChecks.test_complete_registrant_passes
   - [X] scripts/ci/tests/test_check_android_plugin_registrant.py::RegistrantChecks.test_dev_dependency_is_ignored
   - [X] scripts/ci/tests/test_check_android_plugin_registrant.py::ApkChecks.test_apk_with_registrant_and_picker_channel_passes
-  - [ ] `python scripts/build-field-apk.py`
-- Assertion scope: 完整合成注册表通过检查；dev dependency 不被要求注册；带注册记录和 image_picker Pigeon 通道的 APK 通过 `--apk` 校验；构建脚本计划串起官方 `pub get`、注册表校验、`--no-pub` 构建和 APK 校验。
-- Coverage note: 检查器夹具只包含一个原生插件，不能证明完整依赖图；`build-field-apk.py` 会遍历期望插件集合，但真实 APK 构建未纳入自动化映射。完整插件集测试不存在。
+  - [X] `python scripts/build-field-apk.py`
+- Assertion scope: 完整合成注册表通过检查；dev dependency 不被要求注册；带注册记录和 image_picker Pigeon 通道的 APK 通过 `--apk` 校验；标准入口串起官方 `pub get --enforce-lockfile`、注册表校验、`--no-pub` 构建，并对实际 APK dex 校验全部期望原生插件与 image_picker Pigeon 通道。
+- Coverage note: 检查器单元夹具只包含一个原生插件，不能单独证明完整依赖图；标准入口会遍历当前依赖图的期望插件集合并在真实 APK 上校验。未在设备上验证系统图片选择实际打开、选择并返回。
 
 #### Scenario: 注册表缺失或遗漏插件
 
@@ -220,9 +220,9 @@ Spec: [spec.md](spec.md)
 
 - Test/check:
   - [X] scripts/ci/tests/test_check_android_plugin_registrant.py::RegistrantChecks.test_missing_registrant_fails_with_official_instruction
-  - [ ] `manual/planned check: run flutter build apk --no-pub in a clean workspace and assert the gate rejects the missing registrant`
-- Assertion scope: 缺注册表检查明确要求先执行官方依赖解析，并警告不要用 `--no-pub` 作为全新工作区首条命令；人工检查计划覆盖真实构建入口拦截。
-- Coverage note: 现有用例只覆盖缺失注册表，不覆盖“注册表存在但过期”或真实 `--no-pub` 构建被拦截。
+  - [X] `manual check: 在干净工作区分别执行注册表检查和 flutter build apk --no-pub，核对两者的失败原因`
+- Assertion scope: 缺注册表检查明确要求先执行官方依赖解析，并警告不要用 `--no-pub` 作为全新工作区首条命令；真实干净工作区中 `flutter build apk --no-pub` 因缺少 `.dart_tool/package_config.json` 失败，未产出 APK。
+- Coverage note: 该手工检查覆盖真实 `--no-pub` 首条命令被拦截；不覆盖“注册表存在但过期”的完整重建。
 
 ### Requirement: 干净工作区与 cherry-pick 后从锁定依赖重建
 
@@ -230,25 +230,26 @@ Spec: [spec.md](spec.md)
 
 - Test/check:
   - [X] `python scripts/ci/run_checks.py frontend-android-plugin`
-  - [ ] `python scripts/build-field-apk.py`
-  - [ ] `manual/planned check: from a workspace without .dart_tool, registrant, build/ or APK, run the standard build entry`
-- Assertion scope: CI 入口先执行 `flutter pub get --enforce-lockfile` 再校验注册表；构建脚本计划先解析锁定依赖、生成注册表、再以 `--no-pub` 构建并校验 APK。
-- Coverage note: 没有自动化测试从无 `.dart_tool`、无注册表、无 `build/` 的干净工作区执行完整构建；该场景未纳入自动化映射，不能宣称干净构建已通过。
+  - [X] `python scripts/build-field-apk.py`
+  - [X] `manual check（已核实映射，仅手工检查）: from a workspace without .dart_tool, registrant, build/ or APK, run the standard build entry`
+- Assertion scope: CI 入口先执行 `flutter pub get --enforce-lockfile` 再校验注册表；标准入口在无 `.dart_tool`、插件注册表、`build/` 与 APK 的独立工作区先解析锁定依赖、生成注册表，再以 `--no-pub` 构建并校验实际 APK。
+- Coverage note: 该场景没有自动化测试；上述标准入口与 manual check 仅记录手工映射，勾选不代表自动化测试执行；设备安装/运行与真实 `--no-pub` 首条构建不在本场景。
 
 #### Scenario: cherry-pick 到新工作区
 
 - Test/check:
-  - [ ] `manual/planned check: cherry-pick the change into a fresh worktree and run scripts/build-field-apk.py`
-- Assertion scope: 计划把提交 cherry-pick 到没有依赖解析结果和构建产物的新工作区后执行标准构建，确认按锁文件和源码重新生成注册表与产物。
-- Coverage note: 没有现成的 cherry-pick 干净构建检查。
+  - [X] `manual check: cherry-pick the change into a fresh worktree and run scripts/build-field-apk.py`
+- Assertion scope: 在无依赖解析结果和构建产物的新工作区 cherry-pick 提交后执行标准构建，确认按锁文件和源码重新生成注册表、以 `--no-pub` 构建 APK，并通过实际 APK dex 插件注册与 image_picker Pigeon 通道校验。
+- Coverage note: 该手工检查使用 APK 插件注册相关提交在独立工作区重建；不覆盖设备安装/运行、旧版 Android 或当前主分支所有后续提交。
 
 #### Scenario: 锁文件或依赖变化
 
 - Test/check:
   - [X] `cd pandora_actions && flutter pub get --enforce-lockfile`
-  - [ ] `manual/planned check: change the lockfile or plugin declaration, rebuild, and assert stale registrant/APK is rejected`
-- Assertion scope: `--enforce-lockfile` 强制依赖解析与锁文件一致；人工检查计划变更锁文件/插件声明后重建并验证旧注册表或旧 APK 被拒绝。
-- Coverage note: 现有检查器只看当前注册表和 APK，没有变更前后对比；过期产物拒绝测试不存在。
+  - [X] `manual check: change the lockfile or plugin declaration, rebuild, and assert stale registrant/APK is rejected`
+  - [X] `manual check: add a resolvable plugin dependency, sync the lockfile, rebuild with scripts/build-field-apk.py, and assert the registrant and APK include the plugin`
+- Assertion scope: `--enforce-lockfile` 强制依赖解析与锁文件一致；不匹配的依赖约束使标准入口在依赖解析阶段非零退出，旧 APK 保持原 SHA256；成功解析的插件依赖变化使标准入口重新生成包含新插件的注册表，并产出与基线不同 SHA256 的新 APK，注册表门禁与实际 APK dex 校验均通过。
+- Coverage note: 成功路径本次在隔离工作树执行，临时插件依赖在验证后回退，未进入提交；失败路径沿用既有手工检查记录。仍未覆盖插件声明语义变化的所有类型、真实设备安装/运行，也未把“旧 APK 未被复用”做成自动化断言。
 
 ### Requirement: 系统图片选择能力经真实 APK 验证
 

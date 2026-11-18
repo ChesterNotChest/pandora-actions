@@ -60,6 +60,17 @@ class ClientAddressTest {
     }
 
     @Test
+    @DisplayName("只带 Forwarded 或 X-Real-IP 时不采信，仍取直接对端")
+    void otherForwardingHeadersAreIgnored() {
+        ClientAddress exact = new ClientAddress("10.1.2.3");
+        MockHttpServletRequest request = request("10.1.2.3", null);
+        request.addHeader("Forwarded", "for=198.51.100.7");
+        request.addHeader("X-Real-IP", "198.51.100.7");
+
+        assertEquals("10.1.2.3", exact.of(request));
+    }
+
+    @Test
     @DisplayName("非法可信代理配置启动失败，不静默忽略")
     void invalidTrustedProxyIsRejected() {
         assertThrows(IllegalArgumentException.class, () -> new ClientAddress("10.0.0.0/99"));

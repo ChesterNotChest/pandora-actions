@@ -290,6 +290,7 @@ Spec: [spec.md](spec.md)
 - Test/check:
   - [X] pandora_server/src/com/pandora/server/tests/TaskUserServiceTest.java::cancelingDisplayKeepsTheRelation
   - [X] pandora_server/src/com/pandora/server/tests/TaskUserServiceTest.java::selectsAndReordersPersonalTop
+  - [X] pandora_server/src/com/pandora/server/tests/TaskUserRelationBoundaryTest.java::replacePersonalTopAcceptsEmptyAndTenItemBoundaries
 - Assertion scope: 只读取 `displayOrder` 非空的关系；取消展示后顺序为空，个人名单不再包含该任务。
 
 #### Scenario: 换设备一致
