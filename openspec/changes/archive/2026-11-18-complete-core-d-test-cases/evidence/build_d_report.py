@@ -3,7 +3,10 @@ from pathlib import Path
 import hashlib,json,re
 from collections import Counter
 
-ROOT=Path(__file__).resolve().parents[4]
+# 原始执行/生成工具保留供追溯；补足后的主报告与case-design.json不由此历史脚本覆盖。
+if (Path(__file__).resolve().parent/'supplement-results.json').exists():
+    raise SystemExit('Archived original generator; use check_d_report.py to validate the current report.')
+ROOT=next(p for p in Path(__file__).resolve().parents if (p/'pandora_server/pom.xml').is_file())
 REPORT=ROOT/'openspec/后端核心业务测试用例报告.md'
 HERE=Path(__file__).resolve().parent
 TESTS=ROOT/'pandora_server/src/com/pandora/server/tests'
@@ -226,7 +229,7 @@ intro='''## D · 组织、成员关系、评论与操作审计
 
 分页size的合法范围为[1,100]，五点取1、2、50、99、100，step为1条，越界取0、101；page仅有非负下界，取0和-1，不虚构上界。评论正文在strip后按UTF-16码元计长，[1,1000000]取1、2、500000、999999、1000000，step为1码元，越界取空白及1000001；审计日期跨度[1,31]取1、2、16、30、31，step为1业务日，越界取逆序及32日。角色、负责人、组织归属、幂等和状态等离散分区不适用五点法；计数与标识没有合同规定的有限双侧区间，不强凑五点。
 
-tuple只列实际方法参数；操作者、权限规则、仓储状态和生成标识由“输入数据”链接定位fixture。admin/founder/departmentHead/teamLead/employee、owner/peer均为对应测试中的身份事实，不表示真实外部身份联调。VEC／IEC不代表本轮执行结果，执行情况见[本轮D范围测试记录](changes/complete-core-d-test-cases/evidence/执行记录.md)。
+tuple只列实际方法参数；操作者、权限规则、仓储状态和生成标识由“输入数据”链接定位fixture。admin/founder/departmentHead/teamLead/employee、owner/peer均为对应测试中的身份事实，不表示真实外部身份联调。VEC／IEC不代表本轮执行结果，执行情况见[本轮D范围测试记录](changes/archive/2026-11-18-complete-core-d-test-cases/evidence/执行记录.md)。
 
 团队名称筛选另有[真实SQLite仓储补充证据](../pandora_server/src/com/pandora/server/tests/OrganizationReadVisibilitySqliteTest.java#L148)：直接调用仓储findSummaries，输入为(ENABLED, "研发", page=0,size=20)及(ENABLED, "不存在", page=0,size=20)，分别断言两个有效匹配团队、total=2及空集合、total=0。这不是TeamService.readTeams的直接调用，故不计为该方法的用例行。
 

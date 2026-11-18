@@ -159,8 +159,9 @@ Mapping only. `[X]` 表示对应测试已核对存在；`[ ]` 表示尚无确认
 
 - Test/check:
   - [X] pandora_server/src/com/pandora/server/tests/OrganizationBusinessIntegrationTest.java::idempotentRelationsAndTeamConsistency
-- Assertion scope: 并发新增与一致性检查下关系保持幂等，团队归属不被破坏。
-- Coverage note: 未构造「移除与团队创建同时提交」的确定性交错用例。
+  - [X] pandora_server/src/com/pandora/server/tests/OrganizationConcurrencyMysqlTest.java::removalSeesDependencyCommittedWhileItWaitsForDepartment
+- Assertion scope: 并发新增与一致性检查下关系保持幂等，团队归属不被破坏。 真实 MySQL 交错：移除先触发部门锁等待，另一事务持锁提交团队创建/改任/加成员依赖后，移除取得锁并按当前读返回 VALIDATION_FAILED，原部门关系保持 ENABLED；覆盖三种依赖而非生产压测。
+- Coverage note: 未做生产 MySQL 高并发压测；确定性交错已由上述真实事务用例覆盖。
 
 ### Requirement: 新增部门成员先锁用户再锁部门
 
@@ -193,7 +194,7 @@ Mapping only. `[X]` 表示对应测试已核对存在；`[ ]` 表示尚无确认
 - Test/check:
   - [X] pandora_server/src/com/pandora/server/tests/UserDepartmentServiceTest.java::removeDisablesRelation
   - [X] pandora_server/src/com/pandora/server/tests/UserDepartmentServiceTest.java::removeHighLevelHistoricalRelationIsNotBlocked
-- Assertion scope: 移除仍是逻辑停用而非物理删除；历史高位关系不被新资格堵住。
+- Assertion scope: 移除仍是逻辑停用而非物理删除；历史高位关系不被新资格堵住。 用例显式把目标用户事实设为 ADMIN，仍只按既有关系状态置 DISABLED，证明移除不复用新增职位上限。
 
 ### Requirement: 用户部门关系业务异常按统一错误族映射
 
@@ -343,6 +344,6 @@ Mapping only. `[X]` 表示对应测试已核对存在；`[ ]` 表示尚无确认
 #### Scenario: 团队成员事实未接入
 
 - Test/check:
-  - [ ] 未找到「团队成员事实未接入时显式失败」的测试
-- Assertion scope: 暂无。
-- Coverage note: 现有 `memberFactBlocksRemovalAndRelationsAreBidirectional` 覆盖已接入后的一致性阻断，未覆盖适配器缺席时的失败语义。
+  - [X] pandora_server/src/com/pandora/server/tests/UserDepartmentServiceTest.java::unavailableTeamMemberFactsFailsWithoutRemovingOwnership
+- Assertion scope: 团队成员事实端口抛出不可用异常时，移除路径原样传播异常，不按“无成员”继续，已有部门关系保持 ENABLED 且不保存。生产装配对 TeamMemberFacts 采用构造器强制注入，缺失适配器在 Spring 启动期失败；未添加业务降级分支。
+- Coverage note: 真实外部服务不可达/网络超时未做联调，只验证应用层失败语义与不变性。

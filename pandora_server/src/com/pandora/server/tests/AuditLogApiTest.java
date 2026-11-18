@@ -202,6 +202,28 @@ class AuditLogApiTest {
                 .andExpect(jsonPath("$.data.total").value(2));
     }
 
+    @Test void dateRangeUsesShanghaiBusinessDayBoundariesInSql() throws Exception {
+        var admin = users.create(com.pandora.server.schema.Role.ADMIN);
+        String name = "业务日边界-" + admin.id();
+        row(Instant.parse("2026-10-21T15:59:59Z"), admin.id(), name,
+                "TAG_CREATE", "TAG", targetIds.incrementAndGet(), null, null);
+        row(Instant.parse("2026-10-21T16:00:00Z"), admin.id(), name,
+                "TAG_CREATE", "TAG", targetIds.incrementAndGet(), null, null);
+        row(Instant.parse("2026-10-22T15:59:59Z"), admin.id(), name,
+                "TAG_CREATE", "TAG", targetIds.incrementAndGet(), null, null);
+        row(Instant.parse("2026-10-22T16:00:00Z"), admin.id(), name,
+                "TAG_CREATE", "TAG", targetIds.incrementAndGet(), null, null);
+
+        mvc.perform(get("/api/audit-logs").header("Authorization", users.authorization(admin))
+                        .param("actorKeyword", name)
+                        .param("start", "2026-10-22").param("end", "2026-10-22"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.total").value(2))
+                .andExpect(jsonPath("$.data.items", hasSize(2)))
+                .andExpect(jsonPath("$.data.items[0].occurredAt").value("2026-10-22T15:59:59.000Z"))
+                .andExpect(jsonPath("$.data.items[1].occurredAt").value("2026-10-21T16:00:00.000Z"));
+    }
+
     @Test void filtersAndPaginationUseSameSet() throws Exception {
         var admin = users.create(com.pandora.server.schema.Role.ADMIN);
         String name = "分页-" + admin.id();

@@ -265,7 +265,8 @@
       "TC-UD-024",
       "TC-UD-025",
       "TC-UD-026",
-      "TC-UD-027"
+      "TC-UD-027",
+      "TC-UD-028"
     ],
     "note": "旧组合行按具体输入拆分；同CORE保留业务追溯，不把不同数据集称作一对一等价。"
   },
@@ -415,7 +416,9 @@
       "TC-COMMENT-001",
       "TC-COMMENT-002",
       "TC-COMMENT-003",
-      "TC-COMMENT-004"
+      "TC-COMMENT-004",
+      "TC-COMMENT-014",
+      "TC-COMMENT-016"
     ],
     "note": "旧组合行按具体输入拆分；同CORE保留业务追溯，不把不同数据集称作一对一等价。"
   },
@@ -435,7 +438,8 @@
       "TC-COMMENT-010",
       "TC-COMMENT-011",
       "TC-COMMENT-012",
-      "TC-COMMENT-013"
+      "TC-COMMENT-013",
+      "TC-COMMENT-015"
     ],
     "note": "旧组合行按具体输入拆分；同CORE保留业务追溯，不把不同数据集称作一对一等价。"
   },
@@ -454,7 +458,8 @@
       "TC-AUDIT-005",
       "TC-AUDIT-006",
       "TC-AUDIT-007",
-      "TC-AUDIT-008"
+      "TC-AUDIT-008",
+      "TC-AUDIT-012"
     ],
     "note": "旧组合行按具体输入拆分；同CORE保留业务追溯，不把不同数据集称作一对一等价。"
   },
@@ -468,7 +473,8 @@
     "current_case_ids": [
       "TC-AUDIT-009",
       "TC-AUDIT-010",
-      "TC-AUDIT-011"
+      "TC-AUDIT-011",
+      "TC-AUDIT-013"
     ],
     "note": "旧组合行按具体输入拆分；同CORE保留业务追溯，不把不同数据集称作一对一等价。"
   }

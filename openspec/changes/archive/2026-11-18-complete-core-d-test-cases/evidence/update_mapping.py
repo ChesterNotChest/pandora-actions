@@ -1,7 +1,7 @@
 """Incremental mapping maintenance against already-synced main specs."""
 from pathlib import Path
 import json
-ROOT=Path(__file__).resolve().parents[4]
+ROOT=next(p for p in Path(__file__).resolve().parents if (p/'pandora_server/pom.xml').is_file())
 changes=[]
 def add(cap,scenario,tests,scope):
     folder=ROOT/'openspec/specs'/cap

@@ -34,7 +34,7 @@ skip_specs=true：无新增或修改的规范Scenario，不造delta或虚构Scen
 - Coverage note: 计划时新定位待创建；实施后定位与断言已核对，执行结果另见evidence/执行记录.md。计划时既有统计用例缺未来非零清零输入和断言；实施后已按本段Assertion scope补齐。Mock数据查询边界不是实际MySQL日期聚合联调，不扩大宣称。
 
 - Test/check:
-  - [X] python openspec/changes/complete-core-d-test-cases/evidence/check_d_report.py
+  - [X] python openspec/changes/archive/2026-11-18-complete-core-d-test-cases/evidence/check_d_report.py
   - [X] mvn -B -ntp -f pandora_server/pom.xml -Dtest=DepartmentServiceTest,TeamServiceTest,UserDepartmentServiceTest,UserTeamPermissionTest,UserTeamServiceTest,RelationLifecycleSqliteTest,OrganizationReadVisibilitySqliteTest,OrganizationJournalTagBoundaryTest,AuthenticationPermissionAuditBoundaryTest,AuditLogPagingBoundaryTest,AnnotationMysqlTest test
 - Assertion scope: 报告D恰好27个CORE、每方法至少3行、仅VEC/IEC、五列参数tuple、无占位测试链接、编号按业务组织；源定位存在且链接行位于对应测试；A/B/C/E正文哈希不变，顶部汇总按实际行数重算。JUnit执行限定负责范围，数量和失败/跳过另存执行记录。
 - Coverage note: 校验脚本已创建且定位已确认，只验证结构和登记的定位，不替代人工输入/预期/fixture核对；Maven命令必须启用隔离MySQL并具备环境，不能把历史或未执行结果写为本轮通过。若出现当前计划外的新定位，更新计划并重新独立审阅。

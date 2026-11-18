@@ -112,7 +112,8 @@ Spec: [spec.md](spec.md)
   - [X] pandora_server/src/com/pandora/server/tests/AuditLogPagingBoundaryTest.java::pageBeyondLastKeepsFilteredTotalAndEndsPagination
   - [X] pandora_server/src/com/pandora/server/tests/AuditLogPagingBoundaryTest.java::pageAcceptsFivePointSizes
   - [X] pandora_server/src/com/pandora/server/tests/AuditLogPagingBoundaryTest.java::dateRangeAcceptsFivePointDayCounts
-- Assertion scope: 日期、操作者关键词、动作、目标类型、结果 AND 生效；items/total/last 同源，稳定排序无重漏；每条带稳定 id、success 与详情；页码/页大小边界与超出末页复用同一筛选集合，超出末页返回空 items 且 last=true。新增服务层直接用例：`success=false,page=2,size=2,total=1` 时只调用一次同筛选 count，不调用 page，total 保持 1 且 last=true。 补充服务层size五点与1、2、16、30、31业务日，核对+08:00左右查询边界和同一success筛选；仓储为Mock，不代表真实SQL日期聚合。
+  - [X] pandora_server/src/com/pandora/server/tests/AuditLogApiTest.java::dateRangeUsesShanghaiBusinessDayBoundariesInSql
+- Assertion scope: 日期、操作者关键词、动作、目标类型、结果 AND 生效；items/total/last 同源，稳定排序无重漏；每条带稳定 id、success 与详情；页码/页大小边界与超出末页复用同一筛选集合，超出末页返回空 items 且 last=true。新增服务层直接用例：`success=false,page=2,size=2,total=1` 时只调用一次同筛选 count，不调用 page，total 保持 1 且 last=true。 补充服务层size五点与1、2、16、30、31业务日，核对+08:00左右查询边界和同一success筛选；仓储为Mock，不代表真实SQL日期聚合。 真实MySQL/HTTP补充 2026-10-22 单日边界：21日23:59:59Z 与22日16:00Z 被排除，22日00:00Z/15:59:59Z 被计入，total=2，证明业务日左闭右开由SQL完成。
 
 
 #### Scenario: 按结果筛选
