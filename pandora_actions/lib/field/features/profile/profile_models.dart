@@ -2,7 +2,7 @@ import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
 import 'package:pandora_actions/core/time/business_time.dart';
-import 'package:pandora_actions/shared/identity/china_identity_rules.dart';
+import 'package:pandora_actions/core/identity/china_identity_rules.dart';
 
 // 「我的」页（frontend--field-profile）的应用层视图模型与失败类型。
 //

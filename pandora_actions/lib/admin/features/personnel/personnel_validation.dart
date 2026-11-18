@@ -1,4 +1,4 @@
-import 'package:pandora_actions/shared/identity/china_identity_rules.dart';
+import 'package:pandora_actions/core/identity/china_identity_rules.dart';
 
 import 'personnel_models.dart';
 
