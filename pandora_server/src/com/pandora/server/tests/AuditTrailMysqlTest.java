@@ -264,7 +264,7 @@ class AuditTrailMysqlTest {
         var tag = tagService.create(founder, new TagWrite("审计标签-" + unique.incrementAndGet(), "#112233"));
         long journal = journalWriter.save(employee, employee.id(), dates.today(), "审计原文").id();
         var created = userService.create(admin, new UserDtos.CreateRequest(
-                "audit-user-" + unique.incrementAndGet(), "审计用户", null, null, null,
+                "audit-user-" + unique.incrementAndGet(), "审计用户", TestIdCards.next(), null,
                 "员工", null, null));
 
         assertEvent(AuditAction.TAG_CREATE, tag.tagId(), founder.id());
@@ -334,10 +334,10 @@ class AuditTrailMysqlTest {
         users.actAs(admin);
 
         var created = userService.create(admin, new UserDtos.CreateRequest(
-                "audit-profile-" + unique.incrementAndGet(), "资料用户", null, null, null,
+                "audit-profile-" + unique.incrementAndGet(), "资料用户", TestIdCards.next(), null,
                 "员工", null, null));
         userService.update(admin, created.userId(), new UserDtos.UpdateRequest(
-                "资料用户二", null, null, null, "员工", null, null));
+                "资料用户二", null, null, "员工", null, null));
         var reset = userService.resetPassword(admin, created.userId());
         var target = new PermissionEvaluator.UserFact(created.userId(), Role.EMPLOYEE);
         userService.changeOwnPassword(target, reset.initialPassword(), "NewPassw0rd!");

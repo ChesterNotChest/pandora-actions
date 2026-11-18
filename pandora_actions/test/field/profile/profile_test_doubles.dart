@@ -189,7 +189,7 @@ class FakeProfileSession implements ProfileSessionPort {
 ProfileUser userZhang({
   String id = 'u-1001',
   String name = '张三',
-  String? idCard = '110101199001011234',
+  String? idCard = '110101199001011237',
   String? email = 'zhangsan@example.com',
   DateTime? birthday,
   String? positionName = '团队长',

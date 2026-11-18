@@ -122,6 +122,22 @@ void main() {
       expect(userZhang(name: '').avatarInitial, '?');
     });
 
+    test('生日只从合法身份证号推导，独立旧生日不覆盖证件日期', () {
+      final ProfileUser fromIdCard = userZhang(
+        idCard: '110101199001011237',
+        birthday: DateTime(1980, 5, 6),
+      );
+      expect(fromIdCard.birthdayFromIdCard, DateTime(1990, 1, 1));
+      expect(fromIdCard.birthday, DateTime(1980, 5, 6));
+
+      expect(
+        userZhang(idCard: '110101199001011234').birthdayFromIdCard,
+        isNull,
+        reason: '校验位错误不推导生日',
+      );
+      expect(userZhang(idCard: null).birthdayFromIdCard, isNull);
+    });
+
     test('职位缺失时如实说明', () {
       expect(userZhang(positionName: '团队长').positionLabel, '团队长');
       expect(userZhang(positionName: null).positionLabel, '职位未记录');

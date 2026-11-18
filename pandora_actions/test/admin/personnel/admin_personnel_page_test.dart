@@ -78,9 +78,9 @@ void main() {
     WidgetTester tester, {
     String username = 'li-si',
     String name = '李四',
-    String idCard = '110101199001011234',
+    String idCard = '110101199001011237',
     String email = 'lisi@example.com',
-    String phone = '0000-1234',
+    String phone = '13800138000',
     String position = '团队长',
   }) async {
     await tester.enterText(
@@ -239,7 +239,7 @@ void main() {
       await pumpFrames(tester);
 
       expect(find.text('张三'), findsWidgets);
-      expect(find.text('110101199001011234'), findsOneWidget);
+      expect(find.text('110101199001011237'), findsOneWidget);
       expect(find.byKey(const Key('personnel-form-name')), findsNothing);
       expect(find.byKey(const Key('personnel-form-idcard')), findsNothing);
       expect(find.text('保存'), findsNothing);
@@ -300,7 +300,7 @@ void main() {
       expect(repository.createCallCount, 1);
       expect(repository.lastCreateDraft!.name, '李四');
       expect(repository.lastCreateDraft!.position, PositionName.teamLead);
-      expect(repository.lastCreateDraft!.phone, '0000-1234');
+      expect(repository.lastCreateDraft!.phone, '13800138000');
 
       // 一次性交付浮层：只有「我已交付，关闭」，没有取消。
       expect(find.text('人员已创建'), findsOneWidget);
@@ -486,11 +486,11 @@ void main() {
       );
       await tester.enterText(
         find.byKey(const Key('personnel-form-idcard')),
-        '11010119900101123X',
+        '110101199001011237',
       );
       await tester.enterText(
         find.byKey(const Key('personnel-form-phone')),
-        '+86 010-0002',
+        '13900139000',
       );
       await tester.enterText(
         find.byKey(const Key('personnel-form-email')),
@@ -502,20 +502,21 @@ void main() {
       expect(repository.updateCallCount, 1);
       expect(repository.lastUpdateUserId, 'u-1');
       expect(repository.lastUpdateDraft!.name, '张新');
-      expect(repository.lastUpdateDraft!.idCard, '11010119900101123X');
-      expect(repository.lastUpdateDraft!.phone, '+86 010-0002');
+      expect(repository.lastUpdateDraft!.idCard, '110101199001011237');
+      expect(repository.lastUpdateDraft!.phone, '13900139000');
       expect(repository.lastUpdateDraft!.email, 'zhangsan@example.com');
       expect(find.text('资料已保存。'), findsOneWidget);
-      expect(find.text('+86 010-0002'), findsWidgets);
+      expect(find.text('13900139000'), findsWidgets);
     });
 
-    testWidgets('留空电话/MBTI 清除，生日未改时回读保留的原生日', (WidgetTester tester) async {
+    testWidgets('留空电话/MBTI 清除，生日以身份证推导展示且不单独提交', (WidgetTester tester) async {
       final FakePersonnelRepository repository = FakePersonnelRepository(
         records: <Personnel>[
           testPersonnel(
             id: 'u-1',
             name: '张三',
-            birthday: DateTime(1990, 1, 1),
+            idCard: '110101199001011237',
+            birthday: DateTime(1980, 5, 6),
             position: PositionName.staff,
             phone: '010-0001',
             mbti: MbtiType.intj,
@@ -541,11 +542,16 @@ void main() {
       expect(repository.updateCallCount, 1);
       expect(repository.lastUpdateDraft!.phone, isEmpty);
       expect(repository.lastUpdateDraft!.mbti, isNull);
-      // 生日没有被改动：请求带着原值，详情按保存响应回读同一天。
-      expect(repository.lastUpdateDraft!.birthday, DateTime(1990, 1, 1));
+      expect(
+        repository.lastUpdateDraft.toString(),
+        isNot(contains('1980')),
+        reason: '生日没有写入形状，旧后端生日不会被提交',
+      );
+      expect(repository.records.single.birthday, DateTime(1980, 5, 6));
       expect(find.text('资料已保存。'), findsOneWidget);
       expect(find.text('1990.01.01'), findsWidgets);
-      // 电话与 MBTI 显示未填写；生日有值，因此恰好两处。
+      expect(find.text('1980.05.06'), findsNothing);
+      // 电话与 MBTI 显示未填写；生日有推导值，因此恰好两处。
       expect(
         find.descendant(
           of: find.byType(AlertDialog),

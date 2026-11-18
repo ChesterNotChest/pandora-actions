@@ -27,19 +27,17 @@ class PersonnelFormValues {
     this.name = '',
     this.idCard = '',
     this.email = '',
-    this.birthday,
     this.position,
     this.phone = '',
     this.mbti,
   });
 
-  /// 由既有记录回填（编辑模式）。生日未填写时保持空值。
+  /// 由既有记录回填（编辑模式）。独立生日字段不回填，只从身份证推导展示。
   factory PersonnelFormValues.from(Personnel personnel) => PersonnelFormValues(
     username: personnel.username,
     name: personnel.name,
     idCard: personnel.idCard,
     email: personnel.email,
-    birthday: personnel.birthday,
     position: personnel.position,
     phone: personnel.phone,
     mbti: personnel.mbti,
@@ -50,9 +48,6 @@ class PersonnelFormValues {
   final String idCard;
   final String email;
 
-  /// 生日；`null` 表示未登记（新增）或保留原值（编辑）。
-  final DateTime? birthday;
-
   final PositionName? position;
   final String phone;
   final MbtiType? mbti;
@@ -62,21 +57,17 @@ class PersonnelFormValues {
     String? name,
     String? idCard,
     String? email,
-    DateTime? birthday,
     PositionName? position,
     bool clearPosition = false,
     String? phone,
     MbtiType? mbti,
     bool clearMbti = false,
-    bool clearBirthday = false,
   }) {
     return PersonnelFormValues(
       username: username ?? this.username,
       name: name ?? this.name,
       idCard: idCard ?? this.idCard,
       email: email ?? this.email,
-      // 生日没有清除语义：清回空值表示「保存时保留原生日」。
-      birthday: clearBirthday ? null : (birthday ?? this.birthday),
       position: clearPosition ? null : (position ?? this.position),
       phone: phone ?? this.phone,
       mbti: clearMbti ? null : (mbti ?? this.mbti),
@@ -146,6 +137,10 @@ class PersonnelFormController extends ChangeNotifier {
   /// 原始输入。
   PersonnelFormValues get values => _values;
 
+  /// 生日只从合法身份证号推导；没有合法证件号时为 `null`。
+  DateTime? get derivedBirthday =>
+      PersonnelValidation.birthdayFromIdCard(_values.idCard);
+
   /// 字段级错误（本地校验或服务端 `VALIDATION_FAILED` 回填）。
   Map<PersonnelField, String> get fieldErrors => _fieldErrors;
 
@@ -186,14 +181,6 @@ class PersonnelFormController extends ChangeNotifier {
   void updateEmail(String value) =>
       _update(_values.copyWith(email: value), PersonnelField.email);
 
-  /// 变更生日。`null` 在编辑时保留原值，在新增时表示未登记。
-  void updateBirthday(DateTime? value) => _update(
-    value == null
-        ? _values.copyWith(clearBirthday: true)
-        : _values.copyWith(birthday: value),
-    PersonnelField.birthday,
-  );
-
   /// 变更职位。
   void updatePosition(PositionName? value) => _update(
     value == null
@@ -220,7 +207,6 @@ class PersonnelFormController extends ChangeNotifier {
       name: _values.name,
       idCard: _values.idCard,
       email: _values.email,
-      birthday: _values.birthday,
       position: _values.position,
       phone: _values.phone,
       mbti: _values.mbti,
@@ -252,17 +238,16 @@ class PersonnelFormController extends ChangeNotifier {
     }
     if (!validate()) return null;
 
-    // 身份证号与邮箱以空串表示清除；生日 null 由服务端保留原值，
-    // 新增时表示未登记。职位是记录的身份事实，由 validate() 保证非空。
+    // 身份证号已校验为必填；邮箱仍以空串表示清除。生日不在提交形状里。
+    // 职位是记录的身份事实，由 validate() 保证非空。
     final PositionName? position = _values.position;
     if (position == null) return null;
 
     final PersonnelDraft draft = PersonnelDraft(
       username: isEditing ? '' : _values.username.trim(),
-      name: _values.name.trim(),
+      name: PersonnelValidation.normalizeName(_values.name),
       idCard: PersonnelValidation.normalizeIdCard(_values.idCard),
       email: _values.email.trim(),
-      birthday: _values.birthday,
       position: position,
       phone: _values.phone.trim(),
       mbti: _values.mbti,

@@ -390,6 +390,11 @@ class AnnotationMysqlTest {
         assertEquals(tagsBeforeInvalidColors,
                 jdbc.queryForObject("select count(*) from tag", Long.class),
                 "非法颜色不得新增标签");
+        code(400, () -> tags.edit(founder, created.tagId(), new TagWrite("不应改名", "#GGGGGG")));
+        assertEquals(created.content(), jdbc.queryForObject(
+                "select content from tag where tag_id=?", String.class, created.tagId()));
+        assertEquals("#12ABEF", jdbc.queryForObject(
+                "select color_tag_HEX from tag where tag_id=?", String.class, created.tagId()));
         String longName = UUID.randomUUID() + "a".repeat(1000000 - 36);
         assertNotNull(tags.create(founder, new TagWrite(longName, "#000000")));
     }
@@ -604,5 +609,24 @@ class AnnotationMysqlTest {
             waiting.get().get(15, TimeUnit.SECONDS);
             assertEquals(0, jdbc.queryForObject("select count(*) from comment where target_type='JOURNAL' and target_id=?", Integer.class, id));
         } finally { pool.shutdownNow(); }
+    }
+
+    @Test void tagNameLengthAcceptsFiveRepresentativeValues() {
+        var founder = users.create(Role.FOUNDER);
+        String namePrefix = UUID.randomUUID().toString();
+        code(400, () -> tags.create(founder, new TagWrite(" ", "#000000")));
+        String shortPrefix = "边";
+        for (int length : new int[]{1, 2, 500000, 999999, 1000000}) {
+            String prefix = length < namePrefix.length() ? shortPrefix : namePrefix;
+            String name = prefix + "a".repeat(length - prefix.length());
+            TagView created = tags.create(founder, new TagWrite(name, "#000000"));
+            try {
+                assertEquals(name, created.content());
+                assertEquals(length, jdbc.queryForObject(
+                        "select char_length(content) from tag where tag_id=?", Integer.class, created.tagId()));
+            } finally {
+                tags.delete(founder, created.tagId());
+            }
+        }
     }
 }

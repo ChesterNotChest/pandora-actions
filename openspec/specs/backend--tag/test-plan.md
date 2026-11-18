@@ -11,14 +11,14 @@ Spec: [spec.md](spec.md)
 - Test/check:
   - [X] `pandora_server/src/com/pandora/server/tests/AnnotationMysqlTest.java::definitionsAreFounderOnlyAndValidated`
   - [X] `pandora_server/src/com/pandora/server/tests/AnnotationMysqlTest.java::targetResponsesIncludeFreshOrderedTags`
-- Assertion scope: 创建时颜色转大写；任务和日志均可引用同一标签定义。
+  - [X] pandora_server/src/com/pandora/server/tests/TagServiceTest.java::founderManagesDefinitions
+- Assertion scope: 创建时颜色转大写；任务和日志均可引用同一标签定义。Service 用例确认创建返回修剪后的名称和 HEX 颜色，改名改色后读回新名称及颜色。
 
 #### Scenario: 非法颜色
 
 - Test/check:
   - [X] `pandora_server/src/com/pandora/server/tests/AnnotationMysqlTest.java::definitionsAreFounderOnlyAndValidated`
-- Assertion scope: 颜色名、八位 HEX、缺少井号与非法十六进制创建请求均返回 400，且标签总数不变。
-- Coverage note: 更新请求传入非法颜色后原标签定义不变尚未单独断言。
+- Assertion scope: 颜色名、八位 HEX、缺少井号与非法十六进制创建请求均返回 400，且标签总数不变。更新传非法 HEX 也返回 400，真实 MySQL 中目标标签的原名称和颜色保持。
 
 #### Scenario: 创建和改名不得同名
 
@@ -51,5 +51,6 @@ Spec: [spec.md](spec.md)
 
 - Test/check:
   - [X] `pandora_server/src/com/pandora/server/tests/AnnotationMysqlTest.java::selectionOrderSurvivesRetriesRemovalReadditionAndDefinitionChanges`
-- Assertion scope: 删除标签后已选标签列表不再包含它，日志正文与任务名称仍存在，任务与日志的目标读取均保留；任务标签投影为空。
+  - [X] pandora_server/src/com/pandora/server/tests/TagServiceTest.java::founderManagesDefinitions
+- Assertion scope: 删除标签后已选标签列表不再包含它，日志正文与任务名称仍存在，任务与日志的目标读取均保留；任务标签投影为空。Service 用例同时验证标签实体停用并请求仓储停用其引用。
 - Coverage note: 任务颜色重算（下一个有效标签或中性色）属客户端展示投影，后端未暴露颜色字段，未在此断言。

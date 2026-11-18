@@ -8,6 +8,7 @@ import 'package:pandora_actions/core/ui/paper_ui.dart';
 
 import '../personnel_list_controller.dart';
 import '../personnel_models.dart';
+import '../personnel_validation.dart';
 import 'personnel_status_chip.dart';
 
 /// 人员列表 —— 宽屏按表格列呈现，窄屏改为同字段的卡片列表。
@@ -106,15 +107,17 @@ class _TableHeader extends StatelessWidget {
   }
 }
 
-String _ageLabel(DateTime? birthday) {
-  if (birthday == null) return '未填写';
+String _ageLabel(String idCard) {
+  // 年龄随生日一起从证件号推导；独立 birthday 旧字段不参与展示。
+  final DateTime? birthday = PersonnelValidation.birthdayFromIdCard(idCard);
+  if (birthday == null) return '未推导';
   final today = DateTime.now();
   var age = today.year - birthday.year;
   if (today.month < birthday.month ||
       (today.month == birthday.month && today.day < birthday.day)) {
     age--;
   }
-  return age < 0 ? '未填写' : '$age';
+  return age < 0 ? '未推导' : '$age';
 }
 
 Widget _cell(int flex, Widget child) => Expanded(
@@ -151,7 +154,7 @@ class _PersonnelRow extends StatelessWidget {
             ),
           ),
           _cell(2, Text(person.position.label, style: text.dense)),
-          _cell(1, Text(_ageLabel(person.birthday), style: text.dense)),
+          _cell(1, Text(_ageLabel(person.idCard), style: text.dense)),
           _cell(
             3,
             AdminOverflowText(

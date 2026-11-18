@@ -524,7 +524,7 @@ class UserDepartureCascadeSqliteTest {
         try {
             Future<?> positionChange = pool.submit(() -> tx().executeWithoutResult(status ->
                     harness.userService.update(harness.actor, TARGET_ID,
-                            new UserDtos.UpdateRequest(null, null, null, null, "团队长", null, null))));
+                            new UserDtos.UpdateRequest(null, null, null, "团队长", null, null))));
             assertTrue(lock.awaitLocked(10));
 
             Future<?> appointment = pool.submit(() -> {

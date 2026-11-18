@@ -562,8 +562,13 @@ void main() {
       expect(find.text('修改个人信息'), findsOneWidget);
       expect(find.byType(PaperTextField), findsNWidgets(3));
       expect(fieldLabels(tester), <String>['邮箱', '电话号码', 'MBTI']);
-      // 生日已退出本人可写形状：表单不出现日期控件。
+      // 生日已退出本人可写形状：表单不出现日期控件，只展示身份证推导值。
       expect(find.byType(PaperOptionalDateField), findsNothing);
+      expect(
+        find.byKey(ProfileEditSection.birthdayReadOnlyKey),
+        findsOneWidget,
+      );
+      expect(find.text('1990.01.01'), findsOneWidget);
       expect(
         fieldText(tester, ProfileEditSection.emailFieldKey),
         'zhangsan@example.com',
@@ -575,12 +580,13 @@ void main() {
       expect(fieldText(tester, ProfileEditSection.mbtiFieldKey), 'INTJ');
       expect(find.text('u-1001'), findsNothing, reason: '编辑页也不展示用户 id');
       expect(find.text('用户标识'), findsNothing);
-      // 身份字段只读：姓名与身份证号只有文本，没有输入控件。
-      expect(find.text('110101199001011234'), findsOneWidget);
+      // 身份字段只读：姓名、身份证号与推导生日只有文本，没有输入控件。
+      expect(find.text('110101199001011237'), findsOneWidget);
       expect(find.text('只读'), findsNothing);
       for (final String hint in <String>[
         '姓名仅管理员可修改',
         '身份证号仅管理员可修改',
+        '生日只从有效身份证号推导，本人不能修改',
         '职位由管理员维护，本人不能修改',
       ]) {
         expect(find.byTooltip(hint), findsOneWidget, reason: hint);

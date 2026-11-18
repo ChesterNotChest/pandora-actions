@@ -117,7 +117,9 @@ Mapping only. `[X]` 表示对应测试已核对存在；`[ ]` 表示尚无确认
 
 - Test/check:
   - [X] pandora_server/src/com/pandora/server/tests/TaskServiceTest.java::lastPageIsExplicit
-- Assertion scope: 末页由显式标记给出，不靠条数猜测。
+  - [X] pandora_server/src/com/pandora/server/tests/OrganizationJournalTagBoundaryTest.java::tagPageDistinguishesLastAndOutOfRange
+  - [X] pandora_server/src/com/pandora/server/tests/OrganizationJournalTagBoundaryTest.java::tagPageAcceptsSizeBoundary
+- Assertion scope: 末页由显式标记给出，不靠条数猜测。标签分页验证首页、末页和越界空页，越界时不读该页；每页 1、2、50、99、100 条时 total 恒为 2，只有每页 1 条的首页仍有下一页。
 
 #### Scenario: 空结果
 

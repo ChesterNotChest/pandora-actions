@@ -29,6 +29,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
@@ -286,7 +287,7 @@ class DailyItemServiceTest {
     }
 
     @Test
-    @DisplayName("内容边界：空白拒绝，200 个 UTF-16 代码单元接受，201 拒绝")
+    @DisplayName("创建内容长度 1、2、100、199、200 个 UTF-16 单元有效，空白和 201 无效")
     void createContentLengthBoundary() {
         OffsetDateTime start = OffsetDateTime.ofInstant(START, ZoneOffset.UTC);
         assertValidation("content", () -> service.create(ACTOR, new DailyItemCreateRequest("   ", start)));
@@ -298,9 +299,13 @@ class DailyItemServiceTest {
             ReflectionTestUtils.setField(saved, "id", 12L);
             return saved;
         });
-        DailyItemView view = service.create(ACTOR, new DailyItemCreateRequest("a".repeat(200), start));
-        assertEquals(200, view.content().length());
-        verify(repository).save(any(DailyItem.class));
+        verifyNoInteractions(repository);
+        for (int length : new int[]{1, 2, 100, 199, 200}) {
+            String content = "a".repeat(length);
+            DailyItemView view = service.create(ACTOR, new DailyItemCreateRequest(content, start));
+            assertEquals(content, view.content());
+        }
+        verify(repository, times(5)).save(any(DailyItem.class));
     }
 
     private static DailyItem item(long id, long owner, String content, Instant start, Instant createdAt) {

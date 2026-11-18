@@ -74,6 +74,7 @@ class UserControllerTest {
 
     private String userJson(String username, String realName, String position, String mbti) {
         return "{\"username\":\"" + username + "\",\"realName\":\"" + realName
+                + "\",\"idCard\":\"" + TestIdCards.next()
                 + "\",\"position\":\"" + position + "\",\"phone\":null,\"mbti\":\""
                 + mbti + "\"}";
     }
@@ -138,28 +139,24 @@ class UserControllerTest {
     }
 
     @Test
-    void invalidCalendarDateIsRejectedWithoutChangingUser() throws Exception {
+    @DisplayName("独立生日字段：合法日期、非法日期、空串与 null 都整单 400，不改变用户")
+    void independentBirthdayIsRejectedWithoutChangingUser() throws Exception {
         target.setBirthday(LocalDate.of(1990, 1, 2));
-        mvc.perform(put("/api/users/" + target.getId())
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"birthday\":\"2026-02-30\",\"realName\":\"不应写入\"}"))
-                .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.error.code").value("VALIDATION_FAILED"));
-        User stored = users.findById(target.getId()).orElseThrow();
-        assertEquals(LocalDate.of(1990, 1, 2), stored.getBirthday());
-        assertEquals("目标", stored.getRealName());
-    }
-
-    @Test
-    void blankBirthdayIsRejectedWithoutClearingExistingValue() throws Exception {
-        target.setBirthday(LocalDate.of(1990, 1, 2));
-        for (String value : List.of("", "   ")) {
+        List<String> bodies = List.of(
+                "{\"birthday\":\"2026-02-30\",\"realName\":\"不应写入\"}",
+                "{\"birthday\":\"2000-01-01\",\"realName\":\"不应写入\"}",
+                "{\"birthday\":\"\"}",
+                "{\"birthday\":\"   \"}",
+                "{\"birthday\":null}");
+        for (String body : bodies) {
             mvc.perform(put("/api/users/" + target.getId())
                             .contentType(MediaType.APPLICATION_JSON)
-                            .content("{\"birthday\":\"" + value + "\"}"))
+                            .content(body))
                     .andExpect(status().isBadRequest())
                     .andExpect(jsonPath("$.error.code").value("VALIDATION_FAILED"));
-            assertEquals(LocalDate.of(1990, 1, 2), users.findById(target.getId()).orElseThrow().getBirthday());
+            User stored = users.findById(target.getId()).orElseThrow();
+            assertEquals(LocalDate.of(1990, 1, 2), stored.getBirthday());
+            assertEquals("目标", stored.getRealName());
         }
     }
 

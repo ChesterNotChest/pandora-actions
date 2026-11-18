@@ -31,6 +31,7 @@ import java.util.Optional;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
@@ -100,19 +101,27 @@ class TagServiceTest {
     @DisplayName("创始人可以创建、编辑和删除标签定义")
     void founderManagesDefinitions() {
         var founder = actor(1, Role.FOUNDER);
-        Tag tag = mock(Tag.class);
-        when(tag.getId()).thenReturn(9L);
-        when(tag.getContent()).thenReturn("标签");
-        when(tag.getColorTagHex()).thenReturn("#112233");
-        when(repository.save(any(Tag.class))).thenReturn(tag);
+        Tag tag = new Tag("标签", "#112233");
+        org.springframework.test.util.ReflectionTestUtils.setField(tag, "id", 9L);
+        when(repository.save(any(Tag.class))).thenAnswer(invocation -> {
+            Tag saved = invocation.getArgument(0);
+            org.springframework.test.util.ReflectionTestUtils.setField(saved, "id", 9L);
+            return saved;
+        });
         when(repository.lock(9)).thenReturn(Optional.of(tag));
 
-        assertEquals("标签", service.create(founder, new TagWrite(" 标签 ", "#112233")).content());
-        assertEquals("标签", service.edit(founder, 9, new TagWrite("标签", "#112233")).content());
-        service.delete(founder, 9);
+        assertEquals(new TagView(9, "标签", "#112233"),
+                service.create(founder, new TagWrite(" 标签 ", "#112233")));
+        verify(repository).save(any(Tag.class));
 
-        verify(tag).edit("标签", "#112233");
-        verify(tag).disable();
+        assertEquals(new TagView(9, "新标签", "#445566"),
+                service.edit(founder, 9, new TagWrite(" 新标签 ", "#445566")));
+        assertEquals("新标签", tag.getContent());
+        assertEquals("#445566", tag.getColorTagHex());
+        verify(repository).flush();
+
+        service.delete(founder, 9);
+        assertTrue(tag.isDisabled());
         verify(repository).disableRelations(9);
     }
 

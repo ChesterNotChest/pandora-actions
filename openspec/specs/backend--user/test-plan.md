@@ -63,7 +63,8 @@ Spec: [spec.md](spec.md)
   - [X] pandora_server/src/com/pandora/server/tests/AvatarImageNormalizerTest.java::rejectsTooSmall
   - [X] pandora_server/src/com/pandora/server/tests/AvatarImageNormalizerTest.java::rejectsTooLargeDimension
   - [X] pandora_server/src/com/pandora/server/tests/AvatarServiceTest.java::tooLargeDimensionReturnsFileValidationAndKeepsOldAvatar
-- Assertion scope: 8×8 与 4097×16 的 PNG 被拒；4097×16 在服务层返回 `VALIDATION_FAILED(file)`，旧路径和字节不变且没有额外文件。
+  - [X] pandora_server/src/com/pandora/server/tests/AvatarServiceTest.java::uploadAcceptsWidthBoundariesAndRejectsWidthBelowMinimum
+- Assertion scope: 8×8 与 4097×16 的 PNG 被拒；4097×16 在服务层返回 `VALIDATION_FAILED(file)`，旧路径和字节不变且没有额外文件。高度固定 16 像素时，宽度 16、17、64、4095、4096 均生成可读取的版本资源，15 与 4097 均返回 file 校验错误并保留原图。
 - Coverage note: 尚未直接断言拒绝发生在完整解码前；总像素超限没有独立用例。
 
 #### Scenario: 上传不存在审核态
@@ -143,22 +144,22 @@ Spec: [spec.md](spec.md)
 #### Scenario: 用户的字段
 
 - Test/check:
-  - [X] pandora_server/src/com/pandora/server/tests/UserServiceTest.java::资料读取形状里没有口令：列表与详情都不带
-  - [X] pandora_server/src/com/pandora/server/tests/UserControllerTest.java::HTTP 详情：返回姓名/身份证/邮箱/生日/职位/电话/MBTI/在岗状态且不含年龄
+  - [X] pandora_server/src/com/pandora/server/tests/UserServiceTest.java::readShapesCarryNoPassword
+  - [X] pandora_server/src/com/pandora/server/tests/UserControllerTest.java::detailExposesProfileFieldsWithoutAge
 - Assertion scope: 详情 JSON 返回姓名、身份证号、邮箱、生日、职位、电话、MBTI 与在岗状态，且不含 age；列表与详情读形状均不含口令字段。
 
 #### Scenario: 归属通过关系表表达
 
 - Test/check:
   - [X] pandora_server/src/com/pandora/server/tests/UserAffiliationSqliteTest.java::真实关系：详情只投影有效成员归属，停用关系/停用组织不返回，负责人事实单独给出
-  - [X] pandora_server/src/com/pandora/server/tests/UserServiceTest.java::详情：返回真实用户的有效部门/团队归属只读投影
+  - [X] pandora_server/src/com/pandora/server/tests/UserServiceTest.java::detailReturnsActiveAffiliationProjection
 - Assertion scope: 用户记录本身不存组织归属，详情只投影关系表里的有效成员归属，负责人事实单独给出。
 
 #### Scenario: 未登记身份信息
 
 - Test/check:
-  - [X] pandora_server/src/com/pandora/server/tests/UserServiceTest.java::未登记身份证号/邮箱/生日：详情返回空值而不是空串或占位值
-  - [X] pandora_server/src/com/pandora/server/tests/UserControllerTest.java::HTTP 详情：未登记身份证号/邮箱/生日时字段为空，不是空串或占位值
+  - [X] pandora_server/src/com/pandora/server/tests/UserServiceTest.java::unregisteredIdentityFieldsStayNullInDetail
+  - [X] pandora_server/src/com/pandora/server/tests/UserControllerTest.java::detailWithoutIdentityFieldsKeepsThemNull
 - Assertion scope: 未登记时详情 DTO 的身份证号、邮箱、生日为 null，HTTP 详情不返回这些字段；电话与 MBTI 同样按未填写保持空值。
 - Coverage note: “画像上下文中的年龄显示「未填写」”属前端 `frontend--field-profile` 展示场景，本后端计划不映射。
 
@@ -169,25 +170,26 @@ Spec: [spec.md](spec.md)
 - Test/check:
   - [X] pandora_server/src/com/pandora/server/tests/UserServiceTest.java::nameBoundaryUsesCodePointsAtAllWriteEntries
   - [X] pandora_server/src/com/pandora/server/tests/UserRequestJsonContractTest.java::unknownFieldsOnSelfUpdateAreRejected
-- Assertion scope: 创建与管理员更新时，姓名 trim 后按 Unicode 代码点计数，64 可入、65 拒绝；本人资料更新不接受姓名字段。
+  - [X] pandora_server/src/com/pandora/server/tests/UserServiceTest.java::createAndUpdateAcceptFiveRepresentativeNameLengths
+- Assertion scope: 创建与更新合法五点为 1、2、16、31、32 码点；空白、33 码点及非法字符拒绝，非身份资料不部分更新。64/65 均超过新上限。本人入口不含姓名。
 
 #### Scenario: 电话 32/33 字符与控制字符
 
 - Test/check:
-  - [X] pandora_server/src/com/pandora/server/tests/UserServiceTest.java::电话边界：trim 后 32 可入、33/控制字符拒绝，两更新入口不留半写
-- Assertion scope: trim 后 32 可入、33 与控制字符按字段拒绝，两更新入口均不留半写。
+  - [X] pandora_server/src/com/pandora/server/tests/UserServiceTest.java::phoneBoundaryAtAllWriteEntries
+- Assertion scope: 三个写入口统一为合法大陆 11 位手机号；空白可清除；非法长度、号段及字符定位 phone，拒绝更新时原值保持。
 
 #### Scenario: 邮箱长度与地址形状边界
 
 - Test/check:
-  - [X] pandora_server/src/com/pandora/server/tests/UserServiceTest.java::身份证与邮箱：形状合法可写入，非法形状按字段拒绝且不留半写
+  - [X] pandora_server/src/com/pandora/server/tests/UserServiceTest.java::identityAndEmailValidation
 - Assertion scope: 128 个字符的合法邮箱可入、129 个字符返回 `VALIDATION_FAILED(email)`；非法地址形状按字段拒绝，且创建与管理员更新都不写入同请求的其他资料。
 
 #### Scenario: 非法更新不留半写
 
 - Test/check:
-  - [X] pandora_server/src/com/pandora/server/tests/UserServiceTest.java::电话边界：trim 后 32 可入、33/控制字符拒绝，两更新入口不留半写
-  - [X] pandora_server/src/com/pandora/server/tests/UserServiceTest.java::身份证与邮箱：形状合法可写入，非法形状按字段拒绝且不留半写
+  - [X] pandora_server/src/com/pandora/server/tests/UserServiceTest.java::phoneBoundaryAtAllWriteEntries
+  - [X] pandora_server/src/com/pandora/server/tests/UserServiceTest.java::identityAndEmailValidation
 - Assertion scope: 电话非法、邮箱非法或姓名非法时，同请求的其他字段都不写入；管理员与本人入口一致。
 
 ### Requirement: 生日字段边界
@@ -195,17 +197,17 @@ Spec: [spec.md](spec.md)
 #### Scenario: 生日不得在 JSON 读取时被改写
 
 - Test/check:
-  - [X] pandora_server/src/com/pandora/server/tests/UserRequestJsonContractTest.java::生日空串/空白：被拒绝，不读成 null
-  - [X] pandora_server/src/com/pandora/server/tests/UserRequestJsonContractTest.java::生日缺省或 null：保持原值；合法日期照常解析
-  - [X] `pandora_server/src/com/pandora/server/tests/UserControllerTest.java::invalidCalendarDateIsRejectedWithoutChangingUser`
-- Assertion scope: 空串/空白被拒绝而非读成 null；缺省或 null 保持原值；合法日期照常解析；不存在的日期经 HTTP 返回 400 VALIDATION_FAILED，生日与同次提交的姓名不变。
+  - [X] pandora_server/src/com/pandora/server/tests/UserRequestJsonContractTest.java::blankBirthdayIsRejected
+  - [X] pandora_server/src/com/pandora/server/tests/UserRequestJsonContractTest.java::birthdayOnCreateOrUpdateIsRejected
+  - [X] `pandora_server/src/com/pandora/server/tests/UserControllerTest.java::independentBirthdayIsRejectedWithoutChangingUser`
+- Assertion scope: 独立 birthday 键不在请求形状中，含 null、空串、合法或非法日期均整单拒绝；生日与同次提交的其他资料不变。
 - Coverage note: 生产请求转换和控制器覆盖 HTTP 路径，用户存储为内存测试替身。
 
 #### Scenario: 生日空串
 
 - Test/check:
-  - [X] pandora_server/src/com/pandora/server/tests/UserRequestJsonContractTest.java::生日空串/空白：被拒绝，不读成 null
-  - [X] `pandora_server/src/com/pandora/server/tests/UserControllerTest.java::blankBirthdayIsRejectedWithoutClearingExistingValue`
+  - [X] pandora_server/src/com/pandora/server/tests/UserRequestJsonContractTest.java::blankBirthdayIsRejected
+  - [X] `pandora_server/src/com/pandora/server/tests/UserControllerTest.java::independentBirthdayIsRejectedWithoutChangingUser`
 - Assertion scope: 空串与空白都拒绝，不静默转成 null 清除原生日；HTTP 更新同样返回 400 VALIDATION_FAILED，原生日保持。
 - Coverage note: 生产请求转换和控制器覆盖 HTTP 路径，用户存储为内存测试替身。
 
@@ -214,8 +216,8 @@ Spec: [spec.md](spec.md)
 #### Scenario: 自助更新携带身份字段
 
 - Test/check:
-  - [X] pandora_server/src/com/pandora/server/tests/UserRequestJsonContractTest.java::本人资料请求携带身份/职位/生日字段：整单拒绝，不静默丢弃
-  - [X] pandora_server/src/com/pandora/server/tests/UserRequestJsonContractTest.java::本人资料请求单独携带生日：作为未知字段拒绝
+  - [X] pandora_server/src/com/pandora/server/tests/UserRequestJsonContractTest.java::unknownFieldsOnSelfUpdateAreRejected
+  - [X] pandora_server/src/com/pandora/server/tests/UserRequestJsonContractTest.java::birthdayOnSelfUpdateIsRejected
   - [X] `pandora_server/src/com/pandora/server/tests/UserControllerTest.java::selfUpdateWithIdentityFieldsRejectsEntireRequest`
 - Assertion scope: 本人更新请求携带 realName/idCard/position/birthday 都整单拒绝，不静默丢弃；HTTP 自助更新同时携带姓名、身份证号与邮箱时返回 400 VALIDATION_FAILED，身份、职位和邮箱均保持原值。
 - Coverage note: 生产请求转换与控制器覆盖 HTTP 路径，用户存储为内存测试替身。
@@ -223,7 +225,7 @@ Spec: [spec.md](spec.md)
 #### Scenario: 管理端更新携带已删除的年龄
 
 - Test/check:
-  - [X] pandora_server/src/com/pandora/server/tests/UserRequestJsonContractTest.java::请求携带已删除的 age：新增与更新都拒绝
+  - [X] pandora_server/src/com/pandora/server/tests/UserRequestJsonContractTest.java::legacyAgeIsRejected
   - [X] `pandora_server/src/com/pandora/server/tests/UserControllerTest.java::unknownFieldsOnUserRequestsAreRejectedOverHttp`
 - Assertion scope: 新增与更新请求携带 age 都整单拒绝；管理端 HTTP 请求同时携带 age 与邮箱时返回 400 VALIDATION_FAILED，姓名与邮箱不变。
 - Coverage note: 生产请求转换与控制器覆盖 HTTP 路径，用户存储为内存测试替身。
@@ -231,8 +233,8 @@ Spec: [spec.md](spec.md)
 #### Scenario: 拼错的字段名
 
 - Test/check:
-  - [X] pandora_server/src/com/pandora/server/tests/UserControllerTest.java::HTTP 用户请求携带形状外字段：整单 400 且不写入
-  - [X] pandora_server/src/com/pandora/server/tests/UserRequestJsonContractTest.java::非用户请求仍忽略未知字段：严格性没有扩大到全局
+  - [X] pandora_server/src/com/pandora/server/tests/UserControllerTest.java::unknownFieldsOnUserRequestsAreRejectedOverHttp
+  - [X] pandora_server/src/com/pandora/server/tests/UserRequestJsonContractTest.java::nonUserRequestsKeepUnknownFieldCompatibility
   - [X] `pandora_server/src/com/pandora/server/tests/UserControllerTest.java::misspelledBirthdayFieldIsRejectedWithoutChangingUser`
 - Assertion scope: 用户请求携带形状外字段整单 400 且不写入；birthDay 拼写错误返回 400 VALIDATION_FAILED，原生日与同次提交的姓名不变；严格性只作用于用户请求，其他请求保持未知字段兼容。
 - Coverage note: 生产请求转换和控制器覆盖 HTTP 路径，用户存储为内存测试替身。
@@ -242,15 +244,15 @@ Spec: [spec.md](spec.md)
 #### Scenario: 本人更新三个字段
 
 - Test/check:
-  - [X] pandora_server/src/com/pandora/server/tests/UserServiceTest.java::本人资料更新：电话/MBTI空串清空，生日不随本人请求改变
-  - [X] pandora_server/src/com/pandora/server/tests/UserControllerTest.java::HTTP 资料更新：电话/MBTI空串清空，生日省略保留
+  - [X] pandora_server/src/com/pandora/server/tests/UserServiceTest.java::blankTextClearsAndSelfUpdateKeepsBirthday
+  - [X] pandora_server/src/com/pandora/server/tests/UserControllerTest.java::blankTextClearsOverHttp
 - Assertion scope: 本人更新只接受电话、邮箱、MBTI 三个可写项，空串清空、缺省保持，生日不随本人请求改变。
 
 #### Scenario: 本人资料提交不改变身份或职位
 
 - Test/check:
-  - [X] pandora_server/src/com/pandora/server/tests/UserServiceTest.java::本人改资料：可改字段里没有职位
-  - [X] pandora_server/src/com/pandora/server/tests/UserRequestJsonContractTest.java::本人资料请求携带身份/职位/生日字段：整单拒绝，不静默丢弃
+  - [X] pandora_server/src/com/pandora/server/tests/UserServiceTest.java::selfUpdateOffersNoPositionField
+  - [X] pandora_server/src/com/pandora/server/tests/UserRequestJsonContractTest.java::unknownFieldsOnSelfUpdateAreRejected
 - Assertion scope: 本人更新请求形状无职位字段，携带身份/职位/生日字段整单拒绝。
 
 #### Scenario: 管理员本人资料入口同样受限
@@ -264,13 +266,13 @@ Spec: [spec.md](spec.md)
 #### Scenario: 按创建时间派生
 
 - Test/check:
-  - [X] pandora_server/src/com/pandora/server/tests/UserServiceTest.java::在职天数派生：按业务日历日差，同日为 0，未来创建不为负
+  - [X] pandora_server/src/com/pandora/server/tests/UserServiceTest.java::employmentDaysUsesBusinessCalendarDays
 - Assertion scope: 按东八区业务日历自然日差派生，同日 0 天、未来创建不为负、缺失为 null。
 
 #### Scenario: 只读派生不落库
 
 - Test/check:
-  - [X] pandora_server/src/com/pandora/server/tests/UserServiceTest.java::详情返回在职天数派生字段：新建账号同日为 0
+  - [X] pandora_server/src/com/pandora/server/tests/UserServiceTest.java::detailExposesEmploymentDays
   - [X] pandora_server/src/com/pandora/server/schema/User.java（源码人工复核，非自动化断言）：实体没有 employmentDays 字段
 - Assertion scope: 详情实时返回派生值且不落库；实体无对应列由源码人工复核佐证。
 
@@ -279,15 +281,15 @@ Spec: [spec.md](spec.md)
 #### Scenario: 本人资料更新不改变归属
 
 - Test/check:
-  - [X] pandora_server/src/com/pandora/server/tests/UserServiceTest.java::详情/资料更新：请求形状没有归属字段，更新不改变归属
+  - [X] pandora_server/src/com/pandora/server/tests/UserServiceTest.java::profileUpdatesCarryNoAffiliationFields
 - Assertion scope: 本人与管理员更新请求形状均无归属字段，更新不改变部门/团队归属。
 
 #### Scenario: 本人资料更新不改变密码
 
 - Test/check:
-  - [X] pandora_server/src/com/pandora/server/tests/UserServiceTest.java::详情/资料更新：请求形状没有归属字段，更新不改变归属
-  - [X] pandora_server/src/com/pandora/server/tests/UserRequestJsonContractTest.java::本人资料请求携带身份/职位/生日字段：整单拒绝，不静默丢弃
-  - [X] pandora_server/src/com/pandora/server/tests/UserServiceTest.java::资料读取形状里没有口令：列表与详情都不带
+  - [X] pandora_server/src/com/pandora/server/tests/UserServiceTest.java::profileUpdatesCarryNoAffiliationFields
+  - [X] pandora_server/src/com/pandora/server/tests/UserRequestJsonContractTest.java::unknownFieldsOnSelfUpdateAreRejected
+  - [X] pandora_server/src/com/pandora/server/tests/UserServiceTest.java::readShapesCarryNoPassword
 - Assertion scope: 本人更新请求形状不含口令字段，携带口令类字段按未知字段整单拒绝；本人资料更新后密码散列保持原值；读形状不带散列。
 
 ### Requirement: 职位集合与分层
@@ -295,7 +297,7 @@ Spec: [spec.md](spec.md)
 #### Scenario: 职位取值
 
 - Test/check:
-  - [X] pandora_server/src/com/pandora/server/tests/UserServiceTest.java::职位取值非法：指名字段且不保存
+  - [X] pandora_server/src/com/pandora/server/tests/UserServiceTest.java::invalidPositionIsValidationFailure
 - Assertion scope: 集合外的职位取值按字段拒绝且不保存，证明取值闭合。
 
 #### Scenario: 层级比较
@@ -310,7 +312,7 @@ Spec: [spec.md](spec.md)
 - Test/check:
   - [X] pandora_server/src/com/pandora/server/tests/PositionTest.java::adminAndFounderRemainDistinctValues
   - [X] pandora_server/src/com/pandora/server/tests/BootstrapAdminRunnerTest.java::空库且配置完整：建立管理员，库中只有散列
-  - [X] pandora_server/src/com/pandora/server/tests/UserServiceTest.java::职位取值非法：指名字段且不保存
+  - [X] pandora_server/src/com/pandora/server/tests/UserServiceTest.java::invalidPositionIsValidationFailure
 - Assertion scope: 枚举中 ADMIN 与 FOUNDER 是不同取值但 level 相同，角色映射分别为 ADMIN/FOUNDER；引导器以管理员取值建立首个管理员，非法职位被拒。
 
 ### Requirement: 人员新增与离职仅限管理员
@@ -318,21 +320,23 @@ Spec: [spec.md](spec.md)
 #### Scenario: 管理员新增或办理离职
 
 - Test/check:
-  - [X] pandora_server/src/com/pandora/server/tests/UserServiceTest.java::管理员录入：初始口令由系统生成并一次性交付，存储里只有散列
-  - [X] pandora_server/src/com/pandora/server/tests/UserServiceTest.java::离职：置 DISABLED 且记录保留
+  - [X] pandora_server/src/com/pandora/server/tests/UserServiceTest.java::adminCreatesUserWithGeneratedPassword
+  - [X] pandora_server/src/com/pandora/server/tests/UserServiceTest.java::disableKeepsRecord
 - Assertion scope: 管理员可新增人员并办理离职，离职置 DISABLED 且记录保留。
 
 #### Scenario: 非管理员新增或办理离职
 
 - Test/check:
-  - [X] pandora_server/src/com/pandora/server/tests/UserServiceTest.java::录入限管理员：创始人也不能录入
-  - [X] pandora_server/src/com/pandora/server/tests/UserServiceTest.java::非管理员不能办理离职或重置口令，失败不改变目标
+  - [X] pandora_server/src/com/pandora/server/tests/UserServiceTest.java::createIsAdministratorOnly
+  - [X] pandora_server/src/com/pandora/server/tests/UserServiceTest.java::nonAdminCannotDisableOrResetPassword
+  - [X] pandora_server/src/com/pandora/server/tests/UserServiceTest.java::createIsAdministratorOnly
+  - [X] pandora_server/src/com/pandora/server/tests/UserServiceTest.java::nonAdminCannotDisableOrResetPassword
 - Assertion scope: 创始人不能录入；非管理员也不能办理离职，目标仍为 ENABLED，失败不改变状态。
 
 #### Scenario: 删除即离职且无 DELETE
 
 - Test/check:
-  - [X] pandora_server/src/com/pandora/server/tests/UserServiceTest.java::离职：置 DISABLED 且记录保留
+  - [X] pandora_server/src/com/pandora/server/tests/UserServiceTest.java::disableKeepsRecord
   - [X] pandora_server/src/com/pandora/server/controller/UserController.java:1-80（源码人工复核，非自动化断言）：无 DELETE 人员映射
 - Assertion scope: 人员移除表达为离职（DISABLED），记录保留；HTTP 层无 DELETE 端点由人工复核。
 
@@ -342,13 +346,13 @@ Spec: [spec.md](spec.md)
 
 - Test/check:
   - [X] pandora_server/src/com/pandora/server/tests/FrontendCredentialFlowMysqlTest.java::realSessionsConnectBusinessFlowsAndAreRevokedAfterPasswordResetAndLogout
-  - [X] pandora_server/src/com/pandora/server/tests/UserServiceTest.java::管理员录入：初始口令由系统生成并一次性交付，存储里只有散列
+  - [X] pandora_server/src/com/pandora/server/tests/UserServiceTest.java::adminCreatesUserWithGeneratedPassword
 - Assertion scope: MySQL 真库用例从真实会话建立、业务流使用到改密/退出后撤销串起主链路；创建→改密→离职的完整状态迁移无单一用例逐段断言。
 
 #### Scenario: 离职不删除记录
 
 - Test/check:
-  - [X] pandora_server/src/com/pandora/server/tests/UserServiceTest.java::离职：置 DISABLED 且记录保留
+  - [X] pandora_server/src/com/pandora/server/tests/UserServiceTest.java::disableKeepsRecord
   - [X] pandora_server/src/com/pandora/server/tests/UserDepartureCascadeSqliteTest.java::离职一次清理：部门/团队关系、全部负责人引用清空，用户与组织记录保留
 - Assertion scope: 离职只置状态并清理组织引用，用户记录保留可查。
 
@@ -381,7 +385,7 @@ Spec: [spec.md](spec.md)
 
 - Test/check:
   - [X] pandora_server/src/com/pandora/server/tests/UserLifecycleLockSqliteTest.java::不存在用户只空锁，不创建记录
-  - [X] pandora_server/src/com/pandora/server/tests/UserServiceTest.java::不存在用户办理离职：返回 NOT_FOUND 且不创建记录
+  - [X] pandora_server/src/com/pandora/server/tests/UserServiceTest.java::missingUserDisableReturnsNotFoundWithoutCreatingRow
 - Assertion scope: 锁对不存在用户影响 0 行、不创建记录；服务入口随后返回 NOT_FOUND，不以锁结果泄露存在性。
 
 ### Requirement: 离职在同一事务置状态并清理组织引用
@@ -428,7 +432,8 @@ Spec: [spec.md](spec.md)
 
 - Test/check:
   - [X] pandora_server/src/com/pandora/server/tests/UserDepartureCascadeSqliteTest.java::重复离职：再次清理离职后遗留的有效关系与负责人引用，且不复活历史行
-  - [X] pandora_server/src/com/pandora/server/tests/UserServiceTest.java::重复离职：每次都再次清理遗留组织引用，不因已 DISABLED 跳过
+  - [X] pandora_server/src/com/pandora/server/tests/UserServiceTest.java::repeatedDisableCascadesAgain
+  - [X] pandora_server/src/com/pandora/server/tests/UserServiceTest.java::repeatedDisableCascadesAgain
 - Assertion scope: 重复离职再次清理遗留引用且不复活历史行。
 
 ### Requirement: 组织新增成员与任命先锁目标用户
@@ -477,19 +482,19 @@ Spec: [spec.md](spec.md)
 #### Scenario: 非管理员修改他人资料
 
 - Test/check:
-  - [X] pandora_server/src/com/pandora/server/tests/UserServiceTest.java::变更他人资料：矩阵里 user 的 edit 对自己以外不放行
+  - [X] pandora_server/src/com/pandora/server/tests/UserServiceTest.java::updateOthersIsForbiddenForNonAdmin
 - Assertion scope: 非管理员对他人资料更新被 FORBIDDEN 拒绝。
 
 #### Scenario: 查看他人资料
 
 - Test/check:
-  - [X] pandora_server/src/com/pandora/server/tests/UserServiceTest.java::查看他人资料：矩阵里 user 的 view 完全放行，任一职位都可查看
+  - [X] pandora_server/src/com/pandora/server/tests/UserServiceTest.java::anyoneCanViewAnotherProfile
 - Assertion scope: 任意职位都可查看他人资料详情。
 
 #### Scenario: 个人信息变更不覆盖归属
 
 - Test/check:
-  - [X] pandora_server/src/com/pandora/server/tests/UserServiceTest.java::详情/资料更新：请求形状没有归属字段，更新不改变归属
+  - [X] pandora_server/src/com/pandora/server/tests/UserServiceTest.java::profileUpdatesCarryNoAffiliationFields
 - Assertion scope: 资料更新请求形状无归属字段，部门/团队归属不受影响。
 
 ### Requirement: 人员列表支持内容关键词搜索
@@ -497,50 +502,51 @@ Spec: [spec.md](spec.md)
 #### Scenario: 姓名、登录名、电话分别命中
 
 - Test/check:
-  - [X] pandora_server/src/com/pandora/server/tests/UserServiceTest.java::搜索：姓名/登录名/电话分别命中，多字段命中按 userId 去重
+  - [X] pandora_server/src/com/pandora/server/tests/UserServiceTest.java::keywordMatchesEachFieldAndDeduplicates
   - [X] pandora_server/src/com/pandora/server/tests/UserSearchSqliteTest.java::真实 SQL：关键词在姓名/登录名/电话间 OR，大小写与空白归一，多字段命中只一条
 - Assertion scope: 内存假仓储与真实 SQLite SQL 都按三字段 OR 命中。
 
 #### Scenario: 同一人员多字段命中只返回一次
 
 - Test/check:
-  - [X] pandora_server/src/com/pandora/server/tests/UserServiceTest.java::搜索：姓名/登录名/电话分别命中，多字段命中按 userId 去重
+  - [X] pandora_server/src/com/pandora/server/tests/UserServiceTest.java::keywordMatchesEachFieldAndDeduplicates
   - [X] pandora_server/src/com/pandora/server/tests/UserSearchSqliteTest.java::真实 SQL：关键词在姓名/登录名/电话间 OR，大小写与空白归一，多字段命中只一条
 - Assertion scope: 多字段同时命中同一人员只返回一条，total 不重复计数。
 
 #### Scenario: 关键词与状态和权限 AND
 
 - Test/check:
-  - [X] pandora_server/src/com/pandora/server/tests/UserServiceTest.java::搜索：关键词与状态/逻辑删除 AND，离职默认不命中
+  - [X] pandora_server/src/com/pandora/server/tests/UserServiceTest.java::keywordAndStatusAreCombined
   - [X] pandora_server/src/com/pandora/server/tests/UserSearchSqliteTest.java::真实 SQL：关键词与状态/逻辑删除 AND；无权限先拒绝
-  - [X] pandora_server/src/com/pandora/server/tests/UserServiceTest.java::搜索：无查看权限时先拒绝，不执行内容查询
+  - [X] pandora_server/src/com/pandora/server/tests/UserServiceTest.java::listRequiresViewPermissionBeforeSearch
 - Assertion scope: 关键词与状态、逻辑删除在同一谓词内 AND；无查看权限先拒绝且不执行内容查询。
 
 #### Scenario: 分页和 total 使用同一最终集合
 
 - Test/check:
-  - [X] pandora_server/src/com/pandora/server/tests/UserServiceTest.java::搜索：分页不重不漏，total 等于最终去重集合
+  - [X] pandora_server/src/com/pandora/server/tests/UserServiceTest.java::keywordPaginationAndTotalUseSameFinalSet
   - [X] pandora_server/src/com/pandora/server/tests/UserSearchSqliteTest.java::真实 SQL：分页不重不漏，total 与最终去重集合一致
+  - [X] pandora_server/src/com/pandora/server/tests/UserServiceTest.java::keywordPaginationAndTotalUseSameFinalSet
 - Assertion scope: 分页取自同一去重集合，total 与最终集合一致，不重不漏。
 
 #### Scenario: 空关键词不限制内容
 
 - Test/check:
-  - [X] pandora_server/src/com/pandora/server/tests/UserServiceTest.java::搜索：空白关键词不限制内容，状态仍生效
+  - [X] pandora_server/src/com/pandora/server/tests/UserServiceTest.java::blankKeywordDoesNotRestrictContent
   - [X] pandora_server/src/com/pandora/server/tests/UserSearchSqliteTest.java::真实 SQL：空关键词不限制内容，状态仍生效
 - Assertion scope: 空白关键词不产生内容过滤，状态过滤仍生效。
 
 #### Scenario: 特殊字符按字面匹配
 
 - Test/check:
-  - [X] pandora_server/src/com/pandora/server/tests/UserServiceTest.java::搜索：%/_/! 按字面匹配，不展开为通配符
+  - [X] pandora_server/src/com/pandora/server/tests/UserServiceTest.java::searchSpecialCharactersAreLiteral
   - [X] pandora_server/src/com/pandora/server/tests/UserSearchSqliteTest.java::真实 SQL：%/ /! 按字面匹配，不展开为通配符
 - Assertion scope: LIKE 通配字符按字面匹配，不展开。
 
 #### Scenario: 不搜索密码、散列、认证信息与职位枚举
 
 - Test/check:
-  - [X] pandora_server/src/com/pandora/server/tests/UserServiceTest.java::搜索：密码散列与职位枚举不参与内容匹配
+  - [X] pandora_server/src/com/pandora/server/tests/UserServiceTest.java::searchDoesNotUsePasswordHashOrPosition
   - [X] pandora_server/src/com/pandora/server/tests/UserSearchSqliteTest.java::真实 SQL：密码散列、认证信息与职位枚举不参与搜索
 - Assertion scope: 口令散列、认证信息与职位枚举不出现在搜索谓词里。
 
@@ -549,20 +555,21 @@ Spec: [spec.md](spec.md)
 #### Scenario: 缺省仍只看在岗
 
 - Test/check:
-  - [X] pandora_server/src/com/pandora/server/tests/UserServiceTest.java::列表默认只看在岗，显式指定后可看到离职者
+  - [X] pandora_server/src/com/pandora/server/tests/UserServiceTest.java::listFiltersByStatus
 - Assertion scope: 不传 status 时默认只返回 ENABLED。
 
 #### Scenario: ALL 一次查询包含两种状态
 
 - Test/check:
   - [X] pandora_server/src/com/pandora/server/tests/UserSearchSqliteTest.java::真实 SQL：status=ALL 一次查询包含两种状态，统一排序与 total
-  - [X] pandora_server/src/com/pandora/server/tests/UserControllerTest.java::HTTP 列表：status=ALL 一次结果包含在岗与离职
+  - [X] pandora_server/src/com/pandora/server/tests/UserControllerTest.java::listAllStatusOverHttp
 - Assertion scope: status=ALL 用一次统一查询返回两种状态，排序与 total 同源。
 
 #### Scenario: 非法状态被拒
 
 - Test/check:
-  - [X] pandora_server/src/com/pandora/server/tests/UserServiceTest.java::搜索：非法状态 400 且不执行内容查询
+  - [X] pandora_server/src/com/pandora/server/tests/UserServiceTest.java::invalidStatusIsRejectedBeforeSearch
+  - [X] pandora_server/src/com/pandora/server/tests/UserServiceTest.java::invalidStatusIsRejectedBeforeSearch
 - Assertion scope: 非法 status 返回 400 且不执行内容查询。
 
 ### Requirement: 职位变更仅管理员且独立于 user.edit
@@ -570,27 +577,27 @@ Spec: [spec.md](spec.md)
 #### Scenario: 非管理员持有普通编辑权也不能改职位
 
 - Test/check:
-  - [X] pandora_server/src/com/pandora/server/tests/UserServiceTest.java::职位变更：矩阵显式 mng:edit:user，非管理员仍不能改职位；不变职位可保存普通资料
+  - [X] pandora_server/src/com/pandora/server/tests/UserServiceTest.java::explicitMngEditDoesNotGrantPositionChange
 - Assertion scope: 显式 mng:edit:user 也不放行职位变更；职位不变时普通资料仍可保存。
 
 #### Scenario: 职位不变的普通资料保存不受影响
 
 - Test/check:
-  - [X] pandora_server/src/com/pandora/server/tests/UserServiceTest.java::职位变更：矩阵显式 mng:edit:user，非管理员仍不能改职位；不变职位可保存普通资料
+  - [X] pandora_server/src/com/pandora/server/tests/UserServiceTest.java::explicitMngEditDoesNotGrantPositionChange
 - Assertion scope: 同一请求职位未变化时按普通资料保存成功。
 
 #### Scenario: 管理员改职位仍受既有校验
 
 - Test/check:
-  - [X] pandora_server/src/com/pandora/server/tests/UserServiceTest.java::职位变更：管理员可改他人，非管理员改自己的职位被拦
-  - [X] pandora_server/src/com/pandora/server/tests/UserServiceTest.java::职位取值非法：指名字段且不保存
+  - [X] pandora_server/src/com/pandora/server/tests/UserServiceTest.java::positionChangeRequiresAdmin
+  - [X] pandora_server/src/com/pandora/server/tests/UserServiceTest.java::invalidPositionIsValidationFailure
 - Assertion scope: 管理员可改他人职位，仍受取值校验与组织上限校验约束。
 
 #### Scenario: 职位变更失败不留下半写
 
 - Test/check:
-  - [X] pandora_server/src/com/pandora/server/tests/UserServiceTest.java::职位变更：已有团队归属时晋升部门老总 400，资料与关系均不变
-  - [X] pandora_server/src/com/pandora/server/tests/UserServiceTest.java::职位变更：现任负责人精确职位不兼容时原子拒绝，不自动摘除
+  - [X] pandora_server/src/com/pandora/server/tests/UserServiceTest.java::positionChangeRejectedWhenTeamAffiliationExceedsLimit
+  - [X] pandora_server/src/com/pandora/server/tests/UserServiceTest.java::leaderExactPositionChangeRejectedAtomically
 - Assertion scope: 组织上限与负责人不兼容两类拒绝都原子完成，资料与关系不变。
 
 ### Requirement: 负责人职位精确匹配且可空
@@ -598,7 +605,7 @@ Spec: [spec.md](spec.md)
 #### Scenario: 部门负责人改团队长被拒
 
 - Test/check:
-  - [X] pandora_server/src/com/pandora/server/tests/UserServiceTest.java::职位变更：现任负责人精确职位不兼容时原子拒绝，不自动摘除
+  - [X] pandora_server/src/com/pandora/server/tests/UserServiceTest.java::leaderExactPositionChangeRejectedAtomically
   - [X] pandora_server/src/com/pandora/server/tests/UserAffiliationSqliteTest.java::真实关系：普通成员上限不变，负责人必须精确匹配且可空/可负责多个组织
 - Assertion scope: 负责部门（或同时负责部门与团队）的人 `fitsPosition(TEAM_LEAD)` 为 false；服务层原子拒绝且不自动摘除负责人引用。
 
@@ -606,13 +613,13 @@ Spec: [spec.md](spec.md)
 
 - Test/check:
   - [X] pandora_server/src/com/pandora/server/tests/UserAffiliationSqliteTest.java::真实关系：普通成员上限不变，负责人必须精确匹配且可空/可负责多个组织
-  - [X] pandora_server/src/com/pandora/server/tests/UserServiceTest.java::职位变更：现任负责人精确职位不兼容时原子拒绝，不自动摘除
+  - [X] pandora_server/src/com/pandora/server/tests/UserServiceTest.java::leaderExactPositionChangeRejectedAtomically
 - Assertion scope: 负责部门或团队的人 `fitsPosition(STAFF)` 为 false；服务层对负责人不匹配的职位变更原子拒绝，不自动摘除引用。
 
 #### Scenario: 负责人精确职位允许
 
 - Test/check:
-  - [X] pandora_server/src/com/pandora/server/tests/UserServiceTest.java::职位变更：组织上限允许时完成变更
+  - [X] pandora_server/src/com/pandora/server/tests/UserServiceTest.java::positionChangeAllowedWhenOrganizationFits
   - [X] pandora_server/src/com/pandora/server/tests/UserAffiliationSqliteTest.java::真实关系：普通成员上限不变，负责人必须精确匹配且可空/可负责多个组织
 - Assertion scope: 部门负责人 `fitsPosition(DEPT_HEAD)` 与团队负责人 `fitsPosition(TEAM_LEAD)` 为 true；服务层在组织事实允许时完成变更。
 
@@ -627,7 +634,7 @@ Spec: [spec.md](spec.md)
 #### Scenario: 团队成员晋升部门老总被拒
 
 - Test/check:
-  - [X] pandora_server/src/com/pandora/server/tests/UserServiceTest.java::职位变更：已有团队归属时晋升部门老总 400，资料与关系均不变
+  - [X] pandora_server/src/com/pandora/server/tests/UserServiceTest.java::positionChangeRejectedWhenTeamAffiliationExceedsLimit
   - [X] pandora_server/src/com/pandora/server/tests/UserAffiliationSqliteTest.java::真实关系：普通成员上限不变，负责人必须精确匹配且可空/可负责多个组织
 - Assertion scope: 同时具有部门/团队普通成员关系的人 `fitsPosition(DEPT_HEAD)` 为 false；服务层拒绝晋升部门老总并保持资料与关系不变。
 
@@ -642,7 +649,7 @@ Spec: [spec.md](spec.md)
 
 - Test/check:
   - [X] pandora_server/src/com/pandora/server/tests/UserAffiliationSqliteTest.java::真实关系：普通成员上限不变，负责人必须精确匹配且可空/可负责多个组织
-  - [X] pandora_server/src/com/pandora/server/tests/UserServiceTest.java::职位变更：组织上限允许时完成变更
+  - [X] pandora_server/src/com/pandora/server/tests/UserServiceTest.java::positionChangeAllowedWhenOrganizationFits
 - Assertion scope: 仅具部门成员关系的人 `fitsPosition(DEPT_HEAD)` 为 true；服务层在组织事实允许时完成职位变更。
 
 #### Scenario: 部门成员晋升管理员被拒
@@ -654,20 +661,20 @@ Spec: [spec.md](spec.md)
 #### Scenario: 无组织归属的职位变更允许
 
 - Test/check:
-  - [X] pandora_server/src/com/pandora/server/tests/UserServiceTest.java::职位变更：组织上限允许时完成变更
+  - [X] pandora_server/src/com/pandora/server/tests/UserServiceTest.java::positionChangeAllowedWhenOrganizationFits
   - [X] pandora_server/src/com/pandora/server/tests/UserAffiliationSqliteTest.java::真实关系：普通成员上限不变，负责人必须精确匹配且可空/可负责多个组织
 - Assertion scope: 无组织关系的人 `fitsPosition(ADMIN)` 为 true，职位变更按取值校验正常完成。
 
 #### Scenario: 相同职位不触发兼容性检查
 
 - Test/check:
-  - [X] pandora_server/src/com/pandora/server/tests/UserServiceTest.java::职位变更：职位未变化时不触发组织上限检查
+  - [X] pandora_server/src/com/pandora/server/tests/UserServiceTest.java::samePositionSkipsOrganizationCheck
 - Assertion scope: 职位未变化时跳过组织上限检查，普通资料保存不受影响。
 
 #### Scenario: 拒绝不自动清理关系
 
 - Test/check:
-  - [X] pandora_server/src/com/pandora/server/tests/UserServiceTest.java::职位变更：现任负责人精确职位不兼容时原子拒绝，不自动摘除
+  - [X] pandora_server/src/com/pandora/server/tests/UserServiceTest.java::leaderExactPositionChangeRejectedAtomically
 - Assertion scope: 拒绝时不自动摘除负责人引用或成员关系。
 
 #### Scenario: 失效关系不参与判定
@@ -682,14 +689,15 @@ Spec: [spec.md](spec.md)
 #### Scenario: 返回真实有效归属
 
 - Test/check:
-  - [X] pandora_server/src/com/pandora/server/tests/UserServiceTest.java::详情：返回真实用户的有效部门/团队归属只读投影
-  - [X] pandora_server/src/com/pandora/server/tests/UserControllerTest.java::HTTP 详情：返回有效部门/团队归属与团队所属部门标识
+  - [X] pandora_server/src/com/pandora/server/tests/UserServiceTest.java::detailReturnsActiveAffiliationProjection
+  - [X] pandora_server/src/com/pandora/server/tests/UserControllerTest.java::detailReturnsAffiliationProjectionOverHttp
 - Assertion scope: 详情返回真实用户的有效部门/团队归属与团队所属部门标识。
 
 #### Scenario: 不存在归属返回空数组
 
 - Test/check:
-  - [X] pandora_server/src/com/pandora/server/tests/UserServiceTest.java::详情：无归属返回空数组而不是 null
+  - [X] pandora_server/src/com/pandora/server/tests/UserServiceTest.java::detailWithoutAffiliationsReturnsEmptyArrays
+  - [X] pandora_server/src/com/pandora/server/tests/UserServiceTest.java::detailWithoutAffiliationsReturnsEmptyArrays
 - Assertion scope: 无归属时详情返回空数组而不是 null。
 
 #### Scenario: 失效关系与失效组织不返回
@@ -701,27 +709,27 @@ Spec: [spec.md](spec.md)
 #### Scenario: 用户不存在先返回 404
 
 - Test/check:
-  - [X] pandora_server/src/com/pandora/server/tests/UserServiceTest.java::详情：用户不存在时先 404，不读取归属
-  - [X] pandora_server/src/com/pandora/server/tests/UserServiceTest.java::详情：目标不存在返回 NOT_FOUND，不返回空对象
+  - [X] pandora_server/src/com/pandora/server/tests/UserServiceTest.java::missingUserDoesNotReadAffiliations
+  - [X] pandora_server/src/com/pandora/server/tests/UserServiceTest.java::missingUserIsNotFound
 - Assertion scope: 用户不存在先返回 404 且不读取归属，不返回空对象。
 
 #### Scenario: 无查看权限先返回 403
 
 - Test/check:
-  - [X] pandora_server/src/com/pandora/server/tests/UserServiceTest.java::详情：无查看权限先 403，不读取组织归属
+  - [X] pandora_server/src/com/pandora/server/tests/UserServiceTest.java::detailRequiresViewPermissionBeforeAffiliationRead
 - Assertion scope: 目标存在但当前身份无查看权限时先返回 FORBIDDEN，组织归属事实读取次数为 0。
 
 #### Scenario: 资料编辑请求不能改归属
 
 - Test/check:
-  - [X] pandora_server/src/com/pandora/server/tests/UserServiceTest.java::详情/资料更新：请求形状没有归属字段，更新不改变归属
+  - [X] pandora_server/src/com/pandora/server/tests/UserServiceTest.java::profileUpdatesCarryNoAffiliationFields
 - Assertion scope: 编辑请求形状无归属字段，归属只能经组织模块维护。
 
 #### Scenario: 列表摘要不携带归属明细
 
 - Test/check:
-  - [X] pandora_server/src/com/pandora/server/tests/UserServiceTest.java::列表摘要不返回归属明细
-  - [X] pandora_server/src/com/pandora/server/tests/UserControllerTest.java::HTTP 列表：status=ALL 一次结果包含在岗与离职
+  - [X] pandora_server/src/com/pandora/server/tests/UserServiceTest.java::summaryCarriesNoAffiliationFields
+  - [X] pandora_server/src/com/pandora/server/tests/UserControllerTest.java::listAllStatusOverHttp
 - Assertion scope: 摘要 DTO 记录组件不含 departments/teams；HTTP 列表项同样不返回这两个字段。
 
 #### Scenario: 负责人关系不自动计为成员归属
@@ -735,7 +743,7 @@ Spec: [spec.md](spec.md)
 #### Scenario: 保存带区号的号码
 
 - Test/check:
-  - [X] pandora_server/src/com/pandora/server/tests/UserServiceTest.java::电话号码按文本保存：前导零与区号原样留下
+  - [X] pandora_server/src/com/pandora/server/tests/UserServiceTest.java::phoneIsTrimmedAndStoredAsText
 - Assertion scope: 电话按文本保存，前导零与区号原样保留。
 
 ### Requirement: MBTI 必须属于十六型
@@ -743,26 +751,26 @@ Spec: [spec.md](spec.md)
 #### Scenario: 合法十六型与大小写标准化
 
 - Test/check:
-  - [X] pandora_server/src/com/pandora/server/tests/UserServiceTest.java::MBTI：十六型全接受，大小写规范为全大写
+  - [X] pandora_server/src/com/pandora/server/tests/UserServiceTest.java::allSixteenMbtiTypesAreAcceptedAndNormalized
 - Assertion scope: 十六型全部接受并规范化为全大写。
 
 #### Scenario: 非十六型反例被拒
 
 - Test/check:
-  - [X] pandora_server/src/com/pandora/server/tests/UserServiceTest.java::MBTI：ABCD/EEEE 等非十六型 400，且不写入
+  - [X] pandora_server/src/com/pandora/server/tests/UserServiceTest.java::invalidMbtiIsRejectedWithoutWrite
 - Assertion scope: 非十六型按字段拒绝且不写入。
 
 #### Scenario: 空值与清空保持既有语义
 
 - Test/check:
-  - [X] pandora_server/src/com/pandora/server/tests/UserServiceTest.java::MBTI：空串清除，null/缺省保持原值
+  - [X] pandora_server/src/com/pandora/server/tests/UserServiceTest.java::blankMbtiClearsAndNullPreserves
 - Assertion scope: 空串清空，null 或缺省保持原值。
 
 #### Scenario: 绕过前端也由后端拒绝
 
 - Test/check:
-  - [X] pandora_server/src/com/pandora/server/tests/UserControllerTest.java::HTTP 绕过前端：ABCD 建立返回 400 且不写入
-  - [X] pandora_server/src/com/pandora/server/tests/UserControllerTest.java::HTTP 绕过前端：EEEE 更新返回 400 且目标资料不变
+  - [X] pandora_server/src/com/pandora/server/tests/UserControllerTest.java::invalidMbtiOnCreateIsRejectedOverHttp
+  - [X] pandora_server/src/com/pandora/server/tests/UserControllerTest.java::invalidMbtiOnUpdateIsRejectedWithoutWriteOverHttp
 - Assertion scope: 绕过前端直发 HTTP 的非法 MBTI 在建立与更新时都被 400 拒绝且不写入。
 
 ### Requirement: 账号由具备管理权限的人员建立并自动生成初始密码
@@ -770,19 +778,20 @@ Spec: [spec.md](spec.md)
 #### Scenario: 建立人员时自动生成初始密码
 
 - Test/check:
-  - [X] pandora_server/src/com/pandora/server/tests/UserServiceTest.java::管理员录入：初始口令由系统生成并一次性交付，存储里只有散列
+  - [X] pandora_server/src/com/pandora/server/tests/UserServiceTest.java::adminCreatesUserWithGeneratedPassword
+  - [X] pandora_server/src/com/pandora/server/tests/UserServiceTest.java::adminCreatesUserWithGeneratedPassword
 - Assertion scope: 初始口令由系统生成并一次性交付，存储里只有散列。
 
 #### Scenario: 录入请求不决定初始密码
 
 - Test/check:
-  - [X] pandora_server/src/com/pandora/server/tests/UserServiceTest.java::录入请求决定不了初始口令：接口根本不接收密码字段
+  - [X] pandora_server/src/com/pandora/server/tests/UserServiceTest.java::createRequestCarriesNoPassword
 - Assertion scope: 录入接口不接收密码字段。
 
 #### Scenario: 列表与详情不返回密码
 
 - Test/check:
-  - [X] pandora_server/src/com/pandora/server/tests/UserServiceTest.java::资料读取形状里没有口令：列表与详情都不带
+  - [X] pandora_server/src/com/pandora/server/tests/UserServiceTest.java::readShapesCarryNoPassword
 - Assertion scope: 列表与详情读形状均不含口令或散列。
 
 ### Requirement: 登录名按原字符区分大小写
@@ -811,6 +820,7 @@ Spec: [spec.md](spec.md)
 - Test/check:
   - [X] pandora_server/src/com/pandora/server/tests/LoginAttemptGuardTest.java::账号维度区分大小写：Admin 的失败不锁 admin
   - [X] pandora_server/src/com/pandora/server/tests/LoginAttemptGuardTest.java::成功只清原字符账号桶，不清另一个大小写账号
+  - [X] pandora_server/src/com/pandora/server/tests/LoginAttemptGuardTest.java::successClearsOnlyExactCaseAccountBucket
 - Assertion scope: 账号频控按原字符区分大小写，成功只清精确账号桶。
 
 #### Scenario: 搜索仍不区分大小写
@@ -825,13 +835,20 @@ Spec: [spec.md](spec.md)
 
 - Test/check:
   - [X] pandora_server/src/com/pandora/server/tests/PasswordPolicyBoundaryTest.java::minimumRetainsUtf16LengthSemantics
-- Assertion scope: 长度下限按 UTF-16 码元计数。
+  - [X] pandora_server/src/com/pandora/server/tests/CoreInputPartitionTest.java::passwordMinimumBoundary
+  - [X] pandora_server/src/com/pandora/server/tests/CoreInputPartitionTest.java::passwordBelowMinimumRejected
+  - [X] pandora_server/src/com/pandora/server/tests/CoreInputPartitionTest.java::passwordMaximumBoundary
+  - [X] pandora_server/src/com/pandora/server/tests/CoreInputPartitionTest.java::passwordAboveMaximumRejected
+  - [X] pandora_server/src/com/pandora/server/tests/CoreInputPartitionTest.java::passwordNormal
+- Assertion scope: 长度下限按 UTF-16 码元计数。ASCII 五点样本接受 8、9、40、71、72，越界的 7、73 被拒绝并定位 newPassword。
 
 #### Scenario: 上限按 UTF-8 字节而非字符
 
 - Test/check:
   - [X] pandora_server/src/com/pandora/server/tests/PasswordPolicyBoundaryTest.java::maximumCountsUtf8Bytes
-- Assertion scope: 长度上限按 UTF-8 字节计数。
+  - [X] pandora_server/src/com/pandora/server/tests/CoreInputPartitionTest.java::passwordMultibyteMaximumBoundary
+  - [X] pandora_server/src/com/pandora/server/tests/CoreInputPartitionTest.java::passwordMultibyteOverflowRejected
+- Assertion scope: 长度上限按 UTF-8 字节计数。24 个汉字恰好 72 字节，接受；25 个汉字为 75 字节，定位 newPassword。
 
 #### Scenario: 不要求复杂度
 
@@ -845,12 +862,13 @@ Spec: [spec.md](spec.md)
 - Test/check:
   - [X] pandora_server/src/com/pandora/server/tests/PasswordPolicyBoundaryTest.java::minimumRetainsUtf16LengthSemantics
   - [X] pandora_server/src/com/pandora/server/tests/PasswordContractTest.java::空口令不接受：口令不能写成一个空串
+  - [X] pandora_server/src/com/pandora/server/tests/CoreInputPartitionTest.java::passwordBlankRejected
 - Assertion scope: 只含空格的 8 个 UTF-16 单元口令被策略拒绝；空串与 null 在仓储入口被拒绝。
 
 #### Scenario: 生成口令满足同一规则
 
 - Test/check:
-  - [X] pandora_server/src/com/pandora/server/tests/UserServiceTest.java::管理员录入：初始口令由系统生成并一次性交付，存储里只有散列
+  - [X] pandora_server/src/com/pandora/server/tests/UserServiceTest.java::adminCreatesUserWithGeneratedPassword
   - [X] pandora_server/src/com/pandora/server/tests/BootstrapAdminRunnerTest.java::未配置时跳过；配置不完整或口令不合规时启动失败
 - Assertion scope: 系统生成的初始口令长度至少 8 个字符且 UTF-8 不超过 72 字节；部署期配置口令过短或超过 72 字节时引导失败。
 
@@ -885,14 +903,14 @@ Spec: [spec.md](spec.md)
 #### Scenario: 读取不带出散列
 
 - Test/check:
-  - [X] pandora_server/src/com/pandora/server/tests/UserServiceTest.java::资料读取形状里没有口令：列表与详情都不带
+  - [X] pandora_server/src/com/pandora/server/tests/UserServiceTest.java::readShapesCarryNoPassword
 - Assertion scope: 列表与详情读形状不携带散列。
 
 #### Scenario: 唯一例外是一次性交付
 
 - Test/check:
-  - [X] pandora_server/src/com/pandora/server/tests/UserServiceTest.java::管理员录入：初始口令由系统生成并一次性交付，存储里只有散列
-  - [X] pandora_server/src/com/pandora/server/tests/UserServiceTest.java::管理员重置他人密码：旧口令失效、新口令一次性交付并撤销目标全部会话
+  - [X] pandora_server/src/com/pandora/server/tests/UserServiceTest.java::adminCreatesUserWithGeneratedPassword
+  - [X] pandora_server/src/com/pandora/server/tests/UserServiceTest.java::resetPasswordRevokesTargetSessions
 - Assertion scope: 明文口令只在录入与重置的一次性交付响应中出现，存储里始终只有散列；交付记录的 toString 不带出口令，列表/详情读形状也不带口令。
 - Coverage note: 未检查日志、指标与 URL 中不出现一次性口令；这些仅由源码复核与审计脱敏测试间接佐证。
 
@@ -917,7 +935,9 @@ Spec: [spec.md](spec.md)
 #### Scenario: 本人改密
 
 - Test/check:
-  - [X] pandora_server/src/com/pandora/server/tests/UserServiceTest.java::本人改密：核验当前口令后写新散列，旧口令失效并撤销全部会话
+  - [X] pandora_server/src/com/pandora/server/tests/UserServiceTest.java::changeOwnPasswordRevokesAllSessions
+  - [X] pandora_server/src/com/pandora/server/tests/UserServiceTest.java::changeOwnPasswordAcceptsMinimumLengthBoundary
+  - [X] pandora_server/src/com/pandora/server/tests/UserServiceTest.java::changeOwnPasswordAcceptsMaximumUtf8ByteBoundary
 - Assertion scope: 核验当前口令后写新散列，旧口令失效并撤销本人全部会话。
 
 #### Scenario: 更改他人密码
@@ -929,7 +949,9 @@ Spec: [spec.md](spec.md)
 #### Scenario: 失败不改变有效密码
 
 - Test/check:
-  - [X] pandora_server/src/com/pandora/server/tests/UserServiceTest.java::本人改密失败：当前口令不变、不撤销会话
+  - [X] pandora_server/src/com/pandora/server/tests/UserServiceTest.java::failedPasswordChangeChangesNothing
+  - [X] pandora_server/src/com/pandora/server/tests/UserServiceTest.java::changeOwnPasswordRejectsAboveMaximumWithoutRevocation
+  - [X] pandora_server/src/com/pandora/server/tests/UserServiceTest.java::failedPasswordChangeChangesNothing
 - Assertion scope: 当前口令校验失败时口令不变、会话不撤销。
 
 ### Requirement: 管理员以独立授权重置他人密码
@@ -937,21 +959,23 @@ Spec: [spec.md](spec.md)
 #### Scenario: 管理员重置
 
 - Test/check:
-  - [X] pandora_server/src/com/pandora/server/tests/UserServiceTest.java::管理员重置他人密码：旧口令失效、新口令一次性交付并撤销目标全部会话
-- Assertion scope: 管理员重置使旧口令失效、新口令一次性交付并撤销目标全部会话。
+  - [X] pandora_server/src/com/pandora/server/tests/UserServiceTest.java::resetPasswordRevokesTargetSessions
+  - [X] pandora_server/src/com/pandora/server/tests/UserServiceTest.java::resetPasswordRevokesTargetSessions
+  - [X] pandora_server/src/com/pandora/server/tests/UserServiceTest.java::repeatedResetInvalidatesPreviousDeliveredPassword
+- Assertion scope: 管理员重置使旧口令失效、新口令一次性交付并撤销目标全部会话。连续重置两次时第一次交付的口令失效，第二次有效，记录两次会话撤销。
 
 #### Scenario: 资料编辑不能改密码
 
 - Test/check:
-  - [X] pandora_server/src/com/pandora/server/tests/UserRequestJsonContractTest.java::本人资料请求携带身份/职位/生日字段：整单拒绝，不静默丢弃
-  - [X] pandora_server/src/com/pandora/server/tests/UserServiceTest.java::资料读取形状里没有口令：列表与详情都不带
+  - [X] pandora_server/src/com/pandora/server/tests/UserRequestJsonContractTest.java::unknownFieldsOnSelfUpdateAreRejected
+  - [X] pandora_server/src/com/pandora/server/tests/UserServiceTest.java::readShapesCarryNoPassword
 - Assertion scope: 资料编辑请求形状无口令字段；口令变更只经独立入口。
 
 #### Scenario: 非管理员重置
 
 - Test/check:
-  - [X] pandora_server/src/com/pandora/server/tests/UserServiceTest.java::非管理员不能办理离职或重置口令，失败不改变目标
-  - [X] pandora_server/src/com/pandora/server/tests/UserServiceTest.java::录入限管理员：创始人也不能录入
+  - [X] pandora_server/src/com/pandora/server/tests/UserServiceTest.java::nonAdminCannotDisableOrResetPassword
+  - [X] pandora_server/src/com/pandora/server/tests/UserServiceTest.java::createIsAdministratorOnly
 - Assertion scope: 创始人调用重置口令返回 FORBIDDEN，目标旧口令仍可用且没有会话被撤销；录入同样限管理员。
 
 ### Requirement: 登录失败对外只呈现统一结果
@@ -976,7 +1000,9 @@ Spec: [spec.md](spec.md)
 
 - Test/check:
   - [X] pandora_server/src/com/pandora/server/tests/AuthServiceTest.java::同一账号连续失败达到阈值后，正确凭据也被拒绝
-- Assertion scope: 同一账号连续失败达到阈值后进入防护，正确凭据也被拒。
+  - [X] pandora_server/src/com/pandora/server/tests/LoginAttemptGuardTest.java::accountLockExpires
+  - [X] pandora_server/src/com/pandora/server/tests/AuthServiceTest.java::accountThresholdBlocksCorrectCredentials
+- Assertion scope: 同一账号连续失败达到阈值后进入防护，正确凭据也被拒。领域测试中第一次失败返回 false、第二次返回 true，锁定后续失败返回 false；认证入口返回 429，并保留账号状态及口令。
 
 #### Scenario: 分发尝试被限制
 
@@ -1000,12 +1026,14 @@ Spec: [spec.md](spec.md)
 
 - Test/check:
   - [X] pandora_server/src/com/pandora/server/tests/LoginAttemptGuardTest.java::账号阈值触发防护，到期自动恢复
-- Assertion scope: 防护到期后自动恢复，无需人工干预。
+  - [X] pandora_server/src/com/pandora/server/tests/LoginAttemptGuardTest.java::accountLockExpires
+- Assertion scope: 防护到期后自动恢复，无需人工干预。10 秒锁定配置下，第 9999 毫秒剩余 1 毫秒，第 10000 与 10001 毫秒均返回空。
 
 #### Scenario: 重复触发仍受恢复上限约束
 
 - Test/check:
   - [X] pandora_server/src/com/pandora/server/tests/LoginAttemptGuardTest.java::重复触发延长防护但有上限，到点恢复
+  - [X] pandora_server/src/com/pandora/server/tests/LoginAttemptGuardTest.java::repeatedTriggersHaveRecoveryCap
 - Assertion scope: 重复触发延长防护但受恢复上限约束，到点恢复。
 
 #### Scenario: 防护期内的尝试不改变账号状态
@@ -1066,12 +1094,16 @@ Spec: [spec.md](spec.md)
 - Test/check:
   - [X] pandora_server/src/com/pandora/server/tests/AuthServiceTest.java::退出在服务端撤销，重复退出不恢复
   - [X] pandora_server/src/com/pandora/server/tests/AuthSessionServiceTest.java::解析只接受 Bearer 且未过期、未撤销
+  - [X] pandora_server/src/com/pandora/server/tests/SessionBoundaryContractTest.java::revokeNormal
+  - [X] pandora_server/src/com/pandora/server/tests/SessionBoundaryContractTest.java::revokeAllNormal
 - Assertion scope: 服务端撤销后同一凭据复用被拒；解析只接受未过期未撤销的 Bearer。
 
 #### Scenario: 重复退出不恢复
 
 - Test/check:
   - [X] pandora_server/src/com/pandora/server/tests/AuthServiceTest.java::退出在服务端撤销，重复退出不恢复
+  - [X] pandora_server/src/com/pandora/server/tests/AuthServiceTest.java::logoutRevokesAndRepeatedLogoutDoesNotRestore
+  - [X] pandora_server/src/com/pandora/server/tests/SessionBoundaryContractTest.java::revokeRepeated
 - Assertion scope: 重复退出幂等，已撤销凭据不会恢复。
 
 #### Scenario: 过期访问凭据被拒
@@ -1079,7 +1111,11 @@ Spec: [spec.md](spec.md)
 - Test/check:
   - [X] pandora_server/src/com/pandora/server/tests/AuthServiceTest.java::过期凭据按未认证处理
   - [X] pandora_server/src/com/pandora/server/tests/AuthSessionServiceTest.java::解析只接受 Bearer 且未过期、未撤销
-- Assertion scope: 过期凭据按未认证处理；解析器拒绝过期令牌。
+  - [X] pandora_server/src/com/pandora/server/tests/SessionBoundaryContractTest.java::resolveOneMillisecondBeforeExpiry
+  - [X] pandora_server/src/com/pandora/server/tests/SessionBoundaryContractTest.java::resolveExactlyAtExpiry
+  - [X] pandora_server/src/com/pandora/server/tests/SessionBoundaryContractTest.java::resolveMalformedHeader
+  - [X] pandora_server/src/com/pandora/server/tests/AuthServiceTest.java::expiredSessionIsRejected
+- Assertion scope: 过期凭据按未认证处理；解析器拒绝过期令牌。60 秒会话的到期前 1 毫秒仍可解析，到期时及之后均返回空；仓储唯一会话仍未撤销。
 
 ### Requirement: 员工端长期刷新凭据保持登录且不削弱撤销
 
@@ -1089,6 +1125,8 @@ Spec: [spec.md](spec.md)
   - [X] pandora_server/src/com/pandora/server/tests/AuthSessionServiceTest.java::refreshAfterExpiryIssuesNewAccessAndKeepsRefreshCredential
   - [X] pandora_server/src/com/pandora/server/tests/AuthServiceTest.java::refreshAfterAccessExpiryRotatesAccess
   - [X] pandora_server/src/com/pandora/server/tests/AuthSessionRefreshMysqlTest.java::refreshUsesDatabaseRefreshIndexAndRevokesFamily
+  - [X] pandora_server/src/com/pandora/server/tests/SessionBoundaryContractTest.java::refreshNormal
+  - [X] pandora_server/src/com/pandora/server/tests/RefreshTransactionMysqlTest.java::normalRefreshPersistsFamilyAcrossTransactions
 - Assertion scope: 访问凭据过期后使用刷新凭据换取新访问凭据；刷新凭据本身保持同值，新访问记录写入摘要，旧访问凭据仍过期；真实 MySQL 下通过 `refresh_digest` 查找锚点并完成刷新。
 - Coverage note: 单元用例使用进程内刷新索引构造器；`AuthSessionRefreshMysqlTest` 覆盖生产仓储构造器与真实事务路径，但未覆盖进程重启后的会话恢复。
 
@@ -1098,7 +1136,9 @@ Spec: [spec.md](spec.md)
   - [X] pandora_server/src/com/pandora/server/tests/AuthSessionServiceTest.java::refreshAfterExpiryIssuesNewAccessAndKeepsRefreshCredential
   - [X] pandora_server/src/com/pandora/server/tests/AuthServiceTest.java::refreshAfterAccessExpiryRotatesAccess
   - [X] pandora_server/src/com/pandora/server/tests/AuthSessionRefreshMysqlTest.java::refreshUsesDatabaseRefreshIndexAndRevokesFamily
-- Assertion scope: 刷新只新增访问记录，不改写旧访问记录；旧访问凭据刷新后仍不可用，刷新凭据也不能当访问凭据使用。
+  - [X] pandora_server/src/com/pandora/server/tests/SessionBoundaryContractTest.java::refreshAfterAccessExpiry
+  - [X] pandora_server/src/com/pandora/server/tests/RefreshTransactionMysqlTest.java::expiredAccessStillRefreshesAtBoundary
+- Assertion scope: 刷新只新增访问记录，不改写旧访问记录；旧访问凭据刷新后仍不可用，刷新凭据也不能当访问凭据使用。MySQL 中旧访问恰好到期，刷新后旧行到期时间保持，新访问到期时间为当前加 60 秒。
 
 #### Scenario: 管理端没有刷新能力
 
@@ -1107,7 +1147,8 @@ Spec: [spec.md](spec.md)
   - [X] pandora_server/src/com/pandora/server/tests/AuthServiceTest.java::adminSessionHasNoRefreshCredential
   - [X] pandora_server/src/com/pandora/server/tests/AuthSessionRefreshMysqlTest.java::adminAndLegacySessionsCannotRefresh
   - [X] pandora_server/src/com/pandora/server/controller/AuthController.java:81-85（源码人工复核，非自动化断言）：刷新入口仅调用服务层，不按通道另行放行
-- Assertion scope: 管理端签发结果没有刷新凭据；拿管理端访问凭据调用刷新同样返回 401/UNAUTHENTICATED。
+  - [X] pandora_server/src/com/pandora/server/tests/AuthSessionServiceTest.java::issueWithOneSecondAccessTtl
+- Assertion scope: 管理端签发结果没有刷新凭据；拿管理端访问凭据调用刷新同样返回 401/UNAUTHENTICATED。访问有效期设为 1 秒时，ADMIN 签发结果仍没有刷新凭据，用户与通道正确且记录增加一条。
 
 #### Scenario: 撤销后刷新被拒
 
@@ -1116,7 +1157,9 @@ Spec: [spec.md](spec.md)
   - [X] pandora_server/src/com/pandora/server/tests/AuthServiceTest.java::logoutRejectsRefreshFamily
   - [X] pandora_server/src/com/pandora/server/tests/AuthServiceTest.java::disabledUserRefreshIsRejectedAndRevokesAccess
   - [X] pandora_server/src/com/pandora/server/tests/AuthSessionRefreshMysqlTest.java::revokeAllOfUsesDatabaseAndRejectsRefresh
-- Assertion scope: 退出撤销整族、`revokeAllOf` 或停用账号后，刷新凭据返回空/401；真实 MySQL 的 `revokeAllOf` 同样使刷新被拒；访问凭据同时不可用，重复刷新仍被拒。
+  - [X] pandora_server/src/com/pandora/server/tests/SessionBoundaryContractTest.java::refreshRevokedFamily
+  - [X] pandora_server/src/com/pandora/server/tests/RefreshTransactionMysqlTest.java::disabledRefreshRevokesFamilyPersistently
+- Assertion scope: 退出撤销整族、`revokeAllOf` 或停用账号后，刷新凭据返回空/401；真实 MySQL 的 `revokeAllOf` 同样使刷新被拒；访问凭据同时不可用，重复刷新仍被拒。撤销会话族后拒绝刷新且记录不增加；停用账号的刷新请求返回 401，撤销在事务外可见且其他用户会话仍有效。
 
 #### Scenario: 并发撤销与同毫秒并列
 
@@ -1180,7 +1223,7 @@ Spec: [spec.md](spec.md)
 #### Scenario: 初始密码可直接首次登录
 
 - Test/check:
-  - [X] pandora_server/src/com/pandora/server/tests/UserServiceTest.java::管理员录入：初始口令由系统生成并一次性交付，存储里只有散列
+  - [X] pandora_server/src/com/pandora/server/tests/UserServiceTest.java::adminCreatesUserWithGeneratedPassword
   - [X] pandora_server/src/com/pandora/server/tests/AuthServiceTest.java::员工以有效凭据登录管理端：签发管理端会话且准入通过
 - Assertion scope: 初始口令按原样可完成首次登录，无强制改密拦截。
 
@@ -1230,7 +1273,7 @@ Spec: [spec.md](spec.md)
 #### Scenario: 离职后不计入在岗人数
 
 - Test/check:
-  - [X] pandora_server/src/com/pandora/server/tests/UserServiceTest.java::在岗人数排除已离职者；空集合返回零
+  - [X] pandora_server/src/com/pandora/server/tests/UserServiceTest.java::activeCountExcludesDisabled
   - [X] pandora_server/src/com/pandora/server/tests/UserActiveCountTest.java::五职位读取同一全公司 ENABLED 计数；DISABLED 不计入且不读组织归属
 - Assertion scope: DISABLED 不计入在岗人数，不读组织归属。
 
@@ -1239,6 +1282,8 @@ Spec: [spec.md](spec.md)
 - Test/check:
   - [X] pandora_server/src/com/pandora/server/tests/UserActiveCountTest.java::真空人员集合返回 0
   - [X] pandora_server/src/com/pandora/server/tests/UserActiveCountTest.java::计数查询失败向外传播，不伪装成 0
+  - [X] pandora_server/src/com/pandora/server/tests/UserActiveCountTest.java::emptyCompanyReturnsZero
+  - [X] pandora_server/src/com/pandora/server/tests/UserActiveCountTest.java::countFailurePropagatesInsteadOfZero
 - Assertion scope: 空集合返回 0；查询失败向外传播，不伪装成 0。
 
 ### Requirement: 用户业务失败映射到稳定错误码
@@ -1246,24 +1291,25 @@ Spec: [spec.md](spec.md)
 #### Scenario: 用户失败按操作条件映射
 
 - Test/check:
-  - [X] pandora_server/src/com/pandora/server/tests/UserServiceTest.java::登录名重复：写入冲突，而不是校验失败
-  - [X] pandora_server/src/com/pandora/server/tests/UserControllerTest.java::HTTP 职位变更：组织上限不满足返回 400 position，且资料与关系不变
-  - [X] pandora_server/src/com/pandora/server/tests/UserServiceTest.java::职位取值非法：指名字段且不保存
+  - [X] pandora_server/src/com/pandora/server/tests/UserServiceTest.java::duplicateUsernameIsConflict
+  - [X] pandora_server/src/com/pandora/server/tests/UserControllerTest.java::positionChangeRejectedOverHttp
+  - [X] pandora_server/src/com/pandora/server/tests/UserServiceTest.java::invalidPositionIsValidationFailure
 - Assertion scope: 重复登录名映射 409、组织上限映射 400 指名 position、取值非法 400 指名字段，错误码稳定。
 
 #### Scenario: 重置失败不交付新密码
 
 - Test/check:
-  - [X] pandora_server/src/com/pandora/server/tests/UserServiceTest.java::管理员重置不存在用户：返回 NOT_FOUND，不交付新口令
-  - [X] pandora_server/src/com/pandora/server/tests/UserServiceTest.java::本人改密失败：当前口令不变、不撤销会话
+  - [X] pandora_server/src/com/pandora/server/tests/UserServiceTest.java::resetMissingUserDeliversNothing
+  - [X] pandora_server/src/com/pandora/server/tests/UserServiceTest.java::failedPasswordChangeChangesNothing
+  - [X] pandora_server/src/com/pandora/server/tests/UserServiceTest.java::resetMissingUserDeliversNothing
 - Assertion scope: 目标不存在时重置返回 NOT_FOUND，没有交付响应、没有新口令写入且不撤销会话；本人改密失败同样保持旧口令。
 
 #### Scenario: 无权限与不存在分别处理
 
 - Test/check:
-  - [X] pandora_server/src/com/pandora/server/tests/UserServiceTest.java::详情：目标不存在返回 NOT_FOUND，不返回空对象
-  - [X] pandora_server/src/com/pandora/server/tests/UserServiceTest.java::详情：无查看权限先 403，不读取组织归属
-  - [X] pandora_server/src/com/pandora/server/tests/UserServiceTest.java::变更他人资料：矩阵里 user 的 edit 对自己以外不放行
+  - [X] pandora_server/src/com/pandora/server/tests/UserServiceTest.java::missingUserIsNotFound
+  - [X] pandora_server/src/com/pandora/server/tests/UserServiceTest.java::detailRequiresViewPermissionBeforeAffiliationRead
+  - [X] pandora_server/src/com/pandora/server/tests/UserServiceTest.java::updateOthersIsForbiddenForNonAdmin
 - Assertion scope: 目标不存在映射 NOT_FOUND，存在但无查看权限映射 FORBIDDEN，非管理员改他人资料映射 FORBIDDEN，三者不互相冒充。
 
 ### Requirement: 不泄露账号存在性且凭据失败先于准入
@@ -1319,26 +1365,26 @@ Spec: [spec.md](spec.md)
 #### Scenario: 非管理员改自己的姓名被拒
 
 - Test/check:
-  - [X] pandora_server/src/com/pandora/server/tests/UserServiceTest.java::非管理员改身份证号：先判字段权限，已登记与未登记号码都返回 FORBIDDEN
+  - [X] pandora_server/src/com/pandora/server/tests/UserServiceTest.java::nonAdminIdentityChangeForbidsBeforeUniquenessCheck
 - Assertion scope: 非管理员在管理端更新接口改自己的姓名返回 FORBIDDEN，姓名保持原值；该用例与身份证权限共用同一字段权限入口。
 
 #### Scenario: 非管理员清空身份证号被拒
 
 - Test/check:
-  - [X] pandora_server/src/com/pandora/server/tests/UserServiceTest.java::非管理员改身份证号：先判字段权限，已登记与未登记号码都返回 FORBIDDEN
+  - [X] pandora_server/src/com/pandora/server/tests/UserServiceTest.java::nonAdminIdentityChangeForbidsBeforeUniquenessCheck
 - Assertion scope: 非管理员提交空串清空身份证号返回 FORBIDDEN，身份证号保持原值，且拒绝先于唯一性检查。
 
 #### Scenario: 原值回填不算改动
 
 - Test/check:
-  - [X] pandora_server/src/com/pandora/server/tests/UserServiceTest.java::非管理员改身份证号：先判字段权限，已登记与未登记号码都返回 FORBIDDEN
+  - [X] pandora_server/src/com/pandora/server/tests/UserServiceTest.java::nonAdminIdentityChangeForbidsBeforeUniquenessCheck
 - Assertion scope: 非管理员回填与现值相同的身份证号并同时修改电话时请求成功，电话写入，身份证号保持原值。
 
 #### Scenario: 管理员可改
 
 - Test/check:
   - [X] pandora_server/src/com/pandora/server/tests/UserServiceTest.java::nameBoundaryUsesCodePointsAtAllWriteEntries
-  - [X] pandora_server/src/com/pandora/server/tests/UserServiceTest.java::身份证与邮箱：形状合法可写入，非法形状按字段拒绝且不留半写
+  - [X] pandora_server/src/com/pandora/server/tests/UserServiceTest.java::identityAndEmailValidation
 - Assertion scope: 管理员更新入口接受姓名与身份证号并写入规范化后的值（姓名按代码点校验，末位小写 x 规范为 X）。
 
 ### Requirement: 身份证号邮箱与生日的校验口径
@@ -1346,38 +1392,38 @@ Spec: [spec.md](spec.md)
 #### Scenario: 身份证末位小写 x
 
 - Test/check:
-  - [X] pandora_server/src/com/pandora/server/tests/UserServiceTest.java::身份证与邮箱：形状合法可写入，非法形状按字段拒绝且不留半写
+  - [X] pandora_server/src/com/pandora/server/tests/UserServiceTest.java::identityAndEmailValidation
 - Assertion scope: 形状校验按规则接受末位小写 x（合法形状集合内）。
 
 #### Scenario: 身份证长度或字符非法
 
 - Test/check:
-  - [X] pandora_server/src/com/pandora/server/tests/UserServiceTest.java::身份证与邮箱：形状合法可写入，非法形状按字段拒绝且不留半写
+  - [X] pandora_server/src/com/pandora/server/tests/UserServiceTest.java::identityAndEmailValidation
 - Assertion scope: 长度或字符非法按字段拒绝且不留半写。
 
 #### Scenario: 邮箱形状非法
 
 - Test/check:
-  - [X] pandora_server/src/com/pandora/server/tests/UserServiceTest.java::身份证与邮箱：形状合法可写入，非法形状按字段拒绝且不留半写
+  - [X] pandora_server/src/com/pandora/server/tests/UserServiceTest.java::identityAndEmailValidation
 - Assertion scope: 非法邮箱形状按字段拒绝。
 
 #### Scenario: 生日越界
 
 - Test/check:
-  - [X] pandora_server/src/com/pandora/server/tests/UserServiceTest.java::生日「今天」按业务时区判定：业务日领先 UTC 时仍接受业务当天
-- Assertion scope: 生日不得晚于业务当天，今天按业务时区判定。
+  - [X] pandora_server/src/com/pandora/server/tests/UserServiceTest.java::idCardBirthdayTodayUsesBusinessZone
+- Assertion scope: 证件出生日期不得晚于业务当天；合法证件按业务时区推导生日。
 
 #### Scenario: 容器为 UTC 时的业务当天
 
 - Test/check:
-  - [X] pandora_server/src/com/pandora/server/tests/UserServiceTest.java::生日「今天」按业务时区判定：业务日领先 UTC 时仍接受业务当天
+  - [X] pandora_server/src/com/pandora/server/tests/UserServiceTest.java::idCardBirthdayTodayUsesBusinessZone
 - Assertion scope: 容器时区为 UTC 时仍按业务时区判定「今天」。
 
 #### Scenario: 身份证号已被占用
 
 - Test/check:
-  - [X] pandora_server/src/com/pandora/server/tests/UserServiceTest.java::身份证与邮箱：形状合法可写入，非法形状按字段拒绝且不留半写
-  - [X] pandora_server/src/com/pandora/server/tests/UserServiceTest.java::非管理员改身份证号：先判字段权限，已登记与未登记号码都返回 FORBIDDEN
+  - [X] pandora_server/src/com/pandora/server/tests/UserServiceTest.java::identityAndEmailValidation
+  - [X] pandora_server/src/com/pandora/server/tests/UserServiceTest.java::nonAdminIdentityChangeForbidsBeforeUniquenessCheck
 - Assertion scope: 管理员录入和更新为已被占用的身份证号都返回 STATE_CONFLICT，且不写入目标字段；非管理员路径先在字段权限处拒绝，不泄露号码是否已登记。
 
 #### Scenario: 多人未登记身份证号
@@ -1391,19 +1437,114 @@ Spec: [spec.md](spec.md)
 #### Scenario: 空串清除文本字段
 
 - Test/check:
-  - [X] pandora_server/src/com/pandora/server/tests/UserServiceTest.java::本人资料更新：电话/MBTI空串清空，生日不随本人请求改变
-  - [X] pandora_server/src/com/pandora/server/tests/UserServiceTest.java::管理员资料更新：电话/MBTI空串清空，生日 null 保留
+  - [X] pandora_server/src/com/pandora/server/tests/UserServiceTest.java::blankTextClearsAndSelfUpdateKeepsBirthday
+  - [X] pandora_server/src/com/pandora/server/tests/UserServiceTest.java::adminBlankTextClearsAndNullBirthdayPreserves
 - Assertion scope: 本人与管理员入口的邮箱、电话、MBTI 空串都清空，生日不受空串影响。
 
 #### Scenario: 缺省保持原值
 
 - Test/check:
-  - [X] pandora_server/src/com/pandora/server/tests/UserServiceTest.java::管理员资料更新：电话/MBTI空串清空，生日 null 保留
-  - [X] pandora_server/src/com/pandora/server/tests/UserRequestJsonContractTest.java::生日缺省或 null：保持原值；合法日期照常解析
-- Assertion scope: 缺省/null 字段保持原值。
+  - [X] pandora_server/src/com/pandora/server/tests/UserServiceTest.java::adminBlankTextClearsAndNullBirthdayPreserves
+  - [X] pandora_server/src/com/pandora/server/tests/UserRequestJsonContractTest.java::birthdayOnCreateOrUpdateIsRejected
+- Assertion scope: 省略 birthday 且证件不变时保留历史生日；显式 birthday 键包含 null 时整单拒绝。
 
 #### Scenario: 不因空串清空生日
 
 - Test/check:
-  - [X] pandora_server/src/com/pandora/server/tests/UserRequestJsonContractTest.java::生日空串/空白：被拒绝，不读成 null
+  - [X] pandora_server/src/com/pandora/server/tests/UserRequestJsonContractTest.java::blankBirthdayIsRejected
 - Assertion scope: 生日空串被拒绝而非读成 null 清除。
+
+### Requirement: 员工姓名按字符集与码点长度校验
+
+#### Scenario: 姓名五点边界
+
+- Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/UserServiceTest.java::nameBoundaryUsesCodePointsAtAllWriteEntries
+  - [X] pandora_server/src/com/pandora/server/tests/UserServiceTest.java::createAndUpdateAcceptFiveRepresentativeNameLengths
+- Assertion scope: 创建及更新验证 1、2、16、31、32 码点与允许姓名字符；空白、33 码点、数字、emoji 和控制字符拒绝，原姓名保持。
+
+#### Scenario: 姓名空值与非法字符
+
+- Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/UserServiceTest.java::nameBoundaryUsesCodePointsAtAllWriteEntries
+  - [X] pandora_server/src/com/pandora/server/tests/UserServiceTest.java::createAndUpdateAcceptFiveRepresentativeNameLengths
+- Assertion scope: 创建及更新验证 1、2、16、31、32 码点与允许姓名字符；空白、33 码点、数字、emoji 和控制字符拒绝，原姓名保持。
+
+#### Scenario: 允许的外文姓名与分隔符
+
+- Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/UserServiceTest.java::nameBoundaryUsesCodePointsAtAllWriteEntries
+  - [X] pandora_server/src/com/pandora/server/tests/UserServiceTest.java::createAndUpdateAcceptFiveRepresentativeNameLengths
+- Assertion scope: 创建及更新验证 1、2、16、31、32 码点与允许姓名字符；空白、33 码点、数字、emoji 和控制字符拒绝，原姓名保持。
+
+### Requirement: 身份证必填、真实出生日期与校验位
+
+#### Scenario: 合法证件推导生日
+
+- Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/UserServiceTest.java::idCardRequiredDateAndChecksumRules
+  - [X] pandora_server/src/com/pandora/server/tests/UserServiceTest.java::identityAndEmailValidation
+  - [X] pandora_server/src/com/pandora/server/tests/UserServiceTest.java::legacyMissingOrInvalidIdCardDoesNotLockProfileUpdates
+  - [X] pandora_server/src/com/pandora/server/tests/UserServiceTest.java::nonAdminIdentityChangeForbidsBeforeUniquenessCheck
+- Assertion scope: 覆盖必填、形状、真实日期、上下限、校验位、X 归一、重复冲突、非管理员拒绝、换证推导及历史非身份资料更新。
+
+#### Scenario: 缺省、空白与历史数据
+
+- Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/UserServiceTest.java::idCardRequiredDateAndChecksumRules
+  - [X] pandora_server/src/com/pandora/server/tests/UserServiceTest.java::identityAndEmailValidation
+  - [X] pandora_server/src/com/pandora/server/tests/UserServiceTest.java::legacyMissingOrInvalidIdCardDoesNotLockProfileUpdates
+  - [X] pandora_server/src/com/pandora/server/tests/UserServiceTest.java::nonAdminIdentityChangeForbidsBeforeUniquenessCheck
+- Assertion scope: 覆盖必填、形状、真实日期、上下限、校验位、X 归一、重复冲突、非管理员拒绝、换证推导及历史非身份资料更新。
+
+#### Scenario: 非法证件与重复证件
+
+- Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/UserServiceTest.java::idCardRequiredDateAndChecksumRules
+  - [X] pandora_server/src/com/pandora/server/tests/UserServiceTest.java::identityAndEmailValidation
+  - [X] pandora_server/src/com/pandora/server/tests/UserServiceTest.java::legacyMissingOrInvalidIdCardDoesNotLockProfileUpdates
+  - [X] pandora_server/src/com/pandora/server/tests/UserServiceTest.java::nonAdminIdentityChangeForbidsBeforeUniquenessCheck
+- Assertion scope: 覆盖必填、形状、真实日期、上下限、校验位、X 归一、重复冲突、非管理员拒绝、换证推导及历史非身份资料更新。
+
+#### Scenario: 身份修改权限
+
+- Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/UserServiceTest.java::idCardRequiredDateAndChecksumRules
+  - [X] pandora_server/src/com/pandora/server/tests/UserServiceTest.java::identityAndEmailValidation
+  - [X] pandora_server/src/com/pandora/server/tests/UserServiceTest.java::legacyMissingOrInvalidIdCardDoesNotLockProfileUpdates
+  - [X] pandora_server/src/com/pandora/server/tests/UserServiceTest.java::nonAdminIdentityChangeForbidsBeforeUniquenessCheck
+- Assertion scope: 覆盖必填、形状、真实日期、上下限、校验位、X 归一、重复冲突、非管理员拒绝、换证推导及历史非身份资料更新。
+
+### Requirement: 生日只读且仅由身份证推导
+
+#### Scenario: 独立生日写入被拒
+
+- Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/UserRequestJsonContractTest.java::birthdayOnCreateOrUpdateIsRejected
+  - [X] pandora_server/src/com/pandora/server/tests/UserRequestJsonContractTest.java::birthdayOnSelfUpdateIsRejected
+  - [X] pandora_server/src/com/pandora/server/tests/UserControllerTest.java::independentBirthdayIsRejectedWithoutChangingUser
+  - [X] pandora_server/src/com/pandora/server/tests/UserServiceTest.java::idCardRequiredDateAndChecksumRules
+- Assertion scope: 生日独立写入含 null 均拒绝且整单不写；合法新证件推导生日，改证同步，缺省保留历史资料。
+
+#### Scenario: 换证同步生日
+
+- Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/UserRequestJsonContractTest.java::birthdayOnCreateOrUpdateIsRejected
+  - [X] pandora_server/src/com/pandora/server/tests/UserRequestJsonContractTest.java::birthdayOnSelfUpdateIsRejected
+  - [X] pandora_server/src/com/pandora/server/tests/UserControllerTest.java::independentBirthdayIsRejectedWithoutChangingUser
+  - [X] pandora_server/src/com/pandora/server/tests/UserServiceTest.java::idCardRequiredDateAndChecksumRules
+- Assertion scope: 生日独立写入含 null 均拒绝且整单不写；合法新证件推导生日，改证同步，缺省保留历史资料。
+
+### Requirement: 手机号统一为可空中国大陆 11 位
+
+#### Scenario: 合法手机号与空清除
+
+- Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/UserServiceTest.java::phoneBoundaryAtAllWriteEntries
+- Assertion scope: 创建/管理员更新/本人更新共用手机号校验；合法号码、非法分区与空清除断言按实际入口覆盖，拒绝时不留半写。
+
+#### Scenario: 非法手机号
+
+- Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/UserServiceTest.java::phoneBoundaryAtAllWriteEntries
+- Assertion scope: 创建/管理员更新/本人更新共用手机号校验；合法号码、非法分区与空清除断言按实际入口覆盖，拒绝时不留半写。

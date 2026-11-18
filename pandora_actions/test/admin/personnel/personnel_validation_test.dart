@@ -2,10 +2,10 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:pandora_actions/admin/features/personnel/personnel_models.dart';
 import 'package:pandora_actions/admin/features/personnel/personnel_validation.dart';
 
-/// 校验口径依据 Q-97 已确认边界与服务端 `UserService`：
-/// 姓名必填、trim 后最多 64 个 Unicode 代码点；电话可空、trim 后最多 32 个代码点；
-/// 身份证号可空、非空时 18 位（末位可为 X）；邮箱可空、非空时单个 `@` 的地址形状；
-/// 生日可空、不晚于今天且不早于 1900-01-01；MBTI 保持真实 16 型。
+/// 校验口径：姓名 trim 后 1..32 个 Unicode 代码点且只允许姓名可用字符；
+/// 身份证号必填、18 位、日期有效且 GB 11643 校验位正确；电话可空、trim 后
+/// 11 位中国大陆手机号；邮箱可空、非空时单个 `@` 的地址形状；生日只从证件号推导；
+/// MBTI 保持真实 16 型。
 void main() {
   group('姓名', () {
     test('必填：trim 后为空被拒绝', () {
@@ -14,63 +14,114 @@ void main() {
       expect(PersonnelValidation.validateName('张三'), isNull);
     });
 
-    test('不允许换行与控制字符（单行结构检查）', () {
-      expect(PersonnelValidation.validateName('张\n三'), isNotNull);
-      expect(PersonnelValidation.validateName('张\u0000三'), isNotNull);
+    test('允许汉字/其它字母、内部空格、间隔号、连字符与撇号', () {
+      for (final String valid in <String>[
+        '张三',
+        'Anne-Marie',
+        "O'Neil",
+        '阿卜杜拉·买买提',
+        '李 四',
+        'Élodie Durand',
+      ]) {
+        expect(
+          PersonnelValidation.validateName(valid),
+          isNull,
+          reason: '$valid 应通过',
+        );
+      }
     });
 
-    test('trim 后最多 64 个 Unicode 代码点', () {
-      final String exactly64 = List<String>.filled(64, '张').join();
-      final String tooLong65 = List<String>.filled(65, '张').join();
+    test('拒绝数字、emoji、换行与控制字符', () {
+      for (final String invalid in <String>[
+        '张3',
+        '张😀',
+        '张\n三',
+        '张\t三',
+        '张\u0000三',
+        '\n张三',
+        '张三\r\n',
+        '\t张三',
+        '张三\u0085',
+        '张@三',
+      ]) {
+        expect(
+          PersonnelValidation.validateName(invalid),
+          isNotNull,
+          reason: '$invalid 应被拒绝',
+        );
+      }
+    });
 
-      expect(PersonnelValidation.validateName('  $exactly64  '), isNull);
-      expect(PersonnelValidation.validateName(tooLong65), isNotNull);
+    test('trim 后最多 32 个 Unicode 代码点', () {
+      final String exactly32 = List<String>.filled(32, '张').join();
+      final String tooLong33 = List<String>.filled(33, '张').join();
 
-      // emoji 各占 1 个代码点、2 个 UTF-16 代码单元；长度必须按代码点统计。
-      final String emoji64 = List<String>.filled(64, '😀').join();
-      expect(emoji64.length, 128);
-      expect(PersonnelValidation.validateName(emoji64), isNull);
-      expect(
-        PersonnelValidation.validateName(List<String>.filled(65, '😀').join()),
-        isNotNull,
-      );
+      expect(PersonnelValidation.validateName('  $exactly32  '), isNull);
+      expect(PersonnelValidation.validateName(tooLong33), isNotNull);
+      expect(PersonnelValidation.normalizeName('  $exactly32  '), exactly32);
     });
   });
 
   group('身份证号', () {
-    test('可留空', () {
-      expect(PersonnelValidation.validateIdCard(''), isNull);
-      expect(PersonnelValidation.validateIdCard('   '), isNull);
+    test('必填', () {
+      expect(PersonnelValidation.validateIdCard(''), isNotNull);
+      expect(PersonnelValidation.validateIdCard('   '), isNotNull);
       expect(PersonnelValidation.normalizeIdCard('  '), isEmpty);
     });
 
-    test('18 位、前 17 位数字、末位数字或 X', () {
-      expect(PersonnelValidation.validateIdCard('110101199001011234'), isNull);
-      expect(PersonnelValidation.validateIdCard('11010119900101123X'), isNull);
+    test('18 位、日期有效且 GB 11643 校验位正确', () {
+      expect(PersonnelValidation.validateIdCard('110101199001011237'), isNull);
+      expect(PersonnelValidation.validateIdCard('11010519491231002X'), isNull);
       for (final String invalid in <String>[
         '11010119900101123', // 17 位
         '1101011990010112345', // 19 位
         '11010119900101123Y', // 末位非 X
-        '11010119900101123x ' /* 归一后合法，见下一项 */,
-        '11010119900101 234', // 中间空格
+        '11010119900101 237', // 中间空格
         '11010119900101123４', // 全角数字
+        '110101199001011234', // 校验位错误
+        '110101199002301237', // 2 月 30 日不存在
+        '110101209901011237', // 出生日期在未来
       ]) {
-        final String value = invalid.trim();
-        // 末尾小写 x 由归一处理为 X，其余均应被拒绝。
-        if (value.endsWith('x')) continue;
         expect(
-          PersonnelValidation.validateIdCard(value),
+          PersonnelValidation.validateIdCard(
+            invalid,
+            today: DateTime(2026, 10, 22),
+          ),
           isNotNull,
-          reason: '$value 应被拒绝',
+          reason: '$invalid 应被拒绝',
         );
       }
     });
 
     test('末位小写 x 归一为大写 X 后合法', () {
-      expect(PersonnelValidation.validateIdCard('11010119900101123x'), isNull);
       expect(
-        PersonnelValidation.normalizeIdCard(' 11010119900101123x '),
-        '11010119900101123X',
+        PersonnelValidation.validateIdCard(
+          '11010519491231002x',
+          today: DateTime(2026, 10, 22),
+        ),
+        isNull,
+      );
+      expect(
+        PersonnelValidation.normalizeIdCard(' 11010519491231002x '),
+        '11010519491231002X',
+      );
+    });
+
+    test('生日只从合法身份证号推导', () {
+      expect(
+        PersonnelValidation.birthdayFromIdCard(
+          '110101199001011237',
+          today: DateTime(2026, 10, 22),
+        ),
+        DateTime(1990, 1, 1),
+      );
+      expect(
+        PersonnelValidation.birthdayFromIdCard(
+          '110101199001011234',
+          today: DateTime(2026, 10, 22),
+        ),
+        isNull,
+        reason: '校验位错误不能推导生日',
       );
     });
   });
@@ -119,52 +170,6 @@ void main() {
     });
   });
 
-  group('生日', () {
-    final DateTime today = DateTime(2026, 10, 22);
-
-    test('可留空', () {
-      expect(PersonnelValidation.validateBirthday(null, today: today), isNull);
-    });
-
-    test('不晚于今天、不早于 1900-01-01', () {
-      expect(
-        PersonnelValidation.validateBirthday(
-          DateTime(1990, 1, 1),
-          today: today,
-        ),
-        isNull,
-      );
-      expect(
-        PersonnelValidation.validateBirthday(today, today: today),
-        isNull,
-        reason: '当天是合法生日',
-      );
-      expect(
-        PersonnelValidation.validateBirthday(
-          DateTime(2026, 10, 23),
-          today: today,
-        ),
-        isNotNull,
-        reason: '未来日期应被拒绝',
-      );
-      expect(
-        PersonnelValidation.validateBirthday(
-          DateTime(1899, 12, 31),
-          today: today,
-        ),
-        isNotNull,
-        reason: '早于下界应被拒绝',
-      );
-      expect(
-        PersonnelValidation.validateBirthday(
-          DateTime(1900, 1, 1),
-          today: today,
-        ),
-        isNull,
-      );
-    });
-  });
-
   group('职位', () {
     test('必填且取五值之一', () {
       expect(PersonnelValidation.validatePosition(null), isNotNull);
@@ -174,42 +179,37 @@ void main() {
     });
   });
 
-  group('电话号码 —— 文本保真', () {
-    test('可留空', () {
-      expect(PersonnelValidation.validatePhone(''), isNull);
-      expect(PersonnelValidation.validatePhone('   '), isNull);
+  group('中国大陆手机号', () {
+    test('可留空或仅含空白', () {
+      for (final value in ['', '   ']) {
+        expect(PersonnelValidation.validatePhone(value), isNull);
+      }
     });
 
-    test('保留前导零、国际区号与常见分隔符，不做整数转换', () {
-      const String leadingZero = '0000-1234 5678';
-      const String withCountryCode = '+86 138 0013 8000';
-      expect(PersonnelValidation.validatePhone(leadingZero), isNull);
-      expect(PersonnelValidation.validatePhone(withCountryCode), isNull);
-      expect(PersonnelValidation.validatePhone('(010)12345678'), isNull);
-      // 校验只判结构，不改写原值。
-      expect(leadingZero, '0000-1234 5678');
-      expect(withCountryCode, '+86 138 0013 8000');
+    test('合法号段与首尾空白', () {
+      for (final value in ['13800138000', '19912345678', ' 13900139000 ']) {
+        expect(PersonnelValidation.validatePhone(value), isNull);
+      }
     });
 
-    test('trim 后最多 32 个 Unicode 代码点', () {
-      final String exactly32 = List<String>.filled(32, '1').join();
-      final String tooLong33 = List<String>.filled(33, '1').join();
-
-      expect(PersonnelValidation.validatePhone('  $exactly32  '), isNull);
-      expect(PersonnelValidation.validatePhone(tooLong33), isNotNull);
-
-      final String emoji32 = List<String>.filled(32, '😀').join();
-      expect(emoji32.length, 64);
-      expect(PersonnelValidation.validatePhone(emoji32), isNull);
-      expect(
-        PersonnelValidation.validatePhone(List<String>.filled(33, '😀').join()),
-        isNotNull,
-      );
-    });
-
-    test('非空时拒绝换行与控制字符', () {
-      expect(PersonnelValidation.validatePhone('010\n1234'), isNotNull);
-      expect(PersonnelValidation.validatePhone('010\u00001234'), isNotNull);
+    test('拒绝不完整、超长、非法号段及非 ASCII 数字', () {
+      for (final value in [
+        '1380013800',
+        '138001380000',
+        '12800138000',
+        '23800138000',
+        '+8613800138000',
+        '138 0013 8000',
+        '１３８００１３８０００',
+        '1380013800a',
+        '138\n00138000',
+      ]) {
+        expect(
+          PersonnelValidation.validatePhone(value),
+          isNotNull,
+          reason: value,
+        );
+      }
     });
   });
 
@@ -233,34 +233,34 @@ void main() {
   });
 
   group('表单汇总校验', () {
-    test('姓名、身份证号、邮箱、生日与电话边界错误汇总到对应字段', () {
+    test('姓名、身份证号、邮箱与电话边界错误汇总到对应字段', () {
       final Map<PersonnelField, String> errors =
           PersonnelValidation.validateForm(
-            name: List<String>.filled(65, '张').join(),
-            idCard: '11010119900101123',
+            name: List<String>.filled(33, '张').join(),
+            idCard: '110101199001011234',
             email: 'abc@def',
-            birthday: DateTime(2999, 1, 1),
             position: PositionName.staff,
             phone: List<String>.filled(33, '1').join(),
+            today: DateTime(2026, 10, 22),
           );
 
       expect(errors.keys, contains(PersonnelField.name));
       expect(errors.keys, contains(PersonnelField.idCard));
       expect(errors.keys, contains(PersonnelField.email));
-      expect(errors.keys, contains(PersonnelField.birthday));
       expect(errors.keys, contains(PersonnelField.phone));
+      expect(errors.containsKey(PersonnelField.birthday), isFalse);
     });
 
-    test('字段留空与边界值可共同通过', () {
+    test('字段边界值可共同通过', () {
       final Map<PersonnelField, String> errors =
           PersonnelValidation.validateForm(
-            name: List<String>.filled(64, '张').join(),
-            idCard: '',
+            name: List<String>.filled(32, '张').join(),
+            idCard: '110101199001011237',
             email: '',
-            birthday: null,
             position: PositionName.staff,
-            phone: List<String>.filled(32, '1').join(),
+            phone: '13800138000',
             mbti: MbtiType.intj,
+            today: DateTime(2026, 10, 22),
           );
       expect(errors, isEmpty);
     });
@@ -288,20 +288,15 @@ void main() {
         isFalse,
         reason: '电话留空不是错误',
       );
-      expect(
-        errors.containsKey(PersonnelField.birthday),
-        isFalse,
-        reason: '生日留空不是错误',
-      );
+      expect(errors.containsKey(PersonnelField.birthday), isFalse);
     });
 
-    test('姓名 + 职位 + 合法新字段（电话留空）时通过', () {
+    test('姓名 + 职位 + 合法身份证号时通过', () {
       final Map<PersonnelField, String> errors =
           PersonnelValidation.validateForm(
             name: '张三',
-            idCard: '11010119900101123X',
+            idCard: '11010519491231002X',
             email: 'zhangsan@example.com',
-            birthday: DateTime(1990, 1, 1),
             position: PositionName.staff,
             phone: '',
             mbti: MbtiType.intj,
@@ -310,17 +305,16 @@ void main() {
       expect(errors, isEmpty);
     });
 
-    test('身份证号、邮箱与生日都留空时同样通过', () {
+    test('邮箱留空但身份证号仍必填', () {
       final Map<PersonnelField, String> errors =
           PersonnelValidation.validateForm(
             name: '张三',
             idCard: '',
             email: '',
-            birthday: null,
             position: PositionName.staff,
             phone: '',
           );
-      expect(errors, isEmpty);
+      expect(errors.keys, <PersonnelField>[PersonnelField.idCard]);
     });
   });
 }

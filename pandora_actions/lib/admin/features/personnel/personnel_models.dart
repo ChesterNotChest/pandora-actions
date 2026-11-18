@@ -300,9 +300,8 @@ class Personnel {
 /// **没有密码字段**：`backend--user` 要求资料编辑不得接受或改写他人密码，
 /// 初始密码由系统生成、重置是独立授权动作。这里用类型保证页面无法提交密码。
 ///
-/// 身份证号、邮箱、生日、电话都可空。身份证号与邮箱以空串表示清除，生日
-/// `null` 表示保留原值（生日没有清除语义），电话空串表示清除；新增时四者
-/// 为未登记。
+/// **没有生日字段**：生日只从身份证号推导，不是可独立提交的写入形状。
+/// 身份证号必填；邮箱与电话可空并以空串表示清除。
 @immutable
 class PersonnelDraft {
   const PersonnelDraft({
@@ -310,7 +309,6 @@ class PersonnelDraft {
     required this.name,
     this.idCard = '',
     this.email = '',
-    this.birthday,
     required this.position,
     required this.phone,
     this.mbti,
@@ -325,9 +323,6 @@ class PersonnelDraft {
 
   final String email;
 
-  /// 生日；`null` 表示未登记 / 保留原值。
-  final DateTime? birthday;
-
   final PositionName position;
   final String phone;
   final MbtiType? mbti;
@@ -340,30 +335,20 @@ class PersonnelDraft {
         other.username == username &&
         other.idCard == idCard &&
         other.email == email &&
-        other.birthday == birthday &&
         other.position == position &&
         other.phone == phone &&
         other.mbti == mbti;
   }
 
   @override
-  int get hashCode => Object.hash(
-    username,
-    name,
-    idCard,
-    email,
-    birthday,
-    position,
-    phone,
-    mbti,
-  );
+  int get hashCode =>
+      Object.hash(username, name, idCard, email, position, phone, mbti);
 
   @override
   String toString() =>
       'PersonnelDraft($username, $name, '
       '${idCard.isEmpty ? '未登记' : idCard}, '
       '${email.isEmpty ? '未登记' : email}, '
-      '${birthday == null ? '未登记' : birthday.toString()}, '
       '${position.label}, $phone, '
       '${mbti?.label ?? '未填写'})';
 }

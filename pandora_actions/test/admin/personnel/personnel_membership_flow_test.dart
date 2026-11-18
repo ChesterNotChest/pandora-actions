@@ -547,6 +547,10 @@ void main() {
         find.byKey(const Key('personnel-form-name')),
         name,
       );
+      await tester.enterText(
+        find.byKey(const Key('personnel-form-idcard')),
+        '110101199001011237',
+      );
       await tester.tap(find.byKey(const Key('personnel-form-position')));
       await pumpFrames(tester);
       await tester.tap(find.text(position).last);
@@ -579,6 +583,10 @@ void main() {
       await tester.enterText(
         find.byKey(const Key('personnel-form-name')),
         '王五',
+      );
+      await tester.enterText(
+        find.byKey(const Key('personnel-form-idcard')),
+        '110101199001011237',
       );
       await tester.tap(find.byKey(const Key('personnel-form-position')));
       await pumpFrames(tester);
@@ -622,6 +630,10 @@ void main() {
       await tester.enterText(
         find.byKey(const Key('personnel-form-name')),
         '赵六',
+      );
+      await tester.enterText(
+        find.byKey(const Key('personnel-form-idcard')),
+        '110101199001011237',
       );
       await tester.tap(find.byKey(const Key('personnel-form-position')));
       await pumpFrames(tester);

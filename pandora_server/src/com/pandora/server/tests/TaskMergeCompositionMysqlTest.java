@@ -343,7 +343,7 @@ class TaskMergeCompositionMysqlTest {
 
     private long createUser(String usernamePart, String realName, String position) {
         return users.create(new UserFact(9_000_000L, Role.ADMIN),
-                        new UserDtos.CreateRequest("merge_" + usernamePart + "_" + suffix, realName, null, null, null, position, null, null))
+                        new UserDtos.CreateRequest("merge_" + usernamePart + "_" + suffix, realName, TestIdCards.next(), null, position, null, null))
                 .userId();
     }
 

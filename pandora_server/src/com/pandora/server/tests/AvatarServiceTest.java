@@ -351,4 +351,21 @@ class AvatarServiceTest {
             throw new UnsupportedOperationException();
         }
     }
+
+    @Test
+    void uploadAcceptsWidthBoundariesAndRejectsWidthBelowMinimum() {
+        for (int width : new int[]{16, 17, 64, 4095, 4096}) {
+            var uploaded = service.uploadOwn(actor, pngFile(width, 16));
+            String path = users.findById(employee.getId()).orElseThrow().getAvatarPath();
+            assertTrue(storage.exists(employee.getId(), path));
+            assertTrue(uploaded.avatarUrl().endsWith(AvatarPaths.version(path)));
+        }
+
+        String lastPath = users.findById(employee.getId()).orElseThrow().getAvatarPath();
+        var failure = assertThrows(BusinessException.class, () -> service.uploadOwn(actor, pngFile(15, 16)));
+        assertEquals("VALIDATION_FAILED", failure.code());
+        assertTrue(failure.fields().containsKey("file"));
+        assertEquals(lastPath, users.findById(employee.getId()).orElseThrow().getAvatarPath());
+        assertTrue(storage.exists(employee.getId(), lastPath));
+    }
 }

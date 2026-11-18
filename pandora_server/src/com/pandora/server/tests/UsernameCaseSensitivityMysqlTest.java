@@ -231,7 +231,8 @@ class UsernameCaseSensitivityMysqlTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(json.writeValueAsString(Map.of(
                                 "username", username,
-                                "realName", "Q06大小写用户",
+                                "realName", "大小写用户",
+                                "idCard", TestIdCards.next(),
                                 "position", "员工"))))
                 .andExpect(status().is(expectedStatus))
                 .andReturn()

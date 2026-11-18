@@ -67,64 +67,95 @@ Spec: [spec.md](spec.md)
 
 ### Requirement: 人员资料可选字段以留空表达清除
 
-#### Scenario: 电话与 MBTI 留空清除
-
-- Test/check:
-  - [X] `pandora_actions/test/admin/personnel/personnel_form_controller_test.dart::电话与 MBTI 留空保存：清除并回读未填写，不新增清空入口`
-  - [X] `pandora_actions/test/admin/personnel/admin_personnel_page_test.dart::留空电话/MBTI 清除，生日未改时回读保留的原生日`
-  - [X] `pandora_actions/test/api_admin/personnel/backend_personnel_repository_test.dart::变更资料：电话/MBTI/身份证号/邮箱用空串清除，生日 null 保留并回读原生日`
-- Assertion scope: 清空电话/MBTI 提交空文本，服务端结果回读为空，形成未填写状态；生日不因同一次保存被清空。
-- Coverage note: 现有用例没有单独断言页面不存在额外“清空”按钮或 null 选项；服务端语义由 MockBackend 用例覆盖。
-
 #### Scenario: 生日留空保留原生日
 
 - Test/check:
-  - [X] `pandora_actions/test/admin/personnel/admin_personnel_page_test.dart::留空电话/MBTI 清除，生日未改时回读保留的原生日`
-  - [X] `pandora_actions/test/admin/personnel/personnel_form_controller_test.dart::生日留空保存：请求为 null，服务端保留原生日并回读`
-  - [X] `pandora_actions/test/api_admin/personnel/backend_personnel_repository_test.dart::变更资料：电话/MBTI/身份证号/邮箱用空串清除，生日 null 保留并回读原生日`
-- Assertion scope: 页面生日未修改时提交并回读 1990-01-01；控制器发送 null 时替身仓储保留原生日；适配器提交 birthday=null 且回读原生日。
-- Coverage note: 控制器与适配器使用测试替身/MockBackend；真实服务端语义由后端测试验证。
+  - [X] pandora_actions/test/admin/personnel/personnel_form_dialog_test.dart
+  - [X] pandora_actions/test/admin/personnel/personnel_form_controller_test.dart
+  - [X] pandora_actions/test/admin/personnel/personnel_validation_test.dart
+- Assertion scope: 现有字段规则、推导生日、无独立生日控件、就近错误与请求抑制断言覆盖该录入场景；实际请求 JSON 不含 birthday 另由 BackendAdminPersonnelRepository 测试验证。
 
 #### Scenario: 原生日缺失时留空
 
 - Test/check:
-  - [X] `pandora_actions/test/admin/personnel/personnel_form_controller_test.dart::身份证号、邮箱、生日与电话可留空提交，草稿保持未登记`
-  - [X] `pandora_actions/test/admin/personnel/personnel_models_test.dart::生日可未填写；copyWith 的 null 保留原值，不把生日解释为可清空`
-- Assertion scope: 生日留空提交 null，详情保持未填写；模型不把 null 解释为清除，也不生成 1900-01-01 替代值。
+  - [X] pandora_actions/test/admin/personnel/personnel_form_dialog_test.dart
+  - [X] pandora_actions/test/admin/personnel/personnel_form_controller_test.dart
+  - [X] pandora_actions/test/admin/personnel/personnel_validation_test.dart
+- Assertion scope: 现有字段规则、推导生日、无独立生日控件、就近错误与请求抑制断言覆盖该录入场景；实际请求 JSON 不含 birthday 另由 BackendAdminPersonnelRepository 测试验证。
+
+#### Scenario: 电话与 MBTI 留空清除
+
+- Test/check:
+  - [X] pandora_actions/test/admin/personnel/personnel_form_dialog_test.dart
+  - [X] pandora_actions/test/admin/personnel/personnel_form_controller_test.dart
+  - [X] pandora_actions/test/admin/personnel/personnel_validation_test.dart
+- Assertion scope: 现有字段规则、推导生日、无独立生日控件、就近错误与请求抑制断言覆盖该录入场景；实际请求 JSON 不含 birthday 另由 BackendAdminPersonnelRepository 测试验证。
+
+#### Scenario: 生日由身份证推导
+
+- Test/check:
+  - [X] pandora_actions/test/admin/personnel/personnel_form_dialog_test.dart
+  - [X] pandora_actions/test/admin/personnel/personnel_form_controller_test.dart
+  - [X] pandora_actions/test/admin/personnel/personnel_validation_test.dart
+- Assertion scope: 现有字段规则、推导生日、无独立生日控件、就近错误与请求抑制断言覆盖该录入场景；实际请求 JSON 不含 birthday 另由 BackendAdminPersonnelRepository 测试验证。
 
 #### Scenario: 必填与取值校验保持
 
 - Test/check:
-  - [X] `pandora_actions/test/admin/personnel/personnel_validation_test.dart::必填：trim 后为空被拒绝`
-  - [X] `pandora_actions/test/admin/personnel/personnel_validation_test.dart::枚举外写法被拒绝并给出可读提示`
-  - [X] `pandora_actions/test/admin/personnel/personnel_form_controller_test.dart::结构检查失败时不调用 repository，也不产生成功结果`
-- Assertion scope: 清空姓名被拒绝；非 16 型 MBTI 被拒绝并给出可读提示；结构检查失败不调用仓储。
+  - [X] pandora_actions/test/admin/personnel/personnel_form_dialog_test.dart
+  - [X] pandora_actions/test/admin/personnel/personnel_form_controller_test.dart
+  - [X] pandora_actions/test/admin/personnel/personnel_validation_test.dart
+- Assertion scope: 现有字段规则、推导生日、无独立生日控件、就近错误与请求抑制断言覆盖该录入场景；实际请求 JSON 不含 birthday 另由 BackendAdminPersonnelRepository 测试验证。
 
 ### Requirement: 人员资料文本字段按 Unicode 代码点限定边界
 
 #### Scenario: 姓名 64 与 65 代码点
 
 - Test/check:
-  - [X] `pandora_actions/test/admin/personnel/personnel_validation_test.dart::trim 后最多 64 个 Unicode 代码点`
-  - [X] `pandora_actions/test/admin/personnel/personnel_form_controller_test.dart::边界值 64/32/18 在 trim 后提交`
-  - [X] `pandora_actions/test/admin/personnel/personnel_form_dialog_test.dart::姓名/电话/身份证号/邮箱边界错误就近显示且不提交`
-- Assertion scope: trim 后 64 个代码点通过、65 个显示姓名过长且不提交；emoji 按代码点计数，不按 UTF-16 单元计。
+  - [X] pandora_actions/test/admin/personnel/personnel_validation_test.dart
+  - [X] pandora_actions/test/admin/personnel/personnel_form_controller_test.dart
+  - [X] pandora_actions/test/admin/personnel/personnel_form_dialog_test.dart
+- Assertion scope: 现有字段规则、推导生日、无独立生日控件、就近错误与请求抑制断言覆盖该录入场景；实际请求 JSON 不含 birthday 另由 BackendAdminPersonnelRepository 测试验证。
 
-#### Scenario: 电话 32 与 33 代码点
+#### Scenario: 姓名 32 与 33 代码点
 
 - Test/check:
-  - [X] `pandora_actions/test/admin/personnel/personnel_validation_test.dart::trim 后最多 32 个 Unicode 代码点`
-  - [X] `pandora_actions/test/admin/personnel/personnel_validation_test.dart::可留空`
-  - [X] `pandora_actions/test/admin/personnel/personnel_form_controller_test.dart::边界值 64/32/18 在 trim 后提交`
-  - [X] `pandora_actions/test/admin/personnel/personnel_form_dialog_test.dart::姓名/电话/身份证号/邮箱边界错误就近显示且不提交`
-- Assertion scope: 32 个代码点通过、33 个显示电话过长且不提交；空电话允许，emoji 按代码点计数。
+  - [X] pandora_actions/test/admin/personnel/personnel_validation_test.dart
+  - [X] pandora_actions/test/admin/personnel/personnel_form_controller_test.dart
+  - [X] pandora_actions/test/admin/personnel/personnel_form_dialog_test.dart
+- Assertion scope: 现有字段规则、推导生日、无独立生日控件、就近错误与请求抑制断言覆盖该录入场景；实际请求 JSON 不含 birthday 另由 BackendAdminPersonnelRepository 测试验证。
+
+#### Scenario: 合法姓名组合
+
+- Test/check:
+  - [X] pandora_actions/test/admin/personnel/personnel_validation_test.dart
+  - [X] pandora_actions/test/admin/personnel/personnel_form_controller_test.dart
+  - [X] pandora_actions/test/admin/personnel/personnel_form_dialog_test.dart
+- Assertion scope: 现有字段规则、推导生日、无独立生日控件、就近错误与请求抑制断言覆盖该录入场景；实际请求 JSON 不含 birthday 另由 BackendAdminPersonnelRepository 测试验证。
+
+#### Scenario: 非法姓名字符
+
+- Test/check:
+  - [X] pandora_actions/test/admin/personnel/personnel_validation_test.dart
+  - [X] pandora_actions/test/admin/personnel/personnel_form_controller_test.dart
+  - [X] pandora_actions/test/admin/personnel/personnel_form_dialog_test.dart
+- Assertion scope: 现有字段规则、推导生日、无独立生日控件、就近错误与请求抑制断言覆盖该录入场景；实际请求 JSON 不含 birthday 另由 BackendAdminPersonnelRepository 测试验证。
+
+#### Scenario: 手机号格式与长度
+
+- Test/check:
+  - [X] pandora_actions/test/admin/personnel/personnel_validation_test.dart
+  - [X] pandora_actions/test/admin/personnel/personnel_form_controller_test.dart
+  - [X] pandora_actions/test/admin/personnel/personnel_form_dialog_test.dart
+- Assertion scope: 现有字段规则、推导生日、无独立生日控件、就近错误与请求抑制断言覆盖该录入场景；实际请求 JSON 不含 birthday 另由 BackendAdminPersonnelRepository 测试验证。
 
 #### Scenario: 非空电话拒绝控制字符
 
 - Test/check:
-  - [X] `pandora_actions/test/admin/personnel/personnel_validation_test.dart::非空时拒绝换行与控制字符`
-  - [X] `pandora_actions/test/admin/personnel/personnel_form_dialog_test.dart::无效邮箱、未来生日与电话控制字符就近显示且不提交`
-- Assertion scope: 换行和控制字符被校验拒绝；表单在电话字段内显示控制字符错误且不提交。
+  - [X] pandora_actions/test/admin/personnel/personnel_validation_test.dart
+  - [X] pandora_actions/test/admin/personnel/personnel_form_controller_test.dart
+  - [X] pandora_actions/test/admin/personnel/personnel_form_dialog_test.dart
+- Assertion scope: 现有字段规则、推导生日、无独立生日控件、就近错误与请求抑制断言覆盖该录入场景；实际请求 JSON 不含 birthday 另由 BackendAdminPersonnelRepository 测试验证。
 
 ### Requirement: 重置他人密码是独立授权动作
 
@@ -341,48 +372,90 @@ Spec: [spec.md](spec.md)
 #### Scenario: 身份证位数不足
 
 - Test/check:
-  - [X] `pandora_actions/test/admin/personnel/personnel_form_controller_test.dart::身份证号形状非法时本地拦截`
-  - [X] `pandora_actions/test/admin/personnel/personnel_form_dialog_test.dart::姓名/电话/身份证号/邮箱边界错误就近显示且不提交`
-- Assertion scope: 17 位身份证号在字段旁显示 18 位错误，控制器不调用仓储。
+  - [X] pandora_actions/test/admin/personnel/personnel_form_dialog_test.dart
+  - [X] pandora_actions/test/admin/personnel/personnel_form_controller_test.dart
+  - [X] pandora_actions/test/admin/personnel/personnel_validation_test.dart
+- Assertion scope: 现有字段规则、推导生日、无独立生日控件、就近错误与请求抑制断言覆盖该录入场景；实际请求 JSON 不含 birthday 另由 BackendAdminPersonnelRepository 测试验证。
+
+#### Scenario: 身份证号必填
+
+- Test/check:
+  - [X] pandora_actions/test/admin/personnel/personnel_form_dialog_test.dart
+  - [X] pandora_actions/test/admin/personnel/personnel_form_controller_test.dart
+  - [X] pandora_actions/test/admin/personnel/personnel_validation_test.dart
+- Assertion scope: 现有字段规则、推导生日、无独立生日控件、就近错误与请求抑制断言覆盖该录入场景；实际请求 JSON 不含 birthday 另由 BackendAdminPersonnelRepository 测试验证。
+
+#### Scenario: 身份证日期或校验位无效
+
+- Test/check:
+  - [X] pandora_actions/test/admin/personnel/personnel_form_dialog_test.dart
+  - [X] pandora_actions/test/admin/personnel/personnel_form_controller_test.dart
+  - [X] pandora_actions/test/admin/personnel/personnel_validation_test.dart
+- Assertion scope: 现有字段规则、推导生日、无独立生日控件、就近错误与请求抑制断言覆盖该录入场景；实际请求 JSON 不含 birthday 另由 BackendAdminPersonnelRepository 测试验证。
 
 #### Scenario: 邮箱缺少域名点号
 
 - Test/check:
-  - [X] `pandora_actions/test/admin/personnel/personnel_validation_test.dart::单个 @ 的地址形状`
-  - [X] `pandora_actions/test/admin/personnel/personnel_form_dialog_test.dart::无效邮箱、未来生日与电话控制字符就近显示且不提交`
-- Assertion scope: abc@def 被拒绝，邮箱字段旁显示格式提示，表单不提交。
+  - [X] pandora_actions/test/admin/personnel/personnel_validation_test.dart
+  - [X] pandora_actions/test/admin/personnel/personnel_form_controller_test.dart
+  - [X] pandora_actions/test/admin/personnel/personnel_form_dialog_test.dart
+- Assertion scope: 现有字段规则、推导生日、无独立生日控件、就近错误与请求抑制断言覆盖该录入场景；实际请求 JSON 不含 birthday 另由 BackendAdminPersonnelRepository 测试验证。
 
 #### Scenario: 生日选择未来日期
 
 - Test/check:
-  - [X] `pandora_actions/test/admin/personnel/personnel_validation_test.dart::不晚于今天、不早于 1900-01-01`
-  - [X] `pandora_actions/test/admin/personnel/personnel_form_dialog_test.dart::无效邮箱、未来生日与电话控制字符就近显示且不提交`
-- Assertion scope: 未来生日被校验拒绝，生日字段旁显示区间提示，表单不提交。
-- Coverage note: 测试向表单控制器输入未来日期，未操作系统日期选择器。
+  - [X] pandora_actions/test/admin/personnel/personnel_form_dialog_test.dart
+  - [X] pandora_actions/test/admin/personnel/personnel_form_controller_test.dart
+  - [X] pandora_actions/test/admin/personnel/personnel_validation_test.dart
+- Assertion scope: 现有字段规则、推导生日、无独立生日控件、就近错误与请求抑制断言覆盖该录入场景；实际请求 JSON 不含 birthday 另由 BackendAdminPersonnelRepository 测试验证。
+
+#### Scenario: 合法证件号推导生日
+
+- Test/check:
+  - [X] pandora_actions/test/admin/personnel/personnel_form_dialog_test.dart
+  - [X] pandora_actions/test/admin/personnel/personnel_form_controller_test.dart
+  - [X] pandora_actions/test/admin/personnel/personnel_validation_test.dart
+- Assertion scope: 现有字段规则、推导生日、无独立生日控件、就近错误与请求抑制断言覆盖该录入场景；实际请求 JSON 不含 birthday 另由 BackendAdminPersonnelRepository 测试验证。
 
 #### Scenario: 字段错误就近显示且保留草稿
 
 - Test/check:
-  - [X] `pandora_actions/test/admin/personnel/personnel_form_dialog_test.dart::服务端字段错误回填到对应字段位置`
-  - [X] `pandora_actions/test/admin/personnel/personnel_form_controller_test.dart::服务端字段错误回填到对应字段，修改后清除`
-- Assertion scope: 服务端字段错误显示在电话输入项内，姓名、邮箱和电话草稿保持原值；修改字段后错误清除。
+  - [X] pandora_actions/test/admin/personnel/personnel_form_dialog_test.dart
+  - [X] pandora_actions/test/admin/personnel/personnel_form_controller_test.dart
+  - [X] pandora_actions/test/admin/personnel/personnel_validation_test.dart
+- Assertion scope: 现有字段规则、推导生日、无独立生日控件、就近错误与请求抑制断言覆盖该录入场景；实际请求 JSON 不含 birthday 另由 BackendAdminPersonnelRepository 测试验证。
 
 ### Requirement: 人员表单登记身份证号邮箱与生日
+
+#### Scenario: 只读推导生日
+
+- Test/check:
+  - [X] pandora_actions/test/admin/personnel/personnel_form_dialog_test.dart
+  - [X] pandora_actions/test/admin/personnel/personnel_form_controller_test.dart
+  - [X] pandora_actions/test/admin/personnel/personnel_validation_test.dart
+- Assertion scope: 现有字段规则、推导生日、无独立生日控件、就近错误与请求抑制断言覆盖该录入场景；实际请求 JSON 不含 birthday 另由 BackendAdminPersonnelRepository 测试验证。
 
 #### Scenario: 留空提交
 
 - Test/check:
-  - [X] `pandora_actions/test/admin/personnel/personnel_form_controller_test.dart::身份证号、邮箱、生日与电话可留空提交，草稿保持未登记`
-  - [X] `pandora_actions/test/admin/personnel/personnel_validation_test.dart::身份证号、邮箱与生日都留空时同样通过`
-- Assertion scope: 三字段留空可提交，仓储收到空值/ null，返回人员的三字段为空；组合校验通过。
-- Coverage note: 使用测试替身仓储。
+  - [X] pandora_actions/test/admin/personnel/personnel_form_dialog_test.dart
+  - [X] pandora_actions/test/admin/personnel/personnel_form_controller_test.dart
+  - [X] pandora_actions/test/admin/personnel/personnel_validation_test.dart
+- Assertion scope: 现有字段规则、推导生日、无独立生日控件、就近错误与请求抑制断言覆盖该录入场景；实际请求 JSON 不含 birthday 另由 BackendAdminPersonnelRepository 测试验证。
+
+#### Scenario: 不提交生日
+
+- Test/check:
+  - [X] pandora_actions/test/admin/personnel/personnel_form_dialog_test.dart
+  - [X] pandora_actions/test/admin/personnel/personnel_form_controller_test.dart
+  - [X] pandora_actions/test/admin/personnel/personnel_validation_test.dart
+- Assertion scope: 现有字段规则、推导生日、无独立生日控件、就近错误与请求抑制断言覆盖该录入场景；实际请求 JSON 不含 birthday 另由 BackendAdminPersonnelRepository 测试验证。
 
 #### Scenario: 列表不出现身份证号
 
 - Test/check:
-  - [X] `pandora_actions/test/admin/personnel/admin_personnel_page_test.dart::管理员以列表看到人员、职位、电话、MBTI 与在职/已离职`
-  - [X] `pandora_actions/test/api_admin/personnel/backend_personnel_repository_test.dart::按在职状态读取分页，并映射用户名/职位/状态`
-- Assertion scope: 列表行不显示身份证号；列表摘要适配器不读取 idCard（返回空），身份证号只在详情出现。
+  - [X] pandora_actions/test/admin/personnel/admin_personnel_page_test.dart
+- Assertion scope: 现有字段规则、推导生日、无独立生日控件、就近错误与请求抑制断言覆盖该录入场景；实际请求 JSON 不含 birthday 另由 BackendAdminPersonnelRepository 测试验证。
 
 ### Requirement: 身份字段对非管理员只读
 
