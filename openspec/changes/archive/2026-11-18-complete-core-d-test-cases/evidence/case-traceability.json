@@ -1,0 +1,481 @@
+[
+  {
+    "core": 95,
+    "prior_case_ids": [
+      "TC-B3-DEPT-001",
+      "TC-B3-DEPT-002",
+      "TC-B3-DEPT-003",
+      "TC-B3-DEPT-032"
+    ],
+    "current_case_ids": [
+      "TC-DEPT-001",
+      "TC-DEPT-002",
+      "TC-DEPT-003",
+      "TC-DEPT-004",
+      "TC-DEPT-005",
+      "TC-DEPT-006"
+    ],
+    "note": "旧组合行按具体输入拆分；同CORE保留业务追溯，不把不同数据集称作一对一等价。"
+  },
+  {
+    "core": 96,
+    "prior_case_ids": [
+      "TC-B3-DEPT-004",
+      "TC-B3-DEPT-005",
+      "TC-B3-DEPT-006"
+    ],
+    "current_case_ids": [
+      "TC-DEPT-007",
+      "TC-DEPT-008",
+      "TC-DEPT-009"
+    ],
+    "note": "旧组合行按具体输入拆分；同CORE保留业务追溯，不把不同数据集称作一对一等价。"
+  },
+  {
+    "core": 97,
+    "prior_case_ids": [
+      "TC-B3-DEPT-007",
+      "TC-B3-DEPT-008",
+      "TC-B3-DEPT-009",
+      "TC-B3-DEPT-033"
+    ],
+    "current_case_ids": [
+      "TC-DEPT-010",
+      "TC-DEPT-011",
+      "TC-DEPT-012",
+      "TC-DEPT-013"
+    ],
+    "note": "旧组合行按具体输入拆分；同CORE保留业务追溯，不把不同数据集称作一对一等价。"
+  },
+  {
+    "core": 98,
+    "prior_case_ids": [
+      "TC-B3-DEPT-010",
+      "TC-B3-DEPT-011",
+      "TC-B3-DEPT-012"
+    ],
+    "current_case_ids": [
+      "TC-DEPT-014",
+      "TC-DEPT-015",
+      "TC-DEPT-016",
+      "TC-DEPT-017",
+      "TC-DEPT-018",
+      "TC-DEPT-019"
+    ],
+    "note": "旧组合行按具体输入拆分；同CORE保留业务追溯，不把不同数据集称作一对一等价。"
+  },
+  {
+    "core": 99,
+    "prior_case_ids": [
+      "TC-B3-DEPT-013",
+      "TC-B3-DEPT-014",
+      "TC-B3-DEPT-015",
+      "TC-B3-DEPT-016"
+    ],
+    "current_case_ids": [
+      "TC-DEPT-020",
+      "TC-DEPT-021",
+      "TC-DEPT-022",
+      "TC-DEPT-023",
+      "TC-DEPT-024",
+      "TC-DEPT-025",
+      "TC-DEPT-026",
+      "TC-DEPT-027"
+    ],
+    "note": "旧组合行按具体输入拆分；同CORE保留业务追溯，不把不同数据集称作一对一等价。"
+  },
+  {
+    "core": 100,
+    "prior_case_ids": [
+      "TC-B3-DEPT-017",
+      "TC-B3-DEPT-018",
+      "TC-B3-DEPT-019"
+    ],
+    "current_case_ids": [
+      "TC-DEPT-028",
+      "TC-DEPT-029",
+      "TC-DEPT-030",
+      "TC-DEPT-031"
+    ],
+    "note": "旧组合行按具体输入拆分；同CORE保留业务追溯，不把不同数据集称作一对一等价。"
+  },
+  {
+    "core": 101,
+    "prior_case_ids": [
+      "TC-B3-TEAM-001",
+      "TC-B3-TEAM-002",
+      "TC-B3-TEAM-003",
+      "TC-B3-TEAM-029",
+      "TC-B3-TEAM-031"
+    ],
+    "current_case_ids": [
+      "TC-TEAM-001",
+      "TC-TEAM-002",
+      "TC-TEAM-003",
+      "TC-TEAM-004",
+      "TC-TEAM-005"
+    ],
+    "note": "旧组合行按具体输入拆分；同CORE保留业务追溯，不把不同数据集称作一对一等价。"
+  },
+  {
+    "core": 102,
+    "prior_case_ids": [
+      "TC-B3-TEAM-004",
+      "TC-B3-TEAM-005",
+      "TC-B3-TEAM-006"
+    ],
+    "current_case_ids": [
+      "TC-TEAM-006",
+      "TC-TEAM-007",
+      "TC-TEAM-008"
+    ],
+    "note": "旧组合行按具体输入拆分；同CORE保留业务追溯，不把不同数据集称作一对一等价。"
+  },
+  {
+    "core": 103,
+    "prior_case_ids": [
+      "TC-B3-TEAM-007",
+      "TC-B3-TEAM-008",
+      "TC-B3-TEAM-009",
+      "TC-B3-TEAM-030"
+    ],
+    "current_case_ids": [
+      "TC-TEAM-009",
+      "TC-TEAM-010",
+      "TC-TEAM-011",
+      "TC-TEAM-012"
+    ],
+    "note": "旧组合行按具体输入拆分；同CORE保留业务追溯，不把不同数据集称作一对一等价。"
+  },
+  {
+    "core": 104,
+    "prior_case_ids": [
+      "TC-B3-TEAM-010",
+      "TC-B3-TEAM-011",
+      "TC-B3-TEAM-012"
+    ],
+    "current_case_ids": [
+      "TC-TEAM-013",
+      "TC-TEAM-014",
+      "TC-TEAM-015",
+      "TC-TEAM-016",
+      "TC-TEAM-017",
+      "TC-TEAM-018",
+      "TC-TEAM-019",
+      "TC-TEAM-020",
+      "TC-TEAM-021",
+      "TC-TEAM-022",
+      "TC-TEAM-023",
+      "TC-TEAM-024"
+    ],
+    "note": "旧组合行按具体输入拆分；同CORE保留业务追溯，不把不同数据集称作一对一等价。"
+  },
+  {
+    "core": 105,
+    "prior_case_ids": [
+      "TC-B3-TEAM-013",
+      "TC-B3-TEAM-014",
+      "TC-B3-TEAM-015"
+    ],
+    "current_case_ids": [
+      "TC-TEAM-025",
+      "TC-TEAM-026",
+      "TC-TEAM-027",
+      "TC-TEAM-028",
+      "TC-TEAM-029",
+      "TC-TEAM-030",
+      "TC-TEAM-031",
+      "TC-TEAM-032",
+      "TC-TEAM-033",
+      "TC-TEAM-034",
+      "TC-TEAM-035",
+      "TC-TEAM-036"
+    ],
+    "note": "旧组合行按具体输入拆分；同CORE保留业务追溯，不把不同数据集称作一对一等价。"
+  },
+  {
+    "core": 106,
+    "prior_case_ids": [
+      "TC-B3-TEAM-016",
+      "TC-B3-TEAM-017",
+      "TC-B3-TEAM-018",
+      "TC-B3-TEAM-028"
+    ],
+    "current_case_ids": [
+      "TC-TEAM-037",
+      "TC-TEAM-038",
+      "TC-TEAM-039",
+      "TC-TEAM-040"
+    ],
+    "note": "旧组合行按具体输入拆分；同CORE保留业务追溯，不把不同数据集称作一对一等价。"
+  },
+  {
+    "core": 107,
+    "prior_case_ids": [
+      "TC-B3-UD-001",
+      "TC-B3-UD-002",
+      "TC-B3-UD-003"
+    ],
+    "current_case_ids": [
+      "TC-UD-001",
+      "TC-UD-002",
+      "TC-UD-003",
+      "TC-UD-004",
+      "TC-UD-005",
+      "TC-UD-006",
+      "TC-UD-007"
+    ],
+    "note": "旧组合行按具体输入拆分；同CORE保留业务追溯，不把不同数据集称作一对一等价。"
+  },
+  {
+    "core": 108,
+    "prior_case_ids": [
+      "TC-B3-UD-004",
+      "TC-B3-UD-005",
+      "TC-B3-UD-006"
+    ],
+    "current_case_ids": [
+      "TC-UD-008",
+      "TC-UD-009",
+      "TC-UD-010",
+      "TC-UD-011",
+      "TC-UD-012",
+      "TC-UD-013",
+      "TC-UD-014",
+      "TC-UD-015",
+      "TC-UD-016",
+      "TC-UD-017",
+      "TC-UD-018"
+    ],
+    "note": "旧组合行按具体输入拆分；同CORE保留业务追溯，不把不同数据集称作一对一等价。"
+  },
+  {
+    "core": 109,
+    "prior_case_ids": [
+      "TC-B3-UD-007",
+      "TC-B3-UD-008",
+      "TC-B3-UD-009"
+    ],
+    "current_case_ids": [
+      "TC-UD-019",
+      "TC-UD-020",
+      "TC-UD-021",
+      "TC-UD-022",
+      "TC-UD-023",
+      "TC-UD-024",
+      "TC-UD-025",
+      "TC-UD-026",
+      "TC-UD-027",
+      "TC-UD-028"
+    ],
+    "note": "旧组合行按具体输入拆分；同CORE保留业务追溯，不把不同数据集称作一对一等价。"
+  },
+  {
+    "core": 110,
+    "prior_case_ids": [
+      "TC-B3-UTP-001",
+      "TC-B3-UTP-002",
+      "TC-B3-UTP-003"
+    ],
+    "current_case_ids": [
+      "TC-UT-001",
+      "TC-UT-002",
+      "TC-UT-003",
+      "TC-UT-004",
+      "TC-UT-005",
+      "TC-UT-006",
+      "TC-UT-007",
+      "TC-UT-008"
+    ],
+    "note": "旧组合行按具体输入拆分；同CORE保留业务追溯，不把不同数据集称作一对一等价。"
+  },
+  {
+    "core": 111,
+    "prior_case_ids": [
+      "TC-B3-UT-001",
+      "TC-B3-UT-002",
+      "TC-B3-UT-003"
+    ],
+    "current_case_ids": [
+      "TC-UT-009",
+      "TC-UT-010",
+      "TC-UT-011",
+      "TC-UT-012"
+    ],
+    "note": "旧组合行按具体输入拆分；同CORE保留业务追溯，不把不同数据集称作一对一等价。"
+  },
+  {
+    "core": 112,
+    "prior_case_ids": [
+      "TC-B3-UT-004",
+      "TC-B3-UT-005",
+      "TC-B3-UT-006"
+    ],
+    "current_case_ids": [
+      "TC-UT-013",
+      "TC-UT-014",
+      "TC-UT-015",
+      "TC-UT-016"
+    ],
+    "note": "旧组合行按具体输入拆分；同CORE保留业务追溯，不把不同数据集称作一对一等价。"
+  },
+  {
+    "core": 113,
+    "prior_case_ids": [
+      "TC-B3-UT-007",
+      "TC-B3-UT-008",
+      "TC-B3-UT-009"
+    ],
+    "current_case_ids": [
+      "TC-UT-017",
+      "TC-UT-018",
+      "TC-UT-019",
+      "TC-UT-020"
+    ],
+    "note": "旧组合行按具体输入拆分；同CORE保留业务追溯，不把不同数据集称作一对一等价。"
+  },
+  {
+    "core": 114,
+    "prior_case_ids": [
+      "TC-B3-UT-010",
+      "TC-B3-UT-011",
+      "TC-B3-UT-012"
+    ],
+    "current_case_ids": [
+      "TC-UT-021",
+      "TC-UT-022",
+      "TC-UT-023",
+      "TC-UT-024",
+      "TC-UT-025",
+      "TC-UT-026",
+      "TC-UT-027",
+      "TC-UT-028",
+      "TC-UT-029",
+      "TC-UT-030",
+      "TC-UT-031"
+    ],
+    "note": "旧组合行按具体输入拆分；同CORE保留业务追溯，不把不同数据集称作一对一等价。"
+  },
+  {
+    "core": 115,
+    "prior_case_ids": [
+      "TC-B3-UT-013",
+      "TC-B3-UT-014",
+      "TC-B3-UT-015"
+    ],
+    "current_case_ids": [
+      "TC-UT-032",
+      "TC-UT-033",
+      "TC-UT-034",
+      "TC-UT-035",
+      "TC-UT-036"
+    ],
+    "note": "旧组合行按具体输入拆分；同CORE保留业务追溯，不把不同数据集称作一对一等价。"
+  },
+  {
+    "core": 116,
+    "prior_case_ids": [
+      "TC-B3-UT-016",
+      "TC-B3-UT-017",
+      "TC-B3-UT-018"
+    ],
+    "current_case_ids": [
+      "TC-UT-037",
+      "TC-UT-038",
+      "TC-UT-039",
+      "TC-UT-040",
+      "TC-UT-041"
+    ],
+    "note": "旧组合行按具体输入拆分；同CORE保留业务追溯，不把不同数据集称作一对一等价。"
+  },
+  {
+    "core": 117,
+    "prior_case_ids": [
+      "TC-B3-UT-019",
+      "TC-B3-UT-020",
+      "TC-B3-UT-021"
+    ],
+    "current_case_ids": [
+      "TC-UT-042",
+      "TC-UT-043",
+      "TC-UT-044",
+      "TC-UT-045",
+      "TC-UT-046",
+      "TC-UT-047"
+    ],
+    "note": "旧组合行按具体输入拆分；同CORE保留业务追溯，不把不同数据集称作一对一等价。"
+  },
+  {
+    "core": 118,
+    "prior_case_ids": [
+      "TC-GAP-B3-001",
+      "TC-GAP-B3-002",
+      "TC-GAP-B3-003"
+    ],
+    "current_case_ids": [
+      "TC-COMMENT-001",
+      "TC-COMMENT-002",
+      "TC-COMMENT-003",
+      "TC-COMMENT-004",
+      "TC-COMMENT-014",
+      "TC-COMMENT-016"
+    ],
+    "note": "旧组合行按具体输入拆分；同CORE保留业务追溯，不把不同数据集称作一对一等价。"
+  },
+  {
+    "core": 119,
+    "prior_case_ids": [
+      "TC-GAP-B3-004",
+      "TC-GAP-B3-005",
+      "TC-GAP-B3-006"
+    ],
+    "current_case_ids": [
+      "TC-COMMENT-005",
+      "TC-COMMENT-006",
+      "TC-COMMENT-007",
+      "TC-COMMENT-008",
+      "TC-COMMENT-009",
+      "TC-COMMENT-010",
+      "TC-COMMENT-011",
+      "TC-COMMENT-012",
+      "TC-COMMENT-013",
+      "TC-COMMENT-015"
+    ],
+    "note": "旧组合行按具体输入拆分；同CORE保留业务追溯，不把不同数据集称作一对一等价。"
+  },
+  {
+    "core": 120,
+    "prior_case_ids": [
+      "TC-B1-A-004",
+      "TC-B1-A-005",
+      "TC-B1-A-006"
+    ],
+    "current_case_ids": [
+      "TC-AUDIT-001",
+      "TC-AUDIT-002",
+      "TC-AUDIT-003",
+      "TC-AUDIT-004",
+      "TC-AUDIT-005",
+      "TC-AUDIT-006",
+      "TC-AUDIT-007",
+      "TC-AUDIT-008",
+      "TC-AUDIT-012"
+    ],
+    "note": "旧组合行按具体输入拆分；同CORE保留业务追溯，不把不同数据集称作一对一等价。"
+  },
+  {
+    "core": 121,
+    "prior_case_ids": [
+      "TC-B1-A-007",
+      "TC-B1-A-008",
+      "TC-B1-A-009"
+    ],
+    "current_case_ids": [
+      "TC-AUDIT-009",
+      "TC-AUDIT-010",
+      "TC-AUDIT-011",
+      "TC-AUDIT-013"
+    ],
+    "note": "旧组合行按具体输入拆分；同CORE保留业务追溯，不把不同数据集称作一对一等价。"
+  }
+]

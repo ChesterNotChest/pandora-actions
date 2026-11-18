@@ -1,0 +1,13 @@
+{
+  "methods": 27,
+  "case_rows": 175,
+  "supplement_tests": 136,
+  "baseline_tests": 285,
+  "preserved_sections": [
+    "A",
+    "B",
+    "C",
+    "E"
+  ],
+  "scope": "Original evidence retained for unchanged source; supplemental runs cover changed source. No full backend rerun claimed."
+}
