@@ -206,4 +206,38 @@ class JournalReaderBoundaryTest {
         assertEquals(400, failure.status());
         assertEquals("VALIDATION_FAILED", failure.code());
     }
+
+    @Test
+    @DisplayName("下级分页：合法 size 1/2/50/99/100 原样传仓储，total/last 按边界判断")
+    void subordinateListPassesValidSizesToRepositoryAndComputesTotalLast() {
+        JournalRepository.Scope scope = new JournalRepository.Scope(7L, false, Set.of());
+        JournalView row = new JournalView(88L, "下级原文", 8L, DAY);
+        when(access.scope(ACTOR)).thenReturn(scope);
+        when(journals.countSubordinates(scope, 7L, DAY, DAY)).thenReturn(100L);
+        when(tags.journals(anyList())).thenAnswer(invocation -> invocation.getArgument(0));
+
+        for (int size : new int[]{1, 2, 50, 99, 100}) {
+            when(journals.pageSubordinates(scope, 7L, DAY, DAY, 0, size)).thenReturn(List.of(row));
+
+            var result = reader.subordinates(ACTOR, DAY, DAY, null, 0, size);
+
+            assertEquals(100L, result.total());
+            assertEquals(size, result.size());
+            assertEquals(size >= 100, result.last(), "total=100 时只有 size=100 的首页到末页");
+            assertEquals(1, result.items().size());
+            verify(journals).pageSubordinates(scope, 7L, DAY, DAY, 0, size);
+        }
+    }
+
+    @Test
+    @DisplayName("下级分页：size=0/101 返回 400，且不读取仓储、范围、标签与业务日期")
+    void subordinateListRejectsInvalidSizesBeforeRepositoryRead() {
+        for (int size : new int[]{0, 101}) {
+            BusinessException failure = assertThrows(BusinessException.class,
+                    () -> reader.subordinates(ACTOR, DAY, DAY, null, 0, size));
+            assertEquals(400, failure.status());
+            assertEquals("VALIDATION_FAILED", failure.code());
+        }
+        verifyNoInteractions(journals, users, access, tags, dates);
+    }
 }
