@@ -730,6 +730,7 @@ class FieldCalendarPageState extends State<FieldCalendarPage>
     final HeaderAction people = HeaderAction(
       glyph: PaperGlyph.person,
       semanticLabel: '人员查找',
+      label: '人员',
       tooltip: '人员查找',
       onPressed: () => unawaited(
         openPeopleLookup(
@@ -759,12 +760,14 @@ class FieldCalendarPageState extends State<FieldCalendarPage>
         : HeaderAction(
             glyph: PaperGlyph.tasks,
             semanticLabel: '个人十大任务',
+            label: '十大',
             tooltip: '个人十大任务',
             onPressed: personalTopTasks,
           );
     final HeaderAction overview = HeaderAction(
       glyph: PaperGlyph.list,
       semanticLabel: '授权任务总表',
+      label: '总表',
       tooltip: '授权任务总表',
       onPressed: () => context.push(FieldRoutes.taskOverview),
     );
@@ -773,6 +776,7 @@ class FieldCalendarPageState extends State<FieldCalendarPage>
         : HeaderAction(
             glyph: PaperGlyph.plus,
             semanticLabel: '新建任务',
+            label: '新建',
             tooltip: '新建任务',
             onPressed: createTask,
           );
@@ -838,8 +842,10 @@ class FieldCalendarPageState extends State<FieldCalendarPage>
             PaperIconButton(
               glyph: action.glyph,
               semanticLabel: action.semanticLabel,
+              label: action.label,
               tooltip: action.tooltip,
               onPressed: action.onPressed,
+              enabled: action.enabled,
             ),
         ],
       ),
@@ -854,6 +860,7 @@ class FieldCalendarPageState extends State<FieldCalendarPage>
           onBackToCurrentMonth: () => _scrollToMonth(controller.today),
         ),
         automaticallyImplyLeading: false,
+        showActionLabels: true,
         actions: stackActions ? const [] : actions,
         bottomHeight: 48,
         bottom: actionRow(stackActions ? actions : const []),
@@ -867,6 +874,7 @@ class FieldCalendarPageState extends State<FieldCalendarPage>
         contextWidget: CalendarWeekRange(weekStart: controller.weekStart),
         showBack: true,
         onBack: () => controller.goBackOneLevel(),
+        showActionLabels: true,
         actions: stackOverview ? <HeaderAction>[?create] : actions,
         bottomHeight: 48,
         bottom: actionRow(
@@ -897,6 +905,7 @@ class FieldCalendarPageState extends State<FieldCalendarPage>
       ),
       showBack: true,
       onBack: () => controller.goBackOneLevel(),
+      showActionLabels: true,
       actions: stackDayActions ? <HeaderAction>[?create] : actions,
       bottomHeight: 48,
       bottom: actionRow(

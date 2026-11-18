@@ -10,8 +10,8 @@ Spec: [spec.md](spec.md)
 
 - Test/check:
   - [X] pandora_actions/test/admin/audit/admin_audit_page_test.dart::adminRouteShowsSystemLogListNotRuntimeFacts
-  - [X] pandora_actions/test/admin/shell/admin_nav_test.dart::systemGroupContainsSystemLogAndSystemInfo
-- Assertion scope: `/audit` 显示“系统日志”和筛选/列表，不含平台/构建/渲染器；系统分组同时有系统信息与系统日志。
+  - [X] pandora_actions/test/admin/shell/admin_nav_test.dart::systemGroupContainsOnlySystemLog
+- Assertion scope: `/audit` 显示“系统日志”和筛选/列表，不含平台/构建/渲染器；系统分组只保留系统日志入口，不再混入系统信息。
 
 #### Scenario: 非管理员被拒绝
 
@@ -28,7 +28,7 @@ Spec: [spec.md](spec.md)
 #### Scenario: 仅 Web 管理端提供入口
 
 - Test/check:
-  - [X] pandora_actions/test/admin/shell/admin_nav_test.dart::systemGroupContainsSystemLogAndSystemInfo
+  - [X] pandora_actions/test/admin/shell/admin_nav_test.dart::systemGroupContainsOnlySystemLog
 - Assertion scope: Web 管理端仅在管理员导航出现“系统日志”；APP 不新增审计页面/入口，员工端原日历与日志补写入口不变。
 - Coverage note: 现有 admin 导航测试只覆盖 Web 管理端入口；APP 入口缺失是客户端范围约束，不新增 APP 测试，也不改员工端业务。
 
@@ -68,7 +68,7 @@ Spec: [spec.md](spec.md)
 #### Scenario: 紧凑筛选保留应用语义
 
 - Test/check:
-  - [X] pandora_actions/test/admin/audit/admin_audit_page_test.dart::compactFiltersKeepExplicitApply
+  - [X] pandora_actions/test/admin/audit/admin_audit_page_test.dart::filtersShowFullDatesAndKeepExplicitApplyAt$width
 - Assertion scope: 宽屏筛选压缩为单行/自然换行，仍保留“应用筛选/重置”，不变成选择即查；窄屏不裁掉筛选字段。
 
 ### Requirement: 系统日志页面呈现真实加载空态与失败态
@@ -120,14 +120,16 @@ Spec: [spec.md](spec.md)
 #### Scenario: 展开安全详情
 
 - Test/check:
-  - [X] pandora_actions/test/admin/audit/admin_audit_detail_test.dart::expandedDetailShowsStructuredFieldsWithoutDiffOrRaw
-- Assertion scope: 展开显示操作者快照、动作、目标/关联、业务时间与 UTC 毫秒、结果、白名单详情（修改字段/新值/内容摘要）；不出现 before/after、原始请求/响应或完整长正文。
+  - [ ] 现有 `expandedDetailRendersBeforeAndAfterJsonTrees` 断言的行为与主规格相反，不能作为本场景覆盖
+- Assertion scope: 主规格要求展开详情不出现前后差异；现有实现与测试会渲染 before/after JSON 树。
+- Coverage note: **规格与实现冲突，待产品确认**。`admin_audit_detail_test.dart::expandedDetailRendersBeforeAndAfterJsonTrees` 明确断言 `audit-json-tree-before/after` 与字段值存在，与本场景「不出现前后差异或原始载荷」相反；本 PR 不改实现、不改主规格，只把该场景标为未覆盖。
 
 #### Scenario: 复制脱敏记录
 
 - Test/check:
-  - [X] pandora_actions/test/admin/audit/admin_audit_detail_test.dart::copyProducesRedactedStructuredText
-- Assertion scope: 复制得到脱敏后的结构化文本，含字段名与安全值；不含原始 JSON/请求/响应、密码/token/证件/电话或完整长正文。
+  - [X] pandora_actions/test/admin/audit/admin_audit_detail_test.dart::copyProducesRedactedJsonSnapshotText
+- Assertion scope: 剪贴板得到脱敏后的结构化字段文本（含 `"name"`/`"status"` 等字段名与安全值），不含 `requestBody`/`responseBody`/`password`/`token` 等原始载荷与敏感字段。
+- Coverage note: 测试断言的是白名单字段文本，不校验完整长正文的截断。
 
 #### Scenario: 列表无敏感载荷
 
@@ -138,7 +140,7 @@ Spec: [spec.md](spec.md)
 #### Scenario: 详情截断提示
 
 - Test/check:
-  - [X] pandora_actions/test/admin/audit/admin_audit_detail_test.dart::truncationMarkerIsVisible
+  - [X] pandora_actions/test/admin/audit/admin_audit_detail_test.dart::truncationMarkersAreVisibleForBothSnapshots
 - Assertion scope: 服务端 `detailsTruncated`/entry `truncated` 为真时页面显示明确截断提示，不把截断内容伪装成完整记录。
 
 ### Requirement: 系统日志页面提供最近52周操作结果热力图

@@ -134,6 +134,18 @@ Spec: [spec.md](spec.md)
 
 ### Requirement: 共享日志 marker 与日周月任务布局
 
+#### Scenario: 人员详情卡与日历布局
+
+- Test/check:
+  - [X] pandora_actions/test/field/person_calendar/person_calendar_layout_test.dart::personDetailFirstWith358x396BoundedCalendarAndInternalScroll
+  - [X] pandora_actions/test/field/person_calendar/person_calendar_layout_test.dart::compactMonthCardKeeps3Lanes11TaskSize88RowAndThreeFullWeeks
+  - [X] pandora_actions/test/field/person_calendar/person_calendar_layout_test.dart::sixWeekMonthUsesSameBoundedCardAndScroll
+  - [X] pandora_actions/test/field/person_calendar/person_calendar_week_test.dart::weekReusesOwnSwimlanesAndJournalDayAxis
+  - [X] pandora_actions/test/field/person_calendar/person_calendar_day_log_test.dart::dayViewReusesOriginalDayTaskList
+  - [X] pandora_actions/test/field/person_calendar/person_calendar_month_journal_test.dart::selectedDayMonthListAndMondayStatsKeepSeparateLabels
+- Assertion scope: 日历卡高 396、宽不超过 358，联系方式/完成率卡在日历卡上方，月视图使用共享连续月历且有内部滚动；月视图 3 lane、周行 88、任务字 11px、390×844 至少 3 个完整周日期；6 周月只改变滚动位置且仍为 396/3 lane/88/11px；周视图复用共享 `CalendarWeekView`、全天泳道与日志日轴；日视图复用共享 `CalendarDayView`/日任务列表；selectedDay 所属月日志列表在日历卡外并与完成率月份标签分离。
+- Coverage note: 没有单条用例覆盖全部布局细节；月卡“以 selectedDay 附近为初始位置”没有直接读取初始滚动偏移，3 个完整周只由月视图用例证明。日任务列表用例只证明共享日视图与 1 条任务可见，没有断言至少 3 个常规任务行。
+
 #### Scenario: 有日志的日期
 
 - Test/check:
@@ -506,7 +518,7 @@ Spec: [spec.md](spec.md)
   - [X] `pandora_actions/test/field/calendar/field_calendar_page_test.dart::selfMonthViewKeepsButterTodayAndNoJournalDecorator`
   - [X] `pandora_actions/test/field/calendar/field_calendar_page_test.dart::selfWeekViewRemainsReachable`
   - [X] `pandora_actions/test/field/calendar/field_calendar_page_test.dart::selfDayViewRemainsReachable`
-  - [X] `pandora_actions/test/field/calendar/calendar_period_swipe_test.dart::上下滑动翻月、左右滑动翻周与翻日，保持层级并更新日期查询`
+  - [X] pandora_actions/test/field/calendar/calendar_period_swipe_test.dart::上下连续滚动跨月、左右滑动翻周与翻日，保持层级并更新日期查询
   - [X] `pandora_actions/test/field/calendar/calendar_week_grid_test.dart::weekGrid_verticalScrollDoesNotChangeWeek`
 - Assertion scope: 本人月视图无 `JournalDayMarker`/目标日志动作且今天日期格存在；日→周→日路径可到达 `CalendarWeekView`/`CalendarDayView`。本人日历纵滑翻月、横滑翻周/翻日测试断言视图层级和查询范围；周视图纵向滚动测试断言滚动偏移增加、查询调用数不变、七个日期轴仍在。
 - Coverage note: 没有直接以待测 key 断言本人主日历“不存在目标人员资料卡”；该行为由本人页面既有结构和 `selfMonthView...` 的无目标日志装饰断言间接覆盖。新增的人员详情横滑测试不运行本人主日历路径，主日历回归由上述既有测试守护。
@@ -517,9 +529,8 @@ Spec: [spec.md](spec.md)
 
 - Test/check:
   - [X] pandora_actions/test/field/person_calendar/person_detail_avatar_test.dart::人员详情从统一认证端口显示真实头像
-  - [ ] pandora_actions/test/field/person_calendar/person_detail_avatar_test.dart::详情真实头像加载时姓名与职位保持原数据（planned, 未创建）
-- Assertion scope: 人员详情头像槽内部渲染真实 `Image`，不出现文字回退，无异常；现有 locator 未断言姓名文本或职位。
-- Coverage note: 同文件另一用例只断言 `person-detail-name` key 存在，未断言其文本；`person-detail-position` 没有断言。待创建的计划用例用于覆盖“姓名与职位仍按原数据呈现”。
+  - [X] pandora_actions/test/field/person_calendar/person_detail_avatar_test.dart::详情真实头像加载时姓名与职位保持原数据
+- Assertion scope: 人员详情头像槽内部渲染真实 `Image`，不出现文字回退；姓名文本仍为「张三」、职位文本仍为「员工」；认证端口以目标 id `77` 读取头像（`77:cached`），无异常。
 
 #### Scenario: 无头像或失败
 
@@ -533,6 +544,24 @@ Spec: [spec.md](spec.md)
 
 - Test/check:
   - [X] pandora_actions/test/field/person_calendar/person_detail_avatar_test.dart::人员详情已有头像槽使用统一头像组件并保留文字回退
-  - [ ] pandora_actions/test/field/person_calendar/person_detail_avatar_test.dart::头像三态下日历任务与滚动布局不变（planned, 未创建）
-- Assertion scope: 头像测试在真实人员日历页中加载任务数据并断言 `takeException()` 为空；姓名存在。
-- Coverage note: 只证明页面可加载、无异常；没有对日历几何、任务列表或滚动位置在头像三态下保持不变的断言。
+  - [X] pandora_actions/test/field/person_calendar/person_detail_avatar_test.dart::头像加载、成功、失败三态下日历任务与滚动布局不变
+- Assertion scope: 同一已授权页面依次处于头像读取挂起、真实图片成功、读取失败三种状态；日历卡矩形、月任务条矩形与月历内部滚动 offset 在三种状态下完全相同。挂起和失败时显示文字回退，成功时显示真实 `Image`；测试结束无异常。
+- Coverage note: 三态通过同一页面的 pending→success→failure 转换覆盖，没有分别重建三个独立页面；几何断言使用 `Rect` 与滚动 offset，未做像素截图比对。
+
+### Requirement: 人员工作月历连续浏览
+
+#### Scenario: 连续跨月并返回
+
+- Test/check:
+  - [X] pandora_actions/test/field/person_calendar/person_calendar_continuous_mode_test.dart::员工日历双向连续跨月，页面外壳稳定且按目标人员取日志
+  - [X] pandora_actions/test/field/person_calendar/person_calendar_continuous_mode_test.dart::大字号员工日历跨年连续滚动，短拖不吸附
+- Assertion scope: 390×844 下不出现“上下滑动查看整月”提示；向下拖动 600 后滚动偏移增加超过 250，日历卡矩形不变，日志请求使用目标人员 id 且已请求 2026-10 之后的月份；反向拖动 600 后偏移减少超过 250 且卡片矩形不变。360×800/1.3 下短拖 25 像素不吸附、松手保持落点；连续五次向下滚动已请求 2027 年，七次向上后偏移小于初始值。
+- Coverage note: 两条用例只断言滚动偏移、卡片位置与日志请求月份；没有断言新可见月份的任务条/日志 marker 数量或内容正确，也没有逐月验证跨年日期连续性。“保留实际落点”由短拖偏移近似证明，没有断言连续滚动停止后的精确落点。
+
+#### Scenario: 目标人员权限变化
+
+- Test/check:
+  - [X] pandora_actions/test/field/person_calendar/person_calendar_window_loading_test.dart::windowSwitch403_clearsPreviousAuthorizedData
+  - [X] pandora_actions/test/field/person_calendar/person_calendar_continuous_mode_test.dart::连续滚动时日志读取被拒绝清空旧授权内容
+- Assertion scope: 403 用例通过上一月按钮切换窗口，页面进入整页“没有访问权限”，身份、联系方式、完成率、日历卡、日志 marker、姓名/电话/邮箱与旧任务条全部消失。连续滚动用例先在 10 月完成授权渲染并确认姓名、任务条和日志 marker 在场，再把 11 月日志读取改为 `permissionDenied`，通过真实纵向滚动触发新月份窗口；页面进入整页“没有访问权限”，同样的旧授权内容全部消失且无异常。
+- Coverage note: 连续滚动路径只注入日志源拒绝；任务源拒绝会走同一 `_deny` 清空合同，但没有在滚动路径单独注入验证。窗口切换路径的 403 用例仍保留。

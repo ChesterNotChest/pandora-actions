@@ -47,12 +47,14 @@ class _TaskOverviewPageState extends State<TaskOverviewPage> {
   final _items = <OverviewTask>[];
   late final Set<TaskStatus> _selected;
   late OverviewScope _scope;
-  OverviewEventType _eventType = OverviewEventType.all;
   bool _loading = false, _last = false, _loaded = false;
   int _next = 0, _generation = 0;
   String? _error;
   final _search = TextEditingController();
   final _scroll = ScrollController();
+
+  /// 状态是多选，菜单在每次切换后保持展开；否则每选一个状态都要重新打开。
+  final _statusMenu = MenuController();
   Timer? _searchTimer;
   OverviewPeriod _period = OverviewPeriod.all;
 
@@ -78,7 +80,6 @@ class _TaskOverviewPageState extends State<TaskOverviewPage> {
       _searchTimer?.cancel();
       _search.clear();
       _scope = widget.initialScope;
-      _eventType = OverviewEventType.all;
       _period = OverviewPeriod.all;
       _selected
         ..clear()
@@ -134,7 +135,6 @@ class _TaskOverviewPageState extends State<TaskOverviewPage> {
               statuses: Set.of(_selected),
               keyword: _search.text.trim(),
               scope: _scope,
-              eventType: _eventType,
               period: _period,
             );
       if (!mounted || generation != _generation) return;
@@ -172,13 +172,18 @@ class _TaskOverviewPageState extends State<TaskOverviewPage> {
     if (mounted) await _refresh();
   }
 
-  void _filterChanged(VoidCallback update) {
+  void _filterChanged(VoidCallback update, {bool keepStatusMenu = false}) {
     _searchTimer?.cancel();
-    FocusManager.instance.primaryFocus?.unfocus();
+    // 状态菜单是常驻多选：切状态时不能抢走菜单焦点，否则菜单会被收起。
+    if (!keepStatusMenu) FocusManager.instance.primaryFocus?.unfocus();
     setState(update);
     if (_scroll.hasClients) _scroll.jumpTo(0);
     unawaited(_refresh());
   }
+
+  void _toggleStatus(TaskStatus status) => _filterChanged(() {
+    if (!_selected.remove(status)) _selected.add(status);
+  }, keepStatusMenu: true);
 
   String get _statusLabel => _selected.length == TaskStatus.values.length
       ? '全部状态'
@@ -196,6 +201,7 @@ class _TaskOverviewPageState extends State<TaskOverviewPage> {
       showBack: true,
       onBack: () =>
           context.canPop() ? context.pop() : context.go(FieldRoutes.calendar),
+      showActionLabels: true,
     ),
     onRefresh: _refresh,
     child: ListView(
@@ -213,9 +219,13 @@ class _TaskOverviewPageState extends State<TaskOverviewPage> {
             ),
             suffixIcon: _search.text.isEmpty
                 ? null
-                : IconButton(
+                : PaperIconButton(
+                    glyph: PaperGlyph.close,
+                    semanticLabel: '清空搜索',
+                    label: '清空',
                     tooltip: '清空搜索',
-                    icon: const PaperIcon(PaperGlyph.close, size: 20),
+                    size: 20,
+                    hitSize: 40,
                     onPressed: () {
                       _search.clear();
                       _searchChanged('');
@@ -235,22 +245,48 @@ class _TaskOverviewPageState extends State<TaskOverviewPage> {
           child: Row(
             spacing: 8,
             children: [
-              PopupMenuButton<TaskStatus>(
-                key: const ValueKey('status-dropdown'),
-                tooltip: '选择任务状态',
-                onSelected: (status) => _filterChanged(() {
-                  if (!_selected.remove(status)) _selected.add(status);
-                }),
-                itemBuilder: (_) => [
+              MenuAnchor(
+                controller: _statusMenu,
+                useRootOverlay: true,
+                menuChildren: [
                   for (final status in TaskStatus.values)
-                    CheckedPopupMenuItem(
-                      value: status,
+                    Semantics(
                       checked: _selected.contains(status),
-                      key: ValueKey('filter-${status.name}'),
-                      child: Text(status.label),
+                      child: MenuItemButton(
+                        key: ValueKey('filter-${status.name}'),
+                        // 多选状态时不关闭，用户可以连续切换多个状态。
+                        closeOnActivate: false,
+                        onPressed: () => _toggleStatus(status),
+                        leadingIcon: SizedBox(
+                          width: 18,
+                          child: _selected.contains(status)
+                              ? const PaperIcon(PaperGlyph.check, size: 18)
+                              : null,
+                        ),
+                        child: Text(status.label),
+                      ),
                     ),
+                  const Divider(height: 1),
+                  MenuItemButton(
+                    key: const ValueKey('status-done'),
+                    onPressed: _statusMenu.close,
+                    child: const Text('完成'),
+                  ),
                 ],
-                child: _filterLabel('状态', _statusLabel),
+                builder: (context, controller, child) => Semantics(
+                  button: true,
+                  label: '状态筛选，当前 $_statusLabel',
+                  child: InkWell(
+                    key: const ValueKey('status-dropdown'),
+                    borderRadius: BorderRadius.circular(8),
+                    onTap: () {
+                      // 菜单外点击会先关闭菜单；再次点锚点视为重新打开。
+                      // 已展开时保持展开，关闭请点「完成」或菜单外区域。
+                      if (!controller.isOpen) controller.open();
+                    },
+                    child: _filterLabel('状态', _statusLabel),
+                  ),
+                ),
               ),
               if (widget.allowScopeChange)
                 PopupMenuButton<OverviewScope>(
@@ -268,21 +304,6 @@ class _TaskOverviewPageState extends State<TaskOverviewPage> {
                   ],
                   child: _filterLabel('范围', _scope.label),
                 ),
-              PopupMenuButton<OverviewEventType>(
-                key: const ValueKey('event-type-dropdown'),
-                tooltip: '选择事件类型',
-                onSelected: (value) => _filterChanged(() => _eventType = value),
-                itemBuilder: (_) => [
-                  for (final eventType in OverviewEventType.values)
-                    CheckedPopupMenuItem(
-                      value: eventType,
-                      checked: _eventType == eventType,
-                      key: ValueKey('event-${eventType.name}'),
-                      child: Text(eventType.label),
-                    ),
-                ],
-                child: _filterLabel('事件类型', _eventType.label),
-              ),
               PopupMenuButton<OverviewPeriod>(
                 key: const ValueKey('period-dropdown'),
                 tooltip: '选择任务活动时间',
@@ -304,7 +325,6 @@ class _TaskOverviewPageState extends State<TaskOverviewPage> {
                     ..clear()
                     ..addAll(TaskStatus.values);
                   _scope = widget.initialScope;
-                  _eventType = OverviewEventType.all;
                   _period = OverviewPeriod.all;
                 }),
                 child: const Text('重置筛选'),

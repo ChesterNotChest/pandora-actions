@@ -74,6 +74,13 @@ class TaskDetailBodyState extends State<TaskDetailBody> {
   bool _visibilityScheduled = false;
   bool _moveAttempted = false;
 
+  /// 进入详情时登记的原入口；页面重建（状态变更、可见性回调）不得改写它。
+  ///
+  /// 典型来源是 `FieldRouteOriginScope` 的登记簿：任务详情是根 Navigator 上的
+  /// 覆盖层，读不到外壳栏状态；原入口在**进入时**取一次，之后无论审核、驳回、
+  /// 申请验收还是编辑重建页面，都按同一份记录返回。
+  String? _origin;
+
   /// 页面此刻是否真的可见（声明值 ∧ 路由值），用于加载与空态判断。
   bool get _effectiveVisible => _declaredVisible && _routeVisible;
 
@@ -101,6 +108,8 @@ class TaskDetailBodyState extends State<TaskDetailBody> {
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
+    // 只补一次；已有值后不再被重建改写（状态变更后返回目标保持不变）。
+    _origin ??= TaskDetailReturn.originLocation(context, source: widget.source);
     final bool visible = FieldPageVisibilityScope.isPageVisible(context);
     if (_declaredVisible != visible) {
       setState(() => _declaredVisible = visible);
@@ -187,7 +196,7 @@ class TaskDetailBodyState extends State<TaskDetailBody> {
       return;
     }
     if (!mounted) return;
-    TaskDetailReturn.goBack(context, source: widget.source);
+    TaskDetailReturn.goBack(context, source: widget.source, origin: _origin);
   }
 
   // ------------------------------------------------------------------ 动作
@@ -253,20 +262,21 @@ class TaskDetailBodyState extends State<TaskDetailBody> {
       injected();
       return;
     }
-    TaskDetailReturn.goBack(context, source: widget.source);
+    TaskDetailReturn.goBack(context, source: widget.source, origin: _origin);
   }
 
   // ------------------------------------------------------------------ 构建
 
   @override
   Widget build(BuildContext context) {
-    // 系统返回与页眉返回走同一条路径：有未保存修改时先确认，不静默丢弃草稿。
-    // 有来源栈且无草稿时正常弹回；有草稿或深链没有来源栈时，
-    // 交给 `_handleBack` 确认草稿或选择业务落点。
+    // 系统返回与页眉返回走同一判定：承载本页的 Navigator 还能弹才允许系统
+    // 直接弹栈；否则由 `_handleBack` 确认草稿或按登记的原入口离开。
+    // 不能只看 `ModalRoute.isFirst`：原生覆盖层与 go_router overlay 的栈层级
+    // 不同，二者必须给出同一个答案，且最后一份页面不能被弹成「退出应用」。
     return PopScope<Object?>(
       canPop:
           !_controller.hasUnsavedDraft &&
-          !(ModalRoute.of(context)?.isFirst ?? true),
+          TaskDetailReturn.canPopNatively(context),
       onPopInvokedWithResult: (bool didPop, Object? _) {
         if (didPop) return;
         unawaited(_handleBack());
@@ -274,7 +284,13 @@ class TaskDetailBodyState extends State<TaskDetailBody> {
       child: FieldPageFrame(
         artMotif: CheerfulMotif.checklist,
         // 页眉只保留必要返回导航：不显示「任务详情」这类页面类型标题，也不放刷新入口。
-        header: PageHeader(showBack: true, onBack: _handleBack),
+        header: PageHeader(
+          showBack: true,
+          onBack: _handleBack,
+          showActionLabels: true,
+          // 无权限状态下正文已有文字「返回」；页眉用「上一页」避免同屏重名。
+          backLabel: '上一页',
+        ),
         isVisible: _declaredVisible,
         onRefresh: _controller.refresh,
         onVisibilityChanged: _onFrameVisibility,
@@ -701,6 +717,8 @@ class _FailureBanner extends StatelessWidget {
                 PaperIconButton(
                   glyph: PaperGlyph.close,
                   semanticLabel: '关闭提示',
+                  label: '关闭',
+                  tooltip: '关闭提示',
                   onPressed: onDismiss,
                 ),
             ],

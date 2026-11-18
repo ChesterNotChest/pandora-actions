@@ -202,6 +202,7 @@ class _FieldPersonalTopTasksPageState extends State<FieldPersonalTopTasksPage> {
       HeaderAction(
         glyph: PaperGlyph.back,
         semanticLabel: '返回视图',
+        label: '返回',
         tooltip: '返回视图',
         onPressed: _returnToView,
       ),

@@ -424,12 +424,13 @@ void main() {
       expect(unsaved.properties.label, '2026.02.04 周三 未保存日志');
     });
 
-    testWidgets('真实零值显示 0 并说明不是读取失败', (tester) async {
+    testWidgets('真实零值显示 0 且不冒充读取失败或解释性空态', (tester) async {
       await pumpProfile(tester, repository: FakeProfileRepository());
 
       expect(workloadValue(tester).data, '0');
       expect(find.text('本月已保存 0 天（共 28 天）'), findsOneWidget);
-      expect(find.byKey(ProfileOverviewSection.zeroNoteKey), findsOneWidget);
+      // 现行规格不显示「本月没有保存过日志」等解释性空态文案。
+      expect(find.byKey(ProfileOverviewSection.zeroNoteKey), findsNothing);
       expect(find.text('本月统计读取失败'), findsNothing);
     });
 

@@ -100,7 +100,7 @@ void main() {
         expect(
           actual,
           original,
-          reason: 'classic $page ${brightness.name} 应与 ed07cfef 使用相同数据和字体的渲染一致',
+          reason: 'classic $page ${brightness.name} 应与 origin/dev 28284678 使用相同数据和字体的渲染一致',
         );
         await tester.pumpWidget(const SizedBox.shrink());
       }

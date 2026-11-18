@@ -3,7 +3,6 @@ package com.pandora.server.tests;
 import com.pandora.server.requests.TaskCreateRequest;
 import com.pandora.server.requests.TaskDetailResponse;
 import com.pandora.server.requests.TaskEditRequest;
-import com.pandora.server.requests.TaskSource;
 import com.pandora.server.requests.TaskSummaryResponse;
 import com.pandora.server.schema.Task;
 import com.pandora.server.schema.TaskStatus;
@@ -28,18 +27,16 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * 任务结构合同：五态/两来源取值集合、任务表没有来源/进度/优先级列、
+ * 任务结构合同：五态取值集合、任务表没有来源/进度/优先级列、
  * 派生截止列不进入接口、审核范围没有部署期开关。
  */
 class TaskSchemaContractTest {
 
     @Test
-    @DisplayName("任务状态恰好五态、来源恰好两值，且不存在优先级取值")
-    void taskStatusAndSourceValueSetsAreClosed() {
+    @DisplayName("任务状态恰好五态，且不存在优先级取值")
+    void taskStatusValueSetIsClosed() {
         assertEquals(Set.of("PENDING_REVIEW", "REJECTED", "IN_PROGRESS", "TO_BE_CLOSED", "CLOSED"),
                 Arrays.stream(TaskStatus.values()).map(Enum::name).collect(Collectors.toSet()));
-        assertEquals(Set.of("COMPANY", "PERSONAL"),
-                Arrays.stream(TaskSource.values()).map(Enum::name).collect(Collectors.toSet()));
     }
 
     @Test

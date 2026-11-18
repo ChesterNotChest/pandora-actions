@@ -217,6 +217,7 @@ class _FieldProfilePageState extends State<FieldProfilePage> {
           showBack: true,
           contextLabel: _controller.user?.name ?? '本人',
           onBack: _closeSection,
+          showActionLabels: true,
         );
     }
   }

@@ -2,6 +2,11 @@ package com.pandora.server.tests;
 
 import com.pandora.server.services.AuditSnapshot;
 import com.pandora.server.services.AuditSnapshotCodec;
+import com.pandora.server.services.AuditSnapshots;
+import com.pandora.server.schema.Task;
+import com.pandora.server.schema.User;
+import com.pandora.server.schema.Journal;
+import com.pandora.server.schema.Comment;
 import org.junit.jupiter.api.Test;
 
 import java.util.Map;
@@ -11,6 +16,8 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 
 /**
  * 操作前/操作后 JSON 快照的安全边界与编码。
@@ -20,6 +27,56 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * before_json/after_json 取代。
  */
 class AuditSnapshotTest {
+
+    @Test
+    void snapshotsCaptureSafeTaskUserAndJournalChanges() {
+        Task task = mock(Task.class);
+        User user = mock(User.class);
+        Journal journal = mock(Journal.class);
+        when(task.getName()).thenReturn("原任务", "新任务");
+        when(user.getRealName()).thenReturn("原姓名", "新姓名");
+        String oldText = "旧内容" + "甲".repeat(100);
+        String newText = "新内容" + "乙".repeat(100);
+        when(journal.getContent()).thenReturn(oldText, newText);
+
+        AuditSnapshot taskBefore = AuditSnapshots.task(task, 1, 0);
+        AuditSnapshot taskAfter = AuditSnapshots.task(task, 1, 0);
+        AuditSnapshot userBefore = AuditSnapshots.user(user);
+        AuditSnapshot userAfter = AuditSnapshots.user(user);
+        AuditSnapshot journalBefore = AuditSnapshots.journal(journal, 0, 0);
+        AuditSnapshot journalAfter = AuditSnapshots.journal(journal, 0, 0);
+
+        assertEquals("原任务", taskBefore.values().get("name"));
+        assertEquals("新任务", taskAfter.values().get("name"));
+        assertEquals("原姓名", userBefore.values().get("realName"));
+        assertEquals("新姓名", userAfter.values().get("realName"));
+        assertTrue(((String) journalBefore.values().get("contentSummary")).startsWith("旧内容"));
+        assertTrue(((String) journalAfter.values().get("contentSummary")).startsWith("新内容"));
+        assertFalse(journalBefore.values().containsValue(oldText));
+        assertFalse(journalAfter.values().containsValue(newText));
+    }
+
+    @Test
+    void journalAndCommentSummariesNeverContainCompleteBodies() {
+        Journal journal = mock(Journal.class);
+        Comment comment = mock(Comment.class);
+        for (String body : java.util.List.of("短", "简短内容", "较长内容".repeat(50))) {
+            when(journal.getContent()).thenReturn(body);
+            when(comment.getComment()).thenReturn(body);
+            AuditSnapshot journalSnapshot = AuditSnapshots.journal(journal, 0, 0);
+            AuditSnapshot commentSnapshot = AuditSnapshots.comment(comment);
+            String journalSummary = (String) journalSnapshot.values().get("contentSummary");
+            String commentSummary = (String) commentSnapshot.values().get("contentSummary");
+            assertNotNull(journalSummary);
+            assertNotNull(commentSummary);
+            assertFalse(journalSummary.equals(body));
+            assertFalse(commentSummary.equals(body));
+            assertTrue(journalSummary.endsWith("…"));
+            assertTrue(commentSummary.endsWith("…"));
+            assertTrue(journalSnapshot.truncated());
+            assertTrue(commentSnapshot.truncated());
+        }
+    }
 
     @Test
     void keepsScalarBusinessFieldsInInsertionOrder() {

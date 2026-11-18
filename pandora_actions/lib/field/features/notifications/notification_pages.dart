@@ -206,6 +206,7 @@ class _ListState extends State<NotificationListPage> {
       showCheerfulArt: false,
       showBack: true,
       onBack: () => notificationBack(context, FieldRoutes.home),
+      showActionLabels: true,
     ),
     onRefresh: () => _load(reset: true),
     child: Column(
@@ -667,6 +668,7 @@ class _DetailState extends State<NotificationDetailPage> {
         showCheerfulArt: false,
         showBack: true,
         onBack: () => notificationBack(context, FieldRoutes.notifications),
+        showActionLabels: true,
       ),
       onRefresh: _load,
       child: ListView(

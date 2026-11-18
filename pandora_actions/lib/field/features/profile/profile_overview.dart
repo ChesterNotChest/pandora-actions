@@ -368,21 +368,11 @@ class ProfileOverviewSection extends StatelessWidget {
                     Expanded(
                       child: Padding(
                         padding: const EdgeInsets.only(bottom: AppSpace.xxs),
-                        child: Text('个不同任务', style: text.dense),
+                        child: Text('个已完成任务', style: text.dense),
                       ),
                     ),
                   ],
                 ),
-              if (stats.savedDays.isEmpty) ...<Widget>[
-                const SizedBox(height: AppSpace.xs),
-                ReadOnlyText(
-                  stats.workloadAvailable
-                      ? '本月还没有保存过日志，因此活跃度与工作量都是 0。'
-                      : '本月还没有保存过日志，因此活跃度是 0。',
-                  key: zeroNoteKey,
-                  style: text.dense,
-                ),
-              ],
             ],
           );
 

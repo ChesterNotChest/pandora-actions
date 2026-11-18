@@ -14,9 +14,6 @@ import java.util.List;
  *
  * <p>不含优先级与紧急程度：两者的概念与字段已废除，也不由其它数据推导出替代取值。
  *
- * <p>{@code source} 是相对<b>发起本次读取的用户</b>算出的判定，因此同一条任务对不同
- * 用户可以得到不同取值 —— 这正是它不能是存储列的原因。
- *
  * <p>{@code assigneeIds} 只含用户标识，不含姓名：姓名由用户模块的读取接口提供，
  * 不在关系模块里复制一份可能过期的副本。关联人不等于创建者，也不自动成为审核人。
  *
@@ -32,7 +29,6 @@ public record TaskDetailResponse(
         String name,
         String detail,
         TaskStatus status,
-        TaskSource source,
         long creatorId,
         Instant startTime,
         Instant endTime,
@@ -51,26 +47,26 @@ public record TaskDetailResponse(
         boolean allDay,
         boolean reviewEligible
 ) {
-    public TaskDetailResponse(long id, String name, String detail, TaskStatus status, TaskSource source,
+    public TaskDetailResponse(long id, String name, String detail, TaskStatus status,
                               long creatorId, Instant startTime, Instant endTime, Instant completedTime,
                               Instant createdTime, List<Long> assigneeIds) {
-        this(id, name, detail, status, source, creatorId, startTime, endTime, completedTime,
+        this(id, name, detail, status, creatorId, startTime, endTime, completedTime,
                 createdTime, assigneeIds, List.of(), false, false);
     }
 
     /** 兼容已有测试与装配：不带全天标记、但已带标签。 */
-    public TaskDetailResponse(long id, String name, String detail, TaskStatus status, TaskSource source,
+    public TaskDetailResponse(long id, String name, String detail, TaskStatus status,
                               long creatorId, Instant startTime, Instant endTime, Instant completedTime,
                               Instant createdTime, List<Long> assigneeIds, List<TagView> tags) {
-        this(id, name, detail, status, source, creatorId, startTime, endTime, completedTime,
+        this(id, name, detail, status, creatorId, startTime, endTime, completedTime,
                 createdTime, assigneeIds, tags, false, false);
     }
 
     /** 兼容已有测试与装配：带全天标记、不带审核投影。 */
-    public TaskDetailResponse(long id, String name, String detail, TaskStatus status, TaskSource source,
+    public TaskDetailResponse(long id, String name, String detail, TaskStatus status,
                               long creatorId, Instant startTime, Instant endTime, Instant completedTime,
                               Instant createdTime, List<Long> assigneeIds, List<TagView> tags, boolean allDay) {
-        this(id, name, detail, status, source, creatorId, startTime, endTime, completedTime,
+        this(id, name, detail, status, creatorId, startTime, endTime, completedTime,
                 createdTime, assigneeIds, tags, allDay, false);
     }
 }

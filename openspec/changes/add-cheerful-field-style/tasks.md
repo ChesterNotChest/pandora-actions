@@ -160,3 +160,12 @@ OpenSpec全量69通过、1个本地头像evidence残留目录失败；本change�
 ## 2026-11-14 分支发布授权
 
 用户已审阅当前截图并明确授权将本版提交推送至新分支 `feat-cartoon-frontend`，不创建PR；随后明确选择仅提交推送、暂不归档。活动变更与未完成任务/覆盖缺口保留，不同步主规格。此前各阶段的不提交/不测试描述为历史阶段记录，当前提交与测试授权以本节及上一节为准。提交仅包含本变更实现、测试与OpenSpec/QUESTIONS；本地截图/日志、导出文件及原有平台注册文件修改不随提交。
+
+
+## 2026-11-18 dev integration
+
+- Merged origin/dev `28284678` into feat-cartoon-frontend. Preserved local cartoon frontend and theme switching; non-frontend files follow dev, except this theme change documentation.
+- Restored dev route-origin scope and action labels in classic mode; reconciled header, calendar action and tag-removal interfaces.
+- Flutter analyze: no issues. Dart format: 721 files unchanged. Targeted navigation/theme/annotation tests: 69 passed. Style suite: 145 passed initially; its remaining classic baseline check passed after updating the baseline against pure dev.
+- All 10 classic screenshots match pure dev byte-for-byte with identical fixture data and viewports. Golden assets now track dev 28284678. No backend/full regression or physical-device verification performed in this merge; remaining acceptance gaps stay open.
+- Local merge only; no push, PR or archive. Earlier latest-dev integration gap is resolved for the above commit.

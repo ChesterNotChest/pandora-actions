@@ -9,6 +9,7 @@ import 'package:pandora_actions/core/ui/paper_ui.dart';
 import 'package:pandora_actions/field/navigation/field_page_dependencies.dart';
 import 'package:pandora_actions/field/navigation/field_page_visibility.dart';
 
+import '../../calendar/calendar_compact_action.dart';
 import '../../calendar/calendar_metrics.dart';
 import '../../holiday/holiday_models.dart';
 import '../../holiday/holiday_store.dart';
@@ -254,6 +255,62 @@ class _JournalCalendarPageState extends State<JournalCalendarPage>
     unawaited(_load());
   }
 
+  /// 年月、回到本月与日期翻页共处页眉固定的一行。
+  ///
+  /// 日期动作使用人员视图同款「图标 + 底部小字」；回到本月只在非当前月
+  /// 出现，当前月不占位。该行放在 `PageHeader.bottom`，不再位于正文卡片。
+  Widget _monthHeader(BuildContext context, bool currentMonth) {
+    final AppColors colors = AppTheme.colors(context);
+    final AppTextStyles text = AppTheme.text(context);
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 12),
+      child: Row(
+        children: <Widget>[
+          Expanded(
+            child: Semantics(
+              header: true,
+              child: Text(
+                '${_month.year}年${_month.month}月',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: text.body.copyWith(
+                  color: colors.ink,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ),
+          ),
+          if (!currentMonth)
+            CalendarCompactLabeledAction(
+              key: const ValueKey<String>('journal-back-to-current-month'),
+              glyph: PaperGlyph.calendar,
+              label: '回到本月',
+              semanticLabel: '回到本月',
+              tooltip: '回到本月',
+              width: 64,
+              onPressed: _returnToCurrentMonth,
+            ),
+          CalendarCompactLabeledAction(
+            glyph: PaperGlyph.chevronLeft,
+            label: '上个月',
+            semanticLabel: '上个月',
+            tooltip: '上个月',
+            width: 48,
+            onPressed: () => _changeMonth(-1),
+          ),
+          CalendarCompactLabeledAction(
+            glyph: PaperGlyph.chevronRight,
+            label: '下个月',
+            semanticLabel: '下个月',
+            tooltip: '下个月',
+            width: 48,
+            onPressed: () => _changeMonth(1),
+          ),
+        ],
+      ),
+    );
+  }
+
   /// Overlay routes (read/editor) hide the calendar via `TickerMode`; the
   /// visibility callback can still report `false` on the first frame after the
   /// route pops. The calendar underneath is current again, so reload it
@@ -369,10 +426,14 @@ class _JournalCalendarPageState extends State<JournalCalendarPage>
       header: PageHeader(
         key: const Key('journal-page-header'),
         contextLabel: '日志',
+        showActionLabels: true,
+        bottomHeight: 48,
+        bottom: _monthHeader(context, currentMonth),
         actions: [
           HeaderAction(
             glyph: PaperGlyph.plus,
             semanticLabel: '创建日志',
+            label: '写日志',
             tooltip: '创建日志',
             enabled: !_openingEditor && _repository is JournalDateRepository,
             onPressed: _createToday,
@@ -430,36 +491,6 @@ class _JournalCalendarPageState extends State<JournalCalendarPage>
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Row(
-                    children: [
-                      IconButton(
-                        tooltip: '上个月',
-                        onPressed: () => _changeMonth(-1),
-                        icon: const PaperIcon(PaperGlyph.chevronLeft),
-                      ),
-                      Expanded(
-                        child: Center(
-                          child: Text(
-                            '${_month.year}年${_month.month}月',
-                            style: Theme.of(context).textTheme.titleMedium,
-                          ),
-                        ),
-                      ),
-                      IconButton(
-                        tooltip: '下个月',
-                        onPressed: () => _changeMonth(1),
-                        icon: const PaperIcon(PaperGlyph.chevronRight),
-                      ),
-                    ],
-                  ),
-                  if (!currentMonth)
-                    Align(
-                      alignment: Alignment.centerRight,
-                      child: TextButton(
-                        onPressed: _returnToCurrentMonth,
-                        child: const Text('回到本月'),
-                      ),
-                    ),
                   if (_loading) const LinearProgressIndicator(),
                   if (_error != null)
                     SizedBox(

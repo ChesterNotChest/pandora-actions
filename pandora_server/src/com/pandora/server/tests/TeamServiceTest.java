@@ -146,6 +146,18 @@ class TeamServiceTest {
     }
 
     @Test
+    @DisplayName("创建团队：无资格员工缺所属部门时仍先报字段校验")
+    void employeeMissingDepartmentGetsValidationBeforeForbidden() {
+        givenOperator(Role.EMPLOYEE);
+
+        assertThatThrownBy(() -> teamService.createTeam(new CreateTeamRequest("研发一队", null, null)))
+                .isInstanceOf(BusinessException.class)
+                .satisfies(ex -> assertThat(((BusinessException) ex).code()).isEqualTo("VALIDATION_FAILED"))
+                .satisfies(ex -> assertThat(((BusinessException) ex).fields()).containsKey("deptId"));
+        verifyNoInteractions(teamRepository);
+    }
+
+    @Test
     @DisplayName("创建团队：部门不存在时拒绝")
     void createTeamInMissingDepartmentIsRejected() {
         givenOperator(Role.ADMIN);

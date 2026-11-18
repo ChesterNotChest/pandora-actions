@@ -35,7 +35,7 @@ Spec: [spec.md](spec.md)
   - [X] pandora_server/tools/holiday-import/HolidayCnTest.java::testConflictAcrossAnnouncementYearsIsFatal
   - [ ] pandora_server/src/com/pandora/server/tests/HolidayCalendarServiceTest.java::crossYearConflictIsUnknownWithEvidence
 - Assertion scope: 跨年范围 `[2025-12-31, 2026-01-02)` 只返回 2025-12-31 与 2026-01-01 两天且按日期排序，前者为 `REGULAR_WORK`、后者为 `HOLIDAY_REST`；空区间为空、倒置区间抛错；覆盖外日期为 `UNKNOWN`。适配器测试断言 2023 公告年的 2022-12-31 被纳入且 coverage 起点提前到该日、2024-01-01 不泄漏，跨公告年同日期冲突使整份转换失败；服务层重复条目被拒绝为 `INVALID_DATA` 并查询为 `UNKNOWN`。
-- Coverage note: 现有测试确认冲突会被适配器拒绝、坏快照会整体变 `UNKNOWN`，但没有确认“查询层只将冲突日期标为 `UNKNOWN` 并保留证据”的行为；计划行尚未创建。
+- Coverage note: 现有测试确认冲突会被适配器拒绝、坏快照会整体变 `UNKNOWN`，但没有确认“查询层只将冲突日期标为 `UNKNOWN` 并保留证据”的行为；`crossYearConflictIsUnknownWithEvidence` 计划行尚未创建对应测试，保持未勾选。
 
 ### Requirement: 来源可替换并披露数据可靠性
 
@@ -65,7 +65,7 @@ Spec: [spec.md](spec.md)
   - [X] pandora_server/tools/holiday-import/HolidayCalendarTest.java::testEmptyDatesIsFatal
   - [X] pandora_server/tools/holiday-import/HolidayCalendarTest.java::test404IsFatal
 - Assertion scope: 对无快照覆盖的 2027-12-01 查询返回 `UNKNOWN`、无名称且无 diagnostics；无来源装配返回 `NO_SOURCE`。holiday-cn 缺 Y+1、404、空 `days` 会失败，不会生成快照；holiday-calendar 完整 2027 因缺 2028 失败，显式部分覆盖只到 2027-12-01 且有 34 条条目，空 `dates`/404 失败。
-- Coverage note: API 只暴露 `UNKNOWN` kind，未验证独立的“年度未公布/不受支持”原因码；404/空数组的拒绝目前由离线适配器命令断言，未形成服务端接口字段。
+- Coverage note: API 只暴露 `UNKNOWN` kind，未验证独立的“年度未公布/不受支持”原因码；404/空数组的拒绝目前由离线适配器命令断言，未形成服务端接口字段。`HolidayCnTest`/`HolidayCalendarTest` 的 `test*` 是各自 `main` 内调用的检查函数，不能单独运行；执行入口是文件级 `main`。
 
 #### Scenario: 来源独立与响应适配
 
@@ -100,7 +100,7 @@ Spec: [spec.md](spec.md)
   - [X] pandora_server/src/com/pandora/server/tests/LocalHolidaySnapshotSourceTest.java::networkAddressesCannotBecomeRuntimeDataSources
   - [X] pandora_server/src/com/pandora/server/tests/HolidaySnapshotWiringTest.java::productionConfigurationLoadsBundledSnapshot
 - Assertion scope: 实际 2026 数据转换出 `HOLIDAY_REST`/`MAKEUP_WORK`、coverage 与显式 `verifiedAt`；2023 跨年覆盖到 2022-12-31；跨公告年冲突失败；2027 部分覆盖止于 2027-12-01。classpath 快照可驱动真实服务返回 2026/2027 已知日期，HTTP URL 被拒绝并产生错误；生产配置加载本地快照且正常范围无降级诊断。
-- Coverage note: `HolidayCnTest` 是无 JUnit 注解的单文件 main 测试入口；其映射有效性和断言已按源码核对，不代表执行结果。
+- Coverage note: `HolidayCnTest` 是无 JUnit 注解的单文件 main 测试入口；其映射有效性和断言已按源码核对，不代表执行结果。行内的 `test*` 名称是 `main` 内调用的检查函数，不是可独立运行的 JUnit 方法。
 
 #### Scenario: 内网服务端调用
 
@@ -109,7 +109,8 @@ Spec: [spec.md](spec.md)
   - [X] pandora_server/src/com/pandora/server/tests/LocalHolidaySnapshotSourceTest.java::networkAddressesCannotBecomeRuntimeDataSources
   - [X] pandora_server/src/com/pandora/server/tests/LocalHolidaySnapshotSourceTest.java::missingOrInvalidSnapshotNeverInventsOrdinaryDays
   - [X] pandora_server/src/com/pandora/server/tests/HolidaySnapshotWiringTest.java::productionConfigurationLoadsBundledSnapshot
-- Assertion scope: `classpath:holiday-calendar/snapshot.json` 在内网环境驱动服务返回国庆休息日、补班日和覆盖边界外的 `UNKNOWN`；`https://example.invalid/...` 不能成为运行时来源且查询为 `UNKNOWN`、`lastError` 存在；缺失/损坏的本地快照不会按星期伪造普通日；生产配置成功装载本地快照且正常查询无降级 diagnostics。
+- Assertion scope: `classpath:holiday-calendar/snapshot.json` 在内网环境驱动服务返回国庆休息日、补班日和覆盖边界外的 `UNKNOWN`；`https://example.invalid/...` 不能成为运行时来源且查询为 `UNKNOWN`、`lastError` 存在；损坏的本地快照不会按星期伪造普通日并保留错误；生产配置成功装载本地快照且正常查询无降级 diagnostics。
+- Coverage note: `missingOrInvalidSnapshotNeverInventsOrdinaryDays` 实际只写入损坏 JSON，未单独覆盖文件不存在；I/O 缺失路径无断言。
 
 ### Requirement: 备选来源的降级可审计
 

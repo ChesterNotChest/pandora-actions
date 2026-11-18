@@ -15,6 +15,8 @@ class PasswordPolicyBoundaryTest {
         String fourEmoji = "\uD83D\uDE00".repeat(4);
         assertEquals(8, fourEmoji.length());
         assertDoesNotThrow(() -> PasswordPolicy.requireAcceptable(fourEmoji));
+        // 只含小写字母、长度合规的口令不因缺少大写/数字/符号被拒。
+        assertDoesNotThrow(() -> PasswordPolicy.requireAcceptable("abcdefgh"));
         assertThrows(BusinessException.class,
                 () -> PasswordPolicy.requireAcceptable("abcdefg"));
         assertThrows(BusinessException.class,

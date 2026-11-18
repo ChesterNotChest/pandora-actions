@@ -63,6 +63,31 @@ void main() {
     expect(find.byType(PaperIcon), findsOneWidget);
     expect(find.byType(IconButton), findsOneWidget);
   });
+
+  testWidgets('首页48紧凑铃铛在最大字号下容纳图标与小字且不溢出', (tester) async {
+    final repo = _Notifications(0);
+    addTearDown(repo.dispose);
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.fieldLight(),
+        home: MediaQuery(
+          data: const MediaQueryData(textScaler: TextScaler.linear(1.5)),
+          child: Scaffold(
+            body: NotificationBell(
+              repository: repo,
+              size: 48,
+              icon: const PaperIcon(PaperGlyph.bell, size: 24),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(tester.getSize(find.byType(NotificationBell)), const Size(48, 48));
+    expect(find.text('通知'), findsOneWidget);
+    expect(tester.getSize(find.byType(IconButton)), const Size(48, 48));
+    expect(tester.takeException(), isNull);
+  });
 }
 
 class _Notifications extends NotificationRepository {

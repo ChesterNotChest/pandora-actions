@@ -444,6 +444,13 @@ void main() {
         findsOneWidget,
       );
       expect(find.byKey(const Key('personal-top-tasks-add')), findsOneWidget);
+      final Rect lastSelected = tester.getRect(
+        find.byKey(const Key('personal-top-tasks-item-t2')),
+      );
+      final Rect add = tester.getRect(
+        find.byKey(const Key('personal-top-tasks-add')),
+      );
+      expect(add.top, greaterThanOrEqualTo(lastSelected.bottom));
       expect(
         find.byKey(const Key('personal-top-tasks-candidate-list')),
         findsNothing,

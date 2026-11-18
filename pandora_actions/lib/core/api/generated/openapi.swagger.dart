@@ -574,6 +574,37 @@ abstract class Openapi extends ChopperService {
     ),
   });
 
+  ///刷新员工端访问凭据
+  ///@param Authorization
+  Future<chopper.Response<ApiResponseLoginResult>> apiAuthRefreshPost({
+    String? authorization,
+  }) {
+    generatedMapping.putIfAbsent(
+      ApiResponseLoginResult,
+      () => ApiResponseLoginResult.fromJsonFactory,
+    );
+
+    return _apiAuthRefreshPost(authorization: authorization?.toString());
+  }
+
+  ///刷新员工端访问凭据
+  ///@param Authorization
+  @POST(path: '/api/auth/refresh', optionalBody: true)
+  Future<chopper.Response<ApiResponseLoginResult>> _apiAuthRefreshPost({
+    @Header('Authorization') String? authorization,
+    @chopper.Tag()
+    SwaggerMetaData swaggerMetaData = const SwaggerMetaData(
+      description: '',
+      summary: '刷新员工端访问凭据',
+      operationId: 'authRefresh',
+      consumes: [],
+      produces: [],
+      security: [],
+      tags: ["认证"],
+      deprecated: false,
+    ),
+  });
+
   ///
   ///@param Authorization
   ///@param targetType
@@ -2545,7 +2576,6 @@ abstract class Openapi extends ChopperService {
   ///@param associatedOnly
   ///@param associatedUserId
   ///@param mineOnly
-  ///@param eventType
   ///@param page
   ///@param size
   Future<chopper.Response<ApiResponsePageResultTaskSummaryResponse>>
@@ -2558,7 +2588,6 @@ abstract class Openapi extends ChopperService {
     bool? associatedOnly,
     int? associatedUserId,
     bool? mineOnly,
-    enums.ApiTasksGetEventType? eventType,
     int? page,
     int? size,
   }) {
@@ -2576,7 +2605,6 @@ abstract class Openapi extends ChopperService {
       associatedOnly: associatedOnly,
       associatedUserId: associatedUserId,
       mineOnly: mineOnly,
-      eventType: eventType?.value?.toString(),
       page: page,
       size: size,
     );
@@ -2591,7 +2619,6 @@ abstract class Openapi extends ChopperService {
   ///@param associatedOnly
   ///@param associatedUserId
   ///@param mineOnly
-  ///@param eventType
   ///@param page
   ///@param size
   @GET(path: '/api/tasks')
@@ -2605,7 +2632,6 @@ abstract class Openapi extends ChopperService {
     @Query('associatedOnly') bool? associatedOnly,
     @Query('associatedUserId') int? associatedUserId,
     @Query('mineOnly') bool? mineOnly,
-    @Query('eventType') String? eventType,
     @Query('page') int? page,
     @Query('size') int? size,
     @chopper.Tag()
@@ -11250,6 +11276,7 @@ class LoginResult {
   const LoginResult({
     this.adminAdmission,
     this.expiresAt,
+    this.refreshToken,
     this.token,
     this.user,
   });
@@ -11264,6 +11291,8 @@ class LoginResult {
   final String? adminAdmission;
   @JsonKey(name: 'expiresAt')
   final DateTime? expiresAt;
+  @JsonKey(name: 'refreshToken')
+  final String? refreshToken;
   @JsonKey(name: 'token')
   final String? token;
   @JsonKey(name: 'user')
@@ -11284,6 +11313,11 @@ class LoginResult {
                   other.expiresAt,
                   expiresAt,
                 )) &&
+            (identical(other.refreshToken, refreshToken) ||
+                const DeepCollectionEquality().equals(
+                  other.refreshToken,
+                  refreshToken,
+                )) &&
             (identical(other.token, token) ||
                 const DeepCollectionEquality().equals(other.token, token)) &&
             (identical(other.user, user) ||
@@ -11297,6 +11331,7 @@ class LoginResult {
   int get hashCode =>
       const DeepCollectionEquality().hash(adminAdmission) ^
       const DeepCollectionEquality().hash(expiresAt) ^
+      const DeepCollectionEquality().hash(refreshToken) ^
       const DeepCollectionEquality().hash(token) ^
       const DeepCollectionEquality().hash(user) ^
       runtimeType.hashCode;
@@ -11306,12 +11341,14 @@ extension $LoginResultExtension on LoginResult {
   LoginResult copyWith({
     String? adminAdmission,
     DateTime? expiresAt,
+    String? refreshToken,
     String? token,
     AuthUser? user,
   }) {
     return LoginResult(
       adminAdmission: adminAdmission ?? this.adminAdmission,
       expiresAt: expiresAt ?? this.expiresAt,
+      refreshToken: refreshToken ?? this.refreshToken,
       token: token ?? this.token,
       user: user ?? this.user,
     );
@@ -11320,6 +11357,7 @@ extension $LoginResultExtension on LoginResult {
   LoginResult copyWithWrapped({
     Wrapped<String?>? adminAdmission,
     Wrapped<DateTime?>? expiresAt,
+    Wrapped<String?>? refreshToken,
     Wrapped<String?>? token,
     Wrapped<AuthUser?>? user,
   }) {
@@ -11328,6 +11366,9 @@ extension $LoginResultExtension on LoginResult {
           ? adminAdmission.value
           : this.adminAdmission),
       expiresAt: (expiresAt != null ? expiresAt.value : this.expiresAt),
+      refreshToken: (refreshToken != null
+          ? refreshToken.value
+          : this.refreshToken),
       token: (token != null ? token.value : this.token),
       user: (user != null ? user.value : this.user),
     );
@@ -14298,7 +14339,6 @@ class TaskDetailResponse {
     this.id,
     this.name,
     this.reviewEligible,
-    this.source,
     this.startTime,
     this.status,
     this.tags,
@@ -14330,12 +14370,6 @@ class TaskDetailResponse {
   final String? name;
   @JsonKey(name: 'reviewEligible')
   final bool? reviewEligible;
-  @JsonKey(
-    name: 'source',
-    toJson: taskDetailResponseSourceNullableToJson,
-    fromJson: taskDetailResponseSourceNullableFromJson,
-  )
-  final enums.TaskDetailResponseSource? source;
   @JsonKey(name: 'startTime')
   final DateTime? startTime;
   @JsonKey(
@@ -14390,8 +14424,6 @@ class TaskDetailResponse {
                   other.reviewEligible,
                   reviewEligible,
                 )) &&
-            (identical(other.source, source) ||
-                const DeepCollectionEquality().equals(other.source, source)) &&
             (identical(other.startTime, startTime) ||
                 const DeepCollectionEquality().equals(
                   other.startTime,
@@ -14418,7 +14450,6 @@ class TaskDetailResponse {
       const DeepCollectionEquality().hash(id) ^
       const DeepCollectionEquality().hash(name) ^
       const DeepCollectionEquality().hash(reviewEligible) ^
-      const DeepCollectionEquality().hash(source) ^
       const DeepCollectionEquality().hash(startTime) ^
       const DeepCollectionEquality().hash(status) ^
       const DeepCollectionEquality().hash(tags) ^
@@ -14437,7 +14468,6 @@ extension $TaskDetailResponseExtension on TaskDetailResponse {
     int? id,
     String? name,
     bool? reviewEligible,
-    enums.TaskDetailResponseSource? source,
     DateTime? startTime,
     enums.TaskDetailResponseStatus? status,
     List<TagView>? tags,
@@ -14453,7 +14483,6 @@ extension $TaskDetailResponseExtension on TaskDetailResponse {
       id: id ?? this.id,
       name: name ?? this.name,
       reviewEligible: reviewEligible ?? this.reviewEligible,
-      source: source ?? this.source,
       startTime: startTime ?? this.startTime,
       status: status ?? this.status,
       tags: tags ?? this.tags,
@@ -14471,7 +14500,6 @@ extension $TaskDetailResponseExtension on TaskDetailResponse {
     Wrapped<int?>? id,
     Wrapped<String?>? name,
     Wrapped<bool?>? reviewEligible,
-    Wrapped<enums.TaskDetailResponseSource?>? source,
     Wrapped<DateTime?>? startTime,
     Wrapped<enums.TaskDetailResponseStatus?>? status,
     Wrapped<List<TagView>?>? tags,
@@ -14491,7 +14519,6 @@ extension $TaskDetailResponseExtension on TaskDetailResponse {
       reviewEligible: (reviewEligible != null
           ? reviewEligible.value
           : this.reviewEligible),
-      source: (source != null ? source.value : this.source),
       startTime: (startTime != null ? startTime.value : this.startTime),
       status: (status != null ? status.value : this.status),
       tags: (tags != null ? tags.value : this.tags),
@@ -15523,7 +15550,6 @@ class TaskSummaryResponse {
     this.endTime,
     this.id,
     this.name,
-    this.source,
     this.startTime,
     this.status,
     this.tags,
@@ -15545,12 +15571,6 @@ class TaskSummaryResponse {
   final int? id;
   @JsonKey(name: 'name')
   final String? name;
-  @JsonKey(
-    name: 'source',
-    toJson: taskSummaryResponseSourceNullableToJson,
-    fromJson: taskSummaryResponseSourceNullableFromJson,
-  )
-  final enums.TaskSummaryResponseSource? source;
   @JsonKey(name: 'startTime')
   final DateTime? startTime;
   @JsonKey(
@@ -15586,8 +15606,6 @@ class TaskSummaryResponse {
                 const DeepCollectionEquality().equals(other.id, id)) &&
             (identical(other.name, name) ||
                 const DeepCollectionEquality().equals(other.name, name)) &&
-            (identical(other.source, source) ||
-                const DeepCollectionEquality().equals(other.source, source)) &&
             (identical(other.startTime, startTime) ||
                 const DeepCollectionEquality().equals(
                   other.startTime,
@@ -15609,7 +15627,6 @@ class TaskSummaryResponse {
       const DeepCollectionEquality().hash(endTime) ^
       const DeepCollectionEquality().hash(id) ^
       const DeepCollectionEquality().hash(name) ^
-      const DeepCollectionEquality().hash(source) ^
       const DeepCollectionEquality().hash(startTime) ^
       const DeepCollectionEquality().hash(status) ^
       const DeepCollectionEquality().hash(tags) ^
@@ -15623,7 +15640,6 @@ extension $TaskSummaryResponseExtension on TaskSummaryResponse {
     DateTime? endTime,
     int? id,
     String? name,
-    enums.TaskSummaryResponseSource? source,
     DateTime? startTime,
     enums.TaskSummaryResponseStatus? status,
     List<TagView>? tags,
@@ -15634,7 +15650,6 @@ extension $TaskSummaryResponseExtension on TaskSummaryResponse {
       endTime: endTime ?? this.endTime,
       id: id ?? this.id,
       name: name ?? this.name,
-      source: source ?? this.source,
       startTime: startTime ?? this.startTime,
       status: status ?? this.status,
       tags: tags ?? this.tags,
@@ -15647,7 +15662,6 @@ extension $TaskSummaryResponseExtension on TaskSummaryResponse {
     Wrapped<DateTime?>? endTime,
     Wrapped<int?>? id,
     Wrapped<String?>? name,
-    Wrapped<enums.TaskSummaryResponseSource?>? source,
     Wrapped<DateTime?>? startTime,
     Wrapped<enums.TaskSummaryResponseStatus?>? status,
     Wrapped<List<TagView>?>? tags,
@@ -15658,7 +15672,6 @@ extension $TaskSummaryResponseExtension on TaskSummaryResponse {
       endTime: (endTime != null ? endTime.value : this.endTime),
       id: (id != null ? id.value : this.id),
       name: (name != null ? name.value : this.name),
-      source: (source != null ? source.value : this.source),
       startTime: (startTime != null ? startTime.value : this.startTime),
       status: (status != null ? status.value : this.status),
       tags: (tags != null ? tags.value : this.tags),
@@ -17111,85 +17124,6 @@ notificationSummaryResolutionStateNullableListFromJson(
       .toList();
 }
 
-String? taskDetailResponseSourceNullableToJson(
-  enums.TaskDetailResponseSource? taskDetailResponseSource,
-) {
-  return taskDetailResponseSource?.value;
-}
-
-String? taskDetailResponseSourceToJson(
-  enums.TaskDetailResponseSource taskDetailResponseSource,
-) {
-  return taskDetailResponseSource.value;
-}
-
-enums.TaskDetailResponseSource taskDetailResponseSourceFromJson(
-  Object? taskDetailResponseSource, [
-  enums.TaskDetailResponseSource? defaultValue,
-]) {
-  return enums.TaskDetailResponseSource.values.firstWhereOrNull(
-        (e) => e.value == taskDetailResponseSource,
-      ) ??
-      defaultValue ??
-      enums.TaskDetailResponseSource.swaggerGeneratedUnknown;
-}
-
-enums.TaskDetailResponseSource? taskDetailResponseSourceNullableFromJson(
-  Object? taskDetailResponseSource, [
-  enums.TaskDetailResponseSource? defaultValue,
-]) {
-  if (taskDetailResponseSource == null) {
-    return null;
-  }
-  return enums.TaskDetailResponseSource.values.firstWhereOrNull(
-        (e) => e.value == taskDetailResponseSource,
-      ) ??
-      defaultValue;
-}
-
-String taskDetailResponseSourceExplodedListToJson(
-  List<enums.TaskDetailResponseSource>? taskDetailResponseSource,
-) {
-  return taskDetailResponseSource?.map((e) => e.value!).join(',') ?? '';
-}
-
-List<String> taskDetailResponseSourceListToJson(
-  List<enums.TaskDetailResponseSource>? taskDetailResponseSource,
-) {
-  if (taskDetailResponseSource == null) {
-    return [];
-  }
-
-  return taskDetailResponseSource.map((e) => e.value!).toList();
-}
-
-List<enums.TaskDetailResponseSource> taskDetailResponseSourceListFromJson(
-  List? taskDetailResponseSource, [
-  List<enums.TaskDetailResponseSource>? defaultValue,
-]) {
-  if (taskDetailResponseSource == null) {
-    return defaultValue ?? [];
-  }
-
-  return taskDetailResponseSource
-      .map((e) => taskDetailResponseSourceFromJson(e.toString()))
-      .toList();
-}
-
-List<enums.TaskDetailResponseSource>?
-taskDetailResponseSourceNullableListFromJson(
-  List? taskDetailResponseSource, [
-  List<enums.TaskDetailResponseSource>? defaultValue,
-]) {
-  if (taskDetailResponseSource == null) {
-    return defaultValue;
-  }
-
-  return taskDetailResponseSource
-      .map((e) => taskDetailResponseSourceFromJson(e.toString()))
-      .toList();
-}
-
 String? taskDetailResponseStatusNullableToJson(
   enums.TaskDetailResponseStatus? taskDetailResponseStatus,
 ) {
@@ -17345,85 +17279,6 @@ taskReviewRequestDecisionNullableListFromJson(
 
   return taskReviewRequestDecision
       .map((e) => taskReviewRequestDecisionFromJson(e.toString()))
-      .toList();
-}
-
-String? taskSummaryResponseSourceNullableToJson(
-  enums.TaskSummaryResponseSource? taskSummaryResponseSource,
-) {
-  return taskSummaryResponseSource?.value;
-}
-
-String? taskSummaryResponseSourceToJson(
-  enums.TaskSummaryResponseSource taskSummaryResponseSource,
-) {
-  return taskSummaryResponseSource.value;
-}
-
-enums.TaskSummaryResponseSource taskSummaryResponseSourceFromJson(
-  Object? taskSummaryResponseSource, [
-  enums.TaskSummaryResponseSource? defaultValue,
-]) {
-  return enums.TaskSummaryResponseSource.values.firstWhereOrNull(
-        (e) => e.value == taskSummaryResponseSource,
-      ) ??
-      defaultValue ??
-      enums.TaskSummaryResponseSource.swaggerGeneratedUnknown;
-}
-
-enums.TaskSummaryResponseSource? taskSummaryResponseSourceNullableFromJson(
-  Object? taskSummaryResponseSource, [
-  enums.TaskSummaryResponseSource? defaultValue,
-]) {
-  if (taskSummaryResponseSource == null) {
-    return null;
-  }
-  return enums.TaskSummaryResponseSource.values.firstWhereOrNull(
-        (e) => e.value == taskSummaryResponseSource,
-      ) ??
-      defaultValue;
-}
-
-String taskSummaryResponseSourceExplodedListToJson(
-  List<enums.TaskSummaryResponseSource>? taskSummaryResponseSource,
-) {
-  return taskSummaryResponseSource?.map((e) => e.value!).join(',') ?? '';
-}
-
-List<String> taskSummaryResponseSourceListToJson(
-  List<enums.TaskSummaryResponseSource>? taskSummaryResponseSource,
-) {
-  if (taskSummaryResponseSource == null) {
-    return [];
-  }
-
-  return taskSummaryResponseSource.map((e) => e.value!).toList();
-}
-
-List<enums.TaskSummaryResponseSource> taskSummaryResponseSourceListFromJson(
-  List? taskSummaryResponseSource, [
-  List<enums.TaskSummaryResponseSource>? defaultValue,
-]) {
-  if (taskSummaryResponseSource == null) {
-    return defaultValue ?? [];
-  }
-
-  return taskSummaryResponseSource
-      .map((e) => taskSummaryResponseSourceFromJson(e.toString()))
-      .toList();
-}
-
-List<enums.TaskSummaryResponseSource>?
-taskSummaryResponseSourceNullableListFromJson(
-  List? taskSummaryResponseSource, [
-  List<enums.TaskSummaryResponseSource>? defaultValue,
-]) {
-  if (taskSummaryResponseSource == null) {
-    return defaultValue;
-  }
-
-  return taskSummaryResponseSource
-      .map((e) => taskSummaryResponseSourceFromJson(e.toString()))
       .toList();
 }
 
@@ -18238,84 +18093,6 @@ apiTargetsTargetTypeTargetIdTagsTagIdPutTargetTypeNullableListFromJson(
           e.toString(),
         ),
       )
-      .toList();
-}
-
-String? apiTasksGetEventTypeNullableToJson(
-  enums.ApiTasksGetEventType? apiTasksGetEventType,
-) {
-  return apiTasksGetEventType?.value;
-}
-
-String? apiTasksGetEventTypeToJson(
-  enums.ApiTasksGetEventType apiTasksGetEventType,
-) {
-  return apiTasksGetEventType.value;
-}
-
-enums.ApiTasksGetEventType apiTasksGetEventTypeFromJson(
-  Object? apiTasksGetEventType, [
-  enums.ApiTasksGetEventType? defaultValue,
-]) {
-  return enums.ApiTasksGetEventType.values.firstWhereOrNull(
-        (e) => e.value == apiTasksGetEventType,
-      ) ??
-      defaultValue ??
-      enums.ApiTasksGetEventType.swaggerGeneratedUnknown;
-}
-
-enums.ApiTasksGetEventType? apiTasksGetEventTypeNullableFromJson(
-  Object? apiTasksGetEventType, [
-  enums.ApiTasksGetEventType? defaultValue,
-]) {
-  if (apiTasksGetEventType == null) {
-    return null;
-  }
-  return enums.ApiTasksGetEventType.values.firstWhereOrNull(
-        (e) => e.value == apiTasksGetEventType,
-      ) ??
-      defaultValue;
-}
-
-String apiTasksGetEventTypeExplodedListToJson(
-  List<enums.ApiTasksGetEventType>? apiTasksGetEventType,
-) {
-  return apiTasksGetEventType?.map((e) => e.value!).join(',') ?? '';
-}
-
-List<String> apiTasksGetEventTypeListToJson(
-  List<enums.ApiTasksGetEventType>? apiTasksGetEventType,
-) {
-  if (apiTasksGetEventType == null) {
-    return [];
-  }
-
-  return apiTasksGetEventType.map((e) => e.value!).toList();
-}
-
-List<enums.ApiTasksGetEventType> apiTasksGetEventTypeListFromJson(
-  List? apiTasksGetEventType, [
-  List<enums.ApiTasksGetEventType>? defaultValue,
-]) {
-  if (apiTasksGetEventType == null) {
-    return defaultValue ?? [];
-  }
-
-  return apiTasksGetEventType
-      .map((e) => apiTasksGetEventTypeFromJson(e.toString()))
-      .toList();
-}
-
-List<enums.ApiTasksGetEventType>? apiTasksGetEventTypeNullableListFromJson(
-  List? apiTasksGetEventType, [
-  List<enums.ApiTasksGetEventType>? defaultValue,
-]) {
-  if (apiTasksGetEventType == null) {
-    return defaultValue;
-  }
-
-  return apiTasksGetEventType
-      .map((e) => apiTasksGetEventTypeFromJson(e.toString()))
       .toList();
 }
 

@@ -62,13 +62,27 @@ public class AuthController {
     }
 
     /**
-     * 校验员工端会话。凭据无效、过期、已撤销或账号已停用一律 401。
+     * 校验员工端访问会话。访问凭据无效、过期、已撤销或账号已停用一律 401；
+     * 过期后的延续由 {@code /api/auth/refresh} 使用长期刷新凭据完成。
      */
     @GetMapping("/api/auth/me")
     @Operation(operationId = "authMe", summary = "校验当前员工端会话")
     public ApiResponse<AuthDtos.SessionInfo> me(
             @RequestHeader(value = "Authorization", required = false) String authorization) {
         return ApiResponse.ok(authService.currentSession(authorization, false));
+    }
+
+    /**
+     * 刷新员工端访问凭据：请求头携带长期刷新凭据，换取新的访问凭据。
+     *
+     * <p>刷新凭据已随退出、改密、重置、停用等撤销时一律 401；刷新不会让旧
+     * 访问凭据重新可用。
+     */
+    @PostMapping("/api/auth/refresh")
+    @Operation(operationId = "authRefresh", summary = "刷新员工端访问凭据")
+    public ApiResponse<AuthDtos.LoginResult> refresh(
+            @RequestHeader(value = "Authorization", required = false) String authorization) {
+        return ApiResponse.ok(authService.refresh(authorization));
     }
 
     /**
@@ -82,7 +96,8 @@ public class AuthController {
     }
 
     /**
-     * 退出当前会话：服务端撤销凭据。重复退出仍为 200，但不恢复凭据。
+     * 退出当前会话：服务端撤销凭据。员工端长期刷新凭据与其全部访问记录
+     * 一并撤销；重复退出仍为 200，但不恢复凭据。
      */
     @PostMapping("/api/auth/logout")
     @Operation(operationId = "authLogout", summary = "退出当前会话")

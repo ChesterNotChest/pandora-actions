@@ -72,6 +72,8 @@ void main() {
     await _openAdd(tester);
     expect(find.text('时间'), findsNothing);
     expect(find.text('时刻'), findsNothing);
+    expect(find.text('开始日期与时间'), findsOneWidget);
+    expect(find.text('结束日期与时间'), findsOneWidget);
     await tester.enterText(find.byKey(DailyPlansKeys.editorContent), ' 新事项 ');
     await tester.tap(find.byKey(DailyPlansKeys.editorDate));
     await tester.pumpAndSettle();

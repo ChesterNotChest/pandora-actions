@@ -1,7 +1,9 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:pandora_actions/core/theme/home_palette.dart';
 import 'package:pandora_actions/core/ui/paper_date_time_field.dart';
 import 'package:pandora_actions/field/features/calendar/calendar_continuous_month_view.dart';
 import 'package:pandora_actions/field/features/daily_plans/daily_plan_models.dart';
@@ -170,7 +172,7 @@ void main() {
       );
     await pumpDailySection(tester, repository: repo);
     expect(find.byKey(DailyPlansKeys.status), findsOneWidget);
-    expect(find.text('网络不可用，请检查连接后重试。'), findsOneWidget);
+    expect(find.text('每日事项：网络不可用，请检查连接后重试。'), findsOneWidget);
     expect(find.textContaining('任务'), findsNothing);
     expect(find.text('重新读取'), findsOneWidget);
   });
@@ -191,6 +193,21 @@ void main() {
     expect(find.byKey(DailyPlansKeys.bar(1)), findsOneWidget);
     expect(find.textContaining('本次刷新失败'), findsOneWidget);
     expect(find.textContaining('任务'), findsNothing);
+    expect(find.textContaining('每日事项'), findsWidgets);
+    expect(find.text('重试'), findsOneWidget);
+    await tester.tap(find.byKey(DailyPlansKeys.bar(1)));
+    await tester.pumpAndSettle();
+    expect(find.byKey(DailyPlansKeys.editor), findsOneWidget);
+    expect(find.text('保留的条目'), findsWidgets);
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    final readsBeforeRetry = repo.reads.length;
+    repo.onRead = null;
+    await tester.tap(find.text('重试'));
+    await tester.pumpAndSettle();
+    expect(repo.reads.length, greaterThan(readsBeforeRetry));
+    expect(find.textContaining('本次刷新失败'), findsNothing);
+    expect(find.byKey(DailyPlansKeys.bar(1)), findsOneWidget);
   });
 
   testWidgets('空结果是真实空态且不显示重试', (WidgetTester tester) async {
@@ -377,5 +394,110 @@ void main() {
     tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
     await tester.pump();
     expect(controller.today, DateTime.utc(2026, 11, 6));
+  });
+
+  testWidgets('当前月不呈现回到本月也不保留占位或置灰控件', (WidgetTester tester) async {
+    await pumpDailySection(tester);
+
+    expect(
+      tester.widget<Text>(find.byKey(DailyPlansKeys.monthLabel)).data,
+      '2026.11',
+    );
+    expect(find.byKey(DailyPlansKeys.backToCurrentMonth), findsNothing);
+    expect(find.text('回到本月'), findsNothing);
+    final SemanticsHandle semantics = tester.ensureSemantics();
+    expect(find.bySemanticsLabel('回到本月'), findsNothing);
+    semantics.dispose();
+
+    // 当前月也不为动作保留占位：页头仍由标题、月份与新建入口组成。
+    expect(find.byKey(DailyPlansKeys.header), findsOneWidget);
+    expect(find.byKey(DailyPlansKeys.addButton), findsOneWidget);
+    expect(tester.getSize(find.byKey(DailyPlansKeys.header)).height, 112);
+  });
+
+  testWidgets('非当前月显示回到本月图标与底部小字且具有无障碍名称', (WidgetTester tester) async {
+    await pumpDailySection(tester);
+    await scrollDailyPlansToAdjacentMonth(tester);
+
+    final Finder back = find.byKey(DailyPlansKeys.backToCurrentMonth);
+    expect(back, findsOneWidget);
+    final Finder label = find.descendant(of: back, matching: find.text('回到本月'));
+    expect(label, findsOneWidget);
+    final Text text = tester.widget<Text>(label);
+    expect(text.maxLines, 1);
+    expect(text.softWrap, isFalse);
+    expect(
+      tester.renderObject<RenderParagraph>(label).didExceedMaxLines,
+      isFalse,
+    );
+    expect(text.style?.color, HomePalette.of(tester.element(back)).ink);
+    expect(find.byTooltip('回到本月'), findsOneWidget);
+    expect(find.widgetWithText(TextButton, '回到本月'), findsNothing);
+    final SemanticsHandle semantics = tester.ensureSemantics();
+    expect(find.bySemanticsLabel('回到本月'), findsOneWidget);
+    semantics.dispose();
+
+    // 图标与小字共用一个至少 48 逻辑像素的命中范围。
+    expect(tester.getSize(back).height, 48);
+    expect(tester.getSize(back).width, greaterThanOrEqualTo(48));
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('点击回到本月回到业务当前月并定位今天且保留已有事项', (WidgetTester tester) async {
+    final FakeDailyPlansRepository repo = FakeDailyPlansRepository(
+      plans: <DailyPlan>[
+        testPlan(1, DateTime.utc(2026, 11, 5, 9), content: '回到本月后仍在'),
+      ],
+    );
+    await pumpDailySection(tester, repository: repo);
+    await scrollDailyPlansToAdjacentMonth(tester);
+    expect(find.byKey(DailyPlansKeys.backToCurrentMonth), findsOneWidget);
+
+    await tester.tap(find.byKey(DailyPlansKeys.backToCurrentMonth));
+    await tester.pumpAndSettle();
+
+    expect(
+      tester.widget<Text>(find.byKey(DailyPlansKeys.monthLabel)).data,
+      '2026.11',
+    );
+    expect(find.byKey(DailyPlansKeys.backToCurrentMonth), findsNothing);
+    expect(find.byKey(DailyPlansKeys.bar(1)), findsOneWidget);
+    final Finder todayTarget = find.byKey(
+      DailyPlansKeys.dayTarget(DateTime.utc(2026, 11, 5)),
+    );
+    expect(todayTarget, findsOneWidget);
+    final Rect calendar = tester.getRect(find.byKey(DailyPlansKeys.calendar));
+    expect(calendar.contains(tester.getCenter(todayTarget)), isTrue);
+
+    // 编辑入口仍可用。
+    await tester.tap(find.byKey(DailyPlansKeys.addButton));
+    await tester.pumpAndSettle();
+    expect(find.byKey(DailyPlansKeys.editor), findsOneWidget);
+  });
+
+  testWidgets('新建动作显示底部新建小字且不增高卡头', (WidgetTester tester) async {
+    await pumpDailySection(tester);
+
+    final Finder add = find.byKey(DailyPlansKeys.addButton);
+    expect(add, findsOneWidget);
+    final Finder label = find.descendant(of: add, matching: find.text('新建'));
+    expect(label, findsOneWidget);
+    final Text text = tester.widget<Text>(label);
+    expect(text.maxLines, 1);
+    expect(text.softWrap, isFalse);
+    expect(text.style?.color, HomePalette.of(tester.element(add)).ink);
+    expect(find.byTooltip('新建每日事项'), findsOneWidget);
+    final SemanticsHandle semantics = tester.ensureSemantics();
+    expect(find.bySemanticsLabel('新建每日事项'), findsOneWidget);
+    semantics.dispose();
+
+    // 小字不增加卡头高度，且与加号共用 48×48 命中范围。
+    expect(tester.getSize(find.byKey(DailyPlansKeys.header)).height, 112);
+    expect(tester.getSize(add), const Size(48, 48));
+    expect(tester.getRect(add).contains(tester.getCenter(label)), isTrue);
+
+    await tester.tap(add);
+    await tester.pumpAndSettle();
+    expect(find.byKey(DailyPlansKeys.editor), findsOneWidget);
   });
 }

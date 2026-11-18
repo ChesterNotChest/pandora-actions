@@ -7,7 +7,6 @@ import com.pandora.server.requests.PersonalTopTaskResponse;
 import com.pandora.server.requests.PersonalTopTasksRequest;
 import com.pandora.server.requests.TaskDetailResponse;
 import com.pandora.server.requests.TaskSummaryResponse;
-import com.pandora.server.requests.TaskSource;
 import com.pandora.server.schema.Role;
 import com.pandora.server.schema.TaskStatus;
 import com.pandora.server.services.ApiException;
@@ -65,7 +64,6 @@ class TaskUserApiTest {
             1L,
             "写周报",
             TaskStatus.IN_PROGRESS,
-            TaskSource.PERSONAL,
             员工,
             Instant.parse("2026-10-01T01:00:00Z"),
             Instant.parse("2026-10-05T01:00:00Z"));
@@ -187,7 +185,6 @@ class TaskUserApiTest {
                 "写周报",
                 "详情",
                 TaskStatus.PENDING_REVIEW,
-                TaskSource.PERSONAL,
                 员工,
                 Instant.parse("2026-10-01T01:00:00Z"),
                 Instant.parse("2026-10-05T01:00:00Z"),

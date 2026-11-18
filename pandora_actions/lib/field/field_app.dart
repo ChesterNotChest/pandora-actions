@@ -26,6 +26,7 @@ import 'package:pandora_actions/field/navigation/field_calendar_branch_host.dart
 import 'package:pandora_actions/field/navigation/field_page_dependencies.dart';
 import 'package:pandora_actions/field/navigation/field_page_router.dart';
 import 'package:pandora_actions/field/navigation/field_page_slots.dart';
+import 'package:pandora_actions/field/navigation/field_route_origin.dart';
 import 'package:pandora_actions/field/navigation/field_routes.dart';
 import 'package:pandora_actions/field/navigation/field_shell.dart';
 import 'package:pandora_actions/field/pages/field_task_create_page.dart';
@@ -106,6 +107,13 @@ class _FieldAppState extends State<FieldApp> {
   AuthSessionController? _session;
   AuthRepository? _authRepository;
   GoRouter? _router;
+
+  /// 最近一次「属于底部某栏」的真实路由位置。
+  ///
+  /// 任务详情等覆盖层是根 Navigator 上的兄弟路由，页面里读不到外壳栏；
+  /// 由导航 owner 在 Router 之上监听路由并登记，供详情进入时记下原入口。
+  final FieldRouteOriginBook _routeOrigin = FieldRouteOriginBook();
+
   FieldPageDependencies _dependencies = FieldPageDependencies.none;
   FieldBackendDependencies? _backendDependencies;
   FieldDataSources? _dataSources;
@@ -114,8 +122,9 @@ class _FieldAppState extends State<FieldApp> {
   NotificationRepository get _notifications =>
       _dataSources?.notificationRepository ?? _unavailableNotifications;
 
-  /// token + identity 的会话作用域。资料名称/职位刷新不改变它，因此普通
-  /// 会话校验不会清掉页面草稿；退出、换人、重新登录会改变它。
+  /// identity + 长期凭据的会话作用域。资料名称/职位刷新不改变它，访问凭据
+  /// 到期后的静默刷新也不改变它，因此普通校验或刷新不会清掉页面草稿；
+  /// 退出、换人、重新登录会改变它。
   String? _sessionScopeKey;
 
   @override
@@ -128,8 +137,8 @@ class _FieldAppState extends State<FieldApp> {
       return;
     }
     _session?.removeListener(_onSessionChanged);
-    _router?.dispose();
-    _router = null;
+    _disposeRouter();
+    _routeOrigin.reset();
     _backendDependencies?.dispose();
     _backendDependencies = null;
     _dataSources = null;
@@ -158,14 +167,17 @@ class _FieldAppState extends State<FieldApp> {
       return;
     }
     _sessionScopeKey = nextKey;
-    _router?.dispose();
-    _router = null;
+    _disposeRouter();
+    _routeOrigin.reset();
     _backendDependencies?.dispose();
     _backendDependencies = null;
     _dataSources = null;
     if (authSession == null || _session == null) {
       // 未登录仍保留登录路由（外壳不渲染工作区），但不创建业务适配器。
-      _router = _session == null ? null : _buildRouter(_session!);
+      if (_session != null) {
+        _router = _buildRouter(_session!);
+        _attachRouter(_router!);
+      }
       return;
     }
     if (widget.dataSources != null) {
@@ -177,17 +189,40 @@ class _FieldAppState extends State<FieldApp> {
       _dataSources = _backendDependencies?.dataSources;
     }
     _router = _buildRouter(_session!);
+    _attachRouter(_router!);
+  }
+
+  /// 记录当前路由位置：能归属到底部某栏的位置才登记；无栏归属的覆盖层不覆盖。
+  void _onRouteChanged() {
+    final GoRouter? router = _router;
+    if (router == null) return;
+    _routeOrigin.record(
+      router.routerDelegate.currentConfiguration.uri.toString(),
+    );
+  }
+
+  void _attachRouter(GoRouter router) {
+    router.routerDelegate.addListener(_onRouteChanged);
+    _onRouteChanged();
+  }
+
+  void _disposeRouter() {
+    _router?.routerDelegate.removeListener(_onRouteChanged);
+    _router?.dispose();
+    _router = null;
   }
 
   static String? _scopeKeyOf(AuthSession? session) => session == null
       ? null
-      : '${session.endpoint.name}\u0000${session.user.id}\u0000${session.token}';
+      : '${session.endpoint.name}\u0000${session.user.id}\u0000'
+            '${session.refreshToken ?? session.token}';
 
   @override
   void dispose() {
     _ownedVisualStyle?.dispose();
     _session?.removeListener(_onSessionChanged);
-    _router?.dispose();
+    _disposeRouter();
+    _routeOrigin.dispose();
     _backendDependencies?.dispose();
     super.dispose();
   }
@@ -225,17 +260,20 @@ class _FieldAppState extends State<FieldApp> {
       );
     }
 
-    return FieldVisualStyleScope(
-      controller: _style,
-      child: ValueListenableBuilder<FieldVisualStyle>(
-        valueListenable: _style,
-        child: content,
-        builder: (context, style, child) => MaterialApp(
-          title: 'Pandora Actions',
-          debugShowCheckedModeBanner: false,
-          theme: style.theme(Brightness.light),
-          darkTheme: style.theme(Brightness.dark),
-          home: child,
+    return FieldRouteOriginScope(
+      origin: _routeOrigin,
+      child: FieldVisualStyleScope(
+        controller: _style,
+        child: ValueListenableBuilder<FieldVisualStyle>(
+          valueListenable: _style,
+          child: content,
+          builder: (context, style, child) => MaterialApp(
+            title: 'Pandora Actions',
+            debugShowCheckedModeBanner: false,
+            theme: style.theme(Brightness.light),
+            darkTheme: style.theme(Brightness.dark),
+            home: child,
+          ),
         ),
       ),
     );

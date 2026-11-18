@@ -6,6 +6,7 @@ import '../../../core/theme/app_theme.dart';
 import '../../../core/ui/paper_ui.dart';
 import '../holiday/holiday_models.dart';
 import '../holiday/ui/calendar_holiday_badge.dart';
+import 'calendar_compact_action.dart';
 import 'calendar_controller.dart';
 import 'calendar_date_math.dart';
 import 'calendar_layout.dart';
@@ -173,15 +174,16 @@ class CalendarMonthView extends StatelessWidget {
   }
 }
 
-/// 月份页眉内容：年月选择 + 前后月箭头（+ 非本月时的紧凑「回到本月」）。
+/// 月份页眉内容：年月选择 + 可选前后月箭头（+ 非本月时的「回到本月」）。
 ///
 /// 由 `FieldCalendarPage` 作为 `PageHeader.contextWidget` 承载，**不另套
 /// PageHeader**、不带分割线。PageHeader 提供标准 60dp 高度与左右安全区；
-/// 本控件只在其中排内容，箭头仍使用 48dp 触点。
+/// 本控件只在其中排内容，日期动作使用图标 + 底部小字的紧凑触点。
 ///
-/// 非本月时「回到本月」使用带 tooltip/语义名称的紧凑图标，把宽度留给完整的
-/// `YYYY.MM` 年月；当年月加下拉箭头放不下时（如 360 宽、1.3 字号且页眉还有
-/// 新建入口），只收起下拉箭头这一装饰，年月本身不缩字号、不省略年份。
+/// 非本月时「回到本月」在图标底部显示可见「回到本月」小字，同时保留完整
+/// 无障碍名称与 tooltip；前后翻月动作由调用方按需启用，并分别显示
+/// 「上个月」「下个月」小字。当年月加下拉箭头放不下时（如 360 宽、1.3 字号
+/// 且页眉还有新建入口），只收起下拉箭头这一装饰，年月本身不缩字号、不省略年份。
 class CalendarMonthHeader extends StatelessWidget {
   const CalendarMonthHeader({
     super.key,
@@ -300,29 +302,35 @@ class CalendarMonthHeader extends StatelessWidget {
             ),
           ),
           // 仅显示月份不是当前月时出现；当前月不占位、不置灰。
-          // 用图标而不是常驻文字，避免在 360 宽、1.3 字号下挤掉年月。
+          // 回到本月与前后翻月都使用「图标 + 底部小字」的紧凑日期动作。
           if (showsBackToCurrentMonth)
-            PaperIconButton(
+            CalendarCompactLabeledAction(
               key: CalendarKeys.backToCurrentMonth,
               glyph: PaperGlyph.calendar,
+              label: '回到本月',
               semanticLabel: '回到本月',
               tooltip: '显示当前月份',
+              width: 48,
               onPressed: onBackToCurrentMonth,
             ),
           if (onPreviousMonth != null)
-            PaperIconButton(
+            CalendarCompactLabeledAction(
               key: CalendarKeys.previousMonth,
               glyph: PaperGlyph.chevronLeft,
+              label: '上个月',
               semanticLabel: '上一个月',
               tooltip: '显示上一个月',
+              width: 48,
               onPressed: onPreviousMonth,
             ),
           if (onNextMonth != null)
-            PaperIconButton(
+            CalendarCompactLabeledAction(
               key: CalendarKeys.nextMonth,
               glyph: PaperGlyph.chevronRight,
+              label: '下个月',
               semanticLabel: '下一个月',
               tooltip: '显示下一个月',
+              width: 48,
               onPressed: onNextMonth,
             ),
         ],

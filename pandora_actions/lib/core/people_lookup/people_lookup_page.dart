@@ -280,6 +280,7 @@ class _PeopleLookupPageState extends State<PeopleLookupPage> {
               : _frame.location.label,
           showBack: true,
           onBack: _back,
+          showActionLabels: true,
         ),
         onRefresh: _refresh,
         child: Column(
@@ -346,13 +347,17 @@ class _PeopleLookupPageState extends State<PeopleLookupPage> {
                       prefixIcon: const PaperIcon(PaperGlyph.search),
                       suffixIcon: _search.text.isEmpty
                           ? null
-                          : IconButton(
+                          : PaperIconButton(
+                              glyph: PaperGlyph.close,
+                              semanticLabel: '清空搜索',
+                              label: '清空',
                               tooltip: '清空搜索',
+                              size: 20,
+                              hitSize: 40,
                               onPressed: () {
                                 _search.clear();
                                 _searchChanged('');
                               },
-                              icon: const PaperIcon(PaperGlyph.close),
                             ),
                     ),
                   ),

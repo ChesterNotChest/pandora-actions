@@ -147,6 +147,69 @@ void main() {
       expect(calls.last['teamId'], 't1');
     });
 
+    testWidgets('展示多部门与多团队归属，不覆盖多对多关系', (tester) async {
+      const OrgPerson member = OrgPerson(
+        id: 'u-multi',
+        name: '多归属',
+        position: OrgPosition.employee,
+        departmentIds: <String>{'d1', 'd2'},
+      );
+      const OrgDepartment d1 = OrgDepartment(
+        id: 'd1',
+        name: '研发部',
+        leader: personDeptHead,
+        teams: <OrgTeam>[
+          OrgTeam(
+            id: 't1',
+            name: 'A 组',
+            departmentId: 'd1',
+            leader: personLead1,
+            members: <OrgPerson>[personMember1, member],
+          ),
+        ],
+        members: <OrgPerson>[
+          personDeptHead,
+          personLead1,
+          personMember1,
+          member,
+        ],
+      );
+      const OrgDepartment d2 = OrgDepartment(
+        id: 'd2',
+        name: '市场部',
+        leader: personDeptHead2,
+        teams: <OrgTeam>[
+          OrgTeam(
+            id: 't3',
+            name: 'C 组',
+            departmentId: 'd2',
+            leader: personLeadOtherDept,
+            members: <OrgPerson>[personOtherDept, member],
+          ),
+        ],
+        members: <OrgPerson>[personDeptHead2, personOtherDept, member],
+      );
+      final repository = FakePersonnelRepository(
+        records: <Personnel>[testPersonnel(id: 'u-multi', name: '多归属')],
+      );
+      await pumpPage(
+        tester,
+        repository: repository,
+        overview: overviewFixture(departments: const <OrgDepartment>[d1, d2]),
+        initialUserId: 'u-multi',
+        onOpenOrganization: ({
+          String? userId,
+          String? departmentId,
+          String? teamId,
+        }) async {},
+      );
+
+      expect(find.textContaining('研发部 · 部门成员'), findsOneWidget);
+      expect(find.textContaining('市场部 · 部门成员'), findsOneWidget);
+      expect(find.textContaining('A 组（研发部）· 团队成员'), findsOneWidget);
+      expect(find.textContaining('C 组（市场部）· 团队成员'), findsOneWidget);
+    });
+
     testWidgets('空归属显示成功空结果与分配入口，不提供失败重试', (tester) async {
       final repository = FakePersonnelRepository(
         records: <Personnel>[testPersonnel(id: 'u-1', name: '张三')],
@@ -270,6 +333,110 @@ void main() {
         find.byKey(const Key('personnel-affiliation-assign')),
         findsOneWidget,
         reason: '普通员工在本人负责部门的合法分配范围',
+      );
+    });
+
+    testWidgets('部门老总可维护本部门团队的普通成员', (tester) async {
+      final repository = FakePersonnelRepository(
+        records: <Personnel>[testPersonnel(id: 'u-1', name: '张三')],
+      );
+      await pumpPage(
+        tester,
+        repository: repository,
+        viewer: headViewer,
+        overview: overviewFor(
+          viewer: const OrganizationViewer(
+            userId: 'u-head1',
+            displayName: '老总甲',
+            position: OrgPosition.departmentHead,
+          ),
+        ),
+        initialUserId: 'u-1',
+        onOpenOrganization: ({
+          String? userId,
+          String? departmentId,
+          String? teamId,
+        }) async {},
+      );
+
+      expect(
+        find.byKey(const Key('personnel-affiliation-department-d1')),
+        findsOneWidget,
+      );
+      expect(
+        find.byKey(const Key('personnel-affiliation-team-t1')),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('无维护资格时只呈现归属文本，不提供部门或团队写入口', (tester) async {
+      final repository = FakePersonnelRepository(
+        records: <Personnel>[testPersonnel(id: 'u-1', name: '张三')],
+      );
+      await pumpPage(
+        tester,
+        repository: repository,
+        viewer: headViewer,
+        overview: overviewFor(
+          viewer: const OrganizationViewer(
+            userId: 'u-employee',
+            displayName: '员工甲',
+            position: OrgPosition.employee,
+          ),
+        ),
+        initialUserId: 'u-1',
+        onOpenOrganization: ({
+          String? userId,
+          String? departmentId,
+          String? teamId,
+        }) async {},
+      );
+
+      expect(find.textContaining('研发部 · 部门成员'), findsOneWidget);
+      expect(find.textContaining('A 组（研发部）· 团队成员'), findsOneWidget);
+      expect(
+        find.byKey(const Key('personnel-affiliation-department-d1')),
+        findsNothing,
+      );
+      expect(
+        find.byKey(const Key('personnel-affiliation-team-t1')),
+        findsNothing,
+      );
+      expect(
+        find.byKey(const Key('personnel-affiliation-assign')),
+        findsNothing,
+      );
+    });
+
+    testWidgets('部门老总对其他部门的归属不提供写入口', (tester) async {
+      final repository = FakePersonnelRepository(
+        records: <Personnel>[testPersonnel(id: 'u-other', name: '外部己')],
+      );
+      await pumpPage(
+        tester,
+        repository: repository,
+        viewer: headViewer,
+        overview: overviewFixture(
+          viewer: departmentHeadViewer,
+          departments: const <OrgDepartment>[departmentD1, departmentD2],
+        ),
+        initialUserId: 'u-other',
+        onOpenOrganization: ({
+          String? userId,
+          String? departmentId,
+          String? teamId,
+        }) async {},
+      );
+
+      expect(find.textContaining('市场部 · 部门成员'), findsOneWidget);
+      expect(find.textContaining('C 组（市场部）· 团队成员'), findsOneWidget);
+      expect(
+        find.byKey(const Key('personnel-affiliation-department-d2')),
+        findsNothing,
+      );
+      expect(
+        find.byKey(const Key('personnel-affiliation-team-t3')),
+        findsNothing,
       );
     });
 

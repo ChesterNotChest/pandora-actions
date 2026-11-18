@@ -232,6 +232,26 @@ void main() {
   );
 
   test(
+    '编辑目标日期保留原时分并发送对应 UTC 时间',
+    () => checkWrite(
+      create: false,
+      move: false,
+      date: DateTime.utc(2026, 11, 6, 14, 30),
+      expectedTime: '2026-11-06T06:30:00.000Z',
+    ),
+  );
+
+  test(
+    '仅改内容保留原日期时分并发送对应 UTC 时间',
+    () => checkWrite(
+      create: false,
+      move: false,
+      date: DateTime.utc(2026, 11, 5, 14, 30),
+      expectedTime: '2026-11-05T06:30:00.000Z',
+    ),
+  );
+
+  test(
     '拖动PATCH保留14:30:45.123且仅为目标日06:30:45.123Z',
     () => checkWrite(
       create: false,
