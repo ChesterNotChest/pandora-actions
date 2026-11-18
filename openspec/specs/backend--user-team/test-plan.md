@@ -130,7 +130,10 @@ Mapping only. `[X]` 表示对应测试已核对存在；`[ ]` 表示尚无确认
 - Test/check:
   - [X] pandora_server/src/com/pandora/server/tests/UserTeamServiceTest.java::queriesFromBothEndsAgree
   - [X] pandora_server/src/com/pandora/server/tests/UserTeamServiceTest.java::removedMemberDisappearsFromBothDirections
-- Assertion scope: 两方向查询同源；移除后两个方向都不再列出。
+  - [X] pandora_server/src/com/pandora/server/tests/UserTeamServiceTest.java::bothReadDirectionsAcceptFivePointPageSizes
+  - [X] pandora_server/src/com/pandora/server/tests/UserTeamServiceTest.java::bothReadDirectionsRejectInvalidPaging
+- Assertion scope: 两方向查询同源；移除后两个方向都不再列出。 补充两方向size五点1、2、50、99、100，校验items/total/last和size回显；page=-1、size=0/101均拒绝且既有关系不变，使用内存仓储。
+
 
 ### Requirement: 已登录在职用户可读取完整有效组织架构
 
@@ -165,7 +168,8 @@ Mapping only. `[X]` 表示对应测试已核对存在；`[ ]` 表示尚无确认
 
 - Test/check:
   - [X] pandora_server/src/com/pandora/server/tests/UserTeamServiceTest.java::removalPhysicallyDeletesOnlyTargetRelation
-- Assertion scope: 只物理删除目标关系，用户、团队与其它团队归属保留。
+  - [X] pandora_server/src/com/pandora/server/tests/UserTeamServiceTest.java::removalOfHighLevelHistoricalMemberIsNotBlocked
+- Assertion scope: 只物理删除目标关系，用户、团队与其它团队归属保留。 历史高位目标显式设为 FOUNDER 后仍可物理删除既有关系，不因新增职位上限阻断清理。
 
 #### Scenario: 重复移除
 
@@ -227,7 +231,10 @@ Mapping only. `[X]` 表示对应测试已核对存在；`[ ]` 表示尚无确认
 - Test/check:
   - [X] pandora_server/src/com/pandora/server/tests/TeamServiceTest.java::deleteTeamDisablesIt
   - [X] pandora_server/src/com/pandora/server/tests/OrganizationBusinessIntegrationTest.java::cascadeSoftDeletePreservesRelationsAndOtherDepartment
-- Assertion scope: 团队删除置为停用，关系随有效组织读取一起消失。
+  - [X] pandora_server/src/com/pandora/server/tests/RelationLifecycleSqliteTest.java::teamDeletionDisablesMembership
+  - [X] pandora_server/src/com/pandora/server/tests/RelationLifecycleSqliteTest.java::invalidTeamIdDoesNotDisableUnrelatedMembership
+- Assertion scope: 团队删除置为停用，关系随有效组织读取一起消失。 真实SQLite写事务验证联动后行保留且disabled=true；负teamId返回0且无关有效关系保持不变。该直接调用不验证Spring代理强制事务或生产MySQL并发。
+
 
 #### Scenario: 用户离职联动失效
 

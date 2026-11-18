@@ -438,6 +438,25 @@ class UserDepartmentServiceTest {
     }
 
     @Test
+    @DisplayName("移除：团队成员事实不可用时显式失败，不把不可用当成无成员")
+    void unavailableTeamMemberFactsFailsWithoutRemovingOwnership() {
+        when(userFacts.exists(TARGET_USER_ID)).thenReturn(true);
+        givenOperator(Role.ADMIN);
+        givenCriterion(Role.ADMIN, PermissionOperation.edit, PermissionResource.dept, "mng:edit:dept");
+        givenDepartmentLedBy(OPERATOR_ID);
+        UserDepartment existing =
+                OrganizationFixtures.relation(1, TARGET_USER_ID, DEPARTMENT_ID, RecordStatus.ENABLED);
+        when(teamMemberFacts.lockInvolvementInDepartmentTeams(TARGET_USER_ID, DEPARTMENT_ID))
+                .thenThrow(new IllegalStateException("团队成员事实不可用"));
+
+        assertThatThrownBy(() -> userDepartmentService.remove(TARGET_USER_ID, DEPARTMENT_ID))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessage("团队成员事实不可用");
+        assertThat(existing.getStatus()).isEqualTo(RecordStatus.ENABLED);
+        verify(userDepartmentRepository, never()).save(any(UserDepartment.class));
+    }
+
+    @Test
     @DisplayName("移除：员工基准无权时先 FORBIDDEN，不读部门")
     void staffRemoveDeniedBeforeDepartmentRead() {
         givenOperator(Role.EMPLOYEE);
@@ -552,6 +571,9 @@ class UserDepartmentServiceTest {
     @DisplayName("移除：历史高位关系不被新增资格检查堵住")
     void removeHighLevelHistoricalRelationIsNotBlocked() {
         when(userFacts.exists(TARGET_USER_ID)).thenReturn(true);
+        org.mockito.Mockito.lenient().when(userFacts.findUserFact(TARGET_USER_ID))
+                .thenReturn(Optional.of(OrganizationFixtures.userFact(TARGET_USER_ID, Role.ADMIN)));
+        givenUserFact(OPERATOR_ID, Role.ADMIN);
         givenOperator(Role.ADMIN);
         givenCriterion(Role.ADMIN, PermissionOperation.edit, PermissionResource.dept, "mng:edit:dept");
         givenDepartmentLedBy(OPERATOR_ID);
