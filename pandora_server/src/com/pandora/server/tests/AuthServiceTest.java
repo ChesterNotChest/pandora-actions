@@ -194,7 +194,8 @@ class AuthServiceTest {
             assertTrue(logs.contains("event=GUARD_TRIGGERED"));
             assertTrue(logs.contains("event=REJECTED"));
             assertTrue(logs.contains("event=SUCCESS"));
-            assertTrue(logs.contains("source=" + SOURCE));
+            assertTrue(logs.contains("sourceDisplay=" + SOURCE));
+            assertTrue(logs.contains("sourceKey=h:"));
             assertTrue(logs.contains("account=metrics-burst"));
             assertTrue(logs.contains("at="));
             assertFalse(logs.contains(PASSWORD));
