@@ -331,6 +331,18 @@ class TaskNotificationInboxContractTest {
         verify(inbox, never()).hide(anyLong(), anyLong(), any());
     }
 
+    @Test void markUnreadRejectsMissingNotificationAndNonRecipientWithoutUpdate() {
+        when(events.existsById(999L)).thenReturn(false);
+        assertEquals(ErrorCode.NOT_FOUND, assertThrows(ApiException.class,
+                () -> service.markUnread(2L, 999L)).getCode());
+
+        when(events.existsById(105L)).thenReturn(true);
+        when(inbox.findByNotificationIdAndUserId(105L, 2L)).thenReturn(Optional.empty());
+        assertEquals(ErrorCode.FORBIDDEN, assertThrows(ApiException.class,
+                () -> service.markUnread(2L, 105L)).getCode());
+        verify(inbox, never()).markUnread(anyLong(), anyLong());
+    }
+
     private void stubVisible(Task task, Notification notification, long user) {
         when(tasks.findByIdAndDisabledFalse(task.getId())).thenReturn(Optional.of(task));
         when(events.findById(notification.getId())).thenReturn(Optional.of(notification));

@@ -150,6 +150,20 @@ class JournalInitialTagMysqlTest {
         assertEquals(List.of(a), tags.selected(owner, TargetType.JOURNAL, saved.id()));
     }
 
+    @Test void explicitNullOrEmptyInitialTagsPreserveExistingTags() {
+        var owner = user(Role.EMPLOYEE);
+        var a = tag(Role.FOUNDER, "显式保留");
+        LocalDate today = dates.today();
+        var saved = writer.save(owner, owner.id(), today, "原文", List.of(a.tagId()));
+
+        var withNull = writer.save(owner, owner.id(), today, "显式 null 更新", (List<Long>) null);
+        var withEmpty = writer.save(owner, owner.id(), today, "显式空列表更新", List.of());
+
+        assertEquals("显式 null 更新", withNull.content());
+        assertEquals("显式空列表更新", withEmpty.content());
+        assertEquals(List.of(a), tags.selected(owner, TargetType.JOURNAL, saved.id()));
+    }
+
     @Test void initialTagsCannotBypassJournalCreatePermission() {
         var owner = user(Role.EMPLOYEE);
         var peer = user(Role.EMPLOYEE);

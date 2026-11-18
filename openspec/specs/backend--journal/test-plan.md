@@ -36,7 +36,9 @@ Spec: [spec.md](spec.md)
 - Test/check:
   - [X] pandora_server/src/com/pandora/server/tests/JournalMysqlTest.java::queriesUseTenCalendarDaysStablePagesAndHierarchy
   - [X] pandora_server/src/com/pandora/server/tests/JournalMysqlTest.java::rewritePreservesIdentityAndRejectsHistoricalAndUnauthorizedWrites
-- Assertion scope: 部门老总能读下属日志；同级 head、员工读他人日志均 `code(403)`，peer 读与改均 403 且原文不变。
+  - [X] pandora_server/src/com/pandora/server/tests/OrganizationJournalTagBoundaryTest.java::journalAccessDelegatesWithOwnerFacts
+  - [X] pandora_server/src/com/pandora/server/tests/OrganizationJournalTagBoundaryTest.java::journalRequireUsesOnlyOwnerFacts
+- Assertion scope: 部门老总能读下属日志；同级 head、员工读他人日志均 `code(403)`，peer 读与改均 403 且原文不变；资源判定只按 owner 事实，不借用下级集合。
 
 #### Scenario: 非管理员写他人日志
 - Test/check:
@@ -50,13 +52,17 @@ Spec: [spec.md](spec.md)
 - Test/check:
   - [X] pandora_server/src/com/pandora/server/tests/JournalReportBoundaryTest.java::reportFailureKeepsSavedBodyAndStatus
   - [X] pandora_server/src/com/pandora/server/tests/JournalServiceTest.java::@DisplayName("后台任务异常：任务内收口为 FAILED，不抛回请求线程")
-- Assertion scope: 投递抛错时 `saved=true`、`generation.state=FAILED`，原文仍可读；后台任务内异常收口为 `attemptLog=FAILED` 且不抛回请求线程。
+  - [X] pandora_server/src/com/pandora/server/tests/JournalFacadePartitionTest.java::saveTagsSubmitFailureContained
+  - [X] pandora_server/src/com/pandora/server/tests/JournalFacadePartitionTest.java::rewriteSubmitFailureContained
+- Assertion scope: 投递抛错时 `saved=true`、`generation.state=FAILED`，原文仍可读；后台任务内异常收口为 `attemptLog=FAILED` 且不抛回请求线程；facade 层 writer 只调用一次。
 - Coverage note: `lastAttempt=FAILED` 的读取侧呈现由 ReportReadRecoveryMysqlTest.java::authenticatedReadRecoversInterruptedAttemptWithSingleConnection 覆盖（`lastAttempt().outcome()=="FAILED"`、`canRetry`）。
 
 #### Scenario: 原文保存失败
 - Test/check:
   - [X] pandora_server/src/com/pandora/server/tests/JournalReportBoundaryTest.java::failedJournalWriteDoesNotSubmitReport
-- Assertion scope: 无效初始标签导致写入失败时抛业务异常且 `submissions=0`；`JournalInitialTagMysqlTest.java::invalidOrDisabledInitialTagRollsBack` 另断言 count=0 与 `verifyNoInteractions(reports)`。
+  - [X] pandora_server/src/com/pandora/server/tests/JournalFacadePartitionTest.java::saveTagsWriteFailureRejected
+  - [X] pandora_server/src/com/pandora/server/tests/JournalFacadePartitionTest.java::rewriteWriteFailureRejected
+- Assertion scope: 无效初始标签导致写入失败时抛业务异常且 `submissions=0`；`JournalInitialTagMysqlTest.java::invalidOrDisabledInitialTagRollsBack` 另断言 count=0 与 `verifyNoInteractions(reports)`；facade 层原样抛出且不投递。
 
 #### Scenario: 保存不等待模型
 - Test/check:
@@ -286,12 +292,14 @@ Spec: [spec.md](spec.md)
 - Test/check:
   - [X] pandora_server/src/com/pandora/server/tests/JournalRecentEditTest.java::backfilledJournalStaysEditableWithinWindow
   - [X] pandora_server/src/com/pandora/server/tests/JournalWritePolicyMysqlTest.java::backfilledHistoryStaysEditableWithinWindow
-- Assertion scope: 补写后 24 小时内再次提交按 id 更新成功，id/创建人/业务日期不变、不产生第二条；标签资格保持 true 且既有标签保留。
+  - [X] pandora_server/src/com/pandora/server/tests/OrganizationJournalTagBoundaryTest.java::journalEditWindowHasInclusiveStartAndExclusiveEnd
+- Assertion scope: 补写后 24 小时内再次提交按 id 更新成功，id/创建人/业务日期不变、不产生第二条；标签资格保持 true 且既有标签保留；编辑窗口按毫秒五点覆盖：0ms、1ms、12h、上界前 1ms 均可编辑，满 24h 与上界后 1ms 拒绝。
 
 #### Scenario: 超过建后 24 小时
 - Test/check:
   - [X] pandora_server/src/com/pandora/server/tests/JournalWritePolicyMysqlTest.java::existingHistoricalJournalCannotBeRewrittenOrTagged
   - [X] pandora_server/src/com/pandora/server/tests/JournalRecentEditTest.java::existingJournalOlderThanWindowIsRejected
+  - [X] pandora_server/src/com/pandora/server/tests/OrganizationJournalTagBoundaryTest.java::journalEditWindowRejectsNullAndFutureCreation
   - [ ] 覆盖缺口：没有「创始人也不得绕过」的独立用例（仅管理员路径）；拒绝路径未断言「不触发报告」。
 - Assertion scope: 满 24/25/30 小时日志按日期与按 id 改写均 409，正文与标签关系不变；`todayJournalOlderThanWindowIsRejected` 覆盖今天日期但创建过久的场景。
 
