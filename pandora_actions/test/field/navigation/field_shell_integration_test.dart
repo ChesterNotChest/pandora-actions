@@ -55,7 +55,7 @@ void main() {
       GoRouter.of(tester.element(shellFinder()));
 
   Future<void> enterPersonalTopTasks(WidgetTester tester) async {
-    await tester.tap(find.text('公司').hitTestable().first);
+    await tester.tap(find.text('视图').hitTestable().first);
     await pumpFrames(tester);
     await tester.tap(find.byTooltip('个人十大任务'));
     await pumpFrames(tester);
@@ -122,7 +122,7 @@ void main() {
 
       expect(find.byType(FieldHomePage, skipOffstage: false), findsOneWidget);
 
-      await tester.tap(find.text('公司').hitTestable().first);
+      await tester.tap(find.text('视图').hitTestable().first);
       await pumpFrames(tester);
 
       expect(
@@ -139,13 +139,13 @@ void main() {
     testWidgets('切走再切回，栏内页面仍是同一个 State（真保活）', (tester) async {
       await pumpFieldApp(tester);
 
-      await tester.tap(find.text('公司').hitTestable().first);
+      await tester.tap(find.text('视图').hitTestable().first);
       await pumpFrames(tester);
       final calendarState = tester.state(find.byType(FieldCalendarPage));
 
       await tester.tap(find.text('我的').hitTestable().first);
       await pumpFrames(tester);
-      await tester.tap(find.text('公司').hitTestable().first);
+      await tester.tap(find.text('视图').hitTestable().first);
       await pumpFrames(tester);
 
       expect(
@@ -176,7 +176,7 @@ void main() {
   group('个人十大任务：视图栏入口、返回与保活', () {
     testWidgets('从视图页眉进入后底部仍选视图，地址是视图栏子路由', (tester) async {
       await pumpFieldApp(tester);
-      await tester.tap(find.text('公司').hitTestable().first);
+      await tester.tap(find.text('视图').hitTestable().first);
       await pumpFrames(tester);
       final calendarState = tester.state<State<FieldCalendarPage>>(
         find.byType(FieldCalendarPage),
@@ -206,7 +206,7 @@ void main() {
 
     testWidgets('页眉返回视图：回到 /calendar 且日历仍是同一份 State', (tester) async {
       await pumpFieldApp(tester);
-      await tester.tap(find.text('公司').hitTestable().first);
+      await tester.tap(find.text('视图').hitTestable().first);
       await pumpFrames(tester);
       final calendarState = tester.state<State<FieldCalendarPage>>(
         find.byType(FieldCalendarPage),
@@ -292,7 +292,7 @@ void main() {
       await tester.tap(find.text('日志').hitTestable().first);
       await pumpFrames(tester);
       expect(find.byType(FieldJournalPage), findsOneWidget);
-      await tester.tap(find.text('公司').hitTestable().first);
+      await tester.tap(find.text('视图').hitTestable().first);
       await pumpFrames(tester);
       expect(router(tester).state.uri.path, FieldRoutes.calendar);
       await tester.tap(find.byTooltip('个人十大任务'));
@@ -523,7 +523,7 @@ void main() {
     testWidgets('任务详情返回后，来源栏页面仍是同一个 State', (tester) async {
       await pumpFieldApp(tester);
 
-      await tester.tap(find.text('公司').hitTestable().first);
+      await tester.tap(find.text('视图').hitTestable().first);
       await pumpFrames(tester);
       final calendarState = tester.state(find.byType(FieldCalendarPage));
 
@@ -556,7 +556,7 @@ void main() {
 
       for (final entry in <String, FieldBranch>{
         '首页': FieldBranch.home,
-        '公司': FieldBranch.calendar,
+        '视图': FieldBranch.calendar,
         '日志': FieldBranch.journal,
         'AI 分析': FieldBranch.ai,
         '我的': FieldBranch.profile,
@@ -578,7 +578,7 @@ void main() {
       expect(nav, findsOneWidget);
       expect(tester.widget<NavigationBar>(nav).destinations, hasLength(5));
       expect(find.text('首页'), findsOneWidget);
-      expect(find.text('公司'), findsOneWidget);
+      expect(find.text('视图'), findsOneWidget);
       expect(find.text('日志'), findsOneWidget);
       expect(find.text('AI 分析'), findsOneWidget);
       expect(find.text('我的'), findsOneWidget);

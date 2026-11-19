@@ -16,7 +16,7 @@ void main() {
       expect(FieldTabRegistry.descriptors.length, 5);
       expect(
         FieldTabRegistry.descriptors.map((d) => d.label).toList(),
-        <String>['首页', '公司', '日志', 'AI 分析', '我的'],
+        <String>['首页', '视图', '日志', 'AI 分析', '我的'],
       );
     });
 
@@ -128,7 +128,7 @@ void main() {
 
       for (final entry in <String, String>{
         '首页': FieldRoutes.home,
-        '公司': FieldRoutes.calendar,
+        '视图': FieldRoutes.calendar,
         '日志': FieldRoutes.journal,
         'AI 分析': FieldRoutes.ai,
         '我的': FieldRoutes.profile,
@@ -150,7 +150,7 @@ void main() {
       await harness.pump(tester);
 
       final reached = <FieldBranch>{};
-      for (final label in <String>['首页', '公司', '日志', 'AI 分析', '我的']) {
+      for (final label in <String>['首页', '视图', '日志', 'AI 分析', '我的']) {
         await harness.tapTab(tester, label);
         reached.add(harness.shellState.activeBranch);
       }

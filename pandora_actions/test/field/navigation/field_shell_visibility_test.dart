@@ -96,7 +96,7 @@ void main() {
       );
       expect(harness.probe<LoadingProbeState>('/').isLoading, isTrue);
 
-      await harness.tapTab(tester, '公司');
+      await harness.tapTab(tester, '视图');
       expect(
         find.byKey(LoadingProbe.spinnerKeyFor(FieldRoutes.home)),
         findsNothing,
@@ -123,7 +123,7 @@ void main() {
       final startsAfterFirstVisit = homeProbe.loadStarts;
 
       // 切走再切回：期间不得继续发起请求，切回最多一次。
-      await harness.tapTab(tester, '公司');
+      await harness.tapTab(tester, '视图');
       expect(
         harness.probe<LoadingProbeState>('/').loadStarts,
         startsAfterFirstVisit,
@@ -148,7 +148,7 @@ void main() {
       addTearDown(harness.dispose);
       await harness.pump(tester);
 
-      await harness.tapTab(tester, '公司');
+      await harness.tapTab(tester, '视图');
       for (final path in <String>[
         FieldRoutes.journal,
         FieldRoutes.ai,
@@ -179,7 +179,7 @@ void main() {
 
       // 切到别的栏：主页离开可见范围，在途读取被作废；
       // 随后这一轮读取才返回 —— 必须被识别为过期，不得回写。
-      await harness.tapTab(tester, '公司');
+      await harness.tapTab(tester, '视图');
       homeState.finishLoad();
       await tester.pump();
 
@@ -234,7 +234,7 @@ void main() {
       addTearDown(harness.dispose);
       await harness.pump(tester);
 
-      for (final label in <String>['公司', '日志', 'AI 分析', '我的', '首页']) {
+      for (final label in <String>['视图', '日志', 'AI 分析', '我的', '首页']) {
         await harness.tapTab(tester, label);
         expect(harness.visiblePageCount(), 1, reason: '点「$label」后应只有一个栏可见');
       }

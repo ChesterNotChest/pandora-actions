@@ -22,8 +22,8 @@ class FieldTabRegistry {
     ),
     FieldTabDescriptor(
       branch: FieldBranch.calendar,
-      label: '公司',
-      tooltip: '公司（日历）',
+      label: '视图',
+      tooltip: '视图（日历）',
       glyph: PaperGlyph.calendar,
     ),
     FieldTabDescriptor(

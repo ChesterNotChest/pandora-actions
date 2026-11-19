@@ -159,7 +159,7 @@ void main() {
       repository: repository,
       calendarDate: calendarDate,
     );
-    await tester.tap(find.text('公司').hitTestable().first);
+    await tester.tap(find.text('视图').hitTestable().first);
     await tester.pumpAndSettle();
     expect(currentLocation(tester), FieldRoutes.calendar);
     await openDetail(tester);
@@ -232,7 +232,7 @@ void main() {
       );
 
       // 从底部入口进入「视图」（日历）栏。
-      await tester.tap(find.text('公司').hitTestable().first);
+      await tester.tap(find.text('视图').hitTestable().first);
       await tester.pumpAndSettle();
       expect(currentLocation(tester), FieldRoutes.calendar);
       expect(activeBranchOf(tester), FieldBranch.calendar);
@@ -269,7 +269,7 @@ void main() {
         calendarDate: calendarDate,
       );
 
-      await tester.tap(find.text('公司').hitTestable().first);
+      await tester.tap(find.text('视图').hitTestable().first);
       await tester.pumpAndSettle();
       expect(currentLocation(tester), FieldRoutes.calendar);
       expect(activeBranchOf(tester), FieldBranch.calendar);

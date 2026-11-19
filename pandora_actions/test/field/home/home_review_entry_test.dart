@@ -370,7 +370,7 @@ void main() {
 
     expect(backend.listRequests.last.url.queryParameters['page'], '0');
     expect(backend.listRequests.last.url.queryParameters['mineOnly'], 'false');
-    for (final label in ['首页', '公司', '日志', 'AI 分析', '我的']) {
+    for (final label in ['首页', '视图', '日志', 'AI 分析', '我的']) {
       expect(find.text(label), findsNothing);
     }
 
@@ -405,7 +405,7 @@ void main() {
     await _pumpUntil(tester, () => _bellTooltip(tester).contains('0 条未读'));
     expect(find.byType(FieldHomePage), findsOneWidget);
     expect(_bellTooltip(tester), contains('0 条未读'));
-    for (final label in ['首页', '公司', '日志', 'AI 分析', '我的']) {
+    for (final label in ['首页', '视图', '日志', 'AI 分析', '我的']) {
       expect(find.text(label), findsOneWidget);
     }
   });
