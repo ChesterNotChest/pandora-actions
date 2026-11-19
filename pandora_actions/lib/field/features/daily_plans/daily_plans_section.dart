@@ -19,6 +19,7 @@ import '../calendar/calendar_continuous_month_view.dart';
 import '../holiday/holiday_store.dart';
 import 'daily_plan_editor_sheet.dart';
 import 'daily_plan_models.dart';
+import 'daily_plan_week_layout.dart';
 import 'daily_plans_controller.dart';
 
 /// 首页下方的私有每日事项区。
@@ -537,47 +538,56 @@ class DailyPlansSectionState extends State<DailyPlansSection>
     return LayoutBuilder(
       builder: (BuildContext context, BoxConstraints constraints) {
         final double width = constraints.maxWidth / 7;
+        final List<DateTime> days = CalendarDateMath.weekDays(weekStart);
+        // 周内连续条由纯布局一次算好；跨周只在周边界分段，跨月不另切段。
+        final DailyPlanWeekBands bands = DailyPlanWeekLayout.weekBands(
+          weekStart: weekStart,
+          plans: widget.controller.plansForWeek(weekStart),
+          businessTime: widget.businessTime,
+        );
         return Stack(
           children: <Widget>[
-            for (int column = 0; column < 7; column++)
+            for (int column = 0; column < days.length; column++)
               _dayColumn(
                 context,
                 column: column,
                 width: width,
                 weekHeight: weekHeight,
-                day: CalendarDateMath.addDays(weekStart, column),
+                day: days[column],
+                hiddenCount: bands.hiddenCounts[days[column]] ?? 0,
               ),
+            for (final DailyPlanSpanSegment segment in bands.segments)
+              _spanBar(context, segment, width),
           ],
         );
       },
     );
   }
 
+  /// 单个日期列仍负责拖放命中和 `+n` 浮窗入口；可见横条由周覆盖层统一绘制。
   Widget _dayColumn(
     BuildContext context, {
     required int column,
     required double width,
     required double weekHeight,
     required DateTime day,
+    required int hiddenCount,
   }) {
-    final List<DailyPlan> visible = widget.controller.visiblePlansOnDay(day);
-    final List<DailyPlan> hidden = widget.controller.hiddenPlansOnDay(day);
+    final List<DailyPlan> hidden = hiddenCount > 0
+        ? widget.controller.hiddenPlansOnDay(day)
+        : const <DailyPlan>[];
     final bool hovered =
         _hoverDay != null && CalendarDateMath.isSameDay(_hoverDay!, day);
     final AppColors colors = AppTheme.colors(context);
     final HomePalette palette = HomePalette.of(context);
     final double scale = _layoutScale(context);
-    final double barTop = 38 * scale;
-    final double barHeight = 34 * scale;
-    final double barGap = 4 * scale;
-    final double barWidth = (width - 2).clamp(0.0, width);
-    final double barLeft = column * width + (width - barWidth) / 2;
-    final double pillTop = barTop + barHeight * 2 + barGap;
+    // 两条 28 高 lane + 4 gap 后放 +n；只压条厚，不缩周行和日期基线。
+    final double pillTop = 38 * scale + 28 * scale * 2 + 4 * scale;
     final double pillHeight = 18 * scale;
     final double pillMaxWidth = (width - 2).clamp(0.0, width);
-    final double pillWidth = hidden.isEmpty
+    final double pillWidth = hiddenCount == 0
         ? 0
-        : _hiddenPillWidth(context, hidden.length, scale, pillMaxWidth);
+        : _hiddenPillWidth(context, hiddenCount, scale, pillMaxWidth);
     return Positioned(
       left: column * width,
       top: 0,
@@ -610,47 +620,7 @@ class DailyPlansSectionState extends State<DailyPlansSection>
                 ),
                 child: Stack(
                   children: <Widget>[
-                    if (visible.isNotEmpty)
-                      Positioned(
-                        left: barLeft - column * width,
-                        top: barTop,
-                        width: barWidth,
-                        height: barHeight,
-                        child: _DailyPlanBar(
-                          plan: visible.first,
-                          palette: palette,
-                          radius: 9 * scale,
-                          onTap: () => _openEdit(visible.first),
-                          onDragStarted: () => _beginDrag(
-                            visible.first,
-                            fromPopover: false,
-                            sourceWeek: CalendarDateMath.startOfWeek(day),
-                          ),
-                          onDragUpdate: _updateDrag,
-                          onDragEnd: _finishDrag,
-                        ),
-                      ),
-                    if (visible.length > 1)
-                      Positioned(
-                        left: barLeft - column * width,
-                        top: barTop + barHeight + barGap,
-                        width: barWidth,
-                        height: barHeight,
-                        child: _DailyPlanBar(
-                          plan: visible[1],
-                          palette: palette,
-                          radius: 9 * scale,
-                          onTap: () => _openEdit(visible[1]),
-                          onDragStarted: () => _beginDrag(
-                            visible[1],
-                            fromPopover: false,
-                            sourceWeek: CalendarDateMath.startOfWeek(day),
-                          ),
-                          onDragUpdate: _updateDrag,
-                          onDragEnd: _finishDrag,
-                        ),
-                      ),
-                    if (hidden.isNotEmpty)
+                    if (hiddenCount > 0)
                       Positioned(
                         left: (width - pillWidth) / 2,
                         top: pillTop,
@@ -659,13 +629,18 @@ class DailyPlansSectionState extends State<DailyPlansSection>
                         child: Builder(
                           builder: (BuildContext hintContext) => Semantics(
                             button: true,
-                            label: '还有 ${hidden.length} 条每日事项未显示',
+                            label: '还有 $hiddenCount 条每日事项未显示',
                             hint: '打开隐藏事项列表',
                             child: GestureDetector(
                               key: DailyPlansKeys.hiddenHint(day),
                               behavior: HitTestBehavior.opaque,
-                              onTap: () =>
-                                  _openHiddenMenu(hintContext, day, hidden),
+                              onTap: hidden.isEmpty
+                                  ? null
+                                  : () => _openHiddenMenu(
+                                      hintContext,
+                                      day,
+                                      hidden,
+                                    ),
                               child: Container(
                                 decoration: BoxDecoration(
                                   color: palette.plusPill,
@@ -675,7 +650,7 @@ class DailyPlansSectionState extends State<DailyPlansSection>
                                 ),
                                 alignment: Alignment.center,
                                 child: Text(
-                                  '+${hidden.length}',
+                                  '+$hiddenCount',
                                   maxLines: 1,
                                   style: TextStyle(
                                     fontFamily: AppTheme.fontFamily,
@@ -694,6 +669,49 @@ class DailyPlansSectionState extends State<DailyPlansSection>
                 ),
               );
             },
+      ),
+    );
+  }
+
+  /// 画一根周内连续条；同一段只创建一个可点击/可长按拖动的整体。
+  Widget _spanBar(
+    BuildContext context,
+    DailyPlanSpanSegment segment,
+    double columnWidth,
+  ) {
+    final double scale = _layoutScale(context);
+    final HomePalette palette = HomePalette.of(context);
+    final double barTop = 38 * scale;
+    final double barHeight = 28 * scale;
+    final double barGap = 4 * scale;
+    final double barWidth = (segment.spanColumns * columnWidth - 2).clamp(
+      0.0,
+      segment.spanColumns * columnWidth,
+    );
+    return Positioned(
+      left: segment.startColumn * columnWidth + 1,
+      top: barTop + segment.lane * (barHeight + barGap),
+      width: barWidth,
+      height: barHeight,
+      child: KeyedSubtree(
+        key: DailyPlansKeys.barSegment(
+          segment.plan.id,
+          segment.weekStart,
+          segment.startColumn,
+        ),
+        child: _DailyPlanBar(
+          plan: segment.plan,
+          palette: palette,
+          radius: 9 * scale,
+          onTap: () => _openEdit(segment.plan),
+          onDragStarted: () => _beginDrag(
+            segment.plan,
+            fromPopover: false,
+            sourceWeek: segment.weekStart,
+          ),
+          onDragUpdate: _updateDrag,
+          onDragEnd: _finishDrag,
+        ),
       ),
     );
   }

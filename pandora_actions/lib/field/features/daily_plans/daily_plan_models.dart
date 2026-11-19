@@ -230,6 +230,12 @@ class DailyPlansKeys {
   static const Key editorDelete = ValueKey<String>('daily-plans-editor-delete');
 
   static Key bar(int id) => ValueKey<String>('daily-plans-bar-$id');
+
+  /// 同一事项跨周/可见区间中断时会渲染多个段，用周起始日和起始列区分。
+  static Key barSegment(int id, DateTime weekStart, int startColumn) =>
+      ValueKey<String>(
+        'daily-plans-bar-$id-${AppDate.dayShort(weekStart)}-$startColumn',
+      );
   static Key hiddenHint(DateTime day) =>
       ValueKey<String>('daily-plans-hidden-${AppDate.dayShort(day)}');
   static Key hiddenItem(int id) =>

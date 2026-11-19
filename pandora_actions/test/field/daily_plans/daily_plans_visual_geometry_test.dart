@@ -91,8 +91,8 @@ void main() {
     expect(first.left, closeTo(172.71, .5));
     expect(first.top, closeTo(548, .5));
     expect(first.width, closeTo(44.57, .5));
-    expect(first.height, closeTo(34, .5));
-    expect(second.top, closeTo(586, .5));
+    expect(first.height, closeTo(28, .5));
+    expect(second.top, closeTo(580, .5));
     expect(second.top - first.bottom, closeTo(4, .5));
     expect(find.byKey(DailyPlansKeys.bar(3)), findsNothing);
 
@@ -101,7 +101,7 @@ void main() {
         .first;
     final Rect pillRect = tester.getRect(pill);
     expect(pillRect.left, closeTo(180.71, .5));
-    expect(pillRect.top, closeTo(620, .5));
+    expect(pillRect.top, closeTo(608, .5));
     expect(pillRect.width, closeTo(28.57, .5));
     expect(pillRect.height, closeTo(18, .5));
     expect(
