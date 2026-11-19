@@ -27,7 +27,7 @@
 
 - Test/check:
   - [X] pandora_actions/test/core/theme/field_visual_style_test.dart::缺省新风格与显式新旧风格选择
-  - [X] pandora_actions/test/field/style/cheerful_style_render_test.dart::classic保持改造前代表页基线
+  - [X] pandora_actions/test/field/style/cheerful_style_render_test.dart::classic代表页与已确认的视觉基线一致
 - Assertion scope: 缺省 cheerful，显式 classic/cheerful 解析与控制器双向选择；classic 的首页、任务、日志、通知、登录浅深十张实际截图，与 ed07cfef 使用同一 fixture/字体的基线 PNG 一致。
 
 #### Scenario: 运行时切换保留业务状态
@@ -163,7 +163,7 @@
   - [X] pandora_actions/test/field/style/cheerful_reference_style_test.dart::本地猫咪图案适配尺寸且不参与命中和读屏
   - [X] pandora_actions/test/field/style/cheerful_reference_style_test.dart::手账风代表页浅深窄屏实际截图
   - [X] pandora_actions/test/core/theme/field_visual_style_test.dart::新风格最终合成色文字与操作对比达标
-  - [X] pandora_actions/test/field/style/cheerful_style_render_test.dart::classic保持改造前代表页基线
+  - [X] pandora_actions/test/field/style/cheerful_style_render_test.dart::classic代表页与已确认的视觉基线一致
 - Assertion scope: 断言纸白/粉彩实际主题值、主按钮炭黑与粉蓝导航角色分离、FilledButton/NavigationBar/Switch主题参数角色一致、classic/admin主题不含新Skin且标签原色保持；猫咪/笔记本图案在大小尺寸与深色绘制无异常且IgnorePointer/ExcludeSemantics生效；从真实Flutter页面生成登录/首页/日志/通知/我的浅深及窄屏截图并检查无渲染异常。既有对比测试验证必要文字、按钮前后景及焦点颜色，classic五类代表页基线保持。
 - Coverage note: 三项新测试已建立映射；图案审美及各控件最终像素须人工审阅，未逐页逐状态或真机验收。主题值与无异常断言不代表所有最终绘制像素均满足对比度；对比测试包含新导航强调色对。
 
@@ -221,7 +221,7 @@
 #### Scenario: 拥挤布局让位且旧风格隔离
 - Test/check:
   - [X] pandora_actions/test/field/style/cheerful_page_art_test.dart::共享页眉图案不占用业务触点且按空间隐藏
-  - [X] pandora_actions/test/field/style/cheerful_style_render_test.dart::classic保持改造前代表页基线
+  - [X] pandora_actions/test/field/style/cheerful_style_render_test.dart::classic代表页与已确认的视觉基线一致
   - [X] pandora_actions/test/field/style/field_style_isolation_test.dart::员工风格配置不改变管理端主题和布局
 - Assertion scope: 新测试验证页眉宽度/字号/上下文排除规则、classic无装饰且高度相同、常规返回/保存48触点与图案不相交并可点击及窄屏保存可点击；既有classic代表页golden及AdminApp隔离断言继续使用。
 - Coverage note: 大字/复杂上下文隐藏分支未逐个点击操作，超过两个动作的排除分支未单独断言；全路由各式弹窗和所有系统字号未逐项验收；管理端通过主题隔离保护，非全页面截图覆盖。
@@ -241,7 +241,7 @@
 - Test/check:
   - [X] pandora_actions/test/field/style/cheerful_stationery_test.dart::内容装饰适配与业务触点不相交
   - [X] pandora_actions/test/field/style/field_style_state_test.dart::双向切换保留日志草稿日期会话路由与请求计数
-  - [X] pandora_actions/test/field/style/cheerful_style_render_test.dart::classic保持改造前代表页基线
+  - [X] pandora_actions/test/field/style/cheerful_style_render_test.dart::classic代表页与已确认的视觉基线一致
   - [X] pandora_actions/test/field/style/field_style_isolation_test.dart::员工风格配置不改变管理端主题和布局
 - Assertion scope: 新增组件检查覆盖装饰隐藏和常规/窄屏搜索点击输入，大字与classic只断言隐藏及保留输入；既有状态测试验证双向切换草稿/会话/路由/请求计数，classic截图和管理端隔离继续复用。
 - Coverage note: 不代表每个实际图案都逐像素正确，也未逐个断言所有路由图片位置、每张胶带/标记；不代表所有页面操作均逐个点击；正文可读性和所有实际合成像素未完全自动断言。保持原测试范围与缺口，不将静态验证当真机联调。
@@ -260,7 +260,7 @@
   - [X] pandora_actions/test/field/style/cheerful_light_gallery_test.dart::小装饰无命中且旧版和窄屏隔离
   - [X] pandora_actions/test/field/style/cheerful_light_gallery_test.dart::总图册浅色主次页面与正常人员样例
   - [X] Mechanical check: `python outputs/style-review/verify_light_gallery.py --manifest outputs/style-review/light-gallery-manifest.json --pdf output/pdf/员工端卡通主题_浅色完整图册_20261113.pdf`
-  - [X] pandora_actions/test/field/style/cheerful_style_render_test.dart::classic保持改造前代表页基线
+  - [X] pandora_actions/test/field/style/cheerful_style_render_test.dart::classic代表页与已确认的视觉基线一致
 - Assertion scope: 检查新分隔装饰包装IgnorePointer/ExcludeSemantics及常规高度12、classic和320/1.5倍字高度0，默认PaperCard正文距离左上边>=16，常规业务按钮可点击；20主路由与7次级和共享选择器逐个截图无异常，人员使用77目标、两个正常端口均有调用且失败标题消失；AI/我的/任务详情/任务创建及适用日志编辑补图下半页，通知通过左滑、公司与员工视图通过月周日入口生成补图，记录manifest与无法进入时的gaps。PDF机械检查以manifest为清单：至少包含20主路由+7次级+共享人员选择器，条目id唯一、variant均为light、源图存在且为780×1688；重开PDF检查页数、每条页名可提取、每图页嵌入图片数量与分配条目一致；所有页可渲染，目录文字含全部条目名称。任一不符则脚本非零退出；最终排版另人工看渲染图。不作为运行测试结果写回此侧车。
 - Coverage note: 两项新组件/截图定位与PDF机械检查脚本断言均已核对；勾选仅表示映射，不表示全部业务场景验收。小图的美感与最终像素仍需人工看图，未逐张证明每个图案均不重叠。额外入口以实际可达为准，无法进入则记录缺口，不能把首屏当作长页全部内容；不代表所有组合状态/真机/最新dev已整合。
 
@@ -291,7 +291,7 @@
 #### Scenario: 微圆角框不改变档位和触点
 - Test/check:
   - [ ] pandora_actions/test/field/style/cheerful_distinctive_style_test.dart::微圆角容器保留几何触点和旧版
-  - [X] pandora_actions/test/field/style/cheerful_style_render_test.dart::classic保持改造前代表页基线
+  - [X] pandora_actions/test/field/style/cheerful_style_render_test.dart::classic代表页与已确认的视觉基线一致
 - Assertion scope: 计划对cheerful卡片20/字段与工作框12/状态签8及原胶囊形、外表格圆角与数据区/触点进行检查；保持搜索宽、48dp页眉动作、不裁剪首尾文字和滚动。已有classic基线定位只证明其既有断言，不代表未来改造后执行结果。
 - Coverage note: 新定位未创建；不证明每种表格样式/所有字体尺度和子控件都已验收，classic既有截图只覆盖代表页。
 

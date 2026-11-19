@@ -79,7 +79,7 @@ void main() {
     }
   }
 
-  testWidgets('classic保持改造前代表页基线', (tester) async {
+  testWidgets('classic代表页与已确认的视觉基线一致', (tester) async {
     addTearDown(tester.view.reset);
     for (final page in ['home', 'tasks', 'journal', 'notifications', 'login']) {
       for (final brightness in Brightness.values) {
@@ -104,8 +104,8 @@ void main() {
             actual,
             matchesGoldenFile('$baselineFolder/$page-${brightness.name}.png'),
             reason: page == 'tasks'
-                ? 'classic 任务列表保留本次个人置顶与横向筛选提示，其他样式与业务不变'
-                : 'classic $page ${brightness.name} 应与 origin/dev 28284678 使用相同数据和字体的渲染一致',
+                ? 'classic 任务列表应保留左侧独立置顶图标与标签对比色'
+                : 'classic $page ${brightness.name} 应与已确认的当前视觉基线一致',
           );
         });
         await tester.pumpWidget(const SizedBox.shrink());
