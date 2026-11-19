@@ -227,7 +227,7 @@ void main() {
     await pumpFrames(tester);
 
     for (final (key, message) in [
-      ('personnel-form-name', '姓名只能包含汉字、字母、内部空格、·、连字符或撇号，不能包含数字、表情或控制字符。'),
+      ('personnel-form-name', '姓名只能包含汉字和·，不能包含字母、数字、空格、表情或控制字符。'),
       ('personnel-form-idcard', '身份证号中的出生日期无效。'),
       ('personnel-form-email', '邮箱格式不正确，请填写如 name@example.com 的地址。'),
       ('personnel-form-phone', '请填写 11 位中国大陆手机号。'),

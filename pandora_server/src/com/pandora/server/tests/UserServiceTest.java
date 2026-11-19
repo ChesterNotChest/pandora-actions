@@ -304,12 +304,12 @@ class UserServiceTest {
         assertTrue(tooLong.fields().containsKey("realName"));
         assertTrue(repository.findByUsername("name-33").isEmpty());
 
-        String allowed = "阿卜杜·热合曼 O'Connor‐Smith‑李’s 李\u0301";
+        String allowed = "阿卜杜·热合曼";
         assertEquals(allowed, userService.update(actor(admin), staff.getId(),
                 new UserDtos.UpdateRequest(allowed, null, null, null, null, null)).realName());
 
         for (String invalid : List.of("张三3", "张三😀", "\t张三", "张三\n",
-                "张\u0001三", "张\u2028三")) {
+                "张\u0001三", "张\u2028三", "Anne-Marie", "O'Neil", "李 四", "Élodie Durand")) {
             BusinessException ex = assertThrows(BusinessException.class,
                     () -> userService.update(actor(admin), staff.getId(),
                             new UserDtos.UpdateRequest(invalid, null, null, null, null, null)));
@@ -325,7 +325,7 @@ class UserServiceTest {
         String valid = "13800138000";
 
         UserDtos.InitialPasswordDelivered created = userService.create(actor(admin),
-                new UserDtos.CreateRequest("phone-ok", "Phone Ok", nextIdCard(), null,
+                new UserDtos.CreateRequest("phone-ok", "电话合规", nextIdCard(), null,
                         "员工", "  " + valid + "  ", null));
         assertEquals(valid, repository.findById(created.userId()).orElseThrow().getPhone());
 
@@ -334,7 +334,7 @@ class UserServiceTest {
                 "1380013800a", "1380013800０", "138 0013 8000", "13800138000\u0001")) {
             BusinessException ex = assertThrows(BusinessException.class,
                     () -> userService.create(actor(admin),
-                            new UserDtos.CreateRequest("phone-bad-" + invalid.length(), "Phone Bad",
+                            new UserDtos.CreateRequest("phone-bad-" + invalid.length(), "电话异常",
                                     nextIdCard(), null, "员工", invalid, null)));
             assertEquals("VALIDATION_FAILED", ex.code());
             assertTrue(ex.fields().containsKey("phone"));
@@ -536,13 +536,13 @@ class UserServiceTest {
         User peer = givenUser("peer", Position.STAFF);
 
         userService.update(actor(admin), peer.getId(),
-                new UserDtos.UpdateRequest("peer姓名", null, null, "团队长", null, null));
+                new UserDtos.UpdateRequest("同事姓名", null, null, "团队长", null, null));
         assertEquals(Position.TEAM_LEAD, repository.findById(peer.getId()).orElseThrow().getPosition());
         assertTrue(departureRelations.reconciled().contains(peer.getId()),
                 "职位变化后必须在同一用户锁事务内重算关系可见性");
 
         BusinessException ex = assertThrows(BusinessException.class, () -> userService.update(actor(staff),
-                staff.getId(), new UserDtos.UpdateRequest("staff姓名", null, null, "管理员", null, null)));
+                staff.getId(), new UserDtos.UpdateRequest("员工姓名", null, null, "管理员", null, null)));
         assertEquals("FORBIDDEN", ex.code());
         assertEquals(Position.STAFF, repository.findById(staff.getId()).orElseThrow().getPosition());
     }

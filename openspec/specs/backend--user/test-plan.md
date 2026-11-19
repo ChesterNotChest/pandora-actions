@@ -171,7 +171,7 @@ Spec: [spec.md](spec.md)
   - [X] pandora_server/src/com/pandora/server/tests/UserServiceTest.java::nameBoundaryUsesCodePointsAtAllWriteEntries
   - [X] pandora_server/src/com/pandora/server/tests/UserRequestJsonContractTest.java::unknownFieldsOnSelfUpdateAreRejected
   - [X] pandora_server/src/com/pandora/server/tests/UserServiceTest.java::createAndUpdateAcceptFiveRepresentativeNameLengths
-- Assertion scope: 创建与更新合法五点为 1、2、16、31、32 码点；空白、33 码点及非法字符拒绝，非身份资料不部分更新。64/65 均超过新上限。本人入口不含姓名。
+- Assertion scope: 创建与更新合法五点为 1、2、16、31、32 个汉字；只允许汉字与 ·，拉丁字母、空格、连字符、撇号、空白、33 码点及其他非法字符拒绝，非身份资料不部分更新。本人入口不含姓名。
 
 #### Scenario: 电话 32/33 字符与控制字符
 
@@ -1461,21 +1461,21 @@ Spec: [spec.md](spec.md)
 - Test/check:
   - [X] pandora_server/src/com/pandora/server/tests/UserServiceTest.java::nameBoundaryUsesCodePointsAtAllWriteEntries
   - [X] pandora_server/src/com/pandora/server/tests/UserServiceTest.java::createAndUpdateAcceptFiveRepresentativeNameLengths
-- Assertion scope: 创建及更新验证 1、2、16、31、32 码点与允许姓名字符；空白、33 码点、数字、emoji 和控制字符拒绝，原姓名保持。
+- Assertion scope: 创建及更新验证 1、2、16、31、32 个汉字；只允许汉字与 ·，拉丁字母、空格、连字符、撇号、数字、emoji 与控制字符拒绝，原姓名保持。
 
 #### Scenario: 姓名空值与非法字符
 
 - Test/check:
   - [X] pandora_server/src/com/pandora/server/tests/UserServiceTest.java::nameBoundaryUsesCodePointsAtAllWriteEntries
   - [X] pandora_server/src/com/pandora/server/tests/UserServiceTest.java::createAndUpdateAcceptFiveRepresentativeNameLengths
-- Assertion scope: 创建及更新验证 1、2、16、31、32 码点与允许姓名字符；空白、33 码点、数字、emoji 和控制字符拒绝，原姓名保持。
+- Assertion scope: 创建及更新验证 1、2、16、31、32 个汉字；只允许汉字与 ·，拉丁字母、空格、连字符、撇号、数字、emoji 与控制字符拒绝，原姓名保持。
 
-#### Scenario: 允许的外文姓名与分隔符
+#### Scenario: 只允许汉字与间隔号
 
 - Test/check:
   - [X] pandora_server/src/com/pandora/server/tests/UserServiceTest.java::nameBoundaryUsesCodePointsAtAllWriteEntries
   - [X] pandora_server/src/com/pandora/server/tests/UserServiceTest.java::createAndUpdateAcceptFiveRepresentativeNameLengths
-- Assertion scope: 创建及更新验证 1、2、16、31、32 码点与允许姓名字符；空白、33 码点、数字、emoji 和控制字符拒绝，原姓名保持。
+- Assertion scope: 创建及更新验证 1、2、16、31、32 个汉字；只允许汉字与 ·，拉丁字母、空格、连字符、撇号、数字、emoji 与控制字符拒绝，原姓名保持。
 
 ### Requirement: 身份证必填、真实出生日期与校验位
 
