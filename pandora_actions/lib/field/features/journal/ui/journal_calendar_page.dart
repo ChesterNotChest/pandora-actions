@@ -491,7 +491,6 @@ class _JournalCalendarPageState extends State<JournalCalendarPage>
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  if (_loading) const LinearProgressIndicator(),
                   if (_error != null)
                     SizedBox(
                       height: 48,
