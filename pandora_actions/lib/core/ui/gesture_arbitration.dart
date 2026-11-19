@@ -233,6 +233,7 @@ class ReorderHandle extends StatefulWidget {
     this.focusNode,
     this.iconSize = AppIconSize.action,
     this.hitSize = 44,
+    this.color,
   });
 
   /// 所在行的位置，供重排回调识别。
@@ -250,6 +251,9 @@ class ReorderHandle extends StatefulWidget {
 
   final double iconSize;
   final double hitSize;
+
+  /// 所在行有实际着色背景时的可读图标色；为空时沿用主题主文字色。
+  final Color? color;
 
   @override
   State<ReorderHandle> createState() => ReorderHandleState();
@@ -297,7 +301,7 @@ class ReorderHandleState extends State<ReorderHandle> {
   Widget build(BuildContext context) {
     final AppColors colors = AppTheme.colors(context);
     final Color idle = widget.enabled
-        ? colors.ink
+        ? widget.color ?? colors.ink
         : colors.inkMuted.withValues(alpha: 0.4);
     final Color background = !widget.enabled
         ? Colors.transparent

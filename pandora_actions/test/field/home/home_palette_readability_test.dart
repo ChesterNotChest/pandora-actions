@@ -43,9 +43,14 @@ void main() {
           palette.ink,
           palette.taskPreviewInk,
         ]) {
-          final Color ink = HomePalette.readableInk(fill, preferred);
+          final Color ink = AppColors.readableInk(fill, preferred);
           expect(contrast(ink, fill), greaterThanOrEqualTo(4.5), reason: hex);
           if (contrast(preferred, fill) >= 4.5) expect(ink, preferred);
+          expect(
+            HomePalette.readableInk(fill, preferred),
+            ink,
+            reason: '旧首页入口必须转发到公共算法',
+          );
         }
       }
     });

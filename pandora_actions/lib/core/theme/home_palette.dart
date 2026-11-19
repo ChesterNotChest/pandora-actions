@@ -2,6 +2,8 @@ import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 
+import 'app_colors.dart';
+
 /// 仅首页使用的语义色与首页专属背景渐变。
 ///
 /// 不替换 [AppColors]：全局圆角、字级、任务标签与共享日历默认色保持不变。
@@ -100,19 +102,9 @@ class HomePalette extends ThemeExtension<HomePalette> {
       Theme.of(context).extension<HomePalette>() ??
       (Theme.of(context).brightness == Brightness.dark ? dark : light);
 
-  /// 保留标签原色，只在原有文字颜色不可读时切换前景色。
-  static Color readableInk(Color background, Color preferred) {
-    double contrast(Color foreground) {
-      final double a = foreground.computeLuminance();
-      final double b = background.computeLuminance();
-      return ((a > b ? a : b) + .05) / ((a < b ? a : b) + .05);
-    }
-
-    if (contrast(preferred) >= 4.5) return preferred;
-    return contrast(Colors.black) >= contrast(Colors.white)
-        ? Colors.black
-        : Colors.white;
-  }
+  /// 兼容旧首页调用点；算法已提升到公共主题层 [AppColors.readableInk]。
+  static Color readableInk(Color background, Color preferred) =>
+      AppColors.readableInk(background, preferred);
 
   Gradient get backgroundGradient => HomeBackgroundGradient(
     start: backgroundStart,

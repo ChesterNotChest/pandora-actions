@@ -111,6 +111,8 @@ class HomeGoalTile extends StatelessWidget {
 /// 事件纪展开详情页的一条目标：带序号，超过两行时默认折叠并可展开/收起。
 ///
 /// 序号只用于呈现，不写回原文或服务端数据；单条不超过两行时不出现切换控件。
+/// 展开页有插画背景，每条目标采用当前主题内容表面 70% 不透明度，保留原色系
+/// 与插画可见性；正文与展开/收起动作按该最终合成底色取可读前景。
 class NumberedGoalTile extends StatefulWidget {
   const NumberedGoalTile({
     super.key,
@@ -118,6 +120,19 @@ class NumberedGoalTile extends StatefulWidget {
     required this.ordinal,
     this.contentPadding = const EdgeInsets.all(AppSpace.xs),
   });
+
+  /// 条目底色：当前主题内容表面 70% 不透明度，透出页面插画。
+  static Color background(BuildContext context) =>
+      AppTheme.colors(context).surface.withValues(alpha: .70);
+
+  /// 叠在页面纸色上的实际最终底色，供文字对比计算与测试复核。
+  static Color resolvedBackground(BuildContext context) {
+    final AppColors colors = AppTheme.colors(context);
+    return Color.alphaBlend(
+      colors.surface.withValues(alpha: .70),
+      colors.paper,
+    );
+  }
 
   final HomeGoalSummary goal;
 
@@ -137,13 +152,21 @@ class _NumberedGoalTileState extends State<NumberedGoalTile> {
   Widget build(BuildContext context) {
     final AppColors colors = AppTheme.colors(context);
     final AppTextStyles text = AppTheme.text(context);
-    final TextStyle style = text.dense.copyWith(color: colors.ink);
+    final Color fill = NumberedGoalTile.background(context);
+    final Color resolvedFill = NumberedGoalTile.resolvedBackground(context);
+    final Color ink = AppColors.readableInk(resolvedFill, colors.ink);
+    final Color actionInk = AppColors.readableInk(
+      resolvedFill,
+      colors.inkMuted,
+    );
+    final TextStyle style = text.dense.copyWith(color: ink);
     final String prefix = '${widget.ordinal}. ';
 
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: AppSpace.xxs),
       child: DecoratedBox(
         decoration: BoxDecoration(
+          color: fill,
           borderRadius: AppRadius.chipBorder,
           border: Border.all(color: colors.hairline, width: AppStroke.hair),
         ),
@@ -193,7 +216,7 @@ class _NumberedGoalTileState extends State<NumberedGoalTile> {
                           minimumSize: Size.zero,
                           padding: const EdgeInsets.only(top: AppSpace.xxs),
                           tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                          foregroundColor: colors.inkMuted,
+                          foregroundColor: actionInk,
                           textStyle: text.dense,
                         ),
                         child: Text(_expanded ? '收起' : '展开全文'),
@@ -258,10 +281,10 @@ class HomeTaskTile extends StatelessWidget {
           ? colors.tagTint(task.tagColorHex)
           : palette.taskPreviewNoTag;
       final Color titleInk = validTag
-          ? HomePalette.readableInk(fill, palette.ink)
+          ? AppColors.readableInk(fill, palette.ink)
           : palette.ink;
       final Color statusInk = validTag
-          ? HomePalette.readableInk(fill, palette.taskPreviewInk)
+          ? AppColors.readableInk(fill, palette.taskPreviewInk)
           : palette.taskPreviewInk;
       return Semantics(
         label: '${task.title}，${TaskColor.accessibleLabel(task.status)}',
@@ -314,13 +337,16 @@ class HomeTaskTile extends StatelessWidget {
         ),
       );
     }
+    final Color fill = colors.tagTint(task.tagColorHex);
+    final Color ink = AppColors.readableInk(fill, colors.ink);
+    final Color mutedInk = AppColors.readableInk(fill, colors.inkMuted);
     return Semantics(
       button: !preview,
       label: '${task.title}，${TaskColor.accessibleLabel(task.status)}',
       hint: preview ? '展开任务板块' : '打开任务完整详情',
       child: Material(
         // 主体按标签取色；展开卡片独立显示状态，四格预览保持紧凑。
-        color: colors.tagTint(task.tagColorHex),
+        color: fill,
         shape: RoundedRectangleBorder(
           borderRadius: AppRadius.chipBorder,
           side: BorderSide(color: colors.hairline, width: AppStroke.hair),
@@ -335,7 +361,7 @@ class HomeTaskTile extends StatelessWidget {
               // 默认使用预览的紧凑值，展开页单独传入更宽松的内边距。
               padding: contentPadding,
               child: expanded
-                  ? _ExpandedTaskSummary(task: task)
+                  ? _ExpandedTaskSummary(task: task, background: fill)
                   : Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       mainAxisAlignment: MainAxisAlignment.center,
@@ -352,13 +378,13 @@ class HomeTaskTile extends StatelessWidget {
                               TaskStatus.closed => PaperGlyph.check,
                             },
                             size: 14,
-                            color: colors.ink,
+                            color: ink,
                           ),
                         ),
                         Text(
                           task.title,
                           style: text.dense.copyWith(
-                            color: colors.taskInk(task.status),
+                            color: ink,
                             fontWeight: FontWeight.w600,
                           ),
                           maxLines: 2,
@@ -369,7 +395,7 @@ class HomeTaskTile extends StatelessWidget {
                           Text(
                             // 既有日粒度格式；次要色不抢名称层级，仍完整可读。
                             AppDate.day(dueAt),
-                            style: text.dense.copyWith(color: colors.inkMuted),
+                            style: text.dense.copyWith(color: mutedInk),
                           ),
                         ],
                       ],
@@ -383,13 +409,23 @@ class HomeTaskTile extends StatelessWidget {
 }
 
 class _ExpandedTaskSummary extends StatelessWidget {
-  const _ExpandedTaskSummary({required this.task});
+  const _ExpandedTaskSummary({required this.task, required this.background});
   final HomeTaskSummary task;
+
+  /// 父级任务卡最终标签底色；内部仍按各自的最终底色二次取前景色。
+  final Color background;
 
   @override
   Widget build(BuildContext context) {
     final colors = AppTheme.colors(context);
     final text = AppTheme.text(context);
+    final ink = AppColors.readableInk(background, colors.ink);
+    final mutedInk = AppColors.readableInk(background, colors.inkMuted);
+    final statusFill = Color.alphaBlend(
+      colors.surface.withValues(alpha: .75),
+      background,
+    );
+    final statusInk = AppColors.readableInk(statusFill, colors.ink);
     final glyph = switch (task.status) {
       TaskStatus.toBeClosed => PaperGlyph.warning,
       TaskStatus.pendingReview => PaperGlyph.warning,
@@ -406,7 +442,7 @@ class _ExpandedTaskSummary extends StatelessWidget {
           children: [
             Padding(
               padding: const EdgeInsets.only(top: 3),
-              child: PaperIcon(glyph, size: 16, color: colors.ink),
+              child: PaperIcon(glyph, size: 16, color: ink),
             ),
             const SizedBox(width: 8),
             Expanded(
@@ -415,7 +451,7 @@ class _ExpandedTaskSummary extends StatelessWidget {
                 maxLines: 3,
                 overflow: TextOverflow.ellipsis,
                 style: text.dense.copyWith(
-                  color: colors.ink,
+                  color: ink,
                   fontWeight: FontWeight.w600,
                 ),
               ),
@@ -426,12 +462,12 @@ class _ExpandedTaskSummary extends StatelessWidget {
               child: PaperIcon(
                 PaperGlyph.chevronRight,
                 size: 16,
-                color: colors.inkMuted,
+                color: mutedInk,
               ),
             ),
           ],
         ),
-        TagLabels(tags: task.tags),
+        TagLabels(tags: task.tags, background: background),
         const SizedBox(height: 12),
         Wrap(
           spacing: 12,
@@ -446,23 +482,19 @@ class _ExpandedTaskSummary extends StatelessWidget {
               ),
               child: Text(
                 TaskColor.accessibleLabel(task.status),
-                style: text.dense.copyWith(color: colors.ink),
+                style: text.dense.copyWith(color: statusInk),
               ),
             ),
             if (task.dueAt != null)
               Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  PaperIcon(
-                    PaperGlyph.calendar,
-                    size: 14,
-                    color: colors.inkMuted,
-                  ),
+                  PaperIcon(PaperGlyph.calendar, size: 14, color: mutedInk),
                   const SizedBox(width: 8),
                   Flexible(
                     child: Text(
                       '截止 ${AppDate.day(task.dueAt!)}',
-                      style: text.dense.copyWith(color: colors.inkMuted),
+                      style: text.dense.copyWith(color: mutedInk),
                     ),
                   ),
                 ],

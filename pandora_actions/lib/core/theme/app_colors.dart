@@ -105,6 +105,24 @@ class AppColors extends ThemeExtension<AppColors> implements TaskColors {
   /// 失败与危险色：必须同时有明确文字。
   final Color danger;
 
+  /// 标签/状态底色上唯一的前景可读性算法。
+  ///
+  /// 保留调用方首选的前景色；只有它对**最终合成底色**的对比度不足 `4.5`
+  /// 时才改用黑或白。调用方必须先按自身实际层级把半透明底色
+  /// `Color.alphaBlend` 成不透明色再传入，不能用主题字符色代替最终底色。
+  static Color readableInk(Color background, Color preferred) {
+    double contrast(Color foreground) {
+      final double a = foreground.computeLuminance();
+      final double b = background.computeLuminance();
+      return ((a > b ? a : b) + .05) / ((a < b ? a : b) + .05);
+    }
+
+    if (contrast(preferred) >= 4.5) return preferred;
+    return contrast(Colors.black) >= contrast(Colors.white)
+        ? Colors.black
+        : Colors.white;
+  }
+
   /// 任务状态底色叠加到内容表面时使用的不透明度（标准规定 `0.60`）。
   static const double taskTintOpacity = 0.60;
 

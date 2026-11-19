@@ -24,6 +24,7 @@ class PersonalTopTasksDragHandle extends StatefulWidget {
     required this.enabled,
     required this.onMoveUp,
     required this.onMoveDown,
+    this.color,
   });
 
   final String taskId;
@@ -37,6 +38,9 @@ class PersonalTopTasksDragHandle extends StatefulWidget {
 
   final VoidCallback? onMoveUp;
   final VoidCallback? onMoveDown;
+
+  /// 名单行标签底色上的可读图标色；为空时沿用主题主文字色。
+  final Color? color;
 
   @override
   State<PersonalTopTasksDragHandle> createState() =>
@@ -93,6 +97,7 @@ class _PersonalTopTasksDragHandleState
               index: widget.index,
               enabled: widget.enabled,
               semanticLabel: '拖动排序：${widget.title}（$position）',
+              color: widget.color,
             ),
           ),
         ),

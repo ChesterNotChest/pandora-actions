@@ -245,6 +245,9 @@ class _DayTaskCard extends StatelessWidget {
     final AppTextStyles text = AppTheme.text(context);
     final TaskStatus? status = task.status;
     final Color tagFill = colors.tagTint(task.tagColorHex);
+    final Color ink = AppColors.readableInk(tagFill, colors.ink);
+    final Color mutedInk = AppColors.readableInk(tagFill, colors.inkMuted);
+    final Color dangerInk = AppColors.readableInk(tagFill, colors.danger);
 
     if (compact) {
       String two(int value) => value.toString().padLeft(2, '0');
@@ -306,6 +309,7 @@ class _DayTaskCard extends StatelessWidget {
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: text.body.copyWith(
+                              color: ink,
                               fontSize: 11,
                               height: 1.2,
                               fontWeight: FontWeight.w600,
@@ -324,7 +328,7 @@ class _DayTaskCard extends StatelessWidget {
                           Text(
                             task.statusLabel,
                             style: text.dense.copyWith(
-                              color: colors.danger,
+                              color: dangerInk,
                               fontSize: 10,
                               height: 1,
                             ),
@@ -333,7 +337,7 @@ class _DayTaskCard extends StatelessWidget {
                         PaperIcon(
                           PaperGlyph.chevronRight,
                           size: 16,
-                          color: colors.inkMuted,
+                          color: mutedInk,
                         ),
                       ],
                     ),
@@ -345,7 +349,7 @@ class _DayTaskCard extends StatelessWidget {
                       style: text.dense.copyWith(
                         fontSize: 10,
                         height: 1,
-                        color: colors.inkMuted,
+                        color: mutedInk,
                       ),
                     ),
                   ],
@@ -396,7 +400,10 @@ class _DayTaskCard extends StatelessWidget {
                       // 日卡名称最多两行后省略；完整名称仍在语义与详情中。
                       child: Text(
                         task.title,
-                        style: text.body.copyWith(fontWeight: FontWeight.w600),
+                        style: text.body.copyWith(
+                          color: ink,
+                          fontWeight: FontWeight.w600,
+                        ),
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
                       ),
@@ -405,7 +412,7 @@ class _DayTaskCard extends StatelessWidget {
                     PaperIcon(
                       PaperGlyph.chevronRight,
                       size: AppIconSize.action,
-                      color: colors.inkMuted,
+                      color: mutedInk,
                     ),
                   ],
                 ),
@@ -427,20 +434,26 @@ class _DayTaskCard extends StatelessWidget {
                       PaperIcon(
                         PaperGlyph.warning,
                         size: AppDims.denseSize,
-                        color: colors.danger,
+                        color: dangerInk,
                       ),
                       const SizedBox(width: AppSpace.xxs),
                       Text(
                         task.statusLabel,
-                        style: text.dense.copyWith(color: colors.danger),
+                        style: text.dense.copyWith(color: dangerInk),
                       ),
                     ],
                   ),
                 const SizedBox(height: AppSpace.xs),
-                TagLabels(tags: task.tags),
-                Text('开始 ${AppDate.day(task.startDay)}', style: text.dense),
+                TagLabels(tags: task.tags, background: tagFill),
+                Text(
+                  '开始 ${AppDate.day(task.startDay)}',
+                  style: text.dense.copyWith(color: mutedInk),
+                ),
                 const SizedBox(height: 2),
-                Text('截止 ${AppDate.day(task.endDay)}', style: text.dense),
+                Text(
+                  '截止 ${AppDate.day(task.endDay)}',
+                  style: text.dense.copyWith(color: mutedInk),
+                ),
                 if ((task.creatorName ?? '').trim().isNotEmpty ||
                     task.assigneeNames.isNotEmpty ||
                     task.peopleLoaded ||
@@ -456,7 +469,7 @@ class _DayTaskCard extends StatelessWidget {
                         '关联者 暂无',
                       if (task.peopleReadFailed) '人员信息暂不可用',
                     ].join(' · '),
-                    style: text.dense,
+                    style: text.dense.copyWith(color: mutedInk),
                   ),
                 ],
               ],

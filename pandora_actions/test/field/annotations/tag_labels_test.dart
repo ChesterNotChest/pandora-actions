@@ -38,4 +38,54 @@ void main() {
     );
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets('父级标签底色上按实际12%合成胶囊色取可读文字，圆点保留原色', (tester) async {
+    const Color parentFill = Color(0xFF5D4037);
+    const String tagHex = '#F0AD3F';
+    await tester.pumpWidget(
+      host(
+        const ColoredBox(
+          color: parentFill,
+          child: TagLabels(
+            tags: <TagLabel>[TagLabel(2, '验收', tagHex)],
+            background: parentFill,
+          ),
+        ),
+      ),
+    );
+
+    final Color rawPill = Color(
+      0xFF000000 | int.parse(tagHex.substring(1), radix: 16),
+    );
+    final Color actualPill = Color.alphaBlend(
+      rawPill.withValues(alpha: .12),
+      parentFill,
+    );
+    final Text text = tester.widget<Text>(find.byType(Text));
+    final Color? textColor = text.style?.color;
+    expect(textColor, isNotNull);
+    expect(
+      _contrast(textColor!, actualPill),
+      greaterThanOrEqualTo(4.5),
+      reason: '文字应对实际 alphaBlend 后的胶囊底色可读',
+    );
+    expect(
+      tester.widget<Icon>(find.byType(Icon)).color,
+      rawPill,
+      reason: '装饰圆点继续保留标签原色',
+    );
+    expect(
+      (tester.widget<Container>(find.byType(Container)).decoration!
+              as BoxDecoration)
+          .color,
+      rawPill.withValues(alpha: .12),
+      reason: '标签原色与 12% 不透明度不因对比度适配而改变',
+    );
+  });
+}
+
+double _contrast(Color a, Color b) {
+  final double x = a.computeLuminance();
+  final double y = b.computeLuminance();
+  return ((x > y ? x : y) + .05) / ((x < y ? x : y) + .05);
 }

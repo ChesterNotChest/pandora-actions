@@ -49,7 +49,10 @@ class PersonalTopTaskRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final AppColors colors = AppTheme.colors(context);
     final AppTextStyles text = AppTheme.text(context);
+    final Color fill = colors.tagTint(task.tagColorHex);
+    final Color ink = AppColors.readableInk(fill, colors.ink);
     final List<Widget> children = <Widget>[
       if (editing) ...<Widget>[
         PersonalTopTasksDragHandle(
@@ -59,6 +62,7 @@ class PersonalTopTaskRow extends StatelessWidget {
           enabled: dragEnabled,
           onMoveUp: onMoveUp,
           onMoveDown: onMoveDown,
+          color: ink,
         ),
         const SizedBox(width: AppSpace.xxs),
       ],
@@ -71,7 +75,7 @@ class PersonalTopTaskRow extends StatelessWidget {
               OverflowText(
                 task.title,
                 key: Key('personal-top-tasks-title-${task.taskId}'),
-                style: text.body,
+                style: text.body.copyWith(color: ink),
                 onTap: onOpenDetail,
                 semanticsLabel: '${task.title}；进入完整详情',
               ),
@@ -99,11 +103,12 @@ class PersonalTopTaskRow extends StatelessWidget {
           label: '移出',
           tooltip: '从个人十大任务移出（只取消本人展示，不删除任务与关联）',
           onPressed: onRemove,
+          color: ink,
         ),
       ],
     ];
     return PaperCard(
-      color: AppTheme.colors(context).tagTint(task.tagColorHex),
+      color: fill,
       padding: const EdgeInsets.symmetric(
         horizontal: AppSpace.sm,
         vertical: AppSpace.xxs,

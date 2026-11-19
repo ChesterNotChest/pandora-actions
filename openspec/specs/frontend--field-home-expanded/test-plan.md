@@ -64,19 +64,17 @@ Spec: [spec.md](spec.md)
 ### Requirement: 两个公司板块展开列表留白与信息分层
 
 #### Scenario: 任务展开后更宽松
-
 - Test/check:
   - [X] pandora_actions/test/field/home/home_expansion_test.dart::公司任务展开列表留白与任务信息分层
-- Assertion scope: ListView padding 16，HomeTaskTile contentPadding 16，相邻卡片间距约 12，首卡左边距 ≥16。
+- Assertion scope: 页面及条目内边距16，相邻卡片间距12。
 
 #### Scenario: 目标只描边且完整换行
-
 - Test/check:
-  - [X] pandora_actions/test/field/home/home_expansion_test.dart::公司目标展开按序编号，超两行默认折叠并可展开收起
-- Assertion scope: 长目标完整换行；BoxDecoration 无填充色、有边框；无 InkWell/TextButton/IconButton/TextField。
+  - [X] pandora_actions/test/field/home/home_expansion_test.dart::公司目标展开按序编号并使用主题表面70%半透明底，超两行默认可展开收起
+  - [X] pandora_actions/test/field/home/tag_event_readability_test.dart::事件纪每条使用主题表面70%半透明底，正文与展开动作可读
+- Assertion scope: 条目以主题卡面原色70%不透明度填充、主题可读正文，长文本默认两行且可展开/收起，顺序编号不变，无编辑入口。
 
 #### Scenario: 展开任务信息分层
-
 - Test/check:
   - [X] pandora_actions/test/field/home/home_expansion_test.dart::公司任务展开列表留白与任务信息分层
-- Assertion scope: 首行状态图标在名称左侧、chevron 在名称右侧、同一行；真实状态和截止日期在名称下方；不伪造 person 图标；语义包含任务名与状态。
+- Assertion scope: 首行状态图标/名称/详情箭头，下方真实状态与截止日期，无伪造人员。

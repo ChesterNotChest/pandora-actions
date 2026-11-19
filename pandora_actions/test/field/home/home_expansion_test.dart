@@ -206,7 +206,9 @@ void main() {
     semantics.dispose();
   });
 
-  testWidgets('公司目标展开按序编号，超两行默认折叠并可展开收起', (WidgetTester tester) async {
+  testWidgets('公司目标展开按序编号并使用主题表面70%半透明底，超两行默认可展开收起', (
+    WidgetTester tester,
+  ) async {
     final String longText = '公司目标原文超过两行时需要折叠，展开后完整换行展示，不提供单目标编辑或详情入口。' * 4;
     final TestHomeRepository repo = TestHomeRepository()
       ..goals = <HomeGoalSummary>[
@@ -230,10 +232,23 @@ void main() {
       matching: find.byType(DecoratedBox),
     );
     expect(decorated, findsOneWidget);
+    final BuildContext goalContext = tester.element(goalTile.first);
+    final AppColors colors = AppTheme.colors(goalContext);
     final BoxDecoration decoration =
         tester.widget<DecoratedBox>(decorated).decoration as BoxDecoration;
-    expect(decoration.color, isNull, reason: '目标只描边，不填充底色');
+    expect(
+      decoration.color,
+      NumberedGoalTile.background(goalContext),
+      reason: '事件纪条目使用当前主题内容表面的 70% 半透明底',
+    );
+    expect(
+      decoration.color!.a,
+      closeTo(.70, .001),
+      reason: '底色 alpha 固定 .70，保留原色系与页面插画',
+    );
+    expect(decoration.color, colors.surface.withValues(alpha: .70));
     expect(decoration.border, isNotNull);
+    expect(decoration.border!.top.color, colors.hairline);
     expect(
       find.descendant(of: page, matching: find.byType(TextField)),
       findsNothing,

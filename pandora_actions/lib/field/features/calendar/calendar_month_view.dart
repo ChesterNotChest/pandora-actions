@@ -1189,7 +1189,7 @@ class _MonthTaskBar extends StatelessWidget {
     final CalendarTask task = segment.task;
     final AppTextStyles text = AppTheme.text(context);
     final Color fill = CalendarTaskTint.fill(context, task);
-    final Color ink = AppTheme.colors(context).ink;
+    final Color ink = AppColors.readableInk(fill, AppTheme.colors(context).ink);
 
     final String label =
         '${task.title}，状态${task.statusLabel}，'
@@ -1272,7 +1272,7 @@ class _MonthTaskBar extends StatelessWidget {
           ),
           child: Padding(
             padding: const EdgeInsets.all(8),
-            child: Text(task.title, style: text.dense),
+            child: Text(task.title, style: text.dense.copyWith(color: ink)),
           ),
         ),
       ),

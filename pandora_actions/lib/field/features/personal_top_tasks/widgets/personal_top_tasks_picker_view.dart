@@ -67,10 +67,15 @@ class _CandidateRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final AppColors colors = AppTheme.colors(context);
     final AppTextStyles text = AppTheme.text(context);
+    final Color fill = colors.tagTint(task.tagColorHex);
+    final Color ink = AppColors.readableInk(fill, colors.ink);
+    // 复选框直接压在标签行底色上：未选框轮廓与已选勾都按该最终底色取可见色。
+    final Color checkInk = AppColors.readableInk(ink, fill);
     return PaperCard(
       key: ValueKey<String>('personal-top-tasks-candidate-item-${task.taskId}'),
-      color: AppTheme.colors(context).tagTint(task.tagColorHex),
+      color: fill,
       // 选中用「重点轮廓」这种形状差异标记，不靠颜色单独表意；
       // 复选框本身的勾形与上方的已选计数同样是非颜色线索。
       emphasized: selected,
@@ -83,11 +88,23 @@ class _CandidateRow extends StatelessWidget {
           children: <Widget>[
             SizedBox(
               width: checkboxWidth,
-              child: PaperCheckboxField(
-                key: Key('personal-top-tasks-candidate-check-${task.taskId}'),
-                value: selected,
-                // 可空布尔：公共复选框以此表达「未选 / 已选」。
-                onChanged: (bool? _) => onToggle(),
+              child: CheckboxTheme(
+                data: CheckboxThemeData(
+                  side: BorderSide(color: ink, width: AppStroke.strong),
+                  fillColor: WidgetStateProperty.resolveWith(
+                    (Set<WidgetState> states) =>
+                        states.contains(WidgetState.selected)
+                        ? ink
+                        : Colors.transparent,
+                  ),
+                  checkColor: WidgetStatePropertyAll(checkInk),
+                ),
+                child: PaperCheckboxField(
+                  key: Key('personal-top-tasks-candidate-check-${task.taskId}'),
+                  value: selected,
+                  // 可空布尔：公共复选框以此表达「未选 / 已选」。
+                  onChanged: (bool? _) => onToggle(),
+                ),
               ),
             ),
             const SizedBox(width: AppSpace.xs),
@@ -101,7 +118,7 @@ class _CandidateRow extends StatelessWidget {
                   OverflowText(
                     task.title,
                     key: Key('personal-top-tasks-candidate-${task.taskId}'),
-                    style: text.body,
+                    style: text.body.copyWith(color: ink),
                     onTap: onToggle,
                     semanticsLabel:
                         '${task.title}；${selected ? '已选' : '未选'}，点击可切换',

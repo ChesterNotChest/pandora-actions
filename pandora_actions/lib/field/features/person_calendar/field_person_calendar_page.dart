@@ -1020,22 +1020,48 @@ class _PersonCalendarViewState extends State<_PersonCalendarView>
               child: ListView(
                 children: <Widget>[
                   for (final CalendarTask task in tasks)
-                    ListTile(
-                      key: ValueKey('person-calendar-day-task-${task.id}'),
-                      tileColor: CalendarTaskTint.fill(sheetContext, task),
-                      leading: CircleAvatar(
-                        backgroundColor: CalendarTaskTint.fill(
-                          sheetContext,
+                    Builder(
+                      builder: (BuildContext tileContext) {
+                        final AppColors colors = AppTheme.colors(tileContext);
+                        final Color fill = CalendarTaskTint.fill(
+                          tileContext,
                           task,
-                        ),
-                        radius: 8,
-                      ),
-                      title: Text(task.title, maxLines: 2),
-                      subtitle: Text(task.statusLabel),
-                      trailing: const PaperIcon(PaperGlyph.chevronRight),
-                      onTap: () {
-                        Navigator.of(sheetContext).pop();
-                        _openTaskDetail(task.id);
+                        );
+                        final Color ink = AppColors.readableInk(
+                          fill,
+                          colors.ink,
+                        );
+                        final Color mutedInk = AppColors.readableInk(
+                          fill,
+                          colors.inkMuted,
+                        );
+                        return ListTile(
+                          key: ValueKey('person-calendar-day-task-${task.id}'),
+                          tileColor: fill,
+                          leading: CircleAvatar(
+                            backgroundColor: fill,
+                            radius: 8,
+                          ),
+                          title: Text(
+                            task.title,
+                            maxLines: 2,
+                            style: AppTheme.text(tileContext).body
+                                .copyWith(color: ink),
+                          ),
+                          subtitle: Text(
+                            task.statusLabel,
+                            style: AppTheme.text(tileContext).dense
+                                .copyWith(color: mutedInk),
+                          ),
+                          trailing: PaperIcon(
+                            PaperGlyph.chevronRight,
+                            color: mutedInk,
+                          ),
+                          onTap: () {
+                            Navigator.of(sheetContext).pop();
+                            _openTaskDetail(task.id);
+                          },
+                        );
                       },
                     ),
                 ],

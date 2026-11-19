@@ -425,15 +425,19 @@ class TaskDetailBodyState extends State<TaskDetailBody> {
 
   Widget _nameCard(BuildContext context, TaskDetailView view) {
     final AppTextStyles text = AppTheme.text(context);
+    final AppColors colors = AppTheme.colors(context);
+    final Color fill = colors.tagTint(view.tagColorHex);
+    final Color ink = AppColors.readableInk(fill, colors.ink);
+    final Color mutedInk = AppColors.readableInk(fill, colors.inkMuted);
     return PaperCard(
-      color: AppTheme.colors(context).tagTint(view.tagColorHex),
+      color: fill,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
           // 任务名称是本页的可见属性；单行放不下时由公共控件自动滚动 + 手动拖动读全。
           OverflowText(
             view.name,
-            style: text.pageTitle,
+            style: text.pageTitle.copyWith(color: ink),
             semanticsLabel: '任务名称 ${view.name}',
           ),
           const SizedBox(height: AppSpace.xs),
@@ -441,7 +445,7 @@ class TaskDetailBodyState extends State<TaskDetailBody> {
           const SizedBox(height: AppSpace.xxs),
           OverflowText(
             '创建者：${view.creator.name}',
-            style: text.dense,
+            style: text.dense.copyWith(color: mutedInk),
             semanticsLabel: '创建者 ${view.creator.name}',
           ),
         ],

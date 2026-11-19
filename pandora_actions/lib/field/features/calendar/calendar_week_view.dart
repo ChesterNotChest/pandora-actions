@@ -533,6 +533,8 @@ class _WeekAllDayBar extends StatelessWidget {
     final AppColors colors = AppTheme.colors(context);
     final AppTextStyles text = AppTheme.text(context);
     final Color fill = CalendarTaskTint.fill(context, task);
+    final Color ink = AppColors.readableInk(fill, colors.ink);
+    final Color mutedInk = AppColors.readableInk(fill, colors.inkMuted);
     final String semanticLabel =
         '${task.title}，状态${task.statusLabel}，全天，'
         '开始 ${CalendarWeekTimeLayout.wallClockLabel(task.start)}，'
@@ -573,7 +575,7 @@ class _WeekAllDayBar extends StatelessWidget {
                         softWrap: false,
                         overflow: TextOverflow.ellipsis,
                         style: text.dense.copyWith(
-                          color: colors.ink,
+                          color: ink,
                           fontSize: CalendarMetrics.weekAllDayTitleFontSize,
                           height: 1.2,
                         ),
@@ -586,7 +588,7 @@ class _WeekAllDayBar extends StatelessWidget {
                       top: 0,
                       bottom: 0,
                       width: 2,
-                      child: ColoredBox(color: colors.inkMuted),
+                      child: ColoredBox(color: mutedInk),
                     ),
                   if (segment.continuesAfter)
                     Positioned(
@@ -594,7 +596,7 @@ class _WeekAllDayBar extends StatelessWidget {
                       top: 0,
                       bottom: 0,
                       width: 2,
-                      child: ColoredBox(color: colors.inkMuted),
+                      child: ColoredBox(color: mutedInk),
                     ),
                 ],
               ),
@@ -1027,6 +1029,8 @@ class _WeekTaskBlock extends StatelessWidget {
     final AppColors colors = AppTheme.colors(context);
     final AppTextStyles text = AppTheme.text(context);
     final Color fill = CalendarTaskTint.fill(context, task);
+    final Color ink = AppColors.readableInk(fill, colors.ink);
+    final Color mutedInk = AppColors.readableInk(fill, colors.inkMuted);
     final String semanticLabel =
         '${task.title}，状态${task.statusLabel}，'
         '开始 ${CalendarWeekTimeLayout.wallClockLabel(task.start)}，'
@@ -1056,7 +1060,7 @@ class _WeekTaskBlock extends StatelessWidget {
                 builder: (BuildContext context, BoxConstraints constraints) {
                   final double width = constraints.maxWidth;
                   final TextStyle nameStyle = text.dense.copyWith(
-                    color: colors.ink,
+                    color: ink,
                     fontSize: CalendarMetrics.weekLaneTitleFontSize,
                     height: 1.25,
                   );
@@ -1118,7 +1122,7 @@ class _WeekTaskBlock extends StatelessWidget {
                       key: CalendarKeys.weekNarrowMarker(task.id, block.day),
                       style: nameStyle,
                       showEllipsis: textWidth >= ellipsisWidth,
-                      color: colors.inkMuted,
+                      color: mutedInk,
                     );
                   }
 
@@ -1147,7 +1151,7 @@ class _WeekTaskBlock extends StatelessWidget {
                           top: 0,
                           bottom: 0,
                           width: 2,
-                          child: ColoredBox(color: colors.inkMuted),
+                          child: ColoredBox(color: mutedInk),
                         ),
                       if (block.continuesAfter)
                         Positioned(
@@ -1155,7 +1159,7 @@ class _WeekTaskBlock extends StatelessWidget {
                           top: 0,
                           bottom: 0,
                           width: 2,
-                          child: ColoredBox(color: colors.inkMuted),
+                          child: ColoredBox(color: mutedInk),
                         ),
                     ],
                   );
@@ -1508,6 +1512,8 @@ class _WeekOverlapPopoverItem extends StatelessWidget {
     final AppColors colors = AppTheme.colors(context);
     final AppTextStyles text = AppTheme.text(context);
     final Color fill = CalendarTaskTint.fill(context, task);
+    final Color ink = AppColors.readableInk(fill, colors.ink);
+    final Color mutedInk = AppColors.readableInk(fill, colors.inkMuted);
     final String range = _taskRange(task);
     final List<String> semanticsParts = <String>[
       task.title,
@@ -1552,16 +1558,16 @@ class _WeekOverlapPopoverItem extends StatelessWidget {
                             fontSize: 14,
                             fontWeight: FontWeight.w600,
                             height: 1.3,
-                            color: colors.ink,
+                            color: ink,
                           ),
                         ),
-                        TagLabels(tags: task.tags),
+                        TagLabels(tags: task.tags, background: fill),
                         const SizedBox(height: 2),
                         Text(
                           '$range · ${task.statusLabel}',
                           style: text.dense.copyWith(
                             fontSize: 12,
-                            color: colors.inkMuted,
+                            color: mutedInk,
                           ),
                         ),
                       ],
@@ -1571,7 +1577,7 @@ class _WeekOverlapPopoverItem extends StatelessWidget {
                   CheerfulMaterialIcon(
                     Icons.chevron_right,
                     size: 20,
-                    color: colors.inkMuted,
+                    color: mutedInk,
                   ),
                 ],
               ),
