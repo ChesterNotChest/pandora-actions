@@ -258,3 +258,15 @@ Spec: [spec.md](spec.md)
 - Test/check:
   - [X] pandora_actions/test/field/task_overview/task_table_test.dart::完成情况复用统一状态胶囊并显示完整状态名称
 - Assertion scope: 每行完成情况使用统一 `TaskStatusChip`（密集字号档）并显示完整状态名称，1.6 倍字体下不溢出。
+
+### Requirement: 置顶操作在表格左侧独立呈现
+
+#### Scenario: 长短任务行与置顶对齐
+- Test/check:
+  - [X] E:/flutter/bin/flutter.bat test test/field/task_overview
+- Assertion scope: 操作区在表格左侧且逐行对齐，名称格无按钮，五列表头、横滚和长文本布局保留。
+
+#### Scenario: 置顶动作与忙碌态
+- Test/check:
+  - [X] E:/flutter/bin/flutter.bat test test/field/task_overview
+- Assertion scope: 置顶回调对象正确，按钮不触发详情、保存中不重复调用，已置顶及无回调布局正确。

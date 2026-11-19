@@ -135,11 +135,12 @@ void main() {
       repo.gate = Completer<void>();
       await tester.tap(button);
       await tester.pump();
-      expect(tester.widget<TextButton>(button).onPressed, isNull);
+      expect(tester.widget<IconButton>(button).onPressed, isNull);
+      expect(find.byTooltip('保存中'), findsOneWidget);
       expect(repo.writes, 1);
       repo.gate!.complete();
       await tester.pumpAndSettle();
-      expect(find.text('取消置顶'), findsOneWidget);
+      expect(find.byTooltip('取消置顶'), findsOneWidget);
       expect(repo.pages, [0, 0]);
       repo.gate = null;
       await tester.tap(button);
@@ -150,7 +151,7 @@ void main() {
       await tester.tap(button);
       await tester.pumpAndSettle();
       expect(find.text('置顶保存失败，请重试。'), findsOneWidget);
-      expect(find.text('置顶'), findsOneWidget);
+      expect(find.byTooltip('置顶'), findsOneWidget);
       expect(repo.pinned, isFalse);
       await tester.tap(find.text('任务一'));
       await tester.pumpAndSettle();
@@ -184,7 +185,7 @@ void main() {
       expect(repo.pages.last, 0);
       expect(repo.keywords.last, '新筛选');
       expect(repo.selections.last, isNot(contains(TaskStatus.closed)));
-      expect(find.text('取消置顶'), findsOneWidget);
+      expect(find.byTooltip('取消置顶'), findsOneWidget);
       repo.gate = null;
       await tester.tap(button);
       await tester.pumpAndSettle();
@@ -202,7 +203,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('置顶保存失败，请重试。'), findsOneWidget);
       expect(repo.pinned, isFalse);
-      expect(find.text('取消置顶'), findsNothing);
+      expect(find.byTooltip('取消置顶'), findsNothing);
     }
 
     for (final fail in [false, true]) {
@@ -221,7 +222,7 @@ void main() {
       expect(next.pages.length, calls);
       expect(next.writes, 0);
       expect(next.pinned, isFalse);
-      expect(find.text('取消置顶'), findsNothing);
+      expect(find.byTooltip('取消置顶'), findsNothing);
       expect(find.text('置顶保存失败，请重试。'), findsNothing);
     }
 
@@ -238,10 +239,10 @@ void main() {
     repo.readGate = null;
     repo.gate!.complete();
     await tester.pumpAndSettle();
-    expect(find.text('取消置顶'), findsOneWidget);
+    expect(find.byTooltip('取消置顶'), findsOneWidget);
     staleRead.complete(const OverviewPage(items: [], total: 0, last: true));
     await tester.pumpAndSettle();
-    expect(find.text('取消置顶'), findsOneWidget);
+    expect(find.byTooltip('取消置顶'), findsOneWidget);
     expect(repo.keywords.last, '延迟筛选');
     expect(tester.takeException(), isNull);
   });

@@ -1,4 +1,4 @@
-import 'package:flutter/rendering.dart';
+import 'package:flutter/material.dart';
 import 'package:pandora_actions/core/theme/app_colors.dart';
 import 'package:pandora_actions/core/theme/app_tokens.dart';
 
@@ -28,12 +28,6 @@ enum TaskTableColumn {
   /// 五列总宽，横向滚动的内容宽度。
   static double get totalWidth =>
       values.fold<double>(0, (sum, column) => sum + column.width);
-
-  /// 传给 [Table] 的固定列宽映射。
-  static Map<int, TableColumnWidth> get columnWidths => <int, TableColumnWidth>{
-    for (var index = 0; index < values.length; index++)
-      index: FixedColumnWidth(values[index].width),
-  };
 }
 
 /// 任务数据表的尺寸与色彩令牌。
@@ -48,6 +42,17 @@ abstract final class TaskTableSkin {
 
   /// 单元格最小内容高度；加内边距后约一行完成情况胶囊的高度。
   static const double cellMinHeight = 48;
+
+  /// 行首置顶按钮的命中边长；小于行高，保证不同高度行都能垂直居中。
+  static const double pinHitSize = 44;
+
+  /// 操作区右侧留白，让按钮与数据表左边界之间有明显间隔。
+  static const double pinRailGap = 4;
+
+  /// 行左侧置顶操作区总宽：44 命中 + 4 间隔 = 48，不计入五列数据宽度。
+  ///
+  /// 操作区与数据表同处一条布局行，但不着行底色、画网格线，视觉上保持独立。
+  static const double pinRailWidth = pinHitSize + pinRailGap;
 
   /// 紧凑标签区与任务名之间的间距；无标签时整段不占位。
   static const double tagGap = AppSpace.xxs / 2;

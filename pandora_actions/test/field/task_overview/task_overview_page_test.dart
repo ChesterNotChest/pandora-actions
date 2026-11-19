@@ -235,8 +235,9 @@ void main() {
     expect(find.text('采购组'), findsOneWidget);
     expect(find.text('未设置'), findsOneWidget, reason: '无标签不显示占位；只有负责人空值仍显示未设置');
     expect(
-      tester.getSize(find.byKey(const ValueKey('task-table'))).width,
+      tester.getSize(find.byKey(const ValueKey('task-data-head'))).width,
       TaskTableColumn.totalWidth,
+      reason: '置顶操作区在五列数据表外，不改变数据列总宽',
     );
     expect(tester.takeException(), isNull);
     await capture(tester, key, 'task-overview-feishu-table-v4');
@@ -250,7 +251,7 @@ void main() {
     expect(tester.getRect(find.text('设计组')).left, greaterThan(390));
     await tester.drag(
       find.byKey(const ValueKey('task-table-scroll')),
-      const Offset(-420, 0),
+      const Offset(-500, 0),
     );
     await tester.pumpAndSettle();
     expect(tester.getRect(find.text('设计组')).right, lessThanOrEqualTo(390));
@@ -721,8 +722,9 @@ void main() {
     expect(find.byKey(const ValueKey('new')), findsOneWidget);
     expect(find.byKey(const ValueKey('old')), findsNothing);
     expect(
-      tester.getSize(find.byKey(const ValueKey('task-table'))).width,
+      tester.getSize(find.byKey(const ValueKey('task-data-head'))).width,
       TaskTableColumn.totalWidth,
+      reason: '置顶操作区在五列数据表外，不改变数据列总宽',
     );
     expect(tester.takeException(), isNull);
     final late = Completer<OverviewPage>();
