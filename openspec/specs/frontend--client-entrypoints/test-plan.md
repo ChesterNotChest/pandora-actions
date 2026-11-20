@@ -68,16 +68,21 @@ Spec: [spec.md](spec.md)
 #### Scenario: 常规竖屏上方留白
 
 - Test/check:
-  - [X] `pandora_actions/test/core/auth/shared_login_page_test.dart::卡片整体下移，上方为连续留白且无占位素材或文字`
-- Assertion scope: 400×800 竖屏登录卡片整体位于下半部，上方品牌区连续且高度大于 150，留白内没有 Text/Image/Logo 占位文字。
+  - [X] pandora_actions/test/core/auth/shared_login_page_test.dart::classic登录仍保留上方连续留白
+- Assertion scope: 显式 classic 时常规竖屏品牌区和卡片下移均大于200逻辑像素，不出现卡通图案或Logo占位文字。
 
 #### Scenario: 键盘与小屏适配
 
 - Test/check:
-  - [X] `pandora_actions/test/core/auth/shared_login_page_test.dart::软键盘展开时留白收缩且表单可滚动，字段与提交始终可达`
-  - [X] `pandora_actions/test/core/auth/shared_login_page_test.dart::小屏键盘展开时字段错误可滚动查看且不提交`
-  - [X] `pandora_actions/test/core/auth/shared_login_page_test.dart::文字放大到 2 倍时不溢出且操作可达`
-- Assertion scope: 键盘展开时品牌留白收缩、表单可滚动，账号/密码/提交可达；空值错误可滚动查看且不发登录请求；2 倍文字下无溢出且操作可达。
+  - [X] pandora_actions/test/core/auth/shared_login_page_test.dart::双风格小屏大字键盘下字段错误和提交均可达
+- Assertion scope: 两风格在320宽、1.5/2倍字和模拟键盘下可滚动访问账号、密码与提交，空表单错误明确，装饰隐藏且无渲染异常。
+
+#### Scenario: 新风格登录装饰与共享逻辑
+
+- Test/check:
+  - [X] pandora_actions/test/core/auth/shared_login_page_test.dart::cheerful员工登录装饰与管理端隔离且失败关闭
+- Assertion scope: cheerful 员工登录显示卡通图案并仍为 SharedLoginPage；认证失败只保留错误，无成功回调。管理端同一登录类不出现卡通图案，品牌区域保持紧凑位置。
+- Coverage note: 管理端具体组件外观另由隔离用例核验，未执行两套独立原生产物登录。
 
 ### Requirement: 管理端以发布构建加载当前页面所需资源
 
