@@ -63,6 +63,7 @@ const List<String> kNonRuntimeArtifacts = <String>[
   'version.json',
   '.last_build_id',
   'admin-web-assets.json',
+  'web-fonts.json', // 构建期校验清单，运行时不请求
   'flutter_service_worker.js', // 本入口不注册 Service Worker
 ];
 
@@ -385,9 +386,38 @@ class WebReleaseAudit {
     final engineUpper = <String>{for (final f in engine.upperBoundFiles) f.rel};
     final engineLower = <String>{for (final f in engine.lowerBoundFiles) f.rel};
 
+    final deferredFonts = <String>{};
+    final fontManifestFile = File('${buildDir.path}/web-fonts.json');
+    if (fontManifestFile.existsSync()) {
+      try {
+        final manifest = jsonDecode(fontManifestFile.readAsStringSync()) as Map;
+        final prefix = manifest['fallbackBaseUrl'] as String;
+        final primary = manifest['primaryPath'] as String;
+        for (final url in (manifest['shards'] as Map).keys.cast<String>()) {
+          final path = '$prefix$url';
+          if (!byRel.containsKey(path)) {
+            problems.add('按需字体分片缺失：$path');
+          }
+          if (path != primary) deferredFonts.add(path);
+        }
+      } catch (error) {
+        problems.add('字体分片清单无效：$error');
+      }
+    }
     final counted = <AuditFile>[];
     final excluded = <AuditFile>[];
     for (final file in files) {
+      if (deferredFonts.contains(file.rel)) {
+        excluded.add(
+          AuditFile(
+            rel: file.rel,
+            rawBytes: file.rawBytes,
+            category: AuditCategory.excluded,
+            exclusionReason: '按实际缺字请求的字体分片（完整性另由构建校验）',
+          ),
+        );
+        continue;
+      }
       if (file.category == AuditCategory.excluded) {
         excluded.add(file);
         continue;
@@ -436,7 +466,9 @@ class WebReleaseAudit {
     final fontFiles = counted
         .where(
           (f) =>
-              (f.extension == '.ttf' || f.extension == '.otf') &&
+              (f.extension == '.ttf' ||
+                  f.extension == '.otf' ||
+                  f.extension == '.woff2') &&
               f.rel.contains('NotoSansSC'),
         )
         .toList(growable: false);
@@ -586,16 +618,22 @@ Map<String, Object?>? _extractBuildConfig(String bootstrap) {
   }
 }
 
-/// 只取引导脚本里 `config: { ... }` 这一段（不含内联 loader 自己的逻辑）。
+/// 读取引导配置字面量或 loader/engine 共用的 pandoraWebConfig 常量。
 Map<String, Object?>? _extractLoaderConfig(String bootstrap) {
   final match = RegExp(
     r'config\s*:\s*\{([^{}]*)\}',
     dotAll: true,
   ).firstMatch(bootstrap);
-  if (match == null) {
+  final shared = RegExp(r'config\s*:\s*pandoraWebConfig\b').hasMatch(bootstrap)
+      ? RegExp(
+          r'const\s+pandoraWebConfig\s*=\s*\{([^{}]*)\}',
+          dotAll: true,
+        ).firstMatch(bootstrap)
+      : null;
+  final body = shared?.group(1) ?? match?.group(1);
+  if (body == null) {
     return null;
   }
-  final body = match.group(1)!;
   final result = <String, Object?>{};
   for (final field in RegExp(
     '([A-Za-z_][A-Za-z0-9_]*)\\s*:\\s*("[^"]*"|\'[^\']*\'|true|false)',
@@ -631,7 +669,7 @@ AuditCategory _categoryOf(String rel) {
       rel.startsWith('wimp/')) {
     return AuditCategory.engine;
   }
-  if (rel.endsWith('.ttf') || rel.endsWith('.otf')) {
+  if (rel.endsWith('.ttf') || rel.endsWith('.otf') || rel.endsWith('.woff2')) {
     return AuditCategory.font;
   }
   if (rel == 'main.dart.js' ||

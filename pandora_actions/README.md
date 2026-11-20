@@ -188,6 +188,24 @@ Flutter Web 默认从 `www.gstatic.com` 加载 CanvasKit 渲染引擎（约 7MB�
 
 ## 发布构建资源与验收工具
 
+Web 发布前安装 `python -m pip install -r scripts/web-font-requirements.txt`，再运行仓库的
+`scripts/build-admin-web.sh`。脚本在 Flutter 编译后生成首屏 WOFF2 和按需补字分片，
+并校验当前 SDK 的全部候选映射、字形覆盖、字重轴与内容版本。直接运行
+`flutter build web` 得到的是未经字体优化的中间产物，不能跳过后处理发布。
+
+首屏包含固定文案、非 CJK 字符和 SDK 没有补字映射的源字符；其余字形仅在实际缺字时
+由 Flutter 加载本地分片，不在空闲时下载整包。完整字体保留在源码和原生 APK，
+每片同时保留用于自动微调笔画的参考字，防止裁字改变字重的边缘渲染。
+Web 的 FontManifest 只引用首屏 WOFF2。所有字体位于内容版本路径，成功响应长期缓存；
+入口仍重校验，字体内容变化会更换路径，发布和回滚无需手动清缓存。
+
+真实浏览器检查：安装 `playwright` 和 Chrome，运行
+`python scripts/check_web_fonts_browser.py --web-dir pandora_actions/build/web`。
+脚本另建验收入口，对照完整字体与按需字体的 100/400/700/900 字重像素，检查中英语言下
+的动态补字、空闲不预取及刷新复用缓存，截图写入 `.cache/web-font-acceptance/`。
+也可先按脚本中的命令构建 `tool/font_loading_probe.dart`，再加 `--skip-build` 检查该新产物。
+此检查使用本地验收服务，不能代替最终部署镜像的传输验收。
+
 ```bash
 # 1) 结构边界（随时可跑）
 dart run tool/check_entrypoint_isolation.dart

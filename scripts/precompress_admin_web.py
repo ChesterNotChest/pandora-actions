@@ -15,7 +15,7 @@ MANIFEST = 'admin-web-assets.json'
 MIN_BYTES = 16 * 1024
 MIME = {
     '.js': 'text/javascript', '.wasm': 'application/wasm',
-    '.ttf': 'font/ttf', '.otf': 'font/otf', '.html': 'text/html',
+    '.ttf': 'font/ttf', '.otf': 'font/otf', '.woff2': 'font/woff2', '.html': 'text/html',
     '.json': 'application/json', '.css': 'text/css', '.svg': 'image/svg+xml',
     '.txt': 'text/plain', '.webmanifest': 'application/manifest+json',
 }
@@ -51,7 +51,7 @@ def prepare(directory: Path) -> dict:
             'path': relative, 'mime': MIME.get(path.suffix, 'application/octet-stream'),
             'bytes': len(source), 'sha256': sha256(source), 'variants': {},
         }
-        if path.suffix in MIME and len(source) >= MIN_BYTES:
+        if path.suffix in MIME and path.suffix != '.woff2' and len(source) >= MIN_BYTES:
             target = inside(root, relative + '.gz')
             encoded = gzip.compress(source, compresslevel=9, mtime=0)
             if len(encoded) < len(source):
@@ -64,6 +64,10 @@ def prepare(directory: Path) -> dict:
                 }
             else:
                 target.unlink(missing_ok=True)
+        else:
+            # An incremental build may shrink a previously compressed file.
+            # Its old gzip must not survive with unrelated bytes.
+            inside(root, relative + '.gz').unlink(missing_ok=True)
         files.append(entry)
     manifest = {'schemaVersion': 1, 'minimumBytes': MIN_BYTES, 'files': files}
     inside(root, MANIFEST).write_text(
@@ -102,7 +106,7 @@ def verify(directory: Path) -> dict:
                 raise ValueError(f'Encoded resource differs from manifest: {relative}')
             if gzip.decompress(encoded) != source or variant['decodedSha256'] != sha256(source):
                 raise ValueError(f'Decoded resource differs from source: {relative}')
-        elif Path(relative).suffix in MIME and len(source) >= MIN_BYTES:
+        elif Path(relative).suffix in MIME and Path(relative).suffix != '.woff2' and len(source) >= MIN_BYTES:
             if len(gzip.compress(source, compresslevel=9, mtime=0)) < len(source):
                 raise ValueError(f'Missing beneficial gzip variant: {relative}')
     actual = {

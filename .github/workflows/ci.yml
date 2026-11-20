@@ -44,6 +44,7 @@ jobs:
           python --version
           openspec --version | grep -q '1.14.1'
       - run: python scripts/ci/run_checks.py specs
+      - run: python -m pip install -r scripts/web-font-requirements.txt
       - run: python scripts/ci/run_checks.py infrastructure
 
   backend:
@@ -138,6 +139,7 @@ jobs:
           dart --version
           python --version
       - run: python scripts/ci/run_checks.py frontend
+      - run: python -m pip install -r scripts/web-font-requirements.txt
       - run: python scripts/ci/run_checks.py frontend-build
       - run: python scripts/ci/run_checks.py frontend-android-plugin
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

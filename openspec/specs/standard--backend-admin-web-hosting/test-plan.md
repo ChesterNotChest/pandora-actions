@@ -155,3 +155,19 @@ Spec: [spec.md](spec.md)
   - [ ] 覆盖缺口：无"记录资源 URL、请求编码、响应头与失败原因并阻断发布"的校验实现；Jenkinsfile 的发布后验证只有健康检查（Jenkinsfile:177-199），不涉及编码/缓存/跨版本
   - [X] scripts/ci/run_checks.py:84-85：`frontend-build` 会在压缩清单校验失败时以非零码终止
 - Assertion scope: 现有阻断点仅覆盖构建期清单一致性，未覆盖发布前的 HTTP 验收。
+
+### Requirement: 内容版本字体分片复用缓存
+
+#### Scenario: 刷新复用已加载分片
+- Test/check:
+  - [X] `pandora_server/src/com/pandora/server/tests/AdminWebConfigTest.java::内容版本字体分片长期缓存而稳定字体重校验`
+  - [X] `python scripts/check_web_fonts_browser.py --web-dir pandora_actions/build/web`
+- Assertion scope: 服务端测试验证真实资源响应 immutable 与稳定字体条件 GET 的 304；浏览器使用同一缓存上下文刷新验收页后复用分片正文。
+- Coverage note: 浏览器使用本地验收服务，服务端框架测试和浏览器检查组合仍不代替最终部署镜像验收。
+
+#### Scenario: 字体更新与缺失分片
+- Test/check:
+  - [X] `scripts/ci/tests/test_web_fonts.py::WebFontsTest.test_content_version_and_bootstrap`
+  - [X] `pandora_server/src/com/pandora/server/tests/AdminWebConfigTest.java::缺失内容版本字体不长期缓存`
+- Assertion scope: 修改分片字节使版本校验失败；重新生成版本摘要与引导引用相符，旧内容重新生成恢复同一路径；服务端不存在分片返回 404，无 immutable。
+- Coverage note: 未涵盖最终镜像之间实际发布回滚。
