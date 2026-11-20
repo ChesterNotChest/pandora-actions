@@ -144,7 +144,7 @@ class _InitialTagSelectorState extends State<InitialTagSelector> {
         if (widget.repository == null)
           Text(widget.unavailableHint, style: TextStyle(color: colors.inkMuted))
         else if (_loading)
-          const LinearProgressIndicator()
+          const SizedBox(height: 24)
         else if (_error != null) ...<Widget>[
           Text(_error!, style: TextStyle(color: colors.danger)),
           TextButton(

@@ -515,6 +515,8 @@ void main() {
     expect(find.byKey(const ValueKey('new')), findsOneWidget);
     expect(find.byKey(const ValueKey('old')), findsNothing);
     await tester.tap(find.byTooltip('清空搜索'));
+    // 页面清空走 300ms 防抖：显式推进假时钟，不依赖加载条动画带动 pumpAndSettle。
+    await tester.pump(const Duration(milliseconds: 350));
     await tester.pumpAndSettle();
     expect(repo.keywords.last, '');
   });
