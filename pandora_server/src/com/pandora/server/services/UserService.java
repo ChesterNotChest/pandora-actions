@@ -84,13 +84,14 @@ public class UserService {
     private static final String ID_CARD_CHECK_CODES = "10X98765432";
 
     /**
-     * 姓名允许的字符：Unicode 字母/组合标记、内部空格、间隔号、连字符与撇号。
+     * 姓名允许的字符：汉字（基本区、扩展 A、兼容表意文字）与间隔号 {@code ·}。
      *
-     * <p>数字、emoji、换行和控制字符都不在集合内；首尾空白在匹配前已去掉，
-     * 但原始首尾的换行/制表符会先被显式拒绝，不能靠 trim 悄悄吞掉。
+     * <p>字母、数字、空格、连字符、撇号、emoji、换行和控制字符都不在集合内；
+     * 首尾空白在匹配前已去掉，但原始首尾的换行/制表符会先被显式拒绝，不能靠
+     * trim 悄悄吞掉。
      */
     private static final Pattern NAME_PATTERN = Pattern.compile(
-            "^[\\p{L}\\p{M} ·‐‑'’\\-]+$");
+            "^[\\u3400-\\u4DBF\\u4E00-\\u9FFF\\uF900-\\uFAFF\\u00B7]+$");
 
     /** 中国大陆手机号：11 位 ASCII，1 开头，第二位 3–9。 */
     private static final Pattern PHONE_PATTERN = Pattern.compile("^1[3-9][0-9]{9}$");
@@ -315,7 +316,8 @@ public class UserService {
                                     + "请先移除不兼容的部门或团队归属");
                 }
             }
-            String realName = request.realName() == null ? null : requireName(request.realName());
+            String realName = request.realName() == null
+                    ? null : keepOrRequireName(target, request.realName());
             String providedIdCard = request.idCard() == null
                     ? null : request.idCard().strip().toUpperCase(Locale.ROOT);
 
@@ -640,13 +642,29 @@ public class UserService {
     }
 
     /**
-     * 校验姓名：必填；trim 后 1–32 个 Unicode 代码点，且限定为姓名可用字符。
+     * 校验姓名：必填；trim 后 1–32 个 Unicode 代码点，且只允许汉字与间隔号。
      *
      * <p>长度用 {@link String#codePointCount(int, int)}，与前端 runes、JSON
-     * Schema 的字符口径一致。允许 Unicode 字母/组合标记、内部空格、间隔号、
-     * 连字符和撇号；数字、emoji、换行、控制字符一律拒绝。原始首尾的换行/制表符
-     * 必须先拒绝，不能靠 trim 吞掉后再当作合法姓名。
+     * Schema 的字符口径一致。字母、数字、空格、连字符、撇号、emoji、换行、
+     * 控制字符一律拒绝。原始首尾的换行/制表符必须先拒绝，不能靠 trim 吞掉后
+     * 再当作合法姓名。
      */
+    /**
+     * 修改资料时的姓名处理：与目标当前姓名一致视为「未修改」，跳过字符集校验。
+     *
+     * <p>新规则收紧前录入的姓名（如含字母、空格或连字符）可能在当前规则下非法。
+     * 管理员只改手机号、邮箱等无关字段时，表单会回填原姓名；若仍按新规则校验，
+     * 存量人员将无法保存任何资料修改。这里保留原值，只有真正改写姓名时才走
+     * {@link #requireName(String)}。
+     */
+    private static String keepOrRequireName(User target, String value) {
+        String trimmed = value.strip();
+        if (trimmed.equals(target.getRealName())) {
+            return target.getRealName();
+        }
+        return requireName(value);
+    }
+
     private static String requireName(String value) {
         if (value == null || value.isBlank()) {
             throw BusinessException.invalid("realName", "姓名不能为空");
@@ -668,7 +686,7 @@ public class UserService {
         }
         if (!NAME_PATTERN.matcher(trimmed).matches()) {
             throw BusinessException.invalid("realName",
-                    "姓名只能包含汉字、字母、内部空格、·、连字符或撇号，不能包含数字、表情或控制字符");
+                    "姓名只能包含汉字和·，不能包含字母、数字、空格、表情或控制字符");
         }
         return trimmed;
     }

@@ -238,6 +238,39 @@ void main() {
       expect(repository.lastUpdateDraft!.phone, '13900139000');
     });
 
+    test('历史姓名不符合新规则：未改姓名时可只改手机号', () async {
+      final Personnel person = testPersonnel(
+        id: 'u-legacy',
+        name: 'Anne-Marie',
+        idCard: '110101199001011237',
+        position: PositionName.staff,
+        phone: '13800138000',
+      );
+      final FakePersonnelRepository repository = FakePersonnelRepository(
+        records: <Personnel>[person],
+      );
+      final PersonnelFormController form = PersonnelFormController(
+        repository: repository,
+        access: PersonnelAccess.forOperator(adminViewer),
+        editing: person,
+      );
+      addTearDown(form.dispose);
+
+      form.updatePhone('13900139000');
+      expect(form.validate(), isTrue, reason: '姓名未改写时不得按新规则拦截');
+      expect(form.fieldError(PersonnelField.name), isNull);
+
+      final PersonnelFormResult? result = await form.submit();
+
+      expect(result, isNotNull);
+      expect(
+        repository.lastUpdateDraft!.name,
+        isEmpty,
+        reason: '未改写的姓名不进入更新请求',
+      );
+      expect(repository.lastUpdateDraft!.phone, '13900139000');
+    });
+
     test('清空 MBTI 会写回未填写', () async {
       final Personnel person = testPersonnel(
         id: 'u-8',

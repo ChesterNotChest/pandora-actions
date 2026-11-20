@@ -12,7 +12,7 @@ class ChinaIdentityRules {
 
   static const String nameRequired = '请填写姓名。';
   static const String nameTooLong = '姓名最多 32 个字符。';
-  static const String nameInvalid = '姓名只能包含汉字、字母、内部空格、·、连字符或撇号，不能包含数字、表情或控制字符。';
+  static const String nameInvalid = '姓名只能包含汉字和·，不能包含字母、数字、空格、表情或控制字符。';
 
   static const String idCardRequired = '请填写身份证号。';
   static const String idCardShape = '身份证号需为 18 位，前 17 位为数字，末位为数字或 X。';
@@ -21,12 +21,12 @@ class ChinaIdentityRules {
 
   static final DateTime _minBirthday = DateTime(1900, 1, 1);
 
-  /// 姓名允许：Unicode 字母/组合符号、内部空格、间隔号 ·、连字符与撇号。
+  /// 姓名允许：汉字（基本区、扩展 A、兼容表意文字）与间隔号 ·。
   ///
-  /// 数字、emoji、换行和控制字符都不在该集合内；首尾空白由 trim 去掉。
+  /// 字母、数字、空格、连字符、撇号、emoji、换行和控制字符都不在该集合内；
+  /// 首尾空白由 trim 去掉。区间与服务端 `UserService.NAME_PATTERN` 保持一致。
   static final RegExp _namePattern = RegExp(
-    r"^[\p{L}\p{M}\u0020\u00B7\u002D\u2010\u2011\u0027\u2019]+$",
-    unicode: true,
+    '^[\\u3400-\\u4DBF\\u4E00-\\u9FFF\\uF900-\\uFAFF\\u00B7]+\$',
   );
 
   static final RegExp _idCardShapePattern = RegExp(r'^\d{17}[\dX]$');
