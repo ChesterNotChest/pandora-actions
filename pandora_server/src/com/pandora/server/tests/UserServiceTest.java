@@ -319,6 +319,27 @@ class UserServiceTest {
     }
 
     @Test
+    @DisplayName("历史姓名不符合新规则：未改姓名时仅改手机号或邮箱仍成功")
+    void legacyNameDoesNotBlockUnrelatedUpdates() {
+        User admin = givenUser("root", Position.ADMIN);
+        User legacy = givenUser("legacy", "Anne-Marie", "010");
+
+        UserDtos.Detail updated = userService.update(actor(admin), legacy.getId(),
+                new UserDtos.UpdateRequest("Anne-Marie", null, "legacy@example.com",
+                        null, "13900139000", null));
+        assertEquals("Anne-Marie", updated.realName());
+        assertEquals("13900139000", updated.phone());
+        assertEquals("legacy@example.com", updated.email());
+
+        BusinessException renamed = assertThrows(BusinessException.class,
+                () -> userService.update(actor(admin), legacy.getId(),
+                        new UserDtos.UpdateRequest("Anne-Marie 2", null, null, null, null, null)));
+        assertEquals("VALIDATION_FAILED", renamed.code());
+        assertTrue(renamed.fields().containsKey("realName"));
+        assertEquals("Anne-Marie", repository.findById(legacy.getId()).orElseThrow().getRealName());
+    }
+
+    @Test
     @DisplayName("手机号：创建/管理员更新/本人更新统一 trim，合法 11 位通过，异常拒绝，空清除")
     void phoneBoundaryAtAllWriteEntries() {
         User admin = givenUser("root", Position.ADMIN);

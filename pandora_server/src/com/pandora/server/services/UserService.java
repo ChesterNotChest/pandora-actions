@@ -316,7 +316,8 @@ public class UserService {
                                     + "请先移除不兼容的部门或团队归属");
                 }
             }
-            String realName = request.realName() == null ? null : requireName(request.realName());
+            String realName = request.realName() == null
+                    ? null : keepOrRequireName(target, request.realName());
             String providedIdCard = request.idCard() == null
                     ? null : request.idCard().strip().toUpperCase(Locale.ROOT);
 
@@ -648,6 +649,22 @@ public class UserService {
      * 控制字符一律拒绝。原始首尾的换行/制表符必须先拒绝，不能靠 trim 吞掉后
      * 再当作合法姓名。
      */
+    /**
+     * 修改资料时的姓名处理：与目标当前姓名一致视为「未修改」，跳过字符集校验。
+     *
+     * <p>新规则收紧前录入的姓名（如含字母、空格或连字符）可能在当前规则下非法。
+     * 管理员只改手机号、邮箱等无关字段时，表单会回填原姓名；若仍按新规则校验，
+     * 存量人员将无法保存任何资料修改。这里保留原值，只有真正改写姓名时才走
+     * {@link #requireName(String)}。
+     */
+    private static String keepOrRequireName(User target, String value) {
+        String trimmed = value.strip();
+        if (trimmed.equals(target.getRealName())) {
+            return target.getRealName();
+        }
+        return requireName(value);
+    }
+
     private static String requireName(String value) {
         if (value == null || value.isBlank()) {
             throw BusinessException.invalid("realName", "姓名不能为空");

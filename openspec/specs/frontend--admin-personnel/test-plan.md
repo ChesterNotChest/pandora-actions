@@ -141,6 +141,14 @@ Spec: [spec.md](spec.md)
   - [X] pandora_actions/test/admin/personnel/personnel_form_dialog_test.dart
 - Assertion scope: 姓名只允许汉字与 `·`；拉丁字母、空格、连字符、撇号、数字、emoji 与控制字符按就近错误拒绝且不提交；其余字段规则与请求抑制仍由同一组表单测试覆盖。
 
+
+
+#### Scenario: 编辑存量姓名时省略 realName
+
+- Test/check:
+  - [X] pandora_actions/test/admin/personnel/personnel_form_controller_test.dart
+- Assertion scope: 编辑历史姓名不符合新规则的人员且未改写姓名时，`validate()` 通过、不产生姓名错误，提交的 draft.name 为空，更新请求省略 realName。
+
 #### Scenario: 手机号格式与长度
 
 - Test/check:

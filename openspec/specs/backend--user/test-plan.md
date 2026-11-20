@@ -1477,6 +1477,14 @@ Spec: [spec.md](spec.md)
   - [X] pandora_server/src/com/pandora/server/tests/UserServiceTest.java::createAndUpdateAcceptFiveRepresentativeNameLengths
 - Assertion scope: 创建及更新验证 1、2、16、31、32 个汉字；只允许汉字与 ·，拉丁字母、空格、连字符、撇号、数字、emoji 与控制字符拒绝，原姓名保持。
 
+
+
+#### Scenario: 存量姓名未改写时不阻断其他字段
+
+- Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/UserServiceTest.java::legacyNameDoesNotBlockUnrelatedUpdates
+- Assertion scope: 历史姓名（如 `Anne-Marie`）在未改写时只改手机号与邮箱可成功，原姓名保持；把姓名改成另一个不符合规则的值仍按 realName 返回 400，整单不写入。
+
 ### Requirement: 身份证必填、真实出生日期与校验位
 
 #### Scenario: 合法证件推导生日
