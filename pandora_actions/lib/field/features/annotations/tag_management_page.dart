@@ -241,7 +241,6 @@ class _TagManagementPageState extends State<TagManagementPage> {
                     child: const Text('新建标签'),
                   ),
                 ),
-                if (_busy) const LinearProgressIndicator(),
                 if (_error != null)
                   ListTile(
                     title: Text(_error!),

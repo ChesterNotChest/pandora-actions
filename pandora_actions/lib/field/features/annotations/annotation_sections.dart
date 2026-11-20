@@ -205,7 +205,6 @@ class _CommentSectionState extends State<CommentSection> {
                 _posted == null)
               const Text('暂无评论'),
             _focusNavigation(),
-            if (_loading) const LinearProgressIndicator(),
             if (_error != null) Text(_error!),
             Row(
               children: [
@@ -307,7 +306,6 @@ class _CommentSectionState extends State<CommentSection> {
               child: Text('暂无评论'),
             ),
           _focusNavigation(),
-          if (_loading) const LinearProgressIndicator(),
           if (_error != null) Text(_error!),
           if (!_last && _items.isNotEmpty)
             TextButton(
@@ -577,7 +575,6 @@ class _TargetTagSectionState extends State<TargetTagSection> {
                     ),
                 ],
               ),
-            if (_busy) const LinearProgressIndicator(),
             if (_error != null) Text(_error!),
             if (_editable && widget.type != AnnotationTarget.journal)
               TextButton(
@@ -713,7 +710,6 @@ class _TagPickerPageState extends State<TagPickerPage> {
               enabled: !widget.selectedIds.contains(tag.id),
               onTap: () => Navigator.pop(context, tag),
             ),
-          if (_busy) const LinearProgressIndicator(),
           if (_items.isEmpty && !_busy && _error == null)
             const ListTile(title: Text('暂无标签')),
           if (_error != null) ListTile(title: Text(_error!)),

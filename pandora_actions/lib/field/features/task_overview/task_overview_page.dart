@@ -388,7 +388,6 @@ class _TaskOverviewPageState extends State<TaskOverviewPage> {
             child: const Text('重试'),
           ),
         ],
-        if (_loading) const Center(child: CircularProgressIndicator()),
         if (_loaded && !_last && !_loading && _error == null)
           OutlinedButton(onPressed: () => _load(), child: const Text('加载更多任务')),
         if (_loaded && _last && _items.isNotEmpty)
