@@ -848,6 +848,88 @@ class TaskUserServiceTest {
                 "恰好到上限时全部返回，按任务查询口径排序");
     }
 
+    @Test
+    @DisplayName("保留关联随人事资格恢复：不改关系与顺序，也不恢复编辑权")
+    void retainedAssociationRegainsEligibilityWithoutReassignment() {
+        long taskId = createTaskAs(TaskFixture.管理员, 20);
+        fixture.taskUserService.replaceAssignees(TaskFixture.管理员, taskId,
+                List.of(TaskFixture.员工));
+        fixture.taskUserService.replacePersonalTop(TaskFixture.员工,
+                List.of(new PersonalTopTasksRequest.Entry(taskId, 3)));
+        TaskUser retained = fixture.taskUsers.rowOf(taskId, TaskFixture.员工);
+        Task task = fixture.repository.findById(taskId).orElseThrow();
+
+        fixture.orgFacts.department(11, null, true)
+                .team(21, 11, null, true)
+                .person(TaskFixture.员工, Role.EMPLOYEE, true, 11, 21);
+
+        assertFalse(retained.isDisabled(), "跨部门只失去资格，不删除、不失效关系");
+        assertEquals(3, retained.getDisplayOrder(), "跨部门不重写既有个人顺序");
+        assertFalse(fixture.taskPermission.canView(TaskFixture.员工, task));
+        assertFalse(fixture.taskPermission.canView(TaskFixture.队长, task),
+                "关联人的上级人员锚点也不能跨部门命中");
+        assertEquals(ErrorCode.FORBIDDEN, assertThrows(ApiException.class,
+                () -> fixture.taskUserService.listAssigneeIds(TaskFixture.员工, taskId)).getCode());
+
+        fixture.orgFacts.person(TaskFixture.员工, Role.EMPLOYEE, false, 10, 20);
+        assertFalse(fixture.taskPermission.canView(TaskFixture.员工, task));
+        assertFalse(fixture.taskPermission.canView(TaskFixture.队长, task));
+        assertFalse(retained.isDisabled());
+        assertEquals(3, retained.getDisplayOrder(), "离职只影响当前资格，不清关系或顺序");
+
+        fixture.orgFacts.person(TaskFixture.员工, Role.EMPLOYEE, true, 10, 20);
+        assertTrue(fixture.taskPermission.canView(TaskFixture.员工, task),
+                "回原部门后同一关系行的查看锚点恢复");
+        assertTrue(fixture.taskPermission.canView(TaskFixture.队长, task),
+                "回原部门后上级人员锚点恢复");
+        assertEquals(List.of(taskId), ids(fixture.taskUserService.homeTopTen(TaskFixture.员工)));
+        assertEquals(List.of(taskId), fixture.taskUserService.personalTop(TaskFixture.员工)
+                .stream().map(entry -> entry.task().id()).toList());
+        assertFalse(fixture.taskPermission.canEdit(TaskFixture.员工, task),
+                "普通关联恢复只提供查看，不恢复负责人或编辑权");
+        assertEquals(TaskFixture.管理员, task.getResponsibleUserId(),
+                "关联资格恢复不得改写任务负责人");
+        assertEquals(ErrorCode.FORBIDDEN, assertThrows(ApiException.class,
+                () -> fixture.service.replaceAssignees(TaskFixture.员工, taskId,
+                        List.of(TaskFixture.队长))).getCode());
+        assertFalse(retained.isDisabled());
+        assertEquals(3, retained.getDisplayOrder());
+    }
+
+    @Test
+    @DisplayName("显式移除清理 disabled 与顺序；人事恢复不自动重建关联")
+    void explicitRemovalDoesNotReactivateOnPersonnelChange() {
+        long taskId = createTaskAs(TaskFixture.管理员, 20);
+        fixture.taskUserService.replaceAssignees(TaskFixture.管理员, taskId,
+                List.of(TaskFixture.员工));
+        fixture.taskUserService.replacePersonalTop(TaskFixture.员工,
+                List.of(new PersonalTopTasksRequest.Entry(taskId, 2)));
+        fixture.taskUserService.replaceAssignees(TaskFixture.管理员, taskId, List.of());
+
+        TaskUser removed = fixture.taskUsers.rowOf(taskId, TaskFixture.员工);
+        assertTrue(removed.isDisabled(), "显式移除必须置失效");
+        assertNull(removed.getDisplayOrder(), "显式移除必须同时清空展示顺序");
+
+        fixture.orgFacts.person(TaskFixture.员工, Role.EMPLOYEE, false, 10, 20);
+        assertTrue(fixture.taskUserService.homeTopTen(TaskFixture.员工).isEmpty());
+        assertTrue(fixture.taskUserService.personalTop(TaskFixture.员工).isEmpty());
+        assertTrue(fixture.taskUserService.relatedTaskIdsOfUser(TaskFixture.员工).isEmpty());
+
+        fixture.orgFacts.person(TaskFixture.员工, Role.EMPLOYEE, true, 10, 20);
+        assertTrue(fixture.taskUserService.homeTopTen(TaskFixture.员工).isEmpty(),
+                "复职不自动恢复已显式移除的关系");
+        assertTrue(fixture.taskUserService.personalTop(TaskFixture.员工).isEmpty());
+        assertTrue(fixture.taskUserService.relatedTaskIdsOfUser(TaskFixture.员工).isEmpty());
+        assertEquals(ErrorCode.FORBIDDEN, assertThrows(ApiException.class,
+                () -> fixture.taskUserService.listAssigneeIds(TaskFixture.员工, taskId)).getCode());
+        assertEquals(ErrorCode.NOT_FOUND, assertThrows(ApiException.class,
+                () -> fixture.taskUserService.replacePersonalTop(TaskFixture.员工,
+                        List.of(new PersonalTopTasksRequest.Entry(taskId, 1)))).getCode());
+        assertTrue(removed.isDisabled());
+        assertNull(removed.getDisplayOrder());
+        assertEquals(List.of(), fixture.taskUserService.listAssigneeIds(taskId));
+    }
+
     // ── 辅助 ─────────────────────────────────────────────────────
 
     /** 以指定用户创建一条截止时间在 fixture 当月的任务，返回任务标识。 */

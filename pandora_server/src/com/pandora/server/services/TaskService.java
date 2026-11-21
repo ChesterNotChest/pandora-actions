@@ -1,6 +1,7 @@
 package com.pandora.server.services;
 
 import com.pandora.server.repositories.TagRepository;
+import com.pandora.server.repositories.TagTargetRepository;
 import com.pandora.server.repositories.TaskPinRepository;
 import com.pandora.server.repositories.TaskRepository;
 import com.pandora.server.requests.CompletionRateResponse;
@@ -61,6 +62,7 @@ public class TaskService {
     private final BusinessTime time;
     private final TagProjection tags;
     private final TagRepository tagStore;
+    private final TagTargetRepository tagTargetStore;
     private final AdminAuditRecorder audit;
     private final TaskReviewReopener reviewReopener;
     private final TaskNotificationService notifications;
@@ -70,6 +72,7 @@ public class TaskService {
                        TaskOrganizationFacts organization, OrganizationHierarchy hierarchy,
                        TaskReviewerResolver reviewers, TaskUserService taskUserService,
                        BusinessTime time, TagProjection tags, TagRepository tagStore,
+                       TagTargetRepository tagTargetStore,
                        AdminAuditRecorder audit, TaskNotificationService notifications) {
         this.repository = repository;
         this.permission = permission;
@@ -80,6 +83,7 @@ public class TaskService {
         this.time = time;
         this.tags = tags;
         this.tagStore = tagStore;
+        this.tagTargetStore = tagTargetStore;
         this.audit = audit;
         this.notifications = notifications;
         this.reviewReopener = new TaskReviewReopener(repository, permission, notifications);
@@ -680,7 +684,7 @@ public class TaskService {
         if (initialTagIds == null || initialTagIds.isEmpty()) {
             return List.of();
         }
-        if (tagStore == null) {
+        if (tagStore == null || tagTargetStore == null) {
             throw new IllegalStateException("初始标签需要标签仓储");
         }
         LinkedHashSet<Long> ordered = new LinkedHashSet<>();
@@ -709,7 +713,7 @@ public class TaskService {
             return;
         }
         for (int index = 0; index < selected.size(); index++) {
-            tagStore.save(new TagTarget(selected.get(index).getId(), TargetType.TASK,
+            tagTargetStore.save(new TagTarget(selected.get(index).getId(), TargetType.TASK,
                     taskId, index + 1L));
         }
         tagStore.flush();

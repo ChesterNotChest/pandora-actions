@@ -149,6 +149,52 @@ class TaskApiTest {
     }
 
     @Test
+    @DisplayName("详情 JSON 包含单部门/当前负责人，不返回旧数组")
+    void detailUsesSingleDepartmentAndCurrentOwnerWithoutLegacyArrays() throws Exception {
+        when(taskService.detail(anyLong(), anyLong())).thenReturn(SAMPLE);
+
+        mockMvc.perform(get("/api/tasks/1").header(TaskController.AUTHORIZATION_HEADER, AUTHORIZATION))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.departmentId").value(10))
+                .andExpect(jsonPath("$.data.responsibleUserId").value(5))
+                .andExpect(jsonPath("$.data.creatorId").value(5))
+                .andExpect(jsonPath("$.data.departments").doesNotExist())
+                .andExpect(jsonPath("$.data.teams").doesNotExist())
+                .andExpect(jsonPath("$.data.responsibleUsers").doesNotExist())
+                .andExpect(jsonPath("$.data.responsibleUserIds").doesNotExist());
+    }
+
+    @Test
+    @DisplayName("任务列表拒绝旧 eventType 参数并定位字段，不进入服务层")
+    void taskEventTypeFilterRejected() throws Exception {
+        mockMvc.perform(get("/api/tasks")
+                        .header(TaskController.AUTHORIZATION_HEADER, AUTHORIZATION)
+                        .param("eventType", "TASK_ASSIGNED"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error.code").value("VALIDATION_FAILED"))
+                .andExpect(jsonPath("$.error.fields.eventType").exists());
+
+        verifyNoInteractions(taskService);
+    }
+
+    @Test
+    @DisplayName("集合读取：creatorId 与 responsibleUserId 仅作为收窄过滤传给服务层")
+    void listPassesCreatorAndResponsibleFilters() throws Exception {
+        when(taskService.list(eq(员工), any(), any(), any(), any(), eq(false), isNull(),
+                eq(false), eq(false), eq(4L), eq(5L), eq(0), eq(20)))
+                .thenReturn(PageResult.of(List.of(), 0, 20, 0));
+
+        mockMvc.perform(get("/api/tasks")
+                        .header(TaskController.AUTHORIZATION_HEADER, AUTHORIZATION)
+                        .param("creatorId", "4")
+                        .param("responsibleUserId", "5"))
+                .andExpect(status().isOk());
+
+        verify(taskService).list(eq(员工), any(), any(), any(), any(), eq(false), isNull(),
+                eq(false), eq(false), eq(4L), eq(5L), eq(0), eq(20));
+    }
+
+    @Test
     @DisplayName("管理员归档列表：部门节点与既有过滤原样交给服务层")
     void adminArchiveListPassesDepartmentAndFiltersToService() throws Exception {
         long admin = 1L;

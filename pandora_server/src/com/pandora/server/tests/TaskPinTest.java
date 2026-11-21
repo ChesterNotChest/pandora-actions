@@ -5,6 +5,7 @@ import com.pandora.server.controller.TaskPinController;
 import com.pandora.server.controller.UserRequestJsonStrictness;
 import com.pandora.server.ports.UserLifecycleLockPort;
 import com.pandora.server.repositories.TagRepository;
+import com.pandora.server.repositories.TagTargetRepository;
 import com.pandora.server.repositories.TaskPinRepository;
 import com.pandora.server.repositories.TaskRepository;
 import com.pandora.server.requests.PageResult;
@@ -152,11 +153,12 @@ class TaskPinTest {
 
     private TaskService reader() {
         TagRepository tagRepo = mock(TagRepository.class);
+        TagTargetRepository tagTargetRepo = mock(TagTargetRepository.class);
         TaskService service = new TaskService(tasks, permission, orgFacts, hierarchy, reviewers,
                 mock(TaskUserService.class),
                 new BusinessTime(Clock.fixed(Instant.parse("2026-11-16T02:00:00Z"), ZoneOffset.UTC),
                         ZoneOffset.UTC),
-                new TagProjection(tagRepo), tagRepo, AdminAuditRecorder.NOOP,
+                new TagProjection(tagTargetRepo), tagRepo, tagTargetRepo, AdminAuditRecorder.NOOP,
                 mock(TaskNotificationService.class));
         ReflectionTestUtils.setField(service, "pins", pins);
         when(permission.viewScope(anyLong())).thenReturn(TaskPermission.TaskViewScope.all(1L));

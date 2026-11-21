@@ -27,7 +27,7 @@ class JournalRewriteAuditTest {
     private final PermissionEvaluator.UserFact actor =
             new PermissionEvaluator.UserFact(1L, Role.EMPLOYEE);
     private final JournalWriter writer = new JournalWriter(
-            journals, users, access, dates, ignored -> { }, null, audit);
+            journals, users, access, dates, ignored -> { }, null, null, audit);
 
     @Test void missingInitialLookupRecordsExactlyOneUpdateFailure() {
         when(journals.find(77L)).thenReturn(Optional.empty());

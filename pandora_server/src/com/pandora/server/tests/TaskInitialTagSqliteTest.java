@@ -1,9 +1,12 @@
 package com.pandora.server.tests;
 
 import com.pandora.server.repositories.TagRepository;
+import com.pandora.server.repositories.TagTargetRepository;
 import com.pandora.server.repositories.TaskRepository;
+import com.pandora.server.requests.TagView;
 import com.pandora.server.schema.Tag;
 import com.pandora.server.schema.TagTarget;
+import com.pandora.server.schema.TargetType;
 import com.pandora.server.services.AdminAuditRecorder;
 import com.pandora.server.services.BusinessTime;
 import com.pandora.server.services.OrganizationHierarchy;
@@ -111,6 +114,25 @@ class TaskInitialTagSqliteTest {
     @Autowired TagRepository tags;
     @Autowired JdbcTemplate jdbc;
     @Autowired PlatformTransactionManager transactions;
+    @Autowired EntityManager em;
+
+    @Test
+    void uniqueTagTargetRepositoryRunsItsQueriesOnSqlite() {
+        new TransactionTemplate(transactions).executeWithoutResult(status -> {
+            Tag tag = tags.save(new Tag("唯一关系仓储", "#123456"));
+            TagTargetRepository targetRepository = new TagTargetRepository(em);
+            targetRepository.save(new TagTarget(tag.getId(), TargetType.TASK, 999L, 1));
+            em.flush();
+
+            assertEquals(1, targetRepository.lockRelations(TargetType.TASK, 999L).size());
+            assertEquals(List.of(TagView.of(tag)),
+                    targetRepository.forTargets(TargetType.TASK, List.of(999L)).get(999L));
+
+            targetRepository.disableRelations(tag.getId());
+            em.flush();
+            assertEquals(0, targetRepository.forTargets(TargetType.TASK, List.of(999L)).size());
+        });
+    }
 
     @Test
     void relationWriteFailureRollsBackTaskAndTagTarget() {
@@ -148,13 +170,20 @@ class TaskInitialTagSqliteTest {
         }
 
         @Override
-        public void save(TagTarget relation) {
-            throw new IllegalStateException("测试注入的标签关系写入失败");
+        public void flush() {
+            // 事务回滚由服务调用触发；这里无需额外 flush。
+        }
+    }
+
+    /** tag_target 的唯一仓储替身：关系写入必败，事务回滚由真实 SQLite 验证。 */
+    static final class FailingTagTargetRepository extends TagTargetRepository {
+        FailingTagTargetRepository() {
+            super(null);
         }
 
         @Override
-        public void flush() {
-            // 事务回滚由服务调用触发；这里无需额外 flush。
+        public void save(TagTarget relation) {
+            throw new IllegalStateException("测试注入的标签关系写入失败");
         }
     }
 
@@ -167,7 +196,14 @@ class TaskInitialTagSqliteTest {
         }
 
         @Bean
-        TaskService taskService(TaskRepository tasks, TagRepository tags) {
+        @Primary
+        TagTargetRepository failingTagTargetRepository() {
+            return new FailingTagTargetRepository();
+        }
+
+        @Bean
+        TaskService taskService(TaskRepository tasks, TagRepository tags,
+                                TagTargetRepository tagTargets) {
             TaskPermission permission = mock(TaskPermission.class);
             when(permission.canCreate(EMPLOYEE)).thenReturn(true);
             FakeTaskOrganizationFacts facts = new FakeTaskOrganizationFacts()
@@ -186,8 +222,9 @@ class TaskInitialTagSqliteTest {
                     new BusinessTime(
                             Clock.fixed(Instant.parse("2026-10-16T02:00:00Z"), ZoneId.of("+08:00")),
                             ZoneId.of("+08:00")),
-                    new TagProjection(tags),
+                    new TagProjection(tagTargets),
                     tags,
+                    tagTargets,
                     AdminAuditRecorder.NOOP,
                     mock(TaskNotificationService.class));
         }

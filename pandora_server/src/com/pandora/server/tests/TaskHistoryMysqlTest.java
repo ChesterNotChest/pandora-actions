@@ -835,6 +835,7 @@ class TaskHistoryMysqlTest {
         }
 
         @Bean TagRepository tagRepository(EntityManager em) { return new TagRepository(em); }
+        @Bean TagTargetRepository tagTargetRepository(EntityManager em) { return new TagTargetRepository(em); }
         @Bean BusinessAuditLogRepository businessAuditLogRepository(EntityManager em) {
             return new BusinessAuditLogRepository(em);
         }
@@ -848,8 +849,9 @@ class TaskHistoryMysqlTest {
         @Bean JournalWriter journalWriter(JournalRepository journals, UserFactsPort users,
                                          JournalAccess access, BusinessDate dates,
                                          UserLifecycleLockPort lock, TagRepository tags,
+                                         TagTargetRepository tagTargets,
                                          AdminAuditRecorder audit) {
-            return new JournalWriter(journals, users, access, dates, lock, tags, audit);
+            return new JournalWriter(journals, users, access, dates, lock, tags, tagTargets, audit);
         }
         @Bean TaskVersionRepository taskVersionRepository(EntityManager em) {
             return new TaskVersionRepository(em);
@@ -887,7 +889,9 @@ class TaskHistoryMysqlTest {
             return new TaskReviewReopener(tasks, permission, notifications);
         }
 
-        @Bean TagProjection tagProjection(TagRepository tags) { return new TagProjection(tags); }
+        @Bean TagProjection tagProjection(TagTargetRepository tagTargets) {
+            return new TagProjection(tagTargets);
+        }
 
         @Bean TaskUserService taskUserService(TaskUserRepository relations, TaskRepository tasks,
                                               TaskPermission permission,
@@ -905,9 +909,10 @@ class TaskHistoryMysqlTest {
             return new TargetAccess(em, tasks, permission, journalAccess, users, businessDate);
         }
 
-        @Bean TagService tagService(TagRepository tags, TargetAccess targets,
+        @Bean TagService tagService(TagRepository tags, TagTargetRepository tagTargets,
+                                    TargetAccess targets,
                                     AdminAuditRecorder audit, TaskReviewReopener review) {
-            return new TagService(tags, targets, audit, review);
+            return new TagService(tags, tagTargets, targets, audit, review);
         }
 
         @Bean TaskService taskService(TaskRepository tasks, TaskPermission permission,
@@ -916,10 +921,11 @@ class TaskHistoryMysqlTest {
                                       TaskReviewerResolver reviewers,
                                       TaskUserService taskUsers, BusinessTime time,
                                       TagProjection projection, TagRepository tagRepository,
+                                      TagTargetRepository tagTargetRepository,
                                       AdminAuditRecorder audit,
                                       TaskNotificationService notifications) {
             return new TaskService(tasks, permission, facts, hierarchy, reviewers, taskUsers,
-                    time, projection, tagRepository, audit, notifications);
+                    time, projection, tagRepository, tagTargetRepository, audit, notifications);
         }
 
         @Bean TaskHistoryService taskHistoryService(JdbcTemplate jdbc,

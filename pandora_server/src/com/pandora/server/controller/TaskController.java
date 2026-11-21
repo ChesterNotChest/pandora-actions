@@ -14,6 +14,7 @@ import com.pandora.server.services.ApiException;
 import com.pandora.server.services.BusinessTime;
 import com.pandora.server.services.PermissionService;
 import com.pandora.server.services.TaskService;
+import io.swagger.v3.oas.annotations.Parameter;
 import jakarta.validation.Valid;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -73,7 +74,7 @@ public class TaskController {
             @RequestParam(defaultValue = "false") boolean personalOrder,
             @RequestParam(required = false) Long creatorId,
             @RequestParam(required = false) Long responsibleUserId,
-            @RequestParam(required = false) String eventType,
+            @Parameter(hidden = true) @RequestParam(required = false) String eventType,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "20") int size) {
         if (eventType != null) {

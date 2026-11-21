@@ -1,5 +1,6 @@
 package com.pandora.server.tests;
 
+import com.pandora.server.requests.PersonalTopTasksRequest;
 import com.pandora.server.requests.TaskDetailResponse;
 import com.pandora.server.requests.TaskReviewRequest.ReviewDecision;
 import com.pandora.server.requests.TaskSubmissionResponse;
@@ -39,30 +40,90 @@ class TaskReviewTest {
     // ── 审核 ─────────────────────────────────────────────────────
 
     @Test
-    @DisplayName("上级接受待审核任务：原子转为进行中，不写完成时间")
-    // 修改输入：改本方法 review(队长, id, ReviewDecision.ACCEPT) 的操作者/决定；id 由 pendingTaskOfEmployee 创建为待审核员工任务。
-    // pendingTaskOfEmployee 中的 createRequest 默认值在 TaskFixture 生成；改创建者或先审核会改变状态前提。
+    @DisplayName("上级接受待审核任务：原子转为进行中，不写完成时间且保留内容/归属/关联")
+    // 修改输入：改本方法 review(队长, id, ReviewDecision.ACCEPT) 的操作者/决定；id 由 pendingTaskWithRelations 创建为待审核员工任务。
+    // pendingTaskWithRelations 中的 createRequest 默认值在 TaskFixture 生成；改创建者或先审核会改变状态前提。
     void acceptMovesPendingToInProgress() {
-        long id = pendingTaskOfEmployee();
+        long id = pendingTaskWithRelations();
+        TaskDetailResponse before = fixture.service.detail(员工, id);
+        List<String> relationsBefore = relationRows(id);
+        assertHasOrder(relationsBefore);
 
         TaskDetailResponse after = fixture.service.review(队长, id, ReviewDecision.ACCEPT);
 
         assertEquals(TaskStatus.IN_PROGRESS, after.status());
         assertNull(after.completedTime(), "接受不是完成");
+        assertCorePreserved(before, after);
+        assertEquals(relationsBefore, relationRows(id));
     }
 
     @Test
-    @DisplayName("上级驳回待审核任务：转为已驳回，且不把驳回记为完成")
-    // 修改输入：改本方法 review(队长, id, ReviewDecision.REJECT) 的操作者/决定；id 由 pendingTaskOfEmployee 创建为待审核员工任务。
-    // pendingTaskOfEmployee 中的默认请求在 TaskFixture 生成；把 REJECT 改成 ACCEPT 会改变结果。
+    @DisplayName("上级驳回待审核任务：转为已驳回，不记录完成且保留内容/归属/关联")
+    // 修改输入：改本方法 review(队长, id, ReviewDecision.REJECT) 的操作者/决定；id 由 pendingTaskWithRelations 创建为待审核员工任务。
+    // pendingTaskWithRelations 中的默认请求在 TaskFixture 生成；把 REJECT 改成 ACCEPT 会改变结果。
     void rejectMovesPendingToRejectedWithoutCompletionTime() {
-        long id = pendingTaskOfEmployee();
+        long id = pendingTaskWithRelations();
+        TaskDetailResponse before = fixture.service.detail(员工, id);
+        List<String> relationsBefore = relationRows(id);
+        assertHasOrder(relationsBefore);
 
         TaskDetailResponse after = fixture.service.review(队长, id, ReviewDecision.REJECT);
 
         assertEquals(TaskStatus.REJECTED, after.status());
         assertNotEquals(TaskStatus.CLOSED, after.status(), "已驳回不是已关闭");
         assertNull(after.completedTime(), "驳回不填写表示实际完成的完成时间");
+        assertCorePreserved(before, after);
+        assertEquals(relationsBefore, relationRows(id));
+    }
+
+    @Test
+    @DisplayName("非当前审核人不能真实审核待审核任务：历史创建人/普通关联/全局身份均拒绝")
+    void nonCurrentIdentitiesCannotReviewPending() {
+        long id = pendingTaskWithRelations();
+        TaskDetailResponse before = fixture.service.detail(员工, id);
+        List<String> relationsBefore = relationRows(id);
+        assertHasOrder(relationsBefore);
+
+        for (long actor : new long[]{员工, 6L, 管理员, 创始人}) {
+            for (ReviewDecision decision : ReviewDecision.values()) {
+                ApiException ex = assertThrows(ApiException.class,
+                        () -> fixture.service.review(actor, id, decision));
+                assertEquals(ErrorCode.FORBIDDEN, ex.getCode(), "actor=" + actor + " decision=" + decision);
+                assertEquals(before, fixture.service.detail(员工, id));
+                assertEquals(relationsBefore, relationRows(id));
+            }
+        }
+
+        assertEquals(TaskStatus.IN_PROGRESS,
+                fixture.service.review(队长, id, ReviewDecision.ACCEPT).status());
+    }
+
+    @Test
+    @DisplayName("非当前审核人不能真实审核待关闭任务：历史创建人/普通关联/全局身份均拒绝")
+    void nonCurrentIdentitiesCannotReviewClosure() {
+        long id = pendingTaskWithRelations();
+        fixture.service.review(队长, id, ReviewDecision.ACCEPT);
+        fixture.service.terminate(员工, id);
+        TaskDetailResponse beforeClose = fixture.service.detail(员工, id);
+        List<String> relationsBefore = relationRows(id);
+        assertHasOrder(relationsBefore);
+        assertEquals(TaskStatus.TO_BE_CLOSED, beforeClose.status());
+
+        for (long actor : new long[]{员工, 6L, 管理员, 创始人}) {
+            for (ReviewDecision decision : ReviewDecision.values()) {
+                ApiException ex = assertThrows(ApiException.class,
+                        () -> fixture.service.review(actor, id, decision));
+                assertEquals(ErrorCode.FORBIDDEN, ex.getCode(), "actor=" + actor + " decision=" + decision);
+                assertEquals(beforeClose, fixture.service.detail(员工, id));
+                assertEquals(relationsBefore, relationRows(id));
+            }
+        }
+
+        TaskDetailResponse closed = fixture.service.review(队长, id, ReviewDecision.ACCEPT);
+        assertEquals(TaskStatus.CLOSED, closed.status());
+        assertNotNull(closed.completedTime());
+        assertCorePreserved(beforeClose, closed);
+        assertEquals(relationsBefore, relationRows(id));
     }
 
     @Test
@@ -215,7 +276,7 @@ class TaskReviewTest {
 
         TaskSubmissionResponse after = fixture.service.edit(员工, id, editRequest("改了名称", at(2), at(6)));
 
-        assertEquals(TaskStatus.PENDING_REVIEW, after.task().status(), "按提交时创建者的当前职位重新判定");
+        assertEquals(TaskStatus.PENDING_REVIEW, after.task().status(), "按当前负责人与当前审核人重新判定");
     }
 
     @Test
@@ -227,6 +288,7 @@ class TaskReviewTest {
                 .team(21, 10, 6L, true);
         long id = fixture.service.create(员工, createRequest(
                 "同部门换组", at(1), at(5), List.of(员工, 队长, 6L))).task().id();
+        setOrder(id, 6L, 1);
         fixture.service.review(队长, id, ReviewDecision.ACCEPT);
 
         // 创建人、部门与角色不变，只把普通负责人从团队 20 调到同部门团队 21。
@@ -237,9 +299,16 @@ class TaskReviewTest {
 
         assertEquals(TaskStatus.PENDING_REVIEW, after.task().status(),
                 "实际内容编辑重新解析团队 21 的当前负责人");
-        assertEquals(ErrorCode.FORBIDDEN, assertThrows(ApiException.class,
-                () -> fixture.service.review(队长, id, ReviewDecision.ACCEPT)).getCode(),
-                "旧团队负责人不再是当前唯一审核人");
+        TaskDetailResponse pending = fixture.service.detail(员工, id);
+        List<String> relationsBefore = relationRows(id);
+        assertHasOrder(relationsBefore);
+        for (ReviewDecision decision : ReviewDecision.values()) {
+            assertEquals(ErrorCode.FORBIDDEN, assertThrows(ApiException.class,
+                    () -> fixture.service.review(队长, id, decision)).getCode(),
+                    "旧团队负责人不再是当前唯一审核人: " + decision);
+            assertEquals(pending, fixture.service.detail(员工, id));
+            assertEquals(relationsBefore, relationRows(id));
+        }
         assertEquals(TaskStatus.IN_PROGRESS,
                 fixture.service.review(6L, id, ReviewDecision.ACCEPT).status(),
                 "新团队负责人具备当前审核资格");
@@ -290,7 +359,7 @@ class TaskReviewTest {
     // ── 驳回后修改并重新提交 ─────────────────────────────────────
 
     @Test
-    @DisplayName("驳回后修改并重新提交：保留同一任务标识，按提交时创建者的当前职位重新判定")
+    @DisplayName("驳回后修改并重新提交：保留同一任务标识，按当前负责人与当前审核人重新判定")
     // 修改输入：改本方法 review(队长, id, REJECT) 的决定和 resubmit(员工, id, editRequest("整改后的任务", at(2), at(7))) 的名称/起止。
     // id 由 pendingTaskOfEmployee 创建；重提前必须已驳回，默认请求在 TaskFixture 生成。
     void resubmitKeepsIdentityAndReevaluates() {
@@ -373,5 +442,47 @@ class TaskReviewTest {
         long id = pendingTaskOfEmployee();
         fixture.service.review(队长, id, ReviewDecision.ACCEPT);
         return id;
+    }
+
+    private long pendingTaskWithRelations() {
+        fixture.organization.user(6L);
+        fixture.organization.role(6L, Role.EMPLOYEE);
+        fixture.orgFacts.person(6L, Role.EMPLOYEE, true, 10, 20);
+        long id = fixture.service.create(员工,
+                createRequest("员工任务", at(1), at(5), List.of(员工, 6L))).task().id();
+        setOrder(id, 6L, 1);
+        return id;
+    }
+
+    private void setOrder(long taskId, long userId, int displayOrder) {
+        fixture.taskUserService.replacePersonalTop(userId,
+                List.of(new PersonalTopTasksRequest.Entry(taskId, displayOrder)));
+    }
+
+    private void assertHasOrder(List<String> rows) {
+        assertTrue(rows.stream().anyMatch(row -> !row.endsWith("|null")),
+                "至少一条关联人应有非空 displayOrder");
+    }
+
+    private List<String> relationRows(long taskId) {
+        return fixture.taskUsers.findByTaskIdOrderByIdAsc(taskId).stream()
+                .map(relation -> relation.getId() + "|" + relation.getTaskId() + "|"
+                        + relation.getUserId() + "|" + relation.isDisabled() + "|"
+                        + relation.getDisplayOrder())
+                .toList();
+    }
+
+    private void assertCorePreserved(TaskDetailResponse before, TaskDetailResponse after) {
+        assertEquals(before.name(), after.name());
+        assertEquals(before.detail(), after.detail());
+        assertEquals(before.creatorId(), after.creatorId());
+        assertEquals(before.departmentId(), after.departmentId());
+        assertEquals(before.responsibleUserId(), after.responsibleUserId());
+        assertEquals(before.startTime(), after.startTime());
+        assertEquals(before.endTime(), after.endTime());
+        assertEquals(before.createdTime(), after.createdTime());
+        assertEquals(before.assigneeIds(), after.assigneeIds());
+        assertEquals(before.allDay(), after.allDay());
+        assertEquals(before.tags(), after.tags());
     }
 }

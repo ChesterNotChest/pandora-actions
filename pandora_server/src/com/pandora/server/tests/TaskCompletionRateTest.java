@@ -198,8 +198,8 @@ class TaskCompletionRateTest {
         TaskService service = new TaskService(failing, fixture.taskPermission,
                 fixture.orgFacts, fixture.hierarchy, fixture.reviewers,
                 fixture.taskUserService, fixture.businessTime,
-                new TagProjection(fixture.tagRepository),
-                fixture.tagRepository, AdminAuditRecorder.NOOP,
+                new TagProjection(fixture.tagTargetRepository),
+                fixture.tagRepository, fixture.tagTargetRepository, AdminAuditRecorder.NOOP,
                 org.mockito.Mockito.mock(com.pandora.server.services.TaskNotificationService.class));
 
         DataAccessResourceFailureException thrown = assertThrows(

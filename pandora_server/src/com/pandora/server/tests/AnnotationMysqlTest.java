@@ -13,6 +13,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import com.pandora.server.repositories.TagRepository;
+import com.pandora.server.repositories.TagTargetRepository;
 import org.springframework.http.MediaType;
 import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -46,6 +47,7 @@ class AnnotationMysqlTest {
     @Autowired MockMvc http;
     @Autowired JournalReader journals;
     @MockitoSpyBean TagRepository tagRepository;
+    @MockitoSpyBean TagTargetRepository tagTargetRepository;
     @MockitoBean JournalReportPort reports;
 
     private long journal(PermissionEvaluator.UserFact owner) {
@@ -508,11 +510,11 @@ class AnnotationMysqlTest {
                     LocalDateTime.of(2026,10,1,0,0),LocalDateTime.of(2026,11,1,0,0),List.of())).task().id();
             tags.mark(owner,TargetType.TASK,id,label.tagId(),true); ids.add(id);
         }
-        org.mockito.Mockito.clearInvocations(tagRepository);
+        org.mockito.Mockito.clearInvocations(tagTargetRepository);
         var page = tasks.list(owner.id(),null,keyword,null,null,0,20);
         assertEquals(3,page.items().size());
         assertTrue(page.items().stream().allMatch(row -> row.tags().equals(List.of(label))));
-        org.mockito.Mockito.verify(tagRepository,org.mockito.Mockito.times(1)).forTargets(
+        org.mockito.Mockito.verify(tagTargetRepository,org.mockito.Mockito.times(1)).forTargets(
                 org.mockito.ArgumentMatchers.eq(TargetType.TASK),
                 org.mockito.ArgumentMatchers.argThat(actual -> actual.size()==3 && actual.containsAll(ids)));
     }
@@ -531,19 +533,19 @@ class AnnotationMysqlTest {
                 long id = journal(owner); ids.add(id);
                 if (i != 2) tags.mark(owner, TargetType.JOURNAL, id, label.tagId(), true);
             }
-            org.mockito.Mockito.clearInvocations(tagRepository);
+            org.mockito.Mockito.clearInvocations(tagTargetRepository);
             var page = journals.subordinates(reader, dates.today(), dates.today(), keyword, 0, 20);
             assertEquals(3, page.items().size());
             assertEquals(2, page.items().stream().filter(row -> row.tags().equals(List.of(label))).count());
             assertEquals(1, page.items().stream().filter(row -> row.tags().isEmpty()).count());
-            org.mockito.Mockito.verify(tagRepository, org.mockito.Mockito.times(1)).forTargets(
+            org.mockito.Mockito.verify(tagTargetRepository, org.mockito.Mockito.times(1)).forTargets(
                     org.mockito.ArgumentMatchers.eq(TargetType.JOURNAL),
                     org.mockito.ArgumentMatchers.argThat(actual -> actual.size() == 3 && actual.containsAll(ids)));
-            org.mockito.Mockito.clearInvocations(tagRepository);
+            org.mockito.Mockito.clearInvocations(tagTargetRepository);
             assertTrue(journals.subordinates(reader, dates.today(), dates.today(), keyword, 10, 20).items().isEmpty());
-            org.mockito.Mockito.verifyNoInteractions(tagRepository);
+            org.mockito.Mockito.verifyNoInteractions(tagTargetRepository);
             org.mockito.Mockito.doThrow(new org.springframework.dao.DataAccessResourceFailureException("batch unavailable"))
-                    .when(tagRepository).forTargets(org.mockito.ArgumentMatchers.eq(TargetType.JOURNAL),
+                    .when(tagTargetRepository).forTargets(org.mockito.ArgumentMatchers.eq(TargetType.JOURNAL),
                             org.mockito.ArgumentMatchers.anyList());
             assertThrows(org.springframework.dao.DataAccessResourceFailureException.class,
                     () -> journals.subordinates(reader, dates.today(), dates.today(), keyword, 0, 20));

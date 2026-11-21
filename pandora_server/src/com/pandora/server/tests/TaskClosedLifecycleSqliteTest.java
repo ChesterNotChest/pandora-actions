@@ -2,8 +2,10 @@ package com.pandora.server.tests;
 
 import com.pandora.server.ports.UserLifecycleLockPort;
 import com.pandora.server.repositories.TagRepository;
+import com.pandora.server.repositories.TagTargetRepository;
 import com.pandora.server.repositories.TaskRepository;
 import com.pandora.server.repositories.TaskUserRepository;
+import com.pandora.server.repositories.TaskVersionRepository;
 import com.pandora.server.requests.TaskDetailResponse;
 import com.pandora.server.requests.TaskListRow;
 import com.pandora.server.requests.TaskReviewRequest.ReviewDecision;
@@ -42,12 +44,15 @@ import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionTemplate;
 
+import jakarta.persistence.EntityManager;
+
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.time.ZoneOffset;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -140,6 +145,7 @@ class TaskClosedLifecycleSqliteTest {
     @Autowired org.springframework.jdbc.core.JdbcTemplate jdbc;
     @Autowired PlatformTransactionManager transactionManager;
     @Autowired FakeTaskOrganizationFacts organization;
+    @Autowired EntityManager em;
 
     @BeforeEach
     void seedOrganization() {
@@ -173,6 +179,96 @@ class TaskClosedLifecycleSqliteTest {
                 "失败请求不改变任务内容、状态、完成时间与关联人");
         assertEquals(List.of(TEAM_LEAD), relationUserIds(taskId),
                 "关联关系仍保持原样");
+    }
+
+    @Test
+    @DisplayName("真实 SQLite：部门归档保留既有 task_user 全字段，拒绝普通关联写且不新增管理员关系/版本")
+    void archivedTaskPreservesExistingRelationsAndRejectsWrites() {
+        jdbc.update("insert into department(dept_id,dept_name,leader_id,status) "
+                + "values (13,'待归档部',NULL,'ENABLED')");
+        organization.department(13, null, true)
+                .team(23, 13, TEAM_LEAD, true)
+                .team(20, 10, null, true)
+                .person(EMPLOYEE, Role.EMPLOYEE, true, 13, 23)
+                .person(TEAM_LEAD, Role.TEAM_LEAD, true, 13, 23);
+        long taskId = seedArchivedTask(13, 1, 5, "归档既有关系");
+        new TransactionTemplate(transactionManager).executeWithoutResult(status -> {
+            TaskUser first = relations.save(TaskUser.create(taskId, EMPLOYEE));
+            first.showAt(1);
+            TaskUser second = relations.save(TaskUser.create(taskId, TEAM_LEAD));
+            second.showAt(2);
+            TaskUser removed = relations.save(TaskUser.create(taskId, FOUNDER));
+            removed.disable();
+        });
+        jdbc.update("update department set status='DISABLED' where dept_id=13");
+        organization.department(13, null, false)
+                .team(23, 13, null, false)
+                .person(EMPLOYEE, Role.EMPLOYEE, true, null, null)
+                .person(TEAM_LEAD, Role.EMPLOYEE, true, null, null);
+
+        jdbc.execute("drop table if exists task_version");
+        jdbc.execute("create table task_version (id integer primary key autoincrement, "
+                + "task_id bigint not null, version_no bigint not null, "
+                + "recorded_at timestamp not null, actor_user_id bigint not null, "
+                + "actor_name text not null, action_code text not null, "
+                + "source_version_id bigint, change_summary text not null, "
+                + "snapshot_json text not null, content_hash text not null)");
+        jdbc.update("insert into task_version(task_id,version_no,recorded_at,actor_user_id,"
+                        + "actor_name,action_code,change_summary,snapshot_json,content_hash) "
+                        + "values (?,1,current_timestamp,?,?,?,?,?,?)",
+                taskId, ADMIN, "管理员", "ARCHIVE_TEST", "既有版本", "{}", "hash");
+        TaskVersionRepository versions = new TaskVersionRepository(em);
+        long versionsBefore = versions.countByTaskId(taskId);
+
+        List<Map<String, Object>> taskBefore = jdbc.queryForList(
+                "select * from task where id=?", taskId);
+        List<Map<String, Object>> relationsBefore = jdbc.queryForList(
+                "select * from task_user where task_id=? order by id", taskId);
+
+        assertCode(ErrorCode.NOT_FOUND, () -> service.detail(ADMIN, taskId));
+        assertCode(ErrorCode.FORBIDDEN, () -> service.archivedDetail(FOUNDER, taskId));
+
+        TaskDetailResponse archived = service.archivedDetail(ADMIN, taskId);
+        assertEquals(taskId, archived.id());
+        assertEquals("归档既有关系", archived.name());
+        assertEquals("历史详情", archived.detail());
+        assertEquals(EMPLOYEE, archived.creatorId());
+        assertEquals(TaskStatus.PENDING_REVIEW, archived.status());
+        assertEquals(13, archived.departmentId());
+        assertEquals(EMPLOYEE, archived.responsibleUserId());
+        assertFalse(archived.reviewEligible());
+        assertNull(archived.completedTime());
+
+        assertEquals(3, jdbc.queryForObject(
+                "select count(*) from task_user where task_id=?", Integer.class, taskId));
+        assertEquals(2, jdbc.queryForObject(
+                "select count(*) from task_user where task_id=? and disabled=0",
+                Integer.class, taskId));
+        assertEquals(1, jdbc.queryForObject(
+                "select count(*) from task_user where task_id=? and disabled=1",
+                Integer.class, taskId));
+        assertEquals(0, jdbc.queryForObject(
+                "select count(*) from task_user where task_id=? and user_id=?",
+                Integer.class, taskId, ADMIN), "归档不新增管理员关联");
+        assertEquals(List.of(1, 2), jdbc.queryForList(
+                "select display_order from task_user where task_id=? and disabled=0 "
+                        + "order by display_order", Integer.class, taskId));
+
+        assertCode(ErrorCode.NOT_FOUND, () -> service.replaceAssignees(
+                ADMIN, taskId, List.of(EMPLOYEE)));
+        assertCode(ErrorCode.NOT_FOUND, () -> service.replaceAssignees(
+                EMPLOYEE, taskId, List.of(TEAM_LEAD)));
+
+        assertEquals(taskBefore, jdbc.queryForList("select * from task where id=?", taskId),
+                "归档读取/拒绝写不改变任务全字段");
+        assertEquals(relationsBefore, jdbc.queryForList(
+                        "select * from task_user where task_id=? order by id", taskId),
+                "归档读取/拒绝写不改变既有 task_user 全字段");
+        assertEquals(versionsBefore, versions.countByTaskId(taskId),
+                "归档读取/拒绝写不新增版本");
+        assertEquals(0, jdbc.queryForObject(
+                "select count(*) from task_user where task_id=? and user_id=?",
+                Integer.class, taskId, ADMIN), "拒绝写后仍无管理员关联");
     }
 
     @Test
@@ -452,6 +548,11 @@ class TaskClosedLifecycleSqliteTest {
         }
 
         @Bean
+        TagTargetRepository tagTargetRepository() {
+            return mock(TagTargetRepository.class);
+        }
+
+        @Bean
         TaskNotificationService taskNotificationService() {
             return mock(TaskNotificationService.class);
         }
@@ -460,9 +561,9 @@ class TaskClosedLifecycleSqliteTest {
         TaskUserService taskUserService(TaskUserRepository relations, TaskRepository tasks,
                                         TaskPermission permission, OrganizationFacts organization,
                                         BusinessTime businessTime, UserLifecycleLockPort lock,
-                                        TagRepository tags) {
+                                        TagTargetRepository tagTargets) {
             return new TaskUserService(relations, tasks, permission, organization, businessTime,
-                    lock, new TagProjection(tags), AdminAuditRecorder.NOOP,
+                    lock, new TagProjection(tagTargets), AdminAuditRecorder.NOOP,
                     taskNotificationService());
         }
 
@@ -473,9 +574,11 @@ class TaskClosedLifecycleSqliteTest {
                                 TaskReviewerResolver reviewers,
                                 TaskUserService taskUserService,
                                 BusinessTime businessTime, TagRepository tags,
+                                TagTargetRepository tagTargets,
                                 TaskNotificationService notifications) {
             return new TaskService(tasks, permission, facts, hierarchy, reviewers, taskUserService,
-                    businessTime, new TagProjection(tags), tags, AdminAuditRecorder.NOOP, notifications);
+                    businessTime, new TagProjection(tagTargets), tags, tagTargets,
+                    AdminAuditRecorder.NOOP, notifications);
         }
     }
 }

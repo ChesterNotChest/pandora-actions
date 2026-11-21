@@ -16,6 +16,9 @@ import com.pandora.server.repositories.NotificationRepository;
 import com.pandora.server.repositories.NotificationUserRepository;
 import com.pandora.server.repositories.RolePermissionRepository;
 import com.pandora.server.repositories.TagRepository;
+import com.pandora.server.repositories.TagTargetRepository;
+import com.pandora.server.repositories.TaskHomeRepository;
+import com.pandora.server.repositories.TaskHomeSlotRepository;
 import com.pandora.server.repositories.TaskPinRepository;
 import com.pandora.server.repositories.TaskRepository;
 import com.pandora.server.repositories.TaskUserRepository;
@@ -34,6 +37,8 @@ import com.pandora.server.schema.Goal;
 import com.pandora.server.schema.Journal;
 import com.pandora.server.schema.Tag;
 import com.pandora.server.schema.Task;
+import com.pandora.server.schema.TaskHome;
+import com.pandora.server.schema.TaskHomeSlot;
 import com.pandora.server.schema.TaskStatus;
 import com.pandora.server.schema.TaskUser;
 import com.pandora.server.schema.Team;
@@ -45,7 +50,12 @@ import com.pandora.server.services.TargetSchemaContractValidator.ContractFacts;
 import com.pandora.server.services.TargetSchemaContractValidator.Route;
 import com.pandora.server.services.TargetSchemaContractValidator.SchemaFacts;
 import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
+import org.springframework.boot.jdbc.test.autoconfigure.AutoConfigureTestDatabase;
+import org.springframework.test.context.jdbc.Sql;
 import org.springframework.web.bind.annotation.DeleteMapping;
 
 import java.io.IOException;
@@ -66,12 +76,14 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.UUID;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
@@ -388,10 +400,27 @@ class TaskSchemaContractTest {
                 CommentRepository.class, JournalRepository.class, DailyItemRepository.class,
                 GoalRepository.class, GoalHomeRepository.class, GoalHomeSlotRepository.class,
                 AIReportRepository.class, AIReportAttemptRepository.class,
-                TagRepository.class, TaskPinRepository.class, RolePermissionRepository.class,
+                TagRepository.class, TagTargetRepository.class, TaskPinRepository.class,
+                TaskHomeRepository.class, TaskHomeSlotRepository.class,
+                RolePermissionRepository.class,
                 BusinessAuditLogRepository.class, AuthSessionRepository.class,
                 TaskVersionRepository.class)) {
             assertNoPhysicalDelete(repository);
+        }
+
+        assertEquals(Set.of("id", "revision", "disabled"), fieldNames(TaskHome.class),
+                "TaskHome 必须完整映射 V24 三列");
+        assertEquals(Set.of("position", "taskId", "displayed", "disabled"),
+                fieldNames(TaskHomeSlot.class), "TaskHomeSlot 必须完整映射 V24 四列");
+        assertFalse(methodNames(TaskHome.class).stream().anyMatch(name -> name.startsWith("set")),
+                "TaskHome 不得暴露 setter");
+        assertFalse(methodNames(TaskHomeSlot.class).stream().anyMatch(name -> name.startsWith("set")),
+                "TaskHomeSlot 不得暴露 setter");
+        for (Class<?> repository : List.of(TaskHomeRepository.class, TaskHomeSlotRepository.class)) {
+            assertTrue(methodNames(repository).stream().noneMatch(name ->
+                            name.startsWith("save") || name.startsWith("update")
+                                    || name.startsWith("delete") || name.startsWith("remove")),
+                    repository.getSimpleName() + " 必须是窄只读仓储：" + methodNames(repository));
         }
 
         assertTrue(methodNames(TaskService.class).stream()
@@ -404,7 +433,7 @@ class TaskSchemaContractTest {
     }
 
     @Test
-    @DisplayName("本变更目标表（含 task_version）各有唯一实体/仓储文件，旧 UserDepartment*/UserTeam* 退役")
+    @DisplayName("24 张目标当前表各有唯一实体/仓储文件，旧 UserDepartment*/UserTeam* 退役")
     void activeTablesHaveEntityAndRepository() throws Exception {
         Map<String, List<String>> target = new LinkedHashMap<>();
         target.put("department", List.of("schema/Department.java",
@@ -422,6 +451,37 @@ class TaskSchemaContractTest {
                 "repositories/TaskPinRepository.java"));
         target.put("task_version", List.of("schema/TaskVersion.java",
                 "repositories/TaskVersionRepository.java"));
+        target.put("tag_target", List.of("schema/TagTarget.java",
+                "repositories/TagTargetRepository.java"));
+        target.put("ai_report", List.of("schema/AIReport.java",
+                "repositories/AIReportRepository.java"));
+        target.put("ai_report_attempt", List.of("schema/AIReportAttempt.java",
+                "repositories/AIReportAttemptRepository.java"));
+        target.put("auth_session", List.of("schema/AuthSession.java",
+                "repositories/AuthSessionRepository.java"));
+        target.put("business_audit_log", List.of("schema/BusinessAuditLog.java",
+                "repositories/BusinessAuditLogRepository.java"));
+        target.put("comment", List.of("schema/Comment.java",
+                "repositories/CommentRepository.java"));
+        target.put("daily_item", List.of("schema/DailyItem.java",
+                "repositories/DailyItemRepository.java"));
+        target.put("goal", List.of("schema/Goal.java", "repositories/GoalRepository.java"));
+        target.put("goal_home", List.of("schema/GoalHome.java",
+                "repositories/GoalHomeRepository.java"));
+        target.put("goal_home_slot", List.of("schema/GoalHomeSlot.java",
+                "repositories/GoalHomeSlotRepository.java"));
+        target.put("journal", List.of("schema/Journal.java",
+                "repositories/JournalRepository.java"));
+        target.put("role_permission", List.of("schema/RolePermission.java",
+                "repositories/RolePermissionRepository.java"));
+        target.put("tag", List.of("schema/Tag.java", "repositories/TagRepository.java"));
+        target.put("task_home", List.of("schema/TaskHome.java",
+                "repositories/TaskHomeRepository.java"));
+        target.put("task_home_slot", List.of("schema/TaskHomeSlot.java",
+                "repositories/TaskHomeSlotRepository.java"));
+        assertEquals(24, target.size(), "全目标当前表清单必须恰好 24 张");
+        assertEquals(24, target.values().stream().map(files -> files.get(1)).distinct().count(),
+                "每张目标表必须对应唯一仓储文件");
 
         for (Map.Entry<String, List<String>> entry : target.entrySet()) {
             String table = entry.getKey();
@@ -488,6 +548,63 @@ class TaskSchemaContractTest {
                 + failures
                 + "；待 A 分块合入 V52 后删除。本批不删 A 文件、不实现 A、"
                 + "不使用 skip/assume 绕过，也不声称目标已全完成。");
+    }
+
+    @Nested
+    @DataJpaTest(properties = {
+            "spring.config.import=",
+            "spring.flyway.enabled=false",
+            "spring.jpa.hibernate.ddl-auto=none",
+            "spring.jpa.database-platform=org.hibernate.community.dialect.SQLiteDialect",
+            "spring.datasource.url=jdbc:sqlite:file:task-home-mapping?mode=memory&cache=shared&busy_timeout=10000",
+            "spring.datasource.driver-class-name=org.sqlite.JDBC",
+            "spring.datasource.hikari.maximum-pool-size=2",
+            "spring.datasource.hikari.minimum-idle=1",
+            "spring.datasource.hikari.pool-name=pandora-task-home-schema-pool"
+    })
+    @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
+    @Sql(statements = {
+            "DROP TABLE IF EXISTS task_home_slot",
+            "DROP TABLE IF EXISTS task_home",
+            "DROP TABLE IF EXISTS task",
+            "CREATE TABLE task_home (id BIGINT NOT NULL PRIMARY KEY, "
+                    + "revision BIGINT NOT NULL DEFAULT 0, disabled BOOLEAN NOT NULL DEFAULT FALSE)",
+            "CREATE TABLE task (id BIGINT NOT NULL PRIMARY KEY)",
+            "CREATE TABLE task_home_slot (position INT NOT NULL PRIMARY KEY, task_id BIGINT NULL, "
+                    + "displayed BOOLEAN NOT NULL DEFAULT TRUE, disabled BOOLEAN NOT NULL DEFAULT TRUE, "
+                    + "CONSTRAINT fk_task_home_slot_task FOREIGN KEY(task_id) REFERENCES task(id), "
+                    + "CONSTRAINT ck_task_home_slot_position CHECK(position BETWEEN 0 AND 9))",
+            "INSERT INTO task_home(id, revision, disabled) VALUES (1, 7, 0)",
+            "INSERT INTO task_home_slot(position, task_id, displayed, disabled) "
+                    + "VALUES (0, NULL, 1, 1), (1, NULL, 0, 0)"
+    })
+    class TaskHomeMappingSqliteTest {
+
+        @Autowired
+        TaskHomeRepository homes;
+
+        @Autowired
+        TaskHomeSlotRepository slots;
+
+        @Test
+        void readsActualV24ColumnsThroughReadOnlyRepositories() {
+            TaskHome home = homes.findById(1L).orElseThrow();
+            assertEquals(1L, home.getId());
+            assertEquals(7L, home.getRevision());
+            assertFalse(home.isDisabled());
+
+            TaskHomeSlot first = slots.findById(0).orElseThrow();
+            assertEquals(0, first.getPosition());
+            assertNull(first.getTaskId());
+            assertTrue(first.isDisplayed());
+            assertTrue(first.isDisabled());
+
+            TaskHomeSlot second = slots.findById(1).orElseThrow();
+            assertEquals(1, second.getPosition());
+            assertNull(second.getTaskId());
+            assertFalse(second.isDisplayed());
+            assertFalse(second.isDisabled());
+        }
     }
 
     private static List<String> validate(SchemaFacts schema, ContractFacts contract) {

@@ -2,6 +2,7 @@ package com.pandora.server.tests;
 
 import com.pandora.server.ports.UserLifecycleLockPort;
 import com.pandora.server.repositories.TagRepository;
+import com.pandora.server.repositories.TagTargetRepository;
 import com.pandora.server.repositories.TaskRepository;
 import com.pandora.server.repositories.TaskUserRepository;
 import com.pandora.server.repositories.UserRepository;
@@ -545,8 +546,13 @@ class TaskDepartmentEligibilitySqliteTest {
         }
 
         @Bean
-        TagProjection tagProjection(TagRepository tags) {
-            return new TagProjection(tags);
+        TagTargetRepository tagTargetRepository() {
+            return mock(TagTargetRepository.class);
+        }
+
+        @Bean
+        TagProjection tagProjection(TagTargetRepository tagTargets) {
+            return new TagProjection(tagTargets);
         }
 
         @Bean
@@ -571,9 +577,10 @@ class TaskDepartmentEligibilitySqliteTest {
                                 TaskUserService taskUserService,
                                 BusinessTime businessTime, TagProjection tags,
                                 TagRepository tagRepository,
+                                TagTargetRepository tagTargetRepository,
                                 TaskNotificationService notifications) {
             return new TaskService(tasks, permission, facts, hierarchy, reviewers, taskUserService,
-                    businessTime, tags, tagRepository, AdminAuditRecorder.NOOP,
+                    businessTime, tags, tagRepository, tagTargetRepository, AdminAuditRecorder.NOOP,
                     notifications);
         }
 

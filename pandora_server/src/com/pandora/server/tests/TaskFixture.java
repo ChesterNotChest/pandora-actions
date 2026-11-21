@@ -48,6 +48,7 @@ final class TaskFixture {
 
     final FakeTaskRepository repository = new FakeTaskRepository();
     final FakeTagRepository tagRepository = new FakeTagRepository();
+    final FakeTagTargetRepository tagTargetRepository = new FakeTagTargetRepository(tagRepository);
     final FakeActorFacts actors;
     final FakePermissionCriteria criteria = FakePermissionCriteria.authoritativeMatrix();
     final FakeOrganizationFacts organization = new FakeOrganizationFacts();
@@ -90,7 +91,7 @@ final class TaskFixture {
         repository.bindViewPredicate(taskPermission::canView);
         this.businessTime = new BusinessTime(clock, ZoneId.of("+08:00"));
         com.pandora.server.services.TagProjection tagProjection =
-                new com.pandora.server.services.TagProjection(tagRepository);
+                new com.pandora.server.services.TagProjection(tagTargetRepository);
         com.pandora.server.services.TaskNotificationService notices =
                 org.mockito.Mockito.mock(com.pandora.server.services.TaskNotificationService.class);
         this.taskUserService = new TaskUserService(
@@ -98,7 +99,7 @@ final class TaskFixture {
                 tagProjection, com.pandora.server.services.AdminAuditRecorder.NOOP, notices);
         this.service = new TaskService(
                 repository, taskPermission, orgFacts, hierarchy, reviewers, taskUserService,
-                businessTime, tagProjection, tagRepository,
+                businessTime, tagProjection, tagRepository, tagTargetRepository,
                 com.pandora.server.services.AdminAuditRecorder.NOOP, notices);
 
         organization.role(管理员, Role.ADMIN)

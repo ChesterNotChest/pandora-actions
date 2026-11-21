@@ -1,11 +1,14 @@
 package com.pandora.server.tests;
 
 import com.pandora.server.requests.PersonalTopTasksRequest;
+import com.pandora.server.requests.TaskDetailResponse;
 import com.pandora.server.schema.PermissionCriterion;
 import com.pandora.server.schema.PermissionOperation;
 import com.pandora.server.schema.PermissionResource;
 import com.pandora.server.schema.Role;
 import com.pandora.server.schema.Task;
+import com.pandora.server.schema.TaskStatus;
+import com.pandora.server.schema.TaskUser;
 import com.pandora.server.services.ApiException;
 import com.pandora.server.services.ErrorCode;
 import com.pandora.server.services.TagProjection;
@@ -189,5 +192,138 @@ class TaskUserRelationBoundaryTest {
         assertEquals(9, savedNine.size());
         assertEquals(nineIds, fixture.taskUserService.personalTop(TaskFixture.员工).stream()
                 .map(entry -> entry.task().id()).toList(), "9 项名单全部保存且顺序一致");
+    }
+
+    @Test
+    void relationWriteReviewBoundary() {
+        Task owned = fixture.repository.seed(410L, TaskFixture.员工, TaskStatus.IN_PROGRESS,
+                atInstant(1), atInstant(5), atInstant(1), null, 10, TaskFixture.队长);
+        long taskId = owned.getId();
+        fixture.taskUsers.seed(taskId, TaskFixture.员工, 1);
+        List<RelationRow> before = relationRows(
+                fixture.taskUsers.findByTaskIdOrderByIdAsc(taskId));
+        long owner = owned.getResponsibleUserId();
+
+        for (long actor : List.of(TaskFixture.员工, TaskFixture.管理员, TaskFixture.老总)) {
+            ApiException failure = assertThrows(ApiException.class,
+                    () -> fixture.service.replaceAssignees(actor, taskId,
+                            List.of(TaskFixture.队长)));
+            assertEquals(ErrorCode.FORBIDDEN, failure.getCode(),
+                    "有效关联人/历史创建人/审核人/管理员都不能绕过当前负责人");
+            assertEquals(owner, fixture.repository.findById(taskId).orElseThrow()
+                    .getResponsibleUserId());
+            assertSameRelationRows(before, relationRows(
+                    fixture.taskUsers.findByTaskIdOrderByIdAsc(taskId)));
+        }
+        assertTrue(fixture.taskPermission.canView(TaskFixture.员工, owned),
+                "历史创建人兼普通关联人仍可查看");
+        assertFalse(fixture.taskPermission.canEdit(TaskFixture.员工, owned),
+                "普通关联/历史创建人不获得编辑权");
+        assertEquals(TaskFixture.老总, fixture.taskPermission.currentReviewer(owned).orElseThrow(),
+                "当前唯一审核人仍由现组织事实解析，不按 rank 提升");
+
+        TaskDetailResponse changed = fixture.service.replaceAssignees(TaskFixture.队长, taskId,
+                List.of(TaskFixture.创始人));
+        assertEquals(TaskStatus.PENDING_REVIEW, changed.status(),
+                "实际变化按当前唯一审核人老总重判为待审核");
+        assertEquals(List.of(TaskFixture.创始人), changed.assigneeIds());
+        assertEquals(TaskFixture.队长, changed.responsibleUserId());
+        List<RelationRow> afterChange = relationRows(
+                fixture.taskUsers.findByTaskIdOrderByIdAsc(taskId));
+        assertEquals(TaskFixture.老总,
+                fixture.taskPermission.currentReviewer(
+                        fixture.repository.findById(taskId).orElseThrow()).orElseThrow());
+
+        TaskDetailResponse replay = fixture.service.replaceAssignees(TaskFixture.队长, taskId,
+                List.of(TaskFixture.创始人));
+        assertEquals(TaskStatus.PENDING_REVIEW, replay.status(), "原样重放不触发重判");
+        assertEquals(List.of(TaskFixture.创始人), replay.assigneeIds());
+        assertSameRelationRows(afterChange, relationRows(
+                fixture.taskUsers.findByTaskIdOrderByIdAsc(taskId)));
+
+        Task selfPending = fixture.repository.seed(411L, TaskFixture.员工,
+                TaskStatus.PENDING_REVIEW, atInstant(1), atInstant(5), atInstant(1),
+                null, 10, TaskFixture.创始人);
+        assertEquals(TaskFixture.员工, selfPending.getCreatorId(),
+                "历史创建人仍为员工，不是当前负责人");
+        assertEquals(TaskFixture.创始人, selfPending.getResponsibleUserId(),
+                "历史自动顺延后的负责人保持不变");
+        fixture.taskUsers.seed(selfPending.getId(), TaskFixture.员工, 1);
+        TaskDetailResponse selfReplay = fixture.service.replaceAssignees(
+                TaskFixture.创始人, selfPending.getId(), List.of(TaskFixture.员工));
+        assertEquals(TaskStatus.PENDING_REVIEW, selfReplay.status(),
+                "负责人即当前审核人时，原样重放仍不得被重判");
+
+        TaskDetailResponse selfChanged = fixture.service.replaceAssignees(
+                TaskFixture.创始人, selfPending.getId(),
+                List.of(TaskFixture.员工, TaskFixture.队长));
+        assertEquals(TaskStatus.IN_PROGRESS, selfChanged.status(),
+                "实际变化且负责人就是当前审核人时，按现有规则即时通过");
+        assertEquals(TaskFixture.创始人, selfChanged.responsibleUserId());
+    }
+
+    @Test
+    void completionPreservesAssociationsAndOrder() {
+        long taskId = fixture.service.create(TaskFixture.员工,
+                createRequest("完成保留关联", at(1), at(5))).task().id();
+        fixture.taskUserService.replaceAssignees(TaskFixture.员工, taskId,
+                List.of(TaskFixture.员工, TaskFixture.队长));
+        fixture.taskUserService.replacePersonalTop(TaskFixture.员工,
+                List.of(new PersonalTopTasksRequest.Entry(taskId, 1)));
+        fixture.taskUserService.replacePersonalTop(TaskFixture.队长,
+                List.of(new PersonalTopTasksRequest.Entry(taskId, 2)));
+
+        List<RelationRow> relationsBefore = relationRows(
+                fixture.taskUsers.findByTaskIdOrderByIdAsc(taskId));
+        TaskDetailResponse detailBefore = fixture.service.detail(TaskFixture.员工, taskId);
+        fixture.service.review(TaskFixture.队长, taskId,
+                com.pandora.server.requests.TaskReviewRequest.ReviewDecision.ACCEPT);
+        fixture.service.terminate(TaskFixture.员工, taskId);
+        TaskDetailResponse toClose = fixture.service.detail(TaskFixture.员工, taskId);
+        assertEquals(TaskStatus.TO_BE_CLOSED, toClose.status());
+        assertNull(toClose.completedTime());
+        fixture.service.review(TaskFixture.队长, taskId,
+                com.pandora.server.requests.TaskReviewRequest.ReviewDecision.ACCEPT);
+
+        TaskDetailResponse detailAfter = fixture.service.detail(TaskFixture.员工, taskId);
+        List<TaskUser> relationsAfter = fixture.taskUsers.findByTaskIdOrderByIdAsc(taskId);
+        assertEquals(TaskStatus.CLOSED, detailAfter.status());
+        assertNotNull(detailAfter.completedTime());
+        assertEquals(TaskFixture.员工, detailAfter.responsibleUserId(),
+                "完成时负责人保持完成时的值");
+        assertEquals(detailBefore.name(), detailAfter.name());
+        assertEquals(detailBefore.detail(), detailAfter.detail());
+        assertEquals(detailBefore.startTime(), detailAfter.startTime());
+        assertEquals(detailBefore.endTime(), detailAfter.endTime());
+        assertEquals(detailBefore.creatorId(), detailAfter.creatorId());
+        assertEquals(detailBefore.departmentId(), detailAfter.departmentId());
+        assertEquals(detailBefore.assigneeIds(), detailAfter.assigneeIds());
+        assertSameRelationRows(relationsBefore, relationRows(relationsAfter));
+        assertEquals(List.of(TaskFixture.员工, TaskFixture.队长),
+                relationsAfter.stream().map(TaskUser::getUserId).toList());
+        assertEquals(List.of(1, 2),
+                relationsAfter.stream().map(TaskUser::getDisplayOrder).toList());
+        assertTrue(relationsAfter.stream().noneMatch(TaskUser::isDisabled),
+                "完成不额外停用任何普通关联");
+    }
+
+    private record RelationRow(Long id, Long taskId, Long userId, Integer displayOrder,
+                               boolean disabled) {
+    }
+
+    private static List<RelationRow> relationRows(List<TaskUser> rows) {
+        return rows.stream()
+                .map(row -> new RelationRow(row.getId(), row.getTaskId(), row.getUserId(),
+                        row.getDisplayOrder(), row.isDisabled()))
+                .toList();
+    }
+
+    private static void assertSameRelationRows(List<RelationRow> expected,
+                                               List<RelationRow> actual) {
+        assertEquals(expected, actual, "关联行全字段不变");
+    }
+
+    private static java.time.Instant atInstant(int day) {
+        return at(day).toInstant(java.time.ZoneOffset.ofHours(8));
     }
 }
