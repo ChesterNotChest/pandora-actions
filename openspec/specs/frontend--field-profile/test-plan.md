@@ -65,8 +65,11 @@ Spec: [spec.md](spec.md)
 #### Scenario: 在职天数来自派生字段
 
 - Test/check:
-  - [ ] pandora_actions/test/field/profile/profile_personal_preferences_test.dart::在职天数来自派生字段
-- Assertion scope: 页面直接显示「n年m月k天」，与后端派生值一致；不读取 `createdAt` 自行计算，也不缓存过期天数
+  - [X] pandora_actions/test/field/profile/field_profile_page_test.dart::呈现头像姓名，陈列区只有职位与在职天数
+  - [X] pandora_actions/test/field/profile/profile_models_test.dart::在职天数直接消费后端派生值，缺失时如实说明
+  - [X] pandora_server/src/com/pandora/server/tests/UserServiceTest.java::在职天数派生：按业务日历日差，同日为 0，未来创建不为负
+  - [X] pandora_server/src/com/pandora/server/tests/UserServiceTest.java::详情返回在职天数派生字段：新建账号同日为 0
+- Assertion scope: 页面显示「在职 88 天」等后端派生值；模型直接把 `employmentDays` 映射为「在职 N 天」（0 天即 0）；服务端按东八区业务日历自然日差派生（同日 0、不为负、缺失为 null），详情实时返回且不落库。
 
 ### Requirement: 修改个人信息
 
@@ -272,8 +275,12 @@ Spec: [spec.md](spec.md)
 #### Scenario: 电话边界与控制字符
 
 - Test/check:
-  - [ ] pandora_actions/test/field/profile/profile_personal_preferences_test.dart::电话边界与控制字符
-- Assertion scope: 框内只保留最多11位数字；空值仍清除，合法手机号可保存，非法非空号码给出字段错误且不发送请求；其他草稿保留
+  - [X] pandora_actions/test/field/profile/field_profile_page_test.dart::边界：邮箱超 128、电话 33 给出字段错误且不发请求
+  - [X] pandora_actions/test/field/profile/field_profile_page_test.dart::Q-97 边界：电话控制字符给出字段错误且不发请求
+  - [X] pandora_actions/test/field/profile/profile_controller_test.dart::边界值本身允许保存：邮箱 128、电话 32、MBTI 合法
+  - [X] pandora_actions/test/field/profile/profile_models_test.dart::电话可留空，trim 后最多 32 个代码点并拒绝控制字符
+  - [X] pandora_actions/test/field/profile/field_profile_page_test.dart::留空电话/邮箱/MBTI 清除，生日不在本人可写形状
+- Assertion scope: 32 个代码点可保存；33 个代码点与 ISO 控制字符给出字段错误且不发送请求；留空按清除处理；模型层覆盖 emoji 的代码点计数与前导零/分隔符保留。
 
 #### Scenario: MBTI 边界
 
