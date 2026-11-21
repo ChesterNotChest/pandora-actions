@@ -1163,14 +1163,6 @@ Spec: [spec.md](spec.md)
   - [X] pandora_server/src/com/pandora/server/tests/TaskRepositoryQueryContractTest.java::mineOnlyFragmentStaysWithinVisibility
 - Assertion scope: 状态边界与我的任务取交集，total 等于同谓词条数；契约反射确认四条摘要查询的 value 与 countQuery 都含 mineOnly 片段且该片段不扩大可见范围，关键词、日期、逻辑删除与排序键未变。
 
-#### Scenario: 历史事件类型参数不再生效
-
-- Test/check:
-  - [X] pandora_server/src/com/pandora/server/controller/TaskController.java:97-118（源码人工复核，非自动化断言）：`GET /api/tasks` 的参数表不再声明 `eventType`，服务层 `list` 亦无该参数
-  - [X] pandora_server/src/com/pandora/server/tests/TaskRepositoryQueryContractTest.java::mineOnlyFragmentStaysWithinVisibility
-  - [ ] 覆盖缺口：没有用例向 `GET /api/tasks` 发送历史 `eventType=PERSONAL`/`COMPANY` 并断言结果与不发送一致；当前由契约快照不含该参数与控制器无此参数兜底。
-- Assertion scope: 服务端已无事件类型收窄逻辑（源码人工复核 + 契约反射仅含 mineOnly 片段）；「发送历史参数结果不变」无自动化断言。
-
 #### Scenario: 不提供参数时行为不变
 
 - Test/check:
@@ -1179,6 +1171,14 @@ Spec: [spec.md](spec.md)
   - [X] pandora_server/src/com/pandora/server/tests/TaskTargetPersonApiTest.java::associatedUserAndAssociatedOnlyConflict
   - [X] pandora_server/src/com/pandora/server/tests/TaskServiceTest.java::mineOnlyNarrowsTheCollection
 - Assertion scope: 缺省 mineOnly=false 交服务层；既有 associatedOnly、关键词与日期仍原样转发，associatedUserId 与 associatedOnly 的冲突仍是带两个字段的 400；不传参数时集合总数不变。
+
+#### Scenario: 历史事件类型参数不再生效
+
+- Test/check:
+  - [X] pandora_server/src/com/pandora/server/controller/TaskController.java:97-118（源码人工复核，非自动化断言）：`GET /api/tasks` 的参数表不再声明 `eventType`，服务层 `list` 亦无该参数
+  - [X] pandora_server/src/com/pandora/server/tests/TaskRepositoryQueryContractTest.java::mineOnlyFragmentStaysWithinVisibility
+  - [ ] 覆盖缺口：没有用例向 `GET /api/tasks` 发送历史 `eventType=PERSONAL`/`COMPANY` 并断言结果与不发送一致；当前由契约快照不含该参数与控制器无此参数兜底。
+- Assertion scope: 服务端已无事件类型收窄逻辑（源码人工复核 + 契约反射仅含 mineOnly 片段）；「发送历史参数结果不变」无自动化断言。
 
 ### Requirement: 创建任务请求必须包含关联人
 
@@ -1213,3 +1213,31 @@ Spec: [spec.md](spec.md)
   - [X] pandora_server/src/com/pandora/server/tests/TaskLifecycleContractTest.java::驳回后修改名称并重提：保留原详情、关联与同一任务标识
   - [X] pandora_server/src/com/pandora/server/tests/TaskLifecycleContractTest.java::免审创建者的内容编辑保持进行中
 - Assertion scope: `TaskEditRequest` 形状不含关联人字段，编辑与重提不携带 `assigneeUserIds` 也能成功，既有 `task_user` 关联保持不变。
+
+### Requirement: 当前用户独立任务置顶
+
+#### Scenario: 隔离与幂等持久化
+
+- Test/check:
+  - [ ] pandora_server/src/com/pandora/server/tests/TaskPinTest.java::isolatedPersistence
+- Assertion scope: 实际仓储重复置顶/取消唯一行逻辑停用、新服务实例读回；B状态不变，任务/关联/十大顺序无写入
+
+#### Scenario: 授权与非法请求
+
+- Test/check:
+  - [ ] pandora_server/src/com/pandora/server/tests/TaskPinTest.java::authorizationAndValidation
+- Assertion scope: 覆盖匿名、无权限、删除、缺省/null/未知字段，拒绝并断言无写入
+
+### Requirement: 显式个人排序先于分页
+
+#### Scenario: 跨页置顶与过滤
+
+- Test/check:
+  - [ ] pandora_server/src/com/pandora/server/tests/TaskPinTest.java::filteredPagination
+- Assertion scope: 真实SQLite仓储查询覆盖跨页置顶、组内四键、状态/关键词/日期/mineOnly/权限/删除条件、total与全页去重
+
+#### Scenario: 其他视图不变
+
+- Test/check:
+  - [ ] pandora_server/src/com/pandora/server/tests/TaskPinTest.java::otherViewsUnchanged
+- Assertion scope: 断言默认、另一用户、目标人员和associatedOnly查询沿用原顺序，pinned=false；十大顺序不变

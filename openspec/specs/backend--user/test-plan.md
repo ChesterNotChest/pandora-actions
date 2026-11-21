@@ -1556,3 +1556,17 @@ Spec: [spec.md](spec.md)
 - Test/check:
   - [X] pandora_server/src/com/pandora/server/tests/UserServiceTest.java::phoneBoundaryAtAllWriteEntries
 - Assertion scope: 创建/管理员更新/本人更新共用手机号校验；合法号码、非法分区与空清除断言按实际入口覆盖，拒绝时不留半写。
+
+### Requirement: 用户详情提供真实日历工龄
+
+#### Scenario: 日历年月日与业务时区
+
+- Test/check:
+  - [ ] pandora_server/src/com/pandora/server/tests/EmploymentDurationTest.java::calendarDuration
+- Assertion scope: 断言闰年、月末、跨年、业务时区、同日及未来/缺失起点，原天数不变
+
+#### Scenario: 只读并实时派生
+
+- Test/check:
+  - [ ] pandora_server/src/com/pandora/server/tests/EmploymentDurationTest.java::detailContract
+- Assertion scope: 断言详情随后端日期变化、更新返回派生值；未知写字段拒绝且不写资料；实体无工龄列
