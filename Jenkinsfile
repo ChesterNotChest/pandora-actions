@@ -53,7 +53,9 @@ pipeline {
         stage('质量检查') {
             steps {
                 sh 'npm exec --yes --package=@fission-ai/openspec@1.14.1 -- python3 scripts/ci/run_checks.py specs'
-                sh 'python3 scripts/ci/run_checks.py infrastructure'
+                sh 'python3 -m venv .cache/web-font-venv'
+                sh '.cache/web-font-venv/bin/python -m pip install -r scripts/web-font-requirements.txt'
+                sh '.cache/web-font-venv/bin/python scripts/ci/run_checks.py infrastructure'
                 sh 'python3 scripts/ci/run_checks.py frontend'
             }
         }
@@ -63,7 +65,7 @@ pipeline {
                 echo '构建管理端 Web 产物并拷贝进服务端资源目录'
                 // 脚本内含自包含约束的校验：CanvasKit 本地化 + 中文字体内嵌。
                 // 任一不满足即失败，避免产出在内网不可用的产物。
-                sh 'python3 scripts/ci/run_checks.py frontend-build'
+                sh '.cache/web-font-venv/bin/python scripts/ci/run_checks.py frontend-build'
             }
         }
 

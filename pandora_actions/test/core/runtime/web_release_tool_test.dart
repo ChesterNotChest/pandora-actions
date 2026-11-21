@@ -455,6 +455,59 @@ void main() {
   });
 
   group('结构与 release 约束', () {
+    test('共用引擎配置仍识别固定渲染器与外部引擎地址', () {
+      final files = webFixture();
+      files['flutter_bootstrap.js'] = text(
+        '_flutter.buildConfig = $defaultBuildConfig;\n'
+        'const pandoraWebConfig = {renderer: "canvaskit"};\n'
+        '_flutter.loader.load({config: pandoraWebConfig});',
+      );
+      expect(audit(files).engine.renderer, 'canvaskit');
+      expect(audit(files).problems, isEmpty);
+      files['flutter_bootstrap.js'] = text(
+        '_flutter.buildConfig = $defaultBuildConfig;\n'
+        'const pandoraWebConfig = {renderer: "canvaskit", '
+        'canvasKitBaseUrl: "https://example.com/engine/"};\n'
+        '_flutter.loader.load({config: pandoraWebConfig});',
+      );
+      expect(
+        audit(files).problems.any((problem) => problem.contains('外部地址')),
+        isTrue,
+      );
+    });
+
+    test('首屏 WOFF2 计入预算，按需分片不预取但必须存在', () {
+      final files = webFixture(includeFont: false);
+      final prefix = 'assets/fonts/web-${'a' * 64}/';
+      final primary = '${prefix}NotoSansSC.woff2';
+      final lazy = '${prefix}test/v1/font.woff2';
+      files[primary] = bytes(90 * 1024);
+      files[lazy] = bytes(900 * 1024);
+      files['web-fonts.json'] = text(
+        jsonEncode({
+          'fallbackBaseUrl': prefix,
+          'primaryPath': primary,
+          'shards': {
+            'NotoSansSC.woff2': 'checksum',
+            'test/v1/font.woff2': 'checksum',
+          },
+        }),
+      );
+      final result = audit(files);
+      expect(result.problems, isEmpty);
+      expect(result.countedFiles.map((file) => file.rel), contains(primary));
+      expect(
+        result.countedFiles.map((file) => file.rel),
+        isNot(contains(lazy)),
+      );
+      expect(result.excludedFiles.map((file) => file.rel), contains(lazy));
+      files.remove(lazy);
+      expect(
+        audit(files).problems.any((problem) => problem.contains('按需字体分片缺失')),
+        isTrue,
+      );
+    });
+
     test('缺少内嵌中文字体、占位符未替换、base href 不符都判失败', () {
       final noFont = audit(webFixture(includeFont: false));
       expect(noFont.problems.any((p) => p.contains('NotoSansSC')), isTrue);

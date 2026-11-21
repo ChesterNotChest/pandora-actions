@@ -33,6 +33,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 
 /**
  * 管理端静态托管的真实 HTTP 语义验收。
@@ -94,6 +95,9 @@ class AdminWebConfigTest {
             write("mutable.js.gz", gzip(MUTABLE_ORIGINAL));
             write("assets/fonts/NotoSansSC-VF.ttf", FONT_BYTES);
             write("assets/fonts/NotoSansSC-VF.ttf.gz", gzip(FONT_BYTES));
+            write("assets/fonts/web-" + "a".repeat(64) + "/test/v1/font.woff2", FONT_BYTES);
+            write("assets/fonts/web-" + "a".repeat(64) + "/NotoSansSC.woff2", FONT_BYTES);
+            write("assets/fonts/web-fake/test/v1/font.woff2", FONT_BYTES);
             write("canvaskit/canvaskit.wasm", WASM_BYTES);
             write("canvaskit/canvaskit.wasm.gz", gzip(WASM_BYTES));
             write("manifest.json", "{}".getBytes(StandardCharsets.UTF_8));
@@ -136,6 +140,34 @@ class AdminWebConfigTest {
         String ping() {
             return "pong";
         }
+    }
+
+    @Test
+    @DisplayName("内容版本字体分片长期缓存而稳定字体重校验")
+    void versionedFontsAreImmutableWhileStableFontsRevalidate() throws Exception {
+        for (String name : new String[] {"test/v1/font.woff2", "NotoSansSC.woff2"}) {
+            MvcResult first = mockMvc.perform(get("/admins/assets/fonts/web-" + "a".repeat(64) + "/" + name))
+                    .andExpect(status().isOk())
+                    .andExpect(header().string("Cache-Control", "public, max-age=31536000, immutable"))
+                    .andReturn();
+            assertEquals("font/woff2", first.getResponse().getContentType());
+            assertArrayEquals(FONT_BYTES, first.getResponse().getContentAsByteArray());
+        }
+        MvcResult stable = mockMvc.perform(get("/admins/assets/fonts/NotoSansSC-VF.ttf"))
+                .andExpect(header().string("Cache-Control", "no-cache")).andReturn();
+        mockMvc.perform(get("/admins/assets/fonts/NotoSansSC-VF.ttf")
+                        .header("If-None-Match", stable.getResponse().getHeader("ETag")))
+                .andExpect(status().isNotModified()).andExpect(content().bytes(new byte[0]));
+        mockMvc.perform(get("/admins/assets/fonts/web-fake/test/v1/font.woff2"))
+                .andExpect(header().string("Cache-Control", "no-cache"));
+    }
+
+    @Test
+    @DisplayName("缺失内容版本字体不长期缓存")
+    void missingVersionedFontsAreNotCached() throws Exception {
+        mockMvc.perform(get("/admins/assets/fonts/web-" + "b".repeat(64) + "/test/v1/missing.woff2"))
+                .andExpect(status().isNotFound())
+                .andExpect(header().string("Cache-Control", "no-store"));
     }
 
     @Test
