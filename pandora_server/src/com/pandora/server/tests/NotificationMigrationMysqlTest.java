@@ -47,6 +47,17 @@ class NotificationMigrationMysqlTest {
                     assertEquals(1062,assertThrows(SQLException.class,()->rows.executeUpdate(comment)).getErrorCode());
                     rows.executeUpdate(comment.replace("'TASK_COMMENT_CREATED'","'JOURNAL_COMMENT_CREATED'").replace("'TASK'","'JOURNAL'"));
                     assertEquals(3819,assertThrows(SQLException.class,()->rows.executeUpdate(comment.replace("'TASK'","'JOURNAL'").replace("99,'NOT_REQUIRED'","100,'NOT_REQUIRED'"))).getErrorCode());
+                    // V51：新增收件有效列。既有行默认有效且读态不变；新插入默认有效；重复执行不重写。
+                    migrate(url,user,password,"51");
+                    assertEquals(1,count(rows,"select count(*) from notification_user where notification_id=1 and user_id=9 "
+                            +"and delivery_active=1 and read_at='2026-11-03 00:00:00.123' and deleted_at is null"));
+                    rows.executeUpdate("insert into notification_user(notification_id,user_id,delivered_at) values(2,10,now(3))");
+                    assertEquals(1,count(rows,"select count(*) from notification_user where notification_id=2 and user_id=10 and delivery_active=1"));
+                    String beforeV51=deliverySnapshot(rows);
+                    migrate(url,user,password,"51");
+                    assertEquals(beforeV51,deliverySnapshot(rows));
+                    migrate(url,user,password,"51");
+                    assertEquals(beforeV51,deliverySnapshot(rows));
                 }
             } finally {sql.execute("drop database if exists "+schema);}
         }
@@ -56,6 +67,16 @@ class NotificationMigrationMysqlTest {
     }
     private static int count(Statement sql,String query) throws SQLException {
         try(ResultSet r=sql.executeQuery(query)){assertTrue(r.next());return r.getInt(1);}
+    }
+    private static String deliverySnapshot(Statement sql) throws SQLException {
+        var result=new StringBuilder();
+        try(ResultSet r=sql.executeQuery("select notification_id,user_id,delivered_at,read_at,deleted_at,delivery_active "
+                +"from notification_user order by notification_id,user_id")) {
+            while(r.next()) result.append(r.getLong(1)).append('|').append(r.getLong(2)).append('|')
+                    .append(r.getObject(3)).append('|').append(r.getObject(4)).append('|')
+                    .append(r.getObject(5)).append('|').append(r.getBoolean(6)).append(';');
+        }
+        return result.toString();
     }
     private static List<List<String>> snapshot(Statement sql) throws SQLException {
         var result=new ArrayList<List<String>>();

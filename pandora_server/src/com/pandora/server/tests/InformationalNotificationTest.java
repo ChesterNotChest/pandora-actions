@@ -76,6 +76,19 @@ class InformationalNotificationTest {
         assertTrue(n.getBodySummary().endsWith("😀…"));
         assertEquals(160,n.getBodySummary().codePoints().filter(cp -> cp==0x1F600).count());
     }
+    @Test void viewingRightAloneDoesNotCreateCommentDelivery() {
+        Task t = task();
+        when(comments.participantIds(TargetType.TASK, 71)).thenReturn(new LinkedHashSet<>(List.of(5L,6L)));
+        when(associations.findByTaskIdAndDisabledFalseOrderByIdAsc(71L))
+                .thenReturn(List.of(TaskUser.create(71,5)));
+        for (long id : new long[]{5,6,9}) active(id);
+        for (long id : new long[]{5,6,9}) when(access.canView(new UserFact(id,Role.EMPLOYEE),TargetType.TASK,71)).thenReturn(true);
+        Comment c = new Comment("comment",TargetType.TASK,71,7,now);
+        ReflectionTestUtils.setField(c,"id",201L);
+        service.commentCreated(c);
+        // 用户 9 有目标查看权但既非创建者、非有效关联人也非历史评论作者：交集之外不投递。
+        assertEquals(Set.of(5L,6L),recipients());
+    }
     @Test void journalCommentUsesJournalPermissionsAndNeverTaskAssociations() {
         task();
         Journal j = new Journal("journal",5,LocalDate.of(2026,11,3));

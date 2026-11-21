@@ -244,7 +244,7 @@ public class TaskNotificationService {
                 && Objects.equals(task.getActiveRequestNotificationId(),n.getId())
                 && ((n.getEventType()==NotificationEventType.TASK_CLOSE_REQUESTED && task.getStatus()==TaskStatus.TO_BE_CLOSED)
                     || (n.getEventType()==NotificationEventType.TASK_REVIEW_REQUESTED && task.getStatus()==TaskStatus.PENDING_REVIEW));
-        boolean process=current && permissions.canReview(user,task.getCreatorId());
+        boolean process=current && relation.isDeliveryActive() && permissions.canReview(user,task.getCreatorId());
         boolean result=switch(n.getEventType()) { case TASK_REVIEW_APPROVED,TASK_REVIEW_REJECTED,TASK_CLOSED,TASK_CLOSE_REJECTED -> true; default -> false; };
         boolean legacyManual=visible && result && handling==n && !n.isAutomaticApproval()
                 && handling.getProcessedBy()==null && handling.getProcessorNameSnapshot()==null

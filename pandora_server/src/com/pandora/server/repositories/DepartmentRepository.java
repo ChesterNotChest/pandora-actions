@@ -110,6 +110,10 @@ public interface DepartmentRepository extends Repository<Department, Integer> {
     @Query("select d.deptId from Department d where d.leaderId = :leaderId order by d.deptId asc")
     List<Integer> findDeptIdsByLeaderId(@Param("leaderId") Long leaderId);
 
+    /** 某部门的负责人标识（可能为空）；供修正编排收集受影响用户。 */
+    @Query("select d.leaderId from Department d where d.deptId = :deptId and d.leaderId is not null")
+    Optional<Long> findLeaderIdByDeptId(@Param("deptId") Integer deptId);
+
     /**
      * 按标识对任意状态的部门行取数据库写锁，不改变字段值。
      *

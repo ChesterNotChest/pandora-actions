@@ -7,6 +7,7 @@ import com.pandora.server.repositories.TeamRepository;
 import com.pandora.server.repositories.UserDepartmentRepository;
 import com.pandora.server.repositories.UserTeamRepository;
 import com.pandora.server.schema.RecordStatus;
+import com.pandora.server.services.NotificationDeliveryCorrectionService;
 import com.pandora.server.services.RelationLifecycleService;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Propagation;
@@ -40,19 +41,22 @@ public class UserDepartureRelationsAdapter implements UserDepartureRelationsPort
     private final UserTeamRepository userTeams;
     private final TaskUserRepository taskUsers;
     private final RelationLifecycleService relationLifecycle;
+    private final NotificationDeliveryCorrectionService notifications;
 
     public UserDepartureRelationsAdapter(DepartmentRepository departments,
                                          TeamRepository teams,
                                          UserDepartmentRepository userDepartments,
                                          UserTeamRepository userTeams,
                                          TaskUserRepository taskUsers,
-                                         RelationLifecycleService relationLifecycle) {
+                                         RelationLifecycleService relationLifecycle,
+                                         NotificationDeliveryCorrectionService notifications) {
         this.departments = departments;
         this.teams = teams;
         this.userDepartments = userDepartments;
         this.userTeams = userTeams;
         this.taskUsers = taskUsers;
         this.relationLifecycle = relationLifecycle;
+        this.notifications = notifications;
     }
 
     @Override
@@ -91,6 +95,8 @@ public class UserDepartureRelationsAdapter implements UserDepartureRelationsPort
         departments.clearLeaderByLeaderId(userId);
         userDepartments.disableActiveByUserId(
                 userId, RecordStatus.ENABLED, RecordStatus.DISABLED);
+        // 修正编排末位：关系失效完成后刷新通知收件（幂等，只翻转收件有效标记）。
+        notifications.refreshForUser(userId);
     }
 
     @Override

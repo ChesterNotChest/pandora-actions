@@ -165,6 +165,25 @@ public interface UserTeamRepository
     boolean existsByUserIdAndTeamIdInAndDisabledFalse(Long userId, Collection<Integer> teamIds);
 
     /**
+     * 某团队全部有效成员的用户标识，去重。
+     *
+     * <p>供组织停用的修正编排停用前收集受影响用户（含负责人）；只读，不参与授权。
+     */
+    @Query("select distinct ut.userId from UserTeam ut "
+            + "where ut.teamId = :teamId and ut.disabled = false")
+    List<Long> findActiveUserIdsByTeamId(@Param("teamId") Integer teamId);
+
+    /**
+     * 某部门下全部团队的有效成员用户标识，去重。
+     *
+     * <p>供部门停用的修正编排停用前收集受影响用户；只读，不参与授权。
+     */
+    @Query("select distinct ut.userId from UserTeam ut "
+            + "where ut.disabled = false and ut.teamId in "
+            + "(select t.teamId from Team t where t.deptId = :deptId)")
+    List<Long> findActiveUserIdsByDepartmentId(@Param("deptId") Integer deptId);
+
+    /**
      * 锁定并回答「该用户是否仍是该部门下某个有效团队的成员」。
      *
      * <p>只更新目标行但不改变值：数据库当前读会看到等待部门锁期间已提交的新增，
