@@ -3,6 +3,7 @@ package com.pandora.server.tests;
 import com.pandora.server.controller.ApiTimeJsonConfig;
 import com.pandora.server.controller.TaskController;
 import com.pandora.server.requests.TaskCreateRequest;
+import com.pandora.server.services.ApiException;
 import com.pandora.server.services.PermissionEvaluator.UserFact;
 import com.pandora.server.services.PermissionService;
 import com.pandora.server.services.TaskService;
@@ -22,6 +23,8 @@ import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.not;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -127,6 +130,25 @@ class TaskWriteValidationHttpTest {
                 .andExpect(jsonPath("$.error.code").value("INTERNAL_ERROR"))
                 .andExpect(content().string(not(containsString("persistence-down-hunter2"))))
                 .andExpect(content().string(not(containsString("DataIntegrityViolationException"))));
+    }
+
+    @Test
+    @DisplayName("根用户未选/选错部门：400 并定位 departmentId，整单不进入写成功路径")
+    void rootMustChooseValidDepartment() throws Exception {
+        when(taskService.create(eq(员工), any(TaskCreateRequest.class)))
+                .thenThrow(ApiException.validation("departmentId",
+                        "创始人或管理员必须显式选择有效部门"));
+
+        mockMvc.perform(post("/api/tasks")
+                        .header(TaskController.AUTHORIZATION_HEADER, AUTHORIZATION)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(body("任务", "详情")))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error.code").value("VALIDATION_FAILED"))
+                .andExpect(jsonPath("$.error.fields.departmentId")
+                        .value("创始人或管理员必须显式选择有效部门"));
+
+        verify(taskService).create(eq(员工), any(TaskCreateRequest.class));
     }
 
     private static String body(String name, String detail) {

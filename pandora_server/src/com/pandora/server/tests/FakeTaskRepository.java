@@ -157,8 +157,9 @@ final class FakeTaskRepository implements TaskRepository {
             Instant rangeDayEndExclusive, boolean viewAll, boolean viewDepartment,
             boolean viewTeam, Integer viewDepartmentId, Collection<Long> teamMemberIds,
             Long actorId, boolean associatedOnly, boolean mineOnly, Long targetUserId,
-            Long creatorFilter, Long responsibleFilter, boolean personalOrder, Long pinActorId,
-            Pageable pageable) {
+            boolean targetAffiliationValid, boolean targetAboveDepartment,
+            Integer targetDepartmentId, Long creatorFilter, Long responsibleFilter,
+            boolean personalOrder, Long pinActorId, Pageable pageable) {
         Collection<Long> teamTasks = viewTeam
                 ? associatedTaskIds.apply(teamMemberIds) : List.of();
         Collection<Long> actorTasks = actorId == null ? List.of()
@@ -178,7 +179,11 @@ final class FakeTaskRepository implements TaskRepository {
                 .filter(task -> !associatedOnly || actorTasks.contains(task.getId()))
                 .filter(task -> !mineOnly || task.getResponsibleUserId().equals(actorId)
                         || actorTasks.contains(task.getId()))
-                .filter(task -> targetUserId == null || targetTasks.contains(task.getId()))
+                .filter(task -> targetUserId == null
+                        || (targetAffiliationValid
+                        && targetTasks.contains(task.getId())
+                        && (targetAboveDepartment
+                        || java.util.Objects.equals(task.getDepartmentId(), targetDepartmentId))))
                 .filter(task -> creatorFilter == null || creatorFilter.equals(task.getCreatorId()))
                 .filter(task -> responsibleFilter == null
                         || responsibleFilter.equals(task.getResponsibleUserId()))
@@ -194,8 +199,13 @@ final class FakeTaskRepository implements TaskRepository {
             Collection<TaskStatus> statuses, TaskStatus firstStatus, String keyword,
             boolean searchPeople, Collection<Long> searchUserIds, Instant rangeStart,
             Instant rangeEnd, Instant rangeDayStart, Instant rangeDayEndExclusive,
-            Long creatorFilter, Long responsibleFilter, Pageable pageable) {
+            Integer departmentId, Long creatorFilter, Long responsibleFilter, Pageable pageable) {
         return new PageImpl<>(List.of(), pageable, 0);
+    }
+
+    @Override
+    public List<com.pandora.server.requests.TaskSearchPerson> findArchivedSearchPeople() {
+        return List.of();
     }
 
     @Override
@@ -223,6 +233,8 @@ final class FakeTaskRepository implements TaskRepository {
 
     @Override
     public long countTargetTasksInWindow(Collection<TaskStatus> statuses, Long targetUserId,
+                                         boolean targetAffiliationValid,
+                                         boolean targetAboveDepartment, Integer targetDepartmentId,
                                          Instant from, Instant to, boolean viewAll,
                                          boolean viewDepartment, boolean viewTeam,
                                          Integer viewDepartmentId, Collection<Long> teamMemberIds,
@@ -238,7 +250,10 @@ final class FakeTaskRepository implements TaskRepository {
         return store.values().stream()
                 .filter(task -> statuses.contains(task.getStatus()))
                 .filter(task -> !task.getEndTime().isBefore(from) && task.getEndTime().isBefore(to))
-                .filter(task -> targetTaskIds.contains(task.getId()))
+                .filter(task -> targetAffiliationValid
+                        && targetTaskIds.contains(task.getId())
+                        && (targetAboveDepartment
+                        || java.util.Objects.equals(task.getDepartmentId(), targetDepartmentId)))
                 .filter(task -> viewAll || (task.getDepartmentId().equals(viewDepartmentId)
                         && (viewDepartment || task.getResponsibleUserId().equals(actorId)
                         || actorTasks.contains(task.getId())

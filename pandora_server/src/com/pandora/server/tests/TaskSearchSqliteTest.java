@@ -108,7 +108,7 @@ class TaskSearchSqliteTest {
                 List.of(TaskStatus.IN_PROGRESS), TaskStatus.IN_PROGRESS, "lin",
                 true, matching, at(10), at(11), businessStart(at(10)), businessStart(at(12)),
                 true, false, false, 10, List.of(-1L), 1L,
-                false, false, null, null, null, false, null, PageRequest.of(0, 20))
+                false, false, null, false, false, null, null, null, false, null, PageRequest.of(0, 20))
                 .getTotalElements());
     }
 
@@ -157,12 +157,12 @@ class TaskSearchSqliteTest {
                 List.of(TaskStatus.IN_PROGRESS), TaskStatus.IN_PROGRESS, "范围",
                 false, List.of(-1L), at(1), at(5), businessStart(at(1)),
                 businessStart(at(6)), true, false, false, 10, List.of(-1L), 1L,
-                false, false, null, null, null, false, null, PageRequest.of(0, 1));
+                false, false, null, false, false, null, null, null, false, null, PageRequest.of(0, 1));
         var page1 = repository.findSummaryRowsFiltered(
                 List.of(TaskStatus.IN_PROGRESS), TaskStatus.IN_PROGRESS, "范围",
                 false, List.of(-1L), at(1), at(5), businessStart(at(1)),
                 businessStart(at(6)), true, false, false, 10, List.of(-1L), 1L,
-                false, false, null, null, null, false, null, PageRequest.of(1, 1));
+                false, false, null, false, false, null, null, null, false, null, PageRequest.of(1, 1));
         assertEquals(2, page0.getTotalElements());
         assertFalse(page0.isLast());
         assertTrue(page1.isLast());
@@ -188,7 +188,7 @@ class TaskSearchSqliteTest {
                 List.of(TaskStatus.IN_PROGRESS), TaskStatus.IN_PROGRESS, null,
                 false, List.of(-1L), null, null, null, null,
                 false, false, false, 10, List.of(-1L), 1L,
-                true, false, null, null, null, false, null, PageRequest.of(0, 20));
+                true, false, null, false, false, null, null, null, false, null, PageRequest.of(0, 20));
         assertEquals(List.of(valid), ids(page));
     }
 
@@ -205,7 +205,7 @@ class TaskSearchSqliteTest {
                 List.of(TaskStatus.IN_PROGRESS), TaskStatus.IN_PROGRESS, null,
                 false, List.of(-1L), null, null, null, null,
                 false, false, false, 10, List.of(-1L), 1L,
-                false, true, null, null, null, false, null, PageRequest.of(0, 20));
+                false, true, null, false, false, null, null, null, false, null, PageRequest.of(0, 20));
         assertEquals(List.of(own, associated), ids(page));
         assertFalse(ids(page).contains(creatorOnly));
     }
@@ -226,7 +226,7 @@ class TaskSearchSqliteTest {
                 false, List.of(-1L), Instant.parse("2026-10-05T00:00:00Z"),
                 Instant.parse("2026-10-05T23:59:59.999Z"), businessStart(at(5)),
                 businessStart(at(6)), true, false, false, 10, List.of(-1L), 1L,
-                false, false, null, null, null, false, null, PageRequest.of(0, 20));
+                false, false, null, false, false, null, null, null, false, null, PageRequest.of(0, 20));
         assertEquals(List.of(normal, allDay), ids(page));
     }
 
@@ -272,7 +272,7 @@ class TaskSearchSqliteTest {
                 start == null ? null : businessStart(start),
                 end == null ? null : businessStart(end).plusSeconds(86_400),
                 true, false, false, 10, List.of(-1L), 1L,
-                false, false, null, null, null, false, null, PageRequest.of(page, size));
+                false, false, null, false, false, null, null, null, false, null, PageRequest.of(page, size));
     }
 
     private Page<TaskListRow> rowsWithPeople(List<TaskStatus> statuses, String keyword,
@@ -285,7 +285,7 @@ class TaskSearchSqliteTest {
                 start == null ? null : businessStart(start),
                 end == null ? null : businessStart(end).plusSeconds(86_400),
                 viewAll, false, false, 10, List.of(-1L), 1L,
-                false, false, null, null, null, false, null, PageRequest.of(page, size));
+                false, false, null, false, false, null, null, null, false, null, PageRequest.of(page, size));
     }
 
     private long task(String name, String detail, TaskStatus status, int departmentId,

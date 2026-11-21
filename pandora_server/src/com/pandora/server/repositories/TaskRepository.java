@@ -31,7 +31,7 @@ import java.util.Optional;
  *
  * <p>刻意不继承 {@code JpaRepository}：它自带的物理删除能力不符合数据模型合同。
  */
-public interface TaskRepository extends Repository<Task, Long> {
+public interface TaskRepository extends Repository<Task, Long>, ArchiveTaskPeopleSearch {
 
     String ORDER_KEYS = "CASE WHEN t.status = :firstStatus THEN 0 ELSE 1 END ASC, "
             + "t.effectiveEndTime ASC, "
@@ -49,6 +49,9 @@ public interface TaskRepository extends Repository<Task, Long> {
     String ARCHIVED_DEPARTMENT = " AND EXISTS (SELECT d FROM Department d "
             + "WHERE d.deptId = t.departmentId "
             + "AND d.status = com.pandora.server.schema.RecordStatus.DISABLED)";
+
+    /** 归档集合的可选部门节点收窄；必须与取页、count 共用同一条件。 */
+    String ARCHIVE_DEPARTMENT_FILTER = " AND (:departmentId IS NULL OR t.departmentId = :departmentId)";
 
     String FILTER = " FROM Task t WHERE t.status IN :statuses" + ACTIVE_DEPARTMENT;
 
@@ -92,10 +95,21 @@ public interface TaskRepository extends Repository<Task, Long> {
             + " WHERE tuMine.taskId = t.id AND tuMine.userId = :actorId"
             + " AND tuMine.disabled = false))";
 
-    String TARGET_USER_FILTER = " AND (:targetUserId IS NULL"
-            + " OR EXISTS (SELECT tuTarget.id FROM TaskUser tuTarget"
+    /**
+     * 目标人员有效关联的 SQL 形状：仍以未失效 {@code task_user} 行为入口，再用
+     * {@link com.pandora.server.services.TaskPermission} 从统一组织事实算出的范围参数
+     * 判断目标当前是否属于任务部门或位于部门之上。SQL 不复制组织树，不读取 rank，
+     * 也不映射第二份 User/app_user 实体。
+     */
+    String TARGET_ASSOCIATION_FILTER = "(:targetAffiliationValid = true"
+            + " AND EXISTS (SELECT tuTarget.id FROM TaskUser tuTarget"
             + " WHERE tuTarget.taskId = t.id AND tuTarget.userId = :targetUserId"
-            + " AND tuTarget.disabled = false))";
+            + " AND tuTarget.disabled = false)"
+            + " AND (:targetAboveDepartment = true"
+            + " OR t.departmentId = :targetDepartmentId))";
+
+    String TARGET_USER_FILTER = " AND (:targetUserId IS NULL"
+            + " OR " + TARGET_ASSOCIATION_FILTER + ")";
 
     String IDENTITY_FILTERS = " AND (:creatorFilter IS NULL OR t.creatorId = :creatorFilter)"
             + " AND (:responsibleFilter IS NULL OR t.responsibleUserId = :responsibleFilter)";
@@ -179,6 +193,9 @@ public interface TaskRepository extends Repository<Task, Long> {
             @Param("associatedOnly") boolean associatedOnly,
             @Param("mineOnly") boolean mineOnly,
             @Param("targetUserId") Long targetUserId,
+            @Param("targetAffiliationValid") boolean targetAffiliationValid,
+            @Param("targetAboveDepartment") boolean targetAboveDepartment,
+            @Param("targetDepartmentId") Integer targetDepartmentId,
             @Param("creatorFilter") Long creatorFilter,
             @Param("responsibleFilter") Long responsibleFilter,
             @Param("personalOrder") boolean personalOrder,
@@ -236,11 +253,13 @@ public interface TaskRepository extends Repository<Task, Long> {
                     + " OR CAST(t.id AS string) = :keyword)" + ACTIVE_DEPARTMENT)
     Page<TaskListRow> findHistoryTaskRows(@Param("keyword") String keyword, Pageable pageable);
 
-    /** 管理员归档集合读取：只含所属部门已删除的任务。 */
+    /** 管理员归档集合读取：只含所属部门已删除的任务；可选部门在关键词、排序和分页之前收窄。 */
     @Query(value = LIST_SELECT + " FROM Task t WHERE t.status IN :statuses" + ARCHIVED_DEPARTMENT
+            + ARCHIVE_DEPARTMENT_FILTER
             + KEYWORD_FILTER + ALL_DAY_RANGE_FILTER + IDENTITY_FILTERS + " " + ORDER_BY,
             countQuery = COUNT_SELECT + " FROM Task t WHERE t.status IN :statuses"
-                    + ARCHIVED_DEPARTMENT + KEYWORD_FILTER + ALL_DAY_RANGE_FILTER + IDENTITY_FILTERS)
+                    + ARCHIVED_DEPARTMENT + ARCHIVE_DEPARTMENT_FILTER
+                    + KEYWORD_FILTER + ALL_DAY_RANGE_FILTER + IDENTITY_FILTERS)
     Page<TaskListRow> findArchivedSummaryRows(
             @Param("statuses") Collection<TaskStatus> statuses,
             @Param("firstStatus") TaskStatus firstStatus,
@@ -251,6 +270,7 @@ public interface TaskRepository extends Repository<Task, Long> {
             @Param("rangeEnd") Instant rangeEnd,
             @Param("rangeDayStart") Instant rangeDayStart,
             @Param("rangeDayEndExclusive") Instant rangeDayEndExclusive,
+            @Param("departmentId") Integer departmentId,
             @Param("creatorFilter") Long creatorFilter,
             @Param("responsibleFilter") Long responsibleFilter,
             Pageable pageable);
@@ -287,11 +307,13 @@ public interface TaskRepository extends Repository<Task, Long> {
     @Query("SELECT COUNT(t) FROM Task t WHERE t.status IN :statuses"
             + ACTIVE_DEPARTMENT
             + " AND t.endTime >= :from AND t.endTime < :to "
-            + "AND EXISTS (SELECT tu.id FROM TaskUser tu WHERE tu.taskId = t.id "
-            + "AND tu.userId = :targetUserId AND tu.disabled = false) "
+            + "AND " + TARGET_ASSOCIATION_FILTER + " "
             + VISIBILITY_FILTER)
     long countTargetTasksInWindow(@Param("statuses") Collection<TaskStatus> statuses,
                                   @Param("targetUserId") Long targetUserId,
+                                  @Param("targetAffiliationValid") boolean targetAffiliationValid,
+                                  @Param("targetAboveDepartment") boolean targetAboveDepartment,
+                                  @Param("targetDepartmentId") Integer targetDepartmentId,
                                   @Param("from") Instant from,
                                   @Param("to") Instant to,
                                   @Param("viewAll") boolean viewAll,
@@ -324,4 +346,22 @@ public interface TaskRepository extends Repository<Task, Long> {
     int updateResponsibleIfCurrent(@Param("id") Long id,
                                    @Param("expected") Long expected,
                                    @Param("target") Long target);
+}
+
+/**
+ * 归档人员搜索的只读投影查询。
+ *
+ * <p>它由 {@link TaskRepository} 继承，因而仍属于同一任务仓储文件；查询只以
+ * {@code task_user} 的归档关系为入口，不读取普通 getter 的活动部门前置条件，
+ * 也不映射第二个 User/app_user 实体或新的归档字段。
+ */
+interface ArchiveTaskPeopleSearch {
+
+    @Query("SELECT DISTINCT new com.pandora.server.requests.TaskSearchPerson("
+            + "u.id, u.realName, u.username, u.phone) FROM User u"
+            + " WHERE u.status = com.pandora.server.schema.AccountStatus.ENABLED"
+            + " AND EXISTS (SELECT tu.id FROM TaskUser tu, Task t"
+            + " WHERE tu.userId = u.id AND tu.disabled = false AND tu.taskId = t.id"
+            + TaskRepository.ARCHIVED_DEPARTMENT + ")")
+    List<com.pandora.server.requests.TaskSearchPerson> findArchivedSearchPeople();
 }

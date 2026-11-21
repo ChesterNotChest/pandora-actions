@@ -5,6 +5,7 @@ import com.pandora.server.repositories.TagRepository;
 import com.pandora.server.repositories.TaskRepository;
 import com.pandora.server.repositories.TaskUserRepository;
 import com.pandora.server.requests.TaskDetailResponse;
+import com.pandora.server.requests.TaskListRow;
 import com.pandora.server.requests.TaskReviewRequest.ReviewDecision;
 import com.pandora.server.schema.Role;
 import com.pandora.server.schema.Task;
@@ -31,6 +32,8 @@ import org.springframework.boot.jdbc.test.autoconfigure.AutoConfigureTestDatabas
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.context.jdbc.Sql;
@@ -52,6 +55,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.mock;
 
 /**
@@ -77,11 +81,15 @@ import static org.mockito.Mockito.mock;
         "DROP TABLE IF EXISTS tag",
         "DROP TABLE IF EXISTS task_user",
         "DROP TABLE IF EXISTS task",
+        "DROP TABLE IF EXISTS app_user",
         "DROP TABLE IF EXISTS department",
+        "CREATE TABLE app_user (user_id BIGINT PRIMARY KEY, real_name TEXT, username TEXT, "
+                + "phone TEXT, status TEXT)",
         "CREATE TABLE department (dept_id INTEGER PRIMARY KEY, dept_name TEXT, leader_id BIGINT, "
                 + "status TEXT, created_at TIMESTAMP, updated_at TIMESTAMP)",
         "INSERT INTO department(dept_id,dept_name,leader_id,status) VALUES (10,'任务部',3,'ENABLED')",
         "INSERT INTO department(dept_id,dept_name,leader_id,status) VALUES (11,'归档部',3,'DISABLED')",
+        "INSERT INTO department(dept_id,dept_name,leader_id,status) VALUES (12,'第二归档部',3,'DISABLED')",
         "CREATE TABLE task ("
                 + "id INTEGER PRIMARY KEY AUTOINCREMENT, "
                 + "name VARCHAR(200) NOT NULL, detail TEXT, "
@@ -192,6 +200,95 @@ class TaskClosedLifecycleSqliteTest {
     }
 
     @Test
+    @DisplayName("SQLite：归档集合按部门先过滤后分页，count 同源，普通/归档互斥且读取无写")
+    void archivedCollectionFiltersDepartmentBeforePagingAndHasNoSideEffects() {
+        long first = seedArchivedTask(11, 1, 3, "归档甲");
+        long second = seedArchivedTask(11, 2, 4, "归档乙");
+        long other = seedArchivedTask(12, 1, 3, "归档丙");
+        long active = seedClosedTask();
+
+        Page<TaskListRow> firstPage = archivedRows(11, 0, 1);
+        Page<TaskListRow> secondPage = archivedRows(11, 1, 1);
+        assertEquals(2, firstPage.getTotalElements(), "count 在部门过滤后");
+        assertEquals(1, firstPage.getContent().size(), "部门过滤先于分页");
+        assertEquals(first, firstPage.getContent().get(0).id());
+        assertEquals(11, firstPage.getContent().get(0).departmentId());
+        assertEquals(second, secondPage.getContent().get(0).id());
+        assertEquals(2, secondPage.getTotalElements());
+
+        assertEquals(3, archivedRows(null, 0, 20).getTotalElements(), "无部门时仍为全部归档");
+        assertEquals(1, archivedRows(12, 0, 20).getTotalElements());
+        assertEquals(other, archivedRows(12, 0, 20).getContent().get(0).id());
+
+        assertEquals(3, tasks.countArchived(), "归档计数仍只数部门已删除任务");
+        assertTrue(tasks.findById(first).isEmpty(), "普通 getter 不返回归档任务");
+        assertTrue(tasks.findArchivedSnapshotById(active).isEmpty(), "归档 getter 不返回普通任务");
+        assertEquals(TaskStatus.PENDING_REVIEW,
+                tasks.findArchivedSnapshotById(first).orElseThrow().status());
+
+        String firstState = taskState(first);
+        int taskCount = countRows("task");
+        int relationCount = countRows("task_user");
+
+        assertEquals(3, service.archived(ADMIN, null, null, null, null,
+                null, null, null, 0, 20).total());
+        var departmentPage = service.archived(ADMIN, null, null, null, null,
+                11, null, null, 0, 20);
+        assertEquals(2, departmentPage.total());
+        assertEquals(List.of(first, second),
+                departmentPage.items().stream().map(com.pandora.server.requests.TaskSummaryResponse::id).toList());
+        assertEquals(0, service.archived(ADMIN, null, null, null, null,
+                10, null, null, 0, 20).total(), "活动部门不混入归档集合");
+        assertEquals(2, service.archived(ADMIN, List.of(TaskStatus.PENDING_REVIEW), null,
+                null, null, 11, null, null, 0, 20).total());
+        assertEquals(0, service.archived(ADMIN, List.of(TaskStatus.CLOSED), null,
+                null, null, 11, null, null, 0, 20).total());
+        assertEquals(2, service.archived(ADMIN, null, null, null, null,
+                11, EMPLOYEE, EMPLOYEE, 0, 20).total(), "既有创建人/负责人过滤仍在归档集合内生效");
+
+        assertCode(ErrorCode.FORBIDDEN, () -> service.archived(FOUNDER, null, null,
+                null, null, 11, null, null, 0, 20));
+        assertCode(ErrorCode.FORBIDDEN, () -> service.archived(EMPLOYEE, null, null,
+                null, null, 11, null, null, 0, 20));
+        assertCode(ErrorCode.VALIDATION_FAILED, () -> service.archived(ADMIN, null, null,
+                null, null, 0, null, null, 0, 20));
+        assertCode(ErrorCode.VALIDATION_FAILED, () -> service.archived(ADMIN, null, null,
+                null, null, 11, -1L, null, 0, 20));
+        assertCode(ErrorCode.VALIDATION_FAILED, () -> service.archived(ADMIN, null, null,
+                null, null, 11, null, -1L, 0, 20));
+        assertCode(ErrorCode.NOT_FOUND, () -> service.archivedDetail(ADMIN, active));
+
+        TaskDetailResponse archived = service.archivedDetail(ADMIN, first);
+        assertEquals(first, archived.id());
+        assertEquals(11, archived.departmentId());
+        assertFalse(archived.reviewEligible(), "归档只读不计算审核资格");
+
+        assertEquals(taskCount, countRows("task"), "归档读取不写任务");
+        assertEquals(relationCount, countRows("task_user"), "归档读取不写关联");
+        assertEquals(firstState, taskState(first), "归档读取不改任务字段");
+    }
+
+    @Test
+    @DisplayName("SQLite：归档关键词只搜索归档关联人员，不调用普通人员 getter")
+    void archivedKeywordSearchesOnlyArchivedPeople() {
+        long archived = seedArchivedTask(11, 1, 3, "普通归档");
+        jdbc.update("insert into app_user(user_id,real_name,username,phone,status) "
+                + "values (7,'归档独有','onlyarchive_person','13900000007','ENABLED')");
+        link(archived, 7L);
+
+        assertTrue(tasks.findSearchPeople().stream().noneMatch(person -> person.id() == 7L),
+                "普通人员 getter 只看普通活动部门任务，不能看到只归档关联");
+        assertTrue(tasks.findArchivedSearchPeople().stream().anyMatch(person -> person.id() == 7L),
+                "归档人员 getter 只读归档关系");
+
+        var page = service.archived(ADMIN, null, "onlyarchive", null, null,
+                11, null, null, 0, 20);
+        assertEquals(1, page.total(), "归档关键词必须命中只归档关联人员");
+        assertEquals(archived, page.items().get(0).id());
+        assertEquals(11, page.items().get(0).departmentId());
+    }
+
+    @Test
     void closureApprovalAndRejectionPersistAcrossTransactions() {
         long taskId = service.create(EMPLOYEE, TaskFixture.createRequest(
                 "关闭事务", TaskFixture.at(1), TaskFixture.at(5))).task().id();
@@ -242,14 +339,42 @@ class TaskClosedLifecycleSqliteTest {
     }
 
     private long seedArchivedTask() {
+        return seedArchivedTask(11, 1, 5, "归档任务");
+    }
+
+    private long seedArchivedTask(int departmentId, int startDay, int endDay, String name) {
         long[] id = new long[1];
         new TransactionTemplate(transactionManager).executeWithoutResult(status -> {
             Task task = tasks.save(Task.create(
-                    "归档任务", "历史详情", EMPLOYEE, 11, EMPLOYEE,
-                    at(1), at(5), TaskStatus.PENDING_REVIEW, at(1)));
+                    name, "历史详情", EMPLOYEE, departmentId, EMPLOYEE,
+                    at(startDay), at(endDay), TaskStatus.PENDING_REVIEW, at(startDay)));
             id[0] = task.getId();
         });
         return id[0];
+    }
+
+    private void link(long taskId, long userId) {
+        new TransactionTemplate(transactionManager).executeWithoutResult(status ->
+                relations.save(TaskUser.create(taskId, userId)));
+    }
+
+    private Page<TaskListRow> archivedRows(Integer departmentId, int page, int size) {
+        return tasks.findArchivedSummaryRows(
+                List.of(TaskStatus.values()), TaskStatus.IN_PROGRESS, null, false,
+                List.of(-1L), null, null, null, null, departmentId, null, null,
+                PageRequest.of(page, size));
+    }
+
+    private int countRows(String table) {
+        return jdbc.queryForObject("select count(*) from " + table, Integer.class);
+    }
+
+    private String taskState(long taskId) {
+        String status = jdbc.queryForObject(
+                "select status from task where id=?", String.class, taskId);
+        Long responsible = jdbc.queryForObject(
+                "select responsible_user_id from task where id=?", Long.class, taskId);
+        return status + ":" + responsible;
     }
 
     private long responsibleOf(long taskId) {

@@ -161,6 +161,8 @@ class TaskPinTest {
         ReflectionTestUtils.setField(service, "pins", pins);
         when(permission.viewScope(anyLong())).thenReturn(TaskPermission.TaskViewScope.all(1L));
         when(permission.canViewPersonCalendar(anyLong(), anyLong())).thenReturn(true);
+        when(permission.targetAssociationScope(anyLong()))
+                .thenReturn(TaskPermission.TargetAssociationScope.department(10));
         return service;
     }
 

@@ -1,11 +1,44 @@
 package com.pandora.server.tests;
 
+import com.pandora.server.controller.TaskController;
+import com.pandora.server.repositories.AIReportAttemptRepository;
+import com.pandora.server.repositories.AIReportRepository;
+import com.pandora.server.repositories.AuthSessionRepository;
+import com.pandora.server.repositories.BusinessAuditLogRepository;
+import com.pandora.server.repositories.CommentRepository;
+import com.pandora.server.repositories.DailyItemRepository;
+import com.pandora.server.repositories.DepartmentRepository;
+import com.pandora.server.repositories.GoalHomeRepository;
+import com.pandora.server.repositories.GoalHomeSlotRepository;
+import com.pandora.server.repositories.GoalRepository;
+import com.pandora.server.repositories.JournalRepository;
+import com.pandora.server.repositories.NotificationRepository;
+import com.pandora.server.repositories.NotificationUserRepository;
+import com.pandora.server.repositories.RolePermissionRepository;
+import com.pandora.server.repositories.TagRepository;
+import com.pandora.server.repositories.TaskPinRepository;
+import com.pandora.server.repositories.TaskRepository;
+import com.pandora.server.repositories.TaskUserRepository;
+import com.pandora.server.repositories.TaskVersionRepository;
+import com.pandora.server.repositories.TeamRepository;
+import com.pandora.server.repositories.UserRepository;
 import com.pandora.server.requests.TaskCreateRequest;
 import com.pandora.server.requests.TaskDetailResponse;
 import com.pandora.server.requests.TaskEditRequest;
 import com.pandora.server.requests.TaskSummaryResponse;
+import com.pandora.server.schema.AIReportAttempt;
+import com.pandora.server.schema.Comment;
+import com.pandora.server.schema.DailyItem;
+import com.pandora.server.schema.Department;
+import com.pandora.server.schema.Goal;
+import com.pandora.server.schema.Journal;
+import com.pandora.server.schema.Tag;
 import com.pandora.server.schema.Task;
 import com.pandora.server.schema.TaskStatus;
+import com.pandora.server.schema.TaskUser;
+import com.pandora.server.schema.Team;
+import com.pandora.server.schema.User;
+import com.pandora.server.services.TaskService;
 import com.pandora.server.services.TargetSchemaContractValidator;
 import com.pandora.server.services.TargetSchemaContractValidator.ColumnFact;
 import com.pandora.server.services.TargetSchemaContractValidator.ContractFacts;
@@ -13,15 +46,18 @@ import com.pandora.server.services.TargetSchemaContractValidator.Route;
 import com.pandora.server.services.TargetSchemaContractValidator.SchemaFacts;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.springframework.web.bind.annotation.DeleteMapping;
 
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.UncheckedIOException;
 import java.lang.reflect.Field;
+import java.lang.reflect.Method;
 import java.lang.reflect.RecordComponent;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
@@ -30,6 +66,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -271,6 +308,188 @@ class TaskSchemaContractTest {
         }
     }
 
+    @Test
+    @DisplayName("当前任务测试建表/fixture/查询不恢复 task.disabled，旧迁移与非法 target 负测除外")
+    void currentFixturesDoNotRestoreTaskDisabled() throws Exception {
+        List<String> violations = new ArrayList<>();
+        try (var paths = Files.walk(Path.of("src/com/pandora/server/tests"))) {
+            for (Path path : paths.filter(file -> file.toString().endsWith(".java"))
+                    .sorted().toList()) {
+                String name = path.getFileName().toString();
+                if (name.equals("TaskSchemaContractTest.java")
+                        || name.equals("TargetSchemaContractTest.java")) {
+                    // 本类保留退役断言；TargetSchemaContractTest 故意构造非法 task.disabled
+                    // 目标 schema 来验证启动校验拒绝，两者都不是当前 fixture 依赖。
+                    continue;
+                }
+                String source = Files.readString(path, StandardCharsets.UTF_8);
+                if (isImmutableMigrationTest(source)) {
+                    // 迁移测试在 Flyway 的旧目标版本上构造历史数据，属于不可变旧迁移证据。
+                    continue;
+                }
+                if (dependsOnTaskDisabled(source)) {
+                    violations.add(name);
+                }
+            }
+        }
+
+        assertTrue(fieldNames(Tag.class).contains("disabled"),
+                "Tag.disabled 是标签自身合同，不属于任务删除列退役");
+        assertTrue(fieldNames(TaskUser.class).contains("disabled"),
+                "task_user.disabled 是关系自身合同，不属于任务删除列退役");
+        assertTrue(resource("db/migration/V16__task.sql").contains("disabled"),
+                "既有 V16 迁移不可变，仍保留当时的 task.disabled 列");
+        assertTrue(resource("db/migration/V50__task_owner_department.sql")
+                        .contains("DROP COLUMN disabled"),
+                "V50 前向迁移必须直接删除 task.disabled");
+
+        assertTrue(violations.isEmpty(), () -> "当前任务测试仍依赖已退役 task.disabled："
+                + violations
+                + "。不可变旧迁移与故意构造非法 target schema 的负测已排除；"
+                + "以上文件均需父审协调共享 fixture 修复，其中 NotificationApiMysqlTest 的 "
+                + "update task set disabled=true 为已知项；本测试未跳过这些文件，也不以此虚绿。");
+    }
+
+    @Test
+    @DisplayName("业务实体与 task_user 只做逻辑删除，Task 无 disabled 与独立删除入口")
+    void logicalDeleteOnlyConstraints() {
+        Set<String> taskFields = fieldNames(Task.class);
+        assertFalse(taskFields.contains("disabled"), "Task 无独立删除字段");
+        assertFalse(taskFields.contains("deleted"), "Task 不得以 deleted 变体恢复独立删除");
+
+        Set<String> taskMethods = methodNames(Task.class);
+        assertFalse(taskMethods.contains("disable"), "Task 无 disable()");
+        assertFalse(taskMethods.contains("isDisabled"), "Task 无 isDisabled()");
+        assertTrue(taskMethods.stream().noneMatch(name -> name.startsWith("delete")),
+                "Task 无删除方法：" + taskMethods);
+
+        assertTrue(fieldNames(TaskUser.class).contains("disabled"),
+                "task_user 自身的失效字段仍在");
+        assertTrue(methodNames(TaskUser.class).containsAll(Set.of("disable", "enable", "isDisabled")),
+                "关系失效/复活仍走同一行的 disabled：" + methodNames(TaskUser.class));
+        for (Class<?> entity : List.of(Tag.class, Journal.class, DailyItem.class,
+                Goal.class, AIReportAttempt.class)) {
+            assertTrue(fieldNames(entity).contains("disabled"),
+                    entity.getSimpleName() + " 自身的失效字段不属于任务退役");
+        }
+        assertTrue(fieldNames(Comment.class).contains("legacyDisabled"),
+                "评论旧 disabled 仅保留为只读历史过滤字段");
+        assertTrue(fieldNames(Department.class).contains("status"),
+                "部门逻辑删除字段继续表达组织事实");
+        assertTrue(fieldNames(Team.class).contains("status"),
+                "团队逻辑删除字段继续表达组织事实");
+        assertTrue(fieldNames(User.class).contains("status"),
+                "用户在职/离职字段继续表达人员事实");
+
+        for (Class<?> repository : List.of(
+                TaskRepository.class, TaskUserRepository.class, UserRepository.class,
+                DepartmentRepository.class, TeamRepository.class,
+                NotificationRepository.class, NotificationUserRepository.class,
+                CommentRepository.class, JournalRepository.class, DailyItemRepository.class,
+                GoalRepository.class, GoalHomeRepository.class, GoalHomeSlotRepository.class,
+                AIReportRepository.class, AIReportAttemptRepository.class,
+                TagRepository.class, TaskPinRepository.class, RolePermissionRepository.class,
+                BusinessAuditLogRepository.class, AuthSessionRepository.class,
+                TaskVersionRepository.class)) {
+            assertNoPhysicalDelete(repository);
+        }
+
+        assertTrue(methodNames(TaskService.class).stream()
+                        .noneMatch(name -> name.startsWith("delete") || name.equals("disable")
+                                || name.equals("remove") || name.equals("purge")),
+                "TaskService 无独立删除入口：" + methodNames(TaskService.class));
+        assertTrue(Arrays.stream(TaskController.class.getDeclaredMethods())
+                        .noneMatch(method -> method.isAnnotationPresent(DeleteMapping.class)),
+                "TaskController 无任务 DELETE 映射");
+    }
+
+    @Test
+    @DisplayName("本变更目标表（含 task_version）各有唯一实体/仓储文件，旧 UserDepartment*/UserTeam* 退役")
+    void activeTablesHaveEntityAndRepository() throws Exception {
+        Map<String, List<String>> target = new LinkedHashMap<>();
+        target.put("department", List.of("schema/Department.java",
+                "repositories/DepartmentRepository.java"));
+        target.put("team", List.of("schema/Team.java", "repositories/TeamRepository.java"));
+        target.put("app_user", List.of("schema/User.java", "repositories/UserRepository.java"));
+        target.put("task", List.of("schema/Task.java", "repositories/TaskRepository.java"));
+        target.put("task_user", List.of("schema/TaskUser.java",
+                "repositories/TaskUserRepository.java"));
+        target.put("notification", List.of("schema/Notification.java",
+                "repositories/NotificationRepository.java"));
+        target.put("notification_user", List.of("schema/NotificationUser.java",
+                "repositories/NotificationUserRepository.java"));
+        target.put("task_pin", List.of("schema/TaskPin.java",
+                "repositories/TaskPinRepository.java"));
+        target.put("task_version", List.of("schema/TaskVersion.java",
+                "repositories/TaskVersionRepository.java"));
+
+        for (Map.Entry<String, List<String>> entry : target.entrySet()) {
+            String table = entry.getKey();
+            Path entity = Path.of("src/com/pandora/server", entry.getValue().get(0));
+            Path repository = Path.of("src/com/pandora/server", entry.getValue().get(1));
+            assertTrue(Files.exists(entity), table + " 缺少唯一实体文件：" + entity);
+            assertTrue(Files.exists(repository), table + " 缺少唯一仓储文件：" + repository);
+            assertTrue(Files.readString(entity, StandardCharsets.UTF_8).contains("\"" + table + "\""),
+                    entity + " 未声明 @Table(name = \"" + table + "\")");
+            String entityName = entity.getFileName().toString().replace(".java", "");
+            assertTrue(Files.readString(repository, StandardCharsets.UTF_8).contains(entityName),
+                    repository + " 未访问对应实体 " + entityName);
+        }
+
+        Map<String, Long> entityCounts = new LinkedHashMap<>();
+        try (var paths = Files.list(Path.of("src/com/pandora/server/schema"))) {
+            for (Path path : paths.filter(file -> file.toString().endsWith(".java")).toList()) {
+                String source = Files.readString(path, StandardCharsets.UTF_8);
+                for (String table : target.keySet()) {
+                    Pattern declaration = Pattern.compile(
+                            "@Table\\s*\\(\\s*name\\s*=\\s*\"" + Pattern.quote(table) + "\"");
+                    if (declaration.matcher(source).find()) {
+                        entityCounts.merge(table, 1L, Long::sum);
+                    }
+                }
+            }
+        }
+        for (String table : target.keySet()) {
+            assertEquals(1L, entityCounts.getOrDefault(table, 0L),
+                    table + " 必须有且仅有一个实体文件：" + entityCounts);
+        }
+
+        assertFalse(target.containsKey("user_department"), "旧归属表不属于目标当前表");
+        assertFalse(target.containsKey("user_team"), "旧归属表不属于目标当前表");
+
+        List<String> retired = List.of(
+                "schema/UserDepartment.java",
+                "schema/UserTeam.java",
+                "repositories/UserDepartmentRepository.java",
+                "repositories/UserDepartmentUpsertRepository.java",
+                "repositories/UserDepartmentUpsertRepositoryImpl.java",
+                "repositories/UserTeamRepository.java",
+                "repositories/UserTeamUpsertRepository.java",
+                "repositories/UserTeamUpsertRepositoryImpl.java");
+        List<String> failures = new ArrayList<>();
+        for (String file : retired) {
+            if (Files.exists(Path.of("src/com/pandora/server", file))) {
+                failures.add("旧文件仍存在：" + file);
+            }
+        }
+        try (var paths = Files.list(Path.of("src/com/pandora/server/repositories"))) {
+            for (Path path : paths.filter(file -> file.toString().endsWith(".java")).toList()) {
+                String name = path.getFileName().toString();
+                if (name.startsWith("UserDepartment") || name.startsWith("UserTeam")) {
+                    continue;
+                }
+                String source = Files.readString(path, StandardCharsets.UTF_8);
+                if (source.contains("UserDepartment") || source.contains("UserTeam")) {
+                    failures.add("当前仓储仍引用旧模型：" + name);
+                }
+            }
+        }
+        assertTrue(failures.isEmpty(), () -> "A 外部依赖（data-access 旧模型未退役）："
+                + failures
+                + "；待 A 分块合入 V52 后删除。本批不删 A 文件、不实现 A、"
+                + "不使用 skip/assume 绕过，也不声称目标已全完成。");
+    }
+
     private static List<String> validate(SchemaFacts schema, ContractFacts contract) {
         return TargetSchemaContractValidator.inspect(schema, contract);
     }
@@ -280,6 +499,60 @@ class TaskSchemaContractTest {
         assertFalse(failures.isEmpty(), () -> "应拒绝但校验通过：" + fragments);
         assertTrue(failures.stream().anyMatch(failure -> containsAll(failure, fragments)),
                 () -> "未找到同时包含 " + Arrays.toString(fragments) + " 的明确错误：" + failures);
+    }
+
+    private static Set<String> fieldNames(Class<?> type) {
+        return Arrays.stream(type.getDeclaredFields())
+                .map(Field::getName)
+                .collect(Collectors.toSet());
+    }
+
+    private static Set<String> methodNames(Class<?> type) {
+        return Arrays.stream(type.getDeclaredMethods())
+                .map(Method::getName)
+                .collect(Collectors.toSet());
+    }
+
+    private static void assertNoPhysicalDelete(Class<?> repository) {
+        List<String> exposed = Arrays.stream(repository.getMethods())
+                .map(Method::getName)
+                .filter(name -> name.startsWith("delete") || name.startsWith("remove")
+                        || name.startsWith("purge") || name.startsWith("truncate"))
+                .toList();
+        assertTrue(exposed.isEmpty(),
+                repository.getSimpleName() + " 暴露业务实体/关系物理删除方法：" + exposed);
+    }
+
+    private static boolean isImmutableMigrationTest(String source) {
+        return source.contains("Flyway.configure()") && source.contains(".target(");
+    }
+
+    private static boolean dependsOnTaskDisabled(String source) {
+        String lower = source.toLowerCase(Locale.ROOT);
+        Pattern createTask = Pattern.compile("create\\s+table\\s+task\\s*\\((.*?)\\)",
+                Pattern.DOTALL);
+        if (createTask.matcher(lower).results()
+                .anyMatch(match -> match.group(1).contains("disabled"))) {
+            return true;
+        }
+        Pattern mutation = Pattern.compile(
+                "(?:insert\\s+into\\s+task|update\\s+task|alter\\s+table\\s+task)(?![A-Za-z0-9_])",
+                Pattern.DOTALL);
+        var matcher = mutation.matcher(lower);
+        while (matcher.find()) {
+            int end = lower.length();
+            for (int index = matcher.start(); index < lower.length(); index++) {
+                char current = lower.charAt(index);
+                if (current == ';' || current == '"') {
+                    end = index;
+                    break;
+                }
+            }
+            if (lower.substring(matcher.start(), end).contains("disabled")) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private static boolean containsAll(String text, String... fragments) {

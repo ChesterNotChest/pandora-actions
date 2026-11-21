@@ -8,6 +8,7 @@ import com.pandora.server.schema.TaskStatus;
 import com.pandora.server.services.ApiException;
 import com.pandora.server.services.ErrorCode;
 import org.junit.jupiter.api.DisplayName;
+import java.util.List;
 import org.junit.jupiter.api.Test;
 
 import static com.pandora.server.tests.TaskFixture.创始人;
@@ -23,6 +24,7 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * 状态转换矩阵、审核资格、驳回重提与终止。
@@ -113,7 +115,7 @@ class TaskReviewTest {
         fixture.service.review(队长, id, ReviewDecision.ACCEPT);
 
         ApiException ex = assertThrows(ApiException.class,
-                () -> fixture.service.review(老总, id, ReviewDecision.REJECT));
+                () -> fixture.service.review(队长, id, ReviewDecision.REJECT));
 
         assertEquals(ErrorCode.STATE_CONFLICT, ex.getCode());
         assertEquals(TaskStatus.IN_PROGRESS, fixture.service.detail(员工, id).status());
@@ -217,21 +219,30 @@ class TaskReviewTest {
     }
 
     @Test
-    @DisplayName("内容变更按提交时的当前职位判定：顶级职位降为员工后重新进入待审核")
-    void contentChangeUsesCurrentRoleWhenReviewBecomesRequired() {
-        long id = fixture.service.create(管理员, createRequest("管理任务", at(1), at(5))).task().id();
-        assertEquals(TaskStatus.IN_PROGRESS, fixture.service.detail(管理员, id).status());
+    @DisplayName("同部门换团队后实际内容编辑按新团队负责人重判，旧审核人无权、新审核人可接受")
+    void contentChangeAfterSameDepartmentTeamMoveUsesNewTeamLead() {
+        fixture.organization.user(6L);
+        fixture.orgFacts
+                .person(6L, Role.TEAM_LEAD, true, 10, 21)
+                .team(21, 10, 6L, true);
+        long id = fixture.service.create(员工, createRequest(
+                "同部门换组", at(1), at(5), List.of(员工, 队长, 6L))).task().id();
+        fixture.service.review(队长, id, ReviewDecision.ACCEPT);
 
-        fixture.actors.role(管理员, Role.EMPLOYEE);
-        fixture.actors.remove(创始人).remove(老总).remove(队长);
-        fixture.actors.failOnActualAccountCollectionQuery();
+        // 创建人、部门与角色不变，只把普通负责人从团队 20 调到同部门团队 21。
+        fixture.orgFacts.person(员工, Role.EMPLOYEE, true, 10, 21);
 
-        TaskSubmissionResponse after = fixture.service.edit(管理员, id,
-                editRequest("降职后改名", at(2), at(6)));
+        TaskSubmissionResponse after = fixture.service.edit(员工, id,
+                editRequest("换组后改名", at(2), at(6)));
 
         assertEquals(TaskStatus.PENDING_REVIEW, after.task().status(),
-                "关键内容变更按创建者变化后的当前职位判定");
-        assertNull(after.notice(), "不再按实际审核人数量生成提示");
+                "实际内容编辑重新解析团队 21 的当前负责人");
+        assertEquals(ErrorCode.FORBIDDEN, assertThrows(ApiException.class,
+                () -> fixture.service.review(队长, id, ReviewDecision.ACCEPT)).getCode(),
+                "旧团队负责人不再是当前唯一审核人");
+        assertEquals(TaskStatus.IN_PROGRESS,
+                fixture.service.review(6L, id, ReviewDecision.ACCEPT).status(),
+                "新团队负责人具备当前审核资格");
     }
 
     @Test
@@ -310,19 +321,32 @@ class TaskReviewTest {
     }
 
     @Test
-    @DisplayName("重新提交按提交时的当前职位判定：晋升为管理员后已无需审核，直接进行中")
-    // 修改输入：改本方法 create(老总, createRequest("老总任务", at(1), at(5)))、review(管理员, id, REJECT)、actors.role(老总, Role.ADMIN) 和 resubmit(老总, id, editRequest("整改", at(2), at(7)))。
-    // 角色变化决定重提去向；改角色或决定需同步调整 IN_PROGRESS 断言。
-    void resubmitEntersInProgressWhenCurrentRoleNoLongerNeedsReview() {
-        long id = fixture.service.create(老总, createRequest("老总任务", at(1), at(5))).task().id();
-        fixture.service.review(管理员, id, ReviewDecision.REJECT);
+    @DisplayName("负责人失效顺延到既有创始人后，由新 owner 重提自审；旧 creator 回来后不能重提")
+    void resubmitAfterSuccessionToFounderUsesCurrentOwnerSelfReview() {
+        long id = fixture.service.create(员工,
+                createRequest("顺延重提", at(1), at(5))).task().id();
+        fixture.service.review(队长, id, ReviewDecision.REJECT);
 
-        // 创建者晋升为管理员后，重新提交按此时的当前职位判定。
-        fixture.actors.role(老总, Role.ADMIN);
+        // 负责人失效且部门负责人槽为空，合法顺延到既有创始人；根身份不改变。
+        fixture.orgFacts.person(员工, Role.EMPLOYEE, false, 10, 20);
+        fixture.orgFacts.department(10, null, true);
+        var succession = new com.pandora.server.services.TaskResponsibleSuccessionService(
+                fixture.repository, fixture.orgFacts, fixture.hierarchy,
+                org.mockito.Mockito.mock(com.pandora.server.services.TaskVersionRecorder.class));
+        var result = succession.succeedIfInvalid(id, 创始人);
+        assertTrue(result.changed());
+        assertEquals(创始人, result.responsibleUserId());
 
-        TaskSubmissionResponse response = fixture.service.resubmit(老总, id, editRequest("整改", at(2), at(7)));
+        TaskSubmissionResponse response = fixture.service.resubmit(创始人, id,
+                editRequest("顺延后整改", at(2), at(7)));
+        assertEquals(TaskStatus.IN_PROGRESS, response.task().status(),
+                "创始人作为当前 owner 且是唯一审核人本人，重提自审通过");
 
-        assertEquals(TaskStatus.IN_PROGRESS, response.task().status());
+        // 旧 creator 复职不恢复负责人身份，不能凭创建身份重提。
+        fixture.orgFacts.person(员工, Role.EMPLOYEE, true, 10, 20);
+        assertEquals(ErrorCode.FORBIDDEN, assertThrows(ApiException.class,
+                () -> fixture.service.resubmit(员工, id,
+                        editRequest("旧创建人重提", at(2), at(7)))).getCode());
     }
 
     @Test

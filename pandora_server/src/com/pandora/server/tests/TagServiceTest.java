@@ -208,6 +208,39 @@ class TagServiceTest {
     }
 
     @Test
+    @DisplayName("任务标签只允许当前负责人维护，已完成任务拒绝且不改关系")
+    void taskTagMaintenanceUsesCurrentResponsibleAndFreezesCompleted() {
+        TaskFixture fixture = new TaskFixture();
+        FakeTagRepository taskTags = new FakeTagRepository();
+        Tag tag = taskTags.addTag(9L, "责任标签", "#123456");
+        TargetAccess realTargets = new TargetAccess(
+                mock(EntityManager.class), fixture.repository, fixture.taskPermission,
+                mock(JournalAccess.class), mock(UserFactsPort.class), mock(BusinessDate.class));
+        TagService subject = new TagService(taskTags, realTargets,
+                com.pandora.server.services.AdminAuditRecorder.NOOP, null);
+
+        long taskId = fixture.service.create(TaskFixture.员工,
+                TaskFixture.createRequest("标签责任", TaskFixture.at(1), TaskFixture.at(5))).task().id();
+
+        assertEquals("FORBIDDEN", assertThrows(BusinessException.class, () ->
+                subject.mark(actor(TaskFixture.队长, Role.TEAM_LEAD), TargetType.TASK,
+                        taskId, 9L, true)).code());
+        assertTrue(taskTags.relations().isEmpty(), "非负责人不得写标签关系");
+
+        subject.mark(actor(TaskFixture.员工, Role.EMPLOYEE), TargetType.TASK, taskId, 9L, true);
+        assertEquals(1, taskTags.relations().size());
+
+        fixture.service.review(TaskFixture.队长, taskId, com.pandora.server.requests.TaskReviewRequest.ReviewDecision.ACCEPT);
+        fixture.service.terminate(TaskFixture.员工, taskId);
+        fixture.service.review(TaskFixture.队长, taskId, com.pandora.server.requests.TaskReviewRequest.ReviewDecision.ACCEPT);
+        assertEquals("STATE_CONFLICT", assertThrows(BusinessException.class, () ->
+                subject.mark(actor(TaskFixture.员工, Role.EMPLOYEE), TargetType.TASK,
+                        taskId, 9L, false)).code());
+        assertEquals(1, taskTags.relations().size(), "冻结任务不得删除既有标签关系");
+        assertFalse(taskTags.relations().get(0).isDisabled());
+    }
+
+    @Test
     @DisplayName("非创始人员工仍可给有编辑权限的目标选择标签")
     void nonFounderCanStillMarkTargets() {
         var employee = actor(7, Role.EMPLOYEE);

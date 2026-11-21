@@ -231,10 +231,27 @@ class AnnotationMysqlTest {
     }
     @Test void identicalNumericTaskAndJournalIdsHaveSeparateCommentThreads() {
         var owner = users.create(Role.ADMIN);
-        long id = owner.id();
-        jdbc.update("insert into journal(id,content,creator_id,business_date,disabled) values(?,?,?,?,false)",id,"同号日志",owner.id(),dates.today());
-        jdbc.update("insert into task(id,name,creator_id,start_time,end_time,status,created_time,disabled) "
-                + "values(?,?,?,'2026-10-01','2026-11-01','IN_PROGRESS','2026-10-01',false)",id,"同号任务",owner.id());
+        // 当前任务模型不再有独立 disabled；同号目标用真实任务行 + 有效部门，
+        // 仍只验证 task/journal 两个目标线程按 TargetType 隔离。
+        TestDatabaseFixtures.upsertUser(jdbc, owner.id(),
+                "annotation-same-id-" + owner.id(), "同号管理员", "管理员");
+        long id = Math.max(
+                jdbc.queryForObject("select coalesce(max(id), 0) from journal", Long.class),
+                jdbc.queryForObject("select coalesce(max(id), 0) from task", Long.class)) + 1;
+        int departmentId = jdbc.queryForObject(
+                "select coalesce(max(dept_id), 0) + 1 from department", Integer.class);
+        jdbc.update("insert into department(dept_id, dept_name, status, created_at, updated_at) "
+                        + "values (?, ?, 'ENABLED', current_timestamp(3), current_timestamp(3))",
+                departmentId, "同号任务部门-" + id);
+        jdbc.update("insert into journal(id,content,creator_id,business_date,disabled) values(?,?,?,?,false)",
+                id, "同号日志", owner.id(), dates.today());
+        jdbc.update("""
+                insert into task(id, name, detail, creator_id, department_id, responsible_user_id,
+                                 start_time, end_time, status, all_day, effective_end_time,
+                                 notification_revision, created_time)
+                values (?, ?, ?, ?, ?, ?, '2026-10-01', '2026-11-01', 'IN_PROGRESS', false,
+                        '2026-11-01', 0, '2026-10-01')
+                """, id, "同号任务", "同号任务详情", owner.id(), departmentId, owner.id());
         comments.create(owner,new CommentWrite(TargetType.TASK,id,"任务讨论"));
         comments.create(owner,new CommentWrite(TargetType.JOURNAL,id,"日志讨论"));
         assertEquals(List.of("任务讨论"),comments.page(owner,TargetType.TASK,id,0,20).items().stream().map(CommentView::comment).toList());

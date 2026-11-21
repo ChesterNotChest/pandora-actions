@@ -1,13 +1,16 @@
 package com.pandora.server.tests;
 
+import com.pandora.server.controller.AdminTaskArchiveController;
 import com.pandora.server.controller.TaskController;
 import com.pandora.server.requests.PageResult;
 import com.pandora.server.requests.TaskCreateRequest;
 import com.pandora.server.requests.TaskDetailResponse;
 import com.pandora.server.requests.TaskSubmissionResponse;
+import com.pandora.server.requests.TaskSummaryResponse;
 import com.pandora.server.schema.Role;
 import com.pandora.server.schema.TaskStatus;
 import com.pandora.server.services.ApiException;
+import com.pandora.server.services.ErrorCode;
 import com.pandora.server.services.PermissionEvaluator.UserFact;
 import com.pandora.server.services.PermissionService;
 import com.pandora.server.services.TaskService;
@@ -28,6 +31,10 @@ import java.util.List;
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.not;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.eq;
@@ -48,7 +55,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  * 判权限、判状态前提属于服务层，由 {@link TaskServiceTest} 与 {@link TaskReviewTest}
  * 覆盖；本测试验的是「服务层给出 code 之后，对外的样子」。
  */
-@WebMvcTest(controllers = TaskController.class)
+@WebMvcTest(controllers = {TaskController.class, AdminTaskArchiveController.class})
 @Import(com.pandora.server.controller.ApiTimeJsonConfig.class)
 class TaskApiTest {
 
@@ -84,6 +91,10 @@ class TaskApiTest {
 
     @MockitoBean
     private PermissionService permissions;
+
+
+    /** 创建/派发资格直接走真实服务与组织事实替身；真实 SQL 另由 SQLite 专项覆盖。 */
+    private final TaskFixture fixture = new TaskFixture();
 
     /**
      * Web 切片不启动真实认证；身份解析由共享 {@link PermissionService} 负责，
@@ -135,6 +146,120 @@ class TaskApiTest {
         mockMvc.perform(get("/api/tasks/1").header(TaskController.AUTHORIZATION_HEADER, AUTHORIZATION))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.reviewEligible").value(true));
+    }
+
+    @Test
+    @DisplayName("管理员归档列表：部门节点与既有过滤原样交给服务层")
+    void adminArchiveListPassesDepartmentAndFiltersToService() throws Exception {
+        long admin = 1L;
+        when(permissions.currentActor(AUTHORIZATION)).thenReturn(new UserFact(admin, Role.ADMIN));
+        Instant start = Instant.parse("2026-09-30T16:00:00Z");
+        Instant end = Instant.parse("2026-10-31T15:59:59Z");
+        when(taskService.archived(eq(admin), any(), eq("历史"), eq(start), eq(end),
+                eq(11), isNull(), isNull(), eq(0), eq(20)))
+                .thenReturn(PageResult.of(List.of(), 0, 20, 0));
+
+        mockMvc.perform(get("/api/admin/tasks/archive")
+                        .header(AdminTaskArchiveController.AUTHORIZATION_HEADER, AUTHORIZATION)
+                        .param("status", "PENDING_REVIEW")
+                        .param("keyword", "历史")
+                        .param("rangeStart", "2026-10-01T00:00:00+08:00")
+                        .param("rangeEnd", "2026-10-31T23:59:59+08:00")
+                        .param("departmentId", "11"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.total").value(0));
+
+        verify(taskService).archived(eq(admin), eq(List.of(TaskStatus.PENDING_REVIEW)),
+                eq("历史"), eq(start), eq(end), eq(11), isNull(), isNull(), eq(0), eq(20));
+    }
+
+    @Test
+    @DisplayName("管理员归档详情：只经归档只读 service 读取")
+    void adminArchiveDetailUsesReadOnlyServiceProjection() throws Exception {
+        long admin = 1L;
+        when(permissions.currentActor(AUTHORIZATION)).thenReturn(new UserFact(admin, Role.ADMIN));
+        when(taskService.archivedDetail(admin, 1L)).thenReturn(SAMPLE);
+
+        mockMvc.perform(get("/api/admin/tasks/archive/1")
+                        .header(AdminTaskArchiveController.AUTHORIZATION_HEADER, AUTHORIZATION))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.id").value(1))
+                .andExpect(jsonPath("$.data.reviewEligible").value(false));
+
+        verify(taskService).archivedDetail(admin, 1L);
+    }
+
+    @Test
+    @DisplayName("归档读取不信任 x-role/x-id，缺少凭据仍返回 401")
+    void archiveDoesNotTrustSelfReportedIdentityHeaders() throws Exception {
+        mockMvc.perform(get("/api/admin/tasks/archive")
+                        .header("x-role", "ADMIN")
+                        .header("x-id", "1"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.error.code").value("UNAUTHENTICATED"));
+
+        verifyNoInteractions(taskService);
+    }
+
+    @Test
+    @DisplayName("归档读取按认证操作者交给 service，非管理员由 service 返回 403")
+    void archiveRejectsNonAdministratorAtServiceBoundary() throws Exception {
+        long founder = 2L;
+        when(permissions.currentActor(AUTHORIZATION)).thenReturn(new UserFact(founder, Role.FOUNDER));
+        when(taskService.archived(eq(founder), any(), any(), any(), any(), any(), any(), any(),
+                eq(0), eq(20))).thenThrow(ApiException.forbidden());
+
+        mockMvc.perform(get("/api/admin/tasks/archive")
+                        .header(AdminTaskArchiveController.AUTHORIZATION_HEADER, AUTHORIZATION)
+                        .header("x-role", "ADMIN"))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.error.code").value("FORBIDDEN"));
+
+        verify(taskService).archived(eq(founder), any(), any(), any(), any(), any(), any(), any(),
+                eq(0), eq(20));
+    }
+
+    @Test
+    @DisplayName("归档 departmentId 非正数由 service 返回 400 并定位字段")
+    void archiveRejectsNonPositiveDepartmentId() throws Exception {
+        long admin = 1L;
+        when(permissions.currentActor(AUTHORIZATION)).thenReturn(new UserFact(admin, Role.ADMIN));
+        when(taskService.archived(eq(admin), any(), any(), any(), any(), eq(0), any(), any(),
+                eq(0), eq(20)))
+                .thenThrow(ApiException.validation("departmentId", "部门标识必须为正整数"));
+
+        mockMvc.perform(get("/api/admin/tasks/archive")
+                        .header(AdminTaskArchiveController.AUTHORIZATION_HEADER, AUTHORIZATION)
+                        .param("departmentId", "0"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error.code").value("VALIDATION_FAILED"))
+                .andExpect(jsonPath("$.error.fields.departmentId").exists());
+    }
+
+    @Test
+    @DisplayName("归档 creatorId/responsibleUserId 非正数复用普通列表的 400 字段约定")
+    void archiveRejectsNonPositiveIdentityFilters() throws Exception {
+        long admin = 1L;
+        when(permissions.currentActor(AUTHORIZATION)).thenReturn(new UserFact(admin, Role.ADMIN));
+        when(taskService.archived(eq(admin), any(), any(), any(), any(), any(), eq(-1L), any(),
+                eq(0), eq(20)))
+                .thenThrow(ApiException.validation("creatorId", "创建人筛选必须为正整数"));
+        when(taskService.archived(eq(admin), any(), any(), any(), any(), any(), any(), eq(-1L),
+                eq(0), eq(20)))
+                .thenThrow(ApiException.validation("responsibleUserId", "负责人筛选必须为正整数"));
+
+        mockMvc.perform(get("/api/admin/tasks/archive")
+                        .header(AdminTaskArchiveController.AUTHORIZATION_HEADER, AUTHORIZATION)
+                        .param("creatorId", "-1"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error.code").value("VALIDATION_FAILED"))
+                .andExpect(jsonPath("$.error.fields.creatorId").exists());
+        mockMvc.perform(get("/api/admin/tasks/archive")
+                        .header(AdminTaskArchiveController.AUTHORIZATION_HEADER, AUTHORIZATION)
+                        .param("responsibleUserId", "-1"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error.code").value("VALIDATION_FAILED"))
+                .andExpect(jsonPath("$.error.fields.responsibleUserId").exists());
     }
 
     @Test
@@ -521,5 +646,190 @@ class TaskApiTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.status").value("TO_BE_CLOSED"))
                 .andExpect(jsonPath("$.data.completedTime").isEmpty());
+    }
+
+    // ── 创建/派发的部门与目标人员资格 ─────────────────────────────
+
+    @Test
+    void createRequiresEffectiveDepartment() {
+        fixture.organization.user(TaskFixture.员工);
+        var created = fixture.service.create(TaskFixture.员工,
+                TaskFixture.createRequest("有效部门创建", TaskFixture.at(1), TaskFixture.at(5),
+                        List.of(TaskFixture.员工), 10)).task();
+        assertEquals(Integer.valueOf(10), created.departmentId());
+        assertEquals(TaskFixture.员工, created.creatorId());
+        assertEquals(TaskFixture.员工, created.responsibleUserId());
+
+        int tasks = fixture.repository.all().size();
+        int relations = fixture.taskUsers.all().size();
+        ApiException forged = assertThrows(ApiException.class, () -> fixture.service.create(
+                TaskFixture.员工, TaskFixture.createRequest("伪造部门", TaskFixture.at(1),
+                        TaskFixture.at(5), List.of(TaskFixture.员工), 11)));
+        assertEquals(ErrorCode.VALIDATION_FAILED, forged.getCode());
+        assertTrue(forged.getFields().containsKey("departmentId"));
+        assertEquals(tasks, fixture.repository.all().size());
+        assertEquals(relations, fixture.taskUsers.all().size());
+
+        fixture.orgFacts.person(901, Role.EMPLOYEE, true, 10, 99);
+        fixture.organization.user(901);
+        ApiException invalidNode = assertThrows(ApiException.class, () -> fixture.service.create(
+                901, TaskFixture.createRequest("错配团队", TaskFixture.at(1), TaskFixture.at(5),
+                        List.of(TaskFixture.员工), 10)));
+        assertEquals(ErrorCode.FORBIDDEN, invalidNode.getCode(),
+                "团队错配或停用成员没有创建资格，不能初始化任务负责人");
+        assertEquals(tasks, fixture.repository.all().size());
+        assertEquals(relations, fixture.taskUsers.all().size());
+    }
+
+    @Test
+    void rootCreateAndDispatchRejectMissingOrNullDepartment() {
+        fixture.organization.user(TaskFixture.员工);
+        for (long root : List.of(TaskFixture.管理员, TaskFixture.创始人)) {
+            int tasks = fixture.repository.all().size();
+            int relations = fixture.taskUsers.all().size();
+            for (TaskCreateRequest request : List.of(
+                    TaskFixture.createRequest("根缺省部门", TaskFixture.at(1), TaskFixture.at(5),
+                            List.of(TaskFixture.员工)),
+                    TaskFixture.createRequest("根显式空部门", TaskFixture.at(1), TaskFixture.at(5),
+                            List.of(TaskFixture.员工), (Integer) null))) {
+                ApiException failure = assertThrows(ApiException.class,
+                        () -> fixture.service.create(root, request));
+                assertEquals(ErrorCode.VALIDATION_FAILED, failure.getCode());
+                assertTrue(failure.getFields().containsKey("departmentId"));
+                assertEquals(tasks, fixture.repository.all().size(), "不写任务");
+                assertEquals(relations, fixture.taskUsers.all().size(), "不写关联或通知半套");
+            }
+        }
+    }
+
+    @Test
+    void rootDispatchUsesExplicitDepartment() {
+        fixture.organization.user(TaskFixture.员工);
+        var dispatched = fixture.service.create(TaskFixture.管理员,
+                TaskFixture.createRequest("顶层派发", TaskFixture.at(1), TaskFixture.at(5),
+                        List.of(TaskFixture.员工), 10)).task();
+        assertEquals(Integer.valueOf(10), dispatched.departmentId());
+        assertEquals(TaskFixture.管理员, dispatched.creatorId());
+        assertEquals(TaskFixture.管理员, dispatched.responsibleUserId());
+        assertEquals(List.of(TaskFixture.员工), dispatched.assigneeIds());
+        assertEquals(TaskStatus.PENDING_REVIEW, dispatched.status(),
+                "顶层派发不读取空部门，也不因派发自动通过");
+    }
+
+    @Test
+    void unaffiliatedEmployeeCannotCreateOrDispatchWithSuppliedDepartment() {
+        long unaffiliated = 900L;
+        fixture.orgFacts.person(unaffiliated, Role.EMPLOYEE, true, null, null);
+        fixture.organization.user(unaffiliated).user(TaskFixture.员工);
+        int tasks = fixture.repository.all().size();
+        int relations = fixture.taskUsers.all().size();
+        for (List<Long> assignees : List.of(List.<Long>of(), List.of(TaskFixture.员工))) {
+            ApiException failure = assertThrows(ApiException.class, () -> fixture.service.create(
+                    unaffiliated, TaskFixture.createRequest("无部门绕过", TaskFixture.at(1),
+                            TaskFixture.at(5), assignees, 10)));
+            assertEquals(ErrorCode.VALIDATION_FAILED, failure.getCode());
+            assertTrue(failure.getFields().containsKey("departmentId"));
+        }
+        assertEquals(tasks, fixture.repository.all().size(), "不写任务");
+        assertEquals(relations, fixture.taskUsers.all().size(), "不写关联或通知");
+    }
+
+    @Test
+    void creatorAndResponsibleFiltersIntersectVisibleScope() {
+        long first = fixture.repository.seed(1, TaskFixture.队长, TaskStatus.IN_PROGRESS,
+                TaskFixture.atInstant(1), TaskFixture.atInstant(5), TaskFixture.atInstant(1),
+                null, 10, TaskFixture.员工).getId();
+        fixture.repository.seed(2, TaskFixture.员工, TaskStatus.IN_PROGRESS,
+                TaskFixture.atInstant(1), TaskFixture.atInstant(6), TaskFixture.atInstant(1),
+                null, 10, TaskFixture.队长);
+        long third = fixture.repository.seed(3, TaskFixture.队长, TaskStatus.IN_PROGRESS,
+                TaskFixture.atInstant(1), TaskFixture.atInstant(7), TaskFixture.atInstant(1),
+                null, 10, TaskFixture.队长).getId();
+
+        var byCreator = fixture.service.list(TaskFixture.老总, null, null, null, null,
+                false, null, false, false, TaskFixture.队长, null, 0, 20);
+        assertEquals(2, byCreator.total());
+        assertTrue(ids(byCreator).containsAll(List.of(first, third)));
+
+        var byResponsible = fixture.service.list(TaskFixture.老总, null, null, null, null,
+                false, null, false, false, null, TaskFixture.员工, 0, 20);
+        assertEquals(1, byResponsible.total());
+        assertEquals(List.of(first), ids(byResponsible));
+
+        var combined = fixture.service.list(TaskFixture.老总, null, null, null, null,
+                false, null, false, false, TaskFixture.队长, TaskFixture.员工, 0, 1);
+        assertEquals(1, combined.total(), "组合筛选与分页 total 使用同一可见集合");
+        assertEquals(List.of(first), ids(combined));
+    }
+
+    @Test
+    void identityFiltersDoNotGrantVisibility() {
+        fixture.orgFacts.department(11, 6L, true)
+                .team(21, 11, 6L, true)
+                .person(6, Role.EMPLOYEE, true, 11, 21);
+        long hidden = fixture.repository.seed(11, TaskFixture.员工, TaskStatus.IN_PROGRESS,
+                TaskFixture.atInstant(1), TaskFixture.atInstant(5), TaskFixture.atInstant(1),
+                null, 11, 6L).getId();
+        long visible = fixture.repository.seed(12, TaskFixture.员工, TaskStatus.IN_PROGRESS,
+                TaskFixture.atInstant(1), TaskFixture.atInstant(6), TaskFixture.atInstant(1),
+                null, 10, TaskFixture.员工).getId();
+
+        var byCreator = fixture.service.list(TaskFixture.员工, null, null, null, null,
+                false, null, false, false, TaskFixture.员工, null, 0, 20);
+        assertEquals(List.of(visible), ids(byCreator),
+                "历史创建人筛选只收窄可见集合，不返回跨部门任务");
+        var byResponsible = fixture.service.list(TaskFixture.员工, null, null, null, null,
+                false, null, false, false, null, TaskFixture.员工, 0, 20);
+        assertEquals(List.of(visible), ids(byResponsible));
+        var combined = fixture.service.list(TaskFixture.员工, null, null, null, null,
+                false, null, false, false, TaskFixture.员工, TaskFixture.员工, 0, 20);
+        assertEquals(List.of(visible), ids(combined));
+        assertEquals(ErrorCode.FORBIDDEN, assertThrows(ApiException.class,
+                () -> fixture.service.detail(TaskFixture.员工, hidden)).getCode(),
+                "身份筛选不改变单资源查看锚点");
+    }
+
+    @Test
+    void targetPersonFilterUsesCurrentAffiliationAndDoesNotGrantVisibility() {
+        fixture.orgFacts.department(11, 6L, true)
+                .team(21, 11, 6L, true)
+                .person(6, Role.EMPLOYEE, true, 11, 21);
+        long oldDepartment = fixture.repository.seed(21, 6L, TaskStatus.IN_PROGRESS,
+                TaskFixture.atInstant(1), TaskFixture.atInstant(5), TaskFixture.atInstant(1),
+                null, 10, 6L).getId();
+        long newDepartment = fixture.repository.seed(22, 6L, TaskStatus.IN_PROGRESS,
+                TaskFixture.atInstant(1), TaskFixture.atInstant(6), TaskFixture.atInstant(1),
+                null, 11, 6L).getId();
+        fixture.taskUsers.seed(oldDepartment, TaskFixture.员工, 3);
+        fixture.taskUsers.seed(newDepartment, TaskFixture.员工, null);
+
+        assertEquals(List.of(oldDepartment), ids(targetList(TaskFixture.创始人, TaskFixture.员工)));
+
+        fixture.orgFacts.person(TaskFixture.员工, Role.EMPLOYEE, true, 11, 21);
+        assertEquals(List.of(newDepartment), ids(targetList(TaskFixture.创始人, TaskFixture.员工)),
+                "调岗后立即排除旧部门保留关联");
+
+        fixture.orgFacts.person(TaskFixture.员工, Role.EMPLOYEE, true, 10, 20);
+        assertEquals(List.of(oldDepartment), ids(targetList(TaskFixture.创始人, TaskFixture.员工)),
+                "人员回到原部门后既有普通关联依法恢复");
+
+        fixture.taskUsers.rowOf(oldDepartment, TaskFixture.员工).disable();
+        fixture.orgFacts.person(TaskFixture.员工, Role.EMPLOYEE, true, 11, 21);
+        fixture.orgFacts.person(TaskFixture.员工, Role.EMPLOYEE, true, 10, 20);
+        assertTrue(targetList(TaskFixture.创始人, TaskFixture.员工).items().isEmpty(),
+                "显式失效的关联不能因资格恢复而复活");
+        var removed = fixture.taskUsers.rowOf(oldDepartment, TaskFixture.员工);
+        assertTrue(removed.isDisabled());
+        assertNull(removed.getDisplayOrder(),
+                "显式移除按既有合同清空展示顺序，但关系行仍保留且不能复活");
+    }
+
+    private PageResult<TaskSummaryResponse> targetList(long actor, long target) {
+        return fixture.service.list(actor, null, null, null, null,
+                false, target, false, false, null, null, 0, 20);
+    }
+
+    private static List<Long> ids(PageResult<TaskSummaryResponse> page) {
+        return page.items().stream().map(TaskSummaryResponse::id).toList();
     }
 }

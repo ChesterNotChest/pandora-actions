@@ -1,58 +1,96 @@
 package com.pandora.server.tests;
 
 import com.pandora.server.requests.TaskHistoryDtos.*;
-import com.pandora.server.repositories.TaskRepository;
+import com.pandora.server.repositories.*;
+import com.pandora.server.adapters.*;
+import com.pandora.server.ports.*;
 import com.pandora.server.requests.TagWrite;
 import com.pandora.server.requests.TagView;
+import com.pandora.server.controller.GlobalExceptionHandler;
+import com.pandora.server.controller.TaskHistoryController;
 import com.pandora.server.schema.*;
 import com.pandora.server.services.*;
 import com.pandora.server.services.PermissionEvaluator.UserFact;
+import com.pandora.server.tests.focused.FocusedTaskMysqlApplication;
 import org.junit.jupiter.api.*;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.jdbc.test.autoconfigure.AutoConfigureTestDatabase;
+import org.springframework.boot.test.context.TestConfiguration;
+import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
-import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
-import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.setup.MockMvcBuilders;
+import org.springframework.transaction.annotation.Propagation;
+import org.springframework.transaction.annotation.Transactional;
+import jakarta.persistence.EntityManager;
+import java.time.*;
+import java.util.*;
+import java.util.concurrent.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
-import java.time.LocalDateTime;
-import java.util.*;
-import java.util.concurrent.*;
 import static org.junit.jupiter.api.Assertions.*;
 
-@SpringBootTest
+@SpringBootTest(classes = FocusedTaskMysqlApplication.class, webEnvironment = SpringBootTest.WebEnvironment.NONE, properties = {
+        "spring.config.import=",
+        "spring.flyway.enabled=false",
+        "spring.jpa.hibernate.ddl-auto=none",
+        "spring.datasource.hikari.maximum-pool-size=4"
+})
+@AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
 @ActiveProfiles("test")
 @EnabledIfEnvironmentVariable(named="PANDORA_MYSQL_TEST",matches="true")
-@Import(ModuleTestConfiguration.class)
-@AutoConfigureMockMvc
+@Import({ModuleTestConfiguration.class, TaskHistoryMysqlTest.Beans.class})
+@Transactional(propagation = Propagation.NOT_SUPPORTED)
 class TaskHistoryMysqlTest {
+
     @Autowired TaskHistoryService history;
     @Autowired TaskService tasks;
     @Autowired TaskRepository taskRepository;
     @Autowired TaskResponsibleSuccession succession;
     @Autowired TagService tags;
     @Autowired JdbcTemplate jdbc;
+    @Autowired org.springframework.transaction.PlatformTransactionManager transactionManager;
     @Autowired ModuleTestConfiguration.TestUsers users;
-    @Autowired MockMvc http;
-    @MockitoSpyBean TaskVersionRecorder recorder;
+    @Autowired TaskVersionRecorder recorder;
+    MockMvc http;
     final Set<Long> taskIds=new HashSet<>(), userIds=new HashSet<>(), tagIds=new HashSet<>();
-    UserFact admin;
+    UserFact admin, founder;
+    String adminToken, founderToken;
     static LocalDateTime at(int hour) { return LocalDateTime.of(2026,11,6,hour,17); }
     UserFact user(Role role) {
         var value=users.create(role); userIds.add(value.id());
-        TestDatabaseFixtures.upsertUser(jdbc,value.id(),"history_"+UUID.randomUUID(),"历史测试人员",role==Role.ADMIN?"管理员":"员工");
+        TestDatabaseFixtures.upsertUser(jdbc,value.id(),"history_"+UUID.randomUUID(),"历史测试人员",
+                role==Role.ADMIN?"管理员":role==Role.FOUNDER?"创始人":"员工");
+        if (role != Role.ADMIN && role != Role.FOUNDER) {
+            jdbc.update("update app_user set department_id=9100, team_id=null where user_id=?", value.id());
+        }
         return value;
     }
-    @BeforeEach void setup() { TestDatabaseFixtures.requireIsolatedDatabase(jdbc); admin=user(Role.ADMIN); }
+    @BeforeEach void setup() {
+        TestDatabaseFixtures.requireIsolatedDatabase(jdbc);
+        jdbc.update("insert ignore into department(dept_id,dept_name,leader_id,status) "
+                + "values (9100,'历史测试部',null,'ENABLED')");
+        founder=user(Role.FOUNDER);
+        admin=user(Role.ADMIN);
+        founderToken=users.authorization(founder);
+        adminToken=users.authorization(admin);
+        var permissions=mock(PermissionService.class);
+        when(permissions.currentActor(isNull())).thenThrow(
+                new BusinessException("UNAUTHENTICATED",401,"身份验证失败，请重新登录"));
+        when(permissions.currentActor(founderToken)).thenReturn(founder);
+        when(permissions.currentActor(adminToken)).thenReturn(admin);
+        http=MockMvcBuilders.standaloneSetup(new TaskHistoryController(history,permissions))
+                .setControllerAdvice(new GlobalExceptionHandler()).build();
+    }
     long create() { return create("历史原文"); }
     long create(String name) {
-        long id=tasks.create(admin.id(),TaskFixture.createRequest(name,at(8),at(10),List.of())).task().id();
+        long id=tasks.create(admin.id(),TaskFixture.createRequest(name,at(8),at(10),null,9100)).task().id();
         taskIds.add(id); return id;
     }
     void edit(long id,String name) { tasks.edit(admin.id(),id,TaskFixture.editRequest(name,at(9),at(11))); }
@@ -64,6 +102,9 @@ class TaskHistoryMysqlTest {
         return new TaskHistoryRestoreRequest(detail.version().id(),detail.currentToken(),people,tag);
     }
     long count(long id) { return jdbc.queryForObject("select count(*) from task_version where task_id=?",Long.class,id); }
+    org.springframework.transaction.support.TransactionTemplate tx() {
+        return new org.springframework.transaction.support.TransactionTemplate(transactionManager);
+    }
     @AfterEach void cleanup() {
         reset(recorder);
         for(long id:taskIds) {
@@ -85,6 +126,44 @@ class TaskHistoryMysqlTest {
     }
     // 修改输入：改本方法 create() 生成的基础任务、两次 edit(id,"第二版") 的名称，以及 versions(...) 的页码和每页条数。
     // 基础名称“历史原文”和时间 at(8)/at(10) 由本类 create() 经 TaskFixture.createRequest 生成；编辑时间 at(9)/at(11) 由 edit() 经 TaskFixture.editRequest 生成。
+    @Test void versionChainCoversCreateEditReviewAndResubmitThroughAuditRecorder() {
+        var employee=user(Role.EMPLOYEE);
+        long id=tasks.create(employee.id(),TaskFixture.createRequest(
+                "版本链",at(8),at(10),null,9100)).task().id();
+        taskIds.add(id);
+        tasks.edit(employee.id(),id,TaskFixture.editRequest("版本链编辑",at(9),at(11)));
+        tasks.review(founder.id(),id,com.pandora.server.requests.TaskReviewRequest.ReviewDecision.REJECT);
+        tasks.resubmit(employee.id(),id,TaskFixture.editRequest("版本链重提",at(10),at(12)));
+        tasks.review(founder.id(),id,com.pandora.server.requests.TaskReviewRequest.ReviewDecision.ACCEPT);
+
+        assertEquals(5,count(id));
+        assertEquals(List.of("TASK_REVIEW","TASK_RESUBMIT","TASK_REVIEW","TASK_UPDATE","TASK_CREATE"),
+                jdbc.queryForList("select action_code from task_version where task_id=? "
+                        + "order by version_no desc", String.class, id));
+    }
+
+    @Test void largeVersionPageOffsetsAreNotTruncatedForOrdinaryOrArchivedHistory() {
+        long id=create();
+        assertEquals(1, history.versions(admin,id,0,100).items().size());
+        var farPage=history.versions(admin,id,30_000_000,100);
+        assertTrue(farPage.items().isEmpty());
+        assertEquals(1, farPage.total());
+        assertTrue(farPage.last());
+
+        int archivedDept=90000+Math.floorMod(UUID.randomUUID().hashCode(),10000);
+        jdbc.update("insert into department(dept_id,dept_name,leader_id,status) values (?,?,?,?)",
+                archivedDept,"大页归档部",null,"ENABLED");
+        long archived=tasks.create(admin.id(),TaskFixture.createRequest(
+                "大页归档",at(8),at(10),null,archivedDept)).task().id();
+        taskIds.add(archived);
+        jdbc.update("update department set status='DISABLED' where dept_id=?",archivedDept);
+        assertEquals(1, history.archivedVersions(admin,archived,0,100).items().size());
+        var archivedFar=history.archivedVersions(admin,archived,30_000_000,100);
+        assertTrue(archivedFar.items().isEmpty());
+        assertEquals(1, archivedFar.total());
+        assertTrue(archivedFar.last());
+    }
+
     @Test void recordsImmutableVersionsAndDeduplicates() {
         long id=create(); assertEquals(1,count(id));
         var original=oldest(id); edit(id,"第二版"); edit(id,"第二版");
@@ -153,17 +232,22 @@ class TaskHistoryMysqlTest {
     @Test void versionSnapshotReadsExistingTaskAndRejectsMissingIdentifiers() {
         long id=create();
         assertEquals("历史原文",recorder.snapshot(id).name());
-        assertEquals("历史原文",recorder.lockedSnapshot(id).name());
+        assertEquals("历史原文",tx().execute(status -> recorder.lockedSnapshot(id).name()));
         assertEquals("NOT_FOUND",assertThrows(BusinessException.class,
                 ()->recorder.snapshot(999999L)).code());
-        assertEquals("NOT_FOUND",assertThrows(BusinessException.class,
-                ()->recorder.lockedSnapshot(999999L)).code());
+        tx().executeWithoutResult(status -> assertEquals("NOT_FOUND",
+                assertThrows(BusinessException.class,
+                        ()->recorder.lockedSnapshot(999999L)).code()));
     }
     @Test void versionSnapshotPreservesAllDayOriginalTimeDirectly() {
-        long id=tasks.create(admin.id(),TaskFixture.createRequest("全天历史",at(8),at(9),true)).task().id();
+        long id=tasks.create(admin.id(), new com.pandora.server.requests.TaskCreateRequest(
+                "全天历史", "详情",
+                at(8).atOffset(java.time.ZoneOffset.ofHours(8)),
+                at(9).atOffset(java.time.ZoneOffset.ofHours(8)),
+                null, 9100, true, null)).task().id();
         taskIds.add(id);
         var snapshot=recorder.snapshot(id);
-        var locked=recorder.lockedSnapshot(id);
+        var locked=tx().execute(status -> recorder.lockedSnapshot(id));
         assertTrue(snapshot.allDay());
         assertEquals(snapshot.startTime(),locked.startTime());
         assertEquals(snapshot.endTime(),locked.endTime());
@@ -319,9 +403,9 @@ class TaskHistoryMysqlTest {
     // 用户由本类 user() 经 ModuleTestConfiguration.TestUsers 创建；改角色会改变 401/403/200 预期。
     @Test void httpRequiresAuthenticationAndAdministrator() throws Exception {
         http.perform(get("/api/admin/task-history")).andExpect(status().isUnauthorized());
-        http.perform(get("/api/admin/task-history").header("Authorization",users.authorization(user(Role.FOUNDER))))
+        http.perform(get("/api/admin/task-history").header("Authorization",founderToken))
                 .andExpect(status().isForbidden());
-        http.perform(get("/api/admin/task-history").header("Authorization",users.authorization(admin)))
+        http.perform(get("/api/admin/task-history").header("Authorization",adminToken))
                 .andExpect(status().isOk());
     }
     // 修改输入：改本方法 person=user(Role.EMPLOYEE)、TagWrite 的标签名/颜色、replaceAssignees/tags.mark 的有效关系、edit(id,"新内容") 与 restore 的 true/true 开关。
@@ -473,7 +557,7 @@ class TaskHistoryMysqlTest {
         int teamId = departmentId + 1;
         var head = user(Role.DEPARTMENT_HEAD);
         var employee = user(Role.EMPLOYEE);
-        var founder = user(Role.FOUNDER);
+        var founder = this.founder;
         jdbc.update("update app_user set department_id=?, team_id=null, position_name='部门老总' where user_id=?",
                 departmentId, head.id());
         jdbc.update("update app_user set department_id=?, team_id=?, position_name='员工' where user_id=?",
@@ -689,18 +773,175 @@ class TaskHistoryMysqlTest {
         }
     }
 
-    @Test void administratorRestoreOfEmployeeTaskUsesActorExemptionOnce() {
+    @Test void administratorWhoIsNotCurrentResponsibleCannotRestoreEmployeeTask() {
         var employee=user(Role.EMPLOYEE);
-        long id=tasks.create(employee.id(),TaskFixture.createRequest("员工原文",at(8),at(10),List.of())).task().id();
+        long id=tasks.create(employee.id(),TaskFixture.createRequest("员工原文",at(8),at(10),null,9100)).task().id();
         taskIds.add(id);
         tasks.edit(employee.id(),id,TaskFixture.editRequest("员工新版本",at(9),at(11)));
         var source=oldest(id);
         assertEquals("PENDING_REVIEW",source.snapshot().status());
-        var result=history.restore(admin,id,request(source,false,false));
-        assertEquals("IN_PROGRESS",result.snapshot().status());
-        assertEquals(employee.id(),result.snapshot().creatorId());
-        assertEquals("员工原文",result.snapshot().name());
-        assertEquals(3,count(id));
-        assertEquals(1,jdbc.queryForObject("select count(*) from business_audit_log where target_id=? and action_code='TASK_RESTORE' and success=true",Integer.class,id));
+        int before=(int)count(id);
+        assertEquals("FORBIDDEN",assertThrows(BusinessException.class,
+                ()->history.restore(admin,id,request(source,false,false))).code());
+        assertEquals("员工新版本",taskRepository.findById(id).orElseThrow().getName());
+        assertEquals(before,count(id));
+    }
+
+    @TestConfiguration(proxyBeanMethods = false)
+    static class Beans {
+        @Bean BusinessTime businessTime() {
+            return new BusinessTime(Clock.fixed(Instant.parse("2026-11-06T02:00:00Z"),
+                    ZoneId.of("Asia/Shanghai")), ZoneOffset.ofHours(8));
+        }
+
+        @Bean TaskOrganizationFacts taskOrganizationFacts(JdbcTemplate jdbc) {
+            return new TaskOrganizationJdbcAdapter(jdbc);
+        }
+
+        @Bean OrganizationHierarchy organizationHierarchy(TaskOrganizationFacts facts) {
+            return new OrganizationHierarchy(facts);
+        }
+
+        @Bean TaskReviewerResolver taskReviewerResolver(TaskOrganizationFacts facts,
+                                                        OrganizationHierarchy hierarchy) {
+            return new TaskReviewerResolver(facts, hierarchy);
+        }
+
+        @Bean TaskPermission taskPermission(TaskOrganizationFacts facts,
+                                            OrganizationHierarchy hierarchy,
+                                            TaskReviewerResolver reviewers,
+                                            TaskUserRepository taskUsers) {
+            return new TaskPermission(facts, hierarchy, reviewers, taskUsers);
+        }
+
+        @Bean OrganizationFacts organizationFacts(ModuleTestConfiguration.TestUsers users,
+                                                  JdbcTemplate jdbc) {
+            return new OrganizationFacts() {
+                public boolean userExists(long userId) { return users.find(userId).isPresent(); }
+                public Optional<UserFact> findUserFact(long userId) { return users.find(userId); }
+                public boolean teamExists(int teamId) {
+                    Integer n=jdbc.queryForObject("select count(*) from team where team_id=? and status='ENABLED'",
+                            Integer.class, teamId);
+                    return n != null && n > 0;
+                }
+                public Integer departmentOfTeam(int teamId) {
+                    return jdbc.query("select dept_id from team where team_id=?", (rs,n)->rs.getInt(1), teamId)
+                            .stream().findFirst().orElse(null);
+                }
+                public boolean userInDepartment(long userId, int departmentId) { return false; }
+                public boolean leadsDepartment(int departmentId, long userId) { return false; }
+                public boolean ownsTeam(int teamId, long userId) { return false; }
+            };
+        }
+
+        @Bean TagRepository tagRepository(EntityManager em) { return new TagRepository(em); }
+        @Bean BusinessAuditLogRepository businessAuditLogRepository(EntityManager em) {
+            return new BusinessAuditLogRepository(em);
+        }
+        @Bean JournalRepository journalRepository(EntityManager em) { return new JournalRepository(em); }
+        @Bean BusinessDate businessDate() {
+            return new BusinessDate(Clock.fixed(Instant.parse("2026-10-05T02:00:00Z"),
+                    ZoneOffset.UTC), "+08:00");
+        }
+        @Bean JournalAccess journalAccess() { return mock(JournalAccess.class); }
+        @Bean UserLifecycleLockPort userLifecycleLock() { return ignored -> { }; }
+        @Bean JournalWriter journalWriter(JournalRepository journals, UserFactsPort users,
+                                         JournalAccess access, BusinessDate dates,
+                                         UserLifecycleLockPort lock, TagRepository tags,
+                                         AdminAuditRecorder audit) {
+            return new JournalWriter(journals, users, access, dates, lock, tags, audit);
+        }
+        @Bean TaskVersionRepository taskVersionRepository(EntityManager em) {
+            return new TaskVersionRepository(em);
+        }
+
+        @Bean AuditAppender auditAppender(BusinessAuditLogRepository logs,
+                                          AuditActorFactsPort actors, BusinessTime time) {
+            return new AuditAppender(logs, actors, time);
+        }
+
+        @Bean AuditFailureWriter auditFailureWriter(AuditAppender appender) {
+            return new AuditFailureWriter(appender);
+        }
+
+        @Bean AdminAuditRecorder adminAuditRecorder(AuditAppender appender,
+                                                    AuditFailureWriter writer) {
+            return new JpaAdminAuditRecorder(appender, writer);
+        }
+
+        @Bean TaskNotificationService taskNotificationService() {
+            return mock(TaskNotificationService.class);
+        }
+
+        @Bean TaskVersionRecorder taskVersionRecorder(JdbcTemplate jdbc, EntityManager em,
+                                                      BusinessTime time,
+                                                      AuditActorFactsPort actors,
+                                                      TaskRepository tasks,
+                                                      TaskVersionRepository versions) {
+            return spy(new TaskVersionRecorder(jdbc, em, time, actors, tasks, versions));
+        }
+
+        @Bean TaskReviewReopener taskReviewReopener(TaskRepository tasks,
+                                                    TaskPermission permission,
+                                                    TaskNotificationService notifications) {
+            return new TaskReviewReopener(tasks, permission, notifications);
+        }
+
+        @Bean TagProjection tagProjection(TagRepository tags) { return new TagProjection(tags); }
+
+        @Bean TaskUserService taskUserService(TaskUserRepository relations, TaskRepository tasks,
+                                              TaskPermission permission,
+                                              OrganizationFacts organization,
+                                              BusinessTime time, TagProjection projection,
+                                              AdminAuditRecorder audit,
+                                              TaskNotificationService notifications) {
+            return new TaskUserService(relations, tasks, permission, organization, time,
+                    ignored -> { }, projection, audit, notifications);
+        }
+
+        @Bean TargetAccess targetAccess(EntityManager em, TaskRepository tasks,
+                                        TaskPermission permission, JournalAccess journalAccess,
+                                        UserFactsPort users, BusinessDate businessDate) {
+            return new TargetAccess(em, tasks, permission, journalAccess, users, businessDate);
+        }
+
+        @Bean TagService tagService(TagRepository tags, TargetAccess targets,
+                                    AdminAuditRecorder audit, TaskReviewReopener review) {
+            return new TagService(tags, targets, audit, review);
+        }
+
+        @Bean TaskService taskService(TaskRepository tasks, TaskPermission permission,
+                                      TaskOrganizationFacts facts,
+                                      OrganizationHierarchy hierarchy,
+                                      TaskReviewerResolver reviewers,
+                                      TaskUserService taskUsers, BusinessTime time,
+                                      TagProjection projection, TagRepository tagRepository,
+                                      AdminAuditRecorder audit,
+                                      TaskNotificationService notifications) {
+            return new TaskService(tasks, permission, facts, hierarchy, reviewers, taskUsers,
+                    time, projection, tagRepository, audit, notifications);
+        }
+
+        @Bean TaskHistoryService taskHistoryService(JdbcTemplate jdbc,
+                                                    TaskVersionRecorder versions,
+                                                    TaskVersionRepository versionRows,
+                                                    TaskRepository tasks, TaskService taskService,
+                                                    TaskUserService taskUsers, TagService tags,
+                                                    TagRepository tagRepository,
+                                                    TaskReviewReopener review,
+                                                    AdminAuditRecorder audit, EntityManager em,
+                                                    BusinessTime time, TaskPermission permission,
+                                                    TaskOrganizationFacts organization) {
+            return new TaskHistoryService(jdbc, versions, versionRows, tasks, taskService,
+                    taskUsers, tags, tagRepository, review, audit, em, time, permission,
+                    organization);
+        }
+
+        @Bean TaskResponsibleSuccession taskResponsibleSuccession(TaskRepository tasks,
+                                                                  TaskOrganizationFacts facts,
+                                                                  OrganizationHierarchy hierarchy,
+                                                                  TaskVersionRecorder versions) {
+            return new TaskResponsibleSuccessionService(tasks, facts, hierarchy, versions);
+        }
     }
 }

@@ -2,18 +2,17 @@ package com.pandora.server.services;
 
 import com.pandora.server.ports.AuditActorFactsPort;
 import com.pandora.server.repositories.TaskRepository;
+import com.pandora.server.repositories.TaskVersionRepository;
 import com.pandora.server.requests.TaskHistoryDtos.*;
 import com.pandora.server.schema.AuditAction;
 import com.pandora.server.schema.Task;
+import com.pandora.server.schema.TaskVersion;
 import jakarta.persistence.EntityManager;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
 import tools.jackson.databind.json.JsonMapper;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
-import java.sql.ResultSet;
-import java.sql.SQLException;
-import java.sql.Timestamp;
 import java.util.*;
 
 @Component
@@ -24,13 +23,12 @@ public class TaskVersionRecorder {
     private final BusinessTime time;
     private final AuditActorFactsPort actors;
     private final TaskRepository tasks;
+    private final TaskVersionRepository versions;
     public TaskVersionRecorder(JdbcTemplate jdbc, EntityManager em, BusinessTime time,
-                               AuditActorFactsPort actors, TaskRepository tasks) {
+                               AuditActorFactsPort actors, TaskRepository tasks,
+                               TaskVersionRepository versions) {
         this.jdbc=jdbc; this.em=em; this.time=time; this.actors=actors; this.tasks=tasks;
-    }
-    static String instant(ResultSet rs, String column) throws SQLException {
-        Timestamp value=rs.getTimestamp(column);
-        return value==null ? null : value.toInstant().toString();
+        this.versions=versions;
     }
     public TaskHistorySnapshot snapshot(long taskId) {
         Task task = tasks.findById(taskId).orElseThrow(BusinessException::notFound);
@@ -84,20 +82,19 @@ public class TaskVersionRecorder {
         Task current = tasks.findByIdForUpdate(taskId).orElseThrow(BusinessException::notFound);
         var value=snapshot(current,true);
         String hash=token(value);
-        var last=jdbc.queryForList("select id,version_no,content_hash,snapshot_json from task_version where task_id=? order by version_no desc limit 1 for update",taskId);
+        TaskVersion last=versions.findLatestForUpdate(taskId).orElse(null);
         long version=1;
         String summary=action==AuditAction.TASK_CREATE ? "创建任务" : "开始记录任务版本";
-        if(!last.isEmpty()) {
-            var row=last.get(0);
-            if(sourceVersion==null && hash.equals(row.get("content_hash"))) return ((Number)row.get("id")).longValue();
-            version=((Number)row.get("version_no")).longValue()+1;
-            summary=changes(decode((String)row.get("snapshot_json")),value);
+        if(last!=null) {
+            if(sourceVersion==null && hash.equals(last.getContentHash())) return last.getId();
+            version=last.getVersionNo()+1;
+            summary=changes(decode(last.getSnapshotJson()),value);
         }
         if(sourceVersion!=null) summary="恢复历史版本";
         var actor=actors.find(actorId).orElseThrow(() -> new IllegalStateException("版本操作者不存在"));
-        jdbc.update("insert into task_version(task_id,version_no,recorded_at,actor_user_id,actor_name,action_code,source_version_id,change_summary,snapshot_json,content_hash) values(?,?,?,?,?,?,?,?,?,?)",
-                taskId,version,Timestamp.from(time.now()),actorId,actor.name(),action.name(),sourceVersion,summary,encode(value),hash);
-        return jdbc.queryForObject("select id from task_version where task_id=? and version_no=?",Long.class,taskId,version);
+        TaskVersion saved=versions.append(new TaskVersion(taskId,version,time.now(),actorId,
+                actor.name(),action.name(),sourceVersion,summary,encode(value),hash));
+        return saved.getId();
     }
     private static String changes(TaskHistorySnapshot a,TaskHistorySnapshot b) {
         List<String> fields=new ArrayList<>();

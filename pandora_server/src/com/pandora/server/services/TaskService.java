@@ -91,8 +91,10 @@ public class TaskService {
     public TaskSubmissionResponse create(long actorId, TaskCreateRequest request) {
         AuditEvent failure = AuditEvent.failure(actorId, AuditAction.TASK_CREATE, null, AuditSnapshot.empty());
         try {
-            requireCreatableBy(actorId);
+            // 先解析/校验部门：无部门普通人员与根用户未选部门都归 400
+            // VALIDATION_FAILED(departmentId)，只有组织资格本身无效才归 403。
             Integer departmentId = resolveCreationDepartment(actorId, request.departmentId());
+            requireCreatableBy(actorId);
             Instant startTime = apiInstant(request.startTime(), "startTime");
             Instant endTime = apiInstant(request.endTime(), "endTime");
             boolean allDay = request.allDayOrDefault();
@@ -224,8 +226,8 @@ public class TaskService {
      * 任务集合读取。查看范围、状态、关键词、日期、目标人员、我的任务、创建人与
      * 负责人筛选全部进入同一条仓储查询，分页和 total 同源。
      *
-     * <p>{@code personalOrder} 为既有置顶合同的入口；当前阶段沿用统一四键排序，
-     * 置顶专用查询在后续任务中接入，不能用取回后重排破坏分页。
+     * <p>{@code personalOrder} 为既有置顶合同入口：过滤后在 SQL 内先比较本人有效置顶，
+     * 再按原四键排序，最后分页；{@code countQuery} 仍只数同一过滤集合，不能取回后重排。
      */
     @Transactional(readOnly = true)
     public PageResult<TaskSummaryResponse> list(long actorId,
@@ -265,6 +267,9 @@ public class TaskService {
                 throw ApiException.forbidden();
             }
         }
+        TaskPermission.TargetAssociationScope targetScope = associatedUserId == null
+                ? TaskPermission.TargetAssociationScope.none()
+                : permission.targetAssociationScope(associatedUserId);
 
         List<TaskStatus> boundary = statuses == null || statuses.isEmpty()
                 ? List.of(TaskStatus.values())
@@ -298,7 +303,9 @@ public class TaskService {
                 scope.kind() == TaskViewScope.Kind.DEPARTMENT,
                 scope.kind() == TaskViewScope.Kind.TEAM,
                 viewDepartmentId, teamMemberIds, actorId,
-                associatedOnly, mineOnly, associatedUserId, creatorFilter, responsibleFilter,
+                associatedOnly, mineOnly, associatedUserId,
+                targetScope.valid(), targetScope.aboveDepartment(), targetScope.departmentId(),
+                creatorFilter, responsibleFilter,
                 usePins, usePins ? actorId : null,
                 PageRequest.of(page, size));
         List<TaskSummaryResponse> items = found.getContent().stream().map(this::summary).toList();
@@ -322,6 +329,7 @@ public class TaskService {
                                                     String keyword,
                                                     Instant rangeStart,
                                                     Instant rangeEnd,
+                                                    Integer departmentId,
                                                     Long creatorFilter,
                                                     Long responsibleFilter,
                                                     int page,
@@ -330,10 +338,19 @@ public class TaskService {
         Paging.requireValid(page, size);
         String normalizedKeyword = normalizeKeyword(keyword);
         requireValidQueryRange(rangeStart, rangeEnd);
+        if (departmentId != null && departmentId <= 0) {
+            throw ApiException.validation("departmentId", "部门标识必须为正整数");
+        }
+        if (creatorFilter != null && creatorFilter <= 0) {
+            throw ApiException.validation("creatorId", "创建人筛选必须为正整数");
+        }
+        if (responsibleFilter != null && responsibleFilter <= 0) {
+            throw ApiException.validation("responsibleUserId", "负责人筛选必须为正整数");
+        }
         List<TaskStatus> boundary = statuses == null || statuses.isEmpty()
                 ? List.of(TaskStatus.values()) : List.copyOf(statuses);
         List<com.pandora.server.requests.TaskSearchPerson> people =
-                normalizedKeyword == null ? List.of() : repository.findSearchPeople();
+                normalizedKeyword == null ? List.of() : repository.findArchivedSearchPeople();
         List<Long> searchUserIds = people.stream()
                 .filter(person -> TaskKeywordMatcher.matches(person, normalizedKeyword))
                 .map(com.pandora.server.requests.TaskSearchPerson::id).toList();
@@ -344,7 +361,7 @@ public class TaskService {
                 rangeStart, rangeEnd,
                 rangeStart == null ? null : time.startOfDay(time.dateOf(rangeStart)),
                 rangeEnd == null ? null : time.startOfDay(time.dateOf(rangeEnd).plusDays(1)),
-                creatorFilter, responsibleFilter, PageRequest.of(page, size));
+                departmentId, creatorFilter, responsibleFilter, PageRequest.of(page, size));
         List<TaskSummaryResponse> items = found.getContent().stream().map(this::summary).toList();
         return PageResult.of(tags.summaries(items), page, size, found.getTotalElements());
     }
@@ -621,7 +638,7 @@ public class TaskService {
     }
 
     private Integer requireActiveDepartment(int departmentId) {
-        if (hierarchy.activeDepartment(departmentId) == null) {
+        if (hierarchy.activeDepartment(departmentId).isEmpty()) {
             throw ApiException.validation("departmentId", "所选部门不存在或已归档");
         }
         return departmentId;

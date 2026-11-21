@@ -46,8 +46,9 @@ public class TaskPermission {
     }
 
     /**
-     * 创建资格只要求在职且有有效部门；根用户必须显式选择部门，候选池普通成员不能创建。
-     * 具体部门选择与归属校验由任务服务在写入事务内完成。
+     * 创建资格只要求在职且当前人员节点有效；根用户必须显式选择部门，候选池普通
+     * 成员与部门/团队错配、停用成员不能创建。具体部门选择与归属校验由任务服务
+     * 在写入事务内完成，并在这里之后用同一条组织事实复核。
      */
     public boolean canCreate(long actorId) {
         TaskOrganizationFacts.Person actor = facts.findPerson(actorId).orElse(null);
@@ -57,8 +58,10 @@ public class TaskPermission {
         if (OrganizationHierarchy.isRootRole(actor.role())) {
             return true;
         }
+        // 普通成员必须已有有效部门节点：停用/归档部门、部门团队错配或停用团队
+        // 都不产生可初始化的任务负责人；候选池无部门人员由服务层给部门校验错误。
         return actor.departmentId() != null
-                && hierarchy.activeDepartment(actor.departmentId()).isPresent();
+                && hierarchy.hasEffectiveAffiliation(actor);
     }
 
     /** 查看锚点并集；任务所属部门已删除时普通读取一律 false。 */
@@ -157,6 +160,52 @@ public class TaskPermission {
             return false;
         }
         return hierarchy.personAnchorHit(targetUserId, actorId);
+    }
+
+    /**
+     * 目标人员有效关联的只读 SQL 范围。
+     *
+     * <p>由同一 {@link TaskOrganizationFacts}/{@link OrganizationHierarchy} 事实导出：
+     * 在职根用户位于所有部门之上；普通成员必须已有有效部门节点；无部门候选池、
+     * 停用部门/团队、部门团队错配都不构成目标关联范围。仓储只消费这里的布尔/部门
+     * 参数，不复制另一棵组织树、不读取 rank，也不把目标组织事实落库。
+     */
+    public TargetAssociationScope targetAssociationScope(long targetUserId) {
+        TaskOrganizationFacts.Person target = facts.findPerson(targetUserId).orElse(null);
+        if (target == null || !target.active()) {
+            return TargetAssociationScope.none();
+        }
+        if (OrganizationHierarchy.isRootRole(target.role())) {
+            return TargetAssociationScope.aboveDepartmentScope();
+        }
+        if (target.departmentId() == null || !hierarchy.hasEffectiveAffiliation(target)) {
+            return TargetAssociationScope.none();
+        }
+        return TargetAssociationScope.department(target.departmentId());
+    }
+
+    /** SQL 目标关联范围；{@code valid=false} 时任何目标任务都不应命中。 */
+    public record TargetAssociationScope(boolean valid,
+                                         boolean aboveDepartment,
+                                         Integer departmentId) {
+
+        public TargetAssociationScope {
+            if (!valid) {
+                departmentId = null;
+            }
+        }
+
+        public static TargetAssociationScope none() {
+            return new TargetAssociationScope(false, false, null);
+        }
+
+        public static TargetAssociationScope aboveDepartmentScope() {
+            return new TargetAssociationScope(true, true, null);
+        }
+
+        public static TargetAssociationScope department(Integer departmentId) {
+            return new TargetAssociationScope(true, false, departmentId);
+        }
     }
 
     /**

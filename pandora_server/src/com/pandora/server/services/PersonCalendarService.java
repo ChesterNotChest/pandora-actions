@@ -63,19 +63,25 @@ public class PersonCalendarService {
         if (!scope.allowed()) {
             return response(target, targetMonth, 0, 0);
         }
+        TaskPermission.TargetAssociationScope targetScope =
+                permission.targetAssociationScope(personId);
         List<Long> teamMemberIds = scope.teamMemberIds().isEmpty()
                 ? List.of(-1L) : scope.teamMemberIds();
         Integer viewDepartmentId = scope.departmentId() == null ? -1 : scope.departmentId();
         Instant from = time.startOfMonth(targetMonth);
         Instant to = time.startOfNextMonth(targetMonth);
         long completed = tasks.countTargetTasksInWindow(
-                List.of(TaskStatus.CLOSED), personId, from, to,
+                List.of(TaskStatus.CLOSED), personId,
+                targetScope.valid(), targetScope.aboveDepartment(), targetScope.departmentId(),
+                from, to,
                 scope.kind() == TaskPermission.TaskViewScope.Kind.ALL,
                 scope.kind() == TaskPermission.TaskViewScope.Kind.DEPARTMENT,
                 scope.kind() == TaskPermission.TaskViewScope.Kind.TEAM,
                 viewDepartmentId, teamMemberIds, actorId);
         long executable = tasks.countTargetTasksInWindow(
-                enteredExecution(), personId, from, to,
+                enteredExecution(), personId,
+                targetScope.valid(), targetScope.aboveDepartment(), targetScope.departmentId(),
+                from, to,
                 scope.kind() == TaskPermission.TaskViewScope.Kind.ALL,
                 scope.kind() == TaskPermission.TaskViewScope.Kind.DEPARTMENT,
                 scope.kind() == TaskPermission.TaskViewScope.Kind.TEAM,

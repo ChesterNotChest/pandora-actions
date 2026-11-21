@@ -13,15 +13,20 @@ import com.pandora.server.services.JournalWriter;
 import com.pandora.server.services.PermissionEvaluator.UserFact;
 import com.pandora.server.services.TagService;
 import com.pandora.server.services.TaskService;
+import com.pandora.server.tests.focused.FocusedTaskMysqlApplication;
 import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.jdbc.test.autoconfigure.AutoConfigureTestDatabase;
 import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
+import org.springframework.transaction.annotation.Propagation;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
 import java.util.Collections;
@@ -43,10 +48,17 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * 任何一条漏掉都会留下绕过审核的旁路；内容编辑另验审计详情记录的是重审后的
  * 真实状态，而不是持久化上下文里尚未刷新的旧状态。
  */
-@SpringBootTest
+@SpringBootTest(classes = FocusedTaskMysqlApplication.class, webEnvironment = SpringBootTest.WebEnvironment.NONE, properties = {
+        "spring.config.import=",
+        "spring.flyway.enabled=false",
+        "spring.jpa.hibernate.ddl-auto=none",
+        "spring.datasource.hikari.maximum-pool-size=4"
+})
+@AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
 @ActiveProfiles("test")
 @EnabledIfEnvironmentVariable(named = "PANDORA_MYSQL_TEST", matches = "true")
-@Import(ModuleTestConfiguration.class)
+@Import({ModuleTestConfiguration.class, TaskHistoryMysqlTest.Beans.class})
+@Transactional(propagation = Propagation.NOT_SUPPORTED)
 class TaskEditReviewMysqlTest {
 
     private static final String PREFIX = "编辑重审-" + UUID.randomUUID() + "-";
@@ -66,6 +78,12 @@ class TaskEditReviewMysqlTest {
 
     private static LocalDateTime at(int hour) {
         return LocalDateTime.of(2026, 10, 5, hour, 0);
+    }
+
+    @BeforeEach
+    void schemaFixture() {
+        jdbc.update("insert ignore into department(dept_id,dept_name,leader_id,status) "
+                + "values (9100,'编辑重审部',null,'ENABLED')");
     }
 
     @AfterEach
@@ -118,17 +136,31 @@ class TaskEditReviewMysqlTest {
     private UserFact fixtureUser(Role role) {
         UserFact user = users.create(role);
         userIds.add(user.id());
+        String position = switch (role) {
+            case ADMIN -> "管理员";
+            case FOUNDER -> "创始人";
+            case DEPARTMENT_HEAD -> "部门老总";
+            case TEAM_LEAD -> "团队长";
+            case EMPLOYEE -> "员工";
+        };
+        TestDatabaseFixtures.upsertUser(jdbc, user.id(), "edit_review_" + UUID.randomUUID(),
+                "编辑重审人员", position);
+        if (role == Role.DEPARTMENT_HEAD) {
+            jdbc.update("update app_user set department_id=9100, team_id=null where user_id=?",
+                    user.id());
+            jdbc.update("update department set leader_id=? where dept_id=9100", user.id());
+        } else if (role == Role.EMPLOYEE || role == Role.TEAM_LEAD) {
+            jdbc.update("update app_user set department_id=9100, team_id=null where user_id=?",
+                    user.id());
+        }
         return user;
     }
 
     /** 员工创建任务并被上级接受，得到一个进行中的任务。 */
     private long approvedTaskOf(long creatorId, long reviewerId) {
         long id = tasks.create(creatorId, TaskFixture.createRequest(
-                PREFIX + UUID.randomUUID(), at(8), at(10), List.of())).task().id();
+                PREFIX + UUID.randomUUID(), at(8), at(10), null, 9100)).task().id();
         taskIds.add(id);
-        // #53 审核资格要求职位严格更高且创建者在审核者的有效组织范围内。
-        // 测试身份替身没有组织表，必须显式登记这条合法的下级事实。
-        users.subordinate(reviewerId, creatorId);
         tasks.review(reviewerId, id, TaskReviewRequest.ReviewDecision.ACCEPT);
         return id;
     }
@@ -139,6 +171,7 @@ class TaskEditReviewMysqlTest {
         userIds.add(id);
         TestDatabaseFixtures.upsertUser(jdbc, id, "edit_review_" + UUID.randomUUID(),
                 "编辑重审员工", "员工");
+        jdbc.update("update app_user set department_id=9100, team_id=null where user_id=?", id);
         users.role(id, Role.EMPLOYEE);
         return id;
     }
@@ -306,7 +339,7 @@ class TaskEditReviewMysqlTest {
     void tagEditOnNoReviewCreatorStaysInProgress() {
         var founder = fixtureUser(Role.FOUNDER);
         long id = tasks.create(founder.id(), TaskFixture.createRequest(
-                PREFIX + "免审标签-" + UUID.randomUUID(), at(8), at(10), List.of())).task().id();
+                PREFIX + "免审标签-" + UUID.randomUUID(), at(8), at(10), null, 9100)).task().id();
         taskIds.add(id);
         TagView tag = tags.create(new UserFact(founder.id(), Role.FOUNDER),
                 new TagWrite(PREFIX + "免审标签-" + UUID.randomUUID(), "#654321"));

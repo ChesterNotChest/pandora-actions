@@ -246,4 +246,59 @@ class TaskPermissionTest {
         assertEquals(TaskViewScope.Kind.NONE, permission.viewScope(900L).kind(),
                 "候选池普通人员没有任务集合锚点");
     }
+
+    @Test
+    void canCreateReusesEffectiveAffiliation() {
+        assertTrue(permission.canCreate(ADMIN), "根用户保留显式选部门语义");
+        assertTrue(permission.canCreate(FOUNDER));
+        assertTrue(permission.canCreate(EMPLOYEE), "有效部门直属成员可创建");
+        assertTrue(permission.canCreate(TEAM_LEAD), "有效团队成员可创建");
+
+        facts.person(15, Role.EMPLOYEE, true, 10, 21);
+        assertFalse(permission.canCreate(15L), "部门与团队错配不是有效人员节点");
+
+        facts.team(20, 10, TEAM_LEAD, false);
+        assertFalse(permission.canCreate(EMPLOYEE), "停用团队成员不能创建任务");
+        assertFalse(permission.canCreate(TEAM_LEAD), "停用团队负责人也不是有效节点");
+
+        facts.person(16, Role.EMPLOYEE, true, null, null);
+        assertFalse(permission.canCreate(16L), "候选池普通人员没有创建部门");
+
+        facts.person(17, Role.EMPLOYEE, false, 10, 20);
+        assertFalse(permission.canCreate(17L), "离职人员没有创建资格");
+        assertFalse(permission.canCreate(999L), "不存在人员没有创建资格");
+    }
+
+    @Test
+    void targetAssociationScopeUsesEffectiveAffiliation() {
+        var employee = permission.targetAssociationScope(EMPLOYEE);
+        assertTrue(employee.valid());
+        assertFalse(employee.aboveDepartment());
+        assertEquals(10, employee.departmentId());
+
+        var root = permission.targetAssociationScope(ADMIN);
+        assertTrue(root.valid(), "在职根用户位于部门之上");
+        assertTrue(root.aboveDepartment());
+        assertNull(root.departmentId());
+
+        var other = permission.targetAssociationScope(OTHER);
+        assertTrue(other.valid());
+        assertEquals(11, other.departmentId());
+
+        facts.person(15, Role.EMPLOYEE, true, 10, 21);
+        assertFalse(permission.targetAssociationScope(15L).valid(),
+                "部门/团队错配不构成有效目标关联范围");
+
+        facts.person(16, Role.EMPLOYEE, true, null, null);
+        assertFalse(permission.targetAssociationScope(16L).valid(),
+                "无部门候选池人员没有任务部门范围");
+
+        facts.person(17, Role.EMPLOYEE, false, 10, 20);
+        assertFalse(permission.targetAssociationScope(17L).valid(),
+                "离职人员没有目标关联范围");
+
+        facts.team(20, 10, TEAM_LEAD, false);
+        assertFalse(permission.targetAssociationScope(EMPLOYEE).valid(),
+                "停用团队成员没有目标关联范围");
+    }
 }
