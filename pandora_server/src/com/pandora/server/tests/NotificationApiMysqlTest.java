@@ -150,7 +150,7 @@ class NotificationApiMysqlTest {
         http.perform(put("/api/notifications/"+ids.get(0)+"/read").header("Authorization",auth))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.data.unreadCount").value(2));
     }
-    @Test void processedMaskedAndMissingTargetsRemainUnreadUntilPersonalRead() throws Exception {
+    @Test void processedTargetsDenyReadingForIneligibleRecipientsAndExcludeFromUnread() throws Exception {
         var owner=users.create(Role.EMPLOYEE);
         var head=users.create(Role.TEAM_LEAD);
         var second=users.create(Role.ADMIN);
@@ -160,17 +160,16 @@ class NotificationApiMysqlTest {
         assertEquals(1,notices.unread(head.id()).unreadCount());
         users.manage(head); // Role unchanged; current organization visibility was withdrawn.
         String auth=users.authorization(head);
+        // 资格派生：失权收件人详情拒绝（403），不再脱敏放行。
         http.perform(get("/api/notifications/"+request).header("Authorization",auth))
-                .andExpect(status().isOk()).andExpect(jsonPath("$.data.title").value("相关内容已无权查看"))
-                .andExpect(jsonPath("$.data.targetId").doesNotExist())
-                .andExpect(jsonPath("$.data.processorName").doesNotExist())
-                .andExpect(jsonPath("$.data.canVisitTarget").value(false));
+                .andExpect(status().isForbidden());
+        // 归档（停用）任务走普通资源权限：资格仍不成立，不因归档专用入口放行。
         jdbc.update("update task set disabled=true where id=?",task);
-        assertEquals("UNAVAILABLE",notices.detail(head.id(),request).targetAvailability());
-        assertEquals(1,notices.unread(head.id()).unreadCount());
-        notices.read(head.id(),request);
-        assertEquals(0,notices.unread(head.id()).unreadCount());
-        assertNull(notices.detail(second.id(),request).readAt());
+        assertEquals(ErrorCode.FORBIDDEN, assertThrows(ApiException.class,
+                () -> notices.detail(head.id(),request)).getCode());
+        assertEquals(0,notices.unread(head.id()).unreadCount(), "失权历史退出未读统计");
+        assertThrows(ApiException.class, () -> notices.read(head.id(),request), "标读资格同源拒绝");
+        assertNull(notices.detail(second.id(),request).readAt(), "另一收件人读态独立");
     }
     @Test void concurrentPersonalReadsKeepFirstTimeAndDoNotReadOtherRecipient() throws Exception {
         var owner=users.create(Role.EMPLOYEE);

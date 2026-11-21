@@ -72,6 +72,15 @@ final class FakeTaskRepository implements TaskRepository {
     }
 
     @Override
+    public java.util.List<Long> findActiveIdsByCreatorId(Long creator) {
+        return store.values().stream()
+                .filter(task -> !task.isDisabled()
+                        && creator != null && creator.equals(read(task, "creatorId")))
+                .map(task -> (Long) read(task, "id"))
+                .toList();
+    }
+
+    @Override
     public Task save(Task task) {
         if (read(task, "id") == null) {
             write(task, "id", sequence.incrementAndGet());

@@ -142,6 +142,22 @@ final class FakeUserTeamRepository implements UserTeamRepository {
         return List.of();
     }
 
+    /** 修正编排的受影响用户收集：按团队过滤有效成员，去重。 */
+    @Override
+    public List<Long> findActiveUserIdsByTeamId(Integer teamId) {
+        return store.values().stream()
+                .filter(relation -> relation.getTeamId().equals(teamId) && !relation.isDisabled())
+                .map(UserTeam::getUserId)
+                .distinct()
+                .toList();
+    }
+
+    /** 内存替身没有团队→部门映射，部门维度返回空集合。 */
+    @Override
+    public List<Long> findActiveUserIdsByDepartmentId(Integer deptId) {
+        return List.of();
+    }
+
     @Override
     public boolean existsByUserIdAndTeamIdInAndDisabledFalse(Long userId, Collection<Integer> teamIds) {
         if (teamIds == null || teamIds.isEmpty()) {

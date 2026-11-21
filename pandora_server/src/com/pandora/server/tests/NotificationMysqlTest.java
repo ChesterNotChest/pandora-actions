@@ -279,21 +279,11 @@ class NotificationMysqlTest {
         assertNull(legacyDetail.resolutionReason());
 
         users.remove(member.id());
-        var masked=notices.detail(member.id(),manualEvent);
-        assertEquals("FORBIDDEN",masked.targetAvailability());
-        assertEquals("相关内容已无权查看",masked.title());
-        assertEquals("相关内容已无权查看",masked.summary());
-        assertNull(masked.targetType());
-        assertNull(masked.targetId());
-        assertNull(masked.targetName());
-        assertNull(masked.processedBy());
-        assertNull(masked.processorName());
-        assertNull(masked.processedAt());
-        assertNull(masked.resolutionReason());
-        var maskedPage=notices.page(member.id(),0,20);
-        var maskedSummary=maskedPage.items().stream().filter(item->item.id()==manualEvent).findFirst().orElseThrow();
-        assertEquals("相关内容已无权查看",maskedSummary.title());
-        assertEquals("相关内容已无权查看",maskedSummary.summary());
+        // 资格派生：失权收件人的详情拒绝、列表剔除，不再脱敏放行；关系行保留由数据模型回归覆盖。
+        assertEquals(ErrorCode.FORBIDDEN, assertThrows(ApiException.class,
+                () -> notices.detail(member.id(), manualEvent)).getCode());
+        assertEquals(0, notices.page(member.id(), 0, 20).items().stream()
+                .filter(item -> item.id() == manualEvent).count(), "失权历史从列表剔除");
     }
 
     @Test void exemptCreationApprovesAfterInitialAssigneesAreSaved() {

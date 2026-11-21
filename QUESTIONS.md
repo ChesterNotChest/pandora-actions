@@ -14,7 +14,8 @@
 | 每日事项（feat-personal-plans-matter-backend） | 4 |
 | 首页每日事项（feat-personal-plans-matter-frontend） | 4 |
 | 资料与个人置顶（feat-better-for-eyes-8 至 10） | 3 |
-| 合计 | 38 |
+| 通知收件修正（feat-notify-correction） | 5 |
+| 合计 | 43 |
 
 ## Q-feat-work-all-day-1
 
@@ -313,3 +314,50 @@ App SVG-2 截图审核相关问题的处理结果在哪里？
 工龄遇到闰日、月末时如何表达年月日？
 
 实现决策：以创建日为统一锚点累计不超过读取日的完整日历月，遇月末夹到目标月末，再拆成完整年与0至11个月及余下自然日。例如2024-02-29至2025-02-28为1年0月0天，至2028-02-28为3年11月30天。业务日期由后端配置时区决定，前端不按固定365天/30天折算。详见 `openspec/changes/refine-profile-and-personal-task-pins/design.md`。
+## Q-feat-notify-correction-1
+
+未读统计口径从「不排除已处理、已失效及已脱敏」改为资格派生过滤，是否算破坏既有规格？
+
+实现决策：算，且已在 delta 中显式 MODIFIED「每人已读独立且未读统计不排除已处理」。资格派生范式下失权历史若继续计入未读，用户将永远清不掉看不见的红点；已处理但仍有资格的通知继续计入，「不排除已处理」的实质语义保留。
+
+引用：backend--notification「每人已读独立且未读统计不排除已处理」（MODIFIED）；design.md D3。
+
+## Q-feat-notify-correction-2
+
+资格派生含逐事件权限调用，无法在 JPQL 内表达，「筛选、total、last 同源并在数据库分页前执行，不先取全部历史再过滤」如何满足？
+
+实现决策：分页基数改为「本人未删除关系全集」（有界、即授权谓词本身），在其上派生资格、执行 filter/category、计算 total 后再切页；同源语义成立。原条文的「不先取全部历史再过滤」本意是防止拿全体用户历史或单页数据凑 total，并非禁止在本人有界关系集上先行派生。
+
+引用：backend--notification「通知组合筛选在分页前执行」（MODIFIED）；design.md D3。
+
+## Q-feat-notify-correction-3
+
+修正补齐的关系范围按什么口径圈定？全量扫描成本高，漏圈会补不齐。
+
+实现决策：用户中心两段圈定——①当前 OPEN 的请求类事件（数量有界，按 canReview∧canView 判定补齐，覆盖新获得审核资格者）；②用户为创建者/有效关联人的未停用任务 ∪ 用户为有效评论作者的任务/日志的全部历史事件（覆盖新关联人、新评论作者与资格恢复者）。归档目标跳过。事件时点候选不可重算的 ASSIGNED/内容更新类不补齐新关系，只保留既有关系。
+
+引用：backend--notification「修正编排末位统一刷新收件关系」；design.md D4。
+
+## Q-feat-notify-correction-4
+
+delete（个人删除）是否要求派生资格？失权通知用户已不可见，是否还允许删除？
+
+实现决策：不要求。资格失效不改写个人删除、资格恢复不复活个人删除的前提是删除标记只受本人意愿控制；若失权后禁止删除，关系行将永久卡在「不可见但未删除」状态且用户无自救手段，反而与「不改写个人删除」冲突。delete 保持既有成员资格校验。
+
+引用：standard--backend-data-model-common「通知收件关系保留个人历史并按派生资格读取」；design.md D3。
+
+## Q-feat-notify-correction-5
+
+编排口径为「负责人顺延 → 审核资格重算 → 收件关系刷新」，负责人顺延是否在本变更实现？
+
+实现决策：不实现。负责人顺延、创建人/负责人字段与审核资格重算属组织权限修正的变更范围；本变更只提供编排末位的统一收件刷新入口与派生读取，并声明顺延与资格重算不得在通知模块内实现，避免越界。
+
+引用：backend--notification「修正编排末位统一刷新收件关系」；design.md D5、D7。
+
+## Q-feat-notify-correction-6
+
+PR #87（align-task-department-organization-permissions）合入 dev 后，其规格 delta 与本变更原拟 delta 几乎完全同题，本变更的 openspec 工件如何收敛？结果类收件候选在 #87 规格中为「任务负责人、有效关联人」，当前代码尚无 responsible_user_id。
+
+收敛决策：本变更收敛为《分工建议》C「通知与权限关联修正」的纯实现变更——移除重复的 delta 目录，proposal 标注规格依据为 #87 变更目录，归档时仅移入 archive 不重复合并 delta（主规格同步由 #87 归档统一进行）。结果候选在当前 schema 下以创建者作为负责人代理实现；待 B 部分落地 responsible_user_id 后，派生谓词的创建者查询即切换为负责人查询，语义自动对齐 #87 规格，不构成回退。
+
+引用：openspec/changes/align-task-department-organization-permissions/分工建议.md（C 部分）；backend--notification「请求按处理权限投递而结果按任务相关性投递」。

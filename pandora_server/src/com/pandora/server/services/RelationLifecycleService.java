@@ -20,8 +20,10 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 
 /**
  * 关系生命周期的统一协调点。
@@ -60,6 +62,8 @@ public class RelationLifecycleService {
 
     private final TaskActorFacts actorFacts;
 
+    private final NotificationDeliveryCorrectionService notifications;
+
     public RelationLifecycleService(TaskUserRepository taskUsers,
                                     UserTeamRepository userTeams,
                                     TaskRepository tasks,
@@ -67,7 +71,8 @@ public class RelationLifecycleService {
                                     DepartmentRepository departments,
                                     TaskPermission taskPermission,
                                     PermissionCriteria criteria,
-                                    TaskActorFacts actorFacts) {
+                                    TaskActorFacts actorFacts,
+                                    NotificationDeliveryCorrectionService notifications) {
         this.taskUsers = taskUsers;
         this.userTeams = userTeams;
         this.tasks = tasks;
@@ -76,6 +81,7 @@ public class RelationLifecycleService {
         this.taskPermission = taskPermission;
         this.criteria = criteria;
         this.actorFacts = actorFacts;
+        this.notifications = notifications;
     }
 
     /** 任务逻辑删除：同事务失效全部有效关联并释放展示顺序。 */
@@ -90,16 +96,25 @@ public class RelationLifecycleService {
         return taskUsers.disableActiveByUserId(userId);
     }
 
-    /** 团队逻辑删除：同事务失效该团队的全部有效成员关系。 */
+    /** 团队逻辑删除：同事务失效该团队的全部有效成员关系，并在编排末位刷新通知收件。 */
     @Transactional(propagation = Propagation.MANDATORY)
     public int disableTeamRelationsForTeam(int teamId) {
-        return userTeams.disableActiveByTeamId(teamId);
+        Set<Long> affected = new LinkedHashSet<>(userTeams.findActiveUserIdsByTeamId(teamId));
+        teams.findLeaderIdByTeamId(teamId).ifPresent(affected::add);
+        int disabled = userTeams.disableActiveByTeamId(teamId);
+        notifications.refreshForUsers(affected);
+        return disabled;
     }
 
-    /** 部门逻辑删除：其下团队全部不可见，同事务失效成员关系。 */
+    /** 部门逻辑删除：其下团队全部不可见，同事务失效成员关系，并在编排末位刷新通知收件。 */
     @Transactional(propagation = Propagation.MANDATORY)
     public int disableTeamRelationsForDepartment(int deptId) {
-        return userTeams.disableActiveByDepartmentId(deptId);
+        Set<Long> affected = new LinkedHashSet<>(userTeams.findActiveUserIdsByDepartmentId(deptId));
+        affected.addAll(teams.findLeaderIdsByDeptId(deptId));
+        departments.findLeaderIdByDeptId(deptId).ifPresent(affected::add);
+        int disabled = userTeams.disableActiveByDepartmentId(deptId);
+        notifications.refreshForUsers(affected);
+        return disabled;
     }
 
     /**
@@ -114,6 +129,8 @@ public class RelationLifecycleService {
         if (user.isEmpty()) {
             taskUsers.disableActiveByUserId(userId);
             userTeams.disableActiveByUserId(userId);
+            // 编排末位：修正入口对不在职人员跳过补齐，保持幂等。
+            notifications.refreshForUser(userId);
             return;
         }
         // 快速路径：mng/hie/slf 下本人有效关联必然含“本人”这一关联事实，
@@ -128,6 +145,8 @@ public class RelationLifecycleService {
         if (teamCriterion != PermissionCriterion.mng) {
             reconcileTeamRelations(user.get());
         }
+        // 「负责人顺延 → 审核资格重算 → 收件关系刷新」编排末位：资格重算完成后统一补齐。
+        notifications.refreshForUser(userId);
     }
 
     /**

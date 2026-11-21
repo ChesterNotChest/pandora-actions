@@ -27,14 +27,17 @@ public class TaskNotificationService {
     private final JournalRepository journals;
     private final TargetAccess targetAccess;
     private final CommentRepository comments;
+    private final NotificationDeliveryRules rules;
     @Autowired
     public TaskNotificationService(NotificationRepository events,NotificationUserRepository inbox,
             TaskRepository tasks,TaskUserRepository associations,UserRepository users,
             UserFactsPort facts,TaskPermission permissions,BusinessTime clock,
-            JournalRepository journals,TargetAccess targetAccess,CommentRepository comments) {
+            JournalRepository journals,TargetAccess targetAccess,CommentRepository comments,
+            NotificationDeliveryRules rules) {
         this.journals=journals;this.targetAccess=targetAccess;this.comments=comments;
         this.events=events;this.inbox=inbox;this.tasks=tasks;this.associations=associations;
         this.users=users;this.facts=facts;this.permissions=permissions;this.clock=clock;
+        this.rules=rules;
     }
     private String name(long id) {
         return users.findById(id).map(u -> u.getRealName()==null?u.getUsername():u.getRealName()).orElse("用户");
@@ -168,14 +171,14 @@ public class TaskNotificationService {
     public PageResult<Summary> page(long user,int page,int size) {
         return page(user,page,size,InboxFilter.ALL,EventCategory.ALL);
     }
+    /**
+     * 统一资格读取：本人未删除关系全集 → 派生当前收件资格 → filter/category 交集 →
+     * 同源 total/last → 内存分页。资格派生复用 {@link NotificationDeliveryRules}，
+     * 与未读统计、详情、标读同一谓词；失权历史不脱敏放行而是直接剔除。
+     */
     @Transactional(readOnly=true)
     public PageResult<Summary> page(long user,int page,int size,InboxFilter filter,EventCategory category) {
         Paging.requireValid(page,size);
-        boolean pending=filter==InboxFilter.PENDING;
-        var scope=pending?permissions.viewScope(user):null;
-        var reviewers=pending?permissions.reviewableCreatorIds(user):List.<Long>of();
-        if(pending && (!scope.allowed() || reviewers.isEmpty()))
-            return new PageResult<>(List.of(),page,size,0,true);
         var types=switch(category) {
             case ALL -> EnumSet.allOf(NotificationEventType.class);
             case REVIEW -> EnumSet.of(NotificationEventType.TASK_REVIEW_REQUESTED,NotificationEventType.TASK_CLOSE_REQUESTED,
@@ -184,43 +187,68 @@ public class TaskNotificationService {
             case COMMENT -> EnumSet.of(NotificationEventType.TASK_COMMENT_CREATED,NotificationEventType.JOURNAL_COMMENT_CREATED);
             case UPDATE -> EnumSet.of(NotificationEventType.TASK_ASSIGNED,NotificationEventType.TASK_CONTENT_UPDATED);
         };
-        var found=events.filteredInbox(user,filter==InboxFilter.UNREAD,pending,types,nonEmpty(reviewers),
-                pending && scope.unrestricted(),nonEmpty(pending?scope.creatorIds():List.of()),
-                nonEmpty(pending?scope.associatedUserIds():List.of()),PageRequest.of(page,size));
-        return new PageResult<>(found.getContent().stream().map(n -> {
-            Detail v=render(n,relation(n.getId(),user),user);
-            return new Summary(v.id(),v.eventType(),v.title(),v.summary(),v.occurredAt(),v.readAt(),v.resolutionState(),v.targetAvailability());
-        }).toList(),page,size,found.getTotalElements(),found.isLast());
+        List<Summary> summaries=new ArrayList<>();
+        int total=0; boolean last=true;
+        int offset=page*size; int remaining=size;
+        for(Object[] row:events.inboxRowsForUser(user,filter==InboxFilter.UNREAD,types)) {
+            Notification n=(Notification)row[0];
+            if(!rules.deliverable(user,n)) continue;
+            Detail v=render(n,(Instant)row[1],user);
+            if(filter==InboxFilter.PENDING && !v.canProcess()) continue;
+            if(total>=offset && remaining>0) {
+                summaries.add(new Summary(v.id(),v.eventType(),v.title(),v.summary(),v.occurredAt(),
+                        v.readAt(),v.resolutionState(),v.targetAvailability()));
+                remaining--;
+            }
+            total++;
+            if(total>=offset && remaining==0) last=false;
+        }
+        return new PageResult<>(summaries,page,size,total,last);
     }
-    private List<Long> nonEmpty(List<Long> ids) { return ids.isEmpty()?List.of(-1L):ids; }
     @Transactional(readOnly=true)
     public Detail detail(long user,long id) {
         Notification n=events.findById(id).orElseThrow(ApiException::taskNotFound);
-        return render(n,relation(id,user),user);
+        NotificationUser r=relation(id,user);
+        if(!rules.deliverable(user,n)) throw ApiException.forbidden();
+        return render(n,r.getReadAt(),user);
     }
     private NotificationUser relation(long id,long user) {
         return inbox.findByNotificationIdAndUserId(id,user)
                 .filter(r -> r.getDeletedAt()==null).orElseThrow(ApiException::forbidden);
     }
+    /** 未读=本人未删除关系 ∧ 当前收件资格成立；已处理但仍有资格者继续计入。 */
     @Transactional(readOnly=true)
-    public Unread unread(long user) { return new Unread(inbox.countByUserIdAndReadAtIsNull(user)); }
+    public Unread unread(long user) {
+        int count=0;
+        for(Object[] row:events.inboxRowsForUser(user,true,EnumSet.allOf(NotificationEventType.class))) {
+            if(rules.deliverable(user,(Notification)row[0])) count++;
+        }
+        return new Unread(count);
+    }
     @Transactional(isolation=Isolation.READ_COMMITTED)
     public Read read(long user,long id) {
         if(!events.existsById(id)) throw ApiException.taskNotFound();
         relation(id,user);
+        requireEligible(user,id);
         // markRead is the atomic first-write-only repository operation. READ_COMMITTED
         // lets a losing update observe the winner's time and current unread count,
         // instead of the pre-update snapshot established by the membership check.
         inbox.markRead(id,user,clock.now());
-        return new Read(relation(id,user).getReadAt(),inbox.countByUserIdAndReadAtIsNull(user));
+        return new Read(relation(id,user).getReadAt(),unread(user).unreadCount());
     }
 
     @Transactional(isolation=Isolation.READ_COMMITTED)
     public Read markUnread(long user,long id) {
         if(!events.existsById(id)) throw ApiException.taskNotFound();
         relation(id,user);
+        requireEligible(user,id);
         inbox.markUnread(id,user);
-        return new Read(relation(id,user).getReadAt(),inbox.countByUserIdAndReadAtIsNull(user));
+        return new Read(relation(id,user).getReadAt(),unread(user).unreadCount());
+    }
+    /** 标读资格与列表、详情同一谓词：资格不符者拒绝，不写读态。 */
+    private void requireEligible(long user,long id) {
+        Notification n=events.findById(id).orElseThrow(ApiException::taskNotFound);
+        if(!rules.deliverable(user,n)) throw ApiException.forbidden();
     }
     @Transactional(isolation=Isolation.READ_COMMITTED)
     public Unread delete(long user,long id) {
@@ -231,32 +259,37 @@ public class TaskNotificationService {
         return unread(user);
     }
 
-    private Detail render(Notification n,NotificationUser relation,long user) {
+    /**
+     * 资格不符的收件人在 page/detail 入口已被拒绝，这里不再处理失权脱敏回退：
+     * availability 仅 AVAILABLE/UNAVAILABLE；canProcess 由 current 全组条件
+     * （请求开放 ∧ 当前轮次指针 ∧ 事件类型与任务状态匹配）加当前审核资格独立决定，
+     * 与读取授权分离。
+     */
+    private Detail render(Notification n,Instant readAt,long user) {
         TargetType targetType=TargetType.valueOf(n.getTargetType());
         Task task=targetType==TargetType.TASK?tasks.findByIdAndDisabledFalse(n.getTargetId()).orElse(null):null;
         boolean exists=targetType==TargetType.TASK?task!=null:journals.find(n.getTargetId()).isPresent();
         if(exists && n.getCommentId()!=null) exists=comments.contains(targetType,n.getTargetId(),n.getCommentId());
-        String availability=!exists?"UNAVAILABLE":canView(user,targetType,n.getTargetId())?"AVAILABLE":"FORBIDDEN";
-        boolean visible=availability.equals("AVAILABLE");
-        String masked=!exists?"相关内容已不可用":"相关内容已无权查看";
+        String availability=exists?"AVAILABLE":"UNAVAILABLE";
+        String masked=!exists?"相关内容已不可用":null;
         Notification handling=n.getRequestNotificationId()==null?n:events.findById(n.getRequestNotificationId()).orElse(n);
-        boolean current=visible && task!=null && n.getEventType().request() && n.getResolutionState()==NotificationResolution.OPEN
+        boolean current=exists && task!=null && n.getEventType().request() && n.getResolutionState()==NotificationResolution.OPEN
                 && Objects.equals(task.getActiveRequestNotificationId(),n.getId())
                 && ((n.getEventType()==NotificationEventType.TASK_CLOSE_REQUESTED && task.getStatus()==TaskStatus.TO_BE_CLOSED)
                     || (n.getEventType()==NotificationEventType.TASK_REVIEW_REQUESTED && task.getStatus()==TaskStatus.PENDING_REVIEW));
         boolean process=current && permissions.canReview(user,task.getCreatorId());
         boolean result=switch(n.getEventType()) { case TASK_REVIEW_APPROVED,TASK_REVIEW_REJECTED,TASK_CLOSED,TASK_CLOSE_REJECTED -> true; default -> false; };
-        boolean legacyManual=visible && result && handling==n && !n.isAutomaticApproval()
+        boolean legacyManual=result && handling==n && !n.isAutomaticApproval()
                 && handling.getProcessedBy()==null && handling.getProcessorNameSnapshot()==null
                 && handling.getProcessedAt()==null;
-        return new Detail(n.getId(),n.getEventType(),visible?n.getTitle():masked,visible?displayBody(n):masked,
-                n.getOccurredAt(),relation.getReadAt(),n.getResolutionState(),availability,
-                visible?n.getTargetType():null,visible?n.getTargetId():null,visible?n.getTargetNameSnapshot():null,
-                visible?(legacyManual?Long.valueOf(n.getActorId()):handling.getProcessedBy()):null,
-                visible?(legacyManual?n.getActorNameSnapshot():handling.getProcessorNameSnapshot()):null,
-                visible?(legacyManual?n.getOccurredAt():handling.getProcessedAt()):null,
-                visible?handling.getResolutionReason():null,visible,process,
-                visible && n.getEventType().request()?n.getId():null,visible?n.getCommentId():null);
+        return new Detail(n.getId(),n.getEventType(),exists?n.getTitle():masked,exists?displayBody(n):masked,
+                n.getOccurredAt(),readAt,n.getResolutionState(),availability,
+                exists?n.getTargetType():null,exists?n.getTargetId():null,exists?n.getTargetNameSnapshot():null,
+                exists?(legacyManual?Long.valueOf(n.getActorId()):handling.getProcessedBy()):null,
+                exists?(legacyManual?n.getActorNameSnapshot():handling.getProcessorNameSnapshot()):null,
+                exists?(legacyManual?n.getOccurredAt():handling.getProcessedAt()):null,
+                exists?handling.getResolutionReason():null,exists,process,
+                exists&&n.getEventType().request()?n.getId():null,exists?n.getCommentId():null);
     }
     private String displayBody(Notification n) {
         String unified=n.getEventType().resultBody(n.getTargetNameSnapshot());

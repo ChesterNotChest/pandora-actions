@@ -25,10 +25,12 @@ class InformationalNotificationTest {
     final TargetAccess access = mock(TargetAccess.class);
     final CommentRepository comments = mock(CommentRepository.class);
     final Instant now = Instant.parse("2026-11-03T01:00:00Z");
+    final NotificationDeliveryRules rules =
+            new NotificationDeliveryRules(facts, permission, access, tasks, associations, journals, comments);
     final TaskNotificationService service = new TaskNotificationService(events, inbox, tasks,
             associations, users, facts, permission,
             new BusinessTime(Clock.fixed(now, ZoneOffset.UTC), ZoneId.of("+08:00")),
-            journals, access, comments);
+            journals, access, comments, rules);
 
     Task task() {
         Task t = Task.create("task", "body", 5L, now, now.plusSeconds(3600), TaskStatus.PENDING_REVIEW, now);

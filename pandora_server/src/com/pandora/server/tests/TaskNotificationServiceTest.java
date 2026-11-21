@@ -24,10 +24,14 @@ class TaskNotificationServiceTest {
     final TaskPermission permission = mock(TaskPermission.class);
     final TargetAccess targetAccess = mock(TargetAccess.class);
     final Instant now = Instant.parse("2026-11-03T01:00:00Z");
+    final JournalRepository journals = mock(JournalRepository.class);
+    final CommentRepository comments = mock(CommentRepository.class);
+    final NotificationDeliveryRules rules =
+            new NotificationDeliveryRules(facts, permission, targetAccess, tasks, associations, journals, comments);
     final TaskNotificationService service = new TaskNotificationService(events, inbox, tasks,
             associations, users, facts, permission,
             new BusinessTime(Clock.fixed(now, ZoneOffset.UTC), ZoneId.of("+08:00")),
-            mock(JournalRepository.class),targetAccess,mock(CommentRepository.class));
+            journals, targetAccess, comments, rules);
 
     Task task() {
         Task task = Task.create("private task", "body", 5L, now, now.plusSeconds(3600),
@@ -89,21 +93,15 @@ class TaskNotificationServiceTest {
         capture.getValue().forEach(r -> ids.add(r.getUserId()));
         assertEquals(List.of(5L,6L), ids);
     }
-    @Test void historicalRelationPersistsButAllTargetAndPeopleFieldsAreMasked() {
+    @Test void historicalRelationPersistsButIneligibleRecipientsAreDenied() {
         Task t = task(); Notification n = event(t, NotificationEventType.TASK_REVIEW_REQUESTED);
         n.resolve(NotificationResolution.APPROVED,1L,"sensitive handler",now,"approved");
         when(events.findById(101L)).thenReturn(Optional.of(n));
         when(inbox.findByNotificationIdAndUserId(101,2)).thenReturn(Optional.of(new NotificationUser(101,2,now)));
         when(tasks.findByIdAndDisabledFalse(71L)).thenReturn(Optional.of(t));
-        var d = service.detail(2,101);
-        assertEquals("FORBIDDEN",d.targetAvailability());
-        assertEquals("相关内容已无权查看",d.title());
-        assertEquals("相关内容已无权查看",d.summary());
-        assertNull(d.targetId()); assertNull(d.targetType()); assertNull(d.targetName());
-        assertNull(d.processorName()); assertNull(d.processedBy()); assertNull(d.processedAt());
-        assertNull(d.resolutionReason()); assertNull(d.requestNotificationId());
-        assertNull(d.readAt()); assertFalse(d.canVisitTarget()); assertFalse(d.canProcess());
-        assertEquals(NotificationResolution.APPROVED,d.resolutionState());
+        // 收件关系仍在，但收件人不在职（事实缺失）：资格派生拒绝而非脱敏放行，读态不改写。
+        assertEquals(ErrorCode.FORBIDDEN, assertThrows(ApiException.class,
+                () -> service.detail(2,101)).getCode());
         verify(inbox,never()).markRead(anyLong(),anyLong(),any());
     }
     @Test void targetRightsNeverReplaceRecipientRelationship() {

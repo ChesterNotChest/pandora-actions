@@ -40,19 +40,22 @@ public class UserDepartureRelationsAdapter implements UserDepartureRelationsPort
     private final UserTeamRepository userTeams;
     private final TaskUserRepository taskUsers;
     private final RelationLifecycleService relationLifecycle;
+    private final com.pandora.server.services.NotificationDeliveryCorrectionService notifications;
 
     public UserDepartureRelationsAdapter(DepartmentRepository departments,
                                          TeamRepository teams,
                                          UserDepartmentRepository userDepartments,
                                          UserTeamRepository userTeams,
                                          TaskUserRepository taskUsers,
-                                         RelationLifecycleService relationLifecycle) {
+                                         RelationLifecycleService relationLifecycle,
+                                         com.pandora.server.services.NotificationDeliveryCorrectionService notifications) {
         this.departments = departments;
         this.teams = teams;
         this.userDepartments = userDepartments;
         this.userTeams = userTeams;
         this.taskUsers = taskUsers;
         this.relationLifecycle = relationLifecycle;
+        this.notifications = notifications;
     }
 
     @Override
@@ -91,6 +94,8 @@ public class UserDepartureRelationsAdapter implements UserDepartureRelationsPort
         departments.clearLeaderByLeaderId(userId);
         userDepartments.disableActiveByUserId(
                 userId, RecordStatus.ENABLED, RecordStatus.DISABLED);
+        // 编排末位统一刷新：修正入口对不在职人员跳过补齐，保持编排完整性（幂等）。
+        notifications.refreshForUser(userId);
     }
 
     @Override

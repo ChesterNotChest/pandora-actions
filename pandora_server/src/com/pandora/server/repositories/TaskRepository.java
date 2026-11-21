@@ -15,6 +15,7 @@ import org.springframework.data.repository.query.Param;
 
 import java.time.Instant;
 import java.util.Collection;
+import java.util.List;
 import java.util.Optional;
 
 /**
@@ -138,6 +139,10 @@ public interface TaskRepository extends Repository<Task, Long> {
 
     /** 按标识读取未逻辑删除的任务。已逻辑删除的记录不再可见。 */
     Optional<Task> findByIdAndDisabledFalse(Long id);
+
+    /** 用户创建的未停用任务标识；供通知收件修正补齐圈定相关目标，只读不参与授权。 */
+    @Query("SELECT t.id FROM Task t WHERE t.creatorId = :creator AND t.disabled = false")
+    List<Long> findActiveIdsByCreatorId(@Param("creator") Long creator);
 
     /**
      * 无锁读取关联写入所需的最小任务事实，不把 {@link Task} 实体载入一级缓存。
