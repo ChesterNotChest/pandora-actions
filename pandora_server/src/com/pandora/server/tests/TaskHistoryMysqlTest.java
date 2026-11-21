@@ -58,6 +58,7 @@ class TaskHistoryMysqlTest {
     @Autowired org.springframework.transaction.PlatformTransactionManager transactionManager;
     @Autowired ModuleTestConfiguration.TestUsers users;
     @Autowired TaskVersionRecorder recorder;
+    @Autowired TaskPermission permission;
     MockMvc http;
     final Set<Long> taskIds=new HashSet<>(), userIds=new HashSet<>(), tagIds=new HashSet<>();
     UserFact admin, founder;
@@ -429,6 +430,90 @@ class TaskHistoryMysqlTest {
         assertEquals(0,jdbc.queryForObject("select count(*) from business_audit_log where target_id=? and action_code='TASK_RESTORE' and success=true",Integer.class,id));
         assertEquals(1,jdbc.queryForObject("select count(*) from business_audit_log where target_id=? and action_code='TASK_RESTORE' and success=false",Integer.class,id));
     }
+    @Test void currentV50TaskMatrixIsHieForViewAndSlfForEditOnAllFiveRoles() {
+        for (Role role : Role.values()) {
+            assertEquals("hie:view:task", jdbc.queryForObject(
+                            "select permission_entity_name from role_permission "
+                                    + "where role_name=? and operation_name='view' and resource_name='task'",
+                            String.class, role.name()),
+                    "V50 task view cell for " + role);
+            assertEquals("slf:edit:task", jdbc.queryForObject(
+                            "select permission_entity_name from role_permission "
+                                    + "where role_name=? and operation_name='edit' and resource_name='task'",
+                            String.class, role.name()),
+                    "V50 task edit cell for " + role);
+        }
+        assertEquals(5, jdbc.queryForObject("select count(*) from role_permission "
+                + "where operation_name='view' and resource_name='task' and permission_entity_name='hie:view:task'",
+                Integer.class));
+        assertEquals(5, jdbc.queryForObject("select count(*) from role_permission "
+                + "where operation_name='edit' and resource_name='task' and permission_entity_name='slf:edit:task'",
+                Integer.class));
+    }
+
+    @Test void createLateVersionFailureRollsBackAllWritesAndOwnershipConstraintsReject() {
+        var employee = user(Role.EMPLOYEE);
+        var tag = tags.create(founder, new TagWrite("create-rollback-" + UUID.randomUUID(), "#123456"));
+        tagIds.add(tag.tagId());
+        int taskCount = jdbc.queryForObject("select count(*) from task", Integer.class);
+        int taskUsers = jdbc.queryForObject("select count(*) from task_user", Integer.class);
+        int tagTargets = jdbc.queryForObject("select count(*) from tag_target", Integer.class);
+        int versions = jdbc.queryForObject("select count(*) from task_version", Integer.class);
+        int successfulCreates = jdbc.queryForObject("select count(*) from business_audit_log "
+                + "where action_code='TASK_CREATE' and success=true", Integer.class);
+        String name = "create-rollback-" + UUID.randomUUID();
+        var request = new com.pandora.server.requests.TaskCreateRequest(name, "rollback",
+                at(8).atOffset(ZoneOffset.ofHours(8)), at(10).atOffset(ZoneOffset.ofHours(8)),
+                List.of(employee.id()), 9100, false, List.of(tag.tagId()));
+        doThrow(new IllegalStateException("forced create version failure"))
+                .when(recorder).record(anyLong(), eq(AuditAction.TASK_CREATE), anyLong(), any());
+        assertThrows(IllegalStateException.class, () -> tasks.create(admin.id(), request));
+        assertEquals(taskCount, jdbc.queryForObject("select count(*) from task", Integer.class));
+        assertEquals(taskUsers, jdbc.queryForObject("select count(*) from task_user", Integer.class));
+        assertEquals(tagTargets, jdbc.queryForObject("select count(*) from tag_target", Integer.class));
+        assertEquals(versions, jdbc.queryForObject("select count(*) from task_version", Integer.class));
+        assertEquals(successfulCreates, jdbc.queryForObject("select count(*) from business_audit_log "
+                + "where action_code='TASK_CREATE' and success=true", Integer.class));
+        assertEquals(0, jdbc.queryForObject("select count(*) from task where name=?", Integer.class, name));
+        reset(recorder);
+
+        long valid = create("ownership-rules-" + UUID.randomUUID());
+        long responsible = responsibleOf(valid);
+        assertThrows(org.springframework.dao.DataIntegrityViolationException.class,
+                () -> jdbc.update("update task set responsible_user_id=null where id=?", valid));
+        assertEquals(responsible, responsibleOf(valid), "非空负责人约束拒绝后原行不变");
+        assertThrows(org.springframework.dao.DataIntegrityViolationException.class,
+                () -> jdbc.update("update task set department_id=null where id=?", valid));
+        assertEquals(9100, jdbc.queryForObject("select department_id from task where id=?",
+                Integer.class, valid), "非空部门约束拒绝后原行不变");
+        String invalidDepartmentName = "ownership-invalid-dept-" + UUID.randomUUID();
+        assertThrows(org.springframework.dao.DataIntegrityViolationException.class,
+                () -> jdbc.update("insert into task(name,detail,creator_id,department_id,"
+                                + "responsible_user_id,start_time,end_time,effective_end_time,status,"
+                                + "all_day,created_time,notification_revision) values(?,'x',?,?,?,?,?,?,"
+                                + "'IN_PROGRESS',0,?,0)",
+                        invalidDepartmentName, admin.id(), Integer.MAX_VALUE, admin.id(),
+                        java.sql.Timestamp.from(at(8).toInstant(ZoneOffset.ofHours(8))),
+                        java.sql.Timestamp.from(at(10).toInstant(ZoneOffset.ofHours(8))),
+                        java.sql.Timestamp.from(at(10).toInstant(ZoneOffset.ofHours(8))),
+                        java.sql.Timestamp.from(at(8).toInstant(ZoneOffset.ofHours(8)))));
+        assertEquals(0, jdbc.queryForObject("select count(*) from task where name=?",
+                Integer.class, invalidDepartmentName), "部门 FK 拒绝后不留下半行");
+        String invalidName = "ownership-invalid-" + UUID.randomUUID();
+        assertThrows(org.springframework.dao.DataIntegrityViolationException.class,
+                () -> jdbc.update("insert into task(name,detail,creator_id,department_id,"
+                                + "responsible_user_id,start_time,end_time,effective_end_time,status,"
+                                + "all_day,created_time,notification_revision) values(?,'x',?,?,?,?,?,?,"
+                                + "'IN_PROGRESS',0,?,0)",
+                        invalidName, admin.id(), 9100, Long.MAX_VALUE,
+                        java.sql.Timestamp.from(at(8).toInstant(ZoneOffset.ofHours(8))),
+                        java.sql.Timestamp.from(at(10).toInstant(ZoneOffset.ofHours(8))),
+                        java.sql.Timestamp.from(at(10).toInstant(ZoneOffset.ofHours(8))),
+                        java.sql.Timestamp.from(at(8).toInstant(ZoneOffset.ofHours(8)))));
+        assertEquals(0, jdbc.queryForObject("select count(*) from task where name=?",
+                Integer.class, invalidName), "负责人 FK 拒绝后不留下半行");
+    }
+
     @Test void restoresAllDayOriginalTimeOfDayAndPreservesCreator() {
         long id=create();
         tasks.edit(admin.id(),id,new com.pandora.server.requests.TaskEditRequest("全天原文","完整正文",at(8).atOffset(java.time.ZoneOffset.ofHours(8)),at(10).atOffset(java.time.ZoneOffset.ofHours(8)),true));
@@ -464,9 +549,66 @@ class TaskHistoryMysqlTest {
         assertEquals(1, jdbc.queryForObject(
                 "select count(*) from task_user where task_id=? and user_id=? and disabled=0 and display_order=1",
                 Integer.class, id, fixture.head.id()), "普通关联与展示顺序保持");
+        assertCurrentReviewer(id, fixture.founder.id());
 
-        jdbc.update("update app_user set status='ENABLED', team_id=null where user_id=?",
+        // 顺延不改内容/标签/普通关联/旧版本字节。
+        jdbc.update("update app_user set status='ENABLED', department_id=?, team_id=? where user_id=?",
+                fixture.departmentId, fixture.teamId, fixture.employee.id());
+        long preserved = seedSuccessionTask(fixture, TaskStatus.PENDING_REVIEW, fixture.employee.id());
+        var keptTag = tags.create(founder,
+                new TagWrite("succ-tag-" + UUID.randomUUID(), "#123456"));
+        tagIds.add(keptTag.tagId());
+        tags.mark(new UserFact(fixture.employee.id(), Role.EMPLOYEE),
+                TargetType.TASK, preserved, keptTag.tagId(), true);
+        jdbc.update("insert into task_user(task_id,user_id,display_order,disabled) values (?,?,4,0)",
+                preserved, fixture.head.id());
+        long oldVersion = tx().execute(status -> recorder.record(
+                fixture.head.id(), AuditAction.TASK_CREATE, preserved, null));
+        long versionsBeforeSuccession = versionCount(preserved);
+        Task before = taskRepository.findById(preserved).orElseThrow();
+        String beforeOldBytes = jdbc.queryForObject(
+                "select snapshot_json from task_version where id=?", String.class, oldVersion);
+        jdbc.update("update app_user set status='DISABLED' where user_id=?", fixture.employee.id());
+        var kept = succession.succeedIfInvalid(preserved, fixture.head.id());
+        assertTrue(kept.changed());
+        assertEquals(fixture.head.id(), responsibleOf(preserved));
+        assertEquals("PENDING_REVIEW", statusOf(preserved));
+        assertEquals(versionsBeforeSuccession + 1, versionCount(preserved),
+                "一次实际顺延只追加一条版本");
+        Task after = taskRepository.findById(preserved).orElseThrow();
+        assertEquals(before.getName(), after.getName());
+        assertEquals(before.getDetail(), after.getDetail());
+        assertEquals(before.getStartTime(), after.getStartTime());
+        assertEquals(before.getEndTime(), after.getEndTime());
+        assertEquals(before.isAllDay(), after.isAllDay());
+        assertEquals(beforeOldBytes, jdbc.queryForObject(
+                "select snapshot_json from task_version where id=?", String.class, oldVersion),
+                "旧版本字节不得被顺延改写");
+        assertEquals(1, jdbc.queryForObject(
+                "select count(*) from task_user where task_id=? and user_id=? and disabled=0 and display_order=4",
+                Integer.class, preserved, fixture.head.id()));
+        assertEquals(1, jdbc.queryForObject(
+                "select count(*) from tag_target where target_type='TASK' and target_id=? "
+                        + "and tag_id=? and disabled=0", Integer.class, preserved, keptTag.tagId()));
+        assertCurrentReviewer(preserved, fixture.founder.id());
+
+        // 跨部门：原任务部门负责人接管，不跟当前人员的新部门负责人。
+        int otherDepartment = fixture.departmentId + 777;
+        jdbc.update("insert into department(dept_id,dept_name,leader_id,status) values (?,?,null,'ENABLED')",
+                otherDepartment, "跨部门顺延-" + UUID.randomUUID());
+        jdbc.update("update app_user set status='ENABLED', department_id=?, team_id=null where user_id=?",
+                otherDepartment, fixture.employee.id());
+        long crossDepartment = seedSuccessionTask(fixture, TaskStatus.IN_PROGRESS,
                 fixture.employee.id());
+        var crossed = succession.succeedIfInvalid(crossDepartment, fixture.head.id());
+        assertTrue(crossed.changed());
+        assertEquals(fixture.head.id(), responsibleOf(crossDepartment),
+                "跨部门原任务由原 dept 负责人接管");
+        assertEquals("IN_PROGRESS", statusOf(crossDepartment));
+        assertCurrentReviewer(crossDepartment, fixture.founder.id());
+
+        jdbc.update("update app_user set status='ENABLED', department_id=?, team_id=null where user_id=?",
+                fixture.departmentId, fixture.employee.id());
         long sameDepartment = seedSuccessionTask(fixture, TaskStatus.IN_PROGRESS,
                 fixture.employee.id());
         assertEquals(TaskResponsibleSuccession.Outcome.UNCHANGED,
@@ -486,6 +628,33 @@ class TaskHistoryMysqlTest {
         assertEquals(1, versionCount(id), "重复调用不追加版本");
         assertEquals(snapshot, latestSnapshot(id), "已有版本不被改写");
         assertEquals(fixture.head.id(), responsibleOf(id), "老负责人复职不抢回负责人");
+
+        // 顺延后的 head owner 由当前 Founder 审核人批准；人工审核新增独立版本。
+        assertCurrentReviewer(id, fixture.founder.id());
+        long versionsBeforeReview = versionCount(id);
+        var accepted = tasks.review(fixture.founder.id(), id,
+                com.pandora.server.requests.TaskReviewRequest.ReviewDecision.ACCEPT);
+        assertEquals(TaskStatus.IN_PROGRESS, accepted.status(),
+                "顺延后的 head owner 由 Founder 当前审核人批准");
+        long versionsAfterReview = versionCount(id);
+        assertEquals(versionsBeforeReview + 1, versionsAfterReview,
+                "实际人工审核新增一条版本，不与自动顺延混算");
+
+        // 后续新部门负责人任命不得抢回已顺延 owner；资格动态变为 newHead。
+        var newHead = user(Role.DEPARTMENT_HEAD);
+        jdbc.update("update app_user set department_id=?, team_id=null where user_id=?",
+                fixture.departmentId, newHead.id());
+        jdbc.update("update department set leader_id=? where dept_id=?",
+                newHead.id(), fixture.departmentId);
+        var afterNewHead = succession.succeedIfInvalid(id, newHead.id());
+        assertEquals(TaskResponsibleSuccession.Outcome.UNCHANGED, afterNewHead.outcome());
+        assertEquals(fixture.head.id(), responsibleOf(id));
+        assertEquals(versionsAfterReview, versionCount(id));
+        assertCurrentReviewer(preserved, newHead.id());
+        var preservedAccepted = tasks.review(newHead.id(), preserved,
+                com.pandora.server.requests.TaskReviewRequest.ReviewDecision.ACCEPT);
+        assertEquals(TaskStatus.IN_PROGRESS, preservedAccepted.status(),
+                "任命后仍 PENDING 的 preserved 任务由 newHead 实际审核");
     }
 
     @Test void responsibleSuccessionFallsBackToFounderAndFailureRollsBack() {
@@ -513,6 +682,17 @@ class TaskHistoryMysqlTest {
                 succession.succeedIfInvalid(completed, fixture.head.id()).outcome());
         assertEquals(fixture.employee.id(), responsibleOf(completed));
         assertEquals(0, versionCount(completed));
+
+        long toBeClosed = seedSuccessionTask(fixture, TaskStatus.TO_BE_CLOSED,
+                fixture.employee.id());
+        var closing = succession.succeedIfInvalid(toBeClosed, fixture.head.id());
+        assertTrue(closing.changed());
+        assertEquals(fixture.head.id(), responsibleOf(toBeClosed));
+        assertEquals("TO_BE_CLOSED", statusOf(toBeClosed), "顺延不改待验收状态");
+        assertNull(completedOf(toBeClosed), "顺延不写完成时间");
+        assertEquals(0L, revisionOf(toBeClosed), "顺延不增加通知轮次");
+        assertEquals(1, versionCount(toBeClosed));
+        assertCurrentReviewer(toBeClosed, fixture.founder.id());
 
         long archivedTask = seedSuccessionTask(fixture, TaskStatus.IN_PROGRESS, fixture.employee.id());
         jdbc.update("update department set status='DISABLED' where dept_id=?", fixture.departmentId);
@@ -567,7 +747,7 @@ class TaskHistoryMysqlTest {
         jdbc.update("insert into department(dept_id,dept_name,leader_id,status) values (?,?,?,?)",
                 departmentId, "顺延部", withLeader ? head.id() : null, "ENABLED");
         jdbc.update("insert into team(team_id,team_name,dept_id,leader_id,status) values (?,?,?,?,?)",
-                teamId, "顺延组", departmentId, head.id(), "ENABLED");
+                teamId, "顺延组", departmentId, null, "ENABLED");
         return new SuccessionFixture(head, employee, founder, departmentId, teamId);
     }
 
@@ -588,6 +768,12 @@ class TaskHistoryMysqlTest {
 
     private String statusOf(long taskId) {
         return jdbc.queryForObject("select status from task where id=?", String.class, taskId);
+    }
+
+    private void assertCurrentReviewer(long taskId, long expected) {
+        var task = taskRepository.findById(taskId).orElseThrow();
+        assertEquals(java.util.Optional.of(expected), permission.currentReviewer(task),
+                "当前审核人必须按顺延后的 owner 实时解析");
     }
 
     private java.time.Instant completedOf(long taskId) {
@@ -811,7 +997,8 @@ class TaskHistoryMysqlTest {
                                             OrganizationHierarchy hierarchy,
                                             TaskReviewerResolver reviewers,
                                             TaskUserRepository taskUsers) {
-            return new TaskPermission(facts, hierarchy, reviewers, taskUsers);
+            return new TaskPermission(facts, hierarchy, reviewers, taskUsers,
+                    FakePermissionCriteria.authoritativeMatrix());
         }
 
         @Bean OrganizationFacts organizationFacts(ModuleTestConfiguration.TestUsers users,
@@ -875,18 +1062,25 @@ class TaskHistoryMysqlTest {
             return mock(TaskNotificationService.class);
         }
 
+        @Bean TaskWriteDepartmentLock taskWriteDepartmentLock(TaskRepository tasks,
+                                                              DepartmentRepository departments) {
+            return new TaskWriteDepartmentLock(tasks, departments);
+        }
+
         @Bean TaskVersionRecorder taskVersionRecorder(JdbcTemplate jdbc, EntityManager em,
                                                       BusinessTime time,
                                                       AuditActorFactsPort actors,
                                                       TaskRepository tasks,
-                                                      TaskVersionRepository versions) {
-            return spy(new TaskVersionRecorder(jdbc, em, time, actors, tasks, versions));
+                                                      TaskVersionRepository versions,
+                                                      TaskWriteDepartmentLock writeLock) {
+            return spy(new TaskVersionRecorder(jdbc, em, time, actors, tasks, versions, writeLock));
         }
 
         @Bean TaskReviewReopener taskReviewReopener(TaskRepository tasks,
                                                     TaskPermission permission,
-                                                    TaskNotificationService notifications) {
-            return new TaskReviewReopener(tasks, permission, notifications);
+                                                    TaskNotificationService notifications,
+                                                    TaskWriteDepartmentLock writeLock) {
+            return new TaskReviewReopener(tasks, permission, notifications, writeLock);
         }
 
         @Bean TagProjection tagProjection(TagTargetRepository tagTargets) {
@@ -898,15 +1092,18 @@ class TaskHistoryMysqlTest {
                                               OrganizationFacts organization,
                                               BusinessTime time, TagProjection projection,
                                               AdminAuditRecorder audit,
-                                              TaskNotificationService notifications) {
+                                              TaskNotificationService notifications,
+                                              TaskWriteDepartmentLock writeLock) {
             return new TaskUserService(relations, tasks, permission, organization, time,
-                    ignored -> { }, projection, audit, notifications);
+                    ignored -> { }, projection, audit, notifications, writeLock);
         }
 
         @Bean TargetAccess targetAccess(EntityManager em, TaskRepository tasks,
                                         TaskPermission permission, JournalAccess journalAccess,
-                                        UserFactsPort users, BusinessDate businessDate) {
-            return new TargetAccess(em, tasks, permission, journalAccess, users, businessDate);
+                                        UserFactsPort users, BusinessDate businessDate,
+                                        TaskWriteDepartmentLock writeLock) {
+            return new TargetAccess(em, tasks, permission, journalAccess, users, businessDate,
+                    writeLock);
         }
 
         @Bean TagService tagService(TagRepository tags, TagTargetRepository tagTargets,
@@ -923,9 +1120,11 @@ class TaskHistoryMysqlTest {
                                       TagProjection projection, TagRepository tagRepository,
                                       TagTargetRepository tagTargetRepository,
                                       AdminAuditRecorder audit,
-                                      TaskNotificationService notifications) {
+                                      TaskNotificationService notifications,
+                                      TaskWriteDepartmentLock writeLock) {
             return new TaskService(tasks, permission, facts, hierarchy, reviewers, taskUsers,
-                    time, projection, tagRepository, tagTargetRepository, audit, notifications);
+                    time, projection, tagRepository, tagTargetRepository, audit, notifications,
+                    writeLock);
         }
 
         @Bean TaskHistoryService taskHistoryService(JdbcTemplate jdbc,
@@ -937,17 +1136,20 @@ class TaskHistoryMysqlTest {
                                                     TaskReviewReopener review,
                                                     AdminAuditRecorder audit, EntityManager em,
                                                     BusinessTime time, TaskPermission permission,
-                                                    TaskOrganizationFacts organization) {
+                                                    TaskOrganizationFacts organization,
+                                                    TaskWriteDepartmentLock writeLock) {
             return new TaskHistoryService(jdbc, versions, versionRows, tasks, taskService,
                     taskUsers, tags, tagRepository, review, audit, em, time, permission,
-                    organization);
+                    organization, writeLock);
         }
 
         @Bean TaskResponsibleSuccession taskResponsibleSuccession(TaskRepository tasks,
                                                                   TaskOrganizationFacts facts,
                                                                   OrganizationHierarchy hierarchy,
-                                                                  TaskVersionRecorder versions) {
-            return new TaskResponsibleSuccessionService(tasks, facts, hierarchy, versions);
+                                                                  TaskVersionRecorder versions,
+                                                                  TaskWriteDepartmentLock writeLock) {
+            return new TaskResponsibleSuccessionService(tasks, facts, hierarchy, versions,
+                    writeLock);
         }
     }
 }

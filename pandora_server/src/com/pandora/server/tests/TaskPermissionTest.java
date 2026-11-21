@@ -1,6 +1,9 @@
 package com.pandora.server.tests;
 
 import com.pandora.server.schema.Role;
+import com.pandora.server.schema.PermissionCriterion;
+import com.pandora.server.schema.PermissionOperation;
+import com.pandora.server.schema.PermissionResource;
 import com.pandora.server.schema.Task;
 import com.pandora.server.schema.TaskStatus;
 import com.pandora.server.services.OrganizationHierarchy;
@@ -14,6 +17,7 @@ import java.time.Instant;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
@@ -42,7 +46,7 @@ class TaskPermissionTest {
             .person(OTHER, Role.EMPLOYEE, true, 11, 21)
             .person(OTHER_LEAD, Role.TEAM_LEAD, true, 11, 21)
             .department(10, DEPT_HEAD, true)
-            .department(11, OTHER_LEAD, true)
+            .department(11, null, true)
             .team(20, 10, TEAM_LEAD, true)
             .team(21, 11, OTHER_LEAD, true);
     private final OrganizationHierarchy hierarchy = new OrganizationHierarchy(facts);
@@ -50,7 +54,8 @@ class TaskPermissionTest {
     private final FakeTaskUserRepository relations = new FakeTaskUserRepository(tasks);
     private final TaskReviewerResolver reviewers = new TaskReviewerResolver(facts, hierarchy);
     private final TaskPermission permission =
-            new TaskPermission(facts, hierarchy, reviewers, relations);
+            new TaskPermission(facts, hierarchy, reviewers, relations,
+                    FakePermissionCriteria.authoritativeMatrix());
 
     @Test
     void personAndDepartmentAnchorUnion() {
@@ -224,6 +229,143 @@ class TaskPermissionTest {
         assertFalse(permission.canView(TEAM_LEAD, conflictingOwner),
                 "单项查看也不得因矛盾团队隶属扩张");
         assertFalse(permission.canView(12L, conflictingOwner));
+    }
+
+    @Test
+    void taskMatrixStpAndMissingDenyEvenOwner() {
+        FakePermissionCriteria stp = FakePermissionCriteria.authoritativeMatrix()
+                .put(Role.EMPLOYEE, PermissionOperation.view, PermissionResource.task,
+                        PermissionCriterion.stp)
+                .put(Role.EMPLOYEE, PermissionOperation.edit, PermissionResource.task,
+                        PermissionCriterion.stp);
+        TaskPermission blocked = new TaskPermission(facts, hierarchy, reviewers, relations, stp);
+        Task task = tasks.seed(801, EMPLOYEE, TaskStatus.IN_PROGRESS,
+                AT, AT.plusSeconds(3600), AT, null, 10, EMPLOYEE);
+
+        assertFalse(blocked.canView(EMPLOYEE, task), "stp 查看必须拒绝，即使本人是负责人");
+        assertFalse(blocked.canEdit(EMPLOYEE, task), "stp 编辑必须拒绝，即使本人是负责人");
+        assertFalse(blocked.canCreate(EMPLOYEE), "stp 创建必须拒绝");
+        assertEquals(TaskViewScope.Kind.NONE, blocked.viewScope(EMPLOYEE).kind());
+
+        TaskPermission missing = new TaskPermission(
+                facts, hierarchy, reviewers, relations, new FakePermissionCriteria());
+        assertFalse(missing.canView(EMPLOYEE, task), "缺格等同 stp");
+        assertFalse(missing.canEdit(EMPLOYEE, task), "缺格编辑等同 stp");
+        assertEquals(TaskViewScope.Kind.NONE, missing.viewScope(EMPLOYEE).kind());
+    }
+
+    @Test
+    void viewScopeValidatesCrtSlfAffiliationAndRootWithoutDepartment() {
+        FakePermissionCriteria slf = FakePermissionCriteria.authoritativeMatrix()
+                .put(Role.ADMIN, PermissionOperation.view, PermissionResource.task,
+                        PermissionCriterion.slf)
+                .put(Role.ADMIN, PermissionOperation.edit, PermissionResource.task,
+                        PermissionCriterion.slf);
+        Task rootOwned = tasks.seed(810, OTHER, TaskStatus.IN_PROGRESS,
+                AT, AT.plusSeconds(3600), AT, null, 10, ADMIN);
+        Task assignedOnly = tasks.seed(811, OTHER, TaskStatus.IN_PROGRESS,
+                AT, AT.plusSeconds(3600), AT, null, 10, OTHER);
+        Task unrelated = tasks.seed(812, OTHER, TaskStatus.IN_PROGRESS,
+                AT, AT.plusSeconds(3600), AT, null, 10, OTHER);
+        relations.seed(811, ADMIN, null);
+        TaskPermission rootSlf = new TaskPermission(facts, hierarchy, reviewers, relations, slf);
+
+        assertTrue(rootSlf.canView(ADMIN, rootOwned), "root slf 可看本人负责");
+        assertTrue(rootSlf.canView(ADMIN, assignedOnly), "root slf 可看本人有效关联");
+        assertFalse(rootSlf.canView(ADMIN, unrelated), "root slf 不看无关任务");
+        assertEquals(TaskViewScope.Kind.SELF_ANY, rootSlf.viewScope(ADMIN).kind());
+        assertNull(rootSlf.viewScope(ADMIN).departmentId());
+
+        FakePermissionCriteria crt = FakePermissionCriteria.authoritativeMatrix()
+                .put(Role.ADMIN, PermissionOperation.view, PermissionResource.task,
+                        PermissionCriterion.crt);
+        TaskPermission rootCrt = new TaskPermission(facts, hierarchy, reviewers, relations, crt);
+        assertTrue(rootCrt.canView(ADMIN, rootOwned));
+        assertFalse(rootCrt.canView(ADMIN, assignedOnly), "crt 只认当前负责人");
+        assertEquals(TaskViewScope.Kind.OWNER, rootCrt.viewScope(ADMIN).kind());
+        assertNull(rootCrt.viewScope(ADMIN).departmentId());
+
+        FakeTaskOrganizationFacts mismatch = new FakeTaskOrganizationFacts()
+                .person(9, Role.EMPLOYEE, true, 10, 21)
+                .department(10, null, true)
+                .team(20, 10, 4L, true)
+                .team(21, 11, 4L, true);
+        OrganizationHierarchy mismatchHierarchy = new OrganizationHierarchy(mismatch);
+        FakeTaskUserRepository mismatchRelations = new FakeTaskUserRepository(tasks);
+        Task mismatched = tasks.seed(813, 9, TaskStatus.IN_PROGRESS,
+                AT, AT.plusSeconds(3600), AT, null, 10, 9L);
+        FakePermissionCriteria employeeSlf = FakePermissionCriteria.authoritativeMatrix()
+                .put(Role.EMPLOYEE, PermissionOperation.view, PermissionResource.task,
+                        PermissionCriterion.slf);
+        TaskPermission invalid = new TaskPermission(mismatch, mismatchHierarchy,
+                new TaskReviewerResolver(mismatch, mismatchHierarchy), mismatchRelations,
+                employeeSlf);
+        assertFalse(invalid.canView(9L, mismatched), "部门/团队错配不产生查看路径");
+        assertEquals(TaskViewScope.Kind.NONE, invalid.viewScope(9L).kind());
+        FakePermissionCriteria employeeCrt = FakePermissionCriteria.authoritativeMatrix()
+                .put(Role.EMPLOYEE, PermissionOperation.view, PermissionResource.task,
+                        PermissionCriterion.crt);
+        TaskPermission invalidCrt = new TaskPermission(mismatch, mismatchHierarchy,
+                new TaskReviewerResolver(mismatch, mismatchHierarchy), mismatchRelations,
+                employeeCrt);
+        assertFalse(invalidCrt.canView(9L, mismatched), "crt 也必须校验有效归属");
+        assertEquals(TaskViewScope.Kind.NONE, invalidCrt.viewScope(9L).kind());
+
+        FakeTaskOrganizationFacts stopped = new FakeTaskOrganizationFacts()
+                .person(9, Role.EMPLOYEE, true, 10, 20)
+                .department(10, null, true)
+                .team(20, 10, null, false);
+        OrganizationHierarchy stoppedHierarchy = new OrganizationHierarchy(stopped);
+        FakeTaskUserRepository stoppedRelations = new FakeTaskUserRepository(tasks);
+        Task stoppedTask = tasks.seed(815, 9, TaskStatus.IN_PROGRESS,
+                AT, AT.plusSeconds(3600), AT, null, 10, 9L);
+        FakePermissionCriteria employeeViewSlf = FakePermissionCriteria.authoritativeMatrix()
+                .put(Role.EMPLOYEE, PermissionOperation.view, PermissionResource.task,
+                        PermissionCriterion.slf);
+        TaskPermission stoppedSlf = new TaskPermission(stopped, stoppedHierarchy,
+                new TaskReviewerResolver(stopped, stoppedHierarchy), stoppedRelations,
+                employeeViewSlf);
+        FakePermissionCriteria employeeViewCrt = FakePermissionCriteria.authoritativeMatrix()
+                .put(Role.EMPLOYEE, PermissionOperation.view, PermissionResource.task,
+                        PermissionCriterion.crt);
+        TaskPermission stoppedCrt = new TaskPermission(stopped, stoppedHierarchy,
+                new TaskReviewerResolver(stopped, stoppedHierarchy), stoppedRelations,
+                employeeViewCrt);
+        assertFalse(stoppedSlf.canView(9L, stoppedTask), "停用团队不得留下 slf 集合范围");
+        assertEquals(TaskViewScope.Kind.NONE, stoppedSlf.viewScope(9L).kind());
+        assertFalse(stoppedCrt.canView(9L, stoppedTask), "停用团队不得留下 crt 集合范围");
+        assertEquals(TaskViewScope.Kind.NONE, stoppedCrt.viewScope(9L).kind());
+
+        facts.team(20, 10, TEAM_LEAD, false);
+        assertFalse(permission.canView(EMPLOYEE,
+                tasks.seed(814, EMPLOYEE, TaskStatus.IN_PROGRESS,
+                        AT, AT.plusSeconds(3600), AT, null, 10, EMPLOYEE)),
+                "停用团队使负责人失效");
+        assertEquals(TaskViewScope.Kind.NONE, permission.viewScope(EMPLOYEE).kind());
+        facts.team(20, 10, TEAM_LEAD, true);
+    }
+
+    @Test
+    void taskMatrixGatesServiceCreateAndList() {
+        TaskFixture stpFixture = new TaskFixture();
+        stpFixture.criteria
+                .put(Role.EMPLOYEE, PermissionOperation.view, PermissionResource.task,
+                        PermissionCriterion.stp)
+                .put(Role.EMPLOYEE, PermissionOperation.edit, PermissionResource.task,
+                        PermissionCriterion.stp);
+        assertThrows(com.pandora.server.services.ApiException.class, () ->
+                stpFixture.service.create(TaskFixture.员工,
+                        TaskFixture.createRequest("stp-create", TaskFixture.at(1),
+                                TaskFixture.at(5))));
+        assertTrue(stpFixture.service.list(TaskFixture.员工, null, 0, 10).items().isEmpty());
+
+        TaskFixture missingFixture = new TaskFixture();
+        missingFixture.criteria.clear();
+        assertThrows(com.pandora.server.services.ApiException.class, () ->
+                missingFixture.service.create(TaskFixture.员工,
+                        TaskFixture.createRequest("missing-create", TaskFixture.at(1),
+                                TaskFixture.at(5))));
+        assertTrue(missingFixture.service.list(TaskFixture.员工, null, 0, 10).items().isEmpty());
     }
 
     @Test

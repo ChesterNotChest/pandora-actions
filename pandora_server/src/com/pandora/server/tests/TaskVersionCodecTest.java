@@ -29,7 +29,8 @@ class TaskVersionCodecTest {
             new BusinessTime(Clock.fixed(Instant.parse("2026-11-06T01:00:00Z"), ZoneOffset.UTC),
                     ZoneId.of("+08:00")),
             mock(AuditActorFactsPort.class), mock(TaskRepository.class),
-            mock(TaskVersionRepository.class));
+            mock(TaskVersionRepository.class),
+            TestTaskWriteLocks.with(mock(TaskRepository.class)));
 
     private TaskHistorySnapshot snapshot(String name) {
         return new TaskHistorySnapshot(name, "详情", "2026-11-06T00:00:00Z",

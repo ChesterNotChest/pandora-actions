@@ -24,6 +24,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
@@ -66,6 +67,7 @@ public class TaskService {
     private final AdminAuditRecorder audit;
     private final TaskReviewReopener reviewReopener;
     private final TaskNotificationService notifications;
+    private final TaskWriteDepartmentLock writeLock;
 
     @Autowired
     public TaskService(TaskRepository repository, TaskPermission permission,
@@ -73,7 +75,8 @@ public class TaskService {
                        TaskReviewerResolver reviewers, TaskUserService taskUserService,
                        BusinessTime time, TagProjection tags, TagRepository tagStore,
                        TagTargetRepository tagTargetStore,
-                       AdminAuditRecorder audit, TaskNotificationService notifications) {
+                       AdminAuditRecorder audit, TaskNotificationService notifications,
+                       TaskWriteDepartmentLock writeLock) {
         this.repository = repository;
         this.permission = permission;
         this.organization = organization;
@@ -86,12 +89,13 @@ public class TaskService {
         this.tagTargetStore = tagTargetStore;
         this.audit = audit;
         this.notifications = notifications;
-        this.reviewReopener = new TaskReviewReopener(repository, permission, notifications);
+        this.writeLock = writeLock;
+        this.reviewReopener = new TaskReviewReopener(repository, permission, notifications, writeLock);
     }
 
     // ── 创建 ─────────────────────────────────────────────────────
 
-    @Transactional
+    @Transactional(isolation = Isolation.READ_COMMITTED)
     public TaskSubmissionResponse create(long actorId, TaskCreateRequest request) {
         AuditEvent failure = AuditEvent.failure(actorId, AuditAction.TASK_CREATE, null, AuditSnapshot.empty());
         try {
@@ -106,6 +110,7 @@ public class TaskService {
             List<Tag> selectedTags = validateInitialTags(request.initialTagIds());
             taskUserService.lockAssignees(request.assigneeUserIds());
             taskUserService.requireUsersExist(request.assigneeUserIds());
+            writeLock.lockDepartmentForWrite(departmentId);
 
             Long reviewer = reviewers.resolve(departmentId, actorId)
                     .orElseThrow(() -> ApiException.stateConflict("任务当前没有有效审核人"));
@@ -306,6 +311,8 @@ public class TaskService {
                 scope.kind() == TaskViewScope.Kind.ALL,
                 scope.kind() == TaskViewScope.Kind.DEPARTMENT,
                 scope.kind() == TaskViewScope.Kind.TEAM,
+                scope.kind() == TaskViewScope.Kind.OWNER,
+                scope.kind() == TaskViewScope.Kind.SELF_ANY,
                 viewDepartmentId, teamMemberIds, actorId,
                 associatedOnly, mineOnly, associatedUserId,
                 targetScope.valid(), targetScope.aboveDepartment(), targetScope.departmentId(),
@@ -393,7 +400,7 @@ public class TaskService {
 
     // ── 关联人 ───────────────────────────────────────────────────
 
-    @Transactional
+    @Transactional(isolation = Isolation.READ_COMMITTED)
     public TaskDetailResponse replaceAssignees(long actorId, long taskId, List<Long> userIds) {
         AuditEvent failure = AuditEvent.failure(actorId, AuditAction.TASK_ASSIGNEES_REPLACE, taskId,
                 AuditSnapshot.empty());
@@ -417,12 +424,12 @@ public class TaskService {
 
     // ── 审核 ─────────────────────────────────────────────────────
 
-    @Transactional
+    @Transactional(isolation = Isolation.READ_COMMITTED)
     public TaskDetailResponse review(long actorId, long taskId, ReviewDecision decision) {
         return review(actorId, taskId, decision, null);
     }
 
-    @Transactional
+    @Transactional(isolation = Isolation.READ_COMMITTED)
     public TaskDetailResponse review(long actorId, long taskId, ReviewDecision decision,
                                      Long requestNotificationId) {
         AuditEvent failure = AuditEvent.failure(actorId, AuditAction.TASK_REVIEW, taskId,
@@ -467,7 +474,7 @@ public class TaskService {
 
     // ── 修改与重新提交 ───────────────────────────────────────────
 
-    @Transactional
+    @Transactional(isolation = Isolation.READ_COMMITTED)
     public TaskSubmissionResponse edit(long actorId, long taskId, TaskEditRequest request) {
         AuditEvent failure = AuditEvent.failure(actorId, AuditAction.TASK_UPDATE, taskId, AuditSnapshot.empty());
         try {
@@ -507,7 +514,7 @@ public class TaskService {
         }
     }
 
-    @Transactional
+    @Transactional(isolation = Isolation.READ_COMMITTED)
     public TaskSubmissionResponse resubmit(long actorId, long taskId, TaskEditRequest request) {
         AuditEvent failure = AuditEvent.failure(actorId, AuditAction.TASK_RESUBMIT, taskId, AuditSnapshot.empty());
         try {
@@ -561,7 +568,7 @@ public class TaskService {
 
     // ── 申请验收 ─────────────────────────────────────────────────
 
-    @Transactional
+    @Transactional(isolation = Isolation.READ_COMMITTED)
     public TaskDetailResponse terminate(long actorId, long taskId) {
         AuditEvent failure = AuditEvent.failure(actorId, AuditAction.TASK_TERMINATE, taskId, AuditSnapshot.empty());
         try {
@@ -667,6 +674,7 @@ public class TaskService {
     }
 
     private Task requireTaskForUpdate(long taskId) {
+        writeLock.lockTaskForWrite(taskId);
         return repository.findByIdForUpdate(taskId).orElseThrow(ApiException::taskNotFound);
     }
 

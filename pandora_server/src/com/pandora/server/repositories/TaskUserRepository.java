@@ -8,6 +8,7 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.Repository;
 import org.springframework.data.repository.query.Param;
 
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 
@@ -82,8 +83,10 @@ public interface TaskUserRepository extends Repository<TaskUser, Long> {
 
     @Modifying(clearAutomatically = true, flushAutomatically = true)
     @Query("UPDATE TaskUser tu SET tu.displayOrder = null "
-            + "WHERE tu.userId = :userId AND tu.displayOrder IS NOT NULL")
-    int clearDisplayOrders(@Param("userId") Long userId);
+            + "WHERE tu.userId = :userId AND tu.displayOrder IS NOT NULL "
+            + "AND tu.taskId IN :taskIds")
+    int clearDisplayOrdersForTasks(@Param("userId") Long userId,
+                                   @Param("taskIds") Collection<Long> taskIds);
 
     /**
      * 写入一条关系的展示顺序，返回受影响行数。

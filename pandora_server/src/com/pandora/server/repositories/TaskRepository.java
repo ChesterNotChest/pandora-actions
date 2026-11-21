@@ -71,7 +71,13 @@ public interface TaskRepository extends Repository<Task, Long>, ArchiveTaskPeopl
             + " AND t.endTime >= :rangeDayStart))";
 
     String VISIBILITY_FILTER = " AND (:viewAll = true OR ("
-            + "t.departmentId = :viewDepartmentId AND ("
+            + "(:viewOwnerOnly = true AND t.responsibleUserId = :actorId"
+            + " AND (:viewDepartmentId = -1 OR t.departmentId = :viewDepartmentId))"
+            + " OR (:viewSelfAny = true AND (t.responsibleUserId = :actorId"
+            + " OR EXISTS (SELECT tuAny.id FROM TaskUser tuAny"
+            + " WHERE tuAny.taskId = t.id AND tuAny.userId = :actorId AND tuAny.disabled = false)))"
+            + " OR (:viewOwnerOnly = false AND :viewSelfAny = false"
+            + " AND t.departmentId = :viewDepartmentId AND ("
             + ":viewDepartment = true"
             + " OR t.responsibleUserId = :actorId"
             + " OR EXISTS (SELECT tuSelf.id FROM TaskUser tuSelf"
@@ -81,7 +87,7 @@ public interface TaskRepository extends Repository<Task, Long>, ArchiveTaskPeopl
             + " OR EXISTS (SELECT tuTeam.id FROM TaskUser tuTeam"
             + " WHERE tuTeam.taskId = t.id AND tuTeam.userId IN :teamMemberIds"
             + " AND tuTeam.disabled = false)))"
-            + ")))";
+            + "))))";
 
     String ASSOCIATED_ONLY_FILTER = " AND (:associatedOnly = false"
             + " OR EXISTS (SELECT tuOnly.id FROM TaskUser tuOnly"
@@ -187,6 +193,8 @@ public interface TaskRepository extends Repository<Task, Long>, ArchiveTaskPeopl
             @Param("viewAll") boolean viewAll,
             @Param("viewDepartment") boolean viewDepartment,
             @Param("viewTeam") boolean viewTeam,
+            @Param("viewOwnerOnly") boolean viewOwnerOnly,
+            @Param("viewSelfAny") boolean viewSelfAny,
             @Param("viewDepartmentId") Integer viewDepartmentId,
             @Param("teamMemberIds") Collection<Long> teamMemberIds,
             @Param("actorId") Long actorId,
@@ -219,6 +227,8 @@ public interface TaskRepository extends Repository<Task, Long>, ArchiveTaskPeopl
             @Param("viewAll") boolean viewAll,
             @Param("viewDepartment") boolean viewDepartment,
             @Param("viewTeam") boolean viewTeam,
+            @Param("viewOwnerOnly") boolean viewOwnerOnly,
+            @Param("viewSelfAny") boolean viewSelfAny,
             @Param("viewDepartmentId") Integer viewDepartmentId,
             @Param("teamMemberIds") Collection<Long> teamMemberIds,
             @Param("actorId") Long actorId,
@@ -238,6 +248,8 @@ public interface TaskRepository extends Repository<Task, Long>, ArchiveTaskPeopl
             @Param("viewAll") boolean viewAll,
             @Param("viewDepartment") boolean viewDepartment,
             @Param("viewTeam") boolean viewTeam,
+            @Param("viewOwnerOnly") boolean viewOwnerOnly,
+            @Param("viewSelfAny") boolean viewSelfAny,
             @Param("viewDepartmentId") Integer viewDepartmentId,
             @Param("teamMemberIds") Collection<Long> teamMemberIds,
             @Param("actorId") Long actorId,
@@ -319,6 +331,8 @@ public interface TaskRepository extends Repository<Task, Long>, ArchiveTaskPeopl
                                   @Param("viewAll") boolean viewAll,
                                   @Param("viewDepartment") boolean viewDepartment,
                                   @Param("viewTeam") boolean viewTeam,
+                                  @Param("viewOwnerOnly") boolean viewOwnerOnly,
+                                  @Param("viewSelfAny") boolean viewSelfAny,
                                   @Param("viewDepartmentId") Integer viewDepartmentId,
                                   @Param("teamMemberIds") Collection<Long> teamMemberIds,
                                   @Param("actorId") Long actorId);

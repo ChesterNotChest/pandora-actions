@@ -74,7 +74,7 @@ class TaskTargetOverviewApiTest {
     private void counts(long completed, long executable) {
         when(tasks.countTargetTasksInWindow(anyCollection(), eq(Long.valueOf(TARGET)),
                 anyBoolean(), anyBoolean(), any(), any(), any(),
-                anyBoolean(), anyBoolean(), anyBoolean(), any(), anyCollection(), any()))
+                anyBoolean(), anyBoolean(), anyBoolean(), anyBoolean(), anyBoolean(), any(), anyCollection(), any()))
                 .thenAnswer(invocation -> {
                     Collection<?> statuses = invocation.getArgument(0);
                     return statuses.size() == 1 ? completed : executable;
@@ -164,7 +164,7 @@ class TaskTargetOverviewApiTest {
         verify(tasks, times(4)).countTargetTasksInWindow(anyCollection(),
                 eq(Long.valueOf(TARGET)), anyBoolean(), anyBoolean(), any(),
                 from.capture(), to.capture(),
-                anyBoolean(), anyBoolean(), anyBoolean(), any(), anyCollection(), any());
+                anyBoolean(), anyBoolean(), anyBoolean(), anyBoolean(), anyBoolean(), any(), anyCollection(), any());
         assertEquals(Instant.parse("2026-09-30T16:00:00Z"), from.getAllValues().get(0));
         assertEquals(Instant.parse("2026-10-31T16:00:00Z"), to.getAllValues().get(0));
         assertTrue(from.getAllValues().stream()

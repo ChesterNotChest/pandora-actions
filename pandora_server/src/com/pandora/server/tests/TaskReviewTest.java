@@ -21,6 +21,7 @@ import static com.pandora.server.tests.TaskFixture.at;
 import static com.pandora.server.tests.TaskFixture.createRequest;
 import static com.pandora.server.tests.TaskFixture.editRequest;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
@@ -401,10 +402,13 @@ class TaskReviewTest {
         fixture.orgFacts.department(10, null, true);
         var succession = new com.pandora.server.services.TaskResponsibleSuccessionService(
                 fixture.repository, fixture.orgFacts, fixture.hierarchy,
-                org.mockito.Mockito.mock(com.pandora.server.services.TaskVersionRecorder.class));
+                org.mockito.Mockito.mock(com.pandora.server.services.TaskVersionRecorder.class),
+                TestTaskWriteLocks.with(fixture.repository));
         var result = succession.succeedIfInvalid(id, 创始人);
         assertTrue(result.changed());
         assertEquals(创始人, result.responsibleUserId());
+        assertNull(fixture.taskUsers.rowOf(id, 员工),
+                "顺延不得自动为原负责人/创建人新建普通关联");
 
         TaskSubmissionResponse response = fixture.service.resubmit(创始人, id,
                 editRequest("顺延后整改", at(2), at(7)));
@@ -416,6 +420,40 @@ class TaskReviewTest {
         assertEquals(ErrorCode.FORBIDDEN, assertThrows(ApiException.class,
                 () -> fixture.service.resubmit(员工, id,
                         editRequest("旧创建人重提", at(2), at(7)))).getCode());
+        assertFalse(fixture.taskPermission.canView(员工,
+                fixture.repository.findById(id).orElseThrow()),
+                "没有普通关联时旧 creator 不能凭历史身份查看");
+        assertFalse(fixture.taskPermission.canEdit(员工,
+                fixture.repository.findById(id).orElseThrow()));
+        assertNull(fixture.taskUsers.rowOf(id, 员工), "原负责人复职仍不自动建关联");
+        assertEquals(ErrorCode.FORBIDDEN, assertThrows(ApiException.class,
+                () -> fixture.taskUserService.listAssigneeIds(员工, id)).getCode());
+
+        // 当前 owner 手工关联后才获得查看，仍不恢复编辑权或负责人身份。
+        fixture.taskUserService.replaceAssignees(创始人, id, List.of(员工));
+        fixture.taskUserService.replacePersonalTop(员工,
+                List.of(new PersonalTopTasksRequest.Entry(id, 3)));
+        TaskDetailResponse associated = fixture.service.detail(创始人, id);
+        assertTrue(fixture.taskPermission.canView(员工,
+                fixture.repository.findById(id).orElseThrow()));
+        assertFalse(fixture.taskPermission.canEdit(员工,
+                fixture.repository.findById(id).orElseThrow()));
+        assertEquals(创始人, associated.responsibleUserId());
+        assertFalse(fixture.taskUsers.rowOf(id, 员工).isDisabled());
+        assertEquals(3, fixture.taskUsers.rowOf(id, 员工).getDisplayOrder());
+
+        // 新 owner 可走到 CLOSED；creator、关联及顺序保持不变。
+        TaskDetailResponse ended = fixture.service.terminate(创始人, id);
+        assertEquals(TaskStatus.CLOSED, ended.status(),
+                "FOUNDER 当前 owner 且是当前审核人本人，terminate 必须直接关闭");
+        assertNotNull(ended.completedTime(), "CLOSED 必须记录完成时间");
+        var closed = fixture.repository.findById(id).orElseThrow();
+        assertEquals(TaskStatus.CLOSED, closed.getStatus());
+        assertEquals(员工, closed.getCreatorId(), "creator 不因顺延/关闭改写");
+        assertEquals(创始人, closed.getResponsibleUserId(), "owner 仍为新 founder");
+        var retained = fixture.taskUsers.rowOf(id, 员工);
+        assertFalse(retained.isDisabled(), "关闭不清普通关联");
+        assertEquals(3, retained.getDisplayOrder(), "关闭不清个人顺序");
     }
 
     @Test

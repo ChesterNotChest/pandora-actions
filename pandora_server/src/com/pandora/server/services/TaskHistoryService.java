@@ -32,14 +32,16 @@ public class TaskHistoryService {
     private final BusinessTime time;
     private final TaskPermission permission;
     private final TaskOrganizationFacts organization;
+    private final TaskWriteDepartmentLock writeLock;
     public TaskHistoryService(JdbcTemplate jdbc, TaskVersionRecorder versions,
             TaskVersionRepository versionRows, TaskRepository tasks,
             TaskService taskService, TaskUserService people, TagService tagService, TagRepository tags,
             TaskReviewReopener review, AdminAuditRecorder audit, EntityManager em, BusinessTime time,
-            TaskPermission permission, TaskOrganizationFacts organization) {
+            TaskPermission permission, TaskOrganizationFacts organization,
+            TaskWriteDepartmentLock writeLock) {
         this.jdbc=jdbc; this.versions=versions; this.versionRows=versionRows; this.tasks=tasks; this.taskService=taskService;
         this.people=people; this.tagService=tagService; this.tags=tags; this.review=review; this.audit=audit; this.em=em; this.time=time;
-        this.permission=permission; this.organization=organization;
+        this.permission=permission; this.organization=organization; this.writeLock=writeLock;
     }
     private void administrator(UserFact actor) {
         if (actor == null || actor.role() != Role.ADMIN) throw BusinessException.forbidden();
@@ -174,6 +176,7 @@ public class TaskHistoryService {
             }
             // 清掉锁前读到的 Task 持久化上下文快照，锁后必须从数据库重新校验状态/负责人。
             em.clear();
+            if (!writeLock.tryLockTaskForWrite(taskId)) throw BusinessException.notFound();
             Task lockedTask = tasks.findByIdForUpdate(taskId).orElseThrow(BusinessException::notFound);
             if (!permission.isCurrentResponsible(actor.id(), lockedTask)) {
                 throw BusinessException.forbidden();
@@ -213,6 +216,7 @@ public class TaskHistoryService {
                 taskService.edit(actor.id(),taskId,new TaskEditRequest(old.name(),old.detail(),OffsetDateTime.parse(old.startTime()),OffsetDateTime.parse(old.endTime()),old.allDay()));
                 // 普通全天编辑保留当前隐藏时分；版本恢复需要还原版本内原始时刻。
                 if(old.allDay()) {
+                    if (!writeLock.tryLockTaskForWrite(taskId)) throw BusinessException.notFound();
                     Task task=tasks.findByIdForUpdate(taskId).orElseThrow(BusinessException::notFound);
                     task.edit(old.name(),old.detail(),Instant.parse(old.startTime()),Instant.parse(old.endTime()),true);
                     task.applyEffectiveEndTime(time.effectiveEnd(Instant.parse(old.endTime()),true)); tasks.save(task); em.flush();

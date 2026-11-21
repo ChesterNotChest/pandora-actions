@@ -109,7 +109,8 @@ final class FakeTaskRepository implements TaskRepository {
     @Override
     public Page<TaskListRow> findAssignedRowsFiltered(
             Collection<TaskStatus> statuses, TaskStatus firstStatus,
-            boolean viewAll, boolean viewDepartment, boolean viewTeam,
+            boolean viewAll, boolean viewDepartment, boolean viewTeam, boolean viewOwnerOnly,
+            boolean viewSelfAny,
             Integer viewDepartmentId, Collection<Long> teamMemberIds,
             Long actorId, Pageable pageable) {
         Collection<Long> assigned = associatedTaskIds.apply(List.of(actorId));
@@ -124,7 +125,8 @@ final class FakeTaskRepository implements TaskRepository {
 
     @Override
     public List<TaskListRow> findUpcomingAssignedRowsFiltered(
-            boolean viewAll, boolean viewDepartment, boolean viewTeam,
+            boolean viewAll, boolean viewDepartment, boolean viewTeam, boolean viewOwnerOnly,
+            boolean viewSelfAny,
             Integer viewDepartmentId, Collection<Long> teamMemberIds,
             Long actorId, Instant from, Pageable pageable) {
         Collection<Long> assigned = associatedTaskIds.apply(List.of(actorId));
@@ -155,7 +157,8 @@ final class FakeTaskRepository implements TaskRepository {
             boolean searchPeople, Collection<Long> searchUserIds,
             Instant rangeStart, Instant rangeEnd, Instant rangeDayStart,
             Instant rangeDayEndExclusive, boolean viewAll, boolean viewDepartment,
-            boolean viewTeam, Integer viewDepartmentId, Collection<Long> teamMemberIds,
+            boolean viewTeam, boolean viewOwnerOnly, boolean viewSelfAny,
+            Integer viewDepartmentId, Collection<Long> teamMemberIds,
             Long actorId, boolean associatedOnly, boolean mineOnly, Long targetUserId,
             boolean targetAffiliationValid, boolean targetAboveDepartment,
             Integer targetDepartmentId, Long creatorFilter, Long responsibleFilter,
@@ -170,7 +173,13 @@ final class FakeTaskRepository implements TaskRepository {
                 .filter(task -> statuses.contains(task.getStatus()))
                 .filter(task -> !searchPeople || searchUserIds.stream()
                         .anyMatch(id -> associatedTaskIds.apply(List.of(id)).contains(task.getId())))
-                .filter(task -> viewAll || (task.getDepartmentId().equals(viewDepartmentId)
+                .filter(task -> viewOwnerOnly
+                        ? task.getResponsibleUserId().equals(actorId)
+                        && (viewDepartmentId == -1 || task.getDepartmentId().equals(viewDepartmentId))
+                        : viewSelfAny
+                        ? (task.getResponsibleUserId().equals(actorId)
+                        || actorTasks.contains(task.getId()))
+                        : viewAll || (task.getDepartmentId().equals(viewDepartmentId)
                         && (viewDepartment
                         || task.getResponsibleUserId().equals(actorId)
                         || actorTasks.contains(task.getId())
@@ -237,6 +246,7 @@ final class FakeTaskRepository implements TaskRepository {
                                          boolean targetAboveDepartment, Integer targetDepartmentId,
                                          Instant from, Instant to, boolean viewAll,
                                          boolean viewDepartment, boolean viewTeam,
+                                         boolean viewOwnerOnly, boolean viewSelfAny,
                                          Integer viewDepartmentId, Collection<Long> teamMemberIds,
                                          Long actorId) {
         if (targetUserId == null) {
@@ -254,7 +264,13 @@ final class FakeTaskRepository implements TaskRepository {
                         && targetTaskIds.contains(task.getId())
                         && (targetAboveDepartment
                         || java.util.Objects.equals(task.getDepartmentId(), targetDepartmentId)))
-                .filter(task -> viewAll || (task.getDepartmentId().equals(viewDepartmentId)
+                .filter(task -> viewOwnerOnly
+                        ? task.getResponsibleUserId().equals(actorId)
+                        && (viewDepartmentId == -1 || task.getDepartmentId().equals(viewDepartmentId))
+                        : viewSelfAny
+                        ? (task.getResponsibleUserId().equals(actorId)
+                        || actorTasks.contains(task.getId()))
+                        : viewAll || (task.getDepartmentId().equals(viewDepartmentId)
                         && (viewDepartment || task.getResponsibleUserId().equals(actorId)
                         || actorTasks.contains(task.getId())
                         || (viewTeam && (teamMemberIds.contains(task.getResponsibleUserId())

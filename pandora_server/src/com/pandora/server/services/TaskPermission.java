@@ -1,6 +1,9 @@
 package com.pandora.server.services;
 
 import com.pandora.server.repositories.TaskUserRepository;
+import com.pandora.server.schema.PermissionCriterion;
+import com.pandora.server.schema.PermissionOperation;
+import com.pandora.server.schema.PermissionResource;
 import com.pandora.server.schema.Task;
 import com.pandora.server.schema.TaskStatus;
 import com.pandora.server.schema.TaskUser;
@@ -16,12 +19,15 @@ import java.util.Optional;
  *
  * <p>三条互不替代的规则：
  * <ul>
- *   <li><b>看</b>：有效当前负责人/有效关联人的人员锚点 ∪ 任务所属部门组织锚点。
- *       负责人或关联人必须在职且属于任务部门（根用户位于其上）；普通成员不因
- *       部门/团队归属代表组织。</li>
- *   <li><b>增改</b>：只认当前 {@code responsible_user_id}，且任务未完成、未归档、
- *       负责人仍有效。历史创建人、审核人、关联人、组织负责人和最高职位都不扩大编辑权。</li>
- *   <li><b>审核</b>：只认 {@link TaskReviewerResolver} 在操作时解析出的唯一当前审核人。</li>
+ *   <li><b>看</b>：先读取 {@code role_permission} 的 task:view 准则，再落到 task 专属
+ *       约束。{@code hie}/{@code mng} 使用有效组织锚点并集；{@code crt} 只认当前负责人；
+ *       {@code slf} 只认当前本人负责或有效关联；{@code stp}/缺格一律拒绝。组织锚点
+ *       不因矩阵为 {@code mng} 而绕过任务负责人/关联/部门事实。</li>
+ *   <li><b>增改</b>：矩阵为 {@code stp}/缺格时直接拒绝；其余准则仍只认当前
+ *       {@code responsible_user_id}，且任务未完成、未归档、负责人仍有效。历史创建人、
+ *       审核人、关联人、组织负责人和最高职位都不扩大编辑权。</li>
+ *   <li><b>审核</b>：只认 {@link TaskReviewerResolver} 在操作时解析出的唯一当前审核人；
+ *       view 准则决定是否可看，edit 的 {@code slf} 不参与审核人身份判定。</li>
  * </ul>
  *
  * <p>全部方法只读：不写任务、负责人、关联、通知、用户或组织数据，也不触发顺延。
@@ -34,15 +40,26 @@ public class TaskPermission {
     private final OrganizationHierarchy hierarchy;
     private final TaskReviewerResolver reviewers;
     private final TaskUserRepository taskUsers;
+    private final PermissionCriteria criteria;
 
     public TaskPermission(TaskOrganizationFacts facts,
                           OrganizationHierarchy hierarchy,
                           TaskReviewerResolver reviewers,
-                          TaskUserRepository taskUsers) {
+                          TaskUserRepository taskUsers,
+                          PermissionCriteria criteria) {
         this.facts = facts;
         this.hierarchy = hierarchy;
         this.reviewers = reviewers;
         this.taskUsers = taskUsers;
+        this.criteria = criteria;
+    }
+
+    private PermissionCriterion criterion(long actorId, PermissionOperation operation) {
+        TaskOrganizationFacts.Person actor = facts.findPerson(actorId).orElse(null);
+        if (actor == null) {
+            return PermissionCriterion.stp;
+        }
+        return criteria.criterion(actor.role(), operation, PermissionResource.task);
     }
 
     /**
@@ -53,6 +70,9 @@ public class TaskPermission {
     public boolean canCreate(long actorId) {
         TaskOrganizationFacts.Person actor = facts.findPerson(actorId).orElse(null);
         if (actor == null || !actor.active()) {
+            return false;
+        }
+        if (criterion(actorId, PermissionOperation.edit) == PermissionCriterion.stp) {
             return false;
         }
         if (OrganizationHierarchy.isRootRole(actor.role())) {
@@ -77,6 +97,18 @@ public class TaskPermission {
         if (departmentId == null || hierarchy.activeDepartment(departmentId).isEmpty()) {
             return false;
         }
+        PermissionCriterion criterion = criterion(actorId, PermissionOperation.view);
+        return switch (criterion) {
+            case stp -> false;
+            case crt -> actorId == responsibleUserId
+                    && validPersonAnchor(responsibleUserId, departmentId);
+            case slf -> selfAssociationAnchorHit(actorId, taskId, departmentId, responsibleUserId);
+            case hie, mng -> hierarchyAnchorHit(actorId, taskId, departmentId, responsibleUserId);
+        };
+    }
+
+    private boolean hierarchyAnchorHit(long actorId, long taskId, int departmentId,
+                                       long responsibleUserId) {
         if (hierarchy.departmentAnchorHit(departmentId, actorId)) {
             return true;
         }
@@ -87,6 +119,20 @@ public class TaskPermission {
         for (long assigneeId : activeAssigneeIds(taskId)) {
             if (validPersonAnchor(assigneeId, departmentId)
                     && hierarchy.personAnchorHit(assigneeId, actorId)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private boolean selfAssociationAnchorHit(long actorId, long taskId, int departmentId,
+                                             long responsibleUserId) {
+        if (actorId == responsibleUserId
+                && validPersonAnchor(responsibleUserId, departmentId)) {
+            return true;
+        }
+        for (long assigneeId : activeAssigneeIds(taskId)) {
+            if (actorId == assigneeId && validPersonAnchor(assigneeId, departmentId)) {
                 return true;
             }
         }
@@ -105,6 +151,9 @@ public class TaskPermission {
     public boolean isCurrentResponsible(long actorId, Integer departmentId,
                                         long responsibleUserId) {
         if (departmentId == null || hierarchy.activeDepartment(departmentId).isEmpty()) {
+            return false;
+        }
+        if (criterion(actorId, PermissionOperation.edit) == PermissionCriterion.stp) {
             return false;
         }
         return actorId == responsibleUserId
@@ -127,6 +176,9 @@ public class TaskPermission {
             return false;
         }
         if (hierarchy.activeDepartment(departmentId).isEmpty()) {
+            return false;
+        }
+        if (criterion(actorId, PermissionOperation.edit) == PermissionCriterion.stp) {
             return false;
         }
         return actorId == responsibleUserId
@@ -209,10 +261,40 @@ public class TaskPermission {
     }
 
     /**
-     * 集合读取范围。普通成员只看本人当前负责或当前有效关联；团队负责人看本团队
-     * 成员当前负责/关联；部门负责人看本部门全部任务；根用户看全部未归档任务。
+     * 集合读取范围。由矩阵 task:view 准则与同一组织事实共同导出：
+     * {@code crt} 只取当前负责人，{@code slf} 取本人当前负责/有效关联（根用户跨部门本人范围），
+     * {@code hie}/{@code mng} 取组织树范围，{@code stp}/缺格为空。仓储只消费这里的
+     * 布尔/部门/团队/本人参数，不复制组织树。
      */
     public TaskViewScope viewScope(long actorId) {
+        TaskOrganizationFacts.Person actor = facts.findPerson(actorId).orElse(null);
+        if (actor == null || !actor.active()) {
+            return TaskViewScope.none();
+        }
+        PermissionCriterion criterion = criteria.criterion(
+                actor.role(), PermissionOperation.view, PermissionResource.task);
+        if (criterion == PermissionCriterion.stp) {
+            return TaskViewScope.none();
+        }
+        if (criterion == PermissionCriterion.crt) {
+            if (actor.departmentId() == null) {
+                return OrganizationHierarchy.isRootRole(actor.role())
+                        ? TaskViewScope.owner(actorId, null) : TaskViewScope.none();
+            }
+            return hierarchy.hasEffectiveAffiliation(actor)
+                    ? TaskViewScope.owner(actorId, actor.departmentId())
+                    : TaskViewScope.none();
+        }
+        if (criterion == PermissionCriterion.slf) {
+            if (OrganizationHierarchy.isRootRole(actor.role())) {
+                return hierarchy.hasEffectiveAffiliation(actor)
+                        ? TaskViewScope.selfAny(actorId) : TaskViewScope.none();
+            }
+            if (actor.departmentId() == null || !hierarchy.hasEffectiveAffiliation(actor)) {
+                return TaskViewScope.none();
+            }
+            return TaskViewScope.self(actorId, actor.departmentId());
+        }
         OrganizationHierarchy.CollectionScope scope = hierarchy.collectionScope(actorId);
         return switch (scope.kind()) {
             case ALL -> TaskViewScope.all(actorId);
@@ -249,7 +331,7 @@ public class TaskPermission {
                                 List<Long> teamMemberIds) {
 
         public enum Kind {
-            ALL, DEPARTMENT, TEAM, SELF, NONE
+            ALL, DEPARTMENT, TEAM, SELF, SELF_ANY, OWNER, NONE
         }
 
         public TaskViewScope {
@@ -271,6 +353,14 @@ public class TaskPermission {
 
         public static TaskViewScope self(long actorId, int departmentId) {
             return new TaskViewScope(true, Kind.SELF, actorId, departmentId, null, List.of());
+        }
+
+        public static TaskViewScope selfAny(long actorId) {
+            return new TaskViewScope(true, Kind.SELF_ANY, actorId, null, null, List.of());
+        }
+
+        public static TaskViewScope owner(long actorId, Integer departmentId) {
+            return new TaskViewScope(true, Kind.OWNER, actorId, departmentId, null, List.of());
         }
 
         public static TaskViewScope none() {

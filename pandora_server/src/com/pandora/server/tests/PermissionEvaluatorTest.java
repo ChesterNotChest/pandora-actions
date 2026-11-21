@@ -59,7 +59,8 @@ class PermissionEvaluatorTest {
     private final FakeTaskRepository tasks = new FakeTaskRepository();
     private final FakeTaskUserRepository relations = new FakeTaskUserRepository(tasks);
     private final TaskPermission permission = new TaskPermission(
-            facts, hierarchy, new TaskReviewerResolver(facts, hierarchy), relations);
+            facts, hierarchy, new TaskReviewerResolver(facts, hierarchy), relations,
+            FakePermissionCriteria.authoritativeMatrix());
 
     @Test
     void parsesOnlyExactActiveTriples() {
@@ -140,16 +141,12 @@ class PermissionEvaluatorTest {
     @Test
     void taskEditResponsibleOnly() {
         FakePermissionCriteria matrix = FakePermissionCriteria.authoritativeMatrix();
-        assertThat(matrix.criterion(Role.ADMIN, PermissionOperation.edit, PermissionResource.task))
-                .isEqualTo(PermissionCriterion.mng);
-        assertThat(matrix.criterion(Role.FOUNDER, PermissionOperation.edit, PermissionResource.task))
-                .isEqualTo(PermissionCriterion.mng);
-        assertThat(matrix.criterion(Role.DEPARTMENT_HEAD, PermissionOperation.edit, PermissionResource.task))
-                .isEqualTo(PermissionCriterion.hie);
-        assertThat(matrix.criterion(Role.TEAM_LEAD, PermissionOperation.edit, PermissionResource.task))
-                .isEqualTo(PermissionCriterion.crt);
-        assertThat(matrix.criterion(Role.EMPLOYEE, PermissionOperation.edit, PermissionResource.task))
-                .isEqualTo(PermissionCriterion.crt);
+        for (Role role : Role.values()) {
+            assertThat(matrix.criterion(role, PermissionOperation.view, PermissionResource.task))
+                    .isEqualTo(PermissionCriterion.hie);
+            assertThat(matrix.criterion(role, PermissionOperation.edit, PermissionResource.task))
+                    .isEqualTo(PermissionCriterion.slf);
+        }
 
         Task task = tasks.seed(1001, OTHER_HEAD, TaskStatus.IN_PROGRESS,
                 AT, AT.plusSeconds(3600), AT, null, 10, EMPLOYEE);
@@ -329,6 +326,11 @@ class PermissionEvaluatorTest {
             case SELF -> task.getDepartmentId().equals(scope.departmentId())
                     && (task.getResponsibleUserId() == actor
                     || activeRelations(task.getId()).contains(actor));
+            case SELF_ANY -> task.getResponsibleUserId() == actor
+                    || activeRelations(task.getId()).contains(actor);
+            case OWNER -> task.getResponsibleUserId() == actor
+                    && (scope.departmentId() == null
+                    || task.getDepartmentId().equals(scope.departmentId()));
             case NONE -> false;
         };
     }

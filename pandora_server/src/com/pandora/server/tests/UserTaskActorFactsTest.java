@@ -131,7 +131,8 @@ class UserTaskActorFactsTest {
         OrganizationHierarchy hierarchy = new OrganizationHierarchy(orgFacts);
         var permission = new com.pandora.server.services.TaskPermission(
                 orgFacts, hierarchy,
-                new com.pandora.server.services.TaskReviewerResolver(orgFacts, hierarchy), relations);
+                new com.pandora.server.services.TaskReviewerResolver(orgFacts, hierarchy), relations,
+                FakePermissionCriteria.authoritativeMatrix());
 
         assertTrue(facts.findUserFact(员工).isEmpty());
         var task = org.mockito.Mockito.mock(com.pandora.server.schema.Task.class);

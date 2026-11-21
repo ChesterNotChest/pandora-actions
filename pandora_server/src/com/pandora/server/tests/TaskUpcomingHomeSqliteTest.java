@@ -1,5 +1,6 @@
 package com.pandora.server.tests;
 
+import com.pandora.server.repositories.DepartmentRepository;
 import com.pandora.server.repositories.TaskRepository;
 import com.pandora.server.repositories.TaskUserRepository;
 import com.pandora.server.requests.TaskSummaryResponse;
@@ -17,6 +18,7 @@ import com.pandora.server.services.PermissionCriteria;
 import com.pandora.server.services.TaskActorFacts;
 import com.pandora.server.services.TaskPermission;
 import com.pandora.server.services.TaskUserService;
+import com.pandora.server.services.TaskWriteDepartmentLock;
 import jakarta.persistence.EntityManager;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -365,7 +367,14 @@ class TaskUpcomingHomeSqliteTest {
                     .team(20, 100, TEAM_LEAD, true);
             OrganizationHierarchy hierarchy = new OrganizationHierarchy(facts);
             return new TaskPermission(facts, hierarchy,
-                    new com.pandora.server.services.TaskReviewerResolver(facts, hierarchy), relations);
+                    new com.pandora.server.services.TaskReviewerResolver(facts, hierarchy), relations,
+                    FakePermissionCriteria.authoritativeMatrix());
+        }
+
+        @Bean
+        TaskWriteDepartmentLock taskWriteDepartmentLock(TaskRepository tasks,
+                                                        DepartmentRepository departments) {
+            return new TaskWriteDepartmentLock(tasks, departments);
         }
 
         @Bean
@@ -373,12 +382,14 @@ class TaskUpcomingHomeSqliteTest {
                                         TaskRepository tasks,
                                         TaskPermission permission,
                                         OrganizationFacts organization,
-                                        BusinessTime businessTime) {
+                                        BusinessTime businessTime,
+                                        TaskWriteDepartmentLock writeLock) {
             return new TaskUserService(
                     relations, tasks, permission, organization, businessTime, ignored -> {
                     }, new com.pandora.server.services.TagProjection(org.mockito.Mockito.mock(com.pandora.server.repositories.TagTargetRepository.class)),
                     com.pandora.server.services.AdminAuditRecorder.NOOP,
-                    org.mockito.Mockito.mock(com.pandora.server.services.TaskNotificationService.class));
+                    org.mockito.Mockito.mock(com.pandora.server.services.TaskNotificationService.class),
+                    writeLock);
         }
     }
 }

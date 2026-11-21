@@ -24,17 +24,19 @@ public class TaskVersionRecorder {
     private final AuditActorFactsPort actors;
     private final TaskRepository tasks;
     private final TaskVersionRepository versions;
+    private final TaskWriteDepartmentLock writeLock;
     public TaskVersionRecorder(JdbcTemplate jdbc, EntityManager em, BusinessTime time,
                                AuditActorFactsPort actors, TaskRepository tasks,
-                               TaskVersionRepository versions) {
+                               TaskVersionRepository versions, TaskWriteDepartmentLock writeLock) {
         this.jdbc=jdbc; this.em=em; this.time=time; this.actors=actors; this.tasks=tasks;
-        this.versions=versions;
+        this.versions=versions; this.writeLock=writeLock;
     }
     public TaskHistorySnapshot snapshot(long taskId) {
         Task task = tasks.findById(taskId).orElseThrow(BusinessException::notFound);
         return snapshot(task, false);
     }
     public TaskHistorySnapshot lockedSnapshot(long taskId) {
+        if (!writeLock.tryLockTaskForWrite(taskId)) throw BusinessException.notFound();
         Task task = tasks.findByIdForUpdate(taskId).orElseThrow(BusinessException::notFound);
         return snapshot(task, true);
     }
@@ -79,6 +81,7 @@ public class TaskVersionRecorder {
     /** 调用者处于业务写事务，flush 后在任务行锁内决定版本，绝不参与失败事务。 */
     public long record(long actorId, AuditAction action, long taskId, Long sourceVersion) {
         em.flush();
+        if (!writeLock.tryLockTaskForWrite(taskId)) throw BusinessException.notFound();
         Task current = tasks.findByIdForUpdate(taskId).orElseThrow(BusinessException::notFound);
         var value=snapshot(current,true);
         String hash=token(value);

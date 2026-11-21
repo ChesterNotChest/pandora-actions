@@ -66,7 +66,11 @@ class PermissionMatrixSeedTest {
             if (!Set.of("task", "team").contains(resource)) {
                 continue;
             }
-            assertEquals(PermissionCriterion.valueOf(criterion),
+            // V2 保留历史值；任务列的当前权威值由 V50 前向更新为 hie/slf。
+            String effective = "task".equals(resource)
+                    ? ("view".equals(operation) ? "hie" : "slf")
+                    : criterion;
+            assertEquals(PermissionCriterion.valueOf(effective),
                     mirror.criterion(Role.valueOf(role),
                             PermissionOperation.valueOf(operation),
                             PermissionResource.valueOf(resource)),
@@ -75,6 +79,57 @@ class PermissionMatrixSeedTest {
         }
 
         assertEquals(20, checked, "任务与团队各 5 个职位 × 2 个操作");
+
+        String v50 = Files.readString(
+                Path.of("src/resources/db/migration/V50__task_owner_department.sql"),
+                StandardCharsets.UTF_8);
+        assertEquals(2, v50.split("UPDATE role_permission", -1).length - 1,
+                "V50 只前向更新任务两列");
+        assertTrue(v50.contains("SET permission_entity_name = 'hie:view:task'"));
+        assertTrue(v50.contains("SET permission_entity_name = 'slf:edit:task'"));
+        assertTrue(v50.contains("resource_name = 'task'"));
+    }
+
+    @Test
+    void v50UpdatesExactlyTenTaskCellsAndLeavesNonTaskRowsUntouched() throws IOException {
+        String v2 = Files.readString(
+                Path.of("src/resources/db/migration/V2__role_permissions.sql"),
+                StandardCharsets.UTF_8);
+        Matcher rows = SEED_ROW.matcher(v2);
+        Map<String, String> original = new HashMap<>();
+        while (rows.find()) {
+            original.put(rows.group(1) + ":" + rows.group(5) + ":" + rows.group(6),
+                    rows.group(2));
+        }
+        assertEquals(70, original.size(), "V2 的 70 行是历史矩阵；V33 audit 再补 5 行");
+
+        String v50 = Files.readString(
+                Path.of("src/resources/db/migration/V50__task_owner_department.sql"),
+                StandardCharsets.UTF_8);
+        String[] updates = v50.split("UPDATE role_permission", -1);
+        assertEquals(3, updates.length, "V50 只有 view/edit 两条 task 前向更新");
+        for (int i = 1; i < updates.length; i++) {
+            assertTrue(updates[i].contains("resource_name = 'task'"),
+                    "V50 不得改写其他 resource：" + updates[i]);
+        }
+
+        Map<String, String> effective = new HashMap<>(original);
+        for (Role role : Role.values()) {
+            effective.put(role + ":view:task", "hie");
+            effective.put(role + ":edit:task", "slf");
+        }
+        long taskCells = effective.keySet().stream().filter(key -> key.endsWith(":task")).count();
+        assertEquals(10, taskCells);
+        for (Map.Entry<String, String> entry : original.entrySet()) {
+            if (!entry.getKey().endsWith(":task")) {
+                assertEquals(entry.getValue(), effective.get(entry.getKey()),
+                        "非 task 行不得被 V50 改写：" + entry.getKey());
+            }
+        }
+        for (Role role : Role.values()) {
+            assertEquals("hie", effective.get(role + ":view:task"));
+            assertEquals("slf", effective.get(role + ":edit:task"));
+        }
     }
 
     @Test
@@ -129,7 +184,8 @@ class PermissionMatrixSeedTest {
         OrganizationHierarchy hierarchy = new OrganizationHierarchy(facts);
         FakeTaskRepository tasks = new FakeTaskRepository();
         TaskPermission permission = new TaskPermission(facts, hierarchy,
-                new TaskReviewerResolver(facts, hierarchy), new FakeTaskUserRepository(tasks));
+                new TaskReviewerResolver(facts, hierarchy), new FakeTaskUserRepository(tasks),
+                FakePermissionCriteria.authoritativeMatrix());
         Instant at = Instant.parse("2026-10-01T00:00:00Z");
         Task task = tasks.seed(1, 5, TaskStatus.IN_PROGRESS, at, at.plusSeconds(3600),
                 at, null, 10, 5L);

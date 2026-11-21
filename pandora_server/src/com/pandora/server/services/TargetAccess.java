@@ -15,14 +15,17 @@ public class TargetAccess {
     private final JournalAccess journals;
     private final UserFactsPort users;
     private final BusinessDate dates;
+    private final TaskWriteDepartmentLock writeLock;
     public TargetAccess(EntityManager em, TaskRepository taskRepository, TaskPermission tasks,
-                        JournalAccess journals, UserFactsPort users, BusinessDate dates) {
+                        JournalAccess journals, UserFactsPort users, BusinessDate dates,
+                        TaskWriteDepartmentLock writeLock) {
         this.em = em;
         this.taskRepository = taskRepository;
         this.tasks = tasks;
         this.journals = journals;
         this.users = users;
         this.dates = dates;
+        this.writeLock = writeLock;
     }
     public void require(PermissionEvaluator.UserFact actor, TargetType type, long id, boolean edit, boolean lock) {
         if (type == null || id <= 0) throw BusinessException.invalid("targetId", "请选择有效的任务或日志");
@@ -81,9 +84,9 @@ public class TargetAccess {
                 PermissionOperation.edit);
     }
     private com.pandora.server.requests.TaskAccessSnapshot taskSnapshot(long id, boolean lock) {
-        return lock
-                ? taskRepository.findAccessSnapshotByIdForUpdate(id).orElse(null)
-                : taskRepository.findAccessSnapshotById(id).orElse(null);
+        if (!lock) return taskRepository.findAccessSnapshotById(id).orElse(null);
+        writeLock.lockTaskForWrite(id);
+        return taskRepository.findAccessSnapshotByIdForUpdate(id).orElse(null);
     }
 
     private <T> T load(Class<T> type, long id, boolean lock) {

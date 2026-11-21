@@ -31,7 +31,8 @@ class TaskReviewNotificationMergeTest {
     private final TaskPermission permission = mock(TaskPermission.class);
     private final TaskNotificationService notifications = mock(TaskNotificationService.class);
     private final TaskReviewReopener reopener =
-            new TaskReviewReopener(repository, permission, notifications);
+            new TaskReviewReopener(repository, permission, notifications,
+                    TestTaskWriteLocks.with(repository));
 
     @Test
     void actualReopenPublishesOneRequestWithRealActor() {

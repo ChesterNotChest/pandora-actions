@@ -1,5 +1,6 @@
 package com.pandora.server.tests;
 
+import com.pandora.server.requests.TaskCreateRequest;
 import com.pandora.server.requests.TaskDetailResponse;
 import com.pandora.server.requests.TaskSummaryResponse;
 import com.pandora.server.schema.Task;
@@ -33,12 +34,19 @@ class TaskAllDayTest {
         return Instant.parse(text);
     }
 
+    /** 管理员根用户创建必须显式合法部门，关联人必填；保留各用例的日期/全天断言。 */
+    private static TaskCreateRequest request(String name, LocalDateTime start,
+                                             LocalDateTime end, boolean allDay) {
+        return TaskFixture.createRequest(name, start, end,
+                List.of(TaskFixture.员工), 10, allDay);
+    }
+
     @Test
     @DisplayName("创建全天任务：库里保留原始时刻，读回覆盖整日")
     void createsAllDayTaskKeepingRawInstants() {
         TaskDetailResponse detail = fixture.service.create(
                 TaskFixture.管理员,
-                TaskFixture.createRequest("全天任务",
+                request("全天任务",
                         LocalDateTime.of(2026, 10, 24, 14, 30),
                         LocalDateTime.of(2026, 10, 24, 15, 30),
                         true)).task();
@@ -59,7 +67,7 @@ class TaskAllDayTest {
     void spansEveryBusinessDay() {
         TaskDetailResponse detail = fixture.service.create(
                 TaskFixture.管理员,
-                TaskFixture.createRequest("跨日全天",
+                request("跨日全天",
                         LocalDateTime.of(2026, 10, 24, 23, 0),
                         LocalDateTime.of(2026, 10, 26, 1, 0),
                         true)).task();
@@ -73,7 +81,7 @@ class TaskAllDayTest {
     void editKeepsAllDayUnlessExplicitlyCleared() {
         TaskDetailResponse created = fixture.service.create(
                 TaskFixture.管理员,
-                TaskFixture.createRequest("全天任务",
+                request("全天任务",
                         LocalDateTime.of(2026, 10, 24, 14, 30),
                         LocalDateTime.of(2026, 10, 24, 15, 30),
                         true)).task();
@@ -105,7 +113,7 @@ class TaskAllDayTest {
     void validatesAllDayRangesByBusinessDay() {
         TaskDetailResponse detail = fixture.service.create(
                 TaskFixture.管理员,
-                TaskFixture.createRequest("同日逆序时分",
+                request("同日逆序时分",
                         LocalDateTime.of(2026, 10, 24, 18, 0),
                         LocalDateTime.of(2026, 10, 24, 9, 0),
                         true)).task();
@@ -114,7 +122,7 @@ class TaskAllDayTest {
 
         ApiException failure = assertThrows(ApiException.class, () -> fixture.service.create(
                 TaskFixture.管理员,
-                TaskFixture.createRequest("结束日更早",
+                request("结束日更早",
                         LocalDateTime.of(2026, 10, 25, 9, 0),
                         LocalDateTime.of(2026, 10, 24, 9, 0),
                         true)));
@@ -127,7 +135,7 @@ class TaskAllDayTest {
     void editingTextOnlyKeepsRawInstants() {
         TaskDetailResponse created = fixture.service.create(
                 TaskFixture.管理员,
-                TaskFixture.createRequest("全天任务",
+                request("全天任务",
                         LocalDateTime.of(2026, 10, 24, 14, 30),
                         LocalDateTime.of(2026, 10, 24, 15, 30),
                         true)).task();
@@ -147,7 +155,7 @@ class TaskAllDayTest {
     void editingDateKeepsStoredMinutes() {
         TaskDetailResponse created = fixture.service.create(
                 TaskFixture.管理员,
-                TaskFixture.createRequest("全天任务",
+                request("全天任务",
                         LocalDateTime.of(2026, 10, 24, 14, 30),
                         LocalDateTime.of(2026, 10, 24, 15, 30),
                         true)).task();
@@ -169,7 +177,7 @@ class TaskAllDayTest {
     void allDayDateEditPreservesMillisecondsAndRejectsMicros() {
         TaskDetailResponse created = fixture.service.create(
                 TaskFixture.管理员,
-                TaskFixture.createRequest("精度边界",
+                request("精度边界",
                         LocalDateTime.of(2026, 10, 24, 14, 30, 25, 123_000_000),
                         LocalDateTime.of(2026, 10, 24, 15, 30, 45, 987_000_000),
                         true)).task();
@@ -193,7 +201,7 @@ class TaskAllDayTest {
     void leavesNormalTasksUntouched() {
         TaskDetailResponse detail = fixture.service.create(
                 TaskFixture.管理员,
-                TaskFixture.createRequest("普通任务",
+                request("普通任务",
                         LocalDateTime.of(2026, 10, 24, 9, 0),
                         LocalDateTime.of(2026, 10, 24, 10, 0),
                         false)).task();
@@ -207,12 +215,12 @@ class TaskAllDayTest {
     @DisplayName("列表按对外截止排序：同日普通任务早于全天任务")
     void listOrdersByEffectiveDeadline() {
         fixture.service.create(TaskFixture.管理员,
-                TaskFixture.createRequest("全天 A",
+                request("全天 A",
                         LocalDateTime.of(2026, 10, 25, 8, 0),
                         LocalDateTime.of(2026, 10, 25, 9, 0),
                         true));
         fixture.service.create(TaskFixture.管理员,
-                TaskFixture.createRequest("普通 B",
+                request("普通 B",
                         LocalDateTime.of(2026, 10, 25, 8, 0),
                         LocalDateTime.of(2026, 10, 25, 10, 0),
                         false));
@@ -230,7 +238,7 @@ class TaskAllDayTest {
     void summariesUseCoveringTimes() {
         fixture.service.create(
                 TaskFixture.管理员,
-                TaskFixture.createRequest("全天任务",
+                request("全天任务",
                         LocalDateTime.of(2026, 10, 24, 14, 30),
                         LocalDateTime.of(2026, 10, 24, 15, 30),
                         true));

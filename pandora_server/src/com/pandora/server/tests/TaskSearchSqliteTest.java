@@ -1,8 +1,22 @@
 package com.pandora.server.tests;
 
+import com.pandora.server.repositories.RolePermissionRepository;
 import com.pandora.server.repositories.TaskRepository;
+import com.pandora.server.repositories.TaskUserRepository;
 import com.pandora.server.requests.TaskListRow;
+import com.pandora.server.schema.PermissionCriterion;
+import com.pandora.server.schema.PermissionOperation;
+import com.pandora.server.schema.PermissionResource;
+import com.pandora.server.schema.Role;
 import com.pandora.server.schema.TaskStatus;
+import com.pandora.server.schema.TaskUser;
+import com.pandora.server.ports.UserFactsPort;
+import com.pandora.server.services.OrganizationHierarchy;
+import com.pandora.server.services.PermissionService;
+import com.pandora.server.services.ServicePermissionCriteria;
+import com.pandora.server.services.TaskPermission;
+import com.pandora.server.services.TaskReviewerResolver;
+import jakarta.persistence.EntityManager;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
@@ -14,10 +28,15 @@ import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.context.jdbc.Sql;
 
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.time.Instant;
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -82,7 +101,220 @@ class TaskSearchSqliteTest {
     @Autowired
     private TaskRepository repository;
     @Autowired
+    private TaskUserRepository taskUsers;
+    @Autowired
+    private RolePermissionRepository rolePermissions;
+    @Autowired
+    private EntityManager entityManager;
+    @Autowired
     private JdbcTemplate jdbc;
+
+    @Test
+    void matrixScopeSingleAndSqlStayInLockstep() {
+        jdbc.update("insert into app_user values (3,'root','root','13800000003','ENABLED',NULL,NULL)");
+        FakeTaskOrganizationFacts facts = new FakeTaskOrganizationFacts()
+                .person(1, Role.EMPLOYEE, true, 10, 20)
+                .person(2, Role.EMPLOYEE, true, 10, 20)
+                .person(3, Role.ADMIN, true, null, null)
+                .person(9, Role.EMPLOYEE, true, 10, 20)
+                .department(10, null, true)
+                .team(20, 10, null, true);
+
+        long owned = task("owner", "body", TaskStatus.IN_PROGRESS, 10, 2, 1,
+                at(1), at(2), false, at(1));
+        long associated = task("associated", "body", TaskStatus.IN_PROGRESS, 10, 2, 2,
+                at(1), at(2), false, at(1));
+        long unrelated = task("unrelated", "body", TaskStatus.IN_PROGRESS, 10, 2, 9,
+                at(1), at(2), false, at(1));
+        taskUsers.save(TaskUser.create(associated, 1));
+        long rootOwned = task("root-owned", "body", TaskStatus.IN_PROGRESS, 10, 2, 3,
+                at(1), at(2), false, at(1));
+        long rootAssociated = task("root-associated", "body", TaskStatus.IN_PROGRESS, 10, 2, 2,
+                at(1), at(2), false, at(1));
+        taskUsers.save(TaskUser.create(rootAssociated, 3));
+
+        TaskPermission crt = permission(facts, FakePermissionCriteria.authoritativeMatrix()
+                .put(Role.EMPLOYEE, PermissionOperation.view, PermissionResource.task,
+                        PermissionCriterion.crt));
+        TaskPermission slf = permission(facts, FakePermissionCriteria.authoritativeMatrix()
+                .put(Role.EMPLOYEE, PermissionOperation.view, PermissionResource.task,
+                        PermissionCriterion.slf));
+        TaskPermission hie = permission(facts, FakePermissionCriteria.authoritativeMatrix());
+        TaskPermission mng = permission(facts, FakePermissionCriteria.authoritativeMatrix()
+                .put(Role.EMPLOYEE, PermissionOperation.view, PermissionResource.task,
+                        PermissionCriterion.mng)
+                .put(Role.EMPLOYEE, PermissionOperation.edit, PermissionResource.task,
+                        PermissionCriterion.mng));
+
+        assertTrue(crt.canView(1L, repository.findById(owned).orElseThrow()));
+        assertFalse(crt.canView(1L, repository.findById(associated).orElseThrow()));
+        assertEquals(TaskPermission.TaskViewScope.Kind.OWNER, crt.viewScope(1L).kind());
+        assertEquals(List.of(owned), ids(matrixRows(crt.viewScope(1L), 1L, 0, 20)));
+        Page<TaskListRow> crtFirst = matrixRows(crt.viewScope(1L), 1L, 0, 1);
+        assertEquals(1, crtFirst.getTotalElements());
+        assertEquals(1, crtFirst.getContent().size());
+
+        assertTrue(slf.canView(1L, repository.findById(owned).orElseThrow()));
+        assertTrue(slf.canView(1L, repository.findById(associated).orElseThrow()));
+        assertFalse(slf.canView(1L, repository.findById(unrelated).orElseThrow()));
+        assertEquals(TaskPermission.TaskViewScope.Kind.SELF, slf.viewScope(1L).kind());
+        assertEquals(2, matrixRows(slf.viewScope(1L), 1L, 0, 20).getTotalElements());
+        assertEquals(Set.of(owned, associated),
+                new java.util.HashSet<>(ids(matrixRows(slf.viewScope(1L), 1L, 0, 20))));
+
+        assertTrue(hie.canView(1L, repository.findById(owned).orElseThrow()));
+        assertTrue(hie.canView(1L, repository.findById(associated).orElseThrow()));
+        assertFalse(hie.canView(1L, repository.findById(unrelated).orElseThrow()));
+        assertEquals(2, matrixRows(hie.viewScope(1L), 1L, 0, 20).getTotalElements());
+
+        assertTrue(mng.canView(1L, repository.findById(owned).orElseThrow()));
+        assertFalse(mng.canView(1L, repository.findById(unrelated).orElseThrow()));
+        assertTrue(mng.canEdit(1L, repository.findById(owned).orElseThrow()));
+        assertFalse(mng.canEdit(1L, repository.findById(unrelated).orElseThrow()),
+                "mng 不能绕过当前负责人");
+        assertEquals(2, matrixRows(mng.viewScope(1L), 1L, 0, 20).getTotalElements());
+
+        TaskPermission rootSlf = permission(facts, FakePermissionCriteria.authoritativeMatrix()
+                .put(Role.ADMIN, PermissionOperation.view, PermissionResource.task,
+                        PermissionCriterion.slf));
+        assertTrue(rootSlf.canView(3L, repository.findById(rootOwned).orElseThrow()));
+        assertTrue(rootSlf.canView(3L, repository.findById(rootAssociated).orElseThrow()));
+        assertEquals(TaskPermission.TaskViewScope.Kind.SELF_ANY, rootSlf.viewScope(3L).kind());
+        assertEquals(Set.of(rootOwned, rootAssociated),
+                new java.util.HashSet<>(ids(matrixRows(rootSlf.viewScope(3L), 3L, 0, 20))));
+
+        TaskPermission rootCrt = permission(facts, FakePermissionCriteria.authoritativeMatrix()
+                .put(Role.ADMIN, PermissionOperation.view, PermissionResource.task,
+                        PermissionCriterion.crt));
+        assertTrue(rootCrt.canView(3L, repository.findById(rootOwned).orElseThrow()));
+        assertFalse(rootCrt.canView(3L, repository.findById(rootAssociated).orElseThrow()));
+        assertEquals(TaskPermission.TaskViewScope.Kind.OWNER, rootCrt.viewScope(3L).kind());
+        assertEquals(List.of(rootOwned), ids(matrixRows(rootCrt.viewScope(3L), 3L, 0, 20)));
+
+        TaskPermission blocked = permission(facts, FakePermissionCriteria.authoritativeMatrix()
+                .put(Role.EMPLOYEE, PermissionOperation.view, PermissionResource.task,
+                        PermissionCriterion.stp)
+                .put(Role.EMPLOYEE, PermissionOperation.edit, PermissionResource.task,
+                        PermissionCriterion.stp));
+        assertFalse(blocked.canView(1L, repository.findById(owned).orElseThrow()));
+        assertFalse(blocked.canEdit(1L, repository.findById(owned).orElseThrow()));
+        assertEquals(TaskPermission.TaskViewScope.Kind.NONE, blocked.viewScope(1L).kind());
+
+        TaskPermission missing = permission(facts, new FakePermissionCriteria());
+        assertFalse(missing.canView(1L, repository.findById(owned).orElseThrow()));
+        assertFalse(missing.canCreate(1L));
+        assertEquals(TaskPermission.TaskViewScope.Kind.NONE, missing.viewScope(1L).kind());
+    }
+
+    @Test
+    void realRolePermissionRowsDriveTaskPermission() throws IOException {
+        jdbc.execute("drop table if exists role_permission");
+        jdbc.execute("create table role_permission (id integer primary key autoincrement, "
+                + "role_name varchar(32) not null, permission_entity_name varchar(64) not null, "
+                + "operation_name varchar(8) not null, resource_name varchar(16) not null, "
+                + "disabled boolean not null default 0, "
+                + "unique(role_name, operation_name, resource_name))");
+        jdbc.update("insert into role_permission(role_name,permission_entity_name,"
+                + "operation_name,resource_name,disabled) values "
+                + "('ADMIN','mng:view:task','view','task',0),"
+                + "('ADMIN','mng:edit:task','edit','task',0),"
+                + "('FOUNDER','hie:view:task','view','task',0),"
+                + "('FOUNDER','mng:edit:task','edit','task',0),"
+                + "('DEPARTMENT_HEAD','hie:view:task','view','task',0),"
+                + "('DEPARTMENT_HEAD','hie:edit:task','edit','task',0),"
+                + "('TEAM_LEAD','hie:view:task','view','task',0),"
+                + "('TEAM_LEAD','crt:edit:task','edit','task',0),"
+                + "('EMPLOYEE','hie:view:task','view','task',0),"
+                + "('EMPLOYEE','crt:edit:task','edit','task',0),"
+                + "('EMPLOYEE','hie:view:jrnl','view','jrnl',0)");
+        String v50 = Files.readString(
+                Path.of("src/resources/db/migration/V50__task_owner_department.sql"),
+                StandardCharsets.UTF_8);
+        java.util.regex.Matcher updates = java.util.regex.Pattern.compile(
+                "UPDATE role_permission\\s+SET permission_entity_name = '([^']+)'\\s+"
+                        + "WHERE operation_name = '([^']+)'\\s+AND resource_name = '([^']+)';")
+                .matcher(v50);
+        int applied = 0;
+        while (updates.find()) {
+            jdbc.update("update role_permission set permission_entity_name=? "
+                            + "where operation_name=? and resource_name=?",
+                    updates.group(1), updates.group(2), updates.group(3));
+            applied++;
+        }
+        assertEquals(2, applied, "V50 的两条 task 更新应可执行");
+        assertEquals("hie:view:jrnl", jdbc.queryForObject(
+                "select permission_entity_name from role_permission "
+                        + "where operation_name='view' and resource_name='jrnl'", String.class),
+                "V50 不改其他 resource");
+        PermissionService matrixPermissions = new PermissionService(
+                rolePermissions, authorization -> 0L, org.mockito.Mockito.mock(UserFactsPort.class));
+        ServicePermissionCriteria criteria = new ServicePermissionCriteria(matrixPermissions);
+        for (Role role : Role.values()) {
+            assertEquals(PermissionCriterion.hie,
+                    criteria.criterion(role, PermissionOperation.view, PermissionResource.task));
+            assertEquals(PermissionCriterion.slf,
+                    criteria.criterion(role, PermissionOperation.edit, PermissionResource.task));
+        }
+        FakeTaskOrganizationFacts facts = new FakeTaskOrganizationFacts()
+                .person(1, Role.EMPLOYEE, true, 10, 20)
+                .person(2, Role.EMPLOYEE, true, 10, 20)
+                .department(10, null, true)
+                .team(20, 10, null, true);
+        OrganizationHierarchy hierarchy = new OrganizationHierarchy(facts);
+        TaskPermission permission = new TaskPermission(facts, hierarchy,
+                new TaskReviewerResolver(facts, hierarchy), taskUsers,
+                new ServicePermissionCriteria(matrixPermissions));
+        long owned = task("db-matrix-owned", "body", TaskStatus.IN_PROGRESS, 10, 2, 1,
+                at(1), at(2), false, at(1));
+        long associated = task("db-matrix-assoc", "body", TaskStatus.IN_PROGRESS, 10, 2, 2,
+                at(1), at(2), false, at(1));
+        taskUsers.save(TaskUser.create(associated, 1));
+
+        assertTrue(permission.canView(1L, repository.findById(owned).orElseThrow()));
+        assertTrue(permission.canView(1L, repository.findById(associated).orElseThrow()));
+        assertTrue(permission.canEdit(1L, repository.findById(owned).orElseThrow()));
+        assertFalse(permission.canEdit(1L, repository.findById(associated).orElseThrow()));
+        assertEquals(TaskPermission.TaskViewScope.Kind.SELF, permission.viewScope(1L).kind());
+        assertEquals(Set.of(owned, associated),
+                new java.util.HashSet<>(ids(matrixRows(permission.viewScope(1L), 1L, 0, 20))));
+
+        jdbc.update("update role_permission set permission_entity_name='stp:view:task' "
+                + "where role_name='EMPLOYEE' and operation_name='view' and resource_name='task'");
+        jdbc.update("update role_permission set permission_entity_name='stp:edit:task' "
+                + "where role_name='EMPLOYEE' and operation_name='edit' and resource_name='task'");
+        entityManager.clear();
+        assertFalse(permission.canView(1L, repository.findById(owned).orElseThrow()));
+        assertFalse(permission.canEdit(1L, repository.findById(owned).orElseThrow()));
+        assertEquals(TaskPermission.TaskViewScope.Kind.NONE, permission.viewScope(1L).kind());
+
+        jdbc.update("delete from role_permission where role_name='EMPLOYEE' and resource_name='task'");
+        entityManager.clear();
+        assertFalse(permission.canView(1L, repository.findById(owned).orElseThrow()));
+        assertFalse(permission.canCreate(1L));
+        assertEquals(TaskPermission.TaskViewScope.Kind.NONE, permission.viewScope(1L).kind());
+    }
+
+    private TaskPermission permission(FakeTaskOrganizationFacts facts,
+                                      FakePermissionCriteria criteria) {
+        OrganizationHierarchy hierarchy = new OrganizationHierarchy(facts);
+        return new TaskPermission(facts, hierarchy,
+                new TaskReviewerResolver(facts, hierarchy), taskUsers, criteria);
+    }
+
+    private Page<TaskListRow> matrixRows(TaskPermission.TaskViewScope scope, long actor,
+                                         int page, int size) {
+        return repository.findSummaryRowsFiltered(
+                List.of(TaskStatus.IN_PROGRESS), TaskStatus.IN_PROGRESS, null, false,
+                List.of(-1L), null, null, null, null,
+                scope.kind() == TaskPermission.TaskViewScope.Kind.ALL,
+                scope.kind() == TaskPermission.TaskViewScope.Kind.DEPARTMENT,
+                scope.kind() == TaskPermission.TaskViewScope.Kind.TEAM,
+                scope.kind() == TaskPermission.TaskViewScope.Kind.OWNER,
+                scope.kind() == TaskPermission.TaskViewScope.Kind.SELF_ANY,
+                scope.departmentId() == null ? -1 : scope.departmentId(),
+                scope.teamMemberIds(), actor, false, false, null, false, false, null,
+                null, null, false, null, PageRequest.of(page, size));
+    }
 
     @Test
     void expandedPeopleSearchUsesTheSamePermissionStatusDateAndPageSet() {
@@ -107,7 +339,7 @@ class TaskSearchSqliteTest {
         assertEquals(0, repository.findSummaryRowsFiltered(
                 List.of(TaskStatus.IN_PROGRESS), TaskStatus.IN_PROGRESS, "lin",
                 true, matching, at(10), at(11), businessStart(at(10)), businessStart(at(12)),
-                true, false, false, 10, List.of(-1L), 1L,
+                true, false, false, false, false, 10, List.of(-1L), 1L,
                 false, false, null, false, false, null, null, null, false, null, PageRequest.of(0, 20))
                 .getTotalElements());
     }
@@ -156,12 +388,12 @@ class TaskSearchSqliteTest {
         var page0 = repository.findSummaryRowsFiltered(
                 List.of(TaskStatus.IN_PROGRESS), TaskStatus.IN_PROGRESS, "范围",
                 false, List.of(-1L), at(1), at(5), businessStart(at(1)),
-                businessStart(at(6)), true, false, false, 10, List.of(-1L), 1L,
+                businessStart(at(6)), true, false, false, false, false, 10, List.of(-1L), 1L,
                 false, false, null, false, false, null, null, null, false, null, PageRequest.of(0, 1));
         var page1 = repository.findSummaryRowsFiltered(
                 List.of(TaskStatus.IN_PROGRESS), TaskStatus.IN_PROGRESS, "范围",
                 false, List.of(-1L), at(1), at(5), businessStart(at(1)),
-                businessStart(at(6)), true, false, false, 10, List.of(-1L), 1L,
+                businessStart(at(6)), true, false, false, false, false, 10, List.of(-1L), 1L,
                 false, false, null, false, false, null, null, null, false, null, PageRequest.of(1, 1));
         assertEquals(2, page0.getTotalElements());
         assertFalse(page0.isLast());
@@ -187,7 +419,7 @@ class TaskSearchSqliteTest {
         var page = repository.findSummaryRowsFiltered(
                 List.of(TaskStatus.IN_PROGRESS), TaskStatus.IN_PROGRESS, null,
                 false, List.of(-1L), null, null, null, null,
-                false, false, false, 10, List.of(-1L), 1L,
+                false, false, false, false, false, 10, List.of(-1L), 1L,
                 true, false, null, false, false, null, null, null, false, null, PageRequest.of(0, 20));
         assertEquals(List.of(valid), ids(page));
     }
@@ -204,7 +436,7 @@ class TaskSearchSqliteTest {
         var page = repository.findSummaryRowsFiltered(
                 List.of(TaskStatus.IN_PROGRESS), TaskStatus.IN_PROGRESS, null,
                 false, List.of(-1L), null, null, null, null,
-                false, false, false, 10, List.of(-1L), 1L,
+                false, false, false, false, false, 10, List.of(-1L), 1L,
                 false, true, null, false, false, null, null, null, false, null, PageRequest.of(0, 20));
         assertEquals(List.of(own, associated), ids(page));
         assertFalse(ids(page).contains(creatorOnly));
@@ -225,7 +457,7 @@ class TaskSearchSqliteTest {
                 List.of(TaskStatus.IN_PROGRESS), TaskStatus.IN_PROGRESS, null,
                 false, List.of(-1L), Instant.parse("2026-10-05T00:00:00Z"),
                 Instant.parse("2026-10-05T23:59:59.999Z"), businessStart(at(5)),
-                businessStart(at(6)), true, false, false, 10, List.of(-1L), 1L,
+                businessStart(at(6)), true, false, false, false, false, 10, List.of(-1L), 1L,
                 false, false, null, false, false, null, null, null, false, null, PageRequest.of(0, 20));
         assertEquals(List.of(normal, allDay), ids(page));
     }
@@ -271,7 +503,7 @@ class TaskSearchSqliteTest {
                 start, end,
                 start == null ? null : businessStart(start),
                 end == null ? null : businessStart(end).plusSeconds(86_400),
-                true, false, false, 10, List.of(-1L), 1L,
+                true, false, false, false, false, 10, List.of(-1L), 1L,
                 false, false, null, false, false, null, null, null, false, null, PageRequest.of(page, size));
     }
 
@@ -284,7 +516,7 @@ class TaskSearchSqliteTest {
                 start, end,
                 start == null ? null : businessStart(start),
                 end == null ? null : businessStart(end).plusSeconds(86_400),
-                viewAll, false, false, 10, List.of(-1L), 1L,
+                viewAll, false, false, false, false, 10, List.of(-1L), 1L,
                 false, false, null, false, false, null, null, null, false, null, PageRequest.of(page, size));
     }
 

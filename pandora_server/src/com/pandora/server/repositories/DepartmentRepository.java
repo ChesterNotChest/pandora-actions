@@ -5,6 +5,8 @@ import com.pandora.server.schema.Department;
 import com.pandora.server.schema.RecordStatus;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
+import jakarta.persistence.LockModeType;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.Repository;
@@ -29,6 +31,15 @@ public interface DepartmentRepository extends Repository<Department, Integer> {
 
     /** 按标识读取仍有效的部门。 */
     Optional<Department> findByDeptIdAndStatus(Integer deptId, RecordStatus status);
+
+    /**
+     * 任务写事务的部门共享读锁。锁语句自身以 ENABLED 为条件做当前锁定读，
+     * 不依赖一级缓存中的旧部门状态；共享锁允许同部门多个任务写并发。
+     */
+    @Lock(LockModeType.PESSIMISTIC_READ)
+    @Query("select d from Department d where d.deptId = :deptId and d.status = :status")
+    Optional<Department> lockByDeptIdAndStatusForShare(@Param("deptId") Integer deptId,
+                                                       @Param("status") RecordStatus status);
 
     /**
      * 对仍有效的部门行取得数据库写锁。

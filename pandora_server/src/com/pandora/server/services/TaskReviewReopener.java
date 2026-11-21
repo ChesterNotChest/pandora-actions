@@ -18,14 +18,17 @@ public class TaskReviewReopener {
     private final TaskRepository repository;
     private final TaskPermission permission;
     private final TaskNotificationService notifications;
+    private final TaskWriteDepartmentLock writeLock;
 
     @org.springframework.beans.factory.annotation.Autowired
     public TaskReviewReopener(TaskRepository repository,
                               TaskPermission permission,
-                              TaskNotificationService notifications) {
+                              TaskNotificationService notifications,
+                              TaskWriteDepartmentLock writeLock) {
         this.repository = repository;
         this.permission = permission;
         this.notifications = notifications;
+        this.writeLock = writeLock;
     }
 
     public void afterEdit(long taskId, long actorId) {
@@ -38,6 +41,7 @@ public class TaskReviewReopener {
     }
 
     private void evaluate(long taskId, long actorId) {
+        writeLock.lockTaskForWrite(taskId);
         Task task = repository.findByIdForUpdate(taskId).orElseThrow(ApiException::taskNotFound);
         TaskStatus current = task.getStatus();
         if (current != TaskStatus.PENDING_REVIEW && current != TaskStatus.IN_PROGRESS) {

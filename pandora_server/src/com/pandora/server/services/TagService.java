@@ -6,6 +6,7 @@ import com.pandora.server.requests.*;
 import com.pandora.server.schema.*;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 import java.util.*;
 
@@ -117,7 +118,7 @@ public class TagService {
         return tagTargets.forTargets(type, List.of(id)).getOrDefault(id, List.of());
     }
 
-    @Transactional
+    @Transactional(isolation = Isolation.READ_COMMITTED)
     public List<TagView> mark(PermissionEvaluator.UserFact actor, TargetType type, long id,
                               long tagId, boolean add) {
         AuditEvent failure = AuditEvent.failure(actor.id(),

@@ -159,7 +159,8 @@ class TagServiceTest {
                 new PermissionService(permissionRows, authorization -> 0L, users), users);
         TargetAccess realTargets = new TargetAccess(
                 entityManager, mock(TaskRepository.class), mock(TaskPermission.class),
-                journalAccess, users, mock(BusinessDate.class));
+                journalAccess, users, mock(BusinessDate.class),
+                TestTaskWriteLocks.with(mock(TaskRepository.class)));
         TagService subject = new TagService(repository, tagTargets, realTargets);
 
         BusinessException failure = assertThrows(BusinessException.class,
@@ -189,7 +190,8 @@ class TagServiceTest {
                 new PermissionService(permissionRows, authorization -> 0L, users), users);
         TargetAccess realTargets = new TargetAccess(
                 entityManager, mock(TaskRepository.class), mock(TaskPermission.class),
-                journalAccess, users, mock(BusinessDate.class));
+                journalAccess, users, mock(BusinessDate.class),
+                TestTaskWriteLocks.with(mock(TaskRepository.class)));
         TagService subject = new TagService(repository, tagTargets, realTargets);
 
         BusinessException failure = assertThrows(BusinessException.class,
@@ -231,7 +233,8 @@ class TagServiceTest {
         Tag tag = taskTags.addTag(9L, "责任标签", "#123456");
         TargetAccess realTargets = new TargetAccess(
                 mock(EntityManager.class), fixture.repository, fixture.taskPermission,
-                mock(JournalAccess.class), mock(UserFactsPort.class), mock(BusinessDate.class));
+                mock(JournalAccess.class), mock(UserFactsPort.class), mock(BusinessDate.class),
+                TestTaskWriteLocks.with(fixture.repository));
         TagService subject = new TagService(taskTags, taskTagTargets, realTargets,
                 com.pandora.server.services.AdminAuditRecorder.NOOP, null);
 
@@ -287,7 +290,8 @@ class TagServiceTest {
 
         TargetAccess realTargets = new TargetAccess(
                 mock(EntityManager.class), fixture.repository, fixture.taskPermission,
-                mock(JournalAccess.class), mock(UserFactsPort.class), mock(BusinessDate.class));
+                mock(JournalAccess.class), mock(UserFactsPort.class), mock(BusinessDate.class),
+                TestTaskWriteLocks.with(fixture.repository));
         TagService subject = new TagService(tags, tagTargets, realTargets,
                 com.pandora.server.services.AdminAuditRecorder.NOOP, null);
         var reader = actor(TaskFixture.员工, Role.EMPLOYEE);
@@ -500,9 +504,11 @@ class TagServiceTest {
                                              TaskNotificationService notifications) {
         TargetAccess realTargets = new TargetAccess(
                 mock(EntityManager.class), fixture.repository, fixture.taskPermission,
-                mock(JournalAccess.class), mock(UserFactsPort.class), mock(BusinessDate.class));
+                mock(JournalAccess.class), mock(UserFactsPort.class), mock(BusinessDate.class),
+                TestTaskWriteLocks.with(fixture.repository));
         TaskReviewReopener taskReview = new TaskReviewReopener(
-                fixture.repository, fixture.taskPermission, notifications);
+                fixture.repository, fixture.taskPermission, notifications,
+                TestTaskWriteLocks.with(fixture.repository));
         return new TagService(tags, tagTargets, realTargets,
                 com.pandora.server.services.AdminAuditRecorder.NOOP, taskReview);
     }
@@ -542,7 +548,8 @@ class TagServiceTest {
         when(dates.now()).thenReturn(now);
         TargetAccess realTargets = new TargetAccess(
                 entityManager, mock(TaskRepository.class), mock(TaskPermission.class),
-                journalAccess, users, dates);
+                journalAccess, users, dates,
+                TestTaskWriteLocks.with(mock(TaskRepository.class)));
 
         FakeTagRepository tags = new FakeTagRepository();
         Tag existingTag = tags.addTag(9L, "既有标签", "#123456");

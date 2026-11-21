@@ -21,6 +21,7 @@ import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
@@ -83,12 +84,14 @@ public class TaskUserService {
     private final TagProjection tags;
     private final AdminAuditRecorder audit;
     private final TaskNotificationService notifications;
+    private final TaskWriteDepartmentLock writeLock;
 
     @Autowired
     public TaskUserService(TaskUserRepository repository, TaskRepository taskRepository,
                            TaskPermission taskPermission, OrganizationFacts organizationFacts,
                            BusinessTime time, UserLifecycleLockPort userLifecycleLock, TagProjection tags,
-                           AdminAuditRecorder audit, TaskNotificationService notifications) {
+                           AdminAuditRecorder audit, TaskNotificationService notifications,
+                           TaskWriteDepartmentLock writeLock) {
         this.notifications=notifications;
         this.repository = repository;
         this.taskRepository = taskRepository;
@@ -98,6 +101,7 @@ public class TaskUserService {
         this.userLifecycleLock = userLifecycleLock;
         this.tags = tags;
         this.audit = audit;
+        this.writeLock = writeLock;
     }
 
     // ── 关联人 ───────────────────────────────────────────────────
@@ -128,7 +132,7 @@ public class TaskUserService {
      * @throws ApiException 任务不存在、无权限、任务已完成，或锁后出现未覆盖锁的新关联
      *                      （{@code STATE_CONFLICT}）
      */
-    @Transactional
+    @Transactional(isolation = Isolation.READ_COMMITTED)
     public AssigneeReplacement replaceAssignees(long actorId, long taskId, List<Long> userIds) {
         TaskAccessSnapshot snapshot = taskRepository.findAccessSnapshotById(taskId)
                 .orElseThrow(ApiException::taskNotFound);
@@ -141,6 +145,7 @@ public class TaskUserService {
         }
         List<Long> lockedUserIds = affectedUserIds(taskId, userIds);
         lockAssignees(lockedUserIds);
+        writeLock.lockTaskForWrite(taskId);
 
         TaskAccessSnapshot locked = taskRepository.findAccessSnapshotByIdForUpdate(taskId)
                 .orElseThrow(ApiException::taskNotFound);
@@ -312,6 +317,8 @@ public class TaskUserService {
                 scope.kind() == TaskViewScope.Kind.ALL,
                 scope.kind() == TaskViewScope.Kind.DEPARTMENT,
                 scope.kind() == TaskViewScope.Kind.TEAM,
+                scope.kind() == TaskViewScope.Kind.OWNER,
+                scope.kind() == TaskViewScope.Kind.SELF_ANY,
                 scope.departmentId() == null ? -1 : scope.departmentId(),
                 scope.teamMemberIds(), actorId, from, limit);
         return tags.summaries(found.stream()
@@ -387,7 +394,7 @@ public class TaskUserService {
      * <p>并发写入撞上 {@code (user_id, display_order)} 唯一约束时映射为
      * {@code STATE_CONFLICT}，而不是让数据库异常冒成 500。
      */
-    @Transactional
+    @Transactional(isolation = Isolation.READ_COMMITTED)
     public List<PersonalTopTaskResponse> replacePersonalTop(
             long actorId, List<PersonalTopTasksRequest.Entry> entries) {
         AuditEvent failure = AuditEvent.failure(actorId, AuditAction.PERSONAL_TOP_TASKS_UPDATE,
@@ -397,6 +404,8 @@ public class TaskUserService {
                     entries == null ? List.of() : List.copyOf(entries);
             validatePersonalTop(requested);
 
+            java.util.Set<Integer> departmentIds = new java.util.TreeSet<>();
+            List<Long> clearTaskIds = new java.util.ArrayList<>();
             for (PersonalTopTasksRequest.Entry entry : requested) {
                 TaskUser relation = repository.findByTaskIdAndUserId(entry.taskId(), actorId)
                         .filter(candidate -> !candidate.isDisabled())
@@ -406,6 +415,19 @@ public class TaskUserService {
                 if (!taskPermission.canView(actorId, task)) {
                     throw ApiException.forbidden();
                 }
+                departmentIds.add(task.getDepartmentId());
+            }
+            // 未列出的旧名单行只清仍属于有效任务的行；已归档任务关系保持原样。
+            for (TaskUser relation : repository
+                    .findByUserIdAndDisplayOrderIsNotNullAndDisabledFalseOrderByDisplayOrderAsc(actorId)) {
+                Task task = taskRepository.findById(relation.getTaskId()).orElse(null);
+                if (task != null) {
+                    clearTaskIds.add(task.getId());
+                    departmentIds.add(task.getDepartmentId());
+                }
+            }
+            for (Integer departmentId : departmentIds) {
+                writeLock.lockDepartmentForWrite(departmentId);
             }
 
             List<PersonalTopTaskResponse> previous = personalTop(actorId);
@@ -414,7 +436,9 @@ public class TaskUserService {
             try {
                 // 先清空再逐条写入：替换语义下，未列出的条目必须被清掉；
                 // 清空也避免了「先写 1 号槽、再写 2 号槽」与既有值互换时的临时冲突。
-                repository.clearDisplayOrders(actorId);
+                if (!clearTaskIds.isEmpty()) {
+                    repository.clearDisplayOrdersForTasks(actorId, clearTaskIds);
+                }
                 for (PersonalTopTasksRequest.Entry entry : requested) {
                     int updated = repository.setDisplayOrder(
                             entry.taskId(), actorId, entry.displayOrder());
@@ -559,6 +583,8 @@ public class TaskUserService {
                 scope.kind() == TaskViewScope.Kind.ALL,
                 scope.kind() == TaskViewScope.Kind.DEPARTMENT,
                 scope.kind() == TaskViewScope.Kind.TEAM,
+                scope.kind() == TaskViewScope.Kind.OWNER,
+                scope.kind() == TaskViewScope.Kind.SELF_ANY,
                 scope.departmentId() == null ? -1 : scope.departmentId(),
                 scope.teamMemberIds(), actorId, pageable);
     }

@@ -108,7 +108,8 @@ class OrganizationSubordinateSqliteTest {
         reviewers = new TaskReviewerResolver(facts, hierarchy);
         tasks = new FakeTaskRepository();
         relations = new FakeTaskUserRepository(tasks);
-        permission = new TaskPermission(facts, hierarchy, reviewers, relations);
+        permission = new TaskPermission(facts, hierarchy, reviewers, relations,
+                FakePermissionCriteria.authoritativeMatrix());
     }
 
     @Test

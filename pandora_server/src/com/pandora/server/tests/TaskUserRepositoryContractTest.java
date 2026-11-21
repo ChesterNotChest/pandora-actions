@@ -138,8 +138,8 @@ class TaskUserRepositoryContractTest {
     void assignedAndUpcomingTaskQueriesKeepTheirGuards() throws Exception {
         Query assigned = TaskRepository.class.getMethod("findAssignedRowsFiltered",
                 Collection.class, com.pandora.server.schema.TaskStatus.class,
-                boolean.class, boolean.class, boolean.class, Integer.class, Collection.class,
-                Long.class, Pageable.class).getAnnotation(Query.class);
+                boolean.class, boolean.class, boolean.class, boolean.class, boolean.class,
+                Integer.class, Collection.class, Long.class, Pageable.class).getAnnotation(Query.class);
         assertNotNull(assigned, "本人关联摘要必须是 TaskRepository 的显式 JPQL");
         for (String text : List.of(assigned.value(), assigned.countQuery())) {
             assertTrue(text.contains(TaskRepository.ACTIVE_DEPARTMENT),
@@ -159,8 +159,9 @@ class TaskUserRepositoryContractTest {
                 "countQuery 只数同一过滤集合");
 
         Query upcoming = TaskRepository.class.getMethod("findUpcomingAssignedRowsFiltered",
-                boolean.class, boolean.class, boolean.class, Integer.class, Collection.class,
-                Long.class, Instant.class, Pageable.class).getAnnotation(Query.class);
+                boolean.class, boolean.class, boolean.class, boolean.class, boolean.class,
+                Integer.class, Collection.class, Long.class, Instant.class, Pageable.class)
+                .getAnnotation(Query.class);
         assertNotNull(upcoming, "首页关联查询必须是 TaskRepository 的显式 JPQL");
         assertTrue(upcoming.value().contains("t.status = com.pandora.server.schema.TaskStatus.IN_PROGRESS"),
                 "首页只取进行中：" + upcoming.value());

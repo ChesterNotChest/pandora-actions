@@ -1,6 +1,7 @@
 package com.pandora.server.tests;
 
 import com.pandora.server.ports.UserLifecycleLockPort;
+import com.pandora.server.repositories.DepartmentRepository;
 import com.pandora.server.repositories.TagRepository;
 import com.pandora.server.repositories.TagTargetRepository;
 import com.pandora.server.repositories.TaskRepository;
@@ -25,6 +26,7 @@ import com.pandora.server.services.TaskPermission;
 import com.pandora.server.services.TaskReviewerResolver;
 import com.pandora.server.services.TaskService;
 import com.pandora.server.services.TaskUserService;
+import com.pandora.server.services.TaskWriteDepartmentLock;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -527,7 +529,8 @@ class TaskClosedLifecycleSqliteTest {
                                       OrganizationHierarchy hierarchy,
                                       TaskReviewerResolver reviewers,
                                       TaskUserRepository relations) {
-            return new TaskPermission(facts, hierarchy, reviewers, relations);
+            return new TaskPermission(facts, hierarchy, reviewers, relations,
+                    FakePermissionCriteria.authoritativeMatrix());
         }
 
         @Bean
@@ -558,13 +561,20 @@ class TaskClosedLifecycleSqliteTest {
         }
 
         @Bean
+        TaskWriteDepartmentLock taskWriteDepartmentLock(TaskRepository tasks,
+                                                        DepartmentRepository departments) {
+            return new TaskWriteDepartmentLock(tasks, departments);
+        }
+
+        @Bean
         TaskUserService taskUserService(TaskUserRepository relations, TaskRepository tasks,
                                         TaskPermission permission, OrganizationFacts organization,
                                         BusinessTime businessTime, UserLifecycleLockPort lock,
-                                        TagTargetRepository tagTargets) {
+                                        TagTargetRepository tagTargets,
+                                        TaskWriteDepartmentLock writeLock) {
             return new TaskUserService(relations, tasks, permission, organization, businessTime,
                     lock, new TagProjection(tagTargets), AdminAuditRecorder.NOOP,
-                    taskNotificationService());
+                    taskNotificationService(), writeLock);
         }
 
         @Bean
@@ -575,10 +585,11 @@ class TaskClosedLifecycleSqliteTest {
                                 TaskUserService taskUserService,
                                 BusinessTime businessTime, TagRepository tags,
                                 TagTargetRepository tagTargets,
-                                TaskNotificationService notifications) {
+                                TaskNotificationService notifications,
+                                TaskWriteDepartmentLock writeLock) {
             return new TaskService(tasks, permission, facts, hierarchy, reviewers, taskUserService,
                     businessTime, new TagProjection(tagTargets), tags, tagTargets,
-                    AdminAuditRecorder.NOOP, notifications);
+                    AdminAuditRecorder.NOOP, notifications, writeLock);
         }
     }
 }

@@ -56,7 +56,8 @@ class TaskReviewPolicyPartitionTest {
     private final TaskReviewerResolver reviewers = new TaskReviewerResolver(facts, hierarchy);
     private final FakeTaskRepository tasks = new FakeTaskRepository();
     private final FakeTaskUserRepository relations = new FakeTaskUserRepository(tasks);
-    private final TaskPermission permission = new TaskPermission(facts, hierarchy, reviewers, relations);
+    private final TaskPermission permission = new TaskPermission(
+            facts, hierarchy, reviewers, relations, FakePermissionCriteria.authoritativeMatrix());
 
     @Test
     void teamDeptFounderFallback() {

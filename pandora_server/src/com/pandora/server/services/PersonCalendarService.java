@@ -77,6 +77,8 @@ public class PersonCalendarService {
                 scope.kind() == TaskPermission.TaskViewScope.Kind.ALL,
                 scope.kind() == TaskPermission.TaskViewScope.Kind.DEPARTMENT,
                 scope.kind() == TaskPermission.TaskViewScope.Kind.TEAM,
+                scope.kind() == TaskPermission.TaskViewScope.Kind.OWNER,
+                scope.kind() == TaskPermission.TaskViewScope.Kind.SELF_ANY,
                 viewDepartmentId, teamMemberIds, actorId);
         long executable = tasks.countTargetTasksInWindow(
                 enteredExecution(), personId,
@@ -85,6 +87,8 @@ public class PersonCalendarService {
                 scope.kind() == TaskPermission.TaskViewScope.Kind.ALL,
                 scope.kind() == TaskPermission.TaskViewScope.Kind.DEPARTMENT,
                 scope.kind() == TaskPermission.TaskViewScope.Kind.TEAM,
+                scope.kind() == TaskPermission.TaskViewScope.Kind.OWNER,
+                scope.kind() == TaskPermission.TaskViewScope.Kind.SELF_ANY,
                 viewDepartmentId, teamMemberIds, actorId);
         return response(target, targetMonth, completed, executable);
     }

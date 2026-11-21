@@ -156,8 +156,8 @@ class TaskRepositoryQueryContractTest {
         Method method = TaskRepository.class.getMethod("findSummaryRowsFiltered",
                 Collection.class, TaskStatus.class, String.class, boolean.class, Collection.class,
                 Instant.class, Instant.class, Instant.class, Instant.class,
-                boolean.class, boolean.class, boolean.class, Integer.class, Collection.class,
-                Long.class, boolean.class, boolean.class, Long.class,
+                boolean.class, boolean.class, boolean.class, boolean.class, boolean.class, Integer.class,
+                Collection.class, Long.class, boolean.class, boolean.class, Long.class,
                 boolean.class, boolean.class, Integer.class,
                 Long.class, Long.class, boolean.class, Long.class, Pageable.class);
         Query query = method.getAnnotation(Query.class);
@@ -240,8 +240,8 @@ class TaskRepositoryQueryContractTest {
         Method list = TaskRepository.class.getMethod("findSummaryRowsFiltered",
                 Collection.class, TaskStatus.class, String.class, boolean.class, Collection.class,
                 Instant.class, Instant.class, Instant.class, Instant.class,
-                boolean.class, boolean.class, boolean.class, Integer.class, Collection.class,
-                Long.class, boolean.class, boolean.class, Long.class,
+                boolean.class, boolean.class, boolean.class, boolean.class, boolean.class, Integer.class,
+                Collection.class, Long.class, boolean.class, boolean.class, Long.class,
                 boolean.class, boolean.class, Integer.class,
                 Long.class, Long.class, boolean.class, Long.class, Pageable.class);
         Query listQuery = list.getAnnotation(Query.class);
@@ -258,7 +258,8 @@ class TaskRepositoryQueryContractTest {
         Method count = TaskRepository.class.getMethod("countTargetTasksInWindow",
                 Collection.class, Long.class, boolean.class, boolean.class, Integer.class,
                 Instant.class, Instant.class,
-                boolean.class, boolean.class, boolean.class, Integer.class, Collection.class, Long.class);
+                boolean.class, boolean.class, boolean.class, boolean.class, boolean.class, Integer.class,
+                Collection.class, Long.class);
         Query countQuery = count.getAnnotation(Query.class);
         assertNotNull(countQuery, "日期计数必须是显式 JPQL");
         assertParamNames(count, "targetUserId", "targetAffiliationValid",
@@ -295,7 +296,8 @@ class TaskRepositoryQueryContractTest {
     void assignedAndUpcomingQueriesKeepCurrentFilters() throws Exception {
         Query assigned = TaskRepository.class.getMethod("findAssignedRowsFiltered",
                 Collection.class, TaskStatus.class, boolean.class, boolean.class, boolean.class,
-                Integer.class, Collection.class, Long.class, Pageable.class)
+                boolean.class, boolean.class, Integer.class, Collection.class, Long.class,
+                Pageable.class)
                 .getAnnotation(Query.class);
         assertNotNull(assigned, "本人关联摘要查询必须是显式 JPQL");
         for (String text : List.of(assigned.value(), assigned.countQuery())) {
@@ -316,8 +318,8 @@ class TaskRepositoryQueryContractTest {
                 "本人关联 countQuery 不承担排序");
 
         Query upcoming = TaskRepository.class.getMethod("findUpcomingAssignedRowsFiltered",
-                boolean.class, boolean.class, boolean.class, Integer.class, Collection.class,
-                Long.class, Instant.class, Pageable.class)
+                boolean.class, boolean.class, boolean.class, boolean.class, boolean.class, Integer.class,
+                Collection.class, Long.class, Instant.class, Pageable.class)
                 .getAnnotation(Query.class);
         assertNotNull(upcoming, "首页关联查询必须是显式 JPQL");
         assertTrue(upcoming.value().contains("t.status = com.pandora.server.schema.TaskStatus.IN_PROGRESS"),

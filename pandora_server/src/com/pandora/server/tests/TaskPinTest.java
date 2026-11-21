@@ -148,7 +148,7 @@ class TaskPinTest {
     }
 
     private TaskPinService writer() {
-        return new TaskPinService(pins, tasks, permission, users);
+        return new TaskPinService(pins, tasks, permission, users, TestTaskWriteLocks.with(tasks));
     }
 
     private TaskService reader() {
@@ -159,7 +159,7 @@ class TaskPinTest {
                 new BusinessTime(Clock.fixed(Instant.parse("2026-11-16T02:00:00Z"), ZoneOffset.UTC),
                         ZoneOffset.UTC),
                 new TagProjection(tagTargetRepo), tagRepo, tagTargetRepo, AdminAuditRecorder.NOOP,
-                mock(TaskNotificationService.class));
+                mock(TaskNotificationService.class), TestTaskWriteLocks.with(tasks));
         ReflectionTestUtils.setField(service, "pins", pins);
         when(permission.viewScope(anyLong())).thenReturn(TaskPermission.TaskViewScope.all(1L));
         when(permission.canViewPersonCalendar(anyLong(), anyLong())).thenReturn(true);

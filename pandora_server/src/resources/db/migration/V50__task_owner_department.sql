@@ -166,3 +166,15 @@ ALTER TABLE task
 
 -- 任务独立删除层完整退役；其他实体与 task_user 自身的 disabled 不受影响。
 ALTER TABLE task DROP COLUMN disabled;
+
+-- B 当前发布的权限矩阵：任务基础查看统一 hie，基础增改统一 slf。
+-- V2 的历史行保持不可变；本前向迁移只更新 task 两列，其他 resource 配置不动。
+UPDATE role_permission
+SET permission_entity_name = 'hie:view:task'
+WHERE operation_name = 'view'
+  AND resource_name = 'task';
+
+UPDATE role_permission
+SET permission_entity_name = 'slf:edit:task'
+WHERE operation_name = 'edit'
+  AND resource_name = 'task';

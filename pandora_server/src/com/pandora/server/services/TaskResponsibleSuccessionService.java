@@ -5,6 +5,7 @@ import com.pandora.server.requests.TaskAccessSnapshot;
 import com.pandora.server.schema.AuditAction;
 import com.pandora.server.schema.TaskStatus;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
@@ -25,20 +26,26 @@ public class TaskResponsibleSuccessionService implements TaskResponsibleSuccessi
     private final TaskOrganizationFacts facts;
     private final OrganizationHierarchy hierarchy;
     private final TaskVersionRecorder versions;
+    private final TaskWriteDepartmentLock writeLock;
 
     public TaskResponsibleSuccessionService(TaskRepository tasks,
                                             TaskOrganizationFacts facts,
                                             OrganizationHierarchy hierarchy,
-                                            TaskVersionRecorder versions) {
+                                            TaskVersionRecorder versions,
+                                            TaskWriteDepartmentLock writeLock) {
         this.tasks = tasks;
         this.facts = facts;
         this.hierarchy = hierarchy;
         this.versions = versions;
+        this.writeLock = writeLock;
     }
 
     @Override
-    @Transactional
+    @Transactional(isolation = Isolation.READ_COMMITTED)
     public Result succeedIfInvalid(long taskId, long triggerActorId) {
+        if (!writeLock.tryLockTaskForWrite(taskId)) {
+            return Result.skipped(taskId, null);
+        }
         TaskAccessSnapshot snapshot = tasks.findAccessSnapshotByIdForUpdate(taskId).orElse(null);
         if (snapshot == null) {
             // 不存在或所属部门已归档：普通 getter 不返回，也不得据此写负责人/版本。

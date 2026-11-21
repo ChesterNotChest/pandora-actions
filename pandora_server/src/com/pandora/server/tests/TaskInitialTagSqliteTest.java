@@ -1,5 +1,6 @@
 package com.pandora.server.tests;
 
+import com.pandora.server.repositories.DepartmentRepository;
 import com.pandora.server.repositories.TagRepository;
 import com.pandora.server.repositories.TagTargetRepository;
 import com.pandora.server.repositories.TaskRepository;
@@ -17,6 +18,7 @@ import com.pandora.server.services.TaskNotificationService;
 import com.pandora.server.services.TaskPermission;
 import com.pandora.server.services.TaskService;
 import com.pandora.server.services.TaskUserService;
+import com.pandora.server.services.TaskWriteDepartmentLock;
 import jakarta.persistence.EntityManager;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -70,6 +72,13 @@ import static org.mockito.Mockito.when;
         "DROP TABLE IF EXISTS tag",
         "DROP TABLE IF EXISTS task_user",
         "DROP TABLE IF EXISTS task",
+        "DROP TABLE IF EXISTS department",
+        "CREATE TABLE department ("
+                + "dept_id INTEGER PRIMARY KEY, dept_name VARCHAR(64) NOT NULL, "
+                + "leader_id BIGINT, status VARCHAR(16) NOT NULL, "
+                + "created_at TIMESTAMP NOT NULL, updated_at TIMESTAMP NOT NULL)",
+        "INSERT INTO department(dept_id, dept_name, leader_id, status, created_at, updated_at) "
+                + "VALUES (10, 'test', 3, 'ENABLED', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)",
         "CREATE TABLE task ("
                 + "id INTEGER PRIMARY KEY AUTOINCREMENT, "
                 + "name VARCHAR(200) NOT NULL, detail TEXT, "
@@ -202,8 +211,15 @@ class TaskInitialTagSqliteTest {
         }
 
         @Bean
+        TaskWriteDepartmentLock taskWriteDepartmentLock(TaskRepository tasks,
+                                                        DepartmentRepository departments) {
+            return new TaskWriteDepartmentLock(tasks, departments);
+        }
+
+        @Bean
         TaskService taskService(TaskRepository tasks, TagRepository tags,
-                                TagTargetRepository tagTargets) {
+                                TagTargetRepository tagTargets,
+                                TaskWriteDepartmentLock writeLock) {
             TaskPermission permission = mock(TaskPermission.class);
             when(permission.canCreate(EMPLOYEE)).thenReturn(true);
             FakeTaskOrganizationFacts facts = new FakeTaskOrganizationFacts()
@@ -226,7 +242,8 @@ class TaskInitialTagSqliteTest {
                     tags,
                     tagTargets,
                     AdminAuditRecorder.NOOP,
-                    mock(TaskNotificationService.class));
+                    mock(TaskNotificationService.class),
+                    writeLock);
         }
     }
 }

@@ -1,6 +1,7 @@
 package com.pandora.server.tests;
 
 import com.pandora.server.ports.UserLifecycleLockPort;
+import com.pandora.server.repositories.DepartmentRepository;
 import com.pandora.server.repositories.TagRepository;
 import com.pandora.server.repositories.TagTargetRepository;
 import com.pandora.server.repositories.TaskRepository;
@@ -23,6 +24,7 @@ import com.pandora.server.services.TaskPermission;
 import com.pandora.server.services.TaskReviewerResolver;
 import com.pandora.server.services.TaskService;
 import com.pandora.server.services.TaskUserService;
+import com.pandora.server.services.TaskWriteDepartmentLock;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -382,7 +384,7 @@ class TaskDepartmentEligibilitySqliteTest {
                 statuses, TaskStatus.IN_PROGRESS, null, false, List.of(-1L),
                 from, to, business().startOfDay(dateOf(from)),
                 business().startOfDay(dateOf(to).plusDays(1)),
-                true, false, false, -1, List.of(-1L), actor,
+                true, false, false, false, false, -1, List.of(-1L), actor,
                 false, false, target,
                 targetScope.valid(), targetScope.aboveDepartment(), targetScope.departmentId(),
                 null, null, false, null, PageRequest.of(page, size));
@@ -413,7 +415,7 @@ class TaskDepartmentEligibilitySqliteTest {
                 statuses, TaskStatus.IN_PROGRESS, null, false, List.of(-1L),
                 from, to, business().startOfDay(dateOf(from)),
                 business().startOfDay(dateOf(to).plusDays(1)),
-                viewAll, false, false, viewDepartmentId, List.of(-1L), visibilityActor,
+                viewAll, false, false, false, false, viewDepartmentId, List.of(-1L), visibilityActor,
                 false, false, target,
                 targetScope.valid(), targetScope.aboveDepartment(), targetScope.departmentId(),
                 null, null, false, null, PageRequest.of(0, 20))
@@ -424,7 +426,7 @@ class TaskDepartmentEligibilitySqliteTest {
         TaskPermission.TargetAssociationScope targetScope = scopeOf(target);
         return repository.countTargetTasksInWindow(statuses, target,
                 targetScope.valid(), targetScope.aboveDepartment(), targetScope.departmentId(),
-                from, to, true, false, false, -1, List.of(-1L), ADMIN);
+                from, to, true, false, false, false, false, -1, List.of(-1L), ADMIN);
     }
 
     private TaskPermission.TargetAssociationScope scopeOf(long target) {
@@ -522,7 +524,8 @@ class TaskDepartmentEligibilitySqliteTest {
                                       OrganizationHierarchy hierarchy,
                                       TaskReviewerResolver reviewers,
                                       TaskUserRepository relations) {
-            return new TaskPermission(facts, hierarchy, reviewers, relations);
+            return new TaskPermission(facts, hierarchy, reviewers, relations,
+                    FakePermissionCriteria.authoritativeMatrix());
         }
 
         @Bean
@@ -561,12 +564,19 @@ class TaskDepartmentEligibilitySqliteTest {
         }
 
         @Bean
+        TaskWriteDepartmentLock taskWriteDepartmentLock(TaskRepository tasks,
+                                                        DepartmentRepository departments) {
+            return new TaskWriteDepartmentLock(tasks, departments);
+        }
+
+        @Bean
         TaskUserService taskUserService(TaskUserRepository relations, TaskRepository tasks,
                                         TaskPermission permission, OrganizationFacts organization,
                                         BusinessTime businessTime, UserLifecycleLockPort lock,
-                                        TagProjection tags, TaskNotificationService notifications) {
+                                        TagProjection tags, TaskNotificationService notifications,
+                                        TaskWriteDepartmentLock writeLock) {
             return new TaskUserService(relations, tasks, permission, organization, businessTime,
-                    lock, tags, AdminAuditRecorder.NOOP, notifications);
+                    lock, tags, AdminAuditRecorder.NOOP, notifications, writeLock);
         }
 
         @Bean
@@ -578,10 +588,11 @@ class TaskDepartmentEligibilitySqliteTest {
                                 BusinessTime businessTime, TagProjection tags,
                                 TagRepository tagRepository,
                                 TagTargetRepository tagTargetRepository,
-                                TaskNotificationService notifications) {
+                                TaskNotificationService notifications,
+                                TaskWriteDepartmentLock writeLock) {
             return new TaskService(tasks, permission, facts, hierarchy, reviewers, taskUserService,
                     businessTime, tags, tagRepository, tagTargetRepository, AdminAuditRecorder.NOOP,
-                    notifications);
+                    notifications, writeLock);
         }
 
         @Bean

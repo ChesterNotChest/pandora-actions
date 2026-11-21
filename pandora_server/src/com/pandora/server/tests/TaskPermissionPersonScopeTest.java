@@ -45,7 +45,8 @@ class TaskPermissionPersonScopeTest {
     private final FakeTaskUserRepository relations = new FakeTaskUserRepository(tasks);
     private final TaskReviewerResolver reviewers = new TaskReviewerResolver(facts, hierarchy);
     private final TaskPermission permission =
-            new TaskPermission(facts, hierarchy, reviewers, relations);
+            new TaskPermission(facts, hierarchy, reviewers, relations,
+                    FakePermissionCriteria.authoritativeMatrix());
 
     @Test
     void viewAnchorAndArchiveFilter() {
