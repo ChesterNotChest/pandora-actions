@@ -1989,7 +1989,7 @@
 - Test/check:
   - [ ] pandora_server/src/com/pandora/server/tests/TaskServiceTest.java::responsibleSuccessionMatrix
   - [ ] pandora_server/src/com/pandora/server/tests/TaskPermissionTest.java::validAssigneeDoesNotBlockSuccession
-- Assertion scope: 计划断言：同一事务把 `responsible_user_id` 替换为部门负责人，旧负责人失去任务权限，任务状态与历史不变
+- Assertion scope: 计划断言：同一事务把 `responsible_user_id` 替换为部门负责人并只追加一条不可变版本记录，旧负责人失去任务权限，任务状态与已有版本不变
 
 #### Scenario: 无部门负责人顺延创始人
 
@@ -2045,7 +2045,7 @@
 - Test/check:
   - [ ] pandora_server/src/com/pandora/server/tests/TaskServiceTest.java::responsibleSuccessionMatrix
   - [ ] pandora_server/src/com/pandora/server/tests/TaskPermissionTest.java::validAssigneeDoesNotBlockSuccession
-- Assertion scope: 计划断言：系统替换负责人，状态、完成时间、内容、关联与历史不变，人工编辑仍冻结；验收驳回后由新负责人维护进行中任务
+- Assertion scope: 计划断言：系统替换负责人并在同一事务只追加一条不可变版本记录，状态、完成时间、内容、关联与已有版本不变，人工编辑仍冻结；验收驳回后由新负责人维护进行中任务
 
 - Coverage note: 计划方法与本轮修正规则对应，尚未实现；实现时核对完整前置与断言。
 
@@ -2061,7 +2061,7 @@
 - Test/check:
   - [ ] pandora_server/src/com/pandora/server/tests/TaskServiceTest.java::responsibleSuccessionMatrix
   - [ ] pandora_server/src/com/pandora/server/tests/TaskPermissionTest.java::validAssigneeDoesNotBlockSuccession
-- Assertion scope: 计划断言：状态、完成时间、名称、详情、起止时间、标签、关联、审核轮次与历史均不变；用户组织事实不变，不产生组织任命或人事事件
+- Assertion scope: 计划断言：状态、完成时间、名称、详情、起止时间、标签、关联、审核轮次与已有版本均不变，只在同一事务追加一条不可变版本记录；用户组织事实不变，不产生组织任命或人事事件
 
 #### Scenario: 顺延不新增普通关联人
 
@@ -2075,7 +2075,7 @@
 - Test/check:
   - [ ] pandora_server/src/com/pandora/server/tests/TaskServiceTest.java::responsibleSuccessionMatrix
   - [ ] pandora_server/src/com/pandora/server/tests/TaskPermissionTest.java::validAssigneeDoesNotBlockSuccession
-- Assertion scope: 计划断言：组织事实、任务负责人、任务关系与通知均不留下半写；整个事务回滚并保留修正前可重试状态
+- Assertion scope: 计划断言：包含版本追加在内的任一步失败，组织事实、任务负责人、任务关系、版本与通知均不留下半写；整个事务回滚，不保留本次新增版本，并保留修正前可重试状态
 
 #### Scenario: 已完成负责人离职不顺延
 
@@ -2186,7 +2186,7 @@
 - Test/check:
   - [ ] pandora_server/src/com/pandora/server/tests/OrganizationBusinessIntegrationTest.java::taskCorrectionPipelineAndRollback
   - [ ] pandora_server/src/com/pandora/server/tests/TaskMutationAtomicityMysqlTest.java::organizationTaskNotificationAtomicity
-- Assertion scope: 计划断言：每个任务/通知至多一条关系，负责人和审核资格幂等收敛，不重复事件、不重置读态/个人删除/处理结果
+- Assertion scope: 计划断言：每个任务/通知至多一条关系，负责人和审核资格幂等收敛；同一次实际顺延只追加一条不可变版本，重复/并发修正未再次改变负责人不追加；不重复事件、不重置读态/个人删除/处理结果
 
 #### Scenario: 修正失败整体回滚
 
@@ -2473,7 +2473,9 @@
 
 - Test/check:
   - [ ] pandora_server/src/com/pandora/server/tests/TaskHistoryMysqlTest.java::versionSnapshotsOwnershipFacts
-- Assertion scope: 计划断言：版本快照记录当时的 `department_id`、`creator_id`、`responsible_user_id` 与状态，供审计追溯；不把旧版本字段回写到当前任务
+  - [ ] pandora_server/src/com/pandora/server/tests/TaskHistoryMysqlTest.java::responsibleSuccessionAppendsExactlyOneVersion
+- Assertion scope: 计划断言：版本快照记录当时的 `department_id`、`creator_id`、`responsible_user_id` 与状态；每次实际顺延在同一事务只追加一个不可变版本，旧版本完整保留；重复/并发修正未再次改变负责人不追加，失败回滚新增版本；已完成或归档任务不因修正追加版本，不把旧版本字段回写到当前任务
+- Coverage note: responsibleSuccessionAppendsExactlyOneVersion 为待实现方法，需覆盖首次顺延、重复/并发修正、版本追加失败回滚及已完成/归档跳过，未执行。
 
 #### Scenario: 旧版本缺字段不推造
 
