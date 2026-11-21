@@ -9,7 +9,7 @@
 - 任务逻辑删除仅指进入已完成；任务及关联保留，不提供独立删除能力。已完成禁止编辑，任务负责人固定且不再系统顺延；离职、调岗造成的查看失权沿用既有权限过滤。
 - **BREAKING**：完整退役任务独立删除实现。新前向迁移直接 `DROP COLUMN task.disabled`；删除 `Task.disabled`、`Task.disable()`、`Task.isDisabled()`、任务仓储中的删除标记过滤与对应方法名、`TaskService.disable`、`DELETE /api/tasks/{taskId}` 及其 OpenAPI/生成客户端/前端调用。移除任务删除触发的关联失效与 `display_order` 清空路径，清理旧删除测试、fixture 与种子中的该列；不以新字段、别名、兼容路由或验收转接保留独立删除能力。其他业务实体及 `task_user` 自身的失效字段不属于本次删列范围。
 
-- **BREAKING**：任务新增非空、不可人工改写的 `department_id` 与非空 `responsible_user_id`。创建任务时负责人等于创建人；普通创建人只能使用本人当前有效部门，候选池中无部门的普通人员不得创建，创始人/管理员创建时显式选择有效部门。部门创建后固定，任务不随人移动；创建人保留用于历史展示和列表筛选，不再因历史身份获得查看、编辑、审核或结果通知；列表同时支持按当前负责人筛选，查询条件不授予权限。
+- **BREAKING**：任务新增非空、不可人工改写的 `department_id` 与非空 `responsible_user_id`。创建任务时负责人等于创建人；普通创建人只能使用本人当前有效部门，候选池中无部门的普通人员不得创建或派发，即使自报部门 id 也拒绝；创始人/管理员创建或派发时显式选择非空有效部门，省略或 null 均拒绝。部门创建后固定，任务不随人移动；创建人保留用于历史展示和列表筛选，不再因历史身份获得查看、编辑、审核或结果通知；列表同时支持按当前负责人筛选，查询条件不授予权限。
 - **BREAKING**：用户当前部门/团队只以 `app_user.department_id`、`app_user.team_id` 单值为权威，目标 schema **MUST NOT** 再存在 `user_department`/`user_team` 表、关系实体、仓储、服务、控制器、DTO、OpenAPI operation、生成客户端或运行时查询。旧表数据在一次性前向迁移中先导出到既有 `business_audit_log` 审计通道并逐项裁决异常，成功后才 `DROP TABLE`；这是旧模型退役，不是业务实体物理删除。
 - 人员归属写入只经 `PUT/DELETE /api/users/{userId}/department` 与 `PUT/DELETE /api/users/{userId}/team` 命令；部门/团队负责人只经 `PUT/DELETE /api/departments/{deptId}/leader`、`PUT/DELETE /api/teams/{teamId}/leader` 命令。部门/团队创建与名称修改不得携带 `leaderId`，用户资料不得携带部门/团队字段；旧 `/api/user-departments`、`/api/users/{userId}/teams`、团队成员写接口 REMOVED，返回 404，不保留 alias、fallback、双写或开关回退。
 - 同组织负责人拖入普通栈 MUST 是单条原子归属命令：`PUT department` 固定落部门直属普通栈（team=null、释放全部负责人槽、角色员工），`PUT team` 固定落团队普通栈（释放全部负责人槽、角色员工）；首次降任触发修正，完整目标状态已成立才幂等 no-op。`DELETE team` 只清团队；若 team 为空而仍是部门负责人，不得误清部门槽或降任。

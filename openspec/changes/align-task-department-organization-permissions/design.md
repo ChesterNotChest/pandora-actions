@@ -30,7 +30,7 @@
 
 - `task` 持久化 `department_id` 与 `responsible_user_id`，最终 NOT NULL；`creator_id` 保留为历史，不参与查看、编辑、审核、删除、重提、验收或通知候选判定。
 - 创建时 `responsible_user_id = creator_id`；客户端不得提交负责人。部门创建后不可变，不随创建人、负责人或关联人调岗移动。
-- 普通创建人取本人当前 `app_user.department_id`；创始人/管理员没有人员部门时必须在创建请求提供 `departmentId`；候选池普通人员不得创建。普通创建人提交与本人部门不同的 `departmentId` 返回 400。
+- 普通创建人取本人当前 `app_user.department_id`；创始人/管理员没有人员部门时，创建与派发请求都必须显式提供非空有效 `departmentId`，省略或 null 均返回 `VALIDATION_FAILED(departmentId)`，不从下级/历史/默认部门推导；候选池普通人员的创建、派发请求全部拒绝，即使自行提供有效部门也不放行。普通创建人提交与本人部门不同的 `departmentId` 返回 400。
 - `task_user` 只表达普通任务关联；负责人顺延只写任务负责人，不写 `task_user`。归档不新增管理员关系、来源字段或任务归档标记。
 
 ### D2 组织树与 hier 锚点

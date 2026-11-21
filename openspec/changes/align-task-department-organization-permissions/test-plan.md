@@ -1367,7 +1367,7 @@
   - [ ] pandora_server/src/com/pandora/server/tests/TaskApiTest.java::createRequiresEffectiveDepartment
   - [ ] pandora_server/src/com/pandora/server/tests/TaskContractMysqlTest.java::createResponsibleAndDepartmentDefaults
   - [ ] pandora_server/src/com/pandora/server/tests/TaskWriteValidationHttpTest.java::rootMustChooseValidDepartment
-- Assertion scope: 计划断言：任务所属部门为该选择值并固定、负责人为创建者；未提供或指向归档/不存在部门时返回 `VALIDATION_FAILED(departmentId)`；按当前审核人解析处理，解析为本人时即时自审通过
+- Assertion scope: 计划断言：任务所属部门为该选择值并固定、负责人为创建者；省略、显式 null 或指向归档/不存在部门时返回 `VALIDATION_FAILED(departmentId)`；按当前审核人解析处理，解析为本人时即时自审通过
 
 #### Scenario: 无部门普通人员不能创建
 
@@ -1375,7 +1375,7 @@
   - [ ] pandora_server/src/com/pandora/server/tests/TaskApiTest.java::createRequiresEffectiveDepartment
   - [ ] pandora_server/src/com/pandora/server/tests/TaskContractMysqlTest.java::createResponsibleAndDepartmentDefaults
   - [ ] pandora_server/src/com/pandora/server/tests/TaskWriteValidationHttpTest.java::rootMustChooseValidDepartment
-- Assertion scope: 计划断言：返回 `VALIDATION_FAILED(departmentId)`，不创建任务，不生成无部门任务，也不以创始人/管理员的选择路径兜底
+- Assertion scope: 计划断言：一律返回 `VALIDATION_FAILED(departmentId)`，不创建任务或关联、不发起审核或通知；客户端指定部门不能补足本人部门资格，也不使用创始人/管理员的选择路径
 
 #### Scenario: 普通创建人伪造部门被拒
 
@@ -1402,6 +1402,27 @@
 - Test/check:
   - [ ] pandora_server/src/com/pandora/server/tests/TaskApiTest.java::dispatchDoesNotGrantEditOrOwner
 - Assertion scope: 计划断言：保存下级为显式关联人且不需要下级确认；任务按上级当前有效部门固定、负责人为上级，按当前审核人解析判定去向，不因派发自动通过，下级也不因此取得编辑权
+
+#### Scenario: 顶层用户显式选择部门派发
+
+- Test/check:
+  - [ ] pandora_server/src/com/pandora/server/tests/TaskApiTest.java::rootDispatchUsesExplicitDepartment
+- Assertion scope: 计划断言：创建任务所属部门为 D 且固定，创建人及初始负责人为实际派发人，下级只建立显式关联；不读取顶层用户的空部门充当任务归属，审核与通知沿用当前规则
+- Coverage note: 计划方法，尚未实现；覆盖创建/派发请求资格、部门取值与拒绝时无半写。
+
+#### Scenario: 无部门顶层用户拒绝空部门请求
+
+- Test/check:
+  - [ ] pandora_server/src/com/pandora/server/tests/TaskApiTest.java::rootCreateAndDispatchRejectMissingOrNullDepartment
+- Assertion scope: 计划断言：返回 VALIDATION_FAILED(departmentId)，整单不写任务、关联、版本、审核轮次或通知，不从下级部门、旧任务、历史关联或默认部门推导
+- Coverage note: 计划方法，尚未实现；覆盖创建/派发请求资格、部门取值与拒绝时无半写。
+
+#### Scenario: 无部门员工不能用显式部门绕过资格
+
+- Test/check:
+  - [ ] pandora_server/src/com/pandora/server/tests/TaskApiTest.java::unaffiliatedEmployeeCannotCreateOrDispatchWithSuppliedDepartment
+- Assertion scope: 计划断言：仍返回 VALIDATION_FAILED(departmentId)，不创建任务、不写关联或通知；普通人员不能使用顶层用户的显式选部门路径，须先取得有效部门归属
+- Coverage note: 计划方法，尚未实现；覆盖创建/派发请求资格、部门取值与拒绝时无半写。
 
 ### Requirement: 任务审核人按当前任务负责人与组织事实解析
 
@@ -1795,7 +1816,7 @@
 - Test/check:
   - [ ] pandora_server/src/com/pandora/server/tests/TaskSchemaContractTest.java::taskOwnershipColumnsAndResponsibleDefaults
   - [ ] pandora_server/src/com/pandora/server/tests/TaskWriteValidationHttpTest.java::readOnlyDepartmentAndResponsible
-- Assertion scope: 计划断言：返回 `VALIDATION_FAILED(department)`，不创建任务，也不写入空部门或空负责人
+- Assertion scope: 计划断言：返回 `VALIDATION_FAILED(departmentId)`，不创建任务，也不写入空部门或空负责人
 
 ### Requirement: 当前任务负责人唯一维护主体
 
@@ -1818,7 +1839,7 @@
 - Test/check:
   - [ ] pandora_server/src/com/pandora/server/tests/TaskPermissionTest.java::responsibleOnlyMaintenance
   - [ ] pandora_server/src/com/pandora/server/tests/TaskApiTest.java::assigneeReviewerCreatorReadOnly
-- Assertion scope: 计划断言：可查看的任务详情正常返回但写操作返回 `FORBIDDEN`，任务数据不变
+- Assertion scope: 计划断言：可查看的任务详情正常返回，但上述仍提供的维护接口均返回 `FORBIDDEN`，内容、状态、关联、标签及通知不变；独立任务 DELETE 不属于这些接口，其未注册由退役场景单独检查
 
 #### Scenario: 负责人兼关联人或根可编辑
 
@@ -1839,7 +1860,7 @@
 - Test/check:
   - [ ] pandora_server/src/com/pandora/server/tests/TaskPermissionTest.java::responsibleOnlyMaintenance
   - [ ] pandora_server/src/com/pandora/server/tests/TaskApiTest.java::assigneeReviewerCreatorReadOnly
-- Assertion scope: 计划断言：只能接受/驳回其当前轮次，不能编辑内容、关联、标签、重提或删除任务
+- Assertion scope: 计划断言：只能接受/驳回其当前轮次，不能编辑内容、关联、标签、重提或申请验收
 
 #### Scenario: 无人工转交负责人入口
 
@@ -5591,13 +5612,13 @@
 
 - Test/check:
   - [ ] pandora_actions/test/field/task_detail/task_create_page_test.dart::部门固定与负责人默认为创建人
-- Assertion scope: 计划断言：提供有效部门选择器且必填，以 `departmentId` 提交；未选择时不允许提交，不能选择负责人
+- Assertion scope: 计划断言：提供有效部门选择器且必填，以 `departmentId` 提交；未选择或值为 null 时不允许提交，创建/派发都须提交该部门；不能选择负责人
 
 #### Scenario: 无部门普通人员不能提交
 
 - Test/check:
   - [ ] pandora_actions/test/field/task_detail/task_create_page_test.dart::部门固定与负责人默认为创建人
-- Assertion scope: 计划断言：页面提示先分配部门并禁用提交，不发送无部门创建请求
+- Assertion scope: 计划断言：页面提示先分配部门并禁用创建/派发提交，不发送相关请求；不能通过填写 departmentId 绕过，直接请求仍被服务端拒绝
 
 #### Scenario: 旧负责人或部门载荷拒绝
 
