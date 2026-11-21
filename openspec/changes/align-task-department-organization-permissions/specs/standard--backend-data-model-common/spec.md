@@ -7,16 +7,16 @@
 
 ## ADDED Requirements
 
-### Requirement: 通知收件关系保留历史与独立有效资格
-通知—人员关系 SHALL 在保留历史行的同时增加独立有效资格列 `delivery_active`，用于表达当前是否属于有效收件集合；该状态 SHALL 与个人删除时间、已读时间、处理人/时间/结果分开。当前集合只含有效资格且未被个人删除的关系；资格失效只更新资格列，不物理删除行、不改写读态或个人删除时间。资格恢复 MUST NOT 复活个人删除。
+### Requirement: 通知收件关系保留历史且资格按当前事实派生
+通知—人员关系 SHALL 沿用既有唯一多对多关系及 `readAt`、个人 `deletedAt`，不新增持久化有效资格字段、资格索引或对应加列迁移。当前可见资格由资源当前查看权、事件细筛、在职及本人存在且未个人删除的关系派生；关系保留不授予当前访问权。`readAt` 只表达本人的已读状态，未读为当前可见集合中该字段为空的记录。明确写事务可为新合格者补齐缺失关系，不物理删除历史行、不把权限失效写成个人删除、不改写既有读态；查询不得补建关系。部门归档不刷新关系，查询因普通任务 getter 排除目标而自然不可见。资格恢复 MUST NOT 复活个人删除。
 
 #### Scenario: 资格失效保留历史
-- **WHEN** 收件人不再符合事件候选或资源查看规则
-- **THEN** 其关系行保留，`delivery_active` 置无效，`readAt` 与个人 `deletedAt` 不变
+- **WHEN** 非归档资源的组织/任务写事务使收件人不再符合事件候选或资源查看规则，并执行收件关系刷新
+- **THEN** 其历史关系、`readAt` 与个人 `deletedAt` 不变，当前请求按资源权限或事件细筛排除该关系，不另写资格字段
 
 #### Scenario: 资格恢复不复活个人删除
 - **WHEN** 用户重新符合资格但曾手动删除该通知
-- **THEN** 个人 `deletedAt` 保留，`delivery_active` 仍为无效，该关系不重新进入有效收件集合
+- **THEN** 个人 `deletedAt` 保留，该关系不重新进入当前可见集合；不得清空删除时间或另插重复关系绕过个人删除
 
 ### Requirement: 任务归属字段非空且单值
 任务表 SHALL 持久化 `department_id` 与 `responsible_user_id` 为非空引用；每项任务只有一个当前负责人和一个所属部门。负责人 MUST 由创建初始或未完成且未归档期间的系统顺延写入，MUST NOT 由普通编辑、关联人或客户端直接改写；任务所属部门创建后不可变，不限制部门实体名称的合法修改。已完成任务的负责人固定，允许其后离职或调离，非空且引用存在约束不变。任务历史版本 MAY 保留空归属以便审计旧版本，但不得作为当前任务事实或恢复来源。
@@ -100,7 +100,7 @@
 - **THEN** 保持应用关闭，预检按持久化导出审计、裁决与 Flyway 阶段识别已完成步骤，校验剩余事实并幂等续跑未完成的前向步骤；不要求重建已删除旧表、不重复导出审计、不恢复旧代码或双读双写，全部目标校验通过后才开放
 
 ### Requirement: 目标 schema 与契约启动校验
-应用启动 SHALL 校验目标 schema 契约：`app_user.department_id/team_id`、`task.department_id/responsible_user_id`、`notification_user.delivery_active` 等新列存在且类型/可空性符合；`user_department`/`user_team` 表 MUST NOT 存在；旧模型仓储/控制器/OpenAPI operation/生成客户端入口 MUST NOT 被装配或注册。任一校验失败 SHALL 阻止启动并报告明确 schema/contract 错误，MUST NOT 以空值、旧表、旧路由或 fallback 继续服务。该检查只读，不自动修复或迁移。
+应用启动 SHALL 校验目标 schema 契约：`app_user.department_id/team_id`、`task.department_id/responsible_user_id` 等新列存在且类型/可空性符合；通知沿用既有收件关系、读态与个人删除字段，不要求新增资格列；`user_department`/`user_team` 表 MUST NOT 存在；旧模型仓储/控制器/OpenAPI operation/生成客户端入口 MUST NOT 被装配或注册。任一校验失败 SHALL 阻止启动并报告明确 schema/contract 错误，MUST NOT 以空值、旧表、旧路由或 fallback 继续服务。该检查只读，不自动修复或迁移。
 
 目标 schema MUST NOT 存在 `task.disabled`，该列由新前向迁移直接删除；其他实体及 `task_user.disabled` 不受本次退役影响。
 
