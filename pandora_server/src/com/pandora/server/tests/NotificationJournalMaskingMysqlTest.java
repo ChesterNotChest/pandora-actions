@@ -64,7 +64,8 @@ class NotificationJournalMaskingMysqlTest {
         assertTrue(visible.summary().contains("sensitive comment"));
         assertNull(visible.processedBy());
         assertFalse(visible.canProcess());
-        assertEquals(2, notices.unread(prior.id()).unreadCount());
+        // prior 是首条评论的作者（发布时排除作者），只对 sensitive 事件有收件关系。
+        assertEquals(1, notices.unread(prior.id()).unreadCount());
 
         // 收件人在职事实撤销：资格派生拒绝读取，不再脱敏放行；关系行与读态保留在库。
         users.remove(prior.id());
@@ -81,7 +82,7 @@ class NotificationJournalMaskingMysqlTest {
         users.role(prior.id(), Role.FOUNDER);
         Detail restored = notices.detail(prior.id(), event);
         assertEquals("AVAILABLE", restored.targetAvailability());
-        assertEquals(2, notices.unread(prior.id()).unreadCount());
+        assertEquals(1, notices.unread(prior.id()).unreadCount());
         notices.read(prior.id(), event);
         assertEquals(1, notices.unread(prior.id()).unreadCount());
         assertNull(notices.detail(owner.id(), event).readAt(),
