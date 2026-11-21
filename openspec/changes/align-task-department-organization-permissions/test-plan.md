@@ -16,7 +16,7 @@
 
 - Test/check:
   - [ ] pandora_server/src/com/pandora/server/tests/DepartmentServiceTest.java::appointmentRejectsRootsAllowsTransfers
-- Assertion scope: 计划断言：返回 `VALIDATION_FAILED(leaderId)`，不因全局能力放行；合法在职普通人或现任负责人可调任并释放原槽位；已离职/不存在用户按 `NOT_FOUND` 处理
+- Assertion scope: 计划断言：返回 `VALIDATION_FAILED(userId)`，不因全局能力放行；合法在职普通人或现任负责人可调任并释放原槽位；已离职/不存在用户按 `NOT_FOUND` 处理
 
 ### Requirement: 部门任命锁后使用最新用户与槽位事实
 
@@ -24,7 +24,7 @@
 
 - Test/check:
   - [ ] pandora_server/src/com/pandora/server/tests/UserDepartureCascadeSqliteTest.java::appointmentUsesLatestSlot
-- Assertion scope: 计划断言：已离职返回 `NOT_FOUND`，管理员/创始人返回 `VALIDATION_FAILED(leaderId)`；若只是已有其他负责人槽，则释放原槽后完成合法调任，不保存半写
+- Assertion scope: 计划断言：已离职返回 `NOT_FOUND`，管理员/创始人返回 `VALIDATION_FAILED(userId)`；若只是已有其他负责人槽，则释放原槽后完成合法调任，不保存半写
 
 ### Requirement: 离职清空部门负责人并保留部门
 
@@ -99,7 +99,7 @@
 - Test/check:
   - [ ] pandora_server/src/com/pandora/server/tests/DepartmentControllerTest.java::departmentErrorMatrix
   - [ ] pandora_server/src/com/pandora/server/tests/DepartmentServiceTest.java::dirtyLeaderSlotNotAutoRepaired
-- Assertion scope: 计划断言：返回 `VALIDATION_FAILED(400, leaderId)`，不写入部门负责人；合法在职普通人或现任负责人可调任；离职/不存在用户按 `NOT_FOUND` 处理
+- Assertion scope: 计划断言：返回 `VALIDATION_FAILED(400, userId)`，不写入部门负责人；合法在职普通人或现任负责人可调任；离职/不存在用户按 `NOT_FOUND` 处理
 
 #### Scenario: 目标不存在仍为 404
 
@@ -281,7 +281,7 @@
 - Test/check:
   - [ ] pandora_server/src/com/pandora/server/tests/DepartmentServiceTest.java::leaderAffiliationInvariant
   - [ ] pandora_server/src/com/pandora/server/tests/DepartmentServiceTest.java::appointmentRejectsRootsAllowsTransfers
-- Assertion scope: 计划断言：返回 `VALIDATION_FAILED(leaderId)`，不写入部门负责人；合法在职普通人或现任其他负责人可经任命调任并派生部门老总角色
+- Assertion scope: 计划断言：返回 `VALIDATION_FAILED(userId)`，不写入部门负责人；合法在职普通人或现任其他负责人可经任命调任并派生部门老总角色
 - Coverage note: 本次新增/改写的断言；计划扩展现有测试类或新增同名方法，方法/断言尚未实现，映射保持 [ ] 待确认，不声称已存在、已确认或已通过。
 
 #### Scenario: 未指定负责人
@@ -443,11 +443,11 @@
   - [ ] pandora_server/src/com/pandora/server/tests/TaskAutomaticApprovalNotificationTest.java::selfReviewAtomicEvents
 - Assertion scope: 计划断言：原子发布一次 `TASK_REVIEW_APPROVED` 自动结果并失效旧请求；不是当前审核人时保持待审核
 
-#### Scenario: 普通当前审核人编辑待审核任务即时通过
+#### Scenario: 非负责人审核人不能编辑触发自审
 
 - Test/check:
-  - [ ] pandora_server/src/com/pandora/server/tests/TaskAutomaticApprovalNotificationTest.java::selfReviewAtomicEvents
-- Assertion scope: 计划断言：同样即时通过、失效旧请求并产生一次审核通过结果；只有实际编辑者不是当前审核人时才保持待审核
+  - [ ] pandora_server/src/com/pandora/server/tests/TaskAutomaticApprovalNotificationTest.java::nonOwnerReviewerCannotEdit
+- Assertion scope: 计划断言：返回 `FORBIDDEN`，内容、状态、轮次和通知均不改变；只能通过审核动作接受或驳回，不以审核身份取得编辑权或触发自审
 
 #### Scenario: 顺延不产生自审结果
 
@@ -835,14 +835,14 @@
 - Test/check:
   - [ ] pandora_server/src/com/pandora/server/tests/OrganizationInvariantConcurrencySqliteTest.java::leaderSlotTransferMatrix
   - [ ] pandora_server/src/com/pandora/server/tests/UserAffiliationSqliteTest.java::legalTransferReleasesOldSlot
-- Assertion scope: 计划断言：返回 `VALIDATION_FAILED(leaderId)`，不写入部门负责人；合法在职普通人或现任负责人可经调任释放原槽位并派生部门老总；已离职/不存在用户按引用存在性拒绝
+- Assertion scope: 计划断言：返回 `VALIDATION_FAILED(userId)`，不写入部门负责人；合法在职普通人或现任负责人可经调任释放原槽位并派生部门老总；已离职/不存在用户按引用存在性拒绝
 
 #### Scenario: 团队负责人职位必须对应
 
 - Test/check:
   - [ ] pandora_server/src/com/pandora/server/tests/OrganizationInvariantConcurrencySqliteTest.java::leaderSlotTransferMatrix
   - [ ] pandora_server/src/com/pandora/server/tests/UserAffiliationSqliteTest.java::legalTransferReleasesOldSlot
-- Assertion scope: 计划断言：返回 `VALIDATION_FAILED(leaderId)`，不写入团队负责人；合法在职员工、团队长或现任部门老总可经调任释放原槽位并派生团队长；已离职/不存在用户按引用存在性拒绝
+- Assertion scope: 计划断言：返回 `VALIDATION_FAILED(userId)`，不写入团队负责人；合法在职员工、团队长或现任部门老总可经调任释放原槽位并派生团队长；已离职/不存在用户按引用存在性拒绝
 
 #### Scenario: 合法层级仍须有操作权限
 
@@ -1175,7 +1175,7 @@
   - [ ] pandora_server/src/com/pandora/server/tests/TaskApiTest.java::createRequiresEffectiveDepartment
   - [ ] pandora_server/src/com/pandora/server/tests/TaskContractMysqlTest.java::createResponsibleAndDepartmentDefaults
   - [ ] pandora_server/src/com/pandora/server/tests/TaskWriteValidationHttpTest.java::rootMustChooseValidDepartment
-- Assertion scope: 计划断言：服务端取创建者当前部门，忽略/拒绝任何不同值；负责人取创建者，按当前审核人进入待审核或即时进行中；有效关联人可按查看权限看到真实状态
+- Assertion scope: 计划断言：服务端取创建者当前部门；提交不同部门时整单返回 `VALIDATION_FAILED(departmentId)`；合法创建时负责人取创建者，按当前审核人进入待审核或即时进行中，有效关联人可按查看权限看到真实状态
 
 #### Scenario: 最高层创建任务
 
@@ -2374,7 +2374,7 @@
 
 - Test/check:
   - [ ] pandora_server/src/com/pandora/server/tests/TeamServiceTest.java::rootRejectedDepartmentHeadTransferAllowed
-- Assertion scope: 计划断言：返回 `VALIDATION_FAILED(400, leaderId)`，不写入团队；合法在职员工、现任部门老总或其他负责人可经调任并释放原槽
+- Assertion scope: 计划断言：返回 `VALIDATION_FAILED(400, userId)`，不写入团队；合法在职员工、现任部门老总或其他负责人可经调任并释放原槽
 
 #### Scenario: 管理员指定不合法负责人也被拒绝
 
@@ -2438,7 +2438,7 @@
 
 - Test/check:
   - [ ] pandora_server/src/com/pandora/server/tests/UserDepartureCascadeSqliteTest.java::teamAppointmentUsesLatestSlot
-- Assertion scope: 计划断言：已离职返回 `NOT_FOUND`，管理员/创始人返回 `VALIDATION_FAILED(leaderId)`；若只是现任部门老总或已有其他负责人槽，则释放原槽后完成团队调任，不保存半写
+- Assertion scope: 计划断言：已离职返回 `NOT_FOUND`，管理员/创始人返回 `VALIDATION_FAILED(userId)`；若只是现任部门老总或已有其他负责人槽，则释放原槽后完成团队调任，不保存半写
 
 ### Requirement: 离职清空团队负责人并保留团队
 
@@ -2504,7 +2504,7 @@
 
 - Test/check:
   - [ ] pandora_server/src/com/pandora/server/tests/TeamControllerTest.java::teamErrorMatrixAndDirtySlotConflict
-- Assertion scope: 计划断言：返回 `VALIDATION_FAILED(400, leaderId)` 或按引用不存在返回 `NOT_FOUND`；合法现任负责人可调任释放原槽
+- Assertion scope: 计划断言：返回 `VALIDATION_FAILED(400, userId)` 或按引用不存在返回 `NOT_FOUND`；合法现任负责人可调任释放原槽
 
 #### Scenario: 创建缺少部门
 
@@ -2663,7 +2663,7 @@
 - Test/check:
   - [ ] pandora_server/src/com/pandora/server/tests/TeamServiceTest.java::teamInvariantMatrix
   - [ ] pandora_server/src/com/pandora/server/tests/TeamServiceTest.java::rootRejectedDepartmentHeadTransferAllowed
-- Assertion scope: 计划断言：返回 `VALIDATION_FAILED(leaderId)`，不写入团队负责人；合法在职员工、现任部门老总或其他负责人可经调任释放原槽位并派生团队长
+- Assertion scope: 计划断言：返回 `VALIDATION_FAILED(userId)`，不写入团队负责人；合法在职员工、现任部门老总或其他负责人可经调任释放原槽位并派生团队长
 - Coverage note: 本次新增/改写的断言；计划扩展现有测试类或新增同名方法，方法/断言尚未实现，映射保持 [ ] 待确认，不声称已存在、已确认或已通过。
 
 #### Scenario: 部门老总不能兼任团队负责人
@@ -2702,7 +2702,7 @@
 
 - Test/check:
   - [ ] pandora_server/src/com/pandora/server/tests/UserControllerTest.java::selfProfileReadOnlyRoleAndAffiliation
-- Assertion scope: 计划断言：同样整单拒绝；改身份字段只能走管理端允许的姓名/身份证字段，角色与归属只能走组织任命/移动
+- Assertion scope: 计划断言：同样整单拒绝；管理端人员资料入口仍可按既有权限修改姓名/身份证号，生日只能由身份证派生，角色与归属只能走组织任命/移动
 
 ### Requirement: 人员新增与离职仅限管理员
 
@@ -2924,7 +2924,7 @@
 
 - Test/check:
   - [ ] pandora_server/src/com/pandora/server/tests/UserServiceTest.java::detailSingleDepartmentTeam
-- Assertion scope: 计划断言：该字段不被资料编辑采用，归属、角色与负责人保持不变
+- Assertion scope: 计划断言：整单返回 400 `VALIDATION_FAILED`，资料、归属、角色与负责人均保持不变，不静默忽略后继续保存
 
 #### Scenario: 列表摘要不携带归属明细
 
@@ -5429,7 +5429,7 @@
 
 - Test/check:
   - [ ] pandora_server/src/com/pandora/server/tests/TaskSchemaContractTest.java::taskOwnershipColumnsAndResponsibleDefaults
-- Assertion scope: 计划断言：拒绝/忽略该字段，负责人只在系统顺延事务中变化；任务版本不得被当作当前负责人来源
+- Assertion scope: 计划断言：整单返回 400 `VALIDATION_FAILED`，其它字段也不写入；负责人只在创建初始或系统顺延事务中写入，任务版本不得被当作当前负责人来源
 
 #### Scenario: 历史版本不约束当前事实
 
