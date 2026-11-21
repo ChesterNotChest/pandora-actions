@@ -1240,9 +1240,9 @@
             "type": "string"
           },
           "realName": {
-            "description": "姓名，必填；trim 后最多 32 个 Unicode 字符，允许字母/组合标记、内部空格、·、连字符与撇号",
+            "description": "姓名，必填；trim 后最多 32 个 Unicode 字符，只允许汉字与间隔号·",
             "maxLength": 32,
-            "pattern": "^[\\p{L}\\p{M} ·‐‑'’\\-]+$",
+            "pattern": "^[\\u3400-\\u4DBF\\u4E00-\\u9FFF\\uF900-\\uFAFF·]+$",
             "type": "string"
           },
           "username": {
@@ -3130,9 +3130,9 @@
             "type": "string"
           },
           "realName": {
-            "description": "姓名；缺省或 null 保留原值，提供时 trim 后最多 32 个 Unicode 字符",
+            "description": "姓名；缺省或 null 保留原值，提供时 trim 后最多 32 个 Unicode 字符，只允许汉字与间隔号·",
             "maxLength": 32,
-            "pattern": "^[\\p{L}\\p{M} ·‐‑'’\\-]+$",
+            "pattern": "^[\\u3400-\\u4DBF\\u4E00-\\u9FFF\\uF900-\\uFAFF·]+$",
             "type": "string"
           }
         },

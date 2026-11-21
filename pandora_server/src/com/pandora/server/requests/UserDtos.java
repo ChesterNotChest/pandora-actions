@@ -49,8 +49,8 @@ public final class UserDtos {
     public record CreateRequest(
             String username,
             @Schema(maxLength = 32, requiredMode = Schema.RequiredMode.REQUIRED,
-                    pattern = "^[\\p{L}\\p{M} ·‐‑'’\\-]+$",
-                    description = "姓名，必填；trim 后最多 32 个 Unicode 字符，允许字母/组合标记、内部空格、·、连字符与撇号")
+                    pattern = "^[\\u3400-\\u4DBF\\u4E00-\\u9FFF\\uF900-\\uFAFF·]+$",
+                    description = "姓名，必填；trim 后最多 32 个 Unicode 字符，只允许汉字与间隔号·")
             String realName,
             @Schema(maxLength = 18, requiredMode = Schema.RequiredMode.REQUIRED,
                     pattern = "^[0-9]{17}[0-9X]$",
@@ -82,8 +82,8 @@ public final class UserDtos {
      */
     public record UpdateRequest(
             @Schema(maxLength = 32,
-                    pattern = "^[\\p{L}\\p{M} ·‐‑'’\\-]+$",
-                    description = "姓名；缺省或 null 保留原值，提供时 trim 后最多 32 个 Unicode 字符")
+                    pattern = "^[\\u3400-\\u4DBF\\u4E00-\\u9FFF\\uF900-\\uFAFF·]+$",
+                    description = "姓名；缺省或 null 保留原值，提供时 trim 后最多 32 个 Unicode 字符，只允许汉字与间隔号·")
             String realName,
             @Schema(maxLength = 18, pattern = "^[0-9]{17}[0-9X]$",
                     description = "身份证号；缺省或 null 保留原值，提供时必须为合法 18 位号码，不能空白清除；生日随证件同步")

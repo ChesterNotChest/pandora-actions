@@ -219,6 +219,12 @@ class PersonnelFormController extends ChangeNotifier {
         errors[PersonnelField.username] = usernameError;
       }
     }
+    // 存量姓名可能在规则收紧前录入（含字母、空格或连字符）。编辑时若姓名未被
+    // 改写，就不按新规则拦截，否则管理员无法只改手机号或邮箱。
+    if (isEditing &&
+        PersonnelValidation.normalizeName(_values.name) == _editing!.name) {
+      errors.remove(PersonnelField.name);
+    }
     _fieldErrors = errors;
     _failure = null;
     _notify();
@@ -243,9 +249,13 @@ class PersonnelFormController extends ChangeNotifier {
     final PositionName? position = _values.position;
     if (position == null) return null;
 
+    final String normalizedName = PersonnelValidation.normalizeName(
+      _values.name,
+    );
     final PersonnelDraft draft = PersonnelDraft(
       username: isEditing ? '' : _values.username.trim(),
-      name: PersonnelValidation.normalizeName(_values.name),
+      // 编辑时姓名未变则留空：更新请求省略 realName，服务端保留存量原值。
+      name: isEditing && normalizedName == _editing!.name ? '' : normalizedName,
       idCard: PersonnelValidation.normalizeIdCard(_values.idCard),
       email: _values.email.trim(),
       position: position,

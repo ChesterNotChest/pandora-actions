@@ -14,14 +14,13 @@ void main() {
       expect(PersonnelValidation.validateName('张三'), isNull);
     });
 
-    test('允许汉字/其它字母、内部空格、间隔号、连字符与撇号', () {
+    test('只允许汉字与间隔号', () {
       for (final String valid in <String>[
         '张三',
-        'Anne-Marie',
-        "O'Neil",
         '阿卜杜拉·买买提',
-        '李 四',
-        'Élodie Durand',
+        '欧阳·娜娜',
+        '李㐀',
+        '王龘',
       ]) {
         expect(
           PersonnelValidation.validateName(valid),
@@ -31,9 +30,14 @@ void main() {
       }
     });
 
-    test('拒绝数字、emoji、换行与控制字符', () {
+    test('拒绝字母、数字、空格、连字符、撇号、emoji、换行与控制字符', () {
       for (final String invalid in <String>[
+        'Anne-Marie',
+        "O'Neil",
+        '李 四',
+        'Élodie Durand',
         '张3',
+        '张A',
         '张😀',
         '张\n三',
         '张\t三',
