@@ -92,6 +92,11 @@ if [ ! -f "build/web/index.html" ]; then
   exit 1
 fi
 
+PYTHON_BIN="${PYTHON_BIN:-python3}"
+echo "==> 生成首屏字体与本地按需分片"
+"${PYTHON_BIN}" "${REPO_ROOT}/scripts/prepare_web_fonts.py" --web-dir build/web --flutter-bin "${FLUTTER_BIN}"
+"${PYTHON_BIN}" "${REPO_ROOT}/scripts/prepare_web_fonts.py" --web-dir build/web --check --flutter-bin "${FLUTTER_BIN}"
+
 echo "==> 校验产物不含外部运行时依赖"
 # 这是本项目的一条硬约束：内网环境下 Google 域名不可达，
 # 产物中若残留运行时引用会导致应用无法启动或中文显示为豆腐块。
@@ -102,10 +107,10 @@ else
   exit 1
 fi
 
-if [ -f build/web/assets/assets/fonts/NotoSansSC-VF.ttf ]; then
+if [ -f build/web/web-fonts.json ]; then
   echo "    中文字体已内嵌 ✓"
 else
-  echo "!! 产物中找不到内嵌中文字体 —— 内网环境下中文将显示为豆腐块" >&2
+  echo "!! 产物中找不到内嵌中文字体清单 —— 内网环境下中文将显示为豆腐块" >&2
   exit 1
 fi
 

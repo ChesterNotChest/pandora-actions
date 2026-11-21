@@ -104,7 +104,9 @@ class SelfContainedBuildTest(unittest.TestCase):
         self.assertRegex(web, r'"\$\{FLUTTER_BIN\}"\s+build\s+web')
         self.assertIn("--no-web-resources-cdn", web)
         self.assertIn('useLocalCanvasKit":true', web)
-        self.assertIn("NotoSansSC-VF.ttf", web)
+        self.assertIn('prepare_web_fonts.py', web)
+        self.assertIn('--web-dir build/web --check', web)
+        self.assertIn('web-fonts.json', web)
 
         native = (ROOT / "scripts/build-field-apk.py").read_text(encoding="utf-8")
         apk_build = re.search(r'"build",\s*"apk"', native)

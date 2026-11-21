@@ -21,12 +21,16 @@
 // `flutter build web` 在构建时替换，缺失会导致产物无法启动。
 // ─────────────────────────────────────────────────────────────
 
-_flutter.loader.load({
-  config: {
+const pandoraWebConfig = {
     renderer: "canvaskit",
-  },
+    // 构建后由 prepare_web_fonts.py 替换为本地内容版本分片目录。
+    fontFallbackBaseUrl: "assets/fonts/",
+};
+
+_flutter.loader.load({
+  config: pandoraWebConfig,
   onEntrypointLoaded: async function (engineInitializer) {
-    const appRunner = await engineInitializer.initializeEngine();
+    const appRunner = await engineInitializer.initializeEngine(pandoraWebConfig);
     await appRunner.runApp();
     requestAnimationFrame(function () {
       requestAnimationFrame(function () {

@@ -32,6 +32,12 @@ class PrecompressionTest(unittest.TestCase):
         module.prepare(self.root)
         self.assertFalse((self.root / 'index.html.gz').exists())
 
+    def test_shrunk_resource_drops_stale_gzip(self):
+        module.prepare(self.root)
+        (self.root / 'main.dart.js').write_bytes(b'small')
+        module.prepare(self.root)
+        self.assertFalse((self.root / 'main.dart.js.gz').exists())
+
     def test_modified_source_is_rejected_even_with_unchanged_size(self):
         module.prepare(self.root)
         (self.root / 'main.dart.js').write_bytes(b'X' * len(self.payload))

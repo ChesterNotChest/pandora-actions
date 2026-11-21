@@ -98,7 +98,7 @@ public class AdminWebConfig {
      *   <li>稳定 URL 一律 {@code Cache-Control: no-cache}，并返回按<b>表示内容</b>
      *       计算的强 ETag；{@code If-None-Match} 命中返回 304（无正文）；内容变化
      *       即使时间戳不变也会得到新 ETag；</li>
-     *   <li>不使用 {@code immutable}（产物 URL 不含内容哈希）。</li>
+     *   <li>仅内容版本字体分片使用 {@code immutable}；稳定地址继续重校验。</li>
      * </ol>
      */
     public static final class AdminWebRequestHandler implements HttpRequestHandler {
@@ -263,8 +263,11 @@ public class AdminWebConfig {
             byte[] bytes = readAll(body);
             String etag = "\"" + sha256Hex(bytes) + "\"";
 
-            // 稳定 URL（不含内容哈希）：每次重校验，不设 immutable。
-            response.setHeader("Cache-Control", "no-cache");
+            // 版本目录由构建期对分片实际内容树计算 SHA256；稳定地址仍重校验。
+            boolean versionedFont = servedName.matches(
+                    "assets/fonts/web-[0-9a-f]{64}/(?:[A-Za-z0-9_-]+/)*[A-Za-z0-9_.-]+\\.woff2");
+            response.setHeader("Cache-Control", versionedFont
+                    ? "public, max-age=31536000, immutable" : "no-cache");
             response.setHeader("Vary", "Accept-Encoding");
             response.setHeader("ETag", etag);
             if (contentEncoding != null) {
