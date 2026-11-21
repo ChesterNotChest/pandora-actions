@@ -5,7 +5,7 @@
 - Change: align-task-department-organization-permissions
 - Reviewer: Codex 主代理，核对 DSH 编写的计划与用户需求。
 - Review mode: 主代理核对 DSH 交付，并将核对发现的跨文档差异修正到本变更的规划文档。
-- Reviewed plan: proposal.md, specs/**/spec.md, design.md, test-plan.md
+- Reviewed plan: proposal.md, specs/**/spec.md, design.md, test-plan.md, 分工建议.md
 - Invalidation scope: any semantic change to a requirement, scenario, design decision, scenario mapping, test/check locator, Assertion scope, or Coverage note. Recomputing a checkbox after checking unchanged assertions, or external run/log changes alone, does not invalidate this review.
 - Scope limit: planning only. Implementation, task completion, test execution, and archive readiness are out of scope.
 
@@ -24,19 +24,22 @@
 - 通知资格采用资源查看与事件候选交集；读取/标读和处理授权分开，日志作者及历史评论者人事变化纳入刷新。个人删除不复活，结果通知保留自审本人，读态和共享处理历史保留。
 - 部门归档优先于普通顺延，允许保留失效历史负责人；仅管理员在归档区域只读，任务状态及历史不变，归档不补投全部历史通知。任务历史恢复不覆盖当前部门、创建人、负责人或生命周期事实。
 - 补齐受影响的标签审核、任务历史、管理端 shell 与旧主规格完整条款，避免 delta 同步后残留旧权限合同。
+- 明确旧归属模型完整退役：目标 schema 删除 user_department/user_team，旧实体、接口、DTO、生成客户端及运行时消费者同步移除，不保留双读、双写、别名或回退。
+- 迁移先导出审计、显式裁决冲突，再前向回填和删表；补齐空库初始化、中断后续迁及失败阻止应用开放，既有已执行迁移不可修改。
+- 同组织负责人拖到普通成员栈视为原子降任；仅完整目标状态已经满足才幂等，不允许界面拆成释放槽位和分配成员两个请求。
+- 分工简化为 A—E 对应的规格文件与 Task；删除本轮新增检查脚本、JSON 清单及使用方式，不引入额外工具交付。
 
 ### 校验结果
 
-- 19 个能力、172 项要求（137 MODIFIED、35 ADDED）、700 个场景；700 个场景均有唯一测试计划映射。
-- 1,089 条定位引用落在 80 个现有测试文件，去重后 234 个测试方法定位；全部保持 `[ ]`，新增/扩展方法按计划待实现。
-- `python .cache/check_organization_proposal.py`：场景映射、要求名称及 MODIFIED 旧场景保留检查通过。
-- `python .cache/audit_responsible_proposal.py`：定位文件存在性、映射重复和范围检查通过。
+- 20 个能力、167 项新增/修改要求（107 MODIFIED、60 ADDED）及 36 项 REMOVED 要求；741 个场景与测试计划逐项对应，无重复、缺失或多余映射。
+- 测试计划保留 `[ ]`，由各实现负责人补齐所辖测试并确认映射。
+- 分工文档中的规格与测试计划链接均可定位，已删除工具与清单的引用已清理。
 - `openspec validate align-task-department-organization-permissions --strict --json`：有效，问题清单为空；`git diff --check` 通过。
 
 ### 实施前置
 
 - 历史多部门、多团队、多负责人槽及无唯一任务部门的数据必须显式裁决；异常清零后方可收紧约束及切流。迁移保留归档历史负责人，不以普通有效性规则误判归档任务。
-- 本次仅修订规格与测试计划；分工和 `tasks.md` 按用户要求暂不生成。
+- 本次交付规格、设计、测试计划和 A—E 分工建议；实施任务按分工文档中的规格文件与 Task 执行。
 
 ## Verdict
 
