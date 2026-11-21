@@ -1,6 +1,6 @@
 # Test Plan
 
-映射只表示计划与待确认关系；所有 `[ ]` 均不代表测试已存在、已运行或已通过。每个场景的计划方法优先扩展现有测试类，不新建 Batch；本次新增方法/新增场景在 Coverage note 明示“计划、尚未实现”，改写场景的新断言直接写在 Assertion scope。
+本文件逐项映射当前规格场景。`[ ]` 表示实现与断言待确认；新增定位为计划方法，尚未实现。测试执行结果另行记录。
 
 ## backend--department
 
@@ -40,7 +40,7 @@
 
 - Test/check:
   - [ ] pandora_server/src/com/pandora/server/tests/DepartmentServiceTest.java::archiveDepartmentRetainsTasks
-  - [ ] pandora_server/src/com/pandora/server/tests/OrganizationBusinessIntegrationTest.java::archiveClearsMembersAndAddsAdminRelation
+  - [ ] pandora_server/src/com/pandora/server/tests/OrganizationBusinessIntegrationTest.java::archiveClearsMembersWithoutTaskWrites
 - Assertion scope: 计划断言：部门及下属团队一并被标记为归档，不再计入有效部门数与团队数；全部成员（含离职人员）归属与槽位清空，任务保留原部门与状态，管理员从归档区只读
 
 ### Requirement: 部门业务异常按统一错误族映射
@@ -146,7 +146,7 @@
 
 - Test/check:
   - [ ] pandora_server/src/com/pandora/server/tests/DepartmentControllerTest.java::departmentEndpointsAndArchiveDelete
-- Assertion scope: 计划断言：执行逻辑删除/归档，部门与团队失效、成员与槽清空、任务补管理员关联并保留原状态与历史；不物理删除任何记录
+- Assertion scope: 计划断言：执行逻辑删除/归档，部门与团队失效、成员与槽清空、任务及原关联保持不变，由部门删除派生归档，管理员只用独立只读查询访问；不物理删除任何记录
 
 ### Requirement: 部门负责人命令接口
 
@@ -205,7 +205,7 @@
 - Test/check:
   - [ ] pandora_server/src/com/pandora/server/tests/DepartmentServiceTest.java::archiveRetainsTasksAndClearsAffiliations
   - [ ] pandora_server/src/com/pandora/server/tests/OrganizationBusinessIntegrationTest.java::archiveEligibilityNoSuccessionNoBackfill
-- Assertion scope: 计划断言：其任务仍存在且保留原状态、完成时间、创建人、历史负责人、关联与历史，不被删除或挂到其他部门；归档事务补入管理员关联
+- Assertion scope: 计划断言：其任务仍存在且保留原状态、完成时间、创建人、历史负责人、关联与历史，不被删除或挂到其他部门；不改写任务或关联，不增加任务归档字段
 
 #### Scenario: 归档清空在职与离职成员归属
 
@@ -219,14 +219,14 @@
 - Test/check:
   - [ ] pandora_server/src/com/pandora/server/tests/DepartmentServiceTest.java::archiveRetainsTasksAndClearsAffiliations
   - [ ] pandora_server/src/com/pandora/server/tests/OrganizationBusinessIntegrationTest.java::archiveEligibilityNoSuccessionNoBackfill
-- Assertion scope: 计划断言：管理员只读任务；系统不补入部门负责人/创始人作为普通负责人、不重审、不补投历史通知；归档管理员关联已在归档事务建立
+- Assertion scope: 计划断言：管理员只读任务；系统不补入部门负责人/创始人作为普通负责人、不重审、不补投历史通知；管理员只用独立归档 getter 读取，不依赖任何管理员关联
 
 #### Scenario: 归档幂等
 
 - Test/check:
   - [ ] pandora_server/src/com/pandora/server/tests/DepartmentServiceTest.java::archiveRetainsTasksAndClearsAffiliations
   - [ ] pandora_server/src/com/pandora/server/tests/OrganizationBusinessIntegrationTest.java::archiveEligibilityNoSuccessionNoBackfill
-- Assertion scope: 计划断言：部门只进入归档状态一次，团队、用户字段、管理员关联与任务数据不重复改写或报错；已归档任务历史负责人保持原值
+- Assertion scope: 计划断言：部门只进入归档状态一次，团队和用户字段清理幂等，任务及关联不被归档改写；已归档任务历史负责人保持原值
 
 ### Requirement: 部门负责人槽与成员归属一致性
 
@@ -353,7 +353,7 @@
   - [ ] pandora_server/src/com/pandora/server/tests/TaskNotificationServiceTest.java::resultRecipientsResponsibleAndAssignees
 - Assertion scope: 计划断言：不生成待处理审核/验收请求；审核/验收结果集合仍包含当前负责人本人（即使其是实际操作者）和有效关联人，去重后各一条
 
-### Requirement: 历史通知收件关系刷新且按当前权限脱敏
+### Requirement: 历史通知收件关系按当前权限刷新
 
 #### Scenario: 调离团队后历史通知仍存在
 
@@ -361,17 +361,23 @@
   - [ ] pandora_server/src/com/pandora/server/tests/NotificationMysqlTest.java::historyDeliveryActiveRefresh
 - Assertion scope: 计划断言：历史关系行与读态保留，但被置无效并移出当前通知列表、未读与处理入口；响应不保留任务正文、名称、人员或目标入口
 
+- Coverage note: 计划方法与本轮修正规则对应，尚未实现；实现时核对完整前置与断言。
+
 #### Scenario: 新任负责人不补发历史
 
 - Test/check:
   - [ ] pandora_server/src/com/pandora/server/tests/NotificationMysqlTest.java::historyDeliveryActiveRefresh
 - Assertion scope: 计划断言：除部门归档外，现有相关事件可按当前规则为其增补有效收件关系；旧审核人移出有效集合；不得新建事件、重置旧读态/个人删除或伪造处理结果；归档任务不补投
 
+- Coverage note: 计划方法与本轮修正规则对应，尚未实现；实现时核对完整前置与断言。
+
 #### Scenario: 目标已删除或不存在
 
 - Test/check:
   - [ ] pandora_server/src/com/pandora/server/tests/NotificationMysqlTest.java::historyDeliveryActiveRefresh
-- Assertion scope: 计划断言：历史行与读态保留，但当前有效资格置无效并移出当前列表；旧页面只返回“相关内容已不可用”的中性说明，禁用目标访问，不返回任务名称、正文或敏感详情
+- Assertion scope: 计划断言：保留历史行与读态，但资格失效后移出当前列表和未读；详情与标读按同一权限条件拒绝，不另提供脱敏通知详情例外
+
+- Coverage note: 计划方法与本轮修正规则对应，尚未实现；实现时核对完整前置与断言。
 
 ### Requirement: 查看型事件仅投递给相关且当前可见的人
 
@@ -525,14 +531,16 @@
   - [ ] pandora_server/src/com/pandora/server/tests/TaskNotificationServiceTest.java::sameEventIdempotentRecipientRefresh
 - Assertion scope: 计划断言：返回原事件，按当前规则重算有效收件关系：新合格者增补、不再合格者置无效并移出当前集合；不重复有效关系、不重置读态/个人删除/处理结果、不改变原发生时间
 
-### Requirement: 查看型通知沿用原子发布和当前目标脱敏
+### Requirement: 查看型通知沿用原子发布和当前目标权限
 
 #### Scenario: 日志或评论不可用与失权
 
 - Test/check:
   - [ ] pandora_server/src/com/pandora/server/tests/NotificationMysqlTest.java::viewEventReplayRefresh
   - [ ] pandora_server/src/com/pandora/server/tests/NotificationJournalMaskingMysqlTest.java::viewEventMaskingAndReplay
-- Assertion scope: 计划断言：历史关系行与读态保留，但当前有效资格置无效并移出列表/详情入口；返回中性说明和独立读态，隐藏评论 id 与目标敏感内容，禁止目标访问
+- Assertion scope: 计划断言：历史关系行与读态保留，但当前有效资格置无效并移出列表/详情入口；详情与标读按同一权限条件拒绝，不返回通知详情、读态或目标内容
+
+- Coverage note: 计划方法与本轮修正规则对应，尚未实现；实现时核对完整前置与断言。
 
 ### Requirement: 通知组合筛选在分页前执行
 
@@ -614,7 +622,7 @@
   - [ ] pandora_server/src/com/pandora/server/tests/NotificationMysqlTest.java::deliveryActiveIntersection
   - [ ] pandora_server/src/com/pandora/server/tests/TaskNotificationInboxContractTest.java::refreshInboxWithoutReset
   - [ ] pandora_server/src/com/pandora/server/tests/NotificationMysqlTest.java::journalPersonnelChangesRefreshRecipients
-- Assertion scope: 计划断言：不新增历史通知收件关系、不触发普通负责人顺延；管理员只读任务与通知历史，非管理员按当前权限脱敏
+- Assertion scope: 计划断言：归档不触发新通知或历史补投，不触发普通负责人顺延；所有人读取既有通知均沿用资源查看与事件候选判断，不额外返回归档通知脱敏详情
 
 #### Scenario: 日志作者和评论者人事变化刷新收件关系
 
@@ -624,21 +632,25 @@
   - [ ] pandora_server/src/com/pandora/server/tests/NotificationMysqlTest.java::journalPersonnelChangesRefreshRecipients
 - Assertion scope: 计划断言：按日志当前查看、事件候选、在职与未个人删除重算收件关系，有增有减且保留读态、个人删除与共享处理历史；不新增事件或轮次，不修改同号任务，不对日志执行任务负责人顺延或部门锚点授权
 
-### Requirement: 归档任务通知只读脱敏
+### Requirement: 归档不触发通知且访问沿用现有权限
 
 #### Scenario: 归档后不产生新通知
 
 - Test/check:
-  - [ ] pandora_server/src/com/pandora/server/tests/NotificationMysqlTest.java::archiveMaskingAndNoBackfill
+  - [ ] pandora_server/src/com/pandora/server/tests/NotificationMysqlTest.java::archiveNoRefreshAndNoBackfill
   - [ ] pandora_server/src/com/pandora/server/tests/TaskNotificationInboxContractTest.java::archiveInboxReadOnly
-- Assertion scope: 计划断言：不新建请求/结果事件，不补投历史；开放请求按归档只读合同结案或保留历史结果，不产生可处理动作
+- Assertion scope: 计划断言：不调用该任务的通知刷新，不新建事件、轮次或收件投递，不伪造结案；原通知、收件关系与读态保持不变；读取走普通资源查看，不借用归档 getter 放行
 
-#### Scenario: 非管理员历史通知脱敏
+- Coverage note: 计划方法与本轮修正规则对应，尚未实现；实现时核对完整前置与断言。
+
+#### Scenario: 归档通知不增加权限例外
 
 - Test/check:
-  - [ ] pandora_server/src/com/pandora/server/tests/NotificationMysqlTest.java::archiveMaskingAndNoBackfill
+  - [ ] pandora_server/src/com/pandora/server/tests/NotificationMysqlTest.java::archiveNoRefreshAndNoBackfill
   - [ ] pandora_server/src/com/pandora/server/tests/TaskNotificationInboxContractTest.java::archiveInboxReadOnly
-- Assertion scope: 计划断言：仅返回中性说明、通知时间、本人读态与历史处理状态，隐藏任务名称、正文、人员与跳转；管理员按归档区读取
+- Assertion scope: 计划断言：均按当前资源查看权限与事件候选范围判断；不满足则拒绝，既有关系和读态保留但不额外返回中性详情或本人读态
+
+- Coverage note: 计划方法与本轮修正规则对应，尚未实现；实现时核对完整前置与断言。
 
 ### Requirement: 当前有效收件集合与单项访问一致
 
@@ -656,7 +668,7 @@
   - [ ] pandora_server/src/com/pandora/server/tests/NotificationMysqlTest.java::listDetailDeliveryActiveParity
   - [ ] pandora_server/src/com/pandora/server/tests/NotificationMysqlTest.java::readNotificationWithoutReviewEligibility
   - [ ] pandora_server/src/com/pandora/server/tests/NotificationApiMysqlTest.java::readProcessAuthorizationSeparation
-- Assertion scope: 计划断言：详情、标读和处理入口拒绝或脱敏，不凭历史行恢复当前资格
+- Assertion scope: 计划断言：详情、标读和处理入口按现有权限拒绝，不凭历史行恢复当前资格，也不另提供脱敏详情
 
 #### Scenario: 个人删除不复活且单项仍拒
 
@@ -933,6 +945,14 @@
   - [ ] pandora_server/src/com/pandora/server/tests/OrganizationAccessEndToEndMysqlTest.java::readOnlyNoRepair
 - Assertion scope: 计划断言：返回安全拒绝或明确异常，不自动写负责人、部门、槽位、关系或通知；修复必须走显式组织事实修正/迁移
 
+#### Scenario: 已完成失效负责人不阻断有效锚点
+
+- Test/check:
+  - [ ] pandora_server/src/com/pandora/server/tests/TaskPermissionTest.java::completedHistoricalResponsibleUsesCurrentVisibility
+- Assertion scope: 计划断言：已完成负责人历史事实不被判脏数据，按既有锚点并集计算查看；失效负责人及其新上级不由该人员锚点获权；读取不改负责人
+
+- Coverage note: 计划方法与本轮修正规则对应，尚未实现；实现时核对完整前置与断言。
+
 ### Requirement: 任命驱动角色与单一岗位
 
 #### Scenario: 任命部门负责人
@@ -1048,6 +1068,170 @@
 - Assertion scope: 计划断言：整次标签写入返回 `STATE_CONFLICT`，标签关系与同事务成功审计回滚，不留下半写；失败审计仍按 `backend--admin-audit-log` 的独立事务合同追加
 
 ## backend--task
+
+### Requirement: 任务独立删除字段与接口完整退役
+
+#### Scenario: 新迁移直接移除任务删除列
+
+- Test/check:
+  - [ ] pandora_server/src/com/pandora/server/tests/TaskSchemaContractTest.java::taskDisabledColumnIsRetired
+- Assertion scope: 计划断言：`task.disabled` 不存在，任务主键、状态、完成时间、负责人及关系保留；不新增替代删除字段，也不改写已执行迁移
+- Coverage note: 计划方法，尚未实现；覆盖任务独立删除列及调用链完整退役。
+
+#### Scenario: 任务实体与仓储无删除标记依赖
+
+- Test/check:
+  - [ ] pandora_server/src/com/pandora/server/tests/TaskRepositoryQueryContractTest.java::taskQueriesHaveNoDisabledPredicate
+- Assertion scope: 计划断言：不存在任务 `disabled` 字段、`disable()`/`isDisabled()`、任务表删除标记谓词或 `findByIdAndDisabledFalse*` 方法；已完成任务按当前权限和状态筛选读取
+- Coverage note: 计划方法，尚未实现；覆盖任务独立删除列及调用链完整退役。
+
+#### Scenario: 独立删除接口与客户端同时移除
+
+- Test/check:
+  - [ ] pandora_server/src/com/pandora/server/tests/TaskOpenApiContractTest.java::taskDeleteOperationIsAbsent
+- Assertion scope: 计划断言：不注册任务 DELETE 操作，不存在 TaskService.disable 或客户端独立删除方法；旧请求不能执行成功或转接验收，任务与关联保持不变
+- Coverage note: 计划方法，尚未实现；覆盖任务独立删除列及调用链完整退役。
+
+#### Scenario: 完成不执行删除级联
+
+- Test/check:
+  - [ ] pandora_server/src/com/pandora/server/tests/TaskCloseContractTest.java::completionPreservesAssociationsAndOrder
+- Assertion scope: 计划断言：任务删除专用的 `disableTaskRelationsForTask` 调用链及 `TASK_DISABLE` 发布路径已移除，不设置 `task_user.disabled` 或清空 `display_order`；负责人固定、任务和关联保留，其他业务的关联失效按原合同保留
+- Coverage note: 计划方法，尚未实现；覆盖任务独立删除列及调用链完整退役。
+
+#### Scenario: 测试及种子不恢复旧删除能力
+
+- Test/check:
+  - [ ] pandora_server/src/com/pandora/server/tests/TaskSchemaContractTest.java::currentFixturesDoNotRestoreTaskDisabled
+- Assertion scope: 计划断言：当前任务模型不定义或读取 `task.disabled`，不保留“已完成后删除成功、关联失效或任务消失”的成功断言；已完成不可编辑及任务完成保留关系的测试按本轮合同设计
+- Coverage note: 计划方法，尚未实现；覆盖任务独立删除列及调用链完整退役。
+
+### Requirement: 显式个人排序先于分页
+
+#### Scenario: 跨页置顶与过滤
+
+- Test/check:
+  - [ ] pandora_server/src/com/pandora/server/tests/TaskServiceTest.java::completedTasksRemainInStateFilteredQueries
+- Assertion scope: 计划断言：符合全部筛选的置顶任务出现在未置顶任务之前，组内原四键稳定；不符合筛选或失权或不满足状态条件的任务不返回，total与分页不重不漏
+- Coverage note: 计划方法，尚未实现；核对完成不构成独立删除及共用访问资格。
+
+#### Scenario: 其他视图不变
+
+- Test/check:
+  - [ ] pandora_server/src/com/pandora/server/tests/TaskServiceTest.java::completedTasksRemainInStateFilteredQueries
+- Assertion scope: 计划断言：原四键与原授权集合不受A置顶影响，不伪造其他用户置顶状态；个人十大任务的顺序不变
+- Coverage note: 计划方法，尚未实现；核对完成不构成独立删除及共用访问资格。
+
+### Requirement: 任务集合按目标人员有效关联过滤
+
+#### Scenario: 上级查看目标人员的月任务
+
+- Test/check:
+  - [ ] pandora_server/src/com/pandora/server/tests/TaskServiceTest.java::completedTasksRemainInStateFilteredQueries
+- Assertion scope: 计划断言：只返回员工A有效关联且查看者本来可见的任务，分页与 total 同源，状态、时间与排序口径不变
+- Coverage note: 计划方法，尚未实现；核对完成不构成独立删除及共用访问资格。
+
+#### Scenario: 未关联的任务不混入
+
+- Test/check:
+  - [ ] pandora_server/src/com/pandora/server/tests/TaskServiceTest.java::completedTasksRemainInStateFilteredQueries
+- Assertion scope: 计划断言：只返回后者，不因目标人员是创建人而纳入前者
+- Coverage note: 计划方法，尚未实现；核对完成不构成独立删除及共用访问资格。
+
+#### Scenario: 目标人员无任务
+
+- Test/check:
+  - [ ] pandora_server/src/com/pandora/server/tests/TaskServiceTest.java::completedTasksRemainInStateFilteredQueries
+- Assertion scope: 计划断言：返回成功的空分页与 `total=0`，不返回他人任务补齐
+- Coverage note: 计划方法，尚未实现；核对完成不构成独立删除及共用访问资格。
+
+#### Scenario: 参数冲突
+
+- Test/check:
+  - [ ] pandora_server/src/com/pandora/server/tests/TaskServiceTest.java::completedTasksRemainInStateFilteredQueries
+- Assertion scope: 计划断言：返回 `VALIDATION_FAILED`，不读取任务集合
+- Coverage note: 计划方法，尚未实现；核对完成不构成独立删除及共用访问资格。
+
+#### Scenario: 旧调用不变
+
+- Test/check:
+  - [ ] pandora_server/src/com/pandora/server/tests/TaskServiceTest.java::completedTasksRemainInStateFilteredQueries
+- Assertion scope: 计划断言：既有 `associatedOnly`、权限范围、状态、日期、排序和分页行为保持不变
+- Coverage note: 计划方法，尚未实现；核对完成不构成独立删除及共用访问资格。
+
+### Requirement: 任务筛选、total 与分页使用同一集合
+
+#### Scenario: 状态、关键词与日期同时 AND
+
+- Test/check:
+  - [ ] pandora_server/src/com/pandora/server/tests/TaskServiceTest.java::completedTasksRemainInStateFilteredQueries
+- Assertion scope: 计划断言：只有同时满足查看范围、状态边界、关键词与日期交集的任务进入集合
+- Coverage note: 计划方法，尚未实现；核对完成不构成独立删除及共用访问资格。
+
+#### Scenario: total 与分页同一集合
+
+- Test/check:
+  - [ ] pandora_server/src/com/pandora/server/tests/TaskServiceTest.java::completedTasksRemainInStateFilteredQueries
+- Assertion scope: 计划断言：各页来自同一过滤后集合，`total` 是该集合总数，跨页不重不漏
+- Coverage note: 计划方法，尚未实现；核对完成不构成独立删除及共用访问资格。
+
+### Requirement: 完成率分子仅统计已关闭任务
+
+#### Scenario: 审核驳回不增加完成任务数
+
+- Test/check:
+  - [ ] pandora_server/src/com/pandora/server/tests/TaskServiceTest.java::completedTasksRemainInStateFilteredQueries
+- Assertion scope: 计划断言：该任务状态为已驳回，不增加完成率分子
+- Coverage note: 计划方法，尚未实现；核对完成不构成独立删除及共用访问资格。
+
+#### Scenario: 完成率排除未进入执行的任务
+
+- Test/check:
+  - [ ] pandora_server/src/com/pandora/server/tests/TaskServiceTest.java::completedTasksRemainInStateFilteredQueries
+- Assertion scope: 计划断言：分母为零并显示暂无可统计任务，不将这些任务算作未完成
+- Coverage note: 计划方法，尚未实现；核对完成不构成独立删除及共用访问资格。
+
+#### Scenario: 完成率按截止月份归属
+
+- Test/check:
+  - [ ] pandora_server/src/com/pandora/server/tests/TaskServiceTest.java::completedTasksRemainInStateFilteredQueries
+- Assertion scope: 计划断言：该任务计入本月分母，并按当前状态决定是否计入分子
+- Coverage note: 计划方法，尚未实现；核对完成不构成独立删除及共用访问资格。
+
+#### Scenario: 不传月份取配置业务时区当前年月
+
+- Test/check:
+  - [ ] pandora_server/src/com/pandora/server/tests/TaskServiceTest.java::completedTasksRemainInStateFilteredQueries
+- Assertion scope: 计划断言：统计月为配置业务时区的当前年月，统计范围仍是全公司
+- Coverage note: 计划方法，尚未实现；核对完成不构成独立删除及共用访问资格。
+
+#### Scenario: 公司完成率跨创建者且不按可见范围收窄
+
+- Test/check:
+  - [ ] pandora_server/src/com/pandora/server/tests/TaskServiceTest.java::completedTasksRemainInStateFilteredQueries
+- Assertion scope: 计划断言：公司完成率仍统计全部按本段状态口径纳入的任务，不按调用者可见范围、创建者或关联人收窄
+- Coverage note: 计划方法，尚未实现；核对完成不构成独立删除及共用访问资格。
+
+#### Scenario: 历史月份仍是公司范围
+
+- Test/check:
+  - [ ] pandora_server/src/com/pandora/server/tests/TaskServiceTest.java::completedTasksRemainInStateFilteredQueries
+- Assertion scope: 计划断言：返回该配置业务时区自然月的全公司聚合，不因月份或调用者改变范围
+- Coverage note: 计划方法，尚未实现；核对完成不构成独立删除及共用访问资格。
+
+#### Scenario: 公司聚合与个人 AI 任务统计相互独立
+
+- Test/check:
+  - [ ] pandora_server/src/com/pandora/server/tests/TaskServiceTest.java::completedTasksRemainInStateFilteredQueries
+- Assertion scope: 计划断言：公司接口统计全公司，个人 AI 页只统计本人有效关联且可查看任务；两者不互相替代，也不新增个人接口
+- Coverage note: 计划方法，尚未实现；核对完成不构成独立删除及共用访问资格。
+
+#### Scenario: 非法月份被拒
+
+- Test/check:
+  - [ ] pandora_server/src/com/pandora/server/tests/TaskServiceTest.java::completedTasksRemainInStateFilteredQueries
+- Assertion scope: 计划断言：返回 `VALIDATION_FAILED` 并指明 `month`，不返回统计结果
+- Coverage note: 计划方法，尚未实现；核对完成不构成独立删除及共用访问资格。
 
 ### Requirement: 任务以总体为单位持久化
 
@@ -1363,7 +1547,7 @@
 - Test/check:
   - [ ] pandora_server/src/com/pandora/server/tests/TaskReviewPolicyPartitionTest.java::reviewEligibleCurrentReviewer
   - [ ] pandora_server/src/com/pandora/server/tests/TaskApiTest.java::reviewEligibleSerialization
-- Assertion scope: 计划断言：`reviewEligible` 为 false，不因职位、历史审核关系、归档管理员关联或负责人身份放行
+- Assertion scope: 计划断言：`reviewEligible` 为 false，不因职位、历史审核关系或负责人身份放行；归档任务不通过普通 getter 返回
 
 #### Scenario: 待关闭任务对合格上级可审核
 
@@ -1416,49 +1600,61 @@
   - [ ] pandora_server/src/com/pandora/server/tests/TaskNotificationServiceTest.java::reviewEventRecipients
 - Assertion scope: 计划断言：不产生审核通过/驳回或验收完成事件，不新建轮次，只刷新现有请求的当前收件资格
 
-### Requirement: 删除受任务状态约束
+### Requirement: 任务逻辑删除等同进入已完成
 
 #### Scenario: 待审核任务不能被删除
 
 - Test/check:
-  - [ ] pandora_server/src/com/pandora/server/tests/TaskDeletionTest.java::responsibleOnlyDeleteByState
-  - [ ] pandora_server/src/com/pandora/server/tests/TaskClosedLifecycleTest.java::closedAndArchivedDeleteBoundary
-- Assertion scope: 计划断言：请求以状态冲突失败，任务仍可读取，状态仍为待审核，内容与关联关系不变
+  - [ ] pandora_server/src/com/pandora/server/tests/TaskDeletionTest.java::completionPreservesTaskAndAssociations
+  - [ ] pandora_server/src/com/pandora/server/tests/TaskClosedLifecycleTest.java::completionPreservesTaskAndAssociations
+- Assertion scope: 计划断言：拒绝请求，任务仍为待审核，内容、负责人及关联保持不变
+
+- Coverage note: 计划方法与本轮修正规则对应，尚未实现；实现时核对完整前置与断言。
 
 #### Scenario: 已驳回任务不能被删除
 
 - Test/check:
-  - [ ] pandora_server/src/com/pandora/server/tests/TaskDeletionTest.java::responsibleOnlyDeleteByState
-  - [ ] pandora_server/src/com/pandora/server/tests/TaskClosedLifecycleTest.java::closedAndArchivedDeleteBoundary
-- Assertion scope: 计划断言：请求以状态冲突失败，任务仍为已驳回
+  - [ ] pandora_server/src/com/pandora/server/tests/TaskDeletionTest.java::completionPreservesTaskAndAssociations
+  - [ ] pandora_server/src/com/pandora/server/tests/TaskClosedLifecycleTest.java::completionPreservesTaskAndAssociations
+- Assertion scope: 计划断言：拒绝请求，任务仍为已驳回，不能绕过修改并重新提交
 
-#### Scenario: 进行中任务仍可删除
+- Coverage note: 计划方法与本轮修正规则对应，尚未实现；实现时核对完整前置与断言。
 
-- Test/check:
-  - [ ] pandora_server/src/com/pandora/server/tests/TaskDeletionTest.java::responsibleOnlyDeleteByState
-  - [ ] pandora_server/src/com/pandora/server/tests/TaskClosedLifecycleTest.java::closedAndArchivedDeleteBoundary
-- Assertion scope: 计划断言：任务被标记为已删除并从集合与详情中消失，状态与完成时间保持原值
-
-#### Scenario: 已关闭任务仍可删除
+#### Scenario: 进行中任务只经验收完成
 
 - Test/check:
-  - [ ] pandora_server/src/com/pandora/server/tests/TaskDeletionTest.java::responsibleOnlyDeleteByState
-  - [ ] pandora_server/src/com/pandora/server/tests/TaskClosedLifecycleTest.java::closedAndArchivedDeleteBoundary
-- Assertion scope: 计划断言：删除成功，终态与完成时间不被改写，该操作不被当作编辑或重新打开
+  - [ ] pandora_server/src/com/pandora/server/tests/TaskDeletionTest.java::completionPreservesTaskAndAssociations
+  - [ ] pandora_server/src/com/pandora/server/tests/TaskClosedLifecycleTest.java::completionPreservesTaskAndAssociations
+- Assertion scope: 计划断言：按既有验收流程进入待验收，或实际操作者等于当前审核人时直接进入已完成；记录完成时间的时机、审核与通知沿用验收合同，不设置删除标记、不停用关联
+
+- Coverage note: 计划方法与本轮修正规则对应，尚未实现；实现时核对完整前置与断言。
+
+#### Scenario: 已完成任务不存在再次删除
+
+- Test/check:
+  - [ ] pandora_server/src/com/pandora/server/tests/TaskDeletionTest.java::completionPreservesTaskAndAssociations
+  - [ ] pandora_server/src/com/pandora/server/tests/TaskClosedLifecycleTest.java::completionPreservesTaskAndAssociations
+- Assertion scope: 计划断言：拒绝请求，原任务、负责人、状态、完成时间、关联与个人名单顺序保持不变，任务仍可按当前查看权限读取
+
+- Coverage note: 计划方法与本轮修正规则对应，尚未实现；实现时核对完整前置与断言。
 
 #### Scenario: 无权者先被权限拒绝
 
 - Test/check:
-  - [ ] pandora_server/src/com/pandora/server/tests/TaskDeletionTest.java::responsibleOnlyDeleteByState
-  - [ ] pandora_server/src/com/pandora/server/tests/TaskClosedLifecycleTest.java::closedAndArchivedDeleteBoundary
-- Assertion scope: 计划断言：返回无权，不因目标状态不同而暴露任务状态或是否存在；归档任务也不因管理员身份放行
+  - [ ] pandora_server/src/com/pandora/server/tests/TaskDeletionTest.java::completionPreservesTaskAndAssociations
+  - [ ] pandora_server/src/com/pandora/server/tests/TaskClosedLifecycleTest.java::completionPreservesTaskAndAssociations
+- Assertion scope: 计划断言：返回无权，不因身份取得申请验收资格，也不存在独立删除能力
 
-#### Scenario: 负责人兼创始人仍可删除
+- Coverage note: 计划方法与本轮修正规则对应，尚未实现；实现时核对完整前置与断言。
+
+#### Scenario: 最高层负责人完成仍沿用验收
 
 - Test/check:
-  - [ ] pandora_server/src/com/pandora/server/tests/TaskDeletionTest.java::responsibleOnlyDeleteByState
-  - [ ] pandora_server/src/com/pandora/server/tests/TaskClosedLifecycleTest.java::closedAndArchivedDeleteBoundary
-- Assertion scope: 计划断言：按当前负责人身份允许，不因创始人/管理员身份条款否决；任务删除、状态和完成时间按既有删除合同处理
+  - [ ] pandora_server/src/com/pandora/server/tests/TaskDeletionTest.java::completionPreservesTaskAndAssociations
+  - [ ] pandora_server/src/com/pandora/server/tests/TaskClosedLifecycleTest.java::completionPreservesTaskAndAssociations
+- Assertion scope: 计划断言：按当前负责人资格与动态审核人执行验收合同；若进入已完成则保留任务与关联，不产生独立删除结果
+
+- Coverage note: 计划方法与本轮修正规则对应，尚未实现；实现时核对完整前置与断言。
 
 ### Requirement: 任务业务异常按统一错误族映射
 
@@ -1516,7 +1712,7 @@
 - Test/check:
   - [ ] pandora_server/src/com/pandora/server/tests/TaskApiTest.java::taskErrorMatrixForResponsibleAndReviewer
   - [ ] pandora_server/src/com/pandora/server/tests/TaskWriteValidationHttpTest.java::ownershipFieldsAndDirtyDataErrors
-- Assertion scope: 计划断言：返回 `VALIDATION_FAILED`/`STATE_CONFLICT` 并定位字段；不自动选人、不写入半套，读取仍不修复
+- Assertion scope: 计划断言：返回明确校验/冲突且不写入半套；已完成或归档任务保留存在但已失效的负责人属于合法历史事实，读取不修复
 
 ### Requirement: 任务集合读取支持仅本人关联的过滤
 
@@ -1754,33 +1950,35 @@
   - [ ] pandora_server/src/com/pandora/server/tests/TaskPermissionTest.java::validAssigneeDoesNotBlockSuccession
 - Assertion scope: 计划断言：现任创始人仍有效，不因新负责人到任自动反向顺延或改写任务
 
-#### Scenario: 待验收与已完成也系统顺延
+#### Scenario: 待验收仍系统顺延
 
 - Test/check:
   - [ ] pandora_server/src/com/pandora/server/tests/TaskServiceTest.java::responsibleSuccessionMatrix
   - [ ] pandora_server/src/com/pandora/server/tests/TaskPermissionTest.java::validAssigneeDoesNotBlockSuccession
-- Assertion scope: 计划断言：系统仍替换负责人，状态、完成时间、内容、关联与历史保持不变，人工编辑仍冻结
+- Assertion scope: 计划断言：系统替换负责人，状态、完成时间、内容、关联与历史不变，人工编辑仍冻结；验收驳回后由新负责人维护进行中任务
+
+- Coverage note: 计划方法与本轮修正规则对应，尚未实现；实现时核对完整前置与断言。
 
 #### Scenario: 归档优先跳过顺延
 
 - Test/check:
   - [ ] pandora_server/src/com/pandora/server/tests/TaskServiceTest.java::responsibleSuccessionMatrix
   - [ ] pandora_server/src/com/pandora/server/tests/TaskPermissionTest.java::validAssigneeDoesNotBlockSuccession
-- Assertion scope: 计划断言：先按归档合同保留任务原部门、状态与历史负责人，不执行普通顺延；归档事务补管理员实际关联
+- Assertion scope: 计划断言：先按归档合同保留任务原部门、状态与历史负责人，不执行普通顺延；归档由部门删除派生，不写任务或关联，普通 getter 排除该任务
 
 #### Scenario: 顺延不改生命周期字段
 
 - Test/check:
   - [ ] pandora_server/src/com/pandora/server/tests/TaskServiceTest.java::responsibleSuccessionMatrix
   - [ ] pandora_server/src/com/pandora/server/tests/TaskPermissionTest.java::validAssigneeDoesNotBlockSuccession
-- Assertion scope: 计划断言：状态、完成时间、名称、详情、起止时间、标签、关联、审核轮次与历史均不变；用户部门/团队/角色与负责人槽不变，不产生组织任命或人事事件
+- Assertion scope: 计划断言：状态、完成时间、名称、详情、起止时间、标签、关联、审核轮次与历史均不变；用户组织事实不变，不产生组织任命或人事事件
 
 #### Scenario: 顺延不新增普通关联人
 
 - Test/check:
   - [ ] pandora_server/src/com/pandora/server/tests/TaskServiceTest.java::responsibleSuccessionMatrix
   - [ ] pandora_server/src/com/pandora/server/tests/TaskPermissionTest.java::validAssigneeDoesNotBlockSuccession
-- Assertion scope: 计划断言：只改 `responsible_user_id`，不新增普通 `task_user`、不复用归档管理员来源、不通知“新增关联”
+- Assertion scope: 计划断言：只改 `responsible_user_id`，不新增普通 `task_user`、不新增归档来源、不通知“新增关联”
 
 #### Scenario: 顺延失败整体回滚
 
@@ -1788,6 +1986,30 @@
   - [ ] pandora_server/src/com/pandora/server/tests/TaskServiceTest.java::responsibleSuccessionMatrix
   - [ ] pandora_server/src/com/pandora/server/tests/TaskPermissionTest.java::validAssigneeDoesNotBlockSuccession
 - Assertion scope: 计划断言：组织事实、任务负责人、任务关系与通知均不留下半写；整个事务回滚并保留修正前可重试状态
+
+#### Scenario: 已完成负责人离职不顺延
+
+- Test/check:
+  - [ ] pandora_server/src/com/pandora/server/tests/TaskServiceTest.java::completedTaskResponsibleIsFrozen
+- Assertion scope: 计划断言：任务负责人仍为 X，状态与完成时间不变；X 的查看资格按现有在职与组织规则过滤，不为其补关联或另设查看例外
+
+- Coverage note: 计划方法与本轮修正规则对应，尚未实现；实现时核对完整前置与断言。
+
+#### Scenario: 已完成负责人跨部门调动不顺延
+
+- Test/check:
+  - [ ] pandora_server/src/com/pandora/server/tests/TaskServiceTest.java::completedTaskResponsibleIsFrozen
+- Assertion scope: 计划断言：负责人字段仍为 X，现有部门匹配过滤使 X 及其新上级不能凭该人员锚点查看；原部门组织锚点继续按既有规则授权
+
+- Coverage note: 计划方法与本轮修正规则对应，尚未实现；实现时核对完整前置与断言。
+
+#### Scenario: 完成与离职并发按锁内状态
+
+- Test/check:
+  - [ ] pandora_server/src/com/pandora/server/tests/TaskServiceTest.java::completedTaskResponsibleIsFrozen
+- Assertion scope: 计划断言：完成先提交时后续修正跳过顺延并保留完成时负责人；顺延先提交时完成操作按锁内当前负责人和审核资格重验，若合法完成则固定该负责人；不得完成后再改负责人
+
+- Coverage note: 计划方法与本轮修正规则对应，尚未实现；实现时核对完整前置与断言。
 
 ### Requirement: 任务负责人完整性不自动修复
 
@@ -1830,6 +2052,14 @@
   - [ ] pandora_server/src/com/pandora/server/tests/TaskServiceTest.java::dirtyOwnershipReadDoesNotRepair
   - [ ] pandora_server/src/com/pandora/server/tests/TaskPermissionTest.java::archivedHistoricalResponsibleRemainsValid
 - Assertion scope: 计划断言：允许归档只读访问；不因历史负责人当前失效判为脏数据，不顺延或改写原部门、创建人、负责人、状态和历史；普通编辑、审核和验收仍禁止
+
+#### Scenario: 已完成历史负责人失效仍合法
+
+- Test/check:
+  - [ ] pandora_server/src/com/pandora/server/tests/TaskServiceTest.java::completedTaskResponsibleIsFrozen
+- Assertion scope: 计划断言：该记录合法，负责人不变，不因未顺延阻断检查或读取；查看由当前有效锚点决定，无权者不得读取
+
+- Coverage note: 计划方法与本轮修正规则对应，尚未实现；实现时核对完整前置与断言。
 
 ### Requirement: 组织与人事变化触发任务修正
 
@@ -1881,29 +2111,50 @@
 
 - Test/check:
   - [ ] pandora_server/src/com/pandora/server/tests/TaskServiceTest.java::archiveFreezesTaskWithoutSuccession
-  - [ ] pandora_server/src/com/pandora/server/tests/TaskDeletionTest.java::archiveReadOnlyAndAdminRelation
-- Assertion scope: 计划断言：其任务仍保留原部门、状态、完成时间、创建者、历史负责人、原关联与历史，不被删除或转移；归档事务额外幂等补入管理员关联
+  - [ ] pandora_server/src/com/pandora/server/tests/TaskDeletionTest.java::archiveDerivedGetterReadOnly
+- Assertion scope: 计划断言：仅因所属部门的删除事实，其任务被视为归档；任务行、原状态、负责人、原关联及历史均不改写，不新增归档字段或管理员关联
 
 #### Scenario: 归档任务只读
 
 - Test/check:
   - [ ] pandora_server/src/com/pandora/server/tests/TaskServiceTest.java::archiveFreezesTaskWithoutSuccession
-  - [ ] pandora_server/src/com/pandora/server/tests/TaskDeletionTest.java::archiveReadOnlyAndAdminRelation
-- Assertion scope: 计划断言：请求被拒绝，任务内容、状态、关联与历史不变；管理员也只能读取
+  - [ ] pandora_server/src/com/pandora/server/tests/TaskDeletionTest.java::archiveDerivedGetterReadOnly
+- Assertion scope: 计划断言：普通 getter 无法取得该任务，写入不执行；管理员归档 getter 仅返回只读数据，不能转交普通写流程，所有任务及关联字段不变
 
 #### Scenario: 仅管理员从归档区读取
 
 - Test/check:
   - [ ] pandora_server/src/com/pandora/server/tests/TaskServiceTest.java::archiveFreezesTaskWithoutSuccession
-  - [ ] pandora_server/src/com/pandora/server/tests/TaskDeletionTest.java::archiveReadOnlyAndAdminRelation
-- Assertion scope: 计划断言：管理员按归档区域取得部门任务只读列表；非管理员不取得归档任务详情、正文或通知敏感内容
+  - [ ] pandora_server/src/com/pandora/server/tests/TaskDeletionTest.java::archiveDerivedGetterReadOnly
+- Assertion scope: 计划断言：管理员经独立只读查询取得部门及组织树，在部门节点读取该部门的归档任务；非管理员在查询前被拒绝，不能凭关联身份或历史权限调用
 
 #### Scenario: 团队停用不归档部门任务
 
 - Test/check:
   - [ ] pandora_server/src/com/pandora/server/tests/TaskServiceTest.java::archiveFreezesTaskWithoutSuccession
-  - [ ] pandora_server/src/com/pandora/server/tests/TaskDeletionTest.java::archiveReadOnlyAndAdminRelation
-- Assertion scope: 计划断言：团队及其成员团队字段失效、团队负责人槽清空，但部门任务不被归档、不改部门、不改变状态
+  - [ ] pandora_server/src/com/pandora/server/tests/TaskDeletionTest.java::archiveDerivedGetterReadOnly
+- Assertion scope: 计划断言：仅清理团队层人员归属与负责人槽；同部门任务仍可由普通 getter 按现有权限查询，不因团队删除归档
+
+#### Scenario: 普通 getter 覆盖所有读取形态
+
+- Test/check:
+  - [ ] pandora_server/src/com/pandora/server/tests/TaskApiTest.java::normalGettersExcludeArchivedDepartmentTasks
+- Assertion scope: 计划断言：归档后普通 getter 的全部形态均排除该部门任务；不能由总数、直接 id、批量查询或无状态筛选绕过，管理员的普通查询也不例外
+- Coverage note: 计划方法，尚未实现；覆盖本场景的触发条件与结果断言。
+
+#### Scenario: 自动工作不调用归档 getter
+
+- Test/check:
+  - [ ] pandora_server/src/com/pandora/server/tests/TaskServiceTest.java::archivedTasksNeverEnterAutomaticWork
+- Assertion scope: 计划断言：归档任务不进入候选，不调用其顺延、审核重算、通知刷新等自动写工作；不读取管理员归档 getter，不改变状态、轮次、负责人、关联或通知历史
+- Coverage note: 计划方法，尚未实现；覆盖本场景的触发条件与结果断言。
+
+#### Scenario: 归档与任务写入并发
+
+- Test/check:
+  - [ ] pandora_server/src/com/pandora/server/tests/OrganizationConcurrencyMysqlTest.java::departmentArchiveSerializesTaskWrites
+- Assertion scope: 计划断言：按同一一致性边界串行或重新校验；删除提交后不能以先前取得的普通任务对象继续写入，最终归档任务只保留删除前已提交的事实
+- Coverage note: 计划方法，尚未实现；覆盖本场景的触发条件与结果断言。
 
 ### Requirement: 任务旧归属与旧创建者契约退役
 
@@ -1915,20 +2166,19 @@
 - Assertion scope: 计划断言：整单返回 400，不写入任何字段；任务部门、负责人、创建人与状态保持原值
 - Coverage note: 本次新增/改写的断言；计划扩展现有测试类或新增同名方法，方法/断言尚未实现，映射保持 [ ] 待确认，不声称已存在、已确认或已通过。
 
-#### Scenario: 旧筛选参数被拒
+#### Scenario: 创建人与负责人均可筛选
 
 - Test/check:
-  - [ ] pandora_server/src/com/pandora/server/tests/TaskApiTest.java::legacyTaskAffiliationParamsRejected
-  - [ ] pandora_server/src/com/pandora/server/tests/TaskWriteValidationHttpTest.java::legacyOwnerAndDepartmentFieldsRejected
-- Assertion scope: 计划断言：返回 400 并定位参数，不按旧创建者/事件类型返回集合
-- Coverage note: 本次新增/改写的断言；计划扩展现有测试类或新增同名方法，方法/断言尚未实现，映射保持 [ ] 待确认，不声称已存在、已确认或已通过。
+  - [ ] pandora_server/src/com/pandora/server/tests/TaskApiTest.java::creatorAndResponsibleFiltersIntersectVisibleScope
+- Assertion scope: 计划断言：分别按历史创建人、当前负责人过滤，组合时取交集；筛选只收窄当前普通可见集合，分页与 total 使用相同条件
+- Coverage note: 计划方法，尚未实现；覆盖本场景的触发条件与结果断言。
 
 #### Scenario: 详情不返回旧数组
 
 - Test/check:
   - [ ] pandora_server/src/com/pandora/server/tests/TaskApiTest.java::legacyTaskAffiliationParamsRejected
   - [ ] pandora_server/src/com/pandora/server/tests/TaskWriteValidationHttpTest.java::legacyOwnerAndDepartmentFieldsRejected
-- Assertion scope: 计划断言：只含单个 `departmentId`、`creatorId`、`responsibleUserId`；不返回 `departments`、`teams`、负责人数组或旧关系集合
+- Assertion scope: 计划断言：只含单个 departmentId、creatorId、responsibleUserId；不返回 departments、teams、负责人数组或旧关系集合
 - Coverage note: 本次新增/改写的断言；计划扩展现有测试类或新增同名方法，方法/断言尚未实现，映射保持 [ ] 待确认，不声称已存在、已确认或已通过。
 
 #### Scenario: 客户端无旧调用
@@ -1936,8 +2186,22 @@
 - Test/check:
   - [ ] pandora_server/src/com/pandora/server/tests/TaskApiTest.java::legacyTaskAffiliationParamsRejected
   - [ ] pandora_server/src/com/pandora/server/tests/TaskWriteValidationHttpTest.java::legacyOwnerAndDepartmentFieldsRejected
-- Assertion scope: 计划断言：不存在旧归属字段、旧筛选参数或旧负责人转交 operation；所有调用使用新任务契约
+- Assertion scope: 计划断言：写请求不发送禁止的归属/负责人字段，无人工转交 operation；列表支持 creatorId 与 responsibleUserId 筛选，不再发送 eventType
 - Coverage note: 本次新增/改写的断言；计划扩展现有测试类或新增同名方法，方法/断言尚未实现，映射保持 [ ] 待确认，不声称已存在、已确认或已通过。
+
+#### Scenario: 筛选不恢复历史创建人权限
+
+- Test/check:
+  - [ ] pandora_server/src/com/pandora/server/tests/TaskApiTest.java::identityFiltersDoNotGrantVisibility
+- Assertion scope: 计划断言：即使筛选 creatorId 为本人或 responsibleUserId 为历史负责人，普通 getter 也不返回无权或归档任务，不因参数获得额外权限
+- Coverage note: 计划方法，尚未实现；覆盖本场景的触发条件与结果断言。
+
+#### Scenario: 旧事件筛选参数被拒
+
+- Test/check:
+  - [ ] pandora_server/src/com/pandora/server/tests/TaskApiTest.java::taskEventTypeFilterRejected
+- Assertion scope: 计划断言：返回 400 并定位参数；不把合法的 creatorId 或 responsibleUserId 查询参数视为任务写入字段
+- Coverage note: 计划方法，尚未实现；覆盖本场景的触发条件与结果断言。
 
 ### Requirement: 任务状态与动作约束
 
@@ -1947,7 +2211,6 @@
   - [ ] pandora_server/src/com/pandora/server/tests/TaskReviewTest.java::currentReviewerOnlyStateMachine
   - [ ] pandora_server/src/com/pandora/server/tests/TaskLifecycleContractTest.java::responsibleStateMatrix
 - Assertion scope: 计划断言：系统仅允许下表所列转换
-- Coverage note: 本次新增/改写的断言；计划扩展现有测试类或新增同名方法，方法/断言尚未实现，映射保持 [ ] 待确认，不声称已存在、已确认或已通过。
 
 #### Scenario: 状态取值
 
@@ -1986,8 +2249,7 @@
 - Test/check:
   - [ ] pandora_server/src/com/pandora/server/tests/TaskReviewTest.java::currentReviewerOnlyStateMachine
   - [ ] pandora_server/src/com/pandora/server/tests/TaskLifecycleContractTest.java::responsibleStateMatrix
-- Assertion scope: 计划断言：该任务既有状态保持不变；只有失效负责人才触发顺延，之后的重新提交、实际编辑或权限修正按变化后的当前事实重算
-- Coverage note: 本次新增/改写的断言；计划扩展现有测试类或新增同名方法，方法/断言尚未实现，映射保持 [ ] 待确认，不声称已存在、已确认或已通过。
+- Assertion scope: 计划断言：该任务既有状态保持不变；只有未完成且未归档任务的失效负责人才触发顺延，之后的重新提交、实际编辑或权限修正按变化后的当前事实重算
 
 #### Scenario: 关联人与标签变更同样重新判定
 
@@ -2018,24 +2280,23 @@
 - Test/check:
   - [ ] pandora_server/src/com/pandora/server/tests/TaskReviewTest.java::currentReviewerOnlyStateMachine
   - [ ] pandora_server/src/com/pandora/server/tests/TaskLifecycleContractTest.java::responsibleStateMatrix
-- Assertion scope: 计划断言：拒绝该请求并保持已完成，任务内容、完成时间、关联关系及标签关系均不变
-- Coverage note: 本次新增/改写的断言；计划扩展现有测试类或新增同名方法，方法/断言尚未实现，映射保持 [ ] 待确认，不声称已存在、已确认或已通过。
+- Assertion scope: 计划断言：拒绝请求并保持已完成，负责人、内容、完成时间、关联关系、标签和历史均不变
 
-#### Scenario: 已关闭任务仍可逻辑删除
+#### Scenario: 已完成即逻辑删除终点且保留记录
 
 - Test/check:
   - [ ] pandora_server/src/com/pandora/server/tests/TaskReviewTest.java::currentReviewerOnlyStateMachine
   - [ ] pandora_server/src/com/pandora/server/tests/TaskLifecycleContractTest.java::responsibleStateMatrix
-- Assertion scope: 计划断言：任务被标记为已删除并沿用既有删除合同，该操作不被当作编辑或重新打开
-- Coverage note: 本次新增/改写的断言；计划扩展现有测试类或新增同名方法，方法/断言尚未实现，映射保持 [ ] 待确认，不声称已存在、已确认或已通过。
+- Assertion scope: 计划断言：任务按已完成状态和当前查看权限正常读取；再次删除被拒绝，不设置删除标记、不停用关联、不清空个人名单顺序
+
+- Coverage note: 计划方法与本轮修正规则对应，尚未实现；实现时核对完整前置与断言。
 
 #### Scenario: 并发状态变化按锁内当前状态判定
 
 - Test/check:
   - [ ] pandora_server/src/com/pandora/server/tests/TaskReviewTest.java::currentReviewerOnlyStateMachine
   - [ ] pandora_server/src/com/pandora/server/tests/TaskLifecycleContractTest.java::responsibleStateMatrix
-- Assertion scope: 计划断言：编辑按锁内当前状态判定：目标已删除返回 `NOT_FOUND`；状态不可编辑返回 `STATE_CONFLICT`；仍可编辑则按当前审核人重新判定
-- Coverage note: 本次新增/改写的断言；计划扩展现有测试类或新增同名方法，方法/断言尚未实现，映射保持 [ ] 待确认，不声称已存在、已确认或已通过。
+- Assertion scope: 计划断言：按锁内当前状态判定，已完成或其他不可编辑状态返回 `STATE_CONFLICT`；完成不返回任务已删除，也不把负责人顺延到完成之后
 
 #### Scenario: 重判条件更新失败整体回滚
 
@@ -2087,13 +2348,12 @@
 - Assertion scope: 计划断言：仍按既有查看范围返回可查看任务，不因本次负责人模型扩大普通集合
 - Coverage note: 本次新增/改写的断言；计划扩展现有测试类或新增同名方法，方法/断言尚未实现，映射保持 [ ] 待确认，不声称已存在、已确认或已通过。
 
-#### Scenario: 退役筛选参数被拒绝
+#### Scenario: 我的任务可叠加创建人与负责人筛选
 
 - Test/check:
-  - [ ] pandora_server/src/com/pandora/server/tests/TaskApiTest.java::taskListMineAndArchiveBoundary
-  - [ ] pandora_server/src/com/pandora/server/tests/TaskPermissionPersonScopeTest.java::viewAnchorAndArchiveFilter
-- Assertion scope: 计划断言：返回 400 `VALIDATION_FAILED` 并定位参数，不静默忽略、不按旧创建人/事件类型扩大或收窄集合
-- Coverage note: 本次新增/改写的断言；计划扩展现有测试类或新增同名方法，方法/断言尚未实现，映射保持 [ ] 待确认，不声称已存在、已确认或已通过。
+  - [ ] pandora_server/src/com/pandora/server/tests/TaskApiTest.java::mineAndIdentityFiltersSharePaginationPredicate
+- Assertion scope: 计划断言：在本人当前负责或有效关联且可见的集合内按历史创建人与当前负责人继续取交集，分页和 total 同源；eventType 仍返回 400，不因允许筛选恢复历史创建人权限
+- Coverage note: 计划方法，尚未实现；覆盖本场景的触发条件与结果断言。
 
 #### Scenario: 历史创建人不再入选
 
@@ -2155,7 +2415,7 @@
 
 - Test/check:
   - [ ] pandora_server/src/com/pandora/server/tests/TaskHistoryMysqlTest.java::restorePreservesCurrentOwnershipAndStatus
-- Assertion scope: 计划断言：请求被拒绝或整单不采用；当前部门、创建人、负责人、状态、完成时间和删除标记保持不变，恢复本身不写这些列
+- Assertion scope: 计划断言：请求被拒绝或整单不采用；当前部门、创建人、负责人、状态和完成时间保持不变，恢复本身不写这些列
 
 #### Scenario: 非当前负责人管理员只读
 
@@ -2169,7 +2429,73 @@
   - [ ] pandora_server/src/com/pandora/server/tests/TaskHistoryMysqlTest.java::restorePreservesCurrentOwnershipAndStatus
 - Assertion scope: 计划断言：按实际操作者与当前唯一审核人执行既有审核/通知合同，状态变化只能由该合同产生；不把旧版本状态当作目标状态，也不因恢复自动通过或新建人工转交
 
+#### Scenario: 归档历史使用独立只读查询
+
+- Test/check:
+  - [ ] pandora_server/src/com/pandora/server/tests/TaskHistoryMysqlTest.java::archiveHistoryUsesDedicatedReadOnlyGetter
+- Assertion scope: 计划断言：归档阅读只走管理员独立只读 getter，不触发版本记录、恢复、审核或通知；普通恢复 getter 取不到归档任务，任务、版本与负责人保持不变
+- Coverage note: 计划方法，尚未实现；覆盖归档历史读取及旧链接恢复拒绝。
+
+
 ## backend--task-user
+
+### Requirement: 首页公司十大任务按业务时区与截止时间读取
+
+#### Scenario: 身份只取当前登录用户
+
+- Test/check:
+  - [ ] pandora_server/src/com/pandora/server/tests/TaskServiceTest.java::upcomingHomeUsesInProgressState
+- Assertion scope: 计划断言：服务端按凭据解析当前用户并只查询该用户的有效关联，忽略任何客户端自报用户标识
+- Coverage note: 计划方法，尚未实现；核对完成不构成独立删除及共用访问资格。
+
+#### Scenario: 业务时区跨日边界
+
+- Test/check:
+  - [ ] pandora_server/src/com/pandora/server/tests/TaskServiceTest.java::upcomingHomeUsesInProgressState
+- Assertion scope: 计划断言：十五日任务被排除，十六日零点与十七日任务入选
+- Coverage note: 计划方法，尚未实现；核对完成不构成独立删除及共用访问资格。
+
+#### Scenario: 今天已过的时刻仍属于今天
+
+- Test/check:
+  - [ ] pandora_server/src/com/pandora/server/tests/TaskServiceTest.java::upcomingHomeUsesInProgressState
+- Assertion scope: 计划断言：该任务仍出现在公司十大任务中，不因时刻已过被排除
+- Coverage note: 计划方法，尚未实现；核对完成不构成独立删除及共用访问资格。
+
+#### Scenario: 进行中按截止时间排序
+
+- Test/check:
+  - [ ] pandora_server/src/com/pandora/server/tests/TaskServiceTest.java::upcomingHomeUsesInProgressState
+- Assertion scope: 计划断言：只返回进行中任务，按截止时间与 id 排序；状态筛选发生在截取前十条之前
+- Coverage note: 计划方法，尚未实现；核对完成不构成独立删除及共用访问资格。
+
+#### Scenario: 超过十条先过滤排序再截断
+
+- Test/check:
+  - [ ] pandora_server/src/com/pandora/server/tests/TaskServiceTest.java::upcomingHomeUsesInProgressState
+- Assertion scope: 计划断言：先排除不合格任务并排序，再返回最早的十条，不因先截断而漏掉合格任务
+- Coverage note: 计划方法，尚未实现；核对完成不构成独立删除及共用访问资格。
+
+#### Scenario: 不足十条返回实际条数
+
+- Test/check:
+  - [ ] pandora_server/src/com/pandora/server/tests/TaskServiceTest.java::upcomingHomeUsesInProgressState
+- Assertion scope: 计划断言：返回两条真实任务，不补足十条
+- Coverage note: 计划方法，尚未实现；核对完成不构成独立删除及共用访问资格。
+
+#### Scenario: 无效关联、删除任务与无权限均排除
+
+- Test/check:
+  - [ ] pandora_server/src/com/pandora/server/tests/TaskServiceTest.java::upcomingHomeUsesInProgressState
+- Assertion scope: 计划断言：这些任务均不出现在公司十大任务中
+- Coverage note: 计划方法，尚未实现；核对完成不构成独立删除及共用访问资格。
+
+#### Scenario: 原左下接口语义不变
+
+- Test/check:
+  - [ ] pandora_server/src/com/pandora/server/tests/TaskServiceTest.java::upcomingHomeUsesInProgressState
+- Assertion scope: 计划断言：旧接口仍按四键排序返回本人关联任务，右上仅返回按截止时间与 id 排序的进行中任务；首页左下使用本人手选名单
+- Coverage note: 计划方法，尚未实现；核对完成不构成独立删除及共用访问资格。
 
 ### Requirement: 任务用户关系记录两端标识
 
@@ -2229,13 +2555,15 @@
   - [ ] pandora_server/src/com/pandora/server/tests/TaskUserApiTest.java::assigneeReplacementIndependentOfContent
 - Assertion scope: 计划断言：响应返回更新后的关联人集合和 `PENDING_REVIEW` 状态，任务内容、部门、负责人与起止时间不被该请求改写
 
-### Requirement: 任务删除时关系失效且人事变化不删关系
+### Requirement: 任务完成与人事变化不删除关联
 
-#### Scenario: 任务删除联动失效
+#### Scenario: 任务完成保留关联与顺序
 
 - Test/check:
-  - [ ] pandora_server/src/com/pandora/server/tests/TaskUserRelationBoundaryTest.java::relationLifecycleOnDeleteAndLeave
-- Assertion scope: 计划断言：其所有有效关联在同一事务置为失效，原个人展示顺序清空，任务与关系行保留
+  - [ ] pandora_server/src/com/pandora/server/tests/TaskUserRelationBoundaryTest.java::completionPreservesAssociationsAndOrder
+- Assertion scope: 计划断言：原任务、全部关联及 displayOrder 保留，负责人固定为完成时值；按现有权限和状态筛选读取，不额外停用关系
+
+- Coverage note: 计划方法与本轮修正规则对应，尚未实现；实现时核对完整前置与断言。
 
 #### Scenario: 用户离职联动失效
 
@@ -2243,31 +2571,45 @@
   - [ ] pandora_server/src/com/pandora/server/tests/TaskUserRelationBoundaryTest.java::relationLifecycleOnDeleteAndLeave
 - Assertion scope: 计划断言：其任务关系行与展示顺序保留，但该用户不再因关系取得查看或编辑权；任务按负责人有效性判断是否触发顺延，关联人不自动接替负责人
 
+- Coverage note: 计划方法与本轮修正规则对应，尚未实现；实现时核对完整前置与断言。
+
 #### Scenario: 外部权限矩阵直接变更
 
 - Test/check:
   - [ ] pandora_server/src/com/pandora/server/tests/TaskUserRelationBoundaryTest.java::relationLifecycleOnDeleteAndLeave
 - Assertion scope: 计划断言：系统在受影响用户下一次业务读取前按当前事实重新判定，不依赖关系行上的静态失效标记，也不承诺外部 SQL 修改后立即同事务触发
 
-#### Scenario: 权限恢复不自动复活
+- Coverage note: 计划方法与本轮修正规则对应，尚未实现；实现时核对完整前置与断言。
+
+#### Scenario: 保留关联随当前资格恢复
 
 - Test/check:
-  - [ ] pandora_server/src/com/pandora/server/tests/TaskUserRelationBoundaryTest.java::relationLifecycleOnDeleteAndLeave
-- Assertion scope: 计划断言：已失效关系不自动恢复，历史展示顺序也不自动恢复；负责人顺延不改变关联集合
+  - [ ] pandora_server/src/com/pandora/server/tests/TaskUserServiceTest.java::retainedAssociationRegainsEligibilityWithoutReassignment
+- Assertion scope: 计划断言：既有关系与顺序继续生效，无须重新关联；只恢复该关联提供的查看锚点，不恢复已顺延的任务负责人或编辑权
+- Coverage note: 计划方法，尚未实现；覆盖本场景的触发条件与结果断言。
 
 #### Scenario: 显式重新关联可恢复
 
 - Test/check:
   - [ ] pandora_server/src/com/pandora/server/tests/TaskUserRelationBoundaryTest.java::relationLifecycleOnDeleteAndLeave
-- Assertion scope: 计划断言：同一有效关系行可恢复，展示顺序初始为空；归档任务拒绝重新关联
+- Assertion scope: 计划断言：同一被显式移除的关系行可恢复，展示顺序初始为空；归档任务因普通 getter 排除而不能重新关联；此操作不改变任务负责人
+
+- Coverage note: 计划方法与本轮修正规则对应，尚未实现；实现时核对完整前置与断言。
+
+#### Scenario: 显式移除不因人事恢复
+
+- Test/check:
+  - [ ] pandora_server/src/com/pandora/server/tests/TaskUserServiceTest.java::explicitRemovalDoesNotReactivateOnPersonnelChange
+- Assertion scope: 计划断言：已显式失效的关联不自动恢复；若无其他有效查看锚点，须由当前负责人在可编辑状态下显式重新关联
+- Coverage note: 计划方法，尚未实现；覆盖本场景的触发条件与结果断言。
 
 ### Requirement: 待验收与已完成任务仅在人工入口禁止关联替换
 
 #### Scenario: 待关闭替换关联人
 
 - Test/check:
-  - [ ] pandora_server/src/com/pandora/server/tests/TaskUserRelationBoundaryTest.java::frozenStatesAndInternalArchiveRelation
-- Assertion scope: 计划断言：返回状态冲突，关联人与顺序保持不变；系统顺延、任务删除失效和归档管理员关联不受该人工入口限制
+  - [ ] pandora_server/src/com/pandora/server/tests/TaskUserRelationBoundaryTest.java::frozenStatesAndArchiveGetters
+- Assertion scope: 计划断言：返回状态冲突，关联人与顺序保持不变；待验收的系统顺延不写关联；已完成跳过顺延；归档不插入管理员关联，任务不进入普通 getter
 
 ### Requirement: 任务关联人只读且负责人顺延不写关联
 
@@ -2299,35 +2641,35 @@
   - [ ] pandora_server/src/com/pandora/server/tests/TaskUserServiceTest.java::successionDoesNotWriteTaskUser
 - Assertion scope: 计划断言：不被视为当前有效关联人，不自动补回关系，不因历史关联获得查看/编辑
 
-#### Scenario: 归档管理员关联实际建立
+#### Scenario: 原负责人返回不恢复维护身份
 
 - Test/check:
-  - [ ] pandora_server/src/com/pandora/server/tests/TaskPermissionTest.java::assigneeReadOnlyNoEdit
-  - [ ] pandora_server/src/com/pandora/server/tests/TaskUserServiceTest.java::successionDoesNotWriteTaskUser
-- Assertion scope: 计划断言：每个任务都存在管理员的有效 `ARCHIVE_ADMIN` 关联；重复归档或重试不新增重复行，不改变普通关联和展示顺序
+  - [ ] pandora_server/src/com/pandora/server/tests/TaskUserServiceTest.java::returningFormerResponsibleRequiresExplicitAssociation
+- Assertion scope: 计划断言：不恢复原负责人身份，也不自动新增其关联；当前负责人可在任务可编辑时手动将其加入关联人，加入后仅提供查看锚点
+- Coverage note: 计划方法，尚未实现；覆盖本场景的触发条件与结果断言。
 
-### Requirement: 归档先补管理员关联再只读
+### Requirement: 归档关联保留且仅由独立只读查询访问
 
 #### Scenario: 归档任务关联不可写
 
 - Test/check:
-  - [ ] pandora_server/src/com/pandora/server/tests/TaskUserServiceTest.java::archiveAdminRelationIdempotent
+  - [ ] pandora_server/src/com/pandora/server/tests/TaskUserServiceTest.java::archivePreservesOriginalAssociations
   - [ ] pandora_server/src/com/pandora/server/tests/TaskUserRelationBoundaryTest.java::archiveRelationReadOnly
-- Assertion scope: 计划断言：返回归档只读错误，关系、展示顺序与已读状态均不变
+- Assertion scope: 计划断言：普通 getter 不返回该任务，各写操作均不执行，原关联与顺序保持不变；不新增个人偏好专用的归档授权分支
 
-#### Scenario: 管理员关联实际建立
+#### Scenario: 归档不建立管理员关联
 
 - Test/check:
-  - [ ] pandora_server/src/com/pandora/server/tests/TaskUserServiceTest.java::archiveAdminRelationIdempotent
-  - [ ] pandora_server/src/com/pandora/server/tests/TaskUserRelationBoundaryTest.java::archiveRelationReadOnly
-- Assertion scope: 计划断言：每个任务都有有效管理员归档关联；重复执行不新增重复行，旧关联与负责人字段保留
+  - [ ] pandora_server/src/com/pandora/server/tests/TaskUserServiceTest.java::archiveDoesNotWriteTaskUserRows
+- Assertion scope: 计划断言：task_user 行数、用户集合、来源及展示顺序完全不因归档改变，不插入管理员行；管理员只读访问不依赖 task_user 关系
+- Coverage note: 计划方法，尚未实现；覆盖本场景的触发条件与结果断言。
 
 #### Scenario: 管理员只读不补普通关联
 
 - Test/check:
-  - [ ] pandora_server/src/com/pandora/server/tests/TaskUserServiceTest.java::archiveAdminRelationIdempotent
+  - [ ] pandora_server/src/com/pandora/server/tests/TaskUserServiceTest.java::archivePreservesOriginalAssociations
   - [ ] pandora_server/src/com/pandora/server/tests/TaskUserRelationBoundaryTest.java::archiveRelationReadOnly
-- Assertion scope: 计划断言：可读取保留的关联与历史，不触发普通负责人顺延，也不补投历史通知
+- Assertion scope: 计划断言：仅通过独立归档 getter 读取既有关联及历史，不调用关联写入、顺延或通知工作
 
 ## backend--team
 
@@ -3143,6 +3485,13 @@
   - [ ] pandora_server/src/com/pandora/server/tests/OrganizationInvariantConcurrencySqliteTest.java::rehireAppointmentConcurrency
 - Assertion scope: 计划断言：按用户行锁串行；后进入者看到已复职、清空归属或最新任命事实，最终状态满足单值/槽位不变量，不把旧任务负责人或旧组织恢复
 
+#### Scenario: 复职不改变密码且旧会话不复活
+
+- Test/check:
+  - [ ] pandora_server/src/com/pandora/server/tests/UserServiceTest.java::reinstatePreservesPasswordAndRevokedSessions
+- Assertion scope: 计划断言：密码凭据不变，原会话继续失效，用户可用原密码重新登录；忘记密码走已有重置接口，不随复职新建密码或发送初始凭据
+- Coverage note: 计划方法，尚未实现；覆盖本场景的触发条件与结果断言。
+
 ### Requirement: 顶层用户只读且不可任职
 
 #### Scenario: 顶层不能被纳入组织
@@ -3191,7 +3540,7 @@
 - Test/check:
   - [ ] pandora_server/src/com/pandora/server/tests/OrganizationBusinessIntegrationTest.java::organizationFactCorrectionTransaction
   - [ ] pandora_server/src/com/pandora/server/tests/TaskServiceTest.java::moveLeaveRehireDeleteCorrection
-- Assertion scope: 计划断言：团队删除按普通组织变化重算且保留部门任务；部门归档跳过普通顺延、补管理员关联并冻结只读
+- Assertion scope: 计划断言：团队删除按普通组织变化重算且保留部门任务；部门归档只修改组织及人员事实，任务由所属部门删除派生归档并被普通 getter 排除，独立管理员查询只读，不执行任务自动修正
 
 #### Scenario: 修正失败整体回滚
 
@@ -3328,7 +3677,6 @@
   - [ ] pandora_server/src/com/pandora/server/tests/TaskApiTest.java::taskReadsHaveNoReconcileWrites
   - [ ] pandora_server/src/com/pandora/server/tests/OrganizationBusinessIntegrationTest.java::legacyReadGateRemoved
 - Assertion scope: 计划断言：只返回真实事实或明确错误，不写库、不补关系、不触发顺延或通知修正
-- Coverage note: 本次新增/改写的断言；计划扩展现有测试类或新增同名方法，方法/断言尚未实现，映射保持 [ ] 待确认，不声称已存在、已确认或已通过。
 
 ### Requirement: 负责人任命派生角色且单一槽位
 
@@ -4521,28 +4869,28 @@
 - Test/check:
   - [ ] pandora_actions/test/admin/organization/admin_organization_page_test.dart::归档树只读任务
   - [ ] pandora_actions/test/admin/organization/organization_controller_test.dart::归档区禁止写与顺延
-- Assertion scope: 计划断言：看到部门、团队与保留任务列表，任务原状态、历史负责人与历史可读
+- Assertion scope: 计划断言：按原组织树显示已删除的部门与组织，并在部门节点列出归档任务及原状态、历史负责人和历史，不在团队节点挂任务
 
 #### Scenario: 归档任务只读
 
 - Test/check:
   - [ ] pandora_actions/test/admin/organization/admin_organization_page_test.dart::归档树只读任务
   - [ ] pandora_actions/test/admin/organization/organization_controller_test.dart::归档区禁止写与顺延
-- Assertion scope: 计划断言：只提供阅读，不提供一般编辑、审核、验收、删除、关联、标签或转交负责人入口
+- Assertion scope: 计划断言：只调用归档只读查询并提供阅读，不提供编辑、审核、验收、关联、标签、置顶、排序或转交负责人入口
 
 #### Scenario: 非管理员不可见
 
 - Test/check:
   - [ ] pandora_actions/test/admin/organization/admin_organization_page_test.dart::归档树只读任务
   - [ ] pandora_actions/test/admin/organization/organization_controller_test.dart::归档区禁止写与顺延
-- Assertion scope: 计划断言：不显示归档树或任务，直接请求也被服务端拒绝
+- Assertion scope: 计划断言：不显示归档树或任务；服务端凭据校验拒绝查询，不能靠前端显示控制或自报管理员身份放行
 
-#### Scenario: 归档不补普通关联不补投
+#### Scenario: 归档读取不触发自动工作
 
 - Test/check:
   - [ ] pandora_actions/test/admin/organization/admin_organization_page_test.dart::归档树只读任务
   - [ ] pandora_actions/test/admin/organization/organization_controller_test.dart::归档区禁止写与顺延
-- Assertion scope: 计划断言：不生成普通负责人顺延或普通关联，不补投历史通知，保留原读态与处理结果；归档管理员实际关联可见
+- Assertion scope: 计划断言：不写任务或关联，不执行负责人顺延、审核重算或通知刷新，不新增通知或补投历史
 
 #### Scenario: 归档清空成员归属
 
@@ -4908,19 +5256,46 @@
 
 ## frontend--field-notification
 
-### Requirement: 历史失权与目标不可用显示脱敏占位
+### Requirement: 审核结果使用统一工作变动提示
+
+#### Scenario: 创建和编辑审核通过文案一致
+
+- Test/check:
+  - [ ] pandora_actions/test/field/notifications/notification_list_state_test.dart::通知结果失权不返回脱敏详情
+- Assertion scope: 计划断言：列表及详情均展示对应任务名称和统一审核通过正文，不展示内容更新提醒或待处理动作
+- Coverage note: 计划方法，尚未实现；核对完成不构成独立删除及共用访问资格。
+
+#### Scenario: 成功关闭提示工作动向
+
+- Test/check:
+  - [ ] pandora_actions/test/field/notifications/notification_list_state_test.dart::通知结果失权不返回脱敏详情
+- Assertion scope: 计划断言：列表及详情均展示对应任务名称和统一关闭成功正文
+- Coverage note: 计划方法，尚未实现；核对完成不构成独立删除及共用访问资格。
+
+#### Scenario: 失权结果通知不泄露任务
+
+- Test/check:
+  - [ ] pandora_actions/test/field/notifications/notification_list_state_test.dart::通知结果失权不返回脱敏详情
+- Assertion scope: 计划断言：从当前集合移除并拒绝详情读取，不另提供脱敏通知记录，不显示旧名称或从旧正文恢复任务名称
+- Coverage note: 计划方法，尚未实现；核对完成不构成独立删除及共用访问资格。
+
+### Requirement: 通知失权沿用当前权限判断
 
 #### Scenario: 已阅读时权限被撤销
 
 - Test/check:
   - [ ] pandora_actions/test/field/notifications/notification_pages_test.dart::通知有效资格刷新与脱敏
-- Assertion scope: 计划断言：页面和列表均替换为“相关内容已无权查看”，不保留旧正文闪回；有效资格失效后该条移出当前列表，不恢复目标访问按钮
+- Assertion scope: 计划断言：该条移出当前列表并清除旧正文，详情按权限拒绝，只给通用失败反馈，不展示额外脱敏通知记录
+
+- Coverage note: 计划方法与本轮修正规则对应，尚未实现；实现时核对完整前置与断言。
 
 #### Scenario: 目标删除
 
 - Test/check:
   - [ ] pandora_actions/test/field/notifications/notification_pages_test.dart::通知有效资格刷新与脱敏
-- Assertion scope: 计划断言：非管理员显示相关内容已不可用/无权查看并禁用跳转；有效资格失效后移出当前列表；管理员对归档任务只读查看，不伪造空任务或处理成功
+- Assertion scope: 计划断言：按服务端共用权限结果移除或拒绝，不基于管理员/非管理员身份另造通知访问入口；任务完成不视为目标消失
+
+- Coverage note: 计划方法与本轮修正规则对应，尚未实现；实现时核对完整前置与断言。
 
 ### Requirement: 详情下方快捷进入当前合法目标
 
@@ -4934,7 +5309,7 @@
 
 - Test/check:
   - [ ] pandora_actions/test/field/notifications/notification_processing_test.dart::当前审核人处理入口
-- Assertion scope: 计划断言：通知仍可阅读，按钮为查看任务，目标页不显示审核动作；不能沿用投递时的资格
+- Assertion scope: 计划断言：仅当仍满足该事件当前收件条件时可读通知并显示查看任务；不再符合事件候选时移出通知集合，不能只凭任务可见保留旧请求
 
 ### Requirement: 收件箱分隔行与组合筛选
 
@@ -4982,7 +5357,7 @@
 
 - Test/check:
   - [ ] pandora_actions/test/field/notifications/notification_task_request_test.dart::顺延后请求收件人与旧审核人移出
-- Assertion scope: 计划断言：不新增历史通知条目；管理员可读归档任务通知，非管理员按脱敏说明展示，均不提供任务写入口或普通顺延入口
+- Assertion scope: 计划断言：归档不新建或补投通知；既有通知是否出现完全沿用当前资源权限与事件候选，不按身份另提供脱敏记录或自动可读入口
 
 ## frontend--field-task-detail
 
@@ -5038,31 +5413,39 @@
   - [ ] pandora_actions/test/field/task_detail/task_detail_controller_test.dart::唯一审核人自审与归档只读
 - Assertion scope: 计划断言：进度区域显示真实状态，不用零值、日志数或时间比例生成百分比
 
-### Requirement: 删除入口按任务状态给出
+### Requirement: 任务完成沿用验收且无独立删除入口
 
 #### Scenario: 待审核详情没有删除入口
 
 - Test/check:
-  - [ ] pandora_actions/test/field/task_detail/task_detail_page_test.dart::删除入口仅负责人可状态
+  - [ ] pandora_actions/test/field/task_detail/task_detail_page_test.dart::任务完成无独立删除入口
 - Assertion scope: 计划断言：操作区只有一般编辑，没有「删除任务」，也没有等价删除入口
+
+- Coverage note: 计划方法与本轮修正规则对应，尚未实现；实现时核对完整前置与断言。
 
 #### Scenario: 已驳回详情没有删除入口
 
 - Test/check:
-  - [ ] pandora_actions/test/field/task_detail/task_detail_page_test.dart::删除入口仅负责人可状态
+  - [ ] pandora_actions/test/field/task_detail/task_detail_page_test.dart::任务完成无独立删除入口
 - Assertion scope: 计划断言：操作区只有修改并重新提交，没有「删除任务」
 
-#### Scenario: 进行中与已关闭仍可删除
+- Coverage note: 计划方法与本轮修正规则对应，尚未实现；实现时核对完整前置与断言。
+
+#### Scenario: 进行中申请验收而已完成只读
 
 - Test/check:
-  - [ ] pandora_actions/test/field/task_detail/task_detail_page_test.dart::删除入口仅负责人可状态
-- Assertion scope: 计划断言：操作区出现「删除任务」，确认后按既有删除合同执行
+  - [ ] pandora_actions/test/field/task_detail/task_detail_page_test.dart::任务完成无独立删除入口
+- Assertion scope: 计划断言：进行中只提供既有申请验收动作；已完成只读，两个页面均无独立删除入口，不调用独立删除接口
 
-#### Scenario: 服务端状态冲突不当作删除成功
+- Coverage note: 计划方法与本轮修正规则对应，尚未实现；实现时核对完整前置与断言。
+
+#### Scenario: 状态冲突不当作任务消失
 
 - Test/check:
-  - [ ] pandora_actions/test/field/task_detail/task_detail_page_test.dart::删除入口仅负责人可状态
-- Assertion scope: 计划断言：页面保留详情并提示无法删除，任务不被移出列表或归档区
+  - [ ] pandora_actions/test/field/task_detail/task_detail_page_test.dart::任务完成无独立删除入口
+- Assertion scope: 计划断言：保留当前详情并刷新真实状态，不把任务当作已删除或移出列表
+
+- Coverage note: 计划方法与本轮修正规则对应，尚未实现；实现时核对完整前置与断言。
 
 ### Requirement: 展示关闭申请与审核动作
 
@@ -5236,7 +5619,7 @@
 
 - Test/check:
   - [ ] pandora_actions/test/field/task_detail/task_detail_page_test.dart::归档任务只读
-- Assertion scope: 计划断言：显示完整历史与状态，不显示任何写操作或普通负责人顺延结果
+- Assertion scope: 计划断言：通过管理员独立归档只读查询显示完整历史与状态，不调用普通任务 getter、不执行任何自动工作，不显示写操作或顺延结果
 
 #### Scenario: 非管理员被拒
 
@@ -5280,6 +5663,14 @@
   - [ ] pandora_actions/test/field/task_detail/task_detail_controller_test.dart::顺延后刷新与无转交
 - Assertion scope: 计划断言：若服务端不授权查看则显示无权；即使通过当前组织锚点可查看，也不出现编辑、重提、验收、审核或删除动作
 
+#### Scenario: 已完成负责人保持完成时值
+
+- Test/check:
+  - [ ] pandora_actions/test/field/task_detail/task_detail_page_test.dart::已完成任务负责人固定且只读
+- Assertion scope: 计划断言：仍显示完成时负责人，页面只读；无权人员按既有权限被拒绝，不把保留负责人当作授权
+
+- Coverage note: 计划方法与本轮修正规则对应，尚未实现；实现时核对完整前置与断言。
+
 ## frontend--field-task-overview
 
 ### Requirement: 我的任务分页
@@ -5321,6 +5712,22 @@
 - Test/check:
   - [ ] pandora_actions/test/field/task_overview/task_overview_page_test.dart::归档任务排除与团队停用
 - Assertion scope: 计划断言：显示归档只读或无权说明，不显示编辑、审核、验收、删除或负责人转交入口
+
+### Requirement: 创建人与当前负责人分别筛选
+
+#### Scenario: 两种人物条件组合及分页
+
+- Test/check:
+  - [ ] pandora_actions/test/field/task_overview/task_overview_page_test.dart::创建人与负责人组合筛选沿用分页条件
+- Assertion scope: 计划断言：按历史创建人与当前负责人分别发送参数，同时选择则取交集，后续页沿用条件；任务归属与负责人均不改写
+- Coverage note: 计划方法，尚未实现；覆盖本场景的触发条件与结果断言。
+
+#### Scenario: 无权或归档任务不因筛选出现
+
+- Test/check:
+  - [ ] pandora_actions/test/field/task_overview/task_overview_page_test.dart::人物筛选不授予查看或归档访问
+- Assertion scope: 计划断言：服务端普通 getter 不返回该任务，前端不补入历史缓存，不因筛选扩大默认我的任务或普通可见集合
+- Coverage note: 计划方法，尚未实现；覆盖本场景的触发条件与结果断言。
 
 ## frontend--people-lookup
 
@@ -5401,6 +5808,29 @@
 - Assertion scope: 计划断言：只有基类（如 `LogicalRepository`）与 `package-info` 这类基础设施文件；旧 `UserDepartment*`/`UserTeam*` 仓储文件不存在
 - Coverage note: 本次新增/改写的断言；计划扩展现有测试类或新增同名方法，方法/断言尚未实现，映射保持 [ ] 待确认，不声称已存在、已确认或已通过。
 
+### Requirement: 任务普通与归档 getter 分离
+
+#### Scenario: 普通仓储不能读到归档任务
+
+- Test/check:
+  - [ ] pandora_server/src/com/pandora/server/tests/TaskApiTest.java::normalGettersExcludeArchivedDepartmentTasks
+- Assertion scope: 计划断言：所有普通 getter 均排除所属部门已删除的任务，包含管理员使用普通查询的情况；团队删除或任务完成本身不构成归档
+- Coverage note: 计划方法，尚未实现；覆盖本场景的触发条件与结果断言。
+
+#### Scenario: 管理员归档查询身份校验
+
+- Test/check:
+  - [ ] pandora_server/src/com/pandora/server/tests/TaskPermissionTest.java::archiveGetterRequiresAuthenticatedAdministrator
+- Assertion scope: 计划断言：在读取归档任务前拒绝；只有真实管理员身份可调用，不能由自报角色或普通任务权限代替
+- Coverage note: 计划方法，尚未实现；覆盖本场景的触发条件与结果断言。
+
+#### Scenario: 归档只读结果不进入自动工作
+
+- Test/check:
+  - [ ] pandora_server/src/com/pandora/server/tests/TaskServiceTest.java::archiveReadResultsNeverEnterAutomaticWrites
+- Assertion scope: 计划断言：不调用普通任务 getter 或返回可继续写入的任务实体，不触发顺延、审核、通知或其他自动写工作；自动工作调用链不能反向使用归档 getter
+- Coverage note: 计划方法，尚未实现；覆盖本场景的触发条件与结果断言。
+
 ## standard--backend-data-model-common
 
 ### Requirement: 通知收件关系保留历史与独立有效资格
@@ -5429,7 +5859,7 @@
 
 - Test/check:
   - [ ] pandora_server/src/com/pandora/server/tests/TaskSchemaContractTest.java::taskOwnershipColumnsAndResponsibleDefaults
-- Assertion scope: 计划断言：整单返回 400 `VALIDATION_FAILED`，其它字段也不写入；负责人只在创建初始或系统顺延事务中写入，任务版本不得被当作当前负责人来源
+- Assertion scope: 计划断言：整单返回 400 `VALIDATION_FAILED`，其它字段也不写入；负责人只在创建初始或未完成且未归档的系统顺延事务中写入，已完成不可改写，任务版本不得被当作当前负责人来源
 
 #### Scenario: 历史版本不约束当前事实
 
@@ -5444,7 +5874,7 @@
 - Test/check:
   - [ ] pandora_server/src/com/pandora/server/tests/TaskSchemaContractTest.java::logicalDeleteOnlyConstraints
   - [ ] pandora_server/src/com/pandora/server/tests/RelationLifecycleSqliteTest.java::relationLogicalInvalidation
-- Assertion scope: 计划断言：该记录被标记为已停用/失效，记录仍在存储中；部门归档同样不删除任务、团队或业务历史
+- Assertion scope: 计划断言：按该实体的业务合同处理：任务进入已完成且保留负责人、关联和个人顺序，不设置独立删除标记；其他允许停用的实体才置失效，记录仍在存储中；部门归档不删除任务或业务历史
 
 #### Scenario: 数据访问层仅保留窄删除
 
@@ -5554,6 +5984,13 @@
 
 ### Requirement: 目标 schema 与契约启动校验
 
+#### Scenario: 任务删除列不属于目标 schema
+
+- Test/check:
+  - [ ] pandora_server/src/com/pandora/server/tests/TaskSchemaContractTest.java::taskDisabledColumnIsRetired
+- Assertion scope: 计划断言：`task.disabled` 不存在，Task 无对应字段或方法，任务删除接口未注册；其他实体与任务关联自身的失效字段不被本次退役误删
+- Coverage note: 计划方法，尚未实现；覆盖任务独立删除列及调用链完整退役。
+
 #### Scenario: 新列缺失阻止启动
 
 - Test/check:
@@ -5585,3 +6022,19 @@
   - [ ] pandora_actions/test/organization_contract_test.dart::runtimeContractHasNoLegacyOperations
 - Assertion scope: 计划断言：只报告并停止启动，不修改 schema、不回填字段、不触发任务/通知修正
 - Coverage note: 本次新增/改写的断言；计划扩展现有测试类或新增同名方法，方法/断言尚未实现，映射保持 [ ] 待确认，不声称已存在、已确认或已通过。
+
+### Requirement: 任务归档仅由部门逻辑删除派生
+
+#### Scenario: 归档无任务写入及独立字段
+
+- Test/check:
+  - [ ] pandora_server/src/com/pandora/server/tests/TaskSchemaContractTest.java::archiveDerivedOnlyFromDepartmentDeletion
+- Assertion scope: 计划断言：任务归档完全由 task.department_id 指向的部门删除事实派生，不增加归档列，不写 task 或 task_user；其他组织逻辑删除字段保留
+- Coverage note: 计划方法，尚未实现；覆盖本场景的触发条件与结果断言。
+
+#### Scenario: 完成与归档独立
+
+- Test/check:
+  - [ ] pandora_server/src/com/pandora/server/tests/TaskServiceTest.java::completedAndArchivedAreIndependentFacts
+- Assertion scope: 计划断言：前者仅已完成而未归档，后者均为归档且状态保持原值；归档不强制完成，完成也不触发归档
+- Coverage note: 计划方法，尚未实现；覆盖本场景的触发条件与结果断言。
