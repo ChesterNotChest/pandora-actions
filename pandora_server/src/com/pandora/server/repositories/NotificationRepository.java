@@ -16,7 +16,9 @@ public interface NotificationRepository extends Repository<Notification,Long> {
         and exists (select u.id from NotificationUser u where u.notificationId=n.id
                     and u.userId=:user and u.deletedAt is null and (:unreadOnly=false or u.readAt is null))
         and (:pending=false or (n.targetType='TASK' and n.resolutionState=OPEN and exists
-            (select t.id from Task t where t.id=n.targetId and t.disabled=false
+            (select t.id from Task t where t.id=n.targetId
+             and exists (select d.id from Department d where d.deptId=t.departmentId
+                         and d.status=com.pandora.server.schema.RecordStatus.ENABLED)
              and t.activeRequestNotificationId=n.id and t.creatorId in :reviewCreators
              and ((n.eventType=TASK_REVIEW_REQUESTED and t.status=PENDING_REVIEW)
                   or (n.eventType=TASK_CLOSE_REQUESTED and t.status=TO_BE_CLOSED))
@@ -29,4 +31,29 @@ public interface NotificationRepository extends Repository<Notification,Long> {
             java.util.Collection<NotificationEventType> types, java.util.Collection<Long> reviewCreators,
             boolean viewAll, java.util.Collection<Long> viewCreators,
             java.util.Collection<Long> viewAssociates, Pageable page);
+
+    /**
+     * 待处理审核收件箱：taskIds 已由当前唯一审核人只读解析得出，查询只负责
+     * 收件关系、事件类型、未读与当前开放请求的一致性。不在 SQL 中复制审核树。
+     */
+    @Query("""
+        select n from Notification n
+        where n.eventType in :types
+        and exists (select u.id from NotificationUser u where u.notificationId=n.id
+                    and u.userId=:user and u.deletedAt is null and (:unreadOnly=false or u.readAt is null))
+        and n.targetType='TASK' and n.resolutionState=OPEN
+        and n.eventType in (com.pandora.server.schema.NotificationEventType.TASK_REVIEW_REQUESTED,
+                            com.pandora.server.schema.NotificationEventType.TASK_CLOSE_REQUESTED)
+        and n.targetId in :taskIds
+        and exists (select t.id from Task t where t.id=n.targetId
+                    and t.activeRequestNotificationId=n.id
+                    and ((n.eventType=com.pandora.server.schema.NotificationEventType.TASK_REVIEW_REQUESTED
+                          and t.status=com.pandora.server.schema.TaskStatus.PENDING_REVIEW)
+                         or (n.eventType=com.pandora.server.schema.NotificationEventType.TASK_CLOSE_REQUESTED
+                          and t.status=com.pandora.server.schema.TaskStatus.TO_BE_CLOSED)))
+        order by n.occurredAt desc,n.id desc
+        """)
+    Page<Notification> filteredInboxForReviewTaskIds(long user, boolean unreadOnly,
+            java.util.Collection<NotificationEventType> types,
+            java.util.Collection<Long> taskIds, Pageable page);
 }

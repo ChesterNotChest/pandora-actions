@@ -14,7 +14,8 @@ public class TagProjection {
     public List<TaskSummaryResponse> summaries(List<TaskSummaryResponse> rows) {
         var tags = repository.forTargets(TargetType.TASK, rows.stream().map(TaskSummaryResponse::id).toList());
         return rows.stream().map(r -> new TaskSummaryResponse(r.id(), r.name(), r.status(), r.creatorId(),
-                r.startTime(), r.endTime(), r.createdTime(), tags.getOrDefault(r.id(), List.of()), r.pinned())).toList();
+                r.startTime(), r.endTime(), r.createdTime(), tags.getOrDefault(r.id(), List.of()), r.pinned(),
+                r.departmentId(), r.responsibleUserId())).toList();
     }
     public List<PersonalTopTaskResponse> personal(List<PersonalTopTaskResponse> rows) {
         var enriched = summaries(rows.stream().map(PersonalTopTaskResponse::task).toList());
@@ -25,6 +26,7 @@ public class TagProjection {
     public TaskDetailResponse detail(TaskDetailResponse r) {
         var tags = repository.forTargets(TargetType.TASK, List.of(r.id())).getOrDefault(r.id(), List.of());
         return new TaskDetailResponse(r.id(), r.name(), r.detail(), r.status(), r.creatorId(),
+                r.departmentId(), r.responsibleUserId(),
                 r.startTime(), r.endTime(), r.completedTime(), r.createdTime(), r.assigneeIds(), tags,
                 r.allDay(), r.reviewEligible());
     }

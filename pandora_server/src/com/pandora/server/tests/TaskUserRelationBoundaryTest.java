@@ -124,25 +124,34 @@ class TaskUserRelationBoundaryTest {
         assertTrue(fixture.taskUserService.personalTop(TaskFixture.员工).isEmpty());
     }
 
-    @Test void deniedViewScopeReturnsEmptyPersonalPortalsWithoutLeakage() {
-        long taskId = fixture.service.create(TaskFixture.员工,
-                createRequest("无权门户", at(1), at(5))).task().id();
-        fixture.taskUserService.assignForNewTask(taskId, List.of(TaskFixture.员工));
+    @Test void deniedViewScopeKeepsStoredOrderButReturnsEmptyPortalsAndRejectsSelection() {
+        long taskId = fixture.service.create(TaskFixture.管理员,
+                createRequest("离职门户", at(1), at(20), null, 10)).task().id();
+        fixture.taskUserService.replaceAssignees(TaskFixture.管理员, taskId,
+                List.of(TaskFixture.员工));
         fixture.taskUserService.replacePersonalTop(TaskFixture.员工,
                 List.of(new PersonalTopTasksRequest.Entry(taskId, 1)));
 
-        FakePermissionCriteria blockedMatrix = FakePermissionCriteria.authoritativeMatrix()
-                .put(Role.EMPLOYEE, PermissionOperation.view, PermissionResource.task,
-                        PermissionCriterion.stp);
-        TaskPermission blockedPermission = new TaskPermission(fixture.actors, blockedMatrix,
-                fixture.taskUsers);
-        TaskUserService blocked = new TaskUserService(fixture.taskUsers, fixture.repository,
-                blockedPermission, fixture.organization, fixture.businessTime,
-                fixture.lifecycleLock, new TagProjection(fixture.tagRepository));
+        fixture.orgFacts.person(TaskFixture.员工, Role.EMPLOYEE, false, 10, 20);
 
-        assertTrue(blocked.homeTopTen(TaskFixture.员工).isEmpty());
-        assertTrue(blocked.upcomingHome(TaskFixture.员工).isEmpty());
-        assertTrue(blocked.personalTop(TaskFixture.员工).isEmpty());
+        assertTrue(fixture.taskUserService.homeTopTen(TaskFixture.员工).isEmpty());
+        assertTrue(fixture.taskUserService.upcomingHome(TaskFixture.员工).isEmpty());
+        assertTrue(fixture.taskUserService.personalTop(TaskFixture.员工).isEmpty());
+        assertTrue(fixture.taskUserService.candidateTasks(TaskFixture.员工, 0, 20).items().isEmpty());
+        assertEquals(ErrorCode.FORBIDDEN, assertThrows(ApiException.class, () ->
+                fixture.taskUserService.replacePersonalTop(TaskFixture.员工,
+                        List.of(new PersonalTopTasksRequest.Entry(taskId, 1)))).getCode());
+
+        var retained = fixture.taskUsers.findByTaskIdAndUserId(taskId, TaskFixture.员工)
+                .orElseThrow();
+        assertFalse(retained.isDisabled());
+        assertEquals(1, retained.getDisplayOrder(), "离职后不读时删除既有顺序");
+
+        fixture.orgFacts.person(TaskFixture.员工, Role.EMPLOYEE, true, 10, 20);
+        assertEquals(List.of(taskId), fixture.taskUserService.homeTopTen(TaskFixture.员工)
+                .stream().map(row -> row.id()).toList());
+        assertEquals(List.of(taskId), fixture.taskUserService.personalTop(TaskFixture.员工)
+                .stream().map(row -> row.task().id()).toList());
     }
 
     @Test void replaceAssigneesRejectsMissingTaskAndCompletedState() {
@@ -153,7 +162,7 @@ class TaskUserRelationBoundaryTest {
         Task closed = fixture.repository.seed(32L, TaskFixture.员工,
                 com.pandora.server.schema.TaskStatus.CLOSED, at(1), at(5), at(1), at(5));
         assertEquals(ErrorCode.STATE_CONFLICT, assertThrows(ApiException.class,
-                () -> fixture.taskUserService.replaceAssignees(TaskFixture.管理员, closed.getId(),
+                () -> fixture.taskUserService.replaceAssignees(TaskFixture.员工, closed.getId(),
                         List.of(TaskFixture.员工))).getCode());
         assertTrue(fixture.taskUserService.listAssigneeIds(closed.getId()).isEmpty());
     }

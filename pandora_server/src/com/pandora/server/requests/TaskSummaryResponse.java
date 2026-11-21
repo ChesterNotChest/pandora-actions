@@ -30,26 +30,28 @@ public record TaskSummaryResponse(
         Instant endTime,
         Instant createdTime,
         java.util.List<TagView> tags,
-        boolean pinned
+        boolean pinned,
+        Integer departmentId,
+        long responsibleUserId
 ) {
     public TaskSummaryResponse(long id, String name, TaskStatus status, long creatorId,
                                Instant startTime, Instant endTime, Instant createdTime,
-                               java.util.List<TagView> tags) {
-        this(id, name, status, creatorId, startTime, endTime, createdTime, tags, false);
+                               java.util.List<TagView> tags, Integer departmentId,
+                               long responsibleUserId) {
+        this(id, name, status, creatorId, startTime, endTime, createdTime, tags, false,
+                departmentId, responsibleUserId);
     }
 
     public TaskSummaryResponse withPinned(boolean value) {
-        return new TaskSummaryResponse(id, name, status, creatorId, startTime, endTime, createdTime, tags, value);
+        return new TaskSummaryResponse(id, name, status, creatorId, startTime, endTime, createdTime,
+                tags, value, departmentId, responsibleUserId);
     }
 
     public TaskSummaryResponse(long id, String name, TaskStatus status,
-                               long creatorId, Instant startTime, Instant endTime, Instant createdTime) {
-        this(id, name, status, creatorId, startTime, endTime, createdTime, java.util.List.of());
-    }
-
-    public TaskSummaryResponse(long id, String name, TaskStatus status,
-                               long creatorId, Instant startTime, Instant endTime) {
-        this(id, name, status, creatorId, startTime, endTime, null);
+                               long creatorId, Instant startTime, Instant endTime, Instant createdTime,
+                               Integer departmentId, long responsibleUserId) {
+        this(id, name, status, creatorId, startTime, endTime, createdTime, java.util.List.of(),
+                departmentId, responsibleUserId);
     }
 
     /**
@@ -61,7 +63,8 @@ public record TaskSummaryResponse(
      */
     public static TaskSummaryResponse of(TaskListRow task, Instant startTime, Instant endTime) {
         return new TaskSummaryResponse(task.id(), task.name(), task.status(),
-                task.creatorId(), startTime, endTime, task.createdTime());
+                task.creatorId(), startTime, endTime, task.createdTime(),
+                task.departmentId(), task.responsibleUserId());
     }
 
     public static TaskSummaryResponse of(Task task, Instant startTime, Instant endTime) {

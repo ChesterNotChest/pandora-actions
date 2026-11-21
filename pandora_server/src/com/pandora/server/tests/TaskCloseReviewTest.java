@@ -61,9 +61,7 @@ class TaskCloseReviewTest {
         conflict(() -> fixture.service.edit(员工, id, editRequest("改审批内容", at(2), at(6))));
         conflict(() -> fixture.service.resubmit(员工, id, editRequest("重提", at(2), at(6))));
         conflict(() -> fixture.service.replaceAssignees(员工, id, List.of()));
-        conflict(() -> fixture.service.disable(员工, id));
         assertEquals(pending, fixture.service.detail(员工, id));
-        assertFalse(fixture.repository.findByIdAndDisabledFalse(id).orElseThrow().isDisabled());
         assertEquals(TaskStatus.TO_BE_CLOSED, fixture.service.list(
                 员工, List.of(TaskStatus.TO_BE_CLOSED), 0, 20).items().get(0).status());
     }

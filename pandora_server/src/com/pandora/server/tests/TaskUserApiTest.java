@@ -12,7 +12,6 @@ import com.pandora.server.schema.TaskStatus;
 import com.pandora.server.services.ApiException;
 import com.pandora.server.services.PermissionEvaluator.UserFact;
 import com.pandora.server.services.PermissionService;
-import com.pandora.server.services.RelationReadGate;
 import com.pandora.server.services.TaskService;
 import com.pandora.server.services.TaskUserService;
 import org.junit.jupiter.api.BeforeEach;
@@ -66,7 +65,10 @@ class TaskUserApiTest {
             TaskStatus.IN_PROGRESS,
             员工,
             Instant.parse("2026-10-01T01:00:00Z"),
-            Instant.parse("2026-10-05T01:00:00Z"));
+            Instant.parse("2026-10-05T01:00:00Z"),
+            Instant.parse("2026-10-01T01:00:00Z"),
+            10,
+            员工);
 
     @Autowired
     private MockMvc mockMvc;
@@ -79,9 +81,6 @@ class TaskUserApiTest {
 
     @MockitoBean
     private PermissionService permissions;
-
-    @MockitoBean
-    private RelationReadGate relationReadGate;
 
     @BeforeEach
     void authenticate() {
@@ -185,6 +184,8 @@ class TaskUserApiTest {
                 "写周报",
                 "详情",
                 TaskStatus.PENDING_REVIEW,
+                员工,
+                10,
                 员工,
                 Instant.parse("2026-10-01T01:00:00Z"),
                 Instant.parse("2026-10-05T01:00:00Z"),

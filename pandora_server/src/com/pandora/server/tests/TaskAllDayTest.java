@@ -47,7 +47,7 @@ class TaskAllDayTest {
         assertEquals(utc("2026-10-23T16:00:00Z"), detail.startTime());
         assertEquals(utc("2026-10-24T15:59:59.999Z"), detail.endTime());
 
-        Task stored = fixture.repository.findByIdAndDisabledFalse(detail.id()).orElseThrow();
+        Task stored = fixture.repository.findById(detail.id()).orElseThrow();
         assertTrue(stored.isAllDay());
         assertEquals(utc("2026-10-24T06:30:00Z"), stored.getStartTime(),
                 "数据库保存提交值，不做写时归整");
@@ -136,7 +136,7 @@ class TaskAllDayTest {
         fixture.service.edit(TaskFixture.管理员, created.id(),
                 TaskFixture.editRequest("只改名字", created.startTime(), created.endTime(), true));
 
-        Task stored = fixture.repository.findByIdAndDisabledFalse(created.id()).orElseThrow();
+        Task stored = fixture.repository.findById(created.id()).orElseThrow();
         assertEquals(utc("2026-10-24T06:30:00Z"), stored.getStartTime(),
                 "写回时必须沿用库内时分，不能把 00:00 落库");
         assertEquals(utc("2026-10-24T07:30:00Z"), stored.getEndTime());
@@ -159,7 +159,7 @@ class TaskAllDayTest {
         fixture.service.edit(TaskFixture.管理员, created.id(),
                 TaskFixture.editRequest("改到后天", newStart, newEnd, true));
 
-        Task stored = fixture.repository.findByIdAndDisabledFalse(created.id()).orElseThrow();
+        Task stored = fixture.repository.findById(created.id()).orElseThrow();
         assertEquals(utc("2026-10-26T06:30:00Z"), stored.getStartTime());
         assertEquals(utc("2026-10-26T07:30:00Z"), stored.getEndTime());
     }
@@ -177,7 +177,7 @@ class TaskAllDayTest {
         Instant end = utc("2026-10-26T15:59:59.999Z");
         fixture.service.edit(TaskFixture.管理员, created.id(),
                 TaskFixture.editRequest("新日期", start, end, true));
-        Task stored = fixture.repository.findByIdAndDisabledFalse(created.id()).orElseThrow();
+        Task stored = fixture.repository.findById(created.id()).orElseThrow();
         assertEquals(utc("2026-10-26T06:30:25.123Z"), stored.getStartTime());
         assertEquals(utc("2026-10-26T07:30:45.987Z"), stored.getEndTime());
         ApiException failure = assertThrows(ApiException.class, () -> fixture.service.edit(

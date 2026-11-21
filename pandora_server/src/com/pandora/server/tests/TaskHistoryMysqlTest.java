@@ -1,6 +1,7 @@
 package com.pandora.server.tests;
 
 import com.pandora.server.requests.TaskHistoryDtos.*;
+import com.pandora.server.repositories.TaskRepository;
 import com.pandora.server.requests.TagWrite;
 import com.pandora.server.requests.TagView;
 import com.pandora.server.schema.*;
@@ -33,6 +34,8 @@ import static org.junit.jupiter.api.Assertions.*;
 class TaskHistoryMysqlTest {
     @Autowired TaskHistoryService history;
     @Autowired TaskService tasks;
+    @Autowired TaskRepository taskRepository;
+    @Autowired TaskResponsibleSuccession succession;
     @Autowired TagService tags;
     @Autowired JdbcTemplate jdbc;
     @Autowired ModuleTestConfiguration.TestUsers users;
@@ -356,6 +359,336 @@ class TaskHistoryMysqlTest {
     }
     // 修改输入：改本方法员工 tasks.create 的 TaskFixture.createRequest("员工原文",at(8),at(10),...) 与 tasks.edit 的 TaskFixture.editRequest("员工新版本",at(9),at(11))，以及 restore 的关系开关。
     // 员工由 user(Role.EMPLOYEE) 经 ModuleTestConfiguration/TestDatabaseFixtures 创建；source 的旧版本状态 PENDING_REVIEW 由上述创建/编辑决定。
+    @Test void responsibleSuccessionAppendsExactlyOneVersion() {
+        SuccessionFixture fixture = successionFixture(true);
+        long id = seedSuccessionTask(fixture, TaskStatus.PENDING_REVIEW, fixture.employee.id());
+        jdbc.update("insert into task_user(task_id,user_id,display_order,disabled) values (?,?,1,0)",
+                id, fixture.head.id());
+        jdbc.update("update app_user set status='DISABLED' where user_id=?", fixture.employee.id());
+
+        var changed = succession.succeedIfInvalid(id, fixture.head.id());
+        assertTrue(changed.changed());
+        assertEquals(fixture.head.id(), changed.responsibleUserId());
+        assertEquals(fixture.head.id(), responsibleOf(id));
+        assertEquals("PENDING_REVIEW", statusOf(id));
+        assertNull(completedOf(id));
+        assertEquals(0L, revisionOf(id), "顺延不增加 Notification 轮次");
+        assertEquals(1, versionCount(id));
+        String snapshot = latestSnapshot(id);
+        assertTrue(snapshot.contains("\"departmentId\":" + fixture.departmentId));
+        assertTrue(snapshot.contains("\"responsibleUserId\":" + fixture.head.id()));
+        assertEquals(1, jdbc.queryForObject(
+                "select count(*) from task_user where task_id=? and user_id=? and disabled=0 and display_order=1",
+                Integer.class, id, fixture.head.id()), "普通关联与展示顺序保持");
+
+        jdbc.update("update app_user set status='ENABLED', team_id=null where user_id=?",
+                fixture.employee.id());
+        long sameDepartment = seedSuccessionTask(fixture, TaskStatus.IN_PROGRESS,
+                fixture.employee.id());
+        assertEquals(TaskResponsibleSuccession.Outcome.UNCHANGED,
+                succession.succeedIfInvalid(sameDepartment, fixture.head.id()).outcome(),
+                "同部门换组不换负责人");
+        assertEquals(0, versionCount(sameDepartment));
+        assertEquals(fixture.employee.id(), responsibleOf(sameDepartment));
+
+        long rootOwned = seedSuccessionTask(fixture, TaskStatus.IN_PROGRESS, admin.id());
+        assertEquals(TaskResponsibleSuccession.Outcome.UNCHANGED,
+                succession.succeedIfInvalid(rootOwned, fixture.head.id()).outcome(),
+                "在职根负责人仍是有效负责人");
+        assertEquals(0, versionCount(rootOwned));
+
+        var replay = succession.succeedIfInvalid(id, fixture.head.id());
+        assertEquals(TaskResponsibleSuccession.Outcome.UNCHANGED, replay.outcome());
+        assertEquals(1, versionCount(id), "重复调用不追加版本");
+        assertEquals(snapshot, latestSnapshot(id), "已有版本不被改写");
+        assertEquals(fixture.head.id(), responsibleOf(id), "老负责人复职不抢回负责人");
+    }
+
+    @Test void responsibleSuccessionFallsBackToFounderAndFailureRollsBack() {
+        SuccessionFixture fixture = successionFixture(false);
+        long id = seedSuccessionTask(fixture, TaskStatus.IN_PROGRESS, fixture.employee.id());
+        jdbc.update("update app_user set status='DISABLED' where user_id=?", fixture.employee.id());
+
+        var changed = succession.succeedIfInvalid(id, fixture.head.id());
+        assertTrue(changed.changed());
+        assertEquals(fixture.founder.id(), responsibleOf(id), "无部门负责人时由创始人接任");
+        assertEquals(1, versionCount(id));
+
+        long failed = seedSuccessionTask(fixture, TaskStatus.IN_PROGRESS, fixture.employee.id());
+        assertThrows(IllegalStateException.class,
+                () -> succession.succeedIfInvalid(failed, Long.MAX_VALUE));
+        assertEquals(fixture.employee.id(), responsibleOf(failed), "版本失败必须整体回滚负责人");
+        assertEquals(0, versionCount(failed), "版本失败不留下半写");
+    }
+
+    @Test void completedAndArchivedTasksAreSkippedAndConcurrentReplayAppendsOneVersion() throws Exception {
+        SuccessionFixture fixture = successionFixture(true);
+        long completed = seedSuccessionTask(fixture, TaskStatus.CLOSED, fixture.employee.id());
+        jdbc.update("update app_user set status='DISABLED' where user_id=?", fixture.employee.id());
+        assertEquals(TaskResponsibleSuccession.Outcome.SKIPPED,
+                succession.succeedIfInvalid(completed, fixture.head.id()).outcome());
+        assertEquals(fixture.employee.id(), responsibleOf(completed));
+        assertEquals(0, versionCount(completed));
+
+        long archivedTask = seedSuccessionTask(fixture, TaskStatus.IN_PROGRESS, fixture.employee.id());
+        jdbc.update("update department set status='DISABLED' where dept_id=?", fixture.departmentId);
+        assertEquals(TaskResponsibleSuccession.Outcome.SKIPPED,
+                succession.succeedIfInvalid(archivedTask, fixture.head.id()).outcome());
+        assertEquals(fixture.employee.id(), responsibleOf(archivedTask));
+        assertEquals(0, versionCount(archivedTask));
+        jdbc.update("update department set status='ENABLED' where dept_id=?", fixture.departmentId);
+
+        long concurrent = seedSuccessionTask(fixture, TaskStatus.IN_PROGRESS, fixture.employee.id());
+        java.util.concurrent.CountDownLatch ready = new java.util.concurrent.CountDownLatch(2);
+        java.util.concurrent.CountDownLatch start = new java.util.concurrent.CountDownLatch(1);
+        java.util.concurrent.ExecutorService pool =
+                java.util.concurrent.Executors.newFixedThreadPool(2);
+        try {
+            java.util.concurrent.Callable<String> call = () -> {
+                ready.countDown();
+                start.await(10, java.util.concurrent.TimeUnit.SECONDS);
+                try {
+                    return succession.succeedIfInvalid(concurrent, fixture.head.id()).outcome().name();
+                } catch (ApiException conflict) {
+                    return "CONFLICT";
+                }
+            };
+            var first = pool.submit(call);
+            var second = pool.submit(call);
+            assertTrue(ready.await(10, java.util.concurrent.TimeUnit.SECONDS));
+            start.countDown();
+            List<String> outcomes = List.of(first.get(20, java.util.concurrent.TimeUnit.SECONDS),
+                    second.get(20, java.util.concurrent.TimeUnit.SECONDS));
+            assertEquals(1, outcomes.stream().filter("CHANGED"::equals).count(),
+                    "并发只允许一个实际顺延");
+            assertEquals(1, versionCount(concurrent), "并发重放只追加一条版本");
+            assertEquals(fixture.head.id(), responsibleOf(concurrent));
+        } finally {
+            pool.shutdownNow();
+        }
+    }
+
+    private SuccessionFixture successionFixture(boolean withLeader) {
+        int departmentId = java.util.concurrent.ThreadLocalRandom.current().nextInt(20_000, 90_000);
+        int teamId = departmentId + 1;
+        var head = user(Role.DEPARTMENT_HEAD);
+        var employee = user(Role.EMPLOYEE);
+        var founder = user(Role.FOUNDER);
+        jdbc.update("update app_user set department_id=?, team_id=null, position_name='部门老总' where user_id=?",
+                departmentId, head.id());
+        jdbc.update("update app_user set department_id=?, team_id=?, position_name='员工' where user_id=?",
+                departmentId, teamId, employee.id());
+        jdbc.update("update app_user set department_id=null, team_id=null, position_name='创始人' where user_id=?",
+                founder.id());
+        jdbc.update("insert into department(dept_id,dept_name,leader_id,status) values (?,?,?,?)",
+                departmentId, "顺延部", withLeader ? head.id() : null, "ENABLED");
+        jdbc.update("insert into team(team_id,team_name,dept_id,leader_id,status) values (?,?,?,?,?)",
+                teamId, "顺延组", departmentId, head.id(), "ENABLED");
+        return new SuccessionFixture(head, employee, founder, departmentId, teamId);
+    }
+
+    private long seedSuccessionTask(SuccessionFixture fixture, TaskStatus status, long responsible) {
+        Task task = taskRepository.save(Task.create(
+                "顺延-" + UUID.randomUUID(), "详情", fixture.employee.id(),
+                fixture.departmentId, responsible,
+                at(8).toInstant(java.time.ZoneOffset.ofHours(8)),
+                at(10).toInstant(java.time.ZoneOffset.ofHours(8)),
+                status, at(7).toInstant(java.time.ZoneOffset.ofHours(8))));
+        taskIds.add(task.getId());
+        return task.getId();
+    }
+
+    private long responsibleOf(long taskId) {
+        return jdbc.queryForObject("select responsible_user_id from task where id=?", Long.class, taskId);
+    }
+
+    private String statusOf(long taskId) {
+        return jdbc.queryForObject("select status from task where id=?", String.class, taskId);
+    }
+
+    private java.time.Instant completedOf(long taskId) {
+        java.sql.Timestamp value = jdbc.queryForObject(
+                "select completed_time from task where id=?", java.sql.Timestamp.class, taskId);
+        return value == null ? null : value.toInstant();
+    }
+
+    private long revisionOf(long taskId) {
+        return jdbc.queryForObject("select notification_revision from task where id=?", Long.class, taskId);
+    }
+
+    private long versionCount(long taskId) {
+        return jdbc.queryForObject("select count(*) from task_version where task_id=?", Long.class, taskId);
+    }
+
+    private String latestSnapshot(long taskId) {
+        return jdbc.queryForObject("select snapshot_json from task_version where task_id=? "
+                + "order by version_no desc limit 1", String.class, taskId);
+    }
+
+    private record SuccessionFixture(UserFact head, UserFact employee, UserFact founder,
+                                     int departmentId, int teamId) {
+    }
+
+    @Test void restoreRequiresAdminAndCurrentResponsibleWhileArchiveUsesDedicatedReadOnlyRoute() {
+        SuccessionFixture fixture = successionFixture(true);
+        UserFact founderActor = new UserFact(fixture.founder.id(), Role.FOUNDER);
+
+        long adminTask = tasks.create(admin.id(), TaskFixture.createRequest(
+                "管理员任务", at(8), at(10), null, fixture.departmentId)).task().id();
+        taskIds.add(adminTask);
+        tasks.edit(admin.id(), adminTask, TaskFixture.editRequest("管理员第二版", at(9), at(11)));
+        assertEquals(1, history.tasks(admin, "管理员", 0, 20).total(),
+                "普通历史目录也必须经 TaskRepository 当前边界 getter");
+        var versions = history.versions(admin, adminTask, 0, 20).items();
+        long oldest = versions.get(versions.size() - 1).id();
+        var restoreView = history.detail(admin, adminTask, oldest);
+        assertTrue(restoreView.canRestore(), "管理员本人负责且可编辑的任务可恢复");
+        history.restore(admin, adminTask, new TaskHistoryRestoreRequest(
+                oldest, restoreView.currentToken(), false, false));
+        assertEquals("管理员任务", history.detail(admin, adminTask, oldest).snapshot().name());
+        assertEquals(3, count(adminTask), "恢复只追加一个新版本");
+
+        long employeeTask = tasks.create(fixture.employee.id(), TaskFixture.createRequest(
+                "员工任务", at(8), at(10), null, fixture.departmentId)).task().id();
+        taskIds.add(employeeTask);
+        tasks.edit(fixture.employee.id(), employeeTask,
+                TaskFixture.editRequest("员工第二版", at(9), at(11)));
+        var employeeVersions = history.versions(admin, employeeTask, 0, 20).items();
+        long employeeOldest = employeeVersions.get(employeeVersions.size() - 1).id();
+        var employeeView = history.detail(admin, employeeTask, employeeOldest);
+        assertFalse(employeeView.canRestore(), "非当前负责人的管理员只能读历史");
+        BusinessException denied = assertThrows(BusinessException.class,
+                () -> history.restore(admin, employeeTask, new TaskHistoryRestoreRequest(
+                        employeeOldest, employeeView.currentToken(), false, false)));
+        assertEquals("FORBIDDEN", denied.code());
+
+        tasks.review(founderActor.id(), adminTask,
+                com.pandora.server.requests.TaskReviewRequest.ReviewDecision.ACCEPT);
+        tasks.terminate(admin.id(), adminTask);
+        tasks.review(founderActor.id(), adminTask,
+                com.pandora.server.requests.TaskReviewRequest.ReviewDecision.ACCEPT);
+        var closedView = history.detail(admin, adminTask, oldest);
+        assertFalse(closedView.canRestore(), "已完成任务不可恢复");
+        BusinessException closed = assertThrows(BusinessException.class,
+                () -> history.restore(admin, adminTask, new TaskHistoryRestoreRequest(
+                        oldest, closedView.currentToken(), false, false)));
+        assertEquals("STATE_CONFLICT", closed.code());
+
+        int archivedDept = fixture.departmentId + 500;
+        jdbc.update("insert into department(dept_id,dept_name,leader_id,status) values (?,?,?,?)",
+                archivedDept, "归档部", fixture.head.id(), "ENABLED");
+        long archivedId = tasks.create(admin.id(), TaskFixture.createRequest(
+                "归档历史", at(8), at(10), null, archivedDept)).task().id();
+        taskIds.add(archivedId);
+        jdbc.update("update department set status='DISABLED' where dept_id=?", archivedDept);
+
+        assertEquals(1, history.archivedTasks(admin, "归档", 0, 20).total());
+        assertThrows(BusinessException.class,
+                () -> history.archivedTasks(founderActor, null, 0, 20));
+        assertThrows(BusinessException.class, () -> history.versions(admin, archivedId, 0, 20));
+        var archivedVersions = history.archivedVersions(admin, archivedId, 0, 20);
+        assertEquals(1, archivedVersions.items().size());
+        var archivedDetail = history.archivedDetail(
+                admin, archivedId, archivedVersions.items().get(0).id());
+        assertFalse(archivedDetail.canRestore(), "归档历史永远只读");
+        assertEquals("归档历史", archivedDetail.snapshot().name());
+        assertThrows(BusinessException.class, () -> history.archivedVersions(
+                founderActor, archivedId, 0, 20));
+    }
+
+    @Test void restoreOldUnknownOwnershipKeepsCurrentDepartmentAndResponsible() {
+        SuccessionFixture fixture = successionFixture(true);
+        long id = tasks.create(admin.id(), TaskFixture.createRequest(
+                "未知归属原版", at(8), at(10), null, fixture.departmentId)).task().id();
+        taskIds.add(id);
+        tasks.edit(admin.id(), id, TaskFixture.editRequest("未知归属新版", at(9), at(11)));
+        Task current = taskRepository.findById(id).orElseThrow();
+        var unknown = new TaskHistorySnapshot(
+                "未知归属恢复", "历史内容", current.getStartTime().toString(),
+                current.getEndTime().toString(), false, "PENDING_REVIEW", null,
+                admin.id(), "管理员", current.getCreatedTime().toString(),
+                null, null, false, List.of(), List.of());
+        long versionNo = jdbc.queryForObject(
+                "select max(version_no) from task_version where task_id=?", Long.class, id) + 1;
+        jdbc.update("insert into task_version(task_id,version_no,recorded_at,actor_user_id,actor_name,"
+                        + "action_code,change_summary,snapshot_json,content_hash) values (?,?,now(),?,?,?,?,?,?)",
+                id, versionNo, admin.id(), "管理员", "TASK_CREATE", "未知归属",
+                recorder.encode(unknown), recorder.token(unknown));
+        long unknownId = jdbc.queryForObject(
+                "select id from task_version where task_id=? and version_no=?", Long.class, id, versionNo);
+        tasks.edit(admin.id(), id, TaskFixture.editRequest("未知归属后续", at(10), at(12)));
+
+        var view = history.detail(admin, id, unknownId);
+        assertTrue(view.canRestore());
+        history.restore(admin, id, new TaskHistoryRestoreRequest(
+                unknownId, view.currentToken(), false, false));
+
+        Task after = taskRepository.findById(id).orElseThrow();
+        assertEquals(fixture.departmentId, after.getDepartmentId());
+        assertEquals(admin.id(), after.getResponsibleUserId());
+        assertEquals("未知归属恢复", after.getName());
+    }
+
+    @Test void restoreFailureRollsBackAndConcurrentSameTokenHasSingleWinner() throws Exception {
+        SuccessionFixture fixture = successionFixture(true);
+        long failed = tasks.create(admin.id(), TaskFixture.createRequest(
+                "失败恢复原版", at(8), at(10), null, fixture.departmentId)).task().id();
+        taskIds.add(failed);
+        tasks.edit(admin.id(), failed, TaskFixture.editRequest("失败恢复新版", at(9), at(11)));
+        var failedVersions = history.versions(admin, failed, 0, 20).items();
+        var failedSource = history.detail(admin, failed, failedVersions.get(1).id());
+        long before = count(failed);
+        doThrow(new IllegalStateException("forced restore version failure"))
+                .when(recorder).record(anyLong(), eq(AuditAction.TASK_RESTORE), eq(failed), anyLong());
+        assertThrows(IllegalStateException.class, () -> history.restore(admin, failed,
+                new TaskHistoryRestoreRequest(failedSource.version().id(),
+                        failedSource.currentToken(), false, false)));
+        assertEquals(before, count(failed), "失败不追加版本");
+        assertEquals("失败恢复新版",
+                history.detail(admin, failed, failedVersions.get(0).id()).snapshot().name(),
+                "失败恢复不能留下内容半写");
+        reset(recorder);
+
+        long concurrent = tasks.create(admin.id(), TaskFixture.createRequest(
+                "并发恢复原版", at(8), at(10), null, fixture.departmentId)).task().id();
+        taskIds.add(concurrent);
+        tasks.edit(admin.id(), concurrent, TaskFixture.editRequest("并发恢复新版", at(9), at(11)));
+        var concurrentVersions = history.versions(admin, concurrent, 0, 20).items();
+        var source = history.detail(admin, concurrent, concurrentVersions.get(1).id());
+        var request = new TaskHistoryRestoreRequest(source.version().id(),
+                source.currentToken(), false, false);
+        java.util.concurrent.CountDownLatch ready = new java.util.concurrent.CountDownLatch(2);
+        java.util.concurrent.CountDownLatch start = new java.util.concurrent.CountDownLatch(1);
+        java.util.concurrent.ExecutorService pool =
+                java.util.concurrent.Executors.newFixedThreadPool(2);
+        try {
+            java.util.concurrent.Callable<Boolean> call = () -> {
+                ready.countDown();
+                start.await(10, java.util.concurrent.TimeUnit.SECONDS);
+                try {
+                    history.restore(admin, concurrent, request);
+                    return true;
+                } catch (BusinessException conflict) {
+                    return false;
+                }
+            };
+            var first = pool.submit(call);
+            var second = pool.submit(call);
+            assertTrue(ready.await(10, java.util.concurrent.TimeUnit.SECONDS));
+            start.countDown();
+            long winners = List.of(first.get(20, java.util.concurrent.TimeUnit.SECONDS),
+                    second.get(20, java.util.concurrent.TimeUnit.SECONDS)).stream()
+                    .filter(Boolean::booleanValue).count();
+            assertEquals(1, winners, "同一 token 并发恢复只允许一个成功");
+            assertEquals(3, count(concurrent), "并发恢复只追加一个新版本");
+            long latest = history.versions(admin, concurrent, 0, 20).items().get(0).id();
+            assertEquals("并发恢复原版",
+                    history.detail(admin, concurrent, latest).snapshot().name());
+        } finally {
+            pool.shutdownNow();
+        }
+    }
+
     @Test void administratorRestoreOfEmployeeTaskUsesActorExemptionOnce() {
         var employee=user(Role.EMPLOYEE);
         long id=tasks.create(employee.id(),TaskFixture.createRequest("员工原文",at(8),at(10),List.of())).task().id();

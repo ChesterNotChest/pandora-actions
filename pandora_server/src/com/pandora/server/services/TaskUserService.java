@@ -7,6 +7,7 @@ import com.pandora.server.requests.PageResult;
 import com.pandora.server.requests.PersonalTopTaskResponse;
 import com.pandora.server.requests.PersonalTopTasksRequest;
 import com.pandora.server.requests.TaskAccessSnapshot;
+import com.pandora.server.requests.TaskListRow;
 import com.pandora.server.requests.TaskSummaryResponse;
 import com.pandora.server.schema.Task;
 import com.pandora.server.schema.TaskStatus;
@@ -37,8 +38,8 @@ import java.util.Set;
  *
  * <p>本类持有事务边界，控制器只做请求接入。三条不变量：
  * <ol>
- *   <li><b>关联写入不改变任务状态。</b>关联人不是任务的内容字段，写入它不触发审核，
- *       也不因任务已通过而重审；已完成任务不允许写入关联人。</li>
+ *   <li><b>本服务不直接改写任务状态或调用审核。</b>关联人实际变化由任务门面按既有
+ *       提交/审核规则重判；已完成或归档任务不允许写入关联人，本服务自身不回写状态。</li>
  *   <li><b>个人名单只改本人关系行的展示顺序。</b>不要求任务增改权限，不改变任务状态，
  *       不删除关联事实；取消展示只清空顺序。</li>
  *   <li><b>移除关联与清空展示顺序在同一个对象操作里完成</b>（{@link TaskUser#disable()}），
@@ -83,27 +84,6 @@ public class TaskUserService {
     private final AdminAuditRecorder audit;
     private final TaskNotificationService notifications;
 
-    /** 既有直接构造测试兼容；生产装配使用带审计的构造器。 */
-    @Deprecated
-    public TaskUserService(TaskUserRepository repository,
-                           TaskRepository taskRepository,
-                           TaskPermission taskPermission,
-                           OrganizationFacts organizationFacts,
-                           BusinessTime time,
-                           UserLifecycleLockPort userLifecycleLock, TagProjection tags) {
-        this(repository, taskRepository, taskPermission, organizationFacts, time,
-                userLifecycleLock, tags, AdminAuditRecorder.NOOP);
-    }
-
-    public TaskUserService(TaskUserRepository repository,
-                           TaskRepository taskRepository,
-                           TaskPermission taskPermission,
-                           OrganizationFacts organizationFacts,
-                           BusinessTime time,
-                           UserLifecycleLockPort userLifecycleLock, TagProjection tags,
-                           AdminAuditRecorder audit) {
-        this(repository,taskRepository,taskPermission,organizationFacts,time,userLifecycleLock,tags,audit,null);
-    }
     @Autowired
     public TaskUserService(TaskUserRepository repository, TaskRepository taskRepository,
                            TaskPermission taskPermission, OrganizationFacts organizationFacts,
@@ -130,7 +110,7 @@ public class TaskUserService {
      * 先锁任务再锁用户，否则会与离职清理形成跨资源环。
      *
      * <p>锁用户前先用<b>投影快照</b>做权限与状态预检，不加载 {@link Task} 实体；任务行锁后
-     * 再用带行锁的同一投影复核，防止等锁期间任务被关闭或删除。既有关联用户一并锁定，
+     * 再用带行锁的同一投影复核，防止等锁期间任务被关闭或归档。既有关联用户一并锁定，
      * 是为了让“本次要移除的旧关联”也参与同一锁序，而不是只锁请求里的新用户。
      *
      * <p><b>比较也在任务行锁内完成</b>：替换前集合来自加锁读取，替换后集合来自同一批
@@ -152,7 +132,8 @@ public class TaskUserService {
     public AssigneeReplacement replaceAssignees(long actorId, long taskId, List<Long> userIds) {
         TaskAccessSnapshot snapshot = taskRepository.findAccessSnapshotById(taskId)
                 .orElseThrow(ApiException::taskNotFound);
-        if (!taskPermission.canEdit(actorId, snapshot.id(), snapshot.creatorId())) {
+        if (!taskPermission.isCurrentResponsible(actorId, snapshot.departmentId(),
+                snapshot.responsibleUserId())) {
             throw ApiException.forbidden();
         }
         if (snapshot.status() == TaskStatus.CLOSED || snapshot.status() == TaskStatus.TO_BE_CLOSED) {
@@ -163,7 +144,8 @@ public class TaskUserService {
 
         TaskAccessSnapshot locked = taskRepository.findAccessSnapshotByIdForUpdate(taskId)
                 .orElseThrow(ApiException::taskNotFound);
-        if (!taskPermission.canEdit(actorId, locked.id(), locked.creatorId())) {
+        if (!taskPermission.isCurrentResponsible(actorId, locked.departmentId(),
+                locked.responsibleUserId())) {
             throw ApiException.forbidden();
         }
         if (locked.status() == TaskStatus.CLOSED || locked.status() == TaskStatus.TO_BE_CLOSED) {
@@ -253,7 +235,7 @@ public class TaskUserService {
     @Transactional(readOnly = true)
     public List<Long> listAssigneeIds(long actorId, long taskId) {
         Task task = requireTask(taskId);
-        if (!taskPermission.canView(actorId, task.getId(), task.getCreatorId())) {
+        if (!taskPermission.canView(actorId, task)) {
             throw ApiException.forbidden();
         }
         return listAssigneeIds(taskId);
@@ -296,7 +278,7 @@ public class TaskUserService {
      */
     @Transactional(readOnly = true)
     public List<TaskSummaryResponse> homeTopTen(long actorId) {
-        Page<Task> found = assignedTasks(actorId, PageRequest.of(0, PERSONAL_TOP_LIMIT));
+        Page<TaskListRow> found = assignedRows(actorId, PageRequest.of(0, PERSONAL_TOP_LIMIT));
         return tags.summaries(found.getContent().stream()
                 .map(this::summary)
                 .toList());
@@ -310,9 +292,9 @@ public class TaskUserService {
      * 因此今天上午 8 点的任务在上午 10 点查询时仍然入选；昨天 23:59 的任务不入选。
      * 边界日来自 {@link BusinessTime}，与任务模块共用业务时区（默认 +08:00）。
      *
-     * <p>只展示进行中任务，待审核、已驳回与已完成都不进入本场景；任务逻辑删除、关联
-     * 失效或无查看权限同样排除。状态、日期、权限过滤与排序先于十条上限在同一条 SQL
-     * 内完成（过滤先于 limit），不足十条返回实际条数，不补假数据。
+     * <p>只展示进行中任务，待审核、已驳回与已完成都不进入本场景；已完成、归档、
+     * 关联失效或无查看权限同样排除。状态、日期、权限过滤与排序先于十条上限在同一条
+     * SQL 内完成（过滤先于 limit），不足十条返回实际条数，不补假数据。
      *
      * <p>本方法<b>不改变</b> {@link #homeTopTen(long)}：左下「本人关联任务」仍按任务模块
      * 的四键排序（进行中优先），本方法只服务右上「公司十大任务」的截止时间口径。
@@ -325,18 +307,13 @@ public class TaskUserService {
             return List.of();
         }
 
-        List<Task> found;
         PageRequest limit = PageRequest.of(0, UPCOMING_HOME_LIMIT);
-        if (scope.unrestricted() || scope.associationOf(actorId)) {
-            // 本人关联本身已满足 hie/slf 的关联事实一侧；集合仍只含本人有效关联。
-            found = repository.findUpcomingAssignedTasksOrderedByDeadline(actorId, from, limit);
-        } else if (scope.creatorIds().isEmpty()) {
-            return List.of();
-        } else {
-            // crt 等只看创建者的准则：关联条件仍保留，权限范围在同一 SQL 内收窄。
-            found = repository.findUpcomingAssignedTasksForCreatorsOrderedByDeadline(
-                    actorId, scope.creatorIds(), from, limit);
-        }
+        List<TaskListRow> found = taskRepository.findUpcomingAssignedRowsFiltered(
+                scope.kind() == TaskViewScope.Kind.ALL,
+                scope.kind() == TaskViewScope.Kind.DEPARTMENT,
+                scope.kind() == TaskViewScope.Kind.TEAM,
+                scope.departmentId() == null ? -1 : scope.departmentId(),
+                scope.teamMemberIds(), actorId, from, limit);
         return tags.summaries(found.stream()
                 .map(this::summary)
                 .toList());
@@ -351,7 +328,7 @@ public class TaskUserService {
     @Transactional(readOnly = true)
     public PageResult<TaskSummaryResponse> candidateTasks(long actorId, int page, int size) {
         Paging.requireValid(page, size);
-        Page<Task> found = assignedTasks(actorId, PageRequest.of(page, size));
+        Page<TaskListRow> found = assignedRows(actorId, PageRequest.of(page, size));
         List<TaskSummaryResponse> items = found.getContent().stream()
                 .map(this::summary)
                 .toList();
@@ -363,20 +340,20 @@ public class TaskUserService {
     /**
      * 本人已保存的名单，按展示顺序升序。
      *
-     * <p>任务已逻辑删除或本人已无查看权限的条目不再展示；其关系行与展示顺序不在此清理
-     * —— 只有关联本身失效才清空顺序（规格的「关联失效清偏好」说的是关联，不是任务状态）。
+     * <p>任务已完成、已归档或本人当前已无查看权限的条目不再展示；其关系行与展示顺序
+     * 不在此清理——只有显式移除关联才清空顺序。
      */
     @Transactional(readOnly = true)
     public List<PersonalTopTaskResponse> personalTop(long actorId) {
         List<PersonalTopTaskResponse> entries = new ArrayList<>();
         for (TaskUser relation : repository
                 .findByUserIdAndDisplayOrderIsNotNullAndDisabledFalseOrderByDisplayOrderAsc(actorId)) {
-            Task task = taskRepository.findByIdAndDisabledFalse(relation.getTaskId()).orElse(null);
+            Task task = taskRepository.findById(relation.getTaskId()).orElse(null);
             if (task == null) {
                 continue;
             }
-            // 与详情共用同一个判定：关联人一侧也参与 hie/slf，crt 仍只认创建者。
-            if (!taskPermission.canView(actorId, task.getId(), task.getCreatorId())) {
+            // 与详情共用同一个查看锚点判定。
+            if (!taskPermission.canView(actorId, task)) {
                 continue;
             }
             entries.add(new PersonalTopTaskResponse(
@@ -394,6 +371,11 @@ public class TaskUserService {
         TaskTimes times = TaskTimes.of(
                 task.getStartTime(), task.getEndTime(), task.isAllDay(), time);
         return TaskSummaryResponse.of(task, times.startTime(), times.endTime());
+    }
+
+    private TaskSummaryResponse summary(TaskListRow row) {
+        TaskTimes times = TaskTimes.of(row.startTime(), row.endTime(), row.allDay(), time);
+        return TaskSummaryResponse.of(row, times.startTime(), times.endTime());
     }
 
     /**
@@ -419,9 +401,9 @@ public class TaskUserService {
                 TaskUser relation = repository.findByTaskIdAndUserId(entry.taskId(), actorId)
                         .filter(candidate -> !candidate.isDisabled())
                         .orElseThrow(ApiException::assignmentNotFound);
-                Task task = taskRepository.findByIdAndDisabledFalse(entry.taskId())
+                Task task = taskRepository.findById(entry.taskId())
                         .orElseThrow(ApiException::assignmentNotFound);
-                if (!taskPermission.canView(actorId, task.getId(), task.getCreatorId())) {
+                if (!taskPermission.canView(actorId, task)) {
                     throw ApiException.forbidden();
                 }
             }
@@ -557,28 +539,27 @@ public class TaskUserService {
     }
 
     private Task requireTask(long taskId) {
-        return taskRepository.findByIdAndDisabledFalse(taskId)
+        return taskRepository.findById(taskId)
                 .orElseThrow(ApiException::taskNotFound);
     }
 
     /**
-     * 本人可见范围内的关联任务；可见范围为空时直接返回空页，不发无意义的 IN 查询。
+     * 本人可见范围内的关联任务；可见范围为空时直接返回空页。
      *
-     * <p>这些查询已经限定「关联给操作者本人」。因此 `hie`/`slf` 下关联人一侧必然
-     * 成立（本人就是被关联的那个人），只需 `crt` 再按创建者收窄；过滤仍在仓储查询里
-     * 完成，分页与 {@code total} 不会被内存裁剪扭曲。
+     * <p>当前查看谓词、本人有效关联和归档边界进入同一条仓储查询，并在 count、
+     * 排序和 limit 之前完成，不在分页结果上二次过滤。
      */
-    private Page<Task> assignedTasks(long actorId, Pageable pageable) {
+    private Page<TaskListRow> assignedRows(long actorId, Pageable pageable) {
         TaskViewScope scope = taskPermission.viewScope(actorId);
         if (!scope.allowed()) {
             return new PageImpl<>(List.of(), pageable, 0);
         }
-        if (scope.unrestricted() || scope.associationOf(actorId)) {
-            return repository.findAssignedTasks(actorId, pageable);
-        }
-        if (scope.creatorIds().isEmpty()) {
-            return new PageImpl<>(List.of(), pageable, 0);
-        }
-        return repository.findAssignedTasksForCreators(actorId, scope.creatorIds(), pageable);
+        return taskRepository.findAssignedRowsFiltered(
+                List.of(TaskStatus.values()), TaskStatus.IN_PROGRESS,
+                scope.kind() == TaskViewScope.Kind.ALL,
+                scope.kind() == TaskViewScope.Kind.DEPARTMENT,
+                scope.kind() == TaskViewScope.Kind.TEAM,
+                scope.departmentId() == null ? -1 : scope.departmentId(),
+                scope.teamMemberIds(), actorId, pageable);
     }
 }

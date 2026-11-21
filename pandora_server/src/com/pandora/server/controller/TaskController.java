@@ -13,11 +13,9 @@ import com.pandora.server.schema.TaskStatus;
 import com.pandora.server.services.ApiException;
 import com.pandora.server.services.BusinessTime;
 import com.pandora.server.services.PermissionService;
-import com.pandora.server.services.RelationReadGate;
 import com.pandora.server.services.TaskService;
 import jakarta.validation.Valid;
 import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
@@ -34,23 +32,10 @@ import java.time.format.DateTimeParseException;
 import java.util.List;
 
 /**
- * 任务接口。
+ * 任务接口。只做请求接入与响应组装；权限、状态机与事务都在服务层。
  *
- * <p>本类<b>只做请求接入与响应组装</b>：不判资源权限、不判状态前提、不开事务。
- * 那三件事都在 {@link TaskService} 上 —— 控制器里出现权限分支，权限就会随接口数量
- * 各自实现一遍。
- *
- * <p>操作者身份取自共享认证边界：{@link PermissionService#currentActor(String)}
- * 经 {@code CurrentActorPort} 与 {@code UserFactsPort} 解析 {@code Authorization}
- * 凭据。控制器<b>不接受</b>任何客户端自报的用户标识；认证未接线时统一返回 401，
- * 不会把请求当成某个默认用户。
- *
- * <p>路径取 {@code /api/tasks}：资源名复数加 {@code /api} 前缀，与其他端点和静态资源
- * 分开命名空间。契约由本类派生并提交，两端客户端据此生成，不手写第二份。
- *
- * <p>见 openspec/specs/standard--backend-server-foundation/spec.md、
- * openspec/specs/backend--user/spec.md 与
- * openspec/specs/standard--backend-api-contract/spec.md。
+ * <p>任务没有独立 DELETE：逻辑删除等同经验收进入已完成，已完成是生命周期终点。
+ * 列表的创建人/负责人筛选只收窄可见集合，不授予任何权限。
  */
 @RestController
 @RequestMapping(TaskController.BASE_PATH)
@@ -58,19 +43,14 @@ public class TaskController {
 
     static final String BASE_PATH = "/api/tasks";
 
-    /** 共享认证凭据头；身份由服务端解析，不接收客户端自报的用户或角色。 */
     public static final String AUTHORIZATION_HEADER = "Authorization";
 
     private final TaskService taskService;
     private final PermissionService permissions;
-    private final RelationReadGate relationReadGate;
 
-    public TaskController(TaskService taskService,
-                          PermissionService permissions,
-                          RelationReadGate relationReadGate) {
+    public TaskController(TaskService taskService, PermissionService permissions) {
         this.taskService = taskService;
         this.permissions = permissions;
-        this.relationReadGate = relationReadGate;
     }
 
     @PostMapping
@@ -80,20 +60,6 @@ public class TaskController {
         return ApiResponse.ok(taskService.create(actorId(token), request));
     }
 
-    /**
-     * 集合读取。
-     *
-     * @param status     该调用场景已确认的状态边界；不传表示不限状态。
-     *                   待审核与已驳回不会因为排序需要被自动纳入
-     * @param keyword    可选关键词；trim 后为空不搜索，匹配任务名称/详情及有效关联人姓名/账号
-     * @param rangeStart 可选日期交集起点，ISO 本地日期时间；须与 rangeEnd 成对
-     * @param rangeEnd   可选日期交集终点，ISO 本地日期时间；须与 rangeStart 成对
-     * @param associatedOnly 可选；为 true 时只返回我是有效关联人（包括本人创建）的任务
-     * @param associatedUserId 可选；只返回该用户有效关联且查看者本来可见的任务，
-     *                         与 associatedOnly 互斥
-     * @param mineOnly   可选；为 true 时只返回我创建或我有效关联的任务（任务列表默认口径），
-     *                   仍在既有权限范围内收窄
-     */
     @GetMapping
     public ApiResponse<PageResult<TaskSummaryResponse>> list(
             @RequestHeader(name = AUTHORIZATION_HEADER, required = false) String token,
@@ -105,27 +71,22 @@ public class TaskController {
             @RequestParam(required = false) Long associatedUserId,
             @RequestParam(defaultValue = "false") boolean mineOnly,
             @RequestParam(defaultValue = "false") boolean personalOrder,
+            @RequestParam(required = false) Long creatorId,
+            @RequestParam(required = false) Long responsibleUserId,
+            @RequestParam(required = false) String eventType,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "20") int size) {
+        if (eventType != null) {
+            throw ApiException.validation("eventType", "eventType 不属于任务列表筛选契约");
+        }
         long actorId = actorId(token);
-        relationReadGate.reconcileBeforeRead(actorId);
         Instant start = parseDateTime(rangeStart, "rangeStart");
         Instant end = parseDateTime(rangeEnd, "rangeEnd");
-        if (personalOrder) {
-            return ApiResponse.ok(taskService.list(actorId, status, keyword, start, end,
-                    associatedOnly, associatedUserId, mineOnly, true, page, size));
-        }
-        return ApiResponse.ok(taskService.list(
-                actorId, status, keyword, start, end, associatedOnly, associatedUserId,
-                mineOnly, page, size));
+        return ApiResponse.ok(taskService.list(actorId, status, keyword, start, end,
+                associatedOnly, associatedUserId, mineOnly, personalOrder,
+                creatorId, responsibleUserId, page, size));
     }
 
-    /**
-     * 完成率。
-     *
-     * <p>聚合本身不带查看者收窄；入口仍要求已认证，匿名请求不返回统计结果。
-     * 路径写在 {@code {taskId}} 之前不影响匹配：字面量优先于路径变量。
-     */
     @GetMapping("/completion-rate")
     public ApiResponse<CompletionRateResponse> completionRate(
             @RequestHeader(name = AUTHORIZATION_HEADER, required = false) String token,
@@ -138,17 +99,7 @@ public class TaskController {
     public ApiResponse<TaskDetailResponse> detail(
             @RequestHeader(name = AUTHORIZATION_HEADER, required = false) String token,
             @PathVariable long taskId) {
-        long actorId = actorId(token);
-        relationReadGate.reconcileBeforeRead(actorId);
-        return ApiResponse.ok(taskService.detail(actorId, taskId));
-    }
-
-    @DeleteMapping("/{taskId}")
-    public ApiResponse<Void> disable(
-            @RequestHeader(name = AUTHORIZATION_HEADER, required = false) String token,
-            @PathVariable long taskId) {
-        taskService.disable(actorId(token), taskId);
-        return ApiResponse.ok();
+        return ApiResponse.ok(taskService.detail(actorId(token), taskId));
     }
 
     @PutMapping("/{taskId}")
@@ -160,13 +111,14 @@ public class TaskController {
     }
 
     @io.swagger.v3.oas.annotations.Operation(summary = "审核任务或关闭申请",
-            description = "PENDING_REVIEW 接受进入 IN_PROGRESS，驳回进入 REJECTED；TO_BE_CLOSED 接受进入 CLOSED 并记录完成时间，驳回恢复 IN_PROGRESS。")
+            description = "PENDING_REVIEW 接受进入 IN_PROGRESS，驳回进入 REJECTED；TO_BE_CLOSED 接受进入 CLOSED 并记录完成时间，驳回恢复 IN_PROGRESS。仅当前唯一审核人可执行。")
     @PostMapping("/{taskId}/review")
     public ApiResponse<TaskDetailResponse> review(
             @RequestHeader(name = AUTHORIZATION_HEADER, required = false) String token,
             @PathVariable long taskId,
             @Valid @RequestBody TaskReviewRequest request) {
-        return ApiResponse.ok(taskService.review(actorId(token), taskId, request.decision(), request.requestNotificationId()));
+        return ApiResponse.ok(taskService.review(actorId(token), taskId,
+                request.decision(), request.requestNotificationId()));
     }
 
     @PostMapping("/{taskId}/resubmit")
@@ -177,8 +129,8 @@ public class TaskController {
         return ApiResponse.ok(taskService.resubmit(actorId(token), taskId, request));
     }
 
-    @io.swagger.v3.oas.annotations.Operation(summary = "申请关闭任务",
-            description = "仅创建者可将 IN_PROGRESS 转为 TO_BE_CLOSED，不记录完成时间；由严格上级通过 review 审核。")
+    @io.swagger.v3.oas.annotations.Operation(summary = "申请验收任务",
+            description = "仅当前负责人可将 IN_PROGRESS 转为 TO_BE_CLOSED；实际操作者就是当前审核人时直接完成。")
     @PostMapping("/{taskId}/terminate")
     public ApiResponse<TaskDetailResponse> terminate(
             @RequestHeader(name = AUTHORIZATION_HEADER, required = false) String token,
@@ -186,12 +138,6 @@ public class TaskController {
         return ApiResponse.ok(taskService.terminate(actorId(token), taskId));
     }
 
-    /**
-     * 从共享认证边界取当前操作者。
-     *
-     * <p>凭据缺失、无效或用户已离职都由 {@link PermissionService} 映射为
-     * {@code UNAUTHENTICATED}；本类不做请求头数字解析。
-     */
     private long actorId(String token) {
         return permissions.currentActor(token).id();
     }
@@ -207,10 +153,6 @@ public class TaskController {
         }
     }
 
-    /**
-     * 任务筛选的日期参数与任务 startTime/endTime 使用同一带偏移 ISO 时刻形状。
-     * 空白按未提供处理；成对与先后顺序由服务层统一校验。
-     */
     private static Instant parseDateTime(String value, String field) {
         if (value == null || value.isBlank()) {
             return null;

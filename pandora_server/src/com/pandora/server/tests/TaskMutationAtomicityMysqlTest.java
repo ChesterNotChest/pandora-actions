@@ -223,40 +223,6 @@ class TaskMutationAtomicityMysqlTest {
     }
 
     @Test
-    @DisplayName("真实 MySQL：锁前任务已被删除的内容编辑返回 NOT_FOUND")
-    void editAfterConcurrentDeletionReturnsNotFound() throws Exception {
-        UserFact employee = user(Role.EMPLOYEE);
-        UserFact head = user(Role.DEPARTMENT_HEAD);
-        users.subordinate(head.id(), employee.id());
-        long id = createPending(employee);
-        tasks.review(head.id(), id, ReviewDecision.ACCEPT);
-
-        CountDownLatch editWaiting = new CountDownLatch(1);
-        CountDownLatch continueEdit = new CountDownLatch(1);
-        AtomicBoolean firstLockRead = new AtomicBoolean(true);
-        blockFirstLockRead(firstLockRead, editWaiting, continueEdit);
-
-        ExecutorService pool = Executors.newSingleThreadExecutor();
-        try {
-            Future<?> edit = pool.submit(() -> tasks.edit(employee.id(), id,
-                    TaskFixture.editRequest("删除后改名", TaskFixture.at(2), TaskFixture.at(6))));
-            assertTrue(editWaiting.await(10, TimeUnit.SECONDS), "编辑应停在锁读之前");
-            tasks.disable(employee.id(), id);
-            continueEdit.countDown();
-
-            ExecutionException failure = assertThrows(ExecutionException.class,
-                    () -> edit.get(20, TimeUnit.SECONDS));
-            ApiException cause = assertInstanceOf(ApiException.class, failure.getCause());
-            assertEquals(ErrorCode.NOT_FOUND, cause.getCode());
-            assertEquals(ErrorCode.NOT_FOUND,
-                    assertThrows(ApiException.class, () -> tasks.detail(employee.id(), id)).getCode());
-        } finally {
-            continueEdit.countDown();
-            pool.shutdownNow();
-        }
-    }
-
-    @Test
     @DisplayName("真实 MySQL：内容重判条件更新失败时内容与成功审计回滚，失败审计独立追加")
     void rejudgeFailureRollsBackContentAndAudit() {
         UserFact employee = user(Role.EMPLOYEE);
@@ -351,13 +317,13 @@ class TaskMutationAtomicityMysqlTest {
             }
             return realRepositoryAnswer.answer(invocation);
         };
-        doAnswer(answer).when(taskRepository).findByIdAndDisabledFalseForUpdate(anyLong());
+        doAnswer(answer).when(taskRepository).findByIdForUpdate(anyLong());
     }
 
     /** 恢复 spy 记录的原默认回答，由它把调用转发给真实 Spring Data 代理。 */
     private void restoreRepositoryDelegates() {
         doAnswer(realRepositoryAnswer).when(taskRepository)
-                .findByIdAndDisabledFalseForUpdate(anyLong());
+                .findByIdForUpdate(anyLong());
         doAnswer(realRepositoryAnswer).when(taskRepository)
                 .updateStatusIfCurrent(anyLong(), any(), any(), any());
     }

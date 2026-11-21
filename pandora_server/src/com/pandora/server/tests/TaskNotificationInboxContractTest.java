@@ -42,7 +42,7 @@ class TaskNotificationInboxContractTest {
             journals, targetAccess, comments);
 
     private Task task(long id) {
-        Task task = Task.create("任务" + id, "详情", 5L, now, now.plusSeconds(3600),
+        Task task = Task.create("任务" + id, "详情", 5L, 100, 5L, now, now.plusSeconds(3600),
                 TaskStatus.PENDING_REVIEW, now);
         ReflectionTestUtils.setField(task, "id", id);
         task.nextNotificationRevision();
@@ -78,15 +78,32 @@ class TaskNotificationInboxContractTest {
     }
 
     @Test void pagePendingShortCircuitsWithoutReviewersEvenIfEventsExist() {
-        when(permission.viewScope(2L)).thenReturn(
-                new TaskPermission.TaskViewScope(false, true, List.of(2L), List.of(2L)));
-        when(permission.reviewableCreatorIds(2L)).thenReturn(List.of());
+        when(permission.viewScope(2L)).thenReturn(TaskPermission.TaskViewScope.none());
 
         var page = service.page(2L, 0, 20, InboxFilter.PENDING, EventCategory.REVIEW);
 
         assertEquals(0, page.total());
         assertTrue(page.items().isEmpty());
         verifyNoInteractions(events);
+    }
+
+    @Test void pagePendingUsesCurrentReviewerCandidateSet() {
+        Task task = task(73L);
+        Notification notification = event(103L, task, NotificationEventType.TASK_REVIEW_REQUESTED);
+        stubVisible(task, notification, 2L);
+        when(tasks.findReviewCandidates(List.of(
+                TaskStatus.PENDING_REVIEW, TaskStatus.TO_BE_CLOSED))).thenReturn(List.of(task));
+        when(permission.canReview(2L, task)).thenReturn(true);
+        when(events.filteredInboxForReviewTaskIds(eq(2L), eq(false), anyCollection(),
+                eq(List.of(73L)), any(Pageable.class)))
+                .thenReturn(new PageImpl<>(List.of(notification), PageRequest.of(0, 20), 1));
+
+        var result = service.page(2L, 0, 20, InboxFilter.PENDING, EventCategory.REVIEW);
+
+        assertEquals(1, result.total());
+        assertEquals(103L, result.items().get(0).id());
+        verify(events).filteredInboxForReviewTaskIds(eq(2L), eq(false), anyCollection(),
+                eq(List.of(73L)), any(Pageable.class));
     }
 
     @Test void pageRejectsInvalidPagingAndRendersUnreadFilter() {
@@ -142,7 +159,7 @@ class TaskNotificationInboxContractTest {
         Notification open = new Notification(NotificationEventType.TASK_REVIEW_REQUESTED,
                 task, 5L, "创建者", now, null);
         ReflectionTestUtils.setField(open, "id", 200L);
-        when(tasks.findByIdAndDisabledFalse(78L)).thenReturn(Optional.of(task));
+        when(tasks.findById(78L)).thenReturn(Optional.of(task));
         when(events.findById(200L)).thenReturn(Optional.of(open));
         when(tasks.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
         when(events.save(any())).thenAnswer(invocation -> {
@@ -163,7 +180,7 @@ class TaskNotificationInboxContractTest {
 
     @Test void requestPublishesCloseRequestAndRejectsMissingTask() {
         Task task = task(79L);
-        when(tasks.findByIdAndDisabledFalse(79L)).thenReturn(Optional.of(task));
+        when(tasks.findById(79L)).thenReturn(Optional.of(task));
         when(tasks.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
         when(facts.idsWithRoles(any())).thenReturn(Set.of());
         when(events.save(any())).thenAnswer(invocation -> {
@@ -179,7 +196,7 @@ class TaskNotificationInboxContractTest {
         assertEquals(NotificationEventType.TASK_CLOSE_REQUESTED, saved.getValue().getEventType());
         assertEquals(202L, task.getActiveRequestNotificationId());
 
-        when(tasks.findByIdAndDisabledFalse(999L)).thenReturn(Optional.empty());
+        when(tasks.findById(999L)).thenReturn(Optional.empty());
         assertEquals(ErrorCode.NOT_FOUND, assertThrows(ApiException.class,
                 () -> service.request(999L, 9L, false)).getCode());
     }
@@ -188,7 +205,7 @@ class TaskNotificationInboxContractTest {
         service.assigned(80L, 9L, List.of());
         verifyNoInteractions(tasks, events, inbox);
 
-        when(tasks.findByIdAndDisabledFalse(999L)).thenReturn(Optional.empty());
+        when(tasks.findById(999L)).thenReturn(Optional.empty());
         assertEquals(ErrorCode.NOT_FOUND, assertThrows(ApiException.class,
                 () -> service.assigned(999L, 9L, List.of(5L))).getCode());
     }
@@ -203,7 +220,7 @@ class TaskNotificationInboxContractTest {
         when(comments.participantIds(any(), anyLong())).thenReturn(Set.of());
         when(events.findByTargetTypeAndTargetIdAndTaskRevisionAndEventType(
                 anyString(), anyLong(), anyLong(), any())).thenReturn(Optional.empty());
-        when(tasks.findByIdAndDisabledFalse(999L)).thenReturn(Optional.empty());
+        when(tasks.findById(999L)).thenReturn(Optional.empty());
         when(journals.find(999L)).thenReturn(Optional.empty());
 
         Comment taskComment = new Comment("任务评论", TargetType.TASK, 999L, 5L, now);
@@ -236,7 +253,7 @@ class TaskNotificationInboxContractTest {
 
     @Test void completeImmediatelyPublishesClosedResultWithoutRequest() {
         Task task = task(76L);
-        when(tasks.findByIdAndDisabledFalse(76L)).thenReturn(Optional.of(task));
+        when(tasks.findById(76L)).thenReturn(Optional.of(task));
         when(associations.findByTaskIdAndDisabledFalseOrderByIdAsc(76L)).thenReturn(List.of());
         when(tasks.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
         when(events.save(any())).thenAnswer(invocation -> {
@@ -259,7 +276,7 @@ class TaskNotificationInboxContractTest {
         Notification open = new Notification(NotificationEventType.TASK_CLOSE_REQUESTED,
                 activeRequestTask, 5L, "创建者", now, null);
         ReflectionTestUtils.setField(open, "id", 300L);
-        when(tasks.findByIdAndDisabledFalse(82L)).thenReturn(Optional.of(activeRequestTask));
+        when(tasks.findById(82L)).thenReturn(Optional.of(activeRequestTask));
         when(events.findById(300L)).thenReturn(Optional.of(open));
         when(targetAccess.canView(any(UserFact.class), eq(TargetType.TASK), eq(82L)))
                 .thenReturn(true);
@@ -268,7 +285,7 @@ class TaskNotificationInboxContractTest {
         assertEquals(NotificationEventType.TASK_CLOSED, closed.getEventType());
         assertNull(activeRequestTask.getActiveRequestNotificationId());
 
-        when(tasks.findByIdAndDisabledFalse(999L)).thenReturn(Optional.empty());
+        when(tasks.findById(999L)).thenReturn(Optional.empty());
         assertEquals(ErrorCode.NOT_FOUND, assertThrows(ApiException.class,
                 () -> service.completeImmediately(999L, 9L)).getCode());
     }
@@ -344,7 +361,7 @@ class TaskNotificationInboxContractTest {
     }
 
     private void stubVisible(Task task, Notification notification, long user) {
-        when(tasks.findByIdAndDisabledFalse(task.getId())).thenReturn(Optional.of(task));
+        when(tasks.findById(task.getId())).thenReturn(Optional.of(task));
         when(events.findById(notification.getId())).thenReturn(Optional.of(notification));
         when(facts.findFresh(user)).thenReturn(Optional.of(new UserFact(user, Role.EMPLOYEE)));
         when(inbox.findByNotificationIdAndUserId(notification.getId(), user))

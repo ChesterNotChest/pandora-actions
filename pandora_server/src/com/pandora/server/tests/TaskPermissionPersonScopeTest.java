@@ -1,96 +1,98 @@
 package com.pandora.server.tests;
 
-import com.pandora.server.schema.PermissionCriterion;
-import com.pandora.server.schema.PermissionOperation;
-import com.pandora.server.schema.PermissionResource;
+import com.pandora.server.requests.TaskSummaryResponse;
 import com.pandora.server.schema.Role;
+import com.pandora.server.schema.Task;
+import com.pandora.server.schema.TaskStatus;
+import com.pandora.server.services.OrganizationHierarchy;
 import com.pandora.server.services.TaskPermission;
+import com.pandora.server.services.TaskReviewerResolver;
 import org.junit.jupiter.api.Test;
 
+import java.time.Instant;
 import java.util.List;
 
-import static org.junit.jupiter.api.Assertions.*;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
-/** 任务权限中人员级授权与审核范围集合的边界输入。 */
+/** 人员/部门查看锚点与集合范围同源，历史创建人不是锚点。 */
 class TaskPermissionPersonScopeTest {
 
     private static final long ADMIN = 1L;
     private static final long FOUNDER = 2L;
-    private static final long HEAD = 3L;
-    private static final long LEAD = 4L;
+    private static final long DEPT_HEAD = 3L;
+    private static final long TEAM_LEAD = 4L;
     private static final long EMPLOYEE = 5L;
-    private static final long SECOND_EMPLOYEE = 6L;
+    private static final long OTHER = 6L;
+    private static final long CANDIDATE = 8L;
+    private static final Instant AT = Instant.parse("2026-10-01T01:00:00Z");
 
-    private final FakeActorFacts actors = new FakeActorFacts()
-            .admin(ADMIN).founder(FOUNDER).departmentHead(HEAD)
-            .teamLead(LEAD).employee(EMPLOYEE).employee(SECOND_EMPLOYEE);
+    private final FakeTaskOrganizationFacts facts = new FakeTaskOrganizationFacts()
+            .person(ADMIN, Role.ADMIN, true, null, null)
+            .person(FOUNDER, Role.FOUNDER, true, null, null)
+            .person(DEPT_HEAD, Role.DEPARTMENT_HEAD, true, 10, null)
+            .person(TEAM_LEAD, Role.TEAM_LEAD, true, 10, 20)
+            .person(EMPLOYEE, Role.EMPLOYEE, true, 10, 20)
+            .person(OTHER, Role.EMPLOYEE, true, 11, 21)
+            .person(CANDIDATE, Role.EMPLOYEE, true, null, null)
+            .department(10, DEPT_HEAD, true)
+            .department(11, DEPT_HEAD, true)
+            .team(20, 10, TEAM_LEAD, true)
+            .team(21, 11, TEAM_LEAD, true);
+    private final OrganizationHierarchy hierarchy = new OrganizationHierarchy(facts);
     private final FakeTaskRepository tasks = new FakeTaskRepository();
-    private final FakeTaskUserRepository taskUsers = new FakeTaskUserRepository(tasks);
-    private final TaskPermission permission = new TaskPermission(actors,
-            FakePermissionCriteria.authoritativeMatrix(), taskUsers);
+    private final FakeTaskUserRepository relations = new FakeTaskUserRepository(tasks);
+    private final TaskReviewerResolver reviewers = new TaskReviewerResolver(facts, hierarchy);
+    private final TaskPermission permission =
+            new TaskPermission(facts, hierarchy, reviewers, relations);
 
-    @Test void canViewPersonCalendarAllowsSelfAndManagerScope() {
-        assertTrue(permission.canViewPersonCalendar(EMPLOYEE, EMPLOYEE),
-                "本人目标始终允许");
-        assertTrue(permission.canViewPersonCalendar(ADMIN, EMPLOYEE),
-                "mng 准则允许他人目标");
-        assertTrue(permission.canViewPersonCalendar(HEAD, LEAD),
-                "hie 准则允许严格下级目标");
-        assertFalse(permission.canViewPersonCalendar(HEAD, FOUNDER),
-                "hie 不允许同级或更高职位目标");
-        assertTrue(permission.canViewPersonCalendar(LEAD, LEAD),
-                "本人目标始终允许，不因 hie 与自身同级而误拒");
+    @Test
+    void viewAnchorAndArchiveFilter() {
+        Task task = tasks.seed(101, OTHER, TaskStatus.IN_PROGRESS,
+                AT, AT.plusSeconds(3600), AT, null, 10, EMPLOYEE);
+        assertTrue(permission.canView(EMPLOYEE, task));
+        assertTrue(permission.canView(TEAM_LEAD, task));
+        assertTrue(permission.canView(DEPT_HEAD, task));
+        assertTrue(permission.canView(FOUNDER, task));
+        assertFalse(permission.canView(OTHER, task));
+
+        facts.department(10, DEPT_HEAD, false);
+        assertFalse(permission.canView(EMPLOYEE, task), "归档部门任务普通 getter 不返回");
+        assertFalse(permission.canView(FOUNDER, task), "归档任务普通 getter 同样不返回");
     }
 
-    @Test void canViewPersonCalendarRejectsMissingTargetAndInterceptedCriterion() {
-        FakeActorFacts missing = new FakeActorFacts().unknownUsersAreMissing();
-        TaskPermission isolated = new TaskPermission(missing,
-                FakePermissionCriteria.authoritativeMatrix(), taskUsers);
-        assertFalse(isolated.canViewPersonCalendar(ADMIN, 999L),
-                "目标不存在时不得放行");
-        assertFalse(isolated.canViewPersonCalendar(999L, 999L),
-                "本人目标也必须存在");
-
-        FakePermissionCriteria crt = FakePermissionCriteria.authoritativeMatrix()
-                .put(Role.EMPLOYEE, PermissionOperation.view, PermissionResource.task,
-                        PermissionCriterion.crt);
-        TaskPermission createdOnly = new TaskPermission(actors, crt, taskUsers);
-        assertFalse(createdOnly.canViewPersonCalendar(EMPLOYEE, SECOND_EMPLOYEE),
-                "crt 不因人员目录可见而放行他人目标");
+    @Test
+    void noCreatorAnchorAndCandidatePoolExcluded() {
+        Task task = tasks.seed(201, OTHER, TaskStatus.IN_PROGRESS,
+                AT, AT.plusSeconds(3600), AT, null, 10, EMPLOYEE);
+        assertFalse(permission.canView(OTHER, task), "历史创建人无查看锚点");
+        assertFalse(permission.canView(CANDIDATE, task), "候选池普通人员无部门锚点");
+        assertTrue(permission.canView(EMPLOYEE, task), "当前负责人提供人员锚点");
     }
 
-    @Test void canReviewMissingCreatorIsFalse() {
-        FakeActorFacts missing = new FakeActorFacts().unknownUsersAreMissing();
-        TaskPermission isolated = new TaskPermission(missing,
-                FakePermissionCriteria.authoritativeMatrix(), taskUsers);
-        assertFalse(isolated.canReview(ADMIN, 999L));
-    }
+    @Test
+    void associatedOnlyVisibleScopeParity() {
+        TaskFixture fixture = new TaskFixture();
+        var first = fixture.service.create(TaskFixture.员工,
+                TaskFixture.createRequest("负责人任务", TaskFixture.at(1), TaskFixture.at(5))).task();
+        var second = fixture.service.create(TaskFixture.管理员,
+                TaskFixture.createRequest("派发任务", TaskFixture.at(1), TaskFixture.at(6),
+                        List.of(TaskFixture.员工), 10)).task();
+        fixture.service.review(TaskFixture.队长, first.id(),
+                com.pandora.server.requests.TaskReviewRequest.ReviewDecision.ACCEPT);
+        fixture.service.review(TaskFixture.创始人, second.id(),
+                com.pandora.server.requests.TaskReviewRequest.ReviewDecision.ACCEPT);
 
-    @Test void reviewableCreatorIdsFiltersDeniedAndPeerAccounts() {
-        actors.denySuperior(LEAD, SECOND_EMPLOYEE);
-        assertEquals(List.of(EMPLOYEE), permission.reviewableCreatorIds(LEAD),
-                "只保留当前组织范围内严格下级，且与 canReview 同源");
+        var page = fixture.service.list(TaskFixture.员工, null, null, null, null,
+                true, null, false, 0, 20);
+        assertEquals(1, page.total(), "associatedOnly 只含当前有效关联，不并入负责人");
+        assertEquals(second.id(), page.items().get(0).id(), "派发任务已成为普通关联");
 
-        assertEquals(List.of(), permission.reviewableCreatorIds(EMPLOYEE),
-                "员工没有严格下级");
-        assertEquals(List.of(HEAD, LEAD, EMPLOYEE, SECOND_EMPLOYEE),
-                permission.reviewableCreatorIds(ADMIN),
-                "管理员范围包含全体下级，按标识去重排序");
-    }
-
-    @Test void canViewAndEditRemainIndependentForCreatedOnlyCriterion() {
-        FakePermissionCriteria crt = FakePermissionCriteria.authoritativeMatrix()
-                .put(Role.EMPLOYEE, PermissionOperation.view, PermissionResource.task,
-                        PermissionCriterion.crt)
-                .put(Role.EMPLOYEE, PermissionOperation.edit, PermissionResource.task,
-                        PermissionCriterion.crt);
-        TaskPermission createdOnly = new TaskPermission(actors, crt, taskUsers);
-        taskUsers.seed(11L, EMPLOYEE, null);
-
-        assertTrue(createdOnly.canView(EMPLOYEE, 11L, EMPLOYEE));
-        assertFalse(createdOnly.canView(EMPLOYEE, 12L, LEAD),
-                "crt 只看创建者，关联他人不授予查看");
-        assertTrue(createdOnly.canEdit(EMPLOYEE, 11L, EMPLOYEE));
-        assertFalse(createdOnly.canEdit(EMPLOYEE, 12L, LEAD));
+        var mine = fixture.service.list(TaskFixture.员工, null, null, null, null,
+                false, null, true, 0, 20);
+        assertEquals(2, mine.total(), "我的任务 = 当前负责人或有效关联");
+        assertTrue(mine.items().stream().map(TaskSummaryResponse::id)
+                .allMatch(id -> id == first.id() || id == second.id()));
     }
 }

@@ -5,7 +5,6 @@ import com.pandora.server.controller.TaskController;
 import com.pandora.server.requests.TaskCreateRequest;
 import com.pandora.server.services.PermissionEvaluator.UserFact;
 import com.pandora.server.services.PermissionService;
-import com.pandora.server.services.RelationReadGate;
 import com.pandora.server.services.TaskService;
 import com.pandora.server.schema.Role;
 import org.junit.jupiter.api.BeforeEach;
@@ -51,9 +50,6 @@ class TaskWriteValidationHttpTest {
 
     @MockitoBean
     private PermissionService permissions;
-
-    @MockitoBean
-    private RelationReadGate relationReadGate;
 
     @BeforeEach
     void authenticate() {

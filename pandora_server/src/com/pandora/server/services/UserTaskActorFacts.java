@@ -16,11 +16,12 @@ import java.util.Optional;
  * {@link UserFactsPort} 给出的 {@link UserFact} 翻译成任务模块需要的层级与账号事实。
  * 认不出来的用户按员工处理 —— 认不出来的人不应比员工更宽。
  *
- * <p>创建是否需审核仍只看职位；实际审核和查看范围同时使用共享端口给出的
- * 当前有效组织下级，不能由纯职位比较或实际账号数量代替。
+ * <p>严格上下级只由 {@link UserFactsPort#subordinateIds(long)} 给出的当前有效组织树
+ * 判定，不再按职位 rank 单独放行；职位层级仅作身份事实。创建审核、查看与审核范围
+ * 都必须结合当前组织锚点，不能由纯职位比较或实际账号数量代替。
  *
- * <p>层级与 {@link PermissionEvaluator#strictlyHigher(Role, Role)} 同源：
- * 管理员与创始人同级，二者之上没有更高层；员工之下没有更低层。
+ * <p>{@link #levelOf(long)} 保留职位层级数值（管理员与创始人同级，二者之上没有更高层；
+ * 员工之下没有更低层），但该数值不替代组织树路径判断。
  *
  * <p>见 openspec/specs/backend--task/spec.md 与
  * openspec/specs/backend--role-permission/spec.md。

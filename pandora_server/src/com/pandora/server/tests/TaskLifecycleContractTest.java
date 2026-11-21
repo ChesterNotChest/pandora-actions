@@ -162,38 +162,25 @@ class TaskLifecycleContractTest {
     }
 
     @Test
-    @DisplayName("任务被逻辑删除后，内容编辑按锁内当前状态返回不存在")
-    void contentEditAfterDeletionReturnsNotFound() {
-        long id = fixture.service.create(
-                管理员, createRequest("删除后编辑", at(1), at(5))).task().id();
-        fixture.service.disable(管理员, id);
-
-        ApiException failure = assertThrows(ApiException.class,
-                () -> fixture.service.edit(管理员, id, editRequest("改名", at(2), at(6))));
-
-        assertEquals(ErrorCode.NOT_FOUND, failure.getCode());
-    }
-
-    @Test
     @DisplayName("创建与编辑全天任务时派生截止按业务日末物化，普通任务等于原始截止")
     void derivedDeadlineIsMaterializedForCreateAndEdit() {
         long allDayId = fixture.service.create(管理员,
                 createRequest("全天排序键",
                         LocalDateTime.of(2026, 10, 5, 8, 0),
                         LocalDateTime.of(2026, 10, 5, 9, 0), true)).task().id();
-        Task created = fixture.repository.findByIdAndDisabledFalse(allDayId).orElseThrow();
+        Task created = fixture.repository.findById(allDayId).orElseThrow();
         assertEquals(Instant.parse("2026-10-05T15:59:59.999Z"), created.getEffectiveEndTime());
 
         fixture.service.edit(管理员, allDayId,
                 editRequest("全天改日",
                         LocalDateTime.of(2026, 10, 6, 0, 0),
                         LocalDateTime.of(2026, 10, 6, 23, 59, 59, 999_000_000), true));
-        Task edited = fixture.repository.findByIdAndDisabledFalse(allDayId).orElseThrow();
+        Task edited = fixture.repository.findById(allDayId).orElseThrow();
         assertEquals(Instant.parse("2026-10-06T15:59:59.999Z"), edited.getEffectiveEndTime());
 
         long normalId = fixture.service.create(管理员,
                 createRequest("普通排序键", at(1), at(5))).task().id();
-        Task normal = fixture.repository.findByIdAndDisabledFalse(normalId).orElseThrow();
+        Task normal = fixture.repository.findById(normalId).orElseThrow();
         assertEquals(normal.getEndTime(), normal.getEffectiveEndTime());
     }
 
@@ -234,7 +221,7 @@ class TaskLifecycleContractTest {
                 2026, 10, 24, 15, 30, 0, 0, ZoneOffset.ofHours(8));
 
         TaskCreateRequest create = new TaskCreateRequest(
-                "全天微秒", "详情", startMicros, end, null, true, null);
+                "全天微秒", "详情", startMicros, end, null, 10, true, null);
         ApiException createFailure = assertThrows(ApiException.class,
                 () -> fixture.service.create(管理员, create));
         assertEquals(ErrorCode.VALIDATION_FAILED, createFailure.getCode());

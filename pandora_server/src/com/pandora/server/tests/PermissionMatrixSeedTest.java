@@ -4,7 +4,15 @@ import com.pandora.server.schema.PermissionCriterion;
 import com.pandora.server.schema.PermissionOperation;
 import com.pandora.server.schema.PermissionResource;
 import com.pandora.server.schema.Role;
+import com.pandora.server.schema.Task;
+import com.pandora.server.schema.TaskStatus;
+import com.pandora.server.services.OrganizationHierarchy;
+import com.pandora.server.services.PermissionEvaluator;
+import com.pandora.server.services.PermissionEvaluator.ResourceFacts;
+import com.pandora.server.services.PermissionEvaluator.UserFact;
 import com.pandora.server.services.PermissionRule;
+import com.pandora.server.services.TaskPermission;
+import com.pandora.server.services.TaskReviewerResolver;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
@@ -12,6 +20,7 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.Instant;
 import java.util.EnumSet;
 import java.util.HashMap;
 import java.util.Map;
@@ -20,6 +29,7 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -65,6 +75,72 @@ class PermissionMatrixSeedTest {
         }
 
         assertEquals(20, checked, "任务与团队各 5 个职位 × 2 个操作");
+    }
+
+    @Test
+    @DisplayName("任务、团队、部门矩阵权威且任务编辑仍只认当前负责人")
+    void taskMatrixAndResponsibleEdit() throws IOException {
+        String sql = Files.readString(
+                Path.of("src/resources/db/migration/V2__role_permissions.sql"), StandardCharsets.UTF_8);
+        Matcher rows = SEED_ROW.matcher(sql);
+        Map<String, String> cells = new HashMap<>();
+        int checked = 0;
+        while (rows.find()) {
+            String role = rows.group(1);
+            PermissionOperation operation = PermissionOperation.valueOf(rows.group(5));
+            PermissionResource resource = PermissionResource.valueOf(rows.group(6));
+            if (resource == PermissionResource.task
+                    || resource == PermissionResource.team
+                    || resource == PermissionResource.dept) {
+                cells.put(role + ":" + operation + ":" + resource, rows.group(2));
+                checked++;
+            }
+        }
+        assertEquals(30, checked, "三个资源 × 5 个职位 × 2 个操作");
+
+        assertEquals("hie", cells.get("EMPLOYEE:view:task"));
+        assertEquals("crt", cells.get("EMPLOYEE:edit:task"));
+        assertEquals("hie", cells.get("TEAM_LEAD:view:task"));
+        assertEquals("crt", cells.get("TEAM_LEAD:edit:task"));
+        assertEquals("hie", cells.get("DEPARTMENT_HEAD:view:task"));
+        assertEquals("hie", cells.get("DEPARTMENT_HEAD:edit:task"));
+        assertEquals("mng", cells.get("ADMIN:view:task"));
+        assertEquals("mng", cells.get("ADMIN:edit:task"));
+        assertEquals("mng", cells.get("FOUNDER:edit:task"));
+
+        assertEquals("mng", cells.get("ADMIN:edit:dept"));
+        assertEquals("mng", cells.get("FOUNDER:edit:dept"));
+        assertEquals("crt", cells.get("DEPARTMENT_HEAD:edit:dept"));
+        assertEquals("stp", cells.get("TEAM_LEAD:edit:dept"));
+        assertEquals("stp", cells.get("EMPLOYEE:edit:dept"));
+        assertEquals("stp", cells.get("EMPLOYEE:edit:team"));
+        assertEquals("crt", cells.get("TEAM_LEAD:edit:team"));
+        assertEquals("mng", cells.get("DEPARTMENT_HEAD:edit:team"));
+
+        FakeTaskOrganizationFacts facts = new FakeTaskOrganizationFacts()
+                .person(1, Role.ADMIN, true, null, null)
+                .person(2, Role.FOUNDER, true, null, null)
+                .person(3, Role.DEPARTMENT_HEAD, true, 10, null)
+                .person(4, Role.TEAM_LEAD, true, 10, 20)
+                .person(5, Role.EMPLOYEE, true, 10, 20)
+                .person(6, Role.EMPLOYEE, true, 10, 20)
+                .department(10, 3L, true)
+                .team(20, 10, 4L, true);
+        OrganizationHierarchy hierarchy = new OrganizationHierarchy(facts);
+        FakeTaskRepository tasks = new FakeTaskRepository();
+        TaskPermission permission = new TaskPermission(facts, hierarchy,
+                new TaskReviewerResolver(facts, hierarchy), new FakeTaskUserRepository(tasks));
+        Instant at = Instant.parse("2026-10-01T00:00:00Z");
+        Task task = tasks.seed(1, 5, TaskStatus.IN_PROGRESS, at, at.plusSeconds(3600),
+                at, null, 10, 5L);
+
+        assertTrue(permission.canEdit(5L, task));
+        assertFalse(permission.canEdit(3L, task), "部门负责人即使矩阵为 hie 也不是维护主体");
+        assertFalse(permission.canEdit(1L, task), "管理员完全放行也不能代替当前负责人");
+        assertFalse(permission.canEdit(2L, task));
+        assertFalse(permission.canEdit(4L, task));
+        assertFalse(PermissionEvaluator.allows(new UserFact(5L, Role.EMPLOYEE),
+                PermissionCriterion.crt, ResourceFacts.ownedBy(new UserFact(6L, Role.EMPLOYEE))));
     }
 
     @Test

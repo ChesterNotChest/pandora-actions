@@ -1,6 +1,7 @@
 package com.pandora.server.services;
 
 import com.pandora.server.ports.UserFactsPort;
+import com.pandora.server.repositories.TaskRepository;
 import com.pandora.server.schema.*;
 import jakarta.persistence.*;
 import org.springframework.stereotype.Component;
@@ -9,23 +10,37 @@ import org.springframework.stereotype.Component;
 @Component
 public class TargetAccess {
     private final EntityManager em;
+    private final TaskRepository taskRepository;
     private final TaskPermission tasks;
     private final JournalAccess journals;
     private final UserFactsPort users;
     private final BusinessDate dates;
-    public TargetAccess(EntityManager em, TaskPermission tasks, JournalAccess journals,
-                        UserFactsPort users, BusinessDate dates) {
-        this.em = em; this.tasks = tasks; this.journals = journals; this.users = users; this.dates = dates;
+    public TargetAccess(EntityManager em, TaskRepository taskRepository, TaskPermission tasks,
+                        JournalAccess journals, UserFactsPort users, BusinessDate dates) {
+        this.em = em;
+        this.taskRepository = taskRepository;
+        this.tasks = tasks;
+        this.journals = journals;
+        this.users = users;
+        this.dates = dates;
     }
     public void require(PermissionEvaluator.UserFact actor, TargetType type, long id, boolean edit, boolean lock) {
         if (type == null || id <= 0) throw BusinessException.invalid("targetId", "请选择有效的任务或日志");
         if (type == TargetType.TASK) {
-            Task task = load(Task.class, id, lock);
-            if (task == null || task.isDisabled()) throw BusinessException.notFound();
-            boolean allowed = edit ? tasks.canEdit(actor.id(), id, task.getCreatorId())
-                    : tasks.canView(actor.id(), id, task.getCreatorId());
-            if (!allowed) throw BusinessException.forbidden();
-            if (edit && (task.getStatus() == TaskStatus.CLOSED || task.getStatus() == TaskStatus.TO_BE_CLOSED)) throw BusinessException.conflict();
+            com.pandora.server.requests.TaskAccessSnapshot task = taskSnapshot(id, lock);
+            if (task == null) throw BusinessException.notFound();
+            if (edit) {
+                if (!tasks.isCurrentResponsible(actor.id(), task.departmentId(),
+                        task.responsibleUserId())) {
+                    throw BusinessException.forbidden();
+                }
+                if (task.status() == TaskStatus.CLOSED || task.status() == TaskStatus.TO_BE_CLOSED) {
+                    throw BusinessException.conflict();
+                }
+            } else if (!tasks.canView(actor.id(), task.id(), task.departmentId(),
+                    task.responsibleUserId())) {
+                throw BusinessException.forbidden();
+            }
         } else {
             Journal journal = load(Journal.class, id, lock);
             if (journal == null || journal.isDisabled()) throw BusinessException.notFound();
@@ -40,9 +55,9 @@ public class TargetAccess {
     public boolean canView(PermissionEvaluator.UserFact actor, TargetType type, long id) {
         if (actor == null || type == null || id <= 0) return false;
         if (type == TargetType.TASK) {
-            Task task = load(Task.class, id, false);
-            return task != null && !task.isDisabled()
-                    && tasks.canView(actor.id(), id, task.getCreatorId());
+            com.pandora.server.requests.TaskAccessSnapshot task = taskSnapshot(id, false);
+            return task != null && tasks.canView(actor.id(), task.id(),
+                    task.departmentId(), task.responsibleUserId());
         }
         Journal journal = load(Journal.class, id, false);
         return journal != null && !journal.isDisabled() && users.findFresh(journal.getCreatorId())
@@ -52,11 +67,12 @@ public class TargetAccess {
         // View access is checked by the caller. Denial here is data, not an exception
         // escaping a transactional permission service and marking the read rollback-only.
         if (type == TargetType.TASK) {
-            Task task = load(Task.class, id, false);
-            if (task == null || task.isDisabled()) throw BusinessException.notFound();
-            return task.getStatus() != TaskStatus.CLOSED
-                    && task.getStatus() != TaskStatus.TO_BE_CLOSED
-                    && tasks.canEdit(actor.id(), id, task.getCreatorId());
+            com.pandora.server.requests.TaskAccessSnapshot task = taskSnapshot(id, false);
+            if (task == null) throw BusinessException.notFound();
+            return task.status() != TaskStatus.CLOSED
+                    && task.status() != TaskStatus.TO_BE_CLOSED
+                    && tasks.isCurrentResponsible(actor.id(), task.departmentId(),
+                            task.responsibleUserId());
         }
         Journal journal = load(Journal.class, id, false);
         if (journal == null || journal.isDisabled()) throw BusinessException.notFound();
@@ -64,6 +80,12 @@ public class TargetAccess {
                 users.find(journal.getCreatorId()).orElseThrow(BusinessException::notFound),
                 PermissionOperation.edit);
     }
+    private com.pandora.server.requests.TaskAccessSnapshot taskSnapshot(long id, boolean lock) {
+        return lock
+                ? taskRepository.findAccessSnapshotByIdForUpdate(id).orElse(null)
+                : taskRepository.findAccessSnapshotById(id).orElse(null);
+    }
+
     private <T> T load(Class<T> type, long id, boolean lock) {
         if (!lock) return em.find(type, id);
         // refresh 在已有锁时可能被 Hibernate 优化为普通快照读。

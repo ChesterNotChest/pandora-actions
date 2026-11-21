@@ -64,30 +64,6 @@ final class FakeTaskUserRepository implements TaskUserRepository {
     }
 
     @Override
-    public int disableActiveByTaskId(Long taskId) {
-        int changed = 0;
-        for (TaskUser relation : store.values()) {
-            if (relation.getTaskId().equals(taskId) && !relation.isDisabled()) {
-                relation.disable();
-                changed++;
-            }
-        }
-        return changed;
-    }
-
-    @Override
-    public int disableActiveByUserId(Long userId) {
-        int changed = 0;
-        for (TaskUser relation : store.values()) {
-            if (relation.getUserId().equals(userId) && !relation.isDisabled()) {
-                relation.disable();
-                changed++;
-            }
-        }
-        return changed;
-    }
-
-    @Override
     public List<TaskUser> findByTaskIdOrderByIdAsc(Long taskId) {
         return store.values().stream()
                 .filter(relation -> relation.getTaskId().equals(taskId))
@@ -178,37 +154,6 @@ final class FakeTaskUserRepository implements TaskUserRepository {
         return 1;
     }
 
-    @Override
-    public Page<Task> findAssignedTasksOrderedBy(Long userId,
-                                                 TaskStatus firstStatus,
-                                                 Pageable pageable) {
-        return toPage(assignedTasks(userId, null), pageable);
-    }
-
-    @Override
-    public Page<Task> findAssignedTasksForCreatorsOrderedBy(Long userId,
-                                                            Collection<Long> creatorIds,
-                                                            TaskStatus firstStatus,
-                                                            Pageable pageable) {
-        return toPage(assignedTasks(userId, creatorIds), pageable);
-    }
-
-    @Override
-    public List<Task> findUpcomingAssignedTasksOrderedByDeadline(Long userId,
-                                                                 Instant from,
-                                                                 Pageable pageable) {
-        return upcomingTasks(userId, null, from, pageable);
-    }
-
-    @Override
-    public List<Task> findUpcomingAssignedTasksForCreatorsOrderedByDeadline(
-            Long userId,
-            Collection<Long> creatorIds,
-            Instant from,
-            Pageable pageable) {
-        return upcomingTasks(userId, creatorIds, from, pageable);
-    }
-
     // ── 供测试构造与断言 ─────────────────────────────────────────
 
     /** 有效关系关联给给定用户的任务标识，模拟可见范围子查询，不读取已失效关系。 */
@@ -255,7 +200,6 @@ final class FakeTaskUserRepository implements TaskUserRepository {
                 .map(TaskUser::getTaskId)
                 .toList();
         return tasks.all().stream()
-                .filter(task -> !task.isDisabled())
                 .filter(task -> assignedTaskIds.contains(task.getId()))
                 .filter(task -> creatorIds == null || creatorIds.contains(task.getCreatorId()))
                 .sorted(FakeTaskRepository.orderWith(TaskStatus.IN_PROGRESS))

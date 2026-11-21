@@ -20,12 +20,29 @@ public interface UserFactsPort {
 
     Set<Long> idsWithRoles(Set<Role> roles);
 
-    /** 当前有效下级；组织范围缺失时不按职位猜测放行。 */
+    /**
+     * 当前有效下级；没有组织事实时安全返回空集。
+     *
+     * <p>实现必须来自当前单值组织树，不能按职位枚举或根角色集合猜测范围。
+     * 单项命中与集合范围由同一实现/事实导出。
+     */
     default Set<Long> subordinateIds(long actorId) {
-        return find(actorId).map(actor -> switch (actor.role()) {
-            case ADMIN, FOUNDER -> idsWithRoles(Set.of(Role.DEPARTMENT_HEAD, Role.TEAM_LEAD, Role.EMPLOYEE));
-            case DEPARTMENT_HEAD, TEAM_LEAD, EMPLOYEE -> Set.<Long>of();
-        }).orElse(Set.of());
+        return Set.of();
+    }
+
+    /**
+     * {@code viewerUserId} 是否为 {@code anchorUserId} 本人或其当前有效祖先。
+     *
+     * <p>方向固定为“viewer 命中 anchor 自身/向上路径”，与
+     * {@link com.pandora.server.services.OrganizationHierarchy#personAnchorHit(long, long)}
+     * 的 {@code (anchorUserId, viewerUserId)} 参数顺序一致。包含“本人”，但本人也必须
+     * 通过同一有效归属原语：生产实现复用
+     * {@link com.pandora.server.services.OrganizationHierarchy}，不在这里用
+     * {@code find(viewer).isPresent()} 或职位值绕过部门/团队有效性。没有树事实时
+     * 只按下方默认安全拒绝；本人不是默认可放行路径。
+     */
+    default boolean isAncestorOrSelf(long anchorUserId, long viewerUserId) {
+        return subordinateIds(viewerUserId).contains(anchorUserId);
     }
 
     default boolean isSubordinate(long actorId, long targetId) {

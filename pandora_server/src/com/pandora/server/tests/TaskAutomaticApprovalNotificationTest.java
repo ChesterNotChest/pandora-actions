@@ -32,7 +32,7 @@ class TaskAutomaticApprovalNotificationTest {
             mock(JournalRepository.class), targetAccess, mock(CommentRepository.class));
 
     Task task(long id, String name, long creator) {
-        Task task = Task.create(name, "body", creator, now, now.plusSeconds(3600),
+        Task task = Task.create(name, "body", creator, 100, creator, now, now.plusSeconds(3600),
                 TaskStatus.IN_PROGRESS, now);
         ReflectionTestUtils.setField(task, "id", id);
         return task;
@@ -58,7 +58,7 @@ class TaskAutomaticApprovalNotificationTest {
 
     @Test void automaticApprovalUsesResultRecipientsAndNeverNeedsProcessing() {
         Task task = task(71, "自动通过任务", 5);
-        when(tasks.findByIdAndDisabledFalse(71L)).thenReturn(Optional.of(task));
+        when(tasks.findById(71L)).thenReturn(Optional.of(task));
         when(associations.findByTaskIdAndDisabledFalseOrderByIdAsc(71L)).thenReturn(List.of(
                 TaskUser.create(71, 5), TaskUser.create(71, 6), TaskUser.create(71, 7)));
         for (long id : new long[]{5, 6, 7}) active(id);
@@ -92,7 +92,7 @@ class TaskAutomaticApprovalNotificationTest {
 
     @Test void approvalAndCloseBodiesUseWorkChangeMessages() {
         Task approvalTask = task(71, "甲任务", 5);
-        when(tasks.findByIdAndDisabledFalse(71L)).thenReturn(Optional.of(approvalTask));
+        when(tasks.findById(71L)).thenReturn(Optional.of(approvalTask));
         active(5);
         when(targetAccess.canView(new UserFact(5, Role.EMPLOYEE), TargetType.TASK, 71)).thenReturn(true);
         saveEvents();
@@ -109,7 +109,7 @@ class TaskAutomaticApprovalNotificationTest {
 
     @Test void historicalResultBodiesUseUnifiedMessagesInListAndDetail() {
         Task task = task(71, "当前任务名", 5);
-        when(tasks.findByIdAndDisabledFalse(71L)).thenReturn(Optional.of(task));
+        when(tasks.findById(71L)).thenReturn(Optional.of(task));
         Notification approved = new Notification(NotificationEventType.TASK_REVIEW_APPROVED, TargetType.TASK.name(),
                 71L, "历史审核任务", 7L, 5L, "old actor", now, null, "旧审核正文");
         Notification closed = new Notification(NotificationEventType.TASK_CLOSED, TargetType.TASK.name(),

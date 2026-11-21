@@ -3,6 +3,7 @@ package com.pandora.server.tests;
 import com.pandora.server.ports.UserFactsPort;
 import com.pandora.server.repositories.RolePermissionRepository;
 import com.pandora.server.repositories.TagRepository;
+import com.pandora.server.repositories.TaskRepository;
 import com.pandora.server.requests.TagView;
 import com.pandora.server.requests.TagWrite;
 import com.pandora.server.schema.Journal;
@@ -143,7 +144,8 @@ class TagServiceTest {
         JournalAccess journalAccess = new JournalAccess(
                 new PermissionService(permissionRows, authorization -> 0L, users), users);
         TargetAccess realTargets = new TargetAccess(
-                entityManager, mock(TaskPermission.class), journalAccess, users, mock(BusinessDate.class));
+                entityManager, mock(TaskRepository.class), mock(TaskPermission.class),
+                journalAccess, users, mock(BusinessDate.class));
         TagService subject = new TagService(repository, realTargets);
 
         BusinessException failure = assertThrows(BusinessException.class,
@@ -172,7 +174,8 @@ class TagServiceTest {
         JournalAccess journalAccess = new JournalAccess(
                 new PermissionService(permissionRows, authorization -> 0L, users), users);
         TargetAccess realTargets = new TargetAccess(
-                entityManager, mock(TaskPermission.class), journalAccess, users, mock(BusinessDate.class));
+                entityManager, mock(TaskRepository.class), mock(TaskPermission.class),
+                journalAccess, users, mock(BusinessDate.class));
         TagService subject = new TagService(repository, realTargets);
 
         BusinessException failure = assertThrows(BusinessException.class,

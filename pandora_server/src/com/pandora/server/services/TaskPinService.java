@@ -24,7 +24,9 @@ public class TaskPinService {
         users.lock(actorId);
         var task = tasks.findAccessSnapshotByIdForUpdate(taskId)
                 .orElseThrow(ApiException::taskNotFound);
-        if (!permission.canView(actorId, taskId, task.creatorId())) throw ApiException.forbidden();
+        if (!permission.canView(actorId, taskId, task.departmentId(), task.responsibleUserId())) {
+            throw ApiException.forbidden();
+        }
         var existing = pins.findByUserIdAndTaskId(actorId, taskId);
         // 取消一个从未置顶的任务不必制造一条停用记录。
         if (existing.isEmpty() && !pinned) return false;

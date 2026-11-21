@@ -115,10 +115,11 @@ class TaskInitialTagTest {
         TaskPermission denied = mock(TaskPermission.class);
         when(denied.canCreate(TaskFixture.员工)).thenReturn(false);
         TaskService deniedService = new TaskService(
-                fixture.repository, denied, fixture.actors, fixture.reviewPolicy,
-                fixture.taskUserService, fixture.relationLifecycle, fixture.businessTime,
+                fixture.repository, denied, fixture.orgFacts, fixture.hierarchy, fixture.reviewers,
+                fixture.taskUserService, fixture.businessTime,
                 new TagProjection(fixture.tagRepository), fixture.tagRepository,
-                AdminAuditRecorder.NOOP);
+                AdminAuditRecorder.NOOP,
+                org.mockito.Mockito.mock(com.pandora.server.services.TaskNotificationService.class));
         long before = fixture.repository.all().size();
 
         ApiException failure = assertThrows(ApiException.class, () -> deniedService.create(

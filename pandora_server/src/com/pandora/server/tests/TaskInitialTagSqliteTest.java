@@ -6,11 +6,12 @@ import com.pandora.server.schema.Tag;
 import com.pandora.server.schema.TagTarget;
 import com.pandora.server.services.AdminAuditRecorder;
 import com.pandora.server.services.BusinessTime;
+import com.pandora.server.services.OrganizationHierarchy;
 import com.pandora.server.services.RelationLifecycleService;
 import com.pandora.server.services.TagProjection;
 import com.pandora.server.services.TaskActorFacts;
+import com.pandora.server.services.TaskNotificationService;
 import com.pandora.server.services.TaskPermission;
-import com.pandora.server.services.TaskReviewPolicy;
 import com.pandora.server.services.TaskService;
 import com.pandora.server.services.TaskUserService;
 import jakarta.persistence.EntityManager;
@@ -69,15 +70,15 @@ import static org.mockito.Mockito.when;
         "CREATE TABLE task ("
                 + "id INTEGER PRIMARY KEY AUTOINCREMENT, "
                 + "name VARCHAR(200) NOT NULL, detail TEXT, "
-                + "creator_id BIGINT NOT NULL, "
+                + "creator_id BIGINT NOT NULL, department_id INTEGER NOT NULL, "
+                + "responsible_user_id BIGINT NOT NULL, "
                 + "start_time TIMESTAMP NOT NULL, end_time TIMESTAMP NOT NULL, "
                 + "completed_time TIMESTAMP, "
                 + "status VARCHAR(16) NOT NULL, "
                 + "all_day BOOLEAN NOT NULL DEFAULT 0, "
                 + "effective_end_time TIMESTAMP NOT NULL, "
                 + "notification_revision BIGINT NOT NULL DEFAULT 0, active_request_notification_id BIGINT, "
-                + "created_time TIMESTAMP NOT NULL, "
-                + "disabled BOOLEAN NOT NULL DEFAULT 0)",
+                + "created_time TIMESTAMP NOT NULL)",
         "CREATE TABLE task_user ("
                 + "id INTEGER PRIMARY KEY AUTOINCREMENT, "
                 + "task_id BIGINT NOT NULL, user_id BIGINT NOT NULL, "
@@ -169,21 +170,26 @@ class TaskInitialTagSqliteTest {
         TaskService taskService(TaskRepository tasks, TagRepository tags) {
             TaskPermission permission = mock(TaskPermission.class);
             when(permission.canCreate(EMPLOYEE)).thenReturn(true);
-            TaskActorFacts actors = mock(TaskActorFacts.class);
-            when(actors.levelOf(EMPLOYEE)).thenReturn(0);
+            FakeTaskOrganizationFacts facts = new FakeTaskOrganizationFacts()
+                    .person(1L, com.pandora.server.schema.Role.FOUNDER, true, null, null)
+                    .person(3L, com.pandora.server.schema.Role.DEPARTMENT_HEAD, true, 10, null)
+                    .person(EMPLOYEE, com.pandora.server.schema.Role.EMPLOYEE, true, 10, null)
+                    .department(10, 3L, true);
+            OrganizationHierarchy hierarchy = new OrganizationHierarchy(facts);
             return new TaskService(
                     tasks,
                     permission,
-                    actors,
-                    new TaskReviewPolicy(),
+                    facts,
+                    hierarchy,
+                    new com.pandora.server.services.TaskReviewerResolver(facts, hierarchy),
                     mock(TaskUserService.class),
-                    mock(RelationLifecycleService.class),
                     new BusinessTime(
                             Clock.fixed(Instant.parse("2026-10-16T02:00:00Z"), ZoneId.of("+08:00")),
                             ZoneId.of("+08:00")),
                     new TagProjection(tags),
                     tags,
-                    AdminAuditRecorder.NOOP);
+                    AdminAuditRecorder.NOOP,
+                    mock(TaskNotificationService.class));
         }
     }
 }

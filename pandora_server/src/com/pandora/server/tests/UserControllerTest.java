@@ -14,7 +14,6 @@ import com.pandora.server.schema.User;
 import com.pandora.server.services.PermissionService;
 
 import java.time.LocalDate;
-import com.pandora.server.services.RelationReadGate;
 import com.pandora.server.services.UserService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -62,11 +61,10 @@ class UserControllerTest {
         UserService userService = new UserService(users, permissions, ignored -> {
         }, affiliationFacts, ignored -> {
         }, new FakeUserDepartureRelations(), TestBusinessDate.configured());
-        RelationReadGate readGate = org.mockito.Mockito.mock(RelationReadGate.class);
         JsonMapper.Builder mapper = JsonMapper.builder().findAndAddModules();
         UserRequestJsonStrictness.configure(mapper);
-        mvc = MockMvcBuilders.standaloneSetup(new UserController(permissions, userService, readGate),
-                        new ProfileController(permissions, userService, readGate))
+        mvc = MockMvcBuilders.standaloneSetup(new UserController(permissions, userService),
+                        new ProfileController(permissions, userService))
                 .setMessageConverters(new JacksonJsonHttpMessageConverter(mapper))
                 .setControllerAdvice(new GlobalExceptionHandler())
                 .build();

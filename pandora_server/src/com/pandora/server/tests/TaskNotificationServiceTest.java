@@ -30,7 +30,7 @@ class TaskNotificationServiceTest {
             mock(JournalRepository.class),targetAccess,mock(CommentRepository.class));
 
     Task task() {
-        Task task = Task.create("private task", "body", 5L, now, now.plusSeconds(3600),
+        Task task = Task.create("private task", "body", 5L, 100, 5L, now, now.plusSeconds(3600),
                 TaskStatus.PENDING_REVIEW, now);
         ReflectionTestUtils.setField(task, "id", 71L);
         task.nextNotificationRevision();
@@ -56,10 +56,10 @@ class TaskNotificationServiceTest {
         when(facts.idsWithRoles(any())).thenReturn(Set.of(1L, 2L, 3L, 4L));
         active(1); active(2); active(3);
         // Candidate enumeration must not hard-code which roles may ever review.
-        when(permission.canReview(1, 5)).thenReturn(true);
-        when(permission.canReview(2, 5)).thenReturn(true);
-        when(permission.canView(1, 71, 5)).thenReturn(true);
-        when(permission.canView(3, 71, 5)).thenReturn(true);
+        when(permission.canReview(eq(1L), any(Task.class))).thenReturn(true);
+        when(permission.canReview(eq(2L), any(Task.class))).thenReturn(false);
+        when(permission.canReview(eq(3L), any(Task.class))).thenReturn(false);
+        when(permission.canReview(eq(4L), any(Task.class))).thenReturn(false);
         service.publishTaskEvent(t, NotificationEventType.TASK_REVIEW_REQUESTED, 5, null);
         ArgumentCaptor<Iterable<NotificationUser>> capture = ArgumentCaptor.forClass(Iterable.class);
         verify(inbox).saveAll(capture.capture());
@@ -94,7 +94,7 @@ class TaskNotificationServiceTest {
         n.resolve(NotificationResolution.APPROVED,1L,"sensitive handler",now,"approved");
         when(events.findById(101L)).thenReturn(Optional.of(n));
         when(inbox.findByNotificationIdAndUserId(101,2)).thenReturn(Optional.of(new NotificationUser(101,2,now)));
-        when(tasks.findByIdAndDisabledFalse(71L)).thenReturn(Optional.of(t));
+        when(tasks.findById(71L)).thenReturn(Optional.of(t));
         var d = service.detail(2,101);
         assertEquals("FORBIDDEN",d.targetAvailability());
         assertEquals("相关内容已无权查看",d.title());

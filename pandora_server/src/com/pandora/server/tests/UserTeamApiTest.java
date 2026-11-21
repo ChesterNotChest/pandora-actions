@@ -8,7 +8,6 @@ import com.pandora.server.schema.Role;
 import com.pandora.server.services.ApiException;
 import com.pandora.server.services.PermissionEvaluator.UserFact;
 import com.pandora.server.services.PermissionService;
-import com.pandora.server.services.RelationReadGate;
 import com.pandora.server.services.UserTeamService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -55,9 +54,6 @@ class UserTeamApiTest {
 
     @MockitoBean
     private PermissionService permissions;
-
-    @MockitoBean
-    private RelationReadGate relationReadGate;
 
     @BeforeEach
     void authenticate() {

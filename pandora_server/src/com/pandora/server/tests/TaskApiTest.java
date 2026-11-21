@@ -10,7 +10,6 @@ import com.pandora.server.schema.TaskStatus;
 import com.pandora.server.services.ApiException;
 import com.pandora.server.services.PermissionEvaluator.UserFact;
 import com.pandora.server.services.PermissionService;
-import com.pandora.server.services.RelationReadGate;
 import com.pandora.server.services.TaskService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -63,6 +62,8 @@ class TaskApiTest {
             "本周详情",
             TaskStatus.PENDING_REVIEW,
             员工,
+            10,
+            员工,
             Instant.parse("2026-10-01T01:00:00Z"),
             Instant.parse("2026-10-05T01:00:00Z"),
             null,
@@ -83,9 +84,6 @@ class TaskApiTest {
 
     @MockitoBean
     private PermissionService permissions;
-
-    @MockitoBean
-    private RelationReadGate relationReadGate;
 
     /**
      * Web 切片不启动真实认证；身份解析由共享 {@link PermissionService} 负责，
@@ -129,7 +127,8 @@ class TaskApiTest {
     void detailSerializesReviewEligibility() throws Exception {
         TaskDetailResponse eligible = new TaskDetailResponse(
                 SAMPLE.id(), SAMPLE.name(), SAMPLE.detail(), SAMPLE.status(),
-                SAMPLE.creatorId(), SAMPLE.startTime(), SAMPLE.endTime(), SAMPLE.completedTime(),
+                SAMPLE.creatorId(), SAMPLE.departmentId(), SAMPLE.responsibleUserId(),
+                SAMPLE.startTime(), SAMPLE.endTime(), SAMPLE.completedTime(),
                 SAMPLE.createdTime(), SAMPLE.assigneeIds(), List.of(), false, true);
         when(taskService.detail(anyLong(), anyLong())).thenReturn(eligible);
 
@@ -345,7 +344,7 @@ class TaskApiTest {
         Instant start = Instant.parse("2026-09-30T16:00:00Z");
         Instant end = Instant.parse("2026-10-31T15:59:59Z");
         when(taskService.list(eq(员工), any(), eq(" alpha "), eq(start), eq(end), eq(true),
-                isNull(), eq(false), eq(0), eq(20)))
+                isNull(), eq(false), eq(false), isNull(), isNull(), eq(0), eq(20)))
                 .thenReturn(PageResult.of(List.of(), 0, 20, 0));
 
         mockMvc.perform(get("/api/tasks")
@@ -357,14 +356,14 @@ class TaskApiTest {
                 .andExpect(status().isOk());
 
         verify(taskService).list(eq(员工), any(), eq(" alpha "), eq(start), eq(end), eq(true),
-                isNull(), eq(false), eq(0), eq(20));
+                isNull(), eq(false), eq(false), isNull(), isNull(), eq(0), eq(20));
     }
 
     @Test
     @DisplayName("集合读取：mineOnly 原样交给服务层")
     void listPassesMineOnlyToService() throws Exception {
         when(taskService.list(eq(员工), any(), any(), any(), any(), eq(false),
-                isNull(), eq(true), eq(0), eq(20)))
+                isNull(), eq(true), eq(false), isNull(), isNull(), eq(0), eq(20)))
                 .thenReturn(PageResult.of(List.of(), 0, 20, 0));
 
         mockMvc.perform(get("/api/tasks")
@@ -373,14 +372,14 @@ class TaskApiTest {
                 .andExpect(status().isOk());
 
         verify(taskService).list(eq(员工), any(), any(), any(), any(), eq(false),
-                isNull(), eq(true), eq(0), eq(20));
+                isNull(), eq(true), eq(false), isNull(), isNull(), eq(0), eq(20));
     }
 
     @Test
     @DisplayName("集合读取：不传 mineOnly 时按默认交给服务层")
     void listDefaultsMineOnly() throws Exception {
         when(taskService.list(eq(员工), any(), any(), any(), any(), eq(false), isNull(),
-                eq(false), eq(0), eq(20)))
+                eq(false), eq(false), isNull(), isNull(), eq(0), eq(20)))
                 .thenReturn(PageResult.of(List.of(), 0, 20, 0));
 
         mockMvc.perform(get("/api/tasks")
@@ -388,14 +387,14 @@ class TaskApiTest {
                 .andExpect(status().isOk());
 
         verify(taskService).list(eq(员工), any(), any(), any(), any(), eq(false), isNull(),
-                eq(false), eq(0), eq(20));
+                eq(false), eq(false), isNull(), isNull(), eq(0), eq(20));
     }
 
     @Test
     @DisplayName("集合读取：不传 associatedOnly 时按 false 交给服务层")
     void listDefaultsAssociatedOnlyToFalse() throws Exception {
         when(taskService.list(eq(员工), any(), any(), any(), any(), eq(false), isNull(),
-                eq(false), eq(0), eq(20)))
+                eq(false), eq(false), isNull(), isNull(), eq(0), eq(20)))
                 .thenReturn(PageResult.of(List.of(), 0, 20, 0));
 
         mockMvc.perform(get("/api/tasks")
@@ -403,14 +402,14 @@ class TaskApiTest {
                 .andExpect(status().isOk());
 
         verify(taskService).list(eq(员工), any(), any(), any(), any(), eq(false), isNull(),
-                eq(false), eq(0), eq(20));
+                eq(false), eq(false), isNull(), isNull(), eq(0), eq(20));
     }
 
     @Test
     @DisplayName("旧调用不传目标人员时行为不变：目标参数为 null")
     void existingListQueriesWithoutTargetRemainUnchanged() throws Exception {
         when(taskService.list(eq(员工), any(), any(), any(), any(), eq(false), isNull(),
-                eq(false), eq(0), eq(20)))
+                eq(false), eq(false), isNull(), isNull(), eq(0), eq(20)))
                 .thenReturn(PageResult.of(List.of(), 0, 20, 0));
 
         mockMvc.perform(get("/api/tasks")
@@ -420,7 +419,7 @@ class TaskApiTest {
                 .andExpect(jsonPath("$.data.total").value(0));
 
         verify(taskService).list(eq(员工), any(), any(), any(), any(), eq(false), isNull(),
-                eq(false), eq(0), eq(20));
+                eq(false), eq(false), isNull(), isNull(), eq(0), eq(20));
     }
 
     @Test
@@ -514,7 +513,7 @@ class TaskApiTest {
     @Test
     void closureRequestSerializesPendingStateWithoutCompletionTime() throws Exception {
         var pending = new TaskDetailResponse(1L, "申请关闭", "详情", TaskStatus.TO_BE_CLOSED,
-                员工, SAMPLE.startTime(), SAMPLE.endTime(), null,
+                员工, 10, 员工, SAMPLE.startTime(), SAMPLE.endTime(), null,
                 SAMPLE.createdTime(), List.of());
         when(taskService.terminate(员工, 1L)).thenReturn(pending);
         mockMvc.perform(post("/api/tasks/1/terminate")

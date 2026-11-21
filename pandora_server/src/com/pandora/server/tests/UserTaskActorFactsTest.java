@@ -2,6 +2,7 @@ package com.pandora.server.tests;
 
 import com.pandora.server.ports.UserFactsPort;
 import com.pandora.server.schema.Role;
+import com.pandora.server.services.OrganizationHierarchy;
 import com.pandora.server.services.PermissionEvaluator.UserFact;
 import com.pandora.server.services.UserTaskActorFacts;
 import org.junit.jupiter.api.DisplayName;
@@ -18,7 +19,8 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * 任务职位接缝的生产实现：职位来自共享用户事实，账号范围只含有效账号。
+ * 任务职位接缝的生产实现：职位来自共享用户事实，严格上下级与账号范围
+ * 只由当前有效组织树导出。
  *
  * <p>权限矩阵不在这里校验 —— 它由 {@code role_permission} 表经
  * {@link com.pandora.server.services.PermissionCriteria} 读取，由
@@ -105,12 +107,15 @@ class UserTaskActorFactsTest {
                 .role(老总, Role.DEPARTMENT_HEAD)
                 .role(队长, Role.TEAM_LEAD)
                 .role(员工, Role.EMPLOYEE)
+                // 下级集合必须来自同一显式组织事实；不再依赖 default 根角色回退。
+                .scope(管理员, Set.of(老总, 队长, 员工))
+                .scope(创始人, Set.of(老总, 队长, 员工))
                 .scope(老总, Set.of(队长, 员工))
                 .scope(队长, Set.of(员工));
     }
 
     @Test
-    @DisplayName("离职关联人不被降级成有效员工，集合与详情的层级事实一致")
+    @DisplayName("部门组织锚点可查看，未知人员不成为人员锚点")
     void missingResourceFactsDoNotBecomeEmployees() {
         Facts users = 默认人员().disable(员工).disable(创始人);
         UserTaskActorFacts facts = new UserTaskActorFacts(users);
@@ -119,15 +124,35 @@ class UserTaskActorFactsTest {
         org.mockito.Mockito.when(relations.findByTaskIdAndDisabledFalseOrderByIdAsc(77L))
                 .thenReturn(java.util.List.of(
                         com.pandora.server.schema.TaskUser.create(77L, 员工)));
+        FakeTaskOrganizationFacts orgFacts = new FakeTaskOrganizationFacts()
+                .person(管理员, com.pandora.server.schema.Role.ADMIN, true, null, null)
+                .person(老总, com.pandora.server.schema.Role.DEPARTMENT_HEAD, true, 10, null)
+                .department(10, 老总, true);
+        OrganizationHierarchy hierarchy = new OrganizationHierarchy(orgFacts);
         var permission = new com.pandora.server.services.TaskPermission(
-                facts, (role, operation, resource) -> com.pandora.server.schema.PermissionCriterion.hie,
-                relations);
+                orgFacts, hierarchy,
+                new com.pandora.server.services.TaskReviewerResolver(orgFacts, hierarchy), relations);
 
         assertTrue(facts.findUserFact(员工).isEmpty());
-        assertFalse(permission.canView(老总, 77L, 管理员));
-        assertFalse(permission.viewScope(老总).associatedUserIds().contains(员工));
-        assertFalse(permission.canReview(管理员, 创始人),
-                "缺席的创建者事实不应退化为员工并授予审核资格");
+        var task = org.mockito.Mockito.mock(com.pandora.server.schema.Task.class);
+        org.mockito.Mockito.when(task.getId()).thenReturn(77L);
+        org.mockito.Mockito.when(task.getDepartmentId()).thenReturn(10);
+        org.mockito.Mockito.when(task.getResponsibleUserId()).thenReturn(管理员);
+        org.mockito.Mockito.when(task.getStatus()).thenReturn(com.pandora.server.schema.TaskStatus.PENDING_REVIEW);
+
+        // 正对照：老总是任务部门的有效负责人，部门组织锚点本身即可查看。
+        assertTrue(permission.canView(老总, task),
+                "任务查看是人员锚点与部门组织锚点的并集，不能漏掉合法部门锚点");
+        assertEquals(com.pandora.server.services.TaskPermission.TaskViewScope.Kind.DEPARTMENT,
+                permission.viewScope(老总).kind());
+
+        // 负对照：离职且无当前组织事实的关联人不得变成员工级人员锚点。
+        assertFalse(permission.canView(员工, task),
+                "未知人员不能因一条任务关联行成为有效人员锚点");
+        assertFalse(permission.viewScope(老总).teamMemberIds().contains(员工),
+                "失效人员不进入集合可见范围");
+        assertFalse(permission.canReview(管理员, task),
+                "缺席的创始人兜底事实不应退化为员工并授予审核资格");
     }
 
     /** 共享用户事实的最小替身：只回答有效用户的职位与按职位的账号集合。 */

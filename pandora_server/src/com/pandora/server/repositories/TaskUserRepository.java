@@ -1,19 +1,13 @@
 package com.pandora.server.repositories;
 
-import com.pandora.server.schema.Task;
-import com.pandora.server.schema.TaskStatus;
 import com.pandora.server.schema.TaskUser;
 import jakarta.persistence.LockModeType;
-import org.springframework.data.domain.Page;
-import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.Repository;
 import org.springframework.data.repository.query.Param;
 
-import java.time.Instant;
-import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 
@@ -92,27 +86,6 @@ public interface TaskUserRepository extends Repository<TaskUser, Long> {
     int clearDisplayOrders(@Param("userId") Long userId);
 
     /**
-     * 任务生命周期终止时联动失效该任务的全部有效关系，并清空展示顺序。
-     *
-     * <p>删除任务不是“只让读取看不到”：关系行必须同事务停用，否则个人十大名单
-     * 会继续保留不可见条目的顺序槽。只更新有效行，历史失效行不重写。
-     */
-    @Modifying(clearAutomatically = true, flushAutomatically = true)
-    @Query("UPDATE TaskUser tu SET tu.disabled = true, tu.displayOrder = null "
-            + "WHERE tu.taskId = :taskId AND tu.disabled = false")
-    int disableActiveByTaskId(@Param("taskId") Long taskId);
-
-    /**
-     * 用户失去有效身份时联动失效其全部有效任务关系，并清空展示顺序。
-     *
-     * <p>与离职清理共用；只处理有效行，重复调用幂等。
-     */
-    @Modifying(clearAutomatically = true, flushAutomatically = true)
-    @Query("UPDATE TaskUser tu SET tu.disabled = true, tu.displayOrder = null "
-            + "WHERE tu.userId = :userId AND tu.disabled = false")
-    int disableActiveByUserId(@Param("userId") Long userId);
-
-    /**
      * 写入一条关系的展示顺序，返回受影响行数。
      *
      * <p>只有「有效关联」才能入选：条件里带 {@code tu.disabled = false}。
@@ -125,98 +98,4 @@ public interface TaskUserRepository extends Repository<TaskUser, Long> {
                         @Param("userId") Long userId,
                         @Param("displayOrder") int displayOrder);
 
-    /**
-     * 本人关联任务：关系有效、任务未逻辑删除。
-     *
-     * <p>{@code firstStatus} 只供排序串使用，不参与集合的确定 —— 过滤先于排序。
-     */
-    default Page<Task> findAssignedTasks(Long userId, Pageable pageable) {
-        return findAssignedTasksOrderedBy(userId, TaskStatus.IN_PROGRESS, pageable);
-    }
-
-    @Query(value = "SELECT t FROM Task t WHERE t.disabled = false AND t.id IN "
-            + "(SELECT tu.taskId FROM TaskUser tu "
-            + "WHERE tu.userId = :userId AND tu.disabled = false) "
-            + TaskRepository.ORDER_BY,
-            countQuery = "SELECT COUNT(t) FROM Task t WHERE t.disabled = false AND t.id IN "
-                    + "(SELECT tu.taskId FROM TaskUser tu "
-                    + "WHERE tu.userId = :userId AND tu.disabled = false)")
-    Page<Task> findAssignedTasksOrderedBy(@Param("userId") Long userId,
-                                          @Param("firstStatus") TaskStatus firstStatus,
-                                          Pageable pageable);
-
-    /**
-     * 本人关联任务，且创建者属于给定集合 —— 供 {@code crt} 这类只认创建者的查看准则使用。
-     *
-     * <p>`hie`/`slf` 下「本人关联」本身就成立，不再按创建者收窄；那两类准则直接使用
-     * {@link #findAssignedTasks}。{@code creatorIds} 为空时调用方应直接返回空页而不查询：
-     * 空集合的 {@code IN} 在 SQL 里是没有意义的比较，不该靠它的副作用表达「什么都看不到」。
-     */
-    default Page<Task> findAssignedTasksForCreators(Long userId,
-                                                    Collection<Long> creatorIds,
-                                                    Pageable pageable) {
-        return findAssignedTasksForCreatorsOrderedBy(
-                userId, creatorIds, TaskStatus.IN_PROGRESS, pageable);
-    }
-
-    @Query(value = "SELECT t FROM Task t WHERE t.disabled = false AND t.id IN "
-            + "(SELECT tu.taskId FROM TaskUser tu "
-            + "WHERE tu.userId = :userId AND tu.disabled = false) "
-            + "AND t.creatorId IN :creatorIds "
-            + TaskRepository.ORDER_BY,
-            countQuery = "SELECT COUNT(t) FROM Task t WHERE t.disabled = false AND t.id IN "
-                    + "(SELECT tu.taskId FROM TaskUser tu "
-                    + "WHERE tu.userId = :userId AND tu.disabled = false) "
-                    + "AND t.creatorId IN :creatorIds")
-    Page<Task> findAssignedTasksForCreatorsOrderedBy(@Param("userId") Long userId,
-                                                     @Param("creatorIds") Collection<Long> creatorIds,
-                                                     @Param("firstStatus") TaskStatus firstStatus,
-                                                     Pageable pageable);
-
-    /**
-     * 首页「公司十大任务」专用读取：只取本人有效关联、未逻辑删除、进行中、
-     * 截止时间不早于 {@code from} 的任务，按截止时间升序、任务标识升序排列。
-     *
-     * <p><b>为什么另立一条查询而不复用 {@link #findAssignedTasks}</b>：主页自动前十条
-     * 仍按任务模块的四键排序（进行中先于其它状态）。这个场景要求按截止时间直接排序，
-     * 两种顺序不能共用同一条 {@code ORDER BY}。若在内存里重排或先取十条再筛状态，
-     * 已完成/待审核任务会挤掉本应在首页出现的进行中任务；故状态过滤、日期过滤、排序
-     * 与上限必须在同一条 SQL 内完成，且过滤先于 {@code Pageable} 的 limit。
-     *
-     * <p>{@code Pageable} 只承载 {@code limit}，不参与过滤。调用方必须在权限范围
-     * 确定之后才传入，避免「先取前十条，再剔除无权限项」导致结果不足。
-     *
-     * <p>JPQL 的字符串里不引用 {@link TaskRepository#ORDER_BY}：那份四键排序包含状态
-     * 优先级，与本场景「只看截止时间」的口径不同；复用会悄悄改变本接口排序。
-     */
-    @Query("SELECT t FROM Task t WHERE t.disabled = false "
-            + "AND t.status = com.pandora.server.schema.TaskStatus.IN_PROGRESS "
-            + "AND t.effectiveEndTime >= :from "
-            + "AND t.id IN (SELECT tu.taskId FROM TaskUser tu "
-            + "WHERE tu.userId = :userId AND tu.disabled = false) "
-            + "ORDER BY t.effectiveEndTime ASC, t.id ASC")
-    List<Task> findUpcomingAssignedTasksOrderedByDeadline(
-            @Param("userId") Long userId,
-            @Param("from") Instant from,
-            Pageable pageable);
-
-    /**
-     * 与 {@link #findUpcomingAssignedTasksOrderedByDeadline} 同口径，并把创建者收窄到
-     * 给定集合 —— 供 {@code crt} 这类只认创建者的查看准则使用。
-     *
-     * <p>关联条件仍保留：本场景只展示「与当前用户有效关联」的任务，创建者准则只用于
-     * 判断其中哪些可见，不能把「本人创建但未关联本人」的任务带进来。
-     */
-    @Query("SELECT t FROM Task t WHERE t.disabled = false "
-            + "AND t.status = com.pandora.server.schema.TaskStatus.IN_PROGRESS "
-            + "AND t.effectiveEndTime >= :from "
-            + "AND t.id IN (SELECT tu.taskId FROM TaskUser tu "
-            + "WHERE tu.userId = :userId AND tu.disabled = false) "
-            + "AND t.creatorId IN :creatorIds "
-            + "ORDER BY t.effectiveEndTime ASC, t.id ASC")
-    List<Task> findUpcomingAssignedTasksForCreatorsOrderedByDeadline(
-            @Param("userId") Long userId,
-            @Param("creatorIds") Collection<Long> creatorIds,
-            @Param("from") Instant from,
-            Pageable pageable);
 }

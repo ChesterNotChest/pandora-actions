@@ -62,6 +62,10 @@ public record TaskCreateRequest(
                 + "任一用户不存在时整次创建失败")
         List<@NotNull(message = "关联人标识不能为空") Long> assigneeUserIds,
 
+        @Schema(description = "任务所属部门。普通创建人省略时取本人当前有效部门，"
+                + "提交不同部门或本人无部门时拒绝；创始人/管理员必须显式提交非空有效部门")
+        Integer departmentId,
+
         @Schema(defaultValue = "false",
                 description = "是否全天任务；true 时前端不展示时分，读取按业务日覆盖整天。缺省为 false")
         Boolean allDay,
@@ -75,7 +79,7 @@ public record TaskCreateRequest(
     public TaskCreateRequest(String name, String detail, OffsetDateTime startTime,
                              OffsetDateTime endTime,
                              List<@NotNull(message = "关联人标识不能为空") Long> assigneeUserIds) {
-        this(name, detail, startTime, endTime, assigneeUserIds, null, null);
+        this(name, detail, startTime, endTime, assigneeUserIds, null, null, null);
     }
 
     /** 兼容不带初始标签的既有调用：缺省表示创建时没有标签。 */
@@ -83,7 +87,15 @@ public record TaskCreateRequest(
                              OffsetDateTime endTime,
                              List<@NotNull(message = "关联人标识不能为空") Long> assigneeUserIds,
                              Boolean allDay) {
-        this(name, detail, startTime, endTime, assigneeUserIds, allDay, null);
+        this(name, detail, startTime, endTime, assigneeUserIds, null, allDay, null);
+    }
+
+    /** 带显式部门、但不带全天与初始标签的创建请求。 */
+    public TaskCreateRequest(String name, String detail, OffsetDateTime startTime,
+                             OffsetDateTime endTime,
+                             List<@NotNull(message = "关联人标识不能为空") Long> assigneeUserIds,
+                             Integer departmentId) {
+        this(name, detail, startTime, endTime, assigneeUserIds, departmentId, null, null);
     }
 
     /** 全天标记；{@code null} 视为非全天。 */

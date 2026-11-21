@@ -378,7 +378,8 @@ class TaskServiceTest {
                 () -> fixture.service.replaceAssignees(队长, taskId, List.of(员工))).getCode());
         assertEquals(List.of(队长), fixture.service.detail(管理员, taskId).assigneeIds(),
                 "拒绝维护后关联集合保持不变");
-        assertFalse(fixture.taskPermission.canReview(队长, 管理员),
+        assertFalse(fixture.taskPermission.canReview(队长,
+                        fixture.repository.findById(taskId).orElseThrow()),
                 "关联人不因关联成为审核人");
     }
 
@@ -648,7 +649,7 @@ class TaskServiceTest {
 
         assertEquals(ErrorCode.STATE_CONFLICT, ex.getCode());
         assertEquals(TaskStatus.CLOSED,
-                fixture.repository.findByIdAndDisabledFalse(taskId).orElseThrow().getStatus(),
+                fixture.repository.findById(taskId).orElseThrow().getStatus(),
                 "已关闭任务保持关闭");
     }
 

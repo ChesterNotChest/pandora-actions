@@ -273,6 +273,8 @@ class ReportJournalContextTest {
                 "DETAIL-MUST-NOT-LEAK-" + id,
                 TaskStatus.IN_PROGRESS,
                 9000L + id,
+                100,
+                9000L + id,
                 Instant.parse("2030-01-01T00:00:00Z"),
                 Instant.parse("2030-01-05T00:00:00Z"),
                 Instant.parse("2030-01-05T01:00:00Z"),

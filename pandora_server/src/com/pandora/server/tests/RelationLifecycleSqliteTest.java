@@ -1,7 +1,6 @@
 package com.pandora.server.tests;
 
 import com.pandora.server.repositories.DepartmentRepository;
-import com.pandora.server.repositories.TaskRepository;
 import com.pandora.server.repositories.TaskUserRepository;
 import com.pandora.server.repositories.TeamRepository;
 import com.pandora.server.repositories.UserTeamRepository;
@@ -10,14 +9,10 @@ import com.pandora.server.schema.PermissionCriterion;
 import com.pandora.server.schema.PermissionOperation;
 import com.pandora.server.schema.PermissionResource;
 import com.pandora.server.schema.Role;
-import com.pandora.server.schema.Task;
-import com.pandora.server.schema.TaskStatus;
 import com.pandora.server.schema.TaskUser;
 import com.pandora.server.schema.Team;
 import com.pandora.server.schema.UserTeam;
 import com.pandora.server.services.RelationLifecycleService;
-import com.pandora.server.services.TaskPermission;
-import jakarta.persistence.EntityManager;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -33,9 +28,6 @@ import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionTemplate;
 
-import java.time.LocalDateTime;
-import java.time.ZoneOffset;
-import java.util.List;
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -44,10 +36,8 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * 关系生命周期协调点的真实 SQLite 写入回归：批量失效、按用户重算、恢复不自动复活。
- *
- * <p>只验证数据库事实，不把“读取时过滤”当成清理。矩阵用测试替身直接改格，
- * 与服务端真实 {@code PermissionCriteria} 的读取接缝一致。
+ * 关系生命周期协调点的真实 SQLite 写入回归：只清理团队关系；
+ * 任务关联与个人展示顺序在离职、失权重算和全量重算中都保留。
  */
 @DataJpaTest(properties = {
         "spring.config.import=",
@@ -72,7 +62,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
                 + "all_day BOOLEAN NOT NULL DEFAULT 0, "
                 + "effective_end_time TIMESTAMP NOT NULL, "
                 + "notification_revision BIGINT NOT NULL DEFAULT 0, active_request_notification_id BIGINT, "
-                + "created_time TIMESTAMP NOT NULL, disabled BOOLEAN NOT NULL DEFAULT 0)",
+                + "created_time TIMESTAMP NOT NULL)",
         "CREATE TABLE task_user ("
                 + "id INTEGER PRIMARY KEY AUTOINCREMENT, task_id BIGINT NOT NULL, "
                 + "user_id BIGINT NOT NULL, display_order INTEGER, "
@@ -108,65 +98,48 @@ class RelationLifecycleSqliteTest {
         registry.add("spring.datasource.driver-class-name", () -> "org.sqlite.JDBC");
     }
 
-    @Autowired
-    private TaskRepository tasks;
-
-    @Autowired
-    private TaskUserRepository taskUsers;
-
-    @Autowired
-    private TeamRepository teams;
-
-    @Autowired
-    private DepartmentRepository departments;
-
-    @Autowired
-    private UserTeamRepository userTeams;
-
-    @Autowired
-    private PlatformTransactionManager transactionManager;
-
-    @Autowired
-    private EntityManager entityManager;
-
-    @Autowired
-    private JdbcTemplate jdbc;
+    @Autowired TaskUserRepository taskUsers;
+    @Autowired TeamRepository teams;
+    @Autowired DepartmentRepository departments;
+    @Autowired UserTeamRepository userTeams;
+    @Autowired PlatformTransactionManager transactionManager;
+    @Autowired JdbcTemplate jdbc;
 
     private FakeActorFacts actors;
-
     private FakePermissionCriteria criteria;
-
     private RelationLifecycleService lifecycle;
 
     @BeforeEach
     void setUp() {
         actors = new FakeActorFacts().employee(USER);
         criteria = FakePermissionCriteria.authoritativeMatrix();
-        TaskPermission permission = new TaskPermission(actors, criteria, taskUsers);
-        lifecycle = new RelationLifecycleService(
-                taskUsers, userTeams, tasks, teams, departments, permission, criteria, actors);
+        var facts = new FakeTaskOrganizationFacts()
+                .person(USER, Role.EMPLOYEE, true, 10, 20)
+                .person(3L, Role.TEAM_LEAD, true, 10, 20)
+                .department(10, 3L, true)
+                .team(20, 10, 3L, true);
+        lifecycle = new RelationLifecycleService(userTeams, teams, departments, criteria, actors,
+                new com.pandora.server.services.OrganizationHierarchy(facts));
     }
 
     @Test
-    @DisplayName("真实 SQL：任务删除级联停用 task_user 并清空 displayOrder")
-    void taskDeletionInvalidatesAndClearsOrder() {
-        long taskId = seedTaskWithRelation(1);
-        tx().executeWithoutResult(status -> lifecycle.disableTaskRelationsForTask(taskId));
+    @DisplayName("真实 SQL：离职/失权重算只清理团队关系，任务关联与展示顺序保留")
+    void taskRelationsSurviveReconcileAndUserFactLoss() {
+        long taskId = seedTaskRelation(3);
+        int teamId = seedTeamMembership();
+        criteria.put(Role.EMPLOYEE, PermissionOperation.view, PermissionResource.task,
+                PermissionCriterion.stp);
 
-        TaskUser relation = taskRelation(taskId);
-        assertTrue(relation.isDisabled());
-        assertNull(relation.getDisplayOrder());
-    }
+        tx().executeWithoutResult(status -> lifecycle.reconcileUserViewRelations(USER));
 
-    @Test
-    @DisplayName("真实 SQL：用户离职级联停用其 task_user 并清空 displayOrder")
-    void userDepartureInvalidatesTaskRelations() {
-        long taskId = seedTaskWithRelation(2);
-        tx().executeWithoutResult(status -> lifecycle.disableTaskRelationsForUser(USER));
+        TaskUser retained = taskRelation(taskId);
+        assertFalse(retained.isDisabled(), "任务关联不因查看权限重算而失效");
+        assertEquals(3, retained.getDisplayOrder(), "个人展示顺序保留");
 
-        TaskUser relation = taskRelation(taskId);
-        assertTrue(relation.isDisabled());
-        assertNull(relation.getDisplayOrder());
+        actors.remove(USER).unknownUsersAreMissing();
+        tx().executeWithoutResult(status -> lifecycle.reconcileUserViewRelations(USER));
+        assertEquals(3, taskRelation(taskId).getDisplayOrder(), "用户事实缺失也不写任务关联");
+        assertFalse(taskRelation(taskId).isDisabled());
     }
 
     @Test
@@ -204,7 +177,7 @@ class RelationLifecycleSqliteTest {
     }
 
     @Test
-    @DisplayName("真实 SQL：负部门编号影响0行，不误停用其他部门的有效成员关系")
+    @DisplayName("真实 SQL：负部门编号影响0行，不误停用其他部门有效成员关系")
     void invalidDepartmentIdDoesNotDisableUnrelatedMembership() {
         int teamId = seedTeamMembership();
         assertEquals(0, tx().execute(
@@ -214,91 +187,35 @@ class RelationLifecycleSqliteTest {
     }
 
     @Test
-    @DisplayName("真实 SQL：四个批量失效入口在空集合上都返回 0 且不制造关系行")
-    void batchInvalidationIsEmptySafe() {
-        assertEquals(0, tx().execute(
-                status -> lifecycle.disableTaskRelationsForTask(999L)).intValue());
-        assertEquals(0, tx().execute(
-                status -> lifecycle.disableTaskRelationsForUser(999L)).intValue());
-        assertEquals(0, tx().execute(
-                status -> lifecycle.disableTeamRelationsForTeam(999)).intValue());
-        assertEquals(0, tx().execute(
-                status -> lifecycle.disableTeamRelationsForDepartment(999)).intValue());
-
-        assertTrue(taskUsers.findAll().isEmpty());
-        assertTrue(userTeams.findAll().isEmpty());
-    }
-
-    @Test
-    @DisplayName("真实 SQL：四个批量失效入口重复调用幂等，第二次影响 0 行且不复活")
-    void batchInvalidationRepeatsAreIdempotent() {
-        long taskToDelete = seedTaskWithRelation(1);
-        long taskToDetach = seedTaskWithRelation(2);
-        int teamToDelete = seedTeamMembership();
-        int teamInDeletedDepartment = seedTeamMembership();
-        Integer deptId = tx().execute(status -> teams.findByTeamIdAndStatus(
-                teamInDeletedDepartment, com.pandora.server.schema.RecordStatus.ENABLED)
-                .orElseThrow().getDeptId());
-
-        assertEquals(1, tx().execute(
-                status -> lifecycle.disableTaskRelationsForTask(taskToDelete)).intValue());
-        assertEquals(0, tx().execute(
-                status -> lifecycle.disableTaskRelationsForTask(taskToDelete)).intValue());
-        assertEquals(1, tx().execute(
-                status -> lifecycle.disableTaskRelationsForUser(USER)).intValue());
-        assertEquals(0, tx().execute(
-                status -> lifecycle.disableTaskRelationsForUser(USER)).intValue());
-        assertEquals(1, tx().execute(
-                status -> lifecycle.disableTeamRelationsForTeam(teamToDelete)).intValue());
-        assertEquals(0, tx().execute(
-                status -> lifecycle.disableTeamRelationsForTeam(teamToDelete)).intValue());
-        assertEquals(1, tx().execute(
-                status -> lifecycle.disableTeamRelationsForDepartment(deptId)).intValue());
-        assertEquals(0, tx().execute(
-                status -> lifecycle.disableTeamRelationsForDepartment(deptId)).intValue());
-
-        TaskUser deletedTaskRelation = taskRelation(taskToDelete);
-        assertTrue(deletedTaskRelation.isDisabled());
-        assertNull(deletedTaskRelation.getDisplayOrder());
-        TaskUser detachedTaskRelation = taskRelation(taskToDetach);
-        assertTrue(detachedTaskRelation.isDisabled());
-        assertNull(detachedTaskRelation.getDisplayOrder());
-        assertTrue(userTeam(teamToDelete).isDisabled());
-        assertTrue(userTeam(teamInDeletedDepartment).isDisabled());
-        assertEquals(2, userTeams.findAll().size(), "级联失效必须保留关系行");
-    }
-
-    @Test
-    @DisplayName("真实 SQL：用户失权重算只停用无权关系；恢复权限不自动复活")
-    void reconcileDisablesLostViewAndDoesNotRevive() {
-        long taskId = seedTaskWithRelation(1);
-        criteria.put(Role.EMPLOYEE, PermissionOperation.view, PermissionResource.task,
-                PermissionCriterion.stp);
-
-        tx().executeWithoutResult(status -> lifecycle.reconcileUserViewRelations(USER));
-
-        TaskUser lost = taskRelation(taskId);
-        assertTrue(lost.isDisabled());
-        assertNull(lost.getDisplayOrder());
-
-        criteria.put(Role.EMPLOYEE, PermissionOperation.view, PermissionResource.task,
-                PermissionCriterion.hie);
-        tx().executeWithoutResult(status -> lifecycle.reconcileUserViewRelations(USER));
-        assertTrue(taskRelation(taskId).isDisabled(), "权限恢复不得自动复活关系");
-
-        // 显式重新关联才恢复；旧展示顺序保持清空。
-        tx().executeWithoutResult(status -> {
-            TaskUser relation = taskUsers.findByTaskIdAndUserId(taskId, USER).orElseThrow();
-            relation.enable();
-            taskUsers.save(relation);
+    @DisplayName("真实 SQL：hie 方向为上级命中下级团队，反向不命中")
+    void hierarchyTeamAnchorUsesCorrectAsymmetricDirection() {
+        int[] ids = tx().execute(status -> {
+            Department department = departments.save(new Department("方向部", 3L));
+            Team team = teams.save(new Team("方向组", department.getDeptId(), 4L));
+            userTeams.save(UserTeam.create(3L, team.getTeamId()));
+            return new int[]{department.getDeptId(), team.getTeamId()};
         });
-        TaskUser revived = taskRelation(taskId);
-        assertFalse(revived.isDisabled());
-        assertNull(revived.getDisplayOrder());
+        var facts = new FakeTaskOrganizationFacts()
+                .person(3L, Role.DEPARTMENT_HEAD, true, ids[0], null)
+                .person(4L, Role.TEAM_LEAD, true, ids[0], ids[1])
+                .department(ids[0], 3L, true)
+                .team(ids[1], ids[0], 4L, true);
+        var hierarchy = new com.pandora.server.services.OrganizationHierarchy(facts);
+        assertTrue(hierarchy.personAnchorHit(4L, 3L), "部门负责人命中下级团队负责人");
+        assertFalse(hierarchy.personAnchorHit(3L, 4L), "下级不能反向命中上级");
+        criteria.put(Role.DEPARTMENT_HEAD, PermissionOperation.view, PermissionResource.team,
+                PermissionCriterion.hie);
+        var directional = new RelationLifecycleService(userTeams, teams, departments, criteria,
+                new FakeActorFacts().departmentHead(3L).teamLead(4L), hierarchy);
+
+        tx().executeWithoutResult(status -> directional.reconcileUserViewRelations(3L));
+
+        assertFalse(userTeam(ids[1], 3L).isDisabled(),
+                "canViewTeam 必须按 viewer→anchor 方向使用组织树");
     }
 
     @Test
-    @DisplayName("真实 SQL：团队查看失权同样停用 user_team")
+    @DisplayName("真实 SQL：团队查看失权停用 user_team")
     void reconcileDisablesUserTeamWhenTeamViewLost() {
         int teamId = seedTeamMembership();
         criteria.put(Role.EMPLOYEE, PermissionOperation.view, PermissionResource.team,
@@ -310,81 +227,77 @@ class RelationLifecycleSqliteTest {
     }
 
     @Test
-    @DisplayName("真实 SQL：用户事实缺失时停用其任务与团队关系并释放展示顺序")
-    void reconcileDisablesRelationsWhenUserFactMissing() {
-        long taskId = seedTaskWithRelation(3);
+    @DisplayName("真实 SQL：用户事实缺失只停用团队关系，不触碰任务关系")
+    void reconcileDisablesTeamRelationWhenUserFactMissing() {
+        long taskId = seedTaskRelation(2);
         int teamId = seedTeamMembership();
         actors.remove(USER).unknownUsersAreMissing();
 
         tx().executeWithoutResult(status -> lifecycle.reconcileUserViewRelations(USER));
 
-        TaskUser taskRelation = taskRelation(taskId);
-        assertTrue(taskRelation.isDisabled());
-        assertNull(taskRelation.getDisplayOrder());
+        assertEquals(2, taskRelation(taskId).getDisplayOrder());
+        assertFalse(taskRelation(taskId).isDisabled());
         assertTrue(userTeam(teamId).isDisabled());
     }
 
     @Test
-    @DisplayName("真实 SQL：全量重算入口在写事务内停用所有无权关系")
-    void reconcileAllDisablesLostRelations() {
-        long taskId = seedTaskWithRelation(1);
+    @DisplayName("真实 SQL：全量重算停用无权团队关系，任务关系保持原样")
+    void reconcileAllDoesNotTouchTaskRelations() {
+        long taskId = seedTaskRelation(1);
         int teamId = seedTeamMembership();
-        criteria.put(Role.EMPLOYEE, PermissionOperation.view, PermissionResource.task,
-                PermissionCriterion.stp);
         criteria.put(Role.EMPLOYEE, PermissionOperation.view, PermissionResource.team,
                 PermissionCriterion.stp);
 
         tx().executeWithoutResult(status -> lifecycle.reconcileAllViewRelations());
 
-        assertTrue(taskRelation(taskId).isDisabled());
+        assertEquals(1, taskRelation(taskId).getDisplayOrder());
+        assertFalse(taskRelation(taskId).isDisabled());
         assertTrue(userTeam(teamId).isDisabled());
     }
 
     @Test
-    @DisplayName("真实 SQL：全量重算跳过已失效关系，不复活也不清空历史展示顺序")
-    void reconcileAllSkipsAlreadyDisabledRelations() {
-        long taskId = seedTaskWithRelation(4);
-        int teamId = seedTeamMembership();
-        tx().executeWithoutResult(status -> {
-            jdbc.update("update task_user set disabled=1, display_order=5 where task_id=?", taskId);
-            jdbc.update("update user_team set disabled=1 where team_id=?", teamId);
-        });
-
-        tx().executeWithoutResult(status -> lifecycle.reconcileAllViewRelations());
-
-        TaskUser skipped = taskRelation(taskId);
-        assertTrue(skipped.isDisabled());
-        assertEquals(5, skipped.getDisplayOrder(),
-                "已失效行必须跳过，不能被重算再次 disable 而清空历史顺序");
-        assertTrue(userTeam(teamId).isDisabled());
+    @DisplayName("真实 SQL：两个团队批量失效入口空集合返回 0，不制造关系行")
+    void batchInvalidationIsEmptySafe() {
+        assertEquals(0, tx().execute(
+                status -> lifecycle.disableTeamRelationsForTeam(999)).intValue());
+        assertEquals(0, tx().execute(
+                status -> lifecycle.disableTeamRelationsForDepartment(999)).intValue());
+        assertTrue(userTeams.findAll().isEmpty());
     }
 
     @Test
-    @DisplayName("真实 SQL：全量重算在无任何关系时为空操作，不制造关系行")
-    void reconcileAllOnEmptyStateCreatesNoRelations() {
-        tx().executeWithoutResult(status -> lifecycle.reconcileAllViewRelations());
+    @DisplayName("真实 SQL：两个团队批量失效入口重复调用幂等，不复活")
+    void batchInvalidationRepeatsAreIdempotent() {
+        int teamToDelete = seedTeamMembership();
+        int teamInDeletedDepartment = seedTeamMembership();
+        Integer deptId = tx().execute(status -> teams.findByTeamIdAndStatus(
+                teamInDeletedDepartment, com.pandora.server.schema.RecordStatus.ENABLED)
+                .orElseThrow().getDeptId());
 
-        assertTrue(taskUsers.findAll().isEmpty(), "空状态不制造任务关系行");
-        assertTrue(userTeams.findAll().isEmpty(), "空状态不制造团队关系行");
+        assertEquals(1, tx().execute(
+                status -> lifecycle.disableTeamRelationsForTeam(teamToDelete)).intValue());
+        assertEquals(0, tx().execute(
+                status -> lifecycle.disableTeamRelationsForTeam(teamToDelete)).intValue());
+        assertEquals(1, tx().execute(
+                status -> lifecycle.disableTeamRelationsForDepartment(deptId)).intValue());
+        assertEquals(0, tx().execute(
+                status -> lifecycle.disableTeamRelationsForDepartment(deptId)).intValue());
+
+        assertTrue(userTeam(teamToDelete).isDisabled());
+        assertTrue(userTeam(teamInDeletedDepartment).isDisabled());
+        assertEquals(2, userTeams.findAll().size());
     }
 
-    private long seedTaskWithRelation(Integer displayOrder) {
-        return tx().execute(status -> {
-            Task task = tasks.save(Task.create(
-                    "生命周期任务",
-                    "详情",
-                    USER,
-                    LocalDateTime.of(2026, 10, 1, 9, 0).toInstant(ZoneOffset.ofHours(8)),
-                    LocalDateTime.of(2026, 10, 5, 9, 0).toInstant(ZoneOffset.ofHours(8)),
-                    TaskStatus.PENDING_REVIEW,
-                    LocalDateTime.of(2026, 10, 1, 9, 0).toInstant(ZoneOffset.ofHours(8))));
-            TaskUser relation = TaskUser.create(task.getId(), USER);
-            if (displayOrder != null) {
-                relation.showAt(displayOrder);
-            }
-            taskUsers.save(relation);
-            return task.getId();
-        });
+    private long seedTaskRelation(Integer displayOrder) {
+        jdbc.update("insert into task(name,detail,creator_id,start_time,end_time,status,all_day,"
+                        + "effective_end_time,notification_revision,created_time) "
+                        + "values('生命周期任务','详情',?,CURRENT_TIMESTAMP,CURRENT_TIMESTAMP,"
+                        + "'PENDING_REVIEW',0,CURRENT_TIMESTAMP,0,CURRENT_TIMESTAMP)",
+                USER);
+        Long taskId = jdbc.queryForObject("select max(id) from task", Long.class);
+        jdbc.update("insert into task_user(task_id,user_id,display_order,disabled) values(?,?,?,0)",
+                taskId, USER, displayOrder);
+        return taskId;
     }
 
     private int seedTeamMembership() {
@@ -401,7 +314,11 @@ class RelationLifecycleSqliteTest {
     }
 
     private UserTeam userTeam(int teamId) {
-        return tx().execute(status -> userTeams.findByUserIdAndTeamId(USER, teamId).orElseThrow());
+        return userTeam(teamId, USER);
+    }
+
+    private UserTeam userTeam(int teamId, long userId) {
+        return tx().execute(status -> userTeams.findByUserIdAndTeamId(userId, teamId).orElseThrow());
     }
 
     private TransactionTemplate tx() {
