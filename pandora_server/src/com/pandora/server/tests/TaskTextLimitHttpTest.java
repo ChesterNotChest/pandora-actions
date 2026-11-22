@@ -47,12 +47,11 @@ class TaskTextLimitHttpTest {
     @MockitoBean
     private PermissionService permissions;
 
-
     @BeforeEach
     void setUp() {
         when(permissions.currentActor(any())).thenReturn(new UserFact(员工, Role.EMPLOYEE));
         TaskDetailResponse detail = new TaskDetailResponse(
-                1L, "任务", "详情", TaskStatus.IN_PROGRESS, 员工,
+                1L, "任务", "详情", TaskStatus.IN_PROGRESS, 员工, 10, 员工,
                 Instant.parse("2026-10-01T01:00:00Z"),
                 Instant.parse("2026-10-05T01:00:00Z"),
                 null,

@@ -70,11 +70,8 @@ public class UserRequestJsonStrictness {
             if (!isStrictTarget(beanOrClass)) {
                 return false;
             }
-            Class<?> type = beanOrClass instanceof Class<?> target
-                    ? target
-                    : beanOrClass.getClass();
-            context.reportInputMismatch(type, "请求体包含未知字段：%s", propertyName);
-            return true;
+            throw tools.jackson.databind.exc.UnrecognizedPropertyException.from(
+                    parser, beanOrClass, propertyName, java.util.List.of());
         }
 
         private static boolean isStrictTarget(Object beanOrClass) {

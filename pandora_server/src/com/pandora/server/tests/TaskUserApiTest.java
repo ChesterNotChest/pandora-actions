@@ -65,7 +65,10 @@ class TaskUserApiTest {
             TaskStatus.IN_PROGRESS,
             员工,
             Instant.parse("2026-10-01T01:00:00Z"),
-            Instant.parse("2026-10-05T01:00:00Z"));
+            Instant.parse("2026-10-05T01:00:00Z"),
+            Instant.parse("2026-10-01T01:00:00Z"),
+            10,
+            员工);
 
     @Autowired
     private MockMvc mockMvc;
@@ -78,7 +81,6 @@ class TaskUserApiTest {
 
     @MockitoBean
     private PermissionService permissions;
-
 
     @BeforeEach
     void authenticate() {
@@ -182,6 +184,8 @@ class TaskUserApiTest {
                 "写周报",
                 "详情",
                 TaskStatus.PENDING_REVIEW,
+                员工,
+                10,
                 员工,
                 Instant.parse("2026-10-01T01:00:00Z"),
                 Instant.parse("2026-10-05T01:00:00Z"),

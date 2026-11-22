@@ -63,6 +63,12 @@ public final class UserDtos {
             @Schema(maxLength = 4, description = "MBTI 十六型之一，可空")
             String mbti
     ) {
+        /** 旧测试/生成客户端的 Java 构造兼容；职位参数不再进入请求模型。 */
+        @Deprecated
+        public CreateRequest(String username, String realName, String idCard, String email,
+                             String ignoredPosition, String phone, String mbti) {
+            this(username, realName, idCard, email, phone, mbti);
+        }
 
     }
 
@@ -94,6 +100,12 @@ public final class UserDtos {
             @Schema(maxLength = 4, description = "MBTI 十六型之一；空串或纯空白清除，缺省或 null 保留原值")
             String mbti
     ) {
+        /** 旧测试/生成客户端的 Java 构造兼容；职位参数不再进入请求模型。 */
+        @Deprecated
+        public UpdateRequest(String realName, String idCard, String email,
+                             String ignoredPosition, String phone, String mbti) {
+            this(realName, idCard, email, phone, mbti);
+        }
 
     }
 

@@ -59,13 +59,13 @@ public class RelationLifecycleService {
     /** 任务逻辑删除：同事务失效全部有效关联并释放展示顺序。 */
     @Transactional(propagation = Propagation.MANDATORY)
     public int disableTaskRelationsForTask(long taskId) {
-        return taskUsers.disableActiveByTaskId(taskId);
+        throw new UnsupportedOperationException("任务不存在独立删除关系路径");
     }
 
     /** 用户离职或失去有效身份：同事务失效其全部有效任务关系。 */
     @Transactional(propagation = Propagation.MANDATORY)
     public int disableTaskRelationsForUser(long userId) {
-        return taskUsers.disableActiveByUserId(userId);
+        throw new UnsupportedOperationException("人事变化不通过任务关联失效路径处理");
     }
 
 
@@ -82,7 +82,6 @@ public class RelationLifecycleService {
     public void reconcileUserViewRelations(long userId) {
         Optional<UserFact> user = actorFacts.findUserFact(userId);
         if (user.isEmpty()) {
-            taskUsers.disableActiveByUserId(userId);
             return;
         }
         // 快速路径：mng/hie/slf 下本人有效关联必然含“本人”这一关联事实，
@@ -127,8 +126,8 @@ public class RelationLifecycleService {
     }
 
     private boolean canViewTask(UserFact user, long taskId) {
-        Task task = tasks.findByIdAndDisabledFalse(taskId).orElse(null);
-        return task != null && taskPermission.canView(user.id(), task.getId(), task.getCreatorId());
+        Task task = tasks.findById(taskId).orElse(null);
+        return task != null && taskPermission.canView(user.id(), task);
     }
 
 
