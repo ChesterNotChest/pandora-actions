@@ -30,7 +30,7 @@ final class FakePermissionCriteria implements PermissionCriteria {
                     PermissionCriterion.slf);
         }
 
-        // 团队增改列：部门老总完全放行，组织边界由 UserTeamPermission 另行核验。
+        // 团队增改列：部门老总完全放行，组织边界由 OrganizationCommandPermission 另行核验。
         matrix.put(Role.ADMIN, PermissionOperation.edit, PermissionResource.team, PermissionCriterion.mng);
         matrix.put(Role.FOUNDER, PermissionOperation.edit, PermissionResource.team, PermissionCriterion.mng);
         matrix.put(Role.DEPARTMENT_HEAD, PermissionOperation.edit, PermissionResource.team, PermissionCriterion.mng);

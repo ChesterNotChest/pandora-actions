@@ -28,7 +28,6 @@ import com.pandora.server.services.OrganizationFacts;
 import com.pandora.server.services.OrganizationHierarchy;
 import com.pandora.server.services.PermissionEvaluator.UserFact;
 import com.pandora.server.services.PermissionService;
-import com.pandora.server.services.RelationLifecycleService;
 import com.pandora.server.services.TagProjection;
 import com.pandora.server.services.TaskNotificationService;
 import com.pandora.server.services.TaskPermission;
@@ -104,7 +103,12 @@ import static org.mockito.Mockito.when;
         "DROP TABLE IF EXISTS department",
         "DROP TABLE IF EXISTS team",
         "CREATE TABLE app_user (user_id BIGINT PRIMARY KEY, real_name TEXT, username TEXT, "
+                + "password_hash TEXT NOT NULL DEFAULT 'x', position_name TEXT NOT NULL DEFAULT 'STAFF', "
+                + "department_id INTEGER, team_id INTEGER, id_card TEXT, email TEXT, birthday DATE, "
+                + "mbti TEXT, avatar_path TEXT, created_at TIMESTAMP, updated_at TIMESTAMP, "
                 + "phone TEXT, status TEXT)",
+        "INSERT INTO app_user(user_id,real_name,username,position_name,status) "
+                + "VALUES (1,'管理员','admin','管理员','ENABLED')",
         "CREATE TABLE department (dept_id INTEGER PRIMARY KEY, dept_name TEXT, leader_id BIGINT, "
                 + "status TEXT, created_at TIMESTAMP, updated_at TIMESTAMP)",
         "CREATE TABLE team (team_id INTEGER PRIMARY KEY AUTOINCREMENT, team_name VARCHAR(64) NOT NULL, "
@@ -682,16 +686,33 @@ class TaskClosedLifecycleSqliteTest {
         }
 
         @Bean
+        com.pandora.server.services.OrganizationPersonnelService organizationPersonnelService(
+                com.pandora.server.repositories.UserRepository users,
+                DepartmentRepository departments,
+                TeamRepository teams,
+                EntityManager entityManager,
+                TaskTopOrderCleaner cleaner) {
+            com.pandora.server.repositories.OrganizationWriteGuardRepository guard =
+                    mock(com.pandora.server.repositories.OrganizationWriteGuardRepository.class);
+            when(guard.lock()).thenReturn(1);
+            return new com.pandora.server.services.OrganizationPersonnelService(users, departments,
+                    teams, guard, ignored -> { }, entityManager,
+                    new com.pandora.server.services.OrganizationCommandPermission(),
+                    mock(com.pandora.server.ports.OrganizationResourceRepairPort.class),
+                    mock(com.pandora.server.services.SessionRevocation.class),
+                    AdminAuditRecorder.NOOP, cleaner);
+        }
+
+        @Bean
         DepartmentService departmentService(DepartmentRepository departments,
-                                            TeamRepository teams,
-                                            EntityManager entityManager,
-                                            TaskTopOrderCleaner cleaner) {
+                                            com.pandora.server.services.OrganizationPersonnelService personnel) {
             PermissionService permissions = mock(PermissionService.class);
             when(permissions.criterion(Role.ADMIN, PermissionOperation.edit,
                     PermissionResource.dept)).thenReturn(PermissionCriterion.mng);
-            return new DepartmentService(departments, teams, mock(UserFacts.class), permissions,
-                    () -> new UserFact(ADMIN, Role.ADMIN), ignored -> {
-                    }, entityManager, mock(RelationLifecycleService.class), cleaner);
+            return new DepartmentService(departments, mock(UserFacts.class), permissions,
+                    () -> new UserFact(ADMIN, Role.ADMIN), personnel,
+                    new com.pandora.server.services.OrganizationCommandPermission(),
+                    AdminAuditRecorder.NOOP);
         }
 
         @Bean

@@ -21,7 +21,6 @@ import com.pandora.server.services.BusinessException;
 import com.pandora.server.services.CurrentOperatorProvider;
 import com.pandora.server.services.DepartmentService;
 import com.pandora.server.services.PermissionService;
-import com.pandora.server.services.RelationLifecycleService;
 import com.pandora.server.services.TeamService;
 import com.pandora.server.services.OrganizationPersonnelService;
 import com.pandora.server.services.OrganizationCommandPermission;
@@ -92,7 +91,6 @@ class TeamServiceTest {
     private UserLifecycleLockPort userLifecycleLock;
 
     @Mock
-    private RelationLifecycleService relationLifecycle;
 
     private TeamService teamService;
 

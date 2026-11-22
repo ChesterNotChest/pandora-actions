@@ -11,7 +11,6 @@ import com.pandora.server.schema.TargetType;
 import com.pandora.server.services.AdminAuditRecorder;
 import com.pandora.server.services.BusinessTime;
 import com.pandora.server.services.OrganizationHierarchy;
-import com.pandora.server.services.RelationLifecycleService;
 import com.pandora.server.services.TagProjection;
 import com.pandora.server.services.TaskActorFacts;
 import com.pandora.server.services.TaskNotificationService;

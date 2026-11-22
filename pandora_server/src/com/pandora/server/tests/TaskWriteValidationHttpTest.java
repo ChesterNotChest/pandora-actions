@@ -201,7 +201,7 @@ class TaskWriteValidationHttpTest {
                             .content(createBodyWith(field, "5")))
                     .andExpect(status().isBadRequest())
                     .andExpect(jsonPath("$.error.code").value("VALIDATION_FAILED"))
-                    .andExpect(jsonPath("$.error.fields.body").exists());
+                    .andExpect(jsonPath("$.error.fields." + field + "").exists());
 
             verifyNoInteractions(taskService);
         }
@@ -243,7 +243,7 @@ class TaskWriteValidationHttpTest {
                             .content(editBodyWith(field, value)))
                     .andExpect(status().isBadRequest())
                     .andExpect(jsonPath("$.error.code").value("VALIDATION_FAILED"))
-                    .andExpect(jsonPath("$.error.fields.body").exists());
+                    .andExpect(jsonPath("$.error.fields." + field + "").exists());
 
             verifyNoInteractions(taskService);
         }
@@ -262,7 +262,7 @@ class TaskWriteValidationHttpTest {
                                 + "\"ownerId\":5,\"departments\":[10],\"teams\":[20]}"))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.error.code").value("VALIDATION_FAILED"))
-                .andExpect(jsonPath("$.error.fields.body").exists());
+                .andExpect(jsonPath("$.error.fields.departmentId").exists());
 
         verifyNoInteractions(taskService);
     }
@@ -278,7 +278,7 @@ class TaskWriteValidationHttpTest {
                                 + "\"departments\":[10],\"teams\":[20]}"))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.error.code").value("VALIDATION_FAILED"))
-                .andExpect(jsonPath("$.error.fields.body").exists());
+                .andExpect(jsonPath("$.error.fields.departmentId").exists());
 
         verifyNoInteractions(taskService);
     }
@@ -292,7 +292,7 @@ class TaskWriteValidationHttpTest {
                         .content("{\"userIds\":[5],\"ownerId\":5}"))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.error.code").value("VALIDATION_FAILED"))
-                .andExpect(jsonPath("$.error.fields.body").exists());
+                .andExpect(jsonPath("$.error.fields.ownerId").exists());
 
         verifyNoInteractions(taskService, taskUserService);
     }

@@ -24,7 +24,6 @@ import com.pandora.server.services.DepartmentService;
 import com.pandora.server.services.OrganizationPersonnelService;
 import com.pandora.server.services.OrganizationCommandPermission;
 import com.pandora.server.services.PermissionService;
-import com.pandora.server.services.RelationLifecycleService;
 import com.pandora.server.services.UserFacts;
 import jakarta.persistence.EntityManager;
 import org.junit.jupiter.api.BeforeEach;

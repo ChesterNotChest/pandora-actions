@@ -159,9 +159,6 @@ public final class UserDtos {
             Integer departmentId,
             Integer teamId
     ) {
-        public Summary(Long userId,String username,String realName,String position,String phone,String mbti,String status,String avatarUrl) {
-            this(userId,username,realName,position,phone,mbti,status,avatarUrl,null,null);
-        }
     }
 
     /**

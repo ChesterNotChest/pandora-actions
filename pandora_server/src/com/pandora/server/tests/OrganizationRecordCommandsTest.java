@@ -37,7 +37,7 @@ class OrganizationRecordCommandsTest {
         actor=new UserFact(1L,Role.FOUNDER);
         var result=departmentService.createDepartment(new CreateDepartmentRequest(" New "));
         assertThat(result.deptName()).isEqualTo("New");assertThat(result.leaderId()).isNull();
-        verify(personnel).organizationChanged(Set.of(),Set.of(10));
+        verify(personnel).organizationChanged(actor,Set.of(),Set.of(10));
         verify(personnel,never()).appointDepartmentLeader(any(),any(),any());
     }
     @Test void namesAndMissingDepartmentValidateBeforePermissionOrLookup(){
@@ -56,7 +56,7 @@ class OrganizationRecordCommandsTest {
         actor=new UserFact(1L,Role.DEPARTMENT_HEAD);department.setLeaderId(1L);
         var result=teamService.createTeam(new CreateTeamRequest(" New ",10));
         assertThat(result.teamName()).isEqualTo("New");assertThat(result.deptId()).isEqualTo(10);assertThat(result.leaderId()).isNull();
-        verify(personnel).organizationChanged(Set.of(),Set.of(10));
+        verify(personnel).organizationChanged(actor,Set.of(),Set.of(10));
         clearInvocations(teams);department.setLeaderId(2L);
         assertThatThrownBy(()->teamService.createTeam(new CreateTeamRequest("Other",10))).isInstanceOf(BusinessException.class);
         verify(teams,never()).save(any());
@@ -73,7 +73,7 @@ class OrganizationRecordCommandsTest {
         teamService.updateTeam(11,new UpdateTeamRequest("Renamed team"));
         assertThat(department.getLeaderId()).isEqualTo(1L);assertThat(team.getLeaderId()).isEqualTo(2L);
         assertThat(team.getDeptId()).isEqualTo(10);
-        verify(personnel,never()).organizationChanged(any(),any());
+        verify(personnel,never()).organizationChanged(any(),any(),any());
     }
     @Test void teamLeadRenamesOwnTeamButCannotRenameForeignTeamOrAppoint(){
         actor=new UserFact(1L,Role.TEAM_LEAD);team.setLeaderId(1L);

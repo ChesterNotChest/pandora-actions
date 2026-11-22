@@ -20,6 +20,7 @@ class OrganizationPersonnelContractTest {
     UserRepository users; DepartmentRepository departments; TeamRepository teams;
     OrganizationWriteGuardRepository guard; UserLifecycleLockPort locks;
     OrganizationResourceRepairPort repair; SessionRevocation sessions; EntityManager em;
+    TaskTopOrderCleaner cleaner;
     OrganizationPersonnelService service;
     Map<Long,User> people; Map<Integer,Department> ds; Map<Integer,Team> ts;
     UserFact admin = new UserFact(1L,Role.ADMIN);
@@ -27,6 +28,7 @@ class OrganizationPersonnelContractTest {
         users=mock(UserRepository.class); departments=mock(DepartmentRepository.class); teams=mock(TeamRepository.class);
         guard=mock(OrganizationWriteGuardRepository.class); locks=mock(UserLifecycleLockPort.class);
         repair=mock(OrganizationResourceRepairPort.class);sessions=mock(SessionRevocation.class);em=mock(EntityManager.class);
+        cleaner=mock(TaskTopOrderCleaner.class);
         people=new HashMap<>();ds=new HashMap<>();ts=new HashMap<>();
         add(1,Position.ADMIN,null,null);add(2,Position.FOUNDER,null,null);add(3,Position.STAFF,null,null);
         ds.put(10,OrganizationFixtures.department(10,"A",null));ds.put(20,OrganizationFixtures.department(20,"B",null));
@@ -46,7 +48,7 @@ class OrganizationPersonnelContractTest {
         when(teams.findDeptIdsByTeamIdIn(any())).thenAnswer(a->((Collection<Integer>)a.getArgument(0)).stream().map(ts::get).map(Team::getDeptId).toList());
         when(departments.clearLeaderByLeaderId(anyLong())).thenAnswer(a->{int n=0;for(var d:ds.values())if(Objects.equals(d.getLeaderId(),a.getArgument(0))){d.setLeaderId(null);n++;}return n;});
         when(teams.clearLeaderByLeaderId(anyLong())).thenAnswer(a->{int n=0;for(var t:ts.values())if(Objects.equals(t.getLeaderId(),a.getArgument(0))){t.setLeaderId(null);n++;}return n;});
-        service=new OrganizationPersonnelService(users,departments,teams,guard,locks,em,new OrganizationCommandPermission(),repair,sessions,AdminAuditRecorder.NOOP);
+        service=new OrganizationPersonnelService(users,departments,teams,guard,locks,em,new OrganizationCommandPermission(),repair,sessions,AdminAuditRecorder.NOOP,cleaner);
     }
     User add(long id,Position p,Integer d,Integer t){var u=new User("u"+id,"人员",p);ReflectionTestUtils.setField(u,"id",id);u.setDepartmentId(d);u.setTeamId(t);people.put(id,u);return u;}
     void state(long id,Integer d,Integer t,Position p){var u=people.get(id);assertThat(u.getDepartmentId()).isEqualTo(d);assertThat(u.getTeamId()).isEqualTo(t);assertThat(u.getPosition()).isEqualTo(p);}
@@ -96,7 +98,7 @@ class OrganizationPersonnelContractTest {
     }
     @Test void userLifecycleRepeatedDisableClearsResidualSlot(){service.disable(admin,3L);ds.get(10).setLeaderId(3L);clearInvocations(repair);service.disable(admin,3L);assertThat(ds.get(10).getLeaderId()).isNull();repairedOnce();}
     @Test void userLifecycleDepartedCannotBeAssigned(){service.disable(admin,3L);clearInvocations(repair);assertThatThrownBy(()->service.assignTeam(admin,3L,11)).isInstanceOf(BusinessException.class);verifyNoInteractions(repair);}
-    @Test void departmentCommandsArchiveIncludesDeparted(){service.assignTeam(admin,3L,11);add(4,Position.STAFF,10,11).setStatus(AccountStatus.DISABLED);clearInvocations(repair);service.archiveDepartment(admin,10);state(3,null,null,Position.STAFF);state(4,null,null,Position.STAFF);assertThat(people.get(4L).isActive()).isFalse();assertThat(ds.get(10).getStatus()).isEqualTo(RecordStatus.DISABLED);assertThat(ts.get(11).getStatus()).isEqualTo(RecordStatus.DISABLED);assertThat(ds.get(20).getStatus()).isEqualTo(RecordStatus.ENABLED);verify(repair).repair(new OrganizationResourceRepairPort.Change(Set.of(3L,4L),Set.of(10),Set.of(10)));}
+    @Test void departmentCommandsArchiveIncludesDeparted(){service.assignTeam(admin,3L,11);add(4,Position.STAFF,10,11).setStatus(AccountStatus.DISABLED);clearInvocations(repair);service.archiveDepartment(admin,10);state(3,null,null,Position.STAFF);state(4,null,null,Position.STAFF);assertThat(people.get(4L).isActive()).isFalse();assertThat(ds.get(10).getStatus()).isEqualTo(RecordStatus.DISABLED);assertThat(ts.get(11).getStatus()).isEqualTo(RecordStatus.DISABLED);assertThat(ds.get(20).getStatus()).isEqualTo(RecordStatus.ENABLED);verify(repair).repair(new OrganizationResourceRepairPort.Change(admin.id(),Set.of(3L,4L),Set.of(10),Set.of(10)));}
     @Test void teamCommandsDeleteIncludesDeparted(){service.assignTeam(admin,3L,11);add(4,Position.STAFF,10,11).setStatus(AccountStatus.DISABLED);service.disableTeam(admin,11);state(3,10,null,Position.STAFF);state(4,10,null,Position.STAFF);assertThat(ts.get(11).getStatus()).isEqualTo(RecordStatus.DISABLED);assertThat(ds.get(10).getStatus()).isEqualTo(RecordStatus.ENABLED);}
     @Test void organizationAuthorizationDepartmentHeadOwnScope(){
         add(4,Position.DEPT_HEAD,10,null);ds.get(10).setLeaderId(4L);var head=new UserFact(4L,Role.DEPARTMENT_HEAD);

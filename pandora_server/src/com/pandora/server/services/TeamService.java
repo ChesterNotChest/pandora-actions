@@ -45,7 +45,7 @@ public class TeamService {
             var lockedActor=actor; Department d=departments.findEnabledDepartment(request.deptId()).orElseThrow(()->missing(lockedActor));
             manage(actor,d);d=personnel.refreshLocked(departments.lockEnabledDepartment(d.getDeptId()));manage(actor,d);
             var t=teams.save(new Team(name,d.getDeptId(),null));
-            personnel.organizationChanged(Set.of(),Set.of(d.getDeptId()));
+            personnel.organizationChanged(actor,Set.of(),Set.of(d.getDeptId()));
             audit.record(actor.id(),AuditAction.TEAM_CREATE,t.getTeamId().longValue(),AuditSnapshots.team(t));return detail(t);
         } catch(RuntimeException ex){audit.failure(failure,ex);throw ex;}
     }

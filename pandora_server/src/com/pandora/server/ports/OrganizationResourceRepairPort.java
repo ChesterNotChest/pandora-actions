@@ -13,9 +13,16 @@ public interface OrganizationResourceRepairPort {
     @org.springframework.transaction.annotation.Transactional(propagation=org.springframework.transaction.annotation.Propagation.MANDATORY)
     void repair(Change change);
 
-    record Change(Set<Long> userIds, Set<Integer> departmentIds,
+    /**
+     * 修正上下文：受影响人员/部门、归档部门排除集合，以及触发本次变化的真实操作者。
+     * 操作者用于 B 的任务版本记录，不接受从用户集合或请求上下文猜测。
+     */
+    record Change(long actorId, Set<Long> userIds, Set<Integer> departmentIds,
                   Set<Integer> archivedDepartmentIds) {
         public Change {
+            if (actorId <= 0) {
+                throw new IllegalArgumentException("修正操作者标识无效");
+            }
             userIds = Set.copyOf(userIds);
             departmentIds = Set.copyOf(departmentIds);
             archivedDepartmentIds = Set.copyOf(archivedDepartmentIds);
