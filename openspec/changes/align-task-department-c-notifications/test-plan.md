@@ -344,7 +344,8 @@
 
 - Test/check:
   - [x] pandora_server/src/com/pandora/server/tests/NotificationJournalMaskingMysqlTest.java::journalAndCommentUnavailabilityDeniesReadingButKeepsPersonalRelation（撤销与恢复段）
-- Assertion scope: 按日志当前查看、事件候选、在职与未个人删除重算收件关系，有增有减且保留读态、个人删除；不修改同号任务，不对日志执行任务顺延或部门锚点授权。
+  - [x] pandora_server/src/com/pandora/server/tests/NotificationCorrectionServiceTest.java::resultAndHistoryEventsAreNeverRebuiltForUsers
+- Assertion scope: 历史日志评论通知不重建关系；当前读取按日志查看、事件候选、在职与未个人删除筛选，资格撤销与恢复不改写历史关系、读态或个人删除；不对日志执行任务顺延或部门锚点授权。
 
 #### Scenario: 负责人顺延切换现有请求收件资格
 
