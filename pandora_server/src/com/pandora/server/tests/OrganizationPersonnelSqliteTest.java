@@ -155,4 +155,61 @@ class OrganizationPersonnelSqliteTest {
             assertThat(calls.get()).isEqualTo(2);
         }finally{release.countDown();pool.shutdownNow();}
     }
+    @Test void candidatePoolProjectsMissingAndInactiveDepartment(){
+        for(Integer source:Arrays.asList(null,999999,dep)) {
+            db.update("UPDATE department SET status='DISABLED' WHERE dept_id=?",dep);
+            db.update("UPDATE app_user SET department_id=?,team_id=? WHERE user_id=?",
+                    new Object[]{source,team,staff},new int[]{java.sql.Types.INTEGER,java.sql.Types.INTEGER,java.sql.Types.BIGINT});
+            var page=tx.execute(t->users.findOrganizationMembers(null,null,true,"staff",org.springframework.data.domain.PageRequest.of(0,20)));
+            assertThat(page.getTotalElements()).isEqualTo(1);
+            assertThat(page.getContent().get(0).departmentId()).isNull();
+            assertThat(page.getContent().get(0).teamId()).isNull();
+            assertThat((Long)tx.execute(t->users.findOrganizationMembers(dep,null,false,"staff",org.springframework.data.domain.PageRequest.of(0,20)).getTotalElements())).isZero();
+        }
+        db.update("UPDATE app_user SET status='DISABLED' WHERE user_id=?",staff);
+        assertThat((Long)tx.execute(t->users.findOrganizationMembers(null,null,true,"staff",org.springframework.data.domain.PageRequest.of(0,20)).getTotalElements())).isZero();
+        db.update("UPDATE app_user SET status='ENABLED',position_name='创始人' WHERE user_id=?",staff);
+        assertThat((Long)tx.execute(t->users.findOrganizationMembers(null,null,true,"staff",org.springframework.data.domain.PageRequest.of(0,20)).getTotalElements())).isZero();
+    }
+    @Test void departmentStackRetainsInvalidTeamMembers(){
+        int other=tx.execute(t->departments.save(new Department("其他部门",null)).getDeptId());
+        int foreign=tx.execute(t->teams.save(new Team("其他团队",other,null)).getTeamId());
+        db.update("UPDATE team SET status='DISABLED' WHERE team_id=?",team);
+        for(int stale:List.of(999999,team,foreign)) {
+            db.update("UPDATE app_user SET department_id=?,team_id=? WHERE user_id=?",dep,stale,staff);
+            var page=tx.execute(t->users.findOrganizationMembers(dep,null,false,"staff",org.springframework.data.domain.PageRequest.of(0,20)));
+            assertThat(page.getTotalElements()).isEqualTo(1);
+            assertThat(page.getContent().get(0).departmentId()).isEqualTo(dep);
+            assertThat(page.getContent().get(0).teamId()).isNull();
+            assertThat((Long)tx.execute(t->users.findOrganizationMembers(null,stale,false,"staff",org.springframework.data.domain.PageRequest.of(0,20)).getTotalElements())).isZero();
+            assertThat((Long)tx.execute(t->users.findOrganizationMembers(null,null,true,"staff",org.springframework.data.domain.PageRequest.of(0,20)).getTotalElements())).isZero();
+        }
+    }
+    @Test void candidatePoolReadsArePureAndPaged(){
+        db.update("UPDATE app_user SET username='pool-match-a',department_id=999999,team_id=?,position_name='团队长' WHERE user_id=?",team,staff);
+        db.update("UPDATE team SET leader_id=? WHERE team_id=?",staff,team);
+        long second=tx.execute(t->{User u=new User("pool-match-b","池中人员",Position.STAFF);u.setPasswordHash("unused");return users.save(u).getId();});
+        var pageable=org.springframework.data.domain.PageRequest.of(0,1,org.springframework.data.domain.Sort.by("id"));
+        var first=tx.execute(t->users.findOrganizationMembers(null,null,true,"pool-match",pageable));
+        var next=tx.execute(t->users.findOrganizationMembers(null,null,true,"pool-match",pageable.next()));
+        assertThat(first.getTotalElements()).isEqualTo(2);assertThat(next.getTotalElements()).isEqualTo(2);
+        assertThat(first.getContent()).extracting(com.pandora.server.requests.UserListRow::id).containsExactly(staff);
+        assertThat(next.getContent()).extracting(com.pandora.server.requests.UserListRow::id).containsExactly(second);
+        assertThat(db.queryForObject("SELECT department_id FROM app_user WHERE user_id=?",Integer.class,staff)).isEqualTo(999999);
+        assertThat(db.queryForObject("SELECT team_id FROM app_user WHERE user_id=?",Integer.class,staff)).isEqualTo(team);
+        assertThat(db.queryForObject("SELECT position_name FROM app_user WHERE user_id=?",String.class,staff)).isEqualTo("团队长");
+        assertThat(db.queryForObject("SELECT leader_id FROM team WHERE team_id=?",Long.class,team)).isEqualTo(staff);
+        verifyNoInteractions(repair);
+    }
+    @Test void repairFailureRollsBackStaleAffiliation(){
+        db.update("UPDATE app_user SET department_id=999999,team_id=?,position_name='团队长' WHERE user_id=?",team,staff);
+        db.update("UPDATE team SET leader_id=? WHERE team_id=?",staff,team);
+        doThrow(new IllegalStateException("C failed")).when(repair).repair(any());
+        assertThatThrownBy(()->run(()->service.assignDepartment(actor,staff,dep))).isInstanceOf(IllegalStateException.class);
+        assertThat(db.queryForObject("SELECT department_id FROM app_user WHERE user_id=?",Integer.class,staff)).isEqualTo(999999);
+        assertThat(db.queryForObject("SELECT team_id FROM app_user WHERE user_id=?",Integer.class,staff)).isEqualTo(team);
+        assertThat(db.queryForObject("SELECT position_name FROM app_user WHERE user_id=?",String.class,staff)).isEqualTo("团队长");
+        assertThat(db.queryForObject("SELECT leader_id FROM team WHERE team_id=?",Long.class,team)).isEqualTo(staff);
+    }
+
 }

@@ -185,8 +185,8 @@ class OrganizationPersonnelContractTest {
         people.get(3L).setDepartmentId(10);clearInvocations(repair);
         service.assignDepartment(admin,3L,20);state(3,20,null,Position.STAFF);repairedOnce();
         people.get(3L).setDepartmentId(10);people.get(3L).setTeamId(11);ts.get(11).setLeaderId(3L);
-        assertThatThrownBy(()->service.assignTeam(admin,3L,21)).isInstanceOf(BusinessException.class);
-        state(3,10,11,Position.STAFF);assertThat(ts.get(11).getLeaderId()).isEqualTo(3L);
+        service.assignTeam(admin,3L,21);
+        state(3,20,21,Position.STAFF);assertThat(ts.get(11).getLeaderId()).isNull();
     }
     @Test void teamBaseNoPermissionReadsNothing(){
         var employee=new UserFact(99L,Role.EMPLOYEE);
@@ -206,6 +206,48 @@ class OrganizationPersonnelContractTest {
                 .extracting(e->((BusinessException)e).status()).isEqualTo(403);
         assertThatThrownBy(()->service.assignTeam(new UserFact(3L,Role.EMPLOYEE),3L,11)).isInstanceOf(BusinessException.class);
         state(3,null,null,Position.STAFF);assertThat(ts.get(11).getLeaderId()).isNull();verifyNoInteractions(repair);
+    }
+
+    @Test void assignmentRepairsDanglingSourceAndReleasesSlots(){
+        for(Integer source:Arrays.asList(null,999,10)) {
+            ds.get(10).setStatus(RecordStatus.DISABLED);
+            people.get(3L).setDepartmentId(source);people.get(3L).setTeamId(999);
+            people.get(3L).setPosition(Position.TEAM_LEAD);ts.get(11).setLeaderId(3L);
+            clearInvocations(repair);
+            service.assignDepartment(admin,3L,20);
+            state(3,20,null,Position.STAFF);assertThat(ts.get(11).getLeaderId()).isNull();repairedOnce();
+            clearInvocations(repair);service.assignDepartment(admin,3L,20);verifyNoInteractions(repair);
+        }
+        ds.get(10).setStatus(RecordStatus.ENABLED);
+        people.get(3L).setDepartmentId(10);people.get(3L).setTeamId(999);
+        people.get(3L).setPosition(Position.TEAM_LEAD);ts.get(11).setLeaderId(3L);
+        clearInvocations(repair);service.assignTeam(admin,3L,21);
+        state(3,20,21,Position.STAFF);assertThat(ts.get(11).getLeaderId()).isNull();repairedOnce();
+        people.get(3L).setDepartmentId(999);people.get(3L).setTeamId(999);
+        clearInvocations(repair);service.assignTeam(admin,3L,11);
+        state(3,10,11,Position.STAFF);repairedOnce();
+    }
+    @Test void repairStillChecksEffectiveSourceAndTarget(){
+        add(4,Position.DEPT_HEAD,20,null);ds.get(20).setLeaderId(4L);
+        var head=new UserFact(4L,Role.DEPARTMENT_HEAD);
+        people.get(3L).setDepartmentId(10);people.get(3L).setTeamId(999);
+        assertThatThrownBy(()->service.assignTeam(head,3L,21)).isInstanceOf(BusinessException.class)
+                .extracting(e->((BusinessException)e).status()).isEqualTo(403);
+        state(3,10,999,Position.STAFF);verifyNoInteractions(repair);
+        people.get(3L).setDepartmentId(999);
+        service.assignTeam(head,3L,21);state(3,20,21,Position.STAFF);
+        add(5,Position.TEAM_LEAD,10,11);ts.get(11).setLeaderId(5L);
+        var lead=new UserFact(5L,Role.TEAM_LEAD);
+        people.get(3L).setTeamId(999);clearInvocations(repair);
+        assertThatThrownBy(()->service.assignTeam(lead,3L,11)).isInstanceOf(BusinessException.class);
+        state(3,20,999,Position.STAFF);verifyNoInteractions(repair);
+        people.get(3L).setDepartmentId(999);
+        assertThatThrownBy(()->service.assignTeam(head,3L,11)).isInstanceOf(BusinessException.class);
+        state(3,999,999,Position.STAFF);verifyNoInteractions(repair);
+        ds.get(10).setStatus(RecordStatus.DISABLED);
+        assertThatThrownBy(()->service.assignTeam(admin,3L,11)).isInstanceOf(BusinessException.class)
+                .extracting(e->((BusinessException)e).status()).isEqualTo(404);
+        state(3,999,999,Position.STAFF);verifyNoInteractions(repair);
     }
 
 }
