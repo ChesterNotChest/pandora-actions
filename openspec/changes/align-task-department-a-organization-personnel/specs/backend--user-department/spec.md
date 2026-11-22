@@ -1,18 +1,14 @@
-# Spec Delta
+# 规格差异
 
 ## REMOVED Requirements
 
 ### Requirement: 用户部门关系独立持久化
-Reason: 多对多 `user_department` 关系表退役，目标 schema 不再有该表；单值 `app_user.department_id` 是唯一归属权威，禁止关系行与用户字段双读双写。
-Migration: 由 `app_user.department_id` 与 `PUT/DELETE /api/users/{userId}/department` 命令替代；旧表数据在迁移前导出到既有 `business_audit_log` 审计通道后删除，旧模型、仓储、服务、控制器、DTO、OpenAPI、生成客户端和测试一并退役。
-
-### Requirement: 用户与部门的归属为多对多
-Reason: 目标模型规定一名用户最多一个当前部门；多部门历史事实只作为迁移输入，不得在目标运行时保留为第二套归属。
-Migration: 迁移前导出旧多值事实并逐人裁决为单一 `department_id` 或清空；异常未裁决时迁移中止。新合同见“单值部门归属为唯一权威”。
+Reason: 多对多 `user_department` 关系表退役，目标 结构 不再有该表；单值 `app_user.department_id` 是唯一归属权威，禁止关系行与用户字段双读双写。
+Migration: 由 `app_user.department_id` 与 `PUT/DELETE /api/users/{userId}/department` 命令替代；旧表数据在迁移前导出到既有 `business_audit_log` 审计通道后删除，旧模型、仓储、服务、控制器、请求或响应结构、OpenAPI、生成客户端和测试一并退役。
 
 ### Requirement: 用户部门关系键与查询
-Reason: `(user_id, dept_id)` 关系键、双向关系查询和关系行幂等 upsert 属于被退役的模型；目标 schema 不保留该逻辑键或查询入口。
-Migration: 部门成员查询改由 `GET /api/users?departmentId={deptId}` 与用户详情单值字段派生；旧路径 `GET /api/user-departments` 返回 404，不提供别名或 fallback。
+Reason: `(user_id, dept_id)` 关系键、双向关系查询和关系行幂等 upsert 属于被退役的模型；目标 结构 不保留该逻辑键或查询入口。
+Migration: 部门成员查询改由 `GET /api/users?departmentId={deptId}` 与用户详情单值字段派生；旧路径 `GET /api/user-departments` 返回 404，不提供别名或 兼容回退。
 
 ### Requirement: 部门成员受职位上限约束
 Reason: 该要求以“新增/移除关系”为动作；新模型没有关系写入动作，职位上限改由部门归属命令与负责人命令统一校验。
@@ -47,8 +43,8 @@ Reason: 旧错误族围绕关系新增/移除定义；新命令以单值归属�
 Migration: 统一映射迁至“部门归属命令授权与错误”和用户模块错误族；旧 `user-department` 错误码和接口文案删除。
 
 ### Requirement: 用户—部门关系接口面
-Reason: `/api/user-departments` 的 GET/POST/DELETE 是旧多值关系契约；严格替换不保留路由、alias 或兼容层。
-Migration: 新契约为 `PUT/DELETE /api/users/{userId}/department`，读取走用户列表/详情单值字段；旧路由返回 404，OpenAPI 与生成客户端删除对应 operation。
+Reason: `/api/user-departments` 的 GET/POST/DELETE 是旧多值关系契约；严格替换不保留路由、别名 或兼容层。
+Migration: 新契约为 `PUT/DELETE /api/users/{userId}/department`，读取走用户列表/详情单值字段；旧路由返回 404，OpenAPI 与生成客户端删除对应 操作定义。
 
 ### Requirement: 关系维护在接口层的幂等语义
 Reason: 旧幂等语义以同一关系对重复新增/移除为前提；新命令以“目标状态已成立”为幂等条件，不再维护关系行。
@@ -65,14 +61,14 @@ Migration: 组织事实端口改读 `app_user.department_id/team_id`；删除关
 ## ADDED Requirements
 
 ### Requirement: 单值部门归属为唯一权威
-系统 SHALL 以 `app_user.department_id` 作为用户当前部门的唯一持久化权威；每名在职普通用户最多一个部门，候选池用户为空。目标 schema SHALL NOT 存在 `user_department` 表、关系行、关系实体或第二套部门归属读写路径；部门成员、用户详情、组织树、权限锚点与任务部门锚点 MUST 全部从该字段派生。部门归档时该字段随成员清理而清空；离职按用户生命周期保留字段但使其失效。
+系统 应当（SHALL） 以 `app_user.department_id` 作为用户当前部门的唯一持久化权威；每名在职普通用户最多一个部门，候选池用户为空。目标 结构 不得（SHALL NOT） 存在 `user_department` 表、关系行、关系实体或第二套部门归属读写路径；部门成员、用户详情、组织树、权限锚点与任务部门锚点 必须（MUST） 全部从该字段派生。部门归档时该字段随成员清理而清空；离职按用户生命周期保留字段但使其失效。
 
 #### Scenario: 单值字段读取
 - **WHEN** 读取任一用户详情或按部门读取当前成员
 - **THEN** 部门归属只来自 `app_user.department_id`，最多一个部门，不返回关系行数组或第二套部门集合
 
 #### Scenario: 旧关系表不存在
-- **WHEN** 检查目标数据库 schema
+- **WHEN** 检查目标数据库 结构
 - **THEN** 不存在 `user_department` 表、其索引、外键或关系行；任何查询该表的代码路径在启动检查或集成测试中失败
 
 #### Scenario: 旧关系行不参与当前事实
@@ -80,7 +76,7 @@ Migration: 组织事实端口改读 `app_user.department_id/team_id`；删除关
 - **THEN** 这些行只进入迁移审计与裁决，不被运行时读取、合并或回退为当前归属；迁移完成后表被删除
 
 ### Requirement: 部门归属命令
-系统 SHALL 只通过 `PUT /api/users/{userId}/department` 与 `DELETE /api/users/{userId}/department` 写入或清空用户部门；请求体只接受 `departmentId`，不得携带 `teamId`、职位、角色或负责人字段。`PUT` 的目标状态固定为“部门直属普通栈”：`department_id=目标部门`、`team_id=NULL`、释放该用户全部部门/团队负责人槽、角色派生为员工；即使目标部门与当前部门相同，只要仍有团队或负责人槽，本次就是真实降任/移动并触发修正。`DELETE` 清空部门与团队、释放全部负责人槽、回候选池、角色为员工。幂等条件 SHALL 是完整目标状态已经成立（PUT：同部门+team 为空+无负责人槽+员工；DELETE：部门/团队为空+无负责人槽+员工），此时返回成功且不写库、不重复触发修正。普通人员资料更新、创建、部门/团队编辑入口 MUST NOT 直接写这些字段。
+系统 应当（SHALL） 只通过 `PUT /api/users/{userId}/department` 与 `DELETE /api/users/{userId}/department` 写入或清空用户部门；请求体只接受 `departmentId`，不得携带 `teamId`、职位、角色或负责人字段。`PUT` 的目标状态固定为“部门直属普通栈”：`department_id=目标部门`、`team_id=NULL`、释放该用户全部部门/团队负责人槽、角色派生为员工；即使目标部门与当前部门相同，只要仍有团队或负责人槽，本次就是真实降任/移动并触发修正。`DELETE` 清空部门与团队、释放全部负责人槽、回候选池、角色为员工。幂等条件 应当（SHALL） 是完整目标状态已经成立（PUT：同部门+团队为空+无负责人槽+员工；DELETE：部门/团队为空+无负责人槽+员工），此时返回成功且不写库、不重复触发修正。普通人员资料更新、创建、部门/团队编辑入口 禁止（MUST NOT） 直接写这些字段。
 
 #### Scenario: 分配部门到直属普通栈
 - **WHEN** 有权操作者对一名合法在职普通用户提交 `PUT /api/users/{userId}/department` 与有效 `departmentId`
@@ -92,7 +88,7 @@ Migration: 组织事实端口改读 `app_user.department_id/team_id`；删除关
 
 #### Scenario: 部门负责人同组织降任
 - **WHEN** 用户是部门 D 负责人，操作者对其提交同一部门 D 的 `PUT /api/users/{userId}/department`
-- **THEN** 这是真实降任：D 负责人槽释放、用户落 D 部门直属普通栈、team 为空、角色为员工，触发组织事实修正与通知刷新
+- **THEN** 这是真实降任：D 负责人槽释放、用户落 D 部门直属普通栈、团队为空、角色为员工，触发组织事实修正与通知刷新
 
 #### Scenario: 团队成员拖到部门直属
 - **WHEN** 用户属于部门 D 下团队 T、不是负责人，操作者提交部门 D 的 `PUT /api/users/{userId}/department`
@@ -108,7 +104,7 @@ Migration: 组织事实端口改读 `app_user.department_id/team_id`；删除关
 
 #### Scenario: 释放部门负责人槽
 - **WHEN** 用户是部门 D1 负责人，被部门命令移动到 D2
-- **THEN** D1 负责人槽清空，用户只保留 D2 单值归属、team 为空，角色为员工；不允许保留两个部门或负责人槽
+- **THEN** D1 负责人槽清空，用户只保留 D2 单值归属、团队为空，角色为员工；不允许保留两个部门或负责人槽
 
 #### Scenario: 释放团队负责人槽
 - **WHEN** 用户是团队 T1 负责人，被部门命令移动到任何部门
@@ -128,7 +124,7 @@ Migration: 组织事实端口改读 `app_user.department_id/team_id`；删除关
 
 #### Scenario: 旧端点不可用
 - **WHEN** 调用 `GET/POST/DELETE /api/user-departments`
-- **THEN** 返回 404，不读取、写入或回退到用户字段/旧关系表；OpenAPI 与生成客户端不存在这些 operation
+- **THEN** 返回 404，不读取、写入或回退到用户字段/旧关系表；OpenAPI 与生成客户端不存在这些 操作定义
 
 #### Scenario: 旧载荷拒绝
 - **WHEN** 部门命令请求携带 `teamId`、`position`、`role`、`leaderId` 或未知字段，或资料更新携带 `departmentId/teamId`
@@ -139,7 +135,7 @@ Migration: 组织事实端口改读 `app_user.department_id/team_id`；删除关
 - **THEN** 只写 `app_user.department_id`、`team_id=NULL` 与必要的负责人清理，不写任何关系表、不保留旧字段别名或双写补偿
 
 ### Requirement: 部门归属命令授权与错误
-部门归属命令 SHALL 同时校验操作者源组织与目标组织范围：管理员、创始人可维护任意合法部门；部门老总只能维护本人负责部门及其当前成员；团队长、员工 MUST NOT 调用。目标用户 MUST 存在且在职、非创始人/管理员；目标部门 MUST 存在且未归档。字段校验先于目标读取，基准无权不泄露目标存在性；并发失败、不变量冲突或修正失败 SHALL 整体回滚。旧 `dept` 查看/增改矩阵不得单独作为命令授权，也不得用旧关系表或团队成员事实兜底。
+部门归属命令 应当（SHALL） 同时校验操作者源组织与目标组织范围：管理员、创始人可维护任意合法部门；部门老总只能维护本人负责部门及其当前成员；团队长、员工 禁止（MUST NOT） 调用。目标用户 必须（MUST） 存在且在职、非创始人/管理员；目标部门 必须（MUST） 存在且未归档。字段校验先于目标读取，基准无权不泄露目标存在性；并发失败、不变量冲突或修正失败 应当（SHALL） 整体回滚。旧 `dept` 查看/增改矩阵不得单独作为命令授权，也不得用旧关系表或团队成员事实兜底。
 
 #### Scenario: 管理员全局维护
 - **WHEN** 管理员对任意合法部门与合法在职普通用户提交归属命令
@@ -170,7 +166,7 @@ Migration: 组织事实端口改读 `app_user.department_id/team_id`；删除关
 - **THEN** 部门、团队、负责人槽、任务与通知全部回滚，不留下半写归属
 
 ### Requirement: 部门成员当前事实查询
-部门成员查询 SHALL 由用户单值字段派生，只提供 `GET /api/users?departmentId={deptId}` 与用户详情/列表中的单个部门；不得再提供按用户或部门返回关系集合的旧接口。查询 SHALL 只返回未归档部门下的在职成员，部门归档、用户离职或字段为空者不返回；查看 SHALL 只读，不授予写入或命令资格。
+部门成员查询 应当（SHALL） 由用户单值字段派生，只提供 `GET /api/users?departmentId={deptId}` 与用户详情/列表中的单个部门；不得再提供按用户或部门返回关系集合的旧接口。查询 应当（SHALL） 只返回未归档部门下的在职成员，部门归档、用户离职或字段为空者不返回；查看 应当（SHALL） 只读，不授予写入或命令资格。
 
 #### Scenario: 按部门查询当前成员
 - **WHEN** 已登录在职用户请求 `GET /api/users?departmentId={deptId}`
@@ -193,11 +189,11 @@ Migration: 组织事实端口改读 `app_user.department_id/team_id`；删除关
 - **THEN** 服务端仍按命令授权拒绝，读取事实不构成写入授权
 
 ### Requirement: 旧部门关系模型退役与审计迁移
-`user_department` 模型 SHALL 在一次性前向迁移中退役：迁移前 SHALL 由 Flyway 之前的预检工具导出全部旧行到既有 `business_audit_log` 审计通道（目标 `DEPARTMENT`、关联 `USER`、动作 `LEGACY_AFFILIATION_EXPORT`，快照含旧状态与时间），并把多部门、无部门、团队部门不一致、负责人槽不匹配等异常写入临时裁决表；每条异常 MUST 有明确 `USE_DEPARTMENT`/`CLEAR`/`BLOCK` 裁决，未裁决或 `BLOCK` 时预检 MUST 非零退出且不进入 Flyway。裁决应用后才能收紧非空约束；成功后才可 `DROP TABLE user_department`。旧实体、仓储、服务、控制器、DTO、OpenAPI、生成客户端、测试、种子和文档引用 MUST 全部删除，禁止 alias、fallback、双读双写、开关回退或静默忽略。迁移失败或目标 schema 仍含旧表时应用 MUST NOT 开放。
+旧部门归属模型必须（MUST）一次性退役。全部旧行及其状态、时间先保存在既有审计通道；多归属、无有效部门、团队部门不一致或负责人槽失配等异常必须逐项裁决。裁决仅允许 `USE_DEPARTMENT`、`CLEAR`、`BLOCK` 等已声明结果；未裁决、禁止继续或任何审计写入失败时必须阻止后续迁移，不自动择一。单值事实及约束校验成功后才删除旧表，保留恢复所需裁决和账本直至退役完成，再清理临时数据。目标系统不得保留旧运行时接口、旧模型访问、双读双写或兼容回退。任一阶段失败或旧表仍在时禁止开放应用；历史业务记录和审计不受影响。具体脚本、迁移版本和发布步骤只在设计与交接说明中规定。
 
 #### Scenario: 导出旧行到审计
 - **WHEN** 迁移预检发现 `user_department` 行
-- **THEN** 每行以 `business_audit_log` 记录保留用户、部门、旧状态与时间，审计写入成功后才允许后续 DDL
+- **THEN** 每行以 `business_audit_log` 记录保留用户、部门、旧状态与时间，审计写入成功后才允许后续结构变更
 
 #### Scenario: 多部门异常未裁决中止
 - **WHEN** 同一用户存在多条有效旧部门行且没有裁决
@@ -205,7 +201,7 @@ Migration: 组织事实端口改读 `app_user.department_id/team_id`；删除关
 
 #### Scenario: 裁决后迁移成功并删表
 - **WHEN** 所有异常都有明确裁决且应用校验通过
-- **THEN** 单值部门写入、旧表导出、旧表删除、旧代码引用移除在同一发布序列完成；目标 schema 无 `user_department`
+- **THEN** 单值部门写入、旧表导出、旧表删除、旧代码引用移除在同一发布序列完成；目标 结构 无 `user_department`
 
 #### Scenario: 迁移失败不开放
 - **WHEN** 导出、裁决、约束收紧或删表任一步失败
@@ -213,8 +209,8 @@ Migration: 组织事实端口改读 `app_user.department_id/team_id`；删除关
 
 #### Scenario: 旧代码路径不存在
 - **WHEN** 搜索生产代码、OpenAPI、生成客户端与测试
-- **THEN** 不存在 `UserDepartment`、`user_department`、`/api/user-departments` 或旧 operation 的运行时引用
+- **THEN** 不存在 `UserDepartment`、`user_department`、`/api/user-departments` 或旧 操作定义 的运行时引用
 
 #### Scenario: 启动检查旧表存在失败
-- **WHEN** 应用启动时目标 schema 仍存在 `user_department` 或缺少 `app_user.department_id`
-- **THEN** 启动检查失败并给出明确 schema 错误，不提供降级读取或兼容开关
+- **WHEN** 应用启动时目标 结构 仍存在 `user_department` 或缺少 `app_user.department_id`
+- **THEN** 启动检查失败并给出明确 结构 错误，不提供降级读取或兼容开关
