@@ -77,7 +77,8 @@ public class NotificationDeliveryRules {
     }
 
     /** 第一步加第二步的完整判定；不校验收件关系成员资格（调用方负责）。 */
-    public boolean deliverable(long user, Notification event) {        Optional<com.pandora.server.services.PermissionEvaluator.UserFact> actor = facts.findFresh(user);
+    public boolean deliverable(long user, Notification event) {
+        Optional<com.pandora.server.services.PermissionEvaluator.UserFact> actor = facts.findFresh(user);
         if (actor.isEmpty()) {
             return false;
         }

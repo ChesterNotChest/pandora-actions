@@ -32,7 +32,6 @@ class TaskNotificationInboxContractTest {
     private final TargetAccess targetAccess = mock(TargetAccess.class);
     private final JournalRepository journals = mock(JournalRepository.class);
     private final CommentRepository comments = mock(CommentRepository.class);
-    private final NotificationInboxQueryRepository inboxQuery = mock(NotificationInboxQueryRepository.class);
     private final JournalAccess journalAccess = mock(JournalAccess.class);
     private final Instant now = Instant.parse("2026-11-03T01:00:00Z");
     private final NotificationDeliveryRules rules = new NotificationDeliveryRules(
@@ -40,7 +39,7 @@ class TaskNotificationInboxContractTest {
     private final TaskNotificationService service = new TaskNotificationService(events, inbox, tasks,
             associations, users, facts, permission,
             new BusinessTime(Clock.fixed(now, ZoneOffset.UTC), ZoneId.of("+08:00")),
-            journals, targetAccess, comments, rules, inboxQuery, journalAccess);
+            journals, targetAccess, comments, rules, journalAccess);
 
     private Task task(long id) {
         Task task = Task.create("任务" + id, "详情", 5L, 100, 5L, now, now.plusSeconds(3600),
@@ -79,8 +78,9 @@ class TaskNotificationInboxContractTest {
 
     /** 数据库分页替身：count 与取页由同一 service 调用；默认无审核候选、无日志范围。 */
     private void stubInbox(long total, Object[]... rows) {
-        when(inboxQuery.count(any())).thenReturn(total);
-        when(inboxQuery.page(any(), anyInt(), anyInt())).thenReturn(Arrays.asList(rows));
+        when(events.countInbox(any())).thenReturn(total);
+        when(events.pageInbox(any(), any(org.springframework.data.domain.Pageable.class)))
+                .thenReturn(Arrays.asList(rows));
         when(events.requestTargetIdsForUser(anyLong(), anyCollection())).thenReturn(List.of());
         when(journalAccess.scope(any())).thenReturn(new JournalRepository.Scope(2L, false, Set.of()));
         when(permission.viewScope(anyLong())).thenReturn(TaskPermission.TaskViewScope.all(2L));
@@ -132,7 +132,7 @@ class TaskNotificationInboxContractTest {
         assertTrue(service.detail(2L, 106L).canProcess());
 
         when(permission.currentReviewer(task)).thenReturn(Optional.of(5L));
-        when(inboxQuery.count(any())).thenReturn(0L);
+        when(events.countInbox(any())).thenReturn(0L);
         var denied = service.page(2L, 0, 20, InboxFilter.PENDING, EventCategory.REVIEW);
         assertEquals(0, denied.total());
         assertTrue(denied.last());

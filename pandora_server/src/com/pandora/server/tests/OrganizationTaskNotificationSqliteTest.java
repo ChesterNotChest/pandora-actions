@@ -609,10 +609,6 @@ class OrganizationTaskNotificationSqliteTest {
                     journals, comments);
         }
 
-        @Bean NotificationInboxQueryRepository notificationInboxQueryRepository(EntityManager em) {
-            return new NotificationInboxQueryRepository(em);
-        }
-
         @Bean NotificationDeliveryCorrectionService notificationDeliveryCorrectionService(
                 NotificationUserRepository inbox, NotificationRepository events,
                 TaskRepository tasks, UserFactsPort facts, BusinessTime time,
@@ -643,10 +639,9 @@ class OrganizationTaskNotificationSqliteTest {
                 TaskRepository tasks, TaskUserRepository associations, UserRepository users,
                 UserFactsPort facts, TaskPermission permission, BusinessTime time,
                 JournalRepository journals, TargetAccess access, CommentRepository comments,
-                NotificationDeliveryRules rules, NotificationInboxQueryRepository inboxQuery,
-                JournalAccess journalAccess) {
+                NotificationDeliveryRules rules, JournalAccess journalAccess) {
             return new TaskNotificationService(events, inbox, tasks, associations, users, facts,
-                    permission, time, journals, access, comments, rules, inboxQuery, journalAccess);
+                    permission, time, journals, access, comments, rules, journalAccess);
         }
     }
 }

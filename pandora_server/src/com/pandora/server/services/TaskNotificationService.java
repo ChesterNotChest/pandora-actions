@@ -27,19 +27,18 @@ public class TaskNotificationService {
     private final TargetAccess targetAccess;
     private final CommentRepository comments;
     private final NotificationDeliveryRules rules;
-    private final NotificationInboxQueryRepository inboxQuery;
     private final JournalAccess journalAccess;
     @Autowired
     public TaskNotificationService(NotificationRepository events,NotificationUserRepository inbox,
             TaskRepository tasks,TaskUserRepository associations,UserRepository users,
             UserFactsPort facts,TaskPermission permissions,BusinessTime clock,
             JournalRepository journals,TargetAccess targetAccess,CommentRepository comments,
-            NotificationDeliveryRules rules,NotificationInboxQueryRepository inboxQuery,
+            NotificationDeliveryRules rules,
             JournalAccess journalAccess) {
         this.journals=journals;this.targetAccess=targetAccess;this.comments=comments;
         this.events=events;this.inbox=inbox;this.tasks=tasks;this.associations=associations;
         this.users=users;this.facts=facts;this.permissions=permissions;this.clock=clock;
-        this.rules=rules;this.inboxQuery=inboxQuery;this.journalAccess=journalAccess;
+        this.rules=rules;this.journalAccess=journalAccess;
     }
     private String name(long id) {
         return users.findById(id).map(u -> u.getRealName()==null?u.getUsername():u.getRealName()).orElse("用户");
@@ -255,17 +254,25 @@ public class TaskNotificationService {
                 journalComment=false;
             }
         }
-        var query=new NotificationInboxQueryRepository.InboxQuery(user,filter==InboxFilter.UNREAD,
+        var view=permissions.viewScope(user);
+        var query=new NotificationRepository.InboxQuery(user,filter==InboxFilter.UNREAD,
                 filter==InboxFilter.PENDING,types,
                 review,review,comment,update,journalComment,
                 requestTypes,resultTypes,taskCommentTypes,updateTypes,journalCommentTypes,
-                !reviewTaskIds.isEmpty(),reviewTaskIds,permissions.viewScope(user),journalAll,journalVisible);
-        long total=inboxQuery.count(query);
+                !reviewTaskIds.isEmpty(),reviewTaskIds,journalAll,journalVisible,
+                view.kind()==TaskPermission.TaskViewScope.Kind.ALL,
+                view.kind()==TaskPermission.TaskViewScope.Kind.DEPARTMENT,
+                view.kind()==TaskPermission.TaskViewScope.Kind.TEAM,
+                view.kind()==TaskPermission.TaskViewScope.Kind.OWNER,
+                view.kind()==TaskPermission.TaskViewScope.Kind.SELF_ANY,
+                view.departmentId()==null?-1:view.departmentId(),
+                view.teamMemberIds().isEmpty()?List.of(-1L):view.teamMemberIds(),user);
+        long total=events.countInbox(query);
         // 合法大页码也必须用长整型计算窗口；超出总数时不发起取页，避免 int 偏移溢出。
         long offset=(long)page*size;
         List<Summary> summaries=new ArrayList<>();
-        if(offset<total) {
-            for(Object[] row:inboxQuery.page(query,(int)offset,size)) {
+        if(offset<total && offset<=Integer.MAX_VALUE) {
+            for(Object[] row:events.pageInbox(query,org.springframework.data.domain.PageRequest.of(page,size))) {
                 Notification n=(Notification)row[0];
                 Detail v=render(n,(Instant)row[1],user);
                 summaries.add(new Summary(v.id(),v.eventType(),v.title(),v.summary(),v.occurredAt(),

@@ -6,10 +6,120 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.Repository;
 
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 
 public interface NotificationRepository extends Repository<Notification, Long> {
+
+    /**
+     * 本人收件箱数据库过滤谓词：成员关系、未读、事件类型、目标当前查看权、
+     * 事件候选与待处理状态全部同源。任务查看复用 {@link TaskRepository#VISIBILITY_FILTER}
+     * 与启用部门谓词；审核候选只由 B 当前唯一审核人解析后传入，SQL 不复制审核树。
+     */
+    String INBOX_WHERE = """
+            FROM Notification n, NotificationUser u
+            WHERE u.notificationId = n.id AND u.userId = :user AND u.deletedAt IS NULL
+              AND (:unreadOnly = false OR u.readAt IS NULL)
+              AND n.eventType IN :types
+              AND (
+                (n.targetType = 'TASK' AND EXISTS (
+                  SELECT t.id FROM Task t
+                  WHERE t.id = n.targetId
+                    AND (n.commentId IS NULL OR EXISTS (
+                      SELECT cTaskEvent.id FROM Comment cTaskEvent
+                      WHERE cTaskEvent.id = n.commentId AND cTaskEvent.targetId = n.targetId
+                        AND cTaskEvent.targetType = com.pandora.server.schema.TargetType.TASK
+                        AND cTaskEvent.legacyDisabled = false))
+                    AND EXISTS (SELECT d.id FROM Department d
+                                WHERE d.deptId = t.departmentId
+                                  AND d.status = com.pandora.server.schema.RecordStatus.ENABLED)
+                    """ + TaskRepository.VISIBILITY_FILTER + """
+                    AND (
+                      (:includeRequests = true AND n.eventType IN :requestTypes
+                       AND :hasReviewTasks = true AND n.targetId IN :reviewTaskIds)
+                      OR (:includeResults = true AND n.eventType IN :resultTypes
+                          AND (t.responsibleUserId = :user OR EXISTS (
+                            SELECT tuResult.id FROM TaskUser tuResult
+                            WHERE tuResult.taskId = t.id AND tuResult.userId = :user
+                              AND tuResult.disabled = false)))
+                      OR (:includeTaskComments = true AND n.eventType IN :taskCommentTypes
+                          AND n.actorId <> :user
+                          AND (t.responsibleUserId = :user OR EXISTS (
+                            SELECT tuComment.id FROM TaskUser tuComment
+                            WHERE tuComment.taskId = t.id AND tuComment.userId = :user
+                              AND tuComment.disabled = false) OR EXISTS (
+                            SELECT cTask.id FROM Comment cTask
+                            WHERE cTask.targetType = com.pandora.server.schema.TargetType.TASK
+                              AND cTask.targetId = t.id AND cTask.creatorId = :user
+                              AND cTask.legacyDisabled = false)))
+                      OR (:includeUpdates = true AND n.eventType IN :updateTypes)
+                    )
+                ))
+                OR (n.targetType = 'JOURNAL' AND :includeJournalComments = true
+                    AND n.eventType IN :journalCommentTypes AND n.actorId <> :user
+                    AND (n.commentId IS NULL OR EXISTS (
+                      SELECT cJournalEvent.id FROM Comment cJournalEvent
+                      WHERE cJournalEvent.id = n.commentId AND cJournalEvent.targetId = n.targetId
+                        AND cJournalEvent.targetType = com.pandora.server.schema.TargetType.JOURNAL
+                        AND cJournalEvent.legacyDisabled = false))
+                    AND EXISTS (
+                      SELECT j.id FROM Journal j
+                      WHERE j.id = n.targetId AND j.disabled = false
+                        AND (:journalAll = true OR j.creatorId = :user
+                             OR j.creatorId IN :journalVisible)
+                        AND (j.creatorId = :user OR EXISTS (
+                          SELECT cJournal.id FROM Comment cJournal
+                          WHERE cJournal.targetType = com.pandora.server.schema.TargetType.JOURNAL
+                            AND cJournal.targetId = j.id AND cJournal.creatorId = :user
+                            AND cJournal.legacyDisabled = false))))
+              )
+              AND (:pending = false OR (n.targetType = 'TASK'
+                   AND n.resolutionState = com.pandora.server.schema.NotificationResolution.OPEN
+                   AND n.eventType IN :requestTypes
+                   AND EXISTS (
+                     SELECT t2.id FROM Task t2
+                     WHERE t2.id = n.targetId AND t2.activeRequestNotificationId = n.id
+                       AND ((n.eventType = com.pandora.server.schema.NotificationEventType.TASK_REVIEW_REQUESTED
+                             AND t2.status = com.pandora.server.schema.TaskStatus.PENDING_REVIEW)
+                         OR (n.eventType = com.pandora.server.schema.NotificationEventType.TASK_CLOSE_REQUESTED
+                             AND t2.status = com.pandora.server.schema.TaskStatus.TO_BE_CLOSED)))))
+            """;
+
+    String INBOX_SELECT = "SELECT n, u.readAt " + INBOX_WHERE
+            + " ORDER BY n.occurredAt DESC, n.id DESC";
+
+    String INBOX_COUNT = "SELECT COUNT(n) " + INBOX_WHERE;
+
+    /** 收件箱查询输入；本文件即通知表的唯一仓储文件，不另建无表查询仓储。 */
+    record InboxQuery(long user, boolean unreadOnly, boolean pending,
+                      Collection<NotificationEventType> types,
+                      boolean includeRequests, boolean includeResults,
+                      boolean includeTaskComments, boolean includeUpdates,
+                      boolean includeJournalComments,
+                      Collection<NotificationEventType> requestTypes,
+                      Collection<NotificationEventType> resultTypes,
+                      Collection<NotificationEventType> taskCommentTypes,
+                      Collection<NotificationEventType> updateTypes,
+                      Collection<NotificationEventType> journalCommentTypes,
+                      boolean hasReviewTasks, Collection<Long> reviewTaskIds,
+                      boolean journalAll, Collection<Long> journalVisible,
+                      boolean viewAll, boolean viewDepartment, boolean viewTeam,
+                      boolean viewOwnerOnly, boolean viewSelfAny,
+                      Integer viewDepartmentId, Collection<Long> teamMemberIds,
+                      long actorId) {
+        public InboxQuery {
+            types = List.copyOf(types);
+            requestTypes = List.copyOf(requestTypes);
+            resultTypes = List.copyOf(resultTypes);
+            taskCommentTypes = List.copyOf(taskCommentTypes);
+            updateTypes = List.copyOf(updateTypes);
+            journalCommentTypes = List.copyOf(journalCommentTypes);
+            reviewTaskIds = List.copyOf(reviewTaskIds);
+            journalVisible = List.copyOf(journalVisible);
+            teamMemberIds = List.copyOf(teamMemberIds);
+        }
+    }
 
     Notification save(Notification notification);
 
@@ -48,6 +158,63 @@ public interface NotificationRepository extends Repository<Notification, Long> {
         """)
     List<Long> requestTargetIdsForUser(long user,
                                        java.util.Collection<NotificationEventType> types);
+
+    /** 与取页共用的数据库过滤谓词总数。 */
+    default long countInbox(InboxQuery q) {
+        return countInbox(q.user(), q.unreadOnly(), q.pending(), q.types(),
+                q.includeRequests(), q.includeResults(), q.includeTaskComments(), q.includeUpdates(),
+                q.includeJournalComments(), q.requestTypes(), q.resultTypes(), q.taskCommentTypes(),
+                q.updateTypes(), q.journalCommentTypes(), q.hasReviewTasks(), q.reviewTaskIds(),
+                q.journalAll(), q.journalVisible(), q.viewAll(), q.viewDepartment(), q.viewTeam(),
+                q.viewOwnerOnly(), q.viewSelfAny(), q.viewDepartmentId(), q.teamMemberIds(), q.actorId());
+    }
+
+    @Query(INBOX_COUNT)
+    long countInbox(long user, boolean unreadOnly, boolean pending,
+                    Collection<NotificationEventType> types,
+                    boolean includeRequests, boolean includeResults,
+                    boolean includeTaskComments, boolean includeUpdates,
+                    boolean includeJournalComments,
+                    Collection<NotificationEventType> requestTypes,
+                    Collection<NotificationEventType> resultTypes,
+                    Collection<NotificationEventType> taskCommentTypes,
+                    Collection<NotificationEventType> updateTypes,
+                    Collection<NotificationEventType> journalCommentTypes,
+                    boolean hasReviewTasks, Collection<Long> reviewTaskIds,
+                    boolean journalAll, Collection<Long> journalVisible,
+                    boolean viewAll, boolean viewDepartment, boolean viewTeam,
+                    boolean viewOwnerOnly, boolean viewSelfAny,
+                    Integer viewDepartmentId, Collection<Long> teamMemberIds,
+                    long actorId);
+
+    /** 数据库分页；调用方先用 {@link #countInbox(InboxQuery)} 取同源 total。 */
+    default List<Object[]> pageInbox(InboxQuery q, Pageable pageable) {
+        return pageInbox(q.user(), q.unreadOnly(), q.pending(), q.types(),
+                q.includeRequests(), q.includeResults(), q.includeTaskComments(), q.includeUpdates(),
+                q.includeJournalComments(), q.requestTypes(), q.resultTypes(), q.taskCommentTypes(),
+                q.updateTypes(), q.journalCommentTypes(), q.hasReviewTasks(), q.reviewTaskIds(),
+                q.journalAll(), q.journalVisible(), q.viewAll(), q.viewDepartment(), q.viewTeam(),
+                q.viewOwnerOnly(), q.viewSelfAny(), q.viewDepartmentId(), q.teamMemberIds(),
+                q.actorId(), pageable);
+    }
+
+    @Query(INBOX_SELECT)
+    List<Object[]> pageInbox(long user, boolean unreadOnly, boolean pending,
+                             Collection<NotificationEventType> types,
+                             boolean includeRequests, boolean includeResults,
+                             boolean includeTaskComments, boolean includeUpdates,
+                             boolean includeJournalComments,
+                             Collection<NotificationEventType> requestTypes,
+                             Collection<NotificationEventType> resultTypes,
+                             Collection<NotificationEventType> taskCommentTypes,
+                             Collection<NotificationEventType> updateTypes,
+                             Collection<NotificationEventType> journalCommentTypes,
+                             boolean hasReviewTasks, Collection<Long> reviewTaskIds,
+                             boolean journalAll, Collection<Long> journalVisible,
+                             boolean viewAll, boolean viewDepartment, boolean viewTeam,
+                             boolean viewOwnerOnly, boolean viewSelfAny,
+                             Integer viewDepartmentId, Collection<Long> teamMemberIds,
+                             long actorId, Pageable pageable);
 
     /** 当前仍开放的请求类事件，供修正补齐扫描；数量以开放请求为上界。 */
     @Query("select n from Notification n where n.resolutionState=com.pandora.server.schema.NotificationResolution.OPEN "
