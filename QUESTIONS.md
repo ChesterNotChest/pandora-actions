@@ -14,7 +14,8 @@
 | 每日事项（feat-personal-plans-matter-backend） | 4 |
 | 首页每日事项（feat-personal-plans-matter-frontend） | 4 |
 | 资料与个人置顶（feat-better-for-eyes-8 至 10） | 3 |
-| 合计 | 38 |
+| 组织人事后端（feat-organization-personnel-backend） | 8 |
+| 合计 | 46 |
 
 ## Q-feat-work-all-day-1
 
@@ -313,3 +314,35 @@ App SVG-2 截图审核相关问题的处理结果在哪里？
 工龄遇到闰日、月末时如何表达年月日？
 
 实现决策：以创建日为统一锚点累计不超过读取日的完整日历月，遇月末夹到目标月末，再拆成完整年与0至11个月及余下自然日。例如2024-02-29至2025-02-28为1年0月0天，至2028-02-28为3年11月30天。业务日期由后端配置时区决定，前端不按固定365天/30天折算。详见 `openspec/changes/refine-profile-and-personal-task-pins/design.md`。
+
+## feat-organization-personnel-backend-1
+
+A实施依赖B/C尚未落地，是否在A复制任务顺延、审核、通知规则或提前执行V52？采用边界内决策：A提供必需事务端口和V49/V52制品，缺少C端口、V50/V51或目标不变量时禁止开放/删表；不复制B/C规则、不改生成客户端。A单元测试验证调用/回滚，不冒充跨域验收。
+
+## feat-organization-personnel-backend-2
+
+跨组织任免、替换旧负责人和归档涉及动态多用户集合，如何避免反向锁和归档漏人？采用数据库单行组织写门闩，然后用户→部门→团队升序锁，所有组织/人事写共同使用；同组织替换原负责人降员工、保留普通成员归属。门闩是串行化工具，不提供权限或进程级锁。
+
+## feat-organization-personnel-backend-3
+
+父团队规格对团队长任免存在互相矛盾条款。采用较明确的专门权限规则：团队长仅能按矩阵改本人团队名，任何团队长不得任免；管理员/创始人全局、部门老总本部门任免。创建/名称修改只收声明字段，leaderId和修改中的deptId含null统一400字段错误，不沿用旧403或回传负责人形状。
+
+## feat-organization-personnel-backend-4
+
+V49/V52 的逐步 DDL 如何可重入，以及预检发现普通人员无部门如何处理？采用 Java Flyway 迁移以逐列/逐表检查，不改迁移版本归属；预检放在 scripts/organization_migration.py，普通人员无部门也须显式 CLEAR（确认回池），任务部门裁决独立，不能随人员裁决顺带猜测。最终清理使用写门闩上的 retired 标记支持临时表清理中断后续跑；Flyway 已记录失败的阶段先保持维护关闭，核对日志与不可变迁移校验后由运维执行 repair，再向前续跑，不自动修改历史校验和或重建旧表。发布脚本要求独立维护窗口与显式 decisions.json，未集成B/C时仍禁止开放。
+
+## feat-organization-personnel-backend-5
+
+用户2026-11-21新版与dev 8cd7a051取代本分支旧方案。废止第1/4项中V51/delivery_active依赖及任何归档管理员关联设想；任务归档仅由所属部门删除派生，普通getter排除已完成/归档自动处理。部门删除仍将人员变化传C以处理其他未归档资源/日志，但不得写归档任务或通知。任务的“逻辑删除等于完成”不套用组织status。采用新版远程规划已明确的“不建立管理员关联”，不保留概述末尾的旧措辞。预检显式裁决须记录decided_by、decided_at、note，使用父规划的legacy_affiliation_decision/legacy_task_department_decision合同；元数据缺失时阻断，不自动伪造操作者。远程dev改写导致无法快进，保留当前分支与未提交内容，仅按该SHA读取新版规划，不自动非快进合并。
+
+## feat-organization-personnel-backend-6
+
+2026-11-22 以远程 A 分工 `align-task-department-a-organization-personnel` 为唯一活动规划，删除昨日重复变更。D7 与 D13 对临时裁决表先删/后删有冲突：采用先保留持久化裁决和导出账本，旧表均删除并写 retired 标记后再清理临时表。否则无法满足“V52 已删一张旧表”的前向恢复要求；不重建旧表、不保留运行时兼容。迁移预检严格采用规格路径及裁决元数据，V52 仅依赖 V49/V50，不等待不存在的 V51。C 编排实现与 B 迁移仍由对应分工提供；缺失时失败关闭，不以空实现代替。本轮不运行测试。
+
+## feat-organization-personnel-backend-7
+
+“失效关系不参与判定”与“脏槽不静默修复”的界线：现任员工无任何领导槽、其字段指向真实存在但已停用团队/归档部门时，允许有源目标授权的显式归属命令覆盖或清空字段；这不是读取时静默修复。不存在的组织引用、有效团队部门不匹配、角色无槽或失效组织残留领导槽仍阻断，不把任意脏数据自动当成失效事实。读取仍只过滤，不更新。测试计划区分这些输入；不运行测试。
+
+## feat-organization-personnel-backend-8
+
+2026-11-22 核对最终 A 规格后，纠正第3项中的团队改属错误码决策：UpdateTeamRequest 的未知 deptId（包括 null）统一返回 FORBIDDEN（403），不进入任何业务服务，也不增加可修改部门的 DTO 字段；其他未知字段仍为 VALIDATION_FAILED（400）并定位字段。此项以远程 A 规格「禁止团队改属」为准，取代第3项有关 deptId 统一400的旧解释。
