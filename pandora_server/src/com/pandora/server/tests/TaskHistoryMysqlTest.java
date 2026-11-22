@@ -1104,12 +1104,11 @@ class TaskHistoryMysqlTest {
         }
 
         @Bean DepartmentService departmentService(DepartmentRepository departments,
-                                                  UserFacts users,
                                                   OrganizationPersonnelService personnel) {
             PermissionService permissions = mock(PermissionService.class);
             when(permissions.criterion(Role.ADMIN, PermissionOperation.edit,
                     PermissionResource.dept)).thenReturn(PermissionCriterion.mng);
-            return new DepartmentService(departments, users, permissions,
+            return new DepartmentService(departments, mock(UserFacts.class), permissions,
                     () -> new UserFact(1L, Role.ADMIN), personnel,
                     new OrganizationCommandPermission(), AdminAuditRecorder.NOOP);
         }
