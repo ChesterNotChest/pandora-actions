@@ -145,7 +145,7 @@ class RelationLifecycleSqliteTest {
         TaskPermission permission = new TaskPermission(actors, criteria, taskUsers);
         lifecycle = new RelationLifecycleService(
                 taskUsers, userTeams, tasks, teams, departments, permission, criteria, actors,
-                org.mockito.Mockito.mock(com.pandora.server.services.NotificationDeliveryCorrectionService.class));
+                org.mockito.Mockito.mock(com.pandora.server.ports.OrganizationFactCorrection.class));
     }
 
     @Test

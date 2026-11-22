@@ -48,9 +48,19 @@ public class TaskNotificationService {
                 || type==NotificationEventType.TASK_ASSIGNED || type==NotificationEventType.TASK_CONTENT_UPDATED)
             throw new IllegalArgumentException("Viewing-only events require their dedicated business publication context");
         var existing=events.findByTargetTypeAndTargetIdAndTaskRevisionAndEventType("TASK",task.getId(),task.getNotificationRevision(),type);
-        if(existing.isPresent()) return existing.get();
+        if(existing.isPresent()) {
+            // 幂等重放：按当前规则为当前新合格者补齐缺失关系（insert-if-absent），
+            // 已有关系与读态、个人删除、处理结果不改写，不再合格者由请求时资格派生退出。
+            replayInsert(existing.get(), currentRecipients(task, type));
+            return existing.get();
+        }
         Instant at=clock.now();
         Notification event=events.save(new Notification(type,task,actor,name(actor),at,request));
+        inbox.saveAll(currentRecipients(task, type).stream().map(id -> new NotificationUser(event.getId(),id,at)).toList());
+        return event;
+    }
+    /** 按事件类型重算收件候选：请求按当前审核资格，结果按创建者 ∪ 有效关联人，再过查看权。 */
+    private Set<Long> currentRecipients(Task task,NotificationEventType type) {
         Set<Long> recipients=new LinkedHashSet<>();
         if(type.request()) {
             for(long candidate:facts.idsWithRoles(EnumSet.allOf(Role.class))) {
@@ -61,8 +71,15 @@ public class TaskNotificationService {
             recipients.addAll(related(task));
             recipients.removeIf(id -> !canView(id,TargetType.TASK,task.getId()));
         }
-        inbox.saveAll(recipients.stream().map(id -> new NotificationUser(event.getId(),id,at)).toList());
-        return event;
+        return recipients;
+    }
+    /** 重放补齐：已存在关系（含已个人删除）跳过；新行 deliveredAt=补齐时刻、readAt 为空。 */
+    private void replayInsert(Notification event,Set<Long> candidates) {
+        Instant at=clock.now();
+        List<NotificationUser> missing=candidates.stream()
+                .filter(id -> inbox.findByNotificationIdAndUserId(event.getId(),id).isEmpty())
+                .map(id -> new NotificationUser(event.getId(),id,at)).toList();
+        if(!missing.isEmpty()) inbox.saveAll(missing);
     }
     private boolean canView(long user, TargetType type, long target) {
         return facts.findFresh(user).map(actor -> targetAccess.canView(actor,type,target)).orElse(false);
@@ -76,19 +93,24 @@ public class TaskNotificationService {
     private Notification informational(NotificationEventType type,TargetType targetType,long targetId,
             String targetName,long revision,long actor,Instant at,Long commentId,String summary,Set<Long> candidates) {
         var existing=events.findByTargetTypeAndTargetIdAndTaskRevisionAndEventType(targetType.name(),targetId,revision,type);
-        if(existing.isPresent()) return existing.get();
+        if(existing.isPresent()) {
+            // 幂等重放：沿用发布期候选合同（差异与作者排除）为当前合格者补齐缺失关系。
+            candidates.removeIf(id -> id==actor || !canView(id,targetType,targetId));
+            replayInsert(existing.get(),candidates);
+            return existing.get();
+        }
         Notification event=events.save(new Notification(type,targetType.name(),targetId,targetName,revision,
                 actor,name(actor),at,commentId,summary));
         candidates.removeIf(id -> id==actor || !canView(id,targetType,targetId));
         inbox.saveAll(candidates.stream().map(id -> new NotificationUser(event.getId(),id,at)).toList());
         return event;
     }
-    /** Caller holds the existing target lock; commenting never changes task request metadata. */
+    /** Caller holds the existing target lock; commenting never changes task request metadata.
+     *  去重与重放补齐由 {@link #informational} 统一处理，重放沿用作者排除与查看权过滤。 */
     @Transactional(propagation=Propagation.MANDATORY)
     public void commentCreated(Comment comment) {
         TargetType type=comment.getTargetType(); long id=comment.getTargetId();
         NotificationEventType event=type==TargetType.TASK?NotificationEventType.TASK_COMMENT_CREATED:NotificationEventType.JOURNAL_COMMENT_CREATED;
-        if(events.findByTargetTypeAndTargetIdAndTaskRevisionAndEventType(type.name(),id,comment.getId(),event).isPresent()) return;
         Set<Long> candidates=comments.participantIds(type,id);
         String targetName;
         if(type==TargetType.TASK) {
@@ -276,16 +298,14 @@ public class TaskNotificationService {
                 && ((n.getEventType()==NotificationEventType.TASK_CLOSE_REQUESTED && task.getStatus()==TaskStatus.TO_BE_CLOSED)
                     || (n.getEventType()==NotificationEventType.TASK_REVIEW_REQUESTED && task.getStatus()==TaskStatus.PENDING_REVIEW));
         boolean process=current && permissions.canReview(user,task.getCreatorId());
-        boolean result=switch(n.getEventType()) { case TASK_REVIEW_APPROVED,TASK_REVIEW_REJECTED,TASK_CLOSED,TASK_CLOSE_REJECTED -> true; default -> false; };
-        boolean legacyManual=result && handling==n && !n.isAutomaticApproval()
-                && handling.getProcessedBy()==null && handling.getProcessorNameSnapshot()==null
-                && handling.getProcessedAt()==null;
+        // 处理事实只来自共享请求记录上的真实快照；历史缺失保持缺失，
+        // 不以通知作者或发生时间猜测、补造处理人/时间/结果。
         return new Detail(n.getId(),n.getEventType(),exists?n.getTitle():masked,exists?displayBody(n):masked,
                 n.getOccurredAt(),readAt,n.getResolutionState(),availability,
                 exists?n.getTargetType():null,exists?n.getTargetId():null,exists?n.getTargetNameSnapshot():null,
-                exists?(legacyManual?Long.valueOf(n.getActorId()):handling.getProcessedBy()):null,
-                exists?(legacyManual?n.getActorNameSnapshot():handling.getProcessorNameSnapshot()):null,
-                exists?(legacyManual?n.getOccurredAt():handling.getProcessedAt()):null,
+                exists?handling.getProcessedBy():null,
+                exists?handling.getProcessorNameSnapshot():null,
+                exists?handling.getProcessedAt():null,
                 exists?handling.getResolutionReason():null,exists,process,
                 exists&&n.getEventType().request()?n.getId():null,exists?n.getCommentId():null);
     }

@@ -64,7 +64,8 @@ public class NotificationDeliveryRules {
         }
         TargetType type = TargetType.valueOf(event.getTargetType());
         long targetId = event.getTargetId();
-        if (event.getEventType().request()) {
+        NotificationEventType eventType = event.getEventType();
+        if (eventType.request()) {
             Task task = type == TargetType.TASK ? tasks.findByIdAndDisabledFalse(targetId).orElse(null) : null;
             return task != null && permissions.canReview(user, task.getCreatorId())
                     && targetAccess.canView(actor.get(), type, targetId);
@@ -76,16 +77,25 @@ public class NotificationDeliveryRules {
         if (event.getCommentId() != null && !comments.contains(type, targetId, event.getCommentId())) {
             return false;
         }
-        if (event.getEventType() == NotificationEventType.TASK_ASSIGNED
-                || event.getEventType() == NotificationEventType.TASK_CONTENT_UPDATED) {
-            // 时点候选不可重算：本人未删除关系即历史候选凭据。
+        if (eventType == NotificationEventType.TASK_ASSIGNED
+                || eventType == NotificationEventType.TASK_CONTENT_UPDATED) {
+            // 时点候选不可重算：本人未删除关系即历史候选凭据（发布时的本次合同已含作者排除）。
             return true;
         }
-        return belongsToCurrentCandidates(user, type, targetId);
+        if (eventType == NotificationEventType.TASK_COMMENT_CREATED
+                || eventType == NotificationEventType.JOURNAL_COMMENT_CREATED) {
+            // 查看型评论沿用作者排除合同：本次评论作者不是自己评论事件的收件候选。
+            if (event.getActorId() == user) {
+                return false;
+            }
+            return belongsToCommentCandidates(user, type, targetId);
+        }
+        // 结果四类：候选只有资源创建者 ∪ 有效关联人，不含评论参与者，也不排除实际操作者。
+        return belongsToResultCandidates(user, type, targetId);
     }
 
-    /** 结果与评论类的当前候选：资源创建者 ∪（任务）有效关联人 ∪ 有效评论作者 ∪（日志）创建者。 */
-    private boolean belongsToCurrentCandidates(long user, TargetType type, long targetId) {
+    /** 任务评论候选：创建者 ∪ 有效关联人 ∪ 任务评论作者；日志评论候选：日志创建者 ∪ 日志评论作者。 */
+    private boolean belongsToCommentCandidates(long user, TargetType type, long targetId) {
         Set<Long> candidates = new LinkedHashSet<>(comments.participantIds(type, targetId));
         if (type == TargetType.TASK) {
             Task task = tasks.findByIdAndDisabledFalse(targetId).orElse(null);
@@ -103,5 +113,21 @@ public class NotificationDeliveryRules {
             candidates.add(journal.getCreatorId());
         }
         return candidates.contains(user);
+    }
+
+    /** 结果候选：任务创建者 ∪ 有效关联人（评论参与者不是结果候选）。 */
+    private boolean belongsToResultCandidates(long user, TargetType type, long targetId) {
+        if (type != TargetType.TASK) {
+            return false;
+        }
+        Task task = tasks.findByIdAndDisabledFalse(targetId).orElse(null);
+        if (task == null) {
+            return false;
+        }
+        if (task.getCreatorId() == user) {
+            return true;
+        }
+        return associations.findByTaskIdAndDisabledFalseOrderByIdAsc(targetId).stream()
+                .anyMatch(relation -> relation.getUserId() == user);
     }
 }

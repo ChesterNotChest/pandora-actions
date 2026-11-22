@@ -72,12 +72,45 @@ class TaskNotificationServiceTest {
         assertEquals(List.of(1L), ids);
         verify(facts).idsWithRoles(EnumSet.allOf(Role.class));
     }
-    @Test void replayDoesNotRecomputeOrBackfillRecipients() {
+    @Test void replayBackfillsNewlyEligibleRecipientsWithoutRewritingExistingRows() {
         Task t = task(); Notification n = event(t, NotificationEventType.TASK_REVIEW_REQUESTED);
         when(events.findByTargetTypeAndTargetIdAndTaskRevisionAndEventType("TASK",71,1,n.getEventType()))
                 .thenReturn(Optional.of(n));
+        // 幂等重放：按当前规则为当前新合格者补齐缺失关系（insert-if-absent）；
+        // 已有关系与读态、个人删除、处理结果不改写，不再合格者由请求时资格派生退出。
+        when(facts.idsWithRoles(any())).thenReturn(Set.of(1L, 2L));
+        active(1); active(2);
+        when(permission.canReview(1, 5)).thenReturn(false);
+        when(permission.canReview(2, 5)).thenReturn(true);
+        when(permission.canView(2, 71, 5)).thenReturn(true);
+        when(inbox.findByNotificationIdAndUserId(101L, 2L)).thenReturn(Optional.empty());
         assertSame(n, service.publishTaskEvent(t,n.getEventType(),5,null));
-        verifyNoInteractions(inbox, facts, permission);
+        ArgumentCaptor<Iterable<NotificationUser>> capture = ArgumentCaptor.forClass(Iterable.class);
+        verify(inbox).saveAll(capture.capture());
+        List<Long> ids = new ArrayList<>();
+        capture.getValue().forEach(r -> ids.add(r.getUserId()));
+        assertEquals(List.of(2L), ids);
+    }
+
+    @Test void replayOfAssignedEventKeepsPublicationTimePointContract() {
+        Task t = task();
+        t.nextNotificationRevision();
+        Notification n = new Notification(NotificationEventType.TASK_ASSIGNED, "TASK", 71L, "task", 2L,
+                5L, "creator", now, null, "summary");
+        ReflectionTestUtils.setField(n, "id", 102L);
+        when(events.findByTargetTypeAndTargetIdAndTaskRevisionAndEventType("TASK",71,2,n.getEventType()))
+                .thenReturn(Optional.of(n));
+        // 时点型事件重放只补本次合法新增的关联人候选，不按当前身份重算扩大。
+        when(tasks.findByIdAndDisabledFalse(71L)).thenReturn(Optional.of(t));
+        active(7);
+        when(targetAccess.canView(new UserFact(7L,Role.TEAM_LEAD),TargetType.TASK,71)).thenReturn(true);
+        when(inbox.findByNotificationIdAndUserId(102L,7L)).thenReturn(Optional.empty());
+        service.assigned(71L,5L,List.of(7L));
+        ArgumentCaptor<Iterable<NotificationUser>> capture = ArgumentCaptor.forClass(Iterable.class);
+        verify(inbox).saveAll(capture.capture());
+        List<Long> ids = new ArrayList<>();
+        capture.getValue().forEach(r -> ids.add(r.getUserId()));
+        assertEquals(List.of(7L), ids);
     }
     @Test void resultsDeduplicateCreatorAndOnlyNotifyActiveVisibleAssociates() {
         Task t = task(); saveEvents();

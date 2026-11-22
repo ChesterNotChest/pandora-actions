@@ -62,7 +62,8 @@ public class RelationLifecycleService {
 
     private final TaskActorFacts actorFacts;
 
-    private final NotificationDeliveryCorrectionService notifications;
+    /** 修正编排统一端口（D8）：本类只做关系失效事实，通知刷新经端口编排。 */
+    private final com.pandora.server.ports.OrganizationFactCorrection factCorrection;
 
     public RelationLifecycleService(TaskUserRepository taskUsers,
                                     UserTeamRepository userTeams,
@@ -72,7 +73,7 @@ public class RelationLifecycleService {
                                     TaskPermission taskPermission,
                                     PermissionCriteria criteria,
                                     TaskActorFacts actorFacts,
-                                    NotificationDeliveryCorrectionService notifications) {
+                                    com.pandora.server.ports.OrganizationFactCorrection factCorrection) {
         this.taskUsers = taskUsers;
         this.userTeams = userTeams;
         this.tasks = tasks;
@@ -81,7 +82,7 @@ public class RelationLifecycleService {
         this.taskPermission = taskPermission;
         this.criteria = criteria;
         this.actorFacts = actorFacts;
-        this.notifications = notifications;
+        this.factCorrection = factCorrection;
     }
 
     /** 任务逻辑删除：同事务失效全部有效关联并释放展示顺序。 */
@@ -102,7 +103,8 @@ public class RelationLifecycleService {
         Set<Long> affected = new LinkedHashSet<>(userTeams.findActiveUserIdsByTeamId(teamId));
         teams.findLeaderIdByTeamId(teamId).ifPresent(affected::add);
         int disabled = userTeams.disableActiveByTeamId(teamId);
-        notifications.refreshForUsers(affected);
+        // 修正编排末位经统一端口：顺延/资格重算（B）→ 通知收件关系刷新。
+        factCorrection.userFactChanged(affected);
         return disabled;
     }
 
@@ -113,7 +115,8 @@ public class RelationLifecycleService {
         affected.addAll(teams.findLeaderIdsByDeptId(deptId));
         departments.findLeaderIdByDeptId(deptId).ifPresent(affected::add);
         int disabled = userTeams.disableActiveByDepartmentId(deptId);
-        notifications.refreshForUsers(affected);
+        // 修正编排末位经统一端口：顺延/资格重算（B）→ 通知收件关系刷新。
+        factCorrection.userFactChanged(affected);
         return disabled;
     }
 
@@ -129,8 +132,6 @@ public class RelationLifecycleService {
         if (user.isEmpty()) {
             taskUsers.disableActiveByUserId(userId);
             userTeams.disableActiveByUserId(userId);
-            // 编排末位：修正入口对不在职人员跳过补齐，保持幂等。
-            notifications.refreshForUser(userId);
             return;
         }
         // 快速路径：mng/hie/slf 下本人有效关联必然含“本人”这一关联事实，
@@ -145,8 +146,8 @@ public class RelationLifecycleService {
         if (teamCriterion != PermissionCriterion.mng) {
             reconcileTeamRelations(user.get());
         }
-        // 「负责人顺延 → 审核资格重算 → 收件关系刷新」编排末位：资格重算完成后统一补齐。
-        notifications.refreshForUser(userId);
+        // 请求式读取不补建收件关系、不更新资格、不顺延、不创建事件：
+        // 通知刷新只由业务写命令经统一修正端口触发（OrganizationFactCorrection）。
     }
 
     /**

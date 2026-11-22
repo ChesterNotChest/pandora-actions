@@ -18,3 +18,19 @@
 - **范围复核**：无越界——统一修正端口（D8 端口面）、组织模型、归档树等均不在本变更实现；QUESTIONS Q7 记录 dev 基线前端失败为跨分工事项。
 
 ## VERDICT: APPROVE
+
+## 分工审查响应记录（2026-11-22，第二轮）
+
+针对 C change 审查（Request changes）逐项处置：
+
+- **P1 统一修正编排端口**：新增 `ports.OrganizationFactCorrection`（C 维护，D8）：`userFactChanged/userDeparted/taskWritten`；`OrganizationFactCorrectionService` 按固定顺序编排「负责人顺延 → 审核资格重算（B 端口落地前为显式空段）→ 通知收件关系刷新」。组织停用、离职级联、任务写命令（create/edit/resubmit/review/terminate、replaceAssignees）全部经端口接入；`MANDATORY` 传播保证端口只在写事务内生效。
+- **P2 普通读取不写**：`reconcileUserViewRelations` 不再触发任何通知写入；`NotificationDeliveryMysqlTest::ordinaryReadNeverWritesNotificationRelations` 回归（读取门后计数不变，端口调用后补齐）。
+- **P1 结果候选拆分**：`belongsToCurrentCandidates` 拆为 `belongsToResultCandidates`（创建者 ∪ 有效关联人）与 `belongsToCommentCandidates`（各自候选 + 历史评论作者）；`NotificationDeliveryRulesTest::resultCandidatesExcludeCommentOnlyParticipants` 回归。
+- **P2 刷新保留作者排除**：`deliverable` 对评论事件排除本次作者；`NotificationDeliveryMysqlTest::refreshKeepsAuthorExclusionAndResultCandidatesExcludeCommentOnlyUsers`、`InformationalNotificationTest::replayKeepsAuthorExclusionAndBackfillsNewlyEligibleCommentRecipients` 回归。
+- **P2 时点事件旁路删除**：`refreshForUser`/`refreshForTask` 跳过 ASSIGNED/CONTENT_UPDATED 不补投；`NotificationCorrectionServiceTest::timePointEventsAreNeverBackfilled`、`NotificationDeliveryMysqlTest::taskWritesRouteThroughCorrectionPortAndNeverBackfillTimePointEvents` 回归（真实关联写命令触发端口，断言第一轮 ASSIGNED 不被补投给后来者）。
+- **P2 重放合同修正**：发布重放改为按当前规则为当前新合格者 insert-if-absent 补齐（查看型沿用作者排除与查看权过滤；时点型只补本次合法新增）；重写 `TaskNotificationServiceTest::replayBackfillsNewlyEligibleRecipientsWithoutRewritingExistingRows`、`replayOfAssignedEventKeepsPublicationTimePointContract`，test-plan 映射同步更新。
+- **P2 legacyManual 删除**：处理人/时间只取共享请求记录上的真实快照，历史缺失保持缺失；`render` 不再用通知作者与发生时间猜测补造。
+- **P2 分页合同如实标注**：实现为本人有界关系集上的同源内存分页（筛选、total、last 同源，非数据库分页）；已在 tasks.md 第 2 项与本文如实标注，边界理由见 QUESTIONS Q2（逐条派生资格无法下推为单条 SQL 谓词）。
+- **测试走真实写入口**：`NotificationDeliveryMysqlTest` 全部经真实业务写命令（users 事实变更 + 端口、`TaskUserService.replaceAssignees`、`tasks.create/review`）触发补齐，不再以手工调用修正服务内部方法掩盖接入。
+
+## VERDICT: APPROVE（响应后）

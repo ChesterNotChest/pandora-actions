@@ -90,7 +90,7 @@ final class TaskFixture {
                 org.mockito.Mockito.mock(TeamRepository.class),
                 org.mockito.Mockito.mock(DepartmentRepository.class),
                 taskPermission, criteria, actors,
-                org.mockito.Mockito.mock(com.pandora.server.services.NotificationDeliveryCorrectionService.class));
+                org.mockito.Mockito.mock(com.pandora.server.ports.OrganizationFactCorrection.class));
         com.pandora.server.services.TagProjection tagProjection =
                 new com.pandora.server.services.TagProjection(tagRepository);
         this.taskUserService = new TaskUserService(

@@ -72,6 +72,9 @@ public class TaskService {
     // Required in production; legacy direct-construction unit fixtures have no notification database.
     private final TaskNotificationService notifications;
 
+    /** 修正编排统一端口（D8）：任务写入后经统一入口刷新收件关系；legacy 直构测试为 null。 */
+    private final com.pandora.server.ports.OrganizationFactCorrection factCorrection;
+
     /** 既有直接构造测试兼容；生产装配使用带审计与标签仓储的构造器。 */
     @Deprecated
     public TaskService(TaskRepository repository,
@@ -82,7 +85,7 @@ public class TaskService {
                        RelationLifecycleService relationLifecycle,
                        BusinessTime time, TagProjection tags) {
         this(repository, permission, actorFacts, reviewPolicy, taskUserService, relationLifecycle,
-                time, tags, null, AdminAuditRecorder.NOOP);
+                time, tags, null, AdminAuditRecorder.NOOP, null, null);
     }
 
     public TaskService(TaskRepository repository,
@@ -94,7 +97,7 @@ public class TaskService {
                        BusinessTime time, TagProjection tags,
                        TagRepository tagStore, AdminAuditRecorder audit) {
         this(repository, permission, actorFacts, reviewPolicy, taskUserService, relationLifecycle,
-                time, tags, tagStore, audit, null);
+                time, tags, tagStore, audit, null, null);
     }
 
     /** Production wiring requires notifications; legacy isolated domain fixtures use the overload above. */
@@ -102,8 +105,10 @@ public class TaskService {
     public TaskService(TaskRepository repository, TaskPermission permission, TaskActorFacts actorFacts,
                        TaskReviewPolicy reviewPolicy, TaskUserService taskUserService,
                        RelationLifecycleService relationLifecycle, BusinessTime time, TagProjection tags,
-                       TagRepository tagStore, AdminAuditRecorder audit, TaskNotificationService notifications) {
+                       TagRepository tagStore, AdminAuditRecorder audit, TaskNotificationService notifications,
+                       com.pandora.server.ports.OrganizationFactCorrection factCorrection) {
         this.notifications = notifications;
+        this.factCorrection = factCorrection;
         this.repository = repository;
         this.permission = permission;
         this.actorFacts = actorFacts;
@@ -115,6 +120,25 @@ public class TaskService {
         this.tagStore = tagStore;
         this.audit = audit;
         this.reviewReopener = new TaskReviewReopener(repository, actorFacts, reviewPolicy, notifications);
+    }
+
+    /**
+     * 修正编排统一端口（D8）：任务创建/实际变更/关联/标签/状态变化的写命令在同一写事务
+     * 末位调用，对受影响人员（创建者 ∪ 当前有效关联人）刷新本任务收件关系。
+     * legacy 直构测试装配（factCorrection 为 null）跳过。
+     */
+    private void afterTaskWrite(long taskId) {
+        if (factCorrection == null) {
+            return;
+        }
+        Task task = repository.findByIdAndDisabledFalse(taskId).orElse(null);
+        if (task == null) {
+            return;
+        }
+        java.util.LinkedHashSet<Long> affected = new java.util.LinkedHashSet<>();
+        affected.add(task.getCreatorId());
+        affected.addAll(taskUserService.activeAssigneeIds(taskId));
+        factCorrection.taskWritten(taskId, affected);
     }
 
     // ── 创建 ─────────────────────────────────────────────────────
@@ -176,6 +200,8 @@ public class TaskService {
                     AuditSnapshot.empty(),
                     AuditSnapshots.task(saved, size(request.assigneeUserIds()),
                             selectedTags.size()));
+            // 修正编排末位（D8）：任务写入经统一端口刷新受影响人员的收件关系。
+            afterTaskWrite(saved.getId());
             // 审核范围只看创建者职位，不查询系统里是否存在更高的实际账号。
             // notice 字段为响应形状保留，该路径不再生成缺审核人提示。
             return new TaskSubmissionResponse(toDetail(saved, actorId), null);
@@ -443,6 +469,8 @@ public class TaskService {
             audit.record(actorId, AuditAction.TASK_ASSIGNEES_REPLACE, taskId,
                     AuditSnapshot.of("assigneeCount", replacement.beforeCount()),
                     AuditSnapshots.task(task, afterCount, null));
+            // 修正编排末位（D8）：关联变化经统一端口刷新受影响人员的收件关系。
+            afterTaskWrite(taskId);
             return toDetail(task, actorId);
         } catch (RuntimeException ex) {
             audit.failure(failure, ex);
@@ -496,6 +524,8 @@ public class TaskService {
             if (notifications != null) notifications.resolve(taskId,actorId,closing,decision);
             audit.record(actorId, AuditAction.TASK_REVIEW, taskId,
                     before, before.put("status", target.name()));
+            // 修正编排末位（D8）：状态变化经统一端口刷新受影响人员的收件关系。
+            afterTaskWrite(taskId);
             return detail(actorId, taskId);
         } catch (RuntimeException ex) {
             audit.failure(failure, ex);
@@ -598,6 +628,8 @@ public class TaskService {
             audit.record(actorId, AuditAction.TASK_UPDATE, taskId,
                     before, AuditSnapshots.task(task, null, null)
                             .put("status", savedDetail.status().name()));
+            // 修正编排末位（D8）：实际变更经统一端口刷新受影响人员的收件关系。
+            afterTaskWrite(taskId);
             return new TaskSubmissionResponse(savedDetail, null);
         } catch (RuntimeException ex) {
             audit.failure(failure, ex);
@@ -662,6 +694,8 @@ public class TaskService {
             audit.record(actorId, AuditAction.TASK_RESUBMIT, taskId,
                     before, AuditSnapshots.task(task, null, null)
                             .put("status", target.name()));
+            // 修正编排末位（D8）：重新提交经统一端口刷新受影响人员的收件关系。
+            afterTaskWrite(taskId);
             return new TaskSubmissionResponse(savedDetail, null);
         } catch (RuntimeException ex) {
             audit.failure(failure, ex);
@@ -704,6 +738,8 @@ public class TaskService {
             audit.record(actorId, AuditAction.TASK_TERMINATE, taskId,
                     before, before.put("status", target.name())
                             .put("completedTime", completedAt == null ? null : completedAt.toString()));
+            // 修正编排末位（D8）：状态变化经统一端口刷新受影响人员的收件关系。
+            afterTaskWrite(taskId);
             return detail(actorId, taskId);
         } catch (RuntimeException ex) {
             audit.failure(failure, ex);

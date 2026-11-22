@@ -38,6 +38,10 @@ public class NotificationDeliveryCorrectionService {
     private static final Set<NotificationEventType> REQUEST_TYPES = Set.of(
             NotificationEventType.TASK_REVIEW_REQUESTED, NotificationEventType.TASK_CLOSE_REQUESTED);
 
+    /** 时点型候选不可重算：只保留既有关系，刷新不为其补投新关系。 */
+    private static final Set<NotificationEventType> TIME_POINT_TYPES = Set.of(
+            NotificationEventType.TASK_ASSIGNED, NotificationEventType.TASK_CONTENT_UPDATED);
+
     private final NotificationUserRepository inbox;
     private final NotificationRepository events;
     private final TaskRepository tasks;
@@ -83,6 +87,7 @@ public class NotificationDeliveryCorrectionService {
      * <p>按用户去重；不在职用户跳过（不为其建立新关系，其既有关系由读取派生过滤）。
      * 补齐范围：① 当前开放的请求类事件（覆盖新获得审核资格者）；② 用户为创建者、
      * 有效关联人或有效评论作者的目标的全部历史事件（覆盖新关联人、新评论作者与资格恢复者）。
+     * 时点型事件（TASK_ASSIGNED / TASK_CONTENT_UPDATED）不补投新关系，只保留既有关系。
      */
     @Transactional(propagation = Propagation.MANDATORY)
     public void refreshForUsers(Collection<Long> userIds) {
@@ -108,6 +113,39 @@ public class NotificationDeliveryCorrectionService {
         }
     }
 
+    /**
+     * 任务创建/实际变更/关联/标签/状态变化写命令经统一修正端口触达的任务级刷新：
+     * 只重算本任务的既有事件（D8 可定位受影响任务集合，不做全库重算），
+     * 时点型事件不补投；归档（停用）目标与不在职人员跳过。
+     */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void refreshForTask(long taskId, Collection<Long> userIds) {
+        if (taskId <= 0) {
+            throw new IllegalArgumentException("任务标识无效");
+        }
+        if (tasks.findByIdAndDisabledFalse(taskId).isEmpty()) {
+            return;
+        }
+        Set<Long> distinct = new LinkedHashSet<>();
+        if (userIds != null) {
+            userIds.stream().filter(id -> id != null && id > 0).forEach(distinct::add);
+        }
+        for (Long userId : distinct) {
+            if (facts.findFresh(userId).isEmpty()) {
+                continue;
+            }
+            for (Notification event : events.findByTarget(TargetType.TASK.name(), taskId)) {
+                NotificationEventType eventType = event.getEventType();
+                if (eventType != null && TIME_POINT_TYPES.contains(eventType)) {
+                    continue;
+                }
+                if (rules.deliverable(userId, event)) {
+                    insertIfAbsent(event.getId(), userId);
+                }
+            }
+        }
+    }
+
     private void backfillRelatedTargets(long userId) {
         Set<Long> taskIds = new LinkedHashSet<>();
         taskIds.addAll(tasks.findActiveIdsByCreatorId(userId));
@@ -116,6 +154,10 @@ public class NotificationDeliveryCorrectionService {
         taskIds.addAll(comments.targetIdsByAuthor(TargetType.TASK, userId));
         for (Long taskId : taskIds) {
             for (Notification event : events.findByTarget(TargetType.TASK.name(), taskId)) {
+                NotificationEventType eventType = event.getEventType();
+                if (eventType != null && TIME_POINT_TYPES.contains(eventType)) {
+                    continue;
+                }
                 if (rules.deliverable(userId, event)) {
                     insertIfAbsent(event.getId(), userId);
                 }
@@ -125,6 +167,10 @@ public class NotificationDeliveryCorrectionService {
         journalIds.addAll(journals.activeIdsByCreator(userId));
         for (Long journalId : journalIds) {
             for (Notification event : events.findByTarget(TargetType.JOURNAL.name(), journalId)) {
+                NotificationEventType journalType = event.getEventType();
+                if (journalType != null && TIME_POINT_TYPES.contains(journalType)) {
+                    continue;
+                }
                 if (rules.deliverable(userId, event)) {
                     insertIfAbsent(event.getId(), userId);
                 }

@@ -309,7 +309,7 @@ class TaskClosedLifecycleSqliteTest {
                     org.mockito.Mockito.mock(DepartmentRepository.class),
                     permission, criteria, actors,
                     org.mockito.Mockito.mock(
-                            com.pandora.server.services.NotificationDeliveryCorrectionService.class));
+                            com.pandora.server.ports.OrganizationFactCorrection.class));
         }
 
         @Bean

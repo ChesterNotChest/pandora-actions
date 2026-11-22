@@ -140,7 +140,10 @@
 - Test/check:
   - [x] pandora_server/src/com/pandora/server/tests/NotificationCorrectionServiceTest.java::backfillsOpenRequestForNewlyEligibleRecipient
   - [x] pandora_server/src/com/pandora/server/tests/NotificationCorrectionServiceTest.java::ineligibleRecipientsGetNoRelation
-- Assertion scope: 新事件与刷新按同一原子 canReview∧canView 判定，不被通知层复制的角色名单覆盖；历史事件保留读态。
+  - [x] pandora_server/src/com/pandora/server/tests/NotificationDeliveryRulesTest.java::resultCandidatesExcludeCommentOnlyParticipants
+  - [x] pandora_server/src/com/pandora/server/tests/NotificationDeliveryRulesTest.java::commentEventsExcludeAuthorAndKeepCreatorAssociatesAndParticipants
+  - [x] pandora_server/src/com/pandora/server/tests/NotificationDeliveryRulesTest.java::timePointEventsKeepRelationAsHistoricalCredential
+- Assertion scope: 新事件与刷新按同一原子 canReview∧canView 判定，不被通知层复制的角色名单覆盖；第二步细筛按事件类型拆分——结果候选只有创建者 ∪ 有效关联人（不含评论参与者、不排除自审作者），评论候选为创建者 ∪ 有效关联人 ∪ 历史评论作者并排除本次作者，时点型事件凭既有关系为历史候选凭据；历史事件保留读态。
 
 #### Scenario: 四类事件分别细筛且不扩大查看权
 
@@ -149,7 +152,10 @@
   - [x] pandora_server/src/com/pandora/server/tests/NotificationMysqlTest.java::taskCommentPersistsRecipientsWithoutChangingOpenRequest（任务评论）
   - [x] pandora_server/src/com/pandora/server/tests/NotificationMysqlTest.java::journalCommentPersistsOriginalTargetAndNeverNeedsProcessing（日志评论）
   - [x] pandora_server/src/com/pandora/server/tests/NotificationDeliveryMysqlTest.java::roleChangeBackfillsOpenRequestAndDerivedReadingFollowsEligibility（请求）
-- Assertion scope: 先逐人执行资源查看判断，再按事件类型细筛；评论去重并排除本次作者，结果保留自审本人；仅查看权者不因可见收到全部事件；失权/离职候选不进入集合。
+  - [x] pandora_server/src/com/pandora/server/tests/NotificationDeliveryRulesTest.java::commentUnavailableDeniesReading
+  - [x] pandora_server/src/com/pandora/server/tests/NotificationDeliveryRulesTest.java::departedOrBlindRecipientsAreDenied
+  - [x] pandora_server/src/com/pandora/server/tests/NotificationDeliveryMysqlTest.java::refreshKeepsAuthorExclusionAndResultCandidatesExcludeCommentOnlyUsers
+- Assertion scope: 先逐人执行资源查看判断，再按事件类型细筛；评论去重并排除本次作者，结果保留自审本人；仅查看权者不因可见收到全部事件；失权/离职候选不进入集合；评论不可用（停用/删除）时资格不成立；刷新保留作者排除合同，仅评论者不被补投结果。
 
 ### Requirement: 同一请求的处理结果对全部收件人共享
 
@@ -164,7 +170,7 @@
 - Test/check:
   - [x] pandora_server/src/com/pandora/server/tests/NotificationMysqlTest.java::readingOneRecipientDoesNotReadOthersAndOrdinaryReviewClosesSharedRequest
   - [x] pandora_server/src/com/pandora/server/tests/NotificationApiMysqlTest.java::losingProcessingRightKeepsVisibleTargetButDisablesReview
-- Assertion scope: 该轮请求保存真实处理人、时间及结果；通知列表和详情仍须本人有效关系，不因任务处理资格产生读取旁路；处理动作不补建历史关系（补齐只经修正入口，见 TaskNotificationServiceTest::replayDoesNotRecomputeOrBackfillRecipients）。
+- Assertion scope: 该轮请求保存真实处理人、时间及结果；通知列表和详情仍须本人有效关系，不因任务处理资格产生读取旁路；处理动作不补建历史关系。
 
 ### Requirement: 通知访问统一校验资源权限与本人有效收件关系
 
@@ -220,8 +226,10 @@
 #### Scenario: 重放已存在事件
 
 - Test/check:
-  - [x] pandora_server/src/com/pandora/server/tests/TaskNotificationServiceTest.java::replayDoesNotRecomputeOrBackfillRecipients
-- Assertion scope: 返回原事件，不重新计算或补建收件人；补齐只由修正编排统一入口承担。
+  - [x] pandora_server/src/com/pandora/server/tests/TaskNotificationServiceTest.java::replayBackfillsNewlyEligibleRecipientsWithoutRewritingExistingRows
+  - [x] pandora_server/src/com/pandora/server/tests/TaskNotificationServiceTest.java::replayOfAssignedEventKeepsPublicationTimePointContract
+  - [x] pandora_server/src/com/pandora/server/tests/InformationalNotificationTest.java::replayKeepsAuthorExclusionAndBackfillsNewlyEligibleCommentRecipients
+- Assertion scope: 幂等重放按当前规则为当前新合格者补齐缺失关系（insert-if-absent，deliveredAt=补齐时刻、readAt 空），已有关系与读态、个人删除、处理结果不改写；查看型重放沿用作者排除与查看权过滤；时点型 ASSIGNED 重放只补本次合法新增的关联人候选，不按当前身份重算扩大；不再合格者由请求时资格派生退出（历史行保留）。
 
 ### Requirement: 查看型通知沿用原子发布和当前目标权限
 
@@ -252,7 +260,8 @@
 
 - Test/check:
   - [x] pandora_server/src/com/pandora/server/tests/NotificationDeliveryMysqlTest.java::roleChangeBackfillsOpenRequestAndDerivedReadingFollowsEligibility（任命前拒绝段）
-- Assertion scope: 无关系者知道 id 也不放行；不因请求建立或恢复关系，不返回脱敏详情或历史读态。
+  - [x] pandora_server/src/com/pandora/server/tests/NotificationDeliveryMysqlTest.java::ordinaryReadNeverWritesNotificationRelations
+- Assertion scope: 无关系者知道 id 也不放行；不因请求建立或恢复关系，不返回脱敏详情或历史读态；请求式读取（读取门）不补建收件关系、不更新资格、不顺延、不创建事件——通知刷新只由业务写命令经统一修正端口触发。
 
 #### Scenario: 资源失权时历史关系不提供回退
 
@@ -285,9 +294,10 @@
 #### Scenario: 任务变化刷新关联通知
 
 - Test/check:
-  - [x] pandora_server/src/com/pandora/server/tests/NotificationDeliveryMysqlTest.java::correctionBackfillsTaskHistoryForNewAssociateAndNeverRevivesDeletion
+  - [x] pandora_server/src/com/pandora/server/tests/NotificationDeliveryMysqlTest.java::taskWritesRouteThroughCorrectionPortAndNeverBackfillTimePointEvents
   - [x] pandora_server/src/com/pandora/server/tests/NotificationCorrectionServiceTest.java::relatedTargetHistoryIsBackfilledForNewAssociate
-- Assertion scope: 新关联人经刷新补齐相关目标历史事件；重复触发不产生重复关系。
+  - [x] pandora_server/src/com/pandora/server/tests/NotificationCorrectionServiceTest.java::timePointEventsAreNeverBackfilled
+- Assertion scope: 任务创建/实际变更/关联/标签/状态变化的写命令在同一写事务末位经统一修正端口（OrganizationFactCorrection，D8）触达任务级刷新，自动补齐新合格者对相关目标的结果/评论事件（deliveredAt=刷新时刻、readAt 空）；时点型历史事件（ASSIGNED/CONTENT_UPDATED）不补投，只保留既有关系；重复触发不产生重复关系。
 
 #### Scenario: 旧审核人移出有效集合
 

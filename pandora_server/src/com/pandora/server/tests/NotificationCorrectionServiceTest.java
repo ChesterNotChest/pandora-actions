@@ -150,6 +150,24 @@ class NotificationCorrectionServiceTest {
         assertEquals(202L, saved.getValue().get(0).getNotificationId());
     }
 
+    @Test void timePointEventsAreNeverBackfilled() {
+        Notification assigned = event(206L);
+        when(assigned.getEventType()).thenReturn(NotificationEventType.TASK_ASSIGNED);
+        when(events.findOpenByEventTypes(anyCollection())).thenReturn(List.of());
+        TaskUser associate = TaskUser.create(71L, 2L);
+        when(taskUsers.findByUserIdAndDisabledFalseOrderByIdAsc(2L)).thenReturn(List.of(associate));
+        when(events.findByTarget("TASK", 71L)).thenReturn(List.of(assigned));
+        // 即便资格派生成立，时点型历史事件也不补投：只保留既有关系。
+        when(rules.deliverable(2L, assigned)).thenReturn(true);
+        when(inbox.findByNotificationIdAndUserId(206L, 2L)).thenReturn(Optional.empty());
+        when(facts.findFresh(2L)).thenReturn(Optional.of(new UserFact(2L, Role.EMPLOYEE)));
+        stubNoRelatedTargets(2L);
+
+        service.refreshForUser(2L);
+
+        verify(inbox, never()).saveAll(any());
+    }
+
     @Test void ineligibleRecipientsGetNoRelation() {
         Notification notCandidate = event(203L);
         Notification noViewRight = event(204L);
