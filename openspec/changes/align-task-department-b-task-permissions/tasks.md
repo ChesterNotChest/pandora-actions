@@ -37,13 +37,13 @@
 
 ## 5. 契约与生成客户端
 
-- [ ] 5.1 用现有 `pandora_server/scripts/export-openapi.sh` 重新导出 `pandora_server/openapi.json`：任务 schema 含单值 `departmentId/creatorId/responsibleUserId`，创建允许 `departmentId`，修改类请求不含部门/负责人/创建者/`eventType`，列表有 `creatorId/responsibleUserId` 且任务 DELETE 消失；A/C 未合入的共享 operation 缺口在 QUESTIONS 定位，不手改生成契约。验证：`TaskOpenApiContractTest` 全绿，导出后以 JSON 检查确认无任务 DELETE、无 `task.disabled`、无旧任务归属数组。
-- [ ] 5.2 用现有 `scripts/generate-clients.sh` 同步 `pandora_actions/openapi/openapi.json` 与全部 Dart 生成文件；不手改生成代码。验证：生成命令成功，`grep` 无 `apiTasksTaskIdDelete` / 旧任务归属数组，生成客户端含新字段；Dart 分析/相关契约测试按生成链结果记录，外部 A/C 缺口独立标注。
+- [x] 5.1 用现有 `pandora_server/scripts/export-openapi.sh` 重新导出 `pandora_server/openapi.json`：任务 schema 含单值 `departmentId/creatorId/responsibleUserId`，创建允许 `departmentId`，修改类请求不含部门/负责人/创建者/`eventType`，列表有 `creatorId/responsibleUserId` 且任务 DELETE 消失；A/C 未合入的共享 operation 缺口在 QUESTIONS 定位，不手改生成契约。验证：`TaskOpenApiContractTest` 全绿，导出后以 JSON 检查确认无任务 DELETE、无 `task.disabled`、无旧任务归属数组。
+- [x] 5.2 用现有 `scripts/generate-clients.sh` 同步 `pandora_actions/openapi/openapi.json` 与全部 Dart 生成文件；不手改生成代码。验证：生成命令成功，`grep` 无 `apiTasksTaskIdDelete` / 旧任务归属数组，生成客户端含新字段；Dart 分析/相关契约测试按生成链结果记录，外部 A/C 缺口独立标注。
 - [x] 5.3 更新 `test-plan.md` 的场景定位、Assertion scope 与 Coverage note，使全部已实现场景映射真实方法并勾选 `[X]`；未通过/外部依赖项保留 `[ ]` 和缺口说明。验证：`openspec validate align-task-department-b-task-permissions --strict --json` 通过；原有 279 场景标题/顺序保留并新增 3 个归档清序场景；当前 plan 586 rows（558 `[X]` / 28 `[ ]`）；557 个 Java `[X]` locator 有实际方法、另 1 个 static Python check；本轮独立 DSH 复审 B/A 均为 APPROVE；只确认实际映射，未把外部接合记为完成。
 
 ## 6. 验证与交付证据
 
 - [x] 6.1 先运行聚焦后端测试（任务、权限、组织、标签、历史、API、schema、迁移），再运行当前完整后端测试；保存命令与日志到 `.cache/b-task-implementation/`，如实区分通过、失败、未执行和 MySQL/A/C 外部依赖。验证：聚焦测试退出码 0；已保留 `.cache/b-task-implementation/post-matrix-full-clean.log` 与 `post-matrix-full-failures.json`：完整 `1855 tests / 5 failures / 25 errors / 305 skipped`；325 组合回归 `0 fail / 0 error / 0 skip`，V50 真实 MySQL `30 History + 7 Edit = 37` 全绿。失败分类为 5 failures（TaskOpenApiContractTest 4 个旧导出 + TaskSchemaContractTest 1 个 A 旧模型）；25 errors（TaskCloseContractTest 1 个 SQLite fullApp target-schema/runtime-contract guard（schema.read app_user.department_id + 旧 bean/路由，A 旧模型）+ 24 个默认 MySQL 连接拒绝，含 FrontendCredentialFlowMysqlTest 1、OrganizationBusinessIntegrationTest 14、OrganizationSummaryQueryTest 4、TaskMergeCompositionMysqlTest 5）；TaskAllDay/Insight 无失败。外部分离如实保留，不把全量说成全绿。
-- [ ] 6.2 运行必要的客户端/契约检查（生成文件存在、旧 operation 消失、必要 Dart analyze/相关测试），不手工改生成文件。验证：命令退出码与日志已保存；无法执行的外部依赖单独列出。
+- [x] 6.2 运行必要的客户端/契约检查（生成文件存在、旧 operation 消失、必要 Dart analyze/相关测试），不手工改生成文件。验证：命令退出码与日志已保存；无法执行的外部依赖单独列出。
 - [x] 6.3 完成 QUESTIONS 台账：为 A 单值组织/V49、C 修正编排、归档只读 API 选型等实际决策记录事实、冲突、采用行为、影响与待确认点，编号 `feat/task-department-b-permissions-序号`，同步总数；已确认问题不重开。验证：`QUESTIONS.md` 当前 38 条；编号连续、计数与条目一致；归档个人顺序旧问题条目已删除，未标记为已解决，也未把新决策追加回 Q。
 - [x] 6.4 逐项核对 54 条 Requirement（含 REMOVED）与 50 个 test-plan Requirement 的落实证据，更新 tasks 复选框并准备父代理验收摘要；不提交、不推送、不归档。验证：`.cache/b-task-implementation/parent-requirement-review-working.json` 可读，54 条 Requirement 均有 source evidence（无空 evidence），8 条 limitations 明确标注 A/C/旧模型/OpenAPI 外部；state=`source-review-with-explicit-outstanding-integration-not-a-completion-verdict`，不宣称全目标完成。
