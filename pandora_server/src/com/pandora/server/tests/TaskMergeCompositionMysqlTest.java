@@ -97,6 +97,7 @@ class TaskMergeCompositionMysqlTest {
     private CurrentActorPort actors;
 
     private String suffix;
+    private long founder;
     private long admin;
     private long departmentHead;
     private long teamLead;
@@ -116,6 +117,7 @@ class TaskMergeCompositionMysqlTest {
         });
 
         admin = createUser("admin", "合并管理员", "管理员");
+        founder = createUser("founder", "合并创始人", "创始人");
         departmentHead = createUser("head", "合并部门老总", "部门老总");
         teamLead = createUser("lead", "合并团队长", "团队长");
         employee = createUser("staff", "合并员工", "员工");
@@ -125,12 +127,12 @@ class TaskMergeCompositionMysqlTest {
     void personnelKeywordIsFilteredInMysqlBeforePagination() throws Exception {
         JsonNode first = getJson("/api/users?keyword=" + suffix + "&page=0&size=1", admin, 200)
                 .path("data");
-        assertThat(first.path("total").asLong()).isEqualTo(4);
+        assertThat(first.path("total").asLong()).isEqualTo(5);
         assertThat(first.path("items").size()).isEqualTo(1);
         assertThat(first.path("last").asBoolean()).isFalse();
-        JsonNode last = getJson("/api/users?keyword=" + suffix + "&page=3&size=1", admin, 200)
+        JsonNode last = getJson("/api/users?keyword=" + suffix + "&page=4&size=1", admin, 200)
                 .path("data");
-        assertThat(last.path("total").asLong()).isEqualTo(4);
+        assertThat(last.path("total").asLong()).isEqualTo(5);
         assertThat(last.path("last").asBoolean()).isTrue();
         assertThat(first.path("items").get(0).path("userId").asLong())
                 .isNotEqualTo(last.path("items").get(0).path("userId").asLong());
@@ -160,12 +162,15 @@ class TaskMergeCompositionMysqlTest {
         assertThat(teamDetail.path("data").path("leaderId").asLong()).isEqualTo(teamLead);
         assertThat(teamDetail.path("data").path("leaderName").asText()).isEqualTo("合并团队长");
 
-        putJson("/api/users/"+employee+"/team",teamLead,Map.of("teamId",teamId),200);
+        // 部门直属且无源团队时团队长无权直接接收，保留越权 403。
+        putJson("/api/users/"+employee+"/team",teamLead,Map.of("teamId",teamId),403);
+        putJson("/api/users/"+employee+"/team",admin,Map.of("teamId",teamId),200);
         assertThat(teamMemberRows(teamId,employee)).isEqualTo(1);
         deleteJson("/api/users/"+employee+"/department",admin,200);
         assertThat(teamMemberRows(teamId,employee)).isZero();
         assertThat(departmentRelationStatus(employee,deptId)).isEqualTo("DISABLED");
-        putJson("/api/users/"+employee+"/team",admin,Map.of("teamId",teamId),200);
+        // 回池后由团队长按“候选池来源 + 目标本团队”合法接收，覆盖团队长授权路径。
+        putJson("/api/users/"+employee+"/team",teamLead,Map.of("teamId",teamId),200);
         deleteJson("/api/users/"+employee+"/team",teamLead,200);
         deleteJson("/api/users/"+employee+"/team",admin,200);
         assertThat(teamMemberRows(teamId,employee)).isZero();
@@ -234,21 +239,33 @@ class TaskMergeCompositionMysqlTest {
     }
 
     @Test
-    @DisplayName("高职位创建者的任务仅因有效下级关联可见，详情与通用列表 SQL 同源")
+    @DisplayName("团队查看锚点：本团队关联任务单项与集合同源，失联后同时退出")
     void associationMakesHigherCreatorTaskVisibleInGeneralList() throws Exception {
         int deptId = postJson("/api/departments", admin,
                 Map.of("deptName", "关联范围部-"+suffix),201)
                 .path("data").path("deptId").asInt();
         putJson("/api/departments/"+deptId+"/leader",admin,Map.of("userId",departmentHead),200);
-        addDepartmentRelation(employee,deptId);
-        long related = createTask(admin, "高职位关联任务-" + suffix,
-                employee, "2026-12-05T18:00:00");
-        long unrelated = createTask(admin, "高职位无关任务-" + suffix,
-                admin, "2026-12-06T18:00:00");
-        getJson("/api/tasks/" + related, departmentHead, 200);
-        getJson("/api/tasks/" + unrelated, departmentHead, 403);
+        addDepartmentRelation(teamLead, deptId);
+        addDepartmentRelation(employee, deptId);
+        int teamId = postJson("/api/teams", admin,
+                Map.of("teamName", "关联范围队-" + suffix, "deptId", deptId), 201)
+                .path("data").path("teamId").asInt();
+        putJson("/api/teams/"+teamId+"/leader",admin,Map.of("userId",teamLead),200);
+        putJson("/api/users/"+employee+"/team",admin,Map.of("teamId",teamId),200);
 
-        JsonNode page = getJson("/api/tasks?page=0&size=100", departmentHead, 200);
+        int otherDept = postJson("/api/departments", admin,
+                Map.of("deptName", "关联范围二部-"+suffix),201)
+                .path("data").path("deptId").asInt();
+        long related = createTask(admin, "高职位关联任务-" + suffix,
+                employee, "2026-12-05T18:00:00", deptId);
+        long unrelated = createTask(admin, "高职位无关任务-" + suffix,
+                admin, "2026-12-06T18:00:00", otherDept);
+
+        // 团队长按团队锚点看本团队关联任务；其他部门的无关任务不可见。
+        getJson("/api/tasks/" + related, teamLead, 200);
+        getJson("/api/tasks/" + unrelated, teamLead, 403);
+
+        JsonNode page = getJson("/api/tasks?page=0&size=100", teamLead, 200);
         java.util.List<Long> ids = new java.util.ArrayList<>();
         page.path("data").path("items").forEach(item -> ids.add(item.path("id").asLong()));
         assertThat(ids).contains(related).doesNotContain(unrelated);
@@ -256,8 +273,8 @@ class TaskMergeCompositionMysqlTest {
 
         putJson("/api/tasks/" + related + "/assignees", admin,
                 Map.of("userIds", List.of()), 200);
-        getJson("/api/tasks/" + related, departmentHead, 403);
-        JsonNode after = getJson("/api/tasks?page=0&size=100", departmentHead, 200);
+        getJson("/api/tasks/" + related, teamLead, 403);
+        JsonNode after = getJson("/api/tasks?page=0&size=100", teamLead, 200);
         java.util.List<Long> remaining = new java.util.ArrayList<>();
         after.path("data").path("items").forEach(item -> remaining.add(item.path("id").asLong()));
         assertThat(remaining).doesNotContain(related, unrelated);
@@ -265,8 +282,12 @@ class TaskMergeCompositionMysqlTest {
     }
 
     @Test
-    @DisplayName("外部授权表失权：API 读前按当前用户重算，关系置失效并清顺序；恢复权限不自动复活")
+    @DisplayName("外部授权失权：读取不改关联/顺序，失权过滤；恢复资格 retained关系与顺序生效")
     void apiReadReconcilesCurrentUserAfterExternalMatrixChange() throws Exception {
+        int deptId = postJson("/api/departments", admin,
+                Map.of("deptName", "读取边界部-" + suffix), 201)
+                .path("data").path("deptId").asInt();
+        addDepartmentRelation(employee, deptId);
         long taskId = createTask(employee, "失权任务-" + suffix, employee,
                 "2026-12-03T18:00:00");
         putJson("/api/tasks/assigned/personal-top", employee,
@@ -281,21 +302,19 @@ class TaskMergeCompositionMysqlTest {
 
         JsonNode afterLoss = getJson("/api/tasks/assigned/personal-top", employee, 200);
         assertThat(afterLoss.path("data").size()).isZero();
-        assertThat(assigneeDisabled(taskId, employee)).isEqualTo(1);
-        assertThat(displayOrderOf(taskId, employee)).isNull();
+        assertThat(assigneeDisabled(taskId, employee)).isZero();
+        assertThat(displayOrderOf(taskId, employee)).isEqualTo(1);
 
-        // 权限恢复不自动复活关系；显式重新关联才恢复，且不恢复旧展示顺序。
+        // 资格恢复：既有关系与个人顺序重新生效，不需要显式重新关联。
         jdbc.update("update role_permission set permission_entity_name = 'hie:view:task' "
                 + "where role_name = 'EMPLOYEE' and operation_name = 'view' and resource_name = 'task'");
         entityManager.clear();
         JsonNode afterRestore = getJson("/api/tasks/assigned/personal-top", employee, 200);
-        assertThat(afterRestore.path("data").size()).isZero();
-        assertThat(assigneeDisabled(taskId, employee)).isEqualTo(1);
-
-        putJson("/api/tasks/" + taskId + "/assignees", employee,
-                Map.of("userIds", List.of(employee)), 200);
+        assertThat(afterRestore.path("data").size()).isEqualTo(1);
+        assertThat(afterRestore.path("data").get(0).path("task").path("id").asLong())
+                .isEqualTo(taskId);
         assertThat(assigneeDisabled(taskId, employee)).isZero();
-        assertThat(displayOrderOf(taskId, employee)).isNull();
+        assertThat(displayOrderOf(taskId, employee)).isEqualTo(1);
     }
 
     @Test
@@ -332,7 +351,10 @@ class TaskMergeCompositionMysqlTest {
 
     private long createUser(String usernamePart, String realName, String position) {
         long id=users.create(new UserFact(9_000_000L,Role.ADMIN),new UserDtos.CreateRequest("merge_"+usernamePart+"_"+suffix,realName,TestIdCards.next(),null,null,null)).userId();
-        if("管理员".equals(position)) {jdbc.update("update app_user set position_name='管理员' where user_id=?",id);entityManager.clear();}
+        if("管理员".equals(position) || "创始人".equals(position)) {
+            jdbc.update("update app_user set position_name=? where user_id=?", position, id);
+            entityManager.clear();
+        }
         return id;
     }
 
@@ -342,14 +364,20 @@ class TaskMergeCompositionMysqlTest {
 
     private long createTask(long creator, String name, long assignee, String endTime)
             throws Exception {
+        return createTask(creator, name, assignee, endTime, null);
+    }
+
+    private long createTask(long creator, String name, long assignee, String endTime,
+                            Integer requestedDepartmentId) throws Exception {
         Map<String, Object> body = new java.util.LinkedHashMap<>();
         body.put("name", name);
         body.put("detail", "组合集成测试");
         body.put("startTime", "2026-12-01T09:00:00+08:00");
         body.put("endTime", endTime + "+08:00");
         body.put("assigneeUserIds", List.of(assignee));
-        Integer creatorDepartment = jdbc.queryForObject(
-                "select department_id from app_user where user_id=?", Integer.class, creator);
+        Integer creatorDepartment = requestedDepartmentId != null ? requestedDepartmentId
+                : jdbc.queryForObject("select department_id from app_user where user_id=?",
+                        Integer.class, creator);
         if (creatorDepartment == null) {
             // 根用户创建任务必须显式选择当前有效部门；取本方法刚创建的唯一测试部门。
             creatorDepartment = jdbc.queryForObject(

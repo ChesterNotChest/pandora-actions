@@ -131,6 +131,10 @@ class FrontendCredentialFlowMysqlTest {
                 "username", "api_teamlead_" + suffix, "realName", "接口验收团队长",
                 "idCard", TestIdCards.next()));
         long teamLeadId = teamLeadCreated.path("userId").asLong();
+        String teamLeadPassword = teamLeadCreated.path("initialPassword").asText();
+        JsonNode teamLeadLogin = ok(post("/api/auth/login"), Map.of(
+                "username", teamLeadCreated.path("username").asText(), "password", teamLeadPassword));
+        String teamLead = "Bearer " + teamLeadLogin.path("token").asText();
         ok(put("/api/users/" + teamLeadId + "/department").header("Authorization", admin), Map.of("departmentId", departmentId));
 
         long teamId = ok(post("/api/teams").header("Authorization", admin),
@@ -174,10 +178,13 @@ class FrontendCredentialFlowMysqlTest {
                 "assigneeUserIds", java.util.List.of(staffId)));
         long taskId = submission.path("task").path("id").asLong();
         assertThat(submission.path("task").path("status").asText()).isEqualTo("PENDING_REVIEW");
-        ok(post("/api/tasks/" + taskId + "/review").header("Authorization", admin), Map.of("decision", "ACCEPT"));
+        ok(post("/api/tasks/" + taskId + "/review").header("Authorization", teamLead), Map.of("decision", "ACCEPT"));
         assertThat(ok(get("/api/tasks/" + taskId).header("Authorization", staff), null).path("status").asText()).isEqualTo("IN_PROGRESS");
-        ok(delete("/api/tasks/" + taskId).header("Authorization", admin), null);
-        exchange(get("/api/tasks/" + taskId).header("Authorization", staff), null, 404);
+        // 负责人申请终止后，由当前唯一审核人完成验收；任务保留可读，独立删除入口已退役。
+        ok(post("/api/tasks/" + taskId + "/terminate").header("Authorization", staff), null);
+        ok(post("/api/tasks/" + taskId + "/review").header("Authorization", teamLead), Map.of("decision", "ACCEPT"));
+        assertThat(ok(get("/api/tasks/" + taskId).header("Authorization", staff), null).path("status").asText()).isEqualTo("CLOSED");
+        exchange(delete("/api/tasks/" + taskId).header("Authorization", teamLead), null, 405);
 
         ok(post("/api/users/" + staffId + "/password-reset").header("Authorization", admin), null);
         exchange(get("/api/profile").header("Authorization", staff), null, 401);

@@ -68,10 +68,18 @@ public class ModuleTestConfiguration {
         private JdbcTemplate jdbc;
         private Integer departmentId;
         private String departmentName;
+        private boolean singleFounder;
         public void enableDatabaseIdentities(JdbcTemplate jdbc) {
             this.jdbc = jdbc;
             this.departmentName = "test-dept-" + RUN_ID_BASE + "-" + UUID.randomUUID();
             create(Role.FOUNDER);
+        }
+        /** 生命周期类测试把创始人视为同一当前唯一审核人，避免多次 create 互相降级。 */
+        public void enableSingleFounder() {
+            this.singleFounder = true;
+        }
+        public Integer ensureTestDepartment() {
+            return jdbc == null ? null : ensureDepartment();
         }
         /** 清理本测试身份命名空间产生的库行，避免污染全局分页/汇总类用例。 */
         public void cleanupDatabase() {
@@ -98,6 +106,11 @@ public class ModuleTestConfiguration {
             departmentId = null;
         }
         public UserFact create(Role role) {
+            if (singleFounder && role == Role.FOUNDER) {
+                Optional<UserFact> existing = facts.values().stream()
+                        .filter(fact -> fact.role() == Role.FOUNDER).findFirst();
+                if (existing.isPresent()) return existing.get();
+            }
             UserFact user = new UserFact(RUN_ID_BASE + sequence.incrementAndGet(),role);
             facts.put(user.id(),user);
             if (jdbc != null) persist(user, role);
@@ -167,10 +180,11 @@ public class ModuleTestConfiguration {
             }
         }
         private void updateDatabaseRole(long id, Role role) {
-            jdbc.update("update app_user set position_name=? where user_id=?", label(role), id);
             if (role == Role.ADMIN || role == Role.FOUNDER) {
                 jdbc.update("update app_user set department_id=null, team_id=null where user_id=?", id);
-            } else if (role != Role.TEAM_LEAD) {
+            }
+            jdbc.update("update app_user set position_name=? where user_id=?", label(role), id);
+            if (role != Role.ADMIN && role != Role.FOUNDER && role != Role.TEAM_LEAD) {
                 jdbc.update("update team set leader_id=null where leader_id=?", id);
                 jdbc.update("update app_user set team_id=null where user_id=?", id);
             }
