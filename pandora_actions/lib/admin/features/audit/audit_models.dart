@@ -28,7 +28,6 @@ enum AuditAction {
   goalHomeUpdate('GOAL_HOME_UPDATE', '修改目标首页配置'),
   taskCreate('TASK_CREATE', '创建任务'),
   taskUpdate('TASK_UPDATE', '修改任务'),
-  taskDisable('TASK_DISABLE', '删除任务'),
   taskReview('TASK_REVIEW', '审核任务'),
   taskResubmit('TASK_RESUBMIT', '重提任务'),
   taskTerminate('TASK_TERMINATE', '申请验收任务'),

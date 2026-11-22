@@ -108,7 +108,7 @@ class BackendAdminPersonnelRepository implements AdminPersonnelRepository {
             idCard: draft.idCard.trim(),
             email: draft.email.trim(),
             // 生日只能从身份证推导，写入请求不提交独立 birthday。
-            position: draft.position.label,
+            // 职位由组织任命派生，资料写入口不再提交 position。
             phone: draft.phone,
             mbti: draft.mbti?.label,
           ),
@@ -164,7 +164,7 @@ class BackendAdminPersonnelRepository implements AdminPersonnelRepository {
             idCard: draft.idCard.trim(),
             email: draft.email.trim(),
             // 生日只能从身份证推导，变更请求不提交独立 birthday。
-            position: draft.position.label,
+            // 职位由组织任命派生，资料写入口不再提交 position。
             // 服务端以 null 表示「不修改」，因此清除电话/MBTI 必须发空串。
             phone: draft.phone.trim(),
             mbti: draft.mbti?.label ?? '',

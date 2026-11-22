@@ -242,29 +242,6 @@ class TaskDetailBodyState extends State<TaskDetailBody> {
         .showSnackBar(SnackBar(content: Text(message)));
   }
 
-  void _confirmDelete() {
-    unawaited(_confirmAndDelete());
-  }
-
-  Future<void> _confirmAndDelete() async {
-    final bool confirmed = await showPaperConfirmDialog(
-      context,
-      title: '删除任务？',
-      message: '删除后该任务将不再出现在任务列表中，请谨慎操作。',
-      confirmLabel: '删除',
-      danger: true,
-    );
-    if (!confirmed || !mounted) return;
-    final bool ok = await _controller.delete();
-    if (!mounted || !ok) return;
-    final VoidCallback? injected = widget.onBack;
-    if (injected != null) {
-      injected();
-      return;
-    }
-    TaskDetailReturn.goBack(context, source: widget.source, origin: _origin);
-  }
-
   // ------------------------------------------------------------------ 构建
 
   @override
@@ -640,18 +617,6 @@ class TaskDetailBodyState extends State<TaskDetailBody> {
         ),
       );
     }
-    if (actions.contains(TaskDetailAction.delete)) {
-      buttons.add(
-        PaperButton(
-          label: '删除任务',
-          variant: PaperButtonVariant.secondary,
-          icon: PaperGlyph.close,
-          onPressed: busy ? null : _confirmDelete,
-          semanticHint: '删除任务后不再出现在任务列表中',
-        ),
-      );
-    }
-
     return PaperCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,

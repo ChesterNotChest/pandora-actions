@@ -120,8 +120,6 @@ class NotificationTaskRepository extends ChangeNotifier
   @override
   Future<TaskDetailView> replaceAssignees(String id, List<TaskPerson> people) =>
       delegate.replaceAssignees(id, people);
-  @override
-  Future<void> deleteTask(String id) => delegate.deleteTask(id);
 }
 
 class NotificationTaskPage extends StatefulWidget {

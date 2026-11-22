@@ -591,7 +591,6 @@ IconData _actionIcon(String code) {
     AuditAction.goalHomeUpdate => Icons.flag_outlined,
     AuditAction.taskCreate ||
     AuditAction.taskUpdate ||
-    AuditAction.taskDisable ||
     AuditAction.taskReview ||
     AuditAction.taskResubmit ||
     AuditAction.taskRestore ||
@@ -638,7 +637,6 @@ Color _actionTint(String code, AppColors colors) {
     AuditAction.goalHomeUpdate => colors.butter,
     AuditAction.taskCreate ||
     AuditAction.taskUpdate ||
-    AuditAction.taskDisable ||
     AuditAction.taskReview ||
     AuditAction.taskResubmit ||
     AuditAction.taskRestore ||

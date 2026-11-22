@@ -129,6 +129,8 @@ class AdminUserDirectory {
                 : item.realName!.trim(),
             positionName: item.position,
             statusName: item.status,
+            departmentId: item.departmentId,
+            teamId: item.teamId,
           );
         }
         if (last) break;
@@ -164,6 +166,8 @@ class AdminUserRecord {
     required this.name,
     required this.positionName,
     required this.statusName,
+    this.departmentId,
+    this.teamId,
   });
 
   final int id;
@@ -171,6 +175,10 @@ class AdminUserRecord {
   final String name;
   final String? positionName;
   final String? statusName;
+
+  /// 当前单值归属；`null` 表示未分配或组织已失效。
+  final int? departmentId;
+  final int? teamId;
 
   bool get isEnabled => (statusName ?? '').trim().toUpperCase() == 'ENABLED';
 

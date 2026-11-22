@@ -248,13 +248,17 @@ class PeopleLookupApiRepository implements PeopleLookupRepository {
         }),
       );
   Future<Set<String>> _readDepartmentIds(String id) async {
-    final raw = await _invoke(
-      (client, auth) => client.apiUserDepartmentsGet(
-        authorization: auth,
-        deptId: int.parse(id),
+    final rows = await _pages(
+      (page) => _invoke(
+        (client, auth) => client.apiUsersGet(
+          authorization: auth,
+          departmentId: int.parse(id),
+          page: page,
+          size: 100,
+        ),
       ),
     );
-    return {for (final row in _list(raw)) _id(row, 'userId')};
+    return {for (final row in rows) _id(row, 'userId')};
   }
 
   Future<Set<String>> _teamIds(String id) => _teamMembers.putIfAbsent(
@@ -267,7 +271,7 @@ class PeopleLookupApiRepository implements PeopleLookupRepository {
   Future<Set<String>> _readTeamIds(String id) async {
     final rows = await _pages(
       (page) => _invoke(
-        (client, auth) => client.apiTeamsTeamIdMembersGet(
+        (client, auth) => client.apiUsersGet(
           authorization: auth,
           teamId: int.parse(id),
           page: page,

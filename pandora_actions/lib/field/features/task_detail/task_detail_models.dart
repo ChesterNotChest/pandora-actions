@@ -73,9 +73,6 @@ enum TaskDetailAction {
 
   /// 终止（既有标记完成动作）：进行中 → 待验收（创建者申请）。
   terminate,
-
-  /// 逻辑删除：从任务读取中移除，记录仍在服务端保留（创建者）。
-  delete,
 }
 
 /// 详情页读取到的任务事实。
@@ -140,9 +137,9 @@ class TaskDetailView {
   /// * 审核只作用于待审核，且只有严格上级有资格；
   /// * 修改并重新提交只属于已驳回任务的创建者；
   /// * 终止只属于进行中任务的创建者；
-  /// * 删除只在任务已离开审核流转时提供：待审核、已驳回与待验收都没有删除入口，
-  ///   服务端同样以状态冲突拒绝，前端不另开长按或列表滑删之类的旁路。
-  /// * 已完成任务不再编辑、重提、审核或终止，创建者仅保留逻辑删除。
+  /// * 任务没有独立删除入口：逻辑删除等同经验收进入已完成，待审核、已驳回、
+  ///   待验收、进行中与已完成都不提供删除动作。
+  /// * 已完成任务不再编辑、重提、审核、终止或删除。
   Set<TaskDetailAction> get availableActions {
     switch (status) {
       case TaskStatus.toBeClosed:
@@ -171,13 +168,10 @@ class TaskDetailView {
             ? const <TaskDetailAction>{
                 TaskDetailAction.edit,
                 TaskDetailAction.terminate,
-                TaskDetailAction.delete,
               }
             : const <TaskDetailAction>{};
       case TaskStatus.closed:
-        return isCreator
-            ? const <TaskDetailAction>{TaskDetailAction.delete}
-            : const <TaskDetailAction>{};
+        return const <TaskDetailAction>{};
     }
   }
 
