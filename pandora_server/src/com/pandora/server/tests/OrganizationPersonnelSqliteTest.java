@@ -31,7 +31,8 @@ import static org.mockito.ArgumentMatchers.*;
     "spring.jpa.database-platform=org.hibernate.community.dialect.SQLiteDialect","spring.datasource.hikari.maximum-pool-size=3"})
 @AutoConfigureTestDatabase(replace=AutoConfigureTestDatabase.Replace.NONE)
 @Import({OrganizationPersonnelService.class,OrganizationCommandPermission.class,UserLifecycleLockAdapter.class,
-    OrganizationAffiliationFacts.class,OrganizationModuleFacts.class,com.pandora.server.adapters.UserTeamMembershipAdapter.class})
+    OrganizationAffiliationFacts.class,OrganizationModuleFacts.class,com.pandora.server.adapters.UserTeamMembershipAdapter.class,
+    TaskTopOrderCleaner.class})
 @Transactional(propagation=Propagation.NOT_SUPPORTED)
 @Sql(statements = {
         "DROP TABLE IF EXISTS organization_write_guard", "DROP TABLE IF EXISTS team", "DROP TABLE IF EXISTS department",
@@ -49,7 +50,11 @@ import static org.mockito.ArgumentMatchers.*;
                 + "phone VARCHAR(32), mbti VARCHAR(4), avatar_path VARCHAR(255), "
                 + "status VARCHAR(16) NOT NULL DEFAULT 'ENABLED', "
                 + "created_at TIMESTAMP, updated_at TIMESTAMP, "
-                + "UNIQUE (username))"
+                + "UNIQUE (username))",
+        "DROP TABLE IF EXISTS task_user", "DROP TABLE IF EXISTS task",
+        "CREATE TABLE task(id INTEGER PRIMARY KEY AUTOINCREMENT, department_id INTEGER NOT NULL)",
+        "CREATE TABLE task_user(id INTEGER PRIMARY KEY AUTOINCREMENT, task_id BIGINT NOT NULL, "
+                + "user_id BIGINT NOT NULL, display_order INTEGER, disabled BOOLEAN NOT NULL DEFAULT 0)"
 })
 class OrganizationPersonnelSqliteTest {
     static final Path FILE=file();static Path file(){try{return Files.createTempFile("organization-personnel-",".sqlite");}catch(Exception e){throw new IllegalStateException(e);}}
