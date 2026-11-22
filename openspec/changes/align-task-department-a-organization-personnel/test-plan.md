@@ -46,7 +46,9 @@
 
 - Test/check:
   - [ ] pandora_server/src/com/pandora/server/tests/OrganizationPersonnelContractTest.java::departmentCommandsArchiveIncludesDeparted
-- Assertion scope: 部门及下属团队失效，在职和离职成员归属清空；其他部门不变，C收到已删除部门排除集合
+  - [x] pandora_server/src/com/pandora/server/tests/TaskClosedLifecycleSqliteTest.java::archivedTaskClearsDisplayOrdersButKeepsRelations
+  - [x] pandora_server/src/com/pandora/server/tests/TaskClosedLifecycleSqliteTest.java::archivedTaskClearsDisplayOrdersButKeepsRelationsRollback
+- Assertion scope: 部门及下属团队失效，在职和离职成员归属清空；其他部门不变，C收到已删除部门排除集合；归档事务仅清空本部门任务的个人十大顺序，任务字段、关联行及 disabled 保留，清序失败整体回滚。
 - Coverage note: A本地覆盖仅限上述 Assertion scope，未列明的本地断言仍待补；跨模块联合验收还需检查：部门及下属团队一并被标记为归档，不再计入有效部门数与团队数；全部成员（含离职人员）归属与槽位清空，任务保留原部门与状态，管理员从归档区只读。
 
 ### Requirement: 部门业务异常按统一错误族映射
@@ -167,7 +169,7 @@
 - Test/check:
   - [ ] pandora_server/src/com/pandora/server/tests/DepartmentControllerTest.java::deleteReturnsUnifiedEnvelope
 - Assertion scope: DELETE返回success=true、data/error为空
-- Coverage note: A本地覆盖仅限上述 Assertion scope，未列明的本地断言仍待补；跨模块联合验收还需检查：执行逻辑删除/归档，部门与团队失效、成员与槽清空、任务及原关联保持不变，由部门删除派生归档，管理员只用独立只读查询访问；不物理删除任何记录。
+- Coverage note: A本地覆盖仅限上述 Assertion scope，未列明的本地断言仍待补；跨模块联合验收还需检查：执行逻辑删除/归档，部门与团队失效、成员与槽清空、任务及原关联行和 disabled 保持不变，仅清空个人十大顺序，由部门删除派生归档，管理员只用独立只读查询访问；不物理删除任何记录。
 
 ### Requirement: 部门负责人命令接口
 
@@ -246,7 +248,7 @@
 - Test/check:
   - [ ] pandora_server/src/com/pandora/server/tests/OrganizationPersonnelContractTest.java::archivedTargetsAreNotAssignableAndNoopDeletionDoesNotDispatch
 - Assertion scope: 重复团队/部门删除不调用C，已停用/归档组织不能再分配
-- Coverage note: A本地覆盖仅限上述 Assertion scope，未列明的本地断言仍待补；跨模块联合验收还需检查：部门只进入归档状态一次，团队和用户字段清理幂等，任务及关联不被归档改写；已归档任务历史负责人保持原值。
+- Coverage note: A本地覆盖仅限上述 Assertion scope，未列明的本地断言仍待补；跨模块联合验收还需检查：部门只进入归档状态一次，团队和用户字段清理幂等，任务及关联行和 disabled 不被归档改写，个人十大顺序清空幂等；已归档任务历史负责人保持原值。
 
 ### Requirement: 部门负责人槽与成员归属一致性
 

@@ -37,7 +37,7 @@
 - `OrganizationPersonnelService` 实现组织命令；`OrganizationWriteGuardRepository` 提供数据库写门闩；`UserRepository` 返回有效部门/团队投影。上述类名只是实现定位，行为以七份规格为准。
 - 归属接口：`PUT/DELETE /api/users/{userId}/department`、`PUT/DELETE /api/users/{userId}/team`；负责人接口：`PUT/DELETE /api/departments/{deptId}/leader`、`PUT/DELETE /api/teams/{teamId}/leader`。旧关系接口返回404，无别名。
 - 严格请求边界拒绝多余字段；团队改属 `deptId`（含空值）返回 `FORBIDDEN`（403），其他未知字段返回 `VALIDATION_FAILED`（400）并定位字段，不增加可改属字段。
-- `OrganizationResourceRepairPort` 由C提供必需事务实现。上下文传受影响用户、部门和已归档部门排除集合；C按负责人顺延、审核资格、通知收件关系顺序处理，不能反向申请组织锁或以空实现绕过。A不写任务或通知。
+- `OrganizationResourceRepairPort` 由C提供必需事务实现。上下文传真实操作者、受影响用户、部门和已归档部门排除集合；C按负责人顺延、审核资格、通知收件关系顺序处理，不能反向申请组织锁或以空实现绕过。A不写任务或通知；部门归档时仅按B已确认的边界，在同一部门锁和事务内清空归档任务的个人十大顺序，保留关系行与失效标记。
 - 普通任务查询由B排除归档任务，已完成任务仍可读但不进入C修正候选；管理员归档专用查询不被自动工作使用。部门删除仍可修正其他未归档资源和日志。
 - 离线入口为 `pandora_server/scripts/legacy-affiliation-preflight.py`；V49读取 `legacy_affiliation_decision`，B的V50消费 `legacy_task_department_decision`。V52检查V49/V50、任务非空归属、旧 `task.disabled` 列退出、审计完整和人员不变量后，严格按D7清理；无V51或通知资格列前提。
 - 无歧义事实标记 `AUTO`；手工裁决必须有 `decided_by`、带时区的 `decided_at` 和非空 `note`。部署关闭应用后才预检、迁移、启动；Jenkins执行同一流程，不自动修复迁移历史。完整运维操作见交接说明。
