@@ -2,6 +2,10 @@
 
 ## REMOVED Requirements
 
+### Requirement: 用户与部门的归属为多对多
+Reason: 单值 `app_user.department_id` 已替代多对多部门归属，旧要求不得与“单值部门归属为唯一权威”并存。
+Migration: 归属写入使用本规格的部门命令，读取使用用户单值字段；旧关系表按既定一次性迁移退役，不保留多值归属或兼容路径。
+
 ### Requirement: 用户部门关系独立持久化
 Reason: 多对多 `user_department` 关系表退役，目标 结构 不再有该表；单值 `app_user.department_id` 是唯一归属权威，禁止关系行与用户字段双读双写。
 Migration: 由 `app_user.department_id` 与 `PUT/DELETE /api/users/{userId}/department` 命令替代；旧表数据在迁移前导出到既有 `business_audit_log` 审计通道后删除，旧模型、仓储、服务、控制器、请求或响应结构、OpenAPI、生成客户端和测试一并退役。
