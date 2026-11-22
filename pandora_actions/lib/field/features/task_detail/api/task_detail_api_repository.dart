@@ -305,20 +305,7 @@ class TaskDetailApiRepository
     }
   }
 
-  @override
-  Future<void> deleteTask(String taskId) async {
-    try {
-      final int id = _requireTaskId(taskId);
-      await api.invoke(
-        (client, authorization) => client.apiTasksTaskIdDelete(
-          authorization: authorization,
-          taskId: id,
-        ),
-      );
-    } catch (error) {
-      throw _failure(error);
-    }
-  }
+
 
   Future<TaskDetailView> _review(
     String taskId,

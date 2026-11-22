@@ -274,54 +274,6 @@ class TaskDetailController extends ChangeNotifier {
     notAllowedMessage: '只有任务创建者可以申请验收进行中的任务。',
   );
 
-  /// 逻辑删除：从任务读取中移除，记录仍在服务端保留。
-  Future<bool> delete() async {
-    if (_disposed) return false;
-    if (!canPerform(TaskDetailAction.delete)) {
-      _actionFailure = const TaskDetailFailure(
-        TaskDetailFailureKind.forbidden,
-        message: '只有任务创建者可以删除该任务。',
-      );
-      _safeNotify();
-      return false;
-    }
-    if (_isSubmitting) return false;
-    _isSubmitting = true;
-    _actionFailure = null;
-    _safeNotify();
-    try {
-      await _repository.deleteTask(taskId).timeout(timeout);
-      if (_disposed) return false;
-      _view = null;
-      _draft = null;
-      _phase = TaskDetailPhase.notFound;
-      return true;
-    } on TimeoutException {
-      if (!_disposed) {
-        _actionFailure = const TaskDetailFailure(
-          TaskDetailFailureKind.timeout,
-          message: '删除超时，结果尚未确认。请重新读取任务后再操作。',
-        );
-      }
-      return false;
-    } on TaskDetailFailure catch (failure) {
-      if (!_disposed) _applyActionFailure(failure);
-      return false;
-    } catch (_) {
-      if (!_disposed) {
-        _actionFailure = const TaskDetailFailure(
-          TaskDetailFailureKind.unknown,
-          message: '删除失败，请重试。',
-        );
-      }
-      return false;
-    } finally {
-      if (!_disposed) {
-        _isSubmitting = false;
-        _safeNotify();
-      }
-    }
-  }
 
   /// 提交编辑。
   ///
