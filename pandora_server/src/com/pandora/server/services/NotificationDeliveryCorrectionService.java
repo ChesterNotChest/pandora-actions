@@ -6,6 +6,7 @@ import com.pandora.server.repositories.NotificationUserRepository;
 import com.pandora.server.repositories.TaskRepository;
 import com.pandora.server.schema.Notification;
 import com.pandora.server.schema.NotificationEventType;
+import com.pandora.server.schema.NotificationResolution;
 import com.pandora.server.schema.NotificationUser;
 import com.pandora.server.schema.TargetType;
 import org.springframework.stereotype.Service;
@@ -126,7 +127,8 @@ public class NotificationDeliveryCorrectionService {
         }
         for (Notification event : events.findByTarget(TargetType.TASK.name(), taskId)) {
             NotificationEventType eventType = event.getEventType();
-            if (eventType == null || !REQUEST_TYPES.contains(eventType)) {
+            if (eventType == null || !REQUEST_TYPES.contains(eventType)
+                    || event.getResolutionState() != NotificationResolution.OPEN) {
                 continue;
             }
             for (long candidate : facts.idsWithRoles(java.util.EnumSet.allOf(com.pandora.server.schema.Role.class))) {

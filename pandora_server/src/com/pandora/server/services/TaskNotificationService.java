@@ -215,19 +215,22 @@ public class TaskNotificationService {
         };
         List<Summary> summaries=new ArrayList<>();
         int total=0;
-        int offset=page*size;
+        // 合法的大页码也必须用长整型计算窗口，避免 page*size 在 int 上溢出后
+        // 把条目错误地放回第一页或把 last 判错；分页合同本身不变。
+        long offset=(long)page*size;
+        long end=offset+size;
         for(Object[] row:events.inboxRowsForUser(user,filter==InboxFilter.UNREAD,types)) {
             Notification n=(Notification)row[0];
             if(!rules.deliverable(user,n)) continue;
             Detail v=render(n,(Instant)row[1],user);
             if(filter==InboxFilter.PENDING && !v.canProcess()) continue;
-            if(total>=offset && total<offset+size)
+            if(total>=offset && total<end)
                 summaries.add(new Summary(v.id(),v.eventType(),v.title(),v.summary(),v.occurredAt(),
                         v.readAt(),v.resolutionState(),v.targetAvailability()));
             total++;
         }
         // total 与 last 同源于本人有效谓词计数：恰好填满整页且无更多条目时 last=true。
-        return new PageResult<>(summaries,page,size,total,total<=offset+size);
+        return new PageResult<>(summaries,page,size,total,total<=end);
     }
     @Transactional(readOnly=true)
     public Detail detail(long user,long id) {

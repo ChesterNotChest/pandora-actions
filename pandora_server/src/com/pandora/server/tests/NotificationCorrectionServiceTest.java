@@ -6,6 +6,7 @@ import com.pandora.server.repositories.NotificationUserRepository;
 import com.pandora.server.repositories.TaskRepository;
 import com.pandora.server.schema.Notification;
 import com.pandora.server.schema.NotificationEventType;
+import com.pandora.server.schema.NotificationResolution;
 import com.pandora.server.schema.NotificationUser;
 import com.pandora.server.schema.Role;
 import com.pandora.server.services.BusinessTime;
@@ -126,6 +127,7 @@ class NotificationCorrectionServiceTest {
         // 任务级刷新：开放请求按当前合格候选补齐；结果/评论/关联事件不重建。
         Notification request = event(205L);
         when(request.getEventType()).thenReturn(NotificationEventType.TASK_REVIEW_REQUESTED);
+        when(request.getResolutionState()).thenReturn(NotificationResolution.OPEN);
         Notification result = event(202L);
         when(result.getEventType()).thenReturn(NotificationEventType.TASK_REVIEW_APPROVED);
         Notification assigned = event(206L);
@@ -147,6 +149,28 @@ class NotificationCorrectionServiceTest {
         assertEquals(1, saved.getValue().size());
         assertEquals(205L, saved.getValue().get(0).getNotificationId());
         assertEquals(2L, saved.getValue().get(0).getUserId());
+    }
+
+    @Test void processedRequestsAreNotRebuiltByTaskLevelRefresh() {
+        // 任务级刷新只补开放请求；APPROVED/REJECTED/SUPERSEDED 的旧请求不得新增关系。
+        Notification approved = event(207L);
+        when(approved.getEventType()).thenReturn(NotificationEventType.TASK_REVIEW_REQUESTED);
+        when(approved.getResolutionState()).thenReturn(NotificationResolution.APPROVED);
+        Notification rejected = event(208L);
+        when(rejected.getEventType()).thenReturn(NotificationEventType.TASK_CLOSE_REQUESTED);
+        when(rejected.getResolutionState()).thenReturn(NotificationResolution.REJECTED);
+        Notification superseded = event(209L);
+        when(superseded.getEventType()).thenReturn(NotificationEventType.TASK_REVIEW_REQUESTED);
+        when(superseded.getResolutionState()).thenReturn(NotificationResolution.SUPERSEDED);
+        when(tasks.findById(71L)).thenReturn(Optional.of(mock(com.pandora.server.schema.Task.class)));
+        when(events.findByTarget("TASK", 71L))
+                .thenReturn(List.of(approved, rejected, superseded));
+
+        service.refreshForTask(71L);
+
+        verify(inbox, never()).saveAll(any());
+        verify(inbox, never()).findByNotificationIdAndUserId(anyLong(), anyLong());
+        verify(facts, never()).idsWithRoles(any());
     }
 
     @Test void archivedTaskIsSkippedByTaskLevelRefresh() {

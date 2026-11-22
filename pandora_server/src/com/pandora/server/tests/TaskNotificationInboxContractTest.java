@@ -143,6 +143,20 @@ class TaskNotificationInboxContractTest {
         assertEquals(NotificationEventType.TASK_ASSIGNED, page.items().get(0).eventType());
     }
 
+    @Test void pageWithMaxIntPageUsesLongOffsetAndKeepsLastTrue() {
+        Task task = task(74L);
+        Notification notification = event(104L, task, NotificationEventType.TASK_ASSIGNED);
+        stubVisible(task, notification, 2L);
+        when(events.inboxRowsForUser(eq(2L), eq(false), anyCollection()))
+                .thenReturn(List.<Object[]>of(new Object[]{notification, null}));
+
+        var page = service.page(2L, Integer.MAX_VALUE, 100);
+
+        assertEquals(1, page.total());
+        assertTrue(page.items().isEmpty());
+        assertTrue(page.last());
+    }
+
     @Test void detailRendersVisibleTargetAndRejectsMissingOrUnrelatedRecipient() {
         Task task = task(73L);
         Notification notification = event(103L, task, NotificationEventType.TASK_REVIEW_APPROVED);
