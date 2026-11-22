@@ -55,7 +55,9 @@ class DeploymentContractTest(unittest.TestCase):
         docker = read(DOCKERFILE)
         combined = "\n".join((jenkins, init, docker)).lower()
 
-        self.assertEqual(jenkins.count("docker run"), 1)
+        # Offline migration/preflight containers are ephemeral, never additional application services.
+        self.assertEqual(jenkins.count("docker run -d"), 1)
+        self.assertEqual(jenkins.count("docker run --rm"), 3)
         self.assertEqual(init.count("docker run"), 1)
         self.assertEqual(jenkins.count("docker run -d --init --name pandora"), 1)
         self.assertEqual(init.count('docker run -d --name "${DB_CONTAINER}"'), 1)

@@ -2,14 +2,11 @@ package com.pandora.server.tests;
 
 import com.pandora.server.repositories.DepartmentRepository;
 import com.pandora.server.repositories.TeamRepository;
-import com.pandora.server.repositories.UserDepartmentRepository;
 import com.pandora.server.requests.DepartmentSummary;
 import com.pandora.server.requests.TeamSummary;
-import com.pandora.server.requests.UserDepartmentEntry;
 import com.pandora.server.schema.Department;
 import com.pandora.server.schema.RecordStatus;
 import com.pandora.server.schema.Team;
-import com.pandora.server.schema.UserDepartment;
 import jakarta.persistence.EntityManager;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -57,8 +54,6 @@ class OrganizationSummaryQueryTest {
     @Autowired
     private TeamRepository teamRepository;
 
-    @Autowired
-    private UserDepartmentRepository userDepartmentRepository;
 
     @Autowired
     private EntityManager entityManager;
@@ -166,44 +161,7 @@ class OrganizationSummaryQueryTest {
         assertThat(orderByOf(sql)).contains("team_name").contains("team_id");
     }
 
-    @Test
-    @DisplayName("用户—部门关系读取只取两端标识，并按另一端排序")
-    void relationEntriesSelectOnlyBothEnds() {
-        Department firstDepartment = persist(new Department("关系部门一", null));
-        Department secondDepartment = persist(new Department("关系部门二", null));
-        Department stoppedDepartment = persist(new Department("关系部门三", null));
-        persist(new UserDepartment(77L, firstDepartment.getDeptId()));
-        persist(new UserDepartment(77L, secondDepartment.getDeptId()));
-        UserDepartment stopped = persist(new UserDepartment(77L, stoppedDepartment.getDeptId()));
-        stopped.setStatus(RecordStatus.DISABLED);
-        flushAndClear();
-        SqlCaptureStatementInspector.clear();
 
-        List<UserDepartmentEntry> entries =
-                userDepartmentRepository.findEntriesByUserId(77L, RecordStatus.ENABLED);
-
-        assertThat(entries).containsExactly(
-                new UserDepartmentEntry(77L, firstDepartment.getDeptId()),
-                new UserDepartmentEntry(77L, secondDepartment.getDeptId()));
-
-        String sql = selectOf("from user_department ");
-        assertThat(selectListOf(sql))
-                .contains("user_id", "dept_id")
-                .doesNotContain("status", "created_at", "updated_at");
-        assertThat(orderByOf(sql)).contains("dept_id");
-
-        SqlCaptureStatementInspector.clear();
-        List<UserDepartmentEntry> byDepartment =
-                userDepartmentRepository.findEntriesByDeptId(firstDepartment.getDeptId(), RecordStatus.ENABLED);
-
-        assertThat(byDepartment).containsExactly(
-                new UserDepartmentEntry(77L, firstDepartment.getDeptId()));
-        String departmentSideSql = selectOf("from user_department ");
-        assertThat(selectListOf(departmentSideSql))
-                .contains("user_id", "dept_id")
-                .doesNotContain("status", "created_at", "updated_at");
-        assertThat(orderByOf(departmentSideSql)).contains("user_id");
-    }
 
     private <T> T persist(T entity) {
         entityManager.persist(entity);
