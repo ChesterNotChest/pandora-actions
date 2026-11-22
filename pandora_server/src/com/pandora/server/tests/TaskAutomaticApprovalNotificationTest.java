@@ -28,12 +28,14 @@ class TaskAutomaticApprovalNotificationTest {
     final Instant now = Instant.parse("2026-11-03T01:00:00Z");
     final JournalRepository journals = mock(JournalRepository.class);
     final CommentRepository comments = mock(CommentRepository.class);
+    final NotificationInboxQueryRepository inboxQuery = mock(NotificationInboxQueryRepository.class);
+    final JournalAccess journalAccess = mock(JournalAccess.class);
     final NotificationDeliveryRules rules = new NotificationDeliveryRules(
             facts, permission, targetAccess, tasks, associations, journals, comments);
     final TaskNotificationService service = new TaskNotificationService(events, inbox, tasks,
             associations, users, facts, permission,
             new BusinessTime(Clock.fixed(now, ZoneOffset.UTC), ZoneId.of("+08:00")),
-            journals, targetAccess, comments, rules);
+            journals, targetAccess, comments, rules, inboxQuery, journalAccess);
 
     Task task(long id, String name, long creator) {
         Task task = Task.create(name, "body", creator, 100, creator, now, now.plusSeconds(3600),
@@ -124,8 +126,6 @@ class TaskAutomaticApprovalNotificationTest {
         when(events.findById(102L)).thenReturn(Optional.of(closed));
         when(associations.findByTaskIdAndDisabledFalseOrderByIdAsc(71L))
                 .thenReturn(List.of(TaskUser.create(71, 6)));
-        when(events.inboxRowsForUser(eq(6L), eq(false), anyCollection()))
-                .thenReturn(List.<Object[]>of(new Object[]{approved, null}, new Object[]{closed, null}));
         when(inbox.findByNotificationIdAndUserId(101L, 6L)).thenReturn(
                 Optional.of(new NotificationUser(101L, 6, now)));
         when(inbox.findByNotificationIdAndUserId(102L, 6L)).thenReturn(
@@ -134,6 +134,12 @@ class TaskAutomaticApprovalNotificationTest {
         var visible = new java.util.concurrent.atomic.AtomicBoolean(true);
         when(targetAccess.canView(any(UserFact.class), eq(TargetType.TASK), eq(71L)))
                 .thenAnswer(invocation -> visible.get());
+        when(events.requestTargetIdsForUser(eq(6L), anyCollection())).thenReturn(List.of());
+        when(permission.viewScope(6L)).thenReturn(TaskPermission.TaskViewScope.all(6L));
+        when(journalAccess.scope(any())).thenReturn(new JournalRepository.Scope(6L, false, Set.of()));
+        when(inboxQuery.count(any())).thenAnswer(invocation -> visible.get() ? 2L : 0L);
+        when(inboxQuery.page(any(), eq(0), eq(20)))
+                .thenReturn(List.<Object[]>of(new Object[]{approved, null}, new Object[]{closed, null}));
 
         var visibleList = service.page(6, 0, 20);
         var visibleApproved = service.detail(6, 101L);

@@ -32,13 +32,15 @@ class TaskNotificationInboxContractTest {
     private final TargetAccess targetAccess = mock(TargetAccess.class);
     private final JournalRepository journals = mock(JournalRepository.class);
     private final CommentRepository comments = mock(CommentRepository.class);
+    private final NotificationInboxQueryRepository inboxQuery = mock(NotificationInboxQueryRepository.class);
+    private final JournalAccess journalAccess = mock(JournalAccess.class);
     private final Instant now = Instant.parse("2026-11-03T01:00:00Z");
     private final NotificationDeliveryRules rules = new NotificationDeliveryRules(
             facts, permission, targetAccess, tasks, associations, journals, comments);
     private final TaskNotificationService service = new TaskNotificationService(events, inbox, tasks,
             associations, users, facts, permission,
             new BusinessTime(Clock.fixed(now, ZoneOffset.UTC), ZoneId.of("+08:00")),
-            journals, targetAccess, comments, rules);
+            journals, targetAccess, comments, rules, inboxQuery, journalAccess);
 
     private Task task(long id) {
         Task task = Task.create("任务" + id, "详情", 5L, 100, 5L, now, now.plusSeconds(3600),
@@ -75,13 +77,21 @@ class TaskNotificationInboxContractTest {
                 .thenReturn(List.of(TaskUser.create(task.getId(), user)));
     }
 
+    /** 数据库分页替身：count 与取页由同一 service 调用；默认无审核候选、无日志范围。 */
+    private void stubInbox(long total, Object[]... rows) {
+        when(inboxQuery.count(any())).thenReturn(total);
+        when(inboxQuery.page(any(), anyInt(), anyInt())).thenReturn(Arrays.asList(rows));
+        when(events.requestTargetIdsForUser(anyLong(), anyCollection())).thenReturn(List.of());
+        when(journalAccess.scope(any())).thenReturn(new JournalRepository.Scope(2L, false, Set.of()));
+        when(permission.viewScope(anyLong())).thenReturn(TaskPermission.TaskViewScope.all(2L));
+    }
+
     @Test void pageWithoutFilterDerivesEligibilityAndRendersSummary() {
         Task task = task(71L);
         Notification notification = event(101L, task, NotificationEventType.TASK_REVIEW_APPROVED);
         stubVisible(task, notification, 2L);
         stubAssociate(task, 2L);
-        when(events.inboxRowsForUser(eq(2L), eq(false), anyCollection()))
-                .thenReturn(List.<Object[]>of(new Object[]{notification, null}));
+        stubInbox(1, new Object[]{notification, null});
 
         var page = service.page(2L, 0, 20);
 
@@ -95,10 +105,9 @@ class TaskNotificationInboxContractTest {
         Task task = task(86L);
         Notification notification = event(108L, task, NotificationEventType.TASK_REVIEW_APPROVED);
         stubVisible(task, notification, 2L);
-        // 用户 2 有关系但已不在结果事件候选（创建者 5，无关联人）→ 资格不成立。
+        // 用户 2 有关系但已不在结果事件候选（创建者 5，无关联人）→ 数据库谓词 total=0。
         when(associations.findByTaskIdAndDisabledFalseOrderByIdAsc(86L)).thenReturn(List.of());
-        when(events.inboxRowsForUser(eq(2L), eq(false), anyCollection()))
-                .thenReturn(List.<Object[]>of(new Object[]{notification, null}));
+        stubInbox(0);
 
         var page = service.page(2L, 0, 20);
 
@@ -112,8 +121,8 @@ class TaskNotificationInboxContractTest {
         Notification notification = event(106L, task, NotificationEventType.TASK_REVIEW_REQUESTED);
         ReflectionTestUtils.setField(task, "activeRequestNotificationId", 106L);
         stubVisible(task, notification, 2L);
-        when(events.inboxRowsForUser(eq(2L), eq(false), anyCollection()))
-                .thenReturn(List.<Object[]>of(new Object[]{notification, null}));
+        stubInbox(1, new Object[]{notification, null});
+        when(events.requestTargetIdsForUser(eq(2L), anyCollection())).thenReturn(List.of(83L));
         when(permission.currentReviewer(task)).thenReturn(Optional.of(2L));
         when(inbox.findByNotificationIdAndUserId(106L, 2L))
                 .thenReturn(Optional.of(relation(106L, 2L, null)));
@@ -123,6 +132,7 @@ class TaskNotificationInboxContractTest {
         assertTrue(service.detail(2L, 106L).canProcess());
 
         when(permission.currentReviewer(task)).thenReturn(Optional.of(5L));
+        when(inboxQuery.count(any())).thenReturn(0L);
         var denied = service.page(2L, 0, 20, InboxFilter.PENDING, EventCategory.REVIEW);
         assertEquals(0, denied.total());
         assertTrue(denied.last());
@@ -135,8 +145,7 @@ class TaskNotificationInboxContractTest {
         Task task = task(72L);
         Notification notification = event(102L, task, NotificationEventType.TASK_ASSIGNED);
         stubVisible(task, notification, 2L);
-        when(events.inboxRowsForUser(eq(2L), eq(true), anyCollection()))
-                .thenReturn(List.<Object[]>of(new Object[]{notification, null}));
+        stubInbox(1, new Object[]{notification, null});
 
         var page = service.page(2L, 0, 20, InboxFilter.UNREAD, EventCategory.UPDATE);
         assertEquals(1, page.total());
@@ -147,8 +156,7 @@ class TaskNotificationInboxContractTest {
         Task task = task(74L);
         Notification notification = event(104L, task, NotificationEventType.TASK_ASSIGNED);
         stubVisible(task, notification, 2L);
-        when(events.inboxRowsForUser(eq(2L), eq(false), anyCollection()))
-                .thenReturn(List.<Object[]>of(new Object[]{notification, null}));
+        stubInbox(1);
 
         var page = service.page(2L, Integer.MAX_VALUE, 100);
 

@@ -37,6 +37,18 @@ public interface NotificationRepository extends Repository<Notification, Long> {
     List<Object[]> inboxRowsForUser(long user, boolean unreadOnly,
                                     java.util.Collection<NotificationEventType> types);
 
+    /**
+     * 本人仍有未删除收件关系的请求类任务标识。分页页前据此用 B 的当前唯一审核人
+     * 解析器重算候选；范围受本人关系约束，不扫描全库任务，也不在 SQL 复制审核树。
+     */
+    @Query("""
+        select distinct n.targetId from Notification n, NotificationUser u
+        where u.notificationId=n.id and u.userId=:user and u.deletedAt is null
+          and n.targetType='TASK' and n.eventType in :types
+        """)
+    List<Long> requestTargetIdsForUser(long user,
+                                       java.util.Collection<NotificationEventType> types);
+
     /** 当前仍开放的请求类事件，供修正补齐扫描；数量以开放请求为上界。 */
     @Query("select n from Notification n where n.resolutionState=com.pandora.server.schema.NotificationResolution.OPEN "
             + "and n.eventType in :types")
