@@ -2,8 +2,8 @@
 
 ## 1. 前置与跨分工契约
 
-- [ ] 1.1 等待 B/C 提供 `departmentId`、`responsibleUserId`、`archived`、`creatorId` / `responsibleUserId` 查询参数，A 提供用户单值部门/团队字段；缺失项见 `QUESTIONS.md` 的 `-1` 至 `-4`。
-- [ ] 1.2 契约落地后重新生成 `pandora_server/openapi.json`、`pandora_actions/openapi/openapi.json` 与 `lib/core/api/generated/openapi.swagger*.dart`。
+- [ ] 1.1 与其它分工的对接项：B/C 的任务部门、当前负责人、归档与筛选参数，A 的用户单值部门/团队字段。按组长口径，对接不算阻塞，本项保留未勾选，细节见 `QUESTIONS.md` 的 `-1` 至 `-4`。
+- [ ] 1.2 对接项：对应契约合入 `dev` 后，再重新生成两份 OpenAPI 快照与 `openapi.swagger*.dart`。
 
 ## 2. frontend--field-task-detail
 
@@ -38,4 +38,4 @@
 
 - 已完成 2.1、2.2；其余任务因后端契约未落地保持在 `[ ]`。
 - `test/field/task_detail` 171 通过；通知与任务接口 53 通过；`flutter analyze` 相关目录无问题。
-- 未归档：change 尚未完成，等契约与其余规格落地。
+- 按组长口径：与其它分工的对接不阻塞本 PR，未勾选任务保留；本轮不归档 spec，等对接完成后再归档。
