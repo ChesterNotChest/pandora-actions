@@ -23,9 +23,6 @@ public class TeamMemberFactsModule implements TeamMemberFacts {
         if (userId == null || deptId == null) {
             return false;
         }
-        if (userLeadsTeamOfDepartment(userId, deptId)) {
-            return true;
-        }
         return isMemberOfDepartmentTeam(userId, deptId);
     }
 
@@ -33,9 +30,6 @@ public class TeamMemberFactsModule implements TeamMemberFacts {
     public boolean lockInvolvementInDepartmentTeams(Long userId, Integer deptId) {
         if (userId == null || deptId == null) {
             return false;
-        }
-        if (teamRepository.lockByLeaderIdAndDeptIdAndStatus(userId, deptId, RecordStatus.ENABLED) > 0) {
-            return true;
         }
         return membership.lockMemberOfDepartmentTeam(userId, deptId) > 0;
     }
@@ -45,7 +39,8 @@ public class TeamMemberFactsModule implements TeamMemberFacts {
         if (userId == null || deptId == null) {
             return false;
         }
-        return teamRepository.existsByLeaderIdAndDeptIdAndStatus(userId, deptId, RecordStatus.ENABLED);
+        return membership.memberOfDepartmentTeam(userId, deptId)
+                && teamRepository.existsByLeaderIdAndDeptIdAndStatus(userId, deptId, RecordStatus.ENABLED);
     }
 
     private boolean isMemberOfDepartmentTeam(Long userId, Integer deptId) {

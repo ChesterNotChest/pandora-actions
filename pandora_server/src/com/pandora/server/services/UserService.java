@@ -1,7 +1,6 @@
 package com.pandora.server.services;
 
 import com.pandora.server.ports.UserAffiliationFacts;
-import com.pandora.server.ports.UserDepartureRelationsPort;
 import com.pandora.server.ports.UserLifecycleLockPort;
 import com.pandora.server.repositories.UserRepository;
 import com.pandora.server.requests.PageResult;
@@ -55,13 +54,6 @@ import java.util.regex.Pattern;
  * 都不在可改字段内</b>：给自己升职不该由资料修改完成；姓名与身份证号属于
  * 身份信息，需求要求只有管理员能改。职位与身份字段都在 {@link #update} 里
  * 显式拦，本人的自助形状 {@link UserDtos.SelfUpdateRequest} 索性不提供它们。
- *
- * <h2>职位变更不得击穿组织上限或负责人精确职位</h2>
- *
- * <p>管理员可以改职位，但新职位若让该用户现有的普通成员关系超过上限，或
- * 与现任部门/团队负责人的精确职位不符，整个请求按
- * {@code VALIDATION_FAILED(position)} 拒绝，资料与关系一个都不写。判定由组织
- * 模块的窄只读事实完成，本类不复制规则，也不自动摘除负责人关系。
  *
  * <h2>MBTI 是十六型闭集</h2>
  *
@@ -121,26 +113,25 @@ public class UserService {
     private final SessionRevocation sessions;
     private final UserAffiliationFacts affiliationFacts;
     private final UserLifecycleLockPort lifecycleLock;
-    private final UserDepartureRelationsPort departureRelations;
     private final BusinessDate businessDate;
     private final AdminAuditRecorder audit;
+    private final OrganizationPersonnelService organization;
 
     /** 既有直接构造测试兼容；生产装配使用带审计的构造器。 */
     @Deprecated
     public UserService(UserRepository userRepository, PermissionService permissions,
                        SessionRevocation sessions, UserAffiliationFacts affiliationFacts,
                        UserLifecycleLockPort lifecycleLock,
-                       UserDepartureRelationsPort departureRelations,
+                       OrganizationPersonnelService organization,
                        BusinessDate businessDate) {
         this(userRepository, permissions, sessions, affiliationFacts, lifecycleLock,
-                departureRelations, businessDate, AdminAuditRecorder.NOOP);
+                organization, businessDate, AdminAuditRecorder.NOOP);
     }
 
-    @Autowired
     public UserService(UserRepository userRepository, PermissionService permissions,
                        SessionRevocation sessions, UserAffiliationFacts affiliationFacts,
                        UserLifecycleLockPort lifecycleLock,
-                       UserDepartureRelationsPort departureRelations,
+                       OrganizationPersonnelService organization,
                        BusinessDate businessDate,
                        AdminAuditRecorder audit) {
         this.userRepository = userRepository;
@@ -148,9 +139,16 @@ public class UserService {
         this.sessions = sessions;
         this.affiliationFacts = affiliationFacts;
         this.lifecycleLock = lifecycleLock;
-        this.departureRelations = departureRelations;
+        this.organization = java.util.Objects.requireNonNull(organization);
         this.businessDate = businessDate;
         this.audit = audit;
+    }
+
+    @Autowired
+    public UserService(UserRepository users, PermissionService permissions, SessionRevocation sessions,
+            UserAffiliationFacts affiliations, UserLifecycleLockPort locks, BusinessDate date,
+            AdminAuditRecorder audit, OrganizationPersonnelService organization) {
+        this(users, permissions, sessions, affiliations, locks, organization, date, audit);
     }
 
     /**
@@ -206,6 +204,18 @@ public class UserService {
                 request.getPageNumber(), request.getPageSize(), found.getTotalElements());
     }
 
+    @Transactional(readOnly = true)
+    public PageResult<UserDtos.Summary> listOrganizationMembers(UserFact actor, int page, int size,
+            Integer departmentId, Integer teamId, boolean pool, String keyword) {
+        permissions.require(actor, PermissionOperation.view, PermissionResource.user, ResourceFacts.ownedBy(actor));
+        if(departmentId!=null && departmentId<=0) throw BusinessException.invalid("departmentId","必须为正数");
+        if(teamId!=null && teamId<=0) throw BusinessException.invalid("teamId","必须为正数");
+        if(pool && (departmentId!=null || teamId!=null)) throw BusinessException.invalid("pool","员工池不能同时筛选组织");
+        var request=PageRequest.of(Math.max(page,0),Math.min(Math.max(size,1),MAX_PAGE_SIZE),Sort.by("id"));
+        var found=userRepository.findOrganizationMembers(departmentId,teamId,pool,escapeLike(keyword==null?"":keyword.trim()),request);
+        return PageResult.of(found.getContent().stream().map(UserService::toSummary).toList(),request.getPageNumber(),request.getPageSize(),found.getTotalElements());
+    }
+
     /**
      * 人员详情。
      *
@@ -243,12 +253,13 @@ public class UserService {
                 throw BusinessException.conflict();
             }
 
-            Position position = parsePosition(request.position());
+            Position position = Position.STAFF;
             String realName = requireName(request.realName());
             NormalizedIdCard idCard = validateIdCard(request.idCard(), true);
-            if (userRepository.existsByIdCard(idCard.value())) {
-                // 一号一人：身份证号重复是写入冲突，与登录名同理。
-                throw BusinessException.conflict();
+            var duplicate = userRepository.findByIdCard(idCard.value());
+            if (duplicate.isPresent()) {
+                String message = duplicate.get().isActive() ? "已有此人（仍然在岗）" : "请为其办理复职（已离职）";
+                throw new BusinessException("STATE_CONFLICT", 409, message, java.util.Map.of("idCard", message));
             }
             String email = validateEmail(request.email());
             String mbti = normalizeMbti(request.mbti());
@@ -303,19 +314,6 @@ public class UserService {
 
             // 先完成全部校验，再写实体：字段非法或组织兼容性不满足时，不能留下
             // 任何已改到一半的内存状态（事务回滚在测试替身与托管实体下都不够直观）。
-            Position wanted = request.position() == null ? null : parsePosition(request.position());
-            boolean positionChanged = wanted != null && wanted != target.getPosition();
-            if (wanted != null) {
-                if (actor.role() != Role.ADMIN && positionChanged) {
-                    throw BusinessException.forbidden();
-                }
-                if (positionChanged
-                        && !affiliationFacts.fitsPosition(target.getId(), wanted)) {
-                    throw BusinessException.invalid("position",
-                            "该职位与已有组织归属（成员上限或负责人精确职位）不兼容，"
-                                    + "请先移除不兼容的部门或团队归属");
-                }
-            }
             String realName = request.realName() == null
                     ? null : keepOrRequireName(target, request.realName());
             String providedIdCard = request.idCard() == null
@@ -343,9 +341,6 @@ public class UserService {
 
             AuditSnapshot before = AuditSnapshots.user(target);
             failure = failure.withBefore(before);
-            if (wanted != null) {
-                target.setPosition(wanted);
-            }
             if (request.realName() != null) {
                 target.setRealName(realName);
             }
@@ -368,11 +363,6 @@ public class UserService {
                 target.setMbti(mbti);
             }
             UserDtos.Detail saved = toDetail(userRepository.save(target));
-            if (positionChanged) {
-                // 仍在用户行锁事务内：按当前权限矩阵重算该用户的关系可见性。
-                // 只失效真正失去查看资格的关系，不以组织维护范围代替查看范围。
-                departureRelations.reconcileViewRelationsAfterPositionChange(userId);
-            }
             audit.record(actor.id(), AuditAction.USER_UPDATE, userId,
                     before, AuditSnapshots.user(target));
             return saved;
@@ -445,20 +435,7 @@ public class UserService {
         AuditEvent failure = AuditEvent.failure(actor.id(), AuditAction.USER_DISABLE, userId, AuditSnapshot.empty());
         try {
             requireAdministrator(actor);
-            lockUser(userId);
-            User target = requireExisting(userId);
-
-            AuditSnapshot before = AuditSnapshots.user(target);
-            failure = failure.withBefore(before);
-            if (target.getStatus() != AccountStatus.DISABLED) {
-                target.setStatus(AccountStatus.DISABLED);
-                userRepository.save(target);
-            }
-            // 仍在同一事务内，用户行锁由本用例持有到提交/回滚；组织侧只做清理事实。
-            departureRelations.cascadeDeparture(target.getId());
-            sessions.revokeAllOf(target.getId());
-            audit.record(actor.id(), AuditAction.USER_DISABLE, target.getId(),
-                    before, AuditSnapshots.user(target));
+            organization.disable(actor, userId);
         } catch (RuntimeException ex) {
             audit.failure(failure, ex);
             throw ex;
@@ -623,16 +600,7 @@ public class UserService {
     private record StatusFilter(boolean allStatuses, AccountStatus status) {
     }
 
-    private static Position parsePosition(String position) {
-        if (position == null || position.isBlank()) {
-            throw BusinessException.invalid("position", "职位不能为空");
-        }
-        try {
-            return Position.ofLabel(position.trim());
-        } catch (IllegalArgumentException ex) {
-            throw BusinessException.invalid("position", "职位取值非法");
-        }
-    }
+
 
     private static String requireText(String value, String field, String reason) {
         if (value == null || value.isBlank()) {
@@ -828,7 +796,6 @@ public class UserService {
         if (request.realName() != null) fields.add("realName");
         if (request.idCard() != null) fields.add("idCard");
         if (request.email() != null) fields.add("email");
-        if (request.position() != null) fields.add("position");
         if (request.phone() != null) fields.add("phone");
         if (request.mbti() != null) fields.add("mbti");
         return String.join(",", fields);
@@ -855,7 +822,7 @@ public class UserService {
                 user.phone(),
                 user.mbti(),
                 user.status().name(),
-                AvatarPaths.url(user.id(), user.avatarPath()));
+                AvatarPaths.url(user.id(), user.avatarPath()), user.departmentId(), user.teamId());
     }
 
     private UserDtos.Detail toDetail(User user) {
@@ -863,6 +830,7 @@ public class UserService {
     }
 
     private UserDtos.Detail toDetail(User user, UserAffiliationFacts.Affiliations affiliations) {
+        if(!user.isActive()) affiliations=UserAffiliationFacts.Affiliations.empty();
         return new UserDtos.Detail(
                 user.getId(),
                 user.getUsername(),
@@ -874,8 +842,8 @@ public class UserService {
                 user.getPhone(),
                 user.getMbti(),
                 user.getStatus().name(),
-                affiliations.departments(),
-                affiliations.teams(),
+                affiliations.departments().isEmpty() ? null : affiliations.departments().get(0),
+                affiliations.teams().isEmpty() ? null : affiliations.teams().get(0),
                 AvatarPaths.url(user.getId(), user.getAvatarPath()),
                 user.getCreatedAt(),
                 user.getUpdatedAt(),

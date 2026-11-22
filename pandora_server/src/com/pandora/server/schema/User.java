@@ -66,6 +66,18 @@ public class User {
     @Column(name = "position_name", nullable = false)
     private Position position;
 
+    /** 当前唯一归属；离职保留但不参与有效事实，复职清空。 */
+    @Column(name = "department_id")
+    private Integer departmentId;
+
+    @Column(name = "team_id")
+    private Integer teamId;
+
+    public Integer getDepartmentId() { return departmentId; }
+    public void setDepartmentId(Integer departmentId) { this.departmentId = departmentId; }
+    public Integer getTeamId() { return teamId; }
+    public void setTeamId(Integer teamId) { this.teamId = teamId; }
+
     /** 电话号码。按文本存储，保留区号与前导零，不自动成为登录名。 */
     @Column(name = "phone", length = 32)
     private String phone;

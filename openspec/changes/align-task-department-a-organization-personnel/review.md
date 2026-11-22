@@ -1,26 +1,25 @@
-# Plan Review
+﻿# 规划审查
 
-## Review Record
+## 审查记录
 
-- Change: align-task-department-a-organization-personnel
-- Reviewer: 独立 DSH 全新上下文审查；未参与实现，未创建或调用子代理，未调用 GPT/Codex
-- Access: read-only；仅写本 `review.md`
-- Reviewed plan: `proposal.md`、全部 A delta `specs/**/spec.md`、`design.md`、`test-plan.md`，只读核对相应源码断言；未以运行结果代替计划审查，未评审 A tasks 或实现完成。
-- Verification: spec 273 Scenario / plan 273 Scenario；61 个当前 Requirement 与全部当前 Scenario 标题精确对应；32 条 REMOVED Requirement 不进入当前 plan。529 rows / 1 `[X]` / 528 `[ ]` / 123 Coverage note。唯一 `[X]` 为 `DepartmentServiceTest::archiveClearsDepartmentTaskDisplayOrdersInSameTransaction`，其 note 明确只验证 lock→cleaner→save、不真实事务；真实事务由 B 的 SQLite/MySQL actual `DepartmentService` 路径覆盖，A 不冒充全链。`OrganizationBusinessIntegrationTest::archiveClearsDisplayOrdersAndKeepsRelations` 仍未实现并保持 `[ ]`，note 明确 legacy HTTP fixture 无 task_user 设置。
-- Contract check: `proposal.md:21`、`design.md:44`、`specs/backend--department/spec.md:45,167,171,183`、`test-plan.md:199-209` 已将范围统一为：任务字段、task_user 行/disabled、历史不改写；唯一例外是同一部门归档事务/部门锁通过 B 窄能力清空本部门任务非空 display_order，失败回滚、重复幂等；既有手工名单替换/显式解除关联不受影响，不新增历史回填/回退或字段。
-- Invalidation scope: any semantic change to a requirement, scenario, design decision, scenario mapping, test/check locator, Assertion scope, or Coverage note. Recomputing a checkbox after checking unchanged assertions, or external run/log changes alone, does not invalidate this review.
-- Scope limit: planning only。每个 row 不必独自覆盖全部 THEN；A 无 tasks 实现，未实现 A 全链 locator 继续保留 `[ ]`，不要求 B 承担 A fullApp。
+- 变更：`align-task-department-a-organization-personnel`。
+- 审查者：独立子代理；未参与本次规划编写，以独立上下文审查。
+- 访问边界：只读访问；唯一写入为本文件。未修改实现、测试或其他规划文件，未运行测试。
+- 已审查规划：`proposal.md`、七份 `specs/**/spec.md`、`design.md`、`test-plan.md`，并参考 `tasks.md` 与 `implementation-handoff.md`；相关测试源码仅用于定位可行性核对。本次重点是复审要求、新增候选池场景，以及更新后的七个场景映射与六个新增方法的实际源码断言；并只读核对原失效归属测试末尾的槽释放断言，并非对历史全部测试断言重新审计。
+- 规划根：本仓库，由官方命令解析为仓库内规划；活动模式为 `anvil`。开始前已成功执行远端抓取并检查远端最新提交。
+- 失效范围：要求、场景、设计决策、场景映射、测试或检查定位、断言范围、覆盖说明的任何语义变更均使本结论失效，需要重新独立审查。仅核对未变断言后重算勾选状态，或外部执行记录变化，不使结论失效；不声称命令行工具自动强制此规则。
+- 范围限制：仅批准规划继续实施与维护任务，不等于实现正确、任务完成、测试执行通过或可归档、可部署。六个新增测试方法现已存在，其投影、分页、读取后组织字段保持、替身修正调用次数、有效来源与目标拒绝，以及实际本地事务回滚断言与更新后的断言范围相符。测试内的资源修正仍是替身，跨 B/C 的真实资源事务与原有覆盖缺口继续保留。本审查未认证任何执行数量、日志或通过结果。
 
-## Findings
+## 发现
 
-### Blocking
+### 阻塞问题
 
-- None.
+无。
 
-### Non-blocking
+### 非阻塞问题
 
-- None.
+无。
 
-## Verdict
+## 结论
 
 VERDICT: APPROVE

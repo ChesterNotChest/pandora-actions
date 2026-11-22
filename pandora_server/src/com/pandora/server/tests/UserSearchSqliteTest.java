@@ -52,6 +52,9 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 })
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
 @Sql(statements = {
+        "DROP TABLE IF EXISTS department", "DROP TABLE IF EXISTS team",
+        "CREATE TABLE department(dept_id INTEGER PRIMARY KEY,status VARCHAR(16))",
+        "CREATE TABLE team(team_id INTEGER PRIMARY KEY,dept_id INTEGER,status VARCHAR(16))",
         "DROP TABLE IF EXISTS app_user",
         "CREATE TABLE app_user ("
                 + "user_id INTEGER PRIMARY KEY AUTOINCREMENT, "
@@ -59,7 +62,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
                 + "password_hash VARCHAR(100) NOT NULL, "
                 + "real_name VARCHAR(64) NOT NULL, "
                 + "id_card VARCHAR(18), email VARCHAR(128), birthday DATE, "
-                + "position_name VARCHAR(16) NOT NULL, "
+                + "position_name VARCHAR(16) NOT NULL, department_id INTEGER, team_id INTEGER, "
                 + "phone VARCHAR(32), "
                 + "mbti VARCHAR(4), avatar_path VARCHAR(255), "
                 + "status VARCHAR(16) NOT NULL DEFAULT 'ENABLED', "
@@ -94,9 +97,17 @@ class UserSearchSqliteTest {
         CurrentActorPort actors = authorization -> admin.id();
         PermissionService permissions = new PermissionService(
                 new MatrixRolePermissions(), actors, new UserFactsAdapter(users));
-        service = new UserService(users, permissions, ignored -> {
-        }, new FakeUserAffiliationFacts(), ignored -> {
-        }, new FakeUserDepartureRelations(), TestBusinessDate.configured());
+        service = new UserService(users,
+                permissions,
+                ignored -> {
+        },
+                new FakeUserAffiliationFacts(),
+                ignored -> {
+        },
+                TestOrganizationPersonnel.service(users, ignored -> {
+        }, ignored -> {
+        }, new FakeUserDepartureRelations()),
+                TestBusinessDate.configured());
     }
 
     private User user(String username, String realName, String phone) {
@@ -145,9 +156,16 @@ class UserSearchSqliteTest {
                 ids(service.list(admin, 0, 20, "DISABLED", "alice")));
 
         UserService denied = new UserService(users,
-                TestPermissions.denyingUsers(users), ignored -> {
-        }, new FakeUserAffiliationFacts(), ignored -> {
-        }, new FakeUserDepartureRelations(), TestBusinessDate.configured());
+                TestPermissions.denyingUsers(users),
+                ignored -> {
+        },
+                new FakeUserAffiliationFacts(),
+                ignored -> {
+        },
+                TestOrganizationPersonnel.service(users, ignored -> {
+        }, ignored -> {
+        }, new FakeUserDepartureRelations()),
+                TestBusinessDate.configured());
         BusinessException ex = assertThrows(BusinessException.class,
                 () -> denied.list(admin, 0, 20, null, "alice"));
         assertEquals("FORBIDDEN", ex.code());

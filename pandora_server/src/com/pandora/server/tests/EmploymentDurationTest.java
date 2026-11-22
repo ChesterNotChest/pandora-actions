@@ -46,8 +46,13 @@ class EmploymentDurationTest {
         var date = mock(BusinessDate.class);
         when(date.zone()).thenReturn(ZoneId.of("+08:00"));
         when(date.today()).thenReturn(LocalDate.of(2025,2,28));
-        var service = new UserService(users, permissions, ignored -> {}, new FakeUserAffiliationFacts(),
-                ignored -> {}, new FakeUserDepartureRelations(), date);
+        var service = new UserService(users,
+                permissions,
+                ignored -> {},
+                new FakeUserAffiliationFacts(),
+                ignored -> {},
+                TestOrganizationPersonnel.service(users, ignored -> {}, ignored -> {}, new FakeUserDepartureRelations()),
+                date);
         var actor = new PermissionEvaluator.UserFact(staff.getId(), Role.EMPLOYEE);
         assertEquals("1年0月0天", service.detail(actor,staff.getId()).employmentDuration());
         when(date.today()).thenReturn(LocalDate.of(2025,3,1));

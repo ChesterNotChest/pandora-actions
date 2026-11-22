@@ -39,6 +39,8 @@ public final class AuditSnapshots {
                 .put("realName", user.getRealName())
                 .put("position", name(user.getPosition()))
                 .put("status", name(user.getStatus()))
+                .put("departmentId", user.getDepartmentId())
+                .put("teamId", user.getTeamId())
                 .put("birthday", text(user.getBirthday()))
                 .put("mbti", user.getMbti());
     }

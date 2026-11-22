@@ -24,6 +24,10 @@ public interface TeamRepository extends Repository<Team, Integer> {
     /** 写入或更新一条团队记录。 */
     Team save(Team team);
 
+    Optional<Team> findByTeamId(Integer teamId);
+
+    List<Team> findByDeptIdOrderByTeamIdAsc(Integer deptId);
+
     /** 按标识读取仍有效的团队。 */
     Optional<Team> findByTeamIdAndStatus(Integer teamId, RecordStatus status);
 

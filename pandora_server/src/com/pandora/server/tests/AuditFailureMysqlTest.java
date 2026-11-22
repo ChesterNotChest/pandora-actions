@@ -237,21 +237,17 @@ class AuditFailureMysqlTest {
 
     @Test void failedCreateUsesNullTargetIdWithoutFabrication() {
         var admin = user(Role.ADMIN);
-        var existing = userService.create(admin, new UserDtos.CreateRequest(
-                "failure-user-" + UUID.randomUUID(), "失败用户", TestIdCards.next(), null,
-                "员工", null, null));
+        var existing = userService.create(admin, new UserDtos.CreateRequest("failure-user-" + UUID.randomUUID(), "失败用户", TestIdCards.next(), null, null, null));
         fixtureUsers.add(existing.userId());
         long before = count(AuditAction.USER_CREATE, false);
         assertThrows(RuntimeException.class,
-                () -> userService.create(admin, new UserDtos.CreateRequest(
-                        existing.username(), "重复", TestIdCards.next(), null, "员工", null, null)));
+                () -> userService.create(admin, new UserDtos.CreateRequest(existing.username(), "重复", TestIdCards.next(), null, null, null)));
         assertEquals(before + 1, count(AuditAction.USER_CREATE, false));
         assertNull(row(AuditAction.USER_CREATE).get("target_id"),
                 "生成 id 前失败的目标为空");
 
         assertThrows(RuntimeException.class,
-                () -> userService.create(admin, new UserDtos.CreateRequest(
-                        "", "无效", TestIdCards.next(), null, "员工", null, null)));
+                () -> userService.create(admin, new UserDtos.CreateRequest("", "无效", TestIdCards.next(), null, null, null)));
         assertEquals(before + 2, count(AuditAction.USER_CREATE, false));
         assertNull(row(AuditAction.USER_CREATE).get("target_id"));
     }
@@ -417,13 +413,11 @@ class AuditFailureMysqlTest {
 
         assertThrows(RuntimeException.class,
                 () -> userService.update(employee, admin.id(),
-                        new UserDtos.UpdateRequest(null, null, null, null, null, null)));
+                        new UserDtos.UpdateRequest(null, null, null, null, null)));
         assertThrows(RuntimeException.class,
-                () -> departmentService.createDepartment(new CreateDepartmentRequest(
-                        "失败部门-" + UUID.randomUUID(), null)));
+                () -> departmentService.createDepartment(new CreateDepartmentRequest("失败部门-" + UUID.randomUUID())));
         assertThrows(RuntimeException.class,
-                () -> teamService.createTeam(new com.pandora.server.requests.CreateTeamRequest(
-                        "失败团队-" + UUID.randomUUID(), 1, null)));
+                () -> teamService.createTeam(new com.pandora.server.requests.CreateTeamRequest("失败团队-" + UUID.randomUUID(), 1)));
         assertThrows(RuntimeException.class,
                 () -> goalService.create(employee, "失败目标"));
         assertThrows(RuntimeException.class,

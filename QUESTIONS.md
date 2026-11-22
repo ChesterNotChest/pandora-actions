@@ -14,7 +14,8 @@
 | 每日事项（feat-personal-plans-matter-backend） | 4 |
 | 首页每日事项（feat-personal-plans-matter-frontend） | 4 |
 | 资料与个人置顶（feat-better-for-eyes-8 至 10） | 3 |
-| 合计 | 38 |
+| 组织人事后端（feat-organization-personnel-backend） | 1 |
+| 合计 | 39 |
 
 ## Q-feat-work-all-day-1
 
@@ -313,3 +314,7 @@ App SVG-2 截图审核相关问题的处理结果在哪里？
 工龄遇到闰日、月末时如何表达年月日？
 
 实现决策：以创建日为统一锚点累计不超过读取日的完整日历月，遇月末夹到目标月末，再拆成完整年与0至11个月及余下自然日。例如2024-02-29至2025-02-28为1年0月0天，至2028-02-28为3年11月30天。业务日期由后端配置时区决定，前端不按固定365天/30天折算。详见 `openspec/changes/refine-profile-and-personal-task-pins/design.md`。
+
+## feat-organization-personnel-backend-1
+
+按PR #92复审澄清：候选池依据当前有效部门投影。部门为空、不存在或停用者进入全局池；有效部门内的失效团队投影为空，仍在部门普通栈。读取不改原始事实；有权的显式分配命令锁后按有效来源/目标授权，释放旧负责人槽、覆盖目标归属并派生员工角色，失败整体回滚。其余A分工事项已由规格确定，旧讨论条目清退。

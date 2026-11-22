@@ -64,9 +64,7 @@ class AuditRedactionTest {
         String longJournal = "前".repeat(140) + secret;
         String longComment = "评".repeat(140) + secret;
 
-        var created = userService.create(admin, new UserDtos.CreateRequest(
-                "redact-" + UUID.randomUUID(), "脱敏姓名", idCard,
-                email, "员工", phone, null));
+        var created = userService.create(admin, new UserDtos.CreateRequest("redact-" + UUID.randomUUID(), "脱敏姓名", idCard, email, phone, null));
         tagService.create(founder, new TagWrite("标签名-" + UUID.randomUUID(), "#ABCDEF"));
         long journal = journalWriter.save(admin, admin.id(), dates.today(), longJournal).id();
         taskService.create(admin.id(), createRequest("任务名-" + UUID.randomUUID(),
@@ -105,13 +103,10 @@ class AuditRedactionTest {
 
     @Test void snapshotsOmitSecretsAndRawPayload() throws Exception {
         var admin = users.create(Role.ADMIN);
-        var target = userService.create(admin, new UserDtos.CreateRequest(
-                "mask-" + UUID.randomUUID(), "脱敏目标", TestIdCards.next(), null,
-                "员工", null, null));
+        var target = userService.create(admin, new UserDtos.CreateRequest("mask-" + UUID.randomUUID(), "脱敏目标", TestIdCards.next(), null, null, null));
         String email = "mask-" + UUID.randomUUID() + "@example.com";
         String phone = "13800138000";
-        userService.update(admin, target.userId(), new UserDtos.UpdateRequest(
-                null, null, email, null, phone, null));
+        userService.update(admin, target.userId(), new UserDtos.UpdateRequest(null, null, email, phone, null));
         Map<String, Object> snapshot = jdbc.queryForMap(
                 "select before_json, after_json from business_audit_log "
                         + "where action_code='USER_UPDATE' and target_id=? order by id desc limit 1",

@@ -58,9 +58,17 @@ class UserControllerTest {
         CurrentActorPort actors = authorization -> admin.getId();
         PermissionService permissions = new PermissionService(
                 new MatrixRolePermissions(), actors, new UserFactsAdapter(users));
-        UserService userService = new UserService(users, permissions, ignored -> {
-        }, affiliationFacts, ignored -> {
-        }, new FakeUserDepartureRelations(), TestBusinessDate.configured());
+        UserService userService = new UserService(users,
+                permissions,
+                ignored -> {
+        },
+                affiliationFacts,
+                ignored -> {
+        },
+                TestOrganizationPersonnel.service(users, ignored -> {
+        }, ignored -> {
+        }, new FakeUserDepartureRelations()),
+                TestBusinessDate.configured());
         JsonMapper.Builder mapper = JsonMapper.builder().findAndAddModules();
         UserRequestJsonStrictness.configure(mapper);
         mvc = MockMvcBuilders.standaloneSetup(new UserController(permissions, userService),
@@ -73,7 +81,7 @@ class UserControllerTest {
     private String userJson(String username, String realName, String position, String mbti) {
         return "{\"username\":\"" + username + "\",\"realName\":\"" + realName
                 + "\",\"idCard\":\"" + TestIdCards.next()
-                + "\",\"position\":\"" + position + "\",\"phone\":null,\"mbti\":\""
+                + "\",\"phone\":null,\"mbti\":\""
                 + mbti + "\"}";
     }
 
@@ -285,11 +293,11 @@ class UserControllerTest {
 
         mvc.perform(get("/api/users/" + target.getId()))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.data.departments[0].deptId").value(10))
-                .andExpect(jsonPath("$.data.departments[0].deptName").value("研发部"))
-                .andExpect(jsonPath("$.data.teams[0].teamId").value(100))
-                .andExpect(jsonPath("$.data.teams[0].teamName").value("平台组"))
-                .andExpect(jsonPath("$.data.teams[0].deptId").value(10));
+                .andExpect(jsonPath("$.data.department.deptId").value(10))
+                .andExpect(jsonPath("$.data.department.deptName").value("研发部"))
+                .andExpect(jsonPath("$.data.team.teamId").value(100))
+                .andExpect(jsonPath("$.data.team.teamName").value("平台组"))
+                .andExpect(jsonPath("$.data.team.deptId").value(10));
     }
 
     @Test
@@ -376,7 +384,7 @@ class UserControllerTest {
                         .content("{\"realName\":\"不应写入\",\"position\":\"部门老总\",\"mbti\":\"ENFJ\"}"))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.error.code").value("VALIDATION_FAILED"))
-                .andExpect(jsonPath("$.error.fields.position").exists());
+                .andExpect(jsonPath("$.success").value(false));
 
         User stored = users.findById(target.getId()).orElseThrow();
         assertEquals(Position.STAFF, stored.getPosition());
