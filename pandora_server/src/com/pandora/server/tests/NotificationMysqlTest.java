@@ -269,13 +269,13 @@ class NotificationMysqlTest {
         long legacyRequest=request(legacyTask);
         tasks.review(legacyReviewer.id(),legacyTask,ReviewDecision.ACCEPT,legacyRequest);
         long legacyEvent=latestEvent(legacyTask,"TASK_REVIEW_APPROVED");
-        var legacyOccurred=notices.detail(legacyOwner.id(),legacyEvent).occurredAt();
+        // 历史缺失保持缺失：不得以通知作者或发生时间猜测、补造处理人/时间/结果。
         jdbc.update("update notification set request_notification_id=null,processed_by=null,"
                 + "processor_name_snapshot=null,processed_at=null,resolution_reason=null where id=?",legacyEvent);
         var legacyDetail=notices.detail(legacyOwner.id(),legacyEvent);
-        assertEquals(legacyReviewer.id(),legacyDetail.processedBy());
-        assertNotNull(legacyDetail.processorName());
-        assertEquals(legacyOccurred,legacyDetail.processedAt());
+        assertNull(legacyDetail.processedBy());
+        assertNull(legacyDetail.processorName());
+        assertNull(legacyDetail.processedAt());
         assertNull(legacyDetail.resolutionReason());
 
         users.remove(member.id());

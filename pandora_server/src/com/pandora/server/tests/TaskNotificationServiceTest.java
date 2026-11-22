@@ -94,7 +94,6 @@ class TaskNotificationServiceTest {
 
     @Test void replayOfAssignedEventKeepsPublicationTimePointContract() {
         Task t = task();
-        t.nextNotificationRevision();
         Notification n = new Notification(NotificationEventType.TASK_ASSIGNED, "TASK", 71L, "task", 2L,
                 5L, "creator", now, null, "summary");
         ReflectionTestUtils.setField(n, "id", 102L);

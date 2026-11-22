@@ -158,6 +158,8 @@ class NotificationDeliveryMysqlTest {
         var reviewer = users.create(Role.ADMIN);
         var other = users.create(Role.EMPLOYEE);
         var member = users.create(Role.EMPLOYEE);
+        TestDatabaseFixtures.upsertUser(jdbc, other.id(),
+                "corr-other-" + other.id(), "other", "员工");
         TestDatabaseFixtures.upsertUser(jdbc, member.id(),
                 "corr-member-" + member.id(), "member", "员工");
         long task = tasks.create(owner.id(), TaskFixture.createRequest("corr-hist-" + UUID.randomUUID(),
@@ -190,7 +192,8 @@ class NotificationDeliveryMysqlTest {
     void refreshKeepsAuthorExclusionAndResultCandidatesExcludeCommentOnlyUsers() {
         var owner = users.create(Role.EMPLOYEE);
         var reviewer = users.create(Role.ADMIN);
-        var commenter = users.create(Role.EMPLOYEE);
+        // 仅评论者须能查看目标才能评论：用管理员身份（非创建者、非关联人），确保其不在结果候选集。
+        var commenter = users.create(Role.ADMIN);
         TestDatabaseFixtures.upsertUser(jdbc, commenter.id(),
                 "corr-commenter-" + commenter.id(), "commenter", "员工");
         long task = tasks.create(owner.id(), TaskFixture.createRequest("corr-author-" + UUID.randomUUID(),
