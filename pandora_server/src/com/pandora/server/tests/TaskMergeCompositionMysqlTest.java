@@ -342,12 +342,23 @@ class TaskMergeCompositionMysqlTest {
 
     private long createTask(long creator, String name, long assignee, String endTime)
             throws Exception {
-        JsonNode response = postJson("/api/tasks", creator, Map.of(
-                "name", name,
-                "detail", "组合集成测试",
-                "startTime", "2026-12-01T09:00:00+08:00",
-                "endTime", endTime + "+08:00",
-                "assigneeUserIds", List.of(assignee)), 200);
+        Map<String, Object> body = new java.util.LinkedHashMap<>();
+        body.put("name", name);
+        body.put("detail", "组合集成测试");
+        body.put("startTime", "2026-12-01T09:00:00+08:00");
+        body.put("endTime", endTime + "+08:00");
+        body.put("assigneeUserIds", List.of(assignee));
+        Integer creatorDepartment = jdbc.queryForObject(
+                "select department_id from app_user where user_id=?", Integer.class, creator);
+        if (creatorDepartment == null) {
+            // 根用户创建任务必须显式选择当前有效部门；取本方法刚创建的唯一测试部门。
+            creatorDepartment = jdbc.queryForObject(
+                    "select dept_id from department where dept_name like ? "
+                            + "and status='ENABLED' order by dept_id desc limit 1",
+                    Integer.class, "%" + suffix);
+        }
+        if (creatorDepartment != null) body.put("departmentId", creatorDepartment);
+        JsonNode response = postJson("/api/tasks", creator, body, 200);
         return response.path("data").path("task").path("id").asLong();
     }
 
