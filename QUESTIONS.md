@@ -356,11 +356,10 @@ delete（个人删除）是否要求派生资格？失权通知用户已不可�
 
 ## Q-feat-notify-correction-6
 
-PR #87（align-task-department-organization-permissions）合入 dev 后，其规格 delta 与本变更原拟 delta 几乎完全同题，本变更的 openspec 工件如何收敛？结果类收件候选在 #87 规格中为「任务负责人、有效关联人」，当前代码尚无 responsible_user_id。
+PR #87（align-task-department-organization-permissions）合入 dev 后已按 A—E 分工无损拆分为五个独立 change；通知部分由 `openspec/changes/align-task-department-c-notifications` 承载，本变更原拟 delta 与旧版实现工件（含已归档的 add-notify-delivery-correction）已删除，实现按拆分后的 C 规格重新映射。结果类收件候选在 C 规格中为「任务负责人、有效关联人」，当前代码尚无 responsible_user_id。
+收敛决策：工作的 SPEC 用且仅用 `openspec/changes/align-task-department-c-notifications`。结果候选在当前 schema 下以创建者作为负责人代理实现；待 A/B 部分落地 responsible_user_id 后，派生谓词的创建者查询即切换为负责人查询，语义自动对齐 C 规格，不构成回退。C 变更本身不提前归档（其 delta 待 A/B 相关语义落地后再合并主规格）。
 
-收敛决策：本变更收敛为《分工建议》C「通知与权限关联修正」的纯实现变更——移除重复的 delta 目录，proposal 标注规格依据为 #87 变更目录，归档时仅移入 archive 不重复合并 delta（主规格同步由 #87 归档统一进行）。结果候选在当前 schema 下以创建者作为负责人代理实现；待 B 部分落地 responsible_user_id 后，派生谓词的创建者查询即切换为负责人查询，语义自动对齐 #87 规格，不构成回退。
-
-引用：openspec/changes/align-task-department-organization-permissions/分工建议.md（C 部分）；backend--notification「请求按处理权限投递而结果按任务相关性投递」。
+引用：openspec/changes/align-task-department-c-notifications/分工建议.md；backend--notification「请求按处理权限投递而结果按任务相关性投递」。
 
 ## Q-feat-notify-correction-7
 
