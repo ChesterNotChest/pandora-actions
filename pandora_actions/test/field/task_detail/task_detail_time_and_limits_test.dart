@@ -206,46 +206,14 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('确认删除后调用删除接口并离开详情', (tester) async {
+  testWidgets('任务详情不提供独立删除入口', (tester) async {
     final repository = FakeTaskDetailRepository(
       view: buildView(id: '1', status: TaskStatus.ongoing),
     );
-    var left = false;
-    await pumpPage(tester, repository: repository, onBack: () => left = true);
-
-    await tester.tap(find.text('删除任务'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('删除'));
-    await tester.pumpAndSettle();
-
-    expect(repository.calls, <String>['load', 'delete']);
-    expect(repository.deleted, isTrue);
-    expect(left, isTrue, reason: '删除成功后按来源合同离开详情');
-    expect(tester.takeException(), isNull);
-  });
-
-  testWidgets('删除被服务端状态冲突拒绝时保留详情并提示无法删除', (tester) async {
-    final repository =
-        FakeTaskDetailRepository(
-            view: buildView(id: '1', status: TaskStatus.ongoing),
-          )
-          ..failAction['delete'] = const TaskDetailFailure(
-            TaskDetailFailureKind.stateConflict,
-            message: '任务状态已经变化，无法删除。',
-          );
     await pumpPage(tester, repository: repository);
 
-    await tester.tap(find.text('删除任务'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('删除'));
-    await tester.pumpAndSettle();
-
-    expect(repository.calls, <String>['load', 'delete']);
-    expect(repository.deleted, isFalse);
-    expect(find.text('操作未完成'), findsOneWidget);
-    expect(find.text('任务状态已经变化，无法删除。'), findsOneWidget);
-    expect(find.text('整理季度任务台账'), findsOneWidget, reason: '冲突时保留详情');
-    expect(find.text('删除任务'), findsOneWidget, reason: '不把任务当作已删除');
+    expect(find.text('删除任务'), findsNothing);
+    expect(repository.calls, <String>['load']);
     expect(tester.takeException(), isNull);
   });
 

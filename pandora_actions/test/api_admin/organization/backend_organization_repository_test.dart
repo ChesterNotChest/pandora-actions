@@ -47,6 +47,7 @@ void main() {
                 'realName': '部门负责人',
                 'position': '部门老总',
                 'status': 'ENABLED',
+                'departmentId': 10,
               },
               <String, dynamic>{
                 'userId': 3,
@@ -54,6 +55,8 @@ void main() {
                 'realName': '团队成员',
                 'position': '员工',
                 'status': 'ENABLED',
+                'departmentId': 10,
+                'teamId': 20,
               },
             ]
           : <Map<String, dynamic>>[
@@ -99,25 +102,6 @@ void main() {
         'total': 1,
         'last': true,
       });
-    }
-    if (path == '/api/teams/20/members') {
-      return ok(<String, dynamic>{
-        'items': <Map<String, dynamic>>[
-          <String, dynamic>{'userId': 3, 'teamId': 20},
-        ],
-        'page': 0,
-        'size': 100,
-        'total': 1,
-        'last': true,
-      });
-    }
-    if (path == '/api/user-departments' && request.method == 'GET') {
-      final deptId = request.url.queryParameters['deptId'];
-      if (deptId != '10') return ok(<dynamic>[]);
-      return ok(<Map<String, dynamic>>[
-        <String, dynamic>{'userId': 2, 'deptId': 10},
-        <String, dynamic>{'userId': 3, 'deptId': 10},
-      ]);
     }
     return apiFail('NOT_FOUND', 'unexpected $path');
   }
@@ -186,6 +170,7 @@ void main() {
               'realName': '部门负责人',
               'position': '部门老总',
               'status': 'ENABLED',
+              'departmentId': 10,
             },
             <String, dynamic>{
               'userId': 3,
@@ -193,6 +178,8 @@ void main() {
               'realName': '团队成员',
               'position': '员工',
               'status': 'ENABLED',
+              'departmentId': 10,
+              'teamId': 20,
             },
           ],
           'page': 0,
@@ -228,24 +215,6 @@ void main() {
           'last': true,
         });
       }
-      if (path == '/api/teams/20/members') {
-        return ok(<String, dynamic>{
-          'items': <Map<String, dynamic>>[
-            <String, dynamic>{'userId': 3, 'teamId': 20},
-          ],
-          'page': 0,
-          'size': 100,
-          'total': 1,
-          'last': true,
-        });
-      }
-      if (path == '/api/user-departments' && request.method == 'GET') {
-        return ok(<Map<String, dynamic>>[
-          <String, dynamic>{'userId': 1, 'deptId': 10},
-          <String, dynamic>{'userId': 2, 'deptId': 10},
-          <String, dynamic>{'userId': 3, 'deptId': 10},
-        ]);
-      }
       return apiFail('NOT_FOUND', 'unexpected $path');
     };
 
@@ -267,47 +236,41 @@ void main() {
 
   test('部门与团队的全部维护动作使用生成客户端真实请求', () async {
     backend.handler = (http.Request request) async {
-      if (request.method == 'GET' && request.url.path == '/api/teams/20') {
-        return ok(<String, dynamic>{
-          'teamId': 20,
-          'teamName': '平台组',
-          'deptId': 10,
-          'leaderId': 2,
-          'status': 'ENABLED',
-        });
+      final path = request.url.path;
+      if (path.endsWith('/leader')) return ok(null);
+      if (path == '/api/departments' && request.method == 'POST') {
+        return ok(<String, dynamic>{'deptId': 11, 'deptName': '新部门'});
       }
-      if (request.method == 'DELETE') return ok(null);
-      if (request.url.path == '/api/departments' && request.method == 'POST') {
-        return ok(<String, dynamic>{
-          'deptId': 11,
-          'deptName': '新部门',
-          'leaderId': 2,
-        });
+      if (path == '/api/departments/10' && request.method == 'PUT') {
+        return ok(<String, dynamic>{'deptId': 10, 'deptName': '研发部改名'});
       }
-      if (request.url.path == '/api/departments/10') {
-        return ok(<String, dynamic>{
-          'deptId': 10,
-          'deptName': '研发部改名',
-          'leaderId': 2,
-        });
-      }
-      if (request.url.path == '/api/teams' && request.method == 'POST') {
+      if (path == '/api/teams' && request.method == 'POST') {
         return ok(<String, dynamic>{
           'teamId': 21,
           'teamName': '新团队',
           'deptId': 10,
-          'leaderId': 3,
         });
       }
-      if (request.url.path == '/api/teams/20' && request.method == 'PUT') {
+      if (path == '/api/teams/20' && request.method == 'PUT') {
         return ok(<String, dynamic>{
           'teamId': 20,
-          'teamName': '平台组',
+          'teamName': '平台组改名',
           'deptId': 10,
-          'leaderId': 3,
         });
       }
-      return ok(<String, dynamic>{'userId': 3, 'teamId': 20});
+      if (path == '/api/users/3/team') {
+        return ok(<String, dynamic>{
+          'userId': 3,
+          'departmentId': 10,
+          'teamId': 20,
+          'position': '员工',
+        });
+      }
+      if (request.method == 'DELETE') return ok(null);
+      return apiFail(
+        'NOT_FOUND',
+        'unexpected ${request.method} ${request.url}',
+      );
     };
 
     await repository.createDepartment(
@@ -340,65 +303,56 @@ void main() {
     );
     await repository.deleteTeam(const TeamDeletion(teamId: '20'));
 
-    final createDept = backend.requests[0];
-    expect(createDept.method, 'POST');
-    expect(createDept.url.path, '/api/departments');
-    expect(requestJson(createDept), <String, dynamic>{
-      'deptName': '新部门',
-      'leaderId': 2,
-    });
+    final requests = backend.requests;
+    expect(requests[0].method, 'POST');
+    expect(requests[0].url.path, '/api/departments');
+    expect(requestJson(requests[0]), <String, dynamic>{'deptName': '新部门'});
+    expect(requests[1].method, 'PUT');
+    expect(requests[1].url.path, '/api/departments/11/leader');
+    expect(requestJson(requests[1]), <String, dynamic>{'userId': 2});
 
-    final updateDept = backend.requests[1];
-    expect(updateDept.method, 'PUT');
-    expect(updateDept.url.path, '/api/departments/10');
-    expect(requestJson(updateDept), <String, dynamic>{
-      'deptName': '研发部改名',
-      'leaderId': 2,
-    });
+    expect(requests[2].method, 'PUT');
+    expect(requests[2].url.path, '/api/departments/10');
+    expect(requestJson(requests[2]), <String, dynamic>{'deptName': '研发部改名'});
+    expect(requests[3].method, 'PUT');
+    expect(requests[3].url.path, '/api/departments/10/leader');
+    expect(requestJson(requests[3]), <String, dynamic>{'userId': 2});
 
-    expect(backend.requests[2].method, 'DELETE');
-    expect(backend.requests[2].url.path, '/api/departments/10');
+    expect(requests[4].method, 'DELETE');
+    expect(requests[4].url.path, '/api/departments/10');
 
-    final createTeam = backend.requests[3];
-    expect(createTeam.method, 'POST');
-    expect(createTeam.url.path, '/api/teams');
-    expect(requestJson(createTeam), <String, dynamic>{
+    expect(requests[5].method, 'POST');
+    expect(requests[5].url.path, '/api/teams');
+    expect(requestJson(requests[5]), <String, dynamic>{
       'deptId': 10,
       'teamName': '新团队',
-      'leaderId': 3,
     });
+    expect(requests[6].method, 'PUT');
+    expect(requests[6].url.path, '/api/teams/21/leader');
+    expect(requestJson(requests[6]), <String, dynamic>{'userId': 3});
 
-    // 任命负责人先读取团队详情以取得当前团队名，再提交完整更新。
-    expect(backend.requests[4].method, 'GET');
-    expect(backend.requests[4].url.path, '/api/teams/20');
-    final assign = backend.requests[5];
-    expect(assign.method, 'PUT');
-    expect(assign.url.path, '/api/teams/20');
-    expect(requestJson(assign), <String, dynamic>{
-      'teamName': '平台组',
-      'leaderId': 3,
-    });
+    expect(requests[7].method, 'PUT');
+    expect(requests[7].url.path, '/api/teams/20/leader');
+    expect(requestJson(requests[7]), <String, dynamic>{'userId': 3});
 
-    final addMember = backend.requests[6];
-    expect(addMember.method, 'POST');
-    expect(addMember.url.path, '/api/teams/20/members');
-    expect(requestJson(addMember), <String, dynamic>{'userId': 3});
+    final addMember = requests[8];
+    expect(addMember.method, 'PUT');
+    expect(addMember.url.path, '/api/users/3/team');
+    expect(requestJson(addMember), <String, dynamic>{'teamId': 20});
 
-    final removeMember = backend.requests[7];
+    final removeMember = requests[9];
     expect(removeMember.method, 'DELETE');
-    expect(removeMember.url.path, '/api/teams/20/members/3');
+    expect(removeMember.url.path, '/api/users/3/team');
 
-    final updateTeam = backend.requests[8];
-    expect(updateTeam.method, 'PUT');
-    expect(updateTeam.url.path, '/api/teams/20');
-    expect(requestJson(updateTeam), <String, dynamic>{
-      'teamName': '平台组改名',
-      'leaderId': 3,
-    });
+    expect(requests[10].method, 'PUT');
+    expect(requests[10].url.path, '/api/teams/20');
+    expect(requestJson(requests[10]), <String, dynamic>{'teamName': '平台组改名'});
+    expect(requests[11].method, 'PUT');
+    expect(requests[11].url.path, '/api/teams/20/leader');
+    expect(requestJson(requests[11]), <String, dynamic>{'userId': 3});
 
-    final deleteTeam = backend.requests[9];
-    expect(deleteTeam.method, 'DELETE');
-    expect(deleteTeam.url.path, '/api/teams/20');
+    expect(requests[12].method, 'DELETE');
+    expect(requests[12].url.path, '/api/teams/20');
   });
 
   test('创建团队允许负责人留空并沿用现有请求', () async {
@@ -426,7 +380,7 @@ void main() {
     final body = requestJson(create);
     expect(body['deptId'], 10);
     expect(body['teamName'], '新团队');
-    expect(body['leaderId'], isNull);
+    expect(body.containsKey('leaderId'), isFalse);
   });
 
   test('服务端 403 原样成为 AppFailure.forbidden', () async {
@@ -447,15 +401,23 @@ void main() {
     );
   });
 
-  test('部门成员维护使用生成客户端：POST 对写入、DELETE 按对移除', () async {
+  test('部门成员维护使用单值用户归属命令', () async {
     backend.handler = (http.Request request) async {
-      if (request.method == 'POST' &&
-          request.url.path == '/api/user-departments') {
-        return ok(<String, dynamic>{'deptId': 10, 'userId': 3});
+      if (request.method == 'PUT' &&
+          request.url.path == '/api/users/3/department') {
+        return ok(<String, dynamic>{
+          'userId': 3,
+          'departmentId': 10,
+          'position': '员工',
+        });
       }
       if (request.method == 'DELETE' &&
-          request.url.path == '/api/user-departments') {
-        return ok(null);
+          request.url.path == '/api/users/3/department') {
+        return ok(<String, dynamic>{
+          'userId': 3,
+          'departmentId': null,
+          'position': '员工',
+        });
       }
       return apiFail(
         'NOT_FOUND',
@@ -471,17 +433,13 @@ void main() {
     );
 
     final add = backend.requests[0];
-    expect(add.method, 'POST');
-    expect(add.url.path, '/api/user-departments');
-    expect(requestJson(add), <String, dynamic>{'deptId': 10, 'userId': 3});
+    expect(add.method, 'PUT');
+    expect(add.url.path, '/api/users/3/department');
+    expect(requestJson(add), <String, dynamic>{'departmentId': 10});
 
     final remove = backend.requests[1];
     expect(remove.method, 'DELETE');
-    expect(remove.url.path, '/api/user-departments');
-    expect(remove.url.queryParameters, <String, String>{
-      'userId': '3',
-      'deptId': '10',
-    });
+    expect(remove.url.path, '/api/users/3/department');
   });
 
   test('部门成员 400 保留校验类别与字段，不伪装成功', () async {

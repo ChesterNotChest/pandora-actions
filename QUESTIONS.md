@@ -16,7 +16,8 @@
 | 资料与个人置顶（feat-better-for-eyes-8 至 10） | 3 |
 | 通知收件修正（feat-notify-correction） | 5 |
 | 组织人事后端（feat-organization-personnel-backend） | 1 |
-| 合计 | 44 |
+| 契约整合阻塞（work/abc-contracts） | 2 |
+| 合计 | 46 |
 
 ## Q-feat-work-all-day-1
 
@@ -319,3 +320,19 @@ App SVG-2 截图审核相关问题的处理结果在哪里？
 ## feat-organization-personnel-backend-1
 
 按PR #92复审澄清：候选池依据当前有效部门投影。部门为空、不存在或停用者进入全局池；有效部门内的失效团队投影为空，仍在部门普通栈。读取不改原始事实；有权的显式分配命令锁后按有效来源/目标授权，释放旧负责人槽、覆盖目标归属并派生员工角色，失败整体回滚。其余A分工事项已由规格确定，旧讨论条目清退。
+
+## Q-work/abc-contracts-1
+
+开工时的 `git fetch --all --prune` 连续因网络 `Connection was reset` 失败，是否可以在未确认远端最新状态的情况下继续本地契约整合？
+
+采用默认：继续完成本地 A/B/C 契约与客户端整合并分批本地提交，但不 push、不归档；每次提交前重试 fetch，最终报告“远端同步未确认”。若远端在此期间有新的 controller/DTO 或生成链变更，必须重新导出并重跑本报告列出的检查，不能把本次提交直接当成已同步到最新 dev。
+
+引用：`AGENTS.md`「开发同步」；本次 `pandora_server/openapi.json`、`pandora_actions/openapi/openapi.json` 与生成 Dart 客户端的导出时间。
+
+## Q-work/abc-contracts-2
+
+当前分支启动真实 Spring 应用导出 OpenAPI 时，`TargetSchemaContractValidator` 因仍注册旧模型 bean `UserTeamPermission` 而拒绝启动；契约责任人是否应删除该后端 bean，或只用测试接缝导出？
+
+采用默认：不越权修改后端 service，使用临时 `@SpringBootTest` + 隔离 MySQL 的真实 Springdoc 导出（只 mock 启动校验器，不 mock controller/DTO），导出后删除临时测试；因此 `TaskOpenApiContractTest` 能对真实当前 controller/DTO 契约通过。遗留 `UserTeamPermission` 仍会使常规 `scripts/ci/check_contract.py` 启动失败，须由后端/Dsh 退役该 bean 后才能恢复无接缝导出；本分支不以生产回退或手改 JSON 规避。
+
+引用：`pandora_server/src/com/pandora/server/services/TargetSchemaContractValidator.java`；`pandora_server/src/com/pandora/server/services/UserTeamPermission.java`；`openspec/changes/align-task-department-b-task-permissions/design.md` D12「旧模型文件退役边界」。

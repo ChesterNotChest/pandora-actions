@@ -1032,72 +1032,18 @@ void main() {
       expect(find.text('完成时间'), findsOneWidget);
     });
 
-    testWidgets('待审核与已驳回不提供删除入口，进行中与已完成保留', (WidgetTester tester) async {
-      Future<void> pumpWithStatus(TaskStatus status) async {
+    testWidgets('所有任务状态都不提供独立删除入口', (WidgetTester tester) async {
+      for (final TaskStatus status in TaskStatus.values) {
         final FakeTaskDetailRepository repository = FakeTaskDetailRepository(
           view: buildView(status: status),
         );
         await pumpPage(tester, repository: repository);
+        expect(
+          find.text('删除任务'),
+          findsNothing,
+          reason: '$status 只能经既有验收流程完成，没有独立删除',
+        );
       }
-
-      await pumpWithStatus(TaskStatus.pendingReview);
-      expect(find.text('删除任务'), findsNothing, reason: '待审核不能绕过审核删除');
-      expect(find.text('编辑任务'), findsOneWidget);
-
-      await pumpWithStatus(TaskStatus.rejected);
-      expect(find.text('删除任务'), findsNothing, reason: '已驳回要先修改并重新提交');
-      expect(find.text('修改并重新提交'), findsOneWidget);
-
-      await pumpWithStatus(TaskStatus.ongoing);
-      expect(find.text('删除任务'), findsOneWidget);
-
-      await pumpWithStatus(TaskStatus.closed);
-      expect(find.text('删除任务'), findsOneWidget);
-    });
-
-    testWidgets('服务端状态冲突不把详情当作已删除', (WidgetTester tester) async {
-      final FakeTaskDetailRepository repository = FakeTaskDetailRepository(
-        view: buildView(status: TaskStatus.ongoing),
-      );
-      repository.failAction['delete'] = const TaskDetailFailure(
-        TaskDetailFailureKind.stateConflict,
-        message: '待审核与已驳回的任务不能删除',
-      );
-      await pumpPage(tester, repository: repository);
-
-      await tester.tap(find.text('删除任务'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('删除'));
-      await tester.pumpAndSettle();
-
-      expect(repository.calls, <String>['load', 'delete']);
-      expect(find.text('整理季度任务台账'), findsOneWidget, reason: '冲突时保留详情，不离开页面');
-      await drainSnackBar(tester);
-    });
-
-    testWidgets('删除确认只说明用户后果，不解释逻辑删除或服务端记录', (WidgetTester tester) async {
-      final FakeTaskDetailRepository repository = FakeTaskDetailRepository(
-        view: buildView(status: TaskStatus.closed),
-      );
-      await pumpPage(tester, repository: repository);
-
-      final PaperButton deleteButton = tester.widget<PaperButton>(
-        find.widgetWithText(PaperButton, '删除任务'),
-      );
-      expect(deleteButton.semanticHint, isNot(contains('逻辑删除')));
-      expect(deleteButton.semanticHint, isNot(contains('服务端')));
-
-      await tester.tap(find.text('删除任务'));
-      await tester.pumpAndSettle();
-
-      expect(find.text('删除后该任务将不再出现在任务列表中，请谨慎操作。'), findsOneWidget);
-      for (final String term in <String>['逻辑删除', '物理删除', '服务端', '任务读取']) {
-        expect(find.textContaining(term), findsNothing, reason: term);
-      }
-
-      await tester.tap(find.text('取消'));
-      await tester.pumpAndSettle();
-      expect(repository.calls, <String>['load']);
     });
   });
 

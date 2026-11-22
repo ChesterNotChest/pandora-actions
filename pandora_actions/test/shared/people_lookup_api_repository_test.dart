@@ -166,6 +166,26 @@ void main() {
             'last': true,
           });
         case '/api/users':
+          final deptId = request.url.queryParameters['departmentId'];
+          if (deptId != null) {
+            if (failDept2 && deptId == '2') {
+              return errorResponse(
+                500,
+                code: 'INTERNAL_ERROR',
+                message: '部门关系读取失败',
+              );
+            }
+            return jsonResponse({
+              'items': <Map<String, int>>[
+                if (deptId == '1') ...<Map<String, int>>[
+                  {'userId': 1},
+                  {'userId': 4},
+                ],
+                if (deptId == '2') {'userId': 5},
+              ],
+              'last': true,
+            });
+          }
           return jsonResponse({
             'items': [
               {
@@ -201,22 +221,6 @@ void main() {
             ],
             'last': true,
           });
-        case '/api/user-departments':
-          final deptId = request.url.queryParameters['deptId'];
-          if (failDept2 && deptId == '2') {
-            return errorResponse(
-              500,
-              code: 'INTERNAL_ERROR',
-              message: '部门关系读取失败',
-            );
-          }
-          return jsonResponse(<Map<String, int>>[
-            if (deptId == '1') ...<Map<String, int>>[
-              {'userId': 1},
-              {'userId': 4},
-            ],
-            if (deptId == '2') {'userId': 5},
-          ]);
         default:
           fail('unexpected request: ${request.url}');
       }
@@ -284,15 +288,18 @@ void main() {
             ],
             'last': true,
           });
-        case '/api/teams/10/members':
-          return jsonResponse({
-            'items': [
-              {'userId': 1},
-              {'userId': 2},
-            ],
-            'last': true,
-          });
         case '/api/users':
+          final teamId = request.url.queryParameters['teamId'];
+          if (teamId != null) {
+            expect(teamId, '10');
+            return jsonResponse({
+              'items': [
+                {'userId': 1},
+                {'userId': 2},
+              ],
+              'last': true,
+            });
+          }
           expect(request.url.queryParameters['status'], 'ENABLED');
           return jsonResponse({
             'items': [

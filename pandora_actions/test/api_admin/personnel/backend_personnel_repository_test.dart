@@ -215,7 +215,11 @@ void main() {
       isFalse,
       reason: '生日只从身份证推导，写入请求不提交独立 birthday',
     );
-    expect(body['position'], '团队长');
+    expect(
+      body.containsKey('position'),
+      isFalse,
+      reason: '职位由组织任命派生，资料写入口不再提交 position',
+    );
     expect(body['mbti'], 'ENTJ');
     expect(body.containsKey('age'), isFalse);
     expect(body.containsKey('password'), isFalse);
