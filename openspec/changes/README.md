@@ -1,10 +1,20 @@
 # 任务进度索引
 
-整理日期：2026-10-21。现行合同以 [主规格索引](../README.md) 为准。清单勾选只代表原实施范围的完成记录，不能替代当前版本运行检查或独立质量审查。
+整理日期：2026-11-23。现行合同以 [主规格索引](../README.md) 为准。清单勾选只代表原实施范围的完成记录，不能替代当前版本运行检查或独立质量审查。
 
 ## 当前活动记录
 
-当前仍有其他活跃 change（如 `add-task-close-review`），见 `openspec list`。
+分工 D `align-task-department-d-admin`、E `align-task-department-e-field` 继续保留活动状态；其他活动 change 见 `openspec list`。
+
+## 2026-11-23 归档
+
+| 归档 | 范围与确认 |
+|---|---|
+| [align-task-department-a-organization-personnel](archive/2026-11-23-align-task-department-a-organization-personnel/archive-review.md) | 单值组织归属、人事生命周期、负责人任命、旧模型迁移退役及 A/B/C 写事务接入 |
+| [align-task-department-b-task-permissions](archive/2026-11-23-align-task-department-b-task-permissions/archive-review.md) | 固定任务部门、当前负责人、顺延版本、动态审核、已完成冻结、派生归档、契约和客户端整合 |
+| [align-task-department-c-notifications](archive/2026-11-23-align-task-department-c-notifications/archive-review.md) | 请求式通知、权限与候选细筛、仅开放请求补齐、数据库分页、个人读态和删除语义 |
+
+本批同步 13 个 capability 的主规格与 Anvil sidecar；共享规格按 A、B、C 的不同要求合并，保留未变要求与历史追踪。测试执行范围、结果和剩余覆盖说明见各归档记录及 test-plan，不以映射勾选代替运行结果。
 
 ## 2026-11-03 归档
 
