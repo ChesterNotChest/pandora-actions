@@ -134,7 +134,7 @@ class NotificationCorrectionServiceTest {
         when(assigned.getEventType()).thenReturn(NotificationEventType.TASK_ASSIGNED);
         when(tasks.findById(71L)).thenReturn(Optional.of(mock(com.pandora.server.schema.Task.class)));
         when(events.findByTarget("TASK", 71L)).thenReturn(List.of(request, result, assigned));
-        when(facts.idsWithRoles(any())).thenReturn(java.util.Set.of(2L, 3L));
+        when(rules.requestCandidateIds(request)).thenReturn(java.util.Set.of(2L, 3L));
         when(rules.deliverable(2L, request)).thenReturn(true);
         when(rules.deliverable(3L, request)).thenReturn(false);
         when(inbox.findByNotificationIdAndUserId(205L, 2L)).thenReturn(Optional.empty());
@@ -194,6 +194,24 @@ class NotificationCorrectionServiceTest {
 
         verify(inbox, never()).saveAll(any());
         verify(inbox, never()).findByNotificationIdAndUserId(anyLong(), anyLong());
+    }
+
+    @Test void currentEligibleRefreshEnumeratesOnlyUniqueReviewerCandidate() {
+        Notification request = event(210L);
+        when(events.findOpenByEventTypes(anyCollection())).thenReturn(List.of(request));
+        when(rules.requestCandidateIds(request)).thenReturn(java.util.Set.of(2L));
+        when(rules.deliverable(2L, request)).thenReturn(true);
+        when(inbox.findByNotificationIdAndUserId(210L, 2L)).thenReturn(Optional.empty());
+        when(clock.now()).thenReturn(now);
+
+        service.refreshOpenRequestsForCurrentEligible();
+
+        @SuppressWarnings("unchecked")
+        ArgumentCaptor<List<NotificationUser>> saved = ArgumentCaptor.forClass(List.class);
+        verify(inbox).saveAll(saved.capture());
+        assertEquals(2L, saved.getValue().get(0).getUserId());
+        // 大量无关人员不参与请求资格判断：不得退回全职位用户枚举。
+        verify(facts, never()).idsWithRoles(any());
     }
 
     @Test void invalidUserIdentifierIsRejected() {

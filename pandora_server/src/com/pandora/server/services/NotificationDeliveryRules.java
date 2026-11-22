@@ -57,9 +57,27 @@ public class NotificationDeliveryRules {
         this.comments = comments;
     }
 
+    /**
+     * 开放请求的唯一当前审核人候选；非请求事件或目标不存在时为空。
+     *
+     * <p>修正编排不得遍历全部职位用户再逐个用 {@link #deliverable} 筛。请求候选
+     * 由 B 的 {@link TaskPermission#currentReviewer} 权威解析直接给出，调用方仍须
+     * 再用 {@link #deliverable} 完成资源查看与事件细筛确认。
+     */
+    public Set<Long> requestCandidateIds(Notification event) {
+        if (event == null || event.getEventType() == null || !event.getEventType().request()
+                || !TargetType.TASK.name().equals(event.getTargetType())) {
+            return Set.of();
+        }
+        Task task = tasks.findById(event.getTargetId()).orElse(null);
+        if (task == null) {
+            return Set.of();
+        }
+        return permissions.currentReviewer(task).map(Set::of).orElse(Set.of());
+    }
+
     /** 第一步加第二步的完整判定；不校验收件关系成员资格（调用方负责）。 */
-    public boolean deliverable(long user, Notification event) {
-        Optional<com.pandora.server.services.PermissionEvaluator.UserFact> actor = facts.findFresh(user);
+    public boolean deliverable(long user, Notification event) {        Optional<com.pandora.server.services.PermissionEvaluator.UserFact> actor = facts.findFresh(user);
         if (actor.isEmpty()) {
             return false;
         }

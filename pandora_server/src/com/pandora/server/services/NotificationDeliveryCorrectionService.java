@@ -97,14 +97,13 @@ public class NotificationDeliveryCorrectionService {
     }
 
     /**
-     * 全部开放请求事件的当前合格者补齐：与发布同一候选枚举（在职 ∧ canReview ∧ canView），
-     * 为因人事变化新获得审核资格者建立缺失关系。规模受开放请求数与用户数约束，
-     * 不做全库历史重算；唯一审核人解析依赖 B 端口，落地前沿用发布候选合同。
+     * 全部开放请求事件的当前合格者补齐：只枚举 B 解析出的唯一审核人候选，
+     * 再经统一谓词确认资源权限、事件细筛与在职；不遍历全部职位用户，也不做全库历史重算。
      */
     @Transactional(propagation = Propagation.MANDATORY)
     public void refreshOpenRequestsForCurrentEligible() {
         for (Notification event : events.findOpenByEventTypes(REQUEST_TYPES)) {
-            for (long candidate : facts.idsWithRoles(java.util.EnumSet.allOf(com.pandora.server.schema.Role.class))) {
+            for (long candidate : rules.requestCandidateIds(event)) {
                 if (rules.deliverable(candidate, event)) {
                     insertIfAbsent(event.getId(), candidate);
                 }
@@ -131,7 +130,7 @@ public class NotificationDeliveryCorrectionService {
                     || event.getResolutionState() != NotificationResolution.OPEN) {
                 continue;
             }
-            for (long candidate : facts.idsWithRoles(java.util.EnumSet.allOf(com.pandora.server.schema.Role.class))) {
+            for (long candidate : rules.requestCandidateIds(event)) {
                 if (rules.deliverable(candidate, event)) {
                     insertIfAbsent(event.getId(), candidate);
                 }
