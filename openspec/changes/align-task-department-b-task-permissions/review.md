@@ -32,3 +32,7 @@ VERDICT: APPROVE
 - 正式 `scripts/ci/check_contract.py --refresh` 与不带 `--refresh` 的漂移校验均通过。真实应用通过目标 schema 和旧 bean/路由校验后启动；两份契约与正式导出一致，生成目录无漂移，没有使用测试启动接缝或手改 JSON。
 - 清除临时测试导出混入的六个 `/test/*` 探针和 `ProbeBody`，重新生成客户端；任务 DELETE、旧多对多归属接口和旧任务归属数组均未恢复。
 - 父代理独立执行相关 Dart 测试 140 项全部通过，`flutter analyze --no-pub` 无问题；正式导出后的当前生成物复跑相同 140 项也全部通过；父代理独立执行 TaskOpenApiContractTest 与 DailyItemOpenApiContractTest 共 12 项全部通过。完整 Flutter 回归由 DSH 执行，3408 项通过、3 项失败，分别为证书传输测试 setup/teardown 与缺少 `add-cheerful-field-style/page-inventory.md` 的页面清单用例；这些失败未被记为通过。
+
+## 2026-11-23 A/B/C 集成验收
+
+本轮主代理核对、实际测试范围、结果和覆盖说明见 [归档核对](archive-review.md)；前文保留为各提交对应的历史记录。

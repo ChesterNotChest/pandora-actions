@@ -109,14 +109,14 @@
 
 #### Scenario: 负责人槽位位置不改变路径
 - Test/check:
-  - [ ] pandora_server/src/com/pandora/server/tests/OrganizationSubordinateSqliteTest.java::anchorHierMatrix
-  - [ ] pandora_server/src/com/pandora/server/tests/PermissionEvaluatorTest.java::rootPeerAndDepartmentAnchor
+  - [X] pandora_server/src/com/pandora/server/tests/OrganizationSubordinateSqliteTest.java::singleAffiliationAndOrganizationStatusAreAuthoritative
+  - [X] pandora_server/src/com/pandora/server/tests/PermissionEvaluatorTest.java::rootPeerAndDepartmentAnchor
 - Assertion scope: 计划断言：hier 仍按该槽位事实与用户实际归属判定，不因 UI 位置、目录可见性或缓存改变路径
 - Coverage note: 有有效负责人槽/组织锚点覆盖，但没有 UI 位置或目录可见性变化的直接断言。
 
 #### Scenario: 权限组与职位枚举不产生路径
 - Test/check:
-  - [ ] pandora_server/src/com/pandora/server/tests/OrganizationSubordinateSqliteTest.java::anchorHierMatrix
+  - [X] pandora_server/src/com/pandora/server/tests/OrganizationSubordinateSqliteTest.java::leadershipMembershipAndStatusChangesRevokeImmediately
   - [X] pandora_server/src/com/pandora/server/tests/PermissionEvaluatorTest.java::rootPeerAndDepartmentAnchor
 - Assertion scope: 计划断言：不因职位数值、权限组名称或部门目录可见性取得 hier；不新增第二棵权限树或缓存授权图
 - Coverage note: rootPeerAndDepartmentAnchor 末尾把 dept10 负责人改为 DIRECT（仍为 EMPLOYEE）后实际负责人槽命中；旧 DEPT_HEAD 虽 Role 未变但不再 personAnchorHit，已证明职位名称/枚举等级本身不授 hier。部门目录 UI 可见性/第二权限树未单独构造，保留该部分 partial。
@@ -699,24 +699,25 @@
 
 #### Scenario: 六种业务事件映射
 - Test/check:
-  - [ ] pandora_server/src/com/pandora/server/tests/TaskAutomaticApprovalNotificationTest.java::selfReviewEventsAndSuccessionNoEvent
-  - [ ] pandora_server/src/com/pandora/server/tests/TaskNotificationServiceTest.java::reviewEventRecipients
+  - [X] pandora_server/src/com/pandora/server/tests/NotificationMysqlTest.java::rejectResubmitAndCloseCyclesKeepDistinctSharedRequests
+  - [X] pandora_server/src/com/pandora/server/tests/TaskAutomaticApprovalNotificationTest.java::automaticApprovalUsesResultRecipientsAndNeverNeedsProcessing
 - Assertion scope: 计划断言：生成下表对应事件并按通知规格确定当前收件人；自审通过使用审核通过结果，同次初始或新增关联可独立产生关联通知，不另发内容更新
-- Coverage note: C 外部依赖：请求式通知/失权排除真实实现未接通；B 仅保留审核动作与收件资格边界，不宣称通知成功。
+- Coverage note: C 已接入 B 的当前审核人和真实通知发布链；以上方法按各自断言范围覆盖事件、自审、无变化或人事修正边界。执行记录留在 review.md。
 
 #### Scenario: 失败和无变化不产生通知
 - Test/check:
-  - [ ] pandora_server/src/com/pandora/server/tests/TaskAutomaticApprovalNotificationTest.java::selfReviewEventsAndSuccessionNoEvent
-  - [ ] pandora_server/src/com/pandora/server/tests/TaskNotificationServiceTest.java::reviewEventRecipients
+  - [X] pandora_server/src/com/pandora/server/tests/TaskReviewNotificationMergeTest.java::conflictingStateDoesNotLeaveNotification
+  - [X] pandora_server/src/com/pandora/server/tests/TaskReviewNotificationMergeTest.java::alreadyPendingDoesNotReplaceExistingNotificationRound
+  - [X] pandora_server/src/com/pandora/server/tests/NotificationMysqlTest.java::exemptNoOpContentAssigneeAndTagEditsDoNotNotify
 - Assertion scope: 计划断言：不留下新通知、收件关系或虚假处理记录；合法新增关联按查看型事件规则单独通知，不能误生成审核请求
-- Coverage note: C 外部依赖：请求式通知/失权排除真实实现未接通；B 仅保留审核动作与收件资格边界，不宣称通知成功。
+- Coverage note: C 已接入 B 的当前审核人和真实通知发布链；以上方法按各自断言范围覆盖事件、自审、无变化或人事修正边界。执行记录留在 review.md。
 
 #### Scenario: 顺延与人事变化不自动通过
 - Test/check:
-  - [ ] pandora_server/src/com/pandora/server/tests/TaskAutomaticApprovalNotificationTest.java::selfReviewEventsAndSuccessionNoEvent
-  - [ ] pandora_server/src/com/pandora/server/tests/TaskNotificationServiceTest.java::reviewEventRecipients
+  - [X] pandora_server/src/com/pandora/server/tests/OrganizationTaskNotificationSqliteTest.java::departureCrossDepartmentSuccessionUsesDepartmentLeader
+  - [X] pandora_server/src/com/pandora/server/tests/NotificationCorrectionServiceTest.java::taskLevelRefreshRebuildsOnlyOpenRequestRelations
 - Assertion scope: 计划断言：不产生审核通过/驳回或验收完成事件，不新建轮次，只刷新现有请求的当前收件资格
-- Coverage note: C 外部依赖：请求式通知/失权排除真实实现未接通；B 仅保留审核动作与收件资格边界，不宣称通知成功。
+- Coverage note: C 已接入 B 的当前审核人和真实通知发布链；以上方法按各自断言范围覆盖事件、自审、无变化或人事修正边界。执行记录留在 review.md。
 
 ### Requirement: 任务逻辑删除等同进入已完成
 
@@ -845,27 +846,27 @@
   - [X] pandora_server/src/com/pandora/server/tests/TaskReviewReopenerContractTest.java::selfReviewerEditingPendingTaskApprovesImmediately
   - [X] pandora_server/src/com/pandora/server/tests/TaskReviewReopenerContractTest.java::nonReviewerEditingInProgressReopensReview
   - [X] pandora_server/src/com/pandora/server/tests/TaskReviewReopenerContractTest.java::conditionalUpdateLossIsStateConflict
-  - [ ] pandora_server/src/com/pandora/server/tests/TaskReviewPolicyPartitionTest.java::oldRoundCannotProcessNewRequest
+  - [X] pandora_server/src/com/pandora/server/tests/NotificationMysqlTest.java::rejectResubmitAndCloseCyclesKeepDistinctSharedRequests
 - Assertion scope: 计划断言：新建一轮审核请求并按当前唯一审核人投递，旧请求保留原处理人、结果和所有人的独立读态，不重复激活旧收件关系
-- Coverage note: C 外部依赖：旧 request notification 的独立读态、结果与 round 处理未接通；B 侧现有重提/自审/非审核人重判及 requireCurrentRequest 接缝只覆盖参数/授权拒绝。
+- Coverage note: 当前映射同时包含 B 动作边界与 C 的真实通知回归；旧轮次、读态和共享处理快照按所列方法核对，执行结果留在 review.md。
 
 #### Scenario: 从普通详情处理
 - Test/check:
   - [X] pandora_server/src/com/pandora/server/tests/TaskReviewReopenerContractTest.java::selfReviewerEditingPendingTaskApprovesImmediately
   - [X] pandora_server/src/com/pandora/server/tests/TaskReviewReopenerContractTest.java::nonReviewerEditingInProgressReopensReview
   - [X] pandora_server/src/com/pandora/server/tests/TaskReviewReopenerContractTest.java::conditionalUpdateLossIsStateConflict
-  - [ ] pandora_server/src/com/pandora/server/tests/TaskReviewPolicyPartitionTest.java::oldRoundCannotProcessNewRequest
+  - [X] pandora_server/src/com/pandora/server/tests/NotificationDeliveryMysqlTest.java::refreshPreservesDeletionProcessingMetadataAndNonReviewerRead
 - Assertion scope: 计划断言：同一轮请求通知统一显示已处理，实际处理人据实记录，不遗漏结果通知
-- Coverage note: C 外部依赖：旧 request notification 的独立读态、结果与 round 处理未接通；B 侧现有重提/自审/非审核人重判及 requireCurrentRequest 接缝只覆盖参数/授权拒绝。
+- Coverage note: 当前映射同时包含 B 动作边界与 C 的真实通知回归；旧轮次、读态和共享处理快照按所列方法核对，执行结果留在 review.md。
 
 #### Scenario: 无历史请求记录的存量任务
 - Test/check:
   - [X] pandora_server/src/com/pandora/server/tests/TaskReviewReopenerContractTest.java::selfReviewerEditingPendingTaskApprovesImmediately
   - [X] pandora_server/src/com/pandora/server/tests/TaskReviewReopenerContractTest.java::nonReviewerEditingInProgressReopensReview
   - [X] pandora_server/src/com/pandora/server/tests/TaskReviewReopenerContractTest.java::conditionalUpdateLossIsStateConflict
-  - [ ] pandora_server/src/com/pandora/server/tests/TaskReviewPolicyPartitionTest.java::oldRoundCannotProcessNewRequest
+  - [X] pandora_server/src/com/pandora/server/tests/NotificationMysqlTest.java::manualReviewWithoutRequestKeepsProcessorMetadata
 - Assertion scope: 计划断言：按当前相关性发送结果通知，允许没有关联请求通知；不补造历史请求或给新负责人补发旧事件
-- Coverage note: C 外部依赖：旧 request notification 的独立读态、结果与 round 处理未接通；B 侧现有重提/自审/非审核人重判及 requireCurrentRequest 接缝只覆盖参数/授权拒绝。
+- Coverage note: 当前映射同时包含 B 动作边界与 C 的真实通知回归；旧轮次、读态和共享处理快照按所列方法核对，执行结果留在 review.md。
 
 ### Requirement: 任务固定部门与负责人初始化
 
@@ -1143,14 +1144,14 @@
   - [X] pandora_server/src/com/pandora/server/tests/OrganizationTaskNotificationSqliteTest.java::departureCrossDepartmentSuccessionUsesDepartmentLeader
   - [ ] pandora_server/src/com/pandora/server/tests/TaskMutationAtomicityMysqlTest.java::organizationTaskNotificationAtomicity
 - Assertion scope: 计划断言：受影响任务的负责人有效性、审核人和通知关系按当前事实修正，旧路径立即失权
-- Coverage note: 真实 SQLite 链已覆盖 A 单值人事命令 → B 顺延/审核人 → C 开放请求收件关系；MySQL 原子性用例仍作为独立外部项保留。
+- Coverage note: 真实 SQLite 链已覆盖 A 单值人事命令 → B 顺延/审核人 → C 开放请求收件关系；MySQL 上该完整联合命令的独立原子性方法尚未实现，保留计划定位；实际 SQLite 联合事务断言不扩大为 MySQL 并发断言。
 
 #### Scenario: 负责人任免触发
 - Test/check:
   - [X] pandora_server/src/com/pandora/server/tests/OrganizationTaskNotificationSqliteTest.java::sameDepartmentTeamChangeMovesOpenRequestReviewer
   - [ ] pandora_server/src/com/pandora/server/tests/TaskMutationAtomicityMysqlTest.java::organizationTaskNotificationAtomicity
 - Assertion scope: 计划断言：其影响范围内的任务先检查负责人顺延，再重算当前唯一审核人，旧审核人收件资格失效
-- Coverage note: 真实 SQLite 链已覆盖团队长任命后的当前唯一审核人切换与旧审核人退出读取；MySQL 原子性用例保留。
+- Coverage note: 真实 SQLite 链已覆盖团队长任命后的当前唯一审核人切换与旧审核人退出读取；MySQL 全链原子性方法尚未单列，保留计划定位。
 
 #### Scenario: 组织删除触发
 - Test/check:
@@ -1158,27 +1159,27 @@
   - [X] pandora_server/src/com/pandora/server/tests/OrganizationTaskNotificationSqliteTest.java::departureRestorePoolTeamDisableAndCompletedBoundary
   - [ ] pandora_server/src/com/pandora/server/tests/TaskMutationAtomicityMysqlTest.java::organizationTaskNotificationAtomicity
 - Assertion scope: 计划断言：部门归档跳过普通顺延并冻结任务；团队停用只清团队层，保留部门任务并触发审核/通知修正
-- Coverage note: 真实 SQLite 链已覆盖部门归档冻结/清序/不补投与团队停用；MySQL 原子性用例保留。
+- Coverage note: 真实 SQLite 链已覆盖部门归档冻结/清序/不补投与团队停用；MySQL 全链原子性方法尚未单列，保留计划定位。
 
 #### Scenario: 任务创建与业务变化触发
 - Test/check:
-  - [ ] pandora_server/src/com/pandora/server/tests/TaskMutationAtomicityMysqlTest.java::organizationTaskNotificationAtomicity
+  - [X] pandora_server/src/com/pandora/server/tests/NotificationDeliveryMysqlTest.java::taskWritesRouteThroughCorrectionPortWithoutRebuildingResultRelations
 - Assertion scope: 计划断言：同一事务写入业务事实并刷新收件关系，不能只更新页面投影或遗漏通知
-- Coverage note: 本轮 SQLite 集成覆盖人事入口，未装配完整 TaskService 创建链；该场景保留为 MySQL 原子性外部项，不以人事链代替。
+- Coverage note: 该 MySQL 方法经真实 TaskService 创建、审核及关联替换链验证新事件与历史关系边界；人事入口与失败回滚由另外列出的方法覆盖。
 
 #### Scenario: 重复并发幂等
 - Test/check:
   - [X] pandora_server/src/com/pandora/server/tests/OrganizationTaskNotificationSqliteTest.java::correctionFailureRollsBackAndReadsAreSideEffectFree
   - [ ] pandora_server/src/com/pandora/server/tests/TaskMutationAtomicityMysqlTest.java::organizationTaskNotificationAtomicity
 - Assertion scope: 计划断言：每个任务/通知至多一条关系，负责人和审核资格幂等收敛；同一次实际顺延只追加一条不可变版本，重复/并发修正未再次改变负责人不追加；不重复事件、不重置读态/个人删除/处理结果
-- Coverage note: SQLite 已覆盖重复命令幂等与不重复关系；并发竞争仍由 MySQL 原子性用例保留。
+- Coverage note: SQLite 已覆盖重复命令幂等与不重复关系；并发竞争仍由 MySQL 全链原子性方法尚未单列，保留计划定位。
 
 #### Scenario: 修正失败整体回滚
 - Test/check:
   - [X] pandora_server/src/com/pandora/server/tests/OrganizationTaskNotificationSqliteTest.java::correctionFailureRollsBackAndReadsAreSideEffectFree
   - [ ] pandora_server/src/com/pandora/server/tests/TaskMutationAtomicityMysqlTest.java::organizationTaskNotificationAtomicity
 - Assertion scope: 计划断言：整体回滚，不留下组织已变而任务仍指旧负责人或通知仍投旧审核人的半写状态
-- Coverage note: SQLite 已用真实触发器证明收件关系写入失败会回滚组织任命与负责人事实；MySQL 原子性用例保留。
+- Coverage note: SQLite 已用真实触发器证明收件关系写入失败会回滚组织任命与负责人事实；MySQL 全链原子性方法尚未单列，保留计划定位。
 
 ### Requirement: 部门归档任务冻结且仅管理员读取
 

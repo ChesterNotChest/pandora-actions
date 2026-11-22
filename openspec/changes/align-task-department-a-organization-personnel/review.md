@@ -29,3 +29,8 @@ VERDICT: APPROVE
 - 在合入前的 A 修正提交 `92fa672bec6c53a062d7ade58588fe718760f935` 上独立执行 `OrganizationMigrationMysqlTest`，隔离 MySQL 8.4：2 tests，0 failures，0 errors，0 skipped。覆盖空库基线、预检阻断、裁决应用、审计幂等与 V52 部分删表后的前向恢复；本轮集成未改动这些迁移文件。
 - 在集成分支执行 `python -m unittest discover -s scripts/ci/tests -p test_deployment_contract.py`：7 tests，全部通过。
 - A 的部门归档描述补入 B 已确认的个人十大清理例外：只清空 `task_user.display_order`，不改任务、关联行或 `disabled`；保留原有归档及通知边界。
+
+
+## 2026-11-23 A/B/C 集成验收
+
+本轮主代理核对、实际测试范围、结果和覆盖说明见 [归档核对](archive-review.md)；前文保留为各提交对应的历史记录。

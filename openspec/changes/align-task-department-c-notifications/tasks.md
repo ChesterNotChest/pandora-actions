@@ -6,7 +6,7 @@
   - 合并 dev 后已消费 A 的 `responsible_user_id` 与 B 的 `TaskReviewerResolver`（经 `TaskPermission.currentReviewer`）；不再以创建者代理结果候选或按 creatorId 猜测审核资格，未修改本规格。
   - 规格：本变更 backend--notification「接收规则复用权威权限与关系事实」「通知采用请求式权限与收件关系模型」。
 - [x] 2. 读路径统一：`TaskNotificationService.page/unread/detail/read/markUnread` 全部经同一当前可见集合（本人有效关系 → 目标查看 → 事件细筛 → 在职 ∧ 未个人删除）派生；列表、total、未读、详情、标读同源；未读只在该集合内按本人 `readAt` 统计，已处理但仍有效的通知继续计入，失权/个人删除/目标不可见的历史关系不计入；禁止用原始 notification_user 行直接统计未读。`render` 删除 FORBIDDEN 脱敏分支与「猜测历史处理人」回退（缺失即缺失），canProcess 与读取授权分离。
-  - A/B/C 集成后由 `NotificationInboxQueryRepository` 在数据库中执行过滤、排序、count 和分页；复用 `TaskRepository.VISIBILITY_FILTER`，范围参数由 `TaskPermission.viewScope` 提供，审核候选消费 B 的当前唯一审核人解析结果。列表和计数共用同一 WHERE，不复制组织树，不保留内存分页回退。
+  - A/B/C 集成后由通知表现有的 `NotificationRepository` 在数据库中执行过滤、排序、count 和分页；复用 `TaskRepository.VISIBILITY_FILTER`，范围参数由 `TaskPermission.viewScope` 提供，审核候选消费 B 的当前唯一审核人解析结果。列表和计数共用同一 WHERE，不复制组织树，不保留内存分页回退，也不另建无表查询仓储。
   - 规格：本变更 backend--notification「通知访问统一校验资源权限与本人有效收件关系」「每人已读独立且未读统计不排除已处理」「通知组合筛选在分页前执行」「当前有效收件集合与单项访问一致」「通知事件与个人收件关系独立保存」（处理人信息留存）。
 - [x] 3. 统一修正编排端口：C 的 `ports.OrganizationFactCorrection`（任务/标签写入口，`userFactChanged/userDeparted/taskWritten`）与 A 的 `ports.OrganizationResourceRepairPort`（组织人事写入口，`repair(Change)`）由同一 `OrganizationFactCorrectionService` 承接；按固定顺序调用 B 的 `TaskResponsibleSuccession` 负责人顺延 → B 的 `TaskReviewerResolver` 审核资格 → C 的开放请求收件关系刷新。C 不复制 B 规则。
   - 负责人顺延调用 B 的 `TaskResponsibleSuccession.succeedIfInvalid`，按当前负责人定位受影响任务；审核资格由 B 的解析器只读给出。C 仅执行第三段通知关系刷新，不替代、不重写前两步。A 的 `repair(Change)` 显式传递真实触发操作者 `actorId`，不以受影响用户或 0 猜测操作者；归档部门集合只作为排除上下文，C 不调用管理员归档 getter、不修归档任务。
@@ -20,4 +20,4 @@
   - 规格：本变更 backend--notification「历史通知收件关系按当前权限刷新」「通知采用请求式权限与收件关系模型」（完整退役脱敏回退分支及旧断言）；design.md D9（完整删除脱敏/中性详情）。
 - [x] 8. QUESTIONS.md 决策记录清理：Q-feat-notify-correction-1～7 旧问题块已按三审统一删除（Q1 未读口径、Q2 分页、Q3 刷新范围回归规格正文；Q4 个人删除幂等已实现；Q5/Q6 未完成依赖在 tasks/test-plan 以 Coverage note 承载；Q7 CI 归因只在 review.md 保留一次证据记录）。
 - [x] 9. test-plan.md 按本变更 delta Requirement/Scenario 重新映射到真实测试位置（拆分时的计划定位改为实现核实后的真实定位；依赖 A/B 的场景保留 Coverage note）。
-- [ ] 10. 合并 dev（A—E 拆分与 #90/PR #91）后 CI 全绿核实；quality-gate 受 dev 基线前端失败影响的部分见 review.md 归因记录。本轮同步 PR #92 后本地全量 `1758 tests / 9 failures / 10 errors / 313 skipped`：9 failures 为 `TaskOpenApiContractTest` 4 项（B 的生成物未更新）与 `TaskWriteValidationHttpTest` 5 项（dev 的 `GlobalExceptionHandler` 字段级错误体与旧断言不一致，非 C 改动）；10 errors 为 9 项 MySQL 连接拒绝（本机无库）与 `TaskCloseContractTest` 的 A target-schema 上下文失败。C 相关单元/契约/SQLite 定向测试通过（306 tests, 0 failures/errors, 39 skipped），MySQL 通知用例因环境跳过；未声称 CI 全绿。
+- [x] 10. 在 A/B/C 已合入的 dev 上完成本地整合验证：真实组织写入口、任务顺延与审核、开放请求关系、通知读取分页及个人状态均纳入检查；正式契约和生成客户端已更新。逐轮命令、结果和历史失败分别见 review.md 与 archive-review.md；不沿用旧提交的 CI 结论。GitHub Actions 按用户要求关闭，本轮以本地验证记录交付，集成 PR 留待审核；D/E 界面工作保留在其活动 change。

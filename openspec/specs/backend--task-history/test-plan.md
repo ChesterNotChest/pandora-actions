@@ -10,14 +10,28 @@ Spec: [spec.md](spec.md)
 
 - Test/check:
   - [X] pandora_server/src/com/pandora/server/tests/TaskHistoryMysqlTest.java::recordsImmutableVersionsAndDeduplicates
-- Assertion scope: 创建后版本递增、重复去重、旧名称不变、版本分页数量。
-- Coverage note: 未直接构造启用前存量任务；未确认所有快照字段及失败/评论/个人名单不产生版本的完整组合。
+  - [X] pandora_server/src/com/pandora/server/tests/TaskHistoryMysqlTest.java::versionChainCoversCreateEditReviewAndResubmitThroughAuditRecorder
+- Assertion scope: 计划断言：保存各次完整结果，后续版本递增，旧版本不被修改；启用前缺失版本不补造
 
 #### Scenario: 添加及移除后重加记录顺序
 
 - Test/check:
   - [X] pandora_server/src/com/pandora/server/tests/TaskHistoryMysqlTest.java::tagHistoryPreservesSelectionOrderAcrossReaddAndRestore
-- Assertion scope: 快照 B/A、移除重加 A/B、历史不变，恢复主色 B。
+- Assertion scope: 计划断言：对应版本分别记录 B/A 与 A/B，详情和首标签主色遵循各版本顺序，不按标签 id 排序
+
+#### Scenario: 版本记录当前归属事实
+
+- Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/TaskHistoryMysqlTest.java::recordsImmutableVersionsAndDeduplicates
+  - [X] pandora_server/src/com/pandora/server/tests/TaskHistoryMysqlTest.java::responsibleSuccessionAppendsExactlyOneVersion
+- Assertion scope: 计划断言：版本快照记录当时的 `department_id`、`creator_id`、`responsible_user_id` 与状态；每次实际顺延在同一事务只追加一个不可变版本，旧版本完整保留；重复/并发修正未再次改变负责人不追加，失败回滚新增版本；已完成或归档任务不因修正追加版本，不把旧版本字段回写到当前任务
+
+#### Scenario: 旧版本缺字段不推造
+
+- Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/TaskHistoryMysqlTest.java::responsibleSuccessionAppendsExactlyOneVersion
+  - [X] pandora_server/src/com/pandora/server/tests/TaskHistoryMysqlTest.java::versionChainCoversCreateEditReviewAndResubmitThroughAuditRecorder
+- Assertion scope: 计划断言：返回未知/空历史值并标记，不按当前任务、创建人或组织关系臆造旧快照
 
 ### Requirement: 任务历史仅管理员可访问
 
@@ -35,24 +49,43 @@ Spec: [spec.md](spec.md)
 
 - Test/check:
   - [X] pandora_server/src/com/pandora/server/tests/TaskHistoryMysqlTest.java::restoreAppendsVersionAndOneSafeAudit
-  - [X] pandora_server/src/com/pandora/server/tests/TaskHistoryMysqlTest.java::invalidPeopleBlockSelectedRestoreButUncheckedKeepsCurrent
-  - [X] pandora_server/src/com/pandora/server/tests/TaskHistoryMysqlTest.java::restoresAllDayOriginalTimeOfDayAndPreservesCreator
-- Assertion scope: 只恢复内容且产生新版本、单次脱敏审计与来源号；不恢复失效人员，保持创建者/时间与全天原时分。
-- Coverage note: 未确认两个 false 时非空当前标签与关联人均逐项保持的组合断言。
+- Assertion scope: 计划断言：当前关联人/标签保留，仅恢复可编辑内容，产生新版本与原格式系统日志；部门、创建者、创建时间与负责人保持当前值
 
 #### Scenario: 无效关系与并发
 
 - Test/check:
   - [X] pandora_server/src/com/pandora/server/tests/TaskHistoryMysqlTest.java::invalidPeopleBlockSelectedRestoreButUncheckedKeepsCurrent
-  - [X] pandora_server/src/com/pandora/server/tests/TaskHistoryMysqlTest.java::invalidTagsBlockSelectedRestoreAndRollback
-  - [X] pandora_server/src/com/pandora/server/tests/TaskHistoryMysqlTest.java::staleTokenRejectsWithoutPartialWrite
-  - [X] pandora_server/src/com/pandora/server/tests/TaskHistoryMysqlTest.java::concurrentRestoresUsingSameTokenHaveExactlyOneWinner
-- Assertion scope: 失效人员/标签与过期令牌拒绝，任务版本不部分写入，取消失效勾选可重试，同令牌并发仅一成功。
-- Coverage note: 未确认失效标签提示的具体名称断言。
+  - [X] pandora_server/src/com/pandora/server/tests/TaskHistoryMysqlTest.java::restoreFailureRollsBackAndConcurrentSameTokenHasSingleWinner
+- Assertion scope: 计划断言：明确提示并不修改任何任务、关系或版本，取消失效项对应勾选或刷新后可重试
 
 #### Scenario: 恢复标签顺序与任务主色
 
 - Test/check:
   - [X] pandora_server/src/com/pandora/server/tests/TaskHistoryMysqlTest.java::tagHistoryPreservesSelectionOrderAcrossReaddAndRestore
-  - [X] pandora_server/src/com/pandora/server/tests/TaskHistoryMysqlTest.java::lateRestoreFailureRollsBackTagReordering
-- Assertion scope: 集合相同顺序不同仍恢复 B/A 主色 B，单版本/成功审计；晚失败回滚顺序、版本及成功审计。
+  - [X] pandora_server/src/com/pandora/server/tests/TaskHistoryMysqlTest.java::restoreAppendsVersionAndOneSafeAudit
+- Assertion scope: 计划断言：恢复后为 B/A 且主色取 B，产生新版本；异常时原子回滚当前顺序和其他写入
+
+#### Scenario: 恢复不覆盖归属与状态
+
+- Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/TaskHistoryMysqlTest.java::restoreOldUnknownOwnershipKeepsCurrentDepartmentAndResponsible
+- Assertion scope: 计划断言：请求被拒绝或整单不采用；当前部门、创建人、负责人、状态和完成时间保持不变，恢复本身不写这些列
+
+#### Scenario: 非当前负责人管理员只读
+
+- Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/TaskHistoryMysqlTest.java::administratorWhoIsNotCurrentResponsibleCannotRestoreEmployeeTask
+- Assertion scope: 计划断言：历史可读但恢复返回无权/只读，不因管理员身份或关联人身份绕过唯一维护主体
+
+#### Scenario: 恢复后的审核仅按现行状态机
+
+- Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/TaskHistoryMysqlTest.java::restoreOldUnknownOwnershipKeepsCurrentDepartmentAndResponsible
+  - [X] pandora_server/src/com/pandora/server/tests/TaskHistoryMysqlTest.java::restoreRequiresAdminAndCurrentResponsibleWhileArchiveUsesDedicatedReadOnlyRoute
+- Assertion scope: 计划断言：按实际操作者与当前唯一审核人执行既有审核/通知合同，状态变化只能由该合同产生；不把旧版本状态当作目标状态，也不因恢复自动通过或新建人工转交
+
+#### Scenario: 归档历史使用独立只读查询
+
+- Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/TaskHistoryMysqlTest.java::restoreRequiresAdminAndCurrentResponsibleWhileArchiveUsesDedicatedReadOnlyRoute
+- Assertion scope: 计划断言：归档阅读只走管理员独立只读 getter，不触发版本记录、恢复、审核或通知；普通恢复 getter 取不到归档任务，任务、版本与负责人保持不变
