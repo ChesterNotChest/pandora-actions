@@ -166,14 +166,20 @@ class NotificationApiMysqlTest {
                 .andExpect(status().isForbidden());
         // 资格未变的另一收件人：已处理请求仍可读取，读态独立。
         assertNull(notices.detail(second.id(),request).readAt(), "资格未变的收件人读态独立");
-        // 归档（停用）任务走普通资源权限：资格仍不成立，不因归档专用入口放行。
-        jdbc.update("update task set disabled=true where id=?",task);
-        assertEquals(ErrorCode.FORBIDDEN, assertThrows(ApiException.class,
-                () -> notices.detail(head.id(),request)).getCode());
-        assertEquals(ErrorCode.FORBIDDEN, assertThrows(ApiException.class,
-                () -> notices.detail(second.id(),request)).getCode(), "停用目标对所有收件人同源拒绝");
-        assertEquals(0,notices.unread(head.id()).unreadCount(), "失权历史退出未读统计");
-        assertThrows(ApiException.class, () -> notices.read(head.id(),request), "标读资格同源拒绝");
+        // 归档由部门逻辑删除派生：普通 getter 与通知资格同时拒绝。
+        jdbc.update("update department set status='DISABLED' "
+                + "where dept_id=(select department_id from task where id=?)", task);
+        try {
+            assertEquals(ErrorCode.FORBIDDEN, assertThrows(ApiException.class,
+                    () -> notices.detail(head.id(),request)).getCode());
+            assertEquals(ErrorCode.FORBIDDEN, assertThrows(ApiException.class,
+                    () -> notices.detail(second.id(),request)).getCode(), "归档目标对所有收件人同源拒绝");
+            assertEquals(0,notices.unread(head.id()).unreadCount(), "失权历史退出未读统计");
+            assertThrows(ApiException.class, () -> notices.read(head.id(),request), "标读资格同源拒绝");
+        } finally {
+            jdbc.update("update department set status='ENABLED' "
+                    + "where dept_id=(select department_id from task where id=?)", task);
+        }
     }
     @Test void concurrentPersonalReadsKeepFirstTimeAndDoNotReadOtherRecipient() throws Exception {
         var owner=users.create(Role.EMPLOYEE);

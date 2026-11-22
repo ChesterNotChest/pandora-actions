@@ -247,7 +247,7 @@ public class TeamService {
             failure = failure.withBefore(before);
             team.setStatus(RecordStatus.DISABLED);
             teamRepository.save(team);
-            relationLifecycle.disableTeamRelationsForTeam(teamId);
+            relationLifecycle.disableTeamRelationsForTeam(teamId, actor.id());
             audit.record(actor.id(), AuditAction.TEAM_DISABLE, teamId.longValue(),
                     before, AuditSnapshots.team(team));
         } catch (RuntimeException ex) {

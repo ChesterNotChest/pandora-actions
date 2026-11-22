@@ -378,7 +378,7 @@ public class UserService {
                 departureRelations.reconcileViewRelationsAfterPositionChange(userId);
                 // 修正编排末位（D8）：职位变化经统一端口刷新该用户及其开放请求的当前合格者。
                 if (factCorrection != null) {
-                    factCorrection.userFactChanged(java.util.List.of(userId));
+                    factCorrection.userFactChanged(java.util.List.of(userId), actor.id());
                 }
             }
             audit.record(actor.id(), AuditAction.USER_UPDATE, userId,
@@ -463,7 +463,7 @@ public class UserService {
                 userRepository.save(target);
             }
             // 仍在同一事务内，用户行锁由本用例持有到提交/回滚；组织侧只做清理事实。
-            departureRelations.cascadeDeparture(target.getId());
+            departureRelations.cascadeDeparture(target.getId(), actor.id());
             sessions.revokeAllOf(target.getId());
             audit.record(actor.id(), AuditAction.USER_DISABLE, target.getId(),
                     before, AuditSnapshots.user(target));

@@ -12,6 +12,7 @@ import com.pandora.server.schema.TaskStatus;
 import com.pandora.server.schema.TaskUser;
 import com.pandora.server.services.ApiException;
 import com.pandora.server.services.ErrorCode;
+import com.pandora.server.services.TaskTopOrderCleaner;
 import com.pandora.server.services.TaskUserService;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -332,18 +333,38 @@ class TaskUserServiceTest {
     }
 
     @Test
-    @DisplayName("关联但无查看权限：crt 查看准则下关联人不自动获得查看，主页与候选都排除")
-    void unviewableAssignedTasksAreExcluded() {
-        // 权威矩阵的任务看列没有 crt；这里显式改成 crt，验证「无查看权限」分支仍成立。
-        fixture.criteria.put(Role.EMPLOYEE, PermissionOperation.view,
-                PermissionResource.task, PermissionCriterion.crt);
-        long hidden = createTaskAs(TaskFixture.管理员, 3);
-        fixture.taskUserService.replaceAssignees(TaskFixture.管理员, hidden, List.of(TaskFixture.员工));
+    @DisplayName("跨部门失效关联仍保留行与顺序，但不进入个人门户，也不能被显式选入名单")
+    void unviewableAssignedTasksRemainStoredButAreExcludedFromPortals() {
+        long taskId = createTaskAs(TaskFixture.管理员, 20);
+        fixture.taskUserService.replaceAssignees(TaskFixture.管理员, taskId,
+                List.of(TaskFixture.员工));
+        fixture.taskUserService.replacePersonalTop(TaskFixture.员工,
+                List.of(new PersonalTopTasksRequest.Entry(taskId, 1)));
+
+        fixture.orgFacts
+                .person(TaskFixture.员工, Role.EMPLOYEE, true, 11, 21)
+                .department(11, TaskFixture.员工, true);
 
         assertTrue(fixture.taskUserService.homeTopTen(TaskFixture.员工).isEmpty());
-        assertEquals(0, fixture.taskUserService
-                .candidateTasks(TaskFixture.员工, 0, 20).total());
+        assertTrue(fixture.taskUserService.upcomingHome(TaskFixture.员工).isEmpty());
         assertTrue(fixture.taskUserService.personalTop(TaskFixture.员工).isEmpty());
+        assertTrue(fixture.taskUserService.candidateTasks(TaskFixture.员工, 0, 20).items().isEmpty());
+        ApiException denied = assertThrows(ApiException.class, () ->
+                fixture.taskUserService.replacePersonalTop(TaskFixture.员工,
+                        List.of(new PersonalTopTasksRequest.Entry(taskId, 1))));
+        assertEquals(ErrorCode.FORBIDDEN, denied.getCode());
+
+        var retained = fixture.taskUsers.findByTaskIdAndUserId(taskId, TaskFixture.员工)
+                .orElseThrow();
+        assertFalse(retained.isDisabled(), "跨部门不读时删除关联行");
+        assertEquals(1, retained.getDisplayOrder(), "既有展示顺序保留");
+
+        fixture.orgFacts.person(TaskFixture.员工, Role.EMPLOYEE, true, 10, 20);
+        assertEquals(List.of(taskId), ids(fixture.taskUserService.homeTopTen(TaskFixture.员工)));
+        assertEquals(List.of(taskId), fixture.taskUserService.personalTop(TaskFixture.员工)
+                .stream().map(row -> row.task().id()).toList());
+        assertFalse(fixture.taskUsers.findByTaskIdAndUserId(taskId, TaskFixture.员工)
+                .orElseThrow().isDisabled(), "资格恢复后既有关系重新生效");
     }
 
     @Test
@@ -471,29 +492,20 @@ class TaskUserServiceTest {
     @Test
     @DisplayName("无关联、无查看权限、已删除、失效关联与昨日任务都不进入公司十大任务")
     void upcomingHomeOnlyKeepsActiveAssignedAndViewableTasks() {
-        fixture.criteria.put(Role.EMPLOYEE, PermissionOperation.view,
-                PermissionResource.task, PermissionCriterion.crt);
-
         Task valid = seedTask(fixture, TaskFixture.员工, TaskStatus.IN_PROGRESS,
                 LocalDateTime.of(2026, 10, 17, 9, 0));
         Task noRelation = seedTask(fixture, TaskFixture.员工, TaskStatus.IN_PROGRESS,
                 LocalDateTime.of(2026, 10, 16, 9, 0));
         Task noPermission = seedTask(fixture, TaskFixture.管理员, TaskStatus.IN_PROGRESS,
                 LocalDateTime.of(2026, 10, 16, 1, 0));
-        Task deleted = seedTask(fixture, TaskFixture.员工, TaskStatus.IN_PROGRESS,
-                LocalDateTime.of(2026, 10, 16, 2, 0));
         Task invalidRelation = seedTask(fixture, TaskFixture.员工, TaskStatus.IN_PROGRESS,
                 LocalDateTime.of(2026, 10, 16, 3, 0));
         Task yesterday = seedTask(fixture, TaskFixture.员工, TaskStatus.IN_PROGRESS,
                 LocalDateTime.of(2026, 10, 15, 23, 59));
 
         assign(fixture, valid, TaskFixture.员工);
-        assign(fixture, noPermission, TaskFixture.员工);
-        assign(fixture, deleted, TaskFixture.员工);
         assign(fixture, yesterday, TaskFixture.员工);
         fixture.taskUsers.seedDisabled(invalidRelation.getId(), TaskFixture.员工);
-        deleted.disable();
-        fixture.repository.save(deleted);
 
         assertEquals(List.of(valid.getId()),
                 ids(fixture.taskUserService.upcomingHome(TaskFixture.员工)));
@@ -716,24 +728,6 @@ class TaskUserServiceTest {
     }
 
     @Test
-    @DisplayName("无查看权限的任务不能被选入名单")
-    void rejectsUnviewableTask() {
-        // 把员工的任务看准则改成 crt：关联事实存在，但查看仍只认创建者。
-        fixture.criteria.put(Role.EMPLOYEE, PermissionOperation.view,
-                PermissionResource.task, PermissionCriterion.crt);
-        long taskId = createTaskAs(TaskFixture.管理员, 1);
-        fixture.taskUserService.replaceAssignees(
-                TaskFixture.管理员, taskId, List.of(TaskFixture.员工));
-
-        ApiException failure = assertThrows(ApiException.class, () ->
-                fixture.taskUserService.replacePersonalTop(
-                        TaskFixture.员工,
-                        List.of(new PersonalTopTasksRequest.Entry(taskId, 1))));
-
-        assertEquals(ErrorCode.FORBIDDEN, failure.getCode());
-    }
-
-    @Test
     @DisplayName("普通员工无任务编辑权也能选择，只看本人关联与查看权限")
     void writingPersonalTopDoesNotRequireTaskEditPermission() {
         // 任务由员工创建、关联给队长：队长可查看下属任务，但不能编辑（增改准则为创建者）。
@@ -742,8 +736,9 @@ class TaskUserServiceTest {
                 TaskFixture.员工, taskId, List.of(TaskFixture.队长));
 
         var permission = fixture.taskPermission;
-        assertFalse(permission.canEdit(TaskFixture.队长, taskId, TaskFixture.员工));
-        assertTrue(permission.canView(TaskFixture.队长, taskId, TaskFixture.员工));
+        var task = fixture.repository.findById(taskId).orElseThrow();
+        assertFalse(permission.canEdit(TaskFixture.队长, task));
+        assertTrue(permission.canView(TaskFixture.队长, task));
 
         List<PersonalTopTaskResponse> saved = fixture.taskUserService.replacePersonalTop(
                 TaskFixture.队长, List.of(new PersonalTopTasksRequest.Entry(taskId, 1)));
@@ -756,8 +751,9 @@ class TaskUserServiceTest {
         long taskId = createTaskAs(TaskFixture.管理员, 1);
         fixture.taskUserService.replaceAssignees(TaskFixture.管理员, taskId, List.of(TaskFixture.员工));
 
-        assertFalse(fixture.taskPermission.canEdit(TaskFixture.员工, taskId, TaskFixture.管理员));
-        assertTrue(fixture.taskPermission.canView(TaskFixture.员工, taskId, TaskFixture.管理员));
+        var task = fixture.repository.findById(taskId).orElseThrow();
+        assertFalse(fixture.taskPermission.canEdit(TaskFixture.员工, task));
+        assertTrue(fixture.taskPermission.canView(TaskFixture.员工, task));
         assertEquals(List.of(taskId), fixture.taskUserService.candidateTasks(TaskFixture.员工, 0, 20)
                 .items().stream().map(TaskSummaryResponse::id).toList());
         var saved = fixture.taskUserService.replacePersonalTop(TaskFixture.员工,
@@ -853,12 +849,166 @@ class TaskUserServiceTest {
                 "恰好到上限时全部返回，按任务查询口径排序");
     }
 
+    @Test
+    @DisplayName("保留关联随人事资格恢复：不改关系与顺序，也不恢复编辑权")
+    void retainedAssociationRegainsEligibilityWithoutReassignment() {
+        long taskId = createTaskAs(TaskFixture.管理员, 20);
+        fixture.taskUserService.replaceAssignees(TaskFixture.管理员, taskId,
+                List.of(TaskFixture.员工));
+        fixture.taskUserService.replacePersonalTop(TaskFixture.员工,
+                List.of(new PersonalTopTasksRequest.Entry(taskId, 3)));
+        TaskUser retained = fixture.taskUsers.rowOf(taskId, TaskFixture.员工);
+        Task task = fixture.repository.findById(taskId).orElseThrow();
+
+        fixture.orgFacts.department(11, null, true)
+                .team(21, 11, null, true)
+                .person(TaskFixture.员工, Role.EMPLOYEE, true, 11, 21);
+
+        assertFalse(retained.isDisabled(), "跨部门只失去资格，不删除、不失效关系");
+        assertEquals(3, retained.getDisplayOrder(), "跨部门不重写既有个人顺序");
+        assertFalse(fixture.taskPermission.canView(TaskFixture.员工, task));
+        assertFalse(fixture.taskPermission.canView(TaskFixture.队长, task),
+                "关联人的上级人员锚点也不能跨部门命中");
+        assertEquals(ErrorCode.FORBIDDEN, assertThrows(ApiException.class,
+                () -> fixture.taskUserService.listAssigneeIds(TaskFixture.员工, taskId)).getCode());
+
+        fixture.orgFacts.person(TaskFixture.员工, Role.EMPLOYEE, false, 10, 20);
+        assertFalse(fixture.taskPermission.canView(TaskFixture.员工, task));
+        assertFalse(fixture.taskPermission.canView(TaskFixture.队长, task));
+        assertFalse(retained.isDisabled());
+        assertEquals(3, retained.getDisplayOrder(), "离职只影响当前资格，不清关系或顺序");
+
+        fixture.orgFacts.person(TaskFixture.员工, Role.EMPLOYEE, true, 10, 20);
+        assertTrue(fixture.taskPermission.canView(TaskFixture.员工, task),
+                "回原部门后同一关系行的查看锚点恢复");
+        assertTrue(fixture.taskPermission.canView(TaskFixture.队长, task),
+                "回原部门后上级人员锚点恢复");
+        assertEquals(List.of(taskId), ids(fixture.taskUserService.homeTopTen(TaskFixture.员工)));
+        assertEquals(List.of(taskId), fixture.taskUserService.personalTop(TaskFixture.员工)
+                .stream().map(entry -> entry.task().id()).toList());
+        assertFalse(fixture.taskPermission.canEdit(TaskFixture.员工, task),
+                "普通关联恢复只提供查看，不恢复负责人或编辑权");
+        assertEquals(TaskFixture.管理员, task.getResponsibleUserId(),
+                "关联资格恢复不得改写任务负责人");
+        assertEquals(ErrorCode.FORBIDDEN, assertThrows(ApiException.class,
+                () -> fixture.service.replaceAssignees(TaskFixture.员工, taskId,
+                        List.of(TaskFixture.队长))).getCode());
+        assertFalse(retained.isDisabled());
+        assertEquals(3, retained.getDisplayOrder());
+    }
+
+    @Test
+    @DisplayName("显式移除清理 disabled 与顺序；人事恢复不自动重建关联")
+    void explicitRemovalDoesNotReactivateOnPersonnelChange() {
+        long taskId = createTaskAs(TaskFixture.管理员, 20);
+        fixture.taskUserService.replaceAssignees(TaskFixture.管理员, taskId,
+                List.of(TaskFixture.员工));
+        fixture.taskUserService.replacePersonalTop(TaskFixture.员工,
+                List.of(new PersonalTopTasksRequest.Entry(taskId, 2)));
+        fixture.taskUserService.replaceAssignees(TaskFixture.管理员, taskId, List.of());
+
+        TaskUser removed = fixture.taskUsers.rowOf(taskId, TaskFixture.员工);
+        assertTrue(removed.isDisabled(), "显式移除必须置失效");
+        assertNull(removed.getDisplayOrder(), "显式移除必须同时清空展示顺序");
+
+        fixture.orgFacts.person(TaskFixture.员工, Role.EMPLOYEE, false, 10, 20);
+        assertTrue(fixture.taskUserService.homeTopTen(TaskFixture.员工).isEmpty());
+        assertTrue(fixture.taskUserService.personalTop(TaskFixture.员工).isEmpty());
+        assertTrue(fixture.taskUserService.relatedTaskIdsOfUser(TaskFixture.员工).isEmpty());
+
+        fixture.orgFacts.person(TaskFixture.员工, Role.EMPLOYEE, true, 10, 20);
+        assertTrue(fixture.taskUserService.homeTopTen(TaskFixture.员工).isEmpty(),
+                "复职不自动恢复已显式移除的关系");
+        assertTrue(fixture.taskUserService.personalTop(TaskFixture.员工).isEmpty());
+        assertTrue(fixture.taskUserService.relatedTaskIdsOfUser(TaskFixture.员工).isEmpty());
+        assertEquals(ErrorCode.FORBIDDEN, assertThrows(ApiException.class,
+                () -> fixture.taskUserService.listAssigneeIds(TaskFixture.员工, taskId)).getCode());
+        assertEquals(ErrorCode.NOT_FOUND, assertThrows(ApiException.class,
+                () -> fixture.taskUserService.replacePersonalTop(TaskFixture.员工,
+                        List.of(new PersonalTopTasksRequest.Entry(taskId, 1)))).getCode());
+        assertTrue(removed.isDisabled());
+        assertNull(removed.getDisplayOrder());
+        assertEquals(List.of(), fixture.taskUserService.listAssigneeIds(taskId));
+    }
+
+    // ── 部门归档个人顺序 ─────────────────────────────────────────
+
+    @Test
+    @DisplayName("归档清序保留关系行并释放跨用户唯一顺序位")
+    void archiveCleanupKeepsRowsAndReleasesUniqueSlots() {
+        Task archived = seedTask(fixture, TaskFixture.管理员, TaskStatus.IN_PROGRESS,
+                LocalDateTime.of(2026, 10, 20, 18, 0));
+        TaskUser employeeRelation = fixture.taskUsers.seed(
+                archived.getId(), TaskFixture.员工, 1);
+        TaskUser founderRelation = fixture.taskUsers.seed(
+                archived.getId(), TaskFixture.创始人, 2);
+        Task otherDepartment = fixture.repository.seed(nextSeedId++, TaskFixture.管理员,
+                TaskStatus.IN_PROGRESS, TaskFixture.at(1).toInstant(java.time.ZoneOffset.ofHours(8)),
+                TaskFixture.at(20).toInstant(java.time.ZoneOffset.ofHours(8)),
+                TaskFixture.at(1).toInstant(java.time.ZoneOffset.ofHours(8)), null, 11,
+                TaskFixture.管理员);
+        TaskUser otherRelation = fixture.taskUsers.seed(
+                otherDepartment.getId(), TaskFixture.队长, 1);
+
+        TaskTopOrderCleaner cleaner = new TaskTopOrderCleaner(fixture.taskUsers);
+        assertEquals(2, cleaner.clearArchivedDepartment(10));
+
+        assertFalse(employeeRelation.isDisabled());
+        assertFalse(founderRelation.isDisabled());
+        assertNull(employeeRelation.getDisplayOrder());
+        assertNull(founderRelation.getDisplayOrder());
+        assertEquals(1, otherRelation.getDisplayOrder(), "其他部门顺序保留");
+
+        Task reusable = seedTask(fixture, TaskFixture.管理员, TaskStatus.IN_PROGRESS,
+                LocalDateTime.of(2026, 10, 21, 18, 0));
+        fixture.taskUsers.seed(reusable.getId(), TaskFixture.员工, null);
+        fixture.taskUserService.replacePersonalTop(TaskFixture.员工,
+                List.of(new PersonalTopTasksRequest.Entry(reusable.getId(), 1)));
+        assertEquals(1, fixture.taskUsers.rowOf(reusable.getId(), TaskFixture.员工)
+                .getDisplayOrder(), "归档释放的 order1 可被活跃任务复用");
+    }
+
+    @Test
+    @DisplayName("完成、团队停用、离职与普通读取不清个人顺序")
+    void completionTeamDisableLeaveAndReadDoNotClearDisplayOrders() {
+        Task completed = seedTask(fixture, TaskFixture.管理员, TaskStatus.CLOSED,
+                LocalDateTime.of(2026, 10, 18, 18, 0));
+        TaskUser completedRelation = fixture.taskUsers.seed(
+                completed.getId(), TaskFixture.员工, 1);
+        Task active = seedTask(fixture, TaskFixture.管理员, TaskStatus.IN_PROGRESS,
+                LocalDateTime.of(2026, 10, 20, 18, 0));
+        TaskUser activeRelation = fixture.taskUsers.seed(active.getId(), TaskFixture.员工, 2);
+
+        fixture.taskUserService.personalTop(TaskFixture.员工);
+        fixture.taskUserService.homeTopTen(TaskFixture.员工);
+        fixture.taskUserService.relatedTaskIdsOfUser(TaskFixture.员工);
+        assertEquals(1, completedRelation.getDisplayOrder());
+        assertEquals(2, activeRelation.getDisplayOrder());
+
+        fixture.orgFacts.team(20, 10, TaskFixture.队长, false);
+        fixture.taskUserService.personalTop(TaskFixture.员工);
+        assertEquals(1, completedRelation.getDisplayOrder());
+        assertEquals(2, activeRelation.getDisplayOrder());
+
+        fixture.orgFacts.team(20, 10, TaskFixture.队长, true);
+        fixture.orgFacts.person(TaskFixture.员工, Role.EMPLOYEE, false, 10, 20);
+        fixture.taskUserService.personalTop(TaskFixture.员工);
+        assertEquals(1, completedRelation.getDisplayOrder());
+        assertEquals(2, activeRelation.getDisplayOrder());
+
+        fixture.orgFacts.person(TaskFixture.员工, Role.EMPLOYEE, true, 10, 20);
+        assertEquals(2, activeRelation.getDisplayOrder(), "读取或恢复资格不写顺序");
+    }
+
     // ── 辅助 ─────────────────────────────────────────────────────
 
     /** 以指定用户创建一条截止时间在 fixture 当月的任务，返回任务标识。 */
     private long createTaskAs(long actorId, int endDay) {
+        Integer departmentId = actorId == TaskFixture.管理员 || actorId == TaskFixture.创始人
+                ? 10 : null;
         return fixture.service.create(actorId, TaskFixture.createRequest(
-                "任务" + endDay, TaskFixture.at(1), TaskFixture.at(endDay))).task().id();
+                "任务" + endDay, TaskFixture.at(1), TaskFixture.at(endDay), null,
+                departmentId)).task().id();
     }
 
     /** 直接播种一条历史任务，绕开创建入口的状态判定，用于构造明确的截止时间与状态。 */

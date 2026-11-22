@@ -22,11 +22,12 @@ import java.util.Set;
  * <p>两步判定（先权限后细筛）：
  * <ol>
  *   <li>纯资源权限判断——收件人当前在职且可查看目标（经 {@link TargetAccess}，
- *       覆盖任务/日志停用与归档，仅普通资源权限，无归档专用放行）；请求类事件另须
- *       当前审核资格。</li>
- *   <li>按事件类型细筛候选——请求取当前符合审核规则者；结果取任务创建者与有效关联人；
- *       任务评论取创建者、有效关联人与有效评论作者；日志评论取日志创建者与有效评论作者。
- *       新增关联与历史内容更新的时点候选不可重算，以本人未删除收件关系本身为历史候选凭据。</li>
+ *       覆盖任务/日志停用与归档，仅普通资源权限，无归档专用放行）。</li>
+ *   <li>按事件类型细筛候选——请求只取当前唯一审核人（B 的
+ *       {@link TaskReviewerResolver}，本组件不另写审核树）；结果取当前任务负责人
+ *       与有效关联人；任务评论取当前负责人、有效关联人与历史评论者；日志评论取
+ *       日志创建人与历史评论者。新增关联与历史内容更新的时点候选不可重算，
+ *       以本人未删除收件关系本身为历史候选凭据。</li>
  * </ol>
  *
  * <p>最终资格还须同时核验本人未删除收件关系——该核验由调用方的查询/加载完成，
@@ -65,13 +66,19 @@ public class NotificationDeliveryRules {
         TargetType type = TargetType.valueOf(event.getTargetType());
         long targetId = event.getTargetId();
         NotificationEventType eventType = event.getEventType();
-        if (eventType.request()) {
-            Task task = type == TargetType.TASK ? tasks.findByIdAndDisabledFalse(targetId).orElse(null) : null;
-            return task != null && permissions.canReview(user, task.getCreatorId())
-                    && targetAccess.canView(actor.get(), type, targetId);
-        }
+
+        // 第一步：纯资源查看权限。委托共享目标访问，通知层不复制权限矩阵。
         if (!targetAccess.canView(actor.get(), type, targetId)) {
             return false;
+        }
+
+        // 第二步：按事件类型做纯相关性细筛；细筛不授予资源权限。
+        if (eventType.request()) {
+            Task task = type == TargetType.TASK
+                    ? tasks.findById(targetId).orElse(null) : null;
+            // 请求只认当前唯一审核人；审核资格由 B 的解析器只读给出，不猜历史创建人。
+            return task != null && permissions.currentReviewer(task)
+                    .filter(reviewer -> reviewer == user).isPresent();
         }
         // 评论不可用（已删除或历史停用）时目标内容不可达，资格不成立。
         if (event.getCommentId() != null && !comments.contains(type, targetId, event.getCommentId())) {
@@ -90,21 +97,19 @@ public class NotificationDeliveryRules {
             }
             return belongsToCommentCandidates(user, type, targetId);
         }
-        // 结果四类：候选只有资源创建者 ∪ 有效关联人，不含评论参与者，也不排除实际操作者。
+        // 结果四类：候选只有当前负责人 ∪ 有效关联人，不含评论参与者，也不排除实际操作者。
         return belongsToResultCandidates(user, type, targetId);
     }
 
-    /** 任务评论候选：创建者 ∪ 有效关联人 ∪ 任务评论作者；日志评论候选：日志创建者 ∪ 日志评论作者。 */
+    /** 任务评论候选：当前负责人 ∪ 有效关联人 ∪ 任务评论作者；日志评论候选：日志创建人 ∪ 日志评论作者。 */
     private boolean belongsToCommentCandidates(long user, TargetType type, long targetId) {
         Set<Long> candidates = new LinkedHashSet<>(comments.participantIds(type, targetId));
         if (type == TargetType.TASK) {
-            Task task = tasks.findByIdAndDisabledFalse(targetId).orElse(null);
+            Task task = tasks.findById(targetId).orElse(null);
             if (task == null) {
                 return false;
             }
-            candidates.add(task.getCreatorId());
-            associations.findByTaskIdAndDisabledFalseOrderByIdAsc(targetId)
-                    .forEach(relation -> candidates.add(relation.getUserId()));
+            addTaskCandidates(task, candidates);
         } else {
             Journal journal = journals.find(targetId).orElse(null);
             if (journal == null) {
@@ -115,19 +120,26 @@ public class NotificationDeliveryRules {
         return candidates.contains(user);
     }
 
-    /** 结果候选：任务创建者 ∪ 有效关联人（评论参与者不是结果候选）。 */
+    /** 结果候选：当前任务负责人 ∪ 有效关联人（评论参与者不是结果候选）。 */
     private boolean belongsToResultCandidates(long user, TargetType type, long targetId) {
         if (type != TargetType.TASK) {
             return false;
         }
-        Task task = tasks.findByIdAndDisabledFalse(targetId).orElse(null);
+        Task task = tasks.findById(targetId).orElse(null);
         if (task == null) {
             return false;
         }
-        if (task.getCreatorId() == user) {
-            return true;
+        Set<Long> candidates = new LinkedHashSet<>();
+        addTaskCandidates(task, candidates);
+        return candidates.contains(user);
+    }
+
+    /** 当前负责人 ∪ 有效关联人；负责人为空时不猜人。 */
+    private void addTaskCandidates(Task task, Set<Long> candidates) {
+        if (task.getResponsibleUserId() != null) {
+            candidates.add(task.getResponsibleUserId());
         }
-        return associations.findByTaskIdAndDisabledFalseOrderByIdAsc(targetId).stream()
-                .anyMatch(relation -> relation.getUserId() == user);
+        associations.findByTaskIdAndDisabledFalseOrderByIdAsc(task.getId())
+                .forEach(relation -> candidates.add(relation.getUserId()));
     }
 }

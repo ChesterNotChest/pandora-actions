@@ -62,6 +62,8 @@ public class DepartmentService {
 
     private final RelationLifecycleService relationLifecycle;
 
+    private final TaskTopOrderCleaner taskTopOrderCleaner;
+
     private final AdminAuditRecorder audit;
 
     /** 既有直接构造测试兼容；生产装配使用带审计的构造器。 */
@@ -73,9 +75,11 @@ public class DepartmentService {
                              CurrentOperatorProvider currentOperatorProvider,
                              UserLifecycleLockPort userLifecycleLock,
                              EntityManager entityManager,
-                             RelationLifecycleService relationLifecycle) {
+                             RelationLifecycleService relationLifecycle,
+                             TaskTopOrderCleaner taskTopOrderCleaner) {
         this(departmentRepository, teamRepository, userFacts, permissions, currentOperatorProvider,
-                userLifecycleLock, entityManager, relationLifecycle, AdminAuditRecorder.NOOP);
+                userLifecycleLock, entityManager, relationLifecycle, taskTopOrderCleaner,
+                AdminAuditRecorder.NOOP);
     }
 
     @Autowired
@@ -87,6 +91,7 @@ public class DepartmentService {
                              UserLifecycleLockPort userLifecycleLock,
                              EntityManager entityManager,
                              RelationLifecycleService relationLifecycle,
+                             TaskTopOrderCleaner taskTopOrderCleaner,
                              AdminAuditRecorder audit) {
         this.departmentRepository = departmentRepository;
         this.teamRepository = teamRepository;
@@ -96,6 +101,7 @@ public class DepartmentService {
         this.userLifecycleLock = userLifecycleLock;
         this.entityManager = entityManager;
         this.relationLifecycle = relationLifecycle;
+        this.taskTopOrderCleaner = taskTopOrderCleaner;
         this.audit = audit;
     }
 
@@ -192,9 +198,10 @@ public class DepartmentService {
     /**
      * 逻辑删除部门，并把显式归属该部门的下属团队一并逻辑删除、成员关系置失效。
      *
-     * <p>团队不被改属、不被物理删除；用户、任务与日志不受影响。部门行锁是团队创建、
+     * <p>团队不被改属、不被物理删除；任务、关系行与日志不因归档删除或失效。部门行锁是团队创建、
      * 团队成员新增与成员关系写入的共同串行化点：先锁部门，再停用团队并失效其成员
-     * 关系，避免并发新增在“团队已停用”之后仍写入有效关系。
+     * 关系，避免并发新增在“团队已停用”之后仍写入有效关系。归档事务在部门锁内只清空本部门
+     * 任务的 {@code task_user.display_order}，保留关系行/disabled、任务与历史；清理失败整体回滚。
      */
     @Transactional
     public void deleteDepartment(Integer deptId) {
@@ -208,6 +215,7 @@ public class DepartmentService {
                     ownedBy(department.getLeaderId()));
             AuditSnapshot before = AuditSnapshots.department(department);
             failure = failure.withBefore(before);
+            taskTopOrderCleaner.clearArchivedDepartment(deptId);
             department.setStatus(RecordStatus.DISABLED);
             departmentRepository.save(department);
             List<Team> teams = teamRepository.findByDeptIdAndStatus(deptId, RecordStatus.ENABLED);
@@ -215,7 +223,7 @@ public class DepartmentService {
                 team.setStatus(RecordStatus.DISABLED);
                 teamRepository.save(team);
             }
-            relationLifecycle.disableTeamRelationsForDepartment(deptId);
+            relationLifecycle.disableTeamRelationsForDepartment(deptId, actor.id());
             audit.record(actor.id(), AuditAction.DEPARTMENT_DISABLE, deptId.longValue(),
                     before, AuditSnapshots.department(department));
         } catch (RuntimeException ex) {

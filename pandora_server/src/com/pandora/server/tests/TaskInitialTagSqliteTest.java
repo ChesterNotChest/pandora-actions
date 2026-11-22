@@ -1,18 +1,24 @@
 package com.pandora.server.tests;
 
+import com.pandora.server.repositories.DepartmentRepository;
 import com.pandora.server.repositories.TagRepository;
+import com.pandora.server.repositories.TagTargetRepository;
 import com.pandora.server.repositories.TaskRepository;
+import com.pandora.server.requests.TagView;
 import com.pandora.server.schema.Tag;
 import com.pandora.server.schema.TagTarget;
+import com.pandora.server.schema.TargetType;
 import com.pandora.server.services.AdminAuditRecorder;
 import com.pandora.server.services.BusinessTime;
+import com.pandora.server.services.OrganizationHierarchy;
 import com.pandora.server.services.RelationLifecycleService;
 import com.pandora.server.services.TagProjection;
 import com.pandora.server.services.TaskActorFacts;
+import com.pandora.server.services.TaskNotificationService;
 import com.pandora.server.services.TaskPermission;
-import com.pandora.server.services.TaskReviewPolicy;
 import com.pandora.server.services.TaskService;
 import com.pandora.server.services.TaskUserService;
+import com.pandora.server.services.TaskWriteDepartmentLock;
 import jakarta.persistence.EntityManager;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -66,18 +72,25 @@ import static org.mockito.Mockito.when;
         "DROP TABLE IF EXISTS tag",
         "DROP TABLE IF EXISTS task_user",
         "DROP TABLE IF EXISTS task",
+        "DROP TABLE IF EXISTS department",
+        "CREATE TABLE department ("
+                + "dept_id INTEGER PRIMARY KEY, dept_name VARCHAR(64) NOT NULL, "
+                + "leader_id BIGINT, status VARCHAR(16) NOT NULL, "
+                + "created_at TIMESTAMP NOT NULL, updated_at TIMESTAMP NOT NULL)",
+        "INSERT INTO department(dept_id, dept_name, leader_id, status, created_at, updated_at) "
+                + "VALUES (10, 'test', 3, 'ENABLED', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)",
         "CREATE TABLE task ("
                 + "id INTEGER PRIMARY KEY AUTOINCREMENT, "
                 + "name VARCHAR(200) NOT NULL, detail TEXT, "
-                + "creator_id BIGINT NOT NULL, "
+                + "creator_id BIGINT NOT NULL, department_id INTEGER NOT NULL, "
+                + "responsible_user_id BIGINT NOT NULL, "
                 + "start_time TIMESTAMP NOT NULL, end_time TIMESTAMP NOT NULL, "
                 + "completed_time TIMESTAMP, "
                 + "status VARCHAR(16) NOT NULL, "
                 + "all_day BOOLEAN NOT NULL DEFAULT 0, "
                 + "effective_end_time TIMESTAMP NOT NULL, "
                 + "notification_revision BIGINT NOT NULL DEFAULT 0, active_request_notification_id BIGINT, "
-                + "created_time TIMESTAMP NOT NULL, "
-                + "disabled BOOLEAN NOT NULL DEFAULT 0)",
+                + "created_time TIMESTAMP NOT NULL)",
         "CREATE TABLE task_user ("
                 + "id INTEGER PRIMARY KEY AUTOINCREMENT, "
                 + "task_id BIGINT NOT NULL, user_id BIGINT NOT NULL, "
@@ -110,6 +123,25 @@ class TaskInitialTagSqliteTest {
     @Autowired TagRepository tags;
     @Autowired JdbcTemplate jdbc;
     @Autowired PlatformTransactionManager transactions;
+    @Autowired EntityManager em;
+
+    @Test
+    void uniqueTagTargetRepositoryRunsItsQueriesOnSqlite() {
+        new TransactionTemplate(transactions).executeWithoutResult(status -> {
+            Tag tag = tags.save(new Tag("唯一关系仓储", "#123456"));
+            TagTargetRepository targetRepository = new TagTargetRepository(em);
+            targetRepository.save(new TagTarget(tag.getId(), TargetType.TASK, 999L, 1));
+            em.flush();
+
+            assertEquals(1, targetRepository.lockRelations(TargetType.TASK, 999L).size());
+            assertEquals(List.of(TagView.of(tag)),
+                    targetRepository.forTargets(TargetType.TASK, List.of(999L)).get(999L));
+
+            targetRepository.disableRelations(tag.getId());
+            em.flush();
+            assertEquals(0, targetRepository.forTargets(TargetType.TASK, List.of(999L)).size());
+        });
+    }
 
     @Test
     void relationWriteFailureRollsBackTaskAndTagTarget() {
@@ -147,13 +179,20 @@ class TaskInitialTagSqliteTest {
         }
 
         @Override
-        public void save(TagTarget relation) {
-            throw new IllegalStateException("测试注入的标签关系写入失败");
+        public void flush() {
+            // 事务回滚由服务调用触发；这里无需额外 flush。
+        }
+    }
+
+    /** tag_target 的唯一仓储替身：关系写入必败，事务回滚由真实 SQLite 验证。 */
+    static final class FailingTagTargetRepository extends TagTargetRepository {
+        FailingTagTargetRepository() {
+            super(null);
         }
 
         @Override
-        public void flush() {
-            // 事务回滚由服务调用触发；这里无需额外 flush。
+        public void save(TagTarget relation) {
+            throw new IllegalStateException("测试注入的标签关系写入失败");
         }
     }
 
@@ -166,24 +205,45 @@ class TaskInitialTagSqliteTest {
         }
 
         @Bean
-        TaskService taskService(TaskRepository tasks, TagRepository tags) {
+        @Primary
+        TagTargetRepository failingTagTargetRepository() {
+            return new FailingTagTargetRepository();
+        }
+
+        @Bean
+        TaskWriteDepartmentLock taskWriteDepartmentLock(TaskRepository tasks,
+                                                        DepartmentRepository departments) {
+            return new TaskWriteDepartmentLock(tasks, departments);
+        }
+
+        @Bean
+        TaskService taskService(TaskRepository tasks, TagRepository tags,
+                                TagTargetRepository tagTargets,
+                                TaskWriteDepartmentLock writeLock) {
             TaskPermission permission = mock(TaskPermission.class);
             when(permission.canCreate(EMPLOYEE)).thenReturn(true);
-            TaskActorFacts actors = mock(TaskActorFacts.class);
-            when(actors.levelOf(EMPLOYEE)).thenReturn(0);
+            FakeTaskOrganizationFacts facts = new FakeTaskOrganizationFacts()
+                    .person(1L, com.pandora.server.schema.Role.FOUNDER, true, null, null)
+                    .person(3L, com.pandora.server.schema.Role.DEPARTMENT_HEAD, true, 10, null)
+                    .person(EMPLOYEE, com.pandora.server.schema.Role.EMPLOYEE, true, 10, null)
+                    .department(10, 3L, true);
+            OrganizationHierarchy hierarchy = new OrganizationHierarchy(facts);
             return new TaskService(
                     tasks,
                     permission,
-                    actors,
-                    new TaskReviewPolicy(),
+                    facts,
+                    hierarchy,
+                    new com.pandora.server.services.TaskReviewerResolver(facts, hierarchy),
                     mock(TaskUserService.class),
-                    mock(RelationLifecycleService.class),
                     new BusinessTime(
                             Clock.fixed(Instant.parse("2026-10-16T02:00:00Z"), ZoneId.of("+08:00")),
                             ZoneId.of("+08:00")),
-                    new TagProjection(tags),
+                    new TagProjection(tagTargets),
                     tags,
-                    AdminAuditRecorder.NOOP);
+                    tagTargets,
+                    AdminAuditRecorder.NOOP,
+                    mock(TaskNotificationService.class),
+                    writeLock);
         }
     }
 }

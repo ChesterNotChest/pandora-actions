@@ -8,7 +8,6 @@ import com.pandora.server.requests.TaskAssigneesRequest;
 import com.pandora.server.requests.TaskDetailResponse;
 import com.pandora.server.requests.TaskSummaryResponse;
 import com.pandora.server.services.PermissionService;
-import com.pandora.server.services.RelationReadGate;
 import com.pandora.server.services.TaskService;
 import com.pandora.server.services.TaskUserService;
 import jakarta.validation.Valid;
@@ -47,16 +46,13 @@ public class TaskUserController {
     private final TaskUserService taskUserService;
     private final TaskService taskService;
     private final PermissionService permissions;
-    private final RelationReadGate relationReadGate;
 
     public TaskUserController(TaskUserService taskUserService,
                               TaskService taskService,
-                              PermissionService permissions,
-                              RelationReadGate relationReadGate) {
+                              PermissionService permissions) {
         this.taskUserService = taskUserService;
         this.taskService = taskService;
         this.permissions = permissions;
-        this.relationReadGate = relationReadGate;
     }
 
     /**
@@ -69,7 +65,6 @@ public class TaskUserController {
     public ApiResponse<List<TaskSummaryResponse>> home(
             @RequestHeader(name = AUTHORIZATION_HEADER, required = false) String token) {
         long actorId = actorId(token);
-        relationReadGate.reconcileBeforeRead(actorId);
         return ApiResponse.ok(taskUserService.homeTopTen(actorId));
     }
 
@@ -84,7 +79,6 @@ public class TaskUserController {
     public ApiResponse<List<TaskSummaryResponse>> upcomingHome(
             @RequestHeader(name = AUTHORIZATION_HEADER, required = false) String token) {
         long actorId = actorId(token);
-        relationReadGate.reconcileBeforeRead(actorId);
         return ApiResponse.ok(taskUserService.upcomingHome(actorId));
     }
 
@@ -95,7 +89,6 @@ public class TaskUserController {
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "20") int size) {
         long actorId = actorId(token);
-        relationReadGate.reconcileBeforeRead(actorId);
         return ApiResponse.ok(taskUserService.candidateTasks(actorId, page, size));
     }
 
@@ -104,7 +97,6 @@ public class TaskUserController {
     public ApiResponse<List<PersonalTopTaskResponse>> personalTop(
             @RequestHeader(name = AUTHORIZATION_HEADER, required = false) String token) {
         long actorId = actorId(token);
-        relationReadGate.reconcileBeforeRead(actorId);
         return ApiResponse.ok(taskUserService.personalTop(actorId));
     }
 
@@ -128,7 +120,6 @@ public class TaskUserController {
             @RequestHeader(name = AUTHORIZATION_HEADER, required = false) String token,
             @PathVariable long taskId) {
         long actorId = actorId(token);
-        relationReadGate.reconcileBeforeRead(actorId);
         return ApiResponse.ok(taskUserService.listAssigneeIds(actorId, taskId));
     }
 

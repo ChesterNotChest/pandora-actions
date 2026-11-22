@@ -34,7 +34,12 @@ public class UserRequestJsonStrictness {
             UserDtos.CreateRequest.class,
             UserDtos.UpdateRequest.class,
             UserDtos.SelfUpdateRequest.class,
-            com.pandora.server.requests.TaskPinRequest.class);
+            com.pandora.server.requests.TaskPinRequest.class,
+            com.pandora.server.requests.TaskCreateRequest.class,
+            com.pandora.server.requests.TaskEditRequest.class,
+            com.pandora.server.requests.TaskReviewRequest.class,
+            com.pandora.server.requests.TaskAssigneesRequest.class,
+            com.pandora.server.requests.TaskHistoryDtos.TaskHistoryRestoreRequest.class);
 
     @Bean
     public JsonMapperBuilderCustomizer strictUserRequestJsonCustomizer() {

@@ -405,7 +405,6 @@ class AuditTrailMysqlTest {
                 List.of())).task();
         taskService.edit(admin.id(), task.id(), editRequest("审计任务改", at(1), at(6)));
         taskService.replaceAssignees(admin.id(), task.id(), List.of(employee.id()));
-        taskService.disable(admin.id(), task.id());
 
         var pending = taskService.create(employee.id(), createRequest("待审任务", "详情", at(1), at(5),
                 List.of(employee.id()))).task();
@@ -425,7 +424,6 @@ class AuditTrailMysqlTest {
         assertEvent(AuditAction.TASK_UPDATE, task.id(), admin.id());
         assertEvent(AuditAction.TASK_ASSIGNEES_REPLACE, task.id(), admin.id());
         assertEvent(AuditAction.TASK_TERMINATE, pending.id(), employee.id());
-        assertEvent(AuditAction.TASK_DISABLE, task.id(), admin.id());
         assertEvent(AuditAction.TASK_REVIEW, pending.id(), head.id());
         assertEvent(AuditAction.TASK_REVIEW, rejected.id(), head.id());
         assertEvent(AuditAction.TASK_RESUBMIT, rejected.id(), employee.id());

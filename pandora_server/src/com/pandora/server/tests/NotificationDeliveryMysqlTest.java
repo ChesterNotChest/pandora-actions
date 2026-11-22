@@ -11,7 +11,6 @@ import com.pandora.server.schema.TargetType;
 import com.pandora.server.services.ApiException;
 import com.pandora.server.services.CommentService;
 import com.pandora.server.services.ErrorCode;
-import com.pandora.server.services.RelationReadGate;
 import com.pandora.server.services.TaskNotificationService;
 import com.pandora.server.services.TaskService;
 import com.pandora.server.services.TaskUserService;
@@ -50,7 +49,6 @@ class NotificationDeliveryMysqlTest {
     @Autowired TaskService tasks;
     @Autowired TaskNotificationService notices;
     @Autowired OrganizationFactCorrection factCorrection;
-    @Autowired RelationReadGate readGate;
     @Autowired CommentService comments;
     @Autowired ModuleTestConfiguration.TestUsers users;
     @Autowired JdbcTemplate jdbc;
@@ -88,7 +86,7 @@ class NotificationDeliveryMysqlTest {
 
         // 职位变化（任命）：A/B 写命令在同一写事务末位经统一修正端口接入。
         users.manage(head, owner);
-        tx().executeWithoutResult(status -> factCorrection.userFactChanged(head.id()));
+        tx().executeWithoutResult(status -> factCorrection.userFactChanged(head.id(), head.id()));
         assertEquals(1, count(request, head.id()));
 
         var detail = notices.detail(head.id(), request);
@@ -102,7 +100,7 @@ class NotificationDeliveryMysqlTest {
         java.sql.Timestamp deliveredAt = jdbc.queryForObject(
                 "select delivered_at from notification_user where notification_id=? and user_id=?",
                 java.sql.Timestamp.class, request, head.id());
-        tx().executeWithoutResult(status -> factCorrection.userFactChanged(head.id()));
+        tx().executeWithoutResult(status -> factCorrection.userFactChanged(head.id(), head.id()));
         assertEquals(1, count(request, head.id()));
         assertEquals(deliveredAt, jdbc.queryForObject(
                 "select delivered_at from notification_user where notification_id=? and user_id=?",
@@ -126,7 +124,7 @@ class NotificationDeliveryMysqlTest {
 
         // 资格恢复：重新计入列表与详情，读态保持原值，端口刷新不产生新行。
         users.manage(head, owner);
-        tx().executeWithoutResult(status -> factCorrection.userFactChanged(head.id()));
+        tx().executeWithoutResult(status -> factCorrection.userFactChanged(head.id(), head.id()));
         assertEquals(1, count(request, head.id()));
         assertEquals(readAt.toInstant(), notices.detail(head.id(), request).readAt(), "恢复后读态不复活为未读");
         assertEquals(0, notices.unread(head.id()).unreadCount());
@@ -145,12 +143,13 @@ class NotificationDeliveryMysqlTest {
         users.manage(head, owner);
         assertEquals(0, count(request, head.id()));
 
-        // 请求式读取（读取门）不补建收件关系、不更新资格、不创建事件。
-        tx().executeWithoutResult(status -> readGate.reconcileBeforeRead(head.id()));
+        // 请求式读取不补建收件关系、不更新资格、不创建事件。
+        notices.page(head.id(), 0, 20);
+        notices.unread(head.id());
         assertEquals(0, count(request, head.id()), "普通读取不产生通知关系写入");
 
         // 只有业务写命令经统一修正端口才补齐。
-        tx().executeWithoutResult(status -> factCorrection.userFactChanged(head.id()));
+        tx().executeWithoutResult(status -> factCorrection.userFactChanged(head.id(), head.id()));
         assertEquals(1, count(request, head.id()), "写命令经修正端口补齐缺失关系");
     }
 
@@ -220,7 +219,7 @@ class NotificationDeliveryMysqlTest {
 
         // 刷新同样保留作者排除与结果候选拆分：评论作者不被补回自己的评论通知，
         // 仅评论者也不是结果候选；结果候选只有创建者 ∪ 有效关联人。
-        tx().executeWithoutResult(status -> factCorrection.userFactChanged(commenter.id()));
+        tx().executeWithoutResult(status -> factCorrection.userFactChanged(commenter.id(), commenter.id()));
         assertEquals(0, count(commentEvent, commenter.id()), "评论作者不因刷新被补回自己的评论通知");
         assertEquals(0, count(approval, commenter.id()), "仅评论者不是结果候选，刷新不补投");
         assertEquals(1, count(commentEvent, owner.id()), "创建者仍是评论候选");
@@ -237,19 +236,25 @@ class NotificationDeliveryMysqlTest {
                 "select active_request_notification_id from task where id=?", Long.class, task);
         tasks.review(reviewer.id(), task, ReviewDecision.ACCEPT, request);
         long approval = latestEvent(task, "TASK_REVIEW_APPROVED");
-        jdbc.update("update task set disabled=true where id=?", task);
+        jdbc.update("update department set status='DISABLED' "
+                + "where dept_id=(select department_id from task where id=?)", task);
 
-        // 归档目标跳过刷新：修正入口不为其补齐或改写收件关系（发布时既有行原样保留）。
-        assertEquals(1, count(request, reviewer.id()), "发布时既有的请求关系行不受归档刷新改写");
-        tx().executeWithoutResult(status -> factCorrection.userFactChanged(owner.id()));
-        assertEquals(1, count(request, reviewer.id()), "归档任务的历史事件不补投、不新建关系");
-        assertNull(jdbc.queryForObject(
-                "select read_at from notification_user where notification_id=? and user_id=?",
-                java.sql.Timestamp.class, approval, owner.id()), "归档不改写既有关系读态");
-        // 读取走普通资源权限：归档任务资格不成立，详情拒绝且关系行保留。
-        assertEquals(ErrorCode.FORBIDDEN, assertThrows(ApiException.class,
-                () -> notices.detail(owner.id(), approval)).getCode());
-        assertEquals(1, count(approval, owner.id()));
+        try {
+            // 归档目标跳过刷新：修正入口不为其补齐或改写收件关系（发布时既有行原样保留）。
+            assertEquals(1, count(request, reviewer.id()), "发布时既有的请求关系行不受归档刷新改写");
+            tx().executeWithoutResult(status -> factCorrection.userFactChanged(owner.id(), owner.id()));
+            assertEquals(1, count(request, reviewer.id()), "归档任务的历史事件不补投、不新建关系");
+            assertNull(jdbc.queryForObject(
+                    "select read_at from notification_user where notification_id=? and user_id=?",
+                    java.sql.Timestamp.class, approval, owner.id()), "归档不改写既有关系读态");
+            // 读取走普通资源权限：归档任务资格不成立，详情拒绝且关系行保留。
+            assertEquals(ErrorCode.FORBIDDEN, assertThrows(ApiException.class,
+                    () -> notices.detail(owner.id(), approval)).getCode());
+            assertEquals(1, count(approval, owner.id()));
+        } finally {
+            jdbc.update("update department set status='ENABLED' "
+                    + "where dept_id=(select department_id from task where id=?)", task);
+        }
     }
 
     @Test
@@ -280,7 +285,7 @@ class NotificationDeliveryMysqlTest {
         notices.delete(member.id(), approval);
         assertEquals(ErrorCode.FORBIDDEN, assertThrows(ApiException.class,
                 () -> notices.detail(member.id(), approval)).getCode(), "个人删除后读取拒绝");
-        tx().executeWithoutResult(status -> factCorrection.userFactChanged(member.id()));
+        tx().executeWithoutResult(status -> factCorrection.userFactChanged(member.id(), member.id()));
         assertEquals(1, count(approval, member.id()), "个人删除行保留，不产生重复关系");
         assertNotNull(jdbc.queryForObject(
                 "select deleted_at from notification_user where notification_id=? and user_id=?",

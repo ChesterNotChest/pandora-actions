@@ -9,7 +9,6 @@ import com.pandora.server.schema.*;
 import org.springframework.stereotype.Service;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.transaction.annotation.*;
-import org.springframework.data.domain.PageRequest;
 import java.time.Instant;
 import java.util.*;
 
@@ -59,14 +58,17 @@ public class TaskNotificationService {
         inbox.saveAll(currentRecipients(task, type).stream().map(id -> new NotificationUser(event.getId(),id,at)).toList());
         return event;
     }
-    /** 按事件类型重算收件候选：请求按当前审核资格，结果按创建者 ∪ 有效关联人，再过查看权。 */
+    /**
+     * 按事件类型重算收件候选，统一消费 B 的权威事实：
+     * 请求仅当前唯一审核人；结果/任务评论当前负责人 ∪ 有效关联人；日志评论日志创建人；
+     * 评论再并入历史评论者。所有候选先经目标查看权，查看权不通过者不建立关系。
+     */
     private Set<Long> currentRecipients(Task task,NotificationEventType type) {
         Set<Long> recipients=new LinkedHashSet<>();
         if(type.request()) {
-            for(long candidate:facts.idsWithRoles(EnumSet.allOf(Role.class))) {
-                if(facts.findFresh(candidate).isPresent() && permissions.canReview(candidate,task.getCreatorId())
-                        && permissions.canView(candidate,task.getId(),task.getCreatorId())) recipients.add(candidate);
-            }
+            permissions.currentReviewer(task)
+                    .filter(id -> canView(id,TargetType.TASK,task.getId()))
+                    .ifPresent(recipients::add);
         } else {
             recipients.addAll(related(task));
             recipients.removeIf(id -> !canView(id,TargetType.TASK,task.getId()));
@@ -85,8 +87,10 @@ public class TaskNotificationService {
         return facts.findFresh(user).map(actor -> targetAccess.canView(actor,type,target)).orElse(false);
     }
 
+    /** 结果与评论的当前任务侧候选：当前负责人 ∪ 有效关联人，不再以历史创建人代理。 */
     private Set<Long> related(Task task) {
-        Set<Long> ids=new LinkedHashSet<>(); ids.add(task.getCreatorId());
+        Set<Long> ids=new LinkedHashSet<>();
+        if(task.getResponsibleUserId()!=null) ids.add(task.getResponsibleUserId());
         associations.findByTaskIdAndDisabledFalseOrderByIdAsc(task.getId()).forEach(r -> ids.add(r.getUserId()));
         return ids;
     }
@@ -114,7 +118,7 @@ public class TaskNotificationService {
         Set<Long> candidates=comments.participantIds(type,id);
         String targetName;
         if(type==TargetType.TASK) {
-            Task task=tasks.findByIdAndDisabledFalse(id).orElseThrow(ApiException::taskNotFound);
+            Task task=tasks.findById(id).orElseThrow(ApiException::taskNotFound);
             candidates.addAll(related(task)); targetName=task.getName();
         } else {
             Journal journal=journals.find(id).orElseThrow(BusinessException::notFound);
@@ -129,7 +133,7 @@ public class TaskNotificationService {
     @Transactional(propagation=Propagation.MANDATORY)
     public void assigned(long taskId,long actor,Collection<Long> added) {
         if(added==null || added.isEmpty()) return;
-        Task task=tasks.findByIdAndDisabledFalse(taskId).orElseThrow(ApiException::taskNotFound);
+        Task task=tasks.findById(taskId).orElseThrow(ApiException::taskNotFound);
         task.nextNotificationRevision();tasks.save(task);
         informational(NotificationEventType.TASK_ASSIGNED,TargetType.TASK,taskId,task.getName(),task.getNotificationRevision(),
                 actor,clock.now(),null,name(actor)+"将你加入了任务「"+task.getName()+"」",new LinkedHashSet<>(added));
@@ -145,7 +149,7 @@ public class TaskNotificationService {
         return approveImmediately(taskId, actor, NotificationEventType.TASK_CLOSED);
     }
     private Notification approveImmediately(long taskId, long actor, NotificationEventType type) {
-        Task task=tasks.findByIdAndDisabledFalse(taskId).orElseThrow(ApiException::taskNotFound);
+        Task task=tasks.findById(taskId).orElseThrow(ApiException::taskNotFound);
         Long active=task.getActiveRequestNotificationId();
         if(active!=null) events.findById(active).ifPresent(n -> n.resolve(
                 NotificationResolution.SUPERSEDED,null,null,clock.now(),"已由即时审核通过替代"));
@@ -157,7 +161,7 @@ public class TaskNotificationService {
     }
     @Transactional(propagation=Propagation.MANDATORY)
     public void request(long taskId,long actor,boolean closing) {
-        Task task=tasks.findByIdAndDisabledFalse(taskId).orElseThrow(ApiException::taskNotFound);
+        Task task=tasks.findById(taskId).orElseThrow(ApiException::taskNotFound);
         if(task.getActiveRequestNotificationId()!=null) events.findById(task.getActiveRequestNotificationId()).ifPresent(n ->
                 n.resolve(NotificationResolution.SUPERSEDED,null,null,clock.now(),"已由新的申请替代"));
         task.nextNotificationRevision();
@@ -176,7 +180,7 @@ public class TaskNotificationService {
     }
     @Transactional(propagation=Propagation.MANDATORY)
     public void resolve(long taskId,long actor,boolean closing,ReviewDecision decision) {
-        Task task=tasks.findByIdAndDisabledFalse(taskId).orElseThrow(ApiException::taskNotFound);
+        Task task=tasks.findById(taskId).orElseThrow(ApiException::taskNotFound);
         Long request=task.getActiveRequestNotificationId();
         Instant at=clock.now();
         String actorName=name(actor);
@@ -284,12 +288,12 @@ public class TaskNotificationService {
     /**
      * 资格不符的收件人在 page/detail 入口已被拒绝，这里不再处理失权脱敏回退：
      * availability 仅 AVAILABLE/UNAVAILABLE；canProcess 由 current 全组条件
-     * （请求开放 ∧ 当前轮次指针 ∧ 事件类型与任务状态匹配）加当前审核资格独立决定，
+     * （请求开放 ∧ 当前轮次指针 ∧ 事件类型与任务状态匹配）加当前唯一审核人独立决定，
      * 与读取授权分离。
      */
     private Detail render(Notification n,Instant readAt,long user) {
         TargetType targetType=TargetType.valueOf(n.getTargetType());
-        Task task=targetType==TargetType.TASK?tasks.findByIdAndDisabledFalse(n.getTargetId()).orElse(null):null;
+        Task task=targetType==TargetType.TASK?tasks.findById(n.getTargetId()).orElse(null):null;
         boolean exists=targetType==TargetType.TASK?task!=null:journals.find(n.getTargetId()).isPresent();
         if(exists && n.getCommentId()!=null) exists=comments.contains(targetType,n.getTargetId(),n.getCommentId());
         String availability=exists?"AVAILABLE":"UNAVAILABLE";
@@ -299,7 +303,8 @@ public class TaskNotificationService {
                 && Objects.equals(task.getActiveRequestNotificationId(),n.getId())
                 && ((n.getEventType()==NotificationEventType.TASK_CLOSE_REQUESTED && task.getStatus()==TaskStatus.TO_BE_CLOSED)
                     || (n.getEventType()==NotificationEventType.TASK_REVIEW_REQUESTED && task.getStatus()==TaskStatus.PENDING_REVIEW));
-        boolean process=current && permissions.canReview(user,task.getCreatorId());
+        boolean process=current && permissions.currentReviewer(task)
+                .filter(reviewer -> reviewer == user).isPresent();
         // 处理事实只来自共享请求记录上的真实快照；历史缺失保持缺失，
         // 不以通知作者或发生时间猜测、补造处理人/时间/结果。
         return new Detail(n.getId(),n.getEventType(),exists?n.getTitle():masked,exists?displayBody(n):masked,

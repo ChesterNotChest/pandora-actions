@@ -12,7 +12,6 @@ import org.junit.jupiter.api.Test;
 
 import java.util.List;
 import java.util.Optional;
-import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
@@ -96,21 +95,31 @@ class PermissionBoundaryContractTest {
 
     @Test void canNormal() {
         rule("hie:view:task");
-        when(users.subordinateIds(7L)).thenReturn(Set.of(8L));
+        when(users.isAncestorOrSelf(8L, 7L)).thenReturn(true);
         assertTrue(permissions.can(lead, PermissionOperation.view,
                 PermissionResource.task, ResourceFacts.ownedBy(staff)));
     }
 
     @Test void canSelfBoundary() {
         rule("hie:view:task");
+        when(users.isAncestorOrSelf(7L, 7L)).thenReturn(true);
         assertTrue(permissions.can(lead, PermissionOperation.view,
                 PermissionResource.task, ResourceFacts.ownedBy(lead)));
+        verify(users).isAncestorOrSelf(7L, 7L);
         verify(users, never()).subordinateIds(anyLong());
+    }
+
+    @Test void canInvalidSelfDenied() {
+        rule("hie:view:task");
+        when(users.isAncestorOrSelf(7L, 7L)).thenReturn(false);
+        assertFalse(permissions.can(lead, PermissionOperation.view,
+                PermissionResource.task, ResourceFacts.ownedBy(lead)),
+                "hie 本人也必须由有效组织节点原语命中");
     }
 
     @Test void canUnscopedDenied() {
         rule("hie:view:task");
-        when(users.subordinateIds(7L)).thenReturn(Set.of());
+        when(users.isAncestorOrSelf(8L, 7L)).thenReturn(false);
         assertFalse(permissions.can(lead, PermissionOperation.view,
                 PermissionResource.task, ResourceFacts.ownedBy(staff)));
     }

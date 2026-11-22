@@ -369,7 +369,7 @@ class NotificationMysqlTest {
         assertEquals("REJECTED",jdbc.queryForObject(
                 "select resolution_state from notification where id=?",String.class,first),
                 "旧轮次处理结果不改写");
-        var taskEntity=taskRepository.findByIdAndDisabledFalse(task).orElseThrow();
+        var taskEntity=taskRepository.findById(task).orElseThrow();
         assertEquals(ErrorCode.STATE_CONFLICT,assertThrows(ApiException.class,
                 ()->notices.requireCurrentRequest(taskEntity,first)).getCode());
     }

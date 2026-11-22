@@ -38,7 +38,7 @@ class TaskClosedLifecycleTest {
         assertCode(ErrorCode.STATE_CONFLICT, () -> fixture.service.resubmit(
                 员工, taskId, editRequest("重提已关闭任务", at(2), at(6))));
         assertCode(ErrorCode.STATE_CONFLICT, () -> fixture.service.review(
-                管理员, taskId, ReviewDecision.ACCEPT));
+                队长, taskId, ReviewDecision.ACCEPT));
         assertCode(ErrorCode.STATE_CONFLICT, () -> fixture.service.terminate(员工, taskId));
         assertCode(ErrorCode.STATE_CONFLICT, () -> fixture.service.replaceAssignees(
                 员工, taskId, List.of(员工)));

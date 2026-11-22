@@ -1,15 +1,12 @@
 package com.pandora.server.tests;
 
-import com.pandora.server.repositories.DepartmentRepository;
-import com.pandora.server.repositories.TeamRepository;
-import com.pandora.server.repositories.UserTeamRepository;
 import com.pandora.server.requests.TaskCreateRequest;
 import com.pandora.server.requests.TaskEditRequest;
 import com.pandora.server.schema.Role;
-import com.pandora.server.services.RelationLifecycleService;
 import com.pandora.server.services.BusinessTime;
+import com.pandora.server.services.OrganizationHierarchy;
 import com.pandora.server.services.TaskPermission;
-import com.pandora.server.services.TaskReviewPolicy;
+import com.pandora.server.services.TaskReviewerResolver;
 import com.pandora.server.services.TaskService;
 import com.pandora.server.services.TaskUserService;
 
@@ -27,15 +24,14 @@ import java.util.List;
  * <p>时钟固定，使「创建时间」与默认统计月份都是确定值 —— 否则完成率的用例会在
  * 月初与月末的临界时刻偶发失败，而那种失败极难复现。
  *
- * <p>默认登记五个职位，但审核判定只看职位层级，不依赖这些账号是否存在。需要模拟
- * 职位变化时用 {@code actors.role(...)}；需要证明审核路径不查询实际账号集合时用
- * {@link FakeActorFacts#failOnActualAccountCollectionQuery()}。
+ * <p>默认登记五个职位；审核判定按当前负责人与组织事实实时解析，不依赖账号集合是否
+ * 被查询。需要模拟职位变化时用 {@code actors.role(...)}；需要证明审核路径不查询实际
+ * 账号集合时用 {@link FakeActorFacts#failOnActualAccountCollectionQuery()}。
  *
  * <p>权限矩阵使用 {@link FakePermissionCriteria#authoritativeMatrix()}，与
  * {@code role_permission} 的种子值同源；职位事实来自 {@link FakeActorFacts}。
- * 组织事实默认只登记这五名用户，<b>不</b>假设任何团队或部门归属：
- * 团队与部门必须由用例显式登记，否则「成员必须归属团队所属部门」这条约束会因为
- * 替身里的默认值而被悄悄满足。
+ * 组织事实默认登记部门 10 与团队 20：老总/队长/员工归属部门 10，队长与员工归属
+ * 团队 20。用例需要不同归属时必须显式覆盖，不能把默认组织树当成业务事实。
  */
 final class TaskFixture {
 
@@ -51,15 +47,24 @@ final class TaskFixture {
 
     final FakeTaskRepository repository = new FakeTaskRepository();
     final FakeTagRepository tagRepository = new FakeTagRepository();
+    final FakeTagTargetRepository tagTargetRepository = new FakeTagTargetRepository(tagRepository);
     final FakeActorFacts actors;
     final FakePermissionCriteria criteria = FakePermissionCriteria.authoritativeMatrix();
     final FakeOrganizationFacts organization = new FakeOrganizationFacts();
+    final FakeTaskOrganizationFacts orgFacts = new FakeTaskOrganizationFacts()
+            .person(管理员, Role.ADMIN, true, null, null)
+            .person(创始人, Role.FOUNDER, true, null, null)
+            .person(老总, Role.DEPARTMENT_HEAD, true, 10, null)
+            .person(队长, Role.TEAM_LEAD, true, 10, 20)
+            .person(员工, Role.EMPLOYEE, true, 10, 20)
+            .department(10, 老总, true)
+            .team(20, 10, 队长, true);
+    final OrganizationHierarchy hierarchy = new OrganizationHierarchy(orgFacts);
+    final TaskReviewerResolver reviewers = new TaskReviewerResolver(orgFacts, hierarchy);
     final FakeTaskUserRepository taskUsers;
-    final TaskReviewPolicy reviewPolicy = new TaskReviewPolicy();
     final TaskPermission taskPermission;
     final BusinessTime businessTime;
     final FakeUserLifecycleLock lifecycleLock = new FakeUserLifecycleLock();
-    final RelationLifecycleService relationLifecycle;
     final TaskUserService taskUserService;
     final TaskService service;
 
@@ -81,25 +86,22 @@ final class TaskFixture {
         this.actors = actors;
         this.taskUsers = new FakeTaskUserRepository(repository);
         repository.bindAssociatedTasks(taskUsers::taskIdsAssociatedWith);
-        this.taskPermission = new TaskPermission(actors, criteria, taskUsers);
+        this.taskPermission = new TaskPermission(orgFacts, hierarchy, reviewers, taskUsers, criteria);
+        repository.bindViewPredicate(taskPermission::canView);
         this.businessTime = new BusinessTime(clock, ZoneId.of("+08:00"));
-        this.relationLifecycle = new RelationLifecycleService(
-                taskUsers,
-                org.mockito.Mockito.mock(UserTeamRepository.class),
-                repository,
-                org.mockito.Mockito.mock(TeamRepository.class),
-                org.mockito.Mockito.mock(DepartmentRepository.class),
-                taskPermission, criteria, actors,
-                org.mockito.Mockito.mock(com.pandora.server.ports.OrganizationFactCorrection.class));
         com.pandora.server.services.TagProjection tagProjection =
-                new com.pandora.server.services.TagProjection(tagRepository);
+                new com.pandora.server.services.TagProjection(tagTargetRepository);
+        com.pandora.server.services.TaskNotificationService notices =
+                org.mockito.Mockito.mock(com.pandora.server.services.TaskNotificationService.class);
+        com.pandora.server.services.TaskWriteDepartmentLock writeLock =
+                TestTaskWriteLocks.with(repository);
         this.taskUserService = new TaskUserService(
                 taskUsers, repository, taskPermission, organization, businessTime, lifecycleLock,
-                tagProjection);
+                tagProjection, com.pandora.server.services.AdminAuditRecorder.NOOP, notices, writeLock);
         this.service = new TaskService(
-                repository, taskPermission, actors, reviewPolicy, taskUserService,
-                relationLifecycle, businessTime, tagProjection, tagRepository,
-                com.pandora.server.services.AdminAuditRecorder.NOOP);
+                repository, taskPermission, orgFacts, hierarchy, reviewers, taskUserService,
+                businessTime, tagProjection, tagRepository, tagTargetRepository,
+                com.pandora.server.services.AdminAuditRecorder.NOOP, notices, writeLock);
 
         organization.role(管理员, Role.ADMIN)
                 .role(创始人, Role.FOUNDER)
@@ -132,6 +134,17 @@ final class TaskFixture {
         return createRequest(name, "详情", start, end, assigneeUserIds);
     }
 
+    static TaskCreateRequest createRequest(String name,
+                                           LocalDateTime start,
+                                           LocalDateTime end,
+                                           List<Long> assigneeUserIds,
+                                           Integer departmentId) {
+        return new TaskCreateRequest(name, "详情",
+                OffsetDateTime.ofInstant(start.toInstant(BUSINESS_OFFSET), BUSINESS_OFFSET),
+                OffsetDateTime.ofInstant(end.toInstant(BUSINESS_OFFSET), BUSINESS_OFFSET),
+                assigneeUserIds, departmentId);
+    }
+
     static TaskEditRequest editRequest(String name, LocalDateTime start, LocalDateTime end) {
         return new TaskEditRequest(name, "详情",
                 OffsetDateTime.ofInstant(start.toInstant(BUSINESS_OFFSET), BUSINESS_OFFSET),
@@ -145,6 +158,16 @@ final class TaskFixture {
                 OffsetDateTime.ofInstant(start.toInstant(BUSINESS_OFFSET), BUSINESS_OFFSET),
                 OffsetDateTime.ofInstant(end.toInstant(BUSINESS_OFFSET), BUSINESS_OFFSET),
                 null, allDay);
+    }
+
+    /** 根用户显式部门 + 全天标记；关联人必填由调用方给出。 */
+    static TaskCreateRequest createRequest(String name, LocalDateTime start, LocalDateTime end,
+                                           List<Long> assigneeUserIds, Integer departmentId,
+                                           boolean allDay) {
+        return new TaskCreateRequest(name, "详情",
+                OffsetDateTime.ofInstant(start.toInstant(BUSINESS_OFFSET), BUSINESS_OFFSET),
+                OffsetDateTime.ofInstant(end.toInstant(BUSINESS_OFFSET), BUSINESS_OFFSET),
+                assigneeUserIds, departmentId, allDay, null);
     }
 
     /** 编辑请求（三态全天标记）：{@code null} 表示不改写。 */
@@ -180,7 +203,7 @@ final class TaskFixture {
     static TaskCreateRequest createRequestWithInitialTags(String name, List<Long> initialTagIds) {
         return new TaskCreateRequest(name, "详情",
                 at(1).atOffset(BUSINESS_OFFSET), at(2).atOffset(BUSINESS_OFFSET),
-                null, false, initialTagIds);
+                null, null, false, initialTagIds);
     }
 
     /** 固定时钟当月内的一天，用于构造确定的起止时间。 */

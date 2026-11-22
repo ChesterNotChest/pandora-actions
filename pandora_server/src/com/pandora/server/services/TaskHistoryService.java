@@ -1,6 +1,7 @@
 package com.pandora.server.services;
 
 import com.pandora.server.repositories.TaskRepository;
+import com.pandora.server.repositories.TaskVersionRepository;
 import com.pandora.server.repositories.TagRepository;
 import com.pandora.server.requests.PageResult;
 import com.pandora.server.requests.TaskEditRequest;
@@ -11,8 +12,6 @@ import jakarta.persistence.EntityManager;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import java.sql.ResultSet;
-import java.sql.SQLException;
 import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.util.*;
@@ -21,6 +20,7 @@ import java.util.*;
 public class TaskHistoryService {
     private final JdbcTemplate jdbc;
     private final TaskVersionRecorder versions;
+    private final TaskVersionRepository versionRows;
     private final TaskRepository tasks;
     private final TaskService taskService;
     private final TaskUserService people;
@@ -30,55 +30,116 @@ public class TaskHistoryService {
     private final AdminAuditRecorder audit;
     private final EntityManager em;
     private final BusinessTime time;
-    public TaskHistoryService(JdbcTemplate jdbc, TaskVersionRecorder versions, TaskRepository tasks,
+    private final TaskPermission permission;
+    private final TaskOrganizationFacts organization;
+    private final TaskWriteDepartmentLock writeLock;
+    public TaskHistoryService(JdbcTemplate jdbc, TaskVersionRecorder versions,
+            TaskVersionRepository versionRows, TaskRepository tasks,
             TaskService taskService, TaskUserService people, TagService tagService, TagRepository tags,
-            TaskReviewReopener review, AdminAuditRecorder audit, EntityManager em, BusinessTime time) {
-        this.jdbc=jdbc; this.versions=versions; this.tasks=tasks; this.taskService=taskService;
+            TaskReviewReopener review, AdminAuditRecorder audit, EntityManager em, BusinessTime time,
+            TaskPermission permission, TaskOrganizationFacts organization,
+            TaskWriteDepartmentLock writeLock) {
+        this.jdbc=jdbc; this.versions=versions; this.versionRows=versionRows; this.tasks=tasks; this.taskService=taskService;
         this.people=people; this.tagService=tagService; this.tags=tags; this.review=review; this.audit=audit; this.em=em; this.time=time;
+        this.permission=permission; this.organization=organization; this.writeLock=writeLock;
     }
-    private static void administrator(UserFact actor) {
-        if(actor.role()!=Role.ADMIN) throw BusinessException.forbidden();
+    private void administrator(UserFact actor) {
+        if (actor == null || actor.role() != Role.ADMIN) throw BusinessException.forbidden();
+        var current = organization.findPerson(actor.id())
+                .filter(TaskOrganizationFacts.Person::active).orElse(null);
+        if (current == null || current.role() != Role.ADMIN) {
+            throw BusinessException.forbidden();
+        }
     }
     @Transactional(readOnly=true)
     public PageResult<TaskHistoryTask> tasks(UserFact actor,String keyword,int page,int size) {
         administrator(actor); Paging.requireValid(page,size);
         String query=keyword==null?"":keyword.strip();
         if(query.length()>200) throw BusinessException.invalid("keyword","关键词不超过200字符");
-        String pattern="%"+query.replace("!","!!").replace("%","!%").replace("_","!_")+"%";
-        String where=" where (t.name like ? escape '!' or cast(t.id as char)=?)";
-        long total=jdbc.queryForObject("select count(*) from task t"+where,Long.class,pattern,query);
-        var rows=jdbc.query("select t.id,t.name,t.status,t.disabled,(select count(*) from task_version v where v.task_id=t.id) version_count,"
-                +"(select recorded_at from task_version v where v.task_id=t.id order by version_no desc limit 1) last_changed,"
-                +"(select actor_name from task_version v where v.task_id=t.id order by version_no desc limit 1) last_actor "
-                +"from task t"+where+" order by t.id desc limit ? offset ?",
-                (rs,n)->new TaskHistoryTask(rs.getLong("id"),rs.getString("name"),rs.getString("status"),rs.getBoolean("disabled"),
-                        rs.getLong("version_count"),TaskVersionRecorder.instant(rs,"last_changed"),rs.getString("last_actor")),
-                pattern,query,size,(long)page*size);
-        return PageResult.of(rows,page,size,total);
+        String normalized = query.isEmpty() ? null : query;
+        var found = tasks.findHistoryTaskRows(normalized,
+                org.springframework.data.domain.PageRequest.of(page, size));
+        List<TaskHistoryTask> rows = found.getContent().stream()
+                .map(row -> historyTask(row.id(), row.name(), row.status().name()))
+                .toList();
+        return PageResult.of(rows, page, size, found.getTotalElements());
     }
-    private static TaskHistoryVersion version(ResultSet rs,int ignored) throws SQLException {
-        long source=rs.getLong("source_version_id"); boolean missing=rs.wasNull();
-        return new TaskHistoryVersion(rs.getLong("id"),rs.getLong("task_id"),rs.getLong("version_no"),
-                TaskVersionRecorder.instant(rs,"recorded_at"),rs.getLong("actor_user_id"),rs.getString("actor_name"),
-                rs.getString("action_code"),missing?null:source,rs.getString("change_summary"));
+    private TaskHistoryTask historyTask(long id, String name, String status) {
+        long count = versionRows.countByTaskId(id);
+        TaskVersion latest = versionRows.findLatest(id).orElse(null);
+        return new TaskHistoryTask(id, name, status, count,
+                latest == null ? null : latest.getRecordedAt().toString(),
+                latest == null ? null : latest.getActorName());
+    }
+    private static TaskHistoryVersion version(TaskVersion v) {
+        return new TaskHistoryVersion(v.getId(), v.getTaskId(), v.getVersionNo(),
+                v.getRecordedAt().toString(), v.getActorUserId(), v.getActorName(),
+                v.getActionCode(), v.getSourceVersionId(), v.getChangeSummary());
     }
     @Transactional(readOnly=true)
     public PageResult<TaskHistoryVersion> versions(UserFact actor,long taskId,int page,int size) {
-        administrator(actor); Paging.requireValid(page,size); versions.snapshot(taskId);
-        long total=jdbc.queryForObject("select count(*) from task_version where task_id=?",Long.class,taskId);
-        return PageResult.of(jdbc.query("select * from task_version where task_id=? order by version_no desc limit ? offset ?",
-                TaskHistoryService::version,taskId,size,(long)page*size),page,size,total);
+        administrator(actor); Paging.requireValid(page,size);
+        // 普通历史入口必须先走普通 Task getter；归档任务在这里就是不存在。
+        tasks.findById(taskId).orElseThrow(BusinessException::notFound);
+        versions.snapshot(taskId);
+        long total=versionRows.countByTaskId(taskId);
+        var rows=versionRows.findPage(taskId, (long)page*size, size).stream()
+                .map(TaskHistoryService::version).toList();
+        return PageResult.of(rows,page,size,total);
     }
     @Transactional(readOnly=true)
     public TaskHistoryDetail detail(UserFact actor,long taskId,long versionId) {
         administrator(actor);
-        var row=jdbc.query("select * from task_version where task_id=? and id=?",TaskHistoryService::version,taskId,versionId);
-        if(row.isEmpty()) throw BusinessException.notFound();
-        String json=jdbc.queryForObject("select snapshot_json from task_version where task_id=? and id=?",String.class,taskId,versionId);
+        Task currentTask = tasks.findById(taskId).orElseThrow(BusinessException::notFound);
+        TaskVersion row=versionRows.findByIdAndTaskId(versionId, taskId)
+                .orElseThrow(BusinessException::notFound);
         var current=versions.snapshot(taskId);
-        long latest=jdbc.queryForObject("select id from task_version where task_id=? order by version_no desc limit 1",Long.class,taskId);
-        return new TaskHistoryDetail(row.get(0),versions.decode(json),versions.token(current,latest),latest,
-                latest!=versionId && !current.disabled() && !Set.of("CLOSED","TO_BE_CLOSED").contains(current.status()));
+        TaskVersion latestRow=versionRows.findLatest(taskId).orElseThrow(BusinessException::notFound);
+        long latest=latestRow.getId();
+        boolean editable = currentTask.getStatus() != TaskStatus.CLOSED
+                && currentTask.getStatus() != TaskStatus.TO_BE_CLOSED
+                && permission.isCurrentResponsible(actor.id(), currentTask);
+        return new TaskHistoryDetail(version(row),versions.decode(row.getSnapshotJson()),
+                versions.token(current,latest),latest,latest!=versionId && editable);
+    }
+
+    /** 管理员归档任务历史列表；只通过归档投影确认范围，不进入普通详情/恢复。 */
+    @Transactional(readOnly=true)
+    public PageResult<TaskHistoryTask> archivedTasks(UserFact actor,String keyword,int page,int size) {
+        administrator(actor); Paging.requireValid(page,size);
+        String query=keyword==null?"":keyword.strip();
+        if(query.length()>200) throw BusinessException.invalid("keyword","关键词不超过200字符");
+        String pattern="%"+query.replace("!","!!").replace("%","!%").replace("_","!_")+"%";
+        var archived = tasks.findArchivedSnapshots(pattern, query,
+                org.springframework.data.domain.PageRequest.of(page, size));
+        List<TaskHistoryTask> rows = archived.getContent().stream()
+                .map(task -> historyTask(task.id(), task.name(), task.status().name()))
+                .toList();
+        return PageResult.of(rows,page,size,archived.getTotalElements());
+    }
+
+    /** 管理员归档历史版本；先经归档投影确认任务确已归档且只读。 */
+    @Transactional(readOnly=true)
+    public PageResult<TaskHistoryVersion> archivedVersions(UserFact actor,long taskId,int page,int size) {
+        administrator(actor); Paging.requireValid(page,size);
+        tasks.findArchivedSnapshotById(taskId).orElseThrow(BusinessException::notFound);
+        long total=versionRows.countByTaskId(taskId);
+        var rows=versionRows.findPage(taskId,(long)page*size,size).stream()
+                .map(TaskHistoryService::version).toList();
+        return PageResult.of(rows,page,size,total);
+    }
+
+    /** 管理员归档历史详情；canRestore 永远 false，不暴露普通恢复入口。 */
+    @Transactional(readOnly=true)
+    public TaskHistoryDetail archivedDetail(UserFact actor,long taskId,long versionId) {
+        administrator(actor);
+        tasks.findArchivedSnapshotById(taskId).orElseThrow(BusinessException::notFound);
+        TaskVersion row=versionRows.findByIdAndTaskId(versionId, taskId)
+                .orElseThrow(BusinessException::notFound);
+        TaskVersion latestRow=versionRows.findLatest(taskId).orElseThrow(BusinessException::notFound);
+        long latest=latestRow.getId();
+        var snapshot=versions.decode(row.getSnapshotJson());
+        return new TaskHistoryDetail(version(row),snapshot,versions.token(snapshot,latest),latest,false);
     }
     @Transactional(isolation=org.springframework.transaction.annotation.Isolation.READ_COMMITTED)
     public TaskHistoryDetail restore(UserFact actor,long taskId,TaskHistoryRestoreRequest request) {
@@ -87,6 +148,15 @@ public class TaskHistoryService {
             administrator(actor);
             if(request==null || request.versionId()==null || request.versionId()<=0) throw BusinessException.invalid("versionId","请选择有效的任务版本");
             if(request.expectedToken()==null || !request.expectedToken().matches("[a-f0-9]{64}")) throw BusinessException.invalid("expectedToken","请刷新版本详情后重试");
+            var initial = tasks.findAccessSnapshotById(taskId).orElseThrow(BusinessException::notFound);
+            if (!permission.isCurrentResponsible(actor.id(), initial.departmentId(),
+                    initial.responsibleUserId())) {
+                throw BusinessException.forbidden();
+            }
+            if (initial.status() == TaskStatus.CLOSED
+                    || initial.status() == TaskStatus.TO_BE_CLOSED) {
+                throw BusinessException.conflict();
+            }
             // 来源身份在任何写入前验证，不能借另一个任务的版本恢复。
             var source=detail(actor,taskId,request.versionId());
             var old=source.snapshot();
@@ -104,11 +174,21 @@ public class TaskHistoryService {
                 old.tags().forEach(t->tagLocks.add(t.id()));
                 tags.findEnabledByIdsForUpdate(tagLocks);
             }
-            tasks.findByIdAndDisabledFalseForUpdate(taskId).orElseThrow(BusinessException::notFound);
+            // 清掉锁前读到的 Task 持久化上下文快照，锁后必须从数据库重新校验状态/负责人。
+            em.clear();
+            if (!writeLock.tryLockTaskForWrite(taskId)) throw BusinessException.notFound();
+            Task lockedTask = tasks.findByIdForUpdate(taskId).orElseThrow(BusinessException::notFound);
+            if (!permission.isCurrentResponsible(actor.id(), lockedTask)) {
+                throw BusinessException.forbidden();
+            }
+            if (lockedTask.getStatus() == TaskStatus.CLOSED
+                    || lockedTask.getStatus() == TaskStatus.TO_BE_CLOSED) {
+                throw BusinessException.conflict();
+            }
             em.flush();
             var before=versions.lockedSnapshot(taskId);
             failure=failure.withBefore(safe(before));
-            long latest=jdbc.queryForObject("select id from task_version where task_id=? order by version_no desc limit 1 for update",Long.class,taskId);
+            long latest=versionRows.findLatestForUpdate(taskId).orElseThrow(BusinessException::notFound).getId();
             if(!versions.token(before,latest).equals(request.expectedToken())) throw new BusinessException("STATE_CONFLICT",409,"任务、版本或关联关系已变化，请刷新版本详情后重试");
             if(Set.of("CLOSED","TO_BE_CLOSED").contains(before.status())) throw new BusinessException("STATE_CONFLICT",409,"已完成或待验收任务不能恢复历史版本");
             if(source.latestVersionId()==request.versionId()) throw new BusinessException("STATE_CONFLICT",409,"当前已是该版本，无需恢复");
@@ -136,7 +216,8 @@ public class TaskHistoryService {
                 taskService.edit(actor.id(),taskId,new TaskEditRequest(old.name(),old.detail(),OffsetDateTime.parse(old.startTime()),OffsetDateTime.parse(old.endTime()),old.allDay()));
                 // 普通全天编辑保留当前隐藏时分；版本恢复需要还原版本内原始时刻。
                 if(old.allDay()) {
-                    Task task=tasks.findByIdAndDisabledFalseForUpdate(taskId).orElseThrow(BusinessException::notFound);
+                    if (!writeLock.tryLockTaskForWrite(taskId)) throw BusinessException.notFound();
+                    Task task=tasks.findByIdForUpdate(taskId).orElseThrow(BusinessException::notFound);
                     task.edit(old.name(),old.detail(),Instant.parse(old.startTime()),Instant.parse(old.endTime()),true);
                     task.applyEffectiveEndTime(time.effectiveEnd(Instant.parse(old.endTime()),true)); tasks.save(task); em.flush();
                 }

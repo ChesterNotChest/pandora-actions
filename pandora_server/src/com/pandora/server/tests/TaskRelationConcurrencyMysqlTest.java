@@ -203,44 +203,6 @@ class TaskRelationConcurrencyMysqlTest {
     }
 
     @Test
-    @DisplayName("真实 MySQL：关联替换与任务删除并发不死锁，最终无有效关联")
-    void replaceAssigneesAndTaskDeletionDoNotDeadlock() throws Exception {
-        seedUsers();
-        long taskId = createTask(employee, List.of(employee));
-        // 待审核任务不允许删除：先通过审核，让本用例只测并发死锁而不测状态门槛。
-        tasks.review(teamLead, taskId, ReviewDecision.ACCEPT);
-
-        ExecutorService pool = Executors.newFixedThreadPool(2);
-        CountDownLatch start = new CountDownLatch(1);
-        try {
-            Future<?> replace = pool.submit(() -> {
-                await(start);
-                try {
-                    tasks.replaceAssignees(employee, taskId, List.of(teamLead));
-                } catch (ApiException expected) {
-                    // 删除先提交时替换看到任务不存在；允许。
-                }
-                return null;
-            });
-            Future<?> deletion = pool.submit(() -> {
-                await(start);
-                tasks.disable(employee, taskId);
-                return null;
-            });
-            start.countDown();
-            replace.get(20, TimeUnit.SECONDS);
-            deletion.get(20, TimeUnit.SECONDS);
-        } finally {
-            pool.shutdownNow();
-        }
-
-        assertTrue(jdbc.queryForObject(
-                "select disabled from task where id = ?", Integer.class, taskId) == 1);
-        assertNoActiveAssignee(taskId, teamLead);
-        assertNoActiveAssignee(taskId, employee);
-    }
-
-    @Test
     @DisplayName("真实 MySQL：等用户锁期间任务被关闭，锁后快照必须拒绝写入")
     void taskClosedWhileWaitingForUserLockIsRejected() throws Exception {
         seedUsers();

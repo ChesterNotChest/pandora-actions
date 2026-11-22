@@ -62,3 +62,14 @@
 - **CI 归因证据（Q7 存档）**：PR #89 frontend/quality-gate 失败用例 `cheerful_route_inventory_test.dart` 依赖未合入 dev 的 `add-cheerful-field-style/page-inventory.md`（dev 基线 Regression 同样失败），与本分支无关，不在分工 C 范围内处理。
 
 本地全量：见本轮提交记录；断言失败为 0，Error 为本地库残留基线。
+
+## 合并 dev 后的 A/B 权威事实接入记录（2026-11-23）
+
+本轮完成 `origin/dev`（含 PR #91 的 A/B 实现）合并，并按当前 C SPEC 收口旧代理口径：
+
+- **候选改为权威事实**：`NotificationDeliveryRules` 的请求事件只认 B 的 `TaskReviewerResolver`（经 `TaskPermission.currentReviewer`）；结果/任务评论候选使用 A 的当前 `responsible_user_id` ∪ 有效关联人，不再以创建者代理。先执行 `TargetAccess` 纯查看判断，再做事件类型细筛，顺序与 SPEC 一致。
+- **D8 顺序真正接通**：`OrganizationFactCorrection` 的方法带真实触发操作者；`OrganizationFactCorrectionService` 先按当前负责人定位受影响任务并调用 B 的 `TaskResponsibleSuccession.succeedIfInvalid`，再执行 C 的开放请求关系刷新。C 不复制顺延或审核解析规则；任务、组织人事、离职、标签写入口均传入 actor。
+- **收窄范围保持**：`NotificationDeliveryCorrectionService` 仍只对开放审核/验收请求补建关系；结果、评论、日志评论与历史关联事件不因后续资格变化重建。归档任务经普通 getter 排除，修正跳过。
+- **读取/删除/历史**：普通读取不写关系；个人删除在关系不存在时幂等成功；`render` 不恢复脱敏成功分支或历史处理人猜测，读态与真实处理快照保留。
+- **测试映射**：`tasks.md`/`test-plan.md` 已移除“创建者代理/依赖 B 端口未落地”的旧覆盖说明；仍无单一方法落点的跨功能组合保持 Coverage note。本轮本地全量如实为 `1887 tests / 5 failures / 25 errors / 315 skipped`：5 failures 为 B 的 OpenAPI 生成物 4 项与 A 外部 data-access 模型 1 项；25 errors 为 24 项 MySQL 连接拒绝与 1 项 A 旧 target-schema 上下文失败；C 的单元/契约/SQLite 用例通过，MySQL 通知用例因环境跳过。不把跳过记为通过。
+- **未完成项**：通知组合筛选仍为同源内存分页，数据库谓词化保持技术阻塞；前端 `quality-gate` 的 dev 基线失败仍不在 C 范围。

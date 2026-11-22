@@ -48,7 +48,7 @@ class NotificationDeliveryRulesTest {
     private static final Instant NOW = Instant.parse("2026-11-22T01:00:00Z");
 
     private Task task() {
-        Task task = Task.create("task", "body", 5L, NOW, NOW.plusSeconds(3600),
+        Task task = Task.create("task", "body", 5L, 1, 5L, NOW, NOW.plusSeconds(3600),
                 com.pandora.server.schema.TaskStatus.PENDING_REVIEW, NOW);
         ReflectionTestUtils.setField(task, "id", 71L);
         return task;
@@ -59,7 +59,7 @@ class NotificationDeliveryRulesTest {
     }
 
     private void visibleTask() {
-        when(tasks.findByIdAndDisabledFalse(71L)).thenReturn(Optional.of(task()));
+        when(tasks.findById(71L)).thenReturn(Optional.of(task()));
         when(associations.findByTaskIdAndDisabledFalseOrderByIdAsc(71L)).thenReturn(List.of(TaskUser.create(71L, 6L)));
     }
 

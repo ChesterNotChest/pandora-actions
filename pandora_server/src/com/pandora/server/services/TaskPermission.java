@@ -4,226 +4,375 @@ import com.pandora.server.repositories.TaskUserRepository;
 import com.pandora.server.schema.PermissionCriterion;
 import com.pandora.server.schema.PermissionOperation;
 import com.pandora.server.schema.PermissionResource;
-import com.pandora.server.schema.Role;
+import com.pandora.server.schema.Task;
+import com.pandora.server.schema.TaskStatus;
 import com.pandora.server.schema.TaskUser;
-import com.pandora.server.services.PermissionEvaluator.ResourceFacts;
-import com.pandora.server.services.PermissionEvaluator.UserFact;
 import org.springframework.stereotype.Component;
 
-import java.util.LinkedHashSet;
+import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
+import java.util.Optional;
 
 /**
- * 任务模块的资源权限与审核资格判定。
+ * 任务查看、维护与审核资格的唯一判定点。
  *
- * <p>判定走两条<b>互不替代</b>的路径：
+ * <p>三条互不替代的规则：
  * <ul>
- *   <li><b>查看与增改</b>取权威矩阵「任务」两列的放行准则 —— 准则从
- *       {@code role_permission} 表读取，本类只负责把它落到任务这一种资源上；</li>
- *   <li><b>审核</b>取独立资格 —— 严格高于创建者职位。成为关联人、部门负责人或团队负责人
- *       都不授予它，一般编辑权限也不授予它。</li>
+ *   <li><b>看</b>：先读取 {@code role_permission} 的 task:view 准则，再落到 task 专属
+ *       约束。{@code hie}/{@code mng} 使用有效组织锚点并集；{@code crt} 只认当前负责人；
+ *       {@code slf} 只认当前本人负责或有效关联；{@code stp}/缺格一律拒绝。组织锚点
+ *       不因矩阵为 {@code mng} 而绕过任务负责人/关联/部门事实。</li>
+ *   <li><b>增改</b>：矩阵为 {@code stp}/缺格时直接拒绝；其余准则仍只认当前
+ *       {@code responsible_user_id}，且任务未完成、未归档、负责人仍有效。历史创建人、
+ *       审核人、关联人、组织负责人和最高职位都不扩大编辑权。</li>
+ *   <li><b>审核</b>：只认 {@link TaskReviewerResolver} 在操作时解析出的唯一当前审核人；
+ *       view 准则决定是否可看，edit 的 {@code slf} 不参与审核人身份判定。</li>
  * </ul>
  *
- * <p>把「审核」和「增改」分成两个方法而不是让审核复用增改，是因为两者的失败语义不同：
- * 一名团队长不能编辑下属创建的任务（员工与团队长用 `crt` 准则），却<em>可以</em>审核它。
- * 合并成一个「有没有权限」的布尔值，这个区别就消失了。
- *
- * <p><b>关联事实</b>：任务的关联人来自 {@code task_user}，只认有效关系
- * （{@code disabled = false}）。`hie` 与 `slf` 把关联人纳入判定，`crt` 仍只比较创建者。
- * 因此「本人关联」在查看与增改上都能成立，而不会把关联人提升成创建者或审核人。
- *
- * <p>本类直接读取关系仓储，而不是依赖 {@link TaskUserService}：后者已经依赖本类，
- * 反向依赖会形成构造环。关系仓储只提供事实，不参与权限判定。
- *
- * <p>见 openspec/specs/backend--role-permission/spec.md 的权威矩阵与
- * openspec/specs/backend--task/spec.md 的审核合同。
+ * <p>全部方法只读：不写任务、负责人、关联、通知、用户或组织数据，也不触发顺延。
+ * 集合读取的 {@link TaskViewScope} 与单资源判定使用同一组织事实。
  */
 @Component
 public class TaskPermission {
 
-    private final TaskActorFacts actorFacts;
-    private final PermissionCriteria criteria;
+    private final TaskOrganizationFacts facts;
+    private final OrganizationHierarchy hierarchy;
+    private final TaskReviewerResolver reviewers;
     private final TaskUserRepository taskUsers;
+    private final PermissionCriteria criteria;
 
-    public TaskPermission(TaskActorFacts actorFacts,
-                          PermissionCriteria criteria,
-                          TaskUserRepository taskUsers) {
-        this.actorFacts = actorFacts;
-        this.criteria = criteria;
+    public TaskPermission(TaskOrganizationFacts facts,
+                          OrganizationHierarchy hierarchy,
+                          TaskReviewerResolver reviewers,
+                          TaskUserRepository taskUsers,
+                          PermissionCriteria criteria) {
+        this.facts = facts;
+        this.hierarchy = hierarchy;
+        this.reviewers = reviewers;
         this.taskUsers = taskUsers;
-    }
-
-    /** 任务 看。关联事实只取有效关系；`crt` 仍只认创建者。 */
-    public boolean canView(long actorId, long taskId, long creatorId) {
-        return allows(actorId, PermissionOperation.view, taskId, creatorId);
-    }
-
-    /** 任务 增改。删除是逻辑删除，与新增、修改同属此类。 */
-    public boolean canEdit(long actorId, long taskId, long creatorId) {
-        return allows(actorId, PermissionOperation.edit, taskId, creatorId);
-    }
-
-    /**
-     * 创建资格：只比较操作者本人作为创建者，不读取任何关联事实。
-     *
-     * <p>创建请求里的关联人是任务的<b>内容</b>，不是判定输入。若让创建入口带着请求体
-     * 关联人走资源判定，调用方就能通过「把自己列为关联人」改变创建资格；创建时尚无
-     * 任务标识，关联事实也还不存在，这种提升在语义上本就不成立。
-     */
-    public boolean canCreate(long actorId) {
-        UserFact actor = fact(actorId);
-        return PermissionEvaluator.allows(
-                actor, criterion(actorId, PermissionOperation.edit), ResourceFacts.ownedBy(actor));
-    }
-
-    /**
-     * 审核资格：创建者为操作者当前有效组织范围内的严格下级。
-     *
-     * <p>刻意<b>不</b>复用 {@link #canEdit}：管理员与创始人同级，因而管理员审不了创始人
-     * 创建的任务 —— 若复用完全放行的增改准则，这条资格就被绕过了。
-     *
-     * <p>关联事实也不参与：成为关联人不授予审核资格，较高职位也不绕过组织范围。
-     */
-    public boolean canReview(long actorId, long creatorId) {
-        return actorFacts.findUserFact(creatorId)
-                .map(creator -> PermissionEvaluator.canAudit(fact(actorId), creator,
-                        actorFacts::isStrictlyHigher))
-                .orElse(false);
-    }
-
-    /** Current review scope, using the same atomic qualification as canReview. */
-    public List<Long> reviewableCreatorIds(long actorId) {
-        return actorFacts.userIdsStrictlyBelow(actorId).stream()
-                .filter(id -> canReview(actorId, id)).distinct().toList();
-    }
-
-    /**
-     * 查看权限的集合查询范围。
-     *
-     * <p>与 {@link #canView} 同源：{@code creatorIds} 是资源本身关联人（创建者）一侧，
-     * {@code associatedUserIds} 是经任务—用户关系成立的关联人一侧。两者在仓储里用
-     * {@code OR} 合并，使集合、分页总数与详情对同一任务得出同一结论。
-     *
-     * <p>{@code unrestricted} 表示不受创建者或关联人限制；{@code allowed} 为
-     * {@code false} 表示一条也看不到（`stp`）。`crt` 的关联人集合为空 —— 关联不因
-     * 创建者准则放行。
-     */
-    public TaskViewScope viewScope(long actorId) {
-        return switch (criterion(actorId, PermissionOperation.view)) {
-            case mng -> TaskViewScope.all();
-            case hie -> {
-                // 自己或下级：创建者与关联人都按同一组用户判断。
-                // 用 LinkedHashSet 去重，避免职位事实异常时集合里出现同一个标识两次。
-                LinkedHashSet<Long> related = new LinkedHashSet<>();
-                related.add(actorId);
-                related.addAll(actorFacts.userIdsStrictlyBelow(actorId));
-                List<Long> ids = List.copyOf(related);
-                yield TaskViewScope.limited(ids, ids);
-            }
-            case slf -> TaskViewScope.limited(List.of(actorId), List.of(actorId));
-            case crt -> TaskViewScope.limited(List.of(actorId), List.of());
-            case stp -> TaskViewScope.none();
-        };
-    }
-
-    /**
-     * 目标人员任务视图的人员级授权。
-     *
-     * <p>这是<b>人员</b>判断，不能复用 {@link #canView(long, long, long)}：后者需要
-     * 具体任务标识与创建者，用一条任务的结果冒充目标人员范围会随任务不同而漂移。
-     * 本方法基于当前任务查看准则与职位事实：
-     * <ul>
-     *   <li>目标必须是有效用户；本人目标始终允许；</li>
-     *   <li>准则为完全放行（{@code mng}）时允许他人目标；</li>
-     *   <li>准则为 {@code hie} 时只允许职位严格低于查看者的目标；</li>
-     *   <li>同级、更高或拦截准则拒绝。</li>
-     * </ul>
-     *
-     * <p>调用方还须继续 AND 查看者原有的任务集合范围；人员级放行不扩大任务可见范围。
-     */
-    public boolean canViewPersonCalendar(long actorId, long targetUserId) {
-        if (actorId == targetUserId) {
-            return actorFacts.findUserFact(targetUserId).isPresent();
-        }
-        if (actorFacts.findUserFact(targetUserId).isEmpty()) {
-            return false;
-        }
-        return switch (criterion(actorId, PermissionOperation.view)) {
-            case mng -> true;
-            case hie -> actorFacts.isStrictlyHigher(actorId, targetUserId);
-            case slf, crt, stp -> false;
-        };
-    }
-
-    private boolean allows(long actorId,
-                           PermissionOperation operation,
-                           long taskId,
-                           long creatorId) {
-        PermissionCriterion criterion = criterion(actorId, operation);
-        UserFact direct = actorFacts.findUserFact(creatorId).orElse(null);
-        // 只有 hie/slf 需要关联事实；crt/mng/stp 不因关联改变结果，也不必读取关系表。
-        ResourceFacts facts = switch (criterion) {
-            case hie, slf -> new ResourceFacts(direct, associatedFacts(taskId));
-            default -> new ResourceFacts(direct, List.of());
-        };
-        if (PermissionEvaluator.allows(fact(actorId), criterion, facts)) {
-            return true;
-        }
-        java.util.Set<Long> lower = criterion == PermissionCriterion.hie
-                ? java.util.Set.copyOf(actorFacts.userIdsStrictlyBelow(actorId)) : java.util.Set.of();
-        return PermissionEvaluator.allows(fact(actorId), criterion, facts,
-                (owner, target) -> lower.contains(target));
-    }
-
-    /** 任务的有效关联人；失效关系不参与任何判定。 */
-    private List<UserFact> associatedFacts(long taskId) {
-        return taskUsers.findByTaskIdAndDisabledFalseOrderByIdAsc(taskId).stream()
-                .map(TaskUser::getUserId)
-                .flatMap(id -> actorFacts.findUserFact(id).stream())
-                .toList();
+        this.criteria = criteria;
     }
 
     private PermissionCriterion criterion(long actorId, PermissionOperation operation) {
-        return criteria.criterion(actorFacts.roleOf(actorId), operation, PermissionResource.task);
-    }
-
-    private UserFact fact(long userId) {
-        Role role = actorFacts.roleOf(userId);
-        return new UserFact(userId, role);
+        TaskOrganizationFacts.Person actor = facts.findPerson(actorId).orElse(null);
+        if (actor == null) {
+            return PermissionCriterion.stp;
+        }
+        return criteria.criterion(actor.role(), operation, PermissionResource.task);
     }
 
     /**
-     * 集合读取的可见范围。
-     *
-     * <p>{@code creatorIds} 与 {@code associatedUserIds} 为空时调用方不得发出空集合的
-     * {@code IN} 查询：当前矩阵的受限准则至少包含操作者本人，但把这条不变量写进查询
-     * 之外，才能让「看不到任何任务」由显式空页表达，而不是依赖数据库对空列表的处理。
+     * 创建资格只要求在职且当前人员节点有效；根用户必须显式选择部门，候选池普通
+     * 成员与部门/团队错配、停用成员不能创建。具体部门选择与归属校验由任务服务
+     * 在写入事务内完成，并在这里之后用同一条组织事实复核。
      */
-    public record TaskViewScope(boolean unrestricted,
-                                boolean allowed,
-                                List<Long> creatorIds,
-                                List<Long> associatedUserIds) {
+    public boolean canCreate(long actorId) {
+        TaskOrganizationFacts.Person actor = facts.findPerson(actorId).orElse(null);
+        if (actor == null || !actor.active()) {
+            return false;
+        }
+        if (criterion(actorId, PermissionOperation.edit) == PermissionCriterion.stp) {
+            return false;
+        }
+        if (OrganizationHierarchy.isRootRole(actor.role())) {
+            return true;
+        }
+        // 普通成员必须已有有效部门节点：停用/归档部门、部门团队错配或停用团队
+        // 都不产生可初始化的任务负责人；候选池无部门人员由服务层给部门校验错误。
+        return actor.departmentId() != null
+                && hierarchy.hasEffectiveAffiliation(actor);
+    }
+
+    /** 查看锚点并集；任务所属部门已删除时普通读取一律 false。 */
+    public boolean canView(long actorId, Task task) {
+        if (task == null || task.getDepartmentId() == null || task.getResponsibleUserId() == null) {
+            // 空归属是脏数据：读取安全拒绝，不在判断中补负责人/部门或写任何数据。
+            return false;
+        }
+        return canView(actorId, task.getId(), task.getDepartmentId(), task.getResponsibleUserId());
+    }
+
+    public boolean canView(long actorId, long taskId, Integer departmentId, long responsibleUserId) {
+        if (departmentId == null || hierarchy.activeDepartment(departmentId).isEmpty()) {
+            return false;
+        }
+        PermissionCriterion criterion = criterion(actorId, PermissionOperation.view);
+        return switch (criterion) {
+            case stp -> false;
+            case crt -> actorId == responsibleUserId
+                    && validPersonAnchor(responsibleUserId, departmentId);
+            case slf -> selfAssociationAnchorHit(actorId, taskId, departmentId, responsibleUserId);
+            case hie, mng -> hierarchyAnchorHit(actorId, taskId, departmentId, responsibleUserId);
+        };
+    }
+
+    private boolean hierarchyAnchorHit(long actorId, long taskId, int departmentId,
+                                       long responsibleUserId) {
+        if (hierarchy.departmentAnchorHit(departmentId, actorId)) {
+            return true;
+        }
+        if (validPersonAnchor(responsibleUserId, departmentId)
+                && hierarchy.personAnchorHit(responsibleUserId, actorId)) {
+            return true;
+        }
+        for (long assigneeId : activeAssigneeIds(taskId)) {
+            if (validPersonAnchor(assigneeId, departmentId)
+                    && hierarchy.personAnchorHit(assigneeId, actorId)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private boolean selfAssociationAnchorHit(long actorId, long taskId, int departmentId,
+                                             long responsibleUserId) {
+        if (actorId == responsibleUserId
+                && validPersonAnchor(responsibleUserId, departmentId)) {
+            return true;
+        }
+        for (long assigneeId : activeAssigneeIds(taskId)) {
+            if (actorId == assigneeId && validPersonAnchor(assigneeId, departmentId)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** 当前合法负责人身份本身；不含状态前提，供服务层区分为 403 还是 409。 */
+    public boolean isCurrentResponsible(long actorId, Task task) {
+        if (task == null || task.getDepartmentId() == null || task.getResponsibleUserId() == null) {
+            // 空负责人不能被 unbox 成 0；脏数据只安全拒绝，不读时修复。
+            return false;
+        }
+        return isCurrentResponsible(actorId, task.getDepartmentId(), task.getResponsibleUserId());
+    }
+
+    public boolean isCurrentResponsible(long actorId, Integer departmentId,
+                                        long responsibleUserId) {
+        if (departmentId == null || hierarchy.activeDepartment(departmentId).isEmpty()) {
+            return false;
+        }
+        if (criterion(actorId, PermissionOperation.edit) == PermissionCriterion.stp) {
+            return false;
+        }
+        return actorId == responsibleUserId
+                && validPersonAnchor(responsibleUserId, departmentId);
+    }
+
+    /** 当前合法负责人才能维护；已完成、待验收与归档均不是可编辑资源。 */
+    public boolean canEdit(long actorId, Task task) {
+        return task != null
+                && task.getStatus() != TaskStatus.CLOSED
+                && task.getStatus() != TaskStatus.TO_BE_CLOSED
+                && isCurrentResponsible(actorId, task);
+    }
+
+    /** 快照形式，供先锁用户再锁任务的关联写入在锁后复核。 */
+    public boolean canEdit(long actorId, Integer departmentId, long responsibleUserId,
+                           TaskStatus status) {
+        if (departmentId == null || status == null
+                || status == TaskStatus.CLOSED || status == TaskStatus.TO_BE_CLOSED) {
+            return false;
+        }
+        if (hierarchy.activeDepartment(departmentId).isEmpty()) {
+            return false;
+        }
+        if (criterion(actorId, PermissionOperation.edit) == PermissionCriterion.stp) {
+            return false;
+        }
+        return actorId == responsibleUserId
+                && validPersonAnchor(responsibleUserId, departmentId);
+    }
+
+    /** 审核只认当前唯一审核人；状态与查看条件由调用方在同一判定中复核。 */
+    public boolean canReview(long actorId, Task task) {
+        if (task == null || !canView(actorId, task)) {
+            return false;
+        }
+        if (task.getStatus() != TaskStatus.PENDING_REVIEW
+                && task.getStatus() != TaskStatus.TO_BE_CLOSED) {
+            return false;
+        }
+        return reviewers.isCurrentReviewer(actorId, task);
+    }
+
+    public Optional<Long> currentReviewer(Task task) {
+        return reviewers.resolve(task);
+    }
+
+    /** 目标人员日历/视图的人员级授权；不授予任务编辑或审核。 */
+    public boolean canViewPersonCalendar(long actorId, long targetUserId) {
+        if (actorId == targetUserId) {
+            return facts.findPerson(targetUserId).filter(TaskOrganizationFacts.Person::active).isPresent();
+        }
+        TaskOrganizationFacts.Person target = facts.findPerson(targetUserId)
+                .filter(TaskOrganizationFacts.Person::active).orElse(null);
+        if (target == null) {
+            return false;
+        }
+        return hierarchy.personAnchorHit(targetUserId, actorId);
+    }
+
+    /**
+     * 目标人员有效关联的只读 SQL 范围。
+     *
+     * <p>由同一 {@link TaskOrganizationFacts}/{@link OrganizationHierarchy} 事实导出：
+     * 在职根用户位于所有部门之上；普通成员必须已有有效部门节点；无部门候选池、
+     * 停用部门/团队、部门团队错配都不构成目标关联范围。仓储只消费这里的布尔/部门
+     * 参数，不复制另一棵组织树、不读取 rank，也不把目标组织事实落库。
+     */
+    public TargetAssociationScope targetAssociationScope(long targetUserId) {
+        TaskOrganizationFacts.Person target = facts.findPerson(targetUserId).orElse(null);
+        if (target == null || !target.active()) {
+            return TargetAssociationScope.none();
+        }
+        if (OrganizationHierarchy.isRootRole(target.role())) {
+            return TargetAssociationScope.aboveDepartmentScope();
+        }
+        if (target.departmentId() == null || !hierarchy.hasEffectiveAffiliation(target)) {
+            return TargetAssociationScope.none();
+        }
+        return TargetAssociationScope.department(target.departmentId());
+    }
+
+    /** SQL 目标关联范围；{@code valid=false} 时任何目标任务都不应命中。 */
+    public record TargetAssociationScope(boolean valid,
+                                         boolean aboveDepartment,
+                                         Integer departmentId) {
+
+        public TargetAssociationScope {
+            if (!valid) {
+                departmentId = null;
+            }
+        }
+
+        public static TargetAssociationScope none() {
+            return new TargetAssociationScope(false, false, null);
+        }
+
+        public static TargetAssociationScope aboveDepartmentScope() {
+            return new TargetAssociationScope(true, true, null);
+        }
+
+        public static TargetAssociationScope department(Integer departmentId) {
+            return new TargetAssociationScope(true, false, departmentId);
+        }
+    }
+
+    /**
+     * 集合读取范围。由矩阵 task:view 准则与同一组织事实共同导出：
+     * {@code crt} 只取当前负责人，{@code slf} 取本人当前负责/有效关联（根用户跨部门本人范围），
+     * {@code hie}/{@code mng} 取组织树范围，{@code stp}/缺格为空。仓储只消费这里的
+     * 布尔/部门/团队/本人参数，不复制组织树。
+     */
+    public TaskViewScope viewScope(long actorId) {
+        TaskOrganizationFacts.Person actor = facts.findPerson(actorId).orElse(null);
+        if (actor == null || !actor.active()) {
+            return TaskViewScope.none();
+        }
+        PermissionCriterion criterion = criteria.criterion(
+                actor.role(), PermissionOperation.view, PermissionResource.task);
+        if (criterion == PermissionCriterion.stp) {
+            return TaskViewScope.none();
+        }
+        if (criterion == PermissionCriterion.crt) {
+            if (actor.departmentId() == null) {
+                return OrganizationHierarchy.isRootRole(actor.role())
+                        ? TaskViewScope.owner(actorId, null) : TaskViewScope.none();
+            }
+            return hierarchy.hasEffectiveAffiliation(actor)
+                    ? TaskViewScope.owner(actorId, actor.departmentId())
+                    : TaskViewScope.none();
+        }
+        if (criterion == PermissionCriterion.slf) {
+            if (OrganizationHierarchy.isRootRole(actor.role())) {
+                return hierarchy.hasEffectiveAffiliation(actor)
+                        ? TaskViewScope.selfAny(actorId) : TaskViewScope.none();
+            }
+            if (actor.departmentId() == null || !hierarchy.hasEffectiveAffiliation(actor)) {
+                return TaskViewScope.none();
+            }
+            return TaskViewScope.self(actorId, actor.departmentId());
+        }
+        OrganizationHierarchy.CollectionScope scope = hierarchy.collectionScope(actorId);
+        return switch (scope.kind()) {
+            case ALL -> TaskViewScope.all(actorId);
+            case DEPARTMENT -> TaskViewScope.department(actorId, scope.departmentId());
+            case TEAM -> TaskViewScope.team(actorId, scope.departmentId(), scope.teamId(),
+                    facts.activeMemberIdsOfTeam(scope.teamId()));
+            case SELF -> TaskViewScope.self(actorId, scope.departmentId());
+            case NONE -> TaskViewScope.none();
+        };
+    }
+
+    private List<Long> activeAssigneeIds(long taskId) {
+        List<Long> ids = new ArrayList<>();
+        for (TaskUser relation : taskUsers.findByTaskIdAndDisabledFalseOrderByIdAsc(taskId)) {
+            ids.add(relation.getUserId());
+        }
+        return ids;
+    }
+
+    private boolean validPersonAnchor(long personId, int departmentId) {
+        TaskOrganizationFacts.Person person = facts.findPerson(personId).orElse(null);
+        return hierarchy.belongsToDepartmentOrAbove(person, departmentId);
+    }
+
+    /**
+     * 集合读取范围。{@code kind=NONE} 表示一条都不可见；其余分支由仓储使用同一
+     * 部门/团队/本人谓词，避免取回后再筛导致分页与 total 错位。
+     */
+    public record TaskViewScope(boolean allowed,
+                                Kind kind,
+                                long actorId,
+                                Integer departmentId,
+                                Integer teamId,
+                                List<Long> teamMemberIds) {
+
+        public enum Kind {
+            ALL, DEPARTMENT, TEAM, SELF, SELF_ANY, OWNER, NONE
+        }
 
         public TaskViewScope {
-            creatorIds = List.copyOf(creatorIds);
-            associatedUserIds = List.copyOf(associatedUserIds);
+            teamMemberIds = teamMemberIds == null ? List.of() : List.copyOf(teamMemberIds);
         }
 
-        static TaskViewScope all() {
-            return new TaskViewScope(true, true, List.of(), List.of());
+        public static TaskViewScope all(long actorId) {
+            return new TaskViewScope(true, Kind.ALL, actorId, null, null, List.of());
         }
 
-        static TaskViewScope none() {
-            return new TaskViewScope(false, false, List.of(), List.of());
+        public static TaskViewScope department(long actorId, int departmentId) {
+            return new TaskViewScope(true, Kind.DEPARTMENT, actorId, departmentId, null, List.of());
         }
 
-        static TaskViewScope limited(List<Long> creatorIds, List<Long> associatedUserIds) {
-            return new TaskViewScope(false, true, creatorIds, associatedUserIds);
+        public static TaskViewScope team(long actorId, int departmentId, int teamId,
+                                         List<Long> memberIds) {
+            return new TaskViewScope(true, Kind.TEAM, actorId, departmentId, teamId, memberIds);
         }
 
-        /** 操作者本人的关联是否足以看见任务；`hie` 与 `slf` 为真，`crt` 为假。 */
+        public static TaskViewScope self(long actorId, int departmentId) {
+            return new TaskViewScope(true, Kind.SELF, actorId, departmentId, null, List.of());
+        }
+
+        public static TaskViewScope selfAny(long actorId) {
+            return new TaskViewScope(true, Kind.SELF_ANY, actorId, null, null, List.of());
+        }
+
+        public static TaskViewScope owner(long actorId, Integer departmentId) {
+            return new TaskViewScope(true, Kind.OWNER, actorId, departmentId, null, List.of());
+        }
+
+        public static TaskViewScope none() {
+            return new TaskViewScope(false, Kind.NONE, 0L, null, null, List.of());
+        }
+
+        public boolean unrestricted() {
+            return kind == Kind.ALL;
+        }
+
         public boolean associationOf(long userId) {
-            return associatedUserIds.contains(userId);
+            return userId == actorId && kind != Kind.NONE;
         }
     }
 }

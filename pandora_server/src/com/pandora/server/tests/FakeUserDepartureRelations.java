@@ -13,7 +13,7 @@ final class FakeUserDepartureRelations implements UserDepartureRelationsPort {
     private final List<Long> reconciled = new ArrayList<>();
 
     @Override
-    public void cascadeDeparture(long userId) {
+    public void cascadeDeparture(long userId, long actorId) {
         cascaded.add(userId);
     }
 

@@ -33,10 +33,10 @@ class InformationalNotificationTest {
             journals, access, comments, rules);
 
     Task task() {
-        Task t = Task.create("task", "body", 5L, now, now.plusSeconds(3600), TaskStatus.PENDING_REVIEW, now);
+        Task t = Task.create("task", "body", 5L, 100, 5L, now, now.plusSeconds(3600), TaskStatus.PENDING_REVIEW, now);
         ReflectionTestUtils.setField(t, "id", 71L);
         t.setActiveRequestNotificationId(88L);
-        when(tasks.findByIdAndDisabledFalse(71L)).thenReturn(Optional.of(t));
+        when(tasks.findById(71L)).thenReturn(Optional.of(t));
         when(events.save(any())).thenAnswer(i -> {
             Notification n = i.getArgument(0);
             ReflectionTestUtils.setField(n, "id", 101L);

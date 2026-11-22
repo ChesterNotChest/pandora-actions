@@ -1,16 +1,19 @@
 package com.pandora.server.services;
 
 import com.pandora.server.repositories.TagRepository;
+import com.pandora.server.repositories.TagTargetRepository;
 import com.pandora.server.requests.*;
 import com.pandora.server.schema.*;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 import java.util.*;
 
 @Service
 public class TagService {
     private final TagRepository tags;
+    private final TagTargetRepository tagTargets;
     private final TargetAccess targets;
     private final AdminAuditRecorder audit;
 
@@ -26,14 +29,15 @@ public class TagService {
 
     /** 既有直接构造测试兼容；生产装配使用带审计的构造器。 */
     @Deprecated
-    public TagService(TagRepository tags, TargetAccess targets) {
-        this(tags, targets, AdminAuditRecorder.NOOP, null);
+    public TagService(TagRepository tags, TagTargetRepository tagTargets, TargetAccess targets) {
+        this(tags, tagTargets, targets, AdminAuditRecorder.NOOP, null);
     }
 
     @Autowired
-    public TagService(TagRepository tags, TargetAccess targets, AdminAuditRecorder audit,
-                      TaskReviewReopener taskReview) {
-        this.tags = tags; this.targets = targets; this.audit = audit; this.taskReview = taskReview;
+    public TagService(TagRepository tags, TagTargetRepository tagTargets, TargetAccess targets,
+                      AdminAuditRecorder audit, TaskReviewReopener taskReview) {
+        this.tags = tags; this.tagTargets = tagTargets; this.targets = targets;
+        this.audit = audit; this.taskReview = taskReview;
     }
 
     @Transactional(readOnly = true)
@@ -97,7 +101,7 @@ public class TagService {
             founder(actor); Tag tag = tags.lock(id).orElseThrow(BusinessException::notFound);
             AuditSnapshot before = AuditSnapshots.tag(tag);
             failure = failure.withBefore(before);
-            tag.disable(); tags.disableRelations(id);
+            tag.disable(); tagTargets.disableRelations(id);
             audit.record(actor.id(), AuditAction.TAG_DISABLE, id,
                     before, AuditSnapshots.tag(tag));
         } catch (RuntimeException ex) {
@@ -115,10 +119,10 @@ public class TagService {
     @Transactional(readOnly = true)
     public List<TagView> selected(PermissionEvaluator.UserFact actor, TargetType type, long id) {
         targets.require(actor, type, id, false, false);
-        return tags.forTargets(type, List.of(id)).getOrDefault(id, List.of());
+        return tagTargets.forTargets(type, List.of(id)).getOrDefault(id, List.of());
     }
 
-    @Transactional
+    @Transactional(isolation = Isolation.READ_COMMITTED)
     public List<TagView> mark(PermissionEvaluator.UserFact actor, TargetType type, long id,
                               long tagId, boolean add) {
         AuditEvent failure = AuditEvent.failure(actor.id(),
@@ -128,7 +132,7 @@ public class TagService {
         try {
             Tag tag = tags.lock(tagId).orElseThrow(BusinessException::notFound);
             targets.require(actor, type, id, true, true);
-            List<TagTarget> relations = tags.lockRelations(type, id);
+            List<TagTarget> relations = tagTargets.lockRelations(type, id);
             TagTarget existing = relations.stream().filter(r -> r.getTagId() == tagId).findFirst().orElse(null);
             boolean selectedBefore = existing != null && !existing.isDisabled();
             AuditSnapshot before = AuditSnapshot.of("tagName", tag.getContent())
@@ -137,7 +141,7 @@ public class TagService {
             boolean changed = false;
             if (add && (existing == null || existing.isDisabled())) {
                 long order = Math.addExact(relations.stream().mapToLong(TagTarget::getSelectionOrder).max().orElse(0), 1);
-                if (existing == null) tags.save(new TagTarget(tagId, type, id, order)); else existing.restore(order);
+                if (existing == null) tagTargets.save(new TagTarget(tagId, type, id, order)); else existing.restore(order);
                 changed = true;
             } else if (!add && existing != null && !existing.isDisabled()) {
                 existing.disable();
@@ -151,13 +155,13 @@ public class TagService {
             }
             // 修正编排末位（D8）：任务标签实际变更经统一端口刷新收件关系（受影响人员由端口定位）。
             if (changed && type == TargetType.TASK && factCorrection != null) {
-                factCorrection.taskWritten(id);
+                factCorrection.taskWritten(id, actor.id());
             }
             AuditAction action = add ? AuditAction.TAG_TARGET_ADD : AuditAction.TAG_TARGET_REMOVE;
             audit.record(actor.id(), action, auditTarget(type), id, AuditRelatedType.TAG, tagId,
                     before, AuditSnapshot.of("tagName", tag.getContent())
                             .put("selected", add));
-            return tags.forTargets(type, List.of(id)).getOrDefault(id, List.of());
+            return tagTargets.forTargets(type, List.of(id)).getOrDefault(id, List.of());
         } catch (RuntimeException ex) {
             audit.failure(failure, ex);
             throw ex;

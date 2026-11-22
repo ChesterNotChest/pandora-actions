@@ -26,8 +26,9 @@ public interface UserDepartureRelationsPort {
      * 清理指定用户的全部组织与任务关系引用。
      *
      * @param userId 已通过离职用例授权并持有用户行锁的用户标识
+     * @param actorId 实际触发本次离职清理的操作者，用于 D8 顺延版本审计
      */
-    void cascadeDeparture(long userId);
+    void cascadeDeparture(long userId, long actorId);
 
     /**
      * 用户职位或授权事实变化后，按当前权限矩阵重算其关系可见性。

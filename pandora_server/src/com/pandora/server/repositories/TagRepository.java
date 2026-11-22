@@ -51,28 +51,4 @@ public class TagRepository {
                 .setLockMode(LockModeType.PESSIMISTIC_WRITE)
                 .getResultList();
     }
-    public List<TagTarget> lockRelations(TargetType type, long targetId) {
-        return em.createQuery("select r from TagTarget r where r.targetType=:type and r.targetId=:id order by r.selectionOrder,r.id", TagTarget.class)
-                .setParameter("type", type).setParameter("id", targetId)
-                .setLockMode(LockModeType.PESSIMISTIC_WRITE).getResultList();
-    }
-    public void save(TagTarget relation) { em.persist(relation); }
-    public void disableRelations(long tagId) {
-        em.createQuery("update TagTarget r set r.disabled=true where r.tagId=:id")
-                .setParameter("id", tagId).executeUpdate();
-    }
-    /** 单次按当前页目标批量投影；不加载目标实体，也不复制标签定义。 */
-    public Map<Long, List<TagView>> forTargets(TargetType type, Collection<Long> targetIds) {
-        if (targetIds.isEmpty()) return Map.of();
-        Map<Long, List<TagView>> result = new HashMap<>();
-        for (Object[] row : em.createQuery("select r.targetId,t.id,t.content,t.colorTagHex from TagTarget r, Tag t "
-                + "where r.tagId=t.id and r.targetType=:type and r.targetId in :ids "
-                + "and r.disabled=false and t.disabled=false order by r.selectionOrder,r.id", Object[].class)
-                .setParameter("type", type).setParameter("ids", targetIds).getResultList()) {
-            result.computeIfAbsent((Long) row[0], ignored -> new ArrayList<>())
-                    .add(new TagView((Long) row[1], (String) row[2], (String) row[3]));
-        }
-        result.replaceAll((id, tags) -> List.copyOf(tags));
-        return result;
-    }
 }

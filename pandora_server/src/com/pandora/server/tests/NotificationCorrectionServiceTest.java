@@ -130,7 +130,7 @@ class NotificationCorrectionServiceTest {
         when(result.getEventType()).thenReturn(NotificationEventType.TASK_REVIEW_APPROVED);
         Notification assigned = event(206L);
         when(assigned.getEventType()).thenReturn(NotificationEventType.TASK_ASSIGNED);
-        when(tasks.findByIdAndDisabledFalse(71L)).thenReturn(Optional.of(mock(com.pandora.server.schema.Task.class)));
+        when(tasks.findById(71L)).thenReturn(Optional.of(mock(com.pandora.server.schema.Task.class)));
         when(events.findByTarget("TASK", 71L)).thenReturn(List.of(request, result, assigned));
         when(facts.idsWithRoles(any())).thenReturn(java.util.Set.of(2L, 3L));
         when(rules.deliverable(2L, request)).thenReturn(true);
@@ -150,7 +150,7 @@ class NotificationCorrectionServiceTest {
     }
 
     @Test void archivedTaskIsSkippedByTaskLevelRefresh() {
-        when(tasks.findByIdAndDisabledFalse(71L)).thenReturn(Optional.empty());
+        when(tasks.findById(71L)).thenReturn(Optional.empty());
 
         service.refreshForTask(71L);
 

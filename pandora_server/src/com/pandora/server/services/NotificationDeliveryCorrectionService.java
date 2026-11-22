@@ -121,7 +121,7 @@ public class NotificationDeliveryCorrectionService {
         if (taskId <= 0) {
             throw new IllegalArgumentException("任务标识无效");
         }
-        if (tasks.findByIdAndDisabledFalse(taskId).isEmpty()) {
+        if (tasks.findById(taskId).isEmpty()) {
             return;
         }
         for (Notification event : events.findByTarget(TargetType.TASK.name(), taskId)) {

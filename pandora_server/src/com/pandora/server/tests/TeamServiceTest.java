@@ -694,7 +694,7 @@ class TeamServiceTest {
 
         assertThat(team.getStatus()).isEqualTo(RecordStatus.DISABLED);
         verify(teamRepository).save(team);
-        verify(relationLifecycle).disableTeamRelationsForTeam(21);
+        verify(relationLifecycle).disableTeamRelationsForTeam(21, OPERATOR_ID);
     }
 
     @Test

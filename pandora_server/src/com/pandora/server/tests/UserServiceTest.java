@@ -1546,11 +1546,11 @@ class UserServiceTest {
 
         userService.update(actor(admin), staff.getId(),
                 new UserDtos.UpdateRequest(null, null, null, "团队长", null, null));
-        verify(port).userFactChanged(java.util.List.of(staff.getId()));
+        verify(port).userFactChanged(java.util.List.of(staff.getId()), admin.getId());
 
         // 姓名等非职位变更不触发修正编排。
         userService.update(actor(admin), staff.getId(),
                 new UserDtos.UpdateRequest("新姓名", null, null, null, null, null));
-        verify(port, times(1)).userFactChanged(any());
+        verify(port, times(1)).userFactChanged(any(), org.mockito.ArgumentMatchers.anyLong());
     }
 }

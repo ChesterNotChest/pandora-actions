@@ -2,7 +2,6 @@ package com.pandora.server.adapters;
 
 import com.pandora.server.ports.UserDepartureRelationsPort;
 import com.pandora.server.repositories.DepartmentRepository;
-import com.pandora.server.repositories.TaskUserRepository;
 import com.pandora.server.repositories.TeamRepository;
 import com.pandora.server.repositories.UserDepartmentRepository;
 import com.pandora.server.repositories.UserTeamRepository;
@@ -22,7 +21,8 @@ import java.util.TreeSet;
  * <ol>
  *   <li>先按「部门标识升序」锁住所有相关用户—部门、负责部门、团队所属部门；</li>
  *   <li>再按「团队标识升序」锁住用户加入或负责的全部团队；</li>
- *   <li>最后清团队负责人、停用有效团队成员与任务关系、清部门负责人、停用部门成员关系。</li>
+ *   <li>最后清团队负责人、停用有效团队成员、清部门负责人、停用部门成员关系；
+ *       任务关联保留，由任务权限动态判定当前有效锚点。</li>
  * </ol>
  * 锁序与组织新增/任命路径一致（用户 → 部门 → 团队），不允许先锁部门再锁用户。
  *
@@ -38,7 +38,6 @@ public class UserDepartureRelationsAdapter implements UserDepartureRelationsPort
     private final TeamRepository teams;
     private final UserDepartmentRepository userDepartments;
     private final UserTeamRepository userTeams;
-    private final TaskUserRepository taskUsers;
     private final RelationLifecycleService relationLifecycle;
     private final com.pandora.server.ports.OrganizationFactCorrection factCorrection;
 
@@ -46,21 +45,19 @@ public class UserDepartureRelationsAdapter implements UserDepartureRelationsPort
                                          TeamRepository teams,
                                          UserDepartmentRepository userDepartments,
                                          UserTeamRepository userTeams,
-                                         TaskUserRepository taskUsers,
                                          RelationLifecycleService relationLifecycle,
                                          com.pandora.server.ports.OrganizationFactCorrection factCorrection) {
         this.departments = departments;
         this.teams = teams;
         this.userDepartments = userDepartments;
         this.userTeams = userTeams;
-        this.taskUsers = taskUsers;
         this.relationLifecycle = relationLifecycle;
         this.factCorrection = factCorrection;
     }
 
     @Override
     @Transactional(propagation = Propagation.MANDATORY)
-    public void cascadeDeparture(long userId) {
+    public void cascadeDeparture(long userId, long actorId) {
         if (userId <= 0) {
             throw new IllegalArgumentException("用户标识无效");
         }
@@ -90,12 +87,11 @@ public class UserDepartureRelationsAdapter implements UserDepartureRelationsPort
         // 端点停用的自动级联统一置 disabled，保留关系行；手动移除才物理删除。
         teams.clearLeaderByLeaderId(userId);
         userTeams.disableActiveByUserId(userId);
-        taskUsers.disableActiveByUserId(userId);
         departments.clearLeaderByLeaderId(userId);
         userDepartments.disableActiveByUserId(
                 userId, RecordStatus.ENABLED, RecordStatus.DISABLED);
         // 编排末位经统一修正端口：不在职人员跳过补齐，保持编排完整性（幂等）。
-        factCorrection.userDeparted(userId);
+        factCorrection.userDeparted(userId, actorId);
     }
 
     @Override

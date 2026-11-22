@@ -34,7 +34,7 @@ class TaskNotificationServiceTest {
             journals, targetAccess, comments, rules);
 
     Task task() {
-        Task task = Task.create("private task", "body", 5L, now, now.plusSeconds(3600),
+        Task task = Task.create("private task", "body", 5L, 100, 5L, now, now.plusSeconds(3600),
                 TaskStatus.PENDING_REVIEW, now);
         ReflectionTestUtils.setField(task, "id", 71L);
         task.nextNotificationRevision();
@@ -57,20 +57,16 @@ class TaskNotificationServiceTest {
     }
     @Test void requestRequiresActiveProcessingAndViewingRights() {
         Task t = task(); saveEvents();
-        when(facts.idsWithRoles(any())).thenReturn(Set.of(1L, 2L, 3L, 4L));
         active(1); active(2); active(3);
-        // Candidate enumeration must not hard-code which roles may ever review.
-        when(permission.canReview(1, 5)).thenReturn(true);
-        when(permission.canReview(2, 5)).thenReturn(true);
-        when(permission.canView(1, 71, 5)).thenReturn(true);
-        when(permission.canView(3, 71, 5)).thenReturn(true);
+        // 请求只投当前唯一审核人；不再枚举角色或按 creatorId 猜测审核资格。
+        when(permission.currentReviewer(t)).thenReturn(Optional.of(1L));
+        when(targetAccess.canView(new UserFact(1L,Role.TEAM_LEAD),TargetType.TASK,71)).thenReturn(true);
         service.publishTaskEvent(t, NotificationEventType.TASK_REVIEW_REQUESTED, 5, null);
         ArgumentCaptor<Iterable<NotificationUser>> capture = ArgumentCaptor.forClass(Iterable.class);
         verify(inbox).saveAll(capture.capture());
         List<Long> ids = new ArrayList<>();
         capture.getValue().forEach(r -> ids.add(r.getUserId()));
         assertEquals(List.of(1L), ids);
-        verify(facts).idsWithRoles(EnumSet.allOf(Role.class));
     }
     @Test void replayBackfillsNewlyEligibleRecipientsWithoutRewritingExistingRows() {
         Task t = task(); Notification n = event(t, NotificationEventType.TASK_REVIEW_REQUESTED);
@@ -78,11 +74,9 @@ class TaskNotificationServiceTest {
                 .thenReturn(Optional.of(n));
         // 幂等重放：按当前规则为当前新合格者补齐缺失关系（insert-if-absent）；
         // 已有关系与读态、个人删除、处理结果不改写，不再合格者由请求时资格派生退出。
-        when(facts.idsWithRoles(any())).thenReturn(Set.of(1L, 2L));
         active(1); active(2);
-        when(permission.canReview(1, 5)).thenReturn(false);
-        when(permission.canReview(2, 5)).thenReturn(true);
-        when(permission.canView(2, 71, 5)).thenReturn(true);
+        when(permission.currentReviewer(t)).thenReturn(Optional.of(2L));
+        when(targetAccess.canView(new UserFact(2L,Role.TEAM_LEAD),TargetType.TASK,71)).thenReturn(true);
         when(inbox.findByNotificationIdAndUserId(101L, 2L)).thenReturn(Optional.empty());
         assertSame(n, service.publishTaskEvent(t,n.getEventType(),5,null));
         ArgumentCaptor<Iterable<NotificationUser>> capture = ArgumentCaptor.forClass(Iterable.class);
@@ -100,7 +94,7 @@ class TaskNotificationServiceTest {
         when(events.findByTargetTypeAndTargetIdAndTaskRevisionAndEventType("TASK",71,2,n.getEventType()))
                 .thenReturn(Optional.of(n));
         // 时点型事件重放只补本次合法新增的关联人候选，不按当前身份重算扩大。
-        when(tasks.findByIdAndDisabledFalse(71L)).thenReturn(Optional.of(t));
+        when(tasks.findById(71L)).thenReturn(Optional.of(t));
         active(7);
         when(targetAccess.canView(new UserFact(7L,Role.TEAM_LEAD),TargetType.TASK,71)).thenReturn(true);
         when(inbox.findByNotificationIdAndUserId(102L,7L)).thenReturn(Optional.empty());
@@ -130,7 +124,7 @@ class TaskNotificationServiceTest {
         n.resolve(NotificationResolution.APPROVED,1L,"sensitive handler",now,"approved");
         when(events.findById(101L)).thenReturn(Optional.of(n));
         when(inbox.findByNotificationIdAndUserId(101,2)).thenReturn(Optional.of(new NotificationUser(101,2,now)));
-        when(tasks.findByIdAndDisabledFalse(71L)).thenReturn(Optional.of(t));
+        when(tasks.findById(71L)).thenReturn(Optional.of(t));
         // 收件关系仍在，但收件人不在职（事实缺失）：资格派生拒绝而非脱敏放行，读态不改写。
         assertEquals(ErrorCode.FORBIDDEN, assertThrows(ApiException.class,
                 () -> service.detail(2,101)).getCode());

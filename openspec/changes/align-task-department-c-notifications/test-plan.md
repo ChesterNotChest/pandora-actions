@@ -1,6 +1,6 @@
 # Test Plan
 
-定位与断言已随实现（PR #89）核实；拆分时的计划定位已替换为真实测试方法。负责人语义在 A/B 落地 `responsible_user_id` 前，结果候选与顺延相关判定以创建者代理为未完成状态（见 tasks.md 第 1 项未完成依赖标注），对应场景注明；依赖 A/B 的场景仅保留 Coverage note，不虚报已验证。
+定位与断言已随实现（PR #89）核实；拆分时的计划定位已替换为真实测试方法。合并 dev 后已消费 A 的 `responsible_user_id` 与 B 的 `TaskReviewerResolver`/`TaskResponsibleSuccession`，结果候选改为当前负责人、请求候选改为当前唯一审核人，不再使用创建者代理或 `canReview(creatorId)` 旧口径；没有单独测试落点的跨分工场景仍只保留 Coverage note，不虚报已验证。
 
 ## backend--notification
 
@@ -26,14 +26,14 @@
 - Test/check:
   - [x] pandora_server/src/com/pandora/server/tests/OrganizationAccessEndToEndMysqlTest.java::notificationsFollowRealOrganizationScopeAndKeepHistoricalMembership（投递段）
   - [x] pandora_server/src/com/pandora/server/tests/TaskNotificationServiceTest.java::requestRequiresActiveProcessingAndViewingRights
-- Assertion scope: 请求只投给按当前 canReview∧canView 判定的处理候选（团队长、部门老总等，管理员经默认从属事实）；无查看权或非候选者不建立关系。
-- Coverage note: 「唯一审核人」的完整唯一性在 A/B 的负责人模型落地后由同一谓词收窄，当前以创建者代理为未完成依赖状态（见 tasks.md 第 1 项），不声明语义等价。
+- Assertion scope: 请求只投给当前唯一审核人（B 的 `TaskReviewerResolver` 只读解析）且通过目标查看的人；同部门其他负责人、历史创建人或仅有查看权的关联人不建立请求关系。
+- Coverage note: 唯一性的底层解析与顺延由 B 实现/测试；本变更只消费其只读结果，不重复实现，也不以通知层角色名单替代。
 
 #### Scenario: 结果接收者去重
 
 - Test/check:
   - [x] pandora_server/src/com/pandora/server/tests/TaskNotificationServiceTest.java::resultsDeduplicateCreatorAndOnlyNotifyActiveVisibleAssociates
-- Assertion scope: 结果候选（当前负责人=创建者代理 ∪ 有效关联人）去重；失去查看权者不新增本次关系，既有历史行保留但不提供列表条目、详情或未读资格。
+- Assertion scope: 结果候选（当前 `responsible_user_id` ∪ 有效关联人）去重；失去查看权者不新增本次关系，既有历史行保留但不提供列表条目、详情或未读资格。
 
 #### Scenario: 没有合法处理人
 
@@ -46,7 +46,7 @@
 - Test/check:
   - [x] pandora_server/src/com/pandora/server/tests/TaskAutomaticApprovalNotificationTest.java::automaticApprovalUsesResultRecipientsAndNeverNeedsProcessing
   - [x] pandora_server/src/com/pandora/server/tests/TaskNotificationServiceTest.java::resultsDeduplicateCreatorAndOnlyNotifyActiveVisibleAssociates
-- Assertion scope: 自审不生成请求；结果候选包含实际操作者本人（创建者代理）与有效关联人，去重后各一条，结果不排除作者。
+- Assertion scope: 自审不生成请求；结果候选包含实际操作者本人（其当前负责人身份）与有效关联人，去重后各一条，结果不排除作者。
 
 #### Scenario: 免审重新提交隔离旧轮次
 
@@ -56,7 +56,7 @@
 
 #### Scenario: 历史创建人不是结果收件人 / 负责人顺延后请求改投新审核人 / 创始人经部门锚点收到管理员任务的审核请求
 
-- Coverage note: 依赖 A/B 的 `responsible_user_id`、负责人顺延写命令与部门锚点查看（未完成依赖，见 tasks.md 第 1/3 项）；本变更的刷新入口与派生谓词为其末位承接点，A/B 落地后由同一谓词自动对齐，不提前实现。
+- Coverage note: `responsible_user_id`、负责人顺延与部门锚点查看由 A/B 提供；本变更的刷新入口与派生谓词消费这些权威事实。此处保留 Coverage note，不把跨功能组合场景冒充单一测试已覆盖。
 
 ### Requirement: 历史通知收件关系按当前权限刷新
 
@@ -85,7 +85,7 @@
 
 - Test/check:
   - [x] pandora_server/src/com/pandora/server/tests/NotificationMysqlTest.java::taskCommentPersistsRecipientsWithoutChangingOpenRequest
-- Assertion scope: 收件候选为当前负责人（创建者代理）、有效关联人和历史有效评论作者（去重、排除本次作者），失效关联人不新增；候选人须通过当前查看/在职/个人删除过滤。
+- Assertion scope: 收件候选为当前负责人、有效关联人和历史有效评论作者（去重、排除本次作者），失效关联人不新增；候选人须通过当前查看/在职/个人删除过滤。
 
 #### Scenario: 只读目标产生评论通知
 
@@ -109,7 +109,7 @@
   - [x] pandora_server/src/com/pandora/server/tests/NotificationMysqlTest.java::exemptContentAssigneeAndTagEditsEachApproveOnce
   - [x] pandora_server/src/com/pandora/server/tests/NotificationMysqlTest.java::exemptNoOpContentAssigneeAndTagEditsDoNotNotify
   - [x] pandora_server/src/com/pandora/server/tests/NotificationMysqlTest.java::exemptResubmissionApprovesWithoutReopeningOldRequest
-- Assertion scope: 每次实际业务变更产生一条通过结果，按当前负责人（创建者代理）与有效关联人投递；无变化不产生事件；旧请求不再可处理。
+- Assertion scope: 每次实际业务变更产生一条通过结果，按当前负责人与有效关联人投递；无变化不产生事件；旧请求不再可处理。
 
 #### Scenario: 即时通过通知失败回滚
 
@@ -131,7 +131,7 @@
 
 #### Scenario: 顺延不产生自审结果
 
-- Coverage note: 顺延为 B 的写命令（未完成依赖，见 tasks.md 第 3 项）；A/B 落地后经本变更刷新入口只刷新收件资格，不产生结果事件。
+- Coverage note: 顺延由 B 的 `TaskResponsibleSuccession` 实现并在 D8 端口内调用；本变更只在其后刷新收件资格，不产生结果事件。该“顺延不产生自审结果”的端到端组合由 B 的顺延测试与 C 的刷新测试共同覆盖，不单列为 C 方法。
 
 ### Requirement: 接收规则复用权威权限与关系事实
 
@@ -143,7 +143,7 @@
   - [x] pandora_server/src/com/pandora/server/tests/NotificationDeliveryRulesTest.java::resultCandidatesExcludeCommentOnlyParticipants
   - [x] pandora_server/src/com/pandora/server/tests/NotificationDeliveryRulesTest.java::commentEventsExcludeAuthorAndKeepCreatorAssociatesAndParticipants
   - [x] pandora_server/src/com/pandora/server/tests/NotificationDeliveryRulesTest.java::timePointEventsKeepRelationAsHistoricalCredential
-- Assertion scope: 新事件与刷新按同一原子 canReview∧canView 判定，不被通知层复制的角色名单覆盖；第二步细筛按事件类型拆分——结果候选只有创建者 ∪ 有效关联人（不含评论参与者、不排除自审作者），评论候选为创建者 ∪ 有效关联人 ∪ 历史评论作者并排除本次作者，时点型事件凭既有关系为历史候选凭据；历史事件保留读态。
+- Assertion scope: 新事件与刷新按同一原子“先查看、再事件细筛”判定，不被通知层复制的角色名单覆盖；请求只认当前唯一审核人，结果候选只有当前负责人 ∪ 有效关联人（不含评论参与者、不排除自审作者），评论候选为当前负责人 ∪ 有效关联人 ∪ 历史评论作者并排除本次作者，时点型事件凭既有关系为历史候选凭据；历史事件保留读态。
 
 #### Scenario: 四类事件分别细筛且不扩大查看权
 
@@ -261,7 +261,7 @@
 - Test/check:
   - [x] pandora_server/src/com/pandora/server/tests/NotificationDeliveryMysqlTest.java::roleChangeBackfillsOpenRequestAndDerivedReadingFollowsEligibility（任命前拒绝段）
   - [x] pandora_server/src/com/pandora/server/tests/NotificationDeliveryMysqlTest.java::ordinaryReadNeverWritesNotificationRelations
-- Assertion scope: 无关系者知道 id 也不放行；不因请求建立或恢复关系，不返回脱敏详情或历史读态；请求式读取（读取门）不补建收件关系、不更新资格、不顺延、不创建事件——通知刷新只由业务写命令经统一修正端口触发。
+- Assertion scope: 无关系者知道 id 也不放行；不因请求建立或恢复关系，不返回脱敏详情或历史读态；请求式读取不补建收件关系、不更新资格、不顺延、不创建事件——通知刷新只由业务写命令经统一修正端口触发。
 
 #### Scenario: 资源失权时历史关系不提供回退
 
@@ -290,7 +290,7 @@
   - [x] pandora_server/src/com/pandora/server/tests/NotificationDeliveryMysqlTest.java::roleChangeBackfillsOpenRequestAndDerivedReadingFollowsEligibility（任命段）
   - [x] pandora_server/src/com/pandora/server/tests/NotificationCorrectionServiceTest.java::backfillsOpenRequestForNewlyEligibleRecipient
 - Assertion scope: 仅对开放审核/验收请求按当前合格审核人为新合格者增补收件关系（deliveredAt=刷新时刻），已读与处理状态不被重置；结果、评论与历史关联事件不因该人员变化重建收件关系。
-  - Coverage note：候选判定为「当前唯一审核人」的权威解析依赖 B 端口，落地前以发布合同同一候选枚举（canReview ∧ canView）代为输入，属未完成依赖（见 tasks.md 第 3 项）。
+  - Coverage note：候选判定为「当前唯一审核人」，由 B 的 `TaskReviewerResolver` 提供；C 只消费只读解析结果，不复制审核树。该跨功能组合不单列为 C 方法。
 
 #### Scenario: 任务变化刷新关联通知
 
@@ -348,7 +348,7 @@
 
 #### Scenario: 负责人顺延切换现有请求收件资格
 
-- Coverage note: 顺延为 B 的写命令（未完成依赖，见 tasks.md 第 3 项）；A/B 落地后由本变更刷新入口在编排末位承接，同一开放请求的收件资格随当前唯一审核人切换。当前以任命/失权/恢复三段（roleChangeBackfillsOpenRequestAndDerivedReadingFollowsEligibility）覆盖等价的资格增减语义。
+- Coverage note: 顺延由 B 的 `TaskResponsibleSuccession` 提供，D8 端口在通知刷新前调用；同一开放请求的收件资格随当前唯一审核人切换。C 侧以任命/失权/恢复三段（roleChangeBackfillsOpenRequestAndDerivedReadingFollowsEligibility）覆盖资格增减语义，不重复实现顺延。
 
 ### Requirement: 归档不触发通知且访问沿用现有权限
 

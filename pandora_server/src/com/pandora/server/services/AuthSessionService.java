@@ -1,6 +1,5 @@
 package com.pandora.server.services;
 
-import com.pandora.server.repositories.AuthSessionRefreshRepository;
 import com.pandora.server.repositories.AuthSessionRepository;
 import com.pandora.server.schema.AuthChannel;
 import com.pandora.server.schema.AuthSession;
@@ -19,10 +18,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.Base64;
 import java.util.HexFormat;
-import java.util.Map;
 import java.util.Optional;
-import java.util.Set;
-import java.util.concurrent.ConcurrentHashMap;
 import java.util.regex.Pattern;
 
 /**
@@ -55,48 +51,24 @@ public class AuthSessionService implements SessionRevocation {
     private static final String BEARER_PREFIX = "Bearer ";
 
     private final AuthSessionRepository sessions;
-    private final AuthSessionRefreshRepository refreshes;
     private final Clock clock;
     private final Duration accessTtl;
     private final SecureRandom random = new SecureRandom();
 
     /**
-     * 无刷新仓储时的进程内索引；只用于单元测试与手工构造，生产注入仓储后
-     * 不读取这些映射。生产重启后长期会话必须由数据库恢复，不能依赖此索引。
-     */
-    private final Map<String, String> localRefreshAnchors = new ConcurrentHashMap<>();
-    private final Map<String, Set<String>> localRefreshFamilies = new ConcurrentHashMap<>();
-
-    /**
-     * 生产构造器：刷新凭据查询由独立仓储提供。
+     * 生产/单测构造器：访问与刷新凭据都由唯一 auth_session 仓储提供。
      */
     @Autowired
     public AuthSessionService(
             AuthSessionRepository sessions,
-            AuthSessionRefreshRepository refreshes,
             Clock clock,
             @Value("${pandora.auth.session-seconds:28800}") long sessionSeconds) {
         if (sessionSeconds <= 0) {
             throw new IllegalArgumentException("会话有效期必须为正数");
         }
         this.sessions = sessions;
-        this.refreshes = refreshes;
         this.clock = clock;
         this.accessTtl = Duration.ofSeconds(sessionSeconds);
-    }
-
-    /**
-     * 兼容既有单元测试与手工构造的构造器。
-     *
-     * <p>没有刷新仓储时，服务只在当前进程内维护刷新锚点与同族摘要索引，
-     * 以便测试验证刷新/退出合同；进程重启后不保留，生产必须使用注入仓储
-     * 的构造器。签发、解析、过期与撤销的判定口径与生产一致。
-     */
-    public AuthSessionService(
-            AuthSessionRepository sessions,
-            Clock clock,
-            long sessionSeconds) {
-        this(sessions, null, clock, sessionSeconds);
     }
 
     /**
@@ -125,12 +97,6 @@ public class AuthSessionService implements SessionRevocation {
                 now.plus(accessTtl),
                 refreshDigest);
         sessions.save(session);
-        if (refreshDigest != null && refreshes == null) {
-            localRefreshAnchors.put(refreshDigest, tokenDigest);
-            localRefreshFamilies
-                    .computeIfAbsent(refreshDigest, ignored -> ConcurrentHashMap.newKeySet())
-                    .add(tokenDigest);
-        }
         return new IssuedSession(token, refreshToken, session);
     }
 
@@ -171,20 +137,7 @@ public class AuthSessionService implements SessionRevocation {
      * 刷新刚插入的行，只要家族中任何一行已撤销，刷新与后续访问都不能继续。
      */
     private boolean familyRevoked(String refreshDigest) {
-        if (refreshes != null) {
-            return refreshes.existsByRefreshDigestAndRevokedTrue(refreshDigest);
-        }
-        Set<String> family = localRefreshFamilies.get(refreshDigest);
-        if (family == null) {
-            return false;
-        }
-        for (String member : family) {
-            Optional<AuthSession> stored = sessions.findById(member);
-            if (stored.isPresent() && stored.get().isRevoked()) {
-                return true;
-            }
-        }
-        return false;
+        return sessions.existsByRefreshDigestAndRevokedTrue(refreshDigest);
     }
 
     /**
@@ -213,11 +166,8 @@ public class AuthSessionService implements SessionRevocation {
         if (familyRevoked(refreshDigest)) {
             return Optional.empty();
         }
-        Optional<AuthSession> anchor = refreshes != null
-                ? refreshes.findFirstByRefreshDigestOrderByIssuedAtAscTokenDigestAsc(
-                        refreshDigest)
-                : Optional.ofNullable(localRefreshAnchors.get(refreshDigest))
-                        .flatMap(sessions::findById);
+        Optional<AuthSession> anchor =
+                sessions.findFirstByRefreshDigestOrderByIssuedAtAscTokenDigestAsc(refreshDigest);
         return anchor
                 .filter(previous -> previous.getChannel() == AuthChannel.FIELD)
                 .filter(previous -> !previous.isRevoked())
@@ -250,11 +200,6 @@ public class AuthSessionService implements SessionRevocation {
                 now.plus(accessTtl),
                 refreshDigest);
         sessions.save(next);
-        if (refreshes == null) {
-            localRefreshFamilies
-                    .computeIfAbsent(refreshDigest, ignored -> ConcurrentHashMap.newKeySet())
-                    .add(nextDigest);
-        }
         return new IssuedSession(nextToken, refreshToken, next);
     }
 
@@ -276,21 +221,8 @@ public class AuthSessionService implements SessionRevocation {
         Optional<AuthSession> current = sessions.findById(digest.get());
         if (current.isPresent() && current.get().getRefreshDigest() != null) {
             String refreshDigest = current.get().getRefreshDigest();
-            if (refreshes != null) {
-                if (refreshes.revokeFamily(refreshDigest) > 0) {
-                    return true;
-                }
-            } else {
-                Set<String> family = localRefreshFamilies.get(refreshDigest);
-                if (family != null) {
-                    boolean revoked = false;
-                    for (String member : family) {
-                        revoked |= sessions.revoke(member) > 0;
-                    }
-                    if (revoked) {
-                        return true;
-                    }
-                }
+            if (sessions.revokeFamily(refreshDigest) > 0) {
+                return true;
             }
         }
         return sessions.revoke(digest.get()) > 0;

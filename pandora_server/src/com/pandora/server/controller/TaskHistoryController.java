@@ -18,10 +18,25 @@ public class TaskHistoryController {
             @RequestParam(required=false) String keyword,@RequestParam(defaultValue="0") int page,@RequestParam(defaultValue="20") int size) {
         return ApiResponse.ok(history.tasks(permissions.currentActor(token),keyword,page,size));
     }
+    @GetMapping("/archive")
+    public ApiResponse<PageResult<TaskHistoryTask>> archivedTasks(@RequestHeader(value="Authorization",required=false) String token,
+            @RequestParam(required=false) String keyword,@RequestParam(defaultValue="0") int page,@RequestParam(defaultValue="20") int size) {
+        return ApiResponse.ok(history.archivedTasks(permissions.currentActor(token),keyword,page,size));
+    }
     @GetMapping("/{taskId}/versions")
     public ApiResponse<PageResult<TaskHistoryVersion>> versions(@RequestHeader(value="Authorization",required=false) String token,
             @PathVariable long taskId,@RequestParam(defaultValue="0") int page,@RequestParam(defaultValue="20") int size) {
         return ApiResponse.ok(history.versions(permissions.currentActor(token),taskId,page,size));
+    }
+    @GetMapping("/archive/{taskId}/versions")
+    public ApiResponse<PageResult<TaskHistoryVersion>> archivedVersions(@RequestHeader(value="Authorization",required=false) String token,
+            @PathVariable long taskId,@RequestParam(defaultValue="0") int page,@RequestParam(defaultValue="20") int size) {
+        return ApiResponse.ok(history.archivedVersions(permissions.currentActor(token),taskId,page,size));
+    }
+    @GetMapping("/archive/{taskId}/versions/{versionId}")
+    public ApiResponse<TaskHistoryDetail> archivedDetail(@RequestHeader(value="Authorization",required=false) String token,
+            @PathVariable long taskId,@PathVariable long versionId) {
+        return ApiResponse.ok(history.archivedDetail(permissions.currentActor(token),taskId,versionId));
     }
     @GetMapping("/{taskId}/versions/{versionId}")
     public ApiResponse<TaskHistoryDetail> detail(@RequestHeader(value="Authorization",required=false) String token,@PathVariable long taskId,@PathVariable long versionId) {
