@@ -2285,13 +2285,6 @@ Map<String, dynamic> _$PersonalTopTasksRequestToJson(
   'entries': instance.entries.map((e) => e.toJson()).toList(),
 };
 
-ProbeBody _$ProbeBodyFromJson(Map<String, dynamic> json) =>
-    ProbeBody(count: (json['count'] as num?)?.toInt());
-
-Map<String, dynamic> _$ProbeBodyToJson(ProbeBody instance) => <String, dynamic>{
-  'count': instance.count,
-};
-
 ReportContent _$ReportContentFromJson(Map<String, dynamic> json) =>
     ReportContent(
       careerAdvice: json['careerAdvice'] as String?,
