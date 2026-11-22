@@ -114,6 +114,22 @@ public class NotificationDeliveryCorrectionService {
     }
 
     /**
+     * 全部开放请求事件的当前合格者补齐：与发布同一候选枚举（在职 ∧ canReview ∧ canView），
+     * 为因人事变化新获得审核资格者建立缺失关系。规模受开放请求数与用户数约束，
+     * 不做全库历史重算；唯一审核人解析依赖 B 端口，落地前沿用发布候选合同。
+     */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void refreshOpenRequestsForCurrentEligible() {
+        for (Notification event : events.findOpenByEventTypes(REQUEST_TYPES)) {
+            for (long candidate : facts.idsWithRoles(java.util.EnumSet.allOf(com.pandora.server.schema.Role.class))) {
+                if (rules.deliverable(candidate, event)) {
+                    insertIfAbsent(event.getId(), candidate);
+                }
+            }
+        }
+    }
+
+    /**
      * 任务创建/实际变更/关联/标签/状态变化写命令经统一修正端口触达的任务级刷新：
      * 只重算本任务的既有事件（D8 可定位受影响任务集合，不做全库重算），
      * 时点型事件不补投；归档（停用）目标与不在职人员跳过。

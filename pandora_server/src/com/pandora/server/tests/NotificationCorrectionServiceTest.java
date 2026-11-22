@@ -31,6 +31,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyCollection;
 import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.Mockito.atLeastOnce;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -161,10 +162,16 @@ class NotificationCorrectionServiceTest {
         when(rules.deliverable(2L, assigned)).thenReturn(true);
         when(inbox.findByNotificationIdAndUserId(206L, 2L)).thenReturn(Optional.empty());
         when(facts.findFresh(2L)).thenReturn(Optional.of(new UserFact(2L, Role.EMPLOYEE)));
-        stubNoRelatedTargets(2L);
+        // 只保留任务 71 的关联定位；其余目标侧定位为空，确保历史事件确实被扫描后跳过。
+        when(tasks.findActiveIdsByCreatorId(2L)).thenReturn(List.of());
+        when(comments.targetIdsByAuthor(TargetType.TASK, 2L)).thenReturn(List.of());
+        when(comments.targetIdsByAuthor(TargetType.JOURNAL, 2L)).thenReturn(List.of());
+        when(journals.activeIdsByCreator(2L)).thenReturn(List.of());
 
         service.refreshForUser(2L);
 
+        // 事件确被扫描（可触达跳过分支），且因时点型合同未补投任何关系。
+        verify(events, atLeastOnce()).findByTarget("TASK", 71L);
         verify(inbox, never()).saveAll(any());
     }
 

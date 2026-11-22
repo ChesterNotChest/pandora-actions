@@ -34,3 +34,16 @@
 - **测试走真实写入口**：`NotificationDeliveryMysqlTest` 全部经真实业务写命令（users 事实变更 + 端口、`TaskUserService.replaceAssignees`、`tasks.create/review`）触发补齐，不再以手工调用修正服务内部方法掩盖接入。
 
 ## VERDICT: APPROVE（响应后）
+
+## 二审响应记录（2026-11-22，提交 732a1f12 审查）
+
+逐项处置（如实区分完成与未完成）：
+
+- **[P1] 受影响集合定位**：`OrganizationFactCorrectionService` 不再只刷新传入人员——人员事实变化（含离职）除刷新本人外，对全部开放请求事件按当前事实重判（`refreshOpenRequestsForCurrentEligible`，与发布同一候选枚举：在职 ∧ canReview ∧ canView），为调岗/任命后新获得审核资格的上级补齐关系；规模受开放请求数约束，不做全库重算。**未完成（依赖 B）**：负责人顺延与唯一审核人解析端口未落地，编排头部接入位固定于实现类，相关场景（顺延后新负责人补行）如实记录未完成，不以空段或旧规则冒充完成。
+- **[P1] 负责人/唯一审核人权威事实**：`responsible_user_id`（A）与唯一审核人解析（B）尚无权威来源，创建者代理与 `canReview` 旧资格保留运行，已在 tasks.md 任务 1 与 QUESTIONS Q6 明确标注为**未完成依赖**，不作为候选表完成声明；Q6 不构成修改 SPEC 的授权。
+- **[P2] 职位变更与标签写入口接入**：`UserService.update` positionChanged 分支在用户行锁事务内经端口 `userFactChanged`；`TagService.mark` 实际变更分支经端口 `taskWritten`；真实入口单测 `UserServiceTest::positionChangeRoutesThroughFactCorrectionPort`（职位变更触发、非职位变更不触发）与 `TagServiceTest::taskTagChangeRoutesThroughFactCorrectionPort`（实际变更触发、原样重放不触发）。
+- **[P2] 未读断言范围**：`taskWritesRouteThroughCorrectionPortAndNeverBackfillTimePointEvents` 改为按 user_id 精确断言 member 补齐行读态为空，并断言 owner 既有关系 deliveredAt 不被刷新改写。
+- **[P2] test-plan 映射**：删除对不存在方法 `correctionBackfillsTaskHistoryForNewAssociateAndNeverRevivesDeletion` 的三处引用，改指新增测试 `refreshPreservesDeletionProcessingMetadataAndNonReviewerRead`（处理人快照段/删除段/canProcess=false 可读段）并保留 `automaticManualAndLegacyResultsPreserveRealProcessorMetadata`（历史缺失保持缺失段）；`timePointEventsAreNeverBackfilled` 修正桩覆盖问题（保留任务关联定位、其余目标侧显式置空），并新增 `verify(events, atLeastOnce()).findByTarget` 证明事件确被扫描后按时点合同跳过。全部 50 处映射已脚本核验方法真实存在。
+- **[P2] 内存分页**：维持如实标注（tasks.md 任务 2），本轮不再列为阻塞项。
+
+本地全量：1800 tests，0 Failures，24 Errors（与改动前基线完全一致的本地库残留）。

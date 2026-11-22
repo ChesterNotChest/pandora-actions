@@ -15,8 +15,8 @@
 #### Scenario: 处理人信息留存
 
 - Test/check:
-  - [x] pandora_server/src/com/pandora/server/tests/NotificationDeliveryMysqlTest.java::correctionBackfillsTaskHistoryForNewAssociateAndNeverRevivesDeletion（processedBy 断言）
-  - [x] pandora_server/src/com/pandora/server/tests/NotificationMysqlTest.java::automaticManualAndLegacyResultsPreserveRealProcessorMetadata
+  - [x] pandora_server/src/com/pandora/server/tests/NotificationDeliveryMysqlTest.java::refreshPreservesDeletionProcessingMetadataAndNonReviewerRead（processedBy 断言）
+  - [x] pandora_server/src/com/pandora/server/tests/NotificationMysqlTest.java::automaticManualAndLegacyResultsPreserveRealProcessorMetadata（历史缺失保持缺失段）
 - Assertion scope: 处理人/时间/结果据实留存且不随后续改名变化；读取按当前资格校验，无权者不得读取处理快照。
 
 ### Requirement: 请求按处理权限投递而结果按任务相关性投递
@@ -317,7 +317,7 @@
 
 - Test/check:
   - [x] pandora_server/src/com/pandora/server/tests/NotificationCorrectionServiceTest.java::personallyDeletedRelationIsNotRevived
-  - [x] pandora_server/src/com/pandora/server/tests/NotificationDeliveryMysqlTest.java::correctionBackfillsTaskHistoryForNewAssociateAndNeverRevivesDeletion（删除段）
+  - [x] pandora_server/src/com/pandora/server/tests/NotificationDeliveryMysqlTest.java::refreshPreservesDeletionProcessingMetadataAndNonReviewerRead（删除段）
 - Assertion scope: deletedAt 保留，不因重新具备资格而恢复可见；不插入重复关系绕过个人删除；其他收件人不受影响。
 
 #### Scenario: 幂等重放
@@ -388,7 +388,7 @@
 #### Scenario: 结果与日志通知读取不要求审核资格
 
 - Test/check:
-  - [x] pandora_server/src/com/pandora/server/tests/NotificationDeliveryMysqlTest.java::correctionBackfillsTaskHistoryForNewAssociateAndNeverRevivesDeletion（canProcess=false 可读）
+  - [x] pandora_server/src/com/pandora/server/tests/NotificationDeliveryMysqlTest.java::refreshPreservesDeletionProcessingMetadataAndNonReviewerRead（canProcess=false 可读段）
   - [x] pandora_server/src/com/pandora/server/tests/NotificationMysqlTest.java::journalCommentPersistsOriginalTargetAndNeverNeedsProcessing
 - Assertion scope: 允许列表、详情与标读，未读只按本人 readAt 计算；不因无审核资格拒绝读取，也不因此获得处理开放请求的资格。
 

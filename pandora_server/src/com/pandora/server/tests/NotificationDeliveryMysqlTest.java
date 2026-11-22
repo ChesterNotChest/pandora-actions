@@ -29,6 +29,7 @@ import java.util.List;
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -178,14 +179,22 @@ class NotificationDeliveryMysqlTest {
 
         // 第二轮新增 member：关联写命令经统一修正端口自动补齐结果事件，
         // 但时点型历史事件（第一轮 ASSIGNED）不补投。
+        java.sql.Timestamp ownerDelivered = jdbc.queryForObject(
+                "select delivered_at from notification_user where notification_id=? and user_id=?",
+                java.sql.Timestamp.class, approval, owner.id());
         assignees.replaceAssignees(owner.id(), task, List.of(other.id(), member.id()));
         long assignedSecond = latestEvent(task, "TASK_ASSIGNED");
         assertEquals(1, count(approval, member.id()), "任务写命令经统一修正端口补齐历史结果事件");
         assertEquals(0, count(assignedFirst, member.id()), "时点型历史事件不可经刷新补投");
         assertEquals(1, count(assignedSecond, member.id()), "本次新增关联人按发布合同收到 ASSIGNED");
+        // 按 Scenario 设计断言：精确识别新增 member 的补齐行（读态为空），
+        // 并验证原收件人（owner）的既有关系投递时间未被刷新改写。
         assertEquals(1, jdbc.queryForObject(
-                "select count(*) from notification_user where notification_id=? and read_at is null",
-                Long.class, approval), "补齐行读态为空");
+                "select count(*) from notification_user where notification_id=? and user_id=? and read_at is null",
+                Long.class, approval, member.id()), "新合格者补齐行读态为空");
+        assertEquals(ownerDelivered, jdbc.queryForObject(
+                "select delivered_at from notification_user where notification_id=? and user_id=?",
+                java.sql.Timestamp.class, approval, owner.id()), "既有关系不改写投递时间");
     }
 
     @Test
@@ -244,5 +253,45 @@ class NotificationDeliveryMysqlTest {
         assertEquals(ErrorCode.FORBIDDEN, assertThrows(ApiException.class,
                 () -> notices.detail(owner.id(), approval)).getCode());
         assertEquals(1, count(approval, owner.id()));
+    }
+
+    @Test
+    void refreshPreservesDeletionProcessingMetadataAndNonReviewerRead() {
+        var owner = users.create(Role.EMPLOYEE);
+        var reviewer = users.create(Role.ADMIN);
+        var member = users.create(Role.EMPLOYEE);
+        TestDatabaseFixtures.upsertUser(jdbc, member.id(),
+                "corr-del-" + member.id(), "member", "员工");
+        long task = tasks.create(owner.id(), TaskFixture.createRequest("corr-del-" + UUID.randomUUID(),
+                TaskFixture.at(1), TaskFixture.at(5))).task().id();
+        long request = jdbc.queryForObject(
+                "select active_request_notification_id from task where id=?", Long.class, task);
+        assignees.replaceAssignees(owner.id(), task, List.of(member.id()));
+        tasks.review(reviewer.id(), task, ReviewDecision.ACCEPT, request);
+        long approval = latestEvent(task, "TASK_REVIEW_APPROVED");
+        assertEquals(1, count(approval, member.id()));
+
+        // 非审核人（有效关联人）可读结果但无处理入口；审核人侧共享处理元数据为真实快照。
+        var memberDetail = notices.detail(member.id(), approval);
+        assertFalse(memberDetail.canProcess(), "无审核资格者不出现处理入口");
+        assertNull(memberDetail.processedBy());
+        var ownerDetail = notices.detail(owner.id(), approval);
+        assertEquals(reviewer.id(), ownerDetail.processedBy(), "处理人取共享请求记录真实快照");
+        assertNotNull(ownerDetail.processedAt());
+
+        // 个人删除后再次经统一端口刷新：不复活删除、不产生新行、不改写他人读态。
+        notices.delete(member.id(), approval);
+        assertEquals(ErrorCode.FORBIDDEN, assertThrows(ApiException.class,
+                () -> notices.detail(member.id(), approval)).getCode(), "个人删除后读取拒绝");
+        tx().executeWithoutResult(status -> factCorrection.userFactChanged(member.id()));
+        assertEquals(1, count(approval, member.id()), "个人删除行保留，不产生重复关系");
+        assertNotNull(jdbc.queryForObject(
+                "select deleted_at from notification_user where notification_id=? and user_id=?",
+                java.sql.Timestamp.class, approval, member.id()), "个人删除不复活");
+        assertEquals(reviewer.id(), notices.detail(owner.id(), approval).processedBy(),
+                "刷新不改写共享处理元数据");
+        assertNull(jdbc.queryForObject(
+                "select read_at from notification_user where notification_id=? and user_id=?",
+                java.sql.Timestamp.class, approval, owner.id()), "刷新不改写他人读态");
     }
 }

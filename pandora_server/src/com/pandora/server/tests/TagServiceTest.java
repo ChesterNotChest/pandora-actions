@@ -15,6 +15,7 @@ import com.pandora.server.services.BusinessException;
 import com.pandora.server.services.JournalAccess;
 import com.pandora.server.services.PermissionEvaluator;
 import com.pandora.server.services.PermissionService;
+import com.pandora.server.services.AdminAuditRecorder;
 import com.pandora.server.services.TagService;
 import com.pandora.server.services.TargetAccess;
 import com.pandora.server.services.TaskPermission;
@@ -36,6 +37,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
@@ -218,5 +220,24 @@ class TagServiceTest {
         verify(targets).require(employee, TargetType.TASK, 3, true, true);
         verify(repository).save(any(TagTarget.class));
         verify(repository, never()).save(any(Tag.class));
+    }
+
+    @Test
+    @DisplayName("任务标签实际变更经统一修正端口（D8）刷新；原样重放不触发")
+    void taskTagChangeRoutesThroughFactCorrectionPort() {
+        FakeTagRepository tags = new FakeTagRepository();
+        tags.addTag(9L, "新标签", "#123456");
+        TargetAccess permissive = mock(TargetAccess.class);
+        var port = mock(com.pandora.server.ports.OrganizationFactCorrection.class);
+        TagService subject = new TagService(tags, permissive, AdminAuditRecorder.NOOP, null);
+        org.springframework.test.util.ReflectionTestUtils.setField(subject, "factCorrection", port);
+        var employee = actor(7L, Role.EMPLOYEE);
+
+        subject.mark(employee, TargetType.TASK, 3L, 9L, true);
+        verify(port).taskWritten(3L);
+
+        // 原样重放：集合未变化，不触发修正编排。
+        subject.mark(employee, TargetType.TASK, 3L, 9L, true);
+        verify(port, times(1)).taskWritten(3L);
     }
 }

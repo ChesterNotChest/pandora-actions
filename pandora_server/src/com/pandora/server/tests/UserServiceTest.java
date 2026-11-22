@@ -41,6 +41,10 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
 
 /**
  * 人员生命周期：初始口令一次性交付、资料变更、离职、在岗计数、口令维护。
@@ -1530,5 +1534,23 @@ class UserServiceTest {
             assertEquals(name, updated.realName());
             assertEquals(name, repository.findById(staff.getId()).orElseThrow().getRealName());
         }
+    }
+
+    @Test
+    @DisplayName("职位变化经统一修正端口（D8）刷新；非职位变更不触发")
+    void positionChangeRoutesThroughFactCorrectionPort() {
+        var port = mock(com.pandora.server.ports.OrganizationFactCorrection.class);
+        org.springframework.test.util.ReflectionTestUtils.setField(userService, "factCorrection", port);
+        User admin = givenUser("port-admin", Position.ADMIN);
+        User staff = givenUser("port-staff", Position.STAFF);
+
+        userService.update(actor(admin), staff.getId(),
+                new UserDtos.UpdateRequest(null, null, null, "团队长", null, null));
+        verify(port).userFactChanged(java.util.List.of(staff.getId()));
+
+        // 姓名等非职位变更不触发修正编排。
+        userService.update(actor(admin), staff.getId(),
+                new UserDtos.UpdateRequest("新姓名", null, null, null, null, null));
+        verify(port, times(1)).userFactChanged(any());
     }
 }

@@ -125,6 +125,10 @@ public class UserService {
     private final BusinessDate businessDate;
     private final AdminAuditRecorder audit;
 
+    /** 修正编排统一端口（D8）：职位变化等人员事实变化经统一入口刷新；直构测试替身为 null。 */
+    @Autowired(required = false)
+    private com.pandora.server.ports.OrganizationFactCorrection factCorrection;
+
     /** 既有直接构造测试兼容；生产装配使用带审计的构造器。 */
     @Deprecated
     public UserService(UserRepository userRepository, PermissionService permissions,
@@ -372,6 +376,10 @@ public class UserService {
                 // 仍在用户行锁事务内：按当前权限矩阵重算该用户的关系可见性。
                 // 只失效真正失去查看资格的关系，不以组织维护范围代替查看范围。
                 departureRelations.reconcileViewRelationsAfterPositionChange(userId);
+                // 修正编排末位（D8）：职位变化经统一端口刷新该用户及其开放请求的当前合格者。
+                if (factCorrection != null) {
+                    factCorrection.userFactChanged(java.util.List.of(userId));
+                }
             }
             audit.record(actor.id(), AuditAction.USER_UPDATE, userId,
                     before, AuditSnapshots.user(target));

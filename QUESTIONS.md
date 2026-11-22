@@ -357,7 +357,7 @@ delete（个人删除）是否要求派生资格？失权通知用户已不可�
 ## Q-feat-notify-correction-6
 
 PR #87（align-task-department-organization-permissions）合入 dev 后已按 A—E 分工无损拆分为五个独立 change；通知部分由 `openspec/changes/align-task-department-c-notifications` 承载，本变更原拟 delta 与旧版实现工件（含已归档的 add-notify-delivery-correction）已删除，实现按拆分后的 C 规格重新映射。结果类收件候选在 C 规格中为「任务负责人、有效关联人」，当前代码尚无 responsible_user_id。
-收敛决策：工作的 SPEC 用且仅用 `openspec/changes/align-task-department-c-notifications`。结果候选在当前 schema 下以创建者作为负责人代理实现；待 A/B 部分落地 responsible_user_id 后，派生谓词的创建者查询即切换为负责人查询，语义自动对齐 C 规格，不构成回退。C 变更本身不提前归档（其 delta 待 A/B 相关语义落地后再合并主规格）。
+收敛决策：工作的 SPEC 用且仅用 `openspec/changes/align-task-department-c-notifications`。规格候选表中的「当前负责人 `responsible_user_id`」与「当前唯一审核人」尚无权威事实来源（A 的负责人字段与 B 的审核解析未落地），当前实现以创建者代理结果/评论候选中的负责人、以 `canReview`（严格上级）代理请求候选——此为旧模型语义，已按二审意见在 tasks.md/test-plan 中如实标注为**未完成依赖**，不作为候选表的完成声明；待 A/B 落地后切换权威事实，不修改本规格。C 变更本身不提前归档（其 delta 待 A/B 相关语义落地后再合并主规格）。
 
 引用：openspec/changes/align-task-department-c-notifications/分工建议.md；backend--notification「请求按处理权限投递而结果按任务相关性投递」。
 

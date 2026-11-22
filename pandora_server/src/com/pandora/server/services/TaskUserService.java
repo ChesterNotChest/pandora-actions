@@ -102,16 +102,14 @@ public class TaskUserService {
                            BusinessTime time,
                            UserLifecycleLockPort userLifecycleLock, TagProjection tags,
                            AdminAuditRecorder audit) {
-        this(repository,taskRepository,taskPermission,organizationFacts,time,userLifecycleLock,tags,audit,null,null);
+        this(repository,taskRepository,taskPermission,organizationFacts,time,userLifecycleLock,tags,audit,null);
     }
     @Autowired
     public TaskUserService(TaskUserRepository repository, TaskRepository taskRepository,
                            TaskPermission taskPermission, OrganizationFacts organizationFacts,
                            BusinessTime time, UserLifecycleLockPort userLifecycleLock, TagProjection tags,
-                           AdminAuditRecorder audit, TaskNotificationService notifications,
-                           com.pandora.server.ports.OrganizationFactCorrection factCorrection) {
+                           AdminAuditRecorder audit, TaskNotificationService notifications) {
         this.notifications=notifications;
-        this.factCorrection=factCorrection;
         this.repository = repository;
         this.taskRepository = taskRepository;
         this.taskPermission = taskPermission;
@@ -120,15 +118,6 @@ public class TaskUserService {
         this.userLifecycleLock = userLifecycleLock;
         this.tags = tags;
         this.audit = audit;
-    }
-
-    /** 修正编排统一端口（D8）：关联变化经统一入口刷新收件关系；legacy 直构测试为 null。 */
-    private final com.pandora.server.ports.OrganizationFactCorrection factCorrection;
-
-    /** 任务当前有效关联人标识（升序），供修正编排圈定受影响人员。 */
-    public List<Long> activeAssigneeIds(long taskId) {
-        return repository.findByTaskIdAndDisabledFalseOrderByIdAsc(taskId).stream()
-                .map(TaskUser::getUserId).toList();
     }
 
     // ── 关联人 ───────────────────────────────────────────────────
@@ -185,13 +174,7 @@ public class TaskUserService {
         List<Long> before = activeIds(current);
         List<Long> after = writeAssignees(taskId, userIds, current);
         if (notifications != null) notifications.assigned(taskId,actorId,after.stream().filter(id -> !before.contains(id)).toList());
-        // 修正编排末位（D8）：关联变化经统一端口刷新受影响人员（创建者 ∪ 新关联人集合）。
-        if (factCorrection != null) {
-            java.util.LinkedHashSet<Long> affected = new java.util.LinkedHashSet<>();
-            affected.add(locked.creatorId());
-            affected.addAll(after);
-            factCorrection.taskWritten(taskId, affected);
-        }
+        // 修正编排末位（D8）由 TaskService.replaceAssignees 包装层经统一端口触达。
         return new AssigneeReplacement(after, !sameIds(before, after), before.size());
     }
 

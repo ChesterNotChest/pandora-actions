@@ -124,21 +124,14 @@ public class TaskService {
 
     /**
      * 修正编排统一端口（D8）：任务创建/实际变更/关联/标签/状态变化的写命令在同一写事务
-     * 末位调用，对受影响人员（创建者 ∪ 当前有效关联人）刷新本任务收件关系。
+     * 末位调用；受影响人员由端口按创建者 ∪ 当前有效关联人定位。
      * legacy 直构测试装配（factCorrection 为 null）跳过。
      */
     private void afterTaskWrite(long taskId) {
         if (factCorrection == null) {
             return;
         }
-        Task task = repository.findByIdAndDisabledFalse(taskId).orElse(null);
-        if (task == null) {
-            return;
-        }
-        java.util.LinkedHashSet<Long> affected = new java.util.LinkedHashSet<>();
-        affected.add(task.getCreatorId());
-        affected.addAll(taskUserService.activeAssigneeIds(taskId));
-        factCorrection.taskWritten(taskId, affected);
+        factCorrection.taskWritten(taskId);
     }
 
     // ── 创建 ─────────────────────────────────────────────────────
