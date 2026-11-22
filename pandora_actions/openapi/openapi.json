@@ -34,6 +34,26 @@
         ],
         "type": "object"
       },
+      "Affiliation": {
+        "properties": {
+          "departmentId": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "position": {
+            "type": "string"
+          },
+          "teamId": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "userId": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
       "ApiError": {
         "properties": {
           "code": {
@@ -55,6 +75,20 @@
         "properties": {
           "data": {
             "$ref": "#/components/schemas/ActiveCount"
+          },
+          "error": {
+            "$ref": "#/components/schemas/ApiError"
+          },
+          "success": {
+            "type": "boolean"
+          }
+        },
+        "type": "object"
+      },
+      "ApiResponseAffiliation": {
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/Affiliation"
           },
           "error": {
             "$ref": "#/components/schemas/ApiError"
@@ -405,23 +439,6 @@
         },
         "type": "object"
       },
-      "ApiResponseListUserDepartmentEntry": {
-        "properties": {
-          "data": {
-            "items": {
-              "$ref": "#/components/schemas/UserDepartmentEntry"
-            },
-            "type": "array"
-          },
-          "error": {
-            "$ref": "#/components/schemas/ApiError"
-          },
-          "success": {
-            "type": "boolean"
-          }
-        },
-        "type": "object"
-      },
       "ApiResponseLoginResult": {
         "properties": {
           "data": {
@@ -675,20 +692,6 @@
         },
         "type": "object"
       },
-      "ApiResponsePageResultUserTeamRelationResponse": {
-        "properties": {
-          "data": {
-            "$ref": "#/components/schemas/PageResultUserTeamRelationResponse"
-          },
-          "error": {
-            "$ref": "#/components/schemas/ApiError"
-          },
-          "success": {
-            "type": "boolean"
-          }
-        },
-        "type": "object"
-      },
       "ApiResponsePersonCalendarOverview": {
         "properties": {
           "data": {
@@ -801,34 +804,6 @@
         },
         "type": "object"
       },
-      "ApiResponseUserDepartmentEntry": {
-        "properties": {
-          "data": {
-            "$ref": "#/components/schemas/UserDepartmentEntry"
-          },
-          "error": {
-            "$ref": "#/components/schemas/ApiError"
-          },
-          "success": {
-            "type": "boolean"
-          }
-        },
-        "type": "object"
-      },
-      "ApiResponseUserTeamRelationResponse": {
-        "properties": {
-          "data": {
-            "$ref": "#/components/schemas/UserTeamRelationResponse"
-          },
-          "error": {
-            "$ref": "#/components/schemas/ApiError"
-          },
-          "success": {
-            "type": "boolean"
-          }
-        },
-        "type": "object"
-      },
       "ApiResponseVoid": {
         "properties": {
           "data": {},
@@ -874,6 +849,8 @@
               "USER_CREATE",
               "USER_UPDATE",
               "USER_DISABLE",
+              "USER_RESTORE",
+              "LEGACY_AFFILIATION_EXPORT",
               "USER_PASSWORD_RESET",
               "DEPARTMENT_CREATE",
               "DEPARTMENT_UPDATE",
@@ -892,7 +869,7 @@
               "GOAL_HOME_UPDATE",
               "TASK_CREATE",
               "TASK_UPDATE",
-              "TASK_DISABLE",
+              "TASK_RESPONSIBLE_SUCCESSION",
               "TASK_REVIEW",
               "TASK_RESUBMIT",
               "TASK_TERMINATE",
@@ -1201,10 +1178,6 @@
             "maxLength": 64,
             "minLength": 0,
             "type": "string"
-          },
-          "leaderId": {
-            "format": "int64",
-            "type": "integer"
           }
         },
         "required": [
@@ -1236,9 +1209,6 @@
             "pattern": "^1[3-9][0-9]{9}$",
             "type": "string"
           },
-          "position": {
-            "type": "string"
-          },
           "realName": {
             "description": "姓名，必填；trim 后最多 32 个 Unicode 字符，只允许汉字与间隔号·",
             "maxLength": 32,
@@ -1261,10 +1231,6 @@
             "format": "int32",
             "type": "integer"
           },
-          "leaderId": {
-            "format": "int64",
-            "type": "integer"
-          },
           "teamName": {
             "maxLength": 64,
             "minLength": 0,
@@ -1274,19 +1240,6 @@
         "required": [
           "teamName"
         ],
-        "type": "object"
-      },
-      "CreateUserDepartmentRequest": {
-        "properties": {
-          "deptId": {
-            "format": "int32",
-            "type": "integer"
-          },
-          "userId": {
-            "format": "int64",
-            "type": "integer"
-          }
-        },
         "type": "object"
       },
       "DailyItemCreateRequest": {
@@ -1357,6 +1310,15 @@
         },
         "type": "object"
       },
+      "DepartmentAssignment": {
+        "properties": {
+          "departmentId": {
+            "format": "int32",
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
       "DepartmentDetail": {
         "properties": {
           "createdAt": {
@@ -1412,11 +1374,8 @@
             "format": "date-time",
             "type": "string"
           },
-          "departments": {
-            "items": {
-              "$ref": "#/components/schemas/DepartmentSummary"
-            },
-            "type": "array"
+          "department": {
+            "$ref": "#/components/schemas/DepartmentSummary"
           },
           "email": {
             "type": "string"
@@ -1446,11 +1405,8 @@
           "status": {
             "type": "string"
           },
-          "teams": {
-            "items": {
-              "$ref": "#/components/schemas/TeamSummary"
-            },
-            "type": "array"
+          "team": {
+            "$ref": "#/components/schemas/TeamSummary"
           },
           "updatedAt": {
             "format": "date-time",
@@ -1797,6 +1753,15 @@
           "creatorId",
           "date"
         ],
+        "type": "object"
+      },
+      "LeaderAppointment": {
+        "properties": {
+          "userId": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
         "type": "object"
       },
       "LoginRequest": {
@@ -2331,32 +2296,6 @@
         },
         "type": "object"
       },
-      "PageResultUserTeamRelationResponse": {
-        "properties": {
-          "items": {
-            "items": {
-              "$ref": "#/components/schemas/UserTeamRelationResponse"
-            },
-            "type": "array"
-          },
-          "last": {
-            "type": "boolean"
-          },
-          "page": {
-            "format": "int32",
-            "type": "integer"
-          },
-          "size": {
-            "format": "int32",
-            "type": "integer"
-          },
-          "total": {
-            "format": "int64",
-            "type": "integer"
-          }
-        },
-        "type": "object"
-      },
       "PersonCalendarOverview": {
         "properties": {
           "applicable": {
@@ -2415,6 +2354,15 @@
         "required": [
           "entries"
         ],
+        "type": "object"
+      },
+      "ProbeBody": {
+        "properties": {
+          "count": {
+            "format": "int32",
+            "type": "integer"
+          }
+        },
         "type": "object"
       },
       "ReportContent": {
@@ -2527,6 +2475,10 @@
           "avatarUrl": {
             "type": "string"
           },
+          "departmentId": {
+            "format": "int32",
+            "type": "integer"
+          },
           "mbti": {
             "type": "string"
           },
@@ -2541,6 +2493,10 @@
           },
           "status": {
             "type": "string"
+          },
+          "teamId": {
+            "format": "int32",
+            "type": "integer"
           },
           "userId": {
             "format": "int64",
@@ -2614,6 +2570,11 @@
             "minItems": 1,
             "type": "array"
           },
+          "departmentId": {
+            "description": "任务所属部门。普通创建人省略时取本人当前有效部门，提交不同部门或本人无部门时拒绝；创始人/管理员必须显式提交非空有效部门",
+            "format": "int32",
+            "type": "integer"
+          },
           "detail": {
             "description": "任务详情；最多 20000 个 UTF-16 代码单元（Java String.length）",
             "maxLength": 20000,
@@ -2678,6 +2639,10 @@
             "format": "int64",
             "type": "integer"
           },
+          "departmentId": {
+            "format": "int32",
+            "type": "integer"
+          },
           "detail": {
             "type": "string"
           },
@@ -2691,6 +2656,10 @@
           },
           "name": {
             "type": "string"
+          },
+          "responsibleUserId": {
+            "format": "int64",
+            "type": "integer"
           },
           "reviewEligible": {
             "type": "boolean"
@@ -2836,17 +2805,25 @@
           "creatorName": {
             "type": "string"
           },
+          "departmentId": {
+            "format": "int32",
+            "type": "integer"
+          },
           "detail": {
             "type": "string"
-          },
-          "disabled": {
-            "type": "boolean"
           },
           "endTime": {
             "type": "string"
           },
           "name": {
             "type": "string"
+          },
+          "ownershipKnown": {
+            "type": "boolean"
+          },
+          "responsibleUserId": {
+            "format": "int64",
+            "type": "integer"
           },
           "startTime": {
             "type": "string"
@@ -2880,9 +2857,6 @@
       },
       "TaskHistoryTask": {
         "properties": {
-          "disabled": {
-            "type": "boolean"
-          },
           "id": {
             "format": "int64",
             "type": "integer"
@@ -2995,6 +2969,10 @@
             "format": "int64",
             "type": "integer"
           },
+          "departmentId": {
+            "format": "int32",
+            "type": "integer"
+          },
           "endTime": {
             "format": "date-time",
             "type": "string"
@@ -3008,6 +2986,10 @@
           },
           "pinned": {
             "type": "boolean"
+          },
+          "responsibleUserId": {
+            "format": "int64",
+            "type": "integer"
           },
           "startTime": {
             "format": "date-time",
@@ -3028,6 +3010,15 @@
               "$ref": "#/components/schemas/TagView"
             },
             "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "TeamAssignment": {
+        "properties": {
+          "teamId": {
+            "format": "int32",
+            "type": "integer"
           }
         },
         "type": "object"
@@ -3091,10 +3082,6 @@
             "maxLength": 64,
             "minLength": 0,
             "type": "string"
-          },
-          "leaderId": {
-            "format": "int64",
-            "type": "integer"
           }
         },
         "required": [
@@ -3126,9 +3113,6 @@
             "pattern": "^1[3-9][0-9]{9}$",
             "type": "string"
           },
-          "position": {
-            "type": "string"
-          },
           "realName": {
             "description": "姓名；缺省或 null 保留原值，提供时 trim 后最多 32 个 Unicode 字符，只允许汉字与间隔号·",
             "maxLength": 32,
@@ -3140,10 +3124,6 @@
       },
       "UpdateTeamRequest": {
         "properties": {
-          "leaderId": {
-            "format": "int64",
-            "type": "integer"
-          },
           "teamName": {
             "maxLength": 64,
             "minLength": 0,
@@ -3153,44 +3133,6 @@
         "required": [
           "teamName"
         ],
-        "type": "object"
-      },
-      "UserDepartmentEntry": {
-        "properties": {
-          "deptId": {
-            "format": "int32",
-            "type": "integer"
-          },
-          "userId": {
-            "format": "int64",
-            "type": "integer"
-          }
-        },
-        "type": "object"
-      },
-      "UserTeamMemberRequest": {
-        "properties": {
-          "userId": {
-            "format": "int64",
-            "type": "integer"
-          }
-        },
-        "required": [
-          "userId"
-        ],
-        "type": "object"
-      },
-      "UserTeamRelationResponse": {
-        "properties": {
-          "teamId": {
-            "format": "int32",
-            "type": "integer"
-          },
-          "userId": {
-            "format": "int64",
-            "type": "integer"
-          }
-        },
         "type": "object"
       }
     }
@@ -3322,6 +3264,171 @@
         ]
       }
     },
+    "/api/admin/task-history/archive": {
+      "get": {
+        "operationId": "archivedTasks",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Authorization",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "keyword",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "format": "int32",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "size",
+            "required": false,
+            "schema": {
+              "default": 20,
+              "format": "int32",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponsePageResultTaskHistoryTask"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "tags": [
+          "task-history-controller"
+        ]
+      }
+    },
+    "/api/admin/task-history/archive/{taskId}/versions": {
+      "get": {
+        "operationId": "archivedVersions",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Authorization",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "taskId",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "format": "int32",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "size",
+            "required": false,
+            "schema": {
+              "default": 20,
+              "format": "int32",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponsePageResultTaskHistoryVersion"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "tags": [
+          "task-history-controller"
+        ]
+      }
+    },
+    "/api/admin/task-history/archive/{taskId}/versions/{versionId}": {
+      "get": {
+        "operationId": "archivedDetail",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Authorization",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "taskId",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "path",
+            "name": "versionId",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseTaskHistoryDetail"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "tags": [
+          "task-history-controller"
+        ]
+      }
+    },
     "/api/admin/task-history/{taskId}/restore": {
       "post": {
         "operationId": "restore",
@@ -3432,7 +3539,7 @@
     },
     "/api/admin/task-history/{taskId}/versions/{versionId}": {
       "get": {
-        "operationId": "detail_3",
+        "operationId": "detail_4",
         "parameters": [
           {
             "in": "header",
@@ -3475,6 +3582,164 @@
         },
         "tags": [
           "task-history-controller"
+        ]
+      }
+    },
+    "/api/admin/tasks/archive": {
+      "get": {
+        "operationId": "list_2",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Authorization",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "status",
+            "required": false,
+            "schema": {
+              "items": {
+                "enum": [
+                  "PENDING_REVIEW",
+                  "REJECTED",
+                  "IN_PROGRESS",
+                  "CLOSED",
+                  "TO_BE_CLOSED"
+                ],
+                "type": "string"
+              },
+              "type": "array"
+            }
+          },
+          {
+            "in": "query",
+            "name": "keyword",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "rangeStart",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "rangeEnd",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "departmentId",
+            "required": false,
+            "schema": {
+              "format": "int32",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "creatorId",
+            "required": false,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "responsibleUserId",
+            "required": false,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "format": "int32",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "size",
+            "required": false,
+            "schema": {
+              "default": 20,
+              "format": "int32",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponsePageResultTaskSummaryResponse"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "tags": [
+          "admin-task-archive-controller"
+        ]
+      }
+    },
+    "/api/admin/tasks/archive/{taskId}": {
+      "get": {
+        "operationId": "detail_3",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Authorization",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "taskId",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseTaskDetailResponse"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "tags": [
+          "admin-task-archive-controller"
         ]
       }
     },
@@ -4431,6 +4696,94 @@
         ]
       }
     },
+    "/api/departments/{deptId}/leader": {
+      "delete": {
+        "operationId": "departmentClearLeader",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Authorization",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "deptId",
+            "required": true,
+            "schema": {
+              "format": "int32",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseVoid"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "解除部门负责人任命",
+        "tags": [
+          "organization-personnel-controller"
+        ]
+      },
+      "put": {
+        "operationId": "departmentAppointLeader",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Authorization",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "deptId",
+            "required": true,
+            "schema": {
+              "format": "int32",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LeaderAppointment"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseVoid"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "任命部门负责人",
+        "tags": [
+          "organization-personnel-controller"
+        ]
+      }
+    },
     "/api/goals": {
       "get": {
         "operationId": "page_1",
@@ -4631,7 +4984,7 @@
     },
     "/api/goals/{id}": {
       "delete": {
-        "operationId": "disable_1",
+        "operationId": "disable",
         "parameters": [
           {
             "in": "header",
@@ -6199,6 +6552,24 @@
           },
           {
             "in": "query",
+            "name": "creatorId",
+            "required": false,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "responsibleUserId",
+            "required": false,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
             "name": "page",
             "required": false,
             "schema": {
@@ -6490,43 +6861,6 @@
       }
     },
     "/api/tasks/{taskId}": {
-      "delete": {
-        "operationId": "disable",
-        "parameters": [
-          {
-            "in": "header",
-            "name": "Authorization",
-            "required": false,
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "in": "path",
-            "name": "taskId",
-            "required": true,
-            "schema": {
-              "format": "int64",
-              "type": "integer"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiResponseVoid"
-                }
-              }
-            },
-            "description": "OK"
-          }
-        },
-        "tags": [
-          "task-controller"
-        ]
-      },
       "get": {
         "operationId": "detail_1",
         "parameters": [
@@ -6798,7 +7132,7 @@
     },
     "/api/tasks/{taskId}/review": {
       "post": {
-        "description": "PENDING_REVIEW 接受进入 IN_PROGRESS，驳回进入 REJECTED；TO_BE_CLOSED 接受进入 CLOSED 并记录完成时间，驳回恢复 IN_PROGRESS。",
+        "description": "PENDING_REVIEW 接受进入 IN_PROGRESS，驳回进入 REJECTED；TO_BE_CLOSED 接受进入 CLOSED 并记录完成时间，驳回恢复 IN_PROGRESS。仅当前唯一审核人可执行。",
         "operationId": "review",
         "parameters": [
           {
@@ -6849,7 +7183,7 @@
     },
     "/api/tasks/{taskId}/terminate": {
       "post": {
-        "description": "仅创建者可将 IN_PROGRESS 转为 TO_BE_CLOSED，不记录完成时间；由严格上级通过 review 审核。",
+        "description": "仅当前负责人可将 IN_PROGRESS 转为 TO_BE_CLOSED；实际操作者就是当前审核人时直接完成。",
         "operationId": "terminate",
         "parameters": [
           {
@@ -6882,7 +7216,7 @@
             "description": "OK"
           }
         },
-        "summary": "申请关闭任务",
+        "summary": "申请验收任务",
         "tags": [
           "task-controller"
         ]
@@ -7148,9 +7482,9 @@
         ]
       }
     },
-    "/api/teams/{teamId}/members": {
-      "get": {
-        "operationId": "members",
+    "/api/teams/{teamId}/leader": {
+      "delete": {
+        "operationId": "teamClearLeader",
         "parameters": [
           {
             "in": "header",
@@ -7168,26 +7502,6 @@
               "format": "int32",
               "type": "integer"
             }
-          },
-          {
-            "in": "query",
-            "name": "page",
-            "required": false,
-            "schema": {
-              "default": 0,
-              "format": "int32",
-              "type": "integer"
-            }
-          },
-          {
-            "in": "query",
-            "name": "size",
-            "required": false,
-            "schema": {
-              "default": 20,
-              "format": "int32",
-              "type": "integer"
-            }
           }
         ],
         "responses": {
@@ -7195,19 +7509,20 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ApiResponsePageResultUserTeamRelationResponse"
+                  "$ref": "#/components/schemas/ApiResponseVoid"
                 }
               }
             },
             "description": "OK"
           }
         },
+        "summary": "解除团队负责人任命",
         "tags": [
-          "user-team-controller"
+          "organization-personnel-controller"
         ]
       },
-      "post": {
-        "operationId": "addMember",
+      "put": {
+        "operationId": "teamAppointLeader",
         "parameters": [
           {
             "in": "header",
@@ -7231,60 +7546,12 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/UserTeamMemberRequest"
+                "$ref": "#/components/schemas/LeaderAppointment"
               }
             }
           },
           "required": true
         },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiResponseUserTeamRelationResponse"
-                }
-              }
-            },
-            "description": "OK"
-          }
-        },
-        "tags": [
-          "user-team-controller"
-        ]
-      }
-    },
-    "/api/teams/{teamId}/members/{userId}": {
-      "delete": {
-        "operationId": "removeMember",
-        "parameters": [
-          {
-            "in": "header",
-            "name": "Authorization",
-            "required": false,
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "in": "path",
-            "name": "teamId",
-            "required": true,
-            "schema": {
-              "format": "int32",
-              "type": "integer"
-            }
-          },
-          {
-            "in": "path",
-            "name": "userId",
-            "required": true,
-            "schema": {
-              "format": "int64",
-              "type": "integer"
-            }
-          }
-        ],
         "responses": {
           "200": {
             "content": {
@@ -7297,143 +7564,9 @@
             "description": "OK"
           }
         },
+        "summary": "任命团队负责人",
         "tags": [
-          "user-team-controller"
-        ]
-      }
-    },
-    "/api/user-departments": {
-      "delete": {
-        "operationId": "userDepartmentRemove",
-        "parameters": [
-          {
-            "in": "header",
-            "name": "Authorization",
-            "required": false,
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "in": "query",
-            "name": "userId",
-            "required": false,
-            "schema": {
-              "format": "int64",
-              "type": "integer"
-            }
-          },
-          {
-            "in": "query",
-            "name": "deptId",
-            "required": false,
-            "schema": {
-              "format": "int32",
-              "type": "integer"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiResponseVoid"
-                }
-              }
-            },
-            "description": "OK"
-          }
-        },
-        "summary": "移除用户—部门关系",
-        "tags": [
-          "用户—部门关系"
-        ]
-      },
-      "get": {
-        "operationId": "userDepartmentRead",
-        "parameters": [
-          {
-            "in": "header",
-            "name": "Authorization",
-            "required": false,
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "in": "query",
-            "name": "userId",
-            "required": false,
-            "schema": {
-              "format": "int64",
-              "type": "integer"
-            }
-          },
-          {
-            "in": "query",
-            "name": "deptId",
-            "required": false,
-            "schema": {
-              "format": "int32",
-              "type": "integer"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiResponseListUserDepartmentEntry"
-                }
-              }
-            },
-            "description": "OK"
-          }
-        },
-        "summary": "按任一端读取用户—部门关系集合",
-        "tags": [
-          "用户—部门关系"
-        ]
-      },
-      "post": {
-        "operationId": "userDepartmentAdd",
-        "parameters": [
-          {
-            "in": "header",
-            "name": "Authorization",
-            "required": false,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/CreateUserDepartmentRequest"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "201": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiResponseUserDepartmentEntry"
-                }
-              }
-            },
-            "description": "Created"
-          }
-        },
-        "summary": "新增用户—部门关系",
-        "tags": [
-          "用户—部门关系"
+          "organization-personnel-controller"
         ]
       }
     },
@@ -7485,6 +7618,33 @@
             "required": false,
             "schema": {
               "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "departmentId",
+            "required": false,
+            "schema": {
+              "format": "int32",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "teamId",
+            "required": false,
+            "schema": {
+              "format": "int32",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "pool",
+            "required": false,
+            "schema": {
+              "default": false,
+              "type": "boolean"
             }
           }
         ],
@@ -7707,9 +7867,97 @@
         ]
       }
     },
+    "/api/users/{userId}/department": {
+      "delete": {
+        "operationId": "userClearDepartment",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Authorization",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "userId",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseAffiliation"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "清空组织归属回员工池",
+        "tags": [
+          "organization-personnel-controller"
+        ]
+      },
+      "put": {
+        "operationId": "userAssignDepartment",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Authorization",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "userId",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DepartmentAssignment"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseAffiliation"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "分配到部门直属普通成员栈",
+        "tags": [
+          "organization-personnel-controller"
+        ]
+      }
+    },
     "/api/users/{userId}/disable": {
       "post": {
-        "operationId": "disable_2",
+        "operationId": "disable_1",
         "parameters": [
           {
             "in": "header",
@@ -7785,9 +8033,9 @@
         ]
       }
     },
-    "/api/users/{userId}/teams": {
-      "get": {
-        "operationId": "teams",
+    "/api/users/{userId}/restore": {
+      "post": {
+        "operationId": "userRestore",
         "parameters": [
           {
             "in": "header",
@@ -7805,23 +8053,220 @@
               "format": "int64",
               "type": "integer"
             }
-          },
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseVoid"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "复职并清空组织归属回员工池",
+        "tags": [
+          "organization-personnel-controller"
+        ]
+      }
+    },
+    "/api/users/{userId}/team": {
+      "delete": {
+        "operationId": "userClearTeam",
+        "parameters": [
           {
-            "in": "query",
-            "name": "page",
+            "in": "header",
+            "name": "Authorization",
             "required": false,
             "schema": {
-              "default": 0,
-              "format": "int32",
-              "type": "integer"
+              "type": "string"
             }
           },
           {
-            "in": "query",
-            "name": "size",
+            "in": "path",
+            "name": "userId",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseAffiliation"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "移除团队归属保留部门",
+        "tags": [
+          "organization-personnel-controller"
+        ]
+      },
+      "put": {
+        "operationId": "userAssignTeam",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Authorization",
             "required": false,
             "schema": {
-              "default": 20,
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "userId",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TeamAssignment"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseAffiliation"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "分配到团队普通成员栈",
+        "tags": [
+          "organization-personnel-controller"
+        ]
+      }
+    },
+    "/test/body": {
+      "post": {
+        "operationId": "body",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProbeBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "format": "int32",
+                  "type": "integer"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "tags": [
+          "exception-probe-controller"
+        ]
+      }
+    },
+    "/test/boom": {
+      "get": {
+        "operationId": "boom",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "tags": [
+          "exception-probe-controller"
+        ]
+      }
+    },
+    "/test/conflict": {
+      "get": {
+        "operationId": "conflict",
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "tags": [
+          "exception-probe-controller"
+        ]
+      }
+    },
+    "/test/forbidden": {
+      "get": {
+        "operationId": "forbidden",
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "tags": [
+          "exception-probe-controller"
+        ]
+      }
+    },
+    "/test/ok": {
+      "get": {
+        "operationId": "ok",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "tags": [
+          "exception-probe-controller"
+        ]
+      }
+    },
+    "/test/parameter": {
+      "get": {
+        "operationId": "parameter",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "count",
+            "required": true,
+            "schema": {
               "format": "int32",
               "type": "integer"
             }
@@ -7832,7 +8277,8 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ApiResponsePageResultUserTeamRelationResponse"
+                  "format": "int32",
+                  "type": "integer"
                 }
               }
             },
@@ -7840,7 +8286,7 @@
           }
         },
         "tags": [
-          "user-team-controller"
+          "exception-probe-controller"
         ]
       }
     }
@@ -7861,10 +8307,6 @@
     {
       "description": "团队组织单元的读取与维护",
       "name": "团队"
-    },
-    {
-      "description": "用户与部门的多对多归属关系",
-      "name": "用户—部门关系"
     },
     {
       "description": "已提交业务写操作的技术审计，只读、仅管理员",

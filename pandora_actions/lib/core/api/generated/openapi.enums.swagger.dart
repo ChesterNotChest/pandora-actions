@@ -18,6 +18,10 @@ enum AuditLogItemAction {
   userUpdate('USER_UPDATE'),
   @JsonValue('USER_DISABLE')
   userDisable('USER_DISABLE'),
+  @JsonValue('USER_RESTORE')
+  userRestore('USER_RESTORE'),
+  @JsonValue('LEGACY_AFFILIATION_EXPORT')
+  legacyAffiliationExport('LEGACY_AFFILIATION_EXPORT'),
   @JsonValue('USER_PASSWORD_RESET')
   userPasswordReset('USER_PASSWORD_RESET'),
   @JsonValue('DEPARTMENT_CREATE')
@@ -54,8 +58,8 @@ enum AuditLogItemAction {
   taskCreate('TASK_CREATE'),
   @JsonValue('TASK_UPDATE')
   taskUpdate('TASK_UPDATE'),
-  @JsonValue('TASK_DISABLE')
-  taskDisable('TASK_DISABLE'),
+  @JsonValue('TASK_RESPONSIBLE_SUCCESSION')
+  taskResponsibleSuccession('TASK_RESPONSIBLE_SUCCESSION'),
   @JsonValue('TASK_REVIEW')
   taskReview('TASK_REVIEW'),
   @JsonValue('TASK_RESUBMIT')
