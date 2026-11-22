@@ -29,6 +29,8 @@ public interface DepartmentRepository extends Repository<Department, Integer> {
     /** 写入或更新一条部门记录。 */
     Department save(Department department);
 
+    Optional<Department> findByDeptId(Integer deptId);
+
     /** 按标识读取仍有效的部门。 */
     Optional<Department> findByDeptIdAndStatus(Integer deptId, RecordStatus status);
 

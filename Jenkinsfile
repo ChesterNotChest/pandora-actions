@@ -118,6 +118,9 @@ pipeline {
 
                             scp "$server_jar" \
                                 "$DEPLOY_USER@$DEPLOY_HOST:$stage_dir/$server_name"
+                            ssh "$DEPLOY_USER@$DEPLOY_HOST" "mkdir -p '$DEPLOY_DIR/organization-migration'"
+                            scp pandora_server/scripts/legacy-affiliation-preflight.py pandora_server/scripts/legacy-affiliation-requirements.txt \
+                                "$DEPLOY_USER@$DEPLOY_HOST:$DEPLOY_DIR/organization-migration/"
                             scp Dockerfile .dockerignore \
                                 "$DEPLOY_USER@$DEPLOY_HOST:$DEPLOY_DIR/"
 
@@ -151,6 +154,27 @@ pipeline {
                                 chown 100:101 '$avatar_dir'
                                 chmod 700 '$avatar_dir'
                                 docker build -t $IMAGE_NAME:$BUILD_NUMBER .
+                                # Maintenance window: no old/new application may write while preflight runs.
+                                # Explicit decisions are provisioned by the operator; never auto-select ambiguities.
+                                test -s '$DEPLOY_DIR/organization-migration/decisions.json'
+                                if docker inspect pandora >/dev/null 2>&1; then
+                                    docker stop pandora
+                                fi
+                                docker run --rm --network $DOCKER_NET \\
+                                    -e DB_HOST=$DB_CONTAINER -e DB_USER=root -e DB_NAME=$DB_NAME -e DB_PASSWORD=$DB_PASSWORD \\
+                                    --entrypoint java $IMAGE_NAME:$BUILD_NUMBER \\
+                                    -Dloader.main=com.pandora.server.OrganizationMigrationCli -cp /app/app.jar \\
+                                    org.springframework.boot.loader.launch.PropertiesLauncher baseline
+                                docker run --rm --network $DOCKER_NET \\
+                                    -e DB_HOST=$DB_CONTAINER -e DB_USER=root -e DB_NAME=$DB_NAME -e DB_PASSWORD=$DB_PASSWORD \\
+                                    -v '$DEPLOY_DIR/organization-migration:/migration:ro' python:3.12-alpine \\
+                                    sh -c 'pip install --no-cache-dir -r /migration/legacy-affiliation-requirements.txt && python /migration/legacy-affiliation-preflight.py --decisions /migration/decisions.json'
+                                # Nonzero preflight stops this set -e script before the new migrations/application.
+                                docker run --rm --network $DOCKER_NET \\
+                                    -e DB_HOST=$DB_CONTAINER -e DB_USER=root -e DB_NAME=$DB_NAME -e DB_PASSWORD=$DB_PASSWORD \\
+                                    --entrypoint java $IMAGE_NAME:$BUILD_NUMBER \\
+                                    -Dloader.main=com.pandora.server.OrganizationMigrationCli -cp /app/app.jar \\
+                                    org.springframework.boot.loader.launch.PropertiesLauncher migrate
                                 docker rm -f pandora 2>/dev/null || true
                                 docker run -d --init --name pandora \\
                                     --network $DOCKER_NET \\

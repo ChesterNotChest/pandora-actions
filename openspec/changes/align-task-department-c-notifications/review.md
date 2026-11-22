@@ -73,3 +73,15 @@
 - **读取/删除/历史**：普通读取不写关系；个人删除在关系不存在时幂等成功；`render` 不恢复脱敏成功分支或历史处理人猜测，读态与真实处理快照保留。
 - **测试映射**：`tasks.md`/`test-plan.md` 已移除“创建者代理/依赖 B 端口未落地”的旧覆盖说明；仍无单一方法落点的跨功能组合保持 Coverage note。本轮本地全量如实为 `1887 tests / 5 failures / 25 errors / 315 skipped`：5 failures 为 B 的 OpenAPI 生成物 4 项与 A 外部 data-access 模型 1 项；25 errors 为 24 项 MySQL 连接拒绝与 1 项 A 旧 target-schema 上下文失败；C 的单元/契约/SQLite 用例通过，MySQL 通知用例因环境跳过。不把跳过记为通过。
 - **未完成项**：通知组合筛选仍为同源内存分页，数据库谓词化保持技术阻塞；前端 `quality-gate` 的 dev 基线失败仍不在 C 范围。
+
+## 同步 PR #92（A 组织人事后端）后的 C 接线记录（2026-11-23）
+
+本轮只把最新 origin/dev（PR #92，3a65e923）同步到已完成的 C 修复之上，不另起 changes：
+
+- **A 的退役范围**：A 删除旧用户归属/团队成员关系模型与 UserDepartureRelationsAdapter、UserTeamRepository 等旧入口；C 跟随删除对应文件与旧 D8 挂接，避免保留第二套组织事实路径。
+- **新接缝**：OrganizationFactCorrectionService 同时实现 A 的 OrganizationResourceRepairPort.repair(Change)。A 的组织人事命令在写事务末位传入受影响人员/部门/归档部门集合；C 按人员定位任务调用 B 的 TaskResponsibleSuccession，再执行开放请求收件关系刷新。归档部门只作为排除上下文，不写归档任务，不调用管理员归档 getter。
+- **触发操作者**：A 的端口不携带 actor；实现从共享 CurrentOperatorProvider 取真实操作者，无认证直构路径才退回变更集合首项，B 的版本审计规则不变。
+- **任务/标签写入口**：继续经 C 的 OrganizationFactCorrection.taskWritten，与 A 新端口不重复；TaskService/TagService 的调用和 C 通知逻辑未改。
+- **删除旧测试**：RelationLifecycleSqliteTest、UserDepartureCascadeSqliteTest 随旧组织关系入口由 A 退役；C 的组织写侧验证改由 A 的 OrganizationPersonnelContractTest/OrganizationPersonnelSqliteTest 与 C 的修正/通知契约测试共同覆盖，不保留旧口径测试。
+- **测试事实**：同步 PR #92 后本地全量 `1758 tests / 9 failures / 10 errors / 313 skipped`。9 failures 为 B 的 OpenAPI 生成物 4 项与 dev 的 `TaskWriteValidationHttpTest` 5 项（A 新错误体与旧断言不一致，非 C 改动）；10 errors 为 9 项 MySQL 连接拒绝与 `TaskCloseContractTest` 的 A target-schema 上下文失败。C 定向测试 `306 tests / 0 failures / 0 errors / 39 skipped`。未声称 CI 全绿。
+- **未完成项**：MySQL 测试与 CI 仍受本机无数据库/外部 A 交付影响，未声称全绿；通知组合筛选数据库谓词化仍为技术阻塞。

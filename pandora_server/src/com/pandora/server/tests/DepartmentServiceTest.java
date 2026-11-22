@@ -21,9 +21,10 @@ import com.pandora.server.schema.Team;
 import com.pandora.server.services.BusinessException;
 import com.pandora.server.services.CurrentOperatorProvider;
 import com.pandora.server.services.DepartmentService;
+import com.pandora.server.services.OrganizationPersonnelService;
+import com.pandora.server.services.OrganizationCommandPermission;
 import com.pandora.server.services.PermissionService;
 import com.pandora.server.services.RelationLifecycleService;
-import com.pandora.server.services.TaskTopOrderCleaner;
 import com.pandora.server.services.UserFacts;
 import jakarta.persistence.EntityManager;
 import org.junit.jupiter.api.BeforeEach;
@@ -93,10 +94,7 @@ class DepartmentServiceTest {
     private EntityManager entityManager;
 
     @Mock
-    private RelationLifecycleService relationLifecycle;
-
-    @Mock
-    private TaskTopOrderCleaner taskTopOrderCleaner;
+    private OrganizationPersonnelService personnel;
 
     private DepartmentService departmentService;
 
@@ -104,9 +102,7 @@ class DepartmentServiceTest {
     void setUp() {
         PermissionService permissions =
                 new PermissionService(rolePermissionRepository, currentActorPort, userFactsPort);
-        departmentService = new DepartmentService(
-                departmentRepository, teamRepository, userFacts, permissions, currentOperatorProvider,
-                userLifecycleLock, entityManager, relationLifecycle, taskTopOrderCleaner);
+        departmentService = new DepartmentService(departmentRepository, userFacts, permissions, currentOperatorProvider, personnel, new OrganizationCommandPermission(), com.pandora.server.services.AdminAuditRecorder.NOOP);
     }
 
     private void givenOperator(Role role) {
@@ -206,260 +202,6 @@ class DepartmentServiceTest {
     }
 
     @Test
-    @DisplayName("创建部门：部门老总即便有增改准则也不被放行")
-    void departmentHeadCannotCreateDepartment() {
-        givenOperator(Role.DEPARTMENT_HEAD);
-
-        assertThatThrownBy(() -> departmentService.createDepartment(new CreateDepartmentRequest("研发部", null)))
-                .isInstanceOf(BusinessException.class)
-                .extracting(ex -> ((BusinessException) ex).code())
-                .isEqualTo("FORBIDDEN");
-        verifyNoInteractions(departmentRepository);
-    }
-
-    @Test
-    @DisplayName("创建部门：负责人不是有效用户时拒绝写入")
-    void createDepartmentWithUnknownLeaderIsRejected() {
-        givenOperator(Role.ADMIN);
-        givenCriterion(Role.ADMIN, PermissionOperation.edit, PermissionResource.dept, "mng:edit:dept");
-        when(userFacts.findUserFact(55L)).thenReturn(Optional.empty());
-
-        assertThatThrownBy(() -> departmentService.createDepartment(new CreateDepartmentRequest("研发部", 55L)))
-                .isInstanceOf(BusinessException.class)
-                .extracting(ex -> ((BusinessException) ex).code())
-                .isEqualTo("NOT_FOUND");
-        verify(departmentRepository, never()).save(any(Department.class));
-    }
-
-    @Test
-    @DisplayName("创建部门：管理员放行，并返回负责人姓名")
-    void adminCreatesDepartment() {
-        givenOperator(Role.ADMIN);
-        givenCriterion(Role.ADMIN, PermissionOperation.edit, PermissionResource.dept, "mng:edit:dept");
-        givenUserFact(55L, Role.DEPARTMENT_HEAD);
-        when(userFacts.realNameOf(55L)).thenReturn(Optional.of("张三"));
-        when(departmentRepository.save(any(Department.class)))
-                .thenReturn(OrganizationFixtures.department(8, "研发部", 55L));
-
-        DepartmentDetail detail = departmentService.createDepartment(new CreateDepartmentRequest("研发部", 55L));
-
-        assertThat(detail.deptId()).isEqualTo(8);
-        assertThat(detail.deptName()).isEqualTo("研发部");
-        assertThat(detail.leaderName()).isEqualTo("张三");
-        assertThat(detail.status()).isEqualTo(RecordStatus.ENABLED.name());
-    }
-
-    @Test
-    @DisplayName("创建部门：非部门老总不能作为负责人，失败零写")
-    void createDepartmentRejectsNonDepartmentHeadLeaders() {
-        givenOperator(Role.ADMIN);
-        givenCriterion(Role.ADMIN, PermissionOperation.edit, PermissionResource.dept, "mng:edit:dept");
-        Role[] roles = {Role.ADMIN, Role.FOUNDER, Role.TEAM_LEAD, Role.EMPLOYEE};
-        long[] leaderIds = {55L, 56L, 57L, 58L};
-        for (int i = 0; i < leaderIds.length; i++) {
-            givenUserFact(leaderIds[i], roles[i]);
-        }
-
-        for (long leaderId : leaderIds) {
-            assertThatThrownBy(() -> departmentService.createDepartment(
-                    new CreateDepartmentRequest("研发部", leaderId)))
-                    .isInstanceOf(BusinessException.class)
-                    .satisfies(ex -> assertThat(((BusinessException) ex).code())
-                            .isEqualTo("VALIDATION_FAILED"))
-                    .satisfies(ex -> assertThat(((BusinessException) ex).fields())
-                            .containsKey("leaderId"));
-        }
-        verify(departmentRepository, never()).save(any(Department.class));
-    }
-
-    @Test
-    @DisplayName("创建部门：部门老总可作为负责人")
-    void createDepartmentAllowsDepartmentHeadLeader() {
-        givenOperator(Role.ADMIN);
-        givenCriterion(Role.ADMIN, PermissionOperation.edit, PermissionResource.dept, "mng:edit:dept");
-        long leaderId = 61L;
-        givenUserFact(leaderId, Role.DEPARTMENT_HEAD);
-        when(departmentRepository.save(any(Department.class)))
-                .thenAnswer(invocation -> OrganizationFixtures.savedDepartment(invocation.getArgument(0), 8));
-
-        DepartmentDetail detail = departmentService.createDepartment(
-                new CreateDepartmentRequest("研发部", leaderId));
-
-        assertThat(detail.leaderId()).isEqualTo(leaderId);
-        verify(departmentRepository).save(any(Department.class));
-    }
-
-    @Test
-    @DisplayName("创建部门：负责人可缺省或为 null")
-    void createDepartmentWithoutLeaderIsAllowed() {
-        givenOperator(Role.ADMIN);
-        givenCriterion(Role.ADMIN, PermissionOperation.edit, PermissionResource.dept, "mng:edit:dept");
-        when(departmentRepository.save(any(Department.class)))
-                .thenAnswer(invocation -> OrganizationFixtures.savedDepartment(invocation.getArgument(0), 8));
-
-        DepartmentDetail detail = departmentService.createDepartment(
-                new CreateDepartmentRequest("研发部", null));
-
-        assertThat(detail.leaderId()).isNull();
-        assertThat(detail.leaderName()).isNull();
-        verify(departmentRepository).save(any(Department.class));
-    }
-
-    @Test
-    @DisplayName("修改部门：非部门老总不能作为负责人，失败零写")
-    void updateDepartmentRejectsNonDepartmentHeadLeader() {
-        givenOperator(Role.ADMIN);
-        givenCriterion(Role.ADMIN, PermissionOperation.edit, PermissionResource.dept, "mng:edit:dept");
-        givenUserFact(OPERATOR_ID, Role.ADMIN);
-        givenUserFact(55L, Role.EMPLOYEE);
-        Department department = givenLockedDepartment(
-                3, OrganizationFixtures.department(3, "研发部", OPERATOR_ID));
-
-        assertThatThrownBy(() -> departmentService.updateDepartment(
-                3, new UpdateDepartmentRequest("研发一部", 55L)))
-                .isInstanceOf(BusinessException.class)
-                .satisfies(ex -> assertThat(((BusinessException) ex).code())
-                        .isEqualTo("VALIDATION_FAILED"))
-                .satisfies(ex -> assertThat(((BusinessException) ex).fields())
-                        .containsKey("leaderId"));
-        assertThat(department.getDeptName()).isEqualTo("研发部");
-        verify(departmentRepository, never()).save(any(Department.class));
-    }
-
-    @Test
-    @DisplayName("历史低职位部门负责人不获得部门增改权限")
-    void lowerLevelDepartmentLeaderDoesNotGainPermission() {
-        givenOperator(Role.TEAM_LEAD);
-        givenCriterion(Role.TEAM_LEAD, PermissionOperation.edit, PermissionResource.dept, "stp:edit:dept");
-
-        assertThatThrownBy(() -> departmentService.updateDepartment(
-                3, new UpdateDepartmentRequest("研发一部", null)))
-                .isInstanceOf(BusinessException.class)
-                .extracting(ex -> ((BusinessException) ex).code())
-                .isEqualTo("FORBIDDEN");
-        verifyNoInteractions(departmentRepository);
-    }
-
-    @Test
-    @DisplayName("修改部门：部门老总改自己负责的部门被放行")
-    void departmentHeadUpdatesOwnDepartment() {
-        givenOperator(Role.DEPARTMENT_HEAD);
-        givenCriterion(Role.DEPARTMENT_HEAD, PermissionOperation.edit, PermissionResource.dept, "crt:edit:dept");
-        givenUserFact(OPERATOR_ID, Role.DEPARTMENT_HEAD);
-        Department department = givenLockedDepartment(
-                3, OrganizationFixtures.department(3, "研发部", OPERATOR_ID));
-        when(departmentRepository.save(department)).thenReturn(department);
-        when(userFacts.realNameOf(OPERATOR_ID)).thenReturn(Optional.of("李四"));
-
-        DepartmentDetail detail = departmentService.updateDepartment(3, new UpdateDepartmentRequest("研发一部", OPERATOR_ID));
-
-        assertThat(detail.deptName()).isEqualTo("研发一部");
-        assertThat(department.getDeptName()).isEqualTo("研发一部");
-    }
-
-    @Test
-    @DisplayName("修改部门：管理员传 null 负责人可清空既有任命")
-    void adminClearsDepartmentLeaderWithNull() {
-        givenOperator(Role.ADMIN);
-        givenCriterion(Role.ADMIN, PermissionOperation.edit, PermissionResource.dept, "mng:edit:dept");
-        Department department = givenLockedDepartment(
-                3, OrganizationFixtures.department(3, "研发部", OPERATOR_ID));
-        when(departmentRepository.save(department)).thenReturn(department);
-
-        DepartmentDetail detail = departmentService.updateDepartment(
-                3, new UpdateDepartmentRequest("研发部", null));
-
-        assertThat(department.getLeaderId()).isNull();
-        assertThat(detail.leaderId()).isNull();
-        assertThat(detail.leaderName()).isNull();
-        verify(departmentRepository).save(department);
-    }
-
-    @Test
-    @DisplayName("修改部门：部门老总改别人负责的部门被拒绝")
-    void departmentHeadCannotUpdateOthersDepartment() {
-        givenOperator(Role.DEPARTMENT_HEAD);
-        givenCriterion(Role.DEPARTMENT_HEAD, PermissionOperation.edit, PermissionResource.dept, "crt:edit:dept");
-        givenUserFact(200, Role.DEPARTMENT_HEAD);
-        Department department = givenLockedDepartment(
-                3, OrganizationFixtures.department(3, "研发部", 200L));
-
-        assertThatThrownBy(() -> departmentService.updateDepartment(3, new UpdateDepartmentRequest("研发一部", null)))
-                .isInstanceOf(BusinessException.class)
-                .extracting(ex -> ((BusinessException) ex).code())
-                .isEqualTo("FORBIDDEN");
-        assertThat(department.getDeptName()).isEqualTo("研发部");
-    }
-
-    @Test
-    @DisplayName("修改部门：员工被拦截")
-    void staffCannotUpdateDepartment() {
-        givenOperator(Role.EMPLOYEE);
-        givenCriterion(Role.EMPLOYEE, PermissionOperation.edit, PermissionResource.dept, "stp:edit:dept");
-
-        assertThatThrownBy(() -> departmentService.updateDepartment(3, new UpdateDepartmentRequest("研发一部", null)))
-                .isInstanceOf(BusinessException.class)
-                .extracting(ex -> ((BusinessException) ex).code())
-                .isEqualTo("FORBIDDEN");
-        verifyNoInteractions(departmentRepository);
-    }
-
-    @Test
-    @DisplayName("修改部门：部门老总遇不存在部门先 FORBIDDEN")
-    void departmentHeadUpdateMissingDepartmentIsForbidden() {
-        givenOperator(Role.DEPARTMENT_HEAD);
-        givenCriterion(Role.DEPARTMENT_HEAD, PermissionOperation.edit, PermissionResource.dept, "crt:edit:dept");
-        when(departmentRepository.findByDeptIdAndStatus(3, RecordStatus.ENABLED)).thenReturn(Optional.empty());
-
-        assertThatThrownBy(() -> departmentService.updateDepartment(
-                3, new UpdateDepartmentRequest("研发一部", null)))
-                .isInstanceOf(BusinessException.class)
-                .extracting(ex -> ((BusinessException) ex).code())
-                .isEqualTo("FORBIDDEN");
-    }
-
-    @Test
-    @DisplayName("修改部门：管理员遇不存在部门返回 404")
-    void adminUpdateMissingDepartmentIsNotFound() {
-        givenOperator(Role.ADMIN);
-        givenCriterion(Role.ADMIN, PermissionOperation.edit, PermissionResource.dept, "mng:edit:dept");
-        when(departmentRepository.findByDeptIdAndStatus(3, RecordStatus.ENABLED)).thenReturn(Optional.empty());
-
-        assertThatThrownBy(() -> departmentService.updateDepartment(
-                3, new UpdateDepartmentRequest("研发一部", null)))
-                .isInstanceOf(BusinessException.class)
-                .extracting(ex -> ((BusinessException) ex).code())
-                .isEqualTo("NOT_FOUND");
-    }
-
-    @Test
-    @DisplayName("删除部门：部门老总遇不存在部门先 FORBIDDEN")
-    void departmentHeadDeleteMissingDepartmentIsForbidden() {
-        givenOperator(Role.DEPARTMENT_HEAD);
-        givenCriterion(Role.DEPARTMENT_HEAD, PermissionOperation.edit, PermissionResource.dept, "crt:edit:dept");
-        when(departmentRepository.findByDeptIdAndStatus(3, RecordStatus.ENABLED)).thenReturn(Optional.empty());
-
-        assertThatThrownBy(() -> departmentService.deleteDepartment(3))
-                .isInstanceOf(BusinessException.class)
-                .extracting(ex -> ((BusinessException) ex).code())
-                .isEqualTo("FORBIDDEN");
-        verifyNoInteractions(teamRepository);
-    }
-
-    @Test
-    @DisplayName("创建部门：部门老总在读取负责人前就被拒绝")
-    void departmentHeadCreateDeniedBeforeLeaderRead() {
-        givenOperator(Role.DEPARTMENT_HEAD);
-
-        assertThatThrownBy(() -> departmentService.createDepartment(
-                new CreateDepartmentRequest("研发部", 55L)))
-                .isInstanceOf(BusinessException.class)
-                .extracting(ex -> ((BusinessException) ex).code())
-                .isEqualTo("FORBIDDEN");
-        verifyNoInteractions(userFacts, departmentRepository);
-    }
-
-    @Test
     @DisplayName("读取详情：不存在的部门返回 NOT_FOUND，不返回空对象")
     void readMissingDepartmentIsNotFound() {
         givenOperator(Role.EMPLOYEE);
@@ -470,104 +212,6 @@ class DepartmentServiceTest {
                 .isInstanceOf(BusinessException.class)
                 .extracting(ex -> ((BusinessException) ex).code())
                 .isEqualTo("NOT_FOUND");
-    }
-
-    @Test
-    @DisplayName("读取详情：未任命负责人时不编造负责人")
-    void detailWithoutLeaderHasNoFabricatedName() {
-        givenOperator(Role.EMPLOYEE);
-        givenCriterion(Role.EMPLOYEE, PermissionOperation.view, PermissionResource.dept, "mng:view:dept");
-        Department department = OrganizationFixtures.department(3, "研发部", null);
-        when(departmentRepository.findByDeptIdAndStatus(3, RecordStatus.ENABLED)).thenReturn(Optional.of(department));
-
-        DepartmentDetail detail = departmentService.readDepartment(3);
-
-        assertThat(detail.leaderId()).isNull();
-        assertThat(detail.leaderName()).isNull();
-    }
-
-    @Test
-    @DisplayName("删除部门：级联停用下属团队，不影响其它部门")
-    void deleteDepartmentCascadesToSubordinateTeams() {
-        givenOperator(Role.ADMIN);
-        givenCriterion(Role.ADMIN, PermissionOperation.edit, PermissionResource.dept, "mng:edit:dept");
-        Department department = OrganizationFixtures.department(3, "研发部", OPERATOR_ID);
-        when(departmentRepository.findByDeptIdAndStatus(3, RecordStatus.ENABLED)).thenReturn(Optional.of(department));
-        Team first = OrganizationFixtures.team(11, "一队", 3, OPERATOR_ID);
-        Team second = OrganizationFixtures.team(12, "二队", 3, 101L);
-        when(teamRepository.findByDeptIdAndStatus(3, RecordStatus.ENABLED)).thenReturn(List.of(first, second));
-
-        departmentService.deleteDepartment(3);
-
-        assertThat(department.getStatus()).isEqualTo(RecordStatus.DISABLED);
-        assertThat(first.getStatus()).isEqualTo(RecordStatus.DISABLED);
-        assertThat(second.getStatus()).isEqualTo(RecordStatus.DISABLED);
-        verify(teamRepository, times(2)).save(any(Team.class));
-        verify(relationLifecycle).disableTeamRelationsForDepartment(3, OPERATOR_ID);
-    }
-
-    @Test
-    @DisplayName("归档部门：部门锁后、状态落库前在同一事务清空个人顺序")
-    void archiveClearsDepartmentTaskDisplayOrdersInSameTransaction() {
-        givenOperator(Role.ADMIN);
-        givenCriterion(Role.ADMIN, PermissionOperation.edit, PermissionResource.dept, "mng:edit:dept");
-        Department department = OrganizationFixtures.department(3, "研发部", OPERATOR_ID);
-        givenLockedDepartment(3, department);
-        when(teamRepository.findByDeptIdAndStatus(3, RecordStatus.ENABLED)).thenReturn(List.of());
-        when(taskTopOrderCleaner.clearArchivedDepartment(3)).thenReturn(2);
-
-        departmentService.deleteDepartment(3);
-
-        InOrder order = inOrder(taskTopOrderCleaner, departmentRepository);
-        order.verify(departmentRepository).lockByDeptIdAndStatus(3, RecordStatus.ENABLED);
-        order.verify(taskTopOrderCleaner).clearArchivedDepartment(3);
-        order.verify(departmentRepository).save(department);
-        verify(taskTopOrderCleaner, times(1)).clearArchivedDepartment(3);
-    }
-
-    @Test
-    @DisplayName("删除部门：无权者不改动任何记录")
-    void deleteDepartmentWithoutPermissionChangesNothing() {
-        givenOperator(Role.EMPLOYEE);
-        givenCriterion(Role.EMPLOYEE, PermissionOperation.edit, PermissionResource.dept, "stp:edit:dept");
-
-        assertThatThrownBy(() -> departmentService.deleteDepartment(3)).isInstanceOf(BusinessException.class);
-
-        verifyNoInteractions(departmentRepository, teamRepository);
-    }
-
-    @Test
-    @DisplayName("任命负责人：先锁被任命用户，再锁部门并校验锁后职位")
-    void updateDepartmentLocksLeaderBeforeDepartment() {
-        givenOperator(Role.ADMIN);
-        givenCriterion(Role.ADMIN, PermissionOperation.edit, PermissionResource.dept, "mng:edit:dept");
-        givenUserFact(55L, Role.DEPARTMENT_HEAD);
-        givenUserFact(OPERATOR_ID, Role.ADMIN);
-        Department department = givenLockedDepartment(
-                3, OrganizationFixtures.department(3, "研发部", OPERATOR_ID));
-        when(departmentRepository.save(department)).thenReturn(department);
-
-        departmentService.updateDepartment(3, new UpdateDepartmentRequest("研发一部", 55L));
-
-        InOrder order = inOrder(userLifecycleLock, departmentRepository);
-        order.verify(userLifecycleLock).lock(55L);
-        order.verify(departmentRepository).lockByDeptIdAndStatus(3, RecordStatus.ENABLED);
-    }
-
-    @Test
-    @DisplayName("创建部门任命负责人：先锁被任命用户，再读取其职位")
-    void createDepartmentLocksLeaderBeforeReadingFacts() {
-        givenOperator(Role.ADMIN);
-        givenCriterion(Role.ADMIN, PermissionOperation.edit, PermissionResource.dept, "mng:edit:dept");
-        givenUserFact(55L, Role.DEPARTMENT_HEAD);
-        when(departmentRepository.save(any(Department.class)))
-                .thenAnswer(invocation -> OrganizationFixtures.savedDepartment(invocation.getArgument(0), 8));
-
-        departmentService.createDepartment(new CreateDepartmentRequest("研发部", 55L));
-
-        InOrder order = inOrder(userLifecycleLock, userFacts);
-        order.verify(userLifecycleLock).lock(55L);
-        order.verify(userFacts).findUserFact(55L);
     }
 
     @Test
@@ -590,8 +234,6 @@ class DepartmentServiceTest {
     @DisplayName("跨模块锁读：不存在的部门仍给出 NOT_FOUND")
     void lockEnabledDepartmentRejectsUnknownId() {
         when(departmentRepository.lockByDeptIdAndStatus(9, RecordStatus.ENABLED)).thenReturn(0);
-        when(departmentRepository.findByDeptIdAndStatus(9, RecordStatus.ENABLED))
-                .thenReturn(Optional.empty());
 
         assertThatThrownBy(() -> departmentService.lockEnabledDepartment(9))
                 .isInstanceOf(BusinessException.class)
@@ -787,22 +429,5 @@ class DepartmentServiceTest {
                 .thenReturn(Optional.of(department));
 
         assertThat(departmentService.findEnabledDepartment(9).orElseThrow()).isSameAs(department);
-    }
-
-    @Test
-    @DisplayName("删除部门：没有下属团队时仍停用部门并调用关系失效")
-    void deleteDepartmentWithoutTeamsStillDisablesAndCascades() {
-        givenOperator(Role.ADMIN);
-        givenCriterion(Role.ADMIN, PermissionOperation.edit, PermissionResource.dept, "mng:edit:dept");
-        Department department = givenLockedDepartment(
-                3, OrganizationFixtures.department(3, "研发部", OPERATOR_ID));
-        when(teamRepository.findByDeptIdAndStatus(3, RecordStatus.ENABLED)).thenReturn(List.of());
-
-        departmentService.deleteDepartment(3);
-
-        assertThat(department.getStatus()).isEqualTo(RecordStatus.DISABLED);
-        verify(departmentRepository).save(department);
-        verify(teamRepository, never()).save(any(Team.class));
-        verify(relationLifecycle).disableTeamRelationsForDepartment(3, OPERATOR_ID);
     }
 }

@@ -21,6 +21,8 @@ public enum AuditAction {
     USER_CREATE(AuditTargetType.USER, false),
     USER_UPDATE(AuditTargetType.USER, false),
     USER_DISABLE(AuditTargetType.USER, false),
+    USER_RESTORE(AuditTargetType.USER, false),
+    LEGACY_AFFILIATION_EXPORT(AuditTargetType.DEPARTMENT, AuditTargetType.TEAM, AuditRelatedType.USER),
     USER_PASSWORD_RESET(AuditTargetType.USER, false),
 
     DEPARTMENT_CREATE(AuditTargetType.DEPARTMENT, false),

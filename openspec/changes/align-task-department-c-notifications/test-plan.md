@@ -1,6 +1,6 @@
 # Test Plan
 
-定位与断言已随实现（PR #89）核实；拆分时的计划定位已替换为真实测试方法。合并 dev 后已消费 A 的 `responsible_user_id` 与 B 的 `TaskReviewerResolver`/`TaskResponsibleSuccession`，结果候选改为当前负责人、请求候选改为当前唯一审核人，不再使用创建者代理或 `canReview(creatorId)` 旧口径；没有单独测试落点的跨分工场景仍只保留 Coverage note，不虚报已验证。
+定位与断言已随实现（PR #89）核实；拆分时的计划定位已替换为真实测试方法。合并 dev 后已消费 A 的 `responsible_user_id` 与 B 的 `TaskReviewerResolver`/`TaskResponsibleSuccession`，结果候选改为当前负责人、请求候选改为当前唯一审核人，不再使用创建者代理或 `canReview(creatorId)` 旧口径。PR #92 后组织人事写入口改由 A 的 `OrganizationResourceRepairPort.repair(Change)` 进入 C，旧 `RelationLifecycleService` 组织路径与对应 SQLite 测试随 A 退役；C 的通知/修正契约测试仍按真实方法映射。没有单独测试落点的跨分工场景只保留 Coverage note，不虚报已验证。
 
 ## backend--notification
 

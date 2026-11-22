@@ -39,7 +39,14 @@ public class UserRequestJsonStrictness {
             com.pandora.server.requests.TaskEditRequest.class,
             com.pandora.server.requests.TaskReviewRequest.class,
             com.pandora.server.requests.TaskAssigneesRequest.class,
-            com.pandora.server.requests.TaskHistoryDtos.TaskHistoryRestoreRequest.class);
+            com.pandora.server.requests.TaskHistoryDtos.TaskHistoryRestoreRequest.class,
+            com.pandora.server.requests.CreateDepartmentRequest.class,
+            com.pandora.server.requests.UpdateDepartmentRequest.class,
+            com.pandora.server.requests.CreateTeamRequest.class,
+            com.pandora.server.requests.UpdateTeamRequest.class,
+            OrganizationPersonnelController.DepartmentAssignment.class,
+            OrganizationPersonnelController.TeamAssignment.class,
+            OrganizationPersonnelController.LeaderAppointment.class);
 
     @Bean
     public JsonMapperBuilderCustomizer strictUserRequestJsonCustomizer() {
@@ -63,11 +70,8 @@ public class UserRequestJsonStrictness {
             if (!isStrictTarget(beanOrClass)) {
                 return false;
             }
-            Class<?> type = beanOrClass instanceof Class<?> target
-                    ? target
-                    : beanOrClass.getClass();
-            context.reportInputMismatch(type, "请求体包含未知字段：%s", propertyName);
-            return true;
+            throw tools.jackson.databind.exc.UnrecognizedPropertyException.from(
+                    parser, beanOrClass, propertyName, java.util.List.of());
         }
 
         private static boolean isStrictTarget(Object beanOrClass) {

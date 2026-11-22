@@ -56,9 +56,13 @@ class UserActiveCountHttpTest {
         };
         PermissionService permissions = new PermissionService(
                 new MatrixRolePermissions(), actors, new UserFactsAdapter(users));
-        UserService userService = new UserService(users, permissions, ignored -> { },
-                new FakeUserAffiliationFacts(), ignored -> { },
-                new FakeUserDepartureRelations(), TestBusinessDate.configured());
+        UserService userService = new UserService(users,
+                permissions,
+                ignored -> { },
+                new FakeUserAffiliationFacts(),
+                ignored -> { },
+                TestOrganizationPersonnel.service(users, ignored -> { }, ignored -> { }, new FakeUserDepartureRelations()),
+                TestBusinessDate.configured());
         mvc = MockMvcBuilders.standaloneSetup(
                         new UserController(permissions, userService))
                 .setControllerAdvice(new GlobalExceptionHandler())

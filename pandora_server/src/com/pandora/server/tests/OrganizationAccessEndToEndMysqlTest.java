@@ -150,6 +150,9 @@ class OrganizationAccessEndToEndMysqlTest {
         linkDepartment(direct1, dept1);
 
         linkTeam(employee11, team1);
+        linkTeam(teamLead1, team1);
+        linkTeam(teamLead2, team2);
+        linkTeam(teamLead3, team3);
         linkTeam(employee12, team2);
         linkTeam(employee21, team3);
 
@@ -209,7 +212,7 @@ class OrganizationAccessEndToEndMysqlTest {
         assertThat(jdbc.queryForList("select user_id from notification_user where notification_id=?",Long.class,directRequest))
                 .contains(deptHead1,founder,admin).doesNotContain(teamLead1,teamLead2,teamLead3,deptHead2);
         int nextTeam=jdbc.queryForObject("select team_id from team where leader_id=? and status='ENABLED'",Integer.class,teamLead2);
-        jdbc.update("update user_team set team_id=? where user_id=? and team_id=?",nextTeam,employee11,team1);
+        jdbc.update("update app_user set team_id=? where user_id=? and team_id=?",nextTeam,employee11,team1);
         // 调队后资格派生拒绝读取：不再返回脱敏详情，历史关系行与个人读态保留。
         org.junit.jupiter.api.Assertions.assertEquals(com.pandora.server.services.ErrorCode.FORBIDDEN,
                 org.junit.jupiter.api.Assertions.assertThrows(com.pandora.server.services.ApiException.class,
@@ -278,7 +281,7 @@ class OrganizationAccessEndToEndMysqlTest {
 
         long revokedRelation = createTask(employee11, reviewToken + "-revoked-" + suffix,
                 List.of(teamLead1));
-        jdbc.update("update user_team set disabled=true where user_id=? and team_id=?",
+        jdbc.update("update app_user set team_id=null where user_id=? and team_id=?",
                 employee11, team1);
         JsonNode revokedDetail = getJson(get("/api/tasks/" + revokedRelation), teamLead1);
         assertThat(revokedDetail.path("creatorId").asLong()).isEqualTo(employee11);
@@ -459,13 +462,11 @@ class OrganizationAccessEndToEndMysqlTest {
     }
 
     private void linkDepartment(long userId, int deptId) {
-        jdbc.update("insert into user_department(user_id, dept_id, status) "
-                + "values(?,?,'ENABLED')", userId, deptId);
+        jdbc.update("update app_user set department_id=? where user_id=?",deptId,userId);
     }
 
     private void linkTeam(long userId, int teamId) {
-        jdbc.update("insert into user_team(user_id, team_id, disabled) values(?,?,false)",
-                userId, teamId);
+        jdbc.update("update app_user set team_id=? where user_id=?",teamId,userId);
     }
 
     private List<Long> allUsers() {

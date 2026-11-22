@@ -42,7 +42,6 @@ public final class UserDtos {
      * @param realName 姓名
      * @param idCard   身份证号，必填；18 位，出生日期有效且校验位正确
      * @param email    邮箱，可空
-     * @param position 职位名（管理员 / 创始人 / 部门老总 / 团队长 / 员工）
      * @param phone    手机号，可空；trim 后为空表示未填写，否则须为 11 位中国大陆号码
      * @param mbti     MBTI 类型，十六型之一，可空
      */
@@ -58,13 +57,19 @@ public final class UserDtos {
             String idCard,
             @Schema(maxLength = 128, description = "邮箱，可空；须为单个 @ 的地址形状")
             String email,
-            String position,
             @Schema(maxLength = 11, pattern = "^1[3-9][0-9]{9}$",
                     description = "手机号，可空；trim 后为空表示未填写，否则须为 11 位中国大陆号码")
             String phone,
             @Schema(maxLength = 4, description = "MBTI 十六型之一，可空")
             String mbti
     ) {
+        /** 旧测试/生成客户端的 Java 构造兼容；职位参数不再进入请求模型。 */
+        @Deprecated
+        public CreateRequest(String username, String realName, String idCard, String email,
+                             String ignoredPosition, String phone, String mbti) {
+            this(username, realName, idCard, email, phone, mbti);
+        }
+
     }
 
     /**
@@ -76,7 +81,6 @@ public final class UserDtos {
      * @param realName 姓名
      * @param idCard   身份证号；缺省/null 保持，提供时必须合法，不能空白清除
      * @param email    邮箱；空串/空白清除，缺省/null 保持
-     * @param position 职位名
      * @param phone    手机号；空串/空白清除，缺省/null 保持，否则须为 11 位中国大陆号码
      * @param mbti     MBTI 类型，十六型之一；空串/空白清除，缺省/null 保持
      */
@@ -90,13 +94,19 @@ public final class UserDtos {
             String idCard,
             @Schema(maxLength = 128, description = "邮箱；空串或纯空白清除，缺省或 null 保留原值")
             String email,
-            String position,
             @Schema(maxLength = 11, pattern = "^1[3-9][0-9]{9}$",
                     description = "手机号；空串或纯空白清除，缺省或 null 保留原值")
             String phone,
             @Schema(maxLength = 4, description = "MBTI 十六型之一；空串或纯空白清除，缺省或 null 保留原值")
             String mbti
     ) {
+        /** 旧测试/生成客户端的 Java 构造兼容；职位参数不再进入请求模型。 */
+        @Deprecated
+        public UpdateRequest(String realName, String idCard, String email,
+                             String ignoredPosition, String phone, String mbti) {
+            this(realName, idCard, email, phone, mbti);
+        }
+
     }
 
     /**
@@ -132,7 +142,6 @@ public final class UserDtos {
      * @param userId   用户 id，与详情一致
      * @param username 登录名
      * @param realName 姓名
-     * @param position 职位名
      * @param phone     电话号码
      * @param mbti      MBTI
      * @param status    在岗状态（ENABLED / DISABLED）
@@ -146,8 +155,13 @@ public final class UserDtos {
             String phone,
             String mbti,
             String status,
-            String avatarUrl
+            String avatarUrl,
+            Integer departmentId,
+            Integer teamId
     ) {
+        public Summary(Long userId,String username,String realName,String position,String phone,String mbti,String status,String avatarUrl) {
+            this(userId,username,realName,position,phone,mbti,status,avatarUrl,null,null);
+        }
     }
 
     /**
@@ -162,12 +176,11 @@ public final class UserDtos {
      * @param idCard    身份证号；未登记时为空（历史数据原样返回，不伪造）
      * @param email     邮箱；未登记时为空
      * @param birthday  生日，只读；新写入由身份证号推导，历史数据原样返回
-     * @param position  职位名
      * @param phone     电话号码
      * @param mbti      MBTI
      * @param status    在岗状态
-     * @param departments 有效部门归属；无归属时为空数组
-     * @param teams       有效团队归属；无归属时为空数组
+     * @param department 有效单值部门归属；无归属时为 null
+     * @param team       有效单值团队归属；无归属时为 null
      * @param avatarUrl 服务端生成的头像读取入口；未设置时为 null，不暴露存储路径
      * @param createdAt 建立时间
      * @param updatedAt 最后变更时间
@@ -185,14 +198,15 @@ public final class UserDtos {
             String phone,
             String mbti,
             String status,
-            List<DepartmentSummary> departments,
-            List<TeamSummary> teams,
+            DepartmentSummary department,
+            TeamSummary team,
             String avatarUrl,
             Instant createdAt,
             Instant updatedAt,
             long employmentDays,
             String employmentDuration
     ) {
+
     }
 
     /**

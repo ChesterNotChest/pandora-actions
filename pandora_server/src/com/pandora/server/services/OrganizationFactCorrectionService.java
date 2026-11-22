@@ -1,7 +1,9 @@
 package com.pandora.server.services;
 
 import com.pandora.server.ports.OrganizationFactCorrection;
+import com.pandora.server.ports.OrganizationResourceRepairPort;
 import com.pandora.server.repositories.TaskRepository;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
@@ -20,16 +22,27 @@ import java.util.Set;
  * {@link TaskResponsibleSuccession}；审核资格由 B 的 {@link TaskReviewerResolver}
  * 在通知谓词中只读解析。C 不复制、不替代这两条规则。
  *
+ * <p>同一实现也承接 A 的 {@link OrganizationResourceRepairPort}：组织人事命令在
+ * 同一事务末位传入受影响人员/部门集合，C 按这些集合定位任务并执行相同顺序。
+ *
  * <p>第三段按收窄后的 C SPEC 只对开放审核/验收请求补建当前合格审核人关系，
  * 结果、评论、日志评论与历史关联事件不重建收件关系，不做全库重算。
  * {@code MANDATORY} 传播拒绝只读事务里的假写，保证普通读取无法触发修正。
  */
 @Service
-public class OrganizationFactCorrectionService implements OrganizationFactCorrection {
+public class OrganizationFactCorrectionService implements OrganizationFactCorrection,
+        OrganizationResourceRepairPort {
 
     private final NotificationDeliveryCorrectionService notifications;
     private final TaskResponsibleSuccession succession;
     private final TaskRepository tasks;
+
+    /**
+     * A 的组织人事命令未在端口参数中携带操作者；生产环境从共享认证取真实操作者，
+     * 直构/无认证测试退回变更集合中的首个用户，保证 B 的版本记录仍可落库。
+     */
+    @Autowired(required = false)
+    private CurrentOperatorProvider currentOperator;
 
     public OrganizationFactCorrectionService(NotificationDeliveryCorrectionService notifications,
                                              TaskResponsibleSuccession succession,
@@ -74,6 +87,32 @@ public class OrganizationFactCorrectionService implements OrganizationFactCorrec
         succession.succeedIfInvalid(taskId, actorId);
         // 任务写命令只对开放请求补建当前合格审核人关系；结果/评论/历史关联事件不重建。
         notifications.refreshForTask(taskId);
+    }
+
+    @Override
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void repair(Change change) {
+        Set<Long> userIds = distinct(change.userIds());
+        long actorId = triggerActor(userIds);
+        succeedAffectedTasks(userIds, actorId);
+        notifications.refreshForUsers(userIds);
+        // 部门/团队负责人或成员变化会影响当前唯一审核人；对开放请求统一按当前事实重判。
+        // 归档部门任务由普通 getter 排除，修正不会对归档任务写关系或版本。
+        notifications.refreshOpenRequestsForCurrentEligible();
+    }
+
+    private long triggerActor(Set<Long> userIds) {
+        if (currentOperator != null) {
+            try {
+                PermissionEvaluator.UserFact actor = currentOperator.currentOperator();
+                if (actor != null) {
+                    return actor.id();
+                }
+            } catch (RuntimeException ignored) {
+                // 无请求上下文的直构/后台路径退回变更集合；不改变业务事实。
+            }
+        }
+        return userIds.stream().findFirst().orElse(0L);
     }
 
     /** 按当前负责人定位受影响任务，交给 B 的顺延能力；C 不判断顺延规则。 */
