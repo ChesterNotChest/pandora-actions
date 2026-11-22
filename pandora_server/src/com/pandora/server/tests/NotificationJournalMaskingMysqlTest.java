@@ -84,7 +84,7 @@ class NotificationJournalMaskingMysqlTest {
         assertEquals("AVAILABLE", restored.targetAvailability());
         assertEquals(1, notices.unread(prior.id()).unreadCount());
         notices.read(prior.id(), event);
-        assertEquals(1, notices.unread(prior.id()).unreadCount());
+        assertEquals(0, notices.unread(prior.id()).unreadCount(), "本人标读后未读清零");
         assertNull(notices.detail(owner.id(), event).readAt(),
                 "另一收件人的读态不能被本次标读改写");
         assertNotNull(notices.detail(prior.id(), event).readAt());

@@ -188,22 +188,20 @@ public class TaskNotificationService {
             case UPDATE -> EnumSet.of(NotificationEventType.TASK_ASSIGNED,NotificationEventType.TASK_CONTENT_UPDATED);
         };
         List<Summary> summaries=new ArrayList<>();
-        int total=0; boolean last=true;
-        int offset=page*size; int remaining=size;
+        int total=0;
+        int offset=page*size;
         for(Object[] row:events.inboxRowsForUser(user,filter==InboxFilter.UNREAD,types)) {
             Notification n=(Notification)row[0];
             if(!rules.deliverable(user,n)) continue;
             Detail v=render(n,(Instant)row[1],user);
             if(filter==InboxFilter.PENDING && !v.canProcess()) continue;
-            if(total>=offset && remaining>0) {
+            if(total>=offset && total<offset+size)
                 summaries.add(new Summary(v.id(),v.eventType(),v.title(),v.summary(),v.occurredAt(),
                         v.readAt(),v.resolutionState(),v.targetAvailability()));
-                remaining--;
-            }
             total++;
-            if(total>=offset && remaining==0) last=false;
         }
-        return new PageResult<>(summaries,page,size,total,last);
+        // total 与 last 同源于本人有效谓词计数：恰好填满整页且无更多条目时 last=true。
+        return new PageResult<>(summaries,page,size,total,total<=offset+size);
     }
     @Transactional(readOnly=true)
     public Detail detail(long user,long id) {

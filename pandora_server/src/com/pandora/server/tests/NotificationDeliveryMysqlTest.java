@@ -111,7 +111,7 @@ class NotificationDeliveryMysqlTest {
         assertEquals(1, jdbc.queryForObject(
                 "select count(*) from notification_user where notification_id=? and user_id=?",
                 Integer.class, request, head.id()));
-        assertEquals(readAt, notices.detail(head.id(), request).readAt(), "恢复后读态不复活为未读");
+        assertEquals(readAt.toInstant(), notices.detail(head.id(), request).readAt(), "恢复后读态不复活为未读");
         assertEquals(0, notices.unread(head.id()).unreadCount());
     }
 
@@ -172,11 +172,14 @@ class NotificationDeliveryMysqlTest {
                 Long.class, task);
         jdbc.update("update task set disabled=true where id=?", task);
 
-        // 归档目标跳过刷新：修正入口不为其补齐或改写收件关系。
-        tx().executeWithoutResult(status -> correction.refreshForUser(owner.id()));
-        assertEquals(0, jdbc.queryForObject(
+        // 归档目标跳过刷新：修正入口不为其补齐或改写收件关系（发布时既有行原样保留）。
+        assertEquals(1, jdbc.queryForObject(
                 "select count(*) from notification_user where notification_id=? and user_id=?",
-                Integer.class, request, reviewer.id()), "归档任务的历史事件不补投");
+                Integer.class, request, reviewer.id()), "发布时既有的请求关系行不受归档刷新改写");
+        tx().executeWithoutResult(status -> correction.refreshForUser(owner.id()));
+        assertEquals(1, jdbc.queryForObject(
+                "select count(*) from notification_user where notification_id=? and user_id=?",
+                Integer.class, request, reviewer.id()), "归档任务的历史事件不补投、不新建关系");
         assertNull(jdbc.queryForObject(
                 "select read_at from notification_user where notification_id=? and user_id=?",
                 java.sql.Timestamp.class, approval, owner.id()), "归档不改写既有关系读态");

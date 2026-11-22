@@ -363,7 +363,12 @@ class NotificationMysqlTest {
         assertEquals(1,countEvent(task,"TASK_REVIEW_APPROVED"));
         assertEquals(1,countEvent(task,"TASK_REVIEW_REQUESTED"));
         assertEquals(0,countEvent(task,"TASK_CONTENT_UPDATED"));
-        assertEquals(NotificationResolution.REJECTED,notices.detail(reviewer.id(),first).resolutionState());
+        // 负责人角色变化后旧审核人不再是请求候选：详情按资格谓词拒绝，处理结果仍留存于共享请求记录。
+        assertEquals(ErrorCode.FORBIDDEN,assertThrows(ApiException.class,
+                ()->notices.detail(reviewer.id(),first)).getCode());
+        assertEquals("REJECTED",jdbc.queryForObject(
+                "select resolution_state from notification where id=?",String.class,first),
+                "旧轮次处理结果不改写");
         var taskEntity=taskRepository.findByIdAndDisabledFalse(task).orElseThrow();
         assertEquals(ErrorCode.STATE_CONFLICT,assertThrows(ApiException.class,
                 ()->notices.requireCurrentRequest(taskEntity,first)).getCode());

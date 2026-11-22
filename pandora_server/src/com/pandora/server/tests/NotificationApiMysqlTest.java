@@ -69,9 +69,10 @@ class NotificationApiMysqlTest {
         var newcomer=users.create(Role.ADMIN);
         assertEquals(0,notices.page(newcomer.id(),0,1,all,any).total());
         users.role(reviewer.id(),Role.EMPLOYEE);
+        // 降级后不再是请求候选，且无任务查看权：失权历史退出全部列表与未读统计。
         assertEquals(0,notices.page(reviewer.id(),0,1,pending,any).total());
-        assertEquals(4,notices.page(reviewer.id(),0,1,all,any).total());
-        assertEquals(3,notices.unread(reviewer.id()).unreadCount());
+        assertEquals(0,notices.page(reviewer.id(),0,1,all,any).total(), "失权历史退出全部列表");
+        assertEquals(0,notices.unread(reviewer.id()).unreadCount(), "失权历史退出未读统计");
         String auth=users.authorization(reviewer);
         http.perform(get("/api/notifications?filter=unknown").header("Authorization",auth)).andExpect(status().isBadRequest());
         http.perform(get("/api/notifications?category=unknown").header("Authorization",auth)).andExpect(status().isBadRequest());
@@ -163,13 +164,16 @@ class NotificationApiMysqlTest {
         // 资格派生：失权收件人详情拒绝（403），不再脱敏放行。
         http.perform(get("/api/notifications/"+request).header("Authorization",auth))
                 .andExpect(status().isForbidden());
+        // 资格未变的另一收件人：已处理请求仍可读取，读态独立。
+        assertNull(notices.detail(second.id(),request).readAt(), "资格未变的收件人读态独立");
         // 归档（停用）任务走普通资源权限：资格仍不成立，不因归档专用入口放行。
         jdbc.update("update task set disabled=true where id=?",task);
         assertEquals(ErrorCode.FORBIDDEN, assertThrows(ApiException.class,
                 () -> notices.detail(head.id(),request)).getCode());
+        assertEquals(ErrorCode.FORBIDDEN, assertThrows(ApiException.class,
+                () -> notices.detail(second.id(),request)).getCode(), "停用目标对所有收件人同源拒绝");
         assertEquals(0,notices.unread(head.id()).unreadCount(), "失权历史退出未读统计");
         assertThrows(ApiException.class, () -> notices.read(head.id(),request), "标读资格同源拒绝");
-        assertNull(notices.detail(second.id(),request).readAt(), "另一收件人读态独立");
     }
     @Test void concurrentPersonalReadsKeepFirstTimeAndDoNotReadOtherRecipient() throws Exception {
         var owner=users.create(Role.EMPLOYEE);
@@ -252,11 +256,18 @@ class NotificationApiMysqlTest {
                 TaskFixture.at(1),TaskFixture.at(5),List.of(head.id()))).task().id();
         long request=request(task);
         users.role(head.id(),Role.EMPLOYEE);
+        // 降级后不再是请求事件候选：详情与处理入口按同一资格谓词拒绝，不再脱敏放行；
+        // 关联人身份仍保留任务的普通查看入口。
         http.perform(get("/api/notifications/"+request).header("Authorization",users.authorization(head)))
-                .andExpect(status().isOk()).andExpect(jsonPath("$.data.canVisitTarget").value(true))
-                .andExpect(jsonPath("$.data.canProcess").value(false));
+                .andExpect(status().isForbidden());
+        assertNotNull(tasks.detail(head.id(),task).name(), "关联人仍可从任务入口查看目标");
         assertEquals(ErrorCode.FORBIDDEN,assertThrows(ApiException.class,
                 ()->tasks.review(head.id(),task,ReviewDecision.ACCEPT,request)).getCode());
-        assertNull(notices.detail(head.id(),request).readAt());
+        assertEquals(1,jdbc.queryForObject(
+                "select count(*) from notification_user where notification_id=? and user_id=?",
+                Integer.class,request,head.id()), "历史关系行与读态保留");
+        assertNull(jdbc.queryForObject(
+                "select read_at from notification_user where notification_id=? and user_id=?",
+                java.sql.Timestamp.class,request,head.id()));
     }
 }

@@ -361,3 +361,11 @@ PR #87（align-task-department-organization-permissions）合入 dev 后，其�
 收敛决策：本变更收敛为《分工建议》C「通知与权限关联修正」的纯实现变更——移除重复的 delta 目录，proposal 标注规格依据为 #87 变更目录，归档时仅移入 archive 不重复合并 delta（主规格同步由 #87 归档统一进行）。结果候选在当前 schema 下以创建者作为负责人代理实现；待 B 部分落地 responsible_user_id 后，派生谓词的创建者查询即切换为负责人查询，语义自动对齐 #87 规格，不构成回退。
 
 引用：openspec/changes/align-task-department-organization-permissions/分工建议.md（C 部分）；backend--notification「请求按处理权限投递而结果按任务相关性投递」。
+
+## Q-feat-notify-correction-7
+
+PR #89 CI 的 frontend/quality-gate 失败是否由本分支引入？
+
+排查结论：不是。失败用例 `pandora_actions/test/field/style/cheerful_route_inventory_test.dart` 依赖 `openspec/changes/add-cheerful-field-style/page-inventory.md`，该文件仅存在于未合入的卡通风格分支（`moyi-feat-fronted-admin` 等），dev 分支不含该文件；dev 最近一次 Regression（2026-11-18，run 44291616317）同样失败。本分支未改动前端代码，通知相关前端测试（notification_api_repository_test 等）全部通过。quality-gate 汇总所有回归作业，需待卡通风格变更合入 dev 后方能转绿；不在分工 C 范围内处理。
+
+引用：`pandora_actions/test/field/style/cheerful_route_inventory_test.dart` L18-L20；`gh run list --branch dev`。
