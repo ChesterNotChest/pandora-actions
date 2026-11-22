@@ -1139,45 +1139,46 @@
 
 #### Scenario: 人员归属变化触发
 - Test/check:
-  - [ ] pandora_server/src/com/pandora/server/tests/OrganizationBusinessIntegrationTest.java::taskCorrectionPipelineAndRollback
+  - [X] pandora_server/src/com/pandora/server/tests/OrganizationTaskNotificationSqliteTest.java::sameDepartmentTeamChangeMovesOpenRequestReviewer
+  - [X] pandora_server/src/com/pandora/server/tests/OrganizationTaskNotificationSqliteTest.java::departureCrossDepartmentSuccessionUsesDepartmentLeader
   - [ ] pandora_server/src/com/pandora/server/tests/TaskMutationAtomicityMysqlTest.java::organizationTaskNotificationAtomicity
 - Assertion scope: 计划断言：受影响任务的负责人有效性、审核人和通知关系按当前事实修正，旧路径立即失权
-- Coverage note: A/C 外部依赖：A 单值人事命令与 C 通知/收件刷新真实编排未接通；现有源断言不足以替代整链。
+- Coverage note: 真实 SQLite 链已覆盖 A 单值人事命令 → B 顺延/审核人 → C 开放请求收件关系；MySQL 原子性用例仍作为独立外部项保留。
 
 #### Scenario: 负责人任免触发
 - Test/check:
-  - [ ] pandora_server/src/com/pandora/server/tests/OrganizationBusinessIntegrationTest.java::taskCorrectionPipelineAndRollback
+  - [X] pandora_server/src/com/pandora/server/tests/OrganizationTaskNotificationSqliteTest.java::sameDepartmentTeamChangeMovesOpenRequestReviewer
   - [ ] pandora_server/src/com/pandora/server/tests/TaskMutationAtomicityMysqlTest.java::organizationTaskNotificationAtomicity
 - Assertion scope: 计划断言：其影响范围内的任务先检查负责人顺延，再重算当前唯一审核人，旧审核人收件资格失效
-- Coverage note: A/C 外部依赖：A 单值人事命令与 C 通知/收件刷新真实编排未接通；现有源断言不足以替代整链。
+- Coverage note: 真实 SQLite 链已覆盖团队长任命后的当前唯一审核人切换与旧审核人退出读取；MySQL 原子性用例保留。
 
 #### Scenario: 组织删除触发
 - Test/check:
-  - [ ] pandora_server/src/com/pandora/server/tests/OrganizationBusinessIntegrationTest.java::taskCorrectionPipelineAndRollback
+  - [X] pandora_server/src/com/pandora/server/tests/OrganizationTaskNotificationSqliteTest.java::departmentArchiveClearsOrdersWithoutNotificationRefresh
+  - [X] pandora_server/src/com/pandora/server/tests/OrganizationTaskNotificationSqliteTest.java::departureRestorePoolTeamDisableAndCompletedBoundary
   - [ ] pandora_server/src/com/pandora/server/tests/TaskMutationAtomicityMysqlTest.java::organizationTaskNotificationAtomicity
 - Assertion scope: 计划断言：部门归档跳过普通顺延并冻结任务；团队停用只清团队层，保留部门任务并触发审核/通知修正
-- Coverage note: A/C 外部依赖：A 单值人事命令与 C 通知/收件刷新真实编排未接通；现有源断言不足以替代整链。
+- Coverage note: 真实 SQLite 链已覆盖部门归档冻结/清序/不补投与团队停用；MySQL 原子性用例保留。
 
 #### Scenario: 任务创建与业务变化触发
 - Test/check:
-  - [ ] pandora_server/src/com/pandora/server/tests/OrganizationBusinessIntegrationTest.java::taskCorrectionPipelineAndRollback
   - [ ] pandora_server/src/com/pandora/server/tests/TaskMutationAtomicityMysqlTest.java::organizationTaskNotificationAtomicity
 - Assertion scope: 计划断言：同一事务写入业务事实并刷新收件关系，不能只更新页面投影或遗漏通知
-- Coverage note: A/C 外部依赖：A 单值人事命令与 C 通知/收件刷新真实编排未接通；现有源断言不足以替代整链。
+- Coverage note: 本轮 SQLite 集成覆盖人事入口，未装配完整 TaskService 创建链；该场景保留为 MySQL 原子性外部项，不以人事链代替。
 
 #### Scenario: 重复并发幂等
 - Test/check:
-  - [ ] pandora_server/src/com/pandora/server/tests/OrganizationBusinessIntegrationTest.java::taskCorrectionPipelineAndRollback
+  - [X] pandora_server/src/com/pandora/server/tests/OrganizationTaskNotificationSqliteTest.java::correctionFailureRollsBackAndReadsAreSideEffectFree
   - [ ] pandora_server/src/com/pandora/server/tests/TaskMutationAtomicityMysqlTest.java::organizationTaskNotificationAtomicity
 - Assertion scope: 计划断言：每个任务/通知至多一条关系，负责人和审核资格幂等收敛；同一次实际顺延只追加一条不可变版本，重复/并发修正未再次改变负责人不追加；不重复事件、不重置读态/个人删除/处理结果
-- Coverage note: A/C 外部依赖：A 单值人事命令与 C 通知/收件刷新真实编排未接通；现有源断言不足以替代整链。
+- Coverage note: SQLite 已覆盖重复命令幂等与不重复关系；并发竞争仍由 MySQL 原子性用例保留。
 
 #### Scenario: 修正失败整体回滚
 - Test/check:
-  - [ ] pandora_server/src/com/pandora/server/tests/OrganizationBusinessIntegrationTest.java::taskCorrectionPipelineAndRollback
+  - [X] pandora_server/src/com/pandora/server/tests/OrganizationTaskNotificationSqliteTest.java::correctionFailureRollsBackAndReadsAreSideEffectFree
   - [ ] pandora_server/src/com/pandora/server/tests/TaskMutationAtomicityMysqlTest.java::organizationTaskNotificationAtomicity
 - Assertion scope: 计划断言：整体回滚，不留下组织已变而任务仍指旧负责人或通知仍投旧审核人的半写状态
-- Coverage note: A/C 外部依赖：A 单值人事命令与 C 通知/收件刷新真实编排未接通；现有源断言不足以替代整链。
+- Coverage note: SQLite 已用真实触发器证明收件关系写入失败会回滚组织任命与负责人事实；MySQL 原子性用例保留。
 
 ### Requirement: 部门归档任务冻结且仅管理员读取
 

@@ -5,9 +5,13 @@ import com.pandora.server.repositories.TaskRepository;
 import com.pandora.server.repositories.TaskVersionRepository;
 import com.pandora.server.requests.TaskHistoryDtos.*;
 import com.pandora.server.schema.AuditAction;
+import com.pandora.server.schema.TagTarget;
+import com.pandora.server.schema.TargetType;
 import com.pandora.server.schema.Task;
+import com.pandora.server.schema.TaskUser;
 import com.pandora.server.schema.TaskVersion;
 import jakarta.persistence.EntityManager;
+import jakarta.persistence.LockModeType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
 import tools.jackson.databind.json.JsonMapper;
@@ -41,16 +45,25 @@ public class TaskVersionRecorder {
         return snapshot(task, true);
     }
     private TaskHistorySnapshot snapshot(Task task,boolean lock) {
-        String locking=lock?" for update":"";
-        // 关系使用当前读，不把锁前建立的 REPEATABLE READ 快照写成新版本；
+        // 关系使用当前读并加行锁，不把锁前建立的 REPEATABLE READ 快照写成新版本；
+        // 锁由 JPA 按方言生成，避免把 MySQL 的 FOR UPDATE 方言硬编码进 SQL。
         // 只锁任务/关系行，人员及标签显示名不加锁，避免倒置用户→标签→任务锁序。
-        var personIds=jdbc.queryForList("select user_id from task_user where task_id=? and disabled=false order by user_id"+locking,Long.class,task.getId());
+        var personQuery = em.createQuery(
+                "select tu from TaskUser tu where tu.taskId=:taskId and tu.disabled=false order by tu.userId",
+                TaskUser.class).setParameter("taskId", task.getId());
+        if (lock) personQuery.setLockMode(LockModeType.PESSIMISTIC_WRITE);
+        var personIds = personQuery.getResultList().stream().map(TaskUser::getUserId).toList();
         Set<Long> namedIds=new HashSet<>(personIds); namedIds.add(task.getCreatorId());
         Map<Long,String> names=new HashMap<>();
         jdbc.query("select user_id,real_name from app_user where user_id in ("+placeholders(namedIds.size())+")",
                 (org.springframework.jdbc.core.RowCallbackHandler)rs->names.put(rs.getLong(1),rs.getString(2)),namedIds.toArray());
         var people=personIds.stream().map(id->new TaskHistoryPerson(id,names.get(id))).toList();
-        var tagIds=jdbc.queryForList("select tag_id from tag_target where target_type='TASK' and target_id=? and disabled=false order by selection_order,id"+locking,Long.class,task.getId());
+        var tagQuery = em.createQuery("select r from TagTarget r where r.targetType=:type "
+                        + "and r.targetId=:id and r.disabled=false order by r.selectionOrder,r.id",
+                TagTarget.class)
+                .setParameter("type", TargetType.TASK).setParameter("id", task.getId());
+        if (lock) tagQuery.setLockMode(LockModeType.PESSIMISTIC_WRITE);
+        var tagIds=tagQuery.getResultList().stream().map(TagTarget::getTagId).toList();
         Map<Long,TaskHistoryTag> tagsById=new HashMap<>();
         if(!tagIds.isEmpty()) {
             for(var tag:jdbc.query("select tag_id,content,color_tag_HEX from tag where disabled=false and tag_id in ("+placeholders(tagIds.size())+")",
