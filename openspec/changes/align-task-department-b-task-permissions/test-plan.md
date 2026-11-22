@@ -1048,7 +1048,7 @@
 #### Scenario: 归档优先跳过顺延
 - Test/check:
   - [X] pandora_server/src/com/pandora/server/tests/TaskHistoryMysqlTest.java::completedAndArchivedTasksAreSkippedAndConcurrentReplayAppendsOneVersion
-- Assertion scope: 计划断言：先按归档合同保留任务原部门、状态与历史负责人，不执行普通顺延；归档由部门删除派生，不写任务或关联，普通 getter 排除该任务
+- Assertion scope: 计划断言：先按归档合同保留任务原部门、状态与历史负责人，不执行普通顺延；归档由部门删除派生，不改任务字段；仅清空本部门任务 task_user.display_order，关联行/disabled保留，普通 getter 排除该任务
 
 #### Scenario: 顺延不改生命周期字段
 - Test/check:
@@ -1184,12 +1184,21 @@
 #### Scenario: 归档保留任务与状态
 - Test/check:
   - [X] pandora_server/src/com/pandora/server/tests/TaskClosedLifecycleSqliteTest.java::archivedTaskOnlyUsesAdministratorReadProjection
-- Assertion scope: 计划断言：仅因所属部门的删除事实，其任务被视为归档；任务行、原状态、负责人、原关联及历史均不改写，不新增归档字段或管理员关联
+- Assertion scope: 计划断言：仅因所属部门的删除事实，其任务被视为归档；任务字段、原状态、负责人、关联行/disabled及历史均不改写，仅在同一归档事务清空本部门任务 display_order；不新增归档字段或管理员关联
+- Coverage note: 现有投影测试只覆盖任务/只读字段；清序与关系保留已由 TaskClosedLifecycleSqliteTest::archivedTaskClearsDisplayOrdersButKeepsRelations、TaskArchiveWriteSerializationMysqlTest::departmentArchiveClearsDisplayOrdersAndFreesSlots 覆盖。
+
+#### Scenario: 归档清空个人顺序
+- Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/TaskArchiveWriteSerializationMysqlTest.java::departmentArchiveClearsDisplayOrdersAndFreesSlots
+  - [X] pandora_server/src/com/pandora/server/tests/TaskClosedLifecycleSqliteTest.java::archivedTaskClearsDisplayOrdersButKeepsRelations
+- Assertion scope: 计划断言：部门归档事务清空本部门任务全部非空 task_user.display_order，释放 1..10 槽位；task_user 行、disabled、任务字段、历史、审核与通知保持，顺序位可由新活跃任务复用，其他部门与团队停用不受影响
+- Coverage note: 已执行：DepartmentServiceTest::archiveClearsDepartmentTaskDisplayOrdersInSameTransaction（unit 只验证 lock→cleaner→save，不真实事务）、TaskClosedLifecycleSqliteTest::archivedTaskClearsDisplayOrdersButKeepsRelations、TaskArchiveWriteSerializationMysqlTest::departmentArchiveClearsDisplayOrdersAndFreesSlots。
 
 #### Scenario: 归档任务只读
 - Test/check:
   - [X] pandora_server/src/com/pandora/server/tests/TaskClosedLifecycleSqliteTest.java::archivedTaskOnlyUsesAdministratorReadProjection
-- Assertion scope: 计划断言：普通 getter 无法取得该任务，写入不执行；管理员归档 getter 仅返回只读数据，不能转交普通写流程，所有任务及关联字段不变
+- Assertion scope: 计划断言：普通 getter 无法取得该任务，写入不执行；管理员归档 getter 仅返回只读数据，不能转交普通写流程；任务字段、关联行/disabled不变，display_order归档时已清空且写操作不恢复
+- Coverage note: 归档只读投影不观察清序；清序/行保留由已执行 TaskClosedLifecycleSqliteTest::archivedTaskClearsDisplayOrdersButKeepsRelations 与 native 清理测试覆盖。
 
 #### Scenario: 仅管理员从归档区读取
 - Test/check:
@@ -1202,7 +1211,8 @@
   - [X] pandora_server/src/com/pandora/server/tests/TaskClosedLifecycleSqliteTest.java::archivedTaskPreservesExistingRelationsAndRejectsWrites
   - [X] pandora_server/src/com/pandora/server/tests/TaskClosedLifecycleSqliteTest.java::archivedCollectionFiltersDepartmentBeforePagingAndHasNoSideEffects
   - [X] pandora_server/src/com/pandora/server/tests/TaskRepositoryQueryContractTest.java::normalAndArchiveGettersHaveDisjointScopes
-- Assertion scope: 计划断言：仅清理团队层人员归属与负责人槽；同部门任务仍可由普通 getter 按现有权限查询，不因团队删除归档
+- Assertion scope: 计划断言：仅清理团队层人员归属与负责人槽；同部门任务仍可由普通 getter 按现有权限查询，不因团队删除归档，也不清个人顺序
+- Coverage note: 现有测试覆盖团队层与普通 getter；个人顺序边界由 TaskUserServiceTest::completionTeamDisableLeaveAndReadDoNotClearDisplayOrders 覆盖。该测试仅组织 facts 变化后调用 B 读取，不代表完整 A 离职/团队写入口。
 
 #### Scenario: 普通 getter 覆盖所有读取形态
 - Test/check:
@@ -1220,6 +1230,7 @@
 - Test/check:
   - [X] pandora_server/src/com/pandora/server/tests/TaskArchiveWriteSerializationMysqlTest.java::departmentArchiveSerializesTaskWrites
 - Assertion scope: 计划断言：按同一一致性边界串行或重新校验；删除提交后不能以先前取得的普通任务对象继续写入，最终归档任务只保留删除前已提交的事实
+- Coverage note: 现有并发方法已适配真实 DepartmentService 路径；清序与归档同事务、清理失败回滚由 TaskArchiveWriteSerializationMysqlTest::departmentArchiveClearsDisplayOrdersAndFreesSlots / ::departmentArchiveOrderCleanupRollsBackAndIsIdempotent 与 TaskClosedLifecycleSqliteTest::archivedTaskClearsDisplayOrdersButKeepsRelationsRollback 覆盖。
 
 ### Requirement: 任务旧归属与旧创建者契约退役
 
@@ -1652,17 +1663,33 @@
 #### Scenario: 归档任务关联不可写
 - Test/check:
   - [X] pandora_server/src/com/pandora/server/tests/TaskClosedLifecycleSqliteTest.java::archivedTaskPreservesExistingRelationsAndRejectsWrites
-- Assertion scope: 计划断言：普通 getter 不返回该任务，各写操作均不执行，原关联与顺序保持不变；不新增个人偏好专用的归档授权分支
+- Assertion scope: 计划断言：普通 getter 不返回该任务，各写操作均不执行，原关联行/disabled保持不变；归档时 display_order 已清空，写操作不恢复；不新增个人偏好专用的归档授权分支
+- Coverage note: TaskClosedLifecycleSqliteTest::archivedTaskPreservesExistingRelationsAndRejectsWrites 已改真实 DepartmentService 路径，断言关联行/disabled 保留、display_order 为 NULL，并保留拒绝写/只读断言。
 
 #### Scenario: 归档不建立管理员关联
 - Test/check:
   - [X] pandora_server/src/com/pandora/server/tests/TaskClosedLifecycleSqliteTest.java::archivedTaskOnlyUsesAdministratorReadProjection
-- Assertion scope: 计划断言：task_user 行数、用户集合、来源及展示顺序完全不因归档改变，不插入管理员行；管理员只读访问不依赖 task_user 关系
+- Assertion scope: 计划断言：task_user 行数、用户集合、来源及 disabled 完全不因归档改变；仅该部门任务 display_order 在归档事务置空；不插入管理员行，管理员只读访问不依赖 task_user 关系
+- Coverage note: 归档不建立管理员行；清序保留关系行/disabled 由 TaskClosedLifecycleSqliteTest::archivedTaskClearsDisplayOrdersButKeepsRelations 覆盖。
 
 #### Scenario: 管理员只读不补普通关联
 - Test/check:
   - [X] pandora_server/src/com/pandora/server/tests/TaskClosedLifecycleSqliteTest.java::archivedTaskOnlyUsesAdministratorReadProjection
 - Assertion scope: 计划断言：仅通过独立归档 getter 读取既有关联及历史，不调用关联写入、顺延或通知工作
+
+#### Scenario: 归档清空并释放个人顺序
+- Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/TaskArchiveWriteSerializationMysqlTest.java::departmentArchiveClearsDisplayOrdersAndFreesSlots
+  - [X] pandora_server/src/com/pandora/server/tests/TaskUserServiceTest.java::archiveCleanupKeepsRowsAndReleasesUniqueSlots
+- Assertion scope: 计划断言：部门归档事务清空本部门全部任务非空 task_user.display_order，释放 1..10；task_user 行、disabled、任务、历史、审核与通知保持，顺序位可由新活跃任务复用；既有手工名单替换/显式解除关联的正常清 order 路径不变
+- Coverage note: 已执行：TaskArchiveWriteSerializationMysqlTest::departmentArchiveClearsDisplayOrdersAndFreesSlots、TaskUserServiceTest::archiveCleanupKeepsRowsAndReleasesUniqueSlots。TaskUser 生命周期测试只在组织 facts 变化后调用 B 读取，不是完整 A 离职/团队写入口。
+#### Scenario: 归档清序仅限部门归档且失败回滚
+- Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/TaskArchiveWriteSerializationMysqlTest.java::departmentArchiveOrderCleanupRollsBackAndIsIdempotent
+  - [X] pandora_server/src/com/pandora/server/tests/TaskUserServiceTest.java::completionTeamDisableLeaveAndReadDoNotClearDisplayOrders
+  - [X] pandora_server/src/com/pandora/server/tests/TaskClosedLifecycleSqliteTest.java::archivedTaskClearsDisplayOrdersButKeepsRelationsRollback
+- Assertion scope: 计划断言：清序在部门归档同一事务/既有部门锁内完成，失败整体回滚；重复归档幂等；完成、团队停用/删除、离职/调岗、普通读取均不清个人顺序，不改任务、历史、审核或通知；既有手工名单替换/显式解除关联正常清 order 不受影响
+- Coverage note: 已执行：TaskArchiveWriteSerializationMysqlTest::departmentArchiveOrderCleanupRollsBackAndIsIdempotent、TaskUserServiceTest::completionTeamDisableLeaveAndReadDoNotClearDisplayOrders。未覆盖完整 A 写入口或全链。 同时由 TaskClosedLifecycleSqliteTest::archivedTaskClearsDisplayOrdersButKeepsRelationsRollback 覆盖 SQLite 真实回滚。
 
 ## standard--backend-data-access
 
@@ -1835,7 +1862,9 @@
 #### Scenario: 归档无任务写入及独立字段
 - Test/check:
   - [X] pandora_server/src/com/pandora/server/tests/TaskSchemaContractTest.java::archiveDerivedOnlyFromDepartmentDeletion
-- Assertion scope: 计划断言：任务归档完全由 task.department_id 指向的部门删除事实派生，不增加归档列，不写 task 或 task_user；其他组织逻辑删除字段保留
+  - [X] pandora_server/src/com/pandora/server/tests/TaskUserServiceTest.java::archiveCleanupKeepsRowsAndReleasesUniqueSlots
+- Assertion scope: 计划断言：任务归档完全由 task.department_id 指向的部门删除事实派生，不增加归档列，不写任务字段/历史；task_user 仅在同一归档事务清空本部门任务 display_order，关系行/disabled保留；其他组织逻辑删除字段保留
+- Coverage note: 现有 schema 断言覆盖字段/派生；清序、行/disabled 保留与唯一槽位释放由已执行 TaskUserServiceTest::archiveCleanupKeepsRowsAndReleasesUniqueSlots 覆盖。
 
 #### Scenario: 完成与归档独立
 - Test/check:

@@ -133,6 +133,22 @@ final class FakeTaskUserRepository implements TaskUserRepository {
     }
 
     @Override
+    public int clearDisplayOrdersForDepartment(int departmentId) {
+        int cleared = 0;
+        for (TaskUser relation : store.values()) {
+            Task task = tasks.findById(relation.getTaskId()).orElse(null);
+            if (task != null
+                    && task.getDepartmentId() != null
+                    && task.getDepartmentId() == departmentId
+                    && relation.getDisplayOrder() != null) {
+                relation.hide();
+                cleared++;
+            }
+        }
+        return cleared;
+    }
+
+    @Override
     public int setDisplayOrder(Long taskId, Long userId, int displayOrder) {
         if (conflictOnNextDisplayOrderWrite) {
             conflictOnNextDisplayOrderWrite = false;

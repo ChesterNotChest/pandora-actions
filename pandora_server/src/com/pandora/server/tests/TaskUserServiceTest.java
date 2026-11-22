@@ -12,6 +12,7 @@ import com.pandora.server.schema.TaskStatus;
 import com.pandora.server.schema.TaskUser;
 import com.pandora.server.services.ApiException;
 import com.pandora.server.services.ErrorCode;
+import com.pandora.server.services.TaskTopOrderCleaner;
 import com.pandora.server.services.TaskUserService;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -928,6 +929,75 @@ class TaskUserServiceTest {
         assertTrue(removed.isDisabled());
         assertNull(removed.getDisplayOrder());
         assertEquals(List.of(), fixture.taskUserService.listAssigneeIds(taskId));
+    }
+
+    // ── 部门归档个人顺序 ─────────────────────────────────────────
+
+    @Test
+    @DisplayName("归档清序保留关系行并释放跨用户唯一顺序位")
+    void archiveCleanupKeepsRowsAndReleasesUniqueSlots() {
+        Task archived = seedTask(fixture, TaskFixture.管理员, TaskStatus.IN_PROGRESS,
+                LocalDateTime.of(2026, 10, 20, 18, 0));
+        TaskUser employeeRelation = fixture.taskUsers.seed(
+                archived.getId(), TaskFixture.员工, 1);
+        TaskUser founderRelation = fixture.taskUsers.seed(
+                archived.getId(), TaskFixture.创始人, 2);
+        Task otherDepartment = fixture.repository.seed(nextSeedId++, TaskFixture.管理员,
+                TaskStatus.IN_PROGRESS, TaskFixture.at(1).toInstant(java.time.ZoneOffset.ofHours(8)),
+                TaskFixture.at(20).toInstant(java.time.ZoneOffset.ofHours(8)),
+                TaskFixture.at(1).toInstant(java.time.ZoneOffset.ofHours(8)), null, 11,
+                TaskFixture.管理员);
+        TaskUser otherRelation = fixture.taskUsers.seed(
+                otherDepartment.getId(), TaskFixture.队长, 1);
+
+        TaskTopOrderCleaner cleaner = new TaskTopOrderCleaner(fixture.taskUsers);
+        assertEquals(2, cleaner.clearArchivedDepartment(10));
+
+        assertFalse(employeeRelation.isDisabled());
+        assertFalse(founderRelation.isDisabled());
+        assertNull(employeeRelation.getDisplayOrder());
+        assertNull(founderRelation.getDisplayOrder());
+        assertEquals(1, otherRelation.getDisplayOrder(), "其他部门顺序保留");
+
+        Task reusable = seedTask(fixture, TaskFixture.管理员, TaskStatus.IN_PROGRESS,
+                LocalDateTime.of(2026, 10, 21, 18, 0));
+        fixture.taskUsers.seed(reusable.getId(), TaskFixture.员工, null);
+        fixture.taskUserService.replacePersonalTop(TaskFixture.员工,
+                List.of(new PersonalTopTasksRequest.Entry(reusable.getId(), 1)));
+        assertEquals(1, fixture.taskUsers.rowOf(reusable.getId(), TaskFixture.员工)
+                .getDisplayOrder(), "归档释放的 order1 可被活跃任务复用");
+    }
+
+    @Test
+    @DisplayName("完成、团队停用、离职与普通读取不清个人顺序")
+    void completionTeamDisableLeaveAndReadDoNotClearDisplayOrders() {
+        Task completed = seedTask(fixture, TaskFixture.管理员, TaskStatus.CLOSED,
+                LocalDateTime.of(2026, 10, 18, 18, 0));
+        TaskUser completedRelation = fixture.taskUsers.seed(
+                completed.getId(), TaskFixture.员工, 1);
+        Task active = seedTask(fixture, TaskFixture.管理员, TaskStatus.IN_PROGRESS,
+                LocalDateTime.of(2026, 10, 20, 18, 0));
+        TaskUser activeRelation = fixture.taskUsers.seed(active.getId(), TaskFixture.员工, 2);
+
+        fixture.taskUserService.personalTop(TaskFixture.员工);
+        fixture.taskUserService.homeTopTen(TaskFixture.员工);
+        fixture.taskUserService.relatedTaskIdsOfUser(TaskFixture.员工);
+        assertEquals(1, completedRelation.getDisplayOrder());
+        assertEquals(2, activeRelation.getDisplayOrder());
+
+        fixture.orgFacts.team(20, 10, TaskFixture.队长, false);
+        fixture.taskUserService.personalTop(TaskFixture.员工);
+        assertEquals(1, completedRelation.getDisplayOrder());
+        assertEquals(2, activeRelation.getDisplayOrder());
+
+        fixture.orgFacts.team(20, 10, TaskFixture.队长, true);
+        fixture.orgFacts.person(TaskFixture.员工, Role.EMPLOYEE, false, 10, 20);
+        fixture.taskUserService.personalTop(TaskFixture.员工);
+        assertEquals(1, completedRelation.getDisplayOrder());
+        assertEquals(2, activeRelation.getDisplayOrder());
+
+        fixture.orgFacts.person(TaskFixture.员工, Role.EMPLOYEE, true, 10, 20);
+        assertEquals(2, activeRelation.getDisplayOrder(), "读取或恢复资格不写顺序");
     }
 
     // ── 辅助 ─────────────────────────────────────────────────────

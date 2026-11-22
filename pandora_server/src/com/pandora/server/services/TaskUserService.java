@@ -347,8 +347,9 @@ public class TaskUserService {
     /**
      * 本人已保存的名单，按展示顺序升序。
      *
-     * <p>任务已完成、已归档或本人当前已无查看权限的条目不再展示；其关系行与展示顺序
-     * 不在此清理——只有显式移除关联才清空顺序。
+     * <p>任务已完成或本人当前已无查看权限的条目不再展示；其关系行与展示顺序不在此清理。
+     * 部门归档由部门归档事务中的 {@link TaskTopOrderCleaner} 清空本部门任务顺序；
+     * 显式移除关联仍按原合同清空顺序。
      */
     @Transactional(readOnly = true)
     public List<PersonalTopTaskResponse> personalTop(long actorId) {

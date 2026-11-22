@@ -7,9 +7,13 @@ import com.pandora.server.repositories.TagTargetRepository;
 import com.pandora.server.repositories.TaskRepository;
 import com.pandora.server.repositories.TaskUserRepository;
 import com.pandora.server.repositories.TaskVersionRepository;
+import com.pandora.server.repositories.TeamRepository;
 import com.pandora.server.requests.TaskDetailResponse;
 import com.pandora.server.requests.TaskListRow;
 import com.pandora.server.requests.TaskReviewRequest.ReviewDecision;
+import com.pandora.server.schema.PermissionCriterion;
+import com.pandora.server.schema.PermissionOperation;
+import com.pandora.server.schema.PermissionResource;
 import com.pandora.server.schema.Role;
 import com.pandora.server.schema.Task;
 import com.pandora.server.schema.TaskStatus;
@@ -17,16 +21,23 @@ import com.pandora.server.schema.TaskUser;
 import com.pandora.server.services.AdminAuditRecorder;
 import com.pandora.server.services.ApiException;
 import com.pandora.server.services.BusinessTime;
+import com.pandora.server.services.CurrentOperatorProvider;
+import com.pandora.server.services.DepartmentService;
 import com.pandora.server.services.ErrorCode;
 import com.pandora.server.services.OrganizationFacts;
 import com.pandora.server.services.OrganizationHierarchy;
+import com.pandora.server.services.PermissionEvaluator.UserFact;
+import com.pandora.server.services.PermissionService;
+import com.pandora.server.services.RelationLifecycleService;
 import com.pandora.server.services.TagProjection;
 import com.pandora.server.services.TaskNotificationService;
 import com.pandora.server.services.TaskPermission;
 import com.pandora.server.services.TaskReviewerResolver;
 import com.pandora.server.services.TaskService;
+import com.pandora.server.services.TaskTopOrderCleaner;
 import com.pandora.server.services.TaskUserService;
 import com.pandora.server.services.TaskWriteDepartmentLock;
+import com.pandora.server.services.UserFacts;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -64,6 +75,7 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 
 /**
  * 已完成任务终态的真实 SQLite 事务验证。
@@ -90,10 +102,15 @@ import static org.mockito.Mockito.mock;
         "DROP TABLE IF EXISTS task",
         "DROP TABLE IF EXISTS app_user",
         "DROP TABLE IF EXISTS department",
+        "DROP TABLE IF EXISTS team",
         "CREATE TABLE app_user (user_id BIGINT PRIMARY KEY, real_name TEXT, username TEXT, "
                 + "phone TEXT, status TEXT)",
         "CREATE TABLE department (dept_id INTEGER PRIMARY KEY, dept_name TEXT, leader_id BIGINT, "
                 + "status TEXT, created_at TIMESTAMP, updated_at TIMESTAMP)",
+        "CREATE TABLE team (team_id INTEGER PRIMARY KEY AUTOINCREMENT, team_name VARCHAR(64) NOT NULL, "
+                + "dept_id INTEGER NOT NULL, leader_id BIGINT, status VARCHAR(16) NOT NULL DEFAULT 'ENABLED', "
+                + "created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP, "
+                + "updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP)",
         "INSERT INTO department(dept_id,dept_name,leader_id,status) VALUES (10,'任务部',3,'ENABLED')",
         "INSERT INTO department(dept_id,dept_name,leader_id,status) VALUES (11,'归档部',3,'DISABLED')",
         "INSERT INTO department(dept_id,dept_name,leader_id,status) VALUES (12,'第二归档部',3,'DISABLED')",
@@ -144,6 +161,9 @@ class TaskClosedLifecycleSqliteTest {
     @Autowired TaskRepository tasks;
     @Autowired TaskUserRepository relations;
     @Autowired TaskService service;
+    @Autowired TaskUserService taskUserService;
+    @Autowired DepartmentService departmentService;
+    @Autowired TaskTopOrderCleaner taskTopOrderCleaner;
     @Autowired org.springframework.jdbc.core.JdbcTemplate jdbc;
     @Autowired PlatformTransactionManager transactionManager;
     @Autowired FakeTaskOrganizationFacts organization;
@@ -184,7 +204,7 @@ class TaskClosedLifecycleSqliteTest {
     }
 
     @Test
-    @DisplayName("真实 SQLite：部门归档保留既有 task_user 全字段，拒绝普通关联写且不新增管理员关系/版本")
+    @DisplayName("真实 SQLite：部门归档清空个人顺序，保留关系/disabled 并拒绝普通关联写")
     void archivedTaskPreservesExistingRelationsAndRejectsWrites() {
         jdbc.update("insert into department(dept_id,dept_name,leader_id,status) "
                 + "values (13,'待归档部',NULL,'ENABLED')");
@@ -202,7 +222,7 @@ class TaskClosedLifecycleSqliteTest {
             TaskUser removed = relations.save(TaskUser.create(taskId, FOUNDER));
             removed.disable();
         });
-        jdbc.update("update department set status='DISABLED' where dept_id=13");
+        departmentService.deleteDepartment(13);
         organization.department(13, null, false)
                 .team(23, 13, null, false)
                 .person(EMPLOYEE, Role.EMPLOYEE, true, null, null)
@@ -252,9 +272,9 @@ class TaskClosedLifecycleSqliteTest {
         assertEquals(0, jdbc.queryForObject(
                 "select count(*) from task_user where task_id=? and user_id=?",
                 Integer.class, taskId, ADMIN), "归档不新增管理员关联");
-        assertEquals(List.of(1, 2), jdbc.queryForList(
-                "select display_order from task_user where task_id=? and disabled=0 "
-                        + "order by display_order", Integer.class, taskId));
+        assertEquals(0, jdbc.queryForObject(
+                "select count(*) from task_user where task_id=? and display_order is not null",
+                Integer.class, taskId), "部门归档清空全部非空显示顺序");
 
         assertCode(ErrorCode.NOT_FOUND, () -> service.replaceAssignees(
                 ADMIN, taskId, List.of(EMPLOYEE)));
@@ -263,14 +283,104 @@ class TaskClosedLifecycleSqliteTest {
 
         assertEquals(taskBefore, jdbc.queryForList("select * from task where id=?", taskId),
                 "归档读取/拒绝写不改变任务全字段");
-        assertEquals(relationsBefore, jdbc.queryForList(
-                        "select * from task_user where task_id=? order by id", taskId),
-                "归档读取/拒绝写不改变既有 task_user 全字段");
+        List<Map<String, Object>> relationsAfter = jdbc.queryForList(
+                "select * from task_user where task_id=? order by id", taskId);
+        assertEquals(relationsBefore.size(), relationsAfter.size(),
+                "归档保留全部关系行");
+        for (int i = 0; i < relationsBefore.size(); i++) {
+            assertEquals(relationsBefore.get(i).get("id"), relationsAfter.get(i).get("id"));
+            assertEquals(relationsBefore.get(i).get("task_id"), relationsAfter.get(i).get("task_id"));
+            assertEquals(relationsBefore.get(i).get("user_id"), relationsAfter.get(i).get("user_id"));
+            assertEquals(relationsBefore.get(i).get("disabled"), relationsAfter.get(i).get("disabled"));
+            assertNull(relationsAfter.get(i).get("display_order"),
+                    "归档仅清空 display_order，其他关系字段保持");
+        }
         assertEquals(versionsBefore, versions.countByTaskId(taskId),
                 "归档读取/拒绝写不新增版本");
         assertEquals(0, jdbc.queryForObject(
                 "select count(*) from task_user where task_id=? and user_id=?",
                 Integer.class, taskId, ADMIN), "拒绝写后仍无管理员关联");
+    }
+
+    @Test
+    @DisplayName("SQLite：部门归档清空跨用户/disabled 顺序，保留其他部门并允许 order1 复用")
+    void archivedTaskClearsDisplayOrdersButKeepsRelations() {
+        jdbc.update("insert into department(dept_id,dept_name,leader_id,status) "
+                + "values (14,'待归档顺序部',NULL,'ENABLED')");
+        long archivedTask = seedArchivedTask(14, 1, 5, "清序任务");
+        jdbc.update("insert into task_user(task_id,user_id,display_order,disabled) "
+                + "values (?,?,1,0)", archivedTask, EMPLOYEE);
+        jdbc.update("insert into task_user(task_id,user_id,display_order,disabled) "
+                + "values (?,?,2,0)", archivedTask, TEAM_LEAD);
+        jdbc.update("insert into task_user(task_id,user_id,display_order,disabled) "
+                + "values (?,?,3,1)", archivedTask, FOUNDER);
+
+        long otherDepartmentTask = seedArchivedTask(10, 2, 6, "其他部门顺序");
+        jdbc.update("insert into task_user(task_id,user_id,display_order,disabled) "
+                + "values (?,?,1,0)", otherDepartmentTask, FOUNDER);
+        long reusableTask = seedArchivedTask(10, 3, 7, "复用顺序");
+        jdbc.update("insert into task_user(task_id,user_id,display_order,disabled) "
+                + "values (?,?,null,0)", reusableTask, EMPLOYEE);
+
+        Map<String, Object> taskBefore = jdbc.queryForMap(
+                "select * from task where id=?", archivedTask);
+
+        departmentService.deleteDepartment(14);
+
+        assertEquals(taskBefore, jdbc.queryForMap("select * from task where id=?", archivedTask),
+                "归档不写任务字段");
+        assertEquals(3, jdbc.queryForObject(
+                "select count(*) from task_user where task_id=?", Integer.class, archivedTask),
+                "关系行保留");
+        assertEquals(1, jdbc.queryForObject(
+                "select count(*) from task_user where task_id=? and disabled=1",
+                Integer.class, archivedTask), "disabled 保留");
+        assertEquals(0, jdbc.queryForObject(
+                "select count(*) from task_user where task_id=? and display_order is not null",
+                Integer.class, archivedTask), "跨用户与 disabled 行顺序全部清空");
+        assertEquals(1, jdbc.queryForObject(
+                "select display_order from task_user where task_id=? and user_id=?",
+                Integer.class, otherDepartmentTask, FOUNDER), "其他部门顺序保留");
+        assertTrue(taskUserService.personalTop(EMPLOYEE).isEmpty(),
+                "归档读取不修复个人顺序");
+        assertEquals(0, jdbc.queryForObject(
+                "select count(*) from task_user where task_id=? and display_order is not null",
+                Integer.class, archivedTask), "读路径不得回填归档顺序");
+
+        taskUserService.replacePersonalTop(EMPLOYEE,
+                List.of(new com.pandora.server.requests.PersonalTopTasksRequest.Entry(reusableTask, 1)));
+        assertEquals(1, jdbc.queryForObject(
+                "select display_order from task_user where task_id=? and user_id=?",
+                Integer.class, reusableTask, EMPLOYEE), "归档释放的 order1 可被活跃任务复用");
+        new TransactionTemplate(transactionManager).executeWithoutResult(status ->
+                assertEquals(0, taskTopOrderCleaner.clearArchivedDepartment(14),
+                        "清序本身幂等；重复调用不再改变任何关系"));
+    }
+
+    @Test
+    @DisplayName("SQLite：归档清序失败时部门、任务与关系顺序整体回滚")
+    void archivedTaskClearsDisplayOrdersButKeepsRelationsRollback() {
+        jdbc.update("insert into department(dept_id,dept_name,leader_id,status) "
+                + "values (16,'清序失败部',NULL,'ENABLED')");
+        long taskId = seedArchivedTask(16, 1, 5, "清序失败任务");
+        jdbc.update("insert into task_user(task_id,user_id,display_order,disabled) "
+                + "values (?,?,1,0)", taskId, EMPLOYEE);
+        jdbc.execute("create trigger fail_order_cleanup before update of display_order on task_user "
+                + "when old.display_order is not null begin "
+                + "select raise(abort, 'forced order cleanup failure'); end");
+        try {
+            assertThrows(RuntimeException.class, () -> departmentService.deleteDepartment(16));
+        } finally {
+            jdbc.execute("drop trigger if exists fail_order_cleanup");
+        }
+        assertEquals("ENABLED", jdbc.queryForObject(
+                "select status from department where dept_id=16", String.class),
+                "清理失败回滚部门状态");
+        assertEquals(1, jdbc.queryForObject(
+                "select display_order from task_user where task_id=? and user_id=?",
+                Integer.class, taskId, EMPLOYEE), "清理失败回滚个人顺序");
+        assertEquals(1, jdbc.queryForObject(
+                "select count(*) from task where id=?", Integer.class, taskId), "任务保留");
     }
 
     @Test
@@ -564,6 +674,24 @@ class TaskClosedLifecycleSqliteTest {
         TaskWriteDepartmentLock taskWriteDepartmentLock(TaskRepository tasks,
                                                         DepartmentRepository departments) {
             return new TaskWriteDepartmentLock(tasks, departments);
+        }
+
+        @Bean
+        TaskTopOrderCleaner taskTopOrderCleaner(TaskUserRepository relations) {
+            return new TaskTopOrderCleaner(relations);
+        }
+
+        @Bean
+        DepartmentService departmentService(DepartmentRepository departments,
+                                            TeamRepository teams,
+                                            EntityManager entityManager,
+                                            TaskTopOrderCleaner cleaner) {
+            PermissionService permissions = mock(PermissionService.class);
+            when(permissions.criterion(Role.ADMIN, PermissionOperation.edit,
+                    PermissionResource.dept)).thenReturn(PermissionCriterion.mng);
+            return new DepartmentService(departments, teams, mock(UserFacts.class), permissions,
+                    () -> new UserFact(ADMIN, Role.ADMIN), ignored -> {
+                    }, entityManager, mock(RelationLifecycleService.class), cleaner);
         }
 
         @Bean

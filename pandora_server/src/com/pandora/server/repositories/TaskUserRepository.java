@@ -89,6 +89,18 @@ public interface TaskUserRepository extends Repository<TaskUser, Long> {
                                    @Param("taskIds") Collection<Long> taskIds);
 
     /**
+     * 部门归档在同一事务内清空该部门全部任务的个人顺序。
+     *
+     * <p>跨 user（含 disabled 行）清空所有非空值；不删除/失效关系，不写任务。
+     * 不使用 clearAutomatically，保留调用方事务中已加载的部门/团队状态。
+     */
+    @Modifying(flushAutomatically = true)
+    @Query("UPDATE TaskUser tu SET tu.displayOrder = null "
+            + "WHERE tu.displayOrder IS NOT NULL "
+            + "AND tu.taskId IN (SELECT t.id FROM Task t WHERE t.departmentId = :departmentId)")
+    int clearDisplayOrdersForDepartment(@Param("departmentId") int departmentId);
+
+    /**
      * 写入一条关系的展示顺序，返回受影响行数。
      *
      * <p>只有「有效关联」才能入选：条件里带 {@code tu.disabled = false}。

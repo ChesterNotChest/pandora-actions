@@ -711,7 +711,8 @@ class UserDepartureCascadeSqliteTest {
                     UserDepartureCascadeSqliteTest.this.departments,
                     UserDepartureCascadeSqliteTest.this.teams,
                     organizationUsers, permissions, operator, lock, entityManager,
-                    relationLifecycle);
+                    relationLifecycle,
+                    org.mockito.Mockito.mock(com.pandora.server.services.TaskTopOrderCleaner.class));
             TeamMemberFacts teamMemberFacts = new SqliteTeamMemberFacts();
             this.userDepartments = new UserDepartmentService(
                     UserDepartureCascadeSqliteTest.this.userDepartments,

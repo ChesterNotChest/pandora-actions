@@ -14,8 +14,7 @@
 | 每日事项（feat-personal-plans-matter-backend） | 4 |
 | 首页每日事项（feat-personal-plans-matter-frontend） | 4 |
 | 资料与个人置顶（feat-better-for-eyes-8 至 10） | 3 |
-| 任务部门与权限（feat/task-department-b-permissions） | 1 |
-| 合计 | 39 |
+| 合计 | 38 |
 
 ## Q-feat-work-all-day-1
 
@@ -314,13 +313,3 @@ App SVG-2 截图审核相关问题的处理结果在哪里？
 工龄遇到闰日、月末时如何表达年月日？
 
 实现决策：以创建日为统一锚点累计不超过读取日的完整日历月，遇月末夹到目标月末，再拆成完整年与0至11个月及余下自然日。例如2024-02-29至2025-02-28为1年0月0天，至2028-02-28为3年11月30天。业务日期由后端配置时区决定，前端不按固定365天/30天折算。详见 `openspec/changes/refine-profile-and-personal-task-pins/design.md`。
-
-## Q-feat/task-department-b-permissions-1
-
-归档任务保留的个人名单顺序，是否继续占用同一用户全局 1..10 的顺序位？
-
-现有主规格要求同一用户的非空 `displayOrder` 全局唯一且最多十条；本轮归档规格要求保留原关联与顺序，普通 getter 排除归档任务。隔离 SQLite 与 MySQL 的真实服务及仓储均已复现：归档任务 T1 保留顺序 1，当前有效任务 T2 尚无顺序；普通名单虽为空，将 T2 保存为顺序 1 仍触发数据库唯一约束，整次回滚，两条关系保持原样。SQLite 抛出 `JpaSystemException`；MySQL 触发 `uk_task_user_display_order`，服务层返回 `ApiException(STATE_CONFLICT)`。MySQL 单项验证通过，临时数据库及用户已清理。
-
-本分支暂按现有两项合同处理：保留归档历史顺序，与其冲突的普通名单保存失败。待确认是否把“唯一、最多十条”的范围改为普通可见名单；后一解释允许归档历史顺序与普通名单顺序重复，需要同时确定普通名单的并发唯一性约束。
-
-引用：`openspec/specs/backend--task-user/spec.md`「个人十大任务展示顺序存于任务—用户关系」；`openspec/changes/align-task-department-b-task-permissions/specs/backend--task-user/spec.md`「任务完成与人事变化不删除关联」「归档关联保留且仅由独立只读查询访问」；`TaskUserService.replacePersonalTop` 与 `V17__task_user.sql` 的 `uk_task_user_display_order`。

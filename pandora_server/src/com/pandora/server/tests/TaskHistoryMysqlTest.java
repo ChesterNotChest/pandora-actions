@@ -1087,6 +1087,22 @@ class TaskHistoryMysqlTest {
             return new TagProjection(tagTargets);
         }
 
+        @Bean TaskTopOrderCleaner taskTopOrderCleaner(TaskUserRepository relations) {
+            return new TaskTopOrderCleaner(relations);
+        }
+
+        @Bean DepartmentService departmentService(DepartmentRepository departments,
+                                                  TeamRepository teams,
+                                                  EntityManager em,
+                                                  TaskTopOrderCleaner orderCleaner) {
+            PermissionService permissions = mock(PermissionService.class);
+            when(permissions.criterion(Role.ADMIN, PermissionOperation.edit,
+                    PermissionResource.dept)).thenReturn(PermissionCriterion.mng);
+            return new DepartmentService(departments, teams, mock(UserFacts.class), permissions,
+                    () -> new UserFact(1L, Role.ADMIN), ignored -> {
+                    }, em, mock(RelationLifecycleService.class), orderCleaner);
+        }
+
         @Bean TaskUserService taskUserService(TaskUserRepository relations, TaskRepository tasks,
                                               TaskPermission permission,
                                               OrganizationFacts organization,

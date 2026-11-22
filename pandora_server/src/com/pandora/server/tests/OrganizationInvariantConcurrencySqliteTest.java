@@ -187,7 +187,8 @@ class OrganizationInvariantConcurrencySqliteTest {
                 org.mockito.Mockito.mock(RelationLifecycleService.class);
         DepartmentService departments = new DepartmentService(
                 departmentRepository, teamRepository, users, permissions, users::actor,
-                userLocks, entityManager, relationLifecycle);
+                userLocks, entityManager, relationLifecycle,
+                org.mockito.Mockito.mock(com.pandora.server.services.TaskTopOrderCleaner.class));
         FakeTeamMemberFacts facts = new FakeTeamMemberFacts(teamRepository, userTeamRepository);
         UserDepartmentService userDepartments = new UserDepartmentService(
                 userDepartmentRepository, departments, facts, users, permissions, users::actor,
