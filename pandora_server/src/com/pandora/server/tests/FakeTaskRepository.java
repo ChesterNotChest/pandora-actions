@@ -49,6 +49,15 @@ final class FakeTaskRepository implements TaskRepository {
     }
 
     @Override
+    public java.util.List<Long> findActiveIdsByResponsibleUserIdIn(java.util.Collection<Long> userIds) {
+        return store.values().stream()
+                .filter(task -> task.getResponsibleUserId() != null
+                        && userIds.contains(task.getResponsibleUserId()))
+                .map(Task::getId)
+                .toList();
+    }
+
+    @Override
     public Task save(Task task) {
         if (read(task, "id") == null) {
             write(task, "id", sequence.incrementAndGet());

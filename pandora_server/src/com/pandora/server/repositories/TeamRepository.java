@@ -125,6 +125,14 @@ public interface TeamRepository extends Repository<Team, Integer> {
     @Query("select distinct t.deptId from Team t where t.teamId in :teamIds")
     List<Integer> findDeptIdsByTeamIdIn(@Param("teamIds") Collection<Integer> teamIds);
 
+    /** 某团队的负责人标识（可能为空或已停用团队）；供修正编排收集受影响用户。 */
+    @Query("select t.leaderId from Team t where t.teamId = :teamId and t.leaderId is not null")
+    Optional<Long> findLeaderIdByTeamId(@Param("teamId") Integer teamId);
+
+    /** 某部门下全部团队的负责人标识，去重（可能为空集合）；供修正编排收集受影响用户。 */
+    @Query("select distinct t.leaderId from Team t where t.deptId = :deptId and t.leaderId is not null")
+    List<Long> findLeaderIdsByDeptId(@Param("deptId") Integer deptId);
+
     /**
      * 按标识对团队行取数据库写锁，不改变字段值。
      *

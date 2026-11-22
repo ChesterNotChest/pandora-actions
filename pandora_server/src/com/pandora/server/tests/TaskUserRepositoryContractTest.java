@@ -83,6 +83,13 @@ class TaskUserRepositoryContractTest {
                 continue;
             }
             String text = query.value();
+            // 部门归档清序按已批准的 B 4.7 设计以部门定位任务集合；这是唯一允许
+            // 读取任务归属列的 task_user 查询，不复制查看/维护谓词。
+            if (method.getName().equals("clearDisplayOrdersForDepartment")) {
+                assertTrue(text.contains("tu.") && text.contains("t.departmentId"),
+                        "部门归档清序只按 departmentId 定位：" + text);
+                continue;
+            }
             assertTrue(text.contains("TaskUser") || text.contains("tu."),
                     method.getName() + " 必须只访问 task_user：" + text);
             assertFalse(text.contains("FROM Task t") || text.contains("SELECT t FROM Task"),

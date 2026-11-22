@@ -23,6 +23,10 @@ public class TagService {
      */
     private final TaskReviewReopener taskReview;
 
+    /** 修正编排统一端口（D8）：任务标签实际变更经统一入口刷新；直构测试替身为 null。 */
+    @Autowired(required = false)
+    private com.pandora.server.ports.OrganizationFactCorrection factCorrection;
+
     /** 既有直接构造测试兼容；生产装配使用带审计的构造器。 */
     @Deprecated
     public TagService(TagRepository tags, TagTargetRepository tagTargets, TargetAccess targets) {
@@ -148,6 +152,10 @@ public class TagService {
             // 任务标签属于编辑：集合真的变了就重新判定；原样重放不改变状态。
             if (changed && type == TargetType.TASK && taskReview != null) {
                 taskReview.afterEdit(id,actor.id());
+            }
+            // 修正编排末位（D8）：任务标签实际变更经统一端口刷新收件关系（受影响人员由端口定位）。
+            if (changed && type == TargetType.TASK && factCorrection != null) {
+                factCorrection.taskWritten(id, actor.id());
             }
             AuditAction action = add ? AuditAction.TAG_TARGET_ADD : AuditAction.TAG_TARGET_REMOVE;
             audit.record(actor.id(), action, auditTarget(type), id, AuditRelatedType.TAG, tagId,

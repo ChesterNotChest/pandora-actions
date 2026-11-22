@@ -9,6 +9,20 @@ import static org.junit.jupiter.api.Assertions.*;
 
 @EnabledIfEnvironmentVariable(named="PANDORA_MYSQL_TEST",matches="true")
 class NotificationMigrationMysqlTest {
+    @Test void notificationEligibilityDerivationAddsNoColumnOrMigration() throws Exception {
+        java.nio.file.Path dir=java.nio.file.Path.of("src/resources/db/migration");
+        List<String> scripts;
+        try(var files=java.nio.file.Files.walk(dir)) {
+            scripts=files.filter(p->p.toString().endsWith(".sql")).map(p->p.getFileName().toString()).toList();
+        }
+        assertTrue(scripts.stream().noneMatch(name->name.matches("V5\\d+__.*")),
+                "通知收件修正不新增 V5x 加列迁移");
+        for(String name:scripts) {
+            String sql=java.nio.file.Files.readString(dir.resolve(name)).toLowerCase();
+            assertFalse(sql.contains("delivery_active"),"不新增 delivery_active 资格列");
+            assertFalse(sql.contains("notification_user")&&sql.contains("eligible"),"不新增资格索引列");
+        }
+    }
     @Test void upgradesExistingTasksAndNotificationsWithoutBackfillAndEnforcesUniqueKeys() throws Exception {
         String schema=TestDatabaseFixtures.migrationDatabaseName();
         assertNotEquals(System.getenv("TEST_DB_NAME"),schema);

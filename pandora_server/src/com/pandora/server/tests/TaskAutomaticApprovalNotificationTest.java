@@ -26,10 +26,14 @@ class TaskAutomaticApprovalNotificationTest {
     final TaskPermission permission = mock(TaskPermission.class);
     final TargetAccess targetAccess = mock(TargetAccess.class);
     final Instant now = Instant.parse("2026-11-03T01:00:00Z");
+    final JournalRepository journals = mock(JournalRepository.class);
+    final CommentRepository comments = mock(CommentRepository.class);
+    final NotificationDeliveryRules rules = new NotificationDeliveryRules(
+            facts, permission, targetAccess, tasks, associations, journals, comments);
     final TaskNotificationService service = new TaskNotificationService(events, inbox, tasks,
             associations, users, facts, permission,
             new BusinessTime(Clock.fixed(now, ZoneOffset.UTC), ZoneId.of("+08:00")),
-            mock(JournalRepository.class), targetAccess, mock(CommentRepository.class));
+            journals, targetAccess, comments, rules);
 
     Task task(long id, String name, long creator) {
         Task task = Task.create(name, "body", creator, 100, creator, now, now.plusSeconds(3600),
@@ -107,7 +111,7 @@ class TaskAutomaticApprovalNotificationTest {
         assertEquals("乙任务任务已完成，请留意工作动向。", closed.getBodySummary());
     }
 
-    @Test void historicalResultBodiesUseUnifiedMessagesInListAndDetail() {
+    @Test void historicalResultBodiesUseUnifiedMessagesAndLosingViewRightDeniesReading() {
         Task task = task(71, "当前任务名", 5);
         when(tasks.findById(71L)).thenReturn(Optional.of(task));
         Notification approved = new Notification(NotificationEventType.TASK_REVIEW_APPROVED, TargetType.TASK.name(),
@@ -118,8 +122,10 @@ class TaskAutomaticApprovalNotificationTest {
         ReflectionTestUtils.setField(closed, "id", 102L);
         when(events.findById(101L)).thenReturn(Optional.of(approved));
         when(events.findById(102L)).thenReturn(Optional.of(closed));
-        when(events.filteredInbox(eq(6L), eq(false), eq(false), any(), any(), eq(false), any(), any(), any()))
-                .thenReturn(new PageImpl<>(List.of(approved, closed)));
+        when(associations.findByTaskIdAndDisabledFalseOrderByIdAsc(71L))
+                .thenReturn(List.of(TaskUser.create(71, 6)));
+        when(events.inboxRowsForUser(eq(6L), eq(false), anyCollection()))
+                .thenReturn(List.<Object[]>of(new Object[]{approved, null}, new Object[]{closed, null}));
         when(inbox.findByNotificationIdAndUserId(101L, 6L)).thenReturn(
                 Optional.of(new NotificationUser(101L, 6, now)));
         when(inbox.findByNotificationIdAndUserId(102L, 6L)).thenReturn(
@@ -142,20 +148,12 @@ class TaskAutomaticApprovalNotificationTest {
         assertEquals("AVAILABLE", visibleApproved.targetAvailability());
         assertEquals("AVAILABLE", visibleClosed.targetAvailability());
 
+        // 失去查看权：资格派生剔除历史通知并拒绝详情，不再提供脱敏放行。
         visible.set(false);
-        var maskedList = service.page(6, 0, 20);
-        var maskedApproved = service.detail(6, 101L);
-        var maskedClosed = service.detail(6, 102L);
-        for (var item : maskedList.items()) {
-            assertEquals("相关内容已无权查看", item.summary());
-            assertEquals("相关内容已无权查看", item.title());
-        }
-        for (var detail : List.of(maskedApproved, maskedClosed)) {
-            assertEquals("相关内容已无权查看", detail.summary());
-            assertEquals("相关内容已无权查看", detail.title());
-            assertNull(detail.targetName());
-            assertNull(detail.targetId());
-            assertEquals("FORBIDDEN", detail.targetAvailability());
-        }
+        assertEquals(0, service.page(6, 0, 20).total());
+        assertEquals(ErrorCode.FORBIDDEN, assertThrows(ApiException.class,
+                () -> service.detail(6, 101L)).getCode());
+        assertEquals(ErrorCode.FORBIDDEN, assertThrows(ApiException.class,
+                () -> service.detail(6, 102L)).getCode());
     }
 }

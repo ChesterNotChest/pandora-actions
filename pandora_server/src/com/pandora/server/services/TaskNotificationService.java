@@ -9,8 +9,6 @@ import com.pandora.server.schema.*;
 import org.springframework.stereotype.Service;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.transaction.annotation.*;
-import org.springframework.data.domain.Page;
-import org.springframework.data.domain.PageRequest;
 import java.time.Instant;
 import java.util.*;
 
@@ -28,14 +26,17 @@ public class TaskNotificationService {
     private final JournalRepository journals;
     private final TargetAccess targetAccess;
     private final CommentRepository comments;
+    private final NotificationDeliveryRules rules;
     @Autowired
     public TaskNotificationService(NotificationRepository events,NotificationUserRepository inbox,
             TaskRepository tasks,TaskUserRepository associations,UserRepository users,
             UserFactsPort facts,TaskPermission permissions,BusinessTime clock,
-            JournalRepository journals,TargetAccess targetAccess,CommentRepository comments) {
+            JournalRepository journals,TargetAccess targetAccess,CommentRepository comments,
+            NotificationDeliveryRules rules) {
         this.journals=journals;this.targetAccess=targetAccess;this.comments=comments;
         this.events=events;this.inbox=inbox;this.tasks=tasks;this.associations=associations;
         this.users=users;this.facts=facts;this.permissions=permissions;this.clock=clock;
+        this.rules=rules;
     }
     private String name(long id) {
         return users.findById(id).map(u -> u.getRealName()==null?u.getUsername():u.getRealName()).orElse("用户");
@@ -46,48 +47,74 @@ public class TaskNotificationService {
                 || type==NotificationEventType.TASK_ASSIGNED || type==NotificationEventType.TASK_CONTENT_UPDATED)
             throw new IllegalArgumentException("Viewing-only events require their dedicated business publication context");
         var existing=events.findByTargetTypeAndTargetIdAndTaskRevisionAndEventType("TASK",task.getId(),task.getNotificationRevision(),type);
-        if(existing.isPresent()) return existing.get();
+        if(existing.isPresent()) {
+            // 幂等重放：按当前规则为当前新合格者补齐缺失关系（insert-if-absent），
+            // 已有关系与读态、个人删除、处理结果不改写，不再合格者由请求时资格派生退出。
+            replayInsert(existing.get(), currentRecipients(task, type));
+            return existing.get();
+        }
         Instant at=clock.now();
         Notification event=events.save(new Notification(type,task,actor,name(actor),at,request));
+        inbox.saveAll(currentRecipients(task, type).stream().map(id -> new NotificationUser(event.getId(),id,at)).toList());
+        return event;
+    }
+    /**
+     * 按事件类型重算收件候选，统一消费 B 的权威事实：
+     * 请求仅当前唯一审核人；结果/任务评论当前负责人 ∪ 有效关联人；日志评论日志创建人；
+     * 评论再并入历史评论者。所有候选先经目标查看权，查看权不通过者不建立关系。
+     */
+    private Set<Long> currentRecipients(Task task,NotificationEventType type) {
         Set<Long> recipients=new LinkedHashSet<>();
         if(type.request()) {
-            for(long candidate:facts.idsWithRoles(EnumSet.allOf(Role.class))) {
-                if(facts.findFresh(candidate).isPresent() && permissions.canReview(candidate,task)) {
-                    recipients.add(candidate);
-                }
-            }
+            permissions.currentReviewer(task)
+                    .filter(id -> canView(id,TargetType.TASK,task.getId()))
+                    .ifPresent(recipients::add);
         } else {
             recipients.addAll(related(task));
             recipients.removeIf(id -> !canView(id,TargetType.TASK,task.getId()));
         }
-        inbox.saveAll(recipients.stream().map(id -> new NotificationUser(event.getId(),id,at)).toList());
-        return event;
+        return recipients;
+    }
+    /** 重放补齐：已存在关系（含已个人删除）跳过；新行 deliveredAt=补齐时刻、readAt 为空。 */
+    private void replayInsert(Notification event,Set<Long> candidates) {
+        Instant at=clock.now();
+        List<NotificationUser> missing=candidates.stream()
+                .filter(id -> inbox.findByNotificationIdAndUserId(event.getId(),id).isEmpty())
+                .map(id -> new NotificationUser(event.getId(),id,at)).toList();
+        if(!missing.isEmpty()) inbox.saveAll(missing);
     }
     private boolean canView(long user, TargetType type, long target) {
         return facts.findFresh(user).map(actor -> targetAccess.canView(actor,type,target)).orElse(false);
     }
 
+    /** 结果与评论的当前任务侧候选：当前负责人 ∪ 有效关联人，不再以历史创建人代理。 */
     private Set<Long> related(Task task) {
-        Set<Long> ids=new LinkedHashSet<>(); ids.add(task.getCreatorId());
+        Set<Long> ids=new LinkedHashSet<>();
+        if(task.getResponsibleUserId()!=null) ids.add(task.getResponsibleUserId());
         associations.findByTaskIdAndDisabledFalseOrderByIdAsc(task.getId()).forEach(r -> ids.add(r.getUserId()));
         return ids;
     }
     private Notification informational(NotificationEventType type,TargetType targetType,long targetId,
             String targetName,long revision,long actor,Instant at,Long commentId,String summary,Set<Long> candidates) {
         var existing=events.findByTargetTypeAndTargetIdAndTaskRevisionAndEventType(targetType.name(),targetId,revision,type);
-        if(existing.isPresent()) return existing.get();
+        if(existing.isPresent()) {
+            // 幂等重放：沿用发布期候选合同（差异与作者排除）为当前合格者补齐缺失关系。
+            candidates.removeIf(id -> id==actor || !canView(id,targetType,targetId));
+            replayInsert(existing.get(),candidates);
+            return existing.get();
+        }
         Notification event=events.save(new Notification(type,targetType.name(),targetId,targetName,revision,
                 actor,name(actor),at,commentId,summary));
         candidates.removeIf(id -> id==actor || !canView(id,targetType,targetId));
         inbox.saveAll(candidates.stream().map(id -> new NotificationUser(event.getId(),id,at)).toList());
         return event;
     }
-    /** Caller holds the existing target lock; commenting never changes task request metadata. */
+    /** Caller holds the existing target lock; commenting never changes task request metadata.
+     *  去重与重放补齐由 {@link #informational} 统一处理，重放沿用作者排除与查看权过滤。 */
     @Transactional(propagation=Propagation.MANDATORY)
     public void commentCreated(Comment comment) {
         TargetType type=comment.getTargetType(); long id=comment.getTargetId();
         NotificationEventType event=type==TargetType.TASK?NotificationEventType.TASK_COMMENT_CREATED:NotificationEventType.JOURNAL_COMMENT_CREATED;
-        if(events.findByTargetTypeAndTargetIdAndTaskRevisionAndEventType(type.name(),id,comment.getId(),event).isPresent()) return;
         Set<Long> candidates=comments.participantIds(type,id);
         String targetName;
         if(type==TargetType.TASK) {
@@ -170,10 +197,14 @@ public class TaskNotificationService {
     public PageResult<Summary> page(long user,int page,int size) {
         return page(user,page,size,InboxFilter.ALL,EventCategory.ALL);
     }
+    /**
+     * 统一资格读取：本人未删除关系全集 → 派生当前收件资格 → filter/category 交集 →
+     * 同源 total/last → 内存分页。资格派生复用 {@link NotificationDeliveryRules}，
+     * 与未读统计、详情、标读同一谓词；失权历史不脱敏放行而是直接剔除。
+     */
     @Transactional(readOnly=true)
     public PageResult<Summary> page(long user,int page,int size,InboxFilter filter,EventCategory category) {
         Paging.requireValid(page,size);
-        boolean pending=filter==InboxFilter.PENDING;
         var types=switch(category) {
             case ALL -> EnumSet.allOf(NotificationEventType.class);
             case REVIEW -> EnumSet.of(NotificationEventType.TASK_REVIEW_REQUESTED,NotificationEventType.TASK_CLOSE_REQUESTED,
@@ -182,92 +213,111 @@ public class TaskNotificationService {
             case COMMENT -> EnumSet.of(NotificationEventType.TASK_COMMENT_CREATED,NotificationEventType.JOURNAL_COMMENT_CREATED);
             case UPDATE -> EnumSet.of(NotificationEventType.TASK_ASSIGNED,NotificationEventType.TASK_CONTENT_UPDATED);
         };
-        Page<Notification> found;
-        if(pending) {
-            // 当前唯一审核人实时只读解析；不按历史 creator 或通知关系推断审核资格。
-            List<Long> reviewTaskIds=tasks.findReviewCandidates(
-                            List.of(TaskStatus.PENDING_REVIEW,TaskStatus.TO_BE_CLOSED)).stream()
-                    .filter(task -> permissions.canReview(user,task))
-                    .map(Task::getId)
-                    .toList();
-            if(reviewTaskIds.isEmpty())
-                return new PageResult<>(List.of(),page,size,0,true);
-            found=events.filteredInboxForReviewTaskIds(user,filter==InboxFilter.UNREAD,
-                    types,reviewTaskIds,PageRequest.of(page,size));
-        } else {
-            found=events.filteredInbox(user,filter==InboxFilter.UNREAD,false,types,List.of(),
-                    false,List.of(-1L),List.of(-1L),PageRequest.of(page,size));
+        List<Summary> summaries=new ArrayList<>();
+        int total=0;
+        // 合法的大页码也必须用长整型计算窗口，避免 page*size 在 int 上溢出后
+        // 把条目错误地放回第一页或把 last 判错；分页合同本身不变。
+        long offset=(long)page*size;
+        long end=offset+size;
+        for(Object[] row:events.inboxRowsForUser(user,filter==InboxFilter.UNREAD,types)) {
+            Notification n=(Notification)row[0];
+            if(!rules.deliverable(user,n)) continue;
+            Detail v=render(n,(Instant)row[1],user);
+            if(filter==InboxFilter.PENDING && !v.canProcess()) continue;
+            if(total>=offset && total<end)
+                summaries.add(new Summary(v.id(),v.eventType(),v.title(),v.summary(),v.occurredAt(),
+                        v.readAt(),v.resolutionState(),v.targetAvailability()));
+            total++;
         }
-        return new PageResult<>(found.getContent().stream().map(n -> {
-            Detail v=render(n,relation(n.getId(),user),user);
-            return new Summary(v.id(),v.eventType(),v.title(),v.summary(),v.occurredAt(),v.readAt(),v.resolutionState(),v.targetAvailability());
-        }).toList(),page,size,found.getTotalElements(),found.isLast());
+        // total 与 last 同源于本人有效谓词计数：恰好填满整页且无更多条目时 last=true。
+        return new PageResult<>(summaries,page,size,total,total<=end);
     }
-    private List<Long> nonEmpty(List<Long> ids) { return ids.isEmpty()?List.of(-1L):ids; }
     @Transactional(readOnly=true)
     public Detail detail(long user,long id) {
         Notification n=events.findById(id).orElseThrow(ApiException::taskNotFound);
-        return render(n,relation(id,user),user);
+        NotificationUser r=relation(id,user);
+        if(!rules.deliverable(user,n)) throw ApiException.forbidden();
+        return render(n,r.getReadAt(),user);
     }
     private NotificationUser relation(long id,long user) {
         return inbox.findByNotificationIdAndUserId(id,user)
                 .filter(r -> r.getDeletedAt()==null).orElseThrow(ApiException::forbidden);
     }
+    /** 未读=本人未删除关系 ∧ 当前收件资格成立；已处理但仍有资格者继续计入。 */
     @Transactional(readOnly=true)
-    public Unread unread(long user) { return new Unread(inbox.countByUserIdAndReadAtIsNull(user)); }
+    public Unread unread(long user) {
+        int count=0;
+        for(Object[] row:events.inboxRowsForUser(user,true,EnumSet.allOf(NotificationEventType.class))) {
+            if(rules.deliverable(user,(Notification)row[0])) count++;
+        }
+        return new Unread(count);
+    }
     @Transactional(isolation=Isolation.READ_COMMITTED)
     public Read read(long user,long id) {
         if(!events.existsById(id)) throw ApiException.taskNotFound();
         relation(id,user);
+        requireEligible(user,id);
         // markRead is the atomic first-write-only repository operation. READ_COMMITTED
         // lets a losing update observe the winner's time and current unread count,
         // instead of the pre-update snapshot established by the membership check.
         inbox.markRead(id,user,clock.now());
-        return new Read(relation(id,user).getReadAt(),inbox.countByUserIdAndReadAtIsNull(user));
+        return new Read(relation(id,user).getReadAt(),unread(user).unreadCount());
     }
 
     @Transactional(isolation=Isolation.READ_COMMITTED)
     public Read markUnread(long user,long id) {
         if(!events.existsById(id)) throw ApiException.taskNotFound();
         relation(id,user);
+        requireEligible(user,id);
         inbox.markUnread(id,user);
-        return new Read(relation(id,user).getReadAt(),inbox.countByUserIdAndReadAtIsNull(user));
+        return new Read(relation(id,user).getReadAt(),unread(user).unreadCount());
+    }
+    /** 标读资格与列表、详情同一谓词：资格不符者拒绝，不写读态。 */
+    private void requireEligible(long user,long id) {
+        Notification n=events.findById(id).orElseThrow(ApiException::taskNotFound);
+        if(!rules.deliverable(user,n)) throw ApiException.forbidden();
     }
     @Transactional(isolation=Isolation.READ_COMMITTED)
     public Unread delete(long user,long id) {
         if(!events.existsById(id)) throw ApiException.taskNotFound();
-        // Deleted membership is retained for idempotency, but never grants read access.
-        inbox.findByNotificationIdAndUserId(id,user).orElseThrow(ApiException::forbidden);
-        inbox.hide(id,user,clock.now());
+        // 个人删除幂等：关系存在时写入本人 deletedAt；关系不存在（含此前已删除）
+        // 成功无操作——不报错、不建关系、不改通知事件或其他收件人关系。
+        if(inbox.findByNotificationIdAndUserId(id,user).isPresent()) {
+            inbox.hide(id,user,clock.now());
+        }
         return unread(user);
     }
 
-    private Detail render(Notification n,NotificationUser relation,long user) {
+    /**
+     * 资格不符的收件人在 page/detail 入口已被拒绝，这里不再处理失权脱敏回退：
+     * availability 仅 AVAILABLE/UNAVAILABLE；canProcess 由 current 全组条件
+     * （请求开放 ∧ 当前轮次指针 ∧ 事件类型与任务状态匹配）加当前唯一审核人独立决定，
+     * 与读取授权分离。
+     */
+    private Detail render(Notification n,Instant readAt,long user) {
         TargetType targetType=TargetType.valueOf(n.getTargetType());
         Task task=targetType==TargetType.TASK?tasks.findById(n.getTargetId()).orElse(null):null;
         boolean exists=targetType==TargetType.TASK?task!=null:journals.find(n.getTargetId()).isPresent();
         if(exists && n.getCommentId()!=null) exists=comments.contains(targetType,n.getTargetId(),n.getCommentId());
-        String availability=!exists?"UNAVAILABLE":canView(user,targetType,n.getTargetId())?"AVAILABLE":"FORBIDDEN";
-        boolean visible=availability.equals("AVAILABLE");
-        String masked=!exists?"相关内容已不可用":"相关内容已无权查看";
+        String availability=exists?"AVAILABLE":"UNAVAILABLE";
+        String masked=!exists?"相关内容已不可用":null;
         Notification handling=n.getRequestNotificationId()==null?n:events.findById(n.getRequestNotificationId()).orElse(n);
-        boolean current=visible && task!=null && n.getEventType().request() && n.getResolutionState()==NotificationResolution.OPEN
+        boolean current=exists && task!=null && n.getEventType().request() && n.getResolutionState()==NotificationResolution.OPEN
                 && Objects.equals(task.getActiveRequestNotificationId(),n.getId())
                 && ((n.getEventType()==NotificationEventType.TASK_CLOSE_REQUESTED && task.getStatus()==TaskStatus.TO_BE_CLOSED)
                     || (n.getEventType()==NotificationEventType.TASK_REVIEW_REQUESTED && task.getStatus()==TaskStatus.PENDING_REVIEW));
-        boolean process=current && permissions.canReview(user,task);
-        boolean result=switch(n.getEventType()) { case TASK_REVIEW_APPROVED,TASK_REVIEW_REJECTED,TASK_CLOSED,TASK_CLOSE_REJECTED -> true; default -> false; };
-        boolean legacyManual=visible && result && handling==n && !n.isAutomaticApproval()
-                && handling.getProcessedBy()==null && handling.getProcessorNameSnapshot()==null
-                && handling.getProcessedAt()==null;
-        return new Detail(n.getId(),n.getEventType(),visible?n.getTitle():masked,visible?displayBody(n):masked,
-                n.getOccurredAt(),relation.getReadAt(),n.getResolutionState(),availability,
-                visible?n.getTargetType():null,visible?n.getTargetId():null,visible?n.getTargetNameSnapshot():null,
-                visible?(legacyManual?Long.valueOf(n.getActorId()):handling.getProcessedBy()):null,
-                visible?(legacyManual?n.getActorNameSnapshot():handling.getProcessorNameSnapshot()):null,
-                visible?(legacyManual?n.getOccurredAt():handling.getProcessedAt()):null,
-                visible?handling.getResolutionReason():null,visible,process,
-                visible && n.getEventType().request()?n.getId():null,visible?n.getCommentId():null);
+        boolean process=current && permissions.currentReviewer(task)
+                .filter(reviewer -> reviewer == user).isPresent();
+        // 处理事实只来自共享请求记录上的真实快照；历史缺失保持缺失，
+        // 不以通知作者或发生时间猜测、补造处理人/时间/结果。
+        return new Detail(n.getId(),n.getEventType(),exists?n.getTitle():masked,exists?displayBody(n):masked,
+                n.getOccurredAt(),readAt,n.getResolutionState(),availability,
+                exists?n.getTargetType():null,exists?n.getTargetId():null,exists?n.getTargetNameSnapshot():null,
+                exists?handling.getProcessedBy():null,
+                exists?handling.getProcessorNameSnapshot():null,
+                exists?handling.getProcessedAt():null,
+                exists?handling.getResolutionReason():null,exists,process,
+                exists&&n.getEventType().request()?n.getId():null,exists?n.getCommentId():null);
     }
     private String displayBody(Notification n) {
         String unified=n.getEventType().resultBody(n.getTargetNameSnapshot());

@@ -69,6 +69,13 @@ public class TaskService {
     private final TaskNotificationService notifications;
     private final TaskWriteDepartmentLock writeLock;
 
+    /**
+     * 修正编排统一端口（D8）：任务写命令在同一写事务末位调用；受影响人员由端口定位。
+     * 直构测试装配未注入时保持兼容，生产装配由 Spring 注入。
+     */
+    @Autowired(required = false)
+    private com.pandora.server.ports.OrganizationFactCorrection factCorrection;
+
     @Autowired
     public TaskService(TaskRepository repository, TaskPermission permission,
                        TaskOrganizationFacts organization, OrganizationHierarchy hierarchy,
@@ -91,6 +98,16 @@ public class TaskService {
         this.notifications = notifications;
         this.writeLock = writeLock;
         this.reviewReopener = new TaskReviewReopener(repository, permission, notifications, writeLock);
+    }
+
+    /**
+     * 任务创建/实际变更/关联/标签/状态变化写命令的编排末位：D8 端口只刷新
+     * 本任务开放请求的当前合格审核人关系；结果、评论与历史关联事件不重建。
+     */
+    private void afterTaskWrite(long taskId, long actorId) {
+        if (factCorrection != null) {
+            factCorrection.taskWritten(taskId, actorId);
+        }
     }
 
     // ── 创建 ─────────────────────────────────────────────────────
@@ -143,6 +160,7 @@ public class TaskService {
             audit.record(actorId, AuditAction.TASK_CREATE, saved.getId(),
                     AuditSnapshot.empty(),
                     AuditSnapshots.task(saved, size(request.assigneeUserIds()), selectedTags.size()));
+            afterTaskWrite(saved.getId(), actorId);
             return new TaskSubmissionResponse(toDetail(saved, actorId), null);
         } catch (RuntimeException ex) {
             audit.failure(failure, ex);
@@ -415,6 +433,7 @@ public class TaskService {
             audit.record(actorId, AuditAction.TASK_ASSIGNEES_REPLACE, taskId,
                     AuditSnapshot.of("assigneeCount", replacement.beforeCount()),
                     AuditSnapshots.task(task, afterCount, null));
+            afterTaskWrite(taskId, actorId);
             return toDetail(task, actorId);
         } catch (RuntimeException ex) {
             audit.failure(failure, ex);
@@ -465,6 +484,7 @@ public class TaskService {
             }
             audit.record(actorId, AuditAction.TASK_REVIEW, taskId,
                     before, before.put("status", target.name()));
+            afterTaskWrite(taskId, actorId);
             return detail(actorId, taskId);
         } catch (RuntimeException ex) {
             audit.failure(failure, ex);
@@ -507,6 +527,7 @@ public class TaskService {
             audit.record(actorId, AuditAction.TASK_UPDATE, taskId,
                     before, AuditSnapshots.task(task, null, null)
                             .put("status", savedDetail.status().name()));
+            afterTaskWrite(taskId, actorId);
             return new TaskSubmissionResponse(savedDetail, null);
         } catch (RuntimeException ex) {
             audit.failure(failure, ex);
@@ -559,6 +580,7 @@ public class TaskService {
             audit.record(actorId, AuditAction.TASK_RESUBMIT, taskId,
                     before, AuditSnapshots.task(task, null, null)
                             .put("status", target.name()));
+            afterTaskWrite(taskId, actorId);
             return new TaskSubmissionResponse(savedDetail, null);
         } catch (RuntimeException ex) {
             audit.failure(failure, ex);
@@ -601,6 +623,7 @@ public class TaskService {
             audit.record(actorId, AuditAction.TASK_TERMINATE, taskId,
                     before, before.put("status", target.name())
                             .put("completedTime", completedAt == null ? null : completedAt.toString()));
+            afterTaskWrite(taskId, actorId);
             return detail(actorId, taskId);
         } catch (RuntimeException ex) {
             audit.failure(failure, ex);

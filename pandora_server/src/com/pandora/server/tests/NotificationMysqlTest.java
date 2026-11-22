@@ -269,31 +269,21 @@ class NotificationMysqlTest {
         long legacyRequest=request(legacyTask);
         tasks.review(legacyReviewer.id(),legacyTask,ReviewDecision.ACCEPT,legacyRequest);
         long legacyEvent=latestEvent(legacyTask,"TASK_REVIEW_APPROVED");
-        var legacyOccurred=notices.detail(legacyOwner.id(),legacyEvent).occurredAt();
+        // 历史缺失保持缺失：不得以通知作者或发生时间猜测、补造处理人/时间/结果。
         jdbc.update("update notification set request_notification_id=null,processed_by=null,"
                 + "processor_name_snapshot=null,processed_at=null,resolution_reason=null where id=?",legacyEvent);
         var legacyDetail=notices.detail(legacyOwner.id(),legacyEvent);
-        assertEquals(legacyReviewer.id(),legacyDetail.processedBy());
-        assertNotNull(legacyDetail.processorName());
-        assertEquals(legacyOccurred,legacyDetail.processedAt());
+        assertNull(legacyDetail.processedBy());
+        assertNull(legacyDetail.processorName());
+        assertNull(legacyDetail.processedAt());
         assertNull(legacyDetail.resolutionReason());
 
         users.remove(member.id());
-        var masked=notices.detail(member.id(),manualEvent);
-        assertEquals("FORBIDDEN",masked.targetAvailability());
-        assertEquals("相关内容已无权查看",masked.title());
-        assertEquals("相关内容已无权查看",masked.summary());
-        assertNull(masked.targetType());
-        assertNull(masked.targetId());
-        assertNull(masked.targetName());
-        assertNull(masked.processedBy());
-        assertNull(masked.processorName());
-        assertNull(masked.processedAt());
-        assertNull(masked.resolutionReason());
-        var maskedPage=notices.page(member.id(),0,20);
-        var maskedSummary=maskedPage.items().stream().filter(item->item.id()==manualEvent).findFirst().orElseThrow();
-        assertEquals("相关内容已无权查看",maskedSummary.title());
-        assertEquals("相关内容已无权查看",maskedSummary.summary());
+        // 资格派生：失权收件人的详情拒绝、列表剔除，不再脱敏放行；关系行保留由数据模型回归覆盖。
+        assertEquals(ErrorCode.FORBIDDEN, assertThrows(ApiException.class,
+                () -> notices.detail(member.id(), manualEvent)).getCode());
+        assertEquals(0, notices.page(member.id(), 0, 20).items().stream()
+                .filter(item -> item.id() == manualEvent).count(), "失权历史从列表剔除");
     }
 
     @Test void exemptCreationApprovesAfterInitialAssigneesAreSaved() {
@@ -373,7 +363,12 @@ class NotificationMysqlTest {
         assertEquals(1,countEvent(task,"TASK_REVIEW_APPROVED"));
         assertEquals(1,countEvent(task,"TASK_REVIEW_REQUESTED"));
         assertEquals(0,countEvent(task,"TASK_CONTENT_UPDATED"));
-        assertEquals(NotificationResolution.REJECTED,notices.detail(reviewer.id(),first).resolutionState());
+        // 负责人角色变化后旧审核人不再是请求候选：详情按资格谓词拒绝，处理结果仍留存于共享请求记录。
+        assertEquals(ErrorCode.FORBIDDEN,assertThrows(ApiException.class,
+                ()->notices.detail(reviewer.id(),first)).getCode());
+        assertEquals("REJECTED",jdbc.queryForObject(
+                "select resolution_state from notification where id=?",String.class,first),
+                "旧轮次处理结果不改写");
         var taskEntity=taskRepository.findById(task).orElseThrow();
         assertEquals(ErrorCode.STATE_CONFLICT,assertThrows(ApiException.class,
                 ()->notices.requireCurrentRequest(taskEntity,first)).getCode());

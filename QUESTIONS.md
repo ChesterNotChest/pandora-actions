@@ -14,8 +14,9 @@
 | 每日事项（feat-personal-plans-matter-backend） | 4 |
 | 首页每日事项（feat-personal-plans-matter-frontend） | 4 |
 | 资料与个人置顶（feat-better-for-eyes-8 至 10） | 3 |
+| 通知收件修正（feat-notify-correction） | 5 |
 | 组织人事后端（feat-organization-personnel-backend） | 1 |
-| 合计 | 39 |
+| 合计 | 44 |
 
 ## Q-feat-work-all-day-1
 

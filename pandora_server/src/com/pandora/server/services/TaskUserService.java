@@ -161,6 +161,7 @@ public class TaskUserService {
         List<Long> before = activeIds(current);
         List<Long> after = writeAssignees(taskId, userIds, current);
         if (notifications != null) notifications.assigned(taskId,actorId,after.stream().filter(id -> !before.contains(id)).toList());
+        // 修正编排末位（D8）由 TaskService.replaceAssignees 包装层经统一端口触达。
         return new AssigneeReplacement(after, !sameIds(before, after), before.size());
     }
 

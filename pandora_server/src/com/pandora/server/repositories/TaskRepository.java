@@ -139,6 +139,19 @@ public interface TaskRepository extends Repository<Task, Long>, ArchiveTaskPeopl
     @Query("SELECT t FROM Task t WHERE t.id = :id" + ACTIVE_DEPARTMENT)
     Optional<Task> findByIdForUpdate(@Param("id") Long id);
 
+    /**
+     * 当前仍归这些人员负责的未归档任务标识；D8 修正编排据此定位需要先做负责人顺延的任务，
+     * 只读定位，不参与授权，也不复制顺延规则。
+     */
+    @Query("SELECT t.id FROM Task t WHERE t.responsibleUserId IN :userIds" + ACTIVE_DEPARTMENT)
+    List<Long> findActiveIdsByResponsibleUserIdIn(@Param("userIds") Collection<Long> userIds);
+
+    /**
+     * 无锁读取关联写入所需的最小任务事实，不把 {@link Task} 实体载入一级缓存。
+     *
+     * <p>关联替换在锁用户之前做权限/状态预检；若这里返回实体，等用户锁期间任务
+     * 被关闭后，锁后的 {@code findByIdAndDisabledFalseForUpdate} 会复用旧实体。
+     */
     @Query("SELECT new com.pandora.server.requests.TaskAccessSnapshot("
             + "t.id, t.creatorId, t.departmentId, t.responsibleUserId, t.status) "
             + "FROM Task t WHERE t.id = :id" + ACTIVE_DEPARTMENT)

@@ -26,6 +26,14 @@ public class CommentRepository {
         return new LinkedHashSet<>(em.createQuery("select distinct c.creatorId" + FILTER, Long.class)
                 .setParameter("type", type).setParameter("id", id).getResultList());
     }
+
+    /** 某作者在指定目标类型上发过有效评论的目标标识；供通知收件修正补齐圈定相关目标。 */
+    public List<Long> targetIdsByAuthor(TargetType type, long author) {
+        return em.createQuery("select distinct c.targetId from Comment c "
+                + "where c.targetType=:type and c.creatorId=:author and c.legacyDisabled=false "
+                + "order by c.targetId", Long.class)
+                .setParameter("type", type).setParameter("author", author).getResultList();
+    }
     public boolean contains(TargetType type, long id, long commentId) {
         return em.createQuery("select count(c)" + FILTER + " and c.id=:comment", Long.class)
                 .setParameter("type", type).setParameter("id", id).setParameter("comment", commentId)
