@@ -73,6 +73,34 @@ public interface UserRepository extends LogicalRepository<User, Long> {
      */
     boolean existsByIdCard(String idCard);
 
+    Optional<User> findByIdCard(String idCard);
+
+    List<User> findByDepartmentIdOrderByIdAsc(Integer departmentId);
+
+    /** Scalar current facts; avoids a pre-lock User entity snapshot in membership checks. */
+    @Query("select u.teamId from User u, Team t, Department d where u.id=:userId "
+            + "and u.teamId=t.teamId and u.departmentId=d.deptId and t.deptId=d.deptId "
+            + "and d.deptId=:departmentId and u.status=com.pandora.server.schema.AccountStatus.ENABLED "
+            + "and d.status=com.pandora.server.schema.RecordStatus.ENABLED "
+            + "and t.status=com.pandora.server.schema.RecordStatus.ENABLED")
+    Optional<Integer> effectiveTeamIdInDepartment(@Param("userId") Long userId,
+            @Param("departmentId") Integer departmentId);
+
+    List<User> findByTeamIdOrderByIdAsc(Integer teamId);
+
+    @Query("select new com.pandora.server.requests.UserListRow(u.id,u.username,u.realName,u.position,u.phone,u.mbti,u.status,u.avatarPath,u.departmentId,u.teamId) from User u "
+            + "where u.status = com.pandora.server.schema.AccountStatus.ENABLED "
+            + "and (:departmentId is null or u.departmentId = :departmentId) "
+            + "and (:teamId is null or u.teamId = :teamId) "
+            + "and (:pool = false or (u.departmentId is null and u.teamId is null)) "
+            + "and u.position not in (com.pandora.server.schema.Position.ADMIN, com.pandora.server.schema.Position.FOUNDER) "
+            + "and (u.departmentId is null or exists(select d.deptId from Department d where d.deptId=u.departmentId and d.status=com.pandora.server.schema.RecordStatus.ENABLED)) "
+            + "and (u.teamId is null or exists(select t.teamId from Team t where t.teamId=u.teamId and t.deptId=u.departmentId and t.status=com.pandora.server.schema.RecordStatus.ENABLED)) "
+            + "and (:keyword='' or lower(u.realName) like lower(concat('%',:keyword,'%')) escape '!' or lower(u.username) like lower(concat('%',:keyword,'%')) escape '!' or lower(coalesce(u.phone,'')) like lower(concat('%',:keyword,'%')) escape '!')")
+    Page<UserListRow> findOrganizationMembers(@Param("departmentId") Integer departmentId,
+            @Param("teamId") Integer teamId, @Param("pool") boolean pool,
+            @Param("keyword") String keyword, Pageable pageable);
+
     /**
      * 对仍存在的用户行取数据库写锁。
      *
@@ -98,12 +126,15 @@ public interface UserRepository extends LogicalRepository<User, Long> {
      */
     Page<User> findByStatus(AccountStatus status, Pageable pageable);
 
-    @Query("select new com.pandora.server.requests.UserListRow("
-            + "u.id, u.username, u.realName, u.position, u.phone, u.mbti, u.status, u.avatarPath) "
-            + "from User u where u.status = :status and ("
-            + "locate(lower(:keyword), lower(u.username)) > 0 or "
-            + "locate(lower(:keyword), lower(u.realName)) > 0 or "
-            + "locate(lower(:keyword), lower(coalesce(u.phone, ''))) > 0) ")
+    @Query("""
+            select new com.pandora.server.requests.UserListRow(u.id, u.username, u.realName, u.position, u.phone, u.mbti, u.status, u.avatarPath,
+                case when u.status=com.pandora.server.schema.AccountStatus.ENABLED and exists(select d.deptId from Department d where d.deptId=u.departmentId and d.status=com.pandora.server.schema.RecordStatus.ENABLED) then u.departmentId else null end,
+                case when u.status=com.pandora.server.schema.AccountStatus.ENABLED and exists(select t.teamId from Team t, Department d where t.teamId=u.teamId and t.deptId=u.departmentId and d.deptId=t.deptId and t.status=com.pandora.server.schema.RecordStatus.ENABLED and d.status=com.pandora.server.schema.RecordStatus.ENABLED) then u.teamId else null end)
+            from User u where u.status = :status and (
+            locate(lower(:keyword), lower(u.username)) > 0 or
+            locate(lower(:keyword), lower(u.realName)) > 0 or
+            locate(lower(:keyword), lower(coalesce(u.phone, ''))) > 0)
+            """)
     Page<UserListRow> searchByStatus(@Param("status") AccountStatus status,
                               @Param("keyword") String keyword,
                               Pageable pageable);
@@ -130,7 +161,9 @@ public interface UserRepository extends LogicalRepository<User, Long> {
      */
     @Query(value = """
             select distinct new com.pandora.server.requests.UserListRow(
-                u.id, u.username, u.realName, u.position, u.phone, u.mbti, u.status, u.avatarPath)
+                u.id, u.username, u.realName, u.position, u.phone, u.mbti, u.status, u.avatarPath,
+                case when u.status=com.pandora.server.schema.AccountStatus.ENABLED and exists(select d.deptId from Department d where d.deptId=u.departmentId and d.status=com.pandora.server.schema.RecordStatus.ENABLED) then u.departmentId else null end,
+                case when u.status=com.pandora.server.schema.AccountStatus.ENABLED and exists(select t.teamId from Team t, Department d where t.teamId=u.teamId and t.deptId=u.departmentId and d.deptId=t.deptId and t.status=com.pandora.server.schema.RecordStatus.ENABLED and d.status=com.pandora.server.schema.RecordStatus.ENABLED) then u.teamId else null end)
             from User u
             where (:allStatuses = true or u.status = :status)
               and (:keyword = '' or
