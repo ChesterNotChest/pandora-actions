@@ -109,9 +109,10 @@ class NotificationMysqlTest {
     @Test void lateEligibleReviewerProcessesWithoutBackfilledRequestRecipient() {
         var owner=users.create(Role.EMPLOYEE);
         long task=create(owner.id()), request=request(task);
-        // 开放请求在发布时即向当前唯一审核人建立关系；此处验证其可处理与结果快照。
-        var lateReviewer=users.create(Role.FOUNDER);
-        assertEquals(1,jdbc.queryForObject("select count(*) from notification_user where notification_id=? and user_id=?",
+        // 先由创始人兜底发请求；随后仅把 owner 放进新团队长的真实组织事实，不触发修正端口。
+        var lateReviewer=users.create(Role.TEAM_LEAD);
+        users.manage(lateReviewer, owner);
+        assertEquals(0,jdbc.queryForObject("select count(*) from notification_user where notification_id=? and user_id=?",
                 Integer.class,request,lateReviewer.id()));
 
         tasks.review(lateReviewer.id(),task,ReviewDecision.ACCEPT,request);
@@ -120,9 +121,9 @@ class NotificationMysqlTest {
         long result=latestEvent(task,"TASK_REVIEW_APPROVED");
         assertEquals(lateReviewer.id(),
                 jdbc.queryForObject("select processed_by from notification where id=?",Long.class,result));
-        assertEquals(1,jdbc.queryForObject("select count(*) from notification_user where notification_id=? and user_id=?",
+        assertEquals(0,jdbc.queryForObject("select count(*) from notification_user where notification_id=? and user_id=?",
                 Integer.class,request,lateReviewer.id()),
-                "当前唯一审核人的开放请求关系保留");
+                "处理旧请求不得补建处理人的历史收件关系");
         var resultDetail=notices.detail(owner.id(),result);
         assertEquals(NotificationResolution.NOT_REQUIRED,resultDetail.resolutionState());
         assertFalse(resultDetail.canProcess());
@@ -504,6 +505,11 @@ class NotificationMysqlTest {
         assertNull(notices.detail(member.id(),event).readAt());
         long request=request(task);
         tasks.review(reviewer.id(),task,ReviewDecision.ACCEPT);
+        var requestDetail=notices.detail(reviewer.id(),request);
+        assertEquals(NotificationResolution.APPROVED,requestDetail.resolutionState());
+        assertEquals(reviewer.id(),requestDetail.processedBy());
+        assertNotNull(requestDetail.processedAt());
+        assertFalse(requestDetail.canProcess());
         var other=notices.detail(member.id(),event);
         assertNull(other.readAt()); assertFalse(other.canProcess());
         assertEquals(NotificationResolution.NOT_REQUIRED,other.resolutionState());

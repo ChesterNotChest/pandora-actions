@@ -104,6 +104,9 @@ public class ModuleTestConfiguration {
             managedMembers.clear();
             orgSlots.clear();
             departmentId = null;
+            departmentName = null;
+            singleFounder = false;
+            jdbc = null;
         }
         public UserFact create(Role role) {
             if (singleFounder && role == Role.FOUNDER) {

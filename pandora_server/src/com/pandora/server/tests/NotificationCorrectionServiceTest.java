@@ -214,6 +214,21 @@ class NotificationCorrectionServiceTest {
         verify(facts, never()).idsWithRoles(any());
     }
 
+    @Test void emptyAuthoritativeCandidateCreatesNoRelationResultOrRound() {
+        Notification request = event(212L);
+        when(request.getEventType()).thenReturn(NotificationEventType.TASK_REVIEW_REQUESTED);
+        when(request.getResolutionState()).thenReturn(NotificationResolution.OPEN);
+        when(events.findOpenByEventTypes(anyCollection())).thenReturn(List.of(request));
+        when(rules.requestCandidateIds(request)).thenReturn(java.util.Set.of());
+
+        service.refreshOpenRequestsForCurrentEligible();
+
+        verify(inbox, never()).saveAll(any());
+        verify(inbox, never()).findByNotificationIdAndUserId(anyLong(), anyLong());
+        verify(events, never()).save(any());
+        verify(request, never()).resolve(any(), any(), any(), any(), any());
+    }
+
     @Test void invalidUserIdentifierIsRejected() {
         assertThrows(IllegalArgumentException.class, () -> service.refreshForUser(0L));
         assertThrows(IllegalArgumentException.class, () -> service.refreshForUser(-1L));
