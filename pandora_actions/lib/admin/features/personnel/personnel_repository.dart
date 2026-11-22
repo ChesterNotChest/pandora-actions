@@ -82,3 +82,13 @@ class UnavailableAdminPersonnelRepository implements AdminPersonnelRepository {
   Future<OneTimeCredential> resetPersonnelPassword(String userId) async =>
       throw failure;
 }
+
+/// Independent lifecycle command; password reset is never part of reinstatement.
+abstract interface class PersonnelReinstatementRepository {
+  Future<Personnel> reinstatePersonnel(String userId);
+}
+
+/// A complete read-only directory for the independent root-identity section.
+abstract interface class PersonnelRootDirectoryRepository {
+  Future<List<Personnel>> loadRootPersonnel();
+}

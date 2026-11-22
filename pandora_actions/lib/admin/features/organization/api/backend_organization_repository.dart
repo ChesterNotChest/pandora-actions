@@ -1,22 +1,181 @@
+import '../organization_placement.dart';
+import '../organization_archive.dart';
+
 import 'package:chopper/chopper.dart';
 
 import '../../../../core/api/generated/openapi.swagger.dart';
 import '../../../../core/errors/app_failure.dart';
 import '../../api/admin_api_context.dart';
+import '../../api/admin_contract_api.dart';
 import '../organization_drafts.dart';
 import '../organization_models.dart';
 import '../organization_repository.dart';
 
-/// 组织架构页的真实适配器（部门、团队、负责人、团队成员）。
-///
-/// 读取使用生成客户端的分页接口；组织树需要完整可见集合，因此逐页读取直到
-/// 服务端显式 `last=true`，不以条数猜末页。团队成员没有批量接口，按团队逐个
-/// 读取（服务端契约所限，报告里单独记录）。
-///
-/// 写入只调用生成客户端已有的端点，不自动补建用户—部门关系：服务端按
-/// `backend--team` / `backend--user-team` 的一致性规则拒绝时，失败原样抛给页面。
-class BackendOrganizationRepository implements OrganizationRepository {
+/// 组织树读取单值人员归属，写操作只发送一个归属或任命命令。
+/// 归档查询独立于普通任务路径，且在每次请求前检查管理员身份。
+class BackendOrganizationRepository
+    implements
+        OrganizationRepository,
+        OrganizationPlacementRepository,
+        OrganizationArchiveRepository,
+        OrganizationArchiveHistoryRepository {
   BackendOrganizationRepository(this._context);
+
+  @override
+  Future<void> placePerson(String userId, OrgPlacement destination) async {
+    final id = _id(userId, field: 'userId');
+    final target = destination.organizationId;
+    switch (destination.kind) {
+      case OrgPlacementKind.pool:
+        await _command('DELETE', '/api/users/$id/department');
+      case OrgPlacementKind.departmentMember:
+        await _command('PUT', '/api/users/$id/department', {
+          'departmentId': _id(target!, field: 'departmentId'),
+        });
+      case OrgPlacementKind.teamRemoval:
+        await _command('DELETE', '/api/users/$id/team');
+      case OrgPlacementKind.teamMember:
+        await _command('PUT', '/api/users/$id/team', {
+          'teamId': _id(target!, field: 'teamId'),
+        });
+      case OrgPlacementKind.departmentLeader:
+        await _command(
+          'PUT',
+          '/api/departments/${_id(target!, field: 'departmentId')}/leader',
+          {'userId': id},
+        );
+      case OrgPlacementKind.teamLeader:
+        await _command(
+          'PUT',
+          '/api/teams/${_id(target!, field: 'teamId')}/leader',
+          {'userId': id},
+        );
+    }
+  }
+
+  @override
+  Future<void> clearLeader(OrgSelection organization) => _command(
+    'DELETE',
+    '/api/${organization.kind == OrgNodeKind.department ? 'departments' : 'teams'}/${_id(organization.id, field: 'organizationId')}/leader',
+  );
+
+  Future<void> _command(
+    String method,
+    String path, [
+    Map<String, dynamic>? body,
+  ]) async {
+    await adminContractRequest(_context.api, method, path, body: body);
+    _context.users.invalidate();
+  }
+
+  void _requireArchiveActor() {
+    if (!canReadOrganizationArchive(_viewer())) throw AppFailure.forbidden();
+  }
+
+  Future<List<Map<String, dynamic>>> _archivePages(
+    String path, {
+    Map<String, dynamic> parameters = const {},
+  }) async {
+    final items = <Map<String, dynamic>>[];
+    for (var page = 0; page <= 1000; page++) {
+      _requireArchiveActor();
+      final result = asJsonMap(
+        await adminContractRequest(
+          _context.api,
+          'GET',
+          path,
+          parameters: {...parameters, 'page': page, 'size': pageSize},
+        ),
+      );
+      _requireArchiveActor();
+      if (result['last'] is! bool) {
+        throw AppFailure.malformedResponse(message: '归档列表缺少末页标记。');
+      }
+      items.addAll(asJsonList(result['items'] ?? []).map(asJsonMap));
+      if (result['last'] == true) return items;
+    }
+    throw AppFailure.malformedResponse(message: '归档列表翻页次数异常。');
+  }
+
+  @override
+  Future<List<ArchivedDepartment>> loadArchivedDepartments() async {
+    _requireArchiveActor();
+    final departments = await _archivePages('/api/admin/departments/archive');
+    final teams = await _archivePages('/api/admin/teams/archive');
+    final result = <ArchivedDepartment>[];
+    for (final d in departments) {
+      final id = requireInt(d['deptId'], label: '归档部门');
+      final tasks = await _archivePages(
+        '/api/admin/tasks/archive',
+        parameters: {'departmentId': id},
+      );
+      result.add(
+        ArchivedDepartment(
+          id: '$id',
+          name: d['deptName'] as String? ?? '$id',
+          teams: [
+            for (final t in teams)
+              if (t['deptId'] == id)
+                t['teamName'] as String? ?? '${t['teamId']}',
+          ],
+          tasks: [
+            for (final task in tasks)
+              _archivedTask(task, expectedDepartment: '$id'),
+          ],
+        ),
+      );
+    }
+    return List.unmodifiable(result);
+  }
+
+  ArchivedOrganizationTask _archivedTask(
+    Map<String, dynamic> data, {
+    String? expectedDepartment,
+  }) {
+    final departmentId =
+        '${requireInt(data['departmentId'], label: '归档任务所属部门')}';
+    if (expectedDepartment != null && departmentId != expectedDepartment) {
+      throw AppFailure.malformedResponse(message: '归档任务与所属部门不一致。');
+    }
+    return ArchivedOrganizationTask(
+      id: '${requireInt(data['id'], label: '归档任务')}',
+      name: data['name'] as String? ?? '',
+      departmentId: departmentId,
+      status: data['status'] as String? ?? '',
+      responsibleName:
+          '${requireInt(data['responsibleUserId'], label: '任务负责人')}',
+      content: data['detail'] as String? ?? '',
+    );
+  }
+
+  @override
+  Future<ArchivedOrganizationTask> loadArchivedTask(String id) async {
+    _requireArchiveActor();
+    final data = await adminContractRequest(
+      _context.api,
+      'GET',
+      '/api/admin/tasks/archive/${_id(id, field: 'taskId')}',
+    );
+    _requireArchiveActor();
+    return _archivedTask(asJsonMap(data));
+  }
+
+  @override
+  Future<List<String>> loadArchivedTaskHistory(String id) async {
+    final entries = await _archivePages(
+      '/api/admin/tasks/archive/${_id(id, field: 'taskId')}/history',
+    );
+    return List.unmodifiable(
+      entries.map((entry) {
+        final description = entry['description'];
+        if (description is! String) {
+          throw AppFailure.malformedResponse(message: '任务历史格式无法识别。');
+        }
+        final time = entry['createdTime'];
+        return time == null ? description : '$time · $description';
+      }),
+    );
+  }
 
   static const int pageSize = 100;
 
@@ -24,175 +183,89 @@ class BackendOrganizationRepository implements OrganizationRepository {
 
   @override
   Future<OrganizationOverview> loadOverview() async {
-    try {
-      final users = await _context.users.loadAll(refresh: true);
-      final byId = <int, AdminUserRecord>{
-        for (final user in users) user.id: user,
-      };
+    final users = await _context.users.loadAll(refresh: true);
+    if (users.any((u) => !u.hasAffiliationContract)) {
+      throw AppFailure.malformedResponse(message: '组织归属信息不完整，请稍后重试。');
+    }
+    final departments = await _readAllDepartments();
+    final teams = await _readAllTeams();
+    OrgPerson mapPerson(AdminUserRecord user) => OrgPerson(
+      id: '${user.id}',
+      name: user.name,
+      username: user.username,
+      position: OrgPosition.parse(user.positionName),
+      departmentId: user.departmentId?.toString(),
+      teamId: user.teamId?.toString(),
+      isEnabled: user.isEnabled,
+    );
+    final all = [for (final user in users) mapPerson(user)];
+    final active = all.where((p) => p.isEnabled).toList();
+    OrgPerson? leader(int? id) {
+      if (id == null) return null;
+      return active.where((p) => p.id == '$id').firstOrNull;
+    }
 
-      final departments = await _readAllDepartments();
-      final departmentIds = <int>{
-        for (final department in departments)
-          if (department.deptId != null) department.deptId!,
-      };
-
-      // 部门成员关系是部门列表与团队候选的同一事实来源，必须先于团队候选读取。
-      final membersByDepartment = <int, List<int>>{};
-      final departmentIdsByUser = <int, Set<int>>{};
-      for (final deptId in departmentIds) {
-        final memberIds = await _readDepartmentMemberIds(deptId);
-        membersByDepartment[deptId] = memberIds;
-        for (final userId in memberIds) {
-          departmentIdsByUser.putIfAbsent(userId, () => <int>{}).add(deptId);
-        }
+    final byDepartment = <String, List<OrgTeam>>{};
+    for (final team in teams) {
+      if (team.teamId == null || team.deptId == null) {
+        throw AppFailure.malformedResponse(message: '团队信息不完整，请刷新后重试。');
       }
-
-      final directory = await _activeDirectory(byId, departmentIdsByUser);
-
-      final teams = await _readAllTeams();
-      final teamsByDepartment = <int, List<OrgTeam>>{};
-      var partial = false;
-      String? partialReason;
-      for (final team in teams) {
-        final teamId = team.teamId;
-        final teamDepartmentId = team.deptId;
-        if (teamId == null || teamDepartmentId == null) {
-          partial = true;
-          partialReason ??= '部分团队信息不完整，未能显示。';
-          continue;
-        }
-        if (!departmentIds.contains(teamDepartmentId)) {
-          partial = true;
-          partialReason ??= '部分团队所属部门不可用，未能显示。';
-          continue;
-        }
-        final members = await _readTeamMembers(
-          teamId,
-          byId,
-          departmentIdsByUser,
-        );
-        final mapped = OrgTeam(
-          id: '$teamId',
-          name: team.teamName ?? '',
-          departmentId: '$teamDepartmentId',
-          leader: _personOrNull(team.leaderId, byId, departmentIdsByUser),
-          members: members,
-        );
-        teamsByDepartment
-            .putIfAbsent(teamDepartmentId, () => <OrgTeam>[])
-            .add(mapped);
-      }
-
-      final mappedDepartments = <OrgDepartment>[
-        for (final department in departments)
-          if (department.deptId != null)
-            OrgDepartment(
-              id: '${department.deptId}',
-              name: department.deptName ?? '',
-              leader: _personOrNull(
-                department.leaderId,
-                byId,
-                departmentIdsByUser,
-              ),
-              teams: List<OrgTeam>.unmodifiable(
-                teamsByDepartment[department.deptId] ?? const <OrgTeam>[],
-              ),
-              members: List<OrgPerson>.unmodifiable(<OrgPerson>[
-                for (final userId
-                    in membersByDepartment[department.deptId] ?? const <int>[])
-                  _person(userId, byId, departmentIdsByUser),
-              ]),
+      byDepartment
+          .putIfAbsent('${team.deptId}', () => [])
+          .add(
+            OrgTeam(
+              id: '${team.teamId}',
+              name: team.teamName ?? '',
+              departmentId: '${team.deptId}',
+              leader: leader(team.leaderId),
+              members: [
+                for (final p in active)
+                  if (p.teamId == '${team.teamId}' &&
+                      p.departmentId == '${team.deptId}')
+                    p,
+              ],
             ),
-      ];
-
-      return OrganizationOverview(
-        viewer: _viewer(),
-        snapshot: OrganizationSnapshot(
-          departments: List<OrgDepartment>.unmodifiable(mappedDepartments),
-          directory: directory,
-          isPartial: partial,
-          partialReason: partialReason,
-        ),
-      );
-    } on AppFailure {
-      rethrow;
-    } on Object catch (error) {
-      throw AppFailure.from(error);
+          );
     }
-  }
-
-  Future<List<OrgPerson>> _activeDirectory(
-    Map<int, AdminUserRecord> byId,
-    Map<int, Set<int>> departmentIdsByUser,
-  ) async {
-    final users = await _context.users.loadActive();
-    return List<OrgPerson>.unmodifiable(<OrgPerson>[
-      for (final user in users)
-        _person(user.id, byId, departmentIdsByUser, fallback: user),
-    ]);
-  }
-
-  OrganizationViewer _viewer() {
-    final actor = _context.actor;
-    return OrganizationViewer(
-      userId: actor.userId ?? '',
-      displayName: actor.displayName ?? '会话身份未知',
-      position: OrgPosition.parse(actor.positionName),
-    );
-  }
-
-  OrgPerson _person(
-    int userId,
-    Map<int, AdminUserRecord> users,
-    Map<int, Set<int>> departmentIdsByUser, {
-    AdminUserRecord? fallback,
-  }) {
-    final user = users[userId] ?? fallback;
-    return OrgPerson(
-      id: '$userId',
-      name: user?.name ?? '$userId',
-      username: user?.username ?? '',
-      position: OrgPosition.parse(user?.positionName),
-      departmentIds: Set<String>.unmodifiable(<String>{
-        for (final deptId in departmentIdsByUser[userId] ?? const <int>{})
-          '$deptId',
-      }),
-    );
-  }
-
-  OrgPerson? _personOrNull(
-    int? userId,
-    Map<int, AdminUserRecord> users,
-    Map<int, Set<int>> departmentIdsByUser,
-  ) {
-    if (userId == null) return null;
-    // 负责人记录若不在用户目录中，仍保留其部门关系未知，交由后端一致性校验。
-    if (!users.containsKey(userId)) {
-      return OrgPerson(id: '$userId', name: '$userId');
-    }
-    return _person(userId, users, departmentIdsByUser);
-  }
-
-  Future<List<int>> _readDepartmentMemberIds(int deptId) async {
-    final data = await _context.api.invoke(
-      (client, authorization) => client.apiUserDepartmentsGet(
-        authorization: authorization,
-        deptId: deptId,
+    return OrganizationOverview(
+      viewer: _currentViewer(users),
+      snapshot: OrganizationSnapshot(
+        directory: all,
+        departments: [
+          for (final d in departments)
+            if (d.deptId != null)
+              OrgDepartment(
+                id: '${d.deptId}',
+                name: d.deptName ?? '',
+                leader: leader(d.leaderId),
+                teams: byDepartment['${d.deptId}'] ?? [],
+                members: [
+                  for (final p in active)
+                    if (p.departmentId == '${d.deptId}') p,
+                ],
+              ),
+        ],
       ),
     );
-    final entries = _listOfJson(data)
-        .map(UserDepartmentEntry.fromJson)
-        .toList(growable: false);
-    final ids = <int>[];
-    for (final entry in entries) {
-      final userId = entry.userId;
-      if (userId == null) {
-        throw AppFailure.malformedResponse(message: '部门成员关系缺少用户标识。');
-      }
-      ids.add(userId);
-    }
-    return List<int>.unmodifiable(ids);
   }
+
+  OrganizationViewer _currentViewer(List<AdminUserRecord> users) {
+    final id = _context.actor.userId;
+    final current = users
+        .where((u) => '${u.id}' == id && u.isEnabled)
+        .firstOrNull;
+    return OrganizationViewer(
+      userId: current == null ? '' : '$id',
+      displayName: current?.name ?? '会话身份未知',
+      position: OrgPosition.parse(current?.positionName),
+    );
+  }
+
+  OrganizationViewer _viewer() => OrganizationViewer(
+    userId: _context.actor.userId ?? '',
+    displayName: _context.actor.displayName ?? '会话身份未知',
+    position: OrgPosition.parse(_context.actor.positionName),
+  );
 
   Future<List<DepartmentSummary>> _readAllDepartments() async {
     final result = <DepartmentSummary>[];
@@ -246,69 +319,33 @@ class BackendOrganizationRepository implements OrganizationRepository {
     return result;
   }
 
-  Future<List<OrgPerson>> _readTeamMembers(
-    int teamId,
-    Map<int, AdminUserRecord> byId,
-    Map<int, Set<int>> departmentIdsByUser,
+  Future<void> _nameCommand(
+    String method,
+    String path,
+    Map<String, dynamic> body,
+    String leaderUserId,
   ) async {
-    final result = <OrgPerson>[];
-    var page = 0;
-    while (true) {
-      final data = await _context.api.invoke(
-        (client, authorization) => client.apiTeamsTeamIdMembersGet(
-          authorization: authorization,
-          teamId: teamId,
-          page: page,
-          size: pageSize,
-        ),
-      );
-      final dto = PageResultUserTeamRelationResponse.fromJson(asJsonMap(data));
-      final last = dto.last;
-      if (last == null) {
-        throw AppFailure.malformedResponse(message: '团队成员列表缺少末页标记。');
-      }
-      for (final relation in dto.items ?? const <UserTeamRelationResponse>[]) {
-        final userId = relation.userId;
-        if (userId == null) {
-          throw AppFailure.malformedResponse(message: '团队成员缺少用户标识。');
-        }
-        result.add(_person(userId, byId, departmentIdsByUser));
-      }
-      if (last) break;
-      page += 1;
-      if (page > 1000) {
-        throw AppFailure.malformedResponse(message: '团队成员翻页次数异常。');
-      }
+    if (leaderUserId.trim().isNotEmpty) {
+      throw AppFailure.validation('负责人请通过组织槽位任命。', fieldName: 'leaderId');
     }
-    return List<OrgPerson>.unmodifiable(result);
+    await _command(method, path, body);
   }
 
   @override
-  Future<void> createDepartment(NewDepartmentDraft draft) async {
-    await _call(
-      (client, authorization) => client.apiDepartmentsPost(
-        authorization: authorization,
-        body: CreateDepartmentRequest(
-          deptName: draft.name.trim(),
-          leaderId: _optionalId(draft.leaderUserId, field: 'leaderUserId'),
-        ),
-      ),
-    );
-  }
+  Future<void> createDepartment(NewDepartmentDraft draft) => _nameCommand(
+    'POST',
+    '/api/departments',
+    {'deptName': draft.name.trim()},
+    draft.leaderUserId,
+  );
 
   @override
-  Future<void> updateDepartment(DepartmentUpdateDraft draft) async {
-    await _call(
-      (client, authorization) => client.apiDepartmentsDeptIdPut(
-        authorization: authorization,
-        deptId: _id(draft.departmentId, field: 'departmentId'),
-        body: UpdateDepartmentRequest(
-          deptName: draft.name.trim(),
-          leaderId: _optionalId(draft.leaderUserId, field: 'leaderUserId'),
-        ),
-      ),
-    );
-  }
+  Future<void> updateDepartment(DepartmentUpdateDraft draft) => _nameCommand(
+    'PUT',
+    '/api/departments/${_id(draft.departmentId, field: 'departmentId')}',
+    {'deptName': draft.name.trim()},
+    draft.leaderUserId,
+  );
 
   @override
   Future<void> deleteDepartment(DepartmentDeletion deletion) async {
@@ -321,32 +358,19 @@ class BackendOrganizationRepository implements OrganizationRepository {
   }
 
   @override
-  Future<void> createTeam(NewTeamDraft draft) async {
-    await _call(
-      (client, authorization) => client.apiTeamsPost(
-        authorization: authorization,
-        body: CreateTeamRequest(
-          deptId: _id(draft.departmentId, field: 'departmentId'),
-          teamName: draft.name.trim(),
-          leaderId: _optionalId(draft.leaderUserId, field: 'leaderUserId'),
-        ),
-      ),
-    );
-  }
+  Future<void> createTeam(NewTeamDraft draft) =>
+      _nameCommand('POST', '/api/teams', {
+        'deptId': _id(draft.departmentId, field: 'departmentId'),
+        'teamName': draft.name.trim(),
+      }, draft.leaderUserId);
 
   @override
-  Future<void> updateTeam(TeamUpdateDraft draft) async {
-    await _call(
-      (client, authorization) => client.apiTeamsTeamIdPut(
-        authorization: authorization,
-        teamId: _id(draft.teamId, field: 'teamId'),
-        body: UpdateTeamRequest(
-          teamName: draft.name.trim(),
-          leaderId: _optionalId(draft.leaderUserId, field: 'leaderUserId'),
-        ),
-      ),
-    );
-  }
+  Future<void> updateTeam(TeamUpdateDraft draft) => _nameCommand(
+    'PUT',
+    '/api/teams/${_id(draft.teamId, field: 'teamId')}',
+    {'teamName': draft.name.trim()},
+    draft.leaderUserId,
+  );
 
   @override
   Future<void> deleteTeam(TeamDeletion deletion) async {
@@ -359,94 +383,30 @@ class BackendOrganizationRepository implements OrganizationRepository {
   }
 
   @override
-  Future<void> assignTeamLeader(LeaderAssignment assignment) async {
-    final teamId = _id(assignment.teamId, field: 'teamId');
-    final leaderId = _id(assignment.leaderUserId, field: 'leaderUserId');
-    final current = await _call(
-      (client, authorization) => client.apiTeamsTeamIdGet(
-        authorization: authorization,
-        teamId: teamId,
-      ),
-    );
-    final detail = TeamDetail.fromJson(asJsonMap(current));
-    final teamName = detail.teamName;
-    if (teamName == null || teamName.trim().isEmpty) {
-      throw AppFailure.malformedResponse(message: '团队详情缺少团队名称，无法提交负责人任命。');
-    }
-    await _call(
-      (client, authorization) => client.apiTeamsTeamIdPut(
-        authorization: authorization,
-        teamId: teamId,
-        body: UpdateTeamRequest(teamName: teamName, leaderId: leaderId),
-      ),
-    );
-  }
-
+  Future<void> assignTeamLeader(LeaderAssignment assignment) =>
+      assignment.leaderUserId.trim().isEmpty
+      ? clearLeader(OrgSelection.team(assignment.teamId))
+      : placePerson(
+          assignment.leaderUserId,
+          OrgPlacement.teamLeader(assignment.teamId),
+        );
   @override
-  Future<void> addTeamMember(MemberAddition addition) async {
-    await _call(
-      (client, authorization) => client.apiTeamsTeamIdMembersPost(
-        authorization: authorization,
-        teamId: _id(addition.teamId, field: 'teamId'),
-        body: UserTeamMemberRequest(
-          userId: _id(addition.userId, field: 'userId'),
-        ),
-      ),
-    );
-  }
-
+  Future<void> addTeamMember(MemberAddition addition) =>
+      placePerson(addition.userId, OrgPlacement.teamMember(addition.teamId));
   @override
-  Future<void> removeTeamMember(MemberRemoval removal) async {
-    await _call(
-      (client, authorization) => client.apiTeamsTeamIdMembersUserIdDelete(
-        authorization: authorization,
-        teamId: _id(removal.teamId, field: 'teamId'),
-        userId: _id(removal.userId, field: 'userId'),
-      ),
-    );
-  }
-
+  Future<void> removeTeamMember(MemberRemoval removal) => _command(
+    'DELETE',
+    '/api/users/${_id(removal.userId, field: 'userId')}/team',
+  );
   @override
-  Future<void> addDepartmentMember(DepartmentMemberAddition addition) async {
-    await _call(
-      (client, authorization) => client.apiUserDepartmentsPost(
-        authorization: authorization,
-        body: CreateUserDepartmentRequest(
-          deptId: _id(addition.departmentId, field: 'deptId'),
-          userId: _id(addition.userId, field: 'userId'),
-        ),
-      ),
-    );
-  }
-
+  Future<void> addDepartmentMember(DepartmentMemberAddition addition) =>
+      placePerson(
+        addition.userId,
+        OrgPlacement.departmentMember(addition.departmentId),
+      );
   @override
-  Future<void> removeDepartmentMember(DepartmentMemberRemoval removal) async {
-    await _call(
-      (client, authorization) => client.apiUserDepartmentsDelete(
-        authorization: authorization,
-        deptId: _id(removal.departmentId, field: 'deptId'),
-        userId: _id(removal.userId, field: 'userId'),
-      ),
-    );
-  }
-
-  /// 统一响应体 `data` 可能是 JSON 数组；generated 包装类型的 `fromJson` 只接受
-  /// 带 `data` 的对象，因此这里按普通 JSON 解析 `UserDepartmentEntry`。
-  List<Map<String, dynamic>> _listOfJson(Object? data) {
-    if (data is! List) {
-      throw AppFailure.malformedResponse(message: '部门成员关系响应不是列表。');
-    }
-    final result = <Map<String, dynamic>>[];
-    for (final item in data) {
-      if (item is! Map) {
-        throw AppFailure.malformedResponse(message: '部门成员关系条目格式不正确。');
-      }
-      result.add(<String, dynamic>{
-        for (final entry in item.entries) entry.key.toString(): entry.value,
-      });
-    }
-    return result;
-  }
+  Future<void> removeDepartmentMember(DepartmentMemberRemoval removal) =>
+      placePerson(removal.userId, const OrgPlacement.pool());
 
   Future<Object?> _call(
     Future<Response<dynamic>> Function(Openapi client, String? authorization)
@@ -459,12 +419,6 @@ class BackendOrganizationRepository implements OrganizationRepository {
     } on Object catch (error) {
       throw AppFailure.from(error);
     }
-  }
-
-  int? _optionalId(String raw, {required String field}) {
-    final text = raw.trim();
-    if (text.isEmpty) return null;
-    return _id(text, field: field);
   }
 
   int _id(String raw, {required String field}) {

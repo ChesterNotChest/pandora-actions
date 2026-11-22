@@ -6,8 +6,46 @@ import 'package:pandora_actions/admin/features/personnel/personnel_models.dart';
 import 'package:pandora_actions/core/ui/paper_ui.dart';
 
 import 'support/fake_personnel_repository.dart';
+import '../organization/organization_test_support.dart' as org;
+
+import 'package:pandora_actions/admin/features/personnel/personnel_affiliation_controller.dart';
 
 void main() {
+  test('创始人管理员不能办理离职', () async {
+    for (final role in [PositionName.admin, PositionName.founder]) {
+      final repository = FakePersonnelRepository(
+        records: [testPersonnel(position: role)],
+      );
+      final controller = PersonnelDetailController(
+        repository: repository,
+        access: PersonnelAccess.forOperator(adminViewer),
+      );
+      await controller.load('u-1');
+      expect(controller.canDisable, isFalse);
+      expect(await controller.disable(), isFalse);
+      expect(repository.disableCallCount, 0);
+      expect(controller.personnel!.status, PersonnelStatus.active);
+      controller.dispose();
+    }
+  });
+
+  test('单值归属与负责人槽', () {
+    final member = PersonnelAffiliation.fromOverview(
+      userId: 'u-m1',
+      overview: org.overviewFixture(),
+    );
+    expect(member.departments.map((d) => d.id), ['d1']);
+    expect(member.teamsJoined.map((t) => t.id), ['t1']);
+    expect(member.teamsLed, isEmpty);
+    final leader = PersonnelAffiliation.fromOverview(
+      userId: 'u-lead1',
+      overview: org.overviewFixture(),
+    );
+    expect(leader.teamsLed.map((t) => t.id), ['t1']);
+    expect(leader.person.departmentId, 'd1');
+    expect(leader.person.teamId, 't1');
+  });
+
   PersonnelDetailController build(
     FakePersonnelRepository repository, {
     PersonnelAccess? access,

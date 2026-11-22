@@ -531,7 +531,7 @@ class _AdminPersonnelPageState extends State<AdminPersonnelPage> {
           onRefreshSemanticsAction: controller.refresh,
         );
       case AsyncPhase.empty:
-        return AsyncRegion(
+        final empty = AsyncRegion(
           phase: AsyncPhase.empty,
           emptyTitle: '还没有人员记录',
           emptyMessage: controller.query.hasFilters
@@ -545,6 +545,19 @@ class _AdminPersonnelPageState extends State<AdminPersonnelPage> {
                 )
               : null,
           onRefreshSemanticsAction: controller.refresh,
+        );
+        if (controller.rootPersonnel.isEmpty &&
+            controller.rootFailure == null) {
+          return empty;
+        }
+        return ListView(
+          children: [
+            PersonnelRootSection(
+              controller: controller,
+              onOpenDetail: _openDetail,
+            ),
+            SizedBox(height: 280, child: empty),
+          ],
         );
       case AsyncPhase.ready:
         return PersonnelListView(

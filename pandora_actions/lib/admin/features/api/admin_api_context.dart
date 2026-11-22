@@ -1,9 +1,9 @@
 import 'package:flutter/foundation.dart' show immutable;
 
-import '../../../core/api/generated/openapi.swagger.dart';
 import '../../../core/errors/app_failure.dart';
 import '../../../core/time/business_time.dart';
 import 'admin_api.dart';
+import 'admin_contract_api.dart';
 
 /// 当前管理端操作者的会话事实。
 ///
@@ -102,33 +102,35 @@ class AdminUserDirectory {
     for (final status in const <String>['ENABLED', 'DISABLED']) {
       var page = 0;
       while (true) {
-        final data = await _api.invoke(
-          (client, authorization) => client.apiUsersGet(
-            authorization: authorization,
-            page: page,
-            size: pageSize,
-            status: status,
-          ),
+        final data = await adminContractRequest(
+          _api,
+          'GET',
+          '/api/users',
+          parameters: {'page': page, 'size': pageSize, 'status': status},
         );
-        final result = PageResultSummary.fromJson(asJsonMap(data));
-        final last = result.last;
-        if (last == null) {
+        final result = asJsonMap(data);
+        final last = result['last'];
+        if (last is! bool) {
           throw AppFailure.malformedResponse(message: '人员目录缺少末页标记，无法安全翻页。');
         }
-        final items = result.items ?? const <Summary>[];
-        for (final item in items) {
-          final id = item.userId;
-          if (id == null) {
-            throw AppFailure.malformedResponse(message: '人员目录缺少用户标识。');
-          }
+        for (final value in asJsonList(result['items'] ?? [])) {
+          final item = asJsonMap(value);
+          final id = requireInt(item['userId'], label: '用户标识');
+          final name = optionalString(item['realName']);
           byId[id] = AdminUserRecord(
             id: id,
-            username: item.username ?? '',
-            name: (item.realName ?? '').trim().isEmpty
-                ? (item.username ?? id.toString())
-                : item.realName!.trim(),
-            positionName: item.position,
-            statusName: item.status,
+            username: item['username'] as String? ?? '',
+            name: name ?? item['username'] as String? ?? '$id',
+            positionName: item['position'] as String?,
+            statusName: item['status'] as String?,
+            departmentId: item['departmentId'] == null
+                ? null
+                : requireInt(item['departmentId'], label: '部门标识'),
+            teamId: item['teamId'] == null
+                ? null
+                : requireInt(item['teamId'], label: '团队标识'),
+            hasAffiliationContract:
+                item.containsKey('departmentId') && item.containsKey('teamId'),
           );
         }
         if (last) break;
@@ -164,6 +166,9 @@ class AdminUserRecord {
     required this.name,
     required this.positionName,
     required this.statusName,
+    this.departmentId,
+    this.teamId,
+    this.hasAffiliationContract = false,
   });
 
   final int id;
@@ -171,6 +176,9 @@ class AdminUserRecord {
   final String name;
   final String? positionName;
   final String? statusName;
+  final int? departmentId;
+  final int? teamId;
+  final bool hasAffiliationContract;
 
   bool get isEnabled => (statusName ?? '').trim().toUpperCase() == 'ENABLED';
 

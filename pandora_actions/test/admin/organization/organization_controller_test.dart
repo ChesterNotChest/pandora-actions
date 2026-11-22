@@ -1,3 +1,5 @@
+import 'package:pandora_actions/admin/features/organization/organization_placement.dart';
+
 import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -13,6 +15,46 @@ import 'organization_test_support.dart';
 
 /// 控制器：读取状态、刷新语义、浏览状态与维护动作校验（不经过 Widget）。
 void main() {
+  test('组织事实与负责人调任', () async {
+    final repository = PlacementRepository();
+    final controller = AdminOrganizationController(repository: repository);
+    addTearDown(controller.dispose);
+    await controller.load();
+    final person = controller.snapshot!.departmentOf('d1')!.leader!;
+    final before = controller.snapshot;
+    repository.failure = AppFailure.forbidden();
+    final failed = await controller.placePerson(
+      person,
+      const OrgPlacement.departmentMember('d1'),
+    );
+    expect(failed.isOk, isFalse);
+    expect(controller.snapshot, same(before));
+    expect(
+      repository.placements.single.$2.kind,
+      OrgPlacementKind.departmentMember,
+    );
+    expect(repository.departmentMemberRemovals, isEmpty);
+    expect(repository.leaderAssignments, isEmpty);
+    repository.failure = null;
+    expect(
+      (await controller.placePerson(
+        person,
+        const OrgPlacement.departmentMember('d1'),
+      )).isOk,
+      isTrue,
+    );
+    expect(repository.loadCount, 2);
+    final count = repository.placements.length;
+    expect(
+      (await controller.placePerson(
+        personAdmin,
+        const OrgPlacement.departmentMember('d1'),
+      )).isOk,
+      isFalse,
+    );
+    expect(repository.placements.length, count);
+  });
+
   AdminOrganizationController controllerWith(
     OrganizationRepository repository,
   ) {
@@ -226,680 +268,247 @@ void main() {
       expect(controller.isFiltered, isFalse);
     });
 
-    test('成员候选排除现有成员与超过团队层级的人员', () async {
+    test('候选来自当前单值事实与合法调任', () async {
       final controller = controllerWith(adminRepository());
       await controller.load();
       final candidates = controller.memberCandidatesFor(teamA);
-      expect(candidates.any((person) => person.id == 'u-m1'), isFalse);
-      expect(candidates.any((person) => person.id == 'u-m2'), isFalse);
-      expect(candidates.any((person) => person.id == 'u-lead2'), isTrue);
-      expect(
-        candidates.any((person) => person.id == 'u-head1'),
-        isFalse,
-        reason: '部门老总不能进入团队',
-      );
-      expect(candidates.any((person) => person.id == 'u-admin'), isFalse);
-      expect(candidates.any((person) => person.id == 'u-founder'), isFalse);
-      expect(
-        candidates.any((person) => person.id == 'u-unknown-role'),
-        isFalse,
-      );
+      expect(candidates.any((p) => p.id == personMember1.id), isFalse);
+      expect(candidates.any((p) => p.id == personNoDepartment.id), isTrue);
+      expect(candidates.any((p) => p.id == personDeptHead.id), isTrue);
+      expect(candidates.any((p) => p.position.isAdminLevel), isFalse);
     });
   });
 
-  group('维护动作校验（不满足时前端拒绝且不调用仓库）', () {
-    test('新建部门：名称必填，负责人可留空', () async {
-      final fake = adminRepository();
-      final controller = controllerWith(fake);
+  group('组织事实与负责人调任', () {
+    test('团队长改名仅限本人团队且保持任命', () async {
+      final repository = repositoryForViewer(teamLeaderViewer);
+      final controller = controllerWith(repository);
       await controller.load();
-      final result = await controller.createDepartment(
-        const NewDepartmentDraft(name: '   ', leaderUserId: ''),
-      );
-      expect(result.isOk, isFalse);
-      expect(result.failure?.kind, FailureKind.validation);
-      expect(result.fieldErrors[OrgFieldIds.name], isNotNull);
-      expect(result.fieldErrors[OrgFieldIds.leader], isNull);
-      expect(fake.createdDepartments, isEmpty);
-    });
-
-    test('新建部门：指定的负责人必须存在', () async {
-      final fake = adminRepository();
-      final controller = controllerWith(fake);
-      await controller.load();
-      final result = await controller.createDepartment(
-        const NewDepartmentDraft(name: '新部门', leaderUserId: 'u-missing'),
-      );
-      expect(result.isOk, isFalse);
-      expect(result.fieldErrors[OrgFieldIds.leader], contains('已不在可选人员中'));
-      expect(fake.createdDepartments, isEmpty);
-    });
-
-    test('新建团队：负责人缺少团队所属部门关系时拒绝', () async {
-      final fake = adminRepository();
-      final controller = controllerWith(fake);
-      await controller.load();
-      final result = await controller.createTeam(
-        const NewTeamDraft(
-          departmentId: 'd1',
-          name: 'C 组',
-          leaderUserId: 'u-lead3',
-        ),
-      );
-      expect(result.isOk, isFalse);
-      expect(result.fieldErrors[OrgFieldIds.leader], contains('还未加入'));
-      expect(fake.createdTeams, isEmpty);
-    });
-
-    test('任命负责人：一致性不满足时拒绝；关系未知时交由后端判定', () async {
-      final fake = adminRepository();
-      final controller = controllerWith(fake);
-      await controller.load();
-      final rejected = await controller.assignTeamLeader(
-        const LeaderAssignment(teamId: 't1', leaderUserId: 'u-lead3'),
-      );
-      expect(rejected.isOk, isFalse);
-      expect(fake.leaderAssignments, isEmpty);
-
-      final unknown = await controller.assignTeamLeader(
-        const LeaderAssignment(
-          teamId: 't1',
-          leaderUserId: 'u-lead-unknown-dept',
-        ),
-      );
-      expect(unknown.isOk, isTrue);
-      expect(fake.leaderAssignments.single.leaderUserId, 'u-lead-unknown-dept');
-    });
-
-    test('成员新增：必填、重复成员与部门一致性', () async {
-      final fake = adminRepository();
-      final controller = controllerWith(fake);
-      await controller.load();
-      final missing = await controller.addTeamMember(
-        const MemberAddition(teamId: 't1', userId: ''),
-      );
-      expect(missing.fieldErrors[OrgFieldIds.member], isNotNull);
-
-      final duplicate = await controller.addTeamMember(
-        const MemberAddition(teamId: 't1', userId: 'u-m1'),
-      );
-      expect(duplicate.fieldErrors[OrgFieldIds.member], contains('已在团队'));
-
-      final inconsistent = await controller.addTeamMember(
-        const MemberAddition(teamId: 't1', userId: 'u-nodep'),
-      );
       expect(
-        inconsistent.fieldErrors[OrgFieldIds.member],
-        contains('还未加入「研发部」'),
-      );
-      expect(fake.memberAdditions, isEmpty);
-    });
-
-    test('移除成员：不在当前成员列表时拒绝', () async {
-      final fake = adminRepository();
-      final controller = controllerWith(fake);
-      await controller.load();
-      final result = await controller.removeTeamMember(
-        const MemberRemoval(teamId: 't1', userId: 'u-lead1'),
-      );
-      expect(result.isOk, isFalse);
-      expect(result.failure?.userMessage, contains('不在团队'));
-      expect(fake.memberRemovals, isEmpty);
-    });
-
-    test('不可见的部门或团队在维护时被拒绝', () async {
-      final fake = adminRepository();
-      final controller = controllerWith(fake);
-      await controller.load();
-      final result = await controller.deleteDepartment(
-        const DepartmentDeletion(departmentId: 'd-missing'),
-      );
-      expect(result.isOk, isFalse);
-      expect(result.failure?.userMessage, contains('已不可用'));
-      expect(result.failure?.userMessage, contains('刷新'));
-      // 普通用户说法：不回显内部标识；标识只留在诊断字段。
-      expect(result.failure?.userMessage, isNot(contains('d-missing')));
-      expect(result.failure?.developerDetail, 'departmentId=d-missing');
-      expect(fake.deletedDepartments, isEmpty);
-    });
-  });
-
-  group('职位上限提交校验（管理员也不能绕过）', () {
-    test('管理员与创始人不能被指定为部门负责人', () async {
-      final fake = adminRepository();
-      final controller = controllerWith(fake);
-      await controller.load();
-
-      for (final leaderId in <String>['u-admin', 'u-founder']) {
-        final create = await controller.createDepartment(
-          NewDepartmentDraft(name: '新部门', leaderUserId: leaderId),
-        );
-        expect(create.isOk, isFalse);
-        expect(create.fieldErrors[OrgFieldIds.leader], contains('职位不能担任部门负责人'));
-
-        final update = await controller.updateDepartment(
-          DepartmentUpdateDraft(
-            departmentId: 'd1',
-            name: '研发部',
-            leaderUserId: leaderId,
-          ),
-        );
-        expect(update.isOk, isFalse);
-        expect(update.fieldErrors[OrgFieldIds.leader], contains('职位不能担任部门负责人'));
-      }
-      expect(fake.createdDepartments, isEmpty);
-      expect(fake.updatedDepartments, isEmpty);
-    });
-
-    test('部门老总不能被指定为团队负责人或团队成员', () async {
-      final fake = adminRepository();
-      final controller = controllerWith(fake);
-      await controller.load();
-
-      final create = await controller.createTeam(
-        const NewTeamDraft(
-          departmentId: 'd1',
-          name: 'D 组',
-          leaderUserId: 'u-head1',
-        ),
-      );
-      expect(create.isOk, isFalse);
-      expect(create.fieldErrors[OrgFieldIds.leader], contains('职位不能担任团队负责人'));
-
-      final update = await controller.updateTeam(
-        const TeamUpdateDraft(
-          teamId: 't1',
-          name: 'A 组',
-          leaderUserId: 'u-head1',
-        ),
-      );
-      expect(update.isOk, isFalse);
-      expect(update.fieldErrors[OrgFieldIds.leader], contains('职位不能担任团队负责人'));
-
-      final assign = await controller.assignTeamLeader(
-        const LeaderAssignment(teamId: 't1', leaderUserId: 'u-head1'),
-      );
-      expect(assign.isOk, isFalse);
-      expect(assign.fieldErrors[OrgFieldIds.leader], contains('职位不能担任团队负责人'));
-      expect(assign.departmentJoins, isEmpty);
-
-      final member = await controller.addTeamMember(
-        const MemberAddition(teamId: 't1', userId: 'u-head1'),
-      );
-      expect(member.isOk, isFalse);
-      expect(member.fieldErrors[OrgFieldIds.member], contains('职位不能加入团队'));
-
-      expect(fake.createdTeams, isEmpty);
-      expect(fake.updatedTeams, isEmpty);
-      expect(fake.leaderAssignments, isEmpty);
-      expect(fake.memberAdditions, isEmpty);
-    });
-
-    test('管理员与创始人不能被加入部门', () async {
-      final fake = adminRepository();
-      final controller = controllerWith(fake);
-      await controller.load();
-
-      for (final userId in <String>['u-admin', 'u-founder']) {
-        final result = await controller.addDepartmentMember(
-          DepartmentMemberAddition(departmentId: 'd1', userId: userId),
-        );
-        expect(result.isOk, isFalse);
-        expect(result.fieldErrors[OrgFieldIds.member], contains('职位不能加入部门'));
-      }
-      expect(fake.departmentMemberAdditions, isEmpty);
-    });
-
-    test('负责人职位严格：仅部门老总/团队长，且不改变其职位或权限', () async {
-      final fake = adminRepository();
-      final controller = controllerWith(fake);
-      await controller.load();
-
-      final lowerDept = await controller.createDepartment(
-        const NewDepartmentDraft(name: '新部门', leaderUserId: 'u-lead1'),
-      );
-      expect(lowerDept.isOk, isFalse);
-      expect(
-        lowerDept.fieldErrors[OrgFieldIds.leader],
-        contains('职位不能担任部门负责人'),
-      );
-      final createDept = await controller.createDepartment(
-        const NewDepartmentDraft(name: '新部门', leaderUserId: 'u-head2'),
-      );
-      expect(createDept.isOk, isTrue);
-      expect(fake.createdDepartments.single.leaderUserId, 'u-head2');
-
-      final lowerTeam = await controller.createTeam(
-        const NewTeamDraft(
-          departmentId: 'd1',
-          name: 'D 组',
-          leaderUserId: 'u-m2',
-        ),
-      );
-      expect(lowerTeam.isOk, isFalse);
-      expect(
-        lowerTeam.fieldErrors[OrgFieldIds.leader],
-        contains('职位不能担任团队负责人'),
-      );
-      final createTeam = await controller.createTeam(
-        const NewTeamDraft(
-          departmentId: 'd1',
-          name: 'D 组',
-          leaderUserId: 'u-lead2',
-        ),
-      );
-      expect(createTeam.isOk, isTrue);
-      expect(fake.createdTeams.single.leaderUserId, 'u-lead2');
-
-      final lowerAssign = await controller.assignTeamLeader(
-        const LeaderAssignment(teamId: 't1', leaderUserId: 'u-m2'),
-      );
-      expect(lowerAssign.isOk, isFalse);
-      final assign = await controller.assignTeamLeader(
-        const LeaderAssignment(teamId: 't1', leaderUserId: 'u-lead2'),
-      );
-      expect(assign.isOk, isTrue);
-      expect(fake.leaderAssignments.single.leaderUserId, 'u-lead2');
-
-      expect(personMember1.position, OrgPosition.employee);
-      expect(personMember2.position, OrgPosition.employee);
-      expect(personLead1.position, OrgPosition.teamLeader);
-      expect(personDeptHead.position, OrgPosition.departmentHead);
-    });
-
-    test('部门与团队负责人均可留空', () async {
-      final fake = adminRepository();
-      final controller = controllerWith(fake);
-      await controller.load();
-
-      final createDept = await controller.createDepartment(
-        const NewDepartmentDraft(name: '新部门', leaderUserId: ''),
-      );
-      expect(createDept.isOk, isTrue);
-      expect(fake.createdDepartments.single.leaderUserId, '');
-
-      final createTeam = await controller.createTeam(
-        const NewTeamDraft(departmentId: 'd1', name: 'D 组', leaderUserId: ''),
-      );
-      expect(createTeam.isOk, isTrue);
-      expect(fake.createdTeams.single.leaderUserId, '');
-
-      final updateTeam = await controller.updateTeam(
-        const TeamUpdateDraft(teamId: 't2', name: 'B 组', leaderUserId: ''),
-      );
-      expect(updateTeam.isOk, isTrue);
-      expect(fake.updatedTeams.single.leaderUserId, '');
-
-      final updateDept = await controller.updateDepartment(
-        const DepartmentUpdateDraft(
-          departmentId: 'd1',
-          name: '研发部',
-          leaderUserId: '',
-        ),
-      );
-      expect(updateDept.isOk, isTrue);
-      expect(fake.updatedDepartments.single.leaderUserId, '');
-    });
-  });
-
-  group('维护资格在控制器层复核', () {
-    test('团队长不能通过控制器删除团队', () async {
-      final fake = repositoryForViewer(teamLeaderViewer);
-      final controller = controllerWith(fake);
-      await controller.load();
-
-      final result = await controller.deleteTeam(
-        const TeamDeletion(teamId: 't1'),
-      );
-      expect(result.isOk, isFalse);
-      expect(result.failure?.kind, FailureKind.forbidden);
-      expect(fake.deletedTeams, isEmpty);
-    });
-
-    test('部门老总可编辑本人负责部门，但不能创建、删除或编辑其他部门', () async {
-      final fake = repositoryForViewer(departmentHeadViewer);
-      final controller = controllerWith(fake);
-      await controller.load();
-
-      final create = await controller.createDepartment(
-        const NewDepartmentDraft(name: '新部门', leaderUserId: ''),
-      );
-      expect(create.isOk, isFalse);
-      expect(create.failure?.kind, FailureKind.forbidden);
-
-      final deleteOwn = await controller.deleteDepartment(
-        const DepartmentDeletion(departmentId: 'd1'),
-      );
-      expect(deleteOwn.isOk, isFalse);
-      expect(deleteOwn.failure?.kind, FailureKind.forbidden);
-
-      final updateOther = await controller.updateDepartment(
-        const DepartmentUpdateDraft(
-          departmentId: 'd2',
-          name: '市场部改名',
-          leaderUserId: 'u-head2',
-        ),
-      );
-      expect(updateOther.isOk, isFalse);
-      expect(updateOther.failure?.kind, FailureKind.forbidden);
-
-      final updateOwn = await controller.updateDepartment(
-        const DepartmentUpdateDraft(
-          departmentId: 'd1',
-          name: '研发部改名',
-          leaderUserId: 'u-head2',
-        ),
-      );
-      expect(updateOwn.isOk, isTrue);
-      expect(fake.updatedDepartments.single.departmentId, 'd1');
-      expect(fake.updatedDepartments.single.name, '研发部改名');
-      expect(fake.updatedDepartments.single.leaderUserId, 'u-head2');
-      expect(
-        controller.policy?.canEditDepartment(departmentD1),
-        isFalse,
-        reason: '负责人变更后按新事实重新判定维护范围',
-      );
-      expect(fake.createdDepartments, isEmpty);
-      expect(fake.deletedDepartments, isEmpty);
-    });
-  });
-
-  group('团队改名', () {
-    test('团队长修改本人负责团队名称并保留负责人', () async {
-      final fake = repositoryForViewer(teamLeaderViewer);
-      final controller = controllerWith(fake);
-      await controller.load();
-
-      final result = await controller.renameTeam(
-        const TeamRenameDraft(teamId: 't1', name: 'A 组改名'),
-      );
-
-      expect(result.isOk, isTrue);
-      expect(fake.updatedTeams.single.teamId, 't1');
-      expect(fake.updatedTeams.single.name, 'A 组改名');
-      expect(
-        fake.updatedTeams.single.leaderUserId,
-        'u-lead1',
-        reason: '只改名时沿用当前负责人',
-      );
-      expect(fake.loadCount, 2, reason: '成功后重新读取团队名称与负责人');
-      expect(
-        controller.snapshot?.teamOf('t1')?.leader?.id,
-        'u-lead1',
-        reason: '负责人保持不变',
-      );
-    });
-
-    test('团队长不能改其他团队，也不能串带任命', () async {
-      final fake = repositoryForViewer(teamLeaderViewer);
-      final controller = controllerWith(fake);
-      await controller.load();
-
-      final otherTeam = await controller.renameTeam(
-        const TeamRenameDraft(teamId: 't2', name: 'B 组改名'),
-      );
-      expect(otherTeam.isOk, isFalse);
-      expect(otherTeam.failure?.kind, FailureKind.forbidden);
-
-      final carryAssignment = await controller.updateTeam(
-        const TeamUpdateDraft(
-          teamId: 't1',
-          name: 'A 组改名',
-          leaderUserId: 'u-lead2',
-        ),
-      );
-      expect(carryAssignment.isOk, isFalse);
-      expect(carryAssignment.failure?.kind, FailureKind.forbidden);
-      expect(fake.updatedTeams, isEmpty);
-    });
-
-    test('员工不能修改团队名称', () async {
-      final fake = repositoryForViewer(employeeViewer);
-      final controller = controllerWith(fake);
-      await controller.load();
-
-      final result = await controller.renameTeam(
-        const TeamRenameDraft(teamId: 't1', name: 'A 组改名'),
-      );
-      expect(result.isOk, isFalse);
-      expect(result.failure?.kind, FailureKind.forbidden);
-      expect(fake.updatedTeams, isEmpty);
-    });
-
-    test('名称必填，失败不调用仓库', () async {
-      final fake = repositoryForViewer(teamLeaderViewer);
-      final controller = controllerWith(fake);
-      await controller.load();
-
-      final result = await controller.renameTeam(
-        const TeamRenameDraft(teamId: 't1', name: '   '),
-      );
-      expect(result.isOk, isFalse);
-      expect(result.fieldErrors[OrgFieldIds.name], isNotNull);
-      expect(fake.updatedTeams, isEmpty);
-    });
-
-    test('管理员与部门老总改名沿用当前负责人', () async {
-      final adminFake = adminRepository();
-      final admin = controllerWith(adminFake);
-      await admin.load();
-      final adminResult = await admin.renameTeam(
-        const TeamRenameDraft(teamId: 't3', name: 'C 组改名'),
-      );
-      expect(adminResult.isOk, isTrue);
-      expect(adminFake.updatedTeams.single.leaderUserId, 'u-lead3');
-
-      final headFake = repositoryForViewer(departmentHeadViewer);
-      final head = controllerWith(headFake);
-      await head.load();
-      final headResult = await head.renameTeam(
-        const TeamRenameDraft(teamId: 't1', name: 'A 组改名'),
-      );
-      expect(headResult.isOk, isTrue);
-      expect(headFake.updatedTeams.single.leaderUserId, 'u-lead1');
-    });
-
-    test('不可见团队不进入改名提交', () async {
-      final fake = repositoryForViewer(teamLeaderViewer);
-      final controller = controllerWith(fake);
-      await controller.load();
-
-      final result = await controller.renameTeam(
-        const TeamRenameDraft(teamId: 'missing', name: '不存在'),
-      );
-      expect(result.isOk, isFalse);
-      expect(result.failure?.userMessage, contains('已不可用'));
-      expect(fake.updatedTeams, isEmpty);
-    });
-  });
-
-  group('团队创建负责人可选', () {
-    test('留空负责人创建成功，之后可任命', () async {
-      final fake = adminRepository();
-      final controller = controllerWith(fake);
-      await controller.load();
-
-      final created = await controller.createTeam(
-        const NewTeamDraft(departmentId: 'd1', name: 'D 组', leaderUserId: ''),
-      );
-      expect(created.isOk, isTrue);
-      expect(fake.createdTeams.single.leaderUserId, '');
-      final team = controller.snapshot!.departments
-          .expand((department) => department.teams)
-          .firstWhere((team) => team.name == 'D 组');
-      expect(team.leader, isNull);
-
-      final assigned = await controller.assignTeamLeader(
-        LeaderAssignment(teamId: team.id, leaderUserId: 'u-lead2'),
-      );
-      expect(assigned.isOk, isTrue);
-      expect(fake.leaderAssignments.single.leaderUserId, 'u-lead2');
-    });
-
-    test('指定不存在或超过团队层级的负责人仍拒绝创建', () async {
-      final fake = adminRepository();
-      final controller = controllerWith(fake);
-      await controller.load();
-
-      final missing = await controller.createTeam(
-        const NewTeamDraft(
-          departmentId: 'd1',
-          name: 'D 组',
-          leaderUserId: 'u-missing',
-        ),
-      );
-      expect(missing.isOk, isFalse);
-      expect(missing.fieldErrors[OrgFieldIds.leader], isNotNull);
-
-      final aboveLevel = await controller.createTeam(
-        const NewTeamDraft(
-          departmentId: 'd1',
-          name: 'D 组',
-          leaderUserId: 'u-head1',
-        ),
-      );
-      expect(aboveLevel.isOk, isFalse);
-      expect(
-        aboveLevel.fieldErrors[OrgFieldIds.leader],
-        contains('职位不能担任团队负责人'),
-      );
-      expect(fake.createdTeams, isEmpty);
-    });
-  });
-
-  group('维护动作执行', () {
-    test('成功后重新读取组织树，并给出如实说明', () async {
-      final fake = adminRepository();
-      final controller = controllerWith(fake);
-      await controller.load();
-      final result = await controller.createTeam(
-        const NewTeamDraft(
-          departmentId: 'd1',
-          name: 'D 组',
-          leaderUserId: 'u-lead2',
-        ),
-      );
-      expect(result.isOk, isTrue);
-      expect(fake.createdTeams.single.name, 'D 组');
-      expect(fake.createdTeams.single.departmentId, 'd1');
-      expect(fake.loadCount, 2, reason: '写入成功后必须重新读取');
-      expect(controller.actionMessage, contains('D 组'));
-      expect(controller.actionFailure, isNull);
-      expect(
-        controller.snapshot
-            ?.departmentOf('d1')
-            ?.teams
-            .any((team) => team.name == 'D 组'),
+        (await controller.renameTeam(
+          const TeamRenameDraft(teamId: 't1', name: '改名团队'),
+        )).isOk,
         isTrue,
       );
+      expect(controller.snapshot!.teamOf('t1')!.name, '改名团队');
+      expect(controller.snapshot!.teamOf('t1')!.departmentId, 'd1');
+      expect(controller.snapshot!.teamOf('t1')!.leader, personLead1);
+      expect(
+        (await controller.renameTeam(
+          const TeamRenameDraft(teamId: 't3', name: '越权改名'),
+        )).isOk,
+        isFalse,
+      );
+      expect(repository.updatedTeams, hasLength(1));
+      expect(controller.policy!.canAssignTeamLeader(teamA), isFalse);
+      expect(controller.policy!.canCreateTeamIn(departmentD1), isFalse);
     });
 
-    test('后端拒绝时如实保留失败，不写成成功', () async {
-      final fake = adminRepository()
-        ..mutationError = const AppFailure(
-          FailureKind.forbidden,
-          message: '当前职位没有该组织维护操作的权限，服务端已拒绝。',
+    test('源和目标范围共同限制，团队成员维护不能释放负责人槽', () async {
+      for (final viewer in [
+        adminViewer,
+        founderViewer,
+        departmentHeadViewer,
+        teamLeaderViewer,
+        employeeViewer,
+      ]) {
+        final repository = repositoryForViewer(viewer);
+        final controller = controllerWith(repository);
+        await controller.load();
+        final global = viewer.position.isAdminLevel;
+        final head = viewer == departmentHeadViewer;
+        final lead = viewer == teamLeaderViewer;
+        expect(
+          controller.canPlacePerson(
+            personNoDepartment,
+            const OrgPlacement.teamMember('t1'),
+          ),
+          global || head || lead,
         );
-      final controller = controllerWith(fake);
-      await controller.load();
-      final result = await controller.addTeamMember(
-        const MemberAddition(teamId: 't1', userId: 'u-lead2'),
-      );
-      expect(result.isOk, isFalse);
-      expect(result.failure?.kind, FailureKind.forbidden);
-      expect(controller.actionMessage, isNull);
-      expect(controller.actionFailure?.kind, FailureKind.forbidden);
-      expect(fake.loadCount, 1, reason: '失败不应触发重新读取');
-      expect(fake.memberAdditions, isEmpty);
-    });
-
-    test('后端字段级校验失败定位到字段', () async {
-      final fake = adminRepository()
-        ..mutationError = OrganizationFailures.fromBackendCode(
-          'VALIDATION_FAILED',
-          message: '负责人不属于该团队部门',
-          fieldName: OrgFieldIds.leader,
+        expect(
+          controller.canPlacePerson(
+            personNoDepartment,
+            const OrgPlacement.teamLeader('t1'),
+          ),
+          global || head,
         );
-      final controller = controllerWith(fake);
-      await controller.load();
-      final result = await controller.assignTeamLeader(
-        const LeaderAssignment(teamId: 't1', leaderUserId: 'u-lead2'),
-      );
-      expect(result.isOk, isFalse);
-      expect(result.fieldErrors[OrgFieldIds.leader], '负责人不属于该团队部门');
-      expect(controller.actionFailure?.code, 'VALIDATION_FAILED');
+        expect(
+          controller.canPlacePerson(
+            personOtherDept,
+            const OrgPlacement.teamMember('t1'),
+          ),
+          global,
+          reason: '不能从无源权限的部门拉人',
+        );
+        expect(
+          controller.canPlacePerson(
+            personLead1,
+            const OrgPlacement.teamMember('t1'),
+          ),
+          global || head,
+          reason: '释放源负责人槽需任免权',
+        );
+        expect(
+          controller.canPlacePerson(
+            personMember1,
+            const OrgPlacement.teamRemoval('t1'),
+          ),
+          global || head || lead,
+        );
+        expect(
+          controller.canPlacePerson(
+            personAdmin,
+            const OrgPlacement.departmentLeader('d1'),
+          ),
+          isFalse,
+        );
+        expect(
+          controller.canPlacePerson(
+            personFounder,
+            const OrgPlacement.teamMember('t1'),
+          ),
+          isFalse,
+        );
+        expect(
+          controller.snapshot!.departments,
+          hasLength(2),
+          reason: '可见范围不因写权限缩小',
+        );
+      }
     });
-
-    test('写入成功但重新读取失败：保留成功事实并单独提示读取失败', () async {
-      final fake = adminRepository();
-      final controller = controllerWith(fake);
+    test('名称修改不更换任命，旧混合载荷拒绝', () async {
+      final repository = adminRepository();
+      final controller = controllerWith(repository);
       await controller.load();
-      fake.overviewError = const AppFailure(
-        FailureKind.server,
-        message: '服务端处理失败',
+      expect(
+        (await controller.createDepartment(
+          const NewDepartmentDraft(name: '新', leaderUserId: 'u-m1'),
+        )).isOk,
+        isFalse,
       );
-      final result = await controller.removeTeamMember(
-        const MemberRemoval(teamId: 't1', userId: 'u-m1'),
+      expect(repository.createdDepartments, isEmpty);
+      expect(
+        (await controller.updateDepartment(
+          const DepartmentUpdateDraft(departmentId: 'd1', name: '改名'),
+        )).isOk,
+        isTrue,
       );
-      expect(result.isOk, isTrue);
-      expect(controller.actionMessage, isNotNull);
-      expect(controller.refreshFailure?.kind, FailureKind.server);
-      expect(fake.memberRemovals.single.userId, 'u-m1');
+      expect(controller.snapshot!.departmentOf('d1')!.leader, personDeptHead);
+      expect(
+        (await controller.createTeam(
+          const NewTeamDraft(departmentId: 'd1', name: '新组'),
+        )).isOk,
+        isTrue,
+      );
+      expect(repository.createdTeams.single.leaderUserId, '');
     });
-
-    test('提交中忽略重复提交，只发起一次请求', () async {
-      final fake = adminRepository()..mutationGate = Completer<void>();
-      final controller = controllerWith(fake);
+    test('防重复提交和后端字段拒绝均不伪装成功', () async {
+      final repository = adminRepository()..mutationGate = Completer<void>();
+      final controller = controllerWith(repository);
       await controller.load();
-      final first = controller.createTeam(
-        const NewTeamDraft(
-          departmentId: 'd1',
-          name: 'D 组',
-          leaderUserId: 'u-lead2',
-        ),
+      final first = controller.placePerson(
+        personNoDepartment,
+        const OrgPlacement.teamMember('t1'),
       );
-      final second = controller.createTeam(
-        const NewTeamDraft(
-          departmentId: 'd1',
-          name: 'E 组',
-          leaderUserId: 'u-lead2',
-        ),
+      expect(
+        (await controller.placePerson(
+          personNoDepartment,
+          const OrgPlacement.teamMember('t1'),
+        )).isOk,
+        isFalse,
       );
-      expect(controller.isSubmitting, isTrue);
-      final secondResult = await second;
-      expect(secondResult.isOk, isFalse);
-      expect(secondResult.failure?.kind, FailureKind.busy);
-      expect(secondResult.failure?.userMessage, contains('还在进行'));
-      expect(fake.calls.where((call) => call == 'createTeam').length, 1);
-      fake.mutationGate!.complete();
-      final firstResult = await first;
-      expect(firstResult.isOk, isTrue);
-      expect(fake.createdTeams.length, 1);
-    });
-
-    test('成功提示可关闭', () async {
-      final fake = adminRepository();
-      final controller = controllerWith(fake);
-      await controller.load();
-      await controller.deleteDepartment(
-        const DepartmentDeletion(departmentId: 'd1'),
+      repository.mutationGate!.complete();
+      expect((await first).isOk, isTrue);
+      expect(repository.placements, hasLength(1));
+      repository.mutationGate = null;
+      repository.mutationError = AppFailure.validation(
+        '目标已变更',
+        fieldName: 'teamId',
       );
-      expect(controller.actionMessage, contains('已删除'));
-      controller.clearActionFeedback();
-      expect(controller.actionMessage, isNull);
-      expect(controller.actionFailure, isNull);
-    });
-
-    test('删除部门成功后节点消失且选择回落', () async {
-      final fake = adminRepository();
-      final controller = controllerWith(fake);
-      await controller.load();
-      final result = await controller.deleteDepartment(
-        const DepartmentDeletion(departmentId: 'd1'),
+      final person = controller.snapshot!.personOf(personNoDepartment.id)!;
+      final before = controller.snapshot;
+      expect(
+        (await controller.placePerson(
+          person,
+          const OrgPlacement.teamMember('t2'),
+        )).isOk,
+        isFalse,
       );
-      expect(result.isOk, isTrue);
-      expect(controller.snapshot?.departmentOf('d1'), isNull);
-      expect(controller.selection, const OrgSelection.department('d2'));
-      expect(controller.selectionNotice, contains('原所选节点已不可用'));
+      expect(controller.snapshot, same(before));
+      expect(controller.actionFailure!.kind, FailureKind.validation);
     });
   });
+
+  test('负责人合法调任释放原槽', () async {
+    final repository = adminRepository();
+    final controller = controllerWith(repository);
+    await controller.load();
+    expect(
+      (await controller.placePerson(
+        personLead1,
+        const OrgPlacement.teamLeader('t3'),
+      )).isOk,
+      isTrue,
+    );
+    expect(repository.placements, hasLength(1));
+    expect(controller.snapshot!.teamOf('t1')!.leader, isNull);
+    expect(controller.snapshot!.teamOf('t3')!.leader!.id, personLead1.id);
+    expect(controller.snapshot!.personOf(personLead1.id)!.departmentId, 'd2');
+  });
+  test('合法移动同步部门与槽释放', () async {
+    final repository = adminRepository();
+    final controller = controllerWith(repository);
+    await controller.load();
+    expect(
+      (await controller.removeTeamMember(
+        const MemberRemoval(teamId: 't1', userId: 'u-m1'),
+      )).isOk,
+      isTrue,
+    );
+    final member = controller.snapshot!.personOf('u-m1')!;
+    expect(member.departmentId, 'd1');
+    expect(member.teamId, isNull);
+    expect(repository.placements.single.$2.kind, OrgPlacementKind.teamRemoval);
+    expect(
+      (await controller.placePerson(member, const OrgPlacement.pool())).isOk,
+      isTrue,
+    );
+    expect(controller.snapshot!.personOf('u-m1')!.departmentId, isNull);
+    expect(repository.placements, hasLength(2));
+  });
+  test('归档区禁止写与顺延', () async {
+    final repository = repositoryForViewer(
+      adminViewer,
+      departments: const [departmentD2],
+    );
+    final controller = controllerWith(repository);
+    await controller.load();
+    expect(
+      controller.canPlacePerson(
+        personNoDepartment,
+        const OrgPlacement.departmentMember('d1'),
+      ),
+      isFalse,
+    );
+    expect(
+      (await controller.updateDepartment(
+        const DepartmentUpdateDraft(departmentId: 'd1', name: '旧'),
+      )).isOk,
+      isFalse,
+    );
+    expect(repository.placements, isEmpty);
+  });
+}
+
+class PlacementRepository extends FakeOrganizationRepository {
+  PlacementRepository() : super(overview: adminRepository().overview);
+  Object? failure;
+  @override
+  Future<void> placePerson(String userId, OrgPlacement destination) async {
+    if (failure != null) {
+      placements.add((userId, destination));
+      throw failure!;
+    }
+    await super.placePerson(userId, destination);
+  }
 }

@@ -1,3 +1,6 @@
+import 'package:pandora_actions/admin/features/organization/organization_placement.dart';
+import 'package:pandora_actions/admin/features/organization/organization_archive.dart';
+
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -37,7 +40,8 @@ const List<String> kImplementationTerms = <String>[
 ///   [OrganizationFailures.backendUnavailable]，与生产默认端口同样真实失败；
 /// - 可配置失败、可挂起（用 [loadGate]/[mutationGate] 验证并发与重复提交）；
 /// - 成功写入后按后端语义更新内存快照，使页面重新读取后能看到真实变化。
-class FakeOrganizationRepository implements OrganizationRepository {
+class FakeOrganizationRepository
+    implements OrganizationRepository, OrganizationPlacementRepository {
   FakeOrganizationRepository({
     this.overview,
     this.overviewError,
@@ -74,6 +78,113 @@ class FakeOrganizationRepository implements OrganizationRepository {
       <DepartmentMemberAddition>[];
   final List<DepartmentMemberRemoval> departmentMemberRemovals =
       <DepartmentMemberRemoval>[];
+
+  final placements = <(String, OrgPlacement)>[];
+  final clearedSlots = <OrgSelection>[];
+  @override
+  Future<void> placePerson(String id, OrgPlacement target) async {
+    await _write('placePerson');
+    placements.add((id, target));
+    _applyPlacement(id, target);
+  }
+
+  void _applyPlacement(String id, OrgPlacement target) {
+    final current = overview!;
+    final snapshot = current.snapshot;
+    final old = snapshot.personOf(id)!;
+    final team = target.organizationId == null
+        ? null
+        : snapshot.teamOf(target.organizationId!);
+    final departmentId = switch (target.kind) {
+      OrgPlacementKind.pool => null,
+      OrgPlacementKind.departmentMember ||
+      OrgPlacementKind.departmentLeader => target.organizationId,
+      OrgPlacementKind.teamRemoval => old.departmentId,
+      _ => team!.departmentId,
+    };
+    final teamId = switch (target.kind) {
+      OrgPlacementKind.teamMember ||
+      OrgPlacementKind.teamLeader => target.organizationId,
+      _ => null,
+    };
+    final changed = OrgPerson(
+      id: id,
+      name: old.name,
+      username: old.username,
+      departmentId: departmentId,
+      teamId: teamId,
+      position: switch (target.kind) {
+        OrgPlacementKind.departmentLeader => OrgPosition.departmentHead,
+        OrgPlacementKind.teamLeader => OrgPosition.teamLeader,
+        _ => OrgPosition.employee,
+      },
+    );
+    final people = [
+      for (final person in snapshot.directory)
+        person.id == id ? changed : person,
+    ];
+    overview = OrganizationOverview(
+      viewer: current.viewer,
+      snapshot: OrganizationSnapshot(
+        directory: people,
+        departments: [
+          for (final d in snapshot.departments)
+            OrgDepartment(
+              id: d.id,
+              name: d.name,
+              leader:
+                  target.kind == OrgPlacementKind.departmentLeader &&
+                      d.id == departmentId
+                  ? changed
+                  : d.leader?.id == id
+                  ? null
+                  : d.leader,
+              members: [
+                for (final p in people)
+                  if (p.isEnabled && p.departmentId == d.id) p,
+              ],
+              teams: [
+                for (final t in d.teams)
+                  OrgTeam(
+                    id: t.id,
+                    name: t.name,
+                    departmentId: d.id,
+                    leader:
+                        target.kind == OrgPlacementKind.teamLeader &&
+                            t.id == teamId
+                        ? changed
+                        : t.leader?.id == id
+                        ? null
+                        : t.leader,
+                    members: [
+                      for (final p in people)
+                        if (p.isEnabled && p.teamId == t.id) p,
+                    ],
+                  ),
+              ],
+            ),
+        ],
+      ),
+    );
+  }
+
+  @override
+  Future<void> clearLeader(OrgSelection organization) async {
+    await _write('clearLeader');
+    clearedSlots.add(organization);
+    final snapshot = overview!.snapshot;
+    final person = organization.kind == OrgNodeKind.department
+        ? snapshot.departmentOf(organization.id)?.leader
+        : snapshot.teamOf(organization.id)?.leader;
+    if (person != null) {
+      _applyPlacement(
+        person.id,
+        organization.kind == OrgNodeKind.department
+            ? OrgPlacement.departmentMember(organization.id)
+            : OrgPlacement.teamMember(organization.id),
+      );
+    }
+  }
 
   @override
   Future<OrganizationOverview> loadOverview() async {
@@ -119,14 +230,13 @@ class FakeOrganizationRepository implements OrganizationRepository {
     updatedDepartments.add(draft);
     final snapshot = overview?.snapshot;
     if (snapshot == null) return;
-    final leader = _personOf(draft.leaderUserId);
     overview = _withDepartments(snapshot, <OrgDepartment>[
       for (final department in snapshot.departments)
         if (department.id == draft.departmentId)
           OrgDepartment(
             id: department.id,
             name: draft.name,
-            leader: leader,
+            leader: department.leader,
             teams: department.teams,
             members: department.members,
           )
@@ -181,14 +291,13 @@ class FakeOrganizationRepository implements OrganizationRepository {
   Future<void> updateTeam(TeamUpdateDraft draft) async {
     await _write('updateTeam');
     updatedTeams.add(draft);
-    final leader = _personOf(draft.leaderUserId);
     _replaceTeam(
       draft.teamId,
       (team) => OrgTeam(
         id: team.id,
         name: draft.name,
         departmentId: team.departmentId,
-        leader: leader,
+        leader: team.leader,
         members: team.members,
       ),
     );
@@ -300,14 +409,9 @@ class FakeOrganizationRepository implements OrganizationRepository {
     if (snapshot == null) return;
     final person = snapshot.personOf(userId);
     if (person == null) return;
-    final currentIds = person.departmentIds ?? const <String>{};
-    final nextIds = <String>{...currentIds};
-    if (isMember) {
-      nextIds.add(departmentId);
-    } else {
-      nextIds.remove(departmentId);
-    }
-    final updatedPerson = person.withDepartmentIds(nextIds);
+    final updatedPerson = person.withDepartmentId(
+      isMember ? departmentId : null,
+    );
     final directory = <OrgPerson>[
       for (final user in snapshot.directory)
         user.id == userId ? updatedPerson : user,
@@ -403,61 +507,67 @@ const OrgPerson personAdmin = OrgPerson(
   id: 'u-admin',
   name: '安管',
   position: OrgPosition.admin,
-  departmentIds: <String>{},
+  departmentId: null,
 );
 const OrgPerson personFounder = OrgPerson(
   id: 'u-founder',
   name: '创始',
   position: OrgPosition.founder,
-  departmentIds: <String>{},
+  departmentId: null,
 );
 const OrgPerson personDeptHead = OrgPerson(
   id: 'u-head1',
   name: '老总甲',
   position: OrgPosition.departmentHead,
-  departmentIds: <String>{'d1'},
+  departmentId: 'd1',
 );
 const OrgPerson personDeptHead2 = OrgPerson(
   id: 'u-head2',
   name: '老总乙',
   position: OrgPosition.departmentHead,
-  departmentIds: <String>{'d2'},
+  departmentId: 'd2',
 );
 const OrgPerson personLead1 = OrgPerson(
   id: 'u-lead1',
   name: '队长乙',
   position: OrgPosition.teamLeader,
-  departmentIds: <String>{'d1'},
+  departmentId: 'd1',
+  teamId: 't1',
 );
 const OrgPerson personLead2 = OrgPerson(
   id: 'u-lead2',
   name: '队长戊',
   position: OrgPosition.teamLeader,
-  departmentIds: <String>{'d1'},
+  departmentId: 'd1',
+  teamId: 't2',
 );
 const OrgPerson personMember1 = OrgPerson(
   id: 'u-m1',
   name: '成员丙',
   position: OrgPosition.employee,
-  departmentIds: <String>{'d1'},
+  departmentId: 'd1',
+  teamId: 't1',
 );
 const OrgPerson personMember2 = OrgPerson(
   id: 'u-m2',
   name: '成员丁',
   position: OrgPosition.employee,
-  departmentIds: <String>{'d1'},
+  departmentId: 'd1',
+  teamId: 't1',
 );
 const OrgPerson personOtherDept = OrgPerson(
   id: 'u-other',
   name: '外部己',
   position: OrgPosition.employee,
-  departmentIds: <String>{'d2'},
+  departmentId: 'd2',
+  teamId: 't3',
 );
 const OrgPerson personLeadOtherDept = OrgPerson(
   id: 'u-lead3',
   name: '队长己',
   position: OrgPosition.teamLeader,
-  departmentIds: <String>{'d2'},
+  departmentId: 'd2',
+  teamId: 't3',
 );
 const OrgPerson personLeadUnknownDepartments = OrgPerson(
   id: 'u-lead-unknown-dept',
@@ -468,7 +578,7 @@ const OrgPerson personNoDepartment = OrgPerson(
   id: 'u-nodep',
   name: '无部门庚',
   position: OrgPosition.employee,
-  departmentIds: <String>{},
+  departmentId: null,
 );
 const OrgPerson personUnknownDepartments = OrgPerson(
   id: 'u-unk',
@@ -479,7 +589,7 @@ const OrgPerson personUnknownRole = OrgPerson(
   id: 'u-unknown-role',
   name: '职位未知壬',
   position: OrgPosition.unknown,
-  departmentIds: <String>{},
+  departmentId: null,
 );
 
 const List<OrgPerson> directoryFixture = <OrgPerson>[
@@ -549,13 +659,13 @@ const OrgPerson illegalAdminInDepartment = OrgPerson(
   id: 'u-illegal-admin',
   name: '遗留管理员',
   position: OrgPosition.admin,
-  departmentIds: <String>{'d-illegal'},
+  departmentId: 'd-illegal',
 );
 const OrgPerson illegalDepartmentHeadInTeam = OrgPerson(
   id: 'u-illegal-head',
   name: '遗留老总',
   position: OrgPosition.departmentHead,
-  departmentIds: <String>{'d-illegal'},
+  departmentId: 'd-illegal',
 );
 const OrgTeam illegalTeam = OrgTeam(
   id: 't-illegal',
@@ -821,4 +931,48 @@ Future<void> confirmPersonOption(WidgetTester tester, String label) async {
   expect(tester.widget<Checkbox>(find.byType(Checkbox).last).value, isTrue);
   await tester.tap(find.text('确认').hitTestable().last);
   await tester.pumpAndSettle();
+}
+
+class BoardPlacementRepository extends FakeOrganizationRepository
+    implements OrganizationPlacementRepository {
+  BoardPlacementRepository() : super(overview: adminRepository().overview);
+  final moves = <(String, OrgPlacement)>[];
+  @override
+  Future<void> placePerson(String id, OrgPlacement target) async {
+    moves.add((id, target));
+    await super.placePerson(id, target);
+  }
+}
+
+class BoardArchiveRepository extends BoardPlacementRepository
+    implements OrganizationArchiveRepository {
+  int archiveReads = 0;
+  int taskReads = 0;
+  static const task = ArchivedOrganizationTask(
+    id: 'archived-task',
+    name: '历史任务',
+    departmentId: 'archived-department',
+    status: '待审核',
+    responsibleName: '原负责人',
+    content: '历史正文',
+    history: ['历史记录'],
+  );
+  @override
+  Future<List<ArchivedDepartment>> loadArchivedDepartments() async {
+    archiveReads++;
+    return [
+      const ArchivedDepartment(
+        id: 'archived-department',
+        name: '旧研发部',
+        teams: ['旧团队'],
+        tasks: [task],
+      ),
+    ];
+  }
+
+  @override
+  Future<ArchivedOrganizationTask> loadArchivedTask(String id) async {
+    taskReads++;
+    return task;
+  }
 }

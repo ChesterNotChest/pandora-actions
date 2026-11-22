@@ -574,6 +574,7 @@ IconData _actionIcon(String code) {
     AuditAction.userUpdate ||
     AuditAction.userDisable ||
     AuditAction.userPasswordReset => Icons.person_outline,
+    AuditAction.legacyAffiliationExport ||
     AuditAction.departmentCreate ||
     AuditAction.departmentUpdate ||
     AuditAction.departmentDisable ||
@@ -621,6 +622,7 @@ Color _actionTint(String code, AppColors colors) {
     AuditAction.userUpdate ||
     AuditAction.userDisable ||
     AuditAction.userPasswordReset => colors.sky,
+    AuditAction.legacyAffiliationExport ||
     AuditAction.departmentCreate ||
     AuditAction.departmentUpdate ||
     AuditAction.departmentDisable ||

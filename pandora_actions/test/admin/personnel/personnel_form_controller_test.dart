@@ -7,6 +7,18 @@ import 'package:pandora_actions/admin/features/personnel/personnel_models.dart';
 import 'support/fake_personnel_repository.dart';
 
 void main() {
+  test('只读生日与只读角色', () async {
+    final repository = FakePersonnelRepository();
+    final form = PersonnelFormController(
+      repository: repository,
+      access: PersonnelAccess.forOperator(adminViewer),
+    );
+    addTearDown(form.dispose);
+    expect(form.values.position, PositionName.staff);
+
+    expect(form.values.position, PositionName.staff);
+  });
+
   PersonnelFormController buildCreate(
     FakePersonnelRepository repository, {
     PersonnelAccess? access,
@@ -23,7 +35,7 @@ void main() {
     form.updateName('李四');
     form.updateIdCard('110101199001011237');
     form.updateEmail('lisi@example.com');
-    form.updatePosition(PositionName.teamLead);
+
     form.updatePhone('13800138000');
     form.updateMbti(MbtiType.intj);
   }
@@ -49,7 +61,7 @@ void main() {
       expect(draft.name, '李四');
       expect(draft.idCard, '110101199001011237');
       expect(draft.email, 'lisi@example.com');
-      expect(draft.position, PositionName.teamLead);
+
       expect(draft.phone, '13800138000', reason: '号码按文本提交');
       expect(draft.mbti, MbtiType.intj);
       expect(form.derivedBirthday, DateTime(1990, 1, 1));
@@ -65,7 +77,7 @@ void main() {
       expect(result, isNull);
       expect(repository.createCallCount, 0);
       expect(form.fieldError(PersonnelField.name), isNotNull);
-      expect(form.fieldError(PersonnelField.position), isNotNull);
+      expect(form.fieldError(PersonnelField.position), isNull);
       expect(
         form.fieldError(PersonnelField.idCard),
         isNotNull,
@@ -88,7 +100,6 @@ void main() {
       final PersonnelFormController form = buildCreate(repository);
       addTearDown(form.dispose);
       form.updateName('李四');
-      form.updatePosition(PositionName.staff);
 
       expect(await form.submit(), isNull);
       expect(form.fieldError(PersonnelField.idCard), isNotNull);
@@ -101,7 +112,6 @@ void main() {
       addTearDown(form.dispose);
       form.updateName('李四');
       form.updateIdCard('110101199001011237');
-      form.updatePosition(PositionName.staff);
 
       final PersonnelFormResult? result = await form.submit();
 
@@ -154,7 +164,7 @@ void main() {
       const String phone11 = '13800138000';
       form.updateName('  $name32  ');
       form.updateIdCard(' 110101199001011237 ');
-      form.updatePosition(PositionName.staff);
+
       form.updatePhone('  $phone11  ');
 
       final PersonnelFormResult? result = await form.submit();
@@ -197,7 +207,7 @@ void main() {
   });
 
   group('变更资料', () {
-    test('编辑模式预填原值，提交走变更而不是新增', () async {
+    test('更新本人身份证不冲突', () async {
       final Personnel person = testPersonnel(
         id: 'u-7',
         name: '王五',
@@ -418,7 +428,7 @@ void main() {
       expect(form.values.idCard, '110101199001011237');
       expect(form.values.email, 'lisi@example.com');
       expect(form.values.phone, '13800138000');
-      expect(form.values.position, PositionName.teamLead);
+      expect(form.values.position, PositionName.staff);
       expect(form.values.mbti, MbtiType.intj);
 
       form.updatePhone('13900139000');

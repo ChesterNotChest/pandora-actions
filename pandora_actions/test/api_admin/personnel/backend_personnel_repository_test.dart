@@ -176,7 +176,7 @@ void main() {
     );
   });
 
-  test('录入提交登录名且只在本结果中交付一次性初始密码', () async {
+  test('roleReadOnly', () async {
     backend.handler = (http.Request request) async => ok(<String, dynamic>{
       'userId': 9,
       'username': 'new-user',
@@ -189,7 +189,7 @@ void main() {
         name: '新同事',
         idCard: '110101199001011237',
         email: 'new-user@example.com',
-        position: PositionName.teamLead,
+
         phone: '13800000000',
         mbti: MbtiType.entj,
       ),
@@ -197,7 +197,7 @@ void main() {
 
     expect(creation.personnel.id, '9');
     expect(creation.personnel.username, 'new-user');
-    expect(creation.personnel.position, PositionName.teamLead);
+    expect(creation.personnel.position, PositionName.staff);
     expect(creation.personnel.idCard, '110101199001011237');
     expect(creation.personnel.email, 'new-user@example.com');
     expect(creation.personnel.birthday, isNull);
@@ -215,13 +215,13 @@ void main() {
       isFalse,
       reason: '生日只从身份证推导，写入请求不提交独立 birthday',
     );
-    expect(body['position'], '团队长');
+    expect(body.containsKey('position'), isFalse);
     expect(body['mbti'], 'ENTJ');
     expect(body.containsKey('age'), isFalse);
     expect(body.containsKey('password'), isFalse);
   });
 
-  test('变更资料：电话/MBTI/邮箱用空串清除，保留合法证件且不提交生日', () async {
+  test('affiliationReadOnlyAndOrgCommandEntry', () async {
     backend.handler = (http.Request request) async => ok(<String, dynamic>{
       'userId': 9,
       'username': 'new-user',
@@ -240,7 +240,7 @@ void main() {
       draft: const PersonnelDraft(
         name: '新名字',
         idCard: '110101199001011237',
-        position: PositionName.staff,
+
         phone: '',
       ),
     );
@@ -325,12 +325,7 @@ void main() {
     await context.users.loadAll();
     final before = backend.requests.length;
     await repository.createPersonnel(
-      const PersonnelDraft(
-        username: 'new-user',
-        name: '新同事',
-        position: PositionName.staff,
-        phone: '',
-      ),
+      const PersonnelDraft(username: 'new-user', name: '新同事', phone: ''),
     );
     await context.users.loadAll();
 
@@ -374,11 +369,7 @@ void main() {
     await expectLater(
       repository.updatePersonnel(
         userId: '9',
-        draft: const PersonnelDraft(
-          name: '名字',
-          position: PositionName.staff,
-          phone: '',
-        ),
+        draft: const PersonnelDraft(name: '名字', phone: ''),
       ),
       throwsA(
         isA<PersonnelFailure>().having(
@@ -397,11 +388,7 @@ void main() {
     await expectLater(
       repository.updatePersonnel(
         userId: '9',
-        draft: const PersonnelDraft(
-          name: '',
-          position: PositionName.staff,
-          phone: '',
-        ),
+        draft: const PersonnelDraft(name: '', phone: ''),
       ),
       throwsA(
         isA<PersonnelFailure>().having(
@@ -411,5 +398,126 @@ void main() {
         ),
       ),
     );
+  });
+  test('singleAffiliationDetail', () async {
+    backend.handler = (request) async {
+      if (request.url.path == '/api/users/9') {
+        return ok(user(id: 9, username: 'nine', name: '九', status: 'DISABLED'));
+      }
+      return ok({
+        'items': [
+          {
+            ...user(id: 9, username: 'nine', name: '九', status: 'DISABLED'),
+            'departmentId': 10,
+            'teamId': 20,
+          },
+        ],
+        'last': true,
+      });
+    };
+    final directory = await context.users.loadAll();
+    expect(directory.single.departmentId, 10);
+    expect(directory.single.teamId, 20);
+    expect(directory.single.hasAffiliationContract, isTrue);
+    expect((await repository.loadPersonnel('9')).isDisabled, isTrue);
+    expect(
+      backend.requests.every(
+        (r) => r.method == 'GET' && r.url.path.startsWith('/api/users'),
+      ),
+      isTrue,
+    );
+  });
+
+  test('复职只用独立命令并读取最新人员不发密码', () async {
+    backend.handler = (request) async => request.method == 'POST'
+        ? ok(null)
+        : ok(user(id: 9, username: 'nine', name: '九', status: 'ENABLED'));
+    final restored = await repository.reinstatePersonnel('9');
+    expect(restored.status, PersonnelStatus.active);
+    expect(restored.position, PositionName.staff);
+    expect(backend.requests.map((r) => '${r.method} ${r.url.path}'), [
+      'POST /api/users/9/restore',
+      'GET /api/users/9',
+    ]);
+    expect(requestJson(backend.requests.first), isEmpty);
+  });
+
+  test('重复身份证仅信任明确标识及详情精确核对', () async {
+    for (final status in ['ENABLED', 'DISABLED']) {
+      backend.requests.clear();
+      backend.handler = (request) async => request.method == 'POST'
+          ? apiFail(
+              'STATE_CONFLICT',
+              '身份证已存在',
+              status: 409,
+              fields: {'existingUserId': '9'},
+            )
+          : ok(user(id: 9, username: 'nine', name: '九', status: status));
+      await expectLater(
+        repository.createPersonnel(
+          const PersonnelDraft(
+            username: 'new',
+            name: '新',
+            idCard: '110101199001011237',
+            phone: '',
+          ),
+        ),
+        throwsA(
+          isA<PersonnelFailure>()
+              .having((f) => f.existingPerson?.id, 'existing ID', '9')
+              .having(
+                (f) => f.existingPerson?.isDisabled,
+                'status',
+                status == 'DISABLED',
+              ),
+        ),
+      );
+      expect(backend.requests.map((r) => r.url.path), [
+        '/api/users',
+        '/api/users/9',
+      ]);
+    }
+    for (final mode in ['missing', 'mismatch', 'forbidden']) {
+      backend.requests.clear();
+      backend.handler = (request) async {
+        if (request.method == 'POST') {
+          return apiFail(
+            'STATE_CONFLICT',
+            '请为其办理复职（已离职）',
+            status: 409,
+            fields: mode == 'missing' ? {} : {'existingUserId': '9'},
+          );
+        }
+        if (mode == 'forbidden') {
+          return apiFail('FORBIDDEN', '无权读取', status: 403);
+        }
+        return ok({
+          ...user(id: 9, username: 'nine', name: '九', status: 'DISABLED'),
+          'idCard': 'different',
+        });
+      };
+      await expectLater(
+        repository.createPersonnel(
+          const PersonnelDraft(
+            username: 'new',
+            name: '新',
+            idCard: '110101199001011237',
+            phone: '',
+          ),
+        ),
+        throwsA(
+          isA<PersonnelFailure>().having(
+            (f) => f.existingPerson,
+            'no guessed person',
+            isNull,
+          ),
+        ),
+      );
+      expect(backend.requests.where((r) => r.method == 'POST'), hasLength(1));
+      expect(
+        backend.requests.any((r) => r.url.path.endsWith('/restore')),
+        isFalse,
+      );
+    }
   });
 }

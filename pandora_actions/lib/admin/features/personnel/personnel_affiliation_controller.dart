@@ -23,19 +23,33 @@ class PersonnelAffiliation {
   }) {
     final snapshot = overview.snapshot;
     final person = snapshot.personOf(userId);
-    final knownDepartmentIds = person?.departmentIds;
+    if (person == null) {
+      throw AppFailure.malformedResponse(message: '未能读取该人员的组织归属，请重试。');
+    }
+    if (person.departmentId != null &&
+        snapshot.departmentOf(person.departmentId!) == null) {
+      throw AppFailure.malformedResponse(message: '人员所属部门无法读取，请重试。');
+    }
+    if (person.teamId != null && snapshot.teamOf(person.teamId!) == null) {
+      throw AppFailure.malformedResponse(message: '人员所属团队无法读取，请重试。');
+    }
+    final knownDepartmentId = person.departmentId;
     final departments = <OrgDepartment>[
       for (final department in snapshot.departments)
-        if (department.hasMember(userId) ||
-            (knownDepartmentIds?.contains(department.id) ?? false))
-          department,
+        if (knownDepartmentId == department.id) department,
     ]..sort((a, b) => a.name.compareTo(b.name));
     return PersonnelAffiliation(
       userId: userId,
-      person: person ?? OrgPerson(id: userId, name: userId),
+      person: person,
       departments: List<OrgDepartment>.unmodifiable(departments),
       teamsLed: snapshot.teamsLedBy(userId),
-      teamsJoined: snapshot.teamsJoinedBy(userId),
+      teamsJoined: [
+        for (final department in snapshot.departments)
+          for (final team in department.teams)
+            if (person.teamId == team.id &&
+                person.departmentId == team.departmentId)
+              team,
+      ],
       policy: OrganizationPolicy.fromSnapshot(overview.viewer, snapshot),
     );
   }
@@ -55,10 +69,11 @@ class PersonnelAffiliation {
 
   /// 可进入部门成员维护：组织范围允许，且目标人员职位不超过部门层级。
   bool canManageDepartment(OrgDepartment department) =>
-      policy.canAddDepartmentMember(department, person);
+      person.isEnabled && policy.canAddDepartmentMember(department, person);
 
   /// 可进入团队维护：组织范围允许，且目标人员职位不超过团队层级。
-  bool canManageTeam(OrgTeam team) => policy.canAddTeamMember(team, person);
+  bool canManageTeam(OrgTeam team) =>
+      person.isEnabled && policy.canAddTeamMember(team, person);
 
   /// 当前身份能否为该人员分配一个部门（用于“暂无归属”时的下一步）。
   ///
@@ -66,7 +81,9 @@ class PersonnelAffiliation {
   /// 本人负责部门；团队长与员工没有部门关系写资格。管理员/创始人目标
   /// 与未知职位不提供分配入口。
   bool get canAssignAnyDepartment {
-    if (!person.position.canBeDepartmentParticipant) return false;
+    if (!person.isEnabled || !person.position.canBeDepartmentParticipant) {
+      return false;
+    }
     if (policy.viewer.position.isAdminLevel) return true;
     if (policy.viewer.position != OrgPosition.departmentHead) return false;
     return policy.ledDepartmentIds.isNotEmpty;
@@ -152,6 +169,7 @@ class PersonnelAffiliationController extends ChangeNotifier {
     _epoch += 1;
     final epoch = _epoch;
     _loading = true;
+    _affiliation = null;
     _failure = null;
     _notify();
     try {

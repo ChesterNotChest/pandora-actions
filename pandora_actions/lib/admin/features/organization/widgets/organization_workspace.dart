@@ -1,5 +1,6 @@
+import 'organization_assignment_board.dart';
+
 import 'dart:async';
-import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:pandora_actions/core/auth/auth.dart' show AuthSessionController;
@@ -11,9 +12,7 @@ import 'package:pandora_actions/core/ui/paper_ui.dart';
 import '../organization_controller.dart';
 import '../organization_failure.dart';
 import 'organization_common.dart';
-import 'organization_detail_panel.dart';
 import 'organization_dialogs.dart';
-import 'organization_tree_panel.dart';
 
 /// 组织架构工作区：身份与维护范围说明 + 数据区状态 + 组织树/详情的主从布局。
 ///
@@ -123,7 +122,7 @@ class _OrganizationWorkspaceState extends State<OrganizationWorkspace> {
             widget.controller.refreshFailure != null ||
             widget.controller.actionFailure != null ||
             widget.controller.actionMessage != null;
-        return Column(
+        final content = Column(
           key: OrganizationKeys.workspace,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -145,6 +144,7 @@ class _OrganizationWorkspaceState extends State<OrganizationWorkspace> {
             ),
           ],
         );
+        return content;
       },
     );
   }
@@ -164,13 +164,15 @@ class _WorkspaceBody extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final canCreateDepartment = controller.policy?.canCreateDepartment ?? false;
-    if (controller.phase == AsyncPhase.ready) {
+    if ((controller.phase == AsyncPhase.ready ||
+            controller.phase == AsyncPhase.empty) &&
+        controller.snapshot != null) {
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           if (controller.isRefreshing) const _RefreshingLine(),
           Expanded(
-            child: _MasterDetail(
+            child: OrganizationAssignmentBoard(
               controller: controller,
               onOpenPersonnel: onOpenPersonnel,
             ),
@@ -254,108 +256,6 @@ class _RefreshingLine extends StatelessWidget {
   }
 }
 
-/// 主从布局：并排或上下堆叠，均由可用宽度与文字缩放决定。
-class _MasterDetail extends StatelessWidget {
-  const _MasterDetail({required this.controller, this.onOpenPersonnel});
-
-  final AdminOrganizationController controller;
-  final Future<void> Function(String userId)? onOpenPersonnel;
-
-  @override
-  Widget build(BuildContext context) {
-    final textScale = MediaQuery.textScalerOf(context).scale(1);
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final boundedHeight =
-            constraints.hasBoundedHeight && constraints.maxHeight.isFinite;
-        final stacked =
-            constraints.maxWidth < OrganizationWorkspace.sideBySideMinWidth ||
-            textScale > OrganizationWorkspace.stackedTextScale;
-        if (stacked) {
-          final double available = boundedHeight
-              ? constraints.maxHeight
-              : math.max(320.0, MediaQuery.sizeOf(context).height * 0.5);
-          // 只有矮窗口或文字放大时才让整页滚动。常规 1024×768、1.0/1.3
-          // 字号仍按原 1:1 分栏，树节点与详情动作保持既有可达路径。
-          if (available < OrganizationWorkspace.stackedScrollMinBodyHeight ||
-              textScale > OrganizationWorkspace.stackedTextScale) {
-            // 上下堆叠不再把两个面板强行各分一半高度。矮窗口（例如工作区
-            // 只有 250 高）里 1:1 会让树头和筛选占满全部高度，列表被压到 0
-            // 并盖住筛选。这里给每个面板保留可浏览高度，整页纵向滚动。
-            final double panelHeight = math.max(
-              OrganizationWorkspace.stackedPanelMinHeight,
-              math.min(
-                OrganizationWorkspace.stackedPanelMaxHeight,
-                available * 0.65,
-              ),
-            );
-            // 固矮堆叠布局下，整页只能有一个滚轮接管者：树面板按内容展开并由
-            // 外层页面滚动，详情面板保留自己的固定高度与区内滚动。若让树列表
-            // 继续独立滚动，滚轮会停在树里，200% 缩放下详情永远到不了。
-            return SingleChildScrollView(
-              key: const Key('org.workspace.scroll'),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  OrganizationTreePanel(
-                    controller: controller,
-                    internallyScrollable: false,
-                  ),
-                  const SizedBox(height: AppSpace.md),
-                  SizedBox(
-                    height: panelHeight,
-                    child: OrganizationDetailPanel(
-                      controller: controller,
-                      onOpenPersonnel: onOpenPersonnel,
-                    ),
-                  ),
-                ],
-              ),
-            );
-          }
-          return Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Expanded(child: OrganizationTreePanel(controller: controller)),
-              const SizedBox(height: AppSpace.md),
-              Expanded(
-                child: OrganizationDetailPanel(
-                  controller: controller,
-                  onOpenPersonnel: onOpenPersonnel,
-                ),
-              ),
-            ],
-          );
-        }
-        final panels = Row(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            SizedBox(
-              width: math.min(
-                OrganizationWorkspace.treePaneWidth,
-                constraints.maxWidth * 0.42,
-              ),
-              child: OrganizationTreePanel(controller: controller),
-            ),
-            const SizedBox(width: AppSpace.lg),
-            Expanded(
-              child: OrganizationDetailPanel(
-                controller: controller,
-                onOpenPersonnel: onOpenPersonnel,
-              ),
-            ),
-          ],
-        );
-        if (boundedHeight) return panels;
-        // 宿主若以无界滚动区承载内容：退化为按视口计算的固定高度，
-        // 保证区内滚动与主从边界成立，不产生无界约束。
-        final height = math.max(320.0, MediaQuery.sizeOf(context).height * 0.5);
-        return SizedBox(height: height, child: panels);
-      },
-    );
-  }
-}
-
 /// 当前登录身份、组织数量及可执行入口。
 class _ScopeBar extends StatelessWidget {
   const _ScopeBar({
@@ -382,6 +282,13 @@ class _ScopeBar extends StatelessWidget {
         ? null
         : '${snapshot.departments.length} 个部门 / ${snapshot.teamCount} 个团队';
     final List<Widget> actions = <Widget>[
+      PaperButton(
+        key: OrganizationKeys.refresh,
+        label: '刷新',
+        icon: PaperGlyph.refreshHint,
+        variant: PaperButtonVariant.secondary,
+        onPressed: controller.isBusy ? null : controller.refresh,
+      ),
       if (onReturn != null)
         PaperButton(
           key: OrganizationKeys.returnToOrigin,
@@ -409,7 +316,7 @@ class _ScopeBar extends StatelessWidget {
           final double textScale = MediaQuery.textScalerOf(context).scale(1);
           // 1024×768 的卡片内容宽约 684，仍保持单行身份 + 数量 + 动作；
           // 960 及以下窗口或文字放大时才拆成两段。
-          final bool compact = constraints.maxWidth < 660 || textScale > 1.3;
+          final bool compact = constraints.maxWidth < 900 || textScale > 1.3;
           if (compact) {
             // 窄栏或文字放大时，把身份/数量与动作分成两段；动作可换行，
             // 不再让固定宽度按钮把身份文字挤成一列单字。

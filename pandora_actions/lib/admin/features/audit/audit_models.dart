@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 /// 取值与 `backend--admin-audit-log` / design D9 的动作覆盖表一一对应；
 /// 页面只按这里的友好名称呈现，不显示请求体、差异或其它自由文本。
 enum AuditAction {
+  legacyAffiliationExport('LEGACY_AFFILIATION_EXPORT', '组织归属迁移'),
   profileUpdate('PROFILE_UPDATE', '修改个人资料'),
   ownPasswordChange('OWN_PASSWORD_CHANGE', '修改本人密码'),
   userCreate('USER_CREATE', '新增人员'),
