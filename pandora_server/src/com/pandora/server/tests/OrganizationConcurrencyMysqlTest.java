@@ -194,6 +194,11 @@ class OrganizationConcurrencyMysqlTest {
         }
     }
 
+    @Test
+    void departmentArchiveSerializesTaskWrites() throws Exception {
+        TaskArchiveWriteSerializationMysqlTest.run();
+    }
+
     private void cleanupInNewTransaction(Consumer<TransactionStatus> work) {
         TransactionTemplate cleanup = new TransactionTemplate(manager);
         cleanup.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);

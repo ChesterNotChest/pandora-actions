@@ -12,6 +12,7 @@ import java.util.List;
 import static com.pandora.server.tests.TaskFixture.at;
 import static com.pandora.server.tests.TaskFixture.createRequest;
 import static com.pandora.server.tests.TaskFixture.员工;
+import static com.pandora.server.tests.TaskFixture.队长;
 import static org.junit.jupiter.api.Assertions.*;
 
 /**
@@ -25,9 +26,14 @@ class TaskTargetPersonApiTest {
         return fixture.service.list(actor, null, null, null, null, false, target, 0, 20);
     }
 
+    private void person(long id, Role role, boolean active, Integer departmentId, Integer teamId) {
+        fixture.orgFacts.person(id, role, active, departmentId, teamId);
+        fixture.organization.role(id, role);
+    }
+
     @Test void targetWithNoTasksReturnsEmptyPage() {
         long target = 200L;
-        fixture.actors.role(target, Role.EMPLOYEE);
+        person(target, Role.EMPLOYEE, true, 10, 20);
         PageResult<TaskSummaryResponse> result = list(target, target);
         assertTrue(result.items().isEmpty());
         assertEquals(0, result.total());
@@ -51,20 +57,18 @@ class TaskTargetPersonApiTest {
 
     @Test void peerOrHigherOtherTargetIsForbidden() {
         long peer = 101L;
-        long higher = 102L;
-        fixture.actors.role(peer, Role.EMPLOYEE).role(higher, Role.TEAM_LEAD);
+        person(peer, Role.EMPLOYEE, true, 10, 20);
         assertEquals(ErrorCode.FORBIDDEN,
                 assertThrows(ApiException.class, () -> list(员工, peer)).getCode());
         assertEquals(ErrorCode.FORBIDDEN,
-                assertThrows(ApiException.class, () -> list(员工, higher)).getCode());
+                assertThrows(ApiException.class, () -> list(员工, 队长)).getCode());
     }
 
     @Test void missingOrDisabledTargetIsNotFound() {
-        fixture.actors.unknownUsersAreMissing();
         assertEquals(ErrorCode.NOT_FOUND,
                 assertThrows(ApiException.class, () -> list(员工, 999_999L)).getCode());
         long disabled = 303L;
-        fixture.actors.role(disabled, Role.EMPLOYEE).remove(disabled);
+        person(disabled, Role.EMPLOYEE, false, 10, 20);
         assertEquals(ErrorCode.NOT_FOUND,
                 assertThrows(ApiException.class, () -> list(员工, disabled)).getCode());
     }

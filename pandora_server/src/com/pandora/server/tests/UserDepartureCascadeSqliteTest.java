@@ -8,7 +8,6 @@ import com.pandora.server.ports.UserFactsPort;
 import com.pandora.server.ports.UserLifecycleLockPort;
 import com.pandora.server.repositories.DepartmentRepository;
 import com.pandora.server.repositories.RolePermissionRepository;
-import com.pandora.server.repositories.TaskUserRepository;
 import com.pandora.server.repositories.TeamRepository;
 import com.pandora.server.repositories.UserDepartmentRepository;
 import com.pandora.server.repositories.UserRepository;
@@ -712,7 +711,8 @@ class UserDepartureCascadeSqliteTest {
                     UserDepartureCascadeSqliteTest.this.departments,
                     UserDepartureCascadeSqliteTest.this.teams,
                     organizationUsers, permissions, operator, lock, entityManager,
-                    relationLifecycle);
+                    relationLifecycle,
+                    org.mockito.Mockito.mock(com.pandora.server.services.TaskTopOrderCleaner.class));
             TeamMemberFacts teamMemberFacts = new SqliteTeamMemberFacts();
             this.userDepartments = new UserDepartmentService(
                     UserDepartureCascadeSqliteTest.this.userDepartments,
@@ -745,7 +745,6 @@ class UserDepartureCascadeSqliteTest {
                             UserDepartureCascadeSqliteTest.this.teams,
                             UserDepartureCascadeSqliteTest.this.userDepartments,
                             UserDepartureCascadeSqliteTest.this.userTeams,
-                            org.mockito.Mockito.mock(TaskUserRepository.class),
                             relationLifecycle),
                     TestBusinessDate.configured());
         }

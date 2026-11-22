@@ -1,8 +1,6 @@
 package com.pandora.server.services;
 
 import com.pandora.server.repositories.DepartmentRepository;
-import com.pandora.server.repositories.TaskRepository;
-import com.pandora.server.repositories.TaskUserRepository;
 import com.pandora.server.repositories.TeamRepository;
 import com.pandora.server.repositories.UserTeamRepository;
 import com.pandora.server.schema.Department;
@@ -10,8 +8,6 @@ import com.pandora.server.schema.PermissionCriterion;
 import com.pandora.server.schema.PermissionOperation;
 import com.pandora.server.schema.PermissionResource;
 import com.pandora.server.schema.RecordStatus;
-import com.pandora.server.schema.Task;
-import com.pandora.server.schema.TaskUser;
 import com.pandora.server.schema.Team;
 import com.pandora.server.schema.UserTeam;
 import com.pandora.server.services.PermissionEvaluator.ResourceFacts;
@@ -44,50 +40,30 @@ import java.util.Optional;
 @Service
 public class RelationLifecycleService {
 
-    private final TaskUserRepository taskUsers;
-
     private final UserTeamRepository userTeams;
-
-    private final TaskRepository tasks;
 
     private final TeamRepository teams;
 
     private final DepartmentRepository departments;
 
-    private final TaskPermission taskPermission;
-
     private final PermissionCriteria criteria;
 
     private final TaskActorFacts actorFacts;
 
-    public RelationLifecycleService(TaskUserRepository taskUsers,
-                                    UserTeamRepository userTeams,
-                                    TaskRepository tasks,
+    private final OrganizationHierarchy hierarchy;
+
+    public RelationLifecycleService(UserTeamRepository userTeams,
                                     TeamRepository teams,
                                     DepartmentRepository departments,
-                                    TaskPermission taskPermission,
                                     PermissionCriteria criteria,
-                                    TaskActorFacts actorFacts) {
-        this.taskUsers = taskUsers;
+                                    TaskActorFacts actorFacts,
+                                    OrganizationHierarchy hierarchy) {
         this.userTeams = userTeams;
-        this.tasks = tasks;
         this.teams = teams;
         this.departments = departments;
-        this.taskPermission = taskPermission;
         this.criteria = criteria;
         this.actorFacts = actorFacts;
-    }
-
-    /** 任务逻辑删除：同事务失效全部有效关联并释放展示顺序。 */
-    @Transactional(propagation = Propagation.MANDATORY)
-    public int disableTaskRelationsForTask(long taskId) {
-        return taskUsers.disableActiveByTaskId(taskId);
-    }
-
-    /** 用户离职或失去有效身份：同事务失效其全部有效任务关系。 */
-    @Transactional(propagation = Propagation.MANDATORY)
-    public int disableTaskRelationsForUser(long userId) {
-        return taskUsers.disableActiveByUserId(userId);
+        this.hierarchy = hierarchy;
     }
 
     /** 团队逻辑删除：同事务失效该团队的全部有效成员关系。 */
@@ -112,16 +88,8 @@ public class RelationLifecycleService {
     public void reconcileUserViewRelations(long userId) {
         Optional<UserFact> user = actorFacts.findUserFact(userId);
         if (user.isEmpty()) {
-            taskUsers.disableActiveByUserId(userId);
             userTeams.disableActiveByUserId(userId);
             return;
-        }
-        // 快速路径：mng/hie/slf 下本人有效关联必然含“本人”这一关联事实，
-        // 无需逐条加载任务；crt/stp 才可能因身份/目标事实失去查看资格。
-        PermissionCriterion taskCriterion = criteria.criterion(
-                user.get().role(), PermissionOperation.view, PermissionResource.task);
-        if (taskCriterion == PermissionCriterion.crt || taskCriterion == PermissionCriterion.stp) {
-            reconcileTaskRelations(user.get());
         }
         PermissionCriterion teamCriterion = criteria.criterion(
                 user.get().role(), PermissionOperation.view, PermissionResource.team);
@@ -139,16 +107,6 @@ public class RelationLifecycleService {
      */
     @Transactional
     public void reconcileAllViewRelations() {
-        for (TaskUser relation : taskUsers.findAll()) {
-            if (relation.isDisabled()) {
-                continue;
-            }
-            Optional<UserFact> user = actorFacts.findUserFact(relation.getUserId());
-            if (user.isEmpty() || !canViewTask(user.get(), relation.getTaskId())) {
-                relation.disable();
-                taskUsers.save(relation);
-            }
-        }
         for (UserTeam relation : userTeams.findAll()) {
             if (relation.isDisabled()) {
                 continue;
@@ -159,20 +117,6 @@ public class RelationLifecycleService {
                 userTeams.save(relation);
             }
         }
-    }
-
-    private void reconcileTaskRelations(UserFact user) {
-        for (TaskUser relation : taskUsers.findByUserIdAndDisabledFalseOrderByIdAsc(user.id())) {
-            if (!canViewTask(user, relation.getTaskId())) {
-                relation.disable();
-                taskUsers.save(relation);
-            }
-        }
-    }
-
-    private boolean canViewTask(UserFact user, long taskId) {
-        Task task = tasks.findByIdAndDisabledFalse(taskId).orElse(null);
-        return task != null && taskPermission.canView(user.id(), task.getId(), task.getCreatorId());
     }
 
     private void reconcileTeamRelations(UserFact user) {
@@ -201,6 +145,7 @@ public class RelationLifecycleService {
                 ? null
                 : actorFacts.findUserFact(team.getLeaderId()).orElse(null);
         return PermissionEvaluator.allows(
-                user, criterion, new ResourceFacts(leader, List.of()), actorFacts::isStrictlyHigher);
+                user, criterion, new ResourceFacts(leader, List.of()),
+                (viewerId, anchorId) -> hierarchy.personAnchorHit(anchorId, viewerId));
     }
 }

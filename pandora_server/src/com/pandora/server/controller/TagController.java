@@ -3,8 +3,11 @@ package com.pandora.server.controller;
 import com.pandora.server.requests.*;
 import com.pandora.server.schema.TargetType;
 import com.pandora.server.services.*;
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import org.springframework.web.bind.annotation.*;
+import java.io.IOException;
+import java.io.InputStream;
 import java.util.List;
 
 @RestController
@@ -44,12 +47,28 @@ public class TagController {
     }
     @PutMapping("/targets/{targetType}/{targetId}/tags/{tagId}")
     public ApiResponse<List<TagView>> add(@RequestHeader(value="Authorization", required=false) String token,
-            @PathVariable TargetType targetType, @PathVariable long targetId, @PathVariable long tagId) {
+            @PathVariable TargetType targetType, @PathVariable long targetId, @PathVariable long tagId,
+            HttpServletRequest request) throws IOException {
+        rejectUnexpectedTaskBody(targetType, request);
         return ApiResponse.ok(tags.mark(permissions.currentActor(token), targetType, targetId, tagId, true));
     }
     @DeleteMapping("/targets/{targetType}/{targetId}/tags/{tagId}")
     public ApiResponse<List<TagView>> remove(@RequestHeader(value="Authorization", required=false) String token,
-            @PathVariable TargetType targetType, @PathVariable long targetId, @PathVariable long tagId) {
+            @PathVariable TargetType targetType, @PathVariable long targetId, @PathVariable long tagId,
+            HttpServletRequest request) throws IOException {
+        rejectUnexpectedTaskBody(targetType, request);
         return ApiResponse.ok(tags.mark(permissions.currentActor(token), targetType, targetId, tagId, false));
+    }
+
+    private static void rejectUnexpectedTaskBody(TargetType targetType, HttpServletRequest request)
+            throws IOException {
+        if (targetType != TargetType.TASK) {
+            return;
+        }
+        try (InputStream input = request.getInputStream()) {
+            if (input.read() != -1) {
+                throw ApiException.validation("body", "任务标签关联操作不接受请求体");
+            }
+        }
     }
 }

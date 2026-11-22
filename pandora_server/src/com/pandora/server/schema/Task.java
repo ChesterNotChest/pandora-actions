@@ -48,6 +48,14 @@ public class Task {
     @Column(name = "creator_id", nullable = false, updatable = false)
     private Long creatorId;
 
+    /** 任务创建时固定的所属部门；创建后不可由人工或普通编辑改写。 */
+    @Column(name = "department_id", nullable = false, updatable = false)
+    private Integer departmentId;
+
+    /** 当前任务负责人；只由创建初始或未完成且未归档任务的系统顺延改写。 */
+    @Column(name = "responsible_user_id", nullable = false)
+    private Long responsibleUserId;
+
     @Column(name = "start_time", nullable = false, columnDefinition = "DATETIME(3)")
     private Instant startTime;
 
@@ -91,20 +99,19 @@ public class Task {
     @Column(name = "created_time", nullable = false, updatable = false, columnDefinition = "DATETIME(3)")
     private Instant createdTime;
 
-    /** 逻辑删除标记。全系统只做逻辑删除，本表不提供物理删除。 */
-    @Column(name = "disabled", nullable = false)
-    private boolean disabled;
-
     /** JPA 用。业务代码请用 {@link #create}。 */
     protected Task() {
     }
 
     private Task(String name, String detail, Long creatorId,
+                 Integer departmentId, Long responsibleUserId,
                  Instant startTime, Instant endTime,
                  TaskStatus status, Instant createdTime, boolean allDay) {
         this.name = name;
         this.detail = detail;
         this.creatorId = creatorId;
+        this.departmentId = departmentId;
+        this.responsibleUserId = responsibleUserId;
         this.startTime = startTime;
         this.endTime = endTime;
         // 默认与原始截止一致；服务层在 allDay 时改写为业务日末尾。
@@ -113,7 +120,6 @@ public class Task {
         this.createdTime = createdTime;
         this.allDay = allDay;
         this.completedTime = null;
-        this.disabled = false;
     }
 
     /**
@@ -123,9 +129,11 @@ public class Task {
      * 完成时间一律为 {@code null}：新建的任务不可能已经完成。
      */
     public static Task create(String name, String detail, Long creatorId,
+                              Integer departmentId, Long responsibleUserId,
                               Instant startTime, Instant endTime,
                               TaskStatus status, Instant createdTime) {
-        return create(name, detail, creatorId, startTime, endTime, status, createdTime, false);
+        return create(name, detail, creatorId, departmentId, responsibleUserId,
+                startTime, endTime, status, createdTime, false);
     }
 
     /**
@@ -134,9 +142,11 @@ public class Task {
      * <p>标记只表示用户的选择；时刻仍按调用方给出的原始值保存。
      */
     public static Task create(String name, String detail, Long creatorId,
+                              Integer departmentId, Long responsibleUserId,
                               Instant startTime, Instant endTime,
                               TaskStatus status, Instant createdTime, boolean allDay) {
-        return new Task(name, detail, creatorId, startTime, endTime, status, createdTime, allDay);
+        return new Task(name, detail, creatorId, departmentId, responsibleUserId,
+                startTime, endTime, status, createdTime, allDay);
     }
 
     /** 修改名称、详情与起止时间，保持既有全天标记。状态变更不走这里。 */
@@ -163,11 +173,6 @@ public class Task {
         this.allDay = allDay;
     }
 
-    /** 逻辑删除：记录留在存储中，只标记为已停用。 */
-    public void disable() {
-        this.disabled = true;
-    }
-
     public Long getId() {
         return id;
     }
@@ -182,6 +187,14 @@ public class Task {
 
     public Long getCreatorId() {
         return creatorId;
+    }
+
+    public Integer getDepartmentId() {
+        return departmentId;
+    }
+
+    public Long getResponsibleUserId() {
+        return responsibleUserId;
     }
 
     public Instant getStartTime() {
@@ -212,9 +225,5 @@ public class Task {
 
     public Instant getCreatedTime() {
         return createdTime;
-    }
-
-    public boolean isDisabled() {
-        return disabled;
     }
 }

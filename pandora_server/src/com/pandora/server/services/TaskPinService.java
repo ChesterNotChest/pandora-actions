@@ -5,6 +5,7 @@ import com.pandora.server.repositories.TaskPinRepository;
 import com.pandora.server.repositories.TaskRepository;
 import com.pandora.server.schema.TaskPin;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 
 @Service
@@ -13,18 +14,24 @@ public class TaskPinService {
     private final TaskRepository tasks;
     private final TaskPermission permission;
     private final UserLifecycleLockPort users;
+    private final TaskWriteDepartmentLock writeLock;
 
     public TaskPinService(TaskPinRepository pins, TaskRepository tasks,
-                          TaskPermission permission, UserLifecycleLockPort users) {
+                          TaskPermission permission, UserLifecycleLockPort users,
+                          TaskWriteDepartmentLock writeLock) {
         this.pins = pins; this.tasks = tasks; this.permission = permission; this.users = users;
+        this.writeLock = writeLock;
     }
 
-    @Transactional
+    @Transactional(isolation = Isolation.READ_COMMITTED)
     public boolean setPinned(long actorId, long taskId, boolean pinned) {
         users.lock(actorId);
+        writeLock.lockTaskForWrite(taskId);
         var task = tasks.findAccessSnapshotByIdForUpdate(taskId)
                 .orElseThrow(ApiException::taskNotFound);
-        if (!permission.canView(actorId, taskId, task.creatorId())) throw ApiException.forbidden();
+        if (!permission.canView(actorId, taskId, task.departmentId(), task.responsibleUserId())) {
+            throw ApiException.forbidden();
+        }
         var existing = pins.findByUserIdAndTaskId(actorId, taskId);
         // 取消一个从未置顶的任务不必制造一条停用记录。
         if (existing.isEmpty() && !pinned) return false;

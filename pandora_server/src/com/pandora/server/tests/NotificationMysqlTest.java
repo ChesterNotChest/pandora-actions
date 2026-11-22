@@ -374,7 +374,7 @@ class NotificationMysqlTest {
         assertEquals(1,countEvent(task,"TASK_REVIEW_REQUESTED"));
         assertEquals(0,countEvent(task,"TASK_CONTENT_UPDATED"));
         assertEquals(NotificationResolution.REJECTED,notices.detail(reviewer.id(),first).resolutionState());
-        var taskEntity=taskRepository.findByIdAndDisabledFalse(task).orElseThrow();
+        var taskEntity=taskRepository.findById(task).orElseThrow();
         assertEquals(ErrorCode.STATE_CONFLICT,assertThrows(ApiException.class,
                 ()->notices.requireCurrentRequest(taskEntity,first)).getCode());
     }

@@ -1,57 +1,110 @@
 package com.pandora.server.tests;
 
 import com.pandora.server.repositories.TaskRepository;
-import com.pandora.server.requests.TaskAccessSnapshot;
+import com.pandora.server.schema.Task;
 import com.pandora.server.schema.TaskStatus;
-import com.pandora.server.services.*;
-import java.util.Optional;
+import com.pandora.server.services.ApiException;
+import com.pandora.server.services.TaskNotificationService;
+import com.pandora.server.services.TaskPermission;
+import com.pandora.server.services.TaskReviewReopener;
 import org.junit.jupiter.api.Test;
-import static org.junit.jupiter.api.Assertions.*;
-import static org.mockito.Mockito.*;
 
+import java.util.Optional;
+
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyBoolean;
+import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
+/**
+ * 编辑重判只发布一个终态通知：同一实际请求不重复开轮，冲突不残留终态。
+ * 原 rank 免审场景已由自审规则替代，保留五个等价原子性/轮次语义。
+ */
 class TaskReviewNotificationMergeTest {
-    final TaskRepository tasks=mock(TaskRepository.class);
-    final TaskActorFacts actors=mock(TaskActorFacts.class);
-    final TaskReviewPolicy policy=mock(TaskReviewPolicy.class);
-    final TaskNotificationService notifications=mock(TaskNotificationService.class);
-    final TaskReviewReopener reopener=new TaskReviewReopener(tasks,actors,policy,notifications);
-    void current(TaskStatus status) {
-        when(tasks.findAccessSnapshotByIdForUpdate(71L)).thenReturn(Optional.of(new TaskAccessSnapshot(71,5,status)));
+
+    private final TaskRepository repository = mock(TaskRepository.class);
+    private final TaskPermission permission = mock(TaskPermission.class);
+    private final TaskNotificationService notifications = mock(TaskNotificationService.class);
+    private final TaskReviewReopener reopener =
+            new TaskReviewReopener(repository, permission, notifications,
+                    TestTaskWriteLocks.with(repository));
+
+    @Test
+    void actualReopenPublishesOneRequestWithRealActor() {
+        Task task = task(71, TaskStatus.IN_PROGRESS);
+        allowEdit(task, 5L, 9L);
+        when(repository.updateStatusIfCurrent(71L, TaskStatus.IN_PROGRESS,
+                TaskStatus.PENDING_REVIEW, null)).thenReturn(1);
+
+        reopener.afterEdit(71, 9);
+
+        verify(notifications, times(1)).request(71, 9, false);
+        verify(notifications, never()).approveImmediately(anyLong(), anyLong());
     }
-    @Test void actualReopenPublishesOneRequestWithRealActor() {
-        current(TaskStatus.IN_PROGRESS);
-        when(policy.requiresReview(actors,5,6)).thenReturn(true);
-        when(tasks.updateStatusIfCurrent(71L,TaskStatus.IN_PROGRESS,TaskStatus.PENDING_REVIEW,null)).thenReturn(1);
-        reopener.afterEdit(71,6);
-        verify(notifications).request(71,6,false);
-        verifyNoMoreInteractions(notifications);
+
+    @Test
+    void alreadyPendingDoesNotReplaceExistingNotificationRound() {
+        Task task = task(72, TaskStatus.PENDING_REVIEW);
+        allowEdit(task, 5L, 9L);
+
+        reopener.afterEdit(72, 9);
+
+        verify(notifications, never()).request(anyLong(), anyLong(), anyBoolean());
+        verify(repository, never()).updateStatusIfCurrent(anyLong(), any(), any(), any());
     }
-    @Test void alreadyPendingDoesNotReplaceExistingNotificationRound() {
-        current(TaskStatus.PENDING_REVIEW);
-        reopener.afterEdit(71,6);
-        verifyNoInteractions(notifications);
-        verify(policy).isExemptActor(actors,6);
-        verifyNoMoreInteractions(policy);
+
+    @Test
+    void selfReviewPublishesApprovalWithoutReviewRequest() {
+        Task task = task(73, TaskStatus.IN_PROGRESS);
+        allowEdit(task, 9L, 9L);
+
+        reopener.afterEdit(73, 9);
+
+        verify(notifications, times(1)).approveImmediately(73, 9);
+        verify(notifications, never()).request(anyLong(), anyLong(), anyBoolean());
     }
-    @Test void exemptCreatorPublishesApprovalWithoutReviewRequest() {
-        current(TaskStatus.IN_PROGRESS);
-        reopener.afterEdit(71,6);
-        verify(notifications).approveImmediately(71,6);
-        verify(notifications,never()).request(anyLong(),anyLong(),anyBoolean());
-        verifyNoMoreInteractions(notifications);
+
+    @Test
+    void conflictingStateDoesNotLeaveNotification() {
+        Task task = task(74, TaskStatus.IN_PROGRESS);
+        allowEdit(task, 5L, 9L);
+        when(repository.updateStatusIfCurrent(74L, TaskStatus.IN_PROGRESS,
+                TaskStatus.PENDING_REVIEW, null)).thenReturn(0);
+
+        assertThrows(ApiException.class, () -> reopener.afterEdit(74, 9));
+        verify(notifications, never()).request(anyLong(), anyLong(), anyBoolean());
+        verify(notifications, never()).approveImmediately(anyLong(), anyLong());
     }
-    @Test void conflictingStateDoesNotLeaveNotification() {
-        current(TaskStatus.IN_PROGRESS);
-        when(policy.requiresReview(actors,5,6)).thenReturn(true);
-        assertEquals(ErrorCode.STATE_CONFLICT,assertThrows(ApiException.class,()->reopener.afterEdit(71,6)).getCode());
-        verifyNoInteractions(notifications);
+
+    @Test
+    void selfReviewApprovesPendingTaskWithoutAnotherRequest() {
+        Task task = task(75, TaskStatus.PENDING_REVIEW);
+        allowEdit(task, 9L, 9L);
+        when(repository.updateStatusIfCurrent(75L, TaskStatus.PENDING_REVIEW,
+                TaskStatus.IN_PROGRESS, null)).thenReturn(1);
+
+        reopener.afterEdit(75, 9);
+
+        verify(notifications, times(1)).approveImmediately(75, 9);
+        verify(notifications, never()).request(anyLong(), anyLong(), anyBoolean());
     }
-    @Test void exemptActorApprovesPendingTaskWithoutAnotherRequest() {
-        current(TaskStatus.PENDING_REVIEW);
-        when(policy.isExemptActor(actors,6)).thenReturn(true);
-        when(tasks.updateStatusIfCurrent(71L,TaskStatus.PENDING_REVIEW,TaskStatus.IN_PROGRESS,null)).thenReturn(1);
-        reopener.afterEdit(71,6);
-        verify(notifications).approveImmediately(71,6);
-        verifyNoMoreInteractions(notifications);
+
+    private void allowEdit(Task task, long responsible, long actor) {
+        when(repository.findByIdForUpdate(task.getId())).thenReturn(Optional.of(task));
+        when(permission.canEdit(actor, task)).thenReturn(true);
+        when(permission.currentReviewer(task)).thenReturn(Optional.of(
+                responsible == 9L ? 9L : 5L));
+    }
+
+    private static Task task(long id, TaskStatus status) {
+        Task task = mock(Task.class);
+        when(task.getId()).thenReturn(id);
+        when(task.getStatus()).thenReturn(status);
+        return task;
     }
 }

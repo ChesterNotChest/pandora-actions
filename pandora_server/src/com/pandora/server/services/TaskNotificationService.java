@@ -9,6 +9,7 @@ import com.pandora.server.schema.*;
 import org.springframework.stereotype.Service;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.transaction.annotation.*;
+import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import java.time.Instant;
 import java.util.*;
@@ -51,8 +52,9 @@ public class TaskNotificationService {
         Set<Long> recipients=new LinkedHashSet<>();
         if(type.request()) {
             for(long candidate:facts.idsWithRoles(EnumSet.allOf(Role.class))) {
-                if(facts.findFresh(candidate).isPresent() && permissions.canReview(candidate,task.getCreatorId())
-                        && permissions.canView(candidate,task.getId(),task.getCreatorId())) recipients.add(candidate);
+                if(facts.findFresh(candidate).isPresent() && permissions.canReview(candidate,task)) {
+                    recipients.add(candidate);
+                }
             }
         } else {
             recipients.addAll(related(task));
@@ -89,7 +91,7 @@ public class TaskNotificationService {
         Set<Long> candidates=comments.participantIds(type,id);
         String targetName;
         if(type==TargetType.TASK) {
-            Task task=tasks.findByIdAndDisabledFalse(id).orElseThrow(ApiException::taskNotFound);
+            Task task=tasks.findById(id).orElseThrow(ApiException::taskNotFound);
             candidates.addAll(related(task)); targetName=task.getName();
         } else {
             Journal journal=journals.find(id).orElseThrow(BusinessException::notFound);
@@ -104,7 +106,7 @@ public class TaskNotificationService {
     @Transactional(propagation=Propagation.MANDATORY)
     public void assigned(long taskId,long actor,Collection<Long> added) {
         if(added==null || added.isEmpty()) return;
-        Task task=tasks.findByIdAndDisabledFalse(taskId).orElseThrow(ApiException::taskNotFound);
+        Task task=tasks.findById(taskId).orElseThrow(ApiException::taskNotFound);
         task.nextNotificationRevision();tasks.save(task);
         informational(NotificationEventType.TASK_ASSIGNED,TargetType.TASK,taskId,task.getName(),task.getNotificationRevision(),
                 actor,clock.now(),null,name(actor)+"将你加入了任务「"+task.getName()+"」",new LinkedHashSet<>(added));
@@ -120,7 +122,7 @@ public class TaskNotificationService {
         return approveImmediately(taskId, actor, NotificationEventType.TASK_CLOSED);
     }
     private Notification approveImmediately(long taskId, long actor, NotificationEventType type) {
-        Task task=tasks.findByIdAndDisabledFalse(taskId).orElseThrow(ApiException::taskNotFound);
+        Task task=tasks.findById(taskId).orElseThrow(ApiException::taskNotFound);
         Long active=task.getActiveRequestNotificationId();
         if(active!=null) events.findById(active).ifPresent(n -> n.resolve(
                 NotificationResolution.SUPERSEDED,null,null,clock.now(),"已由即时审核通过替代"));
@@ -132,7 +134,7 @@ public class TaskNotificationService {
     }
     @Transactional(propagation=Propagation.MANDATORY)
     public void request(long taskId,long actor,boolean closing) {
-        Task task=tasks.findByIdAndDisabledFalse(taskId).orElseThrow(ApiException::taskNotFound);
+        Task task=tasks.findById(taskId).orElseThrow(ApiException::taskNotFound);
         if(task.getActiveRequestNotificationId()!=null) events.findById(task.getActiveRequestNotificationId()).ifPresent(n ->
                 n.resolve(NotificationResolution.SUPERSEDED,null,null,clock.now(),"已由新的申请替代"));
         task.nextNotificationRevision();
@@ -151,7 +153,7 @@ public class TaskNotificationService {
     }
     @Transactional(propagation=Propagation.MANDATORY)
     public void resolve(long taskId,long actor,boolean closing,ReviewDecision decision) {
-        Task task=tasks.findByIdAndDisabledFalse(taskId).orElseThrow(ApiException::taskNotFound);
+        Task task=tasks.findById(taskId).orElseThrow(ApiException::taskNotFound);
         Long request=task.getActiveRequestNotificationId();
         Instant at=clock.now();
         String actorName=name(actor);
@@ -172,10 +174,6 @@ public class TaskNotificationService {
     public PageResult<Summary> page(long user,int page,int size,InboxFilter filter,EventCategory category) {
         Paging.requireValid(page,size);
         boolean pending=filter==InboxFilter.PENDING;
-        var scope=pending?permissions.viewScope(user):null;
-        var reviewers=pending?permissions.reviewableCreatorIds(user):List.<Long>of();
-        if(pending && (!scope.allowed() || reviewers.isEmpty()))
-            return new PageResult<>(List.of(),page,size,0,true);
         var types=switch(category) {
             case ALL -> EnumSet.allOf(NotificationEventType.class);
             case REVIEW -> EnumSet.of(NotificationEventType.TASK_REVIEW_REQUESTED,NotificationEventType.TASK_CLOSE_REQUESTED,
@@ -184,9 +182,22 @@ public class TaskNotificationService {
             case COMMENT -> EnumSet.of(NotificationEventType.TASK_COMMENT_CREATED,NotificationEventType.JOURNAL_COMMENT_CREATED);
             case UPDATE -> EnumSet.of(NotificationEventType.TASK_ASSIGNED,NotificationEventType.TASK_CONTENT_UPDATED);
         };
-        var found=events.filteredInbox(user,filter==InboxFilter.UNREAD,pending,types,nonEmpty(reviewers),
-                pending && scope.unrestricted(),nonEmpty(pending?scope.creatorIds():List.of()),
-                nonEmpty(pending?scope.associatedUserIds():List.of()),PageRequest.of(page,size));
+        Page<Notification> found;
+        if(pending) {
+            // 当前唯一审核人实时只读解析；不按历史 creator 或通知关系推断审核资格。
+            List<Long> reviewTaskIds=tasks.findReviewCandidates(
+                            List.of(TaskStatus.PENDING_REVIEW,TaskStatus.TO_BE_CLOSED)).stream()
+                    .filter(task -> permissions.canReview(user,task))
+                    .map(Task::getId)
+                    .toList();
+            if(reviewTaskIds.isEmpty())
+                return new PageResult<>(List.of(),page,size,0,true);
+            found=events.filteredInboxForReviewTaskIds(user,filter==InboxFilter.UNREAD,
+                    types,reviewTaskIds,PageRequest.of(page,size));
+        } else {
+            found=events.filteredInbox(user,filter==InboxFilter.UNREAD,false,types,List.of(),
+                    false,List.of(-1L),List.of(-1L),PageRequest.of(page,size));
+        }
         return new PageResult<>(found.getContent().stream().map(n -> {
             Detail v=render(n,relation(n.getId(),user),user);
             return new Summary(v.id(),v.eventType(),v.title(),v.summary(),v.occurredAt(),v.readAt(),v.resolutionState(),v.targetAvailability());
@@ -233,7 +244,7 @@ public class TaskNotificationService {
 
     private Detail render(Notification n,NotificationUser relation,long user) {
         TargetType targetType=TargetType.valueOf(n.getTargetType());
-        Task task=targetType==TargetType.TASK?tasks.findByIdAndDisabledFalse(n.getTargetId()).orElse(null):null;
+        Task task=targetType==TargetType.TASK?tasks.findById(n.getTargetId()).orElse(null):null;
         boolean exists=targetType==TargetType.TASK?task!=null:journals.find(n.getTargetId()).isPresent();
         if(exists && n.getCommentId()!=null) exists=comments.contains(targetType,n.getTargetId(),n.getCommentId());
         String availability=!exists?"UNAVAILABLE":canView(user,targetType,n.getTargetId())?"AVAILABLE":"FORBIDDEN";
@@ -244,7 +255,7 @@ public class TaskNotificationService {
                 && Objects.equals(task.getActiveRequestNotificationId(),n.getId())
                 && ((n.getEventType()==NotificationEventType.TASK_CLOSE_REQUESTED && task.getStatus()==TaskStatus.TO_BE_CLOSED)
                     || (n.getEventType()==NotificationEventType.TASK_REVIEW_REQUESTED && task.getStatus()==TaskStatus.PENDING_REVIEW));
-        boolean process=current && permissions.canReview(user,task.getCreatorId());
+        boolean process=current && permissions.canReview(user,task);
         boolean result=switch(n.getEventType()) { case TASK_REVIEW_APPROVED,TASK_REVIEW_REJECTED,TASK_CLOSED,TASK_CLOSE_REJECTED -> true; default -> false; };
         boolean legacyManual=visible && result && handling==n && !n.isAutomaticApproval()
                 && handling.getProcessedBy()==null && handling.getProcessorNameSnapshot()==null

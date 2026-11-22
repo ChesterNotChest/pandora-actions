@@ -7,6 +7,7 @@ import com.pandora.server.schema.Role;
 import com.pandora.server.schema.RolePermission;
 import com.pandora.server.schema.User;
 import com.pandora.server.services.BusinessException;
+import com.pandora.server.services.OrganizationHierarchy;
 import com.pandora.server.services.PermissionService;
 import com.pandora.server.services.PermissionEvaluator.UserFact;
 
@@ -28,11 +29,16 @@ final class TestPermissions {
     }
 
     static PermissionService forUsers(UserRepository users) {
+        return forUsers(users, null);
+    }
+
+    /** 显式注入真实组织树，供 hie 判定走生产 ancestor/self 原语。 */
+    static PermissionService forUsers(UserRepository users, OrganizationHierarchy hierarchy) {
         return new PermissionService(new MatrixRolePermissions(),
                 authorization -> {
                     throw new BusinessException("UNAUTHENTICATED", 401, "测试环境未接认证");
                 },
-                new UserFactsAdapter(users));
+                new UserFactsAdapter(users, null, hierarchy));
     }
 
     /**

@@ -39,7 +39,7 @@
 - Test/check:
   - [ ] pandora_server/src/com/pandora/server/tests/DepartmentServiceTest.java::archiveDepartmentRetainsTasks
   - [ ] pandora_server/src/com/pandora/server/tests/OrganizationBusinessIntegrationTest.java::archiveClearsMembersWithoutTaskWrites
-- Assertion scope: 计划断言：部门及下属团队一并被标记为归档，不再计入有效部门数与团队数；全部成员（含离职人员）归属与槽位清空，任务保留原部门与状态，管理员从归档区只读
+- Assertion scope: 计划断言：部门及下属团队一并被标记为归档，不再计入有效部门数与团队数；全部成员（含离职人员）归属与槽位清空，任务字段/关联行/disabled/历史保留，仅本部门任务个人顺序清空，管理员从归档区只读
 
 ### Requirement: 部门业务异常按统一错误族映射
 
@@ -144,7 +144,7 @@
 
 - Test/check:
   - [ ] pandora_server/src/com/pandora/server/tests/DepartmentControllerTest.java::departmentEndpointsAndArchiveDelete
-- Assertion scope: 计划断言：执行逻辑删除/归档，部门与团队失效、成员与槽清空、任务及原关联保持不变，由部门删除派生归档，管理员只用独立只读查询访问；不物理删除任何记录
+- Assertion scope: 计划断言：执行逻辑删除/归档，部门与团队失效、成员与槽清空、任务字段/关联行/disabled/历史保持不变，仅本部门任务个人顺序在同一事务清空；由部门删除派生归档，管理员只用独立只读查询访问；不物理删除任何记录
 
 ### Requirement: 部门负责人命令接口
 
@@ -203,7 +203,10 @@
 - Test/check:
   - [ ] pandora_server/src/com/pandora/server/tests/DepartmentServiceTest.java::archiveRetainsTasksAndClearsAffiliations
   - [ ] pandora_server/src/com/pandora/server/tests/OrganizationBusinessIntegrationTest.java::archiveEligibilityNoSuccessionNoBackfill
-- Assertion scope: 计划断言：其任务仍存在且保留原状态、完成时间、创建人、历史负责人、关联与历史，不被删除或挂到其他部门；不改写任务或关联，不增加任务归档字段
+  - [X] pandora_server/src/com/pandora/server/tests/DepartmentServiceTest.java::archiveClearsDepartmentTaskDisplayOrdersInSameTransaction
+  - [ ] pandora_server/src/com/pandora/server/tests/OrganizationBusinessIntegrationTest.java::archiveClearsDisplayOrdersAndKeepsRelations
+- Assertion scope: 计划断言：其任务仍存在且保留原状态、完成时间、创建人、历史负责人、关联行/disabled与历史，不被删除或挂到其他部门；不改写任务字段、关联行或disabled，仅清空本部门任务个人顺序，不增加任务归档字段；仅清空本部门任务个人顺序，关联行/disabled/任务与历史保留
+- Coverage note: DepartmentServiceTest::archiveClearsDepartmentTaskDisplayOrdersInSameTransaction 已执行，只验证 lock→cleaner→save，不真实事务；OrganizationBusinessIntegrationTest::archiveClearsDisplayOrdersAndKeepsRelations 仍未实现，保留 [ ]，因现有 legacy HTTP 全链 fixture 无 task_user 设置。
 
 #### Scenario: 归档清空在职与离职成员归属
 
@@ -224,7 +227,7 @@
 - Test/check:
   - [ ] pandora_server/src/com/pandora/server/tests/DepartmentServiceTest.java::archiveRetainsTasksAndClearsAffiliations
   - [ ] pandora_server/src/com/pandora/server/tests/OrganizationBusinessIntegrationTest.java::archiveEligibilityNoSuccessionNoBackfill
-- Assertion scope: 计划断言：部门只进入归档状态一次，团队和用户字段清理幂等，任务及关联不被归档改写；已归档任务历史负责人保持原值
+- Assertion scope: 计划断言：部门只进入归档状态一次，团队和用户字段清理幂等，任务字段/关联行/disabled不被归档改写、仅个人顺序清空；已归档任务历史负责人保持原值
 
 ### Requirement: 部门负责人槽与成员归属一致性
 

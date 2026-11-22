@@ -150,27 +150,93 @@ class NotificationApiMysqlTest {
         http.perform(put("/api/notifications/"+ids.get(0)+"/read").header("Authorization",auth))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.data.unreadCount").value(2));
     }
-    @Test void processedMaskedAndMissingTargetsRemainUnreadUntilPersonalRead() throws Exception {
+    @Test void resourceDenialHasNoMaskedDetailFallback() throws Exception {
         var owner=users.create(Role.EMPLOYEE);
         var head=users.create(Role.TEAM_LEAD);
-        var second=users.create(Role.ADMIN);
-        users.manage(head,owner);
-        long task=task(owner.id()), request=request(task);
-        tasks.review(second.id(),task,ReviewDecision.ACCEPT);
-        assertEquals(1,notices.unread(head.id()).unreadCount());
-        users.manage(head); // Role unchanged; current organization visibility was withdrawn.
+        // 测试身份和当前组织事实落到真实 app_user/department/team：任务负责人是员工，
+        // 当前唯一审核人（团队长）是真实收件人；不再用 ADMIN 审核或旧脱敏详情。
+        TestDatabaseFixtures.upsertUser(jdbc,owner.id(),"notice-owner-"+owner.id(),"owner","员工");
+        TestDatabaseFixtures.upsertUser(jdbc,head.id(),"notice-head-"+head.id(),"head","团队长");
+        int departmentId=jdbc.queryForObject(
+                "select coalesce(max(dept_id),0)+1 from department",Integer.class);
+        int teamId=jdbc.queryForObject(
+                "select coalesce(max(team_id),0)+1 from team",Integer.class);
+        jdbc.update("insert into department(dept_id,dept_name,status,created_at,updated_at) "
+                        +"values(?,?, 'ENABLED',current_timestamp(3),current_timestamp(3))",
+                departmentId,"notice-dept-"+owner.id());
+        jdbc.update("insert into team(team_id,team_name,dept_id,leader_id,status,created_at,updated_at) "
+                        +"values(?,?,?,?, 'ENABLED',current_timestamp(3),current_timestamp(3))",
+                teamId,"notice-team-"+owner.id(),departmentId,head.id());
+        jdbc.update("update app_user set department_id=?,team_id=? where user_id=?",
+                departmentId,teamId,owner.id());
+        jdbc.update("update app_user set department_id=?,team_id=? where user_id=?",
+                departmentId,teamId,head.id());
+
+        long task=tasks.create(owner.id(),TaskFixture.createRequest(
+                "resource-denial-"+UUID.randomUUID(),TaskFixture.at(1),TaskFixture.at(5),
+                List.of(),departmentId)).task().id();
+        long request=request(task);
         String auth=users.authorization(head);
+        assertEquals(1,jdbc.queryForObject(
+                "select count(*) from notification_user where notification_id=? and user_id=? and deleted_at is null",
+                Integer.class,request,head.id()),"初始应有历史收件关系");
+
+        Map<String,Object> relationBefore=relationSnapshot(request,head.id());
+        Map<String,Object> eventBefore=eventSnapshot(request);
+        try {
+            // 资源失权：本人仍保留历史关系，但已不在该任务的团队锚点上。
+            jdbc.update("update app_user set team_id=NULL where user_id=?",head.id());
+            assertNoActiveNotification(head.id(),request,auth);
+            assertEquals(relationBefore,relationSnapshot(request,head.id()),
+                    "失权查询不得读取或改写历史关系 read_at/deleted_at");
+            assertEquals(eventBefore,eventSnapshot(request),"失权查询不得改写事件处理事实");
+
+            // 恢复组织锚点后，部门归档派生普通 getter 不可见；详情/标读同样拒绝，不返回占位详情。
+            jdbc.update("update app_user set team_id=? where user_id=?",teamId,head.id());
+            jdbc.update("update department set status='DISABLED' where dept_id=?",departmentId);
+            assertNoActiveNotification(head.id(),request,auth);
+            assertEquals(relationBefore,relationSnapshot(request,head.id()),
+                    "归档查询不得读取或改写历史关系 read_at/deleted_at");
+            assertEquals(eventBefore,eventSnapshot(request),"归档查询不得改写事件处理事实");
+        } finally {
+            jdbc.update("update department set status='ENABLED' where dept_id=?",departmentId);
+            jdbc.update("update app_user set team_id=? where user_id=?",teamId,head.id());
+        }
+    }
+
+    private void assertNoActiveNotification(long userId,long request,String auth) throws Exception {
+        for (var filter:List.of(
+                com.pandora.server.requests.NotificationDtos.InboxFilter.ALL,
+                com.pandora.server.requests.NotificationDtos.InboxFilter.UNREAD,
+                com.pandora.server.requests.NotificationDtos.InboxFilter.PENDING)) {
+            assertEquals(0,notices.page(userId,0,20,filter,
+                            com.pandora.server.requests.NotificationDtos.EventCategory.ALL).total(),
+                    "失权/归档后 "+filter+" total 必须排除");
+        }
+        assertEquals(0,notices.unread(userId).unreadCount(),"失权/归档后未读数必须排除");
+        assertNotificationDenied(()->notices.detail(userId,request));
+        assertNotificationDenied(()->notices.read(userId,request));
         http.perform(get("/api/notifications/"+request).header("Authorization",auth))
-                .andExpect(status().isOk()).andExpect(jsonPath("$.data.title").value("相关内容已无权查看"))
-                .andExpect(jsonPath("$.data.targetId").doesNotExist())
-                .andExpect(jsonPath("$.data.processorName").doesNotExist())
-                .andExpect(jsonPath("$.data.canVisitTarget").value(false));
-        jdbc.update("update task set disabled=true where id=?",task);
-        assertEquals("UNAVAILABLE",notices.detail(head.id(),request).targetAvailability());
-        assertEquals(1,notices.unread(head.id()).unreadCount());
-        notices.read(head.id(),request);
-        assertEquals(0,notices.unread(head.id()).unreadCount());
-        assertNull(notices.detail(second.id(),request).readAt());
+                .andExpect(status().is4xxClientError());
+        http.perform(put("/api/notifications/"+request+"/read").header("Authorization",auth))
+                .andExpect(status().is4xxClientError());
+    }
+
+    private static void assertNotificationDenied(Runnable action) {
+        ApiException failure=assertThrows(ApiException.class,action::run);
+        assertTrue(failure.getCode()==ErrorCode.FORBIDDEN
+                        ||failure.getCode()==ErrorCode.NOT_FOUND,
+                "失权/归档通知详情与标读必须按当前权限或不存在拒绝，实际 "+failure.getCode());
+    }
+
+    private Map<String,Object> relationSnapshot(long notificationId,long userId) {
+        return jdbc.queryForMap("select read_at,deleted_at,delivered_at from notification_user "
+                +"where notification_id=? and user_id=?",notificationId,userId);
+    }
+
+    private Map<String,Object> eventSnapshot(long notificationId) {
+        return jdbc.queryForMap("select resolution_state,processed_by,processed_at,"
+                +"request_notification_id from notification where id=?",notificationId);
     }
     @Test void concurrentPersonalReadsKeepFirstTimeAndDoNotReadOtherRecipient() throws Exception {
         var owner=users.create(Role.EMPLOYEE);

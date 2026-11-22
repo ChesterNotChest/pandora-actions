@@ -40,13 +40,13 @@ class TaskInitialTagTest {
                         "带初始标签的任务", List.of(102L, 101L, 102L))).task();
 
         assertNotNull(created.id());
-        assertEquals(fixture.tagRepository.relations().size(), 2);
+        assertEquals(fixture.tagTargetRepository.relations().size(), 2);
         assertEquals(List.of(b.getId(), a.getId()),
                 created.tags().stream().map(tag -> tag.tagId()).toList());
         assertEquals(List.of("初始B", "初始A"),
                 created.tags().stream().map(tag -> tag.content()).toList());
 
-        List<TagTarget> relations = fixture.tagRepository.relations();
+        List<TagTarget> relations = fixture.tagTargetRepository.relations();
         assertEquals(List.of(102L, 101L), relations.stream().map(TagTarget::getTagId).toList());
         assertEquals(List.of(1L, 2L), relations.stream().map(TagTarget::getSelectionOrder).toList());
         assertTrue(relations.stream().allMatch(relation -> relation.getTargetType() == TargetType.TASK));
@@ -66,7 +66,7 @@ class TaskInitialTagTest {
 
         assertTrue(omitted.tags().isEmpty());
         assertTrue(empty.tags().isEmpty());
-        assertTrue(fixture.tagRepository.relations().isEmpty());
+        assertTrue(fixture.tagTargetRepository.relations().isEmpty());
     }
 
     @Test
@@ -88,7 +88,7 @@ class TaskInitialTagTest {
         assertEquals(ErrorCode.VALIDATION_FAILED, inactive.getCode());
         assertTrue(inactive.getFields().containsKey("initialTagIds"));
         assertEquals(before, fixture.repository.all().size());
-        assertTrue(fixture.tagRepository.relations().isEmpty());
+        assertTrue(fixture.tagTargetRepository.relations().isEmpty());
     }
 
     @Test
@@ -103,7 +103,7 @@ class TaskInitialTagTest {
         assertEquals(ErrorCode.VALIDATION_FAILED, failure.getCode());
         assertTrue(failure.getFields().containsKey("initialTagIds"));
         assertEquals(before, fixture.repository.all().size());
-        assertTrue(fixture.tagRepository.relations().isEmpty());
+        assertTrue(fixture.tagTargetRepository.relations().isEmpty());
     }
 
     @Test
@@ -115,10 +115,13 @@ class TaskInitialTagTest {
         TaskPermission denied = mock(TaskPermission.class);
         when(denied.canCreate(TaskFixture.员工)).thenReturn(false);
         TaskService deniedService = new TaskService(
-                fixture.repository, denied, fixture.actors, fixture.reviewPolicy,
-                fixture.taskUserService, fixture.relationLifecycle, fixture.businessTime,
-                new TagProjection(fixture.tagRepository), fixture.tagRepository,
-                AdminAuditRecorder.NOOP);
+                fixture.repository, denied, fixture.orgFacts, fixture.hierarchy, fixture.reviewers,
+                fixture.taskUserService, fixture.businessTime,
+                new TagProjection(fixture.tagTargetRepository), fixture.tagRepository,
+                fixture.tagTargetRepository,
+                AdminAuditRecorder.NOOP,
+                org.mockito.Mockito.mock(com.pandora.server.services.TaskNotificationService.class),
+                TestTaskWriteLocks.with(fixture.repository));
         long before = fixture.repository.all().size();
 
         ApiException failure = assertThrows(ApiException.class, () -> deniedService.create(
@@ -127,18 +130,18 @@ class TaskInitialTagTest {
 
         assertEquals(ErrorCode.FORBIDDEN, failure.getCode());
         assertEquals(before, fixture.repository.all().size());
-        assertTrue(fixture.tagRepository.relations().isEmpty());
+        assertTrue(fixture.tagTargetRepository.relations().isEmpty());
     }
 
     @Test
     void relationWriteFailureIsNotReportedAsSuccess() {
         TaskFixture fixture = new TaskFixture();
         fixture.tagRepository.addTag(101L, "失败标签", "#AA0000");
-        fixture.tagRepository.failNextRelationSave = true;
+        fixture.tagTargetRepository.failNextRelationSave = true;
 
         assertThrows(IllegalStateException.class, () -> fixture.service.create(
                 TaskFixture.员工,
                 TaskFixture.createRequestWithInitialTags("关系写入失败", List.of(101L))));
-        assertTrue(fixture.tagRepository.relations().isEmpty());
+        assertTrue(fixture.tagTargetRepository.relations().isEmpty());
     }
 }

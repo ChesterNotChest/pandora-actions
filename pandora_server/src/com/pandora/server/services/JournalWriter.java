@@ -4,6 +4,7 @@ import com.pandora.server.ports.UserFactsPort;
 import com.pandora.server.ports.UserLifecycleLockPort;
 import com.pandora.server.repositories.JournalRepository;
 import com.pandora.server.repositories.TagRepository;
+import com.pandora.server.repositories.TagTargetRepository;
 import com.pandora.server.requests.JournalView;
 import com.pandora.server.requests.TagView;
 import com.pandora.server.schema.AuditAction;
@@ -48,6 +49,7 @@ public class JournalWriter {
     private final BusinessDate dates;
     private final UserLifecycleLockPort lifecycleLock;
     private final TagRepository tags;
+    private final TagTargetRepository tagTargets;
     private final AdminAuditRecorder audit;
 
     /**
@@ -55,7 +57,7 @@ public class JournalWriter {
      */
     @Deprecated
     public JournalWriter(JournalRepository journals, UserFactsPort users, JournalAccess access, BusinessDate dates) {
-        this(journals, users, access, dates, id -> { }, null, AdminAuditRecorder.NOOP);
+        this(journals, users, access, dates, id -> { }, null, null, AdminAuditRecorder.NOOP);
     }
 
     @Autowired
@@ -65,6 +67,7 @@ public class JournalWriter {
                          BusinessDate dates,
                          UserLifecycleLockPort lifecycleLock,
                          TagRepository tags,
+                         TagTargetRepository tagTargets,
                          AdminAuditRecorder audit) {
         this.journals = journals;
         this.users = users;
@@ -72,6 +75,7 @@ public class JournalWriter {
         this.dates = dates;
         this.lifecycleLock = lifecycleLock;
         this.tags = tags;
+        this.tagTargets = tagTargets;
         this.audit = audit;
     }
 
@@ -222,7 +226,7 @@ public class JournalWriter {
 
         if (!selected.isEmpty()) {
             for (int index = 0; index < selected.size(); index++) {
-                tags.save(new TagTarget(selected.get(index).getId(), TargetType.JOURNAL,
+                tagTargets.save(new TagTarget(selected.get(index).getId(), TargetType.JOURNAL,
                         journal.getId(), index + 1L));
             }
         }
@@ -295,7 +299,7 @@ public class JournalWriter {
         if (initialTagIds == null || initialTagIds.isEmpty()) {
             return List.of();
         }
-        if (tags == null) {
+        if (tags == null || tagTargets == null) {
             throw new IllegalStateException("初始标签需要标签仓储");
         }
         LinkedHashSet<Long> ordered = new LinkedHashSet<>();
@@ -321,9 +325,9 @@ public class JournalWriter {
 
     private JournalView viewWithTags(Journal journal) {
         List<TagView> selected = List.of();
-        if (tags != null) {
+        if (tags != null && tagTargets != null) {
             tags.flush();
-            selected = tags.forTargets(TargetType.JOURNAL, List.of(journal.getId()))
+            selected = tagTargets.forTargets(TargetType.JOURNAL, List.of(journal.getId()))
                     .getOrDefault(journal.getId(), List.of());
         }
         return new JournalView(journal.getId(), journal.getContent(),

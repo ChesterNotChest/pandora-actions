@@ -64,30 +64,6 @@ final class FakeTaskUserRepository implements TaskUserRepository {
     }
 
     @Override
-    public int disableActiveByTaskId(Long taskId) {
-        int changed = 0;
-        for (TaskUser relation : store.values()) {
-            if (relation.getTaskId().equals(taskId) && !relation.isDisabled()) {
-                relation.disable();
-                changed++;
-            }
-        }
-        return changed;
-    }
-
-    @Override
-    public int disableActiveByUserId(Long userId) {
-        int changed = 0;
-        for (TaskUser relation : store.values()) {
-            if (relation.getUserId().equals(userId) && !relation.isDisabled()) {
-                relation.disable();
-                changed++;
-            }
-        }
-        return changed;
-    }
-
-    @Override
     public List<TaskUser> findByTaskIdOrderByIdAsc(Long taskId) {
         return store.values().stream()
                 .filter(relation -> relation.getTaskId().equals(taskId))
@@ -143,10 +119,28 @@ final class FakeTaskUserRepository implements TaskUserRepository {
     }
 
     @Override
-    public int clearDisplayOrders(Long userId) {
+    public int clearDisplayOrdersForTasks(Long userId, Collection<Long> taskIds) {
         int cleared = 0;
         for (TaskUser relation : store.values()) {
-            if (relation.getUserId().equals(userId) && relation.getDisplayOrder() != null) {
+            if (relation.getUserId().equals(userId)
+                    && relation.getDisplayOrder() != null
+                    && taskIds.contains(relation.getTaskId())) {
+                relation.hide();
+                cleared++;
+            }
+        }
+        return cleared;
+    }
+
+    @Override
+    public int clearDisplayOrdersForDepartment(int departmentId) {
+        int cleared = 0;
+        for (TaskUser relation : store.values()) {
+            Task task = tasks.findById(relation.getTaskId()).orElse(null);
+            if (task != null
+                    && task.getDepartmentId() != null
+                    && task.getDepartmentId() == departmentId
+                    && relation.getDisplayOrder() != null) {
                 relation.hide();
                 cleared++;
             }
@@ -176,37 +170,6 @@ final class FakeTaskUserRepository implements TaskUserRepository {
         }
         relation.showAt(displayOrder);
         return 1;
-    }
-
-    @Override
-    public Page<Task> findAssignedTasksOrderedBy(Long userId,
-                                                 TaskStatus firstStatus,
-                                                 Pageable pageable) {
-        return toPage(assignedTasks(userId, null), pageable);
-    }
-
-    @Override
-    public Page<Task> findAssignedTasksForCreatorsOrderedBy(Long userId,
-                                                            Collection<Long> creatorIds,
-                                                            TaskStatus firstStatus,
-                                                            Pageable pageable) {
-        return toPage(assignedTasks(userId, creatorIds), pageable);
-    }
-
-    @Override
-    public List<Task> findUpcomingAssignedTasksOrderedByDeadline(Long userId,
-                                                                 Instant from,
-                                                                 Pageable pageable) {
-        return upcomingTasks(userId, null, from, pageable);
-    }
-
-    @Override
-    public List<Task> findUpcomingAssignedTasksForCreatorsOrderedByDeadline(
-            Long userId,
-            Collection<Long> creatorIds,
-            Instant from,
-            Pageable pageable) {
-        return upcomingTasks(userId, creatorIds, from, pageable);
     }
 
     // ── 供测试构造与断言 ─────────────────────────────────────────
@@ -255,7 +218,6 @@ final class FakeTaskUserRepository implements TaskUserRepository {
                 .map(TaskUser::getTaskId)
                 .toList();
         return tasks.all().stream()
-                .filter(task -> !task.isDisabled())
                 .filter(task -> assignedTaskIds.contains(task.getId()))
                 .filter(task -> creatorIds == null || creatorIds.contains(task.getCreatorId()))
                 .sorted(FakeTaskRepository.orderWith(TaskStatus.IN_PROGRESS))

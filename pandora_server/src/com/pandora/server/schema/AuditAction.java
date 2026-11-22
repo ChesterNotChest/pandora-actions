@@ -43,7 +43,7 @@ public enum AuditAction {
 
     TASK_CREATE(AuditTargetType.TASK, false),
     TASK_UPDATE(AuditTargetType.TASK, false),
-    TASK_DISABLE(AuditTargetType.TASK, false),
+    TASK_RESPONSIBLE_SUCCESSION(AuditTargetType.TASK, false),
     TASK_REVIEW(AuditTargetType.TASK, false),
     TASK_RESUBMIT(AuditTargetType.TASK, false),
     TASK_TERMINATE(AuditTargetType.TASK, false),

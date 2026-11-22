@@ -195,10 +195,13 @@ class TaskCompletionRateTest {
                         org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any(),
                         org.mockito.ArgumentMatchers.any()))
                 .thenThrow(failure);
-        TaskService service = new TaskService(failing, fixture.taskPermission, fixture.actors,
-                fixture.reviewPolicy, fixture.taskUserService, fixture.relationLifecycle,
-                fixture.businessTime, new TagProjection(fixture.tagRepository),
-                fixture.tagRepository, AdminAuditRecorder.NOOP);
+        TaskService service = new TaskService(failing, fixture.taskPermission,
+                fixture.orgFacts, fixture.hierarchy, fixture.reviewers,
+                fixture.taskUserService, fixture.businessTime,
+                new TagProjection(fixture.tagTargetRepository),
+                fixture.tagRepository, fixture.tagTargetRepository, AdminAuditRecorder.NOOP,
+                org.mockito.Mockito.mock(com.pandora.server.services.TaskNotificationService.class),
+                TestTaskWriteLocks.with(failing));
 
         DataAccessResourceFailureException thrown = assertThrows(
                 DataAccessResourceFailureException.class, () -> service.completionRate(null));

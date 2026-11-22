@@ -23,6 +23,7 @@ import com.pandora.server.services.CurrentOperatorProvider;
 import com.pandora.server.services.DepartmentService;
 import com.pandora.server.services.PermissionService;
 import com.pandora.server.services.RelationLifecycleService;
+import com.pandora.server.services.TaskTopOrderCleaner;
 import com.pandora.server.services.UserFacts;
 import jakarta.persistence.EntityManager;
 import org.junit.jupiter.api.BeforeEach;
@@ -94,6 +95,9 @@ class DepartmentServiceTest {
     @Mock
     private RelationLifecycleService relationLifecycle;
 
+    @Mock
+    private TaskTopOrderCleaner taskTopOrderCleaner;
+
     private DepartmentService departmentService;
 
     @BeforeEach
@@ -102,7 +106,7 @@ class DepartmentServiceTest {
                 new PermissionService(rolePermissionRepository, currentActorPort, userFactsPort);
         departmentService = new DepartmentService(
                 departmentRepository, teamRepository, userFacts, permissions, currentOperatorProvider,
-                userLifecycleLock, entityManager, relationLifecycle);
+                userLifecycleLock, entityManager, relationLifecycle, taskTopOrderCleaner);
     }
 
     private void givenOperator(Role role) {
@@ -500,6 +504,25 @@ class DepartmentServiceTest {
         assertThat(second.getStatus()).isEqualTo(RecordStatus.DISABLED);
         verify(teamRepository, times(2)).save(any(Team.class));
         verify(relationLifecycle).disableTeamRelationsForDepartment(3);
+    }
+
+    @Test
+    @DisplayName("归档部门：部门锁后、状态落库前在同一事务清空个人顺序")
+    void archiveClearsDepartmentTaskDisplayOrdersInSameTransaction() {
+        givenOperator(Role.ADMIN);
+        givenCriterion(Role.ADMIN, PermissionOperation.edit, PermissionResource.dept, "mng:edit:dept");
+        Department department = OrganizationFixtures.department(3, "研发部", OPERATOR_ID);
+        givenLockedDepartment(3, department);
+        when(teamRepository.findByDeptIdAndStatus(3, RecordStatus.ENABLED)).thenReturn(List.of());
+        when(taskTopOrderCleaner.clearArchivedDepartment(3)).thenReturn(2);
+
+        departmentService.deleteDepartment(3);
+
+        InOrder order = inOrder(taskTopOrderCleaner, departmentRepository);
+        order.verify(departmentRepository).lockByDeptIdAndStatus(3, RecordStatus.ENABLED);
+        order.verify(taskTopOrderCleaner).clearArchivedDepartment(3);
+        order.verify(departmentRepository).save(department);
+        verify(taskTopOrderCleaner, times(1)).clearArchivedDepartment(3);
     }
 
     @Test
