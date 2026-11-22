@@ -273,9 +273,11 @@ public class TaskNotificationService {
     @Transactional(isolation=Isolation.READ_COMMITTED)
     public Unread delete(long user,long id) {
         if(!events.existsById(id)) throw ApiException.taskNotFound();
-        // Deleted membership is retained for idempotency, but never grants read access.
-        inbox.findByNotificationIdAndUserId(id,user).orElseThrow(ApiException::forbidden);
-        inbox.hide(id,user,clock.now());
+        // 个人删除幂等：关系存在时写入本人 deletedAt；关系不存在（含此前已删除）
+        // 成功无操作——不报错、不建关系、不改通知事件或其他收件人关系。
+        if(inbox.findByNotificationIdAndUserId(id,user).isPresent()) {
+            inbox.hide(id,user,clock.now());
+        }
         return unread(user);
     }
 

@@ -404,11 +404,13 @@ class TaskNotificationInboxContractTest {
         assertEquals(ErrorCode.NOT_FOUND, assertThrows(ApiException.class,
                 () -> service.delete(2L, 999L)).getCode());
 
+        // 个人删除幂等（Q4）：关系不存在时成功无操作——不报错、不建关系、不写 hide。
         when(events.existsById(105L)).thenReturn(true);
         when(inbox.findByNotificationIdAndUserId(105L, 2L)).thenReturn(Optional.empty());
-        assertEquals(ErrorCode.FORBIDDEN, assertThrows(ApiException.class,
-                () -> service.delete(2L, 105L)).getCode());
+        var absent = service.delete(2L, 105L);
+        assertEquals(0, absent.unreadCount());
         verify(inbox, never()).hide(anyLong(), anyLong(), any());
+        verify(inbox, never()).saveAll(any());
     }
 
     @Test void markUnreadRejectsMissingNotificationNonRecipientAndIneligible() {

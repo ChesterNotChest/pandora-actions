@@ -30,8 +30,9 @@ public interface OrganizationFactCorrection {
     void userDeparted(long userId);
 
     /**
-     * 任务创建、实际变更、关联、标签或状态变化写入后刷新该任务的既有事件收件关系；
-     * 受影响人员由端口按创建者 ∪ 当前有效关联人定位，可定位受影响任务集合，不做全库重算。
+     * 任务创建、实际变更、关联、标签或状态变化写入后刷新该任务的收件关系；
+     * 按收窄后的 C SPEC 仅对本任务开放审核/验收请求补建当前合格审核人关系，
+     * 结果、评论与历史关联事件不重建；可定位受影响任务集合，不做全库重算。
      */
     void taskWritten(long taskId);
 }

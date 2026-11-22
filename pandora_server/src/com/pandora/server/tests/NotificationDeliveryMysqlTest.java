@@ -36,10 +36,11 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * Real MySQL 修正编排与派生读取集成回归：写命令经统一修正端口
- * {@link OrganizationFactCorrection}（D8）触发补齐，普通读取门不产生任何通知写入；
+ * Real MySQL 修正编排与派生读取集成回归（C SPEC 收窄版）：写命令经统一修正端口
+ * {@link OrganizationFactCorrection}（D8）只为开放审核/验收请求补建当前合格审核人关系，
+ * 结果、评论与历史关联事件不因后续变化重建；普通读取门不产生任何通知写入；
  * 失权由读取派生剔除（不脱敏放行），资格恢复重新计入且不复活个人删除、不改写读态；
- * 时点型历史事件不补投，评论作者与仅评论者不进入结果候选。
+ * 个人删除幂等（关系存在写入 deletedAt、关系不存在成功无操作）。
  */
 @SpringBootTest
 @ActiveProfiles("test")
@@ -154,7 +155,7 @@ class NotificationDeliveryMysqlTest {
     }
 
     @Test
-    void taskWritesRouteThroughCorrectionPortAndNeverBackfillTimePointEvents() {
+    void taskWritesRouteThroughCorrectionPortWithoutRebuildingResultRelations() {
         var owner = users.create(Role.EMPLOYEE);
         var reviewer = users.create(Role.ADMIN);
         var other = users.create(Role.EMPLOYEE);
@@ -177,21 +178,17 @@ class NotificationDeliveryMysqlTest {
         tasks.review(reviewer.id(), task, ReviewDecision.ACCEPT, request);
         long approval = latestEvent(task, "TASK_REVIEW_APPROVED");
 
-        // 第二轮新增 member：关联写命令经统一修正端口自动补齐结果事件，
-        // 但时点型历史事件（第一轮 ASSIGNED）不补投。
+        // 第二轮新增 member：任务写命令经统一端口只刷新开放请求；
+        // 历史结果事件与第一轮 ASSIGNED 均不向后来者重建关系（发布时刻候选合同）。
         java.sql.Timestamp ownerDelivered = jdbc.queryForObject(
                 "select delivered_at from notification_user where notification_id=? and user_id=?",
                 java.sql.Timestamp.class, approval, owner.id());
         assignees.replaceAssignees(owner.id(), task, List.of(other.id(), member.id()));
         long assignedSecond = latestEvent(task, "TASK_ASSIGNED");
-        assertEquals(1, count(approval, member.id()), "任务写命令经统一修正端口补齐历史结果事件");
-        assertEquals(0, count(assignedFirst, member.id()), "时点型历史事件不可经刷新补投");
+        assertEquals(0, count(approval, member.id()), "后来取得关联权者不收到历史结果通知");
+        assertEquals(0, count(assignedFirst, member.id()), "TASK_ASSIGNED 不向后来者回补");
         assertEquals(1, count(assignedSecond, member.id()), "本次新增关联人按发布合同收到 ASSIGNED");
-        // 按 Scenario 设计断言：精确识别新增 member 的补齐行（读态为空），
-        // 并验证原收件人（owner）的既有关系投递时间未被刷新改写。
-        assertEquals(1, jdbc.queryForObject(
-                "select count(*) from notification_user where notification_id=? and user_id=? and read_at is null",
-                Long.class, approval, member.id()), "新合格者补齐行读态为空");
+        assertEquals(1, count(approval, owner.id()), "既有结果关系保留");
         assertEquals(ownerDelivered, jdbc.queryForObject(
                 "select delivered_at from notification_user where notification_id=? and user_id=?",
                 java.sql.Timestamp.class, approval, owner.id()), "既有关系不改写投递时间");
@@ -293,5 +290,25 @@ class NotificationDeliveryMysqlTest {
         assertNull(jdbc.queryForObject(
                 "select read_at from notification_user where notification_id=? and user_id=?",
                 java.sql.Timestamp.class, approval, owner.id()), "刷新不改写他人读态");
+
+        // 个人删除幂等（Q4）：关系不存在时成功无操作——不报错、不建关系；
+        // 重复删除同样成功且删除时间不回写为空。
+        long otherTask = tasks.create(owner.id(), TaskFixture.createRequest("corr-absent-" + UUID.randomUUID(),
+                TaskFixture.at(1), TaskFixture.at(5))).task().id();
+        long otherRequest = jdbc.queryForObject(
+                "select active_request_notification_id from task where id=?", Long.class, otherTask);
+        assertEquals(0, count(otherRequest, member.id()));
+        var absent = notices.delete(member.id(), otherRequest);
+        assertEquals(0, count(otherRequest, member.id()), "关系不存在时删除不建关系");
+        assertTrue(absent.unreadCount() >= 0);
+        java.sql.Timestamp firstDeletedAt = jdbc.queryForObject(
+                "select deleted_at from notification_user where notification_id=? and user_id=?",
+                java.sql.Timestamp.class, approval, member.id());
+        notices.delete(member.id(), approval);
+        notices.delete(member.id(), approval);
+        assertEquals(firstDeletedAt, jdbc.queryForObject(
+                "select deleted_at from notification_user where notification_id=? and user_id=?",
+                java.sql.Timestamp.class, approval, member.id()), "重复删除幂等，不改写删除时间");
+        assertEquals(1, count(approval, owner.id()), "删除不影响其他收件人关系");
     }
 }

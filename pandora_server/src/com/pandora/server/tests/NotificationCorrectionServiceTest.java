@@ -1,18 +1,13 @@
 package com.pandora.server.tests;
 
 import com.pandora.server.ports.UserFactsPort;
-import com.pandora.server.repositories.CommentRepository;
-import com.pandora.server.repositories.JournalRepository;
 import com.pandora.server.repositories.NotificationRepository;
 import com.pandora.server.repositories.NotificationUserRepository;
 import com.pandora.server.repositories.TaskRepository;
-import com.pandora.server.repositories.TaskUserRepository;
 import com.pandora.server.schema.Notification;
 import com.pandora.server.schema.NotificationEventType;
 import com.pandora.server.schema.NotificationUser;
 import com.pandora.server.schema.Role;
-import com.pandora.server.schema.TargetType;
-import com.pandora.server.schema.TaskUser;
 import com.pandora.server.services.BusinessTime;
 import com.pandora.server.services.NotificationDeliveryCorrectionService;
 import com.pandora.server.services.NotificationDeliveryRules;
@@ -31,43 +26,33 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyCollection;
 import static org.mockito.ArgumentMatchers.anyLong;
-import static org.mockito.Mockito.atLeastOnce;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
-/** 修正编排统一入口的补齐、幂等、不复活删除与跳过边界契约。 */
+/**
+ * 修正编排统一入口的契约（C SPEC 收窄版）：只为开放审核/验收请求补建关系，
+ * 结果、评论与历史关联事件不重建；补齐幂等、不复活个人删除、离职与归档跳过。
+ */
 class NotificationCorrectionServiceTest {
 
     private final NotificationUserRepository inbox = mock(NotificationUserRepository.class);
     private final NotificationRepository events = mock(NotificationRepository.class);
     private final TaskRepository tasks = mock(TaskRepository.class);
-    private final TaskUserRepository taskUsers = mock(TaskUserRepository.class);
-    private final JournalRepository journals = mock(JournalRepository.class);
-    private final CommentRepository comments = mock(CommentRepository.class);
     private final UserFactsPort facts = mock(UserFactsPort.class);
     private final Instant now = Instant.parse("2026-11-21T01:00:00Z");
     private final Instant earlier = Instant.parse("2026-11-20T01:00:00Z");
     private final BusinessTime clock = mock(BusinessTime.class);
     private final NotificationDeliveryRules rules = mock(NotificationDeliveryRules.class);
     private final NotificationDeliveryCorrectionService service =
-            new NotificationDeliveryCorrectionService(inbox, events, tasks, taskUsers, journals,
-                    comments, facts, clock, rules);
+            new NotificationDeliveryCorrectionService(inbox, events, tasks, facts, clock, rules);
 
     private Notification event(long id) {
         Notification notification = mock(Notification.class);
         when(notification.getId()).thenReturn(id);
         return notification;
-    }
-
-    private void stubNoRelatedTargets(long user) {
-        when(tasks.findActiveIdsByCreatorId(user)).thenReturn(List.of());
-        when(taskUsers.findByUserIdAndDisabledFalseOrderByIdAsc(user)).thenReturn(List.of());
-        when(comments.targetIdsByAuthor(TargetType.TASK, user)).thenReturn(List.of());
-        when(comments.targetIdsByAuthor(TargetType.JOURNAL, user)).thenReturn(List.of());
-        when(journals.activeIdsByCreator(user)).thenReturn(List.of());
     }
 
     @Test void backfillsOpenRequestForNewlyEligibleRecipient() {
@@ -77,7 +62,6 @@ class NotificationCorrectionServiceTest {
         when(inbox.findByNotificationIdAndUserId(201L, 2L)).thenReturn(Optional.empty());
         when(facts.findFresh(2L)).thenReturn(Optional.of(new UserFact(2L, Role.EMPLOYEE)));
         when(clock.now()).thenReturn(now);
-        stubNoRelatedTargets(2L);
 
         service.refreshForUsers(List.of(2L, 2L));
 
@@ -99,7 +83,6 @@ class NotificationCorrectionServiceTest {
         when(inbox.findByNotificationIdAndUserId(201L, 2L))
                 .thenReturn(Optional.of(new NotificationUser(201L, 2L, earlier)));
         when(facts.findFresh(2L)).thenReturn(Optional.of(new UserFact(2L, Role.EMPLOYEE)));
-        stubNoRelatedTargets(2L);
 
         service.refreshForUser(2L);
 
@@ -114,7 +97,6 @@ class NotificationCorrectionServiceTest {
         when(rules.deliverable(2L, request)).thenReturn(true);
         when(inbox.findByNotificationIdAndUserId(201L, 2L)).thenReturn(Optional.of(deleted));
         when(facts.findFresh(2L)).thenReturn(Optional.of(new UserFact(2L, Role.EMPLOYEE)));
-        stubNoRelatedTargets(2L);
 
         service.refreshForUser(2L);
 
@@ -126,53 +108,53 @@ class NotificationCorrectionServiceTest {
 
         service.refreshForUser(2L);
 
-        verifyNoInteractions(events, inbox, tasks, taskUsers, comments, journals);
+        verifyNoInteractions(events, inbox, tasks);
     }
 
-    @Test void relatedTargetHistoryIsBackfilledForNewAssociate() {
-        Notification result = event(202L);
+    @Test void resultAndHistoryEventsAreNeverRebuiltForUsers() {
+        // 无开放请求时人事刷新不建立任何关系：结果、评论与历史关联事件不重建。
         when(events.findOpenByEventTypes(anyCollection())).thenReturn(List.of());
-        TaskUser associate = TaskUser.create(71L, 2L);
-        when(taskUsers.findByUserIdAndDisabledFalseOrderByIdAsc(2L)).thenReturn(List.of(associate));
-        when(events.findByTarget("TASK", 71L)).thenReturn(List.of(result));
-        when(rules.deliverable(2L, result)).thenReturn(true);
-        when(inbox.findByNotificationIdAndUserId(202L, 2L)).thenReturn(Optional.empty());
         when(facts.findFresh(2L)).thenReturn(Optional.of(new UserFact(2L, Role.EMPLOYEE)));
-        when(clock.now()).thenReturn(now);
-        when(comments.targetIdsByAuthor(TargetType.TASK, 2L)).thenReturn(List.of());
-        when(comments.targetIdsByAuthor(TargetType.JOURNAL, 2L)).thenReturn(List.of());
-        when(journals.activeIdsByCreator(2L)).thenReturn(List.of());
 
         service.refreshForUser(2L);
+
+        verify(inbox, never()).saveAll(any());
+        verify(events, never()).findByTarget(any(), anyLong());
+    }
+
+    @Test void taskLevelRefreshRebuildsOnlyOpenRequestRelations() {
+        // 任务级刷新：开放请求按当前合格候选补齐；结果/评论/关联事件不重建。
+        Notification request = event(205L);
+        when(request.getEventType()).thenReturn(NotificationEventType.TASK_REVIEW_REQUESTED);
+        Notification result = event(202L);
+        when(result.getEventType()).thenReturn(NotificationEventType.TASK_REVIEW_APPROVED);
+        Notification assigned = event(206L);
+        when(assigned.getEventType()).thenReturn(NotificationEventType.TASK_ASSIGNED);
+        when(tasks.findByIdAndDisabledFalse(71L)).thenReturn(Optional.of(mock(com.pandora.server.schema.Task.class)));
+        when(events.findByTarget("TASK", 71L)).thenReturn(List.of(request, result, assigned));
+        when(facts.idsWithRoles(any())).thenReturn(java.util.Set.of(2L, 3L));
+        when(rules.deliverable(2L, request)).thenReturn(true);
+        when(rules.deliverable(3L, request)).thenReturn(false);
+        when(inbox.findByNotificationIdAndUserId(205L, 2L)).thenReturn(Optional.empty());
+        when(clock.now()).thenReturn(now);
+
+        service.refreshForTask(71L);
 
         @SuppressWarnings("unchecked")
         ArgumentCaptor<List<NotificationUser>> saved = ArgumentCaptor.forClass(List.class);
         verify(inbox).saveAll(saved.capture());
-        assertEquals(202L, saved.getValue().get(0).getNotificationId());
+        // 只写入开放请求（205, 2）一行：结果与关联事件即使被扫描也不产生关系。
+        assertEquals(1, saved.getValue().size());
+        assertEquals(205L, saved.getValue().get(0).getNotificationId());
+        assertEquals(2L, saved.getValue().get(0).getUserId());
     }
 
-    @Test void timePointEventsAreNeverBackfilled() {
-        Notification assigned = event(206L);
-        when(assigned.getEventType()).thenReturn(NotificationEventType.TASK_ASSIGNED);
-        when(events.findOpenByEventTypes(anyCollection())).thenReturn(List.of());
-        TaskUser associate = TaskUser.create(71L, 2L);
-        when(taskUsers.findByUserIdAndDisabledFalseOrderByIdAsc(2L)).thenReturn(List.of(associate));
-        when(events.findByTarget("TASK", 71L)).thenReturn(List.of(assigned));
-        // 即便资格派生成立，时点型历史事件也不补投：只保留既有关系。
-        when(rules.deliverable(2L, assigned)).thenReturn(true);
-        when(inbox.findByNotificationIdAndUserId(206L, 2L)).thenReturn(Optional.empty());
-        when(facts.findFresh(2L)).thenReturn(Optional.of(new UserFact(2L, Role.EMPLOYEE)));
-        // 只保留任务 71 的关联定位；其余目标侧定位为空，确保历史事件确实被扫描后跳过。
-        when(tasks.findActiveIdsByCreatorId(2L)).thenReturn(List.of());
-        when(comments.targetIdsByAuthor(TargetType.TASK, 2L)).thenReturn(List.of());
-        when(comments.targetIdsByAuthor(TargetType.JOURNAL, 2L)).thenReturn(List.of());
-        when(journals.activeIdsByCreator(2L)).thenReturn(List.of());
+    @Test void archivedTaskIsSkippedByTaskLevelRefresh() {
+        when(tasks.findByIdAndDisabledFalse(71L)).thenReturn(Optional.empty());
 
-        service.refreshForUser(2L);
+        service.refreshForTask(71L);
 
-        // 事件确被扫描（可触达跳过分支），且因时点型合同未补投任何关系。
-        verify(events, atLeastOnce()).findByTarget("TASK", 71L);
-        verify(inbox, never()).saveAll(any());
+        verifyNoInteractions(events, inbox);
     }
 
     @Test void ineligibleRecipientsGetNoRelation() {
@@ -183,7 +165,6 @@ class NotificationCorrectionServiceTest {
         when(rules.deliverable(2L, notCandidate)).thenReturn(false);
         when(rules.deliverable(2L, noViewRight)).thenReturn(false);
         when(facts.findFresh(2L)).thenReturn(Optional.of(new UserFact(2L, Role.EMPLOYEE)));
-        stubNoRelatedTargets(2L);
 
         service.refreshForUser(2L);
 
@@ -196,6 +177,6 @@ class NotificationCorrectionServiceTest {
         assertThrows(IllegalArgumentException.class, () -> service.refreshForUser(-1L));
         service.refreshForUsers(List.of());
         service.refreshForUsers(null);
-        verifyNoInteractions(events, inbox, tasks, taskUsers, comments, journals);
+        verifyNoInteractions(events, inbox, tasks);
     }
 }

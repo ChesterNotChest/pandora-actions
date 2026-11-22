@@ -47,3 +47,18 @@
 - **[P2] 内存分页**：维持如实标注（tasks.md 任务 2），本轮不再列为阻塞项。
 
 本地全量：1800 tests，0 Failures，24 Errors（与改动前基线完全一致的本地库残留）。
+
+## 三审响应记录（2026-11-22，提交 4877bffb 审查）
+
+按收窄后的 C SPEC 逐项处置（如实区分完成与未完成）：
+
+- **[P1] Q3 刷新范围收窄**：`NotificationDeliveryCorrectionService` 删除 `backfillRelatedTargets` 非请求历史补齐；`refreshForUser(s)` 只对开放审核/验收请求补建当前合格者关系；`refreshForTask(taskId)` 只对本任务开放请求事件按当前合格候选补齐，结果、评论、日志评论与历史关联事件不重建（单测 `resultAndHistoryEventsAreNeverRebuiltForUsers`、`taskLevelRefreshRebuildsOnlyOpenRequestRelations`、`archivedTaskIsSkippedByTaskLevelRefresh`；MySQL `taskWritesRouteThroughCorrectionPortWithoutRebuildingResultRelations`：后来取得关联权者不收到历史结果/ASSIGNED 通知，本次新增关联人仍按发布合同收到 ASSIGNED）。
+- **[P1] Q4 个人删除幂等**：`TaskNotificationService.delete` 关系不存在时成功无操作（不报错、不建关系、不改事件与他人关系），重复删除不改写 deletedAt；MySQL 三段真实接口回归（`refreshPreservesDeletionProcessingMetadataAndNonReviewerRead`：关系存在删除段 / 关系不存在删除段 / 重复删除段）。
+- **[P1] Q5/Q6 权威事实**：保持未完成依赖记录——统一编排前两段（负责人顺延、唯一审核人解析）为空段接入位，**统一编排不标为完成**；请求/结果/发布候选暂以 canReview 与创建者代为输入，不声明语义等价；A/B 端口落地后切换权威事实，不修改规格。
+- **[P1] Q1 未读统计**：核对 page/unread/detail/read/markUnread 全部经同一当前可见集合派生（`inboxRowsForUser` 关系集 → 派生过滤 → 集合内按本人 readAt 统计），无原始行直算未读；「已处理且仍有效继续计未读」「失权历史不计入列表与未读」由 `roleChangeBackfillsOpenRequestAndDerivedReadingFollowsEligibility`（标读后失权段）覆盖。
+- **[P2] Q2 分页合同**：删除 Q2 自行解释；tasks.md 第 2 项如实标注为**技术阻塞未完成**（派生资格含逐行资源查看与事件细筛，无法下推为单条数据库谓词且禁令不复制权限矩阵），不作为实现决策豁免；跨页筛选/total/last/排序既有测试继续覆盖。
+- **[P2] 跟踪文件对齐**：tasks.md/test-plan.md 按收窄口径重写（任务映射、历史关系刷新、测试映射范围），删除对已不存在测试的引用；50 处映射脚本核验方法真实存在。
+- **统一清理**：QUESTIONS.md 删除 Q-feat-notify-correction-1～7 全部旧问题块；CI 归因仅在本文（下条）保留一次证据记录。
+- **CI 归因证据（Q7 存档）**：PR #89 frontend/quality-gate 失败用例 `cheerful_route_inventory_test.dart` 依赖未合入 dev 的 `add-cheerful-field-style/page-inventory.md`（dev 基线 Regression 同样失败），与本分支无关，不在分工 C 范围内处理。
+
+本地全量：见本轮提交记录；断言失败为 0，Error 为本地库残留基线。

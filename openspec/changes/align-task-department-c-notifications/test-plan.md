@@ -1,6 +1,6 @@
 # Test Plan
 
-定位与断言已随实现（PR #89，CI run 44980648042 backend/contract 全绿）核实；拆分时的计划定位已替换为真实测试方法。负责人语义在 A/B 落地 `responsible_user_id` 前，结果候选与顺延相关判定以创建者代理（QUESTIONS Q6），对应场景注明；依赖 A/B 的场景仅保留 Coverage note，不虚报已验证。
+定位与断言已随实现（PR #89）核实；拆分时的计划定位已替换为真实测试方法。负责人语义在 A/B 落地 `responsible_user_id` 前，结果候选与顺延相关判定以创建者代理为未完成状态（见 tasks.md 第 1 项未完成依赖标注），对应场景注明；依赖 A/B 的场景仅保留 Coverage note，不虚报已验证。
 
 ## backend--notification
 
@@ -27,7 +27,7 @@
   - [x] pandora_server/src/com/pandora/server/tests/OrganizationAccessEndToEndMysqlTest.java::notificationsFollowRealOrganizationScopeAndKeepHistoricalMembership（投递段）
   - [x] pandora_server/src/com/pandora/server/tests/TaskNotificationServiceTest.java::requestRequiresActiveProcessingAndViewingRights
 - Assertion scope: 请求只投给按当前 canReview∧canView 判定的处理候选（团队长、部门老总等，管理员经默认从属事实）；无查看权或非候选者不建立关系。
-- Coverage note: 「唯一审核人」的完整唯一性在 A/B 的负责人模型落地后由同一谓词收窄，当前以创建者代理保持候选集合有界（QUESTIONS Q6）。
+- Coverage note: 「唯一审核人」的完整唯一性在 A/B 的负责人模型落地后由同一谓词收窄，当前以创建者代理为未完成依赖状态（见 tasks.md 第 1 项），不声明语义等价。
 
 #### Scenario: 结果接收者去重
 
@@ -56,7 +56,7 @@
 
 #### Scenario: 历史创建人不是结果收件人 / 负责人顺延后请求改投新审核人 / 创始人经部门锚点收到管理员任务的审核请求
 
-- Coverage note: 依赖 A/B 的 `responsible_user_id`、负责人顺延写命令与部门锚点查看（Q5/Q6）；本变更的刷新入口与派生谓词为其末位承接点，A/B 落地后由同一谓词自动对齐，不提前实现。
+- Coverage note: 依赖 A/B 的 `responsible_user_id`、负责人顺延写命令与部门锚点查看（未完成依赖，见 tasks.md 第 1/3 项）；本变更的刷新入口与派生谓词为其末位承接点，A/B 落地后由同一谓词自动对齐，不提前实现。
 
 ### Requirement: 历史通知收件关系按当前权限刷新
 
@@ -131,7 +131,7 @@
 
 #### Scenario: 顺延不产生自审结果
 
-- Coverage note: 顺延为 B 的写命令（Q5）；A/B 落地后经本变更刷新入口只刷新收件资格，不产生结果事件。
+- Coverage note: 顺延为 B 的写命令（未完成依赖，见 tasks.md 第 3 项）；A/B 落地后经本变更刷新入口只刷新收件资格，不产生结果事件。
 
 ### Requirement: 接收规则复用权威权限与关系事实
 
@@ -289,15 +289,16 @@
 - Test/check:
   - [x] pandora_server/src/com/pandora/server/tests/NotificationDeliveryMysqlTest.java::roleChangeBackfillsOpenRequestAndDerivedReadingFollowsEligibility（任命段）
   - [x] pandora_server/src/com/pandora/server/tests/NotificationCorrectionServiceTest.java::backfillsOpenRequestForNewlyEligibleRecipient
-- Assertion scope: 任务相关既有通知按事件类型为合格者增补收件关系（deliveredAt=刷新时刻），已读与处理状态不被重置。
+- Assertion scope: 仅对开放审核/验收请求按当前合格审核人为新合格者增补收件关系（deliveredAt=刷新时刻），已读与处理状态不被重置；结果、评论与历史关联事件不因该人员变化重建收件关系。
+  - Coverage note：候选判定为「当前唯一审核人」的权威解析依赖 B 端口，落地前以发布合同同一候选枚举（canReview ∧ canView）代为输入，属未完成依赖（见 tasks.md 第 3 项）。
 
 #### Scenario: 任务变化刷新关联通知
 
 - Test/check:
-  - [x] pandora_server/src/com/pandora/server/tests/NotificationDeliveryMysqlTest.java::taskWritesRouteThroughCorrectionPortAndNeverBackfillTimePointEvents
-  - [x] pandora_server/src/com/pandora/server/tests/NotificationCorrectionServiceTest.java::relatedTargetHistoryIsBackfilledForNewAssociate
-  - [x] pandora_server/src/com/pandora/server/tests/NotificationCorrectionServiceTest.java::timePointEventsAreNeverBackfilled
-- Assertion scope: 任务创建/实际变更/关联/标签/状态变化的写命令在同一写事务末位经统一修正端口（OrganizationFactCorrection，D8）触达任务级刷新，自动补齐新合格者对相关目标的结果/评论事件（deliveredAt=刷新时刻、readAt 空）；时点型历史事件（ASSIGNED/CONTENT_UPDATED）不补投，只保留既有关系；重复触发不产生重复关系。
+  - [x] pandora_server/src/com/pandora/server/tests/NotificationDeliveryMysqlTest.java::taskWritesRouteThroughCorrectionPortWithoutRebuildingResultRelations
+  - [x] pandora_server/src/com/pandora/server/tests/NotificationCorrectionServiceTest.java::taskLevelRefreshRebuildsOnlyOpenRequestRelations
+  - [x] pandora_server/src/com/pandora/server/tests/NotificationCorrectionServiceTest.java::resultAndHistoryEventsAreNeverRebuiltForUsers
+- Assertion scope: 任务创建/实际变更/关联/标签/状态变化的写命令在同一写事务末位经统一修正端口（OrganizationFactCorrection，D8）触达任务级刷新，**只对本任务的开放审核/验收请求**按当前合格候选补建关系（deliveredAt=刷新时刻、readAt 空）；既有结果、评论与历史关联事件（含 TASK_ASSIGNED）不因任务变化重建收件关系——后来取得关联权者不收到历史结果/关联通知，TASK_ASSIGNED 只按发布合同投本次新增关联人；重复触发不产生重复关系。
 
 #### Scenario: 旧审核人移出有效集合
 
@@ -320,6 +321,12 @@
   - [x] pandora_server/src/com/pandora/server/tests/NotificationDeliveryMysqlTest.java::refreshPreservesDeletionProcessingMetadataAndNonReviewerRead（删除段）
 - Assertion scope: deletedAt 保留，不因重新具备资格而恢复可见；不插入重复关系绕过个人删除；其他收件人不受影响。
 
+#### Scenario: 个人删除关系幂等
+
+- Test/check:
+  - [x] pandora_server/src/com/pandora/server/tests/NotificationDeliveryMysqlTest.java::refreshPreservesDeletionProcessingMetadataAndNonReviewerRead（关系存在删除段 / 关系不存在删除段 / 重复删除段）
+- Assertion scope: 关系存在时写入本人 deletedAt；关系不存在时成功无操作——不报错、不建关系、不改通知事件或其他收件人关系；重复删除不改写删除时间；前端下一次请求中自然看不到该通知。
+
 #### Scenario: 幂等重放
 
 - Test/check:
@@ -341,7 +348,7 @@
 
 #### Scenario: 负责人顺延切换现有请求收件资格
 
-- Coverage note: 顺延为 B 的写命令（Q5）；A/B 落地后由本变更刷新入口在编排末位承接，同一开放请求的收件资格随当前唯一审核人切换。当前以任命/失权/恢复三段（roleChangeBackfillsOpenRequestAndDerivedReadingFollowsEligibility）覆盖等价的资格增减语义。
+- Coverage note: 顺延为 B 的写命令（未完成依赖，见 tasks.md 第 3 项）；A/B 落地后由本变更刷新入口在编排末位承接，同一开放请求的收件资格随当前唯一审核人切换。当前以任命/失权/恢复三段（roleChangeBackfillsOpenRequestAndDerivedReadingFollowsEligibility）覆盖等价的资格增减语义。
 
 ### Requirement: 归档不触发通知且访问沿用现有权限
 
