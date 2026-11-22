@@ -275,23 +275,58 @@ class OrganizationTaskNotificationSqliteTest {
     }
 
     @Test
-    @DisplayName("SQLite 真实事务：离职跨部门顺延到部门负责人并以创始人作为当前审核人")
+    @DisplayName("SQLite 真实事务：跨部门归属失效顺延到任务部门负责人并保留固定归属/请求/关联")
     void departureCrossDepartmentSuccessionUsesDepartmentLeader() {
         long versionsBefore = taskVersionCount(openTask.getId());
-        personnel.disable(adminFact(), employeeA.getId());
+        long relation = taskUsers.save(TaskUser.create(openTask.getId(), employeeB.getId())).getId();
+        long revisionBefore = openTask.getNotificationRevision();
+        long requestBefore = openTask.getActiveRequestNotificationId();
+
+        personnel.assignDepartment(founderFact(), employeeA.getId(), deptB.getDeptId());
 
         Task succeeded = tasks.findById(openTask.getId()).orElseThrow();
-        assertEquals(deptHeadA.getId(), succeeded.getResponsibleUserId(), "顺延到任务部门当前负责人");
+        assertEquals(deptHeadA.getId(), succeeded.getResponsibleUserId(), "跨部门失效后顺延到任务部门负责人");
+        assertEquals(deptA.getDeptId(), succeeded.getDepartmentId(), "任务所属部门固定不变");
+        assertEquals(employeeA.getId(), succeeded.getCreatorId(), "任务创建人固定不变");
+        assertEquals(TaskStatus.PENDING_REVIEW, succeeded.getStatus(), "状态不变");
+        assertEquals(requestBefore, succeeded.getActiveRequestNotificationId(), "现有请求轮次不变");
+        assertEquals(revisionBefore, succeeded.getNotificationRevision(), "通知轮次不变");
         assertEquals(versionsBefore + 1, taskVersionCount(openTask.getId()), "每次实际顺延只追加一条版本");
+        assertEquals(1, jdbc.queryForObject(
+                "select count(*) from task_user where id=? and disabled=0", Integer.class, relation),
+                "原普通关联保留");
         assertTrue(relationExists(openRequest.getId(), founder.getId()), "当前唯一审核人收到开放请求");
         assertTrue(relationExists(openRequest.getId(), teamLeadA.getId()),
                 "旧组长历史关系仍在库内，仅读取时退出");
         assertEquals(1, notifications.page(founder.getId(), 0, 20, InboxFilter.ALL, EventCategory.REVIEW).total());
         assertEquals(0, notifications.page(teamLeadA.getId(), 0, 20, InboxFilter.ALL, EventCategory.REVIEW).total());
-        assertTrue(relationExists(resultEvent.getId(), employeeA.getId()), "结果历史关系保留");
-        assertFalse(notifications.page(employeeA.getId(), 0, 20, InboxFilter.ALL, EventCategory.ALL).items()
-                .stream().anyMatch(item -> item.id() == resultEvent.getId()), "离职负责人失权后结果通知不可读");
+        assertEquals(ErrorCode.FORBIDDEN, assertThrows(ApiException.class,
+                () -> notifications.detail(employeeA.getId(), openRequest.getId())).getCode(),
+                "旧负责人读取退出");
+        assertEquals(ErrorCode.FORBIDDEN, assertThrows(ApiException.class,
+                () -> notifications.detail(teamLeadA.getId(), openRequest.getId())).getCode(),
+                "旧审核人读取退出");
         assertTrue(taskVersionCount(closedTask.getId()) == 0, "已完成任务不参与顺延");
+    }
+
+    @Test
+    @DisplayName("SQLite 真实事务：回池失效且部门负责人空缺时顺延创始人兜底")
+    void poolInvalidationFallsBackToFounderWhenDepartmentLeaderVacant() {
+        personnel.clearDepartmentLeader(founderFact(), deptA.getDeptId());
+        long versionsBefore = taskVersionCount(openTask.getId());
+
+        personnel.clearDepartment(founderFact(), employeeA.getId());
+
+        Task succeeded = tasks.findById(openTask.getId()).orElseThrow();
+        assertEquals(founder.getId(), succeeded.getResponsibleUserId(), "部门负责人空缺时创始人兜底");
+        assertEquals(deptA.getDeptId(), succeeded.getDepartmentId(), "任务所属部门固定不变");
+        assertEquals(employeeA.getId(), succeeded.getCreatorId(), "任务创建人固定不变");
+        assertEquals(TaskStatus.PENDING_REVIEW, succeeded.getStatus(), "状态不变");
+        assertEquals(versionsBefore + 1, taskVersionCount(openTask.getId()), "只追加一条顺延版本");
+        assertEquals(1, notifications.page(founder.getId(), 0, 20, InboxFilter.ALL, EventCategory.REVIEW).total());
+        assertEquals(ErrorCode.FORBIDDEN, assertThrows(ApiException.class,
+                () -> notifications.detail(employeeA.getId(), openRequest.getId())).getCode(),
+                "回池旧负责人读取退出");
     }
 
     @Test
@@ -402,6 +437,32 @@ class OrganizationTaskNotificationSqliteTest {
                 "未读统计与列表同源剔除");
         assertThrows(ApiException.class, () -> notifications.detail(employeeA.getId(), commentEvent.getId()),
                 "详情与列表同源拒绝");
+    }
+
+    @Test
+    @DisplayName("SQLite 真实 SQL：同数值 id 的日志评论不能冒充任务评论可用")
+    void sameNumericIdCommentOnJournalDoesNotSatisfyTaskCommentAvailability() {
+        jdbc.update("insert into journal(id,content,creator_id,business_date,disabled,created_at) "
+                        + "values(?,?,?,?,0,?)",
+                resultTask.getId(), "同号日志", employeeA.getId(),
+                java.sql.Date.valueOf("2026-11-23"), java.sql.Timestamp.from(NOW));
+        jdbc.update("insert into comment(comment,target_type,target_id,creator_id,created_at,disabled) "
+                        + "values(?,?,?,?,?,0)",
+                "日志评论", "JOURNAL", resultTask.getId(), employeeA.getId(),
+                java.sql.Timestamp.from(NOW));
+        long journalCommentId = jdbc.queryForObject("select max(comment_id) from comment", Long.class);
+        Notification mismatched = events.save(new Notification(
+                NotificationEventType.TASK_COMMENT_CREATED, "TASK", resultTask.getId(),
+                resultTask.getName(), resultTask.getNotificationRevision(), teamLeadA.getId(),
+                "A组长", NOW, journalCommentId, "跨类型评论"));
+        inbox.saveAll(List.of(new NotificationUser(mismatched.getId(), employeeA.getId(), NOW)));
+        long unreadBefore = notifications.unread(employeeA.getId()).unreadCount();
+
+        assertEquals(0, notifications.page(employeeA.getId(), 0, 20, InboxFilter.ALL,
+                EventCategory.COMMENT).total(), "targetType 不匹配的评论不得进入任务通知集合");
+        assertEquals(unreadBefore, notifications.unread(employeeA.getId()).unreadCount(),
+                "未读统计同样按 targetType 匹配");
+        assertThrows(ApiException.class, () -> notifications.detail(employeeA.getId(), mismatched.getId()));
     }
 
     private User user(String username, String realName, Position position, Integer departmentId,

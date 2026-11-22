@@ -27,14 +27,15 @@ public class NotificationInboxQueryRepository {
             WHERE u.notificationId = n.id AND u.userId = :user AND u.deletedAt IS NULL
               AND (:unreadOnly = false OR u.readAt IS NULL)
               AND n.eventType IN :types
-              AND (n.commentId IS NULL OR EXISTS (
-                SELECT cEvent.id FROM Comment cEvent
-                WHERE cEvent.id = n.commentId AND cEvent.targetId = n.targetId
-                  AND cEvent.legacyDisabled = false))
               AND (
                 (n.targetType = 'TASK' AND EXISTS (
                   SELECT t.id FROM Task t
                   WHERE t.id = n.targetId
+                    AND (n.commentId IS NULL OR EXISTS (
+                      SELECT cTaskEvent.id FROM Comment cTaskEvent
+                      WHERE cTaskEvent.id = n.commentId AND cTaskEvent.targetId = n.targetId
+                        AND cTaskEvent.targetType = com.pandora.server.schema.TargetType.TASK
+                        AND cTaskEvent.legacyDisabled = false))
                     AND EXISTS (SELECT d.id FROM Department d
                                 WHERE d.deptId = t.departmentId
                                   AND d.status = com.pandora.server.schema.RecordStatus.ENABLED)
@@ -62,6 +63,11 @@ public class NotificationInboxQueryRepository {
                 ))
                 OR (n.targetType = 'JOURNAL' AND :includeJournalComments = true
                     AND n.eventType IN :journalCommentTypes AND n.actorId <> :user
+                    AND (n.commentId IS NULL OR EXISTS (
+                      SELECT cJournalEvent.id FROM Comment cJournalEvent
+                      WHERE cJournalEvent.id = n.commentId AND cJournalEvent.targetId = n.targetId
+                        AND cJournalEvent.targetType = com.pandora.server.schema.TargetType.JOURNAL
+                        AND cJournalEvent.legacyDisabled = false))
                     AND EXISTS (
                       SELECT j.id FROM Journal j
                       WHERE j.id = n.targetId AND j.disabled = false
