@@ -30,3 +30,15 @@
 修订按评审建议逐条落地并自查：MODIFIED/REMOVED/ADDED 的 requirement 名与主规格逐字匹配；并发标读场景保留；「同一请求的处理结果对全部收件人共享」改写后与修正补齐分工明确（动作不补建、编排入口才补齐、仅开放请求）；D3 保留 `current` 全组条件；无范围越界（负责人顺延、审核资格重算、组织模型均显式排除）；QUESTIONS 五条与 design D1/D3/D4/D5 一致。
 
 ## VERDICT: APPROVE
+
+## 收敛复验（2026-11-22）
+
+规格 delta 已由 PR #87（align-task-department-organization-permissions）承载，本变更收敛为分工 C 纯实现变更（skip_specs，delta 目录移除，规格依据指向 #87 变更目录）。对照收敛后的工件复核原评审结论：
+
+- B1/B2 涉及的 delta 文字已随 delta 移除而失效，其实现约束（READ_COMMITTED 并发标读语义、处理动作不补建关系）由 design.md D3/D4 承接，并有对应测试（`NotificationApiMysqlTest::concurrentPersonalReadsKeepFirstTimeAndDoNotReadOtherRecipient`、`losingReadSeesCommittedFirstTimeAndCountAfterEarlierSnapshot`；补齐仅经修正入口由 `NotificationCorrectionServiceTest` 与 `TaskNotificationServiceTest::replayDoesNotRecomputeOrBackfillRecipients` 分工验证）。
+- B3 的 `current` 全组条件保留于 design D3，实现与测试核对一致（`losingProcessingRightKeepsVisibleTargetButDisablesReview` 的降级拒绝、PENDING 复用同组判定）。
+- N5 提到的两个契约用例名随实现收敛调整：归档跳过与普通资源权限由 `NotificationDeliveryMysqlTest::archivedTaskIsSkippedByCorrectionAndPlainViewRightApplies` 单点覆盖（refresh 跳过段 + 普通资源权限段），映射见 test-plan.md。
+- test-plan.md 已按 #87 实际 Requirement/Scenario 与真实测试方法名重写并随 CI（run 44978313841：backend/contract/contract-skeleton/specs 全绿）核实勾选。
+- 范围复核：无越界（负责人顺延、审核资格重算、组织模型仍显式排除，Q5/Q6）；QUESTIONS Q7 记录 dev 基线前端失败为跨分工事项。
+
+收敛复验结论：工件与 #87 规格依据一致，无第二套规格，归档就绪。

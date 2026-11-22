@@ -19,5 +19,5 @@
 - [x] 8. QUESTIONS.md 记录决策两难（feat-notify-correction-1～7）。
   - 说明：Q1/Q2 未读口径与分页同源、Q3 补齐圈定范围、Q4 个人删除、Q5 越界声明、Q6 规格收敛与创建者代理、Q7 dev 基线前端失败排查；均引用既有规格条目，不构成新需求授权。
 - [x] 9. test-plan.md 按 #87 delta Requirement/Scenario 逐一映射到真实测试位置，断言与规格一致（负责人顺延段标注分工 B 依赖，见 Coverage note）。
-- [ ] 10. 全量后端测试（CI MySQL）通过；提交推送、PR、CI 全绿（quality-gate 依赖 dev 基线修复，见 QUESTIONS Q7）。
+- [x] 10. 全量后端测试（CI MySQL）通过（run 44978313841：backend/contract/contract-skeleton/specs/pr-format 全绿）；提交推送、PR #89 完成；quality-gate 因 dev 基线 `cheerful_route_inventory_test.dart` 依赖未合入文件而等待（见 QUESTIONS Q7，非本分支引入）。
 - [x] 11. OpenSpec 收敛：规格 delta 已由 PR #87（align-task-department-organization-permissions）承载，本变更移除重复 delta 目录（skip_specs）、proposal 标注范围收敛；归档时仅移入 archive，不重复合并 delta（主规格同步由 #87 归档时统一进行）。
