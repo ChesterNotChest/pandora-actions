@@ -88,14 +88,15 @@ public interface UserRepository extends LogicalRepository<User, Long> {
 
     List<User> findByTeamIdOrderByIdAsc(Integer teamId);
 
-    @Query("select new com.pandora.server.requests.UserListRow(u.id,u.username,u.realName,u.position,u.phone,u.mbti,u.status,u.avatarPath,u.departmentId,u.teamId) from User u "
+    /** 按有效事实投影；历史失效引用不隐藏人员，也不在读取时写回。 */
+    @Query("select new com.pandora.server.requests.UserListRow(u.id,u.username,u.realName,u.position,u.phone,u.mbti,u.status,u.avatarPath, "
+            + "case when exists(select d.deptId from Department d where d.deptId=u.departmentId and d.status=com.pandora.server.schema.RecordStatus.ENABLED) then u.departmentId else null end, "
+            + "case when exists(select t.teamId from Team t, Department d where t.teamId=u.teamId and t.deptId=u.departmentId and d.deptId=t.deptId and t.status=com.pandora.server.schema.RecordStatus.ENABLED and d.status=com.pandora.server.schema.RecordStatus.ENABLED) then u.teamId else null end) from User u "
             + "where u.status = com.pandora.server.schema.AccountStatus.ENABLED "
-            + "and (:departmentId is null or u.departmentId = :departmentId) "
-            + "and (:teamId is null or u.teamId = :teamId) "
-            + "and (:pool = false or (u.departmentId is null and u.teamId is null)) "
+            + "and (:departmentId is null or (u.departmentId = :departmentId and exists(select d.deptId from Department d where d.deptId=u.departmentId and d.status=com.pandora.server.schema.RecordStatus.ENABLED))) "
+            + "and (:teamId is null or (u.teamId = :teamId and exists(select t.teamId from Team t, Department d where t.teamId=u.teamId and t.deptId=u.departmentId and d.deptId=t.deptId and t.status=com.pandora.server.schema.RecordStatus.ENABLED and d.status=com.pandora.server.schema.RecordStatus.ENABLED))) "
+            + "and (:pool = false or not exists(select d.deptId from Department d where d.deptId=u.departmentId and d.status=com.pandora.server.schema.RecordStatus.ENABLED)) "
             + "and u.position not in (com.pandora.server.schema.Position.ADMIN, com.pandora.server.schema.Position.FOUNDER) "
-            + "and (u.departmentId is null or exists(select d.deptId from Department d where d.deptId=u.departmentId and d.status=com.pandora.server.schema.RecordStatus.ENABLED)) "
-            + "and (u.teamId is null or exists(select t.teamId from Team t where t.teamId=u.teamId and t.deptId=u.departmentId and t.status=com.pandora.server.schema.RecordStatus.ENABLED)) "
             + "and (:keyword='' or lower(u.realName) like lower(concat('%',:keyword,'%')) escape '!' or lower(u.username) like lower(concat('%',:keyword,'%')) escape '!' or lower(coalesce(u.phone,'')) like lower(concat('%',:keyword,'%')) escape '!')")
     Page<UserListRow> findOrganizationMembers(@Param("departmentId") Integer departmentId,
             @Param("teamId") Integer teamId, @Param("pool") boolean pool,

@@ -54,7 +54,7 @@ public class OrganizationPersonnelService {
             lockPeopleAndOrganizations(Set.of(userId), Set.of(departmentId), Set.of());
             user = reference(userId); target = department(departmentId, actor);
             authorizeDepartment(actor, user, target);
-            ordinary(user); consistent(user);
+            ordinary(user); validateAssignmentSource(user);
             if (Objects.equals(user.getDepartmentId(), departmentId) && user.getTeamId() == null
                     && user.getPosition() == Position.STAFF && noSlots(userId)) return affiliation(user);
             AuditSnapshot before = AuditSnapshots.user(user);
@@ -91,10 +91,12 @@ public class OrganizationPersonnelService {
             id(userId, "userId"); id(teamId, "teamId"); permission.requireTeamBase(actor); begin();
             actor = current(actor); permission.requireTeamBase(actor);
             User user = reference(userId); Team target = team(teamId, actor);
+            department(target.getDeptId(), actor);
             authorizeTeam(actor, user, target);
             lockPeopleAndOrganizations(Set.of(userId), Set.of(target.getDeptId()), Set.of(teamId));
-            user = reference(userId); target = team(teamId, actor); authorizeTeam(actor, user, target);
-            ordinary(user); consistent(user);
+            user = reference(userId); target = team(teamId, actor);
+            department(target.getDeptId(), actor); authorizeTeam(actor, user, target);
+            ordinary(user); validateAssignmentSource(user);
             if (Objects.equals(user.getTeamId(), teamId)
                     && Objects.equals(user.getDepartmentId(), target.getDeptId())
                     && user.getPosition() == Position.STAFF && noSlots(userId)) return affiliation(user);
@@ -362,17 +364,18 @@ public class OrganizationPersonnelService {
     private void authorizeDepartment(UserFact actor, User u, Department target) {
         if (permission.isGlobal(actor)) return;
         permission.requireDepartmentBase(actor);
-        if (u.getDepartmentId() != null) requireManageDepartment(actor, department(u.getDepartmentId(), actor));
+        Department source = effectiveDepartment(u);
+        if (source != null) requireManageDepartment(actor, source);
         if (target != null) requireManageDepartment(actor, target);
     }
     private void authorizeTeam(UserFact actor, User u, Team target) {
         if (permission.isGlobal(actor)) return;
         Department td = department(target.getDeptId(), actor);
-        Department sd = u.getDepartmentId() == null ? null : department(u.getDepartmentId(), actor);
-        Team st = u.getTeamId() == null ? null : team(u.getTeamId(), actor);
+        Department sd = effectiveDepartment(u);
+        Team st = effectiveTeam(u, sd);
         if (!permission.canAssignTeam(actor, sd == null ? null : sd.getLeaderId(),
                 st == null ? null : st.getLeaderId(), td.getLeaderId(), target.getLeaderId(),
-                u.getDepartmentId() == null)) throw BusinessException.forbidden();
+                sd == null)) throw BusinessException.forbidden();
     }
     private void authorizeDepartmentOrOwnTeamAbsence(UserFact actor, User u) {
         if (actor.role() == Role.TEAM_LEAD && !permission.isGlobal(actor)) throw BusinessException.forbidden();
@@ -382,6 +385,22 @@ public class OrganizationPersonnelService {
         if (u.getPosition() == Position.ADMIN || u.getPosition() == Position.FOUNDER) {
             throw BusinessException.invalid("userId", "创始人和管理员不参与组织任命、分配或离职");
         }
+    }
+    /** 失效来源按候选池事实授权；原始字段仅由有权的显式分配覆盖。 */
+    private Department effectiveDepartment(User u) {
+        return u.getDepartmentId() == null ? null
+                : departments.findByDeptIdAndStatus(u.getDepartmentId(), RecordStatus.ENABLED).orElse(null);
+    }
+    private Team effectiveTeam(User u, Department department) {
+        if (department == null || u.getTeamId() == null) return null;
+        return teams.findByTeamIdAndStatus(u.getTeamId(), RecordStatus.ENABLED)
+                .filter(t -> Objects.equals(t.getDeptId(), department.getDeptId())).orElse(null);
+    }
+    private void validateAssignmentSource(User u) {
+        Department source = effectiveDepartment(u);
+        if (source == null || (u.getTeamId() != null && effectiveTeam(u, source) == null)) return;
+        // 来源本身有效时仍拒绝角色/负责人槽的矛盾；任命与读取不放宽。
+        consistent(u);
     }
     private void consistent(User u) {
         List<Integer> ds = departments.findDeptIdsByLeaderId(u.getId());
