@@ -73,6 +73,18 @@ class NotificationDeliveryRulesTest {
                 7L, "commenter", NOW, 55L, "summary");
     }
 
+    @Test void openRequestCandidateUsesCurrentReviewerAndSkipsMissingTask() {
+        Task task = task();
+        Notification request = new Notification(NotificationEventType.TASK_REVIEW_REQUESTED,
+                "TASK", 71L, "task", 1L, 7L, "editor", NOW, null, "summary");
+        when(tasks.findById(71L)).thenReturn(Optional.of(task));
+        when(permissions.currentReviewer(task)).thenReturn(Optional.of(9L));
+        org.junit.jupiter.api.Assertions.assertEquals(Optional.of(9L), rules.currentRequestReviewer(request));
+        when(tasks.findById(71L)).thenReturn(Optional.empty());
+        assertTrue(rules.currentRequestReviewer(request).isEmpty());
+        assertTrue(rules.currentRequestReviewer(resultEvent()).isEmpty());
+    }
+
     @Test void resultCandidatesExcludeCommentOnlyParticipants() {
         active(7L);
         when(targetAccess.canView(new UserFact(7L, Role.EMPLOYEE), TargetType.TASK, 71L)).thenReturn(true);

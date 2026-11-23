@@ -35,6 +35,7 @@ class JournalWallCard extends StatelessWidget {
     final AppTextStyles text = AppTheme.text(context);
 
     return PaperCard(
+      outerBorder: true,
       padding: const EdgeInsets.all(32),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,

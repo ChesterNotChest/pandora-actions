@@ -314,6 +314,14 @@ class _HistoryState extends State<AdminTaskHistoryPage> {
     ],
   );
   Widget _panel(String title, Widget content, {Widget? footer}) => PaperCard(
+    outerBorder: true,
+    color: AppTheme.colors(context).isAdminLight
+        ? (title == '版本时间线'
+              ? const Color(0xFFFBF4E2)
+              : title == '版本详情'
+              ? const Color(0xFFFBEFF3)
+              : null)
+        : null,
     padding: const EdgeInsets.all(12),
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,

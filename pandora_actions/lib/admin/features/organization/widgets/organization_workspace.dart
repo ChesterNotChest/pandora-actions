@@ -71,6 +71,24 @@ class _OrganizationWorkspaceState extends State<OrganizationWorkspace> {
   Timer? _feedbackTimer;
   String? _shownMessage;
   bool _showMessage = false;
+  final GlobalKey _workspaceKey = GlobalKey();
+  final OverlayPortalController _feedbackPortal = OverlayPortalController();
+  Rect? _workspaceBounds;
+
+  void _syncFeedbackOverlay(bool visible) {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final box = _workspaceKey.currentContext?.findRenderObject();
+      if (box is RenderBox && box.hasSize) {
+        final bounds = box.localToGlobal(Offset.zero) & box.size;
+        if (bounds != _workspaceBounds) {
+          setState(() => _workspaceBounds = bounds);
+        }
+      }
+      if (visible && !_feedbackPortal.isShowing) _feedbackPortal.show();
+      if (!visible && _feedbackPortal.isShowing) _feedbackPortal.hide();
+    });
+  }
 
   void _updateFeedback() {
     final message = widget.controller.actionMessage;
@@ -140,6 +158,10 @@ class _OrganizationWorkspaceState extends State<OrganizationWorkspace> {
         final hasBanners =
             widget.controller.refreshFailure != null ||
             widget.controller.actionFailure != null;
+        final isSubmitting = widget.controller.isSubmitting;
+        _syncFeedbackOverlay(
+          isSubmitting || hasBanners || widget.controller.actionMessage != null,
+        );
         final content = Column(
           key: OrganizationKeys.workspace,
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -149,13 +171,10 @@ class _OrganizationWorkspaceState extends State<OrganizationWorkspace> {
               onReturn: widget.onReturn,
               returnLabel: widget.returnLabel,
             ),
-            if (hasBanners) ...[
-              const SizedBox(height: AppSpace.sm),
-              _FeedbackBanners(controller: widget.controller),
-            ],
             const SizedBox(height: AppSpace.sm),
             Expanded(
               child: PaperCard(
+                outerBorder: true,
                 color: AppTheme.colors(context).isAdminLight
                     ? const Color(0xFFFEFEFE)
                     : AppTheme.colors(context).surface,
@@ -169,33 +188,50 @@ class _OrganizationWorkspaceState extends State<OrganizationWorkspace> {
             ),
           ],
         );
-        return Stack(
-          clipBehavior: Clip.none,
-          children: [
-            content,
-            Positioned(
-              right: 0,
-              top: -48,
-              child: organizationArchiveButton(context, widget.controller),
-            ),
-            if (widget.controller.actionMessage != null)
+        return OverlayPortal(
+          overlayLocation: OverlayChildLocation.rootOverlay,
+          controller: _feedbackPortal,
+          overlayChildBuilder: (context) => Stack(
+            children: [
               Positioned(
-                left: 0,
-                right: 0,
-                top: 50,
+                left: _workspaceBounds?.left ?? 0,
+                width:
+                    _workspaceBounds?.width ?? MediaQuery.sizeOf(context).width,
+                top: 25 + MediaQuery.paddingOf(context).top,
                 child: IgnorePointer(
-                  ignoring: !_showMessage,
+                  ignoring: !hasBanners && !isSubmitting && !_showMessage,
                   child: AnimatedOpacity(
-                    opacity: _showMessage ? 1 : 0,
+                    opacity: isSubmitting || hasBanners || _showMessage ? 1 : 0,
                     duration: const Duration(milliseconds: 300),
-                    child: _FeedbackBanners(
-                      controller: widget.controller,
-                      successOnly: true,
-                    ),
+                    child: isSubmitting
+                        ? Semantics(
+                            liveRegion: true,
+                            child: const OrganizationNoticeBlock(
+                              lines: ['正在处理，请稍候…'],
+                              compact: true,
+                            ),
+                          )
+                        : _FeedbackBanners(
+                            controller: widget.controller,
+                            successOnly: !hasBanners,
+                          ),
                   ),
                 ),
               ),
-          ],
+            ],
+          ),
+          child: Stack(
+            key: _workspaceKey,
+            clipBehavior: Clip.none,
+            children: [
+              content,
+              Positioned(
+                right: 0,
+                top: -48,
+                child: organizationArchiveButton(context, widget.controller),
+              ),
+            ],
+          ),
         );
       },
     );
@@ -219,16 +255,20 @@ class _WorkspaceBody extends StatelessWidget {
     if ((controller.phase == AsyncPhase.ready ||
             controller.phase == AsyncPhase.empty) &&
         controller.snapshot != null) {
-      return Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
+      return Stack(
         children: [
-          if (controller.isRefreshing) const _RefreshingLine(),
-          Expanded(
+          Positioned.fill(
             child: OrganizationAssignmentBoard(
               controller: controller,
               onOpenPersonnel: onOpenPersonnel,
             ),
           ),
+          if (controller.isRefreshing)
+            const Positioned(
+              top: 0,
+              right: 0,
+              child: IgnorePointer(child: _RefreshingLine()),
+            ),
         ],
       );
     }
@@ -364,6 +404,7 @@ class _ScopeBar extends StatelessWidget {
         ),
     ];
     return PaperCard(
+      outerBorder: true,
       key: OrganizationKeys.scopeBar,
       padding: const EdgeInsets.symmetric(
         horizontal: AppSpace.sm,

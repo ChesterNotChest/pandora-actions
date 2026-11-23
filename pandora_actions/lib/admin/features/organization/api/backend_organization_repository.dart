@@ -183,12 +183,14 @@ class BackendOrganizationRepository
 
   @override
   Future<OrganizationOverview> loadOverview() async {
-    final users = await _context.users.loadAll(refresh: true);
+    final (users, departments, teams) = await (
+      _context.users.loadAll(refresh: true),
+      _readAllDepartments(),
+      _readAllTeams(),
+    ).wait;
     if (users.any((u) => !u.hasAffiliationContract)) {
       throw AppFailure.malformedResponse(message: '组织归属信息不完整，请稍后重试。');
     }
-    final departments = await _readAllDepartments();
-    final teams = await _readAllTeams();
     OrgPerson mapPerson(AdminUserRecord user) => OrgPerson(
       id: '${user.id}',
       name: user.name,

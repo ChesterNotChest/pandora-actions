@@ -356,6 +356,7 @@ class _AdminPersonnelPageState extends State<AdminPersonnelPage> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
         PaperCard(
+          outerBorder: true,
           color: AppTheme.colors(context).sky,
           padding: const EdgeInsets.fromLTRB(24, 8, 24, 8),
           child: Column(
@@ -370,6 +371,7 @@ class _AdminPersonnelPageState extends State<AdminPersonnelPage> {
           child: PullToRefresh(
             onRefresh: _controller.refresh,
             child: PaperCard(
+              outerBorder: true,
               padding: const EdgeInsets.fromLTRB(24, 8, 24, 24),
               child: _buildContent(context),
             ),

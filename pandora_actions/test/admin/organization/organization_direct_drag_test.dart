@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pandora_actions/admin/features/organization/organization_models.dart';
@@ -22,6 +24,40 @@ void main() {
       await t.pumpAndSettle();
       expect(find.byType(AlertDialog), findsNothing);
     }
+
+    testWidgets('请求等待时显示处理中，成功后才更新位置', (t) async {
+      final r = _DelayedPlacementRepository();
+      await mount(t, r);
+      await move(t, personNoDepartment.name, 'org.header.departmentMember.d1');
+      expect(find.text('正在处理，请稍候…'), findsOneWidget);
+      expect(find.text('人员位置已更新。'), findsNothing);
+      expect(
+        r.overview!.snapshot.personOf(personNoDepartment.id)!.departmentId,
+        isNull,
+      );
+      r.release.complete();
+      await t.pumpAndSettle();
+      expect(find.text('人员位置已更新。'), findsOneWidget);
+      expect(
+        r.overview!.snapshot.personOf(personNoDepartment.id)!.departmentId,
+        'd1',
+      );
+    });
+
+    testWidgets('成功提示位于视口顶部并可关闭，主体位置不变', (t) async {
+      final r = BoardPlacementRepository();
+      await mount(t, r);
+      final tree = find.byKey(const ValueKey('org.drop.departmentMember.d1'));
+      final before = t.getTopLeft(tree);
+      await move(t, personNoDepartment.name, 'org.header.departmentMember.d1');
+      final feedback = find.byKey(const ValueKey('org.feedback'));
+      expect(feedback, findsOneWidget);
+      expect(t.getTopLeft(feedback).dy, closeTo(25, 1));
+      expect(t.getTopLeft(tree), before);
+      await t.tap(find.byTooltip('关闭提示'));
+      await t.pump();
+      expect(find.byKey(const ValueKey('org.feedback')), findsNothing);
+    });
 
     testWidgets('嵌套层级与同人部门团队跨部门回池', (t) async {
       final r = BoardPlacementRepository();
@@ -202,4 +238,13 @@ void main() {
       expect(r.overview!.snapshot.teamOf('t1')!.leader!.id, personLead1.id);
     });
   });
+}
+
+class _DelayedPlacementRepository extends BoardPlacementRepository {
+  final Completer<void> release = Completer<void>();
+  @override
+  Future<void> placePerson(String id, OrgPlacement target) async {
+    await release.future;
+    await super.placePerson(id, target);
+  }
 }

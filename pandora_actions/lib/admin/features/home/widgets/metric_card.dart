@@ -33,6 +33,7 @@ class MetricCard extends StatelessWidget {
     final bool refreshing = isRefreshing && state.isReady;
 
     return PaperCard(
+      outerBorder: true,
       color: <Color>[
         AppTheme.colors(context).sky,
         AppTheme.colors(context).butter,

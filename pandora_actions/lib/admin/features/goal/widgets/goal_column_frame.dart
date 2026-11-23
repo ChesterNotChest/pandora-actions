@@ -34,6 +34,7 @@ class GoalColumnFrame extends StatelessWidget {
     final colors = AppTheme.colors(context);
     final text = AppTheme.text(context);
     return PaperCard(
+      outerBorder: true,
       color: title == '目标池'
           ? colors.butter
           : colors.isAdminLight

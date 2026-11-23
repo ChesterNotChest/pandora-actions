@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pandora_actions/admin/features/api/admin_api_context.dart';
 import 'package:pandora_actions/admin/features/organization/api/backend_organization_repository.dart';
@@ -34,6 +36,23 @@ void main() {
     'responsibleUserId': 4,
     'detail': '历史正文',
   };
+
+  test('人员、部门和团队首屏并行读取', () async {
+    final release = Completer<void>();
+    backend.handler = (request) async {
+      await release.future;
+      return ok(page([]));
+    };
+    final loading = repository.loadOverview();
+    await Future<void>.delayed(const Duration(milliseconds: 50));
+    expect(
+      backend.requests.map((r) => r.url.path),
+      containsAll(['/api/users', '/api/departments', '/api/teams']),
+    );
+    expect(backend.requests.where((r) => r.url.path == '/api/users').length, 2);
+    release.complete();
+    await loading;
+  });
 
   test('loadsSingleAffiliationAndCallsCommands', () async {
     backend.handler = (request) async {

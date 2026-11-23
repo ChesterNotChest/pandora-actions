@@ -63,7 +63,6 @@ public class OrganizationFactCorrectionService implements OrganizationFactCorrec
     public void userFactChanged(Collection<Long> userIds, long actorId) {
         Set<Long> distinct = distinct(userIds);
         succeedAffectedTasks(distinct, actorId);
-        notifications.refreshForUsers(distinct);
         // 变更用户之外的新合格者：对全部开放请求事件按当前事实重判，覆盖调岗/任命后
         // 新获得审核资格的上级；规模受开放请求数约束，不做全库历史重算。
         notifications.refreshOpenRequestsForCurrentEligible();
@@ -74,9 +73,7 @@ public class OrganizationFactCorrectionService implements OrganizationFactCorrec
     public void userDeparted(long userId, long actorId) {
         Set<Long> distinct = Set.of(userId);
         succeedAffectedTasks(distinct, actorId);
-        // 离职用户由刷新入口按在职事实跳过补齐；其余在职人员中当前仍合格者
-        // 对开放请求事件补齐（如原审核人离职后当前唯一审核人切换到上级）。
-        notifications.refreshForUser(userId);
+        // 对开放请求的当前审核人补齐（如原审核人离职后切换到上级）。
         notifications.refreshOpenRequestsForCurrentEligible();
     }
 
@@ -95,7 +92,6 @@ public class OrganizationFactCorrectionService implements OrganizationFactCorrec
         Set<Long> userIds = distinct(change.userIds());
         long actorId = triggerActor(userIds);
         succeedAffectedTasks(userIds, actorId);
-        notifications.refreshForUsers(userIds);
         // 部门/团队负责人或成员变化会影响当前唯一审核人；对开放请求统一按当前事实重判。
         // 归档部门任务由普通 getter 排除，修正不会对归档任务写关系或版本。
         notifications.refreshOpenRequestsForCurrentEligible();

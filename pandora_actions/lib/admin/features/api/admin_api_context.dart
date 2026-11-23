@@ -98,51 +98,63 @@ class AdminUserDirectory {
   }
 
   Future<List<AdminUserRecord>> _loadAll() async {
+    final groups = await Future.wait([
+      _loadStatus('ENABLED'),
+      _loadStatus('DISABLED'),
+    ]);
     final byId = <int, AdminUserRecord>{};
-    for (final status in const <String>['ENABLED', 'DISABLED']) {
-      var page = 0;
-      while (true) {
-        final data = await adminContractRequest(
-          _api,
-          'GET',
-          '/api/users',
-          parameters: {'page': page, 'size': pageSize, 'status': status},
-        );
-        final result = asJsonMap(data);
-        final last = result['last'];
-        if (last is! bool) {
-          throw AppFailure.malformedResponse(message: '人员目录缺少末页标记，无法安全翻页。');
-        }
-        for (final value in asJsonList(result['items'] ?? [])) {
-          final item = asJsonMap(value);
-          final id = requireInt(item['userId'], label: '用户标识');
-          final name = optionalString(item['realName']);
-          byId[id] = AdminUserRecord(
-            id: id,
-            username: item['username'] as String? ?? '',
-            name: name ?? item['username'] as String? ?? '$id',
-            positionName: item['position'] as String?,
-            statusName: item['status'] as String?,
-            departmentId: item['departmentId'] == null
-                ? null
-                : requireInt(item['departmentId'], label: '部门标识'),
-            teamId: item['teamId'] == null
-                ? null
-                : requireInt(item['teamId'], label: '团队标识'),
-            hasAffiliationContract:
-                item.containsKey('departmentId') && item.containsKey('teamId'),
-          );
-        }
-        if (last) break;
-        page += 1;
-        if (page > 1000) {
-          throw AppFailure.malformedResponse(message: '人员目录翻页次数异常，无法确认真实末页。');
-        }
+    for (final group in groups) {
+      for (final user in group) {
+        byId[user.id] = user;
       }
     }
     final records = byId.values.toList(growable: false)
       ..sort((a, b) => a.id.compareTo(b.id));
     return List<AdminUserRecord>.unmodifiable(records);
+  }
+
+  Future<List<AdminUserRecord>> _loadStatus(String status) async {
+    final byId = <int, AdminUserRecord>{};
+    var page = 0;
+    while (true) {
+      final data = await adminContractRequest(
+        _api,
+        'GET',
+        '/api/users',
+        parameters: {'page': page, 'size': pageSize, 'status': status},
+      );
+      final result = asJsonMap(data);
+      final last = result['last'];
+      if (last is! bool) {
+        throw AppFailure.malformedResponse(message: '人员目录缺少末页标记，无法安全翻页。');
+      }
+      for (final value in asJsonList(result['items'] ?? [])) {
+        final item = asJsonMap(value);
+        final id = requireInt(item['userId'], label: '用户标识');
+        final name = optionalString(item['realName']);
+        byId[id] = AdminUserRecord(
+          id: id,
+          username: item['username'] as String? ?? '',
+          name: name ?? item['username'] as String? ?? '$id',
+          positionName: item['position'] as String?,
+          statusName: item['status'] as String?,
+          departmentId: item['departmentId'] == null
+              ? null
+              : requireInt(item['departmentId'], label: '部门标识'),
+          teamId: item['teamId'] == null
+              ? null
+              : requireInt(item['teamId'], label: '团队标识'),
+          hasAffiliationContract:
+              item.containsKey('departmentId') && item.containsKey('teamId'),
+        );
+      }
+      if (last) break;
+      page += 1;
+      if (page > 1000) {
+        throw AppFailure.malformedResponse(message: '人员目录翻页次数异常，无法确认真实末页。');
+      }
+    }
+    return byId.values.toList(growable: false);
   }
 
   /// 当前可参与组织维护的候选人员（在职）。
