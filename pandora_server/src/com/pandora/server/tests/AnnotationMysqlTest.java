@@ -13,6 +13,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import com.pandora.server.repositories.TagRepository;
+import com.pandora.server.repositories.TagTargetRepository;
 import org.springframework.http.MediaType;
 import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -46,6 +47,7 @@ class AnnotationMysqlTest {
     @Autowired MockMvc http;
     @Autowired JournalReader journals;
     @MockitoSpyBean TagRepository tagRepository;
+    @MockitoSpyBean TagTargetRepository tagTargetRepository;
     @MockitoBean JournalReportPort reports;
 
     private long journal(PermissionEvaluator.UserFact owner) {
@@ -231,10 +233,27 @@ class AnnotationMysqlTest {
     }
     @Test void identicalNumericTaskAndJournalIdsHaveSeparateCommentThreads() {
         var owner = users.create(Role.ADMIN);
-        long id = owner.id();
-        jdbc.update("insert into journal(id,content,creator_id,business_date,disabled) values(?,?,?,?,false)",id,"同号日志",owner.id(),dates.today());
-        jdbc.update("insert into task(id,name,creator_id,start_time,end_time,status,created_time,disabled) "
-                + "values(?,?,?,'2026-10-01','2026-11-01','IN_PROGRESS','2026-10-01',false)",id,"同号任务",owner.id());
+        // 当前任务模型不再有独立 disabled；同号目标用真实任务行 + 有效部门，
+        // 仍只验证 task/journal 两个目标线程按 TargetType 隔离。
+        TestDatabaseFixtures.upsertUser(jdbc, owner.id(),
+                "annotation-same-id-" + owner.id(), "同号管理员", "管理员");
+        long id = Math.max(
+                jdbc.queryForObject("select coalesce(max(id), 0) from journal", Long.class),
+                jdbc.queryForObject("select coalesce(max(id), 0) from task", Long.class)) + 1;
+        int departmentId = jdbc.queryForObject(
+                "select coalesce(max(dept_id), 0) + 1 from department", Integer.class);
+        jdbc.update("insert into department(dept_id, dept_name, status, created_at, updated_at) "
+                        + "values (?, ?, 'ENABLED', current_timestamp(3), current_timestamp(3))",
+                departmentId, "同号任务部门-" + id);
+        jdbc.update("insert into journal(id,content,creator_id,business_date,disabled) values(?,?,?,?,false)",
+                id, "同号日志", owner.id(), dates.today());
+        jdbc.update("""
+                insert into task(id, name, detail, creator_id, department_id, responsible_user_id,
+                                 start_time, end_time, status, all_day, effective_end_time,
+                                 notification_revision, created_time)
+                values (?, ?, ?, ?, ?, ?, '2026-10-01', '2026-11-01', 'IN_PROGRESS', false,
+                        '2026-11-01', 0, '2026-10-01')
+                """, id, "同号任务", "同号任务详情", owner.id(), departmentId, owner.id());
         comments.create(owner,new CommentWrite(TargetType.TASK,id,"任务讨论"));
         comments.create(owner,new CommentWrite(TargetType.JOURNAL,id,"日志讨论"));
         assertEquals(List.of("任务讨论"),comments.page(owner,TargetType.TASK,id,0,20).items().stream().map(CommentView::comment).toList());
@@ -491,11 +510,11 @@ class AnnotationMysqlTest {
                     LocalDateTime.of(2026,10,1,0,0),LocalDateTime.of(2026,11,1,0,0),List.of())).task().id();
             tags.mark(owner,TargetType.TASK,id,label.tagId(),true); ids.add(id);
         }
-        org.mockito.Mockito.clearInvocations(tagRepository);
+        org.mockito.Mockito.clearInvocations(tagTargetRepository);
         var page = tasks.list(owner.id(),null,keyword,null,null,0,20);
         assertEquals(3,page.items().size());
         assertTrue(page.items().stream().allMatch(row -> row.tags().equals(List.of(label))));
-        org.mockito.Mockito.verify(tagRepository,org.mockito.Mockito.times(1)).forTargets(
+        org.mockito.Mockito.verify(tagTargetRepository,org.mockito.Mockito.times(1)).forTargets(
                 org.mockito.ArgumentMatchers.eq(TargetType.TASK),
                 org.mockito.ArgumentMatchers.argThat(actual -> actual.size()==3 && actual.containsAll(ids)));
     }
@@ -514,19 +533,19 @@ class AnnotationMysqlTest {
                 long id = journal(owner); ids.add(id);
                 if (i != 2) tags.mark(owner, TargetType.JOURNAL, id, label.tagId(), true);
             }
-            org.mockito.Mockito.clearInvocations(tagRepository);
+            org.mockito.Mockito.clearInvocations(tagTargetRepository);
             var page = journals.subordinates(reader, dates.today(), dates.today(), keyword, 0, 20);
             assertEquals(3, page.items().size());
             assertEquals(2, page.items().stream().filter(row -> row.tags().equals(List.of(label))).count());
             assertEquals(1, page.items().stream().filter(row -> row.tags().isEmpty()).count());
-            org.mockito.Mockito.verify(tagRepository, org.mockito.Mockito.times(1)).forTargets(
+            org.mockito.Mockito.verify(tagTargetRepository, org.mockito.Mockito.times(1)).forTargets(
                     org.mockito.ArgumentMatchers.eq(TargetType.JOURNAL),
                     org.mockito.ArgumentMatchers.argThat(actual -> actual.size() == 3 && actual.containsAll(ids)));
-            org.mockito.Mockito.clearInvocations(tagRepository);
+            org.mockito.Mockito.clearInvocations(tagTargetRepository);
             assertTrue(journals.subordinates(reader, dates.today(), dates.today(), keyword, 10, 20).items().isEmpty());
-            org.mockito.Mockito.verifyNoInteractions(tagRepository);
+            org.mockito.Mockito.verifyNoInteractions(tagTargetRepository);
             org.mockito.Mockito.doThrow(new org.springframework.dao.DataAccessResourceFailureException("batch unavailable"))
-                    .when(tagRepository).forTargets(org.mockito.ArgumentMatchers.eq(TargetType.JOURNAL),
+                    .when(tagTargetRepository).forTargets(org.mockito.ArgumentMatchers.eq(TargetType.JOURNAL),
                             org.mockito.ArgumentMatchers.anyList());
             assertThrows(org.springframework.dao.DataAccessResourceFailureException.class,
                     () -> journals.subordinates(reader, dates.today(), dates.today(), keyword, 0, 20));

@@ -9,7 +9,6 @@ import com.pandora.server.schema.Position;
 import com.pandora.server.schema.User;
 import com.pandora.server.services.BusinessException;
 import com.pandora.server.services.PermissionService;
-import com.pandora.server.services.RelationReadGate;
 import com.pandora.server.services.UserService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -57,12 +56,15 @@ class UserActiveCountHttpTest {
         };
         PermissionService permissions = new PermissionService(
                 new MatrixRolePermissions(), actors, new UserFactsAdapter(users));
-        UserService userService = new UserService(users, permissions, ignored -> { },
-                new FakeUserAffiliationFacts(), ignored -> { },
-                new FakeUserDepartureRelations(), TestBusinessDate.configured());
-        RelationReadGate readGate = org.mockito.Mockito.mock(RelationReadGate.class);
+        UserService userService = new UserService(users,
+                permissions,
+                ignored -> { },
+                new FakeUserAffiliationFacts(),
+                ignored -> { },
+                TestOrganizationPersonnel.service(users, ignored -> { }, ignored -> { }, new FakeUserDepartureRelations()),
+                TestBusinessDate.configured());
         mvc = MockMvcBuilders.standaloneSetup(
-                        new UserController(permissions, userService, readGate))
+                        new UserController(permissions, userService))
                 .setControllerAdvice(new GlobalExceptionHandler())
                 .build();
     }

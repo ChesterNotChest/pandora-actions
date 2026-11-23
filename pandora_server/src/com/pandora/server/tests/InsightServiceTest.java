@@ -15,6 +15,7 @@ import com.pandora.server.services.CurrentJournalReader;
 import com.pandora.server.services.ExternalModelClient;
 import com.pandora.server.services.InsightRetryService;
 import com.pandora.server.services.InsightService;
+import com.pandora.server.services.OrganizationHierarchy;
 import com.pandora.server.services.PermissionEvaluator.UserFact;
 import com.pandora.server.services.ReportAttemptLog;
 import org.junit.jupiter.api.BeforeEach;
@@ -129,6 +130,8 @@ class InsightServiceTest {
     private final ControlledExecutor executor = new ControlledExecutor();
     private final BusinessDate businessDate = new BusinessDate(
             Clock.fixed(Instant.parse("2026-10-15T16:15:00Z"), ZoneOffset.UTC), "+08:00");
+    private final FakeTaskOrganizationFacts organization = new FakeTaskOrganizationFacts();
+    private final OrganizationHierarchy hierarchy = new OrganizationHierarchy(organization);
 
     private StubModelClient model;
     private InsightService insight;
@@ -138,8 +141,10 @@ class InsightServiceTest {
     @BeforeEach
     void setUp() {
         model = new StubModelClient(VALID_OUTPUT);
-        insight = new InsightService(reports, users, new UserFactsAdapter(users),
-                TestPermissions.forUsers(users), model, attemptLog, businessDate, currentJournals,
+        organization.reset().department(10, null, true);
+        insight = new InsightService(reports, users, new UserFactsAdapter(users, null, hierarchy),
+                TestPermissions.forUsers(users, hierarchy), model, attemptLog, businessDate,
+                currentJournals,
                 new com.pandora.server.services.ReportJournalContext(mock(com.pandora.server.services.TaskService.class)));
         dispatcher = new AsyncReportGenerationService(insight, attemptLog, executor);
         retryService = new InsightRetryService(insight, dispatcher, attemptLog, currentJournals, businessDate);
@@ -152,6 +157,11 @@ class InsightServiceTest {
         user.setBirthday(LocalDate.of(1996, 3, 1));
         user.setMbti("INFP");
         users.save(user);
+        Integer department = switch (position) {
+            case STAFF, TEAM_LEAD -> 10;
+            case ADMIN, FOUNDER, DEPT_HEAD -> null;
+        };
+        organization.person(user.getId(), position.role(), true, department, null);
         return user;
     }
 
@@ -249,7 +259,7 @@ class InsightServiceTest {
         User holder = givenUser("context-failure", Position.STAFF);
         var context = mock(com.pandora.server.services.ReportJournalContext.class);
         when(context.build(anyLong(), any())).thenThrow(new DataAccessResourceFailureException("PRIVATE_DB_DETAIL"));
-        insight = new InsightService(reports, users, new UserFactsAdapter(users), TestPermissions.forUsers(users),
+        insight = new InsightService(reports, users, new UserFactsAdapter(users, null, hierarchy), TestPermissions.forUsers(users, hierarchy),
                 model, attemptLog, businessDate, currentJournals, context);
         BusinessException error = assertThrows(BusinessException.class, () -> generate(holder, "原文"));
         assertEquals("INTERNAL_ERROR", error.code());
@@ -872,8 +882,8 @@ class InsightServiceTest {
         givenFailure(holder);
         givenCurrentJournal(holder, "原文");
 
-        InsightService restarted = new InsightService(reports, users, new UserFactsAdapter(users),
-                TestPermissions.forUsers(users), model, new ReportAttemptLog(attempts),
+        InsightService restarted = new InsightService(reports, users, new UserFactsAdapter(users, null, hierarchy),
+                TestPermissions.forUsers(users, hierarchy), model, new ReportAttemptLog(attempts),
                 businessDate, currentJournals,
                 new com.pandora.server.services.ReportJournalContext(mock(com.pandora.server.services.TaskService.class)));
 

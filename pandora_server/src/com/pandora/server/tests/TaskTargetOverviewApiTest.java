@@ -66,13 +66,15 @@ class TaskTargetOverviewApiTest {
         User user = target(AccountStatus.ENABLED);
         when(users.findById(TARGET)).thenReturn(Optional.of(user));
         when(permission.canViewPersonCalendar(ACTOR, TARGET)).thenReturn(true);
-        when(permission.viewScope(ACTOR)).thenReturn(new TaskPermission.TaskViewScope(
-                false, true, List.of(ACTOR), List.of(ACTOR)));
+        when(permission.targetAssociationScope(TARGET))
+                .thenReturn(TaskPermission.TargetAssociationScope.department(10));
+        when(permission.viewScope(ACTOR)).thenReturn(TaskPermission.TaskViewScope.self(ACTOR, 10));
     }
 
     private void counts(long completed, long executable) {
-        when(tasks.countTargetTasksInWindow(anyCollection(), eq(Long.valueOf(TARGET)), any(), any(),
-                anyBoolean(), anyCollection(), anyCollection()))
+        when(tasks.countTargetTasksInWindow(anyCollection(), eq(Long.valueOf(TARGET)),
+                anyBoolean(), anyBoolean(), any(), any(), any(),
+                anyBoolean(), anyBoolean(), anyBoolean(), anyBoolean(), anyBoolean(), any(), anyCollection(), any()))
                 .thenAnswer(invocation -> {
                     Collection<?> statuses = invocation.getArgument(0);
                     return statuses.size() == 1 ? completed : executable;
@@ -160,8 +162,9 @@ class TaskTargetOverviewApiTest {
         ArgumentCaptor<Instant> from = ArgumentCaptor.forClass(Instant.class);
         ArgumentCaptor<Instant> to = ArgumentCaptor.forClass(Instant.class);
         verify(tasks, times(4)).countTargetTasksInWindow(anyCollection(),
-                eq(Long.valueOf(TARGET)), from.capture(), to.capture(),
-                anyBoolean(), anyCollection(), anyCollection());
+                eq(Long.valueOf(TARGET)), anyBoolean(), anyBoolean(), any(),
+                from.capture(), to.capture(),
+                anyBoolean(), anyBoolean(), anyBoolean(), anyBoolean(), anyBoolean(), any(), anyCollection(), any());
         assertEquals(Instant.parse("2026-09-30T16:00:00Z"), from.getAllValues().get(0));
         assertEquals(Instant.parse("2026-10-31T16:00:00Z"), to.getAllValues().get(0));
         assertTrue(from.getAllValues().stream()

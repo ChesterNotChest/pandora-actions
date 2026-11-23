@@ -13,7 +13,9 @@ public record TaskListRow(
         Instant startTime,
         Instant endTime,
         Instant createdTime,
-        boolean allDay
+        boolean allDay,
+        Integer departmentId,
+        Long responsibleUserId
 ) {
     public static TaskListRow of(Task value) {
         return new TaskListRow(
@@ -24,6 +26,8 @@ public record TaskListRow(
                 value.getStartTime(),
                 value.getEndTime(),
                 value.getCreatedTime(),
-                value.isAllDay());
+                value.isAllDay(),
+                value.getDepartmentId(),
+                value.getResponsibleUserId());
     }
 }

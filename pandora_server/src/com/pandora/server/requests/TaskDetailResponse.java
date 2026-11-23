@@ -30,6 +30,8 @@ public record TaskDetailResponse(
         String detail,
         TaskStatus status,
         long creatorId,
+        Integer departmentId,
+        long responsibleUserId,
         Instant startTime,
         Instant endTime,
         Instant completedTime,
@@ -48,25 +50,29 @@ public record TaskDetailResponse(
         boolean reviewEligible
 ) {
     public TaskDetailResponse(long id, String name, String detail, TaskStatus status,
-                              long creatorId, Instant startTime, Instant endTime, Instant completedTime,
+                              long creatorId, Integer departmentId, long responsibleUserId,
+                              Instant startTime, Instant endTime, Instant completedTime,
                               Instant createdTime, List<Long> assigneeIds) {
-        this(id, name, detail, status, creatorId, startTime, endTime, completedTime,
-                createdTime, assigneeIds, List.of(), false, false);
+        this(id, name, detail, status, creatorId, departmentId, responsibleUserId,
+                startTime, endTime, completedTime, createdTime, assigneeIds, List.of(), false, false);
     }
 
     /** 兼容已有测试与装配：不带全天标记、但已带标签。 */
     public TaskDetailResponse(long id, String name, String detail, TaskStatus status,
-                              long creatorId, Instant startTime, Instant endTime, Instant completedTime,
+                              long creatorId, Integer departmentId, long responsibleUserId,
+                              Instant startTime, Instant endTime, Instant completedTime,
                               Instant createdTime, List<Long> assigneeIds, List<TagView> tags) {
-        this(id, name, detail, status, creatorId, startTime, endTime, completedTime,
-                createdTime, assigneeIds, tags, false, false);
+        this(id, name, detail, status, creatorId, departmentId, responsibleUserId,
+                startTime, endTime, completedTime, createdTime, assigneeIds, tags, false, false);
     }
 
     /** 兼容已有测试与装配：带全天标记、不带审核投影。 */
     public TaskDetailResponse(long id, String name, String detail, TaskStatus status,
-                              long creatorId, Instant startTime, Instant endTime, Instant completedTime,
-                              Instant createdTime, List<Long> assigneeIds, List<TagView> tags, boolean allDay) {
-        this(id, name, detail, status, creatorId, startTime, endTime, completedTime,
-                createdTime, assigneeIds, tags, allDay, false);
+                              long creatorId, Integer departmentId, long responsibleUserId,
+                              Instant startTime, Instant endTime, Instant completedTime,
+                              Instant createdTime, List<Long> assigneeIds, List<TagView> tags,
+                              boolean allDay) {
+        this(id, name, detail, status, creatorId, departmentId, responsibleUserId,
+                startTime, endTime, completedTime, createdTime, assigneeIds, tags, allDay, false);
     }
 }

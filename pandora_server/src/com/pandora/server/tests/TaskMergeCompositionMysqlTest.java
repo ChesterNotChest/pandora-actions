@@ -143,43 +143,33 @@ class TaskMergeCompositionMysqlTest {
     void realModulesComposeAcrossOrganizationAndTasks() throws Exception {
         // ── 用户、部门归属与负责人团队 ──────────────────────────────
         int deptId = postJson("/api/departments", admin,
-                Map.of("deptName", "合并测试部-" + suffix, "leaderId", departmentHead), 201)
+                Map.of("deptName", "合并测试部-" + suffix), 201)
                 .path("data").path("deptId").asInt();
 
-        addDepartmentRelation(departmentHead, deptId);
+        putJson("/api/departments/"+deptId+"/leader",admin,Map.of("userId",departmentHead),200);
         addDepartmentRelation(teamLead, deptId);
         addDepartmentRelation(employee, deptId);
 
         int teamId = postJson("/api/teams", admin,
                 Map.of("teamName", "合并测试队-" + suffix,
-                        "deptId", deptId, "leaderId", teamLead), 201)
+                        "deptId", deptId), 201)
                 .path("data").path("teamId").asInt();
 
+        putJson("/api/teams/"+teamId+"/leader",admin,Map.of("userId",teamLead),200);
         JsonNode teamDetail = getJson("/api/teams/" + teamId, admin, 200);
         assertThat(teamDetail.path("data").path("leaderId").asLong()).isEqualTo(teamLead);
         assertThat(teamDetail.path("data").path("leaderName").asText()).isEqualTo("合并团队长");
 
-        // ── 增删团队成员与移除部门归属保护 ──────────────────────────
-        postJson("/api/teams/" + teamId + "/members", teamLead,
-                Map.of("userId", employee), 200);
-        assertThat(teamMemberRows(teamId, employee)).isEqualTo(1);
-
-        mvc.perform(delete("/api/user-departments")
-                        .header("Authorization", token(admin))
-                        .param("userId", String.valueOf(employee))
-                        .param("deptId", String.valueOf(deptId)))
-                .andExpect(status().isBadRequest());
-        assertThat(departmentRelationStatus(employee, deptId)).isEqualTo("ENABLED");
-
-        deleteJson("/api/teams/" + teamId + "/members/" + employee, teamLead, 200);
-        assertThat(teamMemberRows(teamId, employee)).isZero();
-        // 移除成员关系按两端标识物理删除；目标有效关系不存在时返回 NOT_FOUND，不幂等成功。
-        deleteJson("/api/teams/" + teamId + "/members/" + employee, teamLead, 404);
-        assertThat(teamMemberRows(teamId, employee)).isZero();
-
-        deleteJson("/api/user-departments?userId=" + employee + "&deptId=" + deptId,
-                admin, 200);
-        assertThat(departmentRelationStatus(employee, deptId)).isEqualTo("DISABLED");
+        putJson("/api/users/"+employee+"/team",teamLead,Map.of("teamId",teamId),200);
+        assertThat(teamMemberRows(teamId,employee)).isEqualTo(1);
+        deleteJson("/api/users/"+employee+"/department",admin,200);
+        assertThat(teamMemberRows(teamId,employee)).isZero();
+        assertThat(departmentRelationStatus(employee,deptId)).isEqualTo("DISABLED");
+        putJson("/api/users/"+employee+"/team",admin,Map.of("teamId",teamId),200);
+        deleteJson("/api/users/"+employee+"/team",teamLead,200);
+        deleteJson("/api/users/"+employee+"/team",admin,200);
+        assertThat(teamMemberRows(teamId,employee)).isZero();
+        assertThat(departmentRelationStatus(employee,deptId)).isEqualTo("ENABLED");
 
         // ── 任务关联人 hie 查看与候选分页 total ─────────────────────
         long firstTask = createTask(employee, "关联任务一-" + suffix, teamLead,
@@ -247,8 +237,9 @@ class TaskMergeCompositionMysqlTest {
     @DisplayName("高职位创建者的任务仅因有效下级关联可见，详情与通用列表 SQL 同源")
     void associationMakesHigherCreatorTaskVisibleInGeneralList() throws Exception {
         int deptId = postJson("/api/departments", admin,
-                Map.of("deptName", "关联范围部-"+suffix,"leaderId",departmentHead),201)
+                Map.of("deptName", "关联范围部-"+suffix),201)
                 .path("data").path("deptId").asInt();
+        putJson("/api/departments/"+deptId+"/leader",admin,Map.of("userId",departmentHead),200);
         addDepartmentRelation(employee,deptId);
         long related = createTask(admin, "高职位关联任务-" + suffix,
                 employee, "2026-12-05T18:00:00");
@@ -308,7 +299,7 @@ class TaskMergeCompositionMysqlTest {
     }
 
     @Test
-    @DisplayName("团队/部门删除：同一事务停用 user_team，手动移除仍走物理删除")
+    @DisplayName("团队删除保留部门；部门归档递归清空单值归属")
     void teamAndDepartmentDeletionDisableUserTeamInSameTransaction() throws Exception {
         int deptId = postJson("/api/departments", admin,
                 Map.of("deptName", "关系生命周期部-" + suffix), 201)
@@ -317,13 +308,12 @@ class TaskMergeCompositionMysqlTest {
         int teamId = postJson("/api/teams", admin,
                 Map.of("teamName", "关系生命周期队-" + suffix, "deptId", deptId), 201)
                 .path("data").path("teamId").asInt();
-        postJson("/api/teams/" + teamId + "/members", admin,
-                Map.of("userId", employee), 200);
+        putJson("/api/users/"+employee+"/team",admin,Map.of("teamId",teamId),200);
         assertThat(teamMemberDisabled(teamId, employee)).isZero();
 
         deleteJson("/api/teams/" + teamId, admin, 200);
         assertThat(teamMemberDisabled(teamId, employee)).isEqualTo(1);
-        assertThat(userTeamRows(teamId)).as("级联停用保留关系行").isEqualTo(1);
+        assertThat(userTeamRows(teamId)).as("单值团队字段清空").isZero();
 
         int secondDept = postJson("/api/departments", admin,
                 Map.of("deptName", "关系生命周期二部-" + suffix), 201)
@@ -332,24 +322,22 @@ class TaskMergeCompositionMysqlTest {
         int secondTeam = postJson("/api/teams", admin,
                 Map.of("teamName", "关系生命周期二队-" + suffix, "deptId", secondDept), 201)
                 .path("data").path("teamId").asInt();
-        postJson("/api/teams/" + secondTeam + "/members", admin,
-                Map.of("userId", employee), 200);
+        putJson("/api/users/"+employee+"/team",admin,Map.of("teamId",secondTeam),200);
 
         deleteJson("/api/departments/" + secondDept, admin, 200);
         assertThat(teamStatus(secondTeam)).isEqualTo("DISABLED");
         assertThat(teamMemberDisabled(secondTeam, employee)).isEqualTo(1);
-        assertThat(userTeamRows(secondTeam)).as("部门级联同样保留关系行").isEqualTo(1);
+        assertThat(userTeamRows(secondTeam)).as("部门归档清空人员归属").isZero();
     }
 
     private long createUser(String usernamePart, String realName, String position) {
-        return users.create(new UserFact(9_000_000L, Role.ADMIN),
-                        new UserDtos.CreateRequest("merge_" + usernamePart + "_" + suffix, realName, TestIdCards.next(), null, position, null, null))
-                .userId();
+        long id=users.create(new UserFact(9_000_000L,Role.ADMIN),new UserDtos.CreateRequest("merge_"+usernamePart+"_"+suffix,realName,TestIdCards.next(),null,null,null)).userId();
+        if("管理员".equals(position)) {jdbc.update("update app_user set position_name='管理员' where user_id=?",id);entityManager.clear();}
+        return id;
     }
 
     private void addDepartmentRelation(long userId, int deptId) throws Exception {
-        postJson("/api/user-departments", admin,
-                Map.of("userId", userId, "deptId", deptId), 201);
+        putJson("/api/users/"+userId+"/department",admin,Map.of("departmentId",deptId),200);
     }
 
     private long createTask(long creator, String name, long assignee, String endTime)
@@ -416,7 +404,7 @@ class TaskMergeCompositionMysqlTest {
     private int teamMemberRows(int teamId, long userId) {
         entityManager.flush();
         Integer rows = jdbc.queryForObject(
-                "select count(*) from user_team where team_id = ? and user_id = ?",
+                "select count(*) from app_user where team_id = ? and user_id = ?",
                 Integer.class, teamId, userId);
         return rows == null ? -1 : rows;
     }
@@ -424,7 +412,7 @@ class TaskMergeCompositionMysqlTest {
     private int teamMemberDisabled(int teamId, long userId) {
         entityManager.flush();
         Integer disabled = jdbc.queryForObject(
-                "select disabled from user_team where team_id = ? and user_id = ?",
+                "select case when count(*)=0 then 1 else 0 end from app_user where team_id = ? and user_id = ?",
                 Integer.class, teamId, userId);
         return disabled == null ? -1 : disabled;
     }
@@ -432,7 +420,7 @@ class TaskMergeCompositionMysqlTest {
     private int userTeamRows(int teamId) {
         entityManager.flush();
         Integer rows = jdbc.queryForObject(
-                "select count(*) from user_team where team_id = ?", Integer.class, teamId);
+                "select count(*) from app_user where team_id = ?", Integer.class, teamId);
         return rows == null ? -1 : rows;
     }
 
@@ -460,7 +448,7 @@ class TaskMergeCompositionMysqlTest {
     private String departmentRelationStatus(long userId, int deptId) {
         entityManager.flush();
         return jdbc.queryForObject(
-                "select status from user_department where user_id = ? and dept_id = ?",
-                String.class, userId, deptId);
+                "select case when department_id = ? then 'ENABLED' else 'DISABLED' end from app_user where user_id = ?",
+                String.class, deptId, userId);
     }
 }

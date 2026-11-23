@@ -22,6 +22,7 @@ public class TaskPin {
         return pin;
     }
     public void setPinned(boolean pinned) { disabled = !pinned; }
+    public Long getUserId() { return userId; }
     public Long getTaskId() { return taskId; }
     public boolean isDisabled() { return disabled; }
 }

@@ -4,6 +4,7 @@ import com.pandora.server.ports.UserFactsPort;
 import com.pandora.server.ports.UserLifecycleLockPort;
 import com.pandora.server.repositories.JournalRepository;
 import com.pandora.server.repositories.TagRepository;
+import com.pandora.server.repositories.TagTargetRepository;
 import com.pandora.server.schema.Role;
 import com.pandora.server.services.AdminAuditRecorder;
 import com.pandora.server.services.BusinessDate;
@@ -50,6 +51,7 @@ class JournalCrossDayPolicyTest {
     @Autowired JournalAccess access;
     @Autowired UserLifecycleLockPort lifecycleLock;
     @Autowired TagRepository tags;
+    @Autowired TagTargetRepository tagTargets;
     @Autowired AdminAuditRecorder audit;
     @Autowired ModuleTestConfiguration.TestUsers users;
     @Autowired BusinessDate dates;
@@ -81,7 +83,7 @@ class JournalCrossDayPolicyTest {
             }
         };
         return new JournalWriter(journals, usersFacts, access, new BusinessDate(clock, "+08:00"),
-                lifecycleLock, tags, audit);
+                lifecycleLock, tags, tagTargets, audit);
     }
 
     private void run(JournalWriter writer, Runnable work) {
@@ -135,7 +137,7 @@ class JournalCrossDayPolicyTest {
             }
         };
         JournalWriter writer = new JournalWriter(journals, usersFacts, access,
-                new BusinessDate(midnight, "+08:00"), lifecycleLock, tags, audit);
+                new BusinessDate(midnight, "+08:00"), lifecycleLock, tags, tagTargets, audit);
 
         assertDoesNotThrow(() -> run(writer,
                 () -> writer.rewrite(owner, id, "跨日修改")));

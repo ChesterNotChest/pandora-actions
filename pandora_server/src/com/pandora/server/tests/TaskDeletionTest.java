@@ -1,104 +1,132 @@
 package com.pandora.server.tests;
 
+import com.pandora.server.controller.TaskController;
+import com.pandora.server.repositories.TaskRepository;
 import com.pandora.server.requests.TaskReviewRequest.ReviewDecision;
+import com.pandora.server.schema.Task;
 import com.pandora.server.schema.TaskStatus;
 import com.pandora.server.services.ApiException;
 import com.pandora.server.services.ErrorCode;
+import com.pandora.server.services.TaskService;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestMethod;
 
+import java.lang.reflect.Method;
+import java.util.Arrays;
 import java.util.List;
+import java.util.Set;
+import java.util.stream.Collectors;
 
-import static com.pandora.server.tests.TaskFixture.*;
-import static org.junit.jupiter.api.Assertions.*;
+import static com.pandora.server.tests.TaskFixture.员工;
+import static com.pandora.server.tests.TaskFixture.队长;
+import static com.pandora.server.tests.TaskFixture.at;
+import static com.pandora.server.tests.TaskFixture.createRequest;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
-/** 管理端完整 CRUD 的删除路径必须真实停用记录，并沿用任务写权限。 */
+/**
+ * 任务独立删除退役与完成冻结的架构面守卫。
+ *
+ * <p>这里只用实体字段、方法名与控制器/仓储注解证明“没有独立删除入口”；
+ * 不启动数据库，也不声称覆盖了真实 SQL 事务。任务进入 CLOSED 仍由既有验收流程完成。
+ */
 class TaskDeletionTest {
+
     private final TaskFixture fixture = new TaskFixture();
 
     @Test
-    // 修改输入：改本方法 createRequest("待删除", at(1), at(5)) 的名称/起止，以及 disable(管理员, id) 的操作者。
-    // 任务初始为管理员创建后的进行中；要换状态需在 disable 前补 review 或 terminate。
-    void authorizedDeletionRemovesTaskFromDetailAndCollectionWithoutCompletingIt() {
-        long id = fixture.service.create(管理员, createRequest("待删除", at(1), at(5))).task().id();
-        var stored = fixture.repository.findByIdAndDisabledFalse(id).orElseThrow();
-        fixture.service.disable(管理员, id);
-        assertTrue(stored.isDisabled());
-        assertEquals(TaskStatus.IN_PROGRESS, stored.getStatus());
-        assertNull(stored.getCompletedTime());
-        assertEquals(ErrorCode.NOT_FOUND,
-                assertThrows(ApiException.class, () -> fixture.service.detail(管理员, id)).getCode());
-        assertTrue(fixture.service.list(管理员, List.of(), 0, 20).items().isEmpty());
+    @DisplayName("Task 无 disabled/disable/isDisabled，服务、控制器与仓储无任务 DELETE 面")
+    void taskDeleteSurfaceIsRetired() {
+        Set<String> taskFields = Arrays.stream(Task.class.getDeclaredFields())
+                .map(java.lang.reflect.Field::getName)
+                .collect(Collectors.toSet());
+        assertFalse(taskFields.contains("disabled"), "任务不存在 disabled 列/字段");
+        assertFalse(taskFields.contains("deleted"), "任务不得用 deleted 变体恢复删除标记");
+
+        Set<String> taskMethods = Arrays.stream(Task.class.getDeclaredMethods())
+                .map(Method::getName)
+                .collect(Collectors.toSet());
+        assertFalse(taskMethods.contains("disable"), "任务实体不存在 disable()");
+        assertFalse(taskMethods.contains("isDisabled"), "任务实体不存在 isDisabled()");
+        assertTrue(taskMethods.stream().noneMatch(name -> name.startsWith("delete")),
+                "任务实体不存在删除方法：" + taskMethods);
+
+        Set<String> serviceMethods = Arrays.stream(TaskService.class.getDeclaredMethods())
+                .map(Method::getName)
+                .collect(Collectors.toSet());
+        for (String forbidden : List.of("delete", "deleteById", "disable", "remove", "purge")) {
+            assertFalse(serviceMethods.contains(forbidden),
+                    "TaskService 不得保留独立删除方法：" + forbidden);
+        }
+        assertTrue(serviceMethods.stream().noneMatch(name -> name.startsWith("delete")),
+                "TaskService 不得保留 delete* 方法：" + serviceMethods);
+        assertTrue(serviceMethods.contains("terminate"),
+                "申请验收/完成路径仍应是 terminate，而不是删除");
+
+        for (Method method : TaskController.class.getDeclaredMethods()) {
+            assertFalse(method.isAnnotationPresent(DeleteMapping.class),
+                    "TaskController 不得注册 DELETE 映射：" + method.getName());
+            RequestMapping mapping = method.getAnnotation(RequestMapping.class);
+            if (mapping != null) {
+                assertFalse(Arrays.asList(mapping.method()).contains(RequestMethod.DELETE),
+                        "TaskController 不得以 RequestMapping 注册 DELETE：" + method.getName());
+            }
+            assertFalse(method.getName().equals("delete") || method.getName().equals("disable"),
+                    "TaskController 不得保留删除/停用方法：" + method.getName());
+        }
+
+        Set<String> repositoryMethods = Arrays.stream(TaskRepository.class.getMethods())
+                .map(Method::getName)
+                .collect(Collectors.toSet());
+        assertTrue(repositoryMethods.stream().noneMatch(name -> name.startsWith("delete")),
+                "TaskRepository 不得暴露 delete*：" + repositoryMethods);
+        assertTrue(repositoryMethods.stream().noneMatch(name -> name.startsWith("remove")),
+                "TaskRepository 不得暴露 remove*：" + repositoryMethods);
     }
 
     @Test
-    // 修改输入：改本方法 createRequest("保留", at(1), at(5)) 与 disable(员工, id) 的操作者和任务编号。
-    // 任务由管理员创建；要验证其他权限分支，替换 disable 的第一个参数。
-    void employeeCannotDeleteAnotherCreatorsTask() {
-        long id = fixture.service.create(管理员, createRequest("保留", at(1), at(5))).task().id();
-        assertEquals(ErrorCode.FORBIDDEN,
-                assertThrows(ApiException.class, () -> fixture.service.disable(员工, id)).getCode());
-        assertFalse(fixture.repository.findByIdAndDisabledFalse(id).orElseThrow().isDisabled());
+    @DisplayName("CLOSED 仍存在且是生命周期状态，不是独立删除状态")
+    void closedIsLifecycleStateNotDeleteState() {
+        assertEquals("CLOSED", TaskStatus.CLOSED.name(), "CLOSED 仍是五态之一");
+        assertTrue(TaskStatus.CLOSED.enteredExecution(), "已完成为执行阶段终点");
+
+        Set<String> states = Arrays.stream(TaskStatus.values())
+                .map(Enum::name)
+                .collect(Collectors.toSet());
+        assertEquals(Set.of("PENDING_REVIEW", "REJECTED", "IN_PROGRESS", "TO_BE_CLOSED", "CLOSED"),
+                states, "任务状态仍是既有五态");
+        assertTrue(states.stream().noneMatch(name -> name.contains("DELETE")
+                        || name.contains("DISABLE") || name.contains("REMOVE")
+                        || name.contains("TRASH")),
+                "不存在独立删除状态：" + states);
+
+        assertNotNull(TaskStatus.valueOf("CLOSED"), "CLOSED 仍可通过持久化名字读取");
+        assertEquals(TaskStatus.CLOSED, TaskStatus.valueOf(TaskStatus.CLOSED.name()),
+                "CLOSED 的持久化名字必须稳定");
     }
 
     @Test
-    // 修改输入：改本方法 disable(管理员, 987654L) 中不存在的任务编号，或换成已创建任务编号。
-    // 操作者编号也决定权限分支；改编号后同步调整 NOT_FOUND 断言。
-    void missingTaskIsNotReportedAsSuccessfulDeletion() {
-        assertEquals(ErrorCode.NOT_FOUND,
-                assertThrows(ApiException.class, () -> fixture.service.disable(管理员, 987654L)).getCode());
-    }
+    @DisplayName("服务层完成保留负责人和关联且已完成不可编辑（测试替身，不是 SQL 事务证据）")
+    void completionPreservesTaskAndAssociations() {
+        long id = fixture.service.create(员工,
+                createRequest("完成保留", at(1), at(5), List.of(队长))).task().id();
+        fixture.service.review(队长, id, ReviewDecision.ACCEPT);
+        fixture.service.terminate(员工, id);
+        fixture.service.review(队长, id, ReviewDecision.ACCEPT);
 
-    @Test
-    @DisplayName("待审核任务不能删除，状态与内容保持不变")
-    // 修改输入：改本方法 createRequest("待审待删除", at(1), at(5)) 和 disable(员工, id) 的参数。
-    // 员工创建使任务处于待审核；若换创建者或先审核，需同步改状态断言。
-    void pendingReviewTaskCannotBeDeleted() {
-        long id = fixture.service.create(员工, createRequest("待审待删除", at(1), at(5))).task().id();
-        var stored = fixture.repository.findByIdAndDisabledFalse(id).orElseThrow();
-        assertEquals(TaskStatus.PENDING_REVIEW, stored.getStatus());
-
-        ApiException error = assertThrows(ApiException.class, () -> fixture.service.disable(员工, id));
-
-        assertEquals(ErrorCode.STATE_CONFLICT, error.getCode());
-        assertFalse(stored.isDisabled());
-        assertEquals(TaskStatus.PENDING_REVIEW, fixture.service.detail(员工, id).status(),
-                "拒绝删除后任务仍可读取，状态不变");
-    }
-
-    @Test
-    @DisplayName("已驳回任务不能删除，需先修改并重新提交")
-    // 修改输入：改本方法 createRequest("驳回待删除", at(1), at(5))、review(队长, id, REJECT) 的决定和 disable(员工, id) 的操作者。
-    // REJECT 决定任务进入已驳回；改决定或先审核会改变删除前提。
-    void rejectedTaskCannotBeDeleted() {
-        long id = fixture.service.create(员工, createRequest("驳回待删除", at(1), at(5))).task().id();
-        fixture.service.review(队长, id, ReviewDecision.REJECT);
-        var stored = fixture.repository.findByIdAndDisabledFalse(id).orElseThrow();
-        assertEquals(TaskStatus.REJECTED, stored.getStatus());
-
-        assertEquals(ErrorCode.STATE_CONFLICT,
-                assertThrows(ApiException.class, () -> fixture.service.disable(员工, id)).getCode());
-        assertFalse(stored.isDisabled());
-        assertEquals(TaskStatus.REJECTED, fixture.service.detail(员工, id).status());
-    }
-
-    @Test
-    @DisplayName("已关闭任务仍可逻辑删除，终态不扩大成禁止删除")
-    // 修改输入：改本方法 createRequest("已关闭待删除", at(1), at(5))、updateStatusIfCurrent 的目标状态与完成时间、disable(管理员, id)。
-    // 任务先由管理员创建，再用 updateStatusIfCurrent 置为 CLOSED；改状态需同步改断言。
-    void closedTaskCanStillBeLogicallyDeleted() {
-        long id = fixture.service.create(管理员, createRequest("已关闭待删除", at(1), at(5))).task().id();
-        fixture.repository.updateStatusIfCurrent(id, TaskStatus.IN_PROGRESS, TaskStatus.CLOSED,
-                at(5).toInstant(java.time.ZoneOffset.ofHours(8)));
-        var stored = fixture.repository.findByIdAndDisabledFalse(id).orElseThrow();
-        assertEquals(TaskStatus.CLOSED, stored.getStatus());
-
-        fixture.service.disable(管理员, id);
-
-        assertTrue(stored.isDisabled());
-        assertEquals(TaskStatus.CLOSED, stored.getStatus(), "删除不改变终态");
-        assertNotNull(stored.getCompletedTime(), "删除不破坏完成时间");
-        assertEquals(ErrorCode.NOT_FOUND,
-                assertThrows(ApiException.class, () -> fixture.service.detail(管理员, id)).getCode());
+        var closed = fixture.service.detail(员工, id);
+        assertEquals(TaskStatus.CLOSED, closed.status());
+        assertNotNull(closed.completedTime());
+        assertEquals(员工, closed.responsibleUserId());
+        assertEquals(List.of(队长), closed.assigneeIds());
+        assertEquals(ErrorCode.STATE_CONFLICT, assertThrows(ApiException.class,
+                () -> fixture.service.edit(员工, id,
+                        TaskFixture.editRequest("完成后改名", at(2), at(6)))).getCode());
     }
 }

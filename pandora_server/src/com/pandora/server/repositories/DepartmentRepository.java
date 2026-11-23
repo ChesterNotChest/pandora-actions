@@ -5,6 +5,8 @@ import com.pandora.server.schema.Department;
 import com.pandora.server.schema.RecordStatus;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
+import jakarta.persistence.LockModeType;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.Repository;
@@ -27,8 +29,19 @@ public interface DepartmentRepository extends Repository<Department, Integer> {
     /** 写入或更新一条部门记录。 */
     Department save(Department department);
 
+    Optional<Department> findByDeptId(Integer deptId);
+
     /** 按标识读取仍有效的部门。 */
     Optional<Department> findByDeptIdAndStatus(Integer deptId, RecordStatus status);
+
+    /**
+     * 任务写事务的部门共享读锁。锁语句自身以 ENABLED 为条件做当前锁定读，
+     * 不依赖一级缓存中的旧部门状态；共享锁允许同部门多个任务写并发。
+     */
+    @Lock(LockModeType.PESSIMISTIC_READ)
+    @Query("select d from Department d where d.deptId = :deptId and d.status = :status")
+    Optional<Department> lockByDeptIdAndStatusForShare(@Param("deptId") Integer deptId,
+                                                       @Param("status") RecordStatus status);
 
     /**
      * 对仍有效的部门行取得数据库写锁。
@@ -109,6 +122,10 @@ public interface DepartmentRepository extends Repository<Department, Integer> {
      */
     @Query("select d.deptId from Department d where d.leaderId = :leaderId order by d.deptId asc")
     List<Integer> findDeptIdsByLeaderId(@Param("leaderId") Long leaderId);
+
+    /** 某部门的负责人标识（可能为空）；供修正编排收集受影响用户。 */
+    @Query("select d.leaderId from Department d where d.deptId = :deptId and d.leaderId is not null")
+    Optional<Long> findLeaderIdByDeptId(@Param("deptId") Integer deptId);
 
     /**
      * 按标识对任意状态的部门行取数据库写锁，不改变字段值。

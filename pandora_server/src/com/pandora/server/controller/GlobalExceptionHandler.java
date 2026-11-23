@@ -54,6 +54,18 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(HttpMessageNotReadableException.class)
     public ResponseEntity<ApiResponse<Void>> handleUnreadable(HttpMessageNotReadableException ex) {
+        for(Throwable cause=ex;cause!=null;cause=cause.getCause()) {
+            if(cause instanceof tools.jackson.databind.exc.UnrecognizedPropertyException unknown) {
+                // Team ownership is immutable: an attempted reassignment is forbidden,
+                // not an accepted legacy field or a new DTO write path.
+                if (unknown.getReferringClass() == com.pandora.server.requests.UpdateTeamRequest.class
+                        && "deptId".equals(unknown.getPropertyName())) {
+                    return handleBusiness(BusinessException.forbidden());
+                }
+                return ResponseEntity.badRequest().body(ApiResponse.fail("VALIDATION_FAILED",
+                        "请求参数校验失败",Map.of(unknown.getPropertyName(),"不允许写入此字段")));
+            }
+        }
         return ResponseEntity.badRequest().body(ApiResponse.fail("VALIDATION_FAILED",
                 "请求参数校验失败", Map.of("body", "请求体格式或字段取值无效")));
     }
@@ -184,8 +196,8 @@ public class GlobalExceptionHandler {
     }
 
     /** 请求的资源不存在 —— 不回显内部路径细节。 */
-    @ExceptionHandler(NoResourceFoundException.class)
-    public ResponseEntity<ApiResponse<Void>> handleNotFound(NoResourceFoundException ex) {
+    @ExceptionHandler({NoResourceFoundException.class, org.springframework.web.servlet.NoHandlerFoundException.class})
+    public ResponseEntity<ApiResponse<Void>> handleNotFound(Exception ex) {
         log.warn("资源不存在: {}", ex.getMessage());
         return ResponseEntity.status(HttpStatus.NOT_FOUND)
                 .body(ApiResponse.fail("NOT_FOUND", "请求的资源不存在"));

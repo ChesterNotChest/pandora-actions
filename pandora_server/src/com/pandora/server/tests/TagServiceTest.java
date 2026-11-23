@@ -3,6 +3,8 @@ package com.pandora.server.tests;
 import com.pandora.server.ports.UserFactsPort;
 import com.pandora.server.repositories.RolePermissionRepository;
 import com.pandora.server.repositories.TagRepository;
+import com.pandora.server.repositories.TagTargetRepository;
+import com.pandora.server.repositories.TaskRepository;
 import com.pandora.server.requests.TagView;
 import com.pandora.server.requests.TagWrite;
 import com.pandora.server.schema.Journal;
@@ -10,6 +12,9 @@ import com.pandora.server.schema.Role;
 import com.pandora.server.schema.Tag;
 import com.pandora.server.schema.TagTarget;
 import com.pandora.server.schema.TargetType;
+import com.pandora.server.schema.Task;
+import com.pandora.server.schema.TaskStatus;
+import com.pandora.server.schema.TaskUser;
 import com.pandora.server.services.BusinessDate;
 import com.pandora.server.services.BusinessException;
 import com.pandora.server.services.JournalAccess;
@@ -17,22 +22,31 @@ import com.pandora.server.services.PermissionEvaluator;
 import com.pandora.server.services.PermissionService;
 import com.pandora.server.services.TagService;
 import com.pandora.server.services.TargetAccess;
+import com.pandora.server.services.TaskNotificationService;
 import com.pandora.server.services.TaskPermission;
+import com.pandora.server.services.TaskReviewReopener;
 import jakarta.persistence.EntityManager;
+import jakarta.persistence.TypedQuery;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.function.Executable;
 
+import java.time.Duration;
+import java.time.Instant;
 import java.time.LocalDate;
+import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.stream.Stream;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
@@ -44,8 +58,9 @@ import static org.mockito.Mockito.when;
 class TagServiceTest {
 
     private final TagRepository repository = mock(TagRepository.class);
+    private final TagTargetRepository tagTargets = mock(TagTargetRepository.class);
     private final TargetAccess targets = mock(TargetAccess.class);
-    private final TagService service = new TagService(repository, targets);
+    private final TagService service = new TagService(repository, tagTargets, targets);
 
     private static PermissionEvaluator.UserFact actor(long id, Role role) {
         return new PermissionEvaluator.UserFact(id, role);
@@ -58,7 +73,7 @@ class TagServiceTest {
     @Test
     void failedEditKeepsImmutableActualOldSnapshotAfterEntityMutation() {
         var audit = mock(com.pandora.server.services.AdminAuditRecorder.class);
-        var audited = new TagService(repository, targets, audit, null);
+        var audited = new TagService(repository, tagTargets, targets, audit, null);
         var tag = new Tag("old", "#123456");
         when(repository.lock(9)).thenReturn(Optional.of(tag));
         org.mockito.Mockito.doThrow(new org.springframework.dao.DataIntegrityViolationException("duplicate"))
@@ -75,7 +90,7 @@ class TagServiceTest {
     @Test
     void unauthorizedEditDoesNotReadTargetOrAuditAttemptedValues() {
         var audit = mock(com.pandora.server.services.AdminAuditRecorder.class);
-        var audited = new TagService(repository, targets, audit, null);
+        var audited = new TagService(repository, tagTargets, targets, audit, null);
         assertEquals(403, status(() -> audited.edit(actor(7, Role.EMPLOYEE), 9,
                 new TagWrite("attempt", "#654321"))));
         verifyNoInteractions(repository);
@@ -122,7 +137,7 @@ class TagServiceTest {
 
         service.delete(founder, 9);
         assertTrue(tag.isDisabled());
-        verify(repository).disableRelations(9);
+        verify(tagTargets).disableRelations(9);
     }
 
     @Test
@@ -143,8 +158,10 @@ class TagServiceTest {
         JournalAccess journalAccess = new JournalAccess(
                 new PermissionService(permissionRows, authorization -> 0L, users), users);
         TargetAccess realTargets = new TargetAccess(
-                entityManager, mock(TaskPermission.class), journalAccess, users, mock(BusinessDate.class));
-        TagService subject = new TagService(repository, realTargets);
+                entityManager, mock(TaskRepository.class), mock(TaskPermission.class),
+                journalAccess, users, mock(BusinessDate.class),
+                TestTaskWriteLocks.with(mock(TaskRepository.class)));
+        TagService subject = new TagService(repository, tagTargets, realTargets);
 
         BusinessException failure = assertThrows(BusinessException.class,
                 () -> subject.selected(actor(7L, Role.EMPLOYEE), TargetType.JOURNAL, journalId));
@@ -172,8 +189,10 @@ class TagServiceTest {
         JournalAccess journalAccess = new JournalAccess(
                 new PermissionService(permissionRows, authorization -> 0L, users), users);
         TargetAccess realTargets = new TargetAccess(
-                entityManager, mock(TaskPermission.class), journalAccess, users, mock(BusinessDate.class));
-        TagService subject = new TagService(repository, realTargets);
+                entityManager, mock(TaskRepository.class), mock(TaskPermission.class),
+                journalAccess, users, mock(BusinessDate.class),
+                TestTaskWriteLocks.with(mock(TaskRepository.class)));
+        TagService subject = new TagService(repository, tagTargets, realTargets);
 
         BusinessException failure = assertThrows(BusinessException.class,
                 () -> subject.editable(actor(7L, Role.EMPLOYEE), TargetType.JOURNAL, journalId));
@@ -187,21 +206,57 @@ class TagServiceTest {
     @DisplayName("关闭任务标签写入被拒时既有关系保持不变")
     void closedTaskTagRejectionKeepsRelations() {
         FakeTagRepository tags = new FakeTagRepository();
+        FakeTagTargetRepository tagTargets = new FakeTagTargetRepository(tags);
         Tag tag = tags.addTag(9L, "既有标签", "#123456");
-        tags.save(new TagTarget(9L, TargetType.TASK, 3L, 1));
+        tagTargets.save(new TagTarget(9L, TargetType.TASK, 3L, 1));
         TargetAccess deniedTargets = mock(TargetAccess.class);
         var employee = actor(7L, Role.EMPLOYEE);
         doThrow(BusinessException.conflict())
                 .when(deniedTargets).require(employee, TargetType.TASK, 3L, true, true);
-        TagService subject = new TagService(tags, deniedTargets);
+        TagService subject = new TagService(tags, tagTargets, deniedTargets);
 
         BusinessException failure = assertThrows(BusinessException.class,
                 () -> subject.mark(employee, TargetType.TASK, 3L, 9L, true));
 
         assertEquals("STATE_CONFLICT", failure.code());
-        assertEquals(1, tags.relations().size());
-        assertFalse(tags.relations().get(0).isDisabled());
-        assertEquals(List.of(TagView.of(tag)), tags.forTargets(TargetType.TASK, List.of(3L)).get(3L));
+        assertEquals(1, tagTargets.relations().size());
+        assertFalse(tagTargets.relations().get(0).isDisabled());
+        assertEquals(List.of(TagView.of(tag)), tagTargets.forTargets(TargetType.TASK, List.of(3L)).get(3L));
+    }
+
+    @Test
+    @DisplayName("任务标签只允许当前负责人维护，已完成任务拒绝且不改关系")
+    void taskTagMaintenanceUsesCurrentResponsibleAndFreezesCompleted() {
+        TaskFixture fixture = new TaskFixture();
+        FakeTagRepository taskTags = new FakeTagRepository();
+        FakeTagTargetRepository taskTagTargets = new FakeTagTargetRepository(taskTags);
+        Tag tag = taskTags.addTag(9L, "责任标签", "#123456");
+        TargetAccess realTargets = new TargetAccess(
+                mock(EntityManager.class), fixture.repository, fixture.taskPermission,
+                mock(JournalAccess.class), mock(UserFactsPort.class), mock(BusinessDate.class),
+                TestTaskWriteLocks.with(fixture.repository));
+        TagService subject = new TagService(taskTags, taskTagTargets, realTargets,
+                com.pandora.server.services.AdminAuditRecorder.NOOP, null);
+
+        long taskId = fixture.service.create(TaskFixture.员工,
+                TaskFixture.createRequest("标签责任", TaskFixture.at(1), TaskFixture.at(5))).task().id();
+
+        assertEquals("FORBIDDEN", assertThrows(BusinessException.class, () ->
+                subject.mark(actor(TaskFixture.队长, Role.TEAM_LEAD), TargetType.TASK,
+                        taskId, 9L, true)).code());
+        assertTrue(taskTagTargets.relations().isEmpty(), "非负责人不得写标签关系");
+
+        subject.mark(actor(TaskFixture.员工, Role.EMPLOYEE), TargetType.TASK, taskId, 9L, true);
+        assertEquals(1, taskTagTargets.relations().size());
+
+        fixture.service.review(TaskFixture.队长, taskId, com.pandora.server.requests.TaskReviewRequest.ReviewDecision.ACCEPT);
+        fixture.service.terminate(TaskFixture.员工, taskId);
+        fixture.service.review(TaskFixture.队长, taskId, com.pandora.server.requests.TaskReviewRequest.ReviewDecision.ACCEPT);
+        assertEquals("STATE_CONFLICT", assertThrows(BusinessException.class, () ->
+                subject.mark(actor(TaskFixture.员工, Role.EMPLOYEE), TargetType.TASK,
+                        taskId, 9L, false)).code());
+        assertEquals(1, taskTagTargets.relations().size(), "冻结任务不得删除既有标签关系");
+        assertFalse(taskTagTargets.relations().get(0).isDisabled());
     }
 
     @Test
@@ -210,13 +265,303 @@ class TagServiceTest {
         var employee = actor(7, Role.EMPLOYEE);
         Tag tag = mock(Tag.class);
         when(repository.lock(9)).thenReturn(Optional.of(tag));
-        when(repository.lockRelations(TargetType.TASK, 3)).thenReturn(List.of());
-        when(repository.forTargets(TargetType.TASK, List.of(3L))).thenReturn(Map.of());
+        when(tagTargets.lockRelations(TargetType.TASK, 3)).thenReturn(List.of());
+        when(tagTargets.forTargets(TargetType.TASK, List.of(3L))).thenReturn(Map.of());
 
         service.mark(employee, TargetType.TASK, 3, 9, true);
 
         verify(targets).require(employee, TargetType.TASK, 3, true, true);
-        verify(repository).save(any(TagTarget.class));
+        verify(tagTargets).save(any(TagTarget.class));
         verify(repository, never()).save(any(Tag.class));
+    }
+
+    @Test
+    @DisplayName("任务普通关联人且历史创建人只能查看标签，add/remove 均拒绝且任务/关联不变")
+    void taskTagViewOnlyAssociationCannotMarkTags() {
+        TaskFixture fixture = new TaskFixture();
+        FakeTagRepository tags = new FakeTagRepository();
+        FakeTagTargetRepository tagTargets = new FakeTagTargetRepository(tags);
+        Tag existing = tags.addTag(9L, "可读标签", "#123456");
+        Tag other = tags.addTag(10L, "不可写标签", "#654321");
+        Task task = fixture.repository.seed(900L, TaskFixture.员工, TaskStatus.IN_PROGRESS,
+                instantAt(1), instantAt(5), instantAt(1), null, 10, TaskFixture.队长);
+        fixture.taskUsers.seed(task.getId(), TaskFixture.员工, 1);
+        tagTargets.save(new TagTarget(9L, TargetType.TASK, task.getId(), 1));
+
+        TargetAccess realTargets = new TargetAccess(
+                mock(EntityManager.class), fixture.repository, fixture.taskPermission,
+                mock(JournalAccess.class), mock(UserFactsPort.class), mock(BusinessDate.class),
+                TestTaskWriteLocks.with(fixture.repository));
+        TagService subject = new TagService(tags, tagTargets, realTargets,
+                com.pandora.server.services.AdminAuditRecorder.NOOP, null);
+        var reader = actor(TaskFixture.员工, Role.EMPLOYEE);
+        TaskFacts taskBefore = TaskFacts.of(task);
+        assertEquals(TaskFixture.员工, taskBefore.creatorId(), "历史创建人是普通关联人");
+        assertEquals(TaskFixture.队长, taskBefore.responsibleUserId(), "历史创建人不是当前负责人");
+        List<RelationRow> relationsBefore = relationRows(
+                fixture.taskUsers.findByTaskIdOrderByIdAsc(task.getId()));
+        List<TagRelationFact> tagsBefore = tagRelationFacts(tagTargets.relations());
+
+        assertEquals(List.of(TagView.of(existing)),
+                subject.selected(reader, TargetType.TASK, task.getId()));
+        assertFalse(subject.editable(reader, TargetType.TASK, task.getId()));
+        assertEquals("FORBIDDEN", assertThrows(BusinessException.class, () ->
+                subject.mark(reader, TargetType.TASK, task.getId(), other.getId(), true)).code());
+        assertEquals("FORBIDDEN", assertThrows(BusinessException.class, () ->
+                subject.mark(reader, TargetType.TASK, task.getId(), existing.getId(), false)).code());
+
+        Task after = fixture.repository.findById(task.getId()).orElseThrow();
+        assertEquals(TaskStatus.IN_PROGRESS, after.getStatus());
+        assertEquals(taskBefore, TaskFacts.of(after));
+        assertSameRelationRows(relationsBefore, relationRows(
+                fixture.taskUsers.findByTaskIdOrderByIdAsc(task.getId())));
+        assertEquals(tagsBefore, tagRelationFacts(tagTargets.relations()));
+        assertEquals(List.of(TagView.of(existing)),
+                subject.selected(reader, TargetType.TASK, task.getId()));
+    }
+
+    @Test
+    @DisplayName("今天日志只有查看资格：可读已有标签，add/remove FORBIDDEN，正文/关系不变")
+    void todayJournalReadOnlyCanReadExistingTags() {
+        Instant now = Instant.parse("2026-11-17T04:00:00Z");
+        JournalTagContext context = journalContext(
+                now.minus(Duration.ofHours(1)), false, now);
+        var reader = actor(9L, Role.EMPLOYEE);
+
+        assertEquals(List.of(TagView.of(context.existingTag())),
+                context.service().selected(reader, TargetType.JOURNAL, context.journalId()));
+        assertFalse(context.service().editable(reader, TargetType.JOURNAL, context.journalId()));
+        assertEquals("FORBIDDEN", assertThrows(BusinessException.class, () ->
+                context.service().mark(reader, TargetType.JOURNAL, context.journalId(), 10L, true)).code());
+        assertEquals("FORBIDDEN", assertThrows(BusinessException.class, () ->
+                context.service().mark(reader, TargetType.JOURNAL, context.journalId(), 9L, false)).code());
+
+        assertEquals("原文", context.journal().getContent());
+        assertEquals(List.of(TagView.of(context.existingTag())),
+                context.service().selected(reader, TargetType.JOURNAL, context.journalId()));
+        assertEquals(List.of(new TagRelationFact(9L, context.journalId(), TargetType.JOURNAL, 1, false)),
+                tagRelationFacts(context.targets().relations()));
+    }
+
+    @Test
+    @DisplayName("超过 24 小时日志标签写 STATE_CONFLICT；已有标签仍可读，正文/关系不变")
+    void expiredJournalTagWriteConflictsAndKeepsReadableTags() {
+        Instant now = Instant.parse("2026-11-17T04:00:00Z");
+        JournalTagContext context = journalContext(
+                now.minus(Duration.ofHours(25)), true, now);
+        var reader = actor(9L, Role.EMPLOYEE);
+
+        assertEquals(List.of(TagView.of(context.existingTag())),
+                context.service().selected(reader, TargetType.JOURNAL, context.journalId()));
+        assertFalse(context.service().editable(reader, TargetType.JOURNAL, context.journalId()));
+        assertEquals("STATE_CONFLICT", assertThrows(BusinessException.class, () ->
+                context.service().mark(reader, TargetType.JOURNAL, context.journalId(), 10L, true)).code());
+        assertEquals("STATE_CONFLICT", assertThrows(BusinessException.class, () ->
+                context.service().mark(reader, TargetType.JOURNAL, context.journalId(), 9L, false)).code());
+
+        assertEquals("原文", context.journal().getContent());
+        assertEquals(List.of(TagView.of(context.existingTag())),
+                context.service().selected(reader, TargetType.JOURNAL, context.journalId()));
+        assertEquals(List.of(new TagRelationFact(9L, context.journalId(), TargetType.JOURNAL, 1, false)),
+                tagRelationFacts(context.targets().relations()));
+    }
+
+    @Test
+    @DisplayName("任务标签实际变化按当前 owner/审核人重判；内容/关联不变，原样重放不重判")
+    void taskTagEditingUsesResponsibleAndReviewer() {
+        TaskFixture fixture = new TaskFixture();
+        FakeTagRepository tags = new FakeTagRepository();
+        FakeTagTargetRepository tagTargets = new FakeTagTargetRepository(tags);
+        Tag tag = tags.addTag(9L, "重判标签", "#123456");
+        TaskNotificationService notifications = mock(TaskNotificationService.class);
+        TagService subject = taskTagService(fixture, tags, tagTargets, notifications);
+
+        long taskId = fixture.service.create(TaskFixture.员工,
+                TaskFixture.createRequest("标签重判", TaskFixture.at(1), TaskFixture.at(5),
+                        List.of(TaskFixture.队长))).task().id();
+        fixture.service.review(TaskFixture.队长, taskId,
+                com.pandora.server.requests.TaskReviewRequest.ReviewDecision.ACCEPT);
+        fixture.taskUserService.replacePersonalTop(TaskFixture.队长,
+                List.of(new com.pandora.server.requests.PersonalTopTasksRequest.Entry(taskId, 2)));
+
+        Task beforeTask = fixture.repository.findById(taskId).orElseThrow();
+        TaskFacts beforeFacts = TaskFacts.of(beforeTask);
+        List<RelationRow> beforeRelations = relationRows(
+                fixture.taskUsers.findByTaskIdOrderByIdAsc(taskId));
+        assertEquals(TaskStatus.IN_PROGRESS, beforeTask.getStatus());
+        assertEquals(TaskFixture.队长,
+                fixture.taskPermission.currentReviewer(beforeTask).orElseThrow(),
+                "非自审当前审核人由当前组织事实解析");
+
+        assertEquals(List.of(TagView.of(tag)), subject.mark(
+                actor(TaskFixture.员工, Role.EMPLOYEE), TargetType.TASK, taskId, 9L, true));
+        Task afterActualChange = fixture.repository.findById(taskId).orElseThrow();
+        assertEquals(TaskStatus.PENDING_REVIEW, afterActualChange.getStatus(),
+                "操作者不是当前审核人，实际变化进入待审核");
+        assertEquals(beforeFacts, TaskFacts.of(afterActualChange));
+        assertSameRelationRows(beforeRelations, relationRows(
+                fixture.taskUsers.findByTaskIdOrderByIdAsc(taskId)));
+        assertEquals(1, tagRelationsFor(tagTargets, taskId).size());
+
+        subject.mark(actor(TaskFixture.员工, Role.EMPLOYEE), TargetType.TASK, taskId, 9L, true);
+        assertEquals(TaskStatus.PENDING_REVIEW,
+                fixture.repository.findById(taskId).orElseThrow().getStatus(), "原样重放不重判");
+        assertSameRelationRows(beforeRelations, relationRows(
+                fixture.taskUsers.findByTaskIdOrderByIdAsc(taskId)));
+        assertEquals(1, tagRelationsFor(tagTargets, taskId).size(), "重放不新增标签关系");
+
+        long selfTaskId = fixture.service.create(TaskFixture.创始人,
+                TaskFixture.createRequest("自审标签", TaskFixture.at(1), TaskFixture.at(5),
+                        List.of(TaskFixture.员工), 10)).task().id();
+        fixture.taskUserService.replacePersonalTop(TaskFixture.员工,
+                List.of(new com.pandora.server.requests.PersonalTopTasksRequest.Entry(selfTaskId, 1)));
+        Task selfBefore = fixture.repository.findById(selfTaskId).orElseThrow();
+        TaskFacts selfFacts = TaskFacts.of(selfBefore);
+        List<RelationRow> selfRelations = relationRows(
+                fixture.taskUsers.findByTaskIdOrderByIdAsc(selfTaskId));
+        assertEquals(TaskStatus.IN_PROGRESS, selfBefore.getStatus());
+        assertEquals(TaskFixture.创始人,
+                fixture.taskPermission.currentReviewer(selfBefore).orElseThrow(),
+                "自审任务的当前审核人就是负责人");
+
+        subject.mark(actor(TaskFixture.创始人, Role.FOUNDER), TargetType.TASK, selfTaskId, 9L, true);
+        Task selfAfter = fixture.repository.findById(selfTaskId).orElseThrow();
+        assertEquals(TaskStatus.IN_PROGRESS, selfAfter.getStatus(),
+                "负责人就是当前审核人，实际变化即时通过");
+        assertEquals(selfFacts, TaskFacts.of(selfAfter));
+        assertSameRelationRows(selfRelations, relationRows(
+                fixture.taskUsers.findByTaskIdOrderByIdAsc(selfTaskId)));
+
+        Task historical = fixture.repository.seed(950L, TaskFixture.员工, TaskStatus.PENDING_REVIEW,
+                instantAt(1), instantAt(5), instantAt(1), null, 10, TaskFixture.创始人);
+        fixture.taskUsers.seed(historical.getId(), TaskFixture.员工, 1);
+        tagTargets.save(new TagTarget(9L, TargetType.TASK, historical.getId(), 1));
+        TaskFacts historicalFacts = TaskFacts.of(historical);
+        List<RelationRow> historicalRelations = relationRows(
+                fixture.taskUsers.findByTaskIdOrderByIdAsc(historical.getId()));
+        assertEquals(TaskFixture.创始人,
+                fixture.taskPermission.currentReviewer(historical).orElseThrow(),
+                "历史 pending 任务的当前审核人仍是现负责人");
+
+        subject.mark(actor(TaskFixture.创始人, Role.FOUNDER), TargetType.TASK,
+                historical.getId(), 9L, true);
+        Task historicalAfter = fixture.repository.findById(historical.getId()).orElseThrow();
+        assertEquals(TaskStatus.PENDING_REVIEW, historicalAfter.getStatus(),
+                "原样重放不得把待审核任务重判为通过");
+        assertEquals(historicalFacts, TaskFacts.of(historicalAfter));
+        assertSameRelationRows(historicalRelations, relationRows(
+                fixture.taskUsers.findByTaskIdOrderByIdAsc(historical.getId())));
+        assertEquals(1, tagRelationsFor(tagTargets, historical.getId()).size());
+    }
+
+    private record RelationRow(Long id, Long taskId, Long userId, Integer displayOrder,
+                               boolean disabled) {
+    }
+
+    private record TagRelationFact(long tagId, long targetId, TargetType type, long order,
+                                   boolean disabled) {
+    }
+
+    private record TaskFacts(String name, String detail, Long creatorId, Integer departmentId,
+                             Long responsibleUserId, Instant startTime, Instant endTime,
+                             boolean allDay, Instant createdTime, Instant completedTime) {
+        private static TaskFacts of(Task task) {
+            return new TaskFacts(task.getName(), task.getDetail(), task.getCreatorId(),
+                    task.getDepartmentId(), task.getResponsibleUserId(), task.getStartTime(),
+                    task.getEndTime(), task.isAllDay(), task.getCreatedTime(),
+                    task.getCompletedTime());
+        }
+    }
+
+    private static List<RelationRow> relationRows(List<TaskUser> rows) {
+        return rows.stream()
+                .map(row -> new RelationRow(row.getId(), row.getTaskId(), row.getUserId(),
+                        row.getDisplayOrder(), row.isDisabled()))
+                .toList();
+    }
+
+    private static List<TagRelationFact> tagRelationFacts(List<TagTarget> rows) {
+        return rows.stream()
+                .map(row -> new TagRelationFact(row.getTagId(), row.getTargetId(),
+                        row.getTargetType(), row.getSelectionOrder(), row.isDisabled()))
+                .toList();
+    }
+
+    private static List<TagTarget> tagRelationsFor(FakeTagTargetRepository tags, long taskId) {
+        return tags.relations().stream()
+                .filter(row -> row.getTargetType() == TargetType.TASK)
+                .filter(row -> row.getTargetId() == taskId)
+                .toList();
+    }
+
+    private static void assertSameRelationRows(List<RelationRow> expected,
+                                               List<RelationRow> actual) {
+        assertEquals(expected, actual, "普通关联行全字段不变");
+    }
+
+    private static TagService taskTagService(TaskFixture fixture, FakeTagRepository tags,
+                                             FakeTagTargetRepository tagTargets,
+                                             TaskNotificationService notifications) {
+        TargetAccess realTargets = new TargetAccess(
+                mock(EntityManager.class), fixture.repository, fixture.taskPermission,
+                mock(JournalAccess.class), mock(UserFactsPort.class), mock(BusinessDate.class),
+                TestTaskWriteLocks.with(fixture.repository));
+        TaskReviewReopener taskReview = new TaskReviewReopener(
+                fixture.repository, fixture.taskPermission, notifications,
+                TestTaskWriteLocks.with(fixture.repository));
+        return new TagService(tags, tagTargets, realTargets,
+                com.pandora.server.services.AdminAuditRecorder.NOOP, taskReview);
+    }
+
+    private record JournalTagContext(TagService service, FakeTagRepository tags,
+                                     FakeTagTargetRepository targets, Journal journal,
+                                     long journalId, Tag existingTag) {
+    }
+
+    private static JournalTagContext journalContext(Instant createdAt, boolean editPermission,
+                                                    Instant now) {
+        long journalId = 7L;
+        long ownerId = 9L;
+        Journal journal = new Journal("原文", ownerId, LocalDate.of(2026, 11, 17), createdAt);
+        org.springframework.test.util.ReflectionTestUtils.setField(journal, "id", journalId);
+        EntityManager entityManager = mock(EntityManager.class);
+        when(entityManager.find(Journal.class, journalId)).thenReturn(journal);
+        TypedQuery<Journal> locked = mock(TypedQuery.class);
+        when(locked.setParameter(anyString(), any())).thenReturn(locked);
+        when(locked.setLockMode(any())).thenReturn(locked);
+        when(locked.getResultStream()).thenAnswer(invocation -> Stream.of(journal));
+        when(entityManager.createQuery(anyString(), eq(Journal.class))).thenReturn(locked);
+
+        RolePermissionRepository permissionRows = mock(RolePermissionRepository.class);
+        when(permissionRows.findActive(Role.EMPLOYEE, "view", "jrnl"))
+                .thenReturn(Optional.of(OrganizationFixtures.config(Role.EMPLOYEE, "hie:view:jrnl")));
+        if (editPermission) {
+            when(permissionRows.findActive(Role.EMPLOYEE, "edit", "jrnl"))
+                    .thenReturn(Optional.of(OrganizationFixtures.config(Role.EMPLOYEE, "hie:edit:jrnl")));
+        }
+        UserFactsPort users = mock(UserFactsPort.class);
+        when(users.find(ownerId)).thenReturn(Optional.of(actor(ownerId, Role.EMPLOYEE)));
+        when(users.isAncestorOrSelf(ownerId, ownerId)).thenReturn(true);
+        JournalAccess journalAccess = new JournalAccess(
+                new PermissionService(permissionRows, authorization -> 0L, users), users);
+        BusinessDate dates = mock(BusinessDate.class);
+        when(dates.now()).thenReturn(now);
+        TargetAccess realTargets = new TargetAccess(
+                entityManager, mock(TaskRepository.class), mock(TaskPermission.class),
+                journalAccess, users, dates,
+                TestTaskWriteLocks.with(mock(TaskRepository.class)));
+
+        FakeTagRepository tags = new FakeTagRepository();
+        Tag existingTag = tags.addTag(9L, "既有标签", "#123456");
+        tags.addTag(10L, "新标签", "#654321");
+        FakeTagTargetRepository targets = new FakeTagTargetRepository(tags);
+        targets.save(new TagTarget(9L, TargetType.JOURNAL, journalId, 1));
+        TagService service = new TagService(tags, targets, realTargets,
+                com.pandora.server.services.AdminAuditRecorder.NOOP, null);
+        return new JournalTagContext(service, tags, targets, journal, journalId, existingTag);
+    }
+
+    private static Instant instantAt(int day) {
+        return TaskFixture.at(day).toInstant(ZoneOffset.ofHours(8));
     }
 }

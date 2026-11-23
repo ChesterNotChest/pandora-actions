@@ -49,7 +49,7 @@ class TimeStorageMysqlTest {
 
     @Test
     void taskInstantStoresUtcMillis() {
-        Task task = tasks.save(Task.create("时间", null, 1L, FIXED, FIXED.plus(Duration.ofDays(1)),
+        Task task = tasks.save(Task.create("时间", null, 1L, 100, 1L, FIXED, FIXED.plus(Duration.ofDays(1)),
                 TaskStatus.IN_PROGRESS, FIXED));
         em.flush();
         assertEquals("2026-10-20 00:00:00.123000", jdbc.queryForObject(

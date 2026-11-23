@@ -73,9 +73,7 @@ class FrontendCredentialFlowMysqlTest {
             jdbc.update("delete from ai_report where holder_id in (" + ownedUsers + ")", admin, staff, teamLead);
             jdbc.update("delete from journal where creator_id in (" + ownedUsers + ")", admin, staff, teamLead);
             jdbc.update("delete from goal where creator_id in (" + ownedUsers + ")", admin, staff, teamLead);
-            jdbc.update("delete from user_team where user_id in (" + ownedUsers + ")", admin, staff, teamLead);
             jdbc.update("delete from team where team_name = ?", "接口验收团队" + suffix);
-            jdbc.update("delete from user_department where user_id in (" + ownedUsers + ")", admin, staff, teamLead);
             jdbc.update("delete from department where dept_name = ?", "接口验收部门" + suffix);
             jdbc.update("delete from auth_session where user_id in (" + ownedUsers + ")", admin, staff, teamLead);
             jdbc.update("delete from app_user where username in (?, ?, ?)", admin, staff, teamLead);
@@ -111,7 +109,7 @@ class FrontendCredentialFlowMysqlTest {
 
         JsonNode created = ok(post("/api/users").header("Authorization", admin), Map.of(
                 "username", "api_staff_" + suffix, "realName", "接口验收员工",
-                "idCard", TestIdCards.next(), "position", "员工"));
+                "idCard", TestIdCards.next()));
         long staffId = created.path("userId").asLong();
         String staffPassword = created.path("initialPassword").asText();
         JsonNode staffLogin = ok(post("/api/auth/login"), Map.of(
@@ -126,25 +124,24 @@ class FrontendCredentialFlowMysqlTest {
 
         long departmentId = ok(post("/api/departments").header("Authorization", admin),
                 Map.of("deptName", "接口验收部门" + suffix)).path("deptId").asLong();
-        ok(post("/api/user-departments").header("Authorization", admin),
-                Map.of("userId", staffId, "deptId", departmentId));
+        ok(put("/api/users/" + staffId + "/department").header("Authorization", admin), Map.of("departmentId", departmentId));
 
         // 团队负责人按规定只能是团队长；员工 staff 只作为团队成员，不担任负责人。
         JsonNode teamLeadCreated = ok(post("/api/users").header("Authorization", admin), Map.of(
                 "username", "api_teamlead_" + suffix, "realName", "接口验收团队长",
-                "idCard", TestIdCards.next(), "position", "团队长"));
+                "idCard", TestIdCards.next()));
         long teamLeadId = teamLeadCreated.path("userId").asLong();
-        ok(post("/api/user-departments").header("Authorization", admin),
-                Map.of("userId", teamLeadId, "deptId", departmentId));
+        ok(put("/api/users/" + teamLeadId + "/department").header("Authorization", admin), Map.of("departmentId", departmentId));
 
         long teamId = ok(post("/api/teams").header("Authorization", admin),
-                Map.of("teamName", "接口验收团队" + suffix, "deptId", departmentId, "leaderId", teamLeadId)).path("teamId").asLong();
-        ok(post("/api/teams/" + teamId + "/members").header("Authorization", admin), Map.of("userId", staffId));
+                Map.of("teamName", "接口验收团队" + suffix, "deptId", departmentId)).path("teamId").asLong();
+        ok(put("/api/teams/" + teamId + "/leader").header("Authorization", admin), Map.of("userId", teamLeadId));
+        ok(put("/api/users/" + staffId + "/team").header("Authorization", admin), Map.of("teamId", teamId));
 
         JsonNode teamDetail = ok(get("/api/teams/" + teamId).header("Authorization", admin), null);
         assertThat(teamDetail.path("leaderId").asLong()).isEqualTo(teamLeadId);
         assertThat(teamDetail.path("leaderName").asText()).isEqualTo("接口验收团队长");
-        JsonNode teamMembers = ok(get("/api/teams/" + teamId + "/members").header("Authorization", admin), null);
+        JsonNode teamMembers = ok(get("/api/users").param("teamId", Long.toString(teamId)).header("Authorization", admin), null);
         assertThat(teamMembers.path("total").asLong()).isGreaterThanOrEqualTo(1);
         List<Long> memberIds = new ArrayList<>();
         teamMembers.path("items").forEach(item -> memberIds.add(item.path("userId").asLong()));

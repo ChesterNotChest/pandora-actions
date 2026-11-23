@@ -9,7 +9,6 @@ import com.pandora.server.schema.Role;
 import com.pandora.server.schema.TaskStatus;
 import com.pandora.server.services.PermissionEvaluator.UserFact;
 import com.pandora.server.services.PermissionService;
-import com.pandora.server.services.RelationReadGate;
 import com.pandora.server.services.TaskService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -48,14 +47,11 @@ class TaskTextLimitHttpTest {
     @MockitoBean
     private PermissionService permissions;
 
-    @MockitoBean
-    private RelationReadGate relationReadGate;
-
     @BeforeEach
     void setUp() {
         when(permissions.currentActor(any())).thenReturn(new UserFact(员工, Role.EMPLOYEE));
         TaskDetailResponse detail = new TaskDetailResponse(
-                1L, "任务", "详情", TaskStatus.IN_PROGRESS, 员工,
+                1L, "任务", "详情", TaskStatus.IN_PROGRESS, 员工, 10, 员工,
                 Instant.parse("2026-10-01T01:00:00Z"),
                 Instant.parse("2026-10-05T01:00:00Z"),
                 null,

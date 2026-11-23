@@ -46,15 +46,20 @@ class EmploymentDurationTest {
         var date = mock(BusinessDate.class);
         when(date.zone()).thenReturn(ZoneId.of("+08:00"));
         when(date.today()).thenReturn(LocalDate.of(2025,2,28));
-        var service = new UserService(users, permissions, ignored -> {}, new FakeUserAffiliationFacts(),
-                ignored -> {}, new FakeUserDepartureRelations(), date);
+        var service = new UserService(users,
+                permissions,
+                ignored -> {},
+                new FakeUserAffiliationFacts(),
+                ignored -> {},
+                TestOrganizationPersonnel.service(users, ignored -> {}, ignored -> {}, new FakeUserDepartureRelations()),
+                date);
         var actor = new PermissionEvaluator.UserFact(staff.getId(), Role.EMPLOYEE);
         assertEquals("1年0月0天", service.detail(actor,staff.getId()).employmentDuration());
         when(date.today()).thenReturn(LocalDate.of(2025,3,1));
         assertEquals("1年0月1天", service.detail(actor,staff.getId()).employmentDuration());
         assertEquals("1年0月1天",service.updateSelf(actor,new UserDtos.SelfUpdateRequest(null,"13800138000",null)).employmentDuration());
         var mapper=JsonMapper.builder().findAndAddModules();UserRequestJsonStrictness.configure(mapper);
-        var mvc=MockMvcBuilders.standaloneSetup(new ProfileController(permissions,service,mock(RelationReadGate.class)))
+        var mvc=MockMvcBuilders.standaloneSetup(new ProfileController(permissions,service))
                 .setMessageConverters(new JacksonJsonHttpMessageConverter(mapper))
                 .setControllerAdvice(new GlobalExceptionHandler()).build();
         mvc.perform(put("/api/profile").contentType(MediaType.APPLICATION_JSON)

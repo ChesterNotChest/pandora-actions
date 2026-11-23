@@ -5,7 +5,6 @@ import com.pandora.server.schema.RecordStatus;
 import com.pandora.server.schema.Role;
 import com.pandora.server.schema.RolePermission;
 import com.pandora.server.schema.Team;
-import com.pandora.server.schema.UserDepartment;
 import com.pandora.server.services.PermissionEvaluator.UserFact;
 import org.springframework.test.util.ReflectionTestUtils;
 
@@ -46,12 +45,7 @@ final class OrganizationFixtures {
         return team;
     }
 
-    static UserDepartment relation(int id, long userId, int deptId, RecordStatus status) {
-        UserDepartment relation = new UserDepartment(userId, deptId);
-        ReflectionTestUtils.setField(relation, "id", id);
-        relation.setStatus(status);
-        return relation;
-    }
+
 
     static UserFact userFact(long userId, Role role) {
         return new UserFact(userId, role);
