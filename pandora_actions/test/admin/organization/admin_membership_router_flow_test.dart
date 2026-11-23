@@ -103,11 +103,11 @@ void main() {
     expect(find.byType(AlertDialog).hitTestable(), findsNothing);
     expect(find.textContaining('从人员详情进入'), findsWidgets);
 
-    // 通过实际拖拽发独立移出团队命令，保留部门。
-    await tester.tap(find.byKey(OrganizationKeys.teamNode('t1')));
-    await tester.pumpAndSettle();
+    // 通过实际拖拽回部门成员栈，保留部门。
     final member = find.text('张三').hitTestable().first;
-    final destination = find.byKey(const ValueKey('org.drop.teamRemoval.t1'));
+    final destination = find.byKey(
+      const ValueKey('org.drop.departmentMember.d1'),
+    );
     await tester.ensureVisible(destination);
     await tester.pumpAndSettle();
     await tester.dragFrom(
@@ -115,8 +115,7 @@ void main() {
       tester.getCenter(destination) - tester.getCenter(member),
     );
     await tester.pumpAndSettle();
-    await tester.tap(find.text('确认').last);
-    await tester.pumpAndSettle();
+    expect(find.byType(AlertDialog), findsNothing);
     expect(organization.placements, hasLength(1));
 
     await tester.tap(returnButton);

@@ -12,6 +12,8 @@ import '../personnel/support/fake_personnel_repository.dart'
 import '../ui_audit/web_ui_audit_support.dart';
 import 'organization_test_support.dart';
 
+import 'package:pandora_actions/admin/features/organization/organization_placement.dart';
+
 /// 组织成员闭环的真实 Widget 渲染证据。
 ///
 /// 这不是像素基线：用真实外壳、真实页面、完整部门成员关系，在用户要求的两个
@@ -49,6 +51,52 @@ void main() {
     await tester.tap(find.text('历史任务'));
     await tester.pumpAndSettle();
     await captureAuditPng(tester, 'admin-archived-task', directory: output);
+  });
+
+  testWidgets('组织拖动任命过程截图', (tester) async {
+    final repository = BoardArchiveRepository();
+    await repository.placePerson(personDeptHead.id, const OrgPlacement.pool());
+    await repository.placePerson(
+      personMember2.id,
+      const OrgPlacement.departmentMember('d1'),
+    );
+    await pumpAuditPage(
+      tester,
+      viewport: const Size(1600, 1300),
+      location: AdminRoutes.organization,
+      brightness: Brightness.light,
+      page: AdminOrganizationPage(repository: repository),
+    );
+    expect(drainLayoutExceptions(tester), isEmpty);
+    await captureAuditPng(
+      tester,
+      'admin-organization-vacancy',
+      directory: output,
+    );
+    final source = find.text(personNoDepartment.name).hitTestable().first;
+    final target = find.byKey(const ValueKey('org.drop.departmentLeader.d1'));
+    final gesture = await tester.startGesture(tester.getCenter(source));
+    await gesture.moveBy(const Offset(-20, 0));
+    await gesture.moveTo(tester.getCenter(target));
+    await tester.pumpAndSettle();
+    await captureAuditPng(
+      tester,
+      'admin-organization-dragging',
+      directory: output,
+    );
+    await gesture.up();
+    await tester.pumpAndSettle();
+    expect(find.byType(AlertDialog), findsNothing);
+    expect(
+      repository.overview!.snapshot.departmentOf('d1')!.leader!.id,
+      personNoDepartment.id,
+    );
+    await captureAuditPng(
+      tester,
+      'admin-organization-appointed',
+      directory: output,
+    );
+    expect(drainLayoutExceptions(tester), isEmpty);
   });
 
   testWidgets('人员角色只读截图', (tester) async {

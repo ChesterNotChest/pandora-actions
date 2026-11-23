@@ -42,47 +42,32 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('移动 无部门庚'), findsOneWidget);
-    expect(repository.moves, isEmpty);
-    await tester.tap(find.text('确认').last);
-    await tester.pumpAndSettle();
+    expect(find.byType(AlertDialog), findsNothing);
     expect(repository.moves.single.$1, personNoDepartment.id);
     expect(repository.moves.single.$2.kind, OrgPlacementKind.departmentMember);
     expect(repository.moves.single.$2.organizationId, 'd1');
     expect(repository.departmentMemberRemovals, isEmpty);
   });
 
-  testWidgets('负责人槽成员栈用户池拖拽 清空槽位确认和账号身份筛选', (tester) async {
+  testWidgets('负责人槽成员栈用户池拖拽 清空槽位和身份筛选', (tester) async {
     final repository = BoardPlacementRepository();
     await pumpOrganizationPage(tester, repository: repository);
-    final slot = find.byKey(const ValueKey('org.drop.departmentLeader.d1'));
-    final clear = find.descendant(of: slot, matching: find.text('清空'));
-    await tester.tap(clear);
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('取消').last);
-    await tester.pumpAndSettle();
-    expect(repository.clearedSlots, isEmpty);
-    await tester.tap(clear);
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('确认').last);
-    await tester.pumpAndSettle();
-    expect(repository.clearedSlots, [const OrgSelection.department('d1')]);
-    expect(repository.overview!.snapshot.departmentOf('d1')!.leader, isNull);
-    expect(
-      find.descendant(of: slot, matching: find.text('未任命负责人')),
-      findsOneWidget,
+    final source = find.text(personDeptHead.name).hitTestable().first;
+    final target = find.byKey(const ValueKey('org.drop.pool.pool'));
+    await tester.dragFrom(
+      tester.getCenter(source),
+      tester.getCenter(target) - tester.getCenter(source),
     );
-    expect(repository.placements, isEmpty, reason: '清空只提交一个岗位命令');
+    await tester.pumpAndSettle();
+    expect(repository.moves.single.$2.kind, OrgPlacementKind.pool);
+    expect(repository.overview!.snapshot.departmentOf('d1')!.leader, isNull);
+    expect(find.textContaining('未任命负责人'), findsWidgets);
+    expect(find.byType(AlertDialog), findsNothing);
     await tester.tap(find.byType(DropdownButton<OrgPosition?>));
     await tester.pumpAndSettle();
     await tester.tap(find.text('团队长').last);
     await tester.pumpAndSettle();
-    expect(
-      find.byWidgetPredicate(
-        (w) => w is Text && w.data == personNoDepartment.name,
-      ),
-      findsNothing,
-    );
+    expect(find.text(personNoDepartment.name), findsNothing);
     expect(find.text(personLeadUnknownDepartments.name), findsOneWidget);
   });
 
@@ -292,8 +277,7 @@ void main() {
           tester.getCenter(source),
     );
     await tester.pumpAndSettle();
-    await tester.tap(find.text('确认').last);
-    await tester.pumpAndSettle();
+    expect(find.byType(AlertDialog), findsNothing);
     expect(repository.moves.single.$2.kind, OrgPlacementKind.departmentLeader);
     expect(repository.departmentMemberAdditions, isEmpty);
     expect(
@@ -336,15 +320,16 @@ void main() {
       await tester.pumpAndSettle();
     }
 
-    await drag();
-    await tester.tap(find.text('取消').last);
+    final source = find.text(personNoDepartment.name).hitTestable().first;
+    await tester.dragFrom(
+      tester.getCenter(source),
+      Offset(0, 10 - tester.getCenter(source).dy),
+    );
     await tester.pumpAndSettle();
     expect(repository.moves, isEmpty);
     final before = repository.overview;
     repository.mutationError = AppFailure.forbidden(message: '此人员已被调走，请刷新后重试。');
     await drag();
-    await tester.tap(find.text('确认').last);
-    await tester.pumpAndSettle();
     expect(repository.overview, same(before));
     expect(find.textContaining('此人员已被调走'), findsWidgets);
     expect(repository.loadCount, 1);

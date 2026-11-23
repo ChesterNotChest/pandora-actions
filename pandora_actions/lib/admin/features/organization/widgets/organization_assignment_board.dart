@@ -22,20 +22,91 @@ class OrganizationAssignmentBoard extends StatefulWidget {
 }
 
 class _BoardState extends State<OrganizationAssignmentBoard> {
+  final treeScrollKey = GlobalKey();
   String query = '';
   OrgPosition? roleFilter;
+  bool treeInitialized = false;
+  final openDepartments = <String>{};
+  final openTeams = <String>{};
+  final searches = <String, TextEditingController>{};
   AdminOrganizationController get controller => widget.controller;
-  Widget person(OrgPerson p, {bool readOnly = false}) {
-    final tile = Card(
-      child: ListTile(
-        dense: true,
-        title: Text(p.name),
-        subtitle: Text(
-          [if (p.username.isNotEmpty) p.username, p.position.label].join(' · '),
+
+  @override
+  void dispose() {
+    for (final search in searches.values) {
+      search.dispose();
+    }
+    super.dispose();
+  }
+
+  TextEditingController searchFor(String scope) =>
+      searches.putIfAbsent(scope, () => TextEditingController());
+
+  bool matches(OrgPerson person, String query) =>
+      '${person.name} ${person.username}'.toLowerCase().contains(
+        query.trim().toLowerCase(),
+      );
+
+  Widget person(OrgPerson p, {bool readOnly = false, double width = 136}) {
+    final tile = SizedBox(
+      width: width,
+      child: Tooltip(
+        message: [
+          p.name,
+          if (p.username.isNotEmpty) p.username,
+          p.position.label,
+        ].join(' · '),
+        child: Material(
+          color: Theme.of(context).colorScheme.surface,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(5),
+            side: BorderSide(
+              color: Theme.of(context).dividerColor.withValues(alpha: .25),
+            ),
+          ),
+          child: InkWell(
+            borderRadius: BorderRadius.circular(5),
+            onTap: widget.onOpenPersonnel == null
+                ? null
+                : () => widget.onOpenPersonnel!(p.id),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+              child: Row(
+                children: [
+                  Icon(
+                    readOnly
+                        ? Icons.verified_user_outlined
+                        : Icons.drag_indicator,
+                    size: 14,
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
+                  ),
+                  const SizedBox(width: 4),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          p.name,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: Theme.of(context).textTheme.labelMedium
+                              ?.copyWith(fontSize: 12, height: 1.3),
+                        ),
+                        Text(
+                          p.position.label,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: Theme.of(context).textTheme.bodySmall
+                              ?.copyWith(fontSize: 10, height: 1.3),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
         ),
-        onTap: widget.onOpenPersonnel == null
-            ? null
-            : () => widget.onOpenPersonnel!(p.id),
       ),
     );
     if (readOnly ||
@@ -47,48 +118,153 @@ class _BoardState extends State<OrganizationAssignmentBoard> {
     return Draggable<OrgPerson>(
       data: p,
       feedback: Material(
-        elevation: 6,
-        child: SizedBox(width: 220, child: tile),
+        elevation: 4,
+        borderRadius: BorderRadius.circular(5),
+        child: tile,
       ),
-      childWhenDragging: Opacity(opacity: .4, child: tile),
+      childWhenDragging: Opacity(opacity: .3, child: tile),
       child: tile,
     );
   }
 
-  String destinationLabel(OrgPlacement destination) {
-    final id = destination.organizationId;
-    final department = id == null
-        ? null
-        : controller.snapshot?.departmentOf(id);
-    final team = id == null ? null : controller.snapshot?.teamOf(id);
-    final parent = team == null
-        ? null
-        : controller.snapshot?.departmentOf(team.departmentId);
-    return switch (destination.kind) {
-      OrgPlacementKind.pool => '用户池；清空部门、团队和负责人岗位，角色变为员工',
-      OrgPlacementKind.departmentMember =>
-        '部门「${department?.name}」普通成员；清空团队并卸任负责人，角色变为员工',
-      OrgPlacementKind.teamMember =>
-        '部门「${parent?.name}」的团队「${team?.name}」普通成员；替换原团队并卸任负责人，角色变为员工',
-      OrgPlacementKind.departmentLeader =>
-        '部门「${department?.name}」负责人；角色变为部门老总，释放原岗位',
-      OrgPlacementKind.teamLeader =>
-        '部门「${parent?.name}」的团队「${team?.name}」负责人；角色变为团队长，释放原岗位',
-      OrgPlacementKind.teamRemoval => '移出团队「${team?.name}」；保留部门，角色变为员工',
-    };
+  // A team leader may release a member from their team, without gaining
+  // department maintenance or permission to release any leader appointment.
+  OrgPlacement effectiveDestination(
+    OrgPerson person,
+    OrgPlacement destination,
+  ) {
+    if (destination.kind == OrgPlacementKind.departmentMember &&
+        person.departmentId == destination.organizationId &&
+        person.teamId != null &&
+        !controller.canPlacePerson(person, destination)) {
+      return OrgPlacement.teamRemoval(person.teamId!);
+    }
+    return destination;
+  }
+
+  Widget dropSurface(
+    OrgPlacement destination,
+    Widget Function(bool active) builder, {
+    String? headerKey,
+  }) {
+    bool accepts(OrgPerson person) => controller.canPlacePerson(
+      person,
+      effectiveDestination(person, destination),
+    );
+    if (!controller.snapshot!.directory.any(accepts)) return builder(false);
+    return DragTarget<OrgPerson>(
+      key: headerKey == null ? null : ValueKey(headerKey),
+      onWillAcceptWithDetails: (d) => accepts(d.data),
+      onAcceptWithDetails: (d) => controller.placePerson(
+        d.data,
+        effectiveDestination(d.data, destination),
+      ),
+      builder: (context, candidates, rejected) =>
+          builder(candidates.isNotEmpty),
+    );
+  }
+
+  Widget organizationTitle(String name, Key key, OrgPlacement destination) =>
+      dropSurface(
+        destination,
+        (active) => Container(
+          width: double.infinity,
+          padding: const EdgeInsets.symmetric(vertical: 5, horizontal: 4),
+          decoration: BoxDecoration(
+            color: active
+                ? Theme.of(context).colorScheme.primaryContainer
+                : Colors.transparent,
+            borderRadius: BorderRadius.circular(6),
+          ),
+          child: Text(
+            name,
+            key: key,
+            style: Theme.of(context).textTheme.titleSmall,
+          ),
+        ),
+        headerKey:
+            'org.header.${destination.kind.name}.${destination.organizationId}',
+      );
+
+  Widget memberSearch(String scope, String label, {bool pool = false}) {
+    final input = searchFor(scope);
+    return Align(
+      alignment: Alignment.centerLeft,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 280),
+        child: TextField(
+          key: ValueKey('org.search.$scope'),
+          controller: input,
+          style: Theme.of(context).textTheme.bodySmall?.copyWith(fontSize: 12),
+          decoration: InputDecoration(
+            labelText: pool ? '姓名或账号' : label,
+            isDense: true,
+            floatingLabelBehavior: FloatingLabelBehavior.never,
+            filled: false,
+            border: InputBorder.none,
+            enabledBorder: InputBorder.none,
+            focusedBorder: InputBorder.none,
+            disabledBorder: InputBorder.none,
+            errorBorder: InputBorder.none,
+            focusedErrorBorder: InputBorder.none,
+            hoverColor: Colors.transparent,
+            prefixIconColor: Theme.of(context).colorScheme.onSurface
+                .withValues(alpha: .4),
+            labelStyle: Theme.of(context).textTheme.bodySmall?.copyWith(
+              fontSize: 12,
+              color: Theme.of(context).colorScheme.onSurface
+                  .withValues(alpha: .4),
+            ),
+            contentPadding: const EdgeInsets.symmetric(
+              horizontal: 6,
+              vertical: 5,
+            ),
+            prefixIcon: const Icon(Icons.search, size: 14),
+            prefixIconConstraints: const BoxConstraints(minWidth: 24),
+            suffixIconConstraints: const BoxConstraints(
+              minWidth: 24,
+              minHeight: 24,
+            ),
+            suffixIcon: input.text.isEmpty
+                ? null
+                : IconButton(
+                    key: ValueKey('org.search.clear.$scope'),
+                    tooltip: '清除搜索',
+                    padding: EdgeInsets.zero,
+                    iconSize: 14,
+                    icon: const Icon(Icons.close),
+                    onPressed: () => setState(() {
+                      input.clear();
+                      if (pool) query = '';
+                    }),
+                  ),
+          ),
+          onChanged: (v) => setState(() {
+            if (pool) query = v;
+          }),
+        ),
+      ),
+    );
   }
 
   Widget poolSearch() => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
-      const Text('用户池'),
-      TextField(
-        decoration: const InputDecoration(labelText: '姓名或账号'),
-        onChanged: (v) => setState(() => query = v),
+      Row(
+        children: [
+          const Icon(Icons.people_outline, size: 18),
+          const SizedBox(width: 6),
+          Text('用户池', style: Theme.of(context).textTheme.titleSmall),
+        ],
       ),
+      const SizedBox(height: 4),
+      Text('拖入组织分配 · 拖回此处离开部门', style: Theme.of(context).textTheme.bodySmall),
+      const SizedBox(height: 8),
+      memberSearch('pool', '姓名或账号', pool: true),
       DropdownButton<OrgPosition?>(
         value: roleFilter,
         isExpanded: true,
+        isDense: true,
         items: [
           const DropdownMenuItem(value: null, child: Text('全部身份')),
           for (final role in [
@@ -100,138 +276,428 @@ class _BoardState extends State<OrganizationAssignmentBoard> {
         ],
         onChanged: (v) => setState(() => roleFilter = v),
       ),
+      const SizedBox(height: 8),
     ],
   );
 
   Widget target(
     String label,
     OrgPlacement destination,
-    List<OrgPerson> people,
-  ) => DragTarget<OrgPerson>(
-    onWillAcceptWithDetails: (d) =>
-        controller.canPlacePerson(d.data, destination),
-    onAcceptWithDetails: (d) async {
-      final confirmed = await showDialog<bool>(
-        context: context,
-        builder: (context) => AlertDialog(
-          title: Text('移动 ${d.data.name}'),
-          content: Text(
-            '确认将 ${d.data.name} 移动到${destinationLabel(destination)}？',
+    List<OrgPerson> people, {
+    int? total,
+  }) {
+    final leader =
+        destination.kind == OrgPlacementKind.departmentLeader ||
+        destination.kind == OrgPlacementKind.teamLeader;
+    final pool = destination.kind == OrgPlacementKind.pool;
+    final scope =
+        '${destination.kind == OrgPlacementKind.departmentMember ? 'department' : 'team'}.${destination.organizationId}';
+    final needle = leader || pool ? '' : searchFor(scope).text;
+    final visible = people.where((p) => matches(p, needle)).toList();
+    final searching =
+        needle.trim().isNotEmpty ||
+        (pool && (query.trim().isNotEmpty || roleFilter != null));
+    return dropSurface(
+      destination,
+      (active) => Container(
+        key: ValueKey(
+          'org.drop.${destination.kind.name}.${destination.organizationId ?? 'pool'}',
+        ),
+        width: double.infinity,
+        padding: const EdgeInsets.all(8),
+        constraints: const BoxConstraints(minHeight: 74),
+        decoration: BoxDecoration(
+          color: active
+              ? Theme.of(context).colorScheme.primaryContainer
+                    .withValues(alpha: .65)
+              : Theme.of(context).colorScheme.surfaceContainerLow,
+          border: Border.all(
+            color: active
+                ? Theme.of(context).colorScheme.primary
+                : Theme.of(context).dividerColor.withValues(alpha: .3),
+            width: active ? 2 : 1,
           ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(context, false),
-              child: const Text('取消'),
+          borderRadius: BorderRadius.circular(7),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Icon(
+                  leader ? Icons.person_outline : Icons.people_outline,
+                  size: 14,
+                ),
+                const SizedBox(width: 4),
+                Expanded(
+                  child: Text(
+                    label,
+                    style: Theme.of(context).textTheme.labelMedium,
+                  ),
+                ),
+                Text(
+                  searching
+                      ? '${visible.length} / ${total ?? people.length}'
+                      : '${total ?? people.length}',
+                  key: ValueKey(
+                    'org.count.${destination.kind.name}.${destination.organizationId ?? 'pool'}',
+                  ),
+                  style: Theme.of(context).textTheme.bodySmall,
+                ),
+              ],
             ),
-            FilledButton(
-              onPressed: () => Navigator.pop(context, true),
-              child: const Text('确认'),
+            if (!leader && !pool) ...[
+              const SizedBox(height: 6),
+              memberSearch(
+                scope,
+                destination.kind == OrgPlacementKind.departmentMember
+                    ? '搜索无分组部门成员'
+                    : '搜索本团队成员',
+              ),
+            ],
+            const SizedBox(height: 6),
+            if (visible.isEmpty)
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 8),
+                child: Text(
+                  leader
+                      ? '未任命负责人 · 拖入任命'
+                      : searching
+                      ? '没有匹配的成员'
+                      : pool
+                      ? '拖到这里离开部门'
+                      : '暂无成员 · 拖入加入',
+                  style: Theme.of(context).textTheme.bodySmall,
+                ),
+              ),
+            LayoutBuilder(
+              builder: (context, constraints) {
+                final columns =
+                    ((constraints.maxWidth + 4) / (pool ? 112 : 124))
+                        .floor()
+                        .clamp(1, 1000);
+                final width =
+                    ((constraints.maxWidth - (columns - 1) * 4) / columns)
+                        .clamp(0.0, 136.0);
+                return Wrap(
+                  spacing: 4,
+                  runSpacing: 4,
+                  children: [for (final p in visible) person(p, width: width)],
+                );
+              },
             ),
           ],
         ),
+      ),
+    );
+  }
+
+  Widget slots(
+    OrgPlacement leader,
+    OrgPerson? occupant,
+    String memberLabel,
+    OrgPlacement members,
+    List<OrgPerson> people,
+  ) => LayoutBuilder(
+    builder: (context, constraints) {
+      final leaderSlot = target('负责人', leader, [?occupant]);
+      final memberStack = target(memberLabel, members, people);
+      return constraints.maxWidth >= 420
+          ? Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                SizedBox(width: 160, child: leaderSlot),
+                const SizedBox(width: 8),
+                Expanded(child: memberStack),
+              ],
+            )
+          : Column(
+              children: [leaderSlot, const SizedBox(height: 8), memberStack],
+            );
+    },
+  );
+
+  void initializeTree(List<OrgDepartment> departments) {
+    if (departments.isEmpty) return;
+    final lostDepartment = openDepartments.any(
+      (id) => !departments.any((d) => d.id == id),
+    );
+    openDepartments.removeWhere((id) => !departments.any((d) => d.id == id));
+    openTeams.removeWhere(
+      (id) => !departments.any((d) => d.teams.any((t) => t.id == id)),
+    );
+    if (treeInitialized && !(lostDepartment && openDepartments.isEmpty)) return;
+    final selected = controller.selection;
+    final team = selected?.kind == OrgNodeKind.team
+        ? controller.snapshot!.teamOf(selected!.id)
+        : null;
+    final id =
+        team?.departmentId ??
+        (selected?.kind == OrgNodeKind.department ? selected?.id : null);
+    final department = departments.firstWhere(
+      (d) => d.id == id,
+      orElse: () => departments.first,
+    );
+    openDepartments.add(department.id);
+    if (department.teams.isNotEmpty) {
+      openTeams.add(
+        department.teams.any((t) => t.id == team?.id)
+            ? team!.id
+            : department.teams.first.id,
       );
-      if (confirmed == true && mounted) {
-        await controller.placePerson(d.data, destination);
+    }
+    treeInitialized = true;
+  }
+
+  void toggleDepartment(OrgDepartment d) {
+    setState(() {
+      if (!openDepartments.remove(d.id)) openDepartments.add(d.id);
+    });
+    if (openDepartments.contains(d.id)) {
+      controller.select(OrgSelection.department(d.id));
+    }
+  }
+
+  void toggleTeam(OrgTeam t) {
+    setState(() {
+      if (!openTeams.remove(t.id)) openTeams.add(t.id);
+    });
+    if (openTeams.contains(t.id)) controller.select(OrgSelection.team(t.id));
+  }
+
+  Widget treeRow({
+    required String kind,
+    required String id,
+    required String name,
+    required bool opened,
+    required int count,
+    required Key titleKey,
+    required OrgPlacement destination,
+    required VoidCallback toggle,
+    required Widget menu,
+  }) => Container(
+    key: ValueKey('org.row.$kind.$id'),
+    constraints: const BoxConstraints(minHeight: 32),
+    margin: const EdgeInsets.only(bottom: 2),
+    decoration: BoxDecoration(
+      color: opened ? Theme.of(context).colorScheme.surfaceContainerLow : null,
+      borderRadius: BorderRadius.circular(4),
+    ),
+    child: Row(
+      children: [
+        IconButton(
+          key: ValueKey('org.toggle.$kind.$id'),
+          tooltip: '${opened ? '收起' : '展开'}$name',
+          padding: EdgeInsets.zero,
+          constraints: const BoxConstraints.tightFor(width: 28, height: 30),
+          icon: Icon(
+            opened ? Icons.keyboard_arrow_down : Icons.chevron_right,
+            size: 18,
+          ),
+          onPressed: toggle,
+        ),
+        Icon(
+          kind == 'department'
+              ? Icons.business_outlined
+              : Icons.groups_outlined,
+          size: 17,
+          color: Theme.of(context).colorScheme.onSurfaceVariant,
+        ),
+        const SizedBox(width: 4),
+        Expanded(
+          child: InkWell(
+            onTap: toggle,
+            child: organizationTitle(name, titleKey, destination),
+          ),
+        ),
+        Text(
+          kind == 'department' ? '部门' : '团队',
+          style: Theme.of(context).textTheme.labelSmall,
+        ),
+        const SizedBox(width: 6),
+        Text('$count', style: Theme.of(context).textTheme.bodySmall),
+        const SizedBox(width: 4),
+        SizedBox(width: 30, height: 30, child: menu),
+      ],
+    ),
+  );
+
+  Widget treeBranch(String id, List<({String id, Widget child})> children) =>
+      Container(
+        key: ValueKey('org.branch.$id'),
+        margin: const EdgeInsets.only(left: 14),
+        decoration: BoxDecoration(
+          border: Border(
+            left: BorderSide(
+              color: Theme.of(context).colorScheme.outline
+                  .withValues(alpha: .55),
+            ),
+          ),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            for (final entry in children)
+              Stack(
+                children: [
+                  Positioned(
+                    left: 0,
+                    top: 16,
+                    width: 14,
+                    height: 1,
+                    child: ColoredBox(
+                      key: ValueKey('org.connector.${entry.id}'),
+                      color: Theme.of(context).colorScheme.outline
+                          .withValues(alpha: .55),
+                    ),
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.only(left: 14, bottom: 6),
+                    child: entry.child,
+                  ),
+                ],
+              ),
+          ],
+        ),
+      );
+
+  Widget departmentMenu(OrgDepartment d) => PopupMenuButton<String>(
+    tooltip: '部门操作',
+    padding: EdgeInsets.zero,
+    iconSize: 17,
+    onSelected: (value) async {
+      switch (value) {
+        case 'rename':
+          return showUpdateDepartmentDialog(context, controller, d);
+        case 'team':
+          return showCreateTeamDialog(context, controller, d);
+        case 'archive':
+          return showDeleteDepartmentDialog(context, controller, d);
       }
     },
-    builder: (context, candidates, rejected) => Container(
-      key: ValueKey(
-        'org.drop.${destination.kind.name}.${destination.organizationId ?? 'pool'}',
+    itemBuilder: (context) => [
+      if (controller.policy?.canEditDepartment(d) == true)
+        const PopupMenuItem(value: 'rename', child: Text('修改名称')),
+      if (controller.policy?.canCreateTeamIn(d) == true)
+        const PopupMenuItem(value: 'team', child: Text('新建团队')),
+      if (controller.policy?.canDeleteDepartment == true)
+        const PopupMenuItem(value: 'archive', child: Text('归档部门')),
+    ],
+  );
+
+  Widget teamMenu(OrgDepartment d, OrgTeam t) => PopupMenuButton<String>(
+    tooltip: '团队操作',
+    padding: EdgeInsets.zero,
+    iconSize: 17,
+    onSelected: (value) async {
+      switch (value) {
+        case 'rename':
+          return showRenameTeamDialog(context, controller, d, t);
+        case 'delete':
+          return showDeleteTeamDialog(context, controller, d, t);
+      }
+    },
+    itemBuilder: (context) => [
+      if (controller.policy?.canRenameTeam(t) == true)
+        const PopupMenuItem(value: 'rename', child: Text('修改名称')),
+      if (controller.policy?.canAssignTeamLeader(t) == true)
+        const PopupMenuItem(value: 'delete', child: Text('删除团队')),
+    ],
+  );
+
+  Widget teamPanel(OrgDepartment d, OrgTeam t) => Column(
+    key: ValueKey('org.team.panel.${t.id}'),
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      treeRow(
+        kind: 'team',
+        id: t.id,
+        name: t.name,
+        opened: openTeams.contains(t.id),
+        count: t.memberCount,
+        titleKey: OrganizationKeys.teamNode(t.id),
+        destination: OrgPlacement.teamMember(t.id),
+        toggle: () => toggleTeam(t),
+        menu: teamMenu(d, t),
       ),
-      margin: const EdgeInsets.all(6),
-      padding: const EdgeInsets.all(8),
-      decoration: BoxDecoration(
-        border: Border.all(
-          color: candidates.isEmpty
-              ? Theme.of(context).dividerColor
-              : Theme.of(context).colorScheme.primary,
-          width: candidates.isEmpty ? 1 : 2,
-        ),
-        borderRadius: BorderRadius.circular(8),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Row(
-            children: [
-              Expanded(
-                child: Text(
-                  label,
-                  style: Theme.of(context).textTheme.titleSmall,
-                ),
-              ),
-              if (people.isNotEmpty &&
-                  (destination.kind == OrgPlacementKind.departmentLeader ||
-                      destination.kind == OrgPlacementKind.teamLeader) &&
-                  controller.canPlacePerson(people.first, destination))
-                TextButton(
-                  onPressed: () async {
-                    final confirmed = await showDialog<bool>(
-                      context: context,
-                      builder: (context) => AlertDialog(
-                        title: const Text('清空负责人'),
-                        content: const Text('确认释放该负责人岗位？人员记录仍保留。'),
-                        actions: [
-                          TextButton(
-                            onPressed: () => Navigator.pop(context, false),
-                            child: const Text('取消'),
-                          ),
-                          FilledButton(
-                            onPressed: () => Navigator.pop(context, true),
-                            child: const Text('确认'),
-                          ),
-                        ],
-                      ),
-                    );
-                    if (confirmed == true && mounted) {
-                      await controller.clearOrganizationLeader(
-                        destination.kind == OrgPlacementKind.departmentLeader
-                            ? OrgSelection.department(
-                                destination.organizationId!,
-                              )
-                            : OrgSelection.team(destination.organizationId!),
-                      );
-                    }
-                  },
-                  child: const Text('清空'),
-                ),
-            ],
-          ),
-          if (people.isEmpty)
-            Padding(
-              padding: const EdgeInsets.all(8),
-              child: Text(
-                destination.kind == OrgPlacementKind.departmentLeader ||
-                        destination.kind == OrgPlacementKind.teamLeader
-                    ? '未任命负责人'
-                    : destination.kind == OrgPlacementKind.teamRemoval
-                    ? '拖到此处移出团队'
-                    : '暂无成员',
-              ),
+      if (openTeams.contains(t.id))
+        treeBranch('team.${t.id}', [
+          (
+            id: 'team.slots.${t.id}',
+            child: slots(
+              OrgPlacement.teamLeader(t.id),
+              t.leader,
+              '团队成员',
+              OrgPlacement.teamMember(t.id),
+              t.members.where((p) => p.id != t.leader?.id).toList(),
             ),
-          for (final p in people) person(p),
-        ],
+          ),
+        ]),
+    ],
+  );
+
+  Widget departmentPanel(OrgDepartment d) => Column(
+    key: ValueKey('org.department.panel.${d.id}'),
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      treeRow(
+        kind: 'department',
+        id: d.id,
+        name: d.name,
+        opened: openDepartments.contains(d.id),
+        count: d.memberCount,
+        titleKey: OrganizationKeys.departmentNode(d.id),
+        destination: OrgPlacement.departmentMember(d.id),
+        toggle: () => toggleDepartment(d),
+        menu: departmentMenu(d),
       ),
-    ),
+      if (openDepartments.contains(d.id))
+        treeBranch('department.${d.id}', [
+          (
+            id: 'department.slots.${d.id}',
+            child: slots(
+              OrgPlacement.departmentLeader(d.id),
+              d.leader,
+              '无分组部门成员',
+              OrgPlacement.departmentMember(d.id),
+              d.members
+                  .where(
+                    (p) =>
+                        p.id != d.leader?.id &&
+                        !d.teams.any(
+                          (t) => t.hasMember(p.id) || t.leader?.id == p.id,
+                        ),
+                  )
+                  .toList(),
+            ),
+          ),
+          for (final t in d.teams) (id: 'team.${t.id}', child: teamPanel(d, t)),
+        ]),
+    ],
   );
 
   @override
   Widget build(BuildContext context) {
     final snapshot = controller.snapshot!;
+    final departments = controller.visibleDepartments;
+    initializeTree(departments);
     final roots = snapshot.directory
         .where((p) => p.isEnabled && p.position.isAdminLevel)
         .toList();
-    final pool = snapshot.sortedDirectory
+    final allPool = snapshot.sortedDirectory
         .where(
           (p) =>
               p.isEnabled &&
               p.position.canBeDepartmentParticipant &&
               p.departmentId == null &&
-              p.teamId == null &&
+              p.teamId == null,
+        )
+        .toList();
+    final pool = allPool
+        .where(
+          (p) =>
               (roleFilter == null || p.position == roleFilter) &&
-              '${p.name} ${p.username}'.toLowerCase().contains(
-                query.toLowerCase(),
-              ),
+              matches(p, query),
         )
         .toList();
     final treeChildren = <Widget>[
@@ -290,9 +756,22 @@ class _BoardState extends State<OrganizationAssignmentBoard> {
           ),
         ),
       if (roots.isNotEmpty) ...[
-        const Text('创始人和管理员'),
-        for (final p in roots) person(p, readOnly: true),
+        Text('创始人和管理员', style: Theme.of(context).textTheme.labelSmall),
+        const SizedBox(height: 4),
+        Wrap(
+          spacing: 4,
+          runSpacing: 4,
+          children: [for (final p in roots) person(p, readOnly: true)],
+        ),
+        const SizedBox(height: 10),
       ],
+      Text('组织架构', style: Theme.of(context).textTheme.titleSmall),
+      Text(
+        '展开目录查看人员 · 拖到负责人槽任命，拖到组织名称或成员区调动',
+        style: Theme.of(context).textTheme.bodySmall,
+      ),
+      const SizedBox(height: 8),
+
       if (snapshot.departments.isEmpty) ...[
         const Text('当前没有部门'),
         if (controller.policy?.canCreateDepartment == true)
@@ -302,116 +781,48 @@ class _BoardState extends State<OrganizationAssignmentBoard> {
             child: const Text('新建部门'),
           ),
       ],
-      for (final d in controller.visibleDepartments)
-        ExpansionTile(
-          key: PageStorageKey('org.department.${d.id}'),
-          initiallyExpanded: true,
-          onExpansionChanged: (expanded) {
-            if (expanded) controller.select(OrgSelection.department(d.id));
-          },
-          title: Text(d.name, key: OrganizationKeys.departmentNode(d.id)),
-          leading: PopupMenuButton<String>(
-            tooltip: '部门操作',
-            onSelected: (value) async {
-              switch (value) {
-                case 'rename':
-                  return showUpdateDepartmentDialog(context, controller, d);
-                case 'team':
-                  return showCreateTeamDialog(context, controller, d);
-                case 'archive':
-                  return showDeleteDepartmentDialog(context, controller, d);
-              }
-            },
-            itemBuilder: (context) => [
-              if (controller.policy?.canEditDepartment(d) == true)
-                const PopupMenuItem(value: 'rename', child: Text('修改名称')),
-              if (controller.policy?.canCreateTeamIn(d) == true)
-                const PopupMenuItem(value: 'team', child: Text('新建团队')),
-              if (controller.policy?.canDeleteDepartment == true)
-                const PopupMenuItem(value: 'archive', child: Text('归档部门')),
-            ],
-          ),
-          subtitle: Text('${d.memberCount} 人'),
-          children: [
-            target('负责人', OrgPlacement.departmentLeader(d.id), [
-              if (d.leader != null) d.leader!,
-            ]),
-            target(
-              '部门成员',
-              OrgPlacement.departmentMember(d.id),
-              d.members
-                  .where(
-                    (p) =>
-                        p.id != d.leader?.id &&
-                        !d.teams.any(
-                          (t) => t.hasMember(p.id) || t.leader?.id == p.id,
-                        ),
-                  )
-                  .toList(),
-            ),
-            for (final t in d.teams)
-              ExpansionTile(
-                key: PageStorageKey('org.team.${t.id}'),
-                initiallyExpanded:
-                    controller.selection == OrgSelection.team(t.id),
-                onExpansionChanged: (expanded) {
-                  if (expanded) controller.select(OrgSelection.team(t.id));
-                },
-                title: Text(t.name, key: OrganizationKeys.teamNode(t.id)),
-                leading: PopupMenuButton<String>(
-                  tooltip: '团队操作',
-                  onSelected: (value) async {
-                    switch (value) {
-                      case 'rename':
-                        return showRenameTeamDialog(context, controller, d, t);
-                      case 'delete':
-                        return showDeleteTeamDialog(context, controller, d, t);
-                    }
-                  },
-                  itemBuilder: (context) => [
-                    if (controller.policy?.canRenameTeam(t) == true)
-                      const PopupMenuItem(value: 'rename', child: Text('修改名称')),
-                    if (controller.policy?.canAssignTeamLeader(t) == true)
-                      const PopupMenuItem(value: 'delete', child: Text('删除团队')),
-                  ],
-                ),
-                children: [
-                  target('负责人', OrgPlacement.teamLeader(t.id), [
-                    if (t.leader != null) t.leader!,
-                  ]),
-                  target(
-                    '团队成员',
-                    OrgPlacement.teamMember(t.id),
-                    t.members.where((p) => p.id != t.leader?.id).toList(),
-                  ),
-                  if (controller.policy?.canManageMembers(t) == true)
-                    target(
-                      '移出团队（保留部门）',
-                      OrgPlacement.teamRemoval(t.id),
-                      const [],
-                    ),
-                ],
-              ),
-          ],
-        ),
+      for (final d in departments) departmentPanel(d),
     ];
     final tree = KeyedSubtree(
       key: OrganizationKeys.tree,
-      child: ListView(
-        key: const PageStorageKey('org.assignment.scroll'),
-        children: treeChildren,
-      ),
+      child: ListView(key: treeScrollKey, children: treeChildren),
     );
-    final poolPane = Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        poolSearch(),
-        Expanded(
-          child: ListView(
-            children: [target('未分配人员', const OrgPlacement.pool(), pool)],
+    final poolPane = dropSurface(
+      const OrgPlacement.pool(),
+      (active) => Container(
+        padding: const EdgeInsets.all(10),
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(10),
+          border: Border.all(
+            color: active
+                ? Theme.of(context).colorScheme.primary
+                : Theme.of(context).dividerColor.withValues(alpha: .35),
+            width: active ? 2 : 1,
           ),
+          color: active
+              ? Theme.of(context).colorScheme.primaryContainer
+                    .withValues(alpha: .3)
+              : null,
         ),
-      ],
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            poolSearch(),
+            Expanded(
+              child: ListView(
+                children: [
+                  target(
+                    '未分配人员',
+                    const OrgPlacement.pool(),
+                    pool,
+                    total: allPool.length,
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
     );
     return LayoutBuilder(
       builder: (context, constraints) =>
@@ -420,20 +831,28 @@ class _BoardState extends State<OrganizationAssignmentBoard> {
           ? Row(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Expanded(flex: 2, child: tree),
-                const SizedBox(width: 16),
-                Expanded(child: poolPane),
+                Expanded(child: tree),
+                const SizedBox(width: 12),
+                SizedBox(
+                  width: (constraints.maxWidth * .28).clamp(260.0, 360.0),
+                  child: poolPane,
+                ),
               ],
             )
           : KeyedSubtree(
               key: OrganizationKeys.tree,
               child: ListView(
-                key: const PageStorageKey('org.assignment.scroll'),
+                key: treeScrollKey,
                 children: [
                   ...treeChildren,
-                  const SizedBox(height: 16),
+                  const SizedBox(height: 12),
                   poolSearch(),
-                  target('未分配人员', const OrgPlacement.pool(), pool),
+                  target(
+                    '未分配人员',
+                    const OrgPlacement.pool(),
+                    pool,
+                    total: allPool.length,
+                  ),
                 ],
               ),
             ),

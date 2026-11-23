@@ -3,15 +3,22 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'organization_test_support.dart';
+import 'organization_dense_fixture.dart';
 
 void main() {
   group('组织树详情与用户池主从布局', () {
     testWidgets('窗口切换保留浏览位置', (tester) async {
       await pumpOrganizationPage(
         tester,
-        repository: BoardPlacementRepository(),
-        initialTeamId: 't1',
+        repository: denseOrganizationRepository(),
+        initialTeamId: 'dense-d1-t1',
       );
+      final secondTeam = find.byKey(
+        const ValueKey('org.toggle.team.dense-d1-t2'),
+      );
+      await tester.ensureVisible(secondTeam);
+      await tester.tap(secondTeam);
+      await tester.pumpAndSettle();
       final tree = find.byKey(const Key('org.tree'));
       await tester.sendEventToBinding(
         PointerScrollEvent(
