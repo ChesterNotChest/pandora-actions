@@ -2956,44 +2956,6 @@ abstract class Openapi extends ChopperService {
   ///
   ///@param Authorization
   ///@param taskId
-  Future<chopper.Response<ApiResponseVoid>> apiTasksTaskIdDelete({
-    String? authorization,
-    required int? taskId,
-  }) {
-    generatedMapping.putIfAbsent(
-      ApiResponseVoid,
-      () => ApiResponseVoid.fromJsonFactory,
-    );
-
-    return _apiTasksTaskIdDelete(
-      authorization: authorization?.toString(),
-      taskId: taskId,
-    );
-  }
-
-  ///
-  ///@param Authorization
-  ///@param taskId
-  @DELETE(path: '/api/tasks/{taskId}')
-  Future<chopper.Response<ApiResponseVoid>> _apiTasksTaskIdDelete({
-    @Header('Authorization') String? authorization,
-    @Path('taskId') required int? taskId,
-    @chopper.Tag()
-    SwaggerMetaData swaggerMetaData = const SwaggerMetaData(
-      description: '',
-      summary: '',
-      operationId: 'disable',
-      consumes: [],
-      produces: [],
-      security: [],
-      tags: ["task-controller"],
-      deprecated: false,
-    ),
-  });
-
-  ///
-  ///@param Authorization
-  ///@param taskId
   Future<chopper.Response<ApiResponseTaskDetailResponse>> apiTasksTaskIdGet({
     String? authorization,
     required int? taskId,
