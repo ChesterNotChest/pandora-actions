@@ -98,7 +98,7 @@ class _AuditTableState extends State<AuditTable> {
       detail: _detailWidth * textScale,
     );
     return PaperCard(
-      outerBorder: true,
+      hairline: false,
       padding: EdgeInsets.zero,
       clip: true,
       child: Column(

@@ -36,7 +36,7 @@ class JournalWallCard extends StatelessWidget {
 
     return PaperCard(
       outerBorder: true,
-      padding: const EdgeInsets.all(32),
+      padding: const EdgeInsets.all(12),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
@@ -115,7 +115,7 @@ class _WallBody extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: <Widget>[
         const Divider(),
-        const SizedBox(height: 20),
+        const SizedBox(height: 8),
         LayoutBuilder(
           builder: (context, constraints) {
             final grid = JournalWallGrid(data: data, scale: scale);
@@ -135,7 +135,7 @@ class _WallBody extends StatelessWidget {
             );
           },
         ),
-        const SizedBox(height: 32),
+        const SizedBox(height: 8),
         if (scale.isEmptyWindow) Text('这段时间没有保存日志。', style: text.dense),
         const JournalWallLegend(),
       ],

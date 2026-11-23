@@ -15,11 +15,11 @@ class AdminHomeView extends StatelessWidget {
   const AdminHomeView({
     super.key,
     required this.controller,
-    this.availableHeight = 0,
+    this.fillHeight = false,
   });
 
   final AdminHomeController controller;
-  final double availableHeight;
+  final bool fillHeight;
 
   /// 四列 / 两列 / 单列的宽度断点（本页的响应式选择，不是设计档位）。
   static const double fourColumnBreakpoint = 960;
@@ -103,17 +103,22 @@ class AdminHomeView extends StatelessWidget {
           },
         ),
         const SizedBox(height: AppSpace.lg),
-        ConstrainedBox(
-          constraints: BoxConstraints(
-            minHeight: availableHeight > 290 ? availableHeight - 290 : 0,
-          ),
-          child: JournalWallCard(
+        if (fillHeight)
+          Expanded(
+            child: JournalWallCard(
+              state: controller.journalWall,
+              weeks: controller.greenWallWeeks,
+              isRefreshing: controller.isRefreshing,
+              onRetry: () => controller.retry(HomeMetricId.journalWall),
+            ),
+          )
+        else
+          JournalWallCard(
             state: controller.journalWall,
             weeks: controller.greenWallWeeks,
             isRefreshing: controller.isRefreshing,
             onRetry: () => controller.retry(HomeMetricId.journalWall),
           ),
-        ),
       ],
     );
   }

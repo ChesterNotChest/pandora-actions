@@ -40,7 +40,7 @@ class MetricCard extends StatelessWidget {
         AppTheme.colors(context).coral,
         AppTheme.colors(context).mint,
       ][HomeMetricId.countMetrics.indexOf(metric)],
-      padding: const EdgeInsets.all(24),
+      padding: const EdgeInsets.all(16),
       semanticLabel: '${metric.label}指标卡',
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -50,7 +50,7 @@ class MetricCard extends StatelessWidget {
             height: 44,
             decoration: BoxDecoration(
               color: colors.surface,
-              borderRadius: BorderRadius.circular(22),
+              borderRadius: BorderRadius.circular(18),
             ),
             child: Icon(
               <IconData>[
@@ -62,7 +62,7 @@ class MetricCard extends StatelessWidget {
               size: 22,
             ),
           ),
-          const SizedBox(height: 18),
+          const SizedBox(height: 10),
           Text(
             metric.label,
             style: text.nav,
@@ -104,7 +104,7 @@ class MetricCard extends StatelessWidget {
           ],
           AsyncRegion(
             phase: _phaseOf(state.phase),
-            minHeight: 72,
+            minHeight: 56,
             padding: const EdgeInsets.symmetric(vertical: AppSpace.xs),
             loadingLabel: '正在读取${metric.label}',
             errorTitle: '暂不可用',
