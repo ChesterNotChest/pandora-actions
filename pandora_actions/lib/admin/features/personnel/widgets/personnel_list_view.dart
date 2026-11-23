@@ -45,40 +45,43 @@ class PersonnelListView extends StatelessWidget {
         final double textScale = MediaQuery.textScalerOf(context).scale(1);
         final bool wide =
             constraints.maxWidth >= wideBreakpoint * math.max(1.0, textScale);
-        return PagedListView<Personnel>(
-          controller: controller.paged,
-          header: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              PersonnelRootSection(
-                controller: controller,
-                onOpenDetail: onOpenDetail,
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            PersonnelRootSection(
+              controller: controller,
+              onOpenDetail: onOpenDetail,
+            ),
+            if (wide) const _TableHeader(),
+            Expanded(
+              child: PagedListView<Personnel>(
+                controller: controller.paged,
+                padding: const EdgeInsets.only(bottom: AppSpace.lg),
+                separatorBuilder: (BuildContext context, int index) =>
+                    const SizedBox(height: AppSpace.xs),
+                itemBuilder:
+                    (BuildContext context, Personnel person, int index) {
+                      if (person.isRoot) return const SizedBox.shrink();
+                      return wide
+                          ? _PersonnelRow(
+                              person: person,
+                              onOpen: () => onOpenDetail(person),
+                            )
+                          : _PersonnelCard(
+                              person: person,
+                              onOpen: () => onOpenDetail(person),
+                            );
+                    },
+                footer: PaperListFooter(
+                  isLoading: controller.isLoadingNext,
+                  error: controller.nextPageErrorMessage,
+                  hasMore: controller.hasMore,
+                  onRetry: controller.loadMore,
+                  endLabel: '已到最后一页',
+                ),
               ),
-              if (wide) const _TableHeader(),
-            ],
-          ),
-          padding: const EdgeInsets.only(top: AppSpace.xs, bottom: AppSpace.lg),
-          separatorBuilder: (BuildContext context, int index) =>
-              const SizedBox(height: AppSpace.xs),
-          itemBuilder: (BuildContext context, Personnel person, int index) {
-            if (person.isRoot) return const SizedBox.shrink();
-            return wide
-                ? _PersonnelRow(
-                    person: person,
-                    onOpen: () => onOpenDetail(person),
-                  )
-                : _PersonnelCard(
-                    person: person,
-                    onOpen: () => onOpenDetail(person),
-                  );
-          },
-          footer: PaperListFooter(
-            isLoading: controller.isLoadingNext,
-            error: controller.nextPageErrorMessage,
-            hasMore: controller.hasMore,
-            onRetry: controller.loadMore,
-            endLabel: '已到最后一页',
-          ),
+            ),
+          ],
         );
       },
     );
@@ -108,13 +111,39 @@ class PersonnelRootSection extends StatelessWidget {
           ],
         ),
       if (controller.rootPersonnel.isNotEmpty) ...[
-        const Padding(padding: EdgeInsets.all(12), child: Text('创始人和管理员')),
+        const Padding(
+          padding: EdgeInsets.fromLTRB(12, 0, 12, 4),
+          child: Text('创始人和管理员'),
+        ),
         for (final root in controller.rootPersonnel)
           Card(
-            child: ListTile(
-              title: Text(root.name),
-              subtitle: Text('${root.username} · ${root.position.label}'),
+            clipBehavior: Clip.antiAlias,
+            child: InkWell(
               onTap: () => onOpenDetail(root),
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(minHeight: 44),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 16,
+                    vertical: 2,
+                  ),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Text(
+                        root.name,
+                        style: const TextStyle(fontSize: 14, height: 1.2),
+                      ),
+                      Text(
+                        '${root.username} · ${root.position.label}',
+                        style: const TextStyle(fontSize: 12, height: 1.2),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
             ),
           ),
       ],

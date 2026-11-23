@@ -68,6 +68,23 @@ class OrganizationWorkspace extends StatefulWidget {
 class _OrganizationWorkspaceState extends State<OrganizationWorkspace> {
   AppFailure? _reportedFailure;
   AuthSessionController? _session;
+  Timer? _feedbackTimer;
+  String? _shownMessage;
+  bool _showMessage = false;
+
+  void _updateFeedback() {
+    final message = widget.controller.actionMessage;
+    if (message != _shownMessage) {
+      _feedbackTimer?.cancel();
+      _shownMessage = message;
+      _showMessage = message != null;
+      if (message != null) {
+        _feedbackTimer = Timer(const Duration(seconds: 3), () {
+          if (mounted) setState(() => _showMessage = false);
+        });
+      }
+    }
+  }
 
   @override
   void initState() {
@@ -94,6 +111,7 @@ class _OrganizationWorkspaceState extends State<OrganizationWorkspace> {
   @override
   void dispose() {
     widget.controller.removeListener(_reportSessionRelevantFailure);
+    _feedbackTimer?.cancel();
     super.dispose();
   }
 
@@ -118,10 +136,10 @@ class _OrganizationWorkspaceState extends State<OrganizationWorkspace> {
     return AnimatedBuilder(
       animation: widget.controller,
       builder: (context, _) {
+        _updateFeedback();
         final hasBanners =
             widget.controller.refreshFailure != null ||
-            widget.controller.actionFailure != null ||
-            widget.controller.actionMessage != null;
+            widget.controller.actionFailure != null;
         final content = Column(
           key: OrganizationKeys.workspace,
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -137,14 +155,48 @@ class _OrganizationWorkspaceState extends State<OrganizationWorkspace> {
             ],
             const SizedBox(height: AppSpace.sm),
             Expanded(
-              child: _WorkspaceBody(
-                controller: widget.controller,
-                onOpenPersonnel: widget.onOpenPersonnel,
+              child: PaperCard(
+                color: AppTheme.colors(context).isAdminLight
+                    ? const Color(0xFFFEFEFE)
+                    : AppTheme.colors(context).surface,
+                padding: const EdgeInsets.all(AppSpace.sm),
+                clip: true,
+                child: _WorkspaceBody(
+                  controller: widget.controller,
+                  onOpenPersonnel: widget.onOpenPersonnel,
+                ),
               ),
             ),
           ],
         );
-        return content;
+        return Stack(
+          clipBehavior: Clip.none,
+          children: [
+            content,
+            Positioned(
+              right: 0,
+              top: -48,
+              child: organizationArchiveButton(context, widget.controller),
+            ),
+            if (widget.controller.actionMessage != null)
+              Positioned(
+                left: 0,
+                right: 0,
+                top: 50,
+                child: IgnorePointer(
+                  ignoring: !_showMessage,
+                  child: AnimatedOpacity(
+                    opacity: _showMessage ? 1 : 0,
+                    duration: const Duration(milliseconds: 300),
+                    child: _FeedbackBanners(
+                      controller: widget.controller,
+                      successOnly: true,
+                    ),
+                  ),
+                ),
+              ),
+          ],
+        );
       },
     );
   }
@@ -284,6 +336,7 @@ class _ScopeBar extends StatelessWidget {
     final List<Widget> actions = <Widget>[
       PaperButton(
         key: OrganizationKeys.refresh,
+        height: 36,
         label: '刷新',
         icon: PaperGlyph.refreshHint,
         variant: PaperButtonVariant.secondary,
@@ -292,6 +345,7 @@ class _ScopeBar extends StatelessWidget {
       if (onReturn != null)
         PaperButton(
           key: OrganizationKeys.returnToOrigin,
+          height: 36,
           label: returnLabel,
           icon: PaperGlyph.back,
           variant: PaperButtonVariant.secondary,
@@ -300,6 +354,7 @@ class _ScopeBar extends StatelessWidget {
       if (policy?.canCreateDepartment ?? false)
         PaperButton(
           key: OrganizationKeys.createDepartment,
+          height: 36,
           label: '新建部门',
           icon: PaperGlyph.plus,
           variant: PaperButtonVariant.secondary,
@@ -310,7 +365,10 @@ class _ScopeBar extends StatelessWidget {
     ];
     return PaperCard(
       key: OrganizationKeys.scopeBar,
-      padding: const EdgeInsets.all(AppSpace.sm),
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppSpace.sm,
+        vertical: AppSpace.xxs,
+      ),
       child: LayoutBuilder(
         builder: (BuildContext context, BoxConstraints constraints) {
           final double textScale = MediaQuery.textScalerOf(context).scale(1);
@@ -364,7 +422,7 @@ class _ScopeBar extends StatelessWidget {
             );
           }
           return Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
+            crossAxisAlignment: CrossAxisAlignment.center,
             children: <Widget>[
               PaperIcon(PaperGlyph.person, semanticLabel: '当前登录身份'),
               const SizedBox(width: AppSpace.iconText),
@@ -399,7 +457,9 @@ class _ScopeBar extends StatelessWidget {
 
 /// 维护动作与重新读取的反馈：成功说明与失败原因都可读、可关闭。
 class _FeedbackBanners extends StatelessWidget {
-  const _FeedbackBanners({required this.controller});
+  const _FeedbackBanners({required this.controller, this.successOnly = false});
+
+  final bool successOnly;
 
   final AdminOrganizationController controller;
 
@@ -411,7 +471,7 @@ class _FeedbackBanners extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        if (refreshFailure != null) ...[
+        if (!successOnly && refreshFailure != null) ...[
           OrganizationNoticeBlock(
             key: OrganizationKeys.refreshFailure,
             lines: <String>[
@@ -431,7 +491,7 @@ class _FeedbackBanners extends StatelessWidget {
           ),
           const SizedBox(height: AppSpace.xs),
         ],
-        if (actionFailure != null)
+        if (!successOnly && actionFailure != null)
           OrganizationNoticeBlock(
             key: OrganizationKeys.actionFeedback,
             lines: <String>[
@@ -450,9 +510,10 @@ class _FeedbackBanners extends StatelessWidget {
               onPressed: controller.clearActionFeedback,
             ),
           )
-        else if (actionMessage != null)
+        else if (successOnly && actionMessage != null)
           OrganizationNoticeBlock(
             key: OrganizationKeys.actionFeedback,
+            compact: true,
             lines: <String>[actionMessage],
             icon: PaperGlyph.check,
             tone: OrganizationNoticeTone.success,
@@ -460,6 +521,7 @@ class _FeedbackBanners extends StatelessWidget {
             trailing: PaperIconButton(
               glyph: PaperGlyph.close,
               semanticLabel: '关闭维护成功提示',
+              hitSize: 32,
               tooltip: '关闭提示',
               onPressed: controller.clearActionFeedback,
             ),

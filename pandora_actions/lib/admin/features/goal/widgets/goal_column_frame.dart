@@ -36,7 +36,9 @@ class GoalColumnFrame extends StatelessWidget {
     return PaperCard(
       color: title == '目标池'
           ? colors.butter
-          : colors.sky.withValues(alpha: 0.45),
+          : colors.isAdminLight
+          ? const Color(0xFFFEFEFE)
+          : colors.surface,
       clip: true,
       padding: const EdgeInsets.all(AppSpace.md),
       child: Column(

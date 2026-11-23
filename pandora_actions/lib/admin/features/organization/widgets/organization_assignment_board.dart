@@ -709,52 +709,6 @@ class _BoardState extends State<OrganizationAssignmentBoard> {
       if (controller.initialContextNotice != null)
         Text(controller.initialContextNotice!),
       if (controller.selectionNotice != null) Text(controller.selectionNotice!),
-      if (controller.viewer != null &&
-          canReadOrganizationArchive(controller.viewer!))
-        Align(
-          alignment: Alignment.centerRight,
-          child: TextButton.icon(
-            icon: const Icon(Icons.inventory_2_outlined),
-            label: const Text('部门归档'),
-            onPressed: () => showDialog<void>(
-              context: context,
-              builder: (context) => Dialog(
-                child: SizedBox(
-                  width: 800,
-                  height: 600,
-                  child: Padding(
-                    padding: const EdgeInsets.all(20),
-                    child: Column(
-                      children: [
-                        Row(
-                          children: [
-                            const Expanded(child: Text('部门归档')),
-                            IconButton(
-                              onPressed: () => Navigator.pop(context),
-                              icon: const Icon(Icons.close),
-                            ),
-                          ],
-                        ),
-                        Expanded(
-                          child:
-                              controller.repository
-                                  is OrganizationArchiveRepository
-                              ? OrganizationArchivePanel(
-                                  repository:
-                                      controller.repository
-                                          as OrganizationArchiveRepository,
-                                  viewer: controller.viewer!,
-                                )
-                              : const Center(child: Text('暂时无法读取归档，请稍后重试。')),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          ),
-        ),
       if (roots.isNotEmpty) ...[
         Text('创始人和管理员', style: Theme.of(context).textTheme.labelSmall),
         const SizedBox(height: 4),
@@ -858,4 +812,57 @@ class _BoardState extends State<OrganizationAssignmentBoard> {
             ),
     );
   }
+}
+
+Widget organizationArchiveButton(
+  BuildContext context,
+  AdminOrganizationController controller,
+) {
+  if (controller.viewer == null ||
+      !canReadOrganizationArchive(controller.viewer!)) {
+    return const SizedBox.shrink();
+  }
+  return Align(
+    alignment: Alignment.centerRight,
+    child: TextButton.icon(
+      icon: const Icon(Icons.inventory_2_outlined),
+      label: const Text('部门归档'),
+      onPressed: () => showDialog<void>(
+        context: context,
+        builder: (context) => Dialog(
+          child: SizedBox(
+            width: 800,
+            height: 600,
+            child: Padding(
+              padding: const EdgeInsets.all(20),
+              child: Column(
+                children: [
+                  Row(
+                    children: [
+                      const Expanded(child: Text('部门归档')),
+                      IconButton(
+                        onPressed: () => Navigator.pop(context),
+                        icon: const Icon(Icons.close),
+                      ),
+                    ],
+                  ),
+                  Expanded(
+                    child:
+                        controller.repository is OrganizationArchiveRepository
+                        ? OrganizationArchivePanel(
+                            repository:
+                                controller.repository
+                                    as OrganizationArchiveRepository,
+                            viewer: controller.viewer!,
+                          )
+                        : const Center(child: Text('暂时无法读取归档，请稍后重试。')),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    ),
+  );
 }

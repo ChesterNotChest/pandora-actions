@@ -96,12 +96,16 @@ class _AdminHomePageState extends State<AdminHomePage> {
       body: SafeArea(
         // 工作区边距由管理端外壳的 AdminWorkArea（24）统一提供；本页不再
         // 叠加第二层外边距，否则首页内容会比组织页、目标页各缩进 16。
-        child: SingleChildScrollView(
-          padding: EdgeInsets.zero,
-          child: ListenableBuilder(
-            listenable: _controller,
-            builder: (BuildContext context, Widget? child) =>
-                AdminHomeView(controller: _controller),
+        child: LayoutBuilder(
+          builder: (context, constraints) => SingleChildScrollView(
+            padding: EdgeInsets.zero,
+            child: ListenableBuilder(
+              listenable: _controller,
+              builder: (context, child) => AdminHomeView(
+                controller: _controller,
+                availableHeight: constraints.maxHeight,
+              ),
+            ),
           ),
         ),
       ),
