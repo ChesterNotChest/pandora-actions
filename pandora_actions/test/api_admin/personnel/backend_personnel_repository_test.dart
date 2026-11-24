@@ -3,6 +3,7 @@ import 'package:http/http.dart' as http;
 import 'package:pandora_actions/admin/features/api/admin_api_context.dart';
 import 'package:pandora_actions/admin/features/personnel/api/backend_personnel_repository.dart';
 import 'package:pandora_actions/admin/features/personnel/personnel_models.dart';
+import 'package:pandora_actions/admin/features/personnel/personnel_form_controller.dart';
 
 import '../support/test_admin_api.dart';
 
@@ -450,7 +451,10 @@ void main() {
               'STATE_CONFLICT',
               '身份证已存在',
               status: 409,
-              fields: {'existingUserId': '9'},
+              fields: {
+                'idCard': status == 'DISABLED' ? '请为其办理复职（已离职）' : '已有此人（仍然在岗）',
+                'existingUserId': '9',
+              },
             )
           : ok(user(id: 9, username: 'nine', name: '九', status: status));
       await expectLater(
@@ -519,5 +523,67 @@ void main() {
         isFalse,
       );
     }
+  });
+
+  test('真实身份证冲突合同接通表单复职且只恢复原账户', () async {
+    var restored = false;
+    backend.handler = (request) async {
+      switch ('${request.method} ${request.url.path}') {
+        case 'POST /api/users':
+          return apiFail(
+            'STATE_CONFLICT',
+            '请为其办理复职（已离职）',
+            status: 409,
+            fields: {'idCard': '请为其办理复职（已离职）', 'existingUserId': '9'},
+          );
+        case 'POST /api/users/9/restore':
+          expect(requestJson(request), isEmpty);
+          restored = true;
+          return ok(null);
+        case 'GET /api/users/9':
+          return ok({
+            ...user(
+              id: 9,
+              username: 'nine',
+              name: '九',
+              status: restored ? 'ENABLED' : 'DISABLED',
+              position: restored ? '员工' : '团队长',
+            ),
+            'departmentId': restored ? null : 10,
+            'teamId': restored ? null : 20,
+          });
+        default:
+          fail('不应发送额外请求：${request.method} ${request.url.path}');
+      }
+    };
+    final form = PersonnelFormController(
+      repository: repository,
+      access: const PersonnelAccess(
+        canView: true,
+        canManageOthers: true,
+        canResetOthersPassword: true,
+      ),
+    );
+    addTearDown(form.dispose);
+    form.updateUsername('new');
+    form.updateName('李四');
+    form.updateIdCard('110101199001011237');
+    form.updatePhone('13800138000');
+    expect(await form.submit(), isNull);
+    expect(form.duplicatePerson?.id, '9');
+    expect(form.duplicatePerson?.isDisabled, isTrue);
+    expect(restored, isFalse, reason: '识别到离职账户不等于确认复职');
+    final result = await form.reinstateDuplicate();
+    expect(result?.personnel.id, '9');
+    expect(result?.personnel.username, 'nine');
+    expect(result?.personnel.status, PersonnelStatus.active);
+    expect(result?.personnel.position, PositionName.staff);
+    expect(result?.credential, isNull);
+    expect(backend.requests.map((r) => '${r.method} ${r.url.path}'), [
+      'POST /api/users',
+      'GET /api/users/9',
+      'POST /api/users/9/restore',
+      'GET /api/users/9',
+    ]);
   });
 }
