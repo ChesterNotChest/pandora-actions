@@ -104,7 +104,7 @@ class PersonnelFormController extends ChangeNotifier {
     Personnel? editing,
   }) : _editing = editing,
        _values = editing == null
-           ? const PersonnelFormValues()
+           ? const PersonnelFormValues(position: PositionName.staff)
            : PersonnelFormValues.from(editing);
 
   /// 注入的数据端口（只读字段）。
@@ -156,6 +156,39 @@ class PersonnelFormController extends ChangeNotifier {
   /// 提交失败的统一文字（按钮不吞错误，这里给出可读文字）。
   String? get submitError => _failure?.userMessage;
 
+  Personnel? get duplicatePerson => isEditing ? null : _failure?.existingPerson;
+
+  Future<PersonnelFormResult?> reinstateDuplicate() async {
+    final person = duplicatePerson;
+    if (!access.canManageOthers ||
+        person == null ||
+        !person.isDisabled ||
+        person.isRoot ||
+        _submitting) {
+      return null;
+    }
+    final lifecycle = repository;
+    if (lifecycle is! PersonnelReinstatementRepository) {
+      return null;
+    }
+    _submitting = true;
+    _notify();
+    try {
+      final restored = await (lifecycle as PersonnelReinstatementRepository)
+          .reinstatePersonnel(person.id);
+      return PersonnelFormResult.submitted(restored);
+    } on PersonnelFailure catch (failure) {
+      _failure = failure;
+      return null;
+    } on Object {
+      _failure = const PersonnelFailure(PersonnelFailureKind.internalError);
+      return null;
+    } finally {
+      _submitting = false;
+      _notify();
+    }
+  }
+
   /// 是否允许提交（页面级权限事实）。
   bool get canSubmit => access.canManageOthers;
 
@@ -180,14 +213,6 @@ class PersonnelFormController extends ChangeNotifier {
   /// 变更邮箱。留空表示清除登记。
   void updateEmail(String value) =>
       _update(_values.copyWith(email: value), PersonnelField.email);
-
-  /// 变更职位。
-  void updatePosition(PositionName? value) => _update(
-    value == null
-        ? _values.copyWith(clearPosition: true)
-        : _values.copyWith(position: value),
-    PersonnelField.position,
-  );
 
   /// 变更电话号码（原样文本，不做整数转换）。
   void updatePhone(String value) =>
@@ -236,18 +261,24 @@ class PersonnelFormController extends ChangeNotifier {
   /// 返回 `null` 表示失败（权限、校验或服务端失败）：调用方不得据此显示成功，
   /// 也不得关闭「提交成功」之后的取消入口 —— 本类不产生任何假成功。
   Future<PersonnelFormResult?> submit() async {
-    if (_submitting) return null;
+    if (_submitting) {
+      return null;
+    }
     if (!access.canManageOthers) {
       _failure = const PersonnelFailure(PersonnelFailureKind.forbidden);
       _notify();
       return null;
     }
-    if (!validate()) return null;
+    if (!validate()) {
+      return null;
+    }
 
     // 身份证号已校验为必填；邮箱仍以空串表示清除。生日不在提交形状里。
     // 职位是记录的身份事实，由 validate() 保证非空。
     final PositionName? position = _values.position;
-    if (position == null) return null;
+    if (position == null) {
+      return null;
+    }
 
     final String normalizedName = PersonnelValidation.normalizeName(
       _values.name,
@@ -258,7 +289,7 @@ class PersonnelFormController extends ChangeNotifier {
       name: isEditing && normalizedName == _editing!.name ? '' : normalizedName,
       idCard: PersonnelValidation.normalizeIdCard(_values.idCard),
       email: _values.email.trim(),
-      position: position,
+
       phone: _values.phone.trim(),
       mbti: _values.mbti,
     );

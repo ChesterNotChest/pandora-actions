@@ -18,7 +18,7 @@ class OrganizationPeopleLookupRepository implements PeopleLookupRepository {
     for (final person in department.members) person.id,
     if (department.leader != null) department.leader!.id,
     for (final person in snapshot.directory)
-      if (person.departmentIds?.contains(department.id) ?? false) person.id,
+      if (person.isEnabled && person.departmentId == department.id) person.id,
     for (final team in department.teams) ...[
       for (final person in team.members) person.id,
       if (team.leader != null) team.leader!.id,

@@ -29,7 +29,7 @@ void main() {
       ]);
     });
 
-    test('adminNav_hasNoTaskManagementEntryOrGroupCopy', () {
+    test('归档任务只读不恢复任务导航', () {
       expect(
         AdminNav.items.where(
           (item) =>

@@ -35,7 +35,7 @@ class JournalWallGrid extends StatelessWidget {
   static const double cellSize = 20;
 
   /// 格间距（间距档位 `4`）。
-  static const double cellGap = 10;
+  static const double cellGap = 8;
 
   /// 月份标签行高（密集文字一行）。
   static const double monthLabelHeight = AppSpace.md + 2;

@@ -62,25 +62,35 @@ class BackendAdminAuditRepository implements AdminAuditRepository {
   Future<AuditPage> fetch(AuditQuery query) async {
     _validateQuery(query);
     final dynamic data = await _invoke(
-      (generated.Openapi client, String? authorization) =>
-          client.apiAuditLogsGet(
-            authorization: authorization,
-            start: _businessDate(query.filters.start),
-            end: _businessDate(query.filters.end),
-            actorKeyword: query.filters.normalizedKeyword.isEmpty
-                ? null
-                : query.filters.normalizedKeyword,
-            action: query.filters.action?.code,
-            targetType: query.filters.targetType?.code,
-            success: query.filters.result.successValue,
-            page: query.page,
-            size: query.size,
-          ),
+      (client, authorization) => client.client.send<dynamic, dynamic>(
+        Request(
+          'GET',
+          Uri.parse('/api/audit-logs'),
+          client.client.baseUrl,
+          headers: {'Authorization': ?authorization},
+          parameters: {
+            if (_businessDate(query.filters.start) != null)
+              'start': _businessDate(query.filters.start),
+            if (_businessDate(query.filters.end) != null)
+              'end': _businessDate(query.filters.end),
+            if (query.filters.normalizedKeyword.isNotEmpty)
+              'actorKeyword': query.filters.normalizedKeyword,
+            if (query.filters.action != null)
+              'action': query.filters.action!.code,
+            if (query.filters.targetType != null)
+              'targetType': query.filters.targetType!.code,
+            if (query.filters.result.successValue != null)
+              'success': query.filters.result.successValue,
+            'page': query.page,
+            'size': query.size,
+          },
+        ),
+      ),
     );
     try {
       final generated.PageResultAuditLogItem result =
           generated.PageResultAuditLogItem.fromJson(asJsonMap(data));
-      return _page(result, query);
+      return _page(result, query, asJsonMap(data));
     } on AuditFailure {
       rethrow;
     } on Object {
@@ -157,7 +167,11 @@ class BackendAdminAuditRepository implements AdminAuditRepository {
     };
   }
 
-  AuditPage _page(generated.PageResultAuditLogItem result, AuditQuery query) {
+  AuditPage _page(
+    generated.PageResultAuditLogItem result,
+    AuditQuery query,
+    Map<String, dynamic> raw,
+  ) {
     final int responsePage = _requiredInt(result.page);
     final int responseSize = _requiredInt(result.size);
     final int total = _requiredInt(result.total);
@@ -175,7 +189,11 @@ class BackendAdminAuditRepository implements AdminAuditRepository {
       throw _malformed('服务返回的数据无法识别，请稍后重试。');
     }
     final List<AuditEntry> items = <AuditEntry>[
-      for (final generated.AuditLogItem item in rawItems) _entry(item),
+      for (var i = 0; i < rawItems.length; i++)
+        _entry(
+          rawItems[i],
+          actionCode: asJsonMap((raw['items'] as List)[i])['action'] as String?,
+        ),
     ];
     return AuditPage(
       items: List<AuditEntry>.unmodifiable(items),
@@ -186,10 +204,12 @@ class BackendAdminAuditRepository implements AdminAuditRepository {
     );
   }
 
-  AuditEntry _entry(generated.AuditLogItem item) {
+  AuditEntry _entry(generated.AuditLogItem item, {String? actionCode}) {
     final String id = _requiredId(item.id);
-    final String actorUserId = _requiredId(item.actorUserId);
-    final String action = _requiredCode(item.action?.value);
+    final String actorUserId = item.actorUserId == 0
+        ? '0'
+        : _requiredId(item.actorUserId);
+    final String action = _requiredCode(actionCode ?? item.action?.value);
     final String targetType = _requiredCode(item.targetType?.value);
     final bool success = _requiredBool(item.success);
     final String? targetId = _optionalId(item.targetId);

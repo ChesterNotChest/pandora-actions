@@ -827,7 +827,6 @@ Future<void> showCreateDepartmentDialog(
   BuildContext context,
   AdminOrganizationController controller,
 ) async {
-  final candidates = controller.departmentLeaderCandidates;
   await showDialog<bool>(
     context: context,
     builder: (_) => OrganizationFormDialog(
@@ -836,7 +835,7 @@ Future<void> showCreateDepartmentDialog(
       ),
       title: '新建部门',
       target: '新建部门。',
-      noticeLines: <String>['部门名称必填；负责人可暂不指定，指定时须为部门老总。'],
+      noticeLines: <String>['部门名称必填；'],
       fields: <OrgFormFieldSpec>[
         const OrgFormFieldSpec.text(
           id: OrgFieldIds.name,
@@ -845,31 +844,21 @@ Future<void> showCreateDepartmentDialog(
           hint: '例如：研发部',
           requiredMessage: OrgValidationMessages.departmentNameRequired,
         ),
-        OrgFormFieldSpec.person(
-          id: OrgFieldIds.leader,
-          label: '部门负责人（可留空）',
-          candidates: candidates,
-          hint: '按姓名选择；可留空',
-        ),
       ],
       submitLabel: '创建部门',
       onSubmit: (values) => controller.createDepartment(
-        NewDepartmentDraft(
-          name: values[OrgFieldIds.name] ?? '',
-          leaderUserId: values[OrgFieldIds.leader] ?? '',
-        ),
+        NewDepartmentDraft(name: values[OrgFieldIds.name] ?? ''),
       ),
     ),
   );
 }
 
-/// 修改部门名称与负责人；负责人可留空。
+/// 修改部门名称；负责人可留空。
 Future<void> showUpdateDepartmentDialog(
   BuildContext context,
   AdminOrganizationController controller,
   OrgDepartment department,
 ) async {
-  final candidates = controller.departmentLeaderCandidates;
   await showDialog<bool>(
     context: context,
     builder: (_) => OrganizationFormDialog(
@@ -877,8 +866,8 @@ Future<void> showUpdateDepartmentDialog(
         controller.snapshot ?? OrganizationSnapshot.empty,
       ),
       title: '修改部门',
-      target: '修改部门「${department.name}」的名称与负责人。',
-      noticeLines: <String>['部门名称必填；负责人可留空，指定时须为部门老总。'],
+      target: '修改部门「${department.name}」的名称。',
+      noticeLines: <String>['部门名称必填；'],
       fields: <OrgFormFieldSpec>[
         OrgFormFieldSpec.text(
           id: OrgFieldIds.name,
@@ -887,20 +876,12 @@ Future<void> showUpdateDepartmentDialog(
           initialValue: department.name,
           requiredMessage: OrgValidationMessages.departmentNameRequired,
         ),
-        OrgFormFieldSpec.person(
-          id: OrgFieldIds.leader,
-          label: '部门负责人（可留空）',
-          candidates: candidates,
-          hint: '按姓名选择；可留空',
-          initialValue: department.leader?.id ?? '',
-        ),
       ],
       submitLabel: '保存修改',
       onSubmit: (values) => controller.updateDepartment(
         DepartmentUpdateDraft(
           departmentId: department.id,
           name: values[OrgFieldIds.name] ?? '',
-          leaderUserId: values[OrgFieldIds.leader] ?? '',
         ),
       ),
     ),
@@ -942,7 +923,6 @@ Future<void> showCreateTeamDialog(
   AdminOrganizationController controller,
   OrgDepartment department,
 ) async {
-  final candidates = controller.teamLeaderCandidates;
   await showDialog<bool>(
     context: context,
     builder: (_) => OrganizationFormDialog(
@@ -950,10 +930,10 @@ Future<void> showCreateTeamDialog(
         controller.snapshot ?? OrganizationSnapshot.empty,
       ),
       title: '新建团队',
-      target: '在部门「${department.name}」下新建团队，并任命团队负责人。',
+      target: '在部门「${department.name}」下新建团队，。',
       noticeLines: <String>[
         '团队名称与所属部门必填。',
-        '负责人可暂不指定；指定时须先属于「${department.name}」。',
+        '负责人请通过组织槽位任命，所属部门为「${department.name}」。',
       ],
       fields: <OrgFormFieldSpec>[
         const OrgFormFieldSpec.text(
@@ -962,19 +942,12 @@ Future<void> showCreateTeamDialog(
           hint: '例如：后端组',
           requiredMessage: OrgValidationMessages.teamNameRequired,
         ),
-        OrgFormFieldSpec.person(
-          id: OrgFieldIds.leader,
-          label: '团队负责人（可留空）',
-          candidates: candidates,
-          hint: '按姓名选择；可留空',
-        ),
       ],
       submitLabel: '创建团队',
       onSubmit: (values) => controller.createTeam(
         NewTeamDraft(
           departmentId: department.id,
           name: values[OrgFieldIds.name] ?? '',
-          leaderUserId: values[OrgFieldIds.leader] ?? '',
         ),
       ),
       onJoinDepartment: (proposal) => controller.addDepartmentMember(
@@ -982,20 +955,18 @@ Future<void> showCreateTeamDialog(
           departmentId: proposal.departmentId,
           userId: proposal.personId,
         ),
-        allowExisting: true,
       ),
     ),
   );
 }
 
-/// 修改团队名称与负责人（可清空负责人；所属部门不可变更）。
+/// 修改团队名称（可清空负责人；所属部门不可变更）。
 Future<void> showUpdateTeamDialog(
   BuildContext context,
   AdminOrganizationController controller,
   OrgDepartment department,
   OrgTeam team,
 ) async {
-  final candidates = controller.teamLeaderCandidates;
   await showDialog<bool>(
     context: context,
     builder: (_) => OrganizationFormDialog(
@@ -1006,8 +977,7 @@ Future<void> showUpdateTeamDialog(
       target: '团队「${team.name}」（归属部门：${department.name}）',
       noticeLines: <String>[
         '团队所属部门不可更改；如需换部门，请新建团队。',
-        '负责人可暂不指定；指定时须先属于「${department.name}」。',
-        if (candidates.isEmpty) OrgValidationMessages.noCandidateUsers,
+        '负责人请通过组织槽位任命，所属部门为「${department.name}」。',
       ],
       fields: <OrgFormFieldSpec>[
         OrgFormFieldSpec.text(
@@ -1017,28 +987,16 @@ Future<void> showUpdateTeamDialog(
           initialValue: team.name,
           requiredMessage: OrgValidationMessages.teamNameRequired,
         ),
-        OrgFormFieldSpec.person(
-          id: OrgFieldIds.leader,
-          label: '团队负责人（可留空）',
-          candidates: candidates,
-          hint: '按姓名选择；留空表示暂不指定',
-          initialValue: team.leader?.id ?? '',
-        ),
       ],
       submitLabel: '保存团队',
       onSubmit: (values) => controller.updateTeam(
-        TeamUpdateDraft(
-          teamId: team.id,
-          name: values[OrgFieldIds.name] ?? '',
-          leaderUserId: values[OrgFieldIds.leader] ?? '',
-        ),
+        TeamUpdateDraft(teamId: team.id, name: values[OrgFieldIds.name] ?? ''),
       ),
       onJoinDepartment: (proposal) => controller.addDepartmentMember(
         DepartmentMemberAddition(
           departmentId: proposal.departmentId,
           userId: proposal.personId,
         ),
-        allowExisting: true,
       ),
     ),
   );
@@ -1139,7 +1097,6 @@ Future<void> showAssignLeaderDialog(
           departmentId: proposal.departmentId,
           userId: proposal.personId,
         ),
-        allowExisting: true,
       ),
     ),
   );

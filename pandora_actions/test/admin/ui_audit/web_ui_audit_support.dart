@@ -296,25 +296,25 @@ const OrgPerson auditDeptHead = OrgPerson(
   id: 'u-head-long',
   name: '诸葛云帆·华东区域运营负责人',
   position: OrgPosition.departmentHead,
-  departmentIds: <String>{'d-long'},
+  departmentId: 'd-long',
 );
 const OrgPerson auditTeamLead = OrgPerson(
   id: 'u-lead-long',
   name: '欧阳星河·智能供应链平台团队长',
   position: OrgPosition.teamLeader,
-  departmentIds: <String>{'d-long'},
+  departmentId: 'd-long',
 );
 const OrgPerson auditMember1 = OrgPerson(
   id: 'u-m-long-1',
   name: '司马青衫·资深数据产品经理',
   position: OrgPosition.employee,
-  departmentIds: <String>{'d-long'},
+  departmentId: 'd-long',
 );
 const OrgPerson auditMember2 = OrgPerson(
   id: 'u-m-long-2',
   name: '上官明月·跨境物流算法工程师',
   position: OrgPosition.employee,
-  departmentIds: <String>{'d-long'},
+  departmentId: 'd-long',
 );
 
 const OrgTeam auditTeamLong = OrgTeam(

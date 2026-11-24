@@ -48,6 +48,31 @@ Future<void> _pumpProductionAuditRoute(
 }
 
 void main() {
+  testWidgets('migrationActorSnapshotHasNoPersonnelActions', (
+    WidgetTester tester,
+  ) async {
+    final repository = FakeAdminAuditRepository(
+      handler: (_) async => auditPageOf([
+        AuditEntry(
+          id: '900',
+          occurredAt: DateTime.utc(2026, 11, 21),
+          actorUserId: '0',
+          actorName: '数据迁移',
+          actorPosition: 'SYSTEM',
+          actionCode: 'LEGACY_AFFILIATION_EXPORT',
+          targetTypeCode: 'DEPARTMENT',
+          targetId: '1',
+        ),
+      ]),
+    );
+    await pumpAuditPage(tester, repository: repository);
+
+    expect(find.text('数据迁移'), findsWidgets);
+    expect(find.text('SYSTEM'), findsWidgets);
+    expect(find.text('编辑人员'), findsNothing);
+    expect(find.text('分配部门'), findsNothing);
+  });
+
   setUpAll(() async {
     await loadAuditNotoFont();
   });

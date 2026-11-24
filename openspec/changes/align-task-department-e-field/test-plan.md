@@ -180,26 +180,26 @@
 #### Scenario: 待审核详情没有删除入口
 
 - Test/check:
-  - [ ] pandora_actions/test/field/task_detail/task_detail_page_test.dart::任务完成无独立删除入口
+  - [X] pandora_actions/test/field/task_detail/task_detail_page_test.dart::任务完成无独立删除入口
 - Assertion scope: 计划断言：操作区只有一般编辑，没有「删除任务」，也没有等价删除入口
 
-- Coverage note: 计划方法与本轮修正规则对应，尚未实现；实现时核对完整前置与断言。
+- Coverage note: 已实现并运行 `task_detail_page_test.dart::任务完成无独立删除入口`；四种状态均无「删除任务」按钮。
 
 #### Scenario: 已驳回详情没有删除入口
 
 - Test/check:
-  - [ ] pandora_actions/test/field/task_detail/task_detail_page_test.dart::任务完成无独立删除入口
+  - [X] pandora_actions/test/field/task_detail/task_detail_page_test.dart::任务完成无独立删除入口
 - Assertion scope: 计划断言：操作区只有修改并重新提交，没有「删除任务」
 
-- Coverage note: 计划方法与本轮修正规则对应，尚未实现；实现时核对完整前置与断言。
+- Coverage note: 已实现并运行 `task_detail_page_test.dart::任务完成无独立删除入口`；四种状态均无「删除任务」按钮。
 
 #### Scenario: 进行中申请验收而已完成只读
 
 - Test/check:
-  - [ ] pandora_actions/test/field/task_detail/task_detail_page_test.dart::任务完成无独立删除入口
+  - [X] pandora_actions/test/field/task_detail/task_detail_page_test.dart::任务完成无独立删除入口
 - Assertion scope: 计划断言：进行中只提供既有申请验收动作；已完成只读，两个页面均无独立删除入口，不调用独立删除接口
 
-- Coverage note: 计划方法与本轮修正规则对应，尚未实现；实现时核对完整前置与断言。
+- Coverage note: 已实现并运行 `task_detail_page_test.dart::任务完成无独立删除入口`；四种状态均无「删除任务」按钮。
 
 #### Scenario: 状态冲突不当作任务消失
 
@@ -207,7 +207,7 @@
   - [ ] pandora_actions/test/field/task_detail/task_detail_page_test.dart::任务完成无独立删除入口
 - Assertion scope: 计划断言：保留当前详情并刷新真实状态，不把任务当作已删除或移出列表
 
-- Coverage note: 计划方法与本轮修正规则对应，尚未实现；实现时核对完整前置与断言。
+- Coverage note: 独立删除接口已从控制器、仓储与页面移除，不再存在「删除被状态冲突拒绝」的路径；本场景保留为 `[ ]`，待确认是否需要以只读展示覆盖。
 
 ### Requirement: 展示关闭申请与审核动作
 

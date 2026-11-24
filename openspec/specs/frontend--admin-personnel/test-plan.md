@@ -9,61 +9,33 @@ Spec: [spec.md](spec.md)
 #### Scenario: 管理员增删人员
 
 - Test/check:
-  - [X] `pandora_actions/test/admin/personnel/admin_personnel_page_test.dart::提交成功后一次性交付初始密码，关闭后不再显示`
-  - [X] `pandora_actions/test/admin/personnel/admin_personnel_page_test.dart::确认后标记为已离职并保留记录，界面同步状态`
-- Assertion scope: 管理员可创建人员并刷新列表；离职动作把状态改为 DISABLED 且记录保留。
-- Coverage note: 当前没有硬删除人员的页面或测试；“离职”按规格以 DISABLED 表达，删除语义的真实缺口仍在。
+  - [ ] pandora_actions/test/admin/personnel/admin_personnel_page_test.dart::角色只读与复职提示
+  - [ ] pandora_actions/test/admin/personnel/personnel_detail_controller_test.dart::单值归属与负责人槽
+- Assertion scope: 前端请求、响应呈现及失败保留：系统执行对应生命周期操作并保留记录，归属、任务与通知按服务端当前事实修正
+- Coverage note: 本前端用例仅证明请求/响应和界面行为；真实服务端授权、数据库原子性、密码及任务通知副作用仍须 A/B/C 后端集成验收，保留此外部覆盖缺口，不以注入响应宣称服务器已实现。
 
 #### Scenario: 非管理员增删人员
 
 - Test/check:
-  - [X] `pandora_actions/test/admin/personnel/admin_personnel_page_test.dart::非管理员看不到任何写入口，详情只读`
-  - [X] `pandora_actions/test/admin/personnel/personnel_form_controller_test.dart::非管理员提交被拦截，不调用 repository`
-- Assertion scope: 部门老总看不到新建、编辑、离职、重置入口；表单控制器对非管理员提交返回 forbidden 且不调用仓库。
-- Coverage note: 同样没有硬删除动作可供验证；现有覆盖是新增/编辑/离职/重置均被拦截。
-
-### Requirement: 职位变更控件仅管理员提供
-
-#### Scenario: 管理员看到职位变更控件
-
-- Test/check:
-  - [X] `pandora_actions/test/admin/personnel/personnel_form_dialog_test.dart::新建表单：只对必要的结构检查给出错误文字且不调用数据层`
-  - [X] `pandora_actions/test/admin/personnel/admin_personnel_page_test.dart::提交成功后一次性交付初始密码，关闭后不再显示`
-  - [X] `pandora_actions/test/admin/personnel/personnel_form_controller_test.dart::编辑模式预填原值，提交走变更而不是新增`
-- Assertion scope: 新建表单在空提交时提示“请选择职位”，创建流程实际选择团队长并提交；编辑控制器预填并提交既有职位枚举。
-
-#### Scenario: 非管理员不提供职位变更
-
-- Test/check:
-  - [X] `pandora_actions/test/admin/personnel/admin_personnel_page_test.dart::非管理员看不到任何写入口，详情只读`
-  - [X] `pandora_actions/test/admin/personnel/personnel_models_test.dart::部门老总可查看他人但不可写、不可重置`
-- Assertion scope: 非管理员详情没有姓名/身份证输入框、编辑资料或保存入口；访问模型 canManageOthers 为 false。
-- Coverage note: 没有直接断言“本人资料入口中职位字段只读”；现有用例证明非管理员无法进入编辑表单。
-
-#### Scenario: 不新增解释性文案
-
-- Test/check:
-  - [X] `pandora_actions/test/admin/personnel/personnel_form_dialog_test.dart::职位字段周边不新增授权差异解释文案`
-- Assertion scope: 新建与编辑表单的职位字段仅显示既有字段标签“职位”和提示“请选择职位”；可见文本中不出现“仅管理员/管理员可/权限/授权/职位变更”等授权差异解释。
-- Coverage note: 这是负向文案守卫，只覆盖当前表单可见文本与列出的措辞；不会阻止未来以其他措辞新增解释性文案。
+  - [ ] pandora_actions/test/admin/personnel/admin_personnel_page_test.dart::角色只读与复职提示
+  - [ ] pandora_actions/test/admin/personnel/personnel_detail_controller_test.dart::单值归属与负责人槽
+- Assertion scope: 系统拦截该操作，不提供对应入口
 
 ### Requirement: 完整的人员生命周期
 
 #### Scenario: 覆盖完整生命周期
 
 - Test/check:
-  - [X] `pandora_actions/test/admin/personnel/admin_personnel_page_test.dart::提交成功后一次性交付初始密码，关闭后不再显示`
-  - [X] `pandora_actions/test/admin/personnel/admin_personnel_page_test.dart::管理员变更资料走独立表单，不含密码字段`
-  - [X] `pandora_actions/test/admin/personnel/admin_personnel_page_test.dart::确认后标记为已离职并保留记录，界面同步状态`
-  - [X] `pandora_actions/test/admin/personnel/admin_personnel_page_test.dart::管理员确认后重置并一次性交付新密码，详情此后不回显`
-- Assertion scope: 录入、资料变更、离职与密码重置均通过真实页面流程执行，不只是单一添加按钮。
+  - [ ] pandora_actions/test/admin/personnel/admin_personnel_page_test.dart::角色只读与复职提示
+  - [ ] pandora_actions/test/admin/personnel/personnel_membership_flow_test.dart::复职清池与生命周期
+- Assertion scope: 覆盖录入、变更、离职与复职，不只是一个添加按钮
 
 #### Scenario: 离职不删除记录
 
 - Test/check:
-  - [X] `pandora_actions/test/admin/personnel/admin_personnel_page_test.dart::确认后标记为已离职并保留记录，界面同步状态`
-  - [X] `pandora_actions/test/admin/personnel/personnel_detail_controller_test.dart::管理员离职成功后记录仍在且状态为已离职`
-- Assertion scope: 离职后仓储记录仍为 1 条、状态为 disabled；详情控制器同步状态且不删除记录。
+  - [ ] pandora_actions/test/admin/personnel/admin_personnel_page_test.dart::角色只读与复职提示
+  - [ ] pandora_actions/test/admin/personnel/personnel_membership_flow_test.dart::复职清池与生命周期
+- Assertion scope: 其记录被标记为 `DISABLED` 并保留，归属字段保留但不再作为有效归属展示
 
 ### Requirement: 人员资料可选字段以留空表达清除
 
@@ -172,16 +144,16 @@ Spec: [spec.md](spec.md)
 - Test/check:
   - [X] `pandora_actions/test/admin/personnel/admin_personnel_page_test.dart::表单内没有新密码字段`
   - [X] `pandora_actions/test/admin/personnel/admin_personnel_page_test.dart::管理员确认后重置并一次性交付新密码，详情此后不回显`
-  - [X] `pandora_actions/test/admin/personnel/personnel_form_dialog_test.dart::编辑表单：预填原值、无密码字段`
+  - [X] `pandora_actions/test/admin/personnel/personnel_form_dialog_test.dart::编辑表单：预填原值、无密码与独立生日控件`
 - Assertion scope: 新建/编辑表单没有密码字段；重置是独立确认动作，与资料编辑分离。
 
 #### Scenario: 一次性交付
 
 - Test/check:
-  - [X] `pandora_actions/test/admin/personnel/admin_personnel_page_test.dart::提交成功后一次性交付初始密码，关闭后不再显示`
+  - [X] `pandora_actions/test/admin/personnel/admin_personnel_page_test.dart::新建人员默认员工与跳转`
   - [X] `pandora_actions/test/admin/personnel/admin_personnel_page_test.dart::管理员确认后重置并一次性交付新密码，详情此后不回显`
   - [X] `pandora_actions/test/admin/personnel/personnel_models_test.dart::一次性凭据的字符串表示不回显密码`
-  - [X] `pandora_actions/test/api_admin/personnel/backend_personnel_repository_test.dart::录入提交登录名且只在本结果中交付一次性初始密码`
+  - [X] `pandora_actions/test/api_admin/personnel/backend_personnel_repository_test.dart::roleReadOnly`
 - Assertion scope: 创建/重置后密码只在当次交付浮层出现，关闭后列表与详情不再显示；凭据 toString 不包含明文；适配器只从响应读取 initialPassword。
 
 #### Scenario: 非管理员不可重置
@@ -256,123 +228,101 @@ Spec: [spec.md](spec.md)
 - Assertion scope: 三种筛选分别映射为 ALL/ENABLED/DISABLED；total 与末页判据直接采用该次服务端响应。
 - Coverage note: 未在页面控件上逐一选择三种状态并断言请求；请求映射由适配器测试覆盖。
 
-### Requirement: 人员详情呈现部门与团队归属
-
-#### Scenario: 展示多部门与多团队归属
-
-- Test/check:
-  - [X] `pandora_actions/test/admin/personnel/personnel_membership_flow_test.dart::展示多部门与多团队归属，不覆盖多对多关系`
-- Assertion scope: 同一人员同时属于研发部/市场部并加入两个团队时，详情逐项显示两条部门归属和两条团队归属，不合并或覆盖。
-
-#### Scenario: 空归属
-
-- Test/check:
-  - [X] `pandora_actions/test/admin/personnel/personnel_membership_flow_test.dart::空归属显示成功空结果与分配入口，不提供失败重试`
-- Assertion scope: 没有部门/团队关系时显示“该人员暂无部门或团队归属。”，不显示失败重试，保留分配入口。
-
-#### Scenario: 归属读取失败
-
-- Test/check:
-  - [X] `pandora_actions/test/admin/personnel/personnel_membership_flow_test.dart::归属读取失败显示真实失败并可重试恢复`
-- Assertion scope: 组织关系读取失败时人员资料仍可查看，归属区显示真实失败与重试；重试后显示真实归属。
-
 ### Requirement: 人员归属按授权进入维护入口
 
 #### Scenario: 管理员进入部门维护
 
 - Test/check:
-  - [X] `pandora_actions/test/admin/personnel/personnel_membership_flow_test.dart::展示真实多部门/团队角色，并可携带用户与节点进入维护`
-  - [X] `pandora_actions/test/admin/organization/admin_membership_router_flow_test.dart::人员详情进入组织维护，返回按钮可取回并刷新原人员详情`
-- Assertion scope: 管理员点击部门归属时携带 userId 与 departmentId 进入组织页；组织页显示返回入口，返回后重新读取人员详情与归属。
+  - [ ] pandora_actions/test/admin/personnel/personnel_membership_flow_test.dart::部门团队维护入口与负责人调任
+- Assertion scope: 组织页选中该部门并携带该人员上下文，返回后归属刷新
 
 #### Scenario: 团队长进入本人团队
 
 - Test/check:
-  - [X] `pandora_actions/test/admin/personnel/personnel_membership_flow_test.dart::团队长对本人负责团队显示成员维护入口`
-- Assertion scope: 团队长只看到本人负责团队的成员维护入口，不看到部门关系维护入口。
+  - [ ] pandora_actions/test/admin/personnel/personnel_membership_flow_test.dart::部门团队维护入口与负责人调任
+- Assertion scope: 进入该团队成员栈上下文，不能进入部门维护
 
 #### Scenario: 无权不提供写动作
 
 - Test/check:
-  - [X] `pandora_actions/test/admin/personnel/personnel_membership_flow_test.dart::无维护资格时只呈现归属文本，不提供部门或团队写入口`
-  - [X] `pandora_actions/test/admin/personnel/admin_personnel_page_test.dart::非管理员看不到任何写入口，详情只读`
-- Assertion scope: 无维护资格的查看者仍能看到部门/团队归属文本，但没有部门、团队或分配写入口；非管理员没有编辑/重置/离职入口。
+  - [ ] pandora_actions/test/admin/personnel/personnel_membership_flow_test.dart::部门团队维护入口与负责人调任
+- Assertion scope: 只呈现真实归属，不提供部门或团队写入口
 
 #### Scenario: 部门老总维护本部门普通成员
 
 - Test/check:
-  - [X] `pandora_actions/test/admin/personnel/personnel_membership_flow_test.dart::部门老总可维护本人负责部门的普通成员`
-- Assertion scope: 部门老总查看本人负责部门的普通员工时，部门归属行提供进入成员维护的入口。
+  - [ ] pandora_actions/test/admin/personnel/personnel_membership_flow_test.dart::部门团队维护入口与负责人调任
+- Assertion scope: 可进入该部门成员维护，不因目标是普通成员而额外拒绝
 
 #### Scenario: 部门老总维护本部门团队成员
 
 - Test/check:
-  - [X] `pandora_actions/test/admin/personnel/personnel_membership_flow_test.dart::部门老总可维护本部门团队的普通成员`
-- Assertion scope: 部门老总查看本人负责部门团队的普通成员时，同时看到部门成员维护入口和团队维护入口。
+  - [ ] pandora_actions/test/admin/personnel/personnel_membership_flow_test.dart::部门团队维护入口与负责人调任
+- Assertion scope: 可进入该团队成员维护，不因团队另有负责人而额外拒绝
 
 #### Scenario: 部门老总不能维护其他部门
 
 - Test/check:
-  - [X] `pandora_actions/test/admin/personnel/personnel_membership_flow_test.dart::部门老总对其他部门的归属不提供写入口`
-- Assertion scope: 部门老总查看其他部门人员时只显示部门/团队归属文本，部门与团队写入口均不出现。
+  - [ ] pandora_actions/test/admin/personnel/personnel_membership_flow_test.dart::部门团队维护入口与负责人调任
+- Assertion scope: 不提供该部门归属写入口
 
 #### Scenario: 人员层级不合法不提供入口
 
 - Test/check:
-  - [X] `pandora_actions/test/admin/personnel/personnel_membership_flow_test.dart::管理员/创始人目标不提供部门或团队维护入口`
-  - [X] `pandora_actions/test/admin/personnel/personnel_membership_flow_test.dart::部门老总目标只提供部门入口，不提供团队入口`
-- Assertion scope: 目标为管理员/创始人时不提供部门、团队或分配入口；目标为部门老总时只提供部门入口，不提供团队入口。
+  - [ ] pandora_actions/test/admin/personnel/personnel_membership_flow_test.dart::部门团队维护入口与负责人调任
+- Assertion scope: 不提供对应部门或团队写入口，管理员操作时也不例外；现任部门老总进入团队入口时改为提示合法调任释放部门槽
 
 #### Scenario: 组织归属预选排除不合法人员
 
 - Test/check:
-  - [X] `pandora_actions/test/admin/organization/organization_department_membership_controller_test.dart::候选先排除超出组织层级的人员，成员与负责人候选分开`
-- Assertion scope: 组织归属候选按目标组织层级排除管理员、创始人、未知职位与不符合团队层级的人员。
-- Coverage note: 该断言在组织能力侧覆盖共享候选策略；从人员详情发起的预选路径没有单独的端到端用例。
+  - [ ] pandora_actions/test/admin/personnel/personnel_membership_flow_test.dart::部门团队维护入口与负责人调任
+- Assertion scope: 目标组织层级不合法的人员不进入可选结果，管理员操作时也不例外；合法现任负责人显示释放原槽提示
 
 ### Requirement: 新增人员后可继续分配归属
 
 #### Scenario: 创建后继续分配
 
 - Test/check:
-  - [X] `pandora_actions/test/admin/personnel/personnel_membership_flow_test.dart::创建成功交付密码后可继续进入组织分配`
-- Assertion scope: 创建并交付密码后显示继续分配提示，点击后携带新人员 id 进入组织页；人员创建只调用一次。
+  - [ ] pandora_actions/test/admin/personnel/personnel_membership_flow_test.dart::新增人员继续分配上下文
+  - [ ] pandora_actions/test/admin/personnel/admin_personnel_page_test.dart::新建人员默认员工与跳转
+- Assertion scope: 组织页携带新人员标识进入可维护部门，返回后人员列表刷新
 
 #### Scenario: 创建后稍后分配
 
 - Test/check:
-  - [X] `pandora_actions/test/admin/personnel/personnel_membership_flow_test.dart::选择稍后分配不影响人员创建结果`
-- Assertion scope: 选择稍后分配后继续分配提示消失，仓储中的人员记录仍存在。
-- Coverage note: 未直接断言该人员已出现在当前列表 UI；现有用例只验证记录保留与提示关闭。
+  - [ ] pandora_actions/test/admin/personnel/personnel_membership_flow_test.dart::新增人员继续分配上下文
+  - [ ] pandora_actions/test/admin/personnel/admin_personnel_page_test.dart::新建人员默认员工与跳转
+- Assertion scope: 人员创建结果保留，列表可看到该人员，稍后仍可从详情进入合法的归属维护
 
 #### Scenario: 新建管理员或创始人后继续分配
 
 - Test/check:
-  - [X] `pandora_actions/test/admin/personnel/personnel_membership_flow_test.dart::管理员创建后不提供继续分配入口`
-  - [X] `pandora_actions/test/admin/personnel/personnel_membership_flow_test.dart::创始人创建后不提供继续分配入口`
-- Assertion scope: 创建管理员或创始人后不显示继续分配入口，不调用组织导航，人员记录仍创建成功。
+  - [ ] pandora_actions/test/admin/personnel/personnel_membership_flow_test.dart::新增人员继续分配上下文
+  - [ ] pandora_actions/test/admin/personnel/admin_personnel_page_test.dart::新建人员默认员工与跳转
+- Assertion scope: 不提供创建管理员/创始人的选项；新人员默认员工，顶层角色不可经创建流程产生
 
 #### Scenario: 新建部门老总后继续分配
 
 - Test/check:
-  - [X] `pandora_actions/test/admin/personnel/personnel_membership_flow_test.dart::部门老总创建后只提供部门继续分配`
-- Assertion scope: 创建部门老总后只显示“继续分配部门？”提示，不显示团队分配说明，点击携带新人员 id 进入组织页。
+  - [ ] pandora_actions/test/admin/personnel/personnel_membership_flow_test.dart::新增人员继续分配上下文
+  - [ ] pandora_actions/test/admin/personnel/admin_personnel_page_test.dart::新建人员默认员工与跳转
+- Assertion scope: 仅提供合法部门/团队目标；部门老总角色须后续经部门负责人任命取得，不在创建时选择
 
 ### Requirement: 人员页按用户上下文进入并刷新
 
 #### Scenario: 从组织成员进入人员详情
 
 - Test/check:
-  - [X] `pandora_actions/test/admin/organization/admin_department_membership_test.dart::成员行打开人员详情，返回后刷新组织数据`
-  - [X] `pandora_actions/test/admin/personnel/personnel_membership_flow_test.dart::展示真实多部门/团队角色，并可携带用户与节点进入维护`
+  - [X] `pandora_actions/test/admin/organization/admin_organization_page_test.dart::人员详情进入与返回`
+  - [X] `pandora_actions/test/admin/personnel/personnel_membership_flow_test.dart::singleAffiliationDetail`
 - Assertion scope: 组织成员行以该用户 id 调用打开人员详情；人员页按 initialUserId 直接打开该用户详情，而不是列表首位。
 - Coverage note: 两段分别由组织页和人员页测试覆盖，没有单个从组织成员行直达人员详情的端到端用例。
 
 #### Scenario: 返回刷新
 
 - Test/check:
-  - [X] `pandora_actions/test/admin/organization/admin_membership_router_flow_test.dart::人员详情进入组织维护，返回按钮可取回并刷新原人员详情`
-  - [X] `pandora_actions/test/admin/personnel/personnel_membership_flow_test.dart::展示真实多部门/团队角色，并可携带用户与节点进入维护`
+  - [X] `pandora_actions/test/admin/organization/admin_membership_router_flow_test.dart::组织人员上下文双向刷新`
+  - [X] `pandora_actions/test/admin/personnel/personnel_membership_flow_test.dart::singleAffiliationDetail`
 - Assertion scope: 从人员详情进入组织维护后返回，人员详情重新读取；组织归属维护后人员列表也重新读取（listCallCount 增加）。
 
 ### Requirement: 人员资料字段校验与错误反馈
@@ -380,90 +330,86 @@ Spec: [spec.md](spec.md)
 #### Scenario: 身份证位数不足
 
 - Test/check:
-  - [X] pandora_actions/test/admin/personnel/personnel_form_dialog_test.dart
-  - [X] pandora_actions/test/admin/personnel/personnel_form_controller_test.dart
-  - [X] pandora_actions/test/admin/personnel/personnel_validation_test.dart
-- Assertion scope: 姓名只允许汉字与 `·`；拉丁字母、空格、连字符、撇号、数字、emoji 与控制字符按就近错误拒绝且不提交；其余字段规则与请求抑制仍由同一组表单测试覆盖。
+  - [ ] pandora_actions/test/admin/personnel/personnel_validation_test.dart::身份证与字段错误
+  - [ ] pandora_actions/test/admin/personnel/personnel_form_controller_test.dart::更新本人身份证不冲突
+- Assertion scope: 该字段旁呈现位数提示，不发起请求
 
 #### Scenario: 身份证号必填
 
 - Test/check:
-  - [X] pandora_actions/test/admin/personnel/personnel_form_dialog_test.dart
-  - [X] pandora_actions/test/admin/personnel/personnel_form_controller_test.dart
-  - [X] pandora_actions/test/admin/personnel/personnel_validation_test.dart
-- Assertion scope: 姓名只允许汉字与 `·`；拉丁字母、空格、连字符、撇号、数字、emoji 与控制字符按就近错误拒绝且不提交；其余字段规则与请求抑制仍由同一组表单测试覆盖。
+  - [ ] pandora_actions/test/admin/personnel/personnel_validation_test.dart::身份证与字段错误
+  - [ ] pandora_actions/test/admin/personnel/personnel_form_controller_test.dart::更新本人身份证不冲突
+- Assertion scope: 该字段旁呈现必填提示，不发起请求
 
 #### Scenario: 身份证日期或校验位无效
 
 - Test/check:
-  - [X] pandora_actions/test/admin/personnel/personnel_form_dialog_test.dart
-  - [X] pandora_actions/test/admin/personnel/personnel_form_controller_test.dart
-  - [X] pandora_actions/test/admin/personnel/personnel_validation_test.dart
-- Assertion scope: 姓名只允许汉字与 `·`；拉丁字母、空格、连字符、撇号、数字、emoji 与控制字符按就近错误拒绝且不提交；其余字段规则与请求抑制仍由同一组表单测试覆盖。
+  - [ ] pandora_actions/test/admin/personnel/personnel_validation_test.dart::身份证与字段错误
+  - [ ] pandora_actions/test/admin/personnel/personnel_form_controller_test.dart::更新本人身份证不冲突
+- Assertion scope: 该字段旁呈现对应错误，不发起请求
 
 #### Scenario: 邮箱缺少域名点号
 
 - Test/check:
-  - [X] pandora_actions/test/admin/personnel/personnel_validation_test.dart
-  - [X] pandora_actions/test/admin/personnel/personnel_form_controller_test.dart
-  - [X] pandora_actions/test/admin/personnel/personnel_form_dialog_test.dart
-- Assertion scope: 姓名只允许汉字与 `·`；拉丁字母、空格、连字符、撇号、数字、emoji 与控制字符按就近错误拒绝且不提交；其余字段规则与请求抑制仍由同一组表单测试覆盖。
+  - [ ] pandora_actions/test/admin/personnel/personnel_validation_test.dart::身份证与字段错误
+  - [ ] pandora_actions/test/admin/personnel/personnel_form_controller_test.dart::更新本人身份证不冲突
+- Assertion scope: 该字段旁呈现格式提示，不发起请求
 
 #### Scenario: 生日选择未来日期
 
 - Test/check:
-  - [X] pandora_actions/test/admin/personnel/personnel_form_dialog_test.dart
-  - [X] pandora_actions/test/admin/personnel/personnel_form_controller_test.dart
-  - [X] pandora_actions/test/admin/personnel/personnel_validation_test.dart
-- Assertion scope: 姓名只允许汉字与 `·`；拉丁字母、空格、连字符、撇号、数字、emoji 与控制字符按就近错误拒绝且不提交；其余字段规则与请求抑制仍由同一组表单测试覆盖。
+  - [ ] pandora_actions/test/admin/personnel/personnel_validation_test.dart::身份证与字段错误
+  - [ ] pandora_actions/test/admin/personnel/personnel_form_controller_test.dart::更新本人身份证不冲突
+- Assertion scope: 身份证号字段旁呈现日期无效提示，不发起请求
 
 #### Scenario: 合法证件号推导生日
 
 - Test/check:
-  - [X] pandora_actions/test/admin/personnel/personnel_form_dialog_test.dart
-  - [X] pandora_actions/test/admin/personnel/personnel_form_controller_test.dart
-  - [X] pandora_actions/test/admin/personnel/personnel_validation_test.dart
-- Assertion scope: 姓名只允许汉字与 `·`；拉丁字母、空格、连字符、撇号、数字、emoji 与控制字符按就近错误拒绝且不提交；其余字段规则与请求抑制仍由同一组表单测试覆盖。
+  - [ ] pandora_actions/test/admin/personnel/personnel_validation_test.dart::身份证与字段错误
+  - [ ] pandora_actions/test/admin/personnel/personnel_form_controller_test.dart::更新本人身份证不冲突
+- Assertion scope: 表单实时显示该证件号的出生日期，且没有可编辑的日期控件
 
 #### Scenario: 字段错误就近显示且保留草稿
 
 - Test/check:
-  - [X] pandora_actions/test/admin/personnel/personnel_form_dialog_test.dart
-  - [X] pandora_actions/test/admin/personnel/personnel_form_controller_test.dart
-  - [X] pandora_actions/test/admin/personnel/personnel_validation_test.dart
-- Assertion scope: 姓名只允许汉字与 `·`；拉丁字母、空格、连字符、撇号、数字、emoji 与控制字符按就近错误拒绝且不提交；其余字段规则与请求抑制仍由同一组表单测试覆盖。
+  - [ ] pandora_actions/test/admin/personnel/personnel_validation_test.dart::身份证与字段错误
+  - [ ] pandora_actions/test/admin/personnel/personnel_form_controller_test.dart::更新本人身份证不冲突
+- Assertion scope: 前端请求、响应呈现及失败保留：对应输入项旁显示服务端文案，其余已填内容保留；创建冲突按在岗/离职给出不同下一步
+- Coverage note: 本前端用例仅证明请求/响应和界面行为；真实服务端授权、数据库原子性、密码及任务通知副作用仍须 A/B/C 后端集成验收，保留此外部覆盖缺口，不以注入响应宣称服务器已实现。
+
+#### Scenario: 更新本人原身份证号不冲突
+
+- Test/check:
+  - [ ] pandora_actions/test/admin/personnel/personnel_validation_test.dart::身份证与字段错误
+  - [ ] pandora_actions/test/admin/personnel/personnel_form_controller_test.dart::更新本人身份证不冲突
+- Assertion scope: 表单不显示重复提示、不发起冲突跳转，允许保存其它字段；查重排除当前人员
 
 ### Requirement: 人员表单登记身份证号邮箱与生日
 
 #### Scenario: 只读推导生日
 
 - Test/check:
-  - [X] pandora_actions/test/admin/personnel/personnel_form_dialog_test.dart
-  - [X] pandora_actions/test/admin/personnel/personnel_form_controller_test.dart
-  - [X] pandora_actions/test/admin/personnel/personnel_validation_test.dart
-- Assertion scope: 姓名只允许汉字与 `·`；拉丁字母、空格、连字符、撇号、数字、emoji 与控制字符按就近错误拒绝且不提交；其余字段规则与请求抑制仍由同一组表单测试覆盖。
+  - [ ] pandora_actions/test/admin/personnel/personnel_form_controller_test.dart::只读生日与只读角色
+- Assertion scope: 表单显示推导生日，提交 payload 不包含 `birthday`，且没有独立日期控件
 
 #### Scenario: 留空提交
 
 - Test/check:
-  - [X] pandora_actions/test/admin/personnel/personnel_form_dialog_test.dart
-  - [X] pandora_actions/test/admin/personnel/personnel_form_controller_test.dart
-  - [X] pandora_actions/test/admin/personnel/personnel_validation_test.dart
-- Assertion scope: 姓名只允许汉字与 `·`；拉丁字母、空格、连字符、撇号、数字、emoji 与控制字符按就近错误拒绝且不提交；其余字段规则与请求抑制仍由同一组表单测试覆盖。
+  - [ ] pandora_actions/test/admin/personnel/personnel_form_controller_test.dart::只读生日与只读角色
+- Assertion scope: 请求成功，邮箱为空，请求不包含 `birthday` 或角色/归属，也没有可独立留空或清除的生日输入项
 
 #### Scenario: 不提交生日
 
 - Test/check:
-  - [X] pandora_actions/test/admin/personnel/personnel_form_dialog_test.dart
-  - [X] pandora_actions/test/admin/personnel/personnel_form_controller_test.dart
-  - [X] pandora_actions/test/admin/personnel/personnel_validation_test.dart
-- Assertion scope: 姓名只允许汉字与 `·`；拉丁字母、空格、连字符、撇号、数字、emoji 与控制字符按就近错误拒绝且不提交；其余字段规则与请求抑制仍由同一组表单测试覆盖。
+  - [ ] pandora_actions/test/admin/personnel/personnel_form_controller_test.dart::只读生日与只读角色
+- Assertion scope: 前端请求、响应呈现及失败保留：请求不携带 `birthday`，旧后端生日字段即使存在也不作为写入或展示依据
+- Coverage note: 本前端用例仅证明请求/响应和界面行为；真实服务端授权、数据库原子性、密码及任务通知副作用仍须 A/B/C 后端集成验收，保留此外部覆盖缺口，不以注入响应宣称服务器已实现。
 
 #### Scenario: 列表不出现身份证号
 
 - Test/check:
-  - [X] pandora_actions/test/admin/personnel/admin_personnel_page_test.dart
-- Assertion scope: 姓名只允许汉字与 `·`；拉丁字母、空格、连字符、撇号、数字、emoji 与控制字符按就近错误拒绝且不提交；其余字段规则与请求抑制仍由同一组表单测试覆盖。
+  - [ ] pandora_actions/test/admin/personnel/personnel_form_controller_test.dart::只读生日与只读角色
+- Assertion scope: 列表行只有登录名、姓名、角色、电话、MBTI 与状态，不含身份证号；角色只读
 
 ### Requirement: 身份字段对非管理员只读
 
@@ -480,3 +426,107 @@ Spec: [spec.md](spec.md)
   - [X] `pandora_actions/test/admin/personnel/admin_personnel_page_test.dart::管理员变更资料走独立表单，不含密码字段`
 - Assertion scope: 管理员修改姓名与身份证号后提交，仓储收到两个新值；表单不含密码字段。
 - Coverage note: 使用测试替身仓储。
+
+### Requirement: 复职入口与重复身份证提示
+
+#### Scenario: 离职人员复职
+
+- Test/check:
+  - [ ] pandora_actions/test/admin/personnel/admin_personnel_page_test.dart::角色只读与复职提示
+- Assertion scope: 前端请求、响应呈现及失败保留：用户恢复在职、归属清空、角色为员工，列表与详情刷新；密码不重置，旧任务负责人不恢复
+- Coverage note: 本前端用例仅证明请求/响应和界面行为；真实服务端授权、数据库原子性、密码及任务通知副作用仍须 A/B/C 后端集成验收，保留此外部覆盖缺口，不以注入响应宣称服务器已实现。
+
+#### Scenario: 新增命中在岗身份证
+
+- Test/check:
+  - [X] pandora_actions/test/api_admin/personnel/backend_personnel_repository_test.dart::重复身份证仅信任明确标识及详情精确核对
+  - [X] pandora_actions/test/admin/personnel/admin_personnel_page_test.dart::角色只读与复职提示 在岗重复不提供复职且顶层独立只读
+  - [X] pandora_server/src/com/pandora/server/tests/UserControllerTest.java::duplicateIdentityReturnsOriginalUserIdWithoutCreatingAccount
+  - [ ] pandora_actions/test/admin/personnel/admin_personnel_page_test.dart::角色只读与复职提示
+- Assertion scope: 表单提示“已有此人（仍然在岗）”，不创建重复人员，不跳转复职
+
+#### Scenario: 新增命中离职身份证
+
+- Test/check:
+  - [X] pandora_actions/test/api_admin/personnel/backend_personnel_repository_test.dart::真实身份证冲突合同接通表单复职且只恢复原账户
+  - [X] pandora_server/src/com/pandora/server/tests/UserControllerTest.java::duplicateIdentityReturnsOriginalUserIdWithoutCreatingAccount
+  - [ ] pandora_actions/test/admin/personnel/admin_personnel_page_test.dart::角色只读与复职提示
+- Assertion scope: 表单提示“请为其办理复职（已离职）”，提供复职确认入口，不创建重复人员
+
+### Requirement: 人员页归属只读且写入只走组织命令
+
+#### Scenario: 人员表单无归属写字段
+
+- Test/check:
+  - [ ] pandora_actions/test/api_admin/personnel/backend_personnel_repository_test.dart::affiliationReadOnlyAndOrgCommandEntry
+  - [ ] pandora_actions/test/organization_contract_test.dart::personnelProfileRejectsAffiliationFields
+- Assertion scope: 部门/团队只读展示或仅提供组织页入口，不出现直接归属输入，提交载荷不含归属字段
+- Coverage note: 映射确认与执行结果分离，未核对完整 Assertion scope 的行仍保留 [ ]。服务端拒绝、数据库原子性与角色派生使用注入响应/快照，真实 A/B/C 集成验收另行完成。
+
+#### Scenario: 旧归属载荷被拒
+
+- Test/check:
+  - [ ] pandora_actions/test/api_admin/personnel/backend_personnel_repository_test.dart::affiliationReadOnlyAndOrgCommandEntry
+  - [ ] pandora_actions/test/organization_contract_test.dart::personnelProfileRejectsAffiliationFields
+- Assertion scope: 前端请求、响应呈现及失败保留：服务端返回 400 `VALIDATION_FAILED`，页面显示字段错误并保留草稿，不重试旧接口
+- Coverage note: 映射确认与执行结果分离，未核对完整 Assertion scope 的行仍保留 [ ]。服务端拒绝、数据库原子性与角色派生使用注入响应/快照，真实 A/B/C 集成验收另行完成。 本前端用例仅证明请求/响应和界面行为；真实服务端授权、数据库原子性、密码及任务通知副作用仍须 A/B/C 后端集成验收，保留此外部覆盖缺口，不以注入响应宣称服务器已实现。
+
+#### Scenario: 复职后回组织页分配
+
+- Test/check:
+  - [ ] pandora_actions/test/admin/personnel/personnel_membership_flow_test.dart::复职清池与生命周期
+  - [ ] pandora_actions/test/admin/personnel/personnel_membership_flow_test.dart::空归属显示成功空结果与分配入口，不提供失败重试
+- Assertion scope: 人员页显示归属为空，提供进入组织页的路径；不自动恢复旧部门/团队或旧负责人槽
+- Coverage note: 映射确认与执行结果分离，未核对完整 Assertion scope 的行仍保留 [ ]。服务端拒绝、数据库原子性与角色派生使用注入响应/快照，真实 A/B/C 集成验收另行完成。
+
+### Requirement: 人员详情呈现单值部门与团队
+
+#### Scenario: 展示单值部门与团队
+
+- Test/check:
+  - [ ] pandora_actions/test/api_admin/personnel/backend_personnel_repository_test.dart::singleAffiliationDetail
+  - [ ] pandora_actions/test/admin/personnel/personnel_membership_flow_test.dart::singleAffiliationDetail
+- Assertion scope: 详情分别显示当前部门、当前团队与负责人槽，不展示多值数组、旧关系行或把负责人槽当成员归属
+- Coverage note: 映射确认与执行结果分离，未核对完整 Assertion scope 的行仍保留 [ ]。服务端拒绝、数据库原子性与角色派生使用注入响应/快照，真实 A/B/C 集成验收另行完成。
+
+#### Scenario: 空归属
+
+- Test/check:
+  - [ ] pandora_actions/test/admin/personnel/personnel_membership_flow_test.dart::空归属显示成功空结果与分配入口，不提供失败重试
+- Assertion scope: 显示暂无归属，不提供失败重试
+- Coverage note: 映射确认与执行结果分离，未核对完整 Assertion scope 的行仍保留 [ ]。服务端拒绝、数据库原子性与角色派生使用注入响应/快照，真实 A/B/C 集成验收另行完成。
+
+#### Scenario: 归属读取失败
+
+- Test/check:
+  - [ ] pandora_actions/test/admin/personnel/personnel_membership_flow_test.dart::归属读取失败显示真实失败并可重试恢复
+  - [ ] pandora_actions/test/admin/personnel/personnel_membership_flow_test.dart::归属刷新失败不显示旧归属
+  - [ ] pandora_actions/test/organization_contract_test.dart::noLegacyAffiliationRepositoryCalls
+- Assertion scope: 人员资料仍可查看，归属区域显示真实失败并可重试，不回退旧关系接口或缓存
+- Coverage note: `归属刷新失败不显示旧归属` 是显式刷新用例，断言失败清除旧归属、恢复后可重新读取；其余用例覆盖初次失败/重试及源代码无旧调用。 映射确认与执行结果分离，未核对完整 Assertion scope 的行仍保留 [ ]。服务端拒绝、数据库原子性与角色派生使用注入响应/快照，真实 A/B/C 集成验收另行完成。
+
+### Requirement: 人员页角色只读且无变更控件
+
+#### Scenario: 管理员看到只读角色
+
+- Test/check:
+  - [ ] pandora_actions/test/api_admin/personnel/backend_personnel_repository_test.dart::roleReadOnly
+  - [ ] pandora_actions/test/admin/personnel/personnel_membership_flow_test.dart::roleReadOnlyNoControl
+- Assertion scope: 角色为只读文本，提供“前往组织页任命”的说明性入口，不提供角色下拉、权限组编辑或直接归属输入
+- Coverage note: 映射确认与执行结果分离，未核对完整 Assertion scope 的行仍保留 [ ]。服务端拒绝、数据库原子性与角色派生使用注入响应/快照，真实 A/B/C 集成验收另行完成。
+
+#### Scenario: 非管理员不提供职位变更
+
+- Test/check:
+  - [ ] pandora_actions/test/api_admin/personnel/backend_personnel_repository_test.dart::roleReadOnly
+  - [ ] pandora_actions/test/admin/personnel/personnel_membership_flow_test.dart::roleReadOnlyNoControl
+- Assertion scope: 角色字段只读，无角色、职位、权限组或负责人槽编辑入口
+- Coverage note: 映射确认与执行结果分离，未核对完整 Assertion scope 的行仍保留 [ ]。服务端拒绝、数据库原子性与角色派生使用注入响应/快照，真实 A/B/C 集成验收另行完成。
+
+#### Scenario: 不新增解释性文案
+
+- Test/check:
+  - [ ] pandora_actions/test/api_admin/personnel/backend_personnel_repository_test.dart::roleReadOnly
+  - [ ] pandora_actions/test/admin/personnel/personnel_membership_flow_test.dart::roleReadOnlyNoControl
+- Assertion scope: 保留既有字段标签与只读语义，只提示角色由组织任命决定，不堆叠权限规则说明
+- Coverage note: 映射确认与执行结果分离，未核对完整 Assertion scope 的行仍保留 [ ]。服务端拒绝、数据库原子性与角色派生使用注入响应/快照，真实 A/B/C 集成验收另行完成。

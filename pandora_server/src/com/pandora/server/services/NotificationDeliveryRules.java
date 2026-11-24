@@ -65,15 +65,16 @@ public class NotificationDeliveryRules {
      * 再用 {@link #deliverable} 完成资源查看与事件细筛确认。
      */
     public Set<Long> requestCandidateIds(Notification event) {
+        return currentRequestReviewer(event).map(Set::of).orElse(Set.of());
+    }
+
+    /** 开放请求只有一个当前审核人；最终投递仍由 deliverable 校验。 */
+    public Optional<Long> currentRequestReviewer(Notification event) {
         if (event == null || event.getEventType() == null || !event.getEventType().request()
                 || !TargetType.TASK.name().equals(event.getTargetType())) {
-            return Set.of();
+            return Optional.empty();
         }
-        Task task = tasks.findById(event.getTargetId()).orElse(null);
-        if (task == null) {
-            return Set.of();
-        }
-        return permissions.currentReviewer(task).map(Set::of).orElse(Set.of());
+        return tasks.findById(event.getTargetId()).flatMap(permissions::currentReviewer);
     }
 
     /** 第一步加第二步的完整判定；不校验收件关系成员资格（调用方负责）。 */

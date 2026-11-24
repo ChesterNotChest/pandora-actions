@@ -356,8 +356,9 @@ class _AdminPersonnelPageState extends State<AdminPersonnelPage> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
         PaperCard(
+          outerBorder: true,
           color: AppTheme.colors(context).sky,
-          padding: const EdgeInsets.fromLTRB(24, 18, 24, 12),
+          padding: const EdgeInsets.fromLTRB(24, 8, 24, 8),
           child: Column(
             children: <Widget>[
               _buildHeader(context, text),
@@ -365,12 +366,13 @@ class _AdminPersonnelPageState extends State<AdminPersonnelPage> {
             ],
           ),
         ),
-        const SizedBox(height: 20),
+        const SizedBox(height: 12),
         Expanded(
           child: PullToRefresh(
             onRefresh: _controller.refresh,
             child: PaperCard(
-              padding: const EdgeInsets.all(24),
+              outerBorder: true,
+              padding: const EdgeInsets.fromLTRB(24, 8, 24, 24),
               child: _buildContent(context),
             ),
           ),
@@ -391,7 +393,7 @@ class _AdminPersonnelPageState extends State<AdminPersonnelPage> {
     }
 
     return Padding(
-      padding: const EdgeInsets.only(bottom: AppSpace.sm),
+      padding: const EdgeInsets.only(bottom: AppSpace.xxs),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
@@ -402,12 +404,17 @@ class _AdminPersonnelPageState extends State<AdminPersonnelPage> {
             ),
           ),
           if (_controller.canManageOthers)
-            PaperButton(
-              label: '新建人员',
-              icon: PaperGlyph.plus,
-              // 这里不把「等待浮层」的 Future 交给按钮：否则按钮会在浮层整个生命周期里
-              // 停在进行中动画（用户看到永久转圈，测试也无法收敛）。防重由 _openingForm 负责。
-              onPressed: _openingForm ? null : () => unawaited(_openCreate()),
+            SizedBox(
+              width: 124,
+              child: PaperButton(
+                expand: true,
+                label: '新建人员',
+                height: 36,
+                icon: PaperGlyph.plus,
+                // 这里不把「等待浮层」的 Future 交给按钮：否则按钮会在浮层整个生命周期里
+                // 停在进行中动画（用户看到永久转圈，测试也无法收敛）。防重由 _openingForm 负责。
+                onPressed: _openingForm ? null : () => unawaited(_openCreate()),
+              ),
             ),
         ],
       ),
@@ -436,18 +443,22 @@ class _AdminPersonnelPageState extends State<AdminPersonnelPage> {
       ],
       onChanged: _applyStatus,
     );
-    final Widget searchButton = PaperButton(
-      label: '搜索',
-      icon: PaperGlyph.search,
-      variant: PaperButtonVariant.secondary,
-      height: 40,
-      onPressed: _applyKeyword,
+    final Widget searchButton = SizedBox(
+      width: 124,
+      child: PaperButton(
+        expand: true,
+        label: '搜索',
+        icon: PaperGlyph.search,
+        variant: PaperButtonVariant.secondary,
+        height: 48,
+        onPressed: _applyKeyword,
+      ),
     );
     final PaperButton? clearButton = _controller.query.hasFilters
         ? PaperButton(
             label: '清除筛选',
             variant: PaperButtonVariant.secondary,
-            height: 40,
+            height: 48,
             onPressed: _clearFilters,
           )
         : null;
@@ -481,22 +492,16 @@ class _AdminPersonnelPageState extends State<AdminPersonnelPage> {
             );
           }
           return Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
+            crossAxisAlignment: CrossAxisAlignment.end,
             children: <Widget>[
               Expanded(child: search),
               const SizedBox(width: AppSpace.sm),
               SizedBox(width: 160, child: status),
               const SizedBox(width: AppSpace.sm),
-              Padding(
-                padding: const EdgeInsets.only(top: AppSpace.md),
-                child: searchButton,
-              ),
+              searchButton,
               if (clearButton != null) ...<Widget>[
                 const SizedBox(width: AppSpace.sm),
-                Padding(
-                  padding: const EdgeInsets.only(top: AppSpace.md),
-                  child: clearButton,
-                ),
+                clearButton,
               ],
             ],
           );
@@ -531,7 +536,7 @@ class _AdminPersonnelPageState extends State<AdminPersonnelPage> {
           onRefreshSemanticsAction: controller.refresh,
         );
       case AsyncPhase.empty:
-        return AsyncRegion(
+        final empty = AsyncRegion(
           phase: AsyncPhase.empty,
           emptyTitle: '还没有人员记录',
           emptyMessage: controller.query.hasFilters
@@ -545,6 +550,19 @@ class _AdminPersonnelPageState extends State<AdminPersonnelPage> {
                 )
               : null,
           onRefreshSemanticsAction: controller.refresh,
+        );
+        if (controller.rootPersonnel.isEmpty &&
+            controller.rootFailure == null) {
+          return empty;
+        }
+        return ListView(
+          children: [
+            PersonnelRootSection(
+              controller: controller,
+              onOpenDetail: _openDetail,
+            ),
+            SizedBox(height: 280, child: empty),
+          ],
         );
       case AsyncPhase.ready:
         return PersonnelListView(

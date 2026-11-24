@@ -1,3 +1,5 @@
+import 'package:pandora_actions/core/ui/paper_ui.dart';
+
 import 'dart:async';
 
 import 'package:flutter/gestures.dart';
@@ -81,7 +83,6 @@ void main() {
     String idCard = '110101199001011237',
     String email = 'lisi@example.com',
     String phone = '13800138000',
-    String position = '团队长',
   }) async {
     await tester.enterText(
       find.byKey(const Key('personnel-form-username')),
@@ -101,12 +102,102 @@ void main() {
       find.byKey(const Key('personnel-form-phone')),
       phone,
     );
-    await reveal(tester, find.byKey(const Key('personnel-form-position')));
-    await tester.tap(find.byKey(const Key('personnel-form-position')));
-    await pumpFrames(tester);
-    await tester.tap(find.text(position).last);
-    await pumpFrames(tester);
+    expect(find.byType(PaperDropdownField<PositionName>), findsNothing);
+    expect(find.text('角色由组织任命决定'), findsOneWidget);
   }
+
+  testWidgets('角色只读与复职提示', (tester) async {
+    final existing = testPersonnel(
+      id: 'returning',
+      name: '李四',
+      status: PersonnelStatus.disabled,
+      position: PositionName.teamLead,
+    );
+    final repository = FakePersonnelRepository(records: [existing])
+      ..createFailure = PersonnelFailure(
+        PersonnelFailureKind.stateConflict,
+        message: '请为其办理复职（已离职）',
+        existingPerson: existing,
+        fieldErrors: const {PersonnelField.idCard: '请为其办理复职（已离职）'},
+      );
+    await pumpPage(tester, repository: repository, viewer: adminViewer);
+    await tester.tap(find.text('新建人员').first);
+    await pumpFrames(tester);
+    await fillCreateForm(tester);
+    await tester.tap(find.text('创建人员'));
+    await pumpFrames(tester);
+    expect(find.text('请为其办理复职（已离职）'), findsWidgets);
+    expect(find.byType(PaperDropdownField<PositionName>), findsNothing);
+    final restore = find.widgetWithText(TextButton, '办理复职');
+    await tester.ensureVisible(restore);
+    await tester.tap(restore);
+    await pumpFrames(tester);
+    expect(repository.reinstateCallCount, 0);
+    await tester.tap(find.text('确认复职'));
+    await pumpFrames(tester);
+    expect(repository.reinstateCallCount, 1);
+    expect(repository.createCallCount, 1);
+    expect(repository.records, hasLength(1));
+    expect(repository.records.single.status, PersonnelStatus.active);
+    expect(repository.records.single.position, PositionName.staff);
+    expect(repository.resetCallCount, 0);
+    expect(find.text('人员已创建'), findsNothing);
+  });
+
+  testWidgets('角色只读与复职提示 在岗重复不提供复职且顶层独立只读', (tester) async {
+    final existing = testPersonnel(id: 'active', name: '在岗甲');
+    final repository =
+        FakePersonnelRepository(
+            records: [
+              existing,
+              testPersonnel(
+                id: 'admin',
+                name: '管理员甲',
+                position: PositionName.admin,
+              ),
+              testPersonnel(
+                id: 'founder',
+                name: '创始人甲',
+                position: PositionName.founder,
+              ),
+            ],
+          )
+          ..createFailure = PersonnelFailure(
+            PersonnelFailureKind.stateConflict,
+            message: '已有此人（仍然在岗）',
+            existingPerson: existing,
+          );
+    await pumpPage(tester, repository: repository, viewer: adminViewer);
+    expect(find.text('创始人和管理员'), findsOneWidget);
+    expect(find.text('管理员甲'), findsOneWidget);
+    expect(find.text('创始人甲'), findsOneWidget);
+    await tester.tap(find.text('新建人员').first);
+    await pumpFrames(tester);
+    await fillCreateForm(tester);
+    await tester.tap(find.text('创建人员'));
+    await pumpFrames(tester);
+    expect(find.text('已有此人（仍然在岗）'), findsWidgets);
+    expect(find.text('办理复职'), findsNothing);
+    expect(repository.records, hasLength(3));
+    expect(repository.reinstateCallCount, 0);
+  });
+
+  testWidgets('角色只读与复职提示 顶层独立于普通人员搜索空态', (tester) async {
+    final repository = FakePersonnelRepository(
+      records: [
+        testPersonnel(id: 'admin', name: '管理员甲', position: PositionName.admin),
+        testPersonnel(id: 'member', name: '成员甲'),
+      ],
+    );
+    await pumpPage(tester, repository: repository, viewer: adminViewer);
+    await tester.enterText(find.byKey(const Key('personnel-search')), '没有这个人');
+    await tester.tap(find.text('搜索').last);
+    await pumpFrames(tester);
+    expect(find.text('当前筛选条件下没有匹配的人员。'), findsOneWidget);
+    expect(find.text('创始人和管理员'), findsOneWidget);
+    expect(find.text('管理员甲'), findsOneWidget);
+    expect(find.text('成员甲'), findsNothing);
+  });
 
   group('列表形态与状态呈现', () {
     testWidgets('管理员以列表看到人员、职位、电话、MBTI 与在职/已离职', (WidgetTester tester) async {
@@ -285,7 +376,7 @@ void main() {
       expect(find.textContaining('密码由系统生成'), findsOneWidget);
     });
 
-    testWidgets('提交成功后一次性交付初始密码，关闭后不再显示', (WidgetTester tester) async {
+    testWidgets('新建人员默认员工与跳转', (WidgetTester tester) async {
       final FakePersonnelRepository repository = FakePersonnelRepository()
         ..generatedPassword = 'Init#2026';
       await pumpPage(tester, repository: repository, viewer: adminViewer);
@@ -299,7 +390,7 @@ void main() {
 
       expect(repository.createCallCount, 1);
       expect(repository.lastCreateDraft!.name, '李四');
-      expect(repository.lastCreateDraft!.position, PositionName.teamLead);
+      expect(repository.records.single.position, PositionName.staff);
       expect(repository.lastCreateDraft!.phone, '13800138000');
 
       // 一次性交付浮层：只有「我已交付，关闭」，没有取消。
@@ -607,7 +698,7 @@ void main() {
       await tester.tap(find.text('重试'));
       await pumpFrames(tester);
 
-      expect(find.text('编号'), findsOneWidget);
+      expect(find.text('登录名'), findsOneWidget);
       expect(find.text('0000-1234'), findsWidgets);
     });
 
@@ -728,7 +819,7 @@ void main() {
         surface: const Size(600, 900),
       );
 
-      expect(find.text('编号'), findsOneWidget);
+      expect(find.text('登录名'), findsOneWidget);
       expect(find.text('电话'), findsOneWidget);
       expect(find.text('查看资料'), findsOneWidget);
       expect(find.text('姓名'), findsNothing, reason: '窄屏不使用表格表头');

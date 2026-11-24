@@ -78,6 +78,26 @@ void _expectPhaseInAllRegions(WidgetTester tester, AsyncPhase phase) {
 }
 
 void main() {
+  testWidgets('桌面首页绿墙填充剩余空间且页面不纵向滚动', (tester) async {
+    tester.view.physicalSize = const Size(1284, 700);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(_page(FakeAdminHomeRepository()));
+    await _pumpFrames(tester);
+    expect(tester.takeException(), isNull);
+    expect(
+      find.byType(SingleChildScrollView).evaluate().where((e) {
+        final widget = e.widget as SingleChildScrollView;
+        return widget.scrollDirection == Axis.vertical;
+      }),
+      isEmpty,
+    );
+    expect(
+      tester.getBottomLeft(find.byType(JournalWallCard)).dy,
+      closeTo(700, 1),
+    );
+  });
+
   group('入口构造', () {
     test('主类可 const 构造，repository 可选注入，窗口可配置', () {
       const AdminHomePage page = AdminHomePage();

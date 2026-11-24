@@ -47,6 +47,12 @@ class PersonnelDetailController extends ChangeNotifier {
   /// 是否允许变更 / 停用他人记录。
   bool get canManageOthers => access.canManageOthers;
 
+  bool get canDisable =>
+      canManageOthers &&
+      _personnel != null &&
+      !_personnel!.isDisabled &&
+      !_personnel!.isRoot;
+
   /// 是否允许重置他人密码（独立授权动作）。
   bool get canResetOthersPassword => access.canResetOthersPassword;
 
@@ -99,7 +105,7 @@ class PersonnelDetailController extends ChangeNotifier {
   ///
   /// 返回是否成功；失败不改变本地资料，也不假装成功。
   Future<bool> disable() async {
-    if (!access.canManageOthers) {
+    if (!canDisable) {
       _failure = const PersonnelFailure(PersonnelFailureKind.forbidden);
       _notify();
       return false;
@@ -119,6 +125,52 @@ class PersonnelDetailController extends ChangeNotifier {
       return false;
     } on Object catch (_) {
       _failure = const PersonnelFailure(PersonnelFailureKind.internalError);
+      return false;
+    } finally {
+      _mutating = false;
+      _notify();
+    }
+  }
+
+  bool get canReinstate =>
+      canManageOthers &&
+      _personnel != null &&
+      _personnel!.isDisabled &&
+      !_personnel!.isRoot;
+
+  Future<bool> reinstate() async {
+    if (!canReinstate) {
+      _failure = const PersonnelFailure(PersonnelFailureKind.forbidden);
+      _notify();
+      return false;
+    }
+    if (_mutating) return false;
+    final lifecycle = repository;
+    if (lifecycle is! PersonnelReinstatementRepository) {
+      _failure = const PersonnelFailure(
+        PersonnelFailureKind.backendUnavailable,
+      );
+      _notify();
+      return false;
+    }
+    _mutating = true;
+    _failure = null;
+    final epoch = _epoch;
+    final id = _userId!;
+    _notify();
+    try {
+      final result = await (lifecycle as PersonnelReinstatementRepository)
+          .reinstatePersonnel(id);
+      if (epoch != _epoch || _disposed) return false;
+      _personnel = result;
+      return true;
+    } on PersonnelFailure catch (failure) {
+      if (epoch == _epoch) _failure = failure;
+      return false;
+    } on Object {
+      if (epoch == _epoch) {
+        _failure = const PersonnelFailure(PersonnelFailureKind.internalError);
+      }
       return false;
     } finally {
       _mutating = false;

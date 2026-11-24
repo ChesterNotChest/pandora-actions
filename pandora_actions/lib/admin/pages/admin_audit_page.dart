@@ -188,44 +188,110 @@ class _AdminAuditPageState extends State<AdminAuditPage> {
     if (_controller.isDenied || _statsController.isDenied) {
       return _buildDenied(context);
     }
-    return ListView(
-      key: AdminAuditPage.listKey,
-      padding: const EdgeInsets.only(top: AppSpace.xs, bottom: AppSpace.lg),
-      children: <Widget>[
-        AuditFilterBar(controller: _controller),
-        const SizedBox(height: AppSpace.md),
-        if (_controller.phase == AuditPagePhase.ready) ...<Widget>[
-          _buildSummary(context),
-          const SizedBox(height: AppSpace.xs),
-          AuditTable(
-            items: _controller.items,
-            businessTime: _controller.businessTime,
-          ),
-          const SizedBox(height: AppSpace.md),
-          _buildPager(context),
-          const SizedBox(height: AppSpace.md),
-        ] else
-          ConstrainedBox(
-            constraints: const BoxConstraints(minHeight: 280),
-            child: AsyncRegion(
-              phase: _asyncPhase,
-              loadingLabel: AuditTexts.loadingLabel,
-              emptyTitle: AuditTexts.emptyTitle,
-              emptyMessage: AuditTexts.emptyMessage,
-              errorTitle: AuditTexts.errorTitle,
-              errorMessage: _controller.failure?.description,
-              onRetry: _controller.phase == AuditPagePhase.failed
-                  ? _retry
-                  : null,
-            ),
-          ),
-        ExpansionTile(
-          title: const Text('操作统计'),
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        if (constraints.maxWidth < 400 ||
+            MediaQuery.textScalerOf(context).scale(1) > 1.3) {
+          return ListView(
+            key: AdminAuditPage.listKey,
+            children: <Widget>[
+              AuditFilterBar(controller: _controller),
+              const SizedBox(height: AppSpace.xs),
+              if (_controller.phase == AuditPagePhase.ready) ...<Widget>[
+                _buildSummary(context),
+                AuditTable(
+                  items: _controller.items,
+                  businessTime: _controller.businessTime,
+                ),
+                _buildPager(context),
+              ] else
+                ConstrainedBox(
+                  constraints: const BoxConstraints(minHeight: 280),
+                  child: AsyncRegion(
+                    phase: _asyncPhase,
+                    loadingLabel: AuditTexts.loadingLabel,
+                    emptyTitle: AuditTexts.emptyTitle,
+                    emptyMessage: AuditTexts.emptyMessage,
+                    errorTitle: AuditTexts.errorTitle,
+                    errorMessage: _controller.failure?.description,
+                    onRetry: _controller.phase == AuditPagePhase.failed
+                        ? _retry
+                        : null,
+                  ),
+                ),
+              ExpansionTile(
+                title: const Text('操作统计'),
+                children: <Widget>[
+                  AuditStatsPanel(
+                    controller: _statsController,
+                    onRetry: _retryStats,
+                  ),
+                ],
+              ),
+            ],
+          );
+        }
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: <Widget>[
-            AuditStatsPanel(controller: _statsController, onRetry: _retryStats),
+            AuditFilterBar(controller: _controller),
+            const SizedBox(height: AppSpace.xs),
+            if (_controller.phase == AuditPagePhase.ready) ...<Widget>[
+              _buildSummary(context),
+              const SizedBox(height: AppSpace.xs),
+            ],
+            Expanded(
+              child: PaperCard(
+                outerBorder: true,
+                padding: EdgeInsets.zero,
+                clip: true,
+                child: Material(
+                  type: MaterialType.transparency,
+                  child: ListView(
+                    key: AdminAuditPage.listKey,
+                    padding: const EdgeInsets.only(bottom: AppSpace.md),
+                    children: <Widget>[
+                      if (_controller.phase ==
+                          AuditPagePhase.ready) ...<Widget>[
+                        AuditTable(
+                          items: _controller.items,
+                          businessTime: _controller.businessTime,
+                        ),
+                        const SizedBox(height: AppSpace.md),
+                        _buildPager(context),
+                        const SizedBox(height: AppSpace.md),
+                      ] else
+                        ConstrainedBox(
+                          constraints: const BoxConstraints(minHeight: 280),
+                          child: AsyncRegion(
+                            phase: _asyncPhase,
+                            loadingLabel: AuditTexts.loadingLabel,
+                            emptyTitle: AuditTexts.emptyTitle,
+                            emptyMessage: AuditTexts.emptyMessage,
+                            errorTitle: AuditTexts.errorTitle,
+                            errorMessage: _controller.failure?.description,
+                            onRetry: _controller.phase == AuditPagePhase.failed
+                                ? _retry
+                                : null,
+                          ),
+                        ),
+                      ExpansionTile(
+                        title: const Text('操作统计'),
+                        children: <Widget>[
+                          AuditStatsPanel(
+                            controller: _statsController,
+                            onRetry: _retryStats,
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
           ],
-        ),
-      ],
+        );
+      },
     );
   }
 

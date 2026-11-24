@@ -180,7 +180,7 @@ void main() {
         name: '赵六',
         idCard: '110101199001011237',
         email: 'zhaoliu@example.com',
-        position: PositionName.staff,
+
         phone: '0000-1111',
         mbti: MbtiType.intp,
       );

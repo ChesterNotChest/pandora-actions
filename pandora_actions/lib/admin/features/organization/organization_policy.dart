@@ -9,8 +9,8 @@ import 'organization_models.dart';
 /// - 部门老总只维护**本人负责部门**，部门内能否查看或增改仍按职位权限矩阵；
 /// - 团队长只维护**本人负责团队**的成员，不创建团队、不任命负责人、不改属部门；
 /// - 任何角色都没有“团队改属部门”的入口；
-/// - 被纳入部门/团队或担任负责人另有职位上限：部门排除管理员与创始人，
-///   团队再排除部门老总；上限只约束目标人员，不改变其职位或权限；
+/// - 管理员、创始人、未知身份和已离职人员不能进入普通组织槽位；
+///   其他在职人员可在源/目标权限允许时调任，角色由新任命派生；
 /// - “本人负责”以读取结果中的负责人事实为据，不按职位名称放行；职位未知一律不放行。
 ///
 /// 前端入口只是按资格提供动作；服务端仍是唯一授权方，前端可见性不构成权限。
@@ -98,6 +98,7 @@ class OrganizationPolicy {
   /// 新增部门关系：同时要求组织范围与目标人员职位上限。
   bool canAddDepartmentMember(OrgDepartment department, OrgPerson person) =>
       canManageDepartmentMembers(department) &&
+      person.isEnabled &&
       person.position.canBeDepartmentParticipant;
 
   /// 在部门 [department] 下新建团队。
@@ -148,15 +149,17 @@ class OrganizationPolicy {
 
   /// 新增团队成员：同时要求横向范围与目标人员职位上限。
   bool canAddTeamMember(OrgTeam team, OrgPerson person) =>
-      canManageMembers(team) && person.position.canBeTeamParticipant;
+      canManageMembers(team) &&
+      person.isEnabled &&
+      person.position.canBeTeamParticipant;
 
-  /// 目标人员可否担任部门负责人：仅部门老总。
+  /// 有效普通人员可经合法任命担任部门负责人。
   bool canUseDepartmentLeader(OrgPerson person) =>
-      person.position == OrgPosition.departmentHead;
+      person.isEnabled && person.position.canBeDepartmentParticipant;
 
-  /// 目标人员可否担任团队负责人：仅团队长。
+  /// 有效普通人员可经合法调任担任团队负责人。
   bool canUseTeamLeader(OrgPerson person) =>
-      person.position == OrgPosition.teamLeader;
+      person.isEnabled && person.position.canBeDepartmentParticipant;
 
   /// 改属团队部门：任何角色都不提供该入口（`backend--team` 返回 `FORBIDDEN`）。
   bool get canChangeTeamDepartment => false;

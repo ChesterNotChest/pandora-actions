@@ -9,7 +9,7 @@ import 'package:flutter/foundation.dart';
 /// 新建部门并任命部门负责人（`backend--department`：管理员或创始人）。
 @immutable
 class NewDepartmentDraft {
-  const NewDepartmentDraft({required this.name, required this.leaderUserId});
+  const NewDepartmentDraft({required this.name, this.leaderUserId = ''});
 
   final String name;
   final String leaderUserId;
@@ -21,7 +21,7 @@ class DepartmentUpdateDraft {
   const DepartmentUpdateDraft({
     required this.departmentId,
     required this.name,
-    required this.leaderUserId,
+    this.leaderUserId = '',
   });
 
   final String departmentId;
@@ -43,7 +43,7 @@ class NewTeamDraft {
   const NewTeamDraft({
     required this.departmentId,
     required this.name,
-    required this.leaderUserId,
+    this.leaderUserId = '',
   });
 
   final String departmentId;
@@ -57,7 +57,7 @@ class TeamUpdateDraft {
   const TeamUpdateDraft({
     required this.teamId,
     required this.name,
-    required this.leaderUserId,
+    this.leaderUserId = '',
   });
 
   final String teamId;
@@ -87,7 +87,7 @@ class TeamDeletion {
 /// 任命/更换团队负责人。
 @immutable
 class LeaderAssignment {
-  const LeaderAssignment({required this.teamId, required this.leaderUserId});
+  const LeaderAssignment({required this.teamId, this.leaderUserId = ''});
 
   final String teamId;
   final String leaderUserId;

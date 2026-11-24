@@ -147,8 +147,10 @@ class OrganizationNoticeBlock extends StatelessWidget {
     this.tone = OrganizationNoticeTone.info,
     this.semanticLabel,
     this.trailing,
+    this.compact = false,
   });
 
+  final bool compact;
   final List<String> lines;
   final PaperGlyph icon;
   final OrganizationNoticeTone tone;
@@ -179,9 +181,16 @@ class OrganizationNoticeBlock extends StatelessWidget {
         borderRadius: BorderRadius.circular(AppRadius.field),
         border: Border.all(color: border, width: AppStroke.hair),
       ),
-      padding: const EdgeInsets.all(AppSpace.sm),
+      padding: compact
+          ? const EdgeInsets.symmetric(
+              horizontal: AppSpace.sm,
+              vertical: AppSpace.xxs,
+            )
+          : const EdgeInsets.all(AppSpace.sm),
       child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: compact
+            ? CrossAxisAlignment.center
+            : CrossAxisAlignment.start,
         children: [
           PaperIcon(
             icon,
@@ -196,7 +205,9 @@ class OrganizationNoticeBlock extends StatelessWidget {
               children: [
                 for (final line in lines)
                   Padding(
-                    padding: const EdgeInsets.only(bottom: AppSpace.xxs),
+                    padding: EdgeInsets.only(
+                      bottom: compact ? 0 : AppSpace.xxs,
+                    ),
                     child: Text(
                       line,
                       style: text.dense.copyWith(color: foreground),

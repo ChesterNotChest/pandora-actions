@@ -1,5 +1,6 @@
+import 'organization_assignment_board.dart';
+
 import 'dart:async';
-import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:pandora_actions/core/auth/auth.dart' show AuthSessionController;
@@ -9,11 +10,10 @@ import 'package:pandora_actions/core/theme/app_theme.dart';
 import 'package:pandora_actions/core/ui/paper_ui.dart';
 
 import '../organization_controller.dart';
+import '../organization_archive.dart';
 import '../organization_failure.dart';
 import 'organization_common.dart';
-import 'organization_detail_panel.dart';
 import 'organization_dialogs.dart';
-import 'organization_tree_panel.dart';
 
 /// 组织架构工作区：身份与维护范围说明 + 数据区状态 + 组织树/详情的主从布局。
 ///
@@ -69,6 +69,41 @@ class OrganizationWorkspace extends StatefulWidget {
 class _OrganizationWorkspaceState extends State<OrganizationWorkspace> {
   AppFailure? _reportedFailure;
   AuthSessionController? _session;
+  Timer? _feedbackTimer;
+  String? _shownMessage;
+  bool _showMessage = false;
+  final GlobalKey _workspaceKey = GlobalKey();
+  final OverlayPortalController _feedbackPortal = OverlayPortalController();
+  Rect? _workspaceBounds;
+
+  void _syncFeedbackOverlay(bool visible) {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final box = _workspaceKey.currentContext?.findRenderObject();
+      if (box is RenderBox && box.hasSize) {
+        final bounds = box.localToGlobal(Offset.zero) & box.size;
+        if (bounds != _workspaceBounds) {
+          setState(() => _workspaceBounds = bounds);
+        }
+      }
+      if (visible && !_feedbackPortal.isShowing) _feedbackPortal.show();
+      if (!visible && _feedbackPortal.isShowing) _feedbackPortal.hide();
+    });
+  }
+
+  void _updateFeedback() {
+    final message = widget.controller.actionMessage;
+    if (message != _shownMessage) {
+      _feedbackTimer?.cancel();
+      _shownMessage = message;
+      _showMessage = message != null;
+      if (message != null) {
+        _feedbackTimer = Timer(const Duration(seconds: 3), () {
+          if (mounted) setState(() => _showMessage = false);
+        });
+      }
+    }
+  }
 
   @override
   void initState() {
@@ -95,6 +130,7 @@ class _OrganizationWorkspaceState extends State<OrganizationWorkspace> {
   @override
   void dispose() {
     widget.controller.removeListener(_reportSessionRelevantFailure);
+    _feedbackTimer?.cancel();
     super.dispose();
   }
 
@@ -119,11 +155,15 @@ class _OrganizationWorkspaceState extends State<OrganizationWorkspace> {
     return AnimatedBuilder(
       animation: widget.controller,
       builder: (context, _) {
+        _updateFeedback();
         final hasBanners =
             widget.controller.refreshFailure != null ||
-            widget.controller.actionFailure != null ||
-            widget.controller.actionMessage != null;
-        return Column(
+            widget.controller.actionFailure != null;
+        final isSubmitting = widget.controller.isSubmitting;
+        _syncFeedbackOverlay(
+          isSubmitting || hasBanners || widget.controller.actionMessage != null,
+        );
+        final content = Column(
           key: OrganizationKeys.workspace,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -132,18 +172,56 @@ class _OrganizationWorkspaceState extends State<OrganizationWorkspace> {
               onReturn: widget.onReturn,
               returnLabel: widget.returnLabel,
             ),
-            if (hasBanners) ...[
-              const SizedBox(height: AppSpace.sm),
-              _FeedbackBanners(controller: widget.controller),
-            ],
             const SizedBox(height: AppSpace.sm),
             Expanded(
-              child: _WorkspaceBody(
-                controller: widget.controller,
-                onOpenPersonnel: widget.onOpenPersonnel,
+              child: PaperCard(
+                outerBorder: true,
+                color: AppTheme.colors(context).isAdminLight
+                    ? const Color(0xFFFEFEFE)
+                    : AppTheme.colors(context).surface,
+                padding: const EdgeInsets.all(AppSpace.sm),
+                clip: true,
+                child: _WorkspaceBody(
+                  controller: widget.controller,
+                  onOpenPersonnel: widget.onOpenPersonnel,
+                ),
               ),
             ),
           ],
+        );
+        return OverlayPortal(
+          overlayLocation: OverlayChildLocation.rootOverlay,
+          controller: _feedbackPortal,
+          overlayChildBuilder: (context) => Stack(
+            children: [
+              Positioned(
+                left: _workspaceBounds?.left ?? 0,
+                width:
+                    _workspaceBounds?.width ?? MediaQuery.sizeOf(context).width,
+                top: 25 + MediaQuery.paddingOf(context).top,
+                child: IgnorePointer(
+                  ignoring: !hasBanners && !isSubmitting && !_showMessage,
+                  child: AnimatedOpacity(
+                    opacity: isSubmitting || hasBanners || _showMessage ? 1 : 0,
+                    duration: const Duration(milliseconds: 300),
+                    child: isSubmitting
+                        ? Semantics(
+                            liveRegion: true,
+                            child: const OrganizationNoticeBlock(
+                              lines: ['正在处理，请稍候…'],
+                              compact: true,
+                            ),
+                          )
+                        : _FeedbackBanners(
+                            controller: widget.controller,
+                            successOnly: !hasBanners,
+                          ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+          child: KeyedSubtree(key: _workspaceKey, child: content),
         );
       },
     );
@@ -164,17 +242,23 @@ class _WorkspaceBody extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final canCreateDepartment = controller.policy?.canCreateDepartment ?? false;
-    if (controller.phase == AsyncPhase.ready) {
-      return Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
+    if ((controller.phase == AsyncPhase.ready ||
+            controller.phase == AsyncPhase.empty) &&
+        controller.snapshot != null) {
+      return Stack(
         children: [
-          if (controller.isRefreshing) const _RefreshingLine(),
-          Expanded(
-            child: _MasterDetail(
+          Positioned.fill(
+            child: OrganizationAssignmentBoard(
               controller: controller,
               onOpenPersonnel: onOpenPersonnel,
             ),
           ),
+          if (controller.isRefreshing)
+            const Positioned(
+              top: 0,
+              right: 0,
+              child: IgnorePointer(child: _RefreshingLine()),
+            ),
         ],
       );
     }
@@ -254,108 +338,6 @@ class _RefreshingLine extends StatelessWidget {
   }
 }
 
-/// 主从布局：并排或上下堆叠，均由可用宽度与文字缩放决定。
-class _MasterDetail extends StatelessWidget {
-  const _MasterDetail({required this.controller, this.onOpenPersonnel});
-
-  final AdminOrganizationController controller;
-  final Future<void> Function(String userId)? onOpenPersonnel;
-
-  @override
-  Widget build(BuildContext context) {
-    final textScale = MediaQuery.textScalerOf(context).scale(1);
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final boundedHeight =
-            constraints.hasBoundedHeight && constraints.maxHeight.isFinite;
-        final stacked =
-            constraints.maxWidth < OrganizationWorkspace.sideBySideMinWidth ||
-            textScale > OrganizationWorkspace.stackedTextScale;
-        if (stacked) {
-          final double available = boundedHeight
-              ? constraints.maxHeight
-              : math.max(320.0, MediaQuery.sizeOf(context).height * 0.5);
-          // 只有矮窗口或文字放大时才让整页滚动。常规 1024×768、1.0/1.3
-          // 字号仍按原 1:1 分栏，树节点与详情动作保持既有可达路径。
-          if (available < OrganizationWorkspace.stackedScrollMinBodyHeight ||
-              textScale > OrganizationWorkspace.stackedTextScale) {
-            // 上下堆叠不再把两个面板强行各分一半高度。矮窗口（例如工作区
-            // 只有 250 高）里 1:1 会让树头和筛选占满全部高度，列表被压到 0
-            // 并盖住筛选。这里给每个面板保留可浏览高度，整页纵向滚动。
-            final double panelHeight = math.max(
-              OrganizationWorkspace.stackedPanelMinHeight,
-              math.min(
-                OrganizationWorkspace.stackedPanelMaxHeight,
-                available * 0.65,
-              ),
-            );
-            // 固矮堆叠布局下，整页只能有一个滚轮接管者：树面板按内容展开并由
-            // 外层页面滚动，详情面板保留自己的固定高度与区内滚动。若让树列表
-            // 继续独立滚动，滚轮会停在树里，200% 缩放下详情永远到不了。
-            return SingleChildScrollView(
-              key: const Key('org.workspace.scroll'),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  OrganizationTreePanel(
-                    controller: controller,
-                    internallyScrollable: false,
-                  ),
-                  const SizedBox(height: AppSpace.md),
-                  SizedBox(
-                    height: panelHeight,
-                    child: OrganizationDetailPanel(
-                      controller: controller,
-                      onOpenPersonnel: onOpenPersonnel,
-                    ),
-                  ),
-                ],
-              ),
-            );
-          }
-          return Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Expanded(child: OrganizationTreePanel(controller: controller)),
-              const SizedBox(height: AppSpace.md),
-              Expanded(
-                child: OrganizationDetailPanel(
-                  controller: controller,
-                  onOpenPersonnel: onOpenPersonnel,
-                ),
-              ),
-            ],
-          );
-        }
-        final panels = Row(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            SizedBox(
-              width: math.min(
-                OrganizationWorkspace.treePaneWidth,
-                constraints.maxWidth * 0.42,
-              ),
-              child: OrganizationTreePanel(controller: controller),
-            ),
-            const SizedBox(width: AppSpace.lg),
-            Expanded(
-              child: OrganizationDetailPanel(
-                controller: controller,
-                onOpenPersonnel: onOpenPersonnel,
-              ),
-            ),
-          ],
-        );
-        if (boundedHeight) return panels;
-        // 宿主若以无界滚动区承载内容：退化为按视口计算的固定高度，
-        // 保证区内滚动与主从边界成立，不产生无界约束。
-        final height = math.max(320.0, MediaQuery.sizeOf(context).height * 0.5);
-        return SizedBox(height: height, child: panels);
-      },
-    );
-  }
-}
-
 /// 当前登录身份、组织数量及可执行入口。
 class _ScopeBar extends StatelessWidget {
   const _ScopeBar({
@@ -382,9 +364,20 @@ class _ScopeBar extends StatelessWidget {
         ? null
         : '${snapshot.departments.length} 个部门 / ${snapshot.teamCount} 个团队';
     final List<Widget> actions = <Widget>[
+      if (viewer != null && canReadOrganizationArchive(viewer))
+        organizationArchiveButton(context, controller),
+      PaperButton(
+        key: OrganizationKeys.refresh,
+        height: 36,
+        label: '刷新',
+        icon: PaperGlyph.refreshHint,
+        variant: PaperButtonVariant.secondary,
+        onPressed: controller.isBusy ? null : controller.refresh,
+      ),
       if (onReturn != null)
         PaperButton(
           key: OrganizationKeys.returnToOrigin,
+          height: 36,
           label: returnLabel,
           icon: PaperGlyph.back,
           variant: PaperButtonVariant.secondary,
@@ -393,6 +386,7 @@ class _ScopeBar extends StatelessWidget {
       if (policy?.canCreateDepartment ?? false)
         PaperButton(
           key: OrganizationKeys.createDepartment,
+          height: 36,
           label: '新建部门',
           icon: PaperGlyph.plus,
           variant: PaperButtonVariant.secondary,
@@ -402,14 +396,18 @@ class _ScopeBar extends StatelessWidget {
         ),
     ];
     return PaperCard(
+      outerBorder: true,
       key: OrganizationKeys.scopeBar,
-      padding: const EdgeInsets.all(AppSpace.sm),
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppSpace.sm,
+        vertical: AppSpace.xxs,
+      ),
       child: LayoutBuilder(
         builder: (BuildContext context, BoxConstraints constraints) {
           final double textScale = MediaQuery.textScalerOf(context).scale(1);
           // 1024×768 的卡片内容宽约 684，仍保持单行身份 + 数量 + 动作；
           // 960 及以下窗口或文字放大时才拆成两段。
-          final bool compact = constraints.maxWidth < 660 || textScale > 1.3;
+          final bool compact = constraints.maxWidth < 900 || textScale > 1.3;
           if (compact) {
             // 窄栏或文字放大时，把身份/数量与动作分成两段；动作可换行，
             // 不再让固定宽度按钮把身份文字挤成一列单字。
@@ -457,7 +455,7 @@ class _ScopeBar extends StatelessWidget {
             );
           }
           return Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
+            crossAxisAlignment: CrossAxisAlignment.center,
             children: <Widget>[
               PaperIcon(PaperGlyph.person, semanticLabel: '当前登录身份'),
               const SizedBox(width: AppSpace.iconText),
@@ -492,7 +490,9 @@ class _ScopeBar extends StatelessWidget {
 
 /// 维护动作与重新读取的反馈：成功说明与失败原因都可读、可关闭。
 class _FeedbackBanners extends StatelessWidget {
-  const _FeedbackBanners({required this.controller});
+  const _FeedbackBanners({required this.controller, this.successOnly = false});
+
+  final bool successOnly;
 
   final AdminOrganizationController controller;
 
@@ -504,7 +504,7 @@ class _FeedbackBanners extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        if (refreshFailure != null) ...[
+        if (!successOnly && refreshFailure != null) ...[
           OrganizationNoticeBlock(
             key: OrganizationKeys.refreshFailure,
             lines: <String>[
@@ -524,7 +524,7 @@ class _FeedbackBanners extends StatelessWidget {
           ),
           const SizedBox(height: AppSpace.xs),
         ],
-        if (actionFailure != null)
+        if (!successOnly && actionFailure != null)
           OrganizationNoticeBlock(
             key: OrganizationKeys.actionFeedback,
             lines: <String>[
@@ -543,9 +543,10 @@ class _FeedbackBanners extends StatelessWidget {
               onPressed: controller.clearActionFeedback,
             ),
           )
-        else if (actionMessage != null)
+        else if (successOnly && actionMessage != null)
           OrganizationNoticeBlock(
             key: OrganizationKeys.actionFeedback,
+            compact: true,
             lines: <String>[actionMessage],
             icon: PaperGlyph.check,
             tone: OrganizationNoticeTone.success,
@@ -553,6 +554,7 @@ class _FeedbackBanners extends StatelessWidget {
             trailing: PaperIconButton(
               glyph: PaperGlyph.close,
               semanticLabel: '关闭维护成功提示',
+              hitSize: 32,
               tooltip: '关闭提示',
               onPressed: controller.clearActionFeedback,
             ),

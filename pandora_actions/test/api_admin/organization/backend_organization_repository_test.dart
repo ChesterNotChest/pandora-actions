@@ -1,11 +1,11 @@
-import 'package:pandora_actions/admin/features/organization/organization_people_lookup_repository.dart';
-import 'package:pandora_actions/core/people_lookup/people_lookup_repository.dart';
+import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart';
-import 'package:http/http.dart' as http;
 import 'package:pandora_actions/admin/features/api/admin_api_context.dart';
 import 'package:pandora_actions/admin/features/organization/api/backend_organization_repository.dart';
 import 'package:pandora_actions/admin/features/organization/organization_drafts.dart';
 import 'package:pandora_actions/admin/features/organization/organization_models.dart';
+import 'package:pandora_actions/admin/features/organization/organization_placement.dart';
 import 'package:pandora_actions/core/errors/app_failure.dart';
 
 import '../support/test_admin_api.dart';
@@ -13,468 +13,346 @@ import '../support/test_admin_api.dart';
 void main() {
   late MockBackend backend;
   late BackendOrganizationRepository repository;
-
   setUp(() {
     backend = MockBackend();
+    addTearDown(() => backend.api.close());
     repository = BackendOrganizationRepository(
       AdminApiContext(
         api: backend.api,
-        actor: const AdminActor(
-          userId: '1',
-          displayName: '管理员甲',
-          positionName: '管理员',
-        ),
+        actor: const AdminActor(userId: '1', positionName: '管理员'),
       ),
     );
   });
+  Map<String, dynamic> page(List<Object?> items, {bool last = true}) => {
+    'items': items,
+    'last': last,
+  };
+  Map<String, dynamic> task({int departmentId = 10}) => {
+    'id': 90,
+    'name': '历史任务',
+    'status': 'IN_PROGRESS',
+    'departmentId': departmentId,
+    'creatorId': 3,
+    'responsibleUserId': 4,
+    'detail': '历史正文',
+  };
 
-  http.Response overviewResponse(http.Request request) {
-    final path = request.url.path;
-    if (path == '/api/users') {
-      final enabled = request.url.queryParameters['status'] == 'ENABLED';
-      final items = enabled
-          ? <Map<String, dynamic>>[
-              <String, dynamic>{
-                'userId': 1,
-                'username': 'admin',
-                'realName': '管理员甲',
-                'position': '管理员',
-                'status': 'ENABLED',
-              },
-              <String, dynamic>{
-                'userId': 2,
-                'username': 'head',
-                'realName': '部门负责人',
-                'position': '部门老总',
-                'status': 'ENABLED',
-                'departmentId': 10,
-              },
-              <String, dynamic>{
-                'userId': 3,
-                'username': 'member',
-                'realName': '团队成员',
-                'position': '员工',
-                'status': 'ENABLED',
-                'departmentId': 10,
-                'teamId': 20,
-              },
-            ]
-          : <Map<String, dynamic>>[
-              <String, dynamic>{
-                'userId': 4,
-                'username': 'gone',
-                'realName': '离职成员',
-                'position': '员工',
-                'status': 'DISABLED',
-              },
-            ];
-      return ok(<String, dynamic>{
-        'items': items,
-        'page': 0,
-        'size': 100,
-        'total': items.length,
-        'last': true,
-      });
-    }
-    if (path == '/api/departments') {
-      return ok(<String, dynamic>{
-        'items': <Map<String, dynamic>>[
-          <String, dynamic>{'deptId': 10, 'deptName': '研发部', 'leaderId': 2},
-        ],
-        'page': 0,
-        'size': 100,
-        'total': 1,
-        'last': true,
-      });
-    }
-    if (path == '/api/teams') {
-      return ok(<String, dynamic>{
-        'items': <Map<String, dynamic>>[
-          <String, dynamic>{
-            'teamId': 20,
-            'teamName': '平台组',
-            'deptId': 10,
-            'leaderId': 3,
-          },
-        ],
-        'page': 0,
-        'size': 100,
-        'total': 1,
-        'last': true,
-      });
-    }
-    return apiFail('NOT_FOUND', 'unexpected $path');
-  }
+  test('人员、部门和团队首屏并行读取', () async {
+    final release = Completer<void>();
+    backend.handler = (request) async {
+      await release.future;
+      return ok(page([]));
+    };
+    final loading = repository.loadOverview();
+    await Future<void>.delayed(const Duration(milliseconds: 50));
+    expect(
+      backend.requests.map((r) => r.url.path),
+      containsAll(['/api/users', '/api/departments', '/api/teams']),
+    );
+    expect(backend.requests.where((r) => r.url.path == '/api/users').length, 2);
+    release.complete();
+    await loading;
+  });
 
-  test('读取完整组织树：部门/团队/负责人/成员与在职候选目录', () async {
-    backend.handler = (http.Request request) async => overviewResponse(request);
-
-    final overview = await repository.loadOverview();
-
-    expect(overview.viewer.userId, '1');
-    expect(overview.viewer.position, OrgPosition.admin);
-    expect(overview.snapshot.departments, hasLength(1));
-    final department = overview.snapshot.departments.single;
-    expect(department.name, '研发部');
-    expect(department.leader?.id, '2');
-    expect(department.leader?.position, OrgPosition.departmentHead);
-    expect(department.teams.single.id, '20');
-    expect(department.teams.single.leader?.name, '团队成员');
-    expect(department.teams.single.leader?.position, OrgPosition.employee);
+  test('loadsSingleAffiliationAndCallsCommands', () async {
+    backend.handler = (request) async {
+      switch (request.url.path) {
+        case '/api/users':
+          return ok(
+            page(
+              request.url.queryParameters['status'] == 'ENABLED'
+                  ? [
+                      {
+                        'userId': 1,
+                        'realName': '管理员',
+                        'position': '管理员',
+                        'status': 'ENABLED',
+                        'departmentId': null,
+                        'teamId': null,
+                      },
+                      {
+                        'userId': 3,
+                        'realName': '成员',
+                        'position': '员工',
+                        'status': 'ENABLED',
+                        'departmentId': 10,
+                        'teamId': 20,
+                      },
+                    ]
+                  : [
+                      {
+                        'userId': 4,
+                        'realName': '离职者',
+                        'position': '员工',
+                        'status': 'DISABLED',
+                        'departmentId': 10,
+                        'teamId': 20,
+                      },
+                    ],
+            ),
+          );
+        case '/api/departments':
+          return ok(
+            page([
+              {'deptId': 10, 'deptName': '研发部', 'leaderId': 4},
+            ]),
+          );
+        case '/api/teams':
+          return ok(
+            page([
+              {'teamId': 20, 'deptId': 10, 'teamName': '平台组', 'leaderId': null},
+            ]),
+          );
+      }
+      return ok(null);
+    };
+    final result = await repository.loadOverview();
+    final department = result.snapshot.departments.single;
+    expect(department.members.map((p) => p.id), ['3']);
+    expect(department.leader, isNull, reason: '离职者不再占有效负责人槽');
     expect(department.teams.single.members.single.id, '3');
-    expect(department.teams.single.members.single.name, '团队成员');
-    expect(department.members.map((person) => person.id), <String>['2', '3']);
-    expect(department.leader?.departmentIds, <String>{'10'});
-    expect(department.teams.single.members.single.departmentIds, <String>{
-      '10',
-    });
-    expect(overview.snapshot.directory.map((person) => person.id), <String>[
-      '1',
-      '2',
+    final gone = result.snapshot.personOf('4')!;
+    expect(gone.departmentId, '10');
+    expect(gone.isEnabled, isFalse);
+    expect(gone.membershipIn('10'), isFalse);
+    final before = backend.requests.length;
+    await repository.placePerson(
       '3',
-    ]);
-    expect(department.leader?.username, 'head');
-    expect(department.teams.single.members.single.username, 'member');
-    expect(overview.snapshot.directory.map((person) => person.username), [
-      'admin',
-      'head',
-      'member',
-    ]);
-    final accountRows =
-        await OrganizationPeopleLookupRepository(overview.snapshot).load(
-          const PeopleLookupLocation.root(),
-          keyword: 'MEMBER',
-          scope: PeopleLookupScope.directory,
-        );
-    expect(accountRows.single.person!.id, '3');
-    expect(accountRows.single.person!.username, 'member');
-    expect(overview.snapshot.isPartial, isFalse);
-  });
-
-  test('非法遗留负责人仍如实读出职位，交由控制器层级过滤', () async {
-    backend.handler = (http.Request request) async {
-      final path = request.url.path;
-      if (path == '/api/users') {
-        return ok(<String, dynamic>{
-          'items': <Map<String, dynamic>>[
-            <String, dynamic>{
-              'userId': 1,
-              'username': 'admin',
-              'realName': '管理员甲',
-              'position': '管理员',
-              'status': 'ENABLED',
-            },
-            <String, dynamic>{
-              'userId': 2,
-              'username': 'head',
-              'realName': '部门负责人',
-              'position': '部门老总',
-              'status': 'ENABLED',
-              'departmentId': 10,
-            },
-            <String, dynamic>{
-              'userId': 3,
-              'username': 'member',
-              'realName': '团队成员',
-              'position': '员工',
-              'status': 'ENABLED',
-              'departmentId': 10,
-              'teamId': 20,
-            },
-          ],
-          'page': 0,
-          'size': 100,
-          'total': 3,
-          'last': true,
-        });
-      }
-      if (path == '/api/departments') {
-        return ok(<String, dynamic>{
-          'items': <Map<String, dynamic>>[
-            <String, dynamic>{'deptId': 10, 'deptName': '研发部', 'leaderId': 1},
-          ],
-          'page': 0,
-          'size': 100,
-          'total': 1,
-          'last': true,
-        });
-      }
-      if (path == '/api/teams') {
-        return ok(<String, dynamic>{
-          'items': <Map<String, dynamic>>[
-            <String, dynamic>{
-              'teamId': 20,
-              'teamName': '平台组',
-              'deptId': 10,
-              'leaderId': 2,
-            },
-          ],
-          'page': 0,
-          'size': 100,
-          'total': 1,
-          'last': true,
-        });
-      }
-      return apiFail('NOT_FOUND', 'unexpected $path');
-    };
-
-    final overview = await repository.loadOverview();
-    final department = overview.snapshot.departments.single;
-
-    expect(department.leader?.id, '1');
-    expect(department.leader?.position, OrgPosition.admin);
-    expect(department.teams.single.leader?.id, '2');
-    expect(
-      department.teams.single.leader?.position,
-      OrgPosition.departmentHead,
+      const OrgPlacement.departmentMember('10'),
     );
-    expect(
-      overview.snapshot.directory.map((person) => person.id),
-      containsAll(<String>['1', '2', '3']),
+    await repository.placePerson('3', const OrgPlacement.teamMember('20'));
+    await repository.placePerson(
+      '3',
+      const OrgPlacement.departmentLeader('10'),
     );
-  });
-
-  test('部门与团队的全部维护动作使用生成客户端真实请求', () async {
-    backend.handler = (http.Request request) async {
-      final path = request.url.path;
-      if (path.endsWith('/leader')) return ok(null);
-      if (path == '/api/departments' && request.method == 'POST') {
-        return ok(<String, dynamic>{'deptId': 11, 'deptName': '新部门'});
-      }
-      if (path == '/api/departments/10' && request.method == 'PUT') {
-        return ok(<String, dynamic>{'deptId': 10, 'deptName': '研发部改名'});
-      }
-      if (path == '/api/teams' && request.method == 'POST') {
-        return ok(<String, dynamic>{
-          'teamId': 21,
-          'teamName': '新团队',
-          'deptId': 10,
-        });
-      }
-      if (path == '/api/teams/20' && request.method == 'PUT') {
-        return ok(<String, dynamic>{
-          'teamId': 20,
-          'teamName': '平台组改名',
-          'deptId': 10,
-        });
-      }
-      if (path == '/api/users/3/team') {
-        return ok(<String, dynamic>{
-          'userId': 3,
-          'departmentId': 10,
-          'teamId': 20,
-          'position': '员工',
-        });
-      }
-      if (request.method == 'DELETE') return ok(null);
-      return apiFail(
-        'NOT_FOUND',
-        'unexpected ${request.method} ${request.url}',
+    await repository.placePerson('3', const OrgPlacement.teamLeader('20'));
+    await repository.placePerson('3', const OrgPlacement.pool());
+    await repository.clearLeader(const OrgSelection.team('20'));
+    final requests = backend.requests.skip(before).toList();
+    expect(requests.map((r) => '${r.method} ${r.url.path}'), [
+      'PUT /api/users/3/department',
+      'PUT /api/users/3/team',
+      'PUT /api/departments/10/leader',
+      'PUT /api/teams/20/leader',
+      'DELETE /api/users/3/department',
+      'DELETE /api/teams/20/leader',
+    ]);
+    expect(requestJson(requests[0]), {'departmentId': 10});
+    expect(requestJson(requests[1]), {'teamId': 20});
+    expect(requestJson(requests[2]), {'userId': 3});
+    for (final r in backend.requests) {
+      expect(
+        r.headers['Authorization'] ?? r.headers['authorization'],
+        'Bearer test-token',
       );
-    };
+      expect(r.url.path.contains('user-departments'), isFalse);
+      expect(r.url.path.endsWith('/members'), isFalse);
+    }
+  });
 
-    await repository.createDepartment(
-      const NewDepartmentDraft(name: '新部门', leaderUserId: '2'),
+  test('leaderToMemberStackSingleCommand', () async {
+    backend.handler = (_) async => ok(null);
+    await repository.placePerson(
+      '3',
+      const OrgPlacement.departmentMember('10'),
     );
-    await repository.updateDepartment(
-      const DepartmentUpdateDraft(
-        departmentId: '10',
-        name: '研发部改名',
-        leaderUserId: '2',
+    expect(backend.requests, hasLength(1));
+    expect(requestJson(backend.requests.single), {'departmentId': 10});
+    await repository.placePerson('3', const OrgPlacement.teamRemoval('20'));
+    expect(backend.requests.last.method, 'DELETE');
+    expect(backend.requests.last.url.path, '/api/users/3/team');
+    backend.handler = (_) async => apiFail('FORBIDDEN', '不允许', status: 403);
+    await expectLater(
+      repository.placePerson('3', const OrgPlacement.teamMember('20')),
+      throwsA(
+        isA<AppFailure>().having((f) => f.kind, 'kind', FailureKind.forbidden),
       ),
     );
-    await repository.deleteDepartment(
-      const DepartmentDeletion(departmentId: '10'),
+    expect(backend.requests, hasLength(3), reason: '拒绝后无删除补偿或旧接口回退');
+  });
+
+  test('组织名称写入无负责人字段且字段错误不降级', () async {
+    backend.handler = (_) async => ok(null);
+    await repository.createDepartment(const NewDepartmentDraft(name: '新部门'));
+    await repository.updateDepartment(
+      const DepartmentUpdateDraft(departmentId: '10', name: '改名'),
     );
     await repository.createTeam(
-      const NewTeamDraft(departmentId: '10', name: '新团队', leaderUserId: '3'),
-    );
-    await repository.assignTeamLeader(
-      const LeaderAssignment(teamId: '20', leaderUserId: '3'),
-    );
-    await repository.addTeamMember(
-      const MemberAddition(teamId: '20', userId: '3'),
-    );
-    await repository.removeTeamMember(
-      const MemberRemoval(teamId: '20', userId: '3'),
+      const NewTeamDraft(departmentId: '10', name: '新组'),
     );
     await repository.updateTeam(
-      const TeamUpdateDraft(teamId: '20', name: '平台组改名', leaderUserId: '3'),
+      const TeamUpdateDraft(teamId: '20', name: '改组名'),
     );
-    await repository.deleteTeam(const TeamDeletion(teamId: '20'));
-
-    final requests = backend.requests;
-    expect(requests[0].method, 'POST');
-    expect(requests[0].url.path, '/api/departments');
-    expect(requestJson(requests[0]), <String, dynamic>{'deptName': '新部门'});
-    expect(requests[1].method, 'PUT');
-    expect(requests[1].url.path, '/api/departments/11/leader');
-    expect(requestJson(requests[1]), <String, dynamic>{'userId': 2});
-
-    expect(requests[2].method, 'PUT');
-    expect(requests[2].url.path, '/api/departments/10');
-    expect(requestJson(requests[2]), <String, dynamic>{'deptName': '研发部改名'});
-    expect(requests[3].method, 'PUT');
-    expect(requests[3].url.path, '/api/departments/10/leader');
-    expect(requestJson(requests[3]), <String, dynamic>{'userId': 2});
-
-    expect(requests[4].method, 'DELETE');
-    expect(requests[4].url.path, '/api/departments/10');
-
-    expect(requests[5].method, 'POST');
-    expect(requests[5].url.path, '/api/teams');
-    expect(requestJson(requests[5]), <String, dynamic>{
-      'deptId': 10,
-      'teamName': '新团队',
-    });
-    expect(requests[6].method, 'PUT');
-    expect(requests[6].url.path, '/api/teams/21/leader');
-    expect(requestJson(requests[6]), <String, dynamic>{'userId': 3});
-
-    expect(requests[7].method, 'PUT');
-    expect(requests[7].url.path, '/api/teams/20/leader');
-    expect(requestJson(requests[7]), <String, dynamic>{'userId': 3});
-
-    final addMember = requests[8];
-    expect(addMember.method, 'PUT');
-    expect(addMember.url.path, '/api/users/3/team');
-    expect(requestJson(addMember), <String, dynamic>{'teamId': 20});
-
-    final removeMember = requests[9];
-    expect(removeMember.method, 'DELETE');
-    expect(removeMember.url.path, '/api/users/3/team');
-
-    expect(requests[10].method, 'PUT');
-    expect(requests[10].url.path, '/api/teams/20');
-    expect(requestJson(requests[10]), <String, dynamic>{'teamName': '平台组改名'});
-    expect(requests[11].method, 'PUT');
-    expect(requests[11].url.path, '/api/teams/20/leader');
-    expect(requestJson(requests[11]), <String, dynamic>{'userId': 3});
-
-    expect(requests[12].method, 'DELETE');
-    expect(requests[12].url.path, '/api/teams/20');
-  });
-
-  test('创建团队允许负责人留空并沿用现有请求', () async {
-    backend.handler = (http.Request request) async {
-      if (request.method == 'POST' && request.url.path == '/api/teams') {
-        return ok(<String, dynamic>{
-          'teamId': 21,
-          'teamName': '新团队',
-          'deptId': 10,
-        });
-      }
-      return apiFail(
-        'NOT_FOUND',
-        'unexpected ${request.method} ${request.url}',
-      );
-    };
-
-    await repository.createTeam(
-      const NewTeamDraft(departmentId: '10', name: '新团队', leaderUserId: ''),
-    );
-
-    final create = backend.requests.single;
-    expect(create.method, 'POST');
-    expect(create.url.path, '/api/teams');
-    final body = requestJson(create);
-    expect(body['deptId'], 10);
-    expect(body['teamName'], '新团队');
-    expect(body.containsKey('leaderId'), isFalse);
-  });
-
-  test('服务端 403 原样成为 AppFailure.forbidden', () async {
-    backend.handler = (http.Request request) async =>
-        apiFail('FORBIDDEN', '没有该操作权限', status: 403);
-
+    for (final r in backend.requests) {
+      expect(requestJson(r).containsKey('leaderId'), isFalse);
+    }
+    expect(requestJson(backend.requests[2]), {'deptId': 10, 'teamName': '新组'});
     await expectLater(
-      repository.createTeam(
-        const NewTeamDraft(departmentId: '10', name: '团队', leaderUserId: '3'),
+      repository.createDepartment(
+        const NewDepartmentDraft(name: '旧载荷', leaderUserId: '3'),
       ),
       throwsA(
-        isA<AppFailure>().having(
-          (failure) => failure.kind,
-          'kind',
-          FailureKind.forbidden,
+        isA<AppFailure>().having((f) => f.fieldName, 'field', 'leaderId'),
+      ),
+    );
+    expect(backend.requests, hasLength(4), reason: '不能静默忽略混合任命载荷');
+    backend.handler = (_) async =>
+        apiFail('VALIDATION_FAILED', '字段错误', fields: {'teamId': '不存在'});
+    await expectLater(
+      repository.placePerson('3', const OrgPlacement.teamMember('20')),
+      throwsA(isA<AppFailure>().having((f) => f.fieldName, 'field', 'teamId')),
+    );
+    expect(backend.requests, hasLength(5));
+  });
+
+  test('归档专用查询分页历史隔离且只允许真实管理员会话', () async {
+    backend.handler = (request) async {
+      expect(request.method, 'GET');
+      expect(request.url.path.startsWith('/api/admin/'), isTrue);
+      switch (request.url.path) {
+        case '/api/admin/departments/archive':
+          return ok(
+            page([
+              {'deptId': 10, 'deptName': '旧部门'},
+            ]),
+          );
+        case '/api/admin/teams/archive':
+          return ok(
+            page([
+              {'teamId': 20, 'deptId': 10, 'teamName': '旧团队'},
+            ]),
+          );
+        case '/api/admin/tasks/archive':
+          expect(request.url.queryParameters['departmentId'], '10');
+          return ok(page([task()]));
+        case '/api/admin/tasks/archive/90':
+          return ok(task());
+        case '/api/admin/task-history/archive/90/versions':
+          final first = request.url.queryParameters['page'] == '0';
+          return ok(
+            page([
+              {
+                'id': first ? 501 : 502,
+                'taskId': 90,
+                'version': first ? 1 : 2,
+                'recordedAt': '2026-01-01T00:00:00Z',
+                'actorId': 1,
+                'actorName': '管理员',
+                'action': first ? 'CREATE' : 'UPDATE',
+                'sourceVersionId': null,
+                'summary': first ? '创建' : '审核',
+              },
+            ], last: !first),
+          );
+      }
+      return apiFail('NOT_FOUND', '不存在', status: 404);
+    };
+    final departments = await repository.loadArchivedDepartments();
+    expect(departments.single.teams, ['旧团队']);
+    expect(departments.single.tasks.single.status, 'IN_PROGRESS');
+    expect((await repository.loadArchivedTask('90')).content, '历史正文');
+    expect(await repository.loadArchivedTaskHistory('90'), [
+      '2026-01-01T00:00:00Z · 创建',
+      '2026-01-01T00:00:00Z · 审核',
+    ]);
+    final before = backend.requests.length;
+    for (final role in ['创始人', '员工', null]) {
+      final denied = BackendOrganizationRepository(
+        AdminApiContext(
+          api: backend.api,
+          actor: AdminActor(userId: '5', positionName: role),
         ),
-      ),
-    );
-  });
-
-  test('部门成员维护使用单值用户归属命令', () async {
-    backend.handler = (http.Request request) async {
-      if (request.method == 'PUT' &&
-          request.url.path == '/api/users/3/department') {
-        return ok(<String, dynamic>{
-          'userId': 3,
-          'departmentId': 10,
-          'position': '员工',
-        });
-      }
-      if (request.method == 'DELETE' &&
-          request.url.path == '/api/users/3/department') {
-        return ok(<String, dynamic>{
-          'userId': 3,
-          'departmentId': null,
-          'position': '员工',
-        });
-      }
-      return apiFail(
-        'NOT_FOUND',
-        'unexpected ${request.method} ${request.url}',
       );
-    };
-
-    await repository.addDepartmentMember(
-      const DepartmentMemberAddition(departmentId: '10', userId: '3'),
-    );
-    await repository.removeDepartmentMember(
-      const DepartmentMemberRemoval(departmentId: '10', userId: '3'),
-    );
-
-    final add = backend.requests[0];
-    expect(add.method, 'PUT');
-    expect(add.url.path, '/api/users/3/department');
-    expect(requestJson(add), <String, dynamic>{'departmentId': 10});
-
-    final remove = backend.requests[1];
-    expect(remove.method, 'DELETE');
-    expect(remove.url.path, '/api/users/3/department');
-  });
-
-  test('部门成员 400 保留校验类别与字段，不伪装成功', () async {
-    backend.handler = (http.Request request) async => apiFail(
-      'VALIDATION_FAILED',
-      '请求参数校验失败',
-      fields: <String, dynamic>{'deptId': '移除该归属会破坏团队归属一致性'},
-    );
-
+      await expectLater(
+        denied.loadArchivedDepartments(),
+        throwsA(
+          isA<AppFailure>().having(
+            (f) => f.kind,
+            'kind',
+            FailureKind.forbidden,
+          ),
+        ),
+      );
+      await expectLater(
+        denied.loadArchivedTask('90'),
+        throwsA(isA<AppFailure>()),
+      );
+      await expectLater(
+        denied.loadArchivedTaskHistory('90'),
+        throwsA(isA<AppFailure>()),
+      );
+    }
+    expect(backend.requests, hasLength(before));
+    backend.handler = (_) async => apiFail('FORBIDDEN', '不允许', status: 403);
     await expectLater(
-      repository.removeDepartmentMember(
-        const DepartmentMemberRemoval(departmentId: '10', userId: '3'),
-      ),
-      throwsA(
-        isA<AppFailure>()
-            .having((failure) => failure.kind, 'kind', FailureKind.validation)
-            .having((failure) => failure.fieldName, 'fieldName', 'deptId')
-            .having((failure) => failure.code, 'code', 'VALIDATION_FAILED'),
-      ),
+      repository.loadArchivedTaskHistory('90'),
+      throwsA(isA<AppFailure>()),
+    );
+    expect(
+      backend.requests.last.url.path,
+      '/api/admin/task-history/archive/90/versions',
     );
   });
 
-  test('部门成员 403 原样成为 AppFailure.forbidden', () async {
-    backend.handler = (http.Request request) async =>
-        apiFail('FORBIDDEN', '没有该操作权限', status: 403);
-
+  test('归档版本读取失败后按同一真实接口重试恢复且不接受旧字段', () async {
+    backend.handler = (_) async =>
+        apiFail('INTERNAL_ERROR', '历史读取失败', status: 500);
     await expectLater(
-      repository.addDepartmentMember(
-        const DepartmentMemberAddition(departmentId: '10', userId: '3'),
-      ),
+      repository.loadArchivedTaskHistory('90'),
+      throwsA(isA<AppFailure>()),
+    );
+    backend.handler = (_) async => ok(
+      page([
+        {
+          'id': 501,
+          'taskId': 90,
+          'version': 1,
+          'recordedAt': '2026-01-01T00:00:00Z',
+          'actorId': 1,
+          'actorName': '管理员',
+          'action': 'CREATE',
+          'sourceVersionId': null,
+          'summary': '创建任务',
+        },
+      ]),
+    );
+    expect(await repository.loadArchivedTaskHistory('90'), [
+      '2026-01-01T00:00:00Z · 创建任务',
+    ]);
+    backend.handler = (_) async => ok(
+      page([
+        {'description': '错误的旧合同', 'createdTime': '2026-01-01T00:00:00Z'},
+      ]),
+    );
+    await expectLater(
+      repository.loadArchivedTaskHistory('90'),
+      throwsA(isA<AppFailure>()),
+    );
+    expect(backend.requests, hasLength(3));
+    for (final request in backend.requests) {
+      expect(request.method, 'GET');
+      expect(request.url.path, '/api/admin/task-history/archive/90/versions');
+      expect(request.url.queryParameters['page'], '0');
+    }
+  });
+
+  test('缺少单值归属或归档部门不一致时拒绝错误数据', () async {
+    backend.handler = (_) async => ok(
+      page([
+        {'userId': 1, 'realName': '旧数据', 'status': 'ENABLED'},
+      ]),
+    );
+    await expectLater(repository.loadOverview(), throwsA(isA<AppFailure>()));
+    backend.handler = (_) async => ok(task(departmentId: 11));
+    expect((await repository.loadArchivedTask('90')).departmentId, '11');
+    backend.handler = (_) async => ok({'items': []});
+    await expectLater(
+      repository.loadArchivedDepartments(),
       throwsA(
         isA<AppFailure>().having(
-          (failure) => failure.kind,
+          (f) => f.kind,
           'kind',
-          FailureKind.forbidden,
+          FailureKind.malformedResponse,
         ),
       ),
     );

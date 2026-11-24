@@ -199,7 +199,7 @@ class NotificationCorrectionServiceTest {
     @Test void currentEligibleRefreshEnumeratesOnlyUniqueReviewerCandidate() {
         Notification request = event(210L);
         when(events.findOpenByEventTypes(anyCollection())).thenReturn(List.of(request));
-        when(rules.requestCandidateIds(request)).thenReturn(java.util.Set.of(2L));
+        when(rules.currentRequestReviewer(request)).thenReturn(Optional.of(2L));
         when(rules.deliverable(2L, request)).thenReturn(true);
         when(inbox.findByNotificationIdAndUserId(210L, 2L)).thenReturn(Optional.empty());
         when(clock.now()).thenReturn(now);
@@ -219,7 +219,7 @@ class NotificationCorrectionServiceTest {
         when(request.getEventType()).thenReturn(NotificationEventType.TASK_REVIEW_REQUESTED);
         when(request.getResolutionState()).thenReturn(NotificationResolution.OPEN);
         when(events.findOpenByEventTypes(anyCollection())).thenReturn(List.of(request));
-        when(rules.requestCandidateIds(request)).thenReturn(java.util.Set.of());
+        when(rules.currentRequestReviewer(request)).thenReturn(Optional.empty());
 
         service.refreshOpenRequestsForCurrentEligible();
 
@@ -227,6 +227,51 @@ class NotificationCorrectionServiceTest {
         verify(inbox, never()).findByNotificationIdAndUserId(anyLong(), anyLong());
         verify(events, never()).save(any());
         verify(request, never()).resolve(any(), any(), any(), any(), any());
+    }
+
+    @Test void globalRefreshChecksOnlyCurrentReviewerAndPreservesDeletedRows() {
+        Notification request = event(301L);
+        Notification second = event(302L);
+        when(events.findOpenByEventTypes(anyCollection())).thenReturn(List.of(request, second));
+        when(rules.currentRequestReviewer(request)).thenReturn(Optional.of(9L));
+        when(rules.currentRequestReviewer(second)).thenReturn(Optional.of(10L));
+        when(rules.deliverable(9L, request)).thenReturn(true);
+        when(rules.deliverable(10L, second)).thenReturn(true);
+        NotificationUser deleted = new NotificationUser(302L, 10L, earlier);
+        ReflectionTestUtils.setField(deleted, "deletedAt", now);
+        when(inbox.findByNotificationIdAndUserId(301L, 9L)).thenReturn(Optional.empty());
+        when(inbox.findByNotificationIdAndUserId(302L, 10L)).thenReturn(Optional.of(deleted));
+        when(clock.now()).thenReturn(now);
+        service.refreshOpenRequestsForCurrentEligible();
+        verify(rules).deliverable(9L, request);
+        verify(rules).deliverable(10L, second);
+        verify(facts, never()).idsWithRoles(any());
+        @SuppressWarnings("unchecked")
+        ArgumentCaptor<List<NotificationUser>> saved = ArgumentCaptor.forClass(List.class);
+        verify(inbox).saveAll(saved.capture());
+        assertEquals(9L, saved.getValue().get(0).getUserId());
+        assertEquals(301L, saved.getValue().get(0).getNotificationId());
+    }
+
+    @Test void globalRefreshSkipsMissingOrIneligibleReviewer() {
+        Notification missing = event(303L);
+        Notification blocked = event(304L);
+        when(events.findOpenByEventTypes(anyCollection())).thenReturn(List.of(missing, blocked));
+        when(rules.currentRequestReviewer(missing)).thenReturn(Optional.empty());
+        when(rules.currentRequestReviewer(blocked)).thenReturn(Optional.of(11L));
+        when(rules.deliverable(11L, blocked)).thenReturn(false);
+        service.refreshOpenRequestsForCurrentEligible();
+        verify(inbox, never()).saveAll(any());
+        verify(inbox, never()).findByNotificationIdAndUserId(anyLong(), anyLong());
+    }
+
+    @Test void globalRefreshPropagatesEligibilityFailure() {
+        Notification request = event(305L);
+        when(events.findOpenByEventTypes(anyCollection())).thenReturn(List.of(request));
+        when(rules.currentRequestReviewer(request)).thenReturn(Optional.of(9L));
+        when(rules.deliverable(9L, request)).thenThrow(new IllegalStateException("eligibility failed"));
+        assertThrows(IllegalStateException.class, service::refreshOpenRequestsForCurrentEligible);
+        verify(inbox, never()).saveAll(any());
     }
 
     @Test void invalidUserIdentifierIsRejected() {

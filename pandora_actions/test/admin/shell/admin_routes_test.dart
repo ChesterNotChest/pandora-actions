@@ -147,7 +147,7 @@ void main() {
       expect(find.text('系统信息'), findsNothing);
     });
 
-    testWidgets('tasksDeepLinkShowsNotFound', (tester) async {
+    testWidgets('归档任务只读例外与普通tasks路由隔离', (tester) async {
       await pumpAdminApp(
         tester,
         session: admittedSession(),

@@ -40,6 +40,7 @@ class AuditStatsPanel extends StatelessWidget {
     final AppTextStyles styles = AppTheme.text(context);
     final AppColors colors = AppTheme.colors(context);
     return PaperCard(
+      outerBorder: true,
       key: skeletonKey,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -68,6 +69,7 @@ class AuditStatsPanel extends StatelessWidget {
     final AppColors colors = AppTheme.colors(context);
     final String message = controller.failure?.description ?? '统计暂时无法读取，请稍后重试。';
     return PaperCard(
+      outerBorder: true,
       key: errorKey,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -95,6 +97,7 @@ class AuditStatsPanel extends StatelessWidget {
 
   Widget _buildReady(BuildContext context, AuditStats stats) {
     return PaperCard(
+      outerBorder: true,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: <Widget>[

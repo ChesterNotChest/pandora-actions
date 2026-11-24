@@ -24,7 +24,8 @@ void main() {
       id: 'u-1',
       name: '张三',
       position: OrgPosition.employee,
-      departmentIds: <String>{'d1'},
+      departmentId: 'd1',
+      teamId: 't1',
     );
     const team = OrgTeam(
       id: 't1',
@@ -49,7 +50,7 @@ void main() {
     );
   }
 
-  testWidgets('人员详情进入组织维护，返回按钮可取回并刷新原人员详情', (tester) async {
+  testWidgets('组织人员上下文双向刷新', (tester) async {
     tester.view.physicalSize = const Size(1400, 900);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
@@ -98,22 +99,24 @@ void main() {
     // 目的页必须可交互，旧弹层不得盖住组织页。
     final returnButton = find.byKey(OrganizationKeys.returnToOrigin);
     expect(returnButton.hitTestable(), findsOneWidget);
-    expect(find.byKey(OrganizationKeys.detail).hitTestable(), findsOneWidget);
+    expect(find.byKey(OrganizationKeys.tree).hitTestable(), findsOneWidget);
     expect(find.byType(AlertDialog).hitTestable(), findsNothing);
     expect(find.textContaining('从人员详情进入'), findsWidgets);
 
-    // 在组织页真实移除团队成员关系，返回后人员详情应重新读取。
-    await tester.tap(find.byKey(OrganizationKeys.teamNode('t1')));
+    // 通过实际拖拽回部门成员栈，保留部门。
+    final member = find.text('张三').hitTestable().first;
+    final destination = find.byKey(
+      const ValueKey('org.drop.departmentMember.d1'),
+    );
+    await tester.ensureVisible(destination);
     await tester.pumpAndSettle();
-    await tester.ensureVisible(
-      find.byKey(OrganizationKeys.removeMember('u-1')),
+    await tester.dragFrom(
+      tester.getCenter(member),
+      tester.getCenter(destination) - tester.getCenter(member),
     );
     await tester.pumpAndSettle();
-    await tester.tap(find.byKey(OrganizationKeys.removeMember('u-1')));
-    await tester.pumpAndSettle();
-    await tester.tap(find.byKey(OrganizationKeys.dialogSubmit));
-    await tester.pumpAndSettle();
-    expect(find.byKey(OrganizationKeys.memberRow('u-1')), findsNothing);
+    expect(find.byType(AlertDialog), findsNothing);
+    expect(organization.placements, hasLength(1));
 
     await tester.tap(returnButton);
     await tester.pumpAndSettle(
