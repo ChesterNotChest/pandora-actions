@@ -6,12 +6,15 @@ import com.pandora.server.schema.AccountStatus;
 import com.pandora.server.schema.Position;
 import com.pandora.server.schema.Role;
 import com.pandora.server.schema.User;
+import com.pandora.server.services.OrganizationHierarchy;
 import com.pandora.server.services.PermissionEvaluator.UserFact;
+import com.pandora.server.services.TaskOrganizationFacts;
 import jakarta.persistence.EntityManager;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
 import java.util.HashSet;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
@@ -35,16 +38,25 @@ public class UserFactsAdapter implements UserFactsPort {
 
     private final EntityManager entityManager;
 
-    /** 既有直接构造测试兼容；生产装配使用带 EntityManager 的构造器。 */
+    /** 生产装配的组织树原语；手工构造的旧测试没有组织事实时安全拒绝下级集合。 */
+    private final OrganizationHierarchy hierarchy;
+
+    /** 既有直接构造测试兼容；生产装配使用带组织树原语的构造器。 */
     @Deprecated
     public UserFactsAdapter(UserRepository users) {
-        this(users, null);
+        this(users, null, null);
+    }
+
+    public UserFactsAdapter(UserRepository users, EntityManager entityManager) {
+        this(users, entityManager, null);
     }
 
     @Autowired
-    public UserFactsAdapter(UserRepository users, EntityManager entityManager) {
+    public UserFactsAdapter(UserRepository users, EntityManager entityManager,
+                            OrganizationHierarchy hierarchy) {
         this.users = users;
         this.entityManager = entityManager;
+        this.hierarchy = hierarchy;
     }
 
     @Override
@@ -106,36 +118,39 @@ public class UserFactsAdapter implements UserFactsPort {
 
     @Override
     public Set<Long> subordinateIds(long actorId) {
-        Optional<UserFact> actor = findFresh(actorId);
-        if (actor.isEmpty()) return Set.of();
-        if (actor.get().role() == Role.ADMIN || actor.get().role() == Role.FOUNDER) {
-            return idsWithRoles(Set.of(Role.DEPARTMENT_HEAD, Role.TEAM_LEAD, Role.EMPLOYEE));
+        if (hierarchy == null) {
+            // 没有组织事实时安全返回空集：不以根角色集合或职位枚举兜底。
+            return Set.of();
         }
-        if (entityManager == null) return Set.of();
-        // 标量查询不保留负责人/归属缓存；两个范围均只包含当前有效组织、关系与在职人员。
-        String query;
-        List<Position> positions;
-        switch (actor.get().role()) {
-            case TEAM_LEAD -> {
-                query = "select distinct u.id from User u, UserTeam r, Team t, Department d "
-                        + "where r.userId = u.id and r.teamId = t.teamId and t.deptId = d.deptId "
-                        + "and r.disabled = false and t.status = :active and d.status = :active "
-                        + "and t.leaderId = :actor and u.status = :enabled and u.position in :positions";
-                positions = List.of(Position.STAFF);
-            }
-            case DEPARTMENT_HEAD -> {
-                query = "select distinct u.id from User u, UserDepartment r, Department d "
-                        + "where r.userId = u.id and r.deptId = d.deptId "
-                        + "and r.status = :active and d.status = :active and d.leaderId = :actor "
-                        + "and u.status = :enabled and u.position in :positions";
-                positions = List.of(Position.TEAM_LEAD, Position.STAFF);
-            }
-            default -> { return Set.of(); }
+        // 一次有界快照（人员/部门/团队批量读）后在同一 OrganizationHierarchy 原语上
+        // 展开集合，避免对每个无关人员逐人查库。
+        TaskOrganizationFacts.Snapshot snapshot = hierarchy.snapshot();
+        TaskOrganizationFacts.Person actor = snapshot.people().stream()
+                .filter(person -> person.id() == actorId)
+                .findFirst()
+                .orElse(null);
+        if (actor == null || !actor.active()) {
+            return Set.of();
         }
-        return Set.copyOf(entityManager.createQuery(query, Long.class)
-                .setParameter("actor", actorId)
-                .setParameter("active", com.pandora.server.schema.RecordStatus.ENABLED)
-                .setParameter("enabled", AccountStatus.ENABLED)
-                .setParameter("positions", positions).getResultList());
+        OrganizationHierarchy snapshotHierarchy = OrganizationHierarchy.fromSnapshot(snapshot);
+        if (!snapshotHierarchy.personAnchorHit(actorId, actorId)
+                && !snapshotHierarchy.activeRoot(actorId)) {
+            return Set.of();
+        }
+        Set<Long> ids = new LinkedHashSet<>();
+        for (TaskOrganizationFacts.Person person : snapshot.people()) {
+            if (person.active()
+                    && person.id() != actorId
+                    && snapshotHierarchy.personAnchorHit(person.id(), actorId)) {
+                ids.add(person.id());
+            }
+        }
+        return Set.copyOf(ids);
+    }
+
+    @Override
+    public boolean isAncestorOrSelf(long anchorUserId, long viewerUserId) {
+        // 本人与祖先必须都通过同一有效节点原语；这里不再用 find(viewer) 直接放行本人。
+        return hierarchy != null && hierarchy.personAnchorHit(anchorUserId, viewerUserId);
     }
 }

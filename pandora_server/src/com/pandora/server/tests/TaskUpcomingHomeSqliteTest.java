@@ -1,5 +1,6 @@
 package com.pandora.server.tests;
 
+import com.pandora.server.repositories.DepartmentRepository;
 import com.pandora.server.repositories.TaskRepository;
 import com.pandora.server.repositories.TaskUserRepository;
 import com.pandora.server.requests.TaskSummaryResponse;
@@ -12,10 +13,12 @@ import com.pandora.server.schema.TaskStatus;
 import com.pandora.server.schema.TaskUser;
 import com.pandora.server.services.BusinessTime;
 import com.pandora.server.services.OrganizationFacts;
+import com.pandora.server.services.OrganizationHierarchy;
 import com.pandora.server.services.PermissionCriteria;
 import com.pandora.server.services.TaskActorFacts;
 import com.pandora.server.services.TaskPermission;
 import com.pandora.server.services.TaskUserService;
+import com.pandora.server.services.TaskWriteDepartmentLock;
 import jakarta.persistence.EntityManager;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -68,18 +71,23 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 @Sql(statements = {
         "DROP TABLE IF EXISTS task_user",
         "DROP TABLE IF EXISTS task",
+        "DROP TABLE IF EXISTS department",
+        "CREATE TABLE department (dept_id INTEGER PRIMARY KEY, dept_name TEXT, leader_id BIGINT, "
+                + "status TEXT, created_at TIMESTAMP, updated_at TIMESTAMP)",
+        "INSERT INTO department(dept_id,dept_name,status) VALUES (100,'任务部','ENABLED')",
+        "INSERT INTO department(dept_id,dept_name,status) VALUES (200,'无效关联部','ENABLED')",
         "CREATE TABLE task ("
                 + "id INTEGER PRIMARY KEY AUTOINCREMENT, "
                 + "name VARCHAR(200) NOT NULL, detail TEXT, "
-                + "creator_id BIGINT NOT NULL, "
+                + "creator_id BIGINT NOT NULL, department_id INTEGER NOT NULL, "
+                + "responsible_user_id BIGINT NOT NULL, "
                 + "start_time TIMESTAMP NOT NULL, end_time TIMESTAMP NOT NULL, "
                 + "completed_time TIMESTAMP, "
                 + "status VARCHAR(16) NOT NULL, "
                 + "all_day BOOLEAN NOT NULL DEFAULT 0, "
                 + "effective_end_time TIMESTAMP NOT NULL, "
                 + "notification_revision BIGINT NOT NULL DEFAULT 0, active_request_notification_id BIGINT, "
-                + "created_time TIMESTAMP NOT NULL, "
-                + "disabled BOOLEAN NOT NULL DEFAULT 0)",
+                + "created_time TIMESTAMP NOT NULL)",
         "CREATE TABLE task_user ("
                 + "id INTEGER PRIMARY KEY AUTOINCREMENT, "
                 + "task_id BIGINT NOT NULL, user_id BIGINT NOT NULL, "
@@ -119,14 +127,14 @@ class TaskUpcomingHomeSqliteTest {
     }
 
     @Test
-    @DisplayName("SQLite 真实 SQL：先按日期/关联/权限/删除过滤，再按截止时间/id 排序并 limit 10")
+    @DisplayName("SQLite 真实 SQL：先按日期/有效关联/状态过滤，再按截止时间/id 排序并 limit 10")
     void filtersSortsAndLimitsInRealSql() {
         // 这些任务都排在有效任务之前，若先 limit 再过滤就会挤掉真实结果。
         Task yesterday = task(TEAM_LEAD, LocalDateTime.of(2026, 10, 15, 23, 59, 59));
         assign(yesterday, TEAM_LEAD);
 
-        Task deletedTask = task(TEAM_LEAD, LocalDateTime.of(2026, 10, 16, 0, 10));
-        assign(deletedTask, TEAM_LEAD);
+        Task earlyToday = task(TEAM_LEAD, LocalDateTime.of(2026, 10, 16, 0, 10));
+        assign(earlyToday, TEAM_LEAD);
 
         Task invalidRelation = task(TEAM_LEAD, LocalDateTime.of(2026, 10, 16, 0, 20));
         assign(invalidRelation, TEAM_LEAD);
@@ -134,8 +142,8 @@ class TaskUpcomingHomeSqliteTest {
         Task noRelation = task(TEAM_LEAD, LocalDateTime.of(2026, 10, 16, 0, 30));
         assign(noRelation, EMPLOYEE);
 
-        Task noPermission = task(ADMIN, LocalDateTime.of(2026, 10, 16, 0, 40));
-        assign(noPermission, TEAM_LEAD);
+        Task adminCreated = task(ADMIN, LocalDateTime.of(2026, 10, 16, 0, 40));
+        assign(adminCreated, TEAM_LEAD);
 
         // 更早到期的非进行中任务：状态过滤必须先于 limit，不能先取十条再筛状态。
         Task closedBefore = task(TEAM_LEAD, LocalDateTime.of(2026, 10, 16, 0, 45),
@@ -165,8 +173,7 @@ class TaskUpcomingHomeSqliteTest {
         }
         flushAndClear();
 
-        // 在持久化上下文之外重新读取再失效，避免对已脱管对象二次 merge 造成假并发。
-        tasks.findByIdAndDisabledFalse(deletedTask.getId()).orElseThrow().disable();
+        // 失效关联不进入候选；任务本身不再有独立 disabled。
         relations.findByTaskIdAndUserId(invalidRelation.getId(), TEAM_LEAD)
                 .orElseThrow().disable();
         flushAndClear();
@@ -175,9 +182,9 @@ class TaskUpcomingHomeSqliteTest {
         List<Long> actual = summaryIds(service.upcomingHome(TEAM_LEAD));
 
         assertEquals(ids(List.of(
-                midnight, todayEarly, tomorrow, tieFirst, tieSecond, tieThird,
-                day19, day20, day21, day22)), actual,
-                "过滤后不足/超出十条都按实际与上限返回");
+                midnight, earlyToday, adminCreated, todayEarly, tomorrow,
+                tieFirst, tieSecond, tieThird, day19, day20)), actual,
+                "独立删除已退役；有效关联与今日边界先过滤，再排序并 limit");
 
         String sql = taskSelect();
         String lower = sql.toLowerCase();
@@ -196,6 +203,35 @@ class TaskUpcomingHomeSqliteTest {
         assertTrue(lower.contains("task_user"), "关联子查询在 SQL 内：" + sql);
         assertTrue(lower.contains("disabled"), "删除与失效关联在 SQL 内过滤：" + sql);
         assertEquals(10, actual.size(), "上限由 SQL 的 limit 完成，服务层不做二次补足");
+    }
+
+    @Test
+    @DisplayName("真实 SQL：跨部门失效关联在前也不占候选/首页名额，total 只算当前可见")
+    void invalidEarlierAssociationsDoNotConsumePaginationOrHomeSlots() {
+        for (int i = 0; i < 12; i++) {
+            Task invalid = taskInDepartment(ADMIN, 200,
+                    LocalDateTime.of(2026, 10, 16, 0, i));
+            assign(invalid, TEAM_LEAD);
+            flushAndClear();
+        }
+        Task firstValid = taskInDepartment(ADMIN, 100,
+                LocalDateTime.of(2026, 10, 17, 9, 0));
+        Task secondValid = taskInDepartment(ADMIN, 100,
+                LocalDateTime.of(2026, 10, 18, 9, 0));
+        assign(firstValid, TEAM_LEAD);
+        assign(secondValid, TEAM_LEAD);
+        flushAndClear();
+
+        assertEquals(List.of(firstValid.getId(), secondValid.getId()),
+                summaryIds(service.homeTopTen(TEAM_LEAD)),
+                "首页先按当前查看谓词过滤，再 limit");
+        var candidates = service.candidateTasks(TEAM_LEAD, 0, 1);
+        assertEquals(1, candidates.items().size(), "分页 limit 在过滤之后");
+        assertEquals(2, candidates.total(), "total 与当前可见集合同源");
+        assertEquals(List.of(firstValid.getId(), secondValid.getId()),
+                summaryIds(service.upcomingHome(TEAM_LEAD)),
+                "失效关联不占首页十条名额");
+        assertEquals(14, relations.findAll().size(), "读取不删除既有关系行");
     }
 
     @Test
@@ -232,7 +268,7 @@ class TaskUpcomingHomeSqliteTest {
                             LocalDateTime end,
                             LocalDateTime createdTime) {
         ZoneOffset zone = ZoneOffset.ofHours(8);
-        Task task = Task.create("全天-" + end, "详情", creatorId,
+        Task task = Task.create("全天-" + end, "详情", creatorId, 100, creatorId,
                 start.toInstant(zone), end.toInstant(zone),
                 TaskStatus.IN_PROGRESS, createdTime.toInstant(zone), true);
         task.applyEffectiveEndTime(
@@ -244,11 +280,21 @@ class TaskUpcomingHomeSqliteTest {
         return task(creatorId, endTime, TaskStatus.IN_PROGRESS);
     }
 
+    private Task taskInDepartment(long creatorId, int departmentId, LocalDateTime endTime) {
+        ZoneOffset zone = ZoneOffset.ofHours(8);
+        return tasks.save(Task.create(
+                "任务-" + departmentId + "-" + endTime, "详情", creatorId, departmentId, creatorId,
+                endTime.minusHours(2).toInstant(zone), endTime.toInstant(zone),
+                TaskStatus.IN_PROGRESS, endTime.minusDays(1).toInstant(zone)));
+    }
+
     private Task task(long creatorId, LocalDateTime endTime, TaskStatus status) {
         ZoneOffset zone = ZoneOffset.ofHours(8);
         return tasks.save(Task.create(
                 "任务-" + status + "-" + endTime,
                 "详情",
+                creatorId,
+                100,
                 creatorId,
                 endTime.minusHours(2).toInstant(zone),
                 endTime.toInstant(zone),
@@ -312,10 +358,23 @@ class TaskUpcomingHomeSqliteTest {
         }
 
         @Bean
-        TaskPermission taskPermission(TaskActorFacts actors,
-                                      PermissionCriteria criteria,
-                                      TaskUserRepository relations) {
-            return new TaskPermission(actors, criteria, relations);
+        TaskPermission taskPermission(TaskUserRepository relations) {
+            FakeTaskOrganizationFacts facts = new FakeTaskOrganizationFacts()
+                    .person(ADMIN, Role.ADMIN, true, null, null)
+                    .person(TEAM_LEAD, Role.TEAM_LEAD, true, 100, 20)
+                    .person(EMPLOYEE, Role.EMPLOYEE, true, 100, 20)
+                    .department(100, TEAM_LEAD, true)
+                    .team(20, 100, TEAM_LEAD, true);
+            OrganizationHierarchy hierarchy = new OrganizationHierarchy(facts);
+            return new TaskPermission(facts, hierarchy,
+                    new com.pandora.server.services.TaskReviewerResolver(facts, hierarchy), relations,
+                    FakePermissionCriteria.authoritativeMatrix());
+        }
+
+        @Bean
+        TaskWriteDepartmentLock taskWriteDepartmentLock(TaskRepository tasks,
+                                                        DepartmentRepository departments) {
+            return new TaskWriteDepartmentLock(tasks, departments);
         }
 
         @Bean
@@ -323,10 +382,14 @@ class TaskUpcomingHomeSqliteTest {
                                         TaskRepository tasks,
                                         TaskPermission permission,
                                         OrganizationFacts organization,
-                                        BusinessTime businessTime) {
+                                        BusinessTime businessTime,
+                                        TaskWriteDepartmentLock writeLock) {
             return new TaskUserService(
                     relations, tasks, permission, organization, businessTime, ignored -> {
-                    }, new com.pandora.server.services.TagProjection(org.mockito.Mockito.mock(com.pandora.server.repositories.TagRepository.class)));
+                    }, new com.pandora.server.services.TagProjection(org.mockito.Mockito.mock(com.pandora.server.repositories.TagTargetRepository.class)),
+                    com.pandora.server.services.AdminAuditRecorder.NOOP,
+                    org.mockito.Mockito.mock(com.pandora.server.services.TaskNotificationService.class),
+                    writeLock);
         }
     }
 }

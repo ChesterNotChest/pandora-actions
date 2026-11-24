@@ -125,6 +125,8 @@ class TaskResubmitConcurrencyMysqlTest {
 
     private String suffix;
     private long creatorId = -1;
+    private long reviewerId = -1;
+    private int departmentId = -1;
     private long taskId = -1;
     private String token;
 
@@ -140,14 +142,32 @@ class TaskResubmitConcurrencyMysqlTest {
         assertThat(created).as("创建真实在岗员工").isNotNull();
         creatorId = created.getId();
 
+        // 当前任务必须有固定部门与真实负责人；部门有效、负责人同部门才可重提。
+        departmentId = jdbc.queryForObject(
+                "select coalesce(max(dept_id), 0) + 1 from department", Integer.class);
+        jdbc.update("insert into department(dept_id, dept_name, status, created_at, updated_at) "
+                        + "values (?, ?, 'ENABLED', current_timestamp(3), current_timestamp(3))",
+                departmentId, "resubmit-dept-" + suffix);
+        jdbc.update("update app_user set department_id=?, team_id=NULL where user_id=?",
+                departmentId, creatorId);
+        // 重提成功后必须进入待审核；当前唯一审核人由统一组织事实解析，
+        // 因此需要一个非本人的真实创始人作为审核人。
+        User reviewer = new TransactionTemplate(transactions).execute(status ->
+                users.saveWithPassword(new User("resubmit_reviewer_" + suffix,
+                        "Resubmit Reviewer", Position.FOUNDER), password));
+        assertThat(reviewer).as("创建真实创始人审核人").isNotNull();
+        reviewerId = reviewer.getId();
+
         LocalDateTime createdTime = LocalDateTime.of(2026, 1, 1, 8, 0);
         jdbc.update("""
-                        INSERT INTO task (name, detail, creator_id, start_time, end_time,
-                                          completed_time, status, created_time, disabled)
-                        VALUES (?, ?, ?, ?, ?, NULL, 'REJECTED', ?, FALSE)
+                        INSERT INTO task (name, detail, creator_id, department_id, responsible_user_id,
+                                          start_time, end_time, completed_time, status, all_day,
+                                          effective_end_time, notification_revision, created_time)
+                        VALUES (?, ?, ?, ?, ?, ?, ?, NULL, 'REJECTED', FALSE, ?, 0, ?)
                         """,
-                "initial-" + suffix, "initial detail", creatorId,
+                "initial-" + suffix, "initial detail", creatorId, departmentId, creatorId,
                 Timestamp.valueOf(createdTime.plusHours(1)),
+                Timestamp.valueOf(createdTime.plusHours(2)),
                 Timestamp.valueOf(createdTime.plusHours(2)),
                 Timestamp.valueOf(createdTime));
         taskId = jdbc.queryForObject(
@@ -168,8 +188,14 @@ class TaskResubmitConcurrencyMysqlTest {
             jdbc.update("DELETE FROM task_user WHERE task_id = ?", taskId);
             jdbc.update("DELETE FROM task WHERE id = ?", taskId);
         }
+        if (reviewerId > 0) {
+            jdbc.update("DELETE FROM app_user WHERE user_id = ?", reviewerId);
+        }
         if (creatorId > 0) {
             jdbc.update("DELETE FROM app_user WHERE user_id = ?", creatorId);
+        }
+        if (departmentId > 0) {
+            jdbc.update("DELETE FROM department WHERE dept_id = ?", departmentId);
         }
     }
 

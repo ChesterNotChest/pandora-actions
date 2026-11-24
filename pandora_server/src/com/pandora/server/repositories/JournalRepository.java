@@ -17,6 +17,12 @@ public class JournalRepository {
         return em.createQuery("select j from Journal j where j.id=:id and j.disabled=false", Journal.class)
                 .setParameter("id", id).getResultStream().findFirst();
     }
+
+    /** 用户创建的未停用日志标识；供通知收件修正补齐圈定相关目标，只读不参与授权。 */
+    public List<Long> activeIdsByCreator(long creator) {
+        return em.createQuery("select j.id from Journal j where j.creatorId=:creator and j.disabled=false", Long.class)
+                .setParameter("creator", creator).getResultList();
+    }
     public Optional<Journal> daily(long creator, LocalDate date) {
         return em.createQuery("select j from Journal j where j.creatorId=:creator and j.date=:date", Journal.class)
                 .setParameter("creator", creator).setParameter("date", date).getResultStream().findFirst();

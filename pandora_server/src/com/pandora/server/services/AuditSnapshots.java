@@ -39,6 +39,8 @@ public final class AuditSnapshots {
                 .put("realName", user.getRealName())
                 .put("position", name(user.getPosition()))
                 .put("status", name(user.getStatus()))
+                .put("departmentId", user.getDepartmentId())
+                .put("teamId", user.getTeamId())
                 .put("birthday", text(user.getBirthday()))
                 .put("mbti", user.getMbti());
     }
@@ -54,8 +56,9 @@ public final class AuditSnapshots {
                 .put("endTime", text(task.getEndTime()))
                 .put("allDay", task.isAllDay())
                 .put("completedTime", text(task.getCompletedTime()))
-                .put("disabled", task.isDisabled())
                 .put("creatorId", task.getCreatorId())
+                .put("departmentId", task.getDepartmentId())
+                .put("responsibleUserId", task.getResponsibleUserId())
                 .put("assigneeCount", assigneeCount)
                 .put("tagCount", tagCount);
     }

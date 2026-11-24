@@ -3,6 +3,7 @@ package com.pandora.server.tests;
 import com.pandora.server.repositories.AuthSessionRepository;
 import com.pandora.server.schema.AuthSession;
 
+import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Optional;
@@ -38,6 +39,34 @@ class InMemoryAuthSessionRepository implements AuthSessionRepository {
         int changed = 0;
         for (AuthSession session : byDigest.values()) {
             if (session.getUserId().equals(userId) && !session.isRevoked()) {
+                session.revoke();
+                changed++;
+            }
+        }
+        return changed;
+    }
+
+    @Override
+    public synchronized Optional<AuthSession> findFirstByRefreshDigestOrderByIssuedAtAscTokenDigestAsc(
+            String refreshDigest) {
+        return byDigest.values().stream()
+                .filter(session -> refreshDigest.equals(session.getRefreshDigest()))
+                .min(Comparator.comparing(AuthSession::getIssuedAt)
+                        .thenComparing(AuthSession::getTokenDigest));
+    }
+
+    @Override
+    public synchronized boolean existsByRefreshDigestAndRevokedTrue(String refreshDigest) {
+        return byDigest.values().stream()
+                .anyMatch(session -> refreshDigest.equals(session.getRefreshDigest())
+                        && session.isRevoked());
+    }
+
+    @Override
+    public synchronized int revokeFamily(String refreshDigest) {
+        int changed = 0;
+        for (AuthSession session : byDigest.values()) {
+            if (refreshDigest.equals(session.getRefreshDigest()) && !session.isRevoked()) {
                 session.revoke();
                 changed++;
             }

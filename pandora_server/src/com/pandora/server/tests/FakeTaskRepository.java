@@ -23,52 +23,38 @@ import java.util.concurrent.atomic.AtomicLong;
 import java.util.function.Function;
 
 /**
- * 任务仓储的内存替身，使服务层的行为可以在没有数据库的环境下被验证。
+ * 任务仓储的内存替身，用于服务层行为测试。
  *
- * <h2>它能证明什么、不能证明什么</h2>
- *
- * <p><b>能</b>：状态机的每一步、可见范围的收窄、分页与完成率口径 ——
- * 这些都在服务层，替身只负责按接口语义存取。
- *
- * <p><b>不能</b>：生产实现的 JPQL 是否写对。替身里的排序与条件更新是<b>另一份实现</b>，
- * 排序键若在 {@code TaskRepository.ORDER_BY} 里被删掉一项，本替身不会失败。
- * 这条差距写在变更 design 的风险里，并由
- * {@link TaskRepositoryQueryContractTest} 做一层窄守卫。
- *
- * <p>反射只在本替身里出现：{@code Task} 刻意没有状态与完成时间的写入器，
- * 而「按条件改状态」正是生产实现的 JPQL 批量更新所做的事，替身必须等价地模拟它。
- * 生产代码里没有反射，也没有因此放宽的实体。
+ * <p>归档由真实 {@code department.status} 决定，内存替身没有部门表，因此本替身只
+ * 模拟普通（未归档）任务；归档读写的真实 SQL 由 MySQL/SQLite 集成测试承担。
  */
 final class FakeTaskRepository implements TaskRepository {
 
     private final Map<Long, Task> store = new LinkedHashMap<>();
     private final AtomicLong sequence = new AtomicLong();
 
-    /**
-     * 置为 true 时，下一次条件更新返回 0 行 —— 模拟并发中「读到待审核、但在更新前
-     * 已被别人改掉」的那一次。条件更新的 0 行分支是并发正确性的关键，
-     * 而真并发无法在单元测试里稳定复现。
-     */
     boolean loseNextUpdateRace;
-
-    /** 锁读次数：用来断言内容编辑走的是 {@code SELECT ... FOR UPDATE} 那条路径。 */
     int lockedReads;
-
-    /**
-     * 置为 true 时，下一次锁读返回前先把任务改成已关闭 —— 模拟「终止事务先于编辑提交」
-     * 这一并发顺序。编辑若按普通读取处理，会带着旧的进行中状态整行回写；锁读路径
-     * 必须看到已关闭并拒绝修改。
-     */
     boolean terminateOnNextLockedRead;
 
-    /**
-     * 关联用户 → 有效关联任务标识的查找。生产 SQL 用子查询完成同一件事；替身不能
-     * 直接依赖 {@link FakeTaskUserRepository}（两者在装配时互为输入），故由夹具绑定。
-     */
     private Function<Collection<Long>, Collection<Long>> associatedTaskIds = userIds -> List.of();
+    private java.util.function.BiPredicate<Long, Task> viewPredicate = (actorId, task) -> true;
 
     void bindAssociatedTasks(Function<Collection<Long>, Collection<Long>> lookup) {
         this.associatedTaskIds = lookup;
+    }
+
+    void bindViewPredicate(java.util.function.BiPredicate<Long, Task> predicate) {
+        this.viewPredicate = predicate;
+    }
+
+    @Override
+    public java.util.List<Long> findActiveIdsByResponsibleUserIdIn(java.util.Collection<Long> userIds) {
+        return store.values().stream()
+                .filter(task -> task.getResponsibleUserId() != null
+                        && userIds.contains(task.getResponsibleUserId()))
+                .map(Task::getId)
+                .toList();
     }
 
     @Override
@@ -81,28 +67,14 @@ final class FakeTaskRepository implements TaskRepository {
     }
 
     @Override
-    public Optional<Task> findByIdAndDisabledFalse(Long id) {
+    public Optional<Task> findById(Long id) {
+        return Optional.ofNullable(store.get(id));
+    }
+
+    @Override
+    public Optional<Task> findByIdForUpdate(Long id) {
+        lockedReads++;
         Task found = store.get(id);
-        return found == null || found.isDisabled() ? Optional.empty() : Optional.of(found);
-    }
-
-    @Override
-    public Optional<TaskAccessSnapshot> findAccessSnapshotById(Long id) {
-        return findByIdAndDisabledFalse(id)
-                .map(task -> new TaskAccessSnapshot(
-                        task.getId(), task.getCreatorId(), task.getStatus()));
-    }
-
-    @Override
-    public Optional<TaskAccessSnapshot> findAccessSnapshotByIdForUpdate(Long id) {
-        lockedReads++;
-        return findAccessSnapshotById(id);
-    }
-
-    @Override
-    public Optional<Task> findByIdAndDisabledFalseForUpdate(Long id) {
-        lockedReads++;
-        Task found = findByIdAndDisabledFalse(id).orElse(null);
         if (found != null && terminateOnNextLockedRead) {
             terminateOnNextLockedRead = false;
             write(found, "status", TaskStatus.CLOSED);
@@ -112,84 +84,127 @@ final class FakeTaskRepository implements TaskRepository {
     }
 
     @Override
-    public Page<Task> findSummariesOrderedBy(Collection<TaskStatus> statuses,
-                                             TaskStatus firstStatus,
-                                             Pageable pageable) {
-        return toPage(select(statuses, null, firstStatus), pageable);
+    public Optional<TaskAccessSnapshot> findAccessSnapshotById(Long id) {
+        return findById(id).map(this::snapshot);
     }
 
     @Override
-    public Page<Task> findSummariesForCreatorsOrderedBy(Collection<TaskStatus> statuses,
-                                                        TaskStatus firstStatus,
-                                                        Collection<Long> creatorIds,
-                                                        Pageable pageable) {
-        return toPage(select(statuses, creatorIds, firstStatus), pageable);
+    public Optional<TaskAccessSnapshot> findAccessSnapshotByIdForUpdate(Long id) {
+        lockedReads++;
+        return findByIdForUpdate(id).map(this::snapshot);
+    }
+
+    private TaskAccessSnapshot snapshot(Task task) {
+        return new TaskAccessSnapshot(task.getId(), task.getCreatorId(),
+                task.getDepartmentId(), task.getResponsibleUserId(), task.getStatus());
     }
 
     @Override
-    public Page<Task> findSummariesForVisibilityOrderedBy(Collection<TaskStatus> statuses,
-                                                          TaskStatus firstStatus,
-                                                          Collection<Long> creatorIds,
-                                                          Collection<Long> associatedUserIds,
-                                                          Pageable pageable) {
-        Collection<Long> taskIds = associatedUserIds.isEmpty()
-                ? List.of()
-                : associatedTaskIds.apply(associatedUserIds);
-        return toPage(select(statuses, creatorIds, taskIds, firstStatus), pageable);
+    public Optional<com.pandora.server.requests.TaskArchiveSnapshot> findArchivedSnapshotById(Long id) {
+        return Optional.empty();
     }
 
     @Override
-    public List<com.pandora.server.requests.TaskSearchPerson> findSearchPeople() { return List.of(); }
-
-    @Override
-    public Page<TaskListRow> findSummaryRowsWithPeopleFiltered(Collection<TaskStatus> statuses,
-            TaskStatus firstStatus, String keyword, Collection<Long> searchUserIds,
-            Instant rangeStart, Instant rangeEnd,
-            Instant rangeDayStart, Instant rangeDayEndExclusive,
-            boolean unrestricted, Collection<Long> creatorIds,
-            Collection<Long> associatedUserIds, boolean associatedOnly,
-            boolean mineOnly, Long actorId, Pageable pageable) {
-        throw new UnsupportedOperationException("扩展人员匹配须使用真实 SQL 集成测试");
+    public long countArchived() {
+        return 0;
     }
 
     @Override
-    public Page<TaskListRow> findSummaryRowsWithPeopleForTargetFiltered(Collection<TaskStatus> statuses,
-            TaskStatus firstStatus, String keyword, Collection<Long> searchUserIds,
-            Instant rangeStart, Instant rangeEnd,
-            Instant rangeDayStart, Instant rangeDayEndExclusive,
-            boolean unrestricted, Collection<Long> creatorIds,
-            Collection<Long> associatedUserIds, Long targetUserId,
-            boolean mineOnly, Long actorId, Pageable pageable) {
-        throw new UnsupportedOperationException("扩展人员匹配须使用真实 SQL 集成测试");
+    public Page<com.pandora.server.requests.TaskArchiveSnapshot> findArchivedSnapshots(
+            String pattern, String keyword, Pageable pageable) {
+        return Page.empty(pageable);
     }
 
     @Override
-    public Page<TaskListRow> findSummaryRowsForTargetFiltered(Collection<TaskStatus> statuses,
-                                            TaskStatus firstStatus,
-                                            String keyword,
-                                            Instant rangeStart,
-                                            Instant rangeEnd,
-                                            Instant rangeDayStart,
-                                            Instant rangeDayEndExclusive,
-                                            boolean unrestricted,
-                                            Collection<Long> creatorIds,
-                                            Collection<Long> associatedUserIds,
-                                            Long targetUserId,
-                                            boolean mineOnly,
-                                            Long actorId,
-                                            Pageable pageable) {
-        Collection<Long> taskIds = associatedUserIds.isEmpty()
-                ? List.of()
-                : associatedTaskIds.apply(associatedUserIds);
-        Collection<Long> targetTaskIds = targetUserId == null
-                ? List.of()
+    public Page<TaskListRow> findAssignedRowsFiltered(
+            Collection<TaskStatus> statuses, TaskStatus firstStatus,
+            boolean viewAll, boolean viewDepartment, boolean viewTeam, boolean viewOwnerOnly,
+            boolean viewSelfAny,
+            Integer viewDepartmentId, Collection<Long> teamMemberIds,
+            Long actorId, Pageable pageable) {
+        Collection<Long> assigned = associatedTaskIds.apply(List.of(actorId));
+        List<Task> selected = store.values().stream()
+                .filter(task -> statuses.contains(task.getStatus()))
+                .filter(task -> assigned.contains(task.getId()))
+                .filter(task -> viewPredicate.test(actorId, task))
+                .sorted(orderWith(firstStatus))
+                .toList();
+        return toPage(selected, pageable).map(TaskListRow::of);
+    }
+
+    @Override
+    public List<TaskListRow> findUpcomingAssignedRowsFiltered(
+            boolean viewAll, boolean viewDepartment, boolean viewTeam, boolean viewOwnerOnly,
+            boolean viewSelfAny,
+            Integer viewDepartmentId, Collection<Long> teamMemberIds,
+            Long actorId, Instant from, Pageable pageable) {
+        Collection<Long> assigned = associatedTaskIds.apply(List.of(actorId));
+        List<Task> selected = store.values().stream()
+                .filter(task -> task.getStatus() == TaskStatus.IN_PROGRESS)
+                .filter(task -> assigned.contains(task.getId()))
+                .filter(task -> viewPredicate.test(actorId, task))
+                .filter(task -> !task.getEffectiveEndTime().isBefore(from))
+                .sorted(Comparator.comparing(Task::getEffectiveEndTime)
+                        .thenComparing(Task::getId))
+                .toList();
+        return toPage(selected, pageable).map(TaskListRow::of).getContent();
+    }
+
+    @Override
+    public Page<TaskListRow> findHistoryTaskRows(String keyword, Pageable pageable) {
+        List<Task> selected = store.values().stream()
+                .filter(task -> keyword == null || task.getName().toLowerCase().contains(keyword.toLowerCase())
+                        || String.valueOf(task.getId()).equals(keyword))
+                .sorted(Comparator.comparing(Task::getId).reversed())
+                .toList();
+        return toPage(selected, pageable).map(TaskListRow::of);
+    }
+
+    @Override
+    public Page<TaskListRow> findSummaryRowsFiltered(
+            Collection<TaskStatus> statuses, TaskStatus firstStatus, String keyword,
+            boolean searchPeople, Collection<Long> searchUserIds,
+            Instant rangeStart, Instant rangeEnd, Instant rangeDayStart,
+            Instant rangeDayEndExclusive, boolean viewAll, boolean viewDepartment,
+            boolean viewTeam, boolean viewOwnerOnly, boolean viewSelfAny,
+            Integer viewDepartmentId, Collection<Long> teamMemberIds,
+            Long actorId, boolean associatedOnly, boolean mineOnly, Long targetUserId,
+            boolean targetAffiliationValid, boolean targetAboveDepartment,
+            Integer targetDepartmentId, Long creatorFilter, Long responsibleFilter,
+            boolean personalOrder, Long pinActorId, Pageable pageable) {
+        Collection<Long> teamTasks = viewTeam
+                ? associatedTaskIds.apply(teamMemberIds) : List.of();
+        Collection<Long> actorTasks = actorId == null ? List.of()
+                : associatedTaskIds.apply(List.of(actorId));
+        Collection<Long> targetTasks = targetUserId == null ? List.of()
                 : associatedTaskIds.apply(List.of(targetUserId));
         List<Task> selected = store.values().stream()
-                .filter(task -> !task.isDisabled())
                 .filter(task -> statuses.contains(task.getStatus()))
-                .filter(task -> unrestricted || visibleByFacts(task, creatorIds, taskIds))
-                .filter(task -> targetTaskIds.contains(task.getId()))
-                .filter(task -> matchesMine(task, mineOnly, actorId))
+                .filter(task -> !searchPeople || searchUserIds.stream()
+                        .anyMatch(id -> associatedTaskIds.apply(List.of(id)).contains(task.getId())))
+                .filter(task -> viewOwnerOnly
+                        ? task.getResponsibleUserId().equals(actorId)
+                        && (viewDepartmentId == -1 || task.getDepartmentId().equals(viewDepartmentId))
+                        : viewSelfAny
+                        ? (task.getResponsibleUserId().equals(actorId)
+                        || actorTasks.contains(task.getId()))
+                        : viewAll || (task.getDepartmentId().equals(viewDepartmentId)
+                        && (viewDepartment
+                        || task.getResponsibleUserId().equals(actorId)
+                        || actorTasks.contains(task.getId())
+                        || (viewTeam && (teamMemberIds.contains(task.getResponsibleUserId())
+                        || teamTasks.contains(task.getId()))))))
+                .filter(task -> !associatedOnly || actorTasks.contains(task.getId()))
+                .filter(task -> !mineOnly || task.getResponsibleUserId().equals(actorId)
+                        || actorTasks.contains(task.getId()))
+                .filter(task -> targetUserId == null
+                        || (targetAffiliationValid
+                        && targetTasks.contains(task.getId())
+                        && (targetAboveDepartment
+                        || java.util.Objects.equals(task.getDepartmentId(), targetDepartmentId))))
+                .filter(task -> creatorFilter == null || creatorFilter.equals(task.getCreatorId()))
+                .filter(task -> responsibleFilter == null
+                        || responsibleFilter.equals(task.getResponsibleUserId()))
                 .filter(task -> matchesKeyword(task, keyword))
                 .filter(task -> intersectsRange(task, rangeStart, rangeEnd))
                 .sorted(orderWith(firstStatus))
@@ -198,82 +213,30 @@ final class FakeTaskRepository implements TaskRepository {
     }
 
     @Override
-    public Page<TaskListRow> findSummaryRowsFiltered(Collection<TaskStatus> statuses,
-                                            TaskStatus firstStatus,
-                                            String keyword,
-                                            Instant rangeStart,
-                                            Instant rangeEnd,
-                                            Instant rangeDayStart,
-                                            Instant rangeDayEndExclusive,
-                                            boolean unrestricted,
-                                            Collection<Long> creatorIds,
-                                            Collection<Long> associatedUserIds,
-                                            boolean associatedOnly,
-                                            boolean mineOnly,
-                                            Long actorId,
-                                            Pageable pageable) {
-        Collection<Long> taskIds = associatedUserIds.isEmpty()
-                ? List.of()
-                : associatedTaskIds.apply(associatedUserIds);
-        // 与生产 JPQL 的 ASSOCIATED_ONLY_FILTER 对应：本人有效关联（包括本人创建）。
-        Collection<Long> myAssociatedTaskIds = !associatedOnly || actorId == null
-                ? List.of()
-                : associatedTaskIds.apply(List.of(actorId));
-        List<Task> selected = store.values().stream()
-                .filter(task -> !task.isDisabled())
+    public Page<TaskListRow> findArchivedSummaryRows(
+            Collection<TaskStatus> statuses, TaskStatus firstStatus, String keyword,
+            boolean searchPeople, Collection<Long> searchUserIds, Instant rangeStart,
+            Instant rangeEnd, Instant rangeDayStart, Instant rangeDayEndExclusive,
+            Integer departmentId, Long creatorFilter, Long responsibleFilter, Pageable pageable) {
+        return new PageImpl<>(List.of(), pageable, 0);
+    }
+
+    @Override
+    public List<com.pandora.server.requests.TaskSearchPerson> findArchivedSearchPeople() {
+        return List.of();
+    }
+
+    @Override
+    public List<com.pandora.server.requests.TaskSearchPerson> findSearchPeople() {
+        return List.of();
+    }
+
+    @Override
+    public List<Task> findReviewCandidates(Collection<TaskStatus> statuses) {
+        return store.values().stream()
                 .filter(task -> statuses.contains(task.getStatus()))
-                .filter(task -> unrestricted || visibleByFacts(task, creatorIds, taskIds))
-                .filter(task -> !associatedOnly || actorId == null
-                        || myAssociatedTaskIds.contains(task.getId()))
-                .filter(task -> matchesMine(task, mineOnly, actorId))
-                .filter(task -> matchesKeyword(task, keyword))
-                .filter(task -> intersectsRange(task, rangeStart, rangeEnd))
-                .sorted(orderWith(firstStatus))
+                .sorted(Comparator.comparing(Task::getId))
                 .toList();
-        return toPage(selected, pageable).map(TaskListRow::of);
-    }
-
-    /** 与生产 JPQL 的 MINE_ONLY_FILTER 对应：我创建或我有效关联。 */
-    private boolean matchesMine(Task task, boolean mineOnly, Long actorId) {
-        if (!mineOnly || actorId == null) return true;
-        return actorId.equals(task.getCreatorId())
-                || associatedTaskIds.apply(List.of(actorId)).contains(task.getId());
-    }
-
-    @Override
-    public Page<Task> findSummariesFilteredOrderedBy(Collection<TaskStatus> statuses,
-                                                     TaskStatus firstStatus,
-                                                     String keyword,
-                                                     Instant rangeStart,
-                                                     Instant rangeEnd,
-                                                     Pageable pageable) {
-        return toPage(select(statuses, null, null, firstStatus, keyword, rangeStart, rangeEnd), pageable);
-    }
-
-    @Override
-    public Page<Task> findSummariesForCreatorsFilteredOrderedBy(Collection<TaskStatus> statuses,
-                                                                TaskStatus firstStatus,
-                                                                Collection<Long> creatorIds,
-                                                                String keyword,
-                                                                Instant rangeStart,
-                                                                Instant rangeEnd,
-                                                                Pageable pageable) {
-        return toPage(select(statuses, creatorIds, null, firstStatus, keyword, rangeStart, rangeEnd), pageable);
-    }
-
-    @Override
-    public Page<Task> findSummariesForVisibilityFilteredOrderedBy(Collection<TaskStatus> statuses,
-                                                                  TaskStatus firstStatus,
-                                                                  Collection<Long> creatorIds,
-                                                                  Collection<Long> associatedUserIds,
-                                                                  String keyword,
-                                                                  Instant rangeStart,
-                                                                  Instant rangeEnd,
-                                                                  Pageable pageable) {
-        Collection<Long> taskIds = associatedUserIds.isEmpty()
-                ? List.of()
-                : associatedTaskIds.apply(associatedUserIds);
-        return toPage(select(statuses, creatorIds, taskIds, firstStatus, keyword, rangeStart, rangeEnd), pageable);
     }
 
     @Override
@@ -282,43 +245,53 @@ final class FakeTaskRepository implements TaskRepository {
     }
 
     @Override
-    public long countByStatusesInWindow(Collection<TaskStatus> statuses,
-                                        Instant from,
-                                        Instant to) {
+    public long countByStatusesInWindow(Collection<TaskStatus> statuses, Instant from, Instant to) {
         return inWindow(from, to).stream().filter(task -> statuses.contains(task.getStatus())).count();
     }
 
     @Override
-    public long countTargetTasksInWindow(Collection<TaskStatus> statuses,
-                                         Long targetUserId,
-                                         Instant from,
-                                         Instant to,
-                                         boolean unrestricted,
-                                         Collection<Long> creatorIds,
-                                         Collection<Long> associatedUserIds) {
+    public long countTargetTasksInWindow(Collection<TaskStatus> statuses, Long targetUserId,
+                                         boolean targetAffiliationValid,
+                                         boolean targetAboveDepartment, Integer targetDepartmentId,
+                                         Instant from, Instant to, boolean viewAll,
+                                         boolean viewDepartment, boolean viewTeam,
+                                         boolean viewOwnerOnly, boolean viewSelfAny,
+                                         Integer viewDepartmentId, Collection<Long> teamMemberIds,
+                                         Long actorId) {
         if (targetUserId == null) {
             return 0;
         }
         Collection<Long> targetTaskIds = associatedTaskIds.apply(List.of(targetUserId));
-        Collection<Long> viewerTaskIds = associatedUserIds == null || associatedUserIds.isEmpty()
-                ? List.of()
-                : associatedTaskIds.apply(associatedUserIds);
+        Collection<Long> teamTasks = viewTeam
+                ? associatedTaskIds.apply(teamMemberIds) : List.of();
+        Collection<Long> actorTasks = actorId == null ? List.of()
+                : associatedTaskIds.apply(List.of(actorId));
         return store.values().stream()
-                .filter(task -> !task.isDisabled())
                 .filter(task -> statuses.contains(task.getStatus()))
                 .filter(task -> !task.getEndTime().isBefore(from) && task.getEndTime().isBefore(to))
-                .filter(task -> targetTaskIds.contains(task.getId()))
-                .filter(task -> unrestricted || visibleByFacts(task, creatorIds, viewerTaskIds))
+                .filter(task -> targetAffiliationValid
+                        && targetTaskIds.contains(task.getId())
+                        && (targetAboveDepartment
+                        || java.util.Objects.equals(task.getDepartmentId(), targetDepartmentId)))
+                .filter(task -> viewOwnerOnly
+                        ? task.getResponsibleUserId().equals(actorId)
+                        && (viewDepartmentId == -1 || task.getDepartmentId().equals(viewDepartmentId))
+                        : viewSelfAny
+                        ? (task.getResponsibleUserId().equals(actorId)
+                        || actorTasks.contains(task.getId()))
+                        : viewAll || (task.getDepartmentId().equals(viewDepartmentId)
+                        && (viewDepartment || task.getResponsibleUserId().equals(actorId)
+                        || actorTasks.contains(task.getId())
+                        || (viewTeam && (teamMemberIds.contains(task.getResponsibleUserId())
+                        || teamTasks.contains(task.getId()))))))
                 .count();
     }
 
     @Override
-    public int updateStatusIfCurrent(Long id,
-                                     TaskStatus expected,
-                                     TaskStatus target,
+    public int updateStatusIfCurrent(Long id, TaskStatus expected, TaskStatus target,
                                      Instant completedTime) {
         Task task = store.get(id);
-        if (task == null || task.isDisabled() || task.getStatus() != expected) {
+        if (task == null || task.getStatus() != expected) {
             return 0;
         }
         if (loseNextUpdateRace) {
@@ -330,32 +303,37 @@ final class FakeTaskRepository implements TaskRepository {
         return 1;
     }
 
-    // ── 供测试构造数据 ───────────────────────────────────────────
-
-    /** 直接放入一条既有的任务，绕过创建入口 —— 用于构造历史数据与特定状态。 */
-    Task seed(long id,
-              long creatorId,
-              TaskStatus status,
-              LocalDateTime startTime,
-              LocalDateTime endTime,
-              LocalDateTime createdTime,
-              LocalDateTime completedTime) {
-        ZoneOffset zone = ZoneOffset.ofHours(8);
-        return seed(id, creatorId, status,
-                startTime.toInstant(zone),
-                endTime.toInstant(zone),
-                createdTime.toInstant(zone),
-                completedTime == null ? null : completedTime.toInstant(zone));
+    @Override
+    public int updateResponsibleIfCurrent(Long id, Long expected, Long target) {
+        Task task = store.get(id);
+        if (task == null || task.getStatus() == TaskStatus.CLOSED
+                || !java.util.Objects.equals(task.getResponsibleUserId(), expected)) {
+            return 0;
+        }
+        write(task, "responsibleUserId", target);
+        return 1;
     }
 
-    Task seed(long id,
-              long creatorId,
-              TaskStatus status,
-              Instant startTime,
-              Instant endTime,
-              Instant createdTime,
-              Instant completedTime) {
-        Task task = Task.create("任务" + id, "详情" + id, creatorId, startTime, endTime, status, createdTime);
+    // ── 供测试构造数据 ───────────────────────────────────────────
+
+    Task seed(long id, long creatorId, TaskStatus status,
+              LocalDateTime startTime, LocalDateTime endTime,
+              LocalDateTime createdTime, LocalDateTime completedTime) {
+        ZoneOffset zone = ZoneOffset.ofHours(8);
+        return seed(id, creatorId, status, startTime.toInstant(zone), endTime.toInstant(zone),
+                createdTime.toInstant(zone), completedTime == null ? null : completedTime.toInstant(zone));
+    }
+
+    Task seed(long id, long creatorId, TaskStatus status,
+              Instant startTime, Instant endTime, Instant createdTime, Instant completedTime) {
+        return seed(id, creatorId, status, startTime, endTime, createdTime, completedTime, 10, creatorId);
+    }
+
+    Task seed(long id, long creatorId, TaskStatus status,
+              Instant startTime, Instant endTime, Instant createdTime, Instant completedTime,
+              Integer departmentId, Long responsibleUserId) {
+        Task task = Task.create("任务" + id, "详情" + id, creatorId, departmentId,
+                responsibleUserId, startTime, endTime, status, createdTime);
         write(task, "id", id);
         write(task, "completedTime", completedTime);
         store.put(id, task);
@@ -365,38 +343,6 @@ final class FakeTaskRepository implements TaskRepository {
 
     List<Task> all() {
         return List.copyOf(store.values());
-    }
-
-    // ── 内部 ─────────────────────────────────────────────────────
-
-    private List<Task> select(Collection<TaskStatus> statuses,
-                              Collection<Long> creatorIds,
-                              TaskStatus firstStatus) {
-        return select(statuses, creatorIds, null, firstStatus);
-    }
-
-    private List<Task> select(Collection<TaskStatus> statuses,
-                              Collection<Long> creatorIds,
-                              Collection<Long> associatedTaskIds,
-                              TaskStatus firstStatus) {
-        return select(statuses, creatorIds, associatedTaskIds, firstStatus, null, null, null);
-    }
-
-    private List<Task> select(Collection<TaskStatus> statuses,
-                              Collection<Long> creatorIds,
-                              Collection<Long> associatedTaskIds,
-                              TaskStatus firstStatus,
-                              String keyword,
-                              Instant rangeStart,
-                              Instant rangeEnd) {
-        return store.values().stream()
-                .filter(task -> !task.isDisabled())
-                .filter(task -> statuses.contains(task.getStatus()))
-                .filter(task -> visibleByFacts(task, creatorIds, associatedTaskIds))
-                .filter(task -> matchesKeyword(task, keyword))
-                .filter(task -> intersectsRange(task, rangeStart, rangeEnd))
-                .sorted(orderWith(firstStatus))
-                .toList();
     }
 
     private static boolean matchesKeyword(Task task, String keyword) {
@@ -409,10 +355,6 @@ final class FakeTaskRepository implements TaskRepository {
                 && task.getDetail().toLowerCase(java.util.Locale.ROOT).contains(needle));
     }
 
-    /**
-     * 模拟生产的 {@code ALL_DAY_RANGE_FILTER}：全天任务按业务日覆盖整天，
-     * 非全天任务用原始时刻做闭区间相交。
-     */
     private static boolean intersectsRange(Task task, Instant rangeStart, Instant rangeEnd) {
         if (rangeStart == null) {
             return true;
@@ -428,31 +370,15 @@ final class FakeTaskRepository implements TaskRepository {
         return !start.isAfter(rangeEnd) && !end.isBefore(rangeStart);
     }
 
-    /** 创建者一侧与关联人一侧取并集，与生产查询里的 OR 条件对应。 */
-    private static boolean visibleByFacts(Task task,
-                                          Collection<Long> creatorIds,
-                                          Collection<Long> associatedTaskIds) {
-        if (creatorIds == null && associatedTaskIds == null) {
-            return true;
-        }
-        boolean byCreator = creatorIds != null && creatorIds.contains(task.getCreatorId());
-        boolean byAssociation = associatedTaskIds != null
-                && associatedTaskIds.contains(task.getId());
-        return byCreator || byAssociation;
-    }
-
     private List<Task> inWindow(Instant from, Instant to) {
         return store.values().stream()
-                .filter(task -> !task.isDisabled())
                 .filter(task -> !task.getEndTime().isBefore(from) && task.getEndTime().isBefore(to))
                 .toList();
     }
 
-    /** 与 {@code TaskRepository.ORDER_BY} 的四项比较键对应。供本包内其它替身共用。 */
     static Comparator<Task> orderWith(TaskStatus firstStatus) {
         return Comparator
                 .comparingInt((Task task) -> task.getStatus() == firstStatus ? 0 : 1)
-                // 与 SQL 一致：按对外截止排序，全天任务用业务日末尾。
                 .thenComparing(Task::getEffectiveEndTime)
                 .thenComparing(Task::getCreatedTime, Comparator.reverseOrder())
                 .thenComparing(Task::getId);

@@ -4,6 +4,7 @@ import com.pandora.server.ports.UserFactsPort;
 import com.pandora.server.repositories.JournalRepository;
 import com.pandora.server.repositories.RolePermissionRepository;
 import com.pandora.server.repositories.TagRepository;
+import com.pandora.server.repositories.TagTargetRepository;
 import com.pandora.server.requests.PageResult;
 import com.pandora.server.requests.TagView;
 import com.pandora.server.schema.Journal;
@@ -236,7 +237,8 @@ class OrganizationJournalTagBoundaryTest {
     @DisplayName("标签分页：正常页、刚好末页与超出末页各自返回正确结束判据")
     void tagPageDistinguishesLastAndOutOfRange() {
         TagRepository repository = mock(TagRepository.class);
-        TagService service = new TagService(repository, mock(TargetAccess.class));
+        TagService service = new TagService(repository, mock(TagTargetRepository.class),
+                mock(TargetAccess.class));
         TagView first = new TagView(11L, "标签A", "#112233");
         TagView second = new TagView(12L, "标签B", "#445566");
         when(repository.count()).thenReturn(3L);
@@ -261,7 +263,8 @@ class OrganizationJournalTagBoundaryTest {
     @DisplayName("标签分页：每页条数的合法边界与代表值")
     void tagPageAcceptsSizeBoundary() {
         TagRepository repository = mock(TagRepository.class);
-        TagService service = new TagService(repository, mock(TargetAccess.class));
+        TagService service = new TagService(repository, mock(TagTargetRepository.class),
+                mock(TargetAccess.class));
         TagView first = new TagView(11L, "标签A", "#112233");
         TagView second = new TagView(12L, "标签B", "#445566");
         when(repository.count()).thenReturn(2L);
@@ -281,7 +284,8 @@ class OrganizationJournalTagBoundaryTest {
     @DisplayName("标签分页：非法页码或页大小在查询前拒绝")
     void tagPageRejectsInvalidPagingBeforeCounting() {
         TagRepository repository = mock(TagRepository.class);
-        TagService service = new TagService(repository, mock(TargetAccess.class));
+        TagService service = new TagService(repository, mock(TagTargetRepository.class),
+                mock(TargetAccess.class));
 
         for (int[] value : new int[][]{{-1, 20}, {0, 0}, {0, 101}}) {
             BusinessException failure = assertThrows(BusinessException.class,

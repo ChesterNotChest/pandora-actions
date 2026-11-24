@@ -22,18 +22,13 @@ final class FakePermissionCriteria implements PermissionCriteria {
 
     static FakePermissionCriteria authoritativeMatrix() {
         FakePermissionCriteria matrix = new FakePermissionCriteria();
-        // backend--role-permission 权威矩阵的「任务」两列。
-        matrix.put(Role.ADMIN, PermissionOperation.view, PermissionResource.task, PermissionCriterion.mng);
-        matrix.put(Role.FOUNDER, PermissionOperation.view, PermissionResource.task, PermissionCriterion.hie);
-        matrix.put(Role.DEPARTMENT_HEAD, PermissionOperation.view, PermissionResource.task, PermissionCriterion.hie);
-        matrix.put(Role.TEAM_LEAD, PermissionOperation.view, PermissionResource.task, PermissionCriterion.hie);
-        matrix.put(Role.EMPLOYEE, PermissionOperation.view, PermissionResource.task, PermissionCriterion.hie);
-
-        matrix.put(Role.ADMIN, PermissionOperation.edit, PermissionResource.task, PermissionCriterion.mng);
-        matrix.put(Role.FOUNDER, PermissionOperation.edit, PermissionResource.task, PermissionCriterion.mng);
-        matrix.put(Role.DEPARTMENT_HEAD, PermissionOperation.edit, PermissionResource.task, PermissionCriterion.hie);
-        matrix.put(Role.TEAM_LEAD, PermissionOperation.edit, PermissionResource.task, PermissionCriterion.crt);
-        matrix.put(Role.EMPLOYEE, PermissionOperation.edit, PermissionResource.task, PermissionCriterion.crt);
+        // backend--role-permission 权威矩阵的任务两列：五角色基础查看 hie、基础编辑 slf。
+        for (Role role : Role.values()) {
+            matrix.put(role, PermissionOperation.view, PermissionResource.task,
+                    PermissionCriterion.hie);
+            matrix.put(role, PermissionOperation.edit, PermissionResource.task,
+                    PermissionCriterion.slf);
+        }
 
         // 团队增改列：部门老总完全放行，组织边界由 UserTeamPermission 另行核验。
         matrix.put(Role.ADMIN, PermissionOperation.edit, PermissionResource.team, PermissionCriterion.mng);
@@ -55,6 +50,10 @@ final class FakePermissionCriteria implements PermissionCriteria {
                                PermissionCriterion criterion) {
         cells.put(key(role, operation, resource), criterion);
         return this;
+    }
+
+    void clear() {
+        cells.clear();
     }
 
     /** 没有登记的格子一律拦截，与「缺少配置不能让任何人通过」一致。 */

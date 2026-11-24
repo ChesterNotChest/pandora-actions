@@ -3,7 +3,6 @@ package com.pandora.server.tests;
 import com.pandora.server.requests.CommentWrite;
 import com.pandora.server.requests.CreateDepartmentRequest;
 import com.pandora.server.requests.CreateTeamRequest;
-import com.pandora.server.requests.CreateUserDepartmentRequest;
 import com.pandora.server.requests.GoalWrite;
 import com.pandora.server.requests.PersonalTopTasksRequest;
 import com.pandora.server.requests.TagWrite;
@@ -27,9 +26,7 @@ import com.pandora.server.services.JournalWriter;
 import com.pandora.server.services.TaskService;
 import com.pandora.server.services.TaskUserService;
 import com.pandora.server.services.TeamService;
-import com.pandora.server.services.UserDepartmentService;
 import com.pandora.server.services.UserService;
-import com.pandora.server.services.UserTeamService;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
@@ -88,8 +85,7 @@ class AuditTrailMysqlTest {
     @Autowired UserService userService;
     @Autowired DepartmentService departmentService;
     @Autowired TeamService teamService;
-    @Autowired UserDepartmentService userDepartmentService;
-    @Autowired UserTeamService userTeamService;
+    @Autowired com.pandora.server.services.OrganizationPersonnelService personnel;
     @Autowired GoalService goalService;
     @Autowired TaskService taskService;
     @Autowired TaskUserService taskUserService;
@@ -200,10 +196,9 @@ class AuditTrailMysqlTest {
         var employee = user(Role.EMPLOYEE);
         users.actAs(admin);
         var dept = departmentService.createDepartment(
-                new CreateDepartmentRequest("重试审计部-" + unique.incrementAndGet(), null));
-        userDepartmentService.add(new CreateUserDepartmentRequest(employee.id(), dept.deptId()));
-        var team = teamService.createTeam(new CreateTeamRequest(
-                "重试审计队-" + unique.incrementAndGet(), dept.deptId(), null));
+                new CreateDepartmentRequest("重试审计部-" + unique.incrementAndGet()));
+        personnel.assignDepartment(admin, employee.id(), dept.deptId());
+        var team = teamService.createTeam(new CreateTeamRequest("重试审计队-" + unique.incrementAndGet(), dept.deptId()));
         var ready = new java.util.concurrent.CountDownLatch(2);
         var start = new java.util.concurrent.CountDownLatch(1);
         var pool = java.util.concurrent.Executors.newFixedThreadPool(2);
@@ -211,7 +206,7 @@ class AuditTrailMysqlTest {
             java.util.concurrent.Callable<Void> retry = () -> {
                 ready.countDown();
                 assertTrue(start.await(10, java.util.concurrent.TimeUnit.SECONDS));
-                userTeamService.addMember(admin.id(), team.teamId(), employee.id());
+                personnel.assignTeam(admin, employee.id(), team.teamId());
                 return null;
             };
             var first = pool.submit(retry);
@@ -220,27 +215,17 @@ class AuditTrailMysqlTest {
             start.countDown();
             first.get(20, java.util.concurrent.TimeUnit.SECONDS);
             second.get(20, java.util.concurrent.TimeUnit.SECONDS);
-            var selectedBefore = jdbc.queryForList("select JSON_UNQUOTE(JSON_EXTRACT(before_json,'$.selected')) "
-                    + "from business_audit_log where action_code='TEAM_MEMBER_ADD' and target_id=? "
-                    + "and related_id=? and success=true order by id", String.class, team.teamId(), employee.id());
-            assertEquals(List.of("false", "true"), selectedBefore);
-            assertEquals(2, jdbc.queryForObject("select count(*) from business_audit_log "
-                    + "where action_code='TEAM_MEMBER_ADD' and target_id=? and related_id=? "
-                    + "and JSON_UNQUOTE(JSON_EXTRACT(after_json,'$.selected'))='true' and success=true",
-                    Integer.class, team.teamId(), employee.id()));
-            jdbc.update("update user_team set disabled=true where user_id=? and team_id=?", employee.id(), team.teamId());
-            userTeamService.addMember(admin.id(), team.teamId(), employee.id());
-            assertEquals("false", jdbc.queryForObject("select JSON_UNQUOTE(JSON_EXTRACT(before_json,'$.selected')) "
-                    + "from business_audit_log where action_code='TEAM_MEMBER_ADD' and target_id=? "
-                    + "and related_id=? and success=true order by id desc limit 1",
-                    String.class, team.teamId(), employee.id()));
+            assertEquals(1,jdbc.queryForObject("select count(*) from business_audit_log where action_code='USER_UPDATE' and target_id=? and JSON_EXTRACT(after_json,'$.teamId')=?",Integer.class,employee.id(),team.teamId()));
+            personnel.clearTeam(admin,employee.id());
+            personnel.assignTeam(admin,employee.id(),team.teamId());
+            assertEquals(2,jdbc.queryForObject("select count(*) from business_audit_log where action_code='USER_UPDATE' and target_id=? and JSON_EXTRACT(after_json,'$.teamId')=?",Integer.class,employee.id(),team.teamId()));
         } finally {
             start.countDown();
             pool.shutdownNow();
             assertTrue(pool.awaitTermination(10, java.util.concurrent.TimeUnit.SECONDS));
-            userTeamService.removeMember(admin.id(), team.teamId(), employee.id());
+            personnel.clearTeam(admin, employee.id());
             teamService.deleteTeam(team.teamId());
-            userDepartmentService.remove(employee.id(), dept.deptId());
+            personnel.clearDepartment(admin, employee.id());
             departmentService.deleteDepartment(dept.deptId());
         }
     }
@@ -263,9 +248,7 @@ class AuditTrailMysqlTest {
 
         var tag = tagService.create(founder, new TagWrite("审计标签-" + unique.incrementAndGet(), "#112233"));
         long journal = journalWriter.save(employee, employee.id(), dates.today(), "审计原文").id();
-        var created = userService.create(admin, new UserDtos.CreateRequest(
-                "audit-user-" + unique.incrementAndGet(), "审计用户", TestIdCards.next(), null,
-                "员工", null, null));
+        var created = userService.create(admin, new UserDtos.CreateRequest("audit-user-" + unique.incrementAndGet(), "审计用户", TestIdCards.next(), null, null, null));
 
         assertEvent(AuditAction.TAG_CREATE, tag.tagId(), founder.id());
         assertEvent(AuditAction.JOURNAL_CREATE, journal, employee.id());
@@ -333,11 +316,8 @@ class AuditTrailMysqlTest {
         var employee = user(Role.EMPLOYEE);
         users.actAs(admin);
 
-        var created = userService.create(admin, new UserDtos.CreateRequest(
-                "audit-profile-" + unique.incrementAndGet(), "资料用户", TestIdCards.next(), null,
-                "员工", null, null));
-        userService.update(admin, created.userId(), new UserDtos.UpdateRequest(
-                "资料用户二", null, null, "员工", null, null));
+        var created = userService.create(admin, new UserDtos.CreateRequest("audit-profile-" + unique.incrementAndGet(), "资料用户", TestIdCards.next(), null, null, null));
+        userService.update(admin, created.userId(), new UserDtos.UpdateRequest("资料用户二", null, null, null, null));
         var reset = userService.resetPassword(admin, created.userId());
         var target = new PermissionEvaluator.UserFact(created.userId(), Role.EMPLOYEE);
         userService.changeOwnPassword(target, reset.initialPassword(), "NewPassw0rd!");
@@ -351,29 +331,27 @@ class AuditTrailMysqlTest {
         assertEvent(AuditAction.USER_DISABLE, created.userId(), admin.id());
 
         var dept = departmentService.createDepartment(
-                new CreateDepartmentRequest("审计部-" + unique.incrementAndGet(), null));
+                new CreateDepartmentRequest("审计部-" + unique.incrementAndGet()));
         departmentService.updateDepartment(dept.deptId(),
-                new UpdateDepartmentRequest("审计部改-" + unique.incrementAndGet(), deptHead.id()));
-        userDepartmentService.add(new CreateUserDepartmentRequest(employee.id(), dept.deptId()));
-        var team = teamService.createTeam(new CreateTeamRequest(
-                "审计队-" + unique.incrementAndGet(), dept.deptId(), null));
-        teamService.updateTeam(team.teamId(), new UpdateTeamRequest(
-                "审计队改-" + unique.incrementAndGet(), null, null));
-        userTeamService.addMember(admin.id(), team.teamId(), employee.id());
-        userTeamService.removeMember(admin.id(), team.teamId(), employee.id());
+                new UpdateDepartmentRequest("审计部改-" + unique.incrementAndGet()));
+        personnel.assignDepartment(admin, employee.id(), dept.deptId());
+        var team = teamService.createTeam(new CreateTeamRequest("审计队-" + unique.incrementAndGet(), dept.deptId()));
+        teamService.updateTeam(team.teamId(), new UpdateTeamRequest("审计队改-" + unique.incrementAndGet()));
+        personnel.assignTeam(admin, employee.id(), team.teamId());
+        personnel.clearTeam(admin, employee.id());
         teamService.deleteTeam(team.teamId());
-        userDepartmentService.remove(employee.id(), dept.deptId());
+        personnel.clearDepartment(admin, employee.id());
         departmentService.deleteDepartment(dept.deptId());
 
         assertEvent(AuditAction.DEPARTMENT_CREATE, dept.deptId(), admin.id());
         assertEvent(AuditAction.DEPARTMENT_UPDATE, dept.deptId(), admin.id());
-        assertEvent(AuditAction.DEPARTMENT_MEMBER_ADD, dept.deptId(), admin.id());
-        assertEvent(AuditAction.DEPARTMENT_MEMBER_REMOVE, dept.deptId(), admin.id());
+        assertEvent(AuditAction.USER_UPDATE, employee.id(), admin.id());
+
         assertEvent(AuditAction.DEPARTMENT_DISABLE, dept.deptId(), admin.id());
         assertEvent(AuditAction.TEAM_CREATE, team.teamId(), admin.id());
         assertEvent(AuditAction.TEAM_UPDATE, team.teamId(), admin.id());
-        assertEvent(AuditAction.TEAM_MEMBER_ADD, team.teamId(), admin.id());
-        assertEvent(AuditAction.TEAM_MEMBER_REMOVE, team.teamId(), admin.id());
+
+
         assertEvent(AuditAction.TEAM_DISABLE, team.teamId(), admin.id());
         Map<String, Object> member = event(AuditAction.DEPARTMENT_MEMBER_ADD, dept.deptId().longValue());
         assertEquals("USER", member.get("related_type"));
@@ -405,7 +383,6 @@ class AuditTrailMysqlTest {
                 List.of())).task();
         taskService.edit(admin.id(), task.id(), editRequest("审计任务改", at(1), at(6)));
         taskService.replaceAssignees(admin.id(), task.id(), List.of(employee.id()));
-        taskService.disable(admin.id(), task.id());
 
         var pending = taskService.create(employee.id(), createRequest("待审任务", "详情", at(1), at(5),
                 List.of(employee.id()))).task();
@@ -425,7 +402,6 @@ class AuditTrailMysqlTest {
         assertEvent(AuditAction.TASK_UPDATE, task.id(), admin.id());
         assertEvent(AuditAction.TASK_ASSIGNEES_REPLACE, task.id(), admin.id());
         assertEvent(AuditAction.TASK_TERMINATE, pending.id(), employee.id());
-        assertEvent(AuditAction.TASK_DISABLE, task.id(), admin.id());
         assertEvent(AuditAction.TASK_REVIEW, pending.id(), head.id());
         assertEvent(AuditAction.TASK_REVIEW, rejected.id(), head.id());
         assertEvent(AuditAction.TASK_RESUBMIT, rejected.id(), employee.id());

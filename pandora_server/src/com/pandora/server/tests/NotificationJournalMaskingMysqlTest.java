@@ -2,8 +2,10 @@ package com.pandora.server.tests;
 
 import com.pandora.server.requests.CommentWrite;
 import com.pandora.server.requests.NotificationDtos.Detail;
+import com.pandora.server.services.ErrorCode;
 import com.pandora.server.schema.Role;
 import com.pandora.server.schema.TargetType;
+import com.pandora.server.services.ApiException;
 import com.pandora.server.services.BusinessDate;
 import com.pandora.server.services.CommentService;
 import com.pandora.server.services.JournalWriter;
@@ -20,9 +22,13 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-/** Real MySQL journal/comment notification masking and independent read state. */
+/**
+ * Real MySQL journal/comment notification eligibility derivation:
+ * 失权与目标/评论不可用一律拒绝读取（不再脱敏放行），关系行与个人读态保留。
+ */
 @SpringBootTest
 @ActiveProfiles("test")
 @Import(ModuleTestConfiguration.class)
@@ -36,7 +42,7 @@ class NotificationJournalMaskingMysqlTest {
     @Autowired BusinessDate dates;
 
     @Test
-    void journalAndCommentUnavailabilityMasksHistoryButKeepsPersonalRelation() {
+    void journalAndCommentUnavailabilityDeniesReadingButKeepsPersonalRelation() {
         var owner = users.create(Role.EMPLOYEE);
         var prior = users.create(Role.FOUNDER);
         var commenter = users.create(Role.FOUNDER);
@@ -58,49 +64,42 @@ class NotificationJournalMaskingMysqlTest {
         assertTrue(visible.summary().contains("sensitive comment"));
         assertNull(visible.processedBy());
         assertFalse(visible.canProcess());
+        // prior 是首条评论的作者（发布时排除作者），只对 sensitive 事件有收件关系。
         assertEquals(1, notices.unread(prior.id()).unreadCount());
 
-        // revoke the recipient's current journal viewing fact, not the historical membership
+        // 收件人在职事实撤销：资格派生拒绝读取，不再脱敏放行；关系行与读态保留在库。
         users.remove(prior.id());
-        Detail masked = notices.detail(prior.id(), event);
-        assertEquals("FORBIDDEN", masked.targetAvailability());
-        assertEquals("相关内容已无权查看", masked.title());
-        assertEquals("相关内容已无权查看", masked.summary());
-        assertNull(masked.targetId());
-        assertNull(masked.targetType());
-        assertNull(masked.targetName());
-        assertNull(masked.commentId());
-        assertNull(masked.processedBy());
-        assertNull(masked.processorName());
-        assertNull(masked.processedAt());
-        assertNull(masked.resolutionReason());
-        assertNull(masked.requestNotificationId());
-        assertFalse(masked.canVisitTarget());
-        assertFalse(masked.canProcess());
-        assertEquals(1, notices.unread(prior.id()).unreadCount());
+        assertEquals(ErrorCode.FORBIDDEN, assertThrows(ApiException.class,
+                () -> notices.detail(prior.id(), event)).getCode());
+        assertEquals(0, notices.unread(prior.id()).unreadCount(), "失权历史退出未读统计");
         assertEquals(1, jdbc.queryForObject(
                 "select count(*) from notification_user where notification_id=? and user_id=?",
-                Integer.class, event, prior.id()));
+                Integer.class, event, prior.id()), "历史关系行保留，不物理删除");
+        assertEquals(ErrorCode.FORBIDDEN, assertThrows(ApiException.class,
+                () -> notices.read(prior.id(), event)).getCode(), "标读资格同源拒绝");
 
+        // 事实恢复：资格重新成立，读态保持原值，未读重新计入。
+        users.role(prior.id(), Role.FOUNDER);
+        Detail restored = notices.detail(prior.id(), event);
+        assertEquals("AVAILABLE", restored.targetAvailability());
+        assertEquals(1, notices.unread(prior.id()).unreadCount());
         notices.read(prior.id(), event);
-        assertEquals(0, notices.unread(prior.id()).unreadCount());
+        assertEquals(0, notices.unread(prior.id()).unreadCount(), "本人标读后未读清零");
         assertNull(notices.detail(owner.id(), event).readAt(),
                 "另一收件人的读态不能被本次标读改写");
         assertNotNull(notices.detail(prior.id(), event).readAt());
 
-        // restore the fact so this test observes the deleted-journal branch, not the permission branch
-        users.role(prior.id(), Role.FOUNDER);
+        // 日志停用（归档边界）：普通资源权限判定资格不成立，不存在归档专用放行。
         jdbc.update("update journal set disabled=true where id=?", journal);
-        Detail unavailable = notices.detail(prior.id(), event);
-        assertEquals("UNAVAILABLE", unavailable.targetAvailability());
-        assertEquals("相关内容已不可用", unavailable.title());
-        assertEquals("相关内容已不可用", unavailable.summary());
-        assertNull(unavailable.targetId());
-        assertNull(unavailable.commentId());
-        assertFalse(unavailable.canVisitTarget());
-        assertNotNull(unavailable.readAt(), "目标不可用不重置本人既有读态");
+        assertEquals(ErrorCode.FORBIDDEN, assertThrows(ApiException.class,
+                () -> notices.detail(prior.id(), event)).getCode());
+        assertEquals(ErrorCode.FORBIDDEN, assertThrows(ApiException.class,
+                () -> notices.detail(owner.id(), event)).getCode());
+        assertNotNull(jdbc.queryForObject(
+                "select read_at from notification_user where notification_id=? and user_id=?",
+                java.sql.Timestamp.class, event, prior.id()), "资格失效不重置本人既有读态");
 
-        // a separate target whose comment becomes legacy-disabled
+        // 评论被历史停用：目标可查看但评论不可用 → 资格不成立。
         var secondOwner = users.create(Role.EMPLOYEE);
         long secondJournal = journals.save(
                 secondOwner, secondOwner.id(), dates.today(), "second journal").id();
@@ -108,14 +107,11 @@ class NotificationJournalMaskingMysqlTest {
                 new CommentWrite(TargetType.JOURNAL, secondJournal, "comment unavailable"));
         long secondEvent = eventOf(secondJournal, secondComment.commentId());
         jdbc.update("update comment set disabled=true where comment_id=?", secondComment.commentId());
-        Detail commentGone = notices.detail(secondOwner.id(), secondEvent);
-        assertEquals("UNAVAILABLE", commentGone.targetAvailability());
-        assertEquals("相关内容已不可用", commentGone.title());
-        assertNull(commentGone.commentId());
-        assertNull(commentGone.targetId());
-        assertNull(commentGone.targetType());
-        assertFalse(commentGone.canVisitTarget());
-        assertFalse(commentGone.canProcess());
+        assertEquals(ErrorCode.FORBIDDEN, assertThrows(ApiException.class,
+                () -> notices.detail(secondOwner.id(), secondEvent)).getCode());
+        assertEquals(1, jdbc.queryForObject(
+                "select count(*) from notification_user where notification_id=? and user_id=?",
+                Integer.class, secondEvent, secondOwner.id()), "不可用事件的关系行同样保留");
     }
 
     long eventOf(long journal, long commentId) {

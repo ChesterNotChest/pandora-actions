@@ -49,16 +49,18 @@ class TaskLifecycleContractTest {
     @Test
     @DisplayName("一条任务被创建后，名称、创建者、起止、全天与状态都可读回")
     void taskRecordKeepsNameCreatorTimesAllDayAndStatus() {
+        LocalDateTime start = LocalDateTime.of(2026, 10, 24, 14, 30);
+        LocalDateTime end = LocalDateTime.of(2026, 10, 24, 15, 30);
         TaskDetailResponse detail = fixture.service.create(
-                管理员,
-                createRequest("完整记录",
-                        LocalDateTime.of(2026, 10, 24, 14, 30),
-                        LocalDateTime.of(2026, 10, 24, 15, 30),
-                        true)).task();
+                创始人,
+                new TaskCreateRequest("完整记录", "详情",
+                        start.atOffset(ZoneOffset.ofHours(8)),
+                        end.atOffset(ZoneOffset.ofHours(8)),
+                        null, 10, true, null)).task();
 
         assertEquals("完整记录", detail.name());
         assertEquals("详情", detail.detail());
-        assertEquals(管理员, detail.creatorId());
+        assertEquals(创始人, detail.creatorId());
         assertEquals(Instant.parse("2026-10-23T16:00:00Z"), detail.startTime());
         assertEquals(Instant.parse("2026-10-24T15:59:59.999Z"), detail.endTime());
         assertTrue(detail.allDay());
@@ -134,7 +136,7 @@ class TaskLifecycleContractTest {
     @DisplayName("免审创建者的内容编辑保持进行中")
     void contentEditOnExemptCreatorStaysInProgress() {
         long id = fixture.service.create(
-                创始人, createRequest("免审内容", at(1), at(5))).task().id();
+                创始人, createRequest("免审内容", at(1), at(5), null, 10)).task().id();
 
         TaskSubmissionResponse after = fixture.service.edit(
                 创始人, id, editRequest("免审改名", at(2), at(6)));
@@ -147,12 +149,12 @@ class TaskLifecycleContractTest {
     @DisplayName("关联人换序与重复重放不触发重新判定")
     void assigneeReorderAndDuplicateReplayDoesNotRejudge() {
         long id = fixture.service.create(
-                老总, createRequest("关联重放", at(1), at(5))).task().id();
-        fixture.service.review(管理员, id, ReviewDecision.ACCEPT);
+                老总, createRequest("关联重放", at(1), at(5), null, 10)).task().id();
+        fixture.service.review(创始人, id, ReviewDecision.ACCEPT);
 
         var changed = fixture.service.replaceAssignees(老总, id, List.of(员工, 队长));
         assertEquals(TaskStatus.PENDING_REVIEW, changed.status(), "实际变化仍需重审");
-        fixture.service.review(管理员, id, ReviewDecision.ACCEPT);
+        fixture.service.review(创始人, id, ReviewDecision.ACCEPT);
 
         var replay = fixture.service.replaceAssignees(老总, id, List.of(队长, 员工, 队长));
 
@@ -162,38 +164,28 @@ class TaskLifecycleContractTest {
     }
 
     @Test
-    @DisplayName("任务被逻辑删除后，内容编辑按锁内当前状态返回不存在")
-    void contentEditAfterDeletionReturnsNotFound() {
-        long id = fixture.service.create(
-                管理员, createRequest("删除后编辑", at(1), at(5))).task().id();
-        fixture.service.disable(管理员, id);
-
-        ApiException failure = assertThrows(ApiException.class,
-                () -> fixture.service.edit(管理员, id, editRequest("改名", at(2), at(6))));
-
-        assertEquals(ErrorCode.NOT_FOUND, failure.getCode());
-    }
-
-    @Test
     @DisplayName("创建与编辑全天任务时派生截止按业务日末物化，普通任务等于原始截止")
     void derivedDeadlineIsMaterializedForCreateAndEdit() {
+        LocalDateTime allDayStart = LocalDateTime.of(2026, 10, 5, 8, 0);
+        LocalDateTime allDayEnd = LocalDateTime.of(2026, 10, 5, 9, 0);
         long allDayId = fixture.service.create(管理员,
-                createRequest("全天排序键",
-                        LocalDateTime.of(2026, 10, 5, 8, 0),
-                        LocalDateTime.of(2026, 10, 5, 9, 0), true)).task().id();
-        Task created = fixture.repository.findByIdAndDisabledFalse(allDayId).orElseThrow();
+                new TaskCreateRequest("全天排序键", "详情",
+                        allDayStart.atOffset(ZoneOffset.ofHours(8)),
+                        allDayEnd.atOffset(ZoneOffset.ofHours(8)),
+                        null, 10, true, null)).task().id();
+        Task created = fixture.repository.findById(allDayId).orElseThrow();
         assertEquals(Instant.parse("2026-10-05T15:59:59.999Z"), created.getEffectiveEndTime());
 
         fixture.service.edit(管理员, allDayId,
                 editRequest("全天改日",
                         LocalDateTime.of(2026, 10, 6, 0, 0),
                         LocalDateTime.of(2026, 10, 6, 23, 59, 59, 999_000_000), true));
-        Task edited = fixture.repository.findByIdAndDisabledFalse(allDayId).orElseThrow();
+        Task edited = fixture.repository.findById(allDayId).orElseThrow();
         assertEquals(Instant.parse("2026-10-06T15:59:59.999Z"), edited.getEffectiveEndTime());
 
         long normalId = fixture.service.create(管理员,
-                createRequest("普通排序键", at(1), at(5))).task().id();
-        Task normal = fixture.repository.findByIdAndDisabledFalse(normalId).orElseThrow();
+                createRequest("普通排序键", at(1), at(5), null, 10)).task().id();
+        Task normal = fixture.repository.findById(normalId).orElseThrow();
         assertEquals(normal.getEndTime(), normal.getEffectiveEndTime());
     }
 
@@ -234,7 +226,7 @@ class TaskLifecycleContractTest {
                 2026, 10, 24, 15, 30, 0, 0, ZoneOffset.ofHours(8));
 
         TaskCreateRequest create = new TaskCreateRequest(
-                "全天微秒", "详情", startMicros, end, null, true, null);
+                "全天微秒", "详情", startMicros, end, null, 10, true, null);
         ApiException createFailure = assertThrows(ApiException.class,
                 () -> fixture.service.create(管理员, create));
         assertEquals(ErrorCode.VALIDATION_FAILED, createFailure.getCode());

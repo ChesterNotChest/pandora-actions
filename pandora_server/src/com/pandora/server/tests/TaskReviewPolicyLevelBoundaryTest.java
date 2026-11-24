@@ -1,39 +1,78 @@
 package com.pandora.server.tests;
 
-import com.pandora.server.services.TaskActorFacts;
-import com.pandora.server.services.TaskReviewPolicy;
+import com.pandora.server.schema.Role;
+import com.pandora.server.schema.Task;
+import com.pandora.server.schema.TaskStatus;
+import com.pandora.server.services.OrganizationHierarchy;
+import com.pandora.server.services.TaskReviewerResolver;
 import org.junit.jupiter.api.Test;
 
-import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertTrue;
-import static org.mockito.Mockito.*;
+import java.time.Instant;
 
-/** 审核范围两参入口的边界输入：未登记/非法创建者仍按最低层处理。 */
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+/**
+ * 唯一审核人解析在组织树各锚点边界上的取值。
+ *
+ * <p>原按创建者/操作者 rank 的审核范围边界已退役；这里覆盖团队成员、部门直属
+ * 成员、团队负责人、部门负责人、创始人、管理员与空组织事实的当前解析结果。
+ */
 class TaskReviewPolicyLevelBoundaryTest {
 
-    private final TaskActorFacts facts = mock(TaskActorFacts.class);
-    private final TaskReviewPolicy policy = new TaskReviewPolicy();
+    private static final long ADMIN = 1L;
+    private static final long FOUNDER = 2L;
+    private static final long HEAD = 3L;
+    private static final long LEAD = 4L;
+    private static final long EMPLOYEE = 5L;
+    private static final long DIRECT = 6L;
+    private static final Instant AT = Instant.parse("2026-10-01T00:00:00Z");
 
-    // 修改输入：改本方法 when(facts.levelOf(-1L)) 的编号/层级和 requiresReview(facts, -1L) 的创建者编号。
-    // facts 为测试内 mock；改层级后同步改预期 true/false。
-    @Test void requiresReviewTreatsUnknownCreatorAsEmployee() {
-        when(facts.levelOf(-1L)).thenReturn(TaskActorFacts.LEVEL_EMPLOYEE);
-        assertTrue(policy.requiresReview(facts, -1L));
+    private final FakeTaskOrganizationFacts facts = new FakeTaskOrganizationFacts()
+            .person(ADMIN, Role.ADMIN, true, null, null)
+            .person(FOUNDER, Role.FOUNDER, true, null, null)
+            .person(HEAD, Role.DEPARTMENT_HEAD, true, 10, null)
+            .person(LEAD, Role.TEAM_LEAD, true, 10, 20)
+            .person(EMPLOYEE, Role.EMPLOYEE, true, 10, 20)
+            .person(DIRECT, Role.EMPLOYEE, true, 10, null)
+            .department(10, HEAD, true)
+            .team(20, 10, LEAD, true);
+    private final TaskReviewerResolver reviewers =
+            new TaskReviewerResolver(facts, new OrganizationHierarchy(facts));
+
+    @Test
+    void reviewerAtEachAnchorBoundary() {
+        assertEquals(LEAD, reviewer(EMPLOYEE, 10));
+        assertEquals(HEAD, reviewer(DIRECT, 10));
+        assertEquals(HEAD, reviewer(LEAD, 10));
+        assertEquals(FOUNDER, reviewer(HEAD, 10));
+        assertEquals(FOUNDER, reviewer(FOUNDER, 10));
+        assertEquals(FOUNDER, reviewer(ADMIN, 10));
     }
 
-    // 修改输入：改本方法五组 levelOf 编号与层级，以及下方对应的 requiresReview 创建者编号。
-    // 5/4/3 为需审核层级，1/2 为管理员层级；改值需同步调整 true/false 断言。
-    @Test void requiresReviewAtEachKnownLevel() {
-        when(facts.levelOf(5L)).thenReturn(TaskActorFacts.LEVEL_EMPLOYEE);
-        when(facts.levelOf(4L)).thenReturn(TaskActorFacts.LEVEL_TEAM_LEAD);
-        when(facts.levelOf(3L)).thenReturn(TaskActorFacts.LEVEL_DEPARTMENT_HEAD);
-        when(facts.levelOf(1L)).thenReturn(TaskActorFacts.LEVEL_ADMIN);
-        when(facts.levelOf(2L)).thenReturn(TaskActorFacts.LEVEL_ADMIN);
+    @Test
+    void unknownOrMissingOrganizationBoundarySafelyDenied() {
+        assertTrue(reviewers.resolve((Task) null).isEmpty());
+        assertTrue(reviewers.resolve(null, EMPLOYEE).isEmpty());
+        assertTrue(reviewers.resolve(10, null).isEmpty());
+        assertTrue(reviewers.resolve(999, EMPLOYEE).isEmpty(), "任务部门不存在");
 
-        assertTrue(policy.requiresReview(facts, 5L));
-        assertTrue(policy.requiresReview(facts, 4L));
-        assertTrue(policy.requiresReview(facts, 3L));
-        assertFalse(policy.requiresReview(facts, 1L));
-        assertFalse(policy.requiresReview(facts, 2L));
+        facts.department(10, HEAD, false);
+        assertTrue(reviewers.resolve(10, EMPLOYEE).isEmpty(),
+                "停用部门不提供审核人路径");
+        facts.department(10, HEAD, true);
+
+        facts.team(20, 10, LEAD, false);
+        assertTrue(reviewers.resolve(10, EMPLOYEE).isEmpty(),
+                "停用团队使成员归属失效，不退回部门负责人");
+        facts.team(20, 10, LEAD, true);
+
+        facts.person(EMPLOYEE, Role.EMPLOYEE, false, 10, 20);
+        assertTrue(reviewers.resolve(10, EMPLOYEE).isEmpty(),
+                "离职负责人不得解析审核人");
+    }
+
+    private Long reviewer(long responsible, int departmentId) {
+        return reviewers.resolve(departmentId, responsible).orElse(null);
     }
 }

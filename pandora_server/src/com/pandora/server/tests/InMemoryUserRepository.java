@@ -52,6 +52,11 @@ class InMemoryUserRepository implements UserRepository {
     }
 
     @Override
+    public Optional<Integer> effectiveTeamIdInDepartment(Long userId, Integer departmentId) {
+        throw new UnsupportedOperationException("Use the real repository with organization fixtures for effective membership");
+    }
+
+    @Override
     public boolean existsById(Long id) {
         return byId.containsKey(id);
     }
@@ -178,5 +183,20 @@ class InMemoryUserRepository implements UserRepository {
             }
         }
         return out.toString();
+    }
+
+    @Override public Optional<User> findByIdCard(String id) {return byId.values().stream().filter(u->id!=null&&id.equals(u.getIdCard())).findFirst();}
+    @Override public List<User> findByDepartmentIdOrderByIdAsc(Integer id) {return byId.values().stream().filter(u->java.util.Objects.equals(id,u.getDepartmentId())).toList();}
+    @Override public List<User> findByTeamIdOrderByIdAsc(Integer id) {return byId.values().stream().filter(u->java.util.Objects.equals(id,u.getTeamId())).toList();}
+    @Override public Page<UserListRow> findOrganizationMembers(Integer departmentId,Integer teamId,boolean pool,String keyword,Pageable pageable) {
+        String needle=unescapeLike(keyword==null?"":keyword).toLowerCase(Locale.ROOT);
+        var found=byId.values().stream().filter(User::isActive)
+            .filter(u->u.getPosition()!=Position.ADMIN && u.getPosition()!=Position.FOUNDER)
+            .filter(u->departmentId==null||java.util.Objects.equals(u.getDepartmentId(),departmentId))
+            .filter(u->teamId==null||java.util.Objects.equals(u.getTeamId(),teamId))
+            .filter(u->!pool||(u.getDepartmentId()==null && u.getTeamId()==null))
+            .filter(u->needle.isEmpty()||containsIgnoreCase(u.getRealName(),needle)||containsIgnoreCase(u.getUsername(),needle)||containsIgnoreCase(u.getPhone(),needle))
+            .sorted(Comparator.comparing(User::getId)).toList();
+        return page(found,pageable).map(UserListRow::of);
     }
 }

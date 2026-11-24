@@ -31,22 +31,28 @@ public final class PermissionEvaluator {
     }
 
     public static boolean allows(UserFact actor, PermissionCriterion criterion, ResourceFacts facts) {
-        return allows(actor, criterion, facts, (actorId, targetId) -> false);
+        return allows(actor, criterion, facts, (actorId, anchorId) -> false);
     }
 
+    /**
+     * @param anchorHit {@code (viewerId, anchorId)}：viewer 是否为锚点本人或其
+     *                 当前有效祖先。只由组织树原语提供，不在此比较职位/权限组。
+     */
     public static boolean allows(UserFact actor, PermissionCriterion criterion, ResourceFacts facts,
-                                 BiPredicate<Long, Long> subordinate) {
+                                 BiPredicate<Long, Long> anchorHit) {
         Objects.requireNonNull(actor);
         Objects.requireNonNull(criterion);
         Objects.requireNonNull(facts);
+        Objects.requireNonNull(anchorHit);
         return switch (criterion) {
             case mng -> true;
             case stp -> false;
             case crt -> isSelf(actor, facts.direct());
             case slf -> isSelf(actor, facts.direct())
                     || facts.associated().stream().anyMatch(user -> isSelf(actor, user));
-            case hie -> selfOrLower(actor, facts.direct(), subordinate)
-                    || facts.associated().stream().anyMatch(user -> selfOrLower(actor, user, subordinate));
+            case hie -> anchorOrSelf(actor, facts.direct(), anchorHit)
+                    || facts.associated().stream()
+                            .anyMatch(user -> anchorOrSelf(actor, user, anchorHit));
         };
     }
 
@@ -76,9 +82,10 @@ public final class PermissionEvaluator {
         return other != null && actor.id() == other.id();
     }
 
-    private static boolean selfOrLower(UserFact actor, UserFact other, BiPredicate<Long, Long> subordinate) {
-        return other != null && (isSelf(actor, other) ||
-                (strictlyHigher(actor.role(), other.role()) && subordinate.test(actor.id(), other.id())));
+    /** hier 的每个锚点都由组织树原语判定：viewer 命中锚点本人或其祖先；无树入口不把“本人”直接放行。 */
+    private static boolean anchorOrSelf(UserFact actor, UserFact anchor,
+                                        BiPredicate<Long, Long> anchorHit) {
+        return anchor != null && anchorHit.test(actor.id(), anchor.id());
     }
 
     private static int rank(Role role) {

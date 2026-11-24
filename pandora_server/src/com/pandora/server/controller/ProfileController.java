@@ -4,7 +4,6 @@ import com.pandora.server.requests.ApiResponse;
 import com.pandora.server.requests.AuthDtos;
 import com.pandora.server.requests.UserDtos;
 import com.pandora.server.services.PermissionService;
-import com.pandora.server.services.RelationReadGate;
 import com.pandora.server.services.UserService;
 import com.pandora.server.services.PermissionEvaluator.UserFact;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -26,14 +25,11 @@ public class ProfileController {
 
     private final PermissionService permissions;
     private final UserService userService;
-    private final RelationReadGate relationReadGate;
 
     public ProfileController(PermissionService permissions,
-                             UserService userService,
-                             RelationReadGate relationReadGate) {
+                             UserService userService) {
         this.permissions = permissions;
         this.userService = userService;
-        this.relationReadGate = relationReadGate;
     }
 
     /**
@@ -45,7 +41,6 @@ public class ProfileController {
     public ApiResponse<UserDtos.Detail> self(
             @RequestHeader(value = "Authorization", required = false) String token) {
         UserFact actor = permissions.currentActor(token);
-        relationReadGate.reconcileBeforeRead(actor.id());
         return ApiResponse.ok(userService.detail(actor, actor.id()));
     }
 

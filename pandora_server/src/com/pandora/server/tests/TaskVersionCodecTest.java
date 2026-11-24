@@ -4,6 +4,8 @@ import com.pandora.server.ports.AuditActorFactsPort;
 import com.pandora.server.requests.TaskHistoryDtos.TaskHistoryPerson;
 import com.pandora.server.requests.TaskHistoryDtos.TaskHistorySnapshot;
 import com.pandora.server.requests.TaskHistoryDtos.TaskHistoryTag;
+import com.pandora.server.repositories.TaskRepository;
+import com.pandora.server.repositories.TaskVersionRepository;
 import com.pandora.server.services.BusinessTime;
 import com.pandora.server.services.TaskVersionRecorder;
 import jakarta.persistence.EntityManager;
@@ -26,12 +28,14 @@ class TaskVersionCodecTest {
             mock(JdbcTemplate.class), mock(EntityManager.class),
             new BusinessTime(Clock.fixed(Instant.parse("2026-11-06T01:00:00Z"), ZoneOffset.UTC),
                     ZoneId.of("+08:00")),
-            mock(AuditActorFactsPort.class));
+            mock(AuditActorFactsPort.class), mock(TaskRepository.class),
+            mock(TaskVersionRepository.class),
+            TestTaskWriteLocks.with(mock(TaskRepository.class)));
 
     private TaskHistorySnapshot snapshot(String name) {
         return new TaskHistorySnapshot(name, "详情", "2026-11-06T00:00:00Z",
                 "2026-11-06T01:00:00Z", false, "IN_PROGRESS", null, 5L, "创建者",
-                "2026-11-01T00:00:00Z", false,
+                "2026-11-01T00:00:00Z", 10, 5L, true,
                 List.of(new TaskHistoryPerson(7L, "关联人")),
                 List.of(new TaskHistoryTag(9L, "标签", "#123456")));
     }
@@ -46,7 +50,7 @@ class TaskVersionCodecTest {
 
     @Test void encodeDecodeHandlesNullAndEmptyBoundary() {
         TaskHistorySnapshot sparse = new TaskHistorySnapshot("", null, null, null,
-                true, "CLOSED", null, 0L, null, null, true, List.of(), List.of());
+                true, "CLOSED", null, 0L, null, null, null, null, false, List.of(), List.of());
         TaskHistorySnapshot decoded = recorder.decode(recorder.encode(sparse));
         assertEquals(sparse, decoded);
         assertEquals("", decoded.name());

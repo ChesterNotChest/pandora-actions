@@ -39,12 +39,13 @@ public class PermissionService {
     public boolean can(PermissionEvaluator.UserFact actor, PermissionOperation operation,
                        PermissionResource resource, PermissionEvaluator.ResourceFacts facts) {
         PermissionCriterion criterion = criterion(actor.role(), operation, resource);
-        if (PermissionEvaluator.allows(actor, criterion, facts)) {
-            return true;
+        if (criterion == PermissionCriterion.hie) {
+            // 人员锚点自身及上级统一由当前有效组织节点判定；没有树事实时安全拒绝，
+            // 不再先按身份放行本人，也不以 subordinateIds 的空集替生产有效性判定。
+            return PermissionEvaluator.allows(actor, criterion, facts,
+                    (viewerId, anchorId) -> users.isAncestorOrSelf(anchorId, viewerId));
         }
-        java.util.Set<Long> lower = criterion == PermissionCriterion.hie
-                ? users.subordinateIds(actor.id()) : java.util.Set.of();
-        return PermissionEvaluator.allows(actor, criterion, facts, (owner, target) -> lower.contains(target));
+        return PermissionEvaluator.allows(actor, criterion, facts);
     }
 
     /** 内部配置入口，不作为允许用户修改权威矩阵的 HTTP 接口。 */
