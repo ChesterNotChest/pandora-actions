@@ -546,7 +546,10 @@ class TaskPersonnelBusinessPathsMysqlTest {
                 List.of(w.employee().id(), w.head().id()));
         long request = findRequestId(taskId, w.lead());
         long revision = notificationRevision(taskId);
-        assertThat(readNotification(request, w.lead()).path("readAt").isNull()).isFalse();
+        JsonNode readBeforeDeparture = readNotification(request, w.lead());
+        assertThat(readBeforeDeparture.path("readAt").isNull()).isFalse();
+        java.sql.Timestamp readAtBeforeDeparture = notificationUserReadAt(request, w.lead().id());
+        assertThat(readAtBeforeDeparture).isNotNull();
 
         disable(w.lead());
         JsonNode afterLeadDeparture = taskDetail(taskId, admin);
@@ -574,8 +577,9 @@ class TaskPersonnelBusinessPathsMysqlTest {
         assertThat(notificationDetail(request, newLead).path("canProcess").asBoolean()).isTrue();
         assertThat(findRequestId(taskId, newLead)).isEqualTo(request);
         assertForbidden(attemptReview(taskId, w.head(), "ACCEPT"));
-        assertThat(notificationUserReadAt(request, w.lead().id())).isNotNull();
+        assertThat(notificationUserReadAt(request, w.lead().id())).isEqualTo(readAtBeforeDeparture);
         assertThat(notificationUserCount(request, w.lead().id())).isEqualTo(1);
+        assertThat(review(taskId, newLead, "ACCEPT").path("status").asText()).isEqualTo("IN_PROGRESS");
     }
 
     @Test
@@ -664,7 +668,7 @@ class TaskPersonnelBusinessPathsMysqlTest {
     }
 
     @Test
-    @DisplayName("普通关联人跨部门调走并任新团队长后自己和新下属都不能凭新组织锚点查看原任务，回原部门后保留的普通关联恢复查看且任务负责人始终不变")
+    @DisplayName("普通关联人跨部门调走并任新团队长后自己、新下属与新部门老总都不能凭新组织锚点查看原任务，回原部门后保留的普通关联恢复查看且任务负责人始终不变")
     void ordinaryAssociationMovedToAnotherDepartmentDoesNotGrantNewAnchorButRestoresOnReturn() throws Exception {
         beginTest();
         World w = world(true);
@@ -684,6 +688,7 @@ class TaskPersonnelBusinessPathsMysqlTest {
 
         assertForbidden(attemptTaskDetail(taskId, related));
         assertForbidden(attemptTaskDetail(taskId, subordinate));
+        assertForbidden(attemptTaskDetail(taskId, headB));
         assertForbidden(attemptEdit(taskId, related, "新团队长锚点编辑原任务"));
 
         assignDepartment(related, w.deptId());
@@ -805,6 +810,267 @@ class TaskPersonnelBusinessPathsMysqlTest {
         assertThat(finalCloseRequest).isPositive();
     }
 
+    @Test
+    @DisplayName("团队逻辑删除只清团队归属不归档任务，普通getter仍可读取、负责人不变、审核人回退部门老总且原请求不换轮")
+    void teamDeletionOnlyClearsTeamAndKeepsTaskOpenRequest() throws Exception {
+        beginTest();
+        World w = world(true);
+        long taskId = createTask(w.employee(), "team-deletion", List.of(w.employee().id()));
+        long request = findRequestId(taskId, w.lead());
+        long revision = notificationRevision(taskId);
+
+        deleteTeam(w.teamId());
+        JsonNode after = taskDetail(taskId, w.employee());
+        assertThat(after.path("id").asLong()).isEqualTo(taskId);
+        assertThat(after.path("responsibleUserId").asLong()).isEqualTo(w.employee().id());
+        assertThat(after.path("creatorId").asLong()).isEqualTo(w.employee().id());
+        assertThat(after.path("departmentId").asInt()).isEqualTo(w.deptId());
+        assertThat(after.path("status").asText()).isEqualTo("PENDING_REVIEW");
+        assertThat(successionVersionCount(taskId)).isZero();
+        assertThat(activeRequestId(taskId)).isEqualTo(request);
+        assertThat(notificationRevision(taskId)).isEqualTo(revision);
+        assertThat(userDetail(w.employee()).path("team").isNull()).isTrue();
+        assertThat(userDetail(w.employee()).path("department").path("deptId").asInt()).isEqualTo(w.deptId());
+        assertThat(departmentDetail(w.deptId()).path("status").asText()).isEqualTo("ENABLED");
+        assertThat(archivePage(suffix).path("total").asLong()).isZero();
+
+        assertForbidden(attemptTaskDetail(taskId, w.lead()));
+        assertForbidden(attemptReview(taskId, w.lead(), "ACCEPT"));
+        assertThat(taskDetail(taskId, w.head()).path("reviewEligible").asBoolean()).isTrue();
+        assertThat(notificationDetail(request, w.head()).path("canProcess").asBoolean()).isTrue();
+        assertThat(findRequestId(taskId, w.head())).isEqualTo(request);
+        assertThat(review(taskId, w.head(), "ACCEPT").path("status").asText()).isEqualTo("IN_PROGRESS");
+    }
+
+    @Test
+    @DisplayName("部门归档同时冻结活动与已完成任务：普通列表详情通知排除，管理员归档只读保留历史，不新事件关系顺延版本，个人十大经真实入口设置后移出")
+    void departmentArchiveFreezesActiveAndClosedTasksAndClearsPersonalTop() throws Exception {
+        beginTest();
+        World w = world(true);
+        long active = createTask(w.employee(), "archive-active",
+                List.of(w.employee().id(), w.head().id()));
+        long closed = closedTask(w);
+        long request = findRequestId(active, w.lead());
+        long activeRevision = notificationRevision(active);
+        long closedRevision = notificationRevision(closed);
+        long activeNotifications = notificationCountForTask(active);
+        long closedNotifications = notificationCountForTask(closed);
+        long activeRecipients = notificationRecipientCountForTask(active);
+        long closedRecipients = notificationRecipientCountForTask(closed);
+        assertThat(setPersonalTop(w.head(), active).size()).isEqualTo(1);
+        assertThat(displayOrder(active, w.head().id())).isEqualTo(1);
+
+        archiveDepartment(w.deptId());
+        assertThat(exchange(get("/api/departments/" + w.deptId()).header("Authorization", admin),
+                null, null, 404).path("error").path("code").asText()).isEqualTo("NOT_FOUND");
+        assertThat(departmentStatus(w.deptId())).isEqualTo("DISABLED");
+        assertThat(taskDetailAsAdmin(active, 404).path("error").path("code").asText()).isEqualTo("NOT_FOUND");
+        assertThat(taskDetailAsAdmin(closed, 404).path("error").path("code").asText()).isEqualTo("NOT_FOUND");
+        assertThat(exchange(put("/api/tasks/" + active).header("Authorization", admin), null,
+                Map.of("name", taskName("archived-write"), "detail", "归档后普通写",
+                        "startTime", "2026-12-01T09:00:00+08:00",
+                        "endTime", "2026-12-02T18:00:00+08:00"), 404)
+                .path("error").path("code").asText()).isEqualTo("NOT_FOUND");
+        assertThat(exchange(post("/api/tasks/" + active + "/review").header("Authorization", admin), null,
+                Map.of("decision", "ACCEPT"), 404).path("error").path("code").asText())
+                .isEqualTo("NOT_FOUND");
+        assertThat(exchange(post("/api/tasks/" + active + "/terminate")
+                .header("Authorization", admin), null, null, 404)
+                .path("error").path("code").asText()).isEqualTo("NOT_FOUND");
+        assertThat(ok(get("/api/tasks").header("Authorization", admin)
+                .param("keyword", suffix).param("size", "100"), null).path("total").asLong()).isZero();
+        assertThat(notificationPage(w.lead()).path("total").asLong()).isZero();
+        assertThat(exchange(get("/api/notifications/" + request)
+                .header("Authorization", token(w.lead())), null, null, 403)
+                .path("error").path("code").asText()).isEqualTo("FORBIDDEN");
+
+        JsonNode archived = archivePage(suffix);
+        assertThat(archived.path("total").asLong()).isEqualTo(2);
+        assertThat(archiveDetail(active).path("status").asText()).isEqualTo("PENDING_REVIEW");
+        assertThat(archiveDetail(active).path("responsibleUserId").asLong()).isEqualTo(w.employee().id());
+        assertThat(archiveDetail(active).path("creatorId").asLong()).isEqualTo(w.employee().id());
+        assertThat(archiveDetail(active).path("departmentId").asInt()).isEqualTo(w.deptId());
+        assertThat(archiveDetail(active).path("reviewEligible").asBoolean()).isFalse();
+        assertThat(archiveDetail(closed).path("status").asText()).isEqualTo("CLOSED");
+        assertThat(archiveDetail(closed).path("responsibleUserId").asLong()).isEqualTo(w.employee().id());
+        assertThat(archiveDetail(closed).path("completedTime").isNull()).isFalse();
+        assertThat(exchange(get("/api/admin/tasks/archive").header("Authorization", founder)
+                .param("keyword", suffix), null, null, 403).path("error").path("code").asText())
+                .isEqualTo("FORBIDDEN");
+
+        assertThat(notificationRevision(active)).isEqualTo(activeRevision);
+        assertThat(notificationRevision(closed)).isEqualTo(closedRevision);
+        assertThat(activeRequestId(active)).isEqualTo(request);
+        assertThat(successionVersionCount(active)).isZero();
+        assertThat(successionVersionCount(closed)).isZero();
+        assertThat(notificationCountForTask(active)).isEqualTo(activeNotifications);
+        assertThat(notificationCountForTask(closed)).isEqualTo(closedNotifications);
+        assertThat(notificationRecipientCountForTask(active)).isEqualTo(activeRecipients);
+        assertThat(notificationRecipientCountForTask(closed)).isEqualTo(closedRecipients);
+        assertThat(displayOrder(active, w.head().id())).isNull();
+        assertThat(taskUserCount(active, w.head().id())).isEqualTo(1);
+        assertThat(taskUserCount(active, w.employee().id())).isEqualTo(1);
+        assertThat(personalTopList(w.head()).size()).isZero();
+        assertThat(archivePage(suffix).path("total").asLong()).isEqualTo(2);
+
+        Person controlHead = createDepartmentHead("archive-control-head");
+        Person controlEmployee = createPerson("archive-control-employee");
+        assignDepartment(controlEmployee, controlHead.departmentId());
+        long controlTask = createTask(controlEmployee, "archive-control", List.of(controlEmployee.id()));
+        assertThat(ok(get("/api/tasks").header("Authorization", admin)
+                .param("keyword", suffix).param("size", "100"), null).path("total").asLong()).isEqualTo(1);
+        JsonNode archiveWithControl = archivePage(suffix);
+        assertThat(archiveWithControl.path("total").asLong()).isEqualTo(2);
+        List<Long> archivedIds = new java.util.ArrayList<>();
+        archiveWithControl.path("items").forEach(item -> archivedIds.add(item.path("id").asLong()));
+        assertThat(archivedIds).contains(active, closed).doesNotContain(controlTask);
+        assertThat(taskDetailAsAdmin(controlTask, 200).path("id").asLong()).isEqualTo(controlTask);
+        assertThat(exchange(get("/api/admin/tasks/archive/" + controlTask)
+                .header("Authorization", admin), null, null, 404)
+                .path("error").path("code").asText()).isEqualTo("NOT_FOUND");
+    }
+
+    @Test
+    @DisplayName("创始人无归属创建任务时省略或null部门均拒绝，显式真实部门成功且固定部门与本人负责人正确、本人自审进入进行中")
+    void founderWithoutAffiliationRequiresExplicitDepartment() throws Exception {
+        beginTest();
+        long dept = createDepartment("founder-create");
+        assertAttemptStatus(createTaskAs(founder, "founder-omit", null, false,
+                List.of(founderId), 400), "VALIDATION_FAILED");
+        assertAttemptStatus(createTaskAs(founder, "founder-null", null, true,
+                List.of(founderId), 400), "VALIDATION_FAILED");
+        long taskId = createTaskAs(founder, "founder-explicit", dept, true,
+                List.of(founderId), null).path("task").path("id").asLong();
+        JsonNode detail = taskDetail(taskId, founder);
+        assertThat(detail.path("status").asText()).isEqualTo("IN_PROGRESS");
+        assertThat(detail.path("creatorId").asLong()).isEqualTo(founderId);
+        assertThat(detail.path("responsibleUserId").asLong()).isEqualTo(founderId);
+        assertThat(detail.path("departmentId").asInt()).isEqualTo(dept);
+        assertThat(successionVersionCount(taskId)).isZero();
+    }
+
+    @Test
+    @DisplayName("管理员无归属创建任务同样拒绝缺省或null部门，显式真实部门成功后由创始人审核而不因顶层角色免审")
+    void administratorWithoutAffiliationCreatesTaskReviewedByFounder() throws Exception {
+        beginTest();
+        long dept = createDepartment("admin-create");
+        assertAttemptStatus(createTaskAs(admin, "admin-omit", null, false,
+                List.of(founderId), 400), "VALIDATION_FAILED");
+        assertAttemptStatus(createTaskAs(admin, "admin-null", null, true,
+                List.of(founderId), 400), "VALIDATION_FAILED");
+        long taskId = createTaskAs(admin, "admin-explicit", dept, true,
+                List.of(founderId), null).path("task").path("id").asLong();
+        JsonNode detail = taskDetail(taskId, admin);
+        assertThat(detail.path("status").asText()).isEqualTo("PENDING_REVIEW");
+        assertThat(detail.path("creatorId").asLong()).isEqualTo(rootId);
+        assertThat(detail.path("responsibleUserId").asLong()).isEqualTo(rootId);
+        assertThat(detail.path("departmentId").asInt()).isEqualTo(dept);
+        long request = findRequestId(taskId, founder);
+        assertThat(notificationDetail(request, founder).path("canProcess").asBoolean()).isTrue();
+        assertForbidden(attemptReview(taskId, admin, "ACCEPT"));
+        assertThat(review(taskId, founder, "ACCEPT").path("status").asText()).isEqualTo("IN_PROGRESS");
+    }
+
+    @Test
+    @DisplayName("通知个人删除在历史多对多但已失去资源权限时仍写本人deletedAt，无本人关系也幂等成功，其他收件人不受影响且不补造关系")
+    void personalNotificationDeleteIsIdempotentAfterPermissionLoss() throws Exception {
+        beginTest();
+        World w = world(true);
+        long taskId = createTask(w.employee(), "notification-delete",
+                List.of(w.employee().id(), w.head().id()));
+        assertThat(review(taskId, w.lead(), "REJECT").path("status").asText()).isEqualTo("REJECTED");
+        long event = findNotificationId(taskId, w.head(), "TASK_REVIEW_REJECTED");
+        assertThat(notificationUserCount(event, w.employee().id())).isEqualTo(1);
+        assertThat(notificationUserCount(event, w.head().id())).isEqualTo(1);
+
+        Person headB = createDepartmentHead("notification-headB");
+        assignDepartment(w.employee(), headB.departmentId());
+        assertThat(deleteNotification(event, w.employee()).path("unreadCount").asLong()).isGreaterThanOrEqualTo(0);
+        assertThat(notificationUserDeletedAt(event, w.employee().id())).isNotNull();
+        assertThat(deleteNotification(event, w.employee()).path("unreadCount").asLong()).isGreaterThanOrEqualTo(0);
+        assertThat(notificationUserDeletedAt(event, w.employee().id())).isNotNull();
+        assertThat(notificationUserDeletedAt(event, w.head().id())).isNull();
+        assertThat(notificationUserCount(event, w.employee().id())).isEqualTo(1);
+        assertThat(notificationUserCount(event, w.head().id())).isEqualTo(1);
+
+        Person unrelated = createPerson("notification-unrelated");
+        assignTeam(unrelated, w.teamId());
+        assertThat(deleteNotification(event, unrelated).path("unreadCount").asLong()).isGreaterThanOrEqualTo(0);
+        assertThat(notificationUserCount(event, unrelated.id())).isZero();
+        assertThat(notificationUserCount(event, w.employee().id())).isEqualTo(1);
+        assertThat(notificationUserCount(event, w.head().id())).isEqualTo(1);
+        assertForbidden(attemptTaskDetail(taskId, w.employee()));
+    }
+
+    @Test
+    @DisplayName("原负责人原本无普通关联，离职顺延后复职回原部门不会自行获得查看编辑或旧负责人身份，只有当前负责人经正常关联维护添加后才能只读查看")
+    void restoredResponsibleWithoutAssociationNeedsNormalAssigneeMaintenance() throws Exception {
+        beginTest();
+        World w = world(true);
+        Person contributor = createPerson("no-association-contributor");
+        assignTeam(contributor, w.teamId());
+        long taskId = createTask(w.employee(), "no-association", List.of(contributor.id()));
+        long request = findRequestId(taskId, w.lead());
+        assertThat(taskDetail(taskId, w.employee()).path("id").asLong())
+                .as("当前负责人是独立有效查看锚点，即便没有普通关联也必须可查看")
+                .isEqualTo(taskId);
+
+        disable(w.employee());
+        JsonNode afterDeparture = taskDetail(taskId, admin);
+        assertThat(afterDeparture.path("responsibleUserId").asLong()).isEqualTo(w.head().id());
+        assertThat(successionVersionCount(taskId)).isEqualTo(1);
+        assertThat(activeRequestId(taskId)).isEqualTo(request);
+
+        restore(w.employee());
+        assignDepartment(w.employee(), w.deptId());
+        assertForbidden(attemptTaskDetail(taskId, w.employee()));
+        assertForbidden(attemptEdit(taskId, w.employee(), "无关联复职不得编辑"));
+        assertThat(taskUserCount(taskId, w.employee().id())).isZero();
+        assertThat(taskDetail(taskId, admin).path("responsibleUserId").asLong()).isEqualTo(w.head().id());
+
+        JsonNode assigned = replaceAssignees(taskId, w.head(),
+                List.of(contributor.id(), w.employee().id()));
+        List<Long> assignedIds = new java.util.ArrayList<>();
+        assigned.path("assigneeIds").forEach(node -> assignedIds.add(node.asLong()));
+        assertThat(assignedIds).contains(w.employee().id());
+        assertThat(taskDetail(taskId, w.employee()).path("id").asLong()).isEqualTo(taskId);
+        assertForbidden(attemptEdit(taskId, w.employee(), "添加普通关联后仍不可编辑"));
+        assertThat(taskUserCount(taskId, w.employee().id())).isEqualTo(1);
+        assertThat(successionVersionCount(taskId)).isEqualTo(1);
+    }
+
+    @Test
+    @DisplayName("负责人失效时部门负责人空缺由创始人顺延接任，之后补任部门老总不抢回任务不再次顺延不追加版本，同一开放请求保持并由创始人处理")
+    void founderFallbackNotReclaimedByLaterDepartmentHeadAppointment() throws Exception {
+        beginTest();
+        Person employee = createPerson("founder-fallback-emp");
+        long dept = createDepartment("founder-fallback");
+        assignDepartment(employee, dept);
+        long taskId = createTask(employee, "founder-fallback", List.of(employee.id()));
+        long request = findRequestId(taskId, founder);
+        long revision = notificationRevision(taskId);
+
+        disable(employee);
+        JsonNode afterDeparture = taskDetail(taskId, admin);
+        assertThat(afterDeparture.path("responsibleUserId").asLong()).isEqualTo(founderId);
+        assertThat(successionVersionCount(taskId)).isEqualTo(1);
+        assertThat(activeRequestId(taskId)).isEqualTo(request);
+        assertThat(notificationRevision(taskId)).isEqualTo(revision);
+
+        Person newHead = createPerson("founder-fallback-head");
+        assignDepartment(newHead, dept);
+        appointDepartmentLeader(dept, newHead);
+        JsonNode afterAppointment = taskDetail(taskId, admin);
+        assertThat(afterAppointment.path("responsibleUserId").asLong()).isEqualTo(founderId);
+        assertThat(afterAppointment.path("status").asText()).isEqualTo("PENDING_REVIEW");
+        assertThat(successionVersionCount(taskId)).isEqualTo(1);
+        assertThat(activeRequestId(taskId)).isEqualTo(request);
+        assertThat(notificationRevision(taskId)).isEqualTo(revision);
+        assertForbidden(attemptReview(taskId, newHead, "ACCEPT"));
+        assertThat(notificationDetail(request, founder).path("canProcess").asBoolean()).isTrue();
+        assertThat(review(taskId, founder, "ACCEPT").path("status").asText()).isEqualTo("IN_PROGRESS");
+    }
+
     // ── HTTP 业务入口夹具：除 root/创始人身份引导外，全部经真实接口 ──
 
     private void beginTest() {
@@ -904,6 +1170,99 @@ class TaskPersonnelBusinessPathsMysqlTest {
 
     private void clearTeamLeader(long teamId) throws Exception {
         ok(delete("/api/teams/" + teamId + "/leader").header("Authorization", admin), null);
+    }
+
+    private void deleteTeam(long teamId) throws Exception {
+        ok(delete("/api/teams/" + teamId).header("Authorization", admin), null);
+    }
+
+    private void archiveDepartment(long deptId) throws Exception {
+        ok(delete("/api/departments/" + deptId).header("Authorization", admin), null);
+    }
+
+    private JsonNode departmentDetail(long deptId) throws Exception {
+        return ok(get("/api/departments/" + deptId).header("Authorization", admin), null);
+    }
+
+    private String departmentStatus(long deptId) {
+        return jdbc.queryForObject("select status from department where dept_id=?", String.class, deptId);
+    }
+
+    private JsonNode archivePage(String keyword) throws Exception {
+        return ok(get("/api/admin/tasks/archive").header("Authorization", admin)
+                .param("keyword", keyword).param("size", "100"), null);
+    }
+
+    private JsonNode archiveDetail(long taskId) throws Exception {
+        return ok(get("/api/admin/tasks/archive/" + taskId).header("Authorization", admin), null);
+    }
+
+    private JsonNode taskDetailAsAdmin(long taskId, int expected) throws Exception {
+        return exchange(get("/api/tasks/" + taskId).header("Authorization", admin), null, null, expected);
+    }
+
+    private List<JsonNode> setPersonalTop(Person actor, long taskId) throws Exception {
+        return iterable(ok(put("/api/tasks/assigned/personal-top").header("Authorization", token(actor)),
+                Map.of("entries", List.of(Map.of("taskId", taskId, "displayOrder", 1)))));
+    }
+
+    private List<JsonNode> personalTopList(Person actor) throws Exception {
+        return iterable(ok(get("/api/tasks/assigned/personal-top")
+                .header("Authorization", token(actor)), null));
+    }
+
+    private List<JsonNode> iterable(JsonNode array) {
+        List<JsonNode> values = new java.util.ArrayList<>();
+        array.forEach(values::add);
+        return values;
+    }
+
+    private Integer displayOrder(long taskId, long userId) {
+        return jdbc.queryForObject("select display_order from task_user where task_id=? and user_id=?",
+                Integer.class, taskId, userId);
+    }
+
+    private long notificationCountForTask(long taskId) {
+        return jdbc.queryForObject("select count(*) from notification where target_type='TASK' and target_id=?",
+                Long.class, taskId);
+    }
+
+    private long notificationRecipientCountForTask(long taskId) {
+        return jdbc.queryForObject("select count(*) from notification_user nu "
+                        + "join notification n on n.id=nu.notification_id "
+                        + "where n.target_type='TASK' and n.target_id=?",
+                Long.class, taskId);
+    }
+
+    private JsonNode deleteNotification(long id, Person actor) throws Exception {
+        return ok(delete("/api/notifications/" + id).header("Authorization", token(actor)), null);
+    }
+
+    private java.sql.Timestamp notificationUserDeletedAt(long notificationId, long userId) {
+        return jdbc.queryForObject(
+                "select deleted_at from notification_user where notification_id=? and user_id=?",
+                java.sql.Timestamp.class, notificationId, userId);
+    }
+
+    private JsonNode replaceAssignees(long taskId, Person actor, List<Long> userIds) throws Exception {
+        return ok(put("/api/tasks/" + taskId + "/assignees").header("Authorization", token(actor)),
+                Map.of("userIds", userIds));
+    }
+
+    private JsonNode createTaskAs(String authorization, String label, Long departmentId,
+                                  boolean includeDepartment, List<Long> assignees, Integer expected)
+            throws Exception {
+        Map<String, Object> body = new LinkedHashMap<>();
+        body.put("name", taskName(label));
+        body.put("detail", "真实业务路径：" + label);
+        body.put("startTime", "2026-12-01T09:00:00+08:00");
+        body.put("endTime", "2026-12-02T18:00:00+08:00");
+        body.put("assigneeUserIds", assignees);
+        if (includeDepartment) body.put("departmentId", departmentId);
+        if (expected == null) {
+            return ok(post("/api/tasks").header("Authorization", authorization), body);
+        }
+        return exchange(post("/api/tasks").header("Authorization", authorization), null, body, expected);
     }
 
     private void disable(Person person) throws Exception {
@@ -1088,6 +1447,10 @@ class TaskPersonnelBusinessPathsMysqlTest {
             if (detail.path("targetId").asLong() == taskId) return id;
         }
         throw new AssertionError("未找到任务 " + taskId + " 的通知 " + eventType);
+    }
+
+    private JsonNode notificationPage(Person actor) throws Exception {
+        return notificationPage(token(actor));
     }
 
     private JsonNode notificationPage(String authorization) throws Exception {
