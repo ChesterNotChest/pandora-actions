@@ -102,7 +102,7 @@ void main() {
       find.descendant(of: commentSection, matching: find.textContaining('删除')),
       findsNothing,
     );
-    expect(find.text('删除任务'), findsOneWidget, reason: '已关闭创建者仍保留既有逻辑删除');
+    expect(find.text('删除任务'), findsNothing, reason: '已关闭任务只读，不提供独立删除入口');
     expect(tester.takeException(), isNull);
   });
 

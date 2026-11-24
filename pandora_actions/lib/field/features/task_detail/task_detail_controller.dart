@@ -18,8 +18,8 @@ enum TaskDetailPhase { idle, loading, ready, failed, denied, notFound }
 /// `frontend--design-language`）：
 ///
 /// * 动作矩阵只来自 [TaskDetailView.availableActions]：待审核仅严格上级可审核、
-///   已驳回仅创建者可重提、进行中仅创建者可终止、已完成不再编辑或重提，
-///   创建者仅保留逻辑删除；
+///   已驳回仅创建者可重提、进行中仅创建者可终止、已完成只读且不再编辑或重提，
+///   没有独立删除动作；
 /// * 一般保存不改写状态；已驳回任务仅改关联人时保存关系，不重新提交；
 ///   内容、关联人与标签变化后的重判与重提后的状态都由服务端判定；
 /// * 读取失败、无权限、不存在分别呈现，绝不返回空任务；
@@ -274,54 +274,6 @@ class TaskDetailController extends ChangeNotifier {
     notAllowedMessage: '只有任务创建者可以申请验收进行中的任务。',
   );
 
-  /// 逻辑删除：从任务读取中移除，记录仍在服务端保留。
-  Future<bool> delete() async {
-    if (_disposed) return false;
-    if (!canPerform(TaskDetailAction.delete)) {
-      _actionFailure = const TaskDetailFailure(
-        TaskDetailFailureKind.forbidden,
-        message: '只有任务创建者可以删除该任务。',
-      );
-      _safeNotify();
-      return false;
-    }
-    if (_isSubmitting) return false;
-    _isSubmitting = true;
-    _actionFailure = null;
-    _safeNotify();
-    try {
-      await _repository.deleteTask(taskId).timeout(timeout);
-      if (_disposed) return false;
-      _view = null;
-      _draft = null;
-      _phase = TaskDetailPhase.notFound;
-      return true;
-    } on TimeoutException {
-      if (!_disposed) {
-        _actionFailure = const TaskDetailFailure(
-          TaskDetailFailureKind.timeout,
-          message: '删除超时，结果尚未确认。请重新读取任务后再操作。',
-        );
-      }
-      return false;
-    } on TaskDetailFailure catch (failure) {
-      if (!_disposed) _applyActionFailure(failure);
-      return false;
-    } catch (_) {
-      if (!_disposed) {
-        _actionFailure = const TaskDetailFailure(
-          TaskDetailFailureKind.unknown,
-          message: '删除失败，请重试。',
-        );
-      }
-      return false;
-    } finally {
-      if (!_disposed) {
-        _isSubmitting = false;
-        _safeNotify();
-      }
-    }
-  }
 
   /// 提交编辑。
   ///

@@ -217,18 +217,6 @@ class FakeTaskDetailRepository implements TaskDetailRepository {
   }
 
   @override
-  Future<void> deleteTask(String taskId) async {
-    calls.add('delete');
-    final Completer<void>? gate = actionGate;
-    if (gate != null) await gate.future;
-    final TaskDetailFailure? failure = failAction['delete'];
-    if (failure != null) throw failure;
-    deleted = true;
-  }
-
-  bool deleted = false;
-
-  @override
   Future<TaskDetailView> terminateTask(String taskId) async {
     calls.add('terminate');
     final Completer<void>? gate = actionGate;
