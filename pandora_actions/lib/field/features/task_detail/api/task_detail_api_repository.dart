@@ -10,7 +10,7 @@ import '../../../api/field_api_mapping.dart';
 import '../task_detail_models.dart';
 import '../task_detail_repository.dart';
 
-/// 任务详情、创建、编辑、审核、终止、逻辑删除与关联人的真实适配器。
+/// 任务详情、创建、编辑、审核、终止与关联人的真实适配器。
 ///
 /// 一般编辑与关联人替换是两个端点：仅关联人变化时由控制器直接走关联人端
 /// 点，不调用内容更新，以避免无意义的内容写入；关系写入本身不触发重判或
@@ -18,7 +18,7 @@ import '../task_detail_repository.dart';
 ///
 /// 端点全部来自现有 controller：
 /// * `GET/POST /api/tasks`
-/// * `GET/PUT/DELETE /api/tasks/{id}`
+/// * `GET/PUT /api/tasks/{id}`
 /// * `POST /api/tasks/{id}/review|resubmit|terminate`
 /// * `PUT /api/tasks/{id}/assignees`
 /// * `GET /api/users/{id}`、`GET /api/users`
@@ -305,20 +305,7 @@ class TaskDetailApiRepository
     }
   }
 
-  @override
-  Future<void> deleteTask(String taskId) async {
-    try {
-      final int id = _requireTaskId(taskId);
-      await api.invoke(
-        (client, authorization) => client.apiTasksTaskIdDelete(
-          authorization: authorization,
-          taskId: id,
-        ),
-      );
-    } catch (error) {
-      throw _failure(error);
-    }
-  }
+
 
   Future<TaskDetailView> _review(
     String taskId,

@@ -44,9 +44,6 @@ abstract interface class TaskDetailRepository {
     List<TaskPerson> assignees,
   );
 
-  /// 逻辑删除。服务端保留记录并使其不再出现在任务读取中。
-  Future<void> deleteTask(String taskId);
-
   /// 申请验收（兼容 terminate 路径）：进行中 → 待验收，不记录完成时间。
   Future<TaskDetailView> terminateTask(String taskId);
 }
@@ -87,10 +84,6 @@ class UnavailableTaskDetailRepository implements TaskDetailRepository {
     String taskId,
     List<TaskPerson> assignees,
   ) => Future<TaskDetailView>.error(TaskDetailFailure.unavailable);
-
-  @override
-  Future<void> deleteTask(String taskId) =>
-      Future<void>.error(TaskDetailFailure.unavailable);
 
   @override
   Future<TaskDetailView> terminateTask(String taskId) =>

@@ -396,7 +396,6 @@ void main() {
     expect(loaded.viewerRole, TaskViewerRole.creator);
     expect(harness.requests.where((r) => r.url.path == '/api/users'), isEmpty);
     expect(loaded.availableActions, contains(TaskDetailAction.edit));
-    expect(loaded.availableActions, contains(TaskDetailAction.delete));
 
     final TaskDetailView edited = await repository.editTask(
       '55',
@@ -410,7 +409,6 @@ void main() {
     );
     expect(edited.assignees.single.name, '新关联人');
 
-    await repository.deleteTask('55');
     final List<String> writes = harness.requests
         .where((http.Request r) => r.method != 'GET')
         .map((http.Request r) => '${r.method} ${r.url.path}')
@@ -418,7 +416,6 @@ void main() {
     expect(writes, contains('POST /api/tasks'));
     expect(writes, contains('PUT /api/tasks/55'));
     expect(writes, contains('PUT /api/tasks/55/assignees'));
-    expect(writes, contains('DELETE /api/tasks/55'));
   });
 
   test('createRequest_keepsSelectedMinutesInBusinessTime', () async {

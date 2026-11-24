@@ -2470,35 +2470,6 @@ final class _$Openapi extends Openapi {
   }
 
   @override
-  Future<Response<ApiResponseVoid>> _apiTasksTaskIdDelete({
-    String? authorization,
-    required int? taskId,
-    SwaggerMetaData swaggerMetaData = const SwaggerMetaData(
-      description: '',
-      summary: '',
-      operationId: 'disable',
-      consumes: [],
-      produces: [],
-      security: [],
-      tags: ["task-controller"],
-      deprecated: false,
-    ),
-  }) {
-    final Uri $url = Uri.parse('/api/tasks/${taskId}');
-    final Map<String, String> $headers = {
-      if (authorization != null) 'Authorization': authorization,
-    };
-    final Request $request = Request(
-      'DELETE',
-      $url,
-      client.baseUrl,
-      headers: $headers,
-      tag: swaggerMetaData,
-    );
-    return client.send<ApiResponseVoid, ApiResponseVoid>($request);
-  }
-
-  @override
   Future<Response<ApiResponseTaskDetailResponse>> _apiTasksTaskIdGet({
     String? authorization,
     required int? taskId,

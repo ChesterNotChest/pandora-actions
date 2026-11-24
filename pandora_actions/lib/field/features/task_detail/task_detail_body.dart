@@ -22,7 +22,7 @@ import '../annotations/annotation_sections.dart';
 /// 进度区域直接显示真实五状态而**不换算百分比**，且不出现优先级、紧急程度或职称。
 /// 状态与业务动作严格按 `backend--task` 的状态机：
 /// 待审核只由严格上级审核、已驳回只由创建者修改重提、进行中只由创建者申请验收、待验收只由严格上级审核、
-/// 已完成不再编辑、重提、审核或终止，创建者仅保留逻辑删除；一般编辑不改写状态，
+/// 已完成不再编辑、重提、审核或终止，也不提供独立删除动作；一般编辑不改写状态，
 /// 已驳回任务仅改关联人时保存关系而不重新提交。
 class TaskDetailBody extends StatefulWidget {
   const TaskDetailBody({
@@ -240,29 +240,6 @@ class TaskDetailBodyState extends State<TaskDetailBody> {
         : '任务已更新，请查看当前状态。';
     ScaffoldMessenger.of(context)
         .showSnackBar(SnackBar(content: Text(message)));
-  }
-
-  void _confirmDelete() {
-    unawaited(_confirmAndDelete());
-  }
-
-  Future<void> _confirmAndDelete() async {
-    final bool confirmed = await showPaperConfirmDialog(
-      context,
-      title: '删除任务？',
-      message: '删除后该任务将不再出现在任务列表中，请谨慎操作。',
-      confirmLabel: '删除',
-      danger: true,
-    );
-    if (!confirmed || !mounted) return;
-    final bool ok = await _controller.delete();
-    if (!mounted || !ok) return;
-    final VoidCallback? injected = widget.onBack;
-    if (injected != null) {
-      injected();
-      return;
-    }
-    TaskDetailReturn.goBack(context, source: widget.source, origin: _origin);
   }
 
   // ------------------------------------------------------------------ 构建
@@ -640,18 +617,6 @@ class TaskDetailBodyState extends State<TaskDetailBody> {
         ),
       );
     }
-    if (actions.contains(TaskDetailAction.delete)) {
-      buttons.add(
-        PaperButton(
-          label: '删除任务',
-          variant: PaperButtonVariant.secondary,
-          icon: PaperGlyph.close,
-          onPressed: busy ? null : _confirmDelete,
-          semanticHint: '删除任务后不再出现在任务列表中',
-        ),
-      );
-    }
-
     return PaperCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
