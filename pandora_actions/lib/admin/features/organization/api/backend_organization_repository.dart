@@ -163,15 +163,15 @@ class BackendOrganizationRepository
   @override
   Future<List<String>> loadArchivedTaskHistory(String id) async {
     final entries = await _archivePages(
-      '/api/admin/tasks/archive/${_id(id, field: 'taskId')}/history',
+      '/api/admin/task-history/archive/${_id(id, field: 'taskId')}/versions',
     );
     return List.unmodifiable(
       entries.map((entry) {
-        final description = entry['description'];
+        final description = entry['summary'];
         if (description is! String) {
           throw AppFailure.malformedResponse(message: '任务历史格式无法识别。');
         }
-        final time = entry['createdTime'];
+        final time = entry['recordedAt'];
         return time == null ? description : '$time · $description';
       }),
     );

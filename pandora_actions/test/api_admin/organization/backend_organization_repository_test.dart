@@ -227,13 +227,20 @@ void main() {
           return ok(page([task()]));
         case '/api/admin/tasks/archive/90':
           return ok(task());
-        case '/api/admin/tasks/archive/90/history':
+        case '/api/admin/task-history/archive/90/versions':
           final first = request.url.queryParameters['page'] == '0';
           return ok(
             page([
               {
-                'description': first ? '创建' : '审核',
-                'createdTime': '2026-01-01T00:00:00Z',
+                'id': first ? 501 : 502,
+                'taskId': 90,
+                'version': first ? 1 : 2,
+                'recordedAt': '2026-01-01T00:00:00Z',
+                'actorId': 1,
+                'actorName': '管理员',
+                'action': first ? 'CREATE' : 'UPDATE',
+                'sourceVersionId': null,
+                'summary': first ? '创建' : '审核',
               },
             ], last: !first),
           );
@@ -244,7 +251,10 @@ void main() {
     expect(departments.single.teams, ['旧团队']);
     expect(departments.single.tasks.single.status, 'IN_PROGRESS');
     expect((await repository.loadArchivedTask('90')).content, '历史正文');
-    expect(await repository.loadArchivedTaskHistory('90'), hasLength(2));
+    expect(await repository.loadArchivedTaskHistory('90'), [
+      '2026-01-01T00:00:00Z · 创建',
+      '2026-01-01T00:00:00Z · 审核',
+    ]);
     final before = backend.requests.length;
     for (final role in ['创始人', '员工', null]) {
       final denied = BackendOrganizationRepository(
@@ -280,8 +290,50 @@ void main() {
     );
     expect(
       backend.requests.last.url.path,
-      '/api/admin/tasks/archive/90/history',
+      '/api/admin/task-history/archive/90/versions',
     );
+  });
+
+  test('归档版本读取失败后按同一真实接口重试恢复且不接受旧字段', () async {
+    backend.handler = (_) async =>
+        apiFail('INTERNAL_ERROR', '历史读取失败', status: 500);
+    await expectLater(
+      repository.loadArchivedTaskHistory('90'),
+      throwsA(isA<AppFailure>()),
+    );
+    backend.handler = (_) async => ok(
+      page([
+        {
+          'id': 501,
+          'taskId': 90,
+          'version': 1,
+          'recordedAt': '2026-01-01T00:00:00Z',
+          'actorId': 1,
+          'actorName': '管理员',
+          'action': 'CREATE',
+          'sourceVersionId': null,
+          'summary': '创建任务',
+        },
+      ]),
+    );
+    expect(await repository.loadArchivedTaskHistory('90'), [
+      '2026-01-01T00:00:00Z · 创建任务',
+    ]);
+    backend.handler = (_) async => ok(
+      page([
+        {'description': '错误的旧合同', 'createdTime': '2026-01-01T00:00:00Z'},
+      ]),
+    );
+    await expectLater(
+      repository.loadArchivedTaskHistory('90'),
+      throwsA(isA<AppFailure>()),
+    );
+    expect(backend.requests, hasLength(3));
+    for (final request in backend.requests) {
+      expect(request.method, 'GET');
+      expect(request.url.path, '/api/admin/task-history/archive/90/versions');
+      expect(request.url.queryParameters['page'], '0');
+    }
   });
 
   test('缺少单值归属或归档部门不一致时拒绝错误数据', () async {
