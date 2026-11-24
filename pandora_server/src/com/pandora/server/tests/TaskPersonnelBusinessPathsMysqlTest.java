@@ -859,6 +859,17 @@ class TaskPersonnelBusinessPathsMysqlTest {
         long closedRecipients = notificationRecipientCountForTask(closed);
         assertThat(setPersonalTop(w.head(), active).size()).isEqualTo(1);
         assertThat(displayOrder(active, w.head().id())).isEqualTo(1);
+        long assignedEvent = findNotificationId(active, w.head(), "TASK_ASSIGNED");
+        deleteNotification(assignedEvent, w.head());
+        readNotification(request, w.lead());
+        List<String> activeRecipientSnapshot = notificationRecipientSnapshot(active);
+        List<String> closedRecipientSnapshot = notificationRecipientSnapshot(closed);
+        List<String> activeRelationSnapshot = taskUserSnapshot(active);
+        List<String> closedRelationSnapshot = taskUserSnapshot(closed);
+        List<String> activeVersionSnapshot = taskVersionSnapshot(active);
+        List<String> closedVersionSnapshot = taskVersionSnapshot(closed);
+        String activeStateSnapshot = taskStateSnapshot(active);
+        String closedStateSnapshot = taskStateSnapshot(closed);
 
         archiveDepartment(w.deptId());
         assertThat(exchange(get("/api/departments/" + w.deptId()).header("Authorization", admin),
@@ -907,6 +918,14 @@ class TaskPersonnelBusinessPathsMysqlTest {
         assertThat(notificationCountForTask(closed)).isEqualTo(closedNotifications);
         assertThat(notificationRecipientCountForTask(active)).isEqualTo(activeRecipients);
         assertThat(notificationRecipientCountForTask(closed)).isEqualTo(closedRecipients);
+        assertThat(notificationRecipientSnapshot(active)).isEqualTo(activeRecipientSnapshot);
+        assertThat(notificationRecipientSnapshot(closed)).isEqualTo(closedRecipientSnapshot);
+        assertThat(taskUserSnapshot(active)).isEqualTo(activeRelationSnapshot);
+        assertThat(taskUserSnapshot(closed)).isEqualTo(closedRelationSnapshot);
+        assertThat(taskVersionSnapshot(active)).isEqualTo(activeVersionSnapshot);
+        assertThat(taskVersionSnapshot(closed)).isEqualTo(closedVersionSnapshot);
+        assertThat(taskStateSnapshot(active)).isEqualTo(activeStateSnapshot);
+        assertThat(taskStateSnapshot(closed)).isEqualTo(closedStateSnapshot);
         assertThat(displayOrder(active, w.head().id())).isNull();
         assertThat(taskUserCount(active, w.head().id())).isEqualTo(1);
         assertThat(taskUserCount(active, w.employee().id())).isEqualTo(1);
@@ -1071,6 +1090,105 @@ class TaskPersonnelBusinessPathsMysqlTest {
         assertThat(review(taskId, founder, "ACCEPT").path("status").asText()).isEqualTo("IN_PROGRESS");
     }
 
+    @Test
+    @DisplayName("已驳回任务负责人离职顺延部门老总时状态仍驳回且不补建旧结果评论收件，老总重提创始人审核后新结果按新负责人正常建关系")
+    void rejectedTaskSuccessionDoesNotRebuildHistoricalResultOrCommentRecipients() throws Exception {
+        beginTest();
+        World w = world(true);
+        long taskId = createTask(w.employee(), "rejected-succession", List.of(w.employee().id()));
+        assertThat(review(taskId, w.lead(), "REJECT").path("status").asText()).isEqualTo("REJECTED");
+        long oldResult = findNotificationId(taskId, w.employee(), "TASK_REVIEW_REJECTED");
+        assertThat(comment(taskId, w.lead(), "驳回后的历史评论").path("commentId").asLong()).isPositive();
+        long oldComment = findNotificationId(taskId, w.employee(), "TASK_COMMENT_CREATED");
+        assertThat(notificationUserCount(oldResult, w.head().id())).isZero();
+        assertThat(notificationUserCount(oldComment, w.head().id())).isZero();
+        List<Long> oldResultRecipients = notificationRecipients(oldResult);
+        List<Long> oldCommentRecipients = notificationRecipients(oldComment);
+        long revisionBeforeDeparture = notificationRevision(taskId);
+        long requestBeforeDeparture = activeRequestId(taskId);
+
+        disable(w.employee());
+        JsonNode afterDeparture = taskDetail(taskId, admin);
+        assertThat(afterDeparture.path("responsibleUserId").asLong()).isEqualTo(w.head().id());
+        assertThat(afterDeparture.path("status").asText())
+                .as("负责人顺延不得把已驳回任务自动重开或重审")
+                .isEqualTo("REJECTED");
+        assertThat(afterDeparture.path("completedTime").isNull()).isTrue();
+        assertThat(successionVersionCount(taskId)).isEqualTo(1);
+        assertThat(notificationRevision(taskId)).isEqualTo(revisionBeforeDeparture);
+        assertThat(activeRequestId(taskId)).isEqualTo(requestBeforeDeparture);
+        assertThat(notificationUserCount(oldResult, w.head().id())).isZero();
+        assertThat(notificationUserCount(oldComment, w.head().id())).isZero();
+        assertThat(notificationRecipients(oldResult)).isEqualTo(oldResultRecipients);
+        assertThat(notificationRecipients(oldComment)).isEqualTo(oldCommentRecipients);
+
+        JsonNode resubmitted = resubmit(taskId, w.head(), "接任老总重提");
+        assertThat(resubmitted.path("task").path("status").asText()).isEqualTo("PENDING_REVIEW");
+        long newRequest = findRequestId(taskId, founder);
+        assertThat(newRequest).isNotEqualTo(requestBeforeDeparture);
+        assertThat(notificationDetail(newRequest, founder).path("canProcess").asBoolean()).isTrue();
+
+        Person newcomer = createPerson("rejected-succession-newcomer");
+        assignTeam(newcomer, w.teamId());
+        replaceAssignees(taskId, w.head(), List.of(newcomer.id()));
+        assertThat(notificationUserCount(oldResult, newcomer.id())).isZero();
+        assertThat(notificationUserCount(oldComment, newcomer.id())).isZero();
+
+        assertThat(review(taskId, founder, "ACCEPT").path("status").asText()).isEqualTo("IN_PROGRESS");
+        long newResult = findNotificationId(taskId, w.head(), "TASK_REVIEW_APPROVED");
+        assertThat(notificationUserCount(newResult, w.head().id())).isEqualTo(1);
+        assertThat(notificationUserCount(newResult, newcomer.id())).isEqualTo(1);
+        assertThat(notificationUserCount(oldResult, w.head().id())).isZero();
+        assertThat(notificationUserCount(oldComment, w.head().id())).isZero();
+
+        assertThat(comment(taskId, w.lead(), "接任后新评论").path("commentId").asLong()).isPositive();
+        long newComment = findNotificationId(taskId, newcomer, "TASK_COMMENT_CREATED");
+        assertThat(notificationUserCount(newComment, newcomer.id())).isEqualTo(1);
+        assertThat(notificationUserCount(oldComment, newcomer.id())).isZero();
+        assertThat(notificationUserCount(oldResult, newcomer.id())).isZero();
+    }
+
+    @Test
+    @DisplayName("进行中任务负责人跨部门后仍固定原部门进行中且无新请求，恰好一条顺延版本，旧负责人和新上级不能维护，新负责人编辑后才进入待审并由创始人验收完成")
+    void inProgressResponsibleCrossDepartmentMovesToOriginalHeadWithoutNewRequest() throws Exception {
+        beginTest();
+        World w = world(true);
+        long taskId = createTask(w.employee(), "in-progress-cross", List.of(w.employee().id()));
+        assertThat(review(taskId, w.lead(), "ACCEPT").path("status").asText()).isEqualTo("IN_PROGRESS");
+        long revisionBeforeMove = notificationRevision(taskId);
+        long requestBeforeMove = activeRequestId(taskId);
+        Person headB = createDepartmentHead("in-progress-cross-headB");
+
+        assignDepartment(w.employee(), headB.departmentId());
+        JsonNode afterMove = taskDetail(taskId, admin);
+        assertThat(afterMove.path("responsibleUserId").asLong()).isEqualTo(w.head().id());
+        assertThat(afterMove.path("creatorId").asLong()).isEqualTo(w.employee().id());
+        assertThat(afterMove.path("departmentId").asInt()).isEqualTo(w.deptId());
+        assertThat(afterMove.path("status").asText()).isEqualTo("IN_PROGRESS");
+        assertThat(afterMove.path("completedTime").isNull()).isTrue();
+        assertThat(successionVersionCount(taskId)).isEqualTo(1);
+        assertThat(notificationRevision(taskId)).isEqualTo(revisionBeforeMove);
+        assertThat(activeRequestId(taskId)).isEqualTo(requestBeforeMove);
+        assertThat(notificationPage(founder).path("total").asLong()).isZero();
+
+        assertForbidden(attemptEdit(taskId, w.employee(), "调出后仍维护原任务"));
+        assertForbidden(attemptEdit(taskId, headB, "新上级维护原部门任务"));
+        assertForbidden(attemptTaskDetail(taskId, headB));
+
+        JsonNode edited = editTask(taskId, w.head(), "接任负责人实际编辑");
+        assertThat(edited.path("task").path("status").asText()).isEqualTo("PENDING_REVIEW");
+        assertThat(edited.path("task").path("creatorId").asLong()).isEqualTo(w.employee().id());
+        assertThat(edited.path("task").path("departmentId").asInt()).isEqualTo(w.deptId());
+        assertThat(successionVersionCount(taskId)).isEqualTo(1);
+        long editRequest = findRequestId(taskId, founder);
+        assertThat(review(taskId, founder, "ACCEPT").path("status").asText()).isEqualTo("IN_PROGRESS");
+        assertThat(terminate(taskId, w.head()).path("status").asText()).isEqualTo("TO_BE_CLOSED");
+        assertThat(review(taskId, founder, "ACCEPT").path("status").asText()).isEqualTo("CLOSED");
+        assertThat(taskDetail(taskId, admin).path("completedTime").isNull()).isFalse();
+        assertThat(successionVersionCount(taskId)).isEqualTo(1);
+        assertThat(editRequest).isPositive();
+    }
+
     // ── HTTP 业务入口夹具：除 root/创始人身份引导外，全部经真实接口 ──
 
     private void beginTest() {
@@ -1232,6 +1350,31 @@ class TaskPersonnelBusinessPathsMysqlTest {
                         + "join notification n on n.id=nu.notification_id "
                         + "where n.target_type='TASK' and n.target_id=?",
                 Long.class, taskId);
+    }
+
+    private List<String> notificationRecipientSnapshot(long taskId) {
+        return jdbc.queryForList("select concat_ws('|', nu.id, nu.notification_id, nu.user_id, "
+                        + "nu.delivered_at, nu.read_at, nu.deleted_at) from notification_user nu "
+                        + "join notification n on n.id=nu.notification_id "
+                        + "where n.target_type='TASK' and n.target_id=? order by nu.id",
+                String.class, taskId);
+    }
+
+    private List<String> taskUserSnapshot(long taskId) {
+        return jdbc.queryForList("select concat_ws('|', task_id, user_id, disabled) from task_user "
+                + "where task_id=? order by user_id", String.class, taskId);
+    }
+
+    private List<String> taskVersionSnapshot(long taskId) {
+        return jdbc.queryForList("select concat_ws('|', id, version_no, recorded_at, actor_user_id, "
+                + "action_code, content_hash) from task_version where task_id=? order by id",
+                String.class, taskId);
+    }
+
+    private String taskStateSnapshot(long taskId) {
+        return jdbc.queryForObject("select concat_ws('|', status, responsible_user_id, department_id, "
+                        + "notification_revision, active_request_notification_id, completed_time) "
+                        + "from task where id=?", String.class, taskId);
     }
 
     private JsonNode deleteNotification(long id, Person actor) throws Exception {
