@@ -421,9 +421,11 @@ Spec: [spec.md](spec.md)
 #### Scenario: 顶级职位创建任务免审
 
 - Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/TaskPersonnelBusinessPathsMysqlTest.java::founderWithoutAffiliationRequiresExplicitDepartment
+  - [X] pandora_server/src/com/pandora/server/tests/TaskPersonnelBusinessPathsMysqlTest.java::administratorWithoutAffiliationCreatesTaskReviewedByFounder
   - [X] pandora_server/src/com/pandora/server/tests/TaskServiceTest.java::topLevelCreatesInProgress
   - [X] pandora_server/src/com/pandora/server/tests/TaskServiceTest.java::topLevelWithoutActualSuperiorStaysInProgress
-- Assertion scope: 计划断言：任务即时自审通过进入进行中；解析出他人时仍进入待审核。管理员负责人解析到创始人时由创始人审核
+- Assertion scope: 计划断言：任务即时自审通过进入进行中；解析出他人时仍进入待审核。管理员负责人解析到创始人时由创始人审核 真实业务路径补充：创始人显式选择部门创建后自审进入进行中，管理员同样显式选择部门但仍待创始人审核，管理员不能自审。
 
 #### Scenario: 无实际上级账号不影响判定
 
@@ -1159,8 +1161,10 @@ Spec: [spec.md](spec.md)
 #### Scenario: 创建固定部门与负责人
 
 - Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/TaskPersonnelBusinessPathsMysqlTest.java::founderWithoutAffiliationRequiresExplicitDepartment
+  - [X] pandora_server/src/com/pandora/server/tests/TaskPersonnelBusinessPathsMysqlTest.java::administratorWithoutAffiliationCreatesTaskReviewedByFounder
   - [X] pandora_server/src/com/pandora/server/tests/TaskApiTest.java::createRequiresEffectiveDepartment
-- Assertion scope: 计划断言：任务所属部门仍为 D、负责人仍按系统事实决定，创建者历史字段不变，任务不随人移动
+- Assertion scope: 计划断言：任务所属部门仍为 D、负责人仍按系统事实决定，创建者历史字段不变，任务不随人移动 真实业务路径补充：无组织归属的创始人、管理员省略或提交 null 部门均被拒绝，显式部门成功后创建人和负责人均为本人、所属部门为所选部门。
 
 #### Scenario: 负责人初始为创建人
 
@@ -1350,10 +1354,11 @@ Spec: [spec.md](spec.md)
 #### Scenario: 顺延后新部门负责人不自动抢回
 
 - Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/TaskPersonnelBusinessPathsMysqlTest.java::founderFallbackNotReclaimedByLaterDepartmentHeadAppointment
   - [X] pandora_server/src/com/pandora/server/tests/TaskHistoryMysqlTest.java::responsibleSuccessionAppendsExactlyOneVersion
   - [X] pandora_server/src/com/pandora/server/tests/TaskHistoryMysqlTest.java::responsibleSuccessionFallsBackToFounderAndFailureRollsBack
   - [X] pandora_server/src/com/pandora/server/tests/TaskHistoryMysqlTest.java::completedAndArchivedTasksAreSkippedAndConcurrentReplayAppendsOneVersion
-- Assertion scope: 计划断言：现任创始人仍有效，不因新负责人到任自动反向顺延或改写任务
+- Assertion scope: 计划断言：现任创始人仍有效，不因新负责人到任自动反向顺延或改写任务 真实业务路径补充：空缺部门员工离职顺延创始人后再补任部门老总，任务仍由创始人负责、原请求与轮次不变、顺延版本仍一条，创始人实际审核。
 
 #### Scenario: 待验收仍系统顺延
 
@@ -1374,10 +1379,12 @@ Spec: [spec.md](spec.md)
 #### Scenario: 顺延不改生命周期字段
 
 - Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/TaskPersonnelBusinessPathsMysqlTest.java::rejectedTaskSuccessionDoesNotRebuildHistoricalResultOrCommentRecipients
+  - [X] pandora_server/src/com/pandora/server/tests/TaskPersonnelBusinessPathsMysqlTest.java::inProgressResponsibleCrossDepartmentMovesToOriginalHeadWithoutNewRequest
   - [X] pandora_server/src/com/pandora/server/tests/TaskHistoryMysqlTest.java::responsibleSuccessionAppendsExactlyOneVersion
   - [X] pandora_server/src/com/pandora/server/tests/TaskHistoryMysqlTest.java::responsibleSuccessionFallsBackToFounderAndFailureRollsBack
   - [X] pandora_server/src/com/pandora/server/tests/TaskHistoryMysqlTest.java::completedAndArchivedTasksAreSkippedAndConcurrentReplayAppendsOneVersion
-- Assertion scope: 计划断言：状态、完成时间、名称、详情、起止时间、标签、关联、审核轮次与已有版本均不变，只在同一事务追加一条不可变版本记录；用户组织事实不变，不产生组织任命或人事事件
+- Assertion scope: 计划断言：状态、完成时间、名称、详情、起止时间、标签、关联、审核轮次与已有版本均不变，只在同一事务追加一条不可变版本记录；用户组织事实不变，不产生组织任命或人事事件 真实业务路径补充：已驳回时离职、进行中时跨部门均只顺延负责人并追加一条版本，原状态、空完成时间、轮次与请求指针不变；之后显式重提或编辑才创建新审核请求。
 
 #### Scenario: 顺延不新增普通关联人
 
@@ -1526,31 +1533,35 @@ Spec: [spec.md](spec.md)
 #### Scenario: 归档保留任务与状态
 
 - Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/TaskPersonnelBusinessPathsMysqlTest.java::departmentArchiveFreezesActiveAndClosedTasksAndClearsPersonalTop
   - [X] pandora_server/src/com/pandora/server/tests/TaskClosedLifecycleSqliteTest.java::archivedTaskOnlyUsesAdministratorReadProjection
-- Assertion scope: 计划断言：仅因所属部门的删除事实，其任务被视为归档；任务字段、原状态、负责人、关联行/disabled及历史均不改写，仅在同一归档事务清空本部门任务 display_order；不新增归档字段或管理员关联
+- Assertion scope: 计划断言：仅因所属部门的删除事实，其任务被视为归档；任务字段、原状态、负责人、关联行/disabled及历史均不改写，仅在同一归档事务清空本部门任务 display_order；不新增归档字段或管理员关联 真实业务路径补充：部门归档同时保留待审核与已完成任务的原状态、负责人、创建人、所属部门与完成信息，普通 getter 不返回，管理员归档接口可只读查阅。
 - Coverage note: 现有投影测试只覆盖任务/只读字段；清序与关系保留已由 TaskClosedLifecycleSqliteTest::archivedTaskClearsDisplayOrdersButKeepsRelations、TaskArchiveWriteSerializationMysqlTest::departmentArchiveClearsDisplayOrdersAndFreesSlots 覆盖。
 
 #### Scenario: 归档任务只读
 
 - Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/TaskPersonnelBusinessPathsMysqlTest.java::departmentArchiveFreezesActiveAndClosedTasksAndClearsPersonalTop
   - [X] pandora_server/src/com/pandora/server/tests/TaskClosedLifecycleSqliteTest.java::archivedTaskOnlyUsesAdministratorReadProjection
-- Assertion scope: 计划断言：普通 getter 无法取得该任务，写入不执行；管理员归档 getter 仅返回只读数据，不能转交普通写流程；任务字段、关联行/disabled不变，display_order归档时已清空且写操作不恢复
+- Assertion scope: 计划断言：普通 getter 无法取得该任务，写入不执行；管理员归档 getter 仅返回只读数据，不能转交普通写流程；任务字段、关联行/disabled不变，display_order归档时已清空且写操作不恢复 真实业务路径补充：归档任务的普通详情与编辑请求均为 NOT_FOUND，归档详情不可审核；普通关联、通知收件、任务状态及版本快照在归档与只读查阅前后保持。
 - Coverage note: 归档只读投影不观察清序；清序/行保留由已执行 TaskClosedLifecycleSqliteTest::archivedTaskClearsDisplayOrdersButKeepsRelations 与 native 清理测试覆盖。
 
 #### Scenario: 仅管理员从归档区读取
 
 - Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/TaskPersonnelBusinessPathsMysqlTest.java::departmentArchiveFreezesActiveAndClosedTasksAndClearsPersonalTop
   - [X] pandora_server/src/com/pandora/server/tests/TaskClosedLifecycleSqliteTest.java::archivedTaskOnlyUsesAdministratorReadProjection
-- Assertion scope: 计划断言：管理员经独立只读查询取得部门及组织树，在部门节点读取该部门的归档任务；非管理员在查询前被拒绝，不能凭关联身份或历史权限调用
+- Assertion scope: 计划断言：管理员经独立只读查询取得部门及组织树，在部门节点读取该部门的归档任务；非管理员在查询前被拒绝，不能凭关联身份或历史权限调用 真实业务路径补充：管理员归档列表与详情能读到两种原状态的归档任务，创始人调用管理员归档入口被拒绝。
 
 #### Scenario: 团队停用不归档部门任务
 
 - Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/TaskPersonnelBusinessPathsMysqlTest.java::teamDeletionOnlyClearsTeamAndKeepsTaskOpenRequest
   - [X] pandora_server/src/com/pandora/server/tests/TaskArchiveWriteSerializationMysqlTest.java::departmentArchiveSerializesTaskWrites
   - [X] pandora_server/src/com/pandora/server/tests/TaskClosedLifecycleSqliteTest.java::archivedTaskPreservesExistingRelationsAndRejectsWrites
   - [X] pandora_server/src/com/pandora/server/tests/TaskClosedLifecycleSqliteTest.java::archivedCollectionFiltersDepartmentBeforePagingAndHasNoSideEffects
   - [X] pandora_server/src/com/pandora/server/tests/TaskRepositoryQueryContractTest.java::normalAndArchiveGettersHaveDisjointScopes
-- Assertion scope: 计划断言：仅清理团队层人员归属与负责人槽；同部门任务仍可由普通 getter 按现有权限查询，不因团队删除归档，也不清个人顺序
+- Assertion scope: 计划断言：仅清理团队层人员归属与负责人槽；同部门任务仍可由普通 getter 按现有权限查询，不因团队删除归档，也不清个人顺序 真实业务路径补充：通过团队删除接口清空团队归属，原部门仍有效，任务普通详情可读且不进入归档集合；原请求交部门老总实际审核。
 - Coverage note: 现有测试覆盖团队层与普通 getter；个人顺序边界由 TaskUserServiceTest::completionTeamDisableLeaveAndReadDoNotClearDisplayOrders 覆盖。该测试仅组织 facts 变化后调用 B 读取，不代表完整 A 离职/团队写入口。
 
 #### Scenario: 普通 getter 覆盖所有读取形态
@@ -1577,9 +1588,10 @@ Spec: [spec.md](spec.md)
 #### Scenario: 归档清空个人顺序
 
 - Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/TaskPersonnelBusinessPathsMysqlTest.java::departmentArchiveFreezesActiveAndClosedTasksAndClearsPersonalTop
   - [X] pandora_server/src/com/pandora/server/tests/TaskArchiveWriteSerializationMysqlTest.java::departmentArchiveClearsDisplayOrdersAndFreesSlots
   - [X] pandora_server/src/com/pandora/server/tests/TaskClosedLifecycleSqliteTest.java::archivedTaskClearsDisplayOrdersButKeepsRelations
-- Assertion scope: 计划断言：部门归档事务清空本部门任务全部非空 task_user.display_order，释放 1..10 槽位；task_user 行、disabled、任务字段、历史、审核与通知保持，顺序位可由新活跃任务复用，其他部门与团队停用不受影响
+- Assertion scope: 计划断言：部门归档事务清空本部门任务全部非空 task_user.display_order，释放 1..10 槽位；task_user 行、disabled、任务字段、历史、审核与通知保持，顺序位可由新活跃任务复用，其他部门与团队停用不受影响 真实业务路径补充：先通过个人十大业务接口将关联任务置入名单，部门归档后顺序为空、本人名单不再返回该任务，普通关联行保留。
 - Coverage note: 组合覆盖：OrganizationTaskNotificationSqliteTest::departmentArchiveClearsOrdersWithoutNotificationRefresh（组织锁内同事务与不补投）、TaskClosedLifecycleSqliteTest::archivedTaskClearsDisplayOrdersButKeepsRelations、TaskArchiveWriteSerializationMysqlTest::departmentArchiveClearsDisplayOrdersAndFreesSlots。
 
 ### Requirement: 任务旧归属与旧创建者契约退役

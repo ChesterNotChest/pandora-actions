@@ -1672,7 +1672,7 @@ Spec: [spec.md](spec.md)
   - [x] pandora_server/src/com/pandora/server/tests/OrganizationPersonnelContractTest.java::organizationAuthorizationLocksBeforeChanges
   - [x] pandora_server/src/com/pandora/server/tests/OrganizationPersonnelContractTest.java::repairFailurePropagatesForTransactionRollback
 - Assertion scope: 门闩→用户→部门→团队锁先于用户保存，flush/clear后才调用C；C异常向调用方传播，不吞错（实际数据库回滚另见SQLite） 跨模块真实 HTTP 路径补充：跨部门、同部门换组、出组和回池后，检查任务负责人、当前审核人与原开放请求收件资格，固定部门、创建人、状态和轮次不因人事变化改写。
-- Coverage note: A本地覆盖仅限上述 Assertion scope，未列明的本地断言仍待补；跨模块联合验收还需检查：旧领导槽与不匹配归属被释放，受影响任务的负责人有效性、审核人与通知关系按当前事实重算。
+- Coverage note: 新增 HTTP 路径覆盖普通员工跨部门、换组、出组和回池后的任务/审核/通知结果；负责人跨组织调任时的旧领导槽释放未由这些新增路径单独覆盖。
 
 #### Scenario: 负责人任免触发任务修正
 
@@ -1682,7 +1682,7 @@ Spec: [spec.md](spec.md)
   - [x] pandora_server/src/com/pandora/server/tests/OrganizationPersonnelContractTest.java::organizationAuthorizationLocksBeforeChanges
   - [x] pandora_server/src/com/pandora/server/tests/OrganizationPersonnelContractTest.java::repairFailurePropagatesForTransactionRollback
 - Assertion scope: 门闩→用户→部门→团队锁先于用户保存，flush/clear后才调用C；C异常向调用方传播，不吞错（实际数据库回滚另见SQLite） 跨模块真实 HTTP 路径补充：同一待审任务先后任命、替换、清空部门或团队负责人，每一步检查当前审核人与同一通知请求的读取/处理权限，不新增审核轮次或顺延版本。
-- Coverage note: A本地覆盖仅限上述 Assertion scope，未列明的本地断言仍待补；跨模块联合验收还需检查：任务先检查负责人顺延，再重算当前审核人与收件资格；不改变任务状态或轮次。
+- Coverage note: 新增 HTTP 路径覆盖任命、替换、清空后的审核资格与原请求；任命同时使原任务负责人跨组织失效的单独路径仍未新增。
 
 #### Scenario: 离职复职触发任务修正
 
@@ -1692,15 +1692,17 @@ Spec: [spec.md](spec.md)
   - [X] pandora_server/src/com/pandora/server/tests/TaskPersonnelBusinessPathsMysqlTest.java::vacantLeaderFallsBackToFounderWithoutAutoApproval
   - [x] pandora_server/src/com/pandora/server/tests/OrganizationPersonnelContractTest.java::restorePreservesPasswordAndClearsHistoryAffiliation
 - Assertion scope: 复职保留原密码散列、清历史归属及槽位并撤销会话，调用C 跨模块真实 HTTP 路径补充：离职立即撤销旧会话，负责人顺延部门老总或创始人，原开放请求收件资格随之切换，任务状态与轮次保持。 真实业务路径补充：顺延后复职、回原部门仍保留接任结果，普通关联没有重复插入，顺延版本数保持一条。
-- Coverage note: A本地覆盖仅限上述 Assertion scope，未列明的本地断言仍待补；跨模块联合验收还需检查：离职立即触发负责人顺延和通知刷新，复职不恢复旧任务负责人但触发当前事实重算；重复执行幂等。
+- Coverage note: 新增 HTTP 路径覆盖离职顺延、复职不恢复负责人及保留密码；重复或并发复职未由这些新增路径单独覆盖。
 
 #### Scenario: 组织删除触发任务修正
 
 - Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/TaskPersonnelBusinessPathsMysqlTest.java::teamDeletionOnlyClearsTeamAndKeepsTaskOpenRequest
+  - [X] pandora_server/src/com/pandora/server/tests/TaskPersonnelBusinessPathsMysqlTest.java::departmentArchiveFreezesActiveAndClosedTasksAndClearsPersonalTop
   - [x] pandora_server/src/com/pandora/server/tests/OrganizationPersonnelContractTest.java::departmentCommandsArchiveIncludesDeparted
   - [x] pandora_server/src/com/pandora/server/tests/OrganizationPersonnelContractTest.java::teamCommandsDeleteIncludesDeparted
-- Assertion scope: 部门归档清理人员并传已删除部门排除上下文；团队删除只清team并保留部门
-- Coverage note: A本地覆盖仅限上述 Assertion scope，未列明的本地断言仍待补；跨模块联合验收还需检查：团队删除按普通组织变化重算且保留部门任务；部门归档只修改组织及人员事实，任务由所属部门删除派生归档并被普通 查询入口 排除，独立管理员查询只读，不执行任务自动修正。
+- Assertion scope: 部门归档清理人员并传已删除部门排除上下文；团队删除只清team并保留部门 跨模块真实业务路径补充：团队删除仅清团队归属并切换原任务审核人；部门归档保留任务状态、负责人及历史且排除普通任务/通知集合，不执行普通顺延，仅清个人名单顺序。
+- Coverage note: 新增 HTTP 路径覆盖团队删除与部门归档的正常业务结果；未新增组织锁竞争或修正失败时的真实 MySQL 整体回滚路径。
 
 #### Scenario: 修正失败整体回滚
 
