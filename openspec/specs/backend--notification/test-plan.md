@@ -112,8 +112,9 @@ Spec: [spec.md](spec.md)
 #### Scenario: 新任负责人不补发历史
 
 - Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/TaskPersonnelBusinessPathsMysqlTest.java::sameDepartmentTeamChangeKeepsResponsibleAndHistoryRecipients
   - [x] pandora_server/src/com/pandora/server/tests/NotificationDeliveryMysqlTest.java::roleChangeBackfillsOpenRequestAndDerivedReadingFollowsEligibility
-- Assertion scope: 资格新增经修正入口显式补齐（deliveredAt=刷新时刻、readAt 空）；资格失效者移出当前集合；不新建事件、不重置旧读态/个人删除；归档任务不补投。
+- Assertion scope: 资格新增经修正入口显式补齐（deliveredAt=刷新时刻、readAt 空）；资格失效者移出当前集合；不新建事件、不重置旧读态/个人删除；归档任务不补投。 真实 HTTP 路径补充：驳回、重提与评论后员工换组，新团队长取得当前请求，但没有历史结果/评论的新关系，已有两类收件集合保持不变。
 
 #### Scenario: 目标已删除或不存在
 
@@ -383,9 +384,11 @@ Spec: [spec.md](spec.md)
 #### Scenario: 人事变化新增当前审核人
 
 - Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/TaskPersonnelBusinessPathsMysqlTest.java::departmentLeaderAppointmentReplacementAndClearRecomputeOpenRequest
+  - [X] pandora_server/src/com/pandora/server/tests/TaskPersonnelBusinessPathsMysqlTest.java::teamLeaderAppointmentReplacementAndClearRecomputeOpenRequest
   - [x] pandora_server/src/com/pandora/server/tests/NotificationDeliveryMysqlTest.java::roleChangeBackfillsOpenRequestAndDerivedReadingFollowsEligibility（任命段）
   - [x] pandora_server/src/com/pandora/server/tests/NotificationCorrectionServiceTest.java::backfillsOpenRequestForNewlyEligibleRecipient
-- Assertion scope: 仅对开放审核/验收请求按当前合格审核人为新合格者增补收件关系（deliveredAt=刷新时刻），已读与处理状态不被重置；结果、评论与历史关联事件不因该人员变化重建收件关系。
+- Assertion scope: 仅对开放审核/验收请求按当前合格审核人为新合格者增补收件关系（deliveredAt=刷新时刻），已读与处理状态不被重置；结果、评论与历史关联事件不因该人员变化重建收件关系。 真实 HTTP 路径补充：部门与团队负责人任命、替换、清空均作用于原待审任务的同一开放请求；新审核人收件可处理，旧审核人拒绝操作，任务状态与轮次不变。
   - Coverage note：候选判定为「当前唯一审核人」，由 B 的 `TaskReviewerResolver` 提供；C 只消费只读解析结果，不复制审核树。该跨功能组合不单列为 C 方法。
 
 #### Scenario: 任务变化刷新关联通知
@@ -405,6 +408,11 @@ Spec: [spec.md](spec.md)
 
 #### Scenario: 负责人顺延切换现有请求收件资格
 
+- Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/TaskPersonnelBusinessPathsMysqlTest.java::pendingCreatorImmediateDepartureKeepsSameRequestAndFounderReviews
+  - [X] pandora_server/src/com/pandora/server/tests/TaskPersonnelBusinessPathsMysqlTest.java::crossDepartmentMoveSucceedsTaskToOriginalDepartmentHead
+  - [X] pandora_server/src/com/pandora/server/tests/TaskPersonnelBusinessPathsMysqlTest.java::pendingCreatorDepartureSucceedsToDepartmentHeadAndFounderCompletes
+- Assertion scope: 通过真实人事写接口触发任务顺延并刷新原审核或验收请求，创始人从通知列表与详情取得同一请求并显式处理；不新建轮次，不因接任或普通关联自动通过。
 - Coverage note: 顺延由 B 的 `TaskResponsibleSuccession` 提供，D8 端口在通知刷新前调用；同一开放请求的收件资格随当前唯一审核人切换。C 侧以任命/失权/恢复三段（roleChangeBackfillsOpenRequestAndDerivedReadingFollowsEligibility）覆盖资格增减语义，不重复实现顺延。
 
 #### Scenario: 通知交集条件逐项生效
