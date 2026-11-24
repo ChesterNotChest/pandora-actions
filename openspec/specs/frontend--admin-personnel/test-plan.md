@@ -439,12 +439,17 @@ Spec: [spec.md](spec.md)
 #### Scenario: 新增命中在岗身份证
 
 - Test/check:
+  - [X] pandora_actions/test/api_admin/personnel/backend_personnel_repository_test.dart::重复身份证仅信任明确标识及详情精确核对
+  - [X] pandora_actions/test/admin/personnel/admin_personnel_page_test.dart::角色只读与复职提示 在岗重复不提供复职且顶层独立只读
+  - [X] pandora_server/src/com/pandora/server/tests/UserControllerTest.java::duplicateIdentityReturnsOriginalUserIdWithoutCreatingAccount
   - [ ] pandora_actions/test/admin/personnel/admin_personnel_page_test.dart::角色只读与复职提示
 - Assertion scope: 表单提示“已有此人（仍然在岗）”，不创建重复人员，不跳转复职
 
 #### Scenario: 新增命中离职身份证
 
 - Test/check:
+  - [X] pandora_actions/test/api_admin/personnel/backend_personnel_repository_test.dart::真实身份证冲突合同接通表单复职且只恢复原账户
+  - [X] pandora_server/src/com/pandora/server/tests/UserControllerTest.java::duplicateIdentityReturnsOriginalUserIdWithoutCreatingAccount
   - [ ] pandora_actions/test/admin/personnel/admin_personnel_page_test.dart::角色只读与复职提示
 - Assertion scope: 表单提示“请为其办理复职（已离职）”，提供复职确认入口，不创建重复人员
 

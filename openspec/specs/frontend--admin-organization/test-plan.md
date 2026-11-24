@@ -599,6 +599,10 @@ Spec: [spec.md](spec.md)
 #### Scenario: 管理员查看归档部门
 
 - Test/check:
+  - [X] pandora_actions/test/admin/organization/admin_membership_visual_audit_test.dart::组织拖拽工作区截图
+  - [X] pandora_actions/test/admin/organization/admin_organization_page_test.dart::归档树只读任务 没有有效部门仍保留归档入口和历史失败重试
+  - [X] pandora_actions/test/api_admin/organization/backend_organization_repository_test.dart::归档专用查询分页历史隔离且只允许真实管理员会话
+  - [X] pandora_actions/test/api_admin/organization/backend_organization_repository_test.dart::归档版本读取失败后按同一真实接口重试恢复且不接受旧字段
   - [ ] pandora_actions/test/admin/organization/admin_organization_page_test.dart::归档树只读任务
   - [ ] pandora_actions/test/admin/organization/organization_controller_test.dart::归档区禁止写与顺延
 - Assertion scope: 按原组织树显示已删除的部门与组织，并在部门节点列出归档任务及原状态、历史负责人和历史，不在团队节点挂任务

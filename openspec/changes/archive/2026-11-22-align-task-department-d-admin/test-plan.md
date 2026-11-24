@@ -566,6 +566,10 @@
 #### Scenario: 管理员查看归档部门
 
 - Test/check:
+  - [X] pandora_actions/test/admin/organization/admin_membership_visual_audit_test.dart::组织拖拽工作区截图
+  - [X] pandora_actions/test/admin/organization/admin_organization_page_test.dart::归档树只读任务 没有有效部门仍保留归档入口和历史失败重试
+  - [X] pandora_actions/test/api_admin/organization/backend_organization_repository_test.dart::归档专用查询分页历史隔离且只允许真实管理员会话
+  - [X] pandora_actions/test/api_admin/organization/backend_organization_repository_test.dart::归档版本读取失败后按同一真实接口重试恢复且不接受旧字段
   - [ ] pandora_actions/test/admin/organization/admin_organization_page_test.dart::归档树只读任务
   - [ ] pandora_actions/test/admin/organization/organization_controller_test.dart::归档区禁止写与顺延
 - Assertion scope: 按原组织树显示已删除的部门与组织，并在部门节点列出归档任务及原状态、历史负责人和历史，不在团队节点挂任务
@@ -813,12 +817,17 @@
 #### Scenario: 新增命中在岗身份证
 
 - Test/check:
+  - [X] pandora_actions/test/api_admin/personnel/backend_personnel_repository_test.dart::重复身份证仅信任明确标识及详情精确核对
+  - [X] pandora_actions/test/admin/personnel/admin_personnel_page_test.dart::角色只读与复职提示 在岗重复不提供复职且顶层独立只读
+  - [X] pandora_server/src/com/pandora/server/tests/UserControllerTest.java::duplicateIdentityReturnsOriginalUserIdWithoutCreatingAccount
   - [ ] pandora_actions/test/admin/personnel/admin_personnel_page_test.dart::角色只读与复职提示
 - Assertion scope: 表单提示“已有此人（仍然在岗）”，不创建重复人员，不跳转复职
 
 #### Scenario: 新增命中离职身份证
 
 - Test/check:
+  - [X] pandora_actions/test/api_admin/personnel/backend_personnel_repository_test.dart::真实身份证冲突合同接通表单复职且只恢复原账户
+  - [X] pandora_server/src/com/pandora/server/tests/UserControllerTest.java::duplicateIdentityReturnsOriginalUserIdWithoutCreatingAccount
   - [ ] pandora_actions/test/admin/personnel/admin_personnel_page_test.dart::角色只读与复职提示
 - Assertion scope: 表单提示“请为其办理复职（已离职）”，提供复职确认入口，不创建重复人员
 
