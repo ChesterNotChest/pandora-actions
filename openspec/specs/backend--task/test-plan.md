@@ -441,14 +441,16 @@ Spec: [spec.md](spec.md)
 #### Scenario: 当前负责人是普通团队成员
 
 - Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/TaskPersonnelBusinessPathsMysqlTest.java::teamLeadDepartureKeepsEmployeeResponsibleAndNewLeadReviewsSameRequest
   - [X] pandora_server/src/com/pandora/server/tests/TaskReviewPolicyPartitionTest.java::teamDeptFounderFallback
-- Assertion scope: 计划断言：Z 团队负责人是唯一审核人；Z 空缺或离职时依次回退部门负责人、创始人，不选择同部门其他团队负责人
+- Assertion scope: 计划断言：Z 团队负责人是唯一审核人；Z 空缺或离职时依次回退部门负责人、创始人，不选择同部门其他团队负责人 真实业务路径补充：团队长离职后负责人仍为员工，同一开放请求先交部门老总，再随补任交新团队长，状态和轮次不变。
 
 #### Scenario: 当前负责人是部门直属成员
 
 - Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/TaskPersonnelBusinessPathsMysqlTest.java::departmentHeadDepartureOnDirectEmployeeTaskMovesToFounderThenNewHead
   - [X] pandora_server/src/com/pandora/server/tests/TaskReviewPolicyPartitionTest.java::teamDeptFounderFallback
-- Assertion scope: 计划断言：部门有效负责人是唯一审核人；部门负责人空缺或离职时由创始人审核，不虚构团队负责人
+- Assertion scope: 计划断言：部门有效负责人是唯一审核人；部门负责人空缺或离职时由创始人审核，不虚构团队负责人 真实业务路径补充：直属员工的部门老总离职时原请求交创始人，正常补任后交新部门老总并实际审核，任务负责人不变。
 
 #### Scenario: 当前负责人是部门负责人
 
@@ -1339,10 +1341,11 @@ Spec: [spec.md](spec.md)
 #### Scenario: 复职不恢复旧负责人
 
 - Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/TaskPersonnelBusinessPathsMysqlTest.java::responsibleRestoreKeepsPasswordPoolAndAssociationWithoutReclaiming
   - [X] pandora_server/src/com/pandora/server/tests/TaskHistoryMysqlTest.java::responsibleSuccessionAppendsExactlyOneVersion
   - [X] pandora_server/src/com/pandora/server/tests/TaskHistoryMysqlTest.java::responsibleSuccessionFallsBackToFounderAndFailureRollsBack
   - [X] pandora_server/src/com/pandora/server/tests/TaskHistoryMysqlTest.java::completedAndArchivedTasksAreSkippedAndConcurrentReplayAppendsOneVersion
-- Assertion scope: 计划断言：不恢复其旧任务负责人身份；旧任务保持顺延结果，复职只按新归属参与未来事实
+- Assertion scope: 计划断言：不恢复其旧任务负责人身份；旧任务保持顺延结果，复职只按新归属参与未来事实 真实业务路径补充：原负责人复职并回原部门后，任务继续由顺延后的部门老总负责，恢复的普通关联仅可查看，不能编辑。
 
 #### Scenario: 顺延后新部门负责人不自动抢回
 
@@ -1355,11 +1358,12 @@ Spec: [spec.md](spec.md)
 #### Scenario: 待验收仍系统顺延
 
 - Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/TaskPersonnelBusinessPathsMysqlTest.java::pendingAcceptanceSuccessionFounderRejectsThenNewResponsibleEditsAndCloses
   - [X] pandora_server/src/com/pandora/server/tests/TaskPersonnelBusinessPathsMysqlTest.java::pendingCreatorDepartureSucceedsToDepartmentHeadAndFounderCompletes
   - [X] pandora_server/src/com/pandora/server/tests/TaskHistoryMysqlTest.java::responsibleSuccessionAppendsExactlyOneVersion
   - [X] pandora_server/src/com/pandora/server/tests/TaskHistoryMysqlTest.java::responsibleSuccessionFallsBackToFounderAndFailureRollsBack
   - [X] pandora_server/src/com/pandora/server/tests/TaskHistoryMysqlTest.java::completedAndArchivedTasksAreSkippedAndConcurrentReplayAppendsOneVersion
-- Assertion scope: 计划断言：系统替换负责人并在同一事务只追加一条不可变版本记录，状态、完成时间、内容、关联与已有版本不变，人工编辑仍冻结；验收驳回后由新负责人维护进行中任务 真实 HTTP 路径补充：团队长先审核，员工申请验收后离职；保留待验收状态、空完成时间和原验收请求，负责人交部门老总、创始人验收通过才完成。
+- Assertion scope: 计划断言：系统替换负责人并在同一事务只追加一条不可变版本记录，状态、完成时间、内容、关联与已有版本不变，人工编辑仍冻结；验收驳回后由新负责人维护进行中任务 真实 HTTP 路径补充：团队长先审核，员工申请验收后离职；保留待验收状态、空完成时间和原验收请求，负责人交部门老总、创始人验收通过才完成。 真实业务路径补充：待验收离职顺延不重审，创始人驳回后回进行中，由新负责人实际编辑、重审、再申请验收并完成，旧会话不能维护。
 
 #### Scenario: 归档优先跳过顺延
 
@@ -1392,16 +1396,18 @@ Spec: [spec.md](spec.md)
 #### Scenario: 已完成负责人离职不顺延
 
 - Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/TaskPersonnelBusinessPathsMysqlTest.java::closedTaskKeepsHistoryThroughResponsibleDepartureAndRejectsReopen
   - [X] pandora_server/src/com/pandora/server/tests/TaskHistoryMysqlTest.java::completedAndArchivedTasksAreSkippedAndConcurrentReplayAppendsOneVersion
   - [X] pandora_server/src/com/pandora/server/tests/TaskPermissionTest.java::completedHistoricalResponsibleUsesCurrentVisibility
-- Assertion scope: 计划断言：任务负责人仍为 X，状态与完成时间不变；X 的查看资格按现有在职与组织规则过滤，不为其补关联或另设查看例外
+- Assertion scope: 计划断言：任务负责人仍为 X，状态与完成时间不变；X 的查看资格按现有在职与组织规则过滤，不为其补关联或另设查看例外 真实业务路径补充：经审核及验收完成的任务在负责人离职后保留历史负责人、完成状态与完成时间，无顺延版本，编辑、重提和再次审核均被拒绝。
 
 #### Scenario: 已完成负责人跨部门调动不顺延
 
 - Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/TaskPersonnelBusinessPathsMysqlTest.java::closedTaskResponsibleCrossDepartmentKeepsHistoryAndOnlyOriginalAnchorReads
   - [X] pandora_server/src/com/pandora/server/tests/TaskHistoryMysqlTest.java::completedAndArchivedTasksAreSkippedAndConcurrentReplayAppendsOneVersion
   - [X] pandora_server/src/com/pandora/server/tests/TaskPermissionTest.java::completedHistoricalResponsibleUsesCurrentVisibility
-- Assertion scope: 计划断言：负责人字段仍为 X，现有部门匹配过滤使 X 及其新上级不能凭该人员锚点查看；原部门组织锚点继续按既有规则授权
+- Assertion scope: 计划断言：负责人字段仍为 X，现有部门匹配过滤使 X 及其新上级不能凭该人员锚点查看；原部门组织锚点继续按既有规则授权 真实业务路径补充：已完成负责人调出和返回均不改历史负责人、状态与完成时间；调出期间本人及新部门老总不能查看，原部门老总仍可查看。
 
 #### Scenario: 完成与离职并发按锁内状态
 
