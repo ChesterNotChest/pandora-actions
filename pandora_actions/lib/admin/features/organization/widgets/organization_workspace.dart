@@ -10,6 +10,7 @@ import 'package:pandora_actions/core/theme/app_theme.dart';
 import 'package:pandora_actions/core/ui/paper_ui.dart';
 
 import '../organization_controller.dart';
+import '../organization_archive.dart';
 import '../organization_failure.dart';
 import 'organization_common.dart';
 import 'organization_dialogs.dart';
@@ -220,18 +221,7 @@ class _OrganizationWorkspaceState extends State<OrganizationWorkspace> {
               ),
             ],
           ),
-          child: Stack(
-            key: _workspaceKey,
-            clipBehavior: Clip.none,
-            children: [
-              content,
-              Positioned(
-                right: 0,
-                top: -48,
-                child: organizationArchiveButton(context, widget.controller),
-              ),
-            ],
-          ),
+          child: KeyedSubtree(key: _workspaceKey, child: content),
         );
       },
     );
@@ -374,6 +364,8 @@ class _ScopeBar extends StatelessWidget {
         ? null
         : '${snapshot.departments.length} 个部门 / ${snapshot.teamCount} 个团队';
     final List<Widget> actions = <Widget>[
+      if (viewer != null && canReadOrganizationArchive(viewer))
+        organizationArchiveButton(context, controller),
       PaperButton(
         key: OrganizationKeys.refresh,
         height: 36,

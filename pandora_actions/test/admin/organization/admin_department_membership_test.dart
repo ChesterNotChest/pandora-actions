@@ -16,7 +16,7 @@ void main() {
         find.byKey(const ValueKey('org.drop.teamMember.t2')),
         findsOneWidget,
       );
-      expect(find.text('暂无成员'), findsWidgets);
+      expect(find.text('暂无成员 · 拖入加入'), findsWidgets);
       expect(find.text('组织架构加载失败'), findsNothing);
     });
     testWidgets('读取失败可重试且不伪装空栈', (tester) async {

@@ -74,6 +74,7 @@ void main() {
   testWidgets('归档树只读任务', (tester) async {
     final repository = BoardArchiveRepository();
     await pumpOrganizationPage(tester, repository: repository);
+    expect(find.text('部门归档').hitTestable(), findsOneWidget);
     await tester.tap(find.text('部门归档'));
     await tester.pumpAndSettle();
     expect(repository.archiveReads, 1);
@@ -113,6 +114,7 @@ void main() {
       ..overview = overviewFixture(departments: const []);
     await pumpOrganizationPage(tester, repository: repository);
     expect(find.text('当前没有部门'), findsOneWidget);
+    expect(find.text('部门归档').hitTestable(), findsOneWidget);
     await tester.tap(find.text('部门归档'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('旧研发部'));
