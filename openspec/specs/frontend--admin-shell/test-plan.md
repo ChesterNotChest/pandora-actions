@@ -28,24 +28,21 @@ Spec: [spec.md](spec.md)
 #### Scenario: 目标管理入口可达
 
 - Test/check:
-  - [X] pandora_actions/test/admin/shell/admin_nav_test.dart::导航中可进入目标管理页
-  - [X] pandora_actions/test/admin/shell/admin_nav_test.dart::归档子路由的上下文归属目标管理
-- Assertion scope: 点击目标管理后工作区渲染目标页、目标项选中而首页不选中；归档路由归属 goals 上下文。
+  - [ ] pandora_actions/test/admin/shell/admin_nav_test.dart::归档任务只读不恢复任务导航
+- Assertion scope: 存在可进入目标管理页的入口，目标管理页仍可打开
 
 #### Scenario: 不保留任务管理导航
 
 - Test/check:
-  - [X] pandora_actions/test/admin/shell/admin_nav_test.dart::adminNav_hasNoTaskManagementEntryOrGroupCopy
-  - [X] pandora_actions/test/admin/shell/admin_nav_test.dart::任务管理入口与分组文案不再出现在导航中
-- Assertion scope: 条目集合不含 tasks 相关路径与「任务」文案，「目标与任务」分组消失，界面上无任务管理入口。
+  - [ ] pandora_actions/test/admin/shell/admin_nav_test.dart::归档任务只读不恢复任务导航
+- Assertion scope: 不存在「任务管理」条目、普通 `/tasks` 路径或继续暗示任务管理的分组文案，也不保留置灰占位项；组织归档树的任务只读查阅不生成导航项
 
 #### Scenario: 不扩大操作权限
 
 - Test/check:
-  - [X] pandora_actions/test/admin/shell/admin_nav_test.dart::外壳不提供任何业务动作
-  - [X] pandora_actions/test/admin/shell/admin_admission_test.dart::获准入的老总与队长也只得到页面上下文，外壳不代发业务动作
-- Assertion scope: 部门老总与团队长会话下外壳不出现新建/编辑/删除/归档/重置密码/保存等业务动作。
-- Coverage note: 只断言外壳不放行写动作；资源侧拒绝与页面无权限文案由人员与组织页面测试覆盖。
+  - [ ] pandora_actions/test/admin/shell/admin_nav_test.dart::归档任务只读不恢复任务导航
+- Assertion scope: 页面内各项操作仍按 `backend--goal` 与职位权限矩阵判定，不因入口可达而放行
+- Coverage note: 导航测试只确认入口不添加授权；目标操作的真实服务端权限不是本导航用例的断言，保留该部分集成覆盖缺口。
 
 ### Requirement: 管理端侧栏提供登出入口
 
@@ -139,30 +136,47 @@ Spec: [spec.md](spec.md)
 
 ### Requirement: 管理端不提供任务管理入口、路由或页面
 
+
 #### Scenario: 导航与页面不再提供任务管理
 
 - Test/check:
-  - [X] pandora_actions/test/admin/shell/admin_routes_test.dart::tasksRouteAndPageBindingsRemoved
-  - [X] pandora_actions/test/admin/shell/admin_page_bindings_test.dart::tasksRouteAndPageBindingsRemoved
-  - [X] pandora_actions/test/admin/shell/admin_nav_test.dart::任务管理入口与分组文案不再出现在导航中
-  - [ ] 覆盖缺口：未逐一断言任务列表/表单/详情路由绑定为空，只由业务路径集合与 forPath 返回 null 推导。
-- Assertion scope: 业务路径不含 `/tasks`、能力表无该键、生产与未绑定绑定都返回 null。
+  - [ ] pandora_actions/test/admin/shell/admin_routes_test.dart::归档任务只读例外与普通tasks路由隔离
+  - [ ] pandora_actions/test/admin/shell/admin_nav_test.dart::归档任务只读不恢复任务导航
+- Assertion scope: 没有普通任务管理入口、普通任务页面或 `/tasks` 工作区路由；管理员仅可经组织归档树打开只读任务，普通任务列表、表单与写详情仍不可从 Web 打开
 
 #### Scenario: 直接访问任务管理地址
 
 - Test/check:
-  - [X] pandora_actions/test/admin/shell/admin_routes_test.dart::tasksDeepLinkShowsNotFound
-- Assertion scope: 深链 `/tasks` 时外壳仍在并显示找不到页面，不渲染首页或任务页。
+  - [ ] pandora_actions/test/admin/shell/admin_routes_test.dart::归档任务只读例外与普通tasks路由隔离
+  - [ ] pandora_actions/test/admin/shell/admin_nav_test.dart::归档任务只读不恢复任务导航
+- Assertion scope: 显示工作区内的页面不存在状态，不显示任务内容，也不跳回首页冒充成功
 
 #### Scenario: 手机端任务能力保留
 
 - Test/check:
-  - [X] pandora_actions/test/field/task_detail/task_create_page_test.dart::新建任务页提交生成真实领域草稿并回到详情回调
-  - [X] pandora_actions/test/field/navigation/field_page_router_test.dart::任务详情命中详情页并带出 taskId
-  - [X] pandora_actions/test/field/calendar/field_calendar_page_test.dart::打开视图页面呈现月视图：月份标题 + 星期表头 + 整月七列网格
-  - [X] pandora_actions/test/api_field/calendar_api_test.dart::服务端日期交集与按需分页：日粒度归一、offset 非对齐、total/last 判末页
-  - [ ] 覆盖缺口：未断言员工端任务接口与日历的职位权限判定在移除 Web 任务管理后保持不变。
-- Assertion scope: 员工端仍能新建任务、详情按 id 命中、日历月视图与共享日历接口分页契约照旧。
+  - [ ] pandora_actions/test/admin/shell/admin_routes_test.dart::归档任务只读例外与普通tasks路由隔离
+  - [ ] pandora_actions/test/admin/shell/admin_nav_test.dart::归档任务只读不恢复任务导航
+- Assertion scope: 这些能力及其权限判定继续存在，不因 Web 任务管理移除而改变
+
+
+- Coverage note: 本用例只确认 Web 路由隔离，不覆盖员工端任务、详情、日历的实际权限行为；E 的员工端回归另行验收，D 不修改员工端实现。
+#### Scenario: 管理员归档树只读查阅任务
+
+- Test/check:
+  - [ ] pandora_actions/test/admin/shell/admin_routes_test.dart::归档任务只读例外与普通tasks路由隔离
+  - [ ] pandora_actions/test/admin/shell/admin_nav_test.dart::归档任务只读不恢复任务导航
+  - [ ] pandora_actions/test/admin/organization/admin_organization_page_test.dart::归档树只读任务
+  - [ ] pandora_actions/test/api_admin/organization/backend_organization_repository_test.dart::归档专用查询分页历史隔离且只允许真实管理员会话
+- Assertion scope: 只读显示任务及其历史，不出现编辑、审核、验收、删除、关联、标签或负责人转交入口；该入口不是普通任务管理页面
+
+#### Scenario: 非管理员不获得归档例外
+
+- Test/check:
+  - [ ] pandora_actions/test/admin/shell/admin_routes_test.dart::归档任务只读例外与普通tasks路由隔离
+  - [ ] pandora_actions/test/admin/shell/admin_nav_test.dart::归档任务只读不恢复任务导航
+  - [ ] pandora_actions/test/admin/organization/admin_organization_page_test.dart::归档树只读任务
+  - [ ] pandora_actions/test/api_admin/organization/backend_organization_repository_test.dart::归档专用查询分页历史隔离且只允许真实管理员会话
+- Assertion scope: 返回无权/归档只读说明，不显示任务正文或普通任务页面；归档任务例外仅适用于管理员
 
 ### Requirement: 管理端清退系统信息页面
 

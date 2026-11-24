@@ -125,7 +125,7 @@ class AdminShell extends StatelessWidget {
                             ],
                           ),
                         if (location != AdminRoutes.home)
-                          const SizedBox(height: 32),
+                          const SizedBox(height: 20),
                         Expanded(child: child),
                         const SizedBox(height: 20),
                         Text(

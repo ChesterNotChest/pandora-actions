@@ -97,18 +97,17 @@ public class NotificationDeliveryCorrectionService {
     }
 
     /**
-     * 全部开放请求事件的当前合格者补齐：与发布同一候选枚举（在职 ∧ canReview ∧ canView），
-     * 为因人事变化新获得审核资格者建立缺失关系。规模受开放请求数与用户数约束，
-     * 不做全库历史重算；唯一审核人解析依赖 B 端口，落地前沿用发布候选合同。
+     * 每个开放请求仅有一个当前审核人，先解析该候选，再沿用统一可投递判定。
+     * 仍遍历全部开放请求：组织变化可能改变变动人员之外的审核人。
      */
     @Transactional(propagation = Propagation.MANDATORY)
     public void refreshOpenRequestsForCurrentEligible() {
         for (Notification event : events.findOpenByEventTypes(REQUEST_TYPES)) {
-            for (long candidate : facts.idsWithRoles(java.util.EnumSet.allOf(com.pandora.server.schema.Role.class))) {
+            rules.currentRequestReviewer(event).ifPresent(candidate -> {
                 if (rules.deliverable(candidate, event)) {
                     insertIfAbsent(event.getId(), candidate);
                 }
-            }
+            });
         }
     }
 

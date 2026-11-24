@@ -98,6 +98,7 @@ class _AuditTableState extends State<AuditTable> {
       detail: _detailWidth * textScale,
     );
     return PaperCard(
+      hairline: false,
       padding: EdgeInsets.zero,
       clip: true,
       child: Column(
@@ -574,6 +575,7 @@ IconData _actionIcon(String code) {
     AuditAction.userUpdate ||
     AuditAction.userDisable ||
     AuditAction.userPasswordReset => Icons.person_outline,
+    AuditAction.legacyAffiliationExport ||
     AuditAction.departmentCreate ||
     AuditAction.departmentUpdate ||
     AuditAction.departmentDisable ||
@@ -621,6 +623,7 @@ Color _actionTint(String code, AppColors colors) {
     AuditAction.userUpdate ||
     AuditAction.userDisable ||
     AuditAction.userPasswordReset => colors.sky,
+    AuditAction.legacyAffiliationExport ||
     AuditAction.departmentCreate ||
     AuditAction.departmentUpdate ||
     AuditAction.departmentDisable ||

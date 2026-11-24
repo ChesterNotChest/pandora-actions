@@ -8,7 +8,6 @@ import 'package:pandora_actions/core/ui/paper_ui.dart';
 
 import '../personnel_list_controller.dart';
 import '../personnel_models.dart';
-import '../personnel_validation.dart';
 import 'personnel_status_chip.dart';
 
 /// 人员列表 —— 宽屏按表格列呈现，窄屏改为同字段的卡片列表。
@@ -46,34 +45,110 @@ class PersonnelListView extends StatelessWidget {
         final double textScale = MediaQuery.textScalerOf(context).scale(1);
         final bool wide =
             constraints.maxWidth >= wideBreakpoint * math.max(1.0, textScale);
-        return PagedListView<Personnel>(
-          controller: controller.paged,
-          header: wide ? const _TableHeader() : null,
-          padding: const EdgeInsets.only(top: AppSpace.xs, bottom: AppSpace.lg),
-          separatorBuilder: (BuildContext context, int index) =>
-              const SizedBox(height: AppSpace.xs),
-          itemBuilder: (BuildContext context, Personnel person, int index) {
-            return wide
-                ? _PersonnelRow(
-                    person: person,
-                    onOpen: () => onOpenDetail(person),
-                  )
-                : _PersonnelCard(
-                    person: person,
-                    onOpen: () => onOpenDetail(person),
-                  );
-          },
-          footer: PaperListFooter(
-            isLoading: controller.isLoadingNext,
-            error: controller.nextPageErrorMessage,
-            hasMore: controller.hasMore,
-            onRetry: controller.loadMore,
-            endLabel: '已到最后一页',
-          ),
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            PersonnelRootSection(
+              controller: controller,
+              onOpenDetail: onOpenDetail,
+            ),
+            if (wide) const _TableHeader(),
+            Expanded(
+              child: PagedListView<Personnel>(
+                controller: controller.paged,
+                padding: const EdgeInsets.only(bottom: AppSpace.lg),
+                separatorBuilder: (BuildContext context, int index) =>
+                    const SizedBox(height: AppSpace.xs),
+                itemBuilder:
+                    (BuildContext context, Personnel person, int index) {
+                      if (person.isRoot) return const SizedBox.shrink();
+                      return wide
+                          ? _PersonnelRow(
+                              person: person,
+                              onOpen: () => onOpenDetail(person),
+                            )
+                          : _PersonnelCard(
+                              person: person,
+                              onOpen: () => onOpenDetail(person),
+                            );
+                    },
+                footer: PaperListFooter(
+                  isLoading: controller.isLoadingNext,
+                  error: controller.nextPageErrorMessage,
+                  hasMore: controller.hasMore,
+                  onRetry: controller.loadMore,
+                  endLabel: '已到最后一页',
+                ),
+              ),
+            ),
+          ],
         );
       },
     );
   }
+}
+
+class PersonnelRootSection extends StatelessWidget {
+  const PersonnelRootSection({
+    super.key,
+    required this.controller,
+    required this.onOpenDetail,
+  });
+  final PersonnelListController controller;
+  final Future<void> Function(Personnel person) onOpenDetail;
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      if (controller.rootFailure != null)
+        Row(
+          children: [
+            const Expanded(child: Text('顶层人员读取失败')),
+            TextButton(
+              onPressed: controller.refreshRootPersonnel,
+              child: const Text('重试'),
+            ),
+          ],
+        ),
+      if (controller.rootPersonnel.isNotEmpty) ...[
+        const Padding(
+          padding: EdgeInsets.fromLTRB(12, 0, 12, 4),
+          child: Text('创始人和管理员'),
+        ),
+        for (final root in controller.rootPersonnel)
+          Card(
+            clipBehavior: Clip.antiAlias,
+            child: InkWell(
+              onTap: () => onOpenDetail(root),
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(minHeight: 44),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 16,
+                    vertical: 2,
+                  ),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Text(
+                        root.name,
+                        style: const TextStyle(fontSize: 14, height: 1.2),
+                      ),
+                      Text(
+                        '${root.username} · ${root.position.label}',
+                        style: const TextStyle(fontSize: 12, height: 1.2),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+      ],
+    ],
+  );
 }
 
 class _TableHeader extends StatelessWidget {
@@ -96,7 +171,7 @@ class _TableHeader extends StatelessWidget {
         children: <Widget>[
           _cell(3, Text('姓名', style: style)),
           _cell(2, Text('职位', style: style)),
-          _cell(1, Text('年龄', style: style)),
+          _cell(2, Text('登录名', style: style)),
           _cell(3, Text('电话号码', style: style)),
           _cell(2, Text('MBTI', style: style)),
           _cell(2, Text('状态', style: style)),
@@ -105,19 +180,6 @@ class _TableHeader extends StatelessWidget {
       ),
     );
   }
-}
-
-String _ageLabel(String idCard) {
-  // 年龄随生日一起从证件号推导；独立 birthday 旧字段不参与展示。
-  final DateTime? birthday = PersonnelValidation.birthdayFromIdCard(idCard);
-  if (birthday == null) return '未推导';
-  final today = DateTime.now();
-  var age = today.year - birthday.year;
-  if (today.month < birthday.month ||
-      (today.month == birthday.month && today.day < birthday.day)) {
-    age--;
-  }
-  return age < 0 ? '未推导' : '$age';
 }
 
 Widget _cell(int flex, Widget child) => Expanded(
@@ -154,7 +216,13 @@ class _PersonnelRow extends StatelessWidget {
             ),
           ),
           _cell(2, Text(person.position.label, style: text.dense)),
-          _cell(1, Text(_ageLabel(person.idCard), style: text.dense)),
+          _cell(
+            2,
+            AdminOverflowText(
+              text: person.username.isEmpty ? '未填写' : person.username,
+              style: text.dense,
+            ),
+          ),
           _cell(
             3,
             AdminOverflowText(
@@ -212,8 +280,11 @@ class _PersonnelCard extends StatelessWidget {
             ],
           ),
           const SizedBox(height: AppSpace.xs),
-          if (person.username.isNotEmpty)
-            _FieldLine(label: '登录名', value: person.username, fullText: true),
+          _FieldLine(
+            label: '登录名',
+            value: person.username.isEmpty ? '未填写' : person.username,
+            fullText: true,
+          ),
           _FieldLine(label: '职位', value: person.position.label),
           _FieldLine(
             label: '电话',
@@ -222,7 +293,6 @@ class _PersonnelCard extends StatelessWidget {
             semanticsLabel: '电话号码 ${person.phone}',
           ),
           _FieldLine(label: 'MBTI', value: person.mbti?.label ?? '未填写'),
-          _FieldLine(label: '编号', value: person.id, fullText: true),
           const SizedBox(height: AppSpace.sm),
           Align(
             alignment: Alignment.centerLeft,

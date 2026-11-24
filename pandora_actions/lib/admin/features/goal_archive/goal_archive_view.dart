@@ -191,6 +191,7 @@ class _GoalArchiveViewState extends State<GoalArchiveView> {
           // 工作区边距由外壳 `AdminWorkArea(padding 24)` 统一提供，页面不再加第二层边距。
           Expanded(
             child: PaperCard(
+              outerBorder: true,
               padding: const EdgeInsets.all(24),
               child: phase == AsyncPhase.ready
                   ? region

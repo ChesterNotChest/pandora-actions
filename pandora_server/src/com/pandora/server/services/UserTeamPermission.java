@@ -4,7 +4,6 @@ import com.pandora.server.schema.PermissionCriterion;
 import com.pandora.server.schema.PermissionOperation;
 import com.pandora.server.schema.PermissionResource;
 import com.pandora.server.schema.Role;
-import org.springframework.stereotype.Component;
 
 /**
  * 用户—团队关系的维护资格判定。
@@ -25,7 +24,6 @@ import org.springframework.stereotype.Component;
  * <p>见 openspec/specs/backend--role-permission/spec.md 的权威矩阵与
  * openspec/specs/backend--user-team/spec.md 的「团队成员关系按组织范围与团队增改权限维护」。
  */
-@Component
 public class UserTeamPermission {
 
     private final TaskActorFacts actorFacts;

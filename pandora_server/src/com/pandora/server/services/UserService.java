@@ -259,7 +259,9 @@ public class UserService {
             var duplicate = userRepository.findByIdCard(idCard.value());
             if (duplicate.isPresent()) {
                 String message = duplicate.get().isActive() ? "已有此人（仍然在岗）" : "请为其办理复职（已离职）";
-                throw new BusinessException("STATE_CONFLICT", 409, message, java.util.Map.of("idCard", message));
+                throw new BusinessException("STATE_CONFLICT", 409, message, java.util.Map.of(
+                        "idCard", message,
+                        "existingUserId", Long.toString(duplicate.get().getId())));
             }
             String email = validateEmail(request.email());
             String mbti = normalizeMbti(request.mbti());

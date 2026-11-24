@@ -208,6 +208,11 @@ class _AuditFilterBarState extends State<AuditFilterBar> {
   @override
   Widget build(BuildContext context) {
     return PaperCard(
+      outerBorder: true,
+      color: AppTheme.colors(context).isAdminLight
+          ? const Color(0xFFE8F3FF)
+          : null,
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: <Widget>[
@@ -318,7 +323,7 @@ class _AuditFilterBarState extends State<AuditFilterBar> {
               );
             },
           ),
-          const SizedBox(height: AppSpace.md),
+          const SizedBox(height: AppSpace.xxs),
           Wrap(
             spacing: AppSpace.sm,
             runSpacing: AppSpace.xs,
@@ -327,6 +332,7 @@ class _AuditFilterBarState extends State<AuditFilterBar> {
             children: <Widget>[
               PaperButton(
                 key: AuditFilterBar.resetKey,
+                height: 36,
                 label: AuditTexts.resetLabel,
                 variant: PaperButtonVariant.secondary,
                 onPressed: () {
@@ -336,6 +342,7 @@ class _AuditFilterBarState extends State<AuditFilterBar> {
               ),
               PaperButton(
                 key: AuditFilterBar.applyKey,
+                height: 36,
                 label: AuditTexts.applyLabel,
                 icon: PaperGlyph.filter,
                 variant: PaperButtonVariant.primary,

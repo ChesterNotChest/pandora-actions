@@ -111,9 +111,11 @@ class UserServiceTest {
         var request=new UserDtos.CreateRequest("another","新同事",card,null,null,null);
         BusinessException active=assertThrows(BusinessException.class,()->userService.create(actor(admin),request));
         assertEquals(409,active.status());assertEquals("已有此人（仍然在岗）",active.getMessage());
+        assertEquals(Long.toString(existing.getId()),active.fields().get("existingUserId"));
         existing.setStatus(AccountStatus.DISABLED);repository.save(existing);
         BusinessException departed=assertThrows(BusinessException.class,()->userService.create(actor(admin),request));
         assertEquals(409,departed.status());assertEquals("请为其办理复职（已离职）",departed.getMessage());
+        assertEquals(Long.toString(existing.getId()),departed.fields().get("existingUserId"));
         assertEquals(before,repository.count());assertTrue(repository.findByUsername("another").isEmpty());
     }
 

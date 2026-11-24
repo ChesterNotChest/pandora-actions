@@ -79,7 +79,8 @@ void main() {
 
     expect(find.text('请填写姓名。'), findsOneWidget);
     expect(find.text('请填写身份证号。'), findsOneWidget);
-    expect(find.text('请选择职位。'), findsOneWidget);
+    expect(find.text('请选择职位。'), findsNothing);
+    expect(find.byType(PaperDropdownField<PositionName>), findsNothing);
     expect(find.textContaining('请填写电话号码'), findsNothing);
     expect(repository.createCallCount, 0);
 
@@ -99,12 +100,12 @@ void main() {
     final FakePersonnelRepository repository = FakePersonnelRepository();
 
     Future<void> expectNoAuthorizationCopy() async {
-      final PaperDropdownField<PositionName> position = tester
-          .widget<PaperDropdownField<PositionName>>(
-            find.byKey(const Key('personnel-form-position')),
-          );
-      expect(position.label, '职位');
-      expect(position.hintText, '请选择职位');
+      final position = tester.widget<InputDecorator>(
+        find.byKey(const Key('personnel-form-position')),
+      );
+      expect(position.decoration.labelText, '职位');
+      expect(find.byType(PaperDropdownField<PositionName>), findsNothing);
+      expect(find.text('角色由组织任命决定'), findsOneWidget);
 
       final Iterable<String> visibleTexts = tester
           .widgetList<Text>(find.byType(Text))
@@ -219,7 +220,6 @@ void main() {
     controller.updateUsername('li-si');
     controller.updateName('李四3');
     controller.updateIdCard('110101199002301237');
-    controller.updatePosition(PositionName.staff);
     controller.updateEmail('abc@def');
     controller.updatePhone('010\u00001234');
     await pumpFrames(tester);

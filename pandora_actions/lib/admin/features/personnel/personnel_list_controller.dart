@@ -60,6 +60,46 @@ class PersonnelListController extends ChangeNotifier {
   /// 是否允许新增 / 变更 / 停用他人记录。
   bool get canManageOthers => access.canManageOthers;
 
+  List<Personnel>? _roots;
+  PersonnelFailure? rootFailure;
+  bool _rootLoading = false;
+  List<Personnel> get rootPersonnel =>
+      _roots ?? items.where((p) => p.isRoot).toList();
+  Future<void> refreshRootPersonnel() async {
+    final directory = repository;
+    if (!access.canView ||
+        directory is! PersonnelRootDirectoryRepository ||
+        _rootLoading) {
+      return;
+    }
+    _rootLoading = true;
+    rootFailure = null;
+    try {
+      final result = await (directory as PersonnelRootDirectoryRepository)
+          .loadRootPersonnel();
+      if (!_disposed) {
+        _roots = List.unmodifiable(
+          result.where((p) => p.isRoot && !p.isDisabled),
+        );
+      }
+    } on PersonnelFailure catch (failure) {
+      if (!_disposed) {
+        _roots = const [];
+        rootFailure = failure;
+      }
+    } on Object {
+      if (!_disposed) {
+        _roots = const [];
+        rootFailure = const PersonnelFailure(
+          PersonnelFailureKind.internalError,
+        );
+      }
+    } finally {
+      _rootLoading = false;
+      if (!_disposed) _notify();
+    }
+  }
+
   /// 已加载的人员（按服务端顺序）。
   List<Personnel> get items => _paged.items;
 
@@ -110,7 +150,10 @@ class PersonnelListController extends ChangeNotifier {
   /// 首屏读取：已加载则复用，不重复请求。
   Future<void> loadInitialIfNeeded() async {
     if (!access.canView) return;
-    await _guard(_paged.loadInitialIfNeeded);
+    await Future.wait([
+      _guard(_paged.loadInitialIfNeeded),
+      if (_roots == null) refreshRootPersonnel(),
+    ]);
   }
 
   /// 失败重试：保留已加载内容。
@@ -128,7 +171,7 @@ class PersonnelListController extends ChangeNotifier {
     _failure = null;
     _nextPageFailed = false;
     _notify();
-    await _guard(_paged.refresh);
+    await Future.wait([_guard(_paged.refresh), refreshRootPersonnel()]);
   }
 
   /// 追加下一页；没有下一页或已在加载时不做任何事。
