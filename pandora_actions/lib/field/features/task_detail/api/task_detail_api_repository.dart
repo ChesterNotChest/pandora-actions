@@ -28,7 +28,10 @@ import '../task_detail_repository.dart';
 /// 只消费服务端 `reviewEligible` 投影；不扫描组织或人员目录，最终仍由服务端
 /// `review` 权限判定。
 class TaskDetailApiRepository
-    implements TaskDetailRepository, TaskRequestReviewRepository {
+    implements
+        TaskDetailRepository,
+        TaskRequestReviewRepository,
+        TaskCreationContextRepository {
   TaskDetailApiRepository(this.api, {BusinessTime? time})
     : time = time ?? BusinessTime.fromEnvironment();
 
@@ -45,6 +48,74 @@ class TaskDetailApiRepository
       );
 
   final Map<int, gen.Detail> _userCache = <int, gen.Detail>{};
+
+  @override
+  Future<TaskCreationContext> loadCreationContext() async {
+    try {
+      final id = int.tryParse(api.currentUserId ?? '');
+      if (id == null) {
+        throw TaskDetailFailure.unavailable;
+      }
+      // 创建入口每次读取当前人事事实，不沿用任务详情人员缓存。
+      final raw = await api.invoke(
+        (client, authorization) =>
+            client.apiUsersUserIdGet(authorization: authorization, userId: id),
+      );
+      final user = FieldApiMapping.decode(raw, gen.Detail.fromJson, '创建人员归属');
+      if (user.status != 'ENABLED') {
+        throw const TaskDetailFailure(
+          TaskDetailFailureKind.forbidden,
+          message: '当前账号不能创建任务。',
+        );
+      }
+      final top = user.position == '管理员' || user.position == '创始人';
+      if (!top) {
+        final department = user.department;
+        return TaskCreationContext(
+          chooseDepartment: false,
+          departmentId: department?.deptId,
+          departments: department?.deptId == null
+              ? const {}
+              : {department!.deptId!: department.deptName ?? ''},
+        );
+      }
+      final departments = <int, String>{};
+      for (var page = 0; ; page++) {
+        final raw = await api.invoke(
+          (client, authorization) => client.apiDepartmentsGet(
+            authorization: authorization,
+            page: page,
+            size: 100,
+          ),
+        );
+        final data = FieldApiMapping.mapOf(raw, '可选部门');
+        final items = FieldApiMapping.decodeItems(
+          data,
+          gen.DepartmentSummary.fromJson,
+          '可选部门',
+        );
+        for (final department in items) {
+          if (department.deptId == null ||
+              (department.deptName?.trim().isEmpty ?? true)) {
+            throw AppFailure.malformedResponse(developerDetail: '可选部门字段不完整');
+          }
+          departments[department.deptId!] = department.deptName!;
+        }
+        if (FieldApiMapping.lastOf(data['last'], 'departments.last')) {
+          break;
+        }
+        if (items.isEmpty) {
+          throw AppFailure.malformedResponse(developerDetail: '可选部门非末页为空');
+        }
+      }
+      return TaskCreationContext(
+        chooseDepartment: true,
+        departments: departments,
+      );
+    } catch (error) {
+      throw _failure(error);
+    }
+  }
 
   @override
   Future<TaskDetailView> loadTask(String taskId) async {
@@ -73,6 +144,7 @@ class TaskDetailApiRepository
         (client, authorization) => client.apiTasksPost(
           authorization: authorization,
           body: gen.TaskCreateRequest(
+            departmentId: draft.departmentId,
             name: draft.name.trim(),
             detail: _detailOrNull(draft.detail),
             startTime: time.toInstant(draft.startAt),
@@ -354,6 +426,12 @@ class TaskDetailApiRepository
         developerDetail: '任务 ${raw.id} 缺少 creatorId。',
       );
     }
+    final int? responsibleId = raw.responsibleUserId;
+    if (responsibleId == null || raw.departmentId == null) {
+      throw AppFailure.malformedResponse(
+        developerDetail: '任务 ${raw.id} 缺少负责人或所属部门。',
+      );
+    }
     final DateTime? start = raw.startTime;
     final DateTime? end = raw.endTime;
     if (start == null || end == null) {
@@ -364,6 +442,7 @@ class TaskDetailApiRepository
     final int? currentId = int.tryParse(api.currentUserId ?? '');
     // 审核资格只读服务端投影，不再缓存职位或扫描组织目录。
     _userCache.remove(creatorId);
+    _userCache.remove(responsibleId);
     final List<int> assigneeIds = raw.assigneeIds ?? const <int>[];
     final List<gen.Detail> people = await Future.wait<gen.Detail>(
       <Future<gen.Detail>>[
@@ -372,10 +451,13 @@ class TaskDetailApiRepository
       ],
     );
     final gen.Detail creator = people.first;
+    final responsible = responsibleId == creatorId
+        ? creator
+        : await _user(responsibleId);
     final bool reviewEligible = raw.reviewEligible ?? false;
     TaskViewerRole role = TaskViewerRole.other;
-    if (currentId == creatorId) {
-      role = TaskViewerRole.creator;
+    if (currentId == responsibleId) {
+      role = TaskViewerRole.responsible;
     } else if (currentId != null && reviewEligible) {
       role = TaskViewerRole.strictSuperior;
     }
@@ -399,14 +481,16 @@ class TaskDetailApiRepository
       deadline: time.parseInstant(end, field: 'task.endTime'),
       completedAt: raw.completedTime == null
           ? null
-          : time.dateOfApiInstant(
-              raw.completedTime!,
-              field: 'task.completedTime',
-            ),
+          : time.parseInstant(raw.completedTime!, field: 'task.completedTime'),
       creator: TaskPerson(
         id: '$creatorId',
         name: _displayName(creator.realName, creator.username),
       ),
+      responsible: TaskPerson(
+        id: '$responsibleId',
+        name: _displayName(responsible.realName, responsible.username),
+      ),
+      departmentId: raw.departmentId,
       assignees: <TaskPerson>[
         for (final gen.Detail user in people.skip(1))
           TaskPerson(
@@ -522,6 +606,7 @@ class TaskDetailApiRepository
         'endTime' => TaskDraftField.deadline,
         'assigneeUserIds' || 'userIds' => TaskDraftField.assignees,
         'initialTagIds' => TaskDraftField.initialTags,
+        'departmentId' => TaskDraftField.department,
         _ => null,
       };
       if (field != null) fields[field] = entry.value;

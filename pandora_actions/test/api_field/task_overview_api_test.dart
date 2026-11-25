@@ -14,6 +14,8 @@ Map<String, Object?> task(int id, {String status = 'IN_PROGRESS'}) => {
   'name': '跨月任务 $id',
   'status': status,
   'creatorId': 5,
+  'responsibleUserId': 6,
+  'departmentId': 10,
   'startTime': '2025-01-01T00:00:00Z',
   'endTime': '2027-01-01T00:00:00Z',
   'detail': '真实进度说明',

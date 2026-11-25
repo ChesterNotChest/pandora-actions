@@ -17,7 +17,7 @@ enum OverviewPeriod {
 
 /// 任务列表的读取范围。
 ///
-/// [mine] 是页面默认口径：只包含「我创建」与「我有效关联」的任务。它仍落在服务端
+/// [mine] 是页面默认口径：只包含「我当前负责」与「我有效关联」的任务。它仍落在服务端
 /// 授权集合之内，只是收窄，不扩大任何人的查看范围。审核下级创建的任务需要看原
 /// 授权集合，因此待审核入口以 [visible] 打开同一个页面，而不是另立队列。
 enum OverviewScope {
@@ -61,7 +61,9 @@ class OverviewTask {
   /// 进度备注：任务详情正文；没有正文时为空串。
   String get progressNote => detail?.detail ?? '';
 
-  /// 负责人（关联人）名称；未读取成功时为空列表。
+  TaskPerson? get responsible => detail?.responsible;
+
+  /// 普通关联人；与当前负责人分别表达。
   List<TaskPerson> get assignees => detail?.assignees ?? const <TaskPerson>[];
 }
 

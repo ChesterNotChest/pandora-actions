@@ -296,7 +296,7 @@ TaskDetailView _taggedView({required TaskStatus status, String? tagColorHex}) =>
         TaskPerson(id: 'u2', name: '李二'),
         TaskPerson(id: 'u3', name: '王三'),
       ],
-      viewerRole: TaskViewerRole.creator,
+      viewerRole: TaskViewerRole.responsible,
       tagColorHex: tagColorHex,
     );
 

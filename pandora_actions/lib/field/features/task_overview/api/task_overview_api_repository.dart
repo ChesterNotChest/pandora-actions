@@ -154,6 +154,8 @@ class TaskOverviewApiRepository implements TaskOverviewRepository {
                 final detailStatus = FieldApiMapping.taskStatus(task.status);
                 if (task.id != item.id ||
                     task.creatorId == null ||
+                    task.responsibleUserId == null ||
+                    task.departmentId == null ||
                     task.startTime == null ||
                     task.endTime == null ||
                     detailStatus == null) {
@@ -187,6 +189,8 @@ class TaskOverviewApiRepository implements TaskOverviewRepository {
                   ),
                   // 总表不展示创建人，也不为其发起额外的用户资料请求。
                   creator: TaskPerson(id: '${task.creatorId}', name: ''),
+                  responsible: await personOf(task.responsibleUserId!),
+                  departmentId: task.departmentId,
                   assignees: people,
                   viewerRole: TaskViewerRole.other,
                 );

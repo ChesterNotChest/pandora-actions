@@ -137,5 +137,5 @@
   差异：归档tasks.md仍有14项未勾选任务；六项主规格按Requirement/Scenario对齐的127项新增映射仅定位到套件入口，具名测试与断言待核对，另有既有未确认映射；这些条目含历史主规格的映射欠账。
   解决策略：按openspec/changes/archive/2026-11-03-add-task-notification-center/tasks.md及其evidence/archive-cleanup-20261103.md逐项核对遗留验收与映射，将定位落实到具名测试和实际断言；复用现有测试，按真实缺口补必要业务用例，完成后再勾选。保留已允许带缺口归档的事实，测试执行结果按实际运行记录。
 - [   ] E归档后四份主规格的测试待办
-  差异：[通知](openspec/specs/frontend--field-notification/test-plan.md)、[任务详情](openspec/specs/frontend--field-task-detail/test-plan.md)、[任务总表](openspec/specs/frontend--field-task-overview/test-plan.md)、[人员查找](openspec/specs/frontend--people-lookup/test-plan.md)中仍有标为[ ]的计划测试、定位与断言待核对或补齐。
+  差异：[通知](openspec/specs/frontend--field-notification/test-plan.md)、[任务详情](openspec/specs/frontend--field-task-detail/test-plan.md)、[任务总表](openspec/specs/frontend--field-task-overview/test-plan.md)、[人员查找](openspec/specs/frontend--people-lookup/test-plan.md)的通知、详情及人员查找具名映射已补齐；任务总表仍有计划测试和定位待核实，创建人/当前负责人组合筛选尚未接入页面和请求，归档及分页链的映射仍待补齐。
   解决策略：逐项依据对应主规格Scenario和实际测试源码核对，复用已有测试，补齐缺失的具名测试、业务输入及断言，运行相关套件；同步准确的Test/check定位和映射勾选，测试执行结果按实际运行记录，完成后再勾选本项。

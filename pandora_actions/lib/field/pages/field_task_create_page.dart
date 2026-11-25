@@ -70,6 +70,36 @@ class _FieldTaskCreatePageState extends State<FieldTaskCreatePage> {
   Map<TaskDraftField, String> _errors = const <TaskDraftField, String>{};
   String? _failureMessage;
   bool _submitting = false;
+  TaskCreationContext? _creationContext;
+  int? _departmentId;
+  String? _contextError;
+  int _contextEpoch = 0;
+
+  Future<void> _loadCreationContext() async {
+    final epoch = ++_contextEpoch;
+    try {
+      final repository = widget.repository;
+      if (repository is! TaskCreationContextRepository) {
+        throw TaskDetailFailure.unavailable;
+      }
+      final context = await (repository as TaskCreationContextRepository)
+          .loadCreationContext();
+      if (!mounted || epoch != _contextEpoch) {
+        return;
+      }
+      setState(() {
+        _creationContext = context;
+        _departmentId = context.chooseDepartment ? null : context.departmentId;
+        _contextError = null;
+      });
+    } catch (_) {
+      if (mounted && epoch == _contextEpoch) {
+        setState(() {
+          _contextError = '所属部门读取失败，请重试。';
+        });
+      }
+    }
+  }
 
   /// 生产路由的依赖包里已有共享标签目录；独立 Widget 测试可直接注入。
   AnnotationRepository? get _tagRepository =>
@@ -130,6 +160,18 @@ class _FieldTaskCreatePageState extends State<FieldTaskCreatePage> {
     super.initState();
     _startAt = _defaultStart;
     _deadline = _startAt.add(const Duration(hours: 1));
+    _loadCreationContext();
+  }
+
+  @override
+  void didUpdateWidget(covariant FieldTaskCreatePage oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (!identical(oldWidget.repository, widget.repository)) {
+      _creationContext = null;
+      _departmentId = null;
+      _contextError = null;
+      _loadCreationContext();
+    }
   }
 
   @override
@@ -176,10 +218,21 @@ class _FieldTaskCreatePageState extends State<FieldTaskCreatePage> {
   }
 
   Future<void> _submit() async {
-    if (_submitting) return;
+    if (_submitting ||
+        _creationContext == null ||
+        !_creationContext!.mayCreate) {
+      return;
+    }
+    if (_departmentId == null) {
+      setState(() {
+        _errors = {..._errors, TaskDraftField.department: '请选择所属部门'};
+      });
+      return;
+    }
     // 日期由选择器保证存在；仍走同一份领域校验（名称必填、截止不得早于开始），
     // 不从选择器路径绕过业务约束。
     final TaskDetailDraft draft = TaskDetailDraft(
+      departmentId: _departmentId,
       name: _name.text,
       detail: _detail.text,
       startAt: _startAt,
@@ -270,6 +323,44 @@ class _FieldTaskCreatePageState extends State<FieldTaskCreatePage> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: <Widget>[
+                  if (_creationContext?.chooseDepartment ?? false)
+                    DropdownButtonFormField<int>(
+                      key: const Key('task-create-department'),
+                      initialValue: _departmentId,
+                      decoration: InputDecoration(
+                        labelText: '所属部门',
+                        errorText: _errors[TaskDraftField.department],
+                      ),
+                      items: [
+                        for (final entry
+                            in _creationContext!.departments.entries)
+                          DropdownMenuItem(
+                            value: entry.key,
+                            child: Text(entry.value),
+                          ),
+                      ],
+                      onChanged: _submitting
+                          ? null
+                          : (value) => setState(() {
+                              _departmentId = value;
+                              _errors = {..._errors}
+                                ..remove(TaskDraftField.department);
+                            }),
+                    )
+                  else if (_creationContext != null)
+                    Text(
+                      _creationContext!.mayCreate
+                          ? '所属部门：${_creationContext!.departments[_departmentId] ?? ''}'
+                          : '请先分配部门后再创建任务',
+                    ),
+                  if (_contextError != null) ...[
+                    Text(_contextError!),
+                    TextButton(
+                      onPressed: _loadCreationContext,
+                      child: const Text('重新读取所属部门'),
+                    ),
+                  ],
+                  const SizedBox(height: AppSpace.formRow),
                   PaperTextField(
                     key: const Key('task-create-name'),
                     label: '任务名称',
@@ -441,7 +532,12 @@ class _FieldTaskCreatePageState extends State<FieldTaskCreatePage> {
                           key: const Key('task-create-submit'),
                           label: _submitting ? '正在创建…' : '创建任务',
                           icon: PaperGlyph.save,
-                          onPressed: _submitting ? null : _submit,
+                          onPressed:
+                              _submitting ||
+                                  _creationContext == null ||
+                                  !_creationContext!.mayCreate
+                              ? null
+                              : _submit,
                         ),
                       ),
                     ],

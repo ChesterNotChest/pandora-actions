@@ -12,6 +12,34 @@ import 'package:pandora_actions/field/features/task_detail/task_detail_repositor
 import 'fakes.dart';
 
 void main() {
+  test('负责人提交且服务端即时验收通过时显示完成结果', () async {
+    final repo = FakeTaskDetailRepository(view: buildView())
+      ..terminateStatus = TaskStatus.closed;
+    final controller = TaskDetailController(taskId: 't1', repository: repo);
+    addTearDown(controller.dispose);
+    await controller.ensureLoaded();
+    expect(await controller.terminate(), isTrue);
+    expect(repo.calls, ['load', 'terminate']);
+    expect(controller.view?.status, TaskStatus.closed);
+    expect(controller.view?.completedAt, repo.completionTime);
+    expect(controller.view?.availableActions, isEmpty);
+  });
+
+  test('已完成任务保留读取的负责人且不发送维护请求', () async {
+    const owner = TaskPerson(id: 'departed', name: '完成时负责人');
+    final repo = FakeTaskDetailRepository(
+      view: buildView(status: TaskStatus.closed, responsible: owner),
+    );
+    final controller = TaskDetailController(taskId: 't1', repository: repo);
+    addTearDown(controller.dispose);
+    await controller.ensureLoaded();
+    expect(controller.view?.responsible, owner);
+    expect(controller.view?.availableActions, isEmpty);
+    controller.beginEdit();
+    expect(controller.isEditing, isFalse);
+    expect(repo.calls, ['load']);
+  });
+
   test('目标日期预填保留任务时间与跨度', () async {
     final repository = FakeTaskDetailRepository(
       view: buildView(status: TaskStatus.rejected),
@@ -355,7 +383,7 @@ void main() {
       final FakeTaskDetailRepository repository = FakeTaskDetailRepository(
         view: buildView(
           status: TaskStatus.pendingReview,
-          viewerRole: TaskViewerRole.creator,
+          viewerRole: TaskViewerRole.responsible,
         ),
       );
       final TaskDetailController controller = TaskDetailController(
@@ -447,7 +475,7 @@ void main() {
       final FakeTaskDetailRepository repository = FakeTaskDetailRepository(
         view: buildView(
           status: TaskStatus.pendingReview,
-          viewerRole: TaskViewerRole.creator,
+          viewerRole: TaskViewerRole.responsible,
         ),
       );
       final TaskDetailController controller = TaskDetailController(
@@ -582,7 +610,7 @@ void main() {
       final FakeTaskDetailRepository repository = FakeTaskDetailRepository(
         view: buildView(
           status: TaskStatus.pendingReview,
-          viewerRole: TaskViewerRole.creator,
+          viewerRole: TaskViewerRole.responsible,
         ),
       );
       final TaskDetailController controller = TaskDetailController(
@@ -792,7 +820,7 @@ void main() {
       final FakeTaskDetailRepository repository = FakeTaskDetailRepository(
         view: buildView(
           status: TaskStatus.pendingReview,
-          viewerRole: TaskViewerRole.creator,
+          viewerRole: TaskViewerRole.responsible,
         ),
       );
       final TaskDetailController controller = TaskDetailController(

@@ -29,6 +29,8 @@ OverviewTask item(String id) => OverviewTask(
     startAt: DateTime(2026, 10, 1),
     deadline: DateTime(2026, 11, 12),
     creator: const TaskPerson(id: '5', name: '产品负责人'),
+    responsible: const TaskPerson(id: 'owner', name: '设计组'),
+    departmentId: 10,
     assignees: const [
       TaskPerson(id: '6', name: '设计组'),
       TaskPerson(id: '7', name: '采购组'),
@@ -188,6 +190,9 @@ void main() {
             ),
         ],
         detail: item(id).detail!.copyWith(
+          responsible: names.isEmpty
+              ? const TaskPerson(id: 'empty', name: '未设置')
+              : TaskPerson(id: 'owner', name: names.first),
           assignees: [
             for (var i = 0; i < names.length; i++)
               TaskPerson(id: '$i', name: names[i]),
@@ -232,7 +237,7 @@ void main() {
     expect(progress.maxLines, 2, reason: '进度备注是列表预览，最多两行');
     expect(progress.overflow, TextOverflow.ellipsis);
     expect(find.text('设计组'), findsOneWidget);
-    expect(find.text('采购组'), findsOneWidget);
+    expect(find.text('采购组'), findsNothing);
     expect(find.text('未设置'), findsOneWidget, reason: '无标签不显示占位；只有负责人空值仍显示未设置');
     expect(
       tester.getSize(find.byKey(const ValueKey('task-data-head'))).width,
@@ -281,7 +286,7 @@ void main() {
     await capture(tester, key, 'task-overview-feishu-table-wide-v4');
   });
 
-  testWidgets('标签与负责人余量准确显示 +n', (tester) async {
+  testWidgets('标签余量与负责人单值准确显示', (tester) async {
     final repo = Repo()
       ..read = (_) async => OverviewPage(
         items: [
@@ -292,7 +297,7 @@ void main() {
       );
     await tester.pumpWidget(host(repo));
     await tester.pumpAndSettle();
-    expect(find.text('+1'), findsNWidgets(2));
+    expect(find.text('+1'), findsOneWidget);
     expect(find.textContaining('隐藏标签三', findRichText: true), findsNothing);
     expect(find.text('第三位成员'), findsNothing);
     expect(find.text('林晓'), findsOneWidget);
@@ -684,7 +689,7 @@ void main() {
           ),
           OverviewTask(
             id: '2',
-            name: '没有正文与负责人的任务',
+            name: '没有正文的任务',
             status: TaskStatus.ongoing,
             deadline: DateTime(2026, 11, 12),
             detail: item('2').detail!.copyWith(detail: '', assignees: const []),
@@ -702,7 +707,8 @@ void main() {
     // 空值不是读取失败：没有正文显示未填写，没有关联人显示未设置；
     // 标签为空不再显示「未设置」占位。
     expect(find.text('未填写'), findsOneWidget);
-    expect(find.text('未设置'), findsOneWidget);
+    expect(find.text('设计组'), findsOneWidget);
+    expect(find.text('未设置'), findsNothing);
   });
 
   testWidgets('窄屏放大字体不横向溢出，刷新旧响应和销毁后响应不回填', (tester) async {

@@ -58,7 +58,7 @@ void main() {
       expect(
         buildView(
           status: TaskStatus.pendingReview,
-          viewerRole: TaskViewerRole.creator,
+          viewerRole: TaskViewerRole.responsible,
         ).availableActions,
         <TaskDetailAction>{TaskDetailAction.edit},
         reason: '待审核仍在审核流转中，创建者没有删除入口',
@@ -76,7 +76,7 @@ void main() {
       expect(
         buildView(
           status: TaskStatus.rejected,
-          viewerRole: TaskViewerRole.creator,
+          viewerRole: TaskViewerRole.responsible,
         ).availableActions,
         <TaskDetailAction>{TaskDetailAction.editAndResubmit},
         reason: '已驳回要先修改并重新提交，不能绕过审核直接删除',
@@ -102,7 +102,7 @@ void main() {
       expect(
         buildView(
           status: TaskStatus.ongoing,
-          viewerRole: TaskViewerRole.creator,
+          viewerRole: TaskViewerRole.responsible,
         ).availableActions,
         <TaskDetailAction>{TaskDetailAction.edit, TaskDetailAction.terminate},
       );
