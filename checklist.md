@@ -17,11 +17,15 @@
   差异：“日志附属写入与评论边界”及其历史日志场景允许删除本人评论，与 backend--comment 的所有评论不可删除冲突；backend--role-permission 仍以当天/业务日期限制引用日志写入，未统一为建后 24 小时。
   解决策略：① 推荐：评论动作统一为读取/发表，权限规格引用创建窗口及建后 24 小时编辑窗口；② 删除两处重复规则，分别引用评论规格和本规格的窗口条款。
 - [   ] backend--notification/spec.md
-- [   ] backend--role-permission/spec.md
+- [ X ] backend--role-permission/spec.md
+  差异：“任务关联参与本人判定”场景仍以普通关联满足 slf、以历史创建人满足 crt，与当前负责人唯一维护主体及本规格 crt 新定义相反；日志写入仍引用当天限制；Web 全职位登录与此前仅管理员 Web 准入口径不一致。
+  解决策略：① 推荐：任务场景改为仅当前负责人满足维护资格，日志引用建后 24 小时窗口；Web 条款按已确认的管理员准入口径统一；② 任务和日志不重复展开资格，引用所属业务规格，Web 如有更新决定先核对其明确来源再同步全部登录条款。
 - [ X ] backend--tag/spec.md
-- [   ] backend--tag-target/spec.md
+- [ X ] backend--tag-target/spec.md
 - [   ] backend--task/spec.md
-- [   ] backend--task-history/spec.md
+- [ X ] backend--task-history/spec.md
+  差异：“恢复不覆盖归属与状态”场景允许非法字段“整单不采用”，而要求正文及 backend--task 的只读字段合同要求整单拒绝，输入结果不唯一。
+  解决策略：① 推荐：统一为携带只读归属/状态字段整单返回 VALIDATION_FAILED，无字段被保存；② 场景仅引用任务写请求的只读字段拒绝合同，不保留静默忽略选项。
 - [   ] backend--task-user/spec.md
 - [   ] backend--team/spec.md
 - [   ] backend--user/spec.md
@@ -34,13 +38,15 @@
 - [ X ] frontend--admin-home/spec.md
   差异：Scope 仍称 master 只有占位页，与现有已接入真实统计的页面及同规格业务要求不符。
   解决策略：① 推荐：移除易过时的实现状态句，保留页面范围和行为；② 更新为当前实现事实，并注明对应提交。
-- [   ] frontend--admin-operation-audit/spec.md
+- [ X ] frontend--admin-operation-audit/spec.md
+  差异：页面禁止 before/after 差异或原始 JSON 的表述未区分安全快照分栏，与 frontend--admin-reference-appearance 已确认的前后快照展示及 backend--admin-audit-log 返回的安全快照衔接不清。
+  解决策略：① 推荐：允许已脱敏白名单快照的前后分栏，禁止原始请求/响应及自动差异推断；② 引用参考外观规格的快照布局，删除易误解为禁止快照本身的重复表述。
 - [   ] frontend--admin-organization/spec.md
 - [   ] frontend--admin-personnel/spec.md
 - [ X ] frontend--admin-reference-appearance/spec.md
 - [   ] frontend--admin-shell/spec.md
 - [ X ] frontend--admin-task-history/spec.md
-- [   ] frontend--client-entrypoints/spec.md
+- [ X ] frontend--client-entrypoints/spec.md
 - [   ] frontend--design-language/spec.md
 - [   ] frontend--field-ai/spec.md
 - [   ] frontend--field-calendar/spec.md
