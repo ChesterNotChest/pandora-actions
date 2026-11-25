@@ -16,10 +16,18 @@ Spec: [spec.md](spec.md)
 #### Scenario: 两个入口均可独立启动
 
 - Test/check:
-  - [X] `pandora_actions/test/entrypoints_test.dart::员工端入口 main() 可启动并渲染员工端界面`
+  - [X] `pandora_actions/test/entrypoints_test.dart::员工端入口 main() 先显示开屏，再渲染员工端界面`
   - [X] `pandora_actions/test/entrypoints_test.dart::管理端入口 main() 可启动并渲染管理端界面`
   - [X] `pandora_actions/test/entrypoints_test.dart::入口通过 RuntimeScope 注入运行时上下文，并用各自的应用根`
 - Assertion scope: 两个 main() 分别渲染 RuntimeScope + FieldApp/AdminApp，不渲染另一端；入口根分别注入各自应用。
+
+#### Scenario: 员工端启动先显示开屏并至少停留三秒
+
+- Test/check:
+  - [X] `pandora_actions/test/field/splash/field_splash_screen_test.dart::展示品牌与准备提示`
+  - [X] `pandora_actions/test/field/splash/field_splash_screen_test.dart::刚进入时还剩完整时长`
+  - [X] `pandora_actions/test/entrypoints_test.dart::员工端入口 main() 先显示开屏，再渲染员工端界面`
+- Assertion scope: 开屏先于 FieldApp 出现，2.5 秒时仍未切换，满 3 秒后才渲染 FieldApp；最短停留按时间差补齐，品牌与「正在准备…」文案可见。
 
 ### Requirement: 两套产物独立构建
 

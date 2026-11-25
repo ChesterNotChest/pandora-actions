@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pandora_actions/admin/admin_app.dart';
 import 'package:pandora_actions/core/runtime/client_endpoint.dart';
+import 'package:pandora_actions/field/splash/field_splash_screen.dart';
 import 'package:pandora_actions/core/runtime/runtime_scope.dart';
 import 'package:pandora_actions/core/theme/app_theme.dart';
 import 'package:pandora_actions/field/field_app.dart';
@@ -54,7 +55,10 @@ void main() {
       final handle = fakeRuntimeHandle();
       addTearDown(handle.dispose);
 
-      final fieldRoot = main_field.fieldAppRoot(handle);
+      final fieldRoot = main_field.fieldAppRoot(
+        handle,
+        splashMinimum: Duration.zero,
+      );
       expect(fieldRoot, isA<RuntimeScope>());
       expect((fieldRoot as RuntimeScope).handle, same(handle));
       await tester.pumpWidget(fieldRoot);
@@ -101,13 +105,17 @@ void main() {
       expect(admin.info.baseHref, '/admins/');
     });
 
-    testWidgets('员工端入口 main() 可启动并渲染员工端界面', (tester) async {
+    testWidgets('员工端入口 main() 先显示开屏，再渲染员工端界面', (tester) async {
       await main_field.main();
-      // 等待本机主题读取完成后才会挂载员工端应用。
-      for (var frame = 0; frame < 20; frame++) {
+      await tester.pump();
+
+      // 开屏先于应用出现，且至少停留 3 秒；逐帧推进避免动画时间跳变。
+      expect(find.byType(FieldSplashScreen), findsOneWidget);
+      for (var i = 0; i < 190; i++) {
         await tester.pump(const Duration(milliseconds: 16));
-        if (find.byType(FieldApp).evaluate().isNotEmpty) break;
       }
+      expect(find.byType(FieldApp), findsOneWidget);
+      await tester.pumpAndSettle();
 
       expect(find.byType(RuntimeScope), findsOneWidget);
       expect(find.byType(FieldApp), findsOneWidget);

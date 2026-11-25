@@ -5,6 +5,7 @@ import 'core/auth/auth_repository.dart';
 import 'core/auth/session_store.dart';
 import 'core/runtime/runtime.dart';
 import 'field/field_app.dart';
+import 'field/splash/field_splash_screen.dart';
 import 'field/style/field_visual_style.dart';
 import 'field/style/field_visual_style_store.dart';
 
@@ -55,29 +56,55 @@ Future<RuntimeHandle> startFieldRuntime({
 }
 
 /// 员工端应用根（运行时上下文 + 员工端外壳）。
-Widget fieldAppRoot(RuntimeHandle runtime) =>
-    RuntimeScope(handle: runtime, child: const _FieldVisualStyleRoot());
+///
+/// [splashMinimum] 是开屏最短停留时长；默认 3 秒，测试可传 [Duration.zero]。
+Widget fieldAppRoot(
+  RuntimeHandle runtime, {
+  Duration splashMinimum = fieldSplashMinimumDuration,
+}) => RuntimeScope(
+  handle: runtime,
+  child: _FieldVisualStyleRoot(splashMinimum: splashMinimum),
+);
 
 /// 生产入口持有本机偏好；FieldApp 本身仍支持无插件的程序注入。
 class _FieldVisualStyleRoot extends StatefulWidget {
-  const _FieldVisualStyleRoot();
+  const _FieldVisualStyleRoot({required this.splashMinimum});
+  final Duration splashMinimum;
   @override
   State<_FieldVisualStyleRoot> createState() => _FieldVisualStyleRootState();
 }
 
 class _FieldVisualStyleRootState extends State<_FieldVisualStyleRoot> {
   late final FieldVisualStyleController _style;
-  bool _ready = false;
+  late final DateTime _splashStartedAt;
+  bool _styleReady = false;
+  bool _splashElapsed = false;
+
   @override
   void initState() {
     super.initState();
+    _splashStartedAt = DateTime.now();
     _style = FieldVisualStyleController(
       null,
       const SecureFieldVisualStyleStore(),
     );
     _style.restore().then((_) {
-      if (mounted) setState(() => _ready = true);
+      if (mounted) setState(() => _styleReady = true);
     });
+    _waitSplashMinimum();
+  }
+
+  /// 开屏至少停留 [fieldSplashMinimumDuration]；主题恢复更慢时继续等主题。
+  Future<void> _waitSplashMinimum() async {
+    final Duration remaining = remainingSplashDelay(
+      startedAt: _splashStartedAt,
+      now: DateTime.now(),
+      minimum: widget.splashMinimum,
+    );
+    if (remaining > Duration.zero) {
+      await Future<void>.delayed(remaining);
+    }
+    if (mounted) setState(() => _splashElapsed = true);
   }
 
   @override
@@ -88,12 +115,14 @@ class _FieldVisualStyleRootState extends State<_FieldVisualStyleRoot> {
 
   @override
   Widget build(BuildContext context) {
-    if (_ready) return FieldApp(visualStyle: _style);
+    if (_styleReady && _splashElapsed) {
+      return FieldApp(visualStyle: _style);
+    }
     return MaterialApp(
       debugShowCheckedModeBanner: false,
       theme: _style.value.theme(Brightness.light),
       darkTheme: _style.value.theme(Brightness.dark),
-      home: const Scaffold(body: Center(child: Text('正在读取主题设置'))),
+      home: const FieldSplashScreen(),
     );
   }
 }
