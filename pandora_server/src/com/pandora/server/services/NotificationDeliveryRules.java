@@ -57,10 +57,21 @@ public class NotificationDeliveryRules {
         this.comments = comments;
     }
 
+    /**
+     * 开放请求的唯一当前审核人候选；非请求事件或目标不存在时为空。
+     *
+     * <p>修正编排不得遍历全部职位用户再逐个用 {@link #deliverable} 筛。请求候选
+     * 由 B 的 {@link TaskPermission#currentReviewer} 权威解析直接给出，调用方仍须
+     * 再用 {@link #deliverable} 完成资源查看与事件细筛确认。
+     */
+    public Set<Long> requestCandidateIds(Notification event) {
+        return currentRequestReviewer(event).map(Set::of).orElse(Set.of());
+    }
+
     /** 开放请求只有一个当前审核人；最终投递仍由 deliverable 校验。 */
     public Optional<Long> currentRequestReviewer(Notification event) {
-        if (event.getEventType() == null || !event.getEventType().request()
-                || TargetType.valueOf(event.getTargetType()) != TargetType.TASK) {
+        if (event == null || event.getEventType() == null || !event.getEventType().request()
+                || !TargetType.TASK.name().equals(event.getTargetType())) {
             return Optional.empty();
         }
         return tasks.findById(event.getTargetId()).flatMap(permissions::currentReviewer);

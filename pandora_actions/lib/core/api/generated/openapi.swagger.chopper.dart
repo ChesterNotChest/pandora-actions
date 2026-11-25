@@ -118,6 +118,125 @@ final class _$Openapi extends Openapi {
   }
 
   @override
+  Future<Response<ApiResponsePageResultTaskHistoryTask>>
+  _apiAdminTaskHistoryArchiveGet({
+    String? authorization,
+    String? keyword,
+    int? page,
+    int? size,
+    SwaggerMetaData swaggerMetaData = const SwaggerMetaData(
+      description: '',
+      summary: '',
+      operationId: 'archivedTasks',
+      consumes: [],
+      produces: [],
+      security: [],
+      tags: ["task-history-controller"],
+      deprecated: false,
+    ),
+  }) {
+    final Uri $url = Uri.parse('/api/admin/task-history/archive');
+    final Map<String, dynamic> $params = <String, dynamic>{
+      'keyword': keyword,
+      'page': page,
+      'size': size,
+    };
+    final Map<String, String> $headers = {
+      if (authorization != null) 'Authorization': authorization,
+    };
+    final Request $request = Request(
+      'GET',
+      $url,
+      client.baseUrl,
+      parameters: $params,
+      headers: $headers,
+      tag: swaggerMetaData,
+    );
+    return client.send<
+      ApiResponsePageResultTaskHistoryTask,
+      ApiResponsePageResultTaskHistoryTask
+    >($request);
+  }
+
+  @override
+  Future<Response<ApiResponsePageResultTaskHistoryVersion>>
+  _apiAdminTaskHistoryArchiveTaskIdVersionsGet({
+    String? authorization,
+    required int? taskId,
+    int? page,
+    int? size,
+    SwaggerMetaData swaggerMetaData = const SwaggerMetaData(
+      description: '',
+      summary: '',
+      operationId: 'archivedVersions',
+      consumes: [],
+      produces: [],
+      security: [],
+      tags: ["task-history-controller"],
+      deprecated: false,
+    ),
+  }) {
+    final Uri $url = Uri.parse(
+      '/api/admin/task-history/archive/${taskId}/versions',
+    );
+    final Map<String, dynamic> $params = <String, dynamic>{
+      'page': page,
+      'size': size,
+    };
+    final Map<String, String> $headers = {
+      if (authorization != null) 'Authorization': authorization,
+    };
+    final Request $request = Request(
+      'GET',
+      $url,
+      client.baseUrl,
+      parameters: $params,
+      headers: $headers,
+      tag: swaggerMetaData,
+    );
+    return client.send<
+      ApiResponsePageResultTaskHistoryVersion,
+      ApiResponsePageResultTaskHistoryVersion
+    >($request);
+  }
+
+  @override
+  Future<Response<ApiResponseTaskHistoryDetail>>
+  _apiAdminTaskHistoryArchiveTaskIdVersionsVersionIdGet({
+    String? authorization,
+    required int? taskId,
+    required int? versionId,
+    SwaggerMetaData swaggerMetaData = const SwaggerMetaData(
+      description: '',
+      summary: '',
+      operationId: 'archivedDetail',
+      consumes: [],
+      produces: [],
+      security: [],
+      tags: ["task-history-controller"],
+      deprecated: false,
+    ),
+  }) {
+    final Uri $url = Uri.parse(
+      '/api/admin/task-history/archive/${taskId}/versions/${versionId}',
+    );
+    final Map<String, String> $headers = {
+      if (authorization != null) 'Authorization': authorization,
+    };
+    final Request $request = Request(
+      'GET',
+      $url,
+      client.baseUrl,
+      headers: $headers,
+      tag: swaggerMetaData,
+    );
+    return client
+        .send<ApiResponseTaskHistoryDetail, ApiResponseTaskHistoryDetail>(
+          $request,
+        );
+  }
+
+  @override
   Future<Response<ApiResponseTaskHistoryDetail>>
   _apiAdminTaskHistoryTaskIdRestorePost({
     String? authorization,
@@ -202,7 +321,7 @@ final class _$Openapi extends Openapi {
     SwaggerMetaData swaggerMetaData = const SwaggerMetaData(
       description: '',
       summary: '',
-      operationId: 'detail_3',
+      operationId: 'detail_4',
       consumes: [],
       produces: [],
       security: [],
@@ -225,6 +344,92 @@ final class _$Openapi extends Openapi {
     );
     return client
         .send<ApiResponseTaskHistoryDetail, ApiResponseTaskHistoryDetail>(
+          $request,
+        );
+  }
+
+  @override
+  Future<Response<ApiResponsePageResultTaskSummaryResponse>>
+  _apiAdminTasksArchiveGet({
+    String? authorization,
+    List<String>? status,
+    String? keyword,
+    String? rangeStart,
+    String? rangeEnd,
+    int? departmentId,
+    int? creatorId,
+    int? responsibleUserId,
+    int? page,
+    int? size,
+    SwaggerMetaData swaggerMetaData = const SwaggerMetaData(
+      description: '',
+      summary: '',
+      operationId: 'list_2',
+      consumes: [],
+      produces: [],
+      security: [],
+      tags: ["admin-task-archive-controller"],
+      deprecated: false,
+    ),
+  }) {
+    final Uri $url = Uri.parse('/api/admin/tasks/archive');
+    final Map<String, dynamic> $params = <String, dynamic>{
+      'status': status,
+      'keyword': keyword,
+      'rangeStart': rangeStart,
+      'rangeEnd': rangeEnd,
+      'departmentId': departmentId,
+      'creatorId': creatorId,
+      'responsibleUserId': responsibleUserId,
+      'page': page,
+      'size': size,
+    };
+    final Map<String, String> $headers = {
+      if (authorization != null) 'Authorization': authorization,
+    };
+    final Request $request = Request(
+      'GET',
+      $url,
+      client.baseUrl,
+      parameters: $params,
+      headers: $headers,
+      tag: swaggerMetaData,
+    );
+    return client.send<
+      ApiResponsePageResultTaskSummaryResponse,
+      ApiResponsePageResultTaskSummaryResponse
+    >($request);
+  }
+
+  @override
+  Future<Response<ApiResponseTaskDetailResponse>>
+  _apiAdminTasksArchiveTaskIdGet({
+    String? authorization,
+    required int? taskId,
+    SwaggerMetaData swaggerMetaData = const SwaggerMetaData(
+      description: '',
+      summary: '',
+      operationId: 'detail_3',
+      consumes: [],
+      produces: [],
+      security: [],
+      tags: ["admin-task-archive-controller"],
+      deprecated: false,
+    ),
+  }) {
+    final Uri $url = Uri.parse('/api/admin/tasks/archive/${taskId}');
+    final Map<String, String> $headers = {
+      if (authorization != null) 'Authorization': authorization,
+    };
+    final Request $request = Request(
+      'GET',
+      $url,
+      client.baseUrl,
+      headers: $headers,
+      tag: swaggerMetaData,
+    );
+    return client
+        .send<ApiResponseTaskDetailResponse, ApiResponseTaskDetailResponse>(
           $request,
         );
   }
@@ -947,6 +1152,67 @@ final class _$Openapi extends Openapi {
   }
 
   @override
+  Future<Response<ApiResponseVoid>> _apiDepartmentsDeptIdLeaderDelete({
+    String? authorization,
+    required int? deptId,
+    SwaggerMetaData swaggerMetaData = const SwaggerMetaData(
+      description: '',
+      summary: '解除部门负责人任命',
+      operationId: 'departmentClearLeader',
+      consumes: [],
+      produces: [],
+      security: [],
+      tags: ["organization-personnel-controller"],
+      deprecated: false,
+    ),
+  }) {
+    final Uri $url = Uri.parse('/api/departments/${deptId}/leader');
+    final Map<String, String> $headers = {
+      if (authorization != null) 'Authorization': authorization,
+    };
+    final Request $request = Request(
+      'DELETE',
+      $url,
+      client.baseUrl,
+      headers: $headers,
+      tag: swaggerMetaData,
+    );
+    return client.send<ApiResponseVoid, ApiResponseVoid>($request);
+  }
+
+  @override
+  Future<Response<ApiResponseVoid>> _apiDepartmentsDeptIdLeaderPut({
+    String? authorization,
+    required int? deptId,
+    required LeaderAppointment? body,
+    SwaggerMetaData swaggerMetaData = const SwaggerMetaData(
+      description: '',
+      summary: '任命部门负责人',
+      operationId: 'departmentAppointLeader',
+      consumes: [],
+      produces: [],
+      security: [],
+      tags: ["organization-personnel-controller"],
+      deprecated: false,
+    ),
+  }) {
+    final Uri $url = Uri.parse('/api/departments/${deptId}/leader');
+    final Map<String, String> $headers = {
+      if (authorization != null) 'Authorization': authorization,
+    };
+    final $body = body;
+    final Request $request = Request(
+      'PUT',
+      $url,
+      client.baseUrl,
+      body: $body,
+      headers: $headers,
+      tag: swaggerMetaData,
+    );
+    return client.send<ApiResponseVoid, ApiResponseVoid>($request);
+  }
+
+  @override
   Future<Response<ApiResponsePageResultGoalView>> _apiGoalsGet({
     String? authorization,
     String? state,
@@ -1116,7 +1382,7 @@ final class _$Openapi extends Openapi {
     SwaggerMetaData swaggerMetaData = const SwaggerMetaData(
       description: '',
       summary: '',
-      operationId: 'disable_1',
+      operationId: 'disable',
       consumes: [],
       produces: [],
       security: [],
@@ -2187,6 +2453,8 @@ final class _$Openapi extends Openapi {
     int? associatedUserId,
     bool? mineOnly,
     bool? personalOrder,
+    int? creatorId,
+    int? responsibleUserId,
     int? page,
     int? size,
     SwaggerMetaData swaggerMetaData = const SwaggerMetaData(
@@ -2210,6 +2478,8 @@ final class _$Openapi extends Openapi {
       'associatedUserId': associatedUserId,
       'mineOnly': mineOnly,
       'personalOrder': personalOrder,
+      'creatorId': creatorId,
+      'responsibleUserId': responsibleUserId,
       'page': page,
       'size': size,
     };
@@ -2674,7 +2944,7 @@ final class _$Openapi extends Openapi {
     required int? taskId,
     required TaskReviewRequest? body,
     SwaggerMetaData swaggerMetaData = const SwaggerMetaData(
-      description: 'PENDING_REVIEW 接受进入 IN_PROGRESS，驳回进入 REJECTED；TO_BE_CLOSED 接受进入 CLOSED 并记录完成时间，驳回恢复 IN_PROGRESS。',
+      description: 'PENDING_REVIEW 接受进入 IN_PROGRESS，驳回进入 REJECTED；TO_BE_CLOSED 接受进入 CLOSED 并记录完成时间，驳回恢复 IN_PROGRESS。仅当前唯一审核人可执行。',
       summary: '审核任务或关闭申请',
       operationId: 'review',
       consumes: [],
@@ -2708,9 +2978,8 @@ final class _$Openapi extends Openapi {
     String? authorization,
     required int? taskId,
     SwaggerMetaData swaggerMetaData = const SwaggerMetaData(
-      description:
-          '仅创建者可将 IN_PROGRESS 转为 TO_BE_CLOSED，不记录完成时间；由严格上级通过 review 审核。',
-      summary: '申请关闭任务',
+      description: '仅当前负责人可将 IN_PROGRESS 转为 TO_BE_CLOSED；实际操作者就是当前审核人时直接完成。',
+      summary: '申请验收任务',
       operationId: 'terminate',
       consumes: [],
       produces: [],
@@ -2928,98 +3197,21 @@ final class _$Openapi extends Openapi {
   }
 
   @override
-  Future<Response<ApiResponsePageResultUserTeamRelationResponse>>
-  _apiTeamsTeamIdMembersGet({
+  Future<Response<ApiResponseVoid>> _apiTeamsTeamIdLeaderDelete({
     String? authorization,
     required int? teamId,
-    int? page,
-    int? size,
     SwaggerMetaData swaggerMetaData = const SwaggerMetaData(
       description: '',
-      summary: '',
-      operationId: 'members',
+      summary: '解除团队负责人任命',
+      operationId: 'teamClearLeader',
       consumes: [],
       produces: [],
       security: [],
-      tags: ["user-team-controller"],
+      tags: ["organization-personnel-controller"],
       deprecated: false,
     ),
   }) {
-    final Uri $url = Uri.parse('/api/teams/${teamId}/members');
-    final Map<String, dynamic> $params = <String, dynamic>{
-      'page': page,
-      'size': size,
-    };
-    final Map<String, String> $headers = {
-      if (authorization != null) 'Authorization': authorization,
-    };
-    final Request $request = Request(
-      'GET',
-      $url,
-      client.baseUrl,
-      parameters: $params,
-      headers: $headers,
-      tag: swaggerMetaData,
-    );
-    return client.send<
-      ApiResponsePageResultUserTeamRelationResponse,
-      ApiResponsePageResultUserTeamRelationResponse
-    >($request);
-  }
-
-  @override
-  Future<Response<ApiResponseUserTeamRelationResponse>>
-  _apiTeamsTeamIdMembersPost({
-    String? authorization,
-    required int? teamId,
-    required UserTeamMemberRequest? body,
-    SwaggerMetaData swaggerMetaData = const SwaggerMetaData(
-      description: '',
-      summary: '',
-      operationId: 'addMember',
-      consumes: [],
-      produces: [],
-      security: [],
-      tags: ["user-team-controller"],
-      deprecated: false,
-    ),
-  }) {
-    final Uri $url = Uri.parse('/api/teams/${teamId}/members');
-    final Map<String, String> $headers = {
-      if (authorization != null) 'Authorization': authorization,
-    };
-    final $body = body;
-    final Request $request = Request(
-      'POST',
-      $url,
-      client.baseUrl,
-      body: $body,
-      headers: $headers,
-      tag: swaggerMetaData,
-    );
-    return client.send<
-      ApiResponseUserTeamRelationResponse,
-      ApiResponseUserTeamRelationResponse
-    >($request);
-  }
-
-  @override
-  Future<Response<ApiResponseVoid>> _apiTeamsTeamIdMembersUserIdDelete({
-    String? authorization,
-    required int? teamId,
-    required int? userId,
-    SwaggerMetaData swaggerMetaData = const SwaggerMetaData(
-      description: '',
-      summary: '',
-      operationId: 'removeMember',
-      consumes: [],
-      produces: [],
-      security: [],
-      tags: ["user-team-controller"],
-      deprecated: false,
-    ),
-  }) {
-    final Uri $url = Uri.parse('/api/teams/${teamId}/members/${userId}');
+    final Uri $url = Uri.parse('/api/teams/${teamId}/leader');
     final Map<String, String> $headers = {
       if (authorization != null) 'Authorization': authorization,
     };
@@ -3034,110 +3226,35 @@ final class _$Openapi extends Openapi {
   }
 
   @override
-  Future<Response<ApiResponseVoid>> _apiUserDepartmentsDelete({
+  Future<Response<ApiResponseVoid>> _apiTeamsTeamIdLeaderPut({
     String? authorization,
-    int? userId,
-    int? deptId,
+    required int? teamId,
+    required LeaderAppointment? body,
     SwaggerMetaData swaggerMetaData = const SwaggerMetaData(
       description: '',
-      summary: '移除用户—部门关系',
-      operationId: 'userDepartmentRemove',
+      summary: '任命团队负责人',
+      operationId: 'teamAppointLeader',
       consumes: [],
       produces: [],
       security: [],
-      tags: ["用户—部门关系"],
+      tags: ["organization-personnel-controller"],
       deprecated: false,
     ),
   }) {
-    final Uri $url = Uri.parse('/api/user-departments');
-    final Map<String, dynamic> $params = <String, dynamic>{
-      'userId': userId,
-      'deptId': deptId,
-    };
-    final Map<String, String> $headers = {
-      if (authorization != null) 'Authorization': authorization,
-    };
-    final Request $request = Request(
-      'DELETE',
-      $url,
-      client.baseUrl,
-      parameters: $params,
-      headers: $headers,
-      tag: swaggerMetaData,
-    );
-    return client.send<ApiResponseVoid, ApiResponseVoid>($request);
-  }
-
-  @override
-  Future<Response<ApiResponseListUserDepartmentEntry>> _apiUserDepartmentsGet({
-    String? authorization,
-    int? userId,
-    int? deptId,
-    SwaggerMetaData swaggerMetaData = const SwaggerMetaData(
-      description: '',
-      summary: '按任一端读取用户—部门关系集合',
-      operationId: 'userDepartmentRead',
-      consumes: [],
-      produces: [],
-      security: [],
-      tags: ["用户—部门关系"],
-      deprecated: false,
-    ),
-  }) {
-    final Uri $url = Uri.parse('/api/user-departments');
-    final Map<String, dynamic> $params = <String, dynamic>{
-      'userId': userId,
-      'deptId': deptId,
-    };
-    final Map<String, String> $headers = {
-      if (authorization != null) 'Authorization': authorization,
-    };
-    final Request $request = Request(
-      'GET',
-      $url,
-      client.baseUrl,
-      parameters: $params,
-      headers: $headers,
-      tag: swaggerMetaData,
-    );
-    return client.send<
-      ApiResponseListUserDepartmentEntry,
-      ApiResponseListUserDepartmentEntry
-    >($request);
-  }
-
-  @override
-  Future<Response<ApiResponseUserDepartmentEntry>> _apiUserDepartmentsPost({
-    String? authorization,
-    required CreateUserDepartmentRequest? body,
-    SwaggerMetaData swaggerMetaData = const SwaggerMetaData(
-      description: '',
-      summary: '新增用户—部门关系',
-      operationId: 'userDepartmentAdd',
-      consumes: [],
-      produces: [],
-      security: [],
-      tags: ["用户—部门关系"],
-      deprecated: false,
-    ),
-  }) {
-    final Uri $url = Uri.parse('/api/user-departments');
+    final Uri $url = Uri.parse('/api/teams/${teamId}/leader');
     final Map<String, String> $headers = {
       if (authorization != null) 'Authorization': authorization,
     };
     final $body = body;
     final Request $request = Request(
-      'POST',
+      'PUT',
       $url,
       client.baseUrl,
       body: $body,
       headers: $headers,
       tag: swaggerMetaData,
     );
-    return client
-        .send<ApiResponseUserDepartmentEntry, ApiResponseUserDepartmentEntry>(
-          $request,
-        );
+    return client.send<ApiResponseVoid, ApiResponseVoid>($request);
   }
 
   @override
@@ -3147,6 +3264,9 @@ final class _$Openapi extends Openapi {
     int? size,
     String? status,
     String? keyword,
+    int? departmentId,
+    int? teamId,
+    bool? pool,
     SwaggerMetaData swaggerMetaData = const SwaggerMetaData(
       description: '',
       summary: '',
@@ -3164,6 +3284,9 @@ final class _$Openapi extends Openapi {
       'size': size,
       'status': status,
       'keyword': keyword,
+      'departmentId': departmentId,
+      'teamId': teamId,
+      'pool': pool,
     };
     final Map<String, String> $headers = {
       if (authorization != null) 'Authorization': authorization,
@@ -3339,13 +3462,78 @@ final class _$Openapi extends Openapi {
   }
 
   @override
+  Future<Response<ApiResponseAffiliation>> _apiUsersUserIdDepartmentDelete({
+    String? authorization,
+    required int? userId,
+    SwaggerMetaData swaggerMetaData = const SwaggerMetaData(
+      description: '',
+      summary: '清空组织归属回员工池',
+      operationId: 'userClearDepartment',
+      consumes: [],
+      produces: [],
+      security: [],
+      tags: ["organization-personnel-controller"],
+      deprecated: false,
+    ),
+  }) {
+    final Uri $url = Uri.parse('/api/users/${userId}/department');
+    final Map<String, String> $headers = {
+      if (authorization != null) 'Authorization': authorization,
+    };
+    final Request $request = Request(
+      'DELETE',
+      $url,
+      client.baseUrl,
+      headers: $headers,
+      tag: swaggerMetaData,
+    );
+    return client.send<ApiResponseAffiliation, ApiResponseAffiliation>(
+      $request,
+    );
+  }
+
+  @override
+  Future<Response<ApiResponseAffiliation>> _apiUsersUserIdDepartmentPut({
+    String? authorization,
+    required int? userId,
+    required DepartmentAssignment? body,
+    SwaggerMetaData swaggerMetaData = const SwaggerMetaData(
+      description: '',
+      summary: '分配到部门直属普通成员栈',
+      operationId: 'userAssignDepartment',
+      consumes: [],
+      produces: [],
+      security: [],
+      tags: ["organization-personnel-controller"],
+      deprecated: false,
+    ),
+  }) {
+    final Uri $url = Uri.parse('/api/users/${userId}/department');
+    final Map<String, String> $headers = {
+      if (authorization != null) 'Authorization': authorization,
+    };
+    final $body = body;
+    final Request $request = Request(
+      'PUT',
+      $url,
+      client.baseUrl,
+      body: $body,
+      headers: $headers,
+      tag: swaggerMetaData,
+    );
+    return client.send<ApiResponseAffiliation, ApiResponseAffiliation>(
+      $request,
+    );
+  }
+
+  @override
   Future<Response<ApiResponseVoid>> _apiUsersUserIdDisablePost({
     String? authorization,
     required int? userId,
     SwaggerMetaData swaggerMetaData = const SwaggerMetaData(
       description: '',
       summary: '',
-      operationId: 'disable_2',
+      operationId: 'disable_1',
       consumes: [],
       produces: [],
       security: [],
@@ -3401,42 +3589,96 @@ final class _$Openapi extends Openapi {
   }
 
   @override
-  Future<Response<ApiResponsePageResultUserTeamRelationResponse>>
-  _apiUsersUserIdTeamsGet({
+  Future<Response<ApiResponseVoid>> _apiUsersUserIdRestorePost({
     String? authorization,
     required int? userId,
-    int? page,
-    int? size,
     SwaggerMetaData swaggerMetaData = const SwaggerMetaData(
       description: '',
-      summary: '',
-      operationId: 'teams',
+      summary: '复职并清空组织归属回员工池',
+      operationId: 'userRestore',
       consumes: [],
       produces: [],
       security: [],
-      tags: ["user-team-controller"],
+      tags: ["organization-personnel-controller"],
       deprecated: false,
     ),
   }) {
-    final Uri $url = Uri.parse('/api/users/${userId}/teams');
-    final Map<String, dynamic> $params = <String, dynamic>{
-      'page': page,
-      'size': size,
-    };
+    final Uri $url = Uri.parse('/api/users/${userId}/restore');
     final Map<String, String> $headers = {
       if (authorization != null) 'Authorization': authorization,
     };
     final Request $request = Request(
-      'GET',
+      'POST',
       $url,
       client.baseUrl,
-      parameters: $params,
       headers: $headers,
       tag: swaggerMetaData,
     );
-    return client.send<
-      ApiResponsePageResultUserTeamRelationResponse,
-      ApiResponsePageResultUserTeamRelationResponse
-    >($request);
+    return client.send<ApiResponseVoid, ApiResponseVoid>($request);
+  }
+
+  @override
+  Future<Response<ApiResponseAffiliation>> _apiUsersUserIdTeamDelete({
+    String? authorization,
+    required int? userId,
+    SwaggerMetaData swaggerMetaData = const SwaggerMetaData(
+      description: '',
+      summary: '移除团队归属保留部门',
+      operationId: 'userClearTeam',
+      consumes: [],
+      produces: [],
+      security: [],
+      tags: ["organization-personnel-controller"],
+      deprecated: false,
+    ),
+  }) {
+    final Uri $url = Uri.parse('/api/users/${userId}/team');
+    final Map<String, String> $headers = {
+      if (authorization != null) 'Authorization': authorization,
+    };
+    final Request $request = Request(
+      'DELETE',
+      $url,
+      client.baseUrl,
+      headers: $headers,
+      tag: swaggerMetaData,
+    );
+    return client.send<ApiResponseAffiliation, ApiResponseAffiliation>(
+      $request,
+    );
+  }
+
+  @override
+  Future<Response<ApiResponseAffiliation>> _apiUsersUserIdTeamPut({
+    String? authorization,
+    required int? userId,
+    required TeamAssignment? body,
+    SwaggerMetaData swaggerMetaData = const SwaggerMetaData(
+      description: '',
+      summary: '分配到团队普通成员栈',
+      operationId: 'userAssignTeam',
+      consumes: [],
+      produces: [],
+      security: [],
+      tags: ["organization-personnel-controller"],
+      deprecated: false,
+    ),
+  }) {
+    final Uri $url = Uri.parse('/api/users/${userId}/team');
+    final Map<String, String> $headers = {
+      if (authorization != null) 'Authorization': authorization,
+    };
+    final $body = body;
+    final Request $request = Request(
+      'PUT',
+      $url,
+      client.baseUrl,
+      body: $body,
+      headers: $headers,
+      tag: swaggerMetaData,
+    );
+    return client.send<ApiResponseAffiliation, ApiResponseAffiliation>(
+      $request,
+    );
   }
 }

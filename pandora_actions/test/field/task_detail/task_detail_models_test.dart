@@ -104,10 +104,7 @@ void main() {
           status: TaskStatus.ongoing,
           viewerRole: TaskViewerRole.creator,
         ).availableActions,
-        <TaskDetailAction>{
-          TaskDetailAction.edit,
-          TaskDetailAction.terminate,
-        },
+        <TaskDetailAction>{TaskDetailAction.edit, TaskDetailAction.terminate},
       );
       expect(
         buildView(
@@ -118,7 +115,7 @@ void main() {
       );
     });
 
-    test('已关闭对任何角色都只读，没有编辑、重提、终止或删除', () {
+    test('已关闭不能重提、终止或删除', () {
       for (final TaskViewerRole role in TaskViewerRole.values) {
         final Set<TaskDetailAction> actions = buildView(
           status: TaskStatus.closed,
@@ -133,6 +130,7 @@ void main() {
           isEmpty,
           reason: '已关闭任务对 $role 不能编辑、重提或终止',
         );
+        expect(actions, isEmpty, reason: '已关闭任务没有独立删除入口');
       }
     });
 

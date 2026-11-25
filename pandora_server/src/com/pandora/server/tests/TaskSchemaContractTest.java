@@ -527,6 +527,20 @@ class TaskSchemaContractTest {
                 "repositories/UserTeamUpsertRepository.java",
                 "repositories/UserTeamUpsertRepositoryImpl.java");
         List<String> failures = new ArrayList<>();
+        Set<String> expectedRepositories = new LinkedHashSet<>(
+                target.values().stream()
+                        .map(files -> Path.of(files.get(1)).getFileName().toString()).toList());
+        expectedRepositories.addAll(Set.of(
+                "LogicalRepository.java", "package-info.java",
+                "OrganizationWriteGuardRepository.java"));
+        Set<String> actualRepositories = new LinkedHashSet<>();
+        try (var paths = Files.list(Path.of("src/com/pandora/server/repositories"))) {
+            paths.filter(file -> file.toString().endsWith(".java"))
+                    .forEach(file -> actualRepositories.add(file.getFileName().toString()));
+        }
+        assertEquals(expectedRepositories, actualRepositories,
+                "repositories 目录必须是一表一仓储，另仅允许既有基础设施文件；"
+                        + "不得新增无对应表的业务查询仓储");
         for (String file : retired) {
             if (Files.exists(Path.of("src/com/pandora/server", file))) {
                 failures.add("旧文件仍存在：" + file);

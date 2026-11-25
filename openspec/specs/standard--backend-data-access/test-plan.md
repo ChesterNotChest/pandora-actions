@@ -57,22 +57,23 @@ Mapping only. `[X]` 表示对应测试已核对存在；`[ ]` 表示尚无确认
 #### Scenario: 一一对应
 
 - Test/check:
-  - [ ] 无自动化检查
-- Assertion scope: 暂无。
-- Coverage note: `schema/` 下每个实体对应一张表的约定靠评审，仓库没有结构扫描。
+  - [X] pandora_server/src/com/pandora/server/tests/TaskSchemaContractTest.java::activeTablesHaveEntityAndRepository
+- Assertion scope: 计划断言：每张当前表都有且仅有一个对应的仓储文件与实体文件；已退役的 `user_department`/`user_team` 不在当前表清单，也不得要求实体/仓储文件
+- Coverage note: 文件对应由 activeTablesHaveEntityAndRepository 的 24 表断言覆盖；嵌套 TaskHomeMappingSqliteTest 读取 V24 列。旧 UserDepartment/UserTeam 对象已从当前模型退役，执行结果留在 review.md。
 
 #### Scenario: 关联表不例外
 
 - Test/check:
-  - [ ] 无自动化检查
-- Assertion scope: 暂无。
-- Coverage note: `UserDepartment`、`TaskUser` 等关联表单独成文件，同样只有评审保证。
+  - [X] pandora_server/src/com/pandora/server/tests/TaskSchemaContractTest.java::activeTablesHaveEntityAndRepository
+- Assertion scope: 计划断言：它们各自有独立的仓储与实体文件（如 `task_user`），未被并入两侧任何一方；已退役关联表不得作为当前反例保留文件
+- Coverage note: 文件对应由 activeTablesHaveEntityAndRepository 的 24 表断言覆盖；嵌套 TaskHomeMappingSqliteTest 读取 V24 列。旧 UserDepartment/UserTeam 对象已从当前模型退役，执行结果留在 review.md。
 
 #### Scenario: 不承载单表访问的文件不是例外
 
 - Test/check:
-  - [ ] 无自动化检查
-- Assertion scope: 暂无。
+  - [X] pandora_server/src/com/pandora/server/tests/TaskSchemaContractTest.java::activeTablesHaveEntityAndRepository
+- Assertion scope: 计划断言：只有基类（如 `LogicalRepository`）与 `package-info` 这类基础设施文件；旧 `UserDepartment*`/`UserTeam*` 仓储文件不存在
+- Coverage note: 文件对应由 activeTablesHaveEntityAndRepository 的 24 表断言覆盖；嵌套 TaskHomeMappingSqliteTest 读取 V24 列。旧 UserDepartment/UserTeam 对象已从当前模型退役，执行结果留在 review.md。
 
 ### Requirement: 表结构由版本化迁移脚本演进
 
@@ -116,3 +117,33 @@ Mapping only. `[X]` 表示对应测试已核对存在；`[ ]` 表示尚无确认
 - Test/check:
   - [X] pandora_server/src/com/pandora/server/tests/DepartmentControllerTest.java::detailCarriesLeaderName
 - Assertion scope: 单对象读取返回该场景的详细字段，与集合摘要区分。
+
+### Requirement: 任务普通与归档 getter 分离
+
+#### Scenario: 普通仓储不能读到归档任务
+
+- Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/TaskRepositoryQueryContractTest.java::normalAndArchiveGettersHaveDisjointScopes
+  - [X] pandora_server/src/com/pandora/server/tests/TaskClosedLifecycleSqliteTest.java::archivedCollectionFiltersDepartmentBeforePagingAndHasNoSideEffects
+- Assertion scope: 计划断言：所有普通 getter 均排除所属部门已删除的任务，包含管理员使用普通查询的情况；团队删除或任务完成本身不构成归档
+
+#### Scenario: 管理员归档查询身份校验
+
+- Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/TaskApiTest.java::adminArchiveDetailUsesReadOnlyServiceProjection
+  - [X] pandora_server/src/com/pandora/server/tests/TaskApiTest.java::archiveRejectsNonAdministratorAtServiceBoundary
+- Assertion scope: 计划断言：在读取归档任务前拒绝；只有真实管理员身份可调用，不能由自报角色或普通任务权限代替
+
+#### Scenario: 归档 getter 只返回派生归档任务
+
+- Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/TaskRepositoryQueryContractTest.java::normalAndArchiveGettersHaveDisjointScopes
+  - [X] pandora_server/src/com/pandora/server/tests/TaskClosedLifecycleSqliteTest.java::archivedCollectionFiltersDepartmentBeforePagingAndHasNoSideEffects
+- Assertion scope: 计划断言：集合及计数只包含所属部门已逻辑删除的归档任务，单项查询不返回普通任务；团队删除和任务完成均不使任务进入归档结果
+
+#### Scenario: 归档只读结果不进入自动工作
+
+- Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/TaskArchiveWriteSerializationMysqlTest.java::departmentArchiveSerializesTaskWrites
+  - [X] pandora_server/src/com/pandora/server/tests/TaskClosedLifecycleSqliteTest.java::archivedTaskOnlyUsesAdministratorReadProjection
+- Assertion scope: 计划断言：不调用普通任务 getter 或返回可继续写入的任务实体，不触发顺延、审核、通知或其他自动写工作；自动工作调用链不能反向使用归档 getter

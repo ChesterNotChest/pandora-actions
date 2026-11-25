@@ -2,11 +2,14 @@ package com.pandora.server.tests;
 
 import com.pandora.server.repositories.NotificationUserRepository;
 import com.pandora.server.repositories.TaskRepository;
+import com.pandora.server.requests.TaskCreateRequest;
 import com.pandora.server.requests.TaskReviewRequest.ReviewDecision;
 import com.pandora.server.schema.*;
 import com.pandora.server.services.*;
 import java.util.*;
 import java.util.concurrent.*;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -36,10 +39,17 @@ class NotificationMysqlTest {
     @Autowired TagService tags;
     @Autowired TaskRepository taskRepository;
     @MockitoSpyBean NotificationUserRepository recipients;
+    private Integer departmentId;
+    @BeforeEach void enableDatabaseIdentities() {
+        users.enableDatabaseIdentities(jdbc);
+        users.enableSingleFounder();
+        departmentId = users.ensureTestDepartment();
+    }
+    @AfterEach void cleanupDatabaseIdentities() { users.cleanupDatabase(); }
 
     @Test void mergedAssigneeAndTagEditsPublishNewRequestsOnlyForRealReopen() {
         var owner=users.create(Role.EMPLOYEE);
-        var reviewer=users.create(Role.ADMIN);
+        var reviewer=users.create(Role.FOUNDER);
         var founder=users.create(Role.FOUNDER);
         var member=users.create(Role.EMPLOYEE);
         TestDatabaseFixtures.upsertUser(jdbc,member.id(),"merge-notice-"+member.id(),"member","员工");
@@ -65,8 +75,8 @@ class NotificationMysqlTest {
     }
 
     @Test void journalCommentPersistsOriginalTargetAndNeverNeedsProcessing() {
-        var owner=users.create(Role.EMPLOYEE);
-        var commenter=users.create(Role.FOUNDER);
+        var owner=users.create(Role.ADMIN);
+        var commenter=users.create(Role.ADMIN);
         long journal=journals.save(owner,owner.id(),dates.today(),"journal body").id();
         var comment=comments.create(commenter,new com.pandora.server.requests.CommentWrite(TargetType.JOURNAL,journal,"journal comment"));
         long event=jdbc.queryForObject("select id from notification where target_type='JOURNAL' and target_id=? and comment_id=?",Long.class,journal,comment.commentId());
@@ -82,8 +92,8 @@ class NotificationMysqlTest {
         var owner=users.create(Role.EMPLOYEE);
         var member=users.create(Role.EMPLOYEE);
         TestDatabaseFixtures.upsertUser(jdbc,member.id(),"notice-member-"+member.id(),"member","员工");
-        long task=tasks.create(owner.id(),TaskFixture.createRequest("assignment-"+UUID.randomUUID(),
-                TaskFixture.at(1),TaskFixture.at(5),List.of(member.id()))).task().id();
+        long task=create(owner.id(),TaskFixture.createRequest("assignment-"+UUID.randomUUID(),
+                TaskFixture.at(1),TaskFixture.at(5),List.of(member.id())));
         long request=request(task);
         long event=jdbc.queryForObject("select id from notification where target_id=? and event_type='TASK_ASSIGNED'",Long.class,task);
         assertTrue(notices.detail(member.id(),event).canVisitTarget());
@@ -99,8 +109,9 @@ class NotificationMysqlTest {
     @Test void lateEligibleReviewerProcessesWithoutBackfilledRequestRecipient() {
         var owner=users.create(Role.EMPLOYEE);
         long task=create(owner.id()), request=request(task);
-        // 该审核人在请求发出后才获得管理员资格，旧请求没有他的收件关系。
-        var lateReviewer=users.create(Role.ADMIN);
+        // 先由创始人兜底发请求；随后仅把 owner 放进新团队长的真实组织事实，不触发修正端口。
+        var lateReviewer=users.create(Role.TEAM_LEAD);
+        users.manage(lateReviewer, owner);
         assertEquals(0,jdbc.queryForObject("select count(*) from notification_user where notification_id=? and user_id=?",
                 Integer.class,request,lateReviewer.id()));
 
@@ -121,8 +132,8 @@ class NotificationMysqlTest {
 
     @Test void closedTaskCommentCreatesReadOnlyNotificationWithoutMutatingTask() {
         var owner=users.create(Role.EMPLOYEE);
-        var reviewer=users.create(Role.ADMIN);
-        var commenter=users.create(Role.ADMIN);
+        var reviewer=users.create(Role.FOUNDER);
+        var commenter=users.create(Role.FOUNDER);
         long task=create(owner.id()), request=request(task);
         tasks.review(reviewer.id(),task,ReviewDecision.ACCEPT,request);
         tasks.terminate(owner.id(),task);
@@ -148,7 +159,7 @@ class NotificationMysqlTest {
 
     @Test void rejectResubmitAndCloseCyclesKeepDistinctSharedRequests() {
         var owner=users.create(Role.EMPLOYEE);
-        var reviewer=users.create(Role.ADMIN);
+        var reviewer=users.create(Role.FOUNDER);
         long task=create(owner.id()), first=request(task);
         assertEquals(0,countEvent(task,"TASK_REVIEW_APPROVED"));
         tasks.review(reviewer.id(),task,ReviewDecision.REJECT,first);
@@ -181,7 +192,7 @@ class NotificationMysqlTest {
 
     @Test void taskCommentPersistsRecipientsWithoutChangingOpenRequest() {
         var owner=users.create(Role.EMPLOYEE);
-        var commenter=users.create(Role.ADMIN);
+        var commenter=users.create(Role.FOUNDER);
         long task=create(owner.id()), request=request(task);
         long revision=jdbc.queryForObject("select notification_revision from task where id=?",Long.class,task);
         var comment=comments.create(commenter,new com.pandora.server.requests.CommentWrite(TargetType.TASK,task,"comment notification"));
@@ -200,7 +211,7 @@ class NotificationMysqlTest {
 
     @Test void contentEditRequestsReviewWithoutPrematureApproval() {
         var owner=users.create(Role.EMPLOYEE);
-        var reviewer=users.create(Role.ADMIN);
+        var reviewer=users.create(Role.FOUNDER);
         long task=create(owner.id());
         long first=request(task);
         tasks.review(reviewer.id(),task,ReviewDecision.ACCEPT,first);
@@ -222,7 +233,7 @@ class NotificationMysqlTest {
 
     @Test void manualReviewWithoutRequestKeepsProcessorMetadata() {
         var owner=users.create(Role.EMPLOYEE);
-        var reviewer=users.create(Role.ADMIN);
+        var reviewer=users.create(Role.FOUNDER);
         long task=create(owner.id());
         jdbc.update("update task set active_request_notification_id=null where id=?",task);
         tasks.review(reviewer.id(),task,ReviewDecision.ACCEPT);
@@ -236,9 +247,9 @@ class NotificationMysqlTest {
     }
 
     @Test void automaticManualAndLegacyResultsPreserveRealProcessorMetadata() {
-        var autoOwner=users.create(Role.ADMIN);
-        long autoTask=tasks.create(autoOwner.id(),TaskFixture.createRequest("auto-meta-"+UUID.randomUUID(),
-                TaskFixture.at(1),TaskFixture.at(5))).task().id();
+        var autoOwner=users.create(Role.FOUNDER);
+        long autoTask=create(autoOwner.id(),TaskFixture.createRequest("auto-meta-"+UUID.randomUUID(),
+                TaskFixture.at(1),TaskFixture.at(5)));
         long autoEvent=latestEvent(autoTask,"TASK_REVIEW_APPROVED");
         var autoDetail=notices.detail(autoOwner.id(),autoEvent);
         assertEquals(Notification.AUTOMATIC_APPROVAL_REASON,autoDetail.resolutionReason());
@@ -248,11 +259,11 @@ class NotificationMysqlTest {
         assertFalse(autoDetail.canProcess());
 
         var manualOwner=users.create(Role.EMPLOYEE);
-        var reviewer=users.create(Role.ADMIN);
+        var reviewer=users.create(Role.FOUNDER);
         var member=users.create(Role.EMPLOYEE);
         TestDatabaseFixtures.upsertUser(jdbc,member.id(),"manual-meta-"+member.id(),"member","员工");
-        long manualTask=tasks.create(manualOwner.id(),TaskFixture.createRequest("manual-meta-"+UUID.randomUUID(),
-                TaskFixture.at(1),TaskFixture.at(5),List.of(member.id()))).task().id();
+        long manualTask=create(manualOwner.id(),TaskFixture.createRequest("manual-meta-"+UUID.randomUUID(),
+                TaskFixture.at(1),TaskFixture.at(5),List.of(member.id())));
         jdbc.update("update task set active_request_notification_id=null where id=?",manualTask);
         tasks.review(reviewer.id(),manualTask,ReviewDecision.ACCEPT);
         long manualEvent=latestEvent(manualTask,"TASK_REVIEW_APPROVED");
@@ -264,7 +275,7 @@ class NotificationMysqlTest {
         assertFalse(manualDetail.canProcess());
 
         var legacyOwner=users.create(Role.EMPLOYEE);
-        var legacyReviewer=users.create(Role.ADMIN);
+        var legacyReviewer=users.create(Role.FOUNDER);
         long legacyTask=create(legacyOwner.id());
         long legacyRequest=request(legacyTask);
         tasks.review(legacyReviewer.id(),legacyTask,ReviewDecision.ACCEPT,legacyRequest);
@@ -287,12 +298,12 @@ class NotificationMysqlTest {
     }
 
     @Test void exemptCreationApprovesAfterInitialAssigneesAreSaved() {
-        var owner=users.create(Role.ADMIN);
+        var owner=users.create(Role.FOUNDER);
         var member=users.create(Role.EMPLOYEE);
         TestDatabaseFixtures.upsertUser(jdbc,member.id(),"exempt-create-"+member.id(),"member","员工");
         String name="exempt-create-"+UUID.randomUUID();
-        long task=tasks.create(owner.id(),TaskFixture.createRequest(name,TaskFixture.at(1),
-                TaskFixture.at(5),List.of(member.id()))).task().id();
+        long task=create(owner.id(),TaskFixture.createRequest(name,TaskFixture.at(1),
+                TaskFixture.at(5),List.of(member.id())));
         assertEquals(TaskStatus.IN_PROGRESS,tasks.detail(owner.id(),task).status());
         assertEquals(0,countEvent(task,"TASK_REVIEW_REQUESTED"));
         assertEquals(0,countEvent(task,"TASK_CONTENT_UPDATED"));
@@ -304,15 +315,15 @@ class NotificationMysqlTest {
     }
 
     @Test void exemptContentAssigneeAndTagEditsEachApproveOnce() {
-        var owner=users.create(Role.ADMIN);
+        var owner=users.create(Role.FOUNDER);
         var member=users.create(Role.EMPLOYEE);
         var added=users.create(Role.EMPLOYEE);
         var founder=users.create(Role.FOUNDER);
         TestDatabaseFixtures.upsertUser(jdbc,member.id(),"exempt-member-"+member.id(),"member","员工");
         TestDatabaseFixtures.upsertUser(jdbc,added.id(),"exempt-added-"+added.id(),"added","员工");
         String name="exempt-edits-"+UUID.randomUUID();
-        long task=tasks.create(owner.id(),TaskFixture.createRequest(name,TaskFixture.at(1),
-                TaskFixture.at(5),List.of(member.id()))).task().id();
+        long task=create(owner.id(),TaskFixture.createRequest(name,TaskFixture.at(1),
+                TaskFixture.at(5),List.of(member.id())));
         assertEquals(1,countEvent(task,"TASK_REVIEW_APPROVED"));
 
         tasks.edit(owner.id(),task,TaskFixture.editRequest(name+"-v2",TaskFixture.at(1),TaskFixture.at(5)));
@@ -331,13 +342,13 @@ class NotificationMysqlTest {
     }
 
     @Test void exemptNoOpContentAssigneeAndTagEditsDoNotNotify() {
-        var owner=users.create(Role.ADMIN);
+        var owner=users.create(Role.FOUNDER);
         var member=users.create(Role.EMPLOYEE);
         var founder=users.create(Role.FOUNDER);
         TestDatabaseFixtures.upsertUser(jdbc,member.id(),"exempt-noop-"+member.id(),"member","员工");
         String name="exempt-noop-"+UUID.randomUUID();
-        long task=tasks.create(owner.id(),TaskFixture.createRequest(name,TaskFixture.at(1),
-                TaskFixture.at(5),List.of(member.id()))).task().id();
+        long task=create(owner.id(),TaskFixture.createRequest(name,TaskFixture.at(1),
+                TaskFixture.at(5),List.of(member.id())));
         var tag=tags.create(founder,new com.pandora.server.requests.TagWrite("exempt-noop-tag-"+UUID.randomUUID(),"#123456"));
         tags.mark(owner,TargetType.TASK,task,tag.tagId(),true);
         long approvals=countEvent(task,"TASK_REVIEW_APPROVED");
@@ -353,11 +364,11 @@ class NotificationMysqlTest {
 
     @Test void exemptResubmissionApprovesWithoutReopeningOldRequest() {
         var owner=users.create(Role.EMPLOYEE);
-        var reviewer=users.create(Role.ADMIN);
+        var reviewer=users.create(Role.FOUNDER);
         long task=create(owner.id()), first=request(task);
         String name=tasks.detail(owner.id(),task).name();
         tasks.review(reviewer.id(),task,ReviewDecision.REJECT,first);
-        users.role(owner.id(),Role.ADMIN);
+        users.role(owner.id(),Role.FOUNDER);
         tasks.resubmit(owner.id(),task,TaskFixture.editRequest(name,TaskFixture.at(1),TaskFixture.at(5)));
         assertEquals(TaskStatus.IN_PROGRESS,tasks.detail(owner.id(),task).status());
         assertEquals(1,countEvent(task,"TASK_REVIEW_APPROVED"));
@@ -375,13 +386,13 @@ class NotificationMysqlTest {
     }
 
     @Test void automaticApprovalRecipientFailureRollsBackMutation() {
-        var createOwner=users.create(Role.ADMIN);
+        var createOwner=users.create(Role.FOUNDER);
         var createMember=users.create(Role.EMPLOYEE);
         TestDatabaseFixtures.upsertUser(jdbc,createMember.id(),"auto-rollback-"+createMember.id(),"member","员工");
         String createName="auto-rollback-create-"+UUID.randomUUID();
         doThrow(new IllegalStateException("simulated automatic approval failure")).when(recipients).saveAll(any());
         try {
-            assertThrows(RuntimeException.class,()->tasks.create(createOwner.id(),
+            assertThrows(RuntimeException.class,()->create(createOwner.id(),
                     TaskFixture.createRequest(createName,TaskFixture.at(1),TaskFixture.at(5),List.of(createMember.id()))));
         } finally { reset(recipients); }
         assertEquals(0,jdbc.queryForObject("select count(*) from task where name=?",Integer.class,createName));
@@ -392,9 +403,9 @@ class NotificationMysqlTest {
         assertEquals(0,jdbc.queryForObject("select count(*) from notification_user nu left join notification n on n.id=nu.notification_id "
                 + "where n.id is null",Integer.class));
 
-        var editOwner=users.create(Role.ADMIN);
-        long editTask=tasks.create(editOwner.id(),TaskFixture.createRequest("auto-edit-"+UUID.randomUUID(),
-                TaskFixture.at(1),TaskFixture.at(5))).task().id();
+        var editOwner=users.create(Role.FOUNDER);
+        long editTask=create(editOwner.id(),TaskFixture.createRequest("auto-edit-"+UUID.randomUUID(),
+                TaskFixture.at(1),TaskFixture.at(5)));
         String editName=tasks.detail(editOwner.id(),editTask).name();
         long editRevision=revision(editTask);
         long editApprovals=countEvent(editTask,"TASK_REVIEW_APPROVED");
@@ -412,11 +423,11 @@ class NotificationMysqlTest {
         assertEquals(editState,notificationState(editTask));
 
         var resubmitOwner=users.create(Role.EMPLOYEE);
-        var reviewer=users.create(Role.ADMIN);
+        var reviewer=users.create(Role.FOUNDER);
         long resubmitTask=create(resubmitOwner.id()), first=request(resubmitTask);
         String resubmitName=tasks.detail(resubmitOwner.id(),resubmitTask).name();
         tasks.review(reviewer.id(),resubmitTask,ReviewDecision.REJECT,first);
-        users.role(resubmitOwner.id(),Role.ADMIN);
+        users.role(resubmitOwner.id(),Role.FOUNDER);
         long resubmitRevision=revision(resubmitTask);
         NotificationState resubmitState=notificationState(resubmitTask);
         doThrow(new IllegalStateException("simulated automatic approval failure")).when(recipients).saveAll(any());
@@ -441,9 +452,18 @@ class NotificationMysqlTest {
         return new NotificationState(events,relations);
     }
 
+    long create(long owner, TaskCreateRequest request) {
+        Integer own = jdbc.queryForObject("select department_id from app_user where user_id=?",
+                Integer.class, owner);
+        Integer dept = own == null ? departmentId : own;
+        return tasks.create(owner, new TaskCreateRequest(request.name(), request.detail(),
+                request.startTime(), request.endTime(), request.assigneeUserIds(), dept,
+                request.allDay(), request.initialTagIds())).task().id();
+    }
+
     long create(long owner) {
-        return tasks.create(owner,TaskFixture.createRequest("notice-"+UUID.randomUUID(),
-                TaskFixture.at(1),TaskFixture.at(5))).task().id();
+        return create(owner, TaskFixture.createRequest("notice-"+UUID.randomUUID(),
+                TaskFixture.at(1),TaskFixture.at(5)));
     }
     Long activeRequest(long task) {
         return jdbc.queryForObject("select active_request_notification_id from task where id=?",Long.class,task);
@@ -471,24 +491,35 @@ class NotificationMysqlTest {
     }
     @Test void readingOneRecipientDoesNotReadOthersAndOrdinaryReviewClosesSharedRequest() {
         var owner=users.create(Role.EMPLOYEE);
-        var first=users.create(Role.ADMIN);
-        var second=users.create(Role.FOUNDER);
-        long task=create(owner.id()), request=request(task);
-        assertNull(notices.detail(second.id(),request).readAt());
-        var read=notices.read(first.id(),request);
-        assertEquals(read.readAt(),notices.read(first.id(),request).readAt());
-        assertNull(notices.detail(second.id(),request).readAt());
-        tasks.review(first.id(),task,ReviewDecision.ACCEPT);
-        var other=notices.detail(second.id(),request);
+        var member=users.create(Role.EMPLOYEE);
+        var reviewer=users.create(Role.FOUNDER);
+        long task=create(owner.id());
+        assignees.replaceAssignees(owner.id(),task,List.of(member.id()));
+        var comment=comments.create(reviewer,new com.pandora.server.requests.CommentWrite(
+                TargetType.TASK,task,"shared comment"));
+        long event=jdbc.queryForObject("select id from notification where target_id=? "
+                + "and event_type='TASK_COMMENT_CREATED' and comment_id=?",Long.class,task,comment.commentId());
+        assertNull(notices.detail(member.id(),event).readAt());
+        var read=notices.read(owner.id(),event);
+        assertEquals(read.readAt(),notices.read(owner.id(),event).readAt());
+        assertNull(notices.detail(member.id(),event).readAt());
+        long request=request(task);
+        tasks.review(reviewer.id(),task,ReviewDecision.ACCEPT);
+        var requestDetail=notices.detail(reviewer.id(),request);
+        assertEquals(NotificationResolution.APPROVED,requestDetail.resolutionState());
+        assertEquals(reviewer.id(),requestDetail.processedBy());
+        assertNotNull(requestDetail.processedAt());
+        assertFalse(requestDetail.canProcess());
+        var other=notices.detail(member.id(),event);
         assertNull(other.readAt()); assertFalse(other.canProcess());
-        assertEquals(NotificationResolution.APPROVED,other.resolutionState());
-        assertEquals(first.id(),other.processedBy()); assertNotNull(other.processedAt());
+        assertEquals(NotificationResolution.NOT_REQUIRED,other.resolutionState());
+        assertNull(other.processedBy());
         assertEquals(1,jdbc.queryForObject("select count(*) from notification where target_id=? and event_type='TASK_REVIEW_APPROVED'",Integer.class,task));
-        assertEquals(1,jdbc.queryForObject("select count(*) from notification_user where notification_id=? and user_id=? and read_at is null",Integer.class,request,second.id()));
+        assertEquals(1,jdbc.queryForObject("select count(*) from notification_user where notification_id=? and user_id=? and read_at is null",Integer.class,event,member.id()));
     }
     @Test void opposingConcurrentDecisionsHaveOneWinnerAndOneResult() throws Exception {
         var owner=users.create(Role.EMPLOYEE);
-        var first=users.create(Role.ADMIN);
+        var first=users.create(Role.FOUNDER);
         var second=users.create(Role.FOUNDER);
         long task=create(owner.id()), request=request(task);
         var ready=new CountDownLatch(2); var start=new CountDownLatch(1);
@@ -511,7 +542,7 @@ class NotificationMysqlTest {
         catch(ApiException failure) { assertEquals(ErrorCode.STATE_CONFLICT,failure.getCode());return 0; }
     }
     @Test void recipientWriteFailureRollsBackTaskResolutionAndResultTogether() {
-        var owner=users.create(Role.EMPLOYEE);var actor=users.create(Role.ADMIN);
+        var owner=users.create(Role.EMPLOYEE);var actor=users.create(Role.FOUNDER);
         long task=create(owner.id()), request=request(task);
         doThrow(new IllegalStateException("simulated recipient persistence failure")).when(recipients).saveAll(any());
         try { assertThrows(RuntimeException.class,()->tasks.review(actor.id(),task,ReviewDecision.ACCEPT,request)); }

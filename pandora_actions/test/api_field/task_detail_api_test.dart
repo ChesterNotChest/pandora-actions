@@ -277,7 +277,7 @@ void main() {
     );
   });
 
-  test('任务创建、编辑关联人、删除全部走生成 DTO 请求体', () async {
+  test('任务创建、编辑关联人全部走生成 DTO 请求体且没有删除请求', () async {
     final FieldApiTestHarness harness = FieldApiTestHarness((
       http.Request request,
     ) async {
@@ -396,6 +396,7 @@ void main() {
     expect(loaded.viewerRole, TaskViewerRole.creator);
     expect(harness.requests.where((r) => r.url.path == '/api/users'), isEmpty);
     expect(loaded.availableActions, contains(TaskDetailAction.edit));
+    expect(loaded.availableActions, contains(TaskDetailAction.terminate));
 
     final TaskDetailView edited = await repository.editTask(
       '55',
@@ -416,6 +417,7 @@ void main() {
     expect(writes, contains('POST /api/tasks'));
     expect(writes, contains('PUT /api/tasks/55'));
     expect(writes, contains('PUT /api/tasks/55/assignees'));
+    expect(writes, isNot(contains('DELETE /api/tasks/55')));
   });
 
   test('createRequest_keepsSelectedMinutesInBusinessTime', () async {

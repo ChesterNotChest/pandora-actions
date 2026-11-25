@@ -3,8 +3,11 @@ package com.pandora.server.tests;
 import com.pandora.server.requests.TaskReviewRequest.ReviewDecision;
 import com.pandora.server.schema.Role;
 import com.pandora.server.services.*;
+import com.pandora.server.services.PermissionEvaluator.UserFact;
 import java.util.*;
 import java.util.concurrent.*;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -27,6 +30,8 @@ class NotificationApiMysqlTest {
     @Autowired TaskNotificationService notices;
     @Autowired ModuleTestConfiguration.TestUsers users;
     @Autowired JdbcTemplate jdbc;
+    @BeforeEach void enableDatabaseIdentities() { users.enableDatabaseIdentities(jdbc); }
+    @AfterEach void cleanupDatabaseIdentities() { users.cleanupDatabase(); }
     @org.springframework.test.context.bean.override.mockito.MockitoSpyBean
     BusinessTime businessTime;
 
@@ -38,9 +43,24 @@ class NotificationApiMysqlTest {
         return jdbc.queryForObject("select active_request_notification_id from task where id=?",Long.class,task);
     }
     @Autowired CommentService comments;
+    @Autowired TaskUserService assignees;
+
+    /** 同一评论事件的真实多收件人：当前负责人 + 有效关联人。 */
+    private long commentNotification(long task, long owner, long member, UserFact author) {
+        assignees.replaceAssignees(owner, task, List.of(member));
+        var comment = comments.create(author, new com.pandora.server.requests.CommentWrite(
+                com.pandora.server.schema.TargetType.TASK, task, "multi-recipient"));
+        long id = jdbc.queryForObject("select id from notification where target_id=? "
+                        + "and event_type='TASK_COMMENT_CREATED' and comment_id=?",
+                Long.class, task, comment.commentId());
+        // 只保留本评论事件作为该收件人的未读，隔离同一测试内的关联事件。
+        jdbc.update("update notification_user set read_at=current_timestamp "
+                + "where user_id=? and notification_id<>?", member, id);
+        return id;
+    }
     @Test void filtersIntersectBeforePagingAndPendingUsesCurrentRights() throws Exception {
         var owner=users.create(Role.EMPLOYEE);
-        var reviewer=users.create(Role.ADMIN);
+        var reviewer=users.create(Role.FOUNDER);
         long first=task(owner.id()), second=task(owner.id()), third=task(owner.id());
         long readRequest=request(first);
         notices.read(reviewer.id(),readRequest);
@@ -66,7 +86,7 @@ class NotificationApiMysqlTest {
         assertNotEquals(firstPage.items().get(0).id(),secondPage.items().get(0).id());
         assertEquals(0,notices.page(reviewer.id(),0,1,pending,comment).total());
         assertEquals(3,notices.unread(reviewer.id()).unreadCount());
-        var newcomer=users.create(Role.ADMIN);
+        var newcomer=users.create(Role.FOUNDER);
         assertEquals(0,notices.page(newcomer.id(),0,1,all,any).total());
         users.role(reviewer.id(),Role.EMPLOYEE);
         // 降级后不再是请求候选，且无任务查看权：失权历史退出全部列表与未读统计。
@@ -79,45 +99,51 @@ class NotificationApiMysqlTest {
     }
     @Test void personalUnreadAndDeletionPersistWithoutChangingOtherRecipients() throws Exception {
         var owner=users.create(Role.EMPLOYEE);
-        var first=users.create(Role.ADMIN);
-        var second=users.create(Role.ADMIN);
-        long id=request(task(owner.id()));
-        String auth=users.authorization(first);
-        notices.read(first.id(),id);
-        assertEquals(0,notices.unread(first.id()).unreadCount());
+        var member=users.create(Role.EMPLOYEE);
+        var author=users.create(Role.FOUNDER);
+        long task=task(owner.id());
+        long id=commentNotification(task, owner.id(), member.id(), author);
+        String auth=users.authorization(owner);
+        notices.read(owner.id(),id);
+        assertEquals(0,notices.unread(owner.id()).unreadCount());
         http.perform(put("/api/notifications/"+id+"/unread").header("Authorization",auth))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.data.unreadCount").value(1));
-        assertNull(notices.detail(first.id(),id).readAt());
-        notices.markUnread(first.id(),id);
-        assertEquals(1,notices.unread(first.id()).unreadCount());
+        assertNull(notices.detail(owner.id(),id).readAt());
+        notices.markUnread(owner.id(),id);
+        assertEquals(1,notices.unread(owner.id()).unreadCount());
         http.perform(delete("/api/notifications/"+id).header("Authorization",auth))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.data.unreadCount").value(0));
         var deletedAt=jdbc.queryForObject("select deleted_at from notification_user where notification_id=? and user_id=?",
-                java.sql.Timestamp.class,id,first.id());
+                java.sql.Timestamp.class,id,owner.id());
         assertNotNull(deletedAt);
-        notices.delete(first.id(),id);
+        notices.delete(owner.id(),id);
         assertEquals(deletedAt,jdbc.queryForObject("select deleted_at from notification_user where notification_id=? and user_id=?",
-                java.sql.Timestamp.class,id,first.id()));
+                java.sql.Timestamp.class,id,owner.id()));
         for(var filter:com.pandora.server.requests.NotificationDtos.InboxFilter.values())
-            assertEquals(0,notices.page(first.id(),0,1,filter,com.pandora.server.requests.NotificationDtos.EventCategory.ALL).total());
+            assertEquals(0,notices.page(owner.id(),0,1,filter,com.pandora.server.requests.NotificationDtos.EventCategory.ALL).total());
         http.perform(get("/api/notifications/"+id).header("Authorization",auth)).andExpect(status().isForbidden());
         http.perform(put("/api/notifications/"+id+"/read").header("Authorization",auth)).andExpect(status().isForbidden());
         http.perform(put("/api/notifications/"+id+"/unread").header("Authorization",auth)).andExpect(status().isForbidden());
-        assertEquals(1,notices.unread(second.id()).unreadCount());
-        assertEquals("OPEN",notices.detail(second.id(),id).resolutionState().name());
+        assertEquals(1,notices.unread(member.id()).unreadCount(), "同一事件另一真实收件人未读不受影响");
+        assertNull(notices.detail(member.id(),id).readAt(), "另一收件人读态独立");
+        assertNull(jdbc.queryForObject("select deleted_at from notification_user where notification_id=? and user_id=?",
+                java.sql.Timestamp.class,id,member.id()), "另一收件人未被个人删除");
         assertEquals(1,jdbc.queryForObject("select count(*) from notification where id=?",Integer.class,id));
-        var outsider=users.create(Role.ADMIN);
-        http.perform(delete("/api/notifications/"+id).header("Authorization",users.authorization(outsider))).andExpect(status().isForbidden());
-        http.perform(put("/api/notifications/"+id+"/unread").header("Authorization",users.authorization(outsider))).andExpect(status().isForbidden());
+        var outsider=users.create(Role.EMPLOYEE);
+        // 个人删除对无关系者幂等成功；标未读仍按收件关系拒绝。
+        http.perform(delete("/api/notifications/"+id).header("Authorization",users.authorization(outsider)))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.unreadCount").value(0));
+        http.perform(put("/api/notifications/"+id+"/unread").header("Authorization",users.authorization(outsider)))
+                .andExpect(status().isForbidden());
         http.perform(delete("/api/notifications/"+id)).andExpect(status().isUnauthorized());
         http.perform(delete("/api/notifications/"+Long.MAX_VALUE).header("Authorization",auth)).andExpect(status().isNotFound());
     }
 
     @Test void authenticationMembershipAndNotFoundAreDistinct() throws Exception {
         var owner=users.create(Role.EMPLOYEE);
-        var reviewer=users.create(Role.ADMIN);
+        var reviewer=users.create(Role.FOUNDER);
         long request=request(task(owner.id()));
-        var newcomer=users.create(Role.ADMIN);
+        var newcomer=users.create(Role.FOUNDER);
         http.perform(get("/api/notifications")).andExpect(status().isUnauthorized());
         http.perform(get("/api/notifications/"+request).header("Authorization",users.authorization(newcomer)))
                 .andExpect(status().isForbidden());
@@ -130,7 +156,7 @@ class NotificationApiMysqlTest {
         assertEquals(0,notices.page(newcomer.id(),0,20).total());
     }
     @Test void equalTimePagingUsesIdTieBreakerAndGetNeverReads() throws Exception {
-        var reviewer=users.create(Role.ADMIN);
+        var reviewer=users.create(Role.FOUNDER);
         var owner=users.create(Role.EMPLOYEE);
         // Fresh recipient has no earlier inbox rows, independent of suite execution order.
         List<Long> ids=List.of(request(task(owner.id())),request(task(owner.id())),request(task(owner.id())));
@@ -154,27 +180,26 @@ class NotificationApiMysqlTest {
     @Test void processedTargetsDenyReadingForIneligibleRecipientsAndExcludeFromUnread() throws Exception {
         var owner=users.create(Role.EMPLOYEE);
         var head=users.create(Role.TEAM_LEAD);
-        var second=users.create(Role.ADMIN);
         users.manage(head,owner);
         long task=task(owner.id()), request=request(task);
-        tasks.review(second.id(),task,ReviewDecision.ACCEPT);
+        tasks.review(head.id(),task,ReviewDecision.ACCEPT);
         assertEquals(1,notices.unread(head.id()).unreadCount());
+        assertEquals(1,notices.unread(owner.id()).unreadCount(), "结果收件人独立计未读");
         users.manage(head); // Role unchanged; current organization visibility was withdrawn.
         String auth=users.authorization(head);
         // 资格派生：失权收件人详情拒绝（403），不再脱敏放行。
         http.perform(get("/api/notifications/"+request).header("Authorization",auth))
                 .andExpect(status().isForbidden());
-        // 资格未变的另一收件人：已处理请求仍可读取，读态独立。
-        assertNull(notices.detail(second.id(),request).readAt(), "资格未变的收件人读态独立");
+        // 结果收件人仍保留结果通知未读；请求收件资格只属于当前审核人。
+        assertEquals(1,notices.unread(owner.id()).unreadCount());
         // 归档由部门逻辑删除派生：普通 getter 与通知资格同时拒绝。
         jdbc.update("update department set status='DISABLED' "
                 + "where dept_id=(select department_id from task where id=?)", task);
         try {
             assertEquals(ErrorCode.FORBIDDEN, assertThrows(ApiException.class,
                     () -> notices.detail(head.id(),request)).getCode());
-            assertEquals(ErrorCode.FORBIDDEN, assertThrows(ApiException.class,
-                    () -> notices.detail(second.id(),request)).getCode(), "归档目标对所有收件人同源拒绝");
             assertEquals(0,notices.unread(head.id()).unreadCount(), "失权历史退出未读统计");
+            assertEquals(0,notices.unread(owner.id()).unreadCount(), "归档目标结果通知退出未读");
             assertThrows(ApiException.class, () -> notices.read(head.id(),request), "标读资格同源拒绝");
         } finally {
             jdbc.update("update department set status='ENABLED' "
@@ -183,22 +208,24 @@ class NotificationApiMysqlTest {
     }
     @Test void concurrentPersonalReadsKeepFirstTimeAndDoNotReadOtherRecipient() throws Exception {
         var owner=users.create(Role.EMPLOYEE);
-        var first=users.create(Role.ADMIN);
-        var second=users.create(Role.FOUNDER);
-        long request=request(task(owner.id()));
+        var member=users.create(Role.EMPLOYEE);
+        var author=users.create(Role.FOUNDER);
+        long task=task(owner.id());
+        long event=commentNotification(task, owner.id(), member.id(), author);
         var start=new CountDownLatch(1);var pool=Executors.newFixedThreadPool(2);
         try {
-            var a=pool.submit(()->{start.await();return notices.read(first.id(),request);});
-            var b=pool.submit(()->{start.await();return notices.read(first.id(),request);});
+            var a=pool.submit(()->{start.await();return notices.read(owner.id(),event);});
+            var b=pool.submit(()->{start.await();return notices.read(owner.id(),event);});
             start.countDown();
             assertEquals(a.get(20,TimeUnit.SECONDS).readAt(),b.get(20,TimeUnit.SECONDS).readAt());
-            assertEquals(0,notices.unread(first.id()).unreadCount());
-            assertNull(notices.detail(second.id(),request).readAt());
+            assertEquals(0,notices.unread(owner.id()).unreadCount());
+            assertEquals(1,notices.unread(member.id()).unreadCount(), "其他真实收件人未读不受并发读影响");
+            assertNull(notices.detail(member.id(),event).readAt(), "其他真实收件人读态独立");
         } finally {start.countDown();pool.shutdownNow();}
     }
     @Test void delayedReadCannotRestoreDeletedMembership() throws Exception {
         var owner=users.create(Role.EMPLOYEE);
-        var reader=users.create(Role.ADMIN);
+        var reader=users.create(Role.FOUNDER);
         long id=request(task(owner.id()));
         var beforeUpdate=new CountDownLatch(1);
         var deleted=new CountDownLatch(1);
@@ -226,9 +253,10 @@ class NotificationApiMysqlTest {
 
     @Test void losingReadSeesCommittedFirstTimeAndCountAfterEarlierSnapshot() throws Exception {
         var owner=users.create(Role.EMPLOYEE);
-        var reader=users.create(Role.ADMIN);
-        var other=users.create(Role.FOUNDER);
-        long request=request(task(owner.id()));
+        var member=users.create(Role.EMPLOYEE);
+        var author=users.create(Role.FOUNDER);
+        long task=task(owner.id());
+        long event=commentNotification(task, owner.id(), member.id(), author);
         var beforeUpdate=new CountDownLatch(1);
         var winnerCommitted=new CountDownLatch(1);
         var first=new java.util.concurrent.atomic.AtomicBoolean(true);
@@ -242,15 +270,16 @@ class NotificationApiMysqlTest {
         }).when(businessTime).now();
         var pool=Executors.newSingleThreadExecutor();
         try {
-            var loser=pool.submit(()->notices.read(reader.id(),request));
+            var loser=pool.submit(()->notices.read(owner.id(),event));
             assertTrue(beforeUpdate.await(20,TimeUnit.SECONDS));
-            var winner=notices.read(reader.id(),request);
+            var winner=notices.read(owner.id(),event);
             assertNotNull(winner.readAt());
             winnerCommitted.countDown();
             var result=loser.get(20,TimeUnit.SECONDS);
             assertEquals(winner.readAt(),result.readAt());
             assertEquals(0,result.unreadCount());
-            assertNull(notices.detail(other.id(),request).readAt());
+            assertEquals(1,notices.unread(member.id()).unreadCount(), "其他真实收件人未读不受赢家读影响");
+            assertNull(notices.detail(member.id(),event).readAt(), "其他真实收件人读态独立");
         } finally {winnerCommitted.countDown();pool.shutdownNow();}
     }
     @Test void losingProcessingRightKeepsVisibleTargetButDisablesReview() throws Exception {

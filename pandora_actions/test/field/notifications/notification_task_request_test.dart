@@ -324,7 +324,6 @@ class _TaskRepo implements TaskDetailRepository, TaskRequestReviewRepository {
   ) => throw UnimplementedError();
 
   @override
-
   @override
   Future<TaskDetailView> terminateTask(String taskId) =>
       throw UnimplementedError();

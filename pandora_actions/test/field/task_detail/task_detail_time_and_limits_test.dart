@@ -206,7 +206,7 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('不再提供独立删除入口，也不调用删除接口', (tester) async {
+  testWidgets('任务详情不提供独立删除入口', (tester) async {
     final repository = FakeTaskDetailRepository(
       view: buildView(id: '1', status: TaskStatus.ongoing),
     );

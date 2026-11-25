@@ -1091,16 +1091,26 @@ class TaskHistoryMysqlTest {
             return new TaskTopOrderCleaner(relations);
         }
 
+        @Bean OrganizationPersonnelService organizationPersonnelService(
+                UserRepository users, DepartmentRepository departments, TeamRepository teams,
+                UserLifecycleLockPort userLifecycleLock,
+                EntityManager em, TaskTopOrderCleaner orderCleaner) {
+            OrganizationWriteGuardRepository writeGuard = mock(OrganizationWriteGuardRepository.class);
+            when(writeGuard.lock()).thenReturn(1);
+            return new OrganizationPersonnelService(users, departments, teams, writeGuard,
+                    userLifecycleLock, em, new OrganizationCommandPermission(),
+                    mock(com.pandora.server.ports.OrganizationResourceRepairPort.class),
+                    mock(SessionRevocation.class), AdminAuditRecorder.NOOP, orderCleaner);
+        }
+
         @Bean DepartmentService departmentService(DepartmentRepository departments,
-                                                  TeamRepository teams,
-                                                  EntityManager em,
-                                                  TaskTopOrderCleaner orderCleaner) {
+                                                  OrganizationPersonnelService personnel) {
             PermissionService permissions = mock(PermissionService.class);
             when(permissions.criterion(Role.ADMIN, PermissionOperation.edit,
                     PermissionResource.dept)).thenReturn(PermissionCriterion.mng);
-            return new DepartmentService(departments, teams, mock(UserFacts.class), permissions,
-                    () -> new UserFact(1L, Role.ADMIN), ignored -> {
-                    }, em, mock(RelationLifecycleService.class), orderCleaner);
+            return new DepartmentService(departments, mock(UserFacts.class), permissions,
+                    () -> new UserFact(1L, Role.ADMIN), personnel,
+                    new OrganizationCommandPermission(), AdminAuditRecorder.NOOP);
         }
 
         @Bean TaskUserService taskUserService(TaskUserRepository relations, TaskRepository tasks,

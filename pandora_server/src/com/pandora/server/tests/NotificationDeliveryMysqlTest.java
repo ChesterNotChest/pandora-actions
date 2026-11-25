@@ -14,6 +14,8 @@ import com.pandora.server.services.ErrorCode;
 import com.pandora.server.services.TaskNotificationService;
 import com.pandora.server.services.TaskService;
 import com.pandora.server.services.TaskUserService;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -54,6 +56,8 @@ class NotificationDeliveryMysqlTest {
     @Autowired JdbcTemplate jdbc;
     @Autowired PlatformTransactionManager txManager;
     @Autowired TaskUserService assignees;
+    @BeforeEach void enableDatabaseIdentities() { users.enableDatabaseIdentities(jdbc); }
+    @AfterEach void cleanupDatabaseIdentities() { users.cleanupDatabase(); }
 
     TransactionTemplate tx() {
         return new TransactionTemplate(txManager);
@@ -156,7 +160,7 @@ class NotificationDeliveryMysqlTest {
     @Test
     void taskWritesRouteThroughCorrectionPortWithoutRebuildingResultRelations() {
         var owner = users.create(Role.EMPLOYEE);
-        var reviewer = users.create(Role.ADMIN);
+        var reviewer = users.create(Role.FOUNDER);
         var other = users.create(Role.EMPLOYEE);
         var member = users.create(Role.EMPLOYEE);
         TestDatabaseFixtures.upsertUser(jdbc, other.id(),
@@ -196,11 +200,9 @@ class NotificationDeliveryMysqlTest {
     @Test
     void refreshKeepsAuthorExclusionAndResultCandidatesExcludeCommentOnlyUsers() {
         var owner = users.create(Role.EMPLOYEE);
-        var reviewer = users.create(Role.ADMIN);
-        // 仅评论者须能查看目标才能评论：用管理员身份（非创建者、非关联人），确保其不在结果候选集。
-        var commenter = users.create(Role.ADMIN);
-        TestDatabaseFixtures.upsertUser(jdbc, commenter.id(),
-                "corr-commenter-" + commenter.id(), "commenter", "员工");
+        var reviewer = users.create(Role.FOUNDER);
+        // 仅评论者须能查看目标才能评论：用当前创始人（非创建者、非关联人），确保其不在结果候选集。
+        var commenter = reviewer;
         long task = tasks.create(owner.id(), TaskFixture.createRequest("corr-author-" + UUID.randomUUID(),
                 TaskFixture.at(1), TaskFixture.at(5))).task().id();
         long request = jdbc.queryForObject(
@@ -229,7 +231,7 @@ class NotificationDeliveryMysqlTest {
     @Test
     void archivedTaskIsSkippedByCorrectionAndPlainViewRightApplies() {
         var owner = users.create(Role.EMPLOYEE);
-        var reviewer = users.create(Role.ADMIN);
+        var reviewer = users.create(Role.FOUNDER);
         long task = tasks.create(owner.id(), TaskFixture.createRequest("corr-arch-" + UUID.randomUUID(),
                 TaskFixture.at(1), TaskFixture.at(5))).task().id();
         long request = jdbc.queryForObject(
@@ -260,7 +262,7 @@ class NotificationDeliveryMysqlTest {
     @Test
     void refreshPreservesDeletionProcessingMetadataAndNonReviewerRead() {
         var owner = users.create(Role.EMPLOYEE);
-        var reviewer = users.create(Role.ADMIN);
+        var reviewer = users.create(Role.FOUNDER);
         var member = users.create(Role.EMPLOYEE);
         TestDatabaseFixtures.upsertUser(jdbc, member.id(),
                 "corr-del-" + member.id(), "member", "员工");
@@ -276,7 +278,7 @@ class NotificationDeliveryMysqlTest {
         // 非审核人（有效关联人）可读结果但无处理入口；审核人侧共享处理元数据为真实快照。
         var memberDetail = notices.detail(member.id(), approval);
         assertFalse(memberDetail.canProcess(), "无审核资格者不出现处理入口");
-        assertNull(memberDetail.processedBy());
+        assertEquals(reviewer.id(), memberDetail.processedBy(), "有效结果收件人共享真实处理快照");
         var ownerDetail = notices.detail(owner.id(), approval);
         assertEquals(reviewer.id(), ownerDetail.processedBy(), "处理人取共享请求记录真实快照");
         assertNotNull(ownerDetail.processedAt());

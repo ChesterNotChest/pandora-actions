@@ -27,16 +27,18 @@ public class TaskNotificationService {
     private final TargetAccess targetAccess;
     private final CommentRepository comments;
     private final NotificationDeliveryRules rules;
+    private final JournalAccess journalAccess;
     @Autowired
     public TaskNotificationService(NotificationRepository events,NotificationUserRepository inbox,
             TaskRepository tasks,TaskUserRepository associations,UserRepository users,
             UserFactsPort facts,TaskPermission permissions,BusinessTime clock,
             JournalRepository journals,TargetAccess targetAccess,CommentRepository comments,
-            NotificationDeliveryRules rules) {
+            NotificationDeliveryRules rules,
+            JournalAccess journalAccess) {
         this.journals=journals;this.targetAccess=targetAccess;this.comments=comments;
         this.events=events;this.inbox=inbox;this.tasks=tasks;this.associations=associations;
         this.users=users;this.facts=facts;this.permissions=permissions;this.clock=clock;
-        this.rules=rules;
+        this.rules=rules;this.journalAccess=journalAccess;
     }
     private String name(long id) {
         return users.findById(id).map(u -> u.getRealName()==null?u.getUsername():u.getRealName()).orElse("用户");
@@ -48,10 +50,12 @@ public class TaskNotificationService {
             throw new IllegalArgumentException("Viewing-only events require their dedicated business publication context");
         var existing=events.findByTargetTypeAndTargetIdAndTaskRevisionAndEventType("TASK",task.getId(),task.getNotificationRevision(),type);
         if(existing.isPresent()) {
-            // 幂等重放：按当前规则为当前新合格者补齐缺失关系（insert-if-absent），
-            // 已有关系与读态、个人删除、处理结果不改写，不再合格者由请求时资格派生退出。
-            replayInsert(existing.get(), currentRecipients(task, type));
-            return existing.get();
+            // 只有仍开放的请求允许幂等重放补齐当前审核人；结果事件重放不补建关系。
+            Notification event=existing.get();
+            if(type.request() && event.getResolutionState()==NotificationResolution.OPEN) {
+                replayInsert(event, currentRecipients(task, type));
+            }
+            return event;
         }
         Instant at=clock.now();
         Notification event=events.save(new Notification(type,task,actor,name(actor),at,request));
@@ -98,9 +102,7 @@ public class TaskNotificationService {
             String targetName,long revision,long actor,Instant at,Long commentId,String summary,Set<Long> candidates) {
         var existing=events.findByTargetTypeAndTargetIdAndTaskRevisionAndEventType(targetType.name(),targetId,revision,type);
         if(existing.isPresent()) {
-            // 幂等重放：沿用发布期候选合同（差异与作者排除）为当前合格者补齐缺失关系。
-            candidates.removeIf(id -> id==actor || !canView(id,targetType,targetId));
-            replayInsert(existing.get(),candidates);
+            // 结果、评论与关联/内容变更的历史事件按发布时点关系保留；重放不得补建关系。
             return existing.get();
         }
         Notification event=events.save(new Notification(type,targetType.name(),targetId,targetName,revision,
@@ -198,14 +200,20 @@ public class TaskNotificationService {
         return page(user,page,size,InboxFilter.ALL,EventCategory.ALL);
     }
     /**
-     * 统一资格读取：本人未删除关系全集 → 派生当前收件资格 → filter/category 交集 →
-     * 同源 total/last → 内存分页。资格派生复用 {@link NotificationDeliveryRules}，
-     * 与未读统计、详情、标读同一谓词；失权历史不脱敏放行而是直接剔除。
+     * 统一资格读取：本人未删除关系、目标当前查看权、事件候选与待处理状态全部
+     * 下沉为同一条数据库谓词，由数据库完成过滤、total、排序和分页。
+     *
+     * <p>任务查看范围复用 {@link TaskPermission#viewScope} 的权威组织事实参数；
+     * 请求候选的任务由 B 的当前唯一审核人解析器在服务层圈定后传入，SQL 不复制
+     * 审核树。日志范围复用 {@link JournalAccess}。筛选只收窄本人关系集合，不扩大
+     * 收件人范围，也不在取页结果上二次过滤导致 total 与列表错位。
      */
     @Transactional(readOnly=true)
     public PageResult<Summary> page(long user,int page,int size,InboxFilter filter,EventCategory category) {
         Paging.requireValid(page,size);
-        var types=switch(category) {
+        Optional<PermissionEvaluator.UserFact> actor=facts.findFresh(user);
+        if(actor.isEmpty()) return new PageResult<>(List.of(),page,size,0,true);
+        EnumSet<NotificationEventType> types=switch(category) {
             case ALL -> EnumSet.allOf(NotificationEventType.class);
             case REVIEW -> EnumSet.of(NotificationEventType.TASK_REVIEW_REQUESTED,NotificationEventType.TASK_CLOSE_REQUESTED,
                     NotificationEventType.TASK_REVIEW_APPROVED,NotificationEventType.TASK_REVIEW_REJECTED,
@@ -213,24 +221,66 @@ public class TaskNotificationService {
             case COMMENT -> EnumSet.of(NotificationEventType.TASK_COMMENT_CREATED,NotificationEventType.JOURNAL_COMMENT_CREATED);
             case UPDATE -> EnumSet.of(NotificationEventType.TASK_ASSIGNED,NotificationEventType.TASK_CONTENT_UPDATED);
         };
-        List<Summary> summaries=new ArrayList<>();
-        int total=0;
-        // 合法的大页码也必须用长整型计算窗口，避免 page*size 在 int 上溢出后
-        // 把条目错误地放回第一页或把 last 判错；分页合同本身不变。
+        boolean review=category==EventCategory.ALL || category==EventCategory.REVIEW;
+        boolean comment=category==EventCategory.ALL || category==EventCategory.COMMENT;
+        boolean update=category==EventCategory.ALL || category==EventCategory.UPDATE;
+        List<NotificationEventType> requestTypes=List.of(NotificationEventType.TASK_REVIEW_REQUESTED,
+                NotificationEventType.TASK_CLOSE_REQUESTED);
+        List<NotificationEventType> resultTypes=List.of(NotificationEventType.TASK_REVIEW_APPROVED,
+                NotificationEventType.TASK_REVIEW_REJECTED,NotificationEventType.TASK_CLOSED,
+                NotificationEventType.TASK_CLOSE_REJECTED);
+        List<NotificationEventType> taskCommentTypes=List.of(NotificationEventType.TASK_COMMENT_CREATED);
+        List<NotificationEventType> updateTypes=List.of(NotificationEventType.TASK_ASSIGNED,
+                NotificationEventType.TASK_CONTENT_UPDATED);
+        List<NotificationEventType> journalCommentTypes=List.of(NotificationEventType.JOURNAL_COMMENT_CREATED);
+
+        Set<Long> reviewTaskIds=new LinkedHashSet<>();
+        if(review) {
+            for(Long taskId:events.requestTargetIdsForUser(user,requestTypes)) {
+                boolean current= tasks.findById(taskId).flatMap(permissions::currentReviewer)
+                        .filter(reviewer->reviewer==user).isPresent();
+                if(current) reviewTaskIds.add(taskId);
+            }
+        }
+        boolean journalComment=comment;
+        boolean journalAll=false;
+        List<Long> journalVisible=List.of();
+        if(journalComment) {
+            try {
+                JournalRepository.Scope journalScope=journalAccess.scope(actor.get());
+                journalAll=journalScope.all();
+                journalVisible=List.copyOf(journalScope.visibleCreatorIds());
+            } catch(BusinessException noJournalView) {
+                journalComment=false;
+            }
+        }
+        var view=permissions.viewScope(user);
+        var query=new NotificationRepository.InboxQuery(user,filter==InboxFilter.UNREAD,
+                filter==InboxFilter.PENDING,types,
+                review,review,comment,update,journalComment,
+                requestTypes,resultTypes,taskCommentTypes,updateTypes,journalCommentTypes,
+                !reviewTaskIds.isEmpty(),reviewTaskIds,journalAll,journalVisible,
+                view.kind()==TaskPermission.TaskViewScope.Kind.ALL,
+                view.kind()==TaskPermission.TaskViewScope.Kind.DEPARTMENT,
+                view.kind()==TaskPermission.TaskViewScope.Kind.TEAM,
+                view.kind()==TaskPermission.TaskViewScope.Kind.OWNER,
+                view.kind()==TaskPermission.TaskViewScope.Kind.SELF_ANY,
+                view.departmentId()==null?-1:view.departmentId(),
+                view.teamMemberIds().isEmpty()?List.of(-1L):view.teamMemberIds(),user);
+        long total=events.countInbox(query);
+        // 合法大页码也必须用长整型计算窗口；超出总数时不发起取页，避免 int 偏移溢出。
         long offset=(long)page*size;
-        long end=offset+size;
-        for(Object[] row:events.inboxRowsForUser(user,filter==InboxFilter.UNREAD,types)) {
-            Notification n=(Notification)row[0];
-            if(!rules.deliverable(user,n)) continue;
-            Detail v=render(n,(Instant)row[1],user);
-            if(filter==InboxFilter.PENDING && !v.canProcess()) continue;
-            if(total>=offset && total<end)
+        List<Summary> summaries=new ArrayList<>();
+        if(offset<total && offset<=Integer.MAX_VALUE) {
+            for(Object[] row:events.pageInbox(query,org.springframework.data.domain.PageRequest.of(page,size))) {
+                Notification n=(Notification)row[0];
+                Detail v=render(n,(Instant)row[1],user);
                 summaries.add(new Summary(v.id(),v.eventType(),v.title(),v.summary(),v.occurredAt(),
                         v.readAt(),v.resolutionState(),v.targetAvailability()));
-            total++;
+            }
         }
-        // total 与 last 同源于本人有效谓词计数：恰好填满整页且无更多条目时 last=true。
-        return new PageResult<>(summaries,page,size,total,total<=end);
+        // total 与 last 同源于数据库过滤谓词：恰好填满整页且无更多条目时 last=true。
+        return new PageResult<>(summaries,page,size,total,offset+size>=total);
     }
     @Transactional(readOnly=true)
     public Detail detail(long user,long id) {

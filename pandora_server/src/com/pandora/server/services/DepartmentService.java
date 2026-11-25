@@ -18,46 +18,12 @@ public class DepartmentService {
     private final OrganizationPersonnelService personnel;
     private final OrganizationCommandPermission commandPermission;
     private final AdminAuditRecorder audit;
-    private final TaskTopOrderCleaner taskTopOrderCleaner;
-    private final boolean legacyConstruction;
 
     public DepartmentService(DepartmentRepository departments, UserFacts users, PermissionService permissions,
             CurrentOperatorProvider current, OrganizationPersonnelService personnel,
             OrganizationCommandPermission commandPermission, AdminAuditRecorder audit) {
-        this(departments, users, permissions, current, personnel, commandPermission, audit, null);
-    }
-
-    @org.springframework.beans.factory.annotation.Autowired
-    public DepartmentService(DepartmentRepository departments, UserFacts users, PermissionService permissions,
-            CurrentOperatorProvider current, OrganizationPersonnelService personnel,
-            OrganizationCommandPermission commandPermission, AdminAuditRecorder audit,
-            TaskTopOrderCleaner taskTopOrderCleaner) {
         this.departments=departments; this.users=users; this.permissions=permissions;
         this.current=current; this.personnel=personnel; this.commandPermission=commandPermission;this.audit=audit;
-        this.taskTopOrderCleaner = taskTopOrderCleaner;
-        this.legacyConstruction = false;
-    }
-
-    /** 旧任务测试的构造兼容；生产请求仍只走单值组织命令。 */
-    @Deprecated
-    public DepartmentService(DepartmentRepository departments,
-            TeamRepository teams,
-            UserFacts users,
-            PermissionService permissions,
-            CurrentOperatorProvider current,
-            com.pandora.server.ports.UserLifecycleLockPort ignoredLocks,
-            jakarta.persistence.EntityManager ignoredEntityManager,
-            RelationLifecycleService ignoredRelations,
-            TaskTopOrderCleaner taskTopOrderCleaner) {
-        this.departments = departments;
-        this.users = users;
-        this.permissions = permissions;
-        this.current = current;
-        this.personnel = null;
-        this.commandPermission = null;
-        this.audit = AdminAuditRecorder.NOOP;
-        this.taskTopOrderCleaner = taskTopOrderCleaner;
-        this.legacyConstruction = true;
     }
     @Transactional(readOnly=true)
     public PageResult<DepartmentSummary> readDepartments(String name, Integer page, Integer size) {
@@ -79,7 +45,7 @@ public class DepartmentService {
             actor=personnel.begin(actor);
             if(!commandPermission.isGlobal(actor)) throw BusinessException.forbidden();
             var d=departments.save(new Department(name,null));
-            personnel.organizationChanged(Set.of(),Set.of(d.getDeptId()));
+            personnel.organizationChanged(actor,Set.of(),Set.of(d.getDeptId()));
             audit.record(actor.id(),AuditAction.DEPARTMENT_CREATE,d.getDeptId().longValue(),AuditSnapshots.department(d)); return detail(d);
         } catch(RuntimeException ex){audit.failure(failure,ex);throw ex;}
     }
@@ -98,17 +64,7 @@ public class DepartmentService {
     }
     @Transactional
     public void deleteDepartment(Integer id) {
-        if (taskTopOrderCleaner != null) {
-            taskTopOrderCleaner.clearArchivedDepartment(id);
-        }
-        if (legacyConstruction) {
-            departments.findByDeptId(id).ifPresent(department -> {
-                department.setStatus(RecordStatus.DISABLED);
-                departments.save(department);
-            });
-            return;
-        }
-        personnel.archiveDepartment(current.currentOperator(),id);
+        personnel.archiveDepartment(current.currentOperator(), id);
     }
     @Transactional
     public void appointLeader(Integer id, Long userId) {personnel.appointDepartmentLeader(current.currentOperator(),id,userId);}

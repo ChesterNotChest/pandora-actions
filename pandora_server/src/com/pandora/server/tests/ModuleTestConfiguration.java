@@ -63,17 +63,137 @@ public class ModuleTestConfiguration {
         private final Map<Long,UserFact> facts = new ConcurrentHashMap<>();
         private final Map<String,Long> tokens = new ConcurrentHashMap<>();
         private final Map<Long,Set<Long>> managedMembers = new ConcurrentHashMap<>();
+        private final Map<Long,OrgSlot> orgSlots = new ConcurrentHashMap<>();
         private final ThreadLocal<UserFact> operator = new ThreadLocal<>();
-        public UserFact create(Role role) {
-            UserFact user = new UserFact(RUN_ID_BASE + sequence.incrementAndGet(),role);
-            facts.put(user.id(),user); return user;
+        private JdbcTemplate jdbc;
+        private Integer departmentId;
+        private String departmentName;
+        private boolean singleFounder;
+        public void enableDatabaseIdentities(JdbcTemplate jdbc) {
+            this.jdbc = jdbc;
+            this.departmentName = "test-dept-" + RUN_ID_BASE + "-" + UUID.randomUUID();
+            create(Role.FOUNDER);
         }
-        public void role(long id, Role role) { facts.put(id,new UserFact(id,role)); }
+        /** 生命周期类测试把创始人视为同一当前唯一审核人，避免多次 create 互相降级。 */
+        public void enableSingleFounder() {
+            this.singleFounder = true;
+        }
+        public Integer ensureTestDepartment() {
+            return jdbc == null ? null : ensureDepartment();
+        }
+        /** 清理本测试身份命名空间产生的库行，避免污染全局分页/汇总类用例。 */
+        public void cleanupDatabase() {
+            if (jdbc == null) return;
+            String testTasks = "select id from task where creator_id>=" + LEGACY_ID_LIMIT
+                    + " or responsible_user_id>=" + LEGACY_ID_LIMIT;
+            jdbc.update("delete from notification_user where user_id>=? or notification_id in "
+                    + "(select id from notification where target_id in (" + testTasks + "))", LEGACY_ID_LIMIT);
+            jdbc.update("delete from notification where target_id in (" + testTasks + ") or actor_id>=?",
+                    LEGACY_ID_LIMIT);
+            jdbc.update("delete from task_version where task_id in (" + testTasks + ")");
+            jdbc.update("delete from task_user where user_id>=? or task_id in (" + testTasks + ")",
+                    LEGACY_ID_LIMIT);
+            jdbc.update("delete from task where creator_id>=? or responsible_user_id>=?",
+                    LEGACY_ID_LIMIT, LEGACY_ID_LIMIT);
+            jdbc.update("delete from comment where creator_id>=?", LEGACY_ID_LIMIT);
+            jdbc.update("delete from journal where creator_id>=?", LEGACY_ID_LIMIT);
+            jdbc.update("delete from team where team_name like 'test-team-%'");
+            jdbc.update("delete from department where dept_name like 'test-dept-%'");
+            jdbc.update("delete from app_user where user_id>=?", LEGACY_ID_LIMIT);
+            facts.clear();
+            managedMembers.clear();
+            orgSlots.clear();
+            departmentId = null;
+            departmentName = null;
+            singleFounder = false;
+            jdbc = null;
+        }
+        public UserFact create(Role role) {
+            if (singleFounder && role == Role.FOUNDER) {
+                Optional<UserFact> existing = facts.values().stream()
+                        .filter(fact -> fact.role() == Role.FOUNDER).findFirst();
+                if (existing.isPresent()) return existing.get();
+            }
+            UserFact user = new UserFact(RUN_ID_BASE + sequence.incrementAndGet(),role);
+            facts.put(user.id(),user);
+            if (jdbc != null) persist(user, role);
+            return user;
+        }
+        public void role(long id, Role role) {
+            facts.put(id,new UserFact(id,role));
+            if (jdbc != null) updateDatabaseRole(id, role);
+        }
         public void remove(long id) { facts.remove(id); }
         /** Explicit organization facts for module fixtures; no role-only cross-team grant. */
         public void manage(UserFact manager, UserFact... members) {
-            managedMembers.put(manager.id(), Arrays.stream(members).map(UserFact::id).collect(Collectors.toSet()));
+            Set<Long> ids = Arrays.stream(members).map(UserFact::id).collect(Collectors.toSet());
+            Set<Long> previous = managedMembers.getOrDefault(manager.id(), Set.of());
+            managedMembers.put(manager.id(), ids);
+            if (jdbc != null) persistManagement(manager, ids, previous);
         }
+        private void persist(UserFact user, Role role) {
+            if (role == Role.FOUNDER) {
+                // 每轮测试使用当前创始人作为唯一审核人兜底，避免历史测试数据抢先命中。
+                jdbc.update("update app_user set position_name='员工' where position_name='创始人'");
+            }
+            Integer dept = null;
+            Integer team = null;
+            if (role == Role.EMPLOYEE || role == Role.DEPARTMENT_HEAD || role == Role.TEAM_LEAD) {
+                dept = ensureDepartment();
+            }
+            if (role == Role.TEAM_LEAD) {
+                jdbc.update("insert into team(team_name,dept_id,leader_id,status,created_at,updated_at) "
+                                + "values(?,?,null,'ENABLED',current_timestamp,current_timestamp)",
+                        "test-team-" + user.id() + "-" + UUID.randomUUID(), dept);
+                team = jdbc.queryForObject("select max(team_id) from team where dept_id=?", Integer.class, dept);
+            }
+            jdbc.update("insert into app_user(user_id,username,password_hash,real_name,position_name,"
+                            + "department_id,team_id,status,created_at,updated_at) "
+                            + "values(?,?,?,?,?,?,?,'ENABLED',current_timestamp,current_timestamp)",
+                    user.id(), "test-" + user.id(), "unused", "测试用户" + user.id(),
+                    label(role), dept, team);
+            if (role == Role.TEAM_LEAD) {
+                jdbc.update("update team set leader_id=? where team_id=?", user.id(), team);
+            }
+            if (dept != null) orgSlots.put(user.id(), new OrgSlot(dept, team));
+        }
+        private Integer ensureDepartment() {
+            if (departmentId == null) {
+                jdbc.update("insert into department(dept_name,leader_id,status,created_at,updated_at) "
+                                + "values(?,null,'ENABLED',current_timestamp,current_timestamp)",
+                        departmentName);
+                departmentId = jdbc.queryForObject(
+                        "select dept_id from department where dept_name=?", Integer.class, departmentName);
+            }
+            return departmentId;
+        }
+        private void persistManagement(UserFact manager, Set<Long> memberIds, Set<Long> previous) {
+            OrgSlot slot = orgSlots.get(manager.id());
+            if (slot == null) return;
+            for (Long member : memberIds) {
+                jdbc.update("update app_user set department_id=?, team_id=? where user_id=?",
+                        slot.departmentId(), slot.teamId(), member);
+                orgSlots.put(member, slot);
+            }
+            if (memberIds.isEmpty()) {
+                for (Long old : previous) {
+                    jdbc.update("update app_user set team_id=null where user_id=?", old);
+                    orgSlots.put(old, new OrgSlot(slot.departmentId(), null));
+                }
+            }
+        }
+        private void updateDatabaseRole(long id, Role role) {
+            if (role == Role.ADMIN || role == Role.FOUNDER) {
+                jdbc.update("update app_user set department_id=null, team_id=null where user_id=?", id);
+            }
+            jdbc.update("update app_user set position_name=? where user_id=?", label(role), id);
+            if (role != Role.ADMIN && role != Role.FOUNDER && role != Role.TEAM_LEAD) {
+                jdbc.update("update team set leader_id=null where leader_id=?", id);
+                jdbc.update("update app_user set team_id=null where user_id=?", id);
+            }
+        }
+        private record OrgSlot(Integer departmentId, Integer teamId) {}
+
         @Override public Set<Long> subordinateIds(long actorId) {
             var actor=find(actorId);
             if(actor.isEmpty()) return Set.of();

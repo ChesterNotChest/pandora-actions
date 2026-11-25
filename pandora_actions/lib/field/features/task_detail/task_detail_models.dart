@@ -137,9 +137,9 @@ class TaskDetailView {
   /// * 审核只作用于待审核，且只有严格上级有资格；
   /// * 修改并重新提交只属于已驳回任务的创建者；
   /// * 终止只属于进行中任务的创建者；
-  /// * 不提供独立的删除入口：待审核、已驳回与待验收没有删除动作，已完成任务
-  ///   只读，前端不另开长按或列表滑删之类的旁路。
-  /// * 已完成任务不再编辑、重提、审核或终止。
+  /// * 任务没有独立删除入口：逻辑删除等同经验收进入已完成，待审核、已驳回、
+  ///   待验收、进行中与已完成都不提供删除动作。
+  /// * 已完成任务不再编辑、重提、审核、终止或删除。
   Set<TaskDetailAction> get availableActions {
     switch (status) {
       case TaskStatus.toBeClosed:
@@ -171,7 +171,6 @@ class TaskDetailView {
               }
             : const <TaskDetailAction>{};
       case TaskStatus.closed:
-        // 已完成即只读：不提供编辑、重提、审核、终止或独立的删除入口。
         return const <TaskDetailAction>{};
     }
   }

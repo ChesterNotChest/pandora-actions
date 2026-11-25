@@ -75,4 +75,3 @@
   - [x] pandora_actions/test/admin/organization/organization_direct_drag_test.dart::直接拖动组织树
 - Assertion scope: 拖到无落点空白处不发命令且原位置不变；团队长将普通成员拖到所属部门栈产生移出团队命令，刷新后部门保留且团队为空；无任免资格将源团队负责人拖出不发命令且槽位不变。
 - Coverage note: 前端 Widget 断言已实现；服务端角色派生、事务和权限副作用保留真实联调缺口。
-

@@ -28,14 +28,17 @@ public class OrganizationPersonnelService {
     private final OrganizationResourceRepairPort repair;
     private final SessionRevocation sessions;
     private final AdminAuditRecorder audit;
+    private final TaskTopOrderCleaner taskTopOrderCleaner;
 
     public OrganizationPersonnelService(UserRepository users, DepartmentRepository departments,
             TeamRepository teams, OrganizationWriteGuardRepository guard,
             UserLifecycleLockPort userLocks, EntityManager em, OrganizationCommandPermission permission,
-            OrganizationResourceRepairPort repair, SessionRevocation sessions, AdminAuditRecorder audit) {
+            OrganizationResourceRepairPort repair, SessionRevocation sessions, AdminAuditRecorder audit,
+            TaskTopOrderCleaner taskTopOrderCleaner) {
         this.users = users; this.departments = departments; this.teams = teams;
         this.guard = guard; this.userLocks = userLocks; this.em = em;
         this.permission = permission; this.repair = repair; this.sessions = sessions; this.audit = audit;
+        this.taskTopOrderCleaner = taskTopOrderCleaner;
     }
 
     public record Affiliation(long userId, Integer departmentId, Integer teamId, String position) {}
@@ -61,7 +64,7 @@ public class OrganizationPersonnelService {
             Set<Integer> affected = departmentIds(user);
             release(user); user.setDepartmentId(departmentId); user.setTeamId(null);
             user.setPosition(Position.STAFF); users.save(user); affected.add(departmentId);
-            changed(Set.of(userId), affected, Set.of());
+            changed(actor, Set.of(userId), affected, Set.of());
             audit.record(actor.id(), AuditAction.USER_UPDATE, userId, before, AuditSnapshots.user(user));
             return affiliation(user);
         } catch(RuntimeException ex) { audit.failure(failure,ex); throw ex; }
@@ -80,7 +83,7 @@ public class OrganizationPersonnelService {
             AuditSnapshot before = AuditSnapshots.user(user);
             Set<Integer> affected = departmentIds(user);
             release(user); user.setDepartmentId(null); user.setTeamId(null); user.setPosition(Position.STAFF);
-            users.save(user); changed(Set.of(userId), affected, Set.of());
+            users.save(user); changed(actor, Set.of(userId), affected, Set.of());
             audit.record(actor.id(), AuditAction.USER_UPDATE, userId, before, AuditSnapshots.user(user)); return affiliation(user);
         } catch(RuntimeException ex) { audit.failure(failure,ex); throw ex; }
     }
@@ -104,7 +107,7 @@ public class OrganizationPersonnelService {
             Set<Integer> affected = departmentIds(user);
             release(user); user.setDepartmentId(target.getDeptId()); user.setTeamId(teamId);
             user.setPosition(Position.STAFF); users.save(user); affected.add(target.getDeptId());
-            changed(Set.of(userId), affected, Set.of());
+            changed(actor, Set.of(userId), affected, Set.of());
             audit.record(actor.id(), AuditAction.USER_UPDATE, userId, before, AuditSnapshots.user(user)); return affiliation(user);
         } catch(RuntimeException ex) { audit.failure(failure,ex); throw ex; }
     }
@@ -129,7 +132,7 @@ public class OrganizationPersonnelService {
             AuditSnapshot before = AuditSnapshots.user(user);
             Set<Integer> affected = departmentIds(user);
             release(user); user.setTeamId(null); user.setPosition(Position.STAFF); users.save(user);
-            changed(Set.of(userId), affected, Set.of());
+            changed(actor, Set.of(userId), affected, Set.of());
             audit.record(actor.id(), AuditAction.USER_UPDATE, userId, before, AuditSnapshots.user(user)); return affiliation(user);
         } catch(RuntimeException ex) { audit.failure(failure,ex); throw ex; }
     }
@@ -155,7 +158,7 @@ public class OrganizationPersonnelService {
             demoteDepartmentLeader(target, people); release(candidate);
             candidate.setDepartmentId(departmentId); candidate.setTeamId(null);
             candidate.setPosition(Position.DEPT_HEAD); users.save(candidate);
-            target.setLeaderId(userId); departments.save(target); changed(people, affected, Set.of());
+            target.setLeaderId(userId); departments.save(target); changed(actor, people, affected, Set.of());
             audit.record(actor.id(), AuditAction.DEPARTMENT_UPDATE, departmentId.longValue(), before, AuditSnapshots.department(target));
         } catch(RuntimeException ex) { audit.failure(failure,ex); throw ex; }
     }
@@ -171,7 +174,7 @@ public class OrganizationPersonnelService {
             target = department(departmentId, actor); requireManageDepartment(actor, target);
             AuditSnapshot before = AuditSnapshots.department(target);
             demoteDepartmentLeader(target, new TreeSet<>(people));
-            changed(people, Set.of(departmentId), Set.of());
+            changed(actor, people, Set.of(departmentId), Set.of());
             audit.record(actor.id(), AuditAction.DEPARTMENT_UPDATE, departmentId.longValue(), before, AuditSnapshots.department(target));
         } catch(RuntimeException ex) { audit.failure(failure,ex); throw ex; }
     }
@@ -198,7 +201,7 @@ public class OrganizationPersonnelService {
             demoteTeamLeader(target, people); release(candidate);
             candidate.setDepartmentId(parent.getDeptId()); candidate.setTeamId(teamId);
             candidate.setPosition(Position.TEAM_LEAD); users.save(candidate);
-            target.setLeaderId(userId); teams.save(target); changed(people, affected, Set.of());
+            target.setLeaderId(userId); teams.save(target); changed(actor, people, affected, Set.of());
             audit.record(actor.id(), AuditAction.TEAM_UPDATE, teamId.longValue(), before, AuditSnapshots.team(target));
         } catch(RuntimeException ex) { audit.failure(failure,ex); throw ex; }
     }
@@ -214,7 +217,7 @@ public class OrganizationPersonnelService {
             lockPeopleAndOrganizations(people, Set.of(parent.getDeptId()), Set.of(teamId));
             target = team(teamId, actor); requireManageDepartment(actor, parent);
             AuditSnapshot before = AuditSnapshots.team(target);
-            demoteTeamLeader(target, new TreeSet<>(people)); changed(people, Set.of(parent.getDeptId()), Set.of());
+            demoteTeamLeader(target, new TreeSet<>(people)); changed(actor, people, Set.of(parent.getDeptId()), Set.of());
             audit.record(actor.id(), AuditAction.TEAM_UPDATE, teamId.longValue(), before, AuditSnapshots.team(target));
         } catch(RuntimeException ex) { audit.failure(failure,ex); throw ex; }
     }
@@ -230,7 +233,7 @@ public class OrganizationPersonnelService {
             if (!change) return;
             AuditSnapshot before = AuditSnapshots.user(user);
             release(user); user.setStatus(AccountStatus.DISABLED); user.setPosition(Position.STAFF);
-            users.save(user); sessions.revokeAllOf(userId); changed(Set.of(userId), affected, Set.of());
+            users.save(user); sessions.revokeAllOf(userId); changed(actor, Set.of(userId), affected, Set.of());
             audit.record(actor.id(), AuditAction.USER_DISABLE, userId, before, AuditSnapshots.user(user));
         } catch(RuntimeException ex) { audit.failure(failure,ex); throw ex; }
     }
@@ -246,7 +249,7 @@ public class OrganizationPersonnelService {
             Set<Integer> affected = departmentIds(user); release(user);
             user.setDepartmentId(null); user.setTeamId(null); user.setPosition(Position.STAFF);
             user.setStatus(AccountStatus.ENABLED); users.save(user); sessions.revokeAllOf(userId);
-            changed(Set.of(userId), affected, Set.of());
+            changed(actor, Set.of(userId), affected, Set.of());
             audit.record(actor.id(), AuditAction.USER_RESTORE, userId, before, AuditSnapshots.user(user));
         } catch(RuntimeException ex) { audit.failure(failure,ex); throw ex; }
     }
@@ -276,7 +279,9 @@ public class OrganizationPersonnelService {
                 child.setLeaderId(null); child.setStatus(RecordStatus.DISABLED); teams.save(child);
             }
             d.setLeaderId(null); d.setStatus(RecordStatus.DISABLED); departments.save(d);
-            changed(people, Set.of(departmentId), Set.of(departmentId));
+            // 个人十大顺序清理必须在同一部门归档事务、组织锁内完成；失败整体回滚。
+            taskTopOrderCleaner.clearArchivedDepartment(departmentId);
+            changed(actor, people, Set.of(departmentId), Set.of(departmentId));
             audit.record(actor.id(), AuditAction.DEPARTMENT_DISABLE, departmentId.longValue(), before, AuditSnapshots.department(d));
         } catch(RuntimeException ex) { audit.failure(failure,ex); throw ex; }
     }
@@ -304,7 +309,7 @@ public class OrganizationPersonnelService {
                 release(u); u.setTeamId(null); u.setPosition(Position.STAFF); users.save(u);
             }
             target.setLeaderId(null); target.setStatus(RecordStatus.DISABLED); teams.save(target);
-            changed(people, Set.of(d.getDeptId()), Set.of());
+            changed(actor, people, Set.of(d.getDeptId()), Set.of());
             audit.record(actor.id(), AuditAction.TEAM_DISABLE, teamId.longValue(), before, AuditSnapshots.team(target));
         } catch(RuntimeException ex) { audit.failure(failure,ex); throw ex; }
     }
@@ -317,8 +322,8 @@ public class OrganizationPersonnelService {
     public UserFact begin(UserFact actor) { begin(); return current(actor); }
     public <T> T refreshLocked(T entity) { refresh(entity); return entity; }
 
-    public void organizationChanged(Set<Long> people, Set<Integer> departmentIds) {
-        changed(people, departmentIds, Set.of());
+    public void organizationChanged(UserFact actor, Set<Long> people, Set<Integer> departmentIds) {
+        changed(actor, people, departmentIds, Set.of());
     }
 
     private void lockPeopleAndOrganizations(Set<Long> ids, Set<Integer> deptIds, Set<Integer> teamIds) {
@@ -455,8 +460,9 @@ public class OrganizationPersonnelService {
         old.setPosition(Position.STAFF); users.save(old); affected.add(old.getId());
         t.setLeaderId(null); teams.save(t);
     }
-    private void changed(Set<Long> people, Set<Integer> departments, Set<Integer> archived) {
-        em.flush(); em.clear(); repair.repair(new OrganizationResourceRepairPort.Change(people, departments, archived));
+    private void changed(UserFact actor, Set<Long> people, Set<Integer> departments, Set<Integer> archived) {
+        em.flush(); em.clear();
+        repair.repair(new OrganizationResourceRepairPort.Change(actor.id(), people, departments, archived));
     }
     private static Affiliation affiliation(User u) {
         return new Affiliation(u.getId(), u.getDepartmentId(), u.getTeamId(), u.getPosition().label());

@@ -130,7 +130,7 @@ public class NotificationDeliveryCorrectionService {
                     || event.getResolutionState() != NotificationResolution.OPEN) {
                 continue;
             }
-            for (long candidate : facts.idsWithRoles(java.util.EnumSet.allOf(com.pandora.server.schema.Role.class))) {
+            for (long candidate : rules.requestCandidateIds(event)) {
                 if (rules.deliverable(candidate, event)) {
                     insertIfAbsent(event.getId(), candidate);
                 }

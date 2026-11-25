@@ -1033,30 +1033,27 @@ void main() {
     });
 
     testWidgets('任务完成无独立删除入口', (WidgetTester tester) async {
-      Future<void> pumpWithStatus(TaskStatus status) async {
+      for (final TaskStatus status in TaskStatus.values) {
         final FakeTaskDetailRepository repository = FakeTaskDetailRepository(
           view: buildView(status: status),
         );
         await pumpPage(tester, repository: repository);
+        expect(
+          find.text('删除任务'),
+          findsNothing,
+          reason: '$status 只能经既有验收流程完成，没有独立删除',
+        );
+        if (status == TaskStatus.pendingReview) {
+          expect(find.text('编辑任务'), findsOneWidget);
+        } else if (status == TaskStatus.rejected) {
+          expect(find.text('修改并重新提交'), findsOneWidget);
+        } else if (status == TaskStatus.ongoing) {
+          expect(find.text('申请验收'), findsOneWidget);
+        } else if (status == TaskStatus.closed) {
+          expect(find.text('编辑任务'), findsNothing);
+          expect(find.text('申请验收'), findsNothing);
+        }
       }
-
-      await pumpWithStatus(TaskStatus.pendingReview);
-      expect(find.text('编辑任务'), findsOneWidget);
-      expect(find.text('删除任务'), findsNothing, reason: '待审核不能绕过审核删除');
-
-      await pumpWithStatus(TaskStatus.rejected);
-      expect(find.text('修改并重新提交'), findsOneWidget);
-      expect(find.text('删除任务'), findsNothing, reason: '已驳回要先修改并重新提交');
-
-      await pumpWithStatus(TaskStatus.ongoing);
-      expect(find.text('申请验收'), findsOneWidget);
-      expect(find.text('删除任务'), findsNothing, reason: '进行中没有独立删除入口');
-
-      await pumpWithStatus(TaskStatus.closed);
-      expect(find.text('编辑任务'), findsNothing);
-      expect(find.text('申请验收'), findsNothing);
-      expect(find.text('删除任务'), findsNothing, reason: '已完成只读');
-      await drainSnackBar(tester);
     });
   });
 

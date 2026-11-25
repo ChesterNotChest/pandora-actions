@@ -85,3 +85,8 @@
 - **删除旧测试**：RelationLifecycleSqliteTest、UserDepartureCascadeSqliteTest 随旧组织关系入口由 A 退役；C 的组织写侧验证改由 A 的 OrganizationPersonnelContractTest/OrganizationPersonnelSqliteTest 与 C 的修正/通知契约测试共同覆盖，不保留旧口径测试。
 - **测试事实**：同步 PR #92 后本地全量 `1758 tests / 9 failures / 10 errors / 313 skipped`。9 failures 为 B 的 OpenAPI 生成物 4 项与 dev 的 `TaskWriteValidationHttpTest` 5 项（A 新错误体与旧断言不一致，非 C 改动）；10 errors 为 9 项 MySQL 连接拒绝与 `TaskCloseContractTest` 的 A target-schema 上下文失败。C 定向测试 `306 tests / 0 failures / 0 errors / 39 skipped`。未声称 CI 全绿。
 - **未完成项**：MySQL 测试与 CI 仍受本机无数据库/外部 A 交付影响，未声称全绿；通知组合筛选数据库谓词化仍为技术阻塞。
+
+
+## 2026-11-23 A/B/C 集成验收
+
+本轮主代理核对、实际测试范围、结果和覆盖说明见 [归档核对](archive-review.md)；前文保留为各提交对应的历史记录。

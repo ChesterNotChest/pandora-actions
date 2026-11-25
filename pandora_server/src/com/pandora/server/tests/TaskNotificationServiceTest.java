@@ -26,12 +26,13 @@ class TaskNotificationServiceTest {
     final Instant now = Instant.parse("2026-11-03T01:00:00Z");
     final JournalRepository journals = mock(JournalRepository.class);
     final CommentRepository comments = mock(CommentRepository.class);
+    final JournalAccess journalAccess = mock(JournalAccess.class);
     final NotificationDeliveryRules rules =
             new NotificationDeliveryRules(facts, permission, targetAccess, tasks, associations, journals, comments);
     final TaskNotificationService service = new TaskNotificationService(events, inbox, tasks,
             associations, users, facts, permission,
             new BusinessTime(Clock.fixed(now, ZoneOffset.UTC), ZoneId.of("+08:00")),
-            journals, targetAccess, comments, rules);
+            journals, targetAccess, comments, rules, journalAccess);
 
     Task task() {
         Task task = Task.create("private task", "body", 5L, 100, 5L, now, now.plusSeconds(3600),
@@ -86,24 +87,38 @@ class TaskNotificationServiceTest {
         assertEquals(List.of(2L), ids);
     }
 
-    @Test void replayOfAssignedEventKeepsPublicationTimePointContract() {
+    @Test void replayOfAssignedEventDoesNotBackfillOrRebuildRelations() {
         Task t = task();
         Notification n = new Notification(NotificationEventType.TASK_ASSIGNED, "TASK", 71L, "task", 2L,
                 5L, "creator", now, null, "summary");
         ReflectionTestUtils.setField(n, "id", 102L);
         when(events.findByTargetTypeAndTargetIdAndTaskRevisionAndEventType("TASK",71,2,n.getEventType()))
                 .thenReturn(Optional.of(n));
-        // 时点型事件重放只补本次合法新增的关联人候选，不按当前身份重算扩大。
         when(tasks.findById(71L)).thenReturn(Optional.of(t));
-        active(7);
-        when(targetAccess.canView(new UserFact(7L,Role.TEAM_LEAD),TargetType.TASK,71)).thenReturn(true);
-        when(inbox.findByNotificationIdAndUserId(102L,7L)).thenReturn(Optional.empty());
         service.assigned(71L,5L,List.of(7L));
-        ArgumentCaptor<Iterable<NotificationUser>> capture = ArgumentCaptor.forClass(Iterable.class);
-        verify(inbox).saveAll(capture.capture());
-        List<Long> ids = new ArrayList<>();
-        capture.getValue().forEach(r -> ids.add(r.getUserId()));
-        assertEquals(List.of(7L), ids);
+        // 已存在的 ASSIGNED 重放只返回原事件，不按当前身份补建任何收件关系。
+        verify(inbox, never()).saveAll(any());
+        verify(events, never()).save(any());
+    }
+
+    @Test void resolvedRequestReplayDoesNotBackfillRelations() {
+        Task t = task();
+        Notification n = event(t, NotificationEventType.TASK_REVIEW_REQUESTED);
+        n.resolve(NotificationResolution.APPROVED, 1L, "审核人", now, "同意");
+        when(events.findByTargetTypeAndTargetIdAndTaskRevisionAndEventType("TASK",71,1,n.getEventType()))
+                .thenReturn(Optional.of(n));
+        service.publishTaskEvent(t, n.getEventType(), 5, null);
+        // 只有仍开放的请求允许重放补齐；已处理请求不再补建关系。
+        verify(inbox, never()).saveAll(any());
+    }
+
+    @Test void resultReplayDoesNotBackfillRelations() {
+        Task t = task();
+        Notification n = event(t, NotificationEventType.TASK_REVIEW_APPROVED);
+        when(events.findByTargetTypeAndTargetIdAndTaskRevisionAndEventType("TASK",71,1,n.getEventType()))
+                .thenReturn(Optional.of(n));
+        service.publishTaskEvent(t, n.getEventType(), 5, null);
+        verify(inbox, never()).saveAll(any());
     }
     @Test void resultsDeduplicateCreatorAndOnlyNotifyActiveVisibleAssociates() {
         Task t = task(); saveEvents();

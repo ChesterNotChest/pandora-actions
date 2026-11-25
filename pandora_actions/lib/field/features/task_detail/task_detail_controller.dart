@@ -274,7 +274,6 @@ class TaskDetailController extends ChangeNotifier {
     notAllowedMessage: '只有任务创建者可以申请验收进行中的任务。',
   );
 
-
   /// 提交编辑。
   ///
   /// 已驳回任务只有在关键内容（名称、详情、起止时间）变化时才走「修改并

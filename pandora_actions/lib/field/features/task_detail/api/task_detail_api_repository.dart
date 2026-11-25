@@ -305,8 +305,6 @@ class TaskDetailApiRepository
     }
   }
 
-
-
   Future<TaskDetailView> _review(
     String taskId,
     gen.TaskReviewRequestDecision decision, {

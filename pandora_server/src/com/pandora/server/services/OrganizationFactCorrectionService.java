@@ -3,7 +3,6 @@ package com.pandora.server.services;
 import com.pandora.server.ports.OrganizationFactCorrection;
 import com.pandora.server.ports.OrganizationResourceRepairPort;
 import com.pandora.server.repositories.TaskRepository;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
@@ -36,13 +35,6 @@ public class OrganizationFactCorrectionService implements OrganizationFactCorrec
     private final NotificationDeliveryCorrectionService notifications;
     private final TaskResponsibleSuccession succession;
     private final TaskRepository tasks;
-
-    /**
-     * A 的组织人事命令未在端口参数中携带操作者；生产环境从共享认证取真实操作者，
-     * 直构/无认证测试退回变更集合中的首个用户，保证 B 的版本记录仍可落库。
-     */
-    @Autowired(required = false)
-    private CurrentOperatorProvider currentOperator;
 
     public OrganizationFactCorrectionService(NotificationDeliveryCorrectionService notifications,
                                              TaskResponsibleSuccession succession,
@@ -90,25 +82,12 @@ public class OrganizationFactCorrectionService implements OrganizationFactCorrec
     @Transactional(propagation = Propagation.MANDATORY)
     public void repair(Change change) {
         Set<Long> userIds = distinct(change.userIds());
-        long actorId = triggerActor(userIds);
+        // 操作者只来自调用方显式传递的真实触发者；不从变更集合或认证上下文猜测。
+        long actorId = change.actorId();
         succeedAffectedTasks(userIds, actorId);
         // 部门/团队负责人或成员变化会影响当前唯一审核人；对开放请求统一按当前事实重判。
         // 归档部门任务由普通 getter 排除，修正不会对归档任务写关系或版本。
         notifications.refreshOpenRequestsForCurrentEligible();
-    }
-
-    private long triggerActor(Set<Long> userIds) {
-        if (currentOperator != null) {
-            try {
-                PermissionEvaluator.UserFact actor = currentOperator.currentOperator();
-                if (actor != null) {
-                    return actor.id();
-                }
-            } catch (RuntimeException ignored) {
-                // 无请求上下文的直构/后台路径退回变更集合；不改变业务事实。
-            }
-        }
-        return userIds.stream().findFirst().orElse(0L);
     }
 
     /** 按当前负责人定位受影响任务，交给 B 的顺延能力；C 不判断顺延规则。 */

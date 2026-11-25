@@ -9,16 +9,15 @@ Spec: [spec.md](spec.md)
 #### Scenario: 同一事件投递多人
 
 - Test/check:
-  - [X] pandora_server/src/com/pandora/server/tests/NotificationMysqlTest.java::readingOneRecipientDoesNotReadOthersAndOrdinaryReviewClosesSharedRequest
-- Assertion scope: 核对多个收件人读态独立、普通任务审核结案、共享 APPROVED、实际处理人及时间、单一结果通知。
-- Coverage note: 共享用例；精确三名收件人和处理人改名后的快照组合未单独覆盖。
+  - [x] pandora_server/src/com/pandora/server/tests/NotificationApiMysqlTest.java::personalUnreadAndDeletionPersistWithoutChangingOtherRecipients
+- Assertion scope: 同一事件为多个合法收件人建立不重复的关系；各收件人读态、个人删除互相独立，不存在终端推送副本。请求类事件仍只取当前唯一审核人。
 
 #### Scenario: 处理人信息留存
 
 - Test/check:
-  - [X] pandora_server/src/com/pandora/server/tests/NotificationMysqlTest.java::readingOneRecipientDoesNotReadOthersAndOrdinaryReviewClosesSharedRequest
-- Assertion scope: 核对多个收件人读态独立、普通任务审核结案、共享 APPROVED、实际处理人及时间、单一结果通知。
-- Coverage note: 共享用例；精确三名收件人和处理人改名后的快照组合未单独覆盖。
+  - [x] pandora_server/src/com/pandora/server/tests/NotificationDeliveryMysqlTest.java::refreshPreservesDeletionProcessingMetadataAndNonReviewerRead（processedBy 断言）
+  - [x] pandora_server/src/com/pandora/server/tests/NotificationMysqlTest.java::automaticManualAndLegacyResultsPreserveRealProcessorMetadata（历史缺失保持缺失段）
+- Assertion scope: 处理人/时间/结果据实留存且不随后续改名变化；读取按当前资格校验，无权者不得读取处理快照。
 
 ### Requirement: 任务审核与查看型事件具有明确分类
 
@@ -41,140 +40,202 @@ Spec: [spec.md](spec.md)
 #### Scenario: 部门老总与团队长共同收到请求
 
 - Test/check:
-  - [X] pandora_server/src/com/pandora/server/tests/TaskNotificationServiceTest.java::requestRequiresActiveProcessingAndViewingRights
-- Assertion scope: 候选来自所有角色事实，投递只接受在职且 canReview 与 canView 同时成立的人员。
-- Coverage note: 具体部门直属/下属团队/多组织的通知接收集合仍需组织集成组合补核。
+  - [x] pandora_server/src/com/pandora/server/tests/OrganizationAccessEndToEndMysqlTest.java::notificationsFollowRealOrganizationScopeAndKeepHistoricalMembership（投递段）
+  - [x] pandora_server/src/com/pandora/server/tests/TaskNotificationServiceTest.java::requestRequiresActiveProcessingAndViewingRights
+- Assertion scope: 请求只投给当前唯一审核人（B 的 `TaskReviewerResolver` 只读解析）且通过目标查看的人；同部门其他负责人、历史创建人或仅有查看权的关联人不建立请求关系。
+- Coverage note: 唯一性的底层解析与顺延由 B 实现/测试；本变更只消费其只读结果，不重复实现，也不以通知层角色名单替代。
 
 #### Scenario: 结果接收者去重
 
 - Test/check:
-  - [X] pandora_server/src/com/pandora/server/tests/TaskNotificationServiceTest.java::resultsDeduplicateCreatorAndOnlyNotifyActiveVisibleAssociates
-- Assertion scope: 创建者与关联人去重，并按当前目标查看权过滤不可见关联人。
+  - [x] pandora_server/src/com/pandora/server/tests/TaskNotificationServiceTest.java::resultsDeduplicateCreatorAndOnlyNotifyActiveVisibleAssociates
+- Assertion scope: 结果候选（当前 `responsible_user_id` ∪ 有效关联人）去重；失去查看权者不新增本次关系，既有历史行保留但不提供列表条目、详情或未读资格。
 
 #### Scenario: 没有合法处理人
 
 - Test/check:
-  - [X] pandora_server/src/com/pandora/server/tests/NoEligibleProcessorNotificationMysqlTest.java::creationWithoutEligibleProcessorWaitsWithoutRecipientsOrAutoApproval
-- Assertion scope: 真实 TaskService 在候选用户事实的 idsWithRoles 为空时创建任务：任务仍为 PENDING_REVIEW，存在 OPEN 请求事件，notification_user 为 0，且没有 TASK_REVIEW_APPROVED；不自动通过、不为无权人员制造收件关系。
+  - [x] pandora_server/src/com/pandora/server/tests/NotificationCorrectionServiceTest.java::emptyAuthoritativeCandidateCreatesNoRelationResultOrRound
+- Assertion scope: 不自动通过、不新建审核轮次，也不为无权人员制造通知。
 
-### Requirement: 通知列表与详情只按本人收件关系授权
+#### Scenario: 创始人经部门锚点收到管理员任务的审核请求
+
+- Test/check:
+  - [x] pandora_server/src/com/pandora/server/tests/TaskPermissionTest.java::personAndDepartmentAnchorUnion
+  - [x] pandora_server/src/com/pandora/server/tests/TaskReviewPolicyPartitionTest.java::teamDeptFounderFallback
+  - [x] pandora_server/src/com/pandora/server/tests/TaskNotificationServiceTest.java::requestRequiresActiveProcessingAndViewingRights
+- Assertion scope: 根用户经部门锚点查看、管理员任务由创始人审核，以及请求仅为当前可查看的唯一审核人建立关系分别有组件断言。
+- Coverage note: 这些组件检查共享该场景覆盖，尚未把管理员创建任务到创始人请求的全部步骤装配为一条独立数据库用例。
+
+#### Scenario: 负责人顺延后请求改投新审核人
+
+- Test/check:
+  - [x] pandora_server/src/com/pandora/server/tests/OrganizationTaskNotificationSqliteTest.java::departureCrossDepartmentSuccessionUsesDepartmentLeader
+  - [x] pandora_server/src/com/pandora/server/tests/OrganizationTaskNotificationSqliteTest.java::poolInvalidationFallsBackToFounderWhenDepartmentLeaderVacant
+- Assertion scope: 人事命令触发真实顺延，当前唯一审核人取得开放请求关系，原收件关系保留但退出当前列表。
+
+#### Scenario: 历史创建人不是结果收件人
+
+- Test/check:
+  - [x] pandora_server/src/com/pandora/server/tests/TaskNotificationServiceTest.java::resultsDeduplicateCreatorAndOnlyNotifyActiveVisibleAssociates
+- Assertion scope: 结果只取当前负责人及有效关联人；创建者身份本身不是候选依据。
+
+#### Scenario: 自审结果包含本人且不生成请求
+
+- Test/check:
+  - [x] pandora_server/src/com/pandora/server/tests/TaskAutomaticApprovalNotificationTest.java::automaticApprovalUsesResultRecipientsAndNeverNeedsProcessing
+  - [x] pandora_server/src/com/pandora/server/tests/TaskNotificationServiceTest.java::resultsDeduplicateCreatorAndOnlyNotifyActiveVisibleAssociates
+- Assertion scope: 自审不生成请求；结果候选包含实际操作者本人（其当前负责人身份）与有效关联人，去重后各一条，结果不排除作者。
+
+### Requirement: 通知访问统一校验资源权限与本人有效收件关系
 
 #### Scenario: 无关系即不显示
 
 - Test/check:
-  - [X] pandora_server/src/com/pandora/server/tests/NotificationApiMysqlTest.java::authenticationMembershipAndNotFoundAreDistinct
-- Assertion scope: 认证、本人收件关系与不存在错误分离；新负责人无历史列表关系。
+  - [x] pandora_server/src/com/pandora/server/tests/NotificationApiMysqlTest.java::authenticationMembershipAndNotFoundAreDistinct
+  - [x] pandora_server/src/com/pandora/server/tests/TaskNotificationServiceTest.java::targetRightsNeverReplaceRecipientRelationship
+- Assertion scope: 列表不含该通知；知道通知标识也不能读取详情或标为已读，不以目标权限代替收件关系。
 
 #### Scenario: 稳定分页和默认顺序
 
 - Test/check:
-  - [X] pandora_server/src/com/pandora/server/tests/NotificationApiMysqlTest.java::equalTimePagingUsesIdTieBreakerAndGetNeverReads
-- Assertion scope: 相同事件时间按ID倒序分页，total/last一致，GET不标读。
+  - [x] pandora_server/src/com/pandora/server/tests/NotificationApiMysqlTest.java::equalTimePagingUsesIdTieBreakerAndGetNeverReads
+- Assertion scope: 同时间按 id 倒序、分页 total/last 与列表使用同一有效收件谓词（恰好填满整页 last=true）。
 
-### Requirement: 历史通知不补发且按当前目标权限脱敏
+### Requirement: 历史通知收件关系按当前权限刷新
 
 #### Scenario: 调离团队后历史通知仍存在
 
 - Test/check:
-  - [X] pandora_server/src/com/pandora/server/tests/NotificationApiMysqlTest.java::processedMaskedAndMissingTargetsRemainUnreadUntilPersonalRead
-  - [X] pandora_server/src/com/pandora/server/tests/TaskNotificationServiceTest.java::historicalRelationPersistsButAllTargetAndPeopleFieldsAreMasked
-  - [X] pandora_actions/test/field/notifications/notification_pages_test.dart::refresh after permission loss removes cached content and target button
-- Assertion scope: 后端失权详情隐藏标题/正文/目标标识/目标类型/目标名称/处理人/时间/结果/请求指针并保持关系与未读；前端刷新撤权后清除旧正文、显示中性占位并禁用目标按钮。
-- Coverage note: 真实组织调离产生的收件/撤权组合仍需组织集成补核；本行只核对后端脱敏与前端缓存清理。
+  - [x] pandora_server/src/com/pandora/server/tests/OrganizationAccessEndToEndMysqlTest.java::notificationsFollowRealOrganizationScopeAndKeepHistoricalMembership（拒绝段）
+- Assertion scope: 调队后详情/标读按资格谓词拒绝（不返回脱敏详情），关系行与读态保留；新负责人无关系同样拒绝且不补投历史。
 
 #### Scenario: 新任负责人不补发历史
 
 - Test/check:
-  - [X] pandora_server/src/com/pandora/server/tests/TaskNotificationServiceTest.java::replayDoesNotRecomputeOrBackfillRecipients
-  - [X] pandora_server/src/com/pandora/server/tests/NotificationMysqlTest.java::lateEligibleReviewerProcessesWithoutBackfilledRequestRecipient
-- Assertion scope: 重复发布返回旧事件，不重新计算或补建收件关系；请求发出后才取得管理员资格的人可走普通任务入口处理，但旧请求不补建其收件关系。
-- Coverage note: 未模拟“后来被任命为组织负责人”的真实任命路径；新任负责人旧事件关系仍无直接断言。
+  - [x] pandora_server/src/com/pandora/server/tests/NotificationDeliveryMysqlTest.java::roleChangeBackfillsOpenRequestAndDerivedReadingFollowsEligibility
+- Assertion scope: 资格新增经修正入口显式补齐（deliveredAt=刷新时刻、readAt 空）；资格失效者移出当前集合；不新建事件、不重置旧读态/个人删除；归档任务不补投。
 
 #### Scenario: 目标已删除或不存在
 
 - Test/check:
-  - [X] pandora_server/src/com/pandora/server/tests/NotificationApiMysqlTest.java::processedMaskedAndMissingTargetsRemainUnreadUntilPersonalRead
-  - [X] pandora_actions/test/field/notifications/notification_list_state_test.dart::目标已删除时列表和详情使用不可用占位且禁用跳转
-- Assertion scope: 任务逻辑删除后返回 `UNAVAILABLE`、历史本人关系与未读保留；前端不可用详情清除旧目标名、禁用快捷按钮并保持中性说明。
+  - [x] pandora_server/src/com/pandora/server/tests/NotificationApiMysqlTest.java::processedTargetsDenyReadingForIneligibleRecipientsAndExcludeFromUnread（任务停用段）
+  - [x] pandora_server/src/com/pandora/server/tests/NotificationJournalMaskingMysqlTest.java::journalAndCommentUnavailabilityDeniesReadingButKeepsPersonalRelation（日志停用段）
+- Assertion scope: 目标停用后详情/标读拒绝，关系行与读态保留；不以历史行或旧内容替代权限判断。
 
 ### Requirement: 每人已读独立且未读统计不排除已处理
 
 #### Scenario: 甲处理但乙未读
 
 - Test/check:
-  - [X] pandora_server/src/com/pandora/server/tests/NotificationMysqlTest.java::readingOneRecipientDoesNotReadOthersAndOrdinaryReviewClosesSharedRequest
-- Assertion scope: 核对多个收件人读态独立、普通任务审核结案、共享 APPROVED、实际处理人及时间、单一结果通知。
-- Coverage note: 共享用例；精确三名收件人和处理人改名后的快照组合未单独覆盖。
+  - [x] pandora_server/src/com/pandora/server/tests/NotificationApiMysqlTest.java::personalUnreadAndDeletionPersistWithoutChangingOtherRecipients
+- Assertion scope: 乙仍有未读计数；甲的处理不会替乙清除红点或写入已读时间；个人删除互相独立。
+
+#### Scenario: 已处理但资格仍有效仍计未读
+
+- Test/check:
+  - [x] pandora_server/src/com/pandora/server/tests/NotificationApiMysqlTest.java::processedTargetsDenyReadingForIneligibleRecipientsAndExcludeFromUnread
+- Assertion scope: 已结案但资格未变的通知继续计入未读与 UNREAD 集合，不因处理状态自动失效或自动标读。
 
 #### Scenario: 详情成功后标已读
 
 - Test/check:
-  - [X] pandora_server/src/com/pandora/server/tests/NotificationApiMysqlTest.java::concurrentPersonalReadsKeepFirstTimeAndDoNotReadOtherRecipient
-- Assertion scope: 重复/并发本人标读返回首次时间，另一收件人仍未读。
-- Coverage note: 只覆盖标读接口的幂等/并发，不含“详情读取成功后客户端显式标读”的串联，也没有标读写入失败时保留未读的故障用例；GET 不标读由等时分页用例覆盖。
+  - [x] pandora_server/src/com/pandora/server/tests/NotificationApiMysqlTest.java::personalUnreadAndDeletionPersistWithoutChangingOtherRecipients
+- Assertion scope: 仅本人首次已读时间写入，重复提交不再次减数。
 
 #### Scenario: 已建立未读快照的并发标读
 
 - Test/check:
-  - [X] pandora_server/src/com/pandora/server/tests/NotificationApiMysqlTest.java::losingReadSeesCommittedFirstTimeAndCountAfterEarlierSnapshot
-- Assertion scope: 强制事务交错后，后提交者看到已提交的首次时间和权威未读数。
+  - [x] pandora_server/src/com/pandora/server/tests/NotificationApiMysqlTest.java::concurrentPersonalReadsKeepFirstTimeAndDoNotReadOtherRecipient
+  - [x] pandora_server/src/com/pandora/server/tests/NotificationApiMysqlTest.java::losingReadSeesCommittedFirstTimeAndCountAfterEarlierSnapshot
+- Assertion scope: 两次返回同一个非空首次已读时间，后者未读数反映已提交读态；其他收件人读态独立。
 
 ### Requirement: 同一请求的处理结果对全部收件人共享
 
 #### Scenario: 两名审核人并发提交
 
 - Test/check:
-  - [X] pandora_server/src/com/pandora/server/tests/NotificationMysqlTest.java::opposingConcurrentDecisionsHaveOneWinnerAndOneResult
-- Assertion scope: 同轮相反处理只有一个成功，任务/共享结果一致且仅一份结果事件。
+  - [x] pandora_server/src/com/pandora/server/tests/NotificationMysqlTest.java::opposingConcurrentDecisionsHaveOneWinnerAndOneResult
+- Assertion scope: 同一审核人重复并发处理至多成功一次，不重复结案或产生矛盾结果，失败请求不增加通知读取资格。
 
 #### Scenario: 从普通任务入口处理
 
 - Test/check:
-  - [X] pandora_server/src/com/pandora/server/tests/NotificationMysqlTest.java::readingOneRecipientDoesNotReadOthersAndOrdinaryReviewClosesSharedRequest
-  - [X] pandora_server/src/com/pandora/server/tests/NotificationMysqlTest.java::lateEligibleReviewerProcessesWithoutBackfilledRequestRecipient
-- Assertion scope: 处理人从普通任务入口结案后，共享请求变为 APPROVED，其他收件人仍可看到同一结果；请求发出后才取得资格的处理人完成审核，但不因此补建旧请求收件关系，结果事件记录其真实处理人。
-- Coverage note: `readingOneRecipient...` 的处理人本来就是收件人；“后来才有权限”的无旧关系路径由第二个真库用例覆盖。
+  - [x] pandora_server/src/com/pandora/server/tests/NotificationMysqlTest.java::readingOneRecipientDoesNotReadOthersAndOrdinaryReviewClosesSharedRequest
+  - [x] pandora_server/src/com/pandora/server/tests/NotificationApiMysqlTest.java::losingProcessingRightKeepsVisibleTargetButDisablesReview
+- Assertion scope: 该轮请求保存真实处理人、时间及结果；通知列表和详情仍须本人有效关系，不因任务处理资格产生读取旁路；处理动作不补建历史关系。
 
 ### Requirement: 接收规则复用权威权限与关系事实
 
 #### Scenario: 权限规则变化与候选完整性
 
 - Test/check:
-  - [X] pandora_server/src/com/pandora/server/tests/TaskNotificationServiceTest.java::requestRequiresActiveProcessingAndViewingRights
-- Assertion scope: 候选来自所有角色事实，投递只接受在职且 canReview 与 canView 同时成立的人员。
-- Coverage note: 具体部门直属/下属团队/多组织的通知接收集合仍需组织集成组合补核。
+  - [x] pandora_server/src/com/pandora/server/tests/NotificationCorrectionServiceTest.java::currentEligibleRefreshEnumeratesOnlyUniqueReviewerCandidate
+  - [x] pandora_server/src/com/pandora/server/tests/NotificationCorrectionServiceTest.java::backfillsOpenRequestForNewlyEligibleRecipient
+  - [x] pandora_server/src/com/pandora/server/tests/NotificationCorrectionServiceTest.java::ineligibleRecipientsGetNoRelation
+  - [x] pandora_server/src/com/pandora/server/tests/NotificationDeliveryRulesTest.java::resultCandidatesExcludeCommentOnlyParticipants
+  - [x] pandora_server/src/com/pandora/server/tests/NotificationDeliveryRulesTest.java::commentEventsExcludeAuthorAndKeepCreatorAssociatesAndParticipants
+  - [x] pandora_server/src/com/pandora/server/tests/NotificationDeliveryRulesTest.java::timePointEventsKeepRelationAsHistoricalCredential
+- Assertion scope: 新事件与刷新按同一原子“先查看、再事件细筛”判定，不被通知层复制的角色名单覆盖；请求只认当前唯一审核人，结果候选只有当前负责人 ∪ 有效关联人（不含评论参与者、不排除自审作者），评论候选为当前负责人 ∪ 有效关联人 ∪ 历史评论作者并排除本次作者，时点型事件凭既有关系为历史候选凭据；历史事件保留读态。开放请求刷新只枚举权威审核人候选，不扫描全部职位用户。
+
+#### Scenario: 四类事件分别细筛且不扩大查看权
+
+- Test/check:
+  - [x] pandora_server/src/com/pandora/server/tests/TaskNotificationServiceTest.java::resultsDeduplicateCreatorAndOnlyNotifyActiveVisibleAssociates（结果）
+  - [x] pandora_server/src/com/pandora/server/tests/NotificationMysqlTest.java::taskCommentPersistsRecipientsWithoutChangingOpenRequest（任务评论）
+  - [x] pandora_server/src/com/pandora/server/tests/NotificationMysqlTest.java::journalCommentPersistsOriginalTargetAndNeverNeedsProcessing（日志评论）
+  - [x] pandora_server/src/com/pandora/server/tests/NotificationDeliveryMysqlTest.java::roleChangeBackfillsOpenRequestAndDerivedReadingFollowsEligibility（请求）
+  - [x] pandora_server/src/com/pandora/server/tests/NotificationDeliveryRulesTest.java::commentUnavailableDeniesReading
+  - [x] pandora_server/src/com/pandora/server/tests/OrganizationTaskNotificationSqliteTest.java::unavailableOriginalCommentIsExcludedFromPagedInboxAndUnread
+  - [x] pandora_server/src/com/pandora/server/tests/OrganizationTaskNotificationSqliteTest.java::sameNumericIdCommentOnJournalDoesNotSatisfyTaskCommentAvailability
+  - [x] pandora_server/src/com/pandora/server/tests/NotificationDeliveryRulesTest.java::departedOrBlindRecipientsAreDenied
+  - [x] pandora_server/src/com/pandora/server/tests/NotificationDeliveryMysqlTest.java::refreshKeepsAuthorExclusionAndResultCandidatesExcludeCommentOnlyUsers
+- Assertion scope: 先逐人执行资源查看判断，再按事件类型细筛；评论去重并排除本次作者，结果保留自审本人；仅查看权者不因可见收到全部事件；失权/离职候选不进入集合；评论不可用（停用/删除）时资格不成立；刷新保留作者排除合同，仅评论者不被补投结果。
 
 ### Requirement: 公共发布与业务变更原子且去重
 
 #### Scenario: 通知写入失败
 
 - Test/check:
-  - [X] pandora_server/src/com/pandora/server/tests/NotificationMysqlTest.java::recipientWriteFailureRollsBackTaskResolutionAndResultTogether
-- Assertion scope: 投递关系写失败时任务、原请求处理状态和结果事件整体回滚。
+  - [x] pandora_server/src/com/pandora/server/tests/NotificationMysqlTest.java::automaticApprovalRecipientFailureRollsBackMutation
+  - [x] pandora_server/src/com/pandora/server/tests/NotificationMysqlTest.java::recipientWriteFailureRollsBackTaskResolutionAndResultTogether
+- Assertion scope: 整次事务回滚，任务、请求结案、结果事件和关系均不留半成功记录。
 
 #### Scenario: 重试已存在事件
 
 - Test/check:
-  - [X] pandora_server/src/com/pandora/server/tests/TaskNotificationServiceTest.java::replayDoesNotRecomputeOrBackfillRecipients
-- Assertion scope: 重复发布返回旧事件，不重新计算或补建收件关系。
+  - [x] pandora_server/src/com/pandora/server/tests/TaskNotificationServiceTest.java::replayBackfillsNewlyEligibleRecipientsWithoutRewritingExistingRows
+  - [x] pandora_server/src/com/pandora/server/tests/TaskNotificationServiceTest.java::replayOfAssignedEventDoesNotBackfillOrRebuildRelations
+  - [x] pandora_server/src/com/pandora/server/tests/TaskNotificationServiceTest.java::resolvedRequestReplayDoesNotBackfillRelations
+  - [x] pandora_server/src/com/pandora/server/tests/TaskNotificationServiceTest.java::resultReplayDoesNotBackfillRelations
+  - [x] pandora_server/src/com/pandora/server/tests/InformationalNotificationTest.java::replayOfCommentDoesNotBackfillNewlyEligibleRecipients
+- Assertion scope: 仅开放审核/验收请求重放可补当前合格审核人的缺失关系；已结案请求、结果、评论和历史关联事件重放均不补建关系，不新建事件或改写原关系、读态、个人删除及共享处理结果。
 
 ### Requirement: 查看型事件仅投递给相关且当前可见的人
 
 #### Scenario: 多种身份重叠与跨资源同号
 
 - Test/check:
-  - [X] pandora_server/src/com/pandora/server/tests/InformationalNotificationTest.java::taskCommentDeduplicatesParticipantsAndFiltersActorInactiveAndInvisible
-  - [X] pandora_server/src/com/pandora/server/tests/InformationalNotificationTest.java::journalCommentUsesJournalPermissionsAndNeverTaskAssociations
-- Assertion scope: 任务评论候选去重并排除操作者/离职/不可见者；日志评论只复用日志权限与参与者。
-- Coverage note: 任务与日志同号的完整API串联仍待补核。
+  - [x] pandora_server/src/com/pandora/server/tests/InformationalNotificationTest.java::taskCommentDeduplicatesParticipantsAndFiltersActorInactiveAndInvisible
+  - [x] pandora_server/src/com/pandora/server/tests/InformationalNotificationTest.java::journalCommentUsesJournalPermissionsAndNeverTaskAssociations
+- Assertion scope: 评论候选去重、排除作者及失权人员，日志候选使用日志权限且不读取任务关联；事件保留正确目标类型和评论标识。
 
 #### Scenario: 只读目标产生评论通知
 
 - Test/check:
-  - [X] pandora_server/src/com/pandora/server/tests/NotificationMysqlTest.java::journalCommentPersistsOriginalTargetAndNeverNeedsProcessing
-  - [X] pandora_server/src/com/pandora/server/tests/NotificationMysqlTest.java::closedTaskCommentCreatesReadOnlyNotificationWithoutMutatingTask
-- Assertion scope: 日志与已关闭任务上的评论都持久保存原目标和 commentId，canProcess=false、无虚假处理人；已关闭任务评论后任务仍为 CLOSED、名称不变且不新增内容更新通知。
-- Coverage note: 未直接断言 AI 报告与评论写入同事务或报告内容不变。
+  - [x] pandora_server/src/com/pandora/server/tests/NotificationMysqlTest.java::closedTaskCommentCreatesReadOnlyNotificationWithoutMutatingTask
+- Assertion scope: 评论与查看型通知同事务保存，不要求原文可编辑，不改变原文、任务状态或轮次；已关闭目标只读。
+
+#### Scenario: 任务评论收件人按当前负责人与评论者
+
+- Test/check:
+  - [x] pandora_server/src/com/pandora/server/tests/NotificationMysqlTest.java::taskCommentPersistsRecipientsWithoutChangingOpenRequest
+- Assertion scope: 收件候选为当前负责人、有效关联人和历史有效评论作者（去重、排除本次作者），失效关联人不新增；候选人须通过当前查看/在职/个人删除过滤。
+
+#### Scenario: 日志评论只取作者与历史评论者
+
+- Test/check:
+  - [x] pandora_server/src/com/pandora/server/tests/NotificationMysqlTest.java::journalCommentPersistsOriginalTargetAndNeverNeedsProcessing
+- Assertion scope: 日志评论候选为日志创建人与历史评论者，不套用任务负责人规则，读取不要求审核资格。
 
 ### Requirement: 新增关联与关键内容变更按实际差异通知
 
@@ -190,28 +251,28 @@ Spec: [spec.md](spec.md)
   - [X] pandora_server/src/com/pandora/server/tests/NotificationMysqlTest.java::contentEditRequestsReviewWithoutPrematureApproval
 - Assertion scope: 实际内容变更重审时只新增请求，不新发内容更新或通过；通过后只新增一条该轮通过结果。
 
-### Requirement: 查看型通知沿用原子发布和当前目标脱敏
+### Requirement: 查看型通知沿用原子发布和当前目标权限
 
 #### Scenario: 日志或评论不可用与失权
 
 - Test/check:
-  - [X] pandora_server/src/com/pandora/server/tests/NotificationJournalMaskingMysqlTest.java::journalAndCommentUnavailabilityMasksHistoryButKeepsPersonalRelation
-- Assertion scope: 真实 MySQL 中日志评论收件人失权后历史收件关系与未读数保留，标题、正文、目标标识/类型/名称、commentId 和处理人字段全部脱敏；日志删除或评论失效返回“相关内容已不可用”并清除 commentId；本人标读仍独立生效且不改写其他收件人读态。
+  - [x] pandora_server/src/com/pandora/server/tests/NotificationJournalMaskingMysqlTest.java::journalAndCommentUnavailabilityDeniesReadingButKeepsPersonalRelation
+- Assertion scope: 在职撤销/日志停用/评论停用均拒绝读取；资格恢复重新计入且读态不变；不返回中性详情。
 
 ### Requirement: 通知组合筛选在分页前执行
 
 #### Scenario: 未读与评论跨页组合
 
 - Test/check:
-  - [X] pandora_server/src/com/pandora/server/tests/NotificationApiMysqlTest.java::filtersIntersectBeforePagingAndPendingUsesCurrentRights
-- Assertion scope: 核对读态/类型交集在分页前执行、撤销处理权不出现在待处理、全部列表仍保留、未读数不因撤权减少、新任用户没有旧通知。
-- Coverage note: 未读+评论交集实际只有一条，未验证该交集跨多页；分页 last/total 由待处理两页及等时分页用例覆盖。
+  - [x] pandora_server/src/com/pandora/server/tests/NotificationApiMysqlTest.java::filtersIntersectBeforePagingAndPendingUsesCurrentRights
+- Assertion scope: 只返回本人当前有效、未读的评论，total/last 为该交集，重复时间按 id 倒序。
 
 #### Scenario: 当前处理权被撤销
 
 - Test/check:
-  - [X] pandora_server/src/com/pandora/server/tests/NotificationApiMysqlTest.java::filtersIntersectBeforePagingAndPendingUsesCurrentRights
-- Assertion scope: 核对读态/类型交集在分页前执行、撤销处理权不出现在待处理、全部列表仍保留、未读数不因撤权减少、新任用户没有旧通知。
+  - [x] pandora_server/src/com/pandora/server/tests/NotificationApiMysqlTest.java::filtersIntersectBeforePagingAndPendingUsesCurrentRights（降级段）
+  - [x] pandora_server/src/com/pandora/server/tests/NotificationApiMysqlTest.java::losingProcessingRightKeepsVisibleTargetButDisablesReview
+- Assertion scope: 当前权限或事件细筛不通过的通知退出 ALL/UNREAD/PENDING 及未读计数；历史行与 readAt 保留；若仅请求已处理但收件资格未变，仍保留当前可见关系与读态。
 
 ### Requirement: 个人通知软删除与设为未读
 
@@ -233,53 +294,204 @@ Spec: [spec.md](spec.md)
 - Assertion scope: 个人设未读/幂等删除、统计及分页排除、401/403/404、他人独立、迟到标读不恢复已删除关系。单元用例补充：本人重复设为未读与重复删除均幂等调用收件仓储；事件不存在返回 404，非收件人删除返回 403 且不调用 hide。单元层不证明跨收件人数据库状态。
 - Coverage note: 删除后跨进程重登及原事件重放的联合端到端检查未单列；行保留与原事件去重分别验证。
 
-### Requirement: 免审转换产生即时审核通过结果
+### Requirement: 自审通过产生即时审核通过结果
 
 #### Scenario: 免审创建即时通过
 
 - Test/check:
-  - [X] pandora_server/src/com/pandora/server/tests/NotificationMysqlTest.java::exemptCreationApprovesAfterInitialAssigneesAreSaved
-- Assertion scope: 真实创建服务保存进行中任务，创建者与有效可见关联人各收到一次通过，无申请或内容更新。
+  - [x] pandora_server/src/com/pandora/server/tests/TaskAutomaticApprovalNotificationTest.java::automaticApprovalUsesResultRecipientsAndNeverNeedsProcessing
+  - [x] pandora_server/src/com/pandora/server/tests/NotificationMysqlTest.java::exemptCreationApprovesAfterInitialAssigneesAreSaved
+- Assertion scope: 创建时实际操作者为当前审核人，保存初始关联后产生一次通过结果，不产生待处理请求。
 
 #### Scenario: 免审实际编辑即时通过
 
 - Test/check:
-  - [X] pandora_server/src/com/pandora/server/tests/NotificationMysqlTest.java::exemptContentAssigneeAndTagEditsEachApproveOnce
-  - [X] pandora_server/src/com/pandora/server/tests/TaskReviewNotificationMergeTest.java::exemptCreatorPublishesApprovalWithoutReviewRequest
-- Assertion scope: 管理员本人创建任务后，内容、关联人和标签实际变化各新增一次通过结果；最终通过通知收件人为变更后 owner/member/added，无申请或内容更新。协作者 mock 用例只证明免审分支通知端口调用，不证明真实职位规则。
-- Coverage note: 尚缺最高层操作者编辑低职位创建者任务的三条路径通知联合断言；现有本人任务和 mock 政策不能替代操作者/创建者分离场景。
+  - [x] pandora_server/src/com/pandora/server/tests/NotificationMysqlTest.java::exemptContentAssigneeAndTagEditsEachApproveOnce
+- Assertion scope: 内容、关联及标签的实际变更分别只产生一次通过结果，按当前负责人与有效关联人建立关系。
 
 #### Scenario: 无变化保存不通知
 
 - Test/check:
-  - [X] pandora_server/src/com/pandora/server/tests/NotificationMysqlTest.java::exemptNoOpContentAssigneeAndTagEditsDoNotNotify
-- Assertion scope: 相同内容、相同关联集合及相同标签集合均不增加通过、申请或内容更新事件。
+  - [x] pandora_server/src/com/pandora/server/tests/NotificationMysqlTest.java::exemptNoOpContentAssigneeAndTagEditsDoNotNotify
+- Assertion scope: 无变化的内容、关联及标签写入不新增通知。
 
 #### Scenario: 免审重新提交隔离旧轮次
 
 - Test/check:
-  - [X] pandora_server/src/com/pandora/server/tests/NotificationMysqlTest.java::exemptResubmissionApprovesWithoutReopeningOldRequest
-- Assertion scope: 被驳回后创建者成为免审，内容未变化的重提仍变进行中，只发一次新通过，旧轮次无法处理且无新申请。
+  - [x] pandora_server/src/com/pandora/server/tests/NotificationMysqlTest.java::exemptResubmissionApprovesWithoutReopeningOldRequest
+- Assertion scope: 旧轮次保持结案且不再可处理，新自审产生通过结果；处理历史保留。
 
 #### Scenario: 即时通过通知失败回滚
 
 - Test/check:
-  - [X] pandora_server/src/com/pandora/server/tests/NotificationMysqlTest.java::automaticApprovalRecipientFailureRollsBackMutation
-- Assertion scope: 向收件关系仓储注入失败，真实服务创建、编辑和重提均回滚，业务状态/内容、revision、事件和关系不留半成品。
+  - [x] pandora_server/src/com/pandora/server/tests/NotificationMysqlTest.java::automaticApprovalRecipientFailureRollsBackMutation
+- Assertion scope: 创建、编辑或重新提交连同通知整体回滚，不留半成功记录。
 
 #### Scenario: 最高层本人验收即时完成
 
 - Test/check:
-  - [X] pandora_server/src/com/pandora/server/tests/TaskCloseReviewTest.java::highestRoleCompletesWithoutReview
-  - [X] pandora_server/src/com/pandora/server/tests/TaskAutomaticApprovalNotificationTest.java::approvalAndCloseBodiesUseWorkChangeMessages
-  - [X] pandora_server/src/com/pandora/server/tests/TaskNotificationInboxContractTest.java::completeImmediatelyPublishesClosedResultWithoutRequest
-- Assertion scope: 管理员和创始人创建后本人验收直接 CLOSED，详情完成时间非空且自审 FORBIDDEN；通知服务单测验证 TASK_CLOSED 正文。单元用例另直接调用 `completeImmediately`：发布 TASK_CLOSED 自动通过结果、无请求号；存在 active request 时先标 SUPERSEDED 并清空任务的活动请求；任务不存在返回 NOT_FOUND。
-- Coverage note: 尚无任务验收调用链与通知数据库联合断言：自动关闭结果次数、无关闭申请、旧请求失效、收件权限过滤及通知失败整体回滚均未确认；正文单测和通知服务单测不能证明这些端到端行为。
+  - [x] pandora_server/src/com/pandora/server/tests/TaskCloseReviewTest.java::founderSelfClosesAndAdminRequiresFounderReview
+  - [x] pandora_server/src/com/pandora/server/tests/TaskAutomaticApprovalNotificationTest.java::automaticApprovalUsesResultRecipientsAndNeverNeedsProcessing
+- Assertion scope: 创始人作为当前负责人自审完成，管理员作为当前负责人仍由创始人审核；自审结果不产生待处理请求。
 
 #### Scenario: 最高层实际编辑待审核任务即时通过
 
 - Test/check:
-  - [X] pandora_server/src/com/pandora/server/tests/TaskReviewNotificationMergeTest.java::exemptActorApprovesPendingTaskWithoutAnotherRequest
-  - [X] pandora_server/src/com/pandora/server/tests/TaskReviewNotificationMergeTest.java::alreadyPendingDoesNotReplaceExistingNotificationRound
-- Assertion scope: 重审协作者单测构造待审核任务，免审操作者条件更新为进行中并且通知端口只调用 approveImmediately；普通待审核编辑不调用通知。
-- Coverage note: 使用 mock 政策与通知端口，未验证真实最高层身份/写入事务、旧开放请求失效及普通编辑完整业务组合。
+  - [x] pandora_server/src/com/pandora/server/tests/TaskReviewNotificationMergeTest.java::selfReviewApprovesPendingTaskWithoutAnotherRequest
+- Assertion scope: 待审核任务由具备编辑资格且恰为当前审核人的操作者实际修改后即时通过，不另建请求。
+
+#### Scenario: 非负责人审核人不能编辑触发自审
+
+- Test/check:
+  - [x] pandora_server/src/com/pandora/server/tests/TaskAutomaticApprovalNotificationTest.java::historicalResultBodiesUseUnifiedMessagesAndLosingViewRightDeniesReading
+- Assertion scope: 无编辑权者返回 FORBIDDEN，内容、状态、轮次和通知均不改变。
+
+#### Scenario: 顺延不产生自审结果
+
+- Coverage note: 顺延由 B 的 `TaskResponsibleSuccession` 实现并在 D8 端口内调用；本变更只在其后刷新收件资格，不产生结果事件。该“顺延不产生自审结果”的端到端组合由 B 的顺延测试与 C 的刷新测试共同覆盖，不单列为 C 方法。
+
+### Requirement: 通知采用请求式权限与收件关系模型
+
+#### Scenario: 没有有效收件关系不能请求读取
+
+- Test/check:
+  - [x] pandora_server/src/com/pandora/server/tests/NotificationDeliveryMysqlTest.java::roleChangeBackfillsOpenRequestAndDerivedReadingFollowsEligibility（任命前拒绝段）
+  - [x] pandora_server/src/com/pandora/server/tests/NotificationDeliveryMysqlTest.java::ordinaryReadNeverWritesNotificationRelations
+- Assertion scope: 无关系者知道 id 也不放行；不因请求建立或恢复关系，不返回脱敏详情或历史读态；请求式读取不补建收件关系、不更新资格、不顺延、不创建事件——通知刷新只由业务写命令经统一修正端口触发。
+
+#### Scenario: 资源失权时历史关系不提供回退
+
+- Test/check:
+  - [x] pandora_server/src/com/pandora/server/tests/NotificationApiMysqlTest.java::processedTargetsDenyReadingForIneligibleRecipientsAndExcludeFromUnread（失权段）
+- Assertion scope: 列表、total、未读、详情和标读一致拒绝；不以事件候选、旧收行、通知快照或缓存恢复详情；查询不改写关系与读态。
+
+#### Scenario: 查看通过后仍须事件细筛
+
+- Test/check:
+  - [x] pandora_server/src/com/pandora/server/tests/NotificationApiMysqlTest.java::losingProcessingRightKeepsVisibleTargetButDisablesReview
+  - [x] pandora_server/src/com/pandora/server/tests/NotificationApiMysqlTest.java::filtersIntersectBeforePagingAndPendingUsesCurrentRights（降级段）
+- Assertion scope: 第二阶段排除该请求通知，历史关系不放行；同一人作为有效关联人仍可依结果或评论事件的各自候选规则读取对应通知（关联人身份保留任务入口）。
+
+#### Scenario: 归档后历史有效未读关系仍不进入查询集合
+
+- Test/check:
+  - [x] pandora_server/src/com/pandora/server/tests/NotificationDeliveryMysqlTest.java::archivedTaskIsSkippedByCorrectionAndPlainViewRightApplies
+- Assertion scope: 普通任务 getter 无法取得目标，列表与计数均排除该通知，详情和标读拒绝；不调用管理员归档 getter，不新增事件或刷新收件关系，原关系、readAt、个人删除及共享处理结果全部不变。
+
+### Requirement: 人事与任务变化刷新收件关系并保留读态
+
+#### Scenario: 人事变化新增当前审核人
+
+- Test/check:
+  - [x] pandora_server/src/com/pandora/server/tests/NotificationDeliveryMysqlTest.java::roleChangeBackfillsOpenRequestAndDerivedReadingFollowsEligibility（任命段）
+  - [x] pandora_server/src/com/pandora/server/tests/NotificationCorrectionServiceTest.java::backfillsOpenRequestForNewlyEligibleRecipient
+- Assertion scope: 仅对开放审核/验收请求按当前合格审核人为新合格者增补收件关系（deliveredAt=刷新时刻），已读与处理状态不被重置；结果、评论与历史关联事件不因该人员变化重建收件关系。
+  - Coverage note：候选判定为「当前唯一审核人」，由 B 的 `TaskReviewerResolver` 提供；C 只消费只读解析结果，不复制审核树。该跨功能组合不单列为 C 方法。
+
+#### Scenario: 任务变化刷新关联通知
+
+- Test/check:
+  - [x] pandora_server/src/com/pandora/server/tests/NotificationDeliveryMysqlTest.java::taskWritesRouteThroughCorrectionPortWithoutRebuildingResultRelations
+  - [x] pandora_server/src/com/pandora/server/tests/NotificationCorrectionServiceTest.java::taskLevelRefreshRebuildsOnlyOpenRequestRelations
+  - [x] pandora_server/src/com/pandora/server/tests/NotificationCorrectionServiceTest.java::resultAndHistoryEventsAreNeverRebuiltForUsers
+- Assertion scope: 任务创建/实际变更/关联/标签/状态变化的写命令在同一写事务末位经统一修正端口（OrganizationFactCorrection，D8）触达任务级刷新，**只对本任务的开放审核/验收请求**按当前合格候选补建关系（deliveredAt=刷新时刻、readAt 空）；既有结果、评论与历史关联事件（含 TASK_ASSIGNED）不因任务变化重建收件关系——后来取得关联权者不收到历史结果/关联通知，TASK_ASSIGNED 只按发布合同投本次新增关联人；重复触发不产生重复关系。
+
+#### Scenario: 旧审核人移出有效集合
+
+- Test/check:
+  - [x] pandora_server/src/com/pandora/server/tests/NotificationDeliveryMysqlTest.java::roleChangeBackfillsOpenRequestAndDerivedReadingFollowsEligibility（失权段）
+  - [x] pandora_server/src/com/pandora/server/tests/NotificationApiMysqlTest.java::filtersIntersectBeforePagingAndPendingUsesCurrentRights（降级段）
+- Assertion scope: 其当前请求事件细筛不通过，不再出现在列表、未读与处理入口；历史关系行、readAt、个人删除及处理结果不改写。
+
+#### Scenario: 负责人顺延切换现有请求收件资格
+
+- Coverage note: 顺延由 B 的 `TaskResponsibleSuccession` 提供，D8 端口在通知刷新前调用；同一开放请求的收件资格随当前唯一审核人切换。C 侧以任命/失权/恢复三段（roleChangeBackfillsOpenRequestAndDerivedReadingFollowsEligibility）覆盖资格增减语义，不重复实现顺延。
+
+#### Scenario: 通知交集条件逐项生效
+
+- Test/check:
+  - [x] pandora_server/src/com/pandora/server/tests/TaskNotificationServiceTest.java::targetRightsNeverReplaceRecipientRelationship
+  - [x] pandora_server/src/com/pandora/server/tests/NotificationCorrectionServiceTest.java::ineligibleRecipientsGetNoRelation
+- Assertion scope: 只有查看、事件候选、在职和本人存在且未删除的关系同时满足才可请求读取，不写入派生资格状态。
+
+#### Scenario: 个人删除不被刷新复活
+
+- Test/check:
+  - [x] pandora_server/src/com/pandora/server/tests/NotificationCorrectionServiceTest.java::personallyDeletedRelationIsNotRevived
+  - [x] pandora_server/src/com/pandora/server/tests/NotificationDeliveryMysqlTest.java::refreshPreservesDeletionProcessingMetadataAndNonReviewerRead（删除段）
+- Assertion scope: deletedAt 保留，不因重新具备资格而恢复可见；不插入重复关系绕过个人删除；其他收件人不受影响。
+
+#### Scenario: 幂等重放
+
+- Test/check:
+  - [x] pandora_server/src/com/pandora/server/tests/NotificationCorrectionServiceTest.java::secondRefreshWritesNothingForExistingRelation
+  - [x] pandora_server/src/com/pandora/server/tests/NotificationDeliveryMysqlTest.java::roleChangeBackfillsOpenRequestAndDerivedReadingFollowsEligibility（幂等段）
+- Assertion scope: 每个通知与用户至多一条关系，重复刷新无写变化，deliveredAt/readAt/deletedAt 不改。
+
+#### Scenario: 归档免补投
+
+- Test/check:
+  - [x] pandora_server/src/com/pandora/server/tests/NotificationDeliveryMysqlTest.java::archivedTaskIsSkippedByCorrectionAndPlainViewRightApplies（刷新跳过段）
+- Assertion scope: 归档不触发新通知或历史补投，不触发普通负责人顺延；发布时既有关系行原样保留。
+
+#### Scenario: 日志作者和评论者人事变化刷新收件关系
+
+- Test/check:
+  - [x] pandora_server/src/com/pandora/server/tests/NotificationJournalMaskingMysqlTest.java::journalAndCommentUnavailabilityDeniesReadingButKeepsPersonalRelation（撤销与恢复段）
+  - [x] pandora_server/src/com/pandora/server/tests/NotificationCorrectionServiceTest.java::resultAndHistoryEventsAreNeverRebuiltForUsers
+- Assertion scope: 历史日志评论通知不重建关系；当前读取按日志查看、事件候选、在职与未个人删除筛选，资格撤销与恢复不改写历史关系、读态或个人删除；不对日志执行任务顺延或部门锚点授权。
+
+### Requirement: 归档不触发通知且访问沿用现有权限
+
+#### Scenario: 归档后不产生新通知
+
+- Test/check:
+  - [x] pandora_server/src/com/pandora/server/tests/NotificationDeliveryMysqlTest.java::archivedTaskIsSkippedByCorrectionAndPlainViewRightApplies
+- Assertion scope: 不调用该任务的通知刷新，不新建事件、轮次或收件投递，不伪造结案；原通知、收件关系与读态保持不变。
+
+#### Scenario: 归档通知不增加权限例外
+
+- Test/check:
+  - [x] pandora_server/src/com/pandora/server/tests/NotificationDeliveryMysqlTest.java::archivedTaskIsSkippedByCorrectionAndPlainViewRightApplies（普通资源权限段）
+- Assertion scope: 读取走普通资源查看，不借用归档 getter 放行；既有关系和读态保留但不返回脱敏详情。
+
+### Requirement: 当前有效收件集合与单项访问一致
+
+#### Scenario: 集合与单项一致
+
+- Test/check:
+  - [x] pandora_server/src/com/pandora/server/tests/NotificationDeliveryMysqlTest.java::roleChangeBackfillsOpenRequestAndDerivedReadingFollowsEligibility
+- Assertion scope: page/unread/detail/read/markUnread 共用同一派生谓词，集合成员当且仅当详情可读，未读额外按 readAt 统计。
+
+#### Scenario: 旧收件关系不放行
+
+- Test/check:
+  - [x] pandora_server/src/com/pandora/server/tests/NotificationApiMysqlTest.java::losingProcessingRightKeepsVisibleTargetButDisablesReview
+  - [x] pandora_server/src/com/pandora/server/tests/OrganizationAccessEndToEndMysqlTest.java::notificationsFollowRealOrganizationScopeAndKeepHistoricalMembership
+- Assertion scope: 详情、标读和处理入口按当前资格拒绝，不凭历史行恢复当前资格，不另提供脱敏详情。
+
+#### Scenario: 个人删除不复活且单项仍拒
+
+- Test/check:
+  - [x] pandora_server/src/com/pandora/server/tests/NotificationCorrectionServiceTest.java::personallyDeletedRelationIsNotRevived
+  - [x] pandora_server/src/com/pandora/server/tests/NotificationCorrectionServiceTest.java::departedUserIsSkippedEntirely
+- Assertion scope: 列表与详情均不恢复，deletedAt 保持；其他有效收件人与共享处理结果不变。
+
+#### Scenario: 个人删除关系幂等
+
+- Test/check:
+  - [x] pandora_server/src/com/pandora/server/tests/NotificationDeliveryMysqlTest.java::refreshPreservesDeletionProcessingMetadataAndNonReviewerRead（关系存在删除段 / 关系不存在删除段 / 重复删除段）
+- Assertion scope: 关系存在时写入本人 deletedAt；关系不存在时成功无操作——不报错、不建关系、不改通知事件或其他收件人关系；重复删除不改写删除时间；前端下一次请求中自然看不到该通知。
+
+#### Scenario: 任务和日志同号不混用
+
+- Test/check:
+  - [x] pandora_server/src/com/pandora/server/tests/NotificationMysqlTest.java::journalCommentPersistsOriginalTargetAndNeverNeedsProcessing
+- Assertion scope: 以 targetType + targetId + 本人关系匹配，另一类不因同号或旧缓存放行。
+
+#### Scenario: 结果与日志通知读取不要求审核资格
+
+- Test/check:
+  - [x] pandora_server/src/com/pandora/server/tests/NotificationDeliveryMysqlTest.java::refreshPreservesDeletionProcessingMetadataAndNonReviewerRead（canProcess=false 可读段）
+  - [x] pandora_server/src/com/pandora/server/tests/NotificationMysqlTest.java::journalCommentPersistsOriginalTargetAndNeverNeedsProcessing
+- Assertion scope: 允许列表、详情与标读，未读只按本人 readAt 计算；不因无审核资格拒绝读取，也不因此获得处理开放请求的资格。

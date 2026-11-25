@@ -20,8 +20,6 @@ import com.pandora.server.services.PermissionEvaluator.UserFact;
 import com.pandora.server.services.PermissionService;
 import com.pandora.server.services.TagService;
 import com.pandora.server.services.TargetAccess;
-import com.pandora.server.services.UserTeamPermission;
-import com.pandora.server.services.UserTeamPermission.BaseAccess;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.test.util.ReflectionTestUtils;
@@ -293,37 +291,5 @@ class OrganizationJournalTagBoundaryTest {
             assertEquals(400, failure.status());
         }
         verifyNoInteractions(repository);
-    }
-
-    @Test
-    @DisplayName("团队维护基准：管理员/创始人无条件，老总与团队长依赖目标，员工拒绝")
-    void userTeamBaseAccessSeparatesRoles() {
-        FakeActorFacts actors = new FakeActorFacts()
-                .admin(1L).founder(2L).departmentHead(3L).teamLead(4L).employee(5L);
-        UserTeamPermission permission = new UserTeamPermission(
-                actors, FakePermissionCriteria.authoritativeMatrix(), new FakeOrganizationFacts());
-
-        assertEquals(BaseAccess.UNCONDITIONAL, permission.baseAccess(1L));
-        assertEquals(BaseAccess.UNCONDITIONAL, permission.baseAccess(2L));
-        assertEquals(BaseAccess.TARGET_DEPENDENT, permission.baseAccess(3L));
-        assertEquals(BaseAccess.TARGET_DEPENDENT, permission.baseAccess(4L));
-        assertEquals(BaseAccess.DENIED, permission.baseAccess(5L));
-        assertEquals(BaseAccess.DENIED, permission.baseAccess(99L), "未登记用户按员工处理");
-    }
-
-    @Test
-    @DisplayName("团队维护基准：矩阵 stp 时管理员和创始人也必须被拒绝")
-    void userTeamBaseAccessHonorsMatrixForAdmins() {
-        FakeActorFacts actors = new FakeActorFacts().admin(1L).founder(2L);
-        FakePermissionCriteria matrix = FakePermissionCriteria.authoritativeMatrix()
-                .put(Role.ADMIN, PermissionOperation.edit, PermissionResource.team,
-                        com.pandora.server.schema.PermissionCriterion.stp)
-                .put(Role.FOUNDER, PermissionOperation.edit, PermissionResource.team,
-                        com.pandora.server.schema.PermissionCriterion.stp);
-        UserTeamPermission permission = new UserTeamPermission(
-                actors, matrix, new FakeOrganizationFacts());
-
-        assertEquals(BaseAccess.DENIED, permission.baseAccess(1L));
-        assertEquals(BaseAccess.DENIED, permission.baseAccess(2L));
     }
 }

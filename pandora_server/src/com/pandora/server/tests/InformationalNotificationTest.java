@@ -25,12 +25,13 @@ class InformationalNotificationTest {
     final TargetAccess access = mock(TargetAccess.class);
     final CommentRepository comments = mock(CommentRepository.class);
     final Instant now = Instant.parse("2026-11-03T01:00:00Z");
+    final JournalAccess journalAccess = mock(JournalAccess.class);
     final NotificationDeliveryRules rules =
             new NotificationDeliveryRules(facts, permission, access, tasks, associations, journals, comments);
     final TaskNotificationService service = new TaskNotificationService(events, inbox, tasks,
             associations, users, facts, permission,
             new BusinessTime(Clock.fixed(now, ZoneOffset.UTC), ZoneId.of("+08:00")),
-            journals, access, comments, rules);
+            journals, access, comments, rules, journalAccess);
 
     Task task() {
         Task t = Task.create("task", "body", 5L, 100, 5L, now, now.plusSeconds(3600), TaskStatus.PENDING_REVIEW, now);
@@ -92,7 +93,7 @@ class InformationalNotificationTest {
         assertEquals("JOURNAL",saved().getTargetType());
         verifyNoInteractions(associations,permission);
     }
-    @Test void replayKeepsAuthorExclusionAndBackfillsNewlyEligibleCommentRecipients() {
+    @Test void replayOfCommentDoesNotBackfillNewlyEligibleRecipients() {
         Task t = task();
         Comment c = new Comment("comment",TargetType.TASK,71,7,now);
         ReflectionTestUtils.setField(c,"id",201L);
@@ -101,16 +102,9 @@ class InformationalNotificationTest {
         ReflectionTestUtils.setField(existing, "id", 301L);
         when(events.findByTargetTypeAndTargetIdAndTaskRevisionAndEventType("TASK",71,201,NotificationEventType.TASK_COMMENT_CREATED))
                 .thenReturn(Optional.of(existing));
-        // 幂等重放沿用发布期候选合同（差异与作者排除）为当前合格者补齐缺失关系。
-        when(comments.participantIds(TargetType.TASK,71)).thenReturn(new LinkedHashSet<>(List.of(5L,7L)));
-        when(associations.findByTaskIdAndDisabledFalseOrderByIdAsc(71L)).thenReturn(List.of(TaskUser.create(71,5)));
-        for(long id : new long[]{5,7}) active(id);
-        for(long id : new long[]{5,7}) when(access.canView(new UserFact(id,Role.EMPLOYEE),TargetType.TASK,71)).thenReturn(true);
-        when(inbox.findByNotificationIdAndUserId(301,5)).thenReturn(Optional.empty());
-        when(inbox.findByNotificationIdAndUserId(301,7)).thenReturn(Optional.empty());
         service.commentCreated(c);
-        // 作者 7 被排除；新合格者 5 补齐；既有关系不改写（captor 只捕到一次补齐 saveAll）。
-        assertEquals(Set.of(5L),recipients());
+        // 评论历史事件重放只返回原事件，不按当前关系为新合格者补建收件关系。
+        verify(inbox, never()).saveAll(any());
         verify(events,never()).save(any());
     }
     @Test void assignmentOnlyNotifiesAddedVisiblePeopleAndPreservesRequest() {

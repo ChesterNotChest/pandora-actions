@@ -15,7 +15,6 @@ import com.pandora.server.services.AdminAuditRecorder;
 import com.pandora.server.services.DepartmentService;
 import com.pandora.server.services.PermissionEvaluator.UserFact;
 import com.pandora.server.services.PermissionService;
-import com.pandora.server.services.RelationLifecycleService;
 import com.pandora.server.services.TaskResponsibleSuccession;
 import com.pandora.server.services.TaskService;
 import com.pandora.server.services.TaskTopOrderCleaner;
@@ -241,11 +240,26 @@ class TaskArchiveWriteSerializationMysqlTest {
                     PermissionService permissions = org.mockito.Mockito.mock(PermissionService.class);
                     when(permissions.criterion(Role.ADMIN, PermissionOperation.edit,
                             PermissionResource.dept)).thenReturn(PermissionCriterion.mng);
+                    com.pandora.server.repositories.OrganizationWriteGuardRepository guard =
+                            org.mockito.Mockito.mock(
+                                    com.pandora.server.repositories.OrganizationWriteGuardRepository.class);
+                    when(guard.lock()).thenReturn(1);
+                    com.pandora.server.services.OrganizationPersonnelService failingPersonnel =
+                            new com.pandora.server.services.OrganizationPersonnelService(
+                                    context.getBean(com.pandora.server.repositories.UserRepository.class),
+                                    departmentRepository, teamRepository, guard, ignored -> {
+                                    }, entityManager,
+                                    new com.pandora.server.services.OrganizationCommandPermission(),
+                                    org.mockito.Mockito.mock(
+                                            com.pandora.server.ports.OrganizationResourceRepairPort.class),
+                                    org.mockito.Mockito.mock(
+                                            com.pandora.server.services.SessionRevocation.class),
+                                    AdminAuditRecorder.NOOP, failingCleaner);
                     DepartmentService failingService = new DepartmentService(
-                            departmentRepository, teamRepository, org.mockito.Mockito.mock(UserFacts.class),
-                            permissions, () -> new UserFact(1L, Role.ADMIN), ignored -> {
-                            }, entityManager, org.mockito.Mockito.mock(RelationLifecycleService.class),
-                            failingCleaner);
+                            departmentRepository, org.mockito.Mockito.mock(UserFacts.class),
+                            permissions, () -> new UserFact(1L, Role.ADMIN), failingPersonnel,
+                            new com.pandora.server.services.OrganizationCommandPermission(),
+                            AdminAuditRecorder.NOOP);
                     new TransactionTemplate(tx).executeWithoutResult(status -> {
                         assertThrows(IllegalStateException.class,
                                 () -> failingService.deleteDepartment(archivedDept));
