@@ -1,3 +1,8 @@
+import 'package:pandora_actions/core/people_lookup/people_lookup_page.dart';
+import 'package:pandora_actions/core/people_lookup/people_lookup_repository.dart';
+
+import '../../navigation/field_page_dependencies.dart';
+
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
@@ -16,11 +21,13 @@ class TaskOverviewPage extends StatefulWidget {
     super.key,
     required this.repository,
     this.onOpenTask,
+    this.peopleDirectory,
     this.initialStatuses,
     this.initialScope = OverviewScope.mine,
     this.allowScopeChange = false,
   });
   final TaskOverviewRepository repository;
+  final PeopleLookupRepository? peopleDirectory;
   final Future<void> Function(String)? onOpenTask;
 
   /// 首次打开时的状态选择；省略或空集合按既有默认全选。
@@ -58,6 +65,8 @@ class _TaskOverviewPageState extends State<TaskOverviewPage> {
   final _statusMenu = MenuController();
   Timer? _searchTimer;
   OverviewPeriod _period = OverviewPeriod.all;
+  LookupPerson? _creator;
+  LookupPerson? _responsible;
 
   @override
   void initState() {
@@ -83,6 +92,8 @@ class _TaskOverviewPageState extends State<TaskOverviewPage> {
       _search.clear();
       _scope = widget.initialScope;
       _period = OverviewPeriod.all;
+      _creator = null;
+      _responsible = null;
       _selected
         ..clear()
         ..addAll(next == null || next.isEmpty ? TaskStatus.values : next);
@@ -138,6 +149,8 @@ class _TaskOverviewPageState extends State<TaskOverviewPage> {
               keyword: _search.text.trim(),
               scope: _scope,
               period: _period,
+              creatorId: int.tryParse(_creator?.id ?? ''),
+              responsibleUserId: int.tryParse(_responsible?.id ?? ''),
             );
       if (!mounted || generation != _generation) return;
       setState(() {
@@ -212,6 +225,67 @@ class _TaskOverviewPageState extends State<TaskOverviewPage> {
     setState(update);
     if (_scroll.hasClients) _scroll.jumpTo(0);
     unawaited(_refresh());
+  }
+
+  Future<void> _choosePerson({required bool creator}) async {
+    final source = widget.repository;
+    final current = creator ? _creator : _responsible;
+    final selected = await showPeoplePicker(
+      context,
+      repository:
+          widget.peopleDirectory ??
+          FieldPageDependencies.of(context).assigneeDirectory ??
+          const UnavailablePeopleLookupRepository(),
+      selected: current == null ? const [] : [current],
+      multiple: false,
+      title: creator ? '筛选创建人' : '筛选当前负责人',
+      scope: PeopleLookupScope(
+        key: creator ? 'task-creator-filter' : 'task-responsible-filter',
+        requireBusinessAccess: false,
+      ),
+    );
+    if (!mounted || selected == null || !identical(source, widget.repository)) {
+      return;
+    }
+    final person = selected.isEmpty ? null : selected.single;
+    if (person != null && (int.tryParse(person.id) ?? 0) <= 0) {
+      ScaffoldMessenger.of(context)
+          .showSnackBar(const SnackBar(content: Text('人员信息不可用，请重新选择。')));
+      return;
+    }
+    _filterChanged(() {
+      if (creator) {
+        _creator = person;
+      } else {
+        _responsible = person;
+      }
+    });
+  }
+
+  Widget _personFilter({required bool creator}) {
+    final selected = creator ? _creator : _responsible;
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        TextButton(
+          key: ValueKey(creator ? 'creator-filter' : 'responsible-filter'),
+          onPressed: () => _choosePerson(creator: creator),
+          child: _filterLabel(creator ? '创建人' : '负责人', selected?.name ?? '不限'),
+        ),
+        if (selected != null)
+          IconButton(
+            tooltip: creator ? '清除创建人筛选' : '清除负责人筛选',
+            onPressed: () => _filterChanged(() {
+              if (creator) {
+                _creator = null;
+              } else {
+                _responsible = null;
+              }
+            }),
+            icon: const PaperIcon(PaperGlyph.close, size: 16),
+          ),
+      ],
+    );
   }
 
   void _toggleStatus(TaskStatus status) => _filterChanged(() {
@@ -349,6 +423,8 @@ class _TaskOverviewPageState extends State<TaskOverviewPage> {
                 ],
                 child: _filterLabel('时间', _period.label),
               ),
+              _personFilter(creator: true),
+              _personFilter(creator: false),
               TextButton(
                 onPressed: () => _filterChanged(() {
                   _search.clear();
@@ -357,6 +433,8 @@ class _TaskOverviewPageState extends State<TaskOverviewPage> {
                     ..addAll(TaskStatus.values);
                   _scope = widget.initialScope;
                   _period = OverviewPeriod.all;
+                  _creator = null;
+                  _responsible = null;
                 }),
                 child: const Text('重置筛选'),
               ),

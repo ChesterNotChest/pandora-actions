@@ -87,6 +87,8 @@ abstract interface class TaskOverviewRepository {
     String? keyword,
     OverviewScope scope = OverviewScope.mine,
     OverviewPeriod period = OverviewPeriod.all,
+    int? creatorId,
+    int? responsibleUserId,
   });
 }
 
@@ -102,6 +104,8 @@ class UnavailableTaskOverviewRepository implements TaskOverviewRepository {
     String? keyword,
     OverviewScope scope = OverviewScope.mine,
     OverviewPeriod period = OverviewPeriod.all,
+    int? creatorId,
+    int? responsibleUserId,
   }) =>
       Future.error(AppFailure.backendUnavailable(message: '任务总表暂时无法连接，请稍后重试。'));
 }

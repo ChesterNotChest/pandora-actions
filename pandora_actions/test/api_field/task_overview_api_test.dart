@@ -23,6 +23,67 @@ Map<String, Object?> task(int id, {String status = 'IN_PROGRESS'}) => {
 };
 
 void main() {
+  test('创建人与负责人同时筛选且后续页沿用条件，不扩大我的任务范围', () async {
+    final harness = FieldApiTestHarness((request) async {
+      if (request.url.path == '/api/tasks') {
+        expect(request.url.queryParameters['creatorId'], '5');
+        expect(request.url.queryParameters['responsibleUserId'], '6');
+        expect(request.url.queryParameters['mineOnly'], 'true');
+        return jsonResponse({
+          'items': [task(7)],
+          'total': 2,
+          'last': request.url.queryParameters['page'] == '1',
+        });
+      }
+      if (request.url.path == '/api/tasks/7') return jsonResponse(task(7));
+      if (request.url.path == '/api/users/6')
+        return jsonResponse({'userId': 6, 'realName': '当前负责人'});
+      fail('unexpected request: ${request.url}');
+    });
+    final api = await harness.build();
+    addTearDown(harness.dispose);
+    final repo = TaskOverviewApiRepository(api, BusinessTime.defaults);
+    for (final page in [0, 1]) {
+      final result = await repo.loadPage(
+        page,
+        creatorId: 5,
+        responsibleUserId: 6,
+      );
+      expect(result.items.single.responsible?.name, '当前负责人');
+      expect(result.total, 2);
+      expect(result.last, page == 1);
+    }
+    expect(harness.requests.where((r) => r.method != 'GET'), isEmpty);
+  });
+
+  test('人物筛选不保留被普通getter拒绝的归档或无权任务', () async {
+    final harness = FieldApiTestHarness((request) async {
+      if (request.url.path == '/api/tasks')
+        return jsonResponse({
+          'items': [task(7), task(8)],
+          'total': 2,
+          'last': true,
+        });
+      if (request.url.path == '/api/tasks/7')
+        return errorResponse(404, code: 'NOT_FOUND', message: '任务不存在');
+      if (request.url.path == '/api/tasks/8')
+        return errorResponse(403, code: 'FORBIDDEN', message: '无权查看');
+      fail('unexpected request: ${request.url}');
+    });
+    final api = await harness.build();
+    addTearDown(harness.dispose);
+    final result = await TaskOverviewApiRepository(
+      api,
+      BusinessTime.defaults,
+    ).loadPage(0, creatorId: 5, responsibleUserId: 6);
+    expect(result.items, isEmpty);
+    expect(
+      harness.requests.any((r) => r.url.path.contains('/archive')),
+      isFalse,
+    );
+    expect(harness.requests.where((r) => r.method != 'GET'), isEmpty);
+  });
+
   test('个人排序和置顶写入仅提交本人偏好', () async {
     final harness = FieldApiTestHarness((request) async {
       if (request.method == 'PUT') return jsonResponse(true);
