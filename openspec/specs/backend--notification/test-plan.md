@@ -112,8 +112,10 @@ Spec: [spec.md](spec.md)
 #### Scenario: 新任负责人不补发历史
 
 - Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/TaskPersonnelBusinessPathsMysqlTest.java::rejectedTaskSuccessionDoesNotRebuildHistoricalResultOrCommentRecipients
+  - [X] pandora_server/src/com/pandora/server/tests/TaskPersonnelBusinessPathsMysqlTest.java::sameDepartmentTeamChangeKeepsResponsibleAndHistoryRecipients
   - [x] pandora_server/src/com/pandora/server/tests/NotificationDeliveryMysqlTest.java::roleChangeBackfillsOpenRequestAndDerivedReadingFollowsEligibility
-- Assertion scope: 资格新增经修正入口显式补齐（deliveredAt=刷新时刻、readAt 空）；资格失效者移出当前集合；不新建事件、不重置旧读态/个人删除；归档任务不补投。
+- Assertion scope: 资格新增经修正入口显式补齐（deliveredAt=刷新时刻、readAt 空）；资格失效者移出当前集合；不新建事件、不重置旧读态/个人删除；归档任务不补投。 真实 HTTP 路径补充：驳回、重提与评论后员工换组，新团队长取得当前请求，但没有历史结果/评论的新关系，已有两类收件集合保持不变。 真实业务路径补充：原本不是旧结果/评论收件人的部门老总接任已驳回任务后，虽成为事件候选仍不补建旧关系；后续新增普通关联也不获旧通知，新审核结果及新评论则正常建立新关系。
 
 #### Scenario: 目标已删除或不存在
 
@@ -375,26 +377,30 @@ Spec: [spec.md](spec.md)
 #### Scenario: 归档后历史有效未读关系仍不进入查询集合
 
 - Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/TaskPersonnelBusinessPathsMysqlTest.java::departmentArchiveFreezesActiveAndClosedTasksAndClearsPersonalTop
   - [x] pandora_server/src/com/pandora/server/tests/NotificationDeliveryMysqlTest.java::archivedTaskIsSkippedByCorrectionAndPlainViewRightApplies
-- Assertion scope: 普通任务 getter 无法取得目标，列表与计数均排除该通知，详情和标读拒绝；不调用管理员归档 getter，不新增事件或刷新收件关系，原关系、readAt、个人删除及共享处理结果全部不变。
+- Assertion scope: 普通任务 getter 无法取得目标，列表与计数均排除该通知，详情和标读拒绝；不调用管理员归档 getter，不新增事件或刷新收件关系，原关系、readAt、个人删除及共享处理结果全部不变。 真实业务路径补充：归档前存在团队长审核请求，归档后其列表集合排除、详情拒绝，历史收件状态保留，未生成新事件或关系。
 
 ### Requirement: 人事与任务变化刷新收件关系并保留读态
 
 #### Scenario: 人事变化新增当前审核人
 
 - Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/TaskPersonnelBusinessPathsMysqlTest.java::departmentLeaderAppointmentReplacementAndClearRecomputeOpenRequest
+  - [X] pandora_server/src/com/pandora/server/tests/TaskPersonnelBusinessPathsMysqlTest.java::teamLeaderAppointmentReplacementAndClearRecomputeOpenRequest
   - [x] pandora_server/src/com/pandora/server/tests/NotificationDeliveryMysqlTest.java::roleChangeBackfillsOpenRequestAndDerivedReadingFollowsEligibility（任命段）
   - [x] pandora_server/src/com/pandora/server/tests/NotificationCorrectionServiceTest.java::backfillsOpenRequestForNewlyEligibleRecipient
-- Assertion scope: 仅对开放审核/验收请求按当前合格审核人为新合格者增补收件关系（deliveredAt=刷新时刻），已读与处理状态不被重置；结果、评论与历史关联事件不因该人员变化重建收件关系。
+- Assertion scope: 仅对开放审核/验收请求按当前合格审核人为新合格者增补收件关系（deliveredAt=刷新时刻），已读与处理状态不被重置；结果、评论与历史关联事件不因该人员变化重建收件关系。 真实 HTTP 路径补充：部门与团队负责人任命、替换、清空均作用于原待审任务的同一开放请求；新审核人收件可处理，旧审核人拒绝操作，任务状态与轮次不变。
   - Coverage note：候选判定为「当前唯一审核人」，由 B 的 `TaskReviewerResolver` 提供；C 只消费只读解析结果，不复制审核树。该跨功能组合不单列为 C 方法。
 
 #### Scenario: 任务变化刷新关联通知
 
 - Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/TaskPersonnelBusinessPathsMysqlTest.java::rejectedTaskSuccessionDoesNotRebuildHistoricalResultOrCommentRecipients
   - [x] pandora_server/src/com/pandora/server/tests/NotificationDeliveryMysqlTest.java::taskWritesRouteThroughCorrectionPortWithoutRebuildingResultRelations
   - [x] pandora_server/src/com/pandora/server/tests/NotificationCorrectionServiceTest.java::taskLevelRefreshRebuildsOnlyOpenRequestRelations
   - [x] pandora_server/src/com/pandora/server/tests/NotificationCorrectionServiceTest.java::resultAndHistoryEventsAreNeverRebuiltForUsers
-- Assertion scope: 任务创建/实际变更/关联/标签/状态变化的写命令在同一写事务末位经统一修正端口（OrganizationFactCorrection，D8）触达任务级刷新，**只对本任务的开放审核/验收请求**按当前合格候选补建关系（deliveredAt=刷新时刻、readAt 空）；既有结果、评论与历史关联事件（含 TASK_ASSIGNED）不因任务变化重建收件关系——后来取得关联权者不收到历史结果/关联通知，TASK_ASSIGNED 只按发布合同投本次新增关联人；重复触发不产生重复关系。
+- Assertion scope: 任务创建/实际变更/关联/标签/状态变化的写命令在同一写事务末位经统一修正端口（OrganizationFactCorrection，D8）触达任务级刷新，**只对本任务的开放审核/验收请求**按当前合格候选补建关系（deliveredAt=刷新时刻、readAt 空）；既有结果、评论与历史关联事件（含 TASK_ASSIGNED）不因任务变化重建收件关系——后来取得关联权者不收到历史结果/关联通知，TASK_ASSIGNED 只按发布合同投本次新增关联人；重复触发不产生重复关系。 真实业务路径补充：已驳回任务顺延接任、实际重提与新增普通关联后旧结果和评论关系均不重建；新审核结果与新评论按发布时的负责人和有效关联人建立关系。
 
 #### Scenario: 旧审核人移出有效集合
 
@@ -405,7 +411,12 @@ Spec: [spec.md](spec.md)
 
 #### Scenario: 负责人顺延切换现有请求收件资格
 
-- Coverage note: 顺延由 B 的 `TaskResponsibleSuccession` 提供，D8 端口在通知刷新前调用；同一开放请求的收件资格随当前唯一审核人切换。C 侧以任命/失权/恢复三段（roleChangeBackfillsOpenRequestAndDerivedReadingFollowsEligibility）覆盖资格增减语义，不重复实现顺延。
+- Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/TaskPersonnelBusinessPathsMysqlTest.java::pendingCreatorImmediateDepartureKeepsSameRequestAndFounderReviews
+  - [X] pandora_server/src/com/pandora/server/tests/TaskPersonnelBusinessPathsMysqlTest.java::crossDepartmentMoveSucceedsTaskToOriginalDepartmentHead
+  - [X] pandora_server/src/com/pandora/server/tests/TaskPersonnelBusinessPathsMysqlTest.java::pendingCreatorDepartureSucceedsToDepartmentHeadAndFounderCompletes
+- Assertion scope: 通过真实人事写接口触发任务顺延并刷新原审核或验收请求，创始人从通知列表与详情取得同一请求并显式处理；不新建轮次，不因接任或普通关联自动通过。
+- Coverage note: 同一新增业务路径跨 A 人事写入、B 负责人顺延/动态审核与 C 收件刷新，复用同一方法映射；没有另造 C 侧顺延实现。
 
 #### Scenario: 通知交集条件逐项生效
 
@@ -431,8 +442,9 @@ Spec: [spec.md](spec.md)
 #### Scenario: 归档免补投
 
 - Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/TaskPersonnelBusinessPathsMysqlTest.java::departmentArchiveFreezesActiveAndClosedTasksAndClearsPersonalTop
   - [x] pandora_server/src/com/pandora/server/tests/NotificationDeliveryMysqlTest.java::archivedTaskIsSkippedByCorrectionAndPlainViewRightApplies（刷新跳过段）
-- Assertion scope: 归档不触发新通知或历史补投，不触发普通负责人顺延；发布时既有关系行原样保留。
+- Assertion scope: 归档不触发新通知或历史补投，不触发普通负责人顺延；发布时既有关系行原样保留。 真实业务路径补充：部门归档与管理员归档只读请求前后，通知数量与收件状态快照、任务状态和版本均保持，不运行普通顺延，仅清个人十大顺序。
 
 #### Scenario: 日志作者和评论者人事变化刷新收件关系
 
@@ -446,8 +458,9 @@ Spec: [spec.md](spec.md)
 #### Scenario: 归档后不产生新通知
 
 - Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/TaskPersonnelBusinessPathsMysqlTest.java::departmentArchiveFreezesActiveAndClosedTasksAndClearsPersonalTop
   - [x] pandora_server/src/com/pandora/server/tests/NotificationDeliveryMysqlTest.java::archivedTaskIsSkippedByCorrectionAndPlainViewRightApplies
-- Assertion scope: 不调用该任务的通知刷新，不新建事件、轮次或收件投递，不伪造结案；原通知、收件关系与读态保持不变。
+- Assertion scope: 不调用该任务的通知刷新，不新建事件、轮次或收件投递，不伪造结案；原通知、收件关系与读态保持不变。 真实业务路径补充：归档涵盖活动与已完成任务，归档及管理员只读查阅均不增加事件或收件关系，普通通知入口排除归档资源。
 
 #### Scenario: 归档通知不增加权限例外
 
@@ -480,8 +493,9 @@ Spec: [spec.md](spec.md)
 #### Scenario: 个人删除关系幂等
 
 - Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/TaskPersonnelBusinessPathsMysqlTest.java::personalNotificationDeleteIsIdempotentAfterPermissionLoss
   - [x] pandora_server/src/com/pandora/server/tests/NotificationDeliveryMysqlTest.java::refreshPreservesDeletionProcessingMetadataAndNonReviewerRead（关系存在删除段 / 关系不存在删除段 / 重复删除段）
-- Assertion scope: 关系存在时写入本人 deletedAt；关系不存在时成功无操作——不报错、不建关系、不改通知事件或其他收件人关系；重复删除不改写删除时间；前端下一次请求中自然看不到该通知。
+- Assertion scope: 关系存在时写入本人 deletedAt；关系不存在时成功无操作——不报错、不建关系、不改通知事件或其他收件人关系；重复删除不改写删除时间；前端下一次请求中自然看不到该通知。 真实业务路径补充：原收件人跨部门失权后个人删除仍写本人删除时间，重复删除成功；无本人关系的用户删除也成功且不补行，其他收件人未被删除。
 
 #### Scenario: 任务和日志同号不混用
 

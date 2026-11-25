@@ -397,8 +397,10 @@ Spec: [spec.md](spec.md)
 #### Scenario: 保留关联随当前资格恢复
 
 - Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/TaskPersonnelBusinessPathsMysqlTest.java::ordinaryAssociationMovedToAnotherDepartmentDoesNotGrantNewAnchorButRestoresOnReturn
+  - [X] pandora_server/src/com/pandora/server/tests/TaskPersonnelBusinessPathsMysqlTest.java::responsibleRestoreKeepsPasswordPoolAndAssociationWithoutReclaiming
   - [X] pandora_server/src/com/pandora/server/tests/TaskUserServiceTest.java::retainedAssociationRegainsEligibilityWithoutReassignment
-- Assertion scope: 计划断言：既有关系与顺序继续生效，无须重新关联；只恢复该关联提供的查看锚点，不恢复已顺延的任务负责人或编辑权
+- Assertion scope: 计划断言：既有关系与顺序继续生效，无须重新关联；只恢复该关联提供的查看锚点，不恢复已顺延的任务负责人或编辑权 真实业务路径补充：普通关联跨部门或离职失效，返回原部门后原行恢复查看资格，关联行仍恰好一条，不恢复任务维护权。
 
 #### Scenario: 显式移除不因人事恢复
 
@@ -417,20 +419,23 @@ Spec: [spec.md](spec.md)
 #### Scenario: 关联人不能编辑
 
 - Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/TaskPersonnelBusinessPathsMysqlTest.java::ordinaryAssociationMovedToAnotherDepartmentDoesNotGrantNewAnchorButRestoresOnReturn
+  - [X] pandora_server/src/com/pandora/server/tests/TaskPersonnelBusinessPathsMysqlTest.java::responsibleRestoreKeepsPasswordPoolAndAssociationWithoutReclaiming
   - [X] pandora_server/src/com/pandora/server/tests/TaskPermissionTest.java::assigneeReadOnlyNoEdit
   - [X] pandora_server/src/com/pandora/server/tests/TaskHistoryMysqlTest.java::responsibleSuccessionAppendsExactlyOneVersion
   - [X] pandora_server/src/com/pandora/server/tests/TaskHistoryMysqlTest.java::responsibleSuccessionFallsBackToFounderAndFailureRollsBack
   - [X] pandora_server/src/com/pandora/server/tests/TaskReviewTest.java::resubmitAfterSuccessionToFounderUsesCurrentOwnerSelfReview
-- Assertion scope: 计划断言：服务端按当前唯一维护主体拒绝，任务、关联与通知不变
+- Assertion scope: 计划断言：服务端按当前唯一维护主体拒绝，任务、关联与通知不变 真实业务路径补充：当前关联人以及复职后恢复普通关联的原负责人都能查看但编辑被拒绝，负责人字段不被夺回。
 
 #### Scenario: 跨部门关联不产生查看路径
 
 - Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/TaskPersonnelBusinessPathsMysqlTest.java::ordinaryAssociationMovedToAnotherDepartmentDoesNotGrantNewAnchorButRestoresOnReturn
   - [X] pandora_server/src/com/pandora/server/tests/TaskPermissionTest.java::assigneeReadOnlyNoEdit
   - [X] pandora_server/src/com/pandora/server/tests/TaskHistoryMysqlTest.java::responsibleSuccessionAppendsExactlyOneVersion
   - [X] pandora_server/src/com/pandora/server/tests/TaskHistoryMysqlTest.java::responsibleSuccessionFallsBackToFounderAndFailureRollsBack
   - [X] pandora_server/src/com/pandora/server/tests/TaskReviewTest.java::resubmitAfterSuccessionToFounderUsesCurrentOwnerSelfReview
-- Assertion scope: 计划断言：关系行按显式关联合同保留，但该关联身份不增加查看锚点；若该用户另为有效负责人或另有部门组织锚点，仍可按独立锚点查看
+- Assertion scope: 计划断言：关系行按显式关联合同保留，但该关联身份不增加查看锚点；若该用户另为有效负责人或另有部门组织锚点，仍可按独立锚点查看 真实业务路径补充：关联人调往他部门并成为团队长，本人与新下属仍不能查看原任务；回原部门后仅普通关联恢复查看，任务负责人不变。
 
 #### Scenario: 顺延不新增普通关联
 
@@ -453,10 +458,12 @@ Spec: [spec.md](spec.md)
 #### Scenario: 原负责人返回不恢复维护身份
 
 - Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/TaskPersonnelBusinessPathsMysqlTest.java::restoredResponsibleWithoutAssociationNeedsNormalAssigneeMaintenance
+  - [X] pandora_server/src/com/pandora/server/tests/TaskPersonnelBusinessPathsMysqlTest.java::responsibleRestoreKeepsPasswordPoolAndAssociationWithoutReclaiming
   - [X] pandora_server/src/com/pandora/server/tests/TaskReviewTest.java::resubmitAfterSuccessionToFounderUsesCurrentOwnerSelfReview
   - [X] pandora_server/src/com/pandora/server/tests/TaskUserServiceTest.java::retainedAssociationRegainsEligibilityWithoutReassignment
   - [X] pandora_server/src/com/pandora/server/tests/TaskUserServiceTest.java::explicitRemovalDoesNotReactivateOnPersonnelChange
-- Assertion scope: 计划断言：不恢复原负责人身份，也不自动新增其关联；当前负责人可在任务可编辑时手动将其加入关联人，加入后仅提供查看锚点
+- Assertion scope: 计划断言：不恢复原负责人身份，也不自动新增其关联；当前负责人可在任务可编辑时手动将其加入关联人，加入后仅提供查看锚点 真实业务路径补充：离职、复职、回原部门完整流程中负责人保持接任者，保留的普通关联恢复查看而不重复添加，原负责人编辑仍被拒绝。 真实业务路径补充：原本无普通关联的负责人离职顺延、复职回原部门后不能读写旧任务，当前负责人正常添加普通关联后只恢复查看，负责人仍为接任者。
 
 ### Requirement: 归档关联保留且仅由独立只读查询访问
 
@@ -470,8 +477,9 @@ Spec: [spec.md](spec.md)
 #### Scenario: 归档不建立管理员关联
 
 - Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/TaskPersonnelBusinessPathsMysqlTest.java::departmentArchiveFreezesActiveAndClosedTasksAndClearsPersonalTop
   - [X] pandora_server/src/com/pandora/server/tests/TaskClosedLifecycleSqliteTest.java::archivedTaskOnlyUsesAdministratorReadProjection
-- Assertion scope: 计划断言：task_user 行数、用户集合、来源及 disabled 完全不因归档改变；仅该部门任务 display_order 在归档事务置空；不插入管理员行，管理员只读访问不依赖 task_user 关系
+- Assertion scope: 计划断言：task_user 行数、用户集合、来源及 disabled 完全不因归档改变；仅该部门任务 display_order 在归档事务置空；不插入管理员行，管理员只读访问不依赖 task_user 关系 真实业务路径补充：管理员从归档入口查阅前后普通关联快照保持，不补管理员关联，也不改写原关联 disabled。
 - Coverage note: 归档不建立管理员行；清序保留关系行/disabled 由 TaskClosedLifecycleSqliteTest::archivedTaskClearsDisplayOrdersButKeepsRelations 覆盖。
 
 #### Scenario: 管理员只读不补普通关联
@@ -483,9 +491,10 @@ Spec: [spec.md](spec.md)
 #### Scenario: 归档清空并释放个人顺序
 
 - Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/TaskPersonnelBusinessPathsMysqlTest.java::departmentArchiveFreezesActiveAndClosedTasksAndClearsPersonalTop
   - [X] pandora_server/src/com/pandora/server/tests/TaskArchiveWriteSerializationMysqlTest.java::departmentArchiveClearsDisplayOrdersAndFreesSlots
   - [X] pandora_server/src/com/pandora/server/tests/TaskUserServiceTest.java::archiveCleanupKeepsRowsAndReleasesUniqueSlots
-- Assertion scope: 计划断言：部门归档事务清空本部门全部任务非空 task_user.display_order，释放 1..10；task_user 行、disabled、任务、历史、审核与通知保持，顺序位可由新活跃任务复用；既有手工名单替换/显式解除关联的正常清 order 路径不变
+- Assertion scope: 计划断言：部门归档事务清空本部门全部任务非空 task_user.display_order，释放 1..10；task_user 行、disabled、任务、历史、审核与通知保持，顺序位可由新活跃任务复用；既有手工名单替换/显式解除关联的正常清 order 路径不变 真实业务路径补充：通过真实个人名单接口置入后，部门归档清空 display_order 且名单移出任务，原普通关联行仍保留。
 - Coverage note: 已执行：TaskArchiveWriteSerializationMysqlTest::departmentArchiveClearsDisplayOrdersAndFreesSlots、TaskUserServiceTest::archiveCleanupKeepsRowsAndReleasesUniqueSlots。TaskUser 生命周期测试只在组织 facts 变化后调用 B 读取，不是完整 A 离职/团队写入口。
 
 #### Scenario: 归档清序仅限部门归档且失败回滚
