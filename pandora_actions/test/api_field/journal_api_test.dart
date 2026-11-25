@@ -516,6 +516,7 @@ void main() {
       harness.requests.first.headers['Authorization'],
       'Bearer test-token',
     );
+    expect(page.items.first.tags.single.id, 9);
     expect(page.items.first.tags.single.content, '跟进');
     expect(page.items.first.tags.single.hex, '#112233');
     expect(page.items.last.tags, isEmpty);

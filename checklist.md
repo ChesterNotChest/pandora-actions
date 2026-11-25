@@ -88,7 +88,7 @@
 - [ X ] standard--backend-data-model-common/spec.md
   差异：归档清个人十大顺序，与部门接口表关联不写入/保持不变冲突。
   解决策略：部门条款明确关联行及历史保留，仅清 display_order。
-- [   ] standard--backend-server-foundation/spec.md
+- [ X ] standard--backend-server-foundation/spec.md
   差异：JournalController 直接调用 JournalReader；JournalWriter、ReportAttemptLog、AuditFailureWriter 在非 Service 类开启独立事务；任务、人员、组织及通知复杂实现未收敛到领域 Module；TaskHistoryService/TaskVersionRecorder 直接执行 SQL/JPQL，OrganizationSchemaReadiness 在服务层直接查 information_schema；DepartmentService/TeamService 通过 OrganizationPersonnelService 转发，跨领域调用需随拆分转向实现层；ClientAddress 在 services 依赖 HttpServletRequest，TargetSchemaContractValidator 同时依赖 MVC 路由类型并直接查库；新增 ports/adapters 两个平级包与六个平级目录要求不一致。
   解决策略：本轮对齐现行分层规范与五份 refactor-service change 的分工映射，实际代码搬迁由五个分工实施；dev 完成后同步到 plan/service-layer-refactor-abcde 并更新映射。
 - [ X ] standard--code-style/spec.md
@@ -130,12 +130,12 @@
 - [ X ] standard--backend-transport-security/spec.md
   差异：全部对外流量必须加密，与缺省关闭 TLS、明文正常启动的场景未区分本地/生产适用范围；容器部署规格未声明生产 TLS 的执行位置。
   解决策略：保持生产对外流量加密的基线。决策：还是由应用在明确的生产配置下拒绝缺少TLS的启动。
-- [   ] Q-fix-upload-1：旧测试映射核对
+- [ X ] Q-fix-upload-1：旧测试映射核对
   差异：从旧表迁移的test-plan中，部分定位、断言范围与覆盖缺口尚未逐条核实，已有[ ]待核对项，部分旧定位在当前源码中未匹配到；涉及backend--journal、backend--role-permission、backend--task、frontend--field-journal、frontend--field-task-detail。
-  解决策略：以当前主规格Scenario和测试源码逐条核对定位符及实际断言，修正失效定位；已有测试只补映射，确有行为覆盖缺口时补必要测试，未覆盖行为保留Coverage note；勾选表示映射核对，执行结果按实际运行记录。本项保留原Q不阻塞头像修复与归档的约定。
-- [   ] Q-feat-announcement-system-backend-1：通知归档验收与测试映射核对
+  解决策略：以当前主规格Scenario和测试源码逐条核对定位符及实际断言，修正失效定位；已有测试只补映射，确有行为覆盖缺口时补必要测试，未覆盖行为保留Coverage note；勾选表示映射核对，执行结果按实际运行记录。已修正失效定位和负责人、任务完成等旧断言，补齐错误边界与真实输入；剩余组合覆盖及旧表迁移执行缺口保留在场景Coverage note。本项保留原Q不阻塞头像修复与归档的约定。
+- [ X ] Q-feat-announcement-system-backend-1：通知归档验收与测试映射核对
   差异：归档tasks.md仍有14项未勾选任务；六项主规格按Requirement/Scenario对齐的127项新增映射仅定位到套件入口，具名测试与断言待核对，另有既有未确认映射；这些条目含历史主规格的映射欠账。
-  解决策略：按openspec/changes/archive/2026-11-03-add-task-notification-center/tasks.md及其evidence/archive-cleanup-20261103.md逐项核对遗留验收与映射，将定位落实到具名测试和实际断言；复用现有测试，按真实缺口补必要业务用例，完成后再勾选。保留已允许带缺口归档的事实，测试执行结果按实际运行记录。
+  解决策略：按openspec/changes/archive/2026-11-03-add-task-notification-center/tasks.md及其evidence/archive-cleanup-20261103.md逐项核对遗留验收与映射，将定位落实到具名测试和实际断言；复用现有测试，按真实缺口补必要业务用例，完成后再勾选。当前六份映射已落实到具名用例及实际断言；历史多组织、脱敏详情与普遍重建收件关系口径按现行规格退役。保留原归档14项未勾选及截图审批的历史状态，现行组合覆盖缺口留在对应Coverage note，测试执行结果按实际运行记录。
 - [ X ] E归档后四份主规格的测试待办
   差异：[通知](openspec/specs/frontend--field-notification/test-plan.md)、[任务详情](openspec/specs/frontend--field-task-detail/test-plan.md)、[任务总表](openspec/specs/frontend--field-task-overview/test-plan.md)、[人员查找](openspec/specs/frontend--people-lookup/test-plan.md)归档后的计划定位与部分旧断言未落实；详情的维护主体、创建部门及总表人物筛选存在实现遗漏。
   解决策略：逐项依据对应主规格Scenario和实际测试源码核对，复用已有测试，补齐缺失的具名测试、业务输入及断言，运行相关套件；同步具名Test/check及其实际断言；已补齐负责人维护、创建部门、总表组合人物筛选、分页返回、归档刷新与状态菜单用例，保留各侧栏已注明的局部覆盖范围。

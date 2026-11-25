@@ -1068,13 +1068,13 @@ Spec: [spec.md](spec.md)
 #### Scenario: 隔离与幂等持久化
 
 - Test/check:
-  - [ ] pandora_server/src/com/pandora/server/tests/TaskPinTest.java::isolatedPersistence
+  - [X] pandora_server/src/com/pandora/server/tests/TaskPinTest.java::isolatedPersistence
 - Assertion scope: 实际仓储重复置顶/取消唯一行逻辑停用、新服务实例读回；B状态不变，任务/关联/十大顺序无写入
 
 #### Scenario: 授权与非法请求
 
 - Test/check:
-  - [ ] pandora_server/src/com/pandora/server/tests/TaskPinTest.java::authorizationAndValidation
+  - [X] pandora_server/src/com/pandora/server/tests/TaskPinTest.java::authorizationAndValidation
 - Assertion scope: 覆盖匿名、无权限、删除、缺省/null/未知字段，拒绝并断言无写入
 
 ### Requirement: 显式个人排序先于分页
@@ -1490,26 +1490,23 @@ Spec: [spec.md](spec.md)
 - Test/check:
   - [X] pandora_server/src/com/pandora/server/tests/OrganizationTaskNotificationSqliteTest.java::sameDepartmentTeamChangeMovesOpenRequestReviewer
   - [X] pandora_server/src/com/pandora/server/tests/OrganizationTaskNotificationSqliteTest.java::departureCrossDepartmentSuccessionUsesDepartmentLeader
-  - [ ] pandora_server/src/com/pandora/server/tests/TaskMutationAtomicityMysqlTest.java::organizationTaskNotificationAtomicity
 - Assertion scope: 计划断言：受影响任务的负责人有效性、审核人和通知关系按当前事实修正，旧路径立即失权
-- Coverage note: 真实 SQLite 链已覆盖 A 单值人事命令 → B 顺延/审核人 → C 开放请求收件关系；MySQL 上该完整联合命令的独立原子性方法尚未实现，保留计划定位；实际 SQLite 联合事务断言不扩大为 MySQL 并发断言。
+- Coverage note: 真实 SQLite 链已覆盖 A 单值人事命令 → B 顺延/审核人 → C 开放请求收件关系；完整联合命令的 MySQL 原子性用例尚未单列；实际 SQLite 联合事务断言不扩大为 MySQL 并发断言。
 
 #### Scenario: 负责人任免触发
 
 - Test/check:
   - [X] pandora_server/src/com/pandora/server/tests/OrganizationTaskNotificationSqliteTest.java::sameDepartmentTeamChangeMovesOpenRequestReviewer
-  - [ ] pandora_server/src/com/pandora/server/tests/TaskMutationAtomicityMysqlTest.java::organizationTaskNotificationAtomicity
 - Assertion scope: 计划断言：其影响范围内的任务先检查负责人顺延，再重算当前唯一审核人，旧审核人收件资格失效
-- Coverage note: 真实 SQLite 链已覆盖团队长任命后的当前唯一审核人切换与旧审核人退出读取；MySQL 全链原子性方法尚未单列，保留计划定位。
+- Coverage note: 真实 SQLite 链已覆盖团队长任命后的当前唯一审核人切换与旧审核人退出读取；完整联合命令的 MySQL 原子性用例尚未单列。
 
 #### Scenario: 组织删除触发
 
 - Test/check:
   - [X] pandora_server/src/com/pandora/server/tests/OrganizationTaskNotificationSqliteTest.java::departmentArchiveClearsOrdersWithoutNotificationRefresh
   - [X] pandora_server/src/com/pandora/server/tests/OrganizationTaskNotificationSqliteTest.java::departureRestorePoolTeamDisableAndCompletedBoundary
-  - [ ] pandora_server/src/com/pandora/server/tests/TaskMutationAtomicityMysqlTest.java::organizationTaskNotificationAtomicity
 - Assertion scope: 计划断言：部门归档跳过普通顺延并冻结任务；团队停用只清团队层，保留部门任务并触发审核/通知修正
-- Coverage note: 真实 SQLite 链已覆盖部门归档冻结/清序/不补投与团队停用；MySQL 全链原子性方法尚未单列，保留计划定位。
+- Coverage note: 真实 SQLite 链已覆盖部门归档冻结/清序/不补投与团队停用；完整联合命令的 MySQL 原子性用例尚未单列。
 
 #### Scenario: 任务创建与业务变化触发
 
@@ -1522,17 +1519,15 @@ Spec: [spec.md](spec.md)
 
 - Test/check:
   - [X] pandora_server/src/com/pandora/server/tests/OrganizationTaskNotificationSqliteTest.java::correctionFailureRollsBackAndReadsAreSideEffectFree
-  - [ ] pandora_server/src/com/pandora/server/tests/TaskMutationAtomicityMysqlTest.java::organizationTaskNotificationAtomicity
 - Assertion scope: 计划断言：每个任务/通知至多一条关系，负责人和审核资格幂等收敛；同一次实际顺延只追加一条不可变版本，重复/并发修正未再次改变负责人不追加；不重复事件、不重置读态/个人删除/处理结果
-- Coverage note: SQLite 已覆盖重复命令幂等与不重复关系；并发竞争仍由 MySQL 全链原子性方法尚未单列，保留计划定位。
+- Coverage note: SQLite 已覆盖重复命令幂等与不重复关系；完整联合命令的 MySQL 原子性与并发竞争用例尚未单列。
 
 #### Scenario: 修正失败整体回滚
 
 - Test/check:
   - [X] pandora_server/src/com/pandora/server/tests/OrganizationTaskNotificationSqliteTest.java::correctionFailureRollsBackAndReadsAreSideEffectFree
-  - [ ] pandora_server/src/com/pandora/server/tests/TaskMutationAtomicityMysqlTest.java::organizationTaskNotificationAtomicity
 - Assertion scope: 计划断言：整体回滚，不留下组织已变而任务仍指旧负责人或通知仍投旧审核人的半写状态
-- Coverage note: SQLite 已用真实触发器证明收件关系写入失败会回滚组织任命与负责人事实；MySQL 全链原子性方法尚未单列，保留计划定位。
+- Coverage note: SQLite 已用真实触发器证明收件关系写入失败会回滚组织任命与负责人事实；完整联合命令的 MySQL 原子性用例尚未单列。
 
 ### Requirement: 部门归档任务冻结且仅管理员读取
 
