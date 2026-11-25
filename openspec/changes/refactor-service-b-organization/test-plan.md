@@ -1,6 +1,6 @@
 # Test Plan
 
-本change依据现有主规格做目录和职责归位，不新增业务Scenario；本轮未编写/运行实现与测试。已有测试类名保留，只适配实际包、构造器和接线，业务断言不弱化。
+本change依据同步后的dev主规格做目录和职责归位，不新增业务Scenario；搬迁尚未实施，以下检查及回归须在搬迁后执行。已有测试类名、方法和输入保留，只适配实际包、构造器和接线，业务断言不弱化。
 
 ## 本领域构建与回归
 
@@ -18,6 +18,15 @@
   - [ ] `.\mvnw.cmd -B "-Dtest=OrganizationTaskNotificationSqliteTest,TaskPersonnelBusinessPathsMysqlTest,TaskMutationAtomicityMysqlTest,TaskArchiveWriteSerializationMysqlTest" test`
 - Assertion scope: 沿既有离职/跨部门调动/同部门换组路径核对负责人、当前审核人与开放请求关系；核对失败原子回滚、一次版本及归档/写入串行隔离。
 - Coverage note: E在A–D集成后统一运行；其他分工仅在改动触及相应跨域边界时运行相关套件。新增测试只补真实业务输入，不增加针对SPEC文本、文件命名或新架构扫描的测试。
+
+## 同步dev后须保留的回归定位
+
+- Test/check:
+  - [ ] pandora_server/src/com/pandora/server/tests/OrganizationRecordCommandsTest.java::namesAndMissingDepartmentValidateBeforePermissionOrLookup
+  - [ ] pandora_server/src/com/pandora/server/tests/OrganizationRecordCommandsTest.java::missingWriteTargetsDistinguishGlobalAndScopedActors
+  - [ ] pandora_server/src/com/pandora/server/tests/RolePermissionMysqlTest.java::authoritativeMatrixHasExactlySeventyFiveActiveCellsAndReadOnlyAuditResource
+- Assertion scope: 字段错误优先于授权和目标读取；管理员缺失目标为NOT_FOUND、范围依赖授权为FORBIDDEN；管理员用户查看实体精确为mng:view:user，权限矩阵75条保持。
+- Coverage note: 此处使用当前实际源路径；实施后按design.md的逐文件目标更新定位并执行，原方法及其新补输入一并搬移。跨分工用例保留原唯一文件归属，不复制或拆分。
 
 ## Agent 完成检查
 
