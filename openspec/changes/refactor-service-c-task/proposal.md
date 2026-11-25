@@ -7,9 +7,9 @@
 ## What Changes
 
 - C：任务、关联、版本和标签。
-- TaskModule/、TaskUserModule/、TaskHistoryModule/、TagModule/ 分别对应 backend--task、backend--task-user、backend--task-history 与标签附属能力。
+- TaskModule/、TaskUserModule/、TaskHistoryModule/、TagTargetModule/ 分别对应 backend--task、backend--task-user、backend--task-history、backend--tag-target；TagService 保持简单实现，对应 backend--tag。
 - 每个现有文件的源路径、唯一目标和保留职责见 design.md。优先整文件搬移，只提取必要门面，不新增汇总 Module 类或逐方法实现文件。
-- 同步包引用、事务入口及真实业务测试接线；本轮只交付计划，review暂缓，实施检查保持未勾选。
+- 同步本分工全部仓储和测试的领域子目录，唯一源/目标及 SPEC 归属见 design.md 第4节；仓储/测试只移动，不提取门面；同步包引用、事务入口及真实业务测试接线；本轮只交付计划，review暂缓，实施检查保持未勾选。
 
 ## Capabilities
 

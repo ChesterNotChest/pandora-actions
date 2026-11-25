@@ -26,6 +26,22 @@ Spec: [spec.md](spec.md)
 - Assertion scope: 现有导入检查核对控制器不导入仓储层；领域实现的调用边界由五份分工中的 Agent 完成检查沿实际调用链核对。
 - Coverage note: 这是导入级静态检查，不能证明每个控制器方法都只做请求接入与响应组装，也没有验证 `services` 与 `repositories` 的完整职责边界。
 
+#### Scenario: 领域目录与业务规格对应
+
+- Test/check:
+  - [ ] openspec/changes/refactor-service-b-organization/test-plan.md#Agent 完成检查
+  - [ ] openspec/changes/refactor-service-e-journal-report/test-plan.md#Agent 完成检查
+- Assertion scope: 按standard--code-style的唯一对应表检查实际目录与五份逐文件表，公共内容不冒充backend业务模块。
+- Coverage note: 按逐文件设计在实施阶段执行检查和现有编译/回归，当前保持未勾选。
+
+#### Scenario: 仓储与测试没有门面层
+
+- Test/check:
+  - [ ] openspec/changes/refactor-service-b-organization/test-plan.md#Agent 完成检查
+  - [ ] openspec/changes/refactor-service-e-journal-report/test-plan.md#Agent 完成检查
+- Assertion scope: 仓储和测试直接归位，原数据访问、测试方法、发现及业务断言保持，不新增门面。
+- Coverage note: 按逐文件设计在实施阶段执行检查和现有编译/回归，当前保持未勾选。
+
 ### Requirement: 服务层分为门面与模块
 
 #### Scenario: 门面是 controller 的唯一入口
@@ -65,7 +81,7 @@ Spec: [spec.md](spec.md)
   - [ ] openspec/changes/refactor-service-b-organization/test-plan.md#Agent 完成检查
   - [ ] openspec/changes/refactor-service-c-task/test-plan.md#Agent 完成检查
   - [ ] openspec/changes/refactor-service-d-notification-audit/test-plan.md#Agent 完成检查
-- Assertion scope: 实施时沿 UserOperations→OrganizationModule.OrganizationPersonnelOperations、任务/评论→NotificationModule.NotificationOperations 及历史恢复→任务/关联实际实现检查调用；XxxModule 是领域目录，不作为单个 Bean 注入。
+- Assertion scope: 实施时沿 UserOperations→UserDepartmentModule.OrganizationPersonnelOperations、任务/评论→NotificationModule.NotificationOperations 及历史恢复→任务/关联实际实现检查调用；XxxModule 是领域目录，不作为单个 Bean 注入。
 - Coverage note: 对应检查项均在五份分工计划中保持未勾选，完成真实接线后逐项核对。
 
 #### Scenario: 调用未拆分的领域

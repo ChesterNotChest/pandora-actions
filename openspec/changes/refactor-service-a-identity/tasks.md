@@ -12,3 +12,9 @@
 - [ ] 2.2 BootstrapAdminRunner的写入通过UserService.bootstrapAdmin事务执行；用BootstrapAdminRunnerTest核对原配置和幂等行为。
 - [ ] 2.3 在UserRepository承接原findFresh标量查询；两数据适配器按表进仓储，保留用户锁及当前读。UserOperations调用实际OrganizationPersonnelOperations，Auth/Session/当前操作者调用按设计接线；test-compile。
 - [ ] 2.4 执行test-plan.md列出的业务回归和Agent完成检查，保持未完成项未勾选，形成一个可编译批次提交。
+
+## 3. 仓储与测试领域目录
+
+- [ ] 3.1 按design.md第4节逐文件迁移本分工2个既有仓储文件及38个测试/辅助文件，保留类名、SQL、断言、参数化输入及原事务；仓储与测试均不提取门面。
+- [ ] 3.2 同步生产/测试消费者的package、import、全限定启动器/Bean/Mock/反射引用和必要辅助可见性；只更新已有配置的旧路径，不新增检查器或CI。按可编译批次test-compile。
+- [ ] 3.3 核对每个业务目录只对应一份backend--，公共文件按shared及integration归位；运行原业务回归，确认测试发现和原方法数量不因搬迁变化。

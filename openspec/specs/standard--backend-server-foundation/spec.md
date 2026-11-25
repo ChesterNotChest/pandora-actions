@@ -21,13 +21,21 @@
 - **WHEN** 审查各层目录中的类
 - **THEN** `controller` 只负责请求接入与响应组装，`services` 承载业务逻辑，`repositories` 只负责数据访问
 
+#### Scenario: 领域目录与业务规格对应
+- **WHEN** 在 services、repositories 或 tests 下安排业务领域目录
+- **THEN** 遵循 standard--code-style 的唯一 backend SPEC 对应及 XxxModule/XxxRepository/XxxTest 命名；公共和完整跨域内容按该规范安排，不创建无规格归属的汇总 Module
+
+#### Scenario: 仓储与测试没有门面层
+- **WHEN** 按业务领域归类仓储与测试
+- **THEN** 原文件直接进入对应 XxxRepository/XxxTest 目录，仓储保持数据访问职责，测试保持原用例和构建发现，不增加门面或调度层
+
 ### Requirement: 服务层分为门面与模块
 
 每个领域 SHALL 有一个 `XxxService` 充当**门面**：对 `controller` 提供入口，并持有事务边界。
 
-`XxxModule` SHALL 指同一领域的目录/Java 包 `XxxModule/`，不是名为 `XxxModule.java` 的单个实现类。模块按核心 backend 规格对应的业务领域组织，容纳该领域的既有实现、规则、窄接口和辅助类。
+`XxxModule` SHALL 指同一领域的目录/Java 包 `XxxModule/`，不是名为 `XxxModule.java` 的单个实现类。模块只对应一份 `backend--*` 业务规格，容纳其既有实现、规则、窄接口和辅助类；Module、Repository、Test 三类目录的唯一命名对应及公共目录例外引用 `standard--code-style` 的“后端领域目录与业务规格一一对应”。
 
-`services/` 根部 SHALL 展示 Service 门面及必要的公开事务阶段；实现和辅助类归入所属领域目录。包说明文件 `package-info.java` 保留在对应包内。
+`services/` 根部 SHALL 展示 Service 门面及必要的公开事务阶段；实现和辅助类归入所属领域目录。公共基础及跨领域窄事实归 `services/shared/`；包说明文件 `package-info.java` 保留在对应包内。
 
 当该领域的逻辑复杂到需要拆分时，实现 SHALL 归入对应的 `XxxModule/`；此时 `Service` 只保留入口、事务边界与编排。既有实现和辅助类 SHALL 优先整文件搬入所属领域包，只提取必要门面，SHALL NOT 为模块化而机械增加逐方法、逐动作的实现文件。逻辑不复杂时可以不拆 —— 那时 `Service` 兼作实现。
 

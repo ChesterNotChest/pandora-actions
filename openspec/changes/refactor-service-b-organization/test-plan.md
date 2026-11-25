@@ -23,8 +23,11 @@
 
 实施Agent逐项打开真实文件与调用点执行，完成后勾选；本轮不提前勾选。
 
-- [ ] 逐行核对25个源文件的去向：组织事实集中OrganizationModule/，通用权限集中PermissionModule/，原简单Service保留；TeamMemberFactsModule只改为包内TeamMemberFactsAdapter。
+- [ ] 逐行核对25个源文件的去向：部门归属归UserDepartmentModule/、团队归属归UserTeamModule/、通用权限归RolePermissionModule/；跨域窄事实归shared/organization，启动设施归shared/，原简单Service保留；TeamMemberFactsModule只改为UserTeamModule内TeamMemberFactsAdapter。
 - [ ] 核对OrganizationPersonnelService门面与OrganizationPersonnelOperations，部门/团队/UserOperations直接调用实际实现，未新增汇总转发对象。
 - [ ] 核对门闩→用户→部门→团队→任务锁序、锁后重读以及flush→clear→repair原顺序，归档仅执行原清理并排除自动修正。
 - [ ] 核对PersistenceContextRepository只有三个原操作；SchemaFactsRepository和RuntimeContractFacts只搬原取数，原启动时机、范围及错误不变。
 - [ ] 核对全部指定业务回归的实际执行结果；未执行、环境缺项或尚未完成的迁移/接线保持未勾选，不以空锁、空权限或减弱断言替代。
+
+- [ ] 按design.md第4节逐行核对仓储和测试最终位置、唯一backend--归属、shared/integration例外及旧路径移除；不创建仓储/测试门面。
+- [ ] 核对跨包辅助可见性、Spring/反射/启动器引用和主源码排除配置；原测试仍被发现、原SQL/锁/事务及全部输入/断言保持，现有回归按原方法运行。

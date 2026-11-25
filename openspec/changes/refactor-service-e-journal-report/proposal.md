@@ -7,9 +7,9 @@
 ## What Changes
 
 - E：日志、报告、公共基础与最终接线。
-- JournalModule/ 对应日志；AIReportModule/ 对应报告；CommonModule/ 仅收纳既有公共类型；节假日复用既有 holiday/ 领域包。
+- JournalModule/ 对应日志；AIReportModule/ 对应报告；shared/ 收纳既有公共基础类型，不冒充 backend 业务目录；HolidayCalendarModule/ 对应 backend--holiday-calendar，既有 holiday/ 包整文件迁入。
 - 每个现有文件的源路径、唯一目标和保留职责见 design.md。优先整文件搬移，只提取必要门面，不新增汇总 Module 类或逐方法实现文件。
-- 同步包引用、事务入口及真实业务测试接线；本轮只交付计划，review暂缓，实施检查保持未勾选。
+- 同步本分工全部仓储和测试的领域子目录，唯一源/目标及 SPEC 归属见 design.md 第4节；仓储/测试只移动，不提取门面；同步包引用、事务入口及真实业务测试接线；本轮只交付计划，review暂缓，实施检查保持未勾选。
 
 ## Capabilities
 

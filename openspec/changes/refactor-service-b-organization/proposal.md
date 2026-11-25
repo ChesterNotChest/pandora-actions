@@ -7,9 +7,9 @@
 ## What Changes
 
 - B：组织、人事与通用权限。
-- OrganizationModule/ 对应部门、团队和单值人员归属；PermissionModule/ 对应通用权限；公共启动判定归 CommonModule/。
+- UserDepartmentModule/ 对应 backend--user-department；UserTeamModule/ 对应 backend--user-team；RolePermissionModule/ 对应 backend--role-permission；跨领域窄事实放 shared/organization，启动判定放 shared/。
 - 每个现有文件的源路径、唯一目标和保留职责见 design.md。优先整文件搬移，只提取必要门面，不新增汇总 Module 类或逐方法实现文件。
-- 同步包引用、事务入口及真实业务测试接线；本轮只交付计划，review暂缓，实施检查保持未勾选。
+- 同步本分工全部仓储和测试的领域子目录，唯一源/目标及 SPEC 归属见 design.md 第4节；仓储/测试只移动，不提取门面；同步包引用、事务入口及真实业务测试接线；本轮只交付计划，review暂缓，实施检查保持未勾选。
 
 ## Capabilities
 

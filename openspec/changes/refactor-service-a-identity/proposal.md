@@ -9,7 +9,7 @@
 - A：身份、人员与头像。
 - UserModule/ 对应 backend--user 的用户、认证及头像实现；只有 UserOperations/AuthOperations/AuthSessionOperations 承接原复杂实现，其余按逐文件表直接归位。
 - 每个现有文件的源路径、唯一目标和保留职责见 design.md。优先整文件搬移，只提取必要门面，不新增汇总 Module 类或逐方法实现文件。
-- 同步包引用、事务入口及真实业务测试接线；本轮只交付计划，review暂缓，实施检查保持未勾选。
+- 同步本分工全部仓储和测试的领域子目录，唯一源/目标及 SPEC 归属见 design.md 第4节；仓储/测试只移动，不提取门面；同步包引用、事务入口及真实业务测试接线；本轮只交付计划，review暂缓，实施检查保持未勾选。
 
 ## Capabilities
 

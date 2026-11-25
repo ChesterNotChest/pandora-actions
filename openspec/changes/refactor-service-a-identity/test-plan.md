@@ -28,3 +28,6 @@
 - [ ] 核对 AuthSessionService.executeRefresh 经代理执行原隔离/传播，拒绝决策在提交后抛；未新增刷新Service文件；AuthSessionOperations 是唯一 SessionRevocation 实现，未产生循环或重复Bean。
 - [ ] 核对 BootstrapAdminRunner 只经 UserService 初始化事务，ClientAddress 在controller解析，findFresh仍使用原标量当前读和锁顺序。
 - [ ] 核对全部指定业务回归的实际执行结果；未执行、环境缺项或尚未完成的迁移/接线保持未勾选，不以空锁、空权限或减弱断言替代。
+
+- [ ] 按design.md第4节逐行核对仓储和测试最终位置、唯一backend--归属、shared/integration例外及旧路径移除；不创建仓储/测试门面。
+- [ ] 核对跨包辅助可见性、Spring/反射/启动器引用和主源码排除配置；原测试仍被发现、原SQL/锁/事务及全部输入/断言保持，现有回归按原方法运行。
