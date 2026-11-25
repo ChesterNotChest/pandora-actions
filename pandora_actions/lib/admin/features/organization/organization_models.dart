@@ -74,11 +74,10 @@ enum OrgPosition {
       this == OrgPosition.employee;
 
   /// 可被纳入团队或担任团队负责人的职位上限：部门老总及以上不可。
-  bool get canBeTeamParticipant =>
-      this == OrgPosition.teamLeader || this == OrgPosition.employee;
+  bool get canBeTeamParticipant => canBeDepartmentParticipant;
 }
 
-/// 组织关系中的用户摘要（负责人、成员、候选人员）。
+/// 当前单值归属和身份事实；不保存旧关系数组。
 @immutable
 class OrgPerson {
   const OrgPerson({
@@ -86,42 +85,30 @@ class OrgPerson {
     required this.name,
     this.username = '',
     this.position = OrgPosition.unknown,
-    this.departmentIds,
+    this.departmentId,
+    this.teamId,
+    this.isEnabled = true,
   });
-
   final String id;
   final String name;
   final String username;
   final OrgPosition position;
-
-  /// 已知的用户—部门关系部门 id 集合（`backend--user-department`）。
-  ///
-  /// `null` 表示本次读取未提供该事实（未知）：一致性校验不据此拒绝，交由后端判定；
-  /// 空集合表示明确不归属任何部门。两种情形不得混为一谈，也不得用空集合冒充未知。
-  final Set<String>? departmentIds;
-
-  /// 与团队所属部门的一致性结论：`true`/`false` 为已知结论，`null` 为未知。
-  bool? membershipIn(String departmentId) {
-    final known = departmentIds;
-    if (known == null) return null;
-    return known.contains(departmentId);
-  }
-
-  /// 选择控件与只读行的显示名；职位未知时只显示姓名，不猜职位。
+  final String? departmentId;
+  final String? teamId;
+  final bool isEnabled;
+  bool membershipIn(String departmentId) =>
+      isEnabled && this.departmentId == departmentId;
   String get displayLabel =>
       position == OrgPosition.unknown ? name : '$name（${position.label}）';
-
-  /// 用已知的部门归属事实回填摘要（适配器读取用户—部门关系后使用）。
-  ///
-  /// 不传参数表示保留原事实；[departmentIds] 为 `null` 表示事实未知。
-  OrgPerson withDepartmentIds(Set<String>? departmentIds) => OrgPerson(
+  OrgPerson withDepartmentId(String? departmentId) => OrgPerson(
     id: id,
     name: name,
     username: username,
     position: position,
-    departmentIds: departmentIds,
+    departmentId: departmentId,
+    teamId: this.departmentId == departmentId ? teamId : null,
+    isEnabled: isEnabled,
   );
-
   @override
   bool operator ==(Object other) =>
       other is OrgPerson &&
@@ -129,19 +116,19 @@ class OrgPerson {
       other.name == name &&
       other.username == username &&
       other.position == position &&
-      setEquals(other.departmentIds, departmentIds);
-
+      other.departmentId == departmentId &&
+      other.teamId == teamId &&
+      other.isEnabled == isEnabled;
   @override
   int get hashCode => Object.hash(
     id,
     name,
     username,
     position,
-    departmentIds == null ? null : Object.hashAllUnordered(departmentIds!),
+    departmentId,
+    teamId,
+    isEnabled,
   );
-
-  @override
-  String toString() => 'OrgPerson($id, $name, ${position.label})';
 }
 
 /// 团队：显式归属一个部门，负责人与成员分别来自团队实体与用户—团队关系。

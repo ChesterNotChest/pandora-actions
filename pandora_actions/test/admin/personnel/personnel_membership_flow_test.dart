@@ -1,8 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:pandora_actions/core/errors/app_failure.dart';
 import 'package:pandora_actions/admin/features/organization/organization_failure.dart';
 import 'package:pandora_actions/admin/features/organization/organization_models.dart';
 import 'package:pandora_actions/admin/features/personnel/personnel_models.dart';
+import 'package:pandora_actions/admin/features/personnel/personnel_affiliation_controller.dart';
+import 'package:pandora_actions/admin/features/personnel/personnel_detail_controller.dart';
 import 'package:pandora_actions/admin/pages/admin_personnel_page.dart';
 import 'package:pandora_actions/core/theme/app_theme.dart';
 import 'package:pandora_actions/core/ui/paper_ui.dart';
@@ -72,7 +75,8 @@ void main() {
       id: memberId,
       name: memberName,
       position: memberPosition,
-      departmentIds: includeMember ? <String>{'d1'} : const <String>{},
+      departmentId: includeMember ? 'd1' : null,
+      teamId: includeMember ? 't1' : null,
     );
     final team = OrgTeam(
       id: 't1',
@@ -99,8 +103,80 @@ void main() {
     );
   }
 
+  test('归属刷新失败不显示旧归属', () async {
+    final repository = FakeOrganizationRepository(overview: overviewFor());
+    final controller = PersonnelAffiliationController(repository: repository);
+    addTearDown(controller.dispose);
+    await controller.load('u-1');
+    expect(controller.affiliation!.departments.single.id, 'd1');
+    repository.overviewError = AppFailure.network();
+    await controller.retry();
+    expect(controller.affiliation, isNull);
+    expect(controller.failure!.kind, FailureKind.network);
+    repository.overviewError = null;
+    await controller.retry();
+    expect(controller.affiliation!.departments.single.id, 'd1');
+  });
+
+  test('复职清池与生命周期', () async {
+    final repository = FakePersonnelRepository(
+      records: [
+        testPersonnel(
+          id: 'u-1',
+          status: PersonnelStatus.disabled,
+          position: PositionName.teamLead,
+        ),
+      ],
+    );
+    final detail = PersonnelDetailController(
+      repository: repository,
+      access: PersonnelAccess.forOperator(adminViewer),
+    );
+    addTearDown(detail.dispose);
+    await detail.load('u-1');
+    expect(detail.canReinstate, isTrue);
+    expect(await detail.reinstate(), isTrue);
+    expect(detail.personnel!.position, PositionName.staff);
+    expect(detail.personnel!.status, PersonnelStatus.active);
+    expect(repository.resetCallCount, 0);
+    expect(repository.createCallCount, 0);
+    final organization = FakeOrganizationRepository(
+      overview: overviewFor(includeMember: false),
+    );
+    final affiliation = PersonnelAffiliationController(
+      repository: organization,
+    );
+    addTearDown(affiliation.dispose);
+    await affiliation.load('u-1');
+    expect(affiliation.affiliation!.isEmpty, isTrue);
+    expect(affiliation.affiliation!.canAssignAnyDepartment, isTrue);
+  });
+
+  testWidgets('roleReadOnlyNoControl', (tester) async {
+    final person = testPersonnel(id: 'u-1', position: PositionName.teamLead);
+    final repository = FakePersonnelRepository(records: [person]);
+    await pumpPage(
+      tester,
+      repository: repository,
+      overview: overviewFor(),
+      initialUserId: person.id,
+      onOpenOrganization: ({
+        String? userId,
+        String? departmentId,
+        String? teamId,
+      }) async {},
+    );
+    await tester.tap(find.text('编辑资料'));
+    await pumpFrames(tester);
+    expect(find.byType(PaperDropdownField<PositionName>), findsNothing);
+    expect(find.text('角色由组织任命决定'), findsOneWidget);
+    expect(find.text('前往组织页任命'), findsOneWidget);
+    expect(find.byKey(const Key('personnel-form-department')), findsNothing);
+    expect(repository.updateCallCount, 0);
+  });
+
   group('人员详情部门与团队归属', () {
-    testWidgets('展示真实多部门/团队角色，并可携带用户与节点进入维护', (tester) async {
+    testWidgets('singleAffiliationDetail', (tester) async {
       final repository = FakePersonnelRepository(
         records: <Personnel>[
           testPersonnel(id: 'u-2', name: '李四'),
@@ -145,69 +221,6 @@ void main() {
       await tester.tap(find.byKey(const Key('personnel-affiliation-team-t1')));
       await pumpFrames(tester);
       expect(calls.last['teamId'], 't1');
-    });
-
-    testWidgets('展示多部门与多团队归属，不覆盖多对多关系', (tester) async {
-      const OrgPerson member = OrgPerson(
-        id: 'u-multi',
-        name: '多归属',
-        position: OrgPosition.employee,
-        departmentIds: <String>{'d1', 'd2'},
-      );
-      const OrgDepartment d1 = OrgDepartment(
-        id: 'd1',
-        name: '研发部',
-        leader: personDeptHead,
-        teams: <OrgTeam>[
-          OrgTeam(
-            id: 't1',
-            name: 'A 组',
-            departmentId: 'd1',
-            leader: personLead1,
-            members: <OrgPerson>[personMember1, member],
-          ),
-        ],
-        members: <OrgPerson>[
-          personDeptHead,
-          personLead1,
-          personMember1,
-          member,
-        ],
-      );
-      const OrgDepartment d2 = OrgDepartment(
-        id: 'd2',
-        name: '市场部',
-        leader: personDeptHead2,
-        teams: <OrgTeam>[
-          OrgTeam(
-            id: 't3',
-            name: 'C 组',
-            departmentId: 'd2',
-            leader: personLeadOtherDept,
-            members: <OrgPerson>[personOtherDept, member],
-          ),
-        ],
-        members: <OrgPerson>[personDeptHead2, personOtherDept, member],
-      );
-      final repository = FakePersonnelRepository(
-        records: <Personnel>[testPersonnel(id: 'u-multi', name: '多归属')],
-      );
-      await pumpPage(
-        tester,
-        repository: repository,
-        overview: overviewFixture(departments: const <OrgDepartment>[d1, d2]),
-        initialUserId: 'u-multi',
-        onOpenOrganization: ({
-          String? userId,
-          String? departmentId,
-          String? teamId,
-        }) async {},
-      );
-
-      expect(find.textContaining('研发部 · 部门成员'), findsOneWidget);
-      expect(find.textContaining('市场部 · 部门成员'), findsOneWidget);
-      expect(find.textContaining('A 组（研发部）· 团队成员'), findsOneWidget);
-      expect(find.textContaining('C 组（市场部）· 团队成员'), findsOneWidget);
     });
 
     testWidgets('空归属显示成功空结果与分配入口，不提供失败重试', (tester) async {
@@ -274,7 +287,7 @@ void main() {
       );
     });
 
-    testWidgets('部门老总可维护本人负责部门的普通成员', (tester) async {
+    testWidgets('部门团队维护入口与负责人调任', (tester) async {
       final repository = FakePersonnelRepository(
         records: <Personnel>[testPersonnel(id: 'u-1', name: '张三')],
       );
@@ -503,7 +516,7 @@ void main() {
       );
     });
 
-    testWidgets('部门老总目标只提供部门入口，不提供团队入口', (tester) async {
+    testWidgets('角色只读人员页不按旧角色阻止合法组织调任', (tester) async {
       final repository = FakePersonnelRepository(
         records: <Personnel>[testPersonnel(id: 'u-1', name: '张三')],
       );
@@ -525,43 +538,13 @@ void main() {
       );
       expect(
         find.byKey(const Key('personnel-affiliation-team-t1')),
-        findsNothing,
+        findsOneWidget,
       );
     });
   });
 
   group('新增后继续分配', () {
-    Future<void> createWithPosition(
-      WidgetTester tester, {
-      required String username,
-      required String name,
-      required String position,
-    }) async {
-      await tester.tap(find.widgetWithText(PaperButton, '新建人员').first);
-      await pumpFrames(tester);
-      await tester.enterText(
-        find.byKey(const Key('personnel-form-username')),
-        username,
-      );
-      await tester.enterText(
-        find.byKey(const Key('personnel-form-name')),
-        name,
-      );
-      await tester.enterText(
-        find.byKey(const Key('personnel-form-idcard')),
-        '110101199001011237',
-      );
-      await tester.tap(find.byKey(const Key('personnel-form-position')));
-      await pumpFrames(tester);
-      await tester.tap(find.text(position).last);
-      await pumpFrames(tester);
-      await tester.tap(find.widgetWithText(PaperButton, '创建人员'));
-      await pumpFrames(tester, frames: 40);
-      await tester.tap(find.widgetWithText(PaperButton, '我已交付，关闭'));
-      await pumpFrames(tester);
-    }
-
-    testWidgets('创建成功交付密码后可继续进入组织分配', (tester) async {
+    testWidgets('新增人员继续分配上下文', (tester) async {
       final repository = FakePersonnelRepository();
       final calls = <String?>[];
       await pumpPage(
@@ -588,10 +571,7 @@ void main() {
         find.byKey(const Key('personnel-form-idcard')),
         '110101199001011237',
       );
-      await tester.tap(find.byKey(const Key('personnel-form-position')));
-      await pumpFrames(tester);
-      await tester.tap(find.text('员工').last);
-      await pumpFrames(tester);
+      expect(find.byType(PaperDropdownField<PositionName>), findsNothing);
       await tester.tap(find.widgetWithText(PaperButton, '创建人员'));
       await pumpFrames(tester, frames: 40);
 
@@ -635,10 +615,7 @@ void main() {
         find.byKey(const Key('personnel-form-idcard')),
         '110101199001011237',
       );
-      await tester.tap(find.byKey(const Key('personnel-form-position')));
-      await pumpFrames(tester);
-      await tester.tap(find.text('员工').last);
-      await pumpFrames(tester);
+      expect(find.byType(PaperDropdownField<PositionName>), findsNothing);
       await tester.tap(find.widgetWithText(PaperButton, '创建人员'));
       await pumpFrames(tester, frames: 40);
       await tester.tap(find.widgetWithText(PaperButton, '我已交付，关闭'));
@@ -649,87 +626,9 @@ void main() {
       expect(repository.records.map((person) => person.name), contains('赵六'));
       expect(find.text('继续分配部门与团队？'), findsNothing);
     });
-
-    testWidgets('部门老总创建后只提供部门继续分配', (tester) async {
-      final repository = FakePersonnelRepository();
-      final calls = <String?>[];
-      await pumpPage(
-        tester,
-        repository: repository,
-        overview: overviewFor(includeMember: false),
-        onOpenOrganization:
-            ({String? userId, String? departmentId, String? teamId}) async {
-              calls.add(userId);
-            },
-      );
-
-      await createWithPosition(
-        tester,
-        username: 'head-new',
-        name: '新老总',
-        position: '部门老总',
-      );
-
-      expect(find.text('继续分配部门？'), findsOneWidget);
-      expect(find.textContaining('加入部门后才能继续加入团队'), findsNothing);
-      await tester.tap(find.byKey(const Key('personnel-assignment-continue')));
-      await pumpFrames(tester);
-      expect(calls.single, 'u-new-1');
-    });
-
-    testWidgets('管理员创建后不提供继续分配入口', (tester) async {
-      final repository = FakePersonnelRepository();
-      final calls = <String?>[];
-      await pumpPage(
-        tester,
-        repository: repository,
-        overview: overviewFor(includeMember: false),
-        onOpenOrganization:
-            ({String? userId, String? departmentId, String? teamId}) async {
-              calls.add(userId);
-            },
-      );
-
-      await createWithPosition(
-        tester,
-        username: 'admin-new',
-        name: '新管理员',
-        position: '管理员',
-      );
-
-      expect(find.textContaining('继续分配'), findsNothing);
-      expect(calls, isEmpty);
-      expect(repository.createCallCount, 1);
-    });
-
-    testWidgets('创始人创建后不提供继续分配入口', (tester) async {
-      final repository = FakePersonnelRepository();
-      final calls = <String?>[];
-      await pumpPage(
-        tester,
-        repository: repository,
-        overview: overviewFor(includeMember: false),
-        onOpenOrganization:
-            ({String? userId, String? departmentId, String? teamId}) async {
-              calls.add(userId);
-            },
-      );
-
-      await createWithPosition(
-        tester,
-        username: 'founder-new',
-        name: '新创始人',
-        position: '创始人',
-      );
-
-      expect(find.textContaining('继续分配'), findsNothing);
-      expect(calls, isEmpty);
-      expect(repository.createCallCount, 1);
-    });
   });
 }
 
-/// 允许测试替换组织端口实例（需要改写失败状态后重试）。
 class OrganizationRepositoryOverride {
   OrganizationRepositoryOverride(this.repository);
 

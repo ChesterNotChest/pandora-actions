@@ -21,6 +21,7 @@ class PaperCard extends StatefulWidget {
     this.color,
     this.hairline = true,
     this.semanticLabel,
+    this.outerBorder = false,
   });
 
   final Widget child;
@@ -41,6 +42,9 @@ class PaperCard extends StatefulWidget {
   final bool hairline;
 
   final String? semanticLabel;
+
+  /// 管理端页面最外层卡片的轮廓。
+  final bool outerBorder;
 
   @override
   State<PaperCard> createState() => _PaperCardState();
@@ -98,7 +102,9 @@ class _PaperCardState extends State<PaperCard> {
         ? Color.alphaBlend(colors.butter.withValues(alpha: 0.28), base)
         : base;
 
-    final BoxBorder? border = widget.emphasized
+    final BoxBorder? border = widget.outerBorder
+        ? Border.all(color: const Color(0xFF939393), width: 1)
+        : widget.emphasized
         ? Border.all(color: colors.ink, width: AppStroke.strong)
         : widget.hairline && !colors.isAdminLight
         ? Border.all(

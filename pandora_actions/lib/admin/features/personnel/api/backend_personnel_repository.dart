@@ -1,6 +1,7 @@
 import '../../../../core/api/generated/openapi.swagger.dart';
 import '../../../../core/errors/app_failure.dart';
 import '../../api/admin_api_context.dart';
+import '../../api/admin_contract_api.dart';
 import '../personnel_models.dart';
 import '../personnel_repository.dart';
 
@@ -18,10 +19,33 @@ import '../personnel_repository.dart';
 ///   裁剪后原样提交，状态直接提交 `ALL`/`ENABLED`/`DISABLED`；
 /// - 匹配、排序、`total` 与末页判据全部来自该次服务端响应的同源查询；
 ///   客户端不按字段过滤，不按状态分组读取后拼接，也不逐页重排。
-class BackendAdminPersonnelRepository implements AdminPersonnelRepository {
+class BackendAdminPersonnelRepository
+    implements
+        AdminPersonnelRepository,
+        PersonnelRootDirectoryRepository,
+        PersonnelReinstatementRepository {
   BackendAdminPersonnelRepository(this._context);
 
   final AdminApiContext _context;
+
+  @override
+  Future<List<Personnel>> loadRootPersonnel() async {
+    final users = await _context.users.loadAll(refresh: true);
+    return [
+      for (final user in users)
+        if (user.isEnabled &&
+            (PositionName.tryParse(user.positionName) == PositionName.admin ||
+                PositionName.tryParse(user.positionName) ==
+                    PositionName.founder))
+          Personnel(
+            id: '${user.id}',
+            name: user.name,
+            username: user.username,
+            position: PositionName.tryParse(user.positionName)!,
+            phone: '',
+          ),
+    ];
+  }
 
   @override
   Future<PersonnelSlice> listPersonnel({
@@ -129,7 +153,7 @@ class BackendAdminPersonnelRepository implements AdminPersonnelRepository {
         name: draft.name.trim(),
         idCard: draft.idCard.trim(),
         email: draft.email.trim(),
-        position: draft.position,
+        position: PositionName.staff,
         phone: draft.phone,
         mbti: draft.mbti,
         status: PersonnelStatus.active,
@@ -142,7 +166,26 @@ class BackendAdminPersonnelRepository implements AdminPersonnelRepository {
     } on PersonnelFailure {
       rethrow;
     } on Object catch (error) {
-      throw _mapFailure(error);
+      final failure = _mapFailure(error);
+      final id = error is AppFailure
+          ? int.tryParse(error.fields['existingUserId'] ?? '')
+          : null;
+      if (id != null && id > 0) {
+        try {
+          final existing = await loadPersonnel('$id');
+          if (existing.idCard.trim().toUpperCase() ==
+              draft.idCard.trim().toUpperCase()) {
+            throw PersonnelFailure(
+              failure.kind,
+              message: existing.isDisabled ? '请为其办理复职（已离职）' : '已有此人（仍然在岗）',
+              existingPerson: existing,
+            );
+          }
+        } on PersonnelFailure catch (lookupFailure) {
+          if (lookupFailure.existingPerson != null) rethrow;
+        }
+      }
+      throw failure;
     }
   }
 
@@ -195,6 +238,21 @@ class BackendAdminPersonnelRepository implements AdminPersonnelRepository {
       return before.copyWith(status: PersonnelStatus.disabled);
     } on PersonnelFailure {
       rethrow;
+    } on Object catch (error) {
+      throw _mapFailure(error);
+    }
+  }
+
+  @override
+  Future<Personnel> reinstatePersonnel(String userId) async {
+    try {
+      await adminContractRequest(
+        _context.api,
+        'POST',
+        '/api/users/${_id(userId)}/restore',
+      );
+      _context.users.invalidate();
+      return await loadPersonnel(userId);
     } on Object catch (error) {
       throw _mapFailure(error);
     }

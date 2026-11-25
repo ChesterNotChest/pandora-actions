@@ -149,6 +149,29 @@ class _PersonnelDetailDialogState extends State<_PersonnelDetailDialog> {
     if (reported) _reportedAdmissionDenied = true;
   }
 
+  Future<void> _reinstate(Personnel person) async {
+    if (_busy) return;
+    final confirmed = await confirmPersonnelAction(
+      context,
+      title: '办理复职',
+      message: '${person.name} 当前已离职。复职后恢复在职、归属清空并回到员工池；密码保持不变。',
+      confirmLabel: '确认复职',
+    );
+    if (!confirmed || !mounted) return;
+    setState(() => _busy = true);
+    try {
+      final ok = await widget.controller.reinstate();
+      if (!mounted) return;
+      setState(() => _message = ok ? '已复职，请前往组织页分配归属。' : null);
+      if (ok) {
+        await _affiliation?.retry();
+        await widget.onChanged();
+      }
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
   Future<void> _openEdit(Personnel person) async {
     if (_busy) return;
     setState(() {
@@ -160,12 +183,24 @@ class _PersonnelDetailDialogState extends State<_PersonnelDetailDialog> {
       access: widget.access,
       editing: person,
     );
+    var goOrganization = false;
     try {
       final PersonnelFormResult? result = await showPersonnelFormDialog(
         context,
         controller: form,
+        onOpenOrganization: widget.canOpenOrganization && !person.isRoot
+            ? () {
+                goOrganization = true;
+              }
+            : null,
       );
-      if (!mounted || result == null) return;
+      if (!mounted) return;
+      if (goOrganization) {
+        setState(() => _busy = false);
+        _requestOrganization();
+        return;
+      }
+      if (result == null) return;
       widget.controller.replace(result.personnel);
       setState(() => _message = '资料已保存。');
       await widget.onChanged();
@@ -233,7 +268,10 @@ class _PersonnelDetailDialogState extends State<_PersonnelDetailDialog> {
       final bool ok = await widget.controller.disable();
       if (!mounted) return;
       setState(() => _message = ok ? '已标记为已离职，记录保留。' : null);
-      if (ok) await widget.onChanged();
+      if (ok) {
+        await _affiliation?.retry();
+        await widget.onChanged();
+      }
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -431,6 +469,9 @@ class _PersonnelDetailDialogState extends State<_PersonnelDetailDialog> {
       return children;
     }
 
+    if (!affiliation.person.isEnabled) {
+      children.add(Text('已离职：以下归属仅作历史展示，不具备成员或负责人资格。', style: text.dense));
+    }
     if (affiliation.isEmpty) {
       children.add(
         Text(
@@ -517,6 +558,20 @@ class _PersonnelDetailDialogState extends State<_PersonnelDetailDialog> {
       }
     }
 
+    final departmentSlots = affiliation.departments.where(
+      (d) => d.leader?.id == affiliation.userId,
+    );
+    children.add(Text('负责人岗位', style: text.nav));
+    if (departmentSlots.isEmpty && affiliation.teamsLed.isEmpty) {
+      children.add(Text('未担任负责人', style: text.dense));
+    }
+    for (final department in departmentSlots) {
+      children.add(Text('部门负责人：${department.name}', style: text.dense));
+    }
+    for (final team in affiliation.teamsLed) {
+      children.add(Text('团队负责人：${team.name}', style: text.dense));
+    }
+
     if (widget.canOpenOrganization &&
         affiliation.isEmpty &&
         affiliation.canAssignAnyDepartment) {
@@ -566,7 +621,12 @@ class _PersonnelDetailDialogState extends State<_PersonnelDetailDialog> {
               ? null
               : () => unawaited(_resetPassword(person)),
         ),
-        if (!person.isDisabled)
+        if (controller.canReinstate)
+          PaperButton(
+            label: '复职',
+            onPressed: mutating ? null : () => unawaited(_reinstate(person)),
+          ),
+        if (controller.canDisable)
           PaperButton(
             label: '离职',
             variant: PaperButtonVariant.danger,

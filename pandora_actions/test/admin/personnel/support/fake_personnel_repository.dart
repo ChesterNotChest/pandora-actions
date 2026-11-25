@@ -6,11 +6,18 @@ import 'package:pandora_actions/admin/features/personnel/personnel_repository.da
 /// 显式测试替身 —— **只存在于 `test/`**，不构成生产回退路径。
 ///
 /// 生产默认实现是 [UnavailableAdminPersonnelRepository]（显式未连接失败）。
-class FakePersonnelRepository implements AdminPersonnelRepository {
+class FakePersonnelRepository
+    implements
+        AdminPersonnelRepository,
+        PersonnelReinstatementRepository,
+        PersonnelRootDirectoryRepository {
   FakePersonnelRepository({List<Personnel>? records})
     : records = List<Personnel>.from(records ?? const <Personnel>[]);
 
   final List<Personnel> records;
+  @override
+  Future<List<Personnel>> loadRootPersonnel() async =>
+      records.where((p) => p.isRoot && !p.isDisabled).toList();
 
   /// 调用轨迹，便于断言「没有发出请求」。
   final List<String> calls = <String>[];
@@ -87,6 +94,21 @@ class FakePersonnelRepository implements AdminPersonnelRepository {
     return found;
   }
 
+  int reinstateCallCount = 0;
+  @override
+  Future<Personnel> reinstatePersonnel(String userId) async {
+    reinstateCallCount++;
+    calls.add('reinstate($userId)');
+    final index = records.indexWhere((p) => p.id == userId);
+    if (index < 0) throw const PersonnelFailure(PersonnelFailureKind.notFound);
+    final updated = records[index].copyWith(
+      status: PersonnelStatus.active,
+      position: PositionName.staff,
+    );
+    records[index] = updated;
+    return updated;
+  }
+
   @override
   Future<PersonnelCreation> createPersonnel(PersonnelDraft draft) async {
     createCallCount += 1;
@@ -103,7 +125,7 @@ class FakePersonnelRepository implements AdminPersonnelRepository {
       name: draft.name,
       idCard: draft.idCard,
       email: draft.email,
-      position: draft.position,
+      position: PositionName.staff,
       phone: draft.phone,
       mbti: draft.mbti,
     );
@@ -140,7 +162,6 @@ class FakePersonnelRepository implements AdminPersonnelRepository {
       name: draft.name,
       idCard: draft.idCard,
       email: draft.email,
-      position: draft.position,
       phone: draft.phone,
       mbti: draft.mbti,
       clearMbti: draft.mbti == null,

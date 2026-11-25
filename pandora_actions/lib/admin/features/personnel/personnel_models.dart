@@ -226,6 +226,9 @@ class Personnel {
   /// 是否已离职。
   bool get isDisabled => status == PersonnelStatus.disabled;
 
+  bool get isRoot =>
+      position == PositionName.admin || position == PositionName.founder;
+
   Personnel copyWith({
     String? id,
     String? name,
@@ -309,7 +312,6 @@ class PersonnelDraft {
     required this.name,
     this.idCard = '',
     this.email = '',
-    required this.position,
     required this.phone,
     this.mbti,
   });
@@ -323,7 +325,6 @@ class PersonnelDraft {
 
   final String email;
 
-  final PositionName position;
   final String phone;
   final MbtiType? mbti;
 
@@ -335,21 +336,19 @@ class PersonnelDraft {
         other.username == username &&
         other.idCard == idCard &&
         other.email == email &&
-        other.position == position &&
         other.phone == phone &&
         other.mbti == mbti;
   }
 
   @override
-  int get hashCode =>
-      Object.hash(username, name, idCard, email, position, phone, mbti);
+  int get hashCode => Object.hash(username, name, idCard, email, phone, mbti);
 
   @override
   String toString() =>
       'PersonnelDraft($username, $name, '
       '${idCard.isEmpty ? '未登记' : idCard}, '
       '${email.isEmpty ? '未登记' : email}, '
-      '${position.label}, $phone, '
+      '$phone, '
       '${mbti?.label ?? '未填写'})';
 }
 
@@ -637,6 +636,7 @@ class PersonnelFailure implements Exception {
     this.kind, {
     this.message,
     this.fieldErrors = const <PersonnelField, String>{},
+    this.existingPerson,
   });
 
   /// 失败类别。
@@ -647,6 +647,9 @@ class PersonnelFailure implements Exception {
 
   /// 字段级错误（`VALIDATION_FAILED` 时可用于表单定位）。
   final Map<PersonnelField, String> fieldErrors;
+
+  /// Only an authorized duplicate-identity response may supply this person.
+  final Personnel? existingPerson;
 
   /// 面向用户的统一文案。
   String get userMessage {

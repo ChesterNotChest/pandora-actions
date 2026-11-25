@@ -1032,7 +1032,7 @@ void main() {
       expect(find.text('完成时间'), findsOneWidget);
     });
 
-    testWidgets('所有任务状态都不提供独立删除入口', (WidgetTester tester) async {
+    testWidgets('任务完成无独立删除入口', (WidgetTester tester) async {
       for (final TaskStatus status in TaskStatus.values) {
         final FakeTaskDetailRepository repository = FakeTaskDetailRepository(
           view: buildView(status: status),
@@ -1043,6 +1043,16 @@ void main() {
           findsNothing,
           reason: '$status 只能经既有验收流程完成，没有独立删除',
         );
+        if (status == TaskStatus.pendingReview) {
+          expect(find.text('编辑任务'), findsOneWidget);
+        } else if (status == TaskStatus.rejected) {
+          expect(find.text('修改并重新提交'), findsOneWidget);
+        } else if (status == TaskStatus.ongoing) {
+          expect(find.text('申请验收'), findsOneWidget);
+        } else if (status == TaskStatus.closed) {
+          expect(find.text('编辑任务'), findsNothing);
+          expect(find.text('申请验收'), findsNothing);
+        }
       }
     });
   });

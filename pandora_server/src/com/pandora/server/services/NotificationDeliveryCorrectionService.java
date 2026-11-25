@@ -97,17 +97,17 @@ public class NotificationDeliveryCorrectionService {
     }
 
     /**
-     * 全部开放请求事件的当前合格者补齐：只枚举 B 解析出的唯一审核人候选，
-     * 再经统一谓词确认资源权限、事件细筛与在职；不遍历全部职位用户，也不做全库历史重算。
+     * 每个开放请求仅有一个当前审核人，先解析该候选，再沿用统一可投递判定。
+     * 仍遍历全部开放请求：组织变化可能改变变动人员之外的审核人。
      */
     @Transactional(propagation = Propagation.MANDATORY)
     public void refreshOpenRequestsForCurrentEligible() {
         for (Notification event : events.findOpenByEventTypes(REQUEST_TYPES)) {
-            for (long candidate : rules.requestCandidateIds(event)) {
+            rules.currentRequestReviewer(event).ifPresent(candidate -> {
                 if (rules.deliverable(candidate, event)) {
                     insertIfAbsent(event.getId(), candidate);
                 }
-            }
+            });
         }
     }
 

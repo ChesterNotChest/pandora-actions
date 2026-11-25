@@ -98,7 +98,7 @@ void main() {
       );
     });
 
-    test('进行中只由创建者终止', () {
+    test('进行中只由创建者编辑或终止，无独立删除动作', () {
       expect(
         buildView(
           status: TaskStatus.ongoing,

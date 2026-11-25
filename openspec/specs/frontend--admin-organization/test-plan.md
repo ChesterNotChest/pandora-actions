@@ -9,409 +9,630 @@ Spec: [spec.md](spec.md)
 #### Scenario: 部门下展示团队
 
 - Test/check:
-  - [X] `pandora_actions/test/admin/organization/admin_organization_page_test.dart::部门下展示团队、负责人与成员关系`
-  - [X] `pandora_actions/test/admin/organization/admin_organization_page_test.dart::展开团队后给出负责人与成员摘要`
-- Assertion scope: 部门与团队节点按树呈现，部门负责人、团队负责人和成员人数来自真实关系；展开团队后显示负责人与成员姓名。
+  - [x] pandora_actions/test/admin/organization/organization_direct_drag_test.dart::直接拖动组织树
+- Assertion scope: 断言部门包含其团队且子节点向右缩进；负责人槽、普通成员栈分别可见；右侧用户池与创始人/管理员独立只读区可见。
+- Coverage note: 前端 Widget 断言已实现；服务端角色派生、事务和权限副作用保留真实联调缺口。
+
+#### Scenario: 嵌套组织槽栈与标题投放
+
+- Test/check:
+  - [x] pandora_actions/test/admin/organization/organization_direct_drag_test.dart::直接拖动组织树
+- Assertion scope: 断言组织标题投放产生普通成员归属命令；负责人槽投放产生任命命令；固定空槽与普通成员栈分开且子团队嵌套于部门。
+- Coverage note: 前端 Widget 断言已实现；服务端角色派生、事务和权限副作用保留真实联调缺口。
+
+#### Scenario: 目录树展开与层级
+
+- Test/check:
+  - [x] pandora_actions/test/admin/organization/organization_dense_tabs_test.dart::组织目录树局部搜索与密集布局
+- Assertion scope: 断言所有部门目录行可浏览、左侧展开箭头状态与内容可见性一致；默认展开首部门及首团队、深链展开对应部门和团队；团队行在父部门分支内，团队内容再缩进且各分支有竖线与短横连接；分别收起部门和团队不写入；跨部门标题拖放只产生普通成员命令，刷新后新归属可读；已展开部门删除后展开有效部门。
+- Coverage note: 服务端命令权限与副作用保留真实联调缺口。
+
+#### Scenario: 分层搜索与密集人员显示
+
+- Test/check:
+  - [x] pandora_actions/test/admin/organization/organization_dense_tabs_test.dart::组织目录树局部搜索与密集布局
+- Assertion scope: 以 207 人 fixture 断言部门、团队、池按姓名和账号局部筛选、互不干扰；收起再展开节点后查询保留；无结果提示及清除恢复；非匹配的真实负责人仍可见，显示总人数和筛选命中数；实际人员卡片密集换行，在桌面、窄屏及大字体下无布局异常；搜索不发写命令。
+- Coverage note: 截图为测试数据和真实 Widget 渲染，未证明浏览器端拖动与真实服务端副作用。
 
 ### Requirement: 组织维护按横向组织范围限制
 
 #### Scenario: 前端不能绕过后端资格
 
 - Test/check:
-  - [X] `pandora_actions/test/admin/organization/admin_organization_page_test.dart::后端拒绝维护时如实显示失败，不显示成功`
-  - [X] `pandora_actions/test/api_admin/organization/backend_organization_repository_test.dart::服务端 403 原样成为 AppFailure.forbidden`
-- Assertion scope: 页面收到服务端拒绝时保留表单并显示失败，不显示成功提示；适配器把 403 原样映射为 forbidden。
-- Coverage note: 只覆盖代表性的新增团队成员与创建团队拒绝，未逐个枚举全部组织动作的后端拒绝。
+  - [ ] pandora_actions/test/admin/organization/organization_controller_test.dart::源和目标范围共同限制，团队成员维护不能释放负责人槽
+  - [ ] pandora_actions/test/admin/organization/organization_controller_test.dart::防重复提交和后端字段拒绝均不伪装成功
+- Assertion scope: 前端请求、响应呈现及失败保留：后端仍按相同范围与矩阵拒绝，不以拖拽可用性或按钮可见性作为唯一权限控制
+- Coverage note: 本前端用例仅证明请求/响应和界面行为；真实服务端授权、数据库原子性、密码及任务通知副作用仍须 A/B/C 后端集成验收，保留此外部覆盖缺口，不以注入响应宣称服务器已实现。
 
 #### Scenario: 部门老总维护本部门团队及负责人
 
 - Test/check:
-  - [X] `pandora_actions/test/admin/organization/admin_organization_page_test.dart::部门老总：维护本人部门记录、团队、负责人和成员`
-  - [X] `pandora_actions/test/admin/organization/organization_policy_test.dart::维护本人负责部门内的部门记录、团队与成员`
-- Assertion scope: 页面在本人负责部门提供创建团队、编辑部门和成员维护入口；策略允许本人部门创建团队、任命负责人、改名与成员维护。
+  - [ ] pandora_actions/test/admin/organization/organization_controller_test.dart::源和目标范围共同限制，团队成员维护不能释放负责人槽
+  - [ ] pandora_actions/test/admin/organization/organization_controller_test.dart::防重复提交和后端字段拒绝均不伪装成功
+- Assertion scope: 在职位权限和源/目标范围允许时提供并执行操作，其他部门不提供
 
 #### Scenario: 部门老总维护本部门普通成员
 
 - Test/check:
-  - [X] `pandora_actions/test/admin/organization/admin_department_membership_test.dart::维护本人负责部门的团队负责人与普通成员`
-  - [X] `pandora_actions/test/admin/organization/organization_department_membership_controller_test.dart::部门老总可维护本部门普通成员，管理员/创始人仍受职位上限拒绝`
-- Assertion scope: 普通成员与团队负责人均出现在本人负责部门的可维护成员行；部门老总可成功新增普通成员，管理员/创始人目标仍被职位上限拒绝。
+  - [ ] pandora_actions/test/admin/organization/organization_controller_test.dart::源和目标范围共同限制，团队成员维护不能释放负责人槽
+  - [ ] pandora_actions/test/admin/organization/organization_controller_test.dart::防重复提交和后端字段拒绝均不伪装成功
+- Assertion scope: 前端请求、响应呈现及失败保留：在职位权限允许时写入该用户部门归属，不匹配团队与领导槽同事务释放
+- Coverage note: 本前端用例仅证明请求/响应和界面行为；真实服务端授权、数据库原子性、密码及任务通知副作用仍须 A/B/C 后端集成验收，保留此外部覆盖缺口，不以注入响应宣称服务器已实现。
 
 #### Scenario: 部门老总维护本部门团队成员
 
 - Test/check:
-  - [X] `pandora_actions/test/admin/organization/admin_department_membership_test.dart::部门老总可维护本部门团队成员，候选不含部门老总`
-  - [X] `pandora_actions/test/admin/organization/organization_department_membership_controller_test.dart::部门老总可维护本人负责部门下的团队成员`
-- Assertion scope: 部门老总在本人负责部门的团队看到成员维护入口，候选包含合法团队长并排除部门老总；控制器把成员写入对应团队。
+  - [ ] pandora_actions/test/admin/organization/organization_controller_test.dart::源和目标范围共同限制，团队成员维护不能释放负责人槽
+  - [ ] pandora_actions/test/admin/organization/organization_controller_test.dart::防重复提交和后端字段拒绝均不伪装成功
+- Assertion scope: 在职位权限允许时写入团队与部门归属，不因团队另有负责人而被额外拒绝
 
 #### Scenario: 部门老总越出本部门被拒绝
 
 - Test/check:
-  - [X] `pandora_actions/test/admin/organization/admin_organization_page_test.dart::部门老总：其他部门节点仍可见但没有维护入口`
-  - [X] `pandora_actions/test/admin/organization/organization_policy_test.dart::只维护本人负责部门，不维护其他部门`
-  - [X] `pandora_actions/test/admin/organization/organization_controller_test.dart::部门老总可编辑本人负责部门，但不能创建、删除或编辑其他部门`
-- Assertion scope: 其他部门节点仍可见，但没有编辑、任命、成员维护入口；策略对 d2 的创建团队、任命负责人、改名、成员维护均为 false；控制器对创建/删除/编辑其他部门返回 forbidden。
+  - [ ] pandora_actions/test/admin/organization/organization_controller_test.dart::源和目标范围共同限制，团队成员维护不能释放负责人槽
+  - [ ] pandora_actions/test/admin/organization/organization_controller_test.dart::防重复提交和后端字段拒绝均不伪装成功
+- Assertion scope: 不提供对应入口，操作不能成功
 
 #### Scenario: 团队长维护本团队成员
 
 - Test/check:
-  - [X] `pandora_actions/test/admin/organization/admin_department_membership_test.dart::团队长只维护自己负责团队的成员`
-  - [X] `pandora_actions/test/admin/organization/admin_organization_page_test.dart::团队长：维护本人团队名称与成员，不创建团队/不任命负责人`
-- Assertion scope: 团队长在本人负责团队看到新增/移除成员入口，在其他团队无入口；没有创建团队、任命负责人或删除团队入口。
+  - [ ] pandora_actions/test/admin/organization/organization_controller_test.dart::源和目标范围共同限制，团队成员维护不能释放负责人槽
+  - [ ] pandora_actions/test/admin/organization/organization_controller_test.dart::防重复提交和后端字段拒绝均不伪装成功
+- Assertion scope: 可把用户拖入或移出团队成员栈，不能创建团队、任命团队负责人或改变团队所属部门
 
 #### Scenario: 团队长修改本人负责团队名称
 
 - Test/check:
-  - [X] `pandora_actions/test/admin/organization/admin_organization_page_test.dart::团队长修改本人负责团队名称并保留负责人`
-  - [X] `pandora_actions/test/admin/organization/organization_controller_test.dart::团队长修改本人负责团队名称并保留负责人`
-- Assertion scope: 团队长只打开名称表单，没有负责人字段；提交后负责人仍为 u-lead1，成员行保留。
+  - [ ] pandora_actions/test/admin/organization/organization_controller_test.dart::团队长改名仅限本人团队且保持任命
+- Assertion scope: 提供独立名称修改入口并保存名称，不能同时创建团队、任命负责人或改变所属部门
+- Coverage note: 该明确命名用例验证本人团队成功改名、其他团队拒绝、任命与部门不变及写入次数；覆盖控制器资格与命令结果，团队长身份下实际菜单入口的 widget 覆盖仍为缺口。
 
 #### Scenario: 团队长不能修改其他团队名称
 
 - Test/check:
-  - [X] `pandora_actions/test/admin/organization/admin_organization_page_test.dart::团队长：其他团队（含同部门）没有改名或成员维护入口`
-  - [X] `pandora_actions/test/admin/organization/organization_controller_test.dart::团队长不能改其他团队，也不能串带任命`
-- Assertion scope: 其他团队（含同部门）没有改名/成员入口；控制器对改名其他团队和串带负责人变更均返回 forbidden。
+  - [ ] pandora_actions/test/admin/organization/organization_controller_test.dart::团队长改名仅限本人团队且保持任命
+- Assertion scope: 不提供入口，操作不能成功
+- Coverage note: 该明确命名用例验证本人团队成功改名、其他团队拒绝、任命与部门不变及写入次数；覆盖控制器资格与命令结果，团队长身份下实际菜单入口的 widget 覆盖仍为缺口。
 
 #### Scenario: 查看范围大于维护范围
 
 - Test/check:
-  - [X] `pandora_actions/test/admin/organization/admin_organization_page_test.dart::部门老总：其他部门节点仍可见但没有维护入口`
-- Assertion scope: 部门老总能看到其他部门节点，但编辑、删除、任命和成员维护入口被隐藏，仅限制维护动作。
+  - [ ] pandora_actions/test/admin/organization/organization_controller_test.dart::源和目标范围共同限制，团队成员维护不能释放负责人槽
+  - [ ] pandora_actions/test/admin/organization/organization_controller_test.dart::防重复提交和后端字段拒绝均不伪装成功
+- Assertion scope: 组织树仍按查看权限呈现这些节点，只限制拖拽与编辑动作，不因任命区仅服务本部门而隐藏其他可见节点
 
 ### Requirement: 组织操作按职位权限共同判定
 
 #### Scenario: 修改名称不改变负责人
 
 - Test/check:
-  - [X] `pandora_actions/test/admin/organization/admin_organization_page_test.dart::团队长修改本人负责团队名称并保留负责人`
-  - [X] `pandora_actions/test/admin/organization/organization_controller_test.dart::团队长修改本人负责团队名称并保留负责人`
-  - [X] `pandora_actions/test/admin/organization/organization_controller_test.dart::管理员与部门老总改名沿用当前负责人`
-- Assertion scope: 仅改名时提交沿用当前负责人；成功后重新读取，负责人保持 u-lead1/u-lead3，不取得任命或创建资格。
+  - [ ] pandora_actions/test/admin/organization/organization_policy_test.dart::组织范围与职位权限共同判定
+  - [ ] pandora_actions/test/admin/organization/organization_controller_test.dart::负责人合法调任释放原槽
+- Assertion scope: 团队负责人与所属部门保持不变，且不因此取得任命负责人或创建团队的资格
 
 #### Scenario: 部门老总修改本人负责部门
 
 - Test/check:
-  - [X] `pandora_actions/test/admin/organization/admin_organization_page_test.dart::部门老总修改本人负责部门名称与负责人`
-  - [X] `pandora_actions/test/admin/organization/organization_controller_test.dart::部门老总可编辑本人负责部门，但不能创建、删除或编辑其他部门`
-- Assertion scope: 部门老总可修改本人部门名称与负责人，负责人候选只含部门老总；其他部门编辑返回 forbidden；负责人变更后按新事实重新判定维护范围。
+  - [ ] pandora_actions/test/admin/organization/organization_policy_test.dart::组织范围与职位权限共同判定
+  - [ ] pandora_actions/test/admin/organization/organization_controller_test.dart::负责人合法调任释放原槽
+- Assertion scope: 在职位权限允许时提供并执行该修改，负责人任命按槽位与层级规则；其他部门不提供
 
 #### Scenario: 部门老总不能创建或删除部门
 
 - Test/check:
-  - [X] `pandora_actions/test/admin/organization/admin_organization_page_test.dart::部门老总：维护本人部门记录、团队、负责人和成员`
-  - [X] `pandora_actions/test/admin/organization/organization_policy_test.dart::维护本人负责部门内的部门记录、团队与成员`
-  - [X] `pandora_actions/test/admin/organization/organization_controller_test.dart::部门老总可编辑本人负责部门，但不能创建、删除或编辑其他部门`
-- Assertion scope: 页面没有创建/删除部门入口；策略 canCreateDepartment/canDeleteDepartment 为 false；控制器对创建或删除部门返回 forbidden。
+  - [ ] pandora_actions/test/admin/organization/organization_policy_test.dart::组织范围与职位权限共同判定
+  - [ ] pandora_actions/test/admin/organization/organization_controller_test.dart::负责人合法调任释放原槽
+- Assertion scope: 不提供创建或物理删除入口；逻辑删除即归档仅由符合资格的管理员/创始人执行
 
 #### Scenario: 组织范围与职位权限共同判定
 
 - Test/check:
-  - [X] `pandora_actions/test/admin/organization/admin_organization_page_test.dart::部门老总：其他部门节点仍可见但没有维护入口`
-  - [X] `pandora_actions/test/admin/organization/organization_controller_test.dart::部门老总不能被指定为团队负责人或团队成员`
-  - [X] `pandora_actions/test/admin/organization/organization_policy_test.dart::只维护本人负责部门，不维护其他部门`
-- Assertion scope: 组织范围外无入口且控制器拒绝；范围内仍受职位矩阵限制，部门老总不能被指定为团队负责人/成员，管理员也不能绕过职位上限。
-- Coverage note: 横向组织范围与职位矩阵分别有断言，未对每个组织动作枚举两轴的全部组合。
+  - [ ] pandora_actions/test/admin/organization/organization_policy_test.dart::组织范围与职位权限共同判定
+  - [ ] pandora_actions/test/admin/organization/organization_controller_test.dart::负责人合法调任释放原槽
+- Assertion scope: 该操作不可用，两项条件必须同时满足
 
 #### Scenario: 组织范围不改写其他资源权限
 
 - Test/check:
-  - [X] `pandora_server/src/com/pandora/server/tests/OrganizationAccessEndToEndMysqlTest.java::taskReadsAndReviewsUseProductionOrganizationScope`
-  - [X] `pandora_server/src/com/pandora/server/tests/OrganizationAccessEndToEndMysqlTest.java::journalReadsUseProductionOrganizationScope`
-- Assertion scope: 真实 MySQL + 生产 UserFactsAdapter；任务列表、详情、审核与日志单条、列表、下级列表对创始人、部门老总、团队长按组织范围放行或拒绝，越界返回 403；任务与日志继续按各自规则判定。
-- Coverage note: 后端 E2E 覆盖任务/日志读取与任务审核按组织范围判定，缺少“先做组织维护写、再读任务/日志”的完整时序测试。前端组织页没有重复实现跨资源授权。
+  - [ ] pandora_actions/test/admin/organization/organization_policy_test.dart::组织范围与职位权限共同判定
+  - [ ] pandora_actions/test/admin/organization/organization_controller_test.dart::负责人合法调任释放原槽
+- Assertion scope: 任务、日志等资源仍按各自既有权限判定，不因组织归属获得或失去跨部门权限
 
 ### Requirement: 负责人字段可暂不指定
 
 #### Scenario: 创建或修改组织时留空负责人
 
 - Test/check:
-  - [X] `pandora_actions/test/admin/organization/admin_organization_page_test.dart::无负责人候选时仍可留空创建团队`
-  - [X] `pandora_actions/test/admin/organization/admin_organization_page_test.dart::无部门负责人候选时仍可留空创建部门`
-  - [X] `pandora_actions/test/admin/organization/organization_controller_test.dart::部门与团队负责人均可留空`
-- Assertion scope: 无候选时负责人字段仍可留空并创建部门/团队，提交 leaderUserId 为空串；控制器创建与修改部门/团队时均接受空负责人。
+  - [ ] pandora_actions/test/admin/organization/organization_policy_test.dart::负责人槽与合法调任
+  - [ ] pandora_actions/test/admin/organization/organization_controller_test.dart::源和目标范围共同限制，团队成员维护不能释放负责人槽
+  - [ ] pandora_actions/test/admin/organization/organization_controller_test.dart::防重复提交和后端字段拒绝均不伪装成功
+  - [ ] pandora_actions/test/api_admin/organization/backend_organization_repository_test.dart::组织名称写入无负责人字段且字段错误不降级
+- Assertion scope: 请求不携带负责人并保存成功，负责人显示未任命；随后可经独立负责人命令任命或保持为空
 
 #### Scenario: 指定负责人仍严格校验
 
 - Test/check:
-  - [X] `pandora_actions/test/admin/organization/organization_controller_test.dart::新建部门：指定的负责人必须存在`
-  - [X] `pandora_actions/test/admin/organization/organization_controller_test.dart::指定不存在或超过团队层级的负责人仍拒绝创建`
-  - [X] `pandora_actions/test/admin/organization/admin_organization_page_test.dart::任命负责人：部门一致性不满足时前端拒绝且不调用仓库`
-- Assertion scope: 不存在负责人产生字段错误；不存在或超过团队层级的负责人拒绝创建；UI 对缺少部门归属显示“还未加入”且不调用仓库。
+  - [ ] pandora_actions/test/admin/organization/organization_policy_test.dart::负责人槽与合法调任
+  - [ ] pandora_actions/test/admin/organization/organization_controller_test.dart::源和目标范围共同限制，团队成员维护不能释放负责人槽
+  - [ ] pandora_actions/test/admin/organization/organization_controller_test.dart::防重复提交和后端字段拒绝均不伪装成功
+  - [ ] pandora_actions/test/api_admin/organization/backend_organization_repository_test.dart::组织名称写入无负责人字段且字段错误不降级
+- Assertion scope: 拒绝命令或给出对应字段失败，不写入负责人或归属；合法现任负责人可经调任释放原槽后成功
+
+#### Scenario: 旧负责人载荷拒绝
+
+- Test/check:
+  - [ ] pandora_actions/test/admin/organization/organization_policy_test.dart::负责人槽与合法调任
+  - [ ] pandora_actions/test/admin/organization/organization_controller_test.dart::源和目标范围共同限制，团队成员维护不能释放负责人槽
+  - [ ] pandora_actions/test/admin/organization/organization_controller_test.dart::防重复提交和后端字段拒绝均不伪装成功
+  - [ ] pandora_actions/test/api_admin/organization/backend_organization_repository_test.dart::组织名称写入无负责人字段且字段错误不降级
+- Assertion scope: 页面不组装该字段，直接提交也返回 400 `VALIDATION_FAILED(leaderId)`，不静默忽略
+- Coverage note: 映射确认与执行结果分离，未核对完整 Assertion scope 的行仍保留 [ ]。服务端拒绝、数据库原子性与角色派生使用注入响应/快照，真实 A/B/C 集成验收另行完成。
 
 ### Requirement: 负责人任命与成员维护遵循部门归属一致性
 
 #### Scenario: 负责人或成员缺少部门归属
 
 - Test/check:
-  - [X] `pandora_actions/test/admin/organization/organization_controller_test.dart::新建团队：负责人缺少团队所属部门关系时拒绝`
-  - [X] `pandora_actions/test/admin/organization/organization_controller_test.dart::成员新增：必填、重复成员与部门一致性`
-  - [X] `pandora_actions/test/admin/organization/admin_organization_page_test.dart::任命负责人：部门一致性不满足时前端拒绝且不调用仓库`
-- Assertion scope: 负责人或成员未加入团队所属部门时，控制器返回“还未加入”字段错误且不写入；UI 任命负责人时显示先加入部门的提示。
-- Coverage note: 成员缺部门的写入路径由控制器断言；UI 直接覆盖的是负责人任命，不是成员新增。
+  - [ ] pandora_actions/test/admin/organization/organization_policy_test.dart::负责人槽与合法调任
+  - [ ] pandora_actions/test/admin/organization/organization_controller_test.dart::源和目标范围共同限制，团队成员维护不能释放负责人槽
+  - [ ] pandora_actions/test/admin/organization/organization_controller_test.dart::防重复提交和后端字段拒绝均不伪装成功
+  - [ ] pandora_actions/test/api_admin/organization/backend_organization_repository_test.dart::组织名称写入无负责人字段且字段错误不降级
+- Assertion scope: 系统在同一事务把部门设为团队所属部门并更新团队、释放旧槽，不显示“缺少部门”阻断合法操作
 
 ### Requirement: 组织成员与负责人遵循合法层级
 
 #### Scenario: 部门成员候选只含合法层级
 
 - Test/check:
-  - [X] `pandora_actions/test/admin/organization/organization_department_membership_controller_test.dart::候选先排除超出组织层级的人员，成员与负责人候选分开`
-  - [X] `pandora_actions/test/admin/organization/organization_policy_test.dart::候选与新增仍受职位上限约束`
-- Assertion scope: 部门成员候选包含合法员工/团队长/部门老总，排除管理员、创始人与未知职位；新增也受同一职位上限限制。
+  - [ ] pandora_actions/test/admin/organization/org_position_admission_test.dart::负责人候选与合法调任
+  - [ ] pandora_actions/test/admin/organization/organization_controller_test.dart::源和目标范围共同限制，团队成员维护不能释放负责人槽
+  - [ ] pandora_actions/test/admin/organization/organization_controller_test.dart::防重复提交和后端字段拒绝均不伪装成功
+  - [ ] pandora_actions/test/admin/organization/admin_organization_page_test.dart::负责人槽成员栈用户池拖拽
+- Assertion scope: 管理员、创始人与未知层级不出现，部门老总、团队长与员工按条件展示
 
 #### Scenario: 部门负责人候选只含部门老总
 
 - Test/check:
-  - [X] `pandora_actions/test/admin/organization/admin_department_membership_test.dart::部门负责人候选仅部门老总`
-  - [X] `pandora_actions/test/admin/organization/admin_organization_page_test.dart::部门老总修改本人负责部门名称与负责人`
-  - [X] `pandora_actions/test/admin/organization/organization_policy_test.dart::部门负责人仅部门老总`
-- Assertion scope: 部门负责人候选仅出现部门老总，团队长、员工、管理员、创始人与未知职位均不出现；策略 canUseDepartmentLeader 只对部门老总为 true。
+  - [ ] pandora_actions/test/admin/organization/org_position_admission_test.dart::负责人候选与合法调任
+  - [ ] pandora_actions/test/admin/organization/organization_controller_test.dart::源和目标范围共同限制，团队成员维护不能释放负责人槽
+  - [ ] pandora_actions/test/admin/organization/organization_controller_test.dart::防重复提交和后端字段拒绝均不伪装成功
+  - [ ] pandora_actions/test/admin/organization/admin_organization_page_test.dart::负责人槽成员栈用户池拖拽
+- Assertion scope: 合法在职普通人与现任其他负责人可出现并可经任命派生部门老总、释放原槽；管理员、创始人、已离职、未知层级不出现
 
 #### Scenario: 团队成员候选只含合法层级
 
 - Test/check:
-  - [X] `pandora_actions/test/admin/organization/admin_department_membership_test.dart::团队成员候选只来自部门成员，且排除高位人员`
-  - [X] `pandora_actions/test/admin/organization/organization_controller_test.dart::成员候选排除现有成员与超过团队层级的人员`
-  - [X] `pandora_actions/test/admin/organization/organization_policy_test.dart::普通成员上限独立于负责人资格`
-- Assertion scope: 团队成员候选为部门成员减去现有成员，排除无部门、未知、部门老总、管理员和创始人；团队长与员工可加入。
+  - [ ] pandora_actions/test/admin/organization/org_position_admission_test.dart::负责人候选与合法调任
+  - [ ] pandora_actions/test/admin/organization/organization_controller_test.dart::源和目标范围共同限制，团队成员维护不能释放负责人槽
+  - [ ] pandora_actions/test/admin/organization/organization_controller_test.dart::防重复提交和后端字段拒绝均不伪装成功
+  - [ ] pandora_actions/test/admin/organization/admin_organization_page_test.dart::负责人槽成员栈用户池拖拽
+- Assertion scope: 管理员、创始人、已离职与未知层级不出现；现任部门老总可在具备源/目标授权时出现，提示卸任部门槽并派生员工；团队长与员工按条件展示，普通成员槽不保留领导角色
 
 #### Scenario: 团队负责人候选只含团队长
 
 - Test/check:
-  - [X] `pandora_actions/test/admin/organization/admin_department_membership_test.dart::团队负责人候选仅团队长`
-  - [X] `pandora_actions/test/admin/organization/organization_policy_test.dart::团队负责人仅团队长`
-- Assertion scope: 团队负责人候选只出现团队长，员工、部门老总、管理员、创始人和未知职位不出现；策略 canUseTeamLeader 只对团队长为 true。
+  - [ ] pandora_actions/test/admin/organization/org_position_admission_test.dart::负责人候选与合法调任
+  - [ ] pandora_actions/test/admin/organization/organization_controller_test.dart::源和目标范围共同限制，团队成员维护不能释放负责人槽
+  - [ ] pandora_actions/test/admin/organization/organization_controller_test.dart::防重复提交和后端字段拒绝均不伪装成功
+  - [ ] pandora_actions/test/admin/organization/admin_organization_page_test.dart::负责人槽成员栈用户池拖拽
+- Assertion scope: 合法在职员工、团队长及现任部门老总可出现并可经调任释放原槽后派生团队长；管理员、创始人、已离职、未知层级不出现
 
 #### Scenario: 部门老总兼任团队负责人不构成例外
 
 - Test/check:
-  - [X] `pandora_actions/test/admin/organization/organization_policy_test.dart::既有高位关系仍可展示，但新增与负责人候选不放行`
-- Assertion scope: 非法遗留数据中部门老总担任团队负责人仍可展示，但 canUseTeamLeader 与 canAddTeamMember 对该人员为 false。
+  - [ ] pandora_actions/test/admin/organization/org_position_admission_test.dart::负责人候选与合法调任
+  - [ ] pandora_actions/test/admin/organization/organization_controller_test.dart::源和目标范围共同限制，团队成员维护不能释放负责人槽
+  - [ ] pandora_actions/test/admin/organization/organization_controller_test.dart::防重复提交和后端字段拒绝均不伪装成功
+  - [ ] pandora_actions/test/admin/organization/admin_organization_page_test.dart::负责人槽成员栈用户池拖拽
+- Assertion scope: 页面提示将释放其部门负责人槽并经调任转为团队长；不得同时保留两个负责人槽，也不作为 400 拒绝
 
 #### Scenario: 管理员不能绕过层级
 
 - Test/check:
-  - [X] `pandora_actions/test/admin/organization/organization_controller_test.dart::管理员与创始人不能被指定为部门负责人`
-  - [X] `pandora_actions/test/admin/organization/organization_controller_test.dart::部门老总不能被指定为团队负责人或团队成员`
-  - [X] `pandora_actions/test/admin/organization/organization_policy_test.dart::候选与新增仍受职位上限约束`
-- Assertion scope: 管理员/创始人指定为部门负责人、部门老总指定为团队负责人/成员、管理员/创始人加入部门均被字段错误拒绝；管理员操作也不放行。
+  - [ ] pandora_actions/test/admin/organization/org_position_admission_test.dart::负责人候选与合法调任
+  - [ ] pandora_actions/test/admin/organization/organization_controller_test.dart::源和目标范围共同限制，团队成员维护不能释放负责人槽
+  - [ ] pandora_actions/test/admin/organization/organization_controller_test.dart::防重复提交和后端字段拒绝均不伪装成功
+  - [ ] pandora_actions/test/admin/organization/admin_organization_page_test.dart::负责人槽成员栈用户池拖拽
+- Assertion scope: 不提供该拖拽目标，提交也不能成功；合法在职普通人或现任负责人可以拖入/调任并派生角色
 
 ### Requirement: 组织树与当前节点操作采用清晰主从布局
 
 #### Scenario: 选择团队并任命负责人
 
 - Test/check:
-  - [X] `pandora_actions/test/admin/organization/admin_organization_page_test.dart::管理员：部门与团队的维护入口齐备`
-  - [X] `pandora_actions/test/admin/organization/admin_organization_page_test.dart::任命负责人：部门一致性不满足时前端拒绝且不调用仓库`
-  - [X] `pandora_actions/test/admin/organization/admin_membership_visual_audit_test.dart::组织团队页 light：成员维护入口与布局`
-- Assertion scope: 选中团队后详情显示当前团队与归属部门，任命负责人和成员维护入口可访问；任命表单目标团队正确，校验失败时保留表单；1493×722 渲染无布局异常。
-- Coverage note: 未直接断言负责人任命对话框的取消动作；取消行为由通用对话框用例覆盖其他表单，本场景的布局证据来自视觉审计。
+  - [ ] pandora_actions/test/admin/organization/admin_organization_responsive_test.dart::组织树详情与用户池主从布局
+- Assertion scope: 当前团队明确，详情与任命表单保持连贯，字段、校验反馈及确认和取消动作可访问，不挤入额外窄栏或覆盖其他内容
 
 #### Scenario: 工作区变窄或文字放大
 
 - Test/check:
-  - [X] `pandora_actions/test/admin/organization/admin_organization_page_test.dart::窄屏改为上下堆叠且不出现溢出`
-  - [X] `pandora_actions/test/admin/organization/admin_organization_page_test.dart::文字放大后改为上下堆叠且不裁切控件`
-  - [X] `pandora_actions/test/admin/organization/admin_organization_responsive_test.dart::800×600、1.5 字号：身份与动作重排，整页滚动后详情动作可达`
-  - [X] `pandora_actions/test/admin/organization/admin_organization_responsive_test.dart::1024×768：上下主从布局中详情动作与成员滚动可达`
-- Assertion scope: 窄屏/文字放大时改为上下堆叠或整页滚动，详情动作与成员可滚动到达，无布局异常；所选节点和树保持可见。
+  - [ ] pandora_actions/test/admin/organization/admin_organization_responsive_test.dart::组织树详情与用户池主从布局
+- Assertion scope: 布局调整为可用的堆叠或独立编辑承载区，所选节点和浏览位置保留，不出现控件重叠或文字按钮被裁切
 
 ### Requirement: 组织页维护部门成员关系
 
 #### Scenario: 管理员补全部门与团队闭环
 
 - Test/check:
-  - [X] `pandora_actions/test/admin/organization/admin_department_membership_test.dart::管理员：部门加入 -> 团队加入 -> 团队移除 -> 部门移除`
-- Assertion scope: 同一用户先加入部门、再加入团队、移除团队、最后移除部门关系；每一步调用对应仓库，成员行按真实关系出现/消失。
+  - [ ] pandora_actions/test/admin/organization/admin_organization_page_test.dart::负责人槽成员栈用户池拖拽
+  - [ ] pandora_actions/test/admin/organization/organization_controller_test.dart::源和目标范围共同限制，团队成员维护不能释放负责人槽
+  - [ ] pandora_actions/test/admin/organization/organization_controller_test.dart::防重复提交和后端字段拒绝均不伪装成功
+- Assertion scope: 用户先有部门、后有团队，团队部门与用户部门一致，页面人数与领导槽刷新
 
 #### Scenario: 管理员移除部门成员
 
 - Test/check:
-  - [X] `pandora_actions/test/admin/organization/admin_department_membership_test.dart::管理员：部门加入 -> 团队加入 -> 团队移除 -> 部门移除`
-  - [X] `pandora_actions/test/admin/organization/organization_department_membership_controller_test.dart::移除部门成员：成功刷新并不再出现在部门成员`
-- Assertion scope: 确认对话框写明只影响该人员在该部门的归属；移除调用带部门与用户对；成功后重新读取且该成员行消失。
-- Coverage note: 未直接断言该用户在其他部门或团队的归属保持不变；只断言了按对移除与当前部门成员消失。
+  - [ ] pandora_actions/test/admin/organization/admin_organization_page_test.dart::负责人槽成员栈用户池拖拽
+  - [ ] pandora_actions/test/admin/organization/organization_controller_test.dart::源和目标范围共同限制，团队成员维护不能释放负责人槽
+  - [ ] pandora_actions/test/admin/organization/organization_controller_test.dart::防重复提交和后端字段拒绝均不伪装成功
+- Assertion scope: 前端请求、响应呈现及失败保留：该用户部门与团队归属清空、领导槽释放，其它组织与用户资料不变
+- Coverage note: 本前端用例仅证明请求/响应和界面行为；真实服务端授权、数据库原子性、密码及任务通知副作用仍须 A/B/C 后端集成验收，保留此外部覆盖缺口，不以注入响应宣称服务器已实现。
 
 #### Scenario: 部门老总维护本部门普通成员
 
 - Test/check:
-  - [X] `pandora_actions/test/admin/organization/admin_department_membership_test.dart::维护本人负责部门的团队负责人与普通成员`
-  - [X] `pandora_actions/test/admin/organization/organization_department_membership_controller_test.dart::部门老总可维护本部门普通成员，管理员/创始人仍受职位上限拒绝`
-- Assertion scope: 部门老总在本人负责部门看到新增与移除普通成员入口，可完成按对写入；管理员/创始人仍不能加入部门。
+  - [ ] pandora_actions/test/admin/organization/admin_organization_page_test.dart::负责人槽成员栈用户池拖拽
+  - [ ] pandora_actions/test/admin/organization/organization_controller_test.dart::源和目标范围共同限制，团队成员维护不能释放负责人槽
+  - [ ] pandora_actions/test/admin/organization/organization_controller_test.dart::防重复提交和后端字段拒绝均不伪装成功
+- Assertion scope: 在职位权限允许时提供对应入口并完成维护，不因目标是普通成员而额外拒绝
 
 #### Scenario: 部门老总不能维护其他部门
 
 - Test/check:
-  - [X] `pandora_actions/test/admin/organization/admin_department_membership_test.dart::部门老总的部门成员行可维护普通成员，其他部门无入口`
-  - [X] `pandora_actions/test/admin/organization/admin_organization_page_test.dart::部门老总：其他部门节点仍可见但没有维护入口`
-- Assertion scope: 本人部门的普通成员与团队负责人有移除入口；切到其他部门后新增/移除部门成员入口均不存在。
+  - [ ] pandora_actions/test/admin/organization/admin_organization_page_test.dart::负责人槽成员栈用户池拖拽
+  - [ ] pandora_actions/test/admin/organization/organization_controller_test.dart::源和目标范围共同限制，团队成员维护不能释放负责人槽
+  - [ ] pandora_actions/test/admin/organization/organization_controller_test.dart::防重复提交和后端字段拒绝均不伪装成功
+- Assertion scope: 不提供对应拖拽目标，操作不能成功
 
 #### Scenario: 团队长不出现部门关系写入口
 
 - Test/check:
-  - [X] `pandora_actions/test/admin/organization/admin_department_membership_test.dart::团队长与员工看不到部门关系写入口`
-  - [X] `pandora_actions/test/admin/organization/organization_department_membership_controller_test.dart::团队长没有部门关系写资格`
-- Assertion scope: 团队长与员工均没有新增/移除部门关系入口；控制器写入返回 forbidden 且不调用仓库。
+  - [ ] pandora_actions/test/admin/organization/admin_organization_page_test.dart::负责人槽成员栈用户池拖拽
+  - [ ] pandora_actions/test/admin/organization/organization_controller_test.dart::源和目标范围共同限制，团队成员维护不能释放负责人槽
+  - [ ] pandora_actions/test/admin/organization/organization_controller_test.dart::防重复提交和后端字段拒绝均不伪装成功
+- Assertion scope: 不提供部门拖拽或移除入口，仅保留本人负责团队的成员维护入口
 
 ### Requirement: 成员候选按身份与真实关系筛选
 
 #### Scenario: 按身份选择团队成员
 
 - Test/check:
-  - [X] `pandora_actions/test/admin/organization/admin_department_membership_test.dart::团队成员可按身份筛选，未知身份不在候选`
-- Assertion scope: 切换身份筛选为团队长后，候选只显示团队长；部门老总与未知职位不出现。
-- Coverage note: 未断言切换筛选后，先前选中但已不可见的候选不会被误提交；现有用例只验证筛选后的可见候选集合。
+  - [ ] pandora_actions/test/admin/organization/org_position_admission_test.dart::负责人候选与合法调任
+  - [ ] pandora_actions/test/admin/organization/organization_controller_test.dart::源和目标范围共同限制，团队成员维护不能释放负责人槽
+  - [ ] pandora_actions/test/admin/organization/organization_controller_test.dart::防重复提交和后端字段拒绝均不伪装成功
+  - [ ] pandora_actions/test/admin/organization/admin_organization_page_test.dart::负责人槽成员栈用户池拖拽
+- Assertion scope: 列表只显示符合当前筛选、合法层级且满足部门与负责范围的人员；未知层级与不合法人员不出现
 
 #### Scenario: 搜索与筛选仍先排除不合格职位
 
 - Test/check:
-  - [X] `pandora_actions/test/admin/organization/organization_department_membership_controller_test.dart::候选先排除超出组织层级的人员，成员与负责人候选分开`
-  - [X] `pandora_actions/test/admin/organization/organization_people_lookup_repository_test.dart::管理端按账号搜索，回填部门后仍保留账号并遵守候选交集`
-- Assertion scope: 候选集合先按职位层级排除管理员、创始人与未知职位；账号搜索在候选交集内命中，交集外返回空。
-- Coverage note: 职位排除与账号搜索分别断言，未在同一 UI 搜索/筛选路径中联合验证。
+  - [ ] pandora_actions/test/admin/organization/org_position_admission_test.dart::负责人候选与合法调任
+  - [ ] pandora_actions/test/admin/organization/organization_controller_test.dart::源和目标范围共同限制，团队成员维护不能释放负责人槽
+  - [ ] pandora_actions/test/admin/organization/organization_controller_test.dart::防重复提交和后端字段拒绝均不伪装成功
+  - [ ] pandora_actions/test/admin/organization/admin_organization_page_test.dart::负责人槽成员栈用户池拖拽
+- Assertion scope: 结果仍不包含目标组织层级不允许的人员，管理员和创始人不出现在可拖入候选
 
 #### Scenario: 管理员也不能扩大候选
 
 - Test/check:
-  - [X] `pandora_actions/test/admin/organization/admin_department_membership_test.dart::团队成员候选只来自部门成员，且排除高位人员`
-  - [X] `pandora_actions/test/admin/organization/organization_controller_test.dart::管理员与创始人不能被加入部门`
-  - [X] `pandora_actions/test/admin/organization/organization_policy_test.dart::候选与新增仍受职位上限约束`
-- Assertion scope: 管理员操作时团队成员候选仍排除部门老总、管理员、创始人、未知职位；管理员/创始人加入部门被拒绝。
+  - [ ] pandora_actions/test/admin/organization/org_position_admission_test.dart::负责人候选与合法调任
+  - [ ] pandora_actions/test/admin/organization/organization_controller_test.dart::源和目标范围共同限制，团队成员维护不能释放负责人槽
+  - [ ] pandora_actions/test/admin/organization/organization_controller_test.dart::防重复提交和后端字段拒绝均不伪装成功
+  - [ ] pandora_actions/test/admin/organization/admin_organization_page_test.dart::负责人槽成员栈用户池拖拽
+- Assertion scope: 管理员与创始人同样不出现；现任其他负责人若层级可调任则显示并明确释放原槽
 
 ### Requirement: 部门成员关系移除遵循团队一致性
 
 #### Scenario: 移除仍负责团队的用户部门关系
 
 - Test/check:
-  - [X] `pandora_actions/test/admin/organization/admin_department_membership_test.dart::400 破坏团队一致性：保留表单并显示先移除团队关系/更换负责人指引`
-  - [X] `pandora_actions/test/admin/organization/organization_department_membership_controller_test.dart::400 破坏团队一致性：保留关系并映射为先移除团队/更换负责人`
-- Assertion scope: 移除仍负责团队的 u-lead1 返回校验失败，表单保留，错误区给出“请先退出这些团队/请先更换负责人”；控制器保留原关系且不调用仓库。
+  - [ ] pandora_actions/test/admin/organization/admin_organization_page_test.dart::负责人槽成员栈用户池拖拽
+  - [ ] pandora_actions/test/admin/organization/organization_controller_test.dart::源和目标范围共同限制，团队成员维护不能释放负责人槽
+  - [ ] pandora_actions/test/admin/organization/organization_controller_test.dart::防重复提交和后端字段拒绝均不伪装成功
+- Assertion scope: 系统清空其团队负责人槽与团队归属，写入新部门；页面展示成功、新归属与空领导槽
 
 #### Scenario: 移除仍加入团队的用户部门关系
 
 - Test/check:
-  - [X] `pandora_actions/test/admin/organization/admin_department_membership_test.dart::移除仍加入团队的用户：确认时预提示，失败后仍保留`
-- Assertion scope: 确认移除仍加入团队的 u-m1 时预提示其团队关系；失败后成员行仍在，错误区给出先退出团队的指引。
+  - [ ] pandora_actions/test/admin/organization/admin_organization_page_test.dart::负责人槽成员栈用户池拖拽
+  - [ ] pandora_actions/test/admin/organization/organization_controller_test.dart::源和目标范围共同限制，团队成员维护不能释放负责人槽
+  - [ ] pandora_actions/test/admin/organization/organization_controller_test.dart::防重复提交和后端字段拒绝均不伪装成功
+- Assertion scope: 系统同时清空团队归属并保留新部门，不显示为失败
 
 ### Requirement: 团队成员候选来自真实部门成员
 
 #### Scenario: 只显示部门内合法候选人
 
 - Test/check:
-  - [X] `pandora_actions/test/admin/organization/admin_department_membership_test.dart::团队成员候选只来自部门成员，且排除高位人员`
-  - [X] `pandora_actions/test/admin/organization/organization_controller_test.dart::成员候选排除现有成员与超过团队层级的人员`
-- Assertion scope: 团队成员候选为部门成员减去现有成员，排除无部门、未知、部门老总、管理员和创始人；部门外人员不出现。
+  - [ ] pandora_actions/test/admin/organization/org_position_admission_test.dart::负责人候选与合法调任
+  - [ ] pandora_actions/test/admin/organization/organization_controller_test.dart::源和目标范围共同限制，团队成员维护不能释放负责人槽
+  - [ ] pandora_actions/test/admin/organization/organization_controller_test.dart::防重复提交和后端字段拒绝均不伪装成功
+  - [ ] pandora_actions/test/admin/organization/admin_organization_page_test.dart::负责人槽成员栈用户池拖拽
+- Assertion scope: 候选为目标合法且可维护人员，排除管理员、创始人、已离职与未知层级；现任部门老总仅在源/目标授权时显示并提示卸任派生员工；已在其他团队者标记为将替换原团队
 
 #### Scenario: 缺少部门归属的指引
 
 - Test/check:
-  - [X] `pandora_actions/test/admin/organization/organization_department_membership_controller_test.dart::人员没有部门时回落到可维护部门并保留提示`
-  - [X] `pandora_actions/test/admin/organization/admin_organization_page_test.dart::任命负责人：部门一致性不满足时前端拒绝且不调用仓库`
-- Assertion scope: 无部门人员进入组织页时回落到可维护部门并提示“尚未加入本部门”；任命负责人失败时提示先将其加入部门，不自动补建关系。
-- Coverage note: 没有直接覆盖团队成员候选为空时的 UI 指引；现有断言分别来自初始上下文和负责人任命表单。
+  - [ ] pandora_actions/test/admin/organization/org_position_admission_test.dart::负责人候选与合法调任
+  - [ ] pandora_actions/test/admin/organization/organization_controller_test.dart::源和目标范围共同限制，团队成员维护不能释放负责人槽
+  - [ ] pandora_actions/test/admin/organization/organization_controller_test.dart::防重复提交和后端字段拒绝均不伪装成功
+  - [ ] pandora_actions/test/admin/organization/admin_organization_page_test.dart::负责人槽成员栈用户池拖拽
+- Assertion scope: 系统在同一事务设置团队所属部门，页面不显示“先补部门”阻断；若层级不合法则拒绝并说明
 
 ### Requirement: 组织与人员上下文双向进入并刷新
 
 #### Scenario: 人员详情进入部门成员维护
 
 - Test/check:
-  - [X] `pandora_actions/test/admin/organization/admin_membership_router_flow_test.dart::人员详情进入组织维护，返回按钮可取回并刷新原人员详情`
-  - [X] `pandora_actions/test/admin/organization/admin_department_membership_test.dart::按部门上下文进入而非默认首节点`
-- Assertion scope: 人员详情点击部门归属后进入组织页并选中目标部门，返回按钮可取回原人员详情；组织页按部门上下文进入而非默认首节点。
+  - [ ] pandora_actions/test/admin/organization/admin_membership_router_flow_test.dart::组织人员上下文双向刷新
+  - [ ] pandora_actions/test/admin/organization/admin_organization_page_test.dart::人员详情进入与返回
+- Assertion scope: 组织页直接选中该部门并提示当前用户，返回人员详情后归属重新读取
 
 #### Scenario: 组织成员进入人员详情
 
 - Test/check:
-  - [X] `pandora_actions/test/admin/organization/admin_department_membership_test.dart::成员行打开人员详情，返回后刷新组织数据`
-- Assertion scope: 成员行的人员入口以该用户 id 调用打开人员详情；返回后重新读取组织数据（loadCount 增加）。
-- Coverage note: 只断言组织页把用户 id 交给人员页打开回调；人员页按 id 直接打开该用户详情由人员能力用例覆盖，没有单个端到端用例贯穿两页。
+  - [ ] pandora_actions/test/admin/organization/admin_membership_router_flow_test.dart::组织人员上下文双向刷新
+  - [ ] pandora_actions/test/admin/organization/admin_organization_page_test.dart::人员详情进入与返回
+- Assertion scope: 人员页直接打开该用户详情，而非列表默认首位
 
 #### Scenario: 切换会话或返回
 
 - Test/check:
-  - [X] `pandora_actions/test/admin/organization/admin_department_membership_test.dart::会话标识变化时重建控制器并重新读取`
-  - [X] `pandora_actions/test/admin/organization/admin_membership_router_flow_test.dart::同一用户职位变化会重建组织页并重新读取`
-  - [X] `pandora_actions/test/admin/organization/organization_department_membership_controller_test.dart::控制器释放后迟到的读取不写回旧数据`
-  - [X] `pandora_actions/test/admin/organization/admin_department_membership_test.dart::目标节点不存在时明确说明并回退`
-- Assertion scope: 会话标识或职位变化会重建并重新读取；释放后迟到的读取不写回；目标节点不存在时明确说明并回退，不静默落到无关节点。
+  - [ ] pandora_actions/test/admin/organization/admin_membership_router_flow_test.dart::组织人员上下文双向刷新
+  - [ ] pandora_actions/test/admin/organization/admin_organization_page_test.dart::人员详情进入与返回
+- Assertion scope: 旧响应不得覆盖新上下文，页面显示当前真实状态或明确说明
 
 ### Requirement: 负责人缺部门的可恢复错误
 
 #### Scenario: 管理员修复负责人部门归属后再次提交
 
 - Test/check:
-  - [X] `pandora_actions/test/admin/organization/admin_department_membership_test.dart::管理员确认加入部门后可再次提交原任命`
-  - [X] `pandora_actions/test/admin/organization/organization_department_membership_controller_test.dart::负责人缺部门时仅管理员/创始人获得明确恢复项`
-- Assertion scope: 失败后显示“加入所属部门”入口，确认后只加入部门、不自动重试原任命；原表单与错误保留，再次提交原任命成功；创建团队、修改团队与任命负责人均能产生恢复项。
+  - [ ] pandora_actions/test/admin/organization/admin_organization_page_test.dart::负责人缺部门历史修复与合法移动
+  - [ ] pandora_actions/test/admin/organization/organization_controller_test.dart::合法移动同步部门与槽释放
+- Assertion scope: 页面保留原表单并显示冲突，重新读取真实负责人槽后再次提交；不读取或修复旧关系行，也不自动重试原命令
 
 #### Scenario: 无权限不提供恢复
 
 - Test/check:
-  - [X] `pandora_actions/test/admin/organization/organization_policy_test.dart::没有任何维护资格`
-  - [X] `pandora_actions/test/admin/organization/organization_department_membership_controller_test.dart::部门老总可为本人部门合法团队长恢复，但不能为高位人员恢复`
-- Assertion scope: 员工与未知职位没有任何组织维护资格；部门老总只为本人部门合法团队长产生恢复项，对高位人员不产生。
-- Coverage note: 没有直接断言“无部门成员写权限的身份在错误区看不到加入部门入口”；现有测试覆盖权限矩阵与高位人员恢复项为空。
+  - [ ] pandora_actions/test/admin/organization/admin_organization_page_test.dart::负责人缺部门历史修复与合法移动
+  - [ ] pandora_actions/test/admin/organization/organization_controller_test.dart::合法移动同步部门与槽释放
+- Assertion scope: 只显示原校验失败与字段，不显示旧关系修正入口
 
 #### Scenario: 层级不合法不提供恢复
 
 - Test/check:
-  - [X] `pandora_actions/test/admin/organization/organization_department_membership_controller_test.dart::部门老总可为本人部门合法团队长恢复，但不能为高位人员恢复`
-- Assertion scope: 管理员目标不符合团队层级时返回职位字段错误且 departmentJoins 为空；合法团队长仍产生恢复项。
+  - [ ] pandora_actions/test/admin/organization/admin_organization_page_test.dart::负责人缺部门历史修复与合法移动
+  - [ ] pandora_actions/test/admin/organization/organization_controller_test.dart::合法移动同步部门与槽释放
+- Assertion scope: 前端请求、响应呈现及失败保留：不显示旧关系修正入口，管理员也不能通过恢复入口绕过授权；现任部门老总的合法调任按负责人命令槽释放流程处理
+- Coverage note: 本前端用例仅证明请求/响应和界面行为；真实服务端授权、数据库原子性、密码及任务通知副作用仍须 A/B/C 后端集成验收，保留此外部覆盖缺口，不以注入响应宣称服务器已实现。
 
 #### Scenario: 未指定或不存在目标
 
 - Test/check:
-  - [X] `pandora_actions/test/admin/organization/organization_department_membership_controller_test.dart::未指定/不存在团队不生成恢复项`
-- Assertion scope: 团队不存在或人员未指定时返回失败但不生成任何人员/部门恢复项。
+  - [ ] pandora_actions/test/admin/organization/admin_organization_page_test.dart::负责人缺部门历史修复与合法移动
+  - [ ] pandora_actions/test/admin/organization/organization_controller_test.dart::合法移动同步部门与槽释放
+- Assertion scope: 不生成人员/部门恢复项，不猜测目标
 
 #### Scenario: 表单异步异常
 
 - Test/check:
-  - [X] `pandora_actions/test/admin/organization/admin_department_membership_test.dart::表单接住异步异常，保留输入与失败说明`
-- Assertion scope: 提交抛出未预期异常时页面接住并显示统一失败，保留输入草稿，不显示加入部门恢复入口。
+  - [ ] pandora_actions/test/admin/organization/admin_organization_page_test.dart::负责人缺部门历史修复与合法移动
+  - [ ] pandora_actions/test/admin/organization/organization_controller_test.dart::合法移动同步部门与槽释放
+- Assertion scope: 页面接住异常并显示统一失败，保留字段与可重试动作，不显示无依据的旧关系修正
 
 ### Requirement: 部门成员读取的失败与空结果区分
 
 #### Scenario: 空部门成员
 
 - Test/check:
-  - [X] `pandora_actions/test/admin/organization/admin_department_membership_test.dart::空部门成员显示空结果且不提供失败重试`
-- Assertion scope: 部门成员为空时显示“该部门暂无成员。”，页面不显示失败文案或重试入口。
+  - [ ] pandora_actions/test/admin/organization/admin_department_membership_test.dart::空成员与读取失败区分
+- Assertion scope: 显示暂无成员，不显示失败或重试
 
 #### Scenario: 部门成员读取失败
 
 - Test/check:
-  - [X] `pandora_actions/test/admin/organization/admin_organization_page_test.dart::读取失败后可由数据区重试恢复`
-  - [X] `pandora_actions/test/admin/organization/organization_controller_test.dart::空结果是成功的空集合（不是失败）`
-- Assertion scope: 读取失败时显示失败和数据区重试，重试后恢复组织树；空组织是成功空态而不是失败。
-- Coverage note: 部门成员随组织快照读取，没有独立的成员读取失败态；该用例只证明整页读取失败与重试，不单独证明成员读取失败与空成员的区分。
+  - [ ] pandora_actions/test/admin/organization/admin_department_membership_test.dart::空成员与读取失败区分
+- Assertion scope: 显示真实失败与重试入口，不把空列表冒充成功，不回退旧关系接口
 
 ### Requirement: 组织维护人员字段统一使用职工树
 
 #### Scenario: 团队成员候选仍受限制
 
 - Test/check:
-  - [X] `pandora_actions/test/admin/organization/admin_department_membership_test.dart::团队成员候选只来自部门成员，且排除高位人员`
-  - [X] `pandora_actions/test/admin/organization/organization_people_lookup_repository_test.dart::管理端按账号搜索，回填部门后仍保留账号并遵守候选交集`
-- Assertion scope: 组织表单排除无部门、未知身份及高位人员；目录端口账号查询受 allowedPersonIds 交集限制，不返回被排除员工。
-- Coverage note: 表单首例未在职工树实际进入其他部门再尝试选入不合格人员；候选交集单测与跨部门 UI 组合覆盖有别。
+  - [ ] pandora_actions/test/admin/organization/organization_people_lookup_repository_test.dart::槽栈池候选与共享lookup隔离
+  - [ ] pandora_actions/test/admin/organization/admin_organization_page_test.dart::负责人槽成员栈用户池拖拽
+- Assertion scope: 只能拖入目标合法且具备源/目标授权的真实候选；管理员、创始人、已离职/未知层级不出现，现任部门老总显示为可调任并提示卸任派生员工，不能因从其他部门树节点拖入而绕过授权
 
 #### Scenario: 清空可选负责人
 
 - Test/check:
-  - [X] `pandora_actions/test/admin/organization/organization_empty_picker_test.dart::空候选显示字段说明、禁用选择且可清空已有可选负责人`
-- Assertion scope: 有初始负责人但无候选时，移除标签后不再有 InputChip，保存回调得到空 leader 字符串。
-- Coverage note: 未直接覆盖树内确认空选择/改选后取消仍保留甲的返回合同；本用例仅覆盖表单草稿清空与提交回调。
+  - [ ] pandora_actions/test/admin/organization/organization_people_lookup_repository_test.dart::槽栈池候选与共享lookup隔离
+  - [ ] pandora_actions/test/admin/organization/admin_organization_page_test.dart::负责人槽成员栈用户池拖拽
+- Assertion scope: 草稿负责人为空，取消则保留原值，最终提交沿用负责人可空与角色释放合同
 
 #### Scenario: 管理端按账号搜索
 
 - Test/check:
-  - [X] `pandora_actions/test/admin/organization/organization_people_lookup_repository_test.dart::管理端按账号搜索，回填部门后仍保留账号并遵守候选交集`
-- Assertion scope: 部门回填保留 engineer.alpha 账号，大小写/首尾空白搜索找到 id17 及原账号，候选交集排除后搜索为空。
-- Coverage note: 未覆盖树界面确认前后的草稿回写与取消；仓库单测不证明 UI 提交流程。
+  - [ ] pandora_actions/test/admin/organization/organization_people_lookup_repository_test.dart::槽栈池候选与共享lookup隔离
+  - [ ] pandora_actions/test/admin/organization/admin_organization_page_test.dart::负责人槽成员栈用户池拖拽
+- Assertion scope: 仍可找到该候选，确认前后仍遵守原人员范围与草稿规则
 
 #### Scenario: 空候选不能进入选择
 
 - Test/check:
-  - [X] `pandora_actions/test/admin/organization/organization_empty_picker_test.dart::空候选显示字段说明、禁用选择且可清空已有可选负责人`
-- Assertion scope: 显示字段 emptyMessage、不显示更换筛选误导，选择按钮 onPressed 为 null、点击不打开 PeopleLookupPage；仍可移除旧标签且保存空负责人。
+  - [ ] pandora_actions/test/admin/organization/organization_people_lookup_repository_test.dart::槽栈池候选与共享lookup隔离
+  - [ ] pandora_actions/test/admin/organization/admin_organization_page_test.dart::负责人槽成员栈用户池拖拽
+- Assertion scope: 显示空候选说明且拖拽不可用，不打开只剩部门的树，已有可移除标签仍可清空
+
+### Requirement: 组织页只读单值归属与命令写入
+
+#### Scenario: 组织树由单值字段构建
+
+- Test/check:
+  - [ ] pandora_actions/test/api_admin/organization/backend_organization_repository_test.dart::loadsSingleAffiliationAndCallsCommands
+  - [ ] pandora_actions/test/api_admin/organization/backend_organization_repository_test.dart::leaderToMemberStackSingleCommand
+  - [ ] pandora_actions/test/organization_contract_test.dart::noLegacyAffiliationRepositoryCalls
+- Assertion scope: 部门/团队负责人来自详情，成员来自用户列表 `departmentId/teamId`，不请求旧关系接口；同一用户只出现在其当前单值节点
+- Coverage note: 映射确认与执行结果分离，未核对完整 Assertion scope 的行仍保留 [ ]。服务端拒绝、数据库原子性与角色派生使用注入响应/快照，真实 A/B/C 集成验收另行完成。
+
+#### Scenario: 部门成员拖拽调用归属命令
+
+- Test/check:
+  - [ ] pandora_actions/test/api_admin/organization/backend_organization_repository_test.dart::loadsSingleAffiliationAndCallsCommands
+  - [ ] pandora_actions/test/api_admin/organization/backend_organization_repository_test.dart::leaderToMemberStackSingleCommand
+  - [ ] pandora_actions/test/organization_contract_test.dart::noLegacyAffiliationRepositoryCalls
+- Assertion scope: 页面调用部门归属命令，成功后重新读取单值事实；失败保留原树并显示错误，不写旧关系
+- Coverage note: 映射确认与执行结果分离，未核对完整 Assertion scope 的行仍保留 [ ]。服务端拒绝、数据库原子性与角色派生使用注入响应/快照，真实 A/B/C 集成验收另行完成。
+
+#### Scenario: 团队成员拖拽调用团队命令
+
+- Test/check:
+  - [ ] pandora_actions/test/api_admin/organization/backend_organization_repository_test.dart::loadsSingleAffiliationAndCallsCommands
+  - [ ] pandora_actions/test/api_admin/organization/backend_organization_repository_test.dart::leaderToMemberStackSingleCommand
+  - [ ] pandora_actions/test/organization_contract_test.dart::noLegacyAffiliationRepositoryCalls
+- Assertion scope: 前端请求、响应呈现及失败保留：页面调用团队归属命令，服务端同时派生部门；成功后刷新成员与负责人槽，失败不本地伪造归属
+- Coverage note: 映射确认与执行结果分离，未核对完整 Assertion scope 的行仍保留 [ ]。服务端拒绝、数据库原子性与角色派生使用注入响应/快照，真实 A/B/C 集成验收另行完成。 本前端用例仅证明请求/响应和界面行为；真实服务端授权、数据库原子性、密码及任务通知副作用仍须 A/B/C 后端集成验收，保留此外部覆盖缺口，不以注入响应宣称服务器已实现。
+
+#### Scenario: 负责人拖入同组织普通栈
+
+- Test/check:
+  - [ ] pandora_actions/test/api_admin/organization/backend_organization_repository_test.dart::loadsSingleAffiliationAndCallsCommands
+  - [ ] pandora_actions/test/api_admin/organization/backend_organization_repository_test.dart::leaderToMemberStackSingleCommand
+  - [ ] pandora_actions/test/organization_contract_test.dart::noLegacyAffiliationRepositoryCalls
+- Assertion scope: 页面只发送一条 `PUT /api/users/{userId}/department` 或 `PUT /api/users/{userId}/team`；该命令释放原负责人槽、写直属/团队普通栈、角色员工，页面不先 DELETE leader 再 PUT，也不显示半移动中间态
+- Coverage note: 映射确认与执行结果分离，未核对完整 Assertion scope 的行仍保留 [ ]。服务端拒绝、数据库原子性与角色派生使用注入响应/快照，真实 A/B/C 集成验收另行完成。
+
+#### Scenario: 负责人槽调用负责人命令
+
+- Test/check:
+  - [ ] pandora_actions/test/api_admin/organization/backend_organization_repository_test.dart::loadsSingleAffiliationAndCallsCommands
+  - [ ] pandora_actions/test/api_admin/organization/backend_organization_repository_test.dart::leaderToMemberStackSingleCommand
+  - [ ] pandora_actions/test/organization_contract_test.dart::noLegacyAffiliationRepositoryCalls
+- Assertion scope: 页面调用 `PUT/DELETE .../leader`，不修改创建/名称表单的负责人字段；成功后刷新角色与槽位
+- Coverage note: 映射确认与执行结果分离，未核对完整 Assertion scope 的行仍保留 [ ]。服务端拒绝、数据库原子性与角色派生使用注入响应/快照，真实 A/B/C 集成验收另行完成。
+
+#### Scenario: 降任失败单命令回滚
+
+- Test/check:
+  - [ ] pandora_actions/test/api_admin/organization/backend_organization_repository_test.dart::loadsSingleAffiliationAndCallsCommands
+  - [ ] pandora_actions/test/api_admin/organization/backend_organization_repository_test.dart::leaderToMemberStackSingleCommand
+  - [ ] pandora_actions/test/organization_contract_test.dart::noLegacyAffiliationRepositoryCalls
+- Assertion scope: 页面恢复原节点、负责人槽与人数，不重试第二次命令、不在客户端拼装 DELETE+PUT，原归属保持不变
+- Coverage note: 映射确认与执行结果分离，未核对完整 Assertion scope 的行仍保留 [ ]。服务端拒绝、数据库原子性与角色派生使用注入响应/快照，真实 A/B/C 集成验收另行完成。
+
+#### Scenario: 旧接口失败不回退
+
+- Test/check:
+  - [ ] pandora_actions/test/api_admin/organization/backend_organization_repository_test.dart::loadsSingleAffiliationAndCallsCommands
+  - [ ] pandora_actions/test/api_admin/organization/backend_organization_repository_test.dart::leaderToMemberStackSingleCommand
+  - [ ] pandora_actions/test/organization_contract_test.dart::noLegacyAffiliationRepositoryCalls
+- Assertion scope: 显示明确失败并停止操作，不使用缓存、旧关系表或双写补偿恢复组织树
+- Coverage note: 映射确认与执行结果分离，未核对完整 Assertion scope 的行仍保留 [ ]。服务端拒绝、数据库原子性与角色派生使用注入响应/快照，真实 A/B/C 集成验收另行完成。
+
+### Requirement: 用户池拖拽分配
+
+#### Scenario: 拖入部门与团队
+
+- Test/check:
+  - [x] pandora_actions/test/admin/organization/organization_direct_drag_test.dart::直接拖动组织树
+- Assertion scope: 同一候选人先投放部门再投放团队，每次恰好一个命令；重读服务端快照后部门保持一致，团队归属及真实负责人槽展示与新快照一致。
+- Coverage note: 前端 Widget 断言已实现；服务端角色派生、事务和权限副作用保留真实联调缺口。
+
+#### Scenario: 拖回用户池
+
+- Test/check:
+  - [x] pandora_actions/test/admin/organization/organization_direct_drag_test.dart::直接拖动组织树
+- Assertion scope: 将已分配人员拖回右侧池，断言单一回池命令、刷新后部门及团队为空、源负责人槽为空并出现在用户池。
+- Coverage note: 前端 Widget 断言已实现；服务端角色派生、事务和权限副作用保留真实联调缺口。
+
+#### Scenario: 拖拽失败回滚
+
+- Test/check:
+  - [x] pandora_actions/test/admin/organization/organization_direct_drag_test.dart::直接拖动组织树
+- Assertion scope: 模拟写入被拒，断言原人员位置、原组织人数和负责人槽不变、错误可见，未发布成功快照。
+- Coverage note: 前端 Widget 断言已实现；服务端角色派生、事务和权限副作用保留真实联调缺口。
+
+#### Scenario: 拖拽不扩大权限
+
+- Test/check:
+  - [x] pandora_actions/test/admin/organization/organization_direct_drag_test.dart::直接拖动组织树
+- Assertion scope: 断言无维护资格时没有可投放目标；创始人、管理员不可拖动；实际拖动无资格成员或负责人到受限目标不发命令。
+- Coverage note: 前端 Widget 断言已实现；服务端角色派生、事务和权限副作用保留真实联调缺口。
+
+#### Scenario: 直接拖放与回池
+
+- Test/check:
+  - [x] pandora_actions/test/admin/organization/organization_direct_drag_test.dart::直接拖动组织树
+- Assertion scope: 实际拖放部门标题、团队标题、负责人槽和回池，每次有效投放立即产生且只产生一个命令，不出现确认对话框；刷新后按真实快照显示归属与负责人。
+- Coverage note: 前端 Widget 断言已实现；服务端角色派生、事务和权限副作用保留真实联调缺口。
+
+#### Scenario: 无目标取消与移出团队
+
+- Test/check:
+  - [x] pandora_actions/test/admin/organization/organization_direct_drag_test.dart::直接拖动组织树
+- Assertion scope: 拖到无落点空白处不发命令且原位置不变；团队长将普通成员拖到所属部门栈产生移出团队命令，刷新后部门保留且团队为空；无任免资格将源团队负责人拖出不发命令且槽位不变。
+- Coverage note: 前端 Widget 断言已实现；服务端角色派生、事务和权限副作用保留真实联调缺口。
+
+### Requirement: 创始人管理员只读区
+
+#### Scenario: 顶层只读展示
+
+- Test/check:
+  - [ ] pandora_actions/test/admin/organization/admin_organization_page_test.dart::顶层只读区
+- Assertion scope: 显示创始人、管理员及真实姓名/账号，不显示拖拽或编辑入口
+
+#### Scenario: 顶层不能被拖拽
+
+- Test/check:
+  - [ ] pandora_actions/test/admin/organization/admin_organization_page_test.dart::顶层只读区
+- Assertion scope: 前端请求、响应呈现及失败保留：不提供投放目标，提交也被服务端拒绝
+- Coverage note: 本前端用例仅证明请求/响应和界面行为；真实服务端授权、数据库原子性、密码及任务通知副作用仍须 A/B/C 后端集成验收，保留此外部覆盖缺口，不以注入响应宣称服务器已实现。
+
+#### Scenario: 区域不授予额外权限
+
+- Test/check:
+  - [ ] pandora_actions/test/admin/organization/admin_organization_page_test.dart::顶层只读区
+- Assertion scope: 不新增任务查看、维护、审核或角色变更授权，任务仍按当前负责人/审核人规则判定
+
+### Requirement: 部门归档树
+
+#### Scenario: 管理员查看归档部门
+
+- Test/check:
+  - [X] pandora_actions/test/admin/organization/admin_membership_visual_audit_test.dart::组织拖拽工作区截图
+  - [X] pandora_actions/test/admin/organization/admin_organization_page_test.dart::归档树只读任务 没有有效部门仍保留归档入口和历史失败重试
+  - [X] pandora_actions/test/api_admin/organization/backend_organization_repository_test.dart::归档专用查询分页历史隔离且只允许真实管理员会话
+  - [X] pandora_actions/test/api_admin/organization/backend_organization_repository_test.dart::归档版本读取失败后按同一真实接口重试恢复且不接受旧字段
+  - [ ] pandora_actions/test/admin/organization/admin_organization_page_test.dart::归档树只读任务
+  - [ ] pandora_actions/test/admin/organization/organization_controller_test.dart::归档区禁止写与顺延
+- Assertion scope: 按原组织树显示已删除的部门与组织，并在部门节点列出归档任务及原状态、历史负责人和历史，不在团队节点挂任务
+
+#### Scenario: 归档任务只读
+
+- Test/check:
+  - [ ] pandora_actions/test/admin/organization/admin_organization_page_test.dart::归档树只读任务
+  - [ ] pandora_actions/test/admin/organization/organization_controller_test.dart::归档区禁止写与顺延
+- Assertion scope: 只调用归档只读查询并提供阅读，不提供编辑、审核、验收、关联、标签、置顶、排序或转交负责人入口
+
+#### Scenario: 非管理员不可见
+
+- Test/check:
+  - [ ] pandora_actions/test/admin/organization/admin_organization_page_test.dart::归档树只读任务
+  - [ ] pandora_actions/test/admin/organization/organization_controller_test.dart::归档区禁止写与顺延
+- Assertion scope: 前端请求、响应呈现及失败保留：不显示归档树或任务；服务端凭据校验拒绝查询，不能靠前端显示控制或自报管理员身份放行
+- Coverage note: 本前端用例仅证明请求/响应和界面行为；真实服务端授权、数据库原子性、密码及任务通知副作用仍须 A/B/C 后端集成验收，保留此外部覆盖缺口，不以注入响应宣称服务器已实现。
+
+#### Scenario: 归档读取不触发自动工作
+
+- Test/check:
+  - [ ] pandora_actions/test/admin/organization/admin_organization_page_test.dart::归档树只读任务
+  - [ ] pandora_actions/test/admin/organization/organization_controller_test.dart::归档区禁止写与顺延
+- Assertion scope: 前端请求、响应呈现及失败保留：不写任务或关联，不执行负责人顺延、审核重算或通知刷新，不新增通知或补投历史
+- Coverage note: 本前端用例仅证明请求/响应和界面行为；真实服务端授权、数据库原子性、密码及任务通知副作用仍须 A/B/C 后端集成验收，保留此外部覆盖缺口，不以注入响应宣称服务器已实现。
+
+#### Scenario: 归档清空成员归属
+
+- Test/check:
+  - [ ] pandora_actions/test/admin/organization/admin_organization_page_test.dart::归档树只读任务
+  - [ ] pandora_actions/test/admin/organization/organization_controller_test.dart::归档区禁止写与顺延
+- Assertion scope: 该部门及下属团队不再显示当前成员或负责人，包含原离职人员；页面不缓存旧归属

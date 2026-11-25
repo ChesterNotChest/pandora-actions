@@ -86,6 +86,37 @@ class UserControllerTest {
     }
 
     @Test
+    @DisplayName("重复在岗或离职身份证均返回原人员标识，冲突不创建或复职账户")
+    void duplicateIdentityReturnsOriginalUserIdWithoutCreatingAccount() throws Exception {
+        String card = TestIdCards.next();
+        target.setIdCard(card);
+        users.save(target);
+        String passwordHash = target.getPasswordHash();
+        long count = users.count();
+        String body = "{\"username\":\"another\",\"realName\":\"新同事\",\"idCard\":\"" + card + "\"}";
+        mvc.perform(post("/api/users").contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.error.fields.existingUserId").value(Long.toString(target.getId())))
+                .andExpect(jsonPath("$.error.fields.idCard").value("已有此人（仍然在岗）"));
+        target.setStatus(AccountStatus.DISABLED);
+        target.setDepartmentId(10);
+        target.setTeamId(11);
+        target.setPosition(Position.TEAM_LEAD);
+        users.save(target);
+        mvc.perform(post("/api/users").contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.error.fields.existingUserId").value(Long.toString(target.getId())))
+                .andExpect(jsonPath("$.error.fields.idCard").value("请为其办理复职（已离职）"));
+        assertEquals(AccountStatus.DISABLED, target.getStatus());
+        assertEquals(count, users.count());
+        assertTrue(users.findByUsername("another").isEmpty());
+        assertEquals(Position.TEAM_LEAD, target.getPosition());
+        assertEquals(10, target.getDepartmentId());
+        assertEquals(11, target.getTeamId());
+        assertEquals(passwordHash, target.getPasswordHash());
+    }
+
+    @Test
     @DisplayName("HTTP 绕过前端：ABCD 建立返回 400 且不写入")
     void invalidMbtiOnCreateIsRejectedOverHttp() throws Exception {
         mvc.perform(post("/api/users")

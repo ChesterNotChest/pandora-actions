@@ -1,3 +1,5 @@
+import 'personnel_confirm_dialog.dart';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:pandora_actions/core/theme/app_theme.dart';
@@ -13,17 +15,25 @@ import '../personnel_models.dart';
 Future<PersonnelFormResult?> showPersonnelFormDialog(
   BuildContext context, {
   required PersonnelFormController controller,
+  VoidCallback? onOpenOrganization,
 }) {
   return showDialog<PersonnelFormResult>(
     context: context,
     barrierDismissible: false,
-    builder: (BuildContext context) =>
-        _PersonnelFormDialog(controller: controller),
+    builder: (BuildContext context) => _PersonnelFormDialog(
+      controller: controller,
+      onOpenOrganization: onOpenOrganization,
+    ),
   );
 }
 
 class _PersonnelFormDialog extends StatefulWidget {
-  const _PersonnelFormDialog({required this.controller});
+  const _PersonnelFormDialog({
+    required this.controller,
+    this.onOpenOrganization,
+  });
+
+  final VoidCallback? onOpenOrganization;
 
   final PersonnelFormController controller;
 
@@ -62,6 +72,20 @@ class _PersonnelFormDialogState extends State<_PersonnelFormDialog> {
     final PersonnelFormResult? result = await widget.controller.submit();
     if (!mounted || result == null) return;
     Navigator.of(context).pop(result);
+  }
+
+  Future<void> _reinstateDuplicate() async {
+    final person = widget.controller.duplicatePerson;
+    if (person == null) return;
+    final confirmed = await confirmPersonnelAction(
+      context,
+      title: '办理复职',
+      message: '${person.name} 当前已离职。确认恢复在职、清空组织归属并回到员工池？原密码保持不变。',
+      confirmLabel: '确认复职',
+    );
+    if (!confirmed || !mounted) return;
+    final result = await widget.controller.reinstateDuplicate();
+    if (result != null && mounted) Navigator.pop(context, result);
   }
 
   @override
@@ -164,21 +188,23 @@ class _PersonnelFormDialogState extends State<_PersonnelFormDialog> {
                     textInputAction: TextInputAction.next,
                   ),
                   const SizedBox(height: AppSpace.formRow),
-                  PaperDropdownField<PositionName>(
+                  InputDecorator(
                     key: const Key('personnel-form-position'),
-                    label: '职位',
-                    value: controller.values.position,
-                    items: <PaperDropdownItem<PositionName>>[
-                      for (final PositionName position in PositionName.values)
-                        PaperDropdownItem<PositionName>(
-                          value: position,
-                          label: position.label,
-                        ),
-                    ],
-                    errorText: controller.fieldError(PersonnelField.position),
-                    hintText: '请选择职位',
-                    onChanged: controller.updatePosition,
+                    decoration: const InputDecoration(labelText: '职位'),
+                    child: Text(controller.values.position?.label ?? '员工'),
                   ),
+                  const SizedBox(height: AppSpace.sm),
+                  const Text('角色由组织任命决定'),
+                  if (widget.onOpenOrganization != null)
+                    TextButton(
+                      onPressed: submitting
+                          ? null
+                          : () {
+                              Navigator.pop(context);
+                              widget.onOpenOrganization!();
+                            },
+                      child: const Text('前往组织页任命'),
+                    ),
                   const SizedBox(height: AppSpace.formRow),
                   PaperTextField(
                     key: const Key('personnel-form-phone'),
@@ -218,6 +244,19 @@ class _PersonnelFormDialogState extends State<_PersonnelFormDialog> {
                       );
                     },
                   ),
+                  if (controller.duplicatePerson != null) ...[
+                    Text(
+                      controller.duplicatePerson!.isDisabled
+                          ? '请为其办理复职（已离职）'
+                          : '已有此人（仍然在岗）',
+                    ),
+                    if (controller.duplicatePerson!.isDisabled &&
+                        !controller.duplicatePerson!.isRoot)
+                      TextButton(
+                        onPressed: submitting ? null : _reinstateDuplicate,
+                        child: const Text('办理复职'),
+                      ),
+                  ],
                   if (controller.submitError != null) ...<Widget>[
                     const SizedBox(height: AppSpace.sm),
                     Text(

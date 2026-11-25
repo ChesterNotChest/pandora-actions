@@ -110,6 +110,33 @@ void main() {
     await tester.pumpAndSettle();
   }
 
+  testWidgets('桌面日志滚动时筛选区和外框保持位置', (tester) async {
+    await pumpWithTextScale(
+      tester,
+      width: auditReferencePageWidth,
+      height: 500,
+      textScale: 1,
+      repository: repositoryWithEntries(),
+    );
+    final filter = find.byType(AuditFilterBar);
+    final before = tester.getTopLeft(filter);
+    final list = find.byKey(AdminAuditPage.listKey);
+    final listBefore = tester.getTopLeft(list);
+    final scrollable = find
+        .descendant(of: list, matching: find.byType(Scrollable))
+        .first;
+    final oldOffset = tester.state<ScrollableState>(scrollable).position.pixels;
+    await tester.drag(list, const Offset(0, -250));
+    await tester.pumpAndSettle();
+    expect(
+      tester.state<ScrollableState>(scrollable).position.pixels,
+      greaterThan(oldOffset),
+    );
+    expect(tester.getTopLeft(filter), before);
+    expect(tester.getTopLeft(list), listBefore);
+    expectNoLayoutException(tester, '日志卡片内部滚动不应溢出');
+  });
+
   testWidgets('referencePageWidthKeepsSevenFiltersOnOneRow', (
     WidgetTester tester,
   ) async {

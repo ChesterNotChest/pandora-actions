@@ -1,10 +1,10 @@
+import 'package:pandora_actions/admin/features/organization/organization_placement.dart';
+import 'package:pandora_actions/admin/features/organization/organization_archive.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pandora_actions/admin/features/organization/organization_failure.dart';
-import 'package:pandora_actions/admin/features/organization/organization_messages.dart';
 import 'package:pandora_actions/admin/features/organization/organization_models.dart';
 import 'package:pandora_actions/admin/features/organization/widgets/organization_common.dart';
-import 'package:pandora_actions/admin/features/organization/widgets/organization_workspace.dart';
 import 'package:pandora_actions/core/errors/app_failure.dart';
 import 'package:pandora_actions/core/ui/paper_ui.dart';
 
@@ -13,6 +13,125 @@ import 'organization_test_support.dart';
 /// 组织架构页的实际交互：读取状态、主从布局、按资格提供的维护入口、
 /// 表单校验与确认流程。全部断言都基于真实控件交互与仓库调用记录。
 void main() {
+  testWidgets('负责人槽成员栈用户池拖拽', (tester) async {
+    final repository = BoardPlacementRepository();
+    await pumpOrganizationPage(tester, repository: repository);
+
+    expect(find.text('用户池'), findsOneWidget);
+    expect(find.text('创始人和管理员'), findsOneWidget);
+    expect(find.text('部门归档'), findsOneWidget);
+    expect(
+      find.byKey(const ValueKey('org.drop.departmentLeader.d1')),
+      findsOneWidget,
+    );
+    final search = find.byWidgetPredicate(
+      (w) => w is TextField && w.decoration?.labelText == '姓名或账号',
+    );
+    await tester.enterText(search, '无部门庚');
+    await tester.pumpAndSettle();
+    final person = find
+        .byWidgetPredicate((w) => w is Text && w.data == '无部门庚')
+        .hitTestable()
+        .first;
+    final target = find.byKey(const ValueKey('org.drop.departmentMember.d1'));
+
+    await tester.ensureVisible(person);
+    await tester.dragFrom(
+      tester.getCenter(person),
+      tester.getCenter(target) - tester.getCenter(person),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.byType(AlertDialog), findsNothing);
+    expect(repository.moves.single.$1, personNoDepartment.id);
+    expect(repository.moves.single.$2.kind, OrgPlacementKind.departmentMember);
+    expect(repository.moves.single.$2.organizationId, 'd1');
+    expect(repository.departmentMemberRemovals, isEmpty);
+  });
+
+  testWidgets('负责人槽成员栈用户池拖拽 清空槽位和身份筛选', (tester) async {
+    final repository = BoardPlacementRepository();
+    await pumpOrganizationPage(tester, repository: repository);
+    final source = find.text(personDeptHead.name).hitTestable().first;
+    final target = find.byKey(const ValueKey('org.drop.pool.pool'));
+    await tester.dragFrom(
+      tester.getCenter(source),
+      tester.getCenter(target) - tester.getCenter(source),
+    );
+    await tester.pumpAndSettle();
+    expect(repository.moves.single.$2.kind, OrgPlacementKind.pool);
+    expect(repository.overview!.snapshot.departmentOf('d1')!.leader, isNull);
+    expect(find.textContaining('未任命负责人'), findsWidgets);
+    expect(find.byType(AlertDialog), findsNothing);
+    await tester.tap(find.byType(DropdownButton<OrgPosition?>));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('团队长').last);
+    await tester.pumpAndSettle();
+    expect(find.text(personNoDepartment.name), findsNothing);
+    expect(find.text(personLeadUnknownDepartments.name), findsOneWidget);
+  });
+
+  testWidgets('归档树只读任务', (tester) async {
+    final repository = BoardArchiveRepository();
+    await pumpOrganizationPage(tester, repository: repository);
+    expect(find.text('部门归档').hitTestable(), findsOneWidget);
+    await tester.tap(find.text('部门归档'));
+    await tester.pumpAndSettle();
+    expect(repository.archiveReads, 1);
+    await tester.tap(find.text('旧研发部'));
+    await tester.pumpAndSettle();
+    expect(find.text('旧团队'), findsOneWidget);
+    final task = find.text('历史任务');
+    expect(task, findsOneWidget);
+    final department = tester
+        .element(task)
+        .findAncestorWidgetOfExactType<ExpansionTile>()!;
+    expect((department.title as Text).data, '旧研发部');
+    await tester.tap(task);
+    await tester.pumpAndSettle();
+    expect(repository.taskReads, 1);
+    expect(find.text('历史正文'), findsOneWidget);
+    expect(find.text('历史记录'), findsOneWidget);
+    final dialog = tester.widget<AlertDialog>(find.byType(AlertDialog));
+    expect(dialog.actions, hasLength(1));
+    expect(repository.moves, isEmpty);
+    expect(repository.createdTeams, isEmpty);
+    expect(repository.memberAdditions, isEmpty);
+    expect(repository.loadCount, 1);
+    await tester.tap(find.widgetWithText(TextButton, '关闭').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byIcon(Icons.close).last);
+    await tester.pumpAndSettle();
+    final founder = BoardArchiveRepository()
+      ..overview = overviewFixture(viewer: founderViewer);
+    await pumpOrganizationPage(tester, repository: founder);
+    expect(find.text('部门归档'), findsNothing);
+    expect(founder.archiveReads, 0);
+  });
+
+  testWidgets('归档树只读任务 没有有效部门仍保留归档入口和历史失败重试', (tester) async {
+    final repository = _ArchiveHistoryRepository()
+      ..overview = overviewFixture(departments: const []);
+    await pumpOrganizationPage(tester, repository: repository);
+    expect(find.text('当前没有部门'), findsOneWidget);
+    expect(find.text('部门归档').hitTestable(), findsOneWidget);
+    await tester.tap(find.text('部门归档'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('旧研发部'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('历史任务'));
+    await tester.pumpAndSettle();
+    expect(find.text('历史正文'), findsOneWidget);
+    expect(find.text('历史读取失败'), findsOneWidget);
+    repository.historyFailure = false;
+    await tester.tap(find.text('重试历史'));
+    await tester.pumpAndSettle();
+    expect(find.text('只读历史'), findsOneWidget);
+    expect(repository.historyReads, 2);
+    expect(repository.moves, isEmpty);
+    expect(repository.loadCount, 1);
+  });
+
   group('读取状态', () {
     testWidgets('未注入仓库时真实报未连接，不显示任何假数据', (tester) async {
       await pumpOrganizationPage(tester, repository: null);
@@ -115,646 +234,150 @@ void main() {
     });
   });
 
-  group('组织树与主从布局', () {
-    testWidgets('部门下展示团队、负责人与成员关系', (tester) async {
-      await pumpOrganizationPage(tester, repository: adminRepository());
-
-      expect(find.byKey(OrganizationKeys.departmentNode('d1')), findsOneWidget);
-      expect(find.byKey(OrganizationKeys.departmentNode('d2')), findsOneWidget);
-      expect(find.byKey(OrganizationKeys.teamNode('t1')), findsOneWidget);
-      expect(find.byKey(OrganizationKeys.teamNode('t2')), findsOneWidget);
-      expect(find.byKey(OrganizationKeys.teamNode('t3')), findsOneWidget);
-      expect(find.textContaining('部门负责人：老总甲（部门老总）'), findsOneWidget);
+  testWidgets('顶层只读区', (tester) async {
+    final repository = BoardPlacementRepository();
+    await pumpOrganizationPage(tester, repository: repository);
+    for (final name in ['安管', '创始']) {
+      final element = tester.element(find.text(name).first);
       expect(
-        find.textContaining('负责人：队长乙（团队长） · 成员 2 名'),
-        findsWidgets,
-        reason: '组织树与所选部门详情都呈现同一真实负责人与成员关系',
+        element.findAncestorWidgetOfExactType<Draggable<OrgPerson>>(),
+        isNull,
       );
-    });
-
-    testWidgets('展开团队后给出负责人与成员摘要', (tester) async {
-      await pumpOrganizationPage(tester, repository: adminRepository());
-      await tester.tap(find.byKey(OrganizationKeys.teamToggle('t1')));
-      await tester.pumpAndSettle();
-
-      expect(find.textContaining('团队负责人：队长乙（团队长）'), findsOneWidget);
-      expect(find.textContaining('成员 2 名：成员丙、成员丁'), findsOneWidget);
-    });
-
-    testWidgets('选中团队后详情显示归属部门且没有改属入口', (tester) async {
-      await pumpOrganizationPage(tester, repository: adminRepository());
-      await tester.tap(find.byKey(OrganizationKeys.teamNode('t1')));
-      await tester.pumpAndSettle();
-
-      expect(find.byKey(OrganizationKeys.detail), findsOneWidget);
-      expect(find.text('团队 · 归属部门：研发部'), findsOneWidget);
-      expect(find.textContaining('（不可变更）'), findsOneWidget);
-      expect(find.textContaining('任何角色都不能改属'), findsNothing);
-      expect(find.widgetWithText(PaperButton, '改属部门'), findsNothing);
-      expect(find.widgetWithText(PaperButton, '变更部门'), findsNothing);
-    });
-
-    testWidgets('宽屏并排：组织树保持固定栏宽，详情在同一行', (tester) async {
-      await pumpOrganizationPage(tester, repository: adminRepository());
-      expect(tester.takeException(), isNull);
+    }
+    final targets = tester.widgetList<DragTarget<OrgPerson>>(
+      find.byType(DragTarget<OrgPerson>),
+    );
+    for (final target in targets) {
       expect(
-        tester.getSize(find.byKey(OrganizationKeys.tree)).width,
-        OrganizationWorkspace.treePaneWidth,
-      );
-      final treeTop = tester.getTopLeft(find.byKey(OrganizationKeys.tree));
-      final detailTop = tester.getTopLeft(find.byKey(OrganizationKeys.detail));
-      expect(treeTop.dy, detailTop.dy, reason: '宽屏下两栏应并排');
-      expect(detailTop.dx, greaterThan(treeTop.dx));
-    });
-
-    testWidgets('窄屏改为上下堆叠且不出现溢出', (tester) async {
-      await pumpOrganizationPage(
-        tester,
-        repository: adminRepository(),
-        size: const Size(700, 900),
-      );
-      expect(tester.takeException(), isNull);
-      expect(find.byKey(OrganizationKeys.tree), findsOneWidget);
-      expect(find.byKey(OrganizationKeys.detail), findsOneWidget);
-      final tree = tester.getRect(find.byKey(OrganizationKeys.tree));
-      final detail = tester.getRect(find.byKey(OrganizationKeys.detail));
-      expect(tree.width, greaterThan(600), reason: '堆叠时树占满可用宽度');
-      expect(
-        detail.top,
-        greaterThanOrEqualTo(tree.bottom),
-        reason: '堆叠时详情位于树下方',
-      );
-    });
-
-    testWidgets('文字放大后改为上下堆叠且不裁切控件', (tester) async {
-      await pumpOrganizationPage(
-        tester,
-        repository: adminRepository(),
-        textScale: 1.6,
-      );
-      expect(tester.takeException(), isNull);
-      final tree = tester.getRect(find.byKey(OrganizationKeys.tree));
-      final detail = tester.getRect(find.byKey(OrganizationKeys.detail));
-      expect(tree.width, greaterThan(800), reason: '文字放大后改用堆叠布局');
-      expect(detail.top, greaterThan(tree.top));
-      expect(find.byKey(OrganizationKeys.createTeam), findsOneWidget);
-    });
-
-    testWidgets('筛选只影响呈现，清除后恢复', (tester) async {
-      await pumpOrganizationPage(tester, repository: adminRepository());
-      await tester.enterText(find.byKey(OrganizationKeys.filterField), 'B 组');
-      await pumpUntilKey(tester, OrganizationKeys.teamNode('t2'));
-
-      expect(find.byKey(OrganizationKeys.teamNode('t2')), findsOneWidget);
-      expect(find.byKey(OrganizationKeys.teamNode('t1')), findsNothing);
-      expect(find.byKey(OrganizationKeys.departmentNode('d2')), findsNothing);
-      expect(find.textContaining('筛选「B 组」'), findsOneWidget);
-
-      await tester.tap(find.byKey(OrganizationKeys.clearFilter));
-      await pumpUntilKey(tester, OrganizationKeys.departmentNode('d2'));
-      expect(find.byKey(OrganizationKeys.teamNode('t1')), findsOneWidget);
-      expect(find.byKey(OrganizationKeys.departmentNode('d2')), findsOneWidget);
-    });
-
-    testWidgets('所选节点消失后回落并如实提示', (tester) async {
-      final fake = adminRepository();
-      await pumpOrganizationPage(tester, repository: fake);
-      await tester.tap(find.byKey(OrganizationKeys.teamNode('t1')));
-      await tester.pumpAndSettle();
-      expect(find.text('团队 · 归属部门：研发部'), findsOneWidget);
-
-      fake.overview = overviewFixture(
-        departments: const <OrgDepartment>[departmentD2],
-      );
-      await tester.tap(find.byKey(OrganizationKeys.refresh));
-      await pumpUntilText(tester, '原所选节点已不可用');
-
-      expect(find.byKey(OrganizationKeys.departmentNode('d1')), findsNothing);
-      expect(find.textContaining('原所选节点已不可用'), findsWidgets);
-      expect(find.byKey(OrganizationKeys.selectionNotice), findsOneWidget);
-    });
-  });
-
-  group('维护入口按资格提供', () {
-    testWidgets('管理员：部门与团队的维护入口齐备', (tester) async {
-      await pumpOrganizationPage(tester, repository: adminRepository());
-      expect(find.byKey(OrganizationKeys.createDepartment), findsOneWidget);
-      expect(find.byKey(OrganizationKeys.createTeam), findsOneWidget);
-      expect(find.byKey(OrganizationKeys.editDepartment), findsOneWidget);
-      expect(find.byKey(OrganizationKeys.deleteDepartment), findsOneWidget);
-
-      await tester.tap(find.byKey(OrganizationKeys.teamNode('t1')));
-      await tester.pumpAndSettle();
-      expect(find.byKey(OrganizationKeys.editTeam), findsOneWidget);
-      expect(find.byKey(OrganizationKeys.editTeamName), findsNothing);
-      expect(find.byKey(OrganizationKeys.assignLeader), findsOneWidget);
-      expect(find.byKey(OrganizationKeys.addMember), findsOneWidget);
-      expect(find.byKey(OrganizationKeys.removeMember('u-m1')), findsOneWidget);
-    });
-
-    testWidgets('创始人与管理员同级保留全局维护能力', (tester) async {
-      await pumpOrganizationPage(
-        tester,
-        repository: repositoryForViewer(founderViewer),
-      );
-      expect(find.byKey(OrganizationKeys.createDepartment), findsOneWidget);
-      expect(find.byKey(OrganizationKeys.editDepartment), findsOneWidget);
-      expect(find.byKey(OrganizationKeys.deleteDepartment), findsOneWidget);
-      await tester.tap(find.byKey(OrganizationKeys.teamNode('t3')));
-      await tester.pumpAndSettle();
-      expect(find.byKey(OrganizationKeys.editTeam), findsOneWidget);
-      expect(find.byKey(OrganizationKeys.editTeamName), findsNothing);
-      expect(find.byKey(OrganizationKeys.assignLeader), findsOneWidget);
-      expect(find.byKey(OrganizationKeys.addMember), findsOneWidget);
-    });
-
-    testWidgets('部门老总：维护本人部门记录、团队、负责人和成员', (tester) async {
-      await pumpOrganizationPage(
-        tester,
-        repository: repositoryForViewer(departmentHeadViewer),
-      );
-      expect(find.byKey(OrganizationKeys.createDepartment), findsNothing);
-      expect(find.byKey(OrganizationKeys.editDepartment), findsOneWidget);
-      expect(find.byKey(OrganizationKeys.deleteDepartment), findsNothing);
-      expect(find.byKey(OrganizationKeys.createTeam), findsOneWidget);
-      expect(find.byKey(OrganizationKeys.addDepartmentMember), findsOneWidget);
-      expect(
-        find.byKey(OrganizationKeys.removeDepartmentMember('u-m1')),
-        findsOneWidget,
-        reason: '普通成员也在本人负责部门的维护范围内',
-      );
-
-      await tester.tap(find.byKey(OrganizationKeys.teamNode('t1')));
-      await tester.pumpAndSettle();
-      expect(find.byKey(OrganizationKeys.editTeam), findsOneWidget);
-      expect(find.byKey(OrganizationKeys.editTeamName), findsNothing);
-      expect(find.byKey(OrganizationKeys.assignLeader), findsOneWidget);
-      expect(find.byKey(OrganizationKeys.addMember), findsOneWidget);
-      expect(find.byKey(OrganizationKeys.removeMember('u-m1')), findsOneWidget);
-    });
-
-    testWidgets('部门老总：其他部门节点仍可见但没有维护入口', (tester) async {
-      await pumpOrganizationPage(
-        tester,
-        repository: repositoryForViewer(departmentHeadViewer),
-      );
-      expect(
-        find.byKey(OrganizationKeys.departmentNode('d2')),
-        findsOneWidget,
-        reason: '查看范围大于维护范围：可见节点不因维护范围被隐藏',
-      );
-
-      await tester.tap(find.byKey(OrganizationKeys.departmentNode('d2')));
-      await tester.pumpAndSettle();
-      expect(find.byKey(OrganizationKeys.editDepartment), findsNothing);
-      expect(find.byKey(OrganizationKeys.deleteDepartment), findsNothing);
-
-      await tester.tap(find.byKey(OrganizationKeys.teamNode('t3')));
-      await tester.pumpAndSettle();
-      expect(find.byKey(OrganizationKeys.editTeamName), findsNothing);
-      expect(find.byKey(OrganizationKeys.assignLeader), findsNothing);
-      expect(find.byKey(OrganizationKeys.addMember), findsNothing);
-    });
-
-    testWidgets('团队长：维护本人团队名称与成员，不创建团队/不任命负责人', (tester) async {
-      await pumpOrganizationPage(
-        tester,
-        repository: repositoryForViewer(teamLeaderViewer),
-      );
-      expect(find.byKey(OrganizationKeys.createTeam), findsNothing);
-
-      await tester.tap(find.byKey(OrganizationKeys.teamNode('t1')));
-      await tester.pumpAndSettle();
-      expect(find.byKey(OrganizationKeys.editTeamName), findsOneWidget);
-      expect(find.byKey(OrganizationKeys.editTeam), findsNothing);
-      expect(find.byKey(OrganizationKeys.addMember), findsOneWidget);
-      expect(find.byKey(OrganizationKeys.removeMember('u-m1')), findsOneWidget);
-      expect(find.byKey(OrganizationKeys.assignLeader), findsNothing);
-      expect(find.byKey(OrganizationKeys.deleteTeam), findsNothing);
-    });
-
-    testWidgets('团队长：其他团队（含同部门）没有改名或成员维护入口', (tester) async {
-      await pumpOrganizationPage(
-        tester,
-        repository: repositoryForViewer(teamLeaderViewer),
-      );
-      await tester.tap(find.byKey(OrganizationKeys.teamNode('t2')));
-      await tester.pumpAndSettle();
-      expect(find.byKey(OrganizationKeys.editTeamName), findsNothing);
-      expect(find.byKey(OrganizationKeys.addMember), findsNothing);
-      expect(find.byKey(OrganizationKeys.removeMember('u-m1')), findsNothing);
-    });
-
-    testWidgets('员工身份没有任何维护入口', (tester) async {
-      await pumpOrganizationPage(
-        tester,
-        repository: repositoryForViewer(employeeViewer),
-      );
-      expect(find.byKey(OrganizationKeys.createDepartment), findsNothing);
-      expect(find.byKey(OrganizationKeys.createTeam), findsNothing);
-      expect(find.byKey(OrganizationKeys.editDepartment), findsNothing);
-      expect(find.byKey(OrganizationKeys.deleteDepartment), findsNothing);
-      expect(find.byKey(OrganizationKeys.editTeamName), findsNothing);
-    });
-  });
-
-  group('维护表单与确认流程', () {
-    testWidgets('打开维护对话框不使底层按钮停留在提交中（无无限进度动画）', (tester) async {
-      final fake = adminRepository();
-      await pumpOrganizationPage(tester, repository: fake);
-
-      // 打开对话框的动作不得把 showDialog 的 Future 交给 PaperButton：
-      // 该 Future 要到对话框关闭才完成，按钮会一直处于提交中并显示不确定进度动画，
-      // 界面永不静止（pumpAndSettle 超时），用户也会看到一个假的“正在提交”。
-      await tester.tap(find.byKey(OrganizationKeys.createTeam));
-      await pumpUntilDialogSubmittable(tester);
-
-      expect(find.byKey(OrganizationKeys.dialog), findsOneWidget);
-      expect(
-        find.byType(CircularProgressIndicator),
-        findsNothing,
-        reason: '对话框打开期间任何按钮都不得处于提交中',
-      );
-
-      await tester.tap(find.byKey(OrganizationKeys.dialogCancel));
-      await pumpUntilDialogClosed(tester);
-      expect(find.byKey(OrganizationKeys.dialog), findsNothing);
-
-      // 取消后按钮的提交中状态已结束，可再次打开同一表单。
-      await tester.tap(find.byKey(OrganizationKeys.createTeam));
-      await pumpUntilDialogSubmittable(tester);
-      expect(find.byKey(OrganizationKeys.dialog), findsOneWidget);
-      expect(find.byType(CircularProgressIndicator), findsNothing);
-      expect(fake.createdTeams, isEmpty);
-    });
-
-    testWidgets('新建团队：必填校验拦住空名称且不调用仓库', (tester) async {
-      final fake = adminRepository();
-      await pumpOrganizationPage(tester, repository: fake);
-      await tester.tap(find.byKey(OrganizationKeys.createTeam));
-      await pumpUntilDialogSubmittable(tester);
-      expect(find.byKey(OrganizationKeys.dialog), findsOneWidget);
-      expect(find.textContaining('在部门「研发部」下新建团队'), findsOneWidget);
-
-      await tester.tap(find.byKey(OrganizationKeys.dialogSubmit));
-      await pumpUntilText(tester, OrgValidationMessages.teamNameRequired);
-      // 提示文案给示例、错误文案给动作要求，因此这里唯一命中字段级错误。
-      expect(find.text(OrgValidationMessages.teamNameRequired), findsOneWidget);
-      expect(fake.createdTeams, isEmpty);
-      expect(fake.calls.where((call) => call == 'createTeam'), isEmpty);
-      expect(find.byKey(OrganizationKeys.dialog), findsOneWidget);
-    });
-
-    testWidgets('新建团队成功：调用仓库、重新读取并显示新团队', (tester) async {
-      final fake = adminRepository();
-      await pumpOrganizationPage(tester, repository: fake);
-      await tester.tap(find.byKey(OrganizationKeys.createTeam));
-      await pumpUntilDialogSubmittable(tester);
-
-      await tester.enterText(
-        find.byKey(OrganizationKeys.formField(OrgFieldIds.name)),
-        'D 组',
-      );
-      await selectPersonOption(
-        tester,
-        OrganizationKeys.formField(OrgFieldIds.leader),
-        '队长戊（团队长）',
-      );
-      await tester.tap(find.byKey(OrganizationKeys.dialogSubmit));
-      await pumpUntilDialogClosed(tester);
-      await pumpUntilKey(tester, OrganizationKeys.actionFeedback);
-
-      expect(fake.createdTeams.single.name, 'D 组');
-      expect(fake.createdTeams.single.departmentId, 'd1');
-      expect(fake.createdTeams.single.leaderUserId, 'u-lead2');
-      expect(fake.loadCount, 2, reason: '写入成功后必须重新读取组织树');
-      expect(find.byKey(OrganizationKeys.dialog), findsNothing);
-      expect(find.byKey(OrganizationKeys.actionFeedback), findsOneWidget);
-      expect(find.text('D 组'), findsWidgets);
-    });
-
-    testWidgets('无负责人候选时仍可留空创建团队', (tester) async {
-      final fake = FakeOrganizationRepository(
-        overview: const OrganizationOverview(
-          viewer: adminViewer,
-          snapshot: OrganizationSnapshot(
-            departments: <OrgDepartment>[departmentD1],
-            directory: <OrgPerson>[],
-          ),
+        target.onWillAcceptWithDetails!(
+          DragTargetDetails(data: personAdmin, offset: Offset.zero),
         ),
+        isFalse,
       );
-      await pumpOrganizationPage(tester, repository: fake);
-      await tester.tap(find.byKey(OrganizationKeys.createTeam));
-      await pumpUntilDialogSubmittable(tester);
-      expect(
-        find.byKey(OrganizationKeys.formField(OrgFieldIds.leader)),
-        findsOneWidget,
-        reason: '统一职工树入口保留，空候选不阻止留空创建',
-      );
-
-      await tester.enterText(
-        find.byKey(OrganizationKeys.formField(OrgFieldIds.name)),
-        'D 组',
-      );
-      await tester.tap(find.byKey(OrganizationKeys.dialogSubmit));
-      await pumpUntilDialogClosed(tester);
-      await pumpUntilKey(tester, OrganizationKeys.actionFeedback);
-
-      expect(fake.createdTeams.single.name, 'D 组');
-      expect(fake.createdTeams.single.leaderUserId, '');
-      expect(find.text('D 组'), findsWidgets);
-    });
-
-    testWidgets('无部门负责人候选时仍可留空创建部门', (tester) async {
-      final fake = FakeOrganizationRepository(
-        overview: const OrganizationOverview(
-          viewer: adminViewer,
-          snapshot: OrganizationSnapshot(
-            departments: <OrgDepartment>[departmentD1],
-            directory: <OrgPerson>[],
-          ),
-        ),
-      );
-      await pumpOrganizationPage(tester, repository: fake);
-      await tester.tap(find.byKey(OrganizationKeys.createDepartment));
-      await pumpUntilDialogSubmittable(tester);
-      expect(
-        find.byKey(OrganizationKeys.formField(OrgFieldIds.leader)),
-        findsOneWidget,
-      );
-
-      await tester.enterText(
-        find.byKey(OrganizationKeys.formField(OrgFieldIds.name)),
-        '新部门',
-      );
-      await tester.tap(find.byKey(OrganizationKeys.dialogSubmit));
-      await pumpUntilDialogClosed(tester);
-      await pumpUntilKey(tester, OrganizationKeys.actionFeedback);
-
-      expect(fake.createdDepartments.single.name, '新部门');
-      expect(fake.createdDepartments.single.leaderUserId, '');
-    });
-
-    testWidgets('修改团队成功：提交名称与负责人并重新读取', (tester) async {
-      final fake = adminRepository();
-      await pumpOrganizationPage(tester, repository: fake);
-      await tester.tap(find.byKey(OrganizationKeys.teamNode('t1')));
-      await tester.pumpAndSettle();
-      await tester.tap(find.byKey(OrganizationKeys.editTeam));
-      await pumpUntilDialogSubmittable(tester);
-
-      await tester.enterText(
-        find.byKey(OrganizationKeys.formField(OrgFieldIds.name)),
-        'A 组改名',
-      );
-      await tester.tap(find.byKey(OrganizationKeys.dialogSubmit));
-      await pumpUntilDialogClosed(tester);
-      await pumpUntilKey(tester, OrganizationKeys.actionFeedback);
-
-      expect(fake.updatedTeams.single.teamId, 't1');
-      expect(fake.updatedTeams.single.name, 'A 组改名');
-      expect(fake.updatedTeams.single.leaderUserId, 'u-lead1');
-      expect(find.text('A 组改名'), findsWidgets);
-    });
-
-    testWidgets('团队长修改本人负责团队名称并保留负责人', (tester) async {
-      final fake = repositoryForViewer(teamLeaderViewer);
-      await pumpOrganizationPage(tester, repository: fake);
-      await tester.tap(find.byKey(OrganizationKeys.teamNode('t1')));
-      await tester.pumpAndSettle();
-      await tester.tap(find.byKey(OrganizationKeys.editTeamName));
-      await pumpUntilDialogSubmittable(tester);
-      expect(
-        find.byKey(OrganizationKeys.formField(OrgFieldIds.name)),
-        findsOneWidget,
-      );
-      expect(
-        find.byKey(OrganizationKeys.formField(OrgFieldIds.leader)),
-        findsNothing,
-      );
-
-      await tester.enterText(
-        find.byKey(OrganizationKeys.formField(OrgFieldIds.name)),
-        'A 组改名',
-      );
-      await tester.tap(find.byKey(OrganizationKeys.dialogSubmit));
-      await pumpUntilDialogClosed(tester);
-      await pumpUntilKey(tester, OrganizationKeys.actionFeedback);
-
-      expect(fake.updatedTeams.single.teamId, 't1');
-      expect(fake.updatedTeams.single.name, 'A 组改名');
-      expect(fake.updatedTeams.single.leaderUserId, 'u-lead1');
-      expect(find.text('A 组改名'), findsWidgets);
-      expect(find.byKey(OrganizationKeys.memberRow('u-m1')), findsOneWidget);
-    });
-
-    testWidgets('部门老总修改本人负责部门名称与负责人', (tester) async {
-      final fake = repositoryForViewer(departmentHeadViewer);
-      await pumpOrganizationPage(tester, repository: fake);
-      await tester.tap(find.byKey(OrganizationKeys.editDepartment));
-      await pumpUntilDialogSubmittable(tester);
-      expect(find.textContaining('修改部门「研发部」'), findsOneWidget);
-
-      await tester.enterText(
-        find.byKey(OrganizationKeys.formField(OrgFieldIds.name)),
-        '研发部改名',
-      );
-      await openPersonOptions(
-        tester,
-        OrganizationKeys.formField(OrgFieldIds.leader),
-      );
-      await expectPersonOption(tester, '老总乙（部门老总）', findsOneWidget);
-      await expectPersonOption(tester, '老总甲（部门老总）', findsOneWidget);
-      await expectPersonOption(
-        tester,
-        '成员丙（员工）',
-        findsNothing,
-        reason: '员工不能担任部门负责人',
-      );
-      await expectPersonOption(tester, '队长乙（团队长）', findsNothing);
-      await expectPersonOption(
-        tester,
-        '安管（管理员）',
-        findsNothing,
-        reason: '管理员仍不能被选为部门负责人',
-      );
-      await expectPersonOption(tester, '创始（创始人）', findsNothing);
-      await confirmPersonOption(tester, '老总乙（部门老总）');
-      await pumpUntilDialogSubmittable(tester);
-      await tester.tap(find.byKey(OrganizationKeys.dialogSubmit));
-      await pumpUntilDialogClosed(tester);
-      await pumpUntilKey(tester, OrganizationKeys.actionFeedback);
-
-      expect(fake.updatedDepartments.single.departmentId, 'd1');
-      expect(fake.updatedDepartments.single.name, '研发部改名');
-      expect(fake.updatedDepartments.single.leaderUserId, 'u-head2');
-      expect(find.text('研发部改名'), findsWidgets);
-    });
-
-    testWidgets('删除团队：确认后逻辑移除团队节点并保留记录', (tester) async {
-      final fake = adminRepository();
-      await pumpOrganizationPage(tester, repository: fake);
-      await tester.tap(find.byKey(OrganizationKeys.teamNode('t1')));
-      await tester.pumpAndSettle();
-      await tester.tap(find.byKey(OrganizationKeys.deleteTeam));
-      await pumpUntilDialogSubmittable(tester);
-      expect(find.textContaining('确认删除该团队'), findsOneWidget);
-      expect(find.textContaining('成员、用户、任务与日志记录保留'), findsWidgets);
-
-      await tester.tap(find.byKey(OrganizationKeys.dialogSubmit));
-      await pumpUntilDialogClosed(tester);
-      await pumpUntil(
-        tester,
-        () => find.byKey(OrganizationKeys.teamNode('t1')).evaluate().isEmpty,
-        describe: '已删除团队从组织树移除',
-      );
-
-      expect(fake.deletedTeams.single.teamId, 't1');
-      expect(find.byKey(OrganizationKeys.teamNode('t1')), findsNothing);
-    });
-
-    testWidgets('任命负责人：部门一致性不满足时前端拒绝且不调用仓库', (tester) async {
-      final fake = adminRepository();
-      await pumpOrganizationPage(tester, repository: fake);
-      await tester.tap(find.byKey(OrganizationKeys.teamNode('t1')));
-      await tester.pumpAndSettle();
-      await tester.tap(find.byKey(OrganizationKeys.assignLeader));
-      await pumpUntilDialogSubmittable(tester);
-      expect(find.textContaining('团队「A 组」（部门：研发部）'), findsOneWidget);
-
-      await selectPersonOption(
-        tester,
-        OrganizationKeys.formField(OrgFieldIds.leader),
-        '队长己（团队长）',
-      );
-      await tester.tap(find.byKey(OrganizationKeys.dialogSubmit));
-      await pumpUntilText(tester, '还未加入「研发部」');
-
-      expect(find.textContaining('还未加入「研发部」'), findsOneWidget);
-      expect(find.textContaining('请先将其加入部门'), findsOneWidget);
-      expect(fake.leaderAssignments, isEmpty);
-      expect(find.byKey(OrganizationKeys.dialog), findsOneWidget);
-    });
-
-    testWidgets('添加成员成功：调用仓库并在重新读取后显示新成员', (tester) async {
-      final fake = repositoryForViewer(teamLeaderViewer);
-      await pumpOrganizationPage(tester, repository: fake);
-      await tester.tap(find.byKey(OrganizationKeys.teamNode('t1')));
-      await tester.pumpAndSettle();
-      await tester.tap(find.byKey(OrganizationKeys.addMember));
-      await pumpUntilDialogSubmittable(tester);
-      expect(find.textContaining('团队「A 组」（部门：研发部）'), findsOneWidget);
-
-      await selectPersonOption(
-        tester,
-        OrganizationKeys.formField(OrgFieldIds.member),
-        '队长戊（团队长）',
-      );
-      await tester.tap(find.byKey(OrganizationKeys.dialogSubmit));
-      await pumpUntilDialogClosed(tester);
-      await pumpUntilKey(tester, OrganizationKeys.memberRow('u-lead2'));
-
-      expect(fake.memberAdditions.single.teamId, 't1');
-      expect(fake.memberAdditions.single.userId, 'u-lead2');
-      expect(find.byKey(OrganizationKeys.actionFeedback), findsOneWidget);
-      expect(find.byKey(OrganizationKeys.memberRow('u-lead2')), findsOneWidget);
-      expect(find.textContaining('成员 3 名'), findsWidgets);
-    });
-
-    testWidgets('移除成员：确认对话框写明用户与团队后调用仓库', (tester) async {
-      final fake = adminRepository();
-      await pumpOrganizationPage(tester, repository: fake);
-      await tester.tap(find.byKey(OrganizationKeys.teamNode('t1')));
-      await tester.pumpAndSettle();
-      await tester.tap(find.byKey(OrganizationKeys.removeMember('u-m1')));
-      await pumpUntilDialogSubmittable(tester);
-
-      expect(find.textContaining('人员「成员丙（员工）」／团队「A 组」'), findsOneWidget);
-      expect(find.textContaining('不会删除人员或团队'), findsOneWidget);
-      await tester.tap(find.byKey(OrganizationKeys.dialogSubmit));
-      await pumpUntilDialogClosed(tester);
-      await pumpUntil(
-        tester,
-        () => find.byKey(OrganizationKeys.memberRow('u-m1')).evaluate().isEmpty,
-        describe: '被移除成员不再出现在成员列表',
-      );
-
-      expect(fake.memberRemovals.single.teamId, 't1');
-      expect(fake.memberRemovals.single.userId, 'u-m1');
-      expect(find.byKey(OrganizationKeys.memberRow('u-m1')), findsNothing);
-    });
-
-    testWidgets('删除部门：显示删除后果并确认后调用仓库', (tester) async {
-      final fake = adminRepository();
-      await pumpOrganizationPage(tester, repository: fake);
-      await tester.tap(find.byKey(OrganizationKeys.deleteDepartment));
-      await pumpUntilDialogSubmittable(tester);
-
-      expect(find.textContaining('部门「研发部」'), findsWidgets);
-      expect(find.textContaining('删除后，该部门及其下团队将不再显示'), findsWidgets);
-      expect(find.textContaining('下属 2 个团队'), findsWidgets);
-      expect(find.textContaining('团队不会改属其他部门'), findsWidgets);
-      expect(find.textContaining('用户、任务与日志记录保留'), findsWidgets);
-
-      await tester.tap(find.byKey(OrganizationKeys.dialogSubmit));
-      await pumpUntilDialogClosed(tester);
-      await pumpUntil(
-        tester,
-        () => find
-            .byKey(OrganizationKeys.departmentNode('d1'))
-            .evaluate()
-            .isEmpty,
-        describe: '已删除部门从组织树移除',
-      );
-
-      expect(fake.deletedDepartments.single.departmentId, 'd1');
-      expect(find.byKey(OrganizationKeys.departmentNode('d1')), findsNothing);
-      expect(find.byKey(OrganizationKeys.departmentNode('d2')), findsOneWidget);
-    });
-
-    testWidgets('后端拒绝维护时如实显示失败，不显示成功', (tester) async {
-      final fake = repositoryForViewer(teamLeaderViewer)
-        ..mutationError = const AppFailure(
-          FailureKind.forbidden,
-          message: '当前职位没有该组织维护操作的权限，服务端已拒绝。',
-        );
-      await pumpOrganizationPage(tester, repository: fake);
-      await tester.tap(find.byKey(OrganizationKeys.teamNode('t1')));
-      await tester.pumpAndSettle();
-      await tester.tap(find.byKey(OrganizationKeys.addMember));
-      await pumpUntilDialogSubmittable(tester);
-      await selectPersonOption(
-        tester,
-        OrganizationKeys.formField(OrgFieldIds.member),
-        '队长戊（团队长）',
-      );
-      await tester.tap(find.byKey(OrganizationKeys.dialogSubmit));
-      await pumpUntilKey(tester, OrganizationKeys.dialogError);
-
-      expect(find.byKey(OrganizationKeys.dialogError), findsOneWidget);
-      expect(find.textContaining('服务端已拒绝'), findsWidgets);
-      expect(find.byKey(OrganizationKeys.dialog), findsOneWidget);
-      expect(
-        find.textContaining('你没有该操作权限'),
-        findsOneWidget,
-        reason: '页面横幅必须是失败说明，而不是成功提示',
-      );
-      expect(find.textContaining('已将「队长戊（团队长）」加入团队'), findsNothing);
-      expect(fake.memberAdditions, isEmpty);
-    });
-
-    testWidgets('取消对话框不产生任何写入', (tester) async {
-      final fake = adminRepository();
-      await pumpOrganizationPage(tester, repository: fake);
-      await tester.tap(find.byKey(OrganizationKeys.deleteDepartment));
-      await pumpUntilDialogSubmittable(tester);
-      await tester.tap(find.byKey(OrganizationKeys.dialogCancel));
-      await pumpUntilDialogClosed(tester);
-
-      expect(find.byKey(OrganizationKeys.dialog), findsNothing);
-      expect(fake.deletedDepartments, isEmpty);
-      expect(fake.calls.where((call) => call.startsWith('delete')), isEmpty);
-      expect(find.byKey(OrganizationKeys.departmentNode('d1')), findsOneWidget);
-    });
+    }
   });
+
+  testWidgets('负责人缺部门历史修复与合法移动', (tester) async {
+    final repository = BoardPlacementRepository();
+    await pumpOrganizationPage(tester, repository: repository);
+    final search = find.byWidgetPredicate(
+      (w) => w is TextField && w.decoration?.labelText == '姓名或账号',
+    );
+    await tester.enterText(search, personNoDepartment.name);
+    await tester.pumpAndSettle();
+    final source = find
+        .byWidgetPredicate(
+          (w) => w is Text && w.data == personNoDepartment.name,
+        )
+        .hitTestable()
+        .first;
+    final target = find.byKey(const ValueKey('org.drop.departmentLeader.d1'));
+    await tester.dragFrom(
+      tester.getCenter(source),
+      tester.getTopLeft(target) +
+          const Offset(20, 20) -
+          tester.getCenter(source),
+    );
+    await tester.pumpAndSettle();
+    expect(find.byType(AlertDialog), findsNothing);
+    expect(repository.moves.single.$2.kind, OrgPlacementKind.departmentLeader);
+    expect(repository.departmentMemberAdditions, isEmpty);
+    expect(
+      repository.overview!.snapshot.departmentOf('d1')!.leader!.id,
+      personNoDepartment.id,
+    );
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('人员详情进入与返回', (tester) async {
+    final repository = BoardPlacementRepository();
+    final opened = <String>[];
+    await pumpOrganizationPage(
+      tester,
+      repository: repository,
+      initialTeamId: 't1',
+      focusUserId: 'u-m1',
+      onOpenPersonnel: (id) async {
+        opened.add(id);
+      },
+    );
+    expect(find.textContaining('从人员详情进入'), findsWidgets);
+    await tester.ensureVisible(find.text(personMember1.name).first);
+    await tester.tap(find.text(personMember1.name).first);
+    await tester.pumpAndSettle();
+    expect(opened.single, 'u-m1');
+    expect(repository.loadCount, 2, reason: '返回人员详情后刷新组织事实');
+  });
+
+  testWidgets('拖拽取消或拒绝时不发布新位置', (tester) async {
+    final repository = BoardPlacementRepository();
+    await pumpOrganizationPage(tester, repository: repository);
+    Future<void> drag() async {
+      final source = find.text(personNoDepartment.name).hitTestable().first;
+      final target = find.byKey(const ValueKey('org.drop.departmentMember.d1'));
+      await tester.dragFrom(
+        tester.getCenter(source),
+        tester.getCenter(target) - tester.getCenter(source),
+      );
+      await tester.pumpAndSettle();
+    }
+
+    final source = find.text(personNoDepartment.name).hitTestable().first;
+    await tester.dragFrom(
+      tester.getCenter(source),
+      Offset(0, 10 - tester.getCenter(source).dy),
+    );
+    await tester.pumpAndSettle();
+    expect(repository.moves, isEmpty);
+    final before = repository.overview;
+    repository.mutationError = AppFailure.forbidden(message: '此人员已被调走，请刷新后重试。');
+    await drag();
+    expect(repository.overview, same(before));
+    expect(find.textContaining('此人员已被调走'), findsWidgets);
+    expect(repository.loadCount, 1);
+  });
+
+  testWidgets('名称修改通过菜单且取消归档不写入', (tester) async {
+    final repository = BoardPlacementRepository();
+    await pumpOrganizationPage(tester, repository: repository);
+    await tester.tap(find.byTooltip('部门操作').first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('修改名称').last);
+    await tester.pumpAndSettle();
+    expect(
+      find.byKey(OrganizationKeys.formField(OrgFieldIds.leader)),
+      findsNothing,
+    );
+    await tester.enterText(
+      find.byKey(OrganizationKeys.formField(OrgFieldIds.name)),
+      '新研发部',
+    );
+    await tester.tap(find.byKey(OrganizationKeys.dialogSubmit));
+    await tester.pumpAndSettle();
+    expect(repository.updatedDepartments.single.name, '新研发部');
+    expect(repository.updatedDepartments.single.leaderUserId, '');
+    expect(
+      repository.overview!.snapshot.departmentOf('d1')!.leader,
+      personDeptHead,
+    );
+    await tester.tap(find.byTooltip('部门操作').first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('归档部门').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(OrganizationKeys.dialogCancel));
+    await tester.pumpAndSettle();
+    expect(repository.deletedDepartments, isEmpty);
+  });
+}
+
+class _ArchiveHistoryRepository extends BoardArchiveRepository
+    implements OrganizationArchiveHistoryRepository {
+  bool historyFailure = true;
+  int historyReads = 0;
+  @override
+  Future<List<String>> loadArchivedTaskHistory(String id) async {
+    historyReads++;
+    if (historyFailure) throw AppFailure.forbidden();
+    return ['只读历史'];
+  }
 }

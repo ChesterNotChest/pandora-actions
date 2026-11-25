@@ -4,9 +4,9 @@ import 'package:pandora_actions/admin/features/organization/organization_people_
 import 'package:pandora_actions/core/people_lookup/people_lookup_repository.dart';
 
 void main() {
-  test('管理端按账号搜索，回填部门后仍保留账号并遵守候选交集', () async {
+  test('槽栈池候选与共享lookup隔离', () async {
     const person = OrgPerson(id: '17', name: '张三', username: 'engineer.alpha');
-    final enriched = person.withDepartmentIds({'dept-1'});
+    final enriched = person.withDepartmentId('dept-1');
     expect(enriched.username, 'engineer.alpha');
     final repository = OrganizationPeopleLookupRepository(
       OrganizationSnapshot(departments: const [], directory: [enriched]),

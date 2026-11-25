@@ -8,6 +8,34 @@ import 'package:pandora_actions/admin/features/audit/widgets/audit_json_tree.dar
 import 'audit_test_support.dart';
 
 void main() {
+  testWidgets('migrationActorDetailUsesStoredSnapshot', (
+    WidgetTester tester,
+  ) async {
+    final repository = FakeAdminAuditRepository(
+      handler: (_) async => auditPageOf([
+        AuditEntry(
+          id: '900',
+          occurredAt: DateTime.utc(2026, 11, 21),
+          actorUserId: '0',
+          actorName: '数据迁移',
+          actorPosition: 'SYSTEM',
+          actionCode: 'LEGACY_AFFILIATION_EXPORT',
+          targetTypeCode: 'DEPARTMENT',
+          targetId: '1',
+        ),
+      ]),
+    );
+    await pumpAuditPage(tester, repository: repository);
+    await tester.tap(
+      find.byKey(const ValueKey<String>('audit-detail-toggle-900')),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('数据迁移'), findsWidgets);
+    expect(find.text('SYSTEM'), findsWidgets);
+    expect(find.text('编辑人员'), findsNothing);
+    expect(find.text('分配部门'), findsNothing);
+  });
+
   testWidgets('failureRowShowsSafeCodeAndReason', (WidgetTester tester) async {
     final FakeAdminAuditRepository repository = FakeAdminAuditRepository(
       handler: (AuditQuery query) => Future<AuditPage>.value(
