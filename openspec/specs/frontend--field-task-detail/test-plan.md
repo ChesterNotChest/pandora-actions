@@ -68,18 +68,20 @@ Spec: [spec.md](spec.md)
 #### Scenario: 查看一个任务
 
 - Test/check:
-  - [X] pandora_actions/test/field/task_detail/task_detail_page_test.dart::名称、进度、详情、关联人、截止时间在场；不出现优先级/紧急程度/职称/百分比
-- Assertion scope: 页面同时断言名称、真实状态（进度区）、详情正文、两名关联人、截止时间；并断言不出现 `%`、优先级、紧急程度、职称，也不以“任务详情”标题替代内容。
-- Coverage note: 该用例同时覆盖“进度不换算百分比”和本场景的 THEN 可见属性。
+  - [ ] pandora_actions/test/field/task_detail/task_detail_page_test.dart::当前负责人只读与操作边界
+- Assertion scope: 计划断言：可见其名称、所属部门、当前负责人、进度、详情、关联人、截止时间，不出现优先级或紧急程度，部门与负责人不可编辑
+
+#### Scenario: 部门负责人经锚点打开非关联任务
+
+- Test/check:
+  - [ ] pandora_actions/test/field/task_detail/task_detail_page_test.dart::当前负责人只读与操作边界
+- Assertion scope: 计划断言：服务端按部门组织锚点允许读取，详情正常展示；不因可查看而出现编辑入口，编辑仍只对当前负责人
 
 #### Scenario: 时间精确到时分
 
 - Test/check:
-  - [X] pandora_actions/test/field/task_detail/task_detail_page_test.dart::名称、进度、详情、关联人、截止时间在场；不出现优先级/紧急程度/职称/百分比
-  - [X] pandora_actions/test/core/theme/app_theme_test.dart::完整业务墙钟 YYYY.MM.DD 周X HH:mm，两位 24 小时制
-  - [X] pandora_actions/test/field/task_detail/task_detail_time_and_limits_test.dart::全天任务详情只显示日期，已记录的完成时间仍显示完整时分
-- Assertion scope: 页面非全天用例断言开始 `09:30`、截止 `18:00` 都显示完整业务墙钟且截止日粒度文本不出现；格式函数用例断言两位 24 小时制、零分补零与 `23:59` 边界；全天关闭用例断言已记录完成时间 `12:34` 仍显示完整时分。
-- Coverage note: 非全天关闭任务的完成时间复用同一 `AppDate.dateTime` 路径；完成时间的实际页面呈现由全天关闭用例补证。
+  - [ ] pandora_actions/test/field/task_detail/task_detail_page_test.dart::当前负责人只读与操作边界
+- Assertion scope: 计划断言：开始与截止时间按 `YYYY.MM.DD 周X HH:mm` 显示到分钟，已完成任务的完成时间同样带时分
 
 #### Scenario: 全天任务不显示时分
 
@@ -94,30 +96,20 @@ Spec: [spec.md](spec.md)
 #### Scenario: 不按上级账号数量推断审核状态
 
 - Test/check:
-  - [X] pandora_actions/test/field/task_detail/task_detail_page_test.dart::待审核不显示按账号数量推断的缺少审核人提示
-  - [X] pandora_actions/test/field/task_detail/task_detail_page_test.dart::创建者看不到审核入口，状态之外不重复解释审核规则
-  - [X] pandora_actions/test/api_field/task_detail_api_test.dart::审核资格只消费服务端投影且不扫描组织目录
-- Assertion scope: 页面用例断言待审核时没有“暂无可用审核人”提示、状态仍是待审核且创建者不出现审核/重提动作；API 用例断言只消费 `reviewEligible` 投影，不请求部门、团队、成员、人员目录或 `/api/users` 集合。
-- Coverage note: 页面与 API 两侧分别覆盖“不扫描人员目录”和“不显示缺少审核人”。
+  - [ ] pandora_actions/test/field/task_detail/task_detail_controller_test.dart::唯一审核人自审与归档只读
+- Assertion scope: 计划断言：按服务端当前唯一审核人投影显示真实状态，不扫描人员目录或提示缺少审核人，不把任务改为免审核
 
 #### Scenario: 待审核不冒充进行中
 
 - Test/check:
-  - [X] pandora_actions/test/field/task_detail/task_detail_page_test.dart::四种状态各自如实呈现，不把待审核伪装成进行中
-  - [X] pandora_actions/test/field/task_detail/task_detail_page_test.dart::创建者看不到审核入口，状态之外不重复解释审核规则
-  - [X] pandora_actions/test/api_field/task_detail_api_test.dart::本人和不可审核状态不显示审核动作
-- Assertion scope: 页面遍历五种状态断言各自真实标签，待审核创建者不出现“修改并重新提交”或审核动作；API 用例覆盖本人和进行中/已驳回/已关闭时即使投影为 true 也不出现接受/驳回。
-- Coverage note: 页面用假仓储视图，API 用真实投影解码；两侧合起来覆盖“待审核不能靠编辑变成进行中”。
+  - [ ] pandora_actions/test/field/task_detail/task_detail_controller_test.dart::唯一审核人自审与归档只读
+- Assertion scope: 计划断言：状态保持待审核，不能用一般编辑直接改成进行中；实际执行人是当前审核人时按服务端即时通过与状态展示
 
 #### Scenario: 已关闭任务没有后续动作
 
 - Test/check:
-  - [X] pandora_actions/test/field/task_detail/task_detail_page_test.dart::已完成任务不提供审核重提或终止，不常驻重复规则说明
-  - [X] pandora_actions/test/field/task_detail/task_detail_page_test.dart::待审核与已驳回不提供删除入口，进行中与已完成保留
-  - [X] pandora_actions/test/field/task_detail/task_detail_controller_test.dart::已关闭任务不能进入编辑，也不能提交内容或关系变更
-  - [X] pandora_actions/test/field/task_detail/task_detail_annotation_flow_test.dart::已关闭任务仍可发表评论且评论区内没有删除入口
-- Assertion scope: 已关闭页面断言没有编辑、重提、接受、驳回、申请关闭，状态仍为已关闭且完成时间可显示；删除矩阵断言已关闭创建者仍保留删除入口；控制器断言不能开始编辑或提交内容/关联人；评论页用例断言关闭后仍可评论且没有标签编辑入口。
-- Coverage note: 删除入口按删除合同保留，不属于“后续编辑动作”；服务端写拒绝没有独立页面路径，因为页面已不提供写入口。
+  - [ ] pandora_actions/test/field/task_detail/task_detail_controller_test.dart::唯一审核人自审与归档只读
+- Assertion scope: 计划断言：只呈现真实状态与只读内容，不提供一般编辑、重提、审核、验收、删除或关联人改动入口
 
 #### Scenario: 进度不换算百分比
 
@@ -168,55 +160,46 @@ Spec: [spec.md](spec.md)
 #### Scenario: 仅修改关联人
 
 - Test/check:
-  - [X] pandora_actions/test/field/task_detail/task_detail_page_test.dart::仅改关联人：按一般编辑保存，不重提且状态保持已驳回
-- Assertion scope: 仅改关联人只调用 `assignees`，不调用内容/重提；页面按服务端返回的已驳回状态显示提示。
-- Coverage note: 现有用例只覆盖已驳回返回；待审核与进行中返回由下列场景补齐。
+  - [ ] pandora_actions/test/field/task_detail/task_detail_controller_test.dart::负责人写入端点选择
+- Assertion scope: 计划断言：保存只调用关联人端点，不触发内容编辑或重新提交；是否回到待审核由服务端判定，页面按返回状态呈现
 
 #### Scenario: 仅修改关联人后回到待审核
 
 - Test/check:
-  - [X] pandora_actions/test/field/task_detail/task_detail_page_test.dart::仅改关联人：进行中保存返回待审核时按返回状态提示
-- Assertion scope: 保存后页面主状态区显示待审核、不再显示进行中，提示文案为“已保存关联人，当前状态：待审核。”，且只调用关联人端点。
-- Coverage note: 页面状态与提示由同一条用例断言，fake 已支持注入 `assigneeStatus`。
+  - [ ] pandora_actions/test/field/task_detail/task_detail_controller_test.dart::负责人写入端点选择
+- Assertion scope: 计划断言：页面与提示更新为待审核，不再显示进行中；不调用内容编辑或重新提交端点
 
 #### Scenario: 仅修改关联人后保持进行中
 
 - Test/check:
-  - [X] pandora_actions/test/field/task_detail/task_detail_page_test.dart::仅改关联人：原样保存返回进行中时按返回状态提示
-- Assertion scope: 服务端返回进行中时页面主状态区仍显示进行中、不显示待审核，提示状态取自响应。
-- Coverage note: 页面状态与提示由同一条用例断言，fake 已支持注入 `assigneeStatus`。
+  - [ ] pandora_actions/test/field/task_detail/task_detail_controller_test.dart::负责人写入端点选择
+- Assertion scope: 计划断言：页面保持进行中，提示状态取自服务端返回，不自行推断为待审核
+
+#### Scenario: 有效关联人无写入入口
+
+- Test/check:
+  - [ ] pandora_actions/test/field/task_detail/task_detail_controller_test.dart::负责人写入端点选择
+- Assertion scope: 计划断言：页面不显示编辑、重提、关联替换，服务端返回 `FORBIDDEN`，任务与关联不变
 
 ### Requirement: 分阶段提交如实呈现结果
 
 #### Scenario: 内容已保存而关联人失败
 
 - Test/check:
-  - [X] pandora_actions/test/field/task_detail/task_detail_page_test.dart::部分成功如实说明内容已保存、关联人更新未完成
-  - [X] pandora_actions/test/field/task_detail/task_detail_controller_test.dart::部分提交后刷新基线：只重试关联人，不重复内容或重新提交
-  - [X] pandora_actions/test/api_field/task_detail_api_test.dart::编辑内容已保存、关联人更新失败时标记 partialSaved 并给出明确文字
-- Assertion scope: 页面断言失败后显示“任务内容已保存，关联人员更新未完成”和“部分操作已完成”，提交按钮仍在（编辑态保留）并刷新基线；控制器断言刷新后草稿只剩关联人差异，重试只调用 `assignees`，`resubmit` 始终一次；API 断言两阶段请求顺序和 `partialSaved`。
-- Coverage note: 页面、控制器、API 三层分别覆盖呈现、重试端点选择和部分保存标记。
+  - [ ] pandora_actions/test/field/task_detail/task_detail_page_test.dart::分阶段写入结果展示
+- Assertion scope: 计划断言：页面提示内容已保存、关联人更新未完成，保留关联人草稿并保持编辑态；重试时只调用关联人端点，不再次提交内容或重新提交
 
 #### Scenario: 内容阶段已写入但刷新失败
 
 - Test/check:
-  - [X] pandora_actions/test/field/task_detail/task_detail_time_and_limits_test.dart::内容写入后刷新失败如实提示部分完成，不显示数据没有变更
-  - [X] pandora_actions/test/field/task_detail/task_detail_controller_test.dart::部分提交后基线刷新失败：下一次提交不重复内容或重新提交
-  - [X] pandora_actions/test/field/task_detail/task_detail_controller_test.dart::内容已写入但刷新失败，重读后无差异：按已保存收尾
-  - [X] pandora_actions/test/api_field/task_detail_api_test.dart::编辑内容 2xx 但响应无法解析：标明写入已发生且不再发写请求
-  - [X] pandora_actions/test/api_field/task_detail_api_test.dart::重新提交 2xx 但响应无法解析：标明写入已发生且不再发关联人请求
-- Assertion scope: 页面断言“部分操作已完成”而非“数据没有变更”，草稿保留，`resubmit` 只一次；控制器断言无法刷新基线时拒绝重复写入，能重读且无差异时按已保存收尾；API 断言 2xx 后解析失败仍标记 `partialSaved` 且不再发关联人请求。
-- Coverage note: 页面用例用注入 `partialSaved` 失败和失败读取构造；API 用例覆盖真实响应解析失败分支。
+  - [ ] pandora_actions/test/field/task_detail/task_detail_page_test.dart::分阶段写入结果展示
+- Assertion scope: 计划断言：页面提示该写入已经发生，不显示“数据没有变更”，也不把尚未核实的关联人状态说成已更新
 
 #### Scenario: 已关闭任务没有编辑入口
 
 - Test/check:
-  - [X] pandora_actions/test/field/task_detail/task_detail_page_test.dart::已完成任务不提供审核重提或终止，不常驻重复规则说明
-  - [X] pandora_actions/test/field/task_detail/task_detail_controller_test.dart::已关闭任务不能进入编辑，也不能提交内容或关系变更
-  - [X] pandora_actions/test/field/task_detail/task_detail_time_and_limits_test.dart::过期编辑提交被服务端拒绝时保留详情并提示刷新
-  - [X] pandora_actions/test/field/task_detail/task_detail_page_test.dart::服务端校验失败：字段错误展示且草稿保留
-- Assertion scope: 已关闭页面没有一般编辑、重提、审核、终止入口；控制器对关闭状态直接拒绝内容/关联人写入；新用例模拟页面停留在旧“进行中”草稿而服务端已关闭任务，提交被状态冲突拒绝后保留原详情与草稿、显示可行动提示且不退出详情；通用字段错误用例补充服务端校验失败的字段呈现。
-- Coverage note: 已关闭页面本身没有写入口；过期编辑的写拒绝由状态冲突用例覆盖。未构造“关闭页面主动向服务端发写”的伪路径，因为该入口按规格不存在。
+  - [ ] pandora_actions/test/field/task_detail/task_detail_page_test.dart::分阶段写入结果展示
+- Assertion scope: 计划断言：只呈现真实状态与只读内容，不提供一般编辑、重提、审核、终止或关联人修改入口；服务端拒绝写请求时如实提示
 
 ### Requirement: 详情返回进入它的来源页面
 
@@ -396,61 +379,25 @@ Spec: [spec.md](spec.md)
 - Assertion scope: 取消勾选后提交 `allDay=false` 且时刻与勾选前一致；默认非全天创建流程仍使用整合日期时间入口并提交完整时分。
 - Coverage note: 覆盖默认/取消两条非全天路径。
 
-### Requirement: 删除入口按任务状态给出
-
-#### Scenario: 待审核详情没有删除入口
-
-- Test/check:
-  - [X] pandora_actions/test/field/task_detail/task_detail_page_test.dart::待审核与已驳回不提供删除入口，进行中与已完成保留
-  - [X] pandora_actions/test/field/task_detail/task_close_review_test.dart::待验收仅上级可审核，通过关闭、驳回恢复进行中
-- Assertion scope: 待审核创建者页面没有“删除任务”；待关闭待处理时同样没有删除入口。
-- Coverage note: 删除矩阵按状态逐项断言，待关闭另由关闭审核用例覆盖。
-
-#### Scenario: 已驳回详情没有删除入口
-
-- Test/check:
-  - [X] pandora_actions/test/field/task_detail/task_detail_page_test.dart::待审核与已驳回不提供删除入口，进行中与已完成保留
-- Assertion scope: 已驳回创建者页面只有“修改并重新提交”，没有“删除任务”。
-- Coverage note: 同一用例还断言进行中/已关闭保留删除入口。
-
-#### Scenario: 进行中与已关闭仍可删除
-
-- Test/check:
-  - [X] pandora_actions/test/field/task_detail/task_detail_page_test.dart::待审核与已驳回不提供删除入口，进行中与已完成保留
-  - [X] pandora_actions/test/field/task_detail/task_detail_time_and_limits_test.dart::确认删除后调用删除接口并离开详情
-- Assertion scope: 进行中、已完成创建者页面都出现“删除任务”；进行中确认用例只调用删除接口，成功后按来源合同离开详情。
-- Coverage note: 状态矩阵只核对进行中/已完成可见删除入口；点击确认成功并离开详情的用例仅构造进行中，已完成的完整删除交互尚无直接断言。
-
-#### Scenario: 服务端状态冲突不当作删除成功
-
-- Test/check:
-  - [X] pandora_actions/test/field/task_detail/task_detail_page_test.dart::服务端状态冲突不把详情当作已删除
-  - [X] pandora_actions/test/field/task_detail/task_detail_time_and_limits_test.dart::删除被服务端状态冲突拒绝时保留详情并提示无法删除
-- Assertion scope: 冲突时页面保留任务名称与详情、不离开页面、不把任务当已删除；新用例进一步断言显示“操作未完成”和无法删除的具体提示，且 `deleted` 仍为 false。
-- Coverage note: 旧用例覆盖不离开页面，新用例补齐用户可见的失败提示。
-
 ### Requirement: 展示关闭申请与审核动作
 
 #### Scenario: 创建者申请关闭
 
 - Test/check:
-  - [X] pandora_actions/test/field/task_detail/task_detail_page_test.dart::确认对话框：取消不产生请求；确认后待验收且不记录完成时间
-- Assertion scope: 取消不产生请求；确认后只调用 `terminate`，页面显示待验收，不显示完成时间。
-- Coverage note: 同一用例覆盖取消与确认两个分支。
-
-#### Scenario: 上级审核关闭申请
-
-- Test/check:
-  - [X] pandora_actions/test/field/task_detail/task_close_review_test.dart::待验收仅上级可审核，通过关闭、驳回恢复进行中
-- Assertion scope: 待验收仅严格上级出现接受/驳回；接受后状态 closed 且记录完成时间；驳回后状态 ongoing 且无完成时间；成功提示与结果一致。
-- Coverage note: 创建者视角同时断言没有审核、删除、编辑或申请关闭入口。
+  - [ ] pandora_actions/test/field/task_detail/task_close_review_test.dart::负责人申请与唯一审核人处理
+- Assertion scope: 计划断言：展示待验收且不显示完成时间，提示等待当前审核人
 
 #### Scenario: 最高层创建者直接完成
 
 - Test/check:
-  - [X] pandora_actions/test/field/task_detail/task_detail_page_test.dart::已完成任务不提供审核重提或终止，不常驻重复规则说明
-- Assertion scope: 注入 closed 响应后的页面显示已完成/完成时间，不显示验收、重提、审核、编辑或重复规则提示。
-- Coverage note: 没有从最高层进行中任务点击验收到直接完成的交互用例，未断言该次成功提示不称等待上级审核。此用例只覆盖已完成结果的静态呈现。
+  - [ ] pandora_actions/test/field/task_detail/task_close_review_test.dart::负责人申请与唯一审核人处理
+- Assertion scope: 计划断言：显示已完成及完成时间，不提示仍需上级审核
+
+#### Scenario: 上级审核关闭申请
+
+- Test/check:
+  - [ ] pandora_actions/test/field/task_detail/task_close_review_test.dart::负责人申请与唯一审核人处理
+- Assertion scope: 计划断言：如实显示已完成或进行中，反馈与实际结果一致
 
 ### Requirement: 新建任务表单提供初始标签选择
 
@@ -503,80 +450,58 @@ Spec: [spec.md](spec.md)
 #### Scenario: 服务端投影为有权
 
 - Test/check:
-  - [X] pandora_actions/test/api_field/task_detail_api_test.dart::审核资格只消费服务端投影且不扫描组织目录
-  - [X] pandora_actions/test/api_field/task_detail_api_test.dart::关闭申请通过生成 DTO 解码并审核：true
-  - [X] pandora_actions/test/api_field/task_detail_api_test.dart::关闭申请通过生成 DTO 解码并审核：false
-  - [X] pandora_actions/test/field/task_detail/task_detail_page_test.dart::严格上级接受后进行中，并给出成功文字
-  - [X] pandora_actions/test/field/task_detail/task_detail_page_test.dart::严格上级驳回后转为已驳回，不显示完成时间
-  - [X] pandora_actions/test/field/task_detail/task_close_review_test.dart::待验收仅上级可审核，通过关闭、驳回恢复进行中
-- Assertion scope: accept 遍历 true、false；待审核 API 用例断言 `reviewEligible=true` 时角色为严格上级、接受与驳回都在动作集合，且没有部门/团队/成员/用户关系或 `/api/users` 集合扫描；待关闭 API 用例断言接受/驳回动作；页面用例断言接受/驳回按钮及状态结果。
-- Coverage note: 页面用例使用假仓储的 `viewerRole.strictSuperior`，不经过真实 API 投影；API 用例覆盖投影解码与禁止扫描。两类合起来覆盖场景，但没有单条“真实 API + 页面渲染”的端到端用例。
+  - [ ] pandora_actions/test/field/task_detail/task_detail_controller_test.dart::唯一审核人自审与归档只读
+- Assertion scope: 计划断言：显示接受与驳回动作，即使查看者就是当前负责人；不调用部门、团队、成员或人员目录接口
 
 #### Scenario: 投影为无权或字段缺失
 
 - Test/check:
-  - [X] pandora_actions/test/api_field/task_detail_api_test.dart::审核投影为 false 或缺失时详情可读且无审核动作
-  - [X] pandora_actions/test/field/task_detail/task_detail_page_test.dart::投影不可审核时仍展示详情且不显示无权限提示
-- Assertion scope: API 用例在 false 与缺失两种响应下保留任务名称、状态“待审核”和详情正文，动作集合为空；页面用例断言详情仍展示、不显示接受/驳回、“无权限”提示或自动免审。
-- Coverage note: false/缺失路径直接覆盖；旧服务端字段缺失与 false 在同一 API 用例中覆盖。
+  - [ ] pandora_actions/test/field/task_detail/task_detail_controller_test.dart::唯一审核人自审与归档只读
+- Assertion scope: 计划断言：不显示接受与驳回动作，任务详情内容照常展示；不尝试旧端点、旧缓存或客户端职位推断
 
 #### Scenario: 本人和不可审核状态不显示审核
 
 - Test/check:
-  - [X] pandora_actions/test/api_field/task_detail_api_test.dart::本人和不可审核状态不显示审核动作
-- Assertion scope: 创建者本人收到 true 时角色仍为 creator，动作集合恰为 `{edit}`；进行中、已驳回、已关闭收到 true 时都不出现接受/驳回。
-- Coverage note: 模型动作矩阵已有 `task_detail_models_test`；本用例补充 API 投影与身份/状态组合。
+  - [ ] pandora_actions/test/field/task_detail/task_detail_controller_test.dart::唯一审核人自审与归档只读
+- Assertion scope: 计划断言：不显示接受或驳回动作，不把较高职位、历史审核身份或关联人当作审核资格
 
 #### Scenario: 服务端拒绝审核
 
 - Test/check:
-  - [X] pandora_actions/test/field/task_detail/task_detail_controller_test.dart::动作失败提示可被消费，不残留
-  - [X] pandora_actions/test/field/task_detail/task_detail_page_test.dart::并发冲突：接受失败后状态仍是待审核并提示刷新
-- Assertion scope: 控制器断言接受失败后失败对象存在且可清除；页面断言接受冲突后状态仍为待审核并显示刷新提示。
-- Coverage note: 既有用例使用假仓储严格上级视图，不经过真实 API 投影；投影解码由 API 用例覆盖，服务端授权由 `backend--task` 的 `TaskServiceTest` 覆盖。
+  - [ ] pandora_actions/test/field/task_detail/task_detail_controller_test.dart::唯一审核人自审与归档只读
+- Assertion scope: 计划断言：给出可行动失败提示，不把客户端投影当作授权或成功
 
 #### Scenario: 组织范围读取失败仍展示详情
 
 - Test/check:
-  - [X] pandora_actions/test/api_field/task_detail_api_test.dart::审核投影为 false 或缺失时详情可读且无审核动作
-  - [X] pandora_actions/test/field/task_detail/task_detail_page_test.dart::投影不可审核时仍展示详情且不显示无权限提示
-  - [X] pandora_server/src/com/pandora/server/tests/OrganizationAccessEndToEndMysqlTest.java::associationWithoutReviewScopeKeepsDetailButHidesReview
-  - [X] pandora_server/src/com/pandora/server/tests/OrganizationAccessEndToEndMysqlTest.java::taskReadsAndReviewsUseProductionOrganizationScope
-- Assertion scope: 前端 API 层在 false/缺失投影时仍解码名称、状态“待审核”和详情正文，动作集合为空；页面层仍展示任务，不显示接受/驳回、“无权限”提示，状态保持待审核。真实 MySQL E2E 断言：组织外团队/部门关联或撤销团队成员关系后详情仍可读但 `reviewEligible=false`；可见待审核非本人任务为 true；本人、进行中/免审任务为 false；审核前 true、审核后 false。
-- Coverage note: 客户端已不读取组织接口；`backend--task` 的投影用例覆盖真实 `canReview`。MySQL E2E 覆盖组织事实缺失（撤销团队关系）、范围拒绝（同部门其他团队/其他部门）与 true/false。**数据库/查询异常没有注入模拟，也不在“详情仍可用”的保证内，按既有服务端错误处理**；旧归档的“不可用”措辞保留为历史记录，不修改其 review 结论。
+  - [ ] pandora_actions/test/field/task_detail/task_detail_controller_test.dart::唯一审核人自审与归档只读
+- Assertion scope: 计划断言：任务详情仍展示真实内容与状态；不显示接受或驳回动作，不显示无权限提示，不把失败当作有权或把任务改成免审核
 
 ### Requirement: 通知来源详情绑定原请求轮次与处理记录
 
 #### Scenario: 从当前请求通知执行同意
 
 - Test/check:
-  - [X] pandora_actions/test/field/notifications/notification_task_request_test.dart::从当前审核请求同意时绑定原请求轮次并展示真实处理结果
-  - [X] pandora_server/src/com/pandora/server/tests/NotificationMysqlTest.java::readingOneRecipientDoesNotReadOthersAndOrdinaryReviewClosesSharedRequest
-- Assertion scope: 前端用例从 `TASK_REVIEW_REQUESTED`、`canProcess=true`、`requestNotificationId=88` 的通知进入待审核详情，显示既有接受/驳回；点击接受后断言 `reviewRequest('71', 88, true)`，没有调用普通 `acceptTask`，且页面展示服务端处理人、处理时间与“审核通过”结果。服务端用例断言普通审核结案共享请求并保留真实处理人。
-- Coverage note: 前端用例使用注入通知/任务端口，不经过真实 HTTP；服务端 MySQL 用例覆盖共享请求结案，二者分工覆盖轮次绑定与处理记录。
+  - [ ] pandora_actions/test/field/task_detail/task_detail_controller_test.dart::当前审核人轮次与旧请求隔离
+- Assertion scope: 计划断言：使用既有审核操作区和确认交互，提交绑定原请求轮次；成功后展示服务端确认的处理人、时间及结果，不通过阅读通知模拟审核成功
 
 #### Scenario: 旧请求页面遇到新轮次
 
 - Test/check:
-  - [X] pandora_actions/test/field/notifications/notification_task_request_test.dart::旧请求页面提交不处理新轮次，刷新后显示旧请求结果并移除审核动作
-- Assertion scope: 初始旧通知为开放请求；提交前其他人已处理而任务仍处于新待审核轮次，旧通知变为 `canProcess=false` 且已处理。点击接受后断言没有调用 `reviewRequest`（不擅自换用新轮次）、没有假成功、页面刷新显示旧请求的处理人、处理时间与“审核通过”结果并移除接受/驳回。
-- Coverage note: 通过“旧通知已处理 + 任务仍待审核”的端口组合模拟新一轮；未构造真实并发时序。
+  - [ ] pandora_actions/test/field/task_detail/task_detail_controller_test.dart::当前审核人轮次与旧请求隔离
+- Assertion scope: 计划断言：旧页面提交不会处理新轮次；冲突后重取通知与任务，显示旧请求结果并移除对应审核动作，不擅自换用新轮次重试
 
 #### Scenario: 并发处理结果刷新
 
 - Test/check:
-  - [X] pandora_actions/test/field/notifications/notification_task_request_test.dart::并发处理冲突后刷新显示他人处理结果且不标记已读
-  - [X] pandora_server/src/com/pandora/server/tests/NotificationMysqlTest.java::readingOneRecipientDoesNotReadOthersAndOrdinaryReviewClosesSharedRequest
-- Assertion scope: 前端用例让 `reviewRequest(71, 88, true)` 返回状态冲突，同时通知被另一人处理；断言没有本人成功提示、刷新后显示“另一位审核人”的处理结果、审核动作移除，且没有调用 `markRead`。服务端用例断言另一收件人仍保持未读、共享请求只结案一次。
-- Coverage note: “不清除其他收件人的未读”由前端不调用 `markRead` 与服务端 MySQL 未读断言共同覆盖；通知来源返回链由 `home_review_entry_test` 覆盖。
+  - [ ] pandora_actions/test/field/task_detail/task_detail_controller_test.dart::当前审核人轮次与旧请求隔离
+- Assertion scope: 计划断言：页面不显示本人的假成功，也不清除其他收件人未读；刷新显示真实处理人和结果，可按通知来源返回
 
 #### Scenario: 普通详情入口仍可处理
 
 - Test/check:
-  - [X] pandora_actions/test/field/task_detail/task_detail_controller_test.dart::严格上级接受：状态由服务端结果更新为进行中
-  - [X] pandora_server/src/com/pandora/server/tests/NotificationMysqlTest.java::readingOneRecipientDoesNotReadOthersAndOrdinaryReviewClosesSharedRequest
-- Assertion scope: 普通详情接受由服务端状态更新为进行中；普通审核也结案共享通知，不要求先取得历史通知收件关系。
-- Coverage note: 普通详情不经过 `NotificationTaskRepository`，由既有控制器与后端用例覆盖。
+  - [ ] pandora_actions/test/field/task_detail/task_detail_controller_test.dart::当前审核人轮次与旧请求隔离
+- Assertion scope: 计划断言：沿用既有业务操作并由服务端结案对应通知；不强迫其先取得历史通知收件关系
 
 ### Requirement: 查看型来源不升级为审核入口
 
@@ -594,10 +519,8 @@ Spec: [spec.md](spec.md)
 #### Scenario: 新建与编辑共享交互
 
 - Test/check:
-  - [X] pandora_actions/test/field/task_detail/task_detail_page_test.dart::关联人：只读展示与编辑态移除、浮层选择（真实交互）
-  - [X] pandora_actions/test/field/task_detail/task_create_page_test.dart::新建任务页提交生成真实领域草稿并回到详情回调
-- Assertion scope: 详情编辑移除李二后通过共享选择器勾回并确认，人员重新出现；创建页只验证空关联人草稿随 create 提交。
-- Coverage note: 未覆盖创建页非空已选标签、跨团队选择/取消回写；详情用例只核对单人移除与确认选回，不能证明完整共享交互矩阵。
+  - [ ] pandora_actions/test/field/task_detail/task_detail_page_test.dart::关联人只读与负责人替换
+- Assertion scope: 计划断言：现有草稿人员以标签保留，确认后回写草稿，取消不产生变更；有效关联人打开详情时只读，无选择入口
 
 ### Requirement: 详情返回保留来源栈与登记来源
 
@@ -655,3 +578,128 @@ Spec: [spec.md](spec.md)
   - [X] pandora_actions/test/field/task_detail/task_detail_controller_test.dart::已驳回任务仅改关联人：只保存关系，不重新提交
   - [X] pandora_actions/test/field/task_detail/task_detail_controller_test.dart::重新提交后按服务端判定进入待审核（编辑没有绕过审核）
 - Assertion scope: 编辑/重提表单提交内容修改不被「至少一个关联人」拦截，关联人仍由独立的关联管理入口维护，不被内容提交连带改写。
+### Requirement: 任务完成沿用验收且无独立删除入口
+
+#### Scenario: 待审核详情没有删除入口
+
+- Test/check:
+  - [X] pandora_actions/test/field/task_detail/task_detail_page_test.dart::任务完成无独立删除入口
+- Assertion scope: 计划断言：操作区只有一般编辑，没有「删除任务」，也没有等价删除入口
+
+- Coverage note: 已实现并运行 `task_detail_page_test.dart::任务完成无独立删除入口`；四种状态均无「删除任务」按钮。
+
+#### Scenario: 已驳回详情没有删除入口
+
+- Test/check:
+  - [X] pandora_actions/test/field/task_detail/task_detail_page_test.dart::任务完成无独立删除入口
+- Assertion scope: 计划断言：操作区只有修改并重新提交，没有「删除任务」
+
+- Coverage note: 已实现并运行 `task_detail_page_test.dart::任务完成无独立删除入口`；四种状态均无「删除任务」按钮。
+
+#### Scenario: 进行中申请验收而已完成只读
+
+- Test/check:
+  - [X] pandora_actions/test/field/task_detail/task_detail_page_test.dart::任务完成无独立删除入口
+- Assertion scope: 计划断言：进行中只提供既有申请验收动作；已完成只读，两个页面均无独立删除入口，不调用独立删除接口
+
+- Coverage note: 已实现并运行 `task_detail_page_test.dart::任务完成无独立删除入口`；四种状态均无「删除任务」按钮。
+
+#### Scenario: 状态冲突不当作任务消失
+
+- Test/check:
+  - [ ] pandora_actions/test/field/task_detail/task_detail_page_test.dart::任务完成无独立删除入口
+- Assertion scope: 计划断言：保留当前详情并刷新真实状态，不把任务当作已删除或移出列表
+
+- Coverage note: 独立删除接口已从控制器、仓储与页面移除，不再存在「删除被状态冲突拒绝」的路径；本场景保留为 `[ ]`，待确认是否需要以只读展示覆盖。
+
+### Requirement: 新建任务选择固定所属部门
+
+#### Scenario: 普通创建人使用本人部门
+
+- Test/check:
+  - [ ] pandora_actions/test/field/task_detail/task_create_page_test.dart::部门固定与负责人默认为创建人
+- Assertion scope: 计划断言：所属部门显示本人当前部门且只读，提交 `departmentId` 与本人部门一致并成功创建，负责人自动为创建人
+
+#### Scenario: 顶层创建人显式选择
+
+- Test/check:
+  - [ ] pandora_actions/test/field/task_detail/task_create_page_test.dart::部门固定与负责人默认为创建人
+- Assertion scope: 计划断言：提供有效部门选择器且必填，以 `departmentId` 提交；未选择或值为 null 时不允许提交，创建/派发都须提交该部门；不能选择负责人
+
+#### Scenario: 无部门普通人员不能提交
+
+- Test/check:
+  - [ ] pandora_actions/test/field/task_detail/task_create_page_test.dart::部门固定与负责人默认为创建人
+- Assertion scope: 计划断言：页面提示先分配部门并禁用创建/派发提交，不发送相关请求；不能通过填写 departmentId 绕过，直接请求仍被服务端拒绝
+
+#### Scenario: 旧负责人或部门载荷拒绝
+
+- Test/check:
+  - [ ] pandora_actions/test/field/task_detail/task_create_page_test.dart::部门固定与负责人默认为创建人
+- Assertion scope: 计划断言：服务端返回 400，页面显示字段错误并保留草稿；不静默丢弃、不重试旧接口
+- Coverage note: 本次新增/改写的断言；计划扩展现有测试类或新增同名方法，方法/断言尚未实现，映射保持 [ ] 待确认，不声称已存在、已确认或已通过。
+
+#### Scenario: 不调用旧归属接口
+
+- Test/check:
+  - [ ] pandora_actions/test/field/task_detail/task_create_page_test.dart::部门固定与负责人默认为创建人
+- Assertion scope: 计划断言：只调用任务与用户列表新契约，不调用 `/api/user-departments`、`/api/users/{userId}/teams` 或团队关系写接口
+- Coverage note: 本次新增/改写的断言；计划扩展现有测试类或新增同名方法，方法/断言尚未实现，映射保持 [ ] 待确认，不声称已存在、已确认或已通过。
+
+### Requirement: 归档任务详情只读
+
+#### Scenario: 管理员只读查看归档任务
+
+- Test/check:
+  - [ ] pandora_actions/test/field/task_detail/task_detail_page_test.dart::归档任务只读
+- Assertion scope: 计划断言：通过管理员独立归档只读查询显示完整历史与状态，不调用普通任务 getter、不执行任何自动工作，不显示写操作或顺延结果
+
+#### Scenario: 非管理员被拒
+
+- Test/check:
+  - [ ] pandora_actions/test/field/task_detail/task_detail_page_test.dart::归档任务只读
+- Assertion scope: 计划断言：显示无权/归档只读说明，不返回任务正文、名称或关联人
+
+#### Scenario: 旧操作入口消失
+
+- Test/check:
+  - [ ] pandora_actions/test/field/task_detail/task_detail_page_test.dart::归档任务只读
+- Assertion scope: 计划断言：审核、验收、删除、关联人、标签、编辑与转交负责人入口均不出现，直接请求也被服务端拒绝
+
+### Requirement: 当前负责人展示与无人工转交
+
+#### Scenario: 展示当前负责人
+
+- Test/check:
+  - [ ] pandora_actions/test/field/task_detail/task_detail_page_test.dart::当前负责人只读与操作边界
+  - [ ] pandora_actions/test/field/task_detail/task_detail_controller_test.dart::顺延后刷新与无转交
+- Assertion scope: 计划断言：当前负责人作为只读字段展示，历史创建人若展示不获得任何操作资格
+
+#### Scenario: 顺延后详情刷新
+
+- Test/check:
+  - [ ] pandora_actions/test/field/task_detail/task_detail_page_test.dart::当前负责人只读与操作边界
+  - [ ] pandora_actions/test/field/task_detail/task_detail_controller_test.dart::顺延后刷新与无转交
+- Assertion scope: 计划断言：负责人显示服务端新值，旧负责人失去编辑/审核/删除入口，任务状态与历史不变
+
+#### Scenario: 无人工转交入口
+
+- Test/check:
+  - [ ] pandora_actions/test/field/task_detail/task_detail_page_test.dart::当前负责人只读与操作边界
+  - [ ] pandora_actions/test/field/task_detail/task_detail_controller_test.dart::顺延后刷新与无转交
+- Assertion scope: 计划断言：不存在修改/选择/转交负责人的控件或接口调用；负责人仅由系统顺延
+
+#### Scenario: 旧创建人无操作
+
+- Test/check:
+  - [ ] pandora_actions/test/field/task_detail/task_detail_page_test.dart::当前负责人只读与操作边界
+  - [ ] pandora_actions/test/field/task_detail/task_detail_controller_test.dart::顺延后刷新与无转交
+- Assertion scope: 计划断言：若服务端不授权查看则显示无权；即使通过当前组织锚点可查看，也不出现编辑、重提、验收、审核或删除动作
+
+#### Scenario: 已完成负责人保持完成时值
+
+- Test/check:
+  - [ ] pandora_actions/test/field/task_detail/task_detail_page_test.dart::已完成任务负责人固定且只读
+- Assertion scope: 计划断言：仍显示完成时负责人，页面只读；无权人员按既有权限被拒绝，不把保留负责人当作授权
+
+- Coverage note: 计划方法与本轮修正规则对应，尚未实现；实现时核对完整前置与断言。

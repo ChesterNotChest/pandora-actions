@@ -9,8 +9,9 @@ Spec: [spec.md](spec.md)
 #### Scenario: 请求和结果按时间混排
 
 - Test/check:
-  - [X] pandora_actions/test/field/notifications/notification_list_state_test.dart::请求、关闭请求与结果按服务端时间混排且不使用旧任务三列表格
-- Assertion scope: 审核请求、关闭请求和审核结果的标题、摘要与状态按仓库返回的服务端时间顺序垂直排列；列表不出现旧任务总表的“名字/标签/关联人”表头，也不把结果通知改写成待处理。
+  - [ ] pandora_actions/test/field/notifications/notification_pages_test.dart::requestOnlyInboxUsesExistingInterfaces
+- Assertion scope: 计划断言：仅展示服务端通过资源权限与事件细筛返回的本人通知，按时间顺序混排并显示对应标题与摘要，不套用任务总表布局，不额外通过推送或旁路补入条目
+- Coverage note: 计划方法，尚未实现；请求既有接口，顺序正确，无推送订阅、平行查询或旧缓存补入。
 
 #### Scenario: 空与失败不同
 
@@ -51,29 +52,32 @@ Spec: [spec.md](spec.md)
 #### Scenario: 从审核请求进入处理
 
 - Test/check:
-  - [X] pandora_actions/test/field/notifications/notification_processing_test.dart::开放审核请求前往处理先进入任务详情再显示既有审核动作
-- Assertion scope: 详情只有“前往处理”，没有接受/驳回或一键审核；点击后实际路由到 `/task/71?notificationId=101`，真实任务详情显示既有接受/驳回操作区，并只读取服务端任务一次。
+  - [ ] pandora_actions/test/field/notifications/notification_processing_test.dart::当前审核人处理入口
+- Assertion scope: 计划断言：先进入该通知对应任务详情，再在既有操作区同意或驳回；通知详情自身没有一键审核或绕过确认的隐藏动作
 
 #### Scenario: 仅失去处理权
 
 - Test/check:
-  - [X] pandora_actions/test/field/notifications/notification_processing_test.dart::仅失去处理权时按钮改为查看任务且目标页不显示审核动作
-- Assertion scope: 仍有查看权但 canProcess=false 时通知正文可读，按钮为“查看任务”而非“前往处理”；进入任务详情后即使服务端原任务视图为严格上级，页面也不显示接受/驳回，证明未沿用投递时的处理资格。
+  - [ ] pandora_actions/test/field/notifications/notification_processing_test.dart::当前审核人处理入口
+- Assertion scope: 计划断言：仅当仍满足该事件当前收件条件时可读通知并显示查看任务；不再符合事件候选时移出通知集合，不能只凭任务可见保留旧请求
 
-### Requirement: 历史失权与目标不可用显示脱敏占位
+### Requirement: 通知失权沿用当前权限判断
 
 #### Scenario: 已阅读时权限被撤销
 
 - Test/check:
-  - [X] pandora_actions/test/field/notifications/notification_pages_test.dart::refresh after permission loss removes cached content and target button
-- Assertion scope: 刷新撤权后去掉旧正文，显示中性占位并禁用目标按钮。
+  - [ ] pandora_actions/test/field/notifications/notification_pages_test.dart::通知有效资格刷新与脱敏
+- Assertion scope: 计划断言：该条移出当前列表并清除旧正文，详情按权限拒绝，只给通用失败反馈，不展示额外脱敏通知记录
+
+- Coverage note: 计划方法与本轮修正规则对应，尚未实现；实现时核对完整前置与断言。
 
 #### Scenario: 目标删除
 
 - Test/check:
-  - [X] pandora_server/src/com/pandora/server/tests/NotificationApiMysqlTest.java::processedMaskedAndMissingTargetsRemainUnreadUntilPersonalRead
-  - [X] pandora_actions/test/field/notifications/notification_list_state_test.dart::目标已删除时列表和详情使用不可用占位且禁用跳转
-- Assertion scope: 后端目标删除返回不可用脱敏响应并保留历史关系/未读；前端列表与详情只显示“相关内容已不可用”，不出现旧任务名或目标入口，详情快捷按钮禁用。
+  - [ ] pandora_actions/test/field/notifications/notification_pages_test.dart::通知有效资格刷新与脱敏
+- Assertion scope: 计划断言：按服务端共用权限结果移除或拒绝，不基于管理员/非管理员身份另造通知访问入口；任务完成不视为目标消失
+
+- Coverage note: 计划方法与本轮修正规则对应，尚未实现；实现时核对完整前置与断言。
 
 ### Requirement: 会话与返回刷新保持通知上下文
 
@@ -119,9 +123,9 @@ Spec: [spec.md](spec.md)
 #### Scenario: 不同时间和读态
 
 - Test/check:
-  - [X] pandora_actions/test/field/notifications/notification_pages_test.dart::relative notification time boundaries
-  - [X] pandora_actions/test/field/notifications/notification_pages_test.dart::processed unread request stays gray with red dot at large text size
-- Assertion scope: 相对时间边界与未来时间钳制，已处理未读仍灰色带红点。
+  - [ ] pandora_actions/test/field/notifications/notification_pages_test.dart::当前有效集合分隔行与组合筛选
+  - [ ] pandora_actions/test/field/notifications/notification_list_state_test.dart::筛选刷新保读态与个人删除
+- Assertion scope: 计划断言：在服务端返回的当前可见通知集合内，仅本人关系 `read_at` 为空的条目显示红点；右侧显示刚刚或几分钟/小时/天/月/年前，详情仍有精确时间；已处理未读可同时灰色并有红点，失权或关系无效条目不由旧缓存恢复
 
 #### Scenario: 窄屏与筛选返回
 
@@ -168,8 +172,38 @@ Spec: [spec.md](spec.md)
 #### Scenario: 失权结果通知不泄露任务
 
 - Test/check:
-  - [X] pandora_server/src/com/pandora/server/tests/TaskNotificationServiceTest.java::historicalRelationPersistsButAllTargetAndPeopleFieldsAreMasked
-  - [X] pandora_server/src/com/pandora/server/tests/TaskAutomaticApprovalNotificationTest.java::historicalResultBodiesUseUnifiedMessagesInListAndDetail
-  - [X] pandora_server/src/com/pandora/server/tests/NotificationMysqlTest.java::automaticManualAndLegacyResultsPreserveRealProcessorMetadata
-  - [X] pandora_actions/test/field/notifications/notification_result_copy_test.dart::masked result messages never restore the task name
-- Assertion scope: 后端失权响应隐藏正文/名称/人员；前端列表与详情仅显示中性说明且无目标入口。
+  - [ ] pandora_actions/test/field/notifications/notification_list_state_test.dart::通知结果失权不返回脱敏详情
+- Assertion scope: 计划断言：从当前集合移除并拒绝详情读取，不另提供脱敏通知记录，不显示旧名称或从旧正文恢复任务名称
+- Coverage note: 计划方法，尚未实现；核对完成不构成独立删除及共用访问资格。
+
+### Requirement: 收件关系刷新后的通知展示
+
+#### Scenario: 新审核人看到既有事件
+
+- Test/check:
+  - [ ] pandora_actions/test/field/notifications/notification_task_request_test.dart::顺延后请求收件人与旧审核人移出
+- Assertion scope: 计划断言：下一次请求通知列表时出现对应事件，新关系的已读为空、处理状态按原事件真实展示；不出现重复条目，已存在关系的读态不重置
+
+#### Scenario: 刷新不重置已读
+
+- Test/check:
+  - [ ] pandora_actions/test/field/notifications/notification_task_request_test.dart::顺延后请求收件人与旧审核人移出
+- Assertion scope: 计划断言：本人读态、个人删除状态、共享处理人、处理时间与结果保持不变，不重新标为未读
+
+#### Scenario: 旧审核人移出列表
+
+- Test/check:
+  - [ ] pandora_actions/test/field/notifications/notification_task_request_test.dart::顺延后请求收件人与旧审核人移出
+- Assertion scope: 计划断言：该通知从当前列表、未读与处理入口移除，历史关系与已读时间仍保留，不伪造处理结果
+
+#### Scenario: 普通顺延补齐当前请求
+
+- Test/check:
+  - [ ] pandora_actions/test/field/notifications/notification_task_request_test.dart::顺延后请求收件人与旧审核人移出
+- Assertion scope: 计划断言：列表按刷新后的当前审核人显示可处理请求，已读与历史处理状态保留；旧负责人/旧审核人不出现处理入口
+
+#### Scenario: 归档不补投
+
+- Test/check:
+  - [ ] pandora_actions/test/field/notifications/notification_task_request_test.dart::顺延后请求收件人与旧审核人移出
+- Assertion scope: 计划断言：归档不新建事件或刷新收件关系；既有任务通知因普通 getter 不返回目标而从本次列表、未读与详情中排除，原通知关系与读态保留；管理员身份不使通知接口改用归档 getter

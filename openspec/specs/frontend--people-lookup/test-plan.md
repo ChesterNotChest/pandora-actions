@@ -11,22 +11,20 @@ Mapping only. Each concrete test/check locator has its own nested checkbox: `[X]
 #### Scenario: 部门直属成员
 
 - Test/check:
-  - [X] pandora_actions/test/shared/people_lookup_page_test.dart::departmentDirectMembersRemainVisible
-- Assertion scope: 部门“全部人员”仍包含未加入团队的直属成员，层级和同页去重不变。
+  - [ ] pandora_actions/test/shared/people_lookup_page_test.dart::单值组织与候选池根层
+- Assertion scope: 计划断言：通过部门全部人员仍可找到，不因没有团队而遗漏，也不伪造团队路径
 
 #### Scenario: 其他人员
 
 - Test/check:
-  - [X] pandora_actions/test/shared/people_lookup_api_repository_test.dart::其他人员只包含管理员创始人及无有效部门人员，部门关系失败不冒充无部门
-- Assertion scope: 根层其他人员只出现管理员、创始人及无有效部门关系人员；部门关系读取失败显示可重试错误，不返回错误的无部门集合。
+  - [ ] pandora_actions/test/shared/people_lookup_page_test.dart::单值组织与候选池根层
+- Assertion scope: 计划断言：管理员、创始人及无当前有效部门的在职人员可出现；候选池普通人员只按顶层直属展示，用户列表读取失败不冒充无部门或空列表
 
 #### Scenario: 多组织与同页去重
 
 - Test/check:
-  - [X] pandora_actions/test/shared/people_lookup_page_test.dart::逐级进入返回、限定候选去重、最底层点击人员不执行操作
-  - [X] pandora_actions/test/shared/people_lookup_api_repository_test.dart::真实请求逐级加载部门团队成员，按业务候选范围过滤并按id去重
-- Assertion scope: 页面测试确认同一列表重复 id 只显示一行、候选范围过滤、人员行点击不新增请求；API 测试确认成员摘要重复 `userId` 合并、`allowedPersonIds` 收窄候选。
-- Coverage note: 同一人跨组织/团队的真实归属展示仍缺直接用例；同页去重和候选过滤已覆盖。
+  - [ ] pandora_actions/test/shared/people_lookup_page_test.dart::单值组织与候选池根层
+- Assertion scope: 计划断言：只展示其当前单一部门/团队归属，同一列表只显示一条人员行；不读取旧关系行，也不伪造唯一归属
 
 #### Scenario: 未提供人员点击回调
 
@@ -37,16 +35,28 @@ Mapping only. Each concrete test/check locator has its own nested checkbox: `[X]
 #### Scenario: 提供人员点击回调
 
 - Test/check:
-  - [X] pandora_actions/test/shared/people_lookup_page_test.dart::onPersonTapFiresOnceWithLookupPerson
-- Assertion scope: 点击人员行只回调一次，参数 id/姓名/账号/职位正确；不弹选择结果、不改组织、页面位置保留。
+  - [ ] pandora_actions/test/shared/people_lookup_page_test.dart::单值组织与候选池根层
+- Assertion scope: 计划断言：只调用一次回调并传入该人员的 `LookupPerson`，不弹出选择结果、不提交组织变更或任务负责人变更，人员查找状态留在原层级
 
 #### Scenario: 回调不是授权范围
 
 - Test/check:
-  - [X] pandora_actions/test/shared/people_lookup_page_test.dart::allowedPersonIdsOnlyNarrowsCandidatesNotAuthorizes
-  - [X] pandora_actions/test/field/person_calendar/person_calendar_permission_test.dart::callbackPayloadAloneCannotAuthorizeTargetData
-- Assertion scope: 组件只把 `allowedPersonIds` 当候选过滤且回调不带授权；目标页在服务端 403 时整页拒绝，两个断言合起来覆盖“候选收窄不授予数据权限”。
+  - [ ] pandora_actions/test/shared/people_lookup_page_test.dart::单值组织与候选池根层
+- Assertion scope: 计划断言：它只过滤可见候选，不向回调或目标业务传递授权结论；任务维护、审核和结果通知仍由服务端当前事实决定
 
+#### Scenario: 不调用旧关系接口
+
+- Test/check:
+  - [ ] pandora_actions/test/shared/people_lookup_page_test.dart::单值组织与候选池根层
+- Assertion scope: 计划断言：只使用用户列表单值标识与部门/团队列表，不调用旧关系或成员接口；旧接口 404 不被 fallback 或缓存掩盖
+- Coverage note: 本次新增/改写的断言；计划扩展现有测试类或新增同名方法，方法/断言尚未实现，映射保持 [ ] 待确认，不声称已存在、已确认或已通过。
+
+#### Scenario: 归档与失效组织
+
+- Test/check:
+  - [ ] pandora_actions/test/shared/people_lookup_page_test.dart::单值组织与候选池根层
+- Assertion scope: 计划断言：该节点/人员不出现在当前有效组织结果；历史任务与审计不进入查找选择器
+- Coverage note: 本次新增/改写的断言；计划扩展现有测试类或新增同名方法，方法/断言尚未实现，映射保持 [ ] 待确认，不声称已存在、已确认或已通过。
 ### Requirement: 搜索与范围遵循来源权限
 
 #### Scenario: 按业务范围查找

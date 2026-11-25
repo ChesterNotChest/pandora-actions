@@ -172,24 +172,20 @@ Spec: [spec.md](spec.md)
 #### Scenario: 默认只读我的任务
 
 - Test/check:
-  - [X] pandora_actions/test/field/task_overview/task_overview_page_test.dart::普通列表固定我的任务，不提供范围或事件类型分类切换
-  - [X] pandora_actions/test/api_field/task_overview_api_test.dart::范围映射 mineOnly，默认我的任务，不发送已删除的事件类型参数
-  - [X] pandora_server/src/com/pandora/server/tests/TaskSearchSqliteTest.java::mineOnlyFiltersInSql
-- Assertion scope: 首次加载范围为我；请求带 `mineOnly=true` 且不发送已删除的 `eventType` 参数；页面不提供范围放宽入口；服务端 SQL 不返回下级创建且我未参与的任务。
+  - [ ] pandora_actions/test/field/task_overview/task_overview_page_test.dart::我的任务按负责人与有效关联过滤
+- Assertion scope: 计划断言：首次请求带 `mineOnly=true`，列表只出现本人当前负责或当前有效关联的未归档任务；下级创建且本人既非负责人也非关联人的任务、以及仅历史创建的任务不出现
 
 #### Scenario: 多页任务
 
 - Test/check:
-  - [X] pandora_actions/test/field/task_overview/task_overview_page_test.dart::分页失败重试原页，追加任务去重直至末页
-  - [X] pandora_server/src/com/pandora/server/tests/TaskSearchSqliteTest.java::rangeStatusAndPaginationShareOneSet
-- Assertion scope: 后续页沿用同一范围与筛选条件，不重复追加，末页后不再显示加载更多；服务端分页与 total 使用同一状态/日期谓词。
+  - [ ] pandora_actions/test/field/task_overview/task_overview_page_test.dart::我的任务按负责人与有效关联过滤
+- Assertion scope: 计划断言：后续页沿用同一组条件直到末页，无重复记录，总数与取页由服务端同一结果判定
 
 #### Scenario: 读取失败与权限失效
 
 - Test/check:
-  - [X] pandora_actions/test/field/task_overview/task_overview_page_test.dart::读取失败与空态区分，待审核重试保留条件
-  - [X] pandora_actions/test/api_field/task_overview_api_test.dart::无效分页不冒充空态，补充请求身份失效整页失败
-- Assertion scope: 失败显示失败与重试、不显示空态；重试保留状态与范围并从第 0 页读取；无效分页与 401 都抛失败而非空集合，未在客户端补人或改参数扩大权限。
+  - [ ] pandora_actions/test/field/task_overview/task_overview_page_test.dart::我的任务按负责人与有效关联过滤
+- Assertion scope: 计划断言：明确呈现失败并允许重试，不以空结果冒充成功，也不通过客户端扩大权限
 
 ### Requirement: 飞书字段数据表
 
@@ -292,3 +288,38 @@ Spec: [spec.md](spec.md)
 - Test/check:
   - [ ] pandora_actions/test/field/task_overview/task_personal_preferences_test.dart::pin stale context
 - Assertion scope: 用延迟写入切换关键词及状态筛选，断言同账号成功按当前条件重读第一页并可取消置顶、失败仍提示；切换repository账号实例后旧写入成功/失败均不刷新新账号或显示旧账号提示，旧列表读取响应不污染新列表
+### Requirement: 归档任务不进入员工端总表
+
+#### Scenario: 归档任务从总表消失
+
+- Test/check:
+  - [ ] pandora_actions/test/field/task_overview/task_overview_page_test.dart::归档任务排除与团队停用
+- Assertion scope: 计划断言：该任务不再出现在任何员工端列表、日历或首页集合，分页总数同步减少
+
+#### Scenario: 团队停用不改变总表
+
+- Test/check:
+  - [ ] pandora_actions/test/field/task_overview/task_overview_page_test.dart::归档任务排除与团队停用
+- Assertion scope: 计划断言：任务仍在员工端总表按原状态展示，不因团队成员变化被隐藏或归档
+
+#### Scenario: 旧链接不打开写入口
+
+- Test/check:
+  - [ ] pandora_actions/test/field/task_overview/task_overview_page_test.dart::归档任务排除与团队停用
+- Assertion scope: 计划断言：显示归档只读或无权说明，不显示编辑、审核、验收、删除或负责人转交入口
+
+### Requirement: 创建人与当前负责人分别筛选
+
+#### Scenario: 两种人物条件组合及分页
+
+- Test/check:
+  - [ ] pandora_actions/test/field/task_overview/task_overview_page_test.dart::创建人与负责人组合筛选沿用分页条件
+- Assertion scope: 计划断言：按历史创建人与当前负责人分别发送参数，同时选择则取交集，后续页沿用条件；任务归属与负责人均不改写
+- Coverage note: 计划方法，尚未实现；覆盖本场景的触发条件与结果断言。
+
+#### Scenario: 无权或归档任务不因筛选出现
+
+- Test/check:
+  - [ ] pandora_actions/test/field/task_overview/task_overview_page_test.dart::人物筛选不授予查看或归档访问
+- Assertion scope: 计划断言：服务端普通 getter 不返回该任务，前端不补入历史缓存，不因筛选扩大默认我的任务或普通可见集合
+- Coverage note: 计划方法，尚未实现；覆盖本场景的触发条件与结果断言。
