@@ -75,17 +75,17 @@ Spec: [spec.md](spec.md)
   - [X] pandora_actions/test/field/home/home_review_entry_test.dart::首页读取本人未读数，铃铛打开通知列表而非任务总表
   - [X] pandora_actions/test/field/home/home_layout_smoke_test.dart::light主题滚动每日事项后铃铛固定不遮挡
   - [X] pandora_actions/test/field/home/home_layout_smoke_test.dart::dark主题滚动每日事项后铃铛固定不遮挡
-  - [ ] pandora_actions/test/core/ui/header_visual_audit_test.dart::360x800 / 1.3 / light / 首页（无完整页眉，外壳带新建回调也不出加号）
-  - [ ] pandora_actions/test/core/ui/header_visual_audit_test.dart::360x800 / 1.3 / light / 首页（无完整页眉 + 空动作留白）
-  - [ ] pandora_actions/test/core/ui/header_visual_audit_test.dart::360x800 / 1.3 / dark / 首页（无完整页眉，外壳带新建回调也不出加号）
-  - [ ] pandora_actions/test/core/ui/header_visual_audit_test.dart::360x800 / 1.3 / dark / 首页（无完整页眉 + 空动作留白）
-  - [ ] pandora_actions/test/core/ui/header_visual_audit_test.dart::390x844 / 1.3 / light / 首页（无完整页眉，外壳带新建回调也不出加号）
-  - [ ] pandora_actions/test/core/ui/header_visual_audit_test.dart::390x844 / 1.3 / light / 首页（无完整页眉 + 空动作留白）
-  - [ ] pandora_actions/test/core/ui/header_visual_audit_test.dart::390x844 / 1.3 / dark / 首页（无完整页眉，外壳带新建回调也不出加号）
-  - [ ] pandora_actions/test/core/ui/header_visual_audit_test.dart::390x844 / 1.3 / dark / 首页（无完整页眉 + 空动作留白）
+  - [X] pandora_actions/test/core/ui/header_visual_audit_test.dart::360x800 / 1.3 / light / 首页（无完整页眉，外壳带新建回调也不出加号）
+  - [X] pandora_actions/test/core/ui/header_visual_audit_test.dart::360x800 / 1.3 / light / 首页（无完整页眉 + 空动作留白）
+  - [X] pandora_actions/test/core/ui/header_visual_audit_test.dart::360x800 / 1.3 / dark / 首页（无完整页眉，外壳带新建回调也不出加号）
+  - [X] pandora_actions/test/core/ui/header_visual_audit_test.dart::360x800 / 1.3 / dark / 首页（无完整页眉 + 空动作留白）
+  - [X] pandora_actions/test/core/ui/header_visual_audit_test.dart::390x844 / 1.3 / light / 首页（无完整页眉，外壳带新建回调也不出加号）
+  - [X] pandora_actions/test/core/ui/header_visual_audit_test.dart::390x844 / 1.3 / light / 首页（无完整页眉 + 空动作留白）
+  - [X] pandora_actions/test/core/ui/header_visual_audit_test.dart::390x844 / 1.3 / dark / 首页（无完整页眉，外壳带新建回调也不出加号）
+  - [X] pandora_actions/test/core/ui/header_visual_audit_test.dart::390x844 / 1.3 / dark / 首页（无完整页眉 + 空动作留白）
   - [X] pandora_actions/test/field/home/home_reference_geometry_test.dart::390x844 摘要卡标题单行且任务预览利用可用宽度
 - Assertion scope: 已列测试分别检查铃铛布局、最小触控区域、未读数读取和通知入口导航；摘要卡几何测试检查标题和预览布局。
-- Coverage note: 缺少单条用例同时验证滚动后点击铃铛；深色及不同尺寸下完整右侧位置与日期内容不重叠的覆盖仍需核对。
+- Coverage note: 缺少单条用例同时验证滚动后点击铃铛；360/390宽、1.3字号、浅深色页眉用例断言铃铛及日期区域的布局。
 
 #### Scenario: 未读数量边界
 

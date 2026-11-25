@@ -421,6 +421,14 @@ class TaskDetailBodyState extends State<TaskDetailBody> {
           TaskStatusChip(status: view.status),
           const SizedBox(height: AppSpace.xxs),
           OverflowText(
+            '所属部门：${view.departmentId ?? '未读取'}',
+            style: text.dense.copyWith(color: mutedInk),
+          ),
+          OverflowText(
+            '任务负责人：${view.responsible?.name ?? '未读取'}',
+            style: text.dense.copyWith(color: mutedInk),
+          ),
+          OverflowText(
             '创建者：${view.creator.name}',
             style: text.dense.copyWith(color: mutedInk),
             semanticsLabel: '创建者 ${view.creator.name}',

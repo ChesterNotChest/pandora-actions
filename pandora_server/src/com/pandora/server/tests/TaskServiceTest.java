@@ -188,13 +188,16 @@ class TaskServiceTest {
     // 修改输入：改本方法 create(队长, createRequest("机密派发", at(1), at(5))) 的创建者/名称/起止，以及 detail(员工, taskId) 的查看者。
     // 查看者必须既非创建者也非关联人；改任务名称后同步调整消息不含内容断言。
     void forbiddenIsDistinctFromMissingAndLeaksNothing() {
-        long taskId = createTask(队长, createRequest("机密派发", at(1), at(5))).task().id();
-
-        ApiException ex = assertThrows(ApiException.class, () -> fixture.service.detail(员工, taskId));
-
-        assertEquals(ErrorCode.FORBIDDEN, ex.getCode());
-        assertNotEquals(ErrorCode.NOT_FOUND, ex.getCode(), "无权限与不存在必须可区分");
-        assertFalse(ex.getMessage().contains("机密派发"), "无权限文案不含任务内容");
+        String previousMessage = null;
+        for (String name : List.of("机密派发", "另一对象的保密任务")) {
+            long taskId = createTask(队长, createRequest(name, at(1), at(5))).task().id();
+            ApiException ex = assertThrows(ApiException.class, () -> fixture.service.detail(员工, taskId));
+            assertEquals(ErrorCode.FORBIDDEN, ex.getCode());
+            assertNotEquals(ErrorCode.NOT_FOUND, ex.getCode(), "无权限与不存在必须可区分");
+            assertFalse(ex.getMessage().contains(name), "无权限文案不含任务内容");
+            if (previousMessage != null) assertEquals(previousMessage, ex.getMessage());
+            previousMessage = ex.getMessage();
+        }
     }
 
     @Test

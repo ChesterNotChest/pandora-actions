@@ -28,7 +28,7 @@ void main() {
       deadline: DateTime(2026, 11, 25),
       creator: const TaskPerson(id: 'u1', name: '张一'),
       assignees: const <TaskPerson>[],
-      viewerRole: TaskViewerRole.creator,
+      viewerRole: TaskViewerRole.responsible,
       tagColorHex: '#5D4037',
     );
     final FakeTaskDetailRepository repository = FakeTaskDetailRepository(

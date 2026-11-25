@@ -44,6 +44,7 @@ class TestJournalClock implements JournalClock {
 JournalEntry sampleEntry({
   String id = 'jrn-1',
   DateTime? businessDate,
+  DateTime? createdAt,
   String? body,
   String? worked,
   String? plan,
@@ -56,6 +57,13 @@ JournalEntry sampleEntry({
   return JournalEntry(
     id: id,
     businessDate: businessDate ?? journalTestBusinessDate,
+    createdAt:
+        createdAt ??
+        DateTime.utc(
+          (businessDate ?? journalTestBusinessDate).year,
+          (businessDate ?? journalTestBusinessDate).month,
+          (businessDate ?? journalTestBusinessDate).day,
+        ).subtract(const Duration(hours: 8)),
     body: resolvedBody,
     references: references,
     reportState: reportState,
@@ -201,11 +209,9 @@ class FakeJournalRepository
   JournalReportState reportStateAfterSave;
   String? reportMessageAfterSave;
 
-  /// 保存成功后写入并回传的创建时刻；为 null 时模拟旧接口不回传 `createdAt`。
-  ///
-  /// 生产服务端的保存响应与读取响应都带该字段，页面据此判定建后 24 小时窗口；
-  /// 默认 null 保持「缺少创建时刻 → 历史日期只读」的旧兼容路径。
+  /// 用例可指定首次保存的时刻；更新始终沿用已有记录的创建时刻。
   DateTime? createdAtAfterSave;
+  DateTime Function() now = () => journalTestInstant;
 
   Duration saveDelay;
   Duration loadDelay;
@@ -302,8 +308,11 @@ class FakeJournalRepository
     return saveTodayJournal(draft, initialTagIds: initialTagIds);
   }
 
+  final List<String> rewrittenIds = [];
+
   @override
   Future<JournalSaveResult> rewriteJournal(String id, JournalDraft draft) {
+    rewrittenIds.add(id);
     final entry = _byId[id];
     if (entry == null) {
       throw const JournalFailure(JournalFailureKind.notFound, '日志不存在');
@@ -422,8 +431,8 @@ class FakeJournalRepository
       id: existing?.id ?? '${1000 + ++_sequence}',
       businessDate:
           existing?.businessDate ?? businessDate ?? journalTestBusinessDate,
-      // 更新沿用首次创建时刻；新建时按用例配置回传，未配置则模拟旧接口。
-      createdAt: existing?.createdAt ?? createdAtAfterSave,
+      // 更新沿用首次创建时刻，新建按用例指定的服务端时钟回传。
+      createdAt: existing?.createdAt ?? createdAtAfterSave ?? now(),
       // 原文按提交原样落库：测试替身也不 trim、不改写，以免掩盖「原文不 trim」的要求。
       body: draft.body,
       references: List<JournalTaskRef>.unmodifiable(draft.references),

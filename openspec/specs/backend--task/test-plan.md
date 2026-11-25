@@ -97,7 +97,7 @@ Spec: [spec.md](spec.md)
   - [X] pandora_server/src/com/pandora/server/tests/TaskReviewTest.java::resubmitAfterSuccessionToFounderUsesCurrentOwnerSelfReview
 - Assertion scope: 计划断言：新负责人按当前审核人规则进入待验收或自审完成，旧创建人不能以一个已失效的历史身份抢先或重复申请
 
-### Requirement: 完成率分子仅统计已关闭任务
+### Requirement: 完成率分子仅统计已完成任务
 
 #### Scenario: 审核驳回不增加完成任务数
 
@@ -202,11 +202,11 @@ Spec: [spec.md](spec.md)
   - [X] pandora_server/src/com/pandora/server/tests/TaskSearchSqliteTest.java::expandedPeopleSearchUsesTheSamePermissionStatusDateAndPageSet
 - Assertion scope: 计划断言：名称或详情包含关键字的可见未归档任务进入结果，分页总数与过滤后的集合一致
 
-#### Scenario: 进行中先于已关闭
+#### Scenario: 进行中先于已完成
 
 - Test/check:
   - [X] pandora_server/src/com/pandora/server/tests/TaskServiceTest.java::inProgressSortsBeforeClosed
-- Assertion scope: 计划断言：进行中任务排在已关闭任务之前，不因已关闭任务截止时间更近而反转
+- Assertion scope: 计划断言：进行中任务排在已完成任务之前，不因已完成任务截止时间更近而反转
 
 #### Scenario: 截止时间与创建时间
 
@@ -524,11 +524,11 @@ Spec: [spec.md](spec.md)
   - [X] pandora_server/src/com/pandora/server/tests/TaskServiceTest.java::departmentHeadWithoutActualSuperiorStillEntersPendingReview
 - Assertion scope: 计划断言：由创始人兜底审核，任务仍进入或保持待审核，不自动通过、不降级为无审核流程
 
-#### Scenario: 已关闭任务不能被审核
+#### Scenario: 已完成任务不能被审核
 
 - Test/check:
   - [X] pandora_server/src/com/pandora/server/tests/TaskClosedLifecycleTest.java::closedTaskRejectsAllLifecycleMutations
-- Assertion scope: 计划断言：拒绝该状态转换，任务保持已关闭且内容与关联关系不变
+- Assertion scope: 计划断言：拒绝该状态转换，任务保持已完成且内容与关联关系不变
 
 ### Requirement: 任务业务异常按统一错误族映射
 
@@ -559,7 +559,7 @@ Spec: [spec.md](spec.md)
   - [X] pandora_server/src/com/pandora/server/tests/TaskServiceTest.java::forbiddenIsDistinctFromMissingAndLeaksNothing
 - Assertion scope: 计划断言：前者返回 `NOT_FOUND`，后者返回 `FORBIDDEN`，两者 code 不同，且无权限文案不透露任务内容
 
-#### Scenario: 已关闭任务的动作按权限与状态分别失败
+#### Scenario: 已完成任务的动作按权限与状态分别失败
 
 - Test/check:
   - [X] pandora_server/src/com/pandora/server/tests/TaskApiTest.java::forbiddenFamily
@@ -570,7 +570,7 @@ Spec: [spec.md](spec.md)
   - [X] pandora_server/src/com/pandora/server/tests/TaskMutationAtomicityMysqlTest.java::closedTaskTagWriteDistinguishesForbiddenNotFoundAndConflict
 - Assertion scope: 计划断言：分别返回 `FORBIDDEN`、`NOT_FOUND`、`STATE_CONFLICT`，状态冲突时任务、关系与标签保持不变
 
-#### Scenario: 待关闭任务的动作按状态失败
+#### Scenario: 待验收任务的动作按状态失败
 
 - Test/check:
   - [X] pandora_server/src/com/pandora/server/tests/TaskCloseReviewTest.java::pendingClosureRejectsMutationAndDuplicateRequest
@@ -631,7 +631,7 @@ Spec: [spec.md](spec.md)
   - [X] pandora_server/src/com/pandora/server/tests/TaskServiceTest.java::associatedOnlyKeepsMyApprovedAssociations
   - [X] pandora_server/src/com/pandora/server/tests/TaskSearchSqliteTest.java::associatedOnlyFiltersCreatorStatusAndDisabledRelations
   - [X] pandora_server/src/com/pandora/server/tests/TaskPermissionPersonScopeTest.java::associatedOnlyVisibleScopeParity
-- Assertion scope: 计划断言：只有我有效关联、且状态为进行中或已关闭的任务进入集合，待审核与已驳回即使存在有效关联也不出现
+- Assertion scope: 计划断言：只有我有效关联、且状态为进行中或已完成的任务进入集合，待审核与已驳回即使存在有效关联也不出现
 
 #### Scenario: 不传参数时行为不变
 
@@ -669,6 +669,12 @@ Spec: [spec.md](spec.md)
 - Test/check:
   - [X] pandora_server/src/com/pandora/server/tests/TaskAllDayTest.java::spansEveryBusinessDay
 - Assertion scope: 开始日 10-24、结束日 10-26 的全天任务读回覆盖三天，开始为 10-23T16:00Z、结束为 10-26T15:59:59.999Z。
+
+#### Scenario: 全天任务覆盖整个查询区间
+
+- Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/TaskSearchSqliteTest.java::allDaySpanningWholeQuerySharesFilterCountAndPagination
+- Assertion scope: 原始开始早于查询起点且原始结束晚于查询终点的两条全天任务均命中；窗口前后、错误状态和归档部门任务排除。每页一条、末页空集合的 total 均为 2，顺序和末页标记一致。
 
 #### Scenario: 编辑不传 allDay 保持原值
 
@@ -823,7 +829,7 @@ Spec: [spec.md](spec.md)
 
 - Test/check:
   - [X] pandora_server/src/com/pandora/server/tests/TaskTargetOverviewMysqlTest.java::countsOnlyTargetEffectiveAssociationsWithinViewerScope
-- Assertion scope: 同月已关闭/进行中/待审核/已驳回/仅他人关联夹具；completed 只计已关闭，executable 只计进行中+已关闭，待审核/已驳回/未关联目标不进入。
+- Assertion scope: 同月已完成/进行中/待审核/已驳回/仅他人关联夹具；completed 只计已完成，executable 只计进行中+已完成，待审核/已驳回/未关联目标不进入。
 
 #### Scenario: 零分母与最小响应
 
@@ -906,7 +912,7 @@ Spec: [spec.md](spec.md)
   - [X] pandora_server/src/com/pandora/server/tests/TaskServiceTest.java::reviewEligibilityFalseForNonReviewableStates
 - Assertion scope: 计划断言：`reviewEligible` 为 false，不因职位、历史审核关系或负责人身份放行；归档任务不通过普通 getter 返回
 
-#### Scenario: 待关闭任务对合格上级可审核
+#### Scenario: 待验收任务对合格上级可审核
 
 - Test/check:
   - [X] pandora_server/src/com/pandora/server/tests/TaskServiceTest.java::reviewEligibilityTrueForEligibleClosureReviewer
@@ -1062,13 +1068,13 @@ Spec: [spec.md](spec.md)
 #### Scenario: 隔离与幂等持久化
 
 - Test/check:
-  - [ ] pandora_server/src/com/pandora/server/tests/TaskPinTest.java::isolatedPersistence
+  - [X] pandora_server/src/com/pandora/server/tests/TaskPinTest.java::isolatedPersistence
 - Assertion scope: 实际仓储重复置顶/取消唯一行逻辑停用、新服务实例读回；B状态不变，任务/关联/十大顺序无写入
 
 #### Scenario: 授权与非法请求
 
 - Test/check:
-  - [ ] pandora_server/src/com/pandora/server/tests/TaskPinTest.java::authorizationAndValidation
+  - [X] pandora_server/src/com/pandora/server/tests/TaskPinTest.java::authorizationAndValidation
 - Assertion scope: 覆盖匿名、无权限、删除、缺省/null/未知字段，拒绝并断言无写入
 
 ### Requirement: 显式个人排序先于分页
@@ -1484,26 +1490,23 @@ Spec: [spec.md](spec.md)
 - Test/check:
   - [X] pandora_server/src/com/pandora/server/tests/OrganizationTaskNotificationSqliteTest.java::sameDepartmentTeamChangeMovesOpenRequestReviewer
   - [X] pandora_server/src/com/pandora/server/tests/OrganizationTaskNotificationSqliteTest.java::departureCrossDepartmentSuccessionUsesDepartmentLeader
-  - [ ] pandora_server/src/com/pandora/server/tests/TaskMutationAtomicityMysqlTest.java::organizationTaskNotificationAtomicity
 - Assertion scope: 计划断言：受影响任务的负责人有效性、审核人和通知关系按当前事实修正，旧路径立即失权
-- Coverage note: 真实 SQLite 链已覆盖 A 单值人事命令 → B 顺延/审核人 → C 开放请求收件关系；MySQL 上该完整联合命令的独立原子性方法尚未实现，保留计划定位；实际 SQLite 联合事务断言不扩大为 MySQL 并发断言。
+- Coverage note: 真实 SQLite 链已覆盖 A 单值人事命令 → B 顺延/审核人 → C 开放请求收件关系；完整联合命令的 MySQL 原子性用例尚未单列；实际 SQLite 联合事务断言不扩大为 MySQL 并发断言。
 
 #### Scenario: 负责人任免触发
 
 - Test/check:
   - [X] pandora_server/src/com/pandora/server/tests/OrganizationTaskNotificationSqliteTest.java::sameDepartmentTeamChangeMovesOpenRequestReviewer
-  - [ ] pandora_server/src/com/pandora/server/tests/TaskMutationAtomicityMysqlTest.java::organizationTaskNotificationAtomicity
 - Assertion scope: 计划断言：其影响范围内的任务先检查负责人顺延，再重算当前唯一审核人，旧审核人收件资格失效
-- Coverage note: 真实 SQLite 链已覆盖团队长任命后的当前唯一审核人切换与旧审核人退出读取；MySQL 全链原子性方法尚未单列，保留计划定位。
+- Coverage note: 真实 SQLite 链已覆盖团队长任命后的当前唯一审核人切换与旧审核人退出读取；完整联合命令的 MySQL 原子性用例尚未单列。
 
 #### Scenario: 组织删除触发
 
 - Test/check:
   - [X] pandora_server/src/com/pandora/server/tests/OrganizationTaskNotificationSqliteTest.java::departmentArchiveClearsOrdersWithoutNotificationRefresh
   - [X] pandora_server/src/com/pandora/server/tests/OrganizationTaskNotificationSqliteTest.java::departureRestorePoolTeamDisableAndCompletedBoundary
-  - [ ] pandora_server/src/com/pandora/server/tests/TaskMutationAtomicityMysqlTest.java::organizationTaskNotificationAtomicity
 - Assertion scope: 计划断言：部门归档跳过普通顺延并冻结任务；团队停用只清团队层，保留部门任务并触发审核/通知修正
-- Coverage note: 真实 SQLite 链已覆盖部门归档冻结/清序/不补投与团队停用；MySQL 全链原子性方法尚未单列，保留计划定位。
+- Coverage note: 真实 SQLite 链已覆盖部门归档冻结/清序/不补投与团队停用；完整联合命令的 MySQL 原子性用例尚未单列。
 
 #### Scenario: 任务创建与业务变化触发
 
@@ -1516,17 +1519,15 @@ Spec: [spec.md](spec.md)
 
 - Test/check:
   - [X] pandora_server/src/com/pandora/server/tests/OrganizationTaskNotificationSqliteTest.java::correctionFailureRollsBackAndReadsAreSideEffectFree
-  - [ ] pandora_server/src/com/pandora/server/tests/TaskMutationAtomicityMysqlTest.java::organizationTaskNotificationAtomicity
 - Assertion scope: 计划断言：每个任务/通知至多一条关系，负责人和审核资格幂等收敛；同一次实际顺延只追加一条不可变版本，重复/并发修正未再次改变负责人不追加；不重复事件、不重置读态/个人删除/处理结果
-- Coverage note: SQLite 已覆盖重复命令幂等与不重复关系；并发竞争仍由 MySQL 全链原子性方法尚未单列，保留计划定位。
+- Coverage note: SQLite 已覆盖重复命令幂等与不重复关系；完整联合命令的 MySQL 原子性与并发竞争用例尚未单列。
 
 #### Scenario: 修正失败整体回滚
 
 - Test/check:
   - [X] pandora_server/src/com/pandora/server/tests/OrganizationTaskNotificationSqliteTest.java::correctionFailureRollsBackAndReadsAreSideEffectFree
-  - [ ] pandora_server/src/com/pandora/server/tests/TaskMutationAtomicityMysqlTest.java::organizationTaskNotificationAtomicity
 - Assertion scope: 计划断言：整体回滚，不留下组织已变而任务仍指旧负责人或通知仍投旧审核人的半写状态
-- Coverage note: SQLite 已用真实触发器证明收件关系写入失败会回滚组织任命与负责人事实；MySQL 全链原子性方法尚未单列，保留计划定位。
+- Coverage note: SQLite 已用真实触发器证明收件关系写入失败会回滚组织任命与负责人事实；完整联合命令的 MySQL 原子性用例尚未单列。
 
 ### Requirement: 部门归档任务冻结且仅管理员读取
 
@@ -1706,14 +1707,14 @@ Spec: [spec.md](spec.md)
   - [X] pandora_server/src/com/pandora/server/tests/TaskReviewTest.java::unchangedContentDoesNotReopenReview
 - Assertion scope: 计划断言：按幂等成功处理，不触发重新提交判定，也不改变任务状态或通知
 
-#### Scenario: 待关闭任务拒绝编辑类动作
+#### Scenario: 待验收任务拒绝编辑类动作
 
 - Test/check:
   - [X] pandora_server/src/com/pandora/server/tests/TaskCloseReviewTest.java::pendingClosureRejectsMutationAndDuplicateRequest
   - [X] pandora_server/src/com/pandora/server/tests/TaskClosedLifecycleSqliteTest.java::closureApprovalAndRejectionPersistAcrossTransactions
 - Assertion scope: 计划断言：返回 `STATE_CONFLICT`，任务内容、关联人、标签、状态与完成时间均不变；审核仍可由当前审核人接受或驳回
 
-#### Scenario: 已关闭任务是生命周期终点
+#### Scenario: 已完成任务是生命周期终点
 
 - Test/check:
   - [X] pandora_server/src/com/pandora/server/tests/TaskClosedLifecycleTest.java::closedTaskRejectsAllLifecycleMutations

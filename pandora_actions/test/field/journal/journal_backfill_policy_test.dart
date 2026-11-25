@@ -81,7 +81,7 @@ void main() {
     expect(repository.storedEntries.single.body, '跨日后修改');
   });
 
-  testWidgets('confirmBackfillSubmitsOnceWithTagsAndBecomesReadOnly', (
+  testWidgets('confirmBackfillSubmitsOnceWithTagsAndKeepsEditWindow', (
     tester,
   ) async {
     final FakeJournalRepository repository = FakeJournalRepository();
@@ -106,9 +106,9 @@ void main() {
     expect(repository.saveCount, 1);
     expect(repository.savedInitialTagIds.single, <int>[1, 2]);
     expect(find.text('补写成功，已保存。'), findsOneWidget);
-    expect(find.byKey(const Key('journal-readonly-body')), findsOneWidget);
-    expect(find.byKey(const Key('journal-body-field')), findsNothing);
-    expect(find.byKey(const Key('journal-save-button')), findsNothing);
+    expect(find.byKey(const Key('journal-readonly-body')), findsNothing);
+    expect(find.byKey(const Key('journal-body-field')), findsOneWidget);
+    expect(find.byKey(const Key('journal-save-button')), findsOneWidget);
     expect(
       find.byKey(const Key('journal-cancel-changes-button')),
       findsNothing,
@@ -190,9 +190,7 @@ void main() {
     expect(find.byKey(const Key('journal-readonly-body')), findsNothing);
   });
 
-  testWidgets('reopenBackfilledDateShowsReadOnlyFullTextWithTags', (
-    tester,
-  ) async {
+  testWidgets('reopenBackfilledDateKeepsEditWindowAndTags', (tester) async {
     tester.view.physicalSize = const Size(900, 1400);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
@@ -213,11 +211,11 @@ void main() {
       selected: const [TagLabel(2, '运营', '#CCBBAA')],
     );
     await pumpBackfill(tester, repository, annotations: tagCatalog);
-    expect(find.byKey(const Key('journal-readonly-body')), findsOneWidget);
+    expect(find.byKey(const Key('journal-readonly-body')), findsNothing);
     expect(find.text('补写一次'), findsOneWidget);
     expect(find.textContaining('运营'), findsOneWidget);
     expect(find.text('选择标签'), findsNothing);
-    expect(find.byKey(const Key('journal-save-button')), findsNothing);
+    expect(find.byKey(const Key('journal-save-button')), findsOneWidget);
   });
 
   testWidgets('existingHistoricalEntryHasNoEditOrTagAffordance', (
@@ -229,6 +227,7 @@ void main() {
           id: 'history-1',
           businessDate: backfillDate,
           body: '历史已有正文',
+          createdAt: journalTestInstant.subtract(const Duration(hours: 24)),
         ),
       ],
     );
@@ -243,7 +242,7 @@ void main() {
     expect(find.byKey(const Key('journal-body-field')), findsNothing);
     expect(find.byKey(const Key('journal-save-button')), findsNothing);
     expect(find.text('选择标签'), findsNothing);
-    // 即使旧服务端误报 editable=true，宿主按历史日期收紧入口。
+    // 即使旧服务端误报 editable=true，宿主按创建已满 24 小时收紧入口。
     expect(find.text('保存日志'), findsNothing);
   });
 

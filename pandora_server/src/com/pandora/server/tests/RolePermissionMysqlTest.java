@@ -53,6 +53,9 @@ class RolePermissionMysqlTest {
                 {"hie slf", "hie slf", "mng slf", "mng stp", "slf stp", "mng stp", "mng stp", "stp stp"}
         };
         assertEquals(75, jdbc.queryForObject("select count(*) from role_permission where disabled = false", Integer.class));
+        assertEquals("mng:view:user", jdbc.queryForObject(
+                "select permission_entity_name from role_permission where role_name='ADMIN' "
+                        + "and operation_name='view' and resource_name='user' and disabled=false", String.class));
         for (Role role : Role.values()) {
             for (int i = 0; i < resources.length; i++) {
                 String[] pair = expected[role.ordinal()][i].split(" ");

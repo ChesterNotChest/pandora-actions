@@ -1,3 +1,10 @@
+import '../../api_field/support.dart';
+
+import 'package:pandora_actions/core/time/business_time.dart';
+import 'package:pandora_actions/field/features/task_overview/api/task_overview_api_repository.dart';
+
+import '../task_detail/fakes.dart' show FakeAssigneeDirectory;
+
 import 'dart:async';
 import 'dart:io';
 import 'dart:ui' as ui;
@@ -29,6 +36,8 @@ OverviewTask item(String id) => OverviewTask(
     startAt: DateTime(2026, 10, 1),
     deadline: DateTime(2026, 11, 12),
     creator: const TaskPerson(id: '5', name: '产品负责人'),
+    responsible: const TaskPerson(id: 'owner', name: '设计组'),
+    departmentId: 10,
     assignees: const [
       TaskPerson(id: '6', name: '设计组'),
       TaskPerson(id: '7', name: '采购组'),
@@ -56,6 +65,8 @@ class Repo implements TaskOverviewRepository {
   Future<void> setPinned(String taskId, bool pinned) async {}
 
   final calls = <int>[];
+  final creatorCalls = <int?>[];
+  final responsibleCalls = <int?>[];
   final keywords = <String?>[];
   final scopeCalls = <OverviewScope>[];
   final periodCalls = <OverviewPeriod>[];
@@ -69,8 +80,12 @@ class Repo implements TaskOverviewRepository {
     String? keyword,
     OverviewScope scope = OverviewScope.mine,
     OverviewPeriod period = OverviewPeriod.all,
+    int? creatorId,
+    int? responsibleUserId,
   }) async {
     calls.add(page);
+    creatorCalls.add(creatorId);
+    responsibleCalls.add(responsibleUserId);
     scopeCalls.add(scope);
     periodCalls.add(period);
     keywords.add(keyword);
@@ -131,6 +146,142 @@ Future<void> capture(WidgetTester tester, GlobalKey key, String name) async {
 }
 
 void main() {
+  testWidgets('创建人与负责人组合筛选沿用分页条件，返回详情和重置不丢失基线', (tester) async {
+    tester.view.physicalSize = const Size(1200, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final repo = Repo()
+      ..read = (page) async => OverviewPage(
+        items: [
+          for (var i = page * 20; i < (page == 0 ? 20 : 21); i++) item('$i'),
+        ],
+        total: 21,
+        last: page > 0,
+      );
+    final directory = FakeAssigneeDirectory()
+      ..people = const [
+        TaskPerson(id: '5', name: '历史创建人'),
+        TaskPerson(id: '6', name: '当前负责人'),
+      ];
+    var opened = 0;
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.light(),
+        home: TaskOverviewPage(
+          repository: repo,
+          peopleDirectory: directory,
+          onOpenTask: (_) async {
+            opened++;
+          },
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    Future<void> choose(String key, String name) async {
+      final filter = find.byKey(ValueKey(key));
+      await tester.ensureVisible(filter);
+      await tester.tap(filter);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      await tester.tap(find.text(name));
+      await tester.pump();
+      await tester.tap(find.text('确认'));
+      await tester.pump();
+      await tester.pumpAndSettle();
+    }
+
+    await choose('creator-filter', '历史创建人');
+    await choose('responsible-filter', '当前负责人');
+    expect(repo.creatorCalls.last, 5);
+    expect(repo.responsibleCalls.last, 6);
+    expect(repo.calls.last, 0);
+    expect(repo.scopeCalls.last, OverviewScope.mine);
+    await tester.drag(find.byType(ListView).first, const Offset(0, -7000));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('加载更多任务'));
+    await tester.tap(find.text('加载更多任务'));
+    await tester.pumpAndSettle();
+    expect(repo.calls.last, 1);
+    expect(repo.creatorCalls.last, 5);
+    expect(repo.responsibleCalls.last, 6);
+    await tester.ensureVisible(find.byKey(const ValueKey('20')));
+    await tester.tap(find.byKey(const ValueKey('20')));
+    await tester.pumpAndSettle();
+    expect(opened, 1);
+    expect(repo.calls.last, 0);
+    expect(repo.creatorCalls.last, 5);
+    expect(repo.responsibleCalls.last, 6);
+    await tester.drag(find.byType(ListView).first, const Offset(0, 7000));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('重置筛选'));
+    await tester.tap(find.text('重置筛选'));
+    await tester.pumpAndSettle();
+    expect(repo.creatorCalls.last, isNull);
+    expect(repo.responsibleCalls.last, isNull);
+    expect(repo.scopeCalls.last, OverviewScope.mine);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('普通总表刷新遵守部门归档而团队停用不隐藏任务', (tester) async {
+    var archived = false;
+    final task = <String, Object?>{
+      'id': 1,
+      'name': '部门任务',
+      'status': 'IN_PROGRESS',
+      'creatorId': 5,
+      'responsibleUserId': 6,
+      'departmentId': 10,
+      'startTime': '2026-10-01T00:00:00Z',
+      'endTime': '2026-12-01T00:00:00Z',
+      'assigneeIds': <int>[],
+    };
+    final harness = FieldApiTestHarness((request) async {
+      if (request.url.path == '/api/tasks')
+        return jsonResponse({
+          'items': archived ? [] : [task],
+          'total': archived ? 0 : 1,
+          'last': true,
+        });
+      if (request.url.path == '/api/tasks/1') return jsonResponse(task);
+      if (request.url.path == '/api/users/6')
+        return jsonResponse({'userId': 6, 'realName': '当前负责人'});
+      fail('unexpected request: ${request.url}');
+    });
+    final api = await harness.build();
+    addTearDown(harness.dispose);
+    final repo = TaskOverviewApiRepository(api, BusinessTime.defaults);
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.light(),
+        home: TaskOverviewPage(repository: repo),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('部门任务'), findsOneWidget);
+    // 团队停用后的普通 getter 仍返回同一任务；页面不得按人员变化自行隐藏。
+    await tester.drag(find.byType(ListView).first, const Offset(0, 400));
+    await tester.pumpAndSettle();
+    expect(find.text('部门任务'), findsOneWidget);
+    expect(
+      harness.requests.where((r) => r.url.path == '/api/tasks'),
+      hasLength(2),
+    );
+    archived = true;
+    await tester.drag(find.byType(ListView).first, const Offset(0, 400));
+    await tester.pumpAndSettle();
+    expect(find.text('部门任务'), findsNothing);
+    expect(find.text('暂无符合筛选条件的任务。'), findsOneWidget);
+    final fresh = await repo.loadPage(0);
+    expect(fresh.total, 0);
+    expect(fresh.items, isEmpty);
+    expect(
+      harness.requests.any((r) => r.url.path.contains('/archive')),
+      isFalse,
+    );
+    expect(harness.requests.where((r) => r.method != 'GET'), isEmpty);
+    expect(tester.takeException(), isNull);
+  });
+
   setUpAll(() async {
     final font = FontLoader('NotoSansSC')
       ..addFont(rootBundle.load('assets/fonts/NotoSansSC-VF.ttf'));
@@ -188,6 +339,9 @@ void main() {
             ),
         ],
         detail: item(id).detail!.copyWith(
+          responsible: names.isEmpty
+              ? const TaskPerson(id: 'empty', name: '未设置')
+              : TaskPerson(id: 'owner', name: names.first),
           assignees: [
             for (var i = 0; i < names.length; i++)
               TaskPerson(id: '$i', name: names[i]),
@@ -232,7 +386,7 @@ void main() {
     expect(progress.maxLines, 2, reason: '进度备注是列表预览，最多两行');
     expect(progress.overflow, TextOverflow.ellipsis);
     expect(find.text('设计组'), findsOneWidget);
-    expect(find.text('采购组'), findsOneWidget);
+    expect(find.text('采购组'), findsNothing);
     expect(find.text('未设置'), findsOneWidget, reason: '无标签不显示占位；只有负责人空值仍显示未设置');
     expect(
       tester.getSize(find.byKey(const ValueKey('task-data-head'))).width,
@@ -281,18 +435,22 @@ void main() {
     await capture(tester, key, 'task-overview-feishu-table-wide-v4');
   });
 
-  testWidgets('标签与负责人余量准确显示 +n', (tester) async {
+  testWidgets('标签余量与负责人单值准确显示', (tester) async {
     final repo = Repo()
       ..read = (_) async => OverviewPage(
         items: [
-          example('1', '三个条目的任务', 3, ['林晓', '陈默', '第三位成员']),
+          example('1', '五个标签的任务', 5, ['林晓', '陈默', '第三位成员']),
+          example('2', '单标签任务', 1, ['周宁']),
         ],
-        total: 1,
+        total: 2,
         last: true,
       );
     await tester.pumpWidget(host(repo));
     await tester.pumpAndSettle();
-    expect(find.text('+1'), findsNWidgets(2));
+    expect(find.text('+3'), findsOneWidget);
+    expect(find.text('+1'), findsNothing);
+    expect(find.text('+0'), findsNothing);
+    expect(find.text('周宁'), findsOneWidget);
     expect(find.textContaining('隐藏标签三', findRichText: true), findsNothing);
     expect(find.text('第三位成员'), findsNothing);
     expect(find.text('林晓'), findsOneWidget);
@@ -382,6 +540,8 @@ void main() {
     expect(find.textContaining('共 '), findsNothing);
     expect(find.textContaining('左右滑动'), findsNothing);
     await capture(tester, key, 'task-overview-filter-strip-v4');
+    await tester.ensureVisible(find.byKey(const ValueKey('period-dropdown')));
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('period-dropdown')));
     await tester.pumpAndSettle();
     expect(find.text('今天'), findsOneWidget);
@@ -389,6 +549,34 @@ void main() {
     expect(find.text('本月'), findsOneWidget);
     await tester.tapAt(const Offset(4, 4));
     await tester.pumpAndSettle();
+  });
+
+  testWidgets('状态菜单连续切换保持展开，完成与点外部才收起', (tester) async {
+    final repo = Repo()
+      ..read = (_) async => const OverviewPage(items: [], total: 0, last: true);
+    await tester.pumpWidget(host(repo));
+    await tester.pumpAndSettle();
+    final dropdown = find.byKey(const ValueKey('status-dropdown'));
+    await tester.tap(dropdown);
+    await tester.pumpAndSettle();
+    for (final status in [
+      TaskStatus.pendingReview,
+      TaskStatus.rejected,
+      TaskStatus.ongoing,
+    ]) {
+      await tester.tap(find.byKey(ValueKey('filter-${status.name}')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('status-done')), findsOneWidget);
+      expect(repo.statusCalls.last, isNot(contains(status)));
+    }
+    await tester.tap(find.byKey(const ValueKey('status-done')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('filter-pendingReview')), findsNothing);
+    await tester.tap(dropdown);
+    await tester.pumpAndSettle();
+    await tester.tapAt(const Offset(4, 4));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('status-done')), findsNothing);
   });
 
   testWidgets('普通列表固定我的任务，不提供范围或事件类型分类切换', (tester) async {
@@ -684,7 +872,7 @@ void main() {
           ),
           OverviewTask(
             id: '2',
-            name: '没有正文与负责人的任务',
+            name: '没有正文的任务',
             status: TaskStatus.ongoing,
             deadline: DateTime(2026, 11, 12),
             detail: item('2').detail!.copyWith(detail: '', assignees: const []),
@@ -702,7 +890,8 @@ void main() {
     // 空值不是读取失败：没有正文显示未填写，没有关联人显示未设置；
     // 标签为空不再显示「未设置」占位。
     expect(find.text('未填写'), findsOneWidget);
-    expect(find.text('未设置'), findsOneWidget);
+    expect(find.text('设计组'), findsOneWidget);
+    expect(find.text('未设置'), findsNothing);
   });
 
   testWidgets('窄屏放大字体不横向溢出，刷新旧响应和销毁后响应不回填', (tester) async {

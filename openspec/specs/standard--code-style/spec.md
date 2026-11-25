@@ -113,8 +113,8 @@ git update-index --chmod=+x <脚本>
 - **THEN** 三张表各自有一个 `backend--` 规格，不合并为组织数据规格
 
 #### Scenario: 关联表独立
-- **WHEN** 撰写任务—用户、用户—部门或用户—团队关系的规格
-- **THEN** 每张关系表各自有一份后端业务规格
+- **WHEN** 撰写任务—用户（`task_user`）或标签—目标（`tag_target`）等当前业务关系的规格
+- **THEN** 每张当前关系表各自有一份后端业务规格；已退役的 `user_department`、`user_team` 不作为当前关系模型示例
 
 #### Scenario: 权限矩阵有表规格归属
 - **WHEN** 撰写职位—权限实体配置及其权限矩阵

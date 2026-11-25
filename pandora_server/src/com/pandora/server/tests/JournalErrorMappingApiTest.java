@@ -27,6 +27,9 @@ import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.mockito.Mockito.verifyNoInteractions;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -60,6 +63,31 @@ class JournalErrorMappingApiTest {
                         .content("{\"creatorId\":7,\"date\":\"2026-10-20\",\"content\":\"正文\"}"))
                 .andExpect(status().is(status))
                 .andExpect(jsonPath("$.error.code").value(code));
+    }
+
+    @Test
+    void malformedSubordinateDateIsRejectedBeforeReading() throws Exception {
+        mvc.perform(get("/api/journals/subordinates").header("Authorization", AUTH)
+                        .param("start", "not-a-date").param("end", "2026-10-20"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error.code").value("VALIDATION_FAILED"));
+        verifyNoInteractions(reader);
+    }
+
+    @Test
+    void unexpectedFailureDoesNotExposeExceptionOrInternalMessage() throws Exception {
+        doThrow(new IllegalStateException("private-failure-marker"))
+                .when(service).save(ACTOR, 7L, DAY, "正文", null);
+        String body = mvc.perform(put("/api/journals/daily").header("Authorization", AUTH)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"creatorId\":7,\"date\":\"2026-10-20\",\"content\":\"正文\"}"))
+                .andExpect(status().isInternalServerError())
+                .andExpect(jsonPath("$.error.code").value("INTERNAL_ERROR"))
+                .andExpect(jsonPath("$.error.stackTrace").doesNotExist())
+                .andReturn().getResponse().getContentAsString();
+        assertFalse(body.contains("private-failure-marker"));
+        assertFalse(body.contains("IllegalStateException"));
+        assertFalse(body.contains("at com.pandora"));
     }
 
     @Test

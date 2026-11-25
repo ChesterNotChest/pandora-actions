@@ -31,6 +31,8 @@ class PinRepo implements TaskOverviewRepository {
     String? keyword,
     OverviewScope scope = OverviewScope.mine,
     OverviewPeriod period = OverviewPeriod.all,
+    int? creatorId,
+    int? responsibleUserId,
   }) async {
     pages.add(page);
     keywords.add(keyword);

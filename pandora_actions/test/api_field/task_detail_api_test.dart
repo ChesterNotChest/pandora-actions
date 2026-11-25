@@ -12,6 +12,7 @@ import 'support.dart';
 Map<String, Object?> taskJson({
   int id = 55,
   int creatorId = 7,
+  int? responsibleUserId,
   String status = 'PENDING_REVIEW',
   List<int> assignees = const <int>[8],
   String startTime = '2026-10-01T01:00:00.000Z',
@@ -24,6 +25,8 @@ Map<String, Object?> taskJson({
   'status': status,
   'source': creatorId == 42 ? 'PERSONAL' : 'COMPANY',
   'creatorId': creatorId,
+  'responsibleUserId': responsibleUserId ?? creatorId,
+  'departmentId': 10,
   'startTime': startTime,
   'endTime': endTime,
   'completedTime': status == 'CLOSED' ? '2026-10-09T02:00:00.000Z' : null,
@@ -47,6 +50,156 @@ Map<String, Object?> userJson(int id, String name, String position) =>
     };
 
 void main() {
+  test('普通创建上下文使用当前部门，候选池人员没有创建资格', () async {
+    var assigned = true;
+    final harness = FieldApiTestHarness((request) async {
+      expect(request.url.path, '/api/users/42');
+      return jsonResponse({
+        ...userJson(42, '本人', '员工'),
+        'department': assigned ? {'deptId': 10, 'deptName': '研发部'} : null,
+      });
+    });
+    final api = await harness.build();
+    addTearDown(harness.dispose);
+    final repo = TaskDetailApiRepository(api);
+    final inDepartment = await repo.loadCreationContext();
+    expect(inDepartment.mayCreate, isTrue);
+    expect(inDepartment.chooseDepartment, isFalse);
+    expect(inDepartment.departmentId, 10);
+    expect(inDepartment.departments, {10: '研发部'});
+    assigned = false;
+    final pool = await repo.loadCreationContext();
+    expect(pool.mayCreate, isFalse);
+    expect(pool.departmentId, isNull);
+    expect(harness.requests, hasLength(2));
+  });
+
+  test('创始人与管理员加载有效部门所有页但不自动选中', () async {
+    for (final role in ['创始人', '管理员']) {
+      final harness = FieldApiTestHarness((request) async {
+        if (request.url.path == '/api/users/42')
+          return jsonResponse(userJson(42, '本人', role));
+        expect(request.url.path, '/api/departments');
+        final page = int.parse(request.url.queryParameters['page']!);
+        return jsonResponse({
+          'items': [
+            {
+              'deptId': page == 0 ? 10 : 20,
+              'deptName': page == 0 ? '研发部' : '产品部',
+            },
+          ],
+          'total': 2,
+          'last': page == 1,
+        });
+      });
+      final api = await harness.build();
+      addTearDown(harness.dispose);
+      final context = await TaskDetailApiRepository(api).loadCreationContext();
+      expect(context.chooseDepartment, isTrue);
+      expect(context.departmentId, isNull);
+      expect(context.departments, {10: '研发部', 20: '产品部'});
+      expect(harness.requests, hasLength(3));
+    }
+  });
+
+  test('创建只提交显式部门且不提交任务负责人或旧归属字段', () async {
+    final harness = FieldApiTestHarness((request) async {
+      if (request.method == 'POST') {
+        final body = jsonDecode(request.body) as Map<String, dynamic>;
+        expect(body['departmentId'], 20);
+        for (final key in [
+          'responsibleUserId',
+          'responsible_user_id',
+          'creatorId',
+          'deptId',
+          'teamId',
+        ]) {
+          expect(body.containsKey(key), isFalse);
+        }
+        return jsonResponse({
+          'task': taskJson(creatorId: 42, assignees: [])..['departmentId'] = 20,
+        });
+      }
+      expect(request.url.path, '/api/users/42');
+      return jsonResponse(userJson(42, '本人', '管理员'));
+    });
+    final api = await harness.build();
+    addTearDown(harness.dispose);
+    final result = await TaskDetailApiRepository(api).createTask(
+      TaskDetailDraft(
+        name: '显式部门',
+        detail: '',
+        startAt: DateTime.utc(2026, 10, 1),
+        deadline: DateTime.utc(2026, 10, 2),
+        assignees: const [],
+        departmentId: 20,
+      ),
+    );
+    expect(result.departmentId, 20);
+    expect(result.responsible?.id, result.creator.id);
+    expect(harness.requests.where((r) => r.method == 'POST'), hasLength(1));
+  });
+
+  test('顺延后仅当前负责人获得维护入口且历史创建人保持不变', () async {
+    var creatorId = 7;
+    var responsibleId = 42;
+    const eligible = false;
+    final harness = FieldApiTestHarness((request) async {
+      if (request.url.path == '/api/tasks/55')
+        return jsonResponse(
+          taskJson(
+            creatorId: creatorId,
+            responsibleUserId: responsibleId,
+            status: 'IN_PROGRESS',
+            assignees: [],
+            reviewEligible: eligible,
+          ),
+        );
+      if (request.url.path == '/api/users/7')
+        return jsonResponse(userJson(7, '历史创建人', '员工'));
+      if (request.url.path == '/api/users/42')
+        return jsonResponse(userJson(42, '当前负责人', '部门老总'));
+      fail('unexpected request: ${request.url}');
+    });
+    final api = await harness.build();
+    addTearDown(harness.dispose);
+    final repo = TaskDetailApiRepository(api);
+    final current = await repo.loadTask('55');
+    expect(current.creator.id, '7');
+    expect(current.responsible?.id, '42');
+    expect(current.departmentId, 10);
+    expect(current.availableActions, {
+      TaskDetailAction.edit,
+      TaskDetailAction.terminate,
+    });
+    creatorId = 42;
+    responsibleId = 7;
+    final former = await repo.loadTask('55');
+    expect(former.creator.id, '42');
+    expect(former.responsible?.id, '7');
+    expect(former.availableActions, isEmpty);
+  });
+
+  test('缺少负责人或所属部门的详情拒绝读取且不以创建人回退', () async {
+    final raw = taskJson(creatorId: 42, assignees: [])
+      ..remove('responsibleUserId');
+    final harness = FieldApiTestHarness((request) async => jsonResponse(raw));
+    final api = await harness.build();
+    addTearDown(harness.dispose);
+    await expectLater(
+      TaskDetailApiRepository(api).loadTask('55'),
+      throwsA(isA<TaskDetailFailure>()),
+    );
+    expect(harness.requests.length, 1);
+    raw['responsibleUserId'] = 42;
+    raw.remove('departmentId');
+    await expectLater(
+      TaskDetailApiRepository(api).loadTask('55'),
+      throwsA(isA<TaskDetailFailure>()),
+    );
+    expect(harness.requests.length, 2);
+  });
+
   test('审核资格只消费服务端投影且不扫描组织目录', () async {
     for (final eligible in [true, false]) {
       final harness = FieldApiTestHarness((request) async {
@@ -163,7 +316,7 @@ void main() {
 
     response = taskJson(creatorId: 42, assignees: [], reviewEligible: true);
     final self = await repo.loadTask('55');
-    expect(self.viewerRole, TaskViewerRole.creator);
+    expect(self.viewerRole, TaskViewerRole.responsible);
     expect(self.availableActions, <TaskDetailAction>{TaskDetailAction.edit});
 
     for (final status in ['IN_PROGRESS', 'REJECTED', 'CLOSED']) {
@@ -265,7 +418,7 @@ void main() {
     );
     expect(view.availableActions, contains(TaskDetailAction.accept));
     expect(view.availableActions, contains(TaskDetailAction.reject));
-    expect(view.viewerRole, isNot(TaskViewerRole.creator));
+    expect(view.viewerRole, isNot(TaskViewerRole.responsible));
 
     final TaskDetailView accepted = await repository.acceptTask('55');
     expect(accepted.status.label, '进行中');
@@ -393,7 +546,7 @@ void main() {
     expect(created.status.label, '进行中');
 
     final TaskDetailView loaded = await repository.loadTask('55');
-    expect(loaded.viewerRole, TaskViewerRole.creator);
+    expect(loaded.viewerRole, TaskViewerRole.responsible);
     expect(harness.requests.where((r) => r.url.path == '/api/users'), isEmpty);
     expect(loaded.availableActions, contains(TaskDetailAction.edit));
     expect(loaded.availableActions, contains(TaskDetailAction.terminate));

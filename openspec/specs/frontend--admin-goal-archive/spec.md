@@ -26,7 +26,7 @@
 - **THEN** 列表为空，不展示进行中目标或模拟数据
 
 ### Requirement: 归档页只读且不提供恢复
-归档目标页 SHALL NOT 提供编辑、删除或把目标恢复为进行中的动作。查看归档 SHALL NOT 授予或以任何方式隐含目标增改能力；归档目标的内容变更与恢复本轮 SHALL NOT 定义，也 SHALL NOT 借本页绕过 `backend--goal` 的两态约束。
+归档目标页 SHALL NOT 提供编辑、删除或把目标恢复为进行中的动作。查看归档 SHALL NOT 授予或以任何方式隐含目标增改能力；恢复请求 SHALL 按 `backend--goal` 的不可逆归档合同返回 `STATE_CONFLICT`；本页 SHALL NOT 绕过该合同。
 
 #### Scenario: 无编辑与恢复入口
 - **WHEN** 检查归档目标页提供的动作

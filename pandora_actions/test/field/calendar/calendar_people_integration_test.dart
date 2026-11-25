@@ -69,6 +69,8 @@ void main() {
         'id': 1,
         'name': '客户现场需求复盘',
         'creatorId': 7,
+        'responsibleUserId': 7,
+        'departmentId': 10,
         'status': 'IN_PROGRESS',
         'startTime': '2026-10-19T01:00:00.000Z',
         'endTime': '2026-10-19T10:00:00.000Z',

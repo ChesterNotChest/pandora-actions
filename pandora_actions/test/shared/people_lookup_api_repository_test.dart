@@ -371,6 +371,107 @@ void main() {
     );
     expect(harness.requests.length, requests + 4);
   });
+  test('组织归档和人员离职后刷新不复用旧目录', () async {
+    var active = true;
+    final harness = FieldApiTestHarness((request) async {
+      switch (request.url.path) {
+        case '/api/departments':
+          return jsonResponse({
+            'items': [
+              if (active) {'deptId': 1, 'deptName': '有效部门'},
+            ],
+            'last': true,
+          });
+        case '/api/teams':
+          return jsonResponse({
+            'items': [
+              if (active) {'teamId': 10, 'teamName': '有效团队', 'deptId': 1},
+            ],
+            'last': true,
+          });
+        case '/api/users':
+          if (!request.url.queryParameters.containsKey('departmentId') &&
+              !request.url.queryParameters.containsKey('teamId')) {
+            expect(request.url.queryParameters['status'], 'ENABLED');
+          } else {
+            expect(
+              request.url.queryParameters['teamId'] ??
+                  request.url.queryParameters['departmentId'],
+              anyOf('1', '10'),
+            );
+          }
+          return jsonResponse({
+            'items': [
+              if (active)
+                {
+                  'userId': 7,
+                  'realName': '在职成员',
+                  'username': 'member',
+                  'position': 'EMPLOYEE',
+                },
+            ],
+            'last': true,
+          });
+        case '/api/tasks':
+        case '/api/journals':
+          return jsonResponse({'items': [], 'last': true});
+        default:
+          fail('不得调用旧关系或归档接口: ${request.url}');
+      }
+    });
+    final api = await harness.build();
+    addTearDown(harness.dispose);
+    final repo = PeopleLookupApiRepository(
+      api.invoke,
+      currentUserId: () => api.currentUserId,
+    );
+    const root = PeopleLookupLocation.root();
+    final initial = await repo.load(
+      root,
+      keyword: '',
+      scope: PeopleLookupScope.directory,
+    );
+    final department = await repo.load(
+      initial.first.destination!,
+      keyword: '',
+      scope: PeopleLookupScope.directory,
+    );
+    final people = await repo.load(
+      department.last.destination!,
+      keyword: '',
+      scope: PeopleLookupScope.directory,
+    );
+    expect(initial.map((row) => row.label), ['有效部门', '其他人员']);
+    expect(department.map((row) => row.label), ['部门全部人员', '有效团队']);
+    expect(people.single.person!.name, '在职成员');
+
+    // 服务端当前普通集合已排除归档组织与离职人员。
+    active = false;
+    repo.invalidate();
+    final refreshed = await repo.load(
+      root,
+      keyword: '',
+      scope: PeopleLookupScope.directory,
+    );
+    expect(refreshed.map((row) => row.label), ['其他人员']);
+    final others = await repo.load(
+      refreshed.single.destination!,
+      keyword: '',
+      scope: PeopleLookupScope.directory,
+    );
+    expect(others, isEmpty);
+    expect(
+      harness.requests.any(
+        (request) => request.url.path.contains('user-departments'),
+      ),
+      isFalse,
+    );
+    expect(
+      harness.requests.any((request) => request.url.path.contains('/members')),
+      isFalse,
+    );
+  });
+
   test('分页缺少last或请求失败显式报错，并允许重新读取', () async {
     var malformed = true;
     final harness = FieldApiTestHarness(

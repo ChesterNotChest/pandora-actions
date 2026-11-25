@@ -780,6 +780,8 @@ Map<String, Object?> _taskSummary({int id = 71}) => <String, Object?>{
   'name': '待审核任务 $id',
   'status': 'PENDING_REVIEW',
   'creatorId': 5,
+  'responsibleUserId': 5,
+  'departmentId': 10,
   'startTime': '2026-10-01T00:00:00Z',
   'endTime': '2026-11-12T00:00:00Z',
 };

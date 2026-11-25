@@ -8,7 +8,7 @@
 
 - 规格类型：单表。
 - 对应对象：任务。
-- 实现状态：后端已实现迁移脚本、实体与枚举、仓储、服务层、接口与测试；前端任务页面已接入共享接口。任务权限读 `role_permission` 表，操作者身份由共享会话认证经 `CurrentActorPort` 与 `UserFactsPort` 解析，组织事实读取真实用户、团队与用户—部门模块；凭据缺失或失效统一返回 401。集合读取使用从 0 起的共享 `PageResult`（items/page/size/total/last）。`backend--task-user` 已接入创建与详情，关联人与标签变化按任务编辑重新判定审核；已关闭与待关闭任务不允许关联人变更。
+- 实现状态：后端已实现迁移脚本、实体与枚举、仓储、服务层、接口与测试；前端任务页面已接入共享接口。任务权限读 `role_permission` 表，操作者身份由共享会话认证经 `CurrentActorPort` 与 `UserFactsPort` 解析，组织事实读取真实用户、团队与用户—部门模块；凭据缺失或失效统一返回 401。集合读取使用从 0 起的共享 `PageResult`（items/page/size/total/last）。`backend--task-user` 已接入创建与详情，关联人与标签变化按任务编辑重新判定审核；已完成与待验收任务不允许关联人变更。
 
 ## Requirements
 
@@ -72,8 +72,8 @@
 - **WHEN** 原负责人离职后系统把任务负责人顺延给部门负责人或创始人，新负责人对进行中任务申请验收
 - **THEN** 新负责人按当前审核人规则进入待验收或自审完成，旧创建人不能以一个已失效的历史身份抢先或重复申请
 
-### Requirement: 完成率分子仅统计已关闭任务
-任务完成率 SHALL 按部署配置的业务时区（UTC offset，默认 `+08:00`）自然月统计；未提供 `month` 时 SHALL 使用该业务时区的当前年月，并接受合法的 `YYYY-MM` 历史月份。月份边界 SHALL 先按该时区确定，再换算为 UTC 瞬时查询。统计以结束时间归属月份：分子为截止日在该月且关闭审批通过进入已关闭的任务，分母为该月进行中、待关闭与已关闭任务之和；待审核与已驳回 SHALL 同时排除，分母为零时不显示 0%。公司接口 `GET /api/tasks/completion-rate` SHALL 统计全公司按本段状态口径纳入的任务，不按调用者可见范围、创建者或关联人收窄，且仍需认证，认证失败不返回统计结果。个人 AI 页只统计本人有效关联且可查看任务，归属 `frontend--field-ai`；两口径相互独立，不新增个人接口。
+### Requirement: 完成率分子仅统计已完成任务
+任务完成率 SHALL 按部署配置的业务时区（UTC offset，默认 `+08:00`）自然月统计；未提供 `month` 时 SHALL 使用该业务时区的当前年月，并接受合法的 `YYYY-MM` 历史月份。月份边界 SHALL 先按该时区确定，再换算为 UTC 瞬时查询。统计以结束时间归属月份：分子为截止日在该月且关闭审批通过进入已完成的任务，分母为该月进行中、待验收与已完成任务之和；待审核与已驳回 SHALL 同时排除，分母为零时不显示 0%。公司接口 `GET /api/tasks/completion-rate` SHALL 统计全公司按本段状态口径纳入的任务，不按调用者可见范围、创建者或关联人收窄，且仍需认证，认证失败不返回统计结果。个人 AI 页只统计本人有效关联且可查看任务，归属 `frontend--field-ai`；两口径相互独立，不新增个人接口。
 
 #### Scenario: 审核驳回不增加完成任务数
 - **WHEN** 上级驳回一项待审核任务
@@ -115,7 +115,7 @@
 - **THEN** 服务端按 UTC `2026-10-01T00:00:00.123Z` 返回，读回值与提交值表示同一瞬时
 
 #### Scenario: 完成时间按 UTC 记录
-- **WHEN** 严格上级审核通过一项待关闭任务
+- **WHEN** 严格上级审核通过一项待验收任务
 - **THEN** 完成时间以 UTC 毫秒时刻记录，不由数据库会话时区改写
 
 #### Scenario: 业务日与时区分离
@@ -126,7 +126,7 @@
 任务列表与关联任务查询 SHALL 先按场景状态及可见范围过滤，再排序、分页和统计总数。可见范围 SHALL 与单资源判断使用同一“有效负责人及有效关联人人员锚点 ∪ 任务所属部门组织锚点”并集；历史创建人不是锚点，部门归档任务只经归档读取返回。分页、total、日历和目标人员视图同源，普通列表不因用户可查看部门目录而扩大。
 
 #### Scenario: 过滤后再排序
-- **WHEN** 调用方先按场景过滤出进行中与已关闭的任务集合
+- **WHEN** 调用方先按场景过滤出进行中与已完成的任务集合
 - **THEN** 先得到该集合再排序，待审核、已驳回及归档任务不因排序需要被纳入该集合
 
 #### Scenario: 日历范围只返回相交任务
@@ -137,12 +137,12 @@
 - **WHEN** 以关键字读取任务列表
 - **THEN** 名称或详情包含关键字的可见未归档任务进入结果，分页总数与过滤后的集合一致
 
-#### Scenario: 进行中先于已关闭
-- **WHEN** 集合中同时存在进行中任务与已关闭任务
-- **THEN** 进行中任务排在已关闭任务之前，不因已关闭任务截止时间更近而反转
+#### Scenario: 进行中先于已完成
+- **WHEN** 集合中同时存在进行中任务与已完成任务
+- **THEN** 进行中任务排在已完成任务之前，不因已完成任务截止时间更近而反转
 
 #### Scenario: 截止时间与创建时间
-- **WHEN** 两项任务同属进行中或同属已关闭
+- **WHEN** 两项任务同属进行中或同属已完成
 - **THEN** 结束时间较早者在前；结束时间相同时创建时间较新者在前
 
 #### Scenario: 混合全天与普通任务按对外截止排序
@@ -199,7 +199,7 @@
 
 #### Scenario: 关联人命中仍须符合权限与状态
 - **WHEN** keyword 命中有效关联人姓名或账号
-- **THEN** 仅返回当前用户有权查看且符合状态、日期条件的未删除任务，total 和分页来自同一集合，停用账号和已移除关联不参与匹配
+- **THEN** 仅返回当前用户有权查看且符合状态、日期条件的未归档任务，total 和分页来自同一集合，停用账号和已移除关联不参与匹配
 
 ### Requirement: 任务集合读取支持时刻交集
 
@@ -348,9 +348,9 @@
 - **WHEN** 当前负责人按组织事实需要审核但结构树中没有有效负责人
 - **THEN** 由创始人兜底审核，任务仍进入或保持待审核，不自动通过、不降级为无审核流程
 
-#### Scenario: 已关闭任务不能被审核
-- **WHEN** 任意用户尝试接受或驳回已关闭任务
-- **THEN** 拒绝该状态转换，任务保持已关闭且内容与关联关系不变
+#### Scenario: 已完成任务不能被审核
+- **WHEN** 任意用户尝试接受或驳回已完成任务
+- **THEN** 拒绝该状态转换，任务保持已完成且内容与关联关系不变
 
 ### Requirement: 任务业务异常按统一错误族映射
 任务模块 SHALL 把可预期失败映射到稳定错误码；权限不足不得通过错误细节枚举无权任务。状态转换沿用前一状态机。客户端改写部门/负责人、负责人无效、历史脏数据与归档只读采用明确错误；读取不自动修复脏数据。
@@ -378,12 +378,12 @@
 - **WHEN** 分别请求一项不存在的任务与非当前负责人终止一项存在的进行中任务
 - **THEN** 前者返回 `NOT_FOUND`，后者返回 `FORBIDDEN`，两者 code 不同，且无权限文案不透露任务内容
 
-#### Scenario: 已关闭任务的动作按权限与状态分别失败
+#### Scenario: 已完成任务的动作按权限与状态分别失败
 
-- **WHEN** 无权用户、请求不存在任务的调用方，以及当前负责人分别对已关闭任务发起编辑、重提、审核、终止、关联或标签变更
+- **WHEN** 无权用户、请求不存在任务的调用方，以及当前负责人分别对已完成任务发起编辑、重提、审核、终止、关联或标签变更
 - **THEN** 分别返回 `FORBIDDEN`、`NOT_FOUND`、`STATE_CONFLICT`，状态冲突时任务、关系与标签保持不变
 
-#### Scenario: 待关闭任务的动作按状态失败
+#### Scenario: 待验收任务的动作按状态失败
 
 - **WHEN** 有权限用户对待验收任务发起一般编辑、重提、终止、关联人或标签变更
 - **THEN** 返回 `STATE_CONFLICT`，任务内容、关联、标签与状态保持不变；关闭审核接受/驳回仍可用
@@ -403,7 +403,7 @@
 - **THEN** 返回明确校验/冲突且不写入半套；已完成或归档任务保留存在但已失效的负责人属于合法历史事实，读取不修复
 
 ### Requirement: 任务进度以状态表达
-任务 SHALL 保留进度展示位置，但 SHALL 直接以待审核、已驳回、进行中或已关闭表达进度，不换算为百分比。已关闭 SHALL 表示完成；进行中 SHALL 只表示正在执行，不推算完成程度；待审核与已驳回 SHALL 分别如实显示。任务 SHALL NOT 新增进度存储列，也 SHALL NOT 使用日志数量、时间流逝或手动百分比生成进度。
+任务 SHALL 保留进度展示位置，但 SHALL 直接以待审核、已驳回、进行中、待验收或已完成表达进度，不换算为百分比。已完成 SHALL 表示完成；进行中 SHALL 只表示正在执行，待验收表示已申请并等待验收，均不推算完成程度；待审核与已驳回 SHALL 分别如实显示。任务 SHALL NOT 新增进度存储列，也 SHALL NOT 使用日志数量、时间流逝或手动百分比生成进度。
 
 #### Scenario: 进度按状态呈现
 - **WHEN** 任务详情展示进度区域
@@ -422,7 +422,7 @@
 
 #### Scenario: 与状态过滤同时生效
 - **WHEN** 请求同时给出 `associatedOnly=true` 与 `status=IN_PROGRESS&status=CLOSED`
-- **THEN** 只有我有效关联、且状态为进行中或已关闭的任务进入集合，待审核与已驳回即使存在有效关联也不出现
+- **THEN** 只有我有效关联、且状态为进行中或已完成的任务进入集合，待审核与已驳回即使存在有效关联也不出现
 
 #### Scenario: 不传参数时行为不变
 - **WHEN** 请求 `GET /api/tasks` 不提供 `associatedOnly`
@@ -455,6 +455,11 @@
 #### Scenario: 跨日全天任务覆盖每一天
 - **WHEN** 全天任务的开始日为 `2026-10-24`、结束日为 `2026-10-26`
 - **THEN** 读取返回的开始为该业务日 `00:00:00.000`，结束为 `2026-10-26` 业务 `23:59:59.999`，覆盖三天
+
+#### Scenario: 全天任务覆盖整个查询区间
+- **GIVEN** 全天任务原始起止为业务时区 10 月 1 日 14:30 至 10 月 5 日 15:30，两个原始端点均在查询区间外
+- **WHEN** 查询 10 月 2 日 00:00 至 10 月 3 日 23:59:59.999 的任务集合
+- **THEN** 按完整业务日覆盖判定有交集，该任务进入授权后的集合、total 与分页，不只检查原始端点是否落入区间
 
 #### Scenario: 编辑不传 allDay 保持原值
 - **GIVEN** 一条 `all_day=true` 的任务
@@ -495,7 +500,7 @@
 `GET /api/tasks` SHALL 接受可选正整数 `associatedUserId`。提供时，集合 SHALL 只包含该用户存在有效 `task_user` 关联的任务，并继续与查看者权限范围、`status`、`keyword` 及日期交集全部 AND；`count` 与取页 SHALL 使用同一谓词，排序仍使用既有四键。该参数 SHALL NOT 与 `associatedOnly=true` 同时使用。不提供参数时既有行为不变。
 
 #### Scenario: 上级查看目标人员的月任务
-- **WHEN** 部门老总以 `associatedUserId=员工A` 读取某月进行中与已关闭任务
+- **WHEN** 部门老总以 `associatedUserId=员工A` 读取某月进行中与已完成任务
 - **THEN** 只返回员工A有效关联且查看者本来可见的任务，分页与 total 同源，状态、时间与排序口径不变
 
 #### Scenario: 未关联的任务不混入
@@ -523,7 +528,7 @@
 
 #### Scenario: 管理员读取他人目标
 - **WHEN** 管理员以 `associatedUserId=下属 id` 读取任务
-- **THEN** 人员级校验按 `mng` 放行，只返回目标有效关联的任务，`count/total` 与 `TaskViewScope` 取页同源
+- **THEN** 人员级校验按现行任务查看 `hie` 准则验证目标在当前有效组织树下级范围后放行，只返回目标有效关联的任务，`count/total` 与 `TaskViewScope` 取页同源
 
 #### Scenario: 除本人外的同级或更高职位人员
 - **WHEN** 非管理员以 `associatedUserId` 指定本人之外的同级或更高职位人员
@@ -534,7 +539,7 @@
 - **THEN** 返回 `NOT_FOUND`，不返回任务集合
 
 ### Requirement: 目标员工月概览与任务计数
-服务端 SHALL 提供 `GET /api/people/{personId}/calendar-overview?month=YYYY-MM`，仅用于目标员工月概览。接口 SHALL 以 `canViewPersonCalendar` 校验查看者与目标人员；目标不存在/停用返回 `NOT_FOUND`，无权返回 `FORBIDDEN`，未认证 401。`month` 必须为合法 `YYYY-MM`，缺省当前业务月。响应 SHALL 只包含 `userId`、姓名、电话、邮箱、`month`、`completed`、`executable`、`applicable`；不得返回身份证号、生日、MBTI、`ratePercent` 或其他资料。计数 SHALL 以截止时间落在该业务月、目标人员有效关联且查看者本来可见的任务为集合：`completed` 为已关闭，`executable` 为进行中+已关闭，待审核/已驳回排除；`applicable=executable>0`。SHALL NOT 使用公司全局 completion-rate，SHALL NOT 在服务端计算/舍入百分比。
+服务端 SHALL 提供 `GET /api/people/{personId}/calendar-overview?month=YYYY-MM`，仅用于目标员工月概览。接口 SHALL 以 `canViewPersonCalendar` 校验查看者与目标人员；目标不存在/停用返回 `NOT_FOUND`，无权返回 `FORBIDDEN`，未认证 401。`month` 必须为合法 `YYYY-MM`，缺省当前业务月。响应 SHALL 只包含 `userId`、姓名、电话、邮箱、`month`、`completed`、`executable`、`applicable`；不得返回身份证号、生日、MBTI、`ratePercent` 或其他资料。计数 SHALL 以截止时间落在该业务月、目标人员有效关联且查看者本来可见的任务为集合：`completed` 为已完成，`executable` 为进行中+待验收+已完成，待审核/已驳回排除；`applicable=executable>0`。SHALL NOT 使用公司全局 completion-rate，SHALL NOT 在服务端计算/舍入百分比。
 
 #### Scenario: 上级读取目标概览
 - **WHEN** 有权查看目标员工的下属读取某月的 calendar-overview
@@ -553,11 +558,11 @@
 - **THEN** 返回 `VALIDATION_FAILED`，不读取统计
 
 #### Scenario: 计数口径与目标关联
-- **WHEN** 目标人员同月存在有效关联的已关闭、进行中、待审核、已驳回任务，以及仅他人关联的任务
-- **THEN** completed 只计已关闭；executable 只计进行中+已关闭；待审核、已驳回、未关联目标的任务均不进入计数
+- **WHEN** 目标人员同月存在有效关联的已完成、待验收、进行中、待审核、已驳回任务，以及仅他人关联的任务
+- **THEN** completed 只计已完成；executable 只计进行中+待验收+已完成；待审核、已驳回、未关联目标的任务均不进入计数
 
 #### Scenario: 零分母与最小响应
-- **WHEN** 目标人员该月没有进行中或已关闭任务
+- **WHEN** 目标人员该月没有进行中、待验收或已完成任务
 - **THEN** completed=0、executable=0、applicable=false；响应仍只有允许的姓名/电话/邮箱与计数字段，不返回 0% 或 ratePercent
 
 #### Scenario: 响应字段最小化
@@ -619,7 +624,7 @@
 - **WHEN** 合格审核人读取进行中、已驳回、已完成或归档任务详情
 - **THEN** `reviewEligible` 为 false，不因职位、历史审核关系或负责人身份放行；归档任务不通过普通 getter 返回
 
-#### Scenario: 待关闭任务对合格上级可审核
+#### Scenario: 待验收任务对合格上级可审核
 - **GIVEN** 当前负责人已申请验收进行中任务，当前审核人是其团队长
 - **WHEN** 团队长读取待验收任务详情
 - **THEN** `reviewEligible` 为 true
@@ -736,14 +741,14 @@
 - **THEN** 请求体不含关联人字段也能成功，既有关系保持不变
 
 ### Requirement: 当前用户独立任务置顶
-受认证用户 SHALL 可通过 PUT /api/tasks/{taskId}/pin 的 pinned 布尔字段保存本人偏好，不接收其他用户标识。置顶及取消 SHALL 复用当前查看权限和未删除校验，重复写幂等，取消为逻辑停用。偏好独立持久化并跨设备读取，SHALL NOT 修改任务、关联、十大任务、通知或其他用户的偏好。
+受认证用户 SHALL 可通过 PUT /api/tasks/{taskId}/pin 的 pinned 布尔字段保存本人偏好，不接收其他用户标识。置顶及取消 SHALL 复用普通 getter 与当前查看权限，排除部门删除派生的归档任务，重复写幂等，取消为逻辑停用。偏好独立持久化并跨设备读取，SHALL NOT 修改任务、关联、十大任务、通知或其他用户的偏好。
 
 #### Scenario: 隔离与幂等持久化
 - **WHEN** 用户A重复置顶再取消置顶同一可见任务，用户B同时读取
 - **THEN** A的同一用户任务对仅一行偏好，取消为逻辑停用；新会话可读到A最终状态，B顺序及任务状态、关联、十大任务保持不变
 
 #### Scenario: 授权与非法请求
-- **WHEN** 匿名、无查看权限或已删除任务收到置顶请求，或请求缺少pinned、提供null或未知用户字段
+- **WHEN** 匿名、无查看权限或归档任务收到置顶请求，或请求缺少pinned、提供null或未知用户字段
 - **THEN** 按既有认证、权限、不存在、校验错误合同拒绝，不写偏好或业务数据
 
 ### Requirement: 显式个人排序先于分页
@@ -1119,11 +1124,11 @@ GET /api/tasks SHALL 支持 personalOrder（默认false）；普通任务列表�
 - **WHEN** 提交的内容、关联人集合与库内一致，或标签已处于目标状态
 - **THEN** 按幂等成功处理，不触发重新提交判定，也不改变任务状态或通知
 
-#### Scenario: 待关闭任务拒绝编辑类动作
-- **WHEN** 任何用户对待验收任务请求内容编辑、重新提交、终止、替换关联人、增删标签或逻辑删除
-- **THEN** 返回 `STATE_CONFLICT`，任务内容、关联人、标签、状态与完成时间均不变；审核仍可由当前审核人接受或驳回
+#### Scenario: 待验收任务拒绝编辑类动作
+- **WHEN** 用户对待验收任务请求内容编辑、重新提交、替换关联人或增删标签
+- **THEN** 先判维护资格，无权返回 `FORBIDDEN`；具备维护资格者返回 `STATE_CONFLICT`，任务内容、关联人、标签、状态与完成时间均不变；验收仍可由当前审核人接受或驳回
 
-#### Scenario: 已关闭任务是生命周期终点
+#### Scenario: 已完成任务是生命周期终点
 - **WHEN** 对已完成任务请求一般编辑、恢复旧版本、重新提交、审核、验收、终止、替换关联人、变更标签或改写负责人
 - **THEN** 拒绝请求并保持已完成，负责人、内容、完成时间、关联关系、标签和历史均不变
 
@@ -1183,7 +1188,7 @@ GET /api/tasks SHALL 支持 personalOrder（默认false）；普通任务列表�
 
 | 模块 | 层级 | CodeArts 链接 | 本 SPEC 覆盖范围 |
 |---|---|---|---|
-| 任务 | Epic | [71163452 任务管理](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163452) | 任务以总体为单位持久化、进度不由任务承载、任务状态、创建者终止进行中的任务、完成率分子仅统计已关闭任务、任务具有 UTC 起止时刻、任务查询先过滤后排序、公司成员均可创建任务、上级可向下级无条件派发任务、审核范围按创建者当前职位判定、上级审核是有状态约束的独立动作、任务进度以状态表达（任务 段） |
+| 任务 | Epic | [71163452 任务管理](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163452) | 任务以总体为单位持久化、进度不由任务承载、任务状态、创建者终止进行中的任务、完成率分子仅统计已完成任务、任务具有 UTC 起止时刻、任务查询先过滤后排序、公司成员均可创建任务、上级可向下级无条件派发任务、审核范围按创建者当前职位判定、上级审核是有状态约束的独立动作、任务进度以状态表达（任务 段） |
 | 任务 | Feature | [71163454 任务记录与受限取值](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163454) | 任务以总体为单位持久化、任务具有 UTC 起止时刻 |
 | 任务 | Story | [71163456 任务完整记录与起止时间](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163456) | 任务以总体为单位持久化、任务具有 UTC 起止时刻 |
 | 任务 | Story | [71163460 限定任务来源与状态取值](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163460) | 任务状态（来源分类已清退） |
@@ -1192,9 +1197,9 @@ GET /api/tasks SHALL 支持 personalOrder（默认false）；普通任务列表�
 | 任务 | Story | [71163473 公司成员创建与向下级派发任务](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163473) | 公司成员均可创建任务、上级可向下级无条件派发任务 |
 | 任务 | Story | [71163477 审核起始层集中配置](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163477) | 已废除：不再提供集中配置；审核范围改由「审核范围按创建者当前职位判定」固定 |
 | 任务 | Story | [71163481 任务审核、驳回重提与变更重审](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163481) | 任务状态、上级审核是有状态约束的独立动作 |
-| 任务 | Feature | [71163485 任务终止与自然月完成率](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163485) | 创建者终止进行中的任务、完成率分子仅统计已关闭任务 |
+| 任务 | Feature | [71163485 任务终止与自然月完成率](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163485) | 创建者终止进行中的任务、完成率分子仅统计已完成任务 |
 | 任务 | Story | [71163489 创建者终止进行中的任务](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163489) | 创建者终止进行中的任务 |
-| 任务 | Story | [71163493 按自然月统计任务完成率](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163493) | 完成率分子仅统计已关闭任务 |
+| 任务 | Story | [71163493 按自然月统计任务完成率](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163493) | 完成率分子仅统计已完成任务 |
 | 任务 | Feature | [71163497 任务状态型进度展示](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163497) | 进度不由任务承载、任务进度以状态表达 |
 | 任务 | Story | [71163501 以任务状态展示进度](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163501) | 进度不由任务承载、任务进度以状态表达 |
 | 任务 | Feature | [71163504 管理端任务管理与公司十大任务配置](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163504) | 任务查询先过滤后排序 |

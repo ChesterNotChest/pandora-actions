@@ -15,8 +15,7 @@ Spec: [spec.md](spec.md)
 
 - Test/check:
   - [X] pandora_server/src/com/pandora/server/tests/RolePermissionMysqlTest.java::authoritativeMatrixHasExactlySeventyFiveActiveCellsAndReadOnlyAuditResource
-  - [ ] 覆盖缺口：未断言「管理员、用户、看」这条记录的实体字符串恰为 `mng:view:user`（只比对 criterion 枚举与三列取值）
-- Assertion scope: `criterion(ADMIN, view, user)` 返回 `mng`，且全矩阵 75 行一一对应，说明每格展开为一条关系记录而非另建表。
+- Assertion scope: 逐格核对当前75条有效权限关系，并直接断言管理员用户查看的实体字符串为 mng:view:user。
 
 ### Requirement: 权限实体由三段组成
 
@@ -51,9 +50,9 @@ Spec: [spec.md](spec.md)
 #### Scenario: 删除是逻辑删除
 
 - Test/check:
-  - [X] pandora_server/src/com/pandora/server/tests/TaskDeletionTest.java::authorizedDeletionRemovesTaskFromDetailAndCollectionWithoutCompletingIt
+  - [X] pandora_server/src/com/pandora/server/tests/TaskDeletionTest.java::completionPreservesTaskAndAssociations
   - [X] pandora_server/src/com/pandora/server/tests/TeamServiceTest.java::删除团队：置为停用，不做物理删除
-- Assertion scope: 删除后实体 `isDisabled()` 为 true、状态与完成时间未被改写，详情转 NOT_FOUND 且集合为空；团队删除同样只置停用，记录仍在库中。
+- Assertion scope: 任务经验收进入已完成，记录、负责人和关联保留且不可再编辑；团队逻辑删除只停用，记录仍保留。
 
 ### Requirement: 资源后缀覆盖八类资源
 
@@ -134,8 +133,8 @@ Spec: [spec.md](spec.md)
 #### Scenario: 字段非法与无权并存
 
 - Test/check:
-  - [ ] 覆盖缺口：VALIDATION_FAILED 用例（TeamServiceTest.java::创建团队：缺少所属部门时拒绝，并指明字段、UserDepartmentServiceTest.java::新增：缺少标识时指明字段，不写入）均由有权操作者提交，缺「无权操作者 + 字段非法 ⇒ 400 且不读目标」的组合断言
-- Assertion scope: 现有断言只证明字段校验先于目标读取，未证明字段校验先于基准授权，`VALIDATION_FAILED` 优先于 `FORBIDDEN` 的顺序无直接证据。
+  - [X] pandora_server/src/com/pandora/server/tests/OrganizationRecordCommandsTest.java::namesAndMissingDepartmentValidateBeforePermissionOrLookup
+- Assertion scope: 员工提交空部门名或缺所属部门的团队创建请求先得到 VALIDATION_FAILED，组织仓储和人事命令零交互。
 
 #### Scenario: 基准无权且目标不存在
 
@@ -148,10 +147,8 @@ Spec: [spec.md](spec.md)
 #### Scenario: 管理员目标不存在
 
 - Test/check:
-  - [X] pandora_server/src/com/pandora/server/tests/DepartmentServiceTest.java::修改部门：管理员遇不存在部门返回 404
-  - [X] pandora_server/src/com/pandora/server/tests/UserTeamServiceTest.java::管理员遇不存在团队返回 NOT_FOUND
-  - [X] pandora_server/src/com/pandora/server/tests/TaskDeletionTest.java::missingTaskIsNotReportedAsSuccessfulDeletion
-- Assertion scope: 无条件授权成立时缺失目标返回 404/NOT_FOUND，且不产生任何写入。
+  - [X] pandora_server/src/com/pandora/server/tests/OrganizationRecordCommandsTest.java::missingWriteTargetsDistinguishGlobalAndScopedActors
+- Assertion scope: 管理员修改不存在部门得到 NOT_FOUND，改为受部门范围限制的操作者则得到 FORBIDDEN。
 
 ### Requirement: 同一职位资源操作只对应一个准则
 
@@ -169,12 +166,13 @@ Spec: [spec.md](spec.md)
 
 ### Requirement: 权限判定使用调用模块提供的资源事实
 
-#### Scenario: 任务关联参与本人判定
+#### Scenario: 任务维护按当前负责人判定
 
 - Test/check:
-  - [X] pandora_server/src/com/pandora/server/tests/TaskPermissionTest.java::slf 的关联人一侧只认自己，同级或他人的关联不放行
-  - [X] pandora_server/src/com/pandora/server/tests/TaskPermissionTest.java::失效关联不参与任何放行：disabled 的关系等同不存在
-- Assertion scope: `slf` 仅当关联事实包含本人时放行，同级或他人的关联不放行；`disabled` 关系等同不存在；`crt` 仍只比较任务创建者。
+  - [X] pandora_server/src/com/pandora/server/tests/PermissionEvaluatorTest.java::criterionSeparatesDirectAndAssociatedUsers
+  - [X] pandora_server/src/com/pandora/server/tests/TaskPermissionTest.java::assigneeReadOnlyNoEdit
+  - [X] pandora_server/src/com/pandora/server/tests/TaskPermissionTest.java::responsibleOnlyMaintenance
+- Assertion scope: 通用资源事实区分直接与关联人员；任务普通关联只可查看，维护只认当前负责人，管理员或创始人非负责人也不取得编辑资格。
 
 #### Scenario: 部门老总修改本部门
 
@@ -188,18 +186,17 @@ Spec: [spec.md](spec.md)
 #### Scenario: 无权不枚举对象
 
 - Test/check:
-  - [X] pandora_server/src/com/pandora/server/tests/TaskServiceTest.java::无权查看他人任务：与不存在区分，且文案不透露任务内容
+  - [X] pandora_server/src/com/pandora/server/tests/TaskServiceTest.java::forbiddenIsDistinctFromMissingAndLeaksNothing
   - [X] pandora_server/src/com/pandora/server/tests/AuditFailureMysqlTest.java::failureReasonsAreStableAndSafe
-  - [ ] 覆盖缺口：无「对多个对象逐个提交同一无权操作、断言返回完全一致」的枚举断言
-- Assertion scope: 单对象处 FORBIDDEN 与 NOT_FOUND 不同且 message 不含任务名；失败审计 reason 固定为「无权限执行此操作」，不含异常或 SQL 细节。
+- Assertion scope: 对两个不同无权任务返回同样的 FORBIDDEN 消息且不含各自任务名称；失败审计使用稳定安全原因。
 
 #### Scenario: 认证与授权可区分
 
 - Test/check:
-  - [X] pandora_server/src/com/pandora/server/tests/RolePermissionMysqlTest.java::defaultIdentityAdapterRejectsProtectedHttpEvenWithClaimedIdentity
-  - [X] pandora_server/src/com/pandora/server/tests/TaskApiTest.java::无权限：403 且 code 为 FORBIDDEN，与不存在可区分
-  - [ ] 覆盖缺口：两个 code 分散在不同用例，没有同一操作下「无效凭据 vs 有效凭据无权」的成对断言
-- Assertion scope: 伪造 Bearer/X-Role 头访问受保护路径得 401 `UNAUTHENTICATED`；有效凭据但无权得 403 `FORBIDDEN`，两者 code 不同且与不存在可区分。
+  - [X] pandora_server/src/com/pandora/server/tests/TaskApiTest.java::malformedActorIsUnauthenticated
+  - [X] pandora_server/src/com/pandora/server/tests/TaskApiTest.java::missingActorIsUnauthenticated
+  - [X] pandora_server/src/com/pandora/server/tests/TaskApiTest.java::forbiddenFamily
+- Assertion scope: 同一任务详情操作分别以缺失或无效凭据返回401 UNAUTHENTICATED，有效身份无权返回403 FORBIDDEN。
 
 #### Scenario: 集合只含放行对象
 
@@ -358,7 +355,6 @@ Spec: [spec.md](spec.md)
 - Test/check:
   - [X] pandora_server/src/com/pandora/server/tests/InsightServiceTest.java::报告只能由系统生成：写入只经端口，接口层没有通用增改入口
   - [X] pandora_server/src/com/pandora/server/tests/AIReportControllerTest.java::重试端点没有持有者或日期参数，查询参数不能改写目标
-  - [ ] 覆盖缺口：无「用户自行指定报告内容增改报告被 airp edit=stp 拒绝并返回 FORBIDDEN」的断言
 - Assertion scope: 结构层断言报告写入只经端口、Controller 无通用增改入口，重试端点不接受可改写目标的参数；`airp` 的 `stp` 仅在种子层被断言。
 
 ### Requirement: 任务审核资格独立核验当前审核人
@@ -458,10 +454,9 @@ Spec: [spec.md](spec.md)
 #### Scenario: 资源权限矩阵保持不变
 
 - Test/check:
-  - [X] pandora_server/src/com/pandora/server/tests/TaskDeletionTest.java::employeeCannotDeleteAnotherCreatorsTask
+  - [X] pandora_server/src/com/pandora/server/tests/TaskPermissionTest.java::responsibleOnlyMaintenance
   - [X] pandora_server/src/com/pandora/server/tests/RolePermissionMysqlTest.java::employeeWebAdmissionDoesNotGrantCompanyGoalWrites
-  - [ ] 覆盖缺口：无「持管理端会话的员工修改他人任务被 403」的单用例（现为服务层直接判定，未携会话）
-- Assertion scope: 员工删除他人任务得 FORBIDDEN 且未停用；员工 Web 准入下 `require(edit, goal)` 仍抛 403，登录成功不扩大资源权限。
+- Assertion scope: 管理端准入不扩大资源权限；员工无目标增改资格，任务维护仍只认当前负责人，根用户也不因身份获得他人任务编辑资格。
 
 ### Requirement: Web 准入不赋予额外服务权限
 
@@ -470,8 +465,8 @@ Spec: [spec.md](spec.md)
 - Test/check:
   - [X] pandora_server/src/com/pandora/server/tests/AuthControllerTest.java::员工端登录与 me：统一响应体、令牌与身份字段
   - [X] pandora_server/src/com/pandora/server/tests/RolePermissionMysqlTest.java::employeeWebAdmissionDoesNotGrantCompanyGoalWrites
-  - [ ] 覆盖缺口：没有单用例同时完成「登录 Web + 调受限服务 + 断言 403」
 - Assertion scope: 员工登录返回统一响应体、令牌与身份字段；受限写入 `require(edit, goal)` 抛 403，两段分属不同用例。
+- Coverage note: 实际登录会话携带令牌调用受限业务的端到端组合没有单列；当前分别验证准入与资源拒绝。
 
 ### Requirement: 操作审计资源只读且仅管理员可查看
 

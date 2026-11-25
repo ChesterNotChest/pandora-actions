@@ -758,7 +758,7 @@ void main() {
       );
 
       clock.instant = journalTestInstant.add(const Duration(hours: 16));
-      expect(controller.hasDayRolledOver, isTrue);
+      expect(controller.hasDayRolledOver, isFalse);
       expect(controller.canSubmit, isFalse);
       expect(controller.canCancelChanges, isTrue);
 
@@ -1089,7 +1089,7 @@ void main() {
     );
     expect(confirmed.status, JournalSubmitStatus.saved);
     expect(backfill.canSubmit, isFalse);
-    expect(backfill.isReadOnly, isTrue);
+    expect(backfill.isReadOnly, isFalse);
     backfill.dispose();
 
     final FakeJournalRepository historyRepo = FakeJournalRepository(

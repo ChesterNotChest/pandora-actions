@@ -1,3 +1,5 @@
+import 'package:pandora_actions/field/features/task_detail/task_detail_repository.dart';
+
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -152,6 +154,93 @@ Future<void> _pickAssignee(WidgetTester tester) async {
 }
 
 void main() {
+  testWidgets('普通创建人部门只读且随创建提交，不能选择负责人', (tester) async {
+    _useTallViewport(tester);
+    final repo = FakeTaskDetailRepository(view: buildView());
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.light(),
+        home: FieldTaskCreatePage(
+          repository: repo,
+          assigneeDirectory: FakeAssigneeDirectory(),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('所属部门：研发部'), findsOneWidget);
+    expect(find.byKey(const Key('task-create-department')), findsNothing);
+    expect(find.text('选择负责人'), findsNothing);
+    await tester.enterText(find.byKey(const Key('task-create-name')), '部门任务');
+    await _pickAssignee(tester);
+    await _submit(tester);
+    await tester.pumpAndSettle();
+    expect(repo.lastDraft?.departmentId, 10);
+    expect(repo.calls.where((call) => call == 'create'), hasLength(1));
+  });
+
+  testWidgets('顶层创建人必须显式选择部门，不自动选择第一项', (tester) async {
+    _useTallViewport(tester);
+    final repo = FakeTaskDetailRepository(view: buildView())
+      ..creationContext = const TaskCreationContext(
+        chooseDepartment: true,
+        departments: {10: '研发部', 20: '产品部'},
+      );
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.light(),
+        home: FieldTaskCreatePage(
+          repository: repo,
+          assigneeDirectory: FakeAssigneeDirectory(),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const Key('task-create-name')), '指定部门任务');
+    await _pickAssignee(tester);
+    await _submit(tester);
+    await tester.pumpAndSettle();
+    expect(repo.calls, isEmpty);
+    expect(find.text('请选择所属部门'), findsOneWidget);
+    final select = find.byKey(const Key('task-create-department'));
+    await tester.ensureVisible(select);
+    await tester.tap(select);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('产品部').last);
+    await tester.pumpAndSettle();
+    await _submit(tester);
+    await tester.pumpAndSettle();
+    expect(repo.lastDraft?.departmentId, 20);
+    expect(repo.calls, ['create']);
+  });
+
+  testWidgets('无部门普通人员不可提交创建或选择其他部门', (tester) async {
+    _useTallViewport(tester);
+    final repo = FakeTaskDetailRepository(view: buildView())
+      ..creationContext = const TaskCreationContext(
+        chooseDepartment: false,
+        departments: {},
+      );
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.light(),
+        home: FieldTaskCreatePage(
+          repository: repo,
+          assigneeDirectory: FakeAssigneeDirectory(),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('请先分配部门后再创建任务'), findsOneWidget);
+    expect(find.byKey(const Key('task-create-department')), findsNothing);
+    await tester.enterText(find.byKey(const Key('task-create-name')), '不能提交');
+    await _scrollToSubmit(tester);
+    final button = tester.widget<PaperButton>(
+      find.byKey(const Key('task-create-submit')),
+    );
+    expect(button.onPressed, isNull);
+    expect(repo.calls, isEmpty);
+  });
+
   testWidgets('新建任务页提交生成真实领域草稿并回到详情回调', (tester) async {
     _useTallViewport(tester);
     final FakeTaskDetailRepository repository = FakeTaskDetailRepository(

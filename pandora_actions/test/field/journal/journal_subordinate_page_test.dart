@@ -66,6 +66,29 @@ class _DelayedFilterRepository extends FakeJournalRepository {
 }
 
 void main() {
+  testWidgets('读取失败后筛选控件仍可用', (tester) async {
+    final repo = FakeJournalRepository(
+      subordinateFailure: const JournalFailure(
+        JournalFailureKind.backendUnavailable,
+        '网络不通',
+      ),
+    );
+    await pumpSubordinatePage(tester, repository: repo);
+    expect(find.text('网络不通'), findsWidgets);
+    expect(find.byKey(const Key('subordinate-start-filter')), findsOneWidget);
+    expect(find.byKey(const Key('subordinate-end-filter')), findsOneWidget);
+    await tester.enterText(
+      find.byKey(const Key('subordinate-person-filter')),
+      '张三',
+    );
+    repo.subordinateFailure = null;
+    await tester.tap(find.text('应用筛选'));
+    await tester.pumpAndSettle();
+    expect(repo.subordinateFilters.last.creatorKeyword, '张三');
+    expect(repo.subordinateOffsets.last, 0);
+    expect(find.text('网络不通'), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
   testWidgets('320宽放大文字时筛选控件可换行且不溢出', (tester) async {
     tester.view.physicalSize = const Size(320, 800);
     tester.view.devicePixelRatio = 1;

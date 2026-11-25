@@ -65,6 +65,8 @@ class CatalogOverview implements TaskOverviewRepository {
     String? keyword,
     OverviewScope scope = OverviewScope.mine,
     OverviewPeriod period = OverviewPeriod.all,
+    int? creatorId,
+    int? responsibleUserId,
   }) async => OverviewPage(
     items: [
       for (final s in TaskStatus.values)

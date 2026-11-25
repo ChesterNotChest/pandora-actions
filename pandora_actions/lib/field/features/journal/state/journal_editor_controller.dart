@@ -196,8 +196,8 @@ class JournalEditorController extends ChangeNotifier {
 
   /// 本页是否按「今天编辑器」打开。
   ///
-  /// 今天页跨日后仍为 true：保存必须被拒绝并提示载入今天，不能被悄悄当成
-  /// 历史补写。按指定历史日期打开的页面为 false。
+  /// 今天页跨日后仍为 true：未保存的新建草稿不能静默变成历史补写；已有日志
+  /// 按不可变创建时刻判定编辑窗口。按指定历史日期打开的页面为 false。
   bool get openedAsToday => _openedAsToday;
 
   /// 当前是否只读：已有日志且已离开「新建后 24 小时」窗口。
@@ -207,11 +207,10 @@ class JournalEditorController extends ChangeNotifier {
 
   /// 已有日志是否仍在编辑窗口内。
   ///
-  /// 服务端响应缺少创建时刻时回退到旧的「今天可编辑」判断，避免旧接口下整页误判只读。
+  /// 缺少创建时刻不猜测编辑资格；真实接口在解析时即拒绝缺少该字段的响应。
   bool get _canEditExisting {
     final JournalEntry? entry = _existingEntry;
     if (entry == null) return false;
-    if (entry.createdAt == null) return _openedAsToday;
     return entry.editableAt(clock.now());
   }
 
@@ -277,21 +276,18 @@ class JournalEditorController extends ChangeNotifier {
 
   /// 是否已跨出可写窗口。
   ///
-  /// * 今天页（含以今天日期显式打开的编辑页）一律按业务日界判定：本页打开的
-  ///   业务日已不是当前业务日即视为跨日。即使已有日志仍在「新建后 24 小时」
-  ///   窗口内，也不能把上一业务日的内容写成今天——服务端会按写入时的业务日期
-  ///   拒绝。今天页跨日后只能载入今天，不得静默降级为历史补写。
-  /// * 历史补写（无日志）只看 D-1/D-2 窗口。
-  /// * 历史已有日志能否编辑只由「新建后 24 小时」决定，与业务日界无关。
+  /// * 已有日志不因业务日界失去编辑资格，实际编辑只看创建后 24 小时。
+  /// * 今天页未保存的新建草稿跨日后须显式载入今天，不能静默转成补写。
+  /// * 历史缺失日期的补写只看 D-1/D-2 创建窗口。
   bool get hasDayRolledOver {
     if (_phase == JournalEditorPhase.dayRolledOver) return true;
+    if (hasExistingEntry) return false;
     if (_openedAsToday) {
       return !JournalBusinessDay.isSameDay(
         openBusinessDate,
         currentBusinessDate,
       );
     }
-    if (hasExistingEntry) return false;
     return !JournalBusinessDay.canBackfill(
       openBusinessDate,
       currentBusinessDate,
@@ -589,7 +585,7 @@ class JournalEditorController extends ChangeNotifier {
     // 前端不替服务端规定正文是否必填；任何输入（含空白）都原样提交。
     // 字段级拒绝由 _applySubmitFailure 如实反馈并保留草稿。
     final DateTime today = currentBusinessDate;
-    if (_openedAsToday) {
+    if (_openedAsToday && !hasExistingEntry) {
       if (!JournalBusinessDay.isSameDay(openBusinessDate, today)) {
         _phase = JournalEditorPhase.dayRolledOver;
         _statusMessage = '已跨过当天零点：当前编辑的仍是上一天的内容，这次保存会被拒绝。请载入今天后重新填写。';
@@ -644,12 +640,14 @@ class JournalEditorController extends ChangeNotifier {
     _safeNotify();
 
     try {
-      if (!_openedAsToday &&
-          _existingEntry != null &&
-          repository is! JournalRewriteRepository) {
+      final rewriteExisting =
+          hasExistingEntry &&
+          (!_openedAsToday ||
+              !JournalBusinessDay.isSameDay(openBusinessDate, today));
+      if (rewriteExisting && repository is! JournalRewriteRepository) {
         throw journalBackendUnavailable;
       }
-      final JournalSaveResult result = !_openedAsToday && _existingEntry != null
+      final JournalSaveResult result = rewriteExisting
           ? await (repository as JournalRewriteRepository).rewriteJournal(
               _existingEntry!.id,
               submittedDraft,
@@ -868,7 +866,7 @@ class JournalEditorController extends ChangeNotifier {
     final bool keepDraft = isDirty;
     final DateTime today = _loadDate;
     // 「打开时是不是今天」只在首次读取时确定：指定今天日期的编辑页仍是今天
-    // 编辑器，跨日后必须拒绝而不是静默转为补写；指定 D-1/D-2 的编辑页仍按
+    // 编辑器，未保存新建跨日后必须拒绝而不是静默转为补写；已有日志按创建时刻编辑；指定 D-1/D-2 的创建仍按
     // 补写窗口复核。
     if (_openBusinessDate == null) {
       _openedAsToday =

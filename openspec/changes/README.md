@@ -4,7 +4,7 @@
 
 ## 当前活动记录
 
-分工 D `align-task-department-d-admin` 已归档至 `archive/2026-11-22-align-task-department-d-admin`；E `align-task-department-e-field` 继续保留活动状态；其他活动 change 见 `openspec list`。
+分工 D `align-task-department-d-admin` 已归档至 `archive/2026-11-22-align-task-department-d-admin`；E `align-task-department-e-field` 已归档至 `archive/2026-11-25-align-task-department-e-field`，四份规格已同步主规格，原任务未勾选记录保留；当前活动 change 见 `openspec list`。
 
 ## 2026-11-23 归档
 

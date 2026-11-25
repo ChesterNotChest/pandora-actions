@@ -4,7 +4,6 @@ import 'package:pandora_actions/core/theme/app_theme.dart';
 import 'package:pandora_actions/core/ui/paper_ui.dart';
 
 import '../../annotations/tag_labels.dart';
-import '../../task_detail/task_detail_models.dart';
 import '../task_overview_repository.dart';
 import 'task_table_tokens.dart';
 
@@ -241,7 +240,7 @@ class TaskOverviewTable extends StatelessWidget {
                     ),
             ),
           ),
-          // 负责人：关联人的有效顺序，最多两个 + 余量。
+          // 当前负责人是单值，不以普通关联人或创建人代替。
           SizedBox(
             width: TaskTableColumn.owner.width,
             child: _cell(
@@ -250,26 +249,11 @@ class TaskOverviewTable extends StatelessWidget {
               divider: false,
               child: task.detail == null
                   ? _muted(context, '读取未完成', mutedInk)
-                  : task.assignees.isEmpty
+                  : task.responsible == null
                   ? _muted(context, '未设置', mutedInk)
-                  : Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      mainAxisSize: MainAxisSize.min,
-                      children: <Widget>[
-                        for (final TaskPerson person in task.assignees.take(2))
-                          Text(
-                            person.name,
-                            style: AppTheme.text(context).dense
-                                .copyWith(color: ink),
-                          ),
-                        if (task.assignees.length > 2)
-                          _more(
-                            context,
-                            task.assignees.length - 2,
-                            '负责人',
-                            mutedInk,
-                          ),
-                      ],
+                  : Text(
+                      task.responsible!.name,
+                      style: AppTheme.text(context).body.copyWith(color: ink),
                     ),
             ),
           ),
