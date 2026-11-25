@@ -13,6 +13,7 @@ import '../task_detail/fakes.dart';
 NotificationItem _request({
   required bool canProcess,
   String resolution = 'OPEN',
+  String event = 'TASK_REVIEW_REQUESTED',
   String? processorName,
   DateTime? processedAt,
   String? reason,
@@ -21,7 +22,7 @@ NotificationItem _request({
   title: '任务审核请求',
   summary: '请核对后处理这条请求',
   occurredAt: DateTime.utc(2026, 11, 3, 1),
-  eventType: 'TASK_REVIEW_REQUESTED',
+  eventType: event,
   resolution: resolution,
   targetId: 71,
   targetType: 'TASK',
@@ -142,7 +143,13 @@ void main() {
   });
 
   testWidgets('仅失去处理权时按钮改为查看任务且目标页不显示审核动作', (tester) async {
-    final repo = _DetailRepository(_request(canProcess: false));
+    final repo = _DetailRepository(
+      _request(
+        canProcess: false,
+        resolution: 'APPROVED',
+        event: 'TASK_REVIEW_APPROVED',
+      ),
+    );
     // 服务端任务视图即使是严格上级，通知来源也必须按当前 canProcess 收窄。
     final tasks = FakeTaskDetailRepository(
       view: buildView(

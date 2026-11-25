@@ -1,6 +1,9 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
+import 'package:pandora_actions/core/errors/app_failure.dart';
 import 'package:pandora_actions/core/theme/app_theme.dart';
 import 'package:pandora_actions/field/features/notifications/notification_pages.dart';
 import 'package:pandora_actions/field/features/notifications/notification_repository.dart';
@@ -99,6 +102,8 @@ void main() {
     expect(find.text('标签'), findsNothing);
     expect(find.text('关联人'), findsNothing);
     expect(repo.reads, 0);
+    expect(repo.pageCalls, 1);
+    expect(repo.detailCalls, 0, reason: '列表不逐项请求详情或额外补入通知');
     expect(tester.takeException(), isNull);
   });
 
@@ -162,94 +167,174 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('目标已删除时列表和详情使用不可用占位且禁用跳转', (tester) async {
-    final repo = _ListRepository(<NotificationItem>[
-      _item(
-        id: 1,
-        title: '目标通知',
-        summary: '可见正文',
-        event: 'TASK_REVIEW_APPROVED',
-        resolution: 'APPROVED',
-        occurredAt: DateTime.utc(2026, 11, 3, 1),
-        targetName: '待处理任务',
-      ),
-    ]);
-    addTearDown(repo.dispose);
-
-    await tester.pumpWidget(
-      MaterialApp(
-        theme: AppTheme.fieldLight(),
-        home: NotificationListPage(repository: repo),
-      ),
+  testWidgets('请求刷新只显示当前集合并保留结果读态', (tester) async {
+    NotificationItem request(int id) => _item(
+      id: id,
+      title: '请求$id',
+      summary: '开放审核请求$id',
+      event: 'TASK_REVIEW_REQUESTED',
+      resolution: 'OPEN',
+      occurredAt: DateTime.utc(2026, 11, 3, 3),
+      canProcess: true,
     );
-    await tester.pumpAndSettle();
-    expect(find.text('目标通知'), findsOneWidget);
-    expect(find.text('待处理任务'), findsNothing);
-
-    await tester.pumpWidget(
-      MaterialApp(
-        key: UniqueKey(),
-        theme: AppTheme.fieldLight(),
-        home: NotificationDetailPage(repository: repo, id: 1),
-      ),
-    );
-    await tester.pumpAndSettle();
-    expect(find.text('相关任务：待处理任务'), findsOneWidget);
-
-    repo.items[0] = _item(
-      id: 1,
-      title: '相关内容已不可用',
-      summary: '相关内容已不可用',
+    final result = _item(
+      id: 2,
+      title: '已读的历史结果',
+      summary: '仍作为有效关联人可见的结果',
       event: 'TASK_REVIEW_APPROVED',
       resolution: 'APPROVED',
       occurredAt: DateTime.utc(2026, 11, 3, 1),
       readAt: DateTime.utc(2026, 11, 3, 2),
-      canVisit: false,
-      availability: 'UNAVAILABLE',
     );
-    await tester.drag(find.byType(ListView), const Offset(0, 500));
-    await tester.pumpAndSettle();
-
-    expect(find.text('相关内容已不可用'), findsWidgets);
-    expect(find.text('待处理任务'), findsNothing);
-    expect(find.text('相关任务：待处理任务'), findsNothing);
-    expect(find.text('前往处理'), findsNothing);
-    expect(
-      tester.widget<FilledButton>(find.byType(FilledButton)).onPressed,
-      isNull,
-    );
-
+    final repo = _ListRepository([request(1), result]);
+    addTearDown(repo.dispose);
     await tester.pumpWidget(
       MaterialApp(
-        key: UniqueKey(),
         theme: AppTheme.fieldLight(),
         home: NotificationListPage(repository: repo),
       ),
     );
     await tester.pumpAndSettle();
-    expect(find.text('相关内容已不可用'), findsNWidgets(2));
-    expect(find.text('目标通知'), findsNothing);
-    expect(find.text('待处理任务'), findsNothing);
+    expect(find.byKey(const ValueKey('notification-unread-1')), findsOneWidget);
+    expect(find.byKey(const ValueKey('notification-unread-2')), findsNothing);
+
+    // 后端已排除旧审核请求；结果仍在本人的当前可见集合。
+    repo.items.removeWhere((item) => item.id == 1);
+    await tester.drag(find.byType(ListView), const Offset(0, 500));
+    await tester.pumpAndSettle();
+    expect(find.text('请求1'), findsNothing);
+    expect(find.text('已读的历史结果'), findsOneWidget);
+    expect(find.byKey(const ValueKey('notification-unread-2')), findsNothing);
+
+    // 后续已有开放请求关系时，下一次请求即可出现，无额外投递通道。
+    repo.items.insert(0, request(3));
+    await tester.drag(find.byType(ListView), const Offset(0, 500));
+    await tester.pumpAndSettle();
+    expect(find.text('请求3'), findsOneWidget);
+    expect(find.text('请求1'), findsNothing);
+    expect(find.text('已读的历史结果'), findsOneWidget);
+    expect(find.byKey(const ValueKey('notification-unread-3')), findsOneWidget);
+    expect(find.byKey(const ValueKey('notification-unread-2')), findsNothing);
+    expect(repo.reads, 0);
+    expect(repo.detailCalls, 0);
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets('切换账号后旧列表迟到响应不能恢复旧通知', (tester) async {
+    NotificationItem notice(int id, String title) => _item(
+      id: id,
+      title: title,
+      summary: title,
+      event: 'TASK_COMMENT_CREATED',
+      resolution: 'NOT_REQUIRED',
+      occurredAt: DateTime.utc(2026, 11, 3),
+    );
+    final pending = Completer<NotificationPageData>();
+    final oldRepo = _ListRepository([], pendingPage: pending.future);
+    final newRepo = _ListRepository([notice(2, '新账号通知')]);
+    addTearDown(oldRepo.dispose);
+    addTearDown(newRepo.dispose);
+    Widget page(NotificationRepository repository) =>
+        MaterialApp(home: NotificationListPage(repository: repository));
+    await tester.pumpWidget(page(oldRepo));
+    await tester.pump();
+    expect(oldRepo.pageCalls, 1);
+    await tester.pumpWidget(page(newRepo));
+    await tester.pumpAndSettle();
+    expect(find.text('新账号通知'), findsWidgets);
+    pending.complete(NotificationPageData([notice(1, '旧账号私密通知')], true));
+    await tester.pumpAndSettle();
+    expect(find.text('旧账号私密通知'), findsNothing);
+    expect(find.text('新账号通知'), findsWidgets);
+    expect(oldRepo.reads, 0);
+    expect(newRepo.reads, 0);
+    expect(newRepo.pageCalls, 1);
+    expect(tester.takeException(), isNull);
+  });
+
+  for (final cause in <String>['权限撤销', '部门归档']) {
+    testWidgets('$cause 后通知列表清除旧条目且详情拒绝访问', (tester) async {
+      final repo = _ListRepository(<NotificationItem>[
+        _item(
+          id: 1,
+          title: '旧任务结果通知',
+          summary: '旧任务结果正文',
+          event: 'TASK_REVIEW_APPROVED',
+          resolution: 'APPROVED',
+          occurredAt: DateTime.utc(2026, 11, 3, 1),
+          targetName: '原任务名称',
+        ),
+      ]);
+      addTearDown(repo.dispose);
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.fieldLight(),
+          home: NotificationDetailPage(repository: repo, id: 1),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('旧任务结果正文'), findsOneWidget);
+      expect(find.text('相关任务：原任务名称'), findsOneWidget);
+      expect(repo.reads, 1);
+
+      // 请求式接口在失权/归档后返回拒绝，不返回脱敏通知 DTO。
+      repo.items.clear();
+      repo.detailFailure = AppFailure.forbidden();
+      await tester.drag(find.byType(ListView), const Offset(0, 500));
+      await tester.pumpAndSettle();
+      expect(find.text('旧任务结果通知'), findsNothing);
+      expect(find.text('旧任务结果正文'), findsNothing);
+      expect(find.textContaining('原任务名称'), findsNothing);
+      expect(find.text('相关内容已不可用'), findsNothing);
+      expect(find.textContaining('已读 ·'), findsNothing);
+      expect(find.text('查看任务'), findsNothing);
+      expect(find.text('前往处理'), findsNothing);
+      expect(find.text('重试'), findsOneWidget);
+      expect(repo.reads, 1, reason: '拒绝读取时不能继续标读');
+
+      await tester.pumpWidget(
+        MaterialApp(
+          key: UniqueKey(),
+          theme: AppTheme.fieldLight(),
+          home: NotificationListPage(repository: repo),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('暂无通知'), findsOneWidget);
+      expect(find.text('旧任务结果通知'), findsNothing);
+      expect(await repo.unreadCount(), 0);
+      expect(tester.takeException(), isNull);
+    });
+  }
 }
 
 class _ListRepository extends NotificationRepository {
-  _ListRepository(this.items);
+  _ListRepository(this.items, {this.pendingPage});
+
+  final Future<NotificationPageData>? pendingPage;
 
   final List<NotificationItem> items;
   int reads = 0;
+  int pageCalls = 0, detailCalls = 0;
+  AppFailure? detailFailure;
 
   @override
   Future<NotificationPageData> page(
     int page, {
     NotificationInboxFilter filter = NotificationInboxFilter.all,
     NotificationCategory category = NotificationCategory.all,
-  }) async => NotificationPageData(items, true);
+  }) async {
+    pageCalls++;
+    if (pendingPage != null) return pendingPage!;
+    return NotificationPageData(List.of(items), true);
+  }
 
   @override
-  Future<NotificationItem> detail(int id) async =>
-      items.singleWhere((NotificationItem item) => item.id == id);
+  Future<NotificationItem> detail(int id) async {
+    detailCalls++;
+    if (detailFailure != null) throw detailFailure!;
+    return items.singleWhere((NotificationItem item) => item.id == id);
+  }
 
   @override
   Future<int> unreadCount() async =>

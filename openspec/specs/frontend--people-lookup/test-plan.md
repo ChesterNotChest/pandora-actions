@@ -11,20 +11,24 @@ Mapping only. Each concrete test/check locator has its own nested checkbox: `[X]
 #### Scenario: 部门直属成员
 
 - Test/check:
-  - [ ] pandora_actions/test/shared/people_lookup_page_test.dart::单值组织与候选池根层
-- Assertion scope: 计划断言：通过部门全部人员仍可找到，不因没有团队而遗漏，也不伪造团队路径
+  - [X] pandora_actions/test/shared/people_lookup_page_test.dart::departmentDirectMembersRemainVisible
+- Assertion scope: 部门全部人员同时展示直属成员及团队成员，重复 id 去重；进入团队后只展示该团队成员，直属成员不被伪造到团队路径。
+
 
 #### Scenario: 其他人员
 
 - Test/check:
-  - [ ] pandora_actions/test/shared/people_lookup_page_test.dart::单值组织与候选池根层
-- Assertion scope: 计划断言：管理员、创始人及无当前有效部门的在职人员可出现；候选池普通人员只按顶层直属展示，用户列表读取失败不冒充无部门或空列表
+  - [X] pandora_actions/test/shared/people_lookup_api_repository_test.dart::其他人员只包含管理员创始人及无有效部门人员，部门关系失败不冒充无部门
+- Assertion scope: 其他人员包含管理员、创始人与无部门在职人员，不混入普通部门成员；用户部门筛选读取失败明确报错，重试后恢复真实集合。
+
 
 #### Scenario: 多组织与同页去重
 
 - Test/check:
-  - [ ] pandora_actions/test/shared/people_lookup_page_test.dart::单值组织与候选池根层
-- Assertion scope: 计划断言：只展示其当前单一部门/团队归属，同一列表只显示一条人员行；不读取旧关系行，也不伪造唯一归属
+  - [X] pandora_actions/test/shared/people_lookup_api_repository_test.dart::真实请求逐级加载部门团队成员，按业务候选范围过滤并按id去重
+  - [X] pandora_actions/test/shared/people_lookup_page_test.dart::departmentDirectMembersRemainVisible
+- Assertion scope: 部门/团队读取走当前用户筛选契约，团队只显示所属部门下节点；同 id 人员行只出现一次，直属成员只在部门全部人员中出现。
+
 
 #### Scenario: 未提供人员点击回调
 
@@ -35,28 +39,31 @@ Mapping only. Each concrete test/check locator has its own nested checkbox: `[X]
 #### Scenario: 提供人员点击回调
 
 - Test/check:
-  - [ ] pandora_actions/test/shared/people_lookup_page_test.dart::单值组织与候选池根层
-- Assertion scope: 计划断言：只调用一次回调并传入该人员的 `LookupPerson`，不弹出选择结果、不提交组织变更或任务负责人变更，人员查找状态留在原层级
+  - [X] pandora_actions/test/shared/people_lookup_page_test.dart::onPersonTapFiresOnceWithLookupPerson
+- Assertion scope: 点击人员恰好一次回调，返回 id、姓名、账号和职位摘要；不弹选择结果、不发新的目录/组织写请求，原人员层级保留。
+
 
 #### Scenario: 回调不是授权范围
 
 - Test/check:
-  - [ ] pandora_actions/test/shared/people_lookup_page_test.dart::单值组织与候选池根层
-- Assertion scope: 计划断言：它只过滤可见候选，不向回调或目标业务传递授权结论；任务维护、审核和结果通知仍由服务端当前事实决定
+  - [X] pandora_actions/test/shared/people_lookup_page_test.dart::allowedPersonIdsOnlyNarrowsCandidatesNotAuthorizes
+- Assertion scope: allowedPersonIds 只收窄可见人员，回调仍只传 LookupPerson 摘要；不因候选过滤构造任务或组织授权。
+
 
 #### Scenario: 不调用旧关系接口
 
 - Test/check:
-  - [ ] pandora_actions/test/shared/people_lookup_page_test.dart::单值组织与候选池根层
-- Assertion scope: 计划断言：只使用用户列表单值标识与部门/团队列表，不调用旧关系或成员接口；旧接口 404 不被 fallback 或缓存掩盖
-- Coverage note: 本次新增/改写的断言；计划扩展现有测试类或新增同名方法，方法/断言尚未实现，映射保持 [ ] 待确认，不声称已存在、已确认或已通过。
+  - [X] pandora_actions/test/shared/people_lookup_api_repository_test.dart::真实请求逐级加载部门团队成员，按业务候选范围过滤并按id去重
+  - [X] pandora_actions/test/shared/people_lookup_api_repository_test.dart::其他人员只包含管理员创始人及无有效部门人员，部门关系失败不冒充无部门
+- Assertion scope: 真实生成客户端仅调用部门/团队列表、按 departmentId/teamId 过滤的用户列表及既有业务访问探测；未知或旧关系路径使 HTTP harness 失败；用户查询失败显式报错，不回退旧关系。
+
 
 #### Scenario: 归档与失效组织
 
 - Test/check:
-  - [ ] pandora_actions/test/shared/people_lookup_page_test.dart::单值组织与候选池根层
-- Assertion scope: 计划断言：该节点/人员不出现在当前有效组织结果；历史任务与审计不进入查找选择器
-- Coverage note: 本次新增/改写的断言；计划扩展现有测试类或新增同名方法，方法/断言尚未实现，映射保持 [ ] 待确认，不声称已存在、已确认或已通过。
+  - [X] pandora_actions/test/shared/people_lookup_api_repository_test.dart::组织归档和人员离职后刷新不复用旧目录
+- Assertion scope: 先加载有效部门、团队及成员，服务端普通集合排除归档组织与离职人员后，刷新重新请求并清空旧节点/成员；用户查询显式限定 ENABLED，不调用旧关系或归档接口。
+
 ### Requirement: 搜索与范围遵循来源权限
 
 #### Scenario: 按业务范围查找
@@ -84,21 +91,22 @@ Mapping only. Each concrete test/check locator has its own nested checkbox: `[X]
 - Test/check:
   - [X] pandora_actions/test/shared/people_lookup_avatar_test.dart::人员行复用认证头像；无图回退姓名首字
 - Assertion scope: 有认证头像数据时人员行实际渲染 `UserAvatar` 图片，不使用姓名首字占位。
-- Coverage note: 该测试没有断言该人员行的名称、副标题或点击目标在头像存在时保持不变。
+- Coverage note: 图片分支同时核对姓名、账号副标题及未提供点击回调时的只读行为。
 
 #### Scenario: 无头像或读取失败
 
 - Test/check:
   - [X] pandora_actions/test/shared/people_lookup_avatar_test.dart::人员行复用认证头像；无图回退姓名首字
-- Assertion scope: 清除头像数据后人员行渲染姓名首字回退，不显示破图或通用人物图标。
-- Coverage note: 用例覆盖“无图”回退；“读取失败”与无图共用同一回退路径，但未单独模拟失败异常。
+  - [X] pandora_actions/test/shared/people_lookup_avatar_test.dart::头像读取失败保留人员名称与副标题并回退首字
+- Assertion scope: 无图及实际头像读取异常均显示姓名首字，不显示破图；异常分支保留姓名与账号副标题，头像请求只使用该人员 id。
+
 
 #### Scenario: 分组行不伪造头像
 
 - Test/check:
-  - [ ] pandora_actions/test/shared/people_lookup_page_test.dart::分组行不伪造头像
-- Assertion scope: 计划断言部门、团队或“其他人员”分组行继续使用分组图标，不构造人员头像。
-- Coverage note: 该计划用例尚未创建；现有 `people_lookup_page_test.dart` 未直接断言分组行头像选择。不能把人员行回退用例当成该场景已覆盖。
+  - [X] pandora_actions/test/shared/people_lookup_page_test.dart::分组行不伪造头像
+- Assertion scope: 部门、团队及其他人员分组均有分组图标槽，没有 UserAvatar，不请求任何人员头像。
+
 
 ### Requirement: 人员业务查询权限灰显且不扩大授权
 

@@ -10,18 +10,15 @@ NotificationItem _result({
   required String event,
   required String summary,
   String? processor,
-  bool visible = true,
 }) => notificationItemFromJson({
   'id': 101,
   'eventType': event,
-  'title': visible
-      ? (event == 'TASK_CLOSED' ? '任务成功关闭' : '任务审核通过')
-      : '相关内容已无权查看',
-  'summary': visible ? summary : '相关内容已无权查看',
+  'title': event == 'TASK_CLOSED' ? '任务已完成' : '任务审核通过',
+  'summary': summary,
   'occurredAt': '2026-11-03T08:00:00.000Z',
   'resolutionState': 'NOT_REQUIRED',
-  'targetAvailability': visible ? 'AVAILABLE' : 'FORBIDDEN',
-  if (visible) ...{
+  'targetAvailability': 'AVAILABLE',
+  ...{
     'targetType': 'TASK',
     'targetId': 71,
     'targetName': _taskName,
@@ -30,7 +27,7 @@ NotificationItem _result({
       'processedAt': '2026-11-03T08:00:00.000Z',
     },
   },
-  'canVisitTarget': visible,
+  'canVisitTarget': true,
   'canProcess': false,
 });
 
@@ -93,7 +90,7 @@ void main() {
   testWidgets(
     'closed results show the work direction message in list and detail',
     (tester) async {
-      const message = '$_taskName任务成功被关闭，请留意工作动向。';
+      const message = '$_taskName任务已完成，请留意工作动向。';
       await _expectListAndDetail(
         tester,
         _result(event: 'TASK_CLOSED', summary: message, processor: '审核人'),
@@ -101,44 +98,6 @@ void main() {
       );
     },
   );
-
-  testWidgets('masked result messages never restore the task name', (
-    tester,
-  ) async {
-    for (final event in ['TASK_REVIEW_APPROVED', 'TASK_CLOSED']) {
-      final item = _result(event: event, summary: '', visible: false);
-      final repository = _ResultRepository(item);
-      addTearDown(repository.dispose);
-      await tester.pumpWidget(
-        MaterialApp(
-          key: UniqueKey(),
-          home: NotificationListPage(repository: repository),
-        ),
-      );
-      await tester.pumpAndSettle();
-      expect(find.textContaining('相关内容已无权查看'), findsWidgets);
-      expect(find.textContaining(_taskName), findsNothing);
-      expect(find.textContaining('请留意工作'), findsNothing);
-
-      await tester.pumpWidget(
-        MaterialApp(
-          key: UniqueKey(),
-          home: NotificationDetailPage(repository: repository, id: item.id),
-        ),
-      );
-      await tester.pumpAndSettle();
-      expect(find.textContaining('相关内容已无权查看'), findsWidgets);
-      expect(find.textContaining(_taskName), findsNothing);
-      expect(find.textContaining('请留意工作'), findsNothing);
-      expect(find.textContaining('处理人：'), findsNothing);
-      expect(find.text('前往处理'), findsNothing);
-      expect(
-        tester.widget<FilledButton>(find.byType(FilledButton)).onPressed,
-        isNull,
-      );
-      expect(tester.takeException(), isNull);
-    }
-  });
 }
 
 class _ResultRepository extends NotificationRepository {
