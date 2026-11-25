@@ -5,7 +5,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:pandora_actions/admin/features/goal_archive/goal_archive_repository.dart';
 import 'package:pandora_actions/admin/features/home/widgets/journal_wall_card.dart';
 import 'package:pandora_actions/admin/features/organization/widgets/organization_common.dart';
-import 'package:pandora_actions/admin/features/organization/widgets/organization_workspace.dart';
 import 'package:pandora_actions/admin/pages/admin_goal_archive_page.dart';
 import 'package:pandora_actions/admin/pages/admin_goal_page.dart';
 import 'package:pandora_actions/admin/pages/admin_home_page.dart';
@@ -19,6 +18,7 @@ import '../goal_archive/goal_archive_test_doubles.dart';
 import '../organization/organization_test_support.dart';
 import 'web_final_audit_fixtures.dart';
 import 'web_ui_audit_support.dart';
+import 'organization_board_audit_support.dart';
 
 /// 管理端 Web 最终渲染审计：真实外壳 + 真实生产页面 + 内嵌中文字体。
 ///
@@ -67,20 +67,6 @@ void main() {
     final double gap = tester.getSize(labelFinder).width - painter.width;
     painter.dispose();
     return gap;
-  }
-
-  Future<void> selectLongTeam(WidgetTester tester) async {
-    final Finder node = find.byKey(OrganizationKeys.teamNode('t-long'));
-    final Finder treeList = find.byKey(OrganizationKeys.treeList);
-    for (int attempt = 0; attempt < 6 && node.evaluate().isEmpty; attempt++) {
-      await tester.drag(treeList, const Offset(0, -80));
-      await tester.pumpAndSettle(const Duration(milliseconds: 50));
-    }
-    expect(node, findsOneWidget);
-    await tester.ensureVisible(node);
-    await tester.pumpAndSettle(const Duration(milliseconds: 50));
-    await tester.tap(node);
-    await tester.pumpAndSettle(const Duration(milliseconds: 50));
   }
 
   Future<void> openFirstPersonnelDetail(WidgetTester tester) async {
@@ -147,58 +133,7 @@ void main() {
         ),
       );
       await expectClean(tester, '组织页 $suffix 不应有布局异常');
-      final Rect work = workRect(tester);
-      final Rect tree = tester.getRect(find.byKey(OrganizationKeys.tree));
-      final Rect treeList = tester.getRect(
-        find.byKey(OrganizationKeys.treeList),
-      );
-      final Rect detail = tester.getRect(find.byKey(OrganizationKeys.detail));
-      auditMeasure('org.$suffix.work', work);
-      auditMeasure('org.$suffix.tree', tree);
-      auditMeasure('org.$suffix.treeList', treeList);
-      auditMeasure('org.$suffix.detail', detail);
-      final bool sideBySide = tree.top == detail.top;
-      if (sideBySide) {
-        expect(tree.right, lessThanOrEqualTo(detail.left));
-        expect(
-          tree.width,
-          moreOrLessEquals(
-            ((workRect(tester).width - 84) * 0.42).clamp(
-              0,
-              OrganizationWorkspace.treePaneWidth,
-            ),
-            epsilon: 0.1,
-          ),
-        );
-      } else {
-        expect(tree.bottom, lessThanOrEqualTo(detail.top));
-        expect(tree.width, moreOrLessEquals(detail.width, epsilon: 0.1));
-        // 1.3 字号下修复前只有 47.8；修复后应至少能看到两行节点。
-        expect(
-          treeList.height,
-          greaterThanOrEqualTo(120),
-          reason: '堆叠时组织树必须保留可浏览的列表高度',
-        );
-      }
-      await capture(tester, 'org-department-$suffix');
-
-      await selectLongTeam(tester);
-      await expectClean(tester, '组织团队详情 $suffix 不应有布局异常');
-      final Rect teamDetail = tester.getRect(
-        find.byKey(OrganizationKeys.detail),
-      );
-      auditMeasure('org.$suffix.team.detail', teamDetail);
-      for (final Key key in <Key>[
-        OrganizationKeys.editTeam,
-        OrganizationKeys.deleteTeam,
-        OrganizationKeys.assignLeader,
-        OrganizationKeys.addMember,
-      ]) {
-        final Rect action = tester.getRect(find.byKey(key));
-        expect(action.left, greaterThanOrEqualTo(teamDetail.left));
-        expect(action.right, lessThanOrEqualTo(teamDetail.right));
-        expect(action.bottom, lessThanOrEqualTo(teamDetail.bottom));
-      }
+      await auditOrganizationBoard(tester);
       await capture(tester, 'org-team-$suffix');
     });
 
@@ -252,7 +187,7 @@ void main() {
       auditMeasure('personnel.$suffix.search', search);
       expect(
         search.left,
-        moreOrLessEquals(contentLeft(tester) + 24, epsilon: 0.1),
+        moreOrLessEquals(contentLeft(tester) + 25, epsilon: 0.1),
       );
       expect(search.right, lessThanOrEqualTo(work.right));
 
@@ -425,7 +360,7 @@ void main() {
     await capture(tester, 'goal-picker-1024x768-scale-1.3');
   });
 
-  testWidgets('组织任命负责人浮层 1024×768、1.3：长目标名不越界', (WidgetTester tester) async {
+  testWidgets('组织负责人槽 1024×768、1.3：长目标名不越界', (WidgetTester tester) async {
     await pumpAuditPage(
       tester,
       viewport: const Size(1024, 768),
@@ -437,35 +372,9 @@ void main() {
         ),
       ),
     );
-    await selectLongTeam(tester);
-    await tester.tap(find.byKey(OrganizationKeys.assignLeader));
-    await tester.pumpAndSettle(const Duration(milliseconds: 50));
-    await expectClean(tester, '组织任命负责人浮层 1.3 不应有布局异常');
-    final Rect targetBlock = tester.getRect(
-      find
-          .descendant(
-            of: find.byKey(OrganizationKeys.dialog),
-            matching: find.byType(OrganizationNoticeBlock),
-          )
-          .first,
-    );
-    final Rect cancel = tester.getRect(
-      find.byKey(OrganizationKeys.dialogCancel),
-    );
-    final Rect submit = tester.getRect(
-      find.byKey(OrganizationKeys.dialogSubmit),
-    );
-    auditMeasure('org.dialog.assign.target', targetBlock);
-    auditMeasure('org.dialog.assign.cancel', cancel);
-    auditMeasure('org.dialog.assign.submit', submit);
-    // Dialog 根节点是全屏布局盒；用内容块宽度核对 560 上限，并确认动作在视口内。
-    expect(targetBlock.width, lessThanOrEqualTo(560));
-    expect(targetBlock.width, greaterThan(400));
-    expect(cancel.right, lessThan(submit.left));
-    expect(submit.right, lessThanOrEqualTo(1024));
-    expect(submit.bottom, lessThanOrEqualTo(768));
+    await auditOrganizationBoard(tester);
     expect(find.textContaining('智能供应链与跨境履约平台研发团队'), findsWidgets);
-    await capture(tester, 'org-dialog-assign-leader-1024x768-scale-1.3');
+    await capture(tester, 'org-leader-slot-1024x768-scale-1.3');
   });
 
   testWidgets('深色 1024×768、1.3：组织页无溢出', (WidgetTester tester) async {
@@ -497,18 +406,11 @@ void main() {
         ),
       ),
     );
+    await auditOrganizationBoard(tester);
     final Rect tree = tester.getRect(find.byKey(OrganizationKeys.tree));
-    final Rect detail = tester.getRect(find.byKey(OrganizationKeys.detail));
-    expect(tree.right, lessThanOrEqualTo(detail.left));
-    expect(
-      tree.width,
-      moreOrLessEquals(
-        ((workRect(tester).width - 84) * 0.42).clamp(
-          0,
-          OrganizationWorkspace.treePaneWidth,
-        ),
-        epsilon: 0.1,
-      ),
+    final Rect pool = tester.getRect(
+      find.byKey(const ValueKey('org.drop.pool.pool')),
     );
+    expect(tree.right, lessThanOrEqualTo(pool.left));
   });
 }

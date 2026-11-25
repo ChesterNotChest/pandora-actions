@@ -272,8 +272,8 @@ class AnnotationMysqlTest {
         var tag = tag(founder, "历史");
         code(409, () -> tags.mark(owner, TargetType.JOURNAL, id, tag.tagId(), true));
         assertFalse(tags.editable(owner, TargetType.JOURNAL, id));
-        var request = TaskFixture.createRequest("closed", "正文", LocalDateTime.of(2026,10,1,0,0),
-                LocalDateTime.of(2026,11,1,0,0), List.of());
+        var request = users.inDepartment(owner.id(), TaskFixture.createRequest("closed", "正文", LocalDateTime.of(2026,10,1,0,0),
+                LocalDateTime.of(2026,11,1,0,0), List.of()));
         long task = tasks.create(owner.id(), request).task().id();
         jdbc.update("update task set status='CLOSED' where id=?", task);
         comments.create(owner, new CommentWrite(TargetType.TASK, task, "终态仍可讨论"));
@@ -383,8 +383,8 @@ class AnnotationMysqlTest {
         // Team leads cannot view unrelated teams' tasks. Give this read-only
         // fixture a real association rather than relying on the old role-only hierarchy.
         TestDatabaseFixtures.upsertUser(jdbc, leader.id(), "tag-view-"+leader.id(), "只读关联人", "团队长");
-        long task = tasks.create(owner.id(), TaskFixture.createRequest("可看不可改", "正文",
-                LocalDateTime.of(2026,10,1,0,0), LocalDateTime.of(2026,11,1,0,0), List.of(leader.id()))).task().id();
+        long task = tasks.create(owner.id(), users.inDepartment(owner.id(), TaskFixture.createRequest("可看不可改", "正文",
+                LocalDateTime.of(2026,10,1,0,0), LocalDateTime.of(2026,11,1,0,0), List.of(leader.id())))).task().id();
         assertTrue(tags.selected(leader, TargetType.TASK, task).isEmpty());
         assertFalse(tags.editable(leader, TargetType.TASK, task));
         code(403, () -> tags.mark(leader, TargetType.TASK, task, tag.tagId(), true));
@@ -451,8 +451,8 @@ class AnnotationMysqlTest {
         assertEquals(List.of(b,a), journals.get(owner, journal).tags());
         assertEquals(List.of(b,a), journals.page(owner, owner.id(), dates.today(), dates.today(), 0, 20).items().get(0).tags());
         String name = "projection-" + UUID.randomUUID();
-        long task = tasks.create(owner.id(), TaskFixture.createRequest(name, "正文", LocalDateTime.of(2026,10,1,0,0),
-                LocalDateTime.of(2026,11,1,0,0), List.of())).task().id();
+        long task = tasks.create(owner.id(), users.inDepartment(owner.id(), TaskFixture.createRequest(name, "正文", LocalDateTime.of(2026,10,1,0,0),
+                LocalDateTime.of(2026,11,1,0,0), List.of()))).task().id();
         tags.mark(owner, TargetType.TASK, task, b.tagId(), true);
         assertEquals(List.of(b), tasks.detail(owner.id(), task).tags());
         assertEquals(List.of(b), tasks.list(owner.id(), null, name, null, null, 0, 20).items().get(0).tags());
@@ -465,8 +465,8 @@ class AnnotationMysqlTest {
         var admin = users.create(Role.ADMIN);
         long id = journal(owner);
         String taskName = "tag-delete-" + UUID.randomUUID();
-        long task = tasks.create(admin.id(), TaskFixture.createRequest(taskName,
-                TaskFixture.at(1), TaskFixture.at(5), List.of())).task().id();
+        long task = tasks.create(admin.id(), users.inDepartment(admin.id(), TaskFixture.createRequest(taskName,
+                TaskFixture.at(1), TaskFixture.at(5), List.of()))).task().id();
         var a = tag(founder, "A"); var b = tag(founder, "B");
         tags.mark(owner, TargetType.JOURNAL, id, a.tagId(), true);
         tags.mark(owner, TargetType.JOURNAL, id, b.tagId(), true);
@@ -506,8 +506,8 @@ class AnnotationMysqlTest {
         String keyword = "batch-" + UUID.randomUUID();
         List<Long> ids = new ArrayList<>();
         for (int i=0;i<3;i++) {
-            long id = tasks.create(owner.id(), TaskFixture.createRequest(keyword + i,"正文",
-                    LocalDateTime.of(2026,10,1,0,0),LocalDateTime.of(2026,11,1,0,0),List.of())).task().id();
+            long id = tasks.create(owner.id(), users.inDepartment(owner.id(), TaskFixture.createRequest(keyword + i,"正文",
+                    LocalDateTime.of(2026,10,1,0,0),LocalDateTime.of(2026,11,1,0,0),List.of()))).task().id();
             tags.mark(owner,TargetType.TASK,id,label.tagId(),true); ids.add(id);
         }
         org.mockito.Mockito.clearInvocations(tagTargetRepository);
@@ -528,8 +528,8 @@ class AnnotationMysqlTest {
             for (int i = 0; i < 3; i++) {
                 var owner = users.create(Role.EMPLOYEE);
                 authorIds.add(owner.id());
-                jdbc.update("insert into app_user(user_id,username,password_hash,real_name,position_name)"
-                        + " values (?,?,'fixture',?,'员工')", owner.id(), "batch" + owner.id(), keyword + i);
+                jdbc.update("update app_user set username=?, real_name=? where user_id=?",
+                        "batch" + owner.id(), keyword + i, owner.id());
                 long id = journal(owner); ids.add(id);
                 if (i != 2) tags.mark(owner, TargetType.JOURNAL, id, label.tagId(), true);
             }

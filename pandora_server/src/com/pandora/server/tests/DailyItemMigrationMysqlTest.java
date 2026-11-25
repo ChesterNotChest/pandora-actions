@@ -172,7 +172,7 @@ class DailyItemMigrationMysqlTest {
 
     private static void migrateAll(String url, String user, String password) {
         Flyway.configure().dataSource(url, user, password)
-                .locations("classpath:db/migration").load().migrate();
+                .locations("classpath:db/migration").target("46").load().migrate();
     }
 
     private static void migrateTo(String url, String user, String password, String target) {

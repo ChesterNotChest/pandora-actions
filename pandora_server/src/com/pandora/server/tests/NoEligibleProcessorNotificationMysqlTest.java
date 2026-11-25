@@ -37,8 +37,11 @@ class NoEligibleProcessorNotificationMysqlTest {
     static class NoEligibleProcessorConfig {
         @Bean
         @Primary
-        NoEligibleProcessorUsers users() {
-            return new NoEligibleProcessorUsers();
+        NoEligibleProcessorUsers users(JdbcTemplate jdbc,
+                com.pandora.server.services.OrganizationHierarchy hierarchy) {
+            var users = new NoEligibleProcessorUsers();
+            users.useDatabaseFacts(jdbc, hierarchy);
+            return users;
         }
 
         @Bean
@@ -73,8 +76,8 @@ class NoEligibleProcessorNotificationMysqlTest {
     void creationWithoutEligibleProcessorWaitsWithoutRecipientsOrAutoApproval() {
         var owner = users.create(Role.EMPLOYEE);
 
-        long task = tasks.create(owner.id(), TaskFixture.createRequest(
-                "no-reviewer-" + UUID.randomUUID(), TaskFixture.at(1), TaskFixture.at(5))).task().id();
+        long task = tasks.create(owner.id(), users.inDepartment(owner.id(), TaskFixture.createRequest(
+                "no-reviewer-" + UUID.randomUUID(), TaskFixture.at(1), TaskFixture.at(5)))).task().id();
 
         assertEquals(TaskStatus.PENDING_REVIEW,
                 tasks.detail(owner.id(), task).status());

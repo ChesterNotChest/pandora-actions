@@ -353,9 +353,8 @@ class AuditTrailMysqlTest {
 
 
         assertEvent(AuditAction.TEAM_DISABLE, team.teamId(), admin.id());
-        Map<String, Object> member = event(AuditAction.DEPARTMENT_MEMBER_ADD, dept.deptId().longValue());
-        assertEquals("USER", member.get("related_type"));
-        assertEquals(employee.id(), ((Number) member.get("related_id")).longValue());
+        Map<String, Object> member = event(AuditAction.USER_UPDATE, employee.id());
+        assertEquals(employee.id(), ((Number) member.get("target_id")).longValue());
 
         var first = goalService.create(admin, "目标一-" + unique.incrementAndGet());
         goalService.edit(admin, first.id(), "目标一改-" + unique.incrementAndGet());
@@ -379,19 +378,19 @@ class AuditTrailMysqlTest {
         var head = user(Role.DEPARTMENT_HEAD);
         users.manage(head,employee);
 
-        var task = taskService.create(admin.id(), createRequest("审计任务", "详情", at(1), at(5),
-                List.of())).task();
+        var task = taskService.create(admin.id(), users.inDepartment(admin.id(), createRequest("审计任务", "详情", at(1), at(5),
+                List.of()))).task();
         taskService.edit(admin.id(), task.id(), editRequest("审计任务改", at(1), at(6)));
         taskService.replaceAssignees(admin.id(), task.id(), List.of(employee.id()));
 
-        var pending = taskService.create(employee.id(), createRequest("待审任务", "详情", at(1), at(5),
-                List.of(employee.id()))).task();
+        var pending = taskService.create(employee.id(), users.inDepartment(employee.id(), createRequest("待审任务", "详情", at(1), at(5),
+                List.of(employee.id())))).task();
         taskService.review(head.id(), pending.id(), TaskReviewRequest.ReviewDecision.ACCEPT);
         taskService.terminate(employee.id(), pending.id());
         taskService.review(head.id(), pending.id(), TaskReviewRequest.ReviewDecision.ACCEPT);
 
-        var rejected = taskService.create(employee.id(), createRequest("驳回任务", "详情", at(1), at(5),
-                List.of(employee.id()))).task();
+        var rejected = taskService.create(employee.id(), users.inDepartment(employee.id(), createRequest("驳回任务", "详情", at(1), at(5),
+                List.of(employee.id())))).task();
         taskService.review(head.id(), rejected.id(), TaskReviewRequest.ReviewDecision.REJECT);
         taskService.resubmit(employee.id(), rejected.id(), editRequest("驳回后重提", at(2), at(6)));
 

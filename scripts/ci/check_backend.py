@@ -16,6 +16,8 @@ from pathlib import Path
 import subprocess
 import sys
 
+from prepare_database import prepare_database
+
 ROOT = Path(__file__).resolve().parents[2]
 ARTIFACTS = ROOT / '.ci-artifacts'
 TARGET = ROOT / 'pandora_server/target'
@@ -65,6 +67,7 @@ def write_manifest(jar, root=ROOT, artifacts=ARTIFACTS):
     """Record the selected jar for review/deploy without copying it again."""
     root = Path(root).resolve()
     artifact_dir = Path(artifacts)
+
     jar = Path(jar).resolve()
     try:
         relative = jar.relative_to(root)
@@ -87,6 +90,12 @@ def run_backend(root=ROOT, artifacts=ARTIFACTS):
     """Run a clean Maven verify, report coverage, and validate the artifact."""
     root = Path(root)
     artifact_dir = Path(artifacts)
+
+    if os.environ.get('PANDORA_MYSQL_TEST') == 'true':
+        # V49 requires the same offline preflight used during release.
+        # Prepare the disposable database before Spring test contexts start.
+        maven(root, 'package', '-DskipTests')
+        prepare_database(select_server_jar(root / 'pandora_server/target'), os.environ, root)
 
     # Maven clean deletes only pandora_server/target.  The generated frontend
     # source resources under pandora_server/src/resources/static stay intact.

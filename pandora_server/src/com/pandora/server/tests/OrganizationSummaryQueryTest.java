@@ -115,43 +115,49 @@ class OrganizationSummaryQueryTest {
     @Test
     @DisplayName("部门集合分页：总数与下一页判据由数据库查询给出")
     void departmentSummariesArePagedByDatabase() {
-        Department first = persist(new Department("Alpha", null));
-        Department second = persist(new Department("Alpha", 30L));
-        Department third = persist(new Department("Beta", 20L));
+        String prefix = "summary-" + java.util.UUID.randomUUID() + "-";
+        String alpha = prefix + "Alpha";
+        String beta = prefix + "Beta";
+        Department first = persist(new Department(alpha, null));
+        Department second = persist(new Department(alpha, 30L));
+        Department third = persist(new Department(beta, 20L));
         flushAndClear();
 
         Page<DepartmentSummary> firstPage = departmentRepository.findSummaries(
-                RecordStatus.ENABLED, "", PageRequest.of(0, 2));
+                RecordStatus.ENABLED, prefix, PageRequest.of(0, 2));
         Page<DepartmentSummary> lastPage = departmentRepository.findSummaries(
-                RecordStatus.ENABLED, "", PageRequest.of(1, 2));
+                RecordStatus.ENABLED, prefix, PageRequest.of(1, 2));
 
         assertThat(firstPage.getContent()).containsExactly(
-                new DepartmentSummary(first.getDeptId(), "Alpha", null),
-                new DepartmentSummary(second.getDeptId(), "Alpha", 30L));
+                new DepartmentSummary(first.getDeptId(), alpha, null),
+                new DepartmentSummary(second.getDeptId(), alpha, 30L));
         assertThat(firstPage.getTotalElements()).isEqualTo(3);
         assertThat(firstPage.hasNext()).isTrue();
         assertThat(lastPage.getContent())
-                .containsExactly(new DepartmentSummary(third.getDeptId(), "Beta", 20L));
+                .containsExactly(new DepartmentSummary(third.getDeptId(), beta, 20L));
         assertThat(lastPage.hasNext()).isFalse();
     }
 
     @Test
     @DisplayName("团队集合读取只取摘要列（含显式部门），并由数据库按名称与标识排序")
     void teamSummariesSelectSummaryColumnsAndOrderByKeys() {
+        String prefix = "team-summary-" + java.util.UUID.randomUUID() + "-";
+        String alphaName = prefix + "Alpha";
+        String betaName = prefix + "Beta";
         Department department = persist(new Department("研发部", null));
-        Team alpha = persist(new Team("Alpha队", department.getDeptId(), null));
-        Team beta = persist(new Team("Beta队", department.getDeptId(), 20L));
-        Team stopped = persist(new Team("Alpha-archived", department.getDeptId(), 30L));
+        Team alpha = persist(new Team(alphaName, department.getDeptId(), null));
+        Team beta = persist(new Team(betaName, department.getDeptId(), 20L));
+        Team stopped = persist(new Team(prefix + "Alpha-archived", department.getDeptId(), 30L));
         stopped.setStatus(RecordStatus.DISABLED);
         flushAndClear();
         SqlCaptureStatementInspector.clear();
 
         Page<TeamSummary> page = teamRepository.findSummaries(
-                RecordStatus.ENABLED, "", PageRequest.of(0, 10));
+                RecordStatus.ENABLED, prefix, PageRequest.of(0, 10));
 
         assertThat(page.getContent()).containsExactly(
-                new TeamSummary(alpha.getTeamId(), "Alpha队", department.getDeptId(), null),
-                new TeamSummary(beta.getTeamId(), "Beta队", department.getDeptId(), 20L));
+                new TeamSummary(alpha.getTeamId(), alphaName, department.getDeptId(), null),
+                new TeamSummary(beta.getTeamId(), betaName, department.getDeptId(), 20L));
         assertThat(page.getTotalElements()).isEqualTo(2);
 
         String sql = selectOf("from team ");

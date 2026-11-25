@@ -44,8 +44,8 @@ class NotificationJournalMaskingMysqlTest {
     @Test
     void journalAndCommentUnavailabilityDeniesReadingButKeepsPersonalRelation() {
         var owner = users.create(Role.EMPLOYEE);
-        var prior = users.create(Role.FOUNDER);
-        var commenter = users.create(Role.FOUNDER);
+        var prior = users.create(Role.ADMIN);
+        var commenter = users.create(Role.ADMIN);
         long journal = journals.save(owner, owner.id(), dates.today(), "journal body").id();
         comments.create(prior, new CommentWrite(TargetType.JOURNAL, journal, "prior participant"));
         var sensitive = comments.create(commenter,
@@ -79,7 +79,7 @@ class NotificationJournalMaskingMysqlTest {
                 () -> notices.read(prior.id(), event)).getCode(), "标读资格同源拒绝");
 
         // 事实恢复：资格重新成立，读态保持原值，未读重新计入。
-        users.role(prior.id(), Role.FOUNDER);
+        users.role(prior.id(), Role.ADMIN);
         Detail restored = notices.detail(prior.id(), event);
         assertEquals("AVAILABLE", restored.targetAvailability());
         assertEquals(1, notices.unread(prior.id()).unreadCount());

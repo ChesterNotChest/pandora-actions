@@ -52,6 +52,7 @@ class TimeMigrationMysqlTest {
             Flyway.configure()
                     .dataSource(schemaUrl, user, password)
                     .locations("classpath:db/migration")
+                    .target("25")
                     .load()
                     .migrate();
 
@@ -64,6 +65,7 @@ class TimeMigrationMysqlTest {
             Flyway.configure()
                     .dataSource(schemaUrl, user, password)
                     .locations("classpath:db/migration")
+                    .target("25")
                     .load()
                     .migrate();
             assertLegacyColumnsShifted(schemaUrl, user, password);

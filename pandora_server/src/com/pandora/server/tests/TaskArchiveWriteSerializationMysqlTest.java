@@ -129,6 +129,10 @@ class TaskArchiveWriteSerializationMysqlTest {
             DataSource ds = context.getBean(DataSource.class);
             TestDatabaseFixtures.requireIsolatedDatabase(jdbc);
             Seed seed = seed(jdbc);
+            var identities = context.getBean(ModuleTestConfiguration.TestUsers.class);
+            identities.role(seed.admin, Role.ADMIN);
+            identities.role(seed.founder, Role.FOUNDER);
+            identities.actAs(new UserFact(seed.admin, Role.ADMIN));
             try {
                 verifyBFirst(service, tasks, versions, writeLock, tx, ds, seed,
                         seed.founder, "IN_PROGRESS", "founder-b-first");
@@ -184,6 +188,10 @@ class TaskArchiveWriteSerializationMysqlTest {
             DataSource ds = context.getBean(DataSource.class);
             TestDatabaseFixtures.requireIsolatedDatabase(jdbc);
             Seed seed = seed(jdbc);
+            var identities = context.getBean(ModuleTestConfiguration.TestUsers.class);
+            identities.role(seed.admin, Role.ADMIN);
+            identities.role(seed.founder, Role.FOUNDER);
+            identities.actAs(new UserFact(seed.admin, Role.ADMIN));
             try {
                 int archivedDept = nextDept();
                 int otherDept = nextDept();
@@ -257,7 +265,7 @@ class TaskArchiveWriteSerializationMysqlTest {
                                     AdminAuditRecorder.NOOP, failingCleaner);
                     DepartmentService failingService = new DepartmentService(
                             departmentRepository, org.mockito.Mockito.mock(UserFacts.class),
-                            permissions, () -> new UserFact(1L, Role.ADMIN), failingPersonnel,
+                            permissions, () -> new UserFact(seed.admin, Role.ADMIN), failingPersonnel,
                             new com.pandora.server.services.OrganizationCommandPermission(),
                             AdminAuditRecorder.NOOP);
                     new TransactionTemplate(tx).executeWithoutResult(status -> {

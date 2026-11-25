@@ -61,7 +61,7 @@ class AnnotationMigrationMysqlTest {
                     sql.executeUpdate("insert into journal(id,content,creator_id,business_date,disabled) values(900001,'old journal',900001,'2026-10-21',false)");
                     sql.executeUpdate("insert into task(id,name,creator_id,start_time,end_time,status,created_time,disabled) values(900001,'old task',900001,'2026-10-01','2026-11-01','IN_PROGRESS','2026-10-01',false)");
                 }
-                Flyway.configure().dataSource(url,user,password).locations("classpath:db/migration").load().migrate();
+                Flyway.configure().dataSource(url,user,password).locations("classpath:db/migration").target("28").load().migrate();
                 try (Connection connection = DriverManager.getConnection(url,user,password); Statement sql = connection.createStatement()) {
                     try (ResultSet rows = sql.executeQuery("select content from journal where id=900001")) {
                         assertTrue(rows.next()); assertEquals("old journal",rows.getString(1));

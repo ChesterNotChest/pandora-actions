@@ -16,7 +16,7 @@ void main() {
           ..remove('journalPersonalTopTasks');
     expect(routeCases.keys.toSet(), actual);
     final inventory = File(
-      '../openspec/changes/add-cheerful-field-style/page-inventory.md',
+      '../openspec/changes/archive/2026-11-20-add-cheerful-field-style/page-inventory.md',
     ).readAsStringSync();
     for (final name in actual) {
       expect(inventory, contains('`$name`'));

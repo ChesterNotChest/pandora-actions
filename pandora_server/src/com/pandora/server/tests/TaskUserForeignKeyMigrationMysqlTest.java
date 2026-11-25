@@ -68,7 +68,7 @@ class TaskUserForeignKeyMigrationMysqlTest {
                 insertRelation(connection, OTHER_TASK_ID, USER_ID, null, true);
             }
 
-            migrate(config, null);
+            migrate(config, "26");
 
             try (Connection connection = connect(config)) {
                 assertHistory(connection, FOREIGN_KEY_MIGRATION, 1);
@@ -123,7 +123,7 @@ class TaskUserForeignKeyMigrationMysqlTest {
                 insertRelation(connection, 910000001L, USER_ID, null, false);
             }
 
-            FlywayException failure = assertThrows(FlywayException.class, () -> migrate(config, null));
+            FlywayException failure = assertThrows(FlywayException.class, () -> migrate(config, "26"));
             assertTrue(failureMessages(failure).contains(TASK_ORPHAN_CHECK),
                     "迁移须以任务端孤立检查约束名明确失败：" + failureMessages(failure));
 
@@ -152,7 +152,7 @@ class TaskUserForeignKeyMigrationMysqlTest {
                 insertRelation(connection, TASK_ID, 920000001L, null, false);
             }
 
-            FlywayException failure = assertThrows(FlywayException.class, () -> migrate(config, null));
+            FlywayException failure = assertThrows(FlywayException.class, () -> migrate(config, "26"));
             assertTrue(failureMessages(failure).contains(USER_ORPHAN_CHECK),
                     "迁移须以用户端孤立检查约束名明确失败：" + failureMessages(failure));
 

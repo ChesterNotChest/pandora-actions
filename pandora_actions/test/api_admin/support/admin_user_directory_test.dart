@@ -45,7 +45,7 @@ void main() {
     final users = await directory.loadAll();
 
     expect(users.single.name, '新名字');
-    expect(calls, 3);
+    expect(calls, 4); // 失败与重试都会并行请求在职、离职两组。
   });
 
   test('会话用户变化后丢弃旧目录缓存；refresh 强制读取新事实', () async {

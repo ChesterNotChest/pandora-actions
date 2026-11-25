@@ -22,7 +22,7 @@ pipeline {
 
     environment {
         // 与提交的锁文件及 dev 流水线保持同一依赖源。
-        PUB_HOSTED_URL = 'https://pub.dev'
+        PUB_HOSTED_URL = 'https://pub.flutter-io.cn'
         FLUTTER_STORAGE_BASE_URL = 'https://storage.googleapis.com'
 
         // ── 环境相关的值：集中在此，流程中只引用变量 ──
@@ -54,7 +54,7 @@ pipeline {
             steps {
                 sh 'npm exec --yes --package=@fission-ai/openspec@1.14.1 -- python3 scripts/ci/run_checks.py specs'
                 sh 'python3 -m venv .cache/web-font-venv'
-                sh '.cache/web-font-venv/bin/python -m pip install -r scripts/web-font-requirements.txt'
+                sh '.cache/web-font-venv/bin/python -m pip install -r scripts/web-font-requirements.txt -r pandora_server/scripts/legacy-affiliation-requirements.txt'
                 sh '.cache/web-font-venv/bin/python scripts/ci/run_checks.py infrastructure'
                 sh 'python3 scripts/ci/run_checks.py frontend'
             }
@@ -78,7 +78,7 @@ pipeline {
                     withCredentials([string(
                         credentialsId: 'pandora-dev-ci-environment',
                         variable: 'PANDORA_CI_ENV')]) {
-                        sh 'bash scripts/ci/run_backend_with_mysql_tunnel.sh'
+                        sh 'PATH="$WORKSPACE/.cache/web-font-venv/bin:$PATH" bash scripts/ci/run_backend_with_mysql_tunnel.sh'
                     }
                 }
             }

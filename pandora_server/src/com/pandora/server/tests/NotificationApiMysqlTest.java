@@ -36,8 +36,8 @@ class NotificationApiMysqlTest {
     BusinessTime businessTime;
 
     long task(long owner) {
-        return tasks.create(owner,TaskFixture.createRequest("api-notice-"+UUID.randomUUID(),
-                TaskFixture.at(1),TaskFixture.at(5))).task().id();
+        return tasks.create(owner,users.inDepartment(owner, TaskFixture.createRequest("api-notice-"+UUID.randomUUID(),
+                TaskFixture.at(1),TaskFixture.at(5)))).task().id();
     }
     long request(long task) {
         return jdbc.queryForObject("select active_request_notification_id from task where id=?",Long.class,task);
@@ -287,8 +287,8 @@ class NotificationApiMysqlTest {
         var head=users.create(Role.TEAM_LEAD);
         users.manage(head,owner);
         TestDatabaseFixtures.upsertUser(jdbc,head.id(),"notice-readonly-"+head.id(),"head","团队长");
-        long task=tasks.create(owner.id(),TaskFixture.createRequest("read-only-"+UUID.randomUUID(),
-                TaskFixture.at(1),TaskFixture.at(5),List.of(head.id()))).task().id();
+        long task=tasks.create(owner.id(),users.inDepartment(owner.id(), TaskFixture.createRequest("read-only-"+UUID.randomUUID(),
+                TaskFixture.at(1),TaskFixture.at(5),List.of(head.id())))).task().id();
         long request=request(task);
         users.role(head.id(),Role.EMPLOYEE);
         // 降级后不再是请求事件候选：详情与处理入口按同一资格谓词拒绝，不再脱敏放行；

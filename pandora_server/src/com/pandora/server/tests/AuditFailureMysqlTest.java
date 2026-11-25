@@ -396,8 +396,8 @@ class AuditFailureMysqlTest {
         try {
             assertThrows(RuntimeException.class,
                     () -> taskService.create(admin.id(),
-                            createRequest("单终态-" + UUID.randomUUID(), "详情", at(1), at(5),
-                                    List.of(employee.id()))));
+                            users.inDepartment(admin.id(), createRequest("单终态-" + UUID.randomUUID(), "详情", at(1), at(5),
+                                    List.of(employee.id())))));
         } finally {
             doCallRealMethod().when(taskUserServiceSpy).assignForNewTask(anyLong(), any());
         }
@@ -429,8 +429,8 @@ class AuditFailureMysqlTest {
                 () -> commentService.create(employee,
                         new CommentWrite(TargetType.JOURNAL, journal, "越权评论")));
         assertThrows(RuntimeException.class,
-                () -> taskService.create(employee.id(), createRequest(
-                        "失败任务", "详情", at(1), at(5), List.of(Long.MAX_VALUE))));
+                () -> taskService.create(employee.id(), users.inDepartment(employee.id(), createRequest(
+                        "失败任务", "详情", at(1), at(5), List.of(Long.MAX_VALUE)))));
 
         for (AuditAction action : List.of(
                 AuditAction.USER_UPDATE, AuditAction.DEPARTMENT_CREATE, AuditAction.TEAM_CREATE,

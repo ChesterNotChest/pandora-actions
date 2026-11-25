@@ -47,11 +47,11 @@ class LiteralKeywordMysqlTest {
         var associated = users.create(Role.EMPLOYEE);
         var outsider = users.create(Role.EMPLOYEE);
         String login = "zzperson" + UUID.randomUUID().toString().replace("-", "");
-        jdbc.update("insert into app_user(user_id,username,password_hash,real_name,position_name,phone,status)"
-                + " values (?,?,'fixture','顾言','员工','13812345678','ENABLED')", associated.id(), login);
+        jdbc.update("update app_user set username=?,real_name='顾言',phone='13812345678' where user_id=?",
+                login, associated.id());
         for (int i = 0; i < 2; i++) {
-            long task = tasks.create(admin.id(), TaskFixture.createRequest("普通任务", "普通正文", start,
-                    start.plusDays(i + 1), List.of())).task().id();
+            long task = tasks.create(admin.id(), users.inDepartment(admin.id(), TaskFixture.createRequest("普通任务", "普通正文", start,
+                    start.plusDays(i + 1), List.of()))).task().id();
             jdbc.update("insert into task_user(task_id,user_id,disabled) values (?,?,false)", task, associated.id());
         }
         for (String keyword : List.of("guyan", "gy", "顾研", "顾小言", "123456", login.substring(0, login.length()-1) + "x")) {
@@ -80,10 +80,10 @@ class LiteralKeywordMysqlTest {
         String prefix = UUID.randomUUID().toString();
         for (String symbol : List.of("%", "_", "\\")) {
             String literal = prefix + symbol;
-            long expected = tasks.create(admin.id(), TaskFixture.createRequest(literal,
-                    "literal keyword", START, START.plusDays(1), List.of())).task().id();
-            tasks.create(admin.id(), TaskFixture.createRequest(prefix + "other",
-                    "literal keyword", START, START.plusDays(1), List.of()));
+            long expected = tasks.create(admin.id(), users.inDepartment(admin.id(), TaskFixture.createRequest(literal,
+                    "literal keyword", START, START.plusDays(1), List.of()))).task().id();
+            tasks.create(admin.id(), users.inDepartment(admin.id(), TaskFixture.createRequest(prefix + "other",
+                    "literal keyword", START, START.plusDays(1), List.of())));
             SqlCaptureStatementInspector.clear();
             assertEquals(List.of(expected), tasks.list(admin.id(), null, literal,
                     null, null, 0, 20).items().stream().map(TaskSummaryResponse::id).toList());
@@ -113,12 +113,12 @@ class LiteralKeywordMysqlTest {
     void detailOnlyKeywordStillFiltersAndCountsBeforePagination() {
         var admin = users.create(Role.ADMIN);
         String keyword = UUID.randomUUID().toString();
-        long first = tasks.create(admin.id(), TaskFixture.createRequest("First", keyword,
-                START, START.plusDays(1), List.of())).task().id();
-        tasks.create(admin.id(), TaskFixture.createRequest("Second", keyword,
-                START, START.plusDays(2), List.of()));
-        tasks.create(admin.id(), TaskFixture.createRequest("Outside", keyword,
-                START.plusDays(5), START.plusDays(6), List.of()));
+        long first = tasks.create(admin.id(), users.inDepartment(admin.id(), TaskFixture.createRequest("First", keyword,
+                START, START.plusDays(1), List.of()))).task().id();
+        tasks.create(admin.id(), users.inDepartment(admin.id(), TaskFixture.createRequest("Second", keyword,
+                START, START.plusDays(2), List.of())));
+        tasks.create(admin.id(), users.inDepartment(admin.id(), TaskFixture.createRequest("Outside", keyword,
+                START.plusDays(5), START.plusDays(6), List.of())));
         SqlCaptureStatementInspector.clear();
         var page = tasks.list(admin.id(), null, keyword, START_INSTANT,
                 START_INSTANT.plus(3, java.time.temporal.ChronoUnit.DAYS), 0, 1);

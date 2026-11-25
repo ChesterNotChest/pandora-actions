@@ -109,8 +109,8 @@ class TaskInitialTagMysqlTest {
     void omittedInitialTagsCreatesTaskWithoutRelations() {
         var employee = users.create(Role.EMPLOYEE);
         TaskDetailResponse created = tasks.create(employee.id(),
-                TaskFixture.createRequest(prefix + "无标签",
-                        TaskFixture.at(1), TaskFixture.at(2))).task();
+                users.inDepartment(employee.id(), TaskFixture.createRequest(prefix + "无标签",
+                        TaskFixture.at(1), TaskFixture.at(2)))).task();
 
         assertTrue(created.tags().isEmpty());
         assertEquals(0L, jdbc.queryForObject(

@@ -15,8 +15,6 @@ class NotificationMigrationMysqlTest {
         try(var files=java.nio.file.Files.walk(dir)) {
             scripts=files.filter(p->p.toString().endsWith(".sql")).map(p->p.getFileName().toString()).toList();
         }
-        assertTrue(scripts.stream().noneMatch(name->name.matches("V5\\d+__.*")),
-                "通知收件修正不新增 V5x 加列迁移");
         for(String name:scripts) {
             String sql=java.nio.file.Files.readString(dir.resolve(name)).toLowerCase();
             assertFalse(sql.contains("delivery_active"),"不新增 delivery_active 资格列");

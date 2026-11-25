@@ -158,8 +158,8 @@ class TaskEditReviewMysqlTest {
 
     /** 员工创建任务并被上级接受，得到一个进行中的任务。 */
     private long approvedTaskOf(long creatorId, long reviewerId) {
-        long id = tasks.create(creatorId, TaskFixture.createRequest(
-                PREFIX + UUID.randomUUID(), at(8), at(10), null, 9100)).task().id();
+        long id = tasks.create(creatorId, users.inDepartment(creatorId, TaskFixture.createRequest(
+                PREFIX + UUID.randomUUID(), at(8), at(10), null, 9100))).task().id();
         taskIds.add(id);
         tasks.review(reviewerId, id, TaskReviewRequest.ReviewDecision.ACCEPT);
         return id;
@@ -338,8 +338,8 @@ class TaskEditReviewMysqlTest {
     @DisplayName("真实 MySQL：无需审核创建者的标签编辑保持进行中")
     void tagEditOnNoReviewCreatorStaysInProgress() {
         var founder = fixtureUser(Role.FOUNDER);
-        long id = tasks.create(founder.id(), TaskFixture.createRequest(
-                PREFIX + "免审标签-" + UUID.randomUUID(), at(8), at(10), null, 9100)).task().id();
+        long id = tasks.create(founder.id(), users.inDepartment(founder.id(), TaskFixture.createRequest(
+                PREFIX + "免审标签-" + UUID.randomUUID(), at(8), at(10), null, 9100))).task().id();
         taskIds.add(id);
         TagView tag = tags.create(new UserFact(founder.id(), Role.FOUNDER),
                 new TagWrite(PREFIX + "免审标签-" + UUID.randomUUID(), "#654321"));

@@ -79,8 +79,8 @@ class NotificationDeliveryMysqlTest {
     void roleChangeBackfillsOpenRequestAndDerivedReadingFollowsEligibility() {
         var owner = users.create(Role.EMPLOYEE);
         var head = users.create(Role.TEAM_LEAD);
-        long task = tasks.create(owner.id(), TaskFixture.createRequest("corr-" + UUID.randomUUID(),
-                TaskFixture.at(1), TaskFixture.at(5))).task().id();
+        long task = tasks.create(owner.id(), users.inDepartment(owner.id(), TaskFixture.createRequest("corr-" + UUID.randomUUID(),
+                TaskFixture.at(1), TaskFixture.at(5)))).task().id();
         long request = jdbc.queryForObject(
                 "select active_request_notification_id from task where id=?", Long.class, task);
 
@@ -138,8 +138,8 @@ class NotificationDeliveryMysqlTest {
     void ordinaryReadNeverWritesNotificationRelations() {
         var owner = users.create(Role.EMPLOYEE);
         var head = users.create(Role.TEAM_LEAD);
-        long task = tasks.create(owner.id(), TaskFixture.createRequest("corr-read-" + UUID.randomUUID(),
-                TaskFixture.at(1), TaskFixture.at(5))).task().id();
+        long task = tasks.create(owner.id(), users.inDepartment(owner.id(), TaskFixture.createRequest("corr-read-" + UUID.randomUUID(),
+                TaskFixture.at(1), TaskFixture.at(5)))).task().id();
         long request = jdbc.queryForObject(
                 "select active_request_notification_id from task where id=?", Long.class, task);
 
@@ -167,8 +167,8 @@ class NotificationDeliveryMysqlTest {
                 "corr-other-" + other.id(), "other", "员工");
         TestDatabaseFixtures.upsertUser(jdbc, member.id(),
                 "corr-member-" + member.id(), "member", "员工");
-        long task = tasks.create(owner.id(), TaskFixture.createRequest("corr-hist-" + UUID.randomUUID(),
-                TaskFixture.at(1), TaskFixture.at(5))).task().id();
+        long task = tasks.create(owner.id(), users.inDepartment(owner.id(), TaskFixture.createRequest("corr-hist-" + UUID.randomUUID(),
+                TaskFixture.at(1), TaskFixture.at(5)))).task().id();
         long request = jdbc.queryForObject(
                 "select active_request_notification_id from task where id=?", Long.class, task);
 
@@ -203,8 +203,8 @@ class NotificationDeliveryMysqlTest {
         var reviewer = users.create(Role.FOUNDER);
         // 仅评论者须能查看目标才能评论：用当前创始人（非创建者、非关联人），确保其不在结果候选集。
         var commenter = reviewer;
-        long task = tasks.create(owner.id(), TaskFixture.createRequest("corr-author-" + UUID.randomUUID(),
-                TaskFixture.at(1), TaskFixture.at(5))).task().id();
+        long task = tasks.create(owner.id(), users.inDepartment(owner.id(), TaskFixture.createRequest("corr-author-" + UUID.randomUUID(),
+                TaskFixture.at(1), TaskFixture.at(5)))).task().id();
         long request = jdbc.queryForObject(
                 "select active_request_notification_id from task where id=?", Long.class, task);
         tasks.review(reviewer.id(), task, ReviewDecision.ACCEPT, request);
@@ -232,8 +232,8 @@ class NotificationDeliveryMysqlTest {
     void archivedTaskIsSkippedByCorrectionAndPlainViewRightApplies() {
         var owner = users.create(Role.EMPLOYEE);
         var reviewer = users.create(Role.FOUNDER);
-        long task = tasks.create(owner.id(), TaskFixture.createRequest("corr-arch-" + UUID.randomUUID(),
-                TaskFixture.at(1), TaskFixture.at(5))).task().id();
+        long task = tasks.create(owner.id(), users.inDepartment(owner.id(), TaskFixture.createRequest("corr-arch-" + UUID.randomUUID(),
+                TaskFixture.at(1), TaskFixture.at(5)))).task().id();
         long request = jdbc.queryForObject(
                 "select active_request_notification_id from task where id=?", Long.class, task);
         tasks.review(reviewer.id(), task, ReviewDecision.ACCEPT, request);
@@ -266,8 +266,8 @@ class NotificationDeliveryMysqlTest {
         var member = users.create(Role.EMPLOYEE);
         TestDatabaseFixtures.upsertUser(jdbc, member.id(),
                 "corr-del-" + member.id(), "member", "员工");
-        long task = tasks.create(owner.id(), TaskFixture.createRequest("corr-del-" + UUID.randomUUID(),
-                TaskFixture.at(1), TaskFixture.at(5))).task().id();
+        long task = tasks.create(owner.id(), users.inDepartment(owner.id(), TaskFixture.createRequest("corr-del-" + UUID.randomUUID(),
+                TaskFixture.at(1), TaskFixture.at(5)))).task().id();
         long request = jdbc.queryForObject(
                 "select active_request_notification_id from task where id=?", Long.class, task);
         assignees.replaceAssignees(owner.id(), task, List.of(member.id()));
@@ -300,8 +300,8 @@ class NotificationDeliveryMysqlTest {
 
         // 个人删除幂等（Q4）：关系不存在时成功无操作——不报错、不建关系；
         // 重复删除同样成功且删除时间不回写为空。
-        long otherTask = tasks.create(owner.id(), TaskFixture.createRequest("corr-absent-" + UUID.randomUUID(),
-                TaskFixture.at(1), TaskFixture.at(5))).task().id();
+        long otherTask = tasks.create(owner.id(), users.inDepartment(owner.id(), TaskFixture.createRequest("corr-absent-" + UUID.randomUUID(),
+                TaskFixture.at(1), TaskFixture.at(5)))).task().id();
         long otherRequest = jdbc.queryForObject(
                 "select active_request_notification_id from task where id=?", Long.class, otherTask);
         assertEquals(0, count(otherRequest, member.id()));

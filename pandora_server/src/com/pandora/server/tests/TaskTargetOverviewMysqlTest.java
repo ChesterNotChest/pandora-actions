@@ -99,7 +99,7 @@ class TaskTargetOverviewMysqlTest {
     }
 
     private long create(long creator, String name, List<Long> assignees) {
-        return tasks.create(creator, createRequest(name, "详情", at(1), at(5), assignees))
+        return tasks.create(creator, users.inDepartment(creator, createRequest(name, "详情", at(1), at(5), assignees)))
                 .task().id();
     }
 
@@ -107,7 +107,7 @@ class TaskTargetOverviewMysqlTest {
         var employee = user(Role.EMPLOYEE);
         var other = user(Role.EMPLOYEE);
         var head = user(Role.DEPARTMENT_HEAD);
-        users.manage(head,employee);
+        users.manage(head,employee,other);
 
         long closed = create(employee.id(), "已关闭-" + employee.id(), List.of(employee.id()));
         tasks.review(head.id(), closed, TaskReviewRequest.ReviewDecision.ACCEPT);

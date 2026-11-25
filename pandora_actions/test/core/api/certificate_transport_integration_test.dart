@@ -17,7 +17,7 @@ class _TrustedFixtureOverrides extends HttpOverrides {
 
 void main() {
   late Directory directory;
-  late HttpServer server;
+  HttpServer? server;
   late String fingerprint;
   late Uri uri;
   late String certPath;
@@ -28,6 +28,8 @@ void main() {
     final cert = '${directory.path}/cert.pem';
     certPath = cert;
     final key = '${directory.path}/key.pem';
+    final config = File('${directory.path}/openssl.cnf');
+    await config.writeAsString('[req]\ndistinguished_name=req_dn\n[req_dn]\n');
     final process = await Process.run('openssl', [
       'req',
       '-x509',
@@ -36,6 +38,8 @@ void main() {
       '-nodes',
       '-days',
       '1',
+      '-config',
+      config.path,
       '-keyout',
       key,
       '-out',
@@ -57,13 +61,14 @@ void main() {
     final context = SecurityContext()
       ..useCertificateChain(cert)
       ..usePrivateKey(key);
-    server = await HttpServer.bindSecure(
+    final activeServer = await HttpServer.bindSecure(
       InternetAddress.loopbackIPv4,
       0,
       context,
     );
-    uri = Uri.parse('https://127.0.0.1:${server.port}/');
-    server.listen((request) async {
+    server = activeServer;
+    uri = Uri.parse('https://127.0.0.1:${activeServer.port}/');
+    activeServer.listen((request) async {
       requests++;
       request.response.write('ok');
       await request.response.close();
@@ -71,7 +76,7 @@ void main() {
   });
 
   tearDownAll(() async {
-    await server.close(force: true);
+    await server?.close(force: true);
     await directory.delete(recursive: true);
   });
 

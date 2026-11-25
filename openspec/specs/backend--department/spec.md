@@ -149,6 +149,10 @@
 
 部门模块 应当（SHALL） 以 `/api/departments` 为前缀暴露接口，全部接口返回统一结构，禁止（MUST NOT） 直接返回持久化实体。接口集合为：
 
+#### Scenario: 集合读取
+- **WHEN** 请求 `GET /api/departments`
+- **THEN** 返回统一结构，数据字段为分页的未归档部门摘要集合
+
 | 方法 | 路径 | 用途 |
 |---|---|---|
 | `GET` | `/api/departments` | 分页读取未归档部门集合，支持按部门名过滤 |
@@ -159,10 +163,6 @@
 | `PUT` | `/api/departments/{deptId}/leader` | 负责人任命/改任命令，请求体只含 `userId` |
 | `DELETE` | `/api/departments/{deptId}/leader` | 负责人清空命令；重复清空幂等 |
 | `DELETE` | `/api/departments/{deptId}` | 逻辑删除即归档：递归归档团队、清成员与槽、不写任务或关联、保留任务与历史并派生归档 |
-
-#### Scenario: 集合读取
-- **WHEN** 请求 `GET /api/departments`
-- **THEN** 返回统一结构，数据字段为分页的未归档部门摘要集合
 
 #### Scenario: 按名称过滤
 - **WHEN** 请求 `GET /api/departments?name=<片段>`

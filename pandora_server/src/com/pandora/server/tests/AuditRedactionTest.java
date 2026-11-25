@@ -67,8 +67,8 @@ class AuditRedactionTest {
         var created = userService.create(admin, new UserDtos.CreateRequest("redact-" + UUID.randomUUID(), "脱敏姓名", idCard, email, phone, null));
         tagService.create(founder, new TagWrite("标签名-" + UUID.randomUUID(), "#ABCDEF"));
         long journal = journalWriter.save(admin, admin.id(), dates.today(), longJournal).id();
-        taskService.create(admin.id(), createRequest("任务名-" + UUID.randomUUID(),
-                "任务详情-" + secret, at(1), at(5), List.of())).task();
+        taskService.create(admin.id(), users.inDepartment(admin.id(), createRequest("任务名-" + UUID.randomUUID(),
+                "任务详情-" + secret, at(1), at(5), List.of()))).task();
         commentService.create(admin, new CommentWrite(TargetType.JOURNAL, journal, longComment));
 
         List<Map<String, Object>> rows = jdbc.queryForList(

@@ -88,6 +88,7 @@ class OrganizationAccessEndToEndMysqlTest {
     private long employee21;
     private long direct1;
     private int team1;
+    private int department1;
 
     private String suffix;
     private String scopeToken;
@@ -121,6 +122,7 @@ class OrganizationAccessEndToEndMysqlTest {
 
         TestDatabaseFixtures.requireIsolatedDatabase(jdbc);
 
+        jdbc.update("update app_user set position_name='员工' where position_name='创始人'");
         seedUser(founder, "创始人");
         seedUser(admin, "管理员");
         seedUser(deptHead1, "部门老总");
@@ -135,6 +137,7 @@ class OrganizationAccessEndToEndMysqlTest {
 
         int dept1 = insertDepartment("E2E-D1-" + suffix, deptHead1);
         int dept2 = insertDepartment("E2E-D2-" + suffix, deptHead2);
+        department1 = dept1;
         team1 = insertTeam("E2E-T1-" + suffix, dept1, teamLead1);
         int team2 = insertTeam("E2E-T2-" + suffix, dept1, teamLead2);
         int team3 = insertTeam("E2E-T3-" + suffix, dept2, teamLead3);
@@ -201,16 +204,15 @@ class OrganizationAccessEndToEndMysqlTest {
     }
 
     @Test
-    @DisplayName("真实组织通知：只投递合法管理范围；调队脱敏，新负责人不补发")
+    @DisplayName("真实组织通知：请求仅关联当前审核人；调队后的读取不补建关系")
     void notificationsFollowRealOrganizationScopeAndKeepHistoricalMembership() {
         long task=taskIds.get(employee11);
         long request=jdbc.queryForObject("select active_request_notification_id from task where id=?",Long.class,task);
         var recipients=jdbc.queryForList("select user_id from notification_user where notification_id=?",Long.class,request);
-        assertThat(recipients).contains(founder,admin,deptHead1,teamLead1)
-                .doesNotContain(deptHead2,teamLead2,teamLead3,employee11);
+        assertThat(recipients).containsExactly(teamLead1);
         long directRequest=jdbc.queryForObject("select active_request_notification_id from task where id=?",Long.class,taskIds.get(direct1));
         assertThat(jdbc.queryForList("select user_id from notification_user where notification_id=?",Long.class,directRequest))
-                .contains(deptHead1,founder,admin).doesNotContain(teamLead1,teamLead2,teamLead3,deptHead2);
+                .containsExactly(deptHead1);
         int nextTeam=jdbc.queryForObject("select team_id from team where leader_id=? and status='ENABLED'",Integer.class,teamLead2);
         jdbc.update("update app_user set team_id=? where user_id=? and team_id=?",nextTeam,employee11,team1);
         // 调队后资格派生拒绝读取：不再返回脱敏详情，历史关系行与个人读态保留。
@@ -234,13 +236,13 @@ class OrganizationAccessEndToEndMysqlTest {
     @Test
     @DisplayName("真实 MySQL：任务列表、详情与审核按组织范围放行或拒绝")
     void taskReadsAndReviewsUseProductionOrganizationScope() throws Exception {
-        assertTaskList(founder, allowedCreators.get(founder));
-        assertTaskList(deptHead1, allowedCreators.get(deptHead1));
+        assertTaskList(founder, Set.copyOf(allUsers()));
+        assertTaskList(deptHead1, departmentOneTaskCreators());
         assertTaskList(teamLead1, allowedCreators.get(teamLead1));
         assertTaskList(deptHead2, allowedCreators.get(deptHead2));
 
-        assertTaskDetails(founder, allowedCreators.get(founder));
-        assertTaskDetails(deptHead1, allowedCreators.get(deptHead1));
+        assertTaskDetails(founder, Set.copyOf(allUsers()));
+        assertTaskDetails(deptHead1, departmentOneTaskCreators());
         assertTaskDetails(teamLead1, allowedCreators.get(teamLead1));
         assertTaskDetails(deptHead2, allowedCreators.get(deptHead2));
 
@@ -260,7 +262,8 @@ class OrganizationAccessEndToEndMysqlTest {
         long otherDepartment = createReviewTask(employee21, "other-department");
         assertReviewForbidden(deptHead1, otherDepartment);
 
-        assertReviewForbidden(founder, taskIds.get(admin));
+        assertThat(postJson(reviewRequest(taskIds.get(admin)), founder).path("status").asText())
+                .isEqualTo("IN_PROGRESS");
         assertReviewForbidden(admin, taskIds.get(founder));
     }
 
@@ -275,9 +278,7 @@ class OrganizationAccessEndToEndMysqlTest {
 
         long otherDepartment = createTask(employee11, reviewToken + "-other-dept-" + suffix,
                 List.of(deptHead2));
-        JsonNode otherDepartmentDetail = getJson(get("/api/tasks/" + otherDepartment), deptHead2);
-        assertThat(otherDepartmentDetail.path("creatorId").asLong()).isEqualTo(employee11);
-        assertThat(otherDepartmentDetail.path("reviewEligible").asBoolean()).isFalse();
+        assertForbidden(get("/api/tasks/" + otherDepartment), deptHead2);
 
         long revokedRelation = createTask(employee11, reviewToken + "-revoked-" + suffix,
                 List.of(teamLead1));
@@ -299,6 +300,20 @@ class OrganizationAccessEndToEndMysqlTest {
         assertJournalReads(deptHead2, allowedCreators.get(deptHead2));
     }
 
+    private Set<Long> departmentOneTaskCreators() {
+        return Set.of(founder, admin, deptHead1, teamLead1, teamLead2,
+                employee11, employee12, direct1);
+    }
+
+    private long reviewerOf(long creator) {
+        if (creator == employee11) return teamLead1;
+        if (creator == employee12) return teamLead2;
+        if (creator == employee21) return teamLead3;
+        if (creator == teamLead1 || creator == teamLead2 || creator == direct1) return deptHead1;
+        if (creator == teamLead3) return deptHead2;
+        return founder;
+    }
+
     private void assertTaskList(long actor, Set<Long> creators) throws Exception {
         JsonNode data = getJson(get("/api/tasks")
                 .param("keyword", scopeToken)
@@ -318,10 +333,10 @@ class OrganizationAccessEndToEndMysqlTest {
             if (creators.contains(creator)) {
                 JsonNode data = getJson(request, actor);
                 assertThat(data.path("creatorId").asLong()).isEqualTo(creator);
-                boolean pending = creator != founder && creator != admin;
+                boolean pending = creator != founder;
                 assertThat(data.path("reviewEligible").asBoolean())
                         .as("actor=%s creator=%s reviewEligible", actor, creator)
-                        .isEqualTo(pending && actor != creator);
+                        .isEqualTo(pending && actor == reviewerOf(creator));
             } else {
                 assertForbidden(request, actor);
             }
@@ -329,7 +344,8 @@ class OrganizationAccessEndToEndMysqlTest {
     }
 
     private void assertReviewAllowed(long actor, String label) throws Exception {
-        long taskId = createReviewTask(employee11, "allow-" + label);
+        long creator = actor == founder ? deptHead1 : actor == deptHead1 ? teamLead1 : employee11;
+        long taskId = createReviewTask(creator, "allow-" + label);
         JsonNode before = getJson(get("/api/tasks/" + taskId), actor);
         assertThat(before.path("reviewEligible").asBoolean())
                 .as("actor=%s must see reviewEligible before review", actor)
@@ -427,7 +443,7 @@ class OrganizationAccessEndToEndMysqlTest {
                 "真实组织范围回归",
                 OffsetDateTime.of(2026, 12, 1, 9, 0, 0, 0, ZoneOffset.ofHours(8)),
                 OffsetDateTime.of(2026, 12, 2, 18, 0, 0, 0, ZoneOffset.ofHours(8)),
-                assignees);
+                assignees, creator == founder || creator == admin ? department1 : null);
         return tasks.create(creator, request).task().id();
     }
 

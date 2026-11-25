@@ -93,8 +93,7 @@ class CredentialAccessLogTest {
         HttpResponse<String> created = postJson("/api/users", adminAuthorization, Map.of(
                 "username", username,
                 "realName", "访问日志测试",
-                "idCard", TestIdCards.next(),
-                "position", "员工"));
+                "idCard", TestIdCards.next()));
         assertEquals(200, created.statusCode(), created.body());
         var createdData = json.readTree(created.body()).path("data");
         String initialPassword = createdData.path("initialPassword").asText();

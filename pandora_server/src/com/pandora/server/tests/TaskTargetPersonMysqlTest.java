@@ -85,7 +85,7 @@ class TaskTargetPersonMysqlTest {
     }
 
     private long create(long creator, String name, List<Long> assignees) {
-        return tasks.create(creator, createRequest(name, "详情", at(1), at(5), assignees)).task().id();
+        return tasks.create(creator, users.inDepartment(creator, createRequest(name, "详情", at(1), at(5), assignees))).task().id();
     }
 
     private long inProgress(long employee, long head, String name) {
@@ -147,7 +147,7 @@ class TaskTargetPersonMysqlTest {
         assertTrue(result.last());
     }
 
-    @Test void adminTargetIsAllowedAndCountMatchesPage() {
+    @Test void adminHierarchyAllowsLowerTargetAndRejectsPeer() {
         var employee = user(Role.EMPLOYEE);
         var founder = user(Role.FOUNDER);
         var admin = user(Role.ADMIN);
@@ -158,9 +158,8 @@ class TaskTargetPersonMysqlTest {
         assertEquals(1, employeePage.total());
         assertEquals(employeeTask, employeePage.items().get(0).id());
 
-        PageResult<TaskSummaryResponse> founderPage = list(admin.id(), founder.id(), null, 0, 20);
-        assertEquals(1, founderPage.total());
-        assertEquals(founderTask, founderPage.items().get(0).id());
+        assertEquals(ErrorCode.FORBIDDEN, assertThrows(ApiException.class,
+                () -> list(admin.id(), founder.id(), null, 0, 20)).getCode());
     }
 
     @Test void peerOrHigherOtherTargetIsForbidden() {
@@ -178,6 +177,7 @@ class TaskTargetPersonMysqlTest {
         var head = user(Role.DEPARTMENT_HEAD);
         users.manage(head,employee);
         var disabled = user(Role.EMPLOYEE);
+        jdbc.update("update app_user set status='DISABLED' where user_id=?", disabled.id());
         users.remove(disabled.id());
         assertEquals(ErrorCode.NOT_FOUND,
                 assertThrows(ApiException.class, () -> list(head.id(), disabled.id(), null, 0, 20)).getCode());

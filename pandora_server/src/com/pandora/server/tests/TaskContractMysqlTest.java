@@ -35,12 +35,13 @@ class TaskContractMysqlTest {
     private static final Instant START_INSTANT = START.toInstant(ZoneOffset.ofHours(8));
 
     private long create(long actor, String name) {
-        return tasks.create(actor, TaskFixture.createRequest(name, "searchable detail",
-                START, START.plusDays(30), List.of())).task().id();
+        return tasks.create(actor, users.inDepartment(actor, TaskFixture.createRequest(name, "searchable detail",
+                START, START.plusDays(30), List.of()))).task().id();
     }
 
     @Test
     void filtersApplyBeforePaginationAndDatesUseIntervalIntersection() {
+        users.create(Role.FOUNDER);
         var admin = users.create(Role.ADMIN);
         String keyword = "calendar-" + UUID.randomUUID();
         create(admin.id(), keyword + " first");
@@ -74,7 +75,7 @@ class TaskContractMysqlTest {
         try {
             var accept = pool.submit(() -> decideClosure(head.id(), id,
                     com.pandora.server.requests.TaskReviewRequest.ReviewDecision.ACCEPT, ready, start));
-            var reject = pool.submit(() -> decideClosure(admin.id(), id,
+            var reject = pool.submit(() -> decideClosure(head.id(), id,
                     com.pandora.server.requests.TaskReviewRequest.ReviewDecision.REJECT, ready, start));
             org.junit.jupiter.api.Assertions.assertTrue(ready.await(10, java.util.concurrent.TimeUnit.SECONDS));
             start.countDown();

@@ -43,6 +43,7 @@ import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -101,6 +102,9 @@ class TaskRelationConcurrencyMysqlTest {
 
     @Autowired
     private UserService users;
+
+    @Autowired
+    private com.pandora.server.services.OrganizationPersonnelService personnel;
 
     @Autowired
     private JdbcTemplate jdbc;
@@ -166,9 +170,10 @@ class TaskRelationConcurrencyMysqlTest {
             pool.shutdownNow();
         }
 
-        assertEquals(1, disabledOf(taskId, employee),
-                "已离职用户的关联必须已被置失效（行可保留）");
-        assertNoActiveAssignee(taskId, employee);
+        assertEquals(ErrorCode.FORBIDDEN, assertThrows(ApiException.class,
+                () -> tasks.detail(employee, taskId)).getCode(), "离职后的保留关联不提供查看资格");
+        assertNotEquals(employee, jdbc.queryForObject(
+                "select responsible_user_id from task where id=?", Long.class, taskId));
     }
 
     @Test
@@ -187,8 +192,9 @@ class TaskRelationConcurrencyMysqlTest {
             });
             Future<?> position = pool.submit(() -> {
                 await(start);
-                users.update(new UserFact(admin, Role.ADMIN), employee,
-                        new UserDtos.UpdateRequest(null, null, null, "团队长", null, null));
+                int team = jdbc.queryForObject("select team_id from app_user where user_id=?",
+                        Integer.class, teamLead);
+                personnel.appointTeamLeader(new UserFact(admin, Role.ADMIN), team, employee);
                 return null;
             });
             start.countDown();
@@ -258,7 +264,7 @@ class TaskRelationConcurrencyMysqlTest {
             assertTrue(atUserLock.await(20, TimeUnit.SECONDS),
                     "关联替换应先读状态与旧集合，再停在用户锁");
             // 任务最初是待审核；等用户锁期间审核通过，真实状态变成进行中。
-            tasks.review(admin, taskId, ReviewDecision.ACCEPT);
+            tasks.review(teamLead, taskId, ReviewDecision.ACCEPT);
             releaseUserLock.countDown();
 
             TaskDetailResponse result = replacement.get(20, TimeUnit.SECONDS);
@@ -277,7 +283,7 @@ class TaskRelationConcurrencyMysqlTest {
     void assigneeReplayComparesCurrentSetInsideTaskLock() throws Exception {
         seedUsers();
         long taskId = createTask(employee, List.of(employee, teamLead));
-        tasks.review(admin, taskId, ReviewDecision.ACCEPT);
+        tasks.review(teamLead, taskId, ReviewDecision.ACCEPT);
 
         userLifecycleLock.block(employee);
         CountDownLatch atUserLock = userLifecycleLock.at();
@@ -311,7 +317,7 @@ class TaskRelationConcurrencyMysqlTest {
     void newActiveAssigneeAfterPreLockReadIsRejected() throws Exception {
         seedUsers();
         long taskId = createTask(employee, List.of(employee));
-        tasks.review(admin, taskId, ReviewDecision.ACCEPT);
+        tasks.review(teamLead, taskId, ReviewDecision.ACCEPT);
 
         userLifecycleLock.block(employee);
         CountDownLatch atUserLock = userLifecycleLock.at();
@@ -349,30 +355,20 @@ class TaskRelationConcurrencyMysqlTest {
 
     private void seedUsers() {
         suffix = UUID.randomUUID().toString().replace("-", "").substring(0, 8);
-        TestDatabaseFixtures.upsertUser(jdbc, 9_000_000L, "ci-relation-audit-admin",
-                "关系审计管理员", "管理员");
-        admin = users.create(new UserFact(9_000_000L, Role.ADMIN),
-                        new UserDtos.CreateRequest("rel_admin_" + suffix, "并发管理员", TestIdCards.next(), null, "管理员", null, null))
-                .userId();
-        employee = users.create(new UserFact(admin, Role.ADMIN),
-                        new UserDtos.CreateRequest("rel_emp_" + suffix, "并发员工", TestIdCards.next(), null, "员工", null, null))
-                .userId();
-        teamLead = users.create(new UserFact(admin, Role.ADMIN),
-                        new UserDtos.CreateRequest("rel_lead_" + suffix, "并发团队长", TestIdCards.next(), null, "团队长", null, null))
-                .userId();
-        identities.role(admin, Role.ADMIN);
-        identities.role(employee, Role.EMPLOYEE);
-        identities.role(teamLead, Role.TEAM_LEAD);
-        identities.manage(new UserFact(teamLead,Role.TEAM_LEAD),new UserFact(employee,Role.EMPLOYEE));
+        identities.create(Role.FOUNDER);
+        admin = identities.create(Role.ADMIN).id();
+        employee = identities.create(Role.EMPLOYEE).id();
+        teamLead = identities.create(Role.TEAM_LEAD).id();
+        identities.manage(new UserFact(teamLead, Role.TEAM_LEAD), new UserFact(employee, Role.EMPLOYEE));
     }
 
     private long createTask(long creator, List<Long> assignees) {
-        return tasks.create(creator, new TaskCreateRequest(
+        return tasks.create(creator, identities.inDepartment(creator, new TaskCreateRequest(
                 "并发关系-" + suffix + "-" + UUID.randomUUID(),
                 "并发关系测试",
                 LocalDateTime.of(2026, 12, 1, 9, 0).atOffset(ZoneOffset.ofHours(8)),
                 LocalDateTime.of(2026, 12, 5, 18, 0).atOffset(ZoneOffset.ofHours(8)),
-                assignees)).task().id();
+                assignees))).task().id();
     }
 
     private String taskStatus(long taskId) {

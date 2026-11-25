@@ -49,7 +49,12 @@ class TimeStorageMysqlTest {
 
     @Test
     void taskInstantStoresUtcMillis() {
-        Task task = tasks.save(Task.create("时间", null, 1L, 100, 1L, FIXED, FIXED.plus(Duration.ofDays(1)),
+        var department = new com.pandora.server.schema.Department("时间存储测试部", null);
+        em.persist(department);
+        var owner = users.saveWithPassword(new User("time-task-" + java.util.UUID.randomUUID(),
+                "时间任务负责人", Position.STAFF), "password-123");
+        em.flush();
+        Task task = tasks.save(Task.create("时间", null, owner.getId(), department.getDeptId(), owner.getId(), FIXED, FIXED.plus(Duration.ofDays(1)),
                 TaskStatus.IN_PROGRESS, FIXED));
         em.flush();
         assertEquals("2026-10-20 00:00:00.123000", jdbc.queryForObject(

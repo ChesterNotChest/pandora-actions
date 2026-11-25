@@ -11,6 +11,7 @@ import urllib.error
 import urllib.request
 
 from check_backend import select_server_jar
+from prepare_database import prepare_database
 from run_checks import ROOT, ARTIFACTS, bash_script, executable, maven, run
 
 
@@ -105,6 +106,7 @@ def main():
     try:
         env = database_environment(os.environ)
         maven('package', '-DskipTests')
+        prepare_database(select_server_jar(ROOT / 'pandora_server/target'), env, ROOT)
         document = export(select_server_jar(ROOT / 'pandora_server/target'), env)
         text = json.dumps(document, ensure_ascii=False, sort_keys=True, indent=2) + '\n'
         (ARTIFACTS / 'openapi.actual.json').write_text(text, encoding='utf-8')

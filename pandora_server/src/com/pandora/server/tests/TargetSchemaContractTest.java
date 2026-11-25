@@ -59,12 +59,13 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class TargetSchemaContractTest {
 
     private static final String DEFAULT_ADMIN_URL =
-            "jdbc:mysql://127.0.0.1:13326/?characterEncoding=UTF-8"
+            "jdbc:mysql://" + env("DB_HOST", "127.0.0.1") + ":"
+                    + env("DB_PORT", "3306") + "/?characterEncoding=UTF-8"
                     + "&connectionTimeZone=UTC&forceConnectionTimeZoneToSession=true"
                     + "&sslMode=DISABLED&allowPublicKeyRetrieval=true";
     private static final String ADMIN_URL = env("PANDORA_SCHEMA_TEST_ADMIN_URL", DEFAULT_ADMIN_URL);
-    private static final String ADMIN_USER = env("PANDORA_SCHEMA_TEST_ADMIN_USER", "root");
-    private static final String ADMIN_PASSWORD = envOrEmpty("PANDORA_SCHEMA_TEST_ADMIN_PASSWORD");
+    private static final String ADMIN_USER = env("PANDORA_SCHEMA_TEST_ADMIN_USER", env("DB_USER", "root"));
+    private static final String ADMIN_PASSWORD = env("PANDORA_SCHEMA_TEST_ADMIN_PASSWORD", envOrEmpty("DB_PASSWORD"));
 
     private static final List<String> TABLES = List.of(
             "notification_user", "notification", "task_user", "task", "app_user", "team", "department");

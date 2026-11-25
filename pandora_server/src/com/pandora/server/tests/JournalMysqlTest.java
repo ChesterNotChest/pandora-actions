@@ -115,8 +115,7 @@ class JournalMysqlTest {
     @org.junit.jupiter.api.RepeatedTest(5) void concurrentFirstSaveKeepsOneIdentity() throws Exception {
         PermissionEvaluator.UserFact owner=user(Role.EMPLOYEE); LocalDate today=dates.today();
         String username="journal-concurrent-"+owner.id();
-        jdbc.update("insert into app_user(user_id,username,password_hash,real_name,position_name) "
-                + "values (?,?,'placeholder','并发日志','员工')",owner.id(),username);
+        jdbc.update("update app_user set username=?,real_name='并发日志' where user_id=?",username,owner.id());
         ExecutorService pool=Executors.newFixedThreadPool(2);
         CountDownLatch start=new CountDownLatch(1);
         try {
@@ -176,10 +175,11 @@ class JournalMysqlTest {
         seed(owner,today.minusDays(1),"已删除",true);
         assertEquals(1,reader.page(head,owner.id(),today.minusDays(1),today,0,1).total());
         long visible=reader.greenWall(head,today,today).stream().mapToLong(JournalDayCount::count).sum();
-        users.role(owner.id(),Role.DEPARTMENT_HEAD);
+        var otherHead=user(Role.DEPARTMENT_HEAD);
+        users.manage(otherHead,owner);
         code(403,()->reader.page(head,owner.id(),today.minusDays(1),today,0,1));
         assertEquals(visible-1,reader.greenWall(head,today,today).stream().mapToLong(JournalDayCount::count).sum());
-        users.role(owner.id(),Role.EMPLOYEE);
+        users.manage(head,owner);
         assertEquals(1,reader.page(head,owner.id(),today.minusDays(1),today,0,1).total());
         // 仓储的空可见集合必须只返回本人，不能意外扩大到全部数据。
         new TransactionTemplate(manager).execute(status -> {
@@ -200,9 +200,8 @@ class JournalMysqlTest {
         seed(lead,today,"本人日志",false);
         seed(member,today,"下属日志",false);
         seed(boss,today,"上级日志",false);
-        // 测试身份只在内存里登记；列表要补姓名与职位，故为下属落一行最小用户记录。
-        jdbc.update("insert into app_user(user_id,username,password_hash,real_name,position_name) "
-                + "values (?,?, 'placeholder', '张三', '员工')", member.id(), "journal-subordinate-" + member.id());
+        jdbc.update("update app_user set username=?,real_name='张三' where user_id=?",
+                "journal-subordinate-" + member.id(), member.id());
         try {
             PageResult<JournalScopeView> page=reader.subordinates(lead,null,null,0,20);
             assertEquals(1,page.total(),"只返回职位严格更低者");
@@ -226,8 +225,8 @@ class JournalMysqlTest {
         LocalDate today = dates.today();
         String name = "筛选" + member.id();
         for (var person : List.of(lead, member, boss)) {
-            jdbc.update("insert into app_user(user_id,username,password_hash,real_name,position_name)"
-                    + " values (?,?,'fixture',?,'员工')", person.id(), "filter"+person.id(), name);
+            jdbc.update("update app_user set username=?,real_name=? where user_id=?",
+                    "filter"+person.id(), name, person.id());
         }
         try {
             seed(lead,today,"本人不可混入",false);

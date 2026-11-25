@@ -132,9 +132,9 @@ class TaskMutationAtomicityMysqlTest {
         assertEquals("FORBIDDEN",
                 failure(403, () -> tags.mark(fixture.outsider(), TargetType.TASK,
                         fixture.taskId(), fixture.tag().tagId(), true)).code());
-        assertEquals("NOT_FOUND",
-                failure(404, () -> tags.mark(fixture.owner(), TargetType.TASK,
-                        987_654_321L, fixture.tag().tagId(), true)).code());
+        assertEquals(ErrorCode.NOT_FOUND,
+                assertThrows(ApiException.class, () -> tags.mark(fixture.owner(), TargetType.TASK,
+                        987_654_321L, fixture.tag().tagId(), true)).getCode());
         assertEquals("STATE_CONFLICT",
                 failure(409, () -> tags.mark(fixture.owner(), TargetType.TASK,
                         fixture.taskId(), fixture.tag().tagId(), true)).code());
@@ -248,9 +248,9 @@ class TaskMutationAtomicityMysqlTest {
         UserFact head = user(Role.DEPARTMENT_HEAD);
         long teammate = realEmployee();
         users.subordinate(head.id(), employee.id());
-        long id = tasks.create(employee.id(), TaskFixture.createRequest(
+        long id = tasks.create(employee.id(), users.inDepartment(employee.id(), TaskFixture.createRequest(
                 TASK_MUTATION_PREFIX + "关联回滚-" + UUID.randomUUID(), TaskFixture.at(1), TaskFixture.at(5),
-                List.of(teammate))).task().id();
+                List.of(teammate)))).task().id();
         taskIds.add(id);
         tasks.review(head.id(), id, ReviewDecision.ACCEPT);
         TaskDetailResponse before = tasks.detail(employee.id(), id);
@@ -369,9 +369,9 @@ class TaskMutationAtomicityMysqlTest {
     }
 
     private long createPending(UserFact creator) {
-        long id = tasks.create(creator.id(), TaskFixture.createRequest(
+        long id = tasks.create(creator.id(), users.inDepartment(creator.id(), TaskFixture.createRequest(
                 TASK_MUTATION_PREFIX + "任务-" + UUID.randomUUID(), TaskFixture.at(1), TaskFixture.at(5),
-                List.of())).task().id();
+                List.of()))).task().id();
         taskIds.add(id);
         return id;
     }

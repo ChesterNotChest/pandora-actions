@@ -79,6 +79,7 @@ class TaskHistoryMysqlTest {
                 + "values (9100,'历史测试部',null,'ENABLED')");
         founder=user(Role.FOUNDER);
         admin=user(Role.ADMIN);
+        users.actAs(admin);
         founderToken=users.authorization(founder);
         adminToken=users.authorization(admin);
         var permissions=mock(PermissionService.class);
@@ -91,7 +92,7 @@ class TaskHistoryMysqlTest {
     }
     long create() { return create("历史原文"); }
     long create(String name) {
-        long id=tasks.create(admin.id(),TaskFixture.createRequest(name,at(8),at(10),null,9100)).task().id();
+        long id=tasks.create(admin.id(),users.inDepartment(admin.id(), TaskFixture.createRequest(name,at(8),at(10),null,9100))).task().id();
         taskIds.add(id); return id;
     }
     void edit(long id,String name) { tasks.edit(admin.id(),id,TaskFixture.editRequest(name,at(9),at(11))); }
@@ -129,8 +130,8 @@ class TaskHistoryMysqlTest {
     // 基础名称“历史原文”和时间 at(8)/at(10) 由本类 create() 经 TaskFixture.createRequest 生成；编辑时间 at(9)/at(11) 由 edit() 经 TaskFixture.editRequest 生成。
     @Test void versionChainCoversCreateEditReviewAndResubmitThroughAuditRecorder() {
         var employee=user(Role.EMPLOYEE);
-        long id=tasks.create(employee.id(),TaskFixture.createRequest(
-                "版本链",at(8),at(10),null,9100)).task().id();
+        long id=tasks.create(employee.id(),users.inDepartment(employee.id(), TaskFixture.createRequest(
+                "版本链",at(8),at(10),null,9100))).task().id();
         taskIds.add(id);
         tasks.edit(employee.id(),id,TaskFixture.editRequest("版本链编辑",at(9),at(11)));
         tasks.review(founder.id(),id,com.pandora.server.requests.TaskReviewRequest.ReviewDecision.REJECT);
@@ -154,8 +155,8 @@ class TaskHistoryMysqlTest {
         int archivedDept=90000+Math.floorMod(UUID.randomUUID().hashCode(),10000);
         jdbc.update("insert into department(dept_id,dept_name,leader_id,status) values (?,?,?,?)",
                 archivedDept,"大页归档部",null,"ENABLED");
-        long archived=tasks.create(admin.id(),TaskFixture.createRequest(
-                "大页归档",at(8),at(10),null,archivedDept)).task().id();
+        long archived=tasks.create(admin.id(),users.inDepartment(admin.id(), TaskFixture.createRequest(
+                "大页归档",at(8),at(10),null,archivedDept))).task().id();
         taskIds.add(archived);
         jdbc.update("update department set status='DISABLED' where dept_id=?",archivedDept);
         assertEquals(1, history.archivedVersions(admin,archived,0,100).items().size());
@@ -803,8 +804,8 @@ class TaskHistoryMysqlTest {
         SuccessionFixture fixture = successionFixture(true);
         UserFact founderActor = new UserFact(fixture.founder.id(), Role.FOUNDER);
 
-        long adminTask = tasks.create(admin.id(), TaskFixture.createRequest(
-                "管理员任务", at(8), at(10), null, fixture.departmentId)).task().id();
+        long adminTask = tasks.create(admin.id(), users.inDepartment(admin.id(), TaskFixture.createRequest(
+                "管理员任务", at(8), at(10), null, fixture.departmentId))).task().id();
         taskIds.add(adminTask);
         tasks.edit(admin.id(), adminTask, TaskFixture.editRequest("管理员第二版", at(9), at(11)));
         assertEquals(1, history.tasks(admin, "管理员", 0, 20).total(),
@@ -818,8 +819,8 @@ class TaskHistoryMysqlTest {
         assertEquals("管理员任务", history.detail(admin, adminTask, oldest).snapshot().name());
         assertEquals(3, count(adminTask), "恢复只追加一个新版本");
 
-        long employeeTask = tasks.create(fixture.employee.id(), TaskFixture.createRequest(
-                "员工任务", at(8), at(10), null, fixture.departmentId)).task().id();
+        long employeeTask = tasks.create(fixture.employee.id(), users.inDepartment(fixture.employee.id(), TaskFixture.createRequest(
+                "员工任务", at(8), at(10), null, fixture.departmentId))).task().id();
         taskIds.add(employeeTask);
         tasks.edit(fixture.employee.id(), employeeTask,
                 TaskFixture.editRequest("员工第二版", at(9), at(11)));
@@ -847,8 +848,8 @@ class TaskHistoryMysqlTest {
         int archivedDept = fixture.departmentId + 500;
         jdbc.update("insert into department(dept_id,dept_name,leader_id,status) values (?,?,?,?)",
                 archivedDept, "归档部", fixture.head.id(), "ENABLED");
-        long archivedId = tasks.create(admin.id(), TaskFixture.createRequest(
-                "归档历史", at(8), at(10), null, archivedDept)).task().id();
+        long archivedId = tasks.create(admin.id(), users.inDepartment(admin.id(), TaskFixture.createRequest(
+                "归档历史", at(8), at(10), null, archivedDept))).task().id();
         taskIds.add(archivedId);
         jdbc.update("update department set status='DISABLED' where dept_id=?", archivedDept);
 
@@ -868,8 +869,8 @@ class TaskHistoryMysqlTest {
 
     @Test void restoreOldUnknownOwnershipKeepsCurrentDepartmentAndResponsible() {
         SuccessionFixture fixture = successionFixture(true);
-        long id = tasks.create(admin.id(), TaskFixture.createRequest(
-                "未知归属原版", at(8), at(10), null, fixture.departmentId)).task().id();
+        long id = tasks.create(admin.id(), users.inDepartment(admin.id(), TaskFixture.createRequest(
+                "未知归属原版", at(8), at(10), null, fixture.departmentId))).task().id();
         taskIds.add(id);
         tasks.edit(admin.id(), id, TaskFixture.editRequest("未知归属新版", at(9), at(11)));
         Task current = taskRepository.findById(id).orElseThrow();
@@ -901,8 +902,8 @@ class TaskHistoryMysqlTest {
 
     @Test void restoreFailureRollsBackAndConcurrentSameTokenHasSingleWinner() throws Exception {
         SuccessionFixture fixture = successionFixture(true);
-        long failed = tasks.create(admin.id(), TaskFixture.createRequest(
-                "失败恢复原版", at(8), at(10), null, fixture.departmentId)).task().id();
+        long failed = tasks.create(admin.id(), users.inDepartment(admin.id(), TaskFixture.createRequest(
+                "失败恢复原版", at(8), at(10), null, fixture.departmentId))).task().id();
         taskIds.add(failed);
         tasks.edit(admin.id(), failed, TaskFixture.editRequest("失败恢复新版", at(9), at(11)));
         var failedVersions = history.versions(admin, failed, 0, 20).items();
@@ -919,8 +920,8 @@ class TaskHistoryMysqlTest {
                 "失败恢复不能留下内容半写");
         reset(recorder);
 
-        long concurrent = tasks.create(admin.id(), TaskFixture.createRequest(
-                "并发恢复原版", at(8), at(10), null, fixture.departmentId)).task().id();
+        long concurrent = tasks.create(admin.id(), users.inDepartment(admin.id(), TaskFixture.createRequest(
+                "并发恢复原版", at(8), at(10), null, fixture.departmentId))).task().id();
         taskIds.add(concurrent);
         tasks.edit(admin.id(), concurrent, TaskFixture.editRequest("并发恢复新版", at(9), at(11)));
         var concurrentVersions = history.versions(admin, concurrent, 0, 20).items();
@@ -961,7 +962,7 @@ class TaskHistoryMysqlTest {
 
     @Test void administratorWhoIsNotCurrentResponsibleCannotRestoreEmployeeTask() {
         var employee=user(Role.EMPLOYEE);
-        long id=tasks.create(employee.id(),TaskFixture.createRequest("员工原文",at(8),at(10),null,9100)).task().id();
+        long id=tasks.create(employee.id(),users.inDepartment(employee.id(), TaskFixture.createRequest("员工原文",at(8),at(10),null,9100))).task().id();
         taskIds.add(id);
         tasks.edit(employee.id(),id,TaskFixture.editRequest("员工新版本",at(9),at(11)));
         var source=oldest(id);
@@ -1104,12 +1105,13 @@ class TaskHistoryMysqlTest {
         }
 
         @Bean DepartmentService departmentService(DepartmentRepository departments,
-                                                  OrganizationPersonnelService personnel) {
+                                                  OrganizationPersonnelService personnel,
+                                                  ModuleTestConfiguration.TestUsers users) {
             PermissionService permissions = mock(PermissionService.class);
             when(permissions.criterion(Role.ADMIN, PermissionOperation.edit,
                     PermissionResource.dept)).thenReturn(PermissionCriterion.mng);
             return new DepartmentService(departments, mock(UserFacts.class), permissions,
-                    () -> new UserFact(1L, Role.ADMIN), personnel,
+                    users, personnel,
                     new OrganizationCommandPermission(), AdminAuditRecorder.NOOP);
         }
 

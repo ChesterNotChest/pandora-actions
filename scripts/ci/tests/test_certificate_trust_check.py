@@ -25,8 +25,11 @@ class CertificateTrustCheckTest(unittest.TestCase):
         cls.addClassCleanup(cls.temp.cleanup)
         cls.cert = Path(cls.temp.name) / 'cert.pem'
         cls.key = Path(cls.temp.name) / 'key.pem'
+        config = Path(cls.temp.name) / 'openssl.cnf'
+        config.write_text('[req]\ndistinguished_name=req_dn\n[req_dn]\n', encoding='ascii')
         subprocess.run([
             'openssl', 'req', '-x509', '-newkey', 'rsa:2048', '-nodes',
+            '-config', str(config),
             '-keyout', str(cls.key), '-out', str(cls.cert), '-days', '1',
             '-subj', '/CN=localhost', '-addext', 'subjectAltName=DNS:localhost',
         ], check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)

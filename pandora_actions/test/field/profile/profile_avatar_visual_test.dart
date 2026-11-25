@@ -87,7 +87,7 @@ void main() {
         format: ui.ImageByteFormat.png,
       );
       final Directory evidence = Directory(
-        '../openspec/changes/add-user-avatars/evidence',
+        '../.cache/ui-audit/user-avatars',
       );
       await evidence.create(recursive: true);
       await File('${evidence.path}/profile-avatar.png')

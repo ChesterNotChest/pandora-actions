@@ -82,7 +82,6 @@ class ContractTest(unittest.TestCase):
         for path in (
             '/api/tasks',
             '/api/teams',
-            '/api/teams/{teamId}/members',
             '/api/users',
             '/api/departments',
             '/api/tags',
@@ -101,6 +100,9 @@ class ContractTest(unittest.TestCase):
         ):
             with self.subTest(non_collection=path):
                 self.assertIn(path, paths)
+        # The single-affiliation commands replace the old membership resource.
+        self.assertNotIn('/api/teams/{teamId}/members', paths)
+        self.assertIn('/api/users/{userId}/team', paths)
 
     def test_contract_snapshots_are_tracked(self):
         result = subprocess.run(

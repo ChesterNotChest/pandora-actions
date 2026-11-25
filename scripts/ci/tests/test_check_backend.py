@@ -1,4 +1,5 @@
 import json
+import os
 from pathlib import Path
 import sys
 import tempfile
@@ -64,6 +65,7 @@ class ServerArtifactTest(unittest.TestCase):
         self.assertEqual(json.loads(manifest.read_text(encoding='utf-8')), data)
 
 
+@patch.dict(os.environ, {'PANDORA_MYSQL_TEST': 'false'})
 class BackendRunTest(unittest.TestCase):
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory()
@@ -95,6 +97,15 @@ class BackendRunTest(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, 'Expected exactly one'):
                 check_backend.run_backend(self.root, self.artifacts)
         self.assertFalse((self.artifacts / 'server-artifact.json').exists())
+
+    def test_mysql_database_is_prepared_before_clean_verify(self):
+        calls = []
+        with patch.dict(os.environ, {'PANDORA_MYSQL_TEST': 'true'}), \
+                patch.object(check_backend, 'maven', side_effect=lambda *args: calls.append(args[1:])), \
+                patch.object(check_backend, 'prepare_database', side_effect=lambda *args: calls.append(('prepare',))), \
+                patch.object(check_backend, 'run'):
+            check_backend.run_backend(self.root, self.artifacts)
+        self.assertEqual(calls, [('package', '-DskipTests'), ('prepare',), ('clean', 'verify')])
 
     def test_backend_check_delegates_to_dedicated_script(self):
         with patch.object(run_checks, 'run') as run, \

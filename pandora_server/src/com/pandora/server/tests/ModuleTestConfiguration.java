@@ -6,6 +6,8 @@ import com.pandora.server.services.BusinessException;
 import com.pandora.server.services.CurrentOperatorProvider;
 import com.pandora.server.services.PermissionEvaluator;
 import com.pandora.server.services.PermissionEvaluator.UserFact;
+import com.pandora.server.services.OrganizationHierarchy;
+import com.pandora.server.requests.TaskCreateRequest;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.context.annotation.*;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -17,11 +19,15 @@ import java.util.concurrent.ThreadLocalRandom;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.stream.Collectors;
 
-/** 仅测试源码提供身份事实；不建用户表，不实现登录和密码。 */
+/** 测试身份落入真实组织表，登录令牌仍由测试夹具提供。 */
 @TestConfiguration(proxyBeanMethods=false)
 public class ModuleTestConfiguration {
     @Bean @Primary
-    TestUsers moduleTestUsers() { return new TestUsers(); }
+    TestUsers moduleTestUsers(JdbcTemplate jdbc, OrganizationHierarchy hierarchy) {
+        TestUsers users = new TestUsers();
+        users.useDatabaseFacts(jdbc, hierarchy);
+        return users;
+    }
 
     /**
      * 测试环境的操作者快照：真实 app_user 行优先（审计快照用例会显式落行），
@@ -66,9 +72,15 @@ public class ModuleTestConfiguration {
         private final Map<Long,OrgSlot> orgSlots = new ConcurrentHashMap<>();
         private final ThreadLocal<UserFact> operator = new ThreadLocal<>();
         private JdbcTemplate jdbc;
+        private OrganizationHierarchy hierarchy;
         private Integer departmentId;
         private String departmentName;
         private boolean singleFounder;
+        void useDatabaseFacts(JdbcTemplate jdbc, OrganizationHierarchy hierarchy) {
+            this.jdbc = jdbc;
+            this.hierarchy = hierarchy;
+            this.departmentName = "test-dept-" + UUID.randomUUID();
+        }
         public void enableDatabaseIdentities(JdbcTemplate jdbc) {
             this.jdbc = jdbc;
             this.departmentName = "test-dept-" + RUN_ID_BASE + "-" + UUID.randomUUID();
@@ -80,6 +92,17 @@ public class ModuleTestConfiguration {
         }
         public Integer ensureTestDepartment() {
             return jdbc == null ? null : ensureDepartment();
+        }
+        /** 根用户的创建夹具也显式提交部门，不能依赖旧的创建人归属推断。 */
+        public TaskCreateRequest inDepartment(long creatorId, TaskCreateRequest request) {
+            Integer selected = jdbc.queryForObject(
+                    "select department_id from app_user where user_id=?", Integer.class, creatorId);
+            if (find(creatorId).map(f -> f.role() == Role.ADMIN || f.role() == Role.FOUNDER).orElse(false)
+                    && request.departmentId() != null) selected = request.departmentId();
+            if (selected == null) selected = ensureTestDepartment();
+            return new TaskCreateRequest(request.name(), request.detail(), request.startTime(),
+                    request.endTime(), request.assigneeUserIds(), selected,
+                    request.allDay(), request.initialTagIds());
         }
         /** 清理本测试身份命名空间产生的库行，避免污染全局分页/汇总类用例。 */
         public void cleanupDatabase() {
@@ -104,9 +127,8 @@ public class ModuleTestConfiguration {
             managedMembers.clear();
             orgSlots.clear();
             departmentId = null;
-            departmentName = null;
+            departmentName = "test-dept-" + UUID.randomUUID();
             singleFounder = false;
-            jdbc = null;
         }
         public UserFact create(Role role) {
             if (singleFounder && role == Role.FOUNDER) {
@@ -114,7 +136,12 @@ public class ModuleTestConfiguration {
                         .filter(fact -> fact.role() == Role.FOUNDER).findFirst();
                 if (existing.isPresent()) return existing.get();
             }
-            UserFact user = new UserFact(RUN_ID_BASE + sequence.incrementAndGet(),role);
+            long id;
+            do {
+                id = RUN_ID_BASE + sequence.incrementAndGet();
+            } while (jdbc != null && jdbc.queryForObject(
+                    "select count(*) from app_user where user_id=?", Integer.class, id) != 0);
+            UserFact user = new UserFact(id,role);
             facts.put(user.id(),user);
             if (jdbc != null) persist(user, role);
             return user;
@@ -141,6 +168,12 @@ public class ModuleTestConfiguration {
             if (role == Role.EMPLOYEE || role == Role.DEPARTMENT_HEAD || role == Role.TEAM_LEAD) {
                 dept = ensureDepartment();
             }
+            if (role == Role.DEPARTMENT_HEAD) {
+                String name = "test-dept-" + user.id() + "-" + UUID.randomUUID();
+                jdbc.update("insert into department(dept_name,leader_id,status,created_at,updated_at) "
+                        + "values(?,null,'ENABLED',current_timestamp,current_timestamp)", name);
+                dept = jdbc.queryForObject("select dept_id from department where dept_name=?", Integer.class, name);
+            }
             if (role == Role.TEAM_LEAD) {
                 jdbc.update("insert into team(team_name,dept_id,leader_id,status,created_at,updated_at) "
                                 + "values(?,?,null,'ENABLED',current_timestamp,current_timestamp)",
@@ -155,9 +188,17 @@ public class ModuleTestConfiguration {
             if (role == Role.TEAM_LEAD) {
                 jdbc.update("update team set leader_id=? where team_id=?", user.id(), team);
             }
+            if (role == Role.DEPARTMENT_HEAD) {
+                jdbc.update("update department set leader_id=? where dept_id=?", user.id(), dept);
+            }
             if (dept != null) orgSlots.put(user.id(), new OrgSlot(dept, team));
         }
         private Integer ensureDepartment() {
+            if (departmentId != null && jdbc.queryForObject(
+                    "select count(*) from department where dept_id=? and status='ENABLED'",
+                    Integer.class, departmentId) == 0) {
+                departmentId = null;
+            }
             if (departmentId == null) {
                 jdbc.update("insert into department(dept_name,leader_id,status,created_at,updated_at) "
                                 + "values(?,null,'ENABLED',current_timestamp,current_timestamp)",
@@ -194,14 +235,15 @@ public class ModuleTestConfiguration {
         }
         private record OrgSlot(Integer departmentId, Integer teamId) {}
 
+        @Override public boolean isAncestorOrSelf(long anchorId, long viewerId) {
+            return find(anchorId).isPresent() && find(viewerId).isPresent()
+                    && hierarchy.personAnchorHit(anchorId, viewerId);
+        }
+
         @Override public Set<Long> subordinateIds(long actorId) {
-            var actor=find(actorId);
-            if(actor.isEmpty()) return Set.of();
-            if(actor.get().role()==Role.ADMIN || actor.get().role()==Role.FOUNDER)
-                return UserFactsPort.super.subordinateIds(actorId);
-            return managedMembers.getOrDefault(actorId,Set.of()).stream()
-                    .filter(id -> find(id).map(target -> com.pandora.server.services.PermissionEvaluator
-                            .strictlyHigher(actor.get().role(),target.role())).orElse(false))
+            if (find(actorId).isEmpty()) return Set.of();
+            return facts.keySet().stream()
+                    .filter(id -> id != actorId && hierarchy.personAnchorHit(id, actorId))
                     .collect(Collectors.toSet());
         }
         /** 直接调用服务层时显式指定当前操作者；HTTP 调用仍按 Authorization 解析。 */
@@ -223,6 +265,9 @@ public class ModuleTestConfiguration {
         }
         public void subordinate(long actorId, long targetId) {
             managedMembers.computeIfAbsent(actorId, ignored -> ConcurrentHashMap.newKeySet()).add(targetId);
+            if (jdbc != null) {
+                persistManagement(facts.get(actorId), managedMembers.get(actorId), Set.of());
+            }
         }
         @Override
         public UserFact currentOperator() {
