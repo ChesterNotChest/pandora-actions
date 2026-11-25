@@ -342,9 +342,9 @@ class JournalApiRepository
 
   JournalEntry _entry(gen.JournalView raw) {
     final DateTime? date = raw.date;
-    if (date == null) {
+    if (date == null || raw.createdAt == null) {
       throw AppFailure.malformedResponse(
-        developerDetail: '日志 ${raw.id} 缺少业务日期。',
+        developerDetail: '日志 ${raw.id} 缺少业务日期或创建时刻。',
       );
     }
     final JournalDraft decoded = JournalContentCodec.decode(raw.content ?? '');
@@ -354,7 +354,7 @@ class JournalApiRepository
       businessDate: time.parseDate(date, field: 'journals[].date'),
       body: decoded.body,
       references: decoded.references,
-      createdAt: raw.createdAt?.toUtc(),
+      createdAt: raw.createdAt!.toUtc(),
     );
   }
 

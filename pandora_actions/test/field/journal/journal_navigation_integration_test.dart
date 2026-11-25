@@ -1,4 +1,6 @@
+import 'package:pandora_actions/field/features/journal/ui/journal_subordinate_page.dart';
 import 'package:flutter/material.dart';
+import 'package:pandora_actions/field/features/journal/domain/journal_draft.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 
@@ -95,6 +97,13 @@ GoRouter buildJournalShellRouter({
                     ),
                 routes: <RouteBase>[
                   GoRoute(
+                    path: 'subordinates',
+                    builder: (context, state) => FieldBranchPageScope(
+                      branch: FieldBranch.journal,
+                      child: JournalSubordinatePage(repository: repository),
+                    ),
+                  ),
+                  GoRoute(
                     path: 'history',
                     builder: (BuildContext context, GoRouterState state) =>
                         FieldBranchPageScope(
@@ -143,6 +152,49 @@ Future<void> pumpShellRouter(WidgetTester tester, GoRouter router) async {
 String currentLocation(GoRouter router) => router.state.uri.toString();
 
 void main() {
+  testWidgets('下级日志列表由保留路由直接进入并返回月历，保留草稿与位置', (tester) async {
+    final repository = FakeJournalRepository(
+      subordinates: journalTestSubordinates(count: 2),
+    );
+    final store = InMemoryJournalDraftStore();
+    store.write(
+      'anonymous',
+      journalTestBusinessDate,
+      JournalDraft(body: '待保存的正文', references: [sampleTask('t1')]),
+    );
+    final router = buildJournalShellRouter(
+      repository: repository,
+      draftStore: store,
+      clock: TestJournalClock(journalTestInstant),
+    );
+    addTearDown(router.dispose);
+    await pumpShellRouter(tester, router);
+    await tester.tap(find.byTooltip('上个月'));
+    await tester.pumpAndSettle();
+    expect(find.text('2026年8月'), findsOneWidget);
+    expect(repository.subordinateCallCount, 0);
+    router.push(FieldRoutes.journalSubordinates);
+    await tester.pumpAndSettle();
+    expect(currentLocation(router), FieldRoutes.journalSubordinates);
+    expect(find.text('下级日志'), findsOneWidget);
+    expect(repository.subordinateCallCount, 1);
+    router.pop();
+    await tester.pumpAndSettle();
+    expect(currentLocation(router), FieldRoutes.journal);
+    expect(find.text('2026年8月'), findsOneWidget);
+    expect(store.read('anonymous', journalTestBusinessDate)?.body, '待保存的正文');
+    expect(
+      store
+          .read('anonymous', journalTestBusinessDate)
+          ?.references
+          .single
+          .taskId,
+      't1',
+    );
+    expect(find.byType(FieldShell), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('引用任务进任务详情再返回：详情 push 在外壳之上，来源与草稿都保留', (
     WidgetTester tester,
   ) async {

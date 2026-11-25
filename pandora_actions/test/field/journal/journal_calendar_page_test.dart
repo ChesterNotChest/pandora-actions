@@ -1,3 +1,5 @@
+import 'package:pandora_actions/field/features/journal/ui/journal_day_marker.dart';
+
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -17,15 +19,19 @@ Future<void> pumpCalendar(
   double scale = 1,
   Brightness brightness = Brightness.light,
   DateTime? instant,
+  TestJournalClock? clock,
   JournalNavigator? navigator,
   FieldPageDependencies? dependencies,
 }) async {
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
+  final activeClock =
+      clock ?? TestJournalClock(instant ?? DateTime.utc(2026, 10, 25, 4));
+  repository.now = activeClock.now;
   Widget page = FieldJournalPage(
     repository: repository,
-    clock: TestJournalClock(instant ?? DateTime.utc(2026, 10, 25, 4)),
+    clock: activeClock,
     navigator: navigator,
   );
   if (dependencies != null) {
@@ -55,6 +61,82 @@ Future<void> pumpCalendar(
 
 Finder recent(int day) => find.byKey(ValueKey('journal-recent-day-$day'));
 void main() {
+  testWidgets(
+    'business day rollover refreshes today marker without moving browsed month',
+    (tester) async {
+      final clock = TestJournalClock(DateTime.utc(2026, 10, 31, 15, 59));
+      final repository = FakeJournalRepository();
+      await pumpCalendar(tester, repository, clock: clock);
+      expect(find.text('2026年10月'), findsOneWidget);
+      expect(find.text('回到本月'), findsNothing);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+      clock.instant = clock.instant.add(const Duration(minutes: 2));
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await tester.pumpAndSettle();
+      expect(find.text('2026年10月'), findsOneWidget);
+      expect(find.text('回到本月'), findsOneWidget);
+      expect(
+        repository.monthReads.any(
+          (month) => month.year == 2026 && month.month == 11,
+        ),
+        isTrue,
+      );
+      await tester.tap(find.text('回到本月'));
+      await tester.pumpAndSettle();
+      expect(find.text('2026年11月'), findsOneWidget);
+      expect(
+        find.byKey(const ValueKey('journal-calendar-day-1')),
+        findsOneWidget,
+      );
+      final markers = tester.widgetList<JournalDayMarker>(
+        find.byType(JournalDayMarker),
+      );
+      expect(
+        markers.any(
+          (marker) => marker.day == DateTime.utc(2026, 11, 1) && marker.isToday,
+        ),
+        isTrue,
+      );
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  for (final leave in [false, true]) {
+    testWidgets('阅读返回后迟到响应在${leave ? '卸载页面' : '切换月份'}时不更新', (tester) async {
+      final repository = FakeJournalRepository();
+      final nav = _PendingReadNavigator();
+      repository.monthHook = (month) async => [
+        if (month.month == 10)
+          JournalSummary(
+            id: 'read-24',
+            businessDate: DateTime.utc(2026, 10, 24),
+          ),
+      ];
+      await pumpCalendar(
+        tester,
+        repository,
+        navigator: nav,
+        instant: DateTime.utc(2026, 10, 28, 4),
+      );
+      await tester.tap(find.byKey(const ValueKey('journal-calendar-day-24')));
+      await tester.pump();
+      expect(nav.calls, ['read:read-24']);
+      if (leave) {
+        await tester.pumpWidget(const SizedBox.shrink());
+      } else {
+        await tester.tap(find.byTooltip('上个月'));
+        await tester.pumpAndSettle();
+        expect(find.text('2026年9月'), findsOneWidget);
+      }
+      final readsBeforeReturn = repository.monthReads.length;
+      nav.read.complete();
+      await tester.pumpAndSettle();
+      expect(repository.monthReads.length, readsBeforeReturn);
+      if (!leave) expect(find.text('2026年9月'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+  }
+
   for (final size in [
     const Size(360, 800),
     const Size(390, 844),

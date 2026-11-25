@@ -16,6 +16,29 @@ import 'support.dart';
 DateTime fixedClock() => DateTime.utc(2026, 10, 18, 1);
 
 void main() {
+  test('已有日志缺少创建时刻时报错而非按今天放行', () async {
+    final harness = FieldApiTestHarness(
+      (request) async => jsonResponse({
+        'items': [
+          {
+            'id': 100,
+            'creatorId': 42,
+            'date': '2026-10-18',
+            'content': '不能推定编辑资格',
+          },
+        ],
+        'last': true,
+      }),
+    );
+    final api = await harness.build();
+    addTearDown(harness.dispose);
+    await expectLater(
+      JournalApiRepository(api, clock: fixedClock).loadTodayJournal(),
+      throwsA(isA<JournalFailure>()),
+    );
+    expect(harness.requests, hasLength(1), reason: '不追加查询或兼容请求');
+  });
+
   test('月历请求只限本人及该月，返回可用于摘要的原文', () async {
     final harness = FieldApiTestHarness((request) async {
       expect(request.url.path, '/api/journals');
@@ -25,7 +48,13 @@ void main() {
       expect(request.url.queryParameters, containsPair('size', '100'));
       return jsonResponse({
         'items': [
-          {'id': 7, 'creatorId': 42, 'date': '2026-02-28', 'content': '月末日志正文'},
+          {
+            'id': 7,
+            'creatorId': 42,
+            'createdAt': '2026-10-18T00:00:00.000Z',
+            'date': '2026-02-28',
+            'content': '月末日志正文',
+          },
         ],
         'last': true,
         'total': 1,
@@ -98,6 +127,7 @@ void main() {
         'journal': {
           'id': 91,
           'creatorId': 42,
+          'createdAt': '2026-10-18T00:00:00.000Z',
           'date': body['date'],
           'content': body['content'],
         },
@@ -135,6 +165,7 @@ void main() {
             'journal': {
               'id': 90,
               'creatorId': 42,
+              'createdAt': '2026-10-18T00:00:00.000Z',
               'date': '2026-10-17',
               'content': body['content'],
             },
@@ -183,6 +214,7 @@ void main() {
               'id': 100,
               'content': todayContent,
               'creatorId': 42,
+              'createdAt': '2026-10-18T00:00:00.000Z',
               'date': '2026-10-18',
             },
           ],
@@ -203,6 +235,7 @@ void main() {
               'id': 90,
               'content': '普通旧原文',
               'creatorId': 42,
+              'createdAt': '2026-10-18T00:00:00.000Z',
               'date': '2026-09-01',
             },
           ],
@@ -295,6 +328,7 @@ void main() {
             'id': 101,
             'content': body['content'],
             'creatorId': 42,
+            'createdAt': '2026-10-18T00:00:00.000Z',
             'date': '2026-10-18',
           },
           'generation': <String, Object?>{
@@ -341,6 +375,7 @@ void main() {
             'id': 102,
             'content': body['content'],
             'creatorId': 42,
+            'createdAt': '2026-10-18T00:00:00.000Z',
             'date': '2026-10-18',
           },
           'generation': <String, Object?>{
@@ -500,6 +535,7 @@ void main() {
           <String, Object?>{
             'id': 501,
             'creatorId': 77,
+            'createdAt': '2026-10-18T00:00:00.000Z',
             'date': '2026-10-22',
             'content': '目标人员日志',
           },
@@ -565,6 +601,7 @@ void main() {
         'journal': <String, Object?>{
           'id': 92,
           'creatorId': 42,
+          'createdAt': '2026-10-18T00:00:00.000Z',
           'date': body['date'],
           'content': body['content'],
         },

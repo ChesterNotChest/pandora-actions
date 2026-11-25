@@ -25,6 +25,7 @@ class ReadWriteJournalRepository extends FakeJournalRepository
     entry = JournalEntry(
       id: id,
       businessDate: entry.businessDate,
+      createdAt: entry.createdAt,
       body: draft.body,
       references: draft.references,
       isOwn: true,
@@ -120,6 +121,7 @@ void main() {
       JournalEntry(
         id: '102',
         businessDate: journalTestBusinessDate,
+        createdAt: journalTestInstant,
         body: '正文保持不变',
         isOwn: true,
       ),

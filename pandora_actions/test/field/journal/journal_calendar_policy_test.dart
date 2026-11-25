@@ -20,6 +20,7 @@ Future<void> pumpPolicy(
   double scale = 1,
   FakeAnnotationRepository? annotations,
 }) async {
+  repository.now = () => DateTime.utc(2026, 10, 25, 4);
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
@@ -58,19 +59,13 @@ void main() {
     tester,
   ) async {
     final RecordingJournalNavigator navigator = RecordingJournalNavigator();
-    await pumpPolicy(
-      tester,
-      FakeJournalRepository(
-        entries: <JournalEntry>[
-          sampleEntry(
-            id: 'written',
-            businessDate: policyDayBefore,
-            body: '已保存',
-          ),
-        ],
-      ),
-      navigator: navigator,
+    final repo = FakeJournalRepository(
+      entries: [
+        sampleEntry(id: 'written', businessDate: policyDayBefore, body: '已保存'),
+      ],
     );
+    await pumpPolicy(tester, repo, navigator: navigator);
+    expect(repo.historyCallCount, 0);
     expect(marker(tester, 23).hasJournal, isTrue);
     expect(marker(tester, 23).isToday, isFalse);
     expect(marker(tester, 25).hasJournal, isFalse);
