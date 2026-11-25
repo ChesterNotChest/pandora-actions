@@ -25,7 +25,11 @@
 
 每个领域 SHALL 有一个 `XxxService` 充当**门面**：对 `controller` 提供入口，并持有事务边界。
 
-当该领域的逻辑复杂到需要拆分时，实现 SHALL 抽到同一领域的 `XxxModule`；此时 `Service` 只保留入口、事务边界与编排，实现落在 `Module`。逻辑不复杂时可以不拆 —— 那时 `Service` 兼作实现。
+`XxxModule` SHALL 指同一领域的目录/Java 包 `XxxModule/`，不是名为 `XxxModule.java` 的单个实现类。模块按核心 backend 规格对应的业务领域组织，容纳该领域的既有实现、规则、窄接口和辅助类。
+
+`services/` 根部 SHALL 展示 Service 门面及必要的公开事务阶段；实现和辅助类归入所属领域目录。包说明文件 `package-info.java` 保留在对应包内。
+
+当该领域的逻辑复杂到需要拆分时，实现 SHALL 归入对应的 `XxxModule/`；此时 `Service` 只保留入口、事务边界与编排。既有实现和辅助类 SHALL 优先整文件搬入所属领域包，只提取必要门面，SHALL NOT 为模块化而机械增加逐方法、逐动作的实现文件。逻辑不复杂时可以不拆 —— 那时 `Service` 兼作实现。
 
 #### Scenario: 门面是 controller 的唯一入口
 - **WHEN** 检查任一 `controller`
@@ -33,7 +37,7 @@
 
 #### Scenario: 拆分后对外行为不变
 - **WHEN** 一个 `Service` 被拆成门面与 `Module`
-- **THEN** 其对外方法签名与行为不变，`controller` 无需改动
+- **THEN** 原 Service 的业务公开方法、重载与对外行为不变，`controller` 仍调用原 Service 入口；领域包搬移只调整必要的 package/import 和构造器接线，不改控制器业务流程或 HTTP 合同
 
 #### Scenario: 事务边界在门面
 - **WHEN** 检查事务注解的位置
@@ -41,13 +45,13 @@
 
 ### Requirement: 跨领域调用走实现层
 
-一个领域调用另一个领域时，SHALL 调到对方的**实现** —— 对方有 `Module` 的调 `Module`，没有 `Module` 的调其 `Service`（它此时就是实现）。
+一个领域调用另一个领域时，SHALL 调到对方的**实现** —— 对方有 `XxxModule/` 的，注入并调用该领域包内实际提供能力的实现类；未拆分的领域调用其 `Service`（它此时就是实现）。SHALL NOT 为此再增加一个汇集所有实现的 `XxxModule.java` 转发类。
 
 SHALL NOT 为了调用而先穿过对方的门面再转一手：那会让门面退化成纯转发，并在调用链上平白多一层。
 
 #### Scenario: 调用已拆分的领域
 - **WHEN** 一个 Service 需要另一个已拆分的领域的能力
-- **THEN** 它注入并调用对方的 `Module`
+- **THEN** 它注入并调用对方 `XxxModule/` 包内对应的实现类
 
 #### Scenario: 调用未拆分的领域
 - **WHEN** 一个 Service 需要另一个未拆分领域的能力

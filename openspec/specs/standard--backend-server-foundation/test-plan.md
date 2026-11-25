@@ -22,8 +22,8 @@ Spec: [spec.md](spec.md)
 #### Scenario: 分层职责清晰
 
 - Test/check:
-  - [X] scripts/ci/tests/test_backend_structure.py::BackendStructureTest.test_controllers_do_not_import_repositories_or_service_modules
-- Assertion scope: 控制器不导入仓储层，也不直接导入服务端的 `*Module` 实现；控制器只依赖服务层与请求/响应类型。
+  - [X] scripts/ci/tests/test_backend_structure.py::BackendStructureTest.test_controllers_do_not_import_repositories
+- Assertion scope: 现有导入检查核对控制器不导入仓储层；领域实现的调用边界由五份分工中的 Agent 完成检查沿实际调用链核对。
 - Coverage note: 这是导入级静态检查，不能证明每个控制器方法都只做请求接入与响应组装，也没有验证 `services` 与 `repositories` 的完整职责边界。
 
 ### Requirement: 服务层分为门面与模块
@@ -31,42 +31,50 @@ Spec: [spec.md](spec.md)
 #### Scenario: 门面是 controller 的唯一入口
 
 - Test/check:
-  - [X] scripts/ci/tests/test_backend_structure.py::BackendStructureTest.test_controllers_do_not_import_repositories_or_service_modules
+  - [X] scripts/ci/tests/test_backend_structure.py::BackendStructureTest.test_controllers_do_not_import_repositories
   - [X] pandora_server/src/com/pandora/server/tests/TaskApiTest.java::controllerHandsTheActorToTheService
-- Assertion scope: 控制器不直接依赖仓储或领域 Module；任务控制器把操作者原样传给 `TaskService`，而不是在控制器内做资源权限判断。
-- Coverage note: 只覆盖导入关系和一个代表性控制器；没有逐控制器检查方法体。控制器仍通过 `PermissionService.currentActor` 解析身份，见本规格最后一条的说明。
+  - [ ] openspec/changes/refactor-service-c-task/test-plan.md#Agent 完成检查
+- Assertion scope: 导入检查核对控制器不直接依赖仓储；任务业务用例核对操作者原样传给 TaskService。实施时按分工检查控制器只调用 Service，不调用领域目录内的实际实现方法。
+- Coverage note: 原有映射保留其实际断言范围；逐控制器的实际调用由实施 Agent 按分工检查并勾选。PermissionService.currentActor 的身份接入保持原合同。
 
 #### Scenario: 拆分后对外行为不变
 
 - Test/check:
-  - [ ] `manual/structural check: a Service split into facade+Module keeps the same public methods and controller calls`
-- Assertion scope: 计划在存在 `XxxService` 门面与 `XxxModule` 实现的领域上比较拆分前后的公开方法签名与端点行为。
-- Coverage note: 当前 `services` 中没有生产用 `XxxService`+`XxxModule` 的领域拆分；`TeamMemberFactsModule` 是事实适配器，不是本场景所指的领域 Module。该场景目前不可测。
+  - [ ] openspec/changes/refactor-service-a-identity/test-plan.md#Agent 完成检查
+  - [ ] openspec/changes/refactor-service-c-task/test-plan.md#Agent 完成检查
+  - [ ] openspec/changes/refactor-service-e-journal-report/test-plan.md#Agent 完成检查
+- Assertion scope: 实施时逐项对照原 Service 的业务公开方法、重载、HTTP 载荷及实际消费者；实现整文件归入领域目录后，门面继续提供原入口。
+- Coverage note: 上述 Agent 检查均已明确文件路径和调用链；随对应实施执行后勾选。
 
 #### Scenario: 事务边界在门面
 
 - Test/check:
   - [X] scripts/ci/tests/test_backend_structure.py::BackendStructureTest.test_transactions_are_not_declared_in_controllers
   - [X] pandora_server/src/com/pandora/server/tests/TaskMutationAtomicityMysqlTest.java::rejudgeFailureRollsBackContentAndAudit
-- Assertion scope: 控制器和 `*Module.java` 中没有事务注解，至少一个 `*Service.java` 声明事务；任务内容、关联与标签在服务方法内失败时整体回滚，失败审计独立追加。
-- Coverage note: 结构检查是粗粒度的（不逐个公开方法断言注解）；回滚行为只覆盖任务变更，且该测试需要 MySQL。
+  - [ ] openspec/changes/refactor-service-a-identity/test-plan.md#Agent 完成检查
+  - [ ] openspec/changes/refactor-service-d-notification-audit/test-plan.md#Agent 完成检查
+  - [ ] openspec/changes/refactor-service-e-journal-report/test-plan.md#Agent 完成检查
+- Assertion scope: 现有结构检查核对 controller 无事务注解及根部 Service 存在事务入口；业务测试核对任务失败回滚与独立失败审计。实施 Agent 沿指定调用链核对目录内实际实现不自行开启事务，以及刷新、日志写入、失败审计和报告尝试的代理阶段。
+- Coverage note: 业务事务测试使用现有 MySQL 测试环境；目录搬移及代理调用检查随实施执行。
 
 ### Requirement: 跨领域调用走实现层
 
 #### Scenario: 调用已拆分的领域
 
 - Test/check:
-  - [ ] `manual/structural check: a caller of a split domain injects the target XxxModule, not its facade`
-- Assertion scope: 计划在存在领域 Module 拆分后，检查调用方注入并调用对方的实现 Module。
-- Coverage note: 当前没有生产用领域 `Service`+`Module` 拆分，无法验证该场景。
+  - [ ] openspec/changes/refactor-service-b-organization/test-plan.md#Agent 完成检查
+  - [ ] openspec/changes/refactor-service-c-task/test-plan.md#Agent 完成检查
+  - [ ] openspec/changes/refactor-service-d-notification-audit/test-plan.md#Agent 完成检查
+- Assertion scope: 实施时沿 UserOperations→OrganizationModule.OrganizationPersonnelOperations、任务/评论→NotificationModule.NotificationOperations 及历史恢复→任务/关联实际实现检查调用；XxxModule 是领域目录，不作为单个 Bean 注入。
+- Coverage note: 对应检查项均在五份分工计划中保持未勾选，完成真实接线后逐项核对。
 
 #### Scenario: 调用未拆分的领域
 
 - Test/check:
-  - [X] pandora_server/src/com/pandora/server/tests/OrganizationModuleFactsTest.java::teamFactsUseTeamServiceFact
-  - [X] pandora_server/src/com/pandora/server/tests/OrganizationModuleFactsTest.java::membershipUsesUserDepartmentService
-- Assertion scope: 组织事实适配器通过 `TeamService` 的只读事实入口取团队存在性/负责人，通过 `UserDepartmentService` 取用户—部门归属；测试用 Mock 验证调用目标和返回窄事实。
-- Coverage note: 只覆盖一个事实适配器，不能证明所有跨领域调用都走对方实现。
+  - [ ] openspec/changes/refactor-service-b-organization/test-plan.md#Agent 完成检查
+  - [ ] openspec/changes/refactor-service-c-task/test-plan.md#Agent 完成检查
+- Assertion scope: 实施时核对 TeamService→DepartmentService、历史恢复→未拆分 TagService，以及修正→唯一 TaskResponsibleSuccessionService 的实际调用；这些简单 Service 保持原实现，不增加纯转发层。
+- Coverage note: 使用对应分工已列的组织、任务、标签及顺延业务回归检查原效果。
 
 ### Requirement: 统一响应体
 
@@ -266,7 +274,8 @@ Spec: [spec.md](spec.md)
 
 - Test/check:
   - [X] pandora_server/src/com/pandora/server/tests/TaskApiTest.java::controllerHandsTheActorToTheService
-  - [X] scripts/ci/tests/test_backend_structure.py::BackendStructureTest.test_controllers_do_not_import_repositories_or_service_modules
+  - [ ] openspec/changes/refactor-service-c-task/test-plan.md#Agent 完成检查
+  - [X] scripts/ci/tests/test_backend_structure.py::BackendStructureTest.test_controllers_do_not_import_repositories
 - Assertion scope: 任务控制器把共享认证边界解析出的操作者原样交给服务层，不自行决定资源权限；控制器不导入仓储或领域 Module。
 - Coverage note: 控制器仍通过 `PermissionService.currentActor` 解析身份，服务层只接收 actorId；这与“身份校验在服务层完成”的规格措辞不完全一致。测试断言的是 actor 转发和导入边界，不是所有权限分支都位于服务层。
 
