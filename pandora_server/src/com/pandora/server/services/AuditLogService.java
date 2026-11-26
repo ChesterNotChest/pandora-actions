@@ -1,6 +1,8 @@
 package com.pandora.server.services;
 
-import com.pandora.server.repositories.BusinessAuditLogRepository;
+import com.pandora.server.services.AdminAuditLogModule.AuditSnapshotCodec;
+
+import com.pandora.server.repositories.AdminAuditLogRepository.BusinessAuditLogRepository;
 import com.pandora.server.requests.AuditLogItem;
 import com.pandora.server.requests.AuditStatsResponse;
 import com.pandora.server.requests.PageResult;

@@ -12,7 +12,7 @@ import com.pandora.server.schema.GoalState;
 import com.pandora.server.schema.PermissionOperation;
 import com.pandora.server.schema.PermissionResource;
 import com.pandora.server.schema.Role;
-import com.pandora.server.services.AdminAuditRecorder;
+import com.pandora.server.services.AdminAuditLogModule.AdminAuditRecorder;
 import com.pandora.server.services.BusinessException;
 import com.pandora.server.services.GoalService;
 import com.pandora.server.services.PermissionEvaluator;

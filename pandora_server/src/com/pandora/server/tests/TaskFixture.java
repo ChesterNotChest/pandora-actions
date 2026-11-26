@@ -33,13 +33,13 @@ import java.util.List;
  * 组织事实默认登记部门 10 与团队 20：老总/队长/员工归属部门 10，队长与员工归属
  * 团队 20。用例需要不同归属时必须显式覆盖，不能把默认组织树当成业务事实。
  */
-final class TaskFixture {
+public final class TaskFixture {
 
-    static final long 管理员 = 1L;
-    static final long 创始人 = 2L;
-    static final long 老总 = 3L;
-    static final long 队长 = 4L;
-    static final long 员工 = 5L;
+    public static final long 管理员 = 1L;
+    public static final long 创始人 = 2L;
+    public static final long 老总 = 3L;
+    public static final long 队长 = 4L;
+    public static final long 员工 = 5L;
 
     /** 东八区 2026-10-16 10:00 —— 当前自然月为 2026-10。 */
     static final Clock FIXED_CLOCK = Clock.fixed(
@@ -97,11 +97,11 @@ final class TaskFixture {
                 TestTaskWriteLocks.with(repository);
         this.taskUserService = new TaskUserService(
                 taskUsers, repository, taskPermission, organization, businessTime, lifecycleLock,
-                tagProjection, com.pandora.server.services.AdminAuditRecorder.NOOP, notices, writeLock);
+                tagProjection, com.pandora.server.services.AdminAuditLogModule.AdminAuditRecorder.NOOP, notices, writeLock);
         this.service = new TaskService(
                 repository, taskPermission, orgFacts, hierarchy, reviewers, taskUserService,
                 businessTime, tagProjection, tagRepository, tagTargetRepository,
-                com.pandora.server.services.AdminAuditRecorder.NOOP, notices, writeLock);
+                com.pandora.server.services.AdminAuditLogModule.AdminAuditRecorder.NOOP, notices, writeLock);
 
         organization.role(管理员, Role.ADMIN)
                 .role(创始人, Role.FOUNDER)
@@ -112,11 +112,11 @@ final class TaskFixture {
 
     private static final ZoneOffset BUSINESS_OFFSET = ZoneOffset.ofHours(8);
 
-    static TaskCreateRequest createRequest(String name, LocalDateTime start, LocalDateTime end) {
+    public static TaskCreateRequest createRequest(String name, LocalDateTime start, LocalDateTime end) {
         return createRequest(name, start, end, null);
     }
 
-    static TaskCreateRequest createRequest(String name,
+    public static TaskCreateRequest createRequest(String name,
                                            String detail,
                                            LocalDateTime start,
                                            LocalDateTime end,
@@ -127,14 +127,14 @@ final class TaskFixture {
                 assigneeUserIds);
     }
 
-    static TaskCreateRequest createRequest(String name,
+    public static TaskCreateRequest createRequest(String name,
                                            LocalDateTime start,
                                            LocalDateTime end,
                                            List<Long> assigneeUserIds) {
         return createRequest(name, "详情", start, end, assigneeUserIds);
     }
 
-    static TaskCreateRequest createRequest(String name,
+    public static TaskCreateRequest createRequest(String name,
                                            LocalDateTime start,
                                            LocalDateTime end,
                                            List<Long> assigneeUserIds,
@@ -145,14 +145,14 @@ final class TaskFixture {
                 assigneeUserIds, departmentId);
     }
 
-    static TaskEditRequest editRequest(String name, LocalDateTime start, LocalDateTime end) {
+    public static TaskEditRequest editRequest(String name, LocalDateTime start, LocalDateTime end) {
         return new TaskEditRequest(name, "详情",
                 OffsetDateTime.ofInstant(start.toInstant(BUSINESS_OFFSET), BUSINESS_OFFSET),
                 OffsetDateTime.ofInstant(end.toInstant(BUSINESS_OFFSET), BUSINESS_OFFSET));
     }
 
     /** 创建请求（带全天标记）；业务时区墙钟按 +08:00 换成绝对时刻。 */
-    static TaskCreateRequest createRequest(String name, LocalDateTime start, LocalDateTime end,
+    public static TaskCreateRequest createRequest(String name, LocalDateTime start, LocalDateTime end,
                                            boolean allDay) {
         return new TaskCreateRequest(name, "详情",
                 OffsetDateTime.ofInstant(start.toInstant(BUSINESS_OFFSET), BUSINESS_OFFSET),
@@ -161,7 +161,7 @@ final class TaskFixture {
     }
 
     /** 根用户显式部门 + 全天标记；关联人必填由调用方给出。 */
-    static TaskCreateRequest createRequest(String name, LocalDateTime start, LocalDateTime end,
+    public static TaskCreateRequest createRequest(String name, LocalDateTime start, LocalDateTime end,
                                            List<Long> assigneeUserIds, Integer departmentId,
                                            boolean allDay) {
         return new TaskCreateRequest(name, "详情",
@@ -171,7 +171,7 @@ final class TaskFixture {
     }
 
     /** 编辑请求（三态全天标记）：{@code null} 表示不改写。 */
-    static TaskEditRequest editRequest(String name, LocalDateTime start, LocalDateTime end,
+    public static TaskEditRequest editRequest(String name, LocalDateTime start, LocalDateTime end,
                                        Boolean allDay) {
         return new TaskEditRequest(name, "详情",
                 OffsetDateTime.ofInstant(start.toInstant(BUSINESS_OFFSET), BUSINESS_OFFSET),
@@ -179,7 +179,7 @@ final class TaskFixture {
                 allDay);
     }
 
-    static TaskCreateRequest createRequest(String name,
+    public static TaskCreateRequest createRequest(String name,
                                            String detail,
                                            Instant start,
                                            Instant end,
@@ -188,31 +188,31 @@ final class TaskFixture {
                 start.atOffset(BUSINESS_OFFSET), end.atOffset(BUSINESS_OFFSET), assigneeUserIds);
     }
 
-    static TaskEditRequest editRequest(String name, Instant start, Instant end) {
+    public static TaskEditRequest editRequest(String name, Instant start, Instant end) {
         return new TaskEditRequest(name, "详情",
                 start.atOffset(BUSINESS_OFFSET), end.atOffset(BUSINESS_OFFSET));
     }
 
     /** 编辑请求（绝对时刻 + 三态全天标记）。 */
-    static TaskEditRequest editRequest(String name, Instant start, Instant end, Boolean allDay) {
+    public static TaskEditRequest editRequest(String name, Instant start, Instant end, Boolean allDay) {
         return new TaskEditRequest(name, "详情",
                 start.atOffset(BUSINESS_OFFSET), end.atOffset(BUSINESS_OFFSET), allDay);
     }
 
     /** 带初始标签的创建请求；关联人为空，用于隔离标签写入。 */
-    static TaskCreateRequest createRequestWithInitialTags(String name, List<Long> initialTagIds) {
+    public static TaskCreateRequest createRequestWithInitialTags(String name, List<Long> initialTagIds) {
         return new TaskCreateRequest(name, "详情",
                 at(1).atOffset(BUSINESS_OFFSET), at(2).atOffset(BUSINESS_OFFSET),
                 null, null, false, initialTagIds);
     }
 
     /** 固定时钟当月内的一天，用于构造确定的起止时间。 */
-    static LocalDateTime at(int day) {
+    public static LocalDateTime at(int day) {
         return LocalDateTime.of(2026, 10, day, 9, 0);
     }
 
     /** 同一天的 UTC 瞬时（业务时区 +08:00 的 09:00）。 */
-    static Instant atInstant(int day) {
+    public static Instant atInstant(int day) {
         return at(day).toInstant(BUSINESS_OFFSET);
     }
 }

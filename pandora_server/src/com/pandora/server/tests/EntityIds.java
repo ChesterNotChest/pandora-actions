@@ -12,7 +12,7 @@ import java.lang.reflect.Field;
  * {@code setId} 才是更坏的做法（那等于允许业务代码伪造主键）。
  * 另见 pom 中关于「测试类与被测类不同包，包级私有访问丢失」的说明。
  */
-final class EntityIds {
+public final class EntityIds {
 
     private EntityIds() {
         // 工具类，不实例化。

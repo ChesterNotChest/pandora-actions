@@ -1,9 +1,17 @@
 package com.pandora.server.tests;
 
+import com.pandora.server.services.NotificationModule.NotificationOperations;
+
+import com.pandora.server.repositories.CommentRepository.CommentRepository;
+import com.pandora.server.repositories.NotificationRepository.NotificationRepository;
+import com.pandora.server.repositories.NotificationRepository.NotificationUserRepository;
+import com.pandora.server.services.AdminAuditLogModule.AdminAuditRecorder;
+import com.pandora.server.services.NotificationModule.NotificationDeliveryRules;
+
 import com.pandora.server.adapters.TaskOrganizationJdbcAdapter;
 import com.pandora.server.adapters.UserFactsAdapter;
 import com.pandora.server.adapters.UserLifecycleLockAdapter;
-import com.pandora.server.ports.AuditActorFactsPort;
+import com.pandora.server.services.AdminAuditLogModule.AuditActorFactsPort;
 import com.pandora.server.ports.UserFactsPort;
 import com.pandora.server.repositories.*;
 import com.pandora.server.requests.NotificationDtos.EventCategory;
@@ -640,8 +648,8 @@ class OrganizationTaskNotificationSqliteTest {
                 UserFactsPort facts, TaskPermission permission, BusinessTime time,
                 JournalRepository journals, TargetAccess access, CommentRepository comments,
                 NotificationDeliveryRules rules, JournalAccess journalAccess) {
-            return new TaskNotificationService(events, inbox, tasks, associations, users, facts,
-                    permission, time, journals, access, comments, rules, journalAccess);
+            return new TaskNotificationService(new NotificationOperations(events, inbox, tasks, associations, users, facts,
+                    permission, time, journals, access, comments, rules, journalAccess));
         }
     }
 }

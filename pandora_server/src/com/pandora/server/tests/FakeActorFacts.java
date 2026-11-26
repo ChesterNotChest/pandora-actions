@@ -17,7 +17,7 @@ import java.util.Set;
  * <p>它只回答「这个人是什么职位」以及由职位导出的层级比较；权限矩阵由
  * {@link FakePermissionCriteria} 提供。两者分开，矩阵抄错与职位判断写错才不会互相掩盖。
  */
-final class FakeActorFacts implements TaskActorFacts {
+public final class FakeActorFacts implements TaskActorFacts {
 
     private final Map<Long, Role> roles = new LinkedHashMap<>();
     private final Map<Long, Set<Long>> deniedSuperiorPairs = new HashMap<>();

@@ -1,5 +1,10 @@
 package com.pandora.server.services;
 
+import com.pandora.server.services.AdminAuditLogModule.AdminAuditRecorder;
+import com.pandora.server.services.AdminAuditLogModule.AuditEvent;
+import com.pandora.server.services.AdminAuditLogModule.AuditSnapshot;
+import com.pandora.server.services.AdminAuditLogModule.AuditSnapshots;
+
 import com.pandora.server.repositories.TagRepository;
 import com.pandora.server.repositories.TagTargetRepository;
 import com.pandora.server.requests.*;
@@ -25,7 +30,7 @@ public class TagService {
 
     /** 修正编排统一端口（D8）：任务标签实际变更经统一入口刷新；直构测试替身为 null。 */
     @Autowired(required = false)
-    private com.pandora.server.ports.OrganizationFactCorrection factCorrection;
+    private com.pandora.server.services.NotificationModule.OrganizationFactCorrection factCorrection;
 
     /** 既有直接构造测试兼容；生产装配使用带审计的构造器。 */
     @Deprecated

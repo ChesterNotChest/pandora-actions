@@ -11,7 +11,7 @@ import com.pandora.server.requests.PersonCalendarOverview;
 import com.pandora.server.requests.TaskCreateRequest;
 import com.pandora.server.schema.Role;
 import com.pandora.server.schema.TaskStatus;
-import com.pandora.server.services.AdminAuditRecorder;
+import com.pandora.server.services.AdminAuditLogModule.AdminAuditRecorder;
 import com.pandora.server.services.ApiException;
 import com.pandora.server.services.BusinessTime;
 import com.pandora.server.services.ErrorCode;

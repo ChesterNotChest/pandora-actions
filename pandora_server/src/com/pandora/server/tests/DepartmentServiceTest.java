@@ -1,5 +1,9 @@
 package com.pandora.server.tests;
 
+import com.pandora.server.requests.CreateDepartmentRequest;
+import com.pandora.server.requests.UpdateDepartmentRequest;
+import com.pandora.server.schema.Team;
+
 import com.pandora.server.ports.CurrentActorPort;
 import com.pandora.server.ports.UserFactsPort;
 import com.pandora.server.ports.UserLifecycleLockPort;
@@ -7,17 +11,14 @@ import com.pandora.server.repositories.DepartmentRepository;
 import com.pandora.server.repositories.RolePermissionRepository;
 import com.pandora.server.repositories.TeamRepository;
 import com.pandora.server.requests.CountResult;
-import com.pandora.server.requests.CreateDepartmentRequest;
 import com.pandora.server.requests.DepartmentDetail;
 import com.pandora.server.requests.DepartmentSummary;
 import com.pandora.server.requests.PageResult;
-import com.pandora.server.requests.UpdateDepartmentRequest;
 import com.pandora.server.schema.Department;
 import com.pandora.server.schema.PermissionOperation;
 import com.pandora.server.schema.PermissionResource;
 import com.pandora.server.schema.RecordStatus;
 import com.pandora.server.schema.Role;
-import com.pandora.server.schema.Team;
 import com.pandora.server.services.BusinessException;
 import com.pandora.server.services.CurrentOperatorProvider;
 import com.pandora.server.services.DepartmentService;
@@ -101,7 +102,7 @@ class DepartmentServiceTest {
     void setUp() {
         PermissionService permissions =
                 new PermissionService(rolePermissionRepository, currentActorPort, userFactsPort);
-        departmentService = new DepartmentService(departmentRepository, userFacts, permissions, currentOperatorProvider, personnel, new OrganizationCommandPermission(), com.pandora.server.services.AdminAuditRecorder.NOOP);
+        departmentService = new DepartmentService(departmentRepository, userFacts, permissions, currentOperatorProvider, personnel, new OrganizationCommandPermission(), com.pandora.server.services.AdminAuditLogModule.AdminAuditRecorder.NOOP);
     }
 
     private void givenOperator(Role role) {

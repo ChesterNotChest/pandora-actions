@@ -1,5 +1,8 @@
 package com.pandora.server.tests;
 
+import com.pandora.server.services.AdminAuditLogModule.AdminAuditRecorder;
+import com.pandora.server.services.AdminAuditLogModule.AuditEvent;
+
 import com.pandora.server.ports.UserFactsPort;
 import com.pandora.server.repositories.JournalRepository;
 import com.pandora.server.schema.AuditAction;

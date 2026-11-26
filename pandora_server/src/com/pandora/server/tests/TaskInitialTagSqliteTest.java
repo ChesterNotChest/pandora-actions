@@ -1,5 +1,7 @@
 package com.pandora.server.tests;
 
+import com.pandora.server.services.TaskActorFacts;
+
 import com.pandora.server.repositories.DepartmentRepository;
 import com.pandora.server.repositories.TagRepository;
 import com.pandora.server.repositories.TagTargetRepository;
@@ -8,11 +10,10 @@ import com.pandora.server.requests.TagView;
 import com.pandora.server.schema.Tag;
 import com.pandora.server.schema.TagTarget;
 import com.pandora.server.schema.TargetType;
-import com.pandora.server.services.AdminAuditRecorder;
+import com.pandora.server.services.AdminAuditLogModule.AdminAuditRecorder;
 import com.pandora.server.services.BusinessTime;
 import com.pandora.server.services.OrganizationHierarchy;
 import com.pandora.server.services.TagProjection;
-import com.pandora.server.services.TaskActorFacts;
 import com.pandora.server.services.TaskNotificationService;
 import com.pandora.server.services.TaskPermission;
 import com.pandora.server.services.TaskService;

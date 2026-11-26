@@ -22,7 +22,7 @@ import java.util.Optional;
  * <p>身份端口在这里一律拒绝：服务层的入口是已经解析好的 {@link UserFact}，
  * 测试不需要经过认证，也不该让它悄悄通过。
  */
-final class TestPermissions {
+public final class TestPermissions {
 
     private TestPermissions() {
         // 静态工厂容器。

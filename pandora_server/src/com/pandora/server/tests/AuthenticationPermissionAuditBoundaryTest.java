@@ -1,9 +1,12 @@
 package com.pandora.server.tests;
 
-import com.pandora.server.ports.AuditActorFactsPort;
+import com.pandora.server.schema.PermissionOperation;
+import com.pandora.server.schema.PermissionResource;
+
+import com.pandora.server.services.AdminAuditLogModule.AuditActorFactsPort;
 import com.pandora.server.ports.CurrentActorPort;
 import com.pandora.server.ports.UserFactsPort;
-import com.pandora.server.repositories.BusinessAuditLogRepository;
+import com.pandora.server.repositories.AdminAuditLogRepository.BusinessAuditLogRepository;
 import com.pandora.server.repositories.RolePermissionRepository;
 import com.pandora.server.requests.AuditLogItem;
 import com.pandora.server.requests.AuditStatsResponse;
@@ -11,24 +14,22 @@ import com.pandora.server.requests.PageResult;
 import com.pandora.server.schema.AuditAction;
 import com.pandora.server.schema.AuditTargetType;
 import com.pandora.server.schema.BusinessAuditLog;
-import com.pandora.server.schema.PermissionOperation;
-import com.pandora.server.schema.PermissionResource;
 import com.pandora.server.schema.Position;
 import com.pandora.server.schema.Role;
 import com.pandora.server.schema.RolePermission;
 import com.pandora.server.schema.User;
-import com.pandora.server.services.AuditAppender;
-import com.pandora.server.services.AuditEvent;
-import com.pandora.server.services.AuditFailureWriter;
+import com.pandora.server.services.AdminAuditLogModule.AuditAppender;
+import com.pandora.server.services.AdminAuditLogModule.AuditEvent;
+import com.pandora.server.services.AuditFailureService;
 import com.pandora.server.services.AuditLogService;
-import com.pandora.server.services.AuditSnapshot;
+import com.pandora.server.services.AdminAuditLogModule.AuditSnapshot;
 import com.pandora.server.services.AuthMetrics;
 import com.pandora.server.services.AuthService;
 import com.pandora.server.services.AuthSessionService;
 import com.pandora.server.services.BusinessDate;
 import com.pandora.server.services.BusinessException;
 import com.pandora.server.services.BusinessTime;
-import com.pandora.server.services.JpaAdminAuditRecorder;
+import com.pandora.server.services.AdminAuditLogModule.JpaAdminAuditRecorder;
 import com.pandora.server.services.LoginAttemptGuard;
 import com.pandora.server.services.PermissionEvaluator;
 import com.pandora.server.services.PermissionEvaluator.ResourceFacts;
@@ -304,81 +305,97 @@ class AuthenticationPermissionAuditBoundaryTest {
                 AuditSnapshot.empty()).withError("FORBIDDEN", "无权限执行此操作");
         when(appender.appendFailure(event)).thenReturn(row);
 
-        assertEquals(row, new AuditFailureWriter(appender).write(event));
+        assertEquals(row, new AuditFailureService(appender).write(event));
         verify(appender).appendFailure(event);
     }
 
     @Test
     @DisplayName("JPA 审计记录器：成功委托 appender；未认证不伪造，未知异常收敛 INTERNAL_ERROR")
     void jpaRecorderSuccessAndFailureMapping() {
-        AuditAppender appender = mock(AuditAppender.class);
-        AuditFailureWriter writer = mock(AuditFailureWriter.class);
-        JpaAdminAuditRecorder recorder = new JpaAdminAuditRecorder(appender, writer);
+        TransactionSynchronizationManager.setActualTransactionActive(true);
+        try {
+            AuditAppender appender = mock(AuditAppender.class);
+            AuditFailureService writer = mock(AuditFailureService.class);
+            JpaAdminAuditRecorder recorder = new JpaAdminAuditRecorder(appender, writer);
 
-        recorder.record(7L, AuditAction.USER_UPDATE, AuditTargetType.USER, 9L,
-                null, null, AuditSnapshot.empty(), AuditSnapshot.of("realName", "新"));
-        verify(appender).appendSuccess(anyLong(), any(), any(), anyLong(), any(), any(),
-                any(AuditSnapshot.class), any(AuditSnapshot.class));
+            recorder.record(7L, AuditAction.USER_UPDATE, AuditTargetType.USER, 9L,
+                    null, null, AuditSnapshot.empty(), AuditSnapshot.of("realName", "新"));
+            verify(appender).appendSuccess(anyLong(), any(), any(), anyLong(), any(), any(),
+                    any(AuditSnapshot.class), any(AuditSnapshot.class));
 
-        AuditEvent unauth = AuditEvent.failure(7L, AuditAction.USER_UPDATE, 9L,
-                AuditSnapshot.empty());
-        recorder.failure(unauth, new BusinessException("UNAUTHENTICATED", 401, "未认证"));
-        verify(writer, never()).write(any());
+            TransactionSynchronizationManager.setActualTransactionActive(false);
+            AuditEvent unauth = AuditEvent.failure(7L, AuditAction.USER_UPDATE, 9L,
+                    AuditSnapshot.empty());
+            recorder.failure(unauth, new BusinessException("UNAUTHENTICATED", 401, "未认证"));
+            verify(writer, never()).write(any());
 
-        AuditEvent event = AuditEvent.failure(7L, AuditAction.USER_UPDATE, 9L,
-                AuditSnapshot.empty());
-        recorder.failure(event, new IllegalStateException("database down"));
-        verify(writer).write(any(AuditEvent.class));
+            AuditEvent event = AuditEvent.failure(7L, AuditAction.USER_UPDATE, 9L,
+                    AuditSnapshot.empty());
+            recorder.failure(event, new IllegalStateException("database down"));
+            verify(writer).write(any(AuditEvent.class));
+        } finally {
+            TransactionSynchronizationManager.setActualTransactionActive(false);
+        }
     }
 
     @Test
     @DisplayName("JPA 审计记录器：TASK 目标有 id 写版本；无 id 只追加审计不写版本")
     void jpaRecorderTaskTargetVersionBoundary() {
-        AuditAppender appender = mock(AuditAppender.class);
-        AuditFailureWriter writer = mock(AuditFailureWriter.class);
-        TaskVersionRecorder versions = mock(TaskVersionRecorder.class);
-        JpaAdminAuditRecorder recorder = new JpaAdminAuditRecorder(appender, writer);
-        ReflectionTestUtils.setField(recorder, "versions", versions);
-        AuditSnapshot before = AuditSnapshot.empty();
-        AuditSnapshot after = AuditSnapshot.of("status", "IN_PROGRESS");
+        TransactionSynchronizationManager.setActualTransactionActive(true);
+        try {
+            AuditAppender appender = mock(AuditAppender.class);
+            AuditFailureService writer = mock(AuditFailureService.class);
+            TaskVersionRecorder versions = mock(TaskVersionRecorder.class);
+            JpaAdminAuditRecorder recorder = new JpaAdminAuditRecorder(appender, writer);
+            ReflectionTestUtils.setField(recorder, "versions", versions);
+            AuditSnapshot before = AuditSnapshot.empty();
+            AuditSnapshot after = AuditSnapshot.of("status", "IN_PROGRESS");
 
-        recorder.record(7L, AuditAction.TASK_CREATE, AuditTargetType.TASK, 9L,
-                null, null, before, after);
+            recorder.record(7L, AuditAction.TASK_CREATE, AuditTargetType.TASK, 9L,
+                    null, null, before, after);
 
-        verify(appender).appendSuccess(7L, AuditAction.TASK_CREATE, AuditTargetType.TASK,
-                9L, null, null, before, after);
-        verify(versions).record(7L, AuditAction.TASK_CREATE, 9L, null);
+            verify(appender).appendSuccess(7L, AuditAction.TASK_CREATE, AuditTargetType.TASK,
+                    9L, null, null, before, after);
+            verify(versions).record(7L, AuditAction.TASK_CREATE, 9L, null);
 
-        clearInvocations(appender, versions);
-        recorder.record(7L, AuditAction.TASK_CREATE, AuditTargetType.TASK, null,
-                null, null, before, after);
+            clearInvocations(appender, versions);
+            recorder.record(7L, AuditAction.TASK_CREATE, AuditTargetType.TASK, null,
+                    null, null, before, after);
 
-        verify(appender).appendSuccess(7L, AuditAction.TASK_CREATE, AuditTargetType.TASK,
-                null, null, null, before, after);
-        verifyNoInteractions(versions);
+            verify(appender).appendSuccess(7L, AuditAction.TASK_CREATE, AuditTargetType.TASK,
+                    null, null, null, before, after);
+            verifyNoInteractions(versions);
+        } finally {
+            TransactionSynchronizationManager.setActualTransactionActive(false);
+        }
     }
 
     @Test
     @DisplayName("JPA 审计记录器：成功追加异常直接冒泡，业务事务可随之回滚")
     void jpaRecorderSuccessExceptionPropagates() {
-        AuditAppender appender = mock(AuditAppender.class);
-        AuditFailureWriter writer = mock(AuditFailureWriter.class);
-        JpaAdminAuditRecorder recorder = new JpaAdminAuditRecorder(appender, writer);
-        IllegalStateException down = new IllegalStateException("audit append down");
-        doThrow(down).when(appender).appendSuccess(anyLong(), any(), any(), any(), any(),
-                any(), any(AuditSnapshot.class), any(AuditSnapshot.class));
+        TransactionSynchronizationManager.setActualTransactionActive(true);
+        try {
+            AuditAppender appender = mock(AuditAppender.class);
+            AuditFailureService writer = mock(AuditFailureService.class);
+            JpaAdminAuditRecorder recorder = new JpaAdminAuditRecorder(appender, writer);
+            IllegalStateException down = new IllegalStateException("audit append down");
+            doThrow(down).when(appender).appendSuccess(anyLong(), any(), any(), any(), any(),
+                    any(), any(AuditSnapshot.class), any(AuditSnapshot.class));
 
-        assertSame(down, assertThrows(IllegalStateException.class,
-                () -> recorder.record(7L, AuditAction.USER_UPDATE, AuditTargetType.USER,
-                        9L, null, null, AuditSnapshot.empty(), AuditSnapshot.empty())));
-        verifyNoInteractions(writer);
+            assertSame(down, assertThrows(IllegalStateException.class,
+                    () -> recorder.record(7L, AuditAction.USER_UPDATE, AuditTargetType.USER,
+                            9L, null, null, AuditSnapshot.empty(), AuditSnapshot.empty())));
+            verifyNoInteractions(writer);
+        } finally {
+            TransactionSynchronizationManager.setActualTransactionActive(false);
+        }
     }
 
     @Test
     @DisplayName("JPA 审计失败：同一事务只登记一次，提交不写，回滚后写一条")
     void jpaRecorderFailureTransactionCompletionBoundary() {
         AuditAppender appender = mock(AuditAppender.class);
-        AuditFailureWriter writer = mock(AuditFailureWriter.class);
+        AuditFailureService writer = mock(AuditFailureService.class);
         JpaAdminAuditRecorder recorder = new JpaAdminAuditRecorder(appender, writer);
         AuditEvent event = AuditEvent.failure(7L, AuditAction.USER_UPDATE, 9L,
                 AuditSnapshot.empty());
@@ -413,7 +430,7 @@ class AuthenticationPermissionAuditBoundaryTest {
     @DisplayName("JPA 审计失败：null 事件或 null 原因不登记、不写审计")
     void jpaRecorderFailureNullInputBoundary() {
         AuditAppender appender = mock(AuditAppender.class);
-        AuditFailureWriter writer = mock(AuditFailureWriter.class);
+        AuditFailureService writer = mock(AuditFailureService.class);
         JpaAdminAuditRecorder recorder = new JpaAdminAuditRecorder(appender, writer);
         AuditEvent event = AuditEvent.failure(7L, AuditAction.USER_UPDATE, 9L,
                 AuditSnapshot.empty());
@@ -595,7 +612,7 @@ class AuthenticationPermissionAuditBoundaryTest {
     @DisplayName("失败审计写入自身异常不覆盖原始业务错误")
     void failureAuditWriteErrorDoesNotOverwriteOriginalBusinessError() {
         AuditAppender appender = mock(AuditAppender.class);
-        AuditFailureWriter writer = mock(AuditFailureWriter.class);
+        AuditFailureService writer = mock(AuditFailureService.class);
         doThrow(new IllegalStateException("audit storage down")).when(writer).write(any());
         JpaAdminAuditRecorder recorder = new JpaAdminAuditRecorder(appender, writer);
         AuditEvent event = AuditEvent.failure(7L, AuditAction.USER_UPDATE, 9L,
@@ -610,7 +627,7 @@ class AuthenticationPermissionAuditBoundaryTest {
     @DisplayName("失败审计独立事务入口把写入异常交回调用方，由调用方吞掉")
     void failureWriterPropagatesAppenderFailureToCaller() {
         AuditAppender appender = mock(AuditAppender.class);
-        AuditFailureWriter writer = new AuditFailureWriter(appender);
+        AuditFailureService writer = new AuditFailureService(appender);
         AuditEvent event = AuditEvent.failure(7L, AuditAction.USER_UPDATE, 9L,
                 AuditSnapshot.empty()).withError("FORBIDDEN", "无权限执行此操作");
         IllegalStateException down = new IllegalStateException("append failed");

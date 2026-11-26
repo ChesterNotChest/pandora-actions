@@ -72,7 +72,7 @@ class TagServiceTest {
 
     @Test
     void failedEditKeepsImmutableActualOldSnapshotAfterEntityMutation() {
-        var audit = mock(com.pandora.server.services.AdminAuditRecorder.class);
+        var audit = mock(com.pandora.server.services.AdminAuditLogModule.AdminAuditRecorder.class);
         var audited = new TagService(repository, tagTargets, targets, audit, null);
         var tag = new Tag("old", "#123456");
         when(repository.lock(9)).thenReturn(Optional.of(tag));
@@ -80,7 +80,7 @@ class TagServiceTest {
                 .when(repository).flush();
         assertThrows(org.springframework.dao.DataIntegrityViolationException.class,
                 () -> audited.edit(actor(1, Role.FOUNDER), 9, new TagWrite("other", "#654321")));
-        var event = org.mockito.ArgumentCaptor.forClass(com.pandora.server.services.AuditEvent.class);
+        var event = org.mockito.ArgumentCaptor.forClass(com.pandora.server.services.AdminAuditLogModule.AuditEvent.class);
         verify(audit).failure(event.capture(), any(RuntimeException.class));
         assertEquals("old", event.getValue().before().values().get("name"));
         assertEquals("#123456", event.getValue().before().values().get("colorTagHex"));
@@ -89,12 +89,12 @@ class TagServiceTest {
 
     @Test
     void unauthorizedEditDoesNotReadTargetOrAuditAttemptedValues() {
-        var audit = mock(com.pandora.server.services.AdminAuditRecorder.class);
+        var audit = mock(com.pandora.server.services.AdminAuditLogModule.AdminAuditRecorder.class);
         var audited = new TagService(repository, tagTargets, targets, audit, null);
         assertEquals(403, status(() -> audited.edit(actor(7, Role.EMPLOYEE), 9,
                 new TagWrite("attempt", "#654321"))));
         verifyNoInteractions(repository);
-        var event = org.mockito.ArgumentCaptor.forClass(com.pandora.server.services.AuditEvent.class);
+        var event = org.mockito.ArgumentCaptor.forClass(com.pandora.server.services.AdminAuditLogModule.AuditEvent.class);
         verify(audit).failure(event.capture(), any(RuntimeException.class));
         assertEquals(Map.of(), event.getValue().before().values());
     }
@@ -236,7 +236,7 @@ class TagServiceTest {
                 mock(JournalAccess.class), mock(UserFactsPort.class), mock(BusinessDate.class),
                 TestTaskWriteLocks.with(fixture.repository));
         TagService subject = new TagService(taskTags, taskTagTargets, realTargets,
-                com.pandora.server.services.AdminAuditRecorder.NOOP, null);
+                com.pandora.server.services.AdminAuditLogModule.AdminAuditRecorder.NOOP, null);
 
         long taskId = fixture.service.create(TaskFixture.员工,
                 TaskFixture.createRequest("标签责任", TaskFixture.at(1), TaskFixture.at(5))).task().id();
@@ -293,7 +293,7 @@ class TagServiceTest {
                 mock(JournalAccess.class), mock(UserFactsPort.class), mock(BusinessDate.class),
                 TestTaskWriteLocks.with(fixture.repository));
         TagService subject = new TagService(tags, tagTargets, realTargets,
-                com.pandora.server.services.AdminAuditRecorder.NOOP, null);
+                com.pandora.server.services.AdminAuditLogModule.AdminAuditRecorder.NOOP, null);
         var reader = actor(TaskFixture.员工, Role.EMPLOYEE);
         TaskFacts taskBefore = TaskFacts.of(task);
         assertEquals(TaskFixture.员工, taskBefore.creatorId(), "历史创建人是普通关联人");
@@ -510,7 +510,7 @@ class TagServiceTest {
                 fixture.repository, fixture.taskPermission, notifications,
                 TestTaskWriteLocks.with(fixture.repository));
         return new TagService(tags, tagTargets, realTargets,
-                com.pandora.server.services.AdminAuditRecorder.NOOP, taskReview);
+                com.pandora.server.services.AdminAuditLogModule.AdminAuditRecorder.NOOP, taskReview);
     }
 
     private record JournalTagContext(TagService service, FakeTagRepository tags,
@@ -557,7 +557,7 @@ class TagServiceTest {
         FakeTagTargetRepository targets = new FakeTagTargetRepository(tags);
         targets.save(new TagTarget(9L, TargetType.JOURNAL, journalId, 1));
         TagService service = new TagService(tags, targets, realTargets,
-                com.pandora.server.services.AdminAuditRecorder.NOOP, null);
+                com.pandora.server.services.AdminAuditLogModule.AdminAuditRecorder.NOOP, null);
         return new JournalTagContext(service, tags, targets, journal, journalId, existingTag);
     }
 

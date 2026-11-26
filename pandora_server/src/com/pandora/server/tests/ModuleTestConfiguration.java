@@ -1,10 +1,13 @@
 package com.pandora.server.tests;
 
+import com.pandora.server.services.PermissionEvaluator;
+
+import com.pandora.server.services.AdminAuditLogModule.AuditActorFactsPort;
+
 import com.pandora.server.ports.*;
 import com.pandora.server.schema.Role;
 import com.pandora.server.services.BusinessException;
 import com.pandora.server.services.CurrentOperatorProvider;
-import com.pandora.server.services.PermissionEvaluator;
 import com.pandora.server.services.PermissionEvaluator.UserFact;
 import com.pandora.server.services.OrganizationHierarchy;
 import com.pandora.server.requests.TaskCreateRequest;
@@ -76,7 +79,7 @@ public class ModuleTestConfiguration {
         private Integer departmentId;
         private String departmentName;
         private boolean singleFounder;
-        void useDatabaseFacts(JdbcTemplate jdbc, OrganizationHierarchy hierarchy) {
+        public void useDatabaseFacts(JdbcTemplate jdbc, OrganizationHierarchy hierarchy) {
             this.jdbc = jdbc;
             this.hierarchy = hierarchy;
             this.departmentName = "test-dept-" + UUID.randomUUID();

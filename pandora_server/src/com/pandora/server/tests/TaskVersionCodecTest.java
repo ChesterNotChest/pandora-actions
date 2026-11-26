@@ -1,6 +1,6 @@
 package com.pandora.server.tests;
 
-import com.pandora.server.ports.AuditActorFactsPort;
+import com.pandora.server.services.AdminAuditLogModule.AuditActorFactsPort;
 import com.pandora.server.requests.TaskHistoryDtos.TaskHistoryPerson;
 import com.pandora.server.requests.TaskHistoryDtos.TaskHistorySnapshot;
 import com.pandora.server.requests.TaskHistoryDtos.TaskHistoryTag;

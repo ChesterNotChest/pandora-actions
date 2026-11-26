@@ -1,5 +1,8 @@
 package com.pandora.server.tests;
 
+import com.pandora.server.services.AdminAuditLogModule.AdminAuditRecorder;
+import com.pandora.server.services.NotificationModule.OrganizationResourceRepairPort;
+
 import com.pandora.server.ports.*;
 import com.pandora.server.repositories.*;
 import com.pandora.server.schema.*;
