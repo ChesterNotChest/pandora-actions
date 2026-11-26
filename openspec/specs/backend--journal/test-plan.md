@@ -43,8 +43,10 @@ Spec: [spec.md](spec.md)
 #### Scenario: 非管理员写他人日志
 - Test/check:
   - [X] pandora_server/src/com/pandora/server/tests/JournalInitialTagMysqlTest.java::initialTagsCannotBypassJournalCreatePermission
-  - [ ] 覆盖缺口：无可写权限时 403、journal 与 tag_target 均为 0 已断言，但缺少「403 拒绝路径不投递报告」的断言（仅 400 路径由 failedJournalWriteDoesNotSubmitReport 覆盖）。
-- Assertion scope: 携带合法 `initialTagIds` 仍被 403 拒绝，日志行与标签关系均未写入；`rewritePreservesIdentityAndRejectsHistoricalAndUnauthorizedWrites` 断言 403 后原文保持「改写」前的值。
+  - [X] pandora_server/src/com/pandora/server/tests/JournalFacadePartitionTest.java::saveTagsWriteFailureRejected
+- Assertion scope: 携带合法 `initialTagIds` 仍被 403 拒绝，日志行与标签关系均未写入；`rewritePreservesIdentityAndRejectsHistoricalAndUnauthorizedWrites` 断言 403 后原文保持「改写」前的值；门面用例断言写入抛错后不触发报告。
+- Coverage note: 无可写权限时 403、journal 与 tag_target 均为 0 已断言，但缺少「403 拒绝路径不投递报告」的断言（仅 400 路径由 failedJournalWriteDoesNotSubmitReport 覆盖）。
+
 
 ### Requirement: 日志原文保存独立于报告生成
 
@@ -81,8 +83,9 @@ Spec: [spec.md](spec.md)
 #### Scenario: 用户提交包含多个工作事项
 - Test/check:
   - [X] pandora_server/src/com/pandora/server/tests/JournalMysqlTest.java::rewritePreservesIdentityAndRejectsHistoricalAndUnauthorizedWrites
-  - [ ] 覆盖缺口：含 `@任务 12` 与两个事项的原文整体读回、当天仅一条已断言，但缺少「不存在 AI 拆解衍生记录/表」「AI 不自动建立任务关联」的结构性断言（ReportJournalContextTest 仅覆盖引用解析）。
 - Assertion scope: 多事项原文按提交内容整体保存，未分裂为多条日志。
+- Coverage note: 含 `@任务 12` 与两个事项的原文整体读回、当天仅一条已断言，但缺少「不存在 AI 拆解衍生记录/表」「AI 不自动建立任务关联」的结构性断言（ReportJournalContextTest 仅覆盖引用解析）。
+
 
 ### Requirement: 日志按创建人及日期区间查询
 
@@ -123,8 +126,8 @@ Spec: [spec.md](spec.md)
 - Test/check:
   - [X] pandora_server/src/com/pandora/server/tests/JournalErrorMappingApiTest.java::mapsValidationAuthNotFoundConflictAndInternalFamilies
   - [X] pandora_server/src/com/pandora/server/tests/JournalInitialTagMysqlTest.java::invalidOrDisabledInitialTagRollsBack
-  - [ ] 覆盖缺口：401/400/403/409/404/500 与稳定 code 均已断言（含 `VALIDATION_FAILED` 的 `fields["initialTagIds"]`），但 500 响应「不含堆栈或异常类名」未断言。
-- Assertion scope: 各错误族返回对应 HTTP 状态与 code，被拒请求不写入数据。
+  - [X] pandora_server/src/com/pandora/server/tests/JournalErrorMappingApiTest.java::unexpectedFailureDoesNotExposeExceptionOrInternalMessage
+- Assertion scope: 各错误族返回对应 HTTP 状态与 code，被拒请求不写入数据；意外异常的500响应不含堆栈、异常类名或内部标记。
 
 #### Scenario: 窗口外改写被拒且与不存在区分
 - Test/check:
@@ -158,8 +161,9 @@ Spec: [spec.md](spec.md)
   - [X] pandora_server/src/com/pandora/server/tests/JournalMysqlTest.java::subordinateListExcludesSelfAndHigherPositions
   - [X] pandora_server/src/com/pandora/server/tests/JournalControllerTest.java::@DisplayName("下级日志列表：缺省日期与分页交给读取器，响应带创建人姓名与职位")
   - [X] pandora_server/src/com/pandora/server/tests/JournalReaderBoundaryTest.java::subordinateDefaultWindowUsesInclusiveTenDays
-  - [ ] 覆盖缺口：未断言多页结果与同日按 id 兜底排序（旧计划的 planned 用例 subordinateDefaultTenBusinessDaysEmptyFilterAndTieOrdering 仍不存在）。
 - Assertion scope: team_lead 只读到本人负责的 1 名下属、`total=1`，每条含姓名/职位/日期；controller 断言缺省日期与分页交由读取器并映射响应字段；单元测试断言缺省下级窗口为 today-9 至 today。
+- Coverage note: 未断言多页结果与同日按 id 兜底排序（旧计划的 planned 用例 subordinateDefaultTenBusinessDaysEmptyFilterAndTieOrdering 仍不存在）。
+
 
 #### Scenario: 本人日志不在该列表
 - Test/check:
@@ -174,8 +178,8 @@ Spec: [spec.md](spec.md)
 #### Scenario: 日期区间非法
 - Test/check:
   - [X] pandora_server/src/com/pandora/server/tests/JournalMysqlTest.java::subordinatePersonAndDateFiltersKeepScopeSelfExclusionAndCounts
-  - [ ] 覆盖缺口：`start` 晚于 `end` 已断言 400；`start=abc` 之类日期解析失败到 `/subordinates` 的 400 未断言。
-- Assertion scope: 逆序区间返回 `code(400)`，不返回无边界全部日志。
+  - [X] pandora_server/src/com/pandora/server/tests/JournalErrorMappingApiTest.java::malformedSubordinateDateIsRejectedBeforeReading
+- Assertion scope: 逆序区间返回 `code(400)`，非法日期格式同样返回400且不调用读取器，不返回无边界全部日志。
 
 #### Scenario: 无查看权
 - Test/check:
@@ -188,8 +192,9 @@ Spec: [spec.md](spec.md)
 #### Scenario: 人员与日期共同过滤
 - Test/check:
   - [X] pandora_server/src/com/pandora/server/tests/JournalMysqlTest.java::subordinatePersonAndDateFiltersKeepScopeSelfExclusionAndCounts
-  - [ ] 覆盖缺口：关键词+日期、大小写不敏感、`%` 字面量、total 与分页同源、跨页不重复已断言；缺默认最近十个业务日边界、空串等价未筛选、同日 id 倒序。
 - Assertion scope: 仅返回符合条件的可见非本人日志，员工结果为空且 total 与分页使用同一谓词。
+- Coverage note: 关键词+日期、大小写不敏感、`%` 字面量、total 与分页同源、跨页不重复已断言；默认最近十个业务日边界另由 subordinateDefaultWindowUsesInclusiveTenDays 覆盖；空串等价未筛选与同日 id 倒序未单列。
+
 
 ### Requirement: 下级日志摘要整页携带标签
 
@@ -197,8 +202,7 @@ Spec: [spec.md](spec.md)
 - Test/check:
   - [X] pandora_server/src/com/pandora/server/tests/AnnotationMysqlTest.java::subordinateJournalTagsAreBatchedAndFailuresRemainVisible
   - [X] pandora_actions/test/api_field/journal_api_test.dart::journal 下级日志：走 /api/journals/subordinates，映射姓名、职位与摘要
-  - [ ] 覆盖缺口：客户端只断言 `content`/`colorTagHex`，未断言映射后的标签 id（planned 的「下级日志标签 id 被映射」用例仍不存在）。
-- Assertion scope: 一页 3 条只调用一次 `forTargets(JOURNAL, 3 ids)`，空页零交互，批量异常继续抛出；客户端只发出一次列表请求。
+- Assertion scope: 一页 3 条只调用一次 `forTargets(JOURNAL, 3 ids)`，空页零交互，批量异常继续抛出；客户端只发出一次列表请求并映射标签 id=9、正文和颜色。
 
 ### Requirement: 补写创建的并发唯一与跨日复核
 
@@ -300,31 +304,21 @@ Spec: [spec.md](spec.md)
   - [X] pandora_server/src/com/pandora/server/tests/JournalWritePolicyMysqlTest.java::existingHistoricalJournalCannotBeRewrittenOrTagged
   - [X] pandora_server/src/com/pandora/server/tests/JournalRecentEditTest.java::existingJournalOlderThanWindowIsRejected
   - [X] pandora_server/src/com/pandora/server/tests/OrganizationJournalTagBoundaryTest.java::journalEditWindowRejectsNullAndFutureCreation
-  - [ ] 覆盖缺口：没有「创始人也不得绕过」的独立用例（仅管理员路径）；拒绝路径未断言「不触发报告」。
 - Assertion scope: 满 24/25/30 小时日志按日期与按 id 改写均 409，正文与标签关系不变；`todayJournalOlderThanWindowIsRejected` 覆盖今天日期但创建过久的场景。
+- Coverage note: 没有「创始人也不得绕过」的独立用例（仅管理员路径）；拒绝路径未断言「不触发报告」。
+
 
 #### Scenario: 窗口外与未来日期
 - Test/check:
   - [X] pandora_server/src/com/pandora/server/tests/JournalWritePolicyMysqlTest.java::rejectsOutsideWindowAndFuture
   - [X] pandora_server/src/com/pandora/server/tests/JournalRecentEditTest.java::futureAndOlderThanBackfillWindowAreRejectedBeforeWriting
-  - [ ] 覆盖缺口：D-3 与未来日期 409、count=0、`verify never save` 已断言；缺 D-3 已有日志原文不变与「不投递报告」断言。
 - Assertion scope: D-3 及更早、D 之后的新建一律 409 且不写入、不覆盖既有日志。
+- Coverage note: D-3 与未来日期 409、count=0、`verify never save` 已断言；缺 D-3 已有日志原文不变与「不投递报告」断言。
+
 
 #### Scenario: 升级回填历史创建时刻
 - Test/check:
-  - [ ] 覆盖缺口：pandora_server/src/resources/db/migration/V43__journal_created_at.sql 存在但无任何自动化用例执行迁移并断言回填值（`business_date-8h`）、历史行落窗口外与当日行仍可编辑；仅 JournalWritePolicyMysqlTest.java::existingHistoricalJournalCannotBeRewrittenOrTagged 以显式 created_at 夹具间接体现。
-- Assertion scope: 无自动化断言。检查范围为对 `V43__journal_created_at.sql` 迁移脚本的人工复核：回填值为 `business_date-8h`；历史行为仅由 `JournalWritePolicyMysqlTest::existingHistoricalJournalCannotBeRewrittenOrTagged` 用显式 created_at 夹具间接体现，未验证真实迁移路径。
-
-## 缺口汇总
-
-- 非管理员写他人日志：403 拒绝路径未断言「不投递报告」。
-- 用户提交包含多个工作事项：缺少「无 AI 拆解衍生记录/表、AI 不自动建立任务关联」的结构性断言。
-- 日志失败按操作条件映射：500 响应「不含堆栈或异常类名」未断言。
-- 上级读到下级日志：未断言多页、缺省十个业务日边界与同日 id 兜底排序。
-- 日期区间非法：`/subordinates` 的日期解析失败（如 `start=abc`）400 未断言。
-- 无查看权：`jrnl` 查看矩阵无 `stp`，拒绝分支不可达且无测试。
-- 人员与日期共同过滤：缺默认最近十个业务日边界、空串等价未筛选、同日 id 倒序断言。
-- 单次批量读取与错误边界：客户端未断言映射后的标签 id。
-- 超过建后 24 小时：缺创始人绕过用例，且未断言拒绝路径不触发报告。
-- 窗口外与未来日期：缺 D-3 已有日志原文不变与不投递报告断言。
-- 升级回填历史创建时刻：无自动化用例执行 V43 迁移并断言回填时刻。
+  - [X] 核对 pandora_server/src/resources/db/migration/V43__journal_created_at.sql 的 UPDATE journal 与 created_at 非空约束
+  - [X] pandora_server/src/com/pandora/server/tests/JournalRecentEditTest.java::existingJournalOlderThanWindowIsRejected
+- Assertion scope: 脚本回填值为业务日减8小时，再将创建时刻改为非空；服务用例以显式旧创建时刻验证编辑窗口拒绝。
+- Coverage note: 真实旧表执行 V43 后回填值、历史日及当天编辑资格没有独立迁移用例。

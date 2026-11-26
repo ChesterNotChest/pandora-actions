@@ -14,7 +14,7 @@ import '../annotations/annotation_repository.dart';
 /// 关联人（任务—用户关系的一端）。
 ///
 /// 只承载展示需要的 id 与姓名：任务详情不呈现职称、电话号码等本页范围外的字段，
-/// 也不把「关联人」与任务创建者混为一谈（见 `backend--task-user`）。
+/// 也不把「关联人」与任务负责人混为一谈（见 `backend--task-user`）。
 @immutable
 class TaskPerson {
   const TaskPerson({required this.id, required this.name});
@@ -34,14 +34,14 @@ class TaskPerson {
   String toString() => 'TaskPerson($id, $name)';
 }
 
-/// 查看者相对任务创建者的关系事实。
+/// 查看者相对当前任务负责人与审核资格的事实。
 ///
 /// 严格上级的判定由服务端职位层级给出（`backend--role-permission`）；页面据此
 /// 决定是否提供审核动作，但**服务端始终是授权的最终判定方**：即使页面给出了
 /// 动作，服务端仍可能返回 `FORBIDDEN`/`STATE_CONFLICT`，页面如实呈现该失败。
 enum TaskViewerRole {
-  /// 查看者就是任务创建者。
-  creator,
+  /// 查看者就是当前任务负责人。
+  responsible,
 
   /// 服务端 `reviewEligible` 投影为 true；只用于审核动作入口，不是授权。
   strictSuperior,
@@ -55,7 +55,7 @@ enum TaskViewerRole {
 /// 一般编辑保存内容与关联人，不直接改写状态。已通过任务在内容、关联人或标签
 /// 变化后是否回到待审核仍由服务端判定。关闭后的任务不提供编辑。
 enum TaskDetailAction {
-  /// 一般编辑：待审核与进行中的创建者；已驳回任务仅改关联人时复用同一
+  /// 一般编辑：待审核与进行中的负责人；已驳回任务仅改关联人时复用同一
   /// 保存语义（入口仍是 [editAndResubmit]）。
   edit,
 
@@ -65,13 +65,13 @@ enum TaskDetailAction {
   /// 审核驳回：待审核 → 已驳回（严格上级）。
   reject,
 
-  /// 修改并重新提交（已驳回创建者的入口）。
+  /// 修改并重新提交（已驳回负责人的入口）。
   ///
   /// 只有关键内容（名称、详情、起止时间）变化才重新提交；仅关联人变化按
   /// 一般编辑保存，不会隐式重新提交。
   editAndResubmit,
 
-  /// 终止（既有标记完成动作）：进行中 → 待验收（创建者申请）。
+  /// 终止（既有标记完成动作）：进行中 → 待验收（负责人申请）。
   terminate,
 }
 
@@ -88,6 +88,8 @@ class TaskDetailView {
     required this.creator,
     required this.assignees,
     required this.viewerRole,
+    this.responsible,
+    this.departmentId,
     this.completedAt,
     this.tagColorHex,
     this.allDay = false,
@@ -117,12 +119,16 @@ class TaskDetailView {
 
   final TaskPerson creator;
 
+  /// 当前负责人；与历史创建人、普通关联人分别展示。
+  final TaskPerson? responsible;
+  final int? departmentId;
+
   /// 关联人（多对多，按数据源给定顺序呈现，页面不重排）。
   final List<TaskPerson> assignees;
 
   final TaskViewerRole viewerRole;
 
-  bool get isCreator => viewerRole == TaskViewerRole.creator;
+  bool get isResponsible => viewerRole == TaskViewerRole.responsible;
 
   bool get isStrictSuperior => viewerRole == TaskViewerRole.strictSuperior;
 
@@ -135,8 +141,8 @@ class TaskDetailView {
   /// 这是**唯一**的动作矩阵，页面与测试都从这里取，避免按钮与状态判断各写一套：
   ///
   /// * 审核只作用于待审核，且只有严格上级有资格；
-  /// * 修改并重新提交只属于已驳回任务的创建者；
-  /// * 终止只属于进行中任务的创建者；
+  /// * 修改并重新提交只属于已驳回任务的负责人；
+  /// * 终止只属于进行中任务的负责人；
   /// * 任务没有独立删除入口：逻辑删除等同经验收进入已完成，待审核、已驳回、
   ///   待验收、进行中与已完成都不提供删除动作。
   /// * 已完成任务不再编辑、重提、审核、终止或删除。
@@ -156,15 +162,15 @@ class TaskDetailView {
             TaskDetailAction.reject,
           };
         }
-        return isCreator
+        return isResponsible
             ? const <TaskDetailAction>{TaskDetailAction.edit}
             : const <TaskDetailAction>{};
       case TaskStatus.rejected:
-        return isCreator
+        return isResponsible
             ? const <TaskDetailAction>{TaskDetailAction.editAndResubmit}
             : const <TaskDetailAction>{};
       case TaskStatus.ongoing:
-        return isCreator
+        return isResponsible
             ? const <TaskDetailAction>{
                 TaskDetailAction.edit,
                 TaskDetailAction.terminate,
@@ -185,6 +191,8 @@ class TaskDetailView {
     DateTime? completedAt,
     bool clearCompletedAt = false,
     TaskPerson? creator,
+    TaskPerson? responsible,
+    int? departmentId,
     List<TaskPerson>? assignees,
     TaskViewerRole? viewerRole,
     bool? allDay,
@@ -198,6 +206,8 @@ class TaskDetailView {
       deadline: deadline ?? this.deadline,
       completedAt: clearCompletedAt ? null : (completedAt ?? this.completedAt),
       creator: creator ?? this.creator,
+      responsible: responsible ?? this.responsible,
+      departmentId: departmentId ?? this.departmentId,
       assignees: assignees ?? this.assignees,
       viewerRole: viewerRole ?? this.viewerRole,
       tagColorHex: tagColorHex,
@@ -217,6 +227,8 @@ class TaskDetailView {
           other.deadline == deadline &&
           other.completedAt == completedAt &&
           other.creator == creator &&
+          other.responsible == responsible &&
+          other.departmentId == departmentId &&
           listEquals(other.assignees, assignees) &&
           other.viewerRole == viewerRole &&
           other.tagColorHex == tagColorHex &&
@@ -232,6 +244,8 @@ class TaskDetailView {
     deadline,
     completedAt,
     creator,
+    responsible,
+    departmentId,
     Object.hashAll(assignees),
     viewerRole,
     tagColorHex,
@@ -243,12 +257,20 @@ class TaskDetailView {
 }
 
 /// 编辑草稿里可校验的字段。
-enum TaskDraftField { name, detail, startAt, deadline, assignees, initialTags }
+enum TaskDraftField {
+  name,
+  detail,
+  startAt,
+  deadline,
+  assignees,
+  initialTags,
+  department,
+}
 
 /// 任务编辑草稿（一般编辑与已驳回重提共用）。
 ///
 /// 刻意**没有状态字段**：一般编辑不能改写状态，重新提交是否再次进入待审核
-/// 由服务端按提交时创建者的当前职位判定，客户端不能自行指定。仅关联人
+/// 由服务端按提交时负责人的当前职位判定，客户端不能自行指定。仅关联人
 /// 变化不重新提交，也不改变任务原状态。
 @immutable
 class TaskDetailDraft {
@@ -258,6 +280,7 @@ class TaskDetailDraft {
     required this.startAt,
     required this.deadline,
     required this.assignees,
+    this.departmentId,
     this.allDay = false,
     this.initialTags = const <TagLabel>[],
   });
@@ -271,6 +294,8 @@ class TaskDetailDraft {
     allDay: view.allDay,
   );
 
+  /// 仅创建时使用；编辑与重提请求不提交所属部门。
+  final int? departmentId;
   final String name;
   final String detail;
   final DateTime startAt;
@@ -314,6 +339,7 @@ class TaskDetailDraft {
 
   TaskDetailDraft copyWith({
     String? name,
+    int? departmentId,
     String? detail,
     DateTime? startAt,
     DateTime? deadline,
@@ -323,6 +349,7 @@ class TaskDetailDraft {
   }) {
     return TaskDetailDraft(
       name: name ?? this.name,
+      departmentId: departmentId ?? this.departmentId,
       detail: detail ?? this.detail,
       startAt: startAt ?? this.startAt,
       deadline: deadline ?? this.deadline,
@@ -403,6 +430,7 @@ class TaskDetailDraft {
       identical(this, other) ||
       other is TaskDetailDraft &&
           other.name == name &&
+          other.departmentId == departmentId &&
           other.detail == detail &&
           other.startAt == startAt &&
           other.deadline == deadline &&
@@ -419,6 +447,7 @@ class TaskDetailDraft {
     Object.hashAll(assignees),
     allDay,
     Object.hashAll(initialTags),
+    departmentId,
   );
 }
 

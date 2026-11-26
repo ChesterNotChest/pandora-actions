@@ -638,9 +638,7 @@ void main() {
         journalNextBusinessDate,
         const JournalDraft(body: '今天的草稿'),
       );
-      final repository = FakeJournalRepository(
-        todayEntry: sampleEntry(body: '昨天正文'),
-      );
+      final repository = FakeJournalRepository();
       await pumpJournalPage(
         tester,
         repository: repository,
@@ -892,9 +890,7 @@ void main() {
       final TestJournalClock clock = TestJournalClock(journalTestInstant);
       final JournalFaceController face = JournalFaceController();
       addTearDown(face.dispose);
-      final FakeJournalRepository repository = FakeJournalRepository(
-        todayEntry: sampleEntry(id: 'jrn-8', body: '昨天正文'),
-      );
+      final FakeJournalRepository repository = FakeJournalRepository();
       await pumpJournalScopedPage(
         tester,
         repository: repository,
@@ -939,10 +935,14 @@ void main() {
       expect(repository.saveCount, 0);
     });
 
-    testWidgets('跨过东八区日界后保存勾禁用，并给出载入今天入口', (tester) async {
+    testWidgets('跨日但创建未满24小时仍编辑原日志，不新建今天记录', (tester) async {
       final TestJournalClock clock = TestJournalClock(journalTestInstant);
       final FakeJournalRepository repository = FakeJournalRepository(
-        todayEntry: sampleEntry(id: 'jrn-8', body: '昨天正文'),
+        todayEntry: sampleEntry(
+          id: 'jrn-8',
+          body: '昨天正文',
+          createdAt: journalTestInstant,
+        ),
       );
       await pumpJournalPage(tester, repository: repository, clock: clock);
 
@@ -952,15 +952,20 @@ void main() {
 
       final JournalCompactActionButton button = tester
           .widget<JournalCompactActionButton>(saveButton());
-      expect(button.onPressed, isNull);
-      expect(button.tooltip, '已跨日，当前不可保存');
+      expect(button.onPressed, isNotNull);
 
       await tester.tap(saveButton());
       await pumpRouteFrames(tester);
-      expect(repository.saveCount, 0);
-      expect(find.textContaining('已跨过当天零点'), findsWidgets);
+      expect(repository.saveCount, 1);
+      expect(repository.rewrittenIds, ['jrn-8']);
+      expect(
+        repository.storedEntries.single.businessDate,
+        journalTestBusinessDate,
+      );
+      expect(repository.storedEntries.single.createdAt, journalTestInstant);
+      expect(find.textContaining('已跨过当天零点'), findsNothing);
       expect(find.textContaining('东八区'), findsNothing);
-      expect(find.text('载入今天'), findsOneWidget);
+      expect(find.text('载入今天'), findsNothing);
     });
 
     testWidgets('小屏 + 字号放大：正文与保存勾仍完整可达', (tester) async {
@@ -978,7 +983,12 @@ void main() {
             builder: (BuildContext context) => MediaQuery(
               data: MediaQuery.of(context)
                   .copyWith(textScaler: const TextScaler.linear(1.6)),
-              child: Scaffold(body: JournalEditorPage(repository: repository)),
+              child: Scaffold(
+                body: JournalEditorPage(
+                  repository: repository,
+                  clock: TestJournalClock(journalTestInstant),
+                ),
+              ),
             ),
           ),
         ),

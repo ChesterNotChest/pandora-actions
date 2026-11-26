@@ -56,7 +56,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  * 覆盖；本测试验的是「服务层给出 code 之后，对外的样子」。
  */
 @WebMvcTest(controllers = {TaskController.class, AdminTaskArchiveController.class})
-@Import(com.pandora.server.controller.ApiTimeJsonConfig.class)
+@Import({com.pandora.server.controller.ApiTimeJsonConfig.class,
+        com.pandora.server.controller.UserRequestJsonStrictness.class})
 class TaskApiTest {
 
     private static final long 员工 = 5L;
@@ -113,6 +114,22 @@ class TaskApiTest {
     }
 
     // ── 成功响应 ─────────────────────────────────────────────────
+
+    @Test
+    void createRejectsResponsibleAndLegacyAffiliationFieldsBeforeService() throws Exception {
+        for (String field : List.of("responsibleUserId", "responsible_user_id", "department_id", "deptId", "teamId")) {
+            String body = """
+                    {"name":"拒绝旧字段","detail":"正文","startTime":"2026-10-01T01:00:00Z",
+                     "endTime":"2026-10-02T01:00:00Z","assigneeUserIds":[5],"departmentId":10,"%s":7}
+                    """.formatted(field);
+            mockMvc.perform(post("/api/tasks").header(TaskController.AUTHORIZATION_HEADER, AUTHORIZATION)
+                            .contentType(MediaType.APPLICATION_JSON).content(body))
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.error.code").value("VALIDATION_FAILED"))
+                    .andExpect(jsonPath("$.error.fields." + field).exists());
+        }
+        verifyNoInteractions(taskService);
+    }
 
     @Test
     @DisplayName("创建成功：统一响应体的 success 为 true，数据位于 data")

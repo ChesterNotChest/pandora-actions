@@ -5,20 +5,18 @@ import 'package:pandora_actions/core/theme/app_theme.dart';
 import 'package:pandora_actions/field/features/notifications/notification_pages.dart';
 import 'package:pandora_actions/field/features/notifications/notification_repository.dart';
 
-NotificationItem item({
-  String event = 'TASK_COMMENT_CREATED',
-  bool visible = true,
-}) => NotificationItem(
-  id: 101,
-  title: visible ? '新的通知' : '相关内容已无权查看',
-  summary: visible ? '评论摘要' : '相关内容已无权查看',
-  occurredAt: DateTime.utc(2026, 11, 3),
-  eventType: event,
-  resolution: 'NOT_REQUIRED',
-  canVisit: visible,
-  targetId: visible ? 71 : null,
-  targetType: visible ? 'TASK' : null,
-);
+NotificationItem item({String event = 'TASK_COMMENT_CREATED'}) =>
+    NotificationItem(
+      id: 101,
+      title: '新的通知',
+      summary: '评论摘要',
+      occurredAt: DateTime.utc(2026, 11, 3),
+      eventType: event,
+      resolution: 'NOT_REQUIRED',
+      canVisit: true,
+      targetId: 71,
+      targetType: 'TASK',
+    );
 
 void main() {
   test('relative notification time boundaries', () {
@@ -193,15 +191,14 @@ void main() {
       );
       await tester.pumpAndSettle();
       expect(find.text('评论摘要'), findsOneWidget);
-      repo.value = item(visible: false);
+      repo.detailFailure = AppFailure.forbidden();
       await tester.drag(find.byType(ListView), const Offset(0, 500));
       await tester.pumpAndSettle();
       expect(find.text('评论摘要'), findsNothing);
-      expect(find.text('相关内容已无权查看'), findsWidgets);
-      expect(
-        tester.widget<FilledButton>(find.byType(FilledButton)).onPressed,
-        isNull,
-      );
+      expect(find.text('相关内容已无权查看'), findsNothing);
+      expect(find.text('查看评论'), findsNothing);
+      expect(find.text('重试'), findsOneWidget);
+      expect(repo.reads, 1);
     },
   );
   testWidgets('list reads never mark notifications read; error is not empty', (
@@ -232,10 +229,15 @@ class _Repository extends NotificationRepository {
   NotificationInboxFilter? lastFilter;
   NotificationCategory? lastCategory;
   bool failRead = false, failPage = false;
+  AppFailure? detailFailure;
   @override
   Future<int> unreadCount() async => 1;
   @override
-  Future<NotificationItem> detail(int id) async => value;
+  Future<NotificationItem> detail(int id) async {
+    if (detailFailure != null) throw detailFailure!;
+    return value;
+  }
+
   @override
   Future<void> markUnread(int id) async {
     unreads++;

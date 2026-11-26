@@ -38,6 +38,10 @@ OverviewTask task(
           startAt: DateTime(2026, 10, 1),
           deadline: DateTime(2026, 11, 12),
           creator: const TaskPerson(id: '5', name: '产品负责人'),
+          responsible: people.isEmpty
+              ? null
+              : TaskPerson(id: 'owner', name: people.first),
+          departmentId: 10,
           assignees: [
             for (var index = 0; index < people.length; index++)
               TaskPerson(id: '$index', name: people[index]),
@@ -464,7 +468,8 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(tester.getRect(find.text('负责人')).right, lessThanOrEqualTo(320));
-    expect(tester.getRect(find.text('陈默')).right, lessThanOrEqualTo(320));
+    expect(tester.getRect(find.text('林晓')).right, lessThanOrEqualTo(320));
+    expect(find.text('陈默'), findsNothing);
     expect(tester.takeException(), isNull);
   });
 }

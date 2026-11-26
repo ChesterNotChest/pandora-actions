@@ -463,6 +463,40 @@ class TaskSearchSqliteTest {
     }
 
     @Test
+    void allDaySpanningWholeQuerySharesFilterCountAndPagination() {
+        Instant rawStart = LocalDateTime.of(2026, 10, 1, 14, 30).toInstant(ZONE);
+        Instant rawEnd = LocalDateTime.of(2026, 10, 5, 15, 30).toInstant(ZONE);
+        long first = task("覆盖整个窗口", "正文", TaskStatus.IN_PROGRESS, 10, 1, 1,
+                rawStart, rawEnd, true, at(1));
+        long second = task("覆盖更长窗口", "正文", TaskStatus.IN_PROGRESS, 10, 1, 1,
+                at(1), at(6), true, at(1));
+        task("窗口之前", "正文", TaskStatus.IN_PROGRESS, 10, 1, 1,
+                at(1), at(1), true, at(1));
+        task("窗口之后", "正文", TaskStatus.IN_PROGRESS, 10, 1, 1,
+                at(5), at(6), true, at(1));
+        task("归档部门的覆盖任务", "正文", TaskStatus.IN_PROGRESS, 11, 1, 1,
+                rawStart, rawEnd, true, at(1));
+        task("非所选状态的覆盖任务", "正文", TaskStatus.PENDING_REVIEW, 10, 1, 1,
+                rawStart, rawEnd, true, at(1));
+        Instant start = LocalDateTime.of(2026, 10, 2, 0, 0).toInstant(ZONE);
+        Instant end = LocalDateTime.of(2026, 10, 4, 0, 0).toInstant(ZONE).minusMillis(1);
+        assertTrue(rawStart.isBefore(start));
+        assertTrue(rawEnd.isAfter(end));
+
+        Page<TaskListRow> page0 = rows(List.of(TaskStatus.IN_PROGRESS), null, null, start, end, 0, 1);
+        Page<TaskListRow> page1 = rows(List.of(TaskStatus.IN_PROGRESS), null, null, start, end, 1, 1);
+        Page<TaskListRow> page2 = rows(List.of(TaskStatus.IN_PROGRESS), null, null, start, end, 2, 1);
+        assertEquals(List.of(first), ids(page0));
+        assertEquals(List.of(second), ids(page1));
+        assertTrue(page2.isEmpty());
+        assertEquals(2, page0.getTotalElements());
+        assertEquals(2, page1.getTotalElements());
+        assertEquals(2, page2.getTotalElements());
+        assertFalse(page0.isLast());
+        assertTrue(page1.isLast());
+    }
+
+    @Test
     void ordersByEffectiveDeadlineAcrossPages() {
         long first = task("早一", "正文", TaskStatus.IN_PROGRESS, 10, 1, 1,
                 at(1), at(2), false, at(1));

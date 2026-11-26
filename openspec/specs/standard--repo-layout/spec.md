@@ -2,18 +2,18 @@
 
 ## Purpose
 
-仓库自身的形状：顶层只留三个目录、客户端工程同时承载两端、忽略规则覆盖三套工具链。
+仓库自身的形状：顶层产品与规格内容收敛为三个目录，另保留仓库基础设施目录、客户端工程同时承载两端、忽略规则覆盖三套工具链。
 
 > 提交信息的格式与「不得署名」两条**已移至 `standard--code-style`**。移而不是复制：那边讲的是「人写东西时的规矩」，这边讲的是「仓库的形状」，两处都放会漂移。见 `openspec/specs/standard--code-style/spec.md`。
 
 ## Requirements
 
 ### Requirement: 仓库顶层结构
-仓库根 SHALL 仅包含 `openspec/`、`pandora_actions/`、`pandora_server/` 三个顶层目录，以及仓库级文件（`.git/`、`.gitignore`、`README.md`）。
+仓库根的产品与规格目录 SHALL 为 `openspec/`、`pandora_actions/`、`pandora_server/`；仓库基础设施目录（如 `.git/`、`.github/`、`githooks/`、`scripts/`）及仓库级文件可保留，不得借此另建平行业务或文档目录。
 
 #### Scenario: 顶层结构符合约定
 - **WHEN** 列出仓库根目录
-- **THEN** 除仓库级文件外，仅存在 `openspec/`、`pandora_actions/`、`pandora_server/` 三个目录
+- **THEN** 产品与规格内容只在 `openspec/`、`pandora_actions/`、`pandora_server/` 三个目录；其余目录仅承担仓库基础设施职责
 
 #### Scenario: 遗留目录已清除
 - **WHEN** 检查 `pandora_server/` 的内容

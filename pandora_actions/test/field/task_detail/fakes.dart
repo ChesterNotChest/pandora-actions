@@ -22,8 +22,10 @@ TaskDetailView buildView({
   DateTime? deadline,
   DateTime? completedAt,
   TaskPerson? creator,
+  TaskPerson? responsible,
+  int departmentId = 10,
   List<TaskPerson>? assignees,
-  TaskViewerRole viewerRole = TaskViewerRole.creator,
+  TaskViewerRole viewerRole = TaskViewerRole.responsible,
   bool allDay = false,
 }) {
   return TaskDetailView(
@@ -35,6 +37,8 @@ TaskDetailView buildView({
     deadline: deadline ?? DateTime(2026, 9, 15),
     completedAt: completedAt,
     creator: creator ?? const TaskPerson(id: 'u1', name: '张一'),
+    responsible: responsible ?? const TaskPerson(id: 'u1', name: '张一'),
+    departmentId: departmentId,
     assignees:
         assignees ??
         const <TaskPerson>[
@@ -47,8 +51,17 @@ TaskDetailView buildView({
 }
 
 /// 任务详情端口替身。
-class FakeTaskDetailRepository implements TaskDetailRepository {
+class FakeTaskDetailRepository
+    implements TaskDetailRepository, TaskCreationContextRepository {
   FakeTaskDetailRepository({required this.view});
+
+  TaskCreationContext creationContext = const TaskCreationContext(
+    chooseDepartment: false,
+    departmentId: 10,
+    departments: {10: '研发部'},
+  );
+  @override
+  Future<TaskCreationContext> loadCreationContext() async => creationContext;
 
   TaskDetailView view;
 
@@ -77,6 +90,7 @@ class FakeTaskDetailRepository implements TaskDetailRepository {
 
   /// 终止时记录的完成时间。
   DateTime completionTime = DateTime(2026, 9, 20);
+  TaskStatus terminateStatus = TaskStatus.toBeClosed;
 
   /// 非空时读取会等待它，用于超时/可见性/过期响应测试。
   Completer<void>? loadGate;
@@ -166,6 +180,7 @@ class FakeTaskDetailRepository implements TaskDetailRepository {
     if (failure != null) throw failure;
     view = view.copyWith(
       name: draft.name.trim(),
+      departmentId: draft.departmentId,
       detail: draft.detail,
       startAt: draft.startAt,
       deadline: draft.deadline,
@@ -223,7 +238,11 @@ class FakeTaskDetailRepository implements TaskDetailRepository {
     if (gate != null) await gate.future;
     final TaskDetailFailure? failure = failAction['terminate'];
     if (failure != null) throw failure;
-    view = view.copyWith(status: TaskStatus.toBeClosed, clearCompletedAt: true);
+    view = view.copyWith(
+      status: terminateStatus,
+      clearCompletedAt: terminateStatus != TaskStatus.closed,
+      completedAt: terminateStatus == TaskStatus.closed ? completionTime : null,
+    );
     return view;
   }
 }

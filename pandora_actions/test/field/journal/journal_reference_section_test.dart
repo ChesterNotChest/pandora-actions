@@ -17,6 +17,32 @@ void main() {
     DragHandleClaim.instance.resetForTesting();
   });
 
+  testWidgets('引用任务入口保留44dp命中且放大字号不裁切', (tester) async {
+    var picked = 0;
+    await pumpPaper(
+      tester,
+      JournalReferenceSection(
+        references: const [],
+        onRemove: (_) {},
+        onOpenTask: (_) {},
+        onPick: () {
+          picked++;
+        },
+      ),
+      mediaSize: const Size(320, 800),
+      textScale: 1.6,
+    );
+    final entry = find.byKey(const Key('journal-pick-references-button'));
+    final size = tester.getSize(entry);
+    expect(size.height, greaterThanOrEqualTo(44));
+    expect(size.width, greaterThanOrEqualTo(44));
+    expect(entry.hitTestable(), findsOneWidget);
+    await tester.tap(entry);
+    await tester.pump();
+    expect(picked, 1);
+    expect(tester.takeException(), isNull);
+  });
+
   List<JournalTaskRef> manyReferences({int count = 8}) => <JournalTaskRef>[
     for (int i = 1; i <= count; i++)
       sampleTask(

@@ -31,9 +31,8 @@ Spec: [spec.md](spec.md)
 #### Scenario: 连续切换多个状态
 
 - Test/check:
-  - [X] pandora_actions/test/field/task_overview/task_overview_page_test.dart::状态多选并集，全灭不请求并提示，重新选中从第一页读
-  - [ ] 覆盖缺口：用例每次切换前都重新点开状态下拉，未断言「菜单保持展开、复选项即时更新」，也没有点击「完成」或菜单外区域关闭菜单的断言。
-- Assertion scope: 依次切换进行中→待审核→已驳回→待验收→（全灭）→重新点亮进行中，每次切换后仓储都从第 0 页按当前并集读取；「菜单保持展开」无自动化断言。
+  - [X] pandora_actions/test/field/task_overview/task_overview_page_test.dart::状态菜单连续切换保持展开，完成与点外部才收起
+- Assertion scope: 连续切换三种状态时菜单不收起且即时传递新并集；点击完成或菜单外部才关闭。
 
 #### Scenario: 全部熄灭与重新点亮
 
@@ -175,21 +174,21 @@ Spec: [spec.md](spec.md)
   - [X] pandora_actions/test/field/task_overview/task_overview_page_test.dart::普通列表固定我的任务，不提供范围或事件类型分类切换
   - [X] pandora_actions/test/api_field/task_overview_api_test.dart::范围映射 mineOnly，默认我的任务，不发送已删除的事件类型参数
   - [X] pandora_server/src/com/pandora/server/tests/TaskSearchSqliteTest.java::mineOnlyFiltersInSql
-- Assertion scope: 首次加载范围为我；请求带 `mineOnly=true` 且不发送已删除的 `eventType` 参数；页面不提供范围放宽入口；服务端 SQL 不返回下级创建且我未参与的任务。
+- Assertion scope: 默认请求 mineOnly=true；SQL 只保留当前负责人或有效关联人，排除仅历史创建人任务。
 
 #### Scenario: 多页任务
 
 - Test/check:
   - [X] pandora_actions/test/field/task_overview/task_overview_page_test.dart::分页失败重试原页，追加任务去重直至末页
   - [X] pandora_server/src/com/pandora/server/tests/TaskSearchSqliteTest.java::rangeStatusAndPaginationShareOneSet
-- Assertion scope: 后续页沿用同一范围与筛选条件，不重复追加，末页后不再显示加载更多；服务端分页与 total 使用同一状态/日期谓词。
+- Assertion scope: 后续页沿用筛选，失败重试原页，追加去重至末页；SQL 的 count 与分页使用同一筛选。
 
 #### Scenario: 读取失败与权限失效
 
 - Test/check:
   - [X] pandora_actions/test/field/task_overview/task_overview_page_test.dart::读取失败与空态区分，待审核重试保留条件
-  - [X] pandora_actions/test/api_field/task_overview_api_test.dart::无效分页不冒充空态，补充请求身份失效整页失败
-- Assertion scope: 失败显示失败与重试、不显示空态；重试保留状态与范围并从第 0 页读取；无效分页与 401 都抛失败而非空集合，未在客户端补人或改参数扩大权限。
+  - [X] pandora_actions/test/api_field/task_overview_api_test.dart::人物筛选不保留被普通getter拒绝的归档或无权任务
+- Assertion scope: 失败和空态分别显示；单项403/404不返回旧缓存条目，不调用归档 getter。
 
 ### Requirement: 飞书字段数据表
 
@@ -199,7 +198,7 @@ Spec: [spec.md](spec.md)
   - [X] pandora_actions/test/field/task_overview/task_overview_page_test.dart::飞书五列表格：表头、字段映射与左右滑动，输出审核截图
   - [X] pandora_actions/test/field/task_overview/task_table_test.dart::表头与数据行共用同一组列宽令牌
   - [X] cd pandora_actions && flutter test --no-pub test/field/page_catalog/all_app_pages_capture.dart --plain-name "all production app pages light" --dart-define=APP_CAPTURE_OUT=.ci-artifacts/task-list-review
-- Assertion scope: 五个表头各出现一次，旧字段「名字」「标签」「关联人」「紧急程度」不出现；两行日期均为 `2026.11.12 周四`；详情正文出现两次，首条进度文本 `maxLines=2` 且 `overflow=ellipsis`；负责人「设计组」「采购组」各出现一次；点击任务名把 id `1` 交给详情回调；表格宽度等于 `TaskTableColumn.totalWidth` 且无异常。表格用例逐列断言表头与数据行左边界相同、单元格宽度等于列令牌；表头底色等于 `TaskTableSkin.headerFill`，行底色不等于标签原色且亮度大于 `0.6`，存在横向网格线，名称单元格高度不低于 `cellMinHeight`。
+- Assertion scope: 五个表头各出现一次，旧字段「名字」「标签」「关联人」「紧急程度」不出现；两行日期均为 `2026.11.12 周四`；详情正文出现两次，首条进度文本 `maxLines=2` 且 `overflow=ellipsis`；当前负责人「设计组」出现，普通关联人「采购组」不作为负责人显示；点击任务名把 id `1` 交给详情回调；表格宽度等于 `TaskTableColumn.totalWidth` 且无异常。表格用例逐列断言表头与数据行左边界相同、单元格宽度等于列令牌；表头底色等于 `TaskTableSkin.headerFill`，行底色不等于标签原色且亮度大于 `0.6`，存在横向网格线，名称单元格高度不低于 `cellMinHeight`。
 - Coverage note: 截图命令只产出 390 宽评审图，不替代上述断言。本场景未直接断言任务名称文本与完成情况文字；完成情况由「完成情况显示真实状态」用例覆盖，标签名称由「补充信息失败保留名字和标签并明确提示」的富文本断言覆盖，名称入口仅以 Key 点击和回调断言。
 
 #### Scenario: 左右滑动访问负责人列
@@ -208,7 +207,7 @@ Spec: [spec.md](spec.md)
   - [X] pandora_actions/test/field/task_overview/task_overview_page_test.dart::飞书五列表格：表头、字段映射与左右滑动，输出审核截图
   - [X] pandora_actions/test/field/task_overview/task_table_test.dart::窄屏下表格保持固定列宽并可横向滚动
   - [X] pandora_actions/test/field/task_overview/task_overview_page_test.dart::窄屏放大字体不横向溢出，刷新旧响应和销毁后响应不回填
-- Assertion scope: 390 宽下表宽等于令牌总宽；横滑前负责人「设计组」在 390 之外，横滑后其右边界不大于 390；页面不出现「左右滑动」提示。320 宽下令牌总宽大于 320，横滑前「负责人」表头右边界大于 320，横滑后表头与「陈默」右边界均不大于 320，且无异常。320 宽、1.6 倍字体下表宽仍等于令牌总宽且无异常。
+- Assertion scope: 390 宽下表宽等于令牌总宽；横滑前负责人「设计组」在 390 之外，横滑后其右边界不大于 390；页面不出现「左右滑动」提示。320 宽下令牌总宽大于 320，横滑前「负责人」表头右边界大于 320，横滑后表头与「林晓」右边界均不大于 320，且无异常。320 宽、1.6 倍字体下表宽仍等于令牌总宽且无异常。
 - Coverage note: 1.6 倍字体用例未实际执行横滑；表头与数据行同步由二者处于同一 Table 和横向滚动容器、且横滑前后分别断言表头与负责人姓名进入视口间接覆盖，未比较两者位移差值。
 
 #### Scenario: 完成情况显示真实状态
@@ -216,7 +215,7 @@ Spec: [spec.md](spec.md)
 - Test/check:
   - [X] pandora_actions/test/field/task_overview/task_overview_page_test.dart::完成情况显示真实状态，待验收与已完成按任务区分
   - [X] pandora_actions/test/field/task_overview/task_table_test.dart::完成情况复用统一状态胶囊并显示完整状态名称
-- Assertion scope: 页面为五种状态各渲染一条任务，`TaskStatusChip` 共 5 个，每个 `status.label` 出现一次，「已完成」不出现；表格用例在 1.6 倍字体下同样得到 5 个胶囊、五种 `status.label` 各一次，首个胶囊 `dense=true`，且无异常。
+- Assertion scope: 页面为五种状态各渲染一条任务，`TaskStatusChip` 共 5 个，每个 `status.label` 出现一次，旧文案「已关闭」不出现；表格用例在 1.6 倍字体下同样得到 5 个胶囊、五种 `status.label` 各一次，首个胶囊 `dense=true`，且无异常。
 - Coverage note: 未断言「未完成」不出现；`find.text(status.label)` 即使字形被省略或裁切也可能匹配，因此也未单独验证 1.6 倍字体下状态文字不截断。
 
 #### Scenario: 补充信息失败与空值
@@ -224,25 +223,24 @@ Spec: [spec.md](spec.md)
 - Test/check:
   - [X] pandora_actions/test/field/task_overview/task_overview_page_test.dart::补充信息失败保留名字和标签并明确提示
   - [X] pandora_actions/test/field/task_overview/task_table_test.dart::空标签不占位，负责人空值与详情失败保留，已有标签收紧
-- Assertion scope: 详情失败行保留任务名，「补充信息读取失败」出现一次，「读取未完成」全局共两次。含「产品」的富文本出现一次。无正文显示「未填写」一次；无关联人显示「未设置」，全局仅一次。表格用例进一步断言：空标签任务的名称单元格内没有 `TagLabels` 且没有「未设置」，任务名顶部与单元格顶部差值等于 `cellPaddingV`，即不保留标签占位或标签区与任务名之间的间距；有标签行仍渲染 `TagLabels`，详情失败行仍提示失败与两次「读取未完成」，且无异常。
+- Assertion scope: 详情失败行保留任务名，「补充信息读取失败」出现一次，「读取未完成」全局共两次。含「产品」的富文本出现一次。无正文显示「未填写」一次；无普通关联人仍保留单值负责人，不显示「未设置」。表格用例进一步断言：空标签任务的名称单元格内没有 `TagLabels` 且没有「未设置」，任务名顶部与单元格顶部差值等于 `cellPaddingV`，即不保留标签占位或标签区与任务名之间的间距；有标签行仍渲染 `TagLabels`，详情失败行仍提示失败与两次「读取未完成」，且无异常。
 - Coverage note: 「读取未完成」只断言全局两次，未按进度备注/负责人单元格限定查找，列归属未验证。
 
-#### Scenario: 标签与负责人余量准确
+#### Scenario: 标签余量与单一负责人
 
 - Test/check:
-  - [X] pandora_actions/test/field/task_overview/task_overview_page_test.dart::标签与负责人余量准确显示 +n
-- Assertion scope: 构造 3 个标签与 3 个负责人时，`+1` 出现两次；第三个标签「隐藏标签三」不出现；第三位负责人「第三位成员」不出现；负责人「林晓」出现；无异常。
-- Coverage note: 规格要求 5 个标签、3 个负责人显示 `+3`/`+1`，并有另一条各 1 个且无余量的对照；当前用例只覆盖 3 个标签、3 个负责人和两个 `+1`，未断言 `+3`、各 1 个时无余量、前两个标签与负责人文本及原顺序。
+  - [X] pandora_actions/test/field/task_overview/task_overview_page_test.dart::标签余量与负责人单值准确显示
+- Assertion scope: 五个标签只显示前两个及 +3；另一条单标签无余量；当前负责人单值，三名普通关联人不作为多负责人显示。
 
 #### Scenario: 标签紧凑展示
 
 - Test/check:
   - [X] pandora_actions/test/field/task_overview/task_table_test.dart::空标签不占位，负责人空值与详情失败保留，已有标签收紧
   - [X] pandora_actions/test/field/task_overview/task_overview_page_test.dart::补充信息失败保留名字和标签并明确提示
-  - [X] pandora_actions/test/field/task_overview/task_overview_page_test.dart::标签与负责人余量准确显示 +n
+  - [X] pandora_actions/test/field/task_overview/task_overview_page_test.dart::标签余量与负责人单值准确显示
   - [X] pandora_actions/test/field/annotations/tag_labels_test.dart::默认标签保持原字号、内边距和间距
-- Assertion scope: 表格内 `TagLabels.compact=true`，标签文字 `fontSize=12`、`height=1.3`，标签容器内边距为水平 6、垂直 1，单个标签区高度小于 24；有标签行仍渲染标签组件（共 2 个 `TagLabels`），含「产品」的标签富文本仍出现一次；3 个标签场景仍显示两个 `+1` 且第三个标签不显示。默认 `TagLabels` 仍保持 `Wrap.spacing=8`、`runSpacing=6`、`Text.style=null`、容器内边距水平 8、垂直 4、圆角 `AppRadius.chipBorder`、圆点大小 10，高度大于 24。
-- Coverage note: 未断言标签胶囊实际背景色或边框色；名称由富文本「产品」断言覆盖，专用紧凑用例只按 `Text` 类型取样样式，未断言文本内容；余量仅由现有 `+1` 用例覆盖；紧凑 `4 / 2` 标签间距与圆角 `8` 未在任务表用例中断言；其他页面以共享组件的默认参数断言作为回归护栏，未逐页渲染首页、日历、日志与详情。
+- Assertion scope: 表格内 `TagLabels.compact=true`，标签文字 `fontSize=12`、`height=1.3`，标签容器内边距为水平 6、垂直 1，单个标签区高度小于 24；有标签行仍渲染标签组件（共 2 个 `TagLabels`），含「产品」的标签富文本仍出现一次；5 个标签场景显示一个 `+3` 且第三至第五个标签不显示，负责人为单值。默认 `TagLabels` 仍保持 `Wrap.spacing=8`、`runSpacing=6`、`Text.style=null`、容器内边距水平 8、垂直 4、圆角 `AppRadius.chipBorder`、圆点大小 10，高度大于 24。
+- Coverage note: 未断言标签胶囊实际背景色或边框色；名称由富文本「产品」断言覆盖，专用紧凑用例只按 `Text` 类型取样样式，未断言文本内容；余量由五标签 `+3` 及单标签无余量对照覆盖；紧凑 `4 / 2` 标签间距与圆角 `8` 未在任务表用例中断言；其他页面以共享组件的默认参数断言作为回归护栏，未逐页渲染首页、日历、日志与详情。
 
 ### Requirement: 任务数据表视觉令牌
 
@@ -276,19 +274,59 @@ Spec: [spec.md](spec.md)
 #### Scenario: 窄屏滚动与宽屏
 
 - Test/check:
-  - [ ] pandora_actions/test/field/task_overview/task_personal_preferences_test.dart::filter overflow hint
-- Assertion scope: 断言窄屏箭头透明底、独立占位，与ClipRect滚动区间隔至少8dp且纵向中心一致；点击向右滚动、尽头消失，宽屏与resize隐藏，搜索宽度及筛选操作保留
+  - [X] pandora_actions/test/field/task_overview/task_personal_preferences_test.dart::filter overflow hint
+- Assertion scope: 窄屏提示箭头透明、与滚动区隔离且对齐；点击可滚至尽头，宽屏或 resize 时正确隐藏。
 
 ### Requirement: 任务列表提供个人置顶
 
 #### Scenario: 置顶取消与失败
 
 - Test/check:
-  - [ ] pandora_actions/test/field/task_overview/task_personal_preferences_test.dart::pin save reload failure
-- Assertion scope: 断言置顶/取消、加载中防重、成功第一页重读、失败真实状态及详情导航，两个主题均覆盖
+  - [X] pandora_actions/test/field/task_overview/task_personal_preferences_test.dart::pin save reload failure
+- Assertion scope: 两个主题均覆盖置顶、取消、保存中防重、成功重读第一页和失败保留真实状态。
 
 #### Scenario: 筛选与账号切换
 
 - Test/check:
-  - [ ] pandora_actions/test/field/task_overview/task_personal_preferences_test.dart::pin stale context
-- Assertion scope: 用延迟写入切换关键词及状态筛选，断言同账号成功按当前条件重读第一页并可取消置顶、失败仍提示；切换repository账号实例后旧写入成功/失败均不刷新新账号或显示旧账号提示，旧列表读取响应不污染新列表
+  - [X] pandora_actions/test/field/task_overview/task_personal_preferences_test.dart::pin stale context
+- Assertion scope: 当前账号按最新筛选重读；切换仓储账号后旧写入与旧读取不刷新新账号或留下旧提示。
+
+### Requirement: 归档任务不进入员工端总表
+
+#### Scenario: 归档任务从总表消失
+
+- Test/check:
+  - [X] pandora_actions/test/field/task_overview/task_overview_page_test.dart::普通总表刷新遵守部门归档而团队停用不隐藏任务
+  - [X] pandora_server/src/com/pandora/server/tests/OrganizationTaskNotificationSqliteTest.java::departmentArchiveClearsOrdersWithoutNotificationRefresh
+- Assertion scope: 部门归档后普通集合刷新移除任务且 total 为0，无员工端归档 getter 或写入；真实 SQLite 命令验证归档排除边界。
+
+#### Scenario: 团队停用不改变总表
+
+- Test/check:
+  - [X] pandora_actions/test/field/task_overview/task_overview_page_test.dart::普通总表刷新遵守部门归档而团队停用不隐藏任务
+  - [X] pandora_server/src/com/pandora/server/tests/OrganizationTaskNotificationSqliteTest.java::departureRestorePoolTeamDisableAndCompletedBoundary
+- Assertion scope: 团队停用保持所属部门及任务；普通 getter 仍返回时总表保持原任务和状态。
+
+#### Scenario: 旧链接不打开写入口
+
+- Test/check:
+  - [X] pandora_actions/test/api_field/task_overview_api_test.dart::人物筛选不保留被普通getter拒绝的归档或无权任务
+  - [X] pandora_actions/test/api_field/task_detail_api_test.dart::任务详情 404 与权限失败映射为不同领域失败
+- Assertion scope: 旧普通请求403/404按失败显示，列表不保留该任务，也不调用归档专用读取。
+
+### Requirement: 创建人与当前负责人分别筛选
+
+#### Scenario: 两种人物条件组合及分页
+
+- Test/check:
+  - [X] pandora_actions/test/field/task_overview/task_overview_page_test.dart::创建人与负责人组合筛选沿用分页条件，返回详情和重置不丢失基线
+  - [X] pandora_actions/test/api_field/task_overview_api_test.dart::创建人与负责人同时筛选且后续页沿用条件，不扩大我的任务范围
+  - [X] pandora_server/src/com/pandora/server/tests/TaskApiTest.java::creatorAndResponsibleFiltersIntersectVisibleScope
+- Assertion scope: 创建人和负责人独立选择且同时发送，后续页及详情返回沿用，重置清空；后端取两者与当前可见范围交集，不改任务。
+
+#### Scenario: 无权或归档任务不因筛选出现
+
+- Test/check:
+  - [X] pandora_actions/test/api_field/task_overview_api_test.dart::人物筛选不保留被普通getter拒绝的归档或无权任务
+  - [X] pandora_server/src/com/pandora/server/tests/TaskApiTest.java::identityFiltersDoNotGrantVisibility
+- Assertion scope: 人物条件不扩大 mineOnly 或当前可见集合；拒绝单项不混入缓存、不调用归档 getter 或写入。

@@ -3,6 +3,10 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pandora_actions/core/theme/app_theme.dart';
+import 'package:pandora_actions/core/avatar/user_avatar.dart';
+
+import '../support/avatar_test_support.dart';
+
 import 'package:pandora_actions/core/people_lookup/people_lookup_page.dart';
 import 'package:pandora_actions/core/people_lookup/people_lookup_repository.dart';
 
@@ -192,6 +196,34 @@ Future<void> openPersonLevel(WidgetTester tester) async {
 }
 
 void main() {
+  testWidgets('分组行不伪造头像', (tester) async {
+    final avatars = FakeAvatarRepository();
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.light(),
+        home: PeopleLookupPage(
+          repository: _GroupingDirectory(),
+          avatarRepository: avatars,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    for (final label in ['部门节点', '团队节点', '其他人员']) {
+      final row = find.ancestor(
+        of: find.text(label),
+        matching: find.byType(ListTile),
+      );
+      expect(row, findsOneWidget);
+      expect(tester.widget<ListTile>(row).leading, isNotNull);
+      expect(
+        find.descendant(of: row, matching: find.byType(UserAvatar)),
+        findsNothing,
+      );
+    }
+    expect(avatars.readCalls, 0);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('deniedPeopleAreGrayAndDisabledWithoutDialog', (tester) async {
     final repo = DirectoryFake();
     repo.search = (_) async => [
@@ -401,4 +433,27 @@ void main() {
     expect(find.text('新结果'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
+}
+
+class _GroupingDirectory extends DirectoryFake {
+  @override
+  Future<List<PeopleLookupRow>> load(
+    PeopleLookupLocation location, {
+    required String keyword,
+    required PeopleLookupScope scope,
+  }) async => [
+    for (final entry in {
+      PeopleLookupLevel.department: '部门节点',
+      PeopleLookupLevel.team: '团队节点',
+      PeopleLookupLevel.other: '其他人员',
+    }.entries)
+      PeopleLookupRow.group(
+        label: entry.value,
+        destination: PeopleLookupLocation(
+          level: entry.key,
+          id: entry.key.name,
+          label: entry.value,
+        ),
+      ),
+  ];
 }

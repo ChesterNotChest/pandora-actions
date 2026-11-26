@@ -25,8 +25,8 @@ import '../../annotations/annotation_sections.dart';
 
 /// 日志全文（`/journal/history/:id`）。
 ///
-/// 历史列表进入全文、首页日志摘要复用同一视图；只有本人的**今天**日志可修改，
-/// D-1/D-2 及更早历史（包括刚补写成功的日志）与他人日志只读。
+/// 历史列表和首页摘要复用同一全文视图；本人日志创建后 24 小时内可修改，
+/// 与业务日期及是否补写无关，窗口外与他人日志只读。
 /// 返回时回到进入前的来源页面（首页/历史列表），不会覆盖日志编辑区的未保存内容。
 class JournalReadPage extends StatefulWidget {
   const JournalReadPage({
@@ -94,16 +94,11 @@ class _JournalReadPageState extends State<JournalReadPage> {
   late final BusinessTime _businessTime =
       widget.businessTime ?? BusinessTime.fromEnvironment();
 
-  DateTime get _today =>
-      JournalBusinessDay.businessDateOf(_clock.now(), time: _businessTime);
-
   /// 本人日志在创建后的编辑窗口内显示正文和普通标签编辑入口。
   bool _canEditEntry(JournalEntry entry) =>
       !widget.forceReadOnly &&
       entry.isOwn &&
-      (entry.createdAt == null
-          ? JournalBusinessDay.isToday(entry.businessDate, _today)
-          : entry.editableAt(_clock.now())) &&
+      entry.editableAt(_clock.now()) &&
       _repository is JournalDateRepository;
 
   AnnotationRepository? get _annotations =>

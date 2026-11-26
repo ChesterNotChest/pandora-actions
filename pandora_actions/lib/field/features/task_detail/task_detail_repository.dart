@@ -7,10 +7,27 @@
 
 import 'task_detail_models.dart';
 
+/// 创建时只读的人员归属与可选择部门；不参与服务端授权。
+class TaskCreationContext {
+  const TaskCreationContext({
+    required this.chooseDepartment,
+    required this.departments,
+    this.departmentId,
+  });
+  final bool chooseDepartment;
+  final int? departmentId;
+  final Map<int, String> departments;
+  bool get mayCreate => chooseDepartment || departmentId != null;
+}
+
+abstract interface class TaskCreationContextRepository {
+  Future<TaskCreationContext> loadCreationContext();
+}
+
 /// 任务详情读写端口。
 ///
 /// 写动作返回**服务端给出的新视图**：任务新状态由服务端按状态机判定
-/// （审核资格、创建者当前职位、并发冲突），页面据实呈现，不本地猜测新状态。
+/// （当前负责人及组织关系、审核资格、并发冲突），页面据实呈现，不本地猜测新状态。
 abstract interface class TaskDetailRepository {
   /// 读取任务详情。权限不足/不存在/失败都以 [TaskDetailFailure] 区分返回。
   Future<TaskDetailView> loadTask(String taskId);
@@ -24,13 +41,13 @@ abstract interface class TaskDetailRepository {
   /// 编辑，服务端按同一规则决定是否回到待审核。
   Future<TaskDetailView> editTask(String taskId, TaskDetailDraft draft);
 
-  /// 审核接受：待审核 → 进行中。仅严格高于创建者职位的上级有资格。
+  /// 审核接受：待审核 → 进行中。由服务端核验当前唯一审核人资格。
   Future<TaskDetailView> acceptTask(String taskId);
 
   /// 审核驳回：待审核 → 已驳回。**不记录完成时间**，也不等于任务完成。
   Future<TaskDetailView> rejectTask(String taskId);
 
-  /// 修改并重新提交：仅管理员、创始人免审核，状态由服务端按创建者当前职位返回。
+  /// 修改并重新提交：状态由服务端按当前负责人和实际操作者的审核资格返回。
   ///
   /// 只有关键内容变化时才应调用；仅改关联人不得走这里。
   Future<TaskDetailView> resubmitTask(String taskId, TaskDetailDraft draft);
@@ -38,7 +55,7 @@ abstract interface class TaskDetailRepository {
   /// 整组替换关联人，返回更新后的任务详情。
   ///
   /// 关联人也是任务编辑：集合真的变化后，服务端按同一规则重新判定，
-  /// 进行中且创建者需要审核时会回到待审核；原样重放不改变状态。
+  /// 进行中且当前负责人需要审核时会回到待审核；原样重放不改变状态。
   Future<TaskDetailView> replaceAssignees(
     String taskId,
     List<TaskPerson> assignees,

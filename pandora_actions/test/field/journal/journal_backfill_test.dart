@@ -39,6 +39,7 @@ class DateRepository extends FakeJournalRepository
     final entry = sampleEntry(
       id: entries[date]?.id ?? '99',
       businessDate: date,
+      createdAt: entries[date]?.createdAt ?? now(),
       body: draft.body,
       references: draft.references,
     );
@@ -74,7 +75,7 @@ void main() {
     expect(repository.savedDate, date);
     semantics.dispose();
   });
-  test('补写昨天/前天必须确认一次，成功后立即只读且不覆盖原文', () async {
+  test('补写昨天前天确认创建一次且保存后仍有编辑窗口', () async {
     for (final age in <int>[1, 2]) {
       final DateTime date = journalTestBusinessDate.subtract(
         Duration(days: age),
@@ -102,7 +103,7 @@ void main() {
       );
       expect(saved.isSaved, isTrue);
       expect(repo.savedDate, date);
-      expect(controller.isReadOnly, isTrue);
+      expect(controller.isReadOnly, isFalse);
       expect(controller.canSubmit, isFalse);
       expect(controller.canChooseInitialTags, isFalse);
       final String id = controller.existingEntry!.id;
@@ -121,7 +122,7 @@ void main() {
         targetDate: date,
       );
       await reopened.load();
-      expect(reopened.isReadOnly, isTrue);
+      expect(reopened.isReadOnly, isFalse);
       expect(reopened.draft.body, '补写正文');
       expect(reopened.draft.references.single.taskId, '7');
       expect(reopened.canSubmit, isFalse);
@@ -134,7 +135,7 @@ void main() {
       const Duration(days: 1),
     );
     final TestJournalClock clock = TestJournalClock(journalTestInstant);
-    final DateRepository repo = DateRepository();
+    final DateRepository repo = DateRepository()..now = clock.now;
     final JournalEditorController inside = JournalEditorController(
       repository: repo,
       clock: clock,
@@ -147,7 +148,7 @@ void main() {
     expect(inside.canBackfill, isTrue);
     expect(inside.hasDayRolledOver, isFalse);
     expect((await inside.submit(backfillConfirmed: true)).isSaved, isTrue);
-    expect(inside.isReadOnly, isTrue);
+    expect(inside.isReadOnly, isFalse);
     expect(repo.savedDate, date);
     inside.dispose();
 
@@ -251,9 +252,10 @@ void main() {
     expect((await today.submit()).isSaved, isTrue);
     today.updateBody('跨日后的修改');
     clock.instant = journalTestInstant.add(const Duration(days: 1));
-    expect(today.hasDayRolledOver, isTrue);
+    expect(today.hasDayRolledOver, isFalse);
+    expect(today.isReadOnly, isTrue);
     final JournalSubmitOutcome rejected = await today.submit();
-    expect(rejected.status, JournalSubmitStatus.dayRolledOver);
+    expect(rejected.status, JournalSubmitStatus.ignored);
     expect(today.draft.body, '跨日后的修改');
     today.dispose();
   });

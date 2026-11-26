@@ -57,8 +57,8 @@ class JournalEntry {
 
   /// 是否仍在编辑窗口内：`0 ≤ 当前 - 创建 < [window]`。
   ///
-  /// 与业务日期、是否补写无关；窗口外的日志只读。缺少创建时刻时按只读处理，
-  /// 由页面决定是否回退到「今天可编辑」的兼容判断。创建时刻晚于当前瞬时
+  /// 与业务日期、是否补写无关；窗口外或缺少创建时刻时不授予编辑资格。
+  /// 创建时刻晚于当前瞬时
   /// （直接 SQL 写入未来业务日）同样视为窗口外，与服务端判据一致。
   bool editableAt(DateTime now, {Duration window = const Duration(hours: 24)}) {
     final DateTime? created = createdAt;

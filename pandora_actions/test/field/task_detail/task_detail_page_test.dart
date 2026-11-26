@@ -115,6 +115,24 @@ Future<void> pumpPage(
 }
 
 void main() {
+  testWidgets('当前负责人只读与操作边界', (tester) async {
+    final repo = FakeTaskDetailRepository(
+      view: buildView(
+        creator: const TaskPerson(id: 'old', name: '历史创建人'),
+        responsible: const TaskPerson(id: 'new', name: '新负责人'),
+        viewerRole: TaskViewerRole.other,
+      ),
+    );
+    await pumpPage(tester, repository: repo);
+    expect(find.text('创建者：历史创建人'), findsOneWidget);
+    expect(find.text('任务负责人：新负责人'), findsOneWidget);
+    expect(find.text('所属部门：10'), findsOneWidget);
+    expect(find.text('编辑任务'), findsNothing);
+    expect(find.text('申请验收'), findsNothing);
+    expect(find.text('转交负责人'), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('拖动进入详情后表单预填目标日期且返回确认放弃', (tester) async {
     tester.view.physicalSize = const Size(1000, 2400);
     tester.view.devicePixelRatio = 1;
@@ -414,7 +432,7 @@ void main() {
       final FakeTaskDetailRepository repository = FakeTaskDetailRepository(
         view: buildView(
           status: TaskStatus.pendingReview,
-          viewerRole: TaskViewerRole.creator,
+          viewerRole: TaskViewerRole.responsible,
         ),
       );
       await pumpPage(tester, repository: repository);
@@ -431,7 +449,7 @@ void main() {
       final FakeTaskDetailRepository repository = FakeTaskDetailRepository(
         view: buildView(
           status: TaskStatus.pendingReview,
-          viewerRole: TaskViewerRole.creator,
+          viewerRole: TaskViewerRole.responsible,
         ),
       );
       await pumpPage(tester, repository: repository);

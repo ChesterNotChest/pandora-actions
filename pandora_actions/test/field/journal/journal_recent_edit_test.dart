@@ -94,7 +94,7 @@ void main() {
     expect(find.byKey(const Key('journal-body-field')), findsOneWidget);
   });
 
-  testWidgets('今天编辑跨零点拒绝保存且保留输入', (tester) async {
+  testWidgets('已有日志满24小时拒绝保存且保留输入', (tester) async {
     final TestJournalClock clock = TestJournalClock(journalTestInstant);
     final FakeJournalRepository repository = FakeJournalRepository(
       todayEntry: sampleEntry(
@@ -121,7 +121,7 @@ void main() {
           .text,
       '保留草稿',
     );
-    expect(find.textContaining('已跨过当天零点'), findsOneWidget);
+    expect(repository.rewrittenIds, isEmpty);
   });
 
   testWidgets('今天保存失败保留输入，报告失败仍保存并保留引用', (tester) async {
