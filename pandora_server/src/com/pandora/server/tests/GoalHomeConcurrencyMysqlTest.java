@@ -1,6 +1,6 @@
 package com.pandora.server.tests;
 
-import com.pandora.server.repositories.GoalHomeRepository;
+import com.pandora.server.repositories.GoalRepository.GoalHomeRepository;
 import com.pandora.server.requests.GoalHomeView;
 import com.pandora.server.requests.GoalView;
 import com.pandora.server.schema.Role;

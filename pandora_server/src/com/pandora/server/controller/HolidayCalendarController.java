@@ -3,7 +3,7 @@ package com.pandora.server.controller;
 import com.pandora.server.requests.HolidayCalendarDayView;
 import com.pandora.server.requests.HolidayCalendarDiagnosticsView;
 import com.pandora.server.requests.HolidayCalendarRangeResponse;
-import com.pandora.server.services.ApiException;
+import com.pandora.server.services.shared.ApiException;
 import com.pandora.server.services.PermissionService;
 import com.pandora.server.services.holiday.HolidayCalendarRangeResult;
 import com.pandora.server.services.holiday.HolidayCalendarService;

@@ -1,5 +1,7 @@
 package com.pandora.server.services;
 
+import com.pandora.server.services.shared.BusinessException;
+
 import com.pandora.server.services.UserModule.UserFactsPort;
 import com.pandora.server.repositories.JournalRepository;
 import com.pandora.server.schema.*;

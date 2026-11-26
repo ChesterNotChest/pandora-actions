@@ -9,7 +9,7 @@ import com.pandora.server.schema.PermissionOperation;
 import com.pandora.server.schema.PermissionResource;
 import com.pandora.server.services.AuditLogService;
 import com.pandora.server.services.UserModule.AuthMetrics;
-import com.pandora.server.services.BusinessTime;
+import com.pandora.server.services.shared.BusinessTime;
 import com.pandora.server.services.PermissionEvaluator.ResourceFacts;
 import com.pandora.server.services.PermissionService;
 import io.swagger.v3.oas.annotations.Operation;

@@ -1,7 +1,7 @@
 package com.pandora.server.tests;
 
 import com.pandora.server.schema.Role;
-import com.pandora.server.services.BusinessDate;
+import com.pandora.server.services.shared.BusinessDate;
 import com.pandora.server.services.InsightService;
 import com.pandora.server.services.PermissionEvaluator.UserFact;
 import com.pandora.server.services.ReportAttemptLog;

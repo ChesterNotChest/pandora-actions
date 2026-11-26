@@ -3,7 +3,7 @@ package com.pandora.server.tests.UserTest;
 import com.pandora.server.repositories.UserRepository.UserRepository;
 import com.pandora.server.schema.Position;
 import com.pandora.server.schema.User;
-import com.pandora.server.services.BusinessDate;
+import com.pandora.server.services.shared.BusinessDate;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.AfterEach;
 import org.springframework.jdbc.core.JdbcTemplate;

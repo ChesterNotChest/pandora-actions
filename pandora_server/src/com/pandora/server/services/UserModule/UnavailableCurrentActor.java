@@ -1,7 +1,7 @@
 package com.pandora.server.services.UserModule;
 
 import com.pandora.server.services.UserModule.CurrentActorPort;
-import com.pandora.server.services.BusinessException;
+import com.pandora.server.services.shared.BusinessException;
 
 /**
  * 认证尚未接线时的显式失败实现。

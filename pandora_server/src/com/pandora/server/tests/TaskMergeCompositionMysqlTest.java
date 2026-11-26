@@ -5,7 +5,7 @@ import com.pandora.server.tests.UserTest.TestIdCards;
 import com.pandora.server.services.UserModule.CurrentActorPort;
 import com.pandora.server.requests.UserDtos;
 import com.pandora.server.schema.Role;
-import com.pandora.server.services.BusinessException;
+import com.pandora.server.services.shared.BusinessException;
 import com.pandora.server.services.PermissionEvaluator.UserFact;
 import com.pandora.server.services.UserService;
 import jakarta.persistence.EntityManager;

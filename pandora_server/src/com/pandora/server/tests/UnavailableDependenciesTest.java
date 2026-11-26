@@ -3,7 +3,7 @@ package com.pandora.server.tests;
 
 import com.pandora.server.services.UserModule.UserFactsAdapter;
 import com.pandora.server.services.UserModule.UnavailableCurrentActor;
-import com.pandora.server.services.BusinessException;
+import com.pandora.server.services.shared.BusinessException;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;

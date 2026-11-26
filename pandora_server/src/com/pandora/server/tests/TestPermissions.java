@@ -6,7 +6,7 @@ import com.pandora.server.repositories.UserRepository.UserRepository;
 import com.pandora.server.schema.Role;
 import com.pandora.server.schema.RolePermission;
 import com.pandora.server.schema.User;
-import com.pandora.server.services.BusinessException;
+import com.pandora.server.services.shared.BusinessException;
 import com.pandora.server.services.OrganizationHierarchy;
 import com.pandora.server.services.PermissionService;
 import com.pandora.server.services.PermissionEvaluator.UserFact;

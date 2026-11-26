@@ -2,7 +2,7 @@ package com.pandora.server.tests;
 
 import com.pandora.server.controller.TeamController;
 import com.pandora.server.requests.TeamDetail;
-import com.pandora.server.services.BusinessException;
+import com.pandora.server.services.shared.BusinessException;
 import com.pandora.server.services.TeamService;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;

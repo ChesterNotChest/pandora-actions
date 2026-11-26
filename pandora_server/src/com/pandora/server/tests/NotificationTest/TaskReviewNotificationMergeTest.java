@@ -5,7 +5,7 @@ import com.pandora.server.tests.TestTaskWriteLocks;
 import com.pandora.server.repositories.TaskRepository;
 import com.pandora.server.schema.Task;
 import com.pandora.server.schema.TaskStatus;
-import com.pandora.server.services.ApiException;
+import com.pandora.server.services.shared.ApiException;
 import com.pandora.server.services.TaskNotificationService;
 import com.pandora.server.services.TaskPermission;
 import com.pandora.server.services.TaskReviewReopener;

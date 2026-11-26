@@ -4,7 +4,7 @@ import com.pandora.server.controller.ClientAddress;
 
 
 
-import com.pandora.server.services.BusinessException;
+import com.pandora.server.services.shared.BusinessException;
 import com.pandora.server.requests.AuthMetricsResponse;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;

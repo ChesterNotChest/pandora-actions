@@ -1,7 +1,7 @@
 package com.pandora.server.tests;
 
 import com.pandora.server.schema.*;
-import com.pandora.server.services.BusinessException;
+import com.pandora.server.services.shared.BusinessException;
 import com.pandora.server.services.PermissionService;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;

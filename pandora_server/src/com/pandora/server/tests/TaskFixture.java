@@ -6,7 +6,7 @@ import com.pandora.server.tests.UserTest.FakeUserLifecycleLock;
 import com.pandora.server.requests.TaskCreateRequest;
 import com.pandora.server.requests.TaskEditRequest;
 import com.pandora.server.schema.Role;
-import com.pandora.server.services.BusinessTime;
+import com.pandora.server.services.shared.BusinessTime;
 import com.pandora.server.services.OrganizationHierarchy;
 import com.pandora.server.services.TaskPermission;
 import com.pandora.server.services.TaskReviewerResolver;

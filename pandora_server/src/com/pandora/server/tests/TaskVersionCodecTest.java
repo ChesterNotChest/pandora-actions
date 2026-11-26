@@ -6,7 +6,7 @@ import com.pandora.server.requests.TaskHistoryDtos.TaskHistorySnapshot;
 import com.pandora.server.requests.TaskHistoryDtos.TaskHistoryTag;
 import com.pandora.server.repositories.TaskRepository;
 import com.pandora.server.repositories.TaskVersionRepository;
-import com.pandora.server.services.BusinessTime;
+import com.pandora.server.services.shared.BusinessTime;
 import com.pandora.server.services.TaskVersionRecorder;
 import jakarta.persistence.EntityManager;
 import org.junit.jupiter.api.Test;

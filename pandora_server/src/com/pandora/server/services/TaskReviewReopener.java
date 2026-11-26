@@ -1,5 +1,7 @@
 package com.pandora.server.services;
 
+import com.pandora.server.services.shared.ApiException;
+
 import com.pandora.server.repositories.TaskRepository;
 import com.pandora.server.schema.Task;
 import com.pandora.server.schema.TaskStatus;

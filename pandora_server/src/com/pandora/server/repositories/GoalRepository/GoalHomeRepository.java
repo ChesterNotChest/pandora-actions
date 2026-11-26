@@ -1,4 +1,6 @@
-package com.pandora.server.repositories;
+package com.pandora.server.repositories.GoalRepository;
+
+import com.pandora.server.repositories.*;
 
 import com.pandora.server.schema.GoalHome;
 import jakarta.persistence.LockModeType;

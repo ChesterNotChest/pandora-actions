@@ -5,7 +5,7 @@ import com.pandora.server.controller.TaskController;
 import com.pandora.server.controller.TaskUserController;
 import com.pandora.server.controller.UserRequestJsonStrictness;
 import com.pandora.server.requests.TaskCreateRequest;
-import com.pandora.server.services.ApiException;
+import com.pandora.server.services.shared.ApiException;
 import com.pandora.server.services.PermissionEvaluator.UserFact;
 import com.pandora.server.services.PermissionService;
 import com.pandora.server.services.TaskService;

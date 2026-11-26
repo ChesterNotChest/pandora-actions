@@ -9,7 +9,7 @@ import com.pandora.server.repositories.AdminAuditLogRepository.BusinessAuditLogR
 import com.pandora.server.requests.AuditStatsResponse;
 import com.pandora.server.schema.Role;
 import com.pandora.server.services.AuditLogService;
-import com.pandora.server.services.BusinessException;
+import com.pandora.server.services.shared.BusinessException;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;

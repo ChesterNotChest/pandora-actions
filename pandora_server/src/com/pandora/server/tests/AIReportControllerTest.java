@@ -3,7 +3,7 @@ package com.pandora.server.tests;
 import com.pandora.server.controller.AIReportController;
 import com.pandora.server.requests.AIReportDtos;
 import com.pandora.server.schema.Role;
-import com.pandora.server.services.BusinessException;
+import com.pandora.server.services.shared.BusinessException;
 import com.pandora.server.services.InsightRetryService;
 import com.pandora.server.services.InsightService;
 import com.pandora.server.services.PermissionEvaluator.UserFact;

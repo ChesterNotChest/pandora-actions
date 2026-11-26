@@ -1,7 +1,7 @@
 package com.pandora.server.tests;
 
 import com.fasterxml.jackson.annotation.JsonProperty;
-import com.pandora.server.repositories.DailyItemRepository;
+import com.pandora.server.repositories.DailyItemRepository.DailyItemRepository;
 import com.pandora.server.requests.DailyItemCreateRequest;
 import com.pandora.server.requests.DailyItemEditRequest;
 import com.pandora.server.requests.DailyItemView;

@@ -1,4 +1,6 @@
-package com.pandora.server.services;
+package com.pandora.server.services.shared;
+
+import com.pandora.server.services.*;
 
 /**
  * 业务失败的稳定错误族。

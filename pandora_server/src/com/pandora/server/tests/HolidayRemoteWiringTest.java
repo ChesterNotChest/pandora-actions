@@ -1,6 +1,6 @@
 package com.pandora.server.tests;
 
-import com.pandora.server.services.BusinessDate;
+import com.pandora.server.services.shared.BusinessDate;
 import com.pandora.server.services.HolidayCalendarConfig;
 import com.pandora.server.services.HolidayCalendarFallbackConfig;
 import com.pandora.server.services.HolidayCalendarRefreshJob;

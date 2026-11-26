@@ -2,8 +2,8 @@ package com.pandora.server.tests;
 
 import com.pandora.server.requests.TaskDetailResponse;
 import com.pandora.server.schema.TaskStatus;
-import com.pandora.server.services.ApiException;
-import com.pandora.server.services.BusinessException;
+import com.pandora.server.services.shared.ApiException;
+import com.pandora.server.services.shared.BusinessException;
 import com.pandora.server.services.ReportJournalContext;
 import com.pandora.server.services.ReportJournalContext.Context;
 import com.pandora.server.services.TaskService;

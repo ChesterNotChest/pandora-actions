@@ -1,4 +1,6 @@
-package com.pandora.server.services;
+package com.pandora.server.services.shared;
+
+import com.pandora.server.services.*;
 
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;

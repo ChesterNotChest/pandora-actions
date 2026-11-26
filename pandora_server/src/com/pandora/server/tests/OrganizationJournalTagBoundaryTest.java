@@ -11,7 +11,7 @@ import com.pandora.server.schema.Journal;
 import com.pandora.server.schema.PermissionOperation;
 import com.pandora.server.schema.PermissionResource;
 import com.pandora.server.schema.Role;
-import com.pandora.server.services.BusinessException;
+import com.pandora.server.services.shared.BusinessException;
 import com.pandora.server.services.CommentService;
 import com.pandora.server.services.JournalAccess;
 import com.pandora.server.services.JournalWriter;

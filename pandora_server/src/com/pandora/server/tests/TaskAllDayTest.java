@@ -4,8 +4,8 @@ import com.pandora.server.requests.TaskCreateRequest;
 import com.pandora.server.requests.TaskDetailResponse;
 import com.pandora.server.requests.TaskSummaryResponse;
 import com.pandora.server.schema.Task;
-import com.pandora.server.services.ApiException;
-import com.pandora.server.services.ErrorCode;
+import com.pandora.server.services.shared.ApiException;
+import com.pandora.server.services.shared.ErrorCode;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 

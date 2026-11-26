@@ -4,11 +4,11 @@ import com.pandora.server.tests.ModuleTestConfiguration;
 
 import com.pandora.server.requests.CommentWrite;
 import com.pandora.server.requests.NotificationDtos.Detail;
-import com.pandora.server.services.ErrorCode;
+import com.pandora.server.services.shared.ErrorCode;
 import com.pandora.server.schema.Role;
 import com.pandora.server.schema.TargetType;
-import com.pandora.server.services.ApiException;
-import com.pandora.server.services.BusinessDate;
+import com.pandora.server.services.shared.ApiException;
+import com.pandora.server.services.shared.BusinessDate;
 import com.pandora.server.services.CommentService;
 import com.pandora.server.services.JournalWriter;
 import com.pandora.server.services.TaskNotificationService;

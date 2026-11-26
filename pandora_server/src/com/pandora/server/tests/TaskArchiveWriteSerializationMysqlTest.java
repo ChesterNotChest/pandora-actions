@@ -728,10 +728,10 @@ class TaskArchiveWriteSerializationMysqlTest {
     private static String root(Throwable value) {
         Throwable cause = value;
         while (cause.getCause() != null) cause = cause.getCause();
-        if (cause instanceof com.pandora.server.services.ApiException api) {
+        if (cause instanceof com.pandora.server.services.shared.ApiException api) {
             return "CODE=" + api.getCode() + ":" + api.getMessage();
         }
-        if (cause instanceof com.pandora.server.services.BusinessException business) {
+        if (cause instanceof com.pandora.server.services.shared.BusinessException business) {
             return "CODE=" + business.code() + ":" + business.getMessage();
         }
         return cause.getClass().getSimpleName() + ":" + cause.getMessage();

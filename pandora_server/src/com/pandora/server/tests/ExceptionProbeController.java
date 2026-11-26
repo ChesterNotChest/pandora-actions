@@ -6,7 +6,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.dao.OptimisticLockingFailureException;
-import com.pandora.server.services.BusinessException;
+import com.pandora.server.services.shared.BusinessException;
 
 /**
  * 测试专用探针控制器 —— <b>生产代码中不存在故意抛异常的端点</b>。

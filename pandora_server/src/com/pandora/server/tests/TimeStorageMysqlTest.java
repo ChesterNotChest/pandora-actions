@@ -1,9 +1,9 @@
 package com.pandora.server.tests;
 import com.pandora.server.repositories.UserRepository.AuthSessionRepository;
 
-import com.pandora.server.repositories.AIReportAttemptRepository;
+import com.pandora.server.repositories.AIReportRepository.AIReportAttemptRepository;
 
-import com.pandora.server.repositories.GoalRepository;
+import com.pandora.server.repositories.GoalRepository.GoalRepository;
 import com.pandora.server.repositories.TaskRepository;
 import com.pandora.server.repositories.UserRepository.UserRepository;
 import com.pandora.server.schema.AuthChannel;

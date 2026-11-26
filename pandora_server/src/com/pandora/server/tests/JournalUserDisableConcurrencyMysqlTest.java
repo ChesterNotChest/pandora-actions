@@ -8,8 +8,8 @@ import com.pandora.server.services.UserModule.UserFactsAdapter;
 
 import com.pandora.server.services.UserModule.UserLifecycleLockPort;
 import com.pandora.server.schema.Role;
-import com.pandora.server.services.BusinessDate;
-import com.pandora.server.services.BusinessException;
+import com.pandora.server.services.shared.BusinessDate;
+import com.pandora.server.services.shared.BusinessException;
 import com.pandora.server.services.JournalWriter;
 import com.pandora.server.services.PermissionEvaluator.UserFact;
 import com.pandora.server.services.UserService;

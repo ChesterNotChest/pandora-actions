@@ -1,9 +1,9 @@
 package com.pandora.server.tests;
 
-import com.pandora.server.services.ApiException;
-import com.pandora.server.services.BusinessException;
-import com.pandora.server.services.ErrorCode;
-import com.pandora.server.services.Paging;
+import com.pandora.server.services.shared.ApiException;
+import com.pandora.server.services.shared.BusinessException;
+import com.pandora.server.services.shared.ErrorCode;
+import com.pandora.server.services.shared.Paging;
 import com.pandora.server.services.UserModule.PasswordPolicy;
 import org.junit.jupiter.api.Test;
 

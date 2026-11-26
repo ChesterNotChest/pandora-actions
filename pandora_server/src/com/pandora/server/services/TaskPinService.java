@@ -1,5 +1,7 @@
 package com.pandora.server.services;
 
+import com.pandora.server.services.shared.ApiException;
+
 import com.pandora.server.services.UserModule.UserLifecycleLockPort;
 import com.pandora.server.repositories.TaskPinRepository;
 import com.pandora.server.repositories.TaskRepository;

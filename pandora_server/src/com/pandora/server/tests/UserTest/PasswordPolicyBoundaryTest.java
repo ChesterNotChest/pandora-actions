@@ -1,6 +1,6 @@
 package com.pandora.server.tests.UserTest;
 
-import com.pandora.server.services.BusinessException;
+import com.pandora.server.services.shared.BusinessException;
 import com.pandora.server.services.UserModule.PasswordPolicy;
 import org.junit.jupiter.api.Test;
 

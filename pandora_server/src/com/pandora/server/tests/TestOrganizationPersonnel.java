@@ -1,4 +1,6 @@
 package com.pandora.server.tests;
+
+import com.pandora.server.services.shared.BusinessException;
 import com.pandora.server.tests.UserTest.FakeUserDepartureRelations;
 
 

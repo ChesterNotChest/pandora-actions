@@ -15,7 +15,7 @@ import com.pandora.server.requests.TaskSummaryResponse;
 import com.pandora.server.schema.TaskPin;
 import com.pandora.server.schema.TaskStatus;
 import com.pandora.server.services.AdminAuditLogModule.AdminAuditRecorder;
-import com.pandora.server.services.BusinessTime;
+import com.pandora.server.services.shared.BusinessTime;
 import com.pandora.server.services.OrganizationHierarchy;
 import com.pandora.server.services.PermissionEvaluator;
 import com.pandora.server.services.PermissionService;
@@ -200,15 +200,15 @@ class TaskPinTest {
     @Test
     void authorizationAndValidation() throws Exception {
         long id = task("private", "IN_PROGRESS", 2, 1);
-        assertThrows(com.pandora.server.services.ApiException.class,
+        assertThrows(com.pandora.server.services.shared.ApiException.class,
                 () -> writer().setPinned(2, id, true));
         jdbc.update("UPDATE task SET department_id=11 WHERE id=?", id);
-        assertThrows(com.pandora.server.services.ApiException.class,
+        assertThrows(com.pandora.server.services.shared.ApiException.class,
                 () -> writer().setPinned(1, id, true));
         assertEquals(0, jdbc.queryForObject("SELECT COUNT(*) FROM task_pin", Integer.class));
 
         var auth = mock(PermissionService.class);
-        when(auth.currentActor(isNull())).thenThrow(com.pandora.server.services.ApiException.unauthenticated());
+        when(auth.currentActor(isNull())).thenThrow(com.pandora.server.services.shared.ApiException.unauthenticated());
         when(auth.currentActor("valid")).thenReturn(
                 new PermissionEvaluator.UserFact(1, com.pandora.server.schema.Role.EMPLOYEE));
         var service = mock(TaskPinService.class);

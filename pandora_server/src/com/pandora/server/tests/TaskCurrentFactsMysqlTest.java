@@ -4,7 +4,7 @@ import com.pandora.server.repositories.TaskRepository;
 import com.pandora.server.requests.TaskDetailResponse;
 import com.pandora.server.requests.TaskReviewRequest.ReviewDecision;
 import com.pandora.server.schema.Task;
-import com.pandora.server.services.ApiException;
+import com.pandora.server.services.shared.ApiException;
 import com.pandora.server.services.TaskNotificationService;
 import com.pandora.server.services.TaskPermission;
 import com.pandora.server.services.TaskService;
@@ -275,7 +275,7 @@ class TaskCurrentFactsMysqlTest {
         if (cause instanceof ApiException api) {
             return "CODE=" + api.getCode() + ":" + api.getMessage();
         }
-        if (cause instanceof com.pandora.server.services.BusinessException business) {
+        if (cause instanceof com.pandora.server.services.shared.BusinessException business) {
             return "CODE=" + business.code() + ":" + business.getMessage();
         }
         return cause.getClass().getSimpleName() + ":" + cause.getMessage();

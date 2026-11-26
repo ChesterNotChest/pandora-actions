@@ -5,7 +5,7 @@ import com.pandora.server.requests.CountResult;
 import com.pandora.server.requests.DepartmentDetail;
 import com.pandora.server.requests.DepartmentSummary;
 import com.pandora.server.requests.PageResult;
-import com.pandora.server.services.BusinessException;
+import com.pandora.server.services.shared.BusinessException;
 import com.pandora.server.services.DepartmentService;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;

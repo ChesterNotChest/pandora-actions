@@ -4,7 +4,7 @@ import com.pandora.server.ports.JournalReportPort;
 import com.pandora.server.requests.JournalSaveResult;
 import com.pandora.server.requests.JournalView;
 import com.pandora.server.schema.Role;
-import com.pandora.server.services.BusinessException;
+import com.pandora.server.services.shared.BusinessException;
 import com.pandora.server.services.JournalService;
 import com.pandora.server.services.JournalWriter;
 import com.pandora.server.services.PermissionEvaluator.UserFact;

@@ -1,4 +1,6 @@
-package com.pandora.server.services;
+package com.pandora.server.services.shared;
+
+import com.pandora.server.services.*;
 
 /**
  * 用户模块与报告模块使用的业务错误族。

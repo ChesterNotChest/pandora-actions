@@ -1,9 +1,9 @@
 package com.pandora.server.tests;
 
-import com.pandora.server.repositories.DailyItemRepository;
+import com.pandora.server.repositories.DailyItemRepository.DailyItemRepository;
 import com.pandora.server.requests.DailyItemCreateRequest;
 import com.pandora.server.requests.DailyItemView;
-import com.pandora.server.services.BusinessTime;
+import com.pandora.server.services.shared.BusinessTime;
 import com.pandora.server.services.DailyItemService;
 import jakarta.persistence.EntityManager;
 import org.junit.jupiter.api.BeforeEach;

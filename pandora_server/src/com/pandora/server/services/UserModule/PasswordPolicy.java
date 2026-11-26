@@ -2,7 +2,7 @@ package com.pandora.server.services.UserModule;
 
 
 
-import com.pandora.server.services.BusinessException;
+import com.pandora.server.services.shared.BusinessException;
 import java.nio.charset.StandardCharsets;
 import java.security.SecureRandom;
 

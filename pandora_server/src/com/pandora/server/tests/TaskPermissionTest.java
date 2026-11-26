@@ -353,7 +353,7 @@ public class TaskPermissionTest {
                         PermissionCriterion.stp)
                 .put(Role.EMPLOYEE, PermissionOperation.edit, PermissionResource.task,
                         PermissionCriterion.stp);
-        assertThrows(com.pandora.server.services.ApiException.class, () ->
+        assertThrows(com.pandora.server.services.shared.ApiException.class, () ->
                 stpFixture.service.create(TaskFixture.员工,
                         TaskFixture.createRequest("stp-create", TaskFixture.at(1),
                                 TaskFixture.at(5))));
@@ -361,7 +361,7 @@ public class TaskPermissionTest {
 
         TaskFixture missingFixture = new TaskFixture();
         missingFixture.criteria.clear();
-        assertThrows(com.pandora.server.services.ApiException.class, () ->
+        assertThrows(com.pandora.server.services.shared.ApiException.class, () ->
                 missingFixture.service.create(TaskFixture.员工,
                         TaskFixture.createRequest("missing-create", TaskFixture.at(1),
                                 TaskFixture.at(5))));

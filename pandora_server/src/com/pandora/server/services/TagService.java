@@ -1,4 +1,6 @@
 package com.pandora.server.services;
+
+import com.pandora.server.services.shared.BusinessException;
 import com.pandora.server.services.NotificationModule.OrganizationFactCorrection;
 
 import com.pandora.server.services.AdminAuditLogModule.AdminAuditRecorder;

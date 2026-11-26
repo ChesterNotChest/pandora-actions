@@ -3,7 +3,7 @@ package com.pandora.server.tests;
 import com.pandora.server.requests.JournalSaveResult;
 import com.pandora.server.requests.JournalSaveResult.GenerationResult;
 import com.pandora.server.schema.Role;
-import com.pandora.server.services.BusinessDate;
+import com.pandora.server.services.shared.BusinessDate;
 import com.pandora.server.services.JournalReader;
 import com.pandora.server.services.JournalService;
 import com.pandora.server.services.JournalWriter;
@@ -134,7 +134,7 @@ class JournalReportBoundaryTest {
             submissions.incrementAndGet();
             return new GenerationResult(true, GenerationResult.IN_PROGRESS, null, null);
         });
-        assertThrows(com.pandora.server.services.BusinessException.class,
+        assertThrows(com.pandora.server.services.shared.BusinessException.class,
                 () -> boundary.save(owner, owner.id(), dates.today(), "无效初始标签",
                         java.util.List.of(Long.MAX_VALUE)));
         assertEquals(0, submissions.get(), "写入失败不得投递报告");

@@ -11,7 +11,7 @@ import com.pandora.server.schema.User;
 import com.pandora.server.services.UserModule.AuthMetrics;
 import com.pandora.server.services.AuthService;
 import com.pandora.server.services.AuthSessionService;
-import com.pandora.server.services.BusinessException;
+import com.pandora.server.services.shared.BusinessException;
 import com.pandora.server.services.UserModule.LoginAttemptGuard;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;

@@ -9,16 +9,16 @@ import java.util.Optional;
 import java.util.UUID;
 
 import com.pandora.server.controller.TaskController;
-import com.pandora.server.repositories.AIReportAttemptRepository;
-import com.pandora.server.repositories.AIReportRepository;
+import com.pandora.server.repositories.AIReportRepository.AIReportAttemptRepository;
+import com.pandora.server.repositories.AIReportRepository.AIReportRepository;
 
 import com.pandora.server.repositories.AdminAuditLogRepository.BusinessAuditLogRepository;
 import com.pandora.server.repositories.CommentRepository.CommentRepository;
-import com.pandora.server.repositories.DailyItemRepository;
+import com.pandora.server.repositories.DailyItemRepository.DailyItemRepository;
 import com.pandora.server.repositories.DepartmentRepository;
-import com.pandora.server.repositories.GoalHomeRepository;
-import com.pandora.server.repositories.GoalHomeSlotRepository;
-import com.pandora.server.repositories.GoalRepository;
+import com.pandora.server.repositories.GoalRepository.GoalHomeRepository;
+import com.pandora.server.repositories.GoalRepository.GoalHomeSlotRepository;
+import com.pandora.server.repositories.GoalRepository.GoalRepository;
 import com.pandora.server.repositories.JournalRepository;
 import com.pandora.server.repositories.NotificationRepository.NotificationRepository;
 
@@ -457,9 +457,9 @@ class TaskSchemaContractTest {
         target.put("tag_target", List.of("schema/TagTarget.java",
                 "repositories/TagTargetRepository.java"));
         target.put("ai_report", List.of("schema/AIReport.java",
-                "repositories/AIReportRepository.java"));
+                "repositories/AIReportRepository/AIReportRepository.java"));
         target.put("ai_report_attempt", List.of("schema/AIReportAttempt.java",
-                "repositories/AIReportAttemptRepository.java"));
+                "repositories/AIReportRepository/AIReportAttemptRepository.java"));
         target.put("auth_session", List.of("schema/AuthSession.java",
                 "repositories/UserRepository/AuthSessionRepository.java"));
         target.put("business_audit_log", List.of("schema/BusinessAuditLog.java",
@@ -467,12 +467,12 @@ class TaskSchemaContractTest {
         target.put("comment", List.of("schema/Comment.java",
                 "repositories/CommentRepository/CommentRepository.java"));
         target.put("daily_item", List.of("schema/DailyItem.java",
-                "repositories/DailyItemRepository.java"));
-        target.put("goal", List.of("schema/Goal.java", "repositories/GoalRepository.java"));
+                "repositories/DailyItemRepository/DailyItemRepository.java"));
+        target.put("goal", List.of("schema/Goal.java", "repositories/GoalRepository/GoalRepository.java"));
         target.put("goal_home", List.of("schema/GoalHome.java",
-                "repositories/GoalHomeRepository.java"));
+                "repositories/GoalRepository/GoalHomeRepository.java"));
         target.put("goal_home_slot", List.of("schema/GoalHomeSlot.java",
-                "repositories/GoalHomeSlotRepository.java"));
+                "repositories/GoalRepository/GoalHomeSlotRepository.java"));
         target.put("journal", List.of("schema/Journal.java",
                 "repositories/JournalRepository.java"));
         target.put("role_permission", List.of("schema/RolePermission.java",

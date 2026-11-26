@@ -1,6 +1,6 @@
 package com.pandora.server.tests;
 
-import com.pandora.server.services.BusinessDate;
+import com.pandora.server.services.shared.BusinessDate;
 
 import java.time.Clock;
 import java.time.Instant;

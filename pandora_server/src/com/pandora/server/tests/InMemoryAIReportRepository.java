@@ -1,6 +1,6 @@
 package com.pandora.server.tests;
 
-import com.pandora.server.repositories.AIReportRepository;
+import com.pandora.server.repositories.AIReportRepository.AIReportRepository;
 import com.pandora.server.schema.AIReport;
 import com.pandora.server.schema.AccountStatus;
 

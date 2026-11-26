@@ -12,7 +12,7 @@ import com.pandora.server.schema.Role;
 import com.pandora.server.schema.Task;
 import com.pandora.server.schema.TaskStatus;
 import com.pandora.server.schema.TaskUser;
-import com.pandora.server.services.BusinessTime;
+import com.pandora.server.services.shared.BusinessTime;
 import com.pandora.server.services.OrganizationFacts;
 import com.pandora.server.services.OrganizationHierarchy;
 import com.pandora.server.services.PermissionCriteria;

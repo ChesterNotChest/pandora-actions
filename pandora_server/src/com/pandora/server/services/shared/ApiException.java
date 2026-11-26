@@ -1,4 +1,6 @@
-package com.pandora.server.services;
+package com.pandora.server.services.shared;
+
+import com.pandora.server.services.*;
 
 import java.io.Serial;
 import java.util.Map;

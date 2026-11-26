@@ -2,7 +2,7 @@ package com.pandora.server.tests;
 
 import com.pandora.server.requests.ReportContent;
 import com.pandora.server.services.AiSchemas;
-import com.pandora.server.services.BusinessException;
+import com.pandora.server.services.shared.BusinessException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import tools.jackson.databind.JsonNode;

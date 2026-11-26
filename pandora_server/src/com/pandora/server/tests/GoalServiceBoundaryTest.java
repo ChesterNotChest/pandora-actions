@@ -1,8 +1,8 @@
 package com.pandora.server.tests;
 
-import com.pandora.server.repositories.GoalHomeRepository;
-import com.pandora.server.repositories.GoalHomeSlotRepository;
-import com.pandora.server.repositories.GoalRepository;
+import com.pandora.server.repositories.GoalRepository.GoalHomeRepository;
+import com.pandora.server.repositories.GoalRepository.GoalHomeSlotRepository;
+import com.pandora.server.repositories.GoalRepository.GoalRepository;
 import com.pandora.server.requests.GoalHomeView;
 import com.pandora.server.schema.Goal;
 import com.pandora.server.schema.GoalHome;
@@ -12,7 +12,7 @@ import com.pandora.server.schema.PermissionOperation;
 import com.pandora.server.schema.PermissionResource;
 import com.pandora.server.schema.Role;
 import com.pandora.server.services.AdminAuditLogModule.AdminAuditRecorder;
-import com.pandora.server.services.BusinessException;
+import com.pandora.server.services.shared.BusinessException;
 import com.pandora.server.services.GoalService;
 import com.pandora.server.services.PermissionEvaluator;
 import com.pandora.server.services.PermissionService;

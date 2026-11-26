@@ -22,7 +22,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import com.pandora.server.requests.CommentWrite;
 import com.pandora.server.schema.Role;
 import com.pandora.server.schema.TargetType;
-import com.pandora.server.services.BusinessDate;
+import com.pandora.server.services.shared.BusinessDate;
 import com.pandora.server.services.CommentService;
 import com.pandora.server.services.JournalWriter;
 

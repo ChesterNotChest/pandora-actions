@@ -5,8 +5,8 @@ import com.pandora.server.tests.TaskFixture;
 
 import com.pandora.server.services.AdminAuditLogModule.AuditActorFactsPort;
 import com.pandora.server.schema.Role;
-import com.pandora.server.services.ApiException;
-import com.pandora.server.services.ErrorCode;
+import com.pandora.server.services.shared.ApiException;
+import com.pandora.server.services.shared.ErrorCode;
 import com.pandora.server.services.TaskService;
 import java.util.List;
 import java.util.Optional;

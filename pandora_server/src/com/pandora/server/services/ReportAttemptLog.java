@@ -1,6 +1,6 @@
 package com.pandora.server.services;
 
-import com.pandora.server.repositories.AIReportAttemptRepository;
+import com.pandora.server.repositories.AIReportRepository.AIReportAttemptRepository;
 import com.pandora.server.requests.AIReportDtos.GenerationAttempt;
 import com.pandora.server.requests.AIReportDtos.GenerationOutcome;
 import com.pandora.server.schema.AIReportAttempt;

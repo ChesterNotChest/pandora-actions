@@ -20,7 +20,7 @@ import com.pandora.server.schema.Role;
 import com.pandora.server.services.PermissionEvaluator;
 import com.pandora.server.schema.TargetType;
 import com.pandora.server.services.AuthService;
-import com.pandora.server.services.BusinessDate;
+import com.pandora.server.services.shared.BusinessDate;
 import com.pandora.server.services.CommentService;
 import com.pandora.server.services.DepartmentService;
 import com.pandora.server.services.GoalService;

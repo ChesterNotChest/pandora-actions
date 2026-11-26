@@ -1,5 +1,7 @@
 package com.pandora.server.services;
 
+import com.pandora.server.services.shared.BusinessException;
+
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;

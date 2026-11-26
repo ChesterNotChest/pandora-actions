@@ -1,8 +1,8 @@
 package com.pandora.server.services.AdminAuditLogModule;
 
-import com.pandora.server.services.ApiException;
+import com.pandora.server.services.shared.ApiException;
 import com.pandora.server.services.AuditFailureService;
-import com.pandora.server.services.BusinessException;
+import com.pandora.server.services.shared.BusinessException;
 import com.pandora.server.services.TaskRestoreContext;
 import com.pandora.server.services.TaskVersionRecorder;
 

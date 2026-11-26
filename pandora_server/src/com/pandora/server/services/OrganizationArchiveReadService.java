@@ -1,5 +1,7 @@
 package com.pandora.server.services;
 
+import com.pandora.server.services.shared.ApiException;
+
 import com.pandora.server.repositories.DepartmentRepository;
 import com.pandora.server.repositories.TeamRepository;
 import com.pandora.server.requests.*;

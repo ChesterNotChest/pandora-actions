@@ -1,5 +1,7 @@
 package com.pandora.server.services;
 
+import com.pandora.server.services.shared.BusinessException;
+
 import com.pandora.server.schema.Role;
 import com.pandora.server.services.PermissionEvaluator.UserFact;
 import org.springframework.stereotype.Component;

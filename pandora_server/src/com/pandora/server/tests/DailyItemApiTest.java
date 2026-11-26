@@ -7,7 +7,7 @@ import com.pandora.server.requests.DailyItemCreateRequest;
 import com.pandora.server.requests.DailyItemEditRequest;
 import com.pandora.server.requests.DailyItemView;
 import com.pandora.server.schema.Role;
-import com.pandora.server.services.ApiException;
+import com.pandora.server.services.shared.ApiException;
 import com.pandora.server.services.DailyItemService;
 import com.pandora.server.services.PermissionEvaluator.UserFact;
 import com.pandora.server.services.PermissionService;

@@ -3,7 +3,7 @@ package com.pandora.server.tests;
 import com.pandora.server.controller.ApiTimeJsonConfig;
 import com.pandora.server.controller.HolidayCalendarController;
 import com.pandora.server.schema.Role;
-import com.pandora.server.services.ApiException;
+import com.pandora.server.services.shared.ApiException;
 import com.pandora.server.services.PermissionEvaluator.UserFact;
 import com.pandora.server.services.PermissionService;
 import com.pandora.server.services.holiday.HolidayCalendarCoverage;

@@ -1,4 +1,6 @@
-package com.pandora.server.services;
+package com.pandora.server.services.shared;
+
+import com.pandora.server.services.*;
 
 /**
  * 分页参数的口径，只写一份。

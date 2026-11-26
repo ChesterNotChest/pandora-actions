@@ -1,14 +1,14 @@
 package com.pandora.server.tests;
 
-import com.pandora.server.repositories.DailyItemRepository;
+import com.pandora.server.repositories.DailyItemRepository.DailyItemRepository;
 import com.pandora.server.requests.DailyItemCreateRequest;
 import com.pandora.server.requests.DailyItemEditRequest;
 import com.pandora.server.requests.DailyItemView;
 import com.pandora.server.schema.DailyItem;
-import com.pandora.server.services.ApiException;
-import com.pandora.server.services.BusinessTime;
+import com.pandora.server.services.shared.ApiException;
+import com.pandora.server.services.shared.BusinessTime;
 import com.pandora.server.services.DailyItemService;
-import com.pandora.server.services.ErrorCode;
+import com.pandora.server.services.shared.ErrorCode;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.function.Executable;

@@ -1,4 +1,6 @@
-package com.pandora.server.repositories;
+package com.pandora.server.repositories.AIReportRepository;
+
+import com.pandora.server.repositories.*;
 
 import com.pandora.server.schema.AIReport;
 import com.pandora.server.schema.AccountStatus;
