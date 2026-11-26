@@ -14,8 +14,8 @@ import 'runtime_scope.dart';
 
 /// 入口启动流程：绑定、路由策略、运行时信息、会话控制器。
 ///
-/// 刻意保持"零业务请求"：启动只读取本机会话记录（本地安全存储），
-/// 不预取组织、人员、任务等登录后页面的数据（见
+/// 本层只恢复本机会话记录并确认凭据，
+/// 不读取业务数据；员工端开屏可在校验成功后加载首页（见
 /// frontend--client-entrypoints「管理端以发布构建加载当前页面所需资源」）。
 class ClientBootstrap {
   const ClientBootstrap._();
@@ -69,28 +69,35 @@ class ClientBootstrap {
       clock: clock,
     );
 
+    final validation = Completer<AuthValidationOutcome?>();
     final handle = RuntimeHandle(
       info: info,
       authRepository: repository,
       businessApiConnected: repository is BackendAuthRepository,
       session: session,
       sessionStore: store,
+      initialSessionValidation: validation.future,
     );
     if (restoreSessionOnStart) {
-      // 不阻塞首帧：登录页必须尽快可用；恢复完成后由 refreshListenable 重新判定。
-      unawaited(
-        session.restore().then((_) {
+      // 恢复和校验不阻塞首帧；开屏只在明确校验成功后预加载首页。
+      unawaited(() async {
+        try {
+          await session.restore();
           if (endpoint != ClientEndpoint.field ||
               !confirmRestoredFieldSession ||
               !session.isSignedIn ||
               repository is UnavailableAuthRepository) {
+            validation.complete(null);
             return;
           }
-          // 确认成功会把顺延后的 expiresAt 写回安全存储；服务端已撤销或
-          // 过期时由控制器清除本机会话并回到登录页。不能把失败伪造成登录。
-          unawaited(session.validateSession());
-        }),
-      );
+          validation.complete(await session.validateSession());
+        } on Object {
+          // 无明确校验成功即不预加载，原会话控制器负责错误与登录态。
+          validation.complete(null);
+        }
+      }());
+    } else {
+      validation.complete(null);
     }
     return handle;
   }

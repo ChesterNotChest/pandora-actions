@@ -24,10 +24,51 @@ Spec: [spec.md](spec.md)
 #### Scenario: 员工端启动先显示开屏并至少停留三秒
 
 - Test/check:
-  - [X] `pandora_actions/test/field/splash/field_splash_screen_test.dart::展示品牌与准备提示`
-  - [X] `pandora_actions/test/field/splash/field_splash_screen_test.dart::刚进入时还剩完整时长`
-  - [X] `pandora_actions/test/entrypoints_test.dart::员工端入口 main() 先显示开屏，再渲染员工端界面`
-- Assertion scope: 开屏先于 FieldApp 出现，2.5 秒时仍未切换，满 3 秒后才渲染 FieldApp；最短停留按时间差补齐，品牌与「正在准备…」文案可见。
+  - [X] pandora_actions/test/entrypoints_test.dart::员工端入口 main() 先显示开屏，再渲染员工端界面
+  - [X] pandora_actions/test/field/splash/field_splash_screen_test.dart::刚进入时还剩完整时长
+  - [X] pandora_actions/test/field/splash/field_splash_screen_test.dart::已停留一部分时按剩余补齐
+- Assertion scope: 启动先显示开屏，推进约2.5秒仍无FieldApp，约3.04秒后渲染FieldApp；剩余停留按时间差补齐。
+
+#### Scenario: 校验成功才预加载首页首屏
+
+- Test/check:
+  - [X] pandora_actions/test/field/splash/field_home_preload_test.dart::服务端确认之前不读业务，确认后开屏内预加载，进入首页不重复请求
+  - [X] pandora_actions/test/field/splash/field_home_preload_test.dart::开屏并行启动首屏四项，首页首次读取复用，刷新重新请求
+  - [X] pandora_actions/test/field/splash/field_home_preload_test.dart::首屏请求未完成时复用同一在途结果
+- Assertion scope: 校验前业务读取为零、只校验一次；成功后开屏内发起公司目标、公司任务、每日事项当前及相邻月份、未读数，真实首页首次读取复用；刷新重读。
+
+#### Scenario: 未登录或未确认不预加载
+
+- Test/check:
+  - [X] pandora_actions/test/field/splash/field_home_preload_test.dart::未登录只展示开屏，不创建业务数据源
+  - [X] pandora_actions/test/field/splash/field_home_preload_test.dart::会话校验未通过不预加载 rejected=false
+  - [X] pandora_actions/test/field/splash/field_home_preload_test.dart::会话校验未通过不预加载 rejected=true
+  - [X] pandora_actions/test/field/splash/field_home_preload_test.dart::校验返回前换账号，旧校验不能触发任何预加载
+- Assertion scope: 未登录不创建业务源且不校验；拒绝、无法确认与旧校验迟到时，开屏内不发首屏或未读请求。
+
+#### Scenario: 预加载失败或未完成不阻塞进入
+
+- Test/check:
+  - [X] pandora_actions/test/field/splash/field_home_preload_test.dart::首屏读取失败或迟迟未返回均不延长开屏 stalled=false
+  - [X] pandora_actions/test/field/splash/field_home_preload_test.dart::首屏读取失败或迟迟未返回均不延长开屏 stalled=true
+  - [X] pandora_actions/test/field/splash/field_home_preload_test.dart::预加载失败留给首页区域，重试走真实仓库
+- Assertion scope: 失败与未返回两种输入均在开屏结束后进入FieldApp，公司目标不重复请求；错误交给原区域，重试重新访问仓库；卸载后的迟到结果无异常。
+
+#### Scenario: 会话变化隔离预加载
+
+- Test/check:
+  - [X] pandora_actions/test/field/splash/field_home_preload_test.dart::开屏期间换账号丢弃原账号预加载
+  - [X] pandora_actions/test/field/splash/field_home_preload_test.dart::每日事项写入与通知变动使未领取的首屏快照失效
+  - [X] pandora_actions/test/field/splash/field_home_preload_test.dart::跨月进入首页按新月份读取
+- Assertion scope: A预加载后退出并登录B，首页只展示B的数据且不复用A源；事项写入、通知变更使旧快照失效；新月份使用相应范围读取。
+
+#### Scenario: 卡通开屏与减少动态效果
+
+- Test/check:
+  - [X] pandora_actions/test/field/splash/field_splash_screen_test.dart::展示品牌与准备提示
+  - [X] pandora_actions/test/field/splash/field_splash_screen_test.dart::卡通动画播放后收敛，减少动态效果时不启动动画
+  - [X] pandora_actions/test/field/splash/field_splash_screen_test.dart::小屏大字号保留品牌与准备提示且无布局溢出
+- Assertion scope: 品牌、准备提示及说明文案可见；正常动画启动并有限收敛，减少动态效果时无运行中动画；320×568、1.6倍文字无布局异常。
 
 ### Requirement: 两套产物独立构建
 
@@ -102,7 +143,7 @@ Spec: [spec.md](spec.md)
   - [X] `pandora_actions/test/core/runtime/client_bootstrap_test.dart::启动不发起任何后端请求，只读取本机会话`
   - [X] `pandora_actions/test/core/auth/shared_login_page_test.dart::渲染与输入期间不发起任何后端请求`
   - [X] `pandora_actions/test/entrypoints_test.dart::文字层级全部映射内嵌中文字体（避免公网字体回退请求）`
-- Assertion scope: 引导脚本固定本地 canvaskit、使用构建占位符且不引用外部域名；启动只读本机会话，不预取组织/人员/任务数据；登录渲染与输入不发后端请求；文本层级全部映射 NotoSansSC。
+- Assertion scope: 引导脚本固定本地 canvaskit、使用构建占位符且不引用外部域名；共享启动层只恢复和确认会话，员工端开屏经明确校验后按本规格预加载首页；登录渲染与输入不发后端请求；文本层级全部映射 NotoSansSC。
 - Coverage note: 没有在最终 release 产物上记录真实网络瀑布，因此“加载所选引擎、不请求备用引擎/重复字体”的请求级证据仍是缺口；现有测试只证明静态配置与启动行为。
 
 ### Requirement: 管理端首屏静态资源传输具有明确预算

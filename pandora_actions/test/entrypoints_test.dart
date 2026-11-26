@@ -111,7 +111,12 @@ void main() {
 
       // 开屏先于应用出现，且至少停留 3 秒；逐帧推进避免动画时间跳变。
       expect(find.byType(FieldSplashScreen), findsOneWidget);
-      for (var i = 0; i < 190; i++) {
+      for (var i = 0; i < 156; i++) {
+        await tester.pump(const Duration(milliseconds: 16));
+      }
+      expect(find.byType(FieldSplashScreen), findsOneWidget);
+      expect(find.byType(FieldApp), findsNothing);
+      for (var i = 0; i < 34; i++) {
         await tester.pump(const Duration(milliseconds: 16));
       }
       expect(find.byType(FieldApp), findsOneWidget);
