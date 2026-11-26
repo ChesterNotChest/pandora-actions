@@ -1,7 +1,6 @@
 package com.pandora.server.services.UserModule;
 
 import com.pandora.server.services.UserModule.CurrentActorPort;
-import com.pandora.server.services.AuthService;
 import org.springframework.stereotype.Component;
 
 /**
@@ -14,9 +13,9 @@ import org.springframework.stereotype.Component;
 @Component
 public class SessionCurrentActor implements CurrentActorPort {
 
-    private final AuthService auth;
+    private final AuthOperations auth;
 
-    public SessionCurrentActor(AuthService auth) {
+    public SessionCurrentActor(AuthOperations auth) {
         this.auth = auth;
     }
 

@@ -1,27 +1,21 @@
 package com.pandora.server.services;
 
-
-import com.pandora.server.services.UserModule.SessionRevocation;
 import com.pandora.server.repositories.AuthSessionRepository;
+import com.pandora.server.requests.AuthDtos;
 import com.pandora.server.schema.AuthChannel;
 import com.pandora.server.schema.AuthSession;
+import com.pandora.server.services.UserModule.AuthOperations;
+import com.pandora.server.services.UserModule.AuthSessionOperations;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
 
-import java.nio.charset.StandardCharsets;
-import java.security.MessageDigest;
-import java.security.NoSuchAlgorithmException;
-import java.security.SecureRandom;
 import java.time.Clock;
-import java.time.Duration;
-import java.time.Instant;
-import java.util.Base64;
-import java.util.HexFormat;
 import java.util.Optional;
-import java.util.regex.Pattern;
 
 /**
  * 会话凭据的签发、解析、刷新与撤销。
@@ -44,33 +38,43 @@ import java.util.regex.Pattern;
  * <p>刷新只签发新的访问记录，不改变刷新凭据本身，也不会让已撤销的会话恢复；
  * 退出时同一刷新凭据下的全部访问记录一并撤销。改造前签发、没有刷新摘要的
  * 历史会话不能刷新，过期后仍按未认证处理。
+ *
+ * <p>本类是公开 Service 门面：保留原入口与事务属性；业务实现位于
+ * {@link AuthSessionOperations}（{@code services.UserModule} 包），它同时是
+ * 生产 {@code SessionRevocation} 的唯一实现。本类另承载刷新的代理事务
+ * {@link #executeRefresh}，供 {@code AuthService.refresh} 在事务提交后才抛
+ * 统一拒绝异常。
  */
 @Service
-public class AuthSessionService implements SessionRevocation {
+public class AuthSessionService {
 
-    private static final int TOKEN_BYTES = 32;
-    private static final Pattern TOKEN_PATTERN = Pattern.compile("[A-Za-z0-9_-]{43}");
-    private static final String BEARER_PREFIX = "Bearer ";
+    /** 会话实现；包内可见，供 {@code AuthService} 遗留构造器回接。 */
+    final AuthSessionOperations operations;
 
-    private final AuthSessionRepository sessions;
-    private final Clock clock;
-    private final Duration accessTtl;
-    private final SecureRandom random = new SecureRandom();
+    /** 刷新事务内逻辑；由 {@code AuthService} 遗留构造器回接或生产装配注入。 */
+    AuthOperations authOperations;
+
+    private final PlatformTransactionManager transactionManager;
 
     /**
-     * 生产/单测构造器：访问与刷新凭据都由唯一 auth_session 仓储提供。
+     * 门面注入真实实现对象与刷新事务内逻辑；事务管理器为空时
+     * {@link #executeRefresh} 直接执行（既有直接构造测试路径）。
      */
     @Autowired
-    public AuthSessionService(
-            AuthSessionRepository sessions,
-            Clock clock,
-            @Value("${pandora.auth.session-seconds:28800}") long sessionSeconds) {
-        if (sessionSeconds <= 0) {
-            throw new IllegalArgumentException("会话有效期必须为正数");
-        }
-        this.sessions = sessions;
-        this.clock = clock;
-        this.accessTtl = Duration.ofSeconds(sessionSeconds);
+    public AuthSessionService(AuthSessionOperations operations,
+                              AuthOperations authOperations,
+                              PlatformTransactionManager transactionManager) {
+        this.operations = operations;
+        this.authOperations = authOperations;
+        this.transactionManager = transactionManager;
+    }
+
+    /**
+     * 既有直接构造测试兼容：仓储 + 时钟 + 有效期直接组装会话实现。
+     * 刷新事务内逻辑由 {@code AuthService} 的遗留构造器回接。
+     */
+    public AuthSessionService(AuthSessionRepository sessions, Clock clock, long sessionSeconds) {
+        this(new AuthSessionOperations(sessions, clock, sessionSeconds), null, null);
     }
 
     /**
@@ -85,21 +89,7 @@ public class AuthSessionService implements SessionRevocation {
      */
     @Transactional
     public IssuedSession issue(long userId, AuthChannel channel) {
-        String token = newToken();
-        String tokenDigest = digest(token);
-        String refreshToken = channel == AuthChannel.FIELD ? newToken() : null;
-        String refreshDigest = refreshToken == null ? null : digest(refreshToken);
-
-        Instant now = Instant.now(clock);
-        AuthSession session = new AuthSession(
-                tokenDigest,
-                userId,
-                channel,
-                now,
-                now.plus(accessTtl),
-                refreshDigest);
-        sessions.save(session);
-        return new IssuedSession(token, refreshToken, session);
+        return operations.issue(userId, channel);
     }
 
     /**
@@ -112,34 +102,7 @@ public class AuthSessionService implements SessionRevocation {
      */
     @Transactional(readOnly = true)
     public Optional<AuthSession> resolve(String authorization) {
-        return rawToken(authorization)
-                .map(AuthSessionService::digest)
-                .flatMap(sessions::findById)
-                .filter(session -> session.usableAt(Instant.now(clock)))
-                .filter(this::familyNotRevoked);
-    }
-
-    /**
-     * 长期会话的任一记录被撤销后，同族访问凭据都不得继续使用。
-     *
-     * <p>退出按刷新凭据批量撤销，并用家族锚点兜底并发刷新：刷新可能插入
-     * 一条晚于批量更新的访问记录，但只要锚点已撤销，这里仍会拒绝它。
-     */
-    private boolean familyNotRevoked(AuthSession session) {
-        if (session.getRefreshDigest() == null) {
-            return true;
-        }
-        return !familyRevoked(session.getRefreshDigest());
-    }
-
-    /**
-     * 同一刷新凭据下是否已有任意记录被撤销。
-     *
-     * <p>这是防“撤销后复活”的最终判据：即使退出/停用的批量更新漏掉并发
-     * 刷新刚插入的行，只要家族中任何一行已撤销，刷新与后续访问都不能继续。
-     */
-    private boolean familyRevoked(String refreshDigest) {
-        return sessions.existsByRefreshDigestAndRevokedTrue(refreshDigest);
+        return operations.resolve(authorization);
     }
 
     /**
@@ -159,50 +122,7 @@ public class AuthSessionService implements SessionRevocation {
      */
     @Transactional(isolation = Isolation.READ_COMMITTED)
     public Optional<IssuedSession> refresh(String authorization) {
-        Optional<String> raw = rawToken(authorization);
-        if (raw.isEmpty()) {
-            return Optional.empty();
-        }
-        String refreshToken = raw.get();
-        String refreshDigest = digest(refreshToken);
-        if (familyRevoked(refreshDigest)) {
-            return Optional.empty();
-        }
-        Optional<AuthSession> anchor =
-                sessions.findFirstByRefreshDigestOrderByIssuedAtAscTokenDigestAsc(refreshDigest);
-        return anchor
-                .filter(previous -> previous.getChannel() == AuthChannel.FIELD)
-                .filter(previous -> !previous.isRevoked())
-                .filter(previous -> !familyRevoked(refreshDigest))
-                .map(previous -> {
-                    IssuedSession issued =
-                            issueRefreshed(previous, refreshToken, refreshDigest);
-                    // 检查与签发之间若退出/停用已提交，撤回本次刚签发的
-                    // 访问记录，绝不把撤销后的长期会话交给客户端。
-                    if (familyRevoked(refreshDigest)) {
-                        sessions.revoke(issued.session().getTokenDigest());
-                        return null;
-                    }
-                    return issued;
-                });
-    }
-
-    private IssuedSession issueRefreshed(
-            AuthSession previous,
-            String refreshToken,
-            String refreshDigest) {
-        Instant now = Instant.now(clock);
-        String nextToken = newToken();
-        String nextDigest = digest(nextToken);
-        AuthSession next = new AuthSession(
-                nextDigest,
-                previous.getUserId(),
-                AuthChannel.FIELD,
-                now,
-                now.plus(accessTtl),
-                refreshDigest);
-        sessions.save(next);
-        return new IssuedSession(nextToken, refreshToken, next);
+        return operations.refresh(authorization);
     }
 
     /**
@@ -216,60 +136,46 @@ public class AuthSessionService implements SessionRevocation {
      */
     @Transactional
     public boolean revoke(String authorization) {
-        Optional<String> digest = rawToken(authorization).map(AuthSessionService::digest);
-        if (digest.isEmpty()) {
-            return false;
-        }
-        Optional<AuthSession> current = sessions.findById(digest.get());
-        if (current.isPresent() && current.get().getRefreshDigest() != null) {
-            String refreshDigest = current.get().getRefreshDigest();
-            if (sessions.revokeFamily(refreshDigest) > 0) {
-                return true;
-            }
-        }
-        return sessions.revoke(digest.get()) > 0;
+        return operations.revoke(authorization);
     }
 
     /**
      * 撤销某用户的全部可用会话。改密、重置与停用都经这一条；员工端的
      * 长期刷新凭据也随所在行一起撤销。
      */
-    @Override
     @Transactional
     public void revokeAllOf(long userId) {
-        sessions.revokeAllOf(userId);
+        operations.revokeAllOf(userId);
+    }
+
+    /**
+     * 刷新的代理事务入口：REQUIRED、READ_COMMITTED，事务提交/回滚完成后
+     * 才把结果（含拒绝决策）交还调用方。
+     *
+     * <p>{@code AuthService.refresh} 据此在事务结束后才抛统一拒绝异常，
+     * 保证停用账号的防御性撤销不随拒绝异常回滚。没有事务管理器时直接执行
+     * 同一业务顺序（既有直接构造测试路径，行为不变）。
+     *
+     * @param authorization 携带刷新凭据的原始 {@code Authorization} 头
+     */
+    public RefreshOutcome executeRefresh(String authorization) {
+        if (transactionManager == null) {
+            return authOperations.refreshInTransaction(authorization);
+        }
+        TransactionTemplate transaction = new TransactionTemplate(transactionManager);
+        transaction.setIsolationLevel(TransactionDefinition.ISOLATION_READ_COMMITTED);
+        return transaction.execute(status -> authOperations.refreshInTransaction(authorization));
     }
 
     /**
      * 令牌摘要。只对摘要落库与比对，明文不留存。
      */
     public static String digest(String token) {
-        try {
-            byte[] bytes = MessageDigest.getInstance("SHA-256")
-                    .digest(token.getBytes(StandardCharsets.UTF_8));
-            return HexFormat.of().formatHex(bytes);
-        } catch (NoSuchAlgorithmException impossible) {
-            throw new IllegalStateException("SHA-256 不可用", impossible);
-        }
-    }
-
-    private String newToken() {
-        byte[] bytes = new byte[TOKEN_BYTES];
-        random.nextBytes(bytes);
-        return Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
+        return AuthSessionOperations.digest(token);
     }
 
     static Optional<String> rawToken(String authorization) {
-        if (authorization == null) {
-            return Optional.empty();
-        }
-        String value = authorization.trim();
-        if (value.length() <= BEARER_PREFIX.length()
-                || !value.regionMatches(true, 0, BEARER_PREFIX, 0, BEARER_PREFIX.length())) {
-            return Optional.empty();
-        }
-        String token = value.substring(BEARER_PREFIX.length()).trim();
-        return TOKEN_PATTERN.matcher(token).matches() ? Optional.of(token) : Optional.empty();
+        return AuthSessionOperations.rawToken(authorization);
     }
 
     /**
@@ -288,6 +194,23 @@ public class AuthSessionService implements SessionRevocation {
                     + ", expiresAt=" + (session == null ? null : session.getExpiresAt())
                     + ", refreshable=" + (refreshToken != null)
                     + ", token=<redacted>, refreshToken=<redacted>)";
+        }
+    }
+
+    /**
+     * 刷新事务的结果：成功载荷或已审定的拒绝决策。
+     *
+     * @param result  刷新成功后的登录结果；拒绝时为空
+     * @param failure 统一拒绝异常；成功时为空
+     */
+    public record RefreshOutcome(AuthDtos.LoginResult result, BusinessException failure) {
+
+        public static RefreshOutcome accepted(AuthDtos.LoginResult result) {
+            return new RefreshOutcome(result, null);
+        }
+
+        public static RefreshOutcome rejected(BusinessException failure) {
+            return new RefreshOutcome(null, failure);
         }
     }
 }
