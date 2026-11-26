@@ -79,6 +79,7 @@ class FieldApp extends StatefulWidget {
     this.slots = const FieldPageSlots(),
     this.dataSources,
     this.dataSourcesFactory,
+    this.backendDependenciesFactory,
     this.visualStyle,
   });
 
@@ -94,6 +95,10 @@ class FieldApp extends StatefulWidget {
   /// 测试/嵌入方按运行时构造适配器集合的工厂。生产省略，使用共享
   /// `BackendApi` 的默认装配；每次登录会话变更都会重新调用。
   final FieldDataSources Function(RuntimeHandle runtime)? dataSourcesFactory;
+
+  /// 开屏移交当前会话已预加载的数据源；创建后由本应用负责销毁。
+  final FieldBackendDependencies? Function(RuntimeHandle runtime)?
+  backendDependenciesFactory;
 
   @override
   State<FieldApp> createState() => _FieldAppState();
@@ -185,7 +190,9 @@ class _FieldAppState extends State<FieldApp> {
     } else if (widget.dataSourcesFactory != null && _runtime != null) {
       _dataSources = widget.dataSourcesFactory!(_runtime!);
     } else if (_runtime != null) {
-      _backendDependencies = FieldBackendDependencies.tryCreate(_runtime!);
+      _backendDependencies =
+          widget.backendDependenciesFactory?.call(_runtime!) ??
+          FieldBackendDependencies.tryCreate(_runtime!);
       _dataSources = _backendDependencies?.dataSources;
     }
     _router = _buildRouter(_session!);
