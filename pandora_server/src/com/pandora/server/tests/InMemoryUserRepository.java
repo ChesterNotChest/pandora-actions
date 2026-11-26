@@ -52,6 +52,17 @@ class InMemoryUserRepository implements UserRepository {
     }
 
     @Override
+    public Optional<com.pandora.server.repositories.UserRepository.ScalarRecord> findFreshIdentity(
+            long id, AccountStatus status) {
+        User user = byId.get(id);
+        if (user == null || user.getStatus() != status) {
+            return Optional.empty();
+        }
+        return Optional.of(new com.pandora.server.repositories.UserRepository.ScalarRecord(
+                user.getId(), user.getPosition()));
+    }
+
+    @Override
     public Optional<Integer> effectiveTeamIdInDepartment(Long userId, Integer departmentId) {
         throw new UnsupportedOperationException("Use the real repository with organization fixtures for effective membership");
     }

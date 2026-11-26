@@ -278,6 +278,20 @@ public interface UserRepository extends LogicalRepository<User, Long> {
         return false;
     }
 
+    /**
+     * 标量身份投影当前读：只取标识与职位，绕过持久化上下文里可能仍存活的
+     * 旧 {@code User} entity 快照（一级缓存可能返回锁前快照）。
+     *
+     * <p>EntityManager 标量查询原语收拢到本仓储；在取得用户行锁后复核
+     * 创建人/操作者等场景使用，不能用 {@code findById} 的重复调用代替。
+     *
+     * @param id     用户标识
+     * @param status 期望的账号状态（当前读复核只认在岗）
+     */
+    @Query("select new com.pandora.server.repositories.UserRepository.ScalarRecord(u.id, u.position) "
+            + "from User u where u.id = :id and u.status = :status")
+    Optional<ScalarRecord> findFreshIdentity(@Param("id") long id, @Param("status") AccountStatus status);
+
     /** 延迟初始化的哑散列值：只在第一次需要时算，不拖慢启动。 */
     final class DummyHash {
 

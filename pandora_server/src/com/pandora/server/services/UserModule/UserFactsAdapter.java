@@ -71,27 +71,15 @@ public class UserFactsAdapter implements UserFactsPort {
      *
      * <p>JournalWriter 在取得创建人用户锁后调用本方法复核创建人/操作者；不能用
      * 同一个 {@code UserRepository.findById} 的重复调用代替，因为一级缓存可能
-     * 返回锁前快照。
+     * 返回锁前快照。标量查询原语收拢在 {@code UserRepository.findFreshIdentity}。
      */
     @Override
     public Optional<UserFact> findFresh(long id) {
         if (entityManager == null) {
             return find(id);
         }
-        List<Object[]> rows = entityManager.createQuery(
-                        "select u.id, u.position from User u "
-                                + "where u.id = :id and u.status = :status", Object[].class)
-                .setParameter("id", id)
-                .setParameter("status", AccountStatus.ENABLED)
-                .getResultList();
-        if (rows.isEmpty()) {
-            return Optional.empty();
-        }
-        Object[] row = rows.get(0);
-        Object position = row[1];
-        Position parsed = position instanceof Position value ? value
-                : Position.ofLabel(String.valueOf(position));
-        return Optional.of(new UserFact((Long) row[0], parsed.role()));
+        return users.findFreshIdentity(id, AccountStatus.ENABLED)
+                .map(row -> new UserFact(row.id(), row.position().role()));
     }
 
     @Override
