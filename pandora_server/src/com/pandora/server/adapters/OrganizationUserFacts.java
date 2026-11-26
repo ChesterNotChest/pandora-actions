@@ -1,7 +1,7 @@
 package com.pandora.server.adapters;
-import com.pandora.server.ports.UserFactsPort;
-import com.pandora.server.ports.UserNamesPort;
-import com.pandora.server.services.UserFacts;
+import com.pandora.server.services.UserModule.UserFactsPort;
+import com.pandora.server.services.UserModule.UserNamesPort;
+import com.pandora.server.services.UserModule.UserFacts;
 import com.pandora.server.services.PermissionEvaluator.UserFact;
 import org.springframework.stereotype.Component;
 import java.util.Collection;

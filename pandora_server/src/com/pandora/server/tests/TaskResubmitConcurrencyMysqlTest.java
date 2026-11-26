@@ -1,6 +1,6 @@
 package com.pandora.server.tests;
 
-import com.pandora.server.repositories.UserRepository;
+import com.pandora.server.repositories.UserRepository.UserRepository;
 import com.pandora.server.schema.Position;
 import com.pandora.server.schema.User;
 import org.junit.jupiter.api.AfterEach;

@@ -7,7 +7,7 @@ import com.pandora.server.schema.AuditAction;
 import com.pandora.server.schema.AuditTargetType;
 import com.pandora.server.schema.Role;
 import com.pandora.server.services.AuditLogService;
-import com.pandora.server.services.AuthMetrics;
+import com.pandora.server.services.UserModule.AuthMetrics;
 import com.pandora.server.services.PermissionEvaluator.UserFact;
 import com.pandora.server.services.PermissionService;
 import org.junit.jupiter.api.Test;

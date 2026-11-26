@@ -1,8 +1,8 @@
 package com.pandora.server.tests;
 
-import com.pandora.server.adapters.UserFactsAdapter;
+import com.pandora.server.services.UserModule.UserFactsAdapter;
 import com.pandora.server.repositories.RolePermissionRepository;
-import com.pandora.server.repositories.UserRepository;
+import com.pandora.server.repositories.UserRepository.UserRepository;
 import com.pandora.server.schema.Role;
 import com.pandora.server.schema.RolePermission;
 import com.pandora.server.schema.User;
@@ -22,18 +22,18 @@ import java.util.Optional;
  * <p>身份端口在这里一律拒绝：服务层的入口是已经解析好的 {@link UserFact}，
  * 测试不需要经过认证，也不该让它悄悄通过。
  */
-final class TestPermissions {
+public final class TestPermissions {
 
     private TestPermissions() {
         // 静态工厂容器。
     }
 
-    static PermissionService forUsers(UserRepository users) {
+    public static PermissionService forUsers(UserRepository users) {
         return forUsers(users, null);
     }
 
     /** 显式注入真实组织树，供 hie 判定走生产 ancestor/self 原语。 */
-    static PermissionService forUsers(UserRepository users, OrganizationHierarchy hierarchy) {
+    public static PermissionService forUsers(UserRepository users, OrganizationHierarchy hierarchy) {
         return new PermissionService(new MatrixRolePermissions(),
                 authorization -> {
                     throw new BusinessException("UNAUTHENTICATED", 401, "测试环境未接认证");
@@ -46,7 +46,7 @@ final class TestPermissions {
      *
      * <p>矩阵为空时 {@link PermissionService} 的默认准则就是拦截，不另造一套判定。
      */
-    static PermissionService denyingUsers(UserRepository users) {
+    public static PermissionService denyingUsers(UserRepository users) {
         RolePermissionRepository emptyMatrix = new RolePermissionRepository() {
             @Override
             public Optional<RolePermission> findActive(Role role, String operation, String resource) {
@@ -66,7 +66,7 @@ final class TestPermissions {
     }
 
     /** 把用户表里的一行转成权限判定使用的身份事实。 */
-    static UserFact fact(User user) {
+    public static UserFact fact(User user) {
         return new UserFact(user.getId(), user.getPosition().role());
     }
 }

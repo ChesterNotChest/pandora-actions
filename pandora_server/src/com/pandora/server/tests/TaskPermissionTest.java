@@ -26,7 +26,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * <p>查看固定为有效负责人/关联人人员锚点与任务部门组织锚点的并集；编辑只认
  * 当前负责人；审核只认当前唯一审核人。不以历史创建人、职位或关联身份扩权。
  */
-class TaskPermissionTest {
+public class TaskPermissionTest {
 
     private static final long ADMIN = 1L;
     private static final long FOUNDER = 2L;
@@ -58,7 +58,7 @@ class TaskPermissionTest {
                     FakePermissionCriteria.authoritativeMatrix());
 
     @Test
-    void personAndDepartmentAnchorUnion() {
+    public void personAndDepartmentAnchorUnion() {
         Task employeeTask = tasks.seed(101, EMPLOYEE, TaskStatus.PENDING_REVIEW,
                 AT, AT.plusSeconds(3600), AT, null, 10, EMPLOYEE);
         Task departmentHeadTask = tasks.seed(102, DEPT_HEAD, TaskStatus.PENDING_REVIEW,
@@ -91,7 +91,7 @@ class TaskPermissionTest {
     }
 
     @Test
-    void assigneeReadOnlyNoEdit() {
+    public void assigneeReadOnlyNoEdit() {
         Task task = tasks.seed(201, DEPT_HEAD, TaskStatus.IN_PROGRESS,
                 AT, AT.plusSeconds(3600), AT, null, 10, DEPT_HEAD);
         relations.seed(201, EMPLOYEE, null);
@@ -102,7 +102,7 @@ class TaskPermissionTest {
     }
 
     @Test
-    void responsibleOnlyMaintenance() {
+    public void responsibleOnlyMaintenance() {
         Task task = tasks.seed(301, EMPLOYEE, TaskStatus.IN_PROGRESS,
                 AT, AT.plusSeconds(3600), AT, null, 10, EMPLOYEE);
 
@@ -113,7 +113,7 @@ class TaskPermissionTest {
     }
 
     @Test
-    void uniqueCurrentReviewerAndSelfReview() {
+    public void uniqueCurrentReviewerAndSelfReview() {
         Task employeeTask = tasks.seed(401, EMPLOYEE, TaskStatus.PENDING_REVIEW,
                 AT, AT.plusSeconds(3600), AT, null, 10, EMPLOYEE);
         assertEquals(TEAM_LEAD, permission.currentReviewer(employeeTask).orElseThrow(),
@@ -146,7 +146,7 @@ class TaskPermissionTest {
     }
 
     @Test
-    void completedHistoricalResponsibleUsesCurrentVisibility() {
+    public void completedHistoricalResponsibleUsesCurrentVisibility() {
         // 历史负责人仍存在但已调往无关部门，不是伪造的不存在外键。
         Task completed = tasks.seed(501, EMPLOYEE, TaskStatus.CLOSED,
                 AT, AT.plusSeconds(3600), AT, AT.plusSeconds(1800), 10, OTHER);
@@ -161,7 +161,7 @@ class TaskPermissionTest {
     }
 
     @Test
-    void unfinishedIllegalOwnerSafelyDenied() {
+    public void unfinishedIllegalOwnerSafelyDenied() {
         Task illegal = tasks.seed(502, EMPLOYEE, TaskStatus.IN_PROGRESS,
                 AT, AT.plusSeconds(3600), AT, null, 10, OTHER);
 
@@ -186,7 +186,7 @@ class TaskPermissionTest {
     }
 
     @Test
-    void emptyResponsibleAndDepartmentAreSafelyRejectedWithoutWrites() {
+    public void emptyResponsibleAndDepartmentAreSafelyRejectedWithoutWrites() {
         Task emptyOwner = tasks.seed(701, EMPLOYEE, TaskStatus.IN_PROGRESS,
                 AT, AT.plusSeconds(3600), AT, null, 10, null);
         Task emptyDepartment = tasks.seed(702, EMPLOYEE, TaskStatus.IN_PROGRESS,
@@ -216,7 +216,7 @@ class TaskPermissionTest {
     }
 
     @Test
-    void conflictingFakeTeamMembershipIsExcludedFromSingleAndCollectionScope() {
+    public void conflictingFakeTeamMembershipIsExcludedFromSingleAndCollectionScope() {
         // 与生产端口同一事实契约：人员属于部门 11，却挂在部门 10 的团队 20。
         facts.person(12, Role.EMPLOYEE, true, 11, 20);
         assertFalse(facts.activeMemberIdsOfTeam(20).contains(12L));
@@ -232,7 +232,7 @@ class TaskPermissionTest {
     }
 
     @Test
-    void taskMatrixStpAndMissingDenyEvenOwner() {
+    public void taskMatrixStpAndMissingDenyEvenOwner() {
         FakePermissionCriteria stp = FakePermissionCriteria.authoritativeMatrix()
                 .put(Role.EMPLOYEE, PermissionOperation.view, PermissionResource.task,
                         PermissionCriterion.stp)
@@ -255,7 +255,7 @@ class TaskPermissionTest {
     }
 
     @Test
-    void viewScopeValidatesCrtSlfAffiliationAndRootWithoutDepartment() {
+    public void viewScopeValidatesCrtSlfAffiliationAndRootWithoutDepartment() {
         FakePermissionCriteria slf = FakePermissionCriteria.authoritativeMatrix()
                 .put(Role.ADMIN, PermissionOperation.view, PermissionResource.task,
                         PermissionCriterion.slf)
@@ -346,7 +346,7 @@ class TaskPermissionTest {
     }
 
     @Test
-    void taskMatrixGatesServiceCreateAndList() {
+    public void taskMatrixGatesServiceCreateAndList() {
         TaskFixture stpFixture = new TaskFixture();
         stpFixture.criteria
                 .put(Role.EMPLOYEE, PermissionOperation.view, PermissionResource.task,
@@ -369,7 +369,7 @@ class TaskPermissionTest {
     }
 
     @Test
-    void viewScopeDerivesFromSameAnchors() {
+    public void viewScopeDerivesFromSameAnchors() {
         TaskViewScope all = permission.viewScope(ADMIN);
         assertEquals(TaskViewScope.Kind.ALL, all.kind());
 
@@ -390,7 +390,7 @@ class TaskPermissionTest {
     }
 
     @Test
-    void canCreateReusesEffectiveAffiliation() {
+    public void canCreateReusesEffectiveAffiliation() {
         assertTrue(permission.canCreate(ADMIN), "根用户保留显式选部门语义");
         assertTrue(permission.canCreate(FOUNDER));
         assertTrue(permission.canCreate(EMPLOYEE), "有效部门直属成员可创建");
@@ -412,7 +412,7 @@ class TaskPermissionTest {
     }
 
     @Test
-    void targetAssociationScopeUsesEffectiveAffiliation() {
+    public void targetAssociationScopeUsesEffectiveAffiliation() {
         var employee = permission.targetAssociationScope(EMPLOYEE);
         assertTrue(employee.valid());
         assertFalse(employee.aboveDepartment());

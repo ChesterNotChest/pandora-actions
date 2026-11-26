@@ -1,22 +1,19 @@
 package com.pandora.server.services;
+import com.pandora.server.services.UserModule.AuthSessionOperations;
 
-import com.pandora.server.repositories.UserRepository;
+import com.pandora.server.services.UserModule.CurrentActorPort;
+
+
+import com.pandora.server.repositories.UserRepository.UserRepository;
 import com.pandora.server.requests.AuthDtos;
-import com.pandora.server.schema.AuthChannel;
-import com.pandora.server.schema.AuthSession;
-import com.pandora.server.schema.Position;
-import com.pandora.server.schema.User;
+import com.pandora.server.services.UserModule.AuthOperations;
+import com.pandora.server.services.UserModule.AuthMetrics;
+import com.pandora.server.services.UserModule.LoginAttemptGuard;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.PlatformTransactionManager;
-import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.transaction.support.TransactionTemplate;
 
 import java.time.Clock;
-import java.time.Duration;
-import java.time.Instant;
-import java.util.Optional;
 
 /**
  * 认证与凭据管理：登录、当前身份校验、退出。
@@ -38,44 +35,36 @@ import java.util.Optional;
  * 并在登录/当前会话响应中给出 {@code adminAdmission=GRANTED}。管理端通道的
  * 后续请求只校验会话与通道，不按当前职位复核，也不因职位变化撤销会话；
  * 资源操作仍由权限矩阵按当前职位判定。员工端通道不受影响。
+ *
+ * <p>本类是公开 Service 门面：保留原入口与事务属性；业务实现位于
+ * {@link AuthOperations}（{@code services.UserModule} 包），它直接依赖
+ * {@code AuthSessionOperations}。刷新走
+ * {@link AuthSessionService#executeRefresh} 的代理事务，事务结束后才抛
+ * 统一拒绝异常。
  */
 @Service
 public class AuthService {
 
-    private static final String RATE_LIMITED_MESSAGE = "登录尝试暂不可用，请稍后再试";
-
-    private final UserRepository users;
     private final AuthSessionService sessions;
-    private final LoginAttemptGuard guard;
-    private final AuthMetrics metrics;
-    private final Clock clock;
-    private final PlatformTransactionManager transactionManager;
+    private final AuthOperations operations;
 
     /**
-     * 兼容既有直接构造测试：没有事务管理器时由调用方/测试控制事务，
-     * 刷新仍按同一业务顺序执行。
+     * 门面注入真实实现对象与会话门面；刷新经会话门面的代理事务执行。
      */
-    public AuthService(UserRepository users,
-                       AuthSessionService sessions,
-                       LoginAttemptGuard guard,
-                       AuthMetrics metrics,
-                       Clock clock) {
-        this(users, sessions, guard, metrics, clock, null);
+    @Autowired
+    public AuthService(AuthSessionService sessions, AuthOperations operations) {
+        this.sessions = sessions;
+        this.operations = operations;
     }
 
-    @Autowired
-    public AuthService(UserRepository users,
-                       AuthSessionService sessions,
-                       LoginAttemptGuard guard,
-                       AuthMetrics metrics,
-                       Clock clock,
-                       PlatformTransactionManager transactionManager) {
-        this.users = users;
-        this.sessions = sessions;
-        this.guard = guard;
-        this.metrics = metrics;
-        this.clock = clock;
-        this.transactionManager = transactionManager;
+    /**
+     * 既有直接构造测试兼容：按原参数组装认证实现，并将会话门面的刷新
+     * 事务内逻辑回接为本次组装的实现（同一实例，行为与原单类一致）。
+     */
+    public AuthService(UserRepository users, AuthSessionService sessions,
+                       LoginAttemptGuard guard, AuthMetrics metrics, Clock clock) {
+        this(sessions, new AuthOperations(users, sessions.operations, guard, metrics, clock));
+        sessions.authOperations = this.operations;
     }
 
     /**
@@ -83,7 +72,7 @@ public class AuthService {
      */
     @Transactional
     public AuthDtos.LoginResult login(String username, String password, String source) {
-        return authenticate(username, password, source, false);
+        return operations.login(username, password, source);
     }
 
     /**
@@ -93,50 +82,7 @@ public class AuthService {
      */
     @Transactional
     public AuthDtos.LoginResult loginAdminConsole(String username, String password, String source) {
-        return authenticate(username, password, source, true);
-    }
-
-    private AuthDtos.LoginResult authenticate(String username, String password, String source,
-                                              boolean adminConsole) {
-        String account = normalize(username);
-        Optional<Duration> guarded = guard.guardFor(account, source);
-        if (guarded.isPresent()) {
-            metrics.record(AuthMetrics.Event.REJECTED, source, account, guarded.get());
-            guard.recordRejected(account, source);
-            throw rateLimited();
-        }
-        metrics.record(AuthMetrics.Event.ATTEMPT, source, account, null);
-
-        User user = users.findByUsername(account).orElse(null);
-        if (user == null) {
-            // 等价比对：抹平「账号不存在」与真实 BCrypt 比对的耗时差。
-            compareUnknownPassword(password);
-            throw fail(source, account);
-        }
-        if (!passwordMatches(user, password) || !user.isActive()) {
-            // 口令错误与停用账号合并处理；停用账号也先跑一次真实比对。
-            throw fail(source, account);
-        }
-
-        if (users.passwordNeedsUpgrade(user)) {
-            // 提高工作因子后的一次性重算：用的是本次登录提供的明文。
-            user = users.saveWithPassword(user, password);
-        }
-
-        guard.recordSuccess(account);
-        AuthChannel channel = adminConsole ? AuthChannel.ADMIN : AuthChannel.FIELD;
-        AuthSessionService.IssuedSession issued = sessions.issue(user.getId(), channel);
-        metrics.record(AuthMetrics.Event.SUCCESS, source, account, null);
-
-        String admission = adminConsole
-                ? AuthDtos.ADMISSION_GRANTED
-                : AuthDtos.ADMISSION_NOT_APPLICABLE;
-        return new AuthDtos.LoginResult(
-                issued.token(),
-                expiresAt(issued.session()),
-                toAuthUser(user),
-                admission,
-                issued.refreshToken());
+        return operations.loginAdminConsole(username, password, source);
     }
 
     /**
@@ -152,45 +98,13 @@ public class AuthService {
      * @param authorization 携带刷新凭据的原始请求头
      */
     public AuthDtos.LoginResult refresh(String authorization) {
-        RefreshOutcome outcome = executeRefresh(authorization);
+        AuthSessionService.RefreshOutcome outcome = sessions.executeRefresh(authorization);
         if (outcome.failure() != null) {
             // 401 必须在事务提交/回滚完成之后再抛：停用账号的防御性撤销
             // 属于已审定的安全拒绝结果，不能随拒绝异常一起回滚。
             throw outcome.failure();
         }
         return outcome.result();
-    }
-
-    private RefreshOutcome executeRefresh(String authorization) {
-        if (transactionManager == null) {
-            return refreshInTransaction(authorization);
-        }
-        TransactionTemplate transaction = new TransactionTemplate(transactionManager);
-        transaction.setIsolationLevel(TransactionDefinition.ISOLATION_READ_COMMITTED);
-        return transaction.execute(status -> refreshInTransaction(authorization));
-    }
-
-    private RefreshOutcome refreshInTransaction(String authorization) {
-        Optional<AuthSessionService.IssuedSession> refreshed = sessions.refresh(authorization);
-        if (refreshed.isEmpty()) {
-            return RefreshOutcome.rejected(unauthenticated());
-        }
-        AuthSessionService.IssuedSession issued = refreshed.get();
-        User user;
-        try {
-            user = activeUser(issued.session().getUserId());
-        } catch (BusinessException unavailable) {
-            // 返回拒绝决策而不是在事务内抛出：回调正常结束，撤销随本次
-            // 事务提交；调用方随后收到统一的 401。
-            sessions.revokeAllOf(issued.session().getUserId());
-            return RefreshOutcome.rejected(unavailable);
-        }
-        return RefreshOutcome.accepted(new AuthDtos.LoginResult(
-                issued.token(),
-                expiresAt(issued.session()),
-                toAuthUser(user),
-                AuthDtos.ADMISSION_NOT_APPLICABLE,
-                issued.refreshToken()));
     }
 
     /**
@@ -203,11 +117,7 @@ public class AuthService {
      */
     @Transactional(readOnly = true)
     public AuthDtos.SessionInfo currentSession(String authorization, boolean adminConsole) {
-        Authenticated authenticated = requireAuthenticated(authorization, adminConsole);
-        return new AuthDtos.SessionInfo(
-                expiresAt(authenticated.session()),
-                toAuthUser(authenticated.user()),
-                adminConsole ? AuthDtos.ADMISSION_GRANTED : AuthDtos.ADMISSION_NOT_APPLICABLE);
+        return operations.currentSession(authorization, adminConsole);
     }
 
     /**
@@ -217,9 +127,7 @@ public class AuthService {
      */
     @Transactional(readOnly = true)
     public long currentActorId(String authorization) {
-        AuthSession session = sessions.resolve(authorization).orElseThrow(AuthService::unauthenticated);
-        User user = activeUser(session.getUserId());
-        return user.getId();
+        return operations.currentActorId(authorization);
     }
 
     /**
@@ -227,87 +135,6 @@ public class AuthService {
      */
     @Transactional
     public void logout(String authorization) {
-        sessions.revoke(authorization);
-        metrics.record(AuthMetrics.Event.LOGOUT, null, null, null);
-    }
-
-    private Authenticated requireAuthenticated(String authorization, boolean adminConsole) {
-        AuthSession session = sessions.resolve(authorization).orElseThrow(AuthService::unauthenticated);
-        User user = activeUser(session.getUserId());
-        if (adminConsole && session.getChannel() != AuthChannel.ADMIN) {
-            // 员工端令牌不能冒充管理端通道；这是通道隔离，不是职位准入。
-            throw BusinessException.adminAdmissionDenied();
-        }
-        return new Authenticated(user, session);
-    }
-
-    private User activeUser(Long userId) {
-        return users.findById(userId)
-                .filter(User::isActive)
-                .orElseThrow(AuthService::unauthenticated);
-    }
-
-    private AuthDtos.AuthUser toAuthUser(User user) {
-        Position position = user.getPosition();
-        return new AuthDtos.AuthUser(
-                user.getId(),
-                user.getUsername(),
-                user.getRealName(),
-                position == null ? null : position.label());
-    }
-
-    private Instant expiresAt(AuthSession session) {
-        return session.getExpiresAt();
-    }
-
-    private BusinessException fail(String source, String account) {
-        metrics.record(AuthMetrics.Event.FAILURE, source, account, null);
-        if (guard.recordFailure(account, source)) {
-            metrics.record(AuthMetrics.Event.GUARD_TRIGGERED, source, account, null);
-        }
-        return unauthenticated();
-    }
-
-    private static BusinessException rateLimited() {
-        return new BusinessException("RATE_LIMITED", 429, RATE_LIMITED_MESSAGE);
-    }
-
-    private static BusinessException unauthenticated() {
-        return new BusinessException("UNAUTHENTICATED", 401, "登录信息无效或已过期");
-    }
-
-    /** 超长或其它非法字符令 BCrypt 拒绝时，也必须是统一的凭据失败。 */
-    private boolean passwordMatches(User user, String password) {
-        try {
-            return users.passwordMatches(user, password);
-        } catch (RuntimeException rejected) {
-            return false;
-        }
-    }
-
-    private void compareUnknownPassword(String password) {
-        try {
-            users.passwordMatchesUnknown(password);
-        } catch (RuntimeException ignored) {
-            // 等价比对失败不改变对外结果。
-        }
-    }
-
-    private static String normalize(String username) {
-        return username == null ? "" : username.trim();
-    }
-
-    private record Authenticated(User user, AuthSession session) {
-    }
-
-    private record RefreshOutcome(AuthDtos.LoginResult result, BusinessException failure) {
-
-        private static RefreshOutcome accepted(AuthDtos.LoginResult result) {
-            return new RefreshOutcome(result, null);
-        }
-
-        private static RefreshOutcome rejected(BusinessException failure) {
-            return new RefreshOutcome(null, failure);
-        }
+        operations.logout(authorization);
     }
 }

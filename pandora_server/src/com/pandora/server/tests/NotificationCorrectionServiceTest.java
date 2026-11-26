@@ -1,6 +1,6 @@
 package com.pandora.server.tests;
 
-import com.pandora.server.ports.UserFactsPort;
+import com.pandora.server.services.UserModule.UserFactsPort;
 import com.pandora.server.repositories.NotificationRepository;
 import com.pandora.server.repositories.NotificationUserRepository;
 import com.pandora.server.repositories.TaskRepository;

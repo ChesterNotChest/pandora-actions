@@ -1,7 +1,8 @@
 package com.pandora.server.tests;
 
 import com.pandora.server.repositories.*;
-import com.pandora.server.requests.*;
+
+import com.pandora.server.repositories.UserRepository.UserRepository;import com.pandora.server.requests.*;
 import com.pandora.server.schema.*;
 import com.pandora.server.services.*;
 import org.junit.jupiter.api.Test;

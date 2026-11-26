@@ -1,6 +1,8 @@
 package com.pandora.server.tests;
 
-import com.pandora.server.adapters.UnavailableCurrentActor;
+
+import com.pandora.server.services.UserModule.UserFactsAdapter;
+import com.pandora.server.services.UserModule.UnavailableCurrentActor;
 import com.pandora.server.services.BusinessException;
 import org.junit.jupiter.api.Test;
 

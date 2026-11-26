@@ -1,5 +1,7 @@
 package com.pandora.server.tests;
 
+
+import com.pandora.server.services.UserModule.UserFactsPort;
 import org.springframework.jdbc.core.JdbcTemplate;
 
 import java.util.Collection;
@@ -7,18 +9,18 @@ import java.util.Collections;
 import java.util.regex.Pattern;
 
 /** MySQL 测试夹具的库名守卫与按所有者清理；绝不触碰业务库。 */
-final class TestDatabaseFixtures {
+public final class TestDatabaseFixtures {
     private static final String DEFAULT_MIGRATION_DATABASE = "pandora_test_case_migration";
     private static final Pattern MIGRATION_DATABASE =
             Pattern.compile("pandora_test_[A-Za-z0-9_]+");
 
     private TestDatabaseFixtures() {}
 
-    static String migrationDatabaseName() {
+    public static String migrationDatabaseName() {
         return migrationDatabaseName(System.getenv("TEST_MIGRATION_DB_NAME"));
     }
 
-    static String migrationDatabaseName(String configured) {
+    public static String migrationDatabaseName(String configured) {
         String name = configured == null || configured.isBlank()
                 ? DEFAULT_MIGRATION_DATABASE : configured;
         if (!MIGRATION_DATABASE.matcher(name).matches()) {
@@ -28,7 +30,7 @@ final class TestDatabaseFixtures {
         return name;
     }
 
-    static void requireIsolatedDatabase(JdbcTemplate jdbc) {
+    public static void requireIsolatedDatabase(JdbcTemplate jdbc) {
         String database = jdbc.queryForObject("select database()", String.class);
         if (database == null || !(database.startsWith("pandora_test") || database.startsWith("pandora_ci"))) {
             throw new IllegalStateException("Fixture cleanup requires an isolated test database, got " + database);
@@ -42,7 +44,7 @@ final class TestDatabaseFixtures {
      * {@code UserFactsPort} 替身不能替代这些行。按主键 upsert，避免 CI 测试库上一次
      * 运行残留造成主键冲突，同时不改变已有用户的 id。
      */
-    static void upsertUser(JdbcTemplate jdbc,
+    public static void upsertUser(JdbcTemplate jdbc,
                            long userId,
                            String username,
                            String realName,
@@ -55,7 +57,7 @@ final class TestDatabaseFixtures {
                 userId, username, realName, position);
     }
 
-    static int deleteJournalRowsFor(JdbcTemplate jdbc, Collection<Long> creatorIds) {
+    public static int deleteJournalRowsFor(JdbcTemplate jdbc, Collection<Long> creatorIds) {
         if (creatorIds.isEmpty()) return 0;
         requireIsolatedDatabase(jdbc);
         String placeholders = String.join(",", Collections.nCopies(creatorIds.size(), "?"));

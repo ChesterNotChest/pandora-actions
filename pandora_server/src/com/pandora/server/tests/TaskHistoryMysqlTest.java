@@ -1,8 +1,17 @@
 package com.pandora.server.tests;
 
+
+
+
+
+import com.pandora.server.services.UserModule.UserLifecycleLockPort;
+import com.pandora.server.services.UserModule.UserFactsPort;
+import com.pandora.server.services.UserModule.UserFacts;
+import com.pandora.server.services.UserModule.SessionRevocation;
 import com.pandora.server.requests.TaskHistoryDtos.*;
 import com.pandora.server.repositories.*;
-import com.pandora.server.adapters.*;
+
+import com.pandora.server.repositories.UserRepository.UserRepository;import com.pandora.server.adapters.*;
 import com.pandora.server.ports.*;
 import com.pandora.server.requests.TagWrite;
 import com.pandora.server.requests.TagView;

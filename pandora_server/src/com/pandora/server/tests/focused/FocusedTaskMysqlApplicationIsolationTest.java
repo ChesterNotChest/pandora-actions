@@ -1,4 +1,6 @@
 package com.pandora.server.tests.focused;
+import com.pandora.server.tests.focused.FocusedTaskMysqlApplication;
+
 
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.context.TypeExcludeFilter;

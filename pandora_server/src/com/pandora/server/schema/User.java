@@ -1,4 +1,6 @@
 package com.pandora.server.schema;
+import com.pandora.server.repositories.UserRepository.UserRepository;
+
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;

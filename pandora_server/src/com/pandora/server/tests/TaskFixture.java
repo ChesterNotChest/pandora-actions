@@ -1,4 +1,6 @@
 package com.pandora.server.tests;
+import com.pandora.server.tests.UserTest.FakeUserLifecycleLock;
+
 
 import com.pandora.server.requests.TaskCreateRequest;
 import com.pandora.server.requests.TaskEditRequest;

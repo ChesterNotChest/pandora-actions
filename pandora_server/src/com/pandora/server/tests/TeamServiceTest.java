@@ -1,8 +1,8 @@
 package com.pandora.server.tests;
 
-import com.pandora.server.ports.CurrentActorPort;
-import com.pandora.server.ports.UserFactsPort;
-import com.pandora.server.ports.UserLifecycleLockPort;
+import com.pandora.server.services.UserModule.CurrentActorPort;
+import com.pandora.server.services.UserModule.UserFactsPort;
+import com.pandora.server.services.UserModule.UserLifecycleLockPort;
 import com.pandora.server.repositories.RolePermissionRepository;
 import com.pandora.server.repositories.TeamRepository;
 import com.pandora.server.requests.CountResult;
@@ -24,7 +24,7 @@ import com.pandora.server.services.PermissionService;
 import com.pandora.server.services.TeamService;
 import com.pandora.server.services.OrganizationPersonnelService;
 import com.pandora.server.services.OrganizationCommandPermission;
-import com.pandora.server.services.UserFacts;
+import com.pandora.server.services.UserModule.UserFacts;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;

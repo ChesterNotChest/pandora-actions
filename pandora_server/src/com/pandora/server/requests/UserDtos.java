@@ -1,5 +1,7 @@
 package com.pandora.server.requests;
 
+
+import com.pandora.server.services.UserModule.EmploymentDuration;
 import io.swagger.v3.oas.annotations.media.Schema;
 
 import java.time.Instant;
