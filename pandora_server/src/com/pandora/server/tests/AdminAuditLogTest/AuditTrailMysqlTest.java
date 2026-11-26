@@ -1,4 +1,6 @@
 package com.pandora.server.tests.AdminAuditLogTest;
+import com.pandora.server.services.JournalService;
+import com.pandora.server.services.JournalWriteService;
 import com.pandora.server.requests.GoalWrite;
 import com.pandora.server.requests.TaskEditRequest;
 import java.time.OffsetDateTime;
@@ -25,8 +27,8 @@ import com.pandora.server.services.CommentService;
 import com.pandora.server.services.DepartmentService;
 import com.pandora.server.services.GoalService;
 import com.pandora.server.services.InsightRetryService;
-import com.pandora.server.services.JournalReader;
-import com.pandora.server.services.JournalWriter;
+import com.pandora.server.services.JournalModule.JournalReader;
+import com.pandora.server.services.JournalModule.JournalWriter;
 import com.pandora.server.services.TaskService;
 import com.pandora.server.services.TaskUserService;
 import com.pandora.server.services.TeamService;
@@ -92,8 +94,8 @@ class AuditTrailMysqlTest {
     @Autowired GoalService goalService;
     @Autowired TaskService taskService;
     @Autowired TaskUserService taskUserService;
-    @Autowired JournalWriter journalWriter;
-    @Autowired JournalReader journalReader;
+    @Autowired JournalWriteService journalWriter;
+    @Autowired JournalService journalReader;
     @Autowired CommentService commentService;
     @Autowired com.pandora.server.services.TagService tagService;
     @Autowired AuthService authService;

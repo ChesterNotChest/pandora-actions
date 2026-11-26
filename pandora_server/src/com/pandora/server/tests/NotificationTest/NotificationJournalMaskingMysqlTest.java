@@ -1,4 +1,5 @@
 package com.pandora.server.tests.NotificationTest;
+import com.pandora.server.services.JournalWriteService;
 
 import com.pandora.server.tests.ModuleTestConfiguration;
 
@@ -10,7 +11,7 @@ import com.pandora.server.schema.TargetType;
 import com.pandora.server.services.shared.ApiException;
 import com.pandora.server.services.shared.BusinessDate;
 import com.pandora.server.services.CommentService;
-import com.pandora.server.services.JournalWriter;
+import com.pandora.server.services.JournalModule.JournalWriter;
 import com.pandora.server.services.TaskNotificationService;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
@@ -36,7 +37,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 @Import(ModuleTestConfiguration.class)
 @EnabledIfEnvironmentVariable(named = "PANDORA_MYSQL_TEST", matches = "true")
 class NotificationJournalMaskingMysqlTest {
-    @Autowired JournalWriter journals;
+    @Autowired JournalWriteService journals;
     @Autowired CommentService comments;
     @Autowired TaskNotificationService notices;
     @Autowired ModuleTestConfiguration.TestUsers users;

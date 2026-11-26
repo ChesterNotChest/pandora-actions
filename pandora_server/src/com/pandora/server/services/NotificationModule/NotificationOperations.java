@@ -1,5 +1,7 @@
 package com.pandora.server.services.NotificationModule;
 
+import com.pandora.server.services.JournalModule.JournalAccess;
+
 import com.pandora.server.services.shared.ApiException;
 import com.pandora.server.services.shared.BusinessException;
 import com.pandora.server.services.shared.BusinessTime;

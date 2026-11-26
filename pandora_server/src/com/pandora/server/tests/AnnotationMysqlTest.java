@@ -1,10 +1,15 @@
 package com.pandora.server.tests;
+import com.pandora.server.services.JournalService;
+import com.pandora.server.services.JournalWriteService;
+
+import com.pandora.server.services.JournalModule.JournalReader;
+import com.pandora.server.services.JournalModule.JournalWriter;
 
 import com.pandora.server.services.shared.BusinessDate;
 import com.pandora.server.services.shared.BusinessException;
 
 import com.pandora.server.requests.*;
-import com.pandora.server.ports.JournalReportPort;
+import com.pandora.server.services.AIReportModule.JournalReportPort;
 import com.pandora.server.schema.*;
 import com.pandora.server.services.*;
 import org.junit.jupiter.api.Test;
@@ -41,14 +46,14 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 class AnnotationMysqlTest {
     @Autowired CommentService comments;
     @Autowired TagService tags;
-    @Autowired JournalWriter writer;
+    @Autowired JournalWriteService writer;
     @MockitoSpyBean BusinessDate dates;
     @Autowired ModuleTestConfiguration.TestUsers users;
     @Autowired JdbcTemplate jdbc;
     @Autowired PlatformTransactionManager manager;
     @Autowired TaskService tasks;
     @Autowired MockMvc http;
-    @Autowired JournalReader journals;
+    @Autowired JournalService journals;
     @MockitoSpyBean TagRepository tagRepository;
     @MockitoSpyBean TagTargetRepository tagTargetRepository;
     @MockitoBean JournalReportPort reports;

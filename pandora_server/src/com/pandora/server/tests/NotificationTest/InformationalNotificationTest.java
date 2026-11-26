@@ -1,5 +1,7 @@
 package com.pandora.server.tests.NotificationTest;
 
+import com.pandora.server.services.JournalModule.JournalAccess;
+
 import com.pandora.server.services.shared.BusinessTime;
 import com.pandora.server.repositories.NotificationRepository.NotificationUserRepository;
 

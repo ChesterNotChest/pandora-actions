@@ -1,16 +1,18 @@
 package com.pandora.server.services;
 
+import com.pandora.server.services.AIReportModule.InsightOperations;
+
 import com.pandora.server.services.shared.ApiErrors;
 import com.pandora.server.services.shared.BusinessDate;
 import com.pandora.server.services.shared.BusinessException;
 
-import com.pandora.server.ports.JournalReportPort;
+import com.pandora.server.services.AIReportModule.JournalReportPort;
 import com.pandora.server.requests.AIReportDtos.GenerationAttempt;
 import com.pandora.server.requests.AIReportDtos.ReportReadResult;
 import com.pandora.server.requests.JournalSaveResult.GenerationResult;
 import com.pandora.server.requests.JournalView;
 import com.pandora.server.services.PermissionEvaluator.UserFact;
-import com.pandora.server.services.ReportAttemptLog.Ticket;
+import com.pandora.server.services.ReportAttemptService.Ticket;
 import org.springframework.stereotype.Service;
 
 import java.time.LocalDate;
@@ -23,7 +25,7 @@ import java.util.Optional;
  * 业务时区（默认 +08:00）业务当天推导。重试只重新执行与自动生成相同的链路，当前已保存的
  * 日志原文是唯一输入，客户端不能借重试写入报告字段，也不扩大 {@code airp.edit}。
  *
- * <p>并发保护在 {@link ReportAttemptLog#beginRetry}：只有把最新
+ * <p>并发保护在 {@link ReportAttemptService#beginRetry}：只有把最新
  * {@code FAILED} 原子换成 {@code IN_PROGRESS} 的调用才能入队。HTTP 只返回
  * 当前读取快照（{@code lastAttempt=IN_PROGRESS}、{@code canRetry=false}），
  * 不等待模型。
@@ -31,16 +33,16 @@ import java.util.Optional;
 @Service
 public class InsightRetryService {
 
-    private final InsightService insightService;
+    private final InsightOperations insightService;
     private final JournalReportPort reports;
-    private final ReportAttemptLog attemptLog;
-    private final CurrentJournalReader currentJournals;
+    private final ReportAttemptService attemptLog;
+    private final CurrentJournalService currentJournals;
     private final BusinessDate businessDate;
 
-    public InsightRetryService(InsightService insightService,
+    public InsightRetryService(InsightOperations insightService,
                                JournalReportPort reports,
-                               ReportAttemptLog attemptLog,
-                               CurrentJournalReader currentJournals,
+                               ReportAttemptService attemptLog,
+                               CurrentJournalService currentJournals,
                                BusinessDate businessDate) {
         this.insightService = insightService;
         this.reports = reports;

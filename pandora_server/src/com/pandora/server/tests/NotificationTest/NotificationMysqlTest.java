@@ -1,4 +1,7 @@
 package com.pandora.server.tests.NotificationTest;
+import com.pandora.server.services.JournalWriteService;
+
+import com.pandora.server.services.JournalModule.JournalWriter;
 
 import com.pandora.server.services.shared.ApiException;
 import com.pandora.server.services.shared.BusinessDate;
@@ -42,7 +45,7 @@ class NotificationMysqlTest {
     @Autowired ModuleTestConfiguration.TestUsers users;
     @Autowired JdbcTemplate jdbc;
     @Autowired CommentService comments;
-    @Autowired JournalWriter journals;
+    @Autowired JournalWriteService journals;
     @Autowired BusinessDate dates;
     @Autowired TaskUserService assignees;
     @Autowired TagService tags;

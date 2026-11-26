@@ -1,4 +1,5 @@
 package com.pandora.server.tests.AdminAuditLogTest;
+import com.pandora.server.services.JournalWriteService;
 import com.pandora.server.tests.ModuleTestConfiguration;
 import com.pandora.server.tests.TestDatabaseFixtures;
 import com.pandora.server.tests.UserTest.TestIdCards;
@@ -18,7 +19,7 @@ import com.pandora.server.services.shared.BusinessDate;
 import com.pandora.server.services.CommentService;
 import com.pandora.server.services.DepartmentService;
 import com.pandora.server.services.GoalService;
-import com.pandora.server.services.JournalWriter;
+import com.pandora.server.services.JournalModule.JournalWriter;
 import com.pandora.server.services.TaskService;
 import com.pandora.server.services.TaskUserService;
 import com.pandora.server.services.TagService;
@@ -81,7 +82,7 @@ class AuditFailureMysqlTest {
     @Autowired GoalService goalService;
     @Autowired TaskService taskService;
     @Autowired TagService tagService;
-    @Autowired JournalWriter journalWriter;
+    @Autowired JournalWriteService journalWriter;
     @Autowired CommentService commentService;
     @Autowired BusinessDate dates;
     @Autowired JdbcTemplate jdbc;

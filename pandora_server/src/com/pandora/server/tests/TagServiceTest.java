@@ -19,7 +19,7 @@ import com.pandora.server.schema.TaskStatus;
 import com.pandora.server.schema.TaskUser;
 import com.pandora.server.services.shared.BusinessDate;
 import com.pandora.server.services.shared.BusinessException;
-import com.pandora.server.services.JournalAccess;
+import com.pandora.server.services.JournalModule.JournalAccess;
 import com.pandora.server.services.PermissionEvaluator;
 import com.pandora.server.services.PermissionService;
 import com.pandora.server.services.TagService;

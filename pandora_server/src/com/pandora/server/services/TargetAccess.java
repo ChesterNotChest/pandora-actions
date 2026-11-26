@@ -1,5 +1,7 @@
 package com.pandora.server.services;
 
+import com.pandora.server.services.JournalModule.JournalAccess;
+
 import com.pandora.server.services.shared.BusinessDate;
 import com.pandora.server.services.shared.BusinessException;
 

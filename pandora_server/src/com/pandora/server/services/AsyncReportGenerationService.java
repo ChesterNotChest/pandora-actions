@@ -1,11 +1,11 @@
 package com.pandora.server.services;
 
-import com.pandora.server.ports.JournalReportPort;
+import com.pandora.server.services.AIReportModule.JournalReportPort;
 import com.pandora.server.requests.AIReportDtos.GenerationAttempt;
 import com.pandora.server.requests.AIReportDtos.GenerationOutcome;
 import com.pandora.server.requests.JournalSaveResult.GenerationResult;
 import com.pandora.server.requests.JournalView;
-import com.pandora.server.services.ReportAttemptLog.Ticket;
+import com.pandora.server.services.ReportAttemptService.Ticket;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Qualifier;
@@ -28,11 +28,11 @@ public class AsyncReportGenerationService implements JournalReportPort {
     private static final Logger log = LoggerFactory.getLogger(AsyncReportGenerationService.class);
 
     private final InsightService insightService;
-    private final ReportAttemptLog attemptLog;
+    private final ReportAttemptService attemptLog;
     private final ExecutorService executor;
 
     public AsyncReportGenerationService(InsightService insightService,
-                                        ReportAttemptLog attemptLog,
+                                        ReportAttemptService attemptLog,
                                         @Qualifier("reportGenerationExecutor") ExecutorService executor) {
         this.insightService = insightService;
         this.attemptLog = attemptLog;

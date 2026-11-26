@@ -1,4 +1,5 @@
 package com.pandora.server.tests.AdminAuditLogTest;
+import com.pandora.server.services.JournalWriteService;
 
 import java.time.LocalDate;
 
@@ -24,7 +25,7 @@ import com.pandora.server.schema.Role;
 import com.pandora.server.schema.TargetType;
 import com.pandora.server.services.shared.BusinessDate;
 import com.pandora.server.services.CommentService;
-import com.pandora.server.services.JournalWriter;
+import com.pandora.server.services.JournalModule.JournalWriter;
 
 import java.nio.charset.StandardCharsets;
 import java.time.Clock;
@@ -67,7 +68,7 @@ class AuditLogApiTest {
     @Autowired MockMvc mvc;
     @Autowired ModuleTestConfiguration.TestUsers users;
     @Autowired JdbcTemplate jdbc;
-    @Autowired JournalWriter journalWriter;
+    @Autowired JournalWriteService journalWriter;
     @Autowired CommentService commentService;
     @Autowired BusinessDate dates;
 
