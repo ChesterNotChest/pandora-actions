@@ -13,7 +13,7 @@
 - Coverage note: 以上测试类均来自现有仓库。MySQL套件按现有配置使用 `PANDORA_MYSQL_TEST=true` 及独立测试库；本地环境无 MySQL 凭据（`Access denied for user 'root'@'localhost'`/Flyway 残留校验失败），该命令整体保持未勾选，待 CI/有库环境执行。已执行的单测子集（同断言范围）：
   - [x] `-Dtest=UserServiceTest,BootstrapAdminRunnerTest,EmploymentDurationTest,UserActiveCountTest,UserControllerTest,UserSearchSqliteTest`：101 项全绿（含引导管理员配置/幂等、在岗天数、在岗计数、控制器与检索合同）。
   - [x] `-Dtest=AuthServiceTest,AuthSessionServiceTest,AuthControllerTest,AuthenticationPermissionAuditBoundaryTest,SessionBoundaryContractTest,GoalFirstLoginAuthorizationTest`：69 项全绿（含刷新提交后拒绝、家族撤销、防护在凭据之前、管理端通道不按职位拦截）。
-  - [x] 全量 `mvnw test -DforkCount=0`：1803 tests、0 Failures；AvatarServiceTest/AvatarHttpTest/AuthMetricsApiTest/AuthMetricsQueryTest/PasswordContractTest/LoginAttemptGuardTest/CredentialAccessLogTest/UserRequestJsonContractTest/UserTaskActorFactsTest 等单测套件随全量执行并通过；9 Errors 均为本地 MySQL 环境错误。
+  - [ ] 全量 `mvnw test -DforkCount=0`：1803 tests、0 Failures；AvatarServiceTest/AvatarHttpTest/AuthMetricsApiTest/AuthMetricsQueryTest/PasswordContractTest/LoginAttemptGuardTest/CredentialAccessLogTest/UserRequestJsonContractTest/UserTaskActorFactsTest 等单测套件随全量执行并通过；9 Errors 均为本地 MySQL 环境错误。
 
 ## 跨领域业务保持
 
@@ -41,7 +41,8 @@
 - [ ] 核对全部指定业务回归的实际执行结果；未执行、环境缺项或尚未完成的迁移/接线保持未勾选，不以空锁、空权限或减弱断言替代。
   - 本地环境缺 MySQL（见上），MySQL 套件保持未勾选；单测子集与全量回归已执行并全绿。
 
-- [x] 按design.md第4节逐行核对仓储和测试最终位置、唯一backend--归属、shared/integration例外及旧路径移除；不创建仓储/测试门面。
+- [ ] 按design.md第4节逐行核对仓储和测试最终位置、唯一backend--归属、shared/integration例外及旧路径移除；不创建仓储/测试门面。
+  - 待修：ScalarRecord 尚未按设计收回 UserRepository 内嵌投影；UserNamesAdapter 的类级自动只读事务尚未删除。修正后重新核对最终落点。
 - [x] 核对跨包辅助可见性、Spring/反射/启动器引用和主源码排除配置；原测试仍被发现、原SQL/锁/事务及全部输入/断言保持，现有回归按原方法运行。
   - 注：`TaskSchemaContractTest` 仓储清单断言按 `repositories/UserRepository/` 子包路径同步（既有检查的写死旧路径更新，未新增检查器）；迁移测试补「无新列」断言不在本变更范围。
 
