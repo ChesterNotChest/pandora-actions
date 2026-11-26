@@ -3,7 +3,7 @@ package com.pandora.server.tests;
 import com.pandora.server.controller.TaskController;
 import com.pandora.server.repositories.AIReportAttemptRepository;
 import com.pandora.server.repositories.AIReportRepository;
-import com.pandora.server.repositories.AuthSessionRepository;
+import com.pandora.server.repositories.UserRepository.AuthSessionRepository;
 import com.pandora.server.repositories.BusinessAuditLogRepository;
 import com.pandora.server.repositories.CommentRepository;
 import com.pandora.server.repositories.DailyItemRepository;
@@ -439,7 +439,7 @@ class TaskSchemaContractTest {
         target.put("department", List.of("schema/Department.java",
                 "repositories/DepartmentRepository.java"));
         target.put("team", List.of("schema/Team.java", "repositories/TeamRepository.java"));
-        target.put("app_user", List.of("schema/User.java", "repositories/UserRepository.java"));
+        target.put("app_user", List.of("schema/User.java", "repositories/UserRepository/UserRepository.java"));
         target.put("task", List.of("schema/Task.java", "repositories/TaskRepository.java"));
         target.put("task_user", List.of("schema/TaskUser.java",
                 "repositories/TaskUserRepository.java"));
@@ -458,7 +458,7 @@ class TaskSchemaContractTest {
         target.put("ai_report_attempt", List.of("schema/AIReportAttempt.java",
                 "repositories/AIReportAttemptRepository.java"));
         target.put("auth_session", List.of("schema/AuthSession.java",
-                "repositories/AuthSessionRepository.java"));
+                "repositories/UserRepository/AuthSessionRepository.java"));
         target.put("business_audit_log", List.of("schema/BusinessAuditLog.java",
                 "repositories/BusinessAuditLogRepository.java"));
         target.put("comment", List.of("schema/Comment.java",
@@ -529,7 +529,12 @@ class TaskSchemaContractTest {
         List<String> failures = new ArrayList<>();
         Set<String> expectedRepositories = new LinkedHashSet<>(
                 target.values().stream()
-                        .map(files -> Path.of(files.get(1)).getFileName().toString()).toList());
+                        .map(files -> Path.of(files.get(1)).getFileName().toString())
+                        // 用户领域仓储（app_user/auth_session）已归位到
+                        // repositories/UserRepository/ 子包，不在顶层目录。
+                        .filter(name -> !name.equals("UserRepository.java")
+                                && !name.equals("AuthSessionRepository.java"))
+                        .toList());
         expectedRepositories.addAll(Set.of(
                 "LogicalRepository.java", "package-info.java",
                 "OrganizationWriteGuardRepository.java"));

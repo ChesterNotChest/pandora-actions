@@ -23,13 +23,13 @@ public class SqlCaptureStatementInspector implements StatementInspector {
         return sql;
     }
 
-    static List<String> statements() {
+    public static List<String> statements() {
         synchronized (STATEMENTS) {
             return List.copyOf(STATEMENTS);
         }
     }
 
-    static void clear() {
+    public static void clear() {
         STATEMENTS.clear();
     }
 }

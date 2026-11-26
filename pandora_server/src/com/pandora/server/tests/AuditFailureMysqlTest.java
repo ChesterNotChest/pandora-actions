@@ -1,4 +1,6 @@
 package com.pandora.server.tests;
+import com.pandora.server.tests.UserTest.TestIdCards;
+
 
 import com.pandora.server.repositories.TagRepository;
 import com.pandora.server.repositories.JournalRepository;

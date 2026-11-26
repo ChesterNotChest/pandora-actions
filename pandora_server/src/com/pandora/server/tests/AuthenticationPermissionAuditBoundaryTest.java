@@ -1,4 +1,8 @@
 package com.pandora.server.tests;
+import com.pandora.server.tests.UserTest.InMemoryAuthSessionRepository;
+
+import com.pandora.server.tests.UserTest.InMemoryUserRepository;
+
 
 import com.pandora.server.ports.AuditActorFactsPort;
 import com.pandora.server.services.UserModule.CurrentActorPort;

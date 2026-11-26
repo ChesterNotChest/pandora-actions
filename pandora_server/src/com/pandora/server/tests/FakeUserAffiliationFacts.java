@@ -14,7 +14,7 @@ import java.util.List;
  * 负责人精确职位与普通成员上限的真实规则由 {@code OrganizationPositionLimits}
  * 和 SQLite 事实测试验证。
  */
-final class FakeUserAffiliationFacts implements UserAffiliationFacts {
+public final class FakeUserAffiliationFacts implements UserAffiliationFacts {
 
     private Affiliations affiliations = Affiliations.empty();
     private boolean positionFits = true;
@@ -23,52 +23,52 @@ final class FakeUserAffiliationFacts implements UserAffiliationFacts {
     private long lastFitUserId;
     private Position lastFitPosition;
 
-    FakeUserAffiliationFacts withDepartments(DepartmentSummary... departments) {
+    public FakeUserAffiliationFacts withDepartments(DepartmentSummary... departments) {
         affiliations = new Affiliations(
                 List.of(departments), affiliations.teams(),
                 affiliations.ledDepartmentIds(), affiliations.ledTeamIds());
         return this;
     }
 
-    FakeUserAffiliationFacts withTeams(TeamSummary... teams) {
+    public FakeUserAffiliationFacts withTeams(TeamSummary... teams) {
         affiliations = new Affiliations(
                 affiliations.departments(), List.of(teams),
                 affiliations.ledDepartmentIds(), affiliations.ledTeamIds());
         return this;
     }
 
-    FakeUserAffiliationFacts withLedDepartments(Integer... departmentIds) {
+    public FakeUserAffiliationFacts withLedDepartments(Integer... departmentIds) {
         affiliations = new Affiliations(
                 affiliations.departments(), affiliations.teams(),
                 List.of(departmentIds), affiliations.ledTeamIds());
         return this;
     }
 
-    FakeUserAffiliationFacts withLedTeams(Integer... teamIds) {
+    public FakeUserAffiliationFacts withLedTeams(Integer... teamIds) {
         affiliations = new Affiliations(
                 affiliations.departments(), affiliations.teams(),
                 affiliations.ledDepartmentIds(), List.of(teamIds));
         return this;
     }
 
-    FakeUserAffiliationFacts withPositionFits(boolean fits) {
+    public FakeUserAffiliationFacts withPositionFits(boolean fits) {
         this.positionFits = fits;
         return this;
     }
 
-    int findCalls() {
+    public int findCalls() {
         return findCalls;
     }
 
-    int fitCalls() {
+    public int fitCalls() {
         return fitCalls;
     }
 
-    long lastFitUserId() {
+    public long lastFitUserId() {
         return lastFitUserId;
     }
 
-    Position lastFitPosition() {
+    public Position lastFitPosition() {
         return lastFitPosition;
     }
 

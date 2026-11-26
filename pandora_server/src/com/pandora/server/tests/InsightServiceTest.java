@@ -1,4 +1,6 @@
 package com.pandora.server.tests;
+import com.pandora.server.tests.UserTest.InMemoryUserRepository;
+
 
 import com.pandora.server.services.UserModule.UserFactsAdapter;
 import com.pandora.server.requests.AIReportDtos;

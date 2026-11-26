@@ -7,7 +7,7 @@ import java.time.ZoneId;
 import java.time.ZoneOffset;
 
 /** 可推进的测试时钟，避免为验证过期去 sleep。 */
-final class MutableClock extends Clock {
+public final class MutableClock extends Clock {
 
     private Instant current;
     private final ZoneId zone;
@@ -17,11 +17,11 @@ final class MutableClock extends Clock {
         this.zone = zone;
     }
 
-    static MutableClock utc(String instant) {
+    public static MutableClock utc(String instant) {
         return new MutableClock(Instant.parse(instant), ZoneOffset.UTC);
     }
 
-    void advance(Duration duration) {
+    public void advance(Duration duration) {
         current = current.plus(duration);
     }
 

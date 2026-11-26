@@ -1,6 +1,8 @@
 package com.pandora.server.services.UserModule;
+import com.pandora.server.repositories.UserRepository.UserRepository;
 
-import com.pandora.server.repositories.AuthSessionRepository;
+
+import com.pandora.server.repositories.UserRepository.AuthSessionRepository;
 import com.pandora.server.schema.AuthChannel;
 import com.pandora.server.schema.AuthSession;
 import com.pandora.server.services.AuthSessionService;

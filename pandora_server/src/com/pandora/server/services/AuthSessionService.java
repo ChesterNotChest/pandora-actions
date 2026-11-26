@@ -1,6 +1,10 @@
 package com.pandora.server.services;
+import com.pandora.server.services.UserModule.SessionRevocation;
 
-import com.pandora.server.repositories.AuthSessionRepository;
+import com.pandora.server.repositories.UserRepository.UserRepository;
+
+
+import com.pandora.server.repositories.UserRepository.AuthSessionRepository;
 import com.pandora.server.requests.AuthDtos;
 import com.pandora.server.schema.AuthChannel;
 import com.pandora.server.schema.AuthSession;

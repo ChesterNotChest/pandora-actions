@@ -1,4 +1,6 @@
 package com.pandora.server.tests;
+import com.pandora.server.tests.UserTest.FakeUserDepartureRelations;
+
 
 import com.pandora.server.services.UserModule.SessionRevocation;
 import com.pandora.server.repositories.UserRepository.UserRepository;
@@ -8,9 +10,9 @@ import com.pandora.server.services.*;
 import static org.mockito.Mockito.*;
 import static org.mockito.ArgumentMatchers.*;
 /** User-service tests isolate the command dependency. Real behavior/rollback is covered separately. */
-final class TestOrganizationPersonnel {
+public final class TestOrganizationPersonnel {
     private TestOrganizationPersonnel(){}
-    static OrganizationPersonnelService service(UserRepository users,SessionRevocation sessions,UserLifecycleLockPort locks,FakeUserDepartureRelations monitor){
+    public static OrganizationPersonnelService service(UserRepository users,SessionRevocation sessions,UserLifecycleLockPort locks,FakeUserDepartureRelations monitor){
         var command=mock(OrganizationPersonnelService.class);
         doAnswer(a->{long id=a.getArgument(1);locks.lock(id);var u=users.findById(id).orElseThrow(BusinessException::notFound);
             if(u.getPosition()==Position.ADMIN||u.getPosition()==Position.FOUNDER)throw BusinessException.invalid("userId","顶层人员不能离职");

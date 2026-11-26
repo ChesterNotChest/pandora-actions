@@ -12,7 +12,7 @@ import java.lang.reflect.Field;
  * {@code setId} 才是更坏的做法（那等于允许业务代码伪造主键）。
  * 另见 pom 中关于「测试类与被测类不同包，包级私有访问丢失」的说明。
  */
-final class EntityIds {
+public final class EntityIds {
 
     private EntityIds() {
         // 工具类，不实例化。
@@ -25,7 +25,7 @@ final class EntityIds {
      * @param fieldName 字段名
      * @param value     要写入的值
      */
-    static void assign(Object entity, String fieldName, Object value) {
+    public static void assign(Object entity, String fieldName, Object value) {
         try {
             Field field = entity.getClass().getDeclaredField(fieldName);
             field.setAccessible(true);
@@ -41,7 +41,7 @@ final class EntityIds {
      * @param entity    目标实体
      * @param fieldName 字段名
      */
-    static Object readValue(Object entity, String fieldName) {
+    public static Object readValue(Object entity, String fieldName) {
         try {
             Field field = entity.getClass().getDeclaredField(fieldName);
             field.setAccessible(true);
@@ -57,7 +57,7 @@ final class EntityIds {
      * @param entity    目标实体
      * @param fieldName 字段名
      */
-    static Long read(Object entity, String fieldName) {
+    public static Long read(Object entity, String fieldName) {
         return (Long) readValue(entity, fieldName);
     }
 }

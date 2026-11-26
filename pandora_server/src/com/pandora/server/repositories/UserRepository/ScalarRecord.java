@@ -1,4 +1,6 @@
 package com.pandora.server.repositories.UserRepository;
+import com.pandora.server.services.UserModule.UserFactsAdapter;
+
 
 import com.pandora.server.schema.Position;
 
