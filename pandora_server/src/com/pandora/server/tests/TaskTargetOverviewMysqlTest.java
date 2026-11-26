@@ -1,5 +1,8 @@
 package com.pandora.server.tests;
 
+import com.pandora.server.tests.shared.ModuleTestConfiguration;
+import com.pandora.server.tests.shared.TestDatabaseFixtures;
+
 import com.pandora.server.requests.PersonCalendarOverview;
 import com.pandora.server.requests.TaskReviewRequest;
 import com.pandora.server.schema.Role;

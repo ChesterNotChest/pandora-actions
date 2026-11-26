@@ -4,7 +4,7 @@ import com.pandora.server.repositories.UserRepository.UserRepository;
 
 
 
-import com.pandora.server.tests.MutableClock;
+import com.pandora.server.tests.shared.MutableClock;
 
 import com.pandora.server.schema.AuthChannel;
 import com.pandora.server.schema.AuthSession;

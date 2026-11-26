@@ -1,5 +1,7 @@
 package com.pandora.server.tests.AIReportTest;
 
+import com.pandora.server.tests.shared.EntityIds;
+
 import com.pandora.server.tests.*;
 
 import com.pandora.server.requests.AIReportDtos.GenerationAttempt;

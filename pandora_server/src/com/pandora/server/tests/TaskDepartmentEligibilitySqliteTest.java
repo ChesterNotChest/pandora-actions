@@ -1,5 +1,7 @@
 package com.pandora.server.tests;
 
+import com.pandora.server.tests.shared.FakeOrganizationFacts;
+
 import com.pandora.server.services.UserModule.UserLifecycleLockPort;
 import com.pandora.server.repositories.DepartmentRepository;
 import com.pandora.server.repositories.TagRepository;

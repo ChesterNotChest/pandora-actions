@@ -3,8 +3,8 @@ import com.pandora.server.services.JournalWriteService;
 
 import java.time.LocalDate;
 
-import com.pandora.server.tests.ModuleTestConfiguration;
-import com.pandora.server.tests.TestDatabaseFixtures;
+import com.pandora.server.tests.shared.ModuleTestConfiguration;
+import com.pandora.server.tests.shared.TestDatabaseFixtures;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;

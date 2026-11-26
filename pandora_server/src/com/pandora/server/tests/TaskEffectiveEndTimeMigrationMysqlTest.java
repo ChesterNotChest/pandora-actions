@@ -1,5 +1,7 @@
 package com.pandora.server.tests;
 
+import com.pandora.server.tests.shared.TestDatabaseFixtures;
+
 import com.pandora.server.services.shared.BusinessTime;
 import org.flywaydb.core.Flyway;
 import org.junit.jupiter.api.DisplayName;

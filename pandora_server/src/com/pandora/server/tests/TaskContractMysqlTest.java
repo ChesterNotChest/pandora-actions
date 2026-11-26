@@ -1,5 +1,7 @@
 package com.pandora.server.tests;
 
+import com.pandora.server.tests.shared.ModuleTestConfiguration;
+
 import com.pandora.server.requests.TaskCreateRequest;
 import com.pandora.server.schema.Role;
 import com.pandora.server.services.shared.ApiException;

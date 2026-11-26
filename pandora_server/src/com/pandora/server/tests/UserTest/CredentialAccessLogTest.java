@@ -1,7 +1,7 @@
 package com.pandora.server.tests.UserTest;
 
 
-import com.pandora.server.tests.ModuleTestConfiguration;
+import com.pandora.server.tests.shared.ModuleTestConfiguration;
 import com.pandora.server.schema.Role;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;

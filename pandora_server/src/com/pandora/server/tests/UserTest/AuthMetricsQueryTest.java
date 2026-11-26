@@ -1,7 +1,7 @@
 package com.pandora.server.tests.UserTest;
 
 
-import com.pandora.server.tests.MutableClock;
+import com.pandora.server.tests.shared.MutableClock;
 import ch.qos.logback.classic.Logger;
 import ch.qos.logback.classic.spi.ILoggingEvent;
 import ch.qos.logback.core.read.ListAppender;

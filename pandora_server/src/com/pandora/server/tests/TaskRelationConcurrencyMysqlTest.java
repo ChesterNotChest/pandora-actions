@@ -1,4 +1,7 @@
 package com.pandora.server.tests;
+
+import com.pandora.server.tests.shared.ModuleTestConfiguration;
+import com.pandora.server.tests.shared.TestDatabaseFixtures;
 import com.pandora.server.repositories.UserRepository.UserLifecycleLockAdapter;
 import com.pandora.server.repositories.UserRepository.UserRepository;
 

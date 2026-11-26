@@ -6,12 +6,12 @@ package com.pandora.server.tests.UserTest;
 
 
 
-import com.pandora.server.tests.TestBusinessDate;
+import com.pandora.server.tests.shared.TestBusinessDate;
 import com.pandora.server.tests.TestOrganizationPersonnel;
 import com.pandora.server.tests.MatrixRolePermissions;
 import com.pandora.server.tests.TestPermissions;
 import com.pandora.server.tests.FakeUserAffiliationFacts;
-import com.pandora.server.tests.SqlCaptureStatementInspector;
+import com.pandora.server.tests.shared.SqlCaptureStatementInspector;
 import com.pandora.server.services.UserModule.UserFactsAdapter;
 import com.pandora.server.services.UserModule.CurrentActorPort;
 import com.pandora.server.repositories.UserRepository.UserRepository;
@@ -58,7 +58,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
         "spring.jpa.hibernate.ddl-auto=none",
         "spring.jpa.database-platform=org.hibernate.community.dialect.SQLiteDialect",
         "spring.jpa.properties.hibernate.session_factory.statement_inspector="
-                + "com.pandora.server.tests.SqlCaptureStatementInspector",
+                + "com.pandora.server.tests.shared.SqlCaptureStatementInspector",
         "spring.datasource.hikari.maximum-pool-size=2",
         "spring.datasource.hikari.minimum-idle=1"
 })

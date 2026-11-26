@@ -1,8 +1,8 @@
 package com.pandora.server.tests.NotificationTest;
 
-import com.pandora.server.tests.ModuleTestConfiguration;
+import com.pandora.server.tests.shared.ModuleTestConfiguration;
 import com.pandora.server.tests.TaskFixture;
-import com.pandora.server.tests.TestDatabaseFixtures;
+import com.pandora.server.tests.shared.TestDatabaseFixtures;
 
 import com.pandora.server.services.NotificationModule.OrganizationFactCorrection;
 import com.pandora.server.requests.CommentWrite;

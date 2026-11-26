@@ -1,5 +1,7 @@
 package com.pandora.server.tests;
 
+import com.pandora.server.tests.shared.OrganizationFixtures;
+
 
 import com.pandora.server.services.UserModule.UserFacts;
 import com.pandora.server.adapters.TaskOrganizationJdbcAdapter;

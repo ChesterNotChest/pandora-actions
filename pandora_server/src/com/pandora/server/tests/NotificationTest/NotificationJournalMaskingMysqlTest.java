@@ -1,7 +1,7 @@
 package com.pandora.server.tests.NotificationTest;
 import com.pandora.server.services.JournalWriteService;
 
-import com.pandora.server.tests.ModuleTestConfiguration;
+import com.pandora.server.tests.shared.ModuleTestConfiguration;
 
 import com.pandora.server.requests.CommentWrite;
 import com.pandora.server.requests.NotificationDtos.Detail;

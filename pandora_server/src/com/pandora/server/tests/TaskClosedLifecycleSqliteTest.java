@@ -1,4 +1,6 @@
 package com.pandora.server.tests;
+
+import com.pandora.server.tests.shared.FakeOrganizationFacts;
 import com.pandora.server.services.NotificationModule.OrganizationResourceRepairPort;
 import com.pandora.server.repositories.UserRepository.UserRepository;
 

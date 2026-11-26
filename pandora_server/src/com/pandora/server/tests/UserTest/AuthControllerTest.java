@@ -1,7 +1,7 @@
 package com.pandora.server.tests.UserTest;
 
 
-import com.pandora.server.tests.MutableClock;
+import com.pandora.server.tests.shared.MutableClock;
 import com.jayway.jsonpath.JsonPath;
 import com.pandora.server.controller.AuthController;
 import com.pandora.server.controller.GlobalExceptionHandler;

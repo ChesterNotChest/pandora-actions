@@ -1,5 +1,8 @@
 package com.pandora.server.tests;
 
+import com.pandora.server.tests.shared.ModuleTestConfiguration;
+import com.pandora.server.tests.shared.TestDatabaseFixtures;
+
 import com.pandora.server.services.JournalModule.JournalAccess;
 import com.pandora.server.services.JournalModule.JournalWriter;
 

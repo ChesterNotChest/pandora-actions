@@ -8,9 +8,9 @@ import com.pandora.server.services.shared.BusinessDate;
 import com.pandora.server.services.shared.ErrorCode;
 import com.pandora.server.repositories.NotificationRepository.NotificationUserRepository;
 
-import com.pandora.server.tests.ModuleTestConfiguration;
+import com.pandora.server.tests.shared.ModuleTestConfiguration;
 import com.pandora.server.tests.TaskFixture;
-import com.pandora.server.tests.TestDatabaseFixtures;
+import com.pandora.server.tests.shared.TestDatabaseFixtures;
 
 
 import com.pandora.server.repositories.TaskRepository;

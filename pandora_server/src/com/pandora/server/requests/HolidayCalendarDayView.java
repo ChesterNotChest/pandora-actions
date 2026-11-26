@@ -1,9 +1,9 @@
 package com.pandora.server.requests;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
-import com.pandora.server.services.holiday.HolidayCalendarDay;
-import com.pandora.server.services.holiday.HolidayCalendarDayType;
-import com.pandora.server.services.holiday.HolidayCalendarLookup;
+import com.pandora.server.services.HolidayCalendarModule.HolidayCalendarDay;
+import com.pandora.server.services.HolidayCalendarModule.HolidayCalendarDayType;
+import com.pandora.server.services.HolidayCalendarModule.HolidayCalendarLookup;
 import io.swagger.v3.oas.annotations.media.Schema;
 
 import java.time.LocalDate;

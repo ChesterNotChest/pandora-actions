@@ -1,4 +1,6 @@
 package com.pandora.server.tests.JournalTest;
+
+import com.pandora.server.tests.shared.ModuleTestConfiguration;
 import static org.mockito.Mockito.mock;
 import com.pandora.server.services.JournalWriteService;
 

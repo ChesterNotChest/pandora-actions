@@ -1,6 +1,6 @@
 package com.pandora.server.tests.NotificationTest;
 
-import com.pandora.server.tests.TestDatabaseFixtures;
+import com.pandora.server.tests.shared.TestDatabaseFixtures;
 
 import java.sql.*;
 import java.util.*;

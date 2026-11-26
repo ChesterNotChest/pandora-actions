@@ -1,4 +1,7 @@
 package com.pandora.server.tests;
+
+import com.pandora.server.tests.shared.FakeOrganizationFacts;
+import com.pandora.server.tests.shared.SqlCaptureStatementInspector;
 import com.pandora.server.services.AdminAuditLogModule.AdminAuditRecorder;
 
 import com.pandora.server.repositories.DepartmentRepository;
@@ -62,7 +65,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
         "spring.jpa.hibernate.ddl-auto=none",
         "spring.jpa.database-platform=org.hibernate.community.dialect.SQLiteDialect",
         "spring.jpa.properties.hibernate.session_factory.statement_inspector="
-                + "com.pandora.server.tests.SqlCaptureStatementInspector",
+                + "com.pandora.server.tests.shared.SqlCaptureStatementInspector",
         "spring.datasource.hikari.maximum-pool-size=2",
         "spring.datasource.hikari.minimum-idle=1",
         "spring.datasource.hikari.pool-name=pandora-sqlite-test-pool"

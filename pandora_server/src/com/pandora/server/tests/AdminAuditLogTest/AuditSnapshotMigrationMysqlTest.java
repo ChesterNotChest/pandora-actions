@@ -1,6 +1,6 @@
 package com.pandora.server.tests.AdminAuditLogTest;
 
-import com.pandora.server.tests.TestDatabaseFixtures;
+import com.pandora.server.tests.shared.TestDatabaseFixtures;
 
 import java.sql.*;
 import org.flywaydb.core.Flyway;

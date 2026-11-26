@@ -1,5 +1,8 @@
 package com.pandora.server.tests;
 
+import com.pandora.server.tests.shared.ModuleTestConfiguration;
+import com.pandora.server.tests.shared.TestDatabaseFixtures;
+
 import com.pandora.server.services.UserModule.UserFactsAdapter;
 import com.pandora.server.repositories.RolePermissionRepository;
 import com.pandora.server.repositories.TaskRepository;

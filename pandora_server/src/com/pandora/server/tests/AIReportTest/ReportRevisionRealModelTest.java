@@ -1,4 +1,6 @@
 package com.pandora.server.tests.AIReportTest;
+
+import com.pandora.server.tests.shared.EntityIds;
 import com.pandora.server.services.AIReportModule.InsightOperations;
 
 import com.pandora.server.services.AIReportModule.AiSchemas;

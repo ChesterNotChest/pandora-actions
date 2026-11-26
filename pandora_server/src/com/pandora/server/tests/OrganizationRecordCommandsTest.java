@@ -1,5 +1,7 @@
 package com.pandora.server.tests;
 
+import com.pandora.server.tests.shared.OrganizationFixtures;
+
 import com.pandora.server.services.shared.BusinessException;
 
 import com.pandora.server.services.AdminAuditLogModule.AdminAuditRecorder;
