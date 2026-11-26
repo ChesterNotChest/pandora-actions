@@ -17,9 +17,14 @@ class RuntimeHandle {
     required this.session,
     required this.sessionStore,
     this.businessApiConnected = false,
+    this.initialSessionValidation,
   });
 
   final RuntimeInfo info;
+
+  /// 本次启动的会话恢复与服务端校验结果；未登录或未启用校验返回null。
+  /// 业务预加载必须等待明确成功，不能凭本机会话记录放行。
+  final Future<AuthValidationOutcome?>? initialSessionValidation;
 
   /// 鉴权端口。生产入口在配置了 `PANDORA_API_BASE_URL` 时注入基于 generated
   /// 客户端的真实实现；未配置时仍是明确失败的 [UnavailableAuthRepository]。
