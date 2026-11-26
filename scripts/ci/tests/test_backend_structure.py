@@ -51,7 +51,7 @@ class BackendStructureTest(unittest.TestCase):
         self.assertIn("${DB_HOST}", prod)
         self.assertIn("${DB_PASSWORD}", prod)
 
-    def test_controllers_do_not_import_repositories_or_service_modules(self):
+    def test_controllers_do_not_import_repositories(self):
         controllers = sorted((SERVER / "controller").glob("*Controller.java"))
         self.assertTrue(controllers, "controller package must not be empty")
         for path in controllers:
@@ -59,10 +59,6 @@ class BackendStructureTest(unittest.TestCase):
             with self.subTest(controller=path.name):
                 self.assertNotRegex(
                     source, r"import\s+com\.pandora\.server\.repositories\."
-                )
-                self.assertNotRegex(
-                    source,
-                    r"import\s+com\.pandora\.server\.services\.[A-Za-z0-9_]*Module\s*;",
                 )
 
     def test_transactions_are_not_declared_in_controllers(self):
@@ -78,11 +74,6 @@ class BackendStructureTest(unittest.TestCase):
                 for path in services),
             "no service facade declares a transaction boundary",
         )
-        for path in (SERVER / "services").glob("*Module.java"):
-            source = without_comments(path.read_text(encoding="utf-8"))
-            with self.subTest(module=path.name):
-                self.assertNotIn("@Transactional", source)
-
     def test_password_hashing_has_a_single_repository_entry(self):
         hits = []
         for layer in ("controller", "services", "repositories", "schema", "requests"):

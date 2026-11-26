@@ -21,11 +21,23 @@
 - **WHEN** 审查各层目录中的类
 - **THEN** `controller` 只负责请求接入与响应组装，`services` 承载业务逻辑，`repositories` 只负责数据访问
 
+#### Scenario: 领域目录与业务规格对应
+- **WHEN** 在 services、repositories 或 tests 下安排业务领域目录
+- **THEN** 遵循 standard--code-style 的唯一 backend SPEC 对应及 XxxModule/XxxRepository/XxxTest 命名；公共和完整跨域内容按该规范安排，不创建无规格归属的汇总 Module
+
+#### Scenario: 仓储与测试没有门面层
+- **WHEN** 按业务领域归类仓储与测试
+- **THEN** 原文件直接进入对应 XxxRepository/XxxTest 目录，仓储保持数据访问职责，测试保持原用例和构建发现，不增加门面或调度层
+
 ### Requirement: 服务层分为门面与模块
 
 每个领域 SHALL 有一个 `XxxService` 充当**门面**：对 `controller` 提供入口，并持有事务边界。
 
-当该领域的逻辑复杂到需要拆分时，实现 SHALL 抽到同一领域的 `XxxModule`；此时 `Service` 只保留入口、事务边界与编排，实现落在 `Module`。逻辑不复杂时可以不拆 —— 那时 `Service` 兼作实现。
+`XxxModule` SHALL 指同一领域的目录/Java 包 `XxxModule/`，不是名为 `XxxModule.java` 的单个实现类。模块只对应一份 `backend--*` 业务规格，容纳其既有实现、规则、窄接口和辅助类；Module、Repository、Test 三类目录的唯一命名对应及公共目录例外引用 `standard--code-style` 的“后端领域目录与业务规格一一对应”。
+
+`services/` 根部 SHALL 展示 Service 门面及必要的公开事务阶段；实现和辅助类归入所属领域目录。公共基础及跨领域窄事实归 `services/shared/`；包说明文件 `package-info.java` 保留在对应包内。
+
+当该领域的逻辑复杂到需要拆分时，实现 SHALL 归入对应的 `XxxModule/`；此时 `Service` 只保留入口、事务边界与编排。既有实现和辅助类 SHALL 优先整文件搬入所属领域包，只提取必要门面，SHALL NOT 为模块化而机械增加逐方法、逐动作的实现文件。逻辑不复杂时可以不拆 —— 那时 `Service` 兼作实现。
 
 #### Scenario: 门面是 controller 的唯一入口
 - **WHEN** 检查任一 `controller`
@@ -33,7 +45,7 @@
 
 #### Scenario: 拆分后对外行为不变
 - **WHEN** 一个 `Service` 被拆成门面与 `Module`
-- **THEN** 其对外方法签名与行为不变，`controller` 无需改动
+- **THEN** 原 Service 的业务公开方法、重载与对外行为不变，`controller` 仍调用原 Service 入口；领域包搬移只调整必要的 package/import 和构造器接线，不改控制器业务流程或 HTTP 合同
 
 #### Scenario: 事务边界在门面
 - **WHEN** 检查事务注解的位置
@@ -41,13 +53,13 @@
 
 ### Requirement: 跨领域调用走实现层
 
-一个领域调用另一个领域时，SHALL 调到对方的**实现** —— 对方有 `Module` 的调 `Module`，没有 `Module` 的调其 `Service`（它此时就是实现）。
+一个领域调用另一个领域时，SHALL 调到对方的**实现** —— 对方有 `XxxModule/` 的，注入并调用该领域包内实际提供能力的实现类；未拆分的领域调用其 `Service`（它此时就是实现）。SHALL NOT 为此再增加一个汇集所有实现的 `XxxModule.java` 转发类。
 
 SHALL NOT 为了调用而先穿过对方的门面再转一手：那会让门面退化成纯转发，并在调用链上平白多一层。
 
 #### Scenario: 调用已拆分的领域
 - **WHEN** 一个 Service 需要另一个已拆分的领域的能力
-- **THEN** 它注入并调用对方的 `Module`
+- **THEN** 它注入并调用对方 `XxxModule/` 包内对应的实现类
 
 #### Scenario: 调用未拆分的领域
 - **WHEN** 一个 Service 需要另一个未拆分领域的能力

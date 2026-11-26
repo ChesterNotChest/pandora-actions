@@ -179,3 +179,60 @@ Spec: [spec.md](spec.md)
 - Test/check:
   - [ ] 覆盖缺口：无检查比对"迁移分工清单"与已迁移页面集合；`openspec/specs/frontend--*` 的存在只能说明当前状态，不能证明按批次推进
 - Assertion scope: 批次边界属流程约定，仓库内无对应校验。
+
+### Requirement: 后端领域目录与业务规格一一对应
+
+#### Scenario: 一个业务目录只有一个规格归属
+
+- Test/check:
+  - [ ] openspec/changes/refactor-service-a-identity/test-plan.md#Agent 完成检查
+  - [ ] openspec/changes/refactor-service-b-organization/test-plan.md#Agent 完成检查
+  - [ ] openspec/changes/refactor-service-c-task/test-plan.md#Agent 完成检查
+  - [ ] openspec/changes/refactor-service-d-notification-audit/test-plan.md#Agent 完成检查
+  - [ ] openspec/changes/refactor-service-e-journal-report/test-plan.md#Agent 完成检查
+- Assertion scope: 五份迁移表与权威命名表一致，Task/TaskUser等目录分别只有一个主SPEC。
+- Coverage note: 目录迁移尚未实施；由Agent按逐文件表执行并检查，使用现有编译和业务回归，不增加针对SPEC文本或目录命名的检查器。
+
+#### Scenario: 同规格按需提供三类目录
+
+- Test/check:
+  - [ ] openspec/changes/refactor-service-a-identity/test-plan.md#Agent 完成检查
+  - [ ] openspec/changes/refactor-service-b-organization/test-plan.md#Agent 完成检查
+  - [ ] openspec/changes/refactor-service-c-task/test-plan.md#Agent 完成检查
+  - [ ] openspec/changes/refactor-service-d-notification-audit/test-plan.md#Agent 完成检查
+  - [ ] openspec/changes/refactor-service-e-journal-report/test-plan.md#Agent 完成检查
+- Assertion scope: 同SPEC前缀一致，只迁实际文件，不为缺省部分创建空目录或门面。
+- Coverage note: 目录迁移尚未实施；由Agent按逐文件表执行并检查，使用现有编译和业务回归，不增加针对SPEC文本或目录命名的检查器。
+
+#### Scenario: 仓储和测试归类保持原文件
+
+- Test/check:
+  - [ ] openspec/changes/refactor-service-a-identity/test-plan.md#Agent 完成检查
+  - [ ] openspec/changes/refactor-service-b-organization/test-plan.md#Agent 完成检查
+  - [ ] openspec/changes/refactor-service-c-task/test-plan.md#Agent 完成检查
+  - [ ] openspec/changes/refactor-service-d-notification-audit/test-plan.md#Agent 完成检查
+  - [ ] openspec/changes/refactor-service-e-journal-report/test-plan.md#Agent 完成检查
+- Assertion scope: 原仓储SQL和事务、测试方法输入与断言保持，原测试被构建发现。
+- Coverage note: 目录迁移尚未实施；由Agent按逐文件表执行并检查，使用现有编译和业务回归，不增加针对SPEC文本或目录命名的检查器。
+
+#### Scenario: 公共内容不冒充业务目录
+
+- Test/check:
+  - [ ] openspec/changes/refactor-service-a-identity/test-plan.md#Agent 完成检查
+  - [ ] openspec/changes/refactor-service-b-organization/test-plan.md#Agent 完成检查
+  - [ ] openspec/changes/refactor-service-c-task/test-plan.md#Agent 完成检查
+  - [ ] openspec/changes/refactor-service-d-notification-audit/test-plan.md#Agent 完成检查
+  - [ ] openspec/changes/refactor-service-e-journal-report/test-plan.md#Agent 完成检查
+- Assertion scope: 公共基础/窄事实、测试设施和跨领域套件落入shared/integration，无CommonModule等无业务规格的目录。
+- Coverage note: 目录迁移尚未实施；由Agent按逐文件表执行并检查，使用现有编译和业务回归，不增加针对SPEC文本或目录命名的检查器。
+
+#### Scenario: 跨域整文件有明确落点
+
+- Test/check:
+  - [ ] openspec/changes/refactor-service-a-identity/test-plan.md#Agent 完成检查
+  - [ ] openspec/changes/refactor-service-b-organization/test-plan.md#Agent 完成检查
+  - [ ] openspec/changes/refactor-service-c-task/test-plan.md#Agent 完成检查
+  - [ ] openspec/changes/refactor-service-d-notification-audit/test-plan.md#Agent 完成检查
+  - [ ] openspec/changes/refactor-service-e-journal-report/test-plan.md#Agent 完成检查
+- Assertion scope: 每个现有文件有明确唯一去向；原跨域完整流程和Scenario映射保持，不因归类复制拆分。
+- Coverage note: 目录迁移尚未实施；由Agent按逐文件表执行并检查，使用现有编译和业务回归，不增加针对SPEC文本或目录命名的检查器。

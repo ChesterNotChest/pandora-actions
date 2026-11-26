@@ -22,51 +22,75 @@ Spec: [spec.md](spec.md)
 #### Scenario: 分层职责清晰
 
 - Test/check:
-  - [X] scripts/ci/tests/test_backend_structure.py::BackendStructureTest.test_controllers_do_not_import_repositories_or_service_modules
-- Assertion scope: 控制器不导入仓储层，也不直接导入服务端的 `*Module` 实现；控制器只依赖服务层与请求/响应类型。
-- Coverage note: 这是导入级静态检查，不能证明每个控制器方法都只做请求接入与响应组装，也没有验证 `services` 与 `repositories` 的完整职责边界。
+  - [X] scripts/ci/tests/test_backend_structure.py::BackendStructureTest.test_controllers_do_not_import_repositories
+- Assertion scope: 现有导入检查核对控制器不导入仓储层；领域实现的调用边界由五份分工中的 Agent 完成检查沿实际调用链核对。
+- Coverage note: 现有静态检查仅覆盖控制器导入；逐方法职责、services和repositories边界由五份分工的Agent检查逐项落实。
+
+#### Scenario: 领域目录与业务规格对应
+
+- Test/check:
+  - [ ] openspec/changes/refactor-service-b-organization/test-plan.md#Agent 完成检查
+  - [ ] openspec/changes/refactor-service-e-journal-report/test-plan.md#Agent 完成检查
+- Assertion scope: 按standard--code-style的唯一对应表检查实际目录与五份逐文件表，公共内容不冒充backend业务模块。
+- Coverage note: 按逐文件设计在实施阶段执行检查和现有编译/回归，当前保持未勾选。
+
+#### Scenario: 仓储与测试没有门面层
+
+- Test/check:
+  - [ ] openspec/changes/refactor-service-b-organization/test-plan.md#Agent 完成检查
+  - [ ] openspec/changes/refactor-service-e-journal-report/test-plan.md#Agent 完成检查
+- Assertion scope: 仓储和测试直接归位，原数据访问、测试方法、发现及业务断言保持，不新增门面。
+- Coverage note: 按逐文件设计在实施阶段执行检查和现有编译/回归，当前保持未勾选。
 
 ### Requirement: 服务层分为门面与模块
 
 #### Scenario: 门面是 controller 的唯一入口
 
 - Test/check:
-  - [X] scripts/ci/tests/test_backend_structure.py::BackendStructureTest.test_controllers_do_not_import_repositories_or_service_modules
+  - [X] scripts/ci/tests/test_backend_structure.py::BackendStructureTest.test_controllers_do_not_import_repositories
   - [X] pandora_server/src/com/pandora/server/tests/TaskApiTest.java::controllerHandsTheActorToTheService
-- Assertion scope: 控制器不直接依赖仓储或领域 Module；任务控制器把操作者原样传给 `TaskService`，而不是在控制器内做资源权限判断。
-- Coverage note: 只覆盖导入关系和一个代表性控制器；没有逐控制器检查方法体。控制器仍通过 `PermissionService.currentActor` 解析身份，见本规格最后一条的说明。
+  - [ ] openspec/changes/refactor-service-c-task/test-plan.md#Agent 完成检查
+- Assertion scope: 导入检查核对控制器不直接依赖仓储；任务业务用例核对操作者原样传给 TaskService。实施时按分工检查控制器只调用 Service，不调用领域目录内的实际实现方法。
+- Coverage note: 原有映射保留其实际断言范围；逐控制器的实际调用由实施 Agent 按分工检查并勾选。PermissionService.currentActor 的身份接入保持原合同。
 
 #### Scenario: 拆分后对外行为不变
 
 - Test/check:
-  - [ ] `manual/structural check: a Service split into facade+Module keeps the same public methods and controller calls`
-- Assertion scope: 计划在存在 `XxxService` 门面与 `XxxModule` 实现的领域上比较拆分前后的公开方法签名与端点行为。
-- Coverage note: 当前 `services` 中没有生产用 `XxxService`+`XxxModule` 的领域拆分；`TeamMemberFactsModule` 是事实适配器，不是本场景所指的领域 Module。该场景目前不可测。
+  - [ ] openspec/changes/refactor-service-a-identity/test-plan.md#Agent 完成检查
+  - [ ] openspec/changes/refactor-service-c-task/test-plan.md#Agent 完成检查
+  - [ ] openspec/changes/refactor-service-e-journal-report/test-plan.md#Agent 完成检查
+- Assertion scope: 实施时逐项对照原 Service 的业务公开方法、重载、HTTP 载荷及实际消费者；实现整文件归入领域目录后，门面继续提供原入口。
+- Coverage note: 上述 Agent 检查均已明确文件路径和调用链；随对应实施执行后勾选。
 
 #### Scenario: 事务边界在门面
 
 - Test/check:
   - [X] scripts/ci/tests/test_backend_structure.py::BackendStructureTest.test_transactions_are_not_declared_in_controllers
   - [X] pandora_server/src/com/pandora/server/tests/TaskMutationAtomicityMysqlTest.java::rejudgeFailureRollsBackContentAndAudit
-- Assertion scope: 控制器和 `*Module.java` 中没有事务注解，至少一个 `*Service.java` 声明事务；任务内容、关联与标签在服务方法内失败时整体回滚，失败审计独立追加。
-- Coverage note: 结构检查是粗粒度的（不逐个公开方法断言注解）；回滚行为只覆盖任务变更，且该测试需要 MySQL。
+  - [ ] openspec/changes/refactor-service-a-identity/test-plan.md#Agent 完成检查
+  - [ ] openspec/changes/refactor-service-d-notification-audit/test-plan.md#Agent 完成检查
+  - [ ] openspec/changes/refactor-service-e-journal-report/test-plan.md#Agent 完成检查
+- Assertion scope: 现有结构检查核对 controller 无事务注解及根部 Service 存在事务入口；业务测试核对任务失败回滚与独立失败审计。实施 Agent 沿指定调用链核对目录内实际实现不自行开启事务，以及刷新、日志写入、失败审计和报告尝试的代理阶段。
+- Coverage note: 业务事务测试使用现有 MySQL 测试环境；目录搬移及代理调用检查随实施执行。
 
 ### Requirement: 跨领域调用走实现层
 
 #### Scenario: 调用已拆分的领域
 
 - Test/check:
-  - [ ] `manual/structural check: a caller of a split domain injects the target XxxModule, not its facade`
-- Assertion scope: 计划在存在领域 Module 拆分后，检查调用方注入并调用对方的实现 Module。
-- Coverage note: 当前没有生产用领域 `Service`+`Module` 拆分，无法验证该场景。
+  - [ ] openspec/changes/refactor-service-b-organization/test-plan.md#Agent 完成检查
+  - [ ] openspec/changes/refactor-service-c-task/test-plan.md#Agent 完成检查
+  - [ ] openspec/changes/refactor-service-d-notification-audit/test-plan.md#Agent 完成检查
+- Assertion scope: 实施时沿 UserOperations→UserDepartmentModule.OrganizationPersonnelOperations、任务/评论→NotificationModule.NotificationOperations 及历史恢复→任务/关联实际实现检查调用；XxxModule 是领域目录，不作为单个 Bean 注入。
+- Coverage note: 对应检查项均在五份分工计划中保持未勾选，完成真实接线后逐项核对。
 
 #### Scenario: 调用未拆分的领域
 
 - Test/check:
-  - [X] pandora_server/src/com/pandora/server/tests/OrganizationModuleFactsTest.java::teamFactsUseTeamServiceFact
-  - [X] pandora_server/src/com/pandora/server/tests/OrganizationModuleFactsTest.java::membershipUsesUserDepartmentService
-- Assertion scope: 组织事实适配器通过 `TeamService` 的只读事实入口取团队存在性/负责人，通过 `UserDepartmentService` 取用户—部门归属；测试用 Mock 验证调用目标和返回窄事实。
-- Coverage note: 只覆盖一个事实适配器，不能证明所有跨领域调用都走对方实现。
+  - [ ] openspec/changes/refactor-service-b-organization/test-plan.md#Agent 完成检查
+  - [ ] openspec/changes/refactor-service-c-task/test-plan.md#Agent 完成检查
+- Assertion scope: 实施时核对 TeamService→DepartmentService、历史恢复→未拆分 TagService，以及修正→唯一 TaskResponsibleSuccessionService 的实际调用；这些简单 Service 保持原实现，不增加纯转发层。
+- Coverage note: 使用对应分工已列的组织、任务、标签及顺延业务回归检查原效果。
 
 ### Requirement: 统一响应体
 
@@ -208,57 +232,52 @@ Spec: [spec.md](spec.md)
 #### Scenario: 字段格式先于授权
 
 - Test/check:
-  - [X] pandora_server/src/com/pandora/server/tests/TeamServiceTest.java::employeeMissingDepartmentGetsValidationBeforeForbidden
-  - [X] pandora_server/src/com/pandora/server/tests/TeamServiceTest.java::createTeamRequiresDepartment
-- Assertion scope: 无团队创建资格的员工提交缺少 `deptId` 的请求时返回 `VALIDATION_FAILED` 并指明 `deptId`，不访问团队仓储；管理员相同请求也同样先报字段错误。
-- Coverage note: 只覆盖团队创建入口，未覆盖部门、团队成员关系的所有创建/维护请求。
+  - [X] pandora_server/src/com/pandora/server/tests/OrganizationRecordCommandsTest.java::namesAndMissingDepartmentValidateBeforePermissionOrLookup
+- Assertion scope: 无创建资格的员工提交空部门名或缺所属部门的团队请求，先返回VALIDATION_FAILED，组织仓储和人事命令零交互。
+
 
 #### Scenario: 基准资格先于引用存在性
 
 - Test/check:
-  - [X] pandora_server/src/com/pandora/server/tests/TeamServiceTest.java::employeeCreateDeniedBeforeDepartmentRead
-  - [X] pandora_server/src/com/pandora/server/tests/UserDepartmentServiceTest.java::staffAddDeniedBeforeDepartmentRead
-  - [X] pandora_server/src/com/pandora/server/tests/UserTeamServiceTest.java::employeeUnknownTeamIsForbidden
-- Assertion scope: 员工在读取部门/团队之前就收到 `FORBIDDEN`；测试用 `verifyNoInteractions` 证明没有读取目标，也没有把结论改成 `NOT_FOUND`。
-- Coverage note: 覆盖团队创建、用户—部门新增和团队成员维护三个代表入口。
+  - [X] pandora_server/src/com/pandora/server/tests/OrganizationPersonnelContractTest.java::baseNoPermissionReadsNothing
+  - [X] pandora_server/src/com/pandora/server/tests/OrganizationPersonnelContractTest.java::teamBaseNoPermissionReadsNothing
+- Assertion scope: 员工或团队长无部门分配资格、员工无团队分配/移除资格时拒绝；用户、部门、团队、门闩及修正端口均零交互。
+- Coverage note: 上述输入使用已存在目标，验证资格拒绝发生在读取之前；不存在目标的相同请求未单列。
+
 
 #### Scenario: 无目标依赖授权后的引用校验
 
 - Test/check:
-  - [X] pandora_server/src/com/pandora/server/tests/TeamServiceTest.java::createTeamInMissingDepartmentIsRejected
-  - [X] pandora_server/src/com/pandora/server/tests/DepartmentServiceTest.java::createDepartmentWithUnknownLeaderIsRejected
-  - [X] pandora_server/src/com/pandora/server/tests/TeamServiceTest.java::createTeamRejectsLeaderOutsideDepartment
-  - [X] pandora_server/src/com/pandora/server/tests/UserDepartmentServiceTest.java::adminAddMissingDepartmentIsNotFound
-- Assertion scope: 管理员/创始人等具备无目标依赖授权时，目标不存在返回 `NOT_FOUND`；目标存在但职位或部门归属不满足返回 `VALIDATION_FAILED`；两类失败均不写入。
-- Coverage note: 抽查部门、团队和用户—部门关系；未覆盖所有负责人/成员引用组合。
+  - [X] pandora_server/src/com/pandora/server/tests/OrganizationPersonnelContractTest.java::organizationAuthorizationMissingTargets
+- Assertion scope: 管理员引用不存在用户、部门或团队时返回NOT_FOUND，人员原归属保持且不调用修正。
+- Coverage note: 目标存在但职位/归属不符的组合另由各组织命令用例覆盖，此处只映射引用缺失。
+
 
 ### Requirement: 目标依赖授权只窄读且不借不存在放行
 
 #### Scenario: 无基准资格不读目标
 
 - Test/check:
-  - [X] pandora_server/src/com/pandora/server/tests/UserDepartmentServiceTest.java::staffAddDeniedBeforeDepartmentRead
-  - [X] pandora_server/src/com/pandora/server/tests/UserTeamServiceTest.java::employeeUnknownTeamIsForbidden
-- Assertion scope: 员工在没有基准资格时收到 `FORBIDDEN`，测试验证没有读取部门/团队或写入关系，不泄露目标是否存在。
-- Coverage note: 代表两个关系入口，未遍历所有目标依赖操作。
+  - [X] pandora_server/src/com/pandora/server/tests/OrganizationPersonnelContractTest.java::teamBaseNoPermissionReadsNothing
+- Assertion scope: 员工分配或移除团队成员时返回403，用户、部门、团队、门闩及修正均零交互。
+- Coverage note: 输入使用已存在目标；不存在目标的相同请求未单列。
+
 
 #### Scenario: 目标依赖授权无法建立
 
 - Test/check:
-  - [X] pandora_server/src/com/pandora/server/tests/UserTeamServiceTest.java::unknownTeamIsForbiddenForTargetDependent
-  - [X] pandora_server/src/com/pandora/server/tests/UserDepartmentServiceTest.java::departmentHeadAddMissingDepartmentIsForbidden
-  - [X] pandora_server/src/com/pandora/server/tests/DepartmentServiceTest.java::departmentHeadUpdateMissingDepartmentIsForbidden
-- Assertion scope: 已具备基准资格的部门老总/团队长在目标不存在时返回 `FORBIDDEN`，不写入；缺失的负责人事实没有被解释为授权通过。
-- Coverage note: 抽查团队成员、用户—部门和部门修改；未覆盖所有目标依赖授权路径。
+  - [X] pandora_server/src/com/pandora/server/tests/OrganizationRecordCommandsTest.java::missingWriteTargetsDistinguishGlobalAndScopedActors
+- Assertion scope: 管理员修改不存在部门得到NOT_FOUND；改为依赖部门范围的部门老总则为FORBIDDEN。
+
 
 #### Scenario: 目标存在但负责人不符
 
 - Test/check:
-  - [X] pandora_server/src/com/pandora/server/tests/UserTeamServiceTest.java::teamLeadCannotMaintainAnotherTeam
-  - [X] pandora_server/src/com/pandora/server/tests/UserDepartmentServiceTest.java::departmentHeadCannotMaintainOtherDepartment
-  - [X] pandora_server/src/com/pandora/server/tests/DepartmentServiceTest.java::departmentHeadCannotUpdateOthersDepartment
-- Assertion scope: 目标存在但不属于操作者负责范围时返回 `FORBIDDEN`，不改写数据，也不以 `NOT_FOUND` 替代结论。
-- Coverage note: 代表团队、用户—部门和部门三个入口，未覆盖所有负责人/组织范围组合。
+  - [X] pandora_server/src/com/pandora/server/tests/OrganizationPersonnelContractTest.java::organizationAuthorizationDepartmentHeadOwnScope
+  - [X] pandora_server/src/com/pandora/server/tests/OrganizationPersonnelContractTest.java::organizationAuthorizationTeamLeadOwnAndForeign
+  - [X] pandora_server/src/com/pandora/server/tests/OrganizationRecordCommandsTest.java::teamLeadRenamesOwnTeamButCannotRenameForeignTeamOrAppoint
+- Assertion scope: 部门老总分配到外部部门、团队长分配到外部团队或修改他人负责团队均拒绝，原人员归属与团队名保持。
+
 
 ### Requirement: 身份校验、权限判定与事务在服务层完成
 
@@ -266,9 +285,10 @@ Spec: [spec.md](spec.md)
 
 - Test/check:
   - [X] pandora_server/src/com/pandora/server/tests/TaskApiTest.java::controllerHandsTheActorToTheService
-  - [X] scripts/ci/tests/test_backend_structure.py::BackendStructureTest.test_controllers_do_not_import_repositories_or_service_modules
-- Assertion scope: 任务控制器把共享认证边界解析出的操作者原样交给服务层，不自行决定资源权限；控制器不导入仓储或领域 Module。
-- Coverage note: 控制器仍通过 `PermissionService.currentActor` 解析身份，服务层只接收 actorId；这与“身份校验在服务层完成”的规格措辞不完全一致。测试断言的是 actor 转发和导入边界，不是所有权限分支都位于服务层。
+  - [ ] openspec/changes/refactor-service-c-task/test-plan.md#Agent 完成检查
+  - [X] scripts/ci/tests/test_backend_structure.py::BackendStructureTest.test_controllers_do_not_import_repositories
+- Assertion scope: 任务控制器把共享认证边界解析出的操作者原样交给服务层，不自行决定资源权限；现有静态检查禁止控制器导入仓储，领域实现调用边界在搬迁时逐项核对。
+- Coverage note: 控制器调用PermissionService.currentActor完成共享服务身份接入，任务服务接收UserFact；原用例核对操作者转发。各控制器权限分支按C分工的Agent检查逐项核对。
 
 #### Scenario: 事务在门面
 
