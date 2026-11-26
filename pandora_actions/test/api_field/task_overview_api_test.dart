@@ -36,8 +36,9 @@ void main() {
         });
       }
       if (request.url.path == '/api/tasks/7') return jsonResponse(task(7));
-      if (request.url.path == '/api/users/6')
+      if (request.url.path == '/api/users/6') {
         return jsonResponse({'userId': 6, 'realName': '当前负责人'});
+      }
       fail('unexpected request: ${request.url}');
     });
     final api = await harness.build();
@@ -58,16 +59,19 @@ void main() {
 
   test('人物筛选不保留被普通getter拒绝的归档或无权任务', () async {
     final harness = FieldApiTestHarness((request) async {
-      if (request.url.path == '/api/tasks')
+      if (request.url.path == '/api/tasks') {
         return jsonResponse({
           'items': [task(7), task(8)],
           'total': 2,
           'last': true,
         });
-      if (request.url.path == '/api/tasks/7')
+      }
+      if (request.url.path == '/api/tasks/7') {
         return errorResponse(404, code: 'NOT_FOUND', message: '任务不存在');
-      if (request.url.path == '/api/tasks/8')
+      }
+      if (request.url.path == '/api/tasks/8') {
         return errorResponse(403, code: 'FORBIDDEN', message: '无权查看');
+      }
       fail('unexpected request: ${request.url}');
     });
     final api = await harness.build();

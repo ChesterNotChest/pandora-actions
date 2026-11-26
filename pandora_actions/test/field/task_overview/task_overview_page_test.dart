@@ -236,15 +236,17 @@ void main() {
       'assigneeIds': <int>[],
     };
     final harness = FieldApiTestHarness((request) async {
-      if (request.url.path == '/api/tasks')
+      if (request.url.path == '/api/tasks') {
         return jsonResponse({
           'items': archived ? [] : [task],
           'total': archived ? 0 : 1,
           'last': true,
         });
+      }
       if (request.url.path == '/api/tasks/1') return jsonResponse(task);
-      if (request.url.path == '/api/users/6')
+      if (request.url.path == '/api/users/6') {
         return jsonResponse({'userId': 6, 'realName': '当前负责人'});
+      }
       fail('unexpected request: ${request.url}');
     });
     final api = await harness.build();
