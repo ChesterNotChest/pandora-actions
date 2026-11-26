@@ -1,7 +1,7 @@
 package com.pandora.server.tests;
 
 import com.pandora.server.services.BusinessException;
-import com.pandora.server.services.PasswordPolicy;
+import com.pandora.server.services.UserModule.PasswordPolicy;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;

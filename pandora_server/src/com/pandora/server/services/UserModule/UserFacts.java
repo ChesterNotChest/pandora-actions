@@ -1,4 +1,4 @@
-package com.pandora.server.services;
+package com.pandora.server.services.UserModule;
 
 import com.pandora.server.services.PermissionEvaluator.UserFact;
 

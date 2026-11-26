@@ -1,4 +1,4 @@
-package com.pandora.server.services;
+package com.pandora.server.controller;
 
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.beans.factory.annotation.Value;

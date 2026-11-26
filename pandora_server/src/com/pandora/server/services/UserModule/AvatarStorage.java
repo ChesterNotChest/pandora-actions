@@ -1,4 +1,4 @@
-package com.pandora.server.services;
+package com.pandora.server.services.UserModule;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;

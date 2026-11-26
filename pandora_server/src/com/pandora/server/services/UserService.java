@@ -1,8 +1,16 @@
 package com.pandora.server.services;
 
+
+
+
+
+import com.pandora.server.services.UserModule.PasswordPolicy;
+import com.pandora.server.services.UserModule.EmploymentDuration;
+import com.pandora.server.services.UserModule.AvatarPaths;
+import com.pandora.server.services.UserModule.SessionRevocation;
 import com.pandora.server.ports.UserAffiliationFacts;
-import com.pandora.server.ports.UserLifecycleLockPort;
-import com.pandora.server.repositories.UserRepository;
+import com.pandora.server.services.UserModule.UserLifecycleLockPort;
+import com.pandora.server.repositories.UserRepository.UserRepository;
 import com.pandora.server.requests.PageResult;
 import com.pandora.server.requests.UserDtos;
 import com.pandora.server.requests.UserListRow;

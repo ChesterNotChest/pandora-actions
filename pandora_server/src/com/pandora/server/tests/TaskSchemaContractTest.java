@@ -24,7 +24,7 @@ import com.pandora.server.repositories.TaskRepository;
 import com.pandora.server.repositories.TaskUserRepository;
 import com.pandora.server.repositories.TaskVersionRepository;
 import com.pandora.server.repositories.TeamRepository;
-import com.pandora.server.repositories.UserRepository;
+import com.pandora.server.repositories.UserRepository.UserRepository;
 import com.pandora.server.requests.TaskCreateRequest;
 import com.pandora.server.requests.TaskDetailResponse;
 import com.pandora.server.requests.TaskEditRequest;

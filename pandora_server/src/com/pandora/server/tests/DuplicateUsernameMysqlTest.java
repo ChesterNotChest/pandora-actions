@@ -1,7 +1,7 @@
 package com.pandora.server.tests;
 
 import com.pandora.server.controller.GlobalExceptionHandler;
-import com.pandora.server.repositories.UserRepository;
+import com.pandora.server.repositories.UserRepository.UserRepository;
 import com.pandora.server.requests.ApiResponse;
 import com.pandora.server.schema.Position;
 import com.pandora.server.schema.User;

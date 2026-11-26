@@ -1,5 +1,7 @@
 package com.pandora.server.tests;
 
+
+import com.pandora.server.services.UserModule.SessionRevocation;
 import com.pandora.server.repositories.DepartmentRepository;
 import com.pandora.server.repositories.TaskRepository;
 import com.pandora.server.repositories.TaskUserRepository;
@@ -19,7 +21,7 @@ import com.pandora.server.services.TaskResponsibleSuccession;
 import com.pandora.server.services.TaskService;
 import com.pandora.server.services.TaskTopOrderCleaner;
 import com.pandora.server.services.TaskUserService;
-import com.pandora.server.services.UserFacts;
+import com.pandora.server.services.UserModule.UserFacts;
 import com.pandora.server.services.TaskVersionRecorder;
 import com.pandora.server.services.TaskWriteDepartmentLock;
 import com.pandora.server.tests.focused.FocusedTaskMysqlApplication;
@@ -254,14 +256,14 @@ class TaskArchiveWriteSerializationMysqlTest {
                     when(guard.lock()).thenReturn(1);
                     com.pandora.server.services.OrganizationPersonnelService failingPersonnel =
                             new com.pandora.server.services.OrganizationPersonnelService(
-                                    context.getBean(com.pandora.server.repositories.UserRepository.class),
+                                    context.getBean(com.pandora.server.repositories.UserRepository.UserRepository.class),
                                     departmentRepository, teamRepository, guard, ignored -> {
                                     }, entityManager,
                                     new com.pandora.server.services.OrganizationCommandPermission(),
                                     org.mockito.Mockito.mock(
                                             com.pandora.server.ports.OrganizationResourceRepairPort.class),
                                     org.mockito.Mockito.mock(
-                                            com.pandora.server.services.SessionRevocation.class),
+                                            com.pandora.server.services.UserModule.SessionRevocation.class),
                                     AdminAuditRecorder.NOOP, failingCleaner);
                     DepartmentService failingService = new DepartmentService(
                             departmentRepository, org.mockito.Mockito.mock(UserFacts.class),

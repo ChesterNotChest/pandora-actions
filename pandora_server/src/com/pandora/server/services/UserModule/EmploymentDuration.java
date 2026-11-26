@@ -1,4 +1,4 @@
-package com.pandora.server.services;
+package com.pandora.server.services.UserModule;
 
 import java.time.Instant;
 import java.time.LocalDate;

@@ -1,8 +1,8 @@
 package com.pandora.server.tests;
 
-import com.pandora.server.adapters.UserFactsAdapter;
+import com.pandora.server.services.UserModule.UserFactsAdapter;
 import com.pandora.server.repositories.RolePermissionRepository;
-import com.pandora.server.repositories.UserRepository;
+import com.pandora.server.repositories.UserRepository.UserRepository;
 import com.pandora.server.schema.AccountStatus;
 import com.pandora.server.schema.Position;
 import com.pandora.server.schema.Role;

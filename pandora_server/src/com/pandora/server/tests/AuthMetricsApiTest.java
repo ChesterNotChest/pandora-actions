@@ -1,14 +1,16 @@
 package com.pandora.server.tests;
 
+
+import com.pandora.server.services.UserModule.UserFacts;
 import com.pandora.server.controller.AuditLogController;
 import com.pandora.server.controller.GlobalExceptionHandler;
-import com.pandora.server.ports.CurrentActorPort;
-import com.pandora.server.ports.UserFactsPort;
+import com.pandora.server.services.UserModule.CurrentActorPort;
+import com.pandora.server.services.UserModule.UserFactsPort;
 import com.pandora.server.repositories.RolePermissionRepository;
 import com.pandora.server.schema.Role;
 import com.pandora.server.schema.RolePermission;
 import com.pandora.server.services.AuditLogService;
-import com.pandora.server.services.AuthMetrics;
+import com.pandora.server.services.UserModule.AuthMetrics;
 import com.pandora.server.services.PermissionEvaluator.UserFact;
 import com.pandora.server.services.PermissionService;
 import org.junit.jupiter.api.DisplayName;

@@ -1,9 +1,11 @@
 package com.pandora.server.tests;
 
+
+import com.pandora.server.services.UserModule.EmploymentDuration;
 import com.pandora.server.services.*;
 import com.pandora.server.schema.*;
 import com.pandora.server.requests.UserDtos;
-import com.pandora.server.adapters.UserFactsAdapter;
+import com.pandora.server.services.UserModule.UserFactsAdapter;
 import com.pandora.server.controller.*;
 import org.junit.jupiter.api.Test;
 import org.springframework.test.util.ReflectionTestUtils;

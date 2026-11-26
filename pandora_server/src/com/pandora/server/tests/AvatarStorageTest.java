@@ -1,7 +1,7 @@
 package com.pandora.server.tests;
 
-import com.pandora.server.services.AvatarPaths;
-import com.pandora.server.services.AvatarStorage;
+import com.pandora.server.services.UserModule.AvatarPaths;
+import com.pandora.server.services.UserModule.AvatarStorage;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;

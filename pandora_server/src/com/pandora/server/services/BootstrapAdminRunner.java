@@ -1,6 +1,8 @@
 package com.pandora.server.services;
 
-import com.pandora.server.repositories.UserRepository;
+
+import com.pandora.server.services.UserModule.PasswordPolicy;
+import com.pandora.server.repositories.UserRepository.UserRepository;
 import com.pandora.server.schema.Position;
 import com.pandora.server.schema.User;
 import org.slf4j.Logger;

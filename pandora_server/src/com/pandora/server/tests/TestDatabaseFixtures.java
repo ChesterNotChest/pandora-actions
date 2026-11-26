@@ -1,5 +1,7 @@
 package com.pandora.server.tests;
 
+
+import com.pandora.server.services.UserModule.UserFactsPort;
 import org.springframework.jdbc.core.JdbcTemplate;
 
 import java.util.Collection;

@@ -1,7 +1,7 @@
-package com.pandora.server.adapters;
+package com.pandora.server.repositories.UserRepository;
 
-import com.pandora.server.ports.UserLifecycleLockPort;
-import com.pandora.server.repositories.UserRepository;
+import com.pandora.server.services.UserModule.UserLifecycleLockPort;
+import com.pandora.server.repositories.UserRepository.UserRepository;
 import com.pandora.server.schema.User;
 import jakarta.persistence.EntityManager;
 import org.springframework.stereotype.Component;

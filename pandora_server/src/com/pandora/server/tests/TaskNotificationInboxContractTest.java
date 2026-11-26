@@ -1,8 +1,9 @@
 package com.pandora.server.tests;
 
-import com.pandora.server.ports.UserFactsPort;
+import com.pandora.server.services.UserModule.UserFactsPort;
 import com.pandora.server.repositories.*;
-import com.pandora.server.requests.NotificationDtos.EventCategory;
+
+import com.pandora.server.repositories.UserRepository.UserRepository;import com.pandora.server.requests.NotificationDtos.EventCategory;
 import com.pandora.server.requests.NotificationDtos.InboxFilter;
 import com.pandora.server.schema.*;
 import com.pandora.server.services.*;

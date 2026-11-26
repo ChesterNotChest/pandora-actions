@@ -1,6 +1,6 @@
 package com.pandora.server.tests;
 
-import com.pandora.server.services.AvatarImageNormalizer;
+import com.pandora.server.services.UserModule.AvatarImageNormalizer;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 

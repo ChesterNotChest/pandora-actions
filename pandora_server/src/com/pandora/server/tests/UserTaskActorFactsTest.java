@@ -1,10 +1,10 @@
 package com.pandora.server.tests;
 
-import com.pandora.server.ports.UserFactsPort;
+import com.pandora.server.services.UserModule.UserFactsPort;
 import com.pandora.server.schema.Role;
 import com.pandora.server.services.OrganizationHierarchy;
 import com.pandora.server.services.PermissionEvaluator.UserFact;
-import com.pandora.server.services.UserTaskActorFacts;
+import com.pandora.server.services.UserModule.UserTaskActorFacts;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 

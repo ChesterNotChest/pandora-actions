@@ -1,6 +1,6 @@
 package com.pandora.server.tests;
 
-import com.pandora.server.ports.CurrentActorPort;
+import com.pandora.server.services.UserModule.CurrentActorPort;
 import com.pandora.server.requests.UserDtos;
 import com.pandora.server.schema.Role;
 import com.pandora.server.services.BusinessException;

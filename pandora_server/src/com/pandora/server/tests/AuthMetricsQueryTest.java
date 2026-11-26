@@ -4,7 +4,7 @@ import ch.qos.logback.classic.Logger;
 import ch.qos.logback.classic.spi.ILoggingEvent;
 import ch.qos.logback.core.read.ListAppender;
 import com.pandora.server.requests.AuthMetricsResponse;
-import com.pandora.server.services.AuthMetrics;
+import com.pandora.server.services.UserModule.AuthMetrics;
 import com.pandora.server.services.BusinessException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;

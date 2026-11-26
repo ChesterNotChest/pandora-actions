@@ -1,7 +1,7 @@
 package com.pandora.server.adapters;
 
 import com.pandora.server.ports.AuditActorFactsPort;
-import com.pandora.server.repositories.UserRepository;
+import com.pandora.server.repositories.UserRepository.UserRepository;
 import com.pandora.server.schema.User;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;

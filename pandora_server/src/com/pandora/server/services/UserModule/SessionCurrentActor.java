@@ -1,6 +1,6 @@
-package com.pandora.server.adapters;
+package com.pandora.server.services.UserModule;
 
-import com.pandora.server.ports.CurrentActorPort;
+import com.pandora.server.services.UserModule.CurrentActorPort;
 import com.pandora.server.services.AuthService;
 import org.springframework.stereotype.Component;
 

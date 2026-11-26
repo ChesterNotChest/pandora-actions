@@ -1,6 +1,6 @@
 package com.pandora.server.tests;
 
-import com.pandora.server.services.ClientAddress;
+import com.pandora.server.controller.ClientAddress;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.mock.web.MockHttpServletRequest;

@@ -1,6 +1,6 @@
 package com.pandora.server.tests;
 
-import com.pandora.server.services.LoginAttemptGuard;
+import com.pandora.server.services.UserModule.LoginAttemptGuard;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 

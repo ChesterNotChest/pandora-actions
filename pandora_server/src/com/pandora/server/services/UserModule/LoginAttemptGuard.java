@@ -1,4 +1,4 @@
-package com.pandora.server.services;
+package com.pandora.server.services.UserModule;
 
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;

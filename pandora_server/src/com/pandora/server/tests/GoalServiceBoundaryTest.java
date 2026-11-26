@@ -16,7 +16,7 @@ import com.pandora.server.services.BusinessException;
 import com.pandora.server.services.GoalService;
 import com.pandora.server.services.PermissionEvaluator;
 import com.pandora.server.services.PermissionService;
-import com.pandora.server.services.UserFacts;
+import com.pandora.server.services.UserModule.UserFacts;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.test.util.ReflectionTestUtils;

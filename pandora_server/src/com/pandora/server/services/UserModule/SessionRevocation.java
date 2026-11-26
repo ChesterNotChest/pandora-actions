@@ -1,4 +1,4 @@
-package com.pandora.server.services;
+package com.pandora.server.services.UserModule;
 
 /**
  * 口令生命周期对会话的最小依赖。

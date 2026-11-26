@@ -1,8 +1,8 @@
 package com.pandora.server.tests;
 
 import com.pandora.server.ports.AuditActorFactsPort;
-import com.pandora.server.ports.CurrentActorPort;
-import com.pandora.server.ports.UserFactsPort;
+import com.pandora.server.services.UserModule.CurrentActorPort;
+import com.pandora.server.services.UserModule.UserFactsPort;
 import com.pandora.server.repositories.BusinessAuditLogRepository;
 import com.pandora.server.repositories.RolePermissionRepository;
 import com.pandora.server.requests.AuditLogItem;
@@ -22,14 +22,14 @@ import com.pandora.server.services.AuditEvent;
 import com.pandora.server.services.AuditFailureWriter;
 import com.pandora.server.services.AuditLogService;
 import com.pandora.server.services.AuditSnapshot;
-import com.pandora.server.services.AuthMetrics;
+import com.pandora.server.services.UserModule.AuthMetrics;
 import com.pandora.server.services.AuthService;
 import com.pandora.server.services.AuthSessionService;
 import com.pandora.server.services.BusinessDate;
 import com.pandora.server.services.BusinessException;
 import com.pandora.server.services.BusinessTime;
 import com.pandora.server.services.JpaAdminAuditRecorder;
-import com.pandora.server.services.LoginAttemptGuard;
+import com.pandora.server.services.UserModule.LoginAttemptGuard;
 import com.pandora.server.services.PermissionEvaluator;
 import com.pandora.server.services.PermissionEvaluator.ResourceFacts;
 import com.pandora.server.services.PermissionEvaluator.UserFact;

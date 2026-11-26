@@ -1,6 +1,6 @@
 package com.pandora.server.services;
 
-import com.pandora.server.ports.UserLifecycleLockPort;
+import com.pandora.server.services.UserModule.UserLifecycleLockPort;
 import com.pandora.server.repositories.TaskRepository;
 import com.pandora.server.repositories.TaskUserRepository;
 import com.pandora.server.requests.PageResult;

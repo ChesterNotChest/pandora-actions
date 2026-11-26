@@ -1,4 +1,4 @@
-package com.pandora.server.ports;
+package com.pandora.server.services.UserModule;
 
 /**
  * 用户生命周期写入的窄行锁接缝。

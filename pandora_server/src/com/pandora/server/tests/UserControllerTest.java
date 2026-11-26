@@ -1,11 +1,11 @@
 package com.pandora.server.tests;
 
-import com.pandora.server.adapters.UserFactsAdapter;
+import com.pandora.server.services.UserModule.UserFactsAdapter;
 import com.pandora.server.controller.GlobalExceptionHandler;
 import com.pandora.server.controller.ProfileController;
 import com.pandora.server.controller.UserController;
 import com.pandora.server.controller.UserRequestJsonStrictness;
-import com.pandora.server.ports.CurrentActorPort;
+import com.pandora.server.services.UserModule.CurrentActorPort;
 import com.pandora.server.requests.DepartmentSummary;
 import com.pandora.server.requests.TeamSummary;
 import com.pandora.server.schema.AccountStatus;

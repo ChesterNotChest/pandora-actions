@@ -1,12 +1,15 @@
 package com.pandora.server.tests;
 
+
+import com.pandora.server.services.UserModule.SessionRevocation;
 import com.pandora.server.adapters.TaskOrganizationJdbcAdapter;
-import com.pandora.server.adapters.UserFactsAdapter;
-import com.pandora.server.adapters.UserLifecycleLockAdapter;
+import com.pandora.server.services.UserModule.UserFactsAdapter;
+import com.pandora.server.repositories.UserRepository.UserLifecycleLockAdapter;
 import com.pandora.server.ports.AuditActorFactsPort;
-import com.pandora.server.ports.UserFactsPort;
+import com.pandora.server.services.UserModule.UserFactsPort;
 import com.pandora.server.repositories.*;
-import com.pandora.server.requests.NotificationDtos.EventCategory;
+
+import com.pandora.server.repositories.UserRepository.UserRepository;import com.pandora.server.requests.NotificationDtos.EventCategory;
 import com.pandora.server.requests.NotificationDtos.InboxFilter;
 import com.pandora.server.schema.*;
 import com.pandora.server.services.*;

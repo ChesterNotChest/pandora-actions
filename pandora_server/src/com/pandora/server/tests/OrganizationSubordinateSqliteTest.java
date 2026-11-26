@@ -1,9 +1,11 @@
 package com.pandora.server.tests;
 
+
+import com.pandora.server.services.UserModule.UserFacts;
 import com.pandora.server.adapters.TaskOrganizationJdbcAdapter;
-import com.pandora.server.adapters.UserFactsAdapter;
+import com.pandora.server.services.UserModule.UserFactsAdapter;
 import com.pandora.server.repositories.RolePermissionRepository;
-import com.pandora.server.repositories.UserRepository;
+import com.pandora.server.repositories.UserRepository.UserRepository;
 import com.pandora.server.requests.TaskSummaryResponse;
 import com.pandora.server.schema.PermissionOperation;
 import com.pandora.server.schema.PermissionResource;

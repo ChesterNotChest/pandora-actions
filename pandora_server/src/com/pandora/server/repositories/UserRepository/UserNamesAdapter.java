@@ -1,7 +1,7 @@
-package com.pandora.server.adapters;
+package com.pandora.server.repositories.UserRepository;
 
-import com.pandora.server.ports.UserNamesPort;
-import com.pandora.server.repositories.UserRepository;
+import com.pandora.server.services.UserModule.UserNamesPort;
+import com.pandora.server.repositories.UserRepository.UserRepository;
 import com.pandora.server.schema.AccountStatus;
 import com.pandora.server.schema.User;
 import org.springframework.stereotype.Component;

@@ -1,6 +1,6 @@
 package com.pandora.server.tests;
 
-import com.pandora.server.ports.UserLifecycleLockPort;
+import com.pandora.server.services.UserModule.UserLifecycleLockPort;
 
 import java.util.ArrayList;
 import java.util.List;

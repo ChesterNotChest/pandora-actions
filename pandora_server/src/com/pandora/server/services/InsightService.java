@@ -1,8 +1,10 @@
 package com.pandora.server.services;
 
-import com.pandora.server.ports.UserFactsPort;
+
+import com.pandora.server.services.UserModule.UserFacts;
+import com.pandora.server.services.UserModule.UserFactsPort;
 import com.pandora.server.repositories.AIReportRepository;
-import com.pandora.server.repositories.UserRepository;
+import com.pandora.server.repositories.UserRepository.UserRepository;
 import com.pandora.server.requests.AIReportDtos;
 import com.pandora.server.requests.AIReportDtos.GenerationAttempt;
 import com.pandora.server.requests.AIReportDtos.ReportStatus;

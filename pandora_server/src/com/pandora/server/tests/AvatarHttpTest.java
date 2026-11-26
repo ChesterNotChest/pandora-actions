@@ -1,13 +1,13 @@
 package com.pandora.server.tests;
 
-import com.pandora.server.adapters.UserFactsAdapter;
+import com.pandora.server.services.UserModule.UserFactsAdapter;
 import com.pandora.server.controller.AvatarController;
 import com.pandora.server.controller.GlobalExceptionHandler;
-import com.pandora.server.ports.CurrentActorPort;
+import com.pandora.server.services.UserModule.CurrentActorPort;
 import com.pandora.server.schema.Position;
 import com.pandora.server.schema.User;
 import com.pandora.server.services.AvatarService;
-import com.pandora.server.services.AvatarStorage;
+import com.pandora.server.services.UserModule.AvatarStorage;
 import com.pandora.server.services.BusinessException;
 import com.pandora.server.services.PermissionService;
 import com.pandora.server.services.PermissionEvaluator.UserFact;

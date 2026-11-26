@@ -1,6 +1,8 @@
 package com.pandora.server.tests;
 
-import com.pandora.server.ports.UserLifecycleLockPort;
+
+import com.pandora.server.services.UserModule.SessionRevocation;
+import com.pandora.server.services.UserModule.UserLifecycleLockPort;
 import com.pandora.server.repositories.DepartmentRepository;
 import com.pandora.server.repositories.TagRepository;
 import com.pandora.server.repositories.TagTargetRepository;
@@ -36,7 +38,7 @@ import com.pandora.server.services.TaskService;
 import com.pandora.server.services.TaskTopOrderCleaner;
 import com.pandora.server.services.TaskUserService;
 import com.pandora.server.services.TaskWriteDepartmentLock;
-import com.pandora.server.services.UserFacts;
+import com.pandora.server.services.UserModule.UserFacts;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -687,7 +689,7 @@ class TaskClosedLifecycleSqliteTest {
 
         @Bean
         com.pandora.server.services.OrganizationPersonnelService organizationPersonnelService(
-                com.pandora.server.repositories.UserRepository users,
+                com.pandora.server.repositories.UserRepository.UserRepository users,
                 DepartmentRepository departments,
                 TeamRepository teams,
                 EntityManager entityManager,
@@ -699,7 +701,7 @@ class TaskClosedLifecycleSqliteTest {
                     teams, guard, ignored -> { }, entityManager,
                     new com.pandora.server.services.OrganizationCommandPermission(),
                     mock(com.pandora.server.ports.OrganizationResourceRepairPort.class),
-                    mock(com.pandora.server.services.SessionRevocation.class),
+                    mock(com.pandora.server.services.UserModule.SessionRevocation.class),
                     AdminAuditRecorder.NOOP, cleaner);
         }
 
