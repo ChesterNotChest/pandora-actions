@@ -1,11 +1,12 @@
 package com.pandora.server.tests;
 
 import com.pandora.server.requests.TaskCreateRequest;
+
 import com.pandora.server.requests.TaskDetailResponse;
 import com.pandora.server.schema.Tag;
 import com.pandora.server.schema.TagTarget;
 import com.pandora.server.schema.TargetType;
-import com.pandora.server.services.AdminAuditRecorder;
+import com.pandora.server.services.AdminAuditLogModule.AdminAuditRecorder;
 import com.pandora.server.services.ApiException;
 import com.pandora.server.services.ErrorCode;
 import com.pandora.server.services.TagProjection;

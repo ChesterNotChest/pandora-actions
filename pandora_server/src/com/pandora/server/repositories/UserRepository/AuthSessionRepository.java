@@ -1,4 +1,6 @@
 package com.pandora.server.repositories.UserRepository;
+import com.pandora.server.repositories.UserRepository.AuthSessionRepository;
+import com.pandora.server.repositories.UserRepository.UserRepository;
 
 import com.pandora.server.schema.AuthSession;
 import jakarta.persistence.LockModeType;

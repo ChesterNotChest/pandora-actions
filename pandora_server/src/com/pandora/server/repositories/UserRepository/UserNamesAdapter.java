@@ -1,4 +1,5 @@
 package com.pandora.server.repositories.UserRepository;
+import com.pandora.server.repositories.UserRepository.UserNamesAdapter;
 
 import com.pandora.server.services.UserModule.UserNamesPort;
 import com.pandora.server.repositories.UserRepository.UserRepository;

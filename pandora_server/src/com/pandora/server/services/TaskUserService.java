@@ -1,5 +1,8 @@
 package com.pandora.server.services;
 
+import com.pandora.server.services.AdminAuditLogModule.AdminAuditRecorder;
+import com.pandora.server.services.AdminAuditLogModule.AuditEvent;
+import com.pandora.server.services.AdminAuditLogModule.AuditSnapshot;
 import com.pandora.server.services.UserModule.UserLifecycleLockPort;
 import com.pandora.server.repositories.TaskRepository;
 import com.pandora.server.repositories.TaskUserRepository;

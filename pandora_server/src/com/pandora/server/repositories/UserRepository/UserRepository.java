@@ -1,8 +1,10 @@
 package com.pandora.server.repositories.UserRepository;
+import com.pandora.server.repositories.UserRepository.UserRepository;
 
 
 
-import com.pandora.server.repositories.LogicalRepository;import com.pandora.server.requests.UserListRow;
+import com.pandora.server.repositories.LogicalRepository;
+import com.pandora.server.requests.UserListRow;
 import com.pandora.server.schema.AccountStatus;
 import com.pandora.server.schema.Position;
 import com.pandora.server.schema.User;

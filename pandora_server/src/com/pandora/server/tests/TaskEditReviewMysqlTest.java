@@ -6,7 +6,7 @@ import com.pandora.server.requests.TaskReviewRequest;
 import com.pandora.server.schema.Role;
 import com.pandora.server.schema.TargetType;
 import com.pandora.server.schema.TaskStatus;
-import com.pandora.server.services.AuditSnapshotCodec;
+import com.pandora.server.services.AdminAuditLogModule.AuditSnapshotCodec;
 import com.pandora.server.services.BusinessDate;
 import com.pandora.server.services.BusinessException;
 import com.pandora.server.services.JournalWriter;

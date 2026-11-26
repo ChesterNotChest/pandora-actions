@@ -6,7 +6,7 @@ import com.pandora.server.repositories.JournalRepository;
 import com.pandora.server.repositories.TagRepository;
 import com.pandora.server.repositories.TagTargetRepository;
 import com.pandora.server.schema.Role;
-import com.pandora.server.services.AdminAuditRecorder;
+import com.pandora.server.services.AdminAuditLogModule.AdminAuditRecorder;
 import com.pandora.server.services.BusinessDate;
 import com.pandora.server.services.BusinessException;
 import com.pandora.server.services.JournalAccess;

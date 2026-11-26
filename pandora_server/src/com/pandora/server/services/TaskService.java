@@ -1,4 +1,10 @@
 package com.pandora.server.services;
+import com.pandora.server.services.NotificationModule.OrganizationFactCorrection;
+
+import com.pandora.server.services.AdminAuditLogModule.AdminAuditRecorder;
+import com.pandora.server.services.AdminAuditLogModule.AuditEvent;
+import com.pandora.server.services.AdminAuditLogModule.AuditSnapshot;
+import com.pandora.server.services.AdminAuditLogModule.AuditSnapshots;
 
 import com.pandora.server.repositories.TagRepository;
 import com.pandora.server.repositories.TagTargetRepository;
@@ -74,7 +80,7 @@ public class TaskService {
      * 直构测试装配未注入时保持兼容，生产装配由 Spring 注入。
      */
     @Autowired(required = false)
-    private com.pandora.server.ports.OrganizationFactCorrection factCorrection;
+    private com.pandora.server.services.NotificationModule.OrganizationFactCorrection factCorrection;
 
     @Autowired
     public TaskService(TaskRepository repository, TaskPermission permission,

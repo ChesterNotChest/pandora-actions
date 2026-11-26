@@ -6,15 +6,16 @@ package com.pandora.server.services.UserModule;
 
 
 import com.pandora.server.services.ApiErrors;
-import com.pandora.server.services.AdminAuditRecorder;
-import com.pandora.server.services.AuditEvent;
-import com.pandora.server.services.AuditSnapshot;
-import com.pandora.server.services.AuditSnapshots;
+import com.pandora.server.services.AdminAuditLogModule.AdminAuditRecorder;
+import com.pandora.server.services.AdminAuditLogModule.AuditEvent;
+import com.pandora.server.services.AdminAuditLogModule.AuditSnapshot;
+import com.pandora.server.services.AdminAuditLogModule.AuditSnapshots;
 import com.pandora.server.services.BusinessDate;
 import com.pandora.server.services.BusinessException;
 import com.pandora.server.services.OrganizationPersonnelService;
 import com.pandora.server.services.PermissionService;
-import com.pandora.server.services.PermissionEvaluator;import org.slf4j.Logger;
+import com.pandora.server.services.PermissionEvaluator;
+import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import com.pandora.server.ports.UserAffiliationFacts;
 import com.pandora.server.repositories.UserRepository.UserRepository;

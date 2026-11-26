@@ -1,8 +1,9 @@
 package com.pandora.server.tests;
+import com.pandora.server.services.NotificationModule.OrganizationResourceRepairPort;
 import com.pandora.server.repositories.UserRepository.UserRepository;
 
-
-
+import java.sql.DriverManager;
+import java.time.OffsetDateTime;
 import com.pandora.server.services.UserModule.SessionRevocation;
 import com.pandora.server.repositories.DepartmentRepository;
 import com.pandora.server.repositories.TaskRepository;
@@ -15,7 +16,7 @@ import com.pandora.server.schema.PermissionOperation;
 import com.pandora.server.schema.PermissionResource;
 import com.pandora.server.schema.Role;
 import com.pandora.server.schema.Task;
-import com.pandora.server.services.AdminAuditRecorder;
+import com.pandora.server.services.AdminAuditLogModule.AdminAuditRecorder;
 import com.pandora.server.services.DepartmentService;
 import com.pandora.server.services.PermissionEvaluator.UserFact;
 import com.pandora.server.services.PermissionService;
@@ -39,11 +40,9 @@ import org.springframework.transaction.support.TransactionTemplate;
 
 import javax.sql.DataSource;
 import java.sql.Connection;
-import java.sql.DriverManager;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.Statement;
-import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -263,7 +262,7 @@ class TaskArchiveWriteSerializationMysqlTest {
                                     }, entityManager,
                                     new com.pandora.server.services.OrganizationCommandPermission(),
                                     org.mockito.Mockito.mock(
-                                            com.pandora.server.ports.OrganizationResourceRepairPort.class),
+                                            com.pandora.server.services.NotificationModule.OrganizationResourceRepairPort.class),
                                     org.mockito.Mockito.mock(
                                             com.pandora.server.services.UserModule.SessionRevocation.class),
                                     AdminAuditRecorder.NOOP, failingCleaner);

@@ -1,4 +1,5 @@
 package com.pandora.server.repositories.UserRepository;
+import com.pandora.server.repositories.UserRepository.UserLifecycleLockAdapter;
 
 import com.pandora.server.services.UserModule.UserLifecycleLockPort;
 import com.pandora.server.repositories.UserRepository.UserRepository;

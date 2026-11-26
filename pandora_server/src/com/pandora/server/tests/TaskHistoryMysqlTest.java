@@ -1,9 +1,12 @@
 package com.pandora.server.tests;
 
-
-
-
-
+import com.pandora.server.repositories.AdminAuditLogRepository.BusinessAuditLogRepository;
+import com.pandora.server.services.AdminAuditLogModule.AdminAuditRecorder;
+import com.pandora.server.services.AdminAuditLogModule.AuditActorFactsPort;
+import com.pandora.server.services.AdminAuditLogModule.AuditAppender;
+import com.pandora.server.services.AdminAuditLogModule.JpaAdminAuditRecorder;
+import com.pandora.server.services.AuditFailureService;
+import com.pandora.server.services.NotificationModule.OrganizationResourceRepairPort;
 import com.pandora.server.services.UserModule.UserLifecycleLockPort;
 import com.pandora.server.services.UserModule.UserFactsPort;
 import com.pandora.server.services.UserModule.UserFacts;
@@ -11,7 +14,8 @@ import com.pandora.server.services.UserModule.SessionRevocation;
 import com.pandora.server.requests.TaskHistoryDtos.*;
 import com.pandora.server.repositories.*;
 
-import com.pandora.server.repositories.UserRepository.UserRepository;import com.pandora.server.adapters.*;
+import com.pandora.server.repositories.UserRepository.UserRepository;
+import com.pandora.server.adapters.*;
 import com.pandora.server.ports.*;
 import com.pandora.server.requests.TagWrite;
 import com.pandora.server.requests.TagView;
@@ -1059,12 +1063,12 @@ class TaskHistoryMysqlTest {
             return new AuditAppender(logs, actors, time);
         }
 
-        @Bean AuditFailureWriter auditFailureWriter(AuditAppender appender) {
-            return new AuditFailureWriter(appender);
+        @Bean AuditFailureService auditFailureWriter(AuditAppender appender) {
+            return new AuditFailureService(appender);
         }
 
         @Bean AdminAuditRecorder adminAuditRecorder(AuditAppender appender,
-                                                    AuditFailureWriter writer) {
+                                                    AuditFailureService writer) {
             return new JpaAdminAuditRecorder(appender, writer);
         }
 
@@ -1109,7 +1113,7 @@ class TaskHistoryMysqlTest {
             when(writeGuard.lock()).thenReturn(1);
             return new OrganizationPersonnelService(users, departments, teams, writeGuard,
                     userLifecycleLock, em, new OrganizationCommandPermission(),
-                    mock(com.pandora.server.ports.OrganizationResourceRepairPort.class),
+                    mock(com.pandora.server.services.NotificationModule.OrganizationResourceRepairPort.class),
                     mock(SessionRevocation.class), AdminAuditRecorder.NOOP, orderCleaner);
         }
 

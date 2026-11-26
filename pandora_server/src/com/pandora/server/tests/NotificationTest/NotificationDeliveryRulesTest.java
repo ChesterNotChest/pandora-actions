@@ -1,0 +1,158 @@
+package com.pandora.server.tests.NotificationTest;
+
+import com.pandora.server.services.UserModule.UserFactsPort;
+import com.pandora.server.repositories.CommentRepository.CommentRepository;
+import com.pandora.server.repositories.JournalRepository;
+import com.pandora.server.repositories.TaskRepository;
+import com.pandora.server.repositories.TaskUserRepository;
+import com.pandora.server.schema.Notification;
+import com.pandora.server.schema.NotificationEventType;
+import com.pandora.server.schema.Role;
+import com.pandora.server.schema.TargetType;
+import com.pandora.server.schema.Task;
+import com.pandora.server.schema.TaskUser;
+import com.pandora.server.services.NotificationModule.NotificationDeliveryRules;
+import com.pandora.server.services.PermissionEvaluator.UserFact;
+import com.pandora.server.services.TaskPermission;
+import com.pandora.server.services.TargetAccess;
+import org.junit.jupiter.api.Test;
+import org.springframework.test.util.ReflectionTestUtils;
+
+import java.time.Instant;
+import java.util.List;
+import java.util.Optional;
+import java.util.Set;
+
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
+
+/**
+ * 第二步事件细筛按事件类型拆分的合同：结果候选不含评论参与者、评论排除本次作者、
+ * 时点型事件凭既有关系成立；统一前置为在职 ∧ 目标可查看 ∧ 评论可用。
+ */
+class NotificationDeliveryRulesTest {
+
+    private final UserFactsPort facts = mock(UserFactsPort.class);
+    private final TaskPermission permissions = mock(TaskPermission.class);
+    private final TargetAccess targetAccess = mock(TargetAccess.class);
+    private final TaskRepository tasks = mock(TaskRepository.class);
+    private final TaskUserRepository associations = mock(TaskUserRepository.class);
+    private final JournalRepository journals = mock(JournalRepository.class);
+    private final CommentRepository comments = mock(CommentRepository.class);
+    private final NotificationDeliveryRules rules =
+            new NotificationDeliveryRules(facts, permissions, targetAccess, tasks, associations, journals, comments);
+
+    private static final Instant NOW = Instant.parse("2026-11-22T01:00:00Z");
+
+    private Task task() {
+        Task task = Task.create("task", "body", 5L, 1, 5L, NOW, NOW.plusSeconds(3600),
+                com.pandora.server.schema.TaskStatus.PENDING_REVIEW, NOW);
+        ReflectionTestUtils.setField(task, "id", 71L);
+        return task;
+    }
+
+    private void active(long user) {
+        when(facts.findFresh(user)).thenReturn(Optional.of(new UserFact(user, Role.EMPLOYEE)));
+    }
+
+    private void visibleTask() {
+        when(tasks.findById(71L)).thenReturn(Optional.of(task()));
+        when(associations.findByTaskIdAndDisabledFalseOrderByIdAsc(71L)).thenReturn(List.of(TaskUser.create(71L, 6L)));
+    }
+
+    private Notification resultEvent() {
+        return new Notification(NotificationEventType.TASK_REVIEW_APPROVED, "TASK", 71L, "task", 1L,
+                7L, "editor", NOW, null, "summary");
+    }
+
+    private Notification commentEvent() {
+        return new Notification(NotificationEventType.TASK_COMMENT_CREATED, "TASK", 71L, "task", 1L,
+                7L, "commenter", NOW, 55L, "summary");
+    }
+
+    @Test void openRequestCandidateUsesCurrentReviewerAndSkipsMissingTask() {
+        Task task = task();
+        Notification request = new Notification(NotificationEventType.TASK_REVIEW_REQUESTED,
+                "TASK", 71L, "task", 1L, 7L, "editor", NOW, null, "summary");
+        when(tasks.findById(71L)).thenReturn(Optional.of(task));
+        when(permissions.currentReviewer(task)).thenReturn(Optional.of(9L));
+        org.junit.jupiter.api.Assertions.assertEquals(Optional.of(9L), rules.currentRequestReviewer(request));
+        when(tasks.findById(71L)).thenReturn(Optional.empty());
+        assertTrue(rules.currentRequestReviewer(request).isEmpty());
+        assertTrue(rules.currentRequestReviewer(resultEvent()).isEmpty());
+    }
+
+    @Test void resultCandidatesExcludeCommentOnlyParticipants() {
+        active(7L);
+        when(targetAccess.canView(new UserFact(7L, Role.EMPLOYEE), TargetType.TASK, 71L)).thenReturn(true);
+        visibleTask();
+        when(comments.participantIds(TargetType.TASK, 71L)).thenReturn(Set.of(7L, 8L));
+
+        // 仅评论者（非创建者、非有效关联人）不是结果候选，即使其对评论事件是候选。
+        assertFalse(rules.deliverable(7L, resultEvent()));
+        // 仅评论者 8L 同样不是结果候选。
+        active(8L);
+        when(targetAccess.canView(new UserFact(8L, Role.EMPLOYEE), TargetType.TASK, 71L)).thenReturn(true);
+        assertFalse(rules.deliverable(8L, resultEvent()));
+        // 创建者（自审实际操作者，actor=7L）与有效关联人是结果候选：结果不排除作者。
+        active(5L);
+        when(targetAccess.canView(new UserFact(5L, Role.EMPLOYEE), TargetType.TASK, 71L)).thenReturn(true);
+        active(6L);
+        when(targetAccess.canView(new UserFact(6L, Role.EMPLOYEE), TargetType.TASK, 71L)).thenReturn(true);
+        assertTrue(rules.deliverable(5L, resultEvent()));
+        assertTrue(rules.deliverable(6L, resultEvent()));
+    }
+
+    @Test void commentEventsExcludeAuthorAndKeepCreatorAssociatesAndParticipants() {
+        active(7L);
+        when(targetAccess.canView(new UserFact(7L, Role.EMPLOYEE), TargetType.TASK, 71L)).thenReturn(true);
+        active(5L);
+        when(targetAccess.canView(new UserFact(5L, Role.EMPLOYEE), TargetType.TASK, 71L)).thenReturn(true);
+        active(6L);
+        when(targetAccess.canView(new UserFact(6L, Role.EMPLOYEE), TargetType.TASK, 71L)).thenReturn(true);
+        active(8L);
+        when(targetAccess.canView(new UserFact(8L, Role.EMPLOYEE), TargetType.TASK, 71L)).thenReturn(true);
+        visibleTask();
+        when(comments.contains(TargetType.TASK, 71L, 55L)).thenReturn(true);
+        when(comments.participantIds(TargetType.TASK, 71L)).thenReturn(Set.of(7L, 8L));
+
+        // 本次评论作者不是自己评论事件的候选。
+        assertFalse(rules.deliverable(7L, commentEvent()));
+        // 历史评论作者、有效关联人与创建者是候选。
+        assertTrue(rules.deliverable(8L, commentEvent()));
+        assertTrue(rules.deliverable(6L, commentEvent()));
+        assertTrue(rules.deliverable(5L, commentEvent()));
+    }
+
+    @Test void commentUnavailableDeniesReading() {
+        active(5L);
+        when(targetAccess.canView(new UserFact(5L, Role.EMPLOYEE), TargetType.TASK, 71L)).thenReturn(true);
+        when(comments.contains(TargetType.TASK, 71L, 55L)).thenReturn(false);
+
+        assertFalse(rules.deliverable(5L, commentEvent()));
+    }
+
+    @Test void timePointEventsKeepRelationAsHistoricalCredential() {
+        Notification assigned = new Notification(NotificationEventType.TASK_ASSIGNED, "TASK", 71L, "task", 1L,
+                5L, "editor", NOW, null, "summary");
+        active(6L);
+        when(targetAccess.canView(new UserFact(6L, Role.EMPLOYEE), TargetType.TASK, 71L)).thenReturn(true);
+
+        // 时点候选不可重算：派生不做候选判定，既有未删除关系（调用方核验）即历史凭据。
+        assertTrue(rules.deliverable(6L, assigned));
+    }
+
+    @Test void departedOrBlindRecipientsAreDenied() {
+        // 不在职：事实缺失即拒绝。
+        when(facts.findFresh(9L)).thenReturn(Optional.empty());
+        assertFalse(rules.deliverable(9L, resultEvent()));
+        // 在职但无目标查看权：第一阶段即拒绝。
+        active(9L);
+        when(targetAccess.canView(new UserFact(9L, Role.EMPLOYEE), TargetType.TASK, 71L)).thenReturn(false);
+        assertFalse(rules.deliverable(9L, resultEvent()));
+        assertFalse(rules.deliverable(9L, commentEvent()));
+    }
+}

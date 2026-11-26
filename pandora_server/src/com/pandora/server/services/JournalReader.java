@@ -1,9 +1,10 @@
 package com.pandora.server.services;
+import com.pandora.server.services.UserModule.UserFactsPort;
 
 import com.pandora.server.repositories.*;
 
 
-import com.pandora.server.repositories.UserRepository.UserRepository;import com.pandora.server.repositories.UserRepository.UserRepository;import com.pandora.server.services.UserModule.UserFactsPort;
+import com.pandora.server.repositories.UserRepository.UserRepository;
 import com.pandora.server.requests.*;
 import com.pandora.server.schema.*;
 import org.springframework.stereotype.Service;

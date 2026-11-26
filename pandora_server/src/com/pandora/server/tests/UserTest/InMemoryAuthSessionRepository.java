@@ -1,8 +1,9 @@
 package com.pandora.server.tests.UserTest;
+import com.pandora.server.repositories.UserRepository.AuthSessionRepository;
 import com.pandora.server.repositories.UserRepository.UserRepository;
 
 
-import com.pandora.server.repositories.UserRepository.AuthSessionRepository;
+
 import com.pandora.server.schema.AuthSession;
 
 import java.util.Comparator;
