@@ -1,8 +1,11 @@
 package com.pandora.server.tests;
 
+import com.pandora.server.repositories.UserRepository.UserRepository;
 import com.pandora.server.schema.Position;
 import com.pandora.server.schema.User;
-import com.pandora.server.services.BootstrapAdminRunner;
+import com.pandora.server.services.UserModule.BootstrapAdminRunner;
+import com.pandora.server.services.UserModule.UserOperations;
+import com.pandora.server.services.UserService;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
@@ -15,10 +18,25 @@ class BootstrapAdminRunnerTest {
 
     private final InMemoryUserRepository users = new InMemoryUserRepository();
 
+    /** 引导写入只依赖用户仓储；其余依赖不参与 bootstrapAdmin 行为，按空实现装配。 */
+    private static UserService serviceFor(UserRepository users) {
+        return new UserService(new UserOperations(
+                users, TestPermissions.forUsers(users), ignored -> { },
+                new FakeUserAffiliationFacts(), ignored -> { },
+                TestOrganizationPersonnel.service(users, ignored -> { }, ignored -> { },
+                        new FakeUserDepartureRelations()),
+                TestBusinessDate.configured()));
+    }
+
+    private static BootstrapAdminRunner runner(
+            UserRepository users, String username, String password, String realName) {
+        return new BootstrapAdminRunner(serviceFor(users), username, password, realName);
+    }
+
     @Test
     @DisplayName("空库且配置完整：建立管理员，库中只有散列")
     void createsFirstAdminFromConfiguration() {
-        new BootstrapAdminRunner(users, "root", "initial-password", "系统管理员").run(null);
+        runner(users, "root", "initial-password", "系统管理员").run(null);
 
         User admin = users.findByUsername("root").orElseThrow();
         assertEquals(Position.ADMIN, admin.getPosition());
@@ -30,7 +48,7 @@ class BootstrapAdminRunnerTest {
     @Test
     @DisplayName("首个管理员保留配置中的原字符大小写")
     void preservesConfiguredUsernameCase() {
-        new BootstrapAdminRunner(users, "Admin", "initial-password", "系统管理员").run(null);
+        runner(users, "Admin", "initial-password", "系统管理员").run(null);
 
         User admin = users.findByUsername("Admin").orElseThrow();
         assertEquals("Admin", admin.getUsername());
@@ -42,7 +60,7 @@ class BootstrapAdminRunnerTest {
     void doesNothingWhenDatabaseHasUsers() {
         users.saveWithPassword(new User("existing", "既有人", Position.STAFF), "existing-password");
 
-        new BootstrapAdminRunner(users, "root", "initial-password", "管理员").run(null);
+        runner(users, "root", "initial-password", "管理员").run(null);
 
         assertTrue(users.findByUsername("root").isEmpty());
         assertEquals(1, users.count());
@@ -51,16 +69,16 @@ class BootstrapAdminRunnerTest {
     @Test
     @DisplayName("未配置时跳过；配置不完整或口令不合规时启动失败")
     void refusesIncompleteOrWeakConfiguration() {
-        new BootstrapAdminRunner(users, "", "", "管理员").run(null);
+        runner(users, "", "", "管理员").run(null);
         assertTrue(users.findByUsername("root").isEmpty());
 
         assertThrows(IllegalStateException.class,
-                () -> new BootstrapAdminRunner(users, "root", "", "管理员").run(null));
+                () -> runner(users, "root", "", "管理员").run(null));
         assertThrows(IllegalStateException.class,
-                () -> new BootstrapAdminRunner(users, "root", "short", "管理员").run(null));
+                () -> runner(users, "root", "short", "管理员").run(null));
         // 73 个 UTF-8 字节超过 BCrypt 的 72 字节有效输入上限。
         assertThrows(IllegalStateException.class,
-                () -> new BootstrapAdminRunner(users, "root", "a".repeat(73), "管理员").run(null));
+                () -> runner(users, "root", "a".repeat(73), "管理员").run(null));
         assertTrue(users.findByUsername("root").isEmpty());
     }
 }
