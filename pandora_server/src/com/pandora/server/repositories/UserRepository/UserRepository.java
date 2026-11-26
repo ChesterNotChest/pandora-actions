@@ -279,6 +279,14 @@ public interface UserRepository extends LogicalRepository<User, Long> {
     }
 
     /**
+     * id/position 的标量身份投影：内嵌于本仓储接口，不另拆 DTO 文件。
+     *
+     * <p>由 {@link #findFreshIdentity} 从 JPQL 标量行装配，绕过一级实体缓存。
+     */
+    record ScalarRecord(Long id, Position position) {
+    }
+
+    /**
      * 标量身份投影当前读：只取标识与职位，绕过持久化上下文里可能仍存活的
      * 旧 {@code User} entity 快照（一级缓存可能返回锁前快照）。
      *
@@ -288,9 +296,18 @@ public interface UserRepository extends LogicalRepository<User, Long> {
      * @param id     用户标识
      * @param status 期望的账号状态（当前读复核只认在岗）
      */
-    @Query("select new com.pandora.server.repositories.UserRepository.ScalarRecord(u.id, u.position) "
-            + "from User u where u.id = :id and u.status = :status")
-    Optional<ScalarRecord> findFreshIdentity(@Param("id") long id, @Param("status") AccountStatus status);
+    @Query("select u.id, u.position from User u where u.id = :id and u.status = :status")
+    List<Object[]> findFreshScalar(@Param("id") long id, @Param("status") AccountStatus status);
+
+    /** 将标量行装配为内嵌投影；查询字段与状态过滤由 {@link #findFreshScalar} 承担。 */
+    default Optional<ScalarRecord> findFreshIdentity(long id, AccountStatus status) {
+        List<Object[]> rows = findFreshScalar(id, status);
+        if (rows.isEmpty()) {
+            return Optional.empty();
+        }
+        Object[] row = rows.get(0);
+        return Optional.of(new ScalarRecord((Long) row[0], (Position) row[1]));
+    }
 
     /** 延迟初始化的哑散列值：只在第一次需要时算，不拖慢启动。 */
     final class DummyHash {

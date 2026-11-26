@@ -5,7 +5,6 @@ import com.pandora.server.repositories.UserRepository.UserRepository;
 import com.pandora.server.schema.AccountStatus;
 import com.pandora.server.schema.User;
 import org.springframework.stereotype.Component;
-import org.springframework.transaction.annotation.Transactional;
 
 import java.util.Collection;
 import java.util.LinkedHashMap;
@@ -21,9 +20,11 @@ import java.util.stream.Collectors;
  * 本适配器只提供姓名这一项事实，不暴露用户资料、职位或口令。
  *
  * <p>见 {@code backend--team} 的详情字段与 {@code backend--user} 的用户事实边界。
+ *
+ * <p>本适配器不自开只读事务：读取事务由既有 Service 读取入口覆盖（design.md §3）；
+ * 用户锁适配器的 {@code MANDATORY} 传播不受影响。
  */
 @Component
-@Transactional(readOnly = true)
 public class UserNamesAdapter implements UserNamesPort {
 
     private final UserRepository users;

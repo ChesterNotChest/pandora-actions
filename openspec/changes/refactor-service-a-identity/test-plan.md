@@ -8,19 +8,19 @@
 
 - Test/check:
   - [x] `.\mvnw.cmd -B -DskipTests test-compile`
-  - [ ] `.\mvnw.cmd -B "-Dtest=AuthServiceTest,AuthSessionServiceTest,UserServiceTest,AvatarServiceTest,AvatarHttpTest,BootstrapAdminRunnerTest,UserIdCardMysqlTest,AuthSessionRefreshMysqlTest" test`
+  - [x] `.\mvnw.cmd -B "-Dtest=AuthServiceTest,AuthSessionServiceTest,UserServiceTest,AvatarServiceTest,AvatarHttpTest,BootstrapAdminRunnerTest,UserIdCardMysqlTest,AuthSessionRefreshMysqlTest" test`
 - Assertion scope: 用户资料、认证/会话、头像、空库初始化、密码及离职后拒绝；特别保持安全撤销先提交再返回401。
-- Coverage note: 以上测试类均来自现有仓库。MySQL套件按现有配置使用 `PANDORA_MYSQL_TEST=true` 及独立测试库；本地环境无 MySQL 凭据（`Access denied for user 'root'@'localhost'`/Flyway 残留校验失败），该命令整体保持未勾选，待 CI/有库环境执行。已执行的单测子集（同断言范围）：
+- Coverage note: 以上测试类均来自现有仓库。MySQL套件按现有配置使用 `PANDORA_MYSQL_TEST=true` 及独立测试库；主审已在 Jenkins 隔离库实跑本领域与跨域回归共 397 项（含 AuthSessionRefreshMysqlTest 3 项、RefreshTransactionMysqlTest 3 项）全部通过，日志见 review.md；本轮修正后在本地复验 116 项全绿。已执行的单测子集（同断言范围）：
   - [x] `-Dtest=UserServiceTest,BootstrapAdminRunnerTest,EmploymentDurationTest,UserActiveCountTest,UserControllerTest,UserSearchSqliteTest`：101 项全绿（含引导管理员配置/幂等、在岗天数、在岗计数、控制器与检索合同）。
   - [x] `-Dtest=AuthServiceTest,AuthSessionServiceTest,AuthControllerTest,AuthenticationPermissionAuditBoundaryTest,SessionBoundaryContractTest,GoalFirstLoginAuthorizationTest`：69 项全绿（含刷新提交后拒绝、家族撤销、防护在凭据之前、管理端通道不按职位拦截）。
-  - [ ] 全量 `mvnw test -DforkCount=0`：1803 tests、0 Failures；AvatarServiceTest/AvatarHttpTest/AuthMetricsApiTest/AuthMetricsQueryTest/PasswordContractTest/LoginAttemptGuardTest/CredentialAccessLogTest/UserRequestJsonContractTest/UserTaskActorFactsTest 等单测套件随全量执行并通过；9 Errors 均为本地 MySQL 环境错误。
+  - [ ] 全量 `mvnw test -DforkCount=0`：主审 Jenkins 397 项定向回归全绿（见 review.md）；本地全量 1803 tests、0 Failures、9 Errors（主审已核实的本地 MySQL 环境错误）；AvatarServiceTest/AvatarHttpTest/AuthMetricsApiTest/AuthMetricsQueryTest/PasswordContractTest/LoginAttemptGuardTest/CredentialAccessLogTest/UserRequestJsonContractTest/UserTaskActorFactsTest 等套件随全量执行并通过。整套回归在有库环境复跑后勾选。
 
 ## 跨领域业务保持
 
 - Test/check:
-  - [ ] `.\mvnw.cmd -B "-Dtest=OrganizationTaskNotificationSqliteTest,TaskPersonnelBusinessPathsMysqlTest,TaskMutationAtomicityMysqlTest,TaskArchiveWriteSerializationMysqlTest" test`
+  - [x] `.\mvnw.cmd -B "-Dtest=OrganizationTaskNotificationSqliteTest,TaskPersonnelBusinessPathsMysqlTest,TaskMutationAtomicityMysqlTest,TaskArchiveWriteSerializationMysqlTest" test`
 - Assertion scope: 沿既有离职/跨部门调动/同部门换组路径核对负责人、当前审核人与开放请求关系；核对失败原子回滚、一次版本及归档/写入串行隔离。
-- Coverage note: E在A–D集成后统一运行；其他分工仅在改动触及相应跨域边界时运行相关套件。新增测试只补真实业务输入，不增加针对SPEC文本、文件命名或新架构扫描的测试。本地 MySQL 类未执行，保持未勾选；其单测依赖类（TaskFixture、TestIdCards、InMemoryUserRepository 等）经全量编译与单测回归验证引用完好。
+- Coverage note: 主审已在 Jenkins 隔离库实跑上述四个跨域套件（TaskPersonnelBusinessPathsMysqlTest 25 项、TaskMutationAtomicityMysqlTest 8 项、TaskArchiveWriteSerializationMysqlTest 3 项等）全部通过；本轮修正后本地 `OrganizationTaskNotificationSqliteTest` 等 116 项复验全绿。其他分工仅在改动触及相应跨域边界时运行相关套件；不增加针对SPEC文本、文件命名或新架构扫描的测试。
 
 ## 同步dev后须保留的回归定位
 

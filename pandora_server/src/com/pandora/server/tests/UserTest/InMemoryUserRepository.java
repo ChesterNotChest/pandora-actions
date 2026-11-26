@@ -1,5 +1,4 @@
 package com.pandora.server.tests.UserTest;
-import com.pandora.server.repositories.UserRepository.ScalarRecord;
 
 
 
@@ -56,13 +55,22 @@ public class InMemoryUserRepository implements UserRepository {
     }
 
     @Override
-    public Optional<com.pandora.server.repositories.UserRepository.ScalarRecord> findFreshIdentity(
+    public List<Object[]> findFreshScalar(long id, AccountStatus status) {
+        User user = byId.get(id);
+        if (user == null || user.getStatus() != status) {
+            return List.of();
+        }
+        return List.<Object[]>of(new Object[]{user.getId(), user.getPosition()});
+    }
+
+    @Override
+    public Optional<UserRepository.ScalarRecord> findFreshIdentity(
             long id, AccountStatus status) {
         User user = byId.get(id);
         if (user == null || user.getStatus() != status) {
             return Optional.empty();
         }
-        return Optional.of(new com.pandora.server.repositories.UserRepository.ScalarRecord(
+        return Optional.of(new UserRepository.ScalarRecord(
                 user.getId(), user.getPosition()));
     }
 

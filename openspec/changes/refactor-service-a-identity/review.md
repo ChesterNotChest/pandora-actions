@@ -85,3 +85,13 @@ VERDICT: REQUEST_CHANGES
 - 原归档目录恢复为活动目录 openspec/changes/refactor-service-a-identity，六份工件及有效 QUESTIONS 记录保留；任务2.3、2.4恢复未完成，B 依赖仍按原 Q 跟踪。
 - 禁止再次把其他任务的截图、备份、临时文档与脚本混入本分工提交；尤其不得提交新 SPEC 检查器。
 - 问题1、2仍由实现方修正；六条提交信息格式已修正，未完成的仓储落点与全量回归检查已通过新提交取消勾选；本轮清理不改生产代码或测试。
+
+## 主审 REQUEST_CHANGES 响应（2026-11-26）
+
+- **[P2] 问题1 UserNamesAdapter 只读事务**：已删除类级 `@Transactional(readOnly = true)` 与对应 import；javadoc 明确读取事务交回既有 Service 入口，用户锁适配器的 `MANDATORY` 未动。涉及姓名读取的部门/团队/用户回归随本地 116 项复验全绿。
+- **[P2] 问题2 标量投影额外 DTO**：已删除独立 `ScalarRecord.java`；内嵌记录 `UserRepository.ScalarRecord` 放回既有仓储接口，JPQL 改为 `select u.id, u.position ...` 标量行，接口默认方法 `findFreshIdentity` 装配为内嵌投影；`InMemoryUserRepository` 同步实现 `findFreshScalar` 并使用内嵌类型。`enabled` 过滤与绕过一级缓存的当前读保持，未退回 `findById`；Spring 上下文测试（SQLite 套件）与 116 项复验全绿。
+- **[已直接清理] 问题3 无关文件/检查脚本**：本轮仅在恢复后的主审快照上修改生产/测试/工件文件；不提交 `outputs/`、头像证据、截图、临时脚本或任何新增 SPEC 检查器。提交仅暂存明确路径。
+- **[已恢复待办] 问题4 B 依赖状态**：`tasks.md` 2.3/2.4 保持未勾选，`QUESTIONS feat-refactor-service-a-identity-1` 原样保留；3.1 在两项落点修正后勾选，3.3 待有库环境整套复跑后再勾选。test-plan 去除“本地缺 MySQL”的未执行理由，改为主审 Jenkins 397 项实跑通过的证据，并新增本轮 116 项复验记录。
+- **[已直接修正] 问题5 提交格式**：后续提交采用 `- AMEND …` 中文条目格式，不添加共同署名。
+
+复验：test-compile 通过；`UserLifecycleLockSqliteTest,OrganizationTaskNotificationSqliteTest,UserServiceTest,BootstrapAdminRunnerTest,AuthServiceTest,AuthSessionServiceTest,UserSearchSqliteTest` 共 116 项 0 Failures、0 Errors、BUILD SUCCESS。

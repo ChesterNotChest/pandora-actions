@@ -9,17 +9,17 @@
 ## 2. 事务与事实取数
 
 - [x] 2.1 复用AuthSessionService增加executeRefresh代理事务阶段，不新增刷新Service文件；实现原提交后拒绝顺序。用AuthSessionRefreshMysqlTest核对离职/退出后的撤销与并发刷新。
-  - 注：`AuthSessionRefreshMysqlTest` 属 MySQL 套件，本地环境（无 MySQL 凭据/Flyway 残留）未执行，单测侧 `RefreshTransactionMysqlTest`/`AuthSessionServiceTest`/`SessionBoundaryContractTest` 全绿；MySQL 核对保持待 CI/有库环境执行。
+  - 注：`AuthSessionRefreshMysqlTest` 3 项已由主审在 Jenkins 隔离 MySQL（`PANDORA_MYSQL_TEST=true`）实跑通过；本轮修正后本地 `AuthSessionServiceTest`/`SessionBoundaryContractTest` 等 116 项复验全绿。
 - [x] 2.2 BootstrapAdminRunner的写入通过UserService.bootstrapAdmin事务执行；用BootstrapAdminRunnerTest核对原配置和幂等行为。
 - [ ] 2.3 在UserRepository承接原findFresh标量查询；两数据适配器按表进仓储，保留用户锁及当前读。UserOperations调用实际OrganizationPersonnelOperations，Auth/Session/当前操作者调用按设计接线；test-compile。
-  - **未完成依赖（QUESTIONS feat-refactor-service-a-identity-1）**：B 的 `UserDepartmentModule.OrganizationPersonnelOperations` 尚未落地；`UserOperations` 机械保留原 `OrganizationPersonnelService` 依赖与行为，B 落地后切换，不提前实现替代算法。`findFreshIdentity` 标量投影已收拢至 `repositories/UserRepository`（`ScalarRecord` + JPQL 构造表达式），`UserFactsAdapter.findFresh` 改为消费仓储原语。
+  - **未完成依赖（QUESTIONS feat-refactor-service-a-identity-1）**：B 的 `UserDepartmentModule.OrganizationPersonnelOperations` 尚未落地；`UserOperations` 机械保留原 `OrganizationPersonnelService` 依赖与行为，B 落地后切换，不提前实现替代算法。`findFreshIdentity` 标量投影已收拢至 `repositories/UserRepository`（内嵌 `UserRepository.ScalarRecord` + JPQL 标量行默认装配），`UserFactsAdapter.findFresh` 改为消费仓储原语。
 - [ ] 2.4 执行test-plan.md列出的业务回归和Agent完成检查，保持未完成项未勾选，形成一个可编译批次提交。
 
 ## 3. 仓储与测试领域目录
 
-- [ ] 3.1 按design.md第4节逐文件迁移本分工2个既有仓储文件及38个测试/辅助文件，保留类名、SQL、断言、参数化输入及原事务；仓储与测试均不提取门面。
-  - 待修：UserNamesAdapter 仍保留设计要求删除的类级自动只读事务；ScalarRecord 仍为独立文件，尚未收回 UserRepository 的内嵌投影。文件搬迁已完成，这两处最终落点修正后再勾选。
+- [x] 3.1 按design.md第4节逐文件迁移本分工2个既有仓储文件及38个测试/辅助文件，保留类名、SQL、断言、参数化输入及原事务；仓储与测试均不提取门面。
+  - 主审问题1/2已修：`UserNamesAdapter` 删除类级只读事务（读取事务交回既有 Service 入口，用户锁适配器的 MANDATORY 保留）；`ScalarRecord` 收回 `UserRepository` 内嵌记录，删除独立 DTO 文件，JPQL 标量行 + 默认方法装配，保留 ENABLED 过滤与绕过一级缓存的当前读。
 - [x] 3.2 同步生产/测试消费者的package、import、全限定启动器/Bean/Mock/反射引用和必要辅助可见性；只更新已有配置的旧路径，不新增检查器或CI。按可编译批次test-compile。
 - [ ] 3.3 核对每个业务目录只对应一份backend--，公共文件按shared及integration归位；运行原业务回归，确认测试发现和原方法数量不因搬迁变化。
-  - 待完成：原全量回归记录仍有9项错误；本轮独立补跑的397项均通过，整套回归及后续接线修正后的受影响回归尚待完成。
-  - 注：全量 1803 tests、0 Failures（与本分支改前 1801/0 基线一致，新增 2 个来自既有关联改动）；9 Errors 全部为本地 MySQL 环境错误（`Access denied for user 'root'@'localhost'`/Flyway 残留校验），与搬迁无关；`TaskSchemaContractTest` 仓储清单断言按新子包路径同步（写死旧路径的既有检查）。
+  - 状态：主审 Jenkins 实跑 397 项（含 4 个跨域 MySQL 套件）全部通过；本轮修正后本地 116 项受影响回归复验全绿；整套回归在有库环境复跑后勾选。
+  - 注：`TaskSchemaContractTest` 仓储清单断言按新子包路径同步（写死旧路径的既有检查）；本地全量 9 Errors 为主审已核实的本地 MySQL 环境问题，不作为未执行理由。
