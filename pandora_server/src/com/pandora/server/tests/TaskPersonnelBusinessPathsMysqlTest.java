@@ -1169,6 +1169,7 @@ class TaskPersonnelBusinessPathsMysqlTest {
         long revisionBeforeMove = notificationRevision(taskId);
         long requestBeforeMove = activeRequestId(taskId);
         Person headB = createDepartmentHead("in-progress-cross-headB");
+        long founderNotificationsBeforeMove = notificationPage(founder).path("total").asLong();
 
         assignDepartment(w.employee(), headB.departmentId());
         JsonNode afterMove = taskDetail(taskId, admin);
@@ -1180,7 +1181,12 @@ class TaskPersonnelBusinessPathsMysqlTest {
         assertThat(successionVersionCount(taskId)).isEqualTo(1);
         assertThat(notificationRevision(taskId)).isEqualTo(revisionBeforeMove);
         assertThat(activeRequestId(taskId)).isEqualTo(requestBeforeMove);
-        assertThat(notificationPage(founder).path("total").asLong()).isZero();
+        assertThat(notificationPage(founder).path("total").asLong())
+                .isEqualTo(founderNotificationsBeforeMove);
+        assertThat(jdbc.queryForObject(
+                "select count(*) from notification_user nu join notification n on n.id=nu.notification_id "
+                        + "where n.target_type='TASK' and n.target_id=? and nu.user_id=?",
+                Long.class, taskId, founderId)).isZero();
 
         assertForbidden(attemptEdit(taskId, w.employee(), "调出后仍维护原任务"));
         assertForbidden(attemptEdit(taskId, headB, "新上级维护原部门任务"));
