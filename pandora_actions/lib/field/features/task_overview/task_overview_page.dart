@@ -269,6 +269,7 @@ class _TaskOverviewPageState extends State<TaskOverviewPage> {
       children: [
         TextButton(
           key: ValueKey(creator ? 'creator-filter' : 'responsible-filter'),
+          style: TextButton.styleFrom(padding: EdgeInsets.zero),
           onPressed: () => _choosePerson(creator: creator),
           child: _filterLabel(creator ? '创建人' : '负责人', selected?.name ?? '不限'),
         ),

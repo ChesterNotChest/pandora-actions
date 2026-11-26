@@ -18,6 +18,8 @@ void main() {
     'detail': '边界时刻',
     'status': 'IN_PROGRESS',
     'creatorId': 42,
+    'responsibleUserId': 42,
+    'departmentId': 10,
     'startTime': '2026-09-30T18:29:59.999Z',
     'endTime': '2026-09-30T18:30:00.000Z',
     'completedTime': null,

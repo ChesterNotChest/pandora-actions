@@ -11,6 +11,7 @@ import 'package:pandora_actions/core/theme/app_theme.dart';
 import 'package:pandora_actions/core/ui/paper_ui.dart';
 import 'package:pandora_actions/field/field_app.dart';
 import 'package:pandora_actions/main_field.dart' show fieldAppRoot;
+import 'package:pandora_actions/field/splash/field_splash_screen.dart';
 import 'package:pandora_actions/field/features/journal/domain/journal_draft_store.dart';
 import 'package:pandora_actions/field/features/journal/ui/journal_editor_card.dart';
 import 'package:pandora_actions/field/features/profile/profile_overview.dart';
@@ -370,10 +371,10 @@ void main() {
       repository: repository,
     );
     addTearDown(runtime.dispose);
-    Widget root() => fieldAppRoot(runtime);
+    Widget root() => fieldAppRoot(runtime, splashMinimum: Duration.zero);
     await tester.pumpWidget(root());
     await tester.pump();
-    expect(find.text('正在读取主题设置'), findsOneWidget);
+    expect(find.byType(FieldSplashScreen), findsOneWidget);
     expect(find.byType(SharedLoginPage), findsNothing);
     readGate.complete('classic');
     await pumpFrames(tester);
