@@ -5,7 +5,8 @@ import com.pandora.server.tests.TaskFixture;
 
 import com.pandora.server.services.AdminAuditLogModule.AuditActorFactsPort;
 import com.pandora.server.schema.Role;
-import com.pandora.server.schema.TaskStatus;
+import com.pandora.server.services.ApiException;
+import com.pandora.server.services.ErrorCode;
 import com.pandora.server.services.TaskService;
 import java.util.List;
 import java.util.Optional;
@@ -23,12 +24,11 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 
 /**
- * A real task creation transaction with no eligible reviewer. The test identity
- * facts deliberately expose no role candidates, so notification recipient
- * enumeration is empty without weakening the production permission rules.
+ * 没有有效上级及创始人兜底时，创建请求明确失败，不能写入待审核任务或通知。
+ * 测试身份事实刻意不提供任何角色候选，覆盖审核人解析失败的真实事务路径。
  */
 @SpringBootTest
 @ActiveProfiles("test")
@@ -63,7 +63,7 @@ class NoEligibleProcessorNotificationMysqlTest {
         }
     }
 
-    /** Shared test identities, except that request-candidate enumeration is empty. */
+    /** 不提供角色候选，因此创始人兜底也不可用。 */
     static class NoEligibleProcessorUsers extends ModuleTestConfiguration.TestUsers {
         @Override
         public Set<Long> idsWithRoles(Set<Role> roles) {
@@ -76,26 +76,39 @@ class NoEligibleProcessorNotificationMysqlTest {
     @Autowired JdbcTemplate jdbc;
 
     @Test
-    void creationWithoutEligibleProcessorWaitsWithoutRecipientsOrAutoApproval() {
-        var owner = users.create(Role.EMPLOYEE);
+    void creationWithoutReviewerRejectsWithoutTaskOrNotificationWrites() {
+        // 真实组织查询不能由身份替身的空候选覆盖；隔离既有创始人并在结束时恢复。
+        List<Long> existingFounders = jdbc.queryForList(
+                "select user_id from app_user where position_name='创始人'", Long.class);
+        try {
+            for (long id : existingFounders) {
+                jdbc.update("update app_user set position_name='员工' where user_id=?", id);
+            }
+            assertEquals(0, jdbc.queryForObject(
+                    "select count(*) from app_user where position_name='创始人'", Integer.class));
+            var owner = users.create(Role.EMPLOYEE);
+            String name = "no-reviewer-" + UUID.randomUUID();
+            var request = users.inDepartment(owner.id(), TaskFixture.createRequest(
+                    name, TaskFixture.at(1), TaskFixture.at(5)));
+            Long notificationsBefore = jdbc.queryForObject(
+                    "select count(*) from notification", Long.class);
+            Long recipientsBefore = jdbc.queryForObject(
+                    "select count(*) from notification_user", Long.class);
 
-        long task = tasks.create(owner.id(), users.inDepartment(owner.id(), TaskFixture.createRequest(
-                "no-reviewer-" + UUID.randomUUID(), TaskFixture.at(1), TaskFixture.at(5)))).task().id();
+            ApiException failure = assertThrows(ApiException.class,
+                    () -> tasks.create(owner.id(), request));
 
-        assertEquals(TaskStatus.PENDING_REVIEW,
-                tasks.detail(owner.id(), task).status());
-        Long request = jdbc.queryForObject(
-                "select active_request_notification_id from task where id=?",
-                Long.class, task);
-        assertNotNull(request, "空收件人也要保留可追溯的 OPEN 请求事件");
-        assertEquals(0, jdbc.queryForObject(
-                "select count(*) from notification_user where notification_id=?",
-                Integer.class, request));
-        assertEquals(0, jdbc.queryForObject(
-                "select count(*) from notification where target_id=? and event_type='TASK_REVIEW_APPROVED'",
-                Integer.class, task));
-        assertEquals("OPEN", jdbc.queryForObject(
-                "select resolution_state from notification where id=?",
-                String.class, request));
+            assertEquals(ErrorCode.STATE_CONFLICT, failure.getCode());
+            assertEquals(0, jdbc.queryForObject(
+                    "select count(*) from task where name=?", Integer.class, name));
+            assertEquals(notificationsBefore, jdbc.queryForObject(
+                    "select count(*) from notification", Long.class));
+            assertEquals(recipientsBefore, jdbc.queryForObject(
+                    "select count(*) from notification_user", Long.class));
+        } finally {
+            for (long id : existingFounders) {
+                jdbc.update("update app_user set position_name='创始人' where user_id=?", id);
+            }
+        }
     }
 }

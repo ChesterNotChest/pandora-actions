@@ -1,6 +1,10 @@
 package com.pandora.server.tests;
+import com.pandora.server.tests.UserTest.InMemoryAuthSessionRepository;
 
-import com.pandora.server.adapters.UserFactsAdapter;
+import com.pandora.server.tests.UserTest.InMemoryUserRepository;
+
+
+import com.pandora.server.services.UserModule.UserFactsAdapter;
 import com.pandora.server.controller.GlobalExceptionHandler;
 import com.pandora.server.controller.GoalController;
 import com.pandora.server.repositories.GoalHomeRepository;
@@ -12,13 +16,13 @@ import com.pandora.server.schema.Role;
 import com.pandora.server.schema.RolePermission;
 import com.pandora.server.schema.User;
 import com.pandora.server.services.AdminAuditLogModule.AdminAuditRecorder;
-import com.pandora.server.services.AuthMetrics;
+import com.pandora.server.services.UserModule.AuthMetrics;
 import com.pandora.server.services.AuthService;
 import com.pandora.server.services.AuthSessionService;
 import com.pandora.server.services.GoalService;
-import com.pandora.server.services.LoginAttemptGuard;
+import com.pandora.server.services.UserModule.LoginAttemptGuard;
 import com.pandora.server.services.PermissionService;
-import com.pandora.server.services.UserFacts;
+import com.pandora.server.services.UserModule.UserFacts;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;

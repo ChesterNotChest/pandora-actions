@@ -1,8 +1,9 @@
 package com.pandora.server.tests.NotificationTest;
-
-import com.pandora.server.ports.UserFactsPort;
-import com.pandora.server.repositories.NotificationRepository.NotificationRepository;
 import com.pandora.server.repositories.NotificationRepository.NotificationUserRepository;
+
+import com.pandora.server.services.UserModule.UserFactsPort;
+import com.pandora.server.repositories.NotificationRepository.NotificationRepository;
+
 import com.pandora.server.repositories.TaskRepository;
 import com.pandora.server.schema.Notification;
 import com.pandora.server.schema.NotificationEventType;

@@ -77,8 +77,9 @@ void main() {
   test('创始人与管理员加载有效部门所有页但不自动选中', () async {
     for (final role in ['创始人', '管理员']) {
       final harness = FieldApiTestHarness((request) async {
-        if (request.url.path == '/api/users/42')
+        if (request.url.path == '/api/users/42') {
           return jsonResponse(userJson(42, '本人', role));
+        }
         expect(request.url.path, '/api/departments');
         final page = int.parse(request.url.queryParameters['page']!);
         return jsonResponse({
@@ -145,7 +146,7 @@ void main() {
     var responsibleId = 42;
     const eligible = false;
     final harness = FieldApiTestHarness((request) async {
-      if (request.url.path == '/api/tasks/55')
+      if (request.url.path == '/api/tasks/55') {
         return jsonResponse(
           taskJson(
             creatorId: creatorId,
@@ -155,10 +156,13 @@ void main() {
             reviewEligible: eligible,
           ),
         );
-      if (request.url.path == '/api/users/7')
+      }
+      if (request.url.path == '/api/users/7') {
         return jsonResponse(userJson(7, '历史创建人', '员工'));
-      if (request.url.path == '/api/users/42')
+      }
+      if (request.url.path == '/api/users/42') {
         return jsonResponse(userJson(42, '当前负责人', '部门老总'));
+      }
       fail('unexpected request: ${request.url}');
     });
     final api = await harness.build();

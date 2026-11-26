@@ -1,4 +1,5 @@
 package com.pandora.server.repositories.CommentRepository;
+import com.pandora.server.repositories.CommentRepository.CommentRepository;
 
 import com.pandora.server.schema.*;
 import jakarta.persistence.*;

@@ -10,41 +10,41 @@ import java.util.Map;
 import java.util.Optional;
 
 /** 任务权限测试用组织事实替身；不读取旧关系表，只模拟 A 的单值事实。 */
-final class FakeTaskOrganizationFacts implements TaskOrganizationFacts {
+public final class FakeTaskOrganizationFacts implements TaskOrganizationFacts {
 
     private final Map<Long, Person> people = new LinkedHashMap<>();
     private final Map<Integer, DepartmentFact> departments = new LinkedHashMap<>();
     private final Map<Integer, TeamFact> teams = new LinkedHashMap<>();
 
-    FakeTaskOrganizationFacts reset() {
+    public FakeTaskOrganizationFacts reset() {
         people.clear();
         departments.clear();
         teams.clear();
         return this;
     }
 
-    FakeTaskOrganizationFacts person(long id, Role role, boolean active,
+    public FakeTaskOrganizationFacts person(long id, Role role, boolean active,
                                      Integer departmentId, Integer teamId) {
         people.put(id, new Person(id, role, active, departmentId, teamId));
         return this;
     }
 
-    FakeTaskOrganizationFacts department(int id, Long leaderId, boolean active) {
+    public FakeTaskOrganizationFacts department(int id, Long leaderId, boolean active) {
         departments.put(id, new DepartmentFact(id, leaderId, active));
         return this;
     }
 
-    FakeTaskOrganizationFacts team(int id, int departmentId, Long leaderId, boolean active) {
+    public FakeTaskOrganizationFacts team(int id, int departmentId, Long leaderId, boolean active) {
         teams.put(id, new TeamFact(id, departmentId, leaderId, active));
         return this;
     }
 
-    FakeTaskOrganizationFacts removePerson(long id) {
+    public FakeTaskOrganizationFacts removePerson(long id) {
         people.remove(id);
         return this;
     }
 
-    FakeTaskOrganizationFacts setPerson(long id, Role role, boolean active,
+    public FakeTaskOrganizationFacts setPerson(long id, Role role, boolean active,
                                         Integer departmentId, Integer teamId) {
         return person(id, role, active, departmentId, teamId);
     }

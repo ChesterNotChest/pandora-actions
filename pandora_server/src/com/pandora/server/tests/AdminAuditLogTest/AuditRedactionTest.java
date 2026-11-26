@@ -1,7 +1,6 @@
 package com.pandora.server.tests.AdminAuditLogTest;
-
 import com.pandora.server.tests.ModuleTestConfiguration;
-import com.pandora.server.tests.TestIdCards;
+import com.pandora.server.tests.UserTest.TestIdCards;
 
 import com.pandora.server.requests.CommentWrite;
 import com.pandora.server.requests.PageResult;

@@ -25,7 +25,7 @@ public final class EntityIds {
      * @param fieldName 字段名
      * @param value     要写入的值
      */
-    static void assign(Object entity, String fieldName, Object value) {
+    public static void assign(Object entity, String fieldName, Object value) {
         try {
             Field field = entity.getClass().getDeclaredField(fieldName);
             field.setAccessible(true);
@@ -41,7 +41,7 @@ public final class EntityIds {
      * @param entity    目标实体
      * @param fieldName 字段名
      */
-    static Object readValue(Object entity, String fieldName) {
+    public static Object readValue(Object entity, String fieldName) {
         try {
             Field field = entity.getClass().getDeclaredField(fieldName);
             field.setAccessible(true);
@@ -57,7 +57,7 @@ public final class EntityIds {
      * @param entity    目标实体
      * @param fieldName 字段名
      */
-    static Long read(Object entity, String fieldName) {
+    public static Long read(Object entity, String fieldName) {
         return (Long) readValue(entity, fieldName);
     }
 }

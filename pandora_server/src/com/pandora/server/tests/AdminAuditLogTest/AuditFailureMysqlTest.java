@@ -1,8 +1,7 @@
 package com.pandora.server.tests.AdminAuditLogTest;
-
 import com.pandora.server.tests.ModuleTestConfiguration;
 import com.pandora.server.tests.TestDatabaseFixtures;
-import com.pandora.server.tests.TestIdCards;
+import com.pandora.server.tests.UserTest.TestIdCards;
 
 import com.pandora.server.repositories.TagRepository;
 import com.pandora.server.repositories.JournalRepository;

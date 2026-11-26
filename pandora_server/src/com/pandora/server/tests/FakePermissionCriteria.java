@@ -16,11 +16,11 @@ import java.util.Map;
  * {@code PermissionEvaluatorTest} 与 MySQL 契约测试守卫；本替身只让任务/关系模块的测试
  * 用「这个职位拿到哪个准则」表达场景，不复制一份会漂移的生产逻辑。
  */
-final class FakePermissionCriteria implements PermissionCriteria {
+public final class FakePermissionCriteria implements PermissionCriteria {
 
     private final Map<String, PermissionCriterion> cells = new LinkedHashMap<>();
 
-    static FakePermissionCriteria authoritativeMatrix() {
+    public static FakePermissionCriteria authoritativeMatrix() {
         FakePermissionCriteria matrix = new FakePermissionCriteria();
         // backend--role-permission 权威矩阵的任务两列：五角色基础查看 hie、基础编辑 slf。
         for (Role role : Role.values()) {
@@ -44,7 +44,7 @@ final class FakePermissionCriteria implements PermissionCriteria {
         return matrix;
     }
 
-    FakePermissionCriteria put(Role role,
+    public FakePermissionCriteria put(Role role,
                                PermissionOperation operation,
                                PermissionResource resource,
                                PermissionCriterion criterion) {
@@ -52,7 +52,7 @@ final class FakePermissionCriteria implements PermissionCriteria {
         return this;
     }
 
-    void clear() {
+    public void clear() {
         cells.clear();
     }
 

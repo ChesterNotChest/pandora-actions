@@ -1,12 +1,12 @@
 package com.pandora.server.tests;
 
-import com.pandora.server.ports.UserLifecycleLockPort;
+import com.pandora.server.services.UserModule.UserLifecycleLockPort;
 import com.pandora.server.repositories.DepartmentRepository;
 import com.pandora.server.repositories.TagRepository;
 import com.pandora.server.repositories.TagTargetRepository;
 import com.pandora.server.repositories.TaskRepository;
 import com.pandora.server.repositories.TaskUserRepository;
-import com.pandora.server.repositories.UserRepository;
+import com.pandora.server.repositories.UserRepository.UserRepository;
 import com.pandora.server.requests.PersonCalendarOverview;
 import com.pandora.server.requests.TaskCreateRequest;
 import com.pandora.server.schema.Role;

@@ -128,6 +128,10 @@ git update-index --chmod=+x <脚本>
 
 后端业务实现目录 SHALL 命名为 `services/XxxModule/`，业务仓储目录 SHALL 命名为 `repositories/XxxRepository/`，业务测试目录 SHALL 命名为 `tests/XxxTest/`。三种名称都指目录/Java 包，不指单个汇总类。每个这样的目录 SHALL 有且只有一份对应的 `backend--*` SPEC；同一 SPEC 的三种目录 SHALL 使用同一 Xxx 前缀，同一层 SHALL NOT 为同一 SPEC 建多个同义业务目录。一份 SPEC MAY 按实际需要只有其中部分目录或完全没有这些目录，SHALL NOT 为凑齐目录创建空包、空实现或额外门面。
 
+#### Scenario: 一个业务目录只有一个规格归属
+- **WHEN** 为任务和任务—用户关系安排实现、仓储或测试目录
+- **THEN** 分别使用 Task 和 TaskUser 前缀，各自只对应 backend--task 和 backend--task-user，不合并成同时声称对应两份 SPEC 的业务目录
+
 以下是当前业务规格的唯一命名对应，列出名称不要求创建该目录：
 
 | 唯一对应 SPEC | services 业务实现目录 | repositories 业务仓储目录 | tests 业务测试目录 |
@@ -152,16 +156,6 @@ git update-index --chmod=+x <脚本>
 | `backend--daily-item` | `DailyItemModule/` | `DailyItemRepository/` | `DailyItemTest/` |
 | `backend--holiday-calendar` | `HolidayCalendarModule/` | `HolidayCalendarRepository/` | `HolidayCalendarTest/` |
 
-`services/` 根部保留 Service 门面及必要公开事务阶段，业务实现归所属 Module；复杂度不需要拆分的 Service 可以兼作实现。仓储和测试 SHALL 直接把既有文件放进其领域目录，SHALL NOT 为目录归类提取门面、合并仓储、拆散测试链条或增加调度层；门面及跨领域调用职责引用 `standard--backend-server-foundation`。
-
-不能唯一归属某份 backend 业务规格的公共基础、跨领域窄事实和测试设施 SHALL 使用本层 `shared/`（可按明确职责再分子包）；完整跨领域业务套件可使用 `tests/integration/`。这些目录 SHALL NOT 使用 Module、Repository、Test 后缀冒充 backend 业务目录。`package-info.java` 保留在其描述的包内。可明确归属某业务 SPEC 的实现、仓储或测试 SHALL NOT 借 shared/integration 规避归属。
-
-跨表命令或跨规格测试有唯一主业务归属时 SHALL 整文件放在该主规格的目录，其他规格通过既有接口和 Scenario 映射衔接；SHALL NOT 因本次归类复制实现或按方法、动作继续拆文件。包迁移只调整路径、引用、必要的跨包可见性及既有装配，原 SQL、锁、事务、输入、断言和业务效果保持。
-
-#### Scenario: 一个业务目录只有一个规格归属
-- **WHEN** 为任务和任务—用户关系安排实现、仓储或测试目录
-- **THEN** 分别使用 Task 和 TaskUser 前缀，各自只对应 backend--task 和 backend--task-user，不合并成同时声称对应两份 SPEC 的业务目录
-
 #### Scenario: 同规格按需提供三类目录
 - **WHEN** 某 backend SPEC 只有简单 Service 与测试，或没有独立仓储
 - **THEN** 只建立实际需要的目录，同一规格已存在目录的 Xxx 前缀一致，不补空 Module、Repository 或门面
@@ -170,13 +164,19 @@ git update-index --chmod=+x <脚本>
 - **WHEN** 将既有仓储与测试搬入其业务目录
 - **THEN** 保持原类、数据访问与测试方法输入/断言，只调整包和装配引用，不给仓储或测试提取门面，原测试仍被构建发现
 
+`services/` 根部保留 Service 门面及必要公开事务阶段，业务实现归所属 Module；复杂度不需要拆分的 Service 可以兼作实现。仓储和测试 SHALL 直接把既有文件放进其领域目录，SHALL NOT 为目录归类提取门面、合并仓储、拆散测试链条或增加调度层；门面及跨领域调用职责引用 `standard--backend-server-foundation`。
+
 #### Scenario: 公共内容不冒充业务目录
 - **WHEN** 安排公共时间/错误类型、通用仓储基类、测试时钟或跨领域完整套件
 - **THEN** 公共内容进入对应层的 shared，跨领域完整套件可进 tests/integration，不使用无唯一 backend SPEC 对应的 CommonModule、CommonRepository 或 CommonTest 目录
 
+不能唯一归属某份 backend 业务规格的公共基础、跨领域窄事实和测试设施 SHALL 使用本层 `shared/`（可按明确职责再分子包）；完整跨领域业务套件可使用 `tests/integration/`。这些目录 SHALL NOT 使用 Module、Repository、Test 后缀冒充 backend 业务目录。`package-info.java` 保留在其描述的包内。可明确归属某业务 SPEC 的实现、仓储或测试 SHALL NOT 借 shared/integration 规避归属。
+
 #### Scenario: 跨域整文件有明确落点
 - **WHEN** 既有完整命令类或测试同时衔接多份业务 SPEC
 - **THEN** 能确定主业务规格时按其唯一主归属整文件迁移，其他规格继续引用；完整跨领域套件可按明确分工进 tests/integration，不复制或拆散原有流程
+
+跨表命令或跨规格测试有唯一主业务归属时 SHALL 整文件放在该主规格的目录，其他规格通过既有接口和 Scenario 映射衔接；SHALL NOT 因本次归类复制实现或按方法、动作继续拆文件。包迁移只调整路径、引用、必要的跨包可见性及既有装配，原 SQL、锁、事务、输入、断言和业务效果保持。
 
 ### Requirement: 前端业务规格按页面拆分
 前端业务 capability SHALL 以页面为粒度：一个业务页面 SHALL 对应一个 `frontend--<名称>/spec.md`，一个页面规格 SHALL NOT 合并多个业务页面。同一页面访问多张表时 SHALL 引用相应后端规格；同一张表被多个页面使用时 SHALL NOT 以该表为单位合并这些页面规格。

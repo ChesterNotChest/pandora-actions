@@ -4,9 +4,8 @@ import com.pandora.server.services.AdminAuditLogModule.AdminAuditRecorder;
 import com.pandora.server.services.AdminAuditLogModule.AuditEvent;
 import com.pandora.server.services.AdminAuditLogModule.AuditSnapshot;
 import com.pandora.server.services.AdminAuditLogModule.AuditSnapshots;
-
-import com.pandora.server.ports.UserFactsPort;
-import com.pandora.server.ports.UserLifecycleLockPort;
+import com.pandora.server.services.UserModule.UserFactsPort;
+import com.pandora.server.services.UserModule.UserLifecycleLockPort;
 import com.pandora.server.repositories.JournalRepository;
 import com.pandora.server.repositories.TagRepository;
 import com.pandora.server.repositories.TagTargetRepository;

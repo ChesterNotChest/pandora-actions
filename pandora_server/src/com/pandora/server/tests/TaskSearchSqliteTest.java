@@ -10,7 +10,7 @@ import com.pandora.server.schema.PermissionResource;
 import com.pandora.server.schema.Role;
 import com.pandora.server.schema.TaskStatus;
 import com.pandora.server.schema.TaskUser;
-import com.pandora.server.ports.UserFactsPort;
+import com.pandora.server.services.UserModule.UserFactsPort;
 import com.pandora.server.services.OrganizationHierarchy;
 import com.pandora.server.services.PermissionService;
 import com.pandora.server.services.ServicePermissionCriteria;

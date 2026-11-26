@@ -1,9 +1,9 @@
 package com.pandora.server.repositories.AdminAuditLogRepository;
 
+import com.pandora.server.services.AdminAuditLogModule.AuditActorFactsPort;
+import com.pandora.server.repositories.UserRepository.UserRepository;
 import com.pandora.server.schema.User;
 
-import com.pandora.server.services.AdminAuditLogModule.AuditActorFactsPort;
-import com.pandora.server.repositories.UserRepository;
 import org.springframework.stereotype.Component;
 
 /**

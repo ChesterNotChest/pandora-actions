@@ -1,11 +1,14 @@
 package com.pandora.server.tests;
+import com.pandora.server.tests.UserTest.InMemoryAuthSessionRepository;
+
+import com.pandora.server.tests.UserTest.InMemoryUserRepository;
+
 
 import com.pandora.server.schema.PermissionOperation;
 import com.pandora.server.schema.PermissionResource;
-
 import com.pandora.server.services.AdminAuditLogModule.AuditActorFactsPort;
-import com.pandora.server.ports.CurrentActorPort;
-import com.pandora.server.ports.UserFactsPort;
+import com.pandora.server.services.UserModule.CurrentActorPort;
+import com.pandora.server.services.UserModule.UserFactsPort;
 import com.pandora.server.repositories.AdminAuditLogRepository.BusinessAuditLogRepository;
 import com.pandora.server.repositories.RolePermissionRepository;
 import com.pandora.server.requests.AuditLogItem;
@@ -23,14 +26,14 @@ import com.pandora.server.services.AdminAuditLogModule.AuditEvent;
 import com.pandora.server.services.AuditFailureService;
 import com.pandora.server.services.AuditLogService;
 import com.pandora.server.services.AdminAuditLogModule.AuditSnapshot;
-import com.pandora.server.services.AuthMetrics;
+import com.pandora.server.services.UserModule.AuthMetrics;
 import com.pandora.server.services.AuthService;
 import com.pandora.server.services.AuthSessionService;
 import com.pandora.server.services.BusinessDate;
 import com.pandora.server.services.BusinessException;
 import com.pandora.server.services.BusinessTime;
 import com.pandora.server.services.AdminAuditLogModule.JpaAdminAuditRecorder;
-import com.pandora.server.services.LoginAttemptGuard;
+import com.pandora.server.services.UserModule.LoginAttemptGuard;
 import com.pandora.server.services.PermissionEvaluator;
 import com.pandora.server.services.PermissionEvaluator.ResourceFacts;
 import com.pandora.server.services.PermissionEvaluator.UserFact;

@@ -4,7 +4,7 @@ import com.pandora.server.services.PermissionEvaluator;
 import com.pandora.server.services.TargetAccess;
 import com.pandora.server.services.TaskPermission;
 
-import com.pandora.server.ports.UserFactsPort;
+import com.pandora.server.services.UserModule.UserFactsPort;
 import com.pandora.server.repositories.CommentRepository.CommentRepository;
 import com.pandora.server.repositories.JournalRepository;
 import com.pandora.server.repositories.TaskRepository;

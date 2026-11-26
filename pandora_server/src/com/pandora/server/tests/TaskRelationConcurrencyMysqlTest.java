@@ -1,7 +1,10 @@
 package com.pandora.server.tests;
+import com.pandora.server.repositories.UserRepository.UserLifecycleLockAdapter;
+import com.pandora.server.repositories.UserRepository.UserRepository;
 
-import com.pandora.server.adapters.UserLifecycleLockAdapter;
-import com.pandora.server.ports.UserLifecycleLockPort;
+
+
+import com.pandora.server.services.UserModule.UserLifecycleLockPort;
 import com.pandora.server.requests.TaskCreateRequest;
 import com.pandora.server.requests.TaskDetailResponse;
 import com.pandora.server.requests.TaskReviewRequest.ReviewDecision;

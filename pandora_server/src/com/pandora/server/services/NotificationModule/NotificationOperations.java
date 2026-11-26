@@ -1,13 +1,15 @@
 package com.pandora.server.services.NotificationModule;
+import com.pandora.server.repositories.NotificationRepository.NotificationUserRepository;
+import com.pandora.server.repositories.UserRepository.UserRepository;
 
 import com.pandora.server.services.*;
 
 import com.pandora.server.repositories.CommentRepository.CommentRepository;
 import com.pandora.server.repositories.NotificationRepository.NotificationRepository;
-import com.pandora.server.repositories.NotificationRepository.NotificationUserRepository;
+
 import com.pandora.server.services.NotificationModule.NotificationDeliveryRules;
 
-import com.pandora.server.ports.UserFactsPort;
+import com.pandora.server.services.UserModule.UserFactsPort;
 import com.pandora.server.repositories.*;
 import com.pandora.server.requests.*;
 import com.pandora.server.requests.NotificationDtos.*;

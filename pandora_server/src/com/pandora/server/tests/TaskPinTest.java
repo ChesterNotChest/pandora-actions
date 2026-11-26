@@ -5,7 +5,7 @@ import java.util.Optional;
 import com.pandora.server.controller.GlobalExceptionHandler;
 import com.pandora.server.controller.TaskPinController;
 import com.pandora.server.controller.UserRequestJsonStrictness;
-import com.pandora.server.ports.UserLifecycleLockPort;
+import com.pandora.server.services.UserModule.UserLifecycleLockPort;
 import com.pandora.server.repositories.TagRepository;
 import com.pandora.server.repositories.TagTargetRepository;
 import com.pandora.server.repositories.TaskPinRepository;

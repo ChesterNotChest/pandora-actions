@@ -1,4 +1,6 @@
 package com.pandora.server.repositories.NotificationRepository;
+import com.pandora.server.repositories.NotificationRepository.NotificationRepository;
+import com.pandora.server.repositories.NotificationRepository.NotificationUserRepository;
 import com.pandora.server.schema.NotificationUser;
 import org.springframework.data.jpa.repository.*;
 import java.util.Optional;

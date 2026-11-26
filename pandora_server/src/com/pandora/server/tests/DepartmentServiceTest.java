@@ -1,12 +1,12 @@
 package com.pandora.server.tests;
+import com.pandora.server.services.AdminAuditLogModule.AdminAuditRecorder;
 
 import com.pandora.server.requests.CreateDepartmentRequest;
 import com.pandora.server.requests.UpdateDepartmentRequest;
 import com.pandora.server.schema.Team;
-
-import com.pandora.server.ports.CurrentActorPort;
-import com.pandora.server.ports.UserFactsPort;
-import com.pandora.server.ports.UserLifecycleLockPort;
+import com.pandora.server.services.UserModule.CurrentActorPort;
+import com.pandora.server.services.UserModule.UserFactsPort;
+import com.pandora.server.services.UserModule.UserLifecycleLockPort;
 import com.pandora.server.repositories.DepartmentRepository;
 import com.pandora.server.repositories.RolePermissionRepository;
 import com.pandora.server.repositories.TeamRepository;
@@ -25,7 +25,7 @@ import com.pandora.server.services.DepartmentService;
 import com.pandora.server.services.OrganizationPersonnelService;
 import com.pandora.server.services.OrganizationCommandPermission;
 import com.pandora.server.services.PermissionService;
-import com.pandora.server.services.UserFacts;
+import com.pandora.server.services.UserModule.UserFacts;
 import jakarta.persistence.EntityManager;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;

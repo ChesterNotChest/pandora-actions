@@ -17,11 +17,11 @@ public final class TestBusinessDate {
     private TestBusinessDate() {
     }
 
-    static BusinessDate configured() {
+    public static BusinessDate configured() {
         return new BusinessDate(Clock.systemUTC(), "+08:00");
     }
 
-    static BusinessDate atInstant(Instant instant) {
+    public static BusinessDate atInstant(Instant instant) {
         return new BusinessDate(Clock.fixed(instant, ZoneOffset.UTC), "+08:00");
     }
 }

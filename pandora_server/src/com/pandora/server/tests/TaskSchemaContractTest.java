@@ -1,4 +1,6 @@
 package com.pandora.server.tests;
+import com.pandora.server.repositories.NotificationRepository.NotificationUserRepository;
+import com.pandora.server.repositories.UserRepository.AuthSessionRepository;
 
 import com.pandora.server.services.TargetSchemaContractValidator.ColumnFact;
 import com.pandora.server.services.TargetSchemaContractValidator.Route;
@@ -9,7 +11,7 @@ import java.util.UUID;
 import com.pandora.server.controller.TaskController;
 import com.pandora.server.repositories.AIReportAttemptRepository;
 import com.pandora.server.repositories.AIReportRepository;
-import com.pandora.server.repositories.AuthSessionRepository;
+
 import com.pandora.server.repositories.AdminAuditLogRepository.BusinessAuditLogRepository;
 import com.pandora.server.repositories.CommentRepository.CommentRepository;
 import com.pandora.server.repositories.DailyItemRepository;
@@ -19,7 +21,7 @@ import com.pandora.server.repositories.GoalHomeSlotRepository;
 import com.pandora.server.repositories.GoalRepository;
 import com.pandora.server.repositories.JournalRepository;
 import com.pandora.server.repositories.NotificationRepository.NotificationRepository;
-import com.pandora.server.repositories.NotificationRepository.NotificationUserRepository;
+
 import com.pandora.server.repositories.RolePermissionRepository;
 import com.pandora.server.repositories.TagRepository;
 import com.pandora.server.repositories.TagTargetRepository;
@@ -30,7 +32,7 @@ import com.pandora.server.repositories.TaskRepository;
 import com.pandora.server.repositories.TaskUserRepository;
 import com.pandora.server.repositories.TaskVersionRepository;
 import com.pandora.server.repositories.TeamRepository;
-import com.pandora.server.repositories.UserRepository;
+import com.pandora.server.repositories.UserRepository.UserRepository;
 import com.pandora.server.requests.TaskCreateRequest;
 import com.pandora.server.requests.TaskDetailResponse;
 import com.pandora.server.requests.TaskEditRequest;
@@ -440,7 +442,7 @@ class TaskSchemaContractTest {
         target.put("department", List.of("schema/Department.java",
                 "repositories/DepartmentRepository.java"));
         target.put("team", List.of("schema/Team.java", "repositories/TeamRepository.java"));
-        target.put("app_user", List.of("schema/User.java", "repositories/UserRepository.java"));
+        target.put("app_user", List.of("schema/User.java", "repositories/UserRepository/UserRepository.java"));
         target.put("task", List.of("schema/Task.java", "repositories/TaskRepository.java"));
         target.put("task_user", List.of("schema/TaskUser.java",
                 "repositories/TaskUserRepository.java"));
@@ -459,7 +461,7 @@ class TaskSchemaContractTest {
         target.put("ai_report_attempt", List.of("schema/AIReportAttempt.java",
                 "repositories/AIReportAttemptRepository.java"));
         target.put("auth_session", List.of("schema/AuthSession.java",
-                "repositories/AuthSessionRepository.java"));
+                "repositories/UserRepository/AuthSessionRepository.java"));
         target.put("business_audit_log", List.of("schema/BusinessAuditLog.java",
                 "repositories/AdminAuditLogRepository/BusinessAuditLogRepository.java"));
         target.put("comment", List.of("schema/Comment.java",
@@ -530,10 +532,12 @@ class TaskSchemaContractTest {
         List<String> failures = new ArrayList<>();
         Set<String> expectedRepositories = new LinkedHashSet<>(
                 target.values().stream()
-                        .map(files -> Path.of(files.get(1)).getFileName().toString()).toList());
+                        .map(files -> Path.of(files.get(1)).getFileName().toString())
+                        .toList());
         expectedRepositories.addAll(Set.of(
                 "LogicalRepository.java", "package-info.java",
-                "OrganizationWriteGuardRepository.java", "AuditActorFactsAdapter.java"));
+                "OrganizationWriteGuardRepository.java", "AuditActorFactsAdapter.java",
+                "UserLifecycleLockAdapter.java", "UserNamesAdapter.java"));
         Set<String> actualRepositories = new LinkedHashSet<>();
         try (var paths = Files.walk(Path.of("src/com/pandora/server/repositories"))) {
             paths.filter(file -> file.toString().endsWith(".java"))

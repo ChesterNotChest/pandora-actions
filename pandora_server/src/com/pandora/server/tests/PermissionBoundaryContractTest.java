@@ -1,7 +1,7 @@
 package com.pandora.server.tests;
 
-import com.pandora.server.ports.CurrentActorPort;
-import com.pandora.server.ports.UserFactsPort;
+import com.pandora.server.services.UserModule.CurrentActorPort;
+import com.pandora.server.services.UserModule.UserFactsPort;
 import com.pandora.server.repositories.RolePermissionRepository;
 import com.pandora.server.schema.*;
 import com.pandora.server.services.BusinessException;

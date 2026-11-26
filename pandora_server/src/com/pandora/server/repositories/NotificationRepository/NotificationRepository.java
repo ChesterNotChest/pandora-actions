@@ -1,4 +1,5 @@
 package com.pandora.server.repositories.NotificationRepository;
+import com.pandora.server.repositories.NotificationRepository.NotificationRepository;
 
 import com.pandora.server.repositories.TaskRepository;
 
@@ -12,7 +13,7 @@ import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 
-public interface NotificationRepository extends Repository<Notification, Long> {
+public interface NotificationRepository extends Repository<Notification, Long>, NotificationInboxQueries {
 
     /**
      * 本人收件箱数据库过滤谓词：成员关系、未读、事件类型、目标当前查看权、
@@ -161,63 +162,6 @@ public interface NotificationRepository extends Repository<Notification, Long> {
     List<Long> requestTargetIdsForUser(long user,
                                        java.util.Collection<NotificationEventType> types);
 
-    /** 与取页共用的数据库过滤谓词总数。 */
-    default long countInbox(InboxQuery q) {
-        return countInbox(q.user(), q.unreadOnly(), q.pending(), q.types(),
-                q.includeRequests(), q.includeResults(), q.includeTaskComments(), q.includeUpdates(),
-                q.includeJournalComments(), q.requestTypes(), q.resultTypes(), q.taskCommentTypes(),
-                q.updateTypes(), q.journalCommentTypes(), q.hasReviewTasks(), q.reviewTaskIds(),
-                q.journalAll(), q.journalVisible(), q.viewAll(), q.viewDepartment(), q.viewTeam(),
-                q.viewOwnerOnly(), q.viewSelfAny(), q.viewDepartmentId(), q.teamMemberIds(), q.actorId());
-    }
-
-    @Query(INBOX_COUNT)
-    long countInbox(long user, boolean unreadOnly, boolean pending,
-                    Collection<NotificationEventType> types,
-                    boolean includeRequests, boolean includeResults,
-                    boolean includeTaskComments, boolean includeUpdates,
-                    boolean includeJournalComments,
-                    Collection<NotificationEventType> requestTypes,
-                    Collection<NotificationEventType> resultTypes,
-                    Collection<NotificationEventType> taskCommentTypes,
-                    Collection<NotificationEventType> updateTypes,
-                    Collection<NotificationEventType> journalCommentTypes,
-                    boolean hasReviewTasks, Collection<Long> reviewTaskIds,
-                    boolean journalAll, Collection<Long> journalVisible,
-                    boolean viewAll, boolean viewDepartment, boolean viewTeam,
-                    boolean viewOwnerOnly, boolean viewSelfAny,
-                    Integer viewDepartmentId, Collection<Long> teamMemberIds,
-                    long actorId);
-
-    /** 数据库分页；调用方先用 {@link #countInbox(InboxQuery)} 取同源 total。 */
-    default List<Object[]> pageInbox(InboxQuery q, Pageable pageable) {
-        return pageInbox(q.user(), q.unreadOnly(), q.pending(), q.types(),
-                q.includeRequests(), q.includeResults(), q.includeTaskComments(), q.includeUpdates(),
-                q.includeJournalComments(), q.requestTypes(), q.resultTypes(), q.taskCommentTypes(),
-                q.updateTypes(), q.journalCommentTypes(), q.hasReviewTasks(), q.reviewTaskIds(),
-                q.journalAll(), q.journalVisible(), q.viewAll(), q.viewDepartment(), q.viewTeam(),
-                q.viewOwnerOnly(), q.viewSelfAny(), q.viewDepartmentId(), q.teamMemberIds(),
-                q.actorId(), pageable);
-    }
-
-    @Query(INBOX_SELECT)
-    List<Object[]> pageInbox(long user, boolean unreadOnly, boolean pending,
-                             Collection<NotificationEventType> types,
-                             boolean includeRequests, boolean includeResults,
-                             boolean includeTaskComments, boolean includeUpdates,
-                             boolean includeJournalComments,
-                             Collection<NotificationEventType> requestTypes,
-                             Collection<NotificationEventType> resultTypes,
-                             Collection<NotificationEventType> taskCommentTypes,
-                             Collection<NotificationEventType> updateTypes,
-                             Collection<NotificationEventType> journalCommentTypes,
-                             boolean hasReviewTasks, Collection<Long> reviewTaskIds,
-                             boolean journalAll, Collection<Long> journalVisible,
-                             boolean viewAll, boolean viewDepartment, boolean viewTeam,
-                             boolean viewOwnerOnly, boolean viewSelfAny,
-                             Integer viewDepartmentId, Collection<Long> teamMemberIds,
-                             long actorId, Pageable pageable);
-
     /** 当前仍开放的请求类事件，供修正补齐扫描；数量以开放请求为上界。 */
     @Query("select n from Notification n where n.resolutionState=com.pandora.server.schema.NotificationResolution.OPEN "
             + "and n.eventType in :types")
@@ -277,4 +221,71 @@ public interface NotificationRepository extends Repository<Notification, Long> {
     Page<Notification> filteredInboxForReviewTaskIds(long user, boolean unreadOnly,
             java.util.Collection<NotificationEventType> types,
             java.util.Collection<Long> taskIds, Pageable page);
+}
+
+/** 同一通知仓储的查询片段；权限谓词保持由数据库在计数和分页前应用。 */
+interface NotificationInboxQueries {
+    long countInbox(NotificationRepository.InboxQuery query);
+    List<Object[]> pageInbox(NotificationRepository.InboxQuery query, Pageable pageable);
+}
+
+/**
+ * 直接交给 Hibernate 编译既有 HQL，避免 Spring Data 再次解析深层谓词的指数级开销。
+ * 启动时仍编译两条查询，语法或映射错误会阻止启动；没有改成延迟校验。
+ */
+class NotificationInboxQueriesImpl implements NotificationInboxQueries,
+        org.springframework.beans.factory.SmartInitializingSingleton {
+    private final jakarta.persistence.EntityManager em;
+
+    NotificationInboxQueriesImpl(jakarta.persistence.EntityManager em) {
+        this.em = em;
+    }
+
+    @Override
+    public void afterSingletonsInstantiated() {
+        em.createQuery(NotificationRepository.INBOX_COUNT, Long.class);
+        em.createQuery(NotificationRepository.INBOX_SELECT, Object[].class);
+    }
+
+    @Override
+    public long countInbox(NotificationRepository.InboxQuery q) {
+        return bind(em.createQuery(NotificationRepository.INBOX_COUNT, Long.class), q)
+                .getSingleResult();
+    }
+
+    @Override
+    public List<Object[]> pageInbox(NotificationRepository.InboxQuery q, Pageable pageable) {
+        return bind(em.createQuery(NotificationRepository.INBOX_SELECT, Object[].class), q)
+                .setFirstResult(Math.toIntExact(pageable.getOffset()))
+                .setMaxResults(pageable.getPageSize()).getResultList();
+    }
+
+    private <T> jakarta.persistence.TypedQuery<T> bind(
+            jakarta.persistence.TypedQuery<T> query, NotificationRepository.InboxQuery q) {
+        return query.setParameter("user", q.user())
+                .setParameter("unreadOnly", q.unreadOnly()).setParameter("pending", q.pending())
+                .setParameter("types", q.types())
+                .setParameter("includeRequests", q.includeRequests())
+                .setParameter("includeResults", q.includeResults())
+                .setParameter("includeTaskComments", q.includeTaskComments())
+                .setParameter("includeUpdates", q.includeUpdates())
+                .setParameter("includeJournalComments", q.includeJournalComments())
+                .setParameter("requestTypes", q.requestTypes())
+                .setParameter("resultTypes", q.resultTypes())
+                .setParameter("taskCommentTypes", q.taskCommentTypes())
+                .setParameter("updateTypes", q.updateTypes())
+                .setParameter("journalCommentTypes", q.journalCommentTypes())
+                .setParameter("hasReviewTasks", q.hasReviewTasks())
+                .setParameter("reviewTaskIds", q.reviewTaskIds())
+                .setParameter("journalAll", q.journalAll())
+                .setParameter("journalVisible", q.journalVisible())
+                .setParameter("viewAll", q.viewAll())
+                .setParameter("viewDepartment", q.viewDepartment())
+                .setParameter("viewTeam", q.viewTeam())
+                .setParameter("viewOwnerOnly", q.viewOwnerOnly())
+                .setParameter("viewSelfAny", q.viewSelfAny())
+                .setParameter("viewDepartmentId", q.viewDepartmentId())
+                .setParameter("teamMemberIds", q.teamMemberIds())
+                .setParameter("actorId", q.actorId());
+    }
 }
