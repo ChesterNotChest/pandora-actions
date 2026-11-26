@@ -86,9 +86,7 @@ void main() {
       final ByteData? data = await image.toByteData(
         format: ui.ImageByteFormat.png,
       );
-      final Directory evidence = Directory(
-        '../.cache/ui-audit/user-avatars',
-      );
+      final Directory evidence = Directory('../.cache/ui-audit/user-avatars');
       await evidence.create(recursive: true);
       await File('${evidence.path}/profile-avatar.png')
           .writeAsBytes(data!.buffer.asUint8List(), flush: true);

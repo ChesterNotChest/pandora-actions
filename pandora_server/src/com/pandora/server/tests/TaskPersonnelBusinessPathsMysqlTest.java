@@ -98,6 +98,7 @@ class TaskPersonnelBusinessPathsMysqlTest {
     private String founder;
     private String suffix;
     private final Map<Long, String> tokens = new LinkedHashMap<>();
+    private List<Long> previousFounders = List.of();
 
     @BeforeAll
     void bootstrapIdentities() throws Exception {
@@ -106,6 +107,13 @@ class TaskPersonnelBusinessPathsMysqlTest {
         founderPassword = randomPassword();
         rootId = ensureIdentity(ROOT_USERNAME, "系统管理员", Position.ADMIN, rootPassword);
         founderId = ensureIdentity(FOUNDER_USERNAME, "创始人", Position.FOUNDER, founderPassword);
+        // 全套测试共用隔离库；其他夹具留下的创始人不能抢占本类的唯一审核人兜底。
+        previousFounders = jdbc.queryForList(
+                "select user_id from app_user where position_name='创始人' and user_id<>?",
+                Long.class, founderId);
+        for (long id : previousFounders) {
+            jdbc.update("update app_user set position_name='员工' where user_id=?", id);
+        }
         admin = "Bearer " + loginAdmin(ROOT_USERNAME, rootPassword);
         founder = "Bearer " + loginField(FOUNDER_USERNAME, founderPassword);
         assertThat(rootId).isPositive();
@@ -116,6 +124,9 @@ class TaskPersonnelBusinessPathsMysqlTest {
     void removeBootstrapSessions() {
         if (rootId > 0) jdbc.update("delete from auth_session where user_id=?", rootId);
         if (founderId > 0) jdbc.update("delete from auth_session where user_id=?", founderId);
+        for (long id : previousFounders) {
+            jdbc.update("update app_user set position_name='创始人' where user_id=?", id);
+        }
     }
 
     @AfterEach
@@ -1160,6 +1171,7 @@ class TaskPersonnelBusinessPathsMysqlTest {
         long revisionBeforeMove = notificationRevision(taskId);
         long requestBeforeMove = activeRequestId(taskId);
         Person headB = createDepartmentHead("in-progress-cross-headB");
+        long founderNotificationsBeforeMove = notificationPage(founder).path("total").asLong();
 
         assignDepartment(w.employee(), headB.departmentId());
         JsonNode afterMove = taskDetail(taskId, admin);
@@ -1171,7 +1183,12 @@ class TaskPersonnelBusinessPathsMysqlTest {
         assertThat(successionVersionCount(taskId)).isEqualTo(1);
         assertThat(notificationRevision(taskId)).isEqualTo(revisionBeforeMove);
         assertThat(activeRequestId(taskId)).isEqualTo(requestBeforeMove);
-        assertThat(notificationPage(founder).path("total").asLong()).isZero();
+        assertThat(notificationPage(founder).path("total").asLong())
+                .isEqualTo(founderNotificationsBeforeMove);
+        assertThat(jdbc.queryForObject(
+                "select count(*) from notification_user nu join notification n on n.id=nu.notification_id "
+                        + "where n.target_type='TASK' and n.target_id=? and nu.user_id=?",
+                Long.class, taskId, founderId)).isZero();
 
         assertForbidden(attemptEdit(taskId, w.employee(), "调出后仍维护原任务"));
         assertForbidden(attemptEdit(taskId, headB, "新上级维护原部门任务"));

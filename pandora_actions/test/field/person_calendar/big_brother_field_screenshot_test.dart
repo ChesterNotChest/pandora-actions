@@ -142,11 +142,14 @@ void main() {
     );
   });
 
-  testWidgets('journal backfill editor confirm readonly png', (tester) async {
+  testWidgets('journal backfill editor confirm editable within 24h png', (
+    tester,
+  ) async {
     final DateTime backfillDate = journalTestBusinessDate.subtract(
       const Duration(days: 1),
     );
-    final FakeJournalRepository repository = FakeJournalRepository();
+    final FakeJournalRepository repository = FakeJournalRepository()
+      ..createdAtAfterSave = journalTestInstant;
     final GlobalKey key = await pumpCaptured(
       tester,
       FieldJournalPage(
@@ -187,12 +190,17 @@ void main() {
 
     await tester.tap(find.text('确认补写'));
     await tester.pumpAndSettle();
-    expect(find.byKey(const Key('journal-readonly-body')), findsOneWidget);
+    expect(find.byKey(const Key('journal-body-field')), findsOneWidget);
+    expect(repository.saveCount, 1);
+    expect(
+      tester.widget<JournalCompactActionButton>(saveButton).onPressed,
+      isNull,
+    );
     await captureCalendarPngTo(
       tester,
       key,
       _outputDir,
-      'journal-backfill-readonly-light-390x844.png',
+      'journal-backfill-saved-editable-light-390x844.png',
     );
   });
 

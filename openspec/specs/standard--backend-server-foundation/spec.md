@@ -37,8 +37,6 @@
 
 `services/` 根部 SHALL 展示 Service 门面及必要的公开事务阶段；实现和辅助类归入所属领域目录。公共基础及跨领域窄事实归 `services/shared/`；包说明文件 `package-info.java` 保留在对应包内。
 
-当该领域的逻辑复杂到需要拆分时，实现 SHALL 归入对应的 `XxxModule/`；此时 `Service` 只保留入口、事务边界与编排。既有实现和辅助类 SHALL 优先整文件搬入所属领域包，只提取必要门面，SHALL NOT 为模块化而机械增加逐方法、逐动作的实现文件。逻辑不复杂时可以不拆 —— 那时 `Service` 兼作实现。
-
 #### Scenario: 门面是 controller 的唯一入口
 - **WHEN** 检查任一 `controller`
 - **THEN** 它只调用 `Service`，不直接调用 `Module` 或 `repositories`
@@ -46,6 +44,8 @@
 #### Scenario: 拆分后对外行为不变
 - **WHEN** 一个 `Service` 被拆成门面与 `Module`
 - **THEN** 原 Service 的业务公开方法、重载与对外行为不变，`controller` 仍调用原 Service 入口；领域包搬移只调整必要的 package/import 和构造器接线，不改控制器业务流程或 HTTP 合同
+
+当该领域的逻辑复杂到需要拆分时，实现 SHALL 归入对应的 `XxxModule/`；此时 `Service` 只保留入口、事务边界与编排。既有实现和辅助类 SHALL 优先整文件搬入所属领域包，只提取必要门面，SHALL NOT 为模块化而机械增加逐方法、逐动作的实现文件。逻辑不复杂时可以不拆 —— 那时 `Service` 兼作实现。
 
 #### Scenario: 事务边界在门面
 - **WHEN** 检查事务注解的位置

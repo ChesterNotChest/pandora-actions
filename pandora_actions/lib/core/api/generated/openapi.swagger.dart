@@ -118,6 +118,47 @@ abstract class Openapi extends ChopperService {
 
   ///
   ///@param Authorization
+  ///@param page
+  ///@param size
+  Future<chopper.Response<ApiResponsePageResultDepartmentSummary>>
+  apiAdminDepartmentsArchiveGet({String? authorization, int? page, int? size}) {
+    generatedMapping.putIfAbsent(
+      ApiResponsePageResultDepartmentSummary,
+      () => ApiResponsePageResultDepartmentSummary.fromJsonFactory,
+    );
+
+    return _apiAdminDepartmentsArchiveGet(
+      authorization: authorization?.toString(),
+      page: page,
+      size: size,
+    );
+  }
+
+  ///
+  ///@param Authorization
+  ///@param page
+  ///@param size
+  @GET(path: '/api/admin/departments/archive')
+  Future<chopper.Response<ApiResponsePageResultDepartmentSummary>>
+  _apiAdminDepartmentsArchiveGet({
+    @Header('Authorization') String? authorization,
+    @Query('page') int? page,
+    @Query('size') int? size,
+    @chopper.Tag()
+    SwaggerMetaData swaggerMetaData = const SwaggerMetaData(
+      description: '',
+      summary: '',
+      operationId: 'departments',
+      consumes: [],
+      produces: [],
+      security: [],
+      tags: ["admin-organization-archive-controller"],
+      deprecated: false,
+    ),
+  });
+
+  ///
+  ///@param Authorization
   ///@param keyword
   ///@param page
   ///@param size
@@ -562,6 +603,47 @@ abstract class Openapi extends ChopperService {
       produces: [],
       security: [],
       tags: ["admin-task-archive-controller"],
+      deprecated: false,
+    ),
+  });
+
+  ///
+  ///@param Authorization
+  ///@param page
+  ///@param size
+  Future<chopper.Response<ApiResponsePageResultTeamSummary>>
+  apiAdminTeamsArchiveGet({String? authorization, int? page, int? size}) {
+    generatedMapping.putIfAbsent(
+      ApiResponsePageResultTeamSummary,
+      () => ApiResponsePageResultTeamSummary.fromJsonFactory,
+    );
+
+    return _apiAdminTeamsArchiveGet(
+      authorization: authorization?.toString(),
+      page: page,
+      size: size,
+    );
+  }
+
+  ///
+  ///@param Authorization
+  ///@param page
+  ///@param size
+  @GET(path: '/api/admin/teams/archive')
+  Future<chopper.Response<ApiResponsePageResultTeamSummary>>
+  _apiAdminTeamsArchiveGet({
+    @Header('Authorization') String? authorization,
+    @Query('page') int? page,
+    @Query('size') int? size,
+    @chopper.Tag()
+    SwaggerMetaData swaggerMetaData = const SwaggerMetaData(
+      description: '',
+      summary: '',
+      operationId: 'teams',
+      consumes: [],
+      produces: [],
+      security: [],
+      tags: ["admin-organization-archive-controller"],
       deprecated: false,
     ),
   });

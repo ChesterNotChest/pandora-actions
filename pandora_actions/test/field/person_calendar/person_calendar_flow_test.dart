@@ -299,6 +299,7 @@ void main() {
     final JournalEntry ownToday = JournalEntry(
       id: 'own-today',
       businessDate: today,
+      createdAt: DateTime.now().toUtc().subtract(const Duration(hours: 1)),
       body: '本人今天的日志',
       isOwn: true,
     );
