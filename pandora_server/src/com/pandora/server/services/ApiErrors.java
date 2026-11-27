@@ -8,34 +8,34 @@ package com.pandora.server.services;
  * 异常类型统一用 {@link BusinessException} —— 全系统只有这一个可预期失败的
  * 承载类型，集中异常处理只认它。
  */
-final class ApiErrors {
+public final class ApiErrors {
 
     private ApiErrors() {
         // 静态工厂容器，不实例化。
     }
 
     /** 凭据无效或口令核验失败。对外文案不区分是哪种凭据问题。 */
-    static BusinessException unauthenticated() {
+    public static BusinessException unauthenticated() {
         return new BusinessException("UNAUTHENTICATED", 401, "登录信息无效或已过期");
     }
 
     /** 目标对象不存在。 */
-    static BusinessException notFound(String message) {
+    public static BusinessException notFound(String message) {
         return new BusinessException("NOT_FOUND", 404, message);
     }
 
     /** 版本冲突，含「过时的生成结果」。 */
-    static BusinessException stateConflict(String message) {
+    public static BusinessException stateConflict(String message) {
         return new BusinessException("STATE_CONFLICT", 409, message);
     }
 
     /** 外部大模型上游失败：未配置、超时、报错或输出不合格。 */
-    static BusinessException upstreamFailed(String message) {
+    public static BusinessException upstreamFailed(String message) {
         return new BusinessException("AI_UPSTREAM_FAILED", 502, message);
     }
 
     /** 持久化或内部结构失败。 */
-    static BusinessException internalError(String message) {
+    public static BusinessException internalError(String message) {
         return new BusinessException("INTERNAL_ERROR", 500, message);
     }
 }

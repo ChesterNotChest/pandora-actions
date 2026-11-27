@@ -1,14 +1,11 @@
 package com.pandora.server.tests.TaskTest;
 
 import com.pandora.server.services.NotificationModule.NotificationOperations;
-
 import com.pandora.server.tests.*;
-
 import com.pandora.server.services.TagTargetModule.TagProjection;
-
 import com.pandora.server.services.TaskModule.TaskReviewerResolver;
-
 import com.pandora.server.repositories.TagTargetRepository.TagTargetRepository;
+import com.pandora.server.services.AdminAuditLogModule.AdminAuditRecorder;
 
 import com.pandora.server.repositories.DepartmentRepository;
 import com.pandora.server.repositories.TaskRepository.TaskRepository;
@@ -397,7 +394,7 @@ class TaskUpcomingHomeSqliteTest {
             return new TaskUserService(new com.pandora.server.services.TaskUserModule.TaskUserOperations(
                     relations, tasks, permission, organization, businessTime, ignored -> {
                     }, new com.pandora.server.services.TagTargetModule.TagProjection(org.mockito.Mockito.mock(com.pandora.server.repositories.TagTargetRepository.TagTargetRepository.class)),
-                    com.pandora.server.services.AdminAuditRecorder.NOOP,
+                    com.pandora.server.services.AdminAuditLogModule.AdminAuditRecorder.NOOP,
                     org.mockito.Mockito.mock(com.pandora.server.services.NotificationModule.NotificationOperations.class),
                     writeLock));
         }

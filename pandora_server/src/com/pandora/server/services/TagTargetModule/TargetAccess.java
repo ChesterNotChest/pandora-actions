@@ -6,7 +6,7 @@ import com.pandora.server.services.TaskModule.TaskPermission;
 
 import com.pandora.server.services.*;
 
-import com.pandora.server.ports.UserFactsPort;
+import com.pandora.server.services.UserModule.UserFactsPort;
 import com.pandora.server.repositories.TaskRepository.TaskRepository;
 import com.pandora.server.repositories.JournalRepository.JournalRepository;
 import com.pandora.server.schema.*;

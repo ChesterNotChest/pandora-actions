@@ -1,8 +1,12 @@
 package com.pandora.server.tests.TaskTest;
 
 import com.pandora.server.tests.*;
+import com.pandora.server.services.NotificationModule.OrganizationResourceRepairPort;
+import com.pandora.server.repositories.UserRepository.UserRepository;
 
-import com.pandora.server.ports.UserLifecycleLockPort;
+import com.pandora.server.services.CurrentOperatorProvider;
+import com.pandora.server.services.UserModule.UserLifecycleLockPort;
+import com.pandora.server.services.UserModule.SessionRevocation;
 import com.pandora.server.repositories.DepartmentRepository;
 import com.pandora.server.repositories.TagRepository.TagRepository;
 import com.pandora.server.repositories.TagTargetRepository.TagTargetRepository;
@@ -20,10 +24,9 @@ import com.pandora.server.schema.Role;
 import com.pandora.server.schema.Task;
 import com.pandora.server.schema.TaskStatus;
 import com.pandora.server.schema.TaskUser;
-import com.pandora.server.services.AdminAuditRecorder;
+import com.pandora.server.services.AdminAuditLogModule.AdminAuditRecorder;
 import com.pandora.server.services.ApiException;
 import com.pandora.server.services.BusinessTime;
-import com.pandora.server.services.CurrentOperatorProvider;
 import com.pandora.server.services.DepartmentService;
 import com.pandora.server.services.ErrorCode;
 import com.pandora.server.services.OrganizationFacts;
@@ -38,7 +41,7 @@ import com.pandora.server.services.TaskService;
 import com.pandora.server.services.TaskTopOrderService;
 import com.pandora.server.services.TaskUserService;
 import com.pandora.server.services.TaskModule.TaskWriteDepartmentLock;
-import com.pandora.server.services.UserFacts;
+import com.pandora.server.services.UserModule.UserFacts;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -689,7 +692,7 @@ class TaskClosedLifecycleSqliteTest {
 
         @Bean
         com.pandora.server.services.OrganizationPersonnelService organizationPersonnelService(
-                com.pandora.server.repositories.UserRepository users,
+                com.pandora.server.repositories.UserRepository.UserRepository users,
                 DepartmentRepository departments,
                 TeamRepository teams,
                 EntityManager entityManager,
@@ -700,8 +703,8 @@ class TaskClosedLifecycleSqliteTest {
             return new com.pandora.server.services.OrganizationPersonnelService(users, departments,
                     teams, guard, ignored -> { }, entityManager,
                     new com.pandora.server.services.OrganizationCommandPermission(),
-                    mock(com.pandora.server.ports.OrganizationResourceRepairPort.class),
-                    mock(com.pandora.server.services.SessionRevocation.class),
+                    mock(com.pandora.server.services.NotificationModule.OrganizationResourceRepairPort.class),
+                    mock(com.pandora.server.services.UserModule.SessionRevocation.class),
                     AdminAuditRecorder.NOOP, cleaner);
         }
 

@@ -2,18 +2,18 @@ package com.pandora.server.tests.TaskTest;
 
 import com.pandora.server.tests.*;
 
-import com.pandora.server.ports.UserLifecycleLockPort;
+import com.pandora.server.services.UserModule.UserLifecycleLockPort;
 import com.pandora.server.repositories.DepartmentRepository;
 import com.pandora.server.repositories.TagRepository.TagRepository;
 import com.pandora.server.repositories.TagTargetRepository.TagTargetRepository;
 import com.pandora.server.repositories.TaskRepository.TaskRepository;
 import com.pandora.server.repositories.TaskUserRepository.TaskUserRepository;
-import com.pandora.server.repositories.UserRepository;
+import com.pandora.server.repositories.UserRepository.UserRepository;
 import com.pandora.server.requests.PersonCalendarOverview;
 import com.pandora.server.requests.TaskCreateRequest;
 import com.pandora.server.schema.Role;
 import com.pandora.server.schema.TaskStatus;
-import com.pandora.server.services.AdminAuditRecorder;
+import com.pandora.server.services.AdminAuditLogModule.AdminAuditRecorder;
 import com.pandora.server.services.ApiException;
 import com.pandora.server.services.BusinessTime;
 import com.pandora.server.services.ErrorCode;

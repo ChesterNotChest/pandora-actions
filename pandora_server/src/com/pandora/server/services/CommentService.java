@@ -1,8 +1,12 @@
 package com.pandora.server.services;
 
 import com.pandora.server.services.TagTargetModule.TargetAccess;
-
-import com.pandora.server.repositories.CommentRepository;
+import com.pandora.server.repositories.CommentRepository.CommentRepository;
+import com.pandora.server.services.NotificationModule.NotificationOperations;
+import com.pandora.server.services.AdminAuditLogModule.AdminAuditRecorder;
+import com.pandora.server.services.AdminAuditLogModule.AuditEvent;
+import com.pandora.server.services.AdminAuditLogModule.AuditSnapshot;
+import com.pandora.server.services.AdminAuditLogModule.AuditSnapshots;
 import com.pandora.server.requests.*;
 import com.pandora.server.schema.*;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -16,7 +20,7 @@ public class CommentService {
     private final TargetAccess targets;
     private final BusinessTime time;
     private final AdminAuditRecorder audit;
-    private final TaskNotificationService notifications;
+    private final NotificationOperations notifications;
 
     /** 既有直接构造测试兼容；生产装配使用带审计的构造器。 */
     @Deprecated
@@ -30,7 +34,7 @@ public class CommentService {
     }
     @Autowired
     public CommentService(CommentRepository comments, TargetAccess targets, BusinessTime time,
-                          AdminAuditRecorder audit, TaskNotificationService notifications) {
+                          AdminAuditRecorder audit, NotificationOperations notifications) {
         this.notifications=notifications;
         this.comments = comments; this.targets = targets; this.time = time; this.audit = audit;
     }

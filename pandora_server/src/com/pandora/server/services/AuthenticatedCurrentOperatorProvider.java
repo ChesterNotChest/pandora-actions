@@ -1,4 +1,8 @@
 package com.pandora.server.services;
+
+
+import com.pandora.server.services.UserModule.UserFactsPort;
+import com.pandora.server.services.UserModule.CurrentActorPort;
 import com.pandora.server.services.PermissionEvaluator.UserFact;
 import org.springframework.stereotype.Component;
 import org.springframework.web.context.request.RequestContextHolder;

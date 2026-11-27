@@ -1,10 +1,8 @@
 package com.pandora.server.tests;
 
 import com.pandora.server.tests.TaskHistoryTest.TaskHistoryMysqlTest;
-
 import com.pandora.server.repositories.TaskRepository.TaskOrganizationJdbcAdapter;
-
-import com.pandora.server.adapters.UserFactsAdapter;
+import com.pandora.server.services.UserModule.UserFactsAdapter;
 import com.pandora.server.repositories.RolePermissionRepository;
 import com.pandora.server.repositories.TaskRepository.TaskRepository;
 import com.pandora.server.repositories.TaskUserRepository.TaskUserRepository;

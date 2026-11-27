@@ -1,9 +1,7 @@
 package com.pandora.server.services.TaskHistoryModule;
 
 import com.pandora.server.services.TaskModule.TaskWriteDepartmentLock;
-
 import com.pandora.server.services.*;
-
 import com.pandora.server.services.AdminAuditLogModule.AuditActorFactsPort;
 import com.pandora.server.repositories.TaskRepository.TaskRepository;
 import com.pandora.server.repositories.TaskHistoryRepository.TaskVersionRepository;

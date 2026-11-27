@@ -1,9 +1,8 @@
 package com.pandora.server.tests.TaskUserTest;
 
 import com.pandora.server.tests.*;
-
 import com.pandora.server.repositories.TaskRepository.TaskRepository;
-import com.pandora.server.repositories.UserRepository;
+import com.pandora.server.repositories.UserRepository.UserRepository;
 import com.pandora.server.requests.PersonCalendarOverview;
 import com.pandora.server.schema.AccountStatus;
 import com.pandora.server.schema.TaskStatus;

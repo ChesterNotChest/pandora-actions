@@ -77,6 +77,45 @@ final class _$Openapi extends Openapi {
   }
 
   @override
+  Future<Response<ApiResponsePageResultDepartmentSummary>>
+  _apiAdminDepartmentsArchiveGet({
+    String? authorization,
+    int? page,
+    int? size,
+    SwaggerMetaData swaggerMetaData = const SwaggerMetaData(
+      description: '',
+      summary: '',
+      operationId: 'departments',
+      consumes: [],
+      produces: [],
+      security: [],
+      tags: ["admin-organization-archive-controller"],
+      deprecated: false,
+    ),
+  }) {
+    final Uri $url = Uri.parse('/api/admin/departments/archive');
+    final Map<String, dynamic> $params = <String, dynamic>{
+      'page': page,
+      'size': size,
+    };
+    final Map<String, String> $headers = {
+      if (authorization != null) 'Authorization': authorization,
+    };
+    final Request $request = Request(
+      'GET',
+      $url,
+      client.baseUrl,
+      parameters: $params,
+      headers: $headers,
+      tag: swaggerMetaData,
+    );
+    return client.send<
+      ApiResponsePageResultDepartmentSummary,
+      ApiResponsePageResultDepartmentSummary
+    >($request);
+  }
+
+  @override
   Future<Response<ApiResponsePageResultTaskHistoryTask>>
   _apiAdminTaskHistoryGet({
     String? authorization,
@@ -432,6 +471,44 @@ final class _$Openapi extends Openapi {
         .send<ApiResponseTaskDetailResponse, ApiResponseTaskDetailResponse>(
           $request,
         );
+  }
+
+  @override
+  Future<Response<ApiResponsePageResultTeamSummary>> _apiAdminTeamsArchiveGet({
+    String? authorization,
+    int? page,
+    int? size,
+    SwaggerMetaData swaggerMetaData = const SwaggerMetaData(
+      description: '',
+      summary: '',
+      operationId: 'teams',
+      consumes: [],
+      produces: [],
+      security: [],
+      tags: ["admin-organization-archive-controller"],
+      deprecated: false,
+    ),
+  }) {
+    final Uri $url = Uri.parse('/api/admin/teams/archive');
+    final Map<String, dynamic> $params = <String, dynamic>{
+      'page': page,
+      'size': size,
+    };
+    final Map<String, String> $headers = {
+      if (authorization != null) 'Authorization': authorization,
+    };
+    final Request $request = Request(
+      'GET',
+      $url,
+      client.baseUrl,
+      parameters: $params,
+      headers: $headers,
+      tag: swaggerMetaData,
+    );
+    return client.send<
+      ApiResponsePageResultTeamSummary,
+      ApiResponsePageResultTeamSummary
+    >($request);
   }
 
   @override

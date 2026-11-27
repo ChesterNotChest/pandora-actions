@@ -17,11 +17,11 @@ import java.util.Optional;
  * <p>只抄本模块用到的两列资源（{@code user}、{@code airp}）：抄全部资源会让
  * 这份替身比被测代码还长，且任何一列抄错都会变成一次假通过。
  */
-final class MatrixRolePermissions implements RolePermissionRepository {
+public final class MatrixRolePermissions implements RolePermissionRepository {
 
     private final Map<String, String> entities = new HashMap<>();
 
-    MatrixRolePermissions() {
+    public MatrixRolePermissions() {
         // 用户：查看对全部职位完全放行；增改只有管理员完全放行，其余只到自己。
         seed(Role.ADMIN, "view", "user", "mng");
         seed(Role.ADMIN, "edit", "user", "mng");

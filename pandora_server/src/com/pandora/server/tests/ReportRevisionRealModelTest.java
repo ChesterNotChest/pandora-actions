@@ -1,8 +1,8 @@
 package com.pandora.server.tests;
+import com.pandora.server.tests.UserTest.InMemoryUserRepository;
 
 import com.pandora.server.services.TaskModule.TaskOperations;
-
-import com.pandora.server.adapters.UserFactsAdapter;
+import com.pandora.server.services.UserModule.UserFactsAdapter;
 import com.pandora.server.requests.JournalView;
 import com.pandora.server.schema.AIReport;
 import com.pandora.server.schema.Position;

@@ -1,7 +1,13 @@
 package com.pandora.server.tests;
-import com.pandora.server.adapters.UserLifecycleLockAdapter;
-import com.pandora.server.ports.OrganizationResourceRepairPort;
+import com.pandora.server.repositories.UserRepository.UserLifecycleLockAdapter;
+import com.pandora.server.services.AdminAuditLogModule.AdminAuditRecorder;
+
+import com.pandora.server.services.NotificationModule.OrganizationResourceRepairPort;
+import com.pandora.server.services.UserModule.UserFacts;
+import com.pandora.server.services.UserModule.SessionRevocation;
 import com.pandora.server.repositories.*;
+
+import com.pandora.server.repositories.UserRepository.UserRepository;
 import com.pandora.server.schema.*;
 import com.pandora.server.services.*;
 import com.pandora.server.services.PermissionEvaluator.UserFact;

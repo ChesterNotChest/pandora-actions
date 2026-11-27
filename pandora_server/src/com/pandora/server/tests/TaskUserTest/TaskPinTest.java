@@ -8,10 +8,12 @@ import com.pandora.server.tests.*;
 
 import com.pandora.server.repositories.TaskUserRepository.TaskUserRepository;
 
+import java.util.Optional;
+
 import com.pandora.server.controller.GlobalExceptionHandler;
 import com.pandora.server.controller.TaskPinController;
 import com.pandora.server.controller.UserRequestJsonStrictness;
-import com.pandora.server.ports.UserLifecycleLockPort;
+import com.pandora.server.services.UserModule.UserLifecycleLockPort;
 import com.pandora.server.repositories.TagRepository.TagRepository;
 import com.pandora.server.repositories.TagTargetRepository.TagTargetRepository;
 import com.pandora.server.repositories.TaskUserRepository.TaskPinRepository;
@@ -20,7 +22,7 @@ import com.pandora.server.requests.PageResult;
 import com.pandora.server.requests.TaskSummaryResponse;
 import com.pandora.server.schema.TaskPin;
 import com.pandora.server.schema.TaskStatus;
-import com.pandora.server.services.AdminAuditRecorder;
+import com.pandora.server.services.AdminAuditLogModule.AdminAuditRecorder;
 import com.pandora.server.services.BusinessTime;
 import com.pandora.server.services.OrganizationHierarchy;
 import com.pandora.server.services.PermissionEvaluator;
@@ -53,7 +55,6 @@ import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
-import java.util.Optional;
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;

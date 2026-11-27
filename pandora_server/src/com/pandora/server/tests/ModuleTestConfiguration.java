@@ -1,10 +1,13 @@
 package com.pandora.server.tests;
 
+import com.pandora.server.services.PermissionEvaluator;
+import com.pandora.server.services.AdminAuditLogModule.AuditActorFactsPort;
+import com.pandora.server.services.UserModule.UserFactsPort;
+import com.pandora.server.services.UserModule.CurrentActorPort;
 import com.pandora.server.ports.*;
 import com.pandora.server.schema.Role;
 import com.pandora.server.services.BusinessException;
 import com.pandora.server.services.CurrentOperatorProvider;
-import com.pandora.server.services.PermissionEvaluator;
 import com.pandora.server.services.PermissionEvaluator.UserFact;
 import com.pandora.server.services.OrganizationHierarchy;
 import com.pandora.server.requests.TaskCreateRequest;
@@ -23,7 +26,7 @@ import java.util.stream.Collectors;
 @TestConfiguration(proxyBeanMethods=false)
 public class ModuleTestConfiguration {
     @Bean @Primary
-    TestUsers moduleTestUsers(JdbcTemplate jdbc, OrganizationHierarchy hierarchy) {
+    public TestUsers moduleTestUsers(JdbcTemplate jdbc, OrganizationHierarchy hierarchy) {
         TestUsers users = new TestUsers();
         users.useDatabaseFacts(jdbc, hierarchy);
         return users;
@@ -34,7 +37,7 @@ public class ModuleTestConfiguration {
      * 没有落行的测试身份使用稳定的内存快照，避免要求每个既有测试都建用户。
      */
     @Bean @Primary
-    AuditActorFactsPort moduleTestAuditActorFacts(TestUsers users, JdbcTemplate jdbc) {
+    public AuditActorFactsPort moduleTestAuditActorFacts(TestUsers users, JdbcTemplate jdbc) {
         return id -> {
             List<AuditActorFactsPort.Snapshot> rows = jdbc.query(
                     "select real_name, position_name from app_user where user_id=?",
@@ -61,7 +64,7 @@ public class ModuleTestConfiguration {
 
     public static class TestUsers implements CurrentActorPort, UserFactsPort, CurrentOperatorProvider {
         /** 历史测试身份从 1 开始；测试库不会在构建之间清空，必须避开这段已落库的 ID。 */
-        static final long LEGACY_ID_LIMIT = 1_000_000_000L;
+        public static final long LEGACY_ID_LIMIT = 1_000_000_000L;
         /** 每个 JVM 使用独立的身份命名空间，避免下一次构建复用上一次提交的 journal 行。 */
         private static final long RUN_ID_BASE = ThreadLocalRandom.current().nextLong(
                 LEGACY_ID_LIMIT + 1, 1L << 49);
@@ -76,7 +79,7 @@ public class ModuleTestConfiguration {
         private Integer departmentId;
         private String departmentName;
         private boolean singleFounder;
-        void useDatabaseFacts(JdbcTemplate jdbc, OrganizationHierarchy hierarchy) {
+        public void useDatabaseFacts(JdbcTemplate jdbc, OrganizationHierarchy hierarchy) {
             this.jdbc = jdbc;
             this.hierarchy = hierarchy;
             this.departmentName = "test-dept-" + UUID.randomUUID();

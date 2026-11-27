@@ -1,7 +1,15 @@
 package com.pandora.server.services;
 
-import com.pandora.server.ports.UserLifecycleLockPort;
-import com.pandora.server.repositories.UserRepository;
+
+
+
+
+import com.pandora.server.services.UserModule.AvatarValidationException;
+import com.pandora.server.services.UserModule.AvatarStorage;
+import com.pandora.server.services.UserModule.AvatarPaths;
+import com.pandora.server.services.UserModule.AvatarImageNormalizer;
+import com.pandora.server.services.UserModule.UserLifecycleLockPort;
+import com.pandora.server.repositories.UserRepository.UserRepository;
 import com.pandora.server.requests.UserDtos;
 import com.pandora.server.schema.PermissionOperation;
 import com.pandora.server.schema.PermissionResource;

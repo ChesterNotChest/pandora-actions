@@ -1,11 +1,9 @@
 package com.pandora.server.services;
 
 import com.pandora.server.services.TaskModule.TaskReviewerResolver;
-
 import com.pandora.server.services.TaskModule.TaskResponsibleSuccession;
-
-import com.pandora.server.ports.OrganizationFactCorrection;
-import com.pandora.server.ports.OrganizationResourceRepairPort;
+import com.pandora.server.services.NotificationModule.OrganizationFactCorrection;
+import com.pandora.server.services.NotificationModule.OrganizationResourceRepairPort;
 import com.pandora.server.repositories.TaskRepository.TaskRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;

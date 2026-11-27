@@ -1,16 +1,18 @@
 package com.pandora.server.tests;
+import com.pandora.server.services.AdminAuditLogModule.AdminAuditRecorder;
 
-import com.pandora.server.ports.CurrentActorPort;
-import com.pandora.server.ports.UserFactsPort;
-import com.pandora.server.ports.UserLifecycleLockPort;
+import com.pandora.server.requests.CreateTeamRequest;
+import com.pandora.server.requests.UpdateTeamRequest;
+import org.mockito.InOrder;
+import com.pandora.server.services.UserModule.CurrentActorPort;
+import com.pandora.server.services.UserModule.UserFactsPort;
+import com.pandora.server.services.UserModule.UserLifecycleLockPort;
 import com.pandora.server.repositories.RolePermissionRepository;
 import com.pandora.server.repositories.TeamRepository;
 import com.pandora.server.requests.CountResult;
-import com.pandora.server.requests.CreateTeamRequest;
 import com.pandora.server.requests.PageResult;
 import com.pandora.server.requests.TeamDetail;
 import com.pandora.server.requests.TeamSummary;
-import com.pandora.server.requests.UpdateTeamRequest;
 import com.pandora.server.schema.Department;
 import com.pandora.server.schema.PermissionOperation;
 import com.pandora.server.schema.PermissionResource;
@@ -24,13 +26,12 @@ import com.pandora.server.services.PermissionService;
 import com.pandora.server.services.TeamService;
 import com.pandora.server.services.OrganizationPersonnelService;
 import com.pandora.server.services.OrganizationCommandPermission;
-import com.pandora.server.services.UserFacts;
+import com.pandora.server.services.UserModule.UserFacts;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
-import org.mockito.InOrder;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.data.domain.PageImpl;
@@ -98,7 +99,7 @@ class TeamServiceTest {
     void setUp() {
         PermissionService permissions =
                 new PermissionService(rolePermissionRepository, currentActorPort, userFactsPort);
-        teamService = new TeamService(teamRepository, departmentService, userFacts, permissions, currentOperatorProvider, personnel, new OrganizationCommandPermission(), com.pandora.server.services.AdminAuditRecorder.NOOP);
+        teamService = new TeamService(teamRepository, departmentService, userFacts, permissions, currentOperatorProvider, personnel, new OrganizationCommandPermission(), com.pandora.server.services.AdminAuditLogModule.AdminAuditRecorder.NOOP);
     }
 
     private void givenOperator(Role role) {

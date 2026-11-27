@@ -1,37 +1,30 @@
 package com.pandora.server.tests;
+import com.pandora.server.repositories.NotificationRepository.NotificationUserRepository;
+import com.pandora.server.repositories.UserRepository.UserLifecycleLockAdapter;
 
 import com.pandora.server.services.TaskHistoryModule.TaskVersionRecorder;
-
 import com.pandora.server.services.TagTargetModule.TargetAccess;
-
 import com.pandora.server.services.TaskModule.TaskWriteDepartmentLock;
-
 import com.pandora.server.services.TaskModule.TaskReviewerResolver;
-
 import com.pandora.server.services.TaskModule.TaskResponsibleSuccession;
-
 import com.pandora.server.services.TaskModule.TaskPermission;
-
 import com.pandora.server.services.TaskModule.TaskOrganizationFacts;
-
 import com.pandora.server.repositories.TaskHistoryRepository.TaskVersionRepository;
-
 import com.pandora.server.repositories.TaskUserRepository.TaskUserRepository;
-
 import com.pandora.server.repositories.TaskRepository.TaskRepository;
-
 import com.pandora.server.repositories.JournalRepository.JournalRepository;
-
 import com.pandora.server.repositories.TaskRepository.TaskOrganizationJdbcAdapter;
-import com.pandora.server.adapters.UserFactsAdapter;
-import com.pandora.server.adapters.UserLifecycleLockAdapter;
+import com.pandora.server.services.UserModule.UserFactsAdapter;
 import com.pandora.server.services.AdminAuditLogModule.AuditActorFactsPort;
-import com.pandora.server.ports.UserFactsPort;
+import com.pandora.server.services.UserModule.UserFactsPort;
 import com.pandora.server.repositories.*;
 import com.pandora.server.repositories.CommentRepository.CommentRepository;
 import com.pandora.server.repositories.NotificationRepository.NotificationRepository;
-import com.pandora.server.repositories.NotificationRepository.NotificationUserRepository;
 import com.pandora.server.services.NotificationModule.NotificationDeliveryRules;
+import com.pandora.server.services.NotificationModule.NotificationOperations;
+import com.pandora.server.services.AdminAuditLogModule.AdminAuditRecorder;
+import com.pandora.server.services.UserModule.SessionRevocation;
+import com.pandora.server.repositories.UserRepository.UserRepository;
 import com.pandora.server.requests.NotificationDtos.EventCategory;
 import com.pandora.server.requests.NotificationDtos.InboxFilter;
 import com.pandora.server.schema.*;

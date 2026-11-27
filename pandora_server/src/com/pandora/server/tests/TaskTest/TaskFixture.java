@@ -1,18 +1,14 @@
 package com.pandora.server.tests.TaskTest;
 
 import com.pandora.server.services.NotificationModule.NotificationOperations;
-
 import com.pandora.server.tests.TaskUserTest.FakeTaskUserRepository;
-
 import com.pandora.server.tests.TagTargetTest.FakeTagTargetRepository;
-
 import com.pandora.server.tests.TagTest.FakeTagRepository;
-
 import com.pandora.server.tests.*;
-
 import com.pandora.server.services.TagTargetModule.TagProjection;
-
 import com.pandora.server.services.TaskModule.TaskWriteDepartmentLock;
+import com.pandora.server.services.AdminAuditLogModule.AdminAuditRecorder;
+import com.pandora.server.tests.UserTest.FakeUserLifecycleLock;
 
 import com.pandora.server.requests.TaskCreateRequest;
 import com.pandora.server.requests.TaskEditRequest;
@@ -111,11 +107,11 @@ public final class TaskFixture {
                 TestTaskWriteLocks.with(repository);
         this.taskUserService = new TaskUserService(new com.pandora.server.services.TaskUserModule.TaskUserOperations(
                 taskUsers, repository, taskPermission, organization, businessTime, lifecycleLock,
-                tagProjection, com.pandora.server.services.AdminAuditRecorder.NOOP, notices, writeLock));
+                tagProjection, com.pandora.server.services.AdminAuditLogModule.AdminAuditRecorder.NOOP, notices, writeLock));
         this.service = new TaskService(new com.pandora.server.services.TaskModule.TaskOperations(
                 repository, taskPermission, orgFacts, hierarchy, reviewers, (com.pandora.server.services.TaskUserModule.TaskUserOperations) org.springframework.test.util.ReflectionTestUtils.getField(taskUserService, "operations"),
                 businessTime, tagProjection, tagRepository, tagTargetRepository,
-                com.pandora.server.services.AdminAuditRecorder.NOOP, notices, writeLock));
+                com.pandora.server.services.AdminAuditLogModule.AdminAuditRecorder.NOOP, notices, writeLock));
 
         organization.role(管理员, Role.ADMIN)
                 .role(创始人, Role.FOUNDER)

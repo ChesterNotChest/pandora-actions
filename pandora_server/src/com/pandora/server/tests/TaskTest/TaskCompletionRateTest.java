@@ -8,7 +8,7 @@ import com.pandora.server.repositories.TaskRepository.TaskRepository;
 import com.pandora.server.requests.CompletionRateResponse;
 import com.pandora.server.requests.TaskReviewRequest.ReviewDecision;
 import com.pandora.server.schema.TaskStatus;
-import com.pandora.server.services.AdminAuditRecorder;
+import com.pandora.server.services.AdminAuditLogModule.AdminAuditRecorder;
 import com.pandora.server.services.TagTargetModule.TagProjection;
 import com.pandora.server.services.TaskService;
 import org.junit.jupiter.api.DisplayName;
