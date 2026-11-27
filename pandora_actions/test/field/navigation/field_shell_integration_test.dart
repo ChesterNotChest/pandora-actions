@@ -310,7 +310,10 @@ void main() {
     testWidgets('进入十大任务不会丢日志草稿', (tester) async {
       final InMemoryJournalDraftStore draftStore = InMemoryJournalDraftStore();
       final FakeJournalRepository repository = FakeJournalRepository(
-        todayEntry: sampleEntry(body: '已有正文'),
+        todayEntry: sampleEntry(
+          body: '已有正文',
+          createdAt: DateTime.now().toUtc(),
+        ),
       );
       await pumpFieldApp(
         tester,
