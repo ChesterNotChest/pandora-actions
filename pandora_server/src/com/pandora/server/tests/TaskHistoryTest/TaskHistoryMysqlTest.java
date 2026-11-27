@@ -1159,26 +1159,31 @@ public class TaskHistoryMysqlTest {
             return new TaskTopOrderService(relations);
         }
 
-        @Bean OrganizationPersonnelService organizationPersonnelService(
+        @Bean OrganizationPersonnelOperations organizationPersonnelOperations(
                 UserRepository users, DepartmentRepository departments, TeamRepository teams,
                 UserLifecycleLockPort userLifecycleLock,
                 EntityManager em, TaskTopOrderService orderCleaner) {
             OrganizationWriteGuardRepository writeGuard = mock(OrganizationWriteGuardRepository.class);
             when(writeGuard.lock()).thenReturn(1);
-            return new OrganizationPersonnelService(new OrganizationPersonnelOperations(users, departments, teams, writeGuard,
-                    userLifecycleLock, em, new OrganizationCommandPermission(),
+            return new OrganizationPersonnelOperations(users, departments, teams, writeGuard,
+                    userLifecycleLock, new com.pandora.server.repositories.shared.PersistenceContextRepository(em), new OrganizationCommandPermission(),
                     mock(com.pandora.server.services.NotificationModule.OrganizationResourceRepairPort.class),
-                    mock(SessionRevocation.class), AdminAuditRecorder.NOOP, orderCleaner));
+                    mock(SessionRevocation.class), AdminAuditRecorder.NOOP, orderCleaner);
+        }
+
+        @Bean
+        OrganizationPersonnelService organizationPersonnelService(OrganizationPersonnelOperations operations) {
+            return new OrganizationPersonnelService(operations);
         }
 
         @Bean DepartmentService departmentService(DepartmentRepository departments,
-                                                  OrganizationPersonnelService personnel,
+                                                  OrganizationPersonnelOperations personnel,
                                                   ModuleTestConfiguration.TestUsers users) {
             PermissionService permissions = mock(PermissionService.class);
             when(permissions.criterion(Role.ADMIN, PermissionOperation.edit,
                     PermissionResource.dept)).thenReturn(PermissionCriterion.mng);
             return new DepartmentService(departments, mock(UserFacts.class), permissions,
-                    users, personnel.operations(),
+                    users, personnel,
                     new OrganizationCommandPermission(), AdminAuditRecorder.NOOP);
         }
 

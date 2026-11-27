@@ -24,7 +24,7 @@ import com.pandora.server.services.UserModule.CurrentOperatorProvider;
 import com.pandora.server.services.DepartmentService;
 import com.pandora.server.services.PermissionService;
 import com.pandora.server.services.TeamService;
-import com.pandora.server.services.OrganizationPersonnelService;
+import com.pandora.server.services.UserDepartmentModule.OrganizationPersonnelOperations;
 import com.pandora.server.services.RolePermissionModule.OrganizationCommandPermission;
 import com.pandora.server.services.UserModule.UserFacts;
 import org.junit.jupiter.api.BeforeEach;
@@ -72,7 +72,7 @@ public class TeamServiceTest {
     private DepartmentService departmentService;
 
     @Mock
-    private OrganizationPersonnelService personnel;
+    private OrganizationPersonnelOperations personnel;
 
     @Mock
     private UserFacts userFacts;
@@ -100,7 +100,7 @@ public class TeamServiceTest {
     void setUp() {
         PermissionService permissions =
                 new PermissionService(rolePermissionRepository, currentActorPort, userFactsPort);
-        teamService = new TeamService(teamRepository, departmentService, userFacts, permissions, currentOperatorProvider, personnel.operations(), new OrganizationCommandPermission(), com.pandora.server.services.AdminAuditLogModule.AdminAuditRecorder.NOOP);
+        teamService = new TeamService(teamRepository, departmentService, userFacts, permissions, currentOperatorProvider, personnel, new OrganizationCommandPermission(), com.pandora.server.services.AdminAuditLogModule.AdminAuditRecorder.NOOP);
     }
 
     private void givenOperator(Role role) {

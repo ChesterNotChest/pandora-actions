@@ -1,6 +1,9 @@
 package com.pandora.server.tests;
 
 import com.pandora.server.services.shared.TargetSchemaContractValidator;
+import com.pandora.server.repositories.shared.SchemaFactsRepository;
+import com.pandora.server.controller.RuntimeContractFacts;
+import org.springframework.jdbc.core.JdbcTemplate;
 import com.pandora.server.services.shared.TargetSchemaContractValidator.ContractFacts;
 import com.pandora.server.services.shared.TargetSchemaContractValidator.Route;
 import org.junit.jupiter.api.AfterAll;
@@ -311,7 +314,7 @@ public class TargetSchemaContractTest {
 
     private static TargetSchemaContractValidator validator() {
         return new TargetSchemaContractValidator(
-                new TargetSchemaContractValidator.JdbcSchemaFacts(dataSource),
+                new SchemaFactsRepository(new JdbcTemplate(dataSource)),
                 new EmptyContract());
     }
 
@@ -377,7 +380,7 @@ public class TargetSchemaContractTest {
     }
 
     private static boolean columnExists(String table, String column) {
-        return new TargetSchemaContractValidator.JdbcSchemaFacts(dataSource)
+        return new SchemaFactsRepository(new JdbcTemplate(dataSource))
                 .column(table, column).isPresent();
     }
 
@@ -471,8 +474,11 @@ public class TargetSchemaContractTest {
 
     @Configuration
     @EnableWebMvc
-    @Import({TargetSchemaContractValidator.class, TargetController.class})
+    @Import({SchemaFactsRepository.class, RuntimeContractFacts.class, TargetSchemaContractValidator.class, TargetController.class})
     static class TargetConfig {
+        @Bean
+        JdbcTemplate jdbcTemplate() { return new JdbcTemplate(dataSource); }
+
         @Bean
         DataSource dataSource() {
             return dataSource;
@@ -488,8 +494,11 @@ public class TargetSchemaContractTest {
 
     @Configuration
     @EnableWebMvc
-    @Import({TargetSchemaContractValidator.class, LegacyRoutesController.class})
+    @Import({SchemaFactsRepository.class, RuntimeContractFacts.class, TargetSchemaContractValidator.class, LegacyRoutesController.class})
     static class LegacyRouteConfig {
+        @Bean
+        JdbcTemplate jdbcTemplate() { return new JdbcTemplate(dataSource); }
+
         @Bean
         DataSource dataSource() {
             return dataSource;
@@ -508,8 +517,11 @@ public class TargetSchemaContractTest {
 
     @Configuration
     @EnableWebMvc
-    @Import({TargetSchemaContractValidator.class, UserDepartmentController.class})
+    @Import({SchemaFactsRepository.class, RuntimeContractFacts.class, TargetSchemaContractValidator.class, UserDepartmentController.class})
     static class LegacyTypeConfig {
+        @Bean
+        JdbcTemplate jdbcTemplate() { return new JdbcTemplate(dataSource); }
+
         @Bean
         DataSource dataSource() {
             return dataSource;
@@ -522,8 +534,11 @@ public class TargetSchemaContractTest {
 
     @Configuration
     @EnableWebMvc
-    @Import(TargetSchemaContractValidator.class)
+    @Import({SchemaFactsRepository.class, RuntimeContractFacts.class, TargetSchemaContractValidator.class})
     static class LegacyRepositoryConfig {
+        @Bean
+        JdbcTemplate jdbcTemplate() { return new JdbcTemplate(dataSource); }
+
         @Bean
         DataSource dataSource() {
             return dataSource;
@@ -537,8 +552,11 @@ public class TargetSchemaContractTest {
 
     @Configuration
     @EnableWebMvc
-    @Import({TargetSchemaContractValidator.class, LegacyTaskDeleteController.class})
+    @Import({SchemaFactsRepository.class, RuntimeContractFacts.class, TargetSchemaContractValidator.class, LegacyTaskDeleteController.class})
     static class TaskDeleteConfig {
+        @Bean
+        JdbcTemplate jdbcTemplate() { return new JdbcTemplate(dataSource); }
+
         @Bean
         DataSource dataSource() {
             return dataSource;

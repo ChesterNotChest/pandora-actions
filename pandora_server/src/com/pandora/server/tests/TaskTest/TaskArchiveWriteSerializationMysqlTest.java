@@ -266,20 +266,20 @@ public class TaskArchiveWriteSerializationMysqlTest {
                             org.mockito.Mockito.mock(
                                     com.pandora.server.repositories.UserDepartmentRepository.OrganizationWriteGuardRepository.class);
                     when(guard.lock()).thenReturn(1);
-                    com.pandora.server.services.OrganizationPersonnelService failingPersonnel =
-                            new com.pandora.server.services.OrganizationPersonnelService(new com.pandora.server.services.UserDepartmentModule.OrganizationPersonnelOperations(
+                    com.pandora.server.services.UserDepartmentModule.OrganizationPersonnelOperations failingPersonnel =
+                            new com.pandora.server.services.UserDepartmentModule.OrganizationPersonnelOperations(
                                     context.getBean(com.pandora.server.repositories.UserRepository.UserRepository.class),
                                     departmentRepository, teamRepository, guard, ignored -> {
-                                    }, entityManager,
+                                    }, new com.pandora.server.repositories.shared.PersistenceContextRepository(entityManager),
                                     new com.pandora.server.services.RolePermissionModule.OrganizationCommandPermission(),
                                     org.mockito.Mockito.mock(
                                             com.pandora.server.services.NotificationModule.OrganizationResourceRepairPort.class),
                                     org.mockito.Mockito.mock(
                                             com.pandora.server.services.UserModule.SessionRevocation.class),
-                                    AdminAuditRecorder.NOOP, failingCleaner));
+                                    AdminAuditRecorder.NOOP, failingCleaner);
                     DepartmentService failingService = new DepartmentService(
                             departmentRepository, org.mockito.Mockito.mock(UserFacts.class),
-                            permissions, () -> new UserFact(seed.admin, Role.ADMIN), failingPersonnel.operations(),
+                            permissions, () -> new UserFact(seed.admin, Role.ADMIN), failingPersonnel,
                             new com.pandora.server.services.RolePermissionModule.OrganizationCommandPermission(),
                             AdminAuditRecorder.NOOP);
                     new TransactionTemplate(tx).executeWithoutResult(status -> {

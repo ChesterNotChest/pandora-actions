@@ -22,7 +22,7 @@ import com.pandora.server.schema.Role;
 import com.pandora.server.services.BusinessException;
 import com.pandora.server.services.UserModule.CurrentOperatorProvider;
 import com.pandora.server.services.DepartmentService;
-import com.pandora.server.services.OrganizationPersonnelService;
+import com.pandora.server.services.UserDepartmentModule.OrganizationPersonnelOperations;
 import com.pandora.server.services.RolePermissionModule.OrganizationCommandPermission;
 import com.pandora.server.services.PermissionService;
 import com.pandora.server.services.UserModule.UserFacts;
@@ -95,7 +95,7 @@ public class DepartmentServiceTest {
     private EntityManager entityManager;
 
     @Mock
-    private OrganizationPersonnelService personnel;
+    private OrganizationPersonnelOperations personnel;
 
     private DepartmentService departmentService;
 
@@ -103,7 +103,7 @@ public class DepartmentServiceTest {
     void setUp() {
         PermissionService permissions =
                 new PermissionService(rolePermissionRepository, currentActorPort, userFactsPort);
-        departmentService = new DepartmentService(departmentRepository, userFacts, permissions, currentOperatorProvider, personnel.operations(), new OrganizationCommandPermission(), com.pandora.server.services.AdminAuditLogModule.AdminAuditRecorder.NOOP);
+        departmentService = new DepartmentService(departmentRepository, userFacts, permissions, currentOperatorProvider, personnel, new OrganizationCommandPermission(), com.pandora.server.services.AdminAuditLogModule.AdminAuditRecorder.NOOP);
     }
 
     private void givenOperator(Role role) {

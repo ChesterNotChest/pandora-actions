@@ -22,9 +22,9 @@
 ## 同步dev后须保留的回归定位
 
 - Test/check:
-  - [ ] pandora_server/src/com/pandora/server/tests/OrganizationRecordCommandsTest.java::namesAndMissingDepartmentValidateBeforePermissionOrLookup
-  - [ ] pandora_server/src/com/pandora/server/tests/OrganizationRecordCommandsTest.java::missingWriteTargetsDistinguishGlobalAndScopedActors
-  - [ ] pandora_server/src/com/pandora/server/tests/RolePermissionMysqlTest.java::authoritativeMatrixHasExactlySeventyFiveActiveCellsAndReadOnlyAuditResource
+  - [ ] pandora_server/src/com/pandora/server/tests/UserDepartmentTest/OrganizationRecordCommandsTest.java::namesAndMissingDepartmentValidateBeforePermissionOrLookup
+  - [ ] pandora_server/src/com/pandora/server/tests/UserDepartmentTest/OrganizationRecordCommandsTest.java::missingWriteTargetsDistinguishGlobalAndScopedActors
+  - [ ] pandora_server/src/com/pandora/server/tests/RolePermissionTest/RolePermissionMysqlTest.java::authoritativeMatrixHasExactlySeventyFiveActiveCellsAndReadOnlyAuditResource
 - Assertion scope: 字段错误优先于授权和目标读取；管理员缺失目标为NOT_FOUND、范围依赖授权为FORBIDDEN；管理员用户查看实体精确为mng:view:user，权限矩阵75条保持。
 - Coverage note: 此处使用当前实际源路径；实施后按design.md的逐文件目标更新定位并执行，原方法及其新补输入一并搬移。跨分工用例保留原唯一文件归属，不复制或拆分。
 

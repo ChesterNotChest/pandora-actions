@@ -12,7 +12,6 @@ import com.pandora.server.repositories.DepartmentRepository.DepartmentRepository
 import com.pandora.server.repositories.TeamRepository.TeamRepository;
 /** Narrow effective-membership fact from the sole user affiliation; no relationship-table fallback. */
 @Component
-@Transactional(readOnly=true)
 public class UserTeamMembershipAdapter implements TeamMembershipPort {
     private final UserRepository users;private final DepartmentRepository departments;private final TeamRepository teams;
     public UserTeamMembershipAdapter(UserRepository users,DepartmentRepository departments,TeamRepository teams){this.users=users;this.departments=departments;this.teams=teams;}
@@ -20,7 +19,7 @@ public class UserTeamMembershipAdapter implements TeamMembershipPort {
         if(userId==null||deptId==null)return false;
         return users.effectiveTeamIdInDepartment(userId,deptId).isPresent();
     }
-    @Transactional public int lockMemberOfDepartmentTeam(Long userId,Integer deptId){
+    @Transactional(propagation = org.springframework.transaction.annotation.Propagation.MANDATORY) public int lockMemberOfDepartmentTeam(Long userId,Integer deptId){
         if(userId==null||deptId==null)return 0;
         users.lockById(userId);departments.lockByDeptId(deptId);
         users.effectiveTeamIdInDepartment(userId,deptId).ifPresent(teams::lockByTeamId);

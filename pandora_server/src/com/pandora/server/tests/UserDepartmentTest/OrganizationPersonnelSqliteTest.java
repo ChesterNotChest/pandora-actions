@@ -45,7 +45,7 @@ import com.pandora.server.repositories.UserTeamRepository.UserTeamMembershipAdap
 @DataJpaTest(properties={"spring.config.import=","spring.flyway.enabled=false","spring.jpa.hibernate.ddl-auto=none",
     "spring.jpa.database-platform=org.hibernate.community.dialect.SQLiteDialect","spring.datasource.hikari.maximum-pool-size=3"})
 @AutoConfigureTestDatabase(replace=AutoConfigureTestDatabase.Replace.NONE)
-@Import({OrganizationPersonnelService.class,OrganizationCommandPermission.class,UserLifecycleLockAdapter.class,
+@Import({com.pandora.server.services.UserDepartmentModule.OrganizationPersonnelOperations.class, com.pandora.server.repositories.shared.PersistenceContextRepository.class, OrganizationPersonnelService.class,OrganizationCommandPermission.class,UserLifecycleLockAdapter.class,
     OrganizationAffiliationFacts.class,OrganizationModuleFacts.class,com.pandora.server.repositories.UserTeamRepository.UserTeamMembershipAdapter.class,
     TaskTopOrderService.class})
 @Transactional(propagation=Propagation.NOT_SUPPORTED)

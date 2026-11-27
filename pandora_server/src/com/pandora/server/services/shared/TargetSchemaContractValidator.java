@@ -1,21 +1,14 @@
 package com.pandora.server.services.shared;
 
+import com.pandora.server.repositories.shared.SchemaFactsRepository;
+import com.pandora.server.controller.RuntimeContractFacts;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.beans.BeansException;
 import org.springframework.beans.factory.SmartInitializingSingleton;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.context.ApplicationContext;
 import org.springframework.stereotype.Component;
 import org.springframework.web.bind.annotation.RequestMethod;
-import org.springframework.web.servlet.mvc.method.RequestMappingInfo;
-import org.springframework.web.servlet.mvc.method.annotation.RequestMappingHandlerMapping;
 
-import javax.sql.DataSource;
-import java.sql.Connection;
-import java.sql.PreparedStatement;
-import java.sql.ResultSet;
-import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -95,8 +88,8 @@ public class TargetSchemaContractValidator implements SmartInitializingSingleton
 
     /** 生产接线：数据库事实来自当前 DataSource，运行时契约来自当前 Spring 容器。 */
     @Autowired
-    public TargetSchemaContractValidator(DataSource dataSource, ApplicationContext applicationContext) {
-        this(new JdbcSchemaFacts(dataSource), new SpringContractFacts(applicationContext));
+    public TargetSchemaContractValidator(SchemaFactsRepository schema, RuntimeContractFacts contract) {
+        this((SchemaFacts) schema, (ContractFacts) contract);
     }
 
     /** 测试/显式事实入口；生产不使用该构造器。 */
@@ -299,136 +292,4 @@ public class TargetSchemaContractValidator implements SmartInitializingSingleton
         Set<Route> routes();
     }
 
-    /** 生产 schema 事实：只 SELECT information_schema，并对连接显式设置只读提示。 */
-    public static final class JdbcSchemaFacts implements SchemaFacts {
-
-        private final DataSource dataSource;
-
-        public JdbcSchemaFacts(DataSource dataSource) {
-            this.dataSource = Objects.requireNonNull(dataSource);
-        }
-
-        @Override
-        public boolean tableExists(String table) {
-            String sql = "SELECT COUNT(*) FROM information_schema.TABLES "
-                    + "WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ?";
-            try (Connection connection = connection();
-                 PreparedStatement statement = connection.prepareStatement(sql)) {
-                statement.setString(1, table);
-                try (ResultSet rows = statement.executeQuery()) {
-                    return rows.next() && rows.getLong(1) > 0;
-                }
-            } catch (SQLException failure) {
-                throw new IllegalStateException("读取表是否存在失败：" + table, failure);
-            }
-        }
-
-        @Override
-        public Optional<ColumnFact> column(String table, String column) {
-            String sql = "SELECT DATA_TYPE, COLUMN_TYPE, IS_NULLABLE "
-                    + "FROM information_schema.COLUMNS "
-                    + "WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? AND COLUMN_NAME = ?";
-            try (Connection connection = connection();
-                 PreparedStatement statement = connection.prepareStatement(sql)) {
-                statement.setString(1, table);
-                statement.setString(2, column);
-                try (ResultSet rows = statement.executeQuery()) {
-                    if (!rows.next()) {
-                        return Optional.empty();
-                    }
-                    return Optional.of(new ColumnFact(
-                            rows.getString("DATA_TYPE"),
-                            rows.getString("COLUMN_TYPE"),
-                            "YES".equalsIgnoreCase(rows.getString("IS_NULLABLE"))));
-                }
-            } catch (SQLException failure) {
-                throw new IllegalStateException("读取列事实失败：" + table + "." + column, failure);
-            }
-        }
-
-        @Override
-        public Set<String> columnNames(String table) {
-            String sql = "SELECT COLUMN_NAME FROM information_schema.COLUMNS "
-                    + "WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? "
-                    + "ORDER BY ORDINAL_POSITION";
-            try (Connection connection = connection();
-                 PreparedStatement statement = connection.prepareStatement(sql)) {
-                statement.setString(1, table);
-                try (ResultSet rows = statement.executeQuery()) {
-                    Set<String> names = new LinkedHashSet<>();
-                    while (rows.next()) {
-                        names.add(rows.getString(1));
-                    }
-                    return Set.copyOf(names);
-                }
-            } catch (SQLException failure) {
-                throw new IllegalStateException("读取表列清单失败：" + table, failure);
-            }
-        }
-
-        private Connection connection() throws SQLException {
-            Connection connection = dataSource.getConnection();
-            try {
-                connection.setReadOnly(true);
-            } catch (SQLException ignored) {
-                // 校验语句本身只有 SELECT；驱动不支持只读提示时不改变只读行为。
-            }
-            return connection;
-        }
-    }
-
-    /** 生产契约事实：只读取容器中已注册的 bean 与 handler mapping。 */
-    public static final class SpringContractFacts implements ContractFacts {
-
-        private final ApplicationContext applicationContext;
-
-        public SpringContractFacts(ApplicationContext applicationContext) {
-            this.applicationContext = Objects.requireNonNull(applicationContext);
-        }
-
-        @Override
-        public Set<String> beanNames() {
-            return Set.of(applicationContext.getBeanDefinitionNames());
-        }
-
-        @Override
-        public Set<String> beanTypeNames() {
-            Set<String> types = new LinkedHashSet<>();
-            for (String beanName : applicationContext.getBeanDefinitionNames()) {
-                try {
-                    Class<?> type = applicationContext.getType(beanName);
-                    if (type != null) {
-                        types.add(type.getName());
-                    }
-                } catch (BeansException ignored) {
-                    // 取不到类型的 bean 仍有 bean 名可判定；不让单个 FactoryBean 阻断启动检查。
-                }
-            }
-            return Set.copyOf(types);
-        }
-
-        @Override
-        public Set<Route> routes() {
-            RequestMappingHandlerMapping mapping;
-            try {
-                mapping = applicationContext.getBean(
-                        "requestMappingHandlerMapping", RequestMappingHandlerMapping.class);
-            } catch (BeansException failure) {
-                throw new IllegalStateException(
-                        "缺少 requestMappingHandlerMapping，无法确认旧路由未注册", failure);
-            }
-            Set<Route> routes = new LinkedHashSet<>();
-            for (Map.Entry<RequestMappingInfo, ?> entry : mapping.getHandlerMethods().entrySet()) {
-                RequestMappingInfo info = entry.getKey();
-                Set<String> methods = new LinkedHashSet<>();
-                for (RequestMethod method : info.getMethodsCondition().getMethods()) {
-                    methods.add(method.name());
-                }
-                for (String pattern : info.getPatternValues()) {
-                    routes.add(new Route(pattern, methods));
-                }
-            }
-            return Set.copyOf(routes);
-        }
-    }
 }

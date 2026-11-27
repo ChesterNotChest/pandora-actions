@@ -1,6 +1,10 @@
 package com.pandora.server.repositories.shared;
 
 import org.springframework.jdbc.core.JdbcTemplate;
+import com.pandora.server.services.shared.TargetSchemaContractValidator.SchemaFacts;
+import com.pandora.server.services.shared.TargetSchemaContractValidator.ColumnFact;
+import java.sql.*;
+import java.util.*;
 import org.springframework.stereotype.Repository;
 
 /**
@@ -10,7 +14,7 @@ import org.springframework.stereotype.Repository;
  * 在既有启动时机调用。
  */
 @Repository
-public class SchemaFactsRepository {
+public class SchemaFactsRepository implements SchemaFacts {
 
     private final JdbcTemplate db;
 
@@ -53,5 +57,72 @@ public class SchemaFactsRepository {
                         + "AND table_name='task' AND column_name='disabled'",
                 Long.class);
         return value == null ? 0 : value;
+    }
+    @Override
+    public boolean tableExists(String table) {
+        String sql = "SELECT COUNT(*) FROM information_schema.TABLES "
+                + "WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ?";
+        try (Connection connection = connection();
+             PreparedStatement statement = connection.prepareStatement(sql)) {
+            statement.setString(1, table);
+            try (ResultSet rows = statement.executeQuery()) {
+                return rows.next() && rows.getLong(1) > 0;
+            }
+        } catch (SQLException failure) {
+            throw new IllegalStateException("读取表是否存在失败：" + table, failure);
+        }
+    }
+
+    @Override
+    public Optional<ColumnFact> column(String table, String column) {
+        String sql = "SELECT DATA_TYPE, COLUMN_TYPE, IS_NULLABLE "
+                + "FROM information_schema.COLUMNS "
+                + "WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? AND COLUMN_NAME = ?";
+        try (Connection connection = connection();
+             PreparedStatement statement = connection.prepareStatement(sql)) {
+            statement.setString(1, table);
+            statement.setString(2, column);
+            try (ResultSet rows = statement.executeQuery()) {
+                if (!rows.next()) {
+                    return Optional.empty();
+                }
+                return Optional.of(new ColumnFact(
+                        rows.getString("DATA_TYPE"),
+                        rows.getString("COLUMN_TYPE"),
+                        "YES".equalsIgnoreCase(rows.getString("IS_NULLABLE"))));
+            }
+        } catch (SQLException failure) {
+            throw new IllegalStateException("读取列事实失败：" + table + "." + column, failure);
+        }
+    }
+
+    @Override
+    public Set<String> columnNames(String table) {
+        String sql = "SELECT COLUMN_NAME FROM information_schema.COLUMNS "
+                + "WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? "
+                + "ORDER BY ORDINAL_POSITION";
+        try (Connection connection = connection();
+             PreparedStatement statement = connection.prepareStatement(sql)) {
+            statement.setString(1, table);
+            try (ResultSet rows = statement.executeQuery()) {
+                Set<String> names = new LinkedHashSet<>();
+                while (rows.next()) {
+                    names.add(rows.getString(1));
+                }
+                return Set.copyOf(names);
+            }
+        } catch (SQLException failure) {
+            throw new IllegalStateException("读取表列清单失败：" + table, failure);
+        }
+    }
+
+    private Connection connection() throws SQLException {
+        Connection connection = Objects.requireNonNull(db.getDataSource()).getConnection();
+        try {
+            connection.setReadOnly(true);
+        } catch (SQLException ignored) {
+            // 校验语句本身只有 SELECT；驱动不支持只读提示时不改变只读行为。
+        }
+        return connection;
     }
 }

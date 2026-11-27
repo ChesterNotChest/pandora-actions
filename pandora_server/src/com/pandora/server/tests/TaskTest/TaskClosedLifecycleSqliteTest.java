@@ -701,7 +701,7 @@ public class TaskClosedLifecycleSqliteTest {
         }
 
         @Bean
-        com.pandora.server.services.OrganizationPersonnelService organizationPersonnelService(
+        com.pandora.server.services.UserDepartmentModule.OrganizationPersonnelOperations organizationPersonnelOperations(
                 com.pandora.server.repositories.UserRepository.UserRepository users,
                 DepartmentRepository departments,
                 TeamRepository teams,
@@ -710,12 +710,17 @@ public class TaskClosedLifecycleSqliteTest {
             com.pandora.server.repositories.UserDepartmentRepository.OrganizationWriteGuardRepository guard =
                     mock(com.pandora.server.repositories.UserDepartmentRepository.OrganizationWriteGuardRepository.class);
             when(guard.lock()).thenReturn(1);
-            return new com.pandora.server.services.OrganizationPersonnelService(new com.pandora.server.services.UserDepartmentModule.OrganizationPersonnelOperations(users, departments,
-                    teams, guard, ignored -> { }, entityManager,
+            return new com.pandora.server.services.UserDepartmentModule.OrganizationPersonnelOperations(users, departments,
+                    teams, guard, ignored -> { }, new com.pandora.server.repositories.shared.PersistenceContextRepository(entityManager),
                     new com.pandora.server.services.RolePermissionModule.OrganizationCommandPermission(),
                     mock(com.pandora.server.services.NotificationModule.OrganizationResourceRepairPort.class),
                     mock(com.pandora.server.services.UserModule.SessionRevocation.class),
-                    AdminAuditRecorder.NOOP, cleaner));
+                    AdminAuditRecorder.NOOP, cleaner);
+        }
+
+        @Bean
+        com.pandora.server.services.OrganizationPersonnelService organizationPersonnelService(com.pandora.server.services.UserDepartmentModule.OrganizationPersonnelOperations operations) {
+            return new com.pandora.server.services.OrganizationPersonnelService(operations);
         }
 
         @Bean

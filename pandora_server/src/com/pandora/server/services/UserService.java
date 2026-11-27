@@ -11,6 +11,7 @@ import com.pandora.server.requests.PageResult;
 import com.pandora.server.requests.UserDtos;
 import com.pandora.server.schema.AccountStatus;
 import com.pandora.server.services.UserModule.UserOperations;
+import com.pandora.server.services.UserDepartmentModule.OrganizationPersonnelOperations;
 import com.pandora.server.services.UserModule.SessionRevocation;
 import com.pandora.server.services.RolePermissionModule.PermissionEvaluator.UserFact;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -71,7 +72,7 @@ public class UserService {
     public UserService(UserRepository userRepository, PermissionService permissions,
                        SessionRevocation sessions, UserAffiliationFacts affiliationFacts,
                        UserLifecycleLockPort lifecycleLock,
-                       OrganizationPersonnelService organization,
+                       OrganizationPersonnelOperations organization,
                        BusinessDate businessDate) {
         this(userRepository, permissions, sessions, affiliationFacts, lifecycleLock,
                 organization, businessDate, AdminAuditRecorder.NOOP);
@@ -81,7 +82,7 @@ public class UserService {
     public UserService(UserRepository userRepository, PermissionService permissions,
                        SessionRevocation sessions, UserAffiliationFacts affiliationFacts,
                        UserLifecycleLockPort lifecycleLock,
-                       OrganizationPersonnelService organization,
+                       OrganizationPersonnelOperations organization,
                        BusinessDate businessDate,
                        AdminAuditRecorder audit) {
         this(new UserOperations(userRepository, permissions, sessions, affiliationFacts,

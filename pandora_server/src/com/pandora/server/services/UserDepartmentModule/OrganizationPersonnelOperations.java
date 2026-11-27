@@ -15,10 +15,8 @@ import com.pandora.server.schema.*;
 import com.pandora.server.services.*;
 import com.pandora.server.services.OrganizationPersonnelService;
 import com.pandora.server.services.RolePermissionModule.PermissionEvaluator.UserFact;
-import jakarta.persistence.EntityManager;
+import com.pandora.server.repositories.shared.PersistenceContextRepository;
 import org.springframework.stereotype.Component;
-import org.springframework.transaction.annotation.Isolation;
-import org.springframework.transaction.annotation.Transactional;
 
 import java.util.*;
 import com.pandora.server.repositories.DepartmentRepository.DepartmentRepository;
@@ -38,7 +36,7 @@ public class OrganizationPersonnelOperations {
     private final TeamRepository teams;
     private final OrganizationWriteGuardRepository guard;
     private final UserLifecycleLockPort userLocks;
-    private final EntityManager em;
+    private final PersistenceContextRepository persistence;
     private final OrganizationCommandPermission permission;
     private final OrganizationResourceRepairPort repair;
     private final SessionRevocation sessions;
@@ -47,11 +45,11 @@ public class OrganizationPersonnelOperations {
 
     public OrganizationPersonnelOperations(UserRepository users, DepartmentRepository departments,
             TeamRepository teams, OrganizationWriteGuardRepository guard,
-            UserLifecycleLockPort userLocks, EntityManager em, OrganizationCommandPermission permission,
+            UserLifecycleLockPort userLocks, PersistenceContextRepository persistence, OrganizationCommandPermission permission,
             OrganizationResourceRepairPort repair, SessionRevocation sessions, AdminAuditRecorder audit,
             TaskTopOrderService taskTopOrderCleaner) {
         this.users = users; this.departments = departments; this.teams = teams;
-        this.guard = guard; this.userLocks = userLocks; this.em = em;
+        this.guard = guard; this.userLocks = userLocks; this.persistence = persistence;
         this.permission = permission; this.repair = repair; this.sessions = sessions; this.audit = audit;
         this.taskTopOrderCleaner = taskTopOrderCleaner;
     }
@@ -355,7 +353,7 @@ public class OrganizationPersonnelOperations {
         for (Integer id : allTeams) teams.findByTeamId(id).ifPresent(this::refresh);
     }
 
-    private void refresh(Object value) { if (em.contains(value)) em.refresh(value); }
+    private void refresh(Object value) { persistence.refreshIfManaged(value); }
     private UserFact current(UserFact actor) {
         if (actor == null) throw ApiErrors.unauthenticated();
         User u = reference(actor.id()); refresh(u); if(!u.isActive())throw ApiErrors.unauthenticated(); consistent(u); return new UserFact(u.getId(), u.getPosition().role());
@@ -474,7 +472,7 @@ public class OrganizationPersonnelOperations {
         t.setLeaderId(null); teams.save(t);
     }
     private void changed(UserFact actor, Set<Long> people, Set<Integer> departments, Set<Integer> archived) {
-        em.flush(); em.clear();
+        persistence.flush(); persistence.clear();
         repair.repair(new OrganizationResourceRepairPort.Change(actor.id(), people, departments, archived));
     }
     private static OrganizationPersonnelService.Affiliation affiliation(User u) {

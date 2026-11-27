@@ -51,7 +51,7 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
-import com.pandora.server.services.OrganizationPersonnelService;
+import com.pandora.server.services.UserDepartmentModule.OrganizationPersonnelOperations;
 import com.pandora.server.services.RolePermissionModule.PermissionEvaluator;
 import com.pandora.server.controller.UserRequestJsonStrictness;
 
@@ -1459,7 +1459,7 @@ public class UserServiceTest {
         User staff=givenUser("staff",Position.STAFF);
         staff.setDepartmentId(10);staff.setTeamId(21);repository.save(staff);
         String hash=staff.getPasswordHash();
-        var commands=org.mockito.Mockito.mock(com.pandora.server.services.OrganizationPersonnelService.class);
+        var commands=org.mockito.Mockito.mock(com.pandora.server.services.UserDepartmentModule.OrganizationPersonnelOperations.class);
         var profileService=new UserService(repository,TestPermissions.forUsers(repository),revokedUserIds::add,
                 affiliationFacts,ignored->{},commands,TestBusinessDate.configured());
         profileService.updateSelf(actor(staff),new UserDtos.SelfUpdateRequest(null,null,"INFP"));

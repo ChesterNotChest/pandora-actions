@@ -20,9 +20,6 @@ public class OrganizationPersonnelService {
 
     public record Affiliation(long userId, Integer departmentId, Integer teamId, String position) {}
 
-    /** 供部门/团队服务与测试直接拿到实际实现；业务调用仍走门面。 */
-    public OrganizationPersonnelOperations operations() { return operations; }
-
     @Transactional(isolation = Isolation.READ_COMMITTED)
     public Affiliation assignDepartment(UserFact actor, Long userId, Integer departmentId) { return operations.assignDepartment(actor, userId, departmentId); }
 

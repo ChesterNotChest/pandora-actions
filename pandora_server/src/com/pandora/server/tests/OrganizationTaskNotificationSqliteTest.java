@@ -650,16 +650,21 @@ public class OrganizationTaskNotificationSqliteTest {
             return new OrganizationFactCorrectionService(notifications, succession, tasks);
         }
 
-        @Bean OrganizationPersonnelService organizationPersonnelService(
+        @Bean OrganizationPersonnelOperations organizationPersonnelOperations(
                 UserRepository users, DepartmentRepository departments, TeamRepository teams,
                 UserLifecycleLockAdapter locks, EntityManager em,
                 OrganizationFactCorrectionService repair, SessionRevocation sessions,
                 TaskTopOrderService cleaner) {
             OrganizationWriteGuardRepository guard = mock(OrganizationWriteGuardRepository.class);
             when(guard.lock()).thenReturn(1);
-            return new OrganizationPersonnelService(new OrganizationPersonnelOperations(users, departments, teams, guard, locks, em,
+            return new OrganizationPersonnelOperations(users, departments, teams, guard, locks, new com.pandora.server.repositories.shared.PersistenceContextRepository(em),
                     new OrganizationCommandPermission(), repair, sessions,
-                    AdminAuditRecorder.NOOP, cleaner));
+                    AdminAuditRecorder.NOOP, cleaner);
+        }
+
+        @Bean
+        OrganizationPersonnelService organizationPersonnelService(OrganizationPersonnelOperations operations) {
+            return new OrganizationPersonnelService(operations);
         }
 
         @Bean com.pandora.server.services.NotificationModule.NotificationOperations notificationOperations(
