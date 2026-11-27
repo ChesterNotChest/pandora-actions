@@ -22,6 +22,8 @@ import org.springframework.web.servlet.resource.NoResourceFoundException;
 import java.sql.SQLException;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import com.pandora.server.schema.Team;
+import com.pandora.server.requests.UpdateTeamRequest;
 
 /**
  * 全局异常处理。

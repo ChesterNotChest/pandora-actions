@@ -8,7 +8,7 @@ import com.pandora.server.requests.TaskSummaryResponse;
 import com.pandora.server.schema.Role;
 import com.pandora.server.schema.Task;
 import com.pandora.server.schema.TaskStatus;
-import com.pandora.server.services.OrganizationHierarchy;
+import com.pandora.server.services.RolePermissionModule.OrganizationHierarchy;
 import com.pandora.server.services.TaskModule.TaskPermission;
 import com.pandora.server.services.TaskModule.TaskReviewerResolver;
 import org.junit.jupiter.api.Test;
@@ -19,9 +19,11 @@ import java.util.List;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import com.pandora.server.tests.RolePermissionTest.FakePermissionCriteria;
+import com.pandora.server.requests.TaskReviewRequest;
 
 /** 人员/部门查看锚点与集合范围同源，历史创建人不是锚点。 */
-class TaskPermissionPersonScopeTest {
+public class TaskPermissionPersonScopeTest {
 
     private static final long ADMIN = 1L;
     private static final long FOUNDER = 2L;

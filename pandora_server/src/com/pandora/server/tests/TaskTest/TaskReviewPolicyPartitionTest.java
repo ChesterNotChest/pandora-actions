@@ -7,7 +7,7 @@ import com.pandora.server.tests.*;
 import com.pandora.server.schema.Role;
 import com.pandora.server.schema.Task;
 import com.pandora.server.schema.TaskStatus;
-import com.pandora.server.services.OrganizationHierarchy;
+import com.pandora.server.services.RolePermissionModule.OrganizationHierarchy;
 import com.pandora.server.services.TaskModule.TaskPermission;
 import com.pandora.server.services.TaskModule.TaskReviewerResolver;
 import org.junit.jupiter.api.Test;
@@ -19,6 +19,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import com.pandora.server.tests.RolePermissionTest.FakePermissionCriteria;
 
 /**
  * 原按创建者 rank 的审核范围测试已退役，改为覆盖现行唯一审核人、锚点与状态分区。
@@ -26,7 +27,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * <p>审核人只由当前负责人、任务部门与当前组织树解析；状态只由任务状态机约束。
  * 不比较 rank、不调用旧 TaskReviewPolicy 的豁免方法。
  */
-class TaskReviewPolicyPartitionTest {
+public class TaskReviewPolicyPartitionTest {
 
     private static final long ADMIN = 1L;
     private static final long FOUNDER = 2L;

@@ -1,15 +1,15 @@
 package com.pandora.server.tests;
 
-import com.pandora.server.services.PermissionEvaluator;
+import com.pandora.server.services.RolePermissionModule.PermissionEvaluator;
 import com.pandora.server.services.AdminAuditLogModule.AuditActorFactsPort;
 import com.pandora.server.services.UserModule.UserFactsPort;
 import com.pandora.server.services.UserModule.CurrentActorPort;
 import com.pandora.server.ports.*;
 import com.pandora.server.schema.Role;
 import com.pandora.server.services.BusinessException;
-import com.pandora.server.services.CurrentOperatorProvider;
-import com.pandora.server.services.PermissionEvaluator.UserFact;
-import com.pandora.server.services.OrganizationHierarchy;
+import com.pandora.server.services.UserModule.CurrentOperatorProvider;
+import com.pandora.server.services.RolePermissionModule.PermissionEvaluator.UserFact;
+import com.pandora.server.services.RolePermissionModule.OrganizationHierarchy;
 import com.pandora.server.requests.TaskCreateRequest;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.context.annotation.*;

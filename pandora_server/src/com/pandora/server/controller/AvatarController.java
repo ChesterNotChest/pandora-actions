@@ -3,7 +3,7 @@ package com.pandora.server.controller;
 import com.pandora.server.requests.ApiResponse;
 import com.pandora.server.requests.UserDtos;
 import com.pandora.server.services.AvatarService;
-import com.pandora.server.services.PermissionEvaluator.UserFact;
+import com.pandora.server.services.RolePermissionModule.PermissionEvaluator.UserFact;
 import com.pandora.server.services.PermissionService;
 import org.springframework.http.CacheControl;
 import org.springframework.http.MediaType;
@@ -16,6 +16,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestPart;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
+import com.pandora.server.services.RolePermissionModule.PermissionEvaluator;
 
 /**
  * 头像接口。

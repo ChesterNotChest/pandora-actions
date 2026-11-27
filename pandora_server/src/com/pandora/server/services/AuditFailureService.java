@@ -7,6 +7,7 @@ import com.pandora.server.schema.BusinessAuditLog;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
+import com.pandora.server.services.AdminAuditLogModule.JpaAdminAuditRecorder;
 
 /**
  * 失败审计的独立事务入口。

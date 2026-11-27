@@ -44,7 +44,7 @@ import static org.mockito.Mockito.when;
  * <p>fixture 由 {@code pandora_actions/tool/export_report_context_fixtures_test.dart}
  * 调用真实 {@code JournalContentCodec} 生成，本测试不自造 v2 尾注。
  */
-class ReportJournalContextTest {
+public class ReportJournalContextTest {
 
     private static final long HOLDER = 42L;
 

@@ -27,6 +27,7 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
 import org.springframework.beans.factory.annotation.Autowired;
 import java.time.Instant;
 import java.util.*;
+import com.pandora.server.services.RolePermissionModule.PermissionEvaluator;
 
 /** Persistent in-app events. Task writers call this inside their existing task transaction/lock. */
 @Component

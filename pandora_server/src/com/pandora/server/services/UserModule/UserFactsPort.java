@@ -1,8 +1,10 @@
 package com.pandora.server.services.UserModule;
 
 import com.pandora.server.schema.Role;
-import com.pandora.server.services.PermissionEvaluator.UserFact;
+import com.pandora.server.services.RolePermissionModule.PermissionEvaluator.UserFact;
 import java.util.*;
+import com.pandora.server.services.RolePermissionModule.OrganizationHierarchy;
+import com.pandora.server.services.RolePermissionModule.PermissionEvaluator;
 
 /** 用户模块只需提供权限判断需要的身份和角色事实。 */
 public interface UserFactsPort {
@@ -34,10 +36,10 @@ public interface UserFactsPort {
      * {@code viewerUserId} 是否为 {@code anchorUserId} 本人或其当前有效祖先。
      *
      * <p>方向固定为“viewer 命中 anchor 自身/向上路径”，与
-     * {@link com.pandora.server.services.OrganizationHierarchy#personAnchorHit(long, long)}
+     * {@link com.pandora.server.services.RolePermissionModule.OrganizationHierarchy#personAnchorHit(long, long)}
      * 的 {@code (anchorUserId, viewerUserId)} 参数顺序一致。包含“本人”，但本人也必须
      * 通过同一有效归属原语：生产实现复用
-     * {@link com.pandora.server.services.OrganizationHierarchy}，不在这里用
+     * {@link com.pandora.server.services.RolePermissionModule.OrganizationHierarchy}，不在这里用
      * {@code find(viewer).isPresent()} 或职位值绕过部门/团队有效性。没有树事实时
      * 只按下方默认安全拒绝；本人不是默认可放行路径。
      */

@@ -15,6 +15,7 @@ import com.pandora.server.schema.TaskStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
+import com.pandora.server.services.RolePermissionModule.OrganizationHierarchy;
 
 /**
  * 负责人失效顺延的唯一 B 侧实现。

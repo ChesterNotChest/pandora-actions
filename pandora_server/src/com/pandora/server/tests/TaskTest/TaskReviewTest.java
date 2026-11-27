@@ -31,6 +31,8 @@ import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import com.pandora.server.services.TaskResponsibleSuccessionService;
+import com.pandora.server.requests.TaskReviewRequest;
 
 /**
  * 状态转换矩阵、审核资格、驳回重提与终止。
@@ -38,7 +40,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * <p>逐格对照 {@code backend--task} 的状态转换表：创建、接受、驳回、修改并重新提交、
  * 终止五种动作，以及它们各自的操作者约束与目标状态。
  */
-class TaskReviewTest {
+public class TaskReviewTest {
 
     private final TaskFixture fixture = new TaskFixture();
 

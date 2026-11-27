@@ -15,7 +15,7 @@ import com.pandora.server.schema.Role;
 import com.pandora.server.services.AdminAuditLogModule.AdminAuditRecorder;
 import com.pandora.server.services.BusinessException;
 import com.pandora.server.services.GoalService;
-import com.pandora.server.services.PermissionEvaluator;
+import com.pandora.server.services.RolePermissionModule.PermissionEvaluator;
 import com.pandora.server.services.PermissionService;
 import com.pandora.server.services.UserModule.UserFacts;
 import org.junit.jupiter.api.BeforeEach;
@@ -34,7 +34,7 @@ import java.util.List;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
-class GoalServiceUnitTest {
+public class GoalServiceUnitTest {
     private final GoalRepository goals = mock(GoalRepository.class);
     private final GoalHomeRepository homes = mock(GoalHomeRepository.class);
     private final GoalHomeSlotRepository slots = mock(GoalHomeSlotRepository.class);

@@ -8,6 +8,7 @@ import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import com.pandora.server.services.InsightService;
 
 /**
  * 生产侧仍未接线的接缝必须显式失败，不能静默放行。
@@ -16,7 +17,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
  * 与 {@code InsightService}），因此这里只剩认证：它属于认证模块，
  * 未接线前一律 401，不会把任何请求当成「已认证」。
  */
-class UnavailableDependenciesTest {
+public class UnavailableDependenciesTest {
 
     @Test
     void productionShellAlwaysFailsExplicitly() {

@@ -16,8 +16,9 @@ import java.util.Arrays;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import com.pandora.server.services.holiday.HolidayCalendarEntry;
 
-class HolidayCalendarRemoteSourceTest {
+public class HolidayCalendarRemoteSourceTest {
 
     private static final Clock CLOCK =
             Clock.fixed(Instant.parse("2026-11-06T12:00:00Z"), ZoneOffset.UTC);

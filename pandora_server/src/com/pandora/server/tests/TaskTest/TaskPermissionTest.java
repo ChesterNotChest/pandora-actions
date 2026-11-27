@@ -10,7 +10,7 @@ import com.pandora.server.schema.PermissionOperation;
 import com.pandora.server.schema.PermissionResource;
 import com.pandora.server.schema.Task;
 import com.pandora.server.schema.TaskStatus;
-import com.pandora.server.services.OrganizationHierarchy;
+import com.pandora.server.services.RolePermissionModule.OrganizationHierarchy;
 import com.pandora.server.services.TaskModule.TaskPermission;
 import com.pandora.server.services.TaskModule.TaskPermission.TaskViewScope;
 import com.pandora.server.services.TaskModule.TaskReviewerResolver;
@@ -23,6 +23,8 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import com.pandora.server.services.ApiException;
+import com.pandora.server.tests.RolePermissionTest.FakePermissionCriteria;
 
 /**
  * 任务查看、维护与审核的核心锚点矩阵。

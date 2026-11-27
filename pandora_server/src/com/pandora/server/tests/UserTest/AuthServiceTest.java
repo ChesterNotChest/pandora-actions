@@ -35,7 +35,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * <p>用的仍是生产 {@code UserRepository} 的默认口令入口与会话服务；测试替身
  * 只替换存储，不替换被测逻辑。
  */
-class AuthServiceTest {
+public class AuthServiceTest {
 
     private static final String SOURCE = "203.0.113.10";
     private static final String PASSWORD = "correct-horse";

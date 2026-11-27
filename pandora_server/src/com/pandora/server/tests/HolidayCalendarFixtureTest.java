@@ -16,7 +16,7 @@ import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
-class HolidayCalendarFixtureTest {
+public class HolidayCalendarFixtureTest {
 
     private static final Clock CLOCK =
             Clock.fixed(Instant.parse("2026-11-06T12:00:00Z"), ZoneOffset.UTC);

@@ -18,7 +18,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * <p>判据不过时一律抛 {@code AI_UPSTREAM_FAILED}，且<b>不修补内容</b> ——
  * 大量断言都落在这条上。
  */
-class AiSchemasTest {
+public class AiSchemasTest {
 
     private static final String VALID = """
             {"portrait":"- 认真负责\\n- 乐于协作",

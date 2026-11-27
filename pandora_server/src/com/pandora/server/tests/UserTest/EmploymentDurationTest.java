@@ -4,9 +4,9 @@ package com.pandora.server.tests.UserTest;
 
 
 
-import com.pandora.server.tests.TestOrganizationPersonnel;
-import com.pandora.server.tests.MatrixRolePermissions;
-import com.pandora.server.tests.FakeUserAffiliationFacts;
+import com.pandora.server.tests.UserDepartmentTest.TestOrganizationPersonnel;
+import com.pandora.server.tests.RolePermissionTest.MatrixRolePermissions;
+import com.pandora.server.tests.UserDepartmentTest.FakeUserAffiliationFacts;
 import com.pandora.server.services.UserModule.EmploymentDuration;
 import com.pandora.server.services.*;
 import com.pandora.server.schema.*;
@@ -24,8 +24,9 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+import com.pandora.server.services.RolePermissionModule.PermissionEvaluator;
 
-class EmploymentDurationTest {
+public class EmploymentDurationTest {
     @Test void calendarDuration() {
         var zone = ZoneId.of("+08:00");
         assertEquals("1年0月0天", label("2024-02-29", "2025-02-28"));

@@ -13,7 +13,7 @@ import com.pandora.server.schema.Role;
 import com.pandora.server.services.BusinessTime;
 import com.pandora.server.services.NotificationDeliveryCorrectionService;
 import com.pandora.server.services.NotificationModule.NotificationDeliveryRules;
-import com.pandora.server.services.PermissionEvaluator.UserFact;
+import com.pandora.server.services.RolePermissionModule.PermissionEvaluator.UserFact;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.springframework.test.util.ReflectionTestUtils;
@@ -33,12 +33,14 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
+import com.pandora.server.services.RolePermissionModule.PermissionEvaluator;
+import com.pandora.server.schema.Task;
 
 /**
  * 修正编排统一入口的契约（C SPEC 收窄版）：只为开放审核/验收请求补建关系，
  * 结果、评论与历史关联事件不重建；补齐幂等、不复活个人删除、离职与归档跳过。
  */
-class NotificationCorrectionServiceTest {
+public class NotificationCorrectionServiceTest {
 
     private final NotificationUserRepository inbox = mock(NotificationUserRepository.class);
     private final NotificationRepository events = mock(NotificationRepository.class);

@@ -7,10 +7,10 @@ import com.pandora.server.services.TaskModule.TaskPermission;
 import com.pandora.server.repositories.TaskUserRepository.TaskUserRepository;
 import com.pandora.server.services.UserModule.UserFactsPort;
 import com.pandora.server.tests.TaskTest.TaskPermissionTest;
-import com.pandora.server.tests.FakePermissionCriteria;
+import com.pandora.server.tests.RolePermissionTest.FakePermissionCriteria;
 import com.pandora.server.schema.Role;
-import com.pandora.server.services.OrganizationHierarchy;
-import com.pandora.server.services.PermissionEvaluator.UserFact;
+import com.pandora.server.services.RolePermissionModule.OrganizationHierarchy;
+import com.pandora.server.services.RolePermissionModule.PermissionEvaluator.UserFact;
 import com.pandora.server.services.UserModule.UserTaskActorFacts;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -24,16 +24,21 @@ import java.util.stream.Collectors;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import com.pandora.server.services.RolePermissionModule.PermissionCriteria;
+import com.pandora.server.services.RolePermissionModule.PermissionEvaluator;
+import com.pandora.server.schema.Task;
+import com.pandora.server.schema.TaskStatus;
+import com.pandora.server.schema.TaskUser;
 
 /**
  * 任务职位接缝的生产实现：职位来自共享用户事实，严格上下级与账号范围
  * 只由当前有效组织树导出。
  *
  * <p>权限矩阵不在这里校验 —— 它由 {@code role_permission} 表经
- * {@link com.pandora.server.services.PermissionCriteria} 读取，由
+ * {@link com.pandora.server.services.RolePermissionModule.PermissionCriteria} 读取，由
  * {@code TaskPermissionTest} 与权限模块的矩阵测试覆盖。
  */
-class UserTaskActorFactsTest {
+public class UserTaskActorFactsTest {
 
     private static final long 管理员 = 1L;
     private static final long 创始人 = 2L;

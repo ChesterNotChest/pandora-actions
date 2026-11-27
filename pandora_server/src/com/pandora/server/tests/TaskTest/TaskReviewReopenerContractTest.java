@@ -22,7 +22,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 /** 编辑后重判只认实际操作者是否当前唯一审核人，不按职位豁免。 */
-class TaskReviewReopenerContractTest {
+public class TaskReviewReopenerContractTest {
 
     private final TaskRepository repository = mock(TaskRepository.class);
     private final TaskPermission permission = mock(TaskPermission.class);

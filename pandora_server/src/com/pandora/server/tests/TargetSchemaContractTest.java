@@ -1,8 +1,8 @@
 package com.pandora.server.tests;
 
-import com.pandora.server.services.TargetSchemaContractValidator;
-import com.pandora.server.services.TargetSchemaContractValidator.ContractFacts;
-import com.pandora.server.services.TargetSchemaContractValidator.Route;
+import com.pandora.server.services.shared.TargetSchemaContractValidator;
+import com.pandora.server.services.shared.TargetSchemaContractValidator.ContractFacts;
+import com.pandora.server.services.shared.TargetSchemaContractValidator.Route;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
@@ -56,7 +56,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * <p>按仓库既有 MySQL 测试约定，仅在 {@code PANDORA_MYSQL_TEST=true} 时执行。
  */
 @EnabledIfEnvironmentVariable(named = "PANDORA_MYSQL_TEST", matches = "true")
-class TargetSchemaContractTest {
+public class TargetSchemaContractTest {
 
     private static final String DEFAULT_ADMIN_URL =
             "jdbc:mysql://" + env("DB_HOST", "127.0.0.1") + ":"

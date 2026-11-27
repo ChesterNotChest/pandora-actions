@@ -8,12 +8,12 @@ import com.pandora.server.controller.AuditLogController;
 import com.pandora.server.controller.GlobalExceptionHandler;
 import com.pandora.server.services.UserModule.CurrentActorPort;
 import com.pandora.server.services.UserModule.UserFactsPort;
-import com.pandora.server.repositories.RolePermissionRepository;
+import com.pandora.server.repositories.RolePermissionRepository.RolePermissionRepository;
 import com.pandora.server.schema.Role;
 import com.pandora.server.schema.RolePermission;
 import com.pandora.server.services.AuditLogService;
 import com.pandora.server.services.UserModule.AuthMetrics;
-import com.pandora.server.services.PermissionEvaluator.UserFact;
+import com.pandora.server.services.RolePermissionModule.PermissionEvaluator.UserFact;
 import com.pandora.server.services.PermissionService;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -37,9 +37,10 @@ import static org.mockito.Mockito.mock;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+import com.pandora.server.services.RolePermissionModule.PermissionEvaluator;
 
 /** 认证指标查询 API：真实权限服务、固定时钟和真实控制器。 */
-class AuthMetricsApiTest {
+public class AuthMetricsApiTest {
 
     private static final Instant START = Instant.parse("2026-11-18T00:00:00Z");
     private static final UserFact ADMIN = new UserFact(1L, Role.ADMIN);

@@ -20,12 +20,13 @@ import static com.pandora.server.tests.TaskTest.TaskFixture.createRequest;
 import static com.pandora.server.tests.TaskTest.TaskFixture.editRequest;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import com.pandora.server.requests.TaskReviewRequest;
 
 /**
  * 已关闭任务的终态合同：不能一般编辑、重新提交、审核、终止或替换关联人，
  * 也不能借这些动作重新打开；逻辑删除仍按既有删除合同保留。
  */
-class TaskClosedLifecycleTest {
+public class TaskClosedLifecycleTest {
 
     private final TaskFixture fixture = new TaskFixture();
 

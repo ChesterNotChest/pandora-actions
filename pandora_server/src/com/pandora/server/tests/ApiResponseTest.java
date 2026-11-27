@@ -13,7 +13,7 @@ import static org.assertj.core.api.Assertions.assertThat;
  *
  * <p>不依赖 Spring 上下文，也不依赖数据库。
  */
-class ApiResponseTest {
+public class ApiResponseTest {
 
     @Test
     @DisplayName("成功响应：data 有值，error 为 null")

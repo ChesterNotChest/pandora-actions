@@ -13,6 +13,7 @@ import org.springframework.data.repository.query.Param;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
+import com.pandora.server.schema.Task;
 
 /**
  * 任务—用户关系表的数据访问。

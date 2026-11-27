@@ -24,7 +24,7 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /** 会话签发、摘要落库、绝对过期、刷新与撤销/全撤销。 */
-class AuthSessionServiceTest {
+public class AuthSessionServiceTest {
 
     private final InMemoryAuthSessionRepository repository = new InMemoryAuthSessionRepository();
     private final MutableClock clock = MutableClock.utc("2026-10-18T00:00:00Z");

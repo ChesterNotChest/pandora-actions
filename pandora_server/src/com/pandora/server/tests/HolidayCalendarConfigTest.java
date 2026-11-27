@@ -21,7 +21,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * 生产装配的默认行为：没有来源 loader 时仍能创建服务，查询明确返回 UNKNOWN，
  * 不把缺少数据说成普通日。来源存在时的真实装载由 API 测试通过本配置覆盖。
  */
-class HolidayCalendarConfigTest {
+public class HolidayCalendarConfigTest {
 
     private static final Clock CLOCK =
             Clock.fixed(Instant.parse("2026-01-01T00:00:00Z"), ZoneOffset.UTC);

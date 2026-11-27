@@ -29,7 +29,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * 一次性容器内的独立 schema {@code pandora_test_case_migration}，结束即删除。
  */
 @EnabledIfEnvironmentVariable(named = "PANDORA_MYSQL_TEST", matches = "true")
-class UsernameCaseMigrationMysqlTest {
+public class UsernameCaseMigrationMysqlTest {
 
     private static final String SCHEMA = TestDatabaseFixtures.migrationDatabaseName();
     private static final long MIXED_ID = 700000001L;

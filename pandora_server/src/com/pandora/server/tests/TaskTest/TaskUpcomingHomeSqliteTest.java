@@ -7,7 +7,7 @@ import com.pandora.server.services.TaskModule.TaskReviewerResolver;
 import com.pandora.server.repositories.TagTargetRepository.TagTargetRepository;
 import com.pandora.server.services.AdminAuditLogModule.AdminAuditRecorder;
 
-import com.pandora.server.repositories.DepartmentRepository;
+import com.pandora.server.repositories.DepartmentRepository.DepartmentRepository;
 import com.pandora.server.repositories.TaskRepository.TaskRepository;
 import com.pandora.server.repositories.TaskUserRepository.TaskUserRepository;
 import com.pandora.server.requests.TaskSummaryResponse;
@@ -19,9 +19,9 @@ import com.pandora.server.schema.Task;
 import com.pandora.server.schema.TaskStatus;
 import com.pandora.server.schema.TaskUser;
 import com.pandora.server.services.BusinessTime;
-import com.pandora.server.services.OrganizationFacts;
-import com.pandora.server.services.OrganizationHierarchy;
-import com.pandora.server.services.PermissionCriteria;
+import com.pandora.server.services.shared.organization.OrganizationFacts;
+import com.pandora.server.services.RolePermissionModule.OrganizationHierarchy;
+import com.pandora.server.services.RolePermissionModule.PermissionCriteria;
 import com.pandora.server.services.TaskModule.TaskActorFacts;
 import com.pandora.server.services.TaskModule.TaskPermission;
 import com.pandora.server.services.TaskUserService;
@@ -51,6 +51,9 @@ import java.util.UUID;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import com.pandora.server.tests.RolePermissionTest.FakeActorFacts;
+import com.pandora.server.tests.RolePermissionTest.FakePermissionCriteria;
+import com.pandora.server.services.TaskUserModule.TaskUserOperations;
 
 /**
  * 首页「公司十大任务」的 SQLite 真实 SQL 验证。
@@ -101,7 +104,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
                 + "display_order INTEGER, disabled BOOLEAN NOT NULL DEFAULT 0, "
                 + "UNIQUE (task_id, user_id), UNIQUE (user_id, display_order))"
 })
-class TaskUpcomingHomeSqliteTest {
+public class TaskUpcomingHomeSqliteTest {
 
     private static final long ADMIN = 1L;
     private static final long TEAM_LEAD = 4L;

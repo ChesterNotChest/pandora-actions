@@ -13,6 +13,7 @@ import org.springframework.data.repository.Repository;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
+import com.pandora.server.services.NotificationModule.NotificationDeliveryRules;
 
 public interface NotificationRepository extends Repository<Notification, Long>, NotificationInboxQueries {
 

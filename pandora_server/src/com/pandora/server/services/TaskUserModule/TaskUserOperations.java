@@ -51,6 +51,7 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import com.pandora.server.services.shared.organization.OrganizationFacts;
 
 /**
  * 任务—用户关系模块的门面：关联人写入与读取、本人关联任务读取、个人十大任务名单。

@@ -1,11 +1,11 @@
 package com.pandora.server.tests;
-import com.pandora.server.services.OrganizationSchemaReadiness;
+import com.pandora.server.services.shared.OrganizationSchemaReadiness;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.junit.jupiter.api.Test;
 import static org.mockito.Mockito.*;
 import static org.mockito.ArgumentMatchers.*;
 import static org.assertj.core.api.Assertions.*;
-class OrganizationSchemaReadinessTest {
+public class OrganizationSchemaReadinessTest {
     @Test void legacyOrIncompleteSchemaFailsClosed(){
         var db=mock(JdbcTemplate.class);var readiness=new OrganizationSchemaReadiness(db);
         when(db.queryForObject(anyString(),eq(Long.class))).thenReturn(1L);

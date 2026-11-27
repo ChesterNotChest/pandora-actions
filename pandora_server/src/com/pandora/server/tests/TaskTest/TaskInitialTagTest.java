@@ -7,7 +7,6 @@ import com.pandora.server.tests.*;
 import com.pandora.server.requests.TaskCreateRequest;
 
 import com.pandora.server.requests.TaskDetailResponse;
-import com.pandora.server.schema.Tag;
 import com.pandora.server.schema.TagTarget;
 import com.pandora.server.schema.TargetType;
 import com.pandora.server.services.AdminAuditLogModule.AdminAuditRecorder;
@@ -26,12 +25,15 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
+import com.pandora.server.services.TaskModule.TaskOperations;
+import com.pandora.server.services.TaskUserModule.TaskUserOperations;
+import com.pandora.server.schema.Tag;
 
 /**
  * 任务创建初始标签的服务层行为：只引用有效标签、去重保序、原子写入、
  * 空值不建关系，且不改变创建权限与任务状态。
  */
-class TaskInitialTagTest {
+public class TaskInitialTagTest {
 
     @Test
     void createWithInitialTagsKeepsOrderAndExposesTags() {

@@ -25,7 +25,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-class HolidayRemoteWiringTest {
+public class HolidayRemoteWiringTest {
 
     private static final Clock CLOCK =
             Clock.fixed(Instant.parse("2026-11-06T12:00:00Z"), ZoneOffset.UTC);

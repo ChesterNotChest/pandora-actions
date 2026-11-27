@@ -29,7 +29,7 @@ import com.pandora.server.requests.NotificationDtos.EventCategory;
 import com.pandora.server.requests.NotificationDtos.InboxFilter;
 import com.pandora.server.schema.*;
 import com.pandora.server.services.*;
-import com.pandora.server.services.PermissionEvaluator.UserFact;
+import com.pandora.server.services.RolePermissionModule.PermissionEvaluator.UserFact;
 import jakarta.persistence.EntityManager;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -56,6 +56,14 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
+import com.pandora.server.repositories.DepartmentRepository.DepartmentRepository;
+import com.pandora.server.tests.RolePermissionTest.FakePermissionCriteria;
+import com.pandora.server.requests.NotificationDtos;
+import com.pandora.server.services.RolePermissionModule.OrganizationCommandPermission;
+import com.pandora.server.services.RolePermissionModule.OrganizationHierarchy;
+import com.pandora.server.repositories.UserDepartmentRepository.OrganizationWriteGuardRepository;
+import com.pandora.server.services.RolePermissionModule.PermissionEvaluator;
+import com.pandora.server.repositories.TeamRepository.TeamRepository;
 
 /**
  * A/B/C 真实 SQLite 集成：人事命令 → 同事务负责人顺延 → 当前唯一审核人 →
@@ -137,7 +145,7 @@ import static org.mockito.Mockito.when;
                 + "created_at TIMESTAMP NOT NULL)"
 })
 @Transactional(propagation = Propagation.NOT_SUPPORTED)
-class OrganizationTaskNotificationSqliteTest {
+public class OrganizationTaskNotificationSqliteTest {
 
     private static final String DATABASE_URL = "jdbc:sqlite:file:abc-integration-"
             + UUID.randomUUID() + "?mode=memory&cache=shared&busy_timeout=10000";

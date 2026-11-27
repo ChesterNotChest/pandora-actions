@@ -3,9 +3,11 @@ package com.pandora.server.services;
 import com.pandora.server.services.TaskHistoryModule.TaskHistoryOperations;
 import com.pandora.server.requests.PageResult;
 import com.pandora.server.requests.TaskHistoryDtos.*;
-import com.pandora.server.services.PermissionEvaluator.UserFact;
+import com.pandora.server.services.RolePermissionModule.PermissionEvaluator.UserFact;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import com.pandora.server.services.RolePermissionModule.PermissionEvaluator;
+import com.pandora.server.requests.TaskHistoryDtos;
 
 @Service
 public class TaskHistoryService {

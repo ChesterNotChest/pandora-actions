@@ -17,7 +17,7 @@ import com.pandora.server.repositories.*;
 import com.pandora.server.repositories.UserRepository.UserRepository;
 import com.pandora.server.schema.*;
 import com.pandora.server.services.*;
-import com.pandora.server.services.PermissionEvaluator.UserFact;
+import com.pandora.server.services.RolePermissionModule.PermissionEvaluator.UserFact;
 import java.time.*;
 import java.util.*;
 import java.util.concurrent.atomic.AtomicLong;
@@ -26,9 +26,10 @@ import org.mockito.ArgumentCaptor;
 import org.springframework.test.util.ReflectionTestUtils;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
+import com.pandora.server.services.RolePermissionModule.PermissionEvaluator;
 
 /** Automatic approval shares the result envelope and unified messages with human approval. */
-class TaskAutomaticApprovalNotificationTest {
+public class TaskAutomaticApprovalNotificationTest {
     @org.junit.jupiter.api.BeforeEach
     void enterPublicationTransactionContext() {
         org.springframework.transaction.support.TransactionSynchronizationManager.setActualTransactionActive(true);

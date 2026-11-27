@@ -4,16 +4,16 @@ import com.pandora.server.tests.*;
 import com.pandora.server.services.NotificationModule.OrganizationResourceRepairPort;
 import com.pandora.server.repositories.UserRepository.UserRepository;
 
-import com.pandora.server.services.CurrentOperatorProvider;
+import com.pandora.server.services.UserModule.CurrentOperatorProvider;
 import com.pandora.server.services.UserModule.UserLifecycleLockPort;
 import com.pandora.server.services.UserModule.SessionRevocation;
-import com.pandora.server.repositories.DepartmentRepository;
+import com.pandora.server.repositories.DepartmentRepository.DepartmentRepository;
 import com.pandora.server.repositories.TagRepository.TagRepository;
 import com.pandora.server.repositories.TagTargetRepository.TagTargetRepository;
 import com.pandora.server.repositories.TaskRepository.TaskRepository;
 import com.pandora.server.repositories.TaskUserRepository.TaskUserRepository;
 import com.pandora.server.repositories.TaskHistoryRepository.TaskVersionRepository;
-import com.pandora.server.repositories.TeamRepository;
+import com.pandora.server.repositories.TeamRepository.TeamRepository;
 import com.pandora.server.requests.TaskDetailResponse;
 import com.pandora.server.requests.TaskListRow;
 import com.pandora.server.requests.TaskReviewRequest.ReviewDecision;
@@ -29,9 +29,9 @@ import com.pandora.server.services.ApiException;
 import com.pandora.server.services.BusinessTime;
 import com.pandora.server.services.DepartmentService;
 import com.pandora.server.services.ErrorCode;
-import com.pandora.server.services.OrganizationFacts;
-import com.pandora.server.services.OrganizationHierarchy;
-import com.pandora.server.services.PermissionEvaluator.UserFact;
+import com.pandora.server.services.shared.organization.OrganizationFacts;
+import com.pandora.server.services.RolePermissionModule.OrganizationHierarchy;
+import com.pandora.server.services.RolePermissionModule.PermissionEvaluator.UserFact;
 import com.pandora.server.services.PermissionService;
 import com.pandora.server.services.TagTargetModule.TagProjection;
 import com.pandora.server.services.NotificationModule.NotificationOperations;
@@ -80,6 +80,16 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
+import com.pandora.server.tests.RolePermissionTest.FakePermissionCriteria;
+import com.pandora.server.services.RolePermissionModule.OrganizationCommandPermission;
+import com.pandora.server.services.OrganizationPersonnelService;
+import com.pandora.server.repositories.UserDepartmentRepository.OrganizationWriteGuardRepository;
+import com.pandora.server.services.RolePermissionModule.PermissionEvaluator;
+import com.pandora.server.requests.PersonalTopTasksRequest;
+import com.pandora.server.services.TaskModule.TaskOperations;
+import com.pandora.server.requests.TaskReviewRequest;
+import com.pandora.server.requests.TaskSummaryResponse;
+import com.pandora.server.services.TaskUserModule.TaskUserOperations;
 
 /**
  * 已完成任务终态的真实 SQLite 事务验证。
@@ -149,7 +159,7 @@ import static org.mockito.Mockito.when;
                 + "selection_order BIGINT NOT NULL, disabled BOOLEAN NOT NULL DEFAULT 0)"
 })
 @Transactional(propagation = Propagation.NOT_SUPPORTED)
-class TaskClosedLifecycleSqliteTest {
+public class TaskClosedLifecycleSqliteTest {
 
     private static final long ADMIN = 1L;
     private static final long FOUNDER = 2L;
@@ -697,12 +707,12 @@ class TaskClosedLifecycleSqliteTest {
                 TeamRepository teams,
                 EntityManager entityManager,
                 TaskTopOrderService cleaner) {
-            com.pandora.server.repositories.OrganizationWriteGuardRepository guard =
-                    mock(com.pandora.server.repositories.OrganizationWriteGuardRepository.class);
+            com.pandora.server.repositories.UserDepartmentRepository.OrganizationWriteGuardRepository guard =
+                    mock(com.pandora.server.repositories.UserDepartmentRepository.OrganizationWriteGuardRepository.class);
             when(guard.lock()).thenReturn(1);
             return new com.pandora.server.services.OrganizationPersonnelService(users, departments,
                     teams, guard, ignored -> { }, entityManager,
-                    new com.pandora.server.services.OrganizationCommandPermission(),
+                    new com.pandora.server.services.RolePermissionModule.OrganizationCommandPermission(),
                     mock(com.pandora.server.services.NotificationModule.OrganizationResourceRepairPort.class),
                     mock(com.pandora.server.services.UserModule.SessionRevocation.class),
                     AdminAuditRecorder.NOOP, cleaner);
@@ -716,7 +726,7 @@ class TaskClosedLifecycleSqliteTest {
                     PermissionResource.dept)).thenReturn(PermissionCriterion.mng);
             return new DepartmentService(departments, mock(UserFacts.class), permissions,
                     () -> new UserFact(ADMIN, Role.ADMIN), personnel,
-                    new com.pandora.server.services.OrganizationCommandPermission(),
+                    new com.pandora.server.services.RolePermissionModule.OrganizationCommandPermission(),
                     AdminAuditRecorder.NOOP);
         }
 

@@ -12,7 +12,7 @@ import com.pandora.server.schema.TargetType;
 import com.pandora.server.schema.Task;
 import com.pandora.server.schema.TaskUser;
 import com.pandora.server.services.NotificationModule.NotificationDeliveryRules;
-import com.pandora.server.services.PermissionEvaluator.UserFact;
+import com.pandora.server.services.RolePermissionModule.PermissionEvaluator.UserFact;
 import com.pandora.server.services.TaskModule.TaskPermission;
 import com.pandora.server.services.TagTargetModule.TargetAccess;
 import org.junit.jupiter.api.Test;
@@ -28,12 +28,14 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
+import com.pandora.server.services.RolePermissionModule.PermissionEvaluator;
+import com.pandora.server.schema.TaskStatus;
 
 /**
  * 第二步事件细筛按事件类型拆分的合同：结果候选不含评论参与者、评论排除本次作者、
  * 时点型事件凭既有关系成立；统一前置为在职 ∧ 目标可查看 ∧ 评论可用。
  */
-class NotificationDeliveryRulesTest {
+public class NotificationDeliveryRulesTest {
 
     private final UserFactsPort facts = mock(UserFactsPort.class);
     private final TaskPermission permissions = mock(TaskPermission.class);

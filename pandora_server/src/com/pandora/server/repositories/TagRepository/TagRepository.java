@@ -5,6 +5,7 @@ import com.pandora.server.requests.TagView;
 import jakarta.persistence.*;
 import org.springframework.stereotype.Repository;
 import java.util.*;
+import com.pandora.server.schema.Tag;
 
 @Repository
 public class TagRepository {

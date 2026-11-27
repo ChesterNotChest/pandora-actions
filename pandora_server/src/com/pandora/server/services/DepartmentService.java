@@ -10,11 +10,15 @@ import com.pandora.server.repositories.*;
 import com.pandora.server.repositories.UserRepository.UserRepository;
 import com.pandora.server.requests.*;
 import com.pandora.server.schema.*;
-import com.pandora.server.services.PermissionEvaluator.*;
+import com.pandora.server.services.RolePermissionModule.PermissionEvaluator.*;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.data.domain.PageRequest;
 import java.util.*;
+import com.pandora.server.services.UserModule.CurrentOperatorProvider;
+import com.pandora.server.repositories.DepartmentRepository.DepartmentRepository;
+import com.pandora.server.services.RolePermissionModule.OrganizationCommandPermission;
+import com.pandora.server.services.RolePermissionModule.PermissionEvaluator;
 
 @Service
 public class DepartmentService {

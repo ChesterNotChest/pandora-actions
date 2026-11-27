@@ -30,6 +30,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import com.pandora.server.requests.AIReportDtos;
 
 /**
  * 报告写入的判据必须在真库上成立。
@@ -41,7 +42,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 @SpringBootTest
 @ActiveProfiles("test")
 @EnabledIfEnvironmentVariable(named = "PANDORA_MYSQL_TEST", matches = "true")
-class ReportWriteMysqlTest {
+public class ReportWriteMysqlTest {
 
     private static final LocalDate DAY = LocalDate.of(2026, 10, 17);
 

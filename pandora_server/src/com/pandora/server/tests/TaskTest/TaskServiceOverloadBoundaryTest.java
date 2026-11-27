@@ -14,9 +14,11 @@ import static com.pandora.server.tests.TaskTest.TaskFixture.at;
 import static com.pandora.server.tests.TaskTest.TaskFixture.atInstant;
 import static com.pandora.server.tests.TaskTest.TaskFixture.createRequest;
 import static org.junit.jupiter.api.Assertions.*;
+import com.pandora.server.requests.TaskReviewRequest;
+import com.pandora.server.services.TaskService;
 
 /** TaskService 重载入口与组合参数的直接边界断言。 */
-class TaskServiceOverloadBoundaryTest {
+public class TaskServiceOverloadBoundaryTest {
 
     private final TaskFixture fixture = new TaskFixture();
 

@@ -13,8 +13,9 @@ import org.junit.jupiter.api.Test;
 import java.util.List;
 import static com.pandora.server.tests.TaskTest.TaskFixture.*;
 import static org.junit.jupiter.api.Assertions.*;
+import com.pandora.server.requests.TaskReviewRequest;
 
-class TaskCloseReviewTest {
+public class TaskCloseReviewTest {
     private final TaskFixture fixture = new TaskFixture();
 
     private long executingTask() {

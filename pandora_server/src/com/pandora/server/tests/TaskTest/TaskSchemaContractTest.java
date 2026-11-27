@@ -3,8 +3,8 @@ package com.pandora.server.tests.TaskTest;
 import com.pandora.server.tests.*;
 import com.pandora.server.repositories.NotificationRepository.NotificationUserRepository;
 import com.pandora.server.repositories.UserRepository.AuthSessionRepository;
-import com.pandora.server.services.TargetSchemaContractValidator.ColumnFact;
-import com.pandora.server.services.TargetSchemaContractValidator.Route;
+import com.pandora.server.services.shared.TargetSchemaContractValidator.ColumnFact;
+import com.pandora.server.services.shared.TargetSchemaContractValidator.Route;
 import java.io.InputStream;
 import java.util.Optional;
 import java.util.UUID;
@@ -16,13 +16,13 @@ import com.pandora.server.repositories.AIReportRepository;
 import com.pandora.server.repositories.AdminAuditLogRepository.BusinessAuditLogRepository;
 import com.pandora.server.repositories.CommentRepository.CommentRepository;
 import com.pandora.server.repositories.DailyItemRepository;
-import com.pandora.server.repositories.DepartmentRepository;
+import com.pandora.server.repositories.DepartmentRepository.DepartmentRepository;
 import com.pandora.server.repositories.GoalHomeRepository;
 import com.pandora.server.repositories.GoalHomeSlotRepository;
 import com.pandora.server.repositories.GoalRepository;
 import com.pandora.server.repositories.JournalRepository.JournalRepository;
 import com.pandora.server.repositories.NotificationRepository.NotificationRepository;
-import com.pandora.server.repositories.RolePermissionRepository;
+import com.pandora.server.repositories.RolePermissionRepository.RolePermissionRepository;
 import com.pandora.server.repositories.TagRepository.TagRepository;
 import com.pandora.server.repositories.TagTargetRepository.TagTargetRepository;
 import com.pandora.server.repositories.TaskUserRepository.TaskHomeRepository;
@@ -31,7 +31,7 @@ import com.pandora.server.repositories.TaskUserRepository.TaskPinRepository;
 import com.pandora.server.repositories.TaskRepository.TaskRepository;
 import com.pandora.server.repositories.TaskUserRepository.TaskUserRepository;
 import com.pandora.server.repositories.TaskHistoryRepository.TaskVersionRepository;
-import com.pandora.server.repositories.TeamRepository;
+import com.pandora.server.repositories.TeamRepository.TeamRepository;
 import com.pandora.server.repositories.UserRepository.UserRepository;
 import com.pandora.server.requests.TaskCreateRequest;
 import com.pandora.server.requests.TaskDetailResponse;
@@ -43,7 +43,6 @@ import com.pandora.server.schema.DailyItem;
 import com.pandora.server.schema.Department;
 import com.pandora.server.schema.Goal;
 import com.pandora.server.schema.Journal;
-import com.pandora.server.schema.Tag;
 import com.pandora.server.schema.Task;
 import com.pandora.server.schema.TaskHome;
 import com.pandora.server.schema.TaskHomeSlot;
@@ -52,9 +51,9 @@ import com.pandora.server.schema.TaskUser;
 import com.pandora.server.schema.Team;
 import com.pandora.server.schema.User;
 import com.pandora.server.services.TaskService;
-import com.pandora.server.services.TargetSchemaContractValidator;
-import com.pandora.server.services.TargetSchemaContractValidator.ContractFacts;
-import com.pandora.server.services.TargetSchemaContractValidator.SchemaFacts;
+import com.pandora.server.services.shared.TargetSchemaContractValidator;
+import com.pandora.server.services.shared.TargetSchemaContractValidator.ContractFacts;
+import com.pandora.server.services.shared.TargetSchemaContractValidator.SchemaFacts;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -88,12 +87,31 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import com.pandora.server.schema.AIReport;
+import com.pandora.server.repositories.AdminAuditLogRepository.AuditActorFactsAdapter;
+import com.pandora.server.schema.AuthSession;
+import com.pandora.server.schema.BusinessAuditLog;
+import com.pandora.server.schema.GoalHome;
+import com.pandora.server.schema.GoalHomeSlot;
+import com.pandora.server.repositories.shared.LogicalRepository;
+import com.pandora.server.schema.Notification;
+import com.pandora.server.tests.NotificationTest.NotificationApiMysqlTest;
+import com.pandora.server.schema.NotificationUser;
+import com.pandora.server.repositories.UserDepartmentRepository.OrganizationWriteGuardRepository;
+import com.pandora.server.schema.RolePermission;
+import com.pandora.server.schema.TagTarget;
+import com.pandora.server.repositories.TaskRepository.TaskOrganizationJdbcAdapter;
+import com.pandora.server.schema.TaskPin;
+import com.pandora.server.schema.TaskVersion;
+import com.pandora.server.repositories.UserRepository.UserLifecycleLockAdapter;
+import com.pandora.server.repositories.UserRepository.UserNamesAdapter;
+import com.pandora.server.schema.Tag;
 
 /**
  * 任务结构合同：五态取值集合、任务表没有来源/进度/优先级列、
  * 派生截止列不进入接口、审核范围没有部署期开关。
  */
-class TaskSchemaContractTest {
+public class TaskSchemaContractTest {
 
     @Test
     @DisplayName("任务状态恰好五态，且不存在优先级取值")

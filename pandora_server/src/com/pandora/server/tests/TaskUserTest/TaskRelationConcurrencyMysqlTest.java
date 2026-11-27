@@ -17,7 +17,7 @@ import com.pandora.server.services.ApiException;
 import com.pandora.server.services.ErrorCode;
 import com.pandora.server.services.TaskService;
 import com.pandora.server.services.UserService;
-import com.pandora.server.services.PermissionEvaluator.UserFact;
+import com.pandora.server.services.RolePermissionModule.PermissionEvaluator.UserFact;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -52,6 +52,9 @@ import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import com.pandora.server.services.OrganizationPersonnelService;
+import com.pandora.server.services.RolePermissionModule.PermissionEvaluator;
+import com.pandora.server.requests.TaskReviewRequest;
 
 /**
  * 关联替换与用户生命周期/任务删除的真实 MySQL 并发回归。
@@ -72,7 +75,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 @EnabledIfEnvironmentVariable(named = "PANDORA_MYSQL_TEST", matches = "true")
 @Import({ModuleTestConfiguration.class, TaskRelationConcurrencyMysqlTest.BlockingLockConfig.class})
 @Transactional(propagation = Propagation.NOT_SUPPORTED)
-class TaskRelationConcurrencyMysqlTest {
+public class TaskRelationConcurrencyMysqlTest {
 
     private static final String DATABASE_NAME = resolveTestDatabaseName();
 

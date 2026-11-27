@@ -14,7 +14,7 @@ import com.pandora.server.schema.TaskStatus;
 import com.pandora.server.services.ApiException;
 import com.pandora.server.services.BusinessException;
 import com.pandora.server.services.ErrorCode;
-import com.pandora.server.services.PermissionEvaluator.UserFact;
+import com.pandora.server.services.RolePermissionModule.PermissionEvaluator.UserFact;
 import com.pandora.server.services.TagService;
 import com.pandora.server.services.TaskService;
 import org.junit.jupiter.api.AfterEach;
@@ -58,6 +58,8 @@ import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.mockingDetails;
+import com.pandora.server.services.RolePermissionModule.PermissionEvaluator;
+import com.pandora.server.requests.TaskReviewRequest;
 
 /**
  * 任务变更原子性与并发边界的真实 MySQL 合同：已关闭/待关闭任务标签错误族、
@@ -67,7 +69,7 @@ import static org.mockito.Mockito.mockingDetails;
 @ActiveProfiles("test")
 @EnabledIfEnvironmentVariable(named = "PANDORA_MYSQL_TEST", matches = "true")
 @Import(ModuleTestConfiguration.class)
-class TaskMutationAtomicityMysqlTest {
+public class TaskMutationAtomicityMysqlTest {
 
     private static final String TASK_MUTATION_PREFIX = "任务变更-" + UUID.randomUUID() + "-";
 

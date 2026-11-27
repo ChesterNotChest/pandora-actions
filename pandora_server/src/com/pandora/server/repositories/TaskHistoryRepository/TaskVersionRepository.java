@@ -16,6 +16,7 @@ import org.springframework.stereotype.Repository;
 
 import java.util.List;
 import java.util.Optional;
+import com.pandora.server.requests.TaskHistoryDtos;
 
 /**
  * task_version 的窄仓储：只追加、只读、最近版本可锁；不暴露更新/保存/删除。

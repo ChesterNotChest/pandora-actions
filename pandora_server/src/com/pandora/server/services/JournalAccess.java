@@ -3,10 +3,11 @@ package com.pandora.server.services;
 import com.pandora.server.services.UserModule.UserFactsPort;
 import com.pandora.server.repositories.JournalRepository.JournalRepository;
 import com.pandora.server.schema.*;
-import com.pandora.server.services.PermissionEvaluator.UserFact;
+import com.pandora.server.services.RolePermissionModule.PermissionEvaluator.UserFact;
 import org.springframework.stereotype.Component;
 import java.util.*;
 import java.time.LocalDate;
+import com.pandora.server.services.RolePermissionModule.PermissionEvaluator;
 
 @Component
 public class JournalAccess {

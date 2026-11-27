@@ -22,7 +22,7 @@ import java.util.concurrent.atomic.AtomicLong;
  * 同一人同一天写两次只会留下一条。人日唯一这一条因此可以在没有数据库的
  * 情况下被测到。
  */
-class InMemoryAIReportRepository implements AIReportRepository {
+public class InMemoryAIReportRepository implements AIReportRepository {
 
     private final Map<String, AIReport> byKey = new LinkedHashMap<>();
     /** 日志表现存原文，按日志行标识；用于复现「提交前核验输入仍是当前原文」。 */

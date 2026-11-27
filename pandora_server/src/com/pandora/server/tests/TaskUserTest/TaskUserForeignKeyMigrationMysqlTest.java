@@ -38,7 +38,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * 只连接本机隔离 MySQL，Maven 测试不得并行执行，结束时删除 schema。
  */
 @EnabledIfEnvironmentVariable(named = "PANDORA_MYSQL_TEST", matches = "true")
-class TaskUserForeignKeyMigrationMysqlTest {
+public class TaskUserForeignKeyMigrationMysqlTest {
 
     private static final String SCHEMA = TestDatabaseFixtures.migrationDatabaseName();
     private static final String TASK_FK = "fk_task_user_task";

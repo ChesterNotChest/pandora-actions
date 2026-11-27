@@ -1,6 +1,7 @@
 package com.pandora.server.requests;
 
 import com.pandora.server.schema.TaskStatus;
+import com.pandora.server.schema.Task;
 
 /**
  * 任务关联写入前的最小权限/状态快照。

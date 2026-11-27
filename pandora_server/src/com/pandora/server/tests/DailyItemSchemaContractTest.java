@@ -7,7 +7,7 @@ import com.pandora.server.requests.DailyItemEditRequest;
 import com.pandora.server.requests.DailyItemView;
 import com.pandora.server.schema.DailyItem;
 import com.pandora.server.services.DailyItemService;
-import com.pandora.server.services.PermissionEvaluator;
+import com.pandora.server.services.RolePermissionModule.PermissionEvaluator;
 import com.pandora.server.services.PermissionService;
 import com.pandora.server.schema.PermissionOperation;
 import com.pandora.server.schema.PermissionResource;
@@ -35,7 +35,7 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /** 每日事项结构合同：最小表/实体、无 API owner、Service 无角色依赖、仓储无物理删除。 */
-class DailyItemSchemaContractTest {
+public class DailyItemSchemaContractTest {
 
     @Test
     @DisplayName("实体包含结束时间，V42 原始迁移保持不变")

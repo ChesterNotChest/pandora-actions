@@ -14,8 +14,8 @@ import com.pandora.server.requests.UserDtos;
 import com.pandora.server.schema.PermissionOperation;
 import com.pandora.server.schema.PermissionResource;
 import com.pandora.server.schema.User;
-import com.pandora.server.services.PermissionEvaluator.ResourceFacts;
-import com.pandora.server.services.PermissionEvaluator.UserFact;
+import com.pandora.server.services.RolePermissionModule.PermissionEvaluator.ResourceFacts;
+import com.pandora.server.services.RolePermissionModule.PermissionEvaluator.UserFact;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionSynchronization;
@@ -24,6 +24,7 @@ import org.springframework.web.multipart.MultipartFile;
 
 import java.io.IOException;
 import java.util.Arrays;
+import com.pandora.server.services.RolePermissionModule.PermissionEvaluator;
 
 /**
  * 本人头像的写入与受控读取。

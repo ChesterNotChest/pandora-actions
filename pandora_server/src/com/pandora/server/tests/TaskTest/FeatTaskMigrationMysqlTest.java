@@ -52,7 +52,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * 结束后在 finally 中删除 schema。
  */
 @EnabledIfEnvironmentVariable(named = "PANDORA_MYSQL_TEST", matches = "true")
-class FeatTaskMigrationMysqlTest {
+public class FeatTaskMigrationMysqlTest {
 
     private static final String SCHEMA = TestDatabaseFixtures.migrationDatabaseName();
 

@@ -9,6 +9,7 @@ import org.springframework.data.repository.query.Param;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
+import com.pandora.server.repositories.shared.LogicalRepository;
 
 /**
  * 报告表的数据访问。以「持有者 + 报告日期」唯一检索。

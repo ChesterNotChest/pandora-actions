@@ -11,7 +11,7 @@ import java.time.Duration;
 import static org.junit.jupiter.api.Assertions.*;
 
 /** Real service and stateful repository; independent tests for exact expiry and revocation. */
-class SessionBoundaryContractTest {
+public class SessionBoundaryContractTest {
     private final InMemoryAuthSessionRepository repository = new InMemoryAuthSessionRepository();
     private final MutableClock clock = MutableClock.utc("2026-11-17T00:00:00Z");
     private final AuthSessionService sessions = new AuthSessionService(repository, clock, 60);

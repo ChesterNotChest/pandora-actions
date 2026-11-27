@@ -5,9 +5,9 @@ package com.pandora.server.tests.UserTest;
 
 
 import com.pandora.server.tests.TestBusinessDate;
-import com.pandora.server.tests.TestOrganizationPersonnel;
-import com.pandora.server.tests.MatrixRolePermissions;
-import com.pandora.server.tests.FakeUserAffiliationFacts;
+import com.pandora.server.tests.UserDepartmentTest.TestOrganizationPersonnel;
+import com.pandora.server.tests.RolePermissionTest.MatrixRolePermissions;
+import com.pandora.server.tests.UserDepartmentTest.FakeUserAffiliationFacts;
 import com.pandora.server.services.UserModule.UserFactsAdapter;
 import com.pandora.server.controller.GlobalExceptionHandler;
 import com.pandora.server.controller.UserController;
@@ -34,7 +34,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  *
  * <p>验证无凭据/未知凭据/已离职用户均被 401 拦截，而在职员工可读取全公司计数。
  */
-class UserActiveCountHttpTest {
+public class UserActiveCountHttpTest {
 
     private final InMemoryUserRepository users = new InMemoryUserRepository();
     private User admin;

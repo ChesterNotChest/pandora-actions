@@ -7,7 +7,7 @@ import com.pandora.server.schema.Role;
 import com.pandora.server.services.AuditLogService;
 import com.pandora.server.services.BusinessDate;
 import com.pandora.server.services.BusinessTime;
-import com.pandora.server.services.PermissionEvaluator.UserFact;
+import com.pandora.server.services.RolePermissionModule.PermissionEvaluator.UserFact;
 import com.pandora.server.services.PermissionService;
 import org.junit.jupiter.api.Test;
 
@@ -28,9 +28,11 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.mockito.Mockito.verifyNoInteractions;
+import com.pandora.server.services.BusinessException;
+import com.pandora.server.services.RolePermissionModule.PermissionEvaluator;
 
 /** 系统日志查询的超出末页边界：同一结果筛选只计一次，超出末页返回空集合且结束分页。 */
-class AuditLogPagingBoundaryTest {
+public class AuditLogPagingBoundaryTest {
 
     private static final Clock FIXED_CLOCK =
             Clock.fixed(Instant.parse("2026-11-17T00:00:00Z"), ZoneOffset.UTC);

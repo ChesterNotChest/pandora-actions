@@ -12,7 +12,7 @@ import com.pandora.server.requests.TaskSummaryResponse;
 import com.pandora.server.schema.Role;
 import com.pandora.server.schema.TaskStatus;
 import com.pandora.server.services.ApiException;
-import com.pandora.server.services.PermissionEvaluator.UserFact;
+import com.pandora.server.services.RolePermissionModule.PermissionEvaluator.UserFact;
 import com.pandora.server.services.PermissionService;
 import com.pandora.server.services.TaskService;
 import com.pandora.server.services.TaskUserService;
@@ -45,6 +45,8 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+import com.pandora.server.controller.ApiTimeJsonConfig;
+import com.pandora.server.services.RolePermissionModule.PermissionEvaluator;
 
 /**
  * 任务—用户关系接口的对外契约：统一响应体、五个错误族、请求接入与路径。
@@ -55,7 +57,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  */
 @WebMvcTest(controllers = TaskUserController.class)
 @Import(com.pandora.server.controller.ApiTimeJsonConfig.class)
-class TaskUserApiTest {
+public class TaskUserApiTest {
 
     private static final long 员工 = 5L;
 

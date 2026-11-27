@@ -3,6 +3,7 @@ package com.pandora.server.schema;
 import java.util.Collections;
 import java.util.EnumSet;
 import java.util.Set;
+import com.pandora.server.services.AdminAuditLogModule.AdminAuditRecorder;
 
 /**
  * 系统日志的固定动作码。

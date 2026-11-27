@@ -1,7 +1,7 @@
 package com.pandora.server.tests;
 
-import com.pandora.server.repositories.DepartmentRepository;
-import com.pandora.server.repositories.TeamRepository;
+import com.pandora.server.repositories.DepartmentRepository.DepartmentRepository;
+import com.pandora.server.repositories.TeamRepository.TeamRepository;
 import com.pandora.server.requests.DepartmentSummary;
 import com.pandora.server.requests.TeamSummary;
 import com.pandora.server.schema.Department;
@@ -44,7 +44,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
 @ImportAutoConfiguration(FlywayAutoConfiguration.class)
 @ActiveProfiles("test")
-class OrganizationSummaryQueryTest {
+public class OrganizationSummaryQueryTest {
 
     private static final String DATABASE_NAME = resolveTestDatabaseName();
 

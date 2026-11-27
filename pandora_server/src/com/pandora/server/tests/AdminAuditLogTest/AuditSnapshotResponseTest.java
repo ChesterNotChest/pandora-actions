@@ -8,7 +8,7 @@ import com.pandora.server.schema.AuditTargetType;
 import com.pandora.server.schema.Role;
 import com.pandora.server.services.AuditLogService;
 import com.pandora.server.services.UserModule.AuthMetrics;
-import com.pandora.server.services.PermissionEvaluator.UserFact;
+import com.pandora.server.services.RolePermissionModule.PermissionEvaluator.UserFact;
 import com.pandora.server.services.PermissionService;
 import org.junit.jupiter.api.Test;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
@@ -22,8 +22,9 @@ import static org.mockito.Mockito.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+import com.pandora.server.services.RolePermissionModule.PermissionEvaluator;
 
-class AuditSnapshotResponseTest {
+public class AuditSnapshotResponseTest {
     @Test
     void pageContainsStableIdsResultsAndSeparateSnapshotFlags() throws Exception {
         var actor = new UserFact(7, Role.ADMIN);

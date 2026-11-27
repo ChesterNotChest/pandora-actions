@@ -29,7 +29,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  *
  * <p>控制器、异常处理与认证服务都是生产实现；仅用户/会话存储换成内存替身。
  */
-class AuthControllerTest {
+public class AuthControllerTest {
 
     private static final String PASSWORD = "correct-horse";
 

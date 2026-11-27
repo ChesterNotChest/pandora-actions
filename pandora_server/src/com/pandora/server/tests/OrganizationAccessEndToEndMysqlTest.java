@@ -45,6 +45,9 @@ import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+import com.pandora.server.services.ApiException;
+import com.pandora.server.services.ErrorCode;
+import com.pandora.server.services.TaskNotificationService;
 
 /**
  * 真实 MySQL 的组织权限端到端回归。
@@ -66,7 +69,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @ActiveProfiles("test")
 @Transactional
 @EnabledIfEnvironmentVariable(named = "PANDORA_MYSQL_TEST", matches = "true")
-class OrganizationAccessEndToEndMysqlTest {
+public class OrganizationAccessEndToEndMysqlTest {
 
     @Autowired MockMvc mvc;
     @Autowired ObjectMapper json;

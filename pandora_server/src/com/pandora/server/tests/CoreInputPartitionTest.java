@@ -12,7 +12,7 @@ import java.nio.charset.StandardCharsets;
 import static org.junit.jupiter.api.Assertions.*;
 
 /** Equivalence classes and exact limits; each method is one independently reported case. */
-class CoreInputPartitionTest {
+public class CoreInputPartitionTest {
 
     @Test void pagingNormal() {
         assertDoesNotThrow(() -> Paging.requireValid(2, 20));

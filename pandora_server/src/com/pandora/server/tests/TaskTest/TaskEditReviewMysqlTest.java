@@ -14,7 +14,7 @@ import com.pandora.server.services.AdminAuditLogModule.AuditSnapshotCodec;
 import com.pandora.server.services.BusinessDate;
 import com.pandora.server.services.BusinessException;
 import com.pandora.server.services.JournalWriter;
-import com.pandora.server.services.PermissionEvaluator.UserFact;
+import com.pandora.server.services.RolePermissionModule.PermissionEvaluator.UserFact;
 import com.pandora.server.services.TagService;
 import com.pandora.server.services.TaskService;
 import com.pandora.server.tests.TaskTest.FocusedTaskMysqlApplication;
@@ -43,6 +43,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import com.pandora.server.services.RolePermissionModule.PermissionEvaluator;
 
 /**
  * 编辑之后是否回到待审核，必须以真实事务与 JPQL 验证：内存替身不看持久化上下文，
@@ -63,7 +64,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 @EnabledIfEnvironmentVariable(named = "PANDORA_MYSQL_TEST", matches = "true")
 @Import({ModuleTestConfiguration.class, TaskHistoryMysqlTest.Beans.class})
 @Transactional(propagation = Propagation.NOT_SUPPORTED)
-class TaskEditReviewMysqlTest {
+public class TaskEditReviewMysqlTest {
 
     private static final String PREFIX = "编辑重审-" + UUID.randomUUID() + "-";
 

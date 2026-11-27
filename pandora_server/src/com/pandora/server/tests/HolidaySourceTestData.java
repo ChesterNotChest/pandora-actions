@@ -1,7 +1,7 @@
 package com.pandora.server.tests;
 
 /** 年度来源 JSON 的最小合法样本，测试不访问真实外网。 */
-final class HolidaySourceTestData {
+public class HolidaySourceTestData {
 
     private HolidaySourceTestData() {
     }

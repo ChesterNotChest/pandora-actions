@@ -28,7 +28,7 @@ import static org.mockito.Mockito.when;
  * 编辑重判只发布一个终态通知：同一实际请求不重复开轮，冲突不残留终态。
  * 原 rank 免审场景已由自审规则替代，保留五个等价原子性/轮次语义。
  */
-class TaskReviewNotificationMergeTest {
+public class TaskReviewNotificationMergeTest {
 
     private final TaskRepository repository = mock(TaskRepository.class);
     private final TaskPermission permission = mock(TaskPermission.class);

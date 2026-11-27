@@ -22,6 +22,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.atomic.AtomicLong;
+import com.pandora.server.services.TaskUserService;
 
 /**
  * 任务—用户关系仓储的内存替身。

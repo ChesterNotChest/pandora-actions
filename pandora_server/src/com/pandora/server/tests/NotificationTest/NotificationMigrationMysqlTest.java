@@ -10,7 +10,7 @@ import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import static org.junit.jupiter.api.Assertions.*;
 
 @EnabledIfEnvironmentVariable(named="PANDORA_MYSQL_TEST",matches="true")
-class NotificationMigrationMysqlTest {
+public class NotificationMigrationMysqlTest {
     @Test void notificationEligibilityDerivationAddsNoColumnOrMigration() throws Exception {
         java.nio.file.Path dir=java.nio.file.Path.of("src/resources/db/migration");
         List<String> scripts;

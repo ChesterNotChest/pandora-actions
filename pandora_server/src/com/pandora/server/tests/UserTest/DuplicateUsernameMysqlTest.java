@@ -30,7 +30,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 @SpringBootTest
 @ActiveProfiles("test")
 @EnabledIfEnvironmentVariable(named = "PANDORA_MYSQL_TEST", matches = "true")
-class DuplicateUsernameMysqlTest {
+public class DuplicateUsernameMysqlTest {
 
     private static final long EXISTING_ID = 900003L;
 

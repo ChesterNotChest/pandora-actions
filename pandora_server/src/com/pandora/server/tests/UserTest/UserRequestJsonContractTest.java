@@ -22,7 +22,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * 不是全局 Jackson 开关；这里用与生产同一份配置钉住用户形状，同时验证
  * 非用户请求仍保持宽容。
  */
-class UserRequestJsonContractTest {
+public class UserRequestJsonContractTest {
 
     private final JsonMapper json = configuredMapper();
 

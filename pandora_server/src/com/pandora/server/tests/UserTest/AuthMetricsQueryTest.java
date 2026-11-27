@@ -35,7 +35,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /** 认证/防护计数的有界时间/来源查询。 */
-class AuthMetricsQueryTest {
+public class AuthMetricsQueryTest {
 
     private final MutableClock clock = MutableClock.utc("2026-11-18T00:00:00Z");
 

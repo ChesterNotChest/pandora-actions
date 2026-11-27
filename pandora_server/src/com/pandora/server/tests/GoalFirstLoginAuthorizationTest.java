@@ -10,7 +10,7 @@ import com.pandora.server.controller.GoalController;
 import com.pandora.server.repositories.GoalHomeRepository;
 import com.pandora.server.repositories.GoalHomeSlotRepository;
 import com.pandora.server.repositories.GoalRepository;
-import com.pandora.server.repositories.RolePermissionRepository;
+import com.pandora.server.repositories.RolePermissionRepository.RolePermissionRepository;
 import com.pandora.server.schema.Position;
 import com.pandora.server.schema.Role;
 import com.pandora.server.schema.RolePermission;
@@ -34,7 +34,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-class GoalFirstLoginAuthorizationTest {
+public class GoalFirstLoginAuthorizationTest {
     @Test
 // 修改输入：改 users.saveWithPassword 的员工账号/密码、login 使用的账号密码，以及 PUT 请求的目标编号 42、伪造角色头和原文“不能保存”。
 // 权限拒绝数据由 rules.findActive 的 stp:edit:goal 设置；改账号、路径或原文后需同步调整 403 与 goals 零交互断言。

@@ -6,7 +6,7 @@ import com.pandora.server.schema.Role;
 import com.pandora.server.services.BusinessException;
 import com.pandora.server.services.InsightRetryService;
 import com.pandora.server.services.InsightService;
-import com.pandora.server.services.PermissionEvaluator.UserFact;
+import com.pandora.server.services.RolePermissionModule.PermissionEvaluator.UserFact;
 import com.pandora.server.services.PermissionService;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -21,6 +21,7 @@ import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+import com.pandora.server.services.RolePermissionModule.PermissionEvaluator;
 
 /**
  * AI 报告接口的对外契约：读取与受限重试。
@@ -29,7 +30,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  * 由服务层测试负责。
  */
 @WebMvcTest(controllers = AIReportController.class)
-class AIReportControllerTest {
+public class AIReportControllerTest {
 
     private static final LocalDate TODAY = LocalDate.of(2026, 10, 19);
 

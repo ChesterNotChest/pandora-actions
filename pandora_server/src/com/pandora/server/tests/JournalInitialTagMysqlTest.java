@@ -30,6 +30,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.clearInvocations;
 import static org.mockito.Mockito.verifyNoInteractions;
+import com.pandora.server.services.RolePermissionModule.PermissionEvaluator;
 
 /**
  * 日志创建时初始标签：只创建时生效、原子、去重有序、失败整体回滚、报告不投递。
@@ -38,7 +39,7 @@ import static org.mockito.Mockito.verifyNoInteractions;
 @ActiveProfiles("test")
 @Import(ModuleTestConfiguration.class)
 @EnabledIfEnvironmentVariable(named = "PANDORA_MYSQL_TEST", matches = "true")
-class JournalInitialTagMysqlTest {
+public class JournalInitialTagMysqlTest {
 
     @Autowired JournalWriter writer;
     @Autowired JournalService journalService;
@@ -50,7 +51,7 @@ class JournalInitialTagMysqlTest {
 
     private final Set<Long> created = ConcurrentHashMap.newKeySet();
 
-    private com.pandora.server.services.PermissionEvaluator.UserFact user(Role role) {
+    private com.pandora.server.services.RolePermissionModule.PermissionEvaluator.UserFact user(Role role) {
         var user = users.create(role);
         created.add(user.id());
         return user;

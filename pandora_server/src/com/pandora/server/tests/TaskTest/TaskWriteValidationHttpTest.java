@@ -8,7 +8,7 @@ import com.pandora.server.controller.TaskUserController;
 import com.pandora.server.controller.UserRequestJsonStrictness;
 import com.pandora.server.requests.TaskCreateRequest;
 import com.pandora.server.services.ApiException;
-import com.pandora.server.services.PermissionEvaluator.UserFact;
+import com.pandora.server.services.RolePermissionModule.PermissionEvaluator.UserFact;
 import com.pandora.server.services.PermissionService;
 import com.pandora.server.services.TaskService;
 import com.pandora.server.services.TaskUserService;
@@ -40,6 +40,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+import com.pandora.server.services.RolePermissionModule.PermissionEvaluator;
 
 /**
  * 任务写入与查询参数的 HTTP 校验边界：编辑/重提与创建共用同一 UTF-16 上限，
@@ -47,7 +48,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  */
 @WebMvcTest(controllers = {TaskController.class, TaskUserController.class})
 @Import({ApiTimeJsonConfig.class, UserRequestJsonStrictness.class})
-class TaskWriteValidationHttpTest {
+public class TaskWriteValidationHttpTest {
 
     private static final long 员工 = 5L;
     private static final String AUTHORIZATION = "Bearer task-write-validation-token";

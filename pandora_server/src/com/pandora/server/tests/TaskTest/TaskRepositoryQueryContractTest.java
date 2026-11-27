@@ -26,6 +26,11 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import com.pandora.server.schema.AccountStatus;
+import com.pandora.server.schema.RecordStatus;
+import com.pandora.server.requests.TaskArchiveSnapshot;
+import com.pandora.server.requests.TaskListRow;
+import com.pandora.server.schema.User;
 
 /**
  * 任务仓储查询的窄守卫。
@@ -41,7 +46,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * <p><b>守不住</b>：JPQL 能否被数据库执行、结果是否真按此排序 —— 本测试只读注解与
  * 查询文本，不启动数据库，也不把当前查询字符串当成业务 SQL 执行证据。
  */
-class TaskRepositoryQueryContractTest {
+public class TaskRepositoryQueryContractTest {
 
     @Test
     @DisplayName("排序口径含四项比较键，且不含优先级")

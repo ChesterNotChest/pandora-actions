@@ -13,7 +13,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /** 登录频控：账号/来源双维度、有效期、恢复上限与成功清理边界。 */
-class LoginAttemptGuardTest {
+public class LoginAttemptGuardTest {
 
     private final MutableClock clock = MutableClock.utc("2026-10-18T00:00:00Z");
 

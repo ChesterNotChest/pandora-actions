@@ -12,13 +12,18 @@ import com.pandora.server.repositories.*;
 
 import com.pandora.server.repositories.UserRepository.UserRepository;
 import com.pandora.server.schema.*;
-import com.pandora.server.services.PermissionEvaluator.UserFact;
+import com.pandora.server.services.RolePermissionModule.PermissionEvaluator.UserFact;
 import jakarta.persistence.EntityManager;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.*;
+import com.pandora.server.repositories.DepartmentRepository.DepartmentRepository;
+import com.pandora.server.services.RolePermissionModule.OrganizationCommandPermission;
+import com.pandora.server.repositories.UserDepartmentRepository.OrganizationWriteGuardRepository;
+import com.pandora.server.services.RolePermissionModule.PermissionEvaluator;
+import com.pandora.server.repositories.TeamRepository.TeamRepository;
 
 /** 单值组织命令。用户归属与领导槽是不同事实，必须同事务写入。
  * 写门闩覆盖跨槽位、多用户替换与归档枚举的竞争，读取不取得门闩。

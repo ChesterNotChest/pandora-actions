@@ -12,7 +12,7 @@ import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
 import static org.junit.jupiter.api.Assertions.*;
 
-class ExternalModelClientTraceTest {
+public class ExternalModelClientTraceTest {
     @Test
     void upstreamFailureLogsOnlySafeMetadata() throws Exception {
         for (int status : new int[]{500,200}) {

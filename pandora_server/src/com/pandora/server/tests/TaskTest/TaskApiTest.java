@@ -13,7 +13,7 @@ import com.pandora.server.schema.Role;
 import com.pandora.server.schema.TaskStatus;
 import com.pandora.server.services.ApiException;
 import com.pandora.server.services.ErrorCode;
-import com.pandora.server.services.PermissionEvaluator.UserFact;
+import com.pandora.server.services.RolePermissionModule.PermissionEvaluator.UserFact;
 import com.pandora.server.services.PermissionService;
 import com.pandora.server.services.TaskService;
 import org.junit.jupiter.api.BeforeEach;
@@ -49,6 +49,9 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+import com.pandora.server.controller.ApiTimeJsonConfig;
+import com.pandora.server.services.RolePermissionModule.PermissionEvaluator;
+import com.pandora.server.controller.UserRequestJsonStrictness;
 
 /**
  * 任务接口的对外契约：错误族的 code 与 HTTP 语义、统一响应体形状、请求接入。
@@ -60,7 +63,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @WebMvcTest(controllers = {TaskController.class, AdminTaskArchiveController.class})
 @Import({com.pandora.server.controller.ApiTimeJsonConfig.class,
         com.pandora.server.controller.UserRequestJsonStrictness.class})
-class TaskApiTest {
+public class TaskApiTest {
 
     private static final long 员工 = 5L;
 

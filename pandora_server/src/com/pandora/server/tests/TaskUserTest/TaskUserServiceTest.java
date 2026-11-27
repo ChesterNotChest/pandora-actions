@@ -36,6 +36,8 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import com.pandora.server.tests.RolePermissionTest.FakeActorFacts;
+import com.pandora.server.requests.TaskReviewRequest;
 
 /**
  * 任务—用户关系的服务层行为：关联人写入、本人关联任务读取与个人十大任务名单。
@@ -43,7 +45,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * <p>判定的是<b>服务层</b>的行为：权限、去重、原子性前提、优先级与状态如实返回。
  * 数据库层的唯一约束与 JPQL 由仓储契约测试与迁移脚本审阅守卫，本测试不假装覆盖它们。
  */
-class TaskUserServiceTest {
+public class TaskUserServiceTest {
 
     private final TaskFixture fixture = new TaskFixture();
     private long nextSeedId = 1000;

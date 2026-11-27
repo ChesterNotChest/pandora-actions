@@ -47,13 +47,15 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.clearInvocations;
 import static org.mockito.Mockito.mockingDetails;
 import static org.mockito.Mockito.verifyNoInteractions;
+import com.pandora.server.services.BusinessException;
+import com.pandora.server.requests.TaskReviewRequest;
 
 /**
  * 真实 MySQL：B 在部门锁前的普通 task snapshot 返回后暂停，A 提交同部门合法人事变更；
  * B 恢复后必须使用 READ_COMMITTED 当前事实拒绝旧团队长，而不是 RR 旧快照。
  */
 @EnabledIfEnvironmentVariable(named = "PANDORA_MYSQL_TEST", matches = "true")
-class TaskCurrentFactsMysqlTest {
+public class TaskCurrentFactsMysqlTest {
 
     private static final AtomicReference<Pause> PAUSE = new AtomicReference<>();
 

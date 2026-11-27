@@ -4,7 +4,7 @@ import com.pandora.server.services.AdminAuditLogModule.AdminAuditRecorder;
 import com.pandora.server.services.AdminAuditLogModule.AuditEvent;
 import com.pandora.server.services.AdminAuditLogModule.AuditSnapshot;
 import com.pandora.server.services.AdminAuditLogModule.AuditSnapshots;
-import com.pandora.server.ports.UserAffiliationFacts;
+import com.pandora.server.services.UserDepartmentModule.UserAffiliationFacts;
 import com.pandora.server.services.UserModule.UserLifecycleLockPort;
 import com.pandora.server.repositories.UserRepository.UserRepository;
 import com.pandora.server.requests.PageResult;
@@ -12,7 +12,7 @@ import com.pandora.server.requests.UserDtos;
 import com.pandora.server.schema.AccountStatus;
 import com.pandora.server.services.UserModule.UserOperations;
 import com.pandora.server.services.UserModule.SessionRevocation;
-import com.pandora.server.services.PermissionEvaluator.UserFact;
+import com.pandora.server.services.RolePermissionModule.PermissionEvaluator.UserFact;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Isolation;
@@ -21,6 +21,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
+import com.pandora.server.services.RolePermissionModule.PermissionEvaluator;
 
 /**
  * 人员生命周期：录入、变更、离职、在岗计数，以及资料的读取与口令维护。

@@ -68,7 +68,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
                 + "created_at TIMESTAMP, updated_at TIMESTAMP, "
                 + "UNIQUE (username))"
 })
-class UserLifecycleLockSqliteTest {
+public class UserLifecycleLockSqliteTest {
 
     private static final Path DATABASE_FILE = temporaryDatabase();
 

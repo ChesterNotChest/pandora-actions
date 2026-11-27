@@ -7,10 +7,10 @@ package com.pandora.server.tests.UserTest;
 
 
 import com.pandora.server.tests.TestBusinessDate;
-import com.pandora.server.tests.TestOrganizationPersonnel;
-import com.pandora.server.tests.MatrixRolePermissions;
-import com.pandora.server.tests.TestPermissions;
-import com.pandora.server.tests.FakeUserAffiliationFacts;
+import com.pandora.server.tests.UserDepartmentTest.TestOrganizationPersonnel;
+import com.pandora.server.tests.RolePermissionTest.MatrixRolePermissions;
+import com.pandora.server.tests.RolePermissionTest.TestPermissions;
+import com.pandora.server.tests.UserDepartmentTest.FakeUserAffiliationFacts;
 import com.pandora.server.tests.SqlCaptureStatementInspector;
 import com.pandora.server.services.UserModule.UserFactsAdapter;
 import com.pandora.server.services.UserModule.CurrentActorPort;
@@ -22,7 +22,7 @@ import com.pandora.server.schema.Position;
 import com.pandora.server.schema.Role;
 import com.pandora.server.schema.User;
 import com.pandora.server.services.BusinessException;
-import com.pandora.server.services.PermissionEvaluator.UserFact;
+import com.pandora.server.services.RolePermissionModule.PermissionEvaluator.UserFact;
 import com.pandora.server.services.PermissionService;
 import com.pandora.server.services.UserService;
 import jakarta.persistence.EntityManager;
@@ -44,6 +44,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import com.pandora.server.services.RolePermissionModule.PermissionEvaluator;
 
 /**
  * 人员内容搜索的真实 JPQL/SQL 验证。
@@ -81,7 +82,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
                 + "created_at TIMESTAMP, updated_at TIMESTAMP, "
                 + "UNIQUE (username))"
 })
-class UserSearchSqliteTest {
+public class UserSearchSqliteTest {
 
     private static final String DATABASE_URL =
             "jdbc:sqlite:file:user-search-" + UUID.randomUUID() + "?mode=memory&cache=shared";

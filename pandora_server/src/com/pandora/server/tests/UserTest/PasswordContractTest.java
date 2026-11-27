@@ -18,7 +18,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * <p>这些断言直接落在 {@code UserRepository} 的默认方法上 —— 也就是生产
  * 代码里那条唯一入口，不是另写的替身逻辑。
  */
-class PasswordContractTest {
+public class PasswordContractTest {
 
     private final InMemoryUserRepository repository = new InMemoryUserRepository();
 

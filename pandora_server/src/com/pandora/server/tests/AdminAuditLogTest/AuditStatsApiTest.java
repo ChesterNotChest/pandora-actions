@@ -35,6 +35,7 @@ import static org.mockito.Mockito.doThrow;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+import com.pandora.server.schema.Role;
 
 /**
  * 统计 API：管理员窗口、列表筛选隔离、响应字段与非管理员拒绝。
@@ -44,7 +45,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @ActiveProfiles("test")
 @Import({ModuleTestConfiguration.class, AuditStatsApiTest.FixedClockConfig.class})
 @EnabledIfEnvironmentVariable(named = "PANDORA_MYSQL_TEST", matches = "true")
-class AuditStatsApiTest {
+public class AuditStatsApiTest {
 
     @TestConfiguration(proxyBeanMethods = false)
     static class FixedClockConfig {

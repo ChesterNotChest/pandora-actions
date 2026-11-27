@@ -19,6 +19,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
+import com.pandora.server.services.RolePermissionModule.PermissionEvaluator;
 
 @Service
 @Transactional(readOnly = true)

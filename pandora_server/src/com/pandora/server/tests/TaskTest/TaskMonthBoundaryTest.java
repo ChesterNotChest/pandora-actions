@@ -14,7 +14,7 @@ import static com.pandora.server.tests.TaskTest.TaskFixture.员工;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
 /** 完成率的自然月归属按业务固定偏移换算，而不是 UTC 月界。 */
-class TaskMonthBoundaryTest {
+public class TaskMonthBoundaryTest {
 
     private final TaskFixture fixture = new TaskFixture();
 

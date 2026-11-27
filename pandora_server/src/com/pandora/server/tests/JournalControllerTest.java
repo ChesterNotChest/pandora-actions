@@ -9,7 +9,7 @@ import com.pandora.server.requests.PageResult;
 import com.pandora.server.schema.Role;
 import com.pandora.server.services.JournalReader;
 import com.pandora.server.services.JournalService;
-import com.pandora.server.services.PermissionEvaluator.UserFact;
+import com.pandora.server.services.RolePermissionModule.PermissionEvaluator.UserFact;
 import com.pandora.server.services.PermissionService;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -26,12 +26,13 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+import com.pandora.server.services.RolePermissionModule.PermissionEvaluator;
 
 /**
  * 日志保存的 HTTP 契约：保存成功固定 200，报告只是 background generation 状态。
  */
 @WebMvcTest(controllers = JournalController.class)
-class JournalControllerTest {
+public class JournalControllerTest {
 
     private static final LocalDate DAY = LocalDate.of(2026, 10, 20);
 

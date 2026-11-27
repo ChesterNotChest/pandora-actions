@@ -22,13 +22,14 @@ import java.util.List;
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.*;
+import com.pandora.server.schema.TaskStatus;
 
 @SpringBootTest(properties = "spring.jpa.properties.hibernate.session_factory.statement_inspector="
         + "com.pandora.server.tests.SqlCaptureStatementInspector")
 @ActiveProfiles("test")
 @Import(ModuleTestConfiguration.class)
 @EnabledIfEnvironmentVariable(named = "PANDORA_MYSQL_TEST", matches = "true")
-class LiteralKeywordMysqlTest {
+public class LiteralKeywordMysqlTest {
     @Autowired TaskService tasks;
     @Autowired UserRepository people;
     @Autowired ModuleTestConfiguration.TestUsers users;
