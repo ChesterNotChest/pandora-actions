@@ -31,19 +31,19 @@ void main() {
       findsOneWidget,
       reason: '每日事项读取挂起时月历网格仍应可见',
     );
-    expect(find.byKey(DailyPlansKeys.status), findsOneWidget);
-    expect(find.text('正在读取本月每日事项…'), findsOneWidget);
+    expect(find.byKey(DailyPlansKeys.status), findsNothing);
+    expect(find.text('正在读取本月每日事项…'), findsNothing);
     expect(
       find.byType(CircularProgressIndicator),
-      findsOneWidget,
-      reason: '唯一的进度指示器应属于每日事项轻量状态',
+      findsNothing,
+      reason: '每日事项读取不叠加加载浮层',
     );
     expect(
       find.descendant(
         of: find.byKey(DailyPlansKeys.status),
         matching: find.byType(CircularProgressIndicator),
       ),
-      findsOneWidget,
+      findsNothing,
     );
     expect(tester.takeException(), isNull);
 
@@ -78,8 +78,8 @@ void main() {
     expect(find.byKey(DailyPlansKeys.bar(2)), findsOneWidget);
     expect(find.byKey(DailyPlansKeys.bar(3)), findsNothing);
     expect(find.text('+1'), findsOneWidget);
-    expect(find.byKey(DailyPlansKeys.status), findsOneWidget);
-    expect(find.text('正在刷新本月每日事项…'), findsOneWidget);
+    expect(find.byKey(DailyPlansKeys.status), findsNothing);
+    expect(find.text('正在刷新本月每日事项…'), findsNothing);
     expect(find.byType(HomeSummaryStrip), findsOneWidget);
     expect(find.byType(HomeGreetingHeader), findsOneWidget);
     expect(find.byKey(FieldHomePage.notificationBellKey), findsOneWidget);
@@ -87,15 +87,15 @@ void main() {
     expect(find.byKey(CalendarKeys.monthGrid), findsOneWidget);
     expect(
       find.byType(CircularProgressIndicator),
-      findsOneWidget,
-      reason: '刷新中唯一的进度指示器应属于每日事项区域，而不是整页加载',
+      findsNothing,
+      reason: '刷新保留原内容且不叠加加载浮层',
     );
     expect(
       find.descendant(
         of: find.byKey(DailyPlansKeys.status),
         matching: find.byType(CircularProgressIndicator),
       ),
-      findsOneWidget,
+      findsNothing,
     );
     expect(tester.takeException(), isNull);
 

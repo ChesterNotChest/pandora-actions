@@ -209,13 +209,13 @@ void main() {
       repository: repository,
       size: const Size(390, 844),
     );
-    expect(find.text('正在读取本月任务…'), findsOneWidget);
+    expect(find.text('正在读取本月任务…'), findsNothing);
 
     await tester.drag(find.byKey(swipeKey), const Offset(0, -700));
     await settle(tester);
 
     expect(find.text(AppDate.month(october)), findsOneWidget);
-    expect(find.text('正在读取本月任务…'), findsOneWidget);
+    expect(find.text('正在读取本月任务…'), findsNothing);
     expect(find.text('十月任务'), findsNothing);
 
     repository.gate = null;

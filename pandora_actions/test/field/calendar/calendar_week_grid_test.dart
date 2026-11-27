@@ -289,7 +289,7 @@ void main() {
       for (final DateTime value in CalendarDateMath.weekDays(day)) {
         expect(find.byKey(CalendarKeys.weekDayHeader(value)), findsOneWidget);
       }
-      expect(find.textContaining('正在读取本周任务'), findsOneWidget);
+      expect(find.textContaining('正在读取本周任务'), findsNothing);
 
       repository.gate!.complete();
       repository.gate = null;

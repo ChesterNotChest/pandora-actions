@@ -6,12 +6,17 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pandora_actions/core/theme/app_theme.dart';
 import 'package:pandora_actions/core/ui/paper_ui.dart';
+import 'package:pandora_actions/field/api/field_data_sources.dart';
+import 'package:pandora_actions/field/features/annotations/annotation_repository.dart';
+import 'package:pandora_actions/field/features/annotations/annotation_sections.dart';
 import 'package:pandora_actions/field/features/task_detail/task_detail_body.dart';
 import 'package:pandora_actions/field/features/task_detail/task_detail_models.dart';
 import 'package:pandora_actions/field/features/task_detail/task_detail_repository.dart';
+import 'package:pandora_actions/field/navigation/field_page_dependencies.dart';
 import 'package:pandora_actions/field/navigation/field_page_visibility.dart';
 import 'package:pandora_actions/field/pages/field_task_detail_page.dart';
 
+import '../people_entry_support.dart';
 import 'fakes.dart';
 
 /// 按字段标签定位输入框（PaperTextField 的 label 是字段的可访问名称）。
@@ -23,6 +28,13 @@ Future<void> drainSnackBar(WidgetTester tester) async {
   await tester.pump(const Duration(seconds: 5));
   await tester.pumpAndSettle();
 }
+
+/// 标签胶囊使用 Text.rich，按纯文本匹配其内容。
+Finder _textContaining(String text) => find.byWidgetPredicate((Widget widget) {
+  if (widget is! Text) return false;
+  final String plain = widget.data ?? widget.textSpan?.toPlainText() ?? '';
+  return plain.contains(text);
+});
 
 Future<void> _stepTimeWheel(WidgetTester tester, String part, int steps) async {
   final rect = tester.getRect(find.byKey(Key('paper-date-time-picker-$part')));
@@ -83,35 +95,64 @@ Future<void> pumpPage(
   TaskDetailSource source = TaskDetailSource.unknown,
   VoidCallback? onBack,
   bool tallViewport = true,
+  double viewportWidth = 1000,
+  AnnotationRepository? annotations,
 }) async {
   if (tallViewport) {
     // 详情页比默认 600 逻辑像素的测试窗口高。默认窗口下 ListView 只构建首屏可见的
     // 卡片，靠后的区块（关联人、时间、可执行的操作）根本不在树上 —— 断言会把
     // 「还没滚动到」误判成「页面没渲染」。内容断言用一个够高的窗口让整页一次可见；
     // 小屏下「滚动即可到达」由专门的用例覆盖。
-    tester.view.physicalSize = const Size(1000, 2400);
+    tester.view.physicalSize = Size(viewportWidth, 2400);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
   }
   final FieldPageVisibilityController controller =
       FieldPageVisibilityController();
+  final Widget page = FieldPageScope(
+    controller: controller,
+    isVisible: true,
+    child: TaskDetailBody(
+      taskId: 't1',
+      repository: repository,
+      assigneeDirectory: directory ?? FakeAssigneeDirectory(),
+      source: source,
+      onBack: onBack,
+    ),
+  );
   await tester.pumpWidget(
     MaterialApp(
       theme: AppTheme.light(),
-      home: FieldPageScope(
-        controller: controller,
-        isVisible: true,
-        child: TaskDetailBody(
-          taskId: 't1',
-          repository: repository,
-          assigneeDirectory: directory ?? FakeAssigneeDirectory(),
-          source: source,
-          onBack: onBack,
-        ),
-      ),
+      home: annotations == null
+          ? page
+          : FieldPageDependenciesScope(
+              dependencies: FieldPageDependencies(
+                dataSources: _taskSources(repository, annotations),
+              ),
+              child: page,
+            ),
     ),
   );
   await tester.pumpAndSettle();
+}
+
+FieldDataSources _taskSources(
+  TaskDetailRepository tasks,
+  AnnotationRepository annotations,
+) {
+  final FieldDataSources base = FieldDataSources.fromApi(NoCallFieldApi());
+  return FieldDataSources(
+    homeRepository: base.homeRepository,
+    taskOverviewRepository: base.taskOverviewRepository,
+    calendarRepository: base.calendarRepository,
+    journalRepository: base.journalRepository,
+    personalTopTasksRepository: base.personalTopTasksRepository,
+    taskDetailRepository: tasks,
+    assigneeDirectory: FakeAssigneeDirectory(),
+    aiRepository: base.aiRepository,
+    profileRepository: base.profileRepository,
+    annotationRepository: annotations,
+  );
 }
 
 void main() {
@@ -124,13 +165,206 @@ void main() {
       ),
     );
     await pumpPage(tester, repository: repo);
-    expect(find.text('创建者：历史创建人'), findsOneWidget);
-    expect(find.text('任务负责人：新负责人'), findsOneWidget);
+    expect(find.text('创建人'), findsOneWidget);
+    expect(find.text('负责人'), findsOneWidget);
+    expect(find.text('历史创建人'), findsOneWidget);
+    expect(find.text('新负责人'), findsOneWidget);
+    expect(find.text('创建者：历史创建人'), findsNothing);
+    expect(find.text('任务负责人：新负责人'), findsNothing);
     expect(find.text('所属部门：10'), findsOneWidget);
     expect(find.text('编辑任务'), findsNothing);
     expect(find.text('申请验收'), findsNothing);
     expect(find.text('转交负责人'), findsNothing);
     expect(tester.takeException(), isNull);
+  });
+
+  group('身份双卡与标签动作紧凑布局', () {
+    testWidgets('identity cards precede assignees', (tester) async {
+      const TaskPerson creator = TaskPerson(
+        id: 'creator-long',
+        name: '欧阳历史创建人长姓名',
+      );
+      const TaskPerson responsible = TaskPerson(
+        id: 'responsible-long',
+        name: '司马当前负责人长姓名',
+      );
+      final FakeTaskDetailRepository repository = FakeTaskDetailRepository(
+        view: buildView(creator: creator, responsible: responsible),
+      );
+
+      await pumpPage(tester, repository: repository, viewportWidth: 320);
+
+      final Finder creatorCard = find.byKey(const Key('task-identity-creator'));
+      final Finder responsibleCard = find.byKey(
+        const Key('task-identity-responsible'),
+      );
+      final Finder assigneesCard = find.byKey(const Key('task-assignees-card'));
+      expect(creatorCard, findsOneWidget);
+      expect(responsibleCard, findsOneWidget);
+      expect(assigneesCard, findsOneWidget);
+      expect(
+        find.descendant(of: creatorCard, matching: find.text('创建人')),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(of: responsibleCard, matching: find.text('负责人')),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(of: creatorCard, matching: find.text(creator.name)),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(
+          of: responsibleCard,
+          matching: find.text(responsible.name),
+        ),
+        findsOneWidget,
+      );
+
+      final Rect creatorRect = tester.getRect(creatorCard);
+      final Rect responsibleRect = tester.getRect(responsibleCard);
+      expect(creatorRect.center.dy, closeTo(responsibleRect.center.dy, 1));
+      expect(creatorRect.right, lessThanOrEqualTo(responsibleRect.left));
+      final double assigneesTop = tester.getTopLeft(assigneesCard).dy;
+      expect(creatorRect.bottom, lessThan(assigneesTop));
+      expect(responsibleRect.bottom, lessThan(assigneesTop));
+      expect(find.text('转交负责人'), findsNothing);
+      expect(find.textContaining('转交'), findsNothing);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('tags and available actions share one card', (tester) async {
+      final FakeTaskDetailRepository repository = FakeTaskDetailRepository(
+        view: buildView(
+          id: '1',
+          status: TaskStatus.ongoing,
+          viewerRole: TaskViewerRole.responsible,
+        ),
+      );
+      final _PageAnnotations annotations = _PageAnnotations(
+        selectedTags: const <TagLabel>[TagLabel(1, '客户交付', '#112233')],
+      );
+
+      await pumpPage(tester, repository: repository, annotations: annotations);
+
+      final Finder card = find.byKey(const Key('task-tags-actions-card'));
+      expect(card, findsOneWidget);
+      expect(
+        find.descendant(of: card, matching: find.byType(TargetTagSection)),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(of: card, matching: _textContaining('客户交付')),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(of: card, matching: find.text('选择标签')),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(of: card, matching: find.text('编辑任务')),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(of: card, matching: find.text('申请验收')),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(of: card, matching: find.text('操作')),
+        findsNothing,
+      );
+      expect(find.byKey(const Key('task-action-accept')), findsNothing);
+      expect(find.byKey(const Key('task-action-reject')), findsNothing);
+
+      final PaperButton edit = tester.widget<PaperButton>(
+        find.byKey(const Key('task-action-edit')),
+      );
+      final PaperButton review = tester.widget<PaperButton>(
+        find.byKey(const Key('task-action-review')),
+      );
+      expect(edit.cartoon, isTrue);
+      expect(edit.variant, PaperButtonVariant.secondary);
+      expect(review.cartoon, isTrue);
+      expect(review.variant, PaperButtonVariant.primary);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('read-only task retains tags without action placeholders', (
+      tester,
+    ) async {
+      final List<({TaskStatus status, TaskViewerRole role})> cases =
+          <({TaskStatus status, TaskViewerRole role})>[
+            (status: TaskStatus.closed, role: TaskViewerRole.responsible),
+            (status: TaskStatus.ongoing, role: TaskViewerRole.other),
+          ];
+
+      for (final ({TaskStatus status, TaskViewerRole role}) item in cases) {
+        final FakeTaskDetailRepository repository = FakeTaskDetailRepository(
+          view: buildView(
+            id: '1',
+            name: '只读任务-${item.status.name}-${item.role.name}',
+            status: item.status,
+            viewerRole: item.role,
+            creator: const TaskPerson(id: 'read-creator', name: '只读创建人'),
+            responsible: const TaskPerson(id: 'read-owner', name: '只读负责人'),
+          ),
+        );
+        final _PageAnnotations annotations = _PageAnnotations(
+          selectedTags: const <TagLabel>[TagLabel(2, '只读标签', '#335577')],
+        );
+
+        await pumpPage(
+          tester,
+          repository: repository,
+          annotations: annotations,
+        );
+
+        expect(find.byKey(const Key('task-identity-creator')), findsOneWidget);
+        expect(
+          find.byKey(const Key('task-identity-responsible')),
+          findsOneWidget,
+        );
+        expect(find.text('只读创建人'), findsOneWidget);
+        expect(find.text('只读负责人'), findsOneWidget);
+        expect(find.text('只读'), findsNothing);
+
+        final Finder card = find.byKey(const Key('task-tags-actions-card'));
+        expect(card, findsOneWidget);
+        expect(
+          find.descendant(of: card, matching: find.byType(TargetTagSection)),
+          findsOneWidget,
+        );
+        expect(
+          find.descendant(of: card, matching: _textContaining('只读标签')),
+          findsOneWidget,
+        );
+        expect(
+          find.descendant(of: card, matching: find.byType(PaperButton)),
+          findsNothing,
+        );
+        expect(
+          find.descendant(of: card, matching: find.text('选择标签')),
+          findsNothing,
+        );
+        expect(
+          find.descendant(of: card, matching: find.byType(PaperIconButton)),
+          findsNothing,
+        );
+        expect(
+          find.descendant(of: card, matching: find.text('操作')),
+          findsNothing,
+        );
+        expect(find.text('编辑任务'), findsNothing);
+        expect(find.text('申请验收'), findsNothing);
+        expect(find.text('接受'), findsNothing);
+        expect(find.text('驳回'), findsNothing);
+        expect(find.text('修改并重新提交'), findsNothing);
+        expect(find.text('转交负责人'), findsNothing);
+        expect(find.textContaining('暂无可用操作'), findsNothing);
+        expect(tester.takeException(), isNull);
+      }
+    });
   });
 
   testWidgets('拖动进入详情后表单预填目标日期且返回确认放弃', (tester) async {
@@ -1443,4 +1677,59 @@ void main() {
     expect(find.text('没有查看权限'), findsNothing);
     expect(find.textContaining('无权限'), findsNothing);
   });
+}
+
+class _PageAnnotations implements AnnotationRepository {
+  _PageAnnotations({this.selectedTags = const <TagLabel>[]});
+
+  List<TagLabel> selectedTags;
+
+  @override
+  Future<AnnotationPage<TargetComment>> comments(
+    AnnotationTarget type,
+    int id,
+    int page,
+  ) async => const AnnotationPage<TargetComment>(<TargetComment>[], true);
+
+  @override
+  Future<TargetComment> publish(AnnotationTarget type, int id, String body) =>
+      throw UnimplementedError('layout test does not publish comments');
+
+  @override
+  Future<AnnotationPage<TagLabel>> tags(int page) async =>
+      AnnotationPage<TagLabel>(selectedTags, true);
+
+  @override
+  Future<List<TagLabel>> selected(AnnotationTarget type, int id) async =>
+      List<TagLabel>.unmodifiable(selectedTags);
+
+  @override
+  Future<bool> editable(AnnotationTarget type, int id) async => true;
+
+  @override
+  Future<List<TagLabel>> mark(
+    AnnotationTarget type,
+    int id,
+    int tag,
+    bool add,
+  ) async {
+    if (add) {
+      final TagLabel label = TagLabel(tag, '标签 $tag', '#445566');
+      if (!selectedTags.any((TagLabel item) => item.id == tag)) {
+        selectedTags = <TagLabel>[...selectedTags, label];
+      }
+    } else {
+      selectedTags = selectedTags
+          .where((TagLabel item) => item.id != tag)
+          .toList(growable: false);
+    }
+    return List<TagLabel>.unmodifiable(selectedTags);
+  }
+
+  @override
+  Future<TagLabel> saveTag(int? id, String name, String hex) =>
+      throw UnimplementedError('layout test does not create tags');
+
+  @override
+  Future<void> deleteTag(int id) async {}
 }

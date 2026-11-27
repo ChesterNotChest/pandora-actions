@@ -22,7 +22,7 @@ void main() {
     repo.gate = gate;
     await pumpCalendarPage(tester, repository: repo);
     await tester.pump();
-    expect(find.text('正在读取本月任务…'), findsOneWidget);
+    expect(find.text('正在读取本月任务…'), findsNothing);
     gate.complete();
     await tester.pump(const Duration(milliseconds: 350));
     await tester.pump(const Duration(milliseconds: 350));

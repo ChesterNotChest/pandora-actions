@@ -385,6 +385,7 @@ class TargetTagSection extends StatefulWidget {
     this.refreshToken,
     this.onChanged,
     this.allowEditing = true,
+    this.embedded = false,
   });
   final AnnotationTarget type;
   final int targetId;
@@ -397,6 +398,12 @@ class TargetTagSection extends StatefulWidget {
   /// 服务端返回的编辑资格仍是最终判据；本标记只能再收紧，不能放宽：日志全文
   /// 对历史或他人的日志传 false，即使旧服务端误报 editable=true 也不出现入口。
   final bool allowEditing;
+
+  /// 嵌入宿主卡片时只返回标签内容，不再套一层 [PaperCard]。
+  ///
+  /// 标签自身的加载、编辑资格、保存与错误恢复逻辑保持不变；默认 `false`
+  /// 维持所有既有调用点的独立卡片外观。
+  final bool embedded;
   @override
   State<TargetTagSection> createState() => _TargetTagSectionState();
 }
@@ -515,80 +522,78 @@ class _TargetTagSectionState extends State<TargetTagSection> {
   @override
   Widget build(BuildContext context) {
     if (_repository == null) return const SizedBox.shrink();
-    return PaperCard(
-      padding: EdgeInsets.zero,
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+    final Widget content = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
           children: [
-            Row(
-              children: [
-                const Expanded(child: Text('标签')),
-                if (_editable && widget.type == AnnotationTarget.journal)
-                  PaperIconButton(
-                    glyph: PaperGlyph.plus,
-                    semanticLabel: '添加标签',
-                    label: '添加',
-                    tooltip: '添加标签',
-                    onPressed: _busy ? null : _choose,
-                  ),
-              ],
-            ),
-            if (!_busy && _error == null && _selected.isEmpty)
-              const Text('暂无标签'),
-            if (widget.type == AnnotationTarget.journal)
-              LayoutBuilder(
-                builder: (context, constraints) {
-                  final width = (constraints.maxWidth - 8) / 2;
-                  return Wrap(
-                    spacing: 8,
-                    runSpacing: 8,
-                    children: [
-                      for (final tag in _selected) _journalTagChip(tag, width),
-                    ],
-                  );
-                },
-              )
-            else
-              Wrap(
-                spacing: 8,
-                children: [
-                  for (final tag in _selected)
-                    Row(
-                      mainAxisSize: MainAxisSize.min,
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Flexible(child: TagLabels(tags: [tag])),
-                        if (_editable)
-                          PaperIconButton(
-                            glyph: PaperGlyph.remove,
-                            semanticLabel: '移除标签 ${tag.content}',
-                            label: '移除',
-                            tooltip: '移除标签 ${tag.content}',
-                            size: 18,
-                            hitSize: 40,
-                            enabled: !_busy,
-                            onPressed: () => _mark(tag, false),
-                          ),
-                      ],
-                    ),
-                ],
-              ),
-            if (_error != null) Text(_error!),
-            if (_editable && widget.type != AnnotationTarget.journal)
-              TextButton(
+            const Expanded(child: Text('标签')),
+            if (_editable && widget.type == AnnotationTarget.journal)
+              PaperIconButton(
+                glyph: PaperGlyph.plus,
+                semanticLabel: '添加标签',
+                label: '添加',
+                tooltip: '添加标签',
                 onPressed: _busy ? null : _choose,
-                child: const Text('选择标签'),
-              ),
-            if (_error != null)
-              TextButton(
-                onPressed: _busy ? null : _load,
-                child: const Text('重新读取标签'),
               ),
           ],
         ),
-      ),
+        if (!_busy && _error == null && _selected.isEmpty) const Text('暂无标签'),
+        if (widget.type == AnnotationTarget.journal)
+          LayoutBuilder(
+            builder: (context, constraints) {
+              final width = (constraints.maxWidth - 8) / 2;
+              return Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  for (final tag in _selected) _journalTagChip(tag, width),
+                ],
+              );
+            },
+          )
+        else
+          Wrap(
+            spacing: 8,
+            children: [
+              for (final tag in _selected)
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Flexible(child: TagLabels(tags: [tag])),
+                    if (_editable)
+                      PaperIconButton(
+                        glyph: PaperGlyph.remove,
+                        semanticLabel: '移除标签 ${tag.content}',
+                        label: '移除',
+                        tooltip: '移除标签 ${tag.content}',
+                        size: 18,
+                        hitSize: 40,
+                        enabled: !_busy,
+                        onPressed: () => _mark(tag, false),
+                      ),
+                  ],
+                ),
+            ],
+          ),
+        if (_error != null) Text(_error!),
+        if (_editable && widget.type != AnnotationTarget.journal)
+          TextButton(
+            onPressed: _busy ? null : _choose,
+            child: const Text('选择标签'),
+          ),
+        if (_error != null)
+          TextButton(
+            onPressed: _busy ? null : _load,
+            child: const Text('重新读取标签'),
+          ),
+      ],
+    );
+    if (widget.embedded) return content;
+    return PaperCard(
+      padding: EdgeInsets.zero,
+      child: Padding(padding: const EdgeInsets.all(16), child: content),
     );
   }
 

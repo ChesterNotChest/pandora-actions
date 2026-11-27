@@ -228,8 +228,7 @@ class CalendarWeekViewState extends State<CalendarWeekView> {
                   phase: widget.phase,
                   failure: widget.failure,
                   truncated: widget.truncated,
-                  loadingLabel: '正在读取本周任务…',
-                  refreshingLabel: '正在刷新本周任务…',
+
                   onRetry: widget.onRetry,
                 ),
               ),

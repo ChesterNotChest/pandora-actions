@@ -6,21 +6,14 @@ import 'calendar_controller.dart';
 import 'calendar_metrics.dart';
 import 'calendar_repository.dart';
 
-/// 日历数据状态 —— 以**浮层**呈现，不再用固定高度的空条占据版面。
-///
-/// 月视图在首取加载中与取数失败时仍按整月七列网格平铺：状态浮层叠在网格之上，
-/// 不压缩网格高度，也不改变日期格位置；数据到达或被重试成功后浮层消失，
-/// 网格不重排。失败浮层给出可识别的文字与**数据区重试**入口（页眉不放刷新）。
-///
-/// 没有需要呈现的状态（加载完成、未截断）时返回零尺寸，页面自然收起空位。
+/// 日历失败、权限与截断提示；读取和刷新不叠加加载浮层。
+/// 网格及已有内容保持原位，失败重试不改变日期格位置。
 class CalendarStatusStrip extends StatelessWidget {
   const CalendarStatusStrip({
     super.key,
     required this.phase,
     this.failure,
     this.truncated = false,
-    this.loadingLabel = '正在读取…',
-    this.refreshingLabel = '正在刷新…',
     this.truncatedLabel = '任务较多，未全部载入，可进入周或日视图继续查看',
     this.failedMessage,
     this.deniedMessage,
@@ -33,8 +26,6 @@ class CalendarStatusStrip extends StatelessWidget {
   /// 达到取数上限仍未到页尾 —— 如实说明，不假装完整。
   final bool truncated;
 
-  final String loadingLabel;
-  final String refreshingLabel;
   final String truncatedLabel;
 
   /// 可选状态文案覆盖；每日事项使用自己的领域文案时不出现“任务”。
@@ -50,18 +41,7 @@ class CalendarStatusStrip extends StatelessWidget {
 
     final Widget? content = switch (phase) {
       CalendarPagePhase.idle => null,
-      CalendarPagePhase.loading => _progress(
-        colors,
-        text,
-        loadingLabel,
-        compact: true,
-      ),
-      CalendarPagePhase.refreshing => _progress(
-        colors,
-        text,
-        refreshingLabel,
-        compact: true,
-      ),
+      CalendarPagePhase.loading || CalendarPagePhase.refreshing => null,
       CalendarPagePhase.failed ||
       CalendarPagePhase.denied => _failureRow(colors, text),
       CalendarPagePhase.ready =>
@@ -114,33 +94,6 @@ class CalendarStatusStrip extends StatelessWidget {
             child: content,
           ),
         ),
-      ),
-    );
-  }
-
-  Widget _progress(
-    AppColors colors,
-    AppTextStyles text,
-    String label, {
-    required bool compact,
-  }) {
-    return Semantics(
-      liveRegion: true,
-      label: label,
-      child: Row(
-        mainAxisSize: compact ? MainAxisSize.min : MainAxisSize.max,
-        children: <Widget>[
-          SizedBox(
-            width: AppSpace.md,
-            height: AppSpace.md,
-            child: CircularProgressIndicator(
-              strokeWidth: AppStroke.strong,
-              color: colors.ink,
-            ),
-          ),
-          const SizedBox(width: AppSpace.iconText),
-          Flexible(child: Text(label, style: text.dense)),
-        ],
       ),
     );
   }

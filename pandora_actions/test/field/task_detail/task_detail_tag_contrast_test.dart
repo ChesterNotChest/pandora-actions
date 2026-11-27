@@ -15,7 +15,7 @@ double _contrast(Color a, Color b) {
 }
 
 void main() {
-  testWidgets('任务详情标题卡按首标签最终底色取可读标题与创建者 浅/深', (tester) async {
+  testWidgets('任务详情标题卡按首标签最终底色取可读标题，身份卡保留创建者 浅/深', (tester) async {
     tester.view.physicalSize = const Size(1000, 2400);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
@@ -73,11 +73,23 @@ void main() {
         greaterThanOrEqualTo(4.5),
         reason: '$brightness 标题卡名称',
       );
-      final Text creator = tester.widget<Text>(find.text('创建者：张一'));
       expect(
-        _contrast(creator.style!.color!, fill),
+        find.descendant(of: cardFinder, matching: find.text('创建者：张一')),
+        findsNothing,
+        reason: '$brightness 标题卡不再重复人员字段',
+      );
+      final Finder creatorCard = find.byKey(const Key('task-identity-creator'));
+      expect(creatorCard, findsOneWidget);
+      final Text creator = tester.widget<Text>(
+        find.descendant(of: creatorCard, matching: find.text('张一')),
+      );
+      final Color identityFill = brightness == Brightness.dark
+          ? CheerfulTheme.darkColors.surface
+          : CheerfulTheme.lightColors.surface;
+      expect(
+        _contrast(creator.style!.color!, identityFill),
         greaterThanOrEqualTo(4.5),
-        reason: '$brightness 标题卡创建者',
+        reason: '$brightness 身份卡创建者',
       );
     }
     expect(tester.takeException(), isNull);
