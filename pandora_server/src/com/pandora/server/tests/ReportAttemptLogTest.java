@@ -17,6 +17,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import com.pandora.server.requests.AIReportDtos;
 
 /**
  * 持久化最近尝试、ticket 顺序与受限重试资格。
@@ -24,7 +25,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
  * <p>使用 {@link InMemoryAIReportAttemptRepository} 表达真实仓储的令牌条件写入；
  * 重启语义通过「同一仓储、新门面实例」验证，记录不会随进程内对象消失。
  */
-class ReportAttemptLogTest {
+public class ReportAttemptLogTest {
 
     private static final LocalDate DAY = LocalDate.of(2026, 10, 19);
     private static final long HOLDER = 7L;

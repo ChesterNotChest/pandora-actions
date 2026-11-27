@@ -54,7 +54,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @ActiveProfiles("test")
 @Import({ModuleTestConfiguration.class, AuditLogApiTest.FixedClockConfig.class})
 @EnabledIfEnvironmentVariable(named = "PANDORA_MYSQL_TEST", matches = "true")
-class AuditLogApiTest {
+public class AuditLogApiTest {
 
     @TestConfiguration(proxyBeanMethods = false)
     static class FixedClockConfig {

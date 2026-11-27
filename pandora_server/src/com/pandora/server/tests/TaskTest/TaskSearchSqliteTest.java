@@ -4,7 +4,7 @@ import com.pandora.server.tests.*;
 
 import com.pandora.server.services.TaskModule.TaskKeywordMatcher;
 
-import com.pandora.server.repositories.RolePermissionRepository;
+import com.pandora.server.repositories.RolePermissionRepository.RolePermissionRepository;
 import com.pandora.server.repositories.TaskRepository.TaskRepository;
 import com.pandora.server.repositories.TaskUserRepository.TaskUserRepository;
 import com.pandora.server.requests.TaskListRow;
@@ -15,9 +15,9 @@ import com.pandora.server.schema.Role;
 import com.pandora.server.schema.TaskStatus;
 import com.pandora.server.schema.TaskUser;
 import com.pandora.server.services.UserModule.UserFactsPort;
-import com.pandora.server.services.OrganizationHierarchy;
+import com.pandora.server.services.RolePermissionModule.OrganizationHierarchy;
 import com.pandora.server.services.PermissionService;
-import com.pandora.server.services.ServicePermissionCriteria;
+import com.pandora.server.services.RolePermissionModule.ServicePermissionCriteria;
 import com.pandora.server.services.TaskModule.TaskPermission;
 import com.pandora.server.services.TaskModule.TaskReviewerResolver;
 import jakarta.persistence.EntityManager;
@@ -46,6 +46,8 @@ import java.util.UUID;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import com.pandora.server.tests.RolePermissionTest.FakePermissionCriteria;
+import com.pandora.server.requests.TaskSearchPerson;
 
 /**
  * 任务集合 JPQL 的真实 SQLite 执行：关键词、状态、日期、分页、目标人员、
@@ -90,7 +92,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
                 + "user_id BIGINT NOT NULL, display_order INTEGER, disabled BOOLEAN NOT NULL DEFAULT 0, "
                 + "UNIQUE (task_id, user_id), UNIQUE (user_id, display_order))"
 })
-class TaskSearchSqliteTest {
+public class TaskSearchSqliteTest {
 
     private static final String DATABASE_URL =
             "jdbc:sqlite:file:task-search-" + UUID.randomUUID() + "?mode=memory&cache=shared";

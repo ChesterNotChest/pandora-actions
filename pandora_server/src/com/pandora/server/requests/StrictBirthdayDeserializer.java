@@ -8,6 +8,7 @@ import tools.jackson.databind.ValueDeserializer;
 
 import java.time.LocalDate;
 import java.time.format.DateTimeParseException;
+import com.pandora.server.controller.GlobalExceptionHandler;
 
 /**
  * 生日的 JSON 形状：缺省或 {@code null} 表示「保持原值」，其余只接受 ISO-8601 日期。

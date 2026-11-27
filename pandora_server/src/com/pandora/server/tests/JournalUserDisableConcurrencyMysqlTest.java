@@ -11,7 +11,7 @@ import com.pandora.server.schema.Role;
 import com.pandora.server.services.BusinessDate;
 import com.pandora.server.services.BusinessException;
 import com.pandora.server.services.JournalWriter;
-import com.pandora.server.services.PermissionEvaluator.UserFact;
+import com.pandora.server.services.RolePermissionModule.PermissionEvaluator.UserFact;
 import com.pandora.server.services.UserService;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
@@ -35,6 +35,7 @@ import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 
 import static org.junit.jupiter.api.Assertions.*;
+import com.pandora.server.services.RolePermissionModule.PermissionEvaluator;
 
 /**
  * 真实 MySQL 回归：日志请求在等创建人用户锁期间，另一事务把该创建人停用；
@@ -47,7 +48,7 @@ import static org.junit.jupiter.api.Assertions.*;
 @ActiveProfiles("test")
 @Import(JournalUserDisableConcurrencyMysqlTest.BlockingLockConfig.class)
 @EnabledIfEnvironmentVariable(named = "PANDORA_MYSQL_TEST", matches = "true")
-class JournalUserDisableConcurrencyMysqlTest {
+public class JournalUserDisableConcurrencyMysqlTest {
 
     @Autowired JournalWriter writer;
     @Autowired UserService userService;

@@ -29,6 +29,7 @@ import java.time.ZoneOffset;
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.*;
+import com.pandora.server.services.UserService;
 
 /** No test-level transaction: assertions observe committed state after service proxies return. */
 @SpringBootTest(properties = {"spring.config.import=", "pandora.auth.session-seconds=60",
@@ -36,7 +37,7 @@ import static org.junit.jupiter.api.Assertions.*;
 @ActiveProfiles("test")
 @EnabledIfEnvironmentVariable(named = "PANDORA_MYSQL_TEST", matches = "true")
 @Import(RefreshTransactionMysqlTest.FixedClock.class)
-class RefreshTransactionMysqlTest {
+public class RefreshTransactionMysqlTest {
     private static final Instant NOW = Instant.parse("2026-11-17T00:00:00Z");
     @Autowired AuthService auth;
     @Autowired AuthSessionService sessions;

@@ -29,7 +29,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * <p>备选源来自 holiday-calendar@1.5.0 的 2026/2027 CN 数据；日期和放假/补班
  * 类型必须与已核对公告的主快照一致。测试不访问网络，只读 classpath 快照。
  */
-class HolidayCalendarFallbackSnapshotTest {
+public class HolidayCalendarFallbackSnapshotTest {
 
     private static final Clock CLOCK =
             Clock.fixed(Instant.parse("2026-11-07T00:00:00Z"), ZoneOffset.UTC);

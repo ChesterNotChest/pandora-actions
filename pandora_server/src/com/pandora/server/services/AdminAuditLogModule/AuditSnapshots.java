@@ -4,13 +4,13 @@ import com.pandora.server.schema.Comment;
 import com.pandora.server.schema.Department;
 import com.pandora.server.schema.Goal;
 import com.pandora.server.schema.Journal;
-import com.pandora.server.schema.Tag;
 import com.pandora.server.schema.Task;
 import com.pandora.server.schema.Team;
 import com.pandora.server.schema.User;
 
 import java.time.Instant;
 import java.time.LocalDate;
+import com.pandora.server.schema.Tag;
 
 /**
  * 把业务对象投影成系统日志的操作前/操作后快照。

@@ -37,7 +37,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 @ActiveProfiles("test")
 @EnabledIfEnvironmentVariable(named = "PANDORA_MYSQL_TEST", matches = "true")
 @Import(ModuleTestConfiguration.class)
-class TaskInitialTagMysqlTest {
+public class TaskInitialTagMysqlTest {
 
     @Autowired TaskService tasks;
     @Autowired TagService tags;

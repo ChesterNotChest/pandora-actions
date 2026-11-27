@@ -4,11 +4,13 @@ package com.pandora.server.services;
 
 import com.pandora.server.services.UserModule.UserFactsPort;
 import com.pandora.server.services.UserModule.CurrentActorPort;
-import com.pandora.server.repositories.RolePermissionRepository;
+import com.pandora.server.repositories.RolePermissionRepository.RolePermissionRepository;
 import com.pandora.server.ports.*;
 import com.pandora.server.schema.*;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import com.pandora.server.services.RolePermissionModule.PermissionEvaluator;
+import com.pandora.server.services.RolePermissionModule.PermissionRule;
 
 @Service
 @Transactional(readOnly = true)

@@ -2,10 +2,11 @@ package com.pandora.server.services.TaskModule;
 
 import com.pandora.server.services.*;
 
-import com.pandora.server.repositories.DepartmentRepository;
+import com.pandora.server.repositories.DepartmentRepository.DepartmentRepository;
 import com.pandora.server.repositories.TaskRepository.TaskRepository;
 import com.pandora.server.schema.RecordStatus;
 import org.springframework.stereotype.Component;
+import com.pandora.server.requests.TaskAccessSnapshot;
 
 /**
  * 任务写事务的部门 -> 任务锁序协调器。

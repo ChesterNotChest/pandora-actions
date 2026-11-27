@@ -29,7 +29,7 @@ import com.pandora.server.requests.NotificationDtos.EventCategory;
 import com.pandora.server.requests.NotificationDtos.InboxFilter;
 import com.pandora.server.schema.*;
 import com.pandora.server.services.*;
-import com.pandora.server.services.PermissionEvaluator.UserFact;
+import com.pandora.server.services.RolePermissionModule.PermissionEvaluator.UserFact;
 import jakarta.persistence.EntityManager;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -56,6 +56,15 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
+import com.pandora.server.repositories.DepartmentRepository.DepartmentRepository;
+import com.pandora.server.tests.RolePermissionTest.FakePermissionCriteria;
+import com.pandora.server.requests.NotificationDtos;
+import com.pandora.server.services.RolePermissionModule.OrganizationCommandPermission;
+import com.pandora.server.services.RolePermissionModule.OrganizationHierarchy;
+import com.pandora.server.repositories.UserDepartmentRepository.OrganizationWriteGuardRepository;
+import com.pandora.server.services.RolePermissionModule.PermissionEvaluator;
+import com.pandora.server.repositories.TeamRepository.TeamRepository;
+import com.pandora.server.services.UserDepartmentModule.OrganizationPersonnelOperations;
 
 /**
  * A/B/C 真实 SQLite 集成：人事命令 → 同事务负责人顺延 → 当前唯一审核人 →
@@ -137,7 +146,7 @@ import static org.mockito.Mockito.when;
                 + "created_at TIMESTAMP NOT NULL)"
 })
 @Transactional(propagation = Propagation.NOT_SUPPORTED)
-class OrganizationTaskNotificationSqliteTest {
+public class OrganizationTaskNotificationSqliteTest {
 
     private static final String DATABASE_URL = "jdbc:sqlite:file:abc-integration-"
             + UUID.randomUUID() + "?mode=memory&cache=shared&busy_timeout=10000";
@@ -641,16 +650,21 @@ class OrganizationTaskNotificationSqliteTest {
             return new OrganizationFactCorrectionService(notifications, succession, tasks);
         }
 
-        @Bean OrganizationPersonnelService organizationPersonnelService(
+        @Bean OrganizationPersonnelOperations organizationPersonnelOperations(
                 UserRepository users, DepartmentRepository departments, TeamRepository teams,
                 UserLifecycleLockAdapter locks, EntityManager em,
                 OrganizationFactCorrectionService repair, SessionRevocation sessions,
                 TaskTopOrderService cleaner) {
             OrganizationWriteGuardRepository guard = mock(OrganizationWriteGuardRepository.class);
             when(guard.lock()).thenReturn(1);
-            return new OrganizationPersonnelService(users, departments, teams, guard, locks, em,
+            return new OrganizationPersonnelOperations(users, departments, teams, guard, locks, new com.pandora.server.repositories.shared.PersistenceContextRepository(em),
                     new OrganizationCommandPermission(), repair, sessions,
                     AdminAuditRecorder.NOOP, cleaner);
+        }
+
+        @Bean
+        OrganizationPersonnelService organizationPersonnelService(OrganizationPersonnelOperations operations) {
+            return new OrganizationPersonnelService(operations);
         }
 
         @Bean com.pandora.server.services.NotificationModule.NotificationOperations notificationOperations(

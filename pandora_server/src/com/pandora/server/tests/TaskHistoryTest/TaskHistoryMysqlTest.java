@@ -54,7 +54,6 @@ import com.pandora.server.requests.TaskHistoryDtos.*;
 import com.pandora.server.repositories.*;
 
 import com.pandora.server.repositories.UserRepository.UserRepository;
-import com.pandora.server.adapters.*;
 import com.pandora.server.ports.*;
 import com.pandora.server.requests.TagWrite;
 import com.pandora.server.requests.TagView;
@@ -62,7 +61,7 @@ import com.pandora.server.controller.GlobalExceptionHandler;
 import com.pandora.server.controller.TaskHistoryController;
 import com.pandora.server.schema.*;
 import com.pandora.server.services.*;
-import com.pandora.server.services.PermissionEvaluator.UserFact;
+import com.pandora.server.services.RolePermissionModule.PermissionEvaluator.UserFact;
 import com.pandora.server.tests.TaskTest.FocusedTaskMysqlApplication;
 import org.junit.jupiter.api.*;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
@@ -87,6 +86,22 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
 import static org.junit.jupiter.api.Assertions.*;
+import com.pandora.server.repositories.DepartmentRepository.DepartmentRepository;
+import com.pandora.server.tests.RolePermissionTest.FakePermissionCriteria;
+import com.pandora.server.services.RolePermissionModule.OrganizationCommandPermission;
+import com.pandora.server.services.shared.organization.OrganizationFacts;
+import com.pandora.server.services.RolePermissionModule.OrganizationHierarchy;
+import com.pandora.server.repositories.UserDepartmentRepository.OrganizationWriteGuardRepository;
+import com.pandora.server.services.RolePermissionModule.PermissionEvaluator;
+import com.pandora.server.requests.TaskCreateRequest;
+import com.pandora.server.requests.TaskEditRequest;
+import com.pandora.server.requests.TaskHistoryDtos;
+import com.pandora.server.services.TaskHistoryModule.TaskHistoryOperations;
+import com.pandora.server.services.TaskModule.TaskOperations;
+import com.pandora.server.requests.TaskReviewRequest;
+import com.pandora.server.services.TaskUserModule.TaskUserOperations;
+import com.pandora.server.repositories.TeamRepository.TeamRepository;
+import com.pandora.server.services.UserDepartmentModule.OrganizationPersonnelOperations;
 
 @SpringBootTest(classes = FocusedTaskMysqlApplication.class, webEnvironment = SpringBootTest.WebEnvironment.NONE, properties = {
         "spring.config.import=",
@@ -1144,20 +1159,25 @@ public class TaskHistoryMysqlTest {
             return new TaskTopOrderService(relations);
         }
 
-        @Bean OrganizationPersonnelService organizationPersonnelService(
+        @Bean OrganizationPersonnelOperations organizationPersonnelOperations(
                 UserRepository users, DepartmentRepository departments, TeamRepository teams,
                 UserLifecycleLockPort userLifecycleLock,
                 EntityManager em, TaskTopOrderService orderCleaner) {
             OrganizationWriteGuardRepository writeGuard = mock(OrganizationWriteGuardRepository.class);
             when(writeGuard.lock()).thenReturn(1);
-            return new OrganizationPersonnelService(users, departments, teams, writeGuard,
-                    userLifecycleLock, em, new OrganizationCommandPermission(),
+            return new OrganizationPersonnelOperations(users, departments, teams, writeGuard,
+                    userLifecycleLock, new com.pandora.server.repositories.shared.PersistenceContextRepository(em), new OrganizationCommandPermission(),
                     mock(com.pandora.server.services.NotificationModule.OrganizationResourceRepairPort.class),
                     mock(SessionRevocation.class), AdminAuditRecorder.NOOP, orderCleaner);
         }
 
+        @Bean
+        OrganizationPersonnelService organizationPersonnelService(OrganizationPersonnelOperations operations) {
+            return new OrganizationPersonnelService(operations);
+        }
+
         @Bean DepartmentService departmentService(DepartmentRepository departments,
-                                                  OrganizationPersonnelService personnel,
+                                                  OrganizationPersonnelOperations personnel,
                                                   ModuleTestConfiguration.TestUsers users) {
             PermissionService permissions = mock(PermissionService.class);
             when(permissions.criterion(Role.ADMIN, PermissionOperation.edit,

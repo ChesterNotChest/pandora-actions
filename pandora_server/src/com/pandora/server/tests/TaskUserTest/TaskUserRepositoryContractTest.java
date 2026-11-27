@@ -22,6 +22,9 @@ import java.util.regex.Pattern;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import com.pandora.server.requests.TaskArchiveSnapshot;
+import com.pandora.server.requests.TaskListRow;
+import com.pandora.server.schema.TaskStatus;
 
 /**
  * 任务—用户仓储的窄守卫。
@@ -33,7 +36,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * <p>本测试只读方法/注解与查询文本，不启动数据库；查询能否执行与排序结果不在本测试
  * 的证明范围内。
  */
-class TaskUserRepositoryContractTest {
+public class TaskUserRepositoryContractTest {
 
     @Test
     @DisplayName("Task getter 全部位于 TaskRepository，关系仓储不再返回任务实体")

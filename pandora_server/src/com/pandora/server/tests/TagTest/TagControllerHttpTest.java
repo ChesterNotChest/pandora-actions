@@ -6,7 +6,7 @@ import com.pandora.server.controller.TagController;
 import com.pandora.server.requests.TagView;
 import com.pandora.server.schema.Role;
 import com.pandora.server.schema.TargetType;
-import com.pandora.server.services.PermissionEvaluator.UserFact;
+import com.pandora.server.services.RolePermissionModule.PermissionEvaluator.UserFact;
 import com.pandora.server.services.PermissionService;
 import com.pandora.server.services.TagService;
 import org.junit.jupiter.api.BeforeEach;
@@ -34,9 +34,10 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+import com.pandora.server.services.RolePermissionModule.PermissionEvaluator;
 
 @WebMvcTest(controllers = TagController.class)
-class TagControllerHttpTest {
+public class TagControllerHttpTest {
 
     private static final String AUTHORIZATION = "Bearer tag-controller-token";
 

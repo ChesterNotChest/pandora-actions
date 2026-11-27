@@ -27,7 +27,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * <p>两条事实必须同时成立：数据库里保留客户端提交的原始时刻；读回时按业务日
  * 归整为覆盖整天的值。前者证明「照常存入」，后者证明「前端不需要改读取路径」。
  */
-class TaskAllDayTest {
+public class TaskAllDayTest {
 
     /** 固定时钟：东八区 2026-10-16 10:00。 */
     private final TaskFixture fixture = new TaskFixture();

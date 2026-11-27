@@ -23,6 +23,8 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.function.Function;
+import com.pandora.server.requests.TaskArchiveSnapshot;
+import com.pandora.server.requests.TaskSearchPerson;
 
 /**
  * 任务仓储的内存替身，用于服务层行为测试。

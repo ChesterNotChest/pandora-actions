@@ -8,7 +8,7 @@ import com.pandora.server.services.AsyncReportGenerationService;
 import com.pandora.server.services.InsightService;
 import com.pandora.server.services.JournalService;
 import com.pandora.server.services.JournalWriter;
-import com.pandora.server.services.PermissionEvaluator.UserFact;
+import com.pandora.server.services.RolePermissionModule.PermissionEvaluator.UserFact;
 import com.pandora.server.services.ReportAttemptLog;
 import com.pandora.server.services.ReportAttemptLog.Ticket;
 import org.junit.jupiter.api.DisplayName;
@@ -33,11 +33,12 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
+import com.pandora.server.services.RolePermissionModule.PermissionEvaluator;
 
 /**
  * 日志保存只投递后台报告任务，HTTP 门面不等待模型。
  */
-class JournalServiceTest {
+public class JournalServiceTest {
 
     private static final LocalDate DAY = LocalDate.of(2026, 10, 20);
     private static final long HOLDER = 7L;

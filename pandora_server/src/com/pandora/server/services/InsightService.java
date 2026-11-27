@@ -15,7 +15,7 @@ import com.pandora.server.schema.AIReport;
 import com.pandora.server.schema.PermissionOperation;
 import com.pandora.server.schema.PermissionResource;
 import com.pandora.server.schema.User;
-import com.pandora.server.services.PermissionEvaluator.UserFact;
+import com.pandora.server.services.RolePermissionModule.PermissionEvaluator.UserFact;
 import com.pandora.server.services.ReportAttemptLog.Ticket;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -36,6 +36,7 @@ import java.time.temporal.ChronoUnit;
 import java.util.Optional;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import com.pandora.server.services.RolePermissionModule.PermissionEvaluator;
 
 /**
  * 报告生成与读取。输入是<b>已保存的日志原文</b>与用户个人上下文，

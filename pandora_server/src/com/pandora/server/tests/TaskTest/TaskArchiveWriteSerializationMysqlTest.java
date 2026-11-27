@@ -8,7 +8,7 @@ import com.pandora.server.repositories.UserRepository.UserRepository;
 import java.sql.DriverManager;
 import java.time.OffsetDateTime;
 import com.pandora.server.services.UserModule.SessionRevocation;
-import com.pandora.server.repositories.DepartmentRepository;
+import com.pandora.server.repositories.DepartmentRepository.DepartmentRepository;
 import com.pandora.server.repositories.TaskRepository.TaskRepository;
 import com.pandora.server.repositories.TaskUserRepository.TaskUserRepository;
 import com.pandora.server.requests.PersonalTopTasksRequest;
@@ -21,7 +21,7 @@ import com.pandora.server.schema.Role;
 import com.pandora.server.schema.Task;
 import com.pandora.server.services.AdminAuditLogModule.AdminAuditRecorder;
 import com.pandora.server.services.DepartmentService;
-import com.pandora.server.services.PermissionEvaluator.UserFact;
+import com.pandora.server.services.RolePermissionModule.PermissionEvaluator.UserFact;
 import com.pandora.server.services.PermissionService;
 import com.pandora.server.services.TaskModule.TaskResponsibleSuccession;
 import com.pandora.server.services.TaskService;
@@ -69,6 +69,14 @@ import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.spy;
 import static org.mockito.Mockito.when;
+import com.pandora.server.services.ApiException;
+import com.pandora.server.services.BusinessException;
+import com.pandora.server.services.RolePermissionModule.OrganizationCommandPermission;
+import com.pandora.server.services.OrganizationPersonnelService;
+import com.pandora.server.repositories.UserDepartmentRepository.OrganizationWriteGuardRepository;
+import com.pandora.server.services.RolePermissionModule.PermissionEvaluator;
+import com.pandora.server.repositories.TeamRepository.TeamRepository;
+import com.pandora.server.services.UserDepartmentModule.OrganizationPersonnelOperations;
 
 /**
  * 真实 MySQL：生产 TaskService.edit 入口自行取得部门锁；helper 只 spy 真实锁并在取得后暂停。
@@ -77,7 +85,7 @@ import static org.mockito.Mockito.when;
  * method 直接调用。不是空壳：生产入口锁与真实事务/数据库均在此执行。
  */
 @EnabledIfEnvironmentVariable(named = "PANDORA_MYSQL_TEST", matches = "true")
-class TaskArchiveWriteSerializationMysqlTest {
+public class TaskArchiveWriteSerializationMysqlTest {
 
     private static final AtomicInteger SEQ = new AtomicInteger();
     private static final AtomicInteger DEPT_SEQ = new AtomicInteger();
@@ -241,8 +249,8 @@ class TaskArchiveWriteSerializationMysqlTest {
                 if (injectFailure) {
                     TaskUserRepository relationRepository = context.getBean(TaskUserRepository.class);
                     DepartmentRepository departmentRepository = context.getBean(DepartmentRepository.class);
-                    com.pandora.server.repositories.TeamRepository teamRepository =
-                            context.getBean(com.pandora.server.repositories.TeamRepository.class);
+                    com.pandora.server.repositories.TeamRepository.TeamRepository teamRepository =
+                            context.getBean(com.pandora.server.repositories.TeamRepository.TeamRepository.class);
                     jakarta.persistence.EntityManager entityManager =
                             context.getBean(jakarta.persistence.EntityManager.class);
                     TaskTopOrderService failingCleaner = new TaskTopOrderService(relationRepository) {
@@ -254,16 +262,16 @@ class TaskArchiveWriteSerializationMysqlTest {
                     PermissionService permissions = org.mockito.Mockito.mock(PermissionService.class);
                     when(permissions.criterion(Role.ADMIN, PermissionOperation.edit,
                             PermissionResource.dept)).thenReturn(PermissionCriterion.mng);
-                    com.pandora.server.repositories.OrganizationWriteGuardRepository guard =
+                    com.pandora.server.repositories.UserDepartmentRepository.OrganizationWriteGuardRepository guard =
                             org.mockito.Mockito.mock(
-                                    com.pandora.server.repositories.OrganizationWriteGuardRepository.class);
+                                    com.pandora.server.repositories.UserDepartmentRepository.OrganizationWriteGuardRepository.class);
                     when(guard.lock()).thenReturn(1);
-                    com.pandora.server.services.OrganizationPersonnelService failingPersonnel =
-                            new com.pandora.server.services.OrganizationPersonnelService(
+                    com.pandora.server.services.UserDepartmentModule.OrganizationPersonnelOperations failingPersonnel =
+                            new com.pandora.server.services.UserDepartmentModule.OrganizationPersonnelOperations(
                                     context.getBean(com.pandora.server.repositories.UserRepository.UserRepository.class),
                                     departmentRepository, teamRepository, guard, ignored -> {
-                                    }, entityManager,
-                                    new com.pandora.server.services.OrganizationCommandPermission(),
+                                    }, new com.pandora.server.repositories.shared.PersistenceContextRepository(entityManager),
+                                    new com.pandora.server.services.RolePermissionModule.OrganizationCommandPermission(),
                                     org.mockito.Mockito.mock(
                                             com.pandora.server.services.NotificationModule.OrganizationResourceRepairPort.class),
                                     org.mockito.Mockito.mock(
@@ -272,7 +280,7 @@ class TaskArchiveWriteSerializationMysqlTest {
                     DepartmentService failingService = new DepartmentService(
                             departmentRepository, org.mockito.Mockito.mock(UserFacts.class),
                             permissions, () -> new UserFact(seed.admin, Role.ADMIN), failingPersonnel,
-                            new com.pandora.server.services.OrganizationCommandPermission(),
+                            new com.pandora.server.services.RolePermissionModule.OrganizationCommandPermission(),
                             AdminAuditRecorder.NOOP);
                     new TransactionTemplate(tx).executeWithoutResult(status -> {
                         assertThrows(IllegalStateException.class,

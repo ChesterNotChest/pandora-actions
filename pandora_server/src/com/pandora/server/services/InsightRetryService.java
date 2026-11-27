@@ -5,12 +5,15 @@ import com.pandora.server.requests.AIReportDtos.GenerationAttempt;
 import com.pandora.server.requests.AIReportDtos.ReportReadResult;
 import com.pandora.server.requests.JournalSaveResult.GenerationResult;
 import com.pandora.server.requests.JournalView;
-import com.pandora.server.services.PermissionEvaluator.UserFact;
+import com.pandora.server.services.RolePermissionModule.PermissionEvaluator.UserFact;
 import com.pandora.server.services.ReportAttemptLog.Ticket;
 import org.springframework.stereotype.Service;
 
 import java.time.LocalDate;
 import java.util.Optional;
+import com.pandora.server.requests.AIReportDtos;
+import com.pandora.server.requests.JournalSaveResult;
+import com.pandora.server.services.RolePermissionModule.PermissionEvaluator;
 
 /**
  * 仅本人、今天、最近一次真实失败可用的受限重试。

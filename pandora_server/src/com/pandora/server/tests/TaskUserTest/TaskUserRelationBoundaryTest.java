@@ -27,9 +27,10 @@ import static com.pandora.server.tests.TaskTest.TaskFixture.at;
 import static com.pandora.server.tests.TaskTest.TaskFixture.createRequest;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
+import com.pandora.server.requests.TaskReviewRequest;
 
 /** 任务用户关系核心方法的直接输入分区，补足仅有间接调用的路径。 */
-class TaskUserRelationBoundaryTest {
+public class TaskUserRelationBoundaryTest {
 
     private final TaskFixture fixture = new TaskFixture();
 

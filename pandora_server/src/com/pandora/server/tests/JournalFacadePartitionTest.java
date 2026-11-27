@@ -7,7 +7,7 @@ import com.pandora.server.schema.Role;
 import com.pandora.server.services.BusinessException;
 import com.pandora.server.services.JournalService;
 import com.pandora.server.services.JournalWriter;
-import com.pandora.server.services.PermissionEvaluator.UserFact;
+import com.pandora.server.services.RolePermissionModule.PermissionEvaluator.UserFact;
 import org.junit.jupiter.api.Test;
 
 import java.time.LocalDate;
@@ -15,9 +15,10 @@ import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
+import com.pandora.server.services.RolePermissionModule.PermissionEvaluator;
 
 /** Tests the real facade contract; does not claim to validate persistence behind its writer. */
-class JournalFacadePartitionTest {
+public class JournalFacadePartitionTest {
     private static final UserFact ACTOR = new UserFact(7L, Role.EMPLOYEE);
     private static final LocalDate DAY = LocalDate.of(2026, 11, 17);
     private static final JournalView SAVED = new JournalView(77L, "committed", 7L, DAY);

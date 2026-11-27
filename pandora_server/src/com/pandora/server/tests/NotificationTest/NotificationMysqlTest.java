@@ -26,13 +26,17 @@ import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
+import com.pandora.server.requests.CommentWrite;
+import com.pandora.server.repositories.NotificationRepository.NotificationRepository;
+import com.pandora.server.requests.TagWrite;
+import com.pandora.server.requests.TaskReviewRequest;
 
 /** Real MySQL migration, task locks and atomic notification writes; never substitute SQLite. */
 @SpringBootTest
 @ActiveProfiles("test")
 @Import(ModuleTestConfiguration.class)
 @EnabledIfEnvironmentVariable(named="PANDORA_MYSQL_TEST",matches="true")
-class NotificationMysqlTest {
+public class NotificationMysqlTest {
     @Autowired TaskService tasks;
     @Autowired TaskNotificationService notices;
     @Autowired ModuleTestConfiguration.TestUsers users;

@@ -31,6 +31,9 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import com.pandora.server.services.TaskModule.TaskOperations;
+import com.pandora.server.requests.TaskReviewRequest;
+import com.pandora.server.services.TaskUserModule.TaskUserOperations;
 
 /**
  * 完成率的分子分母口径、月份归属与分母为零的处理。
@@ -38,7 +41,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * <p>固定时钟为东八区 2026-10-16，因此「当前自然月」是 2026-10 —— 用例不依赖
  * 运行时刻，也就不会在月初或月末的临界时刻偶发失败。
  */
-class TaskCompletionRateTest {
+public class TaskCompletionRateTest {
 
     private final TaskFixture fixture = new TaskFixture();
 

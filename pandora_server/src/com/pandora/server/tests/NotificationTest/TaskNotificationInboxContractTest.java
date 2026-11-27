@@ -18,7 +18,7 @@ import com.pandora.server.requests.NotificationDtos.EventCategory;
 import com.pandora.server.requests.NotificationDtos.InboxFilter;
 import com.pandora.server.schema.*;
 import com.pandora.server.services.*;
-import com.pandora.server.services.PermissionEvaluator.UserFact;
+import com.pandora.server.services.RolePermissionModule.PermissionEvaluator.UserFact;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.springframework.dao.DataAccessResourceFailureException;
@@ -30,9 +30,11 @@ import java.util.*;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
+import com.pandora.server.requests.NotificationDtos;
+import com.pandora.server.services.RolePermissionModule.PermissionEvaluator;
 
 /** 通知分页、详情、未读与读/删状态的核心输入分区；资格一律派生，失权不脱敏放行。 */
-class TaskNotificationInboxContractTest {
+public class TaskNotificationInboxContractTest {
     @org.junit.jupiter.api.BeforeEach
     void enterPublicationTransactionContext() {
         org.springframework.transaction.support.TransactionSynchronizationManager.setActualTransactionActive(true);

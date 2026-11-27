@@ -34,7 +34,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @SpringBootTest(properties = {"spring.config.import=", "pandora.ai.base-url=", "pandora.ai.api-key=", "pandora.ai.model="})
 @AutoConfigureMockMvc
 @ActiveProfiles("test")
-class FrontendCredentialFlowMysqlTest {
+public class FrontendCredentialFlowMysqlTest {
     @DynamicPropertySource
     static void database(DynamicPropertyRegistry properties) {
         String name = System.getenv().getOrDefault("TEST_DB_NAME", "pandora_test");

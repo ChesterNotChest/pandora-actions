@@ -19,8 +19,9 @@ import java.util.Optional;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
+import com.pandora.server.services.RolePermissionModule.PermissionEvaluator;
 
-class JournalRewriteAuditTest {
+public class JournalRewriteAuditTest {
     private final JournalRepository journals = mock(JournalRepository.class);
     private final UserFactsPort users = mock(UserFactsPort.class);
     private final JournalAccess access = mock(JournalAccess.class);

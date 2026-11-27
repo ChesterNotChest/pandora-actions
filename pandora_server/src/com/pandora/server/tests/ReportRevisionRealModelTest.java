@@ -18,10 +18,11 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.mock;
+import com.pandora.server.tests.RolePermissionTest.TestPermissions;
 
 /** 显式启用的真实模型人工验收；内存仓储不声称验证 MySQL 事务。 */
 @EnabledIfEnvironmentVariable(named="AI_REAL_MODEL_TEST", matches="true")
-class ReportRevisionRealModelTest {
+public class ReportRevisionRealModelTest {
     @Test
     void correctsAttributionThroughRealModel() throws Exception {
         var users=new InMemoryUserRepository();

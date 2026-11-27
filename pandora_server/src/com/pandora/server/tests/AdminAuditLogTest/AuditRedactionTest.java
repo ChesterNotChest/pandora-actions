@@ -45,7 +45,7 @@ import static org.junit.jupiter.api.Assertions.*;
 @ActiveProfiles("test")
 @Import(ModuleTestConfiguration.class)
 @EnabledIfEnvironmentVariable(named = "PANDORA_MYSQL_TEST", matches = "true")
-class AuditRedactionTest {
+public class AuditRedactionTest {
 
     @Autowired ModuleTestConfiguration.TestUsers users;
     @Autowired UserService userService;

@@ -5,7 +5,7 @@ import com.pandora.server.tests.*;
 import com.pandora.server.schema.Role;
 import com.pandora.server.schema.Task;
 import com.pandora.server.schema.TaskStatus;
-import com.pandora.server.services.OrganizationHierarchy;
+import com.pandora.server.services.RolePermissionModule.OrganizationHierarchy;
 import com.pandora.server.services.TaskModule.TaskReviewerResolver;
 import org.junit.jupiter.api.Test;
 
@@ -20,7 +20,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * <p>原按创建者/操作者 rank 的审核范围边界已退役；这里覆盖团队成员、部门直属
  * 成员、团队负责人、部门负责人、创始人、管理员与空组织事实的当前解析结果。
  */
-class TaskReviewPolicyLevelBoundaryTest {
+public class TaskReviewPolicyLevelBoundaryTest {
 
     private static final long ADMIN = 1L;
     private static final long FOUNDER = 2L;

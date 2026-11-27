@@ -18,7 +18,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /** 头像存储只接受服务端生成的相对路径，并拒绝越界与跨用户读取。 */
-class AvatarStorageTest {
+public class AvatarStorageTest {
 
     @TempDir
     Path temp;

@@ -34,6 +34,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import static com.pandora.server.tests.TaskTest.TaskFixture.at;
 import static com.pandora.server.tests.TaskTest.TaskFixture.createRequest;
 import static org.junit.jupiter.api.Assertions.*;
+import com.pandora.server.services.RolePermissionModule.PermissionEvaluator;
 
 /**
  * 目标员工月概览的真实 SQL：目标有效关联、查看者范围、业务月截止时间与状态口径。
@@ -45,7 +46,7 @@ import static org.junit.jupiter.api.Assertions.*;
 @ActiveProfiles("test")
 @Import({ModuleTestConfiguration.class, TaskTargetOverviewMysqlTest.FixedClockConfig.class})
 @EnabledIfEnvironmentVariable(named = "PANDORA_MYSQL_TEST", matches = "true")
-class TaskTargetOverviewMysqlTest {
+public class TaskTargetOverviewMysqlTest {
 
     @TestConfiguration(proxyBeanMethods = false)
     static class FixedClockConfig {
@@ -62,7 +63,7 @@ class TaskTargetOverviewMysqlTest {
 
     private final Set<Long> fixtureUsers = ConcurrentHashMap.newKeySet();
 
-    private com.pandora.server.services.PermissionEvaluator.UserFact user(Role role) {
+    private com.pandora.server.services.RolePermissionModule.PermissionEvaluator.UserFact user(Role role) {
         var user = users.create(role);
         persistUser(user.id(), role);
         return user;

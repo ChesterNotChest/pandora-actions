@@ -24,13 +24,16 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import com.pandora.server.services.ErrorCode;
+import com.pandora.server.requests.TaskReviewRequest;
+import com.pandora.server.schema.TaskStatus;
 
 /** 真实事务、JPQL 与 InnoDB 锁；不以模拟仓储证明原子性。 */
 @SpringBootTest
 @ActiveProfiles("test")
 @EnabledIfEnvironmentVariable(named = "PANDORA_MYSQL_TEST", matches = "true")
 @Import(ModuleTestConfiguration.class)
-class TaskContractMysqlTest {
+public class TaskContractMysqlTest {
     @Autowired TaskService tasks;
     @Autowired ModuleTestConfiguration.TestUsers users;
     private static final LocalDateTime START = LocalDateTime.of(2026, 10, 1, 0, 0);

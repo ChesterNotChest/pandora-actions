@@ -9,7 +9,7 @@ import java.util.List;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
-class HolidaySourceYearsTest {
+public class HolidaySourceYearsTest {
 
     private static final LocalDate CURRENT = LocalDate.of(2026, 11, 6);
 

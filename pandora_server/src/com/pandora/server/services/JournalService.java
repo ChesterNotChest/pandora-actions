@@ -3,13 +3,14 @@ package com.pandora.server.services;
 import com.pandora.server.ports.JournalReportPort;
 import com.pandora.server.requests.*;
 import com.pandora.server.requests.JournalSaveResult.GenerationResult;
-import com.pandora.server.services.PermissionEvaluator.UserFact;
+import com.pandora.server.services.RolePermissionModule.PermissionEvaluator.UserFact;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 
 import java.time.LocalDate;
 import java.util.List;
+import com.pandora.server.services.RolePermissionModule.PermissionEvaluator;
 
 /** 原文独立事务提交后只投递报告后台任务；HTTP 不等待模型。 */
 @Service

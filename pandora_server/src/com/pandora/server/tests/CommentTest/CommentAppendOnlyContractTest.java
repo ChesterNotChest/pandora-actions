@@ -18,7 +18,7 @@ import static org.mockito.Mockito.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-class CommentAppendOnlyContractTest {
+public class CommentAppendOnlyContractTest {
     @Test void oldDeleteRouteDoesNotExistOrReachBusinessMethods() throws Exception {
         var permissions = mock(PermissionService.class);
         var comments = mock(CommentService.class);

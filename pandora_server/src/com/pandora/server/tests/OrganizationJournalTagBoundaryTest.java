@@ -2,7 +2,7 @@ package com.pandora.server.tests;
 
 import com.pandora.server.services.UserModule.UserFactsPort;
 import com.pandora.server.repositories.JournalRepository.JournalRepository;
-import com.pandora.server.repositories.RolePermissionRepository;
+import com.pandora.server.repositories.RolePermissionRepository.RolePermissionRepository;
 import com.pandora.server.repositories.TagRepository.TagRepository;
 import com.pandora.server.repositories.TagTargetRepository.TagTargetRepository;
 import com.pandora.server.requests.PageResult;
@@ -15,8 +15,8 @@ import com.pandora.server.services.BusinessException;
 import com.pandora.server.services.CommentService;
 import com.pandora.server.services.JournalAccess;
 import com.pandora.server.services.JournalWriter;
-import com.pandora.server.services.PermissionEvaluator.ResourceFacts;
-import com.pandora.server.services.PermissionEvaluator.UserFact;
+import com.pandora.server.services.RolePermissionModule.PermissionEvaluator.ResourceFacts;
+import com.pandora.server.services.RolePermissionModule.PermissionEvaluator.UserFact;
 import com.pandora.server.services.PermissionService;
 import com.pandora.server.services.TagService;
 import com.pandora.server.services.TagTargetModule.TargetAccess;
@@ -43,6 +43,7 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
+import com.pandora.server.services.RolePermissionModule.PermissionEvaluator;
 
 /**
  * B3 核心纯判定与分页边界。
@@ -52,7 +53,7 @@ import static org.mockito.Mockito.when;
  * 日志资源事实委托、团队维护基准类别。数据库锁、事务与级联仍由 SQLite/MySQL
  * 集成测试覆盖，本类不冒充它们。
  */
-class OrganizationJournalTagBoundaryTest {
+public class OrganizationJournalTagBoundaryTest {
 
     private static final Instant CREATED = Instant.parse("2026-11-17T00:00:00Z");
 

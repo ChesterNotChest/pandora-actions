@@ -18,12 +18,13 @@ import org.springframework.transaction.support.TransactionTemplate;
 import java.util.*;
 import java.util.concurrent.*;
 import static org.junit.jupiter.api.Assertions.*;
+import com.pandora.server.services.RolePermissionModule.PermissionEvaluator;
 
 @SpringBootTest @ActiveProfiles("test")
 @org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc
 @EnabledIfEnvironmentVariable(named="PANDORA_MYSQL_TEST", matches="true")
 @org.springframework.context.annotation.Import(ModuleTestConfiguration.class)
-class GoalMysqlTest {
+public class GoalMysqlTest {
     @Autowired GoalService service;
     @Autowired ModuleTestConfiguration.TestUsers users;
     @Autowired GoalHomeRepository homes;

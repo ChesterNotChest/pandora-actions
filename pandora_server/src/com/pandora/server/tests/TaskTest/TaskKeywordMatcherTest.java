@@ -7,7 +7,7 @@ import com.pandora.server.services.TaskModule.TaskKeywordMatcher;
 import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
 
-class TaskKeywordMatcherTest {
+public class TaskKeywordMatcherTest {
     private final TaskSearchPerson person = new TaskSearchPerson(9L, "顾言", "guyan.work", "13812345678");
     @Test void matchesLiteralPinyinInitialsAndPhone() {
         for (String query : new String[]{"顾", "guyan", " GUYAN ", "gy", "uyan", "123456", "work"}) {

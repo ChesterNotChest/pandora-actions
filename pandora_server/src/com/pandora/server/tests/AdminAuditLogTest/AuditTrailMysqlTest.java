@@ -21,7 +21,7 @@ import com.pandora.server.requests.UpdateTeamRequest;
 import com.pandora.server.requests.UserDtos;
 import com.pandora.server.schema.AuditAction;
 import com.pandora.server.schema.Role;
-import com.pandora.server.services.PermissionEvaluator;
+import com.pandora.server.services.RolePermissionModule.PermissionEvaluator;
 import com.pandora.server.schema.TargetType;
 import com.pandora.server.services.AuthService;
 import com.pandora.server.services.BusinessDate;
@@ -65,6 +65,10 @@ import static com.pandora.server.tests.TaskTest.TaskFixture.editRequest;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doThrow;
+import com.pandora.server.services.AuditLogService;
+import com.pandora.server.services.OrganizationPersonnelService;
+import com.pandora.server.services.TagService;
+import com.pandora.server.schema.Tag;
 
 /**
  * 系统日志写入覆盖：真实服务、Flyway 权限矩阵、真实事务和只追加表。
@@ -76,7 +80,7 @@ import static org.mockito.Mockito.doThrow;
 @ActiveProfiles("test")
 @Import({ModuleTestConfiguration.class, AuditTrailMysqlTest.FixedClockConfig.class})
 @EnabledIfEnvironmentVariable(named = "PANDORA_MYSQL_TEST", matches = "true")
-class AuditTrailMysqlTest {
+public class AuditTrailMysqlTest {
 
     @TestConfiguration(proxyBeanMethods = false)
     static class FixedClockConfig {

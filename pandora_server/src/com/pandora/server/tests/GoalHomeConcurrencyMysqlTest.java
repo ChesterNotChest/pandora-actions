@@ -29,7 +29,7 @@ import static org.mockito.Mockito.doAnswer;
 @ActiveProfiles("test")
 @EnabledIfEnvironmentVariable(named = "PANDORA_MYSQL_TEST", matches = "true")
 @Import(ModuleTestConfiguration.class)
-class GoalHomeConcurrencyMysqlTest {
+public class GoalHomeConcurrencyMysqlTest {
     @Autowired GoalService service;
     @Autowired GoalHomeRepository homes;
     @Autowired ModuleTestConfiguration.TestUsers users;

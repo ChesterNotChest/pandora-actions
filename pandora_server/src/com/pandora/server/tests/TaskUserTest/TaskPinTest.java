@@ -24,8 +24,8 @@ import com.pandora.server.schema.TaskPin;
 import com.pandora.server.schema.TaskStatus;
 import com.pandora.server.services.AdminAuditLogModule.AdminAuditRecorder;
 import com.pandora.server.services.BusinessTime;
-import com.pandora.server.services.OrganizationHierarchy;
-import com.pandora.server.services.PermissionEvaluator;
+import com.pandora.server.services.RolePermissionModule.OrganizationHierarchy;
+import com.pandora.server.services.RolePermissionModule.PermissionEvaluator;
 import com.pandora.server.services.PermissionService;
 import com.pandora.server.services.TagTargetModule.TagProjection;
 import com.pandora.server.services.NotificationModule.NotificationOperations;
@@ -70,6 +70,10 @@ import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+import com.pandora.server.services.ApiException;
+import com.pandora.server.schema.Role;
+import com.pandora.server.services.TaskModule.TaskOperations;
+import com.pandora.server.services.TaskUserModule.TaskUserOperations;
 
 /**
  * 个人置顶的真实 SQLite 持久化与排序回归。
@@ -119,7 +123,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
                 + "disabled BOOLEAN NOT NULL DEFAULT 0, "
                 + "UNIQUE (task_id, user_id), UNIQUE (user_id, display_order))"
 })
-class TaskPinTest {
+public class TaskPinTest {
     private static final String URL = "jdbc:sqlite:file:task-pins-" + UUID.randomUUID()
             + "?mode=memory&cache=shared";
 

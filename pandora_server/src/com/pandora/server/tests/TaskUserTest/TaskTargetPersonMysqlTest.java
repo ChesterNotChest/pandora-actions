@@ -29,6 +29,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import static com.pandora.server.tests.TaskTest.TaskFixture.at;
 import static com.pandora.server.tests.TaskTest.TaskFixture.createRequest;
 import static org.junit.jupiter.api.Assertions.*;
+import com.pandora.server.services.RolePermissionModule.PermissionEvaluator;
 
 /**
  * 目标任务集合的真实 SQL：目标有效关联、查看者范围、状态/日期/排序与 total 同源，
@@ -41,7 +42,7 @@ import static org.junit.jupiter.api.Assertions.*;
 @ActiveProfiles("test")
 @Import(ModuleTestConfiguration.class)
 @EnabledIfEnvironmentVariable(named = "PANDORA_MYSQL_TEST", matches = "true")
-class TaskTargetPersonMysqlTest {
+public class TaskTargetPersonMysqlTest {
 
     @Autowired TaskService tasks;
     @Autowired ModuleTestConfiguration.TestUsers users;
@@ -49,7 +50,7 @@ class TaskTargetPersonMysqlTest {
 
     private final Set<Long> fixtureUsers = ConcurrentHashMap.newKeySet();
 
-    private com.pandora.server.services.PermissionEvaluator.UserFact user(Role role) {
+    private com.pandora.server.services.RolePermissionModule.PermissionEvaluator.UserFact user(Role role) {
         var user = users.create(role);
         persistUser(user.id(), role);
         return user;

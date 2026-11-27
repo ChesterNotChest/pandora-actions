@@ -8,7 +8,7 @@ import com.pandora.server.tests.TestDatabaseFixtures;
 import com.pandora.server.requests.TaskReviewRequest.ReviewDecision;
 import com.pandora.server.schema.Role;
 import com.pandora.server.services.*;
-import com.pandora.server.services.PermissionEvaluator.UserFact;
+import com.pandora.server.services.RolePermissionModule.PermissionEvaluator.UserFact;
 import java.util.*;
 import java.util.concurrent.*;
 import org.junit.jupiter.api.AfterEach;
@@ -25,11 +25,16 @@ import org.springframework.test.web.servlet.MockMvc;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
+import com.pandora.server.requests.CommentWrite;
+import com.pandora.server.requests.NotificationDtos;
+import com.pandora.server.services.RolePermissionModule.PermissionEvaluator;
+import com.pandora.server.schema.TargetType;
+import com.pandora.server.requests.TaskReviewRequest;
 
 @SpringBootTest @AutoConfigureMockMvc @ActiveProfiles("test")
 @Import(ModuleTestConfiguration.class)
 @EnabledIfEnvironmentVariable(named="PANDORA_MYSQL_TEST",matches="true")
-class NotificationApiMysqlTest {
+public class NotificationApiMysqlTest {
     @Autowired MockMvc http;
     @Autowired TaskService tasks;
     @Autowired TaskNotificationService notices;

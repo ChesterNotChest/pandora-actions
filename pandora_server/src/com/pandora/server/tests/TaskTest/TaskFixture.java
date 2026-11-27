@@ -14,7 +14,7 @@ import com.pandora.server.requests.TaskCreateRequest;
 import com.pandora.server.requests.TaskEditRequest;
 import com.pandora.server.schema.Role;
 import com.pandora.server.services.BusinessTime;
-import com.pandora.server.services.OrganizationHierarchy;
+import com.pandora.server.services.RolePermissionModule.OrganizationHierarchy;
 import com.pandora.server.services.TaskModule.TaskPermission;
 import com.pandora.server.services.TaskModule.TaskReviewerResolver;
 import com.pandora.server.services.TaskService;
@@ -27,6 +27,10 @@ import java.time.OffsetDateTime;
 import java.time.ZoneId;
 import java.time.ZoneOffset;
 import java.util.List;
+import com.pandora.server.tests.RolePermissionTest.FakeActorFacts;
+import com.pandora.server.tests.RolePermissionTest.FakePermissionCriteria;
+import com.pandora.server.services.TaskModule.TaskOperations;
+import com.pandora.server.services.TaskUserModule.TaskUserOperations;
 
 /**
  * 服务层测试的共用装配：内存仓储 + 职位替身 + 权限矩阵替身 + 组织事实替身 + 固定时钟。

@@ -1,13 +1,14 @@
 package com.pandora.server.tests;
-import com.pandora.server.services.OrganizationSchemaReadiness;
+import com.pandora.server.repositories.shared.SchemaFactsRepository;
+import com.pandora.server.services.shared.OrganizationSchemaReadiness;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.junit.jupiter.api.Test;
 import static org.mockito.Mockito.*;
 import static org.mockito.ArgumentMatchers.*;
 import static org.assertj.core.api.Assertions.*;
-class OrganizationSchemaReadinessTest {
+public class OrganizationSchemaReadinessTest {
     @Test void legacyOrIncompleteSchemaFailsClosed(){
-        var db=mock(JdbcTemplate.class);var readiness=new OrganizationSchemaReadiness(db);
+        var db=mock(JdbcTemplate.class);var readiness=new OrganizationSchemaReadiness(new SchemaFactsRepository(db));
         when(db.queryForObject(anyString(),eq(Long.class))).thenReturn(1L);
         assertThatThrownBy(readiness::afterPropertiesSet).isInstanceOf(IllegalStateException.class).hasMessageContaining("Legacy");
         when(db.queryForObject(anyString(),eq(Long.class))).thenReturn(0L,0L);
@@ -15,7 +16,7 @@ class OrganizationSchemaReadinessTest {
     }
     @Test void completeSchemaOnlyReadsChecks(){
         var db=mock(JdbcTemplate.class);when(db.queryForObject(anyString(),eq(Long.class))).thenReturn(0L,1L,4L,0L);
-        new OrganizationSchemaReadiness(db).afterPropertiesSet();
+        new OrganizationSchemaReadiness(new SchemaFactsRepository(db)).afterPropertiesSet();
         verify(db,times(4)).queryForObject(anyString(),eq(Long.class));verifyNoMoreInteractions(db);
     }
 }

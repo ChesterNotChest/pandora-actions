@@ -11,8 +11,8 @@ import com.pandora.server.schema.AuditTargetType;
 import com.pandora.server.schema.BusinessAuditLog;
 import com.pandora.server.schema.PermissionOperation;
 import com.pandora.server.schema.PermissionResource;
-import com.pandora.server.services.PermissionEvaluator.ResourceFacts;
-import com.pandora.server.services.PermissionEvaluator.UserFact;
+import com.pandora.server.services.RolePermissionModule.PermissionEvaluator.ResourceFacts;
+import com.pandora.server.services.RolePermissionModule.PermissionEvaluator.UserFact;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -28,6 +28,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import com.pandora.server.services.RolePermissionModule.PermissionEvaluator;
 
 /**
  * 系统日志的只读查询与最近 52 周统计。

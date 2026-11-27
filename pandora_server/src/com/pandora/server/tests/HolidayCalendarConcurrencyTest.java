@@ -27,7 +27,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 /**
  * 并发替换快照时，读者只能看到完整旧快照或完整新快照，不能看到部分数据。
  */
-class HolidayCalendarConcurrencyTest {
+public class HolidayCalendarConcurrencyTest {
 
     private static final LocalDate START = LocalDate.of(2026, 1, 5); // 周一
     private static final int DAYS = 5; // 周一至周五

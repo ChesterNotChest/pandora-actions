@@ -7,6 +7,7 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
+import com.pandora.server.controller.UserRequestJsonStrictness;
 
 /**
  * 用户模块的请求与响应形状。

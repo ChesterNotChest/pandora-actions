@@ -6,17 +6,16 @@ import com.pandora.server.services.TaskModule.TaskReviewerResolver;
 
 import com.pandora.server.services.TaskModule.TaskActorFacts;
 
-import com.pandora.server.repositories.DepartmentRepository;
+import com.pandora.server.repositories.DepartmentRepository.DepartmentRepository;
 import com.pandora.server.repositories.TagRepository.TagRepository;
 import com.pandora.server.repositories.TagTargetRepository.TagTargetRepository;
 import com.pandora.server.repositories.TaskRepository.TaskRepository;
 import com.pandora.server.requests.TagView;
-import com.pandora.server.schema.Tag;
 import com.pandora.server.schema.TagTarget;
 import com.pandora.server.schema.TargetType;
 import com.pandora.server.services.AdminAuditLogModule.AdminAuditRecorder;
 import com.pandora.server.services.BusinessTime;
-import com.pandora.server.services.OrganizationHierarchy;
+import com.pandora.server.services.RolePermissionModule.OrganizationHierarchy;
 import com.pandora.server.services.TagTargetModule.TagProjection;
 import com.pandora.server.services.NotificationModule.NotificationOperations;
 import com.pandora.server.services.TaskModule.TaskPermission;
@@ -54,6 +53,10 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
+import com.pandora.server.schema.Role;
+import com.pandora.server.services.TaskModule.TaskOperations;
+import com.pandora.server.services.TaskUserModule.TaskUserOperations;
+import com.pandora.server.schema.Tag;
 
 /**
  * 任务创建初始标签的真实事务回滚（SQLite 仅提供事务/JPQL 回归，生产仍是 MySQL）。
@@ -112,7 +115,7 @@ import static org.mockito.Mockito.when;
                 + "disabled BOOLEAN NOT NULL DEFAULT 0)"
 })
 @Transactional(propagation = Propagation.NOT_SUPPORTED)
-class TaskInitialTagSqliteTest {
+public class TaskInitialTagSqliteTest {
 
     private static final long EMPLOYEE = 5L;
     private static final String DATABASE_URL = "jdbc:sqlite:file:task-initial-tags-"

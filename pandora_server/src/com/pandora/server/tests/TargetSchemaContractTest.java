@@ -1,8 +1,11 @@
 package com.pandora.server.tests;
 
-import com.pandora.server.services.TargetSchemaContractValidator;
-import com.pandora.server.services.TargetSchemaContractValidator.ContractFacts;
-import com.pandora.server.services.TargetSchemaContractValidator.Route;
+import com.pandora.server.services.shared.TargetSchemaContractValidator;
+import com.pandora.server.repositories.shared.SchemaFactsRepository;
+import com.pandora.server.controller.RuntimeContractFacts;
+import org.springframework.jdbc.core.JdbcTemplate;
+import com.pandora.server.services.shared.TargetSchemaContractValidator.ContractFacts;
+import com.pandora.server.services.shared.TargetSchemaContractValidator.Route;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
@@ -56,7 +59,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * <p>按仓库既有 MySQL 测试约定，仅在 {@code PANDORA_MYSQL_TEST=true} 时执行。
  */
 @EnabledIfEnvironmentVariable(named = "PANDORA_MYSQL_TEST", matches = "true")
-class TargetSchemaContractTest {
+public class TargetSchemaContractTest {
 
     private static final String DEFAULT_ADMIN_URL =
             "jdbc:mysql://" + env("DB_HOST", "127.0.0.1") + ":"
@@ -311,7 +314,7 @@ class TargetSchemaContractTest {
 
     private static TargetSchemaContractValidator validator() {
         return new TargetSchemaContractValidator(
-                new TargetSchemaContractValidator.JdbcSchemaFacts(dataSource),
+                new SchemaFactsRepository(new JdbcTemplate(dataSource)),
                 new EmptyContract());
     }
 
@@ -377,7 +380,7 @@ class TargetSchemaContractTest {
     }
 
     private static boolean columnExists(String table, String column) {
-        return new TargetSchemaContractValidator.JdbcSchemaFacts(dataSource)
+        return new SchemaFactsRepository(new JdbcTemplate(dataSource))
                 .column(table, column).isPresent();
     }
 
@@ -471,8 +474,11 @@ class TargetSchemaContractTest {
 
     @Configuration
     @EnableWebMvc
-    @Import({TargetSchemaContractValidator.class, TargetController.class})
+    @Import({SchemaFactsRepository.class, RuntimeContractFacts.class, TargetSchemaContractValidator.class, TargetController.class})
     static class TargetConfig {
+        @Bean
+        JdbcTemplate jdbcTemplate() { return new JdbcTemplate(dataSource); }
+
         @Bean
         DataSource dataSource() {
             return dataSource;
@@ -488,8 +494,11 @@ class TargetSchemaContractTest {
 
     @Configuration
     @EnableWebMvc
-    @Import({TargetSchemaContractValidator.class, LegacyRoutesController.class})
+    @Import({SchemaFactsRepository.class, RuntimeContractFacts.class, TargetSchemaContractValidator.class, LegacyRoutesController.class})
     static class LegacyRouteConfig {
+        @Bean
+        JdbcTemplate jdbcTemplate() { return new JdbcTemplate(dataSource); }
+
         @Bean
         DataSource dataSource() {
             return dataSource;
@@ -508,8 +517,11 @@ class TargetSchemaContractTest {
 
     @Configuration
     @EnableWebMvc
-    @Import({TargetSchemaContractValidator.class, UserDepartmentController.class})
+    @Import({SchemaFactsRepository.class, RuntimeContractFacts.class, TargetSchemaContractValidator.class, UserDepartmentController.class})
     static class LegacyTypeConfig {
+        @Bean
+        JdbcTemplate jdbcTemplate() { return new JdbcTemplate(dataSource); }
+
         @Bean
         DataSource dataSource() {
             return dataSource;
@@ -522,8 +534,11 @@ class TargetSchemaContractTest {
 
     @Configuration
     @EnableWebMvc
-    @Import(TargetSchemaContractValidator.class)
+    @Import({SchemaFactsRepository.class, RuntimeContractFacts.class, TargetSchemaContractValidator.class})
     static class LegacyRepositoryConfig {
+        @Bean
+        JdbcTemplate jdbcTemplate() { return new JdbcTemplate(dataSource); }
+
         @Bean
         DataSource dataSource() {
             return dataSource;
@@ -537,8 +552,11 @@ class TargetSchemaContractTest {
 
     @Configuration
     @EnableWebMvc
-    @Import({TargetSchemaContractValidator.class, LegacyTaskDeleteController.class})
+    @Import({SchemaFactsRepository.class, RuntimeContractFacts.class, TargetSchemaContractValidator.class, LegacyTaskDeleteController.class})
     static class TaskDeleteConfig {
+        @Bean
+        JdbcTemplate jdbcTemplate() { return new JdbcTemplate(dataSource); }
+
         @Bean
         DataSource dataSource() {
             return dataSource;

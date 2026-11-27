@@ -13,6 +13,8 @@ import org.springframework.stereotype.Service;
 
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.RejectedExecutionException;
+import com.pandora.server.requests.AIReportDtos;
+import com.pandora.server.requests.JournalSaveResult;
 
 /**
  * 把已提交日志投递为真实后台报告任务，HTTP 不等待模型。

@@ -56,7 +56,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @AutoConfigureMockMvc
 @ActiveProfiles("test")
 @EnabledIfEnvironmentVariable(named = "PANDORA_MYSQL_TEST", matches = "true")
-class UsernameCaseSensitivityMysqlTest {
+public class UsernameCaseSensitivityMysqlTest {
 
     private static final String ADMIN_PASSWORD = "Q06-admin-pass";
 

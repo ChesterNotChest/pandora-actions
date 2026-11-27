@@ -16,11 +16,12 @@ import java.lang.reflect.Constructor;
 
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import com.pandora.server.PandoraServerApplication;
 
 /**
  * 真实 Spring 扫描 + Boot TestTypeExcludeFilter 的窄隔离回归。
  */
-class FocusedTaskMysqlApplicationIsolationTest {
+public class FocusedTaskMysqlApplicationIsolationTest {
 
     @Test
     void defaultScanDiscoversProductionRootButExcludesFocusedHelper() throws Exception {

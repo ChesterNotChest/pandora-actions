@@ -12,7 +12,7 @@ import java.util.Optional;
 import java.util.concurrent.atomic.AtomicLong;
 
 /** 最近报告生成尝试仓储的内存替身。 */
-class InMemoryAIReportAttemptRepository implements AIReportAttemptRepository {
+public class InMemoryAIReportAttemptRepository implements AIReportAttemptRepository {
 
     private final Map<String, AIReportAttempt> byKey = new LinkedHashMap<>();
     private final AtomicLong sequence = new AtomicLong();

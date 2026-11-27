@@ -1,8 +1,8 @@
 package com.pandora.server.tests;
 
 import com.pandora.server.schema.Role;
-import com.pandora.server.services.OrganizationFacts;
-import com.pandora.server.services.PermissionEvaluator.UserFact;
+import com.pandora.server.services.shared.organization.OrganizationFacts;
+import com.pandora.server.services.RolePermissionModule.PermissionEvaluator.UserFact;
 
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -11,6 +11,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import com.pandora.server.services.RolePermissionModule.PermissionEvaluator;
 
 /**
  * 组织事实的内存替身：用户、团队、用户—部门归属由测试直接登记。

@@ -12,6 +12,16 @@ import tools.jackson.databind.deser.DeserializationProblemHandler;
 import tools.jackson.databind.json.JsonMapper;
 
 import java.util.Set;
+import com.pandora.server.requests.CreateDepartmentRequest;
+import com.pandora.server.requests.CreateTeamRequest;
+import com.pandora.server.requests.TaskAssigneesRequest;
+import com.pandora.server.requests.TaskCreateRequest;
+import com.pandora.server.requests.TaskEditRequest;
+import com.pandora.server.requests.TaskHistoryDtos;
+import com.pandora.server.requests.TaskPinRequest;
+import com.pandora.server.requests.TaskReviewRequest;
+import com.pandora.server.requests.UpdateDepartmentRequest;
+import com.pandora.server.requests.UpdateTeamRequest;
 
 /**
  * 用户写入请求体的严格形状：未知字段一律拒绝，不静默丢弃。

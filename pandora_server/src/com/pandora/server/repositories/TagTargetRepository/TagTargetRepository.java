@@ -3,7 +3,6 @@ package com.pandora.server.repositories.TagTargetRepository;
 import com.pandora.server.repositories.TagRepository.TagRepository;
 
 import com.pandora.server.requests.TagView;
-import com.pandora.server.schema.Tag;
 import com.pandora.server.schema.TagTarget;
 import com.pandora.server.schema.TargetType;
 import jakarta.persistence.EntityManager;
@@ -15,6 +14,7 @@ import java.util.Collection;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import com.pandora.server.schema.Tag;
 
 /** 任务/日志标签关系的唯一仓储；标签定义本身由 {@link TagRepository} 管理。 */
 @Repository

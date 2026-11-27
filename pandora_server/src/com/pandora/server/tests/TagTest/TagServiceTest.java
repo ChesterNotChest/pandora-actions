@@ -9,7 +9,7 @@ import com.pandora.server.services.AdminAuditLogModule.AdminAuditRecorder;
 import com.pandora.server.services.AdminAuditLogModule.AuditEvent;
 
 import com.pandora.server.services.UserModule.UserFactsPort;
-import com.pandora.server.repositories.RolePermissionRepository;
+import com.pandora.server.repositories.RolePermissionRepository.RolePermissionRepository;
 import com.pandora.server.repositories.TagRepository.TagRepository;
 import com.pandora.server.repositories.TagTargetRepository.TagTargetRepository;
 import com.pandora.server.repositories.TaskRepository.TaskRepository;
@@ -17,7 +17,6 @@ import com.pandora.server.requests.TagView;
 import com.pandora.server.requests.TagWrite;
 import com.pandora.server.schema.Journal;
 import com.pandora.server.schema.Role;
-import com.pandora.server.schema.Tag;
 import com.pandora.server.schema.TagTarget;
 import com.pandora.server.schema.TargetType;
 import com.pandora.server.schema.Task;
@@ -26,7 +25,7 @@ import com.pandora.server.schema.TaskUser;
 import com.pandora.server.services.BusinessDate;
 import com.pandora.server.services.BusinessException;
 import com.pandora.server.services.JournalAccess;
-import com.pandora.server.services.PermissionEvaluator;
+import com.pandora.server.services.RolePermissionModule.PermissionEvaluator;
 import com.pandora.server.services.PermissionService;
 import com.pandora.server.services.TagService;
 import com.pandora.server.services.TagTargetModule.TargetAccess;
@@ -61,9 +60,12 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
+import com.pandora.server.requests.PersonalTopTasksRequest;
+import com.pandora.server.requests.TaskReviewRequest;
+import com.pandora.server.schema.Tag;
 
 /** 标签定义的增删改只放行创始人；目标标记仍按目标权限放行。 */
-class TagServiceTest {
+public class TagServiceTest {
 
     private final TagRepository repository = mock(TagRepository.class);
     private final TagTargetRepository tagTargets = mock(TagTargetRepository.class);

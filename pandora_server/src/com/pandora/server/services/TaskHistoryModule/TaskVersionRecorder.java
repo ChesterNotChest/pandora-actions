@@ -15,6 +15,7 @@ import tools.jackson.databind.json.JsonMapper;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.util.*;
+import com.pandora.server.requests.TaskHistoryDtos;
 
 @Component
 public class TaskVersionRecorder {

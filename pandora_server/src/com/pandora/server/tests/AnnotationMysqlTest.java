@@ -30,6 +30,7 @@ import java.util.concurrent.*;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
+import com.pandora.server.services.RolePermissionModule.PermissionEvaluator;
 
 /** 真实 Flyway、权限 SQL、事务和 InnoDB 锁；测试身份只替代认证事实。 */
 @SpringBootTest
@@ -37,7 +38,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @ActiveProfiles("test")
 @Import(ModuleTestConfiguration.class)
 @EnabledIfEnvironmentVariable(named="PANDORA_MYSQL_TEST", matches="true")
-class AnnotationMysqlTest {
+public class AnnotationMysqlTest {
     @Autowired CommentService comments;
     @Autowired TagService tags;
     @Autowired JournalWriter writer;

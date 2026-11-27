@@ -31,6 +31,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import com.pandora.server.requests.TaskReviewRequest;
 
 /**
  * 任务独立删除退役与完成冻结的架构面守卫。
@@ -38,7 +39,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * <p>这里只用实体字段、方法名与控制器/仓储注解证明“没有独立删除入口”；
  * 不启动数据库，也不声称覆盖了真实 SQL 事务。任务进入 CLOSED 仍由既有验收流程完成。
  */
-class TaskDeletionTest {
+public class TaskDeletionTest {
 
     private final TaskFixture fixture = new TaskFixture();
 

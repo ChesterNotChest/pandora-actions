@@ -21,11 +21,12 @@ import java.time.*;
 import java.util.*;
 import java.util.concurrent.*;
 import static org.junit.jupiter.api.Assertions.*;
+import com.pandora.server.services.RolePermissionModule.PermissionEvaluator;
 
 @SpringBootTest @ActiveProfiles("test")
 @EnabledIfEnvironmentVariable(named="PANDORA_MYSQL_TEST", matches="true")
 @org.springframework.context.annotation.Import(ModuleTestConfiguration.class)
-class JournalMysqlTest {
+public class JournalMysqlTest {
     @Autowired JournalWriter writer;
     @Autowired JournalReader reader;
     @Autowired ModuleTestConfiguration.TestUsers users;

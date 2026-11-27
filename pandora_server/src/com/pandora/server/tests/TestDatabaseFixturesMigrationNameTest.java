@@ -5,7 +5,7 @@ import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
-class TestDatabaseFixturesMigrationNameTest {
+public class TestDatabaseFixturesMigrationNameTest {
     @Test
     void defaultsToLegacyFixtureWhenUnset() {
         assertEquals("pandora_test_case_migration", TestDatabaseFixtures.migrationDatabaseName(null));

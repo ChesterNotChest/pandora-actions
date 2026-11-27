@@ -30,13 +30,14 @@ import java.time.ZoneOffset;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import com.pandora.server.schema.Department;
 
 /** 新写入的 Instant 在真实 MySQL 中按 UTC 毫秒落库。 */
 @SpringBootTest
 @ActiveProfiles("test")
 @EnabledIfEnvironmentVariable(named = "PANDORA_MYSQL_TEST", matches = "true")
 @Transactional
-class TimeStorageMysqlTest {
+public class TimeStorageMysqlTest {
 
     private static final Instant FIXED = Instant.parse("2026-10-20T00:00:00.123Z");
 

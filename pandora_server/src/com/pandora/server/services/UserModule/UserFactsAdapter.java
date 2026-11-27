@@ -6,8 +6,8 @@ import com.pandora.server.schema.AccountStatus;
 import com.pandora.server.schema.Position;
 import com.pandora.server.schema.Role;
 import com.pandora.server.schema.User;
-import com.pandora.server.services.OrganizationHierarchy;
-import com.pandora.server.services.PermissionEvaluator.UserFact;
+import com.pandora.server.services.RolePermissionModule.OrganizationHierarchy;
+import com.pandora.server.services.RolePermissionModule.PermissionEvaluator.UserFact;
 import com.pandora.server.services.TaskModule.TaskOrganizationFacts;
 import jakarta.persistence.EntityManager;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -18,6 +18,8 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
+import com.pandora.server.services.JournalWriter;
+import com.pandora.server.services.RolePermissionModule.PermissionEvaluator;
 
 /**
  * 用户模块向权限模块提供的事实：身份与职位。

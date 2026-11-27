@@ -14,7 +14,6 @@ import com.pandora.server.requests.TagView;
 import com.pandora.server.schema.AuditAction;
 import com.pandora.server.schema.Journal;
 import com.pandora.server.schema.PermissionOperation;
-import com.pandora.server.schema.Tag;
 import com.pandora.server.schema.TagTarget;
 import com.pandora.server.schema.TargetType;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -32,6 +31,8 @@ import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import com.pandora.server.services.RolePermissionModule.PermissionEvaluator;
+import com.pandora.server.schema.Tag;
 
 /**
  * 日志写入的事务边界。

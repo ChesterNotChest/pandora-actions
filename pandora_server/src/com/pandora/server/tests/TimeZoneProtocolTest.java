@@ -18,7 +18,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 /** 固定偏移配置、业务日/月边界与 API 时刻文本精度。 */
-class TimeZoneProtocolTest {
+public class TimeZoneProtocolTest {
 
     private static final Clock CLOCK = Clock.fixed(Instant.parse("2026-10-15T16:00:00Z"), ZoneOffset.UTC);
 

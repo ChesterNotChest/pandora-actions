@@ -6,7 +6,6 @@ import com.pandora.server.tests.*;
 
 import com.pandora.server.repositories.TagTargetRepository.TagTargetRepository;
 import com.pandora.server.requests.TagView;
-import com.pandora.server.schema.Tag;
 import com.pandora.server.schema.TagTarget;
 import com.pandora.server.schema.TargetType;
 
@@ -16,6 +15,7 @@ import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import com.pandora.server.schema.Tag;
 
 /** 标签关系的内存替身，与 {@link FakeTagRepository} 共享标签定义。 */
 public final class FakeTagTargetRepository extends TagTargetRepository {

@@ -77,7 +77,7 @@ import static org.assertj.core.api.Assertions.assertThat;
         })
 @ActiveProfiles("test")
 @EnabledIfEnvironmentVariable(named = "PANDORA_MYSQL_TEST", matches = "true")
-class TaskResubmitConcurrencyMysqlTest {
+public class TaskResubmitConcurrencyMysqlTest {
 
     private static final Duration LOCK_WAIT_TIMEOUT = Duration.ofSeconds(20);
     private static final Duration REQUEST_TIMEOUT = Duration.ofSeconds(30);

@@ -27,7 +27,7 @@ import com.pandora.server.requests.PageResult;
 import com.pandora.server.requests.TaskEditRequest;
 import com.pandora.server.requests.TaskHistoryDtos.*;
 import com.pandora.server.schema.*;
-import com.pandora.server.services.PermissionEvaluator.UserFact;
+import com.pandora.server.services.RolePermissionModule.PermissionEvaluator.UserFact;
 import com.pandora.server.repositories.shared.PersistenceContextRepository;
 import com.pandora.server.repositories.TaskUserRepository.TaskUserRepository;
 import org.springframework.stereotype.Component;
@@ -35,6 +35,9 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.util.*;
+import com.pandora.server.services.RolePermissionModule.PermissionEvaluator;
+import com.pandora.server.requests.TaskHistoryDtos;
+import com.pandora.server.schema.Tag;
 
 @Component
 public class TaskHistoryOperations {

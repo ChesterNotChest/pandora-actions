@@ -22,7 +22,7 @@ import static org.junit.jupiter.api.Assertions.*;
 /**
  * 目标任务集合的人员级授权与参数冲突；真实 SQL 由 TaskTargetPersonMysqlTest 覆盖。
  */
-class TaskTargetPersonApiTest {
+public class TaskTargetPersonApiTest {
 
     private final TaskFixture fixture = new TaskFixture();
 

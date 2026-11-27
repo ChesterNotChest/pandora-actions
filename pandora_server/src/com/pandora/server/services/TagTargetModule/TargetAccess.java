@@ -11,6 +11,8 @@ import com.pandora.server.repositories.TaskRepository.TaskRepository;
 import com.pandora.server.repositories.JournalRepository.JournalRepository;
 import com.pandora.server.schema.*;
 import org.springframework.stereotype.Component;
+import com.pandora.server.services.RolePermissionModule.PermissionEvaluator;
+import com.pandora.server.requests.TaskAccessSnapshot;
 
 /** 附属评论/标记共享真实目标授权；写入在目标行锁内重新检查生命周期。 */
 @Component

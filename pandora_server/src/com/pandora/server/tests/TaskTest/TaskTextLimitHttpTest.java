@@ -9,7 +9,7 @@ import com.pandora.server.requests.TaskDetailResponse;
 import com.pandora.server.requests.TaskSubmissionResponse;
 import com.pandora.server.schema.Role;
 import com.pandora.server.schema.TaskStatus;
-import com.pandora.server.services.PermissionEvaluator.UserFact;
+import com.pandora.server.services.RolePermissionModule.PermissionEvaluator.UserFact;
 import com.pandora.server.services.PermissionService;
 import com.pandora.server.services.TaskService;
 import org.junit.jupiter.api.BeforeEach;
@@ -31,11 +31,12 @@ import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+import com.pandora.server.services.RolePermissionModule.PermissionEvaluator;
 
 /** 任务名称/详情 200/20000 UTF-16 代码单元的 HTTP 边界。 */
 @WebMvcTest(controllers = TaskController.class)
 @Import(ApiTimeJsonConfig.class)
-class TaskTextLimitHttpTest {
+public class TaskTextLimitHttpTest {
 
     private static final long 员工 = 5L;
     private static final String AUTHORIZATION = "Bearer task-text-limit";

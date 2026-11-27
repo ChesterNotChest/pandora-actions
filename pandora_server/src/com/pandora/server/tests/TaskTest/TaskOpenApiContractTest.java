@@ -15,12 +15,18 @@ import java.util.List;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import com.pandora.server.requests.TaskAssigneesRequest;
+import com.pandora.server.requests.TaskCreateRequest;
+import com.pandora.server.requests.TaskDetailResponse;
+import com.pandora.server.requests.TaskEditRequest;
+import com.pandora.server.requests.TaskReviewRequest;
+import com.pandora.server.requests.TaskSummaryResponse;
 
 /**
  * 创建任务必须至少一个关联人：该约束必须体现在导出的契约快照中，
  * 而不是只存在于运行时的请求体校验。
  */
-class TaskOpenApiContractTest {
+public class TaskOpenApiContractTest {
 
     private static final JsonMapper JSON = JsonMapper.builder().build();
 

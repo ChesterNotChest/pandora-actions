@@ -6,6 +6,7 @@ import com.pandora.server.schema.Role;
 
 import java.util.List;
 import java.util.Optional;
+import com.pandora.server.services.RolePermissionModule.OrganizationHierarchy;
 
 /**
  * 任务权限所需的当前组织事实窄端口。

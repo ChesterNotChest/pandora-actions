@@ -31,6 +31,7 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import com.pandora.server.requests.TaskReviewRequest;
 
 /**
  * 任务的创建、读取与可见范围。
@@ -38,7 +39,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * <p>逐条对照 {@code backend--task} 的要求与场景，覆盖不到的部分（生产 JPQL 本身）
  * 见 {@link TaskRepositoryQueryContractTest} 与变更 design 的风险说明。
  */
-class TaskServiceTest {
+public class TaskServiceTest {
 
     private final TaskFixture fixture = new TaskFixture();
 

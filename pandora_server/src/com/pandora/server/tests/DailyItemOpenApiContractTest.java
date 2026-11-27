@@ -13,9 +13,12 @@ import java.util.Set;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import com.pandora.server.requests.DailyItemCreateRequest;
+import com.pandora.server.requests.DailyItemEditRequest;
+import com.pandora.server.requests.DailyItemView;
 
 /** 已提交的两份 OpenAPI 快照都含每日事项端点、显式 operationId 与 snake_case 字段。 */
-class DailyItemOpenApiContractTest {
+public class DailyItemOpenApiContractTest {
 
     private static final JsonMapper JSON = JsonMapper.builder().build();
 

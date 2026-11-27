@@ -6,12 +6,12 @@ package com.pandora.server.tests.UserTest;
 
 
 import com.pandora.server.tests.TestBusinessDate;
-import com.pandora.server.tests.TestOrganizationPersonnel;
+import com.pandora.server.tests.UserDepartmentTest.TestOrganizationPersonnel;
 import com.pandora.server.tests.EntityIds;
-import com.pandora.server.tests.TestPermissions;
-import com.pandora.server.tests.FakeUserAffiliationFacts;
+import com.pandora.server.tests.RolePermissionTest.TestPermissions;
+import com.pandora.server.tests.UserDepartmentTest.FakeUserAffiliationFacts;
 import com.pandora.server.services.UserModule.UserFactsAdapter;
-import com.pandora.server.repositories.RolePermissionRepository;
+import com.pandora.server.repositories.RolePermissionRepository.RolePermissionRepository;
 import com.pandora.server.repositories.UserRepository.UserRepository;
 import com.pandora.server.schema.AccountStatus;
 import com.pandora.server.schema.Position;
@@ -19,7 +19,7 @@ import com.pandora.server.schema.Role;
 import com.pandora.server.schema.RolePermission;
 import com.pandora.server.schema.User;
 import com.pandora.server.services.BusinessException;
-import com.pandora.server.services.PermissionEvaluator.UserFact;
+import com.pandora.server.services.RolePermissionModule.PermissionEvaluator.UserFact;
 import com.pandora.server.services.PermissionService;
 import com.pandora.server.services.UserService;
 import org.junit.jupiter.api.DisplayName;
@@ -31,6 +31,7 @@ import java.util.concurrent.atomic.AtomicLong;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import com.pandora.server.services.RolePermissionModule.PermissionEvaluator;
 
 /**
  * 在岗计数的服务层合同：真实 {@link UserService} 与 {@link PermissionService}，
@@ -40,7 +41,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
  * 空集合为 0、查询失败不被吞成 0，以及显式 {@code stp:view:user} 时仍被矩阵
  * 拒绝 —— 后者证明计数没有绕过权限调用。
  */
-class UserActiveCountTest {
+public class UserActiveCountTest {
 
     private static final AtomicLong IDS = new AtomicLong(4000);
 

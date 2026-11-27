@@ -40,7 +40,7 @@ import static org.mockito.Mockito.when;
  * <p>真实 SQL 与目标有效关联由 TaskTargetOverviewMysqlTest 覆盖；本类只验证
  * 服务层不会扩大字段、不会在零分母时伪造百分比。
  */
-class TaskTargetOverviewApiTest {
+public class TaskTargetOverviewApiTest {
 
     private static final long ACTOR = 11L;
     private static final long TARGET = 22L;

@@ -22,9 +22,10 @@ import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.mock;
+import com.pandora.server.requests.TaskHistoryDtos;
 
 /** 任务版本快照编解码与令牌的确定性/边界输入。 */
-class TaskVersionCodecTest {
+public class TaskVersionCodecTest {
 
     private final TaskVersionRecorder recorder = new TaskVersionRecorder(
             mock(com.pandora.server.repositories.shared.PersistenceContextRepository.class),

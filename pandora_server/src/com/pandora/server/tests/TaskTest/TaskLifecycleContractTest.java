@@ -8,7 +8,6 @@ import com.pandora.server.requests.TaskDetailResponse;
 import com.pandora.server.requests.TaskEditRequest;
 import com.pandora.server.requests.TaskReviewRequest.ReviewDecision;
 import com.pandora.server.requests.TaskSubmissionResponse;
-import com.pandora.server.schema.Tag;
 import com.pandora.server.schema.Task;
 import com.pandora.server.schema.TaskStatus;
 import com.pandora.server.services.ApiException;
@@ -37,6 +36,8 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import com.pandora.server.requests.TaskReviewRequest;
+import com.pandora.server.schema.Tag;
 
 /**
  * 任务生命周期与写入合同的业务测试。
@@ -44,7 +45,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * <p>覆盖完整任务记录、关闭完成时间、审核通过/驳回保留内容与关联、重提保留原文、
  * 免审创建者的内容编辑、关联人换序重放、删除后编辑、派生截止时刻与初始标签首色。
  */
-class TaskLifecycleContractTest {
+public class TaskLifecycleContractTest {
 
     private final TaskFixture fixture = new TaskFixture();
 

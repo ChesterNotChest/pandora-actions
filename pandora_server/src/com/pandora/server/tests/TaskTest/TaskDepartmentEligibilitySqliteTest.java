@@ -3,7 +3,7 @@ package com.pandora.server.tests.TaskTest;
 import com.pandora.server.tests.*;
 
 import com.pandora.server.services.UserModule.UserLifecycleLockPort;
-import com.pandora.server.repositories.DepartmentRepository;
+import com.pandora.server.repositories.DepartmentRepository.DepartmentRepository;
 import com.pandora.server.repositories.TagRepository.TagRepository;
 import com.pandora.server.repositories.TagTargetRepository.TagTargetRepository;
 import com.pandora.server.repositories.TaskRepository.TaskRepository;
@@ -17,8 +17,8 @@ import com.pandora.server.services.AdminAuditLogModule.AdminAuditRecorder;
 import com.pandora.server.services.ApiException;
 import com.pandora.server.services.BusinessTime;
 import com.pandora.server.services.ErrorCode;
-import com.pandora.server.services.OrganizationFacts;
-import com.pandora.server.services.OrganizationHierarchy;
+import com.pandora.server.services.shared.organization.OrganizationFacts;
+import com.pandora.server.services.RolePermissionModule.OrganizationHierarchy;
 import com.pandora.server.services.PersonCalendarService;
 import com.pandora.server.services.TagTargetModule.TagProjection;
 import com.pandora.server.services.NotificationModule.NotificationOperations;
@@ -61,6 +61,10 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verifyNoInteractions;
+import com.pandora.server.tests.RolePermissionTest.FakePermissionCriteria;
+import com.pandora.server.requests.TaskListRow;
+import com.pandora.server.services.TaskModule.TaskOperations;
+import com.pandora.server.services.TaskUserModule.TaskUserOperations;
 
 /**
  * 任务创建/派发的部门资格与目标人员有效关联的真实 SQLite 验证。
@@ -130,7 +134,7 @@ import static org.mockito.Mockito.verifyNoInteractions;
                 + "selection_order BIGINT NOT NULL, disabled BOOLEAN NOT NULL DEFAULT 0)"
 })
 @Transactional(propagation = Propagation.NOT_SUPPORTED)
-class TaskDepartmentEligibilitySqliteTest {
+public class TaskDepartmentEligibilitySqliteTest {
 
     private static final long ADMIN = 1L;
     private static final long FOUNDER = 2L;

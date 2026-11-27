@@ -12,12 +12,12 @@ import com.pandora.server.services.AdminAuditLogModule.AuditSnapshot;
 import com.pandora.server.services.AdminAuditLogModule.AuditSnapshots;
 import com.pandora.server.services.BusinessDate;
 import com.pandora.server.services.BusinessException;
-import com.pandora.server.services.OrganizationPersonnelService;
+import com.pandora.server.services.UserDepartmentModule.OrganizationPersonnelOperations;
 import com.pandora.server.services.PermissionService;
-import com.pandora.server.services.PermissionEvaluator;
+import com.pandora.server.services.RolePermissionModule.PermissionEvaluator;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import com.pandora.server.ports.UserAffiliationFacts;
+import com.pandora.server.services.UserDepartmentModule.UserAffiliationFacts;
 import com.pandora.server.repositories.UserRepository.UserRepository;
 import com.pandora.server.requests.PageResult;
 import com.pandora.server.requests.UserDtos;
@@ -29,8 +29,8 @@ import com.pandora.server.schema.PermissionResource;
 import com.pandora.server.schema.Position;
 import com.pandora.server.schema.Role;
 import com.pandora.server.schema.User;
-import com.pandora.server.services.PermissionEvaluator.ResourceFacts;
-import com.pandora.server.services.PermissionEvaluator.UserFact;
+import com.pandora.server.services.RolePermissionModule.PermissionEvaluator.ResourceFacts;
+import com.pandora.server.services.RolePermissionModule.PermissionEvaluator.UserFact;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
@@ -44,6 +44,7 @@ import java.time.temporal.ChronoUnit;
 import java.util.Locale;
 import java.util.Set;
 import java.util.regex.Pattern;
+import com.pandora.server.services.UserService;
 
 /**
  * 人员生命周期：录入、变更、离职、在岗计数，以及资料的读取与口令维护。
@@ -129,14 +130,14 @@ public class UserOperations {
     private final UserLifecycleLockPort lifecycleLock;
     private final BusinessDate businessDate;
     private final AdminAuditRecorder audit;
-    private final OrganizationPersonnelService organization;
+    private final OrganizationPersonnelOperations organization;
 
     /** 既有直接构造测试兼容；生产装配使用带审计的构造器。 */
     @Deprecated
     public UserOperations(UserRepository userRepository, PermissionService permissions,
                        SessionRevocation sessions, UserAffiliationFacts affiliationFacts,
                        UserLifecycleLockPort lifecycleLock,
-                       OrganizationPersonnelService organization,
+                       OrganizationPersonnelOperations organization,
                        BusinessDate businessDate) {
         this(userRepository, permissions, sessions, affiliationFacts, lifecycleLock,
                 organization, businessDate, AdminAuditRecorder.NOOP);
@@ -145,7 +146,7 @@ public class UserOperations {
     public UserOperations(UserRepository userRepository, PermissionService permissions,
                        SessionRevocation sessions, UserAffiliationFacts affiliationFacts,
                        UserLifecycleLockPort lifecycleLock,
-                       OrganizationPersonnelService organization,
+                       OrganizationPersonnelOperations organization,
                        BusinessDate businessDate,
                        AdminAuditRecorder audit) {
         this.userRepository = userRepository;
@@ -161,7 +162,7 @@ public class UserOperations {
     @Autowired
     public UserOperations(UserRepository users, PermissionService permissions, SessionRevocation sessions,
             UserAffiliationFacts affiliations, UserLifecycleLockPort locks, BusinessDate date,
-            AdminAuditRecorder audit, OrganizationPersonnelService organization) {
+            AdminAuditRecorder audit, OrganizationPersonnelOperations organization) {
         this(users, permissions, sessions, affiliations, locks, organization, date, audit);
     }
 

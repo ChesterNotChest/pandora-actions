@@ -19,7 +19,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
  * 兼容 CI 账号已有的最小权限；Maven 测试不得并行执行，结束时删除。
  */
 @EnabledIfEnvironmentVariable(named = "PANDORA_MYSQL_TEST", matches = "true")
-class TimeMigrationMysqlTest {
+public class TimeMigrationMysqlTest {
 
     @Test
     void upgradesOnlyLegacyLocalColumns() throws Exception {

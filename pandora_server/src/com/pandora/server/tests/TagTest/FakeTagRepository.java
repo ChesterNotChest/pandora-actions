@@ -5,7 +5,6 @@ import com.pandora.server.tests.TagTargetTest.FakeTagTargetRepository;
 import com.pandora.server.tests.*;
 
 import com.pandora.server.repositories.TagRepository.TagRepository;
-import com.pandora.server.schema.Tag;
 
 import java.lang.reflect.Field;
 import java.util.Collection;
@@ -13,6 +12,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import com.pandora.server.schema.Tag;
 
 /**
  * 标签定义的内存替身：只实现 Tag 的校验与读写。
