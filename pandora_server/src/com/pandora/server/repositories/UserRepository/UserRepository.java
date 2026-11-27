@@ -3,7 +3,7 @@ import com.pandora.server.repositories.UserRepository.UserRepository;
 
 
 
-import com.pandora.server.repositories.LogicalRepository;
+import com.pandora.server.repositories.shared.LogicalRepository;
 import com.pandora.server.requests.UserListRow;
 import com.pandora.server.schema.AccountStatus;
 import com.pandora.server.schema.Position;
@@ -18,6 +18,9 @@ import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
+import com.pandora.server.schema.Department;
+import com.pandora.server.schema.RecordStatus;
+import com.pandora.server.schema.Team;
 
 /**
  * 用户表的数据访问。登录名的唯一检索、分页取数与在岗计数都在这里。

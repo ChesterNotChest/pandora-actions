@@ -1,6 +1,9 @@
 package db.migration;
 
 import java.sql.*;
+import com.pandora.server.schema.Role;
+import com.pandora.server.schema.Task;
+import com.pandora.server.schema.User;
 
 /** Shared fail-closed migration checks; never starts the HTTP application. */
 final class OrganizationMigrationChecks {

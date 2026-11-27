@@ -1,6 +1,5 @@
 package com.pandora.server.tests.JournalTest;
 
-import com.pandora.server.tests.*;
 
 import com.pandora.server.controller.JournalController;
 import com.pandora.server.schema.Role;
@@ -8,7 +7,7 @@ import com.pandora.server.services.shared.ApiException;
 import com.pandora.server.services.shared.BusinessException;
 import com.pandora.server.services.JournalModule.JournalReader;
 import com.pandora.server.services.JournalService;
-import com.pandora.server.services.PermissionEvaluator;
+import com.pandora.server.services.RolePermissionModule.PermissionEvaluator;
 import com.pandora.server.services.PermissionService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -34,13 +33,14 @@ import static org.mockito.Mockito.verifyNoInteractions;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+import com.pandora.server.controller.ApiTimeJsonConfig;
 
 /**
  * 日志 HTTP 错误族：权限、参数、不存在、历史/窗口冲突与内部失败使用稳定 code。
  */
 @WebMvcTest(controllers = JournalController.class)
 @Import(com.pandora.server.controller.ApiTimeJsonConfig.class)
-class JournalErrorMappingApiTest {
+public class JournalErrorMappingApiTest {
 
     private static final LocalDate DAY = LocalDate.of(2026, 10, 20);
     private static final PermissionEvaluator.UserFact ACTOR =

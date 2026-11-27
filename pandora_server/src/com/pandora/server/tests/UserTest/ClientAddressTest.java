@@ -10,7 +10,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 /** 来源标识：默认只信 TCP 对端，XFF 仅在显式可信代理列表内采信。 */
-class ClientAddressTest {
+public class ClientAddressTest {
 
     private static MockHttpServletRequest request(String remote, String forwarded) {
         MockHttpServletRequest request = new MockHttpServletRequest();

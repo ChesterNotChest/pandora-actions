@@ -1,21 +1,22 @@
 package com.pandora.server.tests.JournalTest;
-
-import com.pandora.server.tests.shared.ModuleTestConfiguration;
-import com.pandora.server.tests.shared.TestDatabaseFixtures;
-import com.pandora.server.services.JournalService;
-import com.pandora.server.services.JournalWriteService;
-
+import com.pandora.server.repositories.JournalRepository.JournalRepository;
+import com.pandora.server.repositories.UserRepository.UserRepository;
 import com.pandora.server.services.JournalModule.JournalAccess;
 import com.pandora.server.services.JournalModule.JournalReader;
 import com.pandora.server.services.JournalModule.JournalWriter;
-import com.pandora.server.tests.*;
-
+import com.pandora.server.services.RolePermissionModule.PermissionEvaluator;
 import com.pandora.server.services.shared.BusinessDate;
 import com.pandora.server.services.shared.BusinessException;
+import com.pandora.server.tests.shared.ModuleTestConfiguration;
+import com.pandora.server.tests.shared.TestDatabaseFixtures;
 
-import com.pandora.server.repositories.*;
+import com.pandora.server.services.JournalService;
+import com.pandora.server.services.JournalWriteService;
 
-import com.pandora.server.repositories.UserRepository.UserRepository;
+
+
+
+
 import com.pandora.server.requests.*;
 import com.pandora.server.schema.*;
 import com.pandora.server.services.*;
@@ -36,7 +37,7 @@ import static org.junit.jupiter.api.Assertions.*;
 @SpringBootTest @ActiveProfiles("test")
 @EnabledIfEnvironmentVariable(named="PANDORA_MYSQL_TEST", matches="true")
 @org.springframework.context.annotation.Import(ModuleTestConfiguration.class)
-class JournalMysqlTest {
+public class JournalMysqlTest {
     @Autowired JournalWriteService writer;
     @Autowired JournalService reader;
     @Autowired ModuleTestConfiguration.TestUsers users;

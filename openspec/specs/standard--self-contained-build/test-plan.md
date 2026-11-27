@@ -36,10 +36,10 @@ Spec: [spec.md](spec.md)
 
 - Test/check:
   - [X] scripts/ci/tests/test_self_contained_build.py::SelfContainedBuildTest.test_server_external_http_is_confined_to_configured_integrations
-  - [X] pandora_server/src/com/pandora/server/tests/InsightServiceTest.java::validOutputIsWritten
-  - [X] pandora_server/src/com/pandora/server/tests/InsightServiceTest.java::invalidOutputIsNotPersisted
-  - [X] pandora_server/src/com/pandora/server/tests/InsightServiceTest.java::upstreamFailureIsNotDegraded
-  - [X] pandora_server/src/com/pandora/server/tests/ExternalModelClientTest.java::missingConfigurationListsOnlyNames
+  - [X] pandora_server/src/com/pandora/server/tests/AIReportTest/InsightServiceTest.java::validOutputIsWritten
+  - [X] pandora_server/src/com/pandora/server/tests/AIReportTest/InsightServiceTest.java::invalidOutputIsNotPersisted
+  - [X] pandora_server/src/com/pandora/server/tests/AIReportTest/InsightServiceTest.java::upstreamFailureIsNotDegraded
+  - [X] pandora_server/src/com/pandora/server/tests/AIReportTest/ExternalModelClientTest.java::missingConfigurationListsOnlyNames
 - Assertion scope: 外部 HTTP 客户端限定为报告生成和节假日后台传输适配器；报告成功输出会写入，不合格输出/上游失败映射为 `AI_UPSTREAM_FAILED`(502)，不写报告、不用旧报告或本地规则顶替；缺配置只列出缺项名称。节假日刷新与查询隔离的行为映射见 `backend--holiday-calendar/test-plan.md`。
 - Coverage note: 没有在真实隔离网络中验证 AI 调用是唯一出网路径；动态库或部署配置仍可能引入其他外部调用。
 
@@ -72,8 +72,8 @@ Spec: [spec.md](spec.md)
 #### Scenario: 引擎资源随产物一同部署
 
 - Test/check:
-  - [X] pandora_server/src/com/pandora/server/tests/AdminWebConfigTest.java::wasmGzipMatchesSourceBytes
-  - [X] pandora_server/src/com/pandora/server/tests/AdminWebConfigTest.java::missingStaticAssetsAre404
+  - [X] pandora_server/src/com/pandora/server/tests/shared/AdminWebConfigTest.java::wasmGzipMatchesSourceBytes
+  - [X] pandora_server/src/com/pandora/server/tests/shared/AdminWebConfigTest.java::missingStaticAssetsAre404
   - [X] scripts/ci/tests/test_precompress_admin_web.py::PrecompressionTest.test_three_large_resource_types_round_trip_and_are_reproducible
 - Assertion scope: 已存在的 `canvaskit/canvaskit.wasm` 经 gzip 协商返回 200、`application/wasm`、解压后与源字节一致；缺失引擎资源返回 404 且不回退入口 HTML；预压缩脚本为 Wasm 生成可复现 gzip 变体。
 - Coverage note: `AdminWebConfigTest` 使用临时目录和合成文件，不是最终镜像；没有从真实部署实例读取引擎文件。
@@ -109,7 +109,7 @@ Spec: [spec.md](spec.md)
 #### Scenario: 字体文件确实随产物分发
 
 - Test/check:
-  - [X] pandora_server/src/com/pandora/server/tests/AdminWebConfigTest.java::fontGzipMatchesSourceBytes
+  - [X] pandora_server/src/com/pandora/server/tests/shared/AdminWebConfigTest.java::fontGzipMatchesSourceBytes
   - [X] scripts/ci/tests/test_precompress_admin_web.py::PrecompressionTest.test_three_large_resource_types_round_trip_and_are_reproducible
 - Assertion scope: 部署路径请求字体时返回 `font/ttf`，gzip 解压后与构建源文件逐字节一致；预压缩脚本为字体生成可复现 gzip 变体。
 - Coverage note: 只覆盖管理端 Web 产物；员工端 APK 内字体是否随包分发没有自动化检查。
@@ -139,9 +139,9 @@ Spec: [spec.md](spec.md)
 
 - Test/check:
   - [X] scripts/ci/tests/test_precompress_admin_web.py::PrecompressionTest.test_three_large_resource_types_round_trip_and_are_reproducible
-  - [X] pandora_server/src/com/pandora/server/tests/AdminWebConfigTest.java::gzipVariantIsServedWithCorrectHeaders
-  - [X] pandora_server/src/com/pandora/server/tests/AdminWebConfigTest.java::wasmGzipMatchesSourceBytes
-  - [X] pandora_server/src/com/pandora/server/tests/AdminWebConfigTest.java::fontGzipMatchesSourceBytes
+  - [X] pandora_server/src/com/pandora/server/tests/shared/AdminWebConfigTest.java::gzipVariantIsServedWithCorrectHeaders
+  - [X] pandora_server/src/com/pandora/server/tests/shared/AdminWebConfigTest.java::wasmGzipMatchesSourceBytes
+  - [X] pandora_server/src/com/pandora/server/tests/shared/AdminWebConfigTest.java::fontGzipMatchesSourceBytes
 - Assertion scope: `main.dart.js`、`canvaskit.wasm`、`NotoSansSC-VF.ttf` 三类资源都生成可复现 gzip 变体；服务端对 JS、Wasm、字体按 `Accept-Encoding` 返回 gzip，MIME 正确，解压后逐字节等于源文件。
 - Coverage note: 测试使用临时目录和合成夹具，不是最终服务端镜像或 JAR；没有断言三类资源确实进入最终镜像。
 

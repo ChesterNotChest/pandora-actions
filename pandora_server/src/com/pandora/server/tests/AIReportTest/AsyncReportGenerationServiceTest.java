@@ -1,6 +1,5 @@
 package com.pandora.server.tests.AIReportTest;
 
-import com.pandora.server.tests.*;
 
 import com.pandora.server.requests.JournalSaveResult.GenerationResult;
 import com.pandora.server.requests.JournalView;
@@ -27,6 +26,7 @@ import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
+import com.pandora.server.requests.JournalSaveResult;
 
 /**
  * 报告后台投递的输入分区：已接收、队列拒绝和投递实现异常。
@@ -35,7 +35,7 @@ import static org.mockito.Mockito.verify;
  * 明确取出任务后运行，避免真实线程和时序。真正的生成链路由
  * {@code InsightServiceTest} 覆盖。
  */
-class AsyncReportGenerationServiceTest {
+public class AsyncReportGenerationServiceTest {
 
     private static final LocalDate DAY = LocalDate.of(2026, 10, 16);
     private static final long JOURNAL_ID = 77L;

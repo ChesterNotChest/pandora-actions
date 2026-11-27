@@ -1,11 +1,12 @@
 package com.pandora.server.services;
-
 import com.pandora.server.services.JournalModule.JournalReader;
+import com.pandora.server.services.RolePermissionModule.PermissionEvaluator;
+
 
 import com.pandora.server.services.AIReportModule.JournalReportPort;
 import com.pandora.server.requests.*;
 import com.pandora.server.requests.JournalSaveResult.GenerationResult;
-import com.pandora.server.services.PermissionEvaluator.UserFact;
+import com.pandora.server.services.RolePermissionModule.PermissionEvaluator.UserFact;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;

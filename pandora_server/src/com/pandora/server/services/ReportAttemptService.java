@@ -1,6 +1,6 @@
 package com.pandora.server.services;
-
 import com.pandora.server.services.AIReportModule.ReportGenerationExecutorConfig;
+
 
 import com.pandora.server.repositories.AIReportRepository.AIReportAttemptRepository;
 import com.pandora.server.requests.AIReportDtos.GenerationAttempt;
@@ -15,6 +15,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.LocalDate;
 import java.util.Optional;
 import java.util.UUID;
+import com.pandora.server.requests.AIReportDtos;
 
 /**
  * 每个「持有者 + 日期」最近一次生成尝试的持久化门面。

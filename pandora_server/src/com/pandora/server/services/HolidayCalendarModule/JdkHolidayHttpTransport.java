@@ -10,6 +10,7 @@ import java.net.http.HttpResponse;
 import java.net.http.HttpTimeoutException;
 import java.time.Duration;
 import java.util.Objects;
+import com.pandora.server.schema.User;
 
 /**
  * 使用 JDK HttpClient 的有界 HTTP 传输。

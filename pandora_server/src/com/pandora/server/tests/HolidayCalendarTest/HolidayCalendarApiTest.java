@@ -1,13 +1,12 @@
 package com.pandora.server.tests.HolidayCalendarTest;
 import com.pandora.server.services.HolidayCalendarService;
 
-import com.pandora.server.tests.*;
 
 import com.pandora.server.controller.HolidayCalendarController;
 import com.pandora.server.schema.Role;
 import com.pandora.server.services.shared.ApiException;
 import com.pandora.server.services.HolidayCalendarModule.HolidayCalendarConfig;
-import com.pandora.server.services.PermissionEvaluator.UserFact;
+import com.pandora.server.services.RolePermissionModule.PermissionEvaluator.UserFact;
 import com.pandora.server.services.PermissionService;
 import com.pandora.server.services.HolidayCalendarModule.HolidayCalendarCoverage;
 import com.pandora.server.services.HolidayCalendarModule.HolidayCalendarDayType;
@@ -39,6 +38,7 @@ import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+import com.pandora.server.services.RolePermissionModule.PermissionEvaluator;
 
 /**
  * 公共节假日日历 HTTP 合同。
@@ -52,7 +52,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  */
 @WebMvcTest(controllers = HolidayCalendarController.class)
 @Import({HolidayCalendarService.class, HolidayCalendarConfig.class, HolidayCalendarApiTest.FixtureConfig.class})
-class HolidayCalendarApiTest {
+public class HolidayCalendarApiTest {
 
     private static final String AUTHORIZATION = "Bearer holiday-calendar-api-token";
     private static final LocalDate COVERAGE_START = LocalDate.of(2026, 9, 28);

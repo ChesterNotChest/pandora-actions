@@ -1,6 +1,5 @@
 package com.pandora.server.tests.shared;
 
-import com.pandora.server.tests.*;
 
 import com.pandora.server.controller.AdminWebConfig;
 import org.junit.jupiter.api.AfterAll;
@@ -57,7 +56,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  */
 @WebMvcTest(controllers = AdminWebConfigTest.PingController.class)
 @Import(AdminWebConfig.class)
-class AdminWebConfigTest {
+public class AdminWebConfigTest {
 
     private static final Path WEB_ROOT;
     private static final Path OUTSIDE_SECRET;

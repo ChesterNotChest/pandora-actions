@@ -1,7 +1,6 @@
 package com.pandora.server.tests.GoalTest;
-
-import com.pandora.server.tests.*;
 import com.pandora.server.tests.shared.ModuleTestConfiguration;
+
 
 import com.pandora.server.repositories.GoalRepository.GoalHomeRepository;
 import com.pandora.server.requests.GoalHomeView;
@@ -32,7 +31,7 @@ import static org.mockito.Mockito.doAnswer;
 @ActiveProfiles("test")
 @EnabledIfEnvironmentVariable(named = "PANDORA_MYSQL_TEST", matches = "true")
 @Import(ModuleTestConfiguration.class)
-class GoalHomeConcurrencyMysqlTest {
+public class GoalHomeConcurrencyMysqlTest {
     @Autowired GoalService service;
     @Autowired GoalHomeRepository homes;
     @Autowired ModuleTestConfiguration.TestUsers users;

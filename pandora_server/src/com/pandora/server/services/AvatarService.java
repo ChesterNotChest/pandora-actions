@@ -1,5 +1,9 @@
 package com.pandora.server.services;
-
+import com.pandora.server.services.RolePermissionModule.PermissionEvaluator;
+import com.pandora.server.services.UserModule.AvatarImageNormalizer;
+import com.pandora.server.services.UserModule.AvatarPaths;
+import com.pandora.server.services.UserModule.AvatarStorage;
+import com.pandora.server.services.UserModule.AvatarValidationException;
 import com.pandora.server.services.shared.ApiErrors;
 import com.pandora.server.services.shared.BusinessException;
 
@@ -7,18 +11,15 @@ import com.pandora.server.services.shared.BusinessException;
 
 
 
-import com.pandora.server.services.UserModule.AvatarValidationException;
-import com.pandora.server.services.UserModule.AvatarStorage;
-import com.pandora.server.services.UserModule.AvatarPaths;
-import com.pandora.server.services.UserModule.AvatarImageNormalizer;
+
 import com.pandora.server.services.UserModule.UserLifecycleLockPort;
 import com.pandora.server.repositories.UserRepository.UserRepository;
 import com.pandora.server.requests.UserDtos;
 import com.pandora.server.schema.PermissionOperation;
 import com.pandora.server.schema.PermissionResource;
 import com.pandora.server.schema.User;
-import com.pandora.server.services.PermissionEvaluator.ResourceFacts;
-import com.pandora.server.services.PermissionEvaluator.UserFact;
+import com.pandora.server.services.RolePermissionModule.PermissionEvaluator.ResourceFacts;
+import com.pandora.server.services.RolePermissionModule.PermissionEvaluator.UserFact;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionSynchronization;

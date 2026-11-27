@@ -5,9 +5,9 @@ package com.pandora.server.tests.UserTest;
 
 
 import com.pandora.server.tests.shared.TestBusinessDate;
-import com.pandora.server.tests.TestOrganizationPersonnel;
-import com.pandora.server.tests.MatrixRolePermissions;
-import com.pandora.server.tests.FakeUserAffiliationFacts;
+import com.pandora.server.tests.UserDepartmentTest.TestOrganizationPersonnel;
+import com.pandora.server.tests.RolePermissionTest.MatrixRolePermissions;
+import com.pandora.server.tests.UserDepartmentTest.FakeUserAffiliationFacts;
 import com.pandora.server.services.UserModule.UserFactsAdapter;
 import com.pandora.server.controller.GlobalExceptionHandler;
 import com.pandora.server.controller.ProfileController;
@@ -50,7 +50,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  * <p>控制器、异常处理与服务层都是生产实现；只把用户存储、权限矩阵和组织归属事实
  * 换成内存替身。它验证的是「绕过前端直接发 HTTP」也走同一条校验链。
  */
-class UserControllerTest {
+public class UserControllerTest {
 
     private final InMemoryUserRepository users = new InMemoryUserRepository();
     private final FakeUserAffiliationFacts affiliationFacts = new FakeUserAffiliationFacts();

@@ -1,5 +1,7 @@
 package com.pandora.server.requests;
 
+import com.pandora.server.services.TaskModule.TaskPermission;
+
 import jakarta.validation.constraints.NotNull;
 
 /**

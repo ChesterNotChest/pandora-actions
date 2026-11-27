@@ -8,7 +8,7 @@ import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 
 /** 生成真实图片字节，供头像格式与尺寸测试使用。 */
-final class AvatarTestImages {
+public class AvatarTestImages {
 
     private AvatarTestImages() {
     }

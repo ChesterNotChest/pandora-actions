@@ -1,15 +1,15 @@
 package com.pandora.server.services.UserModule;
 
-
-
-import com.pandora.server.services.TaskActorFacts;
+import com.pandora.server.services.TaskModule.TaskActorFacts;
 import com.pandora.server.services.UserModule.UserFactsPort;
 import com.pandora.server.schema.Role;
-import com.pandora.server.services.PermissionEvaluator.UserFact;
+import com.pandora.server.services.RolePermissionModule.PermissionEvaluator.UserFact;
 import org.springframework.stereotype.Component;
 
 import java.util.List;
 import java.util.Optional;
+import com.pandora.server.services.RolePermissionModule.PermissionEvaluator;
+import com.pandora.server.services.PermissionService;
 
 /**
  * {@link TaskActorFacts} 的生产实现：职位与账号集合来自用户模块的共享事实。

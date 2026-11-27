@@ -1,6 +1,5 @@
 package com.pandora.server.tests.shared;
 
-import com.pandora.server.tests.*;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -16,6 +15,7 @@ import org.springframework.http.MediaType;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+import com.pandora.server.services.PermissionService;
 
 /**
  * 全局异常处理的对外契约。
@@ -31,7 +31,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  * {@code PermissionService}，因此这个切片里没有需要排除的 Web 组件。
  */
 @WebMvcTest(controllers = ExceptionProbeController.class)
-class GlobalExceptionHandlerTest {
+public class GlobalExceptionHandlerTest {
 
     @Autowired
     private MockMvc mockMvc;

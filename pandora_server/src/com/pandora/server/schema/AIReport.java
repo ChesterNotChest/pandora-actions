@@ -11,6 +11,7 @@ import org.hibernate.annotations.UpdateTimestamp;
 
 import java.time.LocalDate;
 import java.time.Instant;
+import com.pandora.server.services.AIReportModule.AiSchemas;
 
 /**
  * AI 分析报告。以「持有者 + 报告日期」为唯一粒度，一天一份。

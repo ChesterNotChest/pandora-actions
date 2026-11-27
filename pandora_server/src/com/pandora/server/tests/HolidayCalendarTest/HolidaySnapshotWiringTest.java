@@ -1,6 +1,5 @@
 package com.pandora.server.tests.HolidayCalendarTest;
 
-import com.pandora.server.tests.*;
 
 import com.pandora.server.services.HolidayCalendarModule.HolidayCalendarConfig;
 import com.pandora.server.services.HolidayCalendarModule.HolidayCalendarFallbackConfig;
@@ -20,7 +19,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-class HolidaySnapshotWiringTest {
+public class HolidaySnapshotWiringTest {
     @Test
     void productionConfigurationLoadsBundledSnapshot() {
         try (var context = new AnnotationConfigApplicationContext()) {

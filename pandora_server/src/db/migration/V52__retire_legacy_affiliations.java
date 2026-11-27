@@ -2,6 +2,7 @@ package db.migration;
 
 import org.flywaydb.core.api.migration.BaseJavaMigration;
 import org.flywaydb.core.api.migration.Context;
+import com.pandora.server.schema.Task;
 
 /** A-owned retirement after the V49/V50 schema contracts and offline audit gates. */
 public class V52__retire_legacy_affiliations extends BaseJavaMigration {

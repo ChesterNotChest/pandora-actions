@@ -84,7 +84,7 @@ class BackendStructureTest(unittest.TestCase):
                     or re.search(r"\bPasswordEncoder\b", source)
                 ):
                     hits.append(path.relative_to(SERVER).as_posix())
-        self.assertEqual(hits, ["repositories/UserRepository.java"])
+        self.assertEqual(hits, ["repositories/UserRepository/UserRepository.java"])
 
     def test_configuration_files_keep_credentials_in_environment(self):
         files = sorted((ROOT / "pandora_server/src/resources").glob("application*.yml"))

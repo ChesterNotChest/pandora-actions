@@ -1,9 +1,8 @@
 package com.pandora.server.tests.DailyItemTest;
-
-import com.pandora.server.tests.*;
 import com.pandora.server.tests.shared.ModuleTestConfiguration;
 import com.pandora.server.tests.shared.MutableClock;
 import com.pandora.server.tests.shared.TestDatabaseFixtures;
+
 
 import com.pandora.server.requests.DailyItemCreateRequest;
 import com.pandora.server.requests.DailyItemEditRequest;
@@ -12,7 +11,7 @@ import com.pandora.server.schema.Role;
 import com.pandora.server.services.shared.ApiException;
 import com.pandora.server.services.DailyItemService;
 import com.pandora.server.services.shared.ErrorCode;
-import com.pandora.server.services.PermissionEvaluator.UserFact;
+import com.pandora.server.services.RolePermissionModule.PermissionEvaluator.UserFact;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -41,13 +40,14 @@ import java.util.Set;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import com.pandora.server.services.RolePermissionModule.PermissionEvaluator;
 
 /** 真实 MySQL 的每日事项范围、审计时刻、角色隔离与逻辑删除。 */
 @SpringBootTest
 @ActiveProfiles("test")
 @Import({ModuleTestConfiguration.class, DailyItemMysqlTest.MutableClockConfig.class})
 @EnabledIfEnvironmentVariable(named = "PANDORA_MYSQL_TEST", matches = "true")
-class DailyItemMysqlTest {
+public class DailyItemMysqlTest {
 
     private static final Instant T1 = Instant.parse("2026-11-04T06:30:45.123Z");
     private static final Instant FROM = Instant.parse("2026-11-04T00:00:00.000Z");

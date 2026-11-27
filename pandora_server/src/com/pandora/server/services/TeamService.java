@@ -1,22 +1,26 @@
 package com.pandora.server.services;
-
-import com.pandora.server.services.shared.BusinessException;
-
+import com.pandora.server.repositories.TeamRepository.TeamRepository;
+import com.pandora.server.repositories.UserRepository.UserRepository;
 import com.pandora.server.services.AdminAuditLogModule.AdminAuditRecorder;
 import com.pandora.server.services.AdminAuditLogModule.AuditEvent;
 import com.pandora.server.services.AdminAuditLogModule.AuditSnapshot;
 import com.pandora.server.services.AdminAuditLogModule.AuditSnapshots;
+import com.pandora.server.services.RolePermissionModule.OrganizationCommandPermission;
+import com.pandora.server.services.RolePermissionModule.PermissionEvaluator;
+import com.pandora.server.services.UserModule.CurrentOperatorProvider;
 import com.pandora.server.services.UserModule.UserFacts;
-import com.pandora.server.repositories.*;
+import com.pandora.server.services.shared.BusinessException;
 
-import com.pandora.server.repositories.UserRepository.UserRepository;
+
+
 import com.pandora.server.requests.*;
 import com.pandora.server.schema.*;
-import com.pandora.server.services.PermissionEvaluator.*;
+import com.pandora.server.services.RolePermissionModule.PermissionEvaluator.*;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.data.domain.PageRequest;
 import java.util.*;
+import com.pandora.server.services.UserDepartmentModule.OrganizationPersonnelOperations;
 
 @Service
 public class TeamService {
@@ -25,11 +29,11 @@ public class TeamService {
     private final UserFacts users;
     private final PermissionService permissions;
     private final CurrentOperatorProvider current;
-    private final OrganizationPersonnelService personnel;
+    private final OrganizationPersonnelOperations personnel;
     private final OrganizationCommandPermission commandPermission;
     private final AdminAuditRecorder audit;
     public TeamService(TeamRepository teams,DepartmentService departments,UserFacts users,PermissionService permissions,
-            CurrentOperatorProvider current,OrganizationPersonnelService personnel,OrganizationCommandPermission commandPermission, AdminAuditRecorder audit) {
+            CurrentOperatorProvider current,OrganizationPersonnelOperations personnel,OrganizationCommandPermission commandPermission, AdminAuditRecorder audit) {
         this.teams=teams;this.departments=departments;this.users=users;this.permissions=permissions;
         this.current=current;this.personnel=personnel;this.commandPermission=commandPermission;this.audit=audit;
     }

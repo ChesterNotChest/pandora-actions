@@ -1,22 +1,25 @@
 package com.pandora.server.services;
-
-import com.pandora.server.services.AIReportModule.InsightOperations;
-
+import com.pandora.server.services.RolePermissionModule.PermissionEvaluator;
 import com.pandora.server.services.shared.ApiErrors;
 import com.pandora.server.services.shared.BusinessDate;
 import com.pandora.server.services.shared.BusinessException;
+
+import com.pandora.server.services.AIReportModule.InsightOperations;
+
 
 import com.pandora.server.services.AIReportModule.JournalReportPort;
 import com.pandora.server.requests.AIReportDtos.GenerationAttempt;
 import com.pandora.server.requests.AIReportDtos.ReportReadResult;
 import com.pandora.server.requests.JournalSaveResult.GenerationResult;
 import com.pandora.server.requests.JournalView;
-import com.pandora.server.services.PermissionEvaluator.UserFact;
+import com.pandora.server.services.RolePermissionModule.PermissionEvaluator.UserFact;
 import com.pandora.server.services.ReportAttemptService.Ticket;
 import org.springframework.stereotype.Service;
 
 import java.time.LocalDate;
 import java.util.Optional;
+import com.pandora.server.requests.AIReportDtos;
+import com.pandora.server.requests.JournalSaveResult;
 
 /**
  * 仅本人、今天、最近一次真实失败可用的受限重试。

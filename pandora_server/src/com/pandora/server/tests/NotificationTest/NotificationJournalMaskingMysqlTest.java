@@ -27,6 +27,7 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import com.pandora.server.requests.NotificationDtos;
 
 /**
  * Real MySQL journal/comment notification eligibility derivation:
@@ -36,7 +37,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 @ActiveProfiles("test")
 @Import(ModuleTestConfiguration.class)
 @EnabledIfEnvironmentVariable(named = "PANDORA_MYSQL_TEST", matches = "true")
-class NotificationJournalMaskingMysqlTest {
+public class NotificationJournalMaskingMysqlTest {
     @Autowired JournalWriteService journals;
     @Autowired CommentService comments;
     @Autowired TaskNotificationService notices;

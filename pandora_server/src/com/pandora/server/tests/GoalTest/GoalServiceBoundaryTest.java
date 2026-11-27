@@ -1,6 +1,5 @@
 package com.pandora.server.tests.GoalTest;
 
-import com.pandora.server.tests.*;
 
 import com.pandora.server.repositories.GoalRepository.GoalHomeRepository;
 import com.pandora.server.repositories.GoalRepository.GoalHomeSlotRepository;
@@ -16,7 +15,7 @@ import com.pandora.server.schema.Role;
 import com.pandora.server.services.AdminAuditLogModule.AdminAuditRecorder;
 import com.pandora.server.services.shared.BusinessException;
 import com.pandora.server.services.GoalService;
-import com.pandora.server.services.PermissionEvaluator;
+import com.pandora.server.services.RolePermissionModule.PermissionEvaluator;
 import com.pandora.server.services.PermissionService;
 import com.pandora.server.services.UserModule.UserFacts;
 import org.junit.jupiter.api.BeforeEach;
@@ -36,7 +35,7 @@ import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
 
 /** 目标核心函数的正常、边界与异常输入分区，补充 GoalServiceUnitTest 未直接覆盖的路径。 */
-class GoalServiceBoundaryTest {
+public class GoalServiceBoundaryTest {
 
     private final GoalRepository goals = mock(GoalRepository.class);
     private final GoalHomeRepository homes = mock(GoalHomeRepository.class);

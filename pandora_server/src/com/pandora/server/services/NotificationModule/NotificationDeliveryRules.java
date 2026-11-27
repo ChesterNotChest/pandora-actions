@@ -1,14 +1,14 @@
 package com.pandora.server.services.NotificationModule;
 
-import com.pandora.server.services.PermissionEvaluator;
-import com.pandora.server.services.TargetAccess;
-import com.pandora.server.services.TaskPermission;
-
+import com.pandora.server.services.TagTargetModule.TargetAccess;
+import com.pandora.server.services.TaskModule.TaskReviewerResolver;
+import com.pandora.server.services.TaskModule.TaskPermission;
 import com.pandora.server.services.UserModule.UserFactsPort;
 import com.pandora.server.repositories.CommentRepository.CommentRepository;
-import com.pandora.server.repositories.JournalRepository;
-import com.pandora.server.repositories.TaskRepository;
-import com.pandora.server.repositories.TaskUserRepository;
+import com.pandora.server.repositories.JournalRepository.JournalRepository;
+import com.pandora.server.repositories.TaskRepository.TaskRepository;
+import com.pandora.server.repositories.TaskUserRepository.TaskUserRepository;
+import com.pandora.server.services.RolePermissionModule.PermissionEvaluator;
 import com.pandora.server.schema.Journal;
 import com.pandora.server.schema.Notification;
 import com.pandora.server.schema.NotificationEventType;
@@ -83,7 +83,7 @@ public class NotificationDeliveryRules {
 
     /** 第一步加第二步的完整判定；不校验收件关系成员资格（调用方负责）。 */
     public boolean deliverable(long user, Notification event) {
-        Optional<com.pandora.server.services.PermissionEvaluator.UserFact> actor = facts.findFresh(user);
+        Optional<com.pandora.server.services.RolePermissionModule.PermissionEvaluator.UserFact> actor = facts.findFresh(user);
         if (actor.isEmpty()) {
             return false;
         }

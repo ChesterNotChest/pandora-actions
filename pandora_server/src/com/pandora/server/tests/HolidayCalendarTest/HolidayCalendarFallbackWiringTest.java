@@ -1,6 +1,5 @@
 package com.pandora.server.tests.HolidayCalendarTest;
 
-import com.pandora.server.tests.*;
 
 import com.pandora.server.services.HolidayCalendarModule.HolidayCalendarConfig;
 import com.pandora.server.services.HolidayCalendarModule.HolidayCalendarFallbackConfig;
@@ -24,7 +23,7 @@ import java.util.List;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 
-class HolidayCalendarFallbackWiringTest {
+public class HolidayCalendarFallbackWiringTest {
 
     @Test
     void failingPrimaryWiresBundledFallbackThroughProductionConfig() {

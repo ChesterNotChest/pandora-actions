@@ -1,10 +1,9 @@
 package com.pandora.server.tests.JournalTest;
-
 import com.pandora.server.tests.shared.ModuleTestConfiguration;
 import com.pandora.server.tests.shared.TestDatabaseFixtures;
+
 import com.pandora.server.services.JournalWriteService;
 
-import com.pandora.server.tests.*;
 
 import com.pandora.server.requests.TagView;
 import com.pandora.server.requests.TagWrite;
@@ -31,6 +30,7 @@ import java.util.concurrent.*;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.junit.jupiter.api.Assertions.*;
+import com.pandora.server.services.RolePermissionModule.PermissionEvaluator;
 
 /**
  * 同一创建人同一历史日的并发补写：用户行锁 + 唯一约束，只允许一个胜者，
@@ -40,7 +40,7 @@ import static org.junit.jupiter.api.Assertions.*;
 @ActiveProfiles("test")
 @Import(ModuleTestConfiguration.class)
 @EnabledIfEnvironmentVariable(named = "PANDORA_MYSQL_TEST", matches = "true")
-class JournalWriteConcurrencyMysqlTest {
+public class JournalWriteConcurrencyMysqlTest {
 
     @Autowired JournalWriteService writer;
     @Autowired TagService tags;
@@ -51,7 +51,7 @@ class JournalWriteConcurrencyMysqlTest {
     private final Set<Long> created = ConcurrentHashMap.newKeySet();
     private final AtomicInteger suffix = new AtomicInteger();
 
-    private com.pandora.server.services.PermissionEvaluator.UserFact user(Role role) {
+    private com.pandora.server.services.RolePermissionModule.PermissionEvaluator.UserFact user(Role role) {
         var user = users.create(role);
         created.add(user.id());
         return user;
@@ -80,7 +80,7 @@ class JournalWriteConcurrencyMysqlTest {
     private record Attempt(Long id, boolean conflict) {
     }
 
-    private Attempt attempt(com.pandora.server.services.PermissionEvaluator.UserFact owner,
+    private Attempt attempt(com.pandora.server.services.RolePermissionModule.PermissionEvaluator.UserFact owner,
                             LocalDate target, String content, Long tagId) {
         try {
             return new Attempt(writer.save(owner, owner.id(), target, content,
@@ -91,7 +91,7 @@ class JournalWriteConcurrencyMysqlTest {
         }
     }
 
-    private List<Attempt> race(com.pandora.server.services.PermissionEvaluator.UserFact owner,
+    private List<Attempt> race(com.pandora.server.services.RolePermissionModule.PermissionEvaluator.UserFact owner,
                                LocalDate target, String firstContent, Long firstTag,
                                String secondContent, Long secondTag) throws Exception {
         ExecutorService pool = Executors.newFixedThreadPool(2);

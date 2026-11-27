@@ -28,7 +28,7 @@ import static org.mockito.Mockito.doThrow;
 @ActiveProfiles("test")
 @Import(ModuleTestConfiguration.class)
 @EnabledIfEnvironmentVariable(named = "PANDORA_MYSQL_TEST", matches = "true")
-class AuditAtomicityMysqlTest {
+public class AuditAtomicityMysqlTest {
 
     @Autowired ModuleTestConfiguration.TestUsers users;
     @Autowired TagService tags;

@@ -1,15 +1,16 @@
 package com.pandora.server.services.AIReportModule;
+import com.pandora.server.services.RolePermissionModule.PermissionEvaluator;
+import com.pandora.server.services.UserModule.UserFacts;
+import com.pandora.server.services.shared.ApiErrors;
+import com.pandora.server.services.shared.BusinessDate;
+import com.pandora.server.services.shared.BusinessException;
 
 import com.pandora.server.services.*;
 import com.pandora.server.services.CurrentJournalService;
 import com.pandora.server.services.ReportAttemptService;
 
-import com.pandora.server.services.shared.ApiErrors;
-import com.pandora.server.services.shared.BusinessDate;
-import com.pandora.server.services.shared.BusinessException;
 
 
-import com.pandora.server.services.UserModule.UserFacts;
 import com.pandora.server.services.UserModule.UserFactsPort;
 import com.pandora.server.repositories.AIReportRepository.AIReportRepository;
 import com.pandora.server.repositories.UserRepository.UserRepository;
@@ -23,7 +24,7 @@ import com.pandora.server.schema.AIReport;
 import com.pandora.server.schema.PermissionOperation;
 import com.pandora.server.schema.PermissionResource;
 import com.pandora.server.schema.User;
-import com.pandora.server.services.PermissionEvaluator.UserFact;
+import com.pandora.server.services.RolePermissionModule.PermissionEvaluator.UserFact;
 import com.pandora.server.services.ReportAttemptService.Ticket;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;

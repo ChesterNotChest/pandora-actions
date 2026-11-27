@@ -1,6 +1,5 @@
 package com.pandora.server.tests.HolidayCalendarTest;
 
-import com.pandora.server.tests.*;
 
 import ch.qos.logback.classic.Level;
 import ch.qos.logback.classic.Logger;
@@ -47,7 +46,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * 主备都无该日时 UNKNOWN、主源不可用/非法/过期、备选过期、覆盖空缺、主源恢复
  * 以及重复查询日志去重。
  */
-class HolidayCalendarFallbackServiceTest {
+public class HolidayCalendarFallbackServiceTest {
 
     private static final Instant NOW = Instant.parse("2026-11-06T10:00:00Z");
     private static final Clock CLOCK = Clock.fixed(NOW, ZoneOffset.UTC);

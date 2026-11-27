@@ -1,5 +1,11 @@
 package com.pandora.server.services.NotificationModule;
 
+import com.pandora.server.services.TaskModule.TaskReviewerResolver;
+
+import com.pandora.server.services.TaskModule.TaskResponsibleSuccession;
+
+import com.pandora.server.services.TaskModule.TaskPermission;
+
 import java.util.Collection;
 
 /**

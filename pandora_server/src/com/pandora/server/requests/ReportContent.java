@@ -1,5 +1,6 @@
 package com.pandora.server.requests;
 
+import com.pandora.server.services.AIReportModule.AiSchemas;
 /**
  * 报告内容的三个板块。
  *

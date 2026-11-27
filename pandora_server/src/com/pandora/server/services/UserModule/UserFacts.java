@@ -1,10 +1,11 @@
 package com.pandora.server.services.UserModule;
 
-import com.pandora.server.services.PermissionEvaluator.UserFact;
+import com.pandora.server.services.RolePermissionModule.PermissionEvaluator.UserFact;
 
 import java.util.Collection;
 import java.util.Map;
 import java.util.Optional;
+import com.pandora.server.services.RolePermissionModule.PermissionEvaluator;
 
 /**
  * 用户事实的窄接口。

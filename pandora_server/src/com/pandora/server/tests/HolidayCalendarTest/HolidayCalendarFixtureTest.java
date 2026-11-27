@@ -1,6 +1,5 @@
 package com.pandora.server.tests.HolidayCalendarTest;
 
-import com.pandora.server.tests.*;
 
 import com.pandora.server.services.HolidayCalendarModule.HolidayCalendarDayType;
 import com.pandora.server.services.HolidayCalendarModule.HolidayCalendarEntry;
@@ -18,7 +17,7 @@ import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
-class HolidayCalendarFixtureTest {
+public class HolidayCalendarFixtureTest {
 
     private static final Clock CLOCK =
             Clock.fixed(Instant.parse("2026-11-06T12:00:00Z"), ZoneOffset.UTC);

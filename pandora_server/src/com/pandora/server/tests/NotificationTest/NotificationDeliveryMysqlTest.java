@@ -1,7 +1,7 @@
 package com.pandora.server.tests.NotificationTest;
 
 import com.pandora.server.tests.shared.ModuleTestConfiguration;
-import com.pandora.server.tests.TaskFixture;
+import com.pandora.server.tests.TaskTest.TaskFixture;
 import com.pandora.server.tests.shared.TestDatabaseFixtures;
 
 import com.pandora.server.services.NotificationModule.OrganizationFactCorrection;
@@ -39,6 +39,8 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import com.pandora.server.requests.NotificationDtos;
+import com.pandora.server.requests.TaskReviewRequest;
 
 /**
  * Real MySQL 修正编排与派生读取集成回归（C SPEC 收窄版）：写命令经统一修正端口
@@ -51,7 +53,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 @ActiveProfiles("test")
 @Import(ModuleTestConfiguration.class)
 @EnabledIfEnvironmentVariable(named = "PANDORA_MYSQL_TEST", matches = "true")
-class NotificationDeliveryMysqlTest {
+public class NotificationDeliveryMysqlTest {
     @Autowired TaskService tasks;
     @Autowired TaskNotificationService notices;
     @Autowired OrganizationFactCorrection factCorrection;

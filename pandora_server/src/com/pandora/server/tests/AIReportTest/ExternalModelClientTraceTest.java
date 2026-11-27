@@ -1,9 +1,9 @@
 package com.pandora.server.tests.AIReportTest;
+import com.pandora.server.services.AIReportModule.ExternalModelClient;
+import com.pandora.server.services.shared.BusinessException;
 
 import com.pandora.server.services.*;
-import com.pandora.server.services.AIReportModule.ExternalModelClient;
 
-import com.pandora.server.services.shared.BusinessException;
 
 
 import ch.qos.logback.classic.Logger;
@@ -17,7 +17,7 @@ import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
 import static org.junit.jupiter.api.Assertions.*;
 
-class ExternalModelClientTraceTest {
+public class ExternalModelClientTraceTest {
     @Test
     void upstreamFailureLogsOnlySafeMetadata() throws Exception {
         for (int status : new int[]{500,200}) {

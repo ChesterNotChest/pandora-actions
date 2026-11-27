@@ -18,6 +18,9 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
+import com.pandora.server.schema.AuditAction;
+import com.pandora.server.requests.AuditLogItem;
+import com.pandora.server.schema.AuditTargetType;
 
 /**
  * 操作前/操作后 JSON 快照的安全边界与编码。
@@ -26,7 +29,7 @@ import static org.mockito.Mockito.when;
  * 单值与条目上限、整体字节上限，以及编码/解码的可逆性。旧的详情列表语义已由
  * before_json/after_json 取代。
  */
-class AuditSnapshotTest {
+public class AuditSnapshotTest {
 
     @Test
     void snapshotsCaptureSafeTaskUserAndJournalChanges() {

@@ -1,10 +1,9 @@
 package com.pandora.server.tests.JournalTest;
-
 import com.pandora.server.tests.shared.ModuleTestConfiguration;
+
 import static org.mockito.Mockito.mock;
 import com.pandora.server.services.JournalWriteService;
 
-import com.pandora.server.tests.*;
 
 import com.pandora.server.requests.JournalSaveResult;
 import com.pandora.server.requests.JournalSaveResult.GenerationResult;
@@ -13,7 +12,7 @@ import com.pandora.server.services.shared.BusinessDate;
 import com.pandora.server.services.JournalModule.JournalReader;
 import com.pandora.server.services.JournalService;
 import com.pandora.server.services.JournalModule.JournalWriter;
-import com.pandora.server.services.PermissionEvaluator.UserFact;
+import com.pandora.server.services.RolePermissionModule.PermissionEvaluator.UserFact;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -37,13 +36,15 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+import com.pandora.server.services.shared.BusinessException;
+import com.pandora.server.services.RolePermissionModule.PermissionEvaluator;
 
 @SpringBootTest
 @ActiveProfiles("test")
 @AutoConfigureMockMvc
 @Import(ModuleTestConfiguration.class)
 @EnabledIfEnvironmentVariable(named = "PANDORA_MYSQL_TEST", matches = "true")
-class JournalReportBoundaryTest {
+public class JournalReportBoundaryTest {
 
     @Autowired JournalService service;
     @Autowired JournalWriteService writer;

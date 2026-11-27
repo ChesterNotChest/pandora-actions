@@ -1,16 +1,15 @@
 package com.pandora.server.tests.JournalTest;
-
 import com.pandora.server.tests.shared.ModuleTestConfiguration;
 import com.pandora.server.tests.shared.TestDatabaseFixtures;
+
 import com.pandora.server.services.JournalWriteService;
 
-import com.pandora.server.tests.*;
 
 import com.pandora.server.services.UserModule.UserFactsPort;
 import com.pandora.server.services.UserModule.UserLifecycleLockPort;
-import com.pandora.server.repositories.JournalRepository;
-import com.pandora.server.repositories.TagRepository;
-import com.pandora.server.repositories.TagTargetRepository;
+import com.pandora.server.repositories.JournalRepository.JournalRepository;
+import com.pandora.server.repositories.TagRepository.TagRepository;
+import com.pandora.server.repositories.TagTargetRepository.TagTargetRepository;
 import com.pandora.server.schema.Role;
 import com.pandora.server.services.AdminAuditLogModule.AdminAuditRecorder;
 import com.pandora.server.services.shared.BusinessDate;
@@ -39,6 +38,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.junit.jupiter.api.Assertions.*;
+import com.pandora.server.services.RolePermissionModule.PermissionEvaluator;
 
 /**
  * 真实事务下的跨业务日复核：新建在窗口内可提交、跨出窗口回滚；更新跨日必须回滚。
@@ -47,7 +47,7 @@ import static org.junit.jupiter.api.Assertions.*;
 @ActiveProfiles("test")
 @Import(ModuleTestConfiguration.class)
 @EnabledIfEnvironmentVariable(named = "PANDORA_MYSQL_TEST", matches = "true")
-class JournalCrossDayPolicyTest {
+public class JournalCrossDayPolicyTest {
 
     private static final ZoneOffset ZONE = ZoneOffset.ofHours(8);
 
@@ -66,7 +66,7 @@ class JournalCrossDayPolicyTest {
 
     private final Set<Long> created = ConcurrentHashMap.newKeySet();
 
-    private com.pandora.server.services.PermissionEvaluator.UserFact user() {
+    private com.pandora.server.services.RolePermissionModule.PermissionEvaluator.UserFact user() {
         var user = users.create(Role.EMPLOYEE);
         created.add(user.id());
         return user;

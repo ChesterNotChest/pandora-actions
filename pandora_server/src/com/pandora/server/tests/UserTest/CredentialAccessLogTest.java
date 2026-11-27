@@ -52,7 +52,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 @ActiveProfiles("test")
 @Import(ModuleTestConfiguration.class)
 @EnabledIfEnvironmentVariable(named = "PANDORA_MYSQL_TEST", matches = "true")
-class CredentialAccessLogTest {
+public class CredentialAccessLogTest {
 
     private static final Path ACCESS_LOG_DIR = Path.of(
             "target", "credential-access-log", UUID.randomUUID().toString().replace("-", ""))

@@ -1,9 +1,8 @@
 package com.pandora.server.tests.integration;
-
-import com.pandora.server.tests.*;
+import com.pandora.server.tests.UserTest.TestIdCards;
 import com.pandora.server.tests.shared.ModuleTestConfiguration;
 import com.pandora.server.tests.shared.TestDatabaseFixtures;
-import com.pandora.server.tests.UserTest.TestIdCards;
+
 
 
 import com.pandora.server.repositories.UserRepository.UserRepository;
@@ -67,7 +66,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @ActiveProfiles("test")
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 @EnabledIfEnvironmentVariable(named = "PANDORA_MYSQL_TEST", matches = "true")
-class TaskPersonnelBusinessPathsMysqlTest {
+public class TaskPersonnelBusinessPathsMysqlTest {
 
     private static final String ROOT_USERNAME = "root";
     private static final String FOUNDER_USERNAME = "bp_path_founder";

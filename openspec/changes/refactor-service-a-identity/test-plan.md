@@ -25,7 +25,7 @@
 ## 同步dev后须保留的回归定位
 
 - Test/check:
-  - [x] pandora_server/src/com/pandora/server/tests/OrganizationPersonnelContractTest.java::restorePreservesPasswordAndClearsHistoryAffiliation
+  - [x] pandora_server/src/com/pandora/server/tests/UserDepartmentTest/OrganizationPersonnelContractTest.java::restorePreservesPasswordAndClearsHistoryAffiliation
   - [x] pandora_server/src/com/pandora/server/tests/UserTest/UserServiceTest.java::changeOwnPasswordRevokesAllSessions
 - Assertion scope: 复职保留原密码并清空归属，本人改密撤销全部会话；UserOperations 与人事实现接线保持各自原事务及失败结果。
 - Coverage note: 定位已按design.md逐文件目标更新（UserServiceTest 迁入 tests/UserTest/）；两用例随全量回归执行通过。跨分工用例保留原唯一文件归属，不复制或拆分。

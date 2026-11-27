@@ -93,7 +93,7 @@ Spec: [spec.md](spec.md)
 - Test/check:
   - [X] pandora_actions/test/api_field/profile_api_test.dart::profile 本人资料读取/字段修改/改密/当月统计来自真实响应
   - [X] pandora_actions/test/api_field/profile_api_test.dart::profile 留空电话/邮箱/MBTI 提交空串清除，生日不在请求形状内
-  - [X] pandora_server/src/com/pandora/server/tests/UserRequestJsonContractTest.java::unknownFieldsOnSelfUpdateAreRejected
+  - [X] pandora_server/src/com/pandora/server/tests/UserTest/UserRequestJsonContractTest.java::unknownFieldsOnSelfUpdateAreRejected
 - Assertion scope: 真实 PUT `/api/profile` 的请求体只包含电话、邮箱与 MBTI 三个字段值，并显式断言不含 `realName`、`idCard` 与 `birthday`；服务端契约测试显式拒绝携带 `realName`/`idCard`/`position`/`birthday` 的 JSON，并断言 `SelfUpdateRequest` 记录组件不含这些字段。`userId` 未逐键断言。
 - Coverage note: `realName`/`idCard`/`position` 有显式缺席断言；`userId` 仍只靠请求类型形状排除，未被 HTTP 请求体或契约测试逐键断言。
 
@@ -107,8 +107,8 @@ Spec: [spec.md](spec.md)
 #### Scenario: 保存不改变归属与密码
 
 - Test/check:
-  - [X] pandora_server/src/com/pandora/server/tests/UserServiceTest.java::profileUpdatesCarryNoAffiliationFields
-  - [X] pandora_server/src/com/pandora/server/tests/UserRequestJsonContractTest.java::unknownFieldsOnSelfUpdateAreRejected
+  - [X] pandora_server/src/com/pandora/server/tests/UserTest/UserServiceTest.java::profileUpdatesCarryNoAffiliationFields
+  - [X] pandora_server/src/com/pandora/server/tests/UserTest/UserRequestJsonContractTest.java::unknownFieldsOnSelfUpdateAreRejected
   - [ ] 覆盖缺口：未断言保存后密码保持不变，也未断言请求形状排除密码字段；团队值没有直接回读。
 - Assertion scope: `profileUpdatesCarryNoAffiliationFields` 断言本人资料更新后部门列表保持原值，且三个用户写入请求记录组件不含 department/team；`unknownFieldsOnSelfUpdateAreRejected` 断言携带 position/realName/idCard 的 JSON 被整单拒绝，`SelfUpdateRequest` 组件不含这些字段。密码与团队值未断言。
 - Coverage note: 归属字段已被部分覆盖（部门回读、记录形状不含 department/team、position 拒绝）；团队值没有直接回读，密码字段是否排除/密码是否保持原值仍无断言。
@@ -129,7 +129,7 @@ Spec: [spec.md](spec.md)
   - [X] pandora_actions/test/field/profile/profile_controller_test.dart::成功：请求带当前密码核验，控制器不保留密码内容
   - [X] pandora_actions/test/field/profile/profile_controller_test.dart::当前密码核验失败：如实失败，不宣称已修改并保持会话
   - [X] pandora_actions/test/api_field/profile_api_test.dart::profile 重置密码错误映射为领域失败，不把 401 当成功
-  - [X] pandora_server/src/com/pandora/server/tests/UserServiceTest.java::failedPasswordChangeChangesNothing
+  - [X] pandora_server/src/com/pandora/server/tests/UserTest/UserServiceTest.java::failedPasswordChangeChangesNothing
 - Assertion scope: 提交请求携带当前密码；成功提示已修改，界面清空且可见文本不回显密码；当前密码错误时失败提示、不宣称成功、不清理本机会话，服务端测试确认旧密码仍匹配且不撤销会话。控制器测试只断言请求与成功状态，未直接证明其内部不保留密码。
 - Coverage note: `控制器不保留密码内容` 是测试名称，不是已断言的控制器内存事实；现有断言覆盖请求载荷、成功状态、UI 清空/不回显和失败路径。
 
@@ -148,7 +148,7 @@ Spec: [spec.md](spec.md)
 
 - Test/check:
   - [X] pandora_actions/test/field/profile/field_profile_page_test.dart::成功后提示已修改、请求带当前密码核验、界面不回显并清空输入
-  - [X] pandora_server/src/com/pandora/server/tests/UserServiceTest.java::changeOwnPasswordRevokesAllSessions
+  - [X] pandora_server/src/com/pandora/server/tests/UserTest/UserServiceTest.java::changeOwnPasswordRevokesAllSessions
 - Assertion scope: 页面成功后提示「密码已修改」、清空三个输入，且可见文本不含密码；请求带当前密码核验值。服务端确认新口令可匹配、旧口令不再匹配并撤销该用户全部会话。
 - Coverage note: 服务端测试断言新/旧口令散列匹配与撤销，不包含「再次登录使用新密码」的 HTTP 登录往返；页面/控制器不断言内部保留密码值。
 
@@ -183,9 +183,9 @@ Spec: [spec.md](spec.md)
 #### Scenario: 服务端凭据失效
 
 - Test/check:
-  - [X] pandora_server/src/com/pandora/server/tests/AuthControllerTest.java::loginFailuresLogoutAndDisabledSessions
-  - [X] pandora_server/src/com/pandora/server/tests/AuthServiceTest.java::logoutRevokesAndRepeatedLogoutDoesNotRestore
-  - [X] pandora_server/src/com/pandora/server/tests/FrontendCredentialFlowMysqlTest.java::realSessionsConnectBusinessFlowsAndAreRevokedAfterPasswordResetAndLogout
+  - [X] pandora_server/src/com/pandora/server/tests/UserTest/AuthControllerTest.java::loginFailuresLogoutAndDisabledSessions
+  - [X] pandora_server/src/com/pandora/server/tests/UserTest/AuthServiceTest.java::logoutRevokesAndRepeatedLogoutDoesNotRestore
+  - [X] pandora_server/src/com/pandora/server/tests/UserTest/FrontendCredentialFlowMysqlTest.java::realSessionsConnectBusinessFlowsAndAreRevokedAfterPasswordResetAndLogout
 - Assertion scope: 退出后使用同一 Bearer 访问 `/api/auth/me` 得到 401；服务端 `currentActorId` 与 `resolve` 不再接受该凭据；真实 MySQL 流程中退出后访问需认证资源同样得到 401。
 - Coverage note: 这些是服务端契约测试；前端页面侧只验证调用了 `revoke`，不直接向真实服务端重放旧凭据。
 

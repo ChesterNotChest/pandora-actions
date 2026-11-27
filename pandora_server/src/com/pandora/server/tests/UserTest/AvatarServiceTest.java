@@ -1,10 +1,10 @@
 package com.pandora.server.tests.UserTest;
 
 
-import com.pandora.server.tests.MatrixRolePermissions;
+import com.pandora.server.tests.RolePermissionTest.MatrixRolePermissions;
 import com.pandora.server.services.UserModule.UserFactsAdapter;
 import com.pandora.server.services.UserModule.CurrentActorPort;
-import com.pandora.server.repositories.RolePermissionRepository;
+import com.pandora.server.repositories.RolePermissionRepository.RolePermissionRepository;
 import com.pandora.server.repositories.UserRepository.UserRepository;
 import com.pandora.server.requests.UserDtos;
 import com.pandora.server.schema.Position;
@@ -15,7 +15,7 @@ import com.pandora.server.services.UserModule.AvatarPaths;
 import com.pandora.server.services.AvatarService;
 import com.pandora.server.services.UserModule.AvatarStorage;
 import com.pandora.server.services.shared.BusinessException;
-import com.pandora.server.services.PermissionEvaluator.UserFact;
+import com.pandora.server.services.RolePermissionModule.PermissionEvaluator.UserFact;
 import com.pandora.server.services.PermissionService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -34,9 +34,10 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import com.pandora.server.services.RolePermissionModule.PermissionEvaluator;
 
 /** 头像服务：本人写入、真实格式、替换补偿、读取权限与路径安全。 */
-class AvatarServiceTest {
+public class AvatarServiceTest {
 
     @TempDir
     Path temp;

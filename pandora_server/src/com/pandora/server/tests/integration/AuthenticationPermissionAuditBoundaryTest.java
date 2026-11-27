@@ -1,10 +1,9 @@
 package com.pandora.server.tests.integration;
-
-import com.pandora.server.tests.*;
-import com.pandora.server.tests.shared.MutableClock;
 import com.pandora.server.tests.UserTest.InMemoryAuthSessionRepository;
-
 import com.pandora.server.tests.UserTest.InMemoryUserRepository;
+import com.pandora.server.tests.shared.MutableClock;
+
+
 
 
 import com.pandora.server.schema.PermissionOperation;
@@ -13,7 +12,7 @@ import com.pandora.server.services.AdminAuditLogModule.AuditActorFactsPort;
 import com.pandora.server.services.UserModule.CurrentActorPort;
 import com.pandora.server.services.UserModule.UserFactsPort;
 import com.pandora.server.repositories.AdminAuditLogRepository.BusinessAuditLogRepository;
-import com.pandora.server.repositories.RolePermissionRepository;
+import com.pandora.server.repositories.RolePermissionRepository.RolePermissionRepository;
 import com.pandora.server.requests.AuditLogItem;
 import com.pandora.server.requests.AuditStatsResponse;
 import com.pandora.server.requests.PageResult;
@@ -37,11 +36,11 @@ import com.pandora.server.services.shared.BusinessException;
 import com.pandora.server.services.shared.BusinessTime;
 import com.pandora.server.services.AdminAuditLogModule.JpaAdminAuditRecorder;
 import com.pandora.server.services.UserModule.LoginAttemptGuard;
-import com.pandora.server.services.PermissionEvaluator;
-import com.pandora.server.services.PermissionEvaluator.ResourceFacts;
-import com.pandora.server.services.PermissionEvaluator.UserFact;
+import com.pandora.server.services.RolePermissionModule.PermissionEvaluator;
+import com.pandora.server.services.RolePermissionModule.PermissionEvaluator.ResourceFacts;
+import com.pandora.server.services.RolePermissionModule.PermissionEvaluator.UserFact;
 import com.pandora.server.services.PermissionService;
-import com.pandora.server.services.TaskVersionRecorder;
+import com.pandora.server.services.TaskHistoryModule.TaskVersionRecorder;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.test.util.ReflectionTestUtils;
@@ -78,6 +77,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.verifyNoMoreInteractions;
 import static org.mockito.Mockito.when;
+import com.pandora.server.schema.PermissionCriterion;
 
 /**
  * B1 认证/权限/审计的剩余输入分区：正常、边界与异常。
@@ -85,7 +85,7 @@ import static org.mockito.Mockito.when;
  * <p>被测服务是真实实现；只有存储、身份事实和外部端口用受控替身。
  * 本类补的是既有大型领域测试未单独命名的边界，不替代那些测试。
  */
-class AuthenticationPermissionAuditBoundaryTest {
+public class AuthenticationPermissionAuditBoundaryTest {
 
     private static final Clock FIXED_CLOCK =
             Clock.fixed(Instant.parse("2026-11-17T00:00:00Z"), ZoneOffset.UTC);

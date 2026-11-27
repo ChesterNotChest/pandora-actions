@@ -1,6 +1,5 @@
 package com.pandora.server.tests.DailyItemTest;
 
-import com.pandora.server.tests.*;
 
 import com.pandora.server.repositories.DailyItemRepository.DailyItemRepository;
 import com.pandora.server.requests.DailyItemCreateRequest;
@@ -54,7 +53,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
                 + "updated_at TIMESTAMP NOT NULL, "
                 + "disabled BOOLEAN NOT NULL DEFAULT 0)"
 })
-class DailyItemRangeSqliteTest {
+public class DailyItemRangeSqliteTest {
 
     private static final String DATABASE_URL = "jdbc:sqlite:file:daily-item-range-"
             + UUID.randomUUID() + "?mode=memory&cache=shared";

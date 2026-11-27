@@ -22,9 +22,9 @@
 ## 同步dev后须保留的回归定位
 
 - Test/check:
-  - [ ] pandora_server/src/com/pandora/server/tests/NotificationCorrectionServiceTest.java::taskLevelRefreshRebuildsOnlyOpenRequestRelations
-  - [ ] pandora_server/src/com/pandora/server/tests/NotificationCorrectionServiceTest.java::resultAndHistoryEventsAreNeverRebuiltForUsers
-  - [ ] pandora_server/src/com/pandora/server/tests/NotificationCorrectionServiceTest.java::archivedTaskIsSkippedByTaskLevelRefresh
+  - [ ] pandora_server/src/com/pandora/server/tests/NotificationTest/NotificationCorrectionServiceTest.java::taskLevelRefreshRebuildsOnlyOpenRequestRelations
+  - [ ] pandora_server/src/com/pandora/server/tests/NotificationTest/NotificationCorrectionServiceTest.java::resultAndHistoryEventsAreNeverRebuiltForUsers
+  - [ ] pandora_server/src/com/pandora/server/tests/NotificationTest/NotificationCorrectionServiceTest.java::archivedTaskIsSkippedByTaskLevelRefresh
 - Assertion scope: 仅开放审核/验收请求补齐关系，结果及评论历史不重建，归档不进入修正；保持请求式读取、权限先行与个人删除幂等。
 - Coverage note: 此处使用当前实际源路径；实施后按design.md的逐文件目标更新定位并执行，原方法及其新补输入一并搬移。跨分工用例保留原唯一文件归属，不复制或拆分。
 

@@ -6,12 +6,12 @@ package com.pandora.server.tests.UserTest;
 
 
 import com.pandora.server.tests.shared.TestBusinessDate;
-import com.pandora.server.tests.TestOrganizationPersonnel;
+import com.pandora.server.tests.UserDepartmentTest.TestOrganizationPersonnel;
 import com.pandora.server.tests.shared.EntityIds;
-import com.pandora.server.tests.TestPermissions;
-import com.pandora.server.tests.FakeUserAffiliationFacts;
+import com.pandora.server.tests.RolePermissionTest.TestPermissions;
+import com.pandora.server.tests.UserDepartmentTest.FakeUserAffiliationFacts;
 import com.pandora.server.services.UserModule.UserFactsAdapter;
-import com.pandora.server.repositories.RolePermissionRepository;
+import com.pandora.server.repositories.RolePermissionRepository.RolePermissionRepository;
 import com.pandora.server.requests.DepartmentSummary;
 import com.pandora.server.requests.PageResult;
 import com.pandora.server.requests.TeamSummary;
@@ -22,7 +22,7 @@ import com.pandora.server.schema.Role;
 import com.pandora.server.schema.RolePermission;
 import com.pandora.server.schema.User;
 import com.pandora.server.services.shared.BusinessException;
-import com.pandora.server.services.PermissionEvaluator.UserFact;
+import com.pandora.server.services.RolePermissionModule.PermissionEvaluator.UserFact;
 import com.pandora.server.services.PermissionService;
 import com.pandora.server.services.UserService;
 import ch.qos.logback.classic.Logger;
@@ -51,6 +51,9 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import com.pandora.server.services.UserDepartmentModule.OrganizationPersonnelOperations;
+import com.pandora.server.services.RolePermissionModule.PermissionEvaluator;
+import com.pandora.server.controller.UserRequestJsonStrictness;
 
 /**
  * 人员生命周期：初始口令一次性交付、资料变更、离职、在岗计数、口令维护。
@@ -59,7 +62,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * 同形的内存矩阵，因此「管理员能改别人、员工只能改自己」这类结论来自矩阵，
  * 而不是被测代码里的分支。
  */
-class UserServiceTest {
+public class UserServiceTest {
 
     private static final AtomicLong IDS = new AtomicLong(2000);
     private static final AtomicLong ID_CARD_SEQUENCE = new AtomicLong(100);
@@ -1456,7 +1459,7 @@ class UserServiceTest {
         User staff=givenUser("staff",Position.STAFF);
         staff.setDepartmentId(10);staff.setTeamId(21);repository.save(staff);
         String hash=staff.getPasswordHash();
-        var commands=org.mockito.Mockito.mock(com.pandora.server.services.OrganizationPersonnelService.class);
+        var commands=org.mockito.Mockito.mock(com.pandora.server.services.UserDepartmentModule.OrganizationPersonnelOperations.class);
         var profileService=new UserService(repository,TestPermissions.forUsers(repository),revokedUserIds::add,
                 affiliationFacts,ignored->{},commands,TestBusinessDate.configured());
         profileService.updateSelf(actor(staff),new UserDtos.SelfUpdateRequest(null,null,"INFP"));

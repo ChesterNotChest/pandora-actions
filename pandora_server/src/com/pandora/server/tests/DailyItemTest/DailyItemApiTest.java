@@ -1,6 +1,5 @@
 package com.pandora.server.tests.DailyItemTest;
 
-import com.pandora.server.tests.*;
 
 import com.pandora.server.controller.ApiTimeJsonConfig;
 import com.pandora.server.controller.DailyItemController;
@@ -11,7 +10,7 @@ import com.pandora.server.requests.DailyItemView;
 import com.pandora.server.schema.Role;
 import com.pandora.server.services.shared.ApiException;
 import com.pandora.server.services.DailyItemService;
-import com.pandora.server.services.PermissionEvaluator.UserFact;
+import com.pandora.server.services.RolePermissionModule.PermissionEvaluator.UserFact;
 import com.pandora.server.services.PermissionService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -50,11 +49,12 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+import com.pandora.server.services.RolePermissionModule.PermissionEvaluator;
 
 /** 每日事项 HTTP 契约：Bearer 身份、严格请求体、统一错误与最小响应。 */
 @WebMvcTest(controllers = DailyItemController.class)
 @Import({ApiTimeJsonConfig.class, DailyItemRequestJsonStrictness.class})
-class DailyItemApiTest {
+public class DailyItemApiTest {
 
     private static final long 员工 = 5L;
     private static final String AUTHORIZATION = "Bearer daily-item-api-token";

@@ -38,7 +38,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 @ActiveProfiles("test")
 @Import(AuthSessionRefreshMysqlTest.ClockConfig.class)
 @EnabledIfEnvironmentVariable(named = "PANDORA_MYSQL_TEST", matches = "true")
-class AuthSessionRefreshMysqlTest {
+public class AuthSessionRefreshMysqlTest {
 
     private static final MutableClock CLOCK =
             MutableClock.utc("2026-11-17T00:00:00Z");

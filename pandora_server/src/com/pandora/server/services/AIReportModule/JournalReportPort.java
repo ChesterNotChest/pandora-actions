@@ -1,9 +1,9 @@
 package com.pandora.server.services.AIReportModule;
 
-import com.pandora.server.ports.*;
 
 import com.pandora.server.requests.JournalSaveResult.GenerationResult;
 import com.pandora.server.requests.JournalView;
+import com.pandora.server.requests.JournalSaveResult;
 
 /**
  * 日志原文独立事务提交后的软件投递接缝。

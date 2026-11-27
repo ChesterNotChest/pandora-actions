@@ -19,7 +19,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 @SpringBootTest
 @ActiveProfiles("test")
 @EnabledIfEnvironmentVariable(named = "PANDORA_MYSQL_TEST", matches = "true")
-class UserIdCardMysqlTest {
+public class UserIdCardMysqlTest {
 
     @Autowired
     private JdbcTemplate jdbc;

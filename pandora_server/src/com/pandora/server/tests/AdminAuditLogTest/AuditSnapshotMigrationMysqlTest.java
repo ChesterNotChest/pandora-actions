@@ -9,7 +9,7 @@ import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import static org.junit.jupiter.api.Assertions.*;
 
 @EnabledIfEnvironmentVariable(named="PANDORA_MYSQL_TEST",matches="true")
-class AuditSnapshotMigrationMysqlTest {
+public class AuditSnapshotMigrationMysqlTest {
     @Test void preservesRecordAndEntryTruncationWhenUpgradingHistoricalDetails() throws Exception {
         String schema = TestDatabaseFixtures.migrationDatabaseName();
         assertNotEquals(System.getenv("TEST_DB_NAME"), schema);

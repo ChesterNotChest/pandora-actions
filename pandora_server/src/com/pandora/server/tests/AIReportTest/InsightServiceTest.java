@@ -1,9 +1,9 @@
 package com.pandora.server.tests.AIReportTest;
-
+import com.pandora.server.tests.RolePermissionTest.TestPermissions;
+import com.pandora.server.tests.TaskTest.FakeTaskOrganizationFacts;
+import com.pandora.server.tests.UserTest.InMemoryUserRepository;
 import com.pandora.server.tests.shared.EntityIds;
 
-import com.pandora.server.tests.*;
-import com.pandora.server.tests.UserTest.InMemoryUserRepository;
 
 
 import com.pandora.server.services.UserModule.UserFactsAdapter;
@@ -21,9 +21,10 @@ import com.pandora.server.services.CurrentJournalService;
 import com.pandora.server.services.AIReportModule.ExternalModelClient;
 import com.pandora.server.services.InsightRetryService;
 import com.pandora.server.services.AIReportModule.InsightOperations;
-import com.pandora.server.services.OrganizationHierarchy;
-import com.pandora.server.services.PermissionEvaluator.UserFact;
+import com.pandora.server.services.RolePermissionModule.OrganizationHierarchy;
+import com.pandora.server.services.RolePermissionModule.PermissionEvaluator.UserFact;
 import com.pandora.server.services.ReportAttemptService;
+import com.pandora.server.services.InsightService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -67,6 +68,11 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
+import com.pandora.server.services.AIReportModule.AiSchemas;
+import com.pandora.server.services.RolePermissionModule.PermissionEvaluator;
+import com.pandora.server.services.PermissionService;
+import com.pandora.server.services.AIReportModule.ReportJournalContext;
+import com.pandora.server.services.TaskModule.TaskOperations;
 
 /**
  * 报告生成与读取：无原文不生成、不降级、人日唯一、过时结果不覆盖、缺席与失败可区分。
@@ -76,7 +82,7 @@ import static org.mockito.Mockito.when;
  * 矩阵判定 —— 两处都用真实的 {@code PermissionService}，只把矩阵存储换成
  * 内存实现。
  */
-class InsightServiceTest {
+public class InsightServiceTest {
 
     private static final LocalDate DAY = LocalDate.of(2026, 10, 16);
 
@@ -151,7 +157,7 @@ class InsightServiceTest {
         insight = new InsightOperations(reports, users, new UserFactsAdapter(users, null, hierarchy),
                 TestPermissions.forUsers(users, hierarchy), model, attemptLog, businessDate,
                 currentJournals,
-                new com.pandora.server.services.AIReportModule.ReportJournalContext(mock(com.pandora.server.services.TaskService.class)));
+                new com.pandora.server.services.AIReportModule.ReportJournalContext(mock(com.pandora.server.services.TaskModule.TaskOperations.class)));
         dispatcher = new AsyncReportGenerationService(new com.pandora.server.services.InsightService(insight), attemptLog, executor);
         retryService = new InsightRetryService(insight, dispatcher, attemptLog, currentJournals, businessDate);
         when(currentJournals.current(anyLong(), any())).thenReturn(Optional.empty());
@@ -891,7 +897,7 @@ class InsightServiceTest {
         InsightOperations restarted = new InsightOperations(reports, users, new UserFactsAdapter(users, null, hierarchy),
                 TestPermissions.forUsers(users, hierarchy), model, new ReportAttemptService(attempts),
                 businessDate, currentJournals,
-                new com.pandora.server.services.AIReportModule.ReportJournalContext(mock(com.pandora.server.services.TaskService.class)));
+                new com.pandora.server.services.AIReportModule.ReportJournalContext(mock(com.pandora.server.services.TaskModule.TaskOperations.class)));
 
         AIReportDtos.ReportReadResult result = restarted.read(actor(holder), null, null);
         assertEquals("FAILED", result.lastAttempt().outcome());

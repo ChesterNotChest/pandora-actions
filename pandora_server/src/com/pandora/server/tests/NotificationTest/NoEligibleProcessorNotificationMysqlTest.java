@@ -1,7 +1,7 @@
 package com.pandora.server.tests.NotificationTest;
 
 import com.pandora.server.tests.shared.ModuleTestConfiguration;
-import com.pandora.server.tests.TaskFixture;
+import com.pandora.server.tests.TaskTest.TaskFixture;
 
 import com.pandora.server.services.AdminAuditLogModule.AuditActorFactsPort;
 import com.pandora.server.schema.Role;
@@ -25,6 +25,7 @@ import org.springframework.test.context.ActiveProfiles;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import com.pandora.server.services.RolePermissionModule.OrganizationHierarchy;
 
 /**
  * 没有有效上级及创始人兜底时，创建请求明确失败，不能写入待审核任务或通知。
@@ -34,14 +35,14 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 @ActiveProfiles("test")
 @Import(NoEligibleProcessorNotificationMysqlTest.NoEligibleProcessorConfig.class)
 @EnabledIfEnvironmentVariable(named = "PANDORA_MYSQL_TEST", matches = "true")
-class NoEligibleProcessorNotificationMysqlTest {
+public class NoEligibleProcessorNotificationMysqlTest {
 
     @TestConfiguration(proxyBeanMethods = false)
     static class NoEligibleProcessorConfig {
         @Bean
         @Primary
         NoEligibleProcessorUsers users(JdbcTemplate jdbc,
-                com.pandora.server.services.OrganizationHierarchy hierarchy) {
+                com.pandora.server.services.RolePermissionModule.OrganizationHierarchy hierarchy) {
             var users = new NoEligibleProcessorUsers();
             users.useDatabaseFacts(jdbc, hierarchy);
             return users;

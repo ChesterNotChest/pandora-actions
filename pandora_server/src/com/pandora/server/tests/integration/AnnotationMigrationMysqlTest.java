@@ -1,7 +1,6 @@
 package com.pandora.server.tests.integration;
-
-import com.pandora.server.tests.*;
 import com.pandora.server.tests.shared.TestDatabaseFixtures;
+
 
 import org.flywaydb.core.Flyway;
 import org.junit.jupiter.api.Test;
@@ -11,7 +10,7 @@ import static org.junit.jupiter.api.Assertions.*;
 
 /** 先迁移已发布 V26 并写旧数据，再验证新增迁移，不以空库成功替代升级证据。 */
 @EnabledIfEnvironmentVariable(named="PANDORA_MYSQL_TEST", matches="true")
-class AnnotationMigrationMysqlTest {
+public class AnnotationMigrationMysqlTest {
     @Test void existingDuplicateNamesBlockUpgradeWithoutChangingTags() throws Exception {
         // CI 数据库账号只对 TestDatabaseFixtures 指定的迁移库有权限；
         // 临机库名会被 MySQL 拒绝，且无法在不改数据库授权的条件下建立。

@@ -1,16 +1,18 @@
 package com.pandora.server.tests.integration;
-
-import com.pandora.server.tests.*;
+import com.pandora.server.services.JournalModule.JournalReader;
+import com.pandora.server.services.JournalModule.JournalWriter;
+import com.pandora.server.services.RolePermissionModule.PermissionEvaluator;
+import com.pandora.server.services.shared.BusinessDate;
+import com.pandora.server.services.shared.BusinessException;
+import com.pandora.server.tests.TaskTest.TaskFixture;
 import com.pandora.server.tests.shared.ModuleTestConfiguration;
 import com.pandora.server.tests.shared.TestDatabaseFixtures;
+
 import com.pandora.server.services.JournalService;
 import com.pandora.server.services.JournalWriteService;
 
-import com.pandora.server.services.JournalModule.JournalReader;
-import com.pandora.server.services.JournalModule.JournalWriter;
 
-import com.pandora.server.services.shared.BusinessDate;
-import com.pandora.server.services.shared.BusinessException;
+
 
 import com.pandora.server.requests.*;
 import com.pandora.server.services.AIReportModule.JournalReportPort;
@@ -24,8 +26,8 @@ import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
-import com.pandora.server.repositories.TagRepository;
-import com.pandora.server.repositories.TagTargetRepository;
+import com.pandora.server.repositories.TagRepository.TagRepository;
+import com.pandora.server.repositories.TagTargetRepository.TagTargetRepository;
 import org.springframework.http.MediaType;
 import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -47,7 +49,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @ActiveProfiles("test")
 @Import(ModuleTestConfiguration.class)
 @EnabledIfEnvironmentVariable(named="PANDORA_MYSQL_TEST", matches="true")
-class AnnotationMysqlTest {
+public class AnnotationMysqlTest {
     @Autowired CommentService comments;
     @Autowired TagService tags;
     @Autowired JournalWriteService writer;

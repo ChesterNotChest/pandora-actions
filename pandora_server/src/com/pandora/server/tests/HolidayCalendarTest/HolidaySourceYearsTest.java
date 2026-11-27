@@ -1,6 +1,5 @@
 package com.pandora.server.tests.HolidayCalendarTest;
 
-import com.pandora.server.tests.*;
 
 import com.pandora.server.services.HolidayCalendarModule.HolidaySourceYears;
 import org.junit.jupiter.api.Test;
@@ -11,7 +10,7 @@ import java.util.List;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
-class HolidaySourceYearsTest {
+public class HolidaySourceYearsTest {
 
     private static final LocalDate CURRENT = LocalDate.of(2026, 11, 6);
 

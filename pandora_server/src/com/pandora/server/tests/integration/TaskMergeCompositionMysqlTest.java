@@ -1,15 +1,14 @@
 package com.pandora.server.tests.integration;
-
-import com.pandora.server.tests.*;
-import com.pandora.server.tests.shared.TestDatabaseFixtures;
 import com.pandora.server.tests.UserTest.TestIdCards;
+import com.pandora.server.tests.shared.TestDatabaseFixtures;
+
 
 
 import com.pandora.server.services.UserModule.CurrentActorPort;
 import com.pandora.server.requests.UserDtos;
 import com.pandora.server.schema.Role;
 import com.pandora.server.services.shared.BusinessException;
-import com.pandora.server.services.PermissionEvaluator.UserFact;
+import com.pandora.server.services.RolePermissionModule.PermissionEvaluator.UserFact;
 import com.pandora.server.services.UserService;
 import jakarta.persistence.EntityManager;
 import org.junit.jupiter.api.BeforeEach;
@@ -43,6 +42,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+import com.pandora.server.services.RolePermissionModule.PermissionEvaluator;
 
 /**
  * 合并后的组合集成测试：真实用户/组织/任务服务、迁移与 SQL，仅身份端口使用替身。
@@ -54,7 +54,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @AutoConfigureMockMvc
 @ActiveProfiles("test")
 @Transactional
-class TaskMergeCompositionMysqlTest {
+public class TaskMergeCompositionMysqlTest {
 
     private static final String DATABASE_NAME = resolveTestDatabaseName();
 

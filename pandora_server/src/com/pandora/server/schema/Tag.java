@@ -1,6 +1,7 @@
 package com.pandora.server.schema;
 
 import jakarta.persistence.*;
+import com.pandora.server.schema.Tag;
 
 @Entity
 @Table(name = "tag")

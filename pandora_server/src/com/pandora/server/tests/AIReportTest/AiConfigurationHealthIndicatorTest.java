@@ -1,6 +1,5 @@
 package com.pandora.server.tests.AIReportTest;
 
-import com.pandora.server.tests.*;
 
 import com.pandora.server.services.AIReportModule.AiConfigurationHealthIndicator;
 import com.pandora.server.services.AIReportModule.ExternalModelClient;
@@ -15,7 +14,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 /**
  * AI 配置健康检查只暴露缺项名称，不暴露配置值。
  */
-class AiConfigurationHealthIndicatorTest {
+public class AiConfigurationHealthIndicatorTest {
 
     @Test
     @DisplayName("缺配置：DEGRADED，列出缺项，不输出配置值")

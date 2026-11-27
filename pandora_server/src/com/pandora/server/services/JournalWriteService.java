@@ -1,8 +1,9 @@
 package com.pandora.server.services;
+import com.pandora.server.services.JournalModule.JournalWriter;
+import com.pandora.server.services.RolePermissionModule.PermissionEvaluator;
 
 import com.pandora.server.requests.JournalView;
-import com.pandora.server.services.JournalModule.JournalWriter;
-import com.pandora.server.services.PermissionEvaluator.UserFact;
+import com.pandora.server.services.RolePermissionModule.PermissionEvaluator.UserFact;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Propagation;

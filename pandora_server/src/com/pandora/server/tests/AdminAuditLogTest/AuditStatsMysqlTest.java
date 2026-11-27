@@ -36,6 +36,7 @@ import java.util.concurrent.atomic.AtomicLong;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doThrow;
+import com.pandora.server.services.RolePermissionModule.PermissionEvaluator;
 
 /**
  * 最近 52 周统计的真实 SQL：业务日窗口、跨 UTC 日界、半开边界、零填充与总量同源。
@@ -44,7 +45,7 @@ import static org.mockito.Mockito.doThrow;
 @ActiveProfiles("test")
 @Import({ModuleTestConfiguration.class, AuditStatsMysqlTest.FixedClockConfig.class})
 @EnabledIfEnvironmentVariable(named = "PANDORA_MYSQL_TEST", matches = "true")
-class AuditStatsMysqlTest {
+public class AuditStatsMysqlTest {
 
     @TestConfiguration(proxyBeanMethods = false)
     static class FixedClockConfig {
@@ -62,7 +63,7 @@ class AuditStatsMysqlTest {
     private final Set<Long> fixtureUsers = ConcurrentHashMap.newKeySet();
     private final AtomicLong targets = new AtomicLong(700_000);
 
-    private com.pandora.server.services.PermissionEvaluator.UserFact admin() {
+    private com.pandora.server.services.RolePermissionModule.PermissionEvaluator.UserFact admin() {
         var admin = users.create(Role.ADMIN);
         fixtureUsers.add(admin.id());
         return admin;

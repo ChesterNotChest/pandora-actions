@@ -135,7 +135,7 @@ Mapping only. Each concrete test/check locator has its own nested checkbox: `[X]
 
 - Test/check:
   - [X] pandora_actions/test/shared/people_lookup_api_repository_test.dart::日志业务探测发送后端必填的起止日期
-  - [X] pandora_server/src/com/pandora/server/tests/JournalControllerTest.java::pageRequiresStartAndEnd
+  - [X] pandora_server/src/com/pandora/server/tests/JournalTest/JournalControllerTest.java::pageRequiresStartAndEnd
 - Assertion scope: 前端请求带非空、可解析、起点不晚于终点的 `start`/`end` 与 `creatorId/page/size`；后端 MockMvc 证明缺少 `start`/`end` 时真实返回 400。
 
 #### Scenario: 日志探测的请求错误不灰显

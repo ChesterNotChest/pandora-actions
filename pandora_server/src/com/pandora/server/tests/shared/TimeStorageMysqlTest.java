@@ -1,12 +1,11 @@
 package com.pandora.server.tests.shared;
 
-import com.pandora.server.tests.*;
 import com.pandora.server.repositories.UserRepository.AuthSessionRepository;
 
 import com.pandora.server.repositories.AIReportRepository.AIReportAttemptRepository;
 
 import com.pandora.server.repositories.GoalRepository.GoalRepository;
-import com.pandora.server.repositories.TaskRepository;
+import com.pandora.server.repositories.TaskRepository.TaskRepository;
 import com.pandora.server.repositories.UserRepository.UserRepository;
 import com.pandora.server.schema.AuthChannel;
 import com.pandora.server.schema.AuthSession;
@@ -32,13 +31,14 @@ import java.time.ZoneOffset;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import com.pandora.server.schema.Department;
 
 /** 新写入的 Instant 在真实 MySQL 中按 UTC 毫秒落库。 */
 @SpringBootTest
 @ActiveProfiles("test")
 @EnabledIfEnvironmentVariable(named = "PANDORA_MYSQL_TEST", matches = "true")
 @Transactional
-class TimeStorageMysqlTest {
+public class TimeStorageMysqlTest {
 
     private static final Instant FIXED = Instant.parse("2026-10-20T00:00:00.123Z");
 

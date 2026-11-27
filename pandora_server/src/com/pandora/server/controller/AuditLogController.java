@@ -10,7 +10,7 @@ import com.pandora.server.schema.PermissionResource;
 import com.pandora.server.services.AuditLogService;
 import com.pandora.server.services.UserModule.AuthMetrics;
 import com.pandora.server.services.shared.BusinessTime;
-import com.pandora.server.services.PermissionEvaluator.ResourceFacts;
+import com.pandora.server.services.RolePermissionModule.PermissionEvaluator.ResourceFacts;
 import com.pandora.server.services.PermissionService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
@@ -24,6 +24,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 import java.time.Instant;
 import java.util.List;
+import com.pandora.server.services.RolePermissionModule.PermissionEvaluator;
 
 /**
  * 系统日志只读接口。

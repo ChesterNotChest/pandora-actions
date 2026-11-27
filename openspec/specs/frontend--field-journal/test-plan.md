@@ -485,7 +485,7 @@ Spec: [spec.md](spec.md)
 
 - Test/check:
   - [X] pandora_actions/test/field/journal/field_journal_page_test.dart::输入新正文并保存：同一条生效，成功后保存勾禁用
-  - [X] pandora_server/src/com/pandora/server/tests/JournalRecentEditTest.java::todayCreateAndUpdateReuseOneRow
+  - [X] pandora_server/src/com/pandora/server/tests/JournalTest/JournalRecentEditTest.java::todayCreateAndUpdateReuseOneRow
 - Assertion scope: 保存后仍落在同一条记录（不新建第二条）；服务端当天创建与更新复用同一行。
 - Coverage note: 未直接模拟「已有当日日志时再次进入页面」，由同一条生效与后端唯一行为联合保证。
 

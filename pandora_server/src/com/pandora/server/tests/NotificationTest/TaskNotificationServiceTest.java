@@ -1,26 +1,28 @@
 package com.pandora.server.tests.NotificationTest;
-
+import com.pandora.server.repositories.CommentRepository.CommentRepository;
+import com.pandora.server.repositories.JournalRepository.JournalRepository;
+import com.pandora.server.repositories.NotificationRepository.NotificationRepository;
+import com.pandora.server.repositories.NotificationRepository.NotificationUserRepository;
+import com.pandora.server.repositories.TaskRepository.TaskRepository;
+import com.pandora.server.repositories.TaskUserRepository.TaskUserRepository;
+import com.pandora.server.repositories.UserRepository.UserRepository;
 import com.pandora.server.services.JournalModule.JournalAccess;
-
+import com.pandora.server.services.NotificationModule.NotificationDeliveryRules;
+import com.pandora.server.services.RolePermissionModule.PermissionEvaluator;
+import com.pandora.server.services.TagTargetModule.TargetAccess;
+import com.pandora.server.services.TaskModule.TaskPermission;
 import com.pandora.server.services.shared.ApiException;
 import com.pandora.server.services.shared.BusinessTime;
 import com.pandora.server.services.shared.ErrorCode;
-import com.pandora.server.repositories.NotificationRepository.NotificationUserRepository;
 
-import com.pandora.server.services.NotificationModule.NotificationOperations;
 
-import com.pandora.server.repositories.CommentRepository.CommentRepository;
-import com.pandora.server.repositories.NotificationRepository.NotificationRepository;
-
-import com.pandora.server.services.NotificationModule.NotificationDeliveryRules;
 
 import com.pandora.server.services.UserModule.UserFactsPort;
-import com.pandora.server.repositories.*;
+import com.pandora.server.services.NotificationModule.NotificationOperations;
 
-import com.pandora.server.repositories.UserRepository.UserRepository;
 import com.pandora.server.schema.*;
 import com.pandora.server.services.*;
-import com.pandora.server.services.PermissionEvaluator.UserFact;
+import com.pandora.server.services.RolePermissionModule.PermissionEvaluator.UserFact;
 import java.time.*;
 import java.util.*;
 import org.junit.jupiter.api.Test;
@@ -30,7 +32,7 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
 /** Recipient, redaction and round contracts. Transaction/locking belongs to NotificationMysqlTest. */
-class TaskNotificationServiceTest {
+public class TaskNotificationServiceTest {
     @org.junit.jupiter.api.BeforeEach
     void enterPublicationTransactionContext() {
         org.springframework.transaction.support.TransactionSynchronizationManager.setActualTransactionActive(true);

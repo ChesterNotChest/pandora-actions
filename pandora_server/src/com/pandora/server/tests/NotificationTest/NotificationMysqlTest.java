@@ -1,19 +1,19 @@
 package com.pandora.server.tests.NotificationTest;
-import com.pandora.server.services.JournalWriteService;
-
 import com.pandora.server.services.JournalModule.JournalWriter;
-
 import com.pandora.server.services.shared.ApiException;
 import com.pandora.server.services.shared.BusinessDate;
 import com.pandora.server.services.shared.ErrorCode;
+import com.pandora.server.services.JournalWriteService;
+
+
 import com.pandora.server.repositories.NotificationRepository.NotificationUserRepository;
 
 import com.pandora.server.tests.shared.ModuleTestConfiguration;
-import com.pandora.server.tests.TaskFixture;
+import com.pandora.server.tests.TaskTest.TaskFixture;
 import com.pandora.server.tests.shared.TestDatabaseFixtures;
 
 
-import com.pandora.server.repositories.TaskRepository;
+import com.pandora.server.repositories.TaskRepository.TaskRepository;
 import com.pandora.server.requests.TaskCreateRequest;
 import com.pandora.server.requests.TaskReviewRequest.ReviewDecision;
 import com.pandora.server.schema.*;
@@ -33,13 +33,17 @@ import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
+import com.pandora.server.requests.CommentWrite;
+import com.pandora.server.repositories.NotificationRepository.NotificationRepository;
+import com.pandora.server.requests.TagWrite;
+import com.pandora.server.requests.TaskReviewRequest;
 
 /** Real MySQL migration, task locks and atomic notification writes; never substitute SQLite. */
 @SpringBootTest
 @ActiveProfiles("test")
 @Import(ModuleTestConfiguration.class)
 @EnabledIfEnvironmentVariable(named="PANDORA_MYSQL_TEST",matches="true")
-class NotificationMysqlTest {
+public class NotificationMysqlTest {
     @Autowired TaskService tasks;
     @Autowired TaskNotificationService notices;
     @Autowired ModuleTestConfiguration.TestUsers users;

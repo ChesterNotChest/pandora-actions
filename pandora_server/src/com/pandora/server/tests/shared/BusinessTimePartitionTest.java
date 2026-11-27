@@ -1,6 +1,5 @@
 package com.pandora.server.tests.shared;
 
-import com.pandora.server.tests.*;
 
 import com.pandora.server.services.shared.ApiException;
 import com.pandora.server.services.shared.BusinessTime;
@@ -12,7 +11,7 @@ import java.time.*;
 import static org.junit.jupiter.api.Assertions.*;
 
 /** Fixed expected instants; no reliance on machine timezone or wall-clock sleeps. */
-class BusinessTimePartitionTest {
+public class BusinessTimePartitionTest {
     private static final Instant NOW = Instant.parse("2026-11-17T02:03:04.123Z");
     private final BusinessTime time = new BusinessTime(Clock.fixed(NOW, ZoneOffset.UTC), ZoneOffset.ofHours(8));
 

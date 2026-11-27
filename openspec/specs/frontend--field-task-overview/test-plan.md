@@ -149,7 +149,7 @@ Spec: [spec.md](spec.md)
   - [X] pandora_actions/test/field/task_overview/task_overview_page_test.dart::普通列表固定我的任务，不提供范围或事件类型分类切换
   - [X] pandora_actions/test/field/task_overview/task_overview_page_test.dart::筛选行保持同一行，普通列表不提供扩大范围，可横滑访问时间与重置
   - [X] pandora_actions/test/api_field/task_overview_api_test.dart::范围映射 mineOnly，默认我的任务，不发送已删除的事件类型参数
-  - [X] pandora_server/src/com/pandora/server/tests/TaskSearchSqliteTest.java::mineOnlyFiltersInSql
+  - [X] pandora_server/src/com/pandora/server/tests/TaskTest/TaskSearchSqliteTest.java::mineOnlyFiltersInSql
 - Assertion scope: 普通入口每次仓储调用都以 `OverviewScope.mine` 发起，页面没有范围下拉、「全部可见」选项或事件类型切换；服务端仍按 `mineOnly=true` 收窄。
 
 #### Scenario: 业务时区与周月边界
@@ -173,14 +173,14 @@ Spec: [spec.md](spec.md)
 - Test/check:
   - [X] pandora_actions/test/field/task_overview/task_overview_page_test.dart::普通列表固定我的任务，不提供范围或事件类型分类切换
   - [X] pandora_actions/test/api_field/task_overview_api_test.dart::范围映射 mineOnly，默认我的任务，不发送已删除的事件类型参数
-  - [X] pandora_server/src/com/pandora/server/tests/TaskSearchSqliteTest.java::mineOnlyFiltersInSql
+  - [X] pandora_server/src/com/pandora/server/tests/TaskTest/TaskSearchSqliteTest.java::mineOnlyFiltersInSql
 - Assertion scope: 默认请求 mineOnly=true；SQL 只保留当前负责人或有效关联人，排除仅历史创建人任务。
 
 #### Scenario: 多页任务
 
 - Test/check:
   - [X] pandora_actions/test/field/task_overview/task_overview_page_test.dart::分页失败重试原页，追加任务去重直至末页
-  - [X] pandora_server/src/com/pandora/server/tests/TaskSearchSqliteTest.java::rangeStatusAndPaginationShareOneSet
+  - [X] pandora_server/src/com/pandora/server/tests/TaskTest/TaskSearchSqliteTest.java::rangeStatusAndPaginationShareOneSet
 - Assertion scope: 后续页沿用筛选，失败重试原页，追加去重至末页；SQL 的 count 与分页使用同一筛选。
 
 #### Scenario: 读取失败与权限失效
@@ -297,14 +297,14 @@ Spec: [spec.md](spec.md)
 
 - Test/check:
   - [X] pandora_actions/test/field/task_overview/task_overview_page_test.dart::普通总表刷新遵守部门归档而团队停用不隐藏任务
-  - [X] pandora_server/src/com/pandora/server/tests/OrganizationTaskNotificationSqliteTest.java::departmentArchiveClearsOrdersWithoutNotificationRefresh
+  - [X] pandora_server/src/com/pandora/server/tests/integration/OrganizationTaskNotificationSqliteTest.java::departmentArchiveClearsOrdersWithoutNotificationRefresh
 - Assertion scope: 部门归档后普通集合刷新移除任务且 total 为0，无员工端归档 getter 或写入；真实 SQLite 命令验证归档排除边界。
 
 #### Scenario: 团队停用不改变总表
 
 - Test/check:
   - [X] pandora_actions/test/field/task_overview/task_overview_page_test.dart::普通总表刷新遵守部门归档而团队停用不隐藏任务
-  - [X] pandora_server/src/com/pandora/server/tests/OrganizationTaskNotificationSqliteTest.java::departureRestorePoolTeamDisableAndCompletedBoundary
+  - [X] pandora_server/src/com/pandora/server/tests/integration/OrganizationTaskNotificationSqliteTest.java::departureRestorePoolTeamDisableAndCompletedBoundary
 - Assertion scope: 团队停用保持所属部门及任务；普通 getter 仍返回时总表保持原任务和状态。
 
 #### Scenario: 旧链接不打开写入口
@@ -321,12 +321,12 @@ Spec: [spec.md](spec.md)
 - Test/check:
   - [X] pandora_actions/test/field/task_overview/task_overview_page_test.dart::创建人与负责人组合筛选沿用分页条件，返回详情和重置不丢失基线
   - [X] pandora_actions/test/api_field/task_overview_api_test.dart::创建人与负责人同时筛选且后续页沿用条件，不扩大我的任务范围
-  - [X] pandora_server/src/com/pandora/server/tests/TaskApiTest.java::creatorAndResponsibleFiltersIntersectVisibleScope
+  - [X] pandora_server/src/com/pandora/server/tests/TaskTest/TaskApiTest.java::creatorAndResponsibleFiltersIntersectVisibleScope
 - Assertion scope: 创建人和负责人独立选择且同时发送，后续页及详情返回沿用，重置清空；后端取两者与当前可见范围交集，不改任务。
 
 #### Scenario: 无权或归档任务不因筛选出现
 
 - Test/check:
   - [X] pandora_actions/test/api_field/task_overview_api_test.dart::人物筛选不保留被普通getter拒绝的归档或无权任务
-  - [X] pandora_server/src/com/pandora/server/tests/TaskApiTest.java::identityFiltersDoNotGrantVisibility
+  - [X] pandora_server/src/com/pandora/server/tests/TaskTest/TaskApiTest.java::identityFiltersDoNotGrantVisibility
 - Assertion scope: 人物条件不扩大 mineOnly 或当前可见集合；拒绝单项不混入缓存、不调用归档 getter 或写入。

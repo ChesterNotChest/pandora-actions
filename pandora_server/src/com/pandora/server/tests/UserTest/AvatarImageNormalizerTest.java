@@ -13,7 +13,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /** 头像只按真实内容接受 PNG/JPEG，并限制体积、尺寸与输出格式。 */
-class AvatarImageNormalizerTest {
+public class AvatarImageNormalizerTest {
 
     @Test
     @DisplayName("合法 PNG 缩放后重编码为 PNG")

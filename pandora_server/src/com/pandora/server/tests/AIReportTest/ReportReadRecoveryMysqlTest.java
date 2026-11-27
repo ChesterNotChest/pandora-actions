@@ -1,11 +1,10 @@
 package com.pandora.server.tests.AIReportTest;
 
-import com.pandora.server.tests.*;
 
 import com.pandora.server.schema.Role;
 import com.pandora.server.services.shared.BusinessDate;
 import com.pandora.server.services.InsightService;
-import com.pandora.server.services.PermissionEvaluator.UserFact;
+import com.pandora.server.services.RolePermissionModule.PermissionEvaluator.UserFact;
 import com.pandora.server.services.ReportAttemptService;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
@@ -16,6 +15,7 @@ import org.springframework.test.context.ActiveProfiles;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import com.pandora.server.services.RolePermissionModule.PermissionEvaluator;
 
 /** 单连接池确保报告读取不会持有外层事务连接再等待恢复事务的第二条连接。 */
 @SpringBootTest(properties = {
@@ -24,7 +24,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 })
 @ActiveProfiles("test")
 @EnabledIfEnvironmentVariable(named = "PANDORA_MYSQL_TEST", matches = "true")
-class ReportReadRecoveryMysqlTest {
+public class ReportReadRecoveryMysqlTest {
     @Autowired private JdbcTemplate jdbc;
     @Autowired private ReportAttemptService attempts;
     @Autowired private InsightService insights;

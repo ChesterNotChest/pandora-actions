@@ -1,13 +1,12 @@
 package com.pandora.server.tests.HolidayCalendarTest;
 import com.pandora.server.services.HolidayCalendarService;
 
-import com.pandora.server.tests.*;
 
 import com.pandora.server.controller.ApiTimeJsonConfig;
 import com.pandora.server.controller.HolidayCalendarController;
 import com.pandora.server.schema.Role;
 import com.pandora.server.services.shared.ApiException;
-import com.pandora.server.services.PermissionEvaluator.UserFact;
+import com.pandora.server.services.RolePermissionModule.PermissionEvaluator.UserFact;
 import com.pandora.server.services.PermissionService;
 import com.pandora.server.services.HolidayCalendarModule.HolidayCalendarCoverage;
 import com.pandora.server.services.HolidayCalendarModule.HolidayCalendarDayType;
@@ -39,6 +38,7 @@ import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+import com.pandora.server.services.RolePermissionModule.PermissionEvaluator;
 
 /**
  * 逐日降级的 HTTP 合同：同一次范围可以混合主源、备选和 UNKNOWN；顶层既有字段
@@ -46,7 +46,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  */
 @WebMvcTest(controllers = HolidayCalendarController.class)
 @Import({HolidayCalendarService.class, ApiTimeJsonConfig.class, HolidayCalendarDegradationApiTest.MixedConfig.class})
-class HolidayCalendarDegradationApiTest {
+public class HolidayCalendarDegradationApiTest {
 
     private static final String AUTHORIZATION = "Bearer degradation-api-token";
     private static final Clock CLOCK =

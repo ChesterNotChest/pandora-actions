@@ -1,16 +1,16 @@
 package com.pandora.server.tests.shared;
 
-import com.pandora.server.tests.*;
 
 import com.pandora.server.schema.Department;
 import com.pandora.server.schema.RecordStatus;
 import com.pandora.server.schema.Role;
 import com.pandora.server.schema.RolePermission;
 import com.pandora.server.schema.Team;
-import com.pandora.server.services.PermissionEvaluator.UserFact;
+import com.pandora.server.services.RolePermissionModule.PermissionEvaluator.UserFact;
 import org.springframework.test.util.ReflectionTestUtils;
 
 import java.lang.reflect.Constructor;
+import com.pandora.server.services.RolePermissionModule.PermissionEvaluator;
 
 /**
  * 测试夹具。

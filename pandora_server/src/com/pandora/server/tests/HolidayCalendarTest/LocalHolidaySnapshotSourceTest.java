@@ -1,6 +1,5 @@
 package com.pandora.server.tests.HolidayCalendarTest;
 
-import com.pandora.server.tests.*;
 
 import com.pandora.server.services.HolidayCalendarModule.HolidayCalendarDataException;
 import com.pandora.server.services.HolidayCalendarModule.HolidayCalendarDayType;
@@ -21,7 +20,7 @@ import java.time.ZoneOffset;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-class LocalHolidaySnapshotSourceTest {
+public class LocalHolidaySnapshotSourceTest {
     private final Clock clock = Clock.fixed(Instant.parse("2026-11-07T00:00:00Z"), ZoneOffset.UTC);
 
     @Test

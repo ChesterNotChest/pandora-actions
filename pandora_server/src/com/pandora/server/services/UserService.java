@@ -1,20 +1,22 @@
 package com.pandora.server.services;
-
-import com.pandora.server.services.shared.BusinessDate;
-
 import com.pandora.server.services.AdminAuditLogModule.AdminAuditRecorder;
 import com.pandora.server.services.AdminAuditLogModule.AuditEvent;
 import com.pandora.server.services.AdminAuditLogModule.AuditSnapshot;
 import com.pandora.server.services.AdminAuditLogModule.AuditSnapshots;
-import com.pandora.server.ports.UserAffiliationFacts;
+import com.pandora.server.services.RolePermissionModule.PermissionEvaluator;
+import com.pandora.server.services.UserModule.SessionRevocation;
+import com.pandora.server.services.shared.BusinessDate;
+
+
+import com.pandora.server.services.UserDepartmentModule.UserAffiliationFacts;
 import com.pandora.server.services.UserModule.UserLifecycleLockPort;
 import com.pandora.server.repositories.UserRepository.UserRepository;
 import com.pandora.server.requests.PageResult;
 import com.pandora.server.requests.UserDtos;
 import com.pandora.server.schema.AccountStatus;
 import com.pandora.server.services.UserModule.UserOperations;
-import com.pandora.server.services.UserModule.SessionRevocation;
-import com.pandora.server.services.PermissionEvaluator.UserFact;
+import com.pandora.server.services.UserDepartmentModule.OrganizationPersonnelOperations;
+import com.pandora.server.services.RolePermissionModule.PermissionEvaluator.UserFact;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Isolation;
@@ -72,7 +74,7 @@ public class UserService {
     public UserService(UserRepository userRepository, PermissionService permissions,
                        SessionRevocation sessions, UserAffiliationFacts affiliationFacts,
                        UserLifecycleLockPort lifecycleLock,
-                       OrganizationPersonnelService organization,
+                       OrganizationPersonnelOperations organization,
                        BusinessDate businessDate) {
         this(userRepository, permissions, sessions, affiliationFacts, lifecycleLock,
                 organization, businessDate, AdminAuditRecorder.NOOP);
@@ -82,7 +84,7 @@ public class UserService {
     public UserService(UserRepository userRepository, PermissionService permissions,
                        SessionRevocation sessions, UserAffiliationFacts affiliationFacts,
                        UserLifecycleLockPort lifecycleLock,
-                       OrganizationPersonnelService organization,
+                       OrganizationPersonnelOperations organization,
                        BusinessDate businessDate,
                        AdminAuditRecorder audit) {
         this(new UserOperations(userRepository, permissions, sessions, affiliationFacts,

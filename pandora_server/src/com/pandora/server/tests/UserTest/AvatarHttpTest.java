@@ -1,7 +1,7 @@
 package com.pandora.server.tests.UserTest;
 
 
-import com.pandora.server.tests.MatrixRolePermissions;
+import com.pandora.server.tests.RolePermissionTest.MatrixRolePermissions;
 import com.pandora.server.services.UserModule.UserFactsAdapter;
 import com.pandora.server.controller.AvatarController;
 import com.pandora.server.controller.GlobalExceptionHandler;
@@ -12,7 +12,7 @@ import com.pandora.server.services.AvatarService;
 import com.pandora.server.services.UserModule.AvatarStorage;
 import com.pandora.server.services.shared.BusinessException;
 import com.pandora.server.services.PermissionService;
-import com.pandora.server.services.PermissionEvaluator.UserFact;
+import com.pandora.server.services.RolePermissionModule.PermissionEvaluator.UserFact;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -35,9 +35,10 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+import com.pandora.server.services.RolePermissionModule.PermissionEvaluator;
 
 /** 头像 HTTP 合同：本人 multipart 上传、认证取图、ETag/304 与失败状态。 */
-class AvatarHttpTest {
+public class AvatarHttpTest {
 
     @TempDir
     Path temp;

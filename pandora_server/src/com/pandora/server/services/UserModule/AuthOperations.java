@@ -15,6 +15,7 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.Optional;
+import com.pandora.server.services.AuthService;
 
 /**
  * 认证与凭据管理的业务实现：登录、当前身份校验、退出与刷新事务内逻辑。

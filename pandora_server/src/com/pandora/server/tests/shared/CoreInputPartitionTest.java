@@ -1,6 +1,5 @@
 package com.pandora.server.tests.shared;
 
-import com.pandora.server.tests.*;
 
 import com.pandora.server.services.shared.ApiException;
 import com.pandora.server.services.shared.BusinessException;
@@ -14,7 +13,7 @@ import java.nio.charset.StandardCharsets;
 import static org.junit.jupiter.api.Assertions.*;
 
 /** Equivalence classes and exact limits; each method is one independently reported case. */
-class CoreInputPartitionTest {
+public class CoreInputPartitionTest {
 
     @Test void pagingNormal() {
         assertDoesNotThrow(() -> Paging.requireValid(2, 20));

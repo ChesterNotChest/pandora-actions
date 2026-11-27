@@ -1,9 +1,8 @@
 package com.pandora.server.tests.JournalTest;
+import com.pandora.server.tests.AIReportTest.InMemoryAIReportAttemptRepository;
 import com.pandora.server.services.JournalModule.JournalReader;
 import com.pandora.server.services.JournalWriteService;
 
-import com.pandora.server.tests.*;
-import com.pandora.server.tests.AIReportTest.InMemoryAIReportAttemptRepository;
 
 import com.pandora.server.services.AIReportModule.JournalReportPort;
 import com.pandora.server.requests.JournalSaveResult;
@@ -13,7 +12,7 @@ import com.pandora.server.services.AsyncReportGenerationService;
 import com.pandora.server.services.InsightService;
 import com.pandora.server.services.JournalService;
 import com.pandora.server.services.JournalModule.JournalWriter;
-import com.pandora.server.services.PermissionEvaluator.UserFact;
+import com.pandora.server.services.RolePermissionModule.PermissionEvaluator.UserFact;
 import com.pandora.server.services.ReportAttemptService;
 import com.pandora.server.services.ReportAttemptService.Ticket;
 import org.junit.jupiter.api.DisplayName;
@@ -38,11 +37,12 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
+import com.pandora.server.services.RolePermissionModule.PermissionEvaluator;
 
 /**
  * 日志保存只投递后台报告任务，HTTP 门面不等待模型。
  */
-class JournalServiceTest {
+public class JournalServiceTest {
 
     private static final LocalDate DAY = LocalDate.of(2026, 10, 20);
     private static final long HOLDER = 7L;

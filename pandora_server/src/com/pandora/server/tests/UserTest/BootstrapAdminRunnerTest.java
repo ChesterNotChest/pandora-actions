@@ -5,9 +5,9 @@ package com.pandora.server.tests.UserTest;
 
 
 import com.pandora.server.tests.shared.TestBusinessDate;
-import com.pandora.server.tests.TestOrganizationPersonnel;
-import com.pandora.server.tests.TestPermissions;
-import com.pandora.server.tests.FakeUserAffiliationFacts;
+import com.pandora.server.tests.UserDepartmentTest.TestOrganizationPersonnel;
+import com.pandora.server.tests.RolePermissionTest.TestPermissions;
+import com.pandora.server.tests.UserDepartmentTest.FakeUserAffiliationFacts;
 import com.pandora.server.repositories.UserRepository.UserRepository;
 import com.pandora.server.schema.Position;
 import com.pandora.server.schema.User;
@@ -22,7 +22,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /** 首次管理员引导：只认部署配置、只在空库动作、不保存明文。 */
-class BootstrapAdminRunnerTest {
+public class BootstrapAdminRunnerTest {
 
     private final InMemoryUserRepository users = new InMemoryUserRepository();
 

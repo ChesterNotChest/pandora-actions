@@ -1,10 +1,10 @@
 package com.pandora.server.tests.AIReportTest;
-
-import com.pandora.server.services.*;
 import com.pandora.server.services.AIReportModule.AiSchemas;
 import com.pandora.server.services.AIReportModule.ExternalModelClient;
-
 import com.pandora.server.services.shared.BusinessException;
+
+import com.pandora.server.services.*;
+
 
 
 import org.junit.jupiter.api.DisplayName;
@@ -25,7 +25,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * <p>不发真实网络请求：只验证请求体只提供一个工具、首次生成不提供工具，
  * 以及响应中工具调用的接受与拒绝规则。真正的 HTTP 发送由现有调用路径覆盖。
  */
-class ExternalModelClientTest {
+public class ExternalModelClientTest {
 
     private static final JsonMapper MAPPER = JsonMapper.builder().build();
 

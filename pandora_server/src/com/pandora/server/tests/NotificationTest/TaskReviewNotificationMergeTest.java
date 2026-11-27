@@ -1,14 +1,16 @@
 package com.pandora.server.tests.NotificationTest;
 
-import com.pandora.server.tests.TestTaskWriteLocks;
+import com.pandora.server.tests.TaskTest.TestTaskWriteLocks;
 
-import com.pandora.server.repositories.TaskRepository;
+
+import com.pandora.server.repositories.TaskRepository.TaskRepository;
 import com.pandora.server.schema.Task;
 import com.pandora.server.schema.TaskStatus;
 import com.pandora.server.services.shared.ApiException;
 import com.pandora.server.services.TaskNotificationService;
-import com.pandora.server.services.TaskPermission;
-import com.pandora.server.services.TaskReviewReopener;
+import com.pandora.server.services.TaskModule.TaskPermission;
+import com.pandora.server.services.TaskModule.TaskReviewReopener;
+import com.pandora.server.services.NotificationModule.NotificationOperations;
 import org.junit.jupiter.api.Test;
 
 import java.util.Optional;
@@ -27,11 +29,11 @@ import static org.mockito.Mockito.when;
  * 编辑重判只发布一个终态通知：同一实际请求不重复开轮，冲突不残留终态。
  * 原 rank 免审场景已由自审规则替代，保留五个等价原子性/轮次语义。
  */
-class TaskReviewNotificationMergeTest {
+public class TaskReviewNotificationMergeTest {
 
     private final TaskRepository repository = mock(TaskRepository.class);
     private final TaskPermission permission = mock(TaskPermission.class);
-    private final TaskNotificationService notifications = mock(TaskNotificationService.class);
+    private final NotificationOperations notifications = mock(NotificationOperations.class);
     private final TaskReviewReopener reopener =
             new TaskReviewReopener(repository, permission, notifications,
                     TestTaskWriteLocks.with(repository));

@@ -1,7 +1,6 @@
 package com.pandora.server.tests.HolidayCalendarTest;
-
-import com.pandora.server.tests.*;
 import com.pandora.server.tests.shared.MutableClock;
+
 
 import com.pandora.server.services.HolidayCalendarModule.HolidayCalendarCoverage;
 import com.pandora.server.services.HolidayCalendarModule.HolidayCalendarDataException;
@@ -37,7 +36,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  *
  * <p>不启动 Spring，不连数据库，不访问网络；来源全部是内存替身。
  */
-class HolidayCalendarServiceTest {
+public class HolidayCalendarServiceTest {
 
     private static final LocalDate MON = LocalDate.of(2026, 1, 5);
     private static final LocalDate SUN = MON.plusDays(6);

@@ -171,8 +171,8 @@ Checkboxes do not record execution, pass/fail, or recency.
 #### Scenario: 目录不可写
 
 - Test/check:
-  - [X] pandora_server/src/com/pandora/server/tests/AvatarStorageTest.java::rootCannotBeCreatedFailsWithoutFallback
-  - [X] pandora_server/src/com/pandora/server/tests/AvatarServiceTest.java::storageWriteFailureKeepsOldAvatar
+  - [X] pandora_server/src/com/pandora/server/tests/UserTest/AvatarStorageTest.java::rootCannotBeCreatedFailsWithoutFallback
+  - [X] pandora_server/src/com/pandora/server/tests/UserTest/AvatarServiceTest.java::storageWriteFailureKeepsOldAvatar
   - [ ] `planned test: existing root is not writable by the running user, and no temp fallback is used`
 - Assertion scope: root 路径被普通文件占用、无法创建目录时，`AvatarStorage` 构造抛出 `IllegalStateException` 并保留该文件，不回退到工作区或临时目录；存储写入异常时旧头像和旧路径保持不变。
 - Coverage note: 覆盖“root 不存在/不可创建”的 fail-fast 路径；运行用户对已存在目录无写权限（`Files.isWritable=false`）的权限场景未在跨平台测试中覆盖。

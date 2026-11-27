@@ -8,6 +8,10 @@ import com.pandora.server.tests.shared.ModuleTestConfiguration;
 import com.pandora.server.tests.shared.TestDatabaseFixtures;
 import com.pandora.server.tests.UserTest.TestIdCards;
 
+import com.pandora.server.tests.TaskTest.TaskFixture;
+
+import com.pandora.server.repositories.TagRepository.TagRepository;
+
 import com.pandora.server.requests.CommentWrite;
 import com.pandora.server.requests.CreateDepartmentRequest;
 import com.pandora.server.requests.CreateTeamRequest;
@@ -19,7 +23,7 @@ import com.pandora.server.requests.UpdateTeamRequest;
 import com.pandora.server.requests.UserDtos;
 import com.pandora.server.schema.AuditAction;
 import com.pandora.server.schema.Role;
-import com.pandora.server.services.PermissionEvaluator;
+import com.pandora.server.services.RolePermissionModule.PermissionEvaluator;
 import com.pandora.server.schema.TargetType;
 import com.pandora.server.services.AuthService;
 import com.pandora.server.services.shared.BusinessDate;
@@ -57,12 +61,16 @@ import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicLong;
 
-import static com.pandora.server.tests.TaskFixture.at;
-import static com.pandora.server.tests.TaskFixture.createRequest;
-import static com.pandora.server.tests.TaskFixture.editRequest;
+import static com.pandora.server.tests.TaskTest.TaskFixture.at;
+import static com.pandora.server.tests.TaskTest.TaskFixture.createRequest;
+import static com.pandora.server.tests.TaskTest.TaskFixture.editRequest;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doThrow;
+import com.pandora.server.services.AuditLogService;
+import com.pandora.server.services.OrganizationPersonnelService;
+import com.pandora.server.services.TagService;
+import com.pandora.server.schema.Tag;
 
 /**
  * 系统日志写入覆盖：真实服务、Flyway 权限矩阵、真实事务和只追加表。
@@ -74,7 +82,7 @@ import static org.mockito.Mockito.doThrow;
 @ActiveProfiles("test")
 @Import({ModuleTestConfiguration.class, AuditTrailMysqlTest.FixedClockConfig.class})
 @EnabledIfEnvironmentVariable(named = "PANDORA_MYSQL_TEST", matches = "true")
-class AuditTrailMysqlTest {
+public class AuditTrailMysqlTest {
 
     @TestConfiguration(proxyBeanMethods = false)
     static class FixedClockConfig {
@@ -101,7 +109,7 @@ class AuditTrailMysqlTest {
     @Autowired AuthService authService;
     @Autowired InsightRetryService insightRetryService;
     @Autowired com.pandora.server.services.AuditLogService auditLogService;
-    @MockitoSpyBean com.pandora.server.repositories.TagRepository tagRepository;
+    @MockitoSpyBean com.pandora.server.repositories.TagRepository.TagRepository tagRepository;
 
     private final AtomicLong unique = new AtomicLong(System.nanoTime());
     private final Set<Long> fixtureUsers = ConcurrentHashMap.newKeySet();

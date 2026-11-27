@@ -1,6 +1,5 @@
 package com.pandora.server.repositories.GoalRepository;
 
-import com.pandora.server.repositories.*;
 
 import com.pandora.server.requests.GoalView;
 import com.pandora.server.schema.Goal;

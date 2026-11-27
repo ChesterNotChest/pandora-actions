@@ -1,7 +1,6 @@
 package com.pandora.server.tests.DailyItemTest;
-
-import com.pandora.server.tests.*;
 import com.pandora.server.tests.shared.TestDatabaseFixtures;
+
 
 import org.flywaydb.core.Flyway;
 import org.junit.jupiter.api.DisplayName;
@@ -24,7 +23,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /** V42 的真实 MySQL 结构、索引、可重放与不回填。 */
 @EnabledIfEnvironmentVariable(named = "PANDORA_MYSQL_TEST", matches = "true")
-class DailyItemMigrationMysqlTest {
+public class DailyItemMigrationMysqlTest {
 
     private static final String OPTIONS =
             "?sslMode=DISABLED&allowPublicKeyRetrieval=true"

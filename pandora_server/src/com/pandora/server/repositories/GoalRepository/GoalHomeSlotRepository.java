@@ -1,6 +1,5 @@
 package com.pandora.server.repositories.GoalRepository;
 
-import com.pandora.server.repositories.*;
 
 import com.pandora.server.schema.GoalHomeSlot;
 import jakarta.persistence.LockModeType;

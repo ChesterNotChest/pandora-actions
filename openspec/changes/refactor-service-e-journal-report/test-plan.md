@@ -22,9 +22,9 @@
 ## 同步dev后须保留的回归定位
 
 - Test/check:
-  - [ ] pandora_server/src/com/pandora/server/tests/JournalErrorMappingApiTest.java::malformedSubordinateDateIsRejectedBeforeReading
-  - [ ] pandora_server/src/com/pandora/server/tests/JournalErrorMappingApiTest.java::unexpectedFailureDoesNotExposeExceptionOrInternalMessage
-  - [ ] pandora_server/src/com/pandora/server/tests/JournalRecentEditTest.java::existingJournalOlderThanWindowIsRejected
+  - [ ] pandora_server/src/com/pandora/server/tests/JournalTest/JournalErrorMappingApiTest.java::malformedSubordinateDateIsRejectedBeforeReading
+  - [ ] pandora_server/src/com/pandora/server/tests/JournalTest/JournalErrorMappingApiTest.java::unexpectedFailureDoesNotExposeExceptionOrInternalMessage
+  - [ ] pandora_server/src/com/pandora/server/tests/JournalTest/JournalRecentEditTest.java::existingJournalOlderThanWindowIsRejected
 - Assertion scope: 下级日志非法日期400且不调用读取器，意外失败500不泄露内部消息或异常类名，超过创建后24小时拒绝编辑；保留原文先提交、报告后投递顺序。
 - Coverage note: 此处使用当前实际源路径；实施后按design.md的逐文件目标更新定位并执行，原方法及其新补输入一并搬移。跨分工用例保留原唯一文件归属，不复制或拆分。
 

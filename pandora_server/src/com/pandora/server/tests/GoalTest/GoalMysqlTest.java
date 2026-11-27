@@ -1,15 +1,15 @@
 package com.pandora.server.tests.GoalTest;
-
-import com.pandora.server.tests.*;
-import com.pandora.server.tests.shared.ModuleTestConfiguration;
-
 import com.pandora.server.repositories.GoalRepository.GoalHomeRepository;
 import com.pandora.server.repositories.GoalRepository.GoalHomeSlotRepository;
-import com.pandora.server.services.shared.BusinessException;
-
-import com.pandora.server.repositories.*;
-
+import com.pandora.server.repositories.GoalRepository.GoalRepository;
 import com.pandora.server.repositories.UserRepository.UserRepository;
+import com.pandora.server.services.RolePermissionModule.PermissionEvaluator;
+import com.pandora.server.services.shared.BusinessException;
+import com.pandora.server.tests.shared.ModuleTestConfiguration;
+
+
+
+
 import com.pandora.server.requests.*;
 import com.pandora.server.schema.*;
 import com.pandora.server.services.*;
@@ -30,7 +30,7 @@ import static org.junit.jupiter.api.Assertions.*;
 @org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc
 @EnabledIfEnvironmentVariable(named="PANDORA_MYSQL_TEST", matches="true")
 @org.springframework.context.annotation.Import(ModuleTestConfiguration.class)
-class GoalMysqlTest {
+public class GoalMysqlTest {
     @Autowired GoalService service;
     @Autowired ModuleTestConfiguration.TestUsers users;
     @Autowired GoalHomeRepository homes;

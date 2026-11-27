@@ -1,6 +1,5 @@
 package com.pandora.server.tests.shared;
 
-import com.pandora.server.tests.*;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
@@ -34,7 +33,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 @ActiveProfiles("test")
 @EnabledIfEnvironmentVariable(named="PANDORA_MYSQL_TEST", matches="true")
 @Import(HealthEndpointDatabaseDownTest.DataSourceConfig.class)
-class HealthEndpointDatabaseDownTest {
+public class HealthEndpointDatabaseDownTest {
     @LocalServerPort int port;
     @Autowired SwitchableDataSource dataSource;
 

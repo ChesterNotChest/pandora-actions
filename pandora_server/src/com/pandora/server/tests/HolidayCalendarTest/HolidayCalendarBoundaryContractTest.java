@@ -1,7 +1,6 @@
 package com.pandora.server.tests.HolidayCalendarTest;
-
-import com.pandora.server.tests.*;
 import com.pandora.server.tests.shared.MutableClock;
+
 
 import com.pandora.server.services.HolidayCalendarModule.HolidayCalendarCoverage;
 import com.pandora.server.services.HolidayCalendarModule.HolidayCalendarDataException;
@@ -28,6 +27,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import com.pandora.server.services.HolidayCalendarModule.HolidayCalendarSourceException;
 
 /**
  * 节假日服务重载与边界的补充合同：精确新鲜度阈值、显式过期策略、空范围、
@@ -37,7 +37,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * {@code backend--holiday-calendar} 的“未知不伪造”“覆盖外未知”“主备降级可审计”
  * 为准，不用 NPE 冒充业务异常。
  */
-class HolidayCalendarBoundaryContractTest {
+public class HolidayCalendarBoundaryContractTest {
 
     private static final LocalDate MON = LocalDate.of(2026, 1, 5);
 

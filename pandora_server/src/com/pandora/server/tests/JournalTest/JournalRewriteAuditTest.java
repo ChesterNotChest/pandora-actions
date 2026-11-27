@@ -1,16 +1,16 @@
 package com.pandora.server.tests.JournalTest;
-
+import com.pandora.server.services.AdminAuditLogModule.AdminAuditRecorder;
+import com.pandora.server.services.AdminAuditLogModule.AuditEvent;
 import com.pandora.server.services.JournalModule.JournalAccess;
 import com.pandora.server.services.JournalModule.JournalWriter;
-import com.pandora.server.tests.*;
-
+import com.pandora.server.services.RolePermissionModule.PermissionEvaluator;
 import com.pandora.server.services.shared.BusinessDate;
 import com.pandora.server.services.shared.BusinessException;
 
-import com.pandora.server.services.AdminAuditLogModule.AdminAuditRecorder;
-import com.pandora.server.services.AdminAuditLogModule.AuditEvent;
+
+
 import com.pandora.server.services.UserModule.UserFactsPort;
-import com.pandora.server.repositories.JournalRepository;
+import com.pandora.server.repositories.JournalRepository.JournalRepository;
 import com.pandora.server.schema.AuditAction;
 import com.pandora.server.schema.AuditTargetType;
 import com.pandora.server.schema.Journal;
@@ -27,7 +27,7 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
 
-class JournalRewriteAuditTest {
+public class JournalRewriteAuditTest {
     private final JournalRepository journals = mock(JournalRepository.class);
     private final UserFactsPort users = mock(UserFactsPort.class);
     private final JournalAccess access = mock(JournalAccess.class);

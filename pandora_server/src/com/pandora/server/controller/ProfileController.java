@@ -5,13 +5,14 @@ import com.pandora.server.requests.AuthDtos;
 import com.pandora.server.requests.UserDtos;
 import com.pandora.server.services.PermissionService;
 import com.pandora.server.services.UserService;
-import com.pandora.server.services.PermissionEvaluator.UserFact;
+import com.pandora.server.services.RolePermissionModule.PermissionEvaluator.UserFact;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
+import com.pandora.server.services.RolePermissionModule.PermissionEvaluator;
 
 /**
  * 本人的资料与口令。

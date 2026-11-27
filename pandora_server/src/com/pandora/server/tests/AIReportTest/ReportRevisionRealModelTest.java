@@ -1,19 +1,19 @@
 package com.pandora.server.tests.AIReportTest;
-
-import com.pandora.server.tests.shared.EntityIds;
-import com.pandora.server.services.AIReportModule.InsightOperations;
-
 import com.pandora.server.services.AIReportModule.AiSchemas;
 import com.pandora.server.services.AIReportModule.ExternalModelClient;
 import com.pandora.server.services.AIReportModule.ReportJournalContext;
+import com.pandora.server.services.shared.BusinessDate;
+import com.pandora.server.tests.RolePermissionTest.TestPermissions;
+import com.pandora.server.tests.UserTest.InMemoryUserRepository;
+import com.pandora.server.tests.shared.EntityIds;
+
+import com.pandora.server.services.AIReportModule.InsightOperations;
+
 import com.pandora.server.services.CurrentJournalService;
 import com.pandora.server.services.ReportAttemptService;
-import com.pandora.server.tests.*;
-
-import com.pandora.server.services.shared.BusinessDate;
-import com.pandora.server.tests.UserTest.InMemoryUserRepository;
 
 
+import com.pandora.server.services.TaskModule.TaskOperations;
 import com.pandora.server.services.UserModule.UserFactsAdapter;
 import com.pandora.server.requests.JournalView;
 import com.pandora.server.schema.AIReport;
@@ -33,7 +33,7 @@ import static org.mockito.Mockito.mock;
 
 /** 显式启用的真实模型人工验收；内存仓储不声称验证 MySQL 事务。 */
 @EnabledIfEnvironmentVariable(named="AI_REAL_MODEL_TEST", matches="true")
-class ReportRevisionRealModelTest {
+public class ReportRevisionRealModelTest {
     @Test
     void correctsAttributionThroughRealModel() throws Exception {
         var users=new InMemoryUserRepository();
@@ -52,7 +52,7 @@ class ReportRevisionRealModelTest {
                 Integer.parseInt(System.getenv().getOrDefault("AI_ACCEPTANCE_MAX_TOKENS","4096")),"json_object",15,180);
         InsightOperations service=new InsightOperations(reports,users,new UserFactsAdapter(users),TestPermissions.forUsers(users),client,attempts,
                 new BusinessDate(Clock.fixed(Instant.parse("2026-10-21T03:00:00Z"),ZoneOffset.UTC),"+08:00"),mock(CurrentJournalService.class),
-                new ReportJournalContext(mock(TaskService.class)));
+                new ReportJournalContext(mock(TaskOperations.class)));
         long started=System.nanoTime();
         var result=service.generate(new JournalView(77L,journal,holder.getId(),day));
         var stored=reports.findByHolderIdAndReportDate(holder.getId(),day).orElseThrow();

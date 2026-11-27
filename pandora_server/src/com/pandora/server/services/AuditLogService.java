@@ -1,10 +1,11 @@
 package com.pandora.server.services;
-
+import com.pandora.server.services.AdminAuditLogModule.AuditSnapshotCodec;
+import com.pandora.server.services.RolePermissionModule.PermissionEvaluator;
 import com.pandora.server.services.shared.BusinessDate;
 import com.pandora.server.services.shared.BusinessException;
 import com.pandora.server.services.shared.BusinessTime;
 
-import com.pandora.server.services.AdminAuditLogModule.AuditSnapshotCodec;
+
 
 import com.pandora.server.repositories.AdminAuditLogRepository.BusinessAuditLogRepository;
 import com.pandora.server.requests.AuditLogItem;
@@ -15,8 +16,8 @@ import com.pandora.server.schema.AuditTargetType;
 import com.pandora.server.schema.BusinessAuditLog;
 import com.pandora.server.schema.PermissionOperation;
 import com.pandora.server.schema.PermissionResource;
-import com.pandora.server.services.PermissionEvaluator.ResourceFacts;
-import com.pandora.server.services.PermissionEvaluator.UserFact;
+import com.pandora.server.services.RolePermissionModule.PermissionEvaluator.ResourceFacts;
+import com.pandora.server.services.RolePermissionModule.PermissionEvaluator.UserFact;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 

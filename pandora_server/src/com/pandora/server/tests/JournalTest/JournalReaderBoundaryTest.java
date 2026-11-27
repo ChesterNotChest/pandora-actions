@@ -1,11 +1,11 @@
 package com.pandora.server.tests.JournalTest;
+import com.pandora.server.tests.integration.AnnotationMysqlTest;
 
 
-import com.pandora.server.tests.*;
 
 import com.pandora.server.services.UserModule.UserFactsPort;
-import com.pandora.server.repositories.JournalRepository;
-import com.pandora.server.repositories.RolePermissionRepository;
+import com.pandora.server.repositories.JournalRepository.JournalRepository;
+import com.pandora.server.repositories.RolePermissionRepository.RolePermissionRepository;
 import com.pandora.server.repositories.UserRepository.UserRepository;
 import com.pandora.server.requests.PageResult;
 import com.pandora.server.requests.JournalView;
@@ -14,9 +14,9 @@ import com.pandora.server.services.shared.BusinessDate;
 import com.pandora.server.services.shared.BusinessException;
 import com.pandora.server.services.JournalModule.JournalAccess;
 import com.pandora.server.services.JournalModule.JournalReader;
-import com.pandora.server.services.PermissionEvaluator.UserFact;
+import com.pandora.server.services.RolePermissionModule.PermissionEvaluator.UserFact;
 import com.pandora.server.services.PermissionService;
-import com.pandora.server.services.TagProjection;
+import com.pandora.server.services.TagTargetModule.TagProjection;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
@@ -35,6 +35,7 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
+import com.pandora.server.services.RolePermissionModule.PermissionEvaluator;
 
 /**
  * 日志读取门面的缺失输入与分页/日期边界。
@@ -44,7 +45,7 @@ import static org.mockito.Mockito.when;
  * greenWall 与两个 subordinates 重载对逆序日期必须先 400。
  * 真实 SQL 的可见范围与标签批量装配仍由 JournalMysqlTest/AnnotationMysqlTest 覆盖。
  */
-class JournalReaderBoundaryTest {
+public class JournalReaderBoundaryTest {
 
     private static final LocalDate DAY = LocalDate.of(2026, 11, 17);
     private static final UserFact ACTOR = new UserFact(7L, Role.EMPLOYEE);

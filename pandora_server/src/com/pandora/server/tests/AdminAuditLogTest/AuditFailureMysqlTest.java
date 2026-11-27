@@ -4,8 +4,10 @@ import com.pandora.server.tests.shared.ModuleTestConfiguration;
 import com.pandora.server.tests.shared.TestDatabaseFixtures;
 import com.pandora.server.tests.UserTest.TestIdCards;
 
-import com.pandora.server.repositories.TagRepository;
-import com.pandora.server.repositories.JournalRepository;
+import com.pandora.server.tests.TaskTest.TaskFixture;
+
+import com.pandora.server.repositories.TagRepository.TagRepository;
+import com.pandora.server.repositories.JournalRepository.JournalRepository;
 import com.pandora.server.requests.CommentWrite;
 import com.pandora.server.requests.CreateDepartmentRequest;
 import com.pandora.server.requests.TagWrite;
@@ -47,8 +49,8 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 
-import static com.pandora.server.tests.TaskFixture.at;
-import static com.pandora.server.tests.TaskFixture.createRequest;
+import static com.pandora.server.tests.TaskTest.TaskFixture.at;
+import static com.pandora.server.tests.TaskTest.TaskFixture.createRequest;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
@@ -56,6 +58,10 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doCallRealMethod;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.doThrow;
+import com.pandora.server.services.shared.BusinessException;
+import com.pandora.server.requests.CreateTeamRequest;
+import com.pandora.server.services.RolePermissionModule.PermissionEvaluator;
+import com.pandora.server.schema.Tag;
 
 /**
  * 已认证业务写失败的审计落库：原业务回滚、失败独立事务、原错误保留、单终态与
@@ -65,7 +71,7 @@ import static org.mockito.Mockito.doThrow;
 @ActiveProfiles("test")
 @Import({ModuleTestConfiguration.class, AuditFailureMysqlTest.FixedClockConfig.class})
 @EnabledIfEnvironmentVariable(named = "PANDORA_MYSQL_TEST", matches = "true")
-class AuditFailureMysqlTest {
+public class AuditFailureMysqlTest {
 
     @TestConfiguration(proxyBeanMethods = false)
     static class FixedClockConfig {
@@ -95,7 +101,7 @@ class AuditFailureMysqlTest {
 
     private final Set<Long> fixtureUsers = ConcurrentHashMap.newKeySet();
 
-    private com.pandora.server.services.PermissionEvaluator.UserFact user(Role role) {
+    private com.pandora.server.services.RolePermissionModule.PermissionEvaluator.UserFact user(Role role) {
         var user = users.create(role);
         TestDatabaseFixtures.upsertUser(jdbc, user.id(),
                 "failure-" + user.id() + "-" + UUID.randomUUID().toString().substring(0, 8),

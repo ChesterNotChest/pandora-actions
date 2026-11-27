@@ -1,5 +1,6 @@
 package com.pandora.server.requests;
 
+import com.pandora.server.services.HolidayCalendarModule.HolidayCalendarDayType;
 /**
  * 公共节假日日历接口的单日类型。
  *

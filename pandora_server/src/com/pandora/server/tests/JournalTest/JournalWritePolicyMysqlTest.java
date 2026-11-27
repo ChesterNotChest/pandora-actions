@@ -1,11 +1,10 @@
 package com.pandora.server.tests.JournalTest;
-
 import com.pandora.server.tests.shared.ModuleTestConfiguration;
 import com.pandora.server.tests.shared.TestDatabaseFixtures;
+
 import com.pandora.server.services.JournalService;
 import com.pandora.server.services.JournalWriteService;
 
-import com.pandora.server.tests.*;
 
 import com.pandora.server.requests.TagView;
 import com.pandora.server.requests.TagWrite;
@@ -31,6 +30,7 @@ import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 
 import static org.junit.jupiter.api.Assertions.*;
+import com.pandora.server.services.RolePermissionModule.PermissionEvaluator;
 
 /**
  * 日志窗口的真实 MySQL 守卫：今天可建/可改，D-1/D-2 只补写缺失且成功即只读。
@@ -39,7 +39,7 @@ import static org.junit.jupiter.api.Assertions.*;
 @ActiveProfiles("test")
 @Import(ModuleTestConfiguration.class)
 @EnabledIfEnvironmentVariable(named = "PANDORA_MYSQL_TEST", matches = "true")
-class JournalWritePolicyMysqlTest {
+public class JournalWritePolicyMysqlTest {
 
     @Autowired JournalWriteService writer;
     @Autowired JournalService reader;
@@ -50,7 +50,7 @@ class JournalWritePolicyMysqlTest {
 
     private final Set<Long> created = ConcurrentHashMap.newKeySet();
 
-    private com.pandora.server.services.PermissionEvaluator.UserFact user(Role role) {
+    private com.pandora.server.services.RolePermissionModule.PermissionEvaluator.UserFact user(Role role) {
         var user = users.create(role);
         created.add(user.id());
         return user;

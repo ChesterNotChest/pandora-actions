@@ -1,6 +1,5 @@
 package com.pandora.server.tests.HolidayCalendarTest;
 
-import com.pandora.server.tests.*;
 
 import ch.qos.logback.classic.Level;
 import ch.qos.logback.classic.Logger;
@@ -38,7 +37,7 @@ import static org.junit.jupiter.api.Assertions.fail;
  * 主备快照对在并发刷新时原子替换：同一范围不会混用两代主备快照，
  * 逐日来源与 affectedRanges 必须来自同一代计划。
  */
-class HolidayCalendarFallbackConcurrencyTest {
+public class HolidayCalendarFallbackConcurrencyTest {
 
     private static final Clock CLOCK =
             Clock.fixed(Instant.parse("2026-11-06T10:00:00Z"), ZoneOffset.UTC);

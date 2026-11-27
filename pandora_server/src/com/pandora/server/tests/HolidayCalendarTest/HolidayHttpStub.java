@@ -1,6 +1,5 @@
 package com.pandora.server.tests.HolidayCalendarTest;
 
-import com.pandora.server.tests.*;
 
 import com.pandora.server.services.HolidayCalendarModule.HolidayCalendarSourceException;
 import com.pandora.server.services.HolidayCalendarModule.HolidayHttpTransport;
@@ -12,7 +11,7 @@ import java.util.List;
 import java.util.Map;
 
 /** 可注入的 HTTP 替身：按 URL 返回固定响应，并记录请求次数。 */
-final class HolidayHttpStub implements HolidayHttpTransport {
+public class HolidayHttpStub implements HolidayHttpTransport {
 
     private final Map<String, Response> responses = new LinkedHashMap<>();
     private final List<String> requests = new ArrayList<>();

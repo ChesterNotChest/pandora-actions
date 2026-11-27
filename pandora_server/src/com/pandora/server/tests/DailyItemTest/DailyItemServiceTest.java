@@ -1,7 +1,6 @@
 package com.pandora.server.tests.DailyItemTest;
-
-import com.pandora.server.tests.*;
 import com.pandora.server.tests.shared.MutableClock;
+
 
 import com.pandora.server.repositories.DailyItemRepository.DailyItemRepository;
 import com.pandora.server.requests.DailyItemCreateRequest;
@@ -38,7 +37,7 @@ import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 /** 每日事项领域边界：owner id 收窄、403/404、trim、部分更新与逻辑删除。 */
-class DailyItemServiceTest {
+public class DailyItemServiceTest {
 
     private static final long ACTOR = 7L;
     private static final long OTHER = 8L;

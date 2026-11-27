@@ -9,6 +9,7 @@ import com.pandora.server.schema.AuditRelatedType;
 import com.pandora.server.schema.AuditTargetType;
 import com.pandora.server.schema.BusinessAuditLog;
 import org.springframework.stereotype.Component;
+import com.pandora.server.services.AuditFailureService;
 
 /**
  * 审计行的统一构造入口。

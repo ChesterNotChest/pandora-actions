@@ -1,9 +1,10 @@
 package com.pandora.server.services;
-
+import com.pandora.server.services.RolePermissionModule.PermissionEvaluator;
 import com.pandora.server.services.shared.ApiException;
 
-import com.pandora.server.repositories.DepartmentRepository;
-import com.pandora.server.repositories.TeamRepository;
+
+import com.pandora.server.repositories.DepartmentRepository.DepartmentRepository;
+import com.pandora.server.repositories.TeamRepository.TeamRepository;
 import com.pandora.server.requests.*;
 import com.pandora.server.schema.RecordStatus;
 import com.pandora.server.schema.Role;

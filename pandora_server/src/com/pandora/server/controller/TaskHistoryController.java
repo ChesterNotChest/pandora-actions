@@ -6,6 +6,7 @@ import com.pandora.server.requests.TaskHistoryDtos.*;
 import com.pandora.server.services.PermissionService;
 import com.pandora.server.services.TaskHistoryService;
 import org.springframework.web.bind.annotation.*;
+import com.pandora.server.requests.TaskHistoryDtos;
 
 @RestController
 @RequestMapping("/api/admin/task-history")

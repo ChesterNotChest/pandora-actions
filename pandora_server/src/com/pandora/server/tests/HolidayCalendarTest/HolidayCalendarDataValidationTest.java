@@ -1,7 +1,6 @@
 package com.pandora.server.tests.HolidayCalendarTest;
-
-import com.pandora.server.tests.*;
 import com.pandora.server.tests.shared.MutableClock;
+
 
 import com.pandora.server.services.HolidayCalendarModule.HolidayCalendarCoverage;
 import com.pandora.server.services.HolidayCalendarModule.HolidayCalendarDayType;
@@ -28,7 +27,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * 来源坏数据的拒绝语义：任何非法数据都不能发布部分快照，没有旧快照时查询必须是
  * UNKNOWN，不能按星期伪造工作日。来源时间缺失或位于未来同样拒绝。
  */
-class HolidayCalendarDataValidationTest {
+public class HolidayCalendarDataValidationTest {
 
     private static final LocalDate MON = LocalDate.of(2026, 1, 5);
     private static final LocalDate SAT = MON.plusDays(5);

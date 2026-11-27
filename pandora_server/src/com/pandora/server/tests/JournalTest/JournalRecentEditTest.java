@@ -1,16 +1,15 @@
 package com.pandora.server.tests.JournalTest;
 
-import com.pandora.server.tests.*;
 
 import com.pandora.server.services.UserModule.UserFactsPort;
-import com.pandora.server.repositories.JournalRepository;
+import com.pandora.server.repositories.JournalRepository.JournalRepository;
 import com.pandora.server.schema.Journal;
 import com.pandora.server.schema.Role;
 import com.pandora.server.services.shared.BusinessDate;
 import com.pandora.server.services.shared.BusinessException;
 import com.pandora.server.services.JournalModule.JournalAccess;
 import com.pandora.server.services.JournalModule.JournalWriter;
-import com.pandora.server.services.PermissionEvaluator;
+import com.pandora.server.services.RolePermissionModule.PermissionEvaluator;
 import org.junit.jupiter.api.Test;
 import org.springframework.test.util.ReflectionTestUtils;
 
@@ -30,7 +29,7 @@ import static org.mockito.Mockito.*;
  *
  * <p>真实事务、行锁与唯一约束由 MySQL 测试覆盖；本类只固定服务层的窗口状态机。
  */
-class JournalRecentEditTest {
+public class JournalRecentEditTest {
     final JournalRepository journals = mock(JournalRepository.class);
     final UserFactsPort users = mock(UserFactsPort.class);
     final JournalAccess access = mock(JournalAccess.class);

@@ -2,6 +2,8 @@ package com.pandora.server.services.UserModule;
 
 import com.pandora.server.services.UserModule.CurrentActorPort;
 import org.springframework.stereotype.Component;
+import com.pandora.server.schema.Role;
+import com.pandora.server.schema.User;
 
 /**
  * 生产身份解析：从会话凭据得到可信用户，再按会话通道执行管理端准入复核。
