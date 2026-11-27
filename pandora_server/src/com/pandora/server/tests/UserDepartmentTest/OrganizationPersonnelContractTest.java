@@ -26,6 +26,7 @@ import com.pandora.server.tests.OrganizationFixtures;
 import com.pandora.server.repositories.UserDepartmentRepository.OrganizationWriteGuardRepository;
 import com.pandora.server.services.RolePermissionModule.PermissionEvaluator;
 import com.pandora.server.repositories.TeamRepository.TeamRepository;
+import com.pandora.server.services.UserDepartmentModule.OrganizationPersonnelOperations;
 
 /** Atomic command contracts; repository maps model current facts, not legacy relationship rows. */
 public class OrganizationPersonnelContractTest {
@@ -60,7 +61,7 @@ public class OrganizationPersonnelContractTest {
         when(teams.findDeptIdsByTeamIdIn(any())).thenAnswer(a->((Collection<Integer>)a.getArgument(0)).stream().map(ts::get).map(Team::getDeptId).toList());
         when(departments.clearLeaderByLeaderId(anyLong())).thenAnswer(a->{int n=0;for(var d:ds.values())if(Objects.equals(d.getLeaderId(),a.getArgument(0))){d.setLeaderId(null);n++;}return n;});
         when(teams.clearLeaderByLeaderId(anyLong())).thenAnswer(a->{int n=0;for(var t:ts.values())if(Objects.equals(t.getLeaderId(),a.getArgument(0))){t.setLeaderId(null);n++;}return n;});
-        service=new OrganizationPersonnelService(users,departments,teams,guard,locks,em,new OrganizationCommandPermission(),repair,sessions,AdminAuditRecorder.NOOP,cleaner);
+        service=new OrganizationPersonnelService(new OrganizationPersonnelOperations(users,departments,teams,guard,locks,em,new OrganizationCommandPermission(),repair,sessions,AdminAuditRecorder.NOOP,cleaner));
     }
     User add(long id,Position p,Integer d,Integer t){var u=new User("u"+id,"人员",p);ReflectionTestUtils.setField(u,"id",id);u.setDepartmentId(d);u.setTeamId(t);people.put(id,u);return u;}
     void state(long id,Integer d,Integer t,Position p){var u=people.get(id);assertThat(u.getDepartmentId()).isEqualTo(d);assertThat(u.getTeamId()).isEqualTo(t);assertThat(u.getPosition()).isEqualTo(p);}

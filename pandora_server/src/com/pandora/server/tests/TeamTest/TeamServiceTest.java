@@ -100,7 +100,7 @@ public class TeamServiceTest {
     void setUp() {
         PermissionService permissions =
                 new PermissionService(rolePermissionRepository, currentActorPort, userFactsPort);
-        teamService = new TeamService(teamRepository, departmentService, userFacts, permissions, currentOperatorProvider, personnel, new OrganizationCommandPermission(), com.pandora.server.services.AdminAuditLogModule.AdminAuditRecorder.NOOP);
+        teamService = new TeamService(teamRepository, departmentService, userFacts, permissions, currentOperatorProvider, personnel.operations(), new OrganizationCommandPermission(), com.pandora.server.services.AdminAuditLogModule.AdminAuditRecorder.NOOP);
     }
 
     private void givenOperator(Role role) {

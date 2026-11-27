@@ -21,16 +21,17 @@ import com.pandora.server.services.RolePermissionModule.OrganizationCommandPermi
 import com.pandora.server.tests.OrganizationFixtures;
 import com.pandora.server.services.RolePermissionModule.PermissionEvaluator;
 import com.pandora.server.repositories.TeamRepository.TeamRepository;
+import com.pandora.server.services.UserDepartmentModule.OrganizationPersonnelOperations;
 
 /** Record creation/rename boundaries, independently of appointment and affiliation commands. */
 public class OrganizationRecordCommandsTest {
     DepartmentRepository departments;TeamRepository teams;UserFacts users;
-    PermissionService permissions;CurrentOperatorProvider current;OrganizationPersonnelService personnel;
+    PermissionService permissions;CurrentOperatorProvider current;OrganizationPersonnelOperations personnel;
     DepartmentService departmentService;TeamService teamService;
     UserFact actor;Department department;Team team;
     @BeforeEach void setup(){
         departments=mock(DepartmentRepository.class);teams=mock(TeamRepository.class);users=mock(UserFacts.class);
-        permissions=mock(PermissionService.class);current=mock(CurrentOperatorProvider.class);personnel=mock(OrganizationPersonnelService.class);
+        permissions=mock(PermissionService.class);current=mock(CurrentOperatorProvider.class);personnel=mock(OrganizationPersonnelOperations.class);
         actor=new UserFact(1L,Role.ADMIN);when(current.currentOperator()).thenAnswer(a->actor);
         when(personnel.begin(any(UserFact.class))).thenAnswer(a->a.getArgument(0));
         when(personnel.refreshLocked(any())).thenAnswer(a->a.getArgument(0));

@@ -710,17 +710,17 @@ public class TaskClosedLifecycleSqliteTest {
             com.pandora.server.repositories.UserDepartmentRepository.OrganizationWriteGuardRepository guard =
                     mock(com.pandora.server.repositories.UserDepartmentRepository.OrganizationWriteGuardRepository.class);
             when(guard.lock()).thenReturn(1);
-            return new com.pandora.server.services.OrganizationPersonnelService(users, departments,
+            return new com.pandora.server.services.OrganizationPersonnelService(new com.pandora.server.services.UserDepartmentModule.OrganizationPersonnelOperations(users, departments,
                     teams, guard, ignored -> { }, entityManager,
                     new com.pandora.server.services.RolePermissionModule.OrganizationCommandPermission(),
                     mock(com.pandora.server.services.NotificationModule.OrganizationResourceRepairPort.class),
                     mock(com.pandora.server.services.UserModule.SessionRevocation.class),
-                    AdminAuditRecorder.NOOP, cleaner);
+                    AdminAuditRecorder.NOOP, cleaner));
         }
 
         @Bean
         DepartmentService departmentService(DepartmentRepository departments,
-                                            com.pandora.server.services.OrganizationPersonnelService personnel) {
+                                            com.pandora.server.services.UserDepartmentModule.OrganizationPersonnelOperations personnel) {
             PermissionService permissions = mock(PermissionService.class);
             when(permissions.criterion(Role.ADMIN, PermissionOperation.edit,
                     PermissionResource.dept)).thenReturn(PermissionCriterion.mng);

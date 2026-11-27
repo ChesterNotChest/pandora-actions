@@ -101,6 +101,7 @@ import com.pandora.server.services.TaskModule.TaskOperations;
 import com.pandora.server.requests.TaskReviewRequest;
 import com.pandora.server.services.TaskUserModule.TaskUserOperations;
 import com.pandora.server.repositories.TeamRepository.TeamRepository;
+import com.pandora.server.services.UserDepartmentModule.OrganizationPersonnelOperations;
 
 @SpringBootTest(classes = FocusedTaskMysqlApplication.class, webEnvironment = SpringBootTest.WebEnvironment.NONE, properties = {
         "spring.config.import=",
@@ -1164,10 +1165,10 @@ public class TaskHistoryMysqlTest {
                 EntityManager em, TaskTopOrderService orderCleaner) {
             OrganizationWriteGuardRepository writeGuard = mock(OrganizationWriteGuardRepository.class);
             when(writeGuard.lock()).thenReturn(1);
-            return new OrganizationPersonnelService(users, departments, teams, writeGuard,
+            return new OrganizationPersonnelService(new OrganizationPersonnelOperations(users, departments, teams, writeGuard,
                     userLifecycleLock, em, new OrganizationCommandPermission(),
                     mock(com.pandora.server.services.NotificationModule.OrganizationResourceRepairPort.class),
-                    mock(SessionRevocation.class), AdminAuditRecorder.NOOP, orderCleaner);
+                    mock(SessionRevocation.class), AdminAuditRecorder.NOOP, orderCleaner));
         }
 
         @Bean DepartmentService departmentService(DepartmentRepository departments,
@@ -1177,7 +1178,7 @@ public class TaskHistoryMysqlTest {
             when(permissions.criterion(Role.ADMIN, PermissionOperation.edit,
                     PermissionResource.dept)).thenReturn(PermissionCriterion.mng);
             return new DepartmentService(departments, mock(UserFacts.class), permissions,
-                    users, personnel,
+                    users, personnel.operations(),
                     new OrganizationCommandPermission(), AdminAuditRecorder.NOOP);
         }
 

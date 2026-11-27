@@ -64,6 +64,7 @@ import com.pandora.server.services.RolePermissionModule.OrganizationHierarchy;
 import com.pandora.server.repositories.UserDepartmentRepository.OrganizationWriteGuardRepository;
 import com.pandora.server.services.RolePermissionModule.PermissionEvaluator;
 import com.pandora.server.repositories.TeamRepository.TeamRepository;
+import com.pandora.server.services.UserDepartmentModule.OrganizationPersonnelOperations;
 
 /**
  * A/B/C 真实 SQLite 集成：人事命令 → 同事务负责人顺延 → 当前唯一审核人 →
@@ -656,9 +657,9 @@ public class OrganizationTaskNotificationSqliteTest {
                 TaskTopOrderService cleaner) {
             OrganizationWriteGuardRepository guard = mock(OrganizationWriteGuardRepository.class);
             when(guard.lock()).thenReturn(1);
-            return new OrganizationPersonnelService(users, departments, teams, guard, locks, em,
+            return new OrganizationPersonnelService(new OrganizationPersonnelOperations(users, departments, teams, guard, locks, em,
                     new OrganizationCommandPermission(), repair, sessions,
-                    AdminAuditRecorder.NOOP, cleaner);
+                    AdminAuditRecorder.NOOP, cleaner));
         }
 
         @Bean com.pandora.server.services.NotificationModule.NotificationOperations notificationOperations(
