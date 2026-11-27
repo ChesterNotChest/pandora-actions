@@ -1109,6 +1109,9 @@ public class TaskHistoryMysqlTest {
                     ZoneOffset.UTC), "+08:00");
         }
         @Bean JournalAccess journalAccess() { return mock(JournalAccess.class); }
+        @Bean com.pandora.server.services.JournalWriteService journalWriteService(JournalWriter writer) {
+            return new com.pandora.server.services.JournalWriteService(writer);
+        }
         @Bean UserLifecycleLockPort userLifecycleLock() { return ignored -> { }; }
         @Bean JournalWriter journalWriter(JournalRepository journals, UserFactsPort users,
                                          JournalAccess access, BusinessDate dates,

@@ -458,8 +458,8 @@ public class TaskSchemaContractTest {
     void activeTablesHaveEntityAndRepository() throws Exception {
         Map<String, List<String>> target = new LinkedHashMap<>();
         target.put("department", List.of("schema/Department.java",
-                "repositories/DepartmentRepository.java"));
-        target.put("team", List.of("schema/Team.java", "repositories/TeamRepository.java"));
+                "repositories/DepartmentRepository/DepartmentRepository.java"));
+        target.put("team", List.of("schema/Team.java", "repositories/TeamRepository/TeamRepository.java"));
         target.put("app_user", List.of("schema/User.java", "repositories/UserRepository/UserRepository.java"));
         target.put("task", List.of("schema/Task.java", "repositories/TaskRepository/TaskRepository.java"));
         target.put("task_user", List.of("schema/TaskUser.java",
@@ -494,7 +494,7 @@ public class TaskSchemaContractTest {
         target.put("journal", List.of("schema/Journal.java",
                 "repositories/JournalRepository/JournalRepository.java"));
         target.put("role_permission", List.of("schema/RolePermission.java",
-                "repositories/RolePermissionRepository.java"));
+                "repositories/RolePermissionRepository/RolePermissionRepository.java"));
         target.put("tag", List.of("schema/Tag.java", "repositories/TagRepository/TagRepository.java"));
         target.put("task_home", List.of("schema/TaskHome.java",
                 "repositories/TaskUserRepository/TaskHomeRepository.java"));
@@ -555,7 +555,9 @@ public class TaskSchemaContractTest {
         expectedRepositories.addAll(Set.of(
                 "LogicalRepository.java", "package-info.java",
                 "OrganizationWriteGuardRepository.java", "TaskOrganizationJdbcAdapter.java",
-                "AuditActorFactsAdapter.java", "UserLifecycleLockAdapter.java", "UserNamesAdapter.java"));
+                "AuditActorFactsAdapter.java", "UserLifecycleLockAdapter.java", "UserNamesAdapter.java",
+                "UserTeamMembershipAdapter.java", "PersistenceContextRepository.java",
+                "SchemaFactsRepository.java"));
         Set<String> actualRepositories = new LinkedHashSet<>();
         try (var paths = Files.walk(Path.of("src/com/pandora/server/repositories"))) {
             paths.filter(file -> file.toString().endsWith(".java"))
@@ -576,7 +578,9 @@ public class TaskSchemaContractTest {
                     continue;
                 }
                 String source = Files.readString(path, StandardCharsets.UTF_8);
-                if (source.contains("UserDepartment") || source.contains("UserTeam")) {
+                source = source.replaceAll("(?m)^package [\\w.]+;", "");
+                if (Pattern.compile("\\b(?:UserDepartment|UserTeam)(?:UpsertRepositoryImpl|UpsertRepository|Repository)?\\b(?!\\.)")
+                        .matcher(source).find()) {
                     failures.add("当前仓储仍引用旧模型：" + name);
                 }
             }

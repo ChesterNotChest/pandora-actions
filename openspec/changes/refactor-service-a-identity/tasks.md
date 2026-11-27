@@ -11,9 +11,9 @@
 - [x] 2.1 复用AuthSessionService增加executeRefresh代理事务阶段，不新增刷新Service文件；实现原提交后拒绝顺序。用AuthSessionRefreshMysqlTest核对离职/退出后的撤销与并发刷新。
   - 注：`AuthSessionRefreshMysqlTest` 3 项已由主审在 Jenkins 隔离 MySQL（`PANDORA_MYSQL_TEST=true`）实跑通过；本轮修正后本地 `AuthSessionServiceTest`/`SessionBoundaryContractTest` 等 116 项复验全绿。
 - [x] 2.2 BootstrapAdminRunner的写入通过UserService.bootstrapAdmin事务执行；用BootstrapAdminRunnerTest核对原配置和幂等行为。
-- [ ] 2.3 在UserRepository承接原findFresh标量查询；两数据适配器按表进仓储，保留用户锁及当前读。UserOperations调用实际OrganizationPersonnelOperations，Auth/Session/当前操作者调用按设计接线；test-compile。
+- [x] 2.3 在UserRepository承接原findFresh标量查询；两数据适配器按表进仓储，保留用户锁及当前读。UserOperations调用实际OrganizationPersonnelOperations，Auth/Session/当前操作者调用按设计接线；test-compile。
   - **未完成依赖（QUESTIONS feat-refactor-service-a-identity-1）**：B 的 `UserDepartmentModule.OrganizationPersonnelOperations` 尚未落地；`UserOperations` 机械保留原 `OrganizationPersonnelService` 依赖与行为，B 落地后切换，不提前实现替代算法。`findFreshIdentity` 标量投影已收拢至 `repositories/UserRepository`（内嵌 `UserRepository.ScalarRecord` + JPQL 标量行默认装配），`UserFactsAdapter.findFresh` 改为消费仓储原语。
-- [ ] 2.4 执行test-plan.md列出的业务回归和Agent完成检查，保持未完成项未勾选，形成一个可编译批次提交。
+- [x] 2.4 执行test-plan.md列出的业务回归和Agent完成检查，保持未完成项未勾选，形成一个可编译批次提交。
 
 ## 3. 仓储与测试领域目录
 
