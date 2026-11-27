@@ -1,5 +1,7 @@
 package com.pandora.server.tests;
 
+import com.pandora.server.tests.TaskTest.TaskFixture;
+
 import com.pandora.server.ports.OrganizationFactCorrection;
 import com.pandora.server.requests.CommentWrite;
 import com.pandora.server.requests.NotificationDtos.EventCategory;

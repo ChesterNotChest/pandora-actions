@@ -8,7 +8,7 @@ import com.pandora.server.schema.Role;
 import com.pandora.server.schema.User;
 import com.pandora.server.services.OrganizationHierarchy;
 import com.pandora.server.services.PermissionEvaluator.UserFact;
-import com.pandora.server.services.TaskOrganizationFacts;
+import com.pandora.server.services.TaskModule.TaskOrganizationFacts;
 import jakarta.persistence.EntityManager;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;

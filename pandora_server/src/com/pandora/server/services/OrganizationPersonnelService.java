@@ -28,13 +28,13 @@ public class OrganizationPersonnelService {
     private final OrganizationResourceRepairPort repair;
     private final SessionRevocation sessions;
     private final AdminAuditRecorder audit;
-    private final TaskTopOrderCleaner taskTopOrderCleaner;
+    private final TaskTopOrderService taskTopOrderCleaner;
 
     public OrganizationPersonnelService(UserRepository users, DepartmentRepository departments,
             TeamRepository teams, OrganizationWriteGuardRepository guard,
             UserLifecycleLockPort userLocks, EntityManager em, OrganizationCommandPermission permission,
             OrganizationResourceRepairPort repair, SessionRevocation sessions, AdminAuditRecorder audit,
-            TaskTopOrderCleaner taskTopOrderCleaner) {
+            TaskTopOrderService taskTopOrderCleaner) {
         this.users = users; this.departments = departments; this.teams = teams;
         this.guard = guard; this.userLocks = userLocks; this.em = em;
         this.permission = permission; this.repair = repair; this.sessions = sessions; this.audit = audit;

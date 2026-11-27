@@ -1,5 +1,7 @@
 package com.pandora.server.schema;
 
+import com.pandora.server.repositories.TaskRepository.TaskRepository;
+
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;

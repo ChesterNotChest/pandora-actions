@@ -1,5 +1,7 @@
 package com.pandora.server.tests;
 
+import com.pandora.server.tests.TaskTest.TaskFixture;
+
 import com.pandora.server.repositories.UserRepository;
 import com.pandora.server.requests.TaskCreateRequest;
 import com.pandora.server.requests.TaskSummaryResponse;

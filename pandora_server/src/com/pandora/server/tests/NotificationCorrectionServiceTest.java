@@ -3,7 +3,7 @@ package com.pandora.server.tests;
 import com.pandora.server.ports.UserFactsPort;
 import com.pandora.server.repositories.NotificationRepository;
 import com.pandora.server.repositories.NotificationUserRepository;
-import com.pandora.server.repositories.TaskRepository;
+import com.pandora.server.repositories.TaskRepository.TaskRepository;
 import com.pandora.server.schema.Notification;
 import com.pandora.server.schema.NotificationEventType;
 import com.pandora.server.schema.NotificationResolution;

@@ -1,5 +1,7 @@
 package com.pandora.server.services;
 
+import com.pandora.server.services.TaskModule.TaskActorFacts;
+
 import com.pandora.server.ports.UserFactsPort;
 import com.pandora.server.schema.Role;
 import com.pandora.server.services.PermissionEvaluator.UserFact;

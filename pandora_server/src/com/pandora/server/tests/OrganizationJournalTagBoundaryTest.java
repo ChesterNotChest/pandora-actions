@@ -1,10 +1,10 @@
 package com.pandora.server.tests;
 
 import com.pandora.server.ports.UserFactsPort;
-import com.pandora.server.repositories.JournalRepository;
+import com.pandora.server.repositories.JournalRepository.JournalRepository;
 import com.pandora.server.repositories.RolePermissionRepository;
-import com.pandora.server.repositories.TagRepository;
-import com.pandora.server.repositories.TagTargetRepository;
+import com.pandora.server.repositories.TagRepository.TagRepository;
+import com.pandora.server.repositories.TagTargetRepository.TagTargetRepository;
 import com.pandora.server.requests.PageResult;
 import com.pandora.server.requests.TagView;
 import com.pandora.server.schema.Journal;
@@ -19,7 +19,7 @@ import com.pandora.server.services.PermissionEvaluator.ResourceFacts;
 import com.pandora.server.services.PermissionEvaluator.UserFact;
 import com.pandora.server.services.PermissionService;
 import com.pandora.server.services.TagService;
-import com.pandora.server.services.TargetAccess;
+import com.pandora.server.services.TagTargetModule.TargetAccess;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.test.util.ReflectionTestUtils;

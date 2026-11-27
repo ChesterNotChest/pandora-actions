@@ -1,5 +1,7 @@
 package com.pandora.server.tests;
 
+import com.pandora.server.tests.TaskTest.TaskFixture;
+
 import com.pandora.server.ports.AuditActorFactsPort;
 import com.pandora.server.schema.Role;
 import com.pandora.server.schema.TaskStatus;

@@ -1,5 +1,7 @@
 package com.pandora.server.tests;
 
+import com.pandora.server.tests.TaskTest.TaskFixture;
+
 import com.pandora.server.requests.*;
 import com.pandora.server.ports.JournalReportPort;
 import com.pandora.server.schema.*;
@@ -12,8 +14,8 @@ import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
-import com.pandora.server.repositories.TagRepository;
-import com.pandora.server.repositories.TagTargetRepository;
+import com.pandora.server.repositories.TagRepository.TagRepository;
+import com.pandora.server.repositories.TagTargetRepository.TagTargetRepository;
 import org.springframework.http.MediaType;
 import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.JdbcTemplate;

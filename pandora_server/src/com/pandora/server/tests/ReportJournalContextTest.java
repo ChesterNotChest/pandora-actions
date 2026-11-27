@@ -6,7 +6,7 @@ import com.pandora.server.services.ApiException;
 import com.pandora.server.services.BusinessException;
 import com.pandora.server.services.ReportJournalContext;
 import com.pandora.server.services.ReportJournalContext.Context;
-import com.pandora.server.services.TaskService;
+import com.pandora.server.services.TaskModule.TaskOperations;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.dao.DataAccessResourceFailureException;
@@ -60,7 +60,7 @@ class ReportJournalContextTest {
     void decodesFrontendGoldenFixturesWithCurrentTaskAllowlist() throws Exception {
         for (String name : List.of("chinese_emoji_crlf", "empty_body_with_refs", "no_refs")) {
             JsonNode fixture = fixture(name);
-            TaskService tasks = mock(TaskService.class);
+            TaskOperations tasks = mock(TaskOperations.class);
             List<Long> ids = taskIds(fixture);
             for (long id : ids) {
                 when(tasks.detail(HOLDER, id)).thenReturn(currentTask(id));
@@ -112,7 +112,7 @@ class ReportJournalContextTest {
     @DisplayName("403/404 只计 unavailable；重复/非法与超 20 唯一 id 分开计数且不泄露")
     void rejectsUnavailableAndMalformedReferencesWithoutLeaking() throws Exception {
         JsonNode mixed = fixture("mixed_invalid_duplicate_truncated");
-        TaskService tasks = mock(TaskService.class);
+        TaskOperations tasks = mock(TaskOperations.class);
         for (long id = 1; id <= 20; id++) {
             if (id == 2) {
                 when(tasks.detail(HOLDER, id)).thenThrow(ApiException.forbidden());
@@ -166,7 +166,7 @@ class ReportJournalContextTest {
                 "\n\n" + emptyGolden);
 
         for (int index = 0; index < malformed.size(); index++) {
-            TaskService noCalls = mock(TaskService.class);
+            TaskOperations noCalls = mock(TaskOperations.class);
             String raw = malformed.get(index);
             Context fallback = build(noCalls, raw);
 
@@ -185,7 +185,7 @@ class ReportJournalContextTest {
     void skipsOnlyForbiddenAndNotFoundBusinessCodes() throws Exception {
         String content = fixture("chinese_emoji_crlf").get("content").asString();
 
-        TaskService apiTasks = mock(TaskService.class);
+        TaskOperations apiTasks = mock(TaskOperations.class);
         when(apiTasks.detail(HOLDER, 7L)).thenThrow(ApiException.forbidden());
         when(apiTasks.detail(HOLDER, 8L)).thenThrow(ApiException.taskNotFound());
         Context apiContext = build(apiTasks, content);
@@ -197,7 +197,7 @@ class ReportJournalContextTest {
         verify(apiTasks).detail(HOLDER, 7L);
         verify(apiTasks).detail(HOLDER, 8L);
 
-        TaskService businessTasks = mock(TaskService.class);
+        TaskOperations businessTasks = mock(TaskOperations.class);
         when(businessTasks.detail(HOLDER, 7L)).thenThrow(BusinessException.forbidden());
         when(businessTasks.detail(HOLDER, 8L)).thenThrow(BusinessException.notFound());
         Context businessContext = build(businessTasks, content);
@@ -219,7 +219,7 @@ class ReportJournalContextTest {
                 new IllegalStateException("意外失败"));
 
         for (RuntimeException failure : failures) {
-            TaskService tasks = mock(TaskService.class);
+            TaskOperations tasks = mock(TaskOperations.class);
             when(tasks.detail(HOLDER, 7L)).thenThrow(failure);
 
             RuntimeException thrown = assertThrows(RuntimeException.class,
@@ -238,7 +238,7 @@ class ReportJournalContextTest {
                         + "\n\n<!-- pandora-journal:v1 worked=2 plan=2 refs= -->",
                 "普通旧原文\n\n这里没有 v2 尾注\n");
         for (String raw : legacy) {
-            TaskService tasks = mock(TaskService.class);
+            TaskOperations tasks = mock(TaskOperations.class);
             Context context = build(tasks, raw);
             assertEquals(raw, context.body());
             assertEquals("raw", context.format());
@@ -250,7 +250,7 @@ class ReportJournalContextTest {
         }
     }
 
-    private static Context build(TaskService tasks, String content) {
+    private static Context build(TaskOperations tasks, String content) {
         return new ReportJournalContext(tasks).build(HOLDER, content);
     }
 

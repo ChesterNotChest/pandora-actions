@@ -1,6 +1,7 @@
 package com.pandora.server.services;
 
 import com.pandora.server.requests.TaskDetailResponse;
+import com.pandora.server.services.TaskModule.TaskOperations;
 import org.springframework.stereotype.Component;
 import tools.jackson.core.JacksonException;
 import tools.jackson.core.StreamReadFeature;
@@ -26,7 +27,7 @@ import java.util.regex.Pattern;
  * 报告输入的日志上下文组装器。
  *
  * <p>只读取已保存的原文：有效 v2 尾注拆出正文与引用任务标识，引用任务再经
- * {@link TaskService#detail(long, long)} 按报告持有者的当前权限读取。普通原文、
+ * {@link TaskOperations#detail(long, long)} 按报告持有者的当前权限读取。普通原文、
  * v1 与任何损坏的尾注都整体保留为 {@code raw}，不修改存储、也不查询任务。
  *
  * <p>v2 合同以现有前端 {@code JournalContentCodec} 为唯一规范：末尾
@@ -57,9 +58,9 @@ public class ReportJournalContext {
             .enable(DeserializationFeature.FAIL_ON_TRAILING_TOKENS)
             .build();
 
-    private final TaskService tasks;
+    private final TaskOperations tasks;
 
-    public ReportJournalContext(TaskService tasks) {
+    public ReportJournalContext(TaskOperations tasks) {
         this.tasks = tasks;
     }
 

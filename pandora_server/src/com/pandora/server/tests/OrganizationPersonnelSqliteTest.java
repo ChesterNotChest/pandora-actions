@@ -32,7 +32,7 @@ import static org.mockito.ArgumentMatchers.*;
 @AutoConfigureTestDatabase(replace=AutoConfigureTestDatabase.Replace.NONE)
 @Import({OrganizationPersonnelService.class,OrganizationCommandPermission.class,UserLifecycleLockAdapter.class,
     OrganizationAffiliationFacts.class,OrganizationModuleFacts.class,com.pandora.server.adapters.UserTeamMembershipAdapter.class,
-    TaskTopOrderCleaner.class})
+    TaskTopOrderService.class})
 @Transactional(propagation=Propagation.NOT_SUPPORTED)
 @Sql(statements = {
         "DROP TABLE IF EXISTS organization_write_guard", "DROP TABLE IF EXISTS team", "DROP TABLE IF EXISTS department",

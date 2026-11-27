@@ -1,18 +1,22 @@
 package com.pandora.server.tests;
 
+import com.pandora.server.tests.TaskHistoryTest.TaskHistoryMysqlTest;
+
+import com.pandora.server.repositories.TaskRepository.TaskOrganizationJdbcAdapter;
+
 import com.pandora.server.adapters.UserFactsAdapter;
 import com.pandora.server.repositories.RolePermissionRepository;
-import com.pandora.server.repositories.TaskRepository;
-import com.pandora.server.repositories.TaskUserRepository;
+import com.pandora.server.repositories.TaskRepository.TaskRepository;
+import com.pandora.server.repositories.TaskUserRepository.TaskUserRepository;
 import com.pandora.server.schema.Task;
 import com.pandora.server.services.OrganizationHierarchy;
 import com.pandora.server.services.PermissionService;
 import com.pandora.server.services.ServicePermissionCriteria;
-import com.pandora.server.services.TaskOrganizationFacts;
-import com.pandora.server.services.TaskPermission;
-import com.pandora.server.services.TaskReviewerResolver;
+import com.pandora.server.services.TaskModule.TaskOrganizationFacts;
+import com.pandora.server.services.TaskModule.TaskPermission;
+import com.pandora.server.services.TaskModule.TaskReviewerResolver;
 import com.pandora.server.services.TaskService;
-import com.pandora.server.tests.focused.FocusedTaskMysqlApplication;
+import com.pandora.server.tests.TaskTest.FocusedTaskMysqlApplication;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import org.springframework.context.annotation.AnnotationConfigApplicationContext;

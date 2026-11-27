@@ -6,7 +6,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 /** 用户生命周期锁的测试替身：只记录调用，真实 SQL 锁由 SQLite 测试验证。 */
-final class FakeUserLifecycleLock implements UserLifecycleLockPort {
+public final class FakeUserLifecycleLock implements UserLifecycleLockPort {
 
     private final List<Long> locked = new ArrayList<>();
 
@@ -15,11 +15,11 @@ final class FakeUserLifecycleLock implements UserLifecycleLockPort {
         locked.add(id);
     }
 
-    List<Long> locked() {
+    public List<Long> locked() {
         return List.copyOf(locked);
     }
 
-    void clear() {
+    public void clear() {
         locked.clear();
     }
 }

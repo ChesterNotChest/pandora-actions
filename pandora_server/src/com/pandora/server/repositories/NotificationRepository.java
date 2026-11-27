@@ -1,5 +1,7 @@
 package com.pandora.server.repositories;
 
+import com.pandora.server.repositories.TaskRepository.TaskRepository;
+
 import com.pandora.server.schema.*;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;

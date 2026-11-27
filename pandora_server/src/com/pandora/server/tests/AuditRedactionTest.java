@@ -1,5 +1,7 @@
 package com.pandora.server.tests;
 
+import com.pandora.server.tests.TaskTest.TaskFixture;
+
 import com.pandora.server.requests.CommentWrite;
 import com.pandora.server.requests.PageResult;
 import com.pandora.server.requests.AuditLogItem;
@@ -28,8 +30,8 @@ import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 
-import static com.pandora.server.tests.TaskFixture.at;
-import static com.pandora.server.tests.TaskFixture.createRequest;
+import static com.pandora.server.tests.TaskTest.TaskFixture.at;
+import static com.pandora.server.tests.TaskTest.TaskFixture.createRequest;
 import static org.junit.jupiter.api.Assertions.*;
 
 /**

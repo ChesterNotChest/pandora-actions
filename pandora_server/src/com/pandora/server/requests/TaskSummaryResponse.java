@@ -1,5 +1,7 @@
 package com.pandora.server.requests;
 
+import com.pandora.server.services.TaskModule.TaskTimes;
+
 import com.pandora.server.schema.Task;
 import com.pandora.server.schema.TaskStatus;
 

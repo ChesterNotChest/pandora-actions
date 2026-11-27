@@ -1,5 +1,7 @@
 package com.pandora.server.services;
 
+import com.pandora.server.services.TagTargetModule.TargetAccess;
+
 import com.pandora.server.repositories.CommentRepository;
 import com.pandora.server.requests.*;
 import com.pandora.server.schema.*;

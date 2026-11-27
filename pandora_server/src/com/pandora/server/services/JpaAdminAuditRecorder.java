@@ -1,5 +1,9 @@
 package com.pandora.server.services;
 
+import com.pandora.server.services.TaskHistoryModule.TaskVersionRecorder;
+
+import com.pandora.server.services.TaskHistoryModule.TaskRestoreContext;
+
 import com.pandora.server.schema.AuditAction;
 import com.pandora.server.schema.AuditRelatedType;
 import com.pandora.server.schema.AuditTargetType;

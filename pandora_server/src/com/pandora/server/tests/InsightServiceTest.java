@@ -1,5 +1,7 @@
 package com.pandora.server.tests;
 
+import com.pandora.server.tests.TaskTest.FakeTaskOrganizationFacts;
+
 import com.pandora.server.adapters.UserFactsAdapter;
 import com.pandora.server.requests.AIReportDtos;
 import com.pandora.server.requests.JournalView;
@@ -145,7 +147,7 @@ class InsightServiceTest {
         insight = new InsightService(reports, users, new UserFactsAdapter(users, null, hierarchy),
                 TestPermissions.forUsers(users, hierarchy), model, attemptLog, businessDate,
                 currentJournals,
-                new com.pandora.server.services.ReportJournalContext(mock(com.pandora.server.services.TaskService.class)));
+                new com.pandora.server.services.ReportJournalContext(mock(com.pandora.server.services.TaskModule.TaskOperations.class)));
         dispatcher = new AsyncReportGenerationService(insight, attemptLog, executor);
         retryService = new InsightRetryService(insight, dispatcher, attemptLog, currentJournals, businessDate);
         when(currentJournals.current(anyLong(), any())).thenReturn(Optional.empty());
@@ -885,7 +887,7 @@ class InsightServiceTest {
         InsightService restarted = new InsightService(reports, users, new UserFactsAdapter(users, null, hierarchy),
                 TestPermissions.forUsers(users, hierarchy), model, new ReportAttemptLog(attempts),
                 businessDate, currentJournals,
-                new com.pandora.server.services.ReportJournalContext(mock(com.pandora.server.services.TaskService.class)));
+                new com.pandora.server.services.ReportJournalContext(mock(com.pandora.server.services.TaskModule.TaskOperations.class)));
 
         AIReportDtos.ReportReadResult result = restarted.read(actor(holder), null, null);
         assertEquals("FAILED", result.lastAttempt().outcome());

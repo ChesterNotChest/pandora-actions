@@ -1,7 +1,7 @@
 package com.pandora.server.services;
 
 import com.pandora.server.ports.UserFactsPort;
-import com.pandora.server.repositories.JournalRepository;
+import com.pandora.server.repositories.JournalRepository.JournalRepository;
 import com.pandora.server.schema.*;
 import com.pandora.server.services.PermissionEvaluator.UserFact;
 import org.springframework.stereotype.Component;
