@@ -1,7 +1,7 @@
 package com.pandora.server.tests.NotificationTest;
 
 import com.pandora.server.tests.ModuleTestConfiguration;
-import com.pandora.server.tests.TaskFixture;
+import com.pandora.server.tests.TaskTest.TaskFixture;
 
 import com.pandora.server.services.AdminAuditLogModule.AuditActorFactsPort;
 import com.pandora.server.schema.Role;

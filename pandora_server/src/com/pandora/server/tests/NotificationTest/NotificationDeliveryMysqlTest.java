@@ -1,10 +1,9 @@
 package com.pandora.server.tests.NotificationTest;
 
-import com.pandora.server.tests.ModuleTestConfiguration;
-import com.pandora.server.tests.TaskFixture;
-import com.pandora.server.tests.TestDatabaseFixtures;
-
+import com.pandora.server.tests.TaskTest.TaskFixture;
 import com.pandora.server.services.NotificationModule.OrganizationFactCorrection;
+import com.pandora.server.tests.ModuleTestConfiguration;
+import com.pandora.server.tests.TestDatabaseFixtures;
 import com.pandora.server.requests.CommentWrite;
 import com.pandora.server.requests.NotificationDtos.EventCategory;
 import com.pandora.server.requests.NotificationDtos.InboxFilter;

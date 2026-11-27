@@ -2,20 +2,28 @@ package com.pandora.server.tests;
 import com.pandora.server.repositories.NotificationRepository.NotificationUserRepository;
 import com.pandora.server.repositories.UserRepository.UserLifecycleLockAdapter;
 
-import com.pandora.server.services.NotificationModule.NotificationOperations;
-import com.pandora.server.repositories.CommentRepository.CommentRepository;
-import com.pandora.server.repositories.NotificationRepository.NotificationRepository;
-
-import com.pandora.server.services.AdminAuditLogModule.AdminAuditRecorder;
-import com.pandora.server.services.NotificationModule.NotificationDeliveryRules;
-import com.pandora.server.services.UserModule.SessionRevocation;
-import com.pandora.server.adapters.TaskOrganizationJdbcAdapter;
+import com.pandora.server.services.TaskHistoryModule.TaskVersionRecorder;
+import com.pandora.server.services.TagTargetModule.TargetAccess;
+import com.pandora.server.services.TaskModule.TaskWriteDepartmentLock;
+import com.pandora.server.services.TaskModule.TaskReviewerResolver;
+import com.pandora.server.services.TaskModule.TaskResponsibleSuccession;
+import com.pandora.server.services.TaskModule.TaskPermission;
+import com.pandora.server.services.TaskModule.TaskOrganizationFacts;
+import com.pandora.server.repositories.TaskHistoryRepository.TaskVersionRepository;
+import com.pandora.server.repositories.TaskUserRepository.TaskUserRepository;
+import com.pandora.server.repositories.TaskRepository.TaskRepository;
+import com.pandora.server.repositories.JournalRepository.JournalRepository;
+import com.pandora.server.repositories.TaskRepository.TaskOrganizationJdbcAdapter;
 import com.pandora.server.services.UserModule.UserFactsAdapter;
-
 import com.pandora.server.services.AdminAuditLogModule.AuditActorFactsPort;
 import com.pandora.server.services.UserModule.UserFactsPort;
 import com.pandora.server.repositories.*;
-
+import com.pandora.server.repositories.CommentRepository.CommentRepository;
+import com.pandora.server.repositories.NotificationRepository.NotificationRepository;
+import com.pandora.server.services.NotificationModule.NotificationDeliveryRules;
+import com.pandora.server.services.NotificationModule.NotificationOperations;
+import com.pandora.server.services.AdminAuditLogModule.AdminAuditRecorder;
+import com.pandora.server.services.UserModule.SessionRevocation;
 import com.pandora.server.repositories.UserRepository.UserRepository;
 import com.pandora.server.requests.NotificationDtos.EventCategory;
 import com.pandora.server.requests.NotificationDtos.InboxFilter;
@@ -143,7 +151,7 @@ class OrganizationTaskNotificationSqliteTest {
 
     @Autowired OrganizationPersonnelService personnel;
     @Autowired TaskNotificationService notifications;
-    @Autowired TaskTopOrderCleaner cleaner;
+    @Autowired TaskTopOrderService cleaner;
     @Autowired UserRepository users;
     @Autowired DepartmentRepository departments;
     @Autowired TeamRepository teams;
@@ -554,8 +562,8 @@ class OrganizationTaskNotificationSqliteTest {
             };
         }
 
-        @Bean TaskTopOrderCleaner taskTopOrderCleaner(TaskUserRepository relations) {
-            return new TaskTopOrderCleaner(relations);
+        @Bean TaskTopOrderService taskTopOrderCleaner(TaskUserRepository relations) {
+            return new TaskTopOrderService(relations);
         }
 
         @Bean TaskWriteDepartmentLock taskWriteDepartmentLock(TaskRepository tasks,
@@ -563,8 +571,8 @@ class OrganizationTaskNotificationSqliteTest {
             return new TaskWriteDepartmentLock(tasks, departments);
         }
 
-        @Bean TaskVersionRepository taskVersionRepository(EntityManager em) {
-            return new TaskVersionRepository(em);
+        @Bean TaskVersionRepository taskVersionRepository(EntityManager em, JdbcTemplate jdbc) {
+            return new TaskVersionRepository(em, jdbc);
         }
 
         @Bean TaskVersionRecorder taskVersionRecorder(JdbcTemplate jdbc, EntityManager em,
@@ -573,7 +581,7 @@ class OrganizationTaskNotificationSqliteTest {
                                                       TaskRepository tasks,
                                                       TaskVersionRepository versions,
                                                       TaskWriteDepartmentLock writeLock) {
-            return new TaskVersionRecorder(jdbc, em, time, actors, tasks, versions, writeLock);
+            return new TaskVersionRecorder(new com.pandora.server.repositories.shared.PersistenceContextRepository(em), time, actors, tasks, versions, writeLock);
         }
 
         @Bean AuditActorFactsPort auditActorFacts() {
@@ -606,7 +614,7 @@ class OrganizationTaskNotificationSqliteTest {
                                         TaskPermission permission, JournalAccess journals,
                                         UserFactsPort facts, BusinessDate dates,
                                         TaskWriteDepartmentLock writeLock) {
-            return new TargetAccess(em, tasks, permission, journals, facts, dates, writeLock);
+            return new TargetAccess(new com.pandora.server.repositories.JournalRepository.JournalRepository(em), tasks, permission, journals, facts, dates, writeLock);
         }
 
         @Bean NotificationDeliveryRules notificationDeliveryRules(UserFactsPort facts,
@@ -637,7 +645,7 @@ class OrganizationTaskNotificationSqliteTest {
                 UserRepository users, DepartmentRepository departments, TeamRepository teams,
                 UserLifecycleLockAdapter locks, EntityManager em,
                 OrganizationFactCorrectionService repair, SessionRevocation sessions,
-                TaskTopOrderCleaner cleaner) {
+                TaskTopOrderService cleaner) {
             OrganizationWriteGuardRepository guard = mock(OrganizationWriteGuardRepository.class);
             when(guard.lock()).thenReturn(1);
             return new OrganizationPersonnelService(users, departments, teams, guard, locks, em,
@@ -645,14 +653,20 @@ class OrganizationTaskNotificationSqliteTest {
                     AdminAuditRecorder.NOOP, cleaner);
         }
 
-        @Bean TaskNotificationService taskNotificationService(
+        @Bean com.pandora.server.services.NotificationModule.NotificationOperations notificationOperations(
                 NotificationRepository events, NotificationUserRepository inbox,
                 TaskRepository tasks, TaskUserRepository associations, UserRepository users,
                 UserFactsPort facts, TaskPermission permission, BusinessTime time,
                 JournalRepository journals, TargetAccess access, CommentRepository comments,
                 NotificationDeliveryRules rules, JournalAccess journalAccess) {
-            return new TaskNotificationService(new NotificationOperations(events, inbox, tasks, associations, users, facts,
-                    permission, time, journals, access, comments, rules, journalAccess));
+            return new com.pandora.server.services.NotificationModule.NotificationOperations(
+                    events, inbox, tasks, associations, users, facts,
+                    permission, time, journals, access, comments, rules, journalAccess);
+        }
+
+        @Bean TaskNotificationService taskNotificationService(
+                com.pandora.server.services.NotificationModule.NotificationOperations operations) {
+            return new TaskNotificationService(operations);
         }
     }
 }

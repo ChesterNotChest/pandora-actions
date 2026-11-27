@@ -1,7 +1,7 @@
 package com.pandora.server.tests;
 
 import com.pandora.server.services.UserModule.UserFactsPort;
-import com.pandora.server.repositories.JournalRepository;
+import com.pandora.server.repositories.JournalRepository.JournalRepository;
 import com.pandora.server.schema.Journal;
 import com.pandora.server.schema.Role;
 import com.pandora.server.services.BusinessDate;

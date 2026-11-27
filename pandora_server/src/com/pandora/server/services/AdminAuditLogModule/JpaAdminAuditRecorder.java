@@ -3,8 +3,10 @@ package com.pandora.server.services.AdminAuditLogModule;
 import com.pandora.server.services.ApiException;
 import com.pandora.server.services.AuditFailureService;
 import com.pandora.server.services.BusinessException;
-import com.pandora.server.services.TaskRestoreContext;
-import com.pandora.server.services.TaskVersionRecorder;
+import com.pandora.server.services.TaskHistoryModule.TaskRestoreContext;
+import com.pandora.server.services.TaskHistoryModule.TaskVersionRecorder;
+
+
 
 import com.pandora.server.schema.AuditAction;
 import com.pandora.server.schema.AuditRelatedType;

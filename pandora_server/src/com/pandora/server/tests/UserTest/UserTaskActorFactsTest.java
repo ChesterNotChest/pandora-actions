@@ -1,12 +1,13 @@
 package com.pandora.server.tests.UserTest;
 
 
-
-
-import com.pandora.server.tests.TaskPermissionTest;
-import com.pandora.server.tests.FakePermissionCriteria;
-import com.pandora.server.tests.FakeTaskOrganizationFacts;
+import com.pandora.server.tests.TaskTest.FakeTaskOrganizationFacts;
+import com.pandora.server.services.TaskModule.TaskReviewerResolver;
+import com.pandora.server.services.TaskModule.TaskPermission;
+import com.pandora.server.repositories.TaskUserRepository.TaskUserRepository;
 import com.pandora.server.services.UserModule.UserFactsPort;
+import com.pandora.server.tests.TaskTest.TaskPermissionTest;
+import com.pandora.server.tests.FakePermissionCriteria;
 import com.pandora.server.schema.Role;
 import com.pandora.server.services.OrganizationHierarchy;
 import com.pandora.server.services.PermissionEvaluator.UserFact;
@@ -126,7 +127,7 @@ class UserTaskActorFactsTest {
         Facts users = 默认人员().disable(员工).disable(创始人);
         UserTaskActorFacts facts = new UserTaskActorFacts(users);
         var relations = org.mockito.Mockito.mock(
-                com.pandora.server.repositories.TaskUserRepository.class);
+                com.pandora.server.repositories.TaskUserRepository.TaskUserRepository.class);
         org.mockito.Mockito.when(relations.findByTaskIdAndDisabledFalseOrderByIdAsc(77L))
                 .thenReturn(java.util.List.of(
                         com.pandora.server.schema.TaskUser.create(77L, 员工)));
@@ -135,9 +136,9 @@ class UserTaskActorFactsTest {
                 .person(老总, com.pandora.server.schema.Role.DEPARTMENT_HEAD, true, 10, null)
                 .department(10, 老总, true);
         OrganizationHierarchy hierarchy = new OrganizationHierarchy(orgFacts);
-        var permission = new com.pandora.server.services.TaskPermission(
+        var permission = new com.pandora.server.services.TaskModule.TaskPermission(
                 orgFacts, hierarchy,
-                new com.pandora.server.services.TaskReviewerResolver(orgFacts, hierarchy), relations,
+                new com.pandora.server.services.TaskModule.TaskReviewerResolver(orgFacts, hierarchy), relations,
                 FakePermissionCriteria.authoritativeMatrix());
 
         assertTrue(facts.findUserFact(员工).isEmpty());
@@ -150,7 +151,7 @@ class UserTaskActorFactsTest {
         // 正对照：老总是任务部门的有效负责人，部门组织锚点本身即可查看。
         assertTrue(permission.canView(老总, task),
                 "任务查看是人员锚点与部门组织锚点的并集，不能漏掉合法部门锚点");
-        assertEquals(com.pandora.server.services.TaskPermission.TaskViewScope.Kind.DEPARTMENT,
+        assertEquals(com.pandora.server.services.TaskModule.TaskPermission.TaskViewScope.Kind.DEPARTMENT,
                 permission.viewScope(老总).kind());
 
         // 负对照：离职且无当前组织事实的关联人不得变成员工级人员锚点。

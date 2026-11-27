@@ -1,7 +1,8 @@
 package com.pandora.server.repositories.NotificationRepository;
 import com.pandora.server.repositories.NotificationRepository.NotificationRepository;
 
-import com.pandora.server.repositories.TaskRepository;
+import com.pandora.server.repositories.TaskRepository.TaskRepository;
+
 
 import com.pandora.server.schema.*;
 import org.springframework.data.domain.Page;

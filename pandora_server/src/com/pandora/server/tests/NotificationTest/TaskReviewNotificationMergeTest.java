@@ -1,14 +1,15 @@
 package com.pandora.server.tests.NotificationTest;
 
-import com.pandora.server.tests.TestTaskWriteLocks;
+import com.pandora.server.tests.TaskTest.TestTaskWriteLocks;
 
-import com.pandora.server.repositories.TaskRepository;
+
+import com.pandora.server.repositories.TaskRepository.TaskRepository;
 import com.pandora.server.schema.Task;
 import com.pandora.server.schema.TaskStatus;
 import com.pandora.server.services.ApiException;
-import com.pandora.server.services.TaskNotificationService;
-import com.pandora.server.services.TaskPermission;
-import com.pandora.server.services.TaskReviewReopener;
+import com.pandora.server.services.NotificationModule.NotificationOperations;
+import com.pandora.server.services.TaskModule.TaskPermission;
+import com.pandora.server.services.TaskModule.TaskReviewReopener;
 import org.junit.jupiter.api.Test;
 
 import java.util.Optional;
@@ -31,7 +32,7 @@ class TaskReviewNotificationMergeTest {
 
     private final TaskRepository repository = mock(TaskRepository.class);
     private final TaskPermission permission = mock(TaskPermission.class);
-    private final TaskNotificationService notifications = mock(TaskNotificationService.class);
+    private final NotificationOperations notifications = mock(NotificationOperations.class);
     private final TaskReviewReopener reopener =
             new TaskReviewReopener(repository, permission, notifications,
                     TestTaskWriteLocks.with(repository));

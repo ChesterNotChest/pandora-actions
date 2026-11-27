@@ -4,7 +4,7 @@ import com.pandora.server.repositories.UserRepository.AuthSessionRepository;
 import com.pandora.server.repositories.AIReportAttemptRepository;
 
 import com.pandora.server.repositories.GoalRepository;
-import com.pandora.server.repositories.TaskRepository;
+import com.pandora.server.repositories.TaskRepository.TaskRepository;
 import com.pandora.server.repositories.UserRepository.UserRepository;
 import com.pandora.server.schema.AuthChannel;
 import com.pandora.server.schema.AuthSession;

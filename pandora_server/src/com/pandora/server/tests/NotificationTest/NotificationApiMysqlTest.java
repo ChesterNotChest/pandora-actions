@@ -1,8 +1,9 @@
 package com.pandora.server.tests.NotificationTest;
 
 import com.pandora.server.tests.ModuleTestConfiguration;
-import com.pandora.server.tests.TaskFixture;
+import com.pandora.server.tests.TaskTest.TaskFixture;
 import com.pandora.server.tests.TestDatabaseFixtures;
+
 
 import com.pandora.server.requests.TaskReviewRequest.ReviewDecision;
 import com.pandora.server.schema.Role;

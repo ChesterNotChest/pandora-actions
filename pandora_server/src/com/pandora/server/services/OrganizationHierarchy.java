@@ -1,5 +1,7 @@
 package com.pandora.server.services;
 
+import com.pandora.server.services.TaskModule.TaskOrganizationFacts;
+
 import com.pandora.server.schema.Role;
 import org.springframework.stereotype.Component;
 

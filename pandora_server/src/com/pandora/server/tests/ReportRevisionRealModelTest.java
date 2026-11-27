@@ -1,7 +1,7 @@
 package com.pandora.server.tests;
 import com.pandora.server.tests.UserTest.InMemoryUserRepository;
 
-
+import com.pandora.server.services.TaskModule.TaskOperations;
 import com.pandora.server.services.UserModule.UserFactsAdapter;
 import com.pandora.server.requests.JournalView;
 import com.pandora.server.schema.AIReport;
@@ -40,7 +40,7 @@ class ReportRevisionRealModelTest {
                 Integer.parseInt(System.getenv().getOrDefault("AI_ACCEPTANCE_MAX_TOKENS","4096")),"json_object",15,180);
         InsightService service=new InsightService(reports,users,new UserFactsAdapter(users),TestPermissions.forUsers(users),client,attempts,
                 new BusinessDate(Clock.fixed(Instant.parse("2026-10-21T03:00:00Z"),ZoneOffset.UTC),"+08:00"),mock(CurrentJournalReader.class),
-                new ReportJournalContext(mock(TaskService.class)));
+                new ReportJournalContext(mock(TaskOperations.class)));
         long started=System.nanoTime();
         var result=service.generate(new JournalView(77L,journal,holder.getId(),day));
         var stored=reports.findByHolderIdAndReportDate(holder.getId(),day).orElseThrow();

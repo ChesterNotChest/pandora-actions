@@ -6,6 +6,10 @@ import com.pandora.server.tests.ModuleTestConfiguration;
 import com.pandora.server.tests.TestDatabaseFixtures;
 import com.pandora.server.tests.UserTest.TestIdCards;
 
+import com.pandora.server.tests.TaskTest.TaskFixture;
+
+import com.pandora.server.repositories.TagRepository.TagRepository;
+
 import com.pandora.server.requests.CommentWrite;
 import com.pandora.server.requests.CreateDepartmentRequest;
 import com.pandora.server.requests.CreateTeamRequest;
@@ -55,9 +59,9 @@ import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicLong;
 
-import static com.pandora.server.tests.TaskFixture.at;
-import static com.pandora.server.tests.TaskFixture.createRequest;
-import static com.pandora.server.tests.TaskFixture.editRequest;
+import static com.pandora.server.tests.TaskTest.TaskFixture.at;
+import static com.pandora.server.tests.TaskTest.TaskFixture.createRequest;
+import static com.pandora.server.tests.TaskTest.TaskFixture.editRequest;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doThrow;
@@ -99,7 +103,7 @@ class AuditTrailMysqlTest {
     @Autowired AuthService authService;
     @Autowired InsightRetryService insightRetryService;
     @Autowired com.pandora.server.services.AuditLogService auditLogService;
-    @MockitoSpyBean com.pandora.server.repositories.TagRepository tagRepository;
+    @MockitoSpyBean com.pandora.server.repositories.TagRepository.TagRepository tagRepository;
 
     private final AtomicLong unique = new AtomicLong(System.nanoTime());
     private final Set<Long> fixtureUsers = ConcurrentHashMap.newKeySet();

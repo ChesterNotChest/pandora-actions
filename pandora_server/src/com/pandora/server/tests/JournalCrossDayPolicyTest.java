@@ -2,9 +2,9 @@ package com.pandora.server.tests;
 
 import com.pandora.server.services.UserModule.UserFactsPort;
 import com.pandora.server.services.UserModule.UserLifecycleLockPort;
-import com.pandora.server.repositories.JournalRepository;
-import com.pandora.server.repositories.TagRepository;
-import com.pandora.server.repositories.TagTargetRepository;
+import com.pandora.server.repositories.JournalRepository.JournalRepository;
+import com.pandora.server.repositories.TagRepository.TagRepository;
+import com.pandora.server.repositories.TagTargetRepository.TagTargetRepository;
 import com.pandora.server.schema.Role;
 import com.pandora.server.services.AdminAuditLogModule.AdminAuditRecorder;
 import com.pandora.server.services.BusinessDate;

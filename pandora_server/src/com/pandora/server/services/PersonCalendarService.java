@@ -1,6 +1,7 @@
 package com.pandora.server.services;
 
-import com.pandora.server.repositories.TaskRepository;
+import com.pandora.server.services.TaskModule.TaskPermission;
+import com.pandora.server.repositories.TaskRepository.TaskRepository;
 import com.pandora.server.repositories.UserRepository.UserRepository;
 import com.pandora.server.requests.PersonCalendarOverview;
 import com.pandora.server.schema.AccountStatus;

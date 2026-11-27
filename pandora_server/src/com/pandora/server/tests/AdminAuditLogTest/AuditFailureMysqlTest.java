@@ -3,8 +3,10 @@ import com.pandora.server.tests.ModuleTestConfiguration;
 import com.pandora.server.tests.TestDatabaseFixtures;
 import com.pandora.server.tests.UserTest.TestIdCards;
 
-import com.pandora.server.repositories.TagRepository;
-import com.pandora.server.repositories.JournalRepository;
+import com.pandora.server.tests.TaskTest.TaskFixture;
+
+import com.pandora.server.repositories.TagRepository.TagRepository;
+import com.pandora.server.repositories.JournalRepository.JournalRepository;
 import com.pandora.server.requests.CommentWrite;
 import com.pandora.server.requests.CreateDepartmentRequest;
 import com.pandora.server.requests.TagWrite;
@@ -46,8 +48,8 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 
-import static com.pandora.server.tests.TaskFixture.at;
-import static com.pandora.server.tests.TaskFixture.createRequest;
+import static com.pandora.server.tests.TaskTest.TaskFixture.at;
+import static com.pandora.server.tests.TaskTest.TaskFixture.createRequest;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;

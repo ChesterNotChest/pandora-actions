@@ -1,6 +1,6 @@
 package com.pandora.server.services;
 
-import com.pandora.server.repositories.JournalRepository;
+import com.pandora.server.repositories.JournalRepository.JournalRepository;
 import com.pandora.server.requests.JournalView;
 import com.pandora.server.schema.Journal;
 import org.springframework.stereotype.Service;

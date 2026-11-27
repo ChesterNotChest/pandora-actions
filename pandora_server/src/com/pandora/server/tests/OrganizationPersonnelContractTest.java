@@ -26,7 +26,7 @@ class OrganizationPersonnelContractTest {
     UserRepository users; DepartmentRepository departments; TeamRepository teams;
     OrganizationWriteGuardRepository guard; UserLifecycleLockPort locks;
     OrganizationResourceRepairPort repair; SessionRevocation sessions; EntityManager em;
-    TaskTopOrderCleaner cleaner;
+    TaskTopOrderService cleaner;
     OrganizationPersonnelService service;
     Map<Long,User> people; Map<Integer,Department> ds; Map<Integer,Team> ts;
     UserFact admin = new UserFact(1L,Role.ADMIN);
@@ -34,7 +34,7 @@ class OrganizationPersonnelContractTest {
         users=mock(UserRepository.class); departments=mock(DepartmentRepository.class); teams=mock(TeamRepository.class);
         guard=mock(OrganizationWriteGuardRepository.class); locks=mock(UserLifecycleLockPort.class);
         repair=mock(OrganizationResourceRepairPort.class);sessions=mock(SessionRevocation.class);em=mock(EntityManager.class);
-        cleaner=mock(TaskTopOrderCleaner.class);
+        cleaner=mock(TaskTopOrderService.class);
         people=new HashMap<>();ds=new HashMap<>();ts=new HashMap<>();
         add(1,Position.ADMIN,null,null);add(2,Position.FOUNDER,null,null);add(3,Position.STAFF,null,null);
         ds.put(10,OrganizationFixtures.department(10,"A",null));ds.put(20,OrganizationFixtures.department(20,"B",null));

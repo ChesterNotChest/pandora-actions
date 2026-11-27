@@ -1,7 +1,7 @@
 package com.pandora.server.tests;
 
 import com.pandora.server.services.UserModule.UserFactsPort;
-import com.pandora.server.repositories.JournalRepository;
+import com.pandora.server.repositories.JournalRepository.JournalRepository;
 import com.pandora.server.repositories.RolePermissionRepository;
 import com.pandora.server.repositories.UserRepository.UserRepository;
 import com.pandora.server.requests.PageResult;
@@ -13,7 +13,7 @@ import com.pandora.server.services.JournalAccess;
 import com.pandora.server.services.JournalReader;
 import com.pandora.server.services.PermissionEvaluator.UserFact;
 import com.pandora.server.services.PermissionService;
-import com.pandora.server.services.TagProjection;
+import com.pandora.server.services.TagTargetModule.TagProjection;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 

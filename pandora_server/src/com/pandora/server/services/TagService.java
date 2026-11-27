@@ -6,8 +6,12 @@ import com.pandora.server.services.AdminAuditLogModule.AuditEvent;
 import com.pandora.server.services.AdminAuditLogModule.AuditSnapshot;
 import com.pandora.server.services.AdminAuditLogModule.AuditSnapshots;
 
-import com.pandora.server.repositories.TagRepository;
-import com.pandora.server.repositories.TagTargetRepository;
+import com.pandora.server.services.TagTargetModule.TargetAccess;
+
+import com.pandora.server.services.TaskModule.TaskReviewReopener;
+
+import com.pandora.server.repositories.TagRepository.TagRepository;
+import com.pandora.server.repositories.TagTargetRepository.TagTargetRepository;
 import com.pandora.server.requests.*;
 import com.pandora.server.schema.*;
 import org.springframework.beans.factory.annotation.Autowired;

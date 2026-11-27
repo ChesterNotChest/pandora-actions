@@ -2,7 +2,7 @@ package com.pandora.server.tests;
 
 import com.pandora.server.schema.Role;
 import com.pandora.server.services.PermissionEvaluator;
-import com.pandora.server.services.TaskActorFacts;
+import com.pandora.server.services.TaskModule.TaskActorFacts;
 
 import java.util.HashMap;
 import java.util.HashSet;
@@ -27,44 +27,44 @@ public final class FakeActorFacts implements TaskActorFacts {
     /**
      * 未登记的用户按“不存在”处理；默认仍按员工处理，避免改变既有测试身份语义。
      */
-    FakeActorFacts unknownUsersAreMissing() {
+    public FakeActorFacts unknownUsersAreMissing() {
         this.unknownUsersAreMissing = true;
         return this;
     }
 
-    FakeActorFacts admin(long userId) {
+    public FakeActorFacts admin(long userId) {
         return role(userId, Role.ADMIN);
     }
 
-    FakeActorFacts founder(long userId) {
+    public FakeActorFacts founder(long userId) {
         return role(userId, Role.FOUNDER);
     }
 
-    FakeActorFacts departmentHead(long userId) {
+    public FakeActorFacts departmentHead(long userId) {
         return role(userId, Role.DEPARTMENT_HEAD);
     }
 
-    FakeActorFacts teamLead(long userId) {
+    public FakeActorFacts teamLead(long userId) {
         return role(userId, Role.TEAM_LEAD);
     }
 
-    FakeActorFacts employee(long userId) {
+    public FakeActorFacts employee(long userId) {
         return role(userId, Role.EMPLOYEE);
     }
 
-    FakeActorFacts role(long userId, Role role) {
+    public FakeActorFacts role(long userId, Role role) {
         roles.put(userId, role);
         return this;
     }
 
     /** 移除一个已登记账号，用于模拟账号集合变化。 */
-    FakeActorFacts remove(long userId) {
+    public FakeActorFacts remove(long userId) {
         roles.remove(userId);
         return this;
     }
 
     /** 模拟职位更高但当前组织范围不允许审核某人的服务端判定。 */
-    FakeActorFacts denySuperior(long actorUserId, long otherUserId) {
+    public FakeActorFacts denySuperior(long actorUserId, long otherUserId) {
         deniedSuperiorPairs.computeIfAbsent(actorUserId, ignored -> new HashSet<>())
                 .add(otherUserId);
         return this;
@@ -76,7 +76,7 @@ public final class FakeActorFacts implements TaskActorFacts {
      * <p>审核判定只按职位层级，不应读取「实际有哪些账号」；创建、重提与关键内容重判
      * 一旦走到集合查询，测试会在这里直接失败。
      */
-    FakeActorFacts failOnActualAccountCollectionQuery() {
+    public FakeActorFacts failOnActualAccountCollectionQuery() {
         this.failOnActualAccountCollectionQuery = true;
         return this;
     }

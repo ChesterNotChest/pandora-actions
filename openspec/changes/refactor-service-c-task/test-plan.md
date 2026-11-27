@@ -1,6 +1,6 @@
 # Test Plan
 
-本change依据同步后的dev主规格做目录和职责归位，不新增业务Scenario；搬迁尚未实施，以下检查及回归须在搬迁后执行。已有测试类名、方法和输入保留，只适配实际包、构造器和接线，业务断言不弱化。
+本change依据同步后的dev主规格做目录和职责归位，不新增业务Scenario；测试文件已按设计表移动；以下检查及回归须在迁移和接线完成后执行。已有测试类名、方法和输入保留，只适配实际包、构造器和接线，业务断言不弱化。
 
 ## 本领域构建与回归
 
@@ -22,12 +22,13 @@
 ## 同步dev后须保留的回归定位
 
 - Test/check:
-  - [ ] pandora_server/src/com/pandora/server/tests/TaskApiTest.java::rootCreateAndDispatchRejectMissingOrNullDepartment
-  - [ ] pandora_server/src/com/pandora/server/tests/TaskApiTest.java::creatorAndResponsibleFiltersIntersectVisibleScope
-  - [ ] pandora_server/src/com/pandora/server/tests/TaskSearchSqliteTest.java::allDaySpanningWholeQuerySharesFilterCountAndPagination
-  - [ ] pandora_server/src/com/pandora/server/tests/TaskServiceTest.java::forbiddenIsDistinctFromMissingAndLeaksNothing
+  - [ ] pandora_server/src/com/pandora/server/tests/TaskTest/TaskApiTest.java::rootCreateAndDispatchRejectMissingOrNullDepartment
+  - [ ] pandora_server/src/com/pandora/server/tests/TaskTest/TaskApiTest.java::creatorAndResponsibleFiltersIntersectVisibleScope
+  - [ ] pandora_server/src/com/pandora/server/tests/TaskTest/TaskApiTest.java::identityFiltersDoNotGrantVisibility
+  - [ ] pandora_server/src/com/pandora/server/tests/TaskTest/TaskSearchSqliteTest.java::allDaySpanningWholeQuerySharesFilterCountAndPagination
+  - [ ] pandora_server/src/com/pandora/server/tests/TaskTest/TaskServiceTest.java::forbiddenIsDistinctFromMissingAndLeaksNothing
 - Assertion scope: 根用户创建及派发必须选择部门，创建人/负责人筛选与可见范围取交集，全天任务跨查询窗口仍正确计数分页；多个无权任务返回一致且无名称泄露的错误。
-- Coverage note: 此处使用当前实际源路径；实施后按design.md的逐文件目标更新定位并执行，原方法及其新补输入一并搬移。跨分工用例保留原唯一文件归属，不复制或拆分。
+- Coverage note: 此处使用按 design.md 迁移后的实际源路径；原方法及其新补输入一并搬移。跨分工用例保留原唯一文件归属，不复制或拆分。
 
 ## Agent 完成检查
 

@@ -2,9 +2,9 @@ package com.pandora.server.tests.NotificationTest;
 
 import com.pandora.server.services.UserModule.UserFactsPort;
 import com.pandora.server.repositories.CommentRepository.CommentRepository;
-import com.pandora.server.repositories.JournalRepository;
-import com.pandora.server.repositories.TaskRepository;
-import com.pandora.server.repositories.TaskUserRepository;
+import com.pandora.server.repositories.JournalRepository.JournalRepository;
+import com.pandora.server.repositories.TaskRepository.TaskRepository;
+import com.pandora.server.repositories.TaskUserRepository.TaskUserRepository;
 import com.pandora.server.schema.Notification;
 import com.pandora.server.schema.NotificationEventType;
 import com.pandora.server.schema.Role;
@@ -13,8 +13,8 @@ import com.pandora.server.schema.Task;
 import com.pandora.server.schema.TaskUser;
 import com.pandora.server.services.NotificationModule.NotificationDeliveryRules;
 import com.pandora.server.services.PermissionEvaluator.UserFact;
-import com.pandora.server.services.TaskPermission;
-import com.pandora.server.services.TargetAccess;
+import com.pandora.server.services.TaskModule.TaskPermission;
+import com.pandora.server.services.TagTargetModule.TargetAccess;
 import org.junit.jupiter.api.Test;
 import org.springframework.test.util.ReflectionTestUtils;
 

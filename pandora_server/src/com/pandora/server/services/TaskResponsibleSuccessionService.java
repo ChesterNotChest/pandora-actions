@@ -1,6 +1,14 @@
 package com.pandora.server.services;
 
-import com.pandora.server.repositories.TaskRepository;
+import com.pandora.server.services.TaskHistoryModule.TaskVersionRecorder;
+
+import com.pandora.server.services.TaskModule.TaskWriteDepartmentLock;
+
+import com.pandora.server.services.TaskModule.TaskResponsibleSuccession;
+
+import com.pandora.server.services.TaskModule.TaskOrganizationFacts;
+
+import com.pandora.server.repositories.TaskRepository.TaskRepository;
 import com.pandora.server.requests.TaskAccessSnapshot;
 import com.pandora.server.schema.AuditAction;
 import com.pandora.server.schema.TaskStatus;

@@ -1,6 +1,10 @@
 package com.pandora.server.services;
 import com.pandora.server.services.UserModule.UserFactsPort;
 
+import com.pandora.server.services.TagTargetModule.TagProjection;
+
+import com.pandora.server.repositories.JournalRepository.JournalRepository;
+
 import com.pandora.server.repositories.*;
 
 

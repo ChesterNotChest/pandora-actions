@@ -19,7 +19,7 @@ import java.util.Set;
  * 「团队属于部门 100」这样的说法表达场景，不携带任何业务规则。职位与权限矩阵
  * 不在此替身里。
  */
-final class FakeOrganizationFacts implements OrganizationFacts {
+public final class FakeOrganizationFacts implements OrganizationFacts {
 
     private final Set<Long> users = new LinkedHashSet<>();
     private final Map<Long, Role> roles = new LinkedHashMap<>();
@@ -27,29 +27,29 @@ final class FakeOrganizationFacts implements OrganizationFacts {
     private final Map<Integer, TeamSpec> teams = new LinkedHashMap<>();
     private final Map<Integer, Long> departmentLeaders = new LinkedHashMap<>();
 
-    FakeOrganizationFacts user(long userId) {
+    public FakeOrganizationFacts user(long userId) {
         return role(userId, Role.EMPLOYEE);
     }
 
-    FakeOrganizationFacts role(long userId, Role role) {
+    public FakeOrganizationFacts role(long userId, Role role) {
         users.add(userId);
         roles.put(userId, role);
         return this;
     }
 
-    FakeOrganizationFacts memberOfDepartment(long userId, int departmentId) {
+    public FakeOrganizationFacts memberOfDepartment(long userId, int departmentId) {
         users.add(userId);
         roles.putIfAbsent(userId, Role.EMPLOYEE);
         userDepartments.computeIfAbsent(userId, key -> new ArrayList<>()).add(departmentId);
         return this;
     }
 
-    FakeOrganizationFacts department(int departmentId, long leaderId) {
+    public FakeOrganizationFacts department(int departmentId, long leaderId) {
         departmentLeaders.put(departmentId, leaderId);
         return this;
     }
 
-    FakeOrganizationFacts team(int teamId, long ownerId, Integer departmentId) {
+    public FakeOrganizationFacts team(int teamId, long ownerId, Integer departmentId) {
         teams.put(teamId, new TeamSpec(ownerId, departmentId));
         return this;
     }

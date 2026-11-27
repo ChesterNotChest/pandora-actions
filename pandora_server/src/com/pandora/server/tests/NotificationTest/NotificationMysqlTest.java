@@ -2,11 +2,11 @@ package com.pandora.server.tests.NotificationTest;
 import com.pandora.server.repositories.NotificationRepository.NotificationUserRepository;
 
 import com.pandora.server.tests.ModuleTestConfiguration;
-import com.pandora.server.tests.TaskFixture;
+import com.pandora.server.tests.TaskTest.TaskFixture;
 import com.pandora.server.tests.TestDatabaseFixtures;
 
 
-import com.pandora.server.repositories.TaskRepository;
+import com.pandora.server.repositories.TaskRepository.TaskRepository;
 import com.pandora.server.requests.TaskCreateRequest;
 import com.pandora.server.requests.TaskReviewRequest.ReviewDecision;
 import com.pandora.server.schema.*;

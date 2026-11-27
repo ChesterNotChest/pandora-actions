@@ -38,7 +38,7 @@ import com.pandora.server.services.PermissionEvaluator;
 import com.pandora.server.services.PermissionEvaluator.ResourceFacts;
 import com.pandora.server.services.PermissionEvaluator.UserFact;
 import com.pandora.server.services.PermissionService;
-import com.pandora.server.services.TaskVersionRecorder;
+import com.pandora.server.services.TaskHistoryModule.TaskVersionRecorder;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.test.util.ReflectionTestUtils;

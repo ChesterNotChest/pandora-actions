@@ -1,5 +1,11 @@
 package com.pandora.server.tests;
 
+import com.pandora.server.tests.TaskUserTest.FakeTaskUserRepository;
+
+import com.pandora.server.tests.TaskTest.FakeTaskRepository;
+
+import com.pandora.server.tests.TaskTest.FakeTaskOrganizationFacts;
+
 import com.pandora.server.schema.PermissionCriterion;
 import com.pandora.server.schema.PermissionOperation;
 import com.pandora.server.schema.PermissionResource;
@@ -11,8 +17,8 @@ import com.pandora.server.services.PermissionEvaluator;
 import com.pandora.server.services.PermissionEvaluator.ResourceFacts;
 import com.pandora.server.services.PermissionEvaluator.UserFact;
 import com.pandora.server.services.PermissionRule;
-import com.pandora.server.services.TaskPermission;
-import com.pandora.server.services.TaskReviewerResolver;
+import com.pandora.server.services.TaskModule.TaskPermission;
+import com.pandora.server.services.TaskModule.TaskReviewerResolver;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 

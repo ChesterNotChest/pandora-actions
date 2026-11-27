@@ -1,9 +1,10 @@
 package com.pandora.server.tests;
 
-
-import com.pandora.server.services.UserModule.UserFacts;
-import com.pandora.server.adapters.TaskOrganizationJdbcAdapter;
+import com.pandora.server.tests.TaskUserTest.FakeTaskUserRepository;
+import com.pandora.server.tests.TaskTest.FakeTaskRepository;
+import com.pandora.server.repositories.TaskRepository.TaskOrganizationJdbcAdapter;
 import com.pandora.server.services.UserModule.UserFactsAdapter;
+import com.pandora.server.services.UserModule.UserFacts;
 import com.pandora.server.repositories.RolePermissionRepository;
 import com.pandora.server.repositories.UserRepository.UserRepository;
 import com.pandora.server.requests.TaskSummaryResponse;
@@ -16,9 +17,9 @@ import com.pandora.server.services.OrganizationHierarchy;
 import com.pandora.server.services.PermissionEvaluator.ResourceFacts;
 import com.pandora.server.services.PermissionEvaluator.UserFact;
 import com.pandora.server.services.PermissionService;
-import com.pandora.server.services.TaskOrganizationFacts;
-import com.pandora.server.services.TaskPermission;
-import com.pandora.server.services.TaskReviewerResolver;
+import com.pandora.server.services.TaskModule.TaskOrganizationFacts;
+import com.pandora.server.services.TaskModule.TaskPermission;
+import com.pandora.server.services.TaskModule.TaskReviewerResolver;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
