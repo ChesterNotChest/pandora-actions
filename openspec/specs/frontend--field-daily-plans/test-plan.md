@@ -206,13 +206,13 @@ Spec: [spec.md](spec.md)
 ### Requirement: 加载、失败与刷新
 
 #### Scenario: 首次加载不闪整页
-
 - Test/check:
   - [X] pandora_actions/test/field/daily_plans/daily_plans_calendar_test.dart::加载状态文案使用每日事项且不出现任务
   - [X] pandora_actions/test/field/home/home_layout_smoke_test.dart::smoke home renders top summary and daily calendar
   - [X] pandora_actions/test/field/home/home_loading_snapshot_test.dart::首次读取较慢时首页摘要与月历网格仍可见且不整页加载
-- Assertion scope: 读取挂起时每日事项区域显示轻量状态，状态文本包含「每日事项」且不出现「任务」；就绪首页同时存在公司摘要、`每日事项` 标题和 `DailyPlansKeys.calendar` 月历，不出现旧板块。慢读取用例在同一挂起帧断言 `HomeSummaryStrip`、问候头、通知入口、`事件纪`/`任务看板`、每日事项卡、`CalendarKeys.monthGrid` 与「正在读取本月每日事项…」同时存在；唯一的 `CircularProgressIndicator` 位于每日事项状态层内，证明没有整页 loading 替换。
-- Coverage note: 未做像素截图或整页路由级 loading 动画比对；以同帧 widget 可见性和进度指示器归属证明首页不闪整页。
+  - [X] flutter test test/field/home/home_loading_snapshot_test.dart test/field/daily_plans
+- Assertion scope: 首次读取及刷新无加载浮层、完整快照和+n保持；失败重试、领域文案及在途写入协调按原断言保留。
+- Coverage note: 原套件已有网格、快照与失败输入；加载文案预期按本轮决策更新。
 
 #### Scenario: 刷新失败保留旧内容
 
@@ -222,13 +222,13 @@ Spec: [spec.md](spec.md)
 - Assertion scope: 刷新失败保留旧条目与完整快照，显示每日事项失败说明；旧条目可打开编辑器，重试重新读取并恢复。
 
 #### Scenario: 刷新中保留旧快照
-
 - Test/check:
   - [X] pandora_actions/test/field/daily_plans/daily_plans_controller_test.dart::刷新中保留完整快照并只标记refreshing
   - [X] pandora_actions/test/field/daily_plans/daily_plans_calendar_test.dart::刷新状态文案使用每日事项且不出现任务
   - [X] pandora_actions/test/field/home/home_loading_snapshot_test.dart::刷新进行中保留旧条目与+n且首页摘要月历仍可见
-- Assertion scope: 刷新挂起时 controller 的 `phase` 为 `refreshing`，`currentPlans` 仍是旧条目；页面显示「正在刷新本月每日事项…」且不出现「任务」文案。首页刷新挂起帧同时断言旧 bar 1/2、`+1` 和隐藏的 bar 3 不出现，`HomeSummaryStrip`、问候头、通知入口、每日事项卡和 `CalendarKeys.monthGrid` 仍在；唯一进度指示器位于每日事项状态层。刷新完成后状态层消失且旧 bar/`+1` 仍可读。
-- Coverage note: 未做像素截图；以刷新挂起帧的旧内容与首页骨架同帧存在证明没有整页 loading 或旧快照清空。
+  - [X] flutter test test/field/home/home_loading_snapshot_test.dart test/field/daily_plans
+- Assertion scope: 首次读取及刷新无加载浮层、完整快照和+n保持；失败重试、领域文案及在途写入协调按原断言保留。
+- Coverage note: 原套件已有网格、快照与失败输入；加载文案预期按本轮决策更新。
 
 #### Scenario: 同账号刷新不取消在途PATCH
 
@@ -249,14 +249,14 @@ Spec: [spec.md](spec.md)
 - Assertion scope: DELETE 挂起时发起同账号刷新，DELETE 仍完成；仍包含旧条目的 GET 不恢复删除结果，最终源日为空且 `currentPlans` 为空。
 
 #### Scenario: 状态文案使用每日事项
-
 - Test/check:
   - [X] pandora_actions/test/field/daily_plans/daily_plans_calendar_test.dart::加载状态文案使用每日事项且不出现任务
   - [X] pandora_actions/test/field/daily_plans/daily_plans_calendar_test.dart::刷新状态文案使用每日事项且不出现任务
   - [X] pandora_actions/test/field/daily_plans/daily_plans_calendar_test.dart::失败态显示每日事项文案和重试且不出现任务
   - [X] pandora_actions/test/field/daily_plans/daily_plans_calendar_test.dart::无权限状态文案使用每日事项且不出现任务
-- Assertion scope: 加载、刷新、网络失败和无权限状态文案均标明每日事项且不出现任务；失败状态提供重试。
-- Coverage note: 测试范围为每日事项区域。
+  - [X] flutter test test/field/home/home_loading_snapshot_test.dart test/field/daily_plans
+- Assertion scope: 首次读取及刷新无加载浮层、完整快照和+n保持；失败重试、领域文案及在途写入协调按原断言保留。
+- Coverage note: 原套件已有网格、快照与失败输入；加载文案预期按本轮决策更新。
 
 #### Scenario: 空态、断网与无权限可区分
 

@@ -716,3 +716,23 @@ Spec: [spec.md](spec.md)
 - Test/check:
   - [X] pandora_actions/test/field/task_detail/task_detail_controller_test.dart::已完成任务保留读取的负责人且不发送维护请求
 - Assertion scope: 已完成负责人沿用服务端只读值，页面不发编辑或关系写入。
+
+### Requirement: 身份双卡与标签动作紧凑布局
+
+#### Scenario: 身份卡位于关联人上方
+- Test/check:
+  - [X] pandora_actions/test/field/task_detail/task_detail_page_test.dart::identity cards precede assignees
+- Assertion scope: 两种身份、左右顺序、关联人之前、窄屏长姓名及无转交入口。
+
+#### Scenario: 标签与可用动作同卡
+- Test/check:
+  - [X] pandora_actions/test/field/task_detail/task_detail_page_test.dart::tags and available actions share one card
+  - [X] pandora_actions/test/field/task_detail/task_detail_page_test.dart::一般编辑也以日期选择器修改起止日期，提交走一般编辑而非审核动作
+  - [X] pandora_actions/test/field/task_detail/task_detail_page_test.dart::确认对话框：取消不产生请求；确认后待验收且不记录完成时间
+  - [X] pandora_actions/test/field/task_detail/task_detail_annotation_flow_test.dart::连续添加两个标签只调用标记接口，首标签着色并按服务端状态呈现
+- Assertion scope: 标签和按钮同卡，无操作标题；原编辑、验收和标签独立保存路径保持。
+
+#### Scenario: 只读任务保留标签且没有空操作区
+- Test/check:
+  - [X] pandora_actions/test/field/task_detail/task_detail_page_test.dart::read-only task retains tags without action placeholders
+- Assertion scope: 只读身份及标签保留，编辑、验收、转交及标签写入均无入口，没有空操作区。
