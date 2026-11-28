@@ -139,6 +139,23 @@ public class TaskController {
         return ApiResponse.ok(taskService.terminate(actorId(token), taskId));
     }
 
+    public record HandoverSubmission(@jakarta.validation.constraints.NotNull Long targetResponsibleUserId,
+                                     @jakarta.validation.constraints.NotBlank String idempotencyKey) {}
+    public record HandoverReview(@jakarta.validation.constraints.NotNull TaskReviewRequest.ReviewDecision decision,
+                                 Long requestNotificationId) {}
+    @PostMapping("/{taskId}/handover-requests")
+    public ApiResponse<TaskDetailResponse> requestHandover(
+            @RequestHeader(name = AUTHORIZATION_HEADER, required = false) String token,
+            @PathVariable long taskId, @Valid @RequestBody HandoverSubmission request) {
+        return ApiResponse.ok(taskService.requestHandover(actorId(token), taskId, request.targetResponsibleUserId(), request.idempotencyKey()));
+    }
+    @PostMapping("/{taskId}/handover-requests/{requestId}/review")
+    public ApiResponse<TaskDetailResponse> reviewHandover(
+            @RequestHeader(name = AUTHORIZATION_HEADER, required = false) String token,
+            @PathVariable long taskId, @PathVariable long requestId, @Valid @RequestBody HandoverReview request) {
+        return ApiResponse.ok(taskService.reviewHandover(actorId(token), taskId, requestId,
+                request.decision() == TaskReviewRequest.ReviewDecision.ACCEPT, request.requestNotificationId()));
+    }
     private long actorId(String token) {
         return permissions.currentActor(token).id();
     }

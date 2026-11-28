@@ -29,6 +29,9 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class TaskResponsibleSuccessionService implements TaskResponsibleSuccession {
 
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private com.pandora.server.repositories.TaskRepository.TaskHandoverRepository handovers;
     private final TaskRepository tasks;
     private final TaskOrganizationFacts facts;
     private final OrganizationHierarchy hierarchy;
@@ -50,6 +53,9 @@ public class TaskResponsibleSuccessionService implements TaskResponsibleSuccessi
     @Override
     @Transactional(isolation = Isolation.READ_COMMITTED)
     public Result succeedIfInvalid(long taskId, long triggerActorId) {
+        if (!writeLock.tryPrepareTaskWrite(taskId, java.util.List.of())) {
+            return Result.skipped(taskId, null);
+        }
         if (!writeLock.tryLockTaskForWrite(taskId)) {
             return Result.skipped(taskId, null);
         }
@@ -88,6 +94,7 @@ public class TaskResponsibleSuccessionService implements TaskResponsibleSuccessi
             throw ApiException.stateConflict("任务负责人已被其他事务改变，顺延未生效");
         }
         // 负责人已实际变化；同事务只追加一条不可变版本。版本失败会回滚上面的更新。
+        if (handovers != null) handovers.lockPendingByTaskId(taskId).ifPresent(h -> h.invalidate(java.time.Instant.now()));
         versions.record(triggerActorId, AuditAction.TASK_RESPONSIBLE_SUCCESSION, taskId, null);
         return Result.changed(taskId, snapshot.responsibleUserId(), successor);
     }

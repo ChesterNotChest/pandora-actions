@@ -229,6 +229,10 @@ public class TaskUserOperations {
         return List.copyOf(affected);
     }
 
+    public List<Long> usersForReplacementLock(long taskId, List<Long> userIds) {
+        return affectedUserIds(taskId, userIds);
+    }
+
     /**
      * 供任务创建入口在<b>同一事务</b>内调用：权限已由创建入口核验。
      *
