@@ -367,6 +367,8 @@ public class AuditTrailMysqlTest {
         assertEvent(AuditAction.TEAM_DISABLE, team.teamId(), admin.id());
         Map<String, Object> member = event(AuditAction.USER_UPDATE, employee.id());
         assertEquals(employee.id(), ((Number) member.get("target_id")).longValue());
+        assertTrue(jdbc.queryForObject("select count(*) from business_audit_log where action_code='USER_UPDATE' and target_id=? and JSON_EXTRACT(after_json,'$.departmentId')=?", Long.class, employee.id(), dept.deptId()) > 0);
+        assertTrue(jdbc.queryForObject("select count(*) from business_audit_log where action_code='USER_UPDATE' and target_id=? and JSON_EXTRACT(after_json,'$.teamId')=?", Long.class, employee.id(), team.teamId()) > 0);
 
         var first = goalService.create(admin, "目标一-" + unique.incrementAndGet());
         goalService.edit(admin, first.id(), "目标一改-" + unique.incrementAndGet());
@@ -417,6 +419,11 @@ public class AuditTrailMysqlTest {
         assertEvent(AuditAction.TASK_REVIEW, rejected.id(), head.id());
         assertEvent(AuditAction.TASK_RESUBMIT, rejected.id(), employee.id());
         assertEvent(AuditAction.PERSONAL_TOP_TASKS_UPDATE, employee.id(), employee.id());
+        String snapshot = event(AuditAction.TASK_CREATE, task.id()).get("after_json").toString();
+        assertTrue(snapshot.contains("审计任务"));
+        assertFalse(snapshot.contains("详情"));
+        assertFalse(snapshot.contains("assigneeIds"));
+        assertTrue(snapshot.length() <= 8192);
     }
 
     @Test void journalActionsUseCreateUpdateBackfill() {
@@ -438,6 +445,11 @@ public class AuditTrailMysqlTest {
         assertEvent(AuditAction.JOURNAL_BACKFILL, beforeYesterday, employee.id());
         assertEquals(0, count(AuditAction.TAG_TARGET_ADD, created),
                 "初始标签不额外拆成标签关系事件");
+        String journalSnapshot = event(AuditAction.JOURNAL_CREATE, created).get("after_json").toString();
+        assertTrue(journalSnapshot.contains(today.toString()));
+        assertTrue(journalSnapshot.contains("contentSummary"));
+        assertFalse(journalSnapshot.contains("今天原文"));
+        assertTrue(journalSnapshot.length() <= 8192);
     }
 
     @Test void tagAndCommentActionsUseRelatedTargets() {
@@ -467,6 +479,13 @@ public class AuditTrailMysqlTest {
                 comment.commentId());
         assertEquals("JOURNAL", commentCreate.get("related_type"));
         assertEquals(journal, ((Number) commentCreate.get("related_id")).longValue());
+        String tagSnapshot = event(AuditAction.TAG_CREATE, tag.tagId()).get("after_json").toString();
+        assertTrue(tagSnapshot.contains("关系标签"));
+        assertTrue(tagSnapshot.length() <= 8192);
+        String commentSnapshot = commentCreate.get("after_json").toString();
+        assertTrue(commentSnapshot.contains("contentSummary"));
+        assertFalse(commentSnapshot.contains("评论正文"));
+        assertTrue(commentSnapshot.length() <= 8192);
     }
 
     // 方法名保留已审 test-plan 的 locator；断言语义已按新合同改为“失败必须落库”。

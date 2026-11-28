@@ -573,7 +573,7 @@
 
 - Test/check:
   - [ ] pandora_server/src/com/pandora/server/tests/TaskTest/TaskResponsibilityHandoverMysqlTest.java::提名人与审核人不是权限旁路
-- Assertion scope: 越权返回 FORBIDDEN，非法候选返回 VALIDATION_FAILED；不写任务、申请、版本或通知，旧创建人和管理员身份不额外放行
+- Assertion scope: 越权返回 FORBIDDEN；离职、无部门或其他部门人员（包括上级）作为目标返回 VALIDATION_FAILED；上述拒绝请求不写任务、申请、版本或通知，旧创建人和管理员身份不额外放行；同部门在职人员可合法申请并产生待审申请
 - Coverage note: 计划新增测试及对应断言，当前尚未实现。
 
 #### Scenario: 申请资格与审核人重判
@@ -802,7 +802,7 @@
 
 - Test/check:
   - [ ] pandora_actions/test/field/notifications/notification_handover_test.dart::新审核人看到既有事件
-- Assertion scope: 下一次请求通知列表时出现对应开放请求事件，新关系的已读为空、处理状态按原事件真实展示；不出现重复条目，已存在关系的读态不重置
+- Assertion scope: 负责人未变时新审核人可见开放审核/验收/交接请求；负责人顺延时仅仍开放的内容审核/验收请求可补投，旧交接申请失效；新关系已读为空、处理状态按原事件真实展示，不重复条目或重置既有读态
 - Coverage note: 计划新增测试及对应断言，当前尚未实现。
 
 #### Scenario: 刷新不重置已读
@@ -826,7 +826,7 @@
   - [ ] pandora_server/src/com/pandora/server/tests/OrganizationTaskNotificationSqliteTest.java::departureCrossDepartmentSuccessionUsesDepartmentLeader
   - [ ] pandora_server/src/com/pandora/server/tests/NotificationTest/NotificationCorrectionServiceTest.java::taskLevelRefreshRebuildsOnlyOpenRequestRelations
   - [ ] pandora_actions/test/field/notifications/notification_list_state_test.dart::请求刷新只显示当前集合并保留结果读态
-- Assertion scope: 列表按刷新后的当前审核人显示可处理请求，已读与历史处理状态保留；旧负责人/旧审核人不出现处理入口
+- Assertion scope: 列表按当前审核人显示仍开放的内容审核/验收请求；原负责人交接申请失效并退出列表与处理入口、不补投；已读与历史处理状态保留，旧负责人/旧审核人不出现处理入口
 - Coverage note: 复用原场景测试定位，待核对断言及本变更的交接隔离。
 
 #### Scenario: 归档不补投
@@ -884,7 +884,7 @@
 
 - Test/check:
   - [ ] pandora_actions/test/field/task_detail/task_detail_handover_test.dart::提交后仍显示原负责人
-- Assertion scope: 负责人卡仍显示 A，显示等待审核和目标 X，内容审核/验收状态不变，不本地赋予 X 权限
+- Assertion scope: 负责人卡仍显示 A 且包含交接按钮；等待审核和目标 X 嵌入现有状态区域，无箭头或独立卡片；内容审核/验收状态不变，不本地赋予 X 权限
 - Coverage note: 计划新增测试及对应断言，当前尚未实现。
 
 #### Scenario: 拒绝后正常继续任务
@@ -905,7 +905,7 @@
 
 - Test/check:
   - [ ] pandora_actions/test/field/task_detail/task_detail_handover_test.dart::只读任务和非法候选
-- Assertion scope: 前者不显示申请交接入口，后者显示后端业务错误且不改变负责人；长姓名、窄屏和重复点击仍可正常完成选择和确认
+- Assertion scope: 前者不显示申请交接入口；选择器仅列任务所属部门在职人员，目标失效时显示后端业务错误且不改变负责人；长姓名、窄屏和重复点击仍可正常完成选择和确认
 - Coverage note: 计划新增测试及对应断言，当前尚未实现。
 
 #### Scenario: 当前审核人在任务详情处理交接

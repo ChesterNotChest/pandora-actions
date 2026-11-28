@@ -261,6 +261,20 @@ public class TaskReviewTest {
     }
 
     @Test
+    @DisplayName("待审核任务实际编辑时当前审核人为本人则即时通过")
+    void pendingEditByCurrentSelfReviewerImmediatelyApproves() {
+        long id = 98001L;
+        fixture.repository.seed(id, 创始人, TaskStatus.PENDING_REVIEW,
+                at(1), at(5), at(1), null);
+        assertEquals(创始人, fixture.taskPermission.currentReviewer(
+                fixture.repository.findById(id).orElseThrow()).orElseThrow());
+        var updated = fixture.service.edit(创始人, id,
+                editRequest("自审实际修改", at(2), at(6)));
+        assertEquals(TaskStatus.IN_PROGRESS, updated.task().status());
+        assertEquals("自审实际修改", updated.task().name());
+    }
+
+    @Test
     @DisplayName("一般编辑不改写已驳回状态：驳回后须走重新提交入口")
     // 修改输入：改本方法 review(队长, id, REJECT) 的决定和 edit(员工, id, editRequest("改了但没重提", at(2), at(7))) 的名称/起止。
     // id 由 pendingTaskOfEmployee 创建；驳回后再编辑，改状态操作会改变前提。
@@ -283,6 +297,17 @@ public class TaskReviewTest {
         TaskSubmissionResponse after = fixture.service.edit(员工, id, editRequest("改了名称", at(2), at(6)));
 
         assertEquals(TaskStatus.PENDING_REVIEW, after.task().status(), "按当前负责人与当前审核人重新判定");
+    }
+
+    @Test
+    @DisplayName("当前审核人为本人时实际关联变更即时通过")
+    void associationChangeBySelfReviewerStaysInProgress() {
+        long id = fixture.service.create(创始人,
+                createRequest("自审关联", at(1), at(5), List.of(员工), 10)).task().id();
+        assertEquals(TaskStatus.IN_PROGRESS, fixture.service.detail(创始人, id).status());
+        var after = fixture.service.replaceAssignees(创始人, id, List.of(老总));
+        assertEquals(TaskStatus.IN_PROGRESS, after.status());
+        assertEquals(List.of(老总), after.assigneeIds());
     }
 
     @Test

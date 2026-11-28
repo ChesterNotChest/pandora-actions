@@ -94,7 +94,9 @@ import com.pandora.server.services.UserDepartmentModule.OrganizationPersonnelOpe
 @Import(OrganizationTaskNotificationSqliteTest.Beans.class)
 @Sql(statements = {
         "DROP TABLE IF EXISTS notification_user",
+        "DROP TABLE IF EXISTS organization_write_guard",
         "DROP TABLE IF EXISTS notification",
+        "DROP TABLE IF EXISTS task_handover_request",
         "DROP TABLE IF EXISTS comment",
         "DROP TABLE IF EXISTS task_version",
         "DROP TABLE IF EXISTS task_user",
@@ -105,6 +107,8 @@ import com.pandora.server.services.UserDepartmentModule.OrganizationPersonnelOpe
         "DROP TABLE IF EXISTS department",
         "DROP TABLE IF EXISTS app_user",
         "DROP TABLE IF EXISTS journal",
+        "CREATE TABLE organization_write_guard (id INTEGER PRIMARY KEY)",
+        "INSERT INTO organization_write_guard (id) VALUES (1)",
         "CREATE TABLE app_user (user_id INTEGER PRIMARY KEY AUTOINCREMENT, real_name TEXT, username TEXT, "
                 + "password_hash TEXT NOT NULL DEFAULT 'x', position_name TEXT NOT NULL DEFAULT '员工', "
                 + "department_id INTEGER, team_id INTEGER, id_card TEXT, email TEXT, birthday DATE, "
@@ -134,11 +138,14 @@ import com.pandora.server.services.UserDepartmentModule.OrganizationPersonnelOpe
         "CREATE TABLE tag_target (id INTEGER PRIMARY KEY AUTOINCREMENT, tag_id BIGINT NOT NULL, "
                 + "target_type TEXT NOT NULL, target_id BIGINT NOT NULL, selection_order BIGINT NOT NULL, "
                 + "disabled BOOLEAN NOT NULL DEFAULT 0)",
+        "CREATE TABLE task_handover_request (id INTEGER PRIMARY KEY AUTOINCREMENT, task_id BIGINT NOT NULL, "
+                + "applicant_id BIGINT NOT NULL, target_responsible_user_id BIGINT NOT NULL, idempotency_key TEXT NOT NULL, "
+                + "status TEXT NOT NULL, notification_id BIGINT, reviewer_id BIGINT, created_at TIMESTAMP NOT NULL, decided_at TIMESTAMP)",
         "CREATE TABLE notification (id INTEGER PRIMARY KEY AUTOINCREMENT, event_type TEXT NOT NULL, "
                 + "target_id BIGINT NOT NULL, target_type TEXT NOT NULL, occurred_at TIMESTAMP NOT NULL, "
                 + "actor_id BIGINT NOT NULL, actor_name_snapshot TEXT NOT NULL, title TEXT NOT NULL, "
                 + "body_summary TEXT NOT NULL, target_name_snapshot TEXT NOT NULL, task_revision BIGINT NOT NULL, "
-                + "request_notification_id BIGINT, comment_id BIGINT, resolution_state TEXT NOT NULL, "
+                + "request_notification_id BIGINT, handover_request_id BIGINT, comment_id BIGINT, resolution_state TEXT NOT NULL, "
                 + "processed_by BIGINT, processor_name_snapshot TEXT, processed_at TIMESTAMP, "
                 + "resolution_reason TEXT, created_at TIMESTAMP NOT NULL, "
                 + "UNIQUE (target_type, target_id, task_revision, event_type))",
@@ -181,6 +188,7 @@ public class OrganizationTaskNotificationSqliteTest {
     @Autowired JdbcTemplate jdbc;
     @Autowired EntityManager em;
     @Autowired PlatformTransactionManager tx;
+    @Autowired OrganizationFactCorrectionService correction;
 
     User founder;
     User admin;
@@ -202,7 +210,7 @@ public class OrganizationTaskNotificationSqliteTest {
 
     @BeforeEach
     void resetAndSeed() {
-        for (String table : List.of("notification_user", "notification", "comment", "task_version",
+        for (String table : List.of("notification_user", "notification", "task_handover_request", "comment", "task_version",
                 "task_user", "task", "team", "department", "app_user", "journal")) {
             jdbc.execute("delete from " + table);
         }
@@ -274,6 +282,21 @@ public class OrganizationTaskNotificationSqliteTest {
     }
 
     @Test
+    @DisplayName("SQLite：未完成责任阻止离职和跨部门调动，已完成责任不阻止")
+    void unfinishedResponsibilitiesBlockPersonnelChanges() {
+        assertThrows(com.pandora.server.services.shared.BusinessException.class,
+                () -> personnel.disable(adminFact(), employeeA.getId()));
+        assertThrows(com.pandora.server.services.shared.BusinessException.class,
+                () -> personnel.assignDepartment(founderFact(), employeeA.getId(), deptB.getDeptId()));
+        assertTrue(users.findById(employeeA.getId()).orElseThrow().isActive());
+        assertEquals(employeeA.getId(), tasks.findById(openTask.getId()).orElseThrow().getResponsibleUserId());
+        jdbc.update("update task set status = 'CLOSED' where responsible_user_id = ?", employeeA.getId());
+        em.clear();
+        personnel.disable(adminFact(), employeeA.getId());
+        assertFalse(users.findById(employeeA.getId()).orElseThrow().isActive());
+    }
+
+    @Test
     @DisplayName("SQLite 真实事务：同部门换组后开放请求收件人切到新组长，任务负责人与结果历史不变")
     void sameDepartmentTeamChangeMovesOpenRequestReviewer() {
         User newLead = user("newLead", "新组长", Position.STAFF, deptA.getDeptId(), teamA.getTeamId(),
@@ -317,7 +340,10 @@ public class OrganizationTaskNotificationSqliteTest {
         long revisionBefore = openTask.getNotificationRevision();
         long requestBefore = openTask.getActiveRequestNotificationId();
 
-        personnel.assignDepartment(founderFact(), employeeA.getId(), deptB.getDeptId());
+        new TransactionTemplate(tx).executeWithoutResult(s -> {
+            jdbc.update("update app_user set department_id=?, team_id=null where user_id=?", deptB.getDeptId(), employeeA.getId());
+            em.clear(); correction.userFactChanged(employeeA.getId(), founder.getId());
+        });
 
         Task succeeded = tasks.findById(openTask.getId()).orElseThrow();
         assertEquals(deptHeadA.getId(), succeeded.getResponsibleUserId(), "跨部门失效后顺延到任务部门负责人");
@@ -350,7 +376,10 @@ public class OrganizationTaskNotificationSqliteTest {
         personnel.clearDepartmentLeader(founderFact(), deptA.getDeptId());
         long versionsBefore = taskVersionCount(openTask.getId());
 
-        personnel.clearDepartment(founderFact(), employeeA.getId());
+        new TransactionTemplate(tx).executeWithoutResult(s -> {
+            jdbc.update("update app_user set department_id=null, team_id=null where user_id=?", employeeA.getId());
+            em.clear(); correction.userFactChanged(employeeA.getId(), founder.getId());
+        });
 
         Task succeeded = tasks.findById(openTask.getId()).orElseThrow();
         assertEquals(founder.getId(), succeeded.getResponsibleUserId(), "部门负责人空缺时创始人兜底");
@@ -367,7 +396,10 @@ public class OrganizationTaskNotificationSqliteTest {
     @Test
     @DisplayName("SQLite 真实事务：离职复职回池、团队删除与已完成任务边界")
     void departureRestorePoolTeamDisableAndCompletedBoundary() {
-        personnel.disable(adminFact(), employeeA.getId());
+        new TransactionTemplate(tx).executeWithoutResult(s -> {
+            jdbc.update("update app_user set status='DISABLED' where user_id=?", employeeA.getId());
+            em.clear(); correction.userDeparted(employeeA.getId(), admin.getId());
+        });
         long versionAfterDeparture = taskVersionCount(openTask.getId());
         personnel.restore(adminFact(), employeeA.getId());
 
