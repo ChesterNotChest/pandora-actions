@@ -7,6 +7,9 @@ import com.pandora.server.services.UserModule.UserFactsPort;
 import com.pandora.server.repositories.CommentRepository.CommentRepository;
 import com.pandora.server.repositories.JournalRepository.JournalRepository;
 import com.pandora.server.repositories.TaskRepository.TaskRepository;
+import com.pandora.server.repositories.TaskRepository.TaskHandoverRepository;
+import com.pandora.server.schema.TaskHandoverRequest;
+import org.springframework.beans.factory.annotation.Autowired;
 import com.pandora.server.repositories.TaskUserRepository.TaskUserRepository;
 import com.pandora.server.services.RolePermissionModule.PermissionEvaluator;
 import com.pandora.server.schema.Journal;
@@ -39,6 +42,17 @@ import java.util.Set;
  */
 @Component
 public class NotificationDeliveryRules {
+    private TaskHandoverRepository handovers;
+    @Autowired
+    public void setHandovers(TaskHandoverRepository handovers) { this.handovers = handovers; }
+
+    private boolean currentHandover(Notification event, Task task) {
+        if (event.getEventType() != NotificationEventType.TASK_HANDOVER_REQUESTED) return true;
+        return event.getResolutionState() == com.pandora.server.schema.NotificationResolution.OPEN
+                && handovers != null && handovers.findByTaskIdAndStatus(task.getId(), TaskHandoverRequest.Status.PENDING)
+                .filter(h -> h.getId().equals(event.getHandoverRequestId())
+                        && h.getApplicantId().equals(task.getResponsibleUserId())).isPresent();
+    }
 
     private final UserFactsPort facts;
     private final TaskPermission permissions;
@@ -78,7 +92,7 @@ public class NotificationDeliveryRules {
                 || !TargetType.TASK.name().equals(event.getTargetType())) {
             return Optional.empty();
         }
-        return tasks.findById(event.getTargetId()).flatMap(permissions::currentReviewer);
+        return tasks.findById(event.getTargetId()).filter(task -> currentHandover(event, task)).flatMap(permissions::currentReviewer);
     }
 
     /** 第一步加第二步的完整判定；不校验收件关系成员资格（调用方负责）。 */
@@ -101,7 +115,7 @@ public class NotificationDeliveryRules {
             Task task = type == TargetType.TASK
                     ? tasks.findById(targetId).orElse(null) : null;
             // 请求只认当前唯一审核人；审核资格由 B 的解析器只读给出，不猜历史创建人。
-            return task != null && permissions.currentReviewer(task)
+            return task != null && currentHandover(event, task) && permissions.currentReviewer(task)
                     .filter(reviewer -> reviewer == user).isPresent();
         }
         // 评论不可用（已删除或历史停用）时目标内容不可达，资格不成立。

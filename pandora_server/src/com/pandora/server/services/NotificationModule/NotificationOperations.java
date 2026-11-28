@@ -198,6 +198,43 @@ public class NotificationOperations {
         task.setActiveRequestNotificationId(event.getId());
         tasks.save(task);
     }
+    /** 交接请求与内容审核请求拥有独立的身份和结案流程。 */
+    public Notification requestHandover(Task task, long actor, long handoverRequestId) {
+        requireTransaction();
+        var existing = events.findByHandoverRequestId(handoverRequestId);
+        if (existing.isPresent()) {
+            Notification event = existing.get();
+            if (event.getResolutionState() == NotificationResolution.OPEN) replayInsert(event, currentRecipients(task, NotificationEventType.TASK_HANDOVER_REQUESTED));
+            return event;
+        }
+        Instant at = clock.now();
+        Notification event = events.save(Notification.handover(task, actor, name(actor), at, handoverRequestId));
+        inbox.saveAll(currentRecipients(task, NotificationEventType.TASK_HANDOVER_REQUESTED).stream()
+                .map(id -> new NotificationUser(event.getId(), id, at)).toList());
+        return event;
+    }
+    public void resolveHandover(long notificationId, long handoverRequestId, long actor, boolean accepted) {
+        requireTransaction();
+        Notification event = events.findById(notificationId).orElseThrow(() -> ApiException.stateConflict("交接通知已失效"));
+        if (event.getEventType() != NotificationEventType.TASK_HANDOVER_REQUESTED
+                || !Objects.equals(event.getHandoverRequestId(), handoverRequestId))
+            throw ApiException.stateConflict("通知不属于此交接申请");
+        event.resolve(accepted ? NotificationResolution.APPROVED : NotificationResolution.REJECTED,
+                actor, name(actor), clock.now(), accepted ? "同意" : "驳回");
+    }
+    public void requireHandoverSource(long taskId, long handoverRequestId, Long notificationId, boolean requireOpen) {
+        if (notificationId == null) return;
+        Notification event = events.findById(notificationId).orElseThrow(() -> ApiException.stateConflict("交接通知已失效"));
+        if (event.getTargetId() != taskId || event.getEventType() != NotificationEventType.TASK_HANDOVER_REQUESTED
+                || !Objects.equals(event.getHandoverRequestId(), handoverRequestId)
+                || (requireOpen && event.getResolutionState() != NotificationResolution.OPEN))
+            throw ApiException.stateConflict("通知不属于当前交接申请");
+    }
+    public void resolveHandover(long handoverRequestId, long actor, boolean accepted) {
+        requireTransaction();
+        events.findByHandoverRequestId(handoverRequestId).ifPresent(event ->
+                resolveHandover(event.getId(), handoverRequestId, actor, accepted));
+    }
     public void requireCurrentRequest(Task task,Long requestId) {
         if(requestId==null) return;
         if(!requestId.equals(task.getActiveRequestNotificationId())) throw ApiException.stateConflict("该通知对应的申请已失效，请刷新查看");
@@ -240,7 +277,7 @@ public class NotificationOperations {
         if(actor.isEmpty()) return new PageResult<>(List.of(),page,size,0,true);
         EnumSet<NotificationEventType> types=switch(category) {
             case ALL -> EnumSet.allOf(NotificationEventType.class);
-            case REVIEW -> EnumSet.of(NotificationEventType.TASK_REVIEW_REQUESTED,NotificationEventType.TASK_CLOSE_REQUESTED,
+            case REVIEW -> EnumSet.of(NotificationEventType.TASK_REVIEW_REQUESTED,NotificationEventType.TASK_CLOSE_REQUESTED,NotificationEventType.TASK_HANDOVER_REQUESTED,
                     NotificationEventType.TASK_REVIEW_APPROVED,NotificationEventType.TASK_REVIEW_REJECTED,
                     NotificationEventType.TASK_CLOSED,NotificationEventType.TASK_CLOSE_REJECTED);
             case COMMENT -> EnumSet.of(NotificationEventType.TASK_COMMENT_CREATED,NotificationEventType.JOURNAL_COMMENT_CREATED);
@@ -250,7 +287,7 @@ public class NotificationOperations {
         boolean comment=category==EventCategory.ALL || category==EventCategory.COMMENT;
         boolean update=category==EventCategory.ALL || category==EventCategory.UPDATE;
         List<NotificationEventType> requestTypes=List.of(NotificationEventType.TASK_REVIEW_REQUESTED,
-                NotificationEventType.TASK_CLOSE_REQUESTED);
+                NotificationEventType.TASK_CLOSE_REQUESTED,NotificationEventType.TASK_HANDOVER_REQUESTED);
         List<NotificationEventType> resultTypes=List.of(NotificationEventType.TASK_REVIEW_APPROVED,
                 NotificationEventType.TASK_REVIEW_REJECTED,NotificationEventType.TASK_CLOSED,
                 NotificationEventType.TASK_CLOSE_REJECTED);
@@ -376,6 +413,9 @@ public class NotificationOperations {
                 && Objects.equals(task.getActiveRequestNotificationId(),n.getId())
                 && ((n.getEventType()==NotificationEventType.TASK_CLOSE_REQUESTED && task.getStatus()==TaskStatus.TO_BE_CLOSED)
                     || (n.getEventType()==NotificationEventType.TASK_REVIEW_REQUESTED && task.getStatus()==TaskStatus.PENDING_REVIEW));
+        if (exists && task != null && n.getEventType() == NotificationEventType.TASK_HANDOVER_REQUESTED) {
+            current = rules.currentRequestReviewer(n).isPresent();
+        }
         boolean process=current && permissions.currentReviewer(task)
                 .filter(reviewer -> reviewer == user).isPresent();
         // 处理事实只来自共享请求记录上的真实快照；历史缺失保持缺失，
