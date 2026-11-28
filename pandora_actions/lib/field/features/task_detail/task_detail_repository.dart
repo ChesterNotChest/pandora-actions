@@ -118,3 +118,18 @@ abstract interface class TaskRequestReviewRepository {
 
 abstract interface class NotificationBoundTaskRepository
     implements TaskDetailRepository {}
+
+/// 与任务内容审核分离的交接命令。
+abstract interface class TaskHandoverRepository {
+  Future<void> requestHandover(
+    String taskId,
+    String targetId,
+    String idempotencyKey,
+  );
+  Future<void> reviewHandover(
+    String taskId,
+    int requestId,
+    bool accept, {
+    int? notificationId,
+  });
+}

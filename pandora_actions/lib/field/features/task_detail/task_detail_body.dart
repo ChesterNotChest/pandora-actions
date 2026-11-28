@@ -1,4 +1,5 @@
 import 'package:pandora_actions/core/people_lookup/people_lookup_repository.dart';
+import 'package:pandora_actions/core/people_lookup/people_lookup_page.dart';
 
 import 'dart:async';
 
@@ -16,6 +17,40 @@ import 'task_detail_resubmit_form.dart';
 import 'task_detail_return.dart';
 import '../annotations/annotation_repository.dart';
 import '../annotations/annotation_sections.dart';
+
+/// 收窄共享人员目录到任务所属部门；资格仍由服务端最终判定。
+class HandoverDepartmentDirectory implements PeopleLookupRepository {
+  HandoverDepartmentDirectory(
+    this.delegate,
+    this.departmentId,
+    this.responsibleId,
+  );
+  final PeopleLookupRepository delegate;
+  final int departmentId;
+  final String? responsibleId;
+  @override
+  Future<List<PeopleLookupRow>> load(
+    PeopleLookupLocation location, {
+    required String keyword,
+    required PeopleLookupScope scope,
+  }) async {
+    final rows = await delegate.load(
+      PeopleLookupLocation(
+        level: PeopleLookupLevel.departmentPeople,
+        id: '$departmentId',
+        label: '本部门',
+      ),
+      keyword: keyword,
+      scope: scope,
+    );
+    return rows
+        .where((row) => row.person != null && row.person!.id != responsibleId)
+        .toList();
+  }
+
+  @override
+  void invalidate() => delegate.invalidate();
+}
 
 /// 任务详情页主体（`field_task_detail_page.dart` 的实现层）。
 ///
@@ -74,6 +109,10 @@ class TaskDetailBodyState extends State<TaskDetailBody> {
 
   bool _visibilityScheduled = false;
   bool _moveAttempted = false;
+  bool _handoverBusy = false;
+  bool _handoverDialogOpen = false;
+  String? _handoverKey;
+  String? _handoverTarget;
 
   /// 进入详情时登记的原入口；页面重建（状态变更、可见性回调）不得改写它。
   ///
@@ -416,6 +455,182 @@ class TaskDetailBodyState extends State<TaskDetailBody> {
 
   // ------------------------------------------------------------------ 区块
 
+  Widget _handoverStatus(TaskHandover pending) {
+    final colors = AppTheme.colors(context);
+    final style = AppTheme.text(context).nav
+        .copyWith(fontWeight: FontWeight.w600);
+    return Container(
+      key: const Key('handover-status'),
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppSpace.sm,
+        vertical: AppSpace.xxs + 2,
+      ),
+      decoration: BoxDecoration(
+        color: colors.surface,
+        borderRadius: AppRadius.chipBorder,
+        border: Border.all(
+          color: colors.taskBorder.withValues(alpha: 0.35),
+          width: AppStroke.hair,
+        ),
+      ),
+      child: Row(
+        children: [
+          Text('交接审核中', style: style, maxLines: 1),
+          const SizedBox(width: AppSpace.xs),
+          Expanded(
+            child: Text(
+              '接交人：${pending.target.name}',
+              style: style,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _handoverActions(TaskDetailView view, TaskHandover pending) {
+    return Wrap(
+      spacing: 8,
+      children: [
+        PaperButton(
+          label: '同意交接',
+          cartoon: true,
+          onPressed: _handoverBusy
+              ? null
+              : () {
+                  unawaited(_reviewHandover(view, pending, true));
+                },
+        ),
+        PaperButton(
+          label: '驳回交接',
+          cartoon: true,
+          variant: PaperButtonVariant.secondary,
+          onPressed: _handoverBusy
+              ? null
+              : () {
+                  unawaited(_reviewHandover(view, pending, false));
+                },
+        ),
+      ],
+    );
+  }
+
+  Future<bool> _confirmHandover(String text) async =>
+      await showDialog<bool>(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: const Text('确认交接'),
+          content: Text(text),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context, false),
+              child: const Text('取消'),
+            ),
+            TextButton(
+              onPressed: () => Navigator.pop(context, true),
+              child: const Text('确认'),
+            ),
+          ],
+        ),
+      ) ??
+      false;
+
+  Future<void> _requestHandover(TaskDetailView view) async {
+    if (_handoverDialogOpen || _handoverBusy) return;
+    _handoverDialogOpen = true;
+    try {
+      final department = view.departmentId;
+      if (department == null) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(const SnackBar(content: Text('任务部门信息不可用，请刷新后重试。')));
+        return;
+      }
+      widget.assigneeDirectory.invalidate();
+      final people = await showPeoplePicker(
+        context,
+        repository: HandoverDepartmentDirectory(
+          widget.assigneeDirectory,
+          department,
+          view.responsible?.id,
+        ),
+        selected: const [],
+        multiple: false,
+        title: '选择交接负责人',
+      );
+      if (!mounted || people == null || people.length != 1) {
+        if (mounted && people != null)
+          ScaffoldMessenger.of(context)
+              .showSnackBar(const SnackBar(content: Text('请选择一位负责人。')));
+        return;
+      }
+      final person = people.single;
+      if (!await _confirmHandover('向 ${person.name} 申请交接任务？') || !mounted)
+        return;
+      if (_handoverTarget != person.id) {
+        _handoverTarget = person.id;
+        _handoverKey = '${DateTime.now().microsecondsSinceEpoch}-${person.id}';
+      }
+      await _runHandover(
+        () => (widget.repository as TaskHandoverRepository).requestHandover(
+          view.id,
+          person.id,
+          _handoverKey!,
+        ),
+      );
+    } finally {
+      _handoverDialogOpen = false;
+    }
+  }
+
+  Future<void> _reviewHandover(
+    TaskDetailView view,
+    TaskHandover pending,
+    bool accept,
+  ) async {
+    if (_handoverDialogOpen || _handoverBusy) return;
+    _handoverDialogOpen = true;
+    try {
+      if (!await _confirmHandover(
+            accept ? '确认同意交接给 ${pending.target.name}？' : '确认驳回交接申请？',
+          ) ||
+          !mounted)
+        return;
+      await _runHandover(
+        () => (widget.repository as TaskHandoverRepository).reviewHandover(
+          view.id,
+          pending.id,
+          accept,
+        ),
+      );
+    } finally {
+      _handoverDialogOpen = false;
+    }
+  }
+
+  Future<void> _runHandover(Future<void> Function() command) async {
+    if (_handoverBusy) return;
+    setState(() => _handoverBusy = true);
+    try {
+      await command();
+      _handoverKey = null;
+      _handoverTarget = null;
+    } catch (e) {
+      if (mounted)
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              e is TaskDetailFailure ? e.userMessage : '操作失败，请稍后重试。',
+            ),
+          ),
+        );
+    } finally {
+      await _controller.refresh();
+      if (mounted) setState(() => _handoverBusy = false);
+    }
+  }
+
   Widget _nameCard(BuildContext context, TaskDetailView view) {
     final AppTextStyles text = AppTheme.text(context);
     final AppColors colors = AppTheme.colors(context);
@@ -448,11 +663,17 @@ class TaskDetailBodyState extends State<TaskDetailBody> {
   /// 创建人与负责人的只读身份卡：同一行、左创建人、右负责人，放在关联人前。
   Widget _identityCards(BuildContext context, TaskDetailView view) {
     final AppTextStyles text = AppTheme.text(context);
+    final canHandover =
+        widget.repository is TaskHandoverRepository &&
+        view.isResponsible &&
+        view.status != TaskStatus.closed &&
+        view.handover == null;
 
     Widget identityCard({
       required Key key,
       required String label,
       required String name,
+      Widget? action,
     }) {
       return PaperCard(
         key: key,
@@ -466,38 +687,68 @@ class TaskDetailBodyState extends State<TaskDetailBody> {
           children: <Widget>[
             Text(label, style: text.dense),
             const SizedBox(height: AppSpace.xxs),
-            OverflowText(
-              name,
-              style: text.nav,
-              semanticsLabel: '$label $name',
-              autoScroll: false,
-              showEdgeHint: false,
+            SizedBox(
+              height: canHandover
+                  ? MediaQuery.textScalerOf(context).scale(48)
+                  : null,
+              child: Row(
+                children: [
+                  Expanded(
+                    child: OverflowText(
+                      name,
+                      style: text.nav,
+                      semanticsLabel: '$label $name',
+                      autoScroll: false,
+                      showEdgeHint: false,
+                    ),
+                  ),
+                  if (action != null) ...[
+                    const SizedBox(width: AppSpace.xxs),
+                    action,
+                  ],
+                ],
+              ),
             ),
           ],
         ),
       );
     }
 
-    return Row(
-      key: const Key('task-identity-cards'),
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: <Widget>[
-        Expanded(
-          child: identityCard(
-            key: const Key('task-identity-creator'),
-            label: '创建人',
-            name: view.creator.name,
+    return SizedBox(
+      height: MediaQuery.textScalerOf(context).scale(canHandover ? 100 : 72),
+      child: Row(
+        key: const Key('task-identity-cards'),
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: <Widget>[
+          Expanded(
+            child: identityCard(
+              key: const Key('task-identity-creator'),
+              label: '创建人',
+              name: view.creator.name,
+            ),
           ),
-        ),
-        const SizedBox(width: AppSpace.xs),
-        Expanded(
-          child: identityCard(
-            key: const Key('task-identity-responsible'),
-            label: '负责人',
-            name: view.responsible?.name ?? '未读取',
+          const SizedBox(width: AppSpace.xs),
+          Expanded(
+            child: identityCard(
+              key: const Key('task-identity-responsible'),
+              label: '负责人',
+              name: view.responsible?.name ?? '未读取',
+              action: canHandover
+                  ? PaperButton(
+                      label: '申请交接',
+                      cartoon: true,
+                      variant: PaperButtonVariant.secondary,
+                      onPressed: _handoverBusy
+                          ? null
+                          : () {
+                              unawaited(_requestHandover(view));
+                            },
+                    )
+                  : null,
+            ),
           ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 
@@ -509,7 +760,19 @@ class TaskDetailBodyState extends State<TaskDetailBody> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: <Widget>[
             const PaperSectionTitle('进度', illustrated: true),
-            TaskStatusChip(status: view.status),
+            Row(
+              children: [
+                TaskStatusChip(status: view.status),
+                if (view.handover != null) ...[
+                  const SizedBox(width: AppSpace.xs),
+                  Expanded(child: _handoverStatus(view.handover!)),
+                ],
+              ],
+            ),
+            if (view.handover?.reviewEligible ?? false) ...[
+              const SizedBox(height: AppSpace.xs),
+              _handoverActions(view, view.handover!),
+            ],
           ],
         ),
       ),

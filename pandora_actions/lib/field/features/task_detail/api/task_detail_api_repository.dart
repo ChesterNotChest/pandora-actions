@@ -31,6 +31,7 @@ class TaskDetailApiRepository
     implements
         TaskDetailRepository,
         TaskRequestReviewRepository,
+        TaskHandoverRepository,
         TaskCreationContextRepository {
   TaskDetailApiRepository(this.api, {BusinessTime? time})
     : time = time ?? BusinessTime.fromEnvironment();
@@ -131,6 +132,55 @@ class TaskDetailApiRepository
           gen.TaskDetailResponse.fromJson,
           'tasks/{id}',
         ),
+      );
+    } catch (error) {
+      throw _failure(error);
+    }
+  }
+
+  @override
+  Future<void> requestHandover(
+    String taskId,
+    String targetId,
+    String idempotencyKey,
+  ) async {
+    try {
+      await api.invoke(
+        (client, authorization) => client.apiTasksTaskIdHandoverRequestsPost(
+          authorization: authorization,
+          taskId: _requireTaskId(taskId),
+          body: gen.HandoverSubmission(
+            targetResponsibleUserId: int.parse(targetId),
+            idempotencyKey: idempotencyKey,
+          ),
+        ),
+      );
+    } catch (error) {
+      throw _failure(error);
+    }
+  }
+
+  @override
+  Future<void> reviewHandover(
+    String taskId,
+    int requestId,
+    bool accept, {
+    int? notificationId,
+  }) async {
+    try {
+      await api.invoke(
+        (client, authorization) =>
+            client.apiTasksTaskIdHandoverRequestsRequestIdReviewPost(
+              authorization: authorization,
+              taskId: _requireTaskId(taskId),
+              requestId: requestId,
+              body: gen.HandoverReview(
+                decision: accept
+                    ? gen.HandoverReviewDecision.accept
+                    : gen.HandoverReviewDecision.reject,
+                requestNotificationId: notificationId,
+              ),
+            ),
       );
     } catch (error) {
       throw _failure(error);
@@ -468,7 +518,26 @@ class TaskDetailApiRepository
             '任务 ${raw.id} 的状态 ${raw.status?.value ?? '<null>'} 未知。',
       );
     }
+    TaskHandover? handover;
+    if (raw.handoverRequest case final pending?) {
+      final id = pending.id;
+      final targetId = pending.targetResponsibleUserId;
+      final eligible = pending.reviewEligible;
+      if (id == null || targetId == null || eligible == null) {
+        throw AppFailure.malformedResponse(developerDetail: '交接申请字段不完整');
+      }
+      final target = await _user(targetId);
+      handover = TaskHandover(
+        id: id,
+        target: TaskPerson(
+          id: '$targetId',
+          name: _displayName(target.realName, target.username),
+        ),
+        reviewEligible: eligible,
+      );
+    }
     return TaskDetailView(
+      handover: handover,
       tagColorHex: FieldApiMapping.firstTagHex(raw.tags),
       id: FieldApiMapping.idOf(raw.id, 'task.id'),
       name: raw.name ?? '',

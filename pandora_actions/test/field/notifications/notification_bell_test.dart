@@ -7,6 +7,34 @@ import 'package:pandora_actions/field/features/notifications/notification_reposi
 import 'package:pandora_actions/field/navigation/field_page_actions.dart';
 
 void main() {
+  testWidgets('处理交接返回后重新读取未读计数', (tester) async {
+    final repo = _Notifications(1);
+    addTearDown(repo.dispose);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: FieldPageActionsScope(
+            actions: FieldPageActions(
+              openTaskDetail: (_) {},
+              openJournalDetail: (_) {},
+              setJournalFace: (_) {},
+              goToBranch: (_) {},
+              openNotifications: () async {
+                repo.count = 0;
+              },
+            ),
+            child: NotificationBell(repository: repo),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('1'), findsOneWidget);
+    await tester.tap(find.byType(IconButton));
+    await tester.pumpAndSettle();
+    expect(find.text('1'), findsNothing);
+    expect(find.bySemanticsLabel('通知，0 条未读'), findsWidgets);
+  });
   for (final count in [0, 1, 99, 100, 128]) {
     testWidgets(
       'bell count $count preserves clickability and accessible actual count',
@@ -92,7 +120,7 @@ void main() {
 
 class _Notifications extends NotificationRepository {
   _Notifications(this.count);
-  final int count;
+  int count;
   @override
   Future<int> unreadCount() async => count;
   @override

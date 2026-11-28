@@ -9,7 +9,7 @@ import 'notification_repository.dart';
 import 'notification_pages.dart';
 
 class NotificationTaskRepository extends ChangeNotifier
-    implements NotificationBoundTaskRepository {
+    implements NotificationBoundTaskRepository, TaskHandoverRepository {
   NotificationTaskRepository(
     this.delegate,
     this.notifications,
@@ -72,7 +72,24 @@ class NotificationTaskRepository extends ChangeNotifier
       }
       rethrow;
     }
-    if (context.request || view.viewerRole == TaskViewerRole.strictSuperior) {
+    // This notification cannot authorize the separate task-content review.
+    if (context.handoverRequest) {
+      final handover = view.handover;
+      return view.copyWith(
+        viewerRole: view.viewerRole == TaskViewerRole.strictSuperior
+            ? TaskViewerRole.other
+            : view.viewerRole,
+        handover: handover == null
+            ? null
+            : TaskHandover(
+                id: handover.id,
+                target: handover.target,
+                reviewEligible: context.canProcess && handover.reviewEligible,
+              ),
+      );
+    }
+    if (!context.handoverRequest &&
+        (context.request || view.viewerRole == TaskViewerRole.strictSuperior)) {
       return view.copyWith(
         viewerRole: context.canProcess
             ? TaskViewerRole.strictSuperior
@@ -84,7 +101,9 @@ class NotificationTaskRepository extends ChangeNotifier
 
   Future<TaskDetailView> _review(String id, bool accept) async {
     final context = await _context(id);
-    if (!context.canProcess || context.requestId == null) {
+    if (context.handoverRequest ||
+        !context.canProcess ||
+        context.requestId == null) {
       throw const TaskDetailFailure(
         TaskDetailFailureKind.stateConflict,
         message: '该申请已处理或失效，请查看最新结果。',
@@ -100,6 +119,47 @@ class NotificationTaskRepository extends ChangeNotifier
       accept,
     );
     return loadTask(id);
+  }
+
+  @override
+  Future<void> requestHandover(
+    String taskId,
+    String targetId,
+    String idempotencyKey,
+  ) async {
+    final repository = delegate;
+    if (repository is! TaskHandoverRepository)
+      throw TaskDetailFailure.unavailable;
+    await (repository as TaskHandoverRepository).requestHandover(
+      taskId,
+      targetId,
+      idempotencyKey,
+    );
+  }
+
+  @override
+  Future<void> reviewHandover(
+    String taskId,
+    int requestId,
+    bool accept, {
+    int? notificationId,
+  }) async {
+    final context = await _context(taskId);
+    if (!context.handoverRequest || !context.canProcess) {
+      throw const TaskDetailFailure(
+        TaskDetailFailureKind.stateConflict,
+        message: '该申请已处理或失效，请查看最新结果。',
+      );
+    }
+    final repository = delegate;
+    if (repository is! TaskHandoverRepository)
+      throw TaskDetailFailure.unavailable;
+    await (repository as TaskHandoverRepository).reviewHandover(
+      taskId,
+      requestId,
+      accept,
+      notificationId: this.notificationId,
+    );
   }
 
   @override
