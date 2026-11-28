@@ -29,6 +29,9 @@ public class Notification {
     private long taskRevision;
 
     private Long requestNotificationId;
+    private Long handoverRequestId;
+    public Long getHandoverRequestId() { return handoverRequestId; }
+    public void setHandoverRequestId(Long id) { handoverRequestId = id; }
     private Long commentId;
     public Long getCommentId() { return commentId; }
     @Enumerated(EnumType.STRING) @Column(nullable=false)
@@ -52,6 +55,14 @@ public class Notification {
         bodySummary=resultBody!=null?resultBody:actorName+"："+task.getName();
         requestNotificationId=request;
         resolutionState=type.request()?NotificationResolution.OPEN:NotificationResolution.NOT_REQUIRED;
+    }
+    /** Handover has its own identity and never advances the task review revision. */
+    public static Notification handover(Task task, long actor, String actorName, Instant at, long requestId) {
+        if (requestId <= 0) throw new IllegalArgumentException("invalid handover request id");
+        Notification event = new Notification(NotificationEventType.TASK_HANDOVER_REQUESTED, task, actor, actorName, at, null);
+        event.handoverRequestId = requestId;
+        event.taskRevision = -requestId;
+        return event;
     }
     public Notification(NotificationEventType type, String targetType, long targetId, String targetName,
             long revision, long actor, String actorName, Instant at, Long commentId, String summary) {
