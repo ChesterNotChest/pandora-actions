@@ -6,67 +6,87 @@
 
 ## Goals / Non-Goals
 
-**Goals:** 按用户确认的四类资源策略减少首屏下载与等待；后续资源在首屏真正可用后主动下载；当前需求优先、同版本缓存复用、保持完整字形及原业务交互。
+**Goals:** 按用户确认的四类资源策略减少首屏下载与等待；登录可用后一次性后台准备完整管理端静态资源；后端准入与资源就绪共同决定业务页能否渲染，保持完整字形及原业务交互。
 
 **Non-Goals:** 不实现负责人交接，不改变APK样式、权限、管理员准入、业务API、数据预加载范围；不加入CDN、Service Worker、Flutter引擎补丁或为此升级SDK；不删字形、字重或已有测试，不修改CI通用部署策略。
 
 ## Decisions
 
-### 1. 首屏字库与完整覆盖分离
+### 1. 登录小字库与完整字库后台注册
 
-扩展scripts/prepare_web_fonts.py及既有字体清单。取消全lib字符收集，使用显式管理端登录/外壳用字来源，解析可显示字符串而非注释；已登录深链额外字形走当前需求。FontManifest仅声明小初始字体及必需基础字体，编码后合计512 KiB为初始上限；后续字形仍保持同源NotoSansSC可变字体。APK的pubspec字体不动。
+扩展scripts/prepare_web_fonts.py及既有字体清单。取消全lib字符收集，初始字体只使用登录及准备关口实际显示文案、必要拉丁字符和符号，解析可显示字符串而非注释。FontManifest仅声明小初始字体及必需基础字体，所有首屏字体族在identity及各实际发布压缩编码下分别累计不超过512 KiB。维持NotoSansSC源字形及100–900轴，APK的pubspec字体不动。缩小初始包、完整分片去重和压缩是独立优化，不因采用全量关口而取消。
 
-保持SDK当前补字映射可解析校验及真实渲染比较；对映射不能表达的源字符给出应用侧按需字体分片及注册映射，覆盖实际显示与输入路径，不能默默强塞初始包或漏字。当前并不存在全局文字拦截点，本次明确增加core/ui/web_glyph_text.dart中的WebGlyphRegistry、WebGlyphText/WebGlyphRichText及WebGlyphEditable适配。管理端pages、shell、features/**/widgets中直接显示动态字符串的Text、RichText、SelectableText和Tooltip逐处接入；所有管理端可达的原生TextField、TextFormField和EditableText也逐处接入WebGlyphEditable，明确包括admin_task_history_page.dart任务搜索、organization_assignment_board.dart人员搜索、organization_tree_panel.dart和各组织/目标/人员/审计弹窗；core/ui的OverflowText、ReadOnlyText、PaperButton、PaperTextField及core/auth/login/shared_login_page.dart及core/people_lookup/people_lookup_page.dart的人员文字、搜索、错误与空状态复用同一能力，非Web分支直接沿用原控件，不改变员工端字体。常量文案仍直接由首屏或对应页面字体覆盖，不能遗漏验证错误、服务端错误、审计JSON树及长文本弹窗。实施时用现有font_loading_probe与check_web_fonts_browser.py先核对字形、字重、已注册字体复用和切换刷新，不能仅凭CSS浏览器支持判断CanvasKit可用。
+登录可用后，唯一的工作区准备任务下载全部去重字形分片并分批注册到引擎。扩展现有web-fonts.json，新增完整cmap分片范围、摘要、字重轴及资源身份，校验当前SDK映射不能表达的源字符也已被完整注册且实际可显示。将源cmap扣除初始字集后按互不重叠的字符集合生成规范分片，保留原hinting参考字以维持笔画；仅这些必要参考字允许在分片中重复。SDK候选URL通过构建映射归并到规范资源，不逐候选重新包含重叠字形；缺少SDK候选的源字符同样纳入规范分片。禁止既下载全部分片又额外下载原17.8 MB TTF，或继续将422份重叠候选作为全量清单。使用Web字体注册器协调一次性下载、注册与完成状态；移除按每个Text/RichText/Editable首次显示才ensureGlyphs的设计，不逐处改造约317个文字构造点，也不要求打开某个弹窗或输入某字才能注册该字。
 
-不后台下载原17.8 MB TTF，也不把422候选直接全部并发。对字形分配和等价候选复用做去重，生成规范资源URL与补字映射。后台清单只列唯一字体正文；自动补齐的是完整字形覆盖的分片。前台补字与预取共用URL、缓存模式、在途Future。先存浏览器字节缓存，非当前字形不全部立即注册，避免把网络优化变成解码尖峰。
+采用loadFontFromList等现有字体接口；不能仅凭字节入缓存即标记ready。实施前以当前Flutter3.47.5 release和CanvasKit实测分片格式、字体family/补字候选组合、完整字形查找及100–900轴；若相同family的多分片未被正确联合查找，须按当前SDK实际字体匹配规则注册并验证，不能删字、改字形或转公网。完整源字形覆盖均注册成功后才能满足关口，下载/注册失败显式失败。后台按小批次注册并让出事件循环，避免登录输入和鉴权被CPU长任务阻塞。
 
-构建输出glyph-ranges.json：按源cmap把未在初始包的字符划成互不遗漏的区间，含分片URL、摘要、字重轴及字符范围，SDK映射有候选者保留引擎兼容入口，无候选者进入同源应用映射。WebGlyphRegistry启动只读小映射，不下载字形；显示组件在initState/didUpdateWidget取得文本codepoints并调用ensureGlyphs，去重下载后通过loadFontFromList注册NotoSansSC同一family，监听系统字体变化并通知该组件重绘，保持样式、语义、选择与尺寸合同。富文本递归收集InlineSpan；输入控件监听controller和IME composing内容，原输入立即保留，字符对应下载完成后重绘，不改值、焦点或光标。Label、hint、error及tooltip文本同样接入。注册实际WOFF2支持必须在当前SDK浏览器探针验证，不支持时同源分片采用该引擎支持的格式，不删除字符或回退到公网。
+字体变化沿用Flutter字体变化通知及文字重新排版机制，核对标准文字、富文本、SelectableText、Tooltip、自绘文字和现有文字缓存。仅对实际遗漏通知或缓存失效的显示点做必要修复，不为本次方案全面替换文字控件。登录期间发生字体变化和错误文案变化时也应自动更新；业务区首次弹窗、人员搜索、审计长文本及中文IME输入均无需关闭重开，输入值、焦点和光标保持。通过字体探针分别记录下载、注册和原位置重排，区分首次缺字究竟在哪一步。
 
-逐一盘点并迁移上述展示点（覆盖admin及其core/ui/auth/people_lookup等所有实际可达共享文字控件，当前原搜索约317处文字相关构造，必须补查共享人员页，仅改需要动态补字的显示，不改业务值），以真实页面罕见字测试和原页面widget回归核对；不是扫描Element树、注入SDK私有逻辑或假设Theme能拦截字符串。初始包只包含登录/外壳固定实际用字，未映射字形也通过这条注册路径可达；512 KiB按identity和所发布各HTTP压缩编码的首屏必需字体正文合计分别核对，各组均需满足。
+### 2. 页面拆包及工作区准备关口
 
-### 2. 页面拆包与依赖边界
+在admin_page_bindings.dart按现有七条业务路径设置deferred边界；login、准备关口及最小路由骨架留在初始包，业务外壳和页面依赖进入工作区准备范围。页面模型/窄端口共享可达，审查admin_backend_dependencies.dart的普通import和生产适配器，防止拉回全部实现。保持共享BackendApi及原生命周期。deferred仅用于拆包，登录可用后通过同一准备任务逐批loadLibrary全部业务分块，下载并使代码可用；不以首次点击页面作为触发条件，不创建隐藏业务页、控制器、数据订阅或读取其数据。
 
-在admin_page_bindings.dart按现有七条业务路径设置deferred加载包装；login、路由和AdminShell保持初始。页面模型/窄端口保留共享可达类型，页面实现只从deferred引用取得；审查admin_backend_dependencies.dart的生产适配器，延后对应页装配，防止普通import将页面大依赖重新拉回主包。保留共享BackendApi与原生命周期，代码预取不创建页面控制器、不订阅业务数据。用户深链先加载目标分块，不串行走首页或下载全部工作区。loadLibrary在首屏后可被同一后台队列提前触发，用户点击复用Future，失败可显式重试。
+在admin启动及路由装配处增加单一资源准备协调器与轻量过渡视图。保留原后端准入事实，不把资源状态写入或伪装为AuthSession状态。登录鉴权与资源准备并行；准入未通过仍保持登录/原拒绝流程。准入成功但准备未完成时，业务Widget构建前展示小幅循环动画及“正在准备工作区”；失败切换明确错误和重试，不继续显示成功或无限动画。两者均成功才构建原目标路由；已经ready则直接进入，不增加固定播放时长或伪百分比。
 
-### 3. 一套下载调度
+已登录刷新和深链不能绕过关口：最小入口及会话恢复可用后自动启动本版本全量准备，恢复原目标地址；未准入不构建业务内容，不误跳首页。每个浏览器文档同一资源版本共用一个准备Future及逐项成功状态；登录失败再试、登出再登录复用静态准备，业务会话仍按原规则清除。刷新后的新文档可复用HTTP字节缓存，但仍需本次代码加载和字体注册，不能持久化ready标记跳过这些动作。
 
-新增admin/loading/内的静态资源队列及Web平台适配，统一管理前台、背景的URL/Future去重。首屏真实就绪后开始字体、页面、图片预取；后台并发2，字体/静态fetch使用支持时的priority:low，注册/解码按帧或空闲分批。requestIdleCallback仅是CPU调度提示，不代表网络空闲；不只靠unawaited声称非阻塞。当前页资源提升优先级，暂停排队项并取消可取消的无关fetch，无法中止的loadLibrary限制为小批次，不同时追加背景任务。页面隐藏、省流或连接失败暂停纯预取；恢复后继续，不轮询忙重试；真实需求随时可触发。仅静态资源进入队列，当前业务API仍按原权限和页面流程运行。
+### 3. 全量静态清单与非阻塞调度
+
+新增admin/loading/内的准备协调器、静态资源队列及Web适配。构建生成确定的全量运行时清单：本次选择引擎及配套资源、全部管理端代码、完整去重字库、管理端运行时全部静态图片/图标和其他资产；不包括备用引擎、原生入口、source map/诊断产物、压缩副本的重复下载、私有头像或业务数据。清单引用、摘要及内容版本与实际release产物闭合。登录首屏已成功的资源计为完成，不重复处理；所有清单必需项完成后才ready，不能漏掉非当前页面资源。
+
+登录真实可用后自动启动全量准备，后台网络最多并发2，支持时用低优先级提示，注册和代码执行分批让出。下载缓存、代码加载及字体注册分别记状态，URL/资源身份和在途Future去重，不能仅靠unawaited称为非阻塞。鉴权请求和登录输入始终可运行，必要登录文字资源优先；未登录时页面hidden、省流或断网可暂停后台项。准入成功后全量剩余项成为必需项，页面可见时继续，不能因saveData无限等待；隐藏页可暂停，返回前台继续。失败后仅通过明确恢复或用户重试续做未完成项，不定时忙重试，不重下载或注册已完成项。资源失败与鉴权失败独立呈现。
+
+本方案明确不再以“当前页先就绪、其他页访问时再补齐”作为业务区进入路径。关口完成后全部页面代码、完整字体及静态资产已准备；只保留各页原有业务数据读取、授权、局部加载与失败展示，不合并成启动时全量业务预取。
 
 ### 4. 引擎内容版本和缓存
 
-扩展build-admin-web.sh的构建后处理及precompress_admin_web.py清单：为CanvasKit文件组按相对路径及内容生成稳定哈希目录，bootstrap的canvasKitBaseUrl指向同源目录；组内JS/Wasm等相对引用保持一致。SDK选型仍决定只下载当前引擎，不预取其他渲染器。Dart2JS主程序与所有part文件作为一个代码组，按排序相对路径及未改写内容计算组哈希，整组原文件名移入code/web-<hash>/，bootstrap配置entrypointBaseUrl为该组路径。当前SDK的self.dartDeferredLibraryLoader钩子收到分块URI时，以构建生成的原始part文件名清单解析到同一组URL，使用script标签并正确调用success/failure；保留Dart2JS的分块注册校验，不eval或修改SDK。主程序、全部part、bootstrap的组路径、后台预取清单及服务端压缩清单逐一核对闭合，不只重命名主文件；part间加载也使用同一钩子。钩子及未来SDK协议变化由实际deferred示例和错误输入测试验证，不能静默放行。不能假定当前SDK具备未来版本的内容哈希开关，不能混用与deferred不兼容的选项。
+扩展build-admin-web.sh的构建后处理及precompress_admin_web.py清单：为CanvasKit文件组按相对路径及内容生成稳定哈希目录，bootstrap的canvasKitBaseUrl指向同源目录；组内JS/Wasm等相对引用保持一致。SDK选型仍决定只下载当前引擎，不预取其他渲染器。Dart2JS主程序与所有part文件作为一个代码组，按排序相对路径及未改写内容计算组哈希，整组原文件名移入code/web-<hash>/，bootstrap配置entrypointBaseUrl为该组路径。当前SDK的self.dartDeferredLibraryLoader钩子收到分块URI时，以构建生成的原始part文件名清单解析到同一组URL，使用script标签并正确调用success/failure；保留Dart2JS的分块注册校验，不eval或修改SDK。主程序、全部part、bootstrap的组路径、全量准备清单及服务端压缩清单逐一核对闭合，不只重命名主文件；part间加载也使用同一钩子。钩子及未来SDK协议变化由实际deferred示例和错误输入测试验证，不能静默放行。不能假定当前SDK具备未来版本的内容哈希开关，不能混用与deferred不兼容的选项。
 
-AdminWebConfig扩展已验证内容版本路径的immutable策略，稳定HTML/bootstrap/清单仍no-cache+ETag。资源缺失包括版本目录必须404，禁止SPA回退。更新/回滚由新入口完整选择资源版本；旧页面找不到已下线旧分块时局部报错并提供普通刷新，不覆盖成新版同名文件、不引入强制整页自动重载丢失输入。无SW，浏览器驱逐缓存不视为永久存储承诺。
+AdminWebConfig扩展已验证内容版本路径的immutable策略，稳定HTML/bootstrap/清单仍no-cache+ETag。资源缺失包括版本目录必须404，禁止SPA回退。更新/回滚由新入口完整选择资源版本；仍在准备的旧文档找不到已下线旧分块时明确报错并提供普通刷新，不覆盖成新版同名文件、不引入强制整页自动重载丢失输入。无SW，浏览器驱逐缓存不视为永久存储承诺。
 
-### 5. 图片与验证
+### 5. 图片、分阶段测量与验证
 
-可见图片维持现有尺寸、失败替代和授权；当前已出现的图片先取，已知后续静态图片按队列预取，不枚举业务人员来取头像。下载与图片解码分开避免长任务，复用Flutter已有ImageProvider缓存，跨导航持久字节由HTTP缓存负责。本次图片继续使用既有稳定逻辑asset key和稳定assetBase，未变图片通过现有ETag/304或有效浏览器缓存复用，不强制为全部图片重写AssetManifest或增加哈希目录。FontManifest和小初始字体继续使用现有独立的字体内容版本路径，图片变化不改变其URL；字体变化也不重写图片URL。只有引擎和代码组新增内容哈希路径，图片静态缓存沿用原托管规则，头像仍原授权/私有缓存。这样避免assetBase同时给字体与图片加同一组哈希，保留Flutter原资源查找，无须为本次后台图片预取改写所有资源清单。
+登录可见图片优先，登录可用后清单中所有管理端静态图片全部下载缓存，不等滚动或打开页面。关口只要求图片字节成功取得，不要求全部提前解码并永久驻留内存；实际显示继续复用Flutter ImageProvider缓存，维持尺寸、失败替代及布局。头像及业务图片按原授权和数据流程读取，不能为了全量准备枚举人员。本次图片保留稳定逻辑asset key和assetBase及现有ETag/304策略；FontManifest和字体保持独立内容版本路径。图片变化不改字体URL，字体变化不改图片URL；仅引擎及代码组新增哈希路径，不为此重写全部图片资源清单。
 
-复用tool/browser_load_acceptance.dart扩展同条件基线、首屏后流量、真实输入及跳转的检查；新增计划内的--baseline参数读取该工具原输出结果，--scenario-case选择下表动作，--version-switch-script执行由操作者明确配置的隔离候选环境版本切换，严禁脚本默认修改线上部署。扩展原字体浏览器探针覆盖中文输入、罕见字、浅深和规定字重。基线与优化版分别在最终镜像验证登录、已登录组织页和归档深链，冷暖各5次，保留16 MiB上限，并要求冷中位与最慢可用时间均降低。另测缓存驱逐、慢网、省流、断网重试、更新回滚与后台进行中操作；不新增针对SPEC文本的检查器或CI流程。
+复用tool/browser_load_acceptance.dart扩展同条件基线、分阶段流量、真实交互及切换检查。记录登录可用、鉴权完成、全部下载完成、代码加载/字库注册完成、业务页面真实可用各时间点与传输/执行耗时。冷暖各至少5次，登录可用中位数和最慢值均须降低；业务页可用时间单独对照，不能用登录提速冒充。原16 MiB上限保留：从本次启动到工作区可用累计的必需静态响应编码后正文不超过16,777,216字节，不能按登录后后台流量排除。预算超限须继续做字体分片去重、压缩及代码精简，不扩大预算或跳过全量准备条件。
 
-扩展工具后，统一命令模板（在pandora_actions目录执行）：dart run tool/browser_load_acceptance.dart --login-url "$WEB_ORIGIN/admins/login" --page-url "$WEB_ORIGIN/admins/org" --chrome "$CHROME" --image-version "$IMAGE_VERSION" --login-script "$LOGIN_SCRIPT" --page-marker "$PAGE_READY_EXPRESSION" --runs 5 --down-kbps 20000 --up-kbps 10000 --latency-ms 40 --cpu-throttle 1 --scenario-case <下列case> --out build/perf/<case>。其中WEB_ORIGIN、CHROME、IMAGE_VERSION、LOGIN_SCRIPT、PAGE_READY_EXPRESSION为实施验收时固定的真实环境输入，缺少即报用法错误。page-marker检查实际页面数据及所需字形完成，不使用根首帧标记冒充。测试计划映射使用工具中拟新增的具名scenario函数；它们目前尚未实现。
+关口资源预算如下（均为实际传输编码后的正文；分类目标可在总量内调配，16 MiB总上限及初始字体512 KiB上限不变）：
+
+| 资源类别 | 规划分配（字节） | 缩减与核对方式 |
+| --- | ---: | --- |
+| 登录初始全部字体族 | 524,288 | 登录及准备页固定文案；同时核对identity和各发布编码合计。 |
+| 其余完整字库规范分片 | 10,485,760 | 源cmap不重叠分区、候选URL归并，仅hinting字重复，WOFF2；不再下载重复完整字体。 |
+| 当前选中CanvasKit及配套 | 3,145,728 | 只计本次选择的引擎，保留预压缩。 |
+| 全部管理端主程序及part | 2,097,152 | release去未使用代码、拆包和预压缩；全部分块合计。 |
+| 静态图片、清单、入口脚本等其他资源 | 524,288 | 清单全覆盖，去重并预压缩；不含业务响应。 |
+| 合计 | 16,777,216 | 从本次启动累计至工作区可用，登录和后台准备都计入。 |
+
+2026-11-28本机只读体积探查：17,773,244字节源TTF保持全cmap和变量轴直接WOFF2编码为7,783,292字节；现有本机构建main.dart.js gzip为1,123,187字节，默认CanvasKit JS+Wasm gzip合计2,938,605字节，chromium组合为2,086,406字节（实际只取所选一组），5张静态图片identity合计41,053字节。完整WOFF2仅作为压缩参考在内存生成，不作为新增发布文件；这些不是尚未实现的新分片产物验收值。它说明旧422份重叠候选合计38,569,608字节不应直接作为新方案字库体积。实施第一步必须实测新规范分片及完整release清单各编码正文之和，验证分片开销仍落在表内并保持字形/字重；超限先调整分片分区、去重和压缩，再继续集成，不以风险记录代替预算通过。
+
+新增计划内--baseline读取旧结果，--scenario-case选择下表动作，--version-switch-script执行明确配置的隔离候选环境切换，严禁默认修改线上。统一命令模板（在pandora_actions目录）：dart run tool/browser_load_acceptance.dart --login-url "$WEB_ORIGIN/admins/login" --page-url "$WEB_ORIGIN/admins/org" --chrome "$CHROME" --image-version "$IMAGE_VERSION" --login-script "$LOGIN_SCRIPT" --page-marker "$PAGE_READY_EXPRESSION" --runs 5 --down-kbps 20000 --up-kbps 10000 --latency-ms 40 --cpu-throttle 1 --scenario-case <case> --out build/perf/<case>。这些环境输入缺少即报用法错误；page-marker检查实际页面数据及字体完成，不使用根首帧代替。下列具名函数待实施，不能宣称现有工具已支持。
 
 | case / 具名函数 | 具体动作和可观察断言 |
 | --- | --- |
-| login_entry / loginEntryResources | 清空正常缓存打开登录，记录首屏前请求，确认release、所选唯一引擎、无重复字体、无工作区业务API；就绪后开始静态预取。 |
-| starts_after_ready / backgroundStartsAfterReady | 延迟后台资源响应，在页面级就绪前无预取、后自动有预取，同时在账号密码框输入并提交；原权限正常。 |
-| foreground_preempts / foregroundPreemptsPrefetch | 延迟两项预取后点击对应组织页，确认同URL只一条在途、暂停无关队列、外壳可导航、成功页面可操作。 |
-| failure_save_data / backgroundFailureAndSaveData | 对后台URL注入失败和离线，再触发页面hidden、saveData配置；确认无忙重试及全局遮挡；恢复后正常继续，实际访问失败有局部重试。 |
-| deferred_login / deferredLoginResources | 冷登录瀑布确认不取业务part及业务API，首屏后取得part，调用钩子不创建隐藏控制器。 |
-| deep_link_retry / deepLinkRetry | 使用真实登录分别刷新org和goals/archive，阻断目标part一次，确认原路由、外壳、局部重试及未授权重定向保持。 |
-| visible_images / visibleImagesFirst | 固定含可见及后续静态图片的页面，拦截响应并滚动，确认可见优先、后续复用、失败尺寸不跳、无关按钮可用。 |
-| private_images / privateImageAuthorization | 未登录及后端拒绝时检查后台请求，无隐藏业务枚举，无头像公共immutable。 |
-| compare_baseline / compareBaseline | 先对旧镜像输出基线，再用同条件新镜像追加--baseline "$BASELINE_RESULT"，冷暖各5次断言中位、最慢、正文及输入指标，首屏后流量另列。 |
-| warm_cache / warmContentCache | 保留正常缓存刷新，DevTools/CDP确认版本引擎、字体、part来自缓存且不逐项发条件网络请求。 |
-| versions / versionSwitchAndRollback | v1加载且保留未下载的一个part及未提交输入，通过明确--version-switch-script切v2，旧tab请求旧part，确认404、局部错误、输入未自动丢失；普通刷新解析v2完整引用链，再切回v1刷新复核，无清缓存。 |
-| private_missing / privateAndMissingCache | 请求私有及不存在版本资源，确认原授权/缓存及无长期404缓存。 |
+| login_entry / loginEntryResources | 从冷缓存登录首屏持续观察到全量准备完成：首屏只取登录必需资源，随后完整静态准备；全程只请求选定的一套引擎，无隐藏页业务API或重复字体。 |
+| starts_after_ready / backgroundStartsAfterReady | 延迟准备响应，确认登录可用前无全量下载、之后无需点击自动下载全部清单项、加载代码及注册字库；输入、提交正常。 |
+| preparation_reuse / preparationReusesInFlight | 分别延迟资源和鉴权，测试快登录、慢登录、登录失败再试及暖缓存，鉴权独立开始，同版本只一份任务，成功项不重传、不重复注册，无隐藏页创建。 |
+| failure_save_data / preparationFailureAndResume | 对必需资源注入失败和断网，再模拟hidden/saveData；登录保持可用，失败有重试；准入成功后省流不无限暂停，前台恢复只续做未完成项，不进入业务区或忙重试。 |
+| workspace_gate / workspacePreparationGate | 人为分别延迟代码、字体注册和静态图片，准入成功后均停在小幅循环动画及“正在准备工作区”，无业务Widget/API；全部完成才进入，预先ready无固定等待，准入拒绝/会话失效不进入。 |
+| deferred_login / deferredLoginResources | 真实release首屏无全部业务part；登录可用后无需访问便loadLibrary全部业务分块，不创建隐藏页控制器或订阅。 |
+| deep_link_retry / deepLinkRetry | 自动恢复会话后分别刷新org及goals/archive；准备失败可重试，未完成不渲染业务页；完成进入原目标，未准入仍原拒绝流程，返回及页面操作保持。 |
+| static_images / allStaticImagesPrepared | 隐藏业务区域图片不等滚动即全部下载缓存，准备完成后首次显示复用缓存、原尺寸和失败替代；无需全部解码驻留。 |
+| private_images / privateImageAuthorization | 未登录及后端拒绝时无隐藏业务枚举，无私有头像进入清单或公共immutable。 |
+| compare_baseline / compareBaseline | 同条件旧新版本冷暖各5次，单列登录、鉴权、全量准备、业务可用及各阶段字节；登录中位和最慢降低，16 MiB包含全部关口资源，快慢登录及会话恢复均有数据。 |
+| warm_cache / warmContentCache | 正常缓存刷新，版本引擎/字体/part正文直接复用，入口重校验；新文档仍完成本次代码加载及字库注册才进入，不凭旧ready标记放行。 |
+| versions / versionSwitchAndRollback | 在v1尚有未下载part的准备阶段保留登录输入，通过明确配置切v2，使旧part404；确认明确失败、保留原输入且不自动重载，不展示半准备业务页；普通刷新选v2完整链，再切回v1复核。正常完成关口的业务页不人为制造未加载业务part。 |
+| private_missing / privateAndMissingCache | 私有及不存在版本资源保持原授权/缓存，404无长期缓存。 |
 
-字体探针扩展具名场景font_unmapped_input：从源cmap减去SDK有候选字符集合取Ext-A等未映射样本，先在真实组织人员查找、组织分配搜索及任务历史搜索输入，再展示服务端返回值及富文本/SelectableText/Tooltip/Paper按钮/Overflow长文本/共享登录错误，确认只需对应分片、字重及原字体像素一致、光标保留；另用font_background_phases记录首屏前/缺字/后台补齐三个阶段。原“Idle page fetched additional resources”断言改为首屏前无后台、当前需求先于其余、补齐完毕后空闲无新增，不再要求首屏后永久无新资源。zh-CN与en-US、浅深及100–900覆盖仍保留。
+字体探针扩展font_full_preparation：核对初始小字库、后台全量下载、全部注册三个阶段及关口状态；使用fontGlyphCoverageAndWeights对照完整源cmap、zh-CN/en-US、浅深和100–900字重。font_first_dialog_and_repaint在全量完成后首次打开含SDK候选未覆盖源字符的人员弹窗、组织查找、原生搜索、Tooltip、长文本和共享人员页，确认无新增按字下载/注册、显示正确且光标保留；登录准备阶段仅使用登录页文字或独立字体探针表面验证，保留同一文字实例，确认字体就绪后原位置自动重排；此阶段不打开任何业务弹窗，真实业务弹窗只在关口完成后检查首次显示，无需关闭重开。测试先区分下载、注册、通知和文字缓存问题，再验证整体准备，避免用提前下载掩盖重绘缺陷。不新增SPEC文本检查器或额外CI流程。
 
 ## Risks / Trade-offs
 
-- 512 KiB初始预算需要精确界定首屏字符和fallback；超限应先改字形分配与注册路径，不能削字重或自动放大预算。
-- 字体动态注册可能造成重排或占CPU；对照原字形和布局，后台只缓存非当前字节，当前注册分批。
-- JS异步下载后仍有解析执行开销；拆分粒度和实际长任务一同验收，后台优先级提示不是独占带宽保证。
-- 缓存及低优先级提示受浏览器能力影响；不支持提示仍依靠两项限流及前台让路，缓存驱逐允许正常重取。
-- 旧tab跨版本会遇到分块404；保留输入及可读错误，普通刷新取得完整新版本，不增不受控的多版本部署方案。
+- 全量就绪关口会把快速登录、自动恢复会话或慢网的剩余准备时间集中到业务页之前；记录实际等待，不将登录快解释为所有路径更快。
+- 全量字库及代码可能挑战16 MiB传输预算和字体内存；实施前先做release字体注册/分片去重与完整包测量，保留全部字形、字重、预算和验证能力，发现无法同时满足时明确报告实际数据。
+- 后台字体注册及JS执行可能形成CPU长任务；小批次调度并实测登录输入/鉴权延迟，图片不全量解码驻留。
+- 省流、隐藏、断网及失败需区分后台暂停与准入后必需准备，避免无限等待和重试风暴。
+- 旧文档准备期间可能跨版本遇到404；保留输入、明确错误及普通刷新，不新增多版本部署框架。
