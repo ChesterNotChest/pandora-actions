@@ -1605,6 +1605,43 @@ Map<String, dynamic> _$GoalWriteToJson(GoalWrite instance) => <String, dynamic>{
   'content': instance.content,
 };
 
+HandoverReview _$HandoverReviewFromJson(Map<String, dynamic> json) =>
+    HandoverReview(
+      decision: handoverReviewDecisionFromJson(json['decision']),
+      requestNotificationId: (json['requestNotificationId'] as num?)?.toInt(),
+    );
+
+Map<String, dynamic> _$HandoverReviewToJson(HandoverReview instance) =>
+    <String, dynamic>{
+      'decision': handoverReviewDecisionToJson(instance.decision),
+      'requestNotificationId': instance.requestNotificationId,
+    };
+
+HandoverSubmission _$HandoverSubmissionFromJson(Map<String, dynamic> json) =>
+    HandoverSubmission(
+      idempotencyKey: json['idempotencyKey'] as String,
+      targetResponsibleUserId: (json['targetResponsibleUserId'] as num).toInt(),
+    );
+
+Map<String, dynamic> _$HandoverSubmissionToJson(HandoverSubmission instance) =>
+    <String, dynamic>{
+      'idempotencyKey': instance.idempotencyKey,
+      'targetResponsibleUserId': instance.targetResponsibleUserId,
+    };
+
+HandoverView _$HandoverViewFromJson(Map<String, dynamic> json) => HandoverView(
+  id: (json['id'] as num?)?.toInt(),
+  reviewEligible: json['reviewEligible'] as bool?,
+  targetResponsibleUserId: (json['targetResponsibleUserId'] as num?)?.toInt(),
+);
+
+Map<String, dynamic> _$HandoverViewToJson(HandoverView instance) =>
+    <String, dynamic>{
+      'id': instance.id,
+      'reviewEligible': instance.reviewEligible,
+      'targetResponsibleUserId': instance.targetResponsibleUserId,
+    };
+
 HolidayCalendarDayView _$HolidayCalendarDayViewFromJson(
   Map<String, dynamic> json,
 ) => HolidayCalendarDayView(
@@ -2497,6 +2534,11 @@ TaskDetailResponse _$TaskDetailResponseFromJson(Map<String, dynamic> json) =>
       endTime: json['endTime'] == null
           ? null
           : DateTime.parse(json['endTime'] as String),
+      handoverRequest: json['handoverRequest'] == null
+          ? null
+          : HandoverView.fromJson(
+              json['handoverRequest'] as Map<String, dynamic>,
+            ),
       id: (json['id'] as num?)?.toInt(),
       name: json['name'] as String?,
       responsibleUserId: (json['responsibleUserId'] as num?)?.toInt(),
@@ -2522,6 +2564,7 @@ Map<String, dynamic> _$TaskDetailResponseToJson(TaskDetailResponse instance) =>
       'departmentId': instance.departmentId,
       'detail': instance.detail,
       'endTime': instance.endTime?.toIso8601String(),
+      'handoverRequest': instance.handoverRequest?.toJson(),
       'id': instance.id,
       'name': instance.name,
       'responsibleUserId': instance.responsibleUserId,

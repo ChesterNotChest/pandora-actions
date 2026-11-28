@@ -50,6 +50,44 @@ Map<String, Object?> userJson(int id, String name, String position) =>
     };
 
 void main() {
+  test('交接专用接口保留负责人并绑定申请和通知', () async {
+    final harness = FieldApiTestHarness((request) async {
+      if (request.url.path == '/api/tasks/55' && request.method == 'GET') {
+        return jsonResponse({
+          ...taskJson(creatorId: 42, assignees: []),
+          'handoverRequest': {
+            'id': 9,
+            'targetResponsibleUserId': 8,
+            'reviewEligible': true,
+          },
+        });
+      }
+      if (request.url.path == '/api/users/42')
+        return jsonResponse(userJson(42, '原负责人', '员工'));
+      if (request.url.path == '/api/users/8')
+        return jsonResponse(userJson(8, '目标', '员工'));
+      final body = jsonDecode(request.body) as Map<String, dynamic>;
+      if (request.url.path == '/api/tasks/55/handover-requests') {
+        expect(body, {
+          'targetResponsibleUserId': 8,
+          'idempotencyKey': 'retry-1',
+        });
+      } else {
+        expect(request.url.path, '/api/tasks/55/handover-requests/9/review');
+        expect(body, {'decision': 'REJECT', 'requestNotificationId': 17});
+      }
+      return jsonResponse(taskJson(creatorId: 42, assignees: []));
+    });
+    final api = await harness.build();
+    addTearDown(harness.dispose);
+    final repo = TaskDetailApiRepository(api);
+    final view = await repo.loadTask('55');
+    expect(view.responsible?.name, '原负责人');
+    expect(view.handover?.target.name, '目标');
+    expect(view.handover?.reviewEligible, isTrue);
+    await repo.requestHandover('55', '8', 'retry-1');
+    await repo.reviewHandover('55', 9, false, notificationId: 17);
+  });
   test('普通创建上下文使用当前部门，候选池人员没有创建资格', () async {
     var assigned = true;
     final harness = FieldApiTestHarness((request) async {
@@ -467,6 +505,15 @@ void main() {
         expect(body['name'], '编辑后的任务');
         expect(body.containsKey('status'), isFalse);
         expect(body.containsKey('initialTagIds'), isFalse);
+        for (final key in [
+          'departmentId',
+          'responsibleUserId',
+          'creatorId',
+          'deptId',
+          'teamId',
+        ]) {
+          expect(body.containsKey(key), isFalse, reason: '普通编辑不能修改归属或负责人');
+        }
         return jsonResponse(<String, Object?>{
           'task': taskJson(
             creatorId: 42,
@@ -480,6 +527,7 @@ void main() {
         final Map<String, dynamic> body =
             jsonDecode(request.body) as Map<String, dynamic>;
         expect(body['userIds'], <int>[9]);
+        expect(body.keys, unorderedEquals(['userIds']));
         return jsonResponse(
           taskJson(creatorId: 42, status: 'IN_PROGRESS', assignees: <int>[9]),
         );
@@ -725,6 +773,15 @@ void main() {
         expect(body['startTime'], '2026-10-02T01:15:00.000Z');
         expect(body['endTime'], '2026-10-01T02:29:00.000Z');
         expect(body.containsKey('initialTagIds'), isFalse);
+        for (final key in [
+          'departmentId',
+          'responsibleUserId',
+          'creatorId',
+          'deptId',
+          'teamId',
+        ]) {
+          expect(body.containsKey(key), isFalse, reason: '重提不能修改归属或负责人');
+        }
         return jsonResponse(<String, Object?>{
           'task': taskJson(
             creatorId: 42,
