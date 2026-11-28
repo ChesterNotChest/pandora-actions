@@ -380,10 +380,11 @@ Spec: [spec.md](spec.md)
 ### Requirement: 月视图在加载与失败时保持整月平铺
 
 #### Scenario: 加载中的网格
-
 - Test/check:
   - [X] pandora_actions/test/field/calendar/field_calendar_page_test.dart::首取加载中整月网格照常平铺，数据到达后日期格位置不变
-- Assertion scope: 首取未返回时整月七列网格已铺开，日期格矩形与有数据时一致，无缩略月卡。
+  - [X] flutter test test/field/calendar
+- Assertion scope: 请求未返回与返回后保持七列整月几何，无加载浮层；失败保留说明与重试。
+- Coverage note: 原套件已有网格、快照与失败输入；加载文案预期按本轮决策更新。
 
 #### Scenario: 失败时的网格
 
@@ -1073,11 +1074,12 @@ Spec: [spec.md](spec.md)
 ### Requirement: 翻页加载状态、快速连续与中断收束
 
 #### Scenario: 加载或失败状态随页运动
-
 - Test/check:
   - [X] pandora_actions/test/field/calendar/calendar_period_animation_test.dart::跨入尚未加载的月份：连续滚动不被拦截，加载态真实可见
   - [X] pandora_actions/test/field/calendar/calendar_period_animation_test.dart::跨入读取失败的月份：失败态可见且重试后恢复
-- Assertion scope: 加载/失败状态与对应日期范围一起显示，数据到达后更新，旧结果不接管新日期。
+  - [X] flutter test test/field/calendar
+- Assertion scope: 月周读取无加载浮层、失败仍对应日期；原日视图状态、连续翻阅、中断收束与短滑/点击/刷新断言保持。
+- Coverage note: 只修改周/月加载浮层预期，日视图的页内加载不删除。
 
 #### Scenario: 快速连续与中途离开
 

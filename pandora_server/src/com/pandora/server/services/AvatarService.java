@@ -1,13 +1,17 @@
 package com.pandora.server.services;
-
-
-
-
-
-import com.pandora.server.services.UserModule.AvatarValidationException;
-import com.pandora.server.services.UserModule.AvatarStorage;
-import com.pandora.server.services.UserModule.AvatarPaths;
+import com.pandora.server.services.RolePermissionModule.PermissionEvaluator;
 import com.pandora.server.services.UserModule.AvatarImageNormalizer;
+import com.pandora.server.services.UserModule.AvatarPaths;
+import com.pandora.server.services.UserModule.AvatarStorage;
+import com.pandora.server.services.UserModule.AvatarValidationException;
+import com.pandora.server.services.shared.ApiErrors;
+import com.pandora.server.services.shared.BusinessException;
+
+
+
+
+
+
 import com.pandora.server.services.UserModule.UserLifecycleLockPort;
 import com.pandora.server.repositories.UserRepository.UserRepository;
 import com.pandora.server.requests.UserDtos;
@@ -24,7 +28,6 @@ import org.springframework.web.multipart.MultipartFile;
 
 import java.io.IOException;
 import java.util.Arrays;
-import com.pandora.server.services.RolePermissionModule.PermissionEvaluator;
 
 /**
  * 本人头像的写入与受控读取。

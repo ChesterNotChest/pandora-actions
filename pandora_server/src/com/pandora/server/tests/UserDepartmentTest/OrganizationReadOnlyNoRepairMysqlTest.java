@@ -1,5 +1,8 @@
 package com.pandora.server.tests.UserDepartmentTest;
 
+import com.pandora.server.tests.shared.ModuleTestConfiguration;
+import com.pandora.server.tests.shared.TestDatabaseFixtures;
+
 import com.pandora.server.tests.TaskHistoryTest.TaskHistoryMysqlTest;
 import com.pandora.server.repositories.TaskRepository.TaskOrganizationJdbcAdapter;
 import com.pandora.server.services.UserModule.UserFactsAdapter;
@@ -36,8 +39,6 @@ import java.util.UUID;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
-import com.pandora.server.tests.ModuleTestConfiguration;
-import com.pandora.server.tests.TestDatabaseFixtures;
 
 /**
  * 纯判断不写数据的真实 MySQL 回归。

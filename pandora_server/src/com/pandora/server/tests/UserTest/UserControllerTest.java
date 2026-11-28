@@ -4,7 +4,7 @@ package com.pandora.server.tests.UserTest;
 
 
 
-import com.pandora.server.tests.TestBusinessDate;
+import com.pandora.server.tests.shared.TestBusinessDate;
 import com.pandora.server.tests.UserDepartmentTest.TestOrganizationPersonnel;
 import com.pandora.server.tests.RolePermissionTest.MatrixRolePermissions;
 import com.pandora.server.tests.UserDepartmentTest.FakeUserAffiliationFacts;

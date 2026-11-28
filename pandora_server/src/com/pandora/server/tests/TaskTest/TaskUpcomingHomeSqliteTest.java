@@ -1,7 +1,10 @@
 package com.pandora.server.tests.TaskTest;
+import com.pandora.server.tests.RolePermissionTest.FakeActorFacts;
+import com.pandora.server.tests.RolePermissionTest.FakePermissionCriteria;
+import com.pandora.server.tests.shared.FakeOrganizationFacts;
+import com.pandora.server.tests.shared.SqlCaptureStatementInspector;
 
 import com.pandora.server.services.NotificationModule.NotificationOperations;
-import com.pandora.server.tests.*;
 import com.pandora.server.services.TagTargetModule.TagProjection;
 import com.pandora.server.services.TaskModule.TaskReviewerResolver;
 import com.pandora.server.repositories.TagTargetRepository.TagTargetRepository;
@@ -18,7 +21,7 @@ import com.pandora.server.schema.Role;
 import com.pandora.server.schema.Task;
 import com.pandora.server.schema.TaskStatus;
 import com.pandora.server.schema.TaskUser;
-import com.pandora.server.services.BusinessTime;
+import com.pandora.server.services.shared.BusinessTime;
 import com.pandora.server.services.shared.organization.OrganizationFacts;
 import com.pandora.server.services.RolePermissionModule.OrganizationHierarchy;
 import com.pandora.server.services.RolePermissionModule.PermissionCriteria;
@@ -51,8 +54,6 @@ import java.util.UUID;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
-import com.pandora.server.tests.RolePermissionTest.FakeActorFacts;
-import com.pandora.server.tests.RolePermissionTest.FakePermissionCriteria;
 import com.pandora.server.services.TaskUserModule.TaskUserOperations;
 
 /**
@@ -71,7 +72,7 @@ import com.pandora.server.services.TaskUserModule.TaskUserOperations;
         "spring.jpa.hibernate.ddl-auto=none",
         "spring.jpa.database-platform=org.hibernate.community.dialect.SQLiteDialect",
         "spring.jpa.properties.hibernate.session_factory.statement_inspector="
-                + "com.pandora.server.tests.SqlCaptureStatementInspector",
+                + "com.pandora.server.tests.shared.SqlCaptureStatementInspector",
         "spring.datasource.hikari.maximum-pool-size=2",
         "spring.datasource.hikari.minimum-idle=1",
         "spring.datasource.hikari.pool-name=pandora-sqlite-test-pool"

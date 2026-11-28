@@ -1,10 +1,11 @@
 package com.pandora.server.tests.TaskTest;
+import com.pandora.server.tests.shared.ModuleTestConfiguration;
 
-import com.pandora.server.tests.*;
+
 
 import com.pandora.server.requests.TaskCreateRequest;
 import com.pandora.server.schema.Role;
-import com.pandora.server.services.ApiException;
+import com.pandora.server.services.shared.ApiException;
 import com.pandora.server.services.TaskService;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
@@ -24,7 +25,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
-import com.pandora.server.services.ErrorCode;
+import com.pandora.server.services.shared.ErrorCode;
 import com.pandora.server.requests.TaskReviewRequest;
 import com.pandora.server.schema.TaskStatus;
 
@@ -107,7 +108,7 @@ public class TaskContractMysqlTest {
             tasks.review(actor, id, decision);
             return 1;
         } catch (ApiException conflict) {
-            assertEquals(com.pandora.server.services.ErrorCode.STATE_CONFLICT, conflict.getCode());
+            assertEquals(com.pandora.server.services.shared.ErrorCode.STATE_CONFLICT, conflict.getCode());
             return 0;
         }
     }

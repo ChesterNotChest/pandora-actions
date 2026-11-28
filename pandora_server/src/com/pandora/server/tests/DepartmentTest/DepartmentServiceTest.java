@@ -1,4 +1,6 @@
 package com.pandora.server.tests.DepartmentTest;
+
+import com.pandora.server.tests.shared.OrganizationFixtures;
 import com.pandora.server.services.AdminAuditLogModule.AdminAuditRecorder;
 
 import com.pandora.server.requests.CreateDepartmentRequest;
@@ -19,7 +21,7 @@ import com.pandora.server.schema.PermissionOperation;
 import com.pandora.server.schema.PermissionResource;
 import com.pandora.server.schema.RecordStatus;
 import com.pandora.server.schema.Role;
-import com.pandora.server.services.BusinessException;
+import com.pandora.server.services.shared.BusinessException;
 import com.pandora.server.services.UserModule.CurrentOperatorProvider;
 import com.pandora.server.services.DepartmentService;
 import com.pandora.server.services.UserDepartmentModule.OrganizationPersonnelOperations;
@@ -52,7 +54,6 @@ import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
-import com.pandora.server.tests.OrganizationFixtures;
 
 /**
  * 部门服务的行为。

@@ -37,15 +37,15 @@ Spec: [spec.md](spec.md)
 #### Scenario: 非关联任务不可选
 
 - Test/check:
-  - [X] pandora_server/src/com/pandora/server/tests/TaskUserServiceTest.java::tasksCreatedButNotAssignedAreExcluded
+  - [X] pandora_server/src/com/pandora/server/tests/TaskUserTest/TaskUserServiceTest.java::tasksCreatedButNotAssignedAreExcluded
 - Assertion scope: 员工自己创建但未关联的任务不在候选与名单中，尝试选入返回 NOT_FOUND。
 - Coverage note: 服务层测试使用内存仓储与可配置权限替身。
 
 #### Scenario: 无查看权限不入候选
 
 - Test/check:
-  - [X] pandora_server/src/com/pandora/server/tests/TaskUserServiceTest.java::unviewableAssignedTasksAreExcluded
-  - [X] pandora_server/src/com/pandora/server/tests/TaskUserServiceTest.java::rejectsUnviewableTask
+  - [X] pandora_server/src/com/pandora/server/tests/TaskUserTest/TaskUserServiceTest.java::unviewableAssignedTasksAreExcluded
+  - [X] pandora_server/src/com/pandora/server/tests/TaskUserTest/TaskUserServiceTest.java::rejectsUnviewableTask
 - Assertion scope: 关联任务无查看权限时不出现在候选与名单；直接选入返回 FORBIDDEN。
 - Coverage note: 服务层测试使用内存仓储与可配置权限替身。
 
@@ -59,7 +59,7 @@ Spec: [spec.md](spec.md)
 #### Scenario: 普通员工无编辑权可选
 
 - Test/check:
-  - [X] pandora_server/src/com/pandora/server/tests/TaskUserServiceTest.java::employeeCanSelectAssociatedViewableTaskWithoutEditPermission
+  - [X] pandora_server/src/com/pandora/server/tests/TaskUserTest/TaskUserServiceTest.java::employeeCanSelectAssociatedViewableTaskWithoutEditPermission
 - Assertion scope: 员工可查看且已关联但无编辑权限的任务出现在候选，且可保存至个人名单。
 - Coverage note: 服务层测试使用内存仓储与可配置权限替身。
 

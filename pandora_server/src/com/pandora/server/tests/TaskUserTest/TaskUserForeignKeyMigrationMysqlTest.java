@@ -1,6 +1,7 @@
 package com.pandora.server.tests.TaskUserTest;
+import com.pandora.server.tests.shared.TestDatabaseFixtures;
 
-import com.pandora.server.tests.*;
+
 
 import org.flywaydb.core.Flyway;
 import org.flywaydb.core.api.FlywayException;

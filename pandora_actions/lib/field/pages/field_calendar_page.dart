@@ -198,7 +198,7 @@ class FieldCalendarPageState extends State<FieldCalendarPage>
 
   /// 框架尚未回调时的真实可见性：应用在前台且当前路由未被遮挡。
   bool get _frameVisibleNow =>
-      _frameVisible ?? (_foregroundAtBuild && _tickerEnabledAtBuild);
+      _foregroundAtBuild && (_frameVisible ?? _tickerEnabledAtBuild);
 
   @override
   void dispose() {
@@ -266,6 +266,8 @@ class FieldCalendarPageState extends State<FieldCalendarPage>
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
+    _foregroundAtBuild = state == AppLifecycleState.resumed;
+    _syncVisibility();
     if (state != AppLifecycleState.resumed) return;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted || !_scopeVisible || !TickerMode.valuesOf(context).enabled) {

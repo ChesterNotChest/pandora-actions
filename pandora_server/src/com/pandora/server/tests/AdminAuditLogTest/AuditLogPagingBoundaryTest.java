@@ -5,8 +5,8 @@ import com.pandora.server.requests.AuditLogItem;
 import com.pandora.server.requests.PageResult;
 import com.pandora.server.schema.Role;
 import com.pandora.server.services.AuditLogService;
-import com.pandora.server.services.BusinessDate;
-import com.pandora.server.services.BusinessTime;
+import com.pandora.server.services.shared.BusinessDate;
+import com.pandora.server.services.shared.BusinessTime;
 import com.pandora.server.services.RolePermissionModule.PermissionEvaluator.UserFact;
 import com.pandora.server.services.PermissionService;
 import org.junit.jupiter.api.Test;
@@ -28,7 +28,7 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.mockito.Mockito.verifyNoInteractions;
-import com.pandora.server.services.BusinessException;
+import com.pandora.server.services.shared.BusinessException;
 import com.pandora.server.services.RolePermissionModule.PermissionEvaluator;
 
 /** 系统日志查询的超出末页边界：同一结果筛选只计一次，超出末页返回空集合且结束分页。 */
@@ -97,7 +97,7 @@ public class AuditLogPagingBoundaryTest {
     @Test
     void dateRangeRejectsReverseAndThirtyTwoDays() {
         for (String start : new String[]{"2026-11-18", "2026-10-17"}) {
-            var ex = assertThrows(com.pandora.server.services.BusinessException.class,
+            var ex = assertThrows(com.pandora.server.services.shared.BusinessException.class,
                     () -> service.page(ADMIN, start, "2026-11-17", null, null, null, false, 0, 20));
             assertEquals("VALIDATION_FAILED", ex.code());
             assertEquals(400, ex.status());
@@ -109,7 +109,7 @@ public class AuditLogPagingBoundaryTest {
     @Test
     void pageRejectsInvalidPagingBeforeRepository() {
         for (int[] input : new int[][]{{-1, 20}, {0, 0}, {0, 101}}) {
-            var ex = assertThrows(com.pandora.server.services.BusinessException.class,
+            var ex = assertThrows(com.pandora.server.services.shared.BusinessException.class,
                     () -> service.page(ADMIN, null, null, null, null, null, false, input[0], input[1]));
             assertEquals("VALIDATION_FAILED", ex.code());
             assertEquals(400, ex.status());

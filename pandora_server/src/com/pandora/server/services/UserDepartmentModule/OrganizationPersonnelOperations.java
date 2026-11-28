@@ -1,16 +1,22 @@
 package com.pandora.server.services.UserDepartmentModule;
-
+import com.pandora.server.repositories.DepartmentRepository.DepartmentRepository;
+import com.pandora.server.repositories.TeamRepository.TeamRepository;
+import com.pandora.server.repositories.UserDepartmentRepository.OrganizationWriteGuardRepository;
+import com.pandora.server.repositories.UserRepository.UserRepository;
 import com.pandora.server.services.AdminAuditLogModule.AdminAuditRecorder;
 import com.pandora.server.services.AdminAuditLogModule.AuditEvent;
 import com.pandora.server.services.AdminAuditLogModule.AuditSnapshot;
 import com.pandora.server.services.AdminAuditLogModule.AuditSnapshots;
+import com.pandora.server.services.RolePermissionModule.OrganizationCommandPermission;
+import com.pandora.server.services.RolePermissionModule.PermissionEvaluator;
+import com.pandora.server.services.UserModule.SessionRevocation;
+import com.pandora.server.services.shared.ApiErrors;
+import com.pandora.server.services.shared.BusinessException;
+
 import com.pandora.server.services.NotificationModule.OrganizationResourceRepairPort;
 import com.pandora.server.services.UserModule.UserLifecycleLockPort;
-import com.pandora.server.services.UserModule.SessionRevocation;
-import com.pandora.server.repositories.*;
 
 
-import com.pandora.server.repositories.UserRepository.UserRepository;
 import com.pandora.server.schema.*;
 import com.pandora.server.services.*;
 import com.pandora.server.services.OrganizationPersonnelService;
@@ -19,11 +25,6 @@ import com.pandora.server.repositories.shared.PersistenceContextRepository;
 import org.springframework.stereotype.Component;
 
 import java.util.*;
-import com.pandora.server.repositories.DepartmentRepository.DepartmentRepository;
-import com.pandora.server.services.RolePermissionModule.OrganizationCommandPermission;
-import com.pandora.server.repositories.UserDepartmentRepository.OrganizationWriteGuardRepository;
-import com.pandora.server.services.RolePermissionModule.PermissionEvaluator;
-import com.pandora.server.repositories.TeamRepository.TeamRepository;
 
 /** 单值组织命令。用户归属与领导槽是不同事实，必须同事务写入。
  * 写门闩覆盖跨槽位、多用户替换与归档枚举的竞争，读取不取得门闩。

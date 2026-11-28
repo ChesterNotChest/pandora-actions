@@ -4,7 +4,7 @@ package com.pandora.server.tests.UserTest;
 
 
 
-import com.pandora.server.tests.TestBusinessDate;
+import com.pandora.server.tests.shared.TestBusinessDate;
 import com.pandora.server.tests.UserDepartmentTest.TestOrganizationPersonnel;
 import com.pandora.server.tests.RolePermissionTest.MatrixRolePermissions;
 import com.pandora.server.tests.UserDepartmentTest.FakeUserAffiliationFacts;
@@ -15,7 +15,7 @@ import com.pandora.server.services.UserModule.CurrentActorPort;
 import com.pandora.server.schema.AccountStatus;
 import com.pandora.server.schema.Position;
 import com.pandora.server.schema.User;
-import com.pandora.server.services.BusinessException;
+import com.pandora.server.services.shared.BusinessException;
 import com.pandora.server.services.PermissionService;
 import com.pandora.server.services.UserService;
 import org.junit.jupiter.api.BeforeEach;

@@ -2,7 +2,6 @@ package com.pandora.server.tests.TaskTest;
 
 import com.pandora.server.services.NotificationModule.NotificationOperations;
 
-import com.pandora.server.tests.*;
 
 import com.pandora.server.requests.TaskCreateRequest;
 
@@ -10,8 +9,8 @@ import com.pandora.server.requests.TaskDetailResponse;
 import com.pandora.server.schema.TagTarget;
 import com.pandora.server.schema.TargetType;
 import com.pandora.server.services.AdminAuditLogModule.AdminAuditRecorder;
-import com.pandora.server.services.ApiException;
-import com.pandora.server.services.ErrorCode;
+import com.pandora.server.services.shared.ApiException;
+import com.pandora.server.services.shared.ErrorCode;
 import com.pandora.server.services.TagTargetModule.TagProjection;
 import com.pandora.server.services.TaskModule.TaskPermission;
 import com.pandora.server.services.TaskService;

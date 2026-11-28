@@ -61,7 +61,7 @@ Spec: [spec.md](spec.md)
 
 - Test/check:
   - [X] pandora_actions/test/field/notifications/notification_processing_test.dart::仅失去处理权时按钮改为查看任务且目标页不显示审核动作
-  - [X] pandora_server/src/com/pandora/server/tests/NotificationDeliveryMysqlTest.java::roleChangeBackfillsOpenRequestAndDerivedReadingFollowsEligibility
+  - [X] pandora_server/src/com/pandora/server/tests/NotificationTest/NotificationDeliveryMysqlTest.java::roleChangeBackfillsOpenRequestAndDerivedReadingFollowsEligibility
 - Assertion scope: 仍可读取的结果通知只提供查看任务，目标页没有审核动作；开放请求旧审核人失去资格后从列表/未读/详情排除，关系与读态保留。
 
 
@@ -81,7 +81,7 @@ Spec: [spec.md](spec.md)
 - Test/check:
   - [X] pandora_actions/test/field/notifications/notification_list_state_test.dart::权限撤销 后通知列表清除旧条目且详情拒绝访问
   - [X] pandora_actions/test/field/notifications/notification_list_state_test.dart::部门归档 后通知列表清除旧条目且详情拒绝访问
-  - [X] pandora_server/src/com/pandora/server/tests/OrganizationTaskNotificationSqliteTest.java::departmentArchiveClearsOrdersWithoutNotificationRefresh
+  - [X] pandora_server/src/com/pandora/server/tests/integration/OrganizationTaskNotificationSqliteTest.java::departmentArchiveClearsOrdersWithoutNotificationRefresh
 - Assertion scope: 部门归档后普通通知访问排除目标：详情拒绝、列表与未读不显示，历史关系和通知事件保留；没有独立任务删除或管理员通知旁路。
 
 
@@ -164,16 +164,16 @@ Spec: [spec.md](spec.md)
 #### Scenario: 创建和编辑审核通过文案一致
 
 - Test/check:
-  - [X] pandora_server/src/com/pandora/server/tests/TaskAutomaticApprovalNotificationTest.java::approvalAndCloseBodiesUseWorkChangeMessages
-  - [X] pandora_server/src/com/pandora/server/tests/TaskAutomaticApprovalNotificationTest.java::historicalResultBodiesUseUnifiedMessagesAndLosingViewRightDeniesReading
+  - [X] pandora_server/src/com/pandora/server/tests/NotificationTest/TaskAutomaticApprovalNotificationTest.java::approvalAndCloseBodiesUseWorkChangeMessages
+  - [X] pandora_server/src/com/pandora/server/tests/NotificationTest/TaskAutomaticApprovalNotificationTest.java::historicalResultBodiesUseUnifiedMessagesAndLosingViewRightDeniesReading
   - [X] pandora_actions/test/field/notifications/notification_result_copy_test.dart::approval results show the same work change message in list and detail
 - Assertion scope: 后端新事件以及种入旧正文的历史通过事件在列表/详情返回约定提示；前端列表与详情展示同一正文，不显示内容更新或审核动作。
 
 #### Scenario: 成功关闭提示工作动向
 
 - Test/check:
-  - [X] pandora_server/src/com/pandora/server/tests/TaskAutomaticApprovalNotificationTest.java::approvalAndCloseBodiesUseWorkChangeMessages
-  - [X] pandora_server/src/com/pandora/server/tests/TaskAutomaticApprovalNotificationTest.java::historicalResultBodiesUseUnifiedMessagesAndLosingViewRightDeniesReading
+  - [X] pandora_server/src/com/pandora/server/tests/NotificationTest/TaskAutomaticApprovalNotificationTest.java::approvalAndCloseBodiesUseWorkChangeMessages
+  - [X] pandora_server/src/com/pandora/server/tests/NotificationTest/TaskAutomaticApprovalNotificationTest.java::historicalResultBodiesUseUnifiedMessagesAndLosingViewRightDeniesReading
   - [X] pandora_actions/test/field/notifications/notification_result_copy_test.dart::closed results show the work direction message in list and detail
 - Assertion scope: 新事件以及种入旧正文的历史关闭事件在列表/详情包含任务名与约定工作动向提示，前端显示一致。
 
@@ -182,7 +182,7 @@ Spec: [spec.md](spec.md)
 - Test/check:
   - [X] pandora_actions/test/field/notifications/notification_list_state_test.dart::权限撤销 后通知列表清除旧条目且详情拒绝访问
   - [X] pandora_actions/test/field/notifications/notification_list_state_test.dart::部门归档 后通知列表清除旧条目且详情拒绝访问
-  - [X] pandora_server/src/com/pandora/server/tests/TaskAutomaticApprovalNotificationTest.java::historicalResultBodiesUseUnifiedMessagesAndLosingViewRightDeniesReading
+  - [X] pandora_server/src/com/pandora/server/tests/NotificationTest/TaskAutomaticApprovalNotificationTest.java::historicalResultBodiesUseUnifiedMessagesAndLosingViewRightDeniesReading
 - Assertion scope: 结果通知失权后列表为零且详情拒绝；前端刷新清除旧正文和任务名，不展示脱敏记录或本人读态。
 
 
@@ -191,8 +191,8 @@ Spec: [spec.md](spec.md)
 #### Scenario: 新审核人看到既有事件
 
 - Test/check:
-  - [X] pandora_server/src/com/pandora/server/tests/OrganizationTaskNotificationSqliteTest.java::sameDepartmentTeamChangeMovesOpenRequestReviewer
-  - [X] pandora_server/src/com/pandora/server/tests/NotificationDeliveryMysqlTest.java::roleChangeBackfillsOpenRequestAndDerivedReadingFollowsEligibility
+  - [X] pandora_server/src/com/pandora/server/tests/integration/OrganizationTaskNotificationSqliteTest.java::sameDepartmentTeamChangeMovesOpenRequestReviewer
+  - [X] pandora_server/src/com/pandora/server/tests/NotificationTest/NotificationDeliveryMysqlTest.java::roleChangeBackfillsOpenRequestAndDerivedReadingFollowsEligibility
   - [X] pandora_actions/test/field/notifications/notification_list_state_test.dart::请求刷新只显示当前集合并保留结果读态
 - Assertion scope: 真实组织变动为当前审核人补齐开放请求，列表/详情可处理且新关系未读；重复修正不增加行，不改变已有 delivered_at/read_at，结果历史关系保留。
 - Coverage note: 后端真实事务核对组织变动与关系补齐，前端请求刷新用例核对权威集合变化后的列表与读态。
@@ -201,16 +201,16 @@ Spec: [spec.md](spec.md)
 #### Scenario: 刷新不重置已读
 
 - Test/check:
-  - [X] pandora_server/src/com/pandora/server/tests/NotificationDeliveryMysqlTest.java::roleChangeBackfillsOpenRequestAndDerivedReadingFollowsEligibility
-  - [X] pandora_server/src/com/pandora/server/tests/NotificationDeliveryMysqlTest.java::refreshPreservesDeletionProcessingMetadataAndNonReviewerRead
+  - [X] pandora_server/src/com/pandora/server/tests/NotificationTest/NotificationDeliveryMysqlTest.java::roleChangeBackfillsOpenRequestAndDerivedReadingFollowsEligibility
+  - [X] pandora_server/src/com/pandora/server/tests/NotificationTest/NotificationDeliveryMysqlTest.java::refreshPreservesDeletionProcessingMetadataAndNonReviewerRead
 - Assertion scope: 修正后保留原 read_at、个人 deleted_at 和真实处理人/时间/结果；资格恢复仍不把已读改未读或复活个人删除。
 
 
 #### Scenario: 旧审核人移出列表
 
 - Test/check:
-  - [X] pandora_server/src/com/pandora/server/tests/OrganizationTaskNotificationSqliteTest.java::sameDepartmentTeamChangeMovesOpenRequestReviewer
-  - [X] pandora_server/src/com/pandora/server/tests/NotificationDeliveryMysqlTest.java::roleChangeBackfillsOpenRequestAndDerivedReadingFollowsEligibility
+  - [X] pandora_server/src/com/pandora/server/tests/integration/OrganizationTaskNotificationSqliteTest.java::sameDepartmentTeamChangeMovesOpenRequestReviewer
+  - [X] pandora_server/src/com/pandora/server/tests/NotificationTest/NotificationDeliveryMysqlTest.java::roleChangeBackfillsOpenRequestAndDerivedReadingFollowsEligibility
   - [X] pandora_actions/test/field/notifications/notification_list_state_test.dart::请求刷新只显示当前集合并保留结果读态
 - Assertion scope: 旧审核人的开放请求从列表、未读及详情资格中排除，历史关系和读态保留；结果历史关系不重建或删除。
 
@@ -218,8 +218,8 @@ Spec: [spec.md](spec.md)
 #### Scenario: 普通顺延补齐当前请求
 
 - Test/check:
-  - [X] pandora_server/src/com/pandora/server/tests/OrganizationTaskNotificationSqliteTest.java::departureCrossDepartmentSuccessionUsesDepartmentLeader
-  - [X] pandora_server/src/com/pandora/server/tests/NotificationCorrectionServiceTest.java::taskLevelRefreshRebuildsOnlyOpenRequestRelations
+  - [X] pandora_server/src/com/pandora/server/tests/integration/OrganizationTaskNotificationSqliteTest.java::departureCrossDepartmentSuccessionUsesDepartmentLeader
+  - [X] pandora_server/src/com/pandora/server/tests/NotificationTest/NotificationCorrectionServiceTest.java::taskLevelRefreshRebuildsOnlyOpenRequestRelations
   - [X] pandora_actions/test/field/notifications/notification_list_state_test.dart::请求刷新只显示当前集合并保留结果读态
 - Assertion scope: 跨部门顺延保留任务所属部门、原请求与轮次，由当前负责人解析唯一审核人，补齐开放请求关系；结果和历史关联事件不重建。
 
@@ -227,7 +227,7 @@ Spec: [spec.md](spec.md)
 #### Scenario: 归档不补投
 
 - Test/check:
-  - [X] pandora_server/src/com/pandora/server/tests/OrganizationTaskNotificationSqliteTest.java::departmentArchiveClearsOrdersWithoutNotificationRefresh
-  - [X] pandora_server/src/com/pandora/server/tests/NotificationCorrectionServiceTest.java::archivedTaskIsSkippedByTaskLevelRefresh
+  - [X] pandora_server/src/com/pandora/server/tests/integration/OrganizationTaskNotificationSqliteTest.java::departmentArchiveClearsOrdersWithoutNotificationRefresh
+  - [X] pandora_server/src/com/pandora/server/tests/NotificationTest/NotificationCorrectionServiceTest.java::archivedTaskIsSkippedByTaskLevelRefresh
   - [X] pandora_actions/test/field/notifications/notification_list_state_test.dart::部门归档 后通知列表清除旧条目且详情拒绝访问
 - Assertion scope: 归档不新增事件或收件关系，修正不遍历该任务通知；普通列表排除，前端详情请求拒绝并清除正文、跳转和未读，不改写历史读态。

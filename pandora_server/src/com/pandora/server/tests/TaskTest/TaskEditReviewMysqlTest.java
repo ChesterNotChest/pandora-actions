@@ -1,8 +1,11 @@
 package com.pandora.server.tests.TaskTest;
-
 import com.pandora.server.tests.TaskHistoryTest.TaskHistoryMysqlTest;
+import com.pandora.server.tests.shared.ModuleTestConfiguration;
+import com.pandora.server.tests.shared.TestDatabaseFixtures;
 
-import com.pandora.server.tests.*;
+
+
+import com.pandora.server.services.JournalWriteService;
 
 import com.pandora.server.requests.TagView;
 import com.pandora.server.requests.TagWrite;
@@ -11,9 +14,9 @@ import com.pandora.server.schema.Role;
 import com.pandora.server.schema.TargetType;
 import com.pandora.server.schema.TaskStatus;
 import com.pandora.server.services.AdminAuditLogModule.AuditSnapshotCodec;
-import com.pandora.server.services.BusinessDate;
-import com.pandora.server.services.BusinessException;
-import com.pandora.server.services.JournalWriter;
+import com.pandora.server.services.shared.BusinessDate;
+import com.pandora.server.services.shared.BusinessException;
+import com.pandora.server.services.JournalModule.JournalWriter;
 import com.pandora.server.services.RolePermissionModule.PermissionEvaluator.UserFact;
 import com.pandora.server.services.TagService;
 import com.pandora.server.services.TaskService;
@@ -70,7 +73,7 @@ public class TaskEditReviewMysqlTest {
 
     @Autowired TaskService tasks;
     @Autowired TagService tags;
-    @Autowired JournalWriter journals;
+    @Autowired JournalWriteService journals;
     @Autowired BusinessDate dates;
     @Autowired ModuleTestConfiguration.TestUsers users;
     @Autowired JdbcTemplate jdbc;

@@ -1,4 +1,6 @@
 package com.pandora.server.services.TaskModule;
+import com.pandora.server.services.RolePermissionModule.OrganizationHierarchy;
+import com.pandora.server.services.RolePermissionModule.PermissionCriteria;
 
 import com.pandora.server.services.*;
 
@@ -17,8 +19,6 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
-import com.pandora.server.services.RolePermissionModule.OrganizationHierarchy;
-import com.pandora.server.services.RolePermissionModule.PermissionCriteria;
 
 /**
  * 任务查看、维护与审核资格的唯一判定点。

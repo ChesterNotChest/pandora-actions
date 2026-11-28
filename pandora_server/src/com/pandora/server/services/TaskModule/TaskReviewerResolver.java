@@ -1,4 +1,5 @@
 package com.pandora.server.services.TaskModule;
+import com.pandora.server.services.RolePermissionModule.OrganizationHierarchy;
 
 import com.pandora.server.services.*;
 
@@ -10,7 +11,6 @@ import org.springframework.stereotype.Component;
 
 import java.util.Objects;
 import java.util.Optional;
-import com.pandora.server.services.RolePermissionModule.OrganizationHierarchy;
 
 /**
  * 唯一当前审核人解析。

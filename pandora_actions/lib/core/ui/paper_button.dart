@@ -51,6 +51,7 @@ class PaperButton extends StatefulWidget {
     required this.label,
     this.onPressed,
     this.variant = PaperButtonVariant.primary,
+    this.cartoon = false,
     this.icon,
     this.expand = false,
     this.height = defaultHeight,
@@ -63,6 +64,12 @@ class PaperButton extends StatefulWidget {
 
   static const double defaultHeight = 48;
 
+  /// 卡通外观的常规视觉高度。
+  static const double cartoonHeight = 44;
+
+  /// 卡通外观的最小点击区域；视觉按钮更矮，命中区域不缩小。
+  static const double cartoonMinTouchTarget = 48;
+
   /// 必须有明确动作文字。
   final String label;
 
@@ -70,8 +77,17 @@ class PaperButton extends StatefulWidget {
   final FutureOr<void> Function()? onPressed;
 
   final PaperButtonVariant variant;
+
+  /// 紧凑卡通外观；默认保持既有胶囊按钮。
+  ///
+  /// 只改变视觉参数，不改变异步、键盘、焦点、语义或长按合同。
+  final bool cartoon;
+
   final PaperGlyph? icon;
   final bool expand;
+
+  /// 既有外观的固定高度；对卡通外观是视觉最小高度，默认使用
+  /// [cartoonHeight]。文字放大时允许自动增高。
   final double height;
   final VoidCallback? onLongPress;
   final bool autofocus;
@@ -86,9 +102,14 @@ class PaperButton extends StatefulWidget {
 }
 
 class PaperButtonState extends State<PaperButton> {
+  static const double _cartoonRadius = 12;
+  static const double _cartoonStroke = 1.5;
+  static const double _cartoonShadowOffset = 3;
+
   PaperButtonController? _ownedController;
   Completer<void>? _pending;
   bool _focused = false;
+  bool _pressed = false;
 
   PaperButtonController get _controller =>
       widget.controller ?? (_ownedController ??= PaperButtonController());
@@ -127,6 +148,11 @@ class PaperButtonState extends State<PaperButton> {
     if (mounted) setState(() {});
   }
 
+  void _setPressed(bool pressed) {
+    if (_pressed == pressed || !mounted) return;
+    setState(() => _pressed = pressed);
+  }
+
   Future<void> _handlePressed() async {
     final FutureOr<void> Function()? action = widget.onPressed;
     if (action == null || _controller.busy) return;
@@ -154,29 +180,47 @@ class PaperButtonState extends State<PaperButton> {
     final AppColors colors = AppTheme.colors(context);
     final CheerfulSkin? skin = CheerfulSkin.maybeOf(context);
     final AppTextStyles text = AppTheme.text(context);
+    final bool cartoon = widget.cartoon;
     final bool disabled = widget.onPressed == null;
     final bool busy = _controller.busy;
 
     late final Color background;
     late final Color foreground;
     BorderSide? side;
-    switch (widget.variant) {
-      case PaperButtonVariant.primary:
-        background = skin?.primary ?? colors.ink;
-        foreground = skin?.onPrimary ?? colors.paper;
-      case PaperButtonVariant.secondary:
-        background = colors.isAdminLight ? colors.surface : colors.paper;
-        foreground = colors.ink;
-        side = BorderSide(
-          color: colors.isAdminLight ? colors.hairline : colors.ink,
-          width: AppStroke.hair,
-        );
-      case PaperButtonVariant.danger:
-        background = colors.danger;
-        // 危险按钮上的纸面色文字：浅色取白、深色取暖炭，保证实心底上可读。
-        foreground = colors.brightness == Brightness.dark
-            ? AppPalette.surfaceDark
-            : AppPalette.surfaceLight;
+    if (cartoon) {
+      switch (widget.variant) {
+        case PaperButtonVariant.primary:
+          background = colors.butter;
+        case PaperButtonVariant.secondary:
+          background = colors.sky;
+        case PaperButtonVariant.danger:
+          background = colors.danger;
+      }
+      foreground = widget.variant == PaperButtonVariant.danger
+          ? (colors.brightness == Brightness.dark
+                ? AppPalette.surfaceDark
+                : AppPalette.surfaceLight)
+          : AppColors.readableInk(background, colors.ink);
+      side = BorderSide(color: colors.ink, width: _cartoonStroke);
+    } else {
+      switch (widget.variant) {
+        case PaperButtonVariant.primary:
+          background = skin?.primary ?? colors.ink;
+          foreground = skin?.onPrimary ?? colors.paper;
+        case PaperButtonVariant.secondary:
+          background = colors.isAdminLight ? colors.surface : colors.paper;
+          foreground = colors.ink;
+          side = BorderSide(
+            color: colors.isAdminLight ? colors.hairline : colors.ink,
+            width: AppStroke.hair,
+          );
+        case PaperButtonVariant.danger:
+          background = colors.danger;
+          // 危险按钮上的纸面色文字：浅色取白、深色取暖炭，保证实心底上可读。
+          foreground = colors.brightness == Brightness.dark
+              ? AppPalette.surfaceDark
+              : AppPalette.surfaceLight;
+      }
     }
 
     final Color effectiveBackground = disabled
@@ -186,14 +230,17 @@ class PaperButtonState extends State<PaperButton> {
         ? foreground.withValues(alpha: 0.7)
         : foreground;
 
-    final BorderRadius radius = colors.isAdminLight
+    final BorderRadius radius = cartoon
+        ? BorderRadius.circular(_cartoonRadius)
+        : colors.isAdminLight
         ? BorderRadius.circular(12)
         : AppRadius.pillOf(widget.height);
 
+    final double spinnerSize = cartoon ? 16 : widget.height * 0.42;
     final Widget child = busy
         ? SizedBox(
-            width: widget.height * 0.42,
-            height: widget.height * 0.42,
+            width: spinnerSize,
+            height: spinnerSize,
             child: CircularProgressIndicator(
               strokeWidth: AppStroke.strong,
               color: effectiveForeground,
@@ -207,30 +254,68 @@ class PaperButtonState extends State<PaperButton> {
               if (widget.icon != null) ...<Widget>[
                 PaperIcon(
                   widget.icon!,
-                  size: AppSpace.md + AppSpace.xs,
+                  size: cartoon ? 18 : AppSpace.md + AppSpace.xs,
                   color: effectiveForeground,
                 ),
-                const SizedBox(width: AppSpace.iconText),
+                SizedBox(width: cartoon ? AppSpace.xs : AppSpace.iconText),
               ],
               Flexible(
                 child: Text(
                   widget.label,
                   style: text.nav.copyWith(color: effectiveForeground),
-                  overflow: TextOverflow.ellipsis,
-                  maxLines: 1,
+                  textAlign: cartoon ? TextAlign.center : TextAlign.start,
+                  softWrap: cartoon,
+                  overflow: cartoon
+                      ? TextOverflow.visible
+                      : TextOverflow.ellipsis,
+                  maxLines: cartoon ? null : 1,
                 ),
               ),
             ],
           );
+
+    final List<BoxShadow>? boxShadow = !cartoon
+        ? null
+        : disabled
+        ? <BoxShadow>[
+            BoxShadow(
+              color: colors.ink.withValues(alpha: 0.22),
+              offset: const Offset(0, 2),
+              blurRadius: 0,
+            ),
+          ]
+        : _pressed
+        ? const <BoxShadow>[]
+        : <BoxShadow>[
+            BoxShadow(
+              color: colors.ink,
+              offset: const Offset(0, _cartoonShadowOffset),
+              blurRadius: 0,
+            ),
+          ];
+
+    final double cartoonMinHeight = widget.height == PaperButton.defaultHeight
+        ? PaperButton.cartoonHeight
+        : widget.height;
 
     Widget surface = AnimatedContainer(
       duration: MediaQuery.disableAnimationsOf(context)
           ? Duration.zero
           : const Duration(milliseconds: 90),
       curve: Curves.easeOut,
-      height: widget.height,
+      height: cartoon ? null : widget.height,
+      constraints: cartoon ? BoxConstraints(minHeight: cartoonMinHeight) : null,
       width: widget.expand ? double.infinity : null,
-      padding: const EdgeInsets.symmetric(horizontal: AppSpace.md),
+      padding: cartoon
+          ? const EdgeInsets.symmetric(
+              horizontal: AppSpace.sm,
+              vertical: AppSpace.xs,
+            )
+          : const EdgeInsets.symmetric(horizontal: AppSpace.md),
+      transform: cartoon && _pressed && !disabled
+          ? Matrix4.translationValues(0, _cartoonShadowOffset, 0)
+          : null,
+      transformAlignment: Alignment.center,
       decoration: BoxDecoration(
         color: effectiveBackground,
         borderRadius: radius,
@@ -244,6 +329,7 @@ class PaperButtonState extends State<PaperButton> {
                       )
                     : side,
               ),
+        boxShadow: boxShadow,
       ),
       child: Center(widthFactor: 1, child: child),
     );
@@ -258,6 +344,21 @@ class PaperButtonState extends State<PaperButton> {
         child: surface,
       );
     }
+
+    // 卡通外观的视觉高度可以小于 48，但外层触点和键盘焦点范围保持至少 48。
+    final Widget target = cartoon
+        ? ConstrainedBox(
+            constraints: const BoxConstraints(
+              minHeight: PaperButton.cartoonMinTouchTarget,
+              minWidth: PaperButton.cartoonMinTouchTarget,
+            ),
+            child: Center(
+              widthFactor: widget.expand ? null : 1,
+              heightFactor: 1,
+              child: surface,
+            ),
+          )
+        : surface;
 
     return Semantics(
       button: true,
@@ -282,9 +383,12 @@ class PaperButtonState extends State<PaperButton> {
         },
         child: GestureDetector(
           behavior: HitTestBehavior.opaque,
+          onTapDown: disabled || !cartoon ? null : (_) => _setPressed(true),
+          onTapUp: disabled || !cartoon ? null : (_) => _setPressed(false),
+          onTapCancel: disabled || !cartoon ? null : () => _setPressed(false),
           onTap: disabled ? null : () => unawaited(_handlePressed()),
           onLongPress: disabled ? null : widget.onLongPress,
-          child: surface,
+          child: target,
         ),
       ),
     );

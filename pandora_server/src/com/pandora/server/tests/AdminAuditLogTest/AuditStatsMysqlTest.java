@@ -2,14 +2,14 @@ package com.pandora.server.tests.AdminAuditLogTest;
 
 import com.pandora.server.schema.AuditAction;
 
-import com.pandora.server.tests.ModuleTestConfiguration;
-import com.pandora.server.tests.TestDatabaseFixtures;
+import com.pandora.server.tests.shared.ModuleTestConfiguration;
+import com.pandora.server.tests.shared.TestDatabaseFixtures;
 
 import com.pandora.server.repositories.AdminAuditLogRepository.BusinessAuditLogRepository;
 import com.pandora.server.requests.AuditStatsResponse;
 import com.pandora.server.schema.Role;
 import com.pandora.server.services.AuditLogService;
-import com.pandora.server.services.BusinessException;
+import com.pandora.server.services.shared.BusinessException;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;

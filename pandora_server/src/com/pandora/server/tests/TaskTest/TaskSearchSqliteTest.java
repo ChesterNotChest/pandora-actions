@@ -1,6 +1,6 @@
 package com.pandora.server.tests.TaskTest;
+import com.pandora.server.tests.RolePermissionTest.FakePermissionCriteria;
 
-import com.pandora.server.tests.*;
 
 import com.pandora.server.services.TaskModule.TaskKeywordMatcher;
 
@@ -46,7 +46,6 @@ import java.util.UUID;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
-import com.pandora.server.tests.RolePermissionTest.FakePermissionCriteria;
 import com.pandora.server.requests.TaskSearchPerson;
 
 /**

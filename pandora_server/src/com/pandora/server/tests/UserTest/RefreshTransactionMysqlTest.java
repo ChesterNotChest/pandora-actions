@@ -1,14 +1,14 @@
 package com.pandora.server.tests.UserTest;
 
 
-import com.pandora.server.tests.TestDatabaseFixtures;
+import com.pandora.server.tests.shared.TestDatabaseFixtures;
 import com.pandora.server.repositories.UserRepository.UserRepository;
 import com.pandora.server.schema.AuthChannel;
 import com.pandora.server.schema.Position;
 import com.pandora.server.schema.User;
 import com.pandora.server.services.AuthService;
 import com.pandora.server.services.AuthSessionService;
-import com.pandora.server.services.BusinessException;
+import com.pandora.server.services.shared.BusinessException;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;

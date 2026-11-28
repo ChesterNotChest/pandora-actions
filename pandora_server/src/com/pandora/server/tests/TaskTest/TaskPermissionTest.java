@@ -1,8 +1,8 @@
 package com.pandora.server.tests.TaskTest;
-
+import com.pandora.server.tests.RolePermissionTest.FakePermissionCriteria;
 import com.pandora.server.tests.TaskUserTest.FakeTaskUserRepository;
 
-import com.pandora.server.tests.*;
+
 
 import com.pandora.server.schema.Role;
 import com.pandora.server.schema.PermissionCriterion;
@@ -23,8 +23,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
-import com.pandora.server.services.ApiException;
-import com.pandora.server.tests.RolePermissionTest.FakePermissionCriteria;
+import com.pandora.server.services.shared.ApiException;
 
 /**
  * 任务查看、维护与审核的核心锚点矩阵。
@@ -359,7 +358,7 @@ public class TaskPermissionTest {
                         PermissionCriterion.stp)
                 .put(Role.EMPLOYEE, PermissionOperation.edit, PermissionResource.task,
                         PermissionCriterion.stp);
-        assertThrows(com.pandora.server.services.ApiException.class, () ->
+        assertThrows(com.pandora.server.services.shared.ApiException.class, () ->
                 stpFixture.service.create(TaskFixture.员工,
                         TaskFixture.createRequest("stp-create", TaskFixture.at(1),
                                 TaskFixture.at(5))));
@@ -367,7 +366,7 @@ public class TaskPermissionTest {
 
         TaskFixture missingFixture = new TaskFixture();
         missingFixture.criteria.clear();
-        assertThrows(com.pandora.server.services.ApiException.class, () ->
+        assertThrows(com.pandora.server.services.shared.ApiException.class, () ->
                 missingFixture.service.create(TaskFixture.员工,
                         TaskFixture.createRequest("missing-create", TaskFixture.at(1),
                                 TaskFixture.at(5))));

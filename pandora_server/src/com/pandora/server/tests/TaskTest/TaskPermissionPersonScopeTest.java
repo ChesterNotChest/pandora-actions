@@ -1,8 +1,8 @@
 package com.pandora.server.tests.TaskTest;
-
+import com.pandora.server.tests.RolePermissionTest.FakePermissionCriteria;
 import com.pandora.server.tests.TaskUserTest.FakeTaskUserRepository;
 
-import com.pandora.server.tests.*;
+
 
 import com.pandora.server.requests.TaskSummaryResponse;
 import com.pandora.server.schema.Role;
@@ -19,7 +19,6 @@ import java.util.List;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
-import com.pandora.server.tests.RolePermissionTest.FakePermissionCriteria;
 import com.pandora.server.requests.TaskReviewRequest;
 
 /** 人员/部门查看锚点与集合范围同源，历史创建人不是锚点。 */

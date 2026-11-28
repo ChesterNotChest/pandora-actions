@@ -1,6 +1,5 @@
 package com.pandora.server.tests.TaskUserTest;
 
-import com.pandora.server.tests.*;
 
 import com.pandora.server.controller.TaskController;
 import com.pandora.server.controller.TaskUserController;
@@ -11,7 +10,7 @@ import com.pandora.server.requests.TaskDetailResponse;
 import com.pandora.server.requests.TaskSummaryResponse;
 import com.pandora.server.schema.Role;
 import com.pandora.server.schema.TaskStatus;
-import com.pandora.server.services.ApiException;
+import com.pandora.server.services.shared.ApiException;
 import com.pandora.server.services.RolePermissionModule.PermissionEvaluator.UserFact;
 import com.pandora.server.services.PermissionService;
 import com.pandora.server.services.TaskService;

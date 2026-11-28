@@ -1,4 +1,5 @@
 package com.pandora.server.tests.UserDepartmentTest;
+import com.pandora.server.services.RolePermissionModule.PermissionEvaluator;
 import com.pandora.server.controller.*;
 import com.pandora.server.services.*;
 import com.pandora.server.services.RolePermissionModule.PermissionEvaluator.UserFact;
@@ -12,7 +13,6 @@ import java.util.*;
 import static org.mockito.Mockito.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
-import com.pandora.server.services.RolePermissionModule.PermissionEvaluator;
 /** HTTP dispatch/strict shape contracts; business rules and real transactions are tested in the command/SQLite suites. */
 public class OrganizationPersonnelHttpTest {
     OrganizationPersonnelService commands;PermissionService permissions;DepartmentService departments;TeamService teams;MockMvc mvc;

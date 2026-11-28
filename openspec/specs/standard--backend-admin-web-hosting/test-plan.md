@@ -10,7 +10,7 @@ Spec: [spec.md](spec.md)
 
 - Test/check:
   - [X] pandora_server/src/com/pandora/server/controller/AdminWebConfig.java:74-85（源码人工复核，非自动化断言）：同时注册 `/admins` 与 `/admins/**` 到同一 handler，避免根路径无人匹配
-  - [X] pandora_server/src/com/pandora/server/tests/AdminWebConfigTest.java:150-159：`@DisplayName("挂载根：/admins 与 /admins/ 都返回入口 HTML")`，两个路径均断言 200 且正文等于 index 字节
+  - [X] pandora_server/src/com/pandora/server/tests/shared/AdminWebConfigTest.java:150-159：`@DisplayName("挂载根：/admins 与 /admins/ 都返回入口 HTML")`，两个路径均断言 200 且正文等于 index 字节
 - Assertion scope: 根路径返回入口页正文而非 404/空响应。
 
 #### Scenario: 应用正常加载
@@ -28,13 +28,13 @@ Spec: [spec.md](spec.md)
 
 - Test/check:
   - [X] pandora_server/src/com/pandora/server/controller/AdminWebConfig.java:163-180（源码人工复核，非自动化断言）：非静态资源路径回退到 `index.html`
-  - [X] pandora_server/src/com/pandora/server/tests/AdminWebConfigTest.java:135-148：`@DisplayName("深链回退：无扩展名客户端路由返回入口 HTML，并带稳定 URL 缓存语义")`
+  - [X] pandora_server/src/com/pandora/server/tests/shared/AdminWebConfigTest.java:135-148：`@DisplayName("深链回退：无扩展名客户端路由返回入口 HTML，并带稳定 URL 缓存语义")`
 - Assertion scope: 深层路由返回入口 HTML 正文、`text/html` 类型，且不带 immutable。
 
 #### Scenario: 页面内刷新
 
 - Test/check:
-  - [X] pandora_server/src/com/pandora/server/tests/AdminWebConfigTest.java:135-148：刷新与直达是同一 GET 语义，同一用例断言 200 而非 404
+  - [X] pandora_server/src/com/pandora/server/tests/shared/AdminWebConfigTest.java:135-148：刷新与直达是同一 GET 语义，同一用例断言 200 而非 404
   - [X] pandora_server/src/com/pandora/server/controller/AdminWebConfig.java:220-231（源码人工复核，非自动化断言）：无扩展名路径才回退，刷新同一路由不会落入 404 分支
 - Assertion scope: 同一路由重复 GET 稳定返回入口页。
 
@@ -42,8 +42,8 @@ Spec: [spec.md](spec.md)
 
 - Test/check:
   - [X] pandora_server/src/com/pandora/server/controller/AdminWebConfig.java:158-161（源码人工复核，非自动化断言）：真实资源先经受限解析器解析后原样返回
-  - [X] pandora_server/src/com/pandora/server/tests/AdminWebConfigTest.java:194-205：`@DisplayName("字体变体：gzip 正文解压后与源字体逐字节一致、MIME 为 font/ttf")`，正文为资源本身
-  - [X] pandora_server/src/com/pandora/server/tests/AdminWebConfigTest.java:372-381：`@DisplayName("URI path 解码：文件名中的 '+' 不会被当成空格")`，命中真实文件按名返回
+  - [X] pandora_server/src/com/pandora/server/tests/shared/AdminWebConfigTest.java:194-205：`@DisplayName("字体变体：gzip 正文解压后与源字体逐字节一致、MIME 为 font/ttf")`，正文为资源本身
+  - [X] pandora_server/src/com/pandora/server/tests/shared/AdminWebConfigTest.java:372-381：`@DisplayName("URI path 解码：文件名中的 '+' 不会被当成空格")`，命中真实文件按名返回
 - Assertion scope: 存在资源返回资源字节，不返回 `ADMIN-INDEX`。
 
 #### Scenario: 静态资源确实缺失
@@ -51,7 +51,7 @@ Spec: [spec.md](spec.md)
 - Test/check:
   - [X] pandora_server/src/com/pandora/server/controller/AdminWebConfig.java:164-171（源码人工复核，非自动化断言）：`looksLikeStaticAsset` 命中则 404，不解析为 index
   - [X] pandora_server/src/com/pandora/server/controller/AdminWebConfig.java:435-450（源码人工复核，非自动化断言）：缺失响应设 `Cache-Control: no-store`，不带长期缓存
-  - [X] pandora_server/src/com/pandora/server/tests/AdminWebConfigTest.java:160-176：`@DisplayName("缺失静态资源：404 且不返回入口 HTML、不设长期缓存")`，覆盖 `main.dart.js.map`、`assets/missing.js`、`canvaskit/missing.wasm`、字体
+  - [X] pandora_server/src/com/pandora/server/tests/shared/AdminWebConfigTest.java:160-176：`@DisplayName("缺失静态资源：404 且不返回入口 HTML、不设长期缓存")`，覆盖 `main.dart.js.map`、`assets/missing.js`、`canvaskit/missing.wasm`、字体
 - Assertion scope: 状态 404、`no-store`、正文不含入口 HTML 标记。
 
 ### Requirement: 基础路径与服务端挂载路径一致
@@ -87,8 +87,8 @@ Spec: [spec.md](spec.md)
 
 - Test/check:
   - [X] pandora_server/src/com/pandora/server/controller/AdminWebConfig.java:239-254（源码人工复核，非自动化断言）：按 `Accept-Encoding` 选 `.br`/`.gz` 变体作为正文
-  - [X] pandora_server/src/com/pandora/server/tests/AdminWebConfigTest.java:178-205：JS 与字体两条用例断言 `Content-Encoding: gzip`、原 MIME、`Vary` 及解压后逐字节一致
-  - [X] pandora_server/src/com/pandora/server/tests/AdminWebConfigTest.java::wasmGzipMatchesSourceBytes：`@DisplayName("引擎 Wasm：gzip 正文解压后与源文件逐字节一致、MIME 为 application/wasm")`
+  - [X] pandora_server/src/com/pandora/server/tests/shared/AdminWebConfigTest.java:178-205：JS 与字体两条用例断言 `Content-Encoding: gzip`、原 MIME、`Vary` 及解压后逐字节一致
+  - [X] pandora_server/src/com/pandora/server/tests/shared/AdminWebConfigTest.java::wasmGzipMatchesSourceBytes：`@DisplayName("引擎 Wasm：gzip 正文解压后与源文件逐字节一致、MIME 为 application/wasm")`
   - [X] scripts/ci/tests/test_precompress_admin_web.py:24-29（源码人工复核，非自动化断言）：`main.dart.js`、`canvaskit.wasm`、`NotoSansSC-VF.ttf` 三类均生成 gzip 变体且解压还原
 - Assertion scope: JS、Wasm 与字体都经 HTTP gzip 协商返回，MIME 正确且解压后与源字节一致；预压缩测试另证明三类资源都能生成可复现变体。
 - Coverage note: HTTP 用例使用临时目录中的合成 Wasm/字体夹具，不是最终镜像；没有从真实服务端镜像读取 `canvaskit.wasm`。
@@ -97,16 +97,16 @@ Spec: [spec.md](spec.md)
 
 - Test/check:
   - [X] pandora_server/src/com/pandora/server/controller/AdminWebConfig.java:242-247（源码人工复核，非自动化断言）：命中 `identity` 直接取原始资源、`contentEncoding` 置空
-  - [X] pandora_server/src/com/pandora/server/tests/AdminWebConfigTest.java:207-217：`@DisplayName("identity 回退：不返回压缩正文")`，断言无 `Content-Encoding` 且正文等于源字节
+  - [X] pandora_server/src/com/pandora/server/tests/shared/AdminWebConfigTest.java:207-217：`@DisplayName("identity 回退：不返回压缩正文")`，断言无 `Content-Encoding` 且正文等于源字节
 - Assertion scope: 无压缩头、正文为原始字节。
 
 #### Scenario: 客户端排除某种编码
 
 - Test/check:
   - [X] pandora_server/src/com/pandora/server/controller/AdminWebConfig.java:322-365（源码人工复核，非自动化断言）：`acceptedEncodings` 按 q 值降序、`q=0` 排除、全部不可接受时返回空列表
-  - [X] pandora_server/src/com/pandora/server/tests/AdminWebConfigTest.java:219-229：`@DisplayName("q=0 排除 gzip：退回原始正文")`
-  - [X] pandora_server/src/com/pandora/server/tests/AdminWebConfigTest.java:231-238：`@DisplayName("全部编码不可接受：406 且保留 Vary")`
-  - [X] pandora_server/src/com/pandora/server/tests/AdminWebConfigTest.java:339-370：`acceptedEncodingsFollowQualityOrder` 覆盖 q 排序、非法 q、越界 q
+  - [X] pandora_server/src/com/pandora/server/tests/shared/AdminWebConfigTest.java:219-229：`@DisplayName("q=0 排除 gzip：退回原始正文")`
+  - [X] pandora_server/src/com/pandora/server/tests/shared/AdminWebConfigTest.java:231-238：`@DisplayName("全部编码不可接受：406 且保留 Vary")`
+  - [X] pandora_server/src/com/pandora/server/tests/shared/AdminWebConfigTest.java:339-370：`acceptedEncodingsFollowQualityOrder` 覆盖 q 排序、非法 q、越界 q
 - Assertion scope: 被排除编码不再被选中，全排除返回 406 且带 `Vary`。
 
 ### Requirement: 稳定资源地址重校验且缓存不阻碍版本更新
@@ -115,15 +115,15 @@ Spec: [spec.md](spec.md)
 
 - Test/check:
   - [X] pandora_server/src/com/pandora/server/controller/AdminWebConfig.java:263-277（源码人工复核，非自动化断言）：ETag 由正文 SHA-256 生成，`If-None-Match` 命中返回 304
-  - [X] pandora_server/src/com/pandora/server/tests/AdminWebConfigTest.java:240-260：`@DisplayName("条件请求：未变资源返回 304 且无正文，重复校验头保持一致")`
+  - [X] pandora_server/src/com/pandora/server/tests/shared/AdminWebConfigTest.java:240-260：`@DisplayName("条件请求：未变资源返回 304 且无正文，重复校验头保持一致")`
 - Assertion scope: 304 无正文、ETag 与 Cache-Control 与首次一致；首次请求为完整正文。
 
 #### Scenario: 字体目录不等于内容哈希
 
 - Test/check:
   - [X] pandora_server/src/com/pandora/server/controller/AdminWebConfig.java:266-269（源码人工复核，非自动化断言）：无论路径都在稳定 URL 策略下设 `Cache-Control: no-cache`，全文无 `immutable` 分支
-  - [X] pandora_server/src/com/pandora/server/tests/AdminWebConfigTest.java:194-205：字体位于 `assets/fonts/NotoSansSC-VF.ttf` 仍走协商与内容 ETag
-  - [X] pandora_server/src/com/pandora/server/tests/AdminWebConfigTest.java:135-148：断言 `Cache-Control` 不含 `immutable`
+  - [X] pandora_server/src/com/pandora/server/tests/shared/AdminWebConfigTest.java:194-205：字体位于 `assets/fonts/NotoSansSC-VF.ttf` 仍走协商与内容 ETag
+  - [X] pandora_server/src/com/pandora/server/tests/shared/AdminWebConfigTest.java:135-148：断言 `Cache-Control` 不含 `immutable`
 - Assertion scope: 资源目录位置不触发 immutable，字体/引擎按稳定 URL 重校验。
 
 #### Scenario: 发布和回滚均可见
@@ -137,7 +137,7 @@ Spec: [spec.md](spec.md)
 
 - Test/check:
   - [X] pandora_server/src/com/pandora/server/controller/AdminWebConfig.java:263-264（源码人工复核，非自动化断言）：ETag 取自正文字节哈希，不读文件时间戳
-  - [X] pandora_server/src/com/pandora/server/tests/AdminWebConfigTest.java:262-288：`@DisplayName("内容变化：即使时间戳不变，旧 ETag 也不得换回 304")`
+  - [X] pandora_server/src/com/pandora/server/tests/shared/AdminWebConfigTest.java:262-288：`@DisplayName("内容变化：即使时间戳不变，旧 ETag 也不得换回 304")`
 - Assertion scope: 旧 ETag 提交后返回 200 与新正文、新 ETag。
 
 ### Requirement: 静态托管验收使用最终镜像与真实 HTTP 响应
@@ -160,7 +160,7 @@ Spec: [spec.md](spec.md)
 
 #### Scenario: 刷新复用已加载分片
 - Test/check:
-  - [X] `pandora_server/src/com/pandora/server/tests/AdminWebConfigTest.java::内容版本字体分片长期缓存而稳定字体重校验`
+  - [X] `pandora_server/src/com/pandora/server/tests/shared/AdminWebConfigTest.java::内容版本字体分片长期缓存而稳定字体重校验`
   - [X] `python scripts/check_web_fonts_browser.py --web-dir pandora_actions/build/web`
 - Assertion scope: 服务端测试验证真实资源响应 immutable 与稳定字体条件 GET 的 304；浏览器使用同一缓存上下文刷新验收页后复用分片正文。
 - Coverage note: 浏览器使用本地验收服务，服务端框架测试和浏览器检查组合仍不代替最终部署镜像验收。
@@ -168,6 +168,6 @@ Spec: [spec.md](spec.md)
 #### Scenario: 字体更新与缺失分片
 - Test/check:
   - [X] `scripts/ci/tests/test_web_fonts.py::WebFontsTest.test_content_version_and_bootstrap`
-  - [X] `pandora_server/src/com/pandora/server/tests/AdminWebConfigTest.java::缺失内容版本字体不长期缓存`
+  - [X] `pandora_server/src/com/pandora/server/tests/shared/AdminWebConfigTest.java::缺失内容版本字体不长期缓存`
 - Assertion scope: 修改分片字节使版本校验失败；重新生成版本摘要与引导引用相符，旧内容重新生成恢复同一路径；服务端不存在分片返回 404，无 immutable。
 - Coverage note: 未涵盖最终镜像之间实际发布回滚。

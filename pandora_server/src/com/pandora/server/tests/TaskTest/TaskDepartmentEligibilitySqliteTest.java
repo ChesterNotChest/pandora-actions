@@ -1,6 +1,8 @@
 package com.pandora.server.tests.TaskTest;
+import com.pandora.server.tests.RolePermissionTest.FakePermissionCriteria;
+import com.pandora.server.tests.shared.FakeOrganizationFacts;
 
-import com.pandora.server.tests.*;
+
 
 import com.pandora.server.services.UserModule.UserLifecycleLockPort;
 import com.pandora.server.repositories.DepartmentRepository.DepartmentRepository;
@@ -14,9 +16,9 @@ import com.pandora.server.requests.TaskCreateRequest;
 import com.pandora.server.schema.Role;
 import com.pandora.server.schema.TaskStatus;
 import com.pandora.server.services.AdminAuditLogModule.AdminAuditRecorder;
-import com.pandora.server.services.ApiException;
-import com.pandora.server.services.BusinessTime;
-import com.pandora.server.services.ErrorCode;
+import com.pandora.server.services.shared.ApiException;
+import com.pandora.server.services.shared.BusinessTime;
+import com.pandora.server.services.shared.ErrorCode;
 import com.pandora.server.services.shared.organization.OrganizationFacts;
 import com.pandora.server.services.RolePermissionModule.OrganizationHierarchy;
 import com.pandora.server.services.PersonCalendarService;
@@ -61,7 +63,6 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verifyNoInteractions;
-import com.pandora.server.tests.RolePermissionTest.FakePermissionCriteria;
 import com.pandora.server.requests.TaskListRow;
 import com.pandora.server.services.TaskModule.TaskOperations;
 import com.pandora.server.services.TaskUserModule.TaskUserOperations;

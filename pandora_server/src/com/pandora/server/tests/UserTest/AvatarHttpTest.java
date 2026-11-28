@@ -10,7 +10,7 @@ import com.pandora.server.schema.Position;
 import com.pandora.server.schema.User;
 import com.pandora.server.services.AvatarService;
 import com.pandora.server.services.UserModule.AvatarStorage;
-import com.pandora.server.services.BusinessException;
+import com.pandora.server.services.shared.BusinessException;
 import com.pandora.server.services.PermissionService;
 import com.pandora.server.services.RolePermissionModule.PermissionEvaluator.UserFact;
 import org.junit.jupiter.api.BeforeEach;

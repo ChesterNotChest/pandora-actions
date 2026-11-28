@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:pandora_actions/core/theme/home_palette.dart';
 import 'package:pandora_actions/core/ui/paper_date_time_field.dart';
 import 'package:pandora_actions/field/features/calendar/calendar_continuous_month_view.dart';
+import 'package:pandora_actions/field/features/calendar/calendar_metrics.dart';
 import 'package:pandora_actions/field/features/daily_plans/daily_plan_models.dart';
 
 import 'page_support.dart';
@@ -113,25 +114,26 @@ void main() {
     expect(tester.getTopLeft(calendar).dy, closeTo(before, 0.1));
   });
 
-  testWidgets('加载状态文案使用每日事项且不出现任务', (WidgetTester tester) async {
+  testWidgets('加载中保留网格而不显示加载浮层', (WidgetTester tester) async {
     final loading = FakeDailyPlansRepository();
     final Completer<List<DailyPlan>> pending = Completer<List<DailyPlan>>();
     loading.onRead = (_, _) => pending.future;
     await pumpDailySection(tester, repository: loading);
-    expect(find.byKey(DailyPlansKeys.status), findsOneWidget);
+    expect(find.byKey(DailyPlansKeys.status), findsNothing);
     expect(
       find.descendant(
         of: find.byKey(DailyPlansKeys.status),
         matching: find.textContaining('每日事项'),
       ),
-      findsOneWidget,
+      findsNothing,
     );
     expect(find.textContaining('任务'), findsNothing);
+    expect(find.byKey(CalendarKeys.monthGrid), findsOneWidget);
     pending.complete(const <DailyPlan>[]);
     await tester.pumpAndSettle();
   });
 
-  testWidgets('刷新状态文案使用每日事项且不出现任务', (WidgetTester tester) async {
+  testWidgets('刷新中保留条目而不显示加载浮层', (WidgetTester tester) async {
     final repo = FakeDailyPlansRepository(
       plans: <DailyPlan>[
         testPlan(1, DateTime.utc(2026, 11, 5, 9), content: '已有事项'),
@@ -142,9 +144,10 @@ void main() {
     repo.onRead = (_, _) => pending.future;
     final Future<void> refreshing = controller.refresh();
     await tester.pump();
-    expect(find.byKey(DailyPlansKeys.status), findsOneWidget);
-    expect(find.text('正在刷新本月每日事项…'), findsOneWidget);
+    expect(find.byKey(DailyPlansKeys.status), findsNothing);
+    expect(find.text('正在刷新本月每日事项…'), findsNothing);
     expect(find.textContaining('任务'), findsNothing);
+    expect(find.byKey(CalendarKeys.monthGrid), findsOneWidget);
     pending.complete(<DailyPlan>[repo.plans.single]);
     await refreshing;
     await tester.pumpAndSettle();

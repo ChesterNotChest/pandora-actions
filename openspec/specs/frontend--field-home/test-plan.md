@@ -12,9 +12,9 @@ Spec: [spec.md](spec.md)
   - [X] pandora_actions/test/field/home/home_controller_test.dart::公司重要事项先过滤进行中与非空今天/未来截止，再截取前十条
   - [X] pandora_actions/test/field/home/home_controller_test.dart::公司任务保留服务端顺序和截止日期字段
   - [X] pandora_actions/test/field/home/home_layout_smoke_test.dart::公司重要事项只保留进行中且截止今天/未来
-  - [X] pandora_server/src/com/pandora/server/tests/TaskUserServiceTest.java::upcomingHomeOnlyKeepsInProgressAndOrdersByDeadline
-  - [X] pandora_server/src/com/pandora/server/tests/TaskUserServiceTest.java::upcomingHomeFiltersAndSortsBeforeLimit
-  - [X] pandora_server/src/com/pandora/server/tests/TaskUserRepositoryContractTest.java::upcomingHomeQueriesFilterStatusBeforeOrderingByDeadline
+  - [X] pandora_server/src/com/pandora/server/tests/TaskUserTest/TaskUserServiceTest.java::upcomingHomeOnlyKeepsInProgressAndOrdersByDeadline
+  - [X] pandora_server/src/com/pandora/server/tests/TaskUserTest/TaskUserServiceTest.java::upcomingHomeFiltersAndSortsBeforeLimit
+  - [X] pandora_server/src/com/pandora/server/tests/TaskUserTest/TaskUserRepositoryContractTest.java::upcomingHomeQueriesFilterStatusBeforeOrderingByDeadline
 - Assertion scope: 前端过滤 closed/no-due/past 后从合法项取前十条，保持输入服务端顺序，不按客户端 due 重排，dueAt 正确保留；服务端用例断言进行中任务的截止时间升序和过滤后取前十条，仓储契约用例直接断言 SQL 为 `ORDER BY t.effectiveEndTime ASC, t.id ASC`，覆盖同截止时间的 id 兜底。
 - Coverage note: 前端没有客户端排序断言；截止时间与 id 兜底排序由服务端行为用例和仓储契约用例共同覆盖。
 
@@ -31,7 +31,7 @@ Spec: [spec.md](spec.md)
   - [X] pandora_actions/test/api_field/home_api_test.dart::公司目标与公司重要事项使用真实路径和 Bearer 头读取
   - [X] pandora_actions/test/api_field/home_api_test.dart::权限失败映射为权限错误，不返回空结果
   - [X] pandora_actions/test/field/home/home_controller_test.dart::公司任务超过十条时只取前十条，不补位
-  - [X] pandora_server/src/com/pandora/server/tests/TaskUserServiceTest.java::upcomingHomeOnlyKeepsActiveAssignedAndViewableTasks
+  - [X] pandora_server/src/com/pandora/server/tests/TaskUserTest/TaskUserServiceTest.java::upcomingHomeOnlyKeepsActiveAssignedAndViewableTasks
 - Assertion scope: 前端使用真实 `/api/tasks/assigned/upcoming-home` 和 Bearer，403 映射 denied 而非空；controller 最多十项不补位；后端测试排除未关联、失效关联、逻辑删除、无查看权限和昨日任务。
 - Coverage note: 前端只对服务端返回集合做展示/截断，不复制后端 SQL 权限条件；服务端排除由 TaskUserServiceTest 证明，前后端分工明确。
 
@@ -121,7 +121,7 @@ Spec: [spec.md](spec.md)
 #### Scenario: 别人处理不清除本人未读
 
 - Test/check:
-  - [X] pandora_server/src/com/pandora/server/tests/NotificationMysqlTest.java::readingOneRecipientDoesNotReadOthersAndOrdinaryReviewClosesSharedRequest
+  - [X] pandora_server/src/com/pandora/server/tests/NotificationTest/NotificationMysqlTest.java::readingOneRecipientDoesNotReadOthersAndOrdinaryReviewClosesSharedRequest
   - [X] pandora_actions/test/field/home/home_review_entry_test.dart::首页读取本人未读数，铃铛打开通知列表而非任务总表
 - Assertion scope: 共享结案不改变他人readAt；首页读取本人权威未读端点。
 

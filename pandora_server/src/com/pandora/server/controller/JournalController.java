@@ -1,5 +1,6 @@
 package com.pandora.server.controller;
 
+
 import com.pandora.server.requests.*;
 import com.pandora.server.services.*;
 import jakarta.validation.Valid;
@@ -12,9 +13,8 @@ import java.util.*;
 public class JournalController {
     private final PermissionService permissions;
     private final JournalService service;
-    private final JournalReader reader;
-    public JournalController(PermissionService permissions, JournalService service, JournalReader reader) {
-        this.permissions=permissions; this.service=service; this.reader=reader;
+    public JournalController(PermissionService permissions, JournalService service) {
+        this.permissions=permissions; this.service=service;
     }
     @PutMapping("/daily")
     public ResponseEntity<ApiResponse<JournalSaveResult>> save(
@@ -34,23 +34,23 @@ public class JournalController {
     }
     @GetMapping("/{id}")
     public ApiResponse<JournalView> get(@RequestHeader(value="Authorization",required=false) String token,@PathVariable long id) {
-        return ApiResponse.ok(reader.get(permissions.currentActor(token),id));
+        return ApiResponse.ok(service.get(permissions.currentActor(token),id));
     }
     @GetMapping
     public ApiResponse<PageResult<JournalView>> page(@RequestHeader(value="Authorization",required=false) String token,
             @RequestParam long creatorId,@RequestParam LocalDate start,@RequestParam LocalDate end,
             @RequestParam(defaultValue="0") int page,@RequestParam(defaultValue="20") int size) {
-        return ApiResponse.ok(reader.page(permissions.currentActor(token),creatorId,start,end,page,size));
+        return ApiResponse.ok(service.page(permissions.currentActor(token),creatorId,start,end,page,size));
     }
     @GetMapping("/recent")
     public ApiResponse<PageResult<JournalView>> recent(@RequestHeader(value="Authorization",required=false) String token,
             @RequestParam long creatorId,@RequestParam(defaultValue="0") int page,@RequestParam(defaultValue="20") int size) {
-        return ApiResponse.ok(reader.recent(permissions.currentActor(token),creatorId,page,size));
+        return ApiResponse.ok(service.recent(permissions.currentActor(token),creatorId,page,size));
     }
     @GetMapping("/green-wall")
     public ApiResponse<List<JournalDayCount>> greenWall(@RequestHeader(value="Authorization",required=false) String token,
             @RequestParam LocalDate start,@RequestParam LocalDate end) {
-        return ApiResponse.ok(reader.greenWall(permissions.currentActor(token),start,end));
+        return ApiResponse.ok(service.greenWall(permissions.currentActor(token),start,end));
     }
     /** 下级日志列表：只读、排除本人；日期缺省为最近十个业务日。 */
     @GetMapping("/subordinates")
@@ -61,7 +61,7 @@ public class JournalController {
             @RequestParam(defaultValue="0") int page,@RequestParam(defaultValue="20") int size) {
         var actor = permissions.currentActor(token);
         return ApiResponse.ok(creatorKeyword == null
-                ? reader.subordinates(actor,start,end,page,size)
-                : reader.subordinates(actor,start,end,creatorKeyword,page,size));
+                ? service.subordinates(actor,start,end,page,size)
+                : service.subordinates(actor,start,end,creatorKeyword,page,size));
     }
 }

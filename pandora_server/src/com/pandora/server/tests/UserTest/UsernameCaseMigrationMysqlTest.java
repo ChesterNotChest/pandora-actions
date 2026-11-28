@@ -1,7 +1,7 @@
 package com.pandora.server.tests.UserTest;
 
 
-import com.pandora.server.tests.TestDatabaseFixtures;
+import com.pandora.server.tests.shared.TestDatabaseFixtures;
 import org.flywaydb.core.Flyway;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;

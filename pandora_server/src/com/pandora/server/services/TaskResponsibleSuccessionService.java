@@ -1,12 +1,11 @@
 package com.pandora.server.services;
-
+import com.pandora.server.services.RolePermissionModule.OrganizationHierarchy;
 import com.pandora.server.services.TaskHistoryModule.TaskVersionRecorder;
-
-import com.pandora.server.services.TaskModule.TaskWriteDepartmentLock;
-
-import com.pandora.server.services.TaskModule.TaskResponsibleSuccession;
-
 import com.pandora.server.services.TaskModule.TaskOrganizationFacts;
+import com.pandora.server.services.TaskModule.TaskResponsibleSuccession;
+import com.pandora.server.services.TaskModule.TaskWriteDepartmentLock;
+import com.pandora.server.services.shared.ApiException;
+
 
 import com.pandora.server.repositories.TaskRepository.TaskRepository;
 import com.pandora.server.requests.TaskAccessSnapshot;
@@ -15,7 +14,6 @@ import com.pandora.server.schema.TaskStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
-import com.pandora.server.services.RolePermissionModule.OrganizationHierarchy;
 
 /**
  * 负责人失效顺延的唯一 B 侧实现。

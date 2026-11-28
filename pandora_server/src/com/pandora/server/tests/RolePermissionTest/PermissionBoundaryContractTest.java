@@ -4,7 +4,7 @@ import com.pandora.server.services.UserModule.CurrentActorPort;
 import com.pandora.server.services.UserModule.UserFactsPort;
 import com.pandora.server.repositories.RolePermissionRepository.RolePermissionRepository;
 import com.pandora.server.schema.*;
-import com.pandora.server.services.BusinessException;
+import com.pandora.server.services.shared.BusinessException;
 import com.pandora.server.services.RolePermissionModule.PermissionEvaluator.ResourceFacts;
 import com.pandora.server.services.RolePermissionModule.PermissionEvaluator.UserFact;
 import com.pandora.server.services.PermissionService;

@@ -1,4 +1,6 @@
 package com.pandora.server.tests.TeamTest;
+
+import com.pandora.server.tests.shared.OrganizationFixtures;
 import com.pandora.server.services.AdminAuditLogModule.AdminAuditRecorder;
 
 import com.pandora.server.requests.CreateTeamRequest;
@@ -19,7 +21,7 @@ import com.pandora.server.schema.PermissionResource;
 import com.pandora.server.schema.RecordStatus;
 import com.pandora.server.schema.Role;
 import com.pandora.server.schema.Team;
-import com.pandora.server.services.BusinessException;
+import com.pandora.server.services.shared.BusinessException;
 import com.pandora.server.services.UserModule.CurrentOperatorProvider;
 import com.pandora.server.services.DepartmentService;
 import com.pandora.server.services.PermissionService;
@@ -50,7 +52,6 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
-import com.pandora.server.tests.OrganizationFixtures;
 
 /**
  * 团队服务的行为。

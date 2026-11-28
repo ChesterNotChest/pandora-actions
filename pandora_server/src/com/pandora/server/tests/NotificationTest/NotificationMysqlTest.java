@@ -1,9 +1,16 @@
 package com.pandora.server.tests.NotificationTest;
+import com.pandora.server.services.JournalModule.JournalWriter;
+import com.pandora.server.services.shared.ApiException;
+import com.pandora.server.services.shared.BusinessDate;
+import com.pandora.server.services.shared.ErrorCode;
+import com.pandora.server.services.JournalWriteService;
+
+
 import com.pandora.server.repositories.NotificationRepository.NotificationUserRepository;
 
-import com.pandora.server.tests.ModuleTestConfiguration;
+import com.pandora.server.tests.shared.ModuleTestConfiguration;
 import com.pandora.server.tests.TaskTest.TaskFixture;
-import com.pandora.server.tests.TestDatabaseFixtures;
+import com.pandora.server.tests.shared.TestDatabaseFixtures;
 
 
 import com.pandora.server.repositories.TaskRepository.TaskRepository;
@@ -42,7 +49,7 @@ public class NotificationMysqlTest {
     @Autowired ModuleTestConfiguration.TestUsers users;
     @Autowired JdbcTemplate jdbc;
     @Autowired CommentService comments;
-    @Autowired JournalWriter journals;
+    @Autowired JournalWriteService journals;
     @Autowired BusinessDate dates;
     @Autowired TaskUserService assignees;
     @Autowired TagService tags;

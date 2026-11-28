@@ -1,7 +1,7 @@
 package com.pandora.server.tests.UserTest;
 
 
-import com.pandora.server.tests.MutableClock;
+import com.pandora.server.tests.shared.MutableClock;
 import com.pandora.server.services.UserModule.LoginAttemptGuard;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;

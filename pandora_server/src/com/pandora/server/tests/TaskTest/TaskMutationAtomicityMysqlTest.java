@@ -1,6 +1,7 @@
 package com.pandora.server.tests.TaskTest;
+import com.pandora.server.tests.shared.ModuleTestConfiguration;
+import com.pandora.server.tests.shared.TestDatabaseFixtures;
 
-import com.pandora.server.tests.*;
 
 import com.pandora.server.repositories.TaskRepository.TaskRepository;
 import com.pandora.server.requests.TagView;
@@ -11,9 +12,9 @@ import com.pandora.server.requests.TaskSubmissionResponse;
 import com.pandora.server.schema.Role;
 import com.pandora.server.schema.TargetType;
 import com.pandora.server.schema.TaskStatus;
-import com.pandora.server.services.ApiException;
-import com.pandora.server.services.BusinessException;
-import com.pandora.server.services.ErrorCode;
+import com.pandora.server.services.shared.ApiException;
+import com.pandora.server.services.shared.BusinessException;
+import com.pandora.server.services.shared.ErrorCode;
 import com.pandora.server.services.RolePermissionModule.PermissionEvaluator.UserFact;
 import com.pandora.server.services.TagService;
 import com.pandora.server.services.TaskService;

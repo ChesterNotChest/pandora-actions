@@ -1,7 +1,8 @@
 package com.pandora.server.tests.TaskTest;
-
 import com.pandora.server.tests.TaskHistoryTest.TaskHistoryMysqlTest;
-import com.pandora.server.tests.*;
+import com.pandora.server.tests.shared.ModuleTestConfiguration;
+import com.pandora.server.tests.shared.TestDatabaseFixtures;
+
 import com.pandora.server.services.NotificationModule.OrganizationResourceRepairPort;
 import com.pandora.server.repositories.UserRepository.UserRepository;
 
@@ -69,8 +70,8 @@ import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.spy;
 import static org.mockito.Mockito.when;
-import com.pandora.server.services.ApiException;
-import com.pandora.server.services.BusinessException;
+import com.pandora.server.services.shared.ApiException;
+import com.pandora.server.services.shared.BusinessException;
 import com.pandora.server.services.RolePermissionModule.OrganizationCommandPermission;
 import com.pandora.server.services.OrganizationPersonnelService;
 import com.pandora.server.repositories.UserDepartmentRepository.OrganizationWriteGuardRepository;
@@ -739,10 +740,10 @@ public class TaskArchiveWriteSerializationMysqlTest {
     private static String root(Throwable value) {
         Throwable cause = value;
         while (cause.getCause() != null) cause = cause.getCause();
-        if (cause instanceof com.pandora.server.services.ApiException api) {
+        if (cause instanceof com.pandora.server.services.shared.ApiException api) {
             return "CODE=" + api.getCode() + ":" + api.getMessage();
         }
-        if (cause instanceof com.pandora.server.services.BusinessException business) {
+        if (cause instanceof com.pandora.server.services.shared.BusinessException business) {
             return "CODE=" + business.code() + ":" + business.getMessage();
         }
         return cause.getClass().getSimpleName() + ":" + cause.getMessage();

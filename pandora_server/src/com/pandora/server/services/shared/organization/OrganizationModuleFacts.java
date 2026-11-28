@@ -1,12 +1,13 @@
 package com.pandora.server.services.shared.organization;
+import com.pandora.server.repositories.DepartmentRepository.DepartmentRepository;
+import com.pandora.server.repositories.TeamRepository.TeamRepository;
+import com.pandora.server.repositories.UserRepository.UserRepository;
 
 
 import com.pandora.server.services.UserModule.UserFacts;
 import com.pandora.server.schema.Department;
-import com.pandora.server.repositories.*;
 
 
-import com.pandora.server.repositories.UserRepository.UserRepository;
 import com.pandora.server.schema.RecordStatus;
 import java.util.Objects;
 import com.pandora.server.services.RolePermissionModule.PermissionEvaluator.UserFact;
@@ -15,11 +16,9 @@ import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.Optional;
-import com.pandora.server.repositories.DepartmentRepository.DepartmentRepository;
 import com.pandora.server.services.RolePermissionModule.PermissionEvaluator;
 import com.pandora.server.schema.Position;
 import com.pandora.server.schema.Team;
-import com.pandora.server.repositories.TeamRepository.TeamRepository;
 import com.pandora.server.services.TeamService;
 import com.pandora.server.schema.User;
 

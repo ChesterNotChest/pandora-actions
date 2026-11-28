@@ -1,6 +1,20 @@
 package com.pandora.server.services;
+import com.pandora.server.repositories.UserRepository.UserRepository;
+import com.pandora.server.services.AdminAuditLogModule.AdminAuditRecorder;
+import com.pandora.server.services.AdminAuditLogModule.AuditEvent;
+import com.pandora.server.services.AdminAuditLogModule.AuditSnapshot;
+import com.pandora.server.services.AdminAuditLogModule.AuditSnapshots;
+import com.pandora.server.services.RolePermissionModule.PermissionEvaluator;
+import com.pandora.server.services.UserModule.SessionRevocation;
+import com.pandora.server.services.shared.ApiErrors;
+import com.pandora.server.services.shared.BusinessException;
 
+
+import com.pandora.server.services.NotificationModule.OrganizationResourceRepairPort;
+import com.pandora.server.services.UserModule.UserLifecycleLockPort;
+import com.pandora.server.schema.*;
 import com.pandora.server.services.RolePermissionModule.PermissionEvaluator.UserFact;
+import jakarta.persistence.EntityManager;
 import com.pandora.server.services.UserDepartmentModule.OrganizationPersonnelOperations;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Isolation;

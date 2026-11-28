@@ -153,8 +153,8 @@ class SelfContainedBuildTest(unittest.TestCase):
             ):
                 hits.append(path.relative_to(SERVER).as_posix())
         self.assertEqual(sorted(hits), [
-            "services/ExternalModelClient.java",
-            "services/holiday/JdkHolidayHttpTransport.java",
+            "services/AIReportModule/ExternalModelClient.java",
+            "services/HolidayCalendarModule/JdkHolidayHttpTransport.java",
         ])
 
     def test_client_sources_do_not_embed_ai_endpoint_or_credentials(self):

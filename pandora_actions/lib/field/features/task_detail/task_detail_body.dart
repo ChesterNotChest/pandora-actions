@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 
 import 'package:pandora_actions/core/theme/app_theme.dart';
 import 'package:pandora_actions/core/ui/paper_ui.dart';
+import 'package:pandora_actions/field/navigation/field_page_dependencies.dart';
 import 'package:pandora_actions/field/navigation/field_page_visibility.dart';
 
 import 'task_detail_controller.dart';
@@ -302,6 +303,7 @@ class TaskDetailBodyState extends State<TaskDetailBody> {
       deniedAction: PaperButton(
         label: '返回',
         variant: PaperButtonVariant.secondary,
+        cartoon: true,
         icon: PaperGlyph.back,
         onPressed: _handleBack,
       ),
@@ -328,6 +330,12 @@ class TaskDetailBodyState extends State<TaskDetailBody> {
   }
 
   Widget _buildContent(BuildContext context, TaskDetailView view) {
+    final int? tagTargetId = int.tryParse(view.id);
+    final bool hasAnnotations =
+        tagTargetId != null &&
+        FieldPageDependencies.of(context).dataSources?.annotationRepository !=
+            null;
+    final bool hasActions = view.availableActions.isNotEmpty;
     final List<Widget> sections = <Widget>[
       if (widget.notificationNotice != null) widget.notificationNotice!,
       if (_controller.readFailure != null)
@@ -350,20 +358,29 @@ class TaskDetailBodyState extends State<TaskDetailBody> {
           controller: _controller,
           directory: widget.assigneeDirectory,
         ),
+        if (tagTargetId != null)
+          TargetTagSection(
+            key: ValueKey('task-tags-$tagTargetId'),
+            refreshToken: view,
+            onChanged: () => unawaited(_controller.refresh()),
+            type: AnnotationTarget.task,
+            targetId: tagTargetId,
+            allowEditing: _canEditTags(view),
+          ),
       ] else ...<Widget>[
         _detailCard(context, view),
+        _identityCards(context, view),
         _assigneesCard(context, view),
         _timelineCard(context, view),
-        if (view.availableActions.isNotEmpty) _actionsCard(context, view),
+        if (hasAnnotations || hasActions)
+          _tagsAndActionsCard(
+            context,
+            view,
+            tagTargetId: tagTargetId,
+            hasAnnotations: hasAnnotations,
+          ),
       ],
-      if (int.tryParse(view.id) case final int id) ...<Widget>[
-        TargetTagSection(
-          key: ValueKey('task-tags-$id'),
-          refreshToken: view,
-          onChanged: () => unawaited(_controller.refresh()),
-          type: AnnotationTarget.task,
-          targetId: id,
-        ),
+      if (tagTargetId case final int id)
         CommentSection(
           key: ValueKey('task-comments-$id'),
           focusCommentId: widget.focusCommentId,
@@ -371,7 +388,6 @@ class TaskDetailBodyState extends State<TaskDetailBody> {
           type: AnnotationTarget.task,
           targetId: id,
         ),
-      ],
     ];
 
     final children = <Widget>[
@@ -424,17 +440,64 @@ class TaskDetailBodyState extends State<TaskDetailBody> {
             '所属部门：${view.departmentId ?? '未读取'}',
             style: text.dense.copyWith(color: mutedInk),
           ),
-          OverflowText(
-            '任务负责人：${view.responsible?.name ?? '未读取'}',
-            style: text.dense.copyWith(color: mutedInk),
-          ),
-          OverflowText(
-            '创建者：${view.creator.name}',
-            style: text.dense.copyWith(color: mutedInk),
-            semanticsLabel: '创建者 ${view.creator.name}',
-          ),
         ],
       ),
+    );
+  }
+
+  /// 创建人与负责人的只读身份卡：同一行、左创建人、右负责人，放在关联人前。
+  Widget _identityCards(BuildContext context, TaskDetailView view) {
+    final AppTextStyles text = AppTheme.text(context);
+
+    Widget identityCard({
+      required Key key,
+      required String label,
+      required String name,
+    }) {
+      return PaperCard(
+        key: key,
+        padding: const EdgeInsets.symmetric(
+          horizontal: AppSpace.sm,
+          vertical: AppSpace.xs,
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: <Widget>[
+            Text(label, style: text.dense),
+            const SizedBox(height: AppSpace.xxs),
+            OverflowText(
+              name,
+              style: text.nav,
+              semanticsLabel: '$label $name',
+              autoScroll: false,
+              showEdgeHint: false,
+            ),
+          ],
+        ),
+      );
+    }
+
+    return Row(
+      key: const Key('task-identity-cards'),
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: <Widget>[
+        Expanded(
+          child: identityCard(
+            key: const Key('task-identity-creator'),
+            label: '创建人',
+            name: view.creator.name,
+          ),
+        ),
+        const SizedBox(width: AppSpace.xs),
+        Expanded(
+          child: identityCard(
+            key: const Key('task-identity-responsible'),
+            label: '负责人',
+            name: view.responsible?.name ?? '未读取',
+          ),
+        ),
+      ],
     );
   }
 
@@ -483,6 +546,7 @@ class TaskDetailBodyState extends State<TaskDetailBody> {
     return CheerfulPanel(
       style: CheerfulPanelStyle.taskPeople,
       child: PaperCard(
+        key: const Key('task-assignees-card'),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: <Widget>[
@@ -550,17 +614,67 @@ class TaskDetailBodyState extends State<TaskDetailBody> {
     );
   }
 
-  Widget _actionsCard(BuildContext context, TaskDetailView view) {
-    final AppTextStyles text = AppTheme.text(context);
-    final Set<TaskDetailAction> actions = view.availableActions;
-    // 提交中：不再接受第二个动作，并给出文字说明（不用常驻转圈动画）。
-    final bool busy = _controller.isSubmitting;
+  /// 已完成或仅查看的任务只展示标签；其余状态继续由服务端 editable 判定。
+  bool _canEditTags(TaskDetailView view) =>
+      view.status != TaskStatus.closed &&
+      view.viewerRole != TaskViewerRole.other;
 
+  /// 标签与实际可用动作共用一张卡片；没有动作时不生成空按钮区。
+  Widget _tagsAndActionsCard(
+    BuildContext context,
+    TaskDetailView view, {
+    required int? tagTargetId,
+    required bool hasAnnotations,
+  }) {
+    final AppTextStyles text = AppTheme.text(context);
+    final bool busy = _controller.isSubmitting;
+    final List<Widget> buttons = _actionButtons(view, busy: busy);
+    final bool showTags = hasAnnotations && tagTargetId != null;
+
+    return PaperCard(
+      key: const Key('task-tags-actions-card'),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          if (showTags)
+            TargetTagSection(
+              key: ValueKey('task-tags-$tagTargetId'),
+              refreshToken: view,
+              onChanged: () => unawaited(_controller.refresh()),
+              type: AnnotationTarget.task,
+              targetId: tagTargetId,
+              allowEditing: _canEditTags(view),
+              embedded: true,
+            ),
+          if (buttons.isNotEmpty) ...<Widget>[
+            if (showTags) const SizedBox(height: AppSpace.sm),
+            if (busy) ...<Widget>[
+              Semantics(
+                liveRegion: true,
+                child: Text('正在提交…', style: text.dense),
+              ),
+              const SizedBox(height: AppSpace.xs),
+            ],
+            Wrap(
+              spacing: AppSpace.xs,
+              runSpacing: AppSpace.xs,
+              children: buttons,
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  List<Widget> _actionButtons(TaskDetailView view, {required bool busy}) {
+    final Set<TaskDetailAction> actions = view.availableActions;
     final List<Widget> buttons = <Widget>[];
     if (actions.contains(TaskDetailAction.accept)) {
       buttons.add(
         PaperButton(
+          key: const Key('task-action-accept'),
           label: '接受',
+          cartoon: true,
           icon: PaperGlyph.check,
           onPressed: busy
               ? null
@@ -579,8 +693,10 @@ class TaskDetailBodyState extends State<TaskDetailBody> {
     if (actions.contains(TaskDetailAction.reject)) {
       buttons.add(
         PaperButton(
+          key: const Key('task-action-reject'),
           label: '驳回',
           variant: PaperButtonVariant.secondary,
+          cartoon: true,
           icon: PaperGlyph.close,
           onPressed: busy
               ? null
@@ -597,7 +713,10 @@ class TaskDetailBodyState extends State<TaskDetailBody> {
     if (actions.contains(TaskDetailAction.edit)) {
       buttons.add(
         PaperButton(
+          key: const Key('task-action-edit'),
           label: '编辑任务',
+          variant: PaperButtonVariant.secondary,
+          cartoon: true,
           icon: PaperGlyph.edit,
           onPressed: busy ? null : _controller.beginEdit,
           semanticHint: '修改任务名称、详情、时间与关联人',
@@ -607,7 +726,10 @@ class TaskDetailBodyState extends State<TaskDetailBody> {
     if (actions.contains(TaskDetailAction.editAndResubmit)) {
       buttons.add(
         PaperButton(
+          key: const Key('task-action-resubmit'),
           label: '修改并重新提交',
+          variant: PaperButtonVariant.secondary,
+          cartoon: true,
           icon: PaperGlyph.edit,
           onPressed: busy ? null : _controller.beginEdit,
           semanticHint: '修改后重新提交',
@@ -617,37 +739,16 @@ class TaskDetailBodyState extends State<TaskDetailBody> {
     if (actions.contains(TaskDetailAction.terminate)) {
       buttons.add(
         PaperButton(
+          key: const Key('task-action-review'),
           label: '申请验收',
-          variant: PaperButtonVariant.danger,
+          cartoon: true,
           icon: PaperGlyph.check,
           onPressed: busy ? null : _confirmTerminate,
           semanticHint: '申请验收进行中的任务，最高层本人操作免审核',
         ),
       );
     }
-    return PaperCard(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: <Widget>[
-          if (buttons.isNotEmpty) const PaperSectionTitle('操作'),
-          if (busy) ...<Widget>[
-            const SizedBox(height: AppSpace.xxs),
-            Semantics(
-              liveRegion: true,
-              child: Text('正在提交…', style: text.dense),
-            ),
-          ],
-          if (buttons.isNotEmpty) ...<Widget>[
-            const SizedBox(height: AppSpace.sm),
-            Wrap(
-              spacing: AppSpace.xs,
-              runSpacing: AppSpace.xs,
-              children: buttons,
-            ),
-          ],
-        ],
-      ),
-    );
+    return buttons;
   }
 }
 
@@ -709,6 +810,7 @@ class _FailureBanner extends StatelessWidget {
               child: PaperButton(
                 label: '重新读取',
                 variant: PaperButtonVariant.secondary,
+                cartoon: true,
                 icon: PaperGlyph.refreshHint,
                 onPressed: onRetry,
               ),

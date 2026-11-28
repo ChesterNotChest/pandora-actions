@@ -48,7 +48,7 @@ Spec: [spec.md](spec.md)
 
 - Test/check:
   - [X] scripts/ci/tests/test_backend_structure.py::BackendStructureTest.test_controllers_do_not_import_repositories
-  - [X] pandora_server/src/com/pandora/server/tests/TaskApiTest.java::controllerHandsTheActorToTheService
+  - [X] pandora_server/src/com/pandora/server/tests/TaskTest/TaskApiTest.java::controllerHandsTheActorToTheService
   - [ ] openspec/changes/refactor-service-c-task/test-plan.md#Agent 完成检查
 - Assertion scope: 导入检查核对控制器不直接依赖仓储；任务业务用例核对操作者原样传给 TaskService。实施时按分工检查控制器只调用 Service，不调用领域目录内的实际实现方法。
 - Coverage note: 原有映射保留其实际断言范围；逐控制器的实际调用由实施 Agent 按分工检查并勾选。PermissionService.currentActor 的身份接入保持原合同。
@@ -66,7 +66,7 @@ Spec: [spec.md](spec.md)
 
 - Test/check:
   - [X] scripts/ci/tests/test_backend_structure.py::BackendStructureTest.test_transactions_are_not_declared_in_controllers
-  - [X] pandora_server/src/com/pandora/server/tests/TaskMutationAtomicityMysqlTest.java::rejudgeFailureRollsBackContentAndAudit
+  - [X] pandora_server/src/com/pandora/server/tests/TaskTest/TaskMutationAtomicityMysqlTest.java::rejudgeFailureRollsBackContentAndAudit
   - [ ] openspec/changes/refactor-service-a-identity/test-plan.md#Agent 完成检查
   - [ ] openspec/changes/refactor-service-d-notification-audit/test-plan.md#Agent 完成检查
   - [ ] openspec/changes/refactor-service-e-journal-report/test-plan.md#Agent 完成检查
@@ -97,22 +97,22 @@ Spec: [spec.md](spec.md)
 #### Scenario: 成功响应
 
 - Test/check:
-  - [X] pandora_server/src/com/pandora/server/tests/ApiResponseTest.java::okCarriesDataAndNoError
-  - [X] pandora_server/src/com/pandora/server/tests/TaskApiTest.java::successUsesUnifiedEnvelope
-  - [X] pandora_server/src/com/pandora/server/tests/DepartmentControllerTest.java::listReturnsUnifiedEnvelope
+  - [X] pandora_server/src/com/pandora/server/tests/shared/ApiResponseTest.java::okCarriesDataAndNoError
+  - [X] pandora_server/src/com/pandora/server/tests/TaskTest/TaskApiTest.java::successUsesUnifiedEnvelope
+  - [X] pandora_server/src/com/pandora/server/tests/DepartmentTest/DepartmentControllerTest.java::listReturnsUnifiedEnvelope
 - Assertion scope: 成功响应对象 `success=true`、`data` 承载载荷、`error` 为空；代表性 HTTP 接口返回 200，数据和计数位于 `data` 字段，集合响应保留分页外壳。
 - Coverage note: 抽查任务与部门接口，未遍历所有成功接口。
 
 #### Scenario: 失败响应
 
 - Test/check:
-  - [X] pandora_server/src/com/pandora/server/tests/ApiResponseTest.java::failCarriesErrorAndNoData
-  - [X] pandora_server/src/com/pandora/server/tests/ApiResponseTest.java::successAndFailureAreIsomorphic
-  - [X] pandora_server/src/com/pandora/server/tests/GlobalExceptionHandlerTest.java::failureResponseIsIsomorphicWithSuccess
-  - [X] pandora_server/src/com/pandora/server/tests/TaskApiTest.java::notFoundFamily
-  - [X] pandora_server/src/com/pandora/server/tests/TaskApiTest.java::forbiddenFamily
-  - [X] pandora_server/src/com/pandora/server/tests/TaskApiTest.java::stateConflictFamily
-  - [X] pandora_server/src/com/pandora/server/tests/TaskApiTest.java::validationFamily
+  - [X] pandora_server/src/com/pandora/server/tests/shared/ApiResponseTest.java::failCarriesErrorAndNoData
+  - [X] pandora_server/src/com/pandora/server/tests/shared/ApiResponseTest.java::successAndFailureAreIsomorphic
+  - [X] pandora_server/src/com/pandora/server/tests/shared/GlobalExceptionHandlerTest.java::failureResponseIsIsomorphicWithSuccess
+  - [X] pandora_server/src/com/pandora/server/tests/TaskTest/TaskApiTest.java::notFoundFamily
+  - [X] pandora_server/src/com/pandora/server/tests/TaskTest/TaskApiTest.java::forbiddenFamily
+  - [X] pandora_server/src/com/pandora/server/tests/TaskTest/TaskApiTest.java::stateConflictFamily
+  - [X] pandora_server/src/com/pandora/server/tests/TaskTest/TaskApiTest.java::validationFamily
 - Assertion scope: 失败响应与成功响应同构，`data` 为 null、`error` 有值且 `fields` 非 null；404/403/409/400 的代表性 HTTP 用例同时断言状态码与错误 code。
 - Coverage note: 抽查四类失败，未遍历所有接口；未断言每种失败的 HTTP 响应体都不含实现细节。
 
@@ -121,25 +121,25 @@ Spec: [spec.md](spec.md)
 #### Scenario: 未预期异常
 
 - Test/check:
-  - [X] pandora_server/src/com/pandora/server/tests/GlobalExceptionHandlerTest.java::unexpectedExceptionIsWrappedAndSanitized
-  - [X] pandora_server/src/com/pandora/server/tests/TaskApiTest.java::unexpectedIsInternalErrorWithoutLeaks
+  - [X] pandora_server/src/com/pandora/server/tests/shared/GlobalExceptionHandlerTest.java::unexpectedExceptionIsWrappedAndSanitized
+  - [X] pandora_server/src/com/pandora/server/tests/TaskTest/TaskApiTest.java::unexpectedIsInternalErrorWithoutLeaks
 - Assertion scope: 未预期异常返回 500、统一失败结构和 `INTERNAL_ERROR`，响应体不含内部秘密、异常消息或 `IllegalStateException` 类名。
 - Coverage note: 没有断言服务端日志确实记录了完整堆栈；测试只验证对外响应被清洗。
 
 #### Scenario: 请求参数校验失败
 
 - Test/check:
-  - [X] pandora_server/src/com/pandora/server/tests/GlobalExceptionHandlerTest.java::missingAndMalformedQueryParametersIdentifyTheirField
-  - [X] pandora_server/src/com/pandora/server/tests/GlobalExceptionHandlerTest.java::malformedBodyDoesNotExposeParserDetails
+  - [X] pandora_server/src/com/pandora/server/tests/shared/GlobalExceptionHandlerTest.java::missingAndMalformedQueryParametersIdentifyTheirField
+  - [X] pandora_server/src/com/pandora/server/tests/shared/GlobalExceptionHandlerTest.java::malformedBodyDoesNotExposeParserDetails
 - Assertion scope: 缺失/类型错误的查询参数和无法解析的请求体返回 400 `VALIDATION_FAILED`，`fields` 指向具体字段，响应不包含私有输入值。
 - Coverage note: 覆盖框架参数绑定与 JSON 解析失败，不代表每个业务 DTO 的校验注解都被逐字段测试。
 
 #### Scenario: 请求的资源不存在
 
 - Test/check:
-  - [X] pandora_server/src/com/pandora/server/tests/TaskServiceTest.java::missingTaskIsNotFound
-  - [X] pandora_server/src/com/pandora/server/tests/TaskApiTest.java::notFoundFamily
-  - [X] pandora_server/src/com/pandora/server/tests/DepartmentControllerTest.java::missingDepartmentIsNotFound
+  - [X] pandora_server/src/com/pandora/server/tests/TaskTest/TaskServiceTest.java::missingTaskIsNotFound
+  - [X] pandora_server/src/com/pandora/server/tests/TaskTest/TaskApiTest.java::notFoundFamily
+  - [X] pandora_server/src/com/pandora/server/tests/DepartmentTest/DepartmentControllerTest.java::missingDepartmentIsNotFound
 - Assertion scope: 服务层对不存在对象返回 `NOT_FOUND` 而不是空对象；HTTP 层返回 404，响应使用统一失败结构，且与无权限可区分。
 - Coverage note: 未断言 404 响应体不含内部路径或查询细节。
 
@@ -155,7 +155,7 @@ Spec: [spec.md](spec.md)
 #### Scenario: 数据库不可用
 
 - Test/check:
-  - [X] pandora_server/src/com/pandora/server/tests/HealthEndpointDatabaseDownTest.java::databaseFailureAfterStartupReturnsServiceUnavailableAndNamesDatabase
+  - [X] pandora_server/src/com/pandora/server/tests/shared/HealthEndpointDatabaseDownTest.java::databaseFailureAfterStartupReturnsServiceUnavailableAndNamesDatabase
 - Assertion scope: 服务正常启动后模拟数据库连接失败，请求健康端点，断言 HTTP 503、整体 DOWN 且 components.db 为 DOWN。启动前数据库不可达时的行为未在该场景中规定，未由此测试证明。
 - Coverage note: 本测试使用隔离测试库完成启动，再用可切换数据源模拟断连；启动时数据库不可达曾导致应用初始化失败，尚不能断言此时端点可用。
 
@@ -180,50 +180,50 @@ Spec: [spec.md](spec.md)
 #### Scenario: 稳定错误码按错误族统一
 
 - Test/check:
-  - [X] pandora_server/src/com/pandora/server/tests/TaskApiTest.java::validationFamily
-  - [X] pandora_server/src/com/pandora/server/tests/TaskApiTest.java::missingActorIsUnauthenticated
-  - [X] pandora_server/src/com/pandora/server/tests/TaskApiTest.java::forbiddenFamily
-  - [X] pandora_server/src/com/pandora/server/tests/TaskApiTest.java::notFoundFamily
-  - [X] pandora_server/src/com/pandora/server/tests/TaskApiTest.java::stateConflictFamily
-  - [X] pandora_server/src/com/pandora/server/tests/AuthServiceTest.java::accountThresholdBlocksCorrectCredentials
-  - [X] pandora_server/src/com/pandora/server/tests/InsightServiceTest.java::invalidOutputIsNotPersisted
-  - [X] pandora_server/src/com/pandora/server/tests/GlobalExceptionHandlerTest.java::unexpectedExceptionIsWrappedAndSanitized
+  - [X] pandora_server/src/com/pandora/server/tests/TaskTest/TaskApiTest.java::validationFamily
+  - [X] pandora_server/src/com/pandora/server/tests/TaskTest/TaskApiTest.java::missingActorIsUnauthenticated
+  - [X] pandora_server/src/com/pandora/server/tests/TaskTest/TaskApiTest.java::forbiddenFamily
+  - [X] pandora_server/src/com/pandora/server/tests/TaskTest/TaskApiTest.java::notFoundFamily
+  - [X] pandora_server/src/com/pandora/server/tests/TaskTest/TaskApiTest.java::stateConflictFamily
+  - [X] pandora_server/src/com/pandora/server/tests/UserTest/AuthServiceTest.java::accountThresholdBlocksCorrectCredentials
+  - [X] pandora_server/src/com/pandora/server/tests/AIReportTest/InsightServiceTest.java::invalidOutputIsNotPersisted
+  - [X] pandora_server/src/com/pandora/server/tests/shared/GlobalExceptionHandlerTest.java::unexpectedExceptionIsWrappedAndSanitized
 - Assertion scope: 代表性用例分别断言 `VALIDATION_FAILED`(400)、`UNAUTHENTICATED`(401)、`FORBIDDEN`(403)、`NOT_FOUND`(404)、`STATE_CONFLICT`(409)、`RATE_LIMITED`(429)、`AI_UPSTREAM_FAILED`(502) 和 `INTERNAL_ERROR`(500)，且同一失败族的 code 与 HTTP 语义一致。
 - Coverage note: 每个错误族用一到两个代表接口/服务验证，未逐端点遍历；`STATE_CONFLICT` 的并发来源由其他用例覆盖，未在此重复。
 
 #### Scenario: 不存在与无权限区分
 
 - Test/check:
-  - [X] pandora_server/src/com/pandora/server/tests/TaskServiceTest.java::missingTaskIsNotFound
-  - [X] pandora_server/src/com/pandora/server/tests/TaskServiceTest.java::forbiddenIsDistinctFromMissingAndLeaksNothing
-  - [X] pandora_server/src/com/pandora/server/tests/TaskApiTest.java::notFoundFamily
-  - [X] pandora_server/src/com/pandora/server/tests/TaskApiTest.java::forbiddenFamily
+  - [X] pandora_server/src/com/pandora/server/tests/TaskTest/TaskServiceTest.java::missingTaskIsNotFound
+  - [X] pandora_server/src/com/pandora/server/tests/TaskTest/TaskServiceTest.java::forbiddenIsDistinctFromMissingAndLeaksNothing
+  - [X] pandora_server/src/com/pandora/server/tests/TaskTest/TaskApiTest.java::notFoundFamily
+  - [X] pandora_server/src/com/pandora/server/tests/TaskTest/TaskApiTest.java::forbiddenFamily
 - Assertion scope: 不存在的任务返回 `NOT_FOUND`；存在但无权查看的任务返回 `FORBIDDEN`，两者 code 不同，且无权限文案不含任务内容。HTTP 层分别断言 404/403。
 - Coverage note: 服务层用真实 fake 仓储；HTTP 层使用 Mock 服务，只验证错误映射。
 
 #### Scenario: 集合与详情判据一致
 
 - Test/check:
-  - [X] pandora_server/src/com/pandora/server/tests/TaskServiceTest.java::listIncludesTasksAssociatedWithSelfOrSubordinates
-  - [X] pandora_server/src/com/pandora/server/tests/TaskServiceTest.java::employeeSeesTaskAssociatedByHigherCreator
+  - [X] pandora_server/src/com/pandora/server/tests/TaskTest/TaskServiceTest.java::listIncludesTasksAssociatedWithSelfOrSubordinates
+  - [X] pandora_server/src/com/pandora/server/tests/TaskTest/TaskServiceTest.java::employeeSeesTaskAssociatedByHigherCreator
 - Assertion scope: 对可经关联查看的任务，详情读取成功且集合总数包含该任务；对关联给同级、详情被 `FORBIDDEN` 拒绝的任务，集合不纳入且总数收窄。
 - Coverage note: 只覆盖任务列表/详情和关联可见性，未覆盖所有“集合与详情”入口。
 
 #### Scenario: 内部 AI 错误被区分
 
 - Test/check:
-  - [X] pandora_server/src/com/pandora/server/tests/InsightServiceTest.java::invalidOutputIsNotPersisted
-  - [X] pandora_server/src/com/pandora/server/tests/InsightServiceTest.java::upstreamFailureIsNotDegraded
-  - [X] pandora_server/src/com/pandora/server/tests/ExternalModelClientTest.java::rejectsInvalidToolCalls
+  - [X] pandora_server/src/com/pandora/server/tests/AIReportTest/InsightServiceTest.java::invalidOutputIsNotPersisted
+  - [X] pandora_server/src/com/pandora/server/tests/AIReportTest/InsightServiceTest.java::upstreamFailureIsNotDegraded
+  - [X] pandora_server/src/com/pandora/server/tests/AIReportTest/ExternalModelClientTest.java::rejectsInvalidToolCalls
 - Assertion scope: 外部模型返回不合格内容或不可用时抛出 `AI_UPSTREAM_FAILED`（502），不写报告、不用旧报告顶替；无效工具调用也被归入该错误族。
 - Coverage note: 只验证 AI 报告相关路径；没有验证所有可能调用外部依赖的接口。
 
 #### Scenario: 校验失败带字段
 
 - Test/check:
-  - [X] pandora_server/src/com/pandora/server/tests/ApiResponseTest.java::failCanCarryFieldErrors
-  - [X] pandora_server/src/com/pandora/server/tests/GlobalExceptionHandlerTest.java::missingAndMalformedQueryParametersIdentifyTheirField
-  - [X] pandora_server/src/com/pandora/server/tests/TaskApiTest.java::validationFamily
+  - [X] pandora_server/src/com/pandora/server/tests/shared/ApiResponseTest.java::failCanCarryFieldErrors
+  - [X] pandora_server/src/com/pandora/server/tests/shared/GlobalExceptionHandlerTest.java::missingAndMalformedQueryParametersIdentifyTheirField
+  - [X] pandora_server/src/com/pandora/server/tests/TaskTest/TaskApiTest.java::validationFamily
 - Assertion scope: 失败响应对象的 `fields` 携带具体字段名与说明；参数绑定失败和业务校验失败都返回 `VALIDATION_FAILED` 并定位字段。
 - Coverage note: 抽查参数绑定和任务创建，未遍历所有业务 DTO 的字段级错误。
 
@@ -232,15 +232,15 @@ Spec: [spec.md](spec.md)
 #### Scenario: 字段格式先于授权
 
 - Test/check:
-  - [X] pandora_server/src/com/pandora/server/tests/OrganizationRecordCommandsTest.java::namesAndMissingDepartmentValidateBeforePermissionOrLookup
+  - [X] pandora_server/src/com/pandora/server/tests/UserDepartmentTest/OrganizationRecordCommandsTest.java::namesAndMissingDepartmentValidateBeforePermissionOrLookup
 - Assertion scope: 无创建资格的员工提交空部门名或缺所属部门的团队请求，先返回VALIDATION_FAILED，组织仓储和人事命令零交互。
 
 
 #### Scenario: 基准资格先于引用存在性
 
 - Test/check:
-  - [X] pandora_server/src/com/pandora/server/tests/OrganizationPersonnelContractTest.java::baseNoPermissionReadsNothing
-  - [X] pandora_server/src/com/pandora/server/tests/OrganizationPersonnelContractTest.java::teamBaseNoPermissionReadsNothing
+  - [X] pandora_server/src/com/pandora/server/tests/UserDepartmentTest/OrganizationPersonnelContractTest.java::baseNoPermissionReadsNothing
+  - [X] pandora_server/src/com/pandora/server/tests/UserDepartmentTest/OrganizationPersonnelContractTest.java::teamBaseNoPermissionReadsNothing
 - Assertion scope: 员工或团队长无部门分配资格、员工无团队分配/移除资格时拒绝；用户、部门、团队、门闩及修正端口均零交互。
 - Coverage note: 上述输入使用已存在目标，验证资格拒绝发生在读取之前；不存在目标的相同请求未单列。
 
@@ -248,7 +248,7 @@ Spec: [spec.md](spec.md)
 #### Scenario: 无目标依赖授权后的引用校验
 
 - Test/check:
-  - [X] pandora_server/src/com/pandora/server/tests/OrganizationPersonnelContractTest.java::organizationAuthorizationMissingTargets
+  - [X] pandora_server/src/com/pandora/server/tests/UserDepartmentTest/OrganizationPersonnelContractTest.java::organizationAuthorizationMissingTargets
 - Assertion scope: 管理员引用不存在用户、部门或团队时返回NOT_FOUND，人员原归属保持且不调用修正。
 - Coverage note: 目标存在但职位/归属不符的组合另由各组织命令用例覆盖，此处只映射引用缺失。
 
@@ -258,7 +258,7 @@ Spec: [spec.md](spec.md)
 #### Scenario: 无基准资格不读目标
 
 - Test/check:
-  - [X] pandora_server/src/com/pandora/server/tests/OrganizationPersonnelContractTest.java::teamBaseNoPermissionReadsNothing
+  - [X] pandora_server/src/com/pandora/server/tests/UserDepartmentTest/OrganizationPersonnelContractTest.java::teamBaseNoPermissionReadsNothing
 - Assertion scope: 员工分配或移除团队成员时返回403，用户、部门、团队、门闩及修正均零交互。
 - Coverage note: 输入使用已存在目标；不存在目标的相同请求未单列。
 
@@ -266,16 +266,16 @@ Spec: [spec.md](spec.md)
 #### Scenario: 目标依赖授权无法建立
 
 - Test/check:
-  - [X] pandora_server/src/com/pandora/server/tests/OrganizationRecordCommandsTest.java::missingWriteTargetsDistinguishGlobalAndScopedActors
+  - [X] pandora_server/src/com/pandora/server/tests/UserDepartmentTest/OrganizationRecordCommandsTest.java::missingWriteTargetsDistinguishGlobalAndScopedActors
 - Assertion scope: 管理员修改不存在部门得到NOT_FOUND；改为依赖部门范围的部门老总则为FORBIDDEN。
 
 
 #### Scenario: 目标存在但负责人不符
 
 - Test/check:
-  - [X] pandora_server/src/com/pandora/server/tests/OrganizationPersonnelContractTest.java::organizationAuthorizationDepartmentHeadOwnScope
-  - [X] pandora_server/src/com/pandora/server/tests/OrganizationPersonnelContractTest.java::organizationAuthorizationTeamLeadOwnAndForeign
-  - [X] pandora_server/src/com/pandora/server/tests/OrganizationRecordCommandsTest.java::teamLeadRenamesOwnTeamButCannotRenameForeignTeamOrAppoint
+  - [X] pandora_server/src/com/pandora/server/tests/UserDepartmentTest/OrganizationPersonnelContractTest.java::organizationAuthorizationDepartmentHeadOwnScope
+  - [X] pandora_server/src/com/pandora/server/tests/UserDepartmentTest/OrganizationPersonnelContractTest.java::organizationAuthorizationTeamLeadOwnAndForeign
+  - [X] pandora_server/src/com/pandora/server/tests/UserDepartmentTest/OrganizationRecordCommandsTest.java::teamLeadRenamesOwnTeamButCannotRenameForeignTeamOrAppoint
 - Assertion scope: 部门老总分配到外部部门、团队长分配到外部团队或修改他人负责团队均拒绝，原人员归属与团队名保持。
 
 
@@ -284,7 +284,7 @@ Spec: [spec.md](spec.md)
 #### Scenario: 控制器不判权限
 
 - Test/check:
-  - [X] pandora_server/src/com/pandora/server/tests/TaskApiTest.java::controllerHandsTheActorToTheService
+  - [X] pandora_server/src/com/pandora/server/tests/TaskTest/TaskApiTest.java::controllerHandsTheActorToTheService
   - [ ] openspec/changes/refactor-service-c-task/test-plan.md#Agent 完成检查
   - [X] scripts/ci/tests/test_backend_structure.py::BackendStructureTest.test_controllers_do_not_import_repositories
 - Assertion scope: 任务控制器把共享认证边界解析出的操作者原样交给服务层，不自行决定资源权限；现有静态检查禁止控制器导入仓储，领域实现调用边界在搬迁时逐项核对。
@@ -294,7 +294,7 @@ Spec: [spec.md](spec.md)
 
 - Test/check:
   - [X] scripts/ci/tests/test_backend_structure.py::BackendStructureTest.test_transactions_are_not_declared_in_controllers
-  - [X] pandora_server/src/com/pandora/server/tests/TaskMutationAtomicityMysqlTest.java::rejudgeFailureRollsBackContentAndAudit
+  - [X] pandora_server/src/com/pandora/server/tests/TaskTest/TaskMutationAtomicityMysqlTest.java::rejudgeFailureRollsBackContentAndAudit
 - Assertion scope: 控制器不声明事务；任务内容更新与失败审计在服务方法事务内整体回滚或独立提交，验证事务边界确实落在服务层。
 - Coverage note: 结构检查不逐个公开方法断言注解位置；行为测试只覆盖任务变更，且需要 MySQL。
 
@@ -302,7 +302,7 @@ Spec: [spec.md](spec.md)
 
 - Test/check:
   - [X] scripts/ci/tests/test_backend_structure.py::BackendStructureTest.test_password_hashing_has_a_single_repository_entry
-  - [X] pandora_server/src/com/pandora/server/tests/PasswordContractTest.java::rewritingDoesNotDoubleHash
-  - [X] pandora_server/src/com/pandora/server/tests/UserServiceTest.java::changeOwnPasswordRevokesAllSessions
+  - [X] pandora_server/src/com/pandora/server/tests/UserTest/PasswordContractTest.java::rewritingDoesNotDoubleHash
+  - [X] pandora_server/src/com/pandora/server/tests/UserTest/UserServiceTest.java::changeOwnPasswordRevokesAllSessions
 - Assertion scope: 主源码中只有 `repositories/UserRepository.java` 使用 BCrypt；重写口令后仍只有一个散列层，新口令可校验、旧口令失效；本人改密走服务层入口并撤销会话。
 - Coverage note: 静态检查限制散列入口，契约用例使用内存仓储；未在真实 MySQL 上验证所有改密/重置路径。

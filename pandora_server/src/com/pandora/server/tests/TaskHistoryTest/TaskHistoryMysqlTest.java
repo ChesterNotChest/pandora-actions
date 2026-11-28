@@ -1,60 +1,77 @@
 package com.pandora.server.tests.TaskHistoryTest;
-
+import com.pandora.server.repositories.AdminAuditLogRepository.BusinessAuditLogRepository;
+import com.pandora.server.repositories.DepartmentRepository.DepartmentRepository;
+import com.pandora.server.repositories.JournalRepository.JournalRepository;
+import com.pandora.server.repositories.TagRepository.TagRepository;
+import com.pandora.server.repositories.TagTargetRepository.TagTargetRepository;
+import com.pandora.server.repositories.TaskHistoryRepository.TaskVersionRepository;
+import com.pandora.server.repositories.TaskRepository.TaskRepository;
+import com.pandora.server.repositories.TaskUserRepository.TaskUserRepository;
+import com.pandora.server.repositories.TeamRepository.TeamRepository;
+import com.pandora.server.repositories.UserDepartmentRepository.OrganizationWriteGuardRepository;
+import com.pandora.server.repositories.UserRepository.UserRepository;
+import com.pandora.server.services.AdminAuditLogModule.AdminAuditRecorder;
 import com.pandora.server.services.AdminAuditLogModule.AuditActorFactsPort;
+import com.pandora.server.services.AdminAuditLogModule.AuditAppender;
+import com.pandora.server.services.AdminAuditLogModule.JpaAdminAuditRecorder;
+import com.pandora.server.services.JournalModule.JournalAccess;
+import com.pandora.server.services.JournalModule.JournalWriter;
+import com.pandora.server.services.NotificationModule.OrganizationResourceRepairPort;
+import com.pandora.server.services.RolePermissionModule.OrganizationCommandPermission;
+import com.pandora.server.services.RolePermissionModule.OrganizationHierarchy;
+import com.pandora.server.services.RolePermissionModule.PermissionEvaluator;
+import com.pandora.server.services.TagTargetModule.TagProjection;
+import com.pandora.server.services.TagTargetModule.TargetAccess;
+import com.pandora.server.services.TaskHistoryModule.TaskVersionRecorder;
+import com.pandora.server.services.TaskModule.TaskOrganizationFacts;
+import com.pandora.server.services.TaskModule.TaskPermission;
+import com.pandora.server.services.TaskModule.TaskResponsibleSuccession;
+import com.pandora.server.services.TaskModule.TaskReviewReopener;
+import com.pandora.server.services.TaskModule.TaskReviewerResolver;
+import com.pandora.server.services.TaskModule.TaskWriteDepartmentLock;
+import com.pandora.server.services.UserModule.SessionRevocation;
+import com.pandora.server.services.UserModule.UserFacts;
+import com.pandora.server.services.UserModule.UserFactsPort;
+import com.pandora.server.services.UserModule.UserLifecycleLockPort;
+import com.pandora.server.services.shared.ApiException;
+import com.pandora.server.services.shared.BusinessDate;
+import com.pandora.server.services.shared.BusinessException;
+import com.pandora.server.services.shared.BusinessTime;
+import com.pandora.server.services.shared.ErrorCode;
+import com.pandora.server.services.shared.organization.OrganizationFacts;
+import com.pandora.server.tests.RolePermissionTest.FakePermissionCriteria;
+import com.pandora.server.tests.TaskTest.TaskFixture;
+import com.pandora.server.tests.shared.ModuleTestConfiguration;
+import com.pandora.server.tests.shared.TestDatabaseFixtures;
+
 
 import com.pandora.server.services.NotificationModule.NotificationOperations;
 
-import com.pandora.server.tests.TaskTest.TaskFixture;
 
-import com.pandora.server.tests.*;
 
 import com.pandora.server.repositories.TaskRepository.TaskOrganizationJdbcAdapter;
 
-import com.pandora.server.services.TaskHistoryModule.TaskVersionRecorder;
 
-import com.pandora.server.services.TagTargetModule.TargetAccess;
 
-import com.pandora.server.services.TagTargetModule.TagProjection;
 
-import com.pandora.server.services.TaskModule.TaskWriteDepartmentLock;
 
-import com.pandora.server.services.TaskModule.TaskReviewReopener;
 
-import com.pandora.server.services.TaskModule.TaskReviewerResolver;
 
-import com.pandora.server.services.TaskModule.TaskResponsibleSuccession;
 
-import com.pandora.server.services.TaskModule.TaskPermission;
 
-import com.pandora.server.services.TaskModule.TaskOrganizationFacts;
 
-import com.pandora.server.repositories.TaskHistoryRepository.TaskVersionRepository;
 
-import com.pandora.server.repositories.TaskUserRepository.TaskUserRepository;
 
-import com.pandora.server.repositories.TaskRepository.TaskRepository;
 
-import com.pandora.server.repositories.TagTargetRepository.TagTargetRepository;
 
-import com.pandora.server.repositories.TagRepository.TagRepository;
 
-import com.pandora.server.repositories.JournalRepository.JournalRepository;
 
-import com.pandora.server.repositories.AdminAuditLogRepository.BusinessAuditLogRepository;
-import com.pandora.server.services.AdminAuditLogModule.AdminAuditRecorder;
-import com.pandora.server.services.AdminAuditLogModule.AuditAppender;
-import com.pandora.server.services.AdminAuditLogModule.JpaAdminAuditRecorder;
+
+
+
 import com.pandora.server.services.AuditFailureService;
-import com.pandora.server.services.NotificationModule.OrganizationResourceRepairPort;
-import com.pandora.server.services.UserModule.UserLifecycleLockPort;
-import com.pandora.server.services.UserModule.UserFactsPort;
-import com.pandora.server.services.UserModule.UserFacts;
-import com.pandora.server.services.UserModule.SessionRevocation;
 import com.pandora.server.requests.TaskHistoryDtos.*;
-import com.pandora.server.repositories.*;
 
-import com.pandora.server.repositories.UserRepository.UserRepository;
-import com.pandora.server.ports.*;
 import com.pandora.server.requests.TagWrite;
 import com.pandora.server.requests.TagView;
 import com.pandora.server.controller.GlobalExceptionHandler;
@@ -86,13 +103,6 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
 import static org.junit.jupiter.api.Assertions.*;
-import com.pandora.server.repositories.DepartmentRepository.DepartmentRepository;
-import com.pandora.server.tests.RolePermissionTest.FakePermissionCriteria;
-import com.pandora.server.services.RolePermissionModule.OrganizationCommandPermission;
-import com.pandora.server.services.shared.organization.OrganizationFacts;
-import com.pandora.server.services.RolePermissionModule.OrganizationHierarchy;
-import com.pandora.server.repositories.UserDepartmentRepository.OrganizationWriteGuardRepository;
-import com.pandora.server.services.RolePermissionModule.PermissionEvaluator;
 import com.pandora.server.requests.TaskCreateRequest;
 import com.pandora.server.requests.TaskEditRequest;
 import com.pandora.server.requests.TaskHistoryDtos;
@@ -100,7 +110,6 @@ import com.pandora.server.services.TaskHistoryModule.TaskHistoryOperations;
 import com.pandora.server.services.TaskModule.TaskOperations;
 import com.pandora.server.requests.TaskReviewRequest;
 import com.pandora.server.services.TaskUserModule.TaskUserOperations;
-import com.pandora.server.repositories.TeamRepository.TeamRepository;
 import com.pandora.server.services.UserDepartmentModule.OrganizationPersonnelOperations;
 
 @SpringBootTest(classes = FocusedTaskMysqlApplication.class, webEnvironment = SpringBootTest.WebEnvironment.NONE, properties = {
@@ -1100,6 +1109,9 @@ public class TaskHistoryMysqlTest {
                     ZoneOffset.UTC), "+08:00");
         }
         @Bean JournalAccess journalAccess() { return mock(JournalAccess.class); }
+        @Bean com.pandora.server.services.JournalWriteService journalWriteService(JournalWriter writer) {
+            return new com.pandora.server.services.JournalWriteService(writer);
+        }
         @Bean UserLifecycleLockPort userLifecycleLock() { return ignored -> { }; }
         @Bean JournalWriter journalWriter(JournalRepository journals, UserFactsPort users,
                                          JournalAccess access, BusinessDate dates,

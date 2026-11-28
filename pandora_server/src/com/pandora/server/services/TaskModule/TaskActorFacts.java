@@ -1,4 +1,7 @@
 package com.pandora.server.services.TaskModule;
+import com.pandora.server.services.RolePermissionModule.PermissionCriteria;
+import com.pandora.server.services.RolePermissionModule.PermissionEvaluator;
+import com.pandora.server.services.UserModule.UserTaskActorFacts;
 
 import com.pandora.server.services.*;
 
@@ -7,14 +10,11 @@ import com.pandora.server.services.*;
 
 import com.pandora.server.services.UserModule.UserFactsPort;
 import com.pandora.server.services.UserModule.CurrentActorPort;
-import com.pandora.server.services.UserModule.UserTaskActorFacts;
 import com.pandora.server.schema.Role;
 
 import java.util.List;
 import java.util.Optional;
 import com.pandora.server.services.RolePermissionModule.PermissionEvaluator.UserFact;
-import com.pandora.server.services.RolePermissionModule.PermissionCriteria;
-import com.pandora.server.services.RolePermissionModule.PermissionEvaluator;
 
 /**
  * 任务与关系模块对「操作者是谁、职位多高」的全部依赖，收成这一个接缝。

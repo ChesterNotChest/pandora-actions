@@ -134,13 +134,13 @@ Spec: [spec.md](spec.md)
 
 - Test/check:
   - [X] pandora_server/src/com/pandora/server/services/ClientAddress.java:36-51（源码人工复核，非自动化断言）：默认返回 `getRemoteAddr()`，仅 `isTrusted` 命中时才读 `X-Forwarded-For`
-  - [X] pandora_server/src/com/pandora/server/tests/ClientAddressTest.java:24-32：`@DisplayName("默认不采信任何 XFF，内网直连同样不可信")`，覆盖 `10.1.2.3` 与 `127.0.0.1`
+  - [X] pandora_server/src/com/pandora/server/tests/UserTest/ClientAddressTest.java:24-32：`@DisplayName("默认不采信任何 XFF，内网直连同样不可信")`，覆盖 `10.1.2.3` 与 `127.0.0.1`
 - Assertion scope: 私网/回环对端不自动获得信任，来源仍为对端地址。
 
 #### Scenario: 未命中可信列表
 
 - Test/check:
-  - [X] pandora_server/src/com/pandora/server/tests/ClientAddressTest.java:34-47：`@DisplayName("显式可信对端才采信 XFF 第一段")`，其中 `192.0.2.5` 不在 `10.0.0.0/8` 内仍取对端地址
+  - [X] pandora_server/src/com/pandora/server/tests/UserTest/ClientAddressTest.java:34-47：`@DisplayName("显式可信对端才采信 XFF 第一段")`，其中 `192.0.2.5` 不在 `10.0.0.0/8` 内仍取对端地址
 - Assertion scope: 已配置可信列表但未命中时忽略转发头。
 
 ### Requirement: 可信代理配置只接受显式地址或 IPv4 CIDR
@@ -150,14 +150,14 @@ Spec: [spec.md](spec.md)
 - Test/check:
   - [X] pandora_server/src/com/pandora/server/services/ClientAddress.java:65-79（源码人工复核，非自动化断言）：空白配置返回 `List.of()`，空条目被 `continue` 跳过
   - [X] pandora_server/src/resources/application.yml:148-150（源码人工复核，非自动化断言）：`trusted-proxies: ${AUTH_TRUSTED_PROXIES:}` 默认空
-  - [X] pandora_server/src/com/pandora/server/tests/ClientAddressTest.java:24-32：`new ClientAddress("")` 下不采信任何 XFF
+  - [X] pandora_server/src/com/pandora/server/tests/UserTest/ClientAddressTest.java:24-32：`new ClientAddress("")` 下不采信任何 XFF
 - Assertion scope: 空列表下任何对端都不触发转发头采信。
 
 #### Scenario: 非法配置启动失败
 
 - Test/check:
   - [X] pandora_server/src/com/pandora/server/services/ClientAddress.java:81-102（源码人工复核，非自动化断言）：主机名/IPv6 CIDR/无效 IPv4/前缀越界均抛 `IllegalArgumentException`
-  - [X] pandora_server/src/com/pandora/server/tests/ClientAddressTest.java:62-67：`@DisplayName("非法可信代理配置启动失败，不静默忽略")`，覆盖 `10.0.0.0/99` 与 `proxy.local`
+  - [X] pandora_server/src/com/pandora/server/tests/UserTest/ClientAddressTest.java:62-67：`@DisplayName("非法可信代理配置启动失败，不静默忽略")`，覆盖 `10.0.0.0/99` 与 `proxy.local`
 - Assertion scope: 构造期抛异常导致上下文启动失败，不静默降级。
 
 ### Requirement: 可信代理匹配只针对直接对端
@@ -166,14 +166,14 @@ Spec: [spec.md](spec.md)
 
 - Test/check:
   - [X] pandora_server/src/com/pandora/server/services/ClientAddress.java:110-113 与 :152-161（源码人工复核，非自动化断言）：显式地址 `trim` 后 `equalsIgnoreCase`，方括号 IPv6 去括号
-  - [X] pandora_server/src/com/pandora/server/tests/ClientAddressTest.java:34-40：`new ClientAddress("10.1.2.3")` 时 `10.1.2.3` 对端采信首段
+  - [X] pandora_server/src/com/pandora/server/tests/UserTest/ClientAddressTest.java:34-40：`new ClientAddress("10.1.2.3")` 时 `10.1.2.3` 对端采信首段
 - Assertion scope: 精确相等命中进入转发头处理分支。
 
 #### Scenario: IPv4 CIDR 可信对端
 
 - Test/check:
   - [X] pandora_server/src/com/pandora/server/services/ClientAddress.java:114-123（源码人工复核，非自动化断言）：对端与网段按 32 位整数加前缀掩码比较
-  - [X] pandora_server/src/com/pandora/server/tests/ClientAddressTest.java:41-43：`10.0.0.0/8` 下的 `10.9.8.7` 采信 XFF
+  - [X] pandora_server/src/com/pandora/server/tests/UserTest/ClientAddressTest.java:41-43：`10.0.0.0/8` 下的 `10.9.8.7` 采信 XFF
 - Assertion scope: 落入网段的对端被认定为可信代理。
 
 ### Requirement: 可信对端的 X-Forwarded-For 只取首段
@@ -182,25 +182,25 @@ Spec: [spec.md](spec.md)
 
 - Test/check:
   - [X] pandora_server/src/com/pandora/server/services/ClientAddress.java:42-48（源码人工复核，非自动化断言）：`split(",", 2)[0].trim()`，只取首段
-  - [X] pandora_server/src/com/pandora/server/tests/ClientAddressTest.java:34-40：`@DisplayName("显式可信对端才采信 XFF 第一段")`，`198.51.100.7, 10.1.2.3` 取前者
+  - [X] pandora_server/src/com/pandora/server/tests/UserTest/ClientAddressTest.java:34-40：`@DisplayName("显式可信对端才采信 XFF 第一段")`，`198.51.100.7, 10.1.2.3` 取前者
 - Assertion scope: 结果为首段，不是末段或代理自身地址。
 
 #### Scenario: 首段为空回退
 
 - Test/check:
   - [X] pandora_server/src/com/pandora/server/services/ClientAddress.java:43-50（源码人工复核，非自动化断言）：首段为空则落到返回 `remote` 的分支
-  - [X] pandora_server/src/com/pandora/server/tests/ClientAddressTest.java:49-60：`@DisplayName("可信代理的 XFF 仅逗号或首段为空时回退对端且不抛异常")`
+  - [X] pandora_server/src/com/pandora/server/tests/UserTest/ClientAddressTest.java:49-60：`@DisplayName("可信代理的 XFF 仅逗号或首段为空时回退对端且不抛异常")`
 - Assertion scope: 空首段回退到直接对端地址。
 
 #### Scenario: 仅逗号或逗号后只有空白
 
 - Test/check:
-  - [X] pandora_server/src/com/pandora/server/tests/ClientAddressTest.java:49-60：用例数据为 `{",", ",,,", ",   ", ", 198.51.100.7"}`，逐项断言等于 `10.1.2.3` 且 `assertDoesNotThrow`
+  - [X] pandora_server/src/com/pandora/server/tests/UserTest/ClientAddressTest.java:49-60：用例数据为 `{",", ",,,", ",   ", ", 198.51.100.7"}`，逐项断言等于 `10.1.2.3` 且 `assertDoesNotThrow`
 - Assertion scope: 畸形头不抛异常且回退对端。
 
 #### Scenario: 不解析其他转发头
 
 - Test/check:
   - [X] pandora_server/src/com/pandora/server/services/ClientAddress.java:27 与 :42：仅声明并读取 `X-Forwarded-For`，全文无 `Forwarded`/`X-Real-IP`
-  - [X] pandora_server/src/com/pandora/server/tests/ClientAddressTest.java::otherForwardingHeadersAreIgnored：`@DisplayName("只带 Forwarded 或 X-Real-IP 时不采信，仍取直接对端")`
+  - [X] pandora_server/src/com/pandora/server/tests/UserTest/ClientAddressTest.java::otherForwardingHeadersAreIgnored：`@DisplayName("只带 Forwarded 或 X-Real-IP 时不采信，仍取直接对端")`
 - Assertion scope: 请求同时带 `Forwarded` 与 `X-Real-IP` 时来源仍为直接对端地址，证明实现只读取 `X-Forwarded-For`。

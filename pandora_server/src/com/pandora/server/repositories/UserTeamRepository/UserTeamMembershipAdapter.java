@@ -1,15 +1,14 @@
 package com.pandora.server.repositories.UserTeamRepository;
-import com.pandora.server.services.UserTeamModule.TeamMembershipPort;
-import com.pandora.server.repositories.*;
-
-
+import com.pandora.server.repositories.DepartmentRepository.DepartmentRepository;
+import com.pandora.server.repositories.TeamRepository.TeamRepository;
 import com.pandora.server.repositories.UserRepository.UserRepository;
+import com.pandora.server.services.UserTeamModule.TeamMembershipPort;
+
+
 import com.pandora.server.schema.*;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 import java.util.Objects;
-import com.pandora.server.repositories.DepartmentRepository.DepartmentRepository;
-import com.pandora.server.repositories.TeamRepository.TeamRepository;
 /** Narrow effective-membership fact from the sole user affiliation; no relationship-table fallback. */
 @Component
 public class UserTeamMembershipAdapter implements TeamMembershipPort {

@@ -1,8 +1,8 @@
 package com.pandora.server.requests;
 
-import com.pandora.server.services.holiday.HolidayCalendarCoverage;
-import com.pandora.server.services.holiday.HolidayCalendarDegradation;
-import com.pandora.server.services.holiday.HolidayCalendarDegradationRange;
+import com.pandora.server.services.HolidayCalendarModule.HolidayCalendarCoverage;
+import com.pandora.server.services.HolidayCalendarModule.HolidayCalendarDegradation;
+import com.pandora.server.services.HolidayCalendarModule.HolidayCalendarDegradationRange;
 import io.swagger.v3.oas.annotations.media.Schema;
 
 import java.time.Instant;

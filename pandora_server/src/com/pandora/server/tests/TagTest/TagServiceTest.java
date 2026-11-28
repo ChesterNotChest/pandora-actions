@@ -1,9 +1,9 @@
 package com.pandora.server.tests.TagTest;
-
-import com.pandora.server.tests.TaskTest.TestTaskWriteLocks;
-import com.pandora.server.tests.TaskTest.TaskFixture;
 import com.pandora.server.tests.TagTargetTest.FakeTagTargetRepository;
-import com.pandora.server.tests.*;
+import com.pandora.server.tests.TaskTest.TaskFixture;
+import com.pandora.server.tests.TaskTest.TestTaskWriteLocks;
+import com.pandora.server.tests.shared.OrganizationFixtures;
+
 import com.pandora.server.repositories.JournalRepository.JournalRepository;
 import com.pandora.server.services.AdminAuditLogModule.AdminAuditRecorder;
 import com.pandora.server.services.AdminAuditLogModule.AuditEvent;
@@ -22,9 +22,9 @@ import com.pandora.server.schema.TargetType;
 import com.pandora.server.schema.Task;
 import com.pandora.server.schema.TaskStatus;
 import com.pandora.server.schema.TaskUser;
-import com.pandora.server.services.BusinessDate;
-import com.pandora.server.services.BusinessException;
-import com.pandora.server.services.JournalAccess;
+import com.pandora.server.services.shared.BusinessDate;
+import com.pandora.server.services.shared.BusinessException;
+import com.pandora.server.services.JournalModule.JournalAccess;
 import com.pandora.server.services.RolePermissionModule.PermissionEvaluator;
 import com.pandora.server.services.PermissionService;
 import com.pandora.server.services.TagService;

@@ -1,6 +1,5 @@
 package com.pandora.server.tests.TagTest;
 
-import com.pandora.server.tests.*;
 
 import com.pandora.server.controller.TagController;
 import com.pandora.server.requests.TagView;

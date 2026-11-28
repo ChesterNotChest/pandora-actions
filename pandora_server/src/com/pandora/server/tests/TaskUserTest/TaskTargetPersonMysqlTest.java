@@ -1,16 +1,18 @@
 package com.pandora.server.tests.TaskUserTest;
-
 import com.pandora.server.tests.TaskTest.TaskFixture;
+import com.pandora.server.tests.shared.ModuleTestConfiguration;
+import com.pandora.server.tests.shared.TestDatabaseFixtures;
 
-import com.pandora.server.tests.*;
+
+
 
 import com.pandora.server.requests.PageResult;
 import com.pandora.server.requests.TaskReviewRequest;
 import com.pandora.server.requests.TaskSummaryResponse;
 import com.pandora.server.schema.Role;
 import com.pandora.server.schema.TaskStatus;
-import com.pandora.server.services.ApiException;
-import com.pandora.server.services.ErrorCode;
+import com.pandora.server.services.shared.ApiException;
+import com.pandora.server.services.shared.ErrorCode;
 import com.pandora.server.services.TaskService;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;

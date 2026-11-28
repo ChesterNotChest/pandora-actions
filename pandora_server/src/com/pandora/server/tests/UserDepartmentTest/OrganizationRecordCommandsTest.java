@@ -1,10 +1,18 @@
 package com.pandora.server.tests.UserDepartmentTest;
-
-import com.pandora.server.services.AdminAuditLogModule.AdminAuditRecorder;
-import com.pandora.server.services.UserModule.UserFacts;
-import com.pandora.server.repositories.*;
-
+import com.pandora.server.repositories.DepartmentRepository.DepartmentRepository;
+import com.pandora.server.repositories.TeamRepository.TeamRepository;
 import com.pandora.server.repositories.UserRepository.UserRepository;
+import com.pandora.server.services.AdminAuditLogModule.AdminAuditRecorder;
+import com.pandora.server.services.RolePermissionModule.OrganizationCommandPermission;
+import com.pandora.server.services.RolePermissionModule.PermissionEvaluator;
+import com.pandora.server.services.UserModule.CurrentOperatorProvider;
+import com.pandora.server.services.UserModule.UserFacts;
+import com.pandora.server.services.shared.BusinessException;
+
+import com.pandora.server.tests.shared.OrganizationFixtures;
+
+
+
 import com.pandora.server.requests.*;
 import com.pandora.server.schema.*;
 import com.pandora.server.services.*;
@@ -15,12 +23,6 @@ import java.util.*;
 import static org.assertj.core.api.Assertions.*;
 import static org.mockito.Mockito.*;
 import static org.mockito.ArgumentMatchers.*;
-import com.pandora.server.services.UserModule.CurrentOperatorProvider;
-import com.pandora.server.repositories.DepartmentRepository.DepartmentRepository;
-import com.pandora.server.services.RolePermissionModule.OrganizationCommandPermission;
-import com.pandora.server.tests.OrganizationFixtures;
-import com.pandora.server.services.RolePermissionModule.PermissionEvaluator;
-import com.pandora.server.repositories.TeamRepository.TeamRepository;
 import com.pandora.server.services.UserDepartmentModule.OrganizationPersonnelOperations;
 
 /** Record creation/rename boundaries, independently of appointment and affiliation commands. */

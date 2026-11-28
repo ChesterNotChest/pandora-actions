@@ -1,6 +1,7 @@
 package com.pandora.server.tests.TaskUserTest;
+import com.pandora.server.tests.shared.ModuleTestConfiguration;
+import com.pandora.server.tests.shared.TestDatabaseFixtures;
 
-import com.pandora.server.tests.*;
 import com.pandora.server.repositories.UserRepository.UserLifecycleLockAdapter;
 import com.pandora.server.repositories.UserRepository.UserRepository;
 
@@ -13,8 +14,8 @@ import com.pandora.server.requests.TaskReviewRequest.ReviewDecision;
 import com.pandora.server.requests.UserDtos;
 import com.pandora.server.schema.Role;
 import com.pandora.server.schema.TaskStatus;
-import com.pandora.server.services.ApiException;
-import com.pandora.server.services.ErrorCode;
+import com.pandora.server.services.shared.ApiException;
+import com.pandora.server.services.shared.ErrorCode;
 import com.pandora.server.services.TaskService;
 import com.pandora.server.services.UserService;
 import com.pandora.server.services.RolePermissionModule.PermissionEvaluator.UserFact;

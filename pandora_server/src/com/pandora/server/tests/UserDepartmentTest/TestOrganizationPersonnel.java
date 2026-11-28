@@ -1,8 +1,10 @@
 package com.pandora.server.tests.UserDepartmentTest;
+import com.pandora.server.services.UserModule.SessionRevocation;
+import com.pandora.server.services.shared.BusinessException;
+
 import com.pandora.server.tests.UserTest.FakeUserDepartureRelations;
 
 
-import com.pandora.server.services.UserModule.SessionRevocation;
 import com.pandora.server.repositories.UserRepository.UserRepository;
 import com.pandora.server.services.UserModule.UserLifecycleLockPort;
 import com.pandora.server.schema.*;

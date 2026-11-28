@@ -1,13 +1,18 @@
 package com.pandora.server.tests.UserDepartmentTest;
-import com.pandora.server.repositories.UserRepository.UserLifecycleLockAdapter;
+import com.pandora.server.repositories.DepartmentRepository.DepartmentRepository;
+import com.pandora.server.repositories.TeamRepository.TeamRepository;
+import com.pandora.server.repositories.UserRepository.UserRepository;
 import com.pandora.server.services.AdminAuditLogModule.AdminAuditRecorder;
+import com.pandora.server.services.RolePermissionModule.OrganizationCommandPermission;
+import com.pandora.server.services.RolePermissionModule.PermissionEvaluator;
+import com.pandora.server.services.UserDepartmentModule.OrganizationAffiliationFacts;
+import com.pandora.server.services.UserModule.SessionRevocation;
+import com.pandora.server.services.UserModule.UserFacts;
+import com.pandora.server.services.shared.organization.OrganizationModuleFacts;
+import com.pandora.server.repositories.UserRepository.UserLifecycleLockAdapter;
 
 import com.pandora.server.services.NotificationModule.OrganizationResourceRepairPort;
-import com.pandora.server.services.UserModule.UserFacts;
-import com.pandora.server.services.UserModule.SessionRevocation;
-import com.pandora.server.repositories.*;
 
-import com.pandora.server.repositories.UserRepository.UserRepository;
 import com.pandora.server.schema.*;
 import com.pandora.server.services.*;
 import com.pandora.server.services.RolePermissionModule.PermissionEvaluator.UserFact;
@@ -31,12 +36,6 @@ import java.util.concurrent.atomic.AtomicInteger;
 import static org.assertj.core.api.Assertions.*;
 import static org.mockito.Mockito.*;
 import static org.mockito.ArgumentMatchers.*;
-import com.pandora.server.repositories.DepartmentRepository.DepartmentRepository;
-import com.pandora.server.services.UserDepartmentModule.OrganizationAffiliationFacts;
-import com.pandora.server.services.RolePermissionModule.OrganizationCommandPermission;
-import com.pandora.server.services.shared.organization.OrganizationModuleFacts;
-import com.pandora.server.services.RolePermissionModule.PermissionEvaluator;
-import com.pandora.server.repositories.TeamRepository.TeamRepository;
 import com.pandora.server.requests.TeamSummary;
 import com.pandora.server.requests.UserListRow;
 import com.pandora.server.repositories.UserTeamRepository.UserTeamMembershipAdapter;

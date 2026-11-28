@@ -5,7 +5,7 @@ import com.pandora.server.requests.PageResult;
 import com.pandora.server.requests.TaskDetailResponse;
 import com.pandora.server.requests.TaskSummaryResponse;
 import com.pandora.server.schema.TaskStatus;
-import com.pandora.server.services.BusinessTime;
+import com.pandora.server.services.shared.BusinessTime;
 import com.pandora.server.services.PermissionService;
 import com.pandora.server.services.TaskService;
 import org.springframework.web.bind.annotation.GetMapping;

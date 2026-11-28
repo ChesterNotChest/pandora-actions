@@ -1,13 +1,13 @@
 package com.pandora.server.tests.UserTest;
 
 
-import com.pandora.server.tests.MutableClock;
+import com.pandora.server.tests.shared.MutableClock;
 import ch.qos.logback.classic.Logger;
 import ch.qos.logback.classic.spi.ILoggingEvent;
 import ch.qos.logback.core.read.ListAppender;
 import com.pandora.server.requests.AuthMetricsResponse;
 import com.pandora.server.services.UserModule.AuthMetrics;
-import com.pandora.server.services.BusinessException;
+import com.pandora.server.services.shared.BusinessException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.slf4j.LoggerFactory;

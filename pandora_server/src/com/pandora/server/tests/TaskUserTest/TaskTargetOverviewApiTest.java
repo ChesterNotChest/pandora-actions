@@ -1,15 +1,14 @@
 package com.pandora.server.tests.TaskUserTest;
 
-import com.pandora.server.tests.*;
 import com.pandora.server.repositories.TaskRepository.TaskRepository;
 import com.pandora.server.repositories.UserRepository.UserRepository;
 import com.pandora.server.requests.PersonCalendarOverview;
 import com.pandora.server.schema.AccountStatus;
 import com.pandora.server.schema.TaskStatus;
 import com.pandora.server.schema.User;
-import com.pandora.server.services.ApiException;
-import com.pandora.server.services.BusinessTime;
-import com.pandora.server.services.ErrorCode;
+import com.pandora.server.services.shared.ApiException;
+import com.pandora.server.services.shared.BusinessTime;
+import com.pandora.server.services.shared.ErrorCode;
 import com.pandora.server.services.PersonCalendarService;
 import com.pandora.server.services.TaskModule.TaskPermission;
 import org.junit.jupiter.api.Test;

@@ -83,15 +83,15 @@ Spec: [spec.md](spec.md)
 - Test/check:
   - [X] pandora_server/src/com/pandora/server/tests/OrganizationBusinessIntegrationTest.java::paginationBoundariesAndStableTraversal
   - [X] scripts/ci/tests/test_contract.py::ContractTest.test_paginated_operations_use_shared_defaults_and_result_shape
-  - [X] pandora_server/src/com/pandora/server/tests/DepartmentControllerTest.java::emptyCollectionIsSuccess
-  - [X] pandora_server/src/com/pandora/server/tests/TaskUserApiTest.java::candidatesCarryPagingContract
+  - [X] pandora_server/src/com/pandora/server/tests/DepartmentTest/DepartmentControllerTest.java::emptyCollectionIsSuccess
+  - [X] pandora_server/src/com/pandora/server/tests/TaskUserTest/TaskUserApiTest.java::candidatesCarryPagingContract
 - Assertion scope: 实际响应含 `items`、`page`、`total`、`last`，并遍历三页检查不重不漏；契约中全部 `PageResult*` schema 恰有 `items/page/size/total/last` 五个字段；空集合返回成功的空 `items`；候选任务响应验证 `last` 与 `total`。
 - Coverage note: 没有对每个分页端点逐一断言五个字段；空 `items` 只在 departments 控制器用例中断言。
 
 #### Scenario: 非分页读取不新增分页
 
 - Test/check:
-  - [X] pandora_server/src/com/pandora/server/tests/DailyItemOpenApiContractTest.java::snapshotsContainDailyItemEndpoints
+  - [X] pandora_server/src/com/pandora/server/tests/DailyItemTest/DailyItemOpenApiContractTest.java::snapshotsContainDailyItemEndpoints
 - Assertion scope: 每日事项集合读取的 OpenAPI 参数不含 `page`/`size`，且凭据与范围参数保持既有形状。
 - Coverage note: 只以每日事项作为非分页读取的代表；未穷举 top10、单对象、汇总和完整关系集合。
 
@@ -100,43 +100,43 @@ Spec: [spec.md](spec.md)
 #### Scenario: 带偏移输入归一为 UTC
 
 - Test/check:
-  - [X] pandora_server/src/com/pandora/server/tests/TimeZoneProtocolTest.java::apiInstantRequiresOffsetAndMillis
-  - [X] pandora_server/src/com/pandora/server/tests/DailyItemApiTest.java::createAcceptsAndReturnsEndTime
+  - [X] pandora_server/src/com/pandora/server/tests/shared/TimeZoneProtocolTest.java::apiInstantRequiresOffsetAndMillis
+  - [X] pandora_server/src/com/pandora/server/tests/DailyItemTest/DailyItemApiTest.java::createAcceptsAndReturnsEndTime
 - Assertion scope: `+08:00` 输入被解析为同一 UTC 瞬时；每日事项 HTTP 创建接收 `+08:00` 输入并在响应中输出 `2026-11-05T09:45:00.000Z`。
 - Coverage note: HTTP 用例只覆盖每日事项创建，其他写接口未逐一验证偏移归一。
 
 #### Scenario: 缺少偏移被拒绝
 
 - Test/check:
-  - [X] pandora_server/src/com/pandora/server/tests/TimeZoneProtocolTest.java::apiInstantRequiresOffsetAndMillis
-  - [X] pandora_server/src/com/pandora/server/tests/DailyItemApiTest.java::createRejectsTimeWithoutOffsetOrExcessPrecision
-  - [X] pandora_server/src/com/pandora/server/tests/TaskApiTest.java::offsetlessBodyTimeIsRejected
+  - [X] pandora_server/src/com/pandora/server/tests/shared/TimeZoneProtocolTest.java::apiInstantRequiresOffsetAndMillis
+  - [X] pandora_server/src/com/pandora/server/tests/DailyItemTest/DailyItemApiTest.java::createRejectsTimeWithoutOffsetOrExcessPrecision
+  - [X] pandora_server/src/com/pandora/server/tests/TaskTest/TaskApiTest.java::offsetlessBodyTimeIsRejected
 - Assertion scope: 无偏移的 ISO 本地时间返回 `VALIDATION_FAILED` 并定位字段；单元测试还覆盖偏移超出允许范围、无冒号偏移等格式。
 - Coverage note: 字段定位在 HTTP 用例中为请求体级 `body`，未逐一验证每个具体时刻字段名。
 
 #### Scenario: 响应统一为 UTC 毫秒
 
 - Test/check:
-  - [X] pandora_server/src/com/pandora/server/tests/TimeZoneProtocolTest.java::outputHasFixedMillis
-  - [X] pandora_server/src/com/pandora/server/tests/DailyItemApiTest.java::createReturnsMinimalShape
-  - [X] pandora_server/src/com/pandora/server/tests/TaskApiTest.java::successUsesUnifiedEnvelope
+  - [X] pandora_server/src/com/pandora/server/tests/shared/TimeZoneProtocolTest.java::outputHasFixedMillis
+  - [X] pandora_server/src/com/pandora/server/tests/DailyItemTest/DailyItemApiTest.java::createReturnsMinimalShape
+  - [X] pandora_server/src/com/pandora/server/tests/TaskTest/TaskApiTest.java::successUsesUnifiedEnvelope
 - Assertion scope: 格式化函数固定输出 `Z` 和 3 位小数；每日事项响应输出 `.123Z`；任务创建响应输出 `.000Z`。
 - Coverage note: 只抽查两个业务接口和一个格式化入口，未遍历所有绝对时刻响应字段。
 
 #### Scenario: 日期字段不转时刻
 
 - Test/check:
-  - [X] pandora_server/src/com/pandora/server/tests/JournalControllerTest.java::subordinateListCarriesAuthorFacts
-  - [X] pandora_server/src/com/pandora/server/tests/HolidayCalendarApiTest.java::rangeIsLeftClosedRightOpenAndCarriesKnownKinds
+  - [X] pandora_server/src/com/pandora/server/tests/JournalTest/JournalControllerTest.java::subordinateListCarriesAuthorFacts
+  - [X] pandora_server/src/com/pandora/server/tests/HolidayCalendarTest/HolidayCalendarApiTest.java::rangeIsLeftClosedRightOpenAndCarriesKnownKinds
 - Assertion scope: 日志日期输出为 `2026-10-20`，节假日日期输出为 `2026-09-30` 等纯 `YYYY-MM-DD` 字符串，没有附加时间或偏移。
 - Coverage note: 只覆盖日志列表和节假日两个响应，未检查所有日期字段。
 
 #### Scenario: 超过毫秒精度被拒绝
 
 - Test/check:
-  - [X] pandora_server/src/com/pandora/server/tests/TimeZoneProtocolTest.java::apiInstantRequiresOffsetAndMillis
-  - [X] pandora_server/src/com/pandora/server/tests/DailyItemApiTest.java::createRejectsTimeWithoutOffsetOrExcessPrecision
-  - [X] pandora_server/src/com/pandora/server/tests/TaskApiTest.java::bodyNanosTextIsRejected
+  - [X] pandora_server/src/com/pandora/server/tests/shared/TimeZoneProtocolTest.java::apiInstantRequiresOffsetAndMillis
+  - [X] pandora_server/src/com/pandora/server/tests/DailyItemTest/DailyItemApiTest.java::createRejectsTimeWithoutOffsetOrExcessPrecision
+  - [X] pandora_server/src/com/pandora/server/tests/TaskTest/TaskApiTest.java::bodyNanosTextIsRejected
 - Assertion scope: `.1234`、`.123000` 等超过 3 位小数秒的输入返回 `VALIDATION_FAILED`，没有被静默截断。
 - Coverage note: 覆盖请求体路径；查询参数路径由 `TaskApiTest.queryNanosTextIsRejected` 另行覆盖，但未列出为独立行。
 
@@ -146,7 +146,7 @@ Spec: [spec.md](spec.md)
 
 - Test/check:
   - [X] `python scripts/ci/run_checks.py contract`
-  - [X] pandora_server/src/com/pandora/server/tests/DailyItemOpenApiContractTest.java::generatedDailyItemRangeUsesRequiredStrings
+  - [X] pandora_server/src/com/pandora/server/tests/DailyItemTest/DailyItemOpenApiContractTest.java::generatedDailyItemRangeUsesRequiredStrings
   - [X] scripts/ci/tests/test_contract.py::ContractTest.test_both_entrypoints_use_the_shared_generated_boundary
 - Assertion scope: 契约检查运行 `scripts/generate-clients.sh`，确认生成目录至少有一个 Dart 文件并执行 `flutter analyze`；生成的每日事项范围方法保留必填字符串参数；员工端与管理端适配层都引用同一个共享 `BackendApi` 和生成的 `Openapi` 类型。
 - Coverage note: 只做了静态引用与生成物存在性检查，没有逐个验证两端所有调用都来自生成客户端。

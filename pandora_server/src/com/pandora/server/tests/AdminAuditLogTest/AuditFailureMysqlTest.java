@@ -1,6 +1,7 @@
 package com.pandora.server.tests.AdminAuditLogTest;
-import com.pandora.server.tests.ModuleTestConfiguration;
-import com.pandora.server.tests.TestDatabaseFixtures;
+import com.pandora.server.services.JournalWriteService;
+import com.pandora.server.tests.shared.ModuleTestConfiguration;
+import com.pandora.server.tests.shared.TestDatabaseFixtures;
 import com.pandora.server.tests.UserTest.TestIdCards;
 
 import com.pandora.server.tests.TaskTest.TaskFixture;
@@ -16,11 +17,11 @@ import com.pandora.server.schema.Role;
 import com.pandora.server.schema.TargetType;
 import com.pandora.server.services.AdminAuditLogModule.AuditAppender;
 import com.pandora.server.services.AuditFailureService;
-import com.pandora.server.services.BusinessDate;
+import com.pandora.server.services.shared.BusinessDate;
 import com.pandora.server.services.CommentService;
 import com.pandora.server.services.DepartmentService;
 import com.pandora.server.services.GoalService;
-import com.pandora.server.services.JournalWriter;
+import com.pandora.server.services.JournalModule.JournalWriter;
 import com.pandora.server.services.TaskService;
 import com.pandora.server.services.TaskUserService;
 import com.pandora.server.services.TagService;
@@ -57,7 +58,7 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doCallRealMethod;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.doThrow;
-import com.pandora.server.services.BusinessException;
+import com.pandora.server.services.shared.BusinessException;
 import com.pandora.server.requests.CreateTeamRequest;
 import com.pandora.server.services.RolePermissionModule.PermissionEvaluator;
 import com.pandora.server.schema.Tag;
@@ -87,7 +88,7 @@ public class AuditFailureMysqlTest {
     @Autowired GoalService goalService;
     @Autowired TaskService taskService;
     @Autowired TagService tagService;
-    @Autowired JournalWriter journalWriter;
+    @Autowired JournalWriteService journalWriter;
     @Autowired CommentService commentService;
     @Autowired BusinessDate dates;
     @Autowired JdbcTemplate jdbc;
@@ -290,7 +291,7 @@ public class AuditFailureMysqlTest {
         long historyJournal = journalWriter.save(employee, employee.id(), today.minusDays(1),
                 "历史正文").id();
 
-        var todayFailure = assertThrows(com.pandora.server.services.BusinessException.class,
+        var todayFailure = assertThrows(com.pandora.server.services.shared.BusinessException.class,
                 () -> journalWriter.rewrite(peer, todayJournal, "越权今日"));
         assertEquals(403, todayFailure.status());
         assertFalse(todayFailure.getMessage().contains("今日正文"));
@@ -298,7 +299,7 @@ public class AuditFailureMysqlTest {
         assertEquals("FORBIDDEN", todayRow.get("error_code"));
         assertEquals(todayJournal, ((Number) todayRow.get("target_id")).longValue());
 
-        var historyFailure = assertThrows(com.pandora.server.services.BusinessException.class,
+        var historyFailure = assertThrows(com.pandora.server.services.shared.BusinessException.class,
                 () -> journalWriter.rewrite(peer, historyJournal, "越权历史"));
         assertEquals(403, historyFailure.status());
         assertFalse(historyFailure.getMessage().contains("历史正文"));
@@ -311,7 +312,7 @@ public class AuditFailureMysqlTest {
         var employee = user(Role.EMPLOYEE);
         long missingId = jdbc.queryForObject("select coalesce(max(id), 0) + 1000000 from journal", Long.class);
 
-        var error = assertThrows(com.pandora.server.services.BusinessException.class,
+        var error = assertThrows(com.pandora.server.services.shared.BusinessException.class,
                 () -> journalWriter.rewrite(employee, missingId, "不存在的日志更新"));
 
         assertEquals(404, error.status());
@@ -360,7 +361,7 @@ public class AuditFailureMysqlTest {
         var newcomer = user(Role.EMPLOYEE);
         long existing = journalWriter.save(employee, employee.id(), dates.today(), "已有正文").id();
 
-        var forbidden = assertThrows(com.pandora.server.services.BusinessException.class,
+        var forbidden = assertThrows(com.pandora.server.services.shared.BusinessException.class,
                 () -> journalWriter.save(peer, employee.id(), dates.today(), "无权"));
         assertEquals(403, forbidden.status());
         assertFalse(forbidden.getMessage().contains("已有正文"));
@@ -368,14 +369,14 @@ public class AuditFailureMysqlTest {
         assertEquals("FORBIDDEN", updateRow.get("error_code"));
         assertEquals(existing, ((Number) updateRow.get("target_id")).longValue());
 
-        var invalid = assertThrows(com.pandora.server.services.BusinessException.class,
+        var invalid = assertThrows(com.pandora.server.services.shared.BusinessException.class,
                 () -> journalWriter.save(employee, employee.id(), dates.today(), "   "));
         assertEquals(400, invalid.status());
         Map<String, Object> invalidRow = failureRow(AuditAction.JOURNAL_UPDATE, existing);
         assertEquals("VALIDATION_FAILED", invalidRow.get("error_code"));
         assertEquals(existing, ((Number) invalidRow.get("target_id")).longValue());
 
-        assertThrows(com.pandora.server.services.BusinessException.class,
+        assertThrows(com.pandora.server.services.shared.BusinessException.class,
                 () -> journalWriter.save(peer, newcomer.id(), dates.today(), "无权创建"));
         Map<String, Object> createRow = row(AuditAction.JOURNAL_CREATE);
         assertEquals("FORBIDDEN", createRow.get("error_code"));
@@ -389,7 +390,7 @@ public class AuditFailureMysqlTest {
         try {
             RuntimeException failure = assertThrows(RuntimeException.class,
                     () -> tagService.create(founder, new TagWrite("", "#000000")));
-            assertEquals(400, ((com.pandora.server.services.BusinessException) failure).status());
+            assertEquals(400, ((com.pandora.server.services.shared.BusinessException) failure).status());
         } finally {
             doCallRealMethod().when(failureWriter).write(any());
         }

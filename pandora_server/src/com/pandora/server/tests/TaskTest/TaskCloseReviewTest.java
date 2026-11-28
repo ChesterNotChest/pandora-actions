@@ -1,14 +1,13 @@
 package com.pandora.server.tests.TaskTest;
 
-import com.pandora.server.tests.*;
 
 import com.pandora.server.requests.PersonalTopTasksRequest;
 import com.pandora.server.requests.TaskDetailResponse;
 import com.pandora.server.requests.TaskReviewRequest.ReviewDecision;
 import com.pandora.server.schema.Role;
 import com.pandora.server.schema.TaskStatus;
-import com.pandora.server.services.ApiException;
-import com.pandora.server.services.ErrorCode;
+import com.pandora.server.services.shared.ApiException;
+import com.pandora.server.services.shared.ErrorCode;
 import org.junit.jupiter.api.Test;
 import java.util.List;
 import static com.pandora.server.tests.TaskTest.TaskFixture.*;

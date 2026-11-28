@@ -1,6 +1,7 @@
 package com.pandora.server.tests.TaskTest;
+import com.pandora.server.tests.shared.TargetSchemaContractTest;
 
-import com.pandora.server.tests.*;
+
 
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.test.context.SpringBootTest;

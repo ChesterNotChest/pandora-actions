@@ -1,8 +1,8 @@
 package com.pandora.server.tests.TaskUserTest;
-
+import com.pandora.server.tests.RolePermissionTest.FakeActorFacts;
 import com.pandora.server.tests.TaskTest.TaskFixture;
 
-import com.pandora.server.tests.*;
+
 
 import com.pandora.server.requests.PersonalTopTaskResponse;
 import com.pandora.server.requests.PersonalTopTasksRequest;
@@ -14,8 +14,8 @@ import com.pandora.server.schema.Role;
 import com.pandora.server.schema.Task;
 import com.pandora.server.schema.TaskStatus;
 import com.pandora.server.schema.TaskUser;
-import com.pandora.server.services.ApiException;
-import com.pandora.server.services.ErrorCode;
+import com.pandora.server.services.shared.ApiException;
+import com.pandora.server.services.shared.ErrorCode;
 import com.pandora.server.services.TaskTopOrderService;
 import com.pandora.server.services.TaskUserService;
 import org.junit.jupiter.api.DisplayName;
@@ -36,7 +36,6 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
-import com.pandora.server.tests.RolePermissionTest.FakeActorFacts;
 import com.pandora.server.requests.TaskReviewRequest;
 
 /**

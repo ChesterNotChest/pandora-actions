@@ -613,8 +613,7 @@ class CalendarContinuousMonthViewState
                           phase: widget.phase,
                           failure: widget.failure,
                           truncated: widget.truncated,
-                          loadingLabel: '正在读取本月任务…',
-                          refreshingLabel: '正在刷新本月任务…',
+
                           onRetry: widget.onRetry,
                         ),
                   ),

@@ -507,15 +507,16 @@ class DailyPlansSectionState extends State<DailyPlansSection>
     final DailyPlansPhase dailyPhase = widget.controller.phase;
     if (dailyPhase == DailyPlansPhase.empty ||
         dailyPhase == DailyPlansPhase.ready ||
-        dailyPhase == DailyPlansPhase.idle) {
+        dailyPhase == DailyPlansPhase.idle ||
+        dailyPhase == DailyPlansPhase.loading ||
+        dailyPhase == DailyPlansPhase.refreshing) {
       return const SizedBox.shrink();
     }
     return KeyedSubtree(
       key: DailyPlansKeys.status,
       child: CalendarStatusStrip(
         phase: _calendarPhase(dailyPhase),
-        loadingLabel: '正在读取本月每日事项…',
-        refreshingLabel: '正在刷新本月每日事项…',
+
         failedMessage: _dailyPlansFailureMessage(failure),
         deniedMessage: _dailyPlansFailureMessage(failure),
         onRetry: () => unawaited(widget.controller.refresh()),

@@ -1,10 +1,12 @@
 package com.pandora.server.tests.RolePermissionTest;
 
+import com.pandora.server.tests.shared.OrganizationFixtures;
+
+import com.pandora.server.services.UserModule.UserFacts;
+import com.pandora.server.repositories.TaskRepository.TaskOrganizationJdbcAdapter;
 import com.pandora.server.tests.TaskUserTest.FakeTaskUserRepository;
 import com.pandora.server.tests.TaskTest.FakeTaskRepository;
-import com.pandora.server.repositories.TaskRepository.TaskOrganizationJdbcAdapter;
 import com.pandora.server.services.UserModule.UserFactsAdapter;
-import com.pandora.server.services.UserModule.UserFacts;
 import com.pandora.server.repositories.RolePermissionRepository.RolePermissionRepository;
 import com.pandora.server.repositories.UserRepository.UserRepository;
 import com.pandora.server.requests.TaskSummaryResponse;
@@ -42,7 +44,6 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
-import com.pandora.server.tests.OrganizationFixtures;
 import com.pandora.server.services.RolePermissionModule.PermissionEvaluator;
 import com.pandora.server.repositories.TaskRepository.TaskRepository;
 

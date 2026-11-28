@@ -1,13 +1,20 @@
 package com.pandora.server.tests.UserDepartmentTest;
-
+import com.pandora.server.repositories.DepartmentRepository.DepartmentRepository;
+import com.pandora.server.repositories.TeamRepository.TeamRepository;
+import com.pandora.server.repositories.UserDepartmentRepository.OrganizationWriteGuardRepository;
+import com.pandora.server.repositories.UserRepository.UserRepository;
 import com.pandora.server.services.AdminAuditLogModule.AdminAuditRecorder;
 import com.pandora.server.services.NotificationModule.OrganizationResourceRepairPort;
-import com.pandora.server.services.UserModule.UserLifecycleLockPort;
+import com.pandora.server.services.RolePermissionModule.OrganizationCommandPermission;
+import com.pandora.server.services.RolePermissionModule.PermissionEvaluator;
 import com.pandora.server.services.UserModule.SessionRevocation;
-import com.pandora.server.ports.*;
-import com.pandora.server.repositories.*;
+import com.pandora.server.services.UserModule.UserLifecycleLockPort;
+import com.pandora.server.services.shared.BusinessException;
 
-import com.pandora.server.repositories.UserRepository.UserRepository;
+import com.pandora.server.tests.shared.OrganizationFixtures;
+
+
+
 import com.pandora.server.schema.*;
 import com.pandora.server.services.*;
 import com.pandora.server.services.RolePermissionModule.PermissionEvaluator.UserFact;
@@ -20,12 +27,6 @@ import java.util.*;
 import static org.assertj.core.api.Assertions.*;
 import static org.mockito.Mockito.*;
 import static org.mockito.ArgumentMatchers.*;
-import com.pandora.server.repositories.DepartmentRepository.DepartmentRepository;
-import com.pandora.server.services.RolePermissionModule.OrganizationCommandPermission;
-import com.pandora.server.tests.OrganizationFixtures;
-import com.pandora.server.repositories.UserDepartmentRepository.OrganizationWriteGuardRepository;
-import com.pandora.server.services.RolePermissionModule.PermissionEvaluator;
-import com.pandora.server.repositories.TeamRepository.TeamRepository;
 import com.pandora.server.services.UserDepartmentModule.OrganizationPersonnelOperations;
 
 /** Atomic command contracts; repository maps model current facts, not legacy relationship rows. */

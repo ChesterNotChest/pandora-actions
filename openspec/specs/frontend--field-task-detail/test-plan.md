@@ -629,7 +629,7 @@ Spec: [spec.md](spec.md)
 - Test/check:
   - [X] pandora_actions/test/field/task_detail/task_create_page_test.dart::普通创建人部门只读且随创建提交，不能选择负责人
   - [X] pandora_actions/test/api_field/task_detail_api_test.dart::普通创建上下文使用当前部门，候选池人员没有创建资格
-  - [X] pandora_server/src/com/pandora/server/tests/TaskApiTest.java::createRequiresEffectiveDepartment
+  - [X] pandora_server/src/com/pandora/server/tests/TaskTest/TaskApiTest.java::createRequiresEffectiveDepartment
 - Assertion scope: 普通人员使用当前有效部门，只读提交相同部门；服务端初始化负责人为创建人。
 
 #### Scenario: 顶层创建人显式选择
@@ -637,20 +637,20 @@ Spec: [spec.md](spec.md)
 - Test/check:
   - [X] pandora_actions/test/field/task_detail/task_create_page_test.dart::顶层创建人必须显式选择部门，不自动选择第一项
   - [X] pandora_actions/test/api_field/task_detail_api_test.dart::创始人与管理员加载有效部门所有页但不自动选中
-  - [X] pandora_server/src/com/pandora/server/tests/TaskApiTest.java::rootCreateAndDispatchRejectMissingOrNullDepartment
+  - [X] pandora_server/src/com/pandora/server/tests/TaskTest/TaskApiTest.java::rootCreateAndDispatchRejectMissingOrNullDepartment
 - Assertion scope: 创始人和管理员从有效部门选择且不默认首项，缺省及 null 拒绝；后端创建/派发均使用显式部门。
 
 #### Scenario: 无部门普通人员不能提交
 
 - Test/check:
   - [X] pandora_actions/test/field/task_detail/task_create_page_test.dart::无部门普通人员不可提交创建或选择其他部门
-  - [X] pandora_server/src/com/pandora/server/tests/TaskApiTest.java::unaffiliatedEmployeeCannotCreateOrDispatchWithSuppliedDepartment
+  - [X] pandora_server/src/com/pandora/server/tests/TaskTest/TaskApiTest.java::unaffiliatedEmployeeCannotCreateOrDispatchWithSuppliedDepartment
 - Assertion scope: 候选池普通人员显示先分配部门，创建禁用无请求；服务端拒绝自行提交部门的创建及派发。
 
 #### Scenario: 旧负责人或部门载荷拒绝
 
 - Test/check:
-  - [X] pandora_server/src/com/pandora/server/tests/TaskApiTest.java::createRejectsResponsibleAndLegacyAffiliationFieldsBeforeService
+  - [X] pandora_server/src/com/pandora/server/tests/TaskTest/TaskApiTest.java::createRejectsResponsibleAndLegacyAffiliationFieldsBeforeService
   - [X] pandora_actions/test/api_field/task_detail_api_test.dart::任务校验失败把服务端全部字段错误映射到表单字段
 - Assertion scope: 旧负责人和旧归属字段返回400并定位字段，业务服务未被调用；字段错误按 API 适配器映射到表单。
 
@@ -716,3 +716,23 @@ Spec: [spec.md](spec.md)
 - Test/check:
   - [X] pandora_actions/test/field/task_detail/task_detail_controller_test.dart::已完成任务保留读取的负责人且不发送维护请求
 - Assertion scope: 已完成负责人沿用服务端只读值，页面不发编辑或关系写入。
+
+### Requirement: 身份双卡与标签动作紧凑布局
+
+#### Scenario: 身份卡位于关联人上方
+- Test/check:
+  - [X] pandora_actions/test/field/task_detail/task_detail_page_test.dart::identity cards precede assignees
+- Assertion scope: 两种身份、左右顺序、关联人之前、窄屏长姓名及无转交入口。
+
+#### Scenario: 标签与可用动作同卡
+- Test/check:
+  - [X] pandora_actions/test/field/task_detail/task_detail_page_test.dart::tags and available actions share one card
+  - [X] pandora_actions/test/field/task_detail/task_detail_page_test.dart::一般编辑也以日期选择器修改起止日期，提交走一般编辑而非审核动作
+  - [X] pandora_actions/test/field/task_detail/task_detail_page_test.dart::确认对话框：取消不产生请求；确认后待验收且不记录完成时间
+  - [X] pandora_actions/test/field/task_detail/task_detail_annotation_flow_test.dart::连续添加两个标签只调用标记接口，首标签着色并按服务端状态呈现
+- Assertion scope: 标签和按钮同卡，无操作标题；原编辑、验收和标签独立保存路径保持。
+
+#### Scenario: 只读任务保留标签且没有空操作区
+- Test/check:
+  - [X] pandora_actions/test/field/task_detail/task_detail_page_test.dart::read-only task retains tags without action placeholders
+- Assertion scope: 只读身份及标签保留，编辑、验收、转交及标签写入均无入口，没有空操作区。

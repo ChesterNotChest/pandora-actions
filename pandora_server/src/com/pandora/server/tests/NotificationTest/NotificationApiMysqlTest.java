@@ -1,8 +1,13 @@
 package com.pandora.server.tests.NotificationTest;
+import com.pandora.server.services.RolePermissionModule.PermissionEvaluator;
+import com.pandora.server.services.shared.ApiException;
+import com.pandora.server.services.shared.BusinessTime;
+import com.pandora.server.services.shared.ErrorCode;
 
-import com.pandora.server.tests.ModuleTestConfiguration;
+
+import com.pandora.server.tests.shared.ModuleTestConfiguration;
 import com.pandora.server.tests.TaskTest.TaskFixture;
-import com.pandora.server.tests.TestDatabaseFixtures;
+import com.pandora.server.tests.shared.TestDatabaseFixtures;
 
 
 import com.pandora.server.requests.TaskReviewRequest.ReviewDecision;
@@ -27,7 +32,6 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 import com.pandora.server.requests.CommentWrite;
 import com.pandora.server.requests.NotificationDtos;
-import com.pandora.server.services.RolePermissionModule.PermissionEvaluator;
 import com.pandora.server.schema.TargetType;
 import com.pandora.server.requests.TaskReviewRequest;
 

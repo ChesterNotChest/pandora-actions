@@ -10,7 +10,7 @@ import com.pandora.server.schema.NotificationEventType;
 import com.pandora.server.schema.NotificationResolution;
 import com.pandora.server.schema.NotificationUser;
 import com.pandora.server.schema.Role;
-import com.pandora.server.services.BusinessTime;
+import com.pandora.server.services.shared.BusinessTime;
 import com.pandora.server.services.NotificationDeliveryCorrectionService;
 import com.pandora.server.services.NotificationModule.NotificationDeliveryRules;
 import com.pandora.server.services.RolePermissionModule.PermissionEvaluator.UserFact;

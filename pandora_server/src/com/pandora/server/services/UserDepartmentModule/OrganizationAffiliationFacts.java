@@ -1,17 +1,16 @@
 package com.pandora.server.services.UserDepartmentModule;
-import com.pandora.server.services.UserDepartmentModule.UserAffiliationFacts;
-import com.pandora.server.repositories.*;
-
-
+import com.pandora.server.repositories.DepartmentRepository.DepartmentRepository;
+import com.pandora.server.repositories.TeamRepository.TeamRepository;
 import com.pandora.server.repositories.UserRepository.UserRepository;
+import com.pandora.server.services.UserDepartmentModule.UserAffiliationFacts;
+
+
 import com.pandora.server.requests.*;
 import com.pandora.server.schema.*;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 import java.util.*;
-import com.pandora.server.repositories.DepartmentRepository.DepartmentRepository;
 import com.pandora.server.services.RolePermissionModule.OrganizationPositionLimits;
-import com.pandora.server.repositories.TeamRepository.TeamRepository;
 @Component
 @Transactional(readOnly=true)
 public class OrganizationAffiliationFacts implements UserAffiliationFacts {

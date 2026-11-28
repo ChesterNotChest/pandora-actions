@@ -1,9 +1,9 @@
 package com.pandora.server.controller;
 
 import com.pandora.server.requests.ApiResponse;
-import com.pandora.server.services.ApiException;
-import com.pandora.server.services.BusinessException;
-import com.pandora.server.services.ErrorCode;
+import com.pandora.server.services.shared.ApiException;
+import com.pandora.server.services.shared.BusinessException;
+import com.pandora.server.services.shared.ErrorCode;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;

@@ -503,8 +503,7 @@ class _MonthBody extends StatelessWidget {
                 phase: phase,
                 failure: failure,
                 truncated: truncated,
-                loadingLabel: '正在读取本月任务…',
-                refreshingLabel: '正在刷新本月任务…',
+
                 onRetry: onRetry,
               ),
             ),

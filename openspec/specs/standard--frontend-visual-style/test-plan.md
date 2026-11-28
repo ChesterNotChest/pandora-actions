@@ -726,3 +726,20 @@ Spec: [spec.md](spec.md)
   - [ ] pandora_actions/test/field/style/cheerful_fancy_frame_test.dart::花边字段保留标签开口状态与表格数据格
 - Assertion scope: 未来检查输入顶部gap、侧/底<=2、复制/插值仍保留错误/聚焦/禁用颜色与宽度、原字段几何和编辑状态；工作外框不修改单元格和日期/任务条触点、按钮标签胶囊保持。
 - Coverage note: 未创建未执行；最终标签/对比/滚动拖动须后续测试与截图。本轮仅静态检查，不将既有截图或测试记为新效果通过。
+
+### Requirement: 共享紧凑卡通动作按钮
+
+#### Scenario: 两种员工主题共用紧凑外观
+- Test/check:
+  - [X] pandora_actions/test/core/ui/paper_button_cartoon_test.dart::compact cartoon buttons share both employee themes
+- Assertion scope: 两主题浅深色、主次外观、44视觉高度、48触点、可读前景及内部反馈。
+
+#### Scenario: 按下焦点与提交状态保持真实交互
+- Test/check:
+  - [X] pandora_actions/test/core/ui/paper_button_cartoon_test.dart::cartoon button preserves press focus and async exclusion
+- Assertion scope: 按压/取消/释放、键盘焦点激活、异步重复触发及成功/失败恢复、禁用不执行。
+
+#### Scenario: 窄屏大字下按钮可操作
+- Test/check:
+  - [X] pandora_actions/test/core/ui/paper_button_cartoon_test.dart::long cartoon actions fit narrow large text
+- Assertion scope: 320宽、1.5倍文字、长名称、无溢出且完整显示动作，保留点击区域。

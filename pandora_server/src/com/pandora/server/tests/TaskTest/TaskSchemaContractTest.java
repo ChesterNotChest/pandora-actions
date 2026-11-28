@@ -1,6 +1,7 @@
 package com.pandora.server.tests.TaskTest;
+import com.pandora.server.tests.NotificationTest.NotificationApiMysqlTest;
+import com.pandora.server.tests.shared.TargetSchemaContractTest;
 
-import com.pandora.server.tests.*;
 import com.pandora.server.repositories.NotificationRepository.NotificationUserRepository;
 import com.pandora.server.repositories.UserRepository.AuthSessionRepository;
 import com.pandora.server.services.shared.TargetSchemaContractValidator.ColumnFact;
@@ -10,16 +11,16 @@ import java.util.Optional;
 import java.util.UUID;
 
 import com.pandora.server.controller.TaskController;
-import com.pandora.server.repositories.AIReportAttemptRepository;
-import com.pandora.server.repositories.AIReportRepository;
+import com.pandora.server.repositories.AIReportRepository.AIReportAttemptRepository;
+import com.pandora.server.repositories.AIReportRepository.AIReportRepository;
 
 import com.pandora.server.repositories.AdminAuditLogRepository.BusinessAuditLogRepository;
 import com.pandora.server.repositories.CommentRepository.CommentRepository;
-import com.pandora.server.repositories.DailyItemRepository;
+import com.pandora.server.repositories.DailyItemRepository.DailyItemRepository;
 import com.pandora.server.repositories.DepartmentRepository.DepartmentRepository;
-import com.pandora.server.repositories.GoalHomeRepository;
-import com.pandora.server.repositories.GoalHomeSlotRepository;
-import com.pandora.server.repositories.GoalRepository;
+import com.pandora.server.repositories.GoalRepository.GoalHomeRepository;
+import com.pandora.server.repositories.GoalRepository.GoalHomeSlotRepository;
+import com.pandora.server.repositories.GoalRepository.GoalRepository;
 import com.pandora.server.repositories.JournalRepository.JournalRepository;
 import com.pandora.server.repositories.NotificationRepository.NotificationRepository;
 import com.pandora.server.repositories.RolePermissionRepository.RolePermissionRepository;
@@ -95,7 +96,6 @@ import com.pandora.server.schema.GoalHome;
 import com.pandora.server.schema.GoalHomeSlot;
 import com.pandora.server.repositories.shared.LogicalRepository;
 import com.pandora.server.schema.Notification;
-import com.pandora.server.tests.NotificationTest.NotificationApiMysqlTest;
 import com.pandora.server.schema.NotificationUser;
 import com.pandora.server.repositories.UserDepartmentRepository.OrganizationWriteGuardRepository;
 import com.pandora.server.schema.RolePermission;
@@ -458,8 +458,8 @@ public class TaskSchemaContractTest {
     void activeTablesHaveEntityAndRepository() throws Exception {
         Map<String, List<String>> target = new LinkedHashMap<>();
         target.put("department", List.of("schema/Department.java",
-                "repositories/DepartmentRepository.java"));
-        target.put("team", List.of("schema/Team.java", "repositories/TeamRepository.java"));
+                "repositories/DepartmentRepository/DepartmentRepository.java"));
+        target.put("team", List.of("schema/Team.java", "repositories/TeamRepository/TeamRepository.java"));
         target.put("app_user", List.of("schema/User.java", "repositories/UserRepository/UserRepository.java"));
         target.put("task", List.of("schema/Task.java", "repositories/TaskRepository/TaskRepository.java"));
         target.put("task_user", List.of("schema/TaskUser.java",
@@ -475,9 +475,9 @@ public class TaskSchemaContractTest {
         target.put("tag_target", List.of("schema/TagTarget.java",
                 "repositories/TagTargetRepository/TagTargetRepository.java"));
         target.put("ai_report", List.of("schema/AIReport.java",
-                "repositories/AIReportRepository.java"));
+                "repositories/AIReportRepository/AIReportRepository.java"));
         target.put("ai_report_attempt", List.of("schema/AIReportAttempt.java",
-                "repositories/AIReportAttemptRepository.java"));
+                "repositories/AIReportRepository/AIReportAttemptRepository.java"));
         target.put("auth_session", List.of("schema/AuthSession.java",
                 "repositories/UserRepository/AuthSessionRepository.java"));
         target.put("business_audit_log", List.of("schema/BusinessAuditLog.java",
@@ -485,16 +485,16 @@ public class TaskSchemaContractTest {
         target.put("comment", List.of("schema/Comment.java",
                 "repositories/CommentRepository/CommentRepository.java"));
         target.put("daily_item", List.of("schema/DailyItem.java",
-                "repositories/DailyItemRepository.java"));
-        target.put("goal", List.of("schema/Goal.java", "repositories/GoalRepository.java"));
+                "repositories/DailyItemRepository/DailyItemRepository.java"));
+        target.put("goal", List.of("schema/Goal.java", "repositories/GoalRepository/GoalRepository.java"));
         target.put("goal_home", List.of("schema/GoalHome.java",
-                "repositories/GoalHomeRepository.java"));
+                "repositories/GoalRepository/GoalHomeRepository.java"));
         target.put("goal_home_slot", List.of("schema/GoalHomeSlot.java",
-                "repositories/GoalHomeSlotRepository.java"));
+                "repositories/GoalRepository/GoalHomeSlotRepository.java"));
         target.put("journal", List.of("schema/Journal.java",
                 "repositories/JournalRepository/JournalRepository.java"));
         target.put("role_permission", List.of("schema/RolePermission.java",
-                "repositories/RolePermissionRepository.java"));
+                "repositories/RolePermissionRepository/RolePermissionRepository.java"));
         target.put("tag", List.of("schema/Tag.java", "repositories/TagRepository/TagRepository.java"));
         target.put("task_home", List.of("schema/TaskHome.java",
                 "repositories/TaskUserRepository/TaskHomeRepository.java"));
@@ -555,7 +555,9 @@ public class TaskSchemaContractTest {
         expectedRepositories.addAll(Set.of(
                 "LogicalRepository.java", "package-info.java",
                 "OrganizationWriteGuardRepository.java", "TaskOrganizationJdbcAdapter.java",
-                "AuditActorFactsAdapter.java", "UserLifecycleLockAdapter.java", "UserNamesAdapter.java"));
+                "AuditActorFactsAdapter.java", "UserLifecycleLockAdapter.java", "UserNamesAdapter.java",
+                "UserTeamMembershipAdapter.java", "PersistenceContextRepository.java",
+                "SchemaFactsRepository.java"));
         Set<String> actualRepositories = new LinkedHashSet<>();
         try (var paths = Files.walk(Path.of("src/com/pandora/server/repositories"))) {
             paths.filter(file -> file.toString().endsWith(".java"))
@@ -576,7 +578,9 @@ public class TaskSchemaContractTest {
                     continue;
                 }
                 String source = Files.readString(path, StandardCharsets.UTF_8);
-                if (source.contains("UserDepartment") || source.contains("UserTeam")) {
+                source = source.replaceAll("(?m)^package [\\w.]+;", "");
+                if (Pattern.compile("\\b(?:UserDepartment|UserTeam)(?:UpsertRepositoryImpl|UpsertRepository|Repository)?\\b(?!\\.)")
+                        .matcher(source).find()) {
                     failures.add("当前仓储仍引用旧模型：" + name);
                 }
             }

@@ -1,9 +1,10 @@
 package com.pandora.server.tests.NotificationTest;
 
+import com.pandora.server.tests.shared.ModuleTestConfiguration;
 import com.pandora.server.tests.TaskTest.TaskFixture;
+import com.pandora.server.tests.shared.TestDatabaseFixtures;
+
 import com.pandora.server.services.NotificationModule.OrganizationFactCorrection;
-import com.pandora.server.tests.ModuleTestConfiguration;
-import com.pandora.server.tests.TestDatabaseFixtures;
 import com.pandora.server.requests.CommentWrite;
 import com.pandora.server.requests.NotificationDtos.EventCategory;
 import com.pandora.server.requests.NotificationDtos.InboxFilter;
@@ -11,9 +12,9 @@ import com.pandora.server.requests.TaskReviewRequest.ReviewDecision;
 import com.pandora.server.schema.NotificationResolution;
 import com.pandora.server.schema.Role;
 import com.pandora.server.schema.TargetType;
-import com.pandora.server.services.ApiException;
+import com.pandora.server.services.shared.ApiException;
 import com.pandora.server.services.CommentService;
-import com.pandora.server.services.ErrorCode;
+import com.pandora.server.services.shared.ErrorCode;
 import com.pandora.server.services.TaskNotificationService;
 import com.pandora.server.services.TaskService;
 import com.pandora.server.services.TaskUserService;

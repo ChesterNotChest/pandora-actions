@@ -6,10 +6,11 @@ import com.pandora.server.tests.TaskTest.TestTaskWriteLocks;
 import com.pandora.server.repositories.TaskRepository.TaskRepository;
 import com.pandora.server.schema.Task;
 import com.pandora.server.schema.TaskStatus;
-import com.pandora.server.services.ApiException;
-import com.pandora.server.services.NotificationModule.NotificationOperations;
+import com.pandora.server.services.shared.ApiException;
+import com.pandora.server.services.TaskNotificationService;
 import com.pandora.server.services.TaskModule.TaskPermission;
 import com.pandora.server.services.TaskModule.TaskReviewReopener;
+import com.pandora.server.services.NotificationModule.NotificationOperations;
 import org.junit.jupiter.api.Test;
 
 import java.util.Optional;

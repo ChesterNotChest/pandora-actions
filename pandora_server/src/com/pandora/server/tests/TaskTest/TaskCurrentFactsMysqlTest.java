@@ -1,16 +1,17 @@
 package com.pandora.server.tests.TaskTest;
-
 import com.pandora.server.tests.TaskHistoryTest.TaskHistoryMysqlTest;
+import com.pandora.server.tests.shared.ModuleTestConfiguration;
+import com.pandora.server.tests.shared.TestDatabaseFixtures;
 
-import com.pandora.server.tests.*;
 
 import com.pandora.server.repositories.TaskRepository.TaskRepository;
 import com.pandora.server.requests.TaskDetailResponse;
 import com.pandora.server.requests.TaskReviewRequest.ReviewDecision;
 import com.pandora.server.schema.Task;
-import com.pandora.server.services.ApiException;
-import com.pandora.server.services.NotificationModule.NotificationOperations;
+import com.pandora.server.services.shared.ApiException;
+import com.pandora.server.services.TaskNotificationService;
 import com.pandora.server.services.TaskModule.TaskPermission;
+import com.pandora.server.services.NotificationModule.NotificationOperations;
 import com.pandora.server.services.TaskService;
 import com.pandora.server.tests.TaskTest.FocusedTaskMysqlApplication;
 import org.junit.jupiter.api.Test;
@@ -47,7 +48,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.clearInvocations;
 import static org.mockito.Mockito.mockingDetails;
 import static org.mockito.Mockito.verifyNoInteractions;
-import com.pandora.server.services.BusinessException;
+import com.pandora.server.services.shared.BusinessException;
 import com.pandora.server.requests.TaskReviewRequest;
 
 /**
@@ -281,7 +282,7 @@ public class TaskCurrentFactsMysqlTest {
         if (cause instanceof ApiException api) {
             return "CODE=" + api.getCode() + ":" + api.getMessage();
         }
-        if (cause instanceof com.pandora.server.services.BusinessException business) {
+        if (cause instanceof com.pandora.server.services.shared.BusinessException business) {
             return "CODE=" + business.code() + ":" + business.getMessage();
         }
         return cause.getClass().getSimpleName() + ":" + cause.getMessage();

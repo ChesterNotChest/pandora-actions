@@ -1,5 +1,6 @@
 package com.pandora.server.tests.AdminAuditLogTest;
-import com.pandora.server.tests.ModuleTestConfiguration;
+import com.pandora.server.services.JournalWriteService;
+import com.pandora.server.tests.shared.ModuleTestConfiguration;
 import com.pandora.server.tests.UserTest.TestIdCards;
 
 import com.pandora.server.tests.TaskTest.TaskFixture;
@@ -12,9 +13,9 @@ import com.pandora.server.requests.UserDtos;
 import com.pandora.server.schema.Role;
 import com.pandora.server.schema.TargetType;
 import com.pandora.server.services.AuditLogService;
-import com.pandora.server.services.BusinessDate;
+import com.pandora.server.services.shared.BusinessDate;
 import com.pandora.server.services.CommentService;
-import com.pandora.server.services.JournalWriter;
+import com.pandora.server.services.JournalModule.JournalWriter;
 import com.pandora.server.services.TagService;
 import com.pandora.server.services.TaskService;
 import com.pandora.server.services.UserService;
@@ -50,7 +51,7 @@ public class AuditRedactionTest {
     @Autowired ModuleTestConfiguration.TestUsers users;
     @Autowired UserService userService;
     @Autowired TagService tagService;
-    @Autowired JournalWriter journalWriter;
+    @Autowired JournalWriteService journalWriter;
     @Autowired TaskService taskService;
     @Autowired CommentService commentService;
     @Autowired AuditLogService auditLogService;

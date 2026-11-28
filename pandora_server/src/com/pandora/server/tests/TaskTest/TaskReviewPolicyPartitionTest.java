@@ -1,8 +1,8 @@
 package com.pandora.server.tests.TaskTest;
-
+import com.pandora.server.tests.RolePermissionTest.FakePermissionCriteria;
 import com.pandora.server.tests.TaskUserTest.FakeTaskUserRepository;
 
-import com.pandora.server.tests.*;
+
 
 import com.pandora.server.schema.Role;
 import com.pandora.server.schema.Task;
@@ -19,7 +19,6 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
-import com.pandora.server.tests.RolePermissionTest.FakePermissionCriteria;
 
 /**
  * 原按创建者 rank 的审核范围测试已退役，改为覆盖现行唯一审核人、锚点与状态分区。

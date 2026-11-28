@@ -1,9 +1,10 @@
 package com.pandora.server.services.RolePermissionModule;
 
+import com.pandora.server.services.shared.BusinessException;
+
 import com.pandora.server.schema.Role;
 import com.pandora.server.services.RolePermissionModule.PermissionEvaluator.UserFact;
 import org.springframework.stereotype.Component;
-import com.pandora.server.services.BusinessException;
 
 /** 组织命令资格独立于可编辑权限组；目标范围来自锁后当前负责人事实。纯判断、无写入。 */
 @Component

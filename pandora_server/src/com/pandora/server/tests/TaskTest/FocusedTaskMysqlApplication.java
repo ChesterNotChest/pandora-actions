@@ -1,6 +1,5 @@
 package com.pandora.server.tests.TaskTest;
 
-import com.pandora.server.tests.*;
 
 import org.springframework.boot.autoconfigure.EnableAutoConfiguration;
 import org.springframework.boot.persistence.autoconfigure.EntityScan;
