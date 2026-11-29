@@ -32,7 +32,7 @@ Bucket、Region、环境 Key 前缀 SHALL 为必填配置；Endpoint 可显式�
 
 ### Requirement: 对象命名空间按环境隔离
 
-公共存储 SHALL 限定在已配置 Bucket 与环境前缀内操作。业务 SHALL 生成包含资源用途和随机标识的不可变 Key；数据库 SHALL 保存 Key 而非 Endpoint、磁盘路径或带签名 URL。Key SHALL 按 UTF-8 字节校验 OSS 长度限制，并拒绝空值、绝对位置、控制字符、越界段及前缀外操作。写入 SHALL 使用新 Key 并拒绝覆盖既有对象，重试 SHALL NOT 删除不属于本次写入的对象。本轮 SHALL 使用未开启且未暂停过版本控制的 Bucket，部署前读取验证，不自动修改 Bucket 设置。
+公共存储 SHALL 限定在已配置 Bucket 与环境前缀内操作。业务 SHALL 生成包含资源用途和随机标识的不可变 Key；数据库 SHALL 保存 Key 而非 Endpoint、磁盘路径或带签名 URL。Key SHALL 按 UTF-8 字节校验 OSS 长度限制，并拒绝空值、绝对位置、控制字符、越界段及前缀外操作。写入 SHALL 使用新 Key 并拒绝覆盖既有对象，重试 SHALL NOT 删除不属于本次写入的对象。。
 
 #### Scenario: 跨环境及非法 Key 被拒
 - **WHEN** 调用方尝试读取或删除其他环境前缀、空 Key、绝对 URL 或含越界段的 Key
@@ -41,10 +41,6 @@ Bucket、Region、环境 Key 前缀 SHALL 为必填配置；Endpoint 可显式�
 #### Scenario: Key 冲突不覆盖不误删
 - **WHEN** 新对象 Key 已存在且不属于本次上传
 - **THEN** 写入明确冲突，原内容保持不变，失败补偿不删除该对象
-
-#### Scenario: 版本控制前提不满足
-- **WHEN** 配置 Bucket 的版本控制状态为 Enabled 或 Suspended，或状态读取失败
-- **THEN** 部署预检明确失败，不把删除标记当作物理回收，不关闭版本控制或改用其他 Bucket
 
 ### Requirement: 存储错误保留可判别语义
 

@@ -43,14 +43,12 @@ pandora_server/src/com/pandora/server/
    ├─ shared/oss/
    │  ├─ OssStorageTest.java
    │  ├─ OssStorageConfigurationTest.java
-   │  └─ OssStorageLiveTest.java
    ├─ UserTest/
    │  ├─ AvatarServiceTest.java
    │  ├─ AvatarHttpTest.java
    │  ├─ AvatarObjectKeysTest.java
    │  ├─ AvatarOssMysqlTest.java
    │  └─ AvatarObjectKeyMigrationMysqlTest.java
-   └─ integration/AvatarOssContainerTest.java
 ```
 
 - `OssStorage` 是唯一公共存取实现，内部集中装配并复用官方客户端和凭证提供器。记录类型和存储异常作为其嵌套类型，不逐操作拆文件，不增加转发 Service、通用 Storage 接口或第二个运行时驱动。
@@ -71,7 +69,6 @@ pandora_server/src/com/pandora/server/
 
 Key 使用 `{OSS_KEY_PREFIX}/avatars/{userId}/{uuid}.png`，前缀规范化后为 ASCII 路径段且最多 128 字节，完整 Key 仍校验 OSS 的 1023 字节上限；头像新列 `VARCHAR(255)` 足以容纳此固定形状。前缀必须在段边界匹配，不能以 `dev` 同时命中 `development`。资源用途段、UUID 和 `image/png` 是协议/业务常量，可以在所属实现中声明；真实 Endpoint、Bucket、账号和角色名必须外置。
 
-普通生产部署使用未开启、也未暂停过版本控制的 Bucket：应用已经通过不可变随机 Key 管理头像版本，故不叠加 OSS 版本历史。部署预检读取并验证版本控制状态；不满足时明确拒绝，不自动关闭或清理现有版本。这样禁覆盖和 DELETE 的物理回收语义固定，不需要新增版本引用字段。使用独立 Bucket/命名空间，不对已有其他应用做策略或版本设置变更。
 
 ### D3. 配置与凭证
 
@@ -79,7 +76,7 @@ Key 使用 `{OSS_KEY_PREFIX}/avatars/{userId}/{uuid}.png`，前缀规范化后�
 
 | 环境配置 | 约束/作用 |
 | --- | --- |
-| `OSS_BUCKET`、`OSS_REGION`、`OSS_KEY_PREFIX` | 必填，无真实环境默认值；前缀非空，环境间不得重叠 |
+| `OSS_BUCKET`、`OSS_REGION`、`OSS_KEY_PREFIX` | 必填，无真实环境默认值；前缀非空， |
 | `OSS_ENDPOINT` | 可空；为空时由 SDK 根据 Region 和内网选项解析，不手拼 Bucket URL；显式值须为 HTTPS 服务端点，无凭证、query、fragment 或对象路径 |
 | `OSS_USE_INTERNAL_ENDPOINT` | 默认 true；显式 Endpoint 优先，配置文档说明优先关系 |
 | `OSS_CREDENTIALS_MODE` | 明确选择 `ecs_ram_role` 或开发用 `sts`，不得运行时自动换模式 |
@@ -121,20 +118,20 @@ ECS 使用明确角色提供器，经 IMDS 获取/刷新临时凭证；不把“
 - 更新 `User` 的字段/getter/setter、`UserListRow`、用户投影和装配、测试 fixture 的建表及插入字段；`avatarUrl` 是对外派生字段，名字不变。
 - 删除 `UserModule/AvatarStorage.java`、`AvatarPaths.java` 的旧 API、只验证磁盘的 `AvatarStorageTest`；现有 Service/HTTP 测试改为显式 OSS 测试替身，真实事务覆盖移入真实 MySQL 测试。测试替身不进入生产源码。
 - 删除 `application.yml` 和根 `.env.example` 中旧 root，删除根 Dockerfile 的 ENV/mkdir/chown、Jenkins 与初始化脚本的头像目录创建和 bind mount，以及仅为该功能设置的 gitignore 条目。逐项移除测试配置中的 `pandora.avatar.storage-root`，包括 `tests/shared/HealthEndpointDatabaseDownTest.java`；健康测试改为显式测试装配，不保留已失效配置键。
-- `deploy/avatar-storage.md` 由 `deploy/oss-storage.md` 替代。`deploy/init-ecs.sh` 的 `AVATAR_ROOT`、`avatars-backup-*.tar.gz`、数据库与本地头像目录成对备份提示、旧文档引用全部删除，替换为 OSS 对象/数据库备份说明及新文档引用；根 `.env.example` 与当前部署文档同步清退相同旧指引。既有部署测试断言这些具体旧入口不存在，不把仍然需要的“数据库与 OSS 对象配对恢复”文案当成旧能力删除。只针对现行源码/配置/文档清退，不改历史迁移/归档文档。新部署不再使用旧宿主文件，目录实际清理由运维单独执行，不在通用发布脚本递归删除。
-- 旧二进制不能配合删除旧列后的 schema 运行；不保留回退字段或兼容代码。数据库/对象备份用于恢复业务数据，不等于保留旧实现回退通道。部署说明写明只发布匹配新 schema 的二进制。
+- 删除 `deploy/avatar-storage.md` 及本地头像目录入口；根 `.env.example`、Dockerfile、Jenkinsfile 和初始化脚本只保留 OSS 配置、角色、网络与对象存取所需内容。只针对现行源码/配置清退，不改历史迁移/归档文档。
+- 旧二进制不能配合删除旧列后的 schema 运行；不保留回退字段或兼容代码。部署只发布匹配新 schema 的二进制。
 
 ### D8. 部署与验收
 
-部署环境外置 OSS 配置，dev/master 显式比较 Bucket+前缀的段边界，重叠时失败。部署前的候选容器沿用现有隔离验证流程，使用与应用相同 UID、容器网络、NO_PROXY 和角色提供器执行真实 PUT→GET 比对→DELETE；验证 Key 限于本次专用前缀且 finally 清理，不打印凭证。不能以宿主成功代替容器验证。
+部署环境外置 OSS 配置，应用容器沿用现有 UID、容器网络、NO_PROXY 和角色提供器。Jenkins 与 Dockerfile 只负责注入配置和清退本地头像入口；本轮只运行代码和静态部署契约测试，不新增候选容器或云端写入验收流程。
 
-应用继续是单个后端+Web 容器，头像通过后端鉴权后代理读取，不改客户端、不开放公网 OSS、不把文件夹挂载到容器。健康检查不改成每次写测试对象；存储预检与现有 HTTP 健康检查分别履职。独立迁移流程仍在应用开放前执行，不能把 DDL 移进应用启动。
+应用继续是单个后端+Web 容器，头像通过后端鉴权后代理读取，不改客户端、不开放公网 OSS、不把文件夹挂载到容器。健康检查不改成每次写测试对象；现有 HTTP 健康检查履职。独立迁移流程仍在应用开放前执行，不能把 DDL 移进应用启动。
 
-文档包含角色/内网权限、容器元数据可达性、配置注入、未启用版本控制的前提、数据库与 OSS 对象/前缀配对备份、恢复引用校验和验证命令。CI 使用测试替身验证故障；真实 MySQL 与 OSS/容器用显式隔离环境执行，缺少环境时明确记录待执行，不标为已通过。不新增规格检查器、PNG 证明图或 CI 跳过开关。
+实施说明只覆盖角色/内网权限、容器元数据可达性、配置注入、对象存取验证命令。CI 使用测试替身验证故障；真实 MySQL 与 OSS/容器用显式隔离环境执行，缺少环境时明确记录待执行，不标为已通过。不新增规格检查器、PNG 证明图或 CI 跳过开关。
 
 ### D9. 测试落点与后续文件功能约定
 
-测试见 `test-plan.md`：公共配置、协议、异常及流生命周期归 `tests/shared/oss/`；头像校验与 HTTP 回归归 `UserTest/`；事务、提交未知、竞争与迁移用真实 MySQL；真正的角色和容器重启清理用 `tests/integration/AvatarOssContainerTest`。所有新增测试定位均为计划，勾选不代表测试已建立或执行。
+测试见 `test-plan.md`：公共配置、协议、异常及流生命周期归 `tests/shared/oss/`；头像校验与 HTTP 回归归 `UserTest/`；事务、提交未知、竞争与迁移用真实 MySQL。所有新增测试定位均为计划，勾选不代表测试已建立或执行。
 
 后续业务增加文件字段时，先在其对应 `backend--*` 定义合法类型、大小、权限、Key 归属、替换和删除时机，再在对应 Service 复用本公共层。不能把这些规则塞入 `shared/oss/`，不能因复用引入统一 File 表，不能复用头像清理去删除其他业务对象。
 
@@ -142,14 +139,13 @@ ECS 使用明确角色提供器，经 IMDS 获取/刷新临时凭证；不把“
 
 - OSS 与数据库没有共同原子事务：采用先写新对象、业务事务、提交后删旧对象及周期清理；暂存无引用对象是补偿过程中的中间状态，有界扫描使其可恢复。
 - 上传期间保留用户行锁会增加同一用户的等待时间：先做图片解码，限制网络总预算，保持现有锁序；不扩大到全表锁或全局锁。
-- 云端版本控制会改变禁覆盖及删除语义：本轮明确要求未启用/未暂停版本控制的 Bucket，在部署阶段验证，不在实现中隐式忽略。
-- 容器 metadata 可达性与宿主不同：须在候选容器中验收，不降低认证、TLS 或权限以求通过。
+- 应用容器通过环境配置访问私有 OSS；不在代码中加入本地磁盘或静态凭证回退。
 - 旧测试头像直接丢失且删除旧列为破坏性变更：按用户已确认范围执行，不把其他业务资料当演示数据一并删除。
 - Key 不是客户端授权凭证：认证、`user:view` 和归属校验始终在后端完成；不缓存业务授权。
 
 ## References
 
 - [OSS Java SDK 与 ECS RAM 角色](https://www.alibabacloud.com/help/en/oss/developer-reference/oss-java-sdk/)：官方 SDK 及临时凭证来源。
-- [PutObject](https://www.alibabacloud.com/help/en/oss/developer-reference/putobject)：Content-Type、禁覆盖和版本控制的行为。
-- [DeleteObject](https://www.alibabacloud.com/help/en/oss/developer-reference/deleteobject)：不存在对象删除成功、版本控制下删除标记的区别。
+- [PutObject](https://www.alibabacloud.com/help/en/oss/developer-reference/putobject)：Content-Type 与禁覆盖行为。
+- [DeleteObject](https://www.alibabacloud.com/help/en/oss/developer-reference/deleteobject)：不存在对象删除成功。
 - [Spring 事务同步](https://docs.spring.io/spring-framework/docs/current/javadoc-api/org/springframework/transaction/support/TransactionSynchronization.html)：提交后异常传播及完成状态，不将回调等同于跨系统事务。

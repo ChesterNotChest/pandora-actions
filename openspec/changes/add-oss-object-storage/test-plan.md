@@ -1,6 +1,6 @@
 # Test Plan
 
-以下定位均为实施阶段计划新增或改写的测试，所有映射保持未勾选。公共替身覆盖协议和故障，真实 MySQL 覆盖事务与并发；真实 OSS/容器测试使用显式隔离配置，计划阶段不执行云端写入或部署。
+以公共存储协议、头像业务、事务补偿和静态部署契约为测试范围，不执行云端写入或部署模拟。
 
 ## standard--backend-object-storage
 
@@ -53,12 +53,6 @@
 - Assertion scope: 确认禁覆盖请求和冲突异常，数据库保持旧引用，补偿不删除原已存在对象。
 - Coverage note: 计划新增或改写的断言，待实施确认。
 
-#### Scenario: 版本控制前提不满足
-
-- Test/check:
-  - [ ] pandora_server/src/com/pandora/server/tests/shared/oss/OssStorageConfigurationTest.java::rejectsEnabledSuspendedOrUnknownVersioning
-- Assertion scope: 未启用状态通过，Enabled/Suspended/状态查询失败拒绝；无更改 Bucket 设置或改用其他 Bucket 的调用。
-- Coverage note: 计划新增或改写的断言，待实施确认。
 
 ### Requirement: 存储错误保留可判别语义
 
@@ -260,8 +254,7 @@
 
 - Test/check:
   - [ ] pandora_server/src/com/pandora/server/tests/UserTest/AvatarOssMysqlTest.java::sweepRecoversOrphansWithoutCallbackState
-  - [ ] pandora_server/src/com/pandora/server/tests/integration/AvatarOssContainerTest.java::restartRecoversInterruptedAvatarWrites
-- Assertion scope: 以真实数据库构造 PUT 后无提交、提交后未清旧及删除失败；容器终止/重启丢失全部内存后扫描回收无引用对象，当前头像保留，失败下一轮重试。
+- Assertion scope: 以真实数据库构造 PUT 后无提交、提交后未清旧及删除失败；扫描回收无引用对象，当前头像保留，失败下一轮重试。
 - Coverage note: 计划新增或改写的断言，待实施确认。
 
 #### Scenario: 清理不干扰在途替换
@@ -282,42 +275,11 @@
 
 ### Requirement: OSS 存储配置与环境隔离
 
-#### Scenario: 发布不丢对象头像
-
-- Test/check:
-  - [ ] pandora_server/src/com/pandora/server/tests/integration/AvatarOssContainerTest.java::recreatedApplicationReadsExistingAvatar
-- Assertion scope: 同一数据库/OSS 下重建镜像容器，头像仍可经认证读取，运行配置无本地头像挂载或目录初始化，也未清空 OSS。
-- Coverage note: 计划新增或改写的断言，待实施确认。
-
-#### Scenario: dev 与 master 隔离
-
-- Test/check:
-  - [ ] pandora_server/src/com/pandora/server/tests/shared/oss/OssStorageConfigurationTest.java::rejectsOverlappingEnvironmentTargets
-  - [ ] scripts/ci/tests/test_deployment_contract.py::DeploymentContractTest.test_oss_configuration_is_external_and_environment_isolated
-- Assertion scope: 同 Bucket 同/父子前缀拒绝，段边界分离或不同 Bucket 接受；部署外置两环境配置，不写实际 URL/Bucket/角色名。
-- Coverage note: 计划新增或改写的断言，待实施确认。
-
-### Requirement: OSS 容器接入、清退与恢复说明可执行
-
-#### Scenario: 容器临时凭证与对象往返
-
-- Test/check:
-  - [ ] pandora_server/src/com/pandora/server/tests/shared/oss/OssStorageLiveTest.java::roleCredentialsRoundTripPrivateObjects
-  - [ ] pandora_server/src/com/pandora/server/tests/integration/AvatarOssContainerTest.java::candidateContainerUsesRoleAndPrivateOss
-- Assertion scope: 真实角色/内网与候选容器分别 PUT/GET 内容比对/DELETE；容器身份网络与应用相同，无签名或凭证日志，失败门禁停止且未换公开/静态密钥/本地方式。
-- Coverage note: 计划新增或改写的断言，待实施确认。
 
 #### Scenario: 旧列与挂载完全退役
 
 - Test/check:
   - [ ] pandora_server/src/com/pandora/server/tests/UserTest/AvatarObjectKeyMigrationMysqlTest.java::freshAndLegacySchemasUseOnlyObjectKey
   - [ ] scripts/ci/tests/test_deployment_contract.py::DeploymentContractTest.test_local_avatar_storage_is_retired
-- Assertion scope: 空库和存量头像库升级后新列 null、旧列消失、其他用户字段/业务表保留；当前源码与测试装配及 Docker/Jenkins/init/env 无本地驱动、旧配置或 bind mount；init、根 .env.example 与现行 deploy 文档不再含 AVATAR_ROOT、avatars-backup-、旧本地成对目录备份提示或 deploy/avatar-storage.md 引用，HealthEndpointDatabaseDownTest 等测试不再设置 pandora.avatar.storage-root；新指引指向 OSS 对象与数据库的备份恢复。
-- Coverage note: 计划新增或改写的断言，待实施确认。
-
-#### Scenario: 数据与对象共同恢复
-
-- Test/check:
-  - [ ] pandora_server/src/com/pandora/server/tests/integration/AvatarOssContainerTest.java::restoredDatabaseAndObjectsResolveSameAvatar
-- Assertion scope: 隔离库/专用前缀备份后在匹配配置恢复引用和对象，经认证读取相同头像；验证文档命令可执行且不依赖旧目录。
+- Assertion scope: 空库和存量头像库升级后新列 null、旧列消失、其他用户字段/业务表保留；当前源码与测试装配及 Docker/Jenkins/init/env 无本地驱动、旧配置或 bind mount；HealthEndpointDatabaseDownTest 等测试不再设置 pandora.avatar.storage-root。
 - Coverage note: 计划新增或改写的断言，待实施确认。

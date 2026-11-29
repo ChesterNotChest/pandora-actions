@@ -63,7 +63,7 @@ class DeploymentContractTest(unittest.TestCase):
 
         # Offline preflight/migration containers are ephemeral, never additional services.
         self.assertEqual(jenkins.count("docker run -d"), 1)
-        self.assertEqual(jenkins.count("docker run --rm"), 4)
+        self.assertEqual(jenkins.count("docker run --rm"), 3)
         self.assertEqual(init.count("docker run"), 1)
         self.assertEqual(jenkins.count("docker run -d --init --name pandora"), 1)
         self.assertEqual(init.count('docker run -d --name "${DB_CONTAINER}"'), 1)
