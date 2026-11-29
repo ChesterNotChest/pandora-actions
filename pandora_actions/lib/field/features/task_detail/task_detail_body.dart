@@ -16,6 +16,8 @@ import 'task_detail_resubmit_form.dart';
 import 'task_detail_return.dart';
 import '../annotations/annotation_repository.dart';
 import '../annotations/annotation_sections.dart';
+import '../customer/customer_route_pages.dart';
+import '../customer/widgets/task_customer_section.dart';
 
 /// 任务详情页主体（`field_task_detail_page.dart` 的实现层）。
 ///
@@ -331,6 +333,7 @@ class TaskDetailBodyState extends State<TaskDetailBody> {
 
   Widget _buildContent(BuildContext context, TaskDetailView view) {
     final int? tagTargetId = int.tryParse(view.id);
+    final customerRepository = CustomerRepositoryScope.maybeOf(context);
     final bool hasAnnotations =
         tagTargetId != null &&
         FieldPageDependencies.of(context).dataSources?.annotationRepository !=
@@ -370,6 +373,17 @@ class TaskDetailBodyState extends State<TaskDetailBody> {
       ] else ...<Widget>[
         _detailCard(context, view),
         _identityCards(context, view),
+        if (customerRepository != null && tagTargetId != null)
+          TaskCustomerSection(
+            key: ValueKey((customerRepository, tagTargetId)),
+            repository: customerRepository,
+            taskId: tagTargetId,
+            canEdit:
+                view.availableActions.contains(TaskDetailAction.edit) ||
+                view.availableActions.contains(
+                  TaskDetailAction.editAndResubmit,
+                ),
+          ),
         _assigneesCard(context, view),
         _timelineCard(context, view),
         if (hasAnnotations || hasActions)

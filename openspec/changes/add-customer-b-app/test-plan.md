@@ -25,8 +25,10 @@
 
 #### Scenario: 授权录入边界
 - Test/check:
-  - [ ] pandora_actions/test/field/customers/customer_detail_page_test.dart::授权录入边界
+  - [x] pandora_actions/test/field/customers/customer_user_access_test.dart::新增授权默认关闭五项，单独授权合同并可撤销
+  - [x] pandora_actions/test/field/customers/customer_membership_test.dart::会员合同使用目录选项并校验合同编号和日期区间
 - Assertion scope: 输入：新增工作人员或提交超限合同编号、反向资格日期。断言：新增默认五项关闭；非法输入在字段旁提示且不请求，原资料和授权保持。
+- Coverage note: 已通过 Flutter 页面与仓储替身验证。真实生成客户端及后端联调见任务 5.1。
 
 ### Requirement: 普通人员可见会员投影不被管理入口隐藏
 
@@ -37,7 +39,9 @@
 
 #### Scenario: 管理与只读历史加载第二页
 - Test/check:
-  - [ ] pandora_actions/test/field/customers/customer_detail_page_test.dart::管理与只读历史加载第二页
+  - [x] pandora_actions/test/field/customers/customer_membership_test.dart::管理合同加载第二页并保留首批记录
+  - [x] pandora_actions/test/field/customers/customer_user_access_test.dart::人员授权加载第二页并保留首批记录
+  - [x] pandora_actions/test/field/customers/customer_detail_page_test.dart::只读会员权益和合同各自加载第 21 条
   - [ ] pandora_actions/test/field/customers/customer_list_page_test.dart::会员目录第二页及total
 - Assertion scope: 输入：会员目录、客户会员、客户授权及可见投影各有21条以上记录。断言：对应页面可加载第二页，保留正确total和稳定顺序；切客户后旧第二页不写入新客户。
 - Coverage note: 列表测试负责会员目录第二页与total；详情测试负责客户会员、客户授权和两种可见投影的第二页、顺序及切目标迟到响应。
@@ -65,7 +69,8 @@
 
 #### Scenario: 草稿与权限变化
 - Test/check:
-  - [ ] pandora_actions/test/field/customers/customer_list_page_test.dart::草稿与权限变化
+  - [x] pandora_actions/test/field/customers/customer_forms_test.dart::会员目录输入边界、保存失败与失权
+  - [x] pandora_actions/test/field/customers/customer_forms_test.dart::新建客户输入越界不请求，合法请求失败保留草稿
 - Assertion scope: 输入：填写后请求失败或当前用户已失去创始人资格。断言：失败保留草稿供纠正；失权不继续发送写请求或缓存成功。
 
 ## frontend--field-navigation
@@ -74,7 +79,7 @@
 
 #### Scenario: 任务来源返回原位
 - Test/check:
-  - [ ] pandora_actions/test/field/customers/customer_navigation_test.dart::任务来源返回原位
+  - [x] pandora_actions/test/field/customers/customer_navigation_test.dart::customer detail returns to the same directory search or task
 - Assertion scope: 输入：在任务详情进入客户并返回，或无来源深链被拒。断言：正常返回同一任务原位置；无权深链安全收束，不能转成全量客户列表资格。
 
 ## frontend--field-profile
@@ -98,6 +103,10 @@
 #### Scenario: 审核与客户资格分开
 - Test/check:
   - [ ] pandora_actions/test/field/task_detail/task_customer_section_test.dart::审核与客户资格分开
+  - [x] pandora_actions/test/field/task_detail/task_customer_section_test.dart::任务详情客户与审核入口 pendingReview/strictSuperior
+  - [x] pandora_actions/test/field/task_detail/task_customer_section_test.dart::任务详情客户与审核入口 toBeClosed/strictSuperior
+  - [x] pandora_actions/test/field/task_detail/task_customer_section_test.dart::任务详情客户与审核入口 closed/responsible
+  - [x] pandora_actions/test/field/task_detail/task_customer_section_test.dart::任务编辑失权后收起已打开的客户候选
 - Assertion scope: 输入：审核人可审核任务但无客户关联，或负责人客户授权被撤销。断言：前者客户区不泄露信息且任务审核可用；后者不允许用旧候选绑定解绑并刷新范围。
 
 #### Scenario: 候选分页和失败保留

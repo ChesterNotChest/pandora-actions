@@ -1,4 +1,6 @@
 import 'style/field_visual_style.dart';
+import 'features/customer/customer_repository.dart';
+import 'features/customer/customer_route_pages.dart';
 
 import 'package:pandora_actions/core/people_lookup/people_lookup_repository.dart';
 
@@ -80,6 +82,7 @@ class FieldApp extends StatefulWidget {
     this.dataSources,
     this.dataSourcesFactory,
     this.backendDependenciesFactory,
+    this.customerRepositoryFactory,
     this.visualStyle,
   });
 
@@ -99,6 +102,10 @@ class FieldApp extends StatefulWidget {
   /// 开屏移交当前会话已预加载的数据源；创建后由本应用负责销毁。
   final FieldBackendDependencies? Function(RuntimeHandle runtime)?
   backendDependenciesFactory;
+
+  /// A's generated-client adapter is supplied for each signed-in session.
+  final CustomerRepository Function(RuntimeHandle runtime)?
+  customerRepositoryFactory;
 
   @override
   State<FieldApp> createState() => _FieldAppState();
@@ -122,6 +129,7 @@ class _FieldAppState extends State<FieldApp> {
   FieldPageDependencies _dependencies = FieldPageDependencies.none;
   FieldBackendDependencies? _backendDependencies;
   FieldDataSources? _dataSources;
+  CustomerRepository? _customerRepository;
   RuntimeHandle? _runtime;
   final _unavailableNotifications = UnavailableNotificationRepository();
   NotificationRepository get _notifications =>
@@ -177,6 +185,7 @@ class _FieldAppState extends State<FieldApp> {
     _backendDependencies?.dispose();
     _backendDependencies = null;
     _dataSources = null;
+    _customerRepository = null;
     if (authSession == null || _session == null) {
       // 未登录仍保留登录路由（外壳不渲染工作区），但不创建业务适配器。
       if (_session != null) {
@@ -184,6 +193,10 @@ class _FieldAppState extends State<FieldApp> {
         _attachRouter(_router!);
       }
       return;
+    }
+    final runtime = _runtime;
+    if (runtime != null) {
+      _customerRepository = widget.customerRepositoryFactory?.call(runtime);
     }
     if (widget.dataSources != null) {
       _dataSources = widget.dataSources;
@@ -261,7 +274,10 @@ class _FieldAppState extends State<FieldApp> {
           // 没有工作区」在渲染层也成立，而不是只靠跳转。
           child: SessionGate(
             controller: session,
-            child: Router.withConfig(config: router),
+            child: CustomerRepositoryScope(
+              repository: _customerRepository,
+              child: Router.withConfig(config: router),
+            ),
           ),
         ),
       );
@@ -315,6 +331,20 @@ class _FieldAppState extends State<FieldApp> {
         ),
 
         // ---- 根 Navigator 上的 overlay：压在外壳之上，pop 即回来源页 ----
+        for (final path in [FieldRoutes.customers, FieldRoutes.customerDetail])
+          GoRoute(
+            path: path,
+            builder: (context, state) => ListenableBuilder(
+              listenable: session,
+              builder: (context, _) =>
+                  FieldPageRouter.resolveCustomer(
+                    location: state.uri.toString(),
+                    repository: _customerRepository,
+                    isFounder: session.state.user?.positionName == '创始人',
+                  ) ??
+                  const CustomerUnavailablePage(),
+            ),
+          ),
         GoRoute(
           path: FieldRoutes.notifications,
           builder: (context, state) => NotificationSessionBoundary(
