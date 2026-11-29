@@ -26,6 +26,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.regex.Pattern;
 
 /**
  * 管理端 Web 产物的静态托管配置。
@@ -108,6 +109,15 @@ public class AdminWebConfig {
                 List.of("assets/", "canvaskit/", "icons/");
 
         private static final Map<String, String> CONTENT_TYPES = contentTypes();
+
+        /**
+         * 仅这些实际内容哈希路径可长期 immutable：版本化字体、Dart 主程序/part、
+         * CanvasKit 组。稳定入口、bootstrap、清单、图标字体和图片继续重校验。
+         */
+        private static final Pattern VERSIONED_ASSET = Pattern.compile(
+                "^(?:assets/fonts/web-[0-9a-f]{64}/.+"
+                        + "|code/[0-9a-f]{64}/.+"
+                        + "|canvaskit/[0-9a-f]{64}/.+)$");
 
         /** 交给 PathResourceResolver 的占位链：解析只依赖传入的受限位置。 */
         private static final ResourceResolverChain NO_CHAIN = new ResourceResolverChain() {
@@ -263,10 +273,9 @@ public class AdminWebConfig {
             byte[] bytes = readAll(body);
             String etag = "\"" + sha256Hex(bytes) + "\"";
 
-            // 版本目录由构建期对分片实际内容树计算 SHA256；稳定地址仍重校验。
-            boolean versionedFont = servedName.matches(
-                    "assets/fonts/web-[0-9a-f]{64}/(?:[A-Za-z0-9_-]+/)*[A-Za-z0-9_.-]+\\.woff2");
-            response.setHeader("Cache-Control", versionedFont
+            // 版本目录由构建期对实际内容树计算 SHA256；稳定地址仍重校验。
+            boolean versionedAsset = VERSIONED_ASSET.matcher(servedName).matches();
+            response.setHeader("Cache-Control", versionedAsset
                     ? "public, max-age=31536000, immutable" : "no-cache");
             response.setHeader("Vary", "Accept-Encoding");
             response.setHeader("ETag", etag);

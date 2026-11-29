@@ -117,7 +117,7 @@ fi
 echo "==> 部署到 ${TARGET_DIR}"
 PYTHON_BIN="${PYTHON_BIN:-python3}"
 echo "==> 生成并校验 HTTP 预压缩资源与校验清单"
-"${PYTHON_BIN}" "${REPO_ROOT}/scripts/precompress_admin_web.py" --web-dir build/web
+"${PYTHON_BIN}" "${REPO_ROOT}/scripts/precompress_admin_web.py" --web-dir build/web --version
 "${DART_BIN}" run tool/check_entrypoint_isolation.dart
 "${DART_BIN}" run tool/check_web_release.dart --build-dir build/web --base-href "${ADMIN_BASE_HREF}"
 

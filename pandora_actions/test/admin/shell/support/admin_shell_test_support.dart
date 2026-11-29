@@ -1,8 +1,10 @@
+// ignore_for_file: prefer_initializing_formals
 import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pandora_actions/admin/admin_app.dart';
+import 'package:pandora_actions/admin/loading/admin_workspace_preparation_controller.dart';
 import 'package:pandora_actions/admin/shell/admin_page_bindings.dart';
 import 'package:pandora_actions/admin/shell/admin_session.dart';
 
@@ -125,7 +127,86 @@ AdminPageBindings shellTestBindings() {
   );
 }
 
-/// 启动管理端应用并等待稳定。
+/// Controlled preparation for AdminApp/route tests that do not exercise the
+/// real font/static queue. Gate tests use it to drive loading/error/ready.
+class FakeAdminWorkspacePreparation extends ChangeNotifier
+    implements AdminWorkspacePreparation {
+  FakeAdminWorkspacePreparation({
+    bool ready = true,
+    Object? error,
+    Future<void> Function()? onRetry,
+  }) : _ready = ready,
+       _error = error,
+       _onRetry = onRetry;
+
+  bool _ready;
+  Object? _error;
+  bool _preparing = false;
+  int ensureCalls = 0;
+  int retryCalls = 0;
+  int markRequiredCalls = 0;
+  bool? lastPageVisible;
+  bool? lastSaveData;
+  final Future<void> Function()? _onRetry;
+
+  @override
+  bool get isReady => _ready;
+
+  @override
+  bool get isPreparing => _preparing;
+
+  @override
+  Object? get error => _error;
+
+  @override
+  Future<void> ensurePrepared() async {
+    ensureCalls += 1;
+    if (_ready) return;
+    _preparing = true;
+    notifyListeners();
+  }
+
+  @override
+  Future<void> retry() async {
+    retryCalls += 1;
+    _error = null;
+    if (_onRetry != null) {
+      await _onRetry();
+    } else {
+      setReady(true);
+    }
+  }
+
+  @override
+  void markRequired() {
+    markRequiredCalls += 1;
+  }
+
+  @override
+  void setPageVisible(bool visible) {
+    lastPageVisible = visible;
+  }
+
+  @override
+  void setSaveData(bool saveData) {
+    lastSaveData = saveData;
+  }
+
+  void setReady(bool ready) {
+    _ready = ready;
+    _preparing = false;
+    _error = null;
+    notifyListeners();
+  }
+
+  void fail(Object error) {
+    _ready = false;
+    _preparing = false;
+    _error = error;
+    notifyListeners();
+  }
+}
+
 ///
 /// key 由会话与初始地址派生：同一测试内换会话或换地址时重建应用根状态，
 /// 避免复用上一次的路由与准入守卫。
@@ -135,6 +216,7 @@ Future<void> pumpAdminApp(
   AdminPageBindings? bindings,
   AdminLoginPageBuilder? loginBuilder,
   String initialLocation = '/',
+  FakeAdminWorkspacePreparation? preparation,
 }) async {
   await tester.pumpWidget(
     AdminApp(
@@ -145,6 +227,7 @@ Future<void> pumpAdminApp(
       bindings: bindings ?? shellTestBindings(),
       loginBuilder: loginBuilder,
       initialLocation: initialLocation,
+      preparation: preparation ?? FakeAdminWorkspacePreparation(),
     ),
   );
   await tester.pumpAndSettle();
