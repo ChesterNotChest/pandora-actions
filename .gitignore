@@ -63,6 +63,10 @@ dist/
 __pycache__/
 *.pyc
 
+# 本地验收截图与账号样例，不属于源码或 CI 输入。
+/outputs/
+/accounts(1).md
+
 # ── 管理端 Web 构建产物 ────────────────────────────────────────
 # 由 `flutter build web -t lib/main_admin.dart --base-href=/admins/` 产出后
 # 拷贝至此目录。属构建产物，不入版本库。
