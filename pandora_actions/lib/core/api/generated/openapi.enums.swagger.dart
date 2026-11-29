@@ -54,6 +54,26 @@ enum AuditLogItemAction {
   goalDisable('GOAL_DISABLE'),
   @JsonValue('GOAL_HOME_UPDATE')
   goalHomeUpdate('GOAL_HOME_UPDATE'),
+  @JsonValue('CUSTOMER_CREATE')
+  customerCreate('CUSTOMER_CREATE'),
+  @JsonValue('CUSTOMER_UPDATE')
+  customerUpdate('CUSTOMER_UPDATE'),
+  @JsonValue('MEMBERSHIP_CREATE')
+  membershipCreate('MEMBERSHIP_CREATE'),
+  @JsonValue('MEMBERSHIP_UPDATE')
+  membershipUpdate('MEMBERSHIP_UPDATE'),
+  @JsonValue('CUSTOMER_MEMBERSHIP_CREATE')
+  customerMembershipCreate('CUSTOMER_MEMBERSHIP_CREATE'),
+  @JsonValue('CUSTOMER_MEMBERSHIP_UPDATE')
+  customerMembershipUpdate('CUSTOMER_MEMBERSHIP_UPDATE'),
+  @JsonValue('CUSTOMER_USER_SET')
+  customerUserSet('CUSTOMER_USER_SET'),
+  @JsonValue('CUSTOMER_USER_REMOVE')
+  customerUserRemove('CUSTOMER_USER_REMOVE'),
+  @JsonValue('CUSTOMER_TASK_BIND')
+  customerTaskBind('CUSTOMER_TASK_BIND'),
+  @JsonValue('CUSTOMER_TASK_UNBIND')
+  customerTaskUnbind('CUSTOMER_TASK_UNBIND'),
   @JsonValue('TASK_CREATE')
   taskCreate('TASK_CREATE'),
   @JsonValue('TASK_UPDATE')
@@ -141,7 +161,15 @@ enum AuditLogItemTargetType {
   @JsonValue('TAG')
   tag('TAG'),
   @JsonValue('COMMENT')
-  comment('COMMENT');
+  comment('COMMENT'),
+  @JsonValue('CUSTOMER')
+  customer('CUSTOMER'),
+  @JsonValue('MEMBERSHIP')
+  membership('MEMBERSHIP'),
+  @JsonValue('CUSTOMER_MEMBERSHIP')
+  customerMembership('CUSTOMER_MEMBERSHIP'),
+  @JsonValue('CUSTOMER_USER')
+  customerUser('CUSTOMER_USER');
 
   final String? value;
 
@@ -160,6 +188,62 @@ enum CommentWriteTargetType {
   final String? value;
 
   const CommentWriteTargetType(this.value);
+}
+
+enum CustomerCreateRequestCustomerType {
+  @JsonValue(null)
+  swaggerGeneratedUnknown(null),
+
+  @JsonValue('ENTERPRISE')
+  enterprise('ENTERPRISE'),
+  @JsonValue('ORDINARY')
+  ordinary('ORDINARY');
+
+  final String? value;
+
+  const CustomerCreateRequestCustomerType(this.value);
+}
+
+enum CustomerDetailCustomerType {
+  @JsonValue(null)
+  swaggerGeneratedUnknown(null),
+
+  @JsonValue('ENTERPRISE')
+  enterprise('ENTERPRISE'),
+  @JsonValue('ORDINARY')
+  ordinary('ORDINARY');
+
+  final String? value;
+
+  const CustomerDetailCustomerType(this.value);
+}
+
+enum CustomerSummaryCustomerType {
+  @JsonValue(null)
+  swaggerGeneratedUnknown(null),
+
+  @JsonValue('ENTERPRISE')
+  enterprise('ENTERPRISE'),
+  @JsonValue('ORDINARY')
+  ordinary('ORDINARY');
+
+  final String? value;
+
+  const CustomerSummaryCustomerType(this.value);
+}
+
+enum CustomerUpdateRequestCustomerType {
+  @JsonValue(null)
+  swaggerGeneratedUnknown(null),
+
+  @JsonValue('ENTERPRISE')
+  enterprise('ENTERPRISE'),
+  @JsonValue('ORDINARY')
+  ordinary('ORDINARY');
+
+  final String? value;
+
+  const CustomerUpdateRequestCustomerType(this.value);
 }
 
 enum GoalViewState {

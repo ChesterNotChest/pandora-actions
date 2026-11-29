@@ -1,9 +1,13 @@
 package com.pandora.server.services.AdminAuditLogModule;
 
 import com.pandora.server.schema.Comment;
+import com.pandora.server.schema.Customer;
+import com.pandora.server.schema.CustomerMembership;
+import com.pandora.server.schema.CustomerUser;
 import com.pandora.server.schema.Department;
 import com.pandora.server.schema.Goal;
 import com.pandora.server.schema.Journal;
+import com.pandora.server.schema.Membership;
 import com.pandora.server.schema.Task;
 import com.pandora.server.schema.Team;
 import com.pandora.server.schema.User;
@@ -133,6 +137,57 @@ public final class AuditSnapshots {
                 .put("targetType", name(comment.getTargetType()))
                 .put("targetId", comment.getTargetId());
         return contentSummary == null ? snapshot : snapshot.markTruncated();
+    }
+
+    /** 客户资料快照刻意不含联系人、电话、地址与备注正文。 */
+    public static AuditSnapshot customer(Customer customer) {
+        if (customer == null) {
+            return AuditSnapshot.empty();
+        }
+        return AuditSnapshot.empty()
+                .put("customerId", customer.getId())
+                .put("name", customer.getName())
+                .put("customerType", name(customer.getCustomerType()));
+    }
+
+    /** 会员定义快照只保留标识与名称，不把权益正文写进审计。 */
+    public static AuditSnapshot membership(Membership membership) {
+        if (membership == null) {
+            return AuditSnapshot.empty();
+        }
+        return AuditSnapshot.empty()
+                .put("membershipId", membership.getId())
+                .put("name", membership.getName());
+    }
+
+    public static AuditSnapshot customerMembership(CustomerMembership relation) {
+        if (relation == null) {
+            return AuditSnapshot.empty();
+        }
+        return AuditSnapshot.empty()
+                .put("relationId", relation.getId())
+                .put("customerId", relation.getCustomerId())
+                .put("membershipId", relation.getMembershipId())
+                .put("contractNo", relation.getContractNo())
+                .put("signedOn", text(relation.getSignedOn()))
+                .put("startsOn", text(relation.getStartsOn()))
+                .put("endsOn", text(relation.getEndsOn()));
+    }
+
+    public static AuditSnapshot customerUser(CustomerUser relation) {
+        if (relation == null) {
+            return AuditSnapshot.empty();
+        }
+        return AuditSnapshot.empty()
+                .put("relationId", relation.getId())
+                .put("customerId", relation.getCustomerId())
+                .put("userId", relation.getUserId())
+                .put("canViewContact", relation.isCanViewContact())
+                .put("canViewAddress", relation.isCanViewAddress())
+                .put("canViewNotes", relation.isCanViewNotes())
+                .put("canViewMembership", relation.isCanViewMembership())
+                .put("canViewContract", relation.isCanViewContract())
+                .put("disabled", relation.getDisabledAt() != null);
     }
 
     /** 成员关系（部门成员/团队成员）的前后快照。 */
