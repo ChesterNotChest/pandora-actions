@@ -9,8 +9,11 @@ import com.pandora.server.services.UserModule.CurrentActorPort;
 import com.pandora.server.schema.Position;
 import com.pandora.server.schema.User;
 import com.pandora.server.services.AvatarService;
-import com.pandora.server.services.UserModule.AvatarStorage;
 import com.pandora.server.services.shared.BusinessException;
+import com.pandora.server.services.shared.oss.OssStorage;
+import com.pandora.server.services.UserModule.AvatarObjectKeys;
+import com.pandora.server.services.shared.oss.OssStorage;
+import com.pandora.server.services.UserModule.AvatarObjectKeys;
 import com.pandora.server.services.PermissionService;
 import com.pandora.server.services.RolePermissionModule.PermissionEvaluator.UserFact;
 import org.junit.jupiter.api.BeforeEach;
@@ -47,12 +50,13 @@ public class AvatarHttpTest {
     private User employee;
     private MockMvc mvc;
     private AvatarService avatars;
+    private TestOssStorage storage;
 
     @BeforeEach
     void setUp() {
         users = new InMemoryUserRepository();
         employee = users.saveWithPassword(new User("alice", "爱丽丝", Position.STAFF), "password-1");
-        AvatarStorage storage = new AvatarStorage(temp.resolve("storage-root"));
+        storage = new TestOssStorage(temp.resolve("storage-root"));
         CurrentActorPort actors = authorization -> {
             if (authorization == null || authorization.isBlank()) {
                 throw new BusinessException("UNAUTHENTICATED", 401, "登录信息无效或已过期");
@@ -61,8 +65,8 @@ public class AvatarHttpTest {
         };
         PermissionService permissions = new PermissionService(
                 new MatrixRolePermissions(), actors, new UserFactsAdapter(users));
-        avatars = new AvatarService(
-                users, permissions, new FakeUserLifecycleLock(), storage);
+        avatars = new TestAvatarTransactionSimulator(
+                users, permissions, new FakeUserLifecycleLock(), storage, "");
         mvc = MockMvcBuilders.standaloneSetup(new AvatarController(permissions, avatars))
                 .setControllerAdvice(new GlobalExceptionHandler())
                 .build();
@@ -70,7 +74,7 @@ public class AvatarHttpTest {
 
     @Test
     @DisplayName("本人上传返回受控 avatarUrl，响应不泄露存储路径")
-    void uploadsOwnAvatarOverHttp() throws Exception {
+    void uploadSucceedsWithoutReviewState() throws Exception {
         mvc.perform(multipart("/api/profile/avatar")
                         .file(pngFile())
                         .header("Authorization", "Bearer token"))
@@ -85,27 +89,42 @@ public class AvatarHttpTest {
     }
 
     @Test
-    void multipartPathAndFilenameAreIgnored() throws Exception {
-        MockMultipartFile file = new MockMultipartFile("file", "../../intruder.png", "image/png",
-                AvatarTestImages.png(64, 64));
+    @DisplayName("客户端文件名/URL/他人/跨环境 Key 不参与对象选择")
+    void clientLocationNeverSelectsObject() throws Exception {
+        int puts = storage.putKeys.size();
+        int gets = storage.getKeys.size();
+        int deletes = storage.deleteKeys.size();
+        MockMultipartFile file = new MockMultipartFile(
+                "file", "../../intruder.png", "image/png", AvatarTestImages.png(64, 64));
         mvc.perform(multipart("/api/profile/avatar").file(file)
                         .param("path", "../../intruder.png")
+                        .param("fileName", "../../intruder.png")
+                        .param("url", "https://evil.example/avatar.png")
+                        .param("objectKey", "dev/avatars/999/00000000-0000-0000-0000-000000000001.png")
+                        .param("otherUser", "999")
+                        .param("environment", "other-env")
                         .header("Authorization", "Bearer token"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.avatarUrl").value(
-                        org.hamcrest.Matchers.startsWith("/api/users/" + employee.getId() + "/avatar?v=")));
+                        org.hamcrest.Matchers.startsWith(
+                                "/api/users/" + employee.getId() + "/avatar?v=")))
+                .andExpect(jsonPath("$.data.reviewStatus").doesNotExist())
+                .andExpect(jsonPath("$.data.pendingReview").doesNotExist());
 
-        String stored = users.findById(employee.getId()).orElseThrow().getAvatarPath();
+        String stored = users.findById(employee.getId()).orElseThrow().getAvatarObjectKey();
         assertTrue(stored.startsWith("avatars/" + employee.getId() + "/"));
+        assertTrue(AvatarObjectKeys.isOwnedBy(employee.getId(), stored));
         assertFalse(stored.contains("intruder"));
         assertFalse(stored.contains(".."));
-        assertTrue(Files.isRegularFile(temp.resolve("storage-root").resolve(stored)));
-        assertFalse(Files.exists(temp.resolve("intruder.png")));
+        assertEquals(puts + 1, storage.putKeys.size());
+        assertEquals(stored, storage.putKeys.get(storage.putKeys.size() - 1));
+        assertEquals(gets, storage.getKeys.size(), "客户端位置参数不得触发 GET");
+        assertEquals(deletes, storage.deleteKeys.size(), "客户端位置参数不得触发 DELETE");
     }
 
     @Test
     @DisplayName("认证读取返回 PNG，ETag 可复用为 304")
-    void readsAvatarWithAuthenticationAndEtag() throws Exception {
+    void authorizedReadReturnsPngAndPrivateVersionCaching() throws Exception {
         mvc.perform(multipart("/api/profile/avatar")
                         .file(pngFile())
                         .header("Authorization", "Bearer token"))
@@ -143,7 +162,7 @@ public class AvatarHttpTest {
 
     @Test
     @DisplayName("未设置头像读取返回 NOT_FOUND")
-    void missingAvatarReturnsNotFound() throws Exception {
+    void unsetAvatarReturnsNotFound() throws Exception {
         mvc.perform(get("/api/users/" + employee.getId() + "/avatar")
                         .header("Authorization", "Bearer token"))
                 .andExpect(status().isNotFound())
@@ -152,7 +171,8 @@ public class AvatarHttpTest {
 
     @Test
     @DisplayName("未认证上传与读取均返回 401")
-    void unauthenticatedIsRejected() throws Exception {
+    void unauthenticatedReadNeverCallsOss() throws Exception {
+        int gets = storage.getCount;
         mvc.perform(multipart("/api/profile/avatar").file(pngFile()))
                 .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.error.code").value("UNAUTHENTICATED"));
@@ -160,6 +180,7 @@ public class AvatarHttpTest {
         mvc.perform(get("/api/users/" + employee.getId() + "/avatar"))
                 .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.error.code").value("UNAUTHENTICATED"));
+        assertEquals(gets, storage.getCount, "未认证读取不得 GET");
     }
 
     @Test
@@ -173,6 +194,61 @@ public class AvatarHttpTest {
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.error.code").value("VALIDATION_FAILED"))
                 .andExpect(jsonPath("$.error.fields.file").exists());
+    }
+
+    @Test
+    @DisplayName("Multipart 超限仍返回结构化 file 校验错误")
+    void multipartLimitKeepsStructuredFailure() throws Exception {
+        byte[] png = AvatarTestImages.png(64, 64);
+        byte[] oversized = new byte[2 * 1024 * 1024 + 1];
+        System.arraycopy(png, 0, oversized, 0, png.length);
+        mvc.perform(multipart("/api/profile/avatar")
+                        .file(new MockMultipartFile("file", "big.png", "image/png", oversized))
+                        .header("Authorization", "Bearer token"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error.code").value("VALIDATION_FAILED"))
+                .andExpect(jsonPath("$.error.fields.file").exists());
+    }
+
+    @Test
+    @DisplayName("未设置头像与存储缺失都返回 NOT_FOUND")
+    void nullReferenceAndNoSuchKeyReturnNotFound() throws Exception {
+        mvc.perform(get("/api/users/" + employee.getId() + "/avatar")
+                        .header("Authorization", "Bearer token"))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.error.code").value("NOT_FOUND"));
+
+        employee.setAvatarObjectKey(AvatarObjectKeys.newKey(employee.getId()));
+        users.save(employee);
+        int before = storage.getCount;
+        mvc.perform(get("/api/users/" + employee.getId() + "/avatar")
+                        .header("Authorization", "Bearer token"))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.error.code").value("NOT_FOUND"));
+        assertEquals(before + 1, storage.getCount, "NoSuchKey 必须真实 GET 一次");
+    }
+
+    @Test
+    @DisplayName("存储故障返回内部错误而非头像不存在")
+    void storageFailureIsInternalErrorNotMissingAvatar() throws Exception {
+        mvc.perform(multipart("/api/profile/avatar")
+                        .file(pngFile())
+                        .header("Authorization", "Bearer token"))
+                .andExpect(status().isOk());
+        for (OssStorage.OssStorageException.Reason reason : new OssStorage.OssStorageException.Reason[]{
+                OssStorage.OssStorageException.Reason.ACCESS_DENIED,
+                OssStorage.OssStorageException.Reason.TIMEOUT_UNKNOWN,
+                OssStorage.OssStorageException.Reason.CREDENTIALS,
+                OssStorage.OssStorageException.Reason.UNAVAILABLE}) {
+            int before = storage.getCount;
+            storage.getFailureReason = reason;
+            mvc.perform(get("/api/users/" + employee.getId() + "/avatar")
+                            .header("Authorization", "Bearer token"))
+                    .andExpect(status().isInternalServerError())
+                    .andExpect(jsonPath("$.error.code").value("INTERNAL_ERROR"));
+            assertEquals(before + 1, storage.getCount);
+        }
+        storage.getFailureReason = null;
     }
 
     private MockMultipartFile pngFile() {

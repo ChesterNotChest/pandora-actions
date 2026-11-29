@@ -96,7 +96,7 @@ public interface UserRepository extends LogicalRepository<User, Long> {
     List<User> findByTeamIdOrderByIdAsc(Integer teamId);
 
     /** 按有效事实投影；历史失效引用不隐藏人员，也不在读取时写回。 */
-    @Query("select new com.pandora.server.requests.UserListRow(u.id,u.username,u.realName,u.position,u.phone,u.mbti,u.status,u.avatarPath, "
+    @Query("select new com.pandora.server.requests.UserListRow(u.id,u.username,u.realName,u.position,u.phone,u.mbti,u.status,u.avatarObjectKey, "
             + "case when exists(select d.deptId from Department d where d.deptId=u.departmentId and d.status=com.pandora.server.schema.RecordStatus.ENABLED) then u.departmentId else null end, "
             + "case when exists(select t.teamId from Team t, Department d where t.teamId=u.teamId and t.deptId=u.departmentId and d.deptId=t.deptId and t.status=com.pandora.server.schema.RecordStatus.ENABLED and d.status=com.pandora.server.schema.RecordStatus.ENABLED) then u.teamId else null end) from User u "
             + "where u.status = com.pandora.server.schema.AccountStatus.ENABLED "
@@ -135,7 +135,7 @@ public interface UserRepository extends LogicalRepository<User, Long> {
     Page<User> findByStatus(AccountStatus status, Pageable pageable);
 
     @Query("""
-            select new com.pandora.server.requests.UserListRow(u.id, u.username, u.realName, u.position, u.phone, u.mbti, u.status, u.avatarPath,
+            select new com.pandora.server.requests.UserListRow(u.id, u.username, u.realName, u.position, u.phone, u.mbti, u.status, u.avatarObjectKey,
                 case when u.status=com.pandora.server.schema.AccountStatus.ENABLED and exists(select d.deptId from Department d where d.deptId=u.departmentId and d.status=com.pandora.server.schema.RecordStatus.ENABLED) then u.departmentId else null end,
                 case when u.status=com.pandora.server.schema.AccountStatus.ENABLED and exists(select t.teamId from Team t, Department d where t.teamId=u.teamId and t.deptId=u.departmentId and d.deptId=t.deptId and t.status=com.pandora.server.schema.RecordStatus.ENABLED and d.status=com.pandora.server.schema.RecordStatus.ENABLED) then u.teamId else null end)
             from User u where u.status = :status and (
@@ -169,7 +169,7 @@ public interface UserRepository extends LogicalRepository<User, Long> {
      */
     @Query(value = """
             select distinct new com.pandora.server.requests.UserListRow(
-                u.id, u.username, u.realName, u.position, u.phone, u.mbti, u.status, u.avatarPath,
+                u.id, u.username, u.realName, u.position, u.phone, u.mbti, u.status, u.avatarObjectKey,
                 case when u.status=com.pandora.server.schema.AccountStatus.ENABLED and exists(select d.deptId from Department d where d.deptId=u.departmentId and d.status=com.pandora.server.schema.RecordStatus.ENABLED) then u.departmentId else null end,
                 case when u.status=com.pandora.server.schema.AccountStatus.ENABLED and exists(select t.teamId from Team t, Department d where t.teamId=u.teamId and t.deptId=u.departmentId and d.deptId=t.deptId and t.status=com.pandora.server.schema.RecordStatus.ENABLED and d.status=com.pandora.server.schema.RecordStatus.ENABLED) then u.teamId else null end)
             from User u

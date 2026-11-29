@@ -1,18 +1,5 @@
 package com.pandora.server.services;
-import com.pandora.server.services.RolePermissionModule.PermissionEvaluator;
-import com.pandora.server.services.UserModule.AvatarImageNormalizer;
-import com.pandora.server.services.UserModule.AvatarPaths;
-import com.pandora.server.services.UserModule.AvatarStorage;
-import com.pandora.server.services.UserModule.AvatarValidationException;
-import com.pandora.server.services.shared.ApiErrors;
-import com.pandora.server.services.shared.BusinessException;
 
-
-
-
-
-
-import com.pandora.server.services.UserModule.UserLifecycleLockPort;
 import com.pandora.server.repositories.UserRepository.UserRepository;
 import com.pandora.server.requests.UserDtos;
 import com.pandora.server.schema.PermissionOperation;
@@ -20,6 +7,21 @@ import com.pandora.server.schema.PermissionResource;
 import com.pandora.server.schema.User;
 import com.pandora.server.services.RolePermissionModule.PermissionEvaluator.ResourceFacts;
 import com.pandora.server.services.RolePermissionModule.PermissionEvaluator.UserFact;
+import com.pandora.server.services.UserModule.AvatarCompensationPort;
+import com.pandora.server.services.UserModule.AvatarImageNormalizer;
+import com.pandora.server.services.UserModule.AvatarObjectKeys;
+import com.pandora.server.services.UserModule.AvatarValidationException;
+import com.pandora.server.services.UserModule.UserLifecycleLockPort;
+import com.pandora.server.services.shared.ApiErrors;
+import com.pandora.server.services.shared.BusinessException;
+import com.pandora.server.services.shared.oss.OssStorage;
+import com.pandora.server.services.shared.oss.OssStorage.OssStorageException;
+import com.pandora.server.services.shared.oss.OssStorage.StoredObject;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionSynchronization;
@@ -27,35 +29,65 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
 import org.springframework.web.multipart.MultipartFile;
 
 import java.io.IOException;
+import java.io.InputStream;
 import java.util.Arrays;
 
 /**
- * 本人头像的写入与受控读取。
+ * 本人头像写入与受控读取。
  *
- * <p>上传只作用于当前登录用户：路径没有目标用户参数，不新增管理员代他人上传的
- * 入口。读取使用与用户详情相同的 {@code user:view} 权限矩阵。
+ * <p>头像内容先经真实图片校验与归一化，再写入共享 OSS。对象 Key 只由服务端
+ * 根据当前用户和随机 UUID 生成，客户端不能提交 Key。读取使用与用户详情同源的
+ * {@code user:view} 权限，不把 OSS 地址或 Key 暴露给客户端。
  */
 @Service
 public class AvatarService {
 
+    private static final Logger log = LoggerFactory.getLogger(AvatarService.class);
+    private static final int MAX_READ_BYTES = 8 * 1024 * 1024;
+
     private final UserRepository users;
     private final PermissionService permissions;
     private final UserLifecycleLockPort lifecycleLock;
-    private final AvatarStorage storage;
+    private final OssStorage storage;
+    private final String keyPrefix;
+    private final AvatarCompensationPort compensation;
 
     public AvatarService(UserRepository users, PermissionService permissions,
-                         UserLifecycleLockPort lifecycleLock, AvatarStorage storage) {
+                         UserLifecycleLockPort lifecycleLock, OssStorage storage,
+                         @Value("${pandora.oss.key-prefix:}") String keyPrefix) {
+        this(users, permissions, lifecycleLock, storage, keyPrefix, null);
+    }
+
+    public AvatarService(UserRepository users, PermissionService permissions,
+                         UserLifecycleLockPort lifecycleLock, OssStorage storage,
+                         String keyPrefix, AvatarCompensationPort compensation) {
         this.users = users;
         this.permissions = permissions;
         this.lifecycleLock = lifecycleLock;
         this.storage = storage;
+        this.keyPrefix = AvatarObjectKeys.normalizePrefix(keyPrefix);
+        this.compensation = compensation;
+    }
+
+    @Autowired
+    public AvatarService(UserRepository users, PermissionService permissions,
+                         UserLifecycleLockPort lifecycleLock,
+                         ObjectProvider<OssStorage> storageProvider,
+                         @Value("${pandora.oss.key-prefix:}") String keyPrefix,
+                         ObjectProvider<AvatarCompensationPort> compensationProvider) {
+        this(users, permissions, lifecycleLock, storageProvider.getIfAvailable(),
+                keyPrefix, compensationProvider.getIfAvailable());
     }
 
     /**
-     * 本人上传头像：校验、重编码、落盘并在事务内替换路径。
+     * 本人上传头像：校验、重编码、写入新对象并在事务内替换引用。
      */
     @Transactional
     public UserDtos.AvatarUpload uploadOwn(UserFact actor, MultipartFile file) {
+        if (!TransactionSynchronizationManager.isActualTransactionActive()
+                || !TransactionSynchronizationManager.isSynchronizationActive()) {
+            throw ApiErrors.internalError("头像替换必须运行在真实事务中");
+        }
         byte[] normalized;
         try {
             normalized = AvatarImageNormalizer.normalize(readBytes(file));
@@ -68,43 +100,40 @@ public class AvatarService {
         permissions.require(actor, PermissionOperation.edit, PermissionResource.user,
                 ResourceFacts.ownedBy(actor));
 
-        String oldPath = target.getAvatarPath();
-        String newPath = AvatarPaths.newStoragePath(userId);
-        storage.write(userId, newPath, normalized);
+        String oldKey = target.getAvatarObjectKey();
+        String newKey = AvatarObjectKeys.newKey(keyPrefix, userId);
+        requireStorage();
+        boolean[] uploaded = {false};
+        TransactionSynchronizationManager.registerSynchronization(
+                new TransactionSynchronization() {
+                    @Override
+                    public void afterCommit() {
+                        // 提交成功后才清理旧引用；清理异常绝不影响已提交结果。
+                        deleteQuietly(userId, oldKey);
+                    }
 
-        boolean transactionSynchronization = TransactionSynchronizationManager
-                .isSynchronizationActive();
-        if (transactionSynchronization) {
-            TransactionSynchronizationManager.registerSynchronization(
-                    new TransactionSynchronization() {
-                        @Override
-                        public void afterCommit() {
-                            storage.deleteQuietly(userId, oldPath);
+                    @Override
+                    public void afterCompletion(int status) {
+                        if (status == STATUS_ROLLED_BACK && uploaded[0]) {
+                            compensateQuietly(userId, newKey);
                         }
+                        // STATUS_UNKNOWN 保留本次对象；只有明确回滚才补偿删除。
+                    }
+                });
 
-                        @Override
-                        public void afterCompletion(int status) {
-                            if (status != STATUS_COMMITTED) {
-                                storage.deleteQuietly(userId, newPath);
-                            }
-                        }
-                    });
-        }
+        storage.put(newKey, normalized, normalized.length, "image/png");
+        uploaded[0] = true;
 
+        // 保存异常不在此处猜测事务结果；只恢复当前内存实体，让事务管理器回滚并
+        // 触发 afterCompletion。新对象是否补偿删除由实际回滚状态决定。
+        target.setAvatarObjectKey(newKey);
         try {
-            target.setAvatarPath(newPath);
             users.save(target);
         } catch (RuntimeException ex) {
-            target.setAvatarPath(oldPath);
-            storage.deleteQuietly(userId, newPath);
+            target.setAvatarObjectKey(oldKey);
             throw ex;
         }
-
-        if (!transactionSynchronization) {
-            // 仅测试替身/无事务上下文会走到这里；生产路径由 afterCommit 清理旧文件。
-            storage.deleteQuietly(userId, oldPath);
-        }
-        return new UserDtos.AvatarUpload(AvatarPaths.url(userId, newPath));
+        return new UserDtos.AvatarUpload(AvatarObjectKeys.url(userId, newKey));
     }
 
     /**
@@ -119,14 +148,71 @@ public class AvatarService {
         permissions.require(actor, PermissionOperation.view, PermissionResource.user,
                 ResourceFacts.ownedBy(factOf(target)));
 
-        String path = target.getAvatarPath();
-        if (path == null || path.isEmpty()) {
+        String objectKey = target.getAvatarObjectKey();
+        if (objectKey == null || objectKey.isEmpty()
+                || !AvatarObjectKeys.isOwnedBy(keyPrefix, userId, objectKey)) {
             throw ApiErrors.notFound("头像不存在");
         }
-        byte[] bytes = storage.read(userId, path)
-                .orElseThrow(() -> ApiErrors.notFound("头像不存在"));
-        String version = AvatarPaths.version(path);
-        return new AvatarContent(bytes, "\"" + version + "\"");
+        requireStorage();
+        try (StoredObject object = storage.get(objectKey)) {
+            if (object.length() > MAX_READ_BYTES) {
+                throw ApiErrors.internalError("头像对象超出读取上限");
+            }
+            byte[] bytes;
+            try (InputStream content = object.content()) {
+                bytes = content.readAllBytes();
+            }
+            if (bytes.length > MAX_READ_BYTES) {
+                throw ApiErrors.internalError("头像对象超出读取上限");
+            }
+            String version = AvatarObjectKeys.version(objectKey);
+            if (version == null) {
+                throw ApiErrors.notFound("头像不存在");
+            }
+            return new AvatarContent(bytes, "\"" + version + "\"");
+        } catch (OssStorageException ex) {
+            if (ex.reason() == OssStorageException.Reason.NOT_FOUND) {
+                throw ApiErrors.notFound("头像不存在");
+            }
+            throw ApiErrors.internalError("头像存储暂时不可用");
+        } catch (IOException ex) {
+            throw ApiErrors.internalError("头像存储暂时不可用");
+        }
+    }
+
+    private void compensateQuietly(long userId, String objectKey) {
+        if (compensation == null || storage == null) {
+            return;
+        }
+        try {
+            compensation.compensateNewObject(userId, objectKey);
+        } catch (RuntimeException ex) {
+            // 独立补偿失败绝不覆盖原事务错误；对象留待后续清理扫描。
+            log.warn("头像对象独立补偿失败 user={} type={} message={}",
+                    userId, ex.getClass().getSimpleName(), ex.getMessage());
+        }
+    }
+
+    private void deleteQuietly(long userId, String objectKey) {
+        if (storage == null) {
+            return;
+        }
+        if (objectKey == null || objectKey.isEmpty()
+                || !AvatarObjectKeys.isOwnedBy(keyPrefix, userId, objectKey)) {
+            return;
+        }
+        try {
+            storage.delete(objectKey);
+        } catch (RuntimeException ex) {
+            log.warn("旧头像对象清理异常 user={} type={} message={}",
+                    userId, ex.getClass().getSimpleName(), ex.getMessage());
+        }
+    }
+
+    private void requireStorage() {
+        if (storage == null) {
+            throw ApiErrors.internalError("头像对象存储未配置");
+        }
     }
 
     private static byte[] readBytes(MultipartFile file) {
