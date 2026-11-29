@@ -108,7 +108,7 @@ import com.pandora.server.services.UserDepartmentModule.OrganizationPersonnelOpe
         "CREATE TABLE app_user (user_id INTEGER PRIMARY KEY AUTOINCREMENT, real_name TEXT, username TEXT, "
                 + "password_hash TEXT NOT NULL DEFAULT 'x', position_name TEXT NOT NULL DEFAULT '员工', "
                 + "department_id INTEGER, team_id INTEGER, id_card TEXT, email TEXT, birthday DATE, "
-                + "mbti TEXT, avatar_path TEXT, created_at TIMESTAMP, updated_at TIMESTAMP, "
+                + "mbti TEXT, avatar_object_key TEXT, created_at TIMESTAMP, updated_at TIMESTAMP, "
                 + "phone TEXT, status TEXT)",
         "CREATE TABLE department (dept_id INTEGER PRIMARY KEY AUTOINCREMENT, dept_name TEXT NOT NULL, "
                 + "leader_id BIGINT, status TEXT NOT NULL DEFAULT 'ENABLED', "

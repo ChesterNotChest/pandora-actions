@@ -120,7 +120,7 @@ import com.pandora.server.services.TaskUserModule.TaskUserOperations;
         "CREATE TABLE app_user (user_id BIGINT PRIMARY KEY, real_name TEXT, username TEXT, "
                 + "password_hash TEXT NOT NULL DEFAULT 'x', position_name TEXT NOT NULL DEFAULT 'STAFF', "
                 + "department_id INTEGER, team_id INTEGER, id_card TEXT, email TEXT, birthday DATE, "
-                + "mbti TEXT, avatar_path TEXT, created_at TIMESTAMP, updated_at TIMESTAMP, "
+                + "mbti TEXT, avatar_object_key TEXT, created_at TIMESTAMP, updated_at TIMESTAMP, "
                 + "phone TEXT, status TEXT)",
         "INSERT INTO app_user(user_id,real_name,username,position_name,status) "
                 + "VALUES (1,'管理员','admin','管理员','ENABLED')",
