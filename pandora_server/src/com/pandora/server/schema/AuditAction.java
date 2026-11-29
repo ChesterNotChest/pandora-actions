@@ -52,6 +52,9 @@ public enum AuditAction {
     CUSTOMER_MEMBERSHIP_UPDATE(AuditTargetType.CUSTOMER_MEMBERSHIP, false),
     CUSTOMER_USER_SET(AuditTargetType.CUSTOMER_USER, false, AuditRelatedType.USER),
     CUSTOMER_USER_REMOVE(AuditTargetType.CUSTOMER_USER, false, AuditRelatedType.USER),
+    /** 任务—客户关系：目标为客户，关联为任务；同一动作码覆盖创建、幂等重放与重绑。 */
+    CUSTOMER_TASK_BIND(AuditTargetType.CUSTOMER, false, AuditRelatedType.TASK),
+    CUSTOMER_TASK_UNBIND(AuditTargetType.CUSTOMER, false, AuditRelatedType.TASK),
 
     TASK_CREATE(AuditTargetType.TASK, false),
     TASK_UPDATE(AuditTargetType.TASK, false),

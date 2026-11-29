@@ -49,4 +49,45 @@ public interface CustomerRepository extends Repository<Customer, Long> {
             + "where cu.customerId=c.id and cu.userId=:visibleUserId and cu.disabledAt is null))")
     long countSearch(@Param("pattern") String pattern,
                      @Param("visibleUserId") Long visibleUserId);
+
+    /**
+     * 任务候选：只以本人当前有效 customer_user 关系为入口，再按名称字面包含过滤。
+     * 权限过滤、关键词、排序、分页与 count 共用同一谓词；绑定状态不扩大范围。
+     */
+    @Query("select c from Customer c where "
+            + "(:pattern is null or c.name like :pattern escape '!') and "
+            + "exists (select cu.id from CustomerUser cu where cu.customerId=c.id"
+            + " and cu.userId=:actorId and cu.disabledAt is null) "
+            + "order by c.name asc, c.id asc")
+    List<Customer> findAuthorizedCandidates(@Param("pattern") String pattern,
+                                            @Param("actorId") long actorId,
+                                            Pageable pageable);
+
+    @Query("select count(c) from Customer c where "
+            + "(:pattern is null or c.name like :pattern escape '!') and "
+            + "exists (select cu.id from CustomerUser cu where cu.customerId=c.id"
+            + " and cu.userId=:actorId and cu.disabledAt is null)")
+    long countAuthorizedCandidates(@Param("pattern") String pattern,
+                                   @Param("actorId") long actorId);
+
+    /**
+     * 任务内客户集合：有效 customer_task 与本人有效 customer_user 的交集。
+     * 两侧谓词都在分页、排序与 count 之前完成；创始人也不因客户 mng 扩大范围。
+     */
+    @Query("select c from Customer c where "
+            + "exists (select ct.id from CustomerTask ct where ct.customerId=c.id"
+            + " and ct.taskId=:taskId and ct.disabledAt is null) and "
+            + "exists (select cu.id from CustomerUser cu where cu.customerId=c.id"
+            + " and cu.userId=:actorId and cu.disabledAt is null) "
+            + "order by c.name asc, c.id asc")
+    List<Customer> findTaskCustomers(@Param("taskId") long taskId,
+                                     @Param("actorId") long actorId,
+                                     Pageable pageable);
+
+    @Query("select count(c) from Customer c where "
+            + "exists (select ct.id from CustomerTask ct where ct.customerId=c.id"
+            + " and ct.taskId=:taskId and ct.disabledAt is null) and "
+            + "exists (select cu.id from CustomerUser cu where cu.customerId=c.id"
+            + " and cu.userId=:actorId and cu.disabledAt is null)")
+    long countTaskCustomers(@Param("taskId") long taskId, @Param("actorId") long actorId);
 }

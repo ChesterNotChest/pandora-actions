@@ -5,6 +5,7 @@ import com.pandora.server.repositories.CustomerRepository.CustomerRepository;
 import com.pandora.server.repositories.CustomerUserRepository.CustomerUserRepository;
 import com.pandora.server.repositories.MembershipRepository.MembershipRepository;
 import com.pandora.server.requests.CustomerDtos;
+import com.pandora.server.requests.CustomerUserGrantSnapshot;
 import com.pandora.server.requests.PageResult;
 import com.pandora.server.schema.Customer;
 import com.pandora.server.schema.CustomerMembership;
@@ -188,17 +189,32 @@ public class CustomerOperations {
         }
     }
 
+    /**
+     * 以任务内的本人授权事实投影客户详情；与客户详情使用同一组键和字段裁剪。
+     *
+     * <p>任务内客户集合不把 {@link CustomerUser} 实体交给调用方，只传当前标量
+     * 快照，避免分页读取时把实体一级缓存当作授权事实。
+     */
+    public Map<String, Object> project(Customer customer, CustomerUserGrantSnapshot grant) {
+        return detail(customer, grant.canViewContact(), grant.canViewAddress(),
+                grant.canViewNotes(), grant.canViewMembership(), grant.canViewContract());
+    }
+
     private Map<String, Object> detail(Customer customer, CustomerUser relation, boolean full) {
+        return detail(customer, full || relation.isCanViewContact(),
+                full || relation.isCanViewAddress(),
+                full || relation.isCanViewNotes(),
+                full || relation.isCanViewMembership(),
+                full || relation.isCanViewContract());
+    }
+
+    private Map<String, Object> detail(Customer customer, boolean contactVisible,
+                                       boolean addressVisible, boolean notesVisible,
+                                       boolean benefitsVisible, boolean contractsVisible) {
         Map<String, Object> view = new LinkedHashMap<>();
         view.put("id", customer.getId());
         view.put("name", customer.getName());
         view.put("customerType", customer.getCustomerType());
-
-        boolean contactVisible = full || relation.isCanViewContact();
-        boolean addressVisible = full || relation.isCanViewAddress();
-        boolean notesVisible = full || relation.isCanViewNotes();
-        boolean benefitsVisible = full || relation.isCanViewMembership();
-        boolean contractsVisible = full || relation.isCanViewContract();
 
         if (contactVisible) {
             view.put("contact", new CustomerDtos.Contact(
@@ -270,7 +286,8 @@ public class CustomerOperations {
                 customer.getCustomerType());
     }
 
-    private static String likePattern(String keyword) {
+    /** 客户目录与任务候选共用的关键词口径：trim、空白不限制、128 码点上限。 */
+    public static String likePattern(String keyword) {
         if (keyword == null) {
             return null;
         }

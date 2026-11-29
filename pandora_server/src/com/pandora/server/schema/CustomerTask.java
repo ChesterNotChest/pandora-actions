@@ -56,6 +56,18 @@ public class CustomerTask {
         this.disabledAt = disabledAt;
     }
 
+    /**
+     * 重新绑定：复用原唯一行，清除失效时刻并刷新最近绑定事实。
+     *
+     * <p>调用方必须已经完成任务 edit 与本人有效客户授权的双重锁后复核；本方法
+     * 只改关系行，不触碰任务内容、状态、轮次、负责人或通知。
+     */
+    public void rebind(long boundBy, Instant boundAt) {
+        this.boundBy = boundBy;
+        this.boundAt = boundAt;
+        this.disabledAt = null;
+    }
+
     public boolean isActive() {
         return disabledAt == null;
     }

@@ -20,10 +20,10 @@
 
 ## 4. 任务连接与原子性
 
-- [ ] 4.1 实现 CustomerTaskService/CustomerTaskOperations 的候选及 GET 集合，复用 TaskPermission 和普通 getter；验证 backend--customer-task / 任务客户查看不扩大资格 / 审核人看任务不看客户、任务与客户双侧失权，运行 CustomerTaskMysqlTest，含缺客户关系的创始人。
-- [ ] 4.2 实现 PUT/DELETE 幂等关系写入及规定锁序，接现有审计但不调用任务 edit/reopen/version；验证 backend--customer-task / 绑定解绑直接生效且双重核验 / 负责人绑定后不重审、审核人和缺关联的创始人被拒、重复调用与只读任务，断言状态/负责人/轮次/版本/通知不变。
-- [ ] 4.3 用两条真实 MySQL 连接实现 backend--customer-task / 任务客户查看不扩大资格 / 绑定与撤销并发，并注入关系/审计失败验证原事务回滚；不得用 mock 并发或放弃普通/归档隔离。
-- [ ] 4.4 按 design D4 实现失效 customer_task 原行重绑及候选/授权稳定排序，补128/129码点边界；验证 backend--customer-task / 关系候选与分页排序明确 / 解绑后重绑保留唯一行、分页补序与候选输入边界，真实MySQL并发重放仍只有原主键一行。
+- [x] 4.1 实现 CustomerTaskService/CustomerTaskOperations 的候选及 GET 集合，复用 TaskPermission 和普通 getter；验证 backend--customer-task / 任务客户查看不扩大资格 / 审核人看任务不看客户、任务与客户双侧失权，运行 CustomerTaskMysqlTest，含缺客户关系的创始人。
+- [x] 4.2 实现 PUT/DELETE 幂等关系写入及规定锁序，接现有审计但不调用任务 edit/reopen/version；验证 backend--customer-task / 绑定解绑直接生效且双重核验 / 负责人绑定后不重审、审核人和缺关联的创始人被拒、重复调用与只读任务，断言状态/负责人/轮次/版本/通知不变。
+- [x] 4.3 用两条真实 MySQL 连接实现 backend--customer-task / 任务客户查看不扩大资格 / 绑定与撤销并发，并注入关系/审计失败验证原事务回滚；不得用 mock 并发或放弃普通/归档隔离。
+- [x] 4.4 按 design D4 实现失效 customer_task 原行重绑及候选/授权稳定排序，补128/129码点边界；验证 backend--customer-task / 关系候选与分页排序明确 / 解绑后重绑保留唯一行、分页补序与候选输入边界，真实MySQL并发重放仍只有原主键一行。
 
 ## 5. 契约及交付
 

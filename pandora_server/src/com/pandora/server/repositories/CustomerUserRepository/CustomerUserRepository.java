@@ -1,9 +1,15 @@
 package com.pandora.server.repositories.CustomerUserRepository;
 
+import com.pandora.server.requests.CustomerUserGrantSnapshot;
 import com.pandora.server.schema.CustomerUser;
+import jakarta.persistence.LockModeType;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.repository.Lock;
+import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.Repository;
+import org.springframework.data.repository.query.Param;
 
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 
@@ -31,4 +37,43 @@ public interface CustomerUserRepository extends Repository<CustomerUser, Long> {
 
     /** 某人当前有效的客户授权，按 customerId ASC。 */
     List<CustomerUser> findByUserIdAndDisabledAtIsNullOrderByCustomerIdAsc(Long userId);
+
+    /**
+     * 非锁定的标量预检：判断本人是否仍有该客户的有效授权。
+     *
+     * <p>不把 {@link CustomerUser} 实体载入一级缓存，避免锁后读取复用旧快照。
+     * 最终写入前的资格仍以带锁的当前读为准。
+     */
+    @Query("select new com.pandora.server.requests.CustomerUserGrantSnapshot("
+            + "cu.id, cu.customerId, cu.userId, cu.canViewContact, cu.canViewAddress,"
+            + " cu.canViewNotes, cu.canViewMembership, cu.canViewContract) "
+            + "from CustomerUser cu where cu.customerId=:customerId and cu.userId=:userId"
+            + " and cu.disabledAt is null")
+    Optional<CustomerUserGrantSnapshot> findActiveGrantSnapshot(
+            @Param("customerId") long customerId, @Param("userId") long userId);
+
+    /**
+     * 客户行/任务行锁之后的授权当前读与行锁。
+     *
+     * <p>MySQL 默认 RR 下，事务早先的普通读会固定快照；等待 customer 锁期间若
+     * 撤销已提交，普通 SELECT 仍可能看到旧授权。本查询用当前读（FOR UPDATE）
+     * 读取并锁住这位本人的有效授权行，读不到即表示授权已撤销。
+     */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select new com.pandora.server.requests.CustomerUserGrantSnapshot("
+            + "cu.id, cu.customerId, cu.userId, cu.canViewContact, cu.canViewAddress,"
+            + " cu.canViewNotes, cu.canViewMembership, cu.canViewContract) "
+            + "from CustomerUser cu where cu.customerId=:customerId and cu.userId=:userId"
+            + " and cu.disabledAt is null")
+    Optional<CustomerUserGrantSnapshot> findActiveGrantSnapshotForUpdate(
+            @Param("customerId") long customerId, @Param("userId") long userId);
+
+    /** 任务客户集合按页取本人五项 bool；权限过滤已在同一事务的查询中完成。 */
+    @Query("select new com.pandora.server.requests.CustomerUserGrantSnapshot("
+            + "cu.id, cu.customerId, cu.userId, cu.canViewContact, cu.canViewAddress,"
+            + " cu.canViewNotes, cu.canViewMembership, cu.canViewContract) "
+            + "from CustomerUser cu where cu.userId=:userId and cu.customerId in :customerIds"
+            + " and cu.disabledAt is null")
+    List<CustomerUserGrantSnapshot> findActiveGrantSnapshots(
+            @Param("userId") long userId, @Param("customerIds") Collection<Long> customerIds);
 }
