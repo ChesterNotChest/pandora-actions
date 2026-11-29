@@ -13,7 +13,13 @@ DOCKERFILE = ROOT / "Dockerfile"
 DOCKERIGNORE = ROOT / ".dockerignore"
 JENKINS = ROOT / "Jenkinsfile"
 INIT = ROOT / "deploy/init-ecs.sh"
-AVATAR_DOC = ROOT / "deploy/avatar-storage.md"
+ENV_EXAMPLE = ROOT / ".env.example"
+GITIGNORE = ROOT / ".gitignore"
+APP_CONFIG = ROOT / "pandora_server/src/resources/application.yml"
+PROD_CONFIG = ROOT / "pandora_server/src/resources/application-prod.yml"
+OSS_CONFIG = (
+    ROOT / "pandora_server/src/com/pandora/server/services/shared/oss/OssStorageConfiguration.java"
+)
 
 
 def read(path):
@@ -55,9 +61,9 @@ class DeploymentContractTest(unittest.TestCase):
         docker = read(DOCKERFILE)
         combined = "\n".join((jenkins, init, docker)).lower()
 
-        # Offline migration/preflight containers are ephemeral, never additional application services.
+        # Offline preflight/migration containers are ephemeral, never additional services.
         self.assertEqual(jenkins.count("docker run -d"), 1)
-        self.assertEqual(jenkins.count("docker run --rm"), 3)
+        self.assertEqual(jenkins.count("docker run --rm"), 4)
         self.assertEqual(init.count("docker run"), 1)
         self.assertEqual(jenkins.count("docker run -d --init --name pandora"), 1)
         self.assertEqual(init.count('docker run -d --name "${DB_CONTAINER}"'), 1)
@@ -71,12 +77,13 @@ class DeploymentContractTest(unittest.TestCase):
 
     def test_runtime_configuration_and_secrets_are_injected(self):
         docker = read(DOCKERFILE)
-        self.assertIn("ENV AVATAR_STORAGE_ROOT=/var/lib/pandora/avatars", docker)
+        self.assertNotIn("AVATAR_STORAGE_ROOT", docker)
         for literal in (
             "DB_PASSWORD=",
             "SSL_KEYSTORE_PASSWORD=",
             "AI_API_KEY=",
             "MYSQL_ROOT_PASSWORD=",
+            "OSS_ACCESS_KEY_SECRET=",
         ):
             with self.subTest(literal=literal):
                 self.assertNotIn(literal, docker)
@@ -90,7 +97,9 @@ class DeploymentContractTest(unittest.TestCase):
             "-e DB_PASSWORD=$DB_PASSWORD",
             "-e SSL_ENABLED=true",
             "-e SSL_KEYSTORE=file:/certs/pandora.p12",
-            "-e AVATAR_STORAGE_ROOT=/var/lib/pandora/avatars",
+            "-e SPRING_PROFILES_ACTIVE=prod",
+            "-e HTTP_PROXY= -e HTTPS_PROXY= -e ALL_PROXY=",
+            "-e NO_PROXY=$OSS_NO_PROXY -e no_proxy=$OSS_NO_PROXY",
         ):
             with self.subTest(injected=injected):
                 self.assertIn(injected, jenkins)
@@ -130,46 +139,86 @@ class DeploymentContractTest(unittest.TestCase):
         self.assertIn("DB_CONTAINER = 'pandora-mysql'", jenkins)
         self.assertNotIn("-p 3306", jenkins)
 
-    def test_persistent_volumes_and_avatar_mounts(self):
+    def test_persistent_volumes_and_no_avatar_mounts(self):
         init = read(INIT)
         self.assertIn("-v pandora-mysql-data:/var/lib/mysql", init)
-        self.assertIn("AVATAR_ROOT=/srv/pandora/avatars", init)
-        self.assertIn('mkdir -p "${avatar_dir}"', init)
-        self.assertIn('chown "${APP_UID}:${APP_GID}" "${avatar_dir}"', init)
-        self.assertIn('chmod 700 "${avatar_dir}"', init)
+        self.assertNotIn("AVATAR_ROOT", init)
+        self.assertNotIn("avatars-backup-", init)
         self.assertNotIn("rm -rf", init)
 
         jenkins = read(JENKINS)
-        self.assertIn("AVATAR_STORAGE_BASE = '/srv/pandora/avatars'", jenkins)
-        self.assertNotIn("AVATAR_STORAGE_BASE = '/opt/pandora", jenkins)
-        self.assertIn('avatar_dir="$AVATAR_STORAGE_BASE/$avatar_env"', jenkins)
-        self.assertIn("-v '$avatar_dir':/var/lib/pandora/avatars", jenkins)
         self.assertIn("-v $DEPLOY_DIR/certs:/certs:ro", jenkins)
-        self.assertIn("mkdir -p '$avatar_dir'", jenkins)
-        self.assertIn("chown 100:101 '$avatar_dir'", jenkins)
-        self.assertIn("chmod 700 '$avatar_dir'", jenkins)
-        self.assertNotIn("rm -rf '$avatar_dir'", jenkins)
+        self.assertNotIn("AVATAR_STORAGE_BASE", jenkins)
+        self.assertNotIn("avatars-backup-", jenkins)
+        self.assertNotIn(":/var/lib/pandora/avatars", jenkins)
 
-        doc = read(AVATAR_DOC)
-        self.assertIn("数据库和头像目录必须成对备份", doc)
-        self.assertIn("chown -R 100:101", doc)
-        self.assertIn("chmod -R u=rwX,g=,o=", doc)
 
-    def test_avatar_storage_is_environment_isolated(self):
-        docker = read(DOCKERFILE)
-        self.assertIn("ENV AVATAR_STORAGE_ROOT=/var/lib/pandora/avatars", docker)
+    def test_oss_configuration_is_external_and_environment_isolated(self):
+        common = read(APP_CONFIG)
+        for key in (
+            "bucket: ${OSS_BUCKET:}",
+            "region: ${OSS_REGION:}",
+            "key-prefix: ${OSS_KEY_PREFIX:}",
+            "endpoint: ${OSS_ENDPOINT:}",
+            "credentials-mode: ${OSS_CREDENTIALS_MODE:}",
+        ):
+            with self.subTest(key=key):
+                self.assertIn(key, common)
 
         jenkins = read(JENKINS)
-        self.assertIn("case \"$avatar_env\" in", jenkins)
-        self.assertIn("master|main) avatar_env=master", jenkins)
-        self.assertIn("*) avatar_env=dev", jenkins)
+        self.assertIn("--user 100:101", jenkins)
+        self.assertIn("OSS_NO_PROXY", jenkins)
+        self.assertNotIn("pandora-rocket", jenkins)
+        self.assertNotIn("oss-cn-shanghai", jenkins)
 
-        init = read(INIT)
-        self.assertIn("for avatar_env in dev master; do", init)
+        config = read(OSS_CONFIG)
+        self.assertIn('@Profile("!test")', config)
+        self.assertIn('@ConfigurationProperties(prefix = "pandora.oss")', config)
+        self.assertIn("OssStorageProperties ossStorageProperties()", config)
+        self.assertIn("new OssStorage(properties)", config)
 
-        doc = read(AVATAR_DOC)
-        self.assertIn("/srv/pandora/avatars/dev", doc)
-        self.assertIn("/srv/pandora/avatars/master", doc)
+
+    def test_local_avatar_storage_is_retired(self):
+        self.assertFalse(
+            (ROOT / "pandora_server/src/com/pandora/server/services/UserModule/AvatarStorage.java").exists()
+        )
+        self.assertFalse(
+            (ROOT / "pandora_server/src/com/pandora/server/tests/UserTest/AvatarStorageTest.java").exists()
+        )
+        self.assertFalse((ROOT / "deploy/avatar-storage.md").exists())
+
+        retired = (
+            "AVATAR_STORAGE_ROOT",
+            "AVATAR_STORAGE_BASE",
+            "AVATAR_ROOT",
+            "avatars-backup-",
+            "/var/lib/pandora/avatars",
+            "/srv/pandora/avatars",
+            "pandora.avatar.storage-root",
+            "deploy/avatar-storage.md",
+        )
+        for path in (
+            DOCKERFILE,
+            JENKINS,
+            INIT,
+            ENV_EXAMPLE,
+            APP_CONFIG,
+            PROD_CONFIG,
+        ):
+            text = read(path)
+            for token in retired:
+                with self.subTest(path=path.name, token=token):
+                    self.assertNotIn(token, text)
+
+        gitignore = read(GITIGNORE)
+        self.assertNotIn("/storage/", gitignore)
+        self.assertNotIn("/pandora_server/storage/", gitignore)
+
+        health = read(
+            ROOT / "pandora_server/src/com/pandora/server/tests/shared/HealthEndpointDatabaseDownTest.java"
+        )
+        self.assertNotIn("pandora.avatar.storage-root", health)
+
 
 
 if __name__ == "__main__":

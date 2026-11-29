@@ -28,7 +28,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT, properties = {
         "server.ssl.enabled=false", "management.endpoints.web.exposure.include=health",
-        "management.endpoint.health.show-details=always", "pandora.avatar.storage-root=target/health-down-avatars"
+        "management.endpoint.health.show-details=always"
 })
 @ActiveProfiles("test")
 @EnabledIfEnvironmentVariable(named="PANDORA_MYSQL_TEST", matches="true")
