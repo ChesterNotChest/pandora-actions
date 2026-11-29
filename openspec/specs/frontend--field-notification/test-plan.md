@@ -108,21 +108,24 @@ Spec: [spec.md](spec.md)
 - Test/check:
   - [X] pandora_actions/test/field/notifications/notification_pages_test.dart::TASK_COMMENT_CREATED marks only personal read state and offers viewing
   - [X] pandora_actions/test/field/notifications/notification_pages_test.dart::JOURNAL_COMMENT_CREATED marks only personal read state and offers viewing
-- Assertion scope: 任务/日志评论详情标本人已读，只显示查看评论，不显示前往处理或虚假处理人。
+- Assertion scope: 红点消失，状态仍为查看通知，不出现同意、驳回、处理人或“已处理”
+- Coverage note: 复用既有业务场景；本行核对范围见 Assertion scope。
 
 #### Scenario: 打开评论所属页面
 
 - Test/check:
   - [X] pandora_actions/test/field/notifications/notification_comment_target_test.dart::任务评论通知进入任务详情并定位原评论
   - [X] pandora_actions/test/field/notifications/notification_comment_target_test.dart::日志评论通知进入只读日志全文并定位原评论
-- Assertion scope: 任务/日志评论通知点击“查看评论”分别进入 `/task/71` 与 `/journal/history/72`，均携带 notificationId；目标页评论区显示“通知对应评论”并展示原评论正文；任务来源不出现审核动作，日志来源强制只读且无“修改日志”。
+- Assertion scope: 进入对应任务/日志的实际内容及评论区并定位原评论；超过当前评论页时可按既有分页继续定位，已不存在时给中性说明，不伪造评论
+- Coverage note: 复用既有业务场景；本行核对范围见 Assertion scope。
 
 #### Scenario: 所有实现界面文档交付
 
 - Test/check:
   - [X] openspec/changes/archive/2026-11-03-add-task-notification-center/evidence/NOTIFICATION_UI_REVIEW.md
   - [X] pwsh -NoProfile -Command "$t=tar -tf openspec/changes/archive/2026-11-03-add-task-notification-center/evidence/notification-screenshots-20261103.tar; $need=@('review/notification-center/light/02-original-list.png','review/notification-center/dark/02-original-list.png','review/notification-center/light/03-review-request.png','review/notification-center/dark/03-review-request.png','review/notification-center/light/19-review-actions.png','review/notification-center/dark/19-review-actions.png','review/notification-center/light/21-task-comment-target.png','review/notification-center/dark/21-task-comment-target.png','review/notification-center/light/22-journal-comment-target.png','review/notification-center/dark/22-journal-comment-target.png','review/notification-center/light/14-masked-task.png','review/notification-center/dark/14-masked-task.png','review/notification-center/light/15-masked-journal.png','review/notification-center/dark/15-masked-journal.png'); $missing=$need|Where-Object{$_ -notin $t}; if($missing){throw ('missing: '+($missing -join ','))}"
-- Assertion scope: 归档审阅文档汇总首版六类与新增四类查看型界面，并注明样例 HTTP 数据、非真实数据库/测试结果边界；同名 tar 含浅/深色列表、审核处理页、任务/日志评论目标与失权占位成员。
+- Assertion scope: 所属 OpenSpec 归档变更的 evidence 文档汇总首版与新增界面，图片按归属打包为 tar，覆盖浅/深色主题、列表、详情、处理页、评论目标、失权占位，注明样例数据与真实测试边界；不得以截图代替测试结果
+- Coverage note: 复用既有业务场景；本行核对范围见 Assertion scope。
 
 ### Requirement: 收件箱分隔行与组合筛选
 
@@ -191,29 +194,26 @@ Spec: [spec.md](spec.md)
 #### Scenario: 新审核人看到既有事件
 
 - Test/check:
-  - [X] pandora_server/src/com/pandora/server/tests/integration/OrganizationTaskNotificationSqliteTest.java::sameDepartmentTeamChangeMovesOpenRequestReviewer
-  - [X] pandora_server/src/com/pandora/server/tests/NotificationTest/NotificationDeliveryMysqlTest.java::roleChangeBackfillsOpenRequestAndDerivedReadingFollowsEligibility
-  - [X] pandora_actions/test/field/notifications/notification_list_state_test.dart::请求刷新只显示当前集合并保留结果读态
-- Assertion scope: 真实组织变动为当前审核人补齐开放请求，列表/详情可处理且新关系未读；重复修正不增加行，不改变已有 delivered_at/read_at，结果历史关系保留。
-- Coverage note: 后端真实事务核对组织变动与关系补齐，前端请求刷新用例核对权威集合变化后的列表与读态。
-
+  - [X] pandora_actions/test/field/notifications/notification_handover_test.dart::新审核人看到既有事件
+  - [X] pandora_server/src/com/pandora/server/tests/NotificationTest/TaskHandoverNotificationMysqlTest.java::审核人变化沿用原交接请求
+- Assertion scope: 负责人未变时新审核人可见开放审核/验收/交接请求；负责人顺延时仅仍开放的内容审核/验收请求可补投，旧交接申请失效；新关系已读为空、处理状态按原事件真实展示，不重复条目或重置既有读态
+- Coverage note: 交接场景映射；本行核对范围见 Assertion scope。
 
 #### Scenario: 刷新不重置已读
 
 - Test/check:
   - [X] pandora_server/src/com/pandora/server/tests/NotificationTest/NotificationDeliveryMysqlTest.java::roleChangeBackfillsOpenRequestAndDerivedReadingFollowsEligibility
   - [X] pandora_server/src/com/pandora/server/tests/NotificationTest/NotificationDeliveryMysqlTest.java::refreshPreservesDeletionProcessingMetadataAndNonReviewerRead
-- Assertion scope: 修正后保留原 read_at、个人 deleted_at 和真实处理人/时间/结果；资格恢复仍不把已读改未读或复活个人删除。
-
+- Assertion scope: 本人读态、个人删除状态、共享处理人、处理时间与结果保持不变，不重新标为未读
+- Coverage note: 复用既有业务场景；本行核对范围见 Assertion scope。
 
 #### Scenario: 旧审核人移出列表
 
 - Test/check:
-  - [X] pandora_server/src/com/pandora/server/tests/integration/OrganizationTaskNotificationSqliteTest.java::sameDepartmentTeamChangeMovesOpenRequestReviewer
-  - [X] pandora_server/src/com/pandora/server/tests/NotificationTest/NotificationDeliveryMysqlTest.java::roleChangeBackfillsOpenRequestAndDerivedReadingFollowsEligibility
-  - [X] pandora_actions/test/field/notifications/notification_list_state_test.dart::请求刷新只显示当前集合并保留结果读态
-- Assertion scope: 旧审核人的开放请求从列表、未读及详情资格中排除，历史关系和读态保留；结果历史关系不重建或删除。
-
+  - [X] pandora_actions/test/field/notifications/notification_handover_test.dart::旧审核人移出列表
+  - [X] pandora_server/src/com/pandora/server/tests/NotificationTest/TaskHandoverNotificationMysqlTest.java::teamDisableRefreshesHandoverReviewer
+- Assertion scope: 该请求通知从当前列表、未读与处理入口移除，历史关系与已读时间仍保留，不伪造处理结果；其结果/评论通知若仍满足各自候选及查看权则保留
+- Coverage note: 交接场景映射；本行核对范围见 Assertion scope。
 
 #### Scenario: 普通顺延补齐当前请求
 
@@ -221,8 +221,9 @@ Spec: [spec.md](spec.md)
   - [X] pandora_server/src/com/pandora/server/tests/integration/OrganizationTaskNotificationSqliteTest.java::departureCrossDepartmentSuccessionUsesDepartmentLeader
   - [X] pandora_server/src/com/pandora/server/tests/NotificationTest/NotificationCorrectionServiceTest.java::taskLevelRefreshRebuildsOnlyOpenRequestRelations
   - [X] pandora_actions/test/field/notifications/notification_list_state_test.dart::请求刷新只显示当前集合并保留结果读态
-- Assertion scope: 跨部门顺延保留任务所属部门、原请求与轮次，由当前负责人解析唯一审核人，补齐开放请求关系；结果和历史关联事件不重建。
-
+  - [X] pandora_server/src/com/pandora/server/tests/TaskTest/TaskResponsibilityHandoverMysqlTest.java::自动修正后旧交接不能覆盖
+- Assertion scope: 列表按当前审核人显示仍开放的内容审核/验收请求；原负责人交接申请失效并退出列表与处理入口、不补投；已读与历史处理状态保留，旧负责人/旧审核人不出现处理入口
+- Coverage note: 复用既有业务场景；本行核对范围见 Assertion scope。
 
 #### Scenario: 归档不补投
 
@@ -230,4 +231,26 @@ Spec: [spec.md](spec.md)
   - [X] pandora_server/src/com/pandora/server/tests/integration/OrganizationTaskNotificationSqliteTest.java::departmentArchiveClearsOrdersWithoutNotificationRefresh
   - [X] pandora_server/src/com/pandora/server/tests/NotificationTest/NotificationCorrectionServiceTest.java::archivedTaskIsSkippedByTaskLevelRefresh
   - [X] pandora_actions/test/field/notifications/notification_list_state_test.dart::部门归档 后通知列表清除旧条目且详情拒绝访问
-- Assertion scope: 归档不新增事件或收件关系，修正不遍历该任务通知；普通列表排除，前端详情请求拒绝并清除正文、跳转和未读，不改写历史读态。
+- Assertion scope: 归档不新建事件或刷新收件关系；既有任务通知因普通 getter 不返回目标而从本次列表、未读与详情中排除，原通知关系与读态保留；管理员身份不使通知接口改用归档 getter
+- Coverage note: 复用既有业务场景；本行核对范围见 Assertion scope。
+
+### Requirement: 交接通知只处理对应申请
+
+#### Scenario: 接受和驳回走交接接口
+
+- Test/check:
+  - [X] pandora_actions/test/field/notifications/notification_handover_test.dart::接受和驳回走交接接口
+  - [X] pandora_actions/test/field/notifications/notification_handover_test.dart::交接请求进入详情且处理后当前集合和计数刷新
+  - [X] pandora_actions/test/field/notifications/notification_task_request_test.dart::交接通知不能触发任务内容审核
+  - [X] pandora_actions/test/field/task_detail/task_detail_handover_test.dart::当前审核人在任务详情处理交接
+- Assertion scope: 携带原申请及通知身份调用专用交接审核动作，防重复提交；刷新列表与计数，不调用任务内容审核或验收动作，通知详情没有一键审核
+- Coverage note: 交接场景映射；本行核对范围见 Assertion scope。
+
+#### Scenario: 失效条目不继续操作
+
+- Test/check:
+  - [X] pandora_actions/test/field/notifications/notification_handover_test.dart::失效条目不继续操作
+  - [X] pandora_actions/test/field/notifications/notification_task_request_test.dart::失效交接通知不恢复新申请的处理资格
+  - [X] pandora_actions/test/field/notifications/notification_handover_test.dart::停留期间交接失效时收束按钮并刷新集合计数
+- Assertion scope: 以后端处理结果收束旧入口并刷新，不重复处理或提前显示负责人已经更换
+- Coverage note: 交接场景映射；本行核对范围见 Assertion scope。

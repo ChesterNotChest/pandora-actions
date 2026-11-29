@@ -179,6 +179,14 @@ public class TaskHistoryOperations {
             // 来源身份在任何写入前验证，不能借另一个任务的版本恢复。
             var source=detail(actor,taskId,request.versionId());
             var old=source.snapshot();
+            writeLock.prepareTaskWrite(taskId, () -> {
+                Set<Long> affected = new TreeSet<>();
+                if (request.restoreAssignees()) {
+                    affected.addAll(taskRelations.findUserIdsByTaskId(taskId));
+                    old.assignees().forEach(p -> affected.add(p.id()));
+                }
+                return affected;
+            });
             var observed=versions.snapshot(taskId);
             Set<Long> userLocks=new TreeSet<>();
             // 关联替换还会触及历史已移除关系，必须覆盖该任务全部关系端点。

@@ -71,28 +71,33 @@ Spec: [spec.md](spec.md)
   - [X] pandora_actions/test/field/task_detail/task_detail_page_test.dart::当前负责人只读与操作边界
   - [X] pandora_actions/test/api_field/task_detail_api_test.dart::顺延后仅当前负责人获得维护入口且历史创建人保持不变
   - [X] pandora_actions/test/field/task_detail/task_detail_page_test.dart::名称、进度、详情、关联人、截止时间在场；不出现优先级/紧急程度/职称/百分比
-- Assertion scope: 显示所属部门、当前负责人与历史创建人，普通关联人单列；旁观者没有编辑和申请验收入口。
+- Assertion scope: 可见其名称、所属部门、当前负责人、进度、详情、关联人、截止时间，不出现优先级或紧急程度，部门与负责人不可编辑
+- Coverage note: 复用既有业务场景；本行核对范围见 Assertion scope。
 
 #### Scenario: 部门负责人经锚点打开非关联任务
 
 - Test/check:
   - [X] pandora_actions/test/field/task_detail/task_detail_page_test.dart::当前负责人只读与操作边界
   - [X] pandora_actions/test/api_field/task_detail_api_test.dart::顺延后仅当前负责人获得维护入口且历史创建人保持不变
-- Assertion scope: 服务端允许读取时展示详情；非当前负责人即使可查看也无维护入口。
+  - [X] pandora_server/src/com/pandora/server/tests/TaskTest/TaskPermissionTest.java::personAndDepartmentAnchorUnion
+- Assertion scope: 服务端按部门组织锚点允许读取，详情正常展示；不因可查看而出现编辑入口，编辑仍只对当前负责人
+- Coverage note: 复用既有业务场景；本行核对范围见 Assertion scope。
 
 #### Scenario: 时间精确到时分
 
 - Test/check:
   - [X] pandora_actions/test/field/task_detail/task_detail_time_and_limits_test.dart::全天任务详情只显示日期，已记录的完成时间仍显示完整时分
-- Assertion scope: 完成时间保留完整时分；起止时间保留读取值，全天任务只对起止隐藏时分。
+  - [X] pandora_actions/test/field/task_detail/task_detail_page_test.dart::名称、进度、详情、关联人、截止时间在场；不出现优先级/紧急程度/职称/百分比
+- Assertion scope: 开始与截止时间按 `YYYY.MM.DD 周X HH:mm` 显示到分钟，已完成任务的完成时间同样带时分
+- Coverage note: 复用既有业务场景；本行核对范围见 Assertion scope。
 
 #### Scenario: 全天任务不显示时分
 
 - Test/check:
   - [X] pandora_actions/test/field/task_detail/task_detail_page_test.dart::全天任务：详情只显示日期，编辑复用日期入口并保留标记
   - [X] pandora_actions/test/field/task_detail/task_detail_time_and_limits_test.dart::全天任务详情只显示日期，已记录的完成时间仍显示完整时分
-- Assertion scope: 第一例断言全天详情开始/截止只显示 `YYYY.MM.DD 周X`、不出现 `HH:mm`，编辑复用日粒度入口并保留 `allDay`；第二例断言已记录完成时间仍显示完整时分。
-- Coverage note: 这两条合起来覆盖“开始/截止无时分、完成时间保留时分”。
+- Assertion scope: 开始与截止只显示日期与星期，不出现 `HH:mm`；完成时间若已记录仍显示完整时分
+- Coverage note: 复用既有业务场景；本行核对范围见 Assertion scope。
 
 ### Requirement: 详情如实呈现状态与状态型进度
 
@@ -682,41 +687,6 @@ Spec: [spec.md](spec.md)
   - [X] pandora_actions/test/admin/organization/admin_organization_page_test.dart::归档树只读任务
 - Assertion scope: 归档详情不显示编辑、审核、验收等维护入口。
 
-### Requirement: 当前负责人展示与无人工转交
-
-#### Scenario: 展示当前负责人
-
-- Test/check:
-  - [X] pandora_actions/test/field/task_detail/task_detail_page_test.dart::当前负责人只读与操作边界
-  - [X] pandora_actions/test/api_field/task_detail_api_test.dart::顺延后仅当前负责人获得维护入口且历史创建人保持不变
-- Assertion scope: 负责人和创建人分别展示；历史创建记录不赋予维护资格。
-
-#### Scenario: 顺延后详情刷新
-
-- Test/check:
-  - [X] pandora_actions/test/api_field/task_detail_api_test.dart::顺延后仅当前负责人获得维护入口且历史创建人保持不变
-- Assertion scope: 重新读取当前负责人值并立即据此重算维护入口，不改历史创建人。
-
-#### Scenario: 无人工转交入口
-
-- Test/check:
-  - [X] pandora_actions/test/field/task_detail/task_detail_page_test.dart::当前负责人只读与操作边界
-  - [X] pandora_actions/test/api_field/task_detail_api_test.dart::顺延后仅当前负责人获得维护入口且历史创建人保持不变
-  - [X] pandora_actions/test/api_field/task_detail_api_test.dart::任务创建、编辑关联人全部走生成 DTO 请求体且没有删除请求
-- Assertion scope: 负责人只读，没有转交控件；内容和关联人写入使用既有独立端点。
-
-#### Scenario: 旧创建人无操作
-
-- Test/check:
-  - [X] pandora_actions/test/api_field/task_detail_api_test.dart::顺延后仅当前负责人获得维护入口且历史创建人保持不变
-- Assertion scope: 可查看的旧创建人不因历史身份获得编辑或申请验收入口。
-
-#### Scenario: 已完成负责人保持完成时值
-
-- Test/check:
-  - [X] pandora_actions/test/field/task_detail/task_detail_controller_test.dart::已完成任务保留读取的负责人且不发送维护请求
-- Assertion scope: 已完成负责人沿用服务端只读值，页面不发编辑或关系写入。
-
 ### Requirement: 身份双卡与标签动作紧凑布局
 
 #### Scenario: 身份卡位于关联人上方
@@ -736,3 +706,87 @@ Spec: [spec.md](spec.md)
 - Test/check:
   - [X] pandora_actions/test/field/task_detail/task_detail_page_test.dart::read-only task retains tags without action placeholders
 - Assertion scope: 只读身份及标签保留，编辑、验收、转交及标签写入均无入口，没有空操作区。
+
+### Requirement: 当前负责人只读展示与专用交接入口
+
+#### Scenario: 展示当前负责人
+
+- Test/check:
+  - [X] pandora_actions/test/field/task_detail/task_detail_page_test.dart::当前负责人只读与操作边界
+  - [X] pandora_actions/test/api_field/task_detail_api_test.dart::顺延后仅当前负责人获得维护入口且历史创建人保持不变
+- Assertion scope: 当前负责人作为只读字段展示，历史创建人若展示不获得任何操作资格
+- Coverage note: 复用既有业务场景；本行核对范围见 Assertion scope。
+
+#### Scenario: 顺延后详情刷新
+
+- Test/check:
+  - [X] pandora_actions/test/api_field/task_detail_api_test.dart::顺延后仅当前负责人获得维护入口且历史创建人保持不变
+- Assertion scope: 负责人显示服务端新值，旧负责人不因历史身份保留编辑入口，审核入口按其是否另具当前审核资格独立判定；没有独立删除入口，任务状态与历史不变
+- Coverage note: 复用既有业务场景；本行核对范围见 Assertion scope。
+
+#### Scenario: 无绕过审核的直接转交入口
+
+- Test/check:
+  - [X] pandora_actions/test/field/task_detail/task_detail_handover_test.dart::无绕过审核的直接转交入口
+  - [X] python scripts/ci/check_task_client_contract.py
+- Assertion scope: 不存在直接改写负责人的控件或接口调用；正常变更只经专用申请审核生效，自动顺延主要服务于负责人失效的数据修正
+- Coverage note: 交接场景映射；本行核对范围见 Assertion scope。
+
+#### Scenario: 旧创建人无操作
+
+- Test/check:
+  - [X] pandora_actions/test/api_field/task_detail_api_test.dart::顺延后仅当前负责人获得维护入口且历史创建人保持不变
+  - [X] pandora_server/src/com/pandora/server/tests/TaskTest/TaskResponsibilityHandoverMysqlTest.java::重复申请与重复处理
+- Assertion scope: 若服务端不授权查看则显示无权；即使通过当前组织锚点可查看，也不因历史创建身份出现编辑、重提、申请验收或独立删除动作；若其独立具备当前审核资格，审核/验收入口仍按该资格显示
+- Coverage note: 复用既有业务场景；本行核对范围见 Assertion scope。
+
+#### Scenario: 已完成负责人保持完成时值
+
+- Test/check:
+  - [X] pandora_actions/test/field/task_detail/task_detail_controller_test.dart::已完成任务保留读取的负责人且不发送维护请求
+- Assertion scope: 仍显示完成时负责人，页面只读；无权人员按既有权限被拒绝，不把保留负责人当作授权
+- Coverage note: 复用既有业务场景；本行核对范围见 Assertion scope。
+
+### Requirement: 当前负责人通过专用交接入口移交责任
+
+#### Scenario: 提交后仍显示原负责人
+
+- Test/check:
+  - [X] pandora_actions/test/field/task_detail/task_detail_handover_test.dart::提交后仍显示原负责人
+- Assertion scope: 负责人卡仍显示 A，申请入口位于该卡且待审时禁用重复申请；等待审核和目标 X 嵌入现有状态区域，无箭头或独立卡片；内容审核/验收状态不变，不本地赋予 X 权限
+- Coverage note: 交接场景映射；本行核对范围见 Assertion scope。
+
+#### Scenario: 拒绝后正常继续任务
+
+- Test/check:
+  - [X] pandora_actions/test/field/task_detail/task_detail_handover_test.dart::拒绝后正常继续任务
+- Assertion scope: 移除待交接提示，A 保持原维护资格和任务事实，不把任务展示为已驳回或增加交接失败状态
+- Coverage note: 交接场景映射；本行核对范围见 Assertion scope。
+
+#### Scenario: 通过后刷新权限与身份
+
+- Test/check:
+  - [X] pandora_actions/test/field/task_detail/task_detail_handover_test.dart::通过后刷新权限与身份
+  - [X] pandora_server/src/com/pandora/server/tests/TaskTest/TaskResponsibilityHandoverMysqlTest.java::审核通过才更换负责人
+- Assertion scope: 刷新身份和动作资格，A 只按仍保留的普通关联或组织锚点访问；无权时退出详情，不自动将 A 加为关联人
+- Coverage note: 交接场景映射；本行核对范围见 Assertion scope。
+
+#### Scenario: 只读任务和非法候选
+
+- Test/check:
+  - [X] pandora_actions/test/field/task_detail/task_detail_handover_test.dart::只读任务和非法候选
+  - [X] pandora_actions/test/field/task_detail/task_detail_handover_test.dart::交接查找与搜索始终限定任务部门，排除当前负责人
+  - [X] pandora_actions/test/field/task_detail/task_detail_handover_test.dart::快速重复点击只打开一个人员选择页
+  - [X] pandora_actions/test/field/task_detail/task_detail_handover_test.dart::窄屏下身份卡等高且交接按钮可用
+  - [X] pandora_actions/test/shared/people_lookup_api_repository_test.dart::组织归档和人员离职后刷新不复用旧目录
+  - [X] pandora_server/src/com/pandora/server/tests/TaskTest/TaskResponsibilityHandoverMysqlTest.java::交接目标必须属于任务部门
+- Assertion scope: 前者不显示申请交接入口；选择器仅列任务所属部门在职人员，目标失效时显示后端业务错误且不改变负责人；长姓名、窄屏和重复点击仍可正常完成选择和确认
+- Coverage note: 交接场景映射；本行核对范围见 Assertion scope。
+
+#### Scenario: 当前审核人在任务详情处理交接
+
+- Test/check:
+  - [X] pandora_actions/test/field/task_detail/task_detail_handover_test.dart::当前审核人在任务详情处理交接
+  - [X] pandora_actions/test/field/task_detail/task_detail_handover_test.dart::审核资格变化后提交被拒并收束交接入口
+- Assertion scope: 在既有任务详情展示 A、X 及绑定申请的交接审核区域，经确认后调用专用接受/驳回动作；不与任务内容审核/验收按钮混用，不因审核身份取得普通编辑权，失去当前资格时收束入口
+- Coverage note: 交接场景映射；本行核对范围见 Assertion scope。

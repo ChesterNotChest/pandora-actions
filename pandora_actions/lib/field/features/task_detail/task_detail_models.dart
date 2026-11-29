@@ -93,9 +93,11 @@ class TaskDetailView {
     this.completedAt,
     this.tagColorHex,
     this.allDay = false,
+    this.handover,
   });
 
   final String id;
+  final TaskHandover? handover;
   final String? tagColorHex;
   final String name;
 
@@ -196,6 +198,8 @@ class TaskDetailView {
     List<TaskPerson>? assignees,
     TaskViewerRole? viewerRole,
     bool? allDay,
+    TaskHandover? handover,
+    bool clearHandover = false,
   }) {
     return TaskDetailView(
       id: id ?? this.id,
@@ -212,6 +216,7 @@ class TaskDetailView {
       viewerRole: viewerRole ?? this.viewerRole,
       tagColorHex: tagColorHex,
       allDay: allDay ?? this.allDay,
+      handover: clearHandover ? null : (handover ?? this.handover),
     );
   }
 
@@ -231,6 +236,7 @@ class TaskDetailView {
           other.departmentId == departmentId &&
           listEquals(other.assignees, assignees) &&
           other.viewerRole == viewerRole &&
+          other.handover == handover &&
           other.tagColorHex == tagColorHex &&
           other.allDay == allDay;
 
@@ -248,12 +254,35 @@ class TaskDetailView {
     departmentId,
     Object.hashAll(assignees),
     viewerRole,
+    handover,
     tagColorHex,
     allDay,
   );
 
   @override
   String toString() => 'TaskDetailView($id, $name, ${status.name})';
+}
+
+/// 当前有效的待审交接；资格由服务端按当前组织事实计算。
+@immutable
+class TaskHandover {
+  const TaskHandover({
+    required this.id,
+    required this.target,
+    required this.reviewEligible,
+  });
+  final int id;
+  final TaskPerson target;
+  final bool reviewEligible;
+
+  @override
+  bool operator ==(Object other) =>
+      other is TaskHandover &&
+      other.id == id &&
+      other.target == target &&
+      other.reviewEligible == reviewEligible;
+  @override
+  int get hashCode => Object.hash(id, target, reviewEligible);
 }
 
 /// 编辑草稿里可校验的字段。

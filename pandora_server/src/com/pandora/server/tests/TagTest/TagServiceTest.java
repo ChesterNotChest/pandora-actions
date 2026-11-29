@@ -261,6 +261,11 @@ public class TagServiceTest {
 
         fixture.service.review(TaskFixture.队长, taskId, com.pandora.server.requests.TaskReviewRequest.ReviewDecision.ACCEPT);
         fixture.service.terminate(TaskFixture.员工, taskId);
+        assertEquals("STATE_CONFLICT", assertThrows(BusinessException.class, () ->
+                subject.mark(actor(TaskFixture.员工, Role.EMPLOYEE), TargetType.TASK,
+                        taskId, 9L, false)).code());
+        assertEquals(1, taskTagTargets.relations().size(), "待验收不得变更标签");
+        assertFalse(taskTagTargets.relations().get(0).isDisabled());
         fixture.service.review(TaskFixture.队长, taskId, com.pandora.server.requests.TaskReviewRequest.ReviewDecision.ACCEPT);
         assertEquals("STATE_CONFLICT", assertThrows(BusinessException.class, () ->
                 subject.mark(actor(TaskFixture.员工, Role.EMPLOYEE), TargetType.TASK,

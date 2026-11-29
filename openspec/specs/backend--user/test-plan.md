@@ -274,17 +274,19 @@ Spec: [spec.md](spec.md)
 #### Scenario: 离职一次清理全部引用
 
 - Test/check:
-  - [x] pandora_server/src/com/pandora/server/tests/UserDepartmentTest/OrganizationPersonnelContractTest.java::userLifecycle
-- Assertion scope: 离职保留部门/team、清团队槽并失效；复职两个字段为空、角色员工，两个动作均撤销会话
-- Coverage note: A本地覆盖仅限上述 Assertion scope，未列明的本地断言仍待补；跨模块联合验收还需检查：其状态为 `DISABLED`、负责人槽全部为空、会话撤销；任务关联与通知历史保留，用户归属字段保留，受影响任务按当前事实顺延。
+  - [X] pandora_server/src/com/pandora/server/tests/integration/TaskHandoverPersonnelMysqlTest.java::离职一次清理全部引用
+- Assertion scope: 其状态为 `DISABLED`、负责人槽全部为空、会话撤销；任务关联与通知历史保留，用户归属字段保留，受影响任务按当前事实顺延
+- Coverage note: 交接场景映射；本行核对范围见 Assertion scope。
 
 #### Scenario: 中途失败整体回滚
 
 - Test/check:
-  - [x] pandora_server/src/com/pandora/server/tests/UserDepartmentTest/OrganizationPersonnelSqliteTest.java::repairFailureRollsBackAffiliationAndSlot
-  - [x] pandora_server/src/com/pandora/server/tests/UserDepartmentTest/OrganizationPersonnelSqliteTest.java::databaseFailureRollsBackArchiveAndLeaderSlots
-- Assertion scope: 真实事务中C失败后用户团队/角色和团队负责人槽回滚；数据库trigger中止团队停用时部门状态、用户team及负责人槽均回滚
-- Coverage note: A本地覆盖仅限上述 Assertion scope，未列明的本地断言仍待补；跨模块联合验收还需检查：事务回滚，用户仍为办理前状态，负责人引用、归属字段、任务与通知全部保持办理前值。
+  - [X] pandora_server/src/com/pandora/server/tests/UserDepartmentTest/OrganizationPersonnelSqliteTest.java::repairFailureRollsBackAffiliationAndSlot
+  - [X] pandora_server/src/com/pandora/server/tests/UserDepartmentTest/OrganizationPersonnelSqliteTest.java::databaseFailureRollsBackArchiveAndLeaderSlots
+  - [X] pandora_server/src/com/pandora/server/tests/UserDepartmentTest/OrganizationPersonnelSqliteTest.java::disableFailureRollsBackStatusAndLeader
+  - [X] pandora_server/src/com/pandora/server/tests/UserDepartmentTest/OrganizationPersonnelSqliteTest.java::sessionFailureRollsBackDeparture
+- Assertion scope: 事务回滚，用户仍为办理前状态，负责人引用、归属字段、任务与通知全部保持办理前值
+- Coverage note: 复用既有业务场景；本行核对范围见 Assertion scope。
 
 ### Requirement: 离职按关系类型清理部门与团队引用
 
@@ -308,16 +310,17 @@ Spec: [spec.md](spec.md)
 #### Scenario: 无需人工改派
 
 - Test/check:
-  - [x] pandora_server/src/com/pandora/server/tests/UserDepartmentTest/OrganizationPersonnelContractTest.java::userLifecycle
-- Assertion scope: 离职保留部门/team、清团队槽并失效；复职两个字段为空、角色员工，两个动作均撤销会话
-- Coverage note: A本地覆盖仅限上述 Assertion scope，未列明的本地断言仍待补；跨模块联合验收还需检查：离职直接成功并清空该负责人槽，不要求先改派；受影响任务按部门负责人/创始人顺序顺延。
+  - [X] pandora_server/src/com/pandora/server/tests/integration/TaskHandoverPersonnelMysqlTest.java::无需人工改派
+- Assertion scope: 检查通过后离职成功并清空该组织负责人槽，不要求先补任组织岗位；保留后置修正，系统顺延主要用于失效责任的数据修复，不用顺延替代任务交接放行离职
+- Coverage note: 交接场景映射；本行核对范围见 Assertion scope。
 
 #### Scenario: 重复离职幂等清理遗留引用
 
 - Test/check:
-  - [x] pandora_server/src/com/pandora/server/tests/UserDepartmentTest/OrganizationPersonnelContractTest.java::userLifecycleRepeatedDisableClearsResidualSlot
-- Assertion scope: 重复离职会清遗留部门槽并调用一次C
-- Coverage note: A本地覆盖仅限上述 Assertion scope，未列明的本地断言仍待补；跨模块联合验收还需检查：再次清理成功且不报冲突；已失效归属不被复活，不产生重复有效关系或重复审核轮次。
+  - [X] pandora_server/src/com/pandora/server/tests/UserDepartmentTest/OrganizationPersonnelContractTest.java::userLifecycleRepeatedDisableClearsResidualSlot
+  - [X] pandora_server/src/com/pandora/server/tests/integration/TaskHandoverPersonnelMysqlTest.java::离职一次清理全部引用
+- Assertion scope: 再次清理成功且不报冲突；已失效归属不被复活，不产生重复有效关系或重复审核轮次
+- Coverage note: 复用既有业务场景；本行核对范围见 Assertion scope。
 
 ### Requirement: 组织新增成员与任命先锁目标用户
 
@@ -1910,3 +1913,59 @@ Spec: [spec.md](spec.md)
   - [x] pandora_server/src/com/pandora/server/tests/UserDepartmentTest/OrganizationPersonnelContractTest.java::repairStillChecksEffectiveSourceAndTarget
 - Assertion scope: 源码断言失效团队显式重分配并同步部门、释放旧负责人槽、派生员工；有效部门来源不可越权，目标无效仍拒绝
 - Coverage note: 上述定位只覆盖列明的组织事实、投影和替身修正调用；跨B/C的真实资源事务仍待联合验收，不把本地回滚测试替代联合验收。
+
+### Requirement: 负责未结任务时拦截人事变动
+
+#### Scenario: 未结任务阻止离职
+
+- Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/integration/TaskHandoverPersonnelMysqlTest.java::未结任务阻止离职
+- Assertion scope: 返回 STATE_CONFLICT 并提示先交接，人员仍在职，组织归属、负责人槽、会话、任务、版本和通知不变
+- Coverage note: 交接场景映射；本行核对范围见 Assertion scope。
+
+#### Scenario: 所有实际改变部门的人工入口统一拦截
+
+- Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/integration/TaskHandoverPersonnelMysqlTest.java::所有实际改变部门的人工入口统一拦截
+- Assertion scope: 均由同一规则拒绝，不先清原槽、不先改角色或部门，也不先顺延任务来放行命令
+- Coverage note: 交接场景映射；本行核对范围见 Assertion scope。
+
+#### Scenario: 交接待审或驳回仍不能离开
+
+- Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/integration/TaskHandoverPersonnelMysqlTest.java::交接待审或驳回仍不能离开
+- Assertion scope: 仍以 A 为当前负责人检查并拒绝；只有全部阻碍任务已交接通过、完成或归档后才能继续
+- Coverage note: 交接场景映射；本行核对范围见 Assertion scope。
+
+#### Scenario: 完成归档和同部门变动不误拦截
+
+- Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/integration/TaskHandoverPersonnelMysqlTest.java::完成归档和同部门变动不误拦截
+  - [X] pandora_server/src/com/pandora/server/tests/integration/TaskHandoverPersonnelMysqlTest.java::归档任务不阻碍转入新部门
+  - [X] pandora_server/src/com/pandora/server/tests/integration/TaskPersonnelBusinessPathsMysqlTest.java::sameDepartmentTeamChangeKeepsResponsibleAndHistoryRecipients
+- Assertion scope: 本条不阻止操作，继续既有授权与组织校验；已完成负责人不改，归档任务不进入修正，同部门变化仍重算审核资格
+- Coverage note: 交接场景映射；本行核对范围见 Assertion scope。
+
+#### Scenario: 交接完成后按新负责人检查
+
+- Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/integration/TaskHandoverPersonnelMysqlTest.java::交接完成后按新负责人检查
+- Assertion scope: A 通过本条检查，X 成为后续检查对象；存在其他未交接任务时 A 仍被拒绝
+- Coverage note: 交接场景映射；本行核对范围见 Assertion scope。
+
+#### Scenario: 检查与新增责任并发
+
+- Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/integration/TaskHandoverPersonnelMysqlTest.java::检查与新增责任并发
+  - [X] pandora_server/src/com/pandora/server/tests/integration/TaskPersonnelBusinessPathsMysqlTest.java::concurrentCreationAndDepartureCannotLeaveInvalidResponsibility
+  - [X] pandora_server/src/com/pandora/server/tests/integration/TaskPersonnelBusinessPathsMysqlTest.java::concurrentHandoverApprovalAndDeparture
+  - [X] pandora_server/src/com/pandora/server/tests/TaskTest/TaskResponsibilityHandoverMysqlTest.java::修正与接任人离职并发不遗留无效负责人
+- Assertion scope: 按统一锁序和锁后事实串行决定，不能同时成功为已离职或已调离人员留下新的非法负责人事实；失败者整单回滚
+- Coverage note: 交接场景映射；本行核对范围见 Assertion scope。
+
+#### Scenario: 复职不取回历史责任
+
+- Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/integration/TaskHandoverPersonnelMysqlTest.java::复职不取回历史责任
+- Assertion scope: 仍按既有规则清空归属回总候选池且保留密码，不套用在职人员调动前的拦截；不取回旧任务，异常遗留责任在同一事务走现有修正，失败整体回滚
+- Coverage note: 交接场景映射；本行核对范围见 Assertion scope。

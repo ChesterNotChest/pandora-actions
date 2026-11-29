@@ -22,7 +22,7 @@ import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-/** V53 的真实 MySQL 迁移：旧列退役、新列可空、旧测试引用不复制。 */
+/** V55 的真实 MySQL 迁移：旧列退役、新列可空、旧测试引用不复制。 */
 @EnabledIfEnvironmentVariable(named = "PANDORA_MYSQL_TEST", matches = "true")
 public class AvatarObjectKeyMigrationMysqlTest {
 
@@ -61,7 +61,7 @@ public class AvatarObjectKeyMigrationMysqlTest {
         withSchema((schema, url, user, password) -> {
             migrateTo(url, user, password, "48");
             preflight(schema);
-            migrateTo(url, user, password, "52");
+            migrateTo(url, user, password, "54");
             try (Connection connection = DriverManager.getConnection(url, user, password)) {
                 execute(connection,
                         "insert into app_user(user_id,username,password_hash,real_name,"
@@ -78,7 +78,7 @@ public class AvatarObjectKeyMigrationMysqlTest {
             migrateAll(url, user, password);
             try (Connection connection = DriverManager.getConnection(url, user, password)) {
                 assertEquals(1, count(connection,
-                        "select count(*) from flyway_schema_history where version='53' and success=1"));
+                        "select count(*) from flyway_schema_history where version='55' and success=1"));
                 assertEquals(0, count(connection,
                         "select count(*) from information_schema.columns "
                                 + "where table_schema=? and table_name='app_user' "
@@ -145,7 +145,7 @@ public class AvatarObjectKeyMigrationMysqlTest {
 
     private static void migrateAll(String url, String user, String password) {
         Flyway.configure().dataSource(url, user, password)
-                .locations("classpath:db/migration").target("53").load().migrate();
+                .locations("classpath:db/migration").load().migrate();
     }
 
     private static void migrateTo(String url, String user, String password, String target) {

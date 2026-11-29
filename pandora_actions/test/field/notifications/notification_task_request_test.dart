@@ -15,6 +15,51 @@ import '../task_detail/fakes.dart' show FakeAssigneeDirectory, buildView;
 /// - 旧请求遇到新轮次时不提交新轮次，刷新后移除审核动作；
 /// - 并发冲突不伪造本人成功，刷新显示真实处理人，且不替其他收件人标记已读。
 void main() {
+  testWidgets('失效交接通知不恢复新申请的处理资格', (tester) async {
+    final notices = _NotificationRepo(
+      _notice(
+        event: 'TASK_HANDOVER_REQUESTED',
+        canProcess: false,
+        resolution: 'SUPERSEDED',
+      ),
+    );
+    final tasks = _TaskRepo(
+      view:
+          buildView(
+            id: '71',
+            status: TaskStatus.ongoing,
+            viewerRole: TaskViewerRole.other,
+          ).copyWith(
+            handover: const TaskHandover(
+              id: 999,
+              target: TaskPerson(id: '2', name: '新负责人'),
+              reviewEligible: true,
+            ),
+          ),
+    );
+    await _pumpPage(tester, notices: notices, tasks: tasks);
+    expect(find.text('同意交接'), findsNothing);
+    expect(find.text('驳回交接'), findsNothing);
+    expect(tasks.reviewCalls, isEmpty);
+  });
+  testWidgets('交接通知不能触发任务内容审核', (tester) async {
+    final notices = _NotificationRepo(
+      _notice(event: 'TASK_HANDOVER_REQUESTED', canProcess: true),
+    );
+    final tasks = _TaskRepo(
+      view: buildView(
+        id: '71',
+        name: '待审核任务',
+        status: TaskStatus.pendingReview,
+        viewerRole: TaskViewerRole.strictSuperior,
+      ),
+    );
+    await _pumpPage(tester, notices: notices, tasks: tasks);
+    expect(find.text('接受'), findsNothing);
+    expect(find.text('驳回'), findsNothing);
+    expect(tasks.reviewCalls, isEmpty);
+  });
+
   testWidgets('从当前审核请求同意时绑定原请求轮次并展示真实处理结果', (tester) async {
     final notices = _NotificationRepo(
       _notice(canProcess: true, resolution: 'OPEN', requestId: 88),

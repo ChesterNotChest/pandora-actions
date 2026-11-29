@@ -209,36 +209,6 @@ Spec: [spec.md](spec.md)
 - Assertion scope: 隔离库V1至48→预检→49；无V50或残留task.disabled在DROP前阻断；部分DROP恢复、重复迁移后两旧表和临时状态表不存在
 - Coverage note: A剩余验收预期（当前定位未证明完整覆盖）：保持应用关闭，预检按持久化导出审计、裁决与 Flyway 阶段识别已完成步骤，校验剩余事实并幂等续跑未完成的前向步骤；不要求重建已删除旧表、不重复导出审计、不恢复旧代码或双读双写，全部目标校验通过后才开放；仅 Assertion scope 中列明的断言有对应源码，其余为待补覆盖。
 
-### Requirement: 任务归属字段非空且单值
-
-#### Scenario: 任务当前归属非空
-
-- Test/check:
-  - [X] pandora_server/src/com/pandora/server/tests/TaskTest/TaskSchemaContractTest.java::nonNullOwnershipAndMigrationCheck
-- Assertion scope: 计划断言：其 `department_id` 与 `responsible_user_id` 均非空且引用真实记录，不出现无部门或无负责人任务
-
-#### Scenario: 负责人只由系统顺延改写
-
-- Test/check:
-  - [X] pandora_server/src/com/pandora/server/tests/TaskTest/TaskSchemaContractTest.java::taskOwnershipColumnsAndResponsibleDefaults
-  - [X] pandora_server/src/com/pandora/server/tests/TaskTest/TaskWriteValidationHttpTest.java::legacyOwnerAndDepartmentFieldsRejected
-  - [X] pandora_server/src/com/pandora/server/tests/TaskTest/TaskWriteValidationHttpTest.java::readOnlyDepartmentAndResponsible
-  - [X] pandora_server/src/com/pandora/server/tests/TaskTest/TaskWriteValidationHttpTest.java::resubmitRejectsLegacyOwnerAndDepartmentFields
-  - [X] pandora_server/src/com/pandora/server/tests/TaskTest/TaskWriteValidationHttpTest.java::reviewRejectsLegacyOwnerAndDepartmentFields
-  - [X] pandora_server/src/com/pandora/server/tests/TaskTest/TaskWriteValidationHttpTest.java::assigneesRejectLegacyOwnerAndDepartmentFields
-  - [X] pandora_server/src/com/pandora/server/tests/TagTest/TagControllerHttpTest.java::addRejectsUnexpectedJsonBodyWithoutServiceWrite
-  - [X] pandora_server/src/com/pandora/server/tests/TagTest/TagControllerHttpTest.java::removeRejectsUnexpectedJsonBodyWithoutServiceWrite
-  - [X] pandora_server/src/com/pandora/server/tests/TaskHistoryTest/TaskHistoryMysqlTest.java::responsibleSuccessionAppendsExactlyOneVersion
-- Assertion scope: 计划断言：整单返回 400 `VALIDATION_FAILED`，其它字段也不写入；负责人只在创建初始或未完成且未归档的系统顺延事务中写入，已完成不可改写，任务版本不得被当作当前负责人来源
-
-#### Scenario: 历史版本不约束当前事实
-
-- Test/check:
-  - [X] pandora_server/src/com/pandora/server/tests/TaskHistoryTest/TaskHistoryMysqlTest.java::restoreOldUnknownOwnershipKeepsCurrentDepartmentAndResponsible
-  - [X] pandora_server/src/com/pandora/server/tests/TaskHistoryTest/TaskHistoryMysqlTest.java::restoreRequiresAdminAndCurrentResponsibleWhileArchiveUsesDedicatedReadOnlyRoute
-  - [X] pandora_server/src/com/pandora/server/tests/TaskHistoryTest/TaskHistoryMysqlTest.java::versionChainCoversCreateEditReviewAndResubmitThroughAuditRecorder
-- Assertion scope: 计划断言：版本中的空部门/负责人或缺字段只作历史审计，不被应用到当前任务，也不通过读取触发顺延
-
 ### Requirement: 目标 schema 与契约启动校验
 
 #### Scenario: 任务删除列不属于目标 schema
@@ -302,13 +272,69 @@ Spec: [spec.md](spec.md)
 #### Scenario: 资格失效保留历史
 
 - Test/check:
-  - [x] pandora_server/src/com/pandora/server/tests/NotificationTest/NotificationDeliveryMysqlTest.java::roleChangeBackfillsOpenRequestAndDerivedReadingFollowsEligibility（读态保留断言）
-  - [x] pandora_server/src/com/pandora/server/tests/NotificationTest/NotificationMigrationMysqlTest.java::notificationEligibilityDerivationAddsNoColumnOrMigration
-- Assertion scope: 历史关系、readAt 与个人 deletedAt 不变，当前请求按资源权限或事件细筛排除该关系，不另写资格字段；无 V5x 加列迁移。
+  - [X] pandora_server/src/com/pandora/server/tests/NotificationTest/NotificationDeliveryMysqlTest.java::roleChangeBackfillsOpenRequestAndDerivedReadingFollowsEligibility
+  - [X] pandora_server/src/com/pandora/server/tests/NotificationTest/NotificationMigrationMysqlTest.java::notificationEligibilityDerivationAddsNoColumnOrMigration
+- Assertion scope: 其历史关系、`readAt` 与个人 `deletedAt` 不变，当前请求按资源权限或事件细筛排除该关系，不另写资格字段
+- Coverage note: 复用既有业务场景；本行核对范围见 Assertion scope。
 
 #### Scenario: 资格恢复不复活个人删除
 
 - Test/check:
-  - [x] pandora_server/src/com/pandora/server/tests/NotificationTest/NotificationCorrectionServiceTest.java::personallyDeletedRelationIsNotRevived
-  - [x] pandora_server/src/com/pandora/server/tests/NotificationTest/NotificationCorrectionServiceTest.java::departedUserIsSkippedEntirely
-- Assertion scope: 个人 deletedAt 保留，该关系不重新进入当前可见集合；不得清空删除时间或另插重复关系绕过个人删除；不在职者不建立关系。
+  - [X] pandora_server/src/com/pandora/server/tests/NotificationTest/NotificationCorrectionServiceTest.java::personallyDeletedRelationIsNotRevived
+  - [X] pandora_server/src/com/pandora/server/tests/NotificationTest/NotificationCorrectionServiceTest.java::departedUserIsSkippedEntirely
+  - [X] pandora_server/src/com/pandora/server/tests/NotificationTest/TaskHandoverNotificationMysqlTest.java::审核人变化沿用原交接请求
+- Assertion scope: 个人 `deletedAt` 保留，该关系不重新进入当前可见集合；不得清空删除时间或另插重复关系绕过个人删除
+- Coverage note: 复用既有业务场景；本行核对范围见 Assertion scope。
+
+### Requirement: 任务单值归属及负责人合法写入
+
+#### Scenario: 任务当前归属非空
+
+- Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/TaskTest/TaskSchemaContractTest.java::nonNullOwnershipAndMigrationCheck
+- Assertion scope: 其 `department_id` 与 `responsible_user_id` 均非空且引用真实记录，不出现无部门或无负责人任务
+- Coverage note: 复用既有业务场景；本行核对范围见 Assertion scope。
+
+#### Scenario: 负责人只经合法责任变更写入
+
+- Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/TaskTest/TaskResponsibilityHandoverMysqlTest.java::编辑不能改部门或负责人
+  - [X] pandora_server/src/com/pandora/server/tests/TaskTest/TaskResponsibilityHandoverMysqlTest.java::已完成或归档禁止交接
+  - [X] pandora_server/src/com/pandora/server/tests/TaskTest/TaskResponsibilityHandoverMysqlTest.java::自动修正后旧交接不能覆盖
+  - [X] pandora_server/src/com/pandora/server/tests/TaskHistoryTest/TaskHandoverHistoryMysqlTest.java::恢复旧版本不恢复旧责任
+- Assertion scope: 整单返回 400 `VALIDATION_FAILED`，其它字段也不写入；负责人只在创建初始或未完成且未归档的交接审核通过/系统顺延事务中写入，已完成不可改写，任务版本不得被当作当前负责人来源
+- Coverage note: 交接场景映射；本行核对范围见 Assertion scope。
+
+#### Scenario: 历史版本不约束当前事实
+
+- Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/TaskHistoryTest/TaskHistoryMysqlTest.java::restoreOldUnknownOwnershipKeepsCurrentDepartmentAndResponsible
+  - [X] pandora_server/src/com/pandora/server/tests/TaskHistoryTest/TaskHistoryMysqlTest.java::restoreRequiresAdminAndCurrentResponsibleWhileArchiveUsesDedicatedReadOnlyRoute
+  - [X] pandora_server/src/com/pandora/server/tests/TaskHistoryTest/TaskHistoryMysqlTest.java::versionChainCoversCreateEditReviewAndResubmitThroughAuditRecorder
+- Assertion scope: 版本中的空部门/负责人或缺字段只作历史审计，不被应用到当前任务，也不通过读取触发顺延
+- Coverage note: 复用既有业务场景；本行核对范围见 Assertion scope。
+
+### Requirement: 交接申请保存事实且不物化资格
+
+#### Scenario: 待审事实独立于任务
+
+- Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/TaskTest/TaskResponsibilityHandoverMysqlTest.java::申请待审不转移责任
+- Assertion scope: 保存 A、X 和申请身份，任务负责人仍为 A，任务状态与审核轮次不被申请状态替代
+- Coverage note: 交接场景映射；本行核对范围见 Assertion scope。
+
+#### Scenario: 结案保留事实但不展示待办
+
+- Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/TaskTest/TaskResponsibilityHandoverMysqlTest.java::审核未通过相当于没有申请
+  - [X] pandora_server/src/com/pandora/server/tests/TaskTest/TaskResponsibilityHandoverMysqlTest.java::审核通过才更换负责人
+  - [X] pandora_server/src/com/pandora/server/tests/TaskTest/TaskResponsibilityHandoverMysqlTest.java::重复申请与重复处理
+- Assertion scope: 后台记录真实处理事实，任务详情不再返回该项为待审；不持久化另一份当前权限或可离职布尔值
+- Coverage note: 交接场景映射；本行核对范围见 Assertion scope。
+
+#### Scenario: 新增结构不回填业务
+
+- Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/TaskTest/TaskHandoverSchemaMysqlTest.java::新增结构不回填业务
+- Assertion scope: 原任务、负责人、版本、通知关系及组织数据不变，新申请集合为空，不补造历史申请
+- Coverage note: 交接场景映射；本行核对范围见 Assertion scope。

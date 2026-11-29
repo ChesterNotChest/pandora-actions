@@ -47,8 +47,13 @@ public record TaskDetailResponse(
          * 客户端据此隐藏时分。存储中的原始时刻不受影响。
          */
         boolean allDay,
-        boolean reviewEligible
+        boolean reviewEligible,
+        HandoverView handoverRequest
 ) {
+    public record HandoverView(long id, long targetResponsibleUserId, boolean reviewEligible) {}
+    public TaskDetailResponse(long id, String name, String detail, TaskStatus status, long creatorId, Integer departmentId, long responsibleUserId, Instant startTime, Instant endTime, Instant completedTime, Instant createdTime, List<Long> assigneeIds, List<TagView> tags, boolean allDay, boolean reviewEligible) {
+        this(id, name, detail, status, creatorId, departmentId, responsibleUserId, startTime, endTime, completedTime, createdTime, assigneeIds, tags, allDay, reviewEligible, null);
+    }
     public TaskDetailResponse(long id, String name, String detail, TaskStatus status,
                               long creatorId, Integer departmentId, long responsibleUserId,
                               Instant startTime, Instant endTime, Instant completedTime,

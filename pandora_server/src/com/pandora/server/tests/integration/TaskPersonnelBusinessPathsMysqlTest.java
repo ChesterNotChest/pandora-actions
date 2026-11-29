@@ -87,17 +87,19 @@ public class TaskPersonnelBusinessPathsMysqlTest {
         properties.add("spring.datasource.password", () -> System.getenv().getOrDefault("DB_PASSWORD", ""));
     }
 
-    @Autowired MockMvc mvc;
-    @Autowired ObjectMapper json;
-    @Autowired JdbcTemplate jdbc;
+    @Autowired protected MockMvc mvc;
+    @Autowired protected ObjectMapper json;
+    @Autowired protected JdbcTemplate jdbc;
     @Autowired UserRepository users;
-    @Autowired PlatformTransactionManager transactions;
+    @Autowired protected PlatformTransactionManager transactions;
+    @Autowired com.pandora.server.services.NotificationModule.OrganizationResourceRepairPort repair;
+    @Autowired com.pandora.server.repositories.UserDepartmentRepository.OrganizationWriteGuardRepository organizationGuard;
 
     private long rootId;
     private long founderId;
     private String rootPassword;
     private String founderPassword;
-    private String admin;
+    protected String admin;
     private String founder;
     private String suffix;
     private final Map<Long, String> tokens = new LinkedHashMap<>();
@@ -152,6 +154,7 @@ public class TaskPersonnelBusinessPathsMysqlTest {
                     + taskPlaceholders + "))", taskIds.toArray());
             jdbc.update("delete from notification where target_type='TASK' and target_id in ("
                     + taskPlaceholders + ")", taskIds.toArray());
+            jdbc.update("delete from task_handover_request where task_id in (" + taskPlaceholders + ")", taskIds.toArray());
             jdbc.update("delete from task_user where task_id in (" + taskPlaceholders + ")", taskIds.toArray());
             jdbc.update("delete from task_version where task_id in (" + taskPlaceholders + ")", taskIds.toArray());
             jdbc.update("delete from comment where target_type='TASK' and target_id in ("
@@ -185,6 +188,128 @@ public class TaskPersonnelBusinessPathsMysqlTest {
     // ── 第一批：创建待审、离职、跨部门、换组、出组、回池、任免审核人 ──
 
     @Test
+    @DisplayName("MySQL：创建责任与离职并发不能同时成功")
+    void concurrentCreationAndDepartureCannotLeaveInvalidResponsibility() throws Exception {
+        beginTest();
+        World w = world(true);
+        String employeeToken = token(w.employee());
+        Map<String, Object> body = Map.of("name", taskName("create-depart-race"),
+                "detail", "并发", "startTime", "2026-12-01T09:00:00+08:00",
+                "endTime", "2026-12-02T18:00:00+08:00", "assigneeUserIds", List.of(w.employee().id()));
+        var start = new java.util.concurrent.CountDownLatch(1);
+        var pool = java.util.concurrent.Executors.newFixedThreadPool(2);
+        try {
+            var create = pool.submit(() -> {
+                start.await();
+                return mvc.perform(post("/api/tasks").header("Authorization", employeeToken)
+                        .contentType(MediaType.APPLICATION_JSON).content(json.writeValueAsString(body)))
+                        .andReturn().getResponse().getStatus();
+            });
+            var depart = pool.submit(() -> {
+                start.await();
+                return mvc.perform(post("/api/users/" + w.employee().id() + "/disable")
+                        .header("Authorization", admin)).andReturn().getResponse().getStatus();
+            });
+            start.countDown();
+            int created = create.get(30, java.util.concurrent.TimeUnit.SECONDS);
+            int departed = depart.get(30, java.util.concurrent.TimeUnit.SECONDS);
+            assertThat(created >= 200 && created < 300 && departed >= 200 && departed < 300).isFalse();
+            assertThat((created >= 200 && created < 300) || (departed >= 200 && departed < 300)).isTrue();
+            long illegal = jdbc.queryForObject("SELECT COUNT(*) FROM task t JOIN app_user u ON u.user_id=t.responsible_user_id "
+                    + "WHERE u.user_id=? AND u.status='DISABLED' AND t.status<>'CLOSED'", Long.class, w.employee().id());
+            assertThat(illegal).isZero();
+        } finally {
+            pool.shutdownNow();
+        }
+    }
+
+    @Test
+    @DisplayName("MySQL：交接批准与离职并发保持责任和人员状态一致")
+    void concurrentHandoverApprovalAndDeparture() throws Exception {
+        beginTest();
+        World w = world(true);
+        long taskId = createTask(w.employee(), "handover-depart-race", List.of(w.employee().id()));
+        String path = "/api/tasks/" + taskId + "/handover-requests";
+        JsonNode submitted = ok(post(path).header("Authorization", token(w.employee())),
+                Map.of("targetResponsibleUserId", w.head().id(), "idempotencyKey", "race-" + suffix));
+        long id = submitted.path("handoverRequest").path("id").asLong();
+        long beforeVersions = jdbc.queryForObject("select count(*) from task_version where task_id=?", Long.class, taskId);
+        String reviewerToken = token(w.lead());
+        var start = new java.util.concurrent.CountDownLatch(1);
+        var pool = java.util.concurrent.Executors.newFixedThreadPool(2);
+        try {
+            var approval = pool.submit(() -> {
+                start.await();
+                return mvc.perform(post(path + "/" + id + "/review").header("Authorization", reviewerToken)
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"decision\":\"ACCEPT\"}"))
+                        .andReturn().getResponse().getStatus();
+            });
+            var departure = pool.submit(() -> {
+                start.await();
+                return mvc.perform(post("/api/users/" + w.employee().id() + "/disable")
+                        .header("Authorization", admin)).andReturn().getResponse().getStatus();
+            });
+            start.countDown();
+            assertThat(approval.get(30, java.util.concurrent.TimeUnit.SECONDS)).isEqualTo(200);
+            assertThat(departure.get(30, java.util.concurrent.TimeUnit.SECONDS)).isIn(200, 409);
+            assertThat(taskDetail(taskId, admin).path("responsibleUserId").asLong()).isEqualTo(w.head().id());
+            assertThat(jdbc.queryForObject("select count(*) from task_version where task_id=?", Long.class, taskId)).isEqualTo(beforeVersions + 1);
+            assertThat(jdbc.queryForObject("select status from task_handover_request where id=?", String.class, id)).isEqualTo("APPROVED");
+        } finally {
+            pool.shutdownNow();
+        }
+    }
+    @Test
+    @DisplayName("MySQL：驳回交接保持负责人并拦截离职，通过后才允许离职")
+    void handoverReviewGatesDeparture() throws Exception {
+        beginTest();
+        World w = world(true);
+        long taskId = createTask(w.employee(), "handover-gates-departure", List.of(w.employee().id()));
+        long initialVersions = jdbc.queryForObject("select count(*) from task_version where task_id=?", Long.class, taskId);
+        long initialRevision = notificationRevision(taskId);
+        String path = "/api/tasks/" + taskId + "/handover-requests";
+        JsonNode first = ok(post(path).header("Authorization", token(w.employee())),
+                Map.of("targetResponsibleUserId", w.head().id(), "idempotencyKey", "first-" + suffix));
+        long firstId = first.path("handoverRequest").path("id").asLong();
+        assertThat(firstId).isPositive();
+        assertThat(notificationRevision(taskId)).isEqualTo(initialRevision);
+        long eventId = findNotificationId(taskId, w.lead(), "TASK_HANDOVER_REQUESTED");
+        assertThat(notificationDetail(eventId, w.lead()).path("canProcess").asBoolean()).isTrue();
+        assertThat(first.path("responsibleUserId").asLong()).isEqualTo(w.employee().id());
+        JsonNode blocked = exchange(post("/api/users/" + w.employee().id() + "/disable"), admin, null, 409);
+        assertThat(blocked.path("error").path("code").asText()).isEqualTo("STATE_CONFLICT");
+        JsonNode badSource = exchange(post(path + "/" + firstId + "/review"), token(w.lead()),
+                Map.of("decision", "ACCEPT", "requestNotificationId", eventId + 999999), 409);
+        assertThat(badSource.path("error").path("code").asText()).isEqualTo("STATE_CONFLICT");
+        assertThat(taskDetail(taskId, admin).path("responsibleUserId").asLong()).isEqualTo(w.employee().id());
+        assertThat(jdbc.queryForObject("select status from task_handover_request where id=?", String.class, firstId)).isEqualTo("PENDING");        JsonNode rejected = ok(post(path + "/" + firstId + "/review").header("Authorization", token(w.lead())),
+                Map.of("decision", "REJECT"));
+        assertThat(rejected.path("handoverRequest").isNull()).isTrue();
+        assertThat(notificationRevision(taskId)).isEqualTo(initialRevision);
+        ok(post(path + "/" + firstId + "/review").header("Authorization", token(w.lead())),
+                Map.of("decision", "REJECT", "requestNotificationId", eventId));
+        assertThat(exchange(post(path + "/" + firstId + "/review"), token(w.lead()),
+                Map.of("decision", "REJECT", "requestNotificationId", eventId + 999999), 409)
+                .path("error").path("code").asText()).isEqualTo("STATE_CONFLICT");
+        assertThat(jdbc.queryForObject("select count(*) from task_version where task_id=?", Long.class, taskId)).isEqualTo(initialVersions);
+        assertThat(pageContainsNotification(w.lead(), eventId)).isFalse();
+        assertThat(rejected.path("responsibleUserId").asLong()).isEqualTo(w.employee().id());
+        assertThat(exchange(post("/api/users/" + w.employee().id() + "/disable"), admin, null, 409)
+                .path("error").path("code").asText()).isEqualTo("STATE_CONFLICT");
+        JsonNode second = ok(post(path).header("Authorization", token(w.employee())),
+                Map.of("targetResponsibleUserId", w.head().id(), "idempotencyKey", "second-" + suffix));
+        long secondId = second.path("handoverRequest").path("id").asLong();
+        JsonNode approved = ok(post(path + "/" + secondId + "/review").header("Authorization", token(w.lead())),
+                Map.of("decision", "ACCEPT"));
+        assertThat(approved.path("responsibleUserId").asLong()).isEqualTo(w.head().id());
+        assertThat(approved.path("status").asText()).isEqualTo("PENDING_REVIEW");
+        assertThat(jdbc.queryForObject("select count(*) from task_version where task_id=?", Long.class, taskId)).isEqualTo(initialVersions + 1);
+        assertThat(jdbc.queryForObject("select count(*) from business_audit_log where target_id=? and action_code=?", Long.class, taskId, "TASK_HANDOVER_REQUEST")).isEqualTo(2);
+        assertThat(jdbc.queryForObject("select count(*) from business_audit_log where target_id=? and action_code=?", Long.class, taskId, "TASK_HANDOVER_REVIEW")).isEqualTo(5);
+        disable(w.employee());
+        assertThat(taskDetail(taskId, admin).path("responsibleUserId").asLong()).isEqualTo(w.head().id());
+    }
+    @Test
     @DisplayName("员工创建即待审后立即离职：负责人顺延原部门老总，同一审核请求转创始人，不自动通过且只追加一条顺延版本")
     void pendingCreatorImmediateDepartureKeepsSameRequestAndFounderReviews() throws Exception {
         beginTest();
@@ -200,7 +325,7 @@ public class TaskPersonnelBusinessPathsMysqlTest {
         assertThat(pending.path("departmentId").asInt()).isEqualTo(w.deptId());
         assertThat(taskDetail(taskId, w.lead()).path("reviewEligible").asBoolean()).isTrue();
 
-        disable(w.employee());
+        legacyDepartureAfterBlocked(w.employee());
         JsonNode succeeded = taskDetail(taskId, admin);
         assertThat(succeeded.path("responsibleUserId").asLong())
                 .as("待审任务在员工离职时立即顺延原部门老总")
@@ -257,7 +382,7 @@ public class TaskPersonnelBusinessPathsMysqlTest {
         long revisionBeforeDeparture = notificationRevision(taskId);
 
         String oldEmployee = token(w.employee());
-        disable(w.employee());
+        legacyDepartureAfterBlocked(w.employee());
         assertThat(exchange(get("/api/profile"), oldEmployee, null, 401)
                 .path("error").path("code").asText()).isEqualTo("UNAUTHENTICATED");
 
@@ -297,7 +422,7 @@ public class TaskPersonnelBusinessPathsMysqlTest {
         long revision = notificationRevision(taskId);
         assertThat(taskDetail(taskId, w.lead()).path("reviewEligible").asBoolean()).isTrue();
 
-        assignDepartment(w.employee(), headB.departmentId());
+        legacyMoveAfterBlocked(w.employee(), headB.departmentId());
         JsonNode succeeded = taskDetail(taskId, admin);
         assertThat(succeeded.path("responsibleUserId").asLong()).isEqualTo(w.head().id());
         assertThat(succeeded.path("creatorId").asLong()).isEqualTo(w.employee().id());
@@ -404,7 +529,7 @@ public class TaskPersonnelBusinessPathsMysqlTest {
         long request = findRequestId(taskId, w.lead());
         long revision = notificationRevision(taskId);
 
-        clearDepartment(w.employee());
+        legacyMoveAfterBlocked(w.employee(), null);
         JsonNode detail = userDetail(w.employee());
         assertThat(detail.path("department").isNull()).isTrue();
         assertThat(detail.path("team").isNull()).isTrue();
@@ -446,7 +571,7 @@ public class TaskPersonnelBusinessPathsMysqlTest {
         assertThat(pending.path("status").asText()).isEqualTo("PENDING_REVIEW");
         assertThat(pending.path("reviewEligible").asBoolean()).isTrue();
 
-        disable(employee);
+        legacyDepartureAfterBlocked(employee);
         JsonNode after = taskDetail(taskId, admin);
         assertThat(after.path("responsibleUserId").asLong())
                 .as("部门无负责人时由创始人兜底接任")
@@ -651,7 +776,7 @@ public class TaskPersonnelBusinessPathsMysqlTest {
         long revision = notificationRevision(taskId);
         String oldSession = token(w.employee());
 
-        disable(w.employee());
+        legacyDepartureAfterBlocked(w.employee());
         JsonNode departed = taskDetail(taskId, admin);
         assertThat(departed.path("responsibleUserId").asLong()).isEqualTo(w.head().id());
         assertThat(successionVersionCount(taskId)).isEqualTo(1);
@@ -783,7 +908,7 @@ public class TaskPersonnelBusinessPathsMysqlTest {
         long revisionBeforeDeparture = notificationRevision(taskId);
         String oldEmployee = token(w.employee());
 
-        disable(w.employee());
+        legacyDepartureAfterBlocked(w.employee());
         JsonNode afterDeparture = taskDetail(taskId, admin);
         assertThat(afterDeparture.path("responsibleUserId").asLong()).isEqualTo(w.head().id());
         assertThat(afterDeparture.path("status").asText())
@@ -801,6 +926,8 @@ public class TaskPersonnelBusinessPathsMysqlTest {
         assertThat(rejected.path("completedTime").isNull()).isTrue();
         assertThat(rejected.path("responsibleUserId").asLong()).isEqualTo(w.head().id());
         assertThat(rejected.path("creatorId").asLong()).isEqualTo(w.employee().id());
+        exchange(post("/api/tasks/" + taskId + "/terminate").header("Authorization", oldEmployee),
+                null, null, 401);
 
         JsonNode edited = editTask(taskId, w.head(), "新负责人实际编辑");
         assertThat(edited.path("task").path("status").asText()).isEqualTo("PENDING_REVIEW");
@@ -1002,6 +1129,13 @@ public class TaskPersonnelBusinessPathsMysqlTest {
         assertThat(detail.path("departmentId").asInt()).isEqualTo(dept);
         long request = findRequestId(taskId, founder);
         assertThat(notificationDetail(request, founder).path("canProcess").asBoolean()).isTrue();
+        JsonNode edited = ok(put("/api/tasks/" + taskId).header("Authorization", admin),
+                Map.of("name", taskName("admin-edits-pending"), "detail", "管理员修改待审核内容",
+                        "startTime", "2026-12-01T09:00:00+08:00", "endTime", "2026-12-02T18:00:00+08:00"));
+        assertThat(edited.path("task").path("status").asText()).isEqualTo("PENDING_REVIEW");
+        assertThat(activeRequestId(taskId)).isEqualTo(request);
+        assertThat(notificationDetail(request, founder).path("resolutionState").asText()).isEqualTo("OPEN");
+        assertThat(notificationDetail(request, founder).path("canProcess").asBoolean()).isTrue();
         assertForbidden(attemptReview(taskId, admin, "ACCEPT"));
         assertThat(review(taskId, founder, "ACCEPT").path("status").asText()).isEqualTo("IN_PROGRESS");
     }
@@ -1019,7 +1153,7 @@ public class TaskPersonnelBusinessPathsMysqlTest {
         assertThat(notificationUserCount(event, w.head().id())).isEqualTo(1);
 
         Person headB = createDepartmentHead("notification-headB");
-        assignDepartment(w.employee(), headB.departmentId());
+        legacyMoveAfterBlocked(w.employee(), headB.departmentId());
         assertThat(deleteNotification(event, w.employee()).path("unreadCount").asLong()).isGreaterThanOrEqualTo(0);
         assertThat(notificationUserDeletedAt(event, w.employee().id())).isNotNull();
         assertThat(deleteNotification(event, w.employee()).path("unreadCount").asLong()).isGreaterThanOrEqualTo(0);
@@ -1050,7 +1184,7 @@ public class TaskPersonnelBusinessPathsMysqlTest {
                 .as("当前负责人是独立有效查看锚点，即便没有普通关联也必须可查看")
                 .isEqualTo(taskId);
 
-        disable(w.employee());
+        legacyDepartureAfterBlocked(w.employee());
         JsonNode afterDeparture = taskDetail(taskId, admin);
         assertThat(afterDeparture.path("responsibleUserId").asLong()).isEqualTo(w.head().id());
         assertThat(successionVersionCount(taskId)).isEqualTo(1);
@@ -1085,7 +1219,7 @@ public class TaskPersonnelBusinessPathsMysqlTest {
         long request = findRequestId(taskId, founder);
         long revision = notificationRevision(taskId);
 
-        disable(employee);
+        legacyDepartureAfterBlocked(employee);
         JsonNode afterDeparture = taskDetail(taskId, admin);
         assertThat(afterDeparture.path("responsibleUserId").asLong()).isEqualTo(founderId);
         assertThat(successionVersionCount(taskId)).isEqualTo(1);
@@ -1123,7 +1257,7 @@ public class TaskPersonnelBusinessPathsMysqlTest {
         long revisionBeforeDeparture = notificationRevision(taskId);
         long requestBeforeDeparture = activeRequestId(taskId);
 
-        disable(w.employee());
+        legacyDepartureAfterBlocked(w.employee());
         JsonNode afterDeparture = taskDetail(taskId, admin);
         assertThat(afterDeparture.path("responsibleUserId").asLong()).isEqualTo(w.head().id());
         assertThat(afterDeparture.path("status").asText())
@@ -1176,7 +1310,7 @@ public class TaskPersonnelBusinessPathsMysqlTest {
         Person headB = createDepartmentHead("in-progress-cross-headB");
         long founderNotificationsBeforeMove = notificationPage(founder).path("total").asLong();
 
-        assignDepartment(w.employee(), headB.departmentId());
+        legacyMoveAfterBlocked(w.employee(), headB.departmentId());
         JsonNode afterMove = taskDetail(taskId, admin);
         assertThat(afterMove.path("responsibleUserId").asLong()).isEqualTo(w.head().id());
         assertThat(afterMove.path("creatorId").asLong()).isEqualTo(w.employee().id());
@@ -1213,12 +1347,12 @@ public class TaskPersonnelBusinessPathsMysqlTest {
 
     // ── HTTP 业务入口夹具：除 root/创始人身份引导外，全部经真实接口 ──
 
-    private void beginTest() {
+    protected void beginTest() {
         suffix = UUID.randomUUID().toString().replace("-", "").substring(0, 10);
         tokens.clear();
     }
 
-    private World world(boolean withTeam) throws Exception {
+    protected World world(boolean withTeam) throws Exception {
         Person head = createPerson("head");
         Person employee = createPerson("employee");
         long dept = createDepartment("dept");
@@ -1250,7 +1384,7 @@ public class TaskPersonnelBusinessPathsMysqlTest {
         return lead;
     }
 
-    private Person createPerson(String label) throws Exception {
+    protected Person createPerson(String label) throws Exception {
         String username = "bp_" + suffix + "_" + label;
         JsonNode created = ok(post("/api/users").header("Authorization", admin), Map.of(
                 "username", username,
@@ -1260,7 +1394,7 @@ public class TaskPersonnelBusinessPathsMysqlTest {
                 created.path("initialPassword").asText(), 0);
     }
 
-    private long createDepartment(String label) throws Exception {
+    protected long createDepartment(String label) throws Exception {
         return ok(post("/api/departments").header("Authorization", admin),
                 Map.of("deptName", "BP-" + suffix + "-" + label)).path("deptId").asLong();
     }
@@ -1270,7 +1404,7 @@ public class TaskPersonnelBusinessPathsMysqlTest {
                 Map.of("teamName", "BP-" + suffix + "-" + label, "deptId", deptId)).path("teamId").asLong();
     }
 
-    private void assignDepartment(Person person, long deptId) throws Exception {
+    protected void assignDepartment(Person person, long deptId) throws Exception {
         ok(put("/api/users/" + person.id() + "/department").header("Authorization", admin),
                 Map.of("departmentId", deptId));
         tokens.remove(person.id());
@@ -1302,21 +1436,21 @@ public class TaskPersonnelBusinessPathsMysqlTest {
         ok(delete("/api/departments/" + deptId + "/leader").header("Authorization", admin), null);
     }
 
-    private void appointTeamLeader(long teamId, Person person) throws Exception {
+    protected void appointTeamLeader(long teamId, Person person) throws Exception {
         ok(put("/api/teams/" + teamId + "/leader").header("Authorization", admin),
                 Map.of("userId", person.id()));
         tokens.remove(person.id());
     }
 
-    private void clearTeamLeader(long teamId) throws Exception {
+    protected void clearTeamLeader(long teamId) throws Exception {
         ok(delete("/api/teams/" + teamId + "/leader").header("Authorization", admin), null);
     }
 
-    private void deleteTeam(long teamId) throws Exception {
+    protected void deleteTeam(long teamId) throws Exception {
         ok(delete("/api/teams/" + teamId).header("Authorization", admin), null);
     }
 
-    private void archiveDepartment(long deptId) throws Exception {
+    protected void archiveDepartment(long deptId) throws Exception {
         ok(delete("/api/departments/" + deptId).header("Authorization", admin), null);
     }
 
@@ -1399,7 +1533,7 @@ public class TaskPersonnelBusinessPathsMysqlTest {
                         + "from task where id=?", String.class, taskId);
     }
 
-    private JsonNode deleteNotification(long id, Person actor) throws Exception {
+    protected JsonNode deleteNotification(long id, Person actor) throws Exception {
         return ok(delete("/api/notifications/" + id).header("Authorization", token(actor)), null);
     }
 
@@ -1430,6 +1564,34 @@ public class TaskPersonnelBusinessPathsMysqlTest {
         return exchange(post("/api/tasks").header("Authorization", authorization), null, body, expected);
     }
 
+    /** Explicitly seed legacy invalid responsibility after verifying the normal API blocks it. */
+    private void legacyMoveAfterBlocked(Person person, Long departmentId) throws Exception {
+        MockHttpServletRequestBuilder request = departmentId == null
+                ? delete("/api/users/" + person.id() + "/department")
+                : put("/api/users/" + person.id() + "/department");
+        Object body = departmentId == null ? null : Map.of("departmentId", departmentId);
+        JsonNode blocked = exchange(request, admin, body, 409);
+        assertThat(blocked.path("error").path("code").asText()).isEqualTo("STATE_CONFLICT");
+        new TransactionTemplate(transactions).executeWithoutResult(status -> {
+            organizationGuard.lock();
+            jdbc.update("update app_user set department_id=?, team_id=null where user_id=?", departmentId, person.id());
+            repair.repair(new com.pandora.server.services.NotificationModule.OrganizationResourceRepairPort.Change(
+                    rootId, java.util.Set.of(person.id()), java.util.Set.of(), java.util.Set.of()));
+        });
+        tokens.remove(person.id());
+    }
+    private void legacyDepartureAfterBlocked(Person person) throws Exception {
+        JsonNode blocked = exchange(post("/api/users/" + person.id() + "/disable"), admin, null, 409);
+        assertThat(blocked.path("error").path("code").asText()).isEqualTo("STATE_CONFLICT");
+        new TransactionTemplate(transactions).executeWithoutResult(status -> {
+            organizationGuard.lock();
+            jdbc.update("update app_user set status='DISABLED' where user_id=?", person.id());
+            jdbc.update("delete from auth_session where user_id=?", person.id());
+            repair.repair(new com.pandora.server.services.NotificationModule.OrganizationResourceRepairPort.Change(
+                    rootId, java.util.Set.of(person.id()), java.util.Set.of(), java.util.Set.of()));
+        });
+        tokens.remove(person.id());
+    }
     private void disable(Person person) throws Exception {
         ok(post("/api/users/" + person.id() + "/disable").header("Authorization", admin), null);
         tokens.remove(person.id());
@@ -1448,7 +1610,7 @@ public class TaskPersonnelBusinessPathsMysqlTest {
         return taskId;
     }
 
-    private long createTask(Person actor, String label, List<Long> assignees) throws Exception {
+    protected long createTask(Person actor, String label, List<Long> assignees) throws Exception {
         Map<String, Object> body = new LinkedHashMap<>();
         body.put("name", taskName(label));
         body.put("detail", "真实业务路径：" + label);
@@ -1556,7 +1718,7 @@ public class TaskPersonnelBusinessPathsMysqlTest {
         assertThat(successionVersionCount(taskId)).isZero();
     }
 
-    private JsonNode readNotification(long id, Person actor) throws Exception {
+    protected JsonNode readNotification(long id, Person actor) throws Exception {
         return ok(put("/api/notifications/" + id + "/read")
                 .header("Authorization", token(actor)), null);
     }
@@ -1599,7 +1761,7 @@ public class TaskPersonnelBusinessPathsMysqlTest {
         throw new AssertionError("未找到任务 " + taskId + " 的当前开放请求");
     }
 
-    private long findNotificationId(long taskId, Person actor, String eventType) throws Exception {
+    protected long findNotificationId(long taskId, Person actor, String eventType) throws Exception {
         return findNotificationId(taskId, token(actor), eventType);
     }
 
@@ -1631,7 +1793,7 @@ public class TaskPersonnelBusinessPathsMysqlTest {
         return ok(get("/api/notifications/" + id).header("Authorization", authorization), null);
     }
 
-    private boolean pageContainsNotification(Person actor, long notificationId) throws Exception {
+    protected boolean pageContainsNotification(Person actor, long notificationId) throws Exception {
         return pageContainsNotification(token(actor), notificationId);
     }
 
@@ -1662,7 +1824,7 @@ public class TaskPersonnelBusinessPathsMysqlTest {
                 + "and action_code='TASK_RESPONSIBLE_SUCCESSION'", Long.class, taskId);
     }
 
-    private String token(Person person) throws Exception {
+    protected String token(Person person) throws Exception {
         String existing = tokens.get(person.id());
         if (existing != null) return existing;
         String issued = "Bearer " + loginField(person.username(), person.password());
@@ -1700,7 +1862,7 @@ public class TaskPersonnelBusinessPathsMysqlTest {
         return TASK_PREFIX + suffix + "-" + label;
     }
 
-    private JsonNode ok(MockHttpServletRequestBuilder request, Object body) throws Exception {
+    protected JsonNode ok(MockHttpServletRequestBuilder request, Object body) throws Exception {
         if (body != null) {
             request.contentType(MediaType.APPLICATION_JSON).content(json.writeValueAsString(body));
         }
@@ -1710,7 +1872,7 @@ public class TaskPersonnelBusinessPathsMysqlTest {
         return root.path("data");
     }
 
-    private JsonNode exchange(MockHttpServletRequestBuilder request, String authorization,
+    protected JsonNode exchange(MockHttpServletRequestBuilder request, String authorization,
                               Object body, int expected) throws Exception {
         if (authorization != null) request.header("Authorization", authorization);
         if (body != null) {
@@ -1732,9 +1894,9 @@ public class TaskPersonnelBusinessPathsMysqlTest {
         return String.join(",", java.util.Collections.nCopies(count, "?"));
     }
 
-    private record Person(long id, String username, String password, long departmentId) {
+    protected record Person(long id, String username, String password, long departmentId) {
     }
 
-    private record World(long deptId, Person head, long teamId, Person lead, Person employee) {
+    protected record World(long deptId, Person head, long teamId, Person lead, Person employee) {
     }
 }

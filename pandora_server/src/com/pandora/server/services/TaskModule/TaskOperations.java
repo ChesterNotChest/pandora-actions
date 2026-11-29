@@ -89,6 +89,10 @@ import com.pandora.server.schema.Tag;
 @Component
 public class TaskOperations {
 
+    @Autowired
+    private com.pandora.server.repositories.UserDepartmentRepository.OrganizationWriteGuardRepository organizationGuard;
+    @Autowired(required = false)
+    private com.pandora.server.repositories.TaskRepository.TaskHandoverRepository handovers;
     private final TaskRepository repository;
     @Autowired(required = false)
     private TaskPinRepository pins;
@@ -152,6 +156,9 @@ public class TaskOperations {
     public TaskSubmissionResponse create(long actorId, TaskCreateRequest request) {
         AuditEvent failure = AuditEvent.failure(actorId, AuditAction.TASK_CREATE, null, AuditSnapshot.empty());
         try {
+            // 与组织人事、交接共用门闩；在任何人员和部门锁之前获取。
+            if (organizationGuard != null && organizationGuard.lock() != 1)
+                throw new IllegalStateException("组织写门闩缺失");
             // 先解析/校验部门：无部门普通人员与根用户未选部门都归 400
             // VALIDATION_FAILED(departmentId)，只有组织资格本身无效才归 403。
             Integer departmentId = resolveCreationDepartment(actorId, request.departmentId());
@@ -161,7 +168,19 @@ public class TaskOperations {
             boolean allDay = request.allDayOrDefault();
             requireValidRange(startTime, endTime, allDay);
             List<Tag> selectedTags = validateInitialTags(request.initialTagIds());
-            taskUserService.lockAssignees(request.assigneeUserIds());
+            List<Long> lockedPeople = new ArrayList<>();
+            if (request.assigneeUserIds() != null) lockedPeople.addAll(request.assigneeUserIds());
+            lockedPeople.add(actorId);
+            hierarchy.activeDepartment(departmentId).map(TaskOrganizationFacts.DepartmentFact::leaderId)
+                    .ifPresent(lockedPeople::add);
+            organization.founderId().ifPresent(lockedPeople::add);
+            taskUserService.lockAssignees(lockedPeople);
+            // 创建者即负责人；与离职/调动按同一用户锁串行，并以锁后组织事实复核。
+            Integer currentDepartment = resolveCreationDepartment(actorId, request.departmentId());
+            requireCreatableBy(actorId);
+            if (!Objects.equals(departmentId, currentDepartment)) {
+                throw ApiException.stateConflict("人员部门已发生变化，请刷新后重试");
+            }
             taskUserService.requireUsersExist(request.assigneeUserIds());
             writeLock.lockDepartmentForWrite(departmentId);
 
@@ -429,6 +448,10 @@ public class TaskOperations {
         return toDetail(task, actorId);
     }
 
+    /** Only for a handover command after its locked access check; normal reads must use detail. */
+    public TaskDetailResponse handoverCommandResult(long actorId, long taskId) {
+        return toDetail(requireTask(taskId), actorId);
+    }
     /** 管理员归档只读详情；只使用归档投影，不加载可写 Task，也不计算审核资格。 */
     public TaskDetailResponse archivedDetail(long actorId, long taskId) {
         requireAdministrator(actorId);
@@ -448,6 +471,7 @@ public class TaskOperations {
         AuditEvent failure = AuditEvent.failure(actorId, AuditAction.TASK_ASSIGNEES_REPLACE, taskId,
                 AuditSnapshot.empty());
         try {
+            writeLock.prepareTaskWrite(taskId, () -> taskUserService.usersForReplacementLock(taskId, userIds));
             TaskUserService.AssigneeReplacement replacement =
                     taskUserService.replaceAssignees(actorId, taskId, userIds);
             if (replacement.changed()) {
@@ -477,6 +501,7 @@ public class TaskOperations {
         AuditEvent failure = AuditEvent.failure(actorId, AuditAction.TASK_REVIEW, taskId,
                 AuditSnapshot.empty());
         try {
+            writeLock.prepareTaskWrite(taskId, List.of());
             Task task = requireTaskForUpdate(taskId);
             AuditSnapshot before = AuditSnapshots.task(task, null, null);
             if (!permission.currentReviewer(task).filter(reviewer -> reviewer == actorId).isPresent()) {
@@ -502,6 +527,7 @@ public class TaskOperations {
             if (updated == 0) {
                 throw ApiException.stateConflict("任务已被其他审核人处理，未覆盖已完成的决定");
             }
+            if (target == TaskStatus.CLOSED && handovers != null) handovers.lockPendingByTaskId(taskId).ifPresent(h -> h.invalidate(time.now()));
             if (notifications != null) {
                 notifications.resolve(taskId, actorId, closing, decision);
             }
@@ -520,6 +546,7 @@ public class TaskOperations {
     public TaskSubmissionResponse edit(long actorId, long taskId, TaskEditRequest request) {
         AuditEvent failure = AuditEvent.failure(actorId, AuditAction.TASK_UPDATE, taskId, AuditSnapshot.empty());
         try {
+            writeLock.prepareTaskWrite(taskId, List.of());
             Task task = requireTaskForUpdate(taskId);
             AuditSnapshot before = AuditSnapshots.task(task, null, null);
             if (!permission.isCurrentResponsible(actorId, task)) {
@@ -560,6 +587,7 @@ public class TaskOperations {
     public TaskSubmissionResponse resubmit(long actorId, long taskId, TaskEditRequest request) {
         AuditEvent failure = AuditEvent.failure(actorId, AuditAction.TASK_RESUBMIT, taskId, AuditSnapshot.empty());
         try {
+            writeLock.prepareTaskWrite(taskId, List.of());
             Task task = requireTaskForUpdate(taskId);
             AuditSnapshot before = AuditSnapshots.task(task, null, null);
             if (!permission.isCurrentResponsible(actorId, task)) {
@@ -614,6 +642,7 @@ public class TaskOperations {
     public TaskDetailResponse terminate(long actorId, long taskId) {
         AuditEvent failure = AuditEvent.failure(actorId, AuditAction.TASK_TERMINATE, taskId, AuditSnapshot.empty());
         try {
+            writeLock.prepareTaskWrite(taskId, List.of());
             Task task = requireTaskForUpdate(taskId);
             AuditSnapshot before = AuditSnapshots.task(task, null, null);
             if (!permission.isCurrentResponsible(actorId, task)) {
@@ -627,6 +656,7 @@ public class TaskOperations {
                     .orElseThrow(() -> ApiException.stateConflict("任务当前没有有效审核人"));
             boolean selfReview = reviewer == actorId;
             TaskStatus target = selfReview ? TaskStatus.CLOSED : TaskStatus.TO_BE_CLOSED;
+            if (selfReview && handovers != null) handovers.lockPendingByTaskId(taskId).ifPresent(h -> h.invalidate(time.now()));
             Instant completedAt = selfReview ? time.now() : null;
             int updated = repository.updateStatusIfCurrent(
                     taskId, TaskStatus.IN_PROGRESS, target, completedAt);
@@ -830,6 +860,14 @@ public class TaskOperations {
         return trimmed.isEmpty() ? null : trimmed;
     }
 
+    private TaskDetailResponse.HandoverView pendingHandover(Task task, long viewerId) {
+        if (handovers == null || task.getStatus() == TaskStatus.CLOSED) return null;
+        return handovers.findByTaskIdAndStatus(task.getId(), com.pandora.server.schema.TaskHandoverRequest.Status.PENDING)
+                .filter(h -> java.util.Objects.equals(h.getApplicantId(), task.getResponsibleUserId()))
+                .map(h -> new TaskDetailResponse.HandoverView(h.getId(), h.getTargetResponsibleUserId(),
+                        permission.currentReviewer(task).filter(id -> id == viewerId).isPresent()))
+                .orElse(null);
+    }
     private TaskDetailResponse toDetail(Task task, long viewerId) {
         TaskTimes times = TaskTimes.of(
                 task.getStartTime(), task.getEndTime(), task.isAllDay(), time);
@@ -848,7 +886,8 @@ public class TaskOperations {
                 taskUserService.listAssigneeIds(task.getId()),
                 List.of(),
                 task.isAllDay(),
-                reviewEligible(task, viewerId)));
+                reviewEligible(task, viewerId),
+                pendingHandover(task, viewerId)));
     }
 
     private boolean reviewEligible(Task task, long viewerId) {
