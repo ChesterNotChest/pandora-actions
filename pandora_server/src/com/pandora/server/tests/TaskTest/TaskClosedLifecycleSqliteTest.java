@@ -110,6 +110,9 @@ import com.pandora.server.services.TaskUserModule.TaskUserOperations;
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
 @Import(TaskClosedLifecycleSqliteTest.Beans.class)
 @Sql(statements = {
+        "DROP TABLE IF EXISTS organization_write_guard",
+        "CREATE TABLE organization_write_guard(id INTEGER PRIMARY KEY)",
+        "INSERT INTO organization_write_guard VALUES(1)",
         "DROP TABLE IF EXISTS tag_target",
         "DROP TABLE IF EXISTS tag",
         "DROP TABLE IF EXISTS task_user",
@@ -626,6 +629,17 @@ public class TaskClosedLifecycleSqliteTest {
 
     @TestConfiguration(proxyBeanMethods = false)
     static class Beans {
+        @Bean AdminAuditRecorder adminAuditRecorder() { return AdminAuditRecorder.NOOP; }
+        @Bean com.pandora.server.services.NotificationModule.OrganizationFactCorrection factCorrection() {
+            return org.mockito.Mockito.mock(com.pandora.server.services.NotificationModule.OrganizationFactCorrection.class);
+        }
+        @Bean com.pandora.server.repositories.shared.PersistenceContextRepository persistenceContext(jakarta.persistence.EntityManager em) {
+            return new com.pandora.server.repositories.shared.PersistenceContextRepository(em);
+        }
+        @Bean com.pandora.server.services.TaskModule.TaskHandoverOperations taskHandoverOperations() {
+            return org.mockito.Mockito.mock(com.pandora.server.services.TaskModule.TaskHandoverOperations.class);
+        }
+
 
         @Bean
         Clock clock() {

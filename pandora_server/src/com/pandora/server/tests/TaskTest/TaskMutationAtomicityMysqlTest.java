@@ -209,13 +209,19 @@ public class TaskMutationAtomicityMysqlTest {
         AtomicBoolean firstLockRead = new AtomicBoolean(true);
         blockFirstLockRead(firstLockRead, editWaiting, continueEdit);
 
-        ExecutorService pool = Executors.newSingleThreadExecutor();
+        ExecutorService pool = Executors.newFixedThreadPool(2);
         try {
-            Future<TaskSubmissionResponse> edit = pool.submit(() -> tasks.edit(employee.id(), id,
-                    TaskFixture.editRequest("并发批准后改名", TaskFixture.at(2), TaskFixture.at(6))));
-            assertTrue(editWaiting.await(10, TimeUnit.SECONDS), "编辑应停在锁读之前");
-            tasks.review(head.id(), id, ReviewDecision.ACCEPT);
+            Future<?> approval = pool.submit(() -> tasks.review(head.id(), id, ReviewDecision.ACCEPT));
+            assertTrue(editWaiting.await(10, TimeUnit.SECONDS), "审核持有组织门闩，停在任务锁读之前");
+            CountDownLatch editStarted = new CountDownLatch(1);
+            Future<TaskSubmissionResponse> edit = pool.submit(() -> {
+                editStarted.countDown();
+                return tasks.edit(employee.id(), id,
+                        TaskFixture.editRequest("并发批准后改名", TaskFixture.at(2), TaskFixture.at(6)));
+            });
+            assertTrue(editStarted.await(10, TimeUnit.SECONDS));
             continueEdit.countDown();
+            approval.get(20, TimeUnit.SECONDS);
 
             TaskSubmissionResponse after = edit.get(20, TimeUnit.SECONDS);
             assertEquals(TaskStatus.PENDING_REVIEW, after.task().status(),

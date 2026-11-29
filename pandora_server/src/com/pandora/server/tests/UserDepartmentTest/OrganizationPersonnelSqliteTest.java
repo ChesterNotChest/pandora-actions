@@ -66,7 +66,8 @@ import com.pandora.server.repositories.UserTeamRepository.UserTeamMembershipAdap
                 + "created_at TIMESTAMP, updated_at TIMESTAMP, "
                 + "UNIQUE (username))",
         "DROP TABLE IF EXISTS task_user", "DROP TABLE IF EXISTS task",
-        "CREATE TABLE task(id INTEGER PRIMARY KEY AUTOINCREMENT, department_id INTEGER NOT NULL)",
+        "CREATE TABLE task(id INTEGER PRIMARY KEY AUTOINCREMENT, department_id INTEGER NOT NULL, "
+                + "responsible_user_id BIGINT, status VARCHAR(16) NOT NULL DEFAULT 'PENDING_REVIEW')",
         "CREATE TABLE task_user(id INTEGER PRIMARY KEY AUTOINCREMENT, task_id BIGINT NOT NULL, "
                 + "user_id BIGINT NOT NULL, display_order INTEGER, disabled BOOLEAN NOT NULL DEFAULT 0)"
 })

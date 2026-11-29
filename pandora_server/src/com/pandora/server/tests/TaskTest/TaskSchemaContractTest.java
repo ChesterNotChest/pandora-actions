@@ -454,7 +454,7 @@ public class TaskSchemaContractTest {
     }
 
     @Test
-    @DisplayName("24 张目标当前表各有唯一实体/仓储文件，旧 UserDepartment*/UserTeam* 退役")
+    @DisplayName("30 张目标当前表各有唯一实体/仓储文件，旧 UserDepartment*/UserTeam* 退役")
     void activeTablesHaveEntityAndRepository() throws Exception {
         Map<String, List<String>> target = new LinkedHashMap<>();
         target.put("department", List.of("schema/Department.java",
@@ -500,8 +500,20 @@ public class TaskSchemaContractTest {
                 "repositories/TaskUserRepository/TaskHomeRepository.java"));
         target.put("task_home_slot", List.of("schema/TaskHomeSlot.java",
                 "repositories/TaskUserRepository/TaskHomeSlotRepository.java"));
-        assertEquals(24, target.size(), "全目标当前表清单必须恰好 24 张");
-        assertEquals(24, target.values().stream().map(files -> files.get(1)).distinct().count(),
+        target.put("task_handover_request", List.of("schema/TaskHandoverRequest.java",
+                "repositories/TaskRepository/TaskHandoverRepository.java"));
+        target.put("customer", List.of("schema/Customer.java",
+                "repositories/CustomerRepository/CustomerRepository.java"));
+        target.put("membership", List.of("schema/Membership.java",
+                "repositories/MembershipRepository/MembershipRepository.java"));
+        target.put("customer_membership", List.of("schema/CustomerMembership.java",
+                "repositories/CustomerMembershipRepository/CustomerMembershipRepository.java"));
+        target.put("customer_user", List.of("schema/CustomerUser.java",
+                "repositories/CustomerUserRepository/CustomerUserRepository.java"));
+        target.put("customer_task", List.of("schema/CustomerTask.java",
+                "repositories/CustomerTaskRepository/CustomerTaskRepository.java"));
+        assertEquals(30, target.size(), "全目标当前表清单必须恰好 30 张");
+        assertEquals(30, target.values().stream().map(files -> files.get(1)).distinct().count(),
                 "每张目标表必须对应唯一仓储文件");
 
         for (Map.Entry<String, List<String>> entry : target.entrySet()) {

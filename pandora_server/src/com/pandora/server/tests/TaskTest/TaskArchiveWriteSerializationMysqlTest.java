@@ -516,11 +516,20 @@ public class TaskArchiveWriteSerializationMysqlTest {
         AtomicReference<String> two = new AtomicReference<>("NOT_RUN");
         ExecutorService pool = Executors.newFixedThreadPool(2);
         try {
-            Future<?> f1 = pool.submit(() -> edit(service, tx, ds, first, seed.founder, one));
-            Future<?> f2 = pool.submit(() -> edit(service, tx, ds, second, seed.founder, two));
+            // 部门共享锁本身允许不同任务并行；完整写命令另须遵守交接引入的组织门闩。
+            Future<?> lock1 = pool.submit(() -> new TransactionTemplate(tx).executeWithoutResult(
+                    status -> writeLock.lockTaskForWrite(first)));
+            Future<?> lock2 = pool.submit(() -> new TransactionTemplate(tx).executeWithoutResult(
+                    status -> writeLock.lockTaskForWrite(second)));
             assertTrue(control.locked.await(10, TimeUnit.SECONDS),
                     "同部门不同任务必须能同时取得共享部门锁");
             control.attempted.countDown();
+            lock1.get(30, TimeUnit.SECONDS);
+            lock2.get(30, TimeUnit.SECONDS);
+            control.reset(0, false);
+            // 两个真实业务命令同时发起，经过当前门闩和锁序后都应提交完整内容与版本。
+            Future<?> f1 = pool.submit(() -> edit(service, tx, ds, first, seed.founder, one));
+            Future<?> f2 = pool.submit(() -> edit(service, tx, ds, second, seed.founder, two));
             f1.get(30, TimeUnit.SECONDS);
             f2.get(30, TimeUnit.SECONDS);
             assertEquals("COMMITTED", one.get());

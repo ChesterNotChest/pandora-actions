@@ -47,6 +47,7 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
@@ -153,7 +154,7 @@ public class TaskRelationConcurrencyMysqlTest {
     @DisplayName("真实 MySQL：关联替换与离职并发不死锁，不留下已离职用户的有效关系")
     void replaceAssigneesAndDepartureDoNotDeadlockOrLeaveActiveRelation() throws Exception {
         seedUsers();
-        long taskId = createTask(employee, List.of(employee));
+        long taskId = createTask(teamLead, List.of(employee));
 
         ExecutorService pool = Executors.newFixedThreadPool(2);
         CountDownLatch start = new CountDownLatch(1);
@@ -161,9 +162,9 @@ public class TaskRelationConcurrencyMysqlTest {
             Future<?> replace = pool.submit(() -> {
                 await(start);
                 try {
-                    tasks.replaceAssignees(employee, taskId, List.of(teamLead));
+                    tasks.replaceAssignees(teamLead, taskId, List.of(teamLead));
                 } catch (ApiException expected) {
-                    // 离职先提交时替换看到用户已离职或任务不可写；允许。
+                    // 关联员工先离职时，替换按当前人员事实判定。
                 }
                 return null;
             });
@@ -222,7 +223,7 @@ public class TaskRelationConcurrencyMysqlTest {
     void taskClosedWhileWaitingForUserLockIsRejected() throws Exception {
         seedUsers();
         long taskId = createTask(employee, List.of(employee));
-        userLifecycleLock.block(employee);
+        userLifecycleLock.block(employee, 2);
         CountDownLatch atUserLock = userLifecycleLock.at();
         CountDownLatch releaseUserLock = userLifecycleLock.releaseLatch();
 
@@ -266,15 +267,20 @@ public class TaskRelationConcurrencyMysqlTest {
         CountDownLatch atUserLock = userLifecycleLock.at();
         CountDownLatch releaseUserLock = userLifecycleLock.releaseLatch();
 
-        ExecutorService pool = Executors.newSingleThreadExecutor();
-        Future<TaskDetailResponse> replacement = pool.submit(
-                () -> tasks.replaceAssignees(employee, taskId, List.of(teamLead)));
+        ExecutorService pool = Executors.newFixedThreadPool(2);
+        Future<?> approval = pool.submit(() -> tasks.review(teamLead, taskId, ReviewDecision.ACCEPT));
         try {
             assertTrue(atUserLock.await(20, TimeUnit.SECONDS),
-                    "关联替换应先读状态与旧集合，再停在用户锁");
-            // 任务最初是待审核；等用户锁期间审核通过，真实状态变成进行中。
-            tasks.review(teamLead, taskId, ReviewDecision.ACCEPT);
+                    "审核持有组织门闩，停在用户锁之前");
+            CountDownLatch replacementStarted = new CountDownLatch(1);
+            Future<TaskDetailResponse> replacement = pool.submit(() -> {
+                replacementStarted.countDown();
+                return tasks.replaceAssignees(employee, taskId, List.of(teamLead));
+            });
+            assertTrue(replacementStarted.await(10, TimeUnit.SECONDS));
+            // 审核先提交；关联替换随后取得组织门闩，读取提交后的进行中状态。
             releaseUserLock.countDown();
+            approval.get(20, TimeUnit.SECONDS);
 
             TaskDetailResponse result = replacement.get(20, TimeUnit.SECONDS);
             assertEquals(TaskStatus.PENDING_REVIEW, result.status(),
@@ -294,7 +300,7 @@ public class TaskRelationConcurrencyMysqlTest {
         long taskId = createTask(employee, List.of(employee, teamLead));
         tasks.review(teamLead, taskId, ReviewDecision.ACCEPT);
 
-        userLifecycleLock.block(employee);
+        userLifecycleLock.block(employee, 2);
         CountDownLatch atUserLock = userLifecycleLock.at();
         CountDownLatch releaseUserLock = userLifecycleLock.releaseLatch();
 
@@ -328,7 +334,7 @@ public class TaskRelationConcurrencyMysqlTest {
         long taskId = createTask(employee, List.of(employee));
         tasks.review(teamLead, taskId, ReviewDecision.ACCEPT);
 
-        userLifecycleLock.block(employee);
+        userLifecycleLock.block(employee, 2);
         CountDownLatch atUserLock = userLifecycleLock.at();
         CountDownLatch releaseUserLock = userLifecycleLock.releaseLatch();
 
@@ -433,13 +439,21 @@ public class TaskRelationConcurrencyMysqlTest {
         private volatile CountDownLatch at;
 
         private volatile CountDownLatch release;
+        private final AtomicInteger matchingLocks = new AtomicInteger();
+        private volatile int occurrence;
 
         BlockingLifecycleLock(UserLifecycleLockPort delegate) {
             this.delegate = delegate;
         }
 
         void block(long userId) {
+            block(userId, 1);
+        }
+
+        void block(long userId, int occurrence) {
             this.blockedId = userId;
+            this.occurrence = occurrence;
+            this.matchingLocks.set(0);
             this.at = new CountDownLatch(1);
             this.release = new CountDownLatch(1);
         }
@@ -460,7 +474,7 @@ public class TaskRelationConcurrencyMysqlTest {
 
         @Override
         public void lock(long id) {
-            if (id == blockedId) {
+            if (id == blockedId && matchingLocks.incrementAndGet() == occurrence) {
                 at.countDown();
                 try {
                     if (!release.await(10, TimeUnit.SECONDS)) {
