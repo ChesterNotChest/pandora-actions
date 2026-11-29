@@ -27,8 +27,8 @@
 
 ## 5. 契约及交付
 
-- [ ] 5.1 按 D3 固定端点导出 OpenAPI并运行现有 generate-clients 工具，提交生成客户端；补 HTTP 字段裁剪、错误族及请求形状测试，完成相关契约检查。
-- [ ] 5.2 与客户B联调列表/详情/会员/授权/绑定全路径，逐条核对 test-plan 实际定位和 THEN 后才勾映射；运行相关后端、权限和任务回归，保持未完成和未运行工作为未勾选。
+- [x] 5.1 按 D3 固定端点导出 OpenAPI并运行现有 generate-clients 工具，提交生成客户端；补 HTTP 字段裁剪、错误族及请求形状测试，完成相关契约检查。
+- [x] 5.2 按客户B约定端口完成 A 侧列表/详情/会员/授权/候选/任务客户绑定与解绑的真实 HTTP 与生成客户端全路径对接验证，逐条核对 test-plan 实际定位和 THEN 后才勾映射；B 更新客户时使用 lib/core/api/customer_update_patch.dart 的 CustomerUpdatePatch（仍调用生成方法）；B 页面 UI 联调由 B 后续接入，未在本分支实施或声称通过。运行相关后端、权限和任务回归，保持未完成和未运行工作为未勾选。
 
 ## Workflow follow-up
 

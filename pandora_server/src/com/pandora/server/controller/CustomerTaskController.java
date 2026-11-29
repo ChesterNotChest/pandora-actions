@@ -50,13 +50,16 @@ public class CustomerTaskController {
     }
 
     @GetMapping("/tasks/{taskId}/customers")
-    public ApiResponse<PageResult<Map<String, Object>>> customers(
+    public ApiResponse<PageResult<CustomerDtos.Detail>> customers(
             @RequestHeader(name = AUTHORIZATION_HEADER, required = false) String token,
             @PathVariable long taskId,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "20") int size) {
-        return ApiResponse.ok(customerTasks.customers(
-                permissions.currentActor(token).id(), taskId, page, size));
+        PageResult<Map<String, Object>> found = customerTasks.customers(
+                permissions.currentActor(token).id(), taskId, page, size);
+        return ApiResponse.ok(PageResult.of(
+                found.items().stream().map(CustomerDtos.Detail::of).toList(),
+                found.page(), found.size(), found.total()));
     }
 
     @PutMapping("/tasks/{taskId}/customers/{customerId}")

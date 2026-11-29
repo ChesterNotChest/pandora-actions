@@ -20,8 +20,6 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
-import java.util.Map;
-
 /** 客户资料、客户会员投影与客户授权的 HTTP 入口；控制器只解析请求。 */
 @RestController
 @RequestMapping("/api/customers")
@@ -50,29 +48,32 @@ public class CustomerController {
     }
 
     @PostMapping
-    public ApiResponse<Map<String, Object>> create(
+    public ApiResponse<CustomerDtos.Detail> create(
             @RequestHeader(value = "Authorization", required = false) String token,
             @RequestBody CustomerDtos.CreateRequest request) {
-        return ApiResponse.ok(customers.create(permissions.currentActor(token), request));
+        return ApiResponse.ok(CustomerDtos.Detail.of(
+                customers.create(permissions.currentActor(token), request)));
     }
 
     @GetMapping("/{id}")
-    public ApiResponse<Map<String, Object>> get(
+    public ApiResponse<CustomerDtos.Detail> get(
             @RequestHeader(value = "Authorization", required = false) String token,
             @PathVariable long id) {
-        return ApiResponse.ok(customers.get(permissions.currentActor(token), id));
+        return ApiResponse.ok(CustomerDtos.Detail.of(
+                customers.get(permissions.currentActor(token), id)));
     }
 
     @PatchMapping("/{id}")
-    public ApiResponse<Map<String, Object>> patch(
+    public ApiResponse<CustomerDtos.Detail> patch(
             @RequestHeader(value = "Authorization", required = false) String token,
             @PathVariable long id,
             @RequestBody CustomerDtos.UpdateRequest request) {
-        return ApiResponse.ok(customers.patch(permissions.currentActor(token), id, request));
+        return ApiResponse.ok(CustomerDtos.Detail.of(
+                customers.patch(permissions.currentActor(token), id, request)));
     }
 
     @GetMapping("/{id}/memberships")
-    public ApiResponse<?> membershipPage(
+    public ApiResponse<CustomerDtos.MembershipProjection> membershipPage(
             @RequestHeader(value = "Authorization", required = false) String token,
             @PathVariable long id,
             @RequestParam(defaultValue = "management") String projection,
@@ -80,9 +81,12 @@ public class CustomerController {
             @RequestParam(defaultValue = "20") int size) {
         var actor = permissions.currentActor(token);
         return switch (projection) {
-            case "management" -> ApiResponse.ok(memberships.management(actor, id, page, size));
-            case "benefits" -> ApiResponse.ok(memberships.benefits(actor, id, page, size));
-            case "contracts" -> ApiResponse.ok(memberships.contracts(actor, id, page, size));
+            case "management" -> ApiResponse.ok(CustomerDtos.MembershipProjection.management(
+                    memberships.management(actor, id, page, size)));
+            case "benefits" -> ApiResponse.ok(CustomerDtos.MembershipProjection.benefits(
+                    memberships.benefits(actor, id, page, size)));
+            case "contracts" -> ApiResponse.ok(CustomerDtos.MembershipProjection.contracts(
+                    memberships.contracts(actor, id, page, size)));
             default -> throw BusinessException.invalid("projection",
                     "projection 必须为 management、benefits 或 contracts");
         };

@@ -197,6 +197,62 @@
         },
         "type": "object"
       },
+      "ApiResponseCustomerDetail": {
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/CustomerDetail"
+          },
+          "error": {
+            "$ref": "#/components/schemas/ApiError"
+          },
+          "success": {
+            "type": "boolean"
+          }
+        },
+        "type": "object"
+      },
+      "ApiResponseCustomerMembershipManagementItem": {
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/CustomerMembershipManagementItem"
+          },
+          "error": {
+            "$ref": "#/components/schemas/ApiError"
+          },
+          "success": {
+            "type": "boolean"
+          }
+        },
+        "type": "object"
+      },
+      "ApiResponseCustomerMembershipProjection": {
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/CustomerMembershipProjection"
+          },
+          "error": {
+            "$ref": "#/components/schemas/ApiError"
+          },
+          "success": {
+            "type": "boolean"
+          }
+        },
+        "type": "object"
+      },
+      "ApiResponseCustomerUserGrantView": {
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/CustomerUserGrantView"
+          },
+          "error": {
+            "$ref": "#/components/schemas/ApiError"
+          },
+          "success": {
+            "type": "boolean"
+          }
+        },
+        "type": "object"
+      },
       "ApiResponseDailyItemView": {
         "properties": {
           "data": {
@@ -468,6 +524,20 @@
         },
         "type": "object"
       },
+      "ApiResponseMembershipView": {
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/MembershipView"
+          },
+          "error": {
+            "$ref": "#/components/schemas/ApiError"
+          },
+          "success": {
+            "type": "boolean"
+          }
+        },
+        "type": "object"
+      },
       "ApiResponseNotificationDetail": {
         "properties": {
           "data": {
@@ -538,6 +608,48 @@
         },
         "type": "object"
       },
+      "ApiResponsePageResultCustomerDetail": {
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/PageResultCustomerDetail"
+          },
+          "error": {
+            "$ref": "#/components/schemas/ApiError"
+          },
+          "success": {
+            "type": "boolean"
+          }
+        },
+        "type": "object"
+      },
+      "ApiResponsePageResultCustomerSummary": {
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/PageResultCustomerSummary"
+          },
+          "error": {
+            "$ref": "#/components/schemas/ApiError"
+          },
+          "success": {
+            "type": "boolean"
+          }
+        },
+        "type": "object"
+      },
+      "ApiResponsePageResultCustomerUserGrantView": {
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/PageResultCustomerUserGrantView"
+          },
+          "error": {
+            "$ref": "#/components/schemas/ApiError"
+          },
+          "success": {
+            "type": "boolean"
+          }
+        },
+        "type": "object"
+      },
       "ApiResponsePageResultDepartmentSummary": {
         "properties": {
           "data": {
@@ -584,6 +696,20 @@
         "properties": {
           "data": {
             "$ref": "#/components/schemas/PageResultJournalView"
+          },
+          "error": {
+            "$ref": "#/components/schemas/ApiError"
+          },
+          "success": {
+            "type": "boolean"
+          }
+        },
+        "type": "object"
+      },
+      "ApiResponsePageResultMembershipView": {
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/PageResultMembershipView"
           },
           "error": {
             "$ref": "#/components/schemas/ApiError"
@@ -867,6 +993,16 @@
               "GOAL_ARCHIVE",
               "GOAL_DISABLE",
               "GOAL_HOME_UPDATE",
+              "CUSTOMER_CREATE",
+              "CUSTOMER_UPDATE",
+              "MEMBERSHIP_CREATE",
+              "MEMBERSHIP_UPDATE",
+              "CUSTOMER_MEMBERSHIP_CREATE",
+              "CUSTOMER_MEMBERSHIP_UPDATE",
+              "CUSTOMER_USER_SET",
+              "CUSTOMER_USER_REMOVE",
+              "CUSTOMER_TASK_BIND",
+              "CUSTOMER_TASK_UNBIND",
               "TASK_CREATE",
               "TASK_UPDATE",
               "TASK_RESPONSIBLE_SUCCESSION",
@@ -957,7 +1093,11 @@
               "TASK",
               "JOURNAL",
               "TAG",
-              "COMMENT"
+              "COMMENT",
+              "CUSTOMER",
+              "MEMBERSHIP",
+              "CUSTOMER_MEMBERSHIP",
+              "CUSTOMER_USER"
             ],
             "type": "string"
           }
@@ -1240,6 +1380,456 @@
         "required": [
           "teamName"
         ],
+        "type": "object"
+      },
+      "CustomerContact": {
+        "properties": {
+          "contactName": {
+            "maxLength": 64,
+            "type": "string"
+          },
+          "contactPhone": {
+            "maxLength": 32,
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "CustomerCreateRequest": {
+        "properties": {
+          "address": {
+            "maxLength": 512,
+            "type": "string"
+          },
+          "contactName": {
+            "maxLength": 64,
+            "type": "string"
+          },
+          "contactPhone": {
+            "maxLength": 32,
+            "type": "string"
+          },
+          "customerType": {
+            "description": "ENTERPRISE 或 ORDINARY",
+            "enum": [
+              "ENTERPRISE",
+              "ORDINARY"
+            ],
+            "type": "string"
+          },
+          "name": {
+            "description": "trim 后必填，最多 128 个 Unicode 码点",
+            "maxLength": 128,
+            "type": "string"
+          },
+          "notes": {
+            "maxLength": 2000,
+            "type": "string"
+          }
+        },
+        "required": [
+          "customerType",
+          "name"
+        ],
+        "type": "object"
+      },
+      "CustomerDetail": {
+        "properties": {
+          "address": {
+            "description": "无关系或未授权时整个键不存在；有权但未填为 null",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "contact": {
+            "$ref": "#/components/schemas/CustomerContact",
+            "description": "无关系或未授权时整个键不存在",
+            "type": "null"
+          },
+          "customerType": {
+            "enum": [
+              "ENTERPRISE",
+              "ORDINARY"
+            ],
+            "type": "string"
+          },
+          "id": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "membershipBenefits": {
+            "$ref": "#/components/schemas/CustomerMembershipBenefitsGroup",
+            "description": "无关系或未授权时整个键不存在",
+            "type": "null"
+          },
+          "membershipContracts": {
+            "$ref": "#/components/schemas/CustomerMembershipContractsGroup",
+            "description": "无关系或未授权时整个键不存在",
+            "type": "null"
+          },
+          "name": {
+            "type": "string"
+          },
+          "notes": {
+            "description": "无关系或未授权时整个键不存在；有权但未填为 null",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "customerType",
+          "id",
+          "name"
+        ],
+        "type": "object"
+      },
+      "CustomerMembershipBenefitsGroup": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/CustomerMembershipBenefitsItem"
+            },
+            "type": "array"
+          },
+          "page": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "size": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "total": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "CustomerMembershipBenefitsItem": {
+        "properties": {
+          "benefitsContent": {
+            "type": "string"
+          },
+          "endsOn": {
+            "format": "date",
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "relationId": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "startsOn": {
+            "format": "date",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "CustomerMembershipContractItem": {
+        "properties": {
+          "contractNo": {
+            "type": "string"
+          },
+          "relationId": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "signedOn": {
+            "format": "date",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "CustomerMembershipContractsGroup": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/CustomerMembershipContractItem"
+            },
+            "type": "array"
+          },
+          "page": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "size": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "total": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "CustomerMembershipManagementItem": {
+        "properties": {
+          "benefitsContent": {
+            "type": "string"
+          },
+          "contractNo": {
+            "type": "string"
+          },
+          "endsOn": {
+            "format": "date",
+            "type": "string"
+          },
+          "membershipId": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "membershipName": {
+            "type": "string"
+          },
+          "relationId": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "signedOn": {
+            "format": "date",
+            "type": "string"
+          },
+          "startsOn": {
+            "format": "date",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "CustomerMembershipProjection": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/CustomerMembershipProjectionItem"
+            },
+            "type": "array"
+          },
+          "last": {
+            "type": "boolean"
+          },
+          "page": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "size": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "total": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "CustomerMembershipProjectionItem": {
+        "properties": {
+          "benefitsContent": {
+            "type": "string"
+          },
+          "contractNo": {
+            "type": "string"
+          },
+          "endsOn": {
+            "format": "date",
+            "type": "string"
+          },
+          "membershipId": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "membershipName": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "relationId": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "signedOn": {
+            "format": "date",
+            "type": "string"
+          },
+          "startsOn": {
+            "format": "date",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "CustomerMembershipWriteRequest": {
+        "properties": {
+          "contractNo": {
+            "maxLength": 64,
+            "type": "string"
+          },
+          "endsOn": {
+            "example": "2025-12-31",
+            "format": "date",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+            "type": "string"
+          },
+          "membershipId": {
+            "format": "int64",
+            "minimum": 1,
+            "type": "integer"
+          },
+          "signedOn": {
+            "example": "2025-01-01",
+            "format": "date",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+            "type": "string"
+          },
+          "startsOn": {
+            "example": "2025-01-01",
+            "format": "date",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "contractNo",
+          "endsOn",
+          "membershipId",
+          "signedOn",
+          "startsOn"
+        ],
+        "type": "object"
+      },
+      "CustomerSummary": {
+        "properties": {
+          "customerType": {
+            "enum": [
+              "ENTERPRISE",
+              "ORDINARY"
+            ],
+            "type": "string"
+          },
+          "id": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "CustomerUpdateRequest": {
+        "properties": {
+          "address": {
+            "description": "缺省保持；空白文本清空为 null",
+            "maxLength": 512,
+            "type": "string"
+          },
+          "contactName": {
+            "description": "缺省保持；空白文本清空为 null",
+            "maxLength": 64,
+            "type": "string"
+          },
+          "contactPhone": {
+            "description": "缺省保持；空白文本清空为 null",
+            "maxLength": 32,
+            "type": "string"
+          },
+          "customerType": {
+            "description": "缺省保持；显式 null 拒绝",
+            "enum": [
+              "ENTERPRISE",
+              "ORDINARY"
+            ],
+            "type": "string"
+          },
+          "name": {
+            "description": "缺省保持；显式 null 拒绝",
+            "maxLength": 128,
+            "type": "string"
+          },
+          "notes": {
+            "description": "缺省保持；空白文本清空为 null",
+            "maxLength": 2000,
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "CustomerUserGrantView": {
+        "properties": {
+          "active": {
+            "type": "boolean"
+          },
+          "canViewAddress": {
+            "type": "boolean"
+          },
+          "canViewContact": {
+            "type": "boolean"
+          },
+          "canViewContract": {
+            "type": "boolean"
+          },
+          "canViewMembership": {
+            "type": "boolean"
+          },
+          "canViewNotes": {
+            "type": "boolean"
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "grantedBy": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "id": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "updatedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "userId": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "CustomerUserWriteRequest": {
+        "properties": {
+          "canViewAddress": {
+            "default": false,
+            "type": "boolean"
+          },
+          "canViewContact": {
+            "default": false,
+            "type": "boolean"
+          },
+          "canViewContract": {
+            "default": false,
+            "type": "boolean"
+          },
+          "canViewMembership": {
+            "default": false,
+            "type": "boolean"
+          },
+          "canViewNotes": {
+            "default": false,
+            "type": "boolean"
+          }
+        },
         "type": "object"
       },
       "DailyItemCreateRequest": {
@@ -1796,6 +2386,48 @@
         },
         "type": "object"
       },
+      "MembershipView": {
+        "properties": {
+          "benefitsContent": {
+            "type": "string"
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "id": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "name": {
+            "type": "string"
+          },
+          "updatedAt": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "MembershipWriteRequest": {
+        "properties": {
+          "benefitsContent": {
+            "description": "trim 后必填，最多 4000 个 Unicode 码点",
+            "maxLength": 4000,
+            "type": "string"
+          },
+          "name": {
+            "description": "trim 后必填，最多 64 个 Unicode 码点",
+            "maxLength": 64,
+            "type": "string"
+          }
+        },
+        "required": [
+          "benefitsContent",
+          "name"
+        ],
+        "type": "object"
+      },
       "NotificationDetail": {
         "properties": {
           "canProcess": {
@@ -2010,6 +2642,84 @@
         },
         "type": "object"
       },
+      "PageResultCustomerDetail": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/CustomerDetail"
+            },
+            "type": "array"
+          },
+          "last": {
+            "type": "boolean"
+          },
+          "page": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "size": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "total": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "PageResultCustomerSummary": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/CustomerSummary"
+            },
+            "type": "array"
+          },
+          "last": {
+            "type": "boolean"
+          },
+          "page": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "size": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "total": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "PageResultCustomerUserGrantView": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/CustomerUserGrantView"
+            },
+            "type": "array"
+          },
+          "last": {
+            "type": "boolean"
+          },
+          "page": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "size": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "total": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
       "PageResultDepartmentSummary": {
         "properties": {
           "items": {
@@ -2093,6 +2803,32 @@
           "items": {
             "items": {
               "$ref": "#/components/schemas/JournalView"
+            },
+            "type": "array"
+          },
+          "last": {
+            "type": "boolean"
+          },
+          "page": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "size": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "total": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "PageResultMembershipView": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/MembershipView"
             },
             "type": "array"
           },
@@ -4246,7 +4982,7 @@
     },
     "/api/comments": {
       "get": {
-        "operationId": "page_2",
+        "operationId": "page_4",
         "parameters": [
           {
             "in": "header",
@@ -4315,7 +5051,7 @@
         ]
       },
       "post": {
-        "operationId": "create_4",
+        "operationId": "create_6",
         "parameters": [
           {
             "in": "header",
@@ -4350,6 +5086,591 @@
         },
         "tags": [
           "comment-controller"
+        ]
+      }
+    },
+    "/api/customers": {
+      "get": {
+        "operationId": "page_3",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Authorization",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "keyword",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "format": "int32",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "size",
+            "required": false,
+            "schema": {
+              "default": 20,
+              "format": "int32",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponsePageResultCustomerSummary"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "tags": [
+          "customer-controller"
+        ]
+      },
+      "post": {
+        "operationId": "create_5",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Authorization",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CustomerCreateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseCustomerDetail"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "tags": [
+          "customer-controller"
+        ]
+      }
+    },
+    "/api/customers/task-candidates": {
+      "get": {
+        "operationId": "candidates_1",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Authorization",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "taskId",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "keyword",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "format": "int32",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "size",
+            "required": false,
+            "schema": {
+              "default": 20,
+              "format": "int32",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponsePageResultCustomerSummary"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "tags": [
+          "customer-task-controller"
+        ]
+      }
+    },
+    "/api/customers/{id}": {
+      "get": {
+        "operationId": "get_2",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Authorization",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseCustomerDetail"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "tags": [
+          "customer-controller"
+        ]
+      },
+      "patch": {
+        "operationId": "patch",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Authorization",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CustomerUpdateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseCustomerDetail"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "tags": [
+          "customer-controller"
+        ]
+      }
+    },
+    "/api/customers/{id}/memberships": {
+      "get": {
+        "operationId": "membershipPage",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Authorization",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "projection",
+            "required": false,
+            "schema": {
+              "default": "management",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "format": "int32",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "size",
+            "required": false,
+            "schema": {
+              "default": 20,
+              "format": "int32",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseCustomerMembershipProjection"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "tags": [
+          "customer-controller"
+        ]
+      },
+      "post": {
+        "operationId": "createMembership",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Authorization",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CustomerMembershipWriteRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseCustomerMembershipManagementItem"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "tags": [
+          "customer-controller"
+        ]
+      }
+    },
+    "/api/customers/{id}/memberships/{relationId}": {
+      "patch": {
+        "operationId": "updateMembership",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Authorization",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "path",
+            "name": "relationId",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CustomerMembershipWriteRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseCustomerMembershipManagementItem"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "tags": [
+          "customer-controller"
+        ]
+      }
+    },
+    "/api/customers/{id}/users": {
+      "get": {
+        "operationId": "userPage",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Authorization",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "format": "int32",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "size",
+            "required": false,
+            "schema": {
+              "default": 20,
+              "format": "int32",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponsePageResultCustomerUserGrantView"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "tags": [
+          "customer-controller"
+        ]
+      }
+    },
+    "/api/customers/{id}/users/{userId}": {
+      "delete": {
+        "operationId": "removeUser",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Authorization",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "path",
+            "name": "userId",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseVoid"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "tags": [
+          "customer-controller"
+        ]
+      },
+      "put": {
+        "operationId": "setUser",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Authorization",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "path",
+            "name": "userId",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CustomerUserWriteRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseCustomerUserGrantView"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "tags": [
+          "customer-controller"
         ]
       }
     },
@@ -4877,7 +6198,7 @@
     },
     "/api/goals": {
       "get": {
-        "operationId": "page_1",
+        "operationId": "page_2",
         "parameters": [
           {
             "in": "header",
@@ -4937,7 +6258,7 @@
         ]
       },
       "post": {
-        "operationId": "create_3",
+        "operationId": "create_4",
         "parameters": [
           {
             "in": "header",
@@ -5305,7 +6626,7 @@
     },
     "/api/journals": {
       "get": {
-        "operationId": "page_4",
+        "operationId": "page_6",
         "parameters": [
           {
             "in": "header",
@@ -5689,9 +7010,146 @@
         ]
       }
     },
+    "/api/memberships": {
+      "get": {
+        "operationId": "page_1",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Authorization",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "format": "int32",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "size",
+            "required": false,
+            "schema": {
+              "default": 20,
+              "format": "int32",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponsePageResultMembershipView"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "tags": [
+          "membership-controller"
+        ]
+      },
+      "post": {
+        "operationId": "create_3",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Authorization",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MembershipWriteRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseMembershipView"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "tags": [
+          "membership-controller"
+        ]
+      }
+    },
+    "/api/memberships/{id}": {
+      "patch": {
+        "operationId": "update_1",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Authorization",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MembershipWriteRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseMembershipView"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "tags": [
+          "membership-controller"
+        ]
+      }
+    },
     "/api/notifications": {
       "get": {
-        "operationId": "page_3",
+        "operationId": "page_5",
         "parameters": [
           {
             "in": "header",
@@ -7120,6 +8578,159 @@
         },
         "tags": [
           "task-user-controller"
+        ]
+      }
+    },
+    "/api/tasks/{taskId}/customers": {
+      "get": {
+        "operationId": "customers",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Authorization",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "taskId",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "format": "int32",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "size",
+            "required": false,
+            "schema": {
+              "default": 20,
+              "format": "int32",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponsePageResultCustomerDetail"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "tags": [
+          "customer-task-controller"
+        ]
+      }
+    },
+    "/api/tasks/{taskId}/customers/{customerId}": {
+      "delete": {
+        "operationId": "unbind",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Authorization",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "taskId",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "path",
+            "name": "customerId",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseVoid"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "tags": [
+          "customer-task-controller"
+        ]
+      },
+      "put": {
+        "operationId": "bind",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Authorization",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "taskId",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "path",
+            "name": "customerId",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseVoid"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "tags": [
+          "customer-task-controller"
         ]
       }
     },

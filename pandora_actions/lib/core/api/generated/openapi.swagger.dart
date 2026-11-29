@@ -1048,7 +1048,7 @@ abstract class Openapi extends ChopperService {
     SwaggerMetaData swaggerMetaData = const SwaggerMetaData(
       description: '',
       summary: '',
-      operationId: 'page_2',
+      operationId: 'page_4',
       consumes: [],
       produces: [],
       security: [],
@@ -1084,11 +1084,518 @@ abstract class Openapi extends ChopperService {
     SwaggerMetaData swaggerMetaData = const SwaggerMetaData(
       description: '',
       summary: '',
-      operationId: 'create_4',
+      operationId: 'create_6',
       consumes: [],
       produces: [],
       security: [],
       tags: ["comment-controller"],
+      deprecated: false,
+    ),
+  });
+
+  ///
+  ///@param Authorization
+  ///@param keyword
+  ///@param page
+  ///@param size
+  Future<chopper.Response<ApiResponsePageResultCustomerSummary>>
+  apiCustomersGet({
+    String? authorization,
+    String? keyword,
+    int? page,
+    int? size,
+  }) {
+    generatedMapping.putIfAbsent(
+      ApiResponsePageResultCustomerSummary,
+      () => ApiResponsePageResultCustomerSummary.fromJsonFactory,
+    );
+
+    return _apiCustomersGet(
+      authorization: authorization?.toString(),
+      keyword: keyword,
+      page: page,
+      size: size,
+    );
+  }
+
+  ///
+  ///@param Authorization
+  ///@param keyword
+  ///@param page
+  ///@param size
+  @GET(path: '/api/customers')
+  Future<chopper.Response<ApiResponsePageResultCustomerSummary>>
+  _apiCustomersGet({
+    @Header('Authorization') String? authorization,
+    @Query('keyword') String? keyword,
+    @Query('page') int? page,
+    @Query('size') int? size,
+    @chopper.Tag()
+    SwaggerMetaData swaggerMetaData = const SwaggerMetaData(
+      description: '',
+      summary: '',
+      operationId: 'page_3',
+      consumes: [],
+      produces: [],
+      security: [],
+      tags: ["customer-controller"],
+      deprecated: false,
+    ),
+  });
+
+  ///
+  ///@param Authorization
+  Future<chopper.Response<ApiResponseCustomerDetail>> apiCustomersPost({
+    String? authorization,
+    required CustomerCreateRequest? body,
+  }) {
+    generatedMapping.putIfAbsent(
+      ApiResponseCustomerDetail,
+      () => ApiResponseCustomerDetail.fromJsonFactory,
+    );
+
+    return _apiCustomersPost(
+      authorization: authorization?.toString(),
+      body: body,
+    );
+  }
+
+  ///
+  ///@param Authorization
+  @POST(path: '/api/customers', optionalBody: true)
+  Future<chopper.Response<ApiResponseCustomerDetail>> _apiCustomersPost({
+    @Header('Authorization') String? authorization,
+    @Body() required CustomerCreateRequest? body,
+    @chopper.Tag()
+    SwaggerMetaData swaggerMetaData = const SwaggerMetaData(
+      description: '',
+      summary: '',
+      operationId: 'create_5',
+      consumes: [],
+      produces: [],
+      security: [],
+      tags: ["customer-controller"],
+      deprecated: false,
+    ),
+  });
+
+  ///
+  ///@param Authorization
+  ///@param taskId
+  ///@param keyword
+  ///@param page
+  ///@param size
+  Future<chopper.Response<ApiResponsePageResultCustomerSummary>>
+  apiCustomersTaskCandidatesGet({
+    String? authorization,
+    required int? taskId,
+    String? keyword,
+    int? page,
+    int? size,
+  }) {
+    generatedMapping.putIfAbsent(
+      ApiResponsePageResultCustomerSummary,
+      () => ApiResponsePageResultCustomerSummary.fromJsonFactory,
+    );
+
+    return _apiCustomersTaskCandidatesGet(
+      authorization: authorization?.toString(),
+      taskId: taskId,
+      keyword: keyword,
+      page: page,
+      size: size,
+    );
+  }
+
+  ///
+  ///@param Authorization
+  ///@param taskId
+  ///@param keyword
+  ///@param page
+  ///@param size
+  @GET(path: '/api/customers/task-candidates')
+  Future<chopper.Response<ApiResponsePageResultCustomerSummary>>
+  _apiCustomersTaskCandidatesGet({
+    @Header('Authorization') String? authorization,
+    @Query('taskId') required int? taskId,
+    @Query('keyword') String? keyword,
+    @Query('page') int? page,
+    @Query('size') int? size,
+    @chopper.Tag()
+    SwaggerMetaData swaggerMetaData = const SwaggerMetaData(
+      description: '',
+      summary: '',
+      operationId: 'candidates_1',
+      consumes: [],
+      produces: [],
+      security: [],
+      tags: ["customer-task-controller"],
+      deprecated: false,
+    ),
+  });
+
+  ///
+  ///@param Authorization
+  ///@param id
+  Future<chopper.Response<ApiResponseCustomerDetail>> apiCustomersIdGet({
+    String? authorization,
+    required int? id,
+  }) {
+    generatedMapping.putIfAbsent(
+      ApiResponseCustomerDetail,
+      () => ApiResponseCustomerDetail.fromJsonFactory,
+    );
+
+    return _apiCustomersIdGet(authorization: authorization?.toString(), id: id);
+  }
+
+  ///
+  ///@param Authorization
+  ///@param id
+  @GET(path: '/api/customers/{id}')
+  Future<chopper.Response<ApiResponseCustomerDetail>> _apiCustomersIdGet({
+    @Header('Authorization') String? authorization,
+    @Path('id') required int? id,
+    @chopper.Tag()
+    SwaggerMetaData swaggerMetaData = const SwaggerMetaData(
+      description: '',
+      summary: '',
+      operationId: 'get_2',
+      consumes: [],
+      produces: [],
+      security: [],
+      tags: ["customer-controller"],
+      deprecated: false,
+    ),
+  });
+
+  ///
+  ///@param Authorization
+  ///@param id
+  Future<chopper.Response<ApiResponseCustomerDetail>> apiCustomersIdPatch({
+    String? authorization,
+    required int? id,
+    required CustomerUpdateRequest? body,
+  }) {
+    generatedMapping.putIfAbsent(
+      ApiResponseCustomerDetail,
+      () => ApiResponseCustomerDetail.fromJsonFactory,
+    );
+
+    return _apiCustomersIdPatch(
+      authorization: authorization?.toString(),
+      id: id,
+      body: body,
+    );
+  }
+
+  ///
+  ///@param Authorization
+  ///@param id
+  @PATCH(path: '/api/customers/{id}', optionalBody: true)
+  Future<chopper.Response<ApiResponseCustomerDetail>> _apiCustomersIdPatch({
+    @Header('Authorization') String? authorization,
+    @Path('id') required int? id,
+    @Body() required CustomerUpdateRequest? body,
+    @chopper.Tag()
+    SwaggerMetaData swaggerMetaData = const SwaggerMetaData(
+      description: '',
+      summary: '',
+      operationId: 'patch',
+      consumes: [],
+      produces: [],
+      security: [],
+      tags: ["customer-controller"],
+      deprecated: false,
+    ),
+  });
+
+  ///
+  ///@param Authorization
+  ///@param id
+  ///@param projection
+  ///@param page
+  ///@param size
+  Future<chopper.Response<ApiResponseCustomerMembershipProjection>>
+  apiCustomersIdMembershipsGet({
+    String? authorization,
+    required int? id,
+    String? projection,
+    int? page,
+    int? size,
+  }) {
+    generatedMapping.putIfAbsent(
+      ApiResponseCustomerMembershipProjection,
+      () => ApiResponseCustomerMembershipProjection.fromJsonFactory,
+    );
+
+    return _apiCustomersIdMembershipsGet(
+      authorization: authorization?.toString(),
+      id: id,
+      projection: projection,
+      page: page,
+      size: size,
+    );
+  }
+
+  ///
+  ///@param Authorization
+  ///@param id
+  ///@param projection
+  ///@param page
+  ///@param size
+  @GET(path: '/api/customers/{id}/memberships')
+  Future<chopper.Response<ApiResponseCustomerMembershipProjection>>
+  _apiCustomersIdMembershipsGet({
+    @Header('Authorization') String? authorization,
+    @Path('id') required int? id,
+    @Query('projection') String? projection,
+    @Query('page') int? page,
+    @Query('size') int? size,
+    @chopper.Tag()
+    SwaggerMetaData swaggerMetaData = const SwaggerMetaData(
+      description: '',
+      summary: '',
+      operationId: 'membershipPage',
+      consumes: [],
+      produces: [],
+      security: [],
+      tags: ["customer-controller"],
+      deprecated: false,
+    ),
+  });
+
+  ///
+  ///@param Authorization
+  ///@param id
+  Future<chopper.Response<ApiResponseCustomerMembershipManagementItem>>
+  apiCustomersIdMembershipsPost({
+    String? authorization,
+    required int? id,
+    required CustomerMembershipWriteRequest? body,
+  }) {
+    generatedMapping.putIfAbsent(
+      ApiResponseCustomerMembershipManagementItem,
+      () => ApiResponseCustomerMembershipManagementItem.fromJsonFactory,
+    );
+
+    return _apiCustomersIdMembershipsPost(
+      authorization: authorization?.toString(),
+      id: id,
+      body: body,
+    );
+  }
+
+  ///
+  ///@param Authorization
+  ///@param id
+  @POST(path: '/api/customers/{id}/memberships', optionalBody: true)
+  Future<chopper.Response<ApiResponseCustomerMembershipManagementItem>>
+  _apiCustomersIdMembershipsPost({
+    @Header('Authorization') String? authorization,
+    @Path('id') required int? id,
+    @Body() required CustomerMembershipWriteRequest? body,
+    @chopper.Tag()
+    SwaggerMetaData swaggerMetaData = const SwaggerMetaData(
+      description: '',
+      summary: '',
+      operationId: 'createMembership',
+      consumes: [],
+      produces: [],
+      security: [],
+      tags: ["customer-controller"],
+      deprecated: false,
+    ),
+  });
+
+  ///
+  ///@param Authorization
+  ///@param id
+  ///@param relationId
+  Future<chopper.Response<ApiResponseCustomerMembershipManagementItem>>
+  apiCustomersIdMembershipsRelationIdPatch({
+    String? authorization,
+    required int? id,
+    required int? relationId,
+    required CustomerMembershipWriteRequest? body,
+  }) {
+    generatedMapping.putIfAbsent(
+      ApiResponseCustomerMembershipManagementItem,
+      () => ApiResponseCustomerMembershipManagementItem.fromJsonFactory,
+    );
+
+    return _apiCustomersIdMembershipsRelationIdPatch(
+      authorization: authorization?.toString(),
+      id: id,
+      relationId: relationId,
+      body: body,
+    );
+  }
+
+  ///
+  ///@param Authorization
+  ///@param id
+  ///@param relationId
+  @PATCH(
+    path: '/api/customers/{id}/memberships/{relationId}',
+    optionalBody: true,
+  )
+  Future<chopper.Response<ApiResponseCustomerMembershipManagementItem>>
+  _apiCustomersIdMembershipsRelationIdPatch({
+    @Header('Authorization') String? authorization,
+    @Path('id') required int? id,
+    @Path('relationId') required int? relationId,
+    @Body() required CustomerMembershipWriteRequest? body,
+    @chopper.Tag()
+    SwaggerMetaData swaggerMetaData = const SwaggerMetaData(
+      description: '',
+      summary: '',
+      operationId: 'updateMembership',
+      consumes: [],
+      produces: [],
+      security: [],
+      tags: ["customer-controller"],
+      deprecated: false,
+    ),
+  });
+
+  ///
+  ///@param Authorization
+  ///@param id
+  ///@param page
+  ///@param size
+  Future<chopper.Response<ApiResponsePageResultCustomerUserGrantView>>
+  apiCustomersIdUsersGet({
+    String? authorization,
+    required int? id,
+    int? page,
+    int? size,
+  }) {
+    generatedMapping.putIfAbsent(
+      ApiResponsePageResultCustomerUserGrantView,
+      () => ApiResponsePageResultCustomerUserGrantView.fromJsonFactory,
+    );
+
+    return _apiCustomersIdUsersGet(
+      authorization: authorization?.toString(),
+      id: id,
+      page: page,
+      size: size,
+    );
+  }
+
+  ///
+  ///@param Authorization
+  ///@param id
+  ///@param page
+  ///@param size
+  @GET(path: '/api/customers/{id}/users')
+  Future<chopper.Response<ApiResponsePageResultCustomerUserGrantView>>
+  _apiCustomersIdUsersGet({
+    @Header('Authorization') String? authorization,
+    @Path('id') required int? id,
+    @Query('page') int? page,
+    @Query('size') int? size,
+    @chopper.Tag()
+    SwaggerMetaData swaggerMetaData = const SwaggerMetaData(
+      description: '',
+      summary: '',
+      operationId: 'userPage',
+      consumes: [],
+      produces: [],
+      security: [],
+      tags: ["customer-controller"],
+      deprecated: false,
+    ),
+  });
+
+  ///
+  ///@param Authorization
+  ///@param id
+  ///@param userId
+  Future<chopper.Response<ApiResponseVoid>> apiCustomersIdUsersUserIdDelete({
+    String? authorization,
+    required int? id,
+    required int? userId,
+  }) {
+    generatedMapping.putIfAbsent(
+      ApiResponseVoid,
+      () => ApiResponseVoid.fromJsonFactory,
+    );
+
+    return _apiCustomersIdUsersUserIdDelete(
+      authorization: authorization?.toString(),
+      id: id,
+      userId: userId,
+    );
+  }
+
+  ///
+  ///@param Authorization
+  ///@param id
+  ///@param userId
+  @DELETE(path: '/api/customers/{id}/users/{userId}')
+  Future<chopper.Response<ApiResponseVoid>> _apiCustomersIdUsersUserIdDelete({
+    @Header('Authorization') String? authorization,
+    @Path('id') required int? id,
+    @Path('userId') required int? userId,
+    @chopper.Tag()
+    SwaggerMetaData swaggerMetaData = const SwaggerMetaData(
+      description: '',
+      summary: '',
+      operationId: 'removeUser',
+      consumes: [],
+      produces: [],
+      security: [],
+      tags: ["customer-controller"],
+      deprecated: false,
+    ),
+  });
+
+  ///
+  ///@param Authorization
+  ///@param id
+  ///@param userId
+  Future<chopper.Response<ApiResponseCustomerUserGrantView>>
+  apiCustomersIdUsersUserIdPut({
+    String? authorization,
+    required int? id,
+    required int? userId,
+    required CustomerUserWriteRequest? body,
+  }) {
+    generatedMapping.putIfAbsent(
+      ApiResponseCustomerUserGrantView,
+      () => ApiResponseCustomerUserGrantView.fromJsonFactory,
+    );
+
+    return _apiCustomersIdUsersUserIdPut(
+      authorization: authorization?.toString(),
+      id: id,
+      userId: userId,
+      body: body,
+    );
+  }
+
+  ///
+  ///@param Authorization
+  ///@param id
+  ///@param userId
+  @PUT(path: '/api/customers/{id}/users/{userId}', optionalBody: true)
+  Future<chopper.Response<ApiResponseCustomerUserGrantView>>
+  _apiCustomersIdUsersUserIdPut({
+    @Header('Authorization') String? authorization,
+    @Path('id') required int? id,
+    @Path('userId') required int? userId,
+    @Body() required CustomerUserWriteRequest? body,
+    @chopper.Tag()
+    SwaggerMetaData swaggerMetaData = const SwaggerMetaData(
+      description: '',
+      summary: '',
+      operationId: 'setUser',
+      consumes: [],
+      produces: [],
+      security: [],
+      tags: ["customer-controller"],
       deprecated: false,
     ),
   });
@@ -1604,7 +2111,7 @@ abstract class Openapi extends ChopperService {
     SwaggerMetaData swaggerMetaData = const SwaggerMetaData(
       description: '',
       summary: '',
-      operationId: 'page_1',
+      operationId: 'page_2',
       consumes: [],
       produces: [],
       security: [],
@@ -1637,7 +2144,7 @@ abstract class Openapi extends ChopperService {
     SwaggerMetaData swaggerMetaData = const SwaggerMetaData(
       description: '',
       summary: '',
-      operationId: 'create_3',
+      operationId: 'create_4',
       consumes: [],
       produces: [],
       security: [],
@@ -2000,7 +2507,7 @@ abstract class Openapi extends ChopperService {
     SwaggerMetaData swaggerMetaData = const SwaggerMetaData(
       description: '',
       summary: '',
-      operationId: 'page_4',
+      operationId: 'page_6',
       consumes: [],
       produces: [],
       security: [],
@@ -2280,6 +2787,124 @@ abstract class Openapi extends ChopperService {
   ///@param Authorization
   ///@param page
   ///@param size
+  Future<chopper.Response<ApiResponsePageResultMembershipView>>
+  apiMembershipsGet({String? authorization, int? page, int? size}) {
+    generatedMapping.putIfAbsent(
+      ApiResponsePageResultMembershipView,
+      () => ApiResponsePageResultMembershipView.fromJsonFactory,
+    );
+
+    return _apiMembershipsGet(
+      authorization: authorization?.toString(),
+      page: page,
+      size: size,
+    );
+  }
+
+  ///
+  ///@param Authorization
+  ///@param page
+  ///@param size
+  @GET(path: '/api/memberships')
+  Future<chopper.Response<ApiResponsePageResultMembershipView>>
+  _apiMembershipsGet({
+    @Header('Authorization') String? authorization,
+    @Query('page') int? page,
+    @Query('size') int? size,
+    @chopper.Tag()
+    SwaggerMetaData swaggerMetaData = const SwaggerMetaData(
+      description: '',
+      summary: '',
+      operationId: 'page_1',
+      consumes: [],
+      produces: [],
+      security: [],
+      tags: ["membership-controller"],
+      deprecated: false,
+    ),
+  });
+
+  ///
+  ///@param Authorization
+  Future<chopper.Response<ApiResponseMembershipView>> apiMembershipsPost({
+    String? authorization,
+    required MembershipWriteRequest? body,
+  }) {
+    generatedMapping.putIfAbsent(
+      ApiResponseMembershipView,
+      () => ApiResponseMembershipView.fromJsonFactory,
+    );
+
+    return _apiMembershipsPost(
+      authorization: authorization?.toString(),
+      body: body,
+    );
+  }
+
+  ///
+  ///@param Authorization
+  @POST(path: '/api/memberships', optionalBody: true)
+  Future<chopper.Response<ApiResponseMembershipView>> _apiMembershipsPost({
+    @Header('Authorization') String? authorization,
+    @Body() required MembershipWriteRequest? body,
+    @chopper.Tag()
+    SwaggerMetaData swaggerMetaData = const SwaggerMetaData(
+      description: '',
+      summary: '',
+      operationId: 'create_3',
+      consumes: [],
+      produces: [],
+      security: [],
+      tags: ["membership-controller"],
+      deprecated: false,
+    ),
+  });
+
+  ///
+  ///@param Authorization
+  ///@param id
+  Future<chopper.Response<ApiResponseMembershipView>> apiMembershipsIdPatch({
+    String? authorization,
+    required int? id,
+    required MembershipWriteRequest? body,
+  }) {
+    generatedMapping.putIfAbsent(
+      ApiResponseMembershipView,
+      () => ApiResponseMembershipView.fromJsonFactory,
+    );
+
+    return _apiMembershipsIdPatch(
+      authorization: authorization?.toString(),
+      id: id,
+      body: body,
+    );
+  }
+
+  ///
+  ///@param Authorization
+  ///@param id
+  @PATCH(path: '/api/memberships/{id}', optionalBody: true)
+  Future<chopper.Response<ApiResponseMembershipView>> _apiMembershipsIdPatch({
+    @Header('Authorization') String? authorization,
+    @Path('id') required int? id,
+    @Body() required MembershipWriteRequest? body,
+    @chopper.Tag()
+    SwaggerMetaData swaggerMetaData = const SwaggerMetaData(
+      description: '',
+      summary: '',
+      operationId: 'update_1',
+      consumes: [],
+      produces: [],
+      security: [],
+      tags: ["membership-controller"],
+      deprecated: false,
+    ),
+  });
+
+  ///
+  ///@param Authorization
+  ///@param page
+  ///@param size
   ///@param filter
   ///@param category
   Future<chopper.Response<ApiResponsePageResultNotificationSummary>>
@@ -2322,7 +2947,7 @@ abstract class Openapi extends ChopperService {
     SwaggerMetaData swaggerMetaData = const SwaggerMetaData(
       description: '',
       summary: '',
-      operationId: 'page_3',
+      operationId: 'page_5',
       consumes: [],
       produces: [],
       security: [],
@@ -3544,6 +4169,146 @@ abstract class Openapi extends ChopperService {
       produces: [],
       security: [],
       tags: ["task-user-controller"],
+      deprecated: false,
+    ),
+  });
+
+  ///
+  ///@param Authorization
+  ///@param taskId
+  ///@param page
+  ///@param size
+  Future<chopper.Response<ApiResponsePageResultCustomerDetail>>
+  apiTasksTaskIdCustomersGet({
+    String? authorization,
+    required int? taskId,
+    int? page,
+    int? size,
+  }) {
+    generatedMapping.putIfAbsent(
+      ApiResponsePageResultCustomerDetail,
+      () => ApiResponsePageResultCustomerDetail.fromJsonFactory,
+    );
+
+    return _apiTasksTaskIdCustomersGet(
+      authorization: authorization?.toString(),
+      taskId: taskId,
+      page: page,
+      size: size,
+    );
+  }
+
+  ///
+  ///@param Authorization
+  ///@param taskId
+  ///@param page
+  ///@param size
+  @GET(path: '/api/tasks/{taskId}/customers')
+  Future<chopper.Response<ApiResponsePageResultCustomerDetail>>
+  _apiTasksTaskIdCustomersGet({
+    @Header('Authorization') String? authorization,
+    @Path('taskId') required int? taskId,
+    @Query('page') int? page,
+    @Query('size') int? size,
+    @chopper.Tag()
+    SwaggerMetaData swaggerMetaData = const SwaggerMetaData(
+      description: '',
+      summary: '',
+      operationId: 'customers',
+      consumes: [],
+      produces: [],
+      security: [],
+      tags: ["customer-task-controller"],
+      deprecated: false,
+    ),
+  });
+
+  ///
+  ///@param Authorization
+  ///@param taskId
+  ///@param customerId
+  Future<chopper.Response<ApiResponseVoid>>
+  apiTasksTaskIdCustomersCustomerIdDelete({
+    String? authorization,
+    required int? taskId,
+    required int? customerId,
+  }) {
+    generatedMapping.putIfAbsent(
+      ApiResponseVoid,
+      () => ApiResponseVoid.fromJsonFactory,
+    );
+
+    return _apiTasksTaskIdCustomersCustomerIdDelete(
+      authorization: authorization?.toString(),
+      taskId: taskId,
+      customerId: customerId,
+    );
+  }
+
+  ///
+  ///@param Authorization
+  ///@param taskId
+  ///@param customerId
+  @DELETE(path: '/api/tasks/{taskId}/customers/{customerId}')
+  Future<chopper.Response<ApiResponseVoid>>
+  _apiTasksTaskIdCustomersCustomerIdDelete({
+    @Header('Authorization') String? authorization,
+    @Path('taskId') required int? taskId,
+    @Path('customerId') required int? customerId,
+    @chopper.Tag()
+    SwaggerMetaData swaggerMetaData = const SwaggerMetaData(
+      description: '',
+      summary: '',
+      operationId: 'unbind',
+      consumes: [],
+      produces: [],
+      security: [],
+      tags: ["customer-task-controller"],
+      deprecated: false,
+    ),
+  });
+
+  ///
+  ///@param Authorization
+  ///@param taskId
+  ///@param customerId
+  Future<chopper.Response<ApiResponseVoid>>
+  apiTasksTaskIdCustomersCustomerIdPut({
+    String? authorization,
+    required int? taskId,
+    required int? customerId,
+  }) {
+    generatedMapping.putIfAbsent(
+      ApiResponseVoid,
+      () => ApiResponseVoid.fromJsonFactory,
+    );
+
+    return _apiTasksTaskIdCustomersCustomerIdPut(
+      authorization: authorization?.toString(),
+      taskId: taskId,
+      customerId: customerId,
+    );
+  }
+
+  ///
+  ///@param Authorization
+  ///@param taskId
+  ///@param customerId
+  @PUT(path: '/api/tasks/{taskId}/customers/{customerId}', optionalBody: true)
+  Future<chopper.Response<ApiResponseVoid>>
+  _apiTasksTaskIdCustomersCustomerIdPut({
+    @Header('Authorization') String? authorization,
+    @Path('taskId') required int? taskId,
+    @Path('customerId') required int? customerId,
+    @chopper.Tag()
+    SwaggerMetaData swaggerMetaData = const SwaggerMetaData(
+      description: '',
+      summary: '',
+      operationId: 'bind',
+      consumes: [],
+      produces: [],
+      security: [],
+      tags: ["customer-task-controller"],
       deprecated: false,
     ),
   });
@@ -5443,6 +6208,294 @@ extension $ApiResponseCountResultExtension on ApiResponseCountResult {
 }
 
 @JsonSerializable(explicitToJson: true)
+class ApiResponseCustomerDetail {
+  const ApiResponseCustomerDetail({this.data, this.error, this.success});
+
+  factory ApiResponseCustomerDetail.fromJson(Map<String, dynamic> json) =>
+      _$ApiResponseCustomerDetailFromJson(json);
+
+  static const toJsonFactory = _$ApiResponseCustomerDetailToJson;
+  Map<String, dynamic> toJson() => _$ApiResponseCustomerDetailToJson(this);
+
+  @JsonKey(name: 'data')
+  final CustomerDetail? data;
+  @JsonKey(name: 'error')
+  final ApiError? error;
+  @JsonKey(name: 'success')
+  final bool? success;
+  static const fromJsonFactory = _$ApiResponseCustomerDetailFromJson;
+
+  @override
+  bool operator ==(Object other) {
+    return identical(this, other) ||
+        (other is ApiResponseCustomerDetail &&
+            (identical(other.data, data) ||
+                const DeepCollectionEquality().equals(other.data, data)) &&
+            (identical(other.error, error) ||
+                const DeepCollectionEquality().equals(other.error, error)) &&
+            (identical(other.success, success) ||
+                const DeepCollectionEquality().equals(other.success, success)));
+  }
+
+  @override
+  String toString() => jsonEncode(this);
+
+  @override
+  int get hashCode =>
+      const DeepCollectionEquality().hash(data) ^
+      const DeepCollectionEquality().hash(error) ^
+      const DeepCollectionEquality().hash(success) ^
+      runtimeType.hashCode;
+}
+
+extension $ApiResponseCustomerDetailExtension on ApiResponseCustomerDetail {
+  ApiResponseCustomerDetail copyWith({
+    CustomerDetail? data,
+    ApiError? error,
+    bool? success,
+  }) {
+    return ApiResponseCustomerDetail(
+      data: data ?? this.data,
+      error: error ?? this.error,
+      success: success ?? this.success,
+    );
+  }
+
+  ApiResponseCustomerDetail copyWithWrapped({
+    Wrapped<CustomerDetail?>? data,
+    Wrapped<ApiError?>? error,
+    Wrapped<bool?>? success,
+  }) {
+    return ApiResponseCustomerDetail(
+      data: (data != null ? data.value : this.data),
+      error: (error != null ? error.value : this.error),
+      success: (success != null ? success.value : this.success),
+    );
+  }
+}
+
+@JsonSerializable(explicitToJson: true)
+class ApiResponseCustomerMembershipManagementItem {
+  const ApiResponseCustomerMembershipManagementItem({
+    this.data,
+    this.error,
+    this.success,
+  });
+
+  factory ApiResponseCustomerMembershipManagementItem.fromJson(
+    Map<String, dynamic> json,
+  ) => _$ApiResponseCustomerMembershipManagementItemFromJson(json);
+
+  static const toJsonFactory =
+      _$ApiResponseCustomerMembershipManagementItemToJson;
+  Map<String, dynamic> toJson() =>
+      _$ApiResponseCustomerMembershipManagementItemToJson(this);
+
+  @JsonKey(name: 'data')
+  final CustomerMembershipManagementItem? data;
+  @JsonKey(name: 'error')
+  final ApiError? error;
+  @JsonKey(name: 'success')
+  final bool? success;
+  static const fromJsonFactory =
+      _$ApiResponseCustomerMembershipManagementItemFromJson;
+
+  @override
+  bool operator ==(Object other) {
+    return identical(this, other) ||
+        (other is ApiResponseCustomerMembershipManagementItem &&
+            (identical(other.data, data) ||
+                const DeepCollectionEquality().equals(other.data, data)) &&
+            (identical(other.error, error) ||
+                const DeepCollectionEquality().equals(other.error, error)) &&
+            (identical(other.success, success) ||
+                const DeepCollectionEquality().equals(other.success, success)));
+  }
+
+  @override
+  String toString() => jsonEncode(this);
+
+  @override
+  int get hashCode =>
+      const DeepCollectionEquality().hash(data) ^
+      const DeepCollectionEquality().hash(error) ^
+      const DeepCollectionEquality().hash(success) ^
+      runtimeType.hashCode;
+}
+
+extension $ApiResponseCustomerMembershipManagementItemExtension
+    on ApiResponseCustomerMembershipManagementItem {
+  ApiResponseCustomerMembershipManagementItem copyWith({
+    CustomerMembershipManagementItem? data,
+    ApiError? error,
+    bool? success,
+  }) {
+    return ApiResponseCustomerMembershipManagementItem(
+      data: data ?? this.data,
+      error: error ?? this.error,
+      success: success ?? this.success,
+    );
+  }
+
+  ApiResponseCustomerMembershipManagementItem copyWithWrapped({
+    Wrapped<CustomerMembershipManagementItem?>? data,
+    Wrapped<ApiError?>? error,
+    Wrapped<bool?>? success,
+  }) {
+    return ApiResponseCustomerMembershipManagementItem(
+      data: (data != null ? data.value : this.data),
+      error: (error != null ? error.value : this.error),
+      success: (success != null ? success.value : this.success),
+    );
+  }
+}
+
+@JsonSerializable(explicitToJson: true)
+class ApiResponseCustomerMembershipProjection {
+  const ApiResponseCustomerMembershipProjection({
+    this.data,
+    this.error,
+    this.success,
+  });
+
+  factory ApiResponseCustomerMembershipProjection.fromJson(
+    Map<String, dynamic> json,
+  ) => _$ApiResponseCustomerMembershipProjectionFromJson(json);
+
+  static const toJsonFactory = _$ApiResponseCustomerMembershipProjectionToJson;
+  Map<String, dynamic> toJson() =>
+      _$ApiResponseCustomerMembershipProjectionToJson(this);
+
+  @JsonKey(name: 'data')
+  final CustomerMembershipProjection? data;
+  @JsonKey(name: 'error')
+  final ApiError? error;
+  @JsonKey(name: 'success')
+  final bool? success;
+  static const fromJsonFactory =
+      _$ApiResponseCustomerMembershipProjectionFromJson;
+
+  @override
+  bool operator ==(Object other) {
+    return identical(this, other) ||
+        (other is ApiResponseCustomerMembershipProjection &&
+            (identical(other.data, data) ||
+                const DeepCollectionEquality().equals(other.data, data)) &&
+            (identical(other.error, error) ||
+                const DeepCollectionEquality().equals(other.error, error)) &&
+            (identical(other.success, success) ||
+                const DeepCollectionEquality().equals(other.success, success)));
+  }
+
+  @override
+  String toString() => jsonEncode(this);
+
+  @override
+  int get hashCode =>
+      const DeepCollectionEquality().hash(data) ^
+      const DeepCollectionEquality().hash(error) ^
+      const DeepCollectionEquality().hash(success) ^
+      runtimeType.hashCode;
+}
+
+extension $ApiResponseCustomerMembershipProjectionExtension
+    on ApiResponseCustomerMembershipProjection {
+  ApiResponseCustomerMembershipProjection copyWith({
+    CustomerMembershipProjection? data,
+    ApiError? error,
+    bool? success,
+  }) {
+    return ApiResponseCustomerMembershipProjection(
+      data: data ?? this.data,
+      error: error ?? this.error,
+      success: success ?? this.success,
+    );
+  }
+
+  ApiResponseCustomerMembershipProjection copyWithWrapped({
+    Wrapped<CustomerMembershipProjection?>? data,
+    Wrapped<ApiError?>? error,
+    Wrapped<bool?>? success,
+  }) {
+    return ApiResponseCustomerMembershipProjection(
+      data: (data != null ? data.value : this.data),
+      error: (error != null ? error.value : this.error),
+      success: (success != null ? success.value : this.success),
+    );
+  }
+}
+
+@JsonSerializable(explicitToJson: true)
+class ApiResponseCustomerUserGrantView {
+  const ApiResponseCustomerUserGrantView({this.data, this.error, this.success});
+
+  factory ApiResponseCustomerUserGrantView.fromJson(
+    Map<String, dynamic> json,
+  ) => _$ApiResponseCustomerUserGrantViewFromJson(json);
+
+  static const toJsonFactory = _$ApiResponseCustomerUserGrantViewToJson;
+  Map<String, dynamic> toJson() =>
+      _$ApiResponseCustomerUserGrantViewToJson(this);
+
+  @JsonKey(name: 'data')
+  final CustomerUserGrantView? data;
+  @JsonKey(name: 'error')
+  final ApiError? error;
+  @JsonKey(name: 'success')
+  final bool? success;
+  static const fromJsonFactory = _$ApiResponseCustomerUserGrantViewFromJson;
+
+  @override
+  bool operator ==(Object other) {
+    return identical(this, other) ||
+        (other is ApiResponseCustomerUserGrantView &&
+            (identical(other.data, data) ||
+                const DeepCollectionEquality().equals(other.data, data)) &&
+            (identical(other.error, error) ||
+                const DeepCollectionEquality().equals(other.error, error)) &&
+            (identical(other.success, success) ||
+                const DeepCollectionEquality().equals(other.success, success)));
+  }
+
+  @override
+  String toString() => jsonEncode(this);
+
+  @override
+  int get hashCode =>
+      const DeepCollectionEquality().hash(data) ^
+      const DeepCollectionEquality().hash(error) ^
+      const DeepCollectionEquality().hash(success) ^
+      runtimeType.hashCode;
+}
+
+extension $ApiResponseCustomerUserGrantViewExtension
+    on ApiResponseCustomerUserGrantView {
+  ApiResponseCustomerUserGrantView copyWith({
+    CustomerUserGrantView? data,
+    ApiError? error,
+    bool? success,
+  }) {
+    return ApiResponseCustomerUserGrantView(
+      data: data ?? this.data,
+      error: error ?? this.error,
+      success: success ?? this.success,
+    );
+  }
+
+  ApiResponseCustomerUserGrantView copyWithWrapped({
+    Wrapped<CustomerUserGrantView?>? data,
+    Wrapped<ApiError?>? error,
+    Wrapped<bool?>? success,
+  }) {
+    return ApiResponseCustomerUserGrantView(
+      data: (data != null ? data.value : this.data),
+      error: (error != null ? error.value : this.error),
+      success: (success != null ? success.value : this.success),
+    );
+  }
+}
+
+@JsonSerializable(explicitToJson: true)
 class ApiResponseDailyItemView {
   const ApiResponseDailyItemView({this.data, this.error, this.success});
 
@@ -6620,6 +7673,73 @@ extension $ApiResponseLongExtension on ApiResponseLong {
 }
 
 @JsonSerializable(explicitToJson: true)
+class ApiResponseMembershipView {
+  const ApiResponseMembershipView({this.data, this.error, this.success});
+
+  factory ApiResponseMembershipView.fromJson(Map<String, dynamic> json) =>
+      _$ApiResponseMembershipViewFromJson(json);
+
+  static const toJsonFactory = _$ApiResponseMembershipViewToJson;
+  Map<String, dynamic> toJson() => _$ApiResponseMembershipViewToJson(this);
+
+  @JsonKey(name: 'data')
+  final MembershipView? data;
+  @JsonKey(name: 'error')
+  final ApiError? error;
+  @JsonKey(name: 'success')
+  final bool? success;
+  static const fromJsonFactory = _$ApiResponseMembershipViewFromJson;
+
+  @override
+  bool operator ==(Object other) {
+    return identical(this, other) ||
+        (other is ApiResponseMembershipView &&
+            (identical(other.data, data) ||
+                const DeepCollectionEquality().equals(other.data, data)) &&
+            (identical(other.error, error) ||
+                const DeepCollectionEquality().equals(other.error, error)) &&
+            (identical(other.success, success) ||
+                const DeepCollectionEquality().equals(other.success, success)));
+  }
+
+  @override
+  String toString() => jsonEncode(this);
+
+  @override
+  int get hashCode =>
+      const DeepCollectionEquality().hash(data) ^
+      const DeepCollectionEquality().hash(error) ^
+      const DeepCollectionEquality().hash(success) ^
+      runtimeType.hashCode;
+}
+
+extension $ApiResponseMembershipViewExtension on ApiResponseMembershipView {
+  ApiResponseMembershipView copyWith({
+    MembershipView? data,
+    ApiError? error,
+    bool? success,
+  }) {
+    return ApiResponseMembershipView(
+      data: data ?? this.data,
+      error: error ?? this.error,
+      success: success ?? this.success,
+    );
+  }
+
+  ApiResponseMembershipView copyWithWrapped({
+    Wrapped<MembershipView?>? data,
+    Wrapped<ApiError?>? error,
+    Wrapped<bool?>? success,
+  }) {
+    return ApiResponseMembershipView(
+      data: (data != null ? data.value : this.data),
+      error: (error != null ? error.value : this.error),
+      success: (success != null ? success.value : this.success),
+    );
+  }
+}
+
+@JsonSerializable(explicitToJson: true)
 class ApiResponseNotificationDetail {
   const ApiResponseNotificationDetail({this.data, this.error, this.success});
 
@@ -6967,6 +8087,230 @@ extension $ApiResponsePageResultCommentViewExtension
 }
 
 @JsonSerializable(explicitToJson: true)
+class ApiResponsePageResultCustomerDetail {
+  const ApiResponsePageResultCustomerDetail({
+    this.data,
+    this.error,
+    this.success,
+  });
+
+  factory ApiResponsePageResultCustomerDetail.fromJson(
+    Map<String, dynamic> json,
+  ) => _$ApiResponsePageResultCustomerDetailFromJson(json);
+
+  static const toJsonFactory = _$ApiResponsePageResultCustomerDetailToJson;
+  Map<String, dynamic> toJson() =>
+      _$ApiResponsePageResultCustomerDetailToJson(this);
+
+  @JsonKey(name: 'data')
+  final PageResultCustomerDetail? data;
+  @JsonKey(name: 'error')
+  final ApiError? error;
+  @JsonKey(name: 'success')
+  final bool? success;
+  static const fromJsonFactory = _$ApiResponsePageResultCustomerDetailFromJson;
+
+  @override
+  bool operator ==(Object other) {
+    return identical(this, other) ||
+        (other is ApiResponsePageResultCustomerDetail &&
+            (identical(other.data, data) ||
+                const DeepCollectionEquality().equals(other.data, data)) &&
+            (identical(other.error, error) ||
+                const DeepCollectionEquality().equals(other.error, error)) &&
+            (identical(other.success, success) ||
+                const DeepCollectionEquality().equals(other.success, success)));
+  }
+
+  @override
+  String toString() => jsonEncode(this);
+
+  @override
+  int get hashCode =>
+      const DeepCollectionEquality().hash(data) ^
+      const DeepCollectionEquality().hash(error) ^
+      const DeepCollectionEquality().hash(success) ^
+      runtimeType.hashCode;
+}
+
+extension $ApiResponsePageResultCustomerDetailExtension
+    on ApiResponsePageResultCustomerDetail {
+  ApiResponsePageResultCustomerDetail copyWith({
+    PageResultCustomerDetail? data,
+    ApiError? error,
+    bool? success,
+  }) {
+    return ApiResponsePageResultCustomerDetail(
+      data: data ?? this.data,
+      error: error ?? this.error,
+      success: success ?? this.success,
+    );
+  }
+
+  ApiResponsePageResultCustomerDetail copyWithWrapped({
+    Wrapped<PageResultCustomerDetail?>? data,
+    Wrapped<ApiError?>? error,
+    Wrapped<bool?>? success,
+  }) {
+    return ApiResponsePageResultCustomerDetail(
+      data: (data != null ? data.value : this.data),
+      error: (error != null ? error.value : this.error),
+      success: (success != null ? success.value : this.success),
+    );
+  }
+}
+
+@JsonSerializable(explicitToJson: true)
+class ApiResponsePageResultCustomerSummary {
+  const ApiResponsePageResultCustomerSummary({
+    this.data,
+    this.error,
+    this.success,
+  });
+
+  factory ApiResponsePageResultCustomerSummary.fromJson(
+    Map<String, dynamic> json,
+  ) => _$ApiResponsePageResultCustomerSummaryFromJson(json);
+
+  static const toJsonFactory = _$ApiResponsePageResultCustomerSummaryToJson;
+  Map<String, dynamic> toJson() =>
+      _$ApiResponsePageResultCustomerSummaryToJson(this);
+
+  @JsonKey(name: 'data')
+  final PageResultCustomerSummary? data;
+  @JsonKey(name: 'error')
+  final ApiError? error;
+  @JsonKey(name: 'success')
+  final bool? success;
+  static const fromJsonFactory = _$ApiResponsePageResultCustomerSummaryFromJson;
+
+  @override
+  bool operator ==(Object other) {
+    return identical(this, other) ||
+        (other is ApiResponsePageResultCustomerSummary &&
+            (identical(other.data, data) ||
+                const DeepCollectionEquality().equals(other.data, data)) &&
+            (identical(other.error, error) ||
+                const DeepCollectionEquality().equals(other.error, error)) &&
+            (identical(other.success, success) ||
+                const DeepCollectionEquality().equals(other.success, success)));
+  }
+
+  @override
+  String toString() => jsonEncode(this);
+
+  @override
+  int get hashCode =>
+      const DeepCollectionEquality().hash(data) ^
+      const DeepCollectionEquality().hash(error) ^
+      const DeepCollectionEquality().hash(success) ^
+      runtimeType.hashCode;
+}
+
+extension $ApiResponsePageResultCustomerSummaryExtension
+    on ApiResponsePageResultCustomerSummary {
+  ApiResponsePageResultCustomerSummary copyWith({
+    PageResultCustomerSummary? data,
+    ApiError? error,
+    bool? success,
+  }) {
+    return ApiResponsePageResultCustomerSummary(
+      data: data ?? this.data,
+      error: error ?? this.error,
+      success: success ?? this.success,
+    );
+  }
+
+  ApiResponsePageResultCustomerSummary copyWithWrapped({
+    Wrapped<PageResultCustomerSummary?>? data,
+    Wrapped<ApiError?>? error,
+    Wrapped<bool?>? success,
+  }) {
+    return ApiResponsePageResultCustomerSummary(
+      data: (data != null ? data.value : this.data),
+      error: (error != null ? error.value : this.error),
+      success: (success != null ? success.value : this.success),
+    );
+  }
+}
+
+@JsonSerializable(explicitToJson: true)
+class ApiResponsePageResultCustomerUserGrantView {
+  const ApiResponsePageResultCustomerUserGrantView({
+    this.data,
+    this.error,
+    this.success,
+  });
+
+  factory ApiResponsePageResultCustomerUserGrantView.fromJson(
+    Map<String, dynamic> json,
+  ) => _$ApiResponsePageResultCustomerUserGrantViewFromJson(json);
+
+  static const toJsonFactory =
+      _$ApiResponsePageResultCustomerUserGrantViewToJson;
+  Map<String, dynamic> toJson() =>
+      _$ApiResponsePageResultCustomerUserGrantViewToJson(this);
+
+  @JsonKey(name: 'data')
+  final PageResultCustomerUserGrantView? data;
+  @JsonKey(name: 'error')
+  final ApiError? error;
+  @JsonKey(name: 'success')
+  final bool? success;
+  static const fromJsonFactory =
+      _$ApiResponsePageResultCustomerUserGrantViewFromJson;
+
+  @override
+  bool operator ==(Object other) {
+    return identical(this, other) ||
+        (other is ApiResponsePageResultCustomerUserGrantView &&
+            (identical(other.data, data) ||
+                const DeepCollectionEquality().equals(other.data, data)) &&
+            (identical(other.error, error) ||
+                const DeepCollectionEquality().equals(other.error, error)) &&
+            (identical(other.success, success) ||
+                const DeepCollectionEquality().equals(other.success, success)));
+  }
+
+  @override
+  String toString() => jsonEncode(this);
+
+  @override
+  int get hashCode =>
+      const DeepCollectionEquality().hash(data) ^
+      const DeepCollectionEquality().hash(error) ^
+      const DeepCollectionEquality().hash(success) ^
+      runtimeType.hashCode;
+}
+
+extension $ApiResponsePageResultCustomerUserGrantViewExtension
+    on ApiResponsePageResultCustomerUserGrantView {
+  ApiResponsePageResultCustomerUserGrantView copyWith({
+    PageResultCustomerUserGrantView? data,
+    ApiError? error,
+    bool? success,
+  }) {
+    return ApiResponsePageResultCustomerUserGrantView(
+      data: data ?? this.data,
+      error: error ?? this.error,
+      success: success ?? this.success,
+    );
+  }
+
+  ApiResponsePageResultCustomerUserGrantView copyWithWrapped({
+    Wrapped<PageResultCustomerUserGrantView?>? data,
+    Wrapped<ApiError?>? error,
+    Wrapped<bool?>? success,
+  }) {
+    return ApiResponsePageResultCustomerUserGrantView(
+      data: (data != null ? data.value : this.data),
+      error: (error != null ? error.value : this.error),
+      success: (success != null ? success.value : this.success),
+    );
+  }
+}
+
+@JsonSerializable(explicitToJson: true)
 class ApiResponsePageResultDepartmentSummary {
   const ApiResponsePageResultDepartmentSummary({
     this.data,
@@ -7247,6 +8591,80 @@ extension $ApiResponsePageResultJournalViewExtension
     Wrapped<bool?>? success,
   }) {
     return ApiResponsePageResultJournalView(
+      data: (data != null ? data.value : this.data),
+      error: (error != null ? error.value : this.error),
+      success: (success != null ? success.value : this.success),
+    );
+  }
+}
+
+@JsonSerializable(explicitToJson: true)
+class ApiResponsePageResultMembershipView {
+  const ApiResponsePageResultMembershipView({
+    this.data,
+    this.error,
+    this.success,
+  });
+
+  factory ApiResponsePageResultMembershipView.fromJson(
+    Map<String, dynamic> json,
+  ) => _$ApiResponsePageResultMembershipViewFromJson(json);
+
+  static const toJsonFactory = _$ApiResponsePageResultMembershipViewToJson;
+  Map<String, dynamic> toJson() =>
+      _$ApiResponsePageResultMembershipViewToJson(this);
+
+  @JsonKey(name: 'data')
+  final PageResultMembershipView? data;
+  @JsonKey(name: 'error')
+  final ApiError? error;
+  @JsonKey(name: 'success')
+  final bool? success;
+  static const fromJsonFactory = _$ApiResponsePageResultMembershipViewFromJson;
+
+  @override
+  bool operator ==(Object other) {
+    return identical(this, other) ||
+        (other is ApiResponsePageResultMembershipView &&
+            (identical(other.data, data) ||
+                const DeepCollectionEquality().equals(other.data, data)) &&
+            (identical(other.error, error) ||
+                const DeepCollectionEquality().equals(other.error, error)) &&
+            (identical(other.success, success) ||
+                const DeepCollectionEquality().equals(other.success, success)));
+  }
+
+  @override
+  String toString() => jsonEncode(this);
+
+  @override
+  int get hashCode =>
+      const DeepCollectionEquality().hash(data) ^
+      const DeepCollectionEquality().hash(error) ^
+      const DeepCollectionEquality().hash(success) ^
+      runtimeType.hashCode;
+}
+
+extension $ApiResponsePageResultMembershipViewExtension
+    on ApiResponsePageResultMembershipView {
+  ApiResponsePageResultMembershipView copyWith({
+    PageResultMembershipView? data,
+    ApiError? error,
+    bool? success,
+  }) {
+    return ApiResponsePageResultMembershipView(
+      data: data ?? this.data,
+      error: error ?? this.error,
+      success: success ?? this.success,
+    );
+  }
+
+  ApiResponsePageResultMembershipView copyWithWrapped({
+    Wrapped<PageResultMembershipView?>? data,
+    Wrapped<ApiError?>? error,
+    Wrapped<bool?>? success,
+  }) {
+    return ApiResponsePageResultMembershipView(
       data: (data != null ? data.value : this.data),
       error: (error != null ? error.value : this.error),
       success: (success != null ? success.value : this.success),
@@ -9792,6 +11210,1695 @@ extension $CreateTeamRequestExtension on CreateTeamRequest {
 }
 
 @JsonSerializable(explicitToJson: true)
+class CustomerContact {
+  const CustomerContact({this.contactName, this.contactPhone});
+
+  factory CustomerContact.fromJson(Map<String, dynamic> json) =>
+      _$CustomerContactFromJson(json);
+
+  static const toJsonFactory = _$CustomerContactToJson;
+  Map<String, dynamic> toJson() => _$CustomerContactToJson(this);
+
+  @JsonKey(name: 'contactName')
+  final String? contactName;
+  @JsonKey(name: 'contactPhone')
+  final String? contactPhone;
+  static const fromJsonFactory = _$CustomerContactFromJson;
+
+  @override
+  bool operator ==(Object other) {
+    return identical(this, other) ||
+        (other is CustomerContact &&
+            (identical(other.contactName, contactName) ||
+                const DeepCollectionEquality().equals(
+                  other.contactName,
+                  contactName,
+                )) &&
+            (identical(other.contactPhone, contactPhone) ||
+                const DeepCollectionEquality().equals(
+                  other.contactPhone,
+                  contactPhone,
+                )));
+  }
+
+  @override
+  String toString() => jsonEncode(this);
+
+  @override
+  int get hashCode =>
+      const DeepCollectionEquality().hash(contactName) ^
+      const DeepCollectionEquality().hash(contactPhone) ^
+      runtimeType.hashCode;
+}
+
+extension $CustomerContactExtension on CustomerContact {
+  CustomerContact copyWith({String? contactName, String? contactPhone}) {
+    return CustomerContact(
+      contactName: contactName ?? this.contactName,
+      contactPhone: contactPhone ?? this.contactPhone,
+    );
+  }
+
+  CustomerContact copyWithWrapped({
+    Wrapped<String?>? contactName,
+    Wrapped<String?>? contactPhone,
+  }) {
+    return CustomerContact(
+      contactName: (contactName != null ? contactName.value : this.contactName),
+      contactPhone: (contactPhone != null
+          ? contactPhone.value
+          : this.contactPhone),
+    );
+  }
+}
+
+@JsonSerializable(explicitToJson: true)
+class CustomerCreateRequest {
+  const CustomerCreateRequest({
+    this.address,
+    this.contactName,
+    this.contactPhone,
+    required this.customerType,
+    required this.name,
+    this.notes,
+  });
+
+  factory CustomerCreateRequest.fromJson(Map<String, dynamic> json) =>
+      _$CustomerCreateRequestFromJson(json);
+
+  static const toJsonFactory = _$CustomerCreateRequestToJson;
+  Map<String, dynamic> toJson() => _$CustomerCreateRequestToJson(this);
+
+  @JsonKey(name: 'address')
+  final String? address;
+  @JsonKey(name: 'contactName')
+  final String? contactName;
+  @JsonKey(name: 'contactPhone')
+  final String? contactPhone;
+  @JsonKey(
+    name: 'customerType',
+    toJson: customerCreateRequestCustomerTypeToJson,
+    fromJson: customerCreateRequestCustomerTypeFromJson,
+  )
+  final enums.CustomerCreateRequestCustomerType customerType;
+  @JsonKey(name: 'name')
+  final String name;
+  @JsonKey(name: 'notes')
+  final String? notes;
+  static const fromJsonFactory = _$CustomerCreateRequestFromJson;
+
+  @override
+  bool operator ==(Object other) {
+    return identical(this, other) ||
+        (other is CustomerCreateRequest &&
+            (identical(other.address, address) ||
+                const DeepCollectionEquality().equals(
+                  other.address,
+                  address,
+                )) &&
+            (identical(other.contactName, contactName) ||
+                const DeepCollectionEquality().equals(
+                  other.contactName,
+                  contactName,
+                )) &&
+            (identical(other.contactPhone, contactPhone) ||
+                const DeepCollectionEquality().equals(
+                  other.contactPhone,
+                  contactPhone,
+                )) &&
+            (identical(other.customerType, customerType) ||
+                const DeepCollectionEquality().equals(
+                  other.customerType,
+                  customerType,
+                )) &&
+            (identical(other.name, name) ||
+                const DeepCollectionEquality().equals(other.name, name)) &&
+            (identical(other.notes, notes) ||
+                const DeepCollectionEquality().equals(other.notes, notes)));
+  }
+
+  @override
+  String toString() => jsonEncode(this);
+
+  @override
+  int get hashCode =>
+      const DeepCollectionEquality().hash(address) ^
+      const DeepCollectionEquality().hash(contactName) ^
+      const DeepCollectionEquality().hash(contactPhone) ^
+      const DeepCollectionEquality().hash(customerType) ^
+      const DeepCollectionEquality().hash(name) ^
+      const DeepCollectionEquality().hash(notes) ^
+      runtimeType.hashCode;
+}
+
+extension $CustomerCreateRequestExtension on CustomerCreateRequest {
+  CustomerCreateRequest copyWith({
+    String? address,
+    String? contactName,
+    String? contactPhone,
+    enums.CustomerCreateRequestCustomerType? customerType,
+    String? name,
+    String? notes,
+  }) {
+    return CustomerCreateRequest(
+      address: address ?? this.address,
+      contactName: contactName ?? this.contactName,
+      contactPhone: contactPhone ?? this.contactPhone,
+      customerType: customerType ?? this.customerType,
+      name: name ?? this.name,
+      notes: notes ?? this.notes,
+    );
+  }
+
+  CustomerCreateRequest copyWithWrapped({
+    Wrapped<String?>? address,
+    Wrapped<String?>? contactName,
+    Wrapped<String?>? contactPhone,
+    Wrapped<enums.CustomerCreateRequestCustomerType>? customerType,
+    Wrapped<String>? name,
+    Wrapped<String?>? notes,
+  }) {
+    return CustomerCreateRequest(
+      address: (address != null ? address.value : this.address),
+      contactName: (contactName != null ? contactName.value : this.contactName),
+      contactPhone: (contactPhone != null
+          ? contactPhone.value
+          : this.contactPhone),
+      customerType: (customerType != null
+          ? customerType.value
+          : this.customerType),
+      name: (name != null ? name.value : this.name),
+      notes: (notes != null ? notes.value : this.notes),
+    );
+  }
+}
+
+@JsonSerializable(explicitToJson: true)
+class CustomerDetail {
+  const CustomerDetail({
+    this.address,
+    this.contact,
+    required this.customerType,
+    required this.id,
+    this.membershipBenefits,
+    this.membershipContracts,
+    required this.name,
+    this.notes,
+  });
+
+  factory CustomerDetail.fromJson(Map<String, dynamic> json) =>
+      _$CustomerDetailFromJson(json);
+
+  static const toJsonFactory = _$CustomerDetailToJson;
+  Map<String, dynamic> toJson() => _$CustomerDetailToJson(this);
+
+  @JsonKey(name: 'address')
+  final String? address;
+  @JsonKey(name: 'contact')
+  final CustomerContact? contact;
+  @JsonKey(
+    name: 'customerType',
+    toJson: customerDetailCustomerTypeToJson,
+    fromJson: customerDetailCustomerTypeFromJson,
+  )
+  final enums.CustomerDetailCustomerType customerType;
+  @JsonKey(name: 'id')
+  final int id;
+  @JsonKey(name: 'membershipBenefits')
+  final CustomerMembershipBenefitsGroup? membershipBenefits;
+  @JsonKey(name: 'membershipContracts')
+  final CustomerMembershipContractsGroup? membershipContracts;
+  @JsonKey(name: 'name')
+  final String name;
+  @JsonKey(name: 'notes')
+  final String? notes;
+  static const fromJsonFactory = _$CustomerDetailFromJson;
+
+  @override
+  bool operator ==(Object other) {
+    return identical(this, other) ||
+        (other is CustomerDetail &&
+            (identical(other.address, address) ||
+                const DeepCollectionEquality().equals(
+                  other.address,
+                  address,
+                )) &&
+            (identical(other.contact, contact) ||
+                const DeepCollectionEquality().equals(
+                  other.contact,
+                  contact,
+                )) &&
+            (identical(other.customerType, customerType) ||
+                const DeepCollectionEquality().equals(
+                  other.customerType,
+                  customerType,
+                )) &&
+            (identical(other.id, id) ||
+                const DeepCollectionEquality().equals(other.id, id)) &&
+            (identical(other.membershipBenefits, membershipBenefits) ||
+                const DeepCollectionEquality().equals(
+                  other.membershipBenefits,
+                  membershipBenefits,
+                )) &&
+            (identical(other.membershipContracts, membershipContracts) ||
+                const DeepCollectionEquality().equals(
+                  other.membershipContracts,
+                  membershipContracts,
+                )) &&
+            (identical(other.name, name) ||
+                const DeepCollectionEquality().equals(other.name, name)) &&
+            (identical(other.notes, notes) ||
+                const DeepCollectionEquality().equals(other.notes, notes)));
+  }
+
+  @override
+  String toString() => jsonEncode(this);
+
+  @override
+  int get hashCode =>
+      const DeepCollectionEquality().hash(address) ^
+      const DeepCollectionEquality().hash(contact) ^
+      const DeepCollectionEquality().hash(customerType) ^
+      const DeepCollectionEquality().hash(id) ^
+      const DeepCollectionEquality().hash(membershipBenefits) ^
+      const DeepCollectionEquality().hash(membershipContracts) ^
+      const DeepCollectionEquality().hash(name) ^
+      const DeepCollectionEquality().hash(notes) ^
+      runtimeType.hashCode;
+}
+
+extension $CustomerDetailExtension on CustomerDetail {
+  CustomerDetail copyWith({
+    String? address,
+    CustomerContact? contact,
+    enums.CustomerDetailCustomerType? customerType,
+    int? id,
+    CustomerMembershipBenefitsGroup? membershipBenefits,
+    CustomerMembershipContractsGroup? membershipContracts,
+    String? name,
+    String? notes,
+  }) {
+    return CustomerDetail(
+      address: address ?? this.address,
+      contact: contact ?? this.contact,
+      customerType: customerType ?? this.customerType,
+      id: id ?? this.id,
+      membershipBenefits: membershipBenefits ?? this.membershipBenefits,
+      membershipContracts: membershipContracts ?? this.membershipContracts,
+      name: name ?? this.name,
+      notes: notes ?? this.notes,
+    );
+  }
+
+  CustomerDetail copyWithWrapped({
+    Wrapped<String?>? address,
+    Wrapped<CustomerContact?>? contact,
+    Wrapped<enums.CustomerDetailCustomerType>? customerType,
+    Wrapped<int>? id,
+    Wrapped<CustomerMembershipBenefitsGroup?>? membershipBenefits,
+    Wrapped<CustomerMembershipContractsGroup?>? membershipContracts,
+    Wrapped<String>? name,
+    Wrapped<String?>? notes,
+  }) {
+    return CustomerDetail(
+      address: (address != null ? address.value : this.address),
+      contact: (contact != null ? contact.value : this.contact),
+      customerType: (customerType != null
+          ? customerType.value
+          : this.customerType),
+      id: (id != null ? id.value : this.id),
+      membershipBenefits: (membershipBenefits != null
+          ? membershipBenefits.value
+          : this.membershipBenefits),
+      membershipContracts: (membershipContracts != null
+          ? membershipContracts.value
+          : this.membershipContracts),
+      name: (name != null ? name.value : this.name),
+      notes: (notes != null ? notes.value : this.notes),
+    );
+  }
+}
+
+@JsonSerializable(explicitToJson: true)
+class CustomerMembershipBenefitsGroup {
+  const CustomerMembershipBenefitsGroup({
+    this.items,
+    this.page,
+    this.size,
+    this.total,
+  });
+
+  factory CustomerMembershipBenefitsGroup.fromJson(Map<String, dynamic> json) =>
+      _$CustomerMembershipBenefitsGroupFromJson(json);
+
+  static const toJsonFactory = _$CustomerMembershipBenefitsGroupToJson;
+  Map<String, dynamic> toJson() =>
+      _$CustomerMembershipBenefitsGroupToJson(this);
+
+  @JsonKey(name: 'items', defaultValue: <CustomerMembershipBenefitsItem>[])
+  final List<CustomerMembershipBenefitsItem>? items;
+  @JsonKey(name: 'page')
+  final int? page;
+  @JsonKey(name: 'size')
+  final int? size;
+  @JsonKey(name: 'total')
+  final int? total;
+  static const fromJsonFactory = _$CustomerMembershipBenefitsGroupFromJson;
+
+  @override
+  bool operator ==(Object other) {
+    return identical(this, other) ||
+        (other is CustomerMembershipBenefitsGroup &&
+            (identical(other.items, items) ||
+                const DeepCollectionEquality().equals(other.items, items)) &&
+            (identical(other.page, page) ||
+                const DeepCollectionEquality().equals(other.page, page)) &&
+            (identical(other.size, size) ||
+                const DeepCollectionEquality().equals(other.size, size)) &&
+            (identical(other.total, total) ||
+                const DeepCollectionEquality().equals(other.total, total)));
+  }
+
+  @override
+  String toString() => jsonEncode(this);
+
+  @override
+  int get hashCode =>
+      const DeepCollectionEquality().hash(items) ^
+      const DeepCollectionEquality().hash(page) ^
+      const DeepCollectionEquality().hash(size) ^
+      const DeepCollectionEquality().hash(total) ^
+      runtimeType.hashCode;
+}
+
+extension $CustomerMembershipBenefitsGroupExtension
+    on CustomerMembershipBenefitsGroup {
+  CustomerMembershipBenefitsGroup copyWith({
+    List<CustomerMembershipBenefitsItem>? items,
+    int? page,
+    int? size,
+    int? total,
+  }) {
+    return CustomerMembershipBenefitsGroup(
+      items: items ?? this.items,
+      page: page ?? this.page,
+      size: size ?? this.size,
+      total: total ?? this.total,
+    );
+  }
+
+  CustomerMembershipBenefitsGroup copyWithWrapped({
+    Wrapped<List<CustomerMembershipBenefitsItem>?>? items,
+    Wrapped<int?>? page,
+    Wrapped<int?>? size,
+    Wrapped<int?>? total,
+  }) {
+    return CustomerMembershipBenefitsGroup(
+      items: (items != null ? items.value : this.items),
+      page: (page != null ? page.value : this.page),
+      size: (size != null ? size.value : this.size),
+      total: (total != null ? total.value : this.total),
+    );
+  }
+}
+
+@JsonSerializable(explicitToJson: true)
+class CustomerMembershipBenefitsItem {
+  const CustomerMembershipBenefitsItem({
+    this.benefitsContent,
+    this.endsOn,
+    this.name,
+    this.relationId,
+    this.startsOn,
+  });
+
+  factory CustomerMembershipBenefitsItem.fromJson(Map<String, dynamic> json) =>
+      _$CustomerMembershipBenefitsItemFromJson(json);
+
+  static const toJsonFactory = _$CustomerMembershipBenefitsItemToJson;
+  Map<String, dynamic> toJson() => _$CustomerMembershipBenefitsItemToJson(this);
+
+  @JsonKey(name: 'benefitsContent')
+  final String? benefitsContent;
+  @JsonKey(name: 'endsOn', toJson: _dateToJson)
+  final DateTime? endsOn;
+  @JsonKey(name: 'name')
+  final String? name;
+  @JsonKey(name: 'relationId')
+  final int? relationId;
+  @JsonKey(name: 'startsOn', toJson: _dateToJson)
+  final DateTime? startsOn;
+  static const fromJsonFactory = _$CustomerMembershipBenefitsItemFromJson;
+
+  @override
+  bool operator ==(Object other) {
+    return identical(this, other) ||
+        (other is CustomerMembershipBenefitsItem &&
+            (identical(other.benefitsContent, benefitsContent) ||
+                const DeepCollectionEquality().equals(
+                  other.benefitsContent,
+                  benefitsContent,
+                )) &&
+            (identical(other.endsOn, endsOn) ||
+                const DeepCollectionEquality().equals(other.endsOn, endsOn)) &&
+            (identical(other.name, name) ||
+                const DeepCollectionEquality().equals(other.name, name)) &&
+            (identical(other.relationId, relationId) ||
+                const DeepCollectionEquality().equals(
+                  other.relationId,
+                  relationId,
+                )) &&
+            (identical(other.startsOn, startsOn) ||
+                const DeepCollectionEquality().equals(
+                  other.startsOn,
+                  startsOn,
+                )));
+  }
+
+  @override
+  String toString() => jsonEncode(this);
+
+  @override
+  int get hashCode =>
+      const DeepCollectionEquality().hash(benefitsContent) ^
+      const DeepCollectionEquality().hash(endsOn) ^
+      const DeepCollectionEquality().hash(name) ^
+      const DeepCollectionEquality().hash(relationId) ^
+      const DeepCollectionEquality().hash(startsOn) ^
+      runtimeType.hashCode;
+}
+
+extension $CustomerMembershipBenefitsItemExtension
+    on CustomerMembershipBenefitsItem {
+  CustomerMembershipBenefitsItem copyWith({
+    String? benefitsContent,
+    DateTime? endsOn,
+    String? name,
+    int? relationId,
+    DateTime? startsOn,
+  }) {
+    return CustomerMembershipBenefitsItem(
+      benefitsContent: benefitsContent ?? this.benefitsContent,
+      endsOn: endsOn ?? this.endsOn,
+      name: name ?? this.name,
+      relationId: relationId ?? this.relationId,
+      startsOn: startsOn ?? this.startsOn,
+    );
+  }
+
+  CustomerMembershipBenefitsItem copyWithWrapped({
+    Wrapped<String?>? benefitsContent,
+    Wrapped<DateTime?>? endsOn,
+    Wrapped<String?>? name,
+    Wrapped<int?>? relationId,
+    Wrapped<DateTime?>? startsOn,
+  }) {
+    return CustomerMembershipBenefitsItem(
+      benefitsContent: (benefitsContent != null
+          ? benefitsContent.value
+          : this.benefitsContent),
+      endsOn: (endsOn != null ? endsOn.value : this.endsOn),
+      name: (name != null ? name.value : this.name),
+      relationId: (relationId != null ? relationId.value : this.relationId),
+      startsOn: (startsOn != null ? startsOn.value : this.startsOn),
+    );
+  }
+}
+
+@JsonSerializable(explicitToJson: true)
+class CustomerMembershipContractItem {
+  const CustomerMembershipContractItem({
+    this.contractNo,
+    this.relationId,
+    this.signedOn,
+  });
+
+  factory CustomerMembershipContractItem.fromJson(Map<String, dynamic> json) =>
+      _$CustomerMembershipContractItemFromJson(json);
+
+  static const toJsonFactory = _$CustomerMembershipContractItemToJson;
+  Map<String, dynamic> toJson() => _$CustomerMembershipContractItemToJson(this);
+
+  @JsonKey(name: 'contractNo')
+  final String? contractNo;
+  @JsonKey(name: 'relationId')
+  final int? relationId;
+  @JsonKey(name: 'signedOn', toJson: _dateToJson)
+  final DateTime? signedOn;
+  static const fromJsonFactory = _$CustomerMembershipContractItemFromJson;
+
+  @override
+  bool operator ==(Object other) {
+    return identical(this, other) ||
+        (other is CustomerMembershipContractItem &&
+            (identical(other.contractNo, contractNo) ||
+                const DeepCollectionEquality().equals(
+                  other.contractNo,
+                  contractNo,
+                )) &&
+            (identical(other.relationId, relationId) ||
+                const DeepCollectionEquality().equals(
+                  other.relationId,
+                  relationId,
+                )) &&
+            (identical(other.signedOn, signedOn) ||
+                const DeepCollectionEquality().equals(
+                  other.signedOn,
+                  signedOn,
+                )));
+  }
+
+  @override
+  String toString() => jsonEncode(this);
+
+  @override
+  int get hashCode =>
+      const DeepCollectionEquality().hash(contractNo) ^
+      const DeepCollectionEquality().hash(relationId) ^
+      const DeepCollectionEquality().hash(signedOn) ^
+      runtimeType.hashCode;
+}
+
+extension $CustomerMembershipContractItemExtension
+    on CustomerMembershipContractItem {
+  CustomerMembershipContractItem copyWith({
+    String? contractNo,
+    int? relationId,
+    DateTime? signedOn,
+  }) {
+    return CustomerMembershipContractItem(
+      contractNo: contractNo ?? this.contractNo,
+      relationId: relationId ?? this.relationId,
+      signedOn: signedOn ?? this.signedOn,
+    );
+  }
+
+  CustomerMembershipContractItem copyWithWrapped({
+    Wrapped<String?>? contractNo,
+    Wrapped<int?>? relationId,
+    Wrapped<DateTime?>? signedOn,
+  }) {
+    return CustomerMembershipContractItem(
+      contractNo: (contractNo != null ? contractNo.value : this.contractNo),
+      relationId: (relationId != null ? relationId.value : this.relationId),
+      signedOn: (signedOn != null ? signedOn.value : this.signedOn),
+    );
+  }
+}
+
+@JsonSerializable(explicitToJson: true)
+class CustomerMembershipContractsGroup {
+  const CustomerMembershipContractsGroup({
+    this.items,
+    this.page,
+    this.size,
+    this.total,
+  });
+
+  factory CustomerMembershipContractsGroup.fromJson(
+    Map<String, dynamic> json,
+  ) => _$CustomerMembershipContractsGroupFromJson(json);
+
+  static const toJsonFactory = _$CustomerMembershipContractsGroupToJson;
+  Map<String, dynamic> toJson() =>
+      _$CustomerMembershipContractsGroupToJson(this);
+
+  @JsonKey(name: 'items', defaultValue: <CustomerMembershipContractItem>[])
+  final List<CustomerMembershipContractItem>? items;
+  @JsonKey(name: 'page')
+  final int? page;
+  @JsonKey(name: 'size')
+  final int? size;
+  @JsonKey(name: 'total')
+  final int? total;
+  static const fromJsonFactory = _$CustomerMembershipContractsGroupFromJson;
+
+  @override
+  bool operator ==(Object other) {
+    return identical(this, other) ||
+        (other is CustomerMembershipContractsGroup &&
+            (identical(other.items, items) ||
+                const DeepCollectionEquality().equals(other.items, items)) &&
+            (identical(other.page, page) ||
+                const DeepCollectionEquality().equals(other.page, page)) &&
+            (identical(other.size, size) ||
+                const DeepCollectionEquality().equals(other.size, size)) &&
+            (identical(other.total, total) ||
+                const DeepCollectionEquality().equals(other.total, total)));
+  }
+
+  @override
+  String toString() => jsonEncode(this);
+
+  @override
+  int get hashCode =>
+      const DeepCollectionEquality().hash(items) ^
+      const DeepCollectionEquality().hash(page) ^
+      const DeepCollectionEquality().hash(size) ^
+      const DeepCollectionEquality().hash(total) ^
+      runtimeType.hashCode;
+}
+
+extension $CustomerMembershipContractsGroupExtension
+    on CustomerMembershipContractsGroup {
+  CustomerMembershipContractsGroup copyWith({
+    List<CustomerMembershipContractItem>? items,
+    int? page,
+    int? size,
+    int? total,
+  }) {
+    return CustomerMembershipContractsGroup(
+      items: items ?? this.items,
+      page: page ?? this.page,
+      size: size ?? this.size,
+      total: total ?? this.total,
+    );
+  }
+
+  CustomerMembershipContractsGroup copyWithWrapped({
+    Wrapped<List<CustomerMembershipContractItem>?>? items,
+    Wrapped<int?>? page,
+    Wrapped<int?>? size,
+    Wrapped<int?>? total,
+  }) {
+    return CustomerMembershipContractsGroup(
+      items: (items != null ? items.value : this.items),
+      page: (page != null ? page.value : this.page),
+      size: (size != null ? size.value : this.size),
+      total: (total != null ? total.value : this.total),
+    );
+  }
+}
+
+@JsonSerializable(explicitToJson: true)
+class CustomerMembershipManagementItem {
+  const CustomerMembershipManagementItem({
+    this.benefitsContent,
+    this.contractNo,
+    this.endsOn,
+    this.membershipId,
+    this.membershipName,
+    this.relationId,
+    this.signedOn,
+    this.startsOn,
+  });
+
+  factory CustomerMembershipManagementItem.fromJson(
+    Map<String, dynamic> json,
+  ) => _$CustomerMembershipManagementItemFromJson(json);
+
+  static const toJsonFactory = _$CustomerMembershipManagementItemToJson;
+  Map<String, dynamic> toJson() =>
+      _$CustomerMembershipManagementItemToJson(this);
+
+  @JsonKey(name: 'benefitsContent')
+  final String? benefitsContent;
+  @JsonKey(name: 'contractNo')
+  final String? contractNo;
+  @JsonKey(name: 'endsOn', toJson: _dateToJson)
+  final DateTime? endsOn;
+  @JsonKey(name: 'membershipId')
+  final int? membershipId;
+  @JsonKey(name: 'membershipName')
+  final String? membershipName;
+  @JsonKey(name: 'relationId')
+  final int? relationId;
+  @JsonKey(name: 'signedOn', toJson: _dateToJson)
+  final DateTime? signedOn;
+  @JsonKey(name: 'startsOn', toJson: _dateToJson)
+  final DateTime? startsOn;
+  static const fromJsonFactory = _$CustomerMembershipManagementItemFromJson;
+
+  @override
+  bool operator ==(Object other) {
+    return identical(this, other) ||
+        (other is CustomerMembershipManagementItem &&
+            (identical(other.benefitsContent, benefitsContent) ||
+                const DeepCollectionEquality().equals(
+                  other.benefitsContent,
+                  benefitsContent,
+                )) &&
+            (identical(other.contractNo, contractNo) ||
+                const DeepCollectionEquality().equals(
+                  other.contractNo,
+                  contractNo,
+                )) &&
+            (identical(other.endsOn, endsOn) ||
+                const DeepCollectionEquality().equals(other.endsOn, endsOn)) &&
+            (identical(other.membershipId, membershipId) ||
+                const DeepCollectionEquality().equals(
+                  other.membershipId,
+                  membershipId,
+                )) &&
+            (identical(other.membershipName, membershipName) ||
+                const DeepCollectionEquality().equals(
+                  other.membershipName,
+                  membershipName,
+                )) &&
+            (identical(other.relationId, relationId) ||
+                const DeepCollectionEquality().equals(
+                  other.relationId,
+                  relationId,
+                )) &&
+            (identical(other.signedOn, signedOn) ||
+                const DeepCollectionEquality().equals(
+                  other.signedOn,
+                  signedOn,
+                )) &&
+            (identical(other.startsOn, startsOn) ||
+                const DeepCollectionEquality().equals(
+                  other.startsOn,
+                  startsOn,
+                )));
+  }
+
+  @override
+  String toString() => jsonEncode(this);
+
+  @override
+  int get hashCode =>
+      const DeepCollectionEquality().hash(benefitsContent) ^
+      const DeepCollectionEquality().hash(contractNo) ^
+      const DeepCollectionEquality().hash(endsOn) ^
+      const DeepCollectionEquality().hash(membershipId) ^
+      const DeepCollectionEquality().hash(membershipName) ^
+      const DeepCollectionEquality().hash(relationId) ^
+      const DeepCollectionEquality().hash(signedOn) ^
+      const DeepCollectionEquality().hash(startsOn) ^
+      runtimeType.hashCode;
+}
+
+extension $CustomerMembershipManagementItemExtension
+    on CustomerMembershipManagementItem {
+  CustomerMembershipManagementItem copyWith({
+    String? benefitsContent,
+    String? contractNo,
+    DateTime? endsOn,
+    int? membershipId,
+    String? membershipName,
+    int? relationId,
+    DateTime? signedOn,
+    DateTime? startsOn,
+  }) {
+    return CustomerMembershipManagementItem(
+      benefitsContent: benefitsContent ?? this.benefitsContent,
+      contractNo: contractNo ?? this.contractNo,
+      endsOn: endsOn ?? this.endsOn,
+      membershipId: membershipId ?? this.membershipId,
+      membershipName: membershipName ?? this.membershipName,
+      relationId: relationId ?? this.relationId,
+      signedOn: signedOn ?? this.signedOn,
+      startsOn: startsOn ?? this.startsOn,
+    );
+  }
+
+  CustomerMembershipManagementItem copyWithWrapped({
+    Wrapped<String?>? benefitsContent,
+    Wrapped<String?>? contractNo,
+    Wrapped<DateTime?>? endsOn,
+    Wrapped<int?>? membershipId,
+    Wrapped<String?>? membershipName,
+    Wrapped<int?>? relationId,
+    Wrapped<DateTime?>? signedOn,
+    Wrapped<DateTime?>? startsOn,
+  }) {
+    return CustomerMembershipManagementItem(
+      benefitsContent: (benefitsContent != null
+          ? benefitsContent.value
+          : this.benefitsContent),
+      contractNo: (contractNo != null ? contractNo.value : this.contractNo),
+      endsOn: (endsOn != null ? endsOn.value : this.endsOn),
+      membershipId: (membershipId != null
+          ? membershipId.value
+          : this.membershipId),
+      membershipName: (membershipName != null
+          ? membershipName.value
+          : this.membershipName),
+      relationId: (relationId != null ? relationId.value : this.relationId),
+      signedOn: (signedOn != null ? signedOn.value : this.signedOn),
+      startsOn: (startsOn != null ? startsOn.value : this.startsOn),
+    );
+  }
+}
+
+@JsonSerializable(explicitToJson: true)
+class CustomerMembershipProjection {
+  const CustomerMembershipProjection({
+    this.items,
+    this.last,
+    this.page,
+    this.size,
+    this.total,
+  });
+
+  factory CustomerMembershipProjection.fromJson(Map<String, dynamic> json) =>
+      _$CustomerMembershipProjectionFromJson(json);
+
+  static const toJsonFactory = _$CustomerMembershipProjectionToJson;
+  Map<String, dynamic> toJson() => _$CustomerMembershipProjectionToJson(this);
+
+  @JsonKey(name: 'items', defaultValue: <CustomerMembershipProjectionItem>[])
+  final List<CustomerMembershipProjectionItem>? items;
+  @JsonKey(name: 'last')
+  final bool? last;
+  @JsonKey(name: 'page')
+  final int? page;
+  @JsonKey(name: 'size')
+  final int? size;
+  @JsonKey(name: 'total')
+  final int? total;
+  static const fromJsonFactory = _$CustomerMembershipProjectionFromJson;
+
+  @override
+  bool operator ==(Object other) {
+    return identical(this, other) ||
+        (other is CustomerMembershipProjection &&
+            (identical(other.items, items) ||
+                const DeepCollectionEquality().equals(other.items, items)) &&
+            (identical(other.last, last) ||
+                const DeepCollectionEquality().equals(other.last, last)) &&
+            (identical(other.page, page) ||
+                const DeepCollectionEquality().equals(other.page, page)) &&
+            (identical(other.size, size) ||
+                const DeepCollectionEquality().equals(other.size, size)) &&
+            (identical(other.total, total) ||
+                const DeepCollectionEquality().equals(other.total, total)));
+  }
+
+  @override
+  String toString() => jsonEncode(this);
+
+  @override
+  int get hashCode =>
+      const DeepCollectionEquality().hash(items) ^
+      const DeepCollectionEquality().hash(last) ^
+      const DeepCollectionEquality().hash(page) ^
+      const DeepCollectionEquality().hash(size) ^
+      const DeepCollectionEquality().hash(total) ^
+      runtimeType.hashCode;
+}
+
+extension $CustomerMembershipProjectionExtension
+    on CustomerMembershipProjection {
+  CustomerMembershipProjection copyWith({
+    List<CustomerMembershipProjectionItem>? items,
+    bool? last,
+    int? page,
+    int? size,
+    int? total,
+  }) {
+    return CustomerMembershipProjection(
+      items: items ?? this.items,
+      last: last ?? this.last,
+      page: page ?? this.page,
+      size: size ?? this.size,
+      total: total ?? this.total,
+    );
+  }
+
+  CustomerMembershipProjection copyWithWrapped({
+    Wrapped<List<CustomerMembershipProjectionItem>?>? items,
+    Wrapped<bool?>? last,
+    Wrapped<int?>? page,
+    Wrapped<int?>? size,
+    Wrapped<int?>? total,
+  }) {
+    return CustomerMembershipProjection(
+      items: (items != null ? items.value : this.items),
+      last: (last != null ? last.value : this.last),
+      page: (page != null ? page.value : this.page),
+      size: (size != null ? size.value : this.size),
+      total: (total != null ? total.value : this.total),
+    );
+  }
+}
+
+@JsonSerializable(explicitToJson: true)
+class CustomerMembershipProjectionItem {
+  const CustomerMembershipProjectionItem({
+    this.benefitsContent,
+    this.contractNo,
+    this.endsOn,
+    this.membershipId,
+    this.membershipName,
+    this.name,
+    this.relationId,
+    this.signedOn,
+    this.startsOn,
+  });
+
+  factory CustomerMembershipProjectionItem.fromJson(
+    Map<String, dynamic> json,
+  ) => _$CustomerMembershipProjectionItemFromJson(json);
+
+  static const toJsonFactory = _$CustomerMembershipProjectionItemToJson;
+  Map<String, dynamic> toJson() =>
+      _$CustomerMembershipProjectionItemToJson(this);
+
+  @JsonKey(name: 'benefitsContent')
+  final String? benefitsContent;
+  @JsonKey(name: 'contractNo')
+  final String? contractNo;
+  @JsonKey(name: 'endsOn', toJson: _dateToJson)
+  final DateTime? endsOn;
+  @JsonKey(name: 'membershipId')
+  final int? membershipId;
+  @JsonKey(name: 'membershipName')
+  final String? membershipName;
+  @JsonKey(name: 'name')
+  final String? name;
+  @JsonKey(name: 'relationId')
+  final int? relationId;
+  @JsonKey(name: 'signedOn', toJson: _dateToJson)
+  final DateTime? signedOn;
+  @JsonKey(name: 'startsOn', toJson: _dateToJson)
+  final DateTime? startsOn;
+  static const fromJsonFactory = _$CustomerMembershipProjectionItemFromJson;
+
+  @override
+  bool operator ==(Object other) {
+    return identical(this, other) ||
+        (other is CustomerMembershipProjectionItem &&
+            (identical(other.benefitsContent, benefitsContent) ||
+                const DeepCollectionEquality().equals(
+                  other.benefitsContent,
+                  benefitsContent,
+                )) &&
+            (identical(other.contractNo, contractNo) ||
+                const DeepCollectionEquality().equals(
+                  other.contractNo,
+                  contractNo,
+                )) &&
+            (identical(other.endsOn, endsOn) ||
+                const DeepCollectionEquality().equals(other.endsOn, endsOn)) &&
+            (identical(other.membershipId, membershipId) ||
+                const DeepCollectionEquality().equals(
+                  other.membershipId,
+                  membershipId,
+                )) &&
+            (identical(other.membershipName, membershipName) ||
+                const DeepCollectionEquality().equals(
+                  other.membershipName,
+                  membershipName,
+                )) &&
+            (identical(other.name, name) ||
+                const DeepCollectionEquality().equals(other.name, name)) &&
+            (identical(other.relationId, relationId) ||
+                const DeepCollectionEquality().equals(
+                  other.relationId,
+                  relationId,
+                )) &&
+            (identical(other.signedOn, signedOn) ||
+                const DeepCollectionEquality().equals(
+                  other.signedOn,
+                  signedOn,
+                )) &&
+            (identical(other.startsOn, startsOn) ||
+                const DeepCollectionEquality().equals(
+                  other.startsOn,
+                  startsOn,
+                )));
+  }
+
+  @override
+  String toString() => jsonEncode(this);
+
+  @override
+  int get hashCode =>
+      const DeepCollectionEquality().hash(benefitsContent) ^
+      const DeepCollectionEquality().hash(contractNo) ^
+      const DeepCollectionEquality().hash(endsOn) ^
+      const DeepCollectionEquality().hash(membershipId) ^
+      const DeepCollectionEquality().hash(membershipName) ^
+      const DeepCollectionEquality().hash(name) ^
+      const DeepCollectionEquality().hash(relationId) ^
+      const DeepCollectionEquality().hash(signedOn) ^
+      const DeepCollectionEquality().hash(startsOn) ^
+      runtimeType.hashCode;
+}
+
+extension $CustomerMembershipProjectionItemExtension
+    on CustomerMembershipProjectionItem {
+  CustomerMembershipProjectionItem copyWith({
+    String? benefitsContent,
+    String? contractNo,
+    DateTime? endsOn,
+    int? membershipId,
+    String? membershipName,
+    String? name,
+    int? relationId,
+    DateTime? signedOn,
+    DateTime? startsOn,
+  }) {
+    return CustomerMembershipProjectionItem(
+      benefitsContent: benefitsContent ?? this.benefitsContent,
+      contractNo: contractNo ?? this.contractNo,
+      endsOn: endsOn ?? this.endsOn,
+      membershipId: membershipId ?? this.membershipId,
+      membershipName: membershipName ?? this.membershipName,
+      name: name ?? this.name,
+      relationId: relationId ?? this.relationId,
+      signedOn: signedOn ?? this.signedOn,
+      startsOn: startsOn ?? this.startsOn,
+    );
+  }
+
+  CustomerMembershipProjectionItem copyWithWrapped({
+    Wrapped<String?>? benefitsContent,
+    Wrapped<String?>? contractNo,
+    Wrapped<DateTime?>? endsOn,
+    Wrapped<int?>? membershipId,
+    Wrapped<String?>? membershipName,
+    Wrapped<String?>? name,
+    Wrapped<int?>? relationId,
+    Wrapped<DateTime?>? signedOn,
+    Wrapped<DateTime?>? startsOn,
+  }) {
+    return CustomerMembershipProjectionItem(
+      benefitsContent: (benefitsContent != null
+          ? benefitsContent.value
+          : this.benefitsContent),
+      contractNo: (contractNo != null ? contractNo.value : this.contractNo),
+      endsOn: (endsOn != null ? endsOn.value : this.endsOn),
+      membershipId: (membershipId != null
+          ? membershipId.value
+          : this.membershipId),
+      membershipName: (membershipName != null
+          ? membershipName.value
+          : this.membershipName),
+      name: (name != null ? name.value : this.name),
+      relationId: (relationId != null ? relationId.value : this.relationId),
+      signedOn: (signedOn != null ? signedOn.value : this.signedOn),
+      startsOn: (startsOn != null ? startsOn.value : this.startsOn),
+    );
+  }
+}
+
+@JsonSerializable(explicitToJson: true)
+class CustomerMembershipWriteRequest {
+  const CustomerMembershipWriteRequest({
+    required this.contractNo,
+    required this.endsOn,
+    required this.membershipId,
+    required this.signedOn,
+    required this.startsOn,
+  });
+
+  factory CustomerMembershipWriteRequest.fromJson(Map<String, dynamic> json) =>
+      _$CustomerMembershipWriteRequestFromJson(json);
+
+  static const toJsonFactory = _$CustomerMembershipWriteRequestToJson;
+  Map<String, dynamic> toJson() => _$CustomerMembershipWriteRequestToJson(this);
+
+  @JsonKey(name: 'contractNo')
+  final String contractNo;
+  @JsonKey(name: 'endsOn', toJson: _dateToJson)
+  final DateTime endsOn;
+  @JsonKey(name: 'membershipId')
+  final int membershipId;
+  @JsonKey(name: 'signedOn', toJson: _dateToJson)
+  final DateTime signedOn;
+  @JsonKey(name: 'startsOn', toJson: _dateToJson)
+  final DateTime startsOn;
+  static const fromJsonFactory = _$CustomerMembershipWriteRequestFromJson;
+
+  @override
+  bool operator ==(Object other) {
+    return identical(this, other) ||
+        (other is CustomerMembershipWriteRequest &&
+            (identical(other.contractNo, contractNo) ||
+                const DeepCollectionEquality().equals(
+                  other.contractNo,
+                  contractNo,
+                )) &&
+            (identical(other.endsOn, endsOn) ||
+                const DeepCollectionEquality().equals(other.endsOn, endsOn)) &&
+            (identical(other.membershipId, membershipId) ||
+                const DeepCollectionEquality().equals(
+                  other.membershipId,
+                  membershipId,
+                )) &&
+            (identical(other.signedOn, signedOn) ||
+                const DeepCollectionEquality().equals(
+                  other.signedOn,
+                  signedOn,
+                )) &&
+            (identical(other.startsOn, startsOn) ||
+                const DeepCollectionEquality().equals(
+                  other.startsOn,
+                  startsOn,
+                )));
+  }
+
+  @override
+  String toString() => jsonEncode(this);
+
+  @override
+  int get hashCode =>
+      const DeepCollectionEquality().hash(contractNo) ^
+      const DeepCollectionEquality().hash(endsOn) ^
+      const DeepCollectionEquality().hash(membershipId) ^
+      const DeepCollectionEquality().hash(signedOn) ^
+      const DeepCollectionEquality().hash(startsOn) ^
+      runtimeType.hashCode;
+}
+
+extension $CustomerMembershipWriteRequestExtension
+    on CustomerMembershipWriteRequest {
+  CustomerMembershipWriteRequest copyWith({
+    String? contractNo,
+    DateTime? endsOn,
+    int? membershipId,
+    DateTime? signedOn,
+    DateTime? startsOn,
+  }) {
+    return CustomerMembershipWriteRequest(
+      contractNo: contractNo ?? this.contractNo,
+      endsOn: endsOn ?? this.endsOn,
+      membershipId: membershipId ?? this.membershipId,
+      signedOn: signedOn ?? this.signedOn,
+      startsOn: startsOn ?? this.startsOn,
+    );
+  }
+
+  CustomerMembershipWriteRequest copyWithWrapped({
+    Wrapped<String>? contractNo,
+    Wrapped<DateTime>? endsOn,
+    Wrapped<int>? membershipId,
+    Wrapped<DateTime>? signedOn,
+    Wrapped<DateTime>? startsOn,
+  }) {
+    return CustomerMembershipWriteRequest(
+      contractNo: (contractNo != null ? contractNo.value : this.contractNo),
+      endsOn: (endsOn != null ? endsOn.value : this.endsOn),
+      membershipId: (membershipId != null
+          ? membershipId.value
+          : this.membershipId),
+      signedOn: (signedOn != null ? signedOn.value : this.signedOn),
+      startsOn: (startsOn != null ? startsOn.value : this.startsOn),
+    );
+  }
+}
+
+@JsonSerializable(explicitToJson: true)
+class CustomerSummary {
+  const CustomerSummary({this.customerType, this.id, this.name});
+
+  factory CustomerSummary.fromJson(Map<String, dynamic> json) =>
+      _$CustomerSummaryFromJson(json);
+
+  static const toJsonFactory = _$CustomerSummaryToJson;
+  Map<String, dynamic> toJson() => _$CustomerSummaryToJson(this);
+
+  @JsonKey(
+    name: 'customerType',
+    toJson: customerSummaryCustomerTypeNullableToJson,
+    fromJson: customerSummaryCustomerTypeNullableFromJson,
+  )
+  final enums.CustomerSummaryCustomerType? customerType;
+  @JsonKey(name: 'id')
+  final int? id;
+  @JsonKey(name: 'name')
+  final String? name;
+  static const fromJsonFactory = _$CustomerSummaryFromJson;
+
+  @override
+  bool operator ==(Object other) {
+    return identical(this, other) ||
+        (other is CustomerSummary &&
+            (identical(other.customerType, customerType) ||
+                const DeepCollectionEquality().equals(
+                  other.customerType,
+                  customerType,
+                )) &&
+            (identical(other.id, id) ||
+                const DeepCollectionEquality().equals(other.id, id)) &&
+            (identical(other.name, name) ||
+                const DeepCollectionEquality().equals(other.name, name)));
+  }
+
+  @override
+  String toString() => jsonEncode(this);
+
+  @override
+  int get hashCode =>
+      const DeepCollectionEquality().hash(customerType) ^
+      const DeepCollectionEquality().hash(id) ^
+      const DeepCollectionEquality().hash(name) ^
+      runtimeType.hashCode;
+}
+
+extension $CustomerSummaryExtension on CustomerSummary {
+  CustomerSummary copyWith({
+    enums.CustomerSummaryCustomerType? customerType,
+    int? id,
+    String? name,
+  }) {
+    return CustomerSummary(
+      customerType: customerType ?? this.customerType,
+      id: id ?? this.id,
+      name: name ?? this.name,
+    );
+  }
+
+  CustomerSummary copyWithWrapped({
+    Wrapped<enums.CustomerSummaryCustomerType?>? customerType,
+    Wrapped<int?>? id,
+    Wrapped<String?>? name,
+  }) {
+    return CustomerSummary(
+      customerType: (customerType != null
+          ? customerType.value
+          : this.customerType),
+      id: (id != null ? id.value : this.id),
+      name: (name != null ? name.value : this.name),
+    );
+  }
+}
+
+@JsonSerializable(explicitToJson: true)
+class CustomerUpdateRequest {
+  const CustomerUpdateRequest({
+    this.address,
+    this.contactName,
+    this.contactPhone,
+    this.customerType,
+    this.name,
+    this.notes,
+  });
+
+  factory CustomerUpdateRequest.fromJson(Map<String, dynamic> json) =>
+      _$CustomerUpdateRequestFromJson(json);
+
+  static const toJsonFactory = _$CustomerUpdateRequestToJson;
+  Map<String, dynamic> toJson() => _$CustomerUpdateRequestToJson(this);
+
+  @JsonKey(name: 'address')
+  final String? address;
+  @JsonKey(name: 'contactName')
+  final String? contactName;
+  @JsonKey(name: 'contactPhone')
+  final String? contactPhone;
+  @JsonKey(
+    name: 'customerType',
+    toJson: customerUpdateRequestCustomerTypeNullableToJson,
+    fromJson: customerUpdateRequestCustomerTypeNullableFromJson,
+  )
+  final enums.CustomerUpdateRequestCustomerType? customerType;
+  @JsonKey(name: 'name')
+  final String? name;
+  @JsonKey(name: 'notes')
+  final String? notes;
+  static const fromJsonFactory = _$CustomerUpdateRequestFromJson;
+
+  @override
+  bool operator ==(Object other) {
+    return identical(this, other) ||
+        (other is CustomerUpdateRequest &&
+            (identical(other.address, address) ||
+                const DeepCollectionEquality().equals(
+                  other.address,
+                  address,
+                )) &&
+            (identical(other.contactName, contactName) ||
+                const DeepCollectionEquality().equals(
+                  other.contactName,
+                  contactName,
+                )) &&
+            (identical(other.contactPhone, contactPhone) ||
+                const DeepCollectionEquality().equals(
+                  other.contactPhone,
+                  contactPhone,
+                )) &&
+            (identical(other.customerType, customerType) ||
+                const DeepCollectionEquality().equals(
+                  other.customerType,
+                  customerType,
+                )) &&
+            (identical(other.name, name) ||
+                const DeepCollectionEquality().equals(other.name, name)) &&
+            (identical(other.notes, notes) ||
+                const DeepCollectionEquality().equals(other.notes, notes)));
+  }
+
+  @override
+  String toString() => jsonEncode(this);
+
+  @override
+  int get hashCode =>
+      const DeepCollectionEquality().hash(address) ^
+      const DeepCollectionEquality().hash(contactName) ^
+      const DeepCollectionEquality().hash(contactPhone) ^
+      const DeepCollectionEquality().hash(customerType) ^
+      const DeepCollectionEquality().hash(name) ^
+      const DeepCollectionEquality().hash(notes) ^
+      runtimeType.hashCode;
+}
+
+extension $CustomerUpdateRequestExtension on CustomerUpdateRequest {
+  CustomerUpdateRequest copyWith({
+    String? address,
+    String? contactName,
+    String? contactPhone,
+    enums.CustomerUpdateRequestCustomerType? customerType,
+    String? name,
+    String? notes,
+  }) {
+    return CustomerUpdateRequest(
+      address: address ?? this.address,
+      contactName: contactName ?? this.contactName,
+      contactPhone: contactPhone ?? this.contactPhone,
+      customerType: customerType ?? this.customerType,
+      name: name ?? this.name,
+      notes: notes ?? this.notes,
+    );
+  }
+
+  CustomerUpdateRequest copyWithWrapped({
+    Wrapped<String?>? address,
+    Wrapped<String?>? contactName,
+    Wrapped<String?>? contactPhone,
+    Wrapped<enums.CustomerUpdateRequestCustomerType?>? customerType,
+    Wrapped<String?>? name,
+    Wrapped<String?>? notes,
+  }) {
+    return CustomerUpdateRequest(
+      address: (address != null ? address.value : this.address),
+      contactName: (contactName != null ? contactName.value : this.contactName),
+      contactPhone: (contactPhone != null
+          ? contactPhone.value
+          : this.contactPhone),
+      customerType: (customerType != null
+          ? customerType.value
+          : this.customerType),
+      name: (name != null ? name.value : this.name),
+      notes: (notes != null ? notes.value : this.notes),
+    );
+  }
+}
+
+@JsonSerializable(explicitToJson: true)
+class CustomerUserGrantView {
+  const CustomerUserGrantView({
+    this.active,
+    this.canViewAddress,
+    this.canViewContact,
+    this.canViewContract,
+    this.canViewMembership,
+    this.canViewNotes,
+    this.createdAt,
+    this.grantedBy,
+    this.id,
+    this.updatedAt,
+    this.userId,
+  });
+
+  factory CustomerUserGrantView.fromJson(Map<String, dynamic> json) =>
+      _$CustomerUserGrantViewFromJson(json);
+
+  static const toJsonFactory = _$CustomerUserGrantViewToJson;
+  Map<String, dynamic> toJson() => _$CustomerUserGrantViewToJson(this);
+
+  @JsonKey(name: 'active')
+  final bool? active;
+  @JsonKey(name: 'canViewAddress')
+  final bool? canViewAddress;
+  @JsonKey(name: 'canViewContact')
+  final bool? canViewContact;
+  @JsonKey(name: 'canViewContract')
+  final bool? canViewContract;
+  @JsonKey(name: 'canViewMembership')
+  final bool? canViewMembership;
+  @JsonKey(name: 'canViewNotes')
+  final bool? canViewNotes;
+  @JsonKey(name: 'createdAt')
+  final DateTime? createdAt;
+  @JsonKey(name: 'grantedBy')
+  final int? grantedBy;
+  @JsonKey(name: 'id')
+  final int? id;
+  @JsonKey(name: 'updatedAt')
+  final DateTime? updatedAt;
+  @JsonKey(name: 'userId')
+  final int? userId;
+  static const fromJsonFactory = _$CustomerUserGrantViewFromJson;
+
+  @override
+  bool operator ==(Object other) {
+    return identical(this, other) ||
+        (other is CustomerUserGrantView &&
+            (identical(other.active, active) ||
+                const DeepCollectionEquality().equals(other.active, active)) &&
+            (identical(other.canViewAddress, canViewAddress) ||
+                const DeepCollectionEquality().equals(
+                  other.canViewAddress,
+                  canViewAddress,
+                )) &&
+            (identical(other.canViewContact, canViewContact) ||
+                const DeepCollectionEquality().equals(
+                  other.canViewContact,
+                  canViewContact,
+                )) &&
+            (identical(other.canViewContract, canViewContract) ||
+                const DeepCollectionEquality().equals(
+                  other.canViewContract,
+                  canViewContract,
+                )) &&
+            (identical(other.canViewMembership, canViewMembership) ||
+                const DeepCollectionEquality().equals(
+                  other.canViewMembership,
+                  canViewMembership,
+                )) &&
+            (identical(other.canViewNotes, canViewNotes) ||
+                const DeepCollectionEquality().equals(
+                  other.canViewNotes,
+                  canViewNotes,
+                )) &&
+            (identical(other.createdAt, createdAt) ||
+                const DeepCollectionEquality().equals(
+                  other.createdAt,
+                  createdAt,
+                )) &&
+            (identical(other.grantedBy, grantedBy) ||
+                const DeepCollectionEquality().equals(
+                  other.grantedBy,
+                  grantedBy,
+                )) &&
+            (identical(other.id, id) ||
+                const DeepCollectionEquality().equals(other.id, id)) &&
+            (identical(other.updatedAt, updatedAt) ||
+                const DeepCollectionEquality().equals(
+                  other.updatedAt,
+                  updatedAt,
+                )) &&
+            (identical(other.userId, userId) ||
+                const DeepCollectionEquality().equals(other.userId, userId)));
+  }
+
+  @override
+  String toString() => jsonEncode(this);
+
+  @override
+  int get hashCode =>
+      const DeepCollectionEquality().hash(active) ^
+      const DeepCollectionEquality().hash(canViewAddress) ^
+      const DeepCollectionEquality().hash(canViewContact) ^
+      const DeepCollectionEquality().hash(canViewContract) ^
+      const DeepCollectionEquality().hash(canViewMembership) ^
+      const DeepCollectionEquality().hash(canViewNotes) ^
+      const DeepCollectionEquality().hash(createdAt) ^
+      const DeepCollectionEquality().hash(grantedBy) ^
+      const DeepCollectionEquality().hash(id) ^
+      const DeepCollectionEquality().hash(updatedAt) ^
+      const DeepCollectionEquality().hash(userId) ^
+      runtimeType.hashCode;
+}
+
+extension $CustomerUserGrantViewExtension on CustomerUserGrantView {
+  CustomerUserGrantView copyWith({
+    bool? active,
+    bool? canViewAddress,
+    bool? canViewContact,
+    bool? canViewContract,
+    bool? canViewMembership,
+    bool? canViewNotes,
+    DateTime? createdAt,
+    int? grantedBy,
+    int? id,
+    DateTime? updatedAt,
+    int? userId,
+  }) {
+    return CustomerUserGrantView(
+      active: active ?? this.active,
+      canViewAddress: canViewAddress ?? this.canViewAddress,
+      canViewContact: canViewContact ?? this.canViewContact,
+      canViewContract: canViewContract ?? this.canViewContract,
+      canViewMembership: canViewMembership ?? this.canViewMembership,
+      canViewNotes: canViewNotes ?? this.canViewNotes,
+      createdAt: createdAt ?? this.createdAt,
+      grantedBy: grantedBy ?? this.grantedBy,
+      id: id ?? this.id,
+      updatedAt: updatedAt ?? this.updatedAt,
+      userId: userId ?? this.userId,
+    );
+  }
+
+  CustomerUserGrantView copyWithWrapped({
+    Wrapped<bool?>? active,
+    Wrapped<bool?>? canViewAddress,
+    Wrapped<bool?>? canViewContact,
+    Wrapped<bool?>? canViewContract,
+    Wrapped<bool?>? canViewMembership,
+    Wrapped<bool?>? canViewNotes,
+    Wrapped<DateTime?>? createdAt,
+    Wrapped<int?>? grantedBy,
+    Wrapped<int?>? id,
+    Wrapped<DateTime?>? updatedAt,
+    Wrapped<int?>? userId,
+  }) {
+    return CustomerUserGrantView(
+      active: (active != null ? active.value : this.active),
+      canViewAddress: (canViewAddress != null
+          ? canViewAddress.value
+          : this.canViewAddress),
+      canViewContact: (canViewContact != null
+          ? canViewContact.value
+          : this.canViewContact),
+      canViewContract: (canViewContract != null
+          ? canViewContract.value
+          : this.canViewContract),
+      canViewMembership: (canViewMembership != null
+          ? canViewMembership.value
+          : this.canViewMembership),
+      canViewNotes: (canViewNotes != null
+          ? canViewNotes.value
+          : this.canViewNotes),
+      createdAt: (createdAt != null ? createdAt.value : this.createdAt),
+      grantedBy: (grantedBy != null ? grantedBy.value : this.grantedBy),
+      id: (id != null ? id.value : this.id),
+      updatedAt: (updatedAt != null ? updatedAt.value : this.updatedAt),
+      userId: (userId != null ? userId.value : this.userId),
+    );
+  }
+}
+
+@JsonSerializable(explicitToJson: true)
+class CustomerUserWriteRequest {
+  const CustomerUserWriteRequest({
+    this.canViewAddress,
+    this.canViewContact,
+    this.canViewContract,
+    this.canViewMembership,
+    this.canViewNotes,
+  });
+
+  factory CustomerUserWriteRequest.fromJson(Map<String, dynamic> json) =>
+      _$CustomerUserWriteRequestFromJson(json);
+
+  static const toJsonFactory = _$CustomerUserWriteRequestToJson;
+  Map<String, dynamic> toJson() => _$CustomerUserWriteRequestToJson(this);
+
+  @JsonKey(name: 'canViewAddress', defaultValue: false)
+  final bool? canViewAddress;
+  @JsonKey(name: 'canViewContact', defaultValue: false)
+  final bool? canViewContact;
+  @JsonKey(name: 'canViewContract', defaultValue: false)
+  final bool? canViewContract;
+  @JsonKey(name: 'canViewMembership', defaultValue: false)
+  final bool? canViewMembership;
+  @JsonKey(name: 'canViewNotes', defaultValue: false)
+  final bool? canViewNotes;
+  static const fromJsonFactory = _$CustomerUserWriteRequestFromJson;
+
+  @override
+  bool operator ==(Object other) {
+    return identical(this, other) ||
+        (other is CustomerUserWriteRequest &&
+            (identical(other.canViewAddress, canViewAddress) ||
+                const DeepCollectionEquality().equals(
+                  other.canViewAddress,
+                  canViewAddress,
+                )) &&
+            (identical(other.canViewContact, canViewContact) ||
+                const DeepCollectionEquality().equals(
+                  other.canViewContact,
+                  canViewContact,
+                )) &&
+            (identical(other.canViewContract, canViewContract) ||
+                const DeepCollectionEquality().equals(
+                  other.canViewContract,
+                  canViewContract,
+                )) &&
+            (identical(other.canViewMembership, canViewMembership) ||
+                const DeepCollectionEquality().equals(
+                  other.canViewMembership,
+                  canViewMembership,
+                )) &&
+            (identical(other.canViewNotes, canViewNotes) ||
+                const DeepCollectionEquality().equals(
+                  other.canViewNotes,
+                  canViewNotes,
+                )));
+  }
+
+  @override
+  String toString() => jsonEncode(this);
+
+  @override
+  int get hashCode =>
+      const DeepCollectionEquality().hash(canViewAddress) ^
+      const DeepCollectionEquality().hash(canViewContact) ^
+      const DeepCollectionEquality().hash(canViewContract) ^
+      const DeepCollectionEquality().hash(canViewMembership) ^
+      const DeepCollectionEquality().hash(canViewNotes) ^
+      runtimeType.hashCode;
+}
+
+extension $CustomerUserWriteRequestExtension on CustomerUserWriteRequest {
+  CustomerUserWriteRequest copyWith({
+    bool? canViewAddress,
+    bool? canViewContact,
+    bool? canViewContract,
+    bool? canViewMembership,
+    bool? canViewNotes,
+  }) {
+    return CustomerUserWriteRequest(
+      canViewAddress: canViewAddress ?? this.canViewAddress,
+      canViewContact: canViewContact ?? this.canViewContact,
+      canViewContract: canViewContract ?? this.canViewContract,
+      canViewMembership: canViewMembership ?? this.canViewMembership,
+      canViewNotes: canViewNotes ?? this.canViewNotes,
+    );
+  }
+
+  CustomerUserWriteRequest copyWithWrapped({
+    Wrapped<bool?>? canViewAddress,
+    Wrapped<bool?>? canViewContact,
+    Wrapped<bool?>? canViewContract,
+    Wrapped<bool?>? canViewMembership,
+    Wrapped<bool?>? canViewNotes,
+  }) {
+    return CustomerUserWriteRequest(
+      canViewAddress: (canViewAddress != null
+          ? canViewAddress.value
+          : this.canViewAddress),
+      canViewContact: (canViewContact != null
+          ? canViewContact.value
+          : this.canViewContact),
+      canViewContract: (canViewContract != null
+          ? canViewContract.value
+          : this.canViewContract),
+      canViewMembership: (canViewMembership != null
+          ? canViewMembership.value
+          : this.canViewMembership),
+      canViewNotes: (canViewNotes != null
+          ? canViewNotes.value
+          : this.canViewNotes),
+    );
+  }
+}
+
+@JsonSerializable(explicitToJson: true)
 class DailyItemCreateRequest {
   const DailyItemCreateRequest({
     required this.content,
@@ -11915,6 +15022,171 @@ extension $LoginResultExtension on LoginResult {
 }
 
 @JsonSerializable(explicitToJson: true)
+class MembershipView {
+  const MembershipView({
+    this.benefitsContent,
+    this.createdAt,
+    this.id,
+    this.name,
+    this.updatedAt,
+  });
+
+  factory MembershipView.fromJson(Map<String, dynamic> json) =>
+      _$MembershipViewFromJson(json);
+
+  static const toJsonFactory = _$MembershipViewToJson;
+  Map<String, dynamic> toJson() => _$MembershipViewToJson(this);
+
+  @JsonKey(name: 'benefitsContent')
+  final String? benefitsContent;
+  @JsonKey(name: 'createdAt')
+  final DateTime? createdAt;
+  @JsonKey(name: 'id')
+  final int? id;
+  @JsonKey(name: 'name')
+  final String? name;
+  @JsonKey(name: 'updatedAt')
+  final DateTime? updatedAt;
+  static const fromJsonFactory = _$MembershipViewFromJson;
+
+  @override
+  bool operator ==(Object other) {
+    return identical(this, other) ||
+        (other is MembershipView &&
+            (identical(other.benefitsContent, benefitsContent) ||
+                const DeepCollectionEquality().equals(
+                  other.benefitsContent,
+                  benefitsContent,
+                )) &&
+            (identical(other.createdAt, createdAt) ||
+                const DeepCollectionEquality().equals(
+                  other.createdAt,
+                  createdAt,
+                )) &&
+            (identical(other.id, id) ||
+                const DeepCollectionEquality().equals(other.id, id)) &&
+            (identical(other.name, name) ||
+                const DeepCollectionEquality().equals(other.name, name)) &&
+            (identical(other.updatedAt, updatedAt) ||
+                const DeepCollectionEquality().equals(
+                  other.updatedAt,
+                  updatedAt,
+                )));
+  }
+
+  @override
+  String toString() => jsonEncode(this);
+
+  @override
+  int get hashCode =>
+      const DeepCollectionEquality().hash(benefitsContent) ^
+      const DeepCollectionEquality().hash(createdAt) ^
+      const DeepCollectionEquality().hash(id) ^
+      const DeepCollectionEquality().hash(name) ^
+      const DeepCollectionEquality().hash(updatedAt) ^
+      runtimeType.hashCode;
+}
+
+extension $MembershipViewExtension on MembershipView {
+  MembershipView copyWith({
+    String? benefitsContent,
+    DateTime? createdAt,
+    int? id,
+    String? name,
+    DateTime? updatedAt,
+  }) {
+    return MembershipView(
+      benefitsContent: benefitsContent ?? this.benefitsContent,
+      createdAt: createdAt ?? this.createdAt,
+      id: id ?? this.id,
+      name: name ?? this.name,
+      updatedAt: updatedAt ?? this.updatedAt,
+    );
+  }
+
+  MembershipView copyWithWrapped({
+    Wrapped<String?>? benefitsContent,
+    Wrapped<DateTime?>? createdAt,
+    Wrapped<int?>? id,
+    Wrapped<String?>? name,
+    Wrapped<DateTime?>? updatedAt,
+  }) {
+    return MembershipView(
+      benefitsContent: (benefitsContent != null
+          ? benefitsContent.value
+          : this.benefitsContent),
+      createdAt: (createdAt != null ? createdAt.value : this.createdAt),
+      id: (id != null ? id.value : this.id),
+      name: (name != null ? name.value : this.name),
+      updatedAt: (updatedAt != null ? updatedAt.value : this.updatedAt),
+    );
+  }
+}
+
+@JsonSerializable(explicitToJson: true)
+class MembershipWriteRequest {
+  const MembershipWriteRequest({
+    required this.benefitsContent,
+    required this.name,
+  });
+
+  factory MembershipWriteRequest.fromJson(Map<String, dynamic> json) =>
+      _$MembershipWriteRequestFromJson(json);
+
+  static const toJsonFactory = _$MembershipWriteRequestToJson;
+  Map<String, dynamic> toJson() => _$MembershipWriteRequestToJson(this);
+
+  @JsonKey(name: 'benefitsContent')
+  final String benefitsContent;
+  @JsonKey(name: 'name')
+  final String name;
+  static const fromJsonFactory = _$MembershipWriteRequestFromJson;
+
+  @override
+  bool operator ==(Object other) {
+    return identical(this, other) ||
+        (other is MembershipWriteRequest &&
+            (identical(other.benefitsContent, benefitsContent) ||
+                const DeepCollectionEquality().equals(
+                  other.benefitsContent,
+                  benefitsContent,
+                )) &&
+            (identical(other.name, name) ||
+                const DeepCollectionEquality().equals(other.name, name)));
+  }
+
+  @override
+  String toString() => jsonEncode(this);
+
+  @override
+  int get hashCode =>
+      const DeepCollectionEquality().hash(benefitsContent) ^
+      const DeepCollectionEquality().hash(name) ^
+      runtimeType.hashCode;
+}
+
+extension $MembershipWriteRequestExtension on MembershipWriteRequest {
+  MembershipWriteRequest copyWith({String? benefitsContent, String? name}) {
+    return MembershipWriteRequest(
+      benefitsContent: benefitsContent ?? this.benefitsContent,
+      name: name ?? this.name,
+    );
+  }
+
+  MembershipWriteRequest copyWithWrapped({
+    Wrapped<String>? benefitsContent,
+    Wrapped<String>? name,
+  }) {
+    return MembershipWriteRequest(
+      benefitsContent: (benefitsContent != null
+          ? benefitsContent.value
+          : this.benefitsContent),
+      name: (name != null ? name.value : this.name),
+    );
+  }
+}
+
+@JsonSerializable(explicitToJson: true)
 class NotificationDetail {
   const NotificationDetail({
     this.canProcess,
@@ -12648,6 +15920,281 @@ extension $PageResultCommentViewExtension on PageResultCommentView {
 }
 
 @JsonSerializable(explicitToJson: true)
+class PageResultCustomerDetail {
+  const PageResultCustomerDetail({
+    this.items,
+    this.last,
+    this.page,
+    this.size,
+    this.total,
+  });
+
+  factory PageResultCustomerDetail.fromJson(Map<String, dynamic> json) =>
+      _$PageResultCustomerDetailFromJson(json);
+
+  static const toJsonFactory = _$PageResultCustomerDetailToJson;
+  Map<String, dynamic> toJson() => _$PageResultCustomerDetailToJson(this);
+
+  @JsonKey(name: 'items', defaultValue: <CustomerDetail>[])
+  final List<CustomerDetail>? items;
+  @JsonKey(name: 'last')
+  final bool? last;
+  @JsonKey(name: 'page')
+  final int? page;
+  @JsonKey(name: 'size')
+  final int? size;
+  @JsonKey(name: 'total')
+  final int? total;
+  static const fromJsonFactory = _$PageResultCustomerDetailFromJson;
+
+  @override
+  bool operator ==(Object other) {
+    return identical(this, other) ||
+        (other is PageResultCustomerDetail &&
+            (identical(other.items, items) ||
+                const DeepCollectionEquality().equals(other.items, items)) &&
+            (identical(other.last, last) ||
+                const DeepCollectionEquality().equals(other.last, last)) &&
+            (identical(other.page, page) ||
+                const DeepCollectionEquality().equals(other.page, page)) &&
+            (identical(other.size, size) ||
+                const DeepCollectionEquality().equals(other.size, size)) &&
+            (identical(other.total, total) ||
+                const DeepCollectionEquality().equals(other.total, total)));
+  }
+
+  @override
+  String toString() => jsonEncode(this);
+
+  @override
+  int get hashCode =>
+      const DeepCollectionEquality().hash(items) ^
+      const DeepCollectionEquality().hash(last) ^
+      const DeepCollectionEquality().hash(page) ^
+      const DeepCollectionEquality().hash(size) ^
+      const DeepCollectionEquality().hash(total) ^
+      runtimeType.hashCode;
+}
+
+extension $PageResultCustomerDetailExtension on PageResultCustomerDetail {
+  PageResultCustomerDetail copyWith({
+    List<CustomerDetail>? items,
+    bool? last,
+    int? page,
+    int? size,
+    int? total,
+  }) {
+    return PageResultCustomerDetail(
+      items: items ?? this.items,
+      last: last ?? this.last,
+      page: page ?? this.page,
+      size: size ?? this.size,
+      total: total ?? this.total,
+    );
+  }
+
+  PageResultCustomerDetail copyWithWrapped({
+    Wrapped<List<CustomerDetail>?>? items,
+    Wrapped<bool?>? last,
+    Wrapped<int?>? page,
+    Wrapped<int?>? size,
+    Wrapped<int?>? total,
+  }) {
+    return PageResultCustomerDetail(
+      items: (items != null ? items.value : this.items),
+      last: (last != null ? last.value : this.last),
+      page: (page != null ? page.value : this.page),
+      size: (size != null ? size.value : this.size),
+      total: (total != null ? total.value : this.total),
+    );
+  }
+}
+
+@JsonSerializable(explicitToJson: true)
+class PageResultCustomerSummary {
+  const PageResultCustomerSummary({
+    this.items,
+    this.last,
+    this.page,
+    this.size,
+    this.total,
+  });
+
+  factory PageResultCustomerSummary.fromJson(Map<String, dynamic> json) =>
+      _$PageResultCustomerSummaryFromJson(json);
+
+  static const toJsonFactory = _$PageResultCustomerSummaryToJson;
+  Map<String, dynamic> toJson() => _$PageResultCustomerSummaryToJson(this);
+
+  @JsonKey(name: 'items', defaultValue: <CustomerSummary>[])
+  final List<CustomerSummary>? items;
+  @JsonKey(name: 'last')
+  final bool? last;
+  @JsonKey(name: 'page')
+  final int? page;
+  @JsonKey(name: 'size')
+  final int? size;
+  @JsonKey(name: 'total')
+  final int? total;
+  static const fromJsonFactory = _$PageResultCustomerSummaryFromJson;
+
+  @override
+  bool operator ==(Object other) {
+    return identical(this, other) ||
+        (other is PageResultCustomerSummary &&
+            (identical(other.items, items) ||
+                const DeepCollectionEquality().equals(other.items, items)) &&
+            (identical(other.last, last) ||
+                const DeepCollectionEquality().equals(other.last, last)) &&
+            (identical(other.page, page) ||
+                const DeepCollectionEquality().equals(other.page, page)) &&
+            (identical(other.size, size) ||
+                const DeepCollectionEquality().equals(other.size, size)) &&
+            (identical(other.total, total) ||
+                const DeepCollectionEquality().equals(other.total, total)));
+  }
+
+  @override
+  String toString() => jsonEncode(this);
+
+  @override
+  int get hashCode =>
+      const DeepCollectionEquality().hash(items) ^
+      const DeepCollectionEquality().hash(last) ^
+      const DeepCollectionEquality().hash(page) ^
+      const DeepCollectionEquality().hash(size) ^
+      const DeepCollectionEquality().hash(total) ^
+      runtimeType.hashCode;
+}
+
+extension $PageResultCustomerSummaryExtension on PageResultCustomerSummary {
+  PageResultCustomerSummary copyWith({
+    List<CustomerSummary>? items,
+    bool? last,
+    int? page,
+    int? size,
+    int? total,
+  }) {
+    return PageResultCustomerSummary(
+      items: items ?? this.items,
+      last: last ?? this.last,
+      page: page ?? this.page,
+      size: size ?? this.size,
+      total: total ?? this.total,
+    );
+  }
+
+  PageResultCustomerSummary copyWithWrapped({
+    Wrapped<List<CustomerSummary>?>? items,
+    Wrapped<bool?>? last,
+    Wrapped<int?>? page,
+    Wrapped<int?>? size,
+    Wrapped<int?>? total,
+  }) {
+    return PageResultCustomerSummary(
+      items: (items != null ? items.value : this.items),
+      last: (last != null ? last.value : this.last),
+      page: (page != null ? page.value : this.page),
+      size: (size != null ? size.value : this.size),
+      total: (total != null ? total.value : this.total),
+    );
+  }
+}
+
+@JsonSerializable(explicitToJson: true)
+class PageResultCustomerUserGrantView {
+  const PageResultCustomerUserGrantView({
+    this.items,
+    this.last,
+    this.page,
+    this.size,
+    this.total,
+  });
+
+  factory PageResultCustomerUserGrantView.fromJson(Map<String, dynamic> json) =>
+      _$PageResultCustomerUserGrantViewFromJson(json);
+
+  static const toJsonFactory = _$PageResultCustomerUserGrantViewToJson;
+  Map<String, dynamic> toJson() =>
+      _$PageResultCustomerUserGrantViewToJson(this);
+
+  @JsonKey(name: 'items', defaultValue: <CustomerUserGrantView>[])
+  final List<CustomerUserGrantView>? items;
+  @JsonKey(name: 'last')
+  final bool? last;
+  @JsonKey(name: 'page')
+  final int? page;
+  @JsonKey(name: 'size')
+  final int? size;
+  @JsonKey(name: 'total')
+  final int? total;
+  static const fromJsonFactory = _$PageResultCustomerUserGrantViewFromJson;
+
+  @override
+  bool operator ==(Object other) {
+    return identical(this, other) ||
+        (other is PageResultCustomerUserGrantView &&
+            (identical(other.items, items) ||
+                const DeepCollectionEquality().equals(other.items, items)) &&
+            (identical(other.last, last) ||
+                const DeepCollectionEquality().equals(other.last, last)) &&
+            (identical(other.page, page) ||
+                const DeepCollectionEquality().equals(other.page, page)) &&
+            (identical(other.size, size) ||
+                const DeepCollectionEquality().equals(other.size, size)) &&
+            (identical(other.total, total) ||
+                const DeepCollectionEquality().equals(other.total, total)));
+  }
+
+  @override
+  String toString() => jsonEncode(this);
+
+  @override
+  int get hashCode =>
+      const DeepCollectionEquality().hash(items) ^
+      const DeepCollectionEquality().hash(last) ^
+      const DeepCollectionEquality().hash(page) ^
+      const DeepCollectionEquality().hash(size) ^
+      const DeepCollectionEquality().hash(total) ^
+      runtimeType.hashCode;
+}
+
+extension $PageResultCustomerUserGrantViewExtension
+    on PageResultCustomerUserGrantView {
+  PageResultCustomerUserGrantView copyWith({
+    List<CustomerUserGrantView>? items,
+    bool? last,
+    int? page,
+    int? size,
+    int? total,
+  }) {
+    return PageResultCustomerUserGrantView(
+      items: items ?? this.items,
+      last: last ?? this.last,
+      page: page ?? this.page,
+      size: size ?? this.size,
+      total: total ?? this.total,
+    );
+  }
+
+  PageResultCustomerUserGrantView copyWithWrapped({
+    Wrapped<List<CustomerUserGrantView>?>? items,
+    Wrapped<bool?>? last,
+    Wrapped<int?>? page,
+    Wrapped<int?>? size,
+    Wrapped<int?>? total,
+  }) {
+    return PageResultCustomerUserGrantView(
+      items: (items != null ? items.value : this.items),
+      last: (last != null ? last.value : this.last),
+      page: (page != null ? page.value : this.page),
+      size: (size != null ? size.value : this.size),
+      total: (total != null ? total.value : this.total),
+    );
+  }
+}
+
+@JsonSerializable(explicitToJson: true)
 class PageResultDepartmentSummary {
   const PageResultDepartmentSummary({
     this.items,
@@ -13002,6 +16549,97 @@ extension $PageResultJournalViewExtension on PageResultJournalView {
     Wrapped<int?>? total,
   }) {
     return PageResultJournalView(
+      items: (items != null ? items.value : this.items),
+      last: (last != null ? last.value : this.last),
+      page: (page != null ? page.value : this.page),
+      size: (size != null ? size.value : this.size),
+      total: (total != null ? total.value : this.total),
+    );
+  }
+}
+
+@JsonSerializable(explicitToJson: true)
+class PageResultMembershipView {
+  const PageResultMembershipView({
+    this.items,
+    this.last,
+    this.page,
+    this.size,
+    this.total,
+  });
+
+  factory PageResultMembershipView.fromJson(Map<String, dynamic> json) =>
+      _$PageResultMembershipViewFromJson(json);
+
+  static const toJsonFactory = _$PageResultMembershipViewToJson;
+  Map<String, dynamic> toJson() => _$PageResultMembershipViewToJson(this);
+
+  @JsonKey(name: 'items', defaultValue: <MembershipView>[])
+  final List<MembershipView>? items;
+  @JsonKey(name: 'last')
+  final bool? last;
+  @JsonKey(name: 'page')
+  final int? page;
+  @JsonKey(name: 'size')
+  final int? size;
+  @JsonKey(name: 'total')
+  final int? total;
+  static const fromJsonFactory = _$PageResultMembershipViewFromJson;
+
+  @override
+  bool operator ==(Object other) {
+    return identical(this, other) ||
+        (other is PageResultMembershipView &&
+            (identical(other.items, items) ||
+                const DeepCollectionEquality().equals(other.items, items)) &&
+            (identical(other.last, last) ||
+                const DeepCollectionEquality().equals(other.last, last)) &&
+            (identical(other.page, page) ||
+                const DeepCollectionEquality().equals(other.page, page)) &&
+            (identical(other.size, size) ||
+                const DeepCollectionEquality().equals(other.size, size)) &&
+            (identical(other.total, total) ||
+                const DeepCollectionEquality().equals(other.total, total)));
+  }
+
+  @override
+  String toString() => jsonEncode(this);
+
+  @override
+  int get hashCode =>
+      const DeepCollectionEquality().hash(items) ^
+      const DeepCollectionEquality().hash(last) ^
+      const DeepCollectionEquality().hash(page) ^
+      const DeepCollectionEquality().hash(size) ^
+      const DeepCollectionEquality().hash(total) ^
+      runtimeType.hashCode;
+}
+
+extension $PageResultMembershipViewExtension on PageResultMembershipView {
+  PageResultMembershipView copyWith({
+    List<MembershipView>? items,
+    bool? last,
+    int? page,
+    int? size,
+    int? total,
+  }) {
+    return PageResultMembershipView(
+      items: items ?? this.items,
+      last: last ?? this.last,
+      page: page ?? this.page,
+      size: size ?? this.size,
+      total: total ?? this.total,
+    );
+  }
+
+  PageResultMembershipView copyWithWrapped({
+    Wrapped<List<MembershipView>?>? items,
+    Wrapped<bool?>? last,
+    Wrapped<int?>? page,
+    Wrapped<int?>? size,
+    Wrapped<int?>? total,
+  }) {
+    return PageResultMembershipView(
       items: (items != null ? items.value : this.items),
       last: (last != null ? last.value : this.last),
       page: (page != null ? page.value : this.page),
@@ -17092,6 +20730,334 @@ List<enums.CommentWriteTargetType>? commentWriteTargetTypeNullableListFromJson(
 
   return commentWriteTargetType
       .map((e) => commentWriteTargetTypeFromJson(e.toString()))
+      .toList();
+}
+
+String? customerCreateRequestCustomerTypeNullableToJson(
+  enums.CustomerCreateRequestCustomerType? customerCreateRequestCustomerType,
+) {
+  return customerCreateRequestCustomerType?.value;
+}
+
+String? customerCreateRequestCustomerTypeToJson(
+  enums.CustomerCreateRequestCustomerType customerCreateRequestCustomerType,
+) {
+  return customerCreateRequestCustomerType.value;
+}
+
+enums.CustomerCreateRequestCustomerType
+customerCreateRequestCustomerTypeFromJson(
+  Object? customerCreateRequestCustomerType, [
+  enums.CustomerCreateRequestCustomerType? defaultValue,
+]) {
+  return enums.CustomerCreateRequestCustomerType.values.firstWhereOrNull(
+        (e) => e.value == customerCreateRequestCustomerType,
+      ) ??
+      defaultValue ??
+      enums.CustomerCreateRequestCustomerType.swaggerGeneratedUnknown;
+}
+
+enums.CustomerCreateRequestCustomerType?
+customerCreateRequestCustomerTypeNullableFromJson(
+  Object? customerCreateRequestCustomerType, [
+  enums.CustomerCreateRequestCustomerType? defaultValue,
+]) {
+  if (customerCreateRequestCustomerType == null) {
+    return null;
+  }
+  return enums.CustomerCreateRequestCustomerType.values.firstWhereOrNull(
+        (e) => e.value == customerCreateRequestCustomerType,
+      ) ??
+      defaultValue;
+}
+
+String customerCreateRequestCustomerTypeExplodedListToJson(
+  List<enums.CustomerCreateRequestCustomerType>?
+  customerCreateRequestCustomerType,
+) {
+  return customerCreateRequestCustomerType?.map((e) => e.value!).join(',') ??
+      '';
+}
+
+List<String> customerCreateRequestCustomerTypeListToJson(
+  List<enums.CustomerCreateRequestCustomerType>?
+  customerCreateRequestCustomerType,
+) {
+  if (customerCreateRequestCustomerType == null) {
+    return [];
+  }
+
+  return customerCreateRequestCustomerType.map((e) => e.value!).toList();
+}
+
+List<enums.CustomerCreateRequestCustomerType>
+customerCreateRequestCustomerTypeListFromJson(
+  List? customerCreateRequestCustomerType, [
+  List<enums.CustomerCreateRequestCustomerType>? defaultValue,
+]) {
+  if (customerCreateRequestCustomerType == null) {
+    return defaultValue ?? [];
+  }
+
+  return customerCreateRequestCustomerType
+      .map((e) => customerCreateRequestCustomerTypeFromJson(e.toString()))
+      .toList();
+}
+
+List<enums.CustomerCreateRequestCustomerType>?
+customerCreateRequestCustomerTypeNullableListFromJson(
+  List? customerCreateRequestCustomerType, [
+  List<enums.CustomerCreateRequestCustomerType>? defaultValue,
+]) {
+  if (customerCreateRequestCustomerType == null) {
+    return defaultValue;
+  }
+
+  return customerCreateRequestCustomerType
+      .map((e) => customerCreateRequestCustomerTypeFromJson(e.toString()))
+      .toList();
+}
+
+String? customerDetailCustomerTypeNullableToJson(
+  enums.CustomerDetailCustomerType? customerDetailCustomerType,
+) {
+  return customerDetailCustomerType?.value;
+}
+
+String? customerDetailCustomerTypeToJson(
+  enums.CustomerDetailCustomerType customerDetailCustomerType,
+) {
+  return customerDetailCustomerType.value;
+}
+
+enums.CustomerDetailCustomerType customerDetailCustomerTypeFromJson(
+  Object? customerDetailCustomerType, [
+  enums.CustomerDetailCustomerType? defaultValue,
+]) {
+  return enums.CustomerDetailCustomerType.values.firstWhereOrNull(
+        (e) => e.value == customerDetailCustomerType,
+      ) ??
+      defaultValue ??
+      enums.CustomerDetailCustomerType.swaggerGeneratedUnknown;
+}
+
+enums.CustomerDetailCustomerType? customerDetailCustomerTypeNullableFromJson(
+  Object? customerDetailCustomerType, [
+  enums.CustomerDetailCustomerType? defaultValue,
+]) {
+  if (customerDetailCustomerType == null) {
+    return null;
+  }
+  return enums.CustomerDetailCustomerType.values.firstWhereOrNull(
+        (e) => e.value == customerDetailCustomerType,
+      ) ??
+      defaultValue;
+}
+
+String customerDetailCustomerTypeExplodedListToJson(
+  List<enums.CustomerDetailCustomerType>? customerDetailCustomerType,
+) {
+  return customerDetailCustomerType?.map((e) => e.value!).join(',') ?? '';
+}
+
+List<String> customerDetailCustomerTypeListToJson(
+  List<enums.CustomerDetailCustomerType>? customerDetailCustomerType,
+) {
+  if (customerDetailCustomerType == null) {
+    return [];
+  }
+
+  return customerDetailCustomerType.map((e) => e.value!).toList();
+}
+
+List<enums.CustomerDetailCustomerType> customerDetailCustomerTypeListFromJson(
+  List? customerDetailCustomerType, [
+  List<enums.CustomerDetailCustomerType>? defaultValue,
+]) {
+  if (customerDetailCustomerType == null) {
+    return defaultValue ?? [];
+  }
+
+  return customerDetailCustomerType
+      .map((e) => customerDetailCustomerTypeFromJson(e.toString()))
+      .toList();
+}
+
+List<enums.CustomerDetailCustomerType>?
+customerDetailCustomerTypeNullableListFromJson(
+  List? customerDetailCustomerType, [
+  List<enums.CustomerDetailCustomerType>? defaultValue,
+]) {
+  if (customerDetailCustomerType == null) {
+    return defaultValue;
+  }
+
+  return customerDetailCustomerType
+      .map((e) => customerDetailCustomerTypeFromJson(e.toString()))
+      .toList();
+}
+
+String? customerSummaryCustomerTypeNullableToJson(
+  enums.CustomerSummaryCustomerType? customerSummaryCustomerType,
+) {
+  return customerSummaryCustomerType?.value;
+}
+
+String? customerSummaryCustomerTypeToJson(
+  enums.CustomerSummaryCustomerType customerSummaryCustomerType,
+) {
+  return customerSummaryCustomerType.value;
+}
+
+enums.CustomerSummaryCustomerType customerSummaryCustomerTypeFromJson(
+  Object? customerSummaryCustomerType, [
+  enums.CustomerSummaryCustomerType? defaultValue,
+]) {
+  return enums.CustomerSummaryCustomerType.values.firstWhereOrNull(
+        (e) => e.value == customerSummaryCustomerType,
+      ) ??
+      defaultValue ??
+      enums.CustomerSummaryCustomerType.swaggerGeneratedUnknown;
+}
+
+enums.CustomerSummaryCustomerType? customerSummaryCustomerTypeNullableFromJson(
+  Object? customerSummaryCustomerType, [
+  enums.CustomerSummaryCustomerType? defaultValue,
+]) {
+  if (customerSummaryCustomerType == null) {
+    return null;
+  }
+  return enums.CustomerSummaryCustomerType.values.firstWhereOrNull(
+        (e) => e.value == customerSummaryCustomerType,
+      ) ??
+      defaultValue;
+}
+
+String customerSummaryCustomerTypeExplodedListToJson(
+  List<enums.CustomerSummaryCustomerType>? customerSummaryCustomerType,
+) {
+  return customerSummaryCustomerType?.map((e) => e.value!).join(',') ?? '';
+}
+
+List<String> customerSummaryCustomerTypeListToJson(
+  List<enums.CustomerSummaryCustomerType>? customerSummaryCustomerType,
+) {
+  if (customerSummaryCustomerType == null) {
+    return [];
+  }
+
+  return customerSummaryCustomerType.map((e) => e.value!).toList();
+}
+
+List<enums.CustomerSummaryCustomerType> customerSummaryCustomerTypeListFromJson(
+  List? customerSummaryCustomerType, [
+  List<enums.CustomerSummaryCustomerType>? defaultValue,
+]) {
+  if (customerSummaryCustomerType == null) {
+    return defaultValue ?? [];
+  }
+
+  return customerSummaryCustomerType
+      .map((e) => customerSummaryCustomerTypeFromJson(e.toString()))
+      .toList();
+}
+
+List<enums.CustomerSummaryCustomerType>?
+customerSummaryCustomerTypeNullableListFromJson(
+  List? customerSummaryCustomerType, [
+  List<enums.CustomerSummaryCustomerType>? defaultValue,
+]) {
+  if (customerSummaryCustomerType == null) {
+    return defaultValue;
+  }
+
+  return customerSummaryCustomerType
+      .map((e) => customerSummaryCustomerTypeFromJson(e.toString()))
+      .toList();
+}
+
+String? customerUpdateRequestCustomerTypeNullableToJson(
+  enums.CustomerUpdateRequestCustomerType? customerUpdateRequestCustomerType,
+) {
+  return customerUpdateRequestCustomerType?.value;
+}
+
+String? customerUpdateRequestCustomerTypeToJson(
+  enums.CustomerUpdateRequestCustomerType customerUpdateRequestCustomerType,
+) {
+  return customerUpdateRequestCustomerType.value;
+}
+
+enums.CustomerUpdateRequestCustomerType
+customerUpdateRequestCustomerTypeFromJson(
+  Object? customerUpdateRequestCustomerType, [
+  enums.CustomerUpdateRequestCustomerType? defaultValue,
+]) {
+  return enums.CustomerUpdateRequestCustomerType.values.firstWhereOrNull(
+        (e) => e.value == customerUpdateRequestCustomerType,
+      ) ??
+      defaultValue ??
+      enums.CustomerUpdateRequestCustomerType.swaggerGeneratedUnknown;
+}
+
+enums.CustomerUpdateRequestCustomerType?
+customerUpdateRequestCustomerTypeNullableFromJson(
+  Object? customerUpdateRequestCustomerType, [
+  enums.CustomerUpdateRequestCustomerType? defaultValue,
+]) {
+  if (customerUpdateRequestCustomerType == null) {
+    return null;
+  }
+  return enums.CustomerUpdateRequestCustomerType.values.firstWhereOrNull(
+        (e) => e.value == customerUpdateRequestCustomerType,
+      ) ??
+      defaultValue;
+}
+
+String customerUpdateRequestCustomerTypeExplodedListToJson(
+  List<enums.CustomerUpdateRequestCustomerType>?
+  customerUpdateRequestCustomerType,
+) {
+  return customerUpdateRequestCustomerType?.map((e) => e.value!).join(',') ??
+      '';
+}
+
+List<String> customerUpdateRequestCustomerTypeListToJson(
+  List<enums.CustomerUpdateRequestCustomerType>?
+  customerUpdateRequestCustomerType,
+) {
+  if (customerUpdateRequestCustomerType == null) {
+    return [];
+  }
+
+  return customerUpdateRequestCustomerType.map((e) => e.value!).toList();
+}
+
+List<enums.CustomerUpdateRequestCustomerType>
+customerUpdateRequestCustomerTypeListFromJson(
+  List? customerUpdateRequestCustomerType, [
+  List<enums.CustomerUpdateRequestCustomerType>? defaultValue,
+]) {
+  if (customerUpdateRequestCustomerType == null) {
+    return defaultValue ?? [];
+  }
+
+  return customerUpdateRequestCustomerType
+      .map((e) => customerUpdateRequestCustomerTypeFromJson(e.toString()))
+      .toList();
+}
+
+List<enums.CustomerUpdateRequestCustomerType>?
+customerUpdateRequestCustomerTypeNullableListFromJson(
+  List? customerUpdateRequestCustomerType, [
+  List<enums.CustomerUpdateRequestCustomerType>? defaultValue,
+]) {
+  if (customerUpdateRequestCustomerType == null) {
+    return defaultValue;
+  }
+
+  return customerUpdateRequestCustomerType
+      .map((e) => customerUpdateRequestCustomerTypeFromJson(e.toString()))
       .toList();
 }
 

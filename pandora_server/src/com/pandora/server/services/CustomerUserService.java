@@ -73,10 +73,11 @@ public class CustomerUserService {
     public CustomerDtos.CustomerUserView set(PermissionEvaluator.UserFact actor, long customerId,
                                              long userId,
                                              CustomerDtos.CustomerUserWrite request) {
+        AuditRelatedType relatedType = userId > 0 ? AuditRelatedType.USER : null;
         AuditEvent failure = AuditEvent.failure(actor.id(),
                 com.pandora.server.schema.AuditAction.CUSTOMER_USER_SET,
-                AuditTargetType.CUSTOMER_USER, null, AuditRelatedType.USER, userId,
-                AuditSnapshot.empty());
+                AuditTargetType.CUSTOMER_USER, null, relatedType,
+                relatedType == null ? null : userId, AuditSnapshot.empty());
         try {
             if (request == null) {
                 throw BusinessException.invalid("body", "请求体不能为空");
@@ -94,8 +95,9 @@ public class CustomerUserService {
             customers.lockById(customerId).orElseThrow(BusinessException::notFound);
             users.find(userId).orElseThrow(BusinessException::notFound);
 
-            CustomerUser relation = customerUsers.findByCustomerIdAndUserId(customerId, userId)
-                    .orElse(null);
+            // 客户行锁后的当前读：等待期间新建/重授并已提交的关系必须可见。
+            CustomerUser relation = customerUsers.findByCustomerIdAndUserIdForUpdate(customerId,
+                    userId).orElse(null);
             AuditSnapshot before = AuditSnapshots.customerUser(relation);
             if (relation == null) {
                 relation = CustomerUser.grant(customerId, userId, actor.id(), contact, address,
@@ -115,18 +117,21 @@ public class CustomerUserService {
     }
 
     public void remove(PermissionEvaluator.UserFact actor, long customerId, long userId) {
+        AuditRelatedType relatedType = userId > 0 ? AuditRelatedType.USER : null;
         AuditEvent failure = AuditEvent.failure(actor.id(),
                 com.pandora.server.schema.AuditAction.CUSTOMER_USER_REMOVE,
-                AuditTargetType.CUSTOMER_USER, null, AuditRelatedType.USER, userId,
-                AuditSnapshot.empty());
+                AuditTargetType.CUSTOMER_USER, null, relatedType,
+                relatedType == null ? null : userId, AuditSnapshot.empty());
         try {
             if (userId <= 0) {
                 throw BusinessException.invalid("userId", "用户标识无效");
             }
             access.requireManagement(actor);
             customers.lockById(customerId).orElseThrow(BusinessException::notFound);
-            CustomerUser relation = customerUsers.findByCustomerIdAndUserId(customerId, userId)
-                    .orElse(null);
+            // 锁后当前读：撤销先等待客户锁时，另一事务的新建/重授若已提交，
+            // 这里必须看到当前有效行并撤销它，不得按旧快照直接幂等返回。
+            CustomerUser relation = customerUsers.findByCustomerIdAndUserIdForUpdate(customerId,
+                    userId).orElse(null);
             if (relation == null || !relation.isActive()) {
                 return;
             }

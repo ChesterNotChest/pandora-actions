@@ -24,8 +24,20 @@ public interface CustomerUserRepository extends Repository<CustomerUser, Long> {
 
     Optional<CustomerUser> findById(Long id);
 
-    /** 同一客户与用户的任意状态关系行（含已撤销），重新授权时复用。 */
+    /** 同一客户与用户的任意状态关系行（含已撤销），只读路径复用。 */
     Optional<CustomerUser> findByCustomerIdAndUserId(Long customerId, Long userId);
+
+    /**
+     * 客户行锁之后的任意状态当前读。
+     *
+     * <p>授权写入/撤销在等待 customer 锁前可能已建立 RR 快照；普通 SELECT 会继续
+     * 看到旧关系，甚至看不到等待期间新建/重授并已提交的行。本查询用 FOR UPDATE
+     * 读取当前行（含 disabled），让 set/remove 在锁后基于最新事实决定复用、重授或撤销。
+     */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select cu from CustomerUser cu where cu.customerId=:customerId and cu.userId=:userId")
+    Optional<CustomerUser> findByCustomerIdAndUserIdForUpdate(
+            @Param("customerId") long customerId, @Param("userId") long userId);
 
     /** 某客户当前有效的授权人员，按 userId ASC, id ASC。 */
     List<CustomerUser> findByCustomerIdAndDisabledAtIsNullOrderByUserIdAscIdAsc(Long customerId);
