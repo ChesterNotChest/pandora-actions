@@ -319,7 +319,14 @@ class AppTextStyles {
     required this.body,
     required this.dense,
     required this.nav,
+    this.fontFamilyFallback = const <String>[],
   });
+
+  /// Ordered fallback families injected only by the admin Web font theme.
+  ///
+  /// The employee theme keeps the default empty list, so admin shard families
+  /// never leak into the field entrypoint.
+  final List<String> fontFamilyFallback;
 
   /// 业务规格需要呈现的页面标题：`28 / 700 / 1.25`。
   final TextStyle pageTitle;
@@ -342,52 +349,73 @@ class AppTextStyles {
   /// 动作状态覆写颜色。完整语义仍由图标按钮的无障碍名称承担。
   TextStyle get iconLabel => TextStyle(
     fontFamily: AppThemeFont.family,
+    fontFamilyFallback: fontFamilyFallback,
     fontSize: AppDims.iconLabelSize,
     fontWeight: AppDims.iconLabelWeight,
     height: AppDims.iconLabelHeight,
     color: body.color,
   );
 
-  factory AppTextStyles.of(AppColors colors) {
+  factory AppTextStyles.of(
+    AppColors colors, {
+    List<String> fontFamilyFallback = const <String>[],
+  }) {
     const family = AppThemeFont.family;
+    TextStyle layered(
+      double size,
+      FontWeight weight,
+      double height,
+      Color color,
+    ) => TextStyle(
+      fontFamily: family,
+      fontFamilyFallback: fontFamilyFallback,
+      fontSize: size,
+      fontWeight: weight,
+      height: height,
+      color: color,
+    );
     return AppTextStyles(
-      pageTitle: const TextStyle(
-        fontFamily: family,
-        fontSize: AppDims.pageTitleSize,
-        fontWeight: AppDims.pageTitleWeight,
-        height: AppDims.pageTitleHeight,
-      ).copyWith(color: colors.ink),
-      section: const TextStyle(
-        fontFamily: family,
-        fontSize: AppDims.sectionSize,
-        fontWeight: AppDims.sectionWeight,
-        height: AppDims.sectionHeight,
-      ).copyWith(color: colors.ink),
-      body: const TextStyle(
-        fontFamily: family,
-        fontSize: AppDims.bodySize,
-        fontWeight: AppDims.bodyWeight,
-        height: AppDims.bodyHeight,
-      ).copyWith(color: colors.ink),
-      dense: const TextStyle(
-        fontFamily: family,
-        fontSize: AppDims.denseSize,
-        fontWeight: AppDims.denseWeight,
-        height: AppDims.denseHeight,
-      ).copyWith(color: colors.inkMuted),
-      nav: const TextStyle(
-        fontFamily: family,
-        fontSize: AppDims.navSize,
-        fontWeight: AppDims.navWeight,
-        height: AppDims.navHeight,
-      ).copyWith(color: colors.ink),
+      pageTitle: layered(
+        AppDims.pageTitleSize,
+        AppDims.pageTitleWeight,
+        AppDims.pageTitleHeight,
+        colors.ink,
+      ),
+      section: layered(
+        AppDims.sectionSize,
+        AppDims.sectionWeight,
+        AppDims.sectionHeight,
+        colors.ink,
+      ),
+      body: layered(
+        AppDims.bodySize,
+        AppDims.bodyWeight,
+        AppDims.bodyHeight,
+        colors.ink,
+      ),
+      dense: layered(
+        AppDims.denseSize,
+        AppDims.denseWeight,
+        AppDims.denseHeight,
+        colors.inkMuted,
+      ),
+      nav: layered(
+        AppDims.navSize,
+        AppDims.navWeight,
+        AppDims.navHeight,
+        colors.ink,
+      ),
+      fontFamilyFallback: fontFamilyFallback,
     );
   }
 
   /// 把层级映射到 Material 的 [TextTheme]，让未显式取样的 Material 组件也停在同一条基线上。
   TextTheme applyTo(TextTheme base) {
     return base
-        .apply(fontFamily: AppThemeFont.family)
+        .apply(
+          fontFamily: AppThemeFont.family,
+          fontFamilyFallback: fontFamilyFallback,
+        )
         .copyWith(
           displayLarge: pageTitle,
           displayMedium: pageTitle,

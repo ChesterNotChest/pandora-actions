@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../core/router/app_router.dart';
+import '../loading/admin_workspace_preparation_controller.dart';
+import '../loading/admin_workspace_preparation_gate.dart';
 import 'admin_login_gate.dart';
 import 'admin_page_bindings.dart';
 import 'admin_session.dart';
@@ -76,15 +78,24 @@ class AdminRoutes {
   static GoRouter router({
     required AdminSessionPort session,
     required AdminAccessGuard guard,
+    required AdminWorkspacePreparation preparation,
     AdminPageBindings bindings = AdminPageBindings.production,
     AdminLoginPageBuilder? loginBuilder,
     String initialLocation = home,
+    VoidCallback? onLoginReady,
   }) {
-    Widget buildLogin(BuildContext context) =>
-        loginBuilder?.call(context) ?? const AdminLoginGate();
+    Widget buildLogin(BuildContext context) {
+      final child = loginBuilder?.call(context) ?? const AdminLoginGate();
+      if (onLoginReady == null) return child;
+      return _LoginFrameReady(onReady: onLoginReady, child: child);
+    }
 
     return GoRouter(
       initialLocation: initialLocation,
+      // AdminApp resolves the browser document path (minus `/admins`) and must
+      // win over GoRouter's `/` platform fallback, otherwise a refresh on
+      // `/goals/archive` silently lands on the home page.
+      overridePlatformDefaultLocation: true,
       refreshListenable: Listenable.merge(<Listenable>[
         session.snapshot,
         guard,
@@ -112,8 +123,10 @@ class AdminRoutes {
             for (final path in businessPaths)
               GoRoute(
                 path: path,
-                builder: (context, state) =>
-                    bindings.build(context, state, path),
+                builder: (context, state) => AdminWorkspacePreparationGate(
+                  preparation: preparation,
+                  childBuilder: () => bindings.build(context, state, path),
+                ),
               ),
           ],
         ),
@@ -126,4 +139,33 @@ class AdminRoutes {
           : buildLogin(context),
     );
   }
+}
+
+/// Notifies after the login route's first real frame, never the manifest
+/// bootstrap frame. The callback is deliberately idempotent at the app layer.
+class _LoginFrameReady extends StatefulWidget {
+  const _LoginFrameReady({required this.onReady, required this.child});
+
+  final VoidCallback onReady;
+  final Widget child;
+
+  @override
+  State<_LoginFrameReady> createState() => _LoginFrameReadyState();
+}
+
+class _LoginFrameReadyState extends State<_LoginFrameReady> {
+  bool _notified = false;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || _notified) return;
+      _notified = true;
+      widget.onReady();
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.child;
 }
