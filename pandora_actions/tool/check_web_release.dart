@@ -1024,6 +1024,7 @@ EngineSelection _selectEngine(
 }
 
 String _familyOf(String rel) {
+  rel = rel.replaceFirst(RegExp(r'^canvaskit/[0-9a-f]{64}/'), 'canvaskit/');
   if (rel.startsWith('canvaskit/skwasm') || rel.startsWith('skwasm/')) {
     return 'skwasm';
   }
@@ -1035,6 +1036,7 @@ String _familyOf(String rel) {
 
 /// 族内变体目录名（'' 为族根目录）。
 String _variantOf(String rel, String family) {
+  rel = rel.replaceFirst(RegExp(r'^canvaskit/[0-9a-f]{64}/'), 'canvaskit/');
   final String rest;
   switch (family) {
     case 'skwasm':
