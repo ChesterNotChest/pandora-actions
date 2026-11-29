@@ -36,9 +36,9 @@ pipeline {
         DB_CONTAINER = 'pandora-mysql' // 应用经容器名访问数据库，不走宿主机端口
         // 1.0.0 使用独立新库；prototype 的 pandora 库及备份保留。
         DB_NAME      = 'pandora_1_0_0'
-        // 头像持久化根目录在发布目录 /opt/pandora 之外；按分支再分 dev/master，
-        // 两者不共享文件。发布只 mkdir/chown，绝不删除既有头像。
-        AVATAR_STORAGE_BASE = '/srv/pandora/avatars'
+        // OSS Bucket、Region、Endpoint、前缀与角色全部来自部署环境 /opt/pandora/ai.env。
+        // 本文件只传变量名，不写实际位置、角色名或凭证。
+        OSS_NO_PROXY = '100.100.100.200,localhost,127.0.0.1,.aliyuncs.com'
     }
 
     options {
@@ -137,22 +137,10 @@ pipeline {
                             # 流水线环境无嵌套容器能力，故镜像在部署目标构建。
                             # 镜像就在运行它的机器上构建，因此不存在分发需求，
                             # 本项目不引入镜像仓库。
-                            # 正式单流水线任务未必注入 BRANCH_NAME，默认使用 master。
-                            avatar_env="${BRANCH_NAME:-master}"
-                            case "$avatar_env" in
-                                master|main) avatar_env=master ;;
-                                *) avatar_env=dev ;;
-                            esac
-                            avatar_dir="$AVATAR_STORAGE_BASE/$avatar_env"
                             ssh "$DEPLOY_USER@$DEPLOY_HOST" "
                                 set -e
                                 cd $DEPLOY_DIR
                                 test -s $DEPLOY_DIR/ai.env
-                                # 只创建/校正目录权限，不清理既有头像文件。
-                                # uid/gid 与 Dockerfile 的 pandora 用户一致。
-                                mkdir -p '$avatar_dir'
-                                chown 100:101 '$avatar_dir'
-                                chmod 700 '$avatar_dir'
                                 docker build -t $IMAGE_NAME:$BUILD_NUMBER .
                                 # Maintenance window: no old/new application may write while preflight runs.
                                 # Explicit decisions are provisioned by the operator; never auto-select ambiguities.
@@ -178,10 +166,12 @@ pipeline {
                                 docker rm -f pandora 2>/dev/null || true
                                 docker run -d --init --name pandora \\
                                     --network $DOCKER_NET \\
+                                    --user 100:101 \\
                                     --restart unless-stopped \\
                                     -m $APP_MEMORY \\
                                     -p $APP_PORT:8080 \\
                                     --env-file $DEPLOY_DIR/ai.env \\
+                                    -e SPRING_PROFILES_ACTIVE=prod \\
                                     -e DB_HOST=$DB_CONTAINER \\
                                     -e DB_USER=root \\
                                     -e DB_NAME=$DB_NAME \\
@@ -189,9 +179,9 @@ pipeline {
                                     -e SSL_ENABLED=true \\
                                     -e SSL_KEYSTORE=file:/certs/pandora.p12 \\
                                     -e SSL_KEYSTORE_PASSWORD=$DB_PASSWORD \\
-                                    -e AVATAR_STORAGE_ROOT=/var/lib/pandora/avatars \\
+                                    -e HTTP_PROXY= -e HTTPS_PROXY= -e ALL_PROXY= \\
+                                    -e NO_PROXY=$OSS_NO_PROXY -e no_proxy=$OSS_NO_PROXY \\
                                     -v $DEPLOY_DIR/certs:/certs:ro \\
-                                    -v '$avatar_dir':/var/lib/pandora/avatars \\
                                     $IMAGE_NAME:$BUILD_NUMBER
                             "
                         '''

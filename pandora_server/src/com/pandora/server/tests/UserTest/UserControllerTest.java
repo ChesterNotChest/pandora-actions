@@ -388,7 +388,7 @@ public class UserControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.items[0].avatarUrl").doesNotExist());
 
-        target.setAvatarPath("avatars/" + target.getId() + "/" + version + ".png");
+        target.setAvatarObjectKey("avatars/" + target.getId() + "/" + version + ".png");
         users.save(target);
 
         mvc.perform(get("/api/users/" + target.getId()))
@@ -404,7 +404,7 @@ public class UserControllerTest {
                 .andExpect(jsonPath("$.data.items[0].avatarUrl").value(
                         "/api/users/" + target.getId() + "/avatar?v=" + version));
 
-        target.setAvatarPath("../outside.png");
+        target.setAvatarObjectKey("../outside.png");
         users.save(target);
         mvc.perform(get("/api/users/" + target.getId()))
                 .andExpect(status().isOk())

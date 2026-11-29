@@ -28,16 +28,26 @@ class AppTheme {
   /// 内嵌中文字体族名，须与 pubspec.yaml 中的声明一致。
   static const String fontFamily = AppThemeFont.family;
 
-  static ThemeData light() => of(Brightness.light);
+  static ThemeData light({
+    List<String> fontFamilyFallback = const <String>[],
+  }) => of(Brightness.light, fontFamilyFallback: fontFamilyFallback);
 
-  static ThemeData dark() => of(Brightness.dark);
+  static ThemeData dark({List<String> fontFamilyFallback = const <String>[]}) =>
+      of(Brightness.dark, fontFamilyFallback: fontFamilyFallback);
 
   static ThemeData fieldLight() =>
       of(Brightness.light, palette: AppColors.fieldLight);
 
-  static ThemeData of(Brightness brightness, {AppColors? palette}) {
+  static ThemeData of(
+    Brightness brightness, {
+    AppColors? palette,
+    List<String> fontFamilyFallback = const <String>[],
+  }) {
     final AppColors colors = palette ?? AppColors.of(brightness);
-    final AppTextStyles text = AppTextStyles.of(colors);
+    final AppTextStyles text = AppTextStyles.of(
+      colors,
+      fontFamilyFallback: fontFamilyFallback,
+    );
     final ColorScheme scheme = _scheme(colors);
 
     final OutlineInputBorder focusedBorder = OutlineInputBorder(
@@ -53,6 +63,7 @@ class AppTheme {
       useMaterial3: true,
       brightness: brightness,
       fontFamily: fontFamily,
+      fontFamilyFallback: fontFamilyFallback,
       colorScheme: scheme,
       scaffoldBackgroundColor: colors.paper,
       canvasColor: colors.paper,
@@ -279,8 +290,16 @@ class AppTheme {
       AppColors.of(Theme.of(context).brightness);
 
   /// 取当前主题的文字层级 —— 页面取字级的唯一入口。
-  static AppTextStyles text(BuildContext context) =>
-      AppTextStyles.of(colors(context));
+  ///
+  /// 管理端 Web 的 manifest fallback 挂在 [ThemeData.textTheme] 上；这里重建
+  /// 字级时必须沿用当前主题已生效的 fallback 顺序，否则控件会退回无 fallback
+  /// 的空列表。员工端主题没有注入 fallback，取到的仍是空列表。
+  static AppTextStyles text(BuildContext context) {
+    final List<String> fallback =
+        Theme.of(context).textTheme.bodyMedium?.fontFamilyFallback ??
+        const <String>[];
+    return AppTextStyles.of(colors(context), fontFamilyFallback: fallback);
+  }
 
   /// 供 `MaterialApp.theme` 之外的场景（测试、导出）直接取扩展。
   static ThemeExtension<AppColors> colorsExtension(Brightness brightness) =>

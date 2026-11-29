@@ -126,6 +126,27 @@ springdoc:
 pandora:
   business-zone: ${BUSINESS_ZONE:+08:00}
 
+  # ── OSS 对象存储 ────────────────────────────────────────────
+  # 真实 Bucket、Region、Endpoint、角色名和凭证全部由部署环境注入；
+  # 此处只提供绑定，没有真实值，也没有本地目录回退。任何 profile 的
+  # 非测试运行缺少必填项都会在启动阶段失败。测试 profile 由显式的
+  # test-only 装配提供 OssStorage，不加载本段生产配置。
+  oss:
+    bucket: ${OSS_BUCKET:}
+    region: ${OSS_REGION:}
+    key-prefix: ${OSS_KEY_PREFIX:}
+    endpoint: ${OSS_ENDPOINT:}
+    use-internal-endpoint: ${OSS_USE_INTERNAL_ENDPOINT:true}
+    credentials-mode: ${OSS_CREDENTIALS_MODE:}
+    role-name: ${OSS_ROLE_NAME:}
+    access-key-id: ${OSS_ACCESS_KEY_ID:}
+    access-key-secret: ${OSS_ACCESS_KEY_SECRET:}
+    security-token: ${OSS_SECURITY_TOKEN:}
+    connect-timeout-ms: ${OSS_CONNECT_TIMEOUT_MS:3000}
+    request-timeout-ms: ${OSS_REQUEST_TIMEOUT_MS:10000}
+    total-timeout-ms: ${OSS_TOTAL_TIMEOUT_MS:30000}
+    max-attempts: ${OSS_MAX_ATTEMPTS:2}
+
   # ── 节假日来源自动更新 ──────────────────────────────────────
   # 生产 profile 默认开启；开发和测试默认读取本地快照，避免测试访问外网。
   # 每次后台刷新从各来源最早记录年份抓到业务时区的当前年份，跨年时重新计算，
@@ -144,13 +165,6 @@ pandora:
     refresh:
       initial-delay-ms: ${HOLIDAY_REFRESH_INITIAL_DELAY_MS:60000}
       interval-ms: ${HOLIDAY_REFRESH_INTERVAL_MS:86400000}
-
-  # ── 头像持久化 ──────────────────────────────────────────────
-  # 本地/裸启动默认仓库根 ./storage；容器镜像通过 Dockerfile ENV 设为
-  # /var/lib/pandora/avatars。生产必须由部署环境挂载持久化目录，且位于
-  # Jenkins 工作区与发布产物目录之外。
-  avatar:
-    storage-root: ${AVATAR_STORAGE_ROOT:./storage}
 
   # ── 认证与登录失败防护 ──────────────────────────────────────
   # session-seconds：访问凭据有效期；员工端另用长期刷新凭据保持登录。

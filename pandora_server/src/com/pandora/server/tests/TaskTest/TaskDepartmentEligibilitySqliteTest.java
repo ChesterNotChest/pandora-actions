@@ -102,7 +102,7 @@ import com.pandora.server.services.TaskUserModule.TaskUserOperations;
                 + "user_id INTEGER PRIMARY KEY, username TEXT NOT NULL, "
                 + "password_hash TEXT NOT NULL, real_name TEXT NOT NULL, id_card TEXT, email TEXT, "
                 + "birthday DATE, position_name TEXT NOT NULL, phone TEXT, mbti TEXT, "
-                + "avatar_path TEXT, status TEXT NOT NULL, department_id INTEGER, team_id INTEGER, "
+                + "avatar_object_key TEXT, status TEXT NOT NULL, department_id INTEGER, team_id INTEGER, "
                 + "created_at TIMESTAMP, updated_at TIMESTAMP)",
         "CREATE TABLE department (dept_id INTEGER PRIMARY KEY, dept_name TEXT, leader_id BIGINT, "
                 + "status TEXT, created_at TIMESTAMP, updated_at TIMESTAMP)",
