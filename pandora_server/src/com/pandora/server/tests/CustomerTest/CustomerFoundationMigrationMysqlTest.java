@@ -23,7 +23,7 @@ import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * V53 真实 MySQL 升级：在已到 V52（含 Java 组织退役迁移）的库上追加五表、
+ * V56 真实 MySQL 升级：在已到 V54（含任务交接迁移）的库上追加五表、
  * 索引、唯一键与 RESTRICT 外键，只追加 cust/memb 矩阵，既有 75 格一条不改。
  */
 @EnabledIfEnvironmentVariable(named = "PANDORA_MYSQL_TEST", matches = "true")
@@ -34,20 +34,20 @@ public class CustomerFoundationMigrationMysqlTest {
             + "&forceConnectionTimeZoneToSession=true&sslMode=DISABLED&allowPublicKeyRetrieval=true";
 
     @Test
-    @DisplayName("V52→V53：五表结构/索引/唯一键/真实外键完整，既有权限矩阵不被覆盖")
-    void v53AddsCustomerFoundationWithoutRewritingExistingMatrix() throws Exception {
+    @DisplayName("V54→V56–V58：客户结构完整，既有权限矩阵不被覆盖")
+    void addsCustomerFoundationWithoutRewritingExistingMatrix() throws Exception {
         Config config = Config.require();
         try {
             recreateSchema(config);
-            // 用正式离线顺序把新库推到 V52（含 Java V49/V52），再验证 V53 增量。
+            // 用正式离线顺序把新库推到当前 dev 的 V54，再验证客户迁移增量。
             migrateTo(config, "48");
             runOrganizationPreflight(config);
-            migrateTo(config, "52");
+            migrateTo(config, "54");
             List<String> matrixBefore;
             try (Connection connection = connect(config)) {
                 assertEquals(1, queryInt(connection,
-                        "select count(*) from flyway_schema_history where version='52' and success=1"),
-                        "升级起点必须是已应用 Java V52 的库");
+                        "select count(*) from flyway_schema_history where version='54' and success=1"),
+                        "升级起点必须是已应用交接迁移 V54 的库");
                 assertEquals(0, tableCount(connection, "customer"));
                 assertEquals(0, tableCount(connection, "membership"));
                 assertEquals(0, tableCount(connection, "customer_membership"));
@@ -59,11 +59,11 @@ public class CustomerFoundationMigrationMysqlTest {
                 assertEquals(75, matrixBefore.size());
             }
 
-            migrateTo(config, "53");
+            migrateTo(config, "56");
 
             try (Connection connection = connect(config)) {
                 assertEquals(1, queryInt(connection,
-                        "select count(*) from flyway_schema_history where version='53' and success=1"));
+                        "select count(*) from flyway_schema_history where version='56' and success=1"));
                 assertEquals(1, tableCount(connection, "customer"));
                 assertEquals(1, tableCount(connection, "membership"));
                 assertEquals(1, tableCount(connection, "customer_membership"));
@@ -157,9 +157,46 @@ public class CustomerFoundationMigrationMysqlTest {
                         "select count(*) from role_permission where resource_name in ('cust','memb') "
                                 + "and operation_name='edit' and role_name<>'FOUNDER' and disabled=false"));
             }
+            migrateTo(config, "58");
+            try (Connection connection = connect(config)) {
+                assertLatestCustomerMigrations(connection);
+            }
         } finally {
             dropSchema(config);
         }
+    }
+
+    @Test
+    @DisplayName("全新建库按正式离线顺序应用到 V58，包含交接和客户迁移")
+    void freshSchemaAppliesAllMigrations() throws Exception {
+        Config config = Config.require();
+        try {
+            recreateSchema(config);
+            migrateTo(config, "48");
+            runOrganizationPreflight(config);
+            migrateTo(config, "58");
+            try (Connection connection = connect(config)) {
+                assertLatestCustomerMigrations(connection);
+                for (String table : List.of("customer", "membership", "customer_membership",
+                        "customer_user", "customer_task", "task_handover_request")) {
+                    assertEquals(1, tableCount(connection, table));
+                }
+            }
+        } finally {
+            dropSchema(config);
+        }
+    }
+
+    private static void assertLatestCustomerMigrations(Connection connection) throws SQLException {
+        assertEquals(3, queryInt(connection,
+                "select count(*) from flyway_schema_history "
+                        + "where version in ('56','57','58') and success=1"));
+        assertEquals(List.of("user_id"),
+                indexColumns(connection, "customer_user", "idx_customer_user_user"));
+        assertTrue(queryString(connection,
+                "select check_clause from information_schema.check_constraints "
+                        + "where constraint_schema=? and constraint_name='ck_business_audit_target_type'",
+                SCHEMA).contains("CUSTOMER_USER"));
     }
 
     private static void migrateTo(Config config, String target) {

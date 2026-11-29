@@ -72,36 +72,47 @@ Spec: [spec.md](spec.md)
 
 ### Requirement: 动作覆盖现有业务写接口
 
+#### Scenario: 人工交接动作准确留痕
+
+- Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/AdminAuditLogTest/TaskHandoverAuditMysqlTest.java::人工交接动作准确留痕
+- Assertion scope: 每次真实请求恰好有一条对应 TASK_HANDOVER_REQUEST 或 TASK_HANDOVER_REVIEW 审计，目标 TASK 和真实操作者准确；成功时申请及决定可追溯，失败时记录错误原因及实际已知信息，不补造尚未生成的申请或决定；人工交接不记为系统顺延，不重复记录一次请求，不保存正文或完整人员名单
+- Coverage note: 交接场景映射；本行核对范围见 Assertion scope。
+
 #### Scenario: 个人与组织写入
 
 - Test/check:
   - [X] pandora_server/src/com/pandora/server/tests/AdminAuditLogTest/AuditTrailMysqlTest.java::profileOrganizationGoalActionsUseFixedCodes
-- Assertion scope: 个人资料/本人密码、人员生命周期、部门/团队、部门成员/团队成员、目标与目标首页写入各一条固定动作；成员动作目标组织 + 关联用户；新增断言白名单详情与失败动作。
+- Assertion scope: 分别记录个人/用户、部门成员、团队成员、部门、团队动作；成员动作带目标组织与关联用户 id，并按白名单带可用详情
+- Coverage note: 复用既有业务场景；本行核对范围见 Assertion scope。
 
 #### Scenario: 任务与个人偏好写入
 
 - Test/check:
   - [X] pandora_server/src/com/pandora/server/tests/AdminAuditLogTest/AuditTrailMysqlTest.java::taskAndPersonalPreferenceActions
-- Assertion scope: 任务创建/编辑/逻辑删除/审核/重提/终止/关联人替换及个人十大顺序各记录固定动作，目标为任务或用户；详情只含有界标题/状态/计数/摘要，不保存完整名单或正文。
-- Coverage note: 现有测试未检查详情白名单与失败路径。
+- Assertion scope: 分别记录固定任务动作或顺序动作，目标任务/用户准确，详情只保存有界标题/状态/计数/摘要，不保存完整名单或正文
+- Coverage note: 复用既有业务场景；本行核对范围见 Assertion scope。
 
 #### Scenario: 日志写入
 
 - Test/check:
   - [X] pandora_server/src/com/pandora/server/tests/AdminAuditLogTest/AuditTrailMysqlTest.java::journalActionsUseCreateUpdateBackfill
-- Assertion scope: 今天新建→JOURNAL_CREATE，今天更新→JOURNAL_UPDATE，D-1/D-2 补写→JOURNAL_BACKFILL，目标为日志 id；详情带业务日与有界内容摘要；初始标签不额外拆事件。
+- Assertion scope: 记录 JOURNAL_CREATE、JOURNAL_UPDATE 或 JOURNAL_BACKFILL，目标为该日志；详情带业务日与有界内容摘要；初始标签不额外拆成多条事件
+- Coverage note: 复用既有业务场景；本行核对范围见 Assertion scope。
 
 #### Scenario: 标签与评论写入
 
 - Test/check:
   - [X] pandora_server/src/com/pandora/server/tests/AdminAuditLogTest/AuditTrailMysqlTest.java::tagAndCommentActionsUseRelatedTargets
-- Assertion scope: 标签 CRUD、标签关系增删、评论发表各有固定动作；关系事件带关联标签，评论事件带所属任务/日志；详情只保存有界名称/摘要，不保存完整正文。
+- Assertion scope: 记录标签、标签关系或评论创建动作，目标为标签、任务/日志或评论，并按需带关联标签或资源 id；详情只保存有界名称/摘要
+- Coverage note: 复用既有业务场景；本行核对范围见 Assertion scope。
 
 #### Scenario: 权限拒绝、校验、冲突与服务错误均产生失败动作
 
 - Test/check:
   - [X] pandora_server/src/com/pandora/server/tests/AdminAuditLogTest/AuditFailureMysqlTest.java::failureActionsUseStableCodesAcrossFamilies
-- Assertion scope: 人员/组织/目标/任务/日志/标签/评论各动作族分别触发 403/400/409/500，均按固定动作码追加失败记录，错误族稳定，不写成功记录。
+- Assertion scope: 每次失败按其固定动作码追加一条失败记录，带对应稳定错误族与可用详情，不写成功记录
+- Coverage note: 复用既有业务场景；本行核对范围见 Assertion scope。
 
 ### Requirement: 系统日志查询仅管理员可读并稳定分页
 

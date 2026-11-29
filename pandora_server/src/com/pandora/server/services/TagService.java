@@ -26,6 +26,8 @@ import com.pandora.server.schema.Tag;
 
 @Service
 public class TagService {
+    @Autowired
+    private com.pandora.server.services.TaskModule.TaskWriteDepartmentLock taskWriteLock;
     private final TagRepository tags;
     private final TagTargetRepository tagTargets;
     private final TargetAccess targets;
@@ -144,6 +146,8 @@ public class TagService {
                 auditTarget(type), id, AuditRelatedType.TAG, tagId,
                 AuditSnapshot.empty());
         try {
+            if (type == TargetType.TASK && taskWriteLock != null)
+                taskWriteLock.prepareTaskWrite(id, List.of());
             Tag tag = tags.lock(tagId).orElseThrow(BusinessException::notFound);
             targets.require(actor, type, id, true, true);
             List<TagTarget> relations = tagTargets.lockRelations(type, id);

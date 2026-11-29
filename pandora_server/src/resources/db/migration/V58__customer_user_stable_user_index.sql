@@ -1,4 +1,4 @@
--- V55：客户授权的 user_id 外键需要稳定支撑索引。
+-- V58：客户授权的 user_id 外键需要稳定支撑索引。
 --
 -- 背景：customer_user 原来的查询索引 (user_id, disabled_at, customer_id) 同时被
 -- InnoDB 选作 fk_customer_user_user 的支撑索引。撤销授权只改 disabled_at，但该列

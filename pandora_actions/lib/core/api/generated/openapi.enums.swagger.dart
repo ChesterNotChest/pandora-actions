@@ -80,6 +80,10 @@ enum AuditLogItemAction {
   taskUpdate('TASK_UPDATE'),
   @JsonValue('TASK_RESPONSIBLE_SUCCESSION')
   taskResponsibleSuccession('TASK_RESPONSIBLE_SUCCESSION'),
+  @JsonValue('TASK_HANDOVER_REQUEST')
+  taskHandoverRequest('TASK_HANDOVER_REQUEST'),
+  @JsonValue('TASK_HANDOVER_REVIEW')
+  taskHandoverReview('TASK_HANDOVER_REVIEW'),
   @JsonValue('TASK_REVIEW')
   taskReview('TASK_REVIEW'),
   @JsonValue('TASK_RESUBMIT')
@@ -256,6 +260,20 @@ enum GoalViewState {
   const GoalViewState(this.value);
 }
 
+enum HandoverReviewDecision {
+  @JsonValue(null)
+  swaggerGeneratedUnknown(null),
+
+  @JsonValue('ACCEPT')
+  accept('ACCEPT'),
+  @JsonValue('REJECT')
+  reject('REJECT');
+
+  final String? value;
+
+  const HandoverReviewDecision(this.value);
+}
+
 enum HolidayCalendarDayViewKind {
   @JsonValue(null)
   swaggerGeneratedUnknown(null),
@@ -284,6 +302,8 @@ enum NotificationDetailEventType {
   taskReviewRequested('TASK_REVIEW_REQUESTED'),
   @JsonValue('TASK_CLOSE_REQUESTED')
   taskCloseRequested('TASK_CLOSE_REQUESTED'),
+  @JsonValue('TASK_HANDOVER_REQUESTED')
+  taskHandoverRequested('TASK_HANDOVER_REQUESTED'),
   @JsonValue('TASK_REVIEW_APPROVED')
   taskReviewApproved('TASK_REVIEW_APPROVED'),
   @JsonValue('TASK_REVIEW_REJECTED')
@@ -334,6 +354,8 @@ enum NotificationSummaryEventType {
   taskReviewRequested('TASK_REVIEW_REQUESTED'),
   @JsonValue('TASK_CLOSE_REQUESTED')
   taskCloseRequested('TASK_CLOSE_REQUESTED'),
+  @JsonValue('TASK_HANDOVER_REQUESTED')
+  taskHandoverRequested('TASK_HANDOVER_REQUESTED'),
   @JsonValue('TASK_REVIEW_APPROVED')
   taskReviewApproved('TASK_REVIEW_APPROVED'),
   @JsonValue('TASK_REVIEW_REJECTED')

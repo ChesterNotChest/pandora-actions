@@ -4316,6 +4316,100 @@ abstract class Openapi extends ChopperService {
   ///
   ///@param Authorization
   ///@param taskId
+  Future<chopper.Response<ApiResponseTaskDetailResponse>>
+  apiTasksTaskIdHandoverRequestsPost({
+    String? authorization,
+    required int? taskId,
+    required HandoverSubmission? body,
+  }) {
+    generatedMapping.putIfAbsent(
+      ApiResponseTaskDetailResponse,
+      () => ApiResponseTaskDetailResponse.fromJsonFactory,
+    );
+
+    return _apiTasksTaskIdHandoverRequestsPost(
+      authorization: authorization?.toString(),
+      taskId: taskId,
+      body: body,
+    );
+  }
+
+  ///
+  ///@param Authorization
+  ///@param taskId
+  @POST(path: '/api/tasks/{taskId}/handover-requests', optionalBody: true)
+  Future<chopper.Response<ApiResponseTaskDetailResponse>>
+  _apiTasksTaskIdHandoverRequestsPost({
+    @Header('Authorization') String? authorization,
+    @Path('taskId') required int? taskId,
+    @Body() required HandoverSubmission? body,
+    @chopper.Tag()
+    SwaggerMetaData swaggerMetaData = const SwaggerMetaData(
+      description: '',
+      summary: '',
+      operationId: 'requestHandover',
+      consumes: [],
+      produces: [],
+      security: [],
+      tags: ["task-controller"],
+      deprecated: false,
+    ),
+  });
+
+  ///
+  ///@param Authorization
+  ///@param taskId
+  ///@param requestId
+  Future<chopper.Response<ApiResponseTaskDetailResponse>>
+  apiTasksTaskIdHandoverRequestsRequestIdReviewPost({
+    String? authorization,
+    required int? taskId,
+    required int? requestId,
+    required HandoverReview? body,
+  }) {
+    generatedMapping.putIfAbsent(
+      ApiResponseTaskDetailResponse,
+      () => ApiResponseTaskDetailResponse.fromJsonFactory,
+    );
+
+    return _apiTasksTaskIdHandoverRequestsRequestIdReviewPost(
+      authorization: authorization?.toString(),
+      taskId: taskId,
+      requestId: requestId,
+      body: body,
+    );
+  }
+
+  ///
+  ///@param Authorization
+  ///@param taskId
+  ///@param requestId
+  @POST(
+    path: '/api/tasks/{taskId}/handover-requests/{requestId}/review',
+    optionalBody: true,
+  )
+  Future<chopper.Response<ApiResponseTaskDetailResponse>>
+  _apiTasksTaskIdHandoverRequestsRequestIdReviewPost({
+    @Header('Authorization') String? authorization,
+    @Path('taskId') required int? taskId,
+    @Path('requestId') required int? requestId,
+    @Body() required HandoverReview? body,
+    @chopper.Tag()
+    SwaggerMetaData swaggerMetaData = const SwaggerMetaData(
+      description: '',
+      summary: '',
+      operationId: 'reviewHandover',
+      consumes: [],
+      produces: [],
+      security: [],
+      tags: ["task-controller"],
+      deprecated: false,
+    ),
+  });
+
+  ///
+  ///@param Authorization
+  ///@param taskId
   Future<chopper.Response<ApiResponseBoolean>> apiTasksTaskIdPinPut({
     String? authorization,
     required int? taskId,
@@ -14079,6 +14173,237 @@ extension $GoalWriteExtension on GoalWrite {
 }
 
 @JsonSerializable(explicitToJson: true)
+class HandoverReview {
+  const HandoverReview({required this.decision, this.requestNotificationId});
+
+  factory HandoverReview.fromJson(Map<String, dynamic> json) =>
+      _$HandoverReviewFromJson(json);
+
+  static const toJsonFactory = _$HandoverReviewToJson;
+  Map<String, dynamic> toJson() => _$HandoverReviewToJson(this);
+
+  @JsonKey(
+    name: 'decision',
+    toJson: handoverReviewDecisionToJson,
+    fromJson: handoverReviewDecisionFromJson,
+  )
+  final enums.HandoverReviewDecision decision;
+  @JsonKey(name: 'requestNotificationId')
+  final int? requestNotificationId;
+  static const fromJsonFactory = _$HandoverReviewFromJson;
+
+  @override
+  bool operator ==(Object other) {
+    return identical(this, other) ||
+        (other is HandoverReview &&
+            (identical(other.decision, decision) ||
+                const DeepCollectionEquality().equals(
+                  other.decision,
+                  decision,
+                )) &&
+            (identical(other.requestNotificationId, requestNotificationId) ||
+                const DeepCollectionEquality().equals(
+                  other.requestNotificationId,
+                  requestNotificationId,
+                )));
+  }
+
+  @override
+  String toString() => jsonEncode(this);
+
+  @override
+  int get hashCode =>
+      const DeepCollectionEquality().hash(decision) ^
+      const DeepCollectionEquality().hash(requestNotificationId) ^
+      runtimeType.hashCode;
+}
+
+extension $HandoverReviewExtension on HandoverReview {
+  HandoverReview copyWith({
+    enums.HandoverReviewDecision? decision,
+    int? requestNotificationId,
+  }) {
+    return HandoverReview(
+      decision: decision ?? this.decision,
+      requestNotificationId:
+          requestNotificationId ?? this.requestNotificationId,
+    );
+  }
+
+  HandoverReview copyWithWrapped({
+    Wrapped<enums.HandoverReviewDecision>? decision,
+    Wrapped<int?>? requestNotificationId,
+  }) {
+    return HandoverReview(
+      decision: (decision != null ? decision.value : this.decision),
+      requestNotificationId: (requestNotificationId != null
+          ? requestNotificationId.value
+          : this.requestNotificationId),
+    );
+  }
+}
+
+@JsonSerializable(explicitToJson: true)
+class HandoverSubmission {
+  const HandoverSubmission({
+    required this.idempotencyKey,
+    required this.targetResponsibleUserId,
+  });
+
+  factory HandoverSubmission.fromJson(Map<String, dynamic> json) =>
+      _$HandoverSubmissionFromJson(json);
+
+  static const toJsonFactory = _$HandoverSubmissionToJson;
+  Map<String, dynamic> toJson() => _$HandoverSubmissionToJson(this);
+
+  @JsonKey(name: 'idempotencyKey')
+  final String idempotencyKey;
+  @JsonKey(name: 'targetResponsibleUserId')
+  final int targetResponsibleUserId;
+  static const fromJsonFactory = _$HandoverSubmissionFromJson;
+
+  @override
+  bool operator ==(Object other) {
+    return identical(this, other) ||
+        (other is HandoverSubmission &&
+            (identical(other.idempotencyKey, idempotencyKey) ||
+                const DeepCollectionEquality().equals(
+                  other.idempotencyKey,
+                  idempotencyKey,
+                )) &&
+            (identical(
+                  other.targetResponsibleUserId,
+                  targetResponsibleUserId,
+                ) ||
+                const DeepCollectionEquality().equals(
+                  other.targetResponsibleUserId,
+                  targetResponsibleUserId,
+                )));
+  }
+
+  @override
+  String toString() => jsonEncode(this);
+
+  @override
+  int get hashCode =>
+      const DeepCollectionEquality().hash(idempotencyKey) ^
+      const DeepCollectionEquality().hash(targetResponsibleUserId) ^
+      runtimeType.hashCode;
+}
+
+extension $HandoverSubmissionExtension on HandoverSubmission {
+  HandoverSubmission copyWith({
+    String? idempotencyKey,
+    int? targetResponsibleUserId,
+  }) {
+    return HandoverSubmission(
+      idempotencyKey: idempotencyKey ?? this.idempotencyKey,
+      targetResponsibleUserId:
+          targetResponsibleUserId ?? this.targetResponsibleUserId,
+    );
+  }
+
+  HandoverSubmission copyWithWrapped({
+    Wrapped<String>? idempotencyKey,
+    Wrapped<int>? targetResponsibleUserId,
+  }) {
+    return HandoverSubmission(
+      idempotencyKey: (idempotencyKey != null
+          ? idempotencyKey.value
+          : this.idempotencyKey),
+      targetResponsibleUserId: (targetResponsibleUserId != null
+          ? targetResponsibleUserId.value
+          : this.targetResponsibleUserId),
+    );
+  }
+}
+
+@JsonSerializable(explicitToJson: true)
+class HandoverView {
+  const HandoverView({
+    this.id,
+    this.reviewEligible,
+    this.targetResponsibleUserId,
+  });
+
+  factory HandoverView.fromJson(Map<String, dynamic> json) =>
+      _$HandoverViewFromJson(json);
+
+  static const toJsonFactory = _$HandoverViewToJson;
+  Map<String, dynamic> toJson() => _$HandoverViewToJson(this);
+
+  @JsonKey(name: 'id')
+  final int? id;
+  @JsonKey(name: 'reviewEligible')
+  final bool? reviewEligible;
+  @JsonKey(name: 'targetResponsibleUserId')
+  final int? targetResponsibleUserId;
+  static const fromJsonFactory = _$HandoverViewFromJson;
+
+  @override
+  bool operator ==(Object other) {
+    return identical(this, other) ||
+        (other is HandoverView &&
+            (identical(other.id, id) ||
+                const DeepCollectionEquality().equals(other.id, id)) &&
+            (identical(other.reviewEligible, reviewEligible) ||
+                const DeepCollectionEquality().equals(
+                  other.reviewEligible,
+                  reviewEligible,
+                )) &&
+            (identical(
+                  other.targetResponsibleUserId,
+                  targetResponsibleUserId,
+                ) ||
+                const DeepCollectionEquality().equals(
+                  other.targetResponsibleUserId,
+                  targetResponsibleUserId,
+                )));
+  }
+
+  @override
+  String toString() => jsonEncode(this);
+
+  @override
+  int get hashCode =>
+      const DeepCollectionEquality().hash(id) ^
+      const DeepCollectionEquality().hash(reviewEligible) ^
+      const DeepCollectionEquality().hash(targetResponsibleUserId) ^
+      runtimeType.hashCode;
+}
+
+extension $HandoverViewExtension on HandoverView {
+  HandoverView copyWith({
+    int? id,
+    bool? reviewEligible,
+    int? targetResponsibleUserId,
+  }) {
+    return HandoverView(
+      id: id ?? this.id,
+      reviewEligible: reviewEligible ?? this.reviewEligible,
+      targetResponsibleUserId:
+          targetResponsibleUserId ?? this.targetResponsibleUserId,
+    );
+  }
+
+  HandoverView copyWithWrapped({
+    Wrapped<int?>? id,
+    Wrapped<bool?>? reviewEligible,
+    Wrapped<int?>? targetResponsibleUserId,
+  }) {
+    return HandoverView(
+      id: (id != null ? id.value : this.id),
+      reviewEligible: (reviewEligible != null
+          ? reviewEligible.value
+          : this.reviewEligible),
+      targetResponsibleUserId: (targetResponsibleUserId != null
+          ? targetResponsibleUserId.value
+          : this.targetResponsibleUserId),
+    );
+  }
+}
+
+@JsonSerializable(explicitToJson: true)
 class HolidayCalendarDayView {
   const HolidayCalendarDayView({
     required this.date,
@@ -18460,6 +18785,7 @@ class TaskDetailResponse {
     this.departmentId,
     this.detail,
     this.endTime,
+    this.handoverRequest,
     this.id,
     this.name,
     this.responsibleUserId,
@@ -18491,6 +18817,8 @@ class TaskDetailResponse {
   final String? detail;
   @JsonKey(name: 'endTime')
   final DateTime? endTime;
+  @JsonKey(name: 'handoverRequest')
+  final HandoverView? handoverRequest;
   @JsonKey(name: 'id')
   final int? id;
   @JsonKey(name: 'name')
@@ -18549,6 +18877,11 @@ class TaskDetailResponse {
                   other.endTime,
                   endTime,
                 )) &&
+            (identical(other.handoverRequest, handoverRequest) ||
+                const DeepCollectionEquality().equals(
+                  other.handoverRequest,
+                  handoverRequest,
+                )) &&
             (identical(other.id, id) ||
                 const DeepCollectionEquality().equals(other.id, id)) &&
             (identical(other.name, name) ||
@@ -18587,6 +18920,7 @@ class TaskDetailResponse {
       const DeepCollectionEquality().hash(departmentId) ^
       const DeepCollectionEquality().hash(detail) ^
       const DeepCollectionEquality().hash(endTime) ^
+      const DeepCollectionEquality().hash(handoverRequest) ^
       const DeepCollectionEquality().hash(id) ^
       const DeepCollectionEquality().hash(name) ^
       const DeepCollectionEquality().hash(responsibleUserId) ^
@@ -18607,6 +18941,7 @@ extension $TaskDetailResponseExtension on TaskDetailResponse {
     int? departmentId,
     String? detail,
     DateTime? endTime,
+    HandoverView? handoverRequest,
     int? id,
     String? name,
     int? responsibleUserId,
@@ -18624,6 +18959,7 @@ extension $TaskDetailResponseExtension on TaskDetailResponse {
       departmentId: departmentId ?? this.departmentId,
       detail: detail ?? this.detail,
       endTime: endTime ?? this.endTime,
+      handoverRequest: handoverRequest ?? this.handoverRequest,
       id: id ?? this.id,
       name: name ?? this.name,
       responsibleUserId: responsibleUserId ?? this.responsibleUserId,
@@ -18643,6 +18979,7 @@ extension $TaskDetailResponseExtension on TaskDetailResponse {
     Wrapped<int?>? departmentId,
     Wrapped<String?>? detail,
     Wrapped<DateTime?>? endTime,
+    Wrapped<HandoverView?>? handoverRequest,
     Wrapped<int?>? id,
     Wrapped<String?>? name,
     Wrapped<int?>? responsibleUserId,
@@ -18664,6 +19001,9 @@ extension $TaskDetailResponseExtension on TaskDetailResponse {
           : this.departmentId),
       detail: (detail != null ? detail.value : this.detail),
       endTime: (endTime != null ? endTime.value : this.endTime),
+      handoverRequest: (handoverRequest != null
+          ? handoverRequest.value
+          : this.handoverRequest),
       id: (id != null ? id.value : this.id),
       name: (name != null ? name.value : this.name),
       responsibleUserId: (responsibleUserId != null
@@ -21127,6 +21467,84 @@ List<enums.GoalViewState>? goalViewStateNullableListFromJson(
   }
 
   return goalViewState.map((e) => goalViewStateFromJson(e.toString())).toList();
+}
+
+String? handoverReviewDecisionNullableToJson(
+  enums.HandoverReviewDecision? handoverReviewDecision,
+) {
+  return handoverReviewDecision?.value;
+}
+
+String? handoverReviewDecisionToJson(
+  enums.HandoverReviewDecision handoverReviewDecision,
+) {
+  return handoverReviewDecision.value;
+}
+
+enums.HandoverReviewDecision handoverReviewDecisionFromJson(
+  Object? handoverReviewDecision, [
+  enums.HandoverReviewDecision? defaultValue,
+]) {
+  return enums.HandoverReviewDecision.values.firstWhereOrNull(
+        (e) => e.value == handoverReviewDecision,
+      ) ??
+      defaultValue ??
+      enums.HandoverReviewDecision.swaggerGeneratedUnknown;
+}
+
+enums.HandoverReviewDecision? handoverReviewDecisionNullableFromJson(
+  Object? handoverReviewDecision, [
+  enums.HandoverReviewDecision? defaultValue,
+]) {
+  if (handoverReviewDecision == null) {
+    return null;
+  }
+  return enums.HandoverReviewDecision.values.firstWhereOrNull(
+        (e) => e.value == handoverReviewDecision,
+      ) ??
+      defaultValue;
+}
+
+String handoverReviewDecisionExplodedListToJson(
+  List<enums.HandoverReviewDecision>? handoverReviewDecision,
+) {
+  return handoverReviewDecision?.map((e) => e.value!).join(',') ?? '';
+}
+
+List<String> handoverReviewDecisionListToJson(
+  List<enums.HandoverReviewDecision>? handoverReviewDecision,
+) {
+  if (handoverReviewDecision == null) {
+    return [];
+  }
+
+  return handoverReviewDecision.map((e) => e.value!).toList();
+}
+
+List<enums.HandoverReviewDecision> handoverReviewDecisionListFromJson(
+  List? handoverReviewDecision, [
+  List<enums.HandoverReviewDecision>? defaultValue,
+]) {
+  if (handoverReviewDecision == null) {
+    return defaultValue ?? [];
+  }
+
+  return handoverReviewDecision
+      .map((e) => handoverReviewDecisionFromJson(e.toString()))
+      .toList();
+}
+
+List<enums.HandoverReviewDecision>? handoverReviewDecisionNullableListFromJson(
+  List? handoverReviewDecision, [
+  List<enums.HandoverReviewDecision>? defaultValue,
+]) {
+  if (handoverReviewDecision == null) {
+    return defaultValue;
+  }
+
+  return handoverReviewDecision
+      .map((e) => handoverReviewDecisionFromJson(e.toString()))
+      .toList();
 }
 
 String? holidayCalendarDayViewKindNullableToJson(

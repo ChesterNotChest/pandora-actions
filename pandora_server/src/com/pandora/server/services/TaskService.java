@@ -19,6 +19,10 @@ import org.springframework.transaction.annotation.Transactional;
 
 @Service
 public class TaskService {
+    @org.springframework.beans.factory.annotation.Autowired
+    private com.pandora.server.services.TaskModule.TaskHandoverOperations handover;
+    @org.springframework.beans.factory.annotation.Autowired
+    private com.pandora.server.services.AdminAuditLogModule.AdminAuditRecorder handoverAudit;
     private final TaskOperations operations;
     public TaskService(TaskOperations operations) { this.operations = operations; }
     @Transactional(isolation = Isolation.READ_COMMITTED)
@@ -157,5 +161,35 @@ public class TaskService {
     @Transactional(readOnly = true)
     public CompletionRateResponse completionRate(YearMonth month) {
         return operations.completionRate(month);
+    }
+    @Transactional(isolation = Isolation.READ_COMMITTED)
+    public TaskDetailResponse requestHandover(long actor, long taskId, long target, String key) {
+        var action = com.pandora.server.schema.AuditAction.TASK_HANDOVER_REQUEST;
+        var snapshot = com.pandora.server.services.AdminAuditLogModule.AuditSnapshot.of("targetResponsibleUserId", target);
+        try {
+            handover.submit(actor, taskId, target, key);
+            var request = handover.auditByRetry(actor, key);
+            if (request != null) snapshot = snapshot.put("handoverId", request.getId()).put("originalResponsibleUserId", request.getApplicantId());
+            handoverAudit.record(actor, action, taskId, snapshot);
+            return operations.handoverCommandResult(actor, taskId);
+        } catch (RuntimeException ex) {
+            handoverAudit.failure(com.pandora.server.services.AdminAuditLogModule.AuditEvent.failure(actor, action, taskId, snapshot), ex);
+            throw ex;
+        }
+    }
+    @Transactional(isolation = Isolation.READ_COMMITTED)
+    public TaskDetailResponse reviewHandover(long actor, long taskId, long requestId, boolean accept, Long notificationId) {
+        var action = com.pandora.server.schema.AuditAction.TASK_HANDOVER_REVIEW;
+        var snapshot = com.pandora.server.services.AdminAuditLogModule.AuditSnapshot.of("handoverRequestId", requestId).put("decision", accept ? "ACCEPT" : "REJECT");
+        try {
+            var request = handover.auditById(taskId, requestId);
+            if (request != null) snapshot = snapshot.put("originalResponsibleUserId", request.getApplicantId()).put("targetResponsibleUserId", request.getTargetResponsibleUserId());
+            handover.review(actor, taskId, requestId, accept, notificationId);
+            handoverAudit.record(actor, action, taskId, snapshot);
+            return operations.handoverCommandResult(actor, taskId);
+        } catch (RuntimeException ex) {
+            handoverAudit.failure(com.pandora.server.services.AdminAuditLogModule.AuditEvent.failure(actor, action, taskId, snapshot), ex);
+            throw ex;
+        }
     }
 }

@@ -32,4 +32,23 @@ public class PersistenceContextRepository {
     public void clear() {
         em.clear();
     }
+
+    /** 锁住用户后读取其当前未完成、未归档的责任。 */
+    public boolean hasOpenResponsibilities(long userId) {
+        return !em.createQuery("SELECT t.id FROM Task t WHERE t.responsibleUserId = :userId "
+                + "AND t.status <> com.pandora.server.schema.TaskStatus.CLOSED "
+                + "AND EXISTS (SELECT d FROM Department d WHERE d.deptId = t.departmentId "
+                + "AND d.status = com.pandora.server.schema.RecordStatus.ENABLED)", Long.class)
+                .setParameter("userId", userId).setMaxResults(1).getResultList().isEmpty();
+    }
+
+    /** 人事修正可能顺延的任务部门，须在组织门闩内、用户行锁前读取。 */
+    public java.util.List<Integer> openResponsibilityDepartments(java.util.Set<Long> userIds) {
+        if (userIds.isEmpty()) return java.util.List.of();
+        return em.createQuery("SELECT DISTINCT t.departmentId FROM Task t WHERE t.responsibleUserId IN :ids "
+                + "AND t.status <> com.pandora.server.schema.TaskStatus.CLOSED "
+                + "AND EXISTS (SELECT d FROM Department d WHERE d.deptId = t.departmentId "
+                + "AND d.status = com.pandora.server.schema.RecordStatus.ENABLED)", Integer.class)
+                .setParameter("ids", userIds).getResultList();
+    }
 }

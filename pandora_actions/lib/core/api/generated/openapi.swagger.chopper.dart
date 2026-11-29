@@ -3558,6 +3558,81 @@ final class _$Openapi extends Openapi {
   }
 
   @override
+  Future<Response<ApiResponseTaskDetailResponse>>
+  _apiTasksTaskIdHandoverRequestsPost({
+    String? authorization,
+    required int? taskId,
+    required HandoverSubmission? body,
+    SwaggerMetaData swaggerMetaData = const SwaggerMetaData(
+      description: '',
+      summary: '',
+      operationId: 'requestHandover',
+      consumes: [],
+      produces: [],
+      security: [],
+      tags: ["task-controller"],
+      deprecated: false,
+    ),
+  }) {
+    final Uri $url = Uri.parse('/api/tasks/${taskId}/handover-requests');
+    final Map<String, String> $headers = {
+      if (authorization != null) 'Authorization': authorization,
+    };
+    final $body = body;
+    final Request $request = Request(
+      'POST',
+      $url,
+      client.baseUrl,
+      body: $body,
+      headers: $headers,
+      tag: swaggerMetaData,
+    );
+    return client
+        .send<ApiResponseTaskDetailResponse, ApiResponseTaskDetailResponse>(
+          $request,
+        );
+  }
+
+  @override
+  Future<Response<ApiResponseTaskDetailResponse>>
+  _apiTasksTaskIdHandoverRequestsRequestIdReviewPost({
+    String? authorization,
+    required int? taskId,
+    required int? requestId,
+    required HandoverReview? body,
+    SwaggerMetaData swaggerMetaData = const SwaggerMetaData(
+      description: '',
+      summary: '',
+      operationId: 'reviewHandover',
+      consumes: [],
+      produces: [],
+      security: [],
+      tags: ["task-controller"],
+      deprecated: false,
+    ),
+  }) {
+    final Uri $url = Uri.parse(
+      '/api/tasks/${taskId}/handover-requests/${requestId}/review',
+    );
+    final Map<String, String> $headers = {
+      if (authorization != null) 'Authorization': authorization,
+    };
+    final $body = body;
+    final Request $request = Request(
+      'POST',
+      $url,
+      client.baseUrl,
+      body: $body,
+      headers: $headers,
+      tag: swaggerMetaData,
+    );
+    return client
+        .send<ApiResponseTaskDetailResponse, ApiResponseTaskDetailResponse>(
+          $request,
+        );
+  }
+
+  @override
   Future<Response<ApiResponseBoolean>> _apiTasksTaskIdPinPut({
     String? authorization,
     required int? taskId,

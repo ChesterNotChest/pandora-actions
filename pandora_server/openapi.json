@@ -1006,6 +1006,8 @@
               "TASK_CREATE",
               "TASK_UPDATE",
               "TASK_RESPONSIBLE_SUCCESSION",
+              "TASK_HANDOVER_REQUEST",
+              "TASK_HANDOVER_REVIEW",
               "TASK_REVIEW",
               "TASK_RESUBMIT",
               "TASK_TERMINATE",
@@ -2139,6 +2141,58 @@
         ],
         "type": "object"
       },
+      "HandoverReview": {
+        "properties": {
+          "decision": {
+            "enum": [
+              "ACCEPT",
+              "REJECT"
+            ],
+            "type": "string"
+          },
+          "requestNotificationId": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "decision"
+        ],
+        "type": "object"
+      },
+      "HandoverSubmission": {
+        "properties": {
+          "idempotencyKey": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "targetResponsibleUserId": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "idempotencyKey",
+          "targetResponsibleUserId"
+        ],
+        "type": "object"
+      },
+      "HandoverView": {
+        "properties": {
+          "id": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "reviewEligible": {
+            "type": "boolean"
+          },
+          "targetResponsibleUserId": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
       "HolidayCalendarDayView": {
         "properties": {
           "date": {
@@ -2444,6 +2498,7 @@
             "enum": [
               "TASK_REVIEW_REQUESTED",
               "TASK_CLOSE_REQUESTED",
+              "TASK_HANDOVER_REQUESTED",
               "TASK_REVIEW_APPROVED",
               "TASK_REVIEW_REJECTED",
               "TASK_CLOSED",
@@ -2536,6 +2591,7 @@
             "enum": [
               "TASK_REVIEW_REQUESTED",
               "TASK_CLOSE_REQUESTED",
+              "TASK_HANDOVER_REQUESTED",
               "TASK_REVIEW_APPROVED",
               "TASK_REVIEW_REJECTED",
               "TASK_CLOSED",
@@ -3376,6 +3432,9 @@
           "endTime": {
             "format": "date-time",
             "type": "string"
+          },
+          "handoverRequest": {
+            "$ref": "#/components/schemas/HandoverView"
           },
           "id": {
             "format": "int64",
@@ -8731,6 +8790,113 @@
         },
         "tags": [
           "customer-task-controller"
+        ]
+      }
+    },
+    "/api/tasks/{taskId}/handover-requests": {
+      "post": {
+        "operationId": "requestHandover",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Authorization",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "taskId",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/HandoverSubmission"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseTaskDetailResponse"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "tags": [
+          "task-controller"
+        ]
+      }
+    },
+    "/api/tasks/{taskId}/handover-requests/{requestId}/review": {
+      "post": {
+        "operationId": "reviewHandover",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Authorization",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "taskId",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "path",
+            "name": "requestId",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/HandoverReview"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseTaskDetailResponse"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "tags": [
+          "task-controller"
         ]
       }
     },

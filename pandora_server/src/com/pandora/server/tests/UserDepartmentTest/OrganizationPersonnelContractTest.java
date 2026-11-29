@@ -19,6 +19,7 @@ import com.pandora.server.schema.*;
 import com.pandora.server.services.*;
 import com.pandora.server.services.RolePermissionModule.PermissionEvaluator.UserFact;
 import jakarta.persistence.EntityManager;
+import jakarta.persistence.TypedQuery;
 import org.junit.jupiter.api.*;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
@@ -35,6 +36,7 @@ public class OrganizationPersonnelContractTest {
     OrganizationWriteGuardRepository guard; UserLifecycleLockPort locks;
     OrganizationResourceRepairPort repair; SessionRevocation sessions; EntityManager em;
     TaskTopOrderService cleaner;
+    TypedQuery<Long> responsibilityQuery;
     OrganizationPersonnelService service;
     Map<Long,User> people; Map<Integer,Department> ds; Map<Integer,Team> ts;
     UserFact admin = new UserFact(1L,Role.ADMIN);
@@ -42,6 +44,15 @@ public class OrganizationPersonnelContractTest {
         users=mock(UserRepository.class); departments=mock(DepartmentRepository.class); teams=mock(TeamRepository.class);
         guard=mock(OrganizationWriteGuardRepository.class); locks=mock(UserLifecycleLockPort.class);
         repair=mock(OrganizationResourceRepairPort.class);sessions=mock(SessionRevocation.class);em=mock(EntityManager.class);
+        responsibilityQuery=mock(TypedQuery.class);
+        when(em.createQuery(anyString(),eq(Long.class))).thenReturn(responsibilityQuery);
+        when(responsibilityQuery.setParameter(anyString(),any())).thenReturn(responsibilityQuery);
+        when(responsibilityQuery.setMaxResults(anyInt())).thenReturn(responsibilityQuery);
+        when(responsibilityQuery.getResultList()).thenReturn(List.of());
+        TypedQuery<Integer> departmentQuery = mock(TypedQuery.class);
+        when(em.createQuery(anyString(),eq(Integer.class))).thenReturn(departmentQuery);
+        when(departmentQuery.setParameter(anyString(),any())).thenReturn(departmentQuery);
+        when(departmentQuery.getResultList()).thenReturn(List.of());
         cleaner=mock(TaskTopOrderService.class);
         people=new HashMap<>();ds=new HashMap<>();ts=new HashMap<>();
         add(1,Position.ADMIN,null,null);add(2,Position.FOUNDER,null,null);add(3,Position.STAFF,null,null);
@@ -67,6 +78,40 @@ public class OrganizationPersonnelContractTest {
     User add(long id,Position p,Integer d,Integer t){var u=new User("u"+id,"人员",p);ReflectionTestUtils.setField(u,"id",id);u.setDepartmentId(d);u.setTeamId(t);people.put(id,u);return u;}
     void state(long id,Integer d,Integer t,Position p){var u=people.get(id);assertThat(u.getDepartmentId()).isEqualTo(d);assertThat(u.getTeamId()).isEqualTo(t);assertThat(u.getPosition()).isEqualTo(p);}
     void repairedOnce(){verify(repair).repair(any());}
+
+    @Test void openResponsibilitiesBlockDepartureAndMovesBeforeAnyMutation() {
+        people.get(3L).setDepartmentId(10);
+        when(responsibilityQuery.getResultList()).thenReturn(List.of(42L));
+        for (Runnable command : List.<Runnable>of(
+                () -> service.disable(admin, 3L),
+                () -> service.assignDepartment(admin, 3L, 20),
+                () -> service.clearDepartment(admin, 3L),
+                () -> service.assignTeam(admin, 3L, 21),
+                () -> service.appointDepartmentLeader(admin, 20, 3L),
+                () -> service.appointTeamLeader(admin, 21, 3L))) {
+            assertThatThrownBy(command::run).isInstanceOf(BusinessException.class)
+                    .extracting(e -> ((BusinessException)e).code()).isEqualTo("STATE_CONFLICT");
+            state(3,10,null,Position.STAFF);
+        }
+        verifyNoInteractions(repair, sessions);
+        service.assignTeam(admin, 3L, 11);
+        state(3,10,11,Position.STAFF);
+    }
+
+    @Test void successionCandidatesAreLockedBeforeDepartments() {
+        people.get(3L).setDepartmentId(10);
+        User head = add(4, Position.DEPT_HEAD, 10, null);
+        ds.get(10).setLeaderId(4L);
+        TypedQuery<Integer> query = em.createQuery("unused", Integer.class);
+        when(query.getResultList()).thenReturn(List.of(10));
+        when(users.findByPosition(Position.FOUNDER)).thenReturn(List.of(people.get(2L)));
+        service.clearDepartment(admin, 3L);
+        var order = inOrder(locks, departments);
+        order.verify(locks).lock(2L);
+        order.verify(locks).lock(3L);
+        order.verify(locks).lock(head.getId());
+        order.verify(departments).lockByDeptId(10);
+    }
 
     @Test void departmentAssignments(){service.assignTeam(admin,3L,11);service.assignDepartment(admin,3L,20);state(3,20,null,Position.STAFF);verify(repair,times(2)).repair(any());}
     @Test void departmentAssignmentsSameDepartmentDemotes(){service.appointDepartmentLeader(admin,10,3L);clearInvocations(repair);service.assignDepartment(admin,3L,10);state(3,10,null,Position.STAFF);assertThat(ds.get(10).getLeaderId()).isNull();repairedOnce();}

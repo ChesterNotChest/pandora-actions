@@ -21,6 +21,44 @@ import com.pandora.server.requests.TaskAccessSnapshot;
 @Component
 public class TaskWriteDepartmentLock {
 
+    @org.springframework.beans.factory.annotation.Autowired
+    private com.pandora.server.repositories.UserDepartmentRepository.OrganizationWriteGuardRepository guard;
+    @org.springframework.beans.factory.annotation.Autowired
+    private com.pandora.server.services.UserModule.UserLifecycleLockPort users;
+    @org.springframework.beans.factory.annotation.Autowired
+    private TaskOrganizationFacts facts;
+    @org.springframework.beans.factory.annotation.Autowired
+    private com.pandora.server.services.RolePermissionModule.OrganizationHierarchy hierarchy;
+
+    /** 在任何部门/任务锁之前预锁负责人、可能接任人及本次关联写入涉及的人员。 */
+    public void prepareTaskWrite(long taskId, java.util.Collection<Long> additionalUsers) {
+        if (!tryPrepareTaskWrite(taskId, () -> additionalUsers)) throw ApiException.taskNotFound();
+    }
+
+    public boolean tryPrepareTaskWrite(long taskId, java.util.Collection<Long> additionalUsers) {
+        return tryPrepareTaskWrite(taskId, () -> additionalUsers);
+    }
+
+    public void prepareTaskWrite(long taskId, java.util.function.Supplier<java.util.Collection<Long>> additionalUsers) {
+        if (!tryPrepareTaskWrite(taskId, additionalUsers)) throw ApiException.taskNotFound();
+    }
+
+    private boolean tryPrepareTaskWrite(long taskId, java.util.function.Supplier<java.util.Collection<Long>> extra) {
+        if (guard == null) return true; // 直接构造的单元测试替身
+        if (guard.lock() != 1) throw new IllegalStateException("组织写门闩缺失");
+        TaskAccessSnapshot snapshot = tasks.findAccessSnapshotById(taskId).orElse(null);
+        if (snapshot == null) return false;
+        java.util.Set<Long> ids = new java.util.TreeSet<>();
+        java.util.Collection<Long> additionalUsers = extra.get();
+        if (additionalUsers != null) additionalUsers.stream().filter(java.util.Objects::nonNull).forEach(ids::add);
+        ids.add(snapshot.responsibleUserId());
+        hierarchy.activeDepartment(snapshot.departmentId()).map(TaskOrganizationFacts.DepartmentFact::leaderId)
+                .ifPresent(ids::add);
+        facts.founderId().ifPresent(ids::add);
+        ids.forEach(users::lock);
+        return true;
+    }
+
     private final TaskRepository tasks;
     private final DepartmentRepository departments;
 

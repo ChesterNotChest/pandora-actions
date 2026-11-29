@@ -40,7 +40,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 /**
  * cust / memb 权限矩阵增量与既有八类资源后缀回归。
  *
- * <p>真实读取 V53 之后的 {@code role_permission}：既有 75 格保持不变，
+ * <p>真实读取 V56 之后的 {@code role_permission}：既有 75 格保持不变，
  * 新增 8 格（创始人 cust/memb 四种操作 + 四个非创始人 cust view）。
  * slf 的客户范围只认显式 customer_user，不沿组织层级继承。
  */
@@ -112,7 +112,7 @@ public class CustomerPermissionMysqlTest {
     @Test
     @DisplayName("五职位矩阵与组织层级隔离：cust/memb 精确增量且上级/管理员不继承客户关联")
     void fivePositionMatrixAndOrganizationIsolation() {
-        // 既有 75 格未被覆盖，V53 新增 8 格。
+        // 既有 75 格未被覆盖，V56 新增 8 格。
         assertEquals(75, jdbc.queryForObject(
                 "select count(*) from role_permission where disabled=false "
                         + "and resource_name not in ('cust','memb')", Integer.class));
