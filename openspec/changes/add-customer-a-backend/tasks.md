@@ -2,8 +2,8 @@
 
 ## 1. 数据与权限基础
 
-- [ ] 1.1 按 design D1/D2 新增五个 schema 实体和对应领域 Repository，追加五表/外键/唯一键/索引迁移，关系失效只写 disabled_at；验证 backend--customer / 客户基础字段与类型 / 客户类型往返，以及 backend--customer-membership / 客户会员记录独立保存 / 多次签约与日期事实，运行各域真实 MySQL 测试。
-- [ ] 1.2 扩展 PermissionResource 与现有配置迁移，追加 cust/memb 五职位矩阵，保留既有资源并与 ectr 增量取并集；验证 backend--role-permission / 客户与会员权限矩阵增量 / 五职位矩阵与组织层级隔离及原后缀回归，运行 CustomerPermissionMysqlTest。
+- [x] 1.1 按 design D1/D2 新增五个 schema 实体和对应领域 Repository，追加五表/外键/唯一键/索引迁移，关系失效只写 disabled_at；验证 backend--customer / 客户基础字段与类型 / 客户类型往返，以及 backend--customer-membership / 客户会员记录独立保存 / 多次签约与日期事实，运行各域真实 MySQL 测试。
+- [x] 1.2 扩展 PermissionResource 与现有配置迁移，追加 cust/memb 五职位矩阵，保留既有资源并与 ectr 增量取并集；验证 backend--role-permission / 客户与会员权限矩阵增量 / 五职位矩阵与组织层级隔离及原后缀回归，运行 CustomerPermissionMysqlTest。
 
 ## 2. 客户资料及投影
 
