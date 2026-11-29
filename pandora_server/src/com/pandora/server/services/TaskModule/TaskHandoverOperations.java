@@ -72,7 +72,7 @@ public class TaskHandoverOperations {
         if (permission.currentReviewer(task).filter(id -> id==actor).isPresent()) {
             approve(task,request,actor);
         } else {
-            request.setNotificationId(notifications.requestHandover(task,actor,request.getId()).getId());
+            request.setNotificationId(notifications.requestHandover(task,actor,request.getId(),target).getId());
         }
     }
     public void review(long actor, long taskId, long requestId, boolean accept, Long notificationId) {

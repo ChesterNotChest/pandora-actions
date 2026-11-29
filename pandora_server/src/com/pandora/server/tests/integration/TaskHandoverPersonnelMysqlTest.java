@@ -36,6 +36,17 @@ class TaskHandoverPersonnelMysqlTest extends TaskPersonnelBusinessPathsMysqlTest
         assertThat(jdbc.queryForList("select * from task_user where task_id=? and user_id=?",task,w.head().id())).isEqualTo(associations);
         assertThat(jdbc.queryForList("select * from notification where target_type='TASK' and target_id=? order by id",task)).isEqualTo(events);
         assertThat(jdbc.queryForObject("select responsible_user_id from task where id=?",Long.class,task)).isEqualTo(w.employee().id());
+        // 模拟重复离职遇到遗留负责人槽；不新建关系或审核轮次。
+        jdbc.update("update department set leader_id=? where dept_id=?",w.head().id(),w.deptId());
+        var relationsBeforeRepeat=jdbc.queryForList("select * from task_user where task_id=? order by id",task);
+        var taskBeforeRepeat=jdbc.queryForMap("select * from task where id=?",task);
+        var recipientsBeforeRepeat=jdbc.queryForList("select nu.* from notification_user nu join notification n on n.id=nu.notification_id where n.target_type='TASK' and n.target_id=? order by nu.id",task);
+        ok(post("/api/users/"+w.head().id()+"/disable").header("Authorization",admin),null);
+        assertThat(jdbc.queryForObject("select leader_id from department where dept_id=?",Long.class,w.deptId())).isNull();
+        assertThat(jdbc.queryForMap("select * from task where id=?",task)).isEqualTo(taskBeforeRepeat);
+        assertThat(jdbc.queryForList("select * from task_user where task_id=? order by id",task)).isEqualTo(relationsBeforeRepeat);
+        assertThat(jdbc.queryForList("select * from notification where target_type='TASK' and target_id=? order by id",task)).isEqualTo(events);
+        assertThat(jdbc.queryForList("select nu.* from notification_user nu join notification n on n.id=nu.notification_id where n.target_type='TASK' and n.target_id=? order by nu.id",task)).isEqualTo(recipientsBeforeRepeat);
         // 异常遗留责任单独模拟，不能绕过正常离职前置拦截。
         pendingCreatorImmediateDepartureKeepsSameRequestAndFounderReviews();
     }
@@ -47,9 +58,11 @@ class TaskHandoverPersonnelMysqlTest extends TaskPersonnelBusinessPathsMysqlTest
         var department = jdbc.queryForList("select * from department where dept_id=?", w.deptId());
         var team = jdbc.queryForList("select * from team where team_id=?", w.teamId());
         var sessions = jdbc.queryForList("select * from auth_session where user_id=? order by token_digest", w.employee().id());
-        var taskRows = jdbc.queryForList("select * from task where id=?", task);
         var versions = jdbc.queryForList("select * from task_version where task_id=? order by id", task);
         var events = jdbc.queryForList("select * from notification where target_type='TASK' and target_id=? order by id", task);
+        for (String status : List.of("PENDING_REVIEW", "REJECTED", "IN_PROGRESS", "TO_BE_CLOSED")) {
+        jdbc.update("update task set status=? where id=?", status, task);
+        var taskRows = jdbc.queryForList("select * from task where id=?", task);
         var result = exchange(post("/api/users/"+w.employee().id()+"/disable"), admin, null, 409);
         assertThat(result.path("error").path("code").asText()).isEqualTo("STATE_CONFLICT");
         assertThat(result.path("error").path("message").asText()).contains("交接");
@@ -60,6 +73,7 @@ class TaskHandoverPersonnelMysqlTest extends TaskPersonnelBusinessPathsMysqlTest
         assertThat(jdbc.queryForList("select * from task where id=?", task)).isEqualTo(taskRows);
         assertThat(jdbc.queryForList("select * from task_version where task_id=? order by id", task)).isEqualTo(versions);
         assertThat(jdbc.queryForList("select * from notification where target_type='TASK' and target_id=? order by id", task)).isEqualTo(events);
+        }
     }
 
     @Test void 交接待审或驳回仍不能离开() throws Exception {

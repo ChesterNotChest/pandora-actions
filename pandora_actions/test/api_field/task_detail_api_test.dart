@@ -62,10 +62,12 @@ void main() {
           },
         });
       }
-      if (request.url.path == '/api/users/42')
+      if (request.url.path == '/api/users/42') {
         return jsonResponse(userJson(42, '原负责人', '员工'));
-      if (request.url.path == '/api/users/8')
+      }
+      if (request.url.path == '/api/users/8') {
         return jsonResponse(userJson(8, '目标', '员工'));
+      }
       final body = jsonDecode(request.body) as Map<String, dynamic>;
       if (request.url.path == '/api/tasks/55/handover-requests') {
         expect(body, {

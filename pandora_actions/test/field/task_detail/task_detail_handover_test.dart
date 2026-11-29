@@ -4,7 +4,6 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pandora_actions/core/people_lookup/people_lookup_repository.dart';
 import 'package:pandora_actions/field/features/task_detail/task_detail_body.dart';
-import 'package:pandora_actions/core/ui/task_status.dart';
 import 'package:pandora_actions/core/ui/paper_ui.dart';
 import 'package:pandora_actions/field/features/task_detail/task_detail_models.dart';
 import 'package:pandora_actions/field/features/task_detail/task_detail_repository.dart';
@@ -19,6 +18,7 @@ class HandoverFake extends FakeTaskDetailRepository
   Completer<void>? reviewGate;
   bool loseAccessOnAccept = false;
   TaskDetailFailure? requestFailure;
+  TaskDetailFailure? reviewFailure;
   final requests = <String>[];
   @override
   Future<void> requestHandover(
@@ -46,6 +46,7 @@ class HandoverFake extends FakeTaskDetailRepository
   }) async {
     decisions.add(accept);
     if (reviewGate != null) await reviewGate!.future;
+    if (reviewFailure != null) throw reviewFailure!;
     if (accept && loseAccessOnAccept) {
       failLoad = TaskDetailFailure.forbidden;
     }
@@ -67,6 +68,37 @@ class RecordingDirectory extends FakeAssigneeDirectory {
 }
 
 void main() {
+  testWidgets('审核资格变化后提交被拒并收束交接入口', (tester) async {
+    final repo = HandoverFake(
+      buildView(viewerRole: TaskViewerRole.other).copyWith(
+        handover: const TaskHandover(
+          id: 3,
+          target: TaskPerson(id: '2', name: '新负责人'),
+          reviewEligible: true,
+        ),
+      ),
+    );
+    await pumpPage(tester, repository: repo);
+    expect(find.text('同意交接'), findsOneWidget);
+    repo.view = repo.view.copyWith(
+      handover: const TaskHandover(
+        id: 3,
+        target: TaskPerson(id: '2', name: '新负责人'),
+        reviewEligible: false,
+      ),
+    );
+    repo.reviewFailure = TaskDetailFailure.forbidden;
+    final responsible = repo.view.responsible;
+    await tester.tap(find.text('同意交接'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('确认'));
+    await tester.pumpAndSettle();
+    expect(repo.decisions, [true]);
+    expect(repo.loadCount, greaterThan(1));
+    expect(find.text('同意交接'), findsNothing);
+    expect(find.text('驳回交接'), findsNothing);
+    expect(repo.view.responsible, responsible);
+  });
   test('交接查找与搜索始终限定任务部门，排除当前负责人', () async {
     final delegate = RecordingDirectory();
     final directory = HandoverDepartmentDirectory(delegate, 23, 'u2');
@@ -111,6 +143,7 @@ void main() {
     await tester.tap(find.text('确认'));
     await tester.pumpAndSettle();
     expect(repo.requests, ['u2']);
+    expect(repo.view.status, TaskStatus.ongoing);
     expect(find.text('接交人：李二'), findsOneWidget);
     final progressCard = find
         .ancestor(of: find.text('交接审核中'), matching: find.byType(PaperCard))

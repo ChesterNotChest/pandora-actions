@@ -34,6 +34,7 @@ class TaskHandoverHistoryMysqlTest extends TaskPersonnelBusinessPathsMysqlTest {
         var second=ok(post(path).header("Authorization",token(w.employee())),Map.of("targetResponsibleUserId",w.head().id(),"idempotencyKey","history-second-"+task));
         long secondId=second.path("handoverRequest").path("id").asLong();
         ok(post(path+"/"+secondId+"/review").header("Authorization",token(w.lead())),Map.of("decision","ACCEPT"));
+        ok(post(path+"/"+secondId+"/review").header("Authorization",token(w.lead())),Map.of("decision","ACCEPT"));
         assertThat(jdbc.queryForObject("select count(*) from task_version where task_id=?",Long.class,task)).isEqualTo(initial+1);
         assertThat(jdbc.queryForObject("select actor_user_id from task_version where task_id=? order by version_no desc limit 1",Long.class,task)).isEqualTo(w.lead().id());
         String approvedSnapshot=jdbc.queryForObject("select snapshot_json from task_version where task_id=? order by version_no desc limit 1",String.class,task);
@@ -49,10 +50,14 @@ class TaskHandoverHistoryMysqlTest extends TaskPersonnelBusinessPathsMysqlTest {
                 Map.of("name","history-changed-"+task,"detail","changed",
                         "startTime","2026-12-01T09:00:00+08:00","endTime","2026-12-02T18:00:00+08:00"));
         detail=ok(get("/api/admin/task-history/"+task+"/versions/"+source).header("Authorization",admin),null);
+        var handoverFacts=jdbc.queryForList("select * from task_handover_request where task_id=? order by id",task);
+        var decisions=jdbc.queryForList("select id,resolution_state,processed_by,processed_at from notification where handover_request_id is not null and target_id=? order by id",task);
         ok(post("/api/admin/task-history/"+task+"/restore").header("Authorization",admin),
                 Map.of("versionId",source,"expectedToken",detail.path("currentToken").asText(),"restoreAssignees",false,"restoreTags",false));
         assertThat(jdbc.queryForObject("select responsible_user_id from task where id=?",Long.class,task)).isEqualTo(root);
         assertThat(jdbc.queryForObject("select name from task where id=?",String.class,task)).isEqualTo(originalName);
         assertThat(jdbc.queryForObject("select count(*) from task_version where task_id=?",Long.class,task)).isEqualTo(initial+3);
+        assertThat(jdbc.queryForList("select * from task_handover_request where task_id=? order by id",task)).isEqualTo(handoverFacts);
+        assertThat(jdbc.queryForList("select id,resolution_state,processed_by,processed_at from notification where handover_request_id is not null and target_id=? order by id",task)).isEqualTo(decisions);
     }
 }

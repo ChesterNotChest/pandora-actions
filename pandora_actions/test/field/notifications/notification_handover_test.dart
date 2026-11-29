@@ -88,6 +88,41 @@ class Tasks extends FakeTaskDetailRepository implements TaskHandoverRepository {
 }
 
 void main() {
+  testWidgets('停留期间交接失效时收束按钮并刷新集合计数', (tester) async {
+    final notices = Notices();
+    final tasks = Tasks();
+    addTearDown(notices.dispose);
+    tester.view.physicalSize = const Size(1000, 2600);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: NotificationTaskPage(
+          taskId: '71',
+          notificationId: 101,
+          notifications: notices,
+          tasks: tasks,
+          directory: FakeAssigneeDirectory(),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('同意交接'), findsOneWidget);
+    expect(await notices.unreadCount(), 1);
+    final responsible = tasks.view.responsible;
+    notices.open = false;
+    tasks.view = tasks.view.copyWith(clearHandover: true);
+    await tester.tap(find.text('同意交接'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('确认'));
+    await tester.pumpAndSettle();
+    expect(tasks.handoverCalls, isEmpty);
+    expect(find.text('同意交接'), findsNothing);
+    expect(find.text('驳回交接'), findsNothing);
+    expect(tasks.view.responsible, responsible);
+    expect((await notices.page(0)).items, isEmpty);
+    expect(await notices.unreadCount(), 0);
+  });
   test('接受和驳回走交接接口', () async {
     for (final accept in [true, false]) {
       final notices = Notices();
@@ -100,7 +135,12 @@ void main() {
       expect(view.availableActions, isEmpty);
       await repo.reviewHandover('71', 9, accept);
       expect(tasks.handoverCalls, ['71/9/$accept/101']);
-      expect(tasks.handoverCalls.where((e) => e.contains('/88/')), isEmpty);
+      expect(
+        tasks.calls.where(
+          (e) => const {'accept', 'reject', 'terminate'}.contains(e),
+        ),
+        isEmpty,
+      );
     }
   });
   test('失效条目不继续操作', () async {

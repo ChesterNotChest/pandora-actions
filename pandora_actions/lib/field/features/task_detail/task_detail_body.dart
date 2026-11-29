@@ -560,14 +560,16 @@ class TaskDetailBodyState extends State<TaskDetailBody> {
         title: '选择交接负责人',
       );
       if (!mounted || people == null || people.length != 1) {
-        if (mounted && people != null)
+        if (mounted && people != null) {
           ScaffoldMessenger.of(context)
               .showSnackBar(const SnackBar(content: Text('请选择一位负责人。')));
+        }
         return;
       }
       final person = people.single;
-      if (!await _confirmHandover('向 ${person.name} 申请交接任务？') || !mounted)
+      if (!await _confirmHandover('向 ${person.name} 申请交接任务？') || !mounted) {
         return;
+      }
       if (_handoverTarget != person.id) {
         _handoverTarget = person.id;
         _handoverKey = '${DateTime.now().microsecondsSinceEpoch}-${person.id}';
@@ -595,8 +597,9 @@ class TaskDetailBodyState extends State<TaskDetailBody> {
       if (!await _confirmHandover(
             accept ? '确认同意交接给 ${pending.target.name}？' : '确认驳回交接申请？',
           ) ||
-          !mounted)
+          !mounted) {
         return;
+      }
       await _runHandover(
         () => (widget.repository as TaskHandoverRepository).reviewHandover(
           view.id,
@@ -617,7 +620,7 @@ class TaskDetailBodyState extends State<TaskDetailBody> {
       _handoverKey = null;
       _handoverTarget = null;
     } catch (e) {
-      if (mounted)
+      if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(
@@ -625,6 +628,7 @@ class TaskDetailBodyState extends State<TaskDetailBody> {
             ),
           ),
         );
+      }
     } finally {
       await _controller.refresh();
       if (mounted) setState(() => _handoverBusy = false);

@@ -128,8 +128,9 @@ class NotificationTaskRepository extends ChangeNotifier
     String idempotencyKey,
   ) async {
     final repository = delegate;
-    if (repository is! TaskHandoverRepository)
+    if (repository is! TaskHandoverRepository) {
       throw TaskDetailFailure.unavailable;
+    }
     await (repository as TaskHandoverRepository).requestHandover(
       taskId,
       targetId,
@@ -152,8 +153,9 @@ class NotificationTaskRepository extends ChangeNotifier
       );
     }
     final repository = delegate;
-    if (repository is! TaskHandoverRepository)
+    if (repository is! TaskHandoverRepository) {
       throw TaskDetailFailure.unavailable;
+    }
     await (repository as TaskHandoverRepository).reviewHandover(
       taskId,
       requestId,

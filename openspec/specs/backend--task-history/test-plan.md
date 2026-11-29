@@ -89,3 +89,28 @@ Spec: [spec.md](spec.md)
 - Test/check:
   - [X] pandora_server/src/com/pandora/server/tests/TaskHistoryTest/TaskHistoryMysqlTest.java::restoreRequiresAdminAndCurrentResponsibleWhileArchiveUsesDedicatedReadOnlyRoute
 - Assertion scope: 计划断言：归档阅读只走管理员独立只读 getter，不触发版本记录、恢复、审核或通知；普通恢复 getter 取不到归档任务，任务、版本与负责人保持不变
+
+### Requirement: 交接版本与审计分离
+
+#### Scenario: 通过记录一次真实变更
+
+- Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/TaskHistoryTest/TaskHandoverHistoryMysqlTest.java::通过记录一次真实变更
+  - [X] pandora_server/src/com/pandora/server/tests/AdminAuditLogTest/TaskHandoverAuditMysqlTest.java::人工交接动作准确留痕
+- Assertion scope: 新版本记录 X 及真实审核操作者，旧版本不变；审计可关联原申请，重复接受不再追加
+- Coverage note: 交接场景映射；本行核对范围见 Assertion scope。
+
+#### Scenario: 未通过只留下后台记录
+
+- Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/TaskHistoryTest/TaskHandoverHistoryMysqlTest.java::未通过只留下后台记录
+  - [X] pandora_server/src/com/pandora/server/tests/AdminAuditLogTest/TaskHandoverAuditMysqlTest.java::人工交接动作准确留痕
+- Assertion scope: 任务内容、负责人、状态、轮次及版本数量均不变，后台记录真实申请与决定，不以事件作者或时间猜测处理人
+- Coverage note: 交接场景映射；本行核对范围见 Assertion scope。
+
+#### Scenario: 恢复旧版本不恢复旧责任
+
+- Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/TaskHistoryTest/TaskHandoverHistoryMysqlTest.java::恢复旧版本不恢复旧责任
+- Assertion scope: 按原恢复范围恢复内容，负责人仍为 X，不恢复旧交接或旧审核决定
+- Coverage note: 交接场景映射；本行核对范围见 Assertion scope。

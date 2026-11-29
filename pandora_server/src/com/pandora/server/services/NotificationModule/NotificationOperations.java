@@ -199,7 +199,7 @@ public class NotificationOperations {
         tasks.save(task);
     }
     /** 交接请求与内容审核请求拥有独立的身份和结案流程。 */
-    public Notification requestHandover(Task task, long actor, long handoverRequestId) {
+    public Notification requestHandover(Task task, long actor, long handoverRequestId, long targetUserId) {
         requireTransaction();
         var existing = events.findByHandoverRequestId(handoverRequestId);
         if (existing.isPresent()) {
@@ -208,7 +208,7 @@ public class NotificationOperations {
             return event;
         }
         Instant at = clock.now();
-        Notification event = events.save(Notification.handover(task, actor, name(actor), at, handoverRequestId));
+        Notification event = events.save(Notification.handover(task, actor, name(actor), name(targetUserId), at, handoverRequestId));
         inbox.saveAll(currentRecipients(task, NotificationEventType.TASK_HANDOVER_REQUESTED).stream()
                 .map(id -> new NotificationUser(event.getId(), id, at)).toList());
         return event;

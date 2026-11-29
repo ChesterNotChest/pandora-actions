@@ -33,7 +33,7 @@ class TaskHandoverSchemaMysqlTest {
                     sql(c,"INSERT INTO task(id,name,creator_id,start_time,end_time,status,created_time) VALUES (1,'fixture',1,'2026-01-01','2026-01-02','IN_PROGRESS','2026-01-01')");
                 }
                 preflight(schema,host,port,user,password);
-                migrate(url,user,password,"50");
+                migrate(url,user,password,"52");
                 try(Connection c=DriverManager.getConnection(url,user,password)) {
                     sql(c,"INSERT INTO task_version(task_id,version_no,recorded_at,actor_user_id,actor_name,action_code,change_summary,snapshot_json,content_hash) VALUES (1,1,'2026-01-01',1,'fixture','TASK_CREATE','fixture','{}',REPEAT('a',64))");
                     sql(c,"INSERT INTO notification(id,event_type,target_id,target_type,occurred_at,actor_id,actor_name_snapshot,title,body_summary,target_name_snapshot,task_revision,resolution_state,created_at) VALUES (1,'TASK_REVIEW_REQUESTED',1,'TASK','2026-01-01',1,'fixture','fixture','fixture','fixture',1,'OPEN','2026-01-01')");
@@ -43,14 +43,14 @@ class TaskHandoverSchemaMysqlTest {
                     for(String table:List.of("app_user","department","team","task","task_version","notification","notification_user")) {
                         columns.put(table,columns(c,table)); before.put(table,rows(c,table,columns.get(table)));
                     }
-                    migrate(url,user,password,"51");
+                    migrate(url,user,password,"53");
                     for(String table:columns.keySet()) assertThat(rows(c,table,columns.get(table))).as(table).isEqualTo(before.get(table));
                     assertThat(rows(c,"task_handover_request",columns(c,"task_handover_request"))).isEmpty();
                     try(var s=c.createStatement();var r=s.executeQuery("SELECT handover_request_id FROM notification WHERE id=1")) {
                         assertThat(r.next()).isTrue(); assertThat(r.getObject(1)).isNull();
                     }
-                    migrate(url,user,password,"53");
-                    for(String table:columns.keySet()) assertThat(rows(c,table,columns.get(table))).as("after V53: " + table).isEqualTo(before.get(table));
+                    migrate(url,user,password,"54");
+                    for(String table:columns.keySet()) assertThat(rows(c,table,columns.get(table))).as("after V54: " + table).isEqualTo(before.get(table));
                     assertThat(rows(c,"task_handover_request",columns(c,"task_handover_request"))).isEmpty();
                 }
             } finally { sql(admin,"DROP DATABASE `"+schema+"`"); }

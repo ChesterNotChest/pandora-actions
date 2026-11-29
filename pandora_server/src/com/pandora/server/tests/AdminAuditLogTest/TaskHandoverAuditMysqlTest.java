@@ -35,6 +35,9 @@ class TaskHandoverAuditMysqlTest extends TaskPersonnelBusinessPathsMysqlTest {
         }
         assertThat(((Number)rows.get(0).get("actor_user_id")).longValue()).isEqualTo(w.employee().id());
         assertThat(((Number)rows.get(1).get("actor_user_id")).longValue()).isEqualTo(w.employee().id());
+        var requested=json.readTree(rows.get(0).get("after_json").toString());
+        assertThat(requested.path("handoverId").asLong()).isEqualTo(id);
+        assertThat(requested.path("targetResponsibleUserId").asLong()).isEqualTo(w.head().id());
         assertThat(rows.get(2).get("action_code")).isEqualTo("TASK_HANDOVER_REVIEW");
         assertThat(((Number)rows.get(2).get("actor_user_id")).longValue()).isEqualTo(w.head().id());
         assertThat(rows.get(2).get("success")).isIn(false,0,(byte)0);
@@ -57,5 +60,12 @@ class TaskHandoverAuditMysqlTest extends TaskPersonnelBusinessPathsMysqlTest {
         ok(post(path+"/"+secondId+"/review").header("Authorization",token(w.lead())),Map.of("decision","ACCEPT"));
         assertThat(jdbc.queryForObject("select count(*) from task_version where task_id=?",Long.class,task)).isEqualTo(versions+1);
         assertThat(jdbc.queryForObject("select count(*) from business_audit_log where target_type='TASK' and target_id=? and action_code in ('TASK_HANDOVER_REQUEST','TASK_HANDOVER_REVIEW')",Long.class,task)).isEqualTo(7L);
+        long validationTask=createTask(w.employee(),"handover-audit-validation",List.of(w.employee().id()));
+        String validationPath="/api/tasks/"+validationTask+"/handover-requests";
+        exchange(post(validationPath),token(w.employee()),Map.of("targetResponsibleUserId",999999999L,"idempotencyKey","bad-target-"+validationTask),400);
+        ok(post(validationPath).header("Authorization",token(w.employee())),Map.of("targetResponsibleUserId",w.head().id(),"idempotencyKey","conflict-"+validationTask));
+        exchange(post(validationPath),token(w.employee()),Map.of("targetResponsibleUserId",w.lead().id(),"idempotencyKey","conflict-"+validationTask),409);
+        assertThat(jdbc.queryForList("select error_code from business_audit_log where target_type='TASK' and target_id=? and action_code='TASK_HANDOVER_REQUEST' and success=0 order by id",
+                String.class,validationTask)).containsExactly("VALIDATION_FAILED","STATE_CONFLICT");
     }
 }

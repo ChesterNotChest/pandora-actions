@@ -57,11 +57,12 @@ public class Notification {
         resolutionState=type.request()?NotificationResolution.OPEN:NotificationResolution.NOT_REQUIRED;
     }
     /** Handover has its own identity and never advances the task review revision. */
-    public static Notification handover(Task task, long actor, String actorName, Instant at, long requestId) {
+    public static Notification handover(Task task, long actor, String actorName, String targetName, Instant at, long requestId) {
         if (requestId <= 0) throw new IllegalArgumentException("invalid handover request id");
         Notification event = new Notification(NotificationEventType.TASK_HANDOVER_REQUESTED, task, actor, actorName, at, null);
         event.handoverRequestId = requestId;
         event.taskRevision = -requestId;
+        event.bodySummary = actorName + "申请将任务交接给" + targetName;
         return event;
     }
     public Notification(NotificationEventType type, String targetType, long targetId, String targetName,

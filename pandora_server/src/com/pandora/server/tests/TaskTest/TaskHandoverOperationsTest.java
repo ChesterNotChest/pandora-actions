@@ -58,7 +58,7 @@ class TaskHandoverOperationsTest {
     @Test void pendingSubmissionDoesNotTransfer() {
         when(requests.save(any())).thenReturn(request);
         Notification event=mock(Notification.class); when(event.getId()).thenReturn(3L);
-        when(notifications.requestHandover(task,10,2)).thenReturn(event);
+        when(notifications.requestHandover(task,10,2,30)).thenReturn(event);
         service.submit(10,1,30,"key");
         assertEquals(TaskHandoverRequest.Status.PENDING,request.getStatus());
         verify(tasks,never()).updateResponsibleIfCurrent(anyLong(),anyLong(),anyLong());
@@ -81,11 +81,22 @@ class TaskHandoverOperationsTest {
         assertThrows(RuntimeException.class,()->service.review(99,1,2,true,null));
         assertEquals(TaskHandoverRequest.Status.PENDING,request.getStatus());
     }
+    @Test void selfReviewApprovesWithoutPendingNotification() {
+        when(permission.currentReviewer(task)).thenReturn(Optional.of(10L));
+        when(requests.save(any())).thenReturn(request);
+        when(tasks.updateResponsibleIfCurrent(1L,10L,30L)).thenReturn(1);
+        service.submit(10,1,30,"key");
+        assertEquals(TaskHandoverRequest.Status.APPROVED,request.getStatus());
+        assertEquals(10L,request.getReviewerId());
+        verify(tasks).updateResponsibleIfCurrent(1L,10L,30L);
+        verify(versions).record(10,AuditAction.TASK_HANDOVER_REVIEW,1,null);
+        verifyNoInteractions(notifications);
+    }
     @Test void retryReturnsOriginalRequestAndRejectsDifferentPayload() {
         when(requests.findByApplicantIdAndIdempotencyKey(10L,"key")).thenReturn(Optional.of(request));
         service.submit(10,1,30,"key");
         verify(requests,never()).save(any());
-        verify(notifications,never()).requestHandover(any(),anyLong(),anyLong());
+        verify(notifications,never()).requestHandover(any(),anyLong(),anyLong(),anyLong());
         assertThrows(RuntimeException.class,()->service.submit(10,1,31,"key"));
     }}
 

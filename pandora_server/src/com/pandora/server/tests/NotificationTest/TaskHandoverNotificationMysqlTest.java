@@ -15,10 +15,19 @@ class TaskHandoverNotificationMysqlTest extends TaskPersonnelBusinessPathsMysqlT
     @Test
     void 交接请求仅给当前审核人() throws Exception {
         beginTest(); World w = world(true);
+        Person target = createPerson("handover-recipient-target");
+        assignDepartment(target, w.deptId());
         long task = createTask(w.employee(), "handover-recipient", List.of(w.employee().id()));
         ok(post("/api/tasks/"+task+"/handover-requests").header("Authorization",token(w.employee())),
-                Map.of("targetResponsibleUserId",w.head().id(),"idempotencyKey","only-reviewer-"+task));
+                Map.of("targetResponsibleUserId",target.id(),"idempotencyKey","only-reviewer-"+task));
         long event = findNotificationId(task,w.lead(),"TASK_HANDOVER_REQUESTED");
+        String summary = ok(get("/api/notifications/" + event).header("Authorization", token(w.lead())), null)
+                .path("summary").asText();
+        assertThat(summary).contains(
+                jdbc.queryForObject("select real_name from app_user where user_id=?", String.class, w.employee().id()),
+                jdbc.queryForObject("select real_name from app_user where user_id=?", String.class, target.id()));
+        ok(get("/api/tasks/"+task).header("Authorization", token(w.lead())), null);
+        exchange(get("/api/tasks/"+task),token(target),null,403);
         assertThat(jdbc.queryForList("select user_id from notification_user where notification_id=?",Long.class,event))
                 .containsExactly(w.lead().id());
         assertThat(pageContainsNotification(w.head(),event)).isFalse();
@@ -40,6 +49,8 @@ class TaskHandoverNotificationMysqlTest extends TaskPersonnelBusinessPathsMysqlT
         var result=ok(post(path+"/"+handover+"/review").header("Authorization",token(w.lead())),
                 Map.of("decision","REJECT","requestNotificationId",event));
         assertThat(result.path("handoverRequest").isNull()).isTrue();
+        assertThat(ok(get("/api/tasks/"+task).header("Authorization",token(w.employee())),null)
+                .path("handoverRequest").isNull()).isTrue();
         assertThat(pageContainsNotification(w.lead(),event)).isFalse();
         assertThat(pageTotal(w.lead(),"ALL")).isEqualTo(allBefore-1);
         assertThat(pageTotal(w.lead(),"PENDING")).isEqualTo(pendingBefore-1);
@@ -80,6 +91,12 @@ class TaskHandoverNotificationMysqlTest extends TaskPersonnelBusinessPathsMysqlT
         long recipients=jdbc.queryForObject("select count(*) from notification_user where notification_id=?",Long.class,event);
         archiveDepartment(w.deptId());
         assertThat(pageContainsNotification(w.lead(),event)).isFalse();
+        exchange(get("/api/notifications/"+event),token(w.lead()),null,403);
+        exchange(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put("/api/notifications/"+event+"/read"),token(w.lead()),null,403);
+        assertThat(ok(get("/api/notifications/unread-count").header("Authorization",token(w.lead())),null)
+                .path("unreadCount").asLong()).isZero();
+        assertThat(pageTotal(w.lead(),"ALL")).isZero();
+        assertThat(pageTotal(w.lead(),"PENDING")).isZero();
         assertThat(jdbc.queryForObject("select status from task_handover_request where id=?",String.class,handover)).isEqualTo("PENDING");
         assertThat(jdbc.queryForObject("select count(*) from task_version where task_id=?",Long.class,task)).isEqualTo(versions);
         assertThat(jdbc.queryForObject("select count(*) from notification where target_type='TASK' and target_id=?",Long.class,task)).isEqualTo(notifications);
@@ -139,6 +156,11 @@ class TaskHandoverNotificationMysqlTest extends TaskPersonnelBusinessPathsMysqlT
         var oldEvents = jdbc.queryForList("select id,event_type,resolution_state,processed_by,processed_at from notification where id in (?,?) order by id", result, comment);
         var oldRecipients = jdbc.queryForList("select * from notification_user where notification_id in (?,?) order by notification_id,user_id", result, comment);
         deleteTeam(w.teamId());
+        assertThat(jdbc.queryForObject("select leader_id from team where team_id=?",Long.class,w.teamId())).isNull();
+        assertThat(jdbc.queryForObject("select team_id from app_user where user_id=?",Integer.class,w.employee().id())).isNull();
+        assertThat(jdbc.queryForObject("select department_id from app_user where user_id=?",Integer.class,w.employee().id())).isEqualTo((int)w.deptId());
+        ok(get("/api/tasks/"+task).header("Authorization",admin),null);
+        exchange(get("/api/admin/tasks/archive/"+task),admin,null,404);
         assertThat(pageContainsNotification(w.lead(), event)).isFalse();
         assertThat(pageContainsNotification(w.head(), event)).isTrue();
         assertThat(jdbc.queryForObject("select count(*) from notification where id=?", Long.class, event)).isEqualTo(1L);
@@ -150,7 +172,11 @@ class TaskHandoverNotificationMysqlTest extends TaskPersonnelBusinessPathsMysqlT
         assertThat(jdbc.queryForList("select * from comment where target_type='TASK' and target_id=? order by comment_id", task)).isEqualTo(comments);
         assertThat(jdbc.queryForList("select id,event_type,resolution_state,processed_by,processed_at from notification where id in (?,?) order by id", result, comment)).isEqualTo(oldEvents);
         assertThat(jdbc.queryForList("select * from notification_user where notification_id in (?,?) order by notification_id,user_id", result, comment)).isEqualTo(oldRecipients);
+        var settledRecipients = jdbc.queryForList("select * from notification_user where notification_id=? order by user_id",event);
+        var settledEvent = jdbc.queryForMap("select * from notification where id=?",event);
         deleteTeam(w.teamId());
+        assertThat(jdbc.queryForList("select * from notification_user where notification_id=? order by user_id",event)).isEqualTo(settledRecipients);
+        assertThat(jdbc.queryForMap("select * from notification where id=?",event)).isEqualTo(settledEvent);
         assertThat(jdbc.queryForObject("select count(*) from notification_user where notification_id=? and user_id=?",
                 Long.class, event, w.head().id())).isEqualTo(1L);
     }

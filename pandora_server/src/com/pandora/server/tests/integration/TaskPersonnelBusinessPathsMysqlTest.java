@@ -926,6 +926,8 @@ public class TaskPersonnelBusinessPathsMysqlTest {
         assertThat(rejected.path("completedTime").isNull()).isTrue();
         assertThat(rejected.path("responsibleUserId").asLong()).isEqualTo(w.head().id());
         assertThat(rejected.path("creatorId").asLong()).isEqualTo(w.employee().id());
+        exchange(post("/api/tasks/" + taskId + "/terminate").header("Authorization", oldEmployee),
+                null, null, 401);
 
         JsonNode edited = editTask(taskId, w.head(), "新负责人实际编辑");
         assertThat(edited.path("task").path("status").asText()).isEqualTo("PENDING_REVIEW");
@@ -1126,6 +1128,13 @@ public class TaskPersonnelBusinessPathsMysqlTest {
         assertThat(detail.path("responsibleUserId").asLong()).isEqualTo(rootId);
         assertThat(detail.path("departmentId").asInt()).isEqualTo(dept);
         long request = findRequestId(taskId, founder);
+        assertThat(notificationDetail(request, founder).path("canProcess").asBoolean()).isTrue();
+        JsonNode edited = ok(put("/api/tasks/" + taskId).header("Authorization", admin),
+                Map.of("name", taskName("admin-edits-pending"), "detail", "管理员修改待审核内容",
+                        "startTime", "2026-12-01T09:00:00+08:00", "endTime", "2026-12-02T18:00:00+08:00"));
+        assertThat(edited.path("task").path("status").asText()).isEqualTo("PENDING_REVIEW");
+        assertThat(activeRequestId(taskId)).isEqualTo(request);
+        assertThat(notificationDetail(request, founder).path("resolutionState").asText()).isEqualTo("OPEN");
         assertThat(notificationDetail(request, founder).path("canProcess").asBoolean()).isTrue();
         assertForbidden(attemptReview(taskId, admin, "ACCEPT"));
         assertThat(review(taskId, founder, "ACCEPT").path("status").asText()).isEqualTo("IN_PROGRESS");

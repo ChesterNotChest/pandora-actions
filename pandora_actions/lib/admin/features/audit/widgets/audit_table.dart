@@ -597,6 +597,8 @@ IconData _actionIcon(String code) {
     AuditAction.taskResubmit ||
     AuditAction.taskRestore ||
     AuditAction.taskTerminate ||
+    AuditAction.taskHandoverRequest ||
+    AuditAction.taskHandoverReview ||
     AuditAction.taskAssigneesReplace => Icons.task_alt,
     AuditAction.personalTopTasksUpdate => Icons.format_list_numbered,
     AuditAction.journalCreate ||
@@ -644,6 +646,8 @@ Color _actionTint(String code, AppColors colors) {
     AuditAction.taskResubmit ||
     AuditAction.taskRestore ||
     AuditAction.taskTerminate ||
+    AuditAction.taskHandoverRequest ||
+    AuditAction.taskHandoverReview ||
     AuditAction.taskAssigneesReplace ||
     AuditAction.personalTopTasksUpdate => colors.lilac,
     AuditAction.journalCreate ||

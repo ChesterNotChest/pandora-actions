@@ -139,6 +139,13 @@ class TaskResponsibilityHandoverMysqlTest extends TaskPersonnelBusinessPathsMysq
         assertThat(jdbc.queryForObject("select status from task_handover_request where id=?",String.class,f.request())).isEqualTo("APPROVED");
         assertThat(count("task_version","task_id",f.task())).isEqualTo(versions+1);
         assertThat(jdbc.queryForObject("select count(*) from business_audit_log where target_id=? and action_code='TASK_HANDOVER_REVIEW' and success=1",Long.class,f.task())).isEqualTo(1);
+        String oldOwner=token(f.world().employee());
+        assertThat(mvc.perform(get("/api/tasks/"+f.task()).header("Authorization",oldOwner)).andReturn().getResponse().getStatus()).isEqualTo(200);
+        exchange(put("/api/tasks/"+f.task()),oldOwner,Map.of("name","旧负责人不能编辑","detail","只读",
+                "startTime","2026-12-01T09:00:00+08:00","endTime","2026-12-02T18:00:00+08:00"),403);
+        exchange(post("/api/tasks/"+f.task()+"/resubmit"),oldOwner,Map.of("name","不能重提","detail","只读",
+                "startTime","2026-12-01T09:00:00+08:00","endTime","2026-12-02T18:00:00+08:00"),403);
+        exchange(post("/api/tasks/"+f.task()+"/terminate"),oldOwner,null,403);
     }
 
     @Test void 审核未通过相当于没有申请() throws Exception {
@@ -166,7 +173,9 @@ class TaskResponsibilityHandoverMysqlTest extends TaskPersonnelBusinessPathsMysq
         assertThat(mvc.perform(post(f.path()).header("Authorization",token(f.world().employee())).contentType(MediaType.APPLICATION_JSON).content(payload))
                 .andReturn().getResponse().getStatus()).isEqualTo(409);
         assertThat(jdbc.queryForObject("select status from task_handover_request where id=?",String.class,f.request())).isEqualTo("INVALIDATED");
+        assertThat(accept(f)).isEqualTo(409);
         ok(delete("/api/departments/"+f.world().deptId()).header("Authorization",admin),null);
+        assertThat(accept(f)).isEqualTo(404);
         assertThat(mvc.perform(post(f.path()).header("Authorization",admin).contentType(MediaType.APPLICATION_JSON).content(payload))
                 .andReturn().getResponse().getStatus()).isEqualTo(404);
         assertThat(jdbc.queryForObject("select responsible_user_id from task where id=?",Long.class,f.task())).isEqualTo(f.world().employee().id());
@@ -203,6 +212,14 @@ class TaskResponsibilityHandoverMysqlTest extends TaskPersonnelBusinessPathsMysq
         assertThat(jdbc.queryForObject("select responsible_user_id from task where id=?",Long.class,f.task())).isEqualTo(f.world().head().id());
         assertThat(jdbc.queryForObject("select status from task_handover_request where id=?",String.class,f.request())).isEqualTo("INVALIDATED");
         assertThat(accept(f)).isIn(403,409);
+        long oldEvent=jdbc.queryForObject("select id from notification where handover_request_id=?",Long.class,f.request());
+        var oldRelations=jdbc.queryForList("select * from notification_user where notification_id=? order by id",oldEvent);
+        for (var filter : List.of("ALL","UNREAD","PENDING")) {
+            var page=ok(get("/api/notifications?filter="+filter+"&size=100").header("Authorization",token(f.world().lead())),null);
+            for(var item:page.path("items")) assertThat(item.path("id").asLong()).isNotEqualTo(oldEvent);
+        }
+        exchange(get("/api/notifications/"+oldEvent),token(f.world().lead()),null,403);
+        assertThat(jdbc.queryForList("select * from notification_user where notification_id=? order by id",oldEvent)).isEqualTo(oldRelations);
         assertThat(jdbc.queryForObject("select responsible_user_id from task where id=?",Long.class,f.task())).isEqualTo(f.world().head().id());
         var newRequest=ok(post(f.path()).header("Authorization",token(f.world().head())),
                 Map.of("targetResponsibleUserId",f.world().lead().id(),"idempotencyKey","successor-"+f.task()));
@@ -217,7 +234,10 @@ class TaskResponsibilityHandoverMysqlTest extends TaskPersonnelBusinessPathsMysq
         String path="/api/tasks/"+task+"/handover-requests";
         long adminId=jdbc.queryForObject("select user_id from app_user where username='root'",Long.class);
         long founderId=jdbc.queryForObject("select user_id from app_user where username='bp_path_founder'",Long.class);
-        for (long invalid : new long[]{target.id(),adminId,founderId}) {
+        Person pooled=createPerson("handover-pooled");
+        Person departed=createPerson("handover-departed");
+        ok(post("/api/users/"+departed.id()+"/disable").header("Authorization",admin),null);
+        for (long invalid : new long[]{target.id(),adminId,founderId,pooled.id(),departed.id()}) {
             int status=mvc.perform(post(path).header("Authorization",token(w.employee())).contentType(MediaType.APPLICATION_JSON)
                     .content(json.writeValueAsString(Map.of("targetResponsibleUserId",invalid,"idempotencyKey","invalid-"+invalid+"-"+task))))
                     .andReturn().getResponse().getStatus();
@@ -274,14 +294,23 @@ class TaskResponsibilityHandoverMysqlTest extends TaskPersonnelBusinessPathsMysq
                         "targetResponsibleUserId",f.world().lead().id(),"idempotencyKey","mysql-"+f.task()))))
                 .andReturn().getResponse().getStatus();
         assertThat(different).isEqualTo(409);
+        exchange(post(f.path()),token(f.world().employee()),Map.of(
+                "targetResponsibleUserId",f.world().lead().id(),"idempotencyKey","second-pending-"+f.task()),409);
         assertThat(accept(f)).isEqualTo(200);
         assertThat(accept(f)).isEqualTo(200);
         assertThat(count("task_version","task_id",f.task())).isEqualTo(versions+1);
         assertThat(count("notification","target_id",f.task())).isEqualTo(events);
+        assertThat(ok(get("/api/tasks/"+f.task()).header("Authorization",token(f.world().employee())),null)
+                .path("handoverRequest").isNull()).isTrue();
         int opposite=mvc.perform(post(f.path()+"/"+f.request()+"/review").header("Authorization",f.reviewer())
                 .contentType(MediaType.APPLICATION_JSON).content("{\"decision\":\"REJECT\"}"))
                 .andReturn().getResponse().getStatus();
         assertThat(opposite).isEqualTo(409);
+        assertThat(jdbc.queryForObject("select count(*) from business_audit_log where target_type='TASK' and target_id=? and action_code in ('TASK_HANDOVER_REQUEST','TASK_HANDOVER_REVIEW')",
+                Long.class,f.task())).isEqualTo(7);
+        ok(put("/api/tasks/"+f.task()+"/assignees").header("Authorization",token(f.world().head())),Map.of("userIds",List.of()));
+        exchange(post(f.path()),token(f.world().employee()),body,403);
+        assertThat(jdbc.queryForObject("select responsible_user_id from task where id=?",Long.class,f.task())).isEqualTo(f.world().head().id());
     }
     @Test void 待验收交接不改变验收() throws Exception {
         Setup f = pending("handover-pending-completion");
@@ -295,6 +324,15 @@ class TaskResponsibilityHandoverMysqlTest extends TaskPersonnelBusinessPathsMysq
         assertThat(((Number)after.get("responsible_user_id")).longValue()).isEqualTo(f.world().head().id());
         assertThat(after.get("notification_revision")).isEqualTo(before.get("notification_revision"));
         assertThat(after.get("active_request_notification_id")).isEqualTo(before.get("active_request_notification_id"));
+        long founder=jdbc.queryForObject("select user_id from app_user where username='bp_path_founder'",Long.class);
+        assertThat(jdbc.queryForObject("select count(*) from notification_user where notification_id=? and user_id=?",
+                Long.class,before.get("active_request_notification_id"),founder)).isEqualTo(1);
+        assertThat(jdbc.queryForObject("select resolution_state from notification where id=?",String.class,
+                before.get("active_request_notification_id"))).isEqualTo("OPEN");
+        String newOwner=token(f.world().head());
+        exchange(put("/api/tasks/"+f.task()),newOwner,Map.of("name","not editable","detail","unchanged",
+                "startTime","2026-12-01T09:00:00+08:00","endTime","2026-12-02T18:00:00+08:00"),409);
+        exchange(put("/api/tasks/"+f.task()+"/assignees"),newOwner,Map.of("userIds",List.of()),409);
     }    @Test void 完成或归档与接受并发() throws Exception {
         Setup f = pending("handover-close-race");
         ok(post("/api/tasks/"+f.task()+"/review").header("Authorization", f.reviewer()), Map.of("decision","ACCEPT"));
@@ -358,5 +396,58 @@ class TaskResponsibilityHandoverMysqlTest extends TaskPersonnelBusinessPathsMysq
             assertThat(jdbc.queryForObject("select resolution_state from notification where handover_request_id=?",String.class,f.request())).isEqualTo("OPEN");
             assertThat(jdbc.queryForObject("select count(*) from business_audit_log where target_id=? and action_code='TASK_HANDOVER_REVIEW' and success=1", Long.class, f.task())).isEqualTo(audits);
         }
+    }
+
+    @Test void 修正与接任人离职并发不遗留无效负责人() throws Exception {
+        Setup f=pending("repair-depart-race");
+        jdbc.update("update app_user set status='DISABLED' where user_id=?",f.world().employee().id());
+        long actor=jdbc.queryForObject("select user_id from app_user where username='root'",Long.class);
+        long versions=count("task_version","task_id",f.task());
+        var start=new CountDownLatch(1);
+        var pool=Executors.newFixedThreadPool(2);
+        try {
+            var repair=pool.submit(()->{start.await();
+                new org.springframework.transaction.support.TransactionTemplate(transactions).executeWithoutResult(status->{
+                    taskGuard.lock();
+                    taskRepair.repair(new com.pandora.server.services.NotificationModule.OrganizationResourceRepairPort.Change(
+                            actor,java.util.Set.of(f.world().employee().id()),java.util.Set.of(),java.util.Set.of()));
+                }); return true;
+            });
+            var depart=pool.submit(()->{start.await();return mvc.perform(post("/api/users/"+f.world().head().id()+"/disable")
+                    .header("Authorization",admin)).andReturn().getResponse().getStatus();});
+            start.countDown();
+            assertThat(repair.get(30,TimeUnit.SECONDS)).isTrue();
+            int departed=depart.get(30,TimeUnit.SECONDS);
+            assertThat(departed).isIn(200,409);
+            long founderId=jdbc.queryForObject("select user_id from app_user where username='bp_path_founder'",Long.class);
+            assertThat(jdbc.queryForObject("select responsible_user_id from task where id=?",Long.class,f.task()))
+                    .isEqualTo(departed==200?founderId:f.world().head().id());
+            assertThat(jdbc.queryForObject("select status from app_user where user_id=(select responsible_user_id from task where id=?)",String.class,f.task())).isEqualTo("ENABLED");
+            assertThat(count("task_version","task_id",f.task())).isEqualTo(versions+1);
+            assertThat(jdbc.queryForObject("select status from task_handover_request where id=?",String.class,f.request())).isEqualTo("INVALIDATED");
+        } finally { pool.shutdownNow(); }
+    }
+
+    @Test void 日志人事变化不串入同号任务() throws Exception {
+        Setup f=pending("journal-task-same-id");
+        Person journalOwner=createPerson("journal-only-owner");
+        assignDepartment(journalOwner,f.world().deptId());
+        assertThat(jdbc.queryForObject("select count(*) from journal where id=?",Long.class,f.task())).isZero();
+        jdbc.update("insert into journal(id,creator_id,business_date,content,disabled) values(?,?,current_date,'客户回访记录',false)",f.task(),journalOwner.id());
+        ok(post("/api/comments").header("Authorization",token(f.world().head())),
+                Map.of("targetType","JOURNAL","targetId",f.task(),"comment","请核对回访结果"));
+        var before=jdbc.queryForMap("select * from task where id=?",f.task());
+        var associations=jdbc.queryForList("select * from task_user where task_id=? order by id",f.task());
+        var events=jdbc.queryForList("select * from notification where target_type='TASK' and target_id=? order by id",f.task());
+        long versions=count("task_version","task_id",f.task());
+        long other=createDepartment("journal-owner-moves");
+        assignDepartment(journalOwner,other);
+        assertThat(jdbc.queryForMap("select * from task where id=?",f.task())).isEqualTo(before);
+        assertThat(jdbc.queryForList("select * from task_user where task_id=? order by id",f.task())).isEqualTo(associations);
+        assertThat(jdbc.queryForList("select * from notification where target_type='TASK' and target_id=? order by id",f.task())).isEqualTo(events);
+        assertThat(count("task_version","task_id",f.task())).isEqualTo(versions);
+        long journalNotice=jdbc.queryForObject("select id from notification where target_type='JOURNAL' and target_id=?",Long.class,f.task());
+        exchange(get("/api/notifications/"+journalNotice),token(f.world().head()),null,403);
+        ok(get("/api/notifications/"+journalNotice).header("Authorization",token(journalOwner)),null);
     }
 }
