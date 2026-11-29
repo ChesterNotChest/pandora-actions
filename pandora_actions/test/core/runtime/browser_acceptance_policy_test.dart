@@ -269,4 +269,55 @@ void main() {
       expect(decision.verdict, 'pass');
     });
   });
+
+  group('具名浏览器用例参数', () {
+    test('开关与 usage 暴露的全部具名 case 都可识别', () {
+      const expected = <String>{
+        'loginEntryResources',
+        'backgroundStartsAfterReady',
+        'preparationDownloadConcurrency',
+        'preparationReusesInFlight',
+        'preparationFailureAndResume',
+        'workspacePreparationGate',
+        'deferredLoginResources',
+        'allStaticImagesPrepared',
+        'privateImageAuthorization',
+        'font_business_coverage',
+        'adminFontBusinessCoverage',
+        'deepLinkRetry',
+        'warmContentCache',
+        'privateAndMissingCache',
+      };
+      expect(kBrowserScenarioCases, expected);
+      for (final name in expected) {
+        expect(isKnownBrowserScenarioCase(name), isTrue, reason: name);
+      }
+      expect(isKnownBrowserScenarioCase('not-a-case'), isFalse);
+    });
+
+    test('需要真实登录的 case 不能误用无鉴权分支', () {
+      for (final name in <String>[
+        'preparationReusesInFlight',
+        'preparationFailureAndResume',
+        'workspacePreparationGate',
+        'font_business_coverage',
+        'adminFontBusinessCoverage',
+        'deepLinkRetry',
+        'warmContentCache',
+      ]) {
+        expect(browserScenarioRequiresRealLogin(name), isTrue, reason: name);
+      }
+      for (final name in <String>[
+        'loginEntryResources',
+        'backgroundStartsAfterReady',
+        'preparationDownloadConcurrency',
+        'deferredLoginResources',
+        'allStaticImagesPrepared',
+        'privateImageAuthorization',
+        'privateAndMissingCache',
+      ]) {
+        expect(browserScenarioRequiresRealLogin(name), isFalse, reason: name);
+      }
+    });
+  });
 }
