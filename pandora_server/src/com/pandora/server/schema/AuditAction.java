@@ -44,6 +44,15 @@ public enum AuditAction {
     GOAL_DISABLE(AuditTargetType.GOAL, false),
     GOAL_HOME_UPDATE(AuditTargetType.GOAL_HOME, false),
 
+    CUSTOMER_CREATE(AuditTargetType.CUSTOMER, false),
+    CUSTOMER_UPDATE(AuditTargetType.CUSTOMER, false),
+    MEMBERSHIP_CREATE(AuditTargetType.MEMBERSHIP, false),
+    MEMBERSHIP_UPDATE(AuditTargetType.MEMBERSHIP, false),
+    CUSTOMER_MEMBERSHIP_CREATE(AuditTargetType.CUSTOMER_MEMBERSHIP, false),
+    CUSTOMER_MEMBERSHIP_UPDATE(AuditTargetType.CUSTOMER_MEMBERSHIP, false),
+    CUSTOMER_USER_SET(AuditTargetType.CUSTOMER_USER, false, AuditRelatedType.USER),
+    CUSTOMER_USER_REMOVE(AuditTargetType.CUSTOMER_USER, false, AuditRelatedType.USER),
+
     TASK_CREATE(AuditTargetType.TASK, false),
     TASK_UPDATE(AuditTargetType.TASK, false),
     TASK_RESPONSIBLE_SUCCESSION(AuditTargetType.TASK, false),

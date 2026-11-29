@@ -89,6 +89,19 @@ public class CustomerUser {
         this.canViewContract = canViewContract;
     }
 
+    /**
+     * 明确重授：复用原关系行，按本次五项事实覆盖，并清除撤销时间。
+     * grantedBy 记录最近一次明确授权的操作者，不改变 created_at。
+     */
+    public void regrant(long grantedBy, boolean canViewContact, boolean canViewAddress,
+                        boolean canViewNotes, boolean canViewMembership,
+                        boolean canViewContract) {
+        this.grantedBy = grantedBy;
+        this.disabledAt = null;
+        applyGrants(canViewContact, canViewAddress, canViewNotes,
+                canViewMembership, canViewContract);
+    }
+
     /** 撤销授权：只记录首次撤销时刻，不删除关系行。 */
     public void disable(Instant disabledAt) {
         this.disabledAt = disabledAt;

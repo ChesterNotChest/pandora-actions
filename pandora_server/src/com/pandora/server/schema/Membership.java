@@ -46,6 +46,12 @@ public class Membership {
         this.benefitsContent = benefitsContent;
     }
 
+    /** 目录维护是全量替换，名称和权益正文都由服务层重新校验。 */
+    public void update(String name, String benefitsContent) {
+        this.name = name;
+        this.benefitsContent = benefitsContent;
+    }
+
     public Long getId() {
         return id;
     }

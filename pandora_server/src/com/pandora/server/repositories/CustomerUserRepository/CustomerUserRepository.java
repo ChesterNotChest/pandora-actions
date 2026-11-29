@@ -1,6 +1,7 @@
 package com.pandora.server.repositories.CustomerUserRepository;
 
 import com.pandora.server.schema.CustomerUser;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.repository.Repository;
 
 import java.util.List;
@@ -22,6 +23,11 @@ public interface CustomerUserRepository extends Repository<CustomerUser, Long> {
 
     /** 某客户当前有效的授权人员，按 userId ASC, id ASC。 */
     List<CustomerUser> findByCustomerIdAndDisabledAtIsNullOrderByUserIdAscIdAsc(Long customerId);
+
+    List<CustomerUser> findByCustomerIdAndDisabledAtIsNullOrderByUserIdAscIdAsc(Long customerId,
+                                                                                 Pageable pageable);
+
+    long countByCustomerIdAndDisabledAtIsNull(Long customerId);
 
     /** 某人当前有效的客户授权，按 customerId ASC。 */
     List<CustomerUser> findByUserIdAndDisabledAtIsNullOrderByCustomerIdAsc(Long userId);

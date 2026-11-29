@@ -7,16 +7,16 @@
 
 ## 2. 客户资料及投影
 
-- [ ] 2.1 在 CustomerService/CustomerOperations/CustomerDtos/CustomerController 实现创建、PATCH、列表与详情，支持企业/普通和 D1 字段上限/清空语义，严格 DTO 不污染其它模块；验证 backend--customer / 客户基础字段与类型 / 字段边界与整单拒绝，运行 MySQL 与 HTTP 字段边界测试。
-- [ ] 2.2 在权限后统一查询和序列化五分组，先过滤再分页/count；验证 backend--customer / 客户范围与字段裁剪 / 创始人全量且普通关联只读、逐组字段不泄露、撤销后分页与详情一致；HTTP 逐组断言隐藏键不存在，覆盖五个 bool 的32种组合和不同职位。
+- [x] 2.1 在 CustomerService/CustomerOperations/CustomerDtos/CustomerController 实现创建、PATCH、列表与详情，支持企业/普通和 D1 字段上限/清空语义，严格 DTO 不污染其它模块；验证 backend--customer / 客户基础字段与类型 / 字段边界与整单拒绝，运行 MySQL 与 HTTP 字段边界测试。
+- [x] 2.2 在权限后统一查询和序列化五分组，先过滤再分页/count；验证 backend--customer / 客户范围与字段裁剪 / 创始人全量且普通关联只读、逐组字段不泄露、撤销后分页与详情一致；HTTP 逐组断言隐藏键不存在，覆盖五个 bool 的32种组合和不同职位。
 
 ## 3. 会员、合同及授权事实
 
-- [ ] 3.1 实现 MembershipService、MembershipDtos 和会员目录端点；验证 backend--membership / 会员定义由创始人维护 / 会员定义与客户投影分离、会员定义长度边界，运行 MembershipMysqlTest，普通人直接目录请求必须被拒。
-- [ ] 3.2 实现 CustomerMembershipService 及嵌套客户端点，保存多份日期/编号事实、校验真实引用；验证 backend--customer-membership / 客户会员记录独立保存 / 多次签约与日期事实、两个授权维度独立、非法引用日期和编号不写入，运行 CustomerMembershipMysqlTest。
-- [ ] 3.3 实现 CustomerUserService 授权/五开关/逻辑撤销与明确重授，持客户锁且不从组织调动补关系；验证 backend--customer-user / 显式授权与五项查看范围 / 默认只见基本信息、撤销重授和组织变化、普通人与管理员不能授权，运行 CustomerUserMysqlTest。
-- [ ] 3.4 按 design D3 接 management/benefits/contracts 三种客户会员 GET 投影，详情内嵌各可见组首批20条及分页元信息；验证 backend--customer-membership / 会员读取投影与历史稳定分页 / 投影跨页和维护隔离，使用21条以上记录核对第二页、total与隐藏键。
-- [ ] 3.5 在三投影HTTP测试同时断言详情内嵌各组首批至多20条及完整分页元信息，无权组连total键都不存在；对应 backend--customer-membership / 会员读取投影与历史稳定分页 / 投影跨页和维护隔离。
+- [x] 3.1 实现 MembershipService、MembershipDtos 和会员目录端点；验证 backend--membership / 会员定义由创始人维护 / 会员定义与客户投影分离、会员定义长度边界，运行 MembershipMysqlTest，普通人直接目录请求必须被拒。
+- [x] 3.2 实现 CustomerMembershipService 及嵌套客户端点，保存多份日期/编号事实、校验真实引用；验证 backend--customer-membership / 客户会员记录独立保存 / 多次签约与日期事实、两个授权维度独立、非法引用日期和编号不写入，运行 CustomerMembershipMysqlTest。
+- [x] 3.3 实现 CustomerUserService 授权/五开关/逻辑撤销与明确重授，持客户锁且不从组织调动补关系；验证 backend--customer-user / 显式授权与五项查看范围 / 默认只见基本信息、撤销重授和组织变化、普通人与管理员不能授权，运行 CustomerUserMysqlTest。
+- [x] 3.4 按 design D3 接 management/benefits/contracts 三种客户会员 GET 投影，详情内嵌各可见组首批20条及分页元信息；验证 backend--customer-membership / 会员读取投影与历史稳定分页 / 投影跨页和维护隔离，使用21条以上记录核对第二页、total与隐藏键。
+- [x] 3.5 在三投影HTTP测试同时断言详情内嵌各组首批至多20条及完整分页元信息，无权组连total键都不存在；对应 backend--customer-membership / 会员读取投影与历史稳定分页 / 投影跨页和维护隔离。
 
 ## 4. 任务连接与原子性
 

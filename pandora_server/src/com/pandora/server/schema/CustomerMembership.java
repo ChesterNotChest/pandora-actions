@@ -29,7 +29,7 @@ public class CustomerMembership {
     @Column(name = "customer_id", nullable = false, updatable = false)
     private Long customerId;
 
-    @Column(name = "membership_id", nullable = false, updatable = false)
+    @Column(name = "membership_id", nullable = false)
     private Long membershipId;
 
     @Column(name = "contract_no", nullable = false, length = 64)
@@ -58,6 +58,16 @@ public class CustomerMembership {
     public CustomerMembership(long customerId, long membershipId, String contractNo,
                               LocalDate signedOn, LocalDate startsOn, LocalDate endsOn) {
         this.customerId = customerId;
+        this.membershipId = membershipId;
+        this.contractNo = contractNo;
+        this.signedOn = signedOn;
+        this.startsOn = startsOn;
+        this.endsOn = endsOn;
+    }
+
+    /** PATCH 是本接口的全量事实替换；membershipId 也允许改到另一个真实定义。 */
+    public void update(long membershipId, String contractNo, LocalDate signedOn,
+                       LocalDate startsOn, LocalDate endsOn) {
         this.membershipId = membershipId;
         this.contractNo = contractNo;
         this.signedOn = signedOn;

@@ -75,6 +75,17 @@ public class Customer {
         return id;
     }
 
+    /** 全量替换可写资料；调用方必须先完成字段校验和操作前快照。 */
+    public void update(String name, CustomerType customerType, String contactName,
+                       String contactPhone, String address, String notes) {
+        this.name = name;
+        this.customerType = customerType;
+        this.contactName = contactName;
+        this.contactPhone = contactPhone;
+        this.address = address;
+        this.notes = notes;
+    }
+
     public String getName() {
         return name;
     }
