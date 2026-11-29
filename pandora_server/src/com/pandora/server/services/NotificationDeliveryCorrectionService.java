@@ -38,7 +38,8 @@ import java.util.Set;
 public class NotificationDeliveryCorrectionService {
 
     private static final Set<NotificationEventType> REQUEST_TYPES = Set.of(
-            NotificationEventType.TASK_REVIEW_REQUESTED, NotificationEventType.TASK_CLOSE_REQUESTED);
+            NotificationEventType.TASK_REVIEW_REQUESTED, NotificationEventType.TASK_CLOSE_REQUESTED,
+            NotificationEventType.TASK_HANDOVER_REQUESTED);
 
     private final NotificationUserRepository inbox;
     private final NotificationRepository events;

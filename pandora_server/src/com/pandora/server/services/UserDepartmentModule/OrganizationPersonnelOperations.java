@@ -70,6 +70,7 @@ public class OrganizationPersonnelOperations {
             user = reference(userId); target = department(departmentId, actor);
             authorizeDepartment(actor, user, target);
             ordinary(user); validateAssignmentSource(user);
+            requireHandoverBeforeMove(user, departmentId);
             if (Objects.equals(user.getDepartmentId(), departmentId) && user.getTeamId() == null
                     && user.getPosition() == Position.STAFF && noSlots(userId)) return affiliation(user);
             AuditSnapshot before = AuditSnapshots.user(user);
@@ -90,6 +91,7 @@ public class OrganizationPersonnelOperations {
             User user = reference(userId); authorizeDepartment(actor, user, null);
             lockPeopleAndOrganizations(Set.of(userId), Set.of(), Set.of());
             user = reference(userId); authorizeDepartment(actor, user, null); ordinary(user); consistent(user);
+            requireHandoverBeforeMove(user, null);
             if (user.getDepartmentId() == null && user.getTeamId() == null && noSlots(userId)
                     && user.getPosition() == Position.STAFF) return affiliation(user);
             AuditSnapshot before = AuditSnapshots.user(user);
@@ -112,6 +114,7 @@ public class OrganizationPersonnelOperations {
             user = reference(userId); target = team(teamId, actor);
             department(target.getDeptId(), actor); authorizeTeam(actor, user, target);
             ordinary(user); validateAssignmentSource(user);
+            requireHandoverBeforeMove(user, target.getDeptId());
             if (Objects.equals(user.getTeamId(), teamId)
                     && Objects.equals(user.getDepartmentId(), target.getDeptId())
                     && user.getPosition() == Position.STAFF && noSlots(userId)) return affiliation(user);
@@ -163,6 +166,7 @@ public class OrganizationPersonnelOperations {
             target = department(departmentId, actor); candidate = reference(userId);
             requireManageDepartment(actor, target); authorizeDepartment(actor, candidate, target);
             ordinary(candidate); consistent(candidate);
+            requireHandoverBeforeMove(candidate, departmentId);
             if (Objects.equals(target.getLeaderId(), userId) && candidate.getPosition() == Position.DEPT_HEAD
                     && Objects.equals(candidate.getDepartmentId(), departmentId) && candidate.getTeamId() == null) return;
             AuditSnapshot before = AuditSnapshots.department(target);
@@ -205,6 +209,7 @@ public class OrganizationPersonnelOperations {
             target = team(teamId, actor); parent = department(target.getDeptId(), actor);
             candidate = reference(userId); requireManageDepartment(actor, parent);
             authorizeDepartment(actor, candidate, parent); ordinary(candidate); consistent(candidate);
+            requireHandoverBeforeMove(candidate, parent.getDeptId());
             if (Objects.equals(target.getLeaderId(), userId) && Objects.equals(candidate.getTeamId(), teamId)
                     && Objects.equals(candidate.getDepartmentId(), parent.getDeptId())
                     && candidate.getPosition() == Position.TEAM_LEAD) return;
@@ -240,6 +245,7 @@ public class OrganizationPersonnelOperations {
             id(userId, "userId"); administrator(actor); begin(); actor = current(actor); administrator(actor);
             lockPeopleAndOrganizations(Set.of(userId), Set.of(), Set.of());
             User user = existing(userId); ordinary(user);
+            if (user.isActive()) requireNoOpenResponsibilities(user);
             Set<Integer> affected = departmentIds(user);
             boolean change = user.isActive() || !noSlots(userId) || user.getPosition() != Position.STAFF;
             if (!change) return;
@@ -340,7 +346,14 @@ public class OrganizationPersonnelOperations {
 
     private void lockPeopleAndOrganizations(Set<Long> ids, Set<Integer> deptIds, Set<Integer> teamIds) {
         Set<Integer> allDepartments = new TreeSet<>(deptIds), allTeams = new TreeSet<>(teamIds);
-        for (Long id : new TreeSet<>(ids)) {
+        // 组织门闩已持有。预收集失效责任的可能接任人，与变动人员一起排序锁定，
+        // 不在任务行锁之后追加用户锁；部门和创始人事实会在锁后由修正服务复核。
+        Set<Long> lockedPeople = new TreeSet<>(ids);
+        for (Integer departmentId : persistence.openResponsibilityDepartments(ids)) {
+            departments.findByDeptId(departmentId).map(Department::getLeaderId).ifPresent(lockedPeople::add);
+        }
+        users.findByPosition(Position.FOUNDER).stream().map(User::getId).forEach(lockedPeople::add);
+        for (Long id : lockedPeople) {
             userLocks.lock(id); User user = existing(id);
             allDepartments.addAll(departmentIds(user));
             allTeams.addAll(teams.findTeamIdsByLeaderId(id));
@@ -355,6 +368,13 @@ public class OrganizationPersonnelOperations {
     }
 
     private void refresh(Object value) { persistence.refreshIfManaged(value); }
+    private void requireHandoverBeforeMove(User user, Integer departmentId) {
+        if (!Objects.equals(user.getDepartmentId(), departmentId)) requireNoOpenResponsibilities(user);
+    }
+    private void requireNoOpenResponsibilities(User user) {
+        if (persistence.hasOpenResponsibilities(user.getId()))
+            throw new BusinessException("STATE_CONFLICT", 409, "请先完成未结束任务的交接");
+    }
     private UserFact current(UserFact actor) {
         if (actor == null) throw ApiErrors.unauthenticated();
         User u = reference(actor.id()); refresh(u); if(!u.isActive())throw ApiErrors.unauthenticated(); consistent(u); return new UserFact(u.getId(), u.getPosition().role());

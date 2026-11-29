@@ -42,7 +42,12 @@ public interface NotificationRepository extends Repository<Notification, Long>, 
                     """ + TaskRepository.VISIBILITY_FILTER + """
                     AND (
                       (:includeRequests = true AND n.eventType IN :requestTypes
-                       AND :hasReviewTasks = true AND n.targetId IN :reviewTaskIds)
+                       AND :hasReviewTasks = true AND n.targetId IN :reviewTaskIds
+                       AND (n.eventType <> com.pandora.server.schema.NotificationEventType.TASK_HANDOVER_REQUESTED
+                            OR (n.resolutionState = com.pandora.server.schema.NotificationResolution.OPEN
+                                AND EXISTS (SELECT h.id FROM TaskHandoverRequest h WHERE h.id = n.handoverRequestId
+                                    AND h.taskId = t.id AND h.applicantId = t.responsibleUserId
+                                    AND h.status = com.pandora.server.schema.TaskHandoverRequest.Status.PENDING))))
                       OR (:includeResults = true AND n.eventType IN :resultTypes
                           AND (t.responsibleUserId = :user OR EXISTS (
                             SELECT tuResult.id FROM TaskUser tuResult
@@ -84,11 +89,15 @@ public interface NotificationRepository extends Repository<Notification, Long>, 
                    AND n.eventType IN :requestTypes
                    AND EXISTS (
                      SELECT t2.id FROM Task t2
-                     WHERE t2.id = n.targetId AND t2.activeRequestNotificationId = n.id
-                       AND ((n.eventType = com.pandora.server.schema.NotificationEventType.TASK_REVIEW_REQUESTED
+                     WHERE t2.id = n.targetId
+                       AND ((t2.activeRequestNotificationId = n.id AND ((n.eventType = com.pandora.server.schema.NotificationEventType.TASK_REVIEW_REQUESTED
                              AND t2.status = com.pandora.server.schema.TaskStatus.PENDING_REVIEW)
                          OR (n.eventType = com.pandora.server.schema.NotificationEventType.TASK_CLOSE_REQUESTED
-                             AND t2.status = com.pandora.server.schema.TaskStatus.TO_BE_CLOSED)))))
+                             AND t2.status = com.pandora.server.schema.TaskStatus.TO_BE_CLOSED)))
+                         OR (n.eventType = com.pandora.server.schema.NotificationEventType.TASK_HANDOVER_REQUESTED
+                             AND EXISTS (SELECT h2.id FROM TaskHandoverRequest h2 WHERE h2.id = n.handoverRequestId
+                                 AND h2.taskId = t2.id AND h2.applicantId = t2.responsibleUserId
+                                 AND h2.status = com.pandora.server.schema.TaskHandoverRequest.Status.PENDING))))))
             """;
 
     String INBOX_SELECT = "SELECT n, u.readAt " + INBOX_WHERE
@@ -168,6 +177,7 @@ public interface NotificationRepository extends Repository<Notification, Long>, 
     @Query("select n from Notification n where n.resolutionState=com.pandora.server.schema.NotificationResolution.OPEN "
             + "and n.eventType in :types")
     List<Notification> findOpenByEventTypes(java.util.Collection<NotificationEventType> types);
+    Optional<Notification> findByHandoverRequestId(Long handoverRequestId);
 
     /** 某目标的全部历史事件，供修正补齐按目标圈定。 */
     @Query("select n from Notification n where n.targetType=:type and n.targetId=:target "

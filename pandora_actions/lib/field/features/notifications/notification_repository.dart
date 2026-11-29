@@ -58,7 +58,9 @@ class NotificationItem {
   bool get unread => readAt == null;
   bool get request =>
       eventType == 'TASK_REVIEW_REQUESTED' ||
-      eventType == 'TASK_CLOSE_REQUESTED';
+      eventType == 'TASK_CLOSE_REQUESTED' ||
+      handoverRequest;
+  bool get handoverRequest => eventType == 'TASK_HANDOVER_REQUESTED';
   bool get settled => request && resolution != 'OPEN';
   String get stateLabel => informational
       ? '查看通知'
