@@ -1,10 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:pandora_actions/core/errors/app_failure.dart';
 import 'package:pandora_actions/core/theme/app_theme.dart';
 import 'package:pandora_actions/core/ui/paper_ui.dart';
 import 'package:pandora_actions/field/api/field_data_sources.dart';
 import 'package:pandora_actions/field/features/annotations/annotation_repository.dart';
 import 'package:pandora_actions/field/features/annotations/annotation_sections.dart';
+import 'package:pandora_actions/field/features/customer/customer_models.dart';
+import 'package:pandora_actions/field/features/customer/customer_repository.dart';
+import 'package:pandora_actions/field/features/customer/customer_route_pages.dart';
 import 'package:pandora_actions/field/features/task_detail/task_detail_body.dart';
 import 'package:pandora_actions/field/features/task_detail/task_detail_controller.dart';
 import 'package:pandora_actions/field/features/task_detail/task_detail_models.dart';
@@ -23,6 +27,7 @@ void main() {
     WidgetTester tester, {
     required FakeTaskDetailRepository tasks,
     required _TaskAnnotations annotations,
+    CustomerRepository? customers,
   }) async {
     tester.view.physicalSize = const Size(1000, 2800);
     tester.view.devicePixelRatio = 1;
@@ -45,10 +50,13 @@ void main() {
         theme: AppTheme.light(),
         home: FieldPageDependenciesScope(
           dependencies: FieldPageDependencies(dataSources: sources),
-          child: TaskDetailBody(
-            taskId: '1',
-            repository: tasks,
-            assigneeDirectory: FakeAssigneeDirectory(),
+          child: CustomerRepositoryScope(
+            repository: customers,
+            child: TaskDetailBody(
+              taskId: '1',
+              repository: tasks,
+              assigneeDirectory: FakeAssigneeDirectory(),
+            ),
           ),
         ),
       ),
@@ -56,7 +64,7 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  testWidgets('已关闭任务仍可发表评论且评论区内没有删除入口', (tester) async {
+  testWidgets('已关闭任务客户读取失权后仍可评论且无评论删除入口', (tester) async {
     final tasks = FakeTaskDetailRepository(
       view: buildView(
         id: '1',
@@ -74,8 +82,16 @@ void main() {
           createdAt: DateTime.utc(2026, 9, 20),
         ),
       ];
-    await pumpDetail(tester, tasks: tasks, annotations: annotations);
+    final customers = _DeniedCustomers();
+    await pumpDetail(
+      tester,
+      tasks: tasks,
+      annotations: annotations,
+      customers: customers,
+    );
 
+    expect(customers.requests, 1);
+    expect(find.text('重试读取客户'), findsOneWidget);
     expect(find.text('编辑任务'), findsNothing, reason: '已关闭任务没有一般编辑入口');
     expect(find.text('选择标签'), findsNothing, reason: '已关闭任务标签只展示');
     expect(find.text('同事已确认'), findsOneWidget);
@@ -262,6 +278,23 @@ void main() {
     expect(tasks.lastDraft, isNull);
     expect(tester.takeException(), isNull);
   });
+}
+
+class _DeniedCustomers implements CustomerRepository {
+  int requests = 0;
+
+  @override
+  Future<CustomerPage<CustomerView>> listTaskCustomers(
+    int taskId, {
+    required int page,
+    required int size,
+  }) async {
+    requests++;
+    throw AppFailure.forbidden();
+  }
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
 Future<void> _waitForTaskLoads(

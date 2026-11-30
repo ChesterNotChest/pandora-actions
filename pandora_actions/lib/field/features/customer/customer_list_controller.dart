@@ -32,15 +32,16 @@ final class CustomerPagedController<T> extends ChangeNotifier {
 
   Future<void> search(String input) async {
     if (_disposed) return;
+    final trimmed = input.trim();
     keywordError = CustomerFieldLimits.validationError(
-      input,
+      trimmed,
       CustomerFieldLimits.keyword,
     );
     if (keywordError != null) {
       notifyListeners();
       return;
     }
-    keyword = input.trim();
+    keyword = trimmed;
     reset();
     await loadNext();
   }

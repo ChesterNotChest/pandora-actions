@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pandora_actions/core/errors/app_failure.dart';
@@ -25,6 +27,9 @@ class _Repository implements CustomerRepository {
   bool pagedCandidates = false;
   bool failNextPage = false;
   bool denyTaskCustomers = false;
+  Completer<void>? bindGate;
+  Completer<void>? candidatePageGate;
+  int customerReads = 0;
 
   @override
   Future<CustomerPage<CustomerView>> listTaskCustomers(
@@ -32,6 +37,7 @@ class _Repository implements CustomerRepository {
     required int page,
     required int size,
   }) async {
+    customerReads++;
     if (denyTaskCustomers) throw AppFailure.forbidden();
     return CustomerPage(
       items: bound ? [_candidate] : [],
@@ -49,11 +55,20 @@ class _Repository implements CustomerRepository {
     required int size,
   }) async {
     requestedKeywords.add(keyword);
+    if (keyword == '新查询') {
+      return const CustomerPage(
+        items: [_candidate],
+        page: 0,
+        size: 20,
+        total: 1,
+      );
+    }
     if (pagedCandidates) {
       if (page == 1 && failNextPage) {
         failNextPage = false;
         throw StateError('page unavailable');
       }
+      if (page == 1) await candidatePageGate?.future;
       final all = List.generate(
         21,
         (index) => CustomerView(
@@ -75,6 +90,7 @@ class _Repository implements CustomerRepository {
   @override
   Future<void> bindTaskCustomer(int taskId, int customerId) async {
     writes.add('bind:$taskId:$customerId');
+    await bindGate?.future;
     bound = true;
   }
 
@@ -104,6 +120,84 @@ Widget _page(_Repository repository, {required bool editable}) => MaterialApp(
 );
 
 void main() {
+  testWidgets('审核与客户资格分开：关联时失权会刷新客户区', (tester) async {
+    final gate = Completer<void>();
+    final repository = _Repository()
+      ..bindGate = gate
+      ..bound = true;
+    await tester.pumpWidget(_page(repository, editable: true));
+    await tester.pumpAndSettle();
+    expect(find.text('解绑'), findsOneWidget);
+    await tester.tap(find.byTooltip('关联客户'));
+    await tester.pumpAndSettle();
+    await tester.tap(
+      find.descendant(
+        of: find.byType(AlertDialog),
+        matching: find.text(_candidate.name),
+      ),
+    );
+    await tester.pumpAndSettle();
+    repository.denyTaskCustomers = true;
+    gate.completeError(AppFailure.forbidden());
+    await tester.pumpAndSettle();
+    expect(repository.customerReads, 2);
+    expect(find.text(_candidate.name), findsNothing);
+    expect(find.text('解绑'), findsNothing);
+    expect(find.text('审核区'), findsOneWidget);
+  });
+
+  testWidgets('候选分页和失败保留：切换搜索时丢弃迟到的旧第二页', (tester) async {
+    final gate = Completer<void>();
+    final repository = _Repository()
+      ..pagedCandidates = true
+      ..candidatePageGate = gate;
+    await tester.pumpWidget(_page(repository, editable: true));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('关联客户'));
+    await tester.pumpAndSettle();
+    final more = find.text('加载更多（共 21 位客户）');
+    await tester.scrollUntilVisible(
+      more,
+      250,
+      scrollable: find.byType(Scrollable).last,
+    );
+    await tester.tap(more);
+    await tester.pump();
+    await tester.enterText(find.byType(TextField), '新查询');
+    await tester.testTextInput.receiveAction(TextInputAction.search);
+    await tester.pumpAndSettle();
+    expect(find.text(_candidate.name), findsOneWidget);
+    gate.complete();
+    await tester.pumpAndSettle();
+    expect(repository.requestedKeywords, ['', '', '新查询']);
+    expect(find.text(_candidate.name), findsOneWidget);
+    expect(find.text('候选 21'), findsNothing);
+    expect(more, findsNothing);
+  });
+
+  testWidgets('紧凑入口与立即生效：关联防重且失败保留任务详情', (tester) async {
+    final gate = Completer<void>();
+    final repository = _Repository()..bindGate = gate;
+    await tester.pumpWidget(_page(repository, editable: true));
+    await tester.pumpAndSettle();
+    final add = find.byWidgetPredicate(
+      (widget) => widget is IconButton && widget.tooltip == '关联客户',
+    );
+    await tester.tap(add);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(_candidate.name));
+    await tester.pumpAndSettle();
+    expect(tester.widget<IconButton>(add).onPressed, isNull);
+    await tester.tap(add, warnIfMissed: false);
+    expect(repository.writes, ['bind:7:4']);
+    gate.completeError(AppFailure.network());
+    await tester.pumpAndSettle();
+    expect(find.text('关联操作未完成，请重试'), findsOneWidget);
+    expect(find.text('审核区'), findsOneWidget);
+    expect(find.text(_candidate.name), findsNothing);
+    expect(tester.widget<IconButton>(add).onPressed, isNotNull);
+  });
+
   for (final (status, role, edit, review) in [
     (TaskStatus.ongoing, TaskViewerRole.responsible, true, false),
     (TaskStatus.rejected, TaskViewerRole.responsible, true, false),
@@ -173,9 +267,7 @@ void main() {
     expect(repository.writes, isEmpty);
   });
 
-  testWidgets('binding and unbinding refresh only the customer section', (
-    tester,
-  ) async {
+  testWidgets('紧凑入口与立即生效：绑定解绑只刷新客户区', (tester) async {
     final repository = _Repository();
     await tester.pumpWidget(_page(repository, editable: true));
     await tester.pumpAndSettle();
@@ -192,9 +284,7 @@ void main() {
     expect(find.text('审核区'), findsOneWidget);
   });
 
-  testWidgets('candidate search rejects 129 code points before fetching', (
-    tester,
-  ) async {
+  testWidgets('候选搜索上限', (tester) async {
     final repository = _Repository();
     await tester.pumpWidget(_page(repository, editable: true));
     await tester.pumpAndSettle();
@@ -202,7 +292,7 @@ void main() {
     await tester.pumpAndSettle();
     final field = find.byType(TextField);
     final accepted = List.filled(128, '😀').join();
-    await tester.enterText(field, accepted);
+    await tester.enterText(field, ' $accepted ');
     await tester.testTextInput.receiveAction(TextInputAction.search);
     await tester.pumpAndSettle();
     await tester.enterText(field, '$accepted😀');
@@ -210,6 +300,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(repository.requestedKeywords, ['', accepted]);
     expect(find.text('最多输入 128 个字符'), findsOneWidget);
+    expect(find.text(_candidate.name), findsOneWidget);
   });
 
   testWidgets('uneditable task does not publish relation actions', (
@@ -224,30 +315,27 @@ void main() {
     expect(find.text('审核区'), findsOneWidget);
   });
 
-  testWidgets(
-    'candidate second page can retry and retains the authorized total',
-    (tester) async {
-      final repository = _Repository()
-        ..pagedCandidates = true
-        ..failNextPage = true;
-      await tester.pumpWidget(_page(repository, editable: true));
-      await tester.pumpAndSettle();
-      await tester.tap(find.byTooltip('关联客户'));
-      await tester.pumpAndSettle();
-      final more = find.text('加载更多（共 21 位客户）');
-      await tester.scrollUntilVisible(
-        more,
-        250,
-        scrollable: find.byType(Scrollable).last,
-      );
-      await tester.tap(more);
-      await tester.pumpAndSettle();
-      expect(find.text('候选 20'), findsOneWidget);
-      expect(find.text('候选 21'), findsNothing);
-      await tester.tap(find.text('重试'));
-      await tester.pumpAndSettle();
-      expect(find.text('候选 21'), findsOneWidget);
-      expect(repository.requestedKeywords, ['', '', '']);
-    },
-  );
+  testWidgets('候选分页和失败保留：失败后重试并保留授权总数', (tester) async {
+    final repository = _Repository()
+      ..pagedCandidates = true
+      ..failNextPage = true;
+    await tester.pumpWidget(_page(repository, editable: true));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('关联客户'));
+    await tester.pumpAndSettle();
+    final more = find.text('加载更多（共 21 位客户）');
+    await tester.scrollUntilVisible(
+      more,
+      250,
+      scrollable: find.byType(Scrollable).last,
+    );
+    await tester.tap(more);
+    await tester.pumpAndSettle();
+    expect(find.text('候选 20'), findsOneWidget);
+    expect(find.text('候选 21'), findsNothing);
+    await tester.tap(find.text('重试'));
+    await tester.pumpAndSettle();
+    expect(find.text('候选 21'), findsOneWidget);
+    expect(repository.requestedKeywords, ['', '', '']);
+  });
 }

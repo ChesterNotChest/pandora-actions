@@ -2,10 +2,15 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:pandora_actions/core/errors/app_failure.dart';
+import 'package:pandora_actions/core/runtime/runtime_scope.dart';
+import 'package:pandora_actions/field/field_app.dart';
 import 'package:pandora_actions/field/features/customer/customer_models.dart';
 import 'package:pandora_actions/field/features/customer/customer_repository.dart';
 import 'package:pandora_actions/field/navigation/field_page_router.dart';
 import 'package:pandora_actions/field/navigation/field_routes.dart';
+import 'package:pandora_actions/field/pages/field_customer_list_page.dart';
+
+import '../navigation/support/field_auth_harness.dart';
 
 class _Repository implements CustomerRepository {
   static const view = CustomerView(
@@ -32,6 +37,43 @@ class _Repository implements CustomerRepository {
 }
 
 void main() {
+  testWidgets('客户入口与五栏保持', (tester) async {
+    final runtime = await FieldAuthHarness.signedInRuntime();
+    addTearDown(runtime.dispose);
+    await tester.pumpWidget(
+      RuntimeScope(
+        handle: runtime,
+        child: FieldApp(customerRepositoryFactory: (_) => _Repository()),
+      ),
+    );
+    await pumpFrames(tester);
+    final nav = find.byType(NavigationBar);
+    final original = tester.widget<NavigationBar>(nav);
+    final labels = original.destinations
+        .cast<NavigationDestination>()
+        .map((destination) => destination.label)
+        .toList();
+    expect(labels, hasLength(5));
+    await tester.tap(find.text('我的').hitTestable().first);
+    await pumpFrames(tester);
+    final profileIndex = tester.widget<NavigationBar>(nav).selectedIndex;
+    await tester.ensureVisible(find.text('客户'));
+    await tester.tap(find.text('客户').hitTestable());
+    await pumpFrames(tester);
+    expect(find.byType(FieldCustomerListPage), findsOneWidget);
+    expect(find.text(_Repository.view.name), findsOneWidget);
+    await tester.tap(find.byTooltip('返回上一页'));
+    await pumpFrames(tester);
+    final restored = tester.widget<NavigationBar>(nav);
+    expect(restored.selectedIndex, profileIndex);
+    expect(
+      restored.destinations.cast<NavigationDestination>().map(
+        (destination) => destination.label,
+      ),
+      labels,
+    );
+  });
+
   testWidgets('customer detail returns to the same directory search or task', (
     tester,
   ) async {
