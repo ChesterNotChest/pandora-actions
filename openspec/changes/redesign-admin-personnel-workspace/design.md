@@ -45,8 +45,12 @@ BackendPersonnelRepository 映射到 GET /api/users 的 realName/username/phone�
 
 扩展 `personnel_membership_flow_test.dart` 与 `organization/admin_membership_router_flow_test.dart`：三种返回路径后再点同一个、不同员工；无权限、人事确认及一次性凭据照旧。新增 `personnel_table_query_test.dart` 测静态筛选/排序指纹和组合驻留，`personnel_inline_edit_test.dart` 测原位输入、边界、草稿切人和上方动作；`UserTest/UserTableQueryMysqlTest.java` 测实际 count/分页/白名单，复用原 LiteralKeywordMysqlTest 不削弱原搜索测试。
 
+### D5. 用户追加：准备完成前隐藏导航
+
+用户本轮明确追加：显示“正在准备工作区”时，左侧栏目也不得提前显示。将既有 preparation gate 同时置于 ShellRoute 外层，只在同一 preparation.isReady 后构建外壳；原页面 gate 保留业务构建边界。失败和重试完成前保持栏目不可见；未知深链同样门控。复用现有准备状态、重试和路由，不改变字体资源、下载队列、启动配置或后端。
+
 ## Risks / Trade-offs
 
 - 本工作有必要的窄后端查询改动，不能用 UI 排序当前页完成全局排序需求。
 - 合同 B 只在本两栏改版后叠加 ADDED 要求，不复制或覆盖本 change 的 MODIFIED 大块；两个 change 实施合入顺序固定。
-- 浏览器真实返回需在 Web 路由环境复验，Widget 测试和截图各负责交互行为及视觉可达性。
+- 浏览器真实返回由独立 personnel_browser_history_app.dart 测试入口和 personnel_browser_history_test.py 在原生 Chrome 验证；production bindings/GoRouter 复用生产实现，只有仓储使用合成夹具，入口不接入生产构建。Widget 测试和截图继续负责交互行为及视觉可达性。

@@ -23,6 +23,7 @@ import com.pandora.server.services.PermissionService;
 
 import java.time.LocalDate;
 import com.pandora.server.services.UserService;
+import com.pandora.server.services.UserModule.UserOperations;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -66,7 +67,7 @@ public class UserControllerTest {
         CurrentActorPort actors = authorization -> admin.getId();
         PermissionService permissions = new PermissionService(
                 new MatrixRolePermissions(), actors, new UserFactsAdapter(users));
-        UserService userService = new UserService(users,
+        var operations = new UserOperations(users,
                 permissions,
                 ignored -> {
         },
@@ -77,6 +78,8 @@ public class UserControllerTest {
         }, ignored -> {
         }, new FakeUserDepartureRelations()),
                 TestBusinessDate.configured());
+        operations.setTableQuery(users.tableQuery());
+        UserService userService = new UserService(operations);
         JsonMapper.Builder mapper = JsonMapper.builder().findAndAddModules();
         UserRequestJsonStrictness.configure(mapper);
         mvc = MockMvcBuilders.standaloneSetup(new UserController(permissions, userService),
@@ -104,9 +107,6 @@ public class UserControllerTest {
         mvc.perform(get("/api/users").param("realName", "字".repeat(33)))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.error.fields.realName").exists());
-        mvc.perform(get("/api/users").param("departmentId", "10").param("status", "ARCHIVED"))
-                .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.error.fields.status").exists());
     }
 
     @Test

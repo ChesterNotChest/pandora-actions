@@ -41,7 +41,7 @@ typedef PersonnelContractsPaneBuilder = Widget Function(
 /// - `viewer` 为会话提供的操作者职位事实（来自 `core/auth`，尚未发布）；
 ///   未注入即视为身份未知 → 不提供任何写动作入口，读取失败如实呈现。
 ///
-/// 详情以页内浮层呈现，不新增路由（`frontend--admin-shell` 的规格路由清单只含 `/personnel`）。
+/// 详情以右侧常驻窗格呈现，不新增路由（`frontend--admin-shell` 的规格路由清单只含 `/personnel`）。
 class AdminPersonnelPage extends StatefulWidget {
   const AdminPersonnelPage({
     super.key,
@@ -78,7 +78,8 @@ class AdminPersonnelPage extends StatefulWidget {
   State<AdminPersonnelPage> createState() => _AdminPersonnelPageState();
 }
 
-class _AdminPersonnelPageState extends State<AdminPersonnelPage> {
+class _AdminPersonnelPageState extends State<AdminPersonnelPage>
+    with RouteAware {
   /// 低于该可用高度时，页头与列表改为整页纵向滚动，避免页头把列表和
   /// 分页页脚压到不可见；1600×900 等常规桌面高度不会触发。
   static const double _compactHeightBreakpoint = 480;
@@ -95,6 +96,7 @@ class _AdminPersonnelPageState extends State<AdminPersonnelPage> {
       GlobalKey<PersonnelDetailPaneState>();
   bool _reportedAdmissionDenied = false;
   PersonnelLeaveGuard? _leaveGuard;
+  PageRoute<dynamic>? _observedRoute;
   String? _keywordError;
 
   PersonnelAccess get _access => PersonnelAccess.forOperator(
@@ -142,6 +144,8 @@ class _AdminPersonnelPageState extends State<AdminPersonnelPage> {
     super.didChangeDependencies();
     final guard = PersonnelLeaveScope.maybeOf(context);
     if (_leaveGuard != guard) {
+      _leaveGuard?.routeObserver.unsubscribe(this);
+      _observedRoute = null;
       _leaveGuard?.unregister(this);
       _leaveGuard = guard;
       if (guard != null) {
@@ -158,10 +162,22 @@ class _AdminPersonnelPageState extends State<AdminPersonnelPage> {
         () => _detailKey.currentState?.mayLeave() ?? Future.value(true),
       );
     }
+    final route = ModalRoute.of(context);
+    if (guard != null && route is PageRoute && route != _observedRoute) {
+      guard.routeObserver.unsubscribe(this);
+      _observedRoute = route;
+      guard.routeObserver.subscribe(this, route);
+    }
+  }
+
+  @override
+  void didPopNext() {
+    unawaited(_detailKey.currentState?.onRouteReturned() ?? Future.value());
   }
 
   @override
   void dispose() {
+    _leaveGuard?.routeObserver.unsubscribe(this);
     _leaveGuard?.unregister(this);
     _controller.removeListener(_handleControllerChanged);
     _controller.setVisible(false);

@@ -196,7 +196,15 @@ public class UserSearchSqliteTest {
         entityManager.flush();
         var department = new UserDtos.TableQuery(null, null, null, null, null, null, null, 10, null, false);
         assertEquals(1, actualService.list(admin, 0, 20, null, "alpha", department).total());
-        assertEquals(2, actualService.list(admin, 0, 20, "ALL", "alpha", department).total());
+        assertEquals(1, actualService.list(admin, 0, 20, "ALL", "alpha", department).total());
+        assertEquals(0, actualService.list(admin, 0, 20, "DISABLED", "alpha", department).total());
+        assertEquals(1, actualService.listOrganizationMembers(admin, 0, 20, 10, null, false, "alpha").total());
+        var root = user("alpha-root", "管理员", "13844444444");
+        root.setPosition(Position.ADMIN);
+        users.save(root);
+        entityManager.flush();
+        assertEquals(4, actualService.list(admin, 0, 20, "ALL", "alpha").total());
+        assertEquals(2, actualService.listOrganizationMembers(admin, 0, 20, null, null, false, "alpha").total());
     }
 
     @Test

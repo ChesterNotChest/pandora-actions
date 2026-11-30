@@ -4,6 +4,7 @@ import 'personnel_models.dart';
 
 /// Shared by the personnel route and its active page, including browser exits.
 class PersonnelLeaveGuard {
+  final routeObserver = RouteObserver<PageRoute<dynamic>>();
   Object? _owner;
   Future<bool> Function()? _confirm;
   PersonnelQuery? query;

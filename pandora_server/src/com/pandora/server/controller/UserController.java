@@ -65,9 +65,8 @@ public class UserController {
             @RequestParam(required = false) Integer teamId,
             @RequestParam(defaultValue = "false") boolean pool) {
         if (departmentId != null || teamId != null || pool) {
-            return ApiResponse.ok(userService.list(permissions.currentActor(token), page, size, status, keyword,
-                    new UserDtos.TableQuery(null, null, null, null, null, null, null,
-                            departmentId, teamId, pool)));
+            return ApiResponse.ok(userService.listOrganizationMembers(
+                    permissions.currentActor(token), page, size, departmentId, teamId, pool, keyword));
         }
         return ApiResponse.ok(userService.list(
                 permissions.currentActor(token), page, size, status, keyword));

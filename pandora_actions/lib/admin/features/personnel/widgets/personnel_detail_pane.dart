@@ -61,6 +61,7 @@ class PersonnelDetailPaneState extends State<PersonnelDetailPane> {
   bool _confirmingLeave = false;
   bool _reportedAdmissionDenied = false;
   PersonnelAffiliationController? _affiliation;
+  bool _refreshOnOrganizationReturn = false;
 
   @override
   void initState() {
@@ -73,6 +74,19 @@ class PersonnelDetailPaneState extends State<PersonnelDetailPane> {
       _affiliation!.addListener(_handleAffiliationChanged);
       unawaited(_affiliation!.load(widget.userId));
     }
+  }
+
+  Future<void> onRouteReturned() async {
+    if (!_refreshOnOrganizationReturn) return;
+    _refreshOnOrganizationReturn = false;
+    await _refreshAfterOrganization();
+  }
+
+  Future<void> _refreshAfterOrganization() async {
+    await _controller.retry();
+    if (!mounted) return;
+    await _affiliation?.retry();
+    if (mounted) await widget.onChanged();
   }
 
   @override
@@ -144,15 +158,22 @@ class PersonnelDetailPaneState extends State<PersonnelDetailPane> {
   }) async {
     final handler = widget.onOpenOrganization;
     if (handler == null || _busy || !await mayLeave() || !mounted) return;
+    _refreshOnOrganizationReturn = true;
     await handler(
       userId: widget.userId,
       departmentId: departmentId,
       teamId: teamId,
     );
+    // GoRouter applies a push asynchronously; inspect visibility after that frame.
+    await WidgetsBinding.instance.endOfFrame;
     if (!mounted) return;
-    await _controller.retry();
-    await _affiliation?.retry();
-    await widget.onChanged();
+    // Test/embedded callbacks may complete without covering this route.
+    // Production navigation completes immediately; refresh when it is current again.
+    if (_refreshOnOrganizationReturn &&
+        (ModalRoute.isCurrentOf(context) ?? true)) {
+      _refreshOnOrganizationReturn = false;
+      await _refreshAfterOrganization();
+    }
   }
 
   void _disposeForm() {

@@ -121,8 +121,15 @@ class AdminRoutes {
       routes: <RouteBase>[
         GoRoute(path: login, builder: (context, state) => buildLogin(context)),
         ShellRoute(
-          builder: (context, state, child) =>
-              AdminShell(location: state.uri.path, child: child),
+          observers: [personnelLeaveGuard.routeObserver],
+          builder: (context, state, child) => ColoredBox(
+            color: Theme.of(context).colorScheme.surface,
+            child: AdminWorkspacePreparationGate(
+              preparation: preparation,
+              childBuilder: () =>
+                  AdminShell(location: state.uri.path, child: child),
+            ),
+          ),
           routes: <RouteBase>[
             for (final path in businessPaths)
               GoRoute(
@@ -147,9 +154,12 @@ class AdminRoutes {
         ),
       ],
       errorBuilder: (context, state) => guard.allowsWorkspace
-          ? AdminShell(
-              location: state.uri.path,
-              child: NotFoundPage(location: state.uri.toString()),
+          ? AdminWorkspacePreparationGate(
+              preparation: preparation,
+              childBuilder: () => AdminShell(
+                location: state.uri.path,
+                child: NotFoundPage(location: state.uri.toString()),
+              ),
             )
           : buildLogin(context),
     );

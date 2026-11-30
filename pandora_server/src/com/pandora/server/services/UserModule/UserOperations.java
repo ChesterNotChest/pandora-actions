@@ -35,7 +35,6 @@ import com.pandora.server.services.RolePermissionModule.PermissionEvaluator.Reso
 import com.pandora.server.services.RolePermissionModule.PermissionEvaluator.UserFact;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
-import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Component;
 import org.springframework.beans.factory.annotation.Autowired;
 
@@ -194,7 +193,7 @@ public class UserOperations {
      *
      * <p>关键词在姓名、登录名、电话三个字段之间 OR；与状态、查看权限、逻辑删除
      * 条件 AND。关键词先 trim，缺省/空白不限制内容；{@code %}/{@code _} 由
-     * {@link #escapeLike(String)} 转成字面量，不进入正则或通配符语义。
+     * {@link UserTableQuery} 转成字面量，不进入正则或通配符语义。
      *
      * <p>列表只取摘要投影 {@link UserListRow}，不把完整用户实体载入持久化上下文。
      *
@@ -207,30 +206,18 @@ public class UserOperations {
      */
     public PageResult<UserDtos.Summary> list(UserFact actor, int page, int size,
                                              String status, String keyword) {
-        if (tableQuery != null) {
-            return list(actor, page, size, status, keyword,
-                    new UserDtos.TableQuery(null, null, null, null, null, null, null, null, null, false));
-        }
-        StatusFilter filter = parseStatusFilter(status);
-        // 集合读取用与详情同一个资源准则；矩阵里 user 的 view 是「完全放行」，
-        // 但判定仍走矩阵，不在代码里写死「所有人都能看」。
-        permissions.require(actor, PermissionOperation.view, PermissionResource.user,
-                ResourceFacts.ownedBy(actor));
-        String content = keyword == null ? "" : keyword.trim();
-        PageRequest request = PageRequest.of(
-                Math.max(page, 0),
-                Math.min(Math.max(size, 1), MAX_PAGE_SIZE),
-                // 排序以主键兜底：同一职位的人很多，只按职位排会让跨页顺序漂移。
-                Sort.by(Sort.Direction.ASC, "id"));
-        Page<UserListRow> found = userRepository.findByStatusFilterAndKeyword(
-                filter.allStatuses(), filter.status(), escapeLike(content), request);
-        return PageResult.of(found.getContent().stream().map(UserOperations::toSummary).toList(),
-                request.getPageNumber(), request.getPageSize(), found.getTotalElements());
+        return list(actor, page, size, status, keyword,
+                new UserDtos.TableQuery(null, null, null, null, null, null, null, null, null, false));
     }
 
     /** Validates the public table query before constructing any database predicates. */
     public PageResult<UserDtos.Summary> list(UserFact actor, int page, int size, String status,
                                              String keyword, UserDtos.TableQuery input) {
+        return listTable(actor, page, size, status, keyword, input, false);
+    }
+
+    private PageResult<UserDtos.Summary> listTable(UserFact actor, int page, int size, String status,
+            String keyword, UserDtos.TableQuery input, boolean organizationMembers) {
         permissions.require(actor, PermissionOperation.view, PermissionResource.user,
                 ResourceFacts.ownedBy(actor));
         if (input.departmentId() != null && input.departmentId() <= 0)
@@ -279,7 +266,8 @@ public class UserOperations {
                 positions, statuses, sort, "DESC".equals(direction),
                 input.departmentId(), input.teamId(), input.pool());
         PageRequest request = PageRequest.of(Math.max(page, 0), Math.min(Math.max(size, 1), MAX_PAGE_SIZE));
-        Page<UserListRow> found = tableQuery.find(filter, request);
+        Page<UserListRow> found = organizationMembers
+                ? tableQuery.findOrganizationMembers(filter, request) : tableQuery.find(filter, request);
         return PageResult.of(found.getContent().stream().map(UserOperations::toSummary).toList(),
                 request.getPageNumber(), request.getPageSize(), found.getTotalElements());
     }
@@ -292,17 +280,8 @@ public class UserOperations {
     }
     public PageResult<UserDtos.Summary> listOrganizationMembers(UserFact actor, int page, int size,
             Integer departmentId, Integer teamId, boolean pool, String keyword) {
-        if (tableQuery != null) {
-            return list(actor, page, size, null, keyword,
-                    new UserDtos.TableQuery(null, null, null, null, null, null, null, departmentId, teamId, pool));
-        }
-        permissions.require(actor, PermissionOperation.view, PermissionResource.user, ResourceFacts.ownedBy(actor));
-        if(departmentId!=null && departmentId<=0) throw BusinessException.invalid("departmentId","必须为正数");
-        if(teamId!=null && teamId<=0) throw BusinessException.invalid("teamId","必须为正数");
-        if(pool && (departmentId!=null || teamId!=null)) throw BusinessException.invalid("pool","员工池不能同时筛选组织");
-        var request=PageRequest.of(Math.max(page,0),Math.min(Math.max(size,1),MAX_PAGE_SIZE),Sort.by("id"));
-        var found=userRepository.findOrganizationMembers(departmentId,teamId,pool,escapeLike(keyword==null?"":keyword.trim()),request);
-        return PageResult.of(found.getContent().stream().map(UserOperations::toSummary).toList(),request.getPageNumber(),request.getPageSize(),found.getTotalElements());
+        return listTable(actor, page, size, null, keyword,
+                new UserDtos.TableQuery(null, null, null, null, null, null, null, departmentId, teamId, pool), true);
     }
 
     /**
@@ -647,18 +626,6 @@ public class UserOperations {
         }
         return userRepository.findById(userId)
                 .orElseThrow(() -> ApiErrors.notFound("目标用户不存在"));
-    }
-
-    /**
-     * 把关键词中的 LIKE 元字符转成字面量。
-     *
-     * <p>查询固定使用 {@code escape '!'}。先转义转义符本身，再转义 {@code %} 与
-     * {@code _}，避免二次替换把刚加上的转义符再转一遍。关键词不含这些字符时原样返回。
-     */
-    private static String escapeLike(String keyword) {
-        return keyword.replace("!", "!!")
-                .replace("%", "!%")
-                .replace("_", "!_");
     }
 
     /**

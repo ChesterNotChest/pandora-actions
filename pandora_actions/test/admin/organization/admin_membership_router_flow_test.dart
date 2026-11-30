@@ -1,5 +1,6 @@
 import 'package:pandora_actions/admin/features/personnel/widgets/personnel_detail_pane.dart';
 import 'package:flutter/material.dart';
+import 'package:pandora_actions/admin/loading/admin_font_manifest_bootstrap.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pandora_actions/admin/admin_app.dart';
 import 'package:pandora_actions/admin/features/audit/audit_repository.dart';
@@ -20,37 +21,9 @@ import 'organization_test_support.dart';
 /// 真实 production bindings + GoRouter 的跨页闭环：
 /// 人员详情 -> 组织页（弹层不得挡住目的页）-> 明确返回 -> 原人员详情刷新。
 void main() {
-  OrganizationOverview routerOverview() {
-    const member = OrgPerson(
-      id: 'u-1',
-      name: '张三',
-      position: OrgPosition.employee,
-      departmentId: 'd1',
-      teamId: 't1',
-    );
-    const team = OrgTeam(
-      id: 't1',
-      name: 'A 组',
-      departmentId: 'd1',
-      leader: personLead1,
-      members: <OrgPerson>[member],
-    );
-    const department = OrgDepartment(
-      id: 'd1',
-      name: '研发部',
-      leader: personDeptHead,
-      teams: <OrgTeam>[team],
-      members: <OrgPerson>[personDeptHead, personLead1, member],
-    );
-    return const OrganizationOverview(
-      viewer: adminViewer,
-      snapshot: OrganizationSnapshot(
-        departments: <OrgDepartment>[department],
-        directory: <OrgPerson>[personDeptHead, personLead1, member],
-      ),
-    );
-  }
-
+  setUpAll(() async {
+    await AdminPageBindings.loadAllBusinessCode();
+  });
   testWidgets('组织人员上下文双向刷新', (tester) async {
     tester.view.physicalSize = const Size(1400, 900);
     tester.view.devicePixelRatio = 1;
@@ -73,7 +46,7 @@ void main() {
     );
 
     await tester.pumpWidget(
-      AdminApp(
+      _routerApp(
         session: admittedSession(),
         dependencies: dependencies,
         bindings: AdminPageBindings.production,
@@ -159,7 +132,7 @@ void main() {
       audit: const UnavailableAdminAuditRepository(),
     );
     await tester.pumpWidget(
-      AdminApp(
+      _routerApp(
         session: admittedSession(),
         dependencies: dependencies,
         bindings: AdminPageBindings.production,
@@ -179,10 +152,8 @@ void main() {
     expect(personnel.calls, contains('load(u-1)'));
   });
 
-  for (final returnBySidebar in [true, false]) {
-    testWidgets('组织返回后可再次选择同人和不同人：${returnBySidebar ? '侧栏' : '系统返回'}', (
-      tester,
-    ) async {
+  for (final returnPath in ['侧栏', '系统返回']) {
+    testWidgets('组织返回后可再次选择同人和不同人：$returnPath', (tester) async {
       tester.view.physicalSize = const Size(1400, 900);
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.reset);
@@ -201,7 +172,7 @@ void main() {
         audit: const UnavailableAdminAuditRepository(),
       );
       await tester.pumpWidget(
-        AdminApp(
+        _routerApp(
           session: admittedSession(),
           dependencies: dependencies,
           bindings: AdminPageBindings.production,
@@ -219,7 +190,7 @@ void main() {
       await tester.tap(link);
       await tester.pumpAndSettle();
       expect(find.byKey(OrganizationKeys.tree), findsOneWidget);
-      if (returnBySidebar) {
+      if (returnPath == '侧栏') {
         await tester.tap(find.byKey(const Key('admin-nav-personnel')));
       } else {
         await tester.binding.handlePopRoute();
@@ -267,7 +238,7 @@ void main() {
       audit: const UnavailableAdminAuditRepository(),
     );
     await tester.pumpWidget(
-      AdminApp(
+      _routerApp(
         session: admittedSession(),
         dependencies: dependencies,
         bindings: AdminPageBindings.production,
@@ -311,7 +282,7 @@ void main() {
     );
     final session = admittedSession();
     await tester.pumpWidget(
-      AdminApp(
+      _routerApp(
         session: session,
         dependencies: dependencies,
         bindings: AdminPageBindings.production,
@@ -343,4 +314,51 @@ void main() {
 
     expect(organization.loadCount, 2, reason: '同一用户职位变化必须形成新页面代际');
   });
+}
+
+AdminApp _routerApp({
+  required AdminSessionPort session,
+  required AdminPageDependencies dependencies,
+  required AdminPageBindings bindings,
+  required String initialLocation,
+}) {
+  return AdminApp(
+    session: session,
+    dependencies: dependencies,
+    bindings: bindings,
+    initialLocation: initialLocation,
+    fontManifestLoader: () async => primaryOnlyAdminWebFontManifest(),
+    preparation: FakeAdminWorkspacePreparation(),
+  );
+}
+
+OrganizationOverview routerOverview() {
+  const member = OrgPerson(
+    id: 'u-1',
+    name: '张三',
+    position: OrgPosition.employee,
+    departmentId: 'd1',
+    teamId: 't1',
+  );
+  const team = OrgTeam(
+    id: 't1',
+    name: 'A 组',
+    departmentId: 'd1',
+    leader: personLead1,
+    members: <OrgPerson>[member],
+  );
+  const department = OrgDepartment(
+    id: 'd1',
+    name: '研发部',
+    leader: personDeptHead,
+    teams: <OrgTeam>[team],
+    members: <OrgPerson>[personDeptHead, personLead1, member],
+  );
+  return const OrganizationOverview(
+    viewer: adminViewer,
+    snapshot: OrganizationSnapshot(
+      departments: <OrgDepartment>[department],
+      directory: <OrgPerson>[personDeptHead, personLead1, member],
+    ),
+  );
 }

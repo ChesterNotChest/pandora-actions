@@ -169,8 +169,9 @@
   - [x] pandora_actions/test/admin/organization/admin_membership_router_flow_test.dart::组织人员上下文双向刷新
   - [x] pandora_actions/test/admin/organization/admin_membership_router_flow_test.dart::组织返回后可再次选择同人和不同人：侧栏
   - [x] pandora_actions/test/admin/organization/admin_membership_router_flow_test.dart::组织返回后可再次选择同人和不同人：系统返回
-  - [ ] pandora_actions/test/admin/organization/admin_membership_router_flow_test.dart::真实浏览器历史返回（待验证）
+  - [x] pandora_actions/test/admin/organization/personnel_browser_history_test.py::native_history_returns
 - Assertion scope: 输入：从某员工详情进入组织页，分别用返回按钮、侧栏或浏览器返回，再点原员工和另一员工。断言：均正确显示相应右栏；不遗留浮层、防重标记或旧响应。
+- Coverage note: 原生浏览器脚本构建 personnel_browser_history_app.dart 测试入口，注入合成仓储但使用 production bindings/GoRouter；以浏览器后退、前进及真实界面事件验证刷新、查询驻留与切人。该入口不被生产引用。
 
 #### Scenario: 窄视口键盘与凭据保持
 - Test/check:
@@ -193,3 +194,18 @@
   - [x] pandora_actions/test/admin/personnel/personnel_inline_edit_test.dart::搜索超限时显示错误并保持已生效查询
   - [x] pandora_actions/test/admin/personnel/personnel_table_query_test.dart::多列筛选组合保留，超限输入不请求
 - Assertion scope: 输入：分别输入搜索129、姓名33、登录名65、电话33码点并提交。断言：各字段旁提示上限，查询API调用次数不增加，已生效其它列过滤不清除。
+
+## frontend--admin-shell（用户本轮明确追加）
+
+### Requirement: 工作区准备完成前隐藏左侧栏目
+
+#### Scenario: 准备期间与完成后的栏目可见性
+- Test/check:
+  - [x] pandora_actions/test/admin/loading/admin_workspace_gate_test.dart::businessBuilderNotCalledBeforeReady
+- Assertion scope: 准备完成前无 AdminNavRail、无导航项和业务内容；完成后导航与原目标人员页同时出现。
+
+#### Scenario: 失败重试与未知深链
+- Test/check:
+  - [x] pandora_actions/test/admin/loading/admin_workspace_gate_test.dart::failureShowsRetryAndResumes
+  - [x] pandora_actions/test/admin/loading/admin_workspace_gate_test.dart::unknownRouteHidesNavigationUntilReady
+- Assertion scope: 失败时栏目隐藏而重试可操作；重试完成后显示栏目；未知深链准备期间同样无栏目，完成后显示未找到并保留路径。

@@ -21,6 +21,7 @@
 ### Modified Capabilities
 - `frontend--admin-personnel`：两栏、顶层常驻行、表头筛选排序、原位编辑、返回刷新。
 - `backend--user`：人员表格查询的列筛选和稳定排序参数。
+- `frontend--admin-shell`：按用户本轮追加要求，准备完成前隐藏左侧栏目，完成后与工作区一起显示。
 
 ## Impact
 

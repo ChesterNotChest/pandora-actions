@@ -20,9 +20,13 @@
 
 ## 4. 路由与回归
 
-- [ ] 4.1 调整 admin_page_bindings 的组织导航，不让跨路由Future持详情锁；真实production bindings覆盖显式返回、侧栏返回、浏览器历史返回后再点同人/异人，扩展 admin_membership_router_flow_test。
+- [x] 4.1 调整 admin_page_bindings 的组织导航，不让跨路由Future持详情锁；真实production bindings覆盖显式返回、侧栏返回、浏览器历史返回后再点同人/异人，扩展 admin_membership_router_flow_test，并以 personnel_browser_history_test.py 运行原生浏览器返回验收。
 - [x] 4.2 实现双栏最小宽度与各自滚动，实际1200/960/800宽及2倍字级检查顶部操作、键盘与根用户行；验证 frontend--admin-personnel / 详情选择与跳转生命周期分离 / 窄视口键盘与凭据保持。
-- [ ] 4.3 运行现有人员字段/重复身份证/新建/离职复职/密码重置及组织维护测试，保留已有权限断言；核对本change全部test-plan映射后勾选，并交付Flutter界面截图。
+- [x] 4.3 运行现有人员字段/重复身份证/新建/离职复职/密码重置及组织维护测试，保留已有权限断言；核对本change全部test-plan映射后勾选，并交付Flutter界面截图。
+
+## 5. 用户本轮追加：准备时隐藏左侧栏目
+
+- [x] 5.1 复用 preparation 状态门控整个管理外壳，完成前不构建导航；覆盖成功、失败重试和未知深链，完成后保留目标，运行 admin_workspace_gate_test。
 
 ## Workflow follow-up
 

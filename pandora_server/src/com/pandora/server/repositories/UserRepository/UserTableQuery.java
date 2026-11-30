@@ -39,6 +39,14 @@ public class UserTableQuery {
     }
 
     public Page<UserListRow> find(Filter filter, Pageable page) {
+        return find(filter, page, false);
+    }
+
+    public Page<UserListRow> findOrganizationMembers(Filter filter, Pageable page) {
+        return find(filter, page, true);
+    }
+
+    private Page<UserListRow> find(Filter filter, Pageable page, boolean organizationMembers) {
         CriteriaBuilder cb = entityManager.getCriteriaBuilder();
         CriteriaQuery<UserListRow> query = cb.createQuery(UserListRow.class);
         Root<User> user = query.from(User.class);
@@ -65,7 +73,7 @@ public class UserTableQuery {
         query.select(cb.construct(UserListRow.class, user.get("id"), user.get("username"),
                 user.get("realName"), user.get("position"), user.get("phone"), user.get("mbti"),
                 user.get("status"), user.get("avatarObjectKey"), departmentId, teamId));
-        query.where(predicates(cb, query, user, filter));
+        query.where(predicates(cb, query, user, filter, organizationMembers));
         Expression<?> order = orderExpression(cb, user, filter.sortBy());
         var primary = filter.descending() ? cb.desc(order) : cb.asc(order);
         if ("userId".equals(filter.sortBy())) query.orderBy(primary);
@@ -73,7 +81,7 @@ public class UserTableQuery {
 
         CriteriaQuery<Long> count = cb.createQuery(Long.class);
         Root<User> counted = count.from(User.class);
-        count.select(cb.count(counted)).where(predicates(cb, count, counted, filter));
+        count.select(cb.count(counted)).where(predicates(cb, count, counted, filter, organizationMembers));
         long total = entityManager.createQuery(count).getSingleResult();
         List<UserListRow> rows = entityManager.createQuery(query)
                 .setFirstResult(Math.toIntExact(page.getOffset())).setMaxResults(page.getPageSize())
@@ -81,7 +89,8 @@ public class UserTableQuery {
         return new PageImpl<>(rows, page, total);
     }
 
-    private static Predicate[] predicates(CriteriaBuilder cb, CriteriaQuery<?> query, Root<User> user, Filter filter) {
+    private static Predicate[] predicates(CriteriaBuilder cb, CriteriaQuery<?> query, Root<User> user,
+                                           Filter filter, boolean organizationMembers) {
         List<Predicate> result = new ArrayList<>();
         if (!filter.statuses().isEmpty()) result.add(user.get("status").in(filter.statuses()));
         if (!filter.positions().isEmpty()) result.add(user.get("position").in(filter.positions()));
@@ -90,7 +99,10 @@ public class UserTableQuery {
         if (!filter.realName().isEmpty()) result.add(contains(cb, user, "realName", filter.realName()));
         if (!filter.username().isEmpty()) result.add(contains(cb, user, "username", filter.username()));
         if (!filter.phone().isEmpty()) result.add(contains(cb, user, "phone", filter.phone()));
-        if (filter.departmentId() != null || filter.teamId() != null || filter.pool()) {
+        if (organizationMembers || filter.departmentId() != null || filter.teamId() != null || filter.pool()) {
+            // Organization members and pool candidates are current, enabled facts.
+            // ALL applies to the personnel table, never to historical membership.
+            result.add(cb.equal(user.get("status"), AccountStatus.ENABLED));
             Subquery<Integer> department = query.subquery(Integer.class);
             Root<Department> d = department.from(Department.class);
             department.select(d.get("deptId")).where(cb.equal(d.get("deptId"), user.get("departmentId")),
