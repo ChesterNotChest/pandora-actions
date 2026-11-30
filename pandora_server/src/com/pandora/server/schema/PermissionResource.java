@@ -7,5 +7,5 @@ package com.pandora.server.schema;
  * 操作审计资源，只配置 {@code view}，不配置写入口。
  */
 public enum PermissionResource {
-    user, task, dept, team, jrnl, airp, goal, audt
+    user, task, dept, team, jrnl, airp, goal, audt, cust, memb
 }

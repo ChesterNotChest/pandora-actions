@@ -7,6 +7,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.context.ActiveProfiles;
 import com.pandora.server.services.shared.OrganizationSchemaReadiness;
 import com.pandora.server.services.shared.TargetSchemaContractValidator;
 import java.net.URI;
@@ -27,6 +28,7 @@ import static org.junit.jupiter.api.Assertions.*;
     "spring.jpa.hibernate.ddl-auto=none", "pandora.bootstrap-admin.username=",
     "pandora.bootstrap-admin.password="
 })
+@ActiveProfiles("test")
 public class TaskCloseContractTest {
     /** 本用例只读取 Springdoc 契约；SQLite 不具备 MySQL information_schema，
      *  启动级 schema 校验由真实 MySQL 的 TargetSchemaContractTest 覆盖，不在契约导出用例里伪造。 */

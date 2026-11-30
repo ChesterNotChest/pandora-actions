@@ -205,6 +205,36 @@ public class TaskInitialTagSqliteTest {
 
     @TestConfiguration(proxyBeanMethods = false)
     static class Beans {
+        @Bean AdminAuditRecorder adminAuditRecorder() { return AdminAuditRecorder.NOOP; }
+        @Bean com.pandora.server.services.NotificationModule.OrganizationFactCorrection factCorrection() {
+            return mock(com.pandora.server.services.NotificationModule.OrganizationFactCorrection.class);
+        }
+        @Bean com.pandora.server.repositories.shared.PersistenceContextRepository persistenceContext(jakarta.persistence.EntityManager em) {
+            return new com.pandora.server.repositories.shared.PersistenceContextRepository(em);
+        }
+        @Bean com.pandora.server.services.TaskModule.TaskHandoverOperations taskHandoverOperations() {
+            return mock(com.pandora.server.services.TaskModule.TaskHandoverOperations.class);
+        }
+
+        @Bean
+        com.pandora.server.services.UserModule.UserLifecycleLockPort userLifecycleLock() {
+            return ignored -> { };
+        }
+
+        @Bean
+        FakeTaskOrganizationFacts taskOrganizationFacts() {
+            return new FakeTaskOrganizationFacts()
+                    .person(1L, com.pandora.server.schema.Role.FOUNDER, true, null, null)
+                    .person(3L, com.pandora.server.schema.Role.DEPARTMENT_HEAD, true, 10, null)
+                    .person(EMPLOYEE, com.pandora.server.schema.Role.EMPLOYEE, true, 10, null)
+                    .department(10, 3L, true);
+        }
+
+        @Bean
+        OrganizationHierarchy organizationHierarchy(FakeTaskOrganizationFacts facts) {
+            return new OrganizationHierarchy(facts);
+        }
+
         @Bean
         @Primary
         TagRepository failingTagRepository(EntityManager em) {
@@ -226,15 +256,10 @@ public class TaskInitialTagSqliteTest {
         @Bean
         TaskService taskService(TaskRepository tasks, TagRepository tags,
                                 TagTargetRepository tagTargets,
-                                TaskWriteDepartmentLock writeLock) {
+                                TaskWriteDepartmentLock writeLock, FakeTaskOrganizationFacts facts,
+                                OrganizationHierarchy hierarchy) {
             TaskPermission permission = mock(TaskPermission.class);
             when(permission.canCreate(EMPLOYEE)).thenReturn(true);
-            FakeTaskOrganizationFacts facts = new FakeTaskOrganizationFacts()
-                    .person(1L, com.pandora.server.schema.Role.FOUNDER, true, null, null)
-                    .person(3L, com.pandora.server.schema.Role.DEPARTMENT_HEAD, true, 10, null)
-                    .person(EMPLOYEE, com.pandora.server.schema.Role.EMPLOYEE, true, 10, null)
-                    .department(10, 3L, true);
-            OrganizationHierarchy hierarchy = new OrganizationHierarchy(facts);
             return new TaskService(new com.pandora.server.services.TaskModule.TaskOperations(
                     tasks,
                     permission,

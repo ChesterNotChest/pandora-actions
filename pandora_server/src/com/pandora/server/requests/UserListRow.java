@@ -13,11 +13,11 @@ public record UserListRow(
         String phone,
         String mbti,
         AccountStatus status,
-        String avatarPath,
+        String avatarObjectKey,
         Integer departmentId,
         Integer teamId
 ) {
-    public UserListRow(Long id,String username,String realName,Position position,String phone,String mbti,AccountStatus status,String avatarPath) {this(id,username,realName,position,phone,mbti,status,avatarPath,null,null);}
+    public UserListRow(Long id,String username,String realName,Position position,String phone,String mbti,AccountStatus status,String avatarObjectKey) {this(id,username,realName,position,phone,mbti,status,avatarObjectKey,null,null);}
     public static UserListRow of(User value) {
         return new UserListRow(
                 value.getId(),
@@ -27,6 +27,6 @@ public record UserListRow(
                 value.getPhone(),
                 value.getMbti(),
                 value.getStatus(),
-                value.getAvatarPath(), value.isActive()?value.getDepartmentId():null, value.isActive()?value.getTeamId():null);
+                value.getAvatarObjectKey(), value.isActive()?value.getDepartmentId():null, value.isActive()?value.getTeamId():null);
     }
 }

@@ -508,23 +508,26 @@ Spec: [spec.md](spec.md)
 #### Scenario: 停用团队只清理团队层
 
 - Test/check:
-  - [x] pandora_server/src/com/pandora/server/tests/UserDepartmentTest/OrganizationPersonnelContractTest.java::departmentCommandsArchiveIncludesDeparted
-- Assertion scope: 部门及下属团队失效，在职和离职成员归属清空；其他部门不变，C收到已删除部门排除集合
-- Coverage note: A本地覆盖仅限上述 Assertion scope，未列明的本地断言仍待补；跨模块联合验收还需检查：全部成员（含离职人员）失去团队字段，团队负责人槽清空，仍保留部门字段；部门与任务不变，既有通知按当前审核资格刷新且不新增事件。
+  - [X] pandora_server/src/com/pandora/server/tests/UserDepartmentTest/OrganizationPersonnelContractTest.java::teamCommandsDeleteIncludesDeparted
+  - [X] pandora_server/src/com/pandora/server/tests/NotificationTest/TaskHandoverNotificationMysqlTest.java::teamDisableRefreshesHandoverReviewer
+- Assertion scope: 全部成员（含离职人员）失去团队字段，团队负责人槽清空，仍保留部门字段；部门与任务不变，既有通知按当前审核资格刷新且不新增事件
+- Coverage note: 复用既有业务场景；本行核对范围见 Assertion scope。
 
 #### Scenario: 部门任务不被团队停用归档
 
 - Test/check:
-  - [x] pandora_server/src/com/pandora/server/tests/UserDepartmentTest/OrganizationPersonnelContractTest.java::departmentCommandsArchiveIncludesDeparted
-- Assertion scope: 部门及下属团队失效，在职和离职成员归属清空；其他部门不变，C收到已删除部门排除集合
-- Coverage note: A本地覆盖仅限上述 Assertion scope，未列明的本地断言仍待补；跨模块联合验收还需检查：任务仍按正常状态与权限读取，不进入归档区，不因团队停用失去部门归属。
+  - [X] pandora_server/src/com/pandora/server/tests/UserDepartmentTest/OrganizationPersonnelContractTest.java::teamCommandsDeleteIncludesDeparted
+  - [X] pandora_server/src/com/pandora/server/tests/NotificationTest/TaskHandoverNotificationMysqlTest.java::teamDisableRefreshesHandoverReviewer
+- Assertion scope: 任务仍按正常状态与权限读取，不进入归档区，不因团队停用失去部门归属
+- Coverage note: 复用既有业务场景；本行核对范围见 Assertion scope。
 
 #### Scenario: 停用幂等且不改历史
 
 - Test/check:
-  - [x] pandora_server/src/com/pandora/server/tests/UserDepartmentTest/OrganizationPersonnelContractTest.java::archivedTargetsAreNotAssignableAndNoopDeletionDoesNotDispatch
-- Assertion scope: 重复团队/部门删除不调用C，已停用/归档组织不能再分配
-- Coverage note: A本地覆盖仅限上述 Assertion scope，未列明的本地断言仍待补；跨模块联合验收还需检查：只完成一次失效与清槽，历史关系、通知读态与处理结果不被重置。
+  - [X] pandora_server/src/com/pandora/server/tests/UserDepartmentTest/OrganizationPersonnelContractTest.java::teamCommandsDeleteIncludesDeparted
+  - [X] pandora_server/src/com/pandora/server/tests/NotificationTest/TaskHandoverNotificationMysqlTest.java::teamDisableRefreshesHandoverReviewer
+- Assertion scope: 只完成一次失效与清槽，历史关系、通知读态与处理结果不被重置
+- Coverage note: 复用既有业务场景；本行核对范围见 Assertion scope。
 
 ### Requirement: 团队负责人单一槽位
 

@@ -30,6 +30,8 @@ enum AuditAction {
   taskCreate('TASK_CREATE', '创建任务'),
   taskUpdate('TASK_UPDATE', '修改任务'),
   taskReview('TASK_REVIEW', '审核任务'),
+  taskHandoverRequest('TASK_HANDOVER_REQUEST', '申请任务交接'),
+  taskHandoverReview('TASK_HANDOVER_REVIEW', '审核任务交接'),
   taskResubmit('TASK_RESUBMIT', '重提任务'),
   taskTerminate('TASK_TERMINATE', '申请验收任务'),
   taskAssigneesReplace('TASK_ASSIGNEES_REPLACE', '替换任务关联人'),

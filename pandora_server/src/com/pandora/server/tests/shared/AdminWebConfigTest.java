@@ -68,6 +68,9 @@ public class AdminWebConfigTest {
             "console.log('mutable-v1');\n".repeat(10).getBytes(StandardCharsets.UTF_8);
     private static final byte[] PLUS_NAME_BYTES =
             "console.log('plus-name');\n".getBytes(StandardCharsets.UTF_8);
+    private static final String FONT_VERSION = "a".repeat(64);
+    private static final String CODE_VERSION = "c".repeat(64);
+    private static final String ENGINE_VERSION = "d".repeat(64);
 
     static {
         try {
@@ -96,9 +99,16 @@ public class AdminWebConfigTest {
             write("mutable.js.gz", gzip(MUTABLE_ORIGINAL));
             write("assets/fonts/NotoSansSC-VF.ttf", FONT_BYTES);
             write("assets/fonts/NotoSansSC-VF.ttf.gz", gzip(FONT_BYTES));
-            write("assets/fonts/web-" + "a".repeat(64) + "/test/v1/font.woff2", FONT_BYTES);
-            write("assets/fonts/web-" + "a".repeat(64) + "/NotoSansSC.woff2", FONT_BYTES);
+            write("assets/fonts/web-" + FONT_VERSION + "/test/v1/font.woff2", FONT_BYTES);
+            write("assets/fonts/web-" + FONT_VERSION + "/NotoSansSC.woff2", FONT_BYTES);
             write("assets/fonts/web-fake/test/v1/font.woff2", FONT_BYTES);
+            write("code/" + CODE_VERSION + "/main.dart.js", SCRIPT_BYTES);
+            write("code/" + CODE_VERSION + "/main.dart.js_1.part.js", SCRIPT_BYTES);
+            write("canvaskit/" + ENGINE_VERSION + "/canvaskit.js", SCRIPT_BYTES);
+            write("canvaskit/" + ENGINE_VERSION + "/chromium/canvaskit.wasm", WASM_BYTES);
+            write("assets/fonts/MaterialIcons-Regular.otf", FONT_BYTES);
+            write("icons/Icon-192.png", PLUS_NAME_BYTES);
+            write("assets/private/avatar.png", PLUS_NAME_BYTES);
             write("canvaskit/canvaskit.wasm", WASM_BYTES);
             write("canvaskit/canvaskit.wasm.gz", gzip(WASM_BYTES));
             write("manifest.json", "{}".getBytes(StandardCharsets.UTF_8));
@@ -161,6 +171,61 @@ public class AdminWebConfigTest {
                 .andExpect(status().isNotModified()).andExpect(content().bytes(new byte[0]));
         mockMvc.perform(get("/admins/assets/fonts/web-fake/test/v1/font.woff2"))
                 .andExpect(header().string("Cache-Control", "no-cache"));
+    }
+
+    @Test
+    @DisplayName("内容版本引擎、代码和字体全部 immutable")
+    void versionedAssetsImmutable() throws Exception {
+        for (String path : new String[] {
+                "/admins/assets/fonts/web-" + FONT_VERSION + "/NotoSansSC.woff2",
+                "/admins/code/" + CODE_VERSION + "/main.dart.js",
+                "/admins/code/" + CODE_VERSION + "/main.dart.js_1.part.js",
+                "/admins/canvaskit/" + ENGINE_VERSION + "/canvaskit.js",
+                "/admins/canvaskit/" + ENGINE_VERSION + "/chromium/canvaskit.wasm"}) {
+            mockMvc.perform(get(path)
+                            .header("Accept-Encoding", "identity"))
+                    .andExpect(status().isOk())
+                    .andExpect(header().string(
+                            "Cache-Control", "public, max-age=31536000, immutable"));
+        }
+    }
+
+    @Test
+    @DisplayName("版本化缺失与回滚资源真实 404 且不长期缓存")
+    void versionedAssetsRollbackAndMissing() throws Exception {
+        mockMvc.perform(get("/admins/code/" + "e".repeat(64) + "/old.part.js"))
+                .andExpect(status().isNotFound())
+                .andExpect(header().string("Cache-Control", "no-store"));
+        mockMvc.perform(get("/admins/canvaskit/" + "f".repeat(64) + "/canvaskit.js"))
+                .andExpect(status().isNotFound())
+                .andExpect(header().string("Cache-Control", "no-store"));
+        mockMvc.perform(get("/admins/index.html"))
+                .andExpect(status().isOk())
+                .andExpect(header().string("Cache-Control", "no-cache"));
+    }
+
+    @Test
+    @DisplayName("私有图片不套用版本化 immutable")
+    void versionedAssetsDoNotCachePrivateResponses() throws Exception {
+        mockMvc.perform(get("/admins/assets/private/avatar.png"))
+                .andExpect(status().isOk())
+                .andExpect(header().string("Cache-Control", "no-cache"));
+        mockMvc.perform(get("/admins/assets/private/missing.png"))
+                .andExpect(status().isNotFound())
+                .andExpect(header().string("Cache-Control", "no-store"));
+    }
+
+    @Test
+    @DisplayName("稳定目录与图标字体不得 immutable")
+    void stableDirectoriesAreNotImmutable() throws Exception {
+        for (String path : new String[] {
+                "/admins/assets/fonts/MaterialIcons-Regular.otf",
+                "/admins/icons/Icon-192.png",
+                "/admins/assets/fonts/web-fake/test/v1/font.woff2"}) {
+            mockMvc.perform(get(path))
+                    .andExpect(status().isOk())
+                    .andExpect(header().string("Cache-Control", "no-cache"));
+        }
     }
 
     @Test
@@ -292,7 +357,7 @@ public class AdminWebConfigTest {
 
     @Test
     @DisplayName("条件请求：未变资源返回 304 且无正文，重复校验头保持一致")
-    void etagRevalidationReturns304() throws Exception {
+    void stableAssetsRevalidateByContent() throws Exception {
         MvcResult first = mockMvc.perform(get("/admins/main.dart.js")
                         .header("Accept-Encoding", "identity"))
                 .andExpect(status().isOk())
@@ -314,7 +379,7 @@ public class AdminWebConfigTest {
 
     @Test
     @DisplayName("内容变化：即使时间戳不变，旧 ETag 也不得换回 304")
-    void staleEtagDoesNotHideChangedContent() throws Exception {
+    void sameTimestampChangedContentInvalidatesEtag() throws Exception {
         MvcResult before = mockMvc.perform(get("/admins/mutable.js")
                         .header("Accept-Encoding", "identity"))
                 .andExpect(status().isOk())

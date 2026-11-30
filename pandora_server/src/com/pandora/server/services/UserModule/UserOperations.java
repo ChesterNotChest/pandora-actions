@@ -828,7 +828,7 @@ public class UserOperations {
                 user.phone(),
                 user.mbti(),
                 user.status().name(),
-                AvatarPaths.url(user.id(), user.avatarPath()), user.departmentId(), user.teamId());
+                AvatarObjectKeys.url(user.id(), user.avatarObjectKey()), user.departmentId(), user.teamId());
     }
 
     private UserDtos.Detail toDetail(User user) {
@@ -850,7 +850,7 @@ public class UserOperations {
                 user.getStatus().name(),
                 affiliations.departments().isEmpty() ? null : affiliations.departments().get(0),
                 affiliations.teams().isEmpty() ? null : affiliations.teams().get(0),
-                AvatarPaths.url(user.getId(), user.getAvatarPath()),
+                AvatarObjectKeys.url(user.getId(), user.getAvatarObjectKey()),
                 user.getCreatedAt(),
                 user.getUpdatedAt(),
                 employmentDays(user),

@@ -1052,6 +1052,16 @@ public class TaskHistoryMysqlTest {
 
     @TestConfiguration(proxyBeanMethods = false)
     public static class Beans {
+        @Bean com.pandora.server.services.NotificationModule.OrganizationFactCorrection factCorrection() {
+            return mock(com.pandora.server.services.NotificationModule.OrganizationFactCorrection.class);
+        }
+        @Bean com.pandora.server.repositories.shared.PersistenceContextRepository persistenceContext(jakarta.persistence.EntityManager em) {
+            return new com.pandora.server.repositories.shared.PersistenceContextRepository(em);
+        }
+        @Bean com.pandora.server.services.TaskModule.TaskHandoverOperations taskHandoverOperations() {
+            return mock(com.pandora.server.services.TaskModule.TaskHandoverOperations.class);
+        }
+
         @Bean BusinessTime businessTime() {
             return new BusinessTime(Clock.fixed(Instant.parse("2026-11-06T02:00:00Z"),
                     ZoneId.of("Asia/Shanghai")), ZoneOffset.ofHours(8));

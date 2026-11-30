@@ -102,7 +102,7 @@ import com.pandora.server.services.TaskUserModule.TaskUserOperations;
                 + "user_id INTEGER PRIMARY KEY, username TEXT NOT NULL, "
                 + "password_hash TEXT NOT NULL, real_name TEXT NOT NULL, id_card TEXT, email TEXT, "
                 + "birthday DATE, position_name TEXT NOT NULL, phone TEXT, mbti TEXT, "
-                + "avatar_path TEXT, status TEXT NOT NULL, department_id INTEGER, team_id INTEGER, "
+                + "avatar_object_key TEXT, status TEXT NOT NULL, department_id INTEGER, team_id INTEGER, "
                 + "created_at TIMESTAMP, updated_at TIMESTAMP)",
         "CREATE TABLE department (dept_id INTEGER PRIMARY KEY, dept_name TEXT, leader_id BIGINT, "
                 + "status TEXT, created_at TIMESTAMP, updated_at TIMESTAMP)",
@@ -499,6 +499,17 @@ public class TaskDepartmentEligibilitySqliteTest {
 
     @TestConfiguration(proxyBeanMethods = false)
     static class Beans {
+        @Bean AdminAuditRecorder adminAuditRecorder() { return AdminAuditRecorder.NOOP; }
+        @Bean com.pandora.server.services.NotificationModule.OrganizationFactCorrection factCorrection() {
+            return org.mockito.Mockito.mock(com.pandora.server.services.NotificationModule.OrganizationFactCorrection.class);
+        }
+        @Bean com.pandora.server.repositories.shared.PersistenceContextRepository persistenceContext(jakarta.persistence.EntityManager em) {
+            return new com.pandora.server.repositories.shared.PersistenceContextRepository(em);
+        }
+        @Bean com.pandora.server.services.TaskModule.TaskHandoverOperations taskHandoverOperations() {
+            return org.mockito.Mockito.mock(com.pandora.server.services.TaskModule.TaskHandoverOperations.class);
+        }
+
 
         @Bean
         Clock clock() {

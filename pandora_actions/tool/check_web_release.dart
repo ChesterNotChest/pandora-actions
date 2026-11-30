@@ -28,6 +28,8 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:crypto/crypto.dart' as crypto;
+
 const int kDefaultBudgetBytes = 16 * 1024 * 1024; // 16 MiB
 const String kDefaultBaseHref = '/admins/';
 const String kDefaultSourceBootstrap = 'web/flutter_bootstrap.js';
@@ -63,7 +65,8 @@ const List<String> kNonRuntimeArtifacts = <String>[
   'version.json',
   '.last_build_id',
   'admin-web-assets.json',
-  'web-fonts.json', // 构建期校验清单，运行时不请求
+  'flutter.js', // 引导脚本已内联 loader；该稳定文件不被请求
+  'assets/AssetManifest.bin.json', // 诊断用可读副本，不被请求
   'flutter_service_worker.js', // 本入口不注册 Service Worker
 ];
 
@@ -280,17 +283,29 @@ class WebReleaseAudit {
     for (final required in <String>[
       'index.html',
       'flutter_bootstrap.js',
-      'main.dart.js',
+      'admin-web-runtime.json',
     ]) {
       if (!byRel.containsKey(required)) {
         problems.add('缺少 release 产物文件：$required');
       }
     }
-    if (byRel.containsKey('main.dart.js.map') && !allowSourceMaps) {
-      problems.add('发布产物包含 main.dart.js.map：调试符号不应随正式发布分发');
+    final versionedMains = byRel.keys
+        .where(
+          (rel) => RegExp(r'^code/[0-9a-f]{64}/main\.dart\.js$').hasMatch(rel),
+        )
+        .toList();
+    if (versionedMains.length != 1) {
+      problems.add('code/<sha>/main.dart.js 必须恰好存在一份：$versionedMains');
     }
-    if (byRel.containsKey('main.dart.deps.json')) {
-      problems.add('发布产物包含 main.dart.deps.json：调试元数据不应随正式发布分发');
+    final sourceMaps = byRel.keys.where((rel) => rel.endsWith('.map')).toList();
+    if (sourceMaps.isNotEmpty && !allowSourceMaps) {
+      problems.add('发布产物包含调试符号：$sourceMaps');
+    }
+    final depsFiles = byRel.keys
+        .where((rel) => rel.endsWith('.deps.json'))
+        .toList();
+    if (depsFiles.isNotEmpty) {
+      problems.add('发布产物包含调试元数据：$depsFiles');
     }
 
     // ── 2. 外部依赖：只判「真实请求位置」 ────────────────────────
@@ -327,6 +342,25 @@ class WebReleaseAudit {
       if (baseUrl != null && _isExternalUrl(baseUrl)) {
         problems.add('引导脚本把 CanvasKit 指向外部地址：$baseUrl');
       }
+      if (baseUrl == null ||
+          !RegExp(r'^canvaskit/[0-9a-f]{64}/$').hasMatch(baseUrl)) {
+        problems.add('引导脚本缺少内容哈希 CanvasKit 目录：$baseUrl');
+      } else if (!byRel.containsKey('${baseUrl}canvaskit.js') ||
+          !byRel.containsKey('${baseUrl}canvaskit.wasm')) {
+        problems.add('引导脚本引用的 CanvasKit 目录不完整：$baseUrl');
+      }
+      final entrypointBaseUrl = _stringField(configBlock, 'entrypointBaseUrl');
+      if (versionedMains.length == 1) {
+        final expected = versionedMains.single.substring(
+          0,
+          versionedMains.single.lastIndexOf('/') + 1,
+        );
+        if (entrypointBaseUrl != expected) {
+          problems.add(
+            'entrypointBaseUrl=$entrypointBaseUrl 与主程序哈希目录 $expected 不一致',
+          );
+        }
+      }
       if (sourceBootstrap != null && sourceBootstrap.existsSync()) {
         final sourceRenderer = _stringField(
           _extractLoaderConfig(sourceBootstrap.readAsStringSync()),
@@ -355,6 +389,16 @@ class WebReleaseAudit {
           '不会被请求（不作为违规）',
         );
       }
+    }
+
+    final runtimeManifest = byRel['admin-web-runtime.json'];
+    if (runtimeManifest != null) {
+      _auditRuntimeManifest(
+        runtimeManifest.readAsStringSync(),
+        byRel,
+        bootstrap: bootstrapRel?.readAsStringSync() ?? '',
+        problems: problems,
+      );
     }
 
     // ── 4. 文件分类与引擎选择 ───────────────────────────────────
@@ -525,7 +569,179 @@ class WebReleaseAudit {
   }
 }
 
-// ── 外部依赖检查（只判真实请求位置）──────────────────────────────
+// ── 运行时清单闭合检查 ─────────────────────────────────────────
+
+Map<String, String>? _extractDeferredParts(String bootstrap) {
+  final match = RegExp(
+    r'const\s+pandoraDeferredParts\s*=\s*(\{.*?\});',
+    dotAll: true,
+  ).firstMatch(bootstrap);
+  if (match == null) {
+    return null;
+  }
+  try {
+    final decoded = jsonDecode(match.group(1)!);
+    if (decoded is! Map) {
+      return null;
+    }
+    final result = <String, String>{};
+    for (final entry in decoded.entries) {
+      if (entry.key is! String || entry.value is! String) {
+        return null;
+      }
+      result[entry.key as String] = entry.value as String;
+    }
+    return result;
+  } on FormatException {
+    return null;
+  }
+}
+
+void _auditRuntimeManifest(
+  String source,
+  Map<String, File> byRel, {
+  required String bootstrap,
+  required List<String> problems,
+}) {
+  Object? decoded;
+  try {
+    decoded = jsonDecode(source);
+  } on FormatException {
+    problems.add('admin-web-runtime.json 不是合法 JSON');
+    return;
+  }
+  if (decoded is! Map) {
+    problems.add('admin-web-runtime.json 顶层不是对象');
+    return;
+  }
+  if (decoded['schemaVersion'] != 1) {
+    problems.add('admin-web-runtime.json schemaVersion 必须为 1');
+  }
+  final engine = decoded['engine'];
+  final code = decoded['code'];
+  final assets = decoded['assets'];
+  final excluded = decoded['excluded'];
+  if (engine is! Map || code is! Map || assets is! List || excluded is! List) {
+    problems.add('admin-web-runtime.json 缺少 engine/code/assets/excluded');
+    return;
+  }
+  final version = engine['version'];
+  final baseUrl = engine['baseUrl'];
+  if (version is! String ||
+      !RegExp(r'^[0-9a-f]{64}$').hasMatch(version) ||
+      baseUrl != 'canvaskit/$version/') {
+    problems.add('admin-web-runtime.json 引擎版本目录不合法');
+  }
+  final engineFiles = engine['files'];
+  if (engineFiles is! List || engineFiles.isEmpty) {
+    problems.add('admin-web-runtime.json 缺少引擎文件');
+  } else {
+    for (final entry in engineFiles) {
+      if (entry is! Map || entry['path'] is! String) {
+        problems.add('admin-web-runtime.json 引擎文件条目无效');
+        continue;
+      }
+      final rel = entry['path'] as String;
+      if (!byRel.containsKey(rel)) {
+        problems.add('admin-web-runtime.json 引擎文件缺失：$rel');
+      }
+    }
+  }
+  final main = code['main'];
+  if (main is! Map || main['path'] is! String) {
+    problems.add('admin-web-runtime.json 缺少 code.main');
+  } else {
+    _auditManifestRecord(main, byRel, problems, 'code.main');
+  }
+  final parts = code['parts'];
+  if (parts is! Map) {
+    problems.add('admin-web-runtime.json 缺少 code.parts');
+  } else {
+    for (final entry in parts.entries) {
+      if (entry.value is! Map) {
+        problems.add('admin-web-runtime.json code.parts 条目无效：${entry.key}');
+        continue;
+      }
+      _auditManifestRecord(
+        entry.value as Map,
+        byRel,
+        problems,
+        'code.parts.${entry.key}',
+      );
+    }
+  }
+  final mapping = _extractDeferredParts(bootstrap);
+  if (mapping == null) {
+    problems.add('flutter_bootstrap.js 缺少 pandoraDeferredParts 映射');
+  } else {
+    final expected = <String, String>{};
+    if (parts is Map) {
+      for (final entry in parts.entries) {
+        if (entry.value is Map && entry.value['path'] is String) {
+          expected[entry.key as String] = entry.value['path'] as String;
+        }
+      }
+    }
+    if (mapping.length != expected.length ||
+        expected.entries.any((entry) => mapping[entry.key] != entry.value)) {
+      problems.add('pandoraDeferredParts 与 runtime manifest code.parts 不一致');
+    }
+  }
+  final listed = <String>{};
+  for (final entry in assets) {
+    if (entry is! Map || entry['path'] is! String) {
+      problems.add('admin-web-runtime.json 资源条目无效');
+      continue;
+    }
+    final rel = entry['path'] as String;
+    if (!listed.add(rel)) {
+      problems.add('admin-web-runtime.json 资源重复：$rel');
+    }
+    if (rel.endsWith('.gz') ||
+        rel.endsWith('.br') ||
+        rel.endsWith('.symbols') ||
+        rel.endsWith('.map')) {
+      problems.add('admin-web-runtime.json 包含诊断/压缩资源：$rel');
+    }
+    _auditManifestRecord(entry, byRel, problems, 'asset $rel');
+  }
+  for (final entry in excluded) {
+    if (entry is Map &&
+        entry['path'] is String &&
+        listed.contains(entry['path'])) {
+      problems.add('admin-web-runtime.json 同时列入运行时与排除：${entry['path']}');
+    }
+  }
+}
+
+void _auditManifestRecord(
+  Map entry,
+  Map<String, File> byRel,
+  List<String> problems,
+  String label,
+) {
+  final rel = entry['path'];
+  final checksum = entry['sha256'];
+  final bytes = entry['bytes'];
+  if (rel is! String || checksum is! String || bytes is! int) {
+    problems.add('$label 条目缺少 path/sha256/bytes');
+    return;
+  }
+  final file = byRel[rel];
+  if (file == null) {
+    problems.add('$label 文件缺失：$rel');
+    return;
+  }
+  final data = file.readAsBytesSync();
+  if (data.length != bytes) {
+    problems.add('$label 字节数不符：$rel');
+  }
+  if (crypto.sha256.convert(data).toString() != checksum) {
+    problems.add('$label SHA-256 不符：$rel');
+  }
+}
+
+// ── 外部依赖检查（只判真实请求位置）────────────────────────────
 
 void _auditIndexHtml(
   String html, {
@@ -669,6 +885,9 @@ AuditCategory _categoryOf(String rel) {
       rel.startsWith('wimp/')) {
     return AuditCategory.engine;
   }
+  if (rel.startsWith('code/')) {
+    return AuditCategory.main;
+  }
   if (rel.endsWith('.ttf') || rel.endsWith('.otf') || rel.endsWith('.woff2')) {
     return AuditCategory.font;
   }
@@ -805,6 +1024,7 @@ EngineSelection _selectEngine(
 }
 
 String _familyOf(String rel) {
+  rel = rel.replaceFirst(RegExp(r'^canvaskit/[0-9a-f]{64}/'), 'canvaskit/');
   if (rel.startsWith('canvaskit/skwasm') || rel.startsWith('skwasm/')) {
     return 'skwasm';
   }
@@ -816,16 +1036,26 @@ String _familyOf(String rel) {
 
 /// 族内变体目录名（'' 为族根目录）。
 String _variantOf(String rel, String family) {
-  final String prefix;
+  rel = rel.replaceFirst(RegExp(r'^canvaskit/[0-9a-f]{64}/'), 'canvaskit/');
+  final String rest;
   switch (family) {
     case 'skwasm':
-      prefix = rel.startsWith('skwasm/') ? 'skwasm/' : 'canvaskit/skwasm';
+      rest = rel.startsWith('skwasm/')
+          ? rel.substring('skwasm/'.length)
+          : rel.substring('canvaskit/skwasm'.length);
     case 'wimp':
-      prefix = rel.startsWith('wimp/') ? 'wimp/' : 'canvaskit/wimp';
+      rest = rel.startsWith('wimp/')
+          ? rel.substring('wimp/'.length)
+          : rel.substring('canvaskit/wimp'.length);
     default:
-      prefix = 'canvaskit/';
+      final versioned = RegExp(r'^canvaskit/[0-9a-f]{64}/(.*)$')
+          .firstMatch(rel);
+      rest =
+          versioned?.group(1) ??
+          (rel.startsWith('canvaskit/')
+              ? rel.substring('canvaskit/'.length)
+              : rel);
   }
-  final rest = rel.substring(prefix.length);
   final slash = rest.indexOf('/');
   return slash < 0 ? '' : rest.substring(0, slash);
 }

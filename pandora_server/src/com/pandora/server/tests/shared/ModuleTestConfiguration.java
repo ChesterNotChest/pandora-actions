@@ -116,6 +116,11 @@ public class ModuleTestConfiguration {
                     + "(select id from notification where target_id in (" + testTasks + "))", LEGACY_ID_LIMIT);
             jdbc.update("delete from notification where target_id in (" + testTasks + ") or actor_id>=?",
                     LEGACY_ID_LIMIT);
+            jdbc.update("delete from task_handover_request where task_id in (" + testTasks + ")");
+            jdbc.update("delete from customer_task where task_id in (" + testTasks + ") or bound_by>=?",
+                    LEGACY_ID_LIMIT);
+            jdbc.update("delete from customer_user where user_id>=? or granted_by>=?",
+                    LEGACY_ID_LIMIT, LEGACY_ID_LIMIT);
             jdbc.update("delete from task_version where task_id in (" + testTasks + ")");
             jdbc.update("delete from task_user where user_id>=? or task_id in (" + testTasks + ")",
                     LEGACY_ID_LIMIT);

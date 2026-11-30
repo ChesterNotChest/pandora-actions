@@ -43,6 +43,52 @@ NotificationItem _item({
 );
 
 void main() {
+  testWidgets('交接处理返回列表后重新读取待处理集合', (tester) async {
+    final repo = _ListRepository([
+      _item(
+        id: 1,
+        title: '交接请求',
+        summary: '请处理',
+        event: 'TASK_HANDOVER_REQUESTED',
+        resolution: 'OPEN',
+        occurredAt: DateTime.utc(2026),
+        canProcess: true,
+      ),
+    ]);
+    addTearDown(repo.dispose);
+    final router = GoRouter(
+      initialLocation: '/notifications',
+      routes: [
+        GoRoute(
+          path: '/notifications',
+          builder: (_, _) => NotificationListPage(repository: repo),
+        ),
+        GoRoute(
+          path: '/notifications/:notificationId',
+          builder: (context, _) => Scaffold(
+            body: TextButton(
+              onPressed: () {
+                repo.items.clear();
+                context.pop();
+              },
+              child: const Text('处理完成'),
+            ),
+          ),
+        ),
+      ],
+    );
+    addTearDown(router.dispose);
+    await tester.pumpWidget(MaterialApp.router(routerConfig: router));
+    await tester.pumpAndSettle();
+    expect(find.text('交接请求'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('notification-1')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('处理完成'));
+    await tester.pumpAndSettle();
+    expect(find.text('交接请求'), findsNothing);
+    expect(repo.pageCalls, greaterThan(1));
+    expect(await repo.unreadCount(), 0);
+  });
   testWidgets('请求、关闭请求与结果按服务端时间混排且不使用旧任务三列表格', (tester) async {
     final repo = _ListRepository(<NotificationItem>[
       _item(

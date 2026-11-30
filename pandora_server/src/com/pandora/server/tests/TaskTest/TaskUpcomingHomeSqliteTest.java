@@ -369,14 +369,28 @@ public class TaskUpcomingHomeSqliteTest {
         }
 
         @Bean
-        TaskPermission taskPermission(TaskUserRepository relations) {
-            FakeTaskOrganizationFacts facts = new FakeTaskOrganizationFacts()
+        FakeTaskOrganizationFacts taskOrganizationFacts() {
+            return new FakeTaskOrganizationFacts()
                     .person(ADMIN, Role.ADMIN, true, null, null)
                     .person(TEAM_LEAD, Role.TEAM_LEAD, true, 100, 20)
                     .person(EMPLOYEE, Role.EMPLOYEE, true, 100, 20)
                     .department(100, TEAM_LEAD, true)
                     .team(20, 100, TEAM_LEAD, true);
-            OrganizationHierarchy hierarchy = new OrganizationHierarchy(facts);
+        }
+
+        @Bean
+        OrganizationHierarchy organizationHierarchy(FakeTaskOrganizationFacts facts) {
+            return new OrganizationHierarchy(facts);
+        }
+
+        @Bean
+        com.pandora.server.services.UserModule.UserLifecycleLockPort userLifecycleLock() {
+            return ignored -> { };
+        }
+
+        @Bean
+        TaskPermission taskPermission(TaskUserRepository relations, FakeTaskOrganizationFacts facts,
+                                      OrganizationHierarchy hierarchy) {
             return new TaskPermission(facts, hierarchy,
                     new com.pandora.server.services.TaskModule.TaskReviewerResolver(facts, hierarchy), relations,
                     FakePermissionCriteria.authoritativeMatrix());

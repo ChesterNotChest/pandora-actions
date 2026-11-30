@@ -131,8 +131,12 @@ void main() {
     });
 
     testWidgets('管理端入口 main() 可启动并渲染管理端界面', (tester) async {
+      // 直接调用 runApp 前先建立本用例的帧时钟，避免沿用上一用例的 warm-up 时间。
+      tester.binding.resetEpoch();
       await main_admin.main();
       await tester.pump();
+      // VM 中的 deferred loadLibrary 使用零时长计时器；推进到后台预加载结束。
+      await tester.pumpAndSettle();
 
       expect(find.byType(RuntimeScope), findsOneWidget);
       expect(find.byType(AdminApp), findsOneWidget);

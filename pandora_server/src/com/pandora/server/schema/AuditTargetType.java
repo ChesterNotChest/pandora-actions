@@ -15,5 +15,9 @@ public enum AuditTargetType {
     TASK,
     JOURNAL,
     TAG,
-    COMMENT
+    COMMENT,
+    CUSTOMER,
+    MEMBERSHIP,
+    CUSTOMER_MEMBERSHIP,
+    CUSTOMER_USER
 }

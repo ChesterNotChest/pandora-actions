@@ -89,13 +89,14 @@ public class User {
     private String mbti;
 
     /**
-     * 头像 storage 相对路径；未设置时为空。
+     * 头像 OSS 对象 Key；未设置时为 null。
      *
-     * <p>只由服务端头像服务写入，形如 {@code avatars/{userId}/{uuid}.png}。
-     * 不保存绝对路径、外部 URL 或客户端提供的文件名。
+     * <p>只由服务端头像服务写入，形如
+     * {@code [环境前缀/]avatars/{userId}/{uuid}.png}。不保存绝对路径、外部 URL、
+     * 磁盘 root 或客户端提交的文件名。
      */
-    @Column(name = "avatar_path", length = 255)
-    private String avatarPath;
+    @Column(name = "avatar_object_key", length = 255, nullable = true)
+    private String avatarObjectKey;
 
     /** 离职 / 停用标记。逻辑删除由它表达，不物理删除。 */
     @Column(name = "status", nullable = false)
@@ -212,18 +213,18 @@ public class User {
         this.mbti = mbti;
     }
 
-    public String getAvatarPath() {
-        return avatarPath;
+    public String getAvatarObjectKey() {
+        return avatarObjectKey;
     }
 
     /**
-     * 写入头像 storage 相对路径。
+     * 写入服务端生成的 OSS 对象 Key。
      *
-     * <p>只由头像服务在完成真实图片校验并生成路径后调用；本类不校验路径，
-     * 读取侧仍会做 root 归属与用户归属复核。
+     * <p>只由头像服务在完成真实图片校验并生成 Key 后调用；本类不校验 Key，
+     * 读取侧仍会做归属与格式复核。
      */
-    public void setAvatarPath(String avatarPath) {
-        this.avatarPath = avatarPath;
+    public void setAvatarObjectKey(String avatarObjectKey) {
+        this.avatarObjectKey = avatarObjectKey;
     }
 
     public AccountStatus getStatus() {

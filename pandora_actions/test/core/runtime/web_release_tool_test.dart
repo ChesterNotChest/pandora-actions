@@ -1,9 +1,17 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:crypto/crypto.dart' as crypto;
+
 import 'package:flutter_test/flutter_test.dart';
 
 import '../../../tool/check_web_release.dart';
+
+const engineVersion =
+    'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa';
+const engineBase = 'canvaskit/$engineVersion/';
+const codeBase =
+    'code/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb/';
 
 /// `tool/check_web_release.dart` 的行为测试。
 ///
@@ -51,7 +59,9 @@ void main() {
     int rootEngine = 40 * 1024,
     int chromiumEngine = 80 * 1024,
     int webParagraphEngine = 60 * 1024,
-    String loaderConfig = 'config: { renderer: "canvaskit" }',
+    String loaderConfig =
+        'config: { renderer: "canvaskit", '
+        'canvasKitBaseUrl: "$engineBase", entrypointBaseUrl: "$codeBase" }',
     String bootstrapExtra = '',
     bool includeFont = true,
     bool includeGzForCounted = true,
@@ -73,71 +83,72 @@ void main() {
       '_flutter.buildConfig = $buildConfig;\n'
       '// 内联 loader 里的惰性兜底字符串（useLocalCanvasKit=true 时不请求）：\n'
       '// https://www.gstatic.com/flutter-canvaskit/rev/canvaskit.js\n'
+      'const pandoraDeferredParts = {};\n'
       '_flutter.loader.load({ $loaderConfig });\n'
       '$bootstrapExtra',
     );
     put(
       files,
-      'main.dart.js',
+      '${codeBase}main.dart.js',
       60 * 1024,
       gz: includeGzForCounted ? 20 * 1024 : null,
     );
     put(
       files,
-      'canvaskit/canvaskit.js',
+      '${engineBase}canvaskit.js',
       8 * 1024,
       gz: includeGzForCounted ? 3 * 1024 : null,
     );
     put(
       files,
-      'canvaskit/canvaskit.wasm',
+      '${engineBase}canvaskit.wasm',
       rootEngine,
       gz: includeGzForCounted ? rootEngine ~/ 2 : null,
     );
     put(
       files,
-      'canvaskit/chromium/canvaskit.js',
+      '${engineBase}chromium/canvaskit.js',
       9 * 1024,
       gz: includeGzForCounted ? 3 * 1024 : null,
     );
     put(
       files,
-      'canvaskit/chromium/canvaskit.wasm',
+      '${engineBase}chromium/canvaskit.wasm',
       chromiumEngine,
       gz: includeGzForCounted ? chromiumEngine ~/ 2 : null,
     );
     put(
       files,
-      'canvaskit/webparagraph/canvaskit.js',
+      '${engineBase}webparagraph/canvaskit.js',
       7 * 1024,
       gz: includeGzForCounted ? 2 * 1024 : null,
     );
     put(
       files,
-      'canvaskit/webparagraph/canvaskit.wasm',
+      '${engineBase}webparagraph/canvaskit.wasm',
       webParagraphEngine,
       gz: includeGzForCounted ? webParagraphEngine ~/ 2 : null,
     );
     // 未选用的引擎族（dart2wasm / wimp 构建才会用到）。
     put(
       files,
-      'canvaskit/skwasm.js',
+      '${engineBase}skwasm.js',
       20 * 1024,
       gz: includeGzForCounted ? 8 * 1024 : null,
     );
     put(
       files,
-      'canvaskit/skwasm.wasm',
+      '${engineBase}skwasm.wasm',
       200 * 1024,
       gz: includeGzForCounted ? 90 * 1024 : null,
     );
     put(
       files,
-      'canvaskit/wimp.wasm',
+      '${engineBase}wimp.wasm',
       180 * 1024,
       gz: includeGzForCounted ? 80 * 1024 : null,
     );
-    files['canvaskit/skwasm.js.symbols'] = bytes(120 * 1024);
+    files['${engineBase}skwasm.js.symbols'] = bytes(120 * 1024);
     files['NOTICES'] = bytes(noticesSize);
     files['version.json'] = text('{"version":"1"}');
     files['icons/Icon-192.png'] = bytes(pngSize);
@@ -149,6 +160,36 @@ void main() {
         gz: includeGzForCounted ? 40 * 1024 : null,
       );
     }
+    files['admin-web-runtime.json'] = text(
+      jsonEncode({
+        'schemaVersion': 1,
+        'engine': {
+          'version': engineVersion,
+          'baseUrl': engineBase,
+          'files': files.keys
+              .where(
+                (path) =>
+                    path.startsWith(engineBase) &&
+                    !path.endsWith('.gz') &&
+                    !path.endsWith('.symbols'),
+              )
+              .map((path) => {'path': path})
+              .toList(),
+        },
+        'code': {
+          'main': {
+            'path': '${codeBase}main.dart.js',
+            'bytes': files['${codeBase}main.dart.js']!.length,
+            'sha256': crypto.sha256
+                .convert(files['${codeBase}main.dart.js']!)
+                .toString(),
+          },
+          'parts': <String, Object?>{},
+        },
+        'assets': <Object?>[],
+        'excluded': <Object?>[],
+      }),
+    );
     return files;
   }
 
@@ -247,8 +288,8 @@ void main() {
       expect(
         countedEngine,
         containsAll(<String>[
-          'canvaskit/chromium/canvaskit.wasm',
-          'canvaskit/chromium/canvaskit.js',
+          '${engineBase}chromium/canvaskit.wasm',
+          '${engineBase}chromium/canvaskit.js',
         ]),
       );
       expect(
@@ -292,11 +333,11 @@ void main() {
       expect(result.upperBoundBytes, greaterThan(result.lowerBoundBytes));
       expect(
         result.engine.upperBoundFiles.map((f) => f.rel),
-        contains('canvaskit/chromium/canvaskit.wasm'),
+        contains('${engineBase}chromium/canvaskit.wasm'),
       );
       expect(
         result.engine.lowerBoundFiles.map((f) => f.rel),
-        contains('canvaskit/canvaskit.wasm'),
+        contains('${engineBase}canvaskit.wasm'),
       );
       expect(
         result.engine.rationale.any((line) => line.contains('同一浏览器只选用一个')),
@@ -424,7 +465,7 @@ void main() {
       expect(
         excluded,
         containsAll(<String>[
-          'canvaskit/skwasm.js.symbols',
+          '${engineBase}skwasm.js.symbols',
           'NOTICES',
           'assets/NOTICES',
           'version.json',
@@ -459,7 +500,9 @@ void main() {
       final files = webFixture();
       files['flutter_bootstrap.js'] = text(
         '_flutter.buildConfig = $defaultBuildConfig;\n'
-        'const pandoraWebConfig = {renderer: "canvaskit"};\n'
+        'const pandoraDeferredParts = {};\n'
+        'const pandoraWebConfig = {renderer: "canvaskit", '
+        'canvasKitBaseUrl: "$engineBase", entrypointBaseUrl: "$codeBase"};\n'
         '_flutter.loader.load({config: pandoraWebConfig});',
       );
       expect(audit(files).engine.renderer, 'canvaskit');

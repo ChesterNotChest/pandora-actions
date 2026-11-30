@@ -17,14 +17,6 @@ FROM eclipse-temurin:21-jre-alpine
 # 非 root 运行
 RUN addgroup -S pandora && adduser -S pandora -G pandora
 
-# 头像持久化目录：容器内固定路径，Jenkins 把宿主环境目录 bind mount 到这里。
-# 不声明 VOLUME，避免未显式挂载时产生匿名卷、让「发布不清空」看起来成立却
-# 实际找不到宿主备份位置。
-ENV AVATAR_STORAGE_ROOT=/var/lib/pandora/avatars
-RUN mkdir -p /var/lib/pandora/avatars \
-    && chown pandora:pandora /var/lib/pandora/avatars \
-    && chmod 700 /var/lib/pandora/avatars
-
 WORKDIR /app
 
 COPY --chown=pandora:pandora pandora_server/target/server-*.jar app.jar

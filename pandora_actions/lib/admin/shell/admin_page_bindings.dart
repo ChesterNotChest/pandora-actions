@@ -6,14 +6,15 @@ import '../features/personnel/personnel_models.dart'
     show PersonnelOperator, PositionName;
 import '../features/audit/audit_repository.dart'
     show UnavailableAdminAuditRepository;
-import '../pages/admin_audit_page.dart' show AdminAuditPage;
-import '../pages/admin_task_history_page.dart';
-import '../features/task_history/task_history_repository.dart';
-import '../pages/admin_goal_archive_page.dart' show AdminGoalArchivePage;
-import '../pages/admin_goal_page.dart' show AdminGoalPage;
-import '../pages/admin_home_page.dart' show AdminHomePage;
-import '../pages/admin_organization_page.dart' show AdminOrganizationPage;
-import '../pages/admin_personnel_page.dart' show AdminPersonnelPage;
+import '../features/task_history/task_history_repository.dart'
+    show UnavailableTaskHistoryRepository;
+import '../pages/admin_audit_page.dart' deferred as audit_page;
+import '../pages/admin_task_history_page.dart' deferred as task_history_page;
+import '../pages/admin_goal_archive_page.dart' deferred as goal_archive_page;
+import '../pages/admin_goal_page.dart' deferred as goal_page;
+import '../pages/admin_home_page.dart' deferred as home_page;
+import '../pages/admin_organization_page.dart' deferred as organization_page;
+import '../pages/admin_personnel_page.dart' deferred as personnel_page;
 import 'admin_page_dependencies.dart';
 import 'admin_routes.dart';
 import 'admin_session.dart';
@@ -44,6 +45,7 @@ class AdminPageBindings {
     this.goalArchive,
     this.audit,
     this.taskHistory,
+    this.codePreparation,
   });
 
   final AdminPageBuilder? home;
@@ -53,6 +55,11 @@ class AdminPageBindings {
   final AdminPageBuilder? goalArchive;
   final AdminPageBuilder? audit;
   final AdminPageBuilder? taskHistory;
+
+  /// Loads every deferred business page library. Only production bindings set
+  /// this; test bindings may supply their own controlled hook.
+  final Future<void> Function({Future<void> Function()? beforeBatch})?
+  codePreparation;
 
   /// 全部未绑定（测试与集成边界验证使用）。
   static const AdminPageBindings unbound = AdminPageBindings();
@@ -70,7 +77,34 @@ class AdminPageBindings {
     goalArchive: _goalArchivePage,
     audit: _auditPage,
     taskHistory: _taskHistoryPage,
+    codePreparation: loadAllBusinessCode,
   );
+
+  /// Loads all seven page libraries in batches of at most two. The Web
+  /// bootstrap loader also enforces the same in-flight cap for dependency
+  /// parts, so call count is never used as a concurrency claim.
+  static Future<void> loadAllBusinessCode({
+    Future<void> Function()? beforeBatch,
+  }) async {
+    final loaders = <Future<void> Function()>[
+      home_page.loadLibrary,
+      personnel_page.loadLibrary,
+      organization_page.loadLibrary,
+      goal_page.loadLibrary,
+      goal_archive_page.loadLibrary,
+      audit_page.loadLibrary,
+      task_history_page.loadLibrary,
+    ];
+    for (var start = 0; start < loaders.length; start += 2) {
+      await beforeBatch?.call();
+      final end = (start + 2).clamp(0, loaders.length).toInt();
+      await Future.wait<void>([
+        for (var index = start; index < end; index++) loaders[index](),
+      ]);
+      // Yield between batches so login input/auth work is not starved.
+      await Future<void>.delayed(Duration.zero);
+    }
+  }
 
   /// 该路径的页面构建器；未绑定时为 null。
   AdminPageBuilder? forPath(String path) {
@@ -177,10 +211,11 @@ class AdminUnavailablePage extends StatelessWidget {
 // 正式绑定实现
 // ---------------------------------------------------------------------------
 
-Widget _homePage(BuildContext context, GoRouterState state) => AdminHomePage(
-  repository: AdminPageDependenciesScope.maybeOf(context)?.home,
-  businessTime: RuntimeScope.maybeOf(context)?.businessTime,
-);
+Widget _homePage(BuildContext context, GoRouterState state) =>
+    home_page.AdminHomePage(
+      repository: AdminPageDependenciesScope.maybeOf(context)?.home,
+      businessTime: RuntimeScope.maybeOf(context)?.businessTime,
+    );
 
 Widget _personnelPage(BuildContext context, GoRouterState state) {
   final dependencies = AdminPageDependenciesScope.maybeOf(context);
@@ -196,9 +231,9 @@ Widget _personnelPage(BuildContext context, GoRouterState state) {
               position: personnelPositionOf(principal.position),
             );
       if (dependencies == null) {
-        return AdminPersonnelPage(viewer: viewer);
+        return personnel_page.AdminPersonnelPage(viewer: viewer);
       }
-      return AdminPersonnelPage(
+      return personnel_page.AdminPersonnelPage(
         repository: dependencies.personnel,
         viewer: viewer,
         organizationRepository: dependencies.organization,
@@ -226,7 +261,7 @@ Widget _organizationPage(BuildContext context, GoRouterState state) {
   return AdminSessionConsumer(
     builder: (context, snapshot) {
       final fromPersonnel = _queryValue(query, 'from') == 'personnel';
-      return AdminOrganizationPage(
+      return organization_page.AdminOrganizationPage(
         repository: dependencies?.organization,
         initialDepartmentId: _queryValue(query, 'deptId'),
         initialTeamId: _queryValue(query, 'teamId'),
@@ -301,17 +336,20 @@ String? _sessionFactsKey(AdminSessionSnapshot snapshot) {
   ].join(':');
 }
 
-Widget _goalsPage(BuildContext context, GoRouterState state) => AdminGoalPage(
-  repository: AdminPageDependenciesScope.maybeOf(context)?.goals,
-  onOpenArchive: () => openGoalArchive(context),
-);
+Widget _goalsPage(BuildContext context, GoRouterState state) =>
+    goal_page.AdminGoalPage(
+      repository: AdminPageDependenciesScope.maybeOf(context)?.goals,
+      onOpenArchive: () => openGoalArchive(context),
+    );
 
 Widget _goalArchivePage(BuildContext context, GoRouterState state) {
   final dependencies = AdminPageDependenciesScope.maybeOf(context);
   if (dependencies == null) {
-    return AdminGoalArchivePage(onBack: () => returnFromGoalArchive(context));
+    return goal_archive_page.AdminGoalArchivePage(
+      onBack: () => returnFromGoalArchive(context),
+    );
   }
-  return AdminGoalArchivePage(
+  return goal_archive_page.AdminGoalArchivePage(
     repository: dependencies.goalArchive,
     onBack: () => returnFromGoalArchive(context),
   );
@@ -342,7 +380,7 @@ Widget _auditPage(BuildContext context, GoRouterState state) {
   final runtime = RuntimeScope.maybeOf(context);
   return AdminSessionConsumer(
     builder: (BuildContext context, AdminSessionSnapshot snapshot) {
-      return AdminAuditPage(
+      return audit_page.AdminAuditPage(
         key: ValueKey<String>(
           'admin-audit-${_sessionFactsKey(snapshot) ?? 'checking'}',
         ),
@@ -363,7 +401,7 @@ Widget _taskHistoryPage(BuildContext context, GoRouterState state) {
       if (snapshot.principal?.position != AdminPosition.administrator) {
         return const Center(child: Text('无权限查看任务历史，请使用管理员账号。'));
       }
-      return AdminTaskHistoryPage(
+      return task_history_page.AdminTaskHistoryPage(
         key: ValueKey('task-history-${_sessionFactsKey(snapshot)}'),
         repository:
             dependencies?.taskHistory ??

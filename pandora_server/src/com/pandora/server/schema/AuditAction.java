@@ -44,9 +44,23 @@ public enum AuditAction {
     GOAL_DISABLE(AuditTargetType.GOAL, false),
     GOAL_HOME_UPDATE(AuditTargetType.GOAL_HOME, false),
 
+    CUSTOMER_CREATE(AuditTargetType.CUSTOMER, false),
+    CUSTOMER_UPDATE(AuditTargetType.CUSTOMER, false),
+    MEMBERSHIP_CREATE(AuditTargetType.MEMBERSHIP, false),
+    MEMBERSHIP_UPDATE(AuditTargetType.MEMBERSHIP, false),
+    CUSTOMER_MEMBERSHIP_CREATE(AuditTargetType.CUSTOMER_MEMBERSHIP, false),
+    CUSTOMER_MEMBERSHIP_UPDATE(AuditTargetType.CUSTOMER_MEMBERSHIP, false),
+    CUSTOMER_USER_SET(AuditTargetType.CUSTOMER_USER, false, AuditRelatedType.USER),
+    CUSTOMER_USER_REMOVE(AuditTargetType.CUSTOMER_USER, false, AuditRelatedType.USER),
+    /** 任务—客户关系：目标为客户，关联为任务；同一动作码覆盖创建、幂等重放与重绑。 */
+    CUSTOMER_TASK_BIND(AuditTargetType.CUSTOMER, false, AuditRelatedType.TASK),
+    CUSTOMER_TASK_UNBIND(AuditTargetType.CUSTOMER, false, AuditRelatedType.TASK),
+
     TASK_CREATE(AuditTargetType.TASK, false),
     TASK_UPDATE(AuditTargetType.TASK, false),
     TASK_RESPONSIBLE_SUCCESSION(AuditTargetType.TASK, false),
+    TASK_HANDOVER_REQUEST(AuditTargetType.TASK, false),
+    TASK_HANDOVER_REVIEW(AuditTargetType.TASK, false),
     TASK_REVIEW(AuditTargetType.TASK, false),
     TASK_RESUBMIT(AuditTargetType.TASK, false),
     TASK_TERMINATE(AuditTargetType.TASK, false),

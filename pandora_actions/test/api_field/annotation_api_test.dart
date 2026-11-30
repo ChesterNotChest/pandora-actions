@@ -42,8 +42,9 @@ void main() {
   test('标签资格与顺序来自服务端，标记不调用日志或任务保存', () async {
     final harness = FieldApiTestHarness((request) async {
       if (request.url.path.endsWith('tag-editable')) return jsonResponse(false);
-      expect(request.method, 'PUT');
+      expect(request.method, anyOf('PUT', 'DELETE'));
       expect(request.url.path, '/api/targets/TASK/8/tags/9');
+      expect(request.body, isEmpty, reason: '标签写入不发送部门或负责人等载荷');
       return jsonResponse([
         {'tagId': 4, 'content': '先选', 'colorTagHex': '#112233'},
         {'tagId': 9, 'content': '后选', 'colorTagHex': '#445566'},
@@ -56,6 +57,7 @@ void main() {
       (await repo.mark(AnnotationTarget.task, 8, 9, true)).map((t) => t.id),
       [4, 9],
     );
-    expect(harness.requests.length, 2);
+    await repo.mark(AnnotationTarget.task, 8, 9, false);
+    expect(harness.requests.length, 3);
   });
 }
