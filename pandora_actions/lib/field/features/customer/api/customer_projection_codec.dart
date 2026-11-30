@@ -64,6 +64,50 @@ abstract final class CustomerProjectionCodec {
     );
   }
 
+  static MembershipDefinition membership(Object? payload) {
+    final data = _object(payload);
+    return (
+      id: _int(data, 'id'),
+      name: _string(data, 'name'),
+      benefitsContent: _string(data, 'benefitsContent'),
+    );
+  }
+
+  static ManagedCustomerMembership management(Object? payload) {
+    final data = _object(payload);
+    return (
+      relationId: _int(data, 'relationId'),
+      values: (
+        membershipId: _int(data, 'membershipId'),
+        contractNo: _string(data, 'contractNo'),
+        signedOn: _date(data, 'signedOn'),
+        startsOn: _date(data, 'startsOn'),
+        endsOn: _date(data, 'endsOn'),
+      ),
+    );
+  }
+
+  static CustomerUser user(Object? payload) {
+    final data = _object(payload);
+    return (
+      userId: _int(data, 'userId'),
+      name: _optionalString(data, 'name'),
+      access: CustomerUserAccess(
+        canViewContact: _flag(data, 'canViewContact'),
+        canViewAddress: _flag(data, 'canViewAddress'),
+        canViewNotes: _flag(data, 'canViewNotes'),
+        canViewMembership: _flag(data, 'canViewMembership'),
+        canViewContract: _flag(data, 'canViewContract'),
+      ),
+    );
+  }
+
+  static bool _flag(Map<String, Object?> data, String field) {
+    final value = data[field];
+    if (value is bool) return value;
+    throw FormatException('Invalid customer flag: $field');
+  }
+
   static CustomerContact? _contact(Object? value) {
     if (value == null) return null;
     final contact = _object(value);

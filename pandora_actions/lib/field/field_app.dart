@@ -208,6 +208,7 @@ class _FieldAppState extends State<FieldApp> {
           FieldBackendDependencies.tryCreate(_runtime!);
       _dataSources = _backendDependencies?.dataSources;
     }
+    _customerRepository ??= _dataSources?.customerRepository;
     _router = _buildRouter(_session!);
     _attachRouter(_router!);
   }
