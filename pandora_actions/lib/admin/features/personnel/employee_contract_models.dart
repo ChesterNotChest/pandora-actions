@@ -1,0 +1,631 @@
+import 'package:flutter/foundation.dart';
+
+/// 劳动合同的纯前端视图模型与准入事实。
+///
+/// 这些类型不是 API DTO；字段与规则来自
+/// `backend--employee-contract` 与 `frontend--admin-personnel` 增量。A
+/// 的生成客户端就绪后，适配器只负责把契约映射到这里的领域模型，页面不接
+/// Chopper 或手写 HTTP。
+@immutable
+class EmployeeContractAccess {
+  const EmployeeContractAccess._({
+    required this.canManageContracts,
+    required this.isKnown,
+  });
+
+  /// 仅 `ADMIN` 提供合同入口；`FOUNDER` 与其他职位都不显示、不发请求。
+  ///
+  /// 这不是服务端授权结论，只用于客户端裁剪入口；服务端仍按 `ectr` 最终拒绝。
+  factory EmployeeContractAccess.forOperator({required String? positionName}) {
+    final normalized = positionName?.trim() ?? '';
+    final bool admin = normalized == 'ADMIN' || normalized == '管理员';
+    return EmployeeContractAccess._(
+      canManageContracts: admin,
+      isKnown: normalized.isNotEmpty,
+    );
+  }
+
+  /// 便于人员页使用已有职位枚举接入；不把创始人或登录后台误判为管理员。
+  factory EmployeeContractAccess.forPositionName(Object? position) {
+    final String name = switch (position) {
+      String value => value,
+      Enum value => value.name,
+      _ => position?.toString() ?? '',
+    };
+    return EmployeeContractAccess.forOperator(positionName: name);
+  }
+
+  final bool canManageContracts;
+  final bool isKnown;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is EmployeeContractAccess &&
+          other.canManageContracts == canManageContracts &&
+          other.isKnown == isKnown;
+
+  @override
+  int get hashCode => Object.hash(canManageContracts, isKnown);
+}
+
+/// 合同期限闭集。
+enum EmployeeContractTermType {
+  fixed('固定期限'),
+  indefinite('无固定期限');
+
+  const EmployeeContractTermType(this.label);
+
+  final String label;
+
+  /// 接受 A 契约的 `FIXED` / `INDEFINITE` 字面量；不猜未知值。
+  static EmployeeContractTermType? tryParse(Object? raw) {
+    if (raw is EmployeeContractTermType) return raw;
+    if (raw == null) return null;
+    return switch (raw.toString().trim().toUpperCase()) {
+      'FIXED' => fixed,
+      'INDEFINITE' => indefinite,
+      _ => null,
+    };
+  }
+
+  String get wireName => name.toUpperCase();
+}
+
+/// 合同派生业务状态。`disabledAt` 是唯一不可逆末态。
+enum EmployeeContractStatus {
+  pendingActivation('未生效'),
+  active('生效中'),
+  expired('已到期'),
+  disabled('已停用');
+
+  const EmployeeContractStatus(this.label);
+
+  final String label;
+
+  /// A 以同一公共方法派生；前端只按契约字面量展示，不本地重算。
+  static EmployeeContractStatus? tryParse(Object? raw) {
+    if (raw is EmployeeContractStatus) return raw;
+    if (raw == null) return null;
+    return switch (raw.toString().trim().toUpperCase()) {
+      'PENDING_ACTIVATION' || 'NOT_STARTED' => pendingActivation,
+      'ACTIVE' => active,
+      'EXPIRED' => expired,
+      'DISABLED' => disabled,
+      _ => null,
+    };
+  }
+
+  String get wireName => name.toUpperCase();
+}
+
+/// 合同视图事实。附件名只来自服务端，页面不保存原始上传文件名。
+@immutable
+class EmployeeContract {
+  const EmployeeContract({
+    required this.contractId,
+    required this.userId,
+    required this.contractNo,
+    required this.termType,
+    required this.signedOn,
+    required this.startsOn,
+    required this.endsOn,
+    required this.disabledAt,
+    required this.status,
+    required this.attachmentName,
+  });
+
+  factory EmployeeContract.fromJson(Map<String, dynamic> json) {
+    final int contractId = _requireInt(json['contractId'], '合同标识');
+    final int userId = _requireInt(json['userId'], '员工标识');
+    final String contractNo = _requireString(json['contractNo'], '合同编号');
+    final term = EmployeeContractTermType.tryParse(json['termType']);
+    if (term == null) {
+      throw _malformed('合同 $contractNo 的期限类型缺失或无法识别。');
+    }
+    final status = EmployeeContractStatus.tryParse(json['status']);
+    if (status == null) {
+      throw _malformed('合同 $contractNo 的状态缺失或无法识别。');
+    }
+    return EmployeeContract(
+      contractId: contractId,
+      userId: userId,
+      contractNo: contractNo,
+      termType: term,
+      signedOn: _requireDate(json['signedOn'], '签订日期'),
+      startsOn: _requireDate(json['startsOn'], '开始日期'),
+      endsOn: _optionalDate(json['endsOn']),
+      disabledAt: _optionalTimestamp(json['disabledAt']),
+      status: status,
+      attachmentName: _requireString(json['attachmentName'], '附件名'),
+    );
+  }
+
+  final int contractId;
+  final int userId;
+  final String contractNo;
+  final EmployeeContractTermType termType;
+  final DateTime signedOn;
+  final DateTime startsOn;
+  final DateTime? endsOn;
+  final DateTime? disabledAt;
+  final EmployeeContractStatus status;
+
+  /// 服务端派生并安全化后的下载名；不使用上传临时文件名。
+  final String attachmentName;
+
+  bool get isDisabled =>
+      disabledAt != null || status == EmployeeContractStatus.disabled;
+
+  EmployeeContract copyWith({EmployeeContractStatus? status}) =>
+      EmployeeContract(
+        contractId: contractId,
+        userId: userId,
+        contractNo: contractNo,
+        termType: termType,
+        signedOn: signedOn,
+        startsOn: startsOn,
+        endsOn: endsOn,
+        disabledAt: disabledAt,
+        status: status ?? this.status,
+        attachmentName: attachmentName,
+      );
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is EmployeeContract &&
+          other.contractId == contractId &&
+          other.userId == userId &&
+          other.contractNo == contractNo &&
+          other.termType == termType &&
+          other.signedOn == signedOn &&
+          other.startsOn == startsOn &&
+          other.endsOn == endsOn &&
+          other.disabledAt == disabledAt &&
+          other.status == status &&
+          other.attachmentName == attachmentName;
+
+  @override
+  int get hashCode => Object.hash(
+    contractId,
+    userId,
+    contractNo,
+    termType,
+    signedOn,
+    startsOn,
+    endsOn,
+    disabledAt,
+    status,
+    attachmentName,
+  );
+
+  static int _requireInt(Object? value, String label) {
+    if (value is int) return value;
+    if (value is num) return value.toInt();
+    if (value is String) {
+      final parsed = int.tryParse(value.trim());
+      if (parsed != null) return parsed;
+    }
+    throw _malformed('$label缺失或格式不正确。');
+  }
+
+  static String _requireString(Object? value, String label) {
+    final String text = value?.toString().trim() ?? '';
+    if (text.isEmpty) throw _malformed('$label缺失。');
+    return text;
+  }
+
+  /// DATE 契约只保留年月日；不改写时分秒语义。
+  static DateTime _requireDate(Object? value, String label) {
+    final DateTime? date = _optionalDate(value);
+    if (date == null) throw _malformed('$label缺失或格式不正确。');
+    return date;
+  }
+
+  static DateTime? _optionalDate(Object? value) {
+    if (value == null) return null;
+    final String text = value.toString().trim();
+    if (text.isEmpty) return null;
+    final DateTime? parsed =
+        DateTime.tryParse(text) ??
+        DateTime.tryParse('${text}T00:00:00') ??
+        DateTime.tryParse(text.replaceFirst('/', '-'));
+    return parsed == null
+        ? null
+        : DateTime(parsed.year, parsed.month, parsed.day);
+  }
+
+  static DateTime? _optionalTimestamp(Object? value) {
+    if (value == null) return null;
+    final String text = value.toString().trim();
+    if (text.isEmpty) return null;
+    final DateTime? parsed = DateTime.tryParse(text);
+    if (parsed == null) throw _malformed('停用时间格式不正确。');
+    return parsed;
+  }
+
+  static StateError _malformed(String message) => StateError(message);
+}
+
+/// 历史列表一页及其全局默认选择。
+@immutable
+class EmployeeContractPage {
+  const EmployeeContractPage({
+    required this.items,
+    required this.page,
+    required this.size,
+    required this.total,
+    required this.defaultContractId,
+    required this.asOfDate,
+  });
+
+  factory EmployeeContractPage.fromJson(Map<String, dynamic> json) {
+    final items = <EmployeeContract>[];
+    final rawItems = json['items'];
+    if (rawItems is! List) throw StateError('合同列表缺少 items。');
+    for (final item in rawItems) {
+      if (item is! Map<String, dynamic>) throw StateError('合同列表格式无法识别。');
+      items.add(EmployeeContract.fromJson(item));
+    }
+    return EmployeeContractPage(
+      items: List<EmployeeContract>.unmodifiable(items),
+      page: _int(json['page'], '页号'),
+      size: _int(json['size'], '页大小'),
+      total: _int(json['total'], '总数'),
+      defaultContractId: json['defaultContractId'] == null
+          ? null
+          : _int(json['defaultContractId'], '默认合同标识'),
+      asOfDate: _optionalDate(json['asOfDate']),
+    );
+  }
+
+  final List<EmployeeContract> items;
+  final int page;
+  final int size;
+  final int total;
+  final int? defaultContractId;
+  final DateTime? asOfDate;
+
+  bool get hasMore => items.isNotEmpty && (page + 1) * size < total;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is EmployeeContractPage &&
+          other.page == page &&
+          other.size == size &&
+          other.total == total &&
+          other.defaultContractId == defaultContractId &&
+          other.asOfDate == asOfDate &&
+          _listEquals(other.items, items);
+
+  @override
+  int get hashCode => Object.hash(
+    page,
+    size,
+    total,
+    defaultContractId,
+    asOfDate,
+    Object.hashAll(items),
+  );
+
+  static int _int(Object? value, String label) {
+    if (value is int) return value;
+    if (value is num) return value.toInt();
+    if (value is String) {
+      final parsed = int.tryParse(value.trim());
+      if (parsed != null) return parsed;
+    }
+    throw StateError('$label缺失或格式不正确。');
+  }
+
+  static DateTime? _optionalDate(Object? value) {
+    if (value == null) return null;
+    final String text = value.toString().trim();
+    final DateTime? parsed = DateTime.tryParse(text);
+    return parsed == null
+        ? null
+        : DateTime(parsed.year, parsed.month, parsed.day);
+  }
+
+  static bool _listEquals(
+    List<EmployeeContract> left,
+    List<EmployeeContract> right,
+  ) {
+    if (identical(left, right)) return true;
+    if (left.length != right.length) return false;
+    for (int i = 0; i < left.length; i++) {
+      if (left[i] != right[i]) return false;
+    }
+    return true;
+  }
+}
+
+/// 未提交新合同的输入；`receipt` 只在本次附件上传成功后出现。
+@immutable
+class EmployeeContractDraft {
+  const EmployeeContractDraft({
+    required this.contractNo,
+    required this.termType,
+    required this.signedOn,
+    required this.startsOn,
+    required this.endsOn,
+    this.uploadReceipt,
+  });
+
+  factory EmployeeContractDraft.empty() => EmployeeContractDraft(
+    contractNo: '',
+    termType: null,
+    signedOn: null,
+    startsOn: null,
+    endsOn: null,
+  );
+
+  final String contractNo;
+  final EmployeeContractTermType? termType;
+  final DateTime? signedOn;
+  final DateTime? startsOn;
+  final DateTime? endsOn;
+  final String? uploadReceipt;
+
+  bool get isBlank =>
+      contractNo.trim().isEmpty &&
+      termType == null &&
+      signedOn == null &&
+      startsOn == null &&
+      endsOn == null;
+
+  EmployeeContractDraft copyWith({
+    String? contractNo,
+    EmployeeContractTermType? termType,
+    DateTime? signedOn,
+    DateTime? startsOn,
+    DateTime? endsOn,
+    String? uploadReceipt,
+  }) => EmployeeContractDraft(
+    contractNo: contractNo ?? this.contractNo,
+    termType: termType ?? this.termType,
+    signedOn: signedOn ?? this.signedOn,
+    startsOn: startsOn ?? this.startsOn,
+    endsOn: endsOn ?? this.endsOn,
+    uploadReceipt: uploadReceipt ?? this.uploadReceipt,
+  );
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is EmployeeContractDraft &&
+          other.contractNo == contractNo &&
+          other.termType == termType &&
+          other.signedOn == signedOn &&
+          other.startsOn == startsOn &&
+          other.endsOn == endsOn &&
+          other.uploadReceipt == uploadReceipt;
+
+  @override
+  int get hashCode => Object.hash(
+    contractNo,
+    termType,
+    signedOn,
+    startsOn,
+    endsOn,
+    uploadReceipt,
+  );
+}
+
+/// 附件字段错误目标。
+enum EmployeeContractField {
+  contractNo('合同编号'),
+  termType('期限类型'),
+  signedOn('签订日期'),
+  startsOn('开始日期'),
+  endsOn('结束日期'),
+  attachment('附件');
+
+  const EmployeeContractField(this.label);
+
+  final String label;
+}
+
+/// 服务端上传凭据；页面只保留 receipt 与展示事实。
+@immutable
+class EmployeeContractUploadReceipt {
+  const EmployeeContractUploadReceipt({
+    required this.receipt,
+    required this.fileName,
+    required this.size,
+    required this.expiresAt,
+  });
+
+  factory EmployeeContractUploadReceipt.fromJson(Map<String, dynamic> json) {
+    return EmployeeContractUploadReceipt(
+      receipt: _requireString(json['uploadReceipt'] ?? json['receipt'], '上传凭据'),
+      fileName: _requireString(json['fileName'] ?? json['displayName'], '文件名'),
+      size: _int(json['size'], '文件大小'),
+      expiresAt: _requireTimestamp(json['expiresAt'], '凭据有效期'),
+    );
+  }
+
+  final String receipt;
+  final String fileName;
+  final int size;
+  final DateTime expiresAt;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is EmployeeContractUploadReceipt &&
+          other.receipt == receipt &&
+          other.fileName == fileName &&
+          other.size == size &&
+          other.expiresAt == expiresAt;
+
+  @override
+  int get hashCode => Object.hash(receipt, fileName, size, expiresAt);
+
+  static String _requireString(Object? value, String label) {
+    final String text = value?.toString().trim() ?? '';
+    if (text.isEmpty) throw StateError('$label缺失。');
+    return text;
+  }
+
+  static int _int(Object? value, String label) {
+    if (value is int) return value;
+    if (value is num) return value.toInt();
+    if (value is String) {
+      final parsed = int.tryParse(value.trim());
+      if (parsed != null) return parsed;
+    }
+    throw StateError('$label缺失或格式不正确。');
+  }
+
+  static DateTime _requireTimestamp(Object? value, String label) {
+    final DateTime? parsed = DateTime.tryParse(value?.toString() ?? '');
+    if (parsed == null) throw StateError('$label缺失或格式不正确。');
+    return parsed;
+  }
+}
+
+/// 服务端受控下载结果；调用方不得缓存或拼接公开 OSS 地址。
+@immutable
+class EmployeeContractAttachment {
+  const EmployeeContractAttachment({
+    required this.contractId,
+    required this.fileName,
+    required this.bytes,
+  });
+
+  final int contractId;
+  final String fileName;
+  final List<int> bytes;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is EmployeeContractAttachment &&
+          other.contractId == contractId &&
+          other.fileName == fileName &&
+          _listEquals(other.bytes, bytes);
+
+  @override
+  int get hashCode => Object.hash(contractId, fileName, Object.hashAll(bytes));
+
+  static bool _listEquals(List<int> left, List<int> right) {
+    if (identical(left, right)) return true;
+    if (left.length != right.length) return false;
+    for (int i = 0; i < left.length; i++) {
+      if (left[i] != right[i]) return false;
+    }
+    return true;
+  }
+}
+
+/// 员工行到期提醒事实。天数只信服务端 `asOfDate` 派生结果。
+@immutable
+class EmployeeContractReminder {
+  const EmployeeContractReminder({
+    required this.userId,
+    required this.contractId,
+    required this.daysRemaining,
+  });
+
+  factory EmployeeContractReminder.fromJson(Map<String, dynamic> json) {
+    return EmployeeContractReminder(
+      userId: _int(json['userId'], '员工标识'),
+      contractId: _int(json['contractId'], '合同标识'),
+      daysRemaining: _int(json['daysRemaining'], '剩余天数'),
+    );
+  }
+
+  final int userId;
+  final int contractId;
+  final int daysRemaining;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is EmployeeContractReminder &&
+          other.userId == userId &&
+          other.contractId == contractId &&
+          other.daysRemaining == daysRemaining;
+
+  @override
+  int get hashCode => Object.hash(userId, contractId, daysRemaining);
+
+  static int _int(Object? value, String label) {
+    if (value is int) return value;
+    if (value is num) return value.toInt();
+    if (value is String) {
+      final parsed = int.tryParse(value.trim());
+      if (parsed != null) return parsed;
+    }
+    throw StateError('$label缺失或格式不正确。');
+  }
+}
+
+@immutable
+class EmployeeContractReminderPage {
+  const EmployeeContractReminderPage({
+    required this.asOfDate,
+    required this.items,
+  });
+
+  factory EmployeeContractReminderPage.fromJson(Map<String, dynamic> json) {
+    final rawItems = json['items'];
+    if (rawItems is! List) throw StateError('提醒结果缺少 items。');
+    return EmployeeContractReminderPage(
+      asOfDate: _optionalDate(json['asOfDate']),
+      items: List<EmployeeContractReminder>.unmodifiable(
+        <EmployeeContractReminder>[
+          for (final item in rawItems)
+            if (item is Map<String, dynamic>)
+              EmployeeContractReminder.fromJson(item),
+        ],
+      ),
+    );
+  }
+
+  final DateTime? asOfDate;
+  final List<EmployeeContractReminder> items;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is EmployeeContractReminderPage &&
+          other.asOfDate == asOfDate &&
+          _listEquals(other.items, items);
+
+  @override
+  int get hashCode => Object.hash(asOfDate, Object.hashAll(items));
+
+  static DateTime? _optionalDate(Object? value) {
+    if (value == null) return null;
+    final DateTime? parsed = DateTime.tryParse(value.toString());
+    return parsed == null
+        ? null
+        : DateTime(parsed.year, parsed.month, parsed.day);
+  }
+
+  static bool _listEquals(
+    List<EmployeeContractReminder> left,
+    List<EmployeeContractReminder> right,
+  ) {
+    if (identical(left, right)) return true;
+    if (left.length != right.length) return false;
+    for (int i = 0; i < left.length; i++) {
+      if (left[i] != right[i]) return false;
+    }
+    return true;
+  }
+}
+
+/// 共享的不可变集合比较，避免模型文件间私有重复。
+bool employeeContractListEquals<T>(List<T> left, List<T> right) {
+  if (identical(left, right)) return true;
+  if (left.length != right.length) return false;
+  for (int i = 0; i < left.length; i++) {
+    if (left[i] != right[i]) return false;
+  }
+  return true;
+}

@@ -1,0 +1,677 @@
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+import 'package:pandora_actions/admin/shell/admin_long_text.dart';
+import 'package:pandora_actions/core/theme/app_theme.dart';
+import 'package:pandora_actions/core/ui/paper_ui.dart';
+
+import '../employee_contract_controller.dart';
+import '../employee_contract_models.dart';
+
+/// 员工合同窗格：资料右栏原位切换为合同管理，不新增路由或弹窗。
+///
+/// 上方展示选中合同、动作与附件；下部固定历史小表。新建表单替换上部内容，
+/// 但历史表保持可见。所有状态由 [EmployeeContractController] 提供。
+class EmployeeContractPane extends StatefulWidget {
+  const EmployeeContractPane({
+    super.key,
+    required this.controller,
+    required this.employeeName,
+    required this.onBack,
+    this.onPickPdf,
+    this.onCreateDisabled,
+    this.onDisableSelected,
+    this.onCreated,
+  });
+
+  final EmployeeContractController controller;
+
+  /// 当前选中员工名；只用于标题，不承担授权。
+  final String employeeName;
+
+  final VoidCallback onBack;
+
+  /// 生产环境通过该回调打开系统文件选择器；测试可直接调用 controller。
+  ///
+  /// 回调返回后，pane 会用 [EmployeeContractController.selectFile] 统一
+  /// 做 PDF/大小前置校验并触发上传。
+  final Future<EmployeeContractFilePick?> Function()? onPickPdf;
+
+  /// 新建前确认；返回 false 时保持原视图。
+  final Future<bool> Function()? onCreateDisabled;
+
+  /// 停用前确认；返回 false 时保持原视图。
+  final Future<bool> Function()? onDisableSelected;
+
+  /// 创建成功回调；人员页可据此刷新列表行提醒。
+  final Future<void> Function()? onCreated;
+
+  @override
+  State<EmployeeContractPane> createState() => _EmployeeContractPaneState();
+}
+
+class _EmployeeContractPaneState extends State<EmployeeContractPane> {
+  final TextEditingController _contractNoController = TextEditingController();
+
+  @override
+  void initState() {
+    super.initState();
+    widget.controller.addListener(_handleChanged);
+    _syncControllerText();
+  }
+
+  @override
+  void didUpdateWidget(EmployeeContractPane oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.controller != widget.controller) {
+      oldWidget.controller.removeListener(_handleChanged);
+      widget.controller.addListener(_handleChanged);
+      _syncControllerText();
+    }
+  }
+
+  @override
+  void dispose() {
+    widget.controller.removeListener(_handleChanged);
+    _contractNoController.dispose();
+    super.dispose();
+  }
+
+  void _handleChanged() {
+    _syncControllerText();
+    if (mounted) setState(() {});
+  }
+
+  void _syncControllerText() {
+    final value = widget.controller.draft.contractNo;
+    if (_contractNoController.text != value) {
+      _contractNoController.text = value;
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final text = AppTheme.text(context);
+    final colors = AppTheme.colors(context);
+    final controller = widget.controller;
+
+    return AnimatedBuilder(
+      animation: controller,
+      builder: (BuildContext context, Widget? child) {
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: <Widget>[
+            _buildTopBar(context, text, controller),
+            const SizedBox(height: AppSpace.sm),
+            Expanded(
+              child: SingleChildScrollView(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: <Widget>[
+                    if (controller.mode == EmployeeContractPaneMode.create)
+                      _buildCreateForm(context, text, colors, controller)
+                    else
+                      _buildContractBody(context, text, colors, controller),
+                    const SizedBox(height: AppSpace.md),
+                    _buildHistory(context, text, controller),
+                  ],
+                ),
+              ),
+            ),
+          ],
+        );
+      },
+    );
+  }
+
+  Widget _buildTopBar(
+    BuildContext context,
+    AppTextStyles text,
+    EmployeeContractController controller,
+  ) {
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.center,
+      children: <Widget>[
+        PaperButton(
+          key: const Key('employee-contract-back'),
+          label: '返回资料',
+          variant: PaperButtonVariant.secondary,
+          height: 36,
+          onPressed: () {
+            widget.controller.backToDetail();
+            widget.onBack();
+          },
+        ),
+        const SizedBox(width: AppSpace.sm),
+        Expanded(
+          child: AdminOverflowText(
+            text: '合同管理 · ${widget.employeeName}',
+            style: text.section,
+          ),
+        ),
+        PaperButton(
+          key: const Key('employee-contract-create'),
+          label: '新合同',
+          variant: PaperButtonVariant.secondary,
+          height: 36,
+          onPressed: () => unawaited(_startCreate()),
+        ),
+      ],
+    );
+  }
+
+  Future<void> _startCreate() async {
+    final allowed = await widget.onCreateDisabled?.call() ?? true;
+    if (!allowed || !mounted) return;
+    widget.controller.startCreate();
+  }
+
+  Widget _buildContractBody(
+    BuildContext context,
+    AppTextStyles text,
+    AppColors colors,
+    EmployeeContractController controller,
+  ) {
+    switch (controller.phase) {
+      case AsyncPhase.loading:
+        return const AsyncRegion(
+          phase: AsyncPhase.loading,
+          loadingLabel: '正在读取合同',
+          minHeight: 180,
+        );
+      case AsyncPhase.empty:
+        return AsyncRegion(
+          phase: AsyncPhase.empty,
+          emptyTitle: '暂无合同',
+          emptyMessage: '可以为该员工上传第一份劳动合同。',
+          emptyAction: PaperButton(
+            key: const Key('employee-contract-empty-create'),
+            label: '新建合同',
+            icon: PaperGlyph.plus,
+            onPressed: () => unawaited(_startCreate()),
+          ),
+          onRefreshSemanticsAction: controller.retry,
+        );
+      case AsyncPhase.failed:
+        return AsyncRegion(
+          phase: AsyncPhase.failed,
+          errorTitle: '合同读取失败',
+          errorMessage: controller.errorMessage,
+          onRetry: controller.retry,
+          onRefreshSemanticsAction: controller.retry,
+        );
+      case AsyncPhase.denied:
+        return AsyncRegion(
+          phase: AsyncPhase.denied,
+          deniedTitle: '没有劳动合同权限',
+          deniedMessage: controller.errorMessage,
+          onRefreshSemanticsAction: controller.retry,
+        );
+      case AsyncPhase.ready:
+        final contract = controller.selectedContract;
+        if (controller.isLoadingSelected && contract == null) {
+          return const AsyncRegion(
+            phase: AsyncPhase.loading,
+            loadingLabel: '正在读取默认合同',
+            minHeight: 180,
+          );
+        }
+        if (contract == null) {
+          return AsyncRegion(
+            phase: AsyncPhase.empty,
+            emptyTitle: '暂无合同',
+            emptyMessage: '当前员工还没有合同记录。',
+            onRefreshSemanticsAction: controller.retry,
+          );
+        }
+        return _buildContractDetail(context, text, colors, contract);
+    }
+  }
+
+  Widget _buildContractDetail(
+    BuildContext context,
+    AppTextStyles text,
+    AppColors colors,
+    EmployeeContract contract,
+  ) {
+    final controller = widget.controller;
+    return PaperCard(
+      outerBorder: true,
+      child: Padding(
+        padding: const EdgeInsets.all(AppSpace.md),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: <Widget>[
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.center,
+              children: <Widget>[
+                _StatusChip(status: contract.status),
+                const Spacer(),
+                if (contract.status != EmployeeContractStatus.disabled)
+                  PaperButton(
+                    key: const Key('employee-contract-disable'),
+                    label: controller.isDisabling ? '停用中' : '停用',
+                    variant: PaperButtonVariant.secondary,
+                    height: 36,
+                    onPressed: controller.isDisabling
+                        ? null
+                        : () => unawaited(_disable()),
+                  ),
+                const SizedBox(width: AppSpace.sm),
+                PaperButton(
+                  key: const Key('employee-contract-download'),
+                  label: controller.isDownloading ? '读取中' : '下载附件',
+                  variant: PaperButtonVariant.secondary,
+                  height: 36,
+                  onPressed: controller.canDownload
+                      ? () => unawaited(_download())
+                      : null,
+                ),
+              ],
+            ),
+            const SizedBox(height: AppSpace.md),
+            _FactRow(label: '合同编号', value: contract.contractNo),
+            _FactRow(label: '期限类型', value: contract.termType.label),
+            _FactRow(label: '签订日期', value: AppDate.dayShort(contract.signedOn)),
+            _FactRow(label: '开始日期', value: AppDate.dayShort(contract.startsOn)),
+            _FactRow(
+              label: '结束日期',
+              value: contract.endsOn == null
+                  ? '无固定期限'
+                  : AppDate.dayShort(contract.endsOn!),
+            ),
+            const SizedBox(height: AppSpace.sm),
+            Row(
+              children: <Widget>[
+                Text('附件', style: text.dense),
+                const SizedBox(width: AppSpace.xs),
+                Expanded(
+                  child: AdminOverflowText(
+                    text: contract.attachmentName,
+                    style: text.body,
+                    semanticsLabel: '附件 ${contract.attachmentName}',
+                  ),
+                ),
+              ],
+            ),
+            if (controller.actionMessage != null) ...<Widget>[
+              const SizedBox(height: AppSpace.xs),
+              Text(
+                controller.actionMessage!,
+                key: const Key('employee-contract-action-message'),
+                style: text.dense,
+              ),
+            ],
+            if (controller.disableFailure != null) ...<Widget>[
+              const SizedBox(height: AppSpace.xs),
+              Text(
+                controller.disableFailure!.userMessage,
+                key: const Key('employee-contract-disable-error'),
+                style: text.dense.copyWith(color: colors.danger),
+              ),
+            ],
+            if (controller.downloadFailure != null) ...<Widget>[
+              const SizedBox(height: AppSpace.xs),
+              Text(
+                controller.downloadFailure!.userMessage,
+                key: const Key('employee-contract-download-error'),
+                style: text.dense.copyWith(color: colors.danger),
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildCreateForm(
+    BuildContext context,
+    AppTextStyles text,
+    AppColors colors,
+    EmployeeContractController controller,
+  ) {
+    final errors = controller.fieldErrors;
+    return PaperCard(
+      outerBorder: true,
+      child: Padding(
+        padding: const EdgeInsets.all(AppSpace.md),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: <Widget>[
+            Row(
+              children: <Widget>[
+                Expanded(child: Text('新建合同', style: text.section)),
+                PaperButton(
+                  key: const Key('employee-contract-cancel-create'),
+                  label: '返回合同',
+                  variant: PaperButtonVariant.secondary,
+                  height: 36,
+                  onPressed: controller.backToDetail,
+                ),
+              ],
+            ),
+            const SizedBox(height: AppSpace.sm),
+            PaperTextField(
+              key: const Key('employee-contract-no'),
+              label: '合同编号',
+              controller: _contractNoController,
+              errorText: errors[EmployeeContractField.contractNo],
+              enabled: !controller.isSubmitting,
+              onChanged: controller.updateContractNo,
+            ),
+            const SizedBox(height: AppSpace.xs),
+            PaperDropdownField<EmployeeContractTermType>(
+              key: const Key('employee-contract-term-type'),
+              label: '期限类型',
+              value: controller.draft.termType,
+              errorText: errors[EmployeeContractField.termType],
+              enabled: !controller.isSubmitting,
+              items: <PaperDropdownItem<EmployeeContractTermType>>[
+                for (final term in EmployeeContractTermType.values)
+                  PaperDropdownItem<EmployeeContractTermType>(
+                    value: term,
+                    label: term.label,
+                  ),
+              ],
+              onChanged: controller.updateTermType,
+            ),
+            const SizedBox(height: AppSpace.xs),
+            PaperDateField(
+              key: const Key('employee-contract-signed-on'),
+              label: '签订日期',
+              date: controller.draft.signedOn ?? DateTime(1990),
+              errorText: errors[EmployeeContractField.signedOn],
+              enabled: !controller.isSubmitting,
+              onChanged: controller.updateSignedOn,
+            ),
+            const SizedBox(height: AppSpace.xs),
+            PaperDateField(
+              key: const Key('employee-contract-starts-on'),
+              label: '开始日期',
+              date: controller.draft.startsOn ?? DateTime(1990),
+              errorText: errors[EmployeeContractField.startsOn],
+              enabled: !controller.isSubmitting,
+              onChanged: controller.updateStartsOn,
+            ),
+            const SizedBox(height: AppSpace.xs),
+            if (controller.draft.termType == EmployeeContractTermType.fixed)
+              PaperDateField(
+                key: const Key('employee-contract-ends-on'),
+                label: '结束日期',
+                date: controller.draft.endsOn ?? DateTime(1990),
+                errorText: errors[EmployeeContractField.endsOn],
+                enabled: !controller.isSubmitting,
+                onChanged: controller.updateEndsOn,
+              ),
+            const SizedBox(height: AppSpace.md),
+            _buildAttachment(context, text, colors, controller),
+            const SizedBox(height: AppSpace.md),
+            if (controller.formMessage != null)
+              Text(
+                controller.formMessage!,
+                key: const Key('employee-contract-form-message'),
+                style: text.dense.copyWith(color: colors.danger),
+              ),
+            const SizedBox(height: AppSpace.xs),
+            Row(
+              children: <Widget>[
+                const Spacer(),
+                PaperButton(
+                  key: const Key('employee-contract-submit'),
+                  label: controller.isSubmitting ? '提交中' : '提交合同',
+                  variant: PaperButtonVariant.primary,
+                  height: 36,
+                  onPressed: controller.isSubmitting
+                      ? null
+                      : () => unawaited(_submit()),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildAttachment(
+    BuildContext context,
+    AppTextStyles text,
+    AppColors colors,
+    EmployeeContractController controller,
+  ) {
+    final phase = controller.attachmentPhase;
+    final file = controller.selectedFile;
+    final receipt = controller.receipt;
+    final error = controller.attachmentError;
+    return Container(
+      padding: const EdgeInsets.all(AppSpace.sm),
+      decoration: BoxDecoration(
+        border: Border.all(color: colors.hairline),
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          Row(
+            children: <Widget>[
+              Expanded(child: Text('PDF 附件', style: text.dense)),
+              PaperButton(
+                key: const Key('employee-contract-select-file'),
+                label: file == null ? '选择 PDF' : '重新选择',
+                variant: PaperButtonVariant.secondary,
+                height: 32,
+                onPressed: controller.isSubmitting
+                    ? null
+                    : () => unawaited(_pickFile()),
+              ),
+              if (file != null &&
+                  (phase == EmployeeContractAttachmentPhase.failed ||
+                      phase == EmployeeContractAttachmentPhase.uploading))
+                const SizedBox(width: AppSpace.xs),
+              if (file != null &&
+                  phase == EmployeeContractAttachmentPhase.failed)
+                PaperButton(
+                  key: const Key('employee-contract-retry-upload'),
+                  label: '重试上传',
+                  variant: PaperButtonVariant.secondary,
+                  height: 32,
+                  onPressed: () => unawaited(controller.retryUpload()),
+                ),
+            ],
+          ),
+          const SizedBox(height: AppSpace.xxs),
+          Text(
+            switch (phase) {
+              EmployeeContractAttachmentPhase.empty => '尚未选择文件',
+              EmployeeContractAttachmentPhase.selected =>
+                '已选择：${file?.fileName ?? ''}',
+              EmployeeContractAttachmentPhase.uploading =>
+                '正在上传：${file?.fileName ?? ''}',
+              EmployeeContractAttachmentPhase.uploaded =>
+                '上传成功：${file?.fileName ?? receipt?.fileName ?? ''}',
+              EmployeeContractAttachmentPhase.failed => '上传失败：${error ?? ''}',
+            },
+            key: const Key('employee-contract-attachment-state'),
+            style: text.dense,
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildHistory(
+    BuildContext context,
+    AppTextStyles text,
+    EmployeeContractController controller,
+  ) {
+    return PaperCard(
+      outerBorder: true,
+      child: SizedBox(
+        height: 220,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: <Widget>[
+            Padding(
+              padding: const EdgeInsets.symmetric(
+                horizontal: AppSpace.md,
+                vertical: AppSpace.xs,
+              ),
+              child: Text('历史合同', style: text.dense),
+            ),
+            Expanded(
+              child: ListView.separated(
+                padding: const EdgeInsets.only(bottom: AppSpace.xs),
+                itemCount: controller.history.length,
+                separatorBuilder: (_, _) =>
+                    const SizedBox(height: AppSpace.xxs),
+                itemBuilder: (BuildContext context, int index) {
+                  final contract = controller.history[index];
+                  final selected =
+                      controller.selectedContractId == contract.contractId;
+                  return Material(
+                    color: selected
+                        ? AppTheme.colors(context).sky
+                        : Colors.transparent,
+                    child: InkWell(
+                      key: Key(
+                        'employee-contract-history-${contract.contractId}',
+                      ),
+                      onTap: () => unawaited(
+                        controller.selectContract(contract.contractId),
+                      ),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: AppSpace.md,
+                          vertical: AppSpace.xxs,
+                        ),
+                        child: Row(
+                          children: <Widget>[
+                            Expanded(
+                              flex: 3,
+                              child: AdminOverflowText(
+                                text: contract.contractNo,
+                              ),
+                            ),
+                            Expanded(
+                              flex: 4,
+                              child: Text(
+                                '${AppDate.dayShort(contract.startsOn)}'
+                                ' ~ '
+                                '${contract.endsOn == null ? '无固定期限' : AppDate.dayShort(contract.endsOn!)}',
+                                style: text.dense,
+                              ),
+                            ),
+                            Expanded(
+                              flex: 3,
+                              child: Text(
+                                contract.status.label,
+                                style: text.dense,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  );
+                },
+              ),
+            ),
+            PaperListFooter(
+              isLoading: controller.isLoadingMore,
+              hasMore: controller.hasMore,
+              error: controller.errorMessage,
+              onRetry: controller.loadMore,
+              endLabel: '已到最后一页',
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Future<void> _pickFile() async {
+    final picker = widget.onPickPdf;
+    if (picker == null) return;
+    final picked = await picker();
+    if (picked == null || !mounted) return;
+    await widget.controller.selectFile(
+      fileName: picked.fileName,
+      bytes: picked.bytes,
+    );
+  }
+
+  Future<void> _submit() async {
+    final success = await widget.controller.submit();
+    if (!success || !mounted) return;
+    await widget.onCreated?.call();
+  }
+
+  Future<void> _disable() async {
+    final allowed = await widget.onDisableSelected?.call() ?? true;
+    if (!allowed || !mounted) return;
+    await widget.controller.disableSelected();
+  }
+
+  Future<void> _download() async {
+    await widget.controller.downloadSelected();
+  }
+}
+
+class _FactRow extends StatelessWidget {
+  const _FactRow({required this.label, required this.value});
+
+  final String label;
+  final String value;
+
+  @override
+  Widget build(BuildContext context) {
+    final text = AppTheme.text(context);
+    return Padding(
+      padding: const EdgeInsets.only(bottom: AppSpace.xxs),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          SizedBox(width: 96, child: Text(label, style: text.dense)),
+          Expanded(child: Text(value, style: text.body)),
+        ],
+      ),
+    );
+  }
+}
+
+class _StatusChip extends StatelessWidget {
+  const _StatusChip({required this.status});
+
+  final EmployeeContractStatus status;
+
+  @override
+  Widget build(BuildContext context) {
+    final AppColors colors = AppTheme.colors(context);
+    final AppTextStyles text = AppTheme.text(context);
+    // 与 PersonnelStatusChip 同一惯例：柔和底色 + 默认文字色，不靠彩色文字表意。
+    final Color tint = switch (status) {
+      EmployeeContractStatus.pendingActivation => colors.butter,
+      EmployeeContractStatus.active => colors.mint,
+      EmployeeContractStatus.expired => colors.coral,
+      EmployeeContractStatus.disabled => colors.sky,
+    };
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: AppSpace.xs, vertical: 2),
+      decoration: BoxDecoration(
+        color: Color.alphaBlend(tint.withValues(alpha: 0.6), colors.surface),
+        borderRadius: BorderRadius.circular(999),
+        border: Border.all(color: colors.hairline, width: AppStroke.hair),
+      ),
+      child: Text(status.label, style: text.dense),
+    );
+  }
+}
+
+/// 生产文件选择结果；控制器只消费名字与字节，不持有平台文件句柄。
+@immutable
+class EmployeeContractFilePick {
+  const EmployeeContractFilePick({required this.fileName, required this.bytes});
+
+  final String fileName;
+  final List<int> bytes;
+}

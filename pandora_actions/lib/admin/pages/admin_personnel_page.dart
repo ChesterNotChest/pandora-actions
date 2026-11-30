@@ -5,6 +5,8 @@ import 'package:flutter/material.dart';
 import 'package:pandora_actions/core/theme/app_theme.dart';
 import 'package:pandora_actions/core/ui/paper_ui.dart';
 
+import '../features/personnel/employee_contract_controller.dart';
+import '../features/personnel/employee_contract_repository.dart';
 import '../features/personnel/personnel_admission.dart';
 import '../features/personnel/personnel_detail_controller.dart';
 import '../features/personnel/personnel_form_controller.dart';
@@ -42,6 +44,7 @@ class AdminPersonnelPage extends StatefulWidget {
     this.viewer,
     this.pageSize = PersonnelListController.defaultPageSize,
     this.organizationRepository,
+    this.contractRepository = const UnavailableEmployeeContractRepository(),
     this.initialUserId,
     this.onOpenOrganization,
   });
@@ -57,6 +60,9 @@ class AdminPersonnelPage extends StatefulWidget {
 
   /// 组织关系端口：用于人员详情的部门/团队归属读取；未注入时不显示归属区域。
   final OrganizationRepository? organizationRepository;
+
+  /// 员工劳动合同端口；未注入时详情保留显式失败默认实现，不伪造数据。
+  final EmployeeContractRepository contractRepository;
 
   /// 外部携带的用户标识：首屏直接打开该人员详情，而不是列表首行。
   final String? initialUserId;
@@ -82,6 +88,7 @@ class _AdminPersonnelPageState extends State<AdminPersonnelPage> {
   static const double _toolbarRowMinWidth = 640;
 
   late PersonnelListController _controller;
+  late EmployeeContractController _contractController;
   final TextEditingController _keywordController = TextEditingController();
   bool _openingForm = false;
   bool _openingDetail = false;
@@ -100,6 +107,9 @@ class _AdminPersonnelPageState extends State<AdminPersonnelPage> {
     _controller.addListener(_handleControllerChanged);
     _controller.loadInitialIfNeeded();
     _scheduleInitialDetail();
+    _contractController = EmployeeContractController(
+      repository: widget.contractRepository,
+    );
   }
 
   @override
@@ -108,7 +118,8 @@ class _AdminPersonnelPageState extends State<AdminPersonnelPage> {
     if (oldWidget.repository != widget.repository ||
         oldWidget.viewer != widget.viewer ||
         oldWidget.pageSize != widget.pageSize ||
-        oldWidget.organizationRepository != widget.organizationRepository) {
+        oldWidget.organizationRepository != widget.organizationRepository ||
+        oldWidget.contractRepository != widget.contractRepository) {
       _controller.removeListener(_handleControllerChanged);
       _controller.dispose();
       _controller = _createController();
@@ -118,6 +129,10 @@ class _AdminPersonnelPageState extends State<AdminPersonnelPage> {
       _initialDetailOpened = false;
       _controller.loadInitialIfNeeded();
       _scheduleInitialDetail();
+      _contractController.dispose();
+      _contractController = EmployeeContractController(
+        repository: widget.contractRepository,
+      );
     } else if (oldWidget.initialUserId != widget.initialUserId) {
       _initialDetailOpened = false;
       _scheduleInitialDetail();
@@ -140,6 +155,7 @@ class _AdminPersonnelPageState extends State<AdminPersonnelPage> {
     _controller.removeListener(_handleControllerChanged);
     _controller.setVisible(false);
     _controller.dispose();
+    _contractController.dispose();
     _keywordController.dispose();
     super.dispose();
   }
@@ -280,6 +296,11 @@ class _AdminPersonnelPageState extends State<AdminPersonnelPage> {
           repository: widget.repository,
           access: _access,
         );
+        // 合同控制器只在管理员资格下交给详情；非管理员拿不到端口，
+        // 详情不渲染合同入口也不发起任何合同请求。
+        final EmployeeContractController? contracts = _access.canManageOthers
+            ? _contractController
+            : null;
         PersonnelOrganizationTarget? target;
         try {
           target = await showPersonnelDetailDialog(
@@ -290,6 +311,7 @@ class _AdminPersonnelPageState extends State<AdminPersonnelPage> {
             access: _access,
             organizationRepository: widget.organizationRepository,
             canOpenOrganization: widget.onOpenOrganization != null,
+            contractController: contracts,
             onChanged: () async {
               if (mounted) await _controller.refresh();
             },

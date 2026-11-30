@@ -8,12 +8,14 @@ import 'package:pandora_actions/core/ui/paper_ui.dart';
 import '../personnel_admission.dart';
 import '../personnel_affiliation_controller.dart';
 import '../personnel_detail_controller.dart';
+import '../employee_contract_controller.dart';
 import '../personnel_form_controller.dart';
 import '../personnel_models.dart';
 import '../personnel_repository.dart';
 import '../personnel_validation.dart';
 import '../../organization/organization_models.dart';
 import '../../organization/organization_repository.dart';
+import 'employee_contract_pane.dart';
 import 'personnel_confirm_dialog.dart';
 import 'personnel_credential_dialog.dart';
 import 'personnel_form_dialog.dart';
@@ -53,6 +55,9 @@ double _labelWidth(BuildContext context) =>
 /// 路由 push，再在返回后重新打开同一人员详情。
 ///
 /// [controller] 由调用方创建与释放；一次性密码不在详情中留存或回显。
+///
+/// [contractController] 由调用方在管理员资格下创建与释放；为空时不提供
+/// 劳动合同入口，也不发起任何合同请求。
 Future<PersonnelOrganizationTarget?> showPersonnelDetailDialog(
   BuildContext context, {
   required String userId,
@@ -62,6 +67,7 @@ Future<PersonnelOrganizationTarget?> showPersonnelDetailDialog(
   required Future<void> Function() onChanged,
   OrganizationRepository? organizationRepository,
   bool canOpenOrganization = false,
+  EmployeeContractController? contractController,
 }) {
   return showDialog<PersonnelOrganizationTarget>(
     context: context,
@@ -73,6 +79,7 @@ Future<PersonnelOrganizationTarget?> showPersonnelDetailDialog(
       onChanged: onChanged,
       organizationRepository: organizationRepository,
       canOpenOrganization: canOpenOrganization,
+      contractController: contractController,
     ),
   );
 }
@@ -86,6 +93,7 @@ class _PersonnelDetailDialog extends StatefulWidget {
     required this.onChanged,
     this.organizationRepository,
     this.canOpenOrganization = false,
+    this.contractController,
   });
 
   final String userId;
@@ -95,6 +103,7 @@ class _PersonnelDetailDialog extends StatefulWidget {
   final Future<void> Function() onChanged;
   final OrganizationRepository? organizationRepository;
   final bool canOpenOrganization;
+  final EmployeeContractController? contractController;
 
   @override
   State<_PersonnelDetailDialog> createState() => _PersonnelDetailDialogState();
@@ -104,6 +113,7 @@ class _PersonnelDetailDialogState extends State<_PersonnelDetailDialog> {
   String? _message;
   bool _busy = false;
   bool _reportedAdmissionDenied = false;
+  bool _showContracts = false;
   PersonnelAffiliationController? _affiliation;
 
   @override
@@ -117,6 +127,19 @@ class _PersonnelDetailDialogState extends State<_PersonnelDetailDialog> {
       _affiliation!.addListener(_handleAffiliationChanged);
       unawaited(_affiliation!.load(widget.userId));
     }
+  }
+
+  /// 原位切换到合同管理；首次进入才加载，资料视图不发合同请求。
+  void _enterContracts() {
+    final contracts = widget.contractController;
+    if (contracts == null || _showContracts) return;
+    setState(() => _showContracts = true);
+    unawaited(contracts.load(widget.userId));
+  }
+
+  void _exitContracts() {
+    if (!_showContracts) return;
+    setState(() => _showContracts = false);
   }
 
   @override
@@ -280,18 +303,44 @@ class _PersonnelDetailDialogState extends State<_PersonnelDetailDialog> {
   @override
   Widget build(BuildContext context) {
     final AppTextStyles text = AppTheme.text(context);
+    final contracts = widget.contractController;
 
     return AnimatedBuilder(
-      animation: widget.controller,
+      animation: Listenable.merge(<Listenable?>[widget.controller, contracts]),
       builder: (BuildContext context, Widget? child) {
         final PersonnelDetailController controller = widget.controller;
         final Personnel? person = controller.personnel;
+        final bool contractView = contracts != null && _showContracts;
         return AlertDialog(
-          title: Text(person?.name ?? '人员资料', style: text.section),
+          title: Text(
+            contractView
+                ? '合同管理 · ${person?.name ?? ''}'
+                : person?.name ?? '人员资料',
+            style: text.section,
+          ),
           content: SizedBox(
-            width: 460,
+            width: contractView ? 720 : 460,
             child: SingleChildScrollView(
-              child: _buildBody(context, controller, person),
+              child: contractView
+                  ? EmployeeContractPane(
+                      key: const Key('employee-contract-pane'),
+                      controller: contracts,
+                      employeeName: person?.name ?? '',
+                      onBack: _exitContracts,
+                      // 停用不可逆：确认弹窗复用人员操作的统一确认。
+                      onDisableSelected: () => confirmPersonnelAction(
+                        context,
+                        title: '停用合同',
+                        message: '确认为 ${person?.name ?? '该员工'} 停用所选合同？'
+                            '停用后合同立即失效且不可恢复，仅保留历史记录。',
+                        confirmLabel: '停用合同',
+                        danger: true,
+                      ),
+                      onCreated: () async {
+                        await widget.onChanged();
+                      },
+                    )
+                  : _buildBody(context, controller, person),
             ),
           ),
           actions: _buildActions(context, controller, person),
@@ -604,7 +653,17 @@ class _PersonnelDetailDialogState extends State<_PersonnelDetailDialog> {
         variant: PaperButtonVariant.secondary,
         onPressed: () => Navigator.of(context).pop(),
       ),
-      if (person != null && controller.canManageOthers) ...<Widget>[
+      // 合同入口只对管理员出现；非管理员不渲染也不发起合同请求。
+      if (widget.contractController != null && person != null)
+        PaperButton(
+          key: const Key('personnel-detail-contracts'),
+          label: _showContracts ? '返回资料' : '劳动合同',
+          variant: PaperButtonVariant.secondary,
+          onPressed: _showContracts ? _exitContracts : _enterContracts,
+        ),
+      if (person != null &&
+          controller.canManageOthers &&
+          !_showContracts) ...<Widget>[
         // 编辑 / 重置 / 离职都会打开后续浮层：不把等待浮层的 Future 交给按钮，
         // 否则按钮在整个浮层生命周期里停在进行中动画；防重由 _busy 与控制器负责。
         PaperButton(

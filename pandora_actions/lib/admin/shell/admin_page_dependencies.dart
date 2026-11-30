@@ -5,6 +5,7 @@ import '../features/goal_archive/goal_archive_repository.dart';
 import '../features/home/admin_home_repository.dart';
 import '../features/audit/audit_repository.dart';
 import '../features/organization/organization_repository.dart';
+import '../features/personnel/employee_contract_repository.dart';
 import '../features/personnel/personnel_repository.dart';
 import '../features/task_history/task_history_repository.dart';
 
@@ -22,6 +23,7 @@ class AdminPageDependencies {
     required this.goalArchive,
     required this.audit,
     this.taskHistory = const UnavailableTaskHistoryRepository(),
+    this.contracts = const UnavailableEmployeeContractRepository(),
   });
 
   final AdminHomeRepository home;
@@ -31,6 +33,9 @@ class AdminPageDependencies {
   final GoalArchiveRepository goalArchive;
   final AdminAuditRepository audit;
   final TaskHistoryRepository taskHistory;
+
+  /// 员工劳动合同端口；未注入时页面保留显式失败默认实现。
+  final EmployeeContractRepository contracts;
 
   /// 释放由本对象拥有的运行时资源；测试替身默认无操作。
   void dispose() {

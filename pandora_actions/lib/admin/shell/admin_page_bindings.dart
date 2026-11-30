@@ -237,6 +237,7 @@ Widget _personnelPage(BuildContext context, GoRouterState state) {
         repository: dependencies.personnel,
         viewer: viewer,
         organizationRepository: dependencies.organization,
+        contractRepository: dependencies.contracts,
         initialUserId: _queryValue(query, 'userId'),
         onOpenOrganization:
             ({String? userId, String? departmentId, String? teamId}) async {
