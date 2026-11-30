@@ -126,6 +126,12 @@ springdoc:
 pandora:
   business-zone: ${BUSINESS_ZONE:+08:00}
 
+  # ── 劳动合同附件签名 ────────────────────────────────────────
+  # 签名密钥由部署注入，至少 32 随机字节；未配置时上传明确失败，不落默认值。
+  employee-contract:
+    upload-signing-key: ${EMPLOYEE_CONTRACT_UPLOAD_SIGNING_KEY:}
+    upload-receipt-ttl: ${EMPLOYEE_CONTRACT_UPLOAD_RECEIPT_TTL:PT1H}
+
   # ── OSS 对象存储 ────────────────────────────────────────────
   # 真实 Bucket、Region、Endpoint、角色名和凭证全部由部署环境注入；
   # 此处只提供绑定，没有真实值，也没有本地目录回退。任何 profile 的
