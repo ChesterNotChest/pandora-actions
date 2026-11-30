@@ -11,6 +11,13 @@
 
 import 'package:flutter/foundation.dart';
 
+/// 从人员工作区进入组织维护，携带当前人员及组织上下文。
+typedef OpenOrganizationForPersonnel = Future<void> Function({
+  String? userId,
+  String? departmentId,
+  String? teamId,
+});
+
 /// 职位名 —— `backend--user`「职位集合与分层」的固定五值闭集。
 ///
 /// 层级：管理员 = 创始人 > 部门老总 > 团队长 > 员工；管理员与创始人是两个独立取值。
@@ -428,15 +435,23 @@ enum PersonnelStatusFilter {
   }
 }
 
-/// 列表查询条件。
-///
-/// `==` / `hashCode` 即「查询条件指纹」：作为分页控制器的 `queryKey`，
-/// 变化时取消旧请求并重建，避免新旧分页混在一起。
+enum PersonnelSortColumn { realName, position, username, phone, status }
+
+enum PersonnelSortDirection { asc, desc }
+
+/// 列表查询条件；指纹变化时分页控制器重建，避免新旧分页混在一起。
 @immutable
 class PersonnelQuery {
   const PersonnelQuery({
     this.keyword = '',
     this.status = PersonnelStatusFilter.all,
+    this.nameContains = '',
+    this.usernameContains = '',
+    this.phoneContains = '',
+    this.positions = const {},
+    this.statuses = const {},
+    this.sortBy,
+    this.sortDirection,
   });
 
   /// 关键字 —— 服务端在姓名、登录名与电话号码上做不区分大小写的字面 OR。
@@ -449,14 +464,62 @@ class PersonnelQuery {
   /// 状态筛选。
   final PersonnelStatusFilter status;
 
+  final String nameContains;
+  final String usernameContains;
+  final String phoneContains;
+  final Set<PositionName> positions;
+  final Set<PersonnelStatus> statuses;
+  final PersonnelSortColumn? sortBy;
+  final PersonnelSortDirection? sortDirection;
+
+  bool get isValid =>
+      normalizedKeyword.runes.length <= 128 &&
+      nameContains.trim().runes.length <= 32 &&
+      usernameContains.trim().runes.length <= 64 &&
+      phoneContains.trim().runes.length <= 32 &&
+      ((sortBy == null) == (sortDirection == null));
+
+  PersonnelQuery get normalized => copyWith(
+    keyword: normalizedKeyword,
+    nameContains: nameContains.trim(),
+    usernameContains: usernameContains.trim(),
+    phoneContains: phoneContains.trim(),
+    positions: Set.unmodifiable(positions),
+    statuses: Set.unmodifiable(statuses),
+  );
+
   /// 是否带任何筛选条件。
   bool get hasFilters =>
-      normalizedKeyword.isNotEmpty || status != PersonnelStatusFilter.all;
+      normalizedKeyword.isNotEmpty ||
+      status != PersonnelStatusFilter.all ||
+      nameContains.trim().isNotEmpty ||
+      usernameContains.trim().isNotEmpty ||
+      phoneContains.trim().isNotEmpty ||
+      positions.isNotEmpty ||
+      statuses.isNotEmpty;
 
-  PersonnelQuery copyWith({String? keyword, PersonnelStatusFilter? status}) {
+  PersonnelQuery copyWith({
+    String? keyword,
+    PersonnelStatusFilter? status,
+    String? nameContains,
+    String? usernameContains,
+    String? phoneContains,
+    Set<PositionName>? positions,
+    Set<PersonnelStatus>? statuses,
+    PersonnelSortColumn? sortBy,
+    PersonnelSortDirection? sortDirection,
+    bool clearSort = false,
+  }) {
     return PersonnelQuery(
       keyword: keyword ?? this.keyword,
       status: status ?? this.status,
+      nameContains: nameContains ?? this.nameContains,
+      usernameContains: usernameContains ?? this.usernameContains,
+      phoneContains: phoneContains ?? this.phoneContains,
+      positions: positions ?? this.positions,
+      statuses: statuses ?? this.statuses,
+      sortBy: clearSort ? null : (sortBy ?? this.sortBy),
+      sortDirection: clearSort ? null : (sortDirection ?? this.sortDirection),
     );
   }
 
@@ -465,11 +528,28 @@ class PersonnelQuery {
     if (identical(this, other)) return true;
     return other is PersonnelQuery &&
         other.normalizedKeyword == normalizedKeyword &&
-        other.status == status;
+        other.status == status &&
+        other.nameContains.trim() == nameContains.trim() &&
+        other.usernameContains.trim() == usernameContains.trim() &&
+        other.phoneContains.trim() == phoneContains.trim() &&
+        setEquals(other.positions, positions) &&
+        setEquals(other.statuses, statuses) &&
+        other.sortBy == sortBy &&
+        other.sortDirection == sortDirection;
   }
 
   @override
-  int get hashCode => Object.hash(normalizedKeyword, status);
+  int get hashCode => Object.hash(
+    normalizedKeyword,
+    status,
+    nameContains.trim(),
+    usernameContains.trim(),
+    phoneContains.trim(),
+    Object.hashAllUnordered(positions),
+    Object.hashAllUnordered(statuses),
+    sortBy,
+    sortDirection,
+  );
 
   @override
   String toString() => 'PersonnelQuery($normalizedKeyword, ${status.label})';

@@ -13,8 +13,10 @@ import com.pandora.server.tests.RolePermissionTest.TestPermissions;
 import com.pandora.server.tests.UserDepartmentTest.FakeUserAffiliationFacts;
 import com.pandora.server.tests.shared.SqlCaptureStatementInspector;
 import com.pandora.server.services.UserModule.UserFactsAdapter;
+import com.pandora.server.services.UserModule.UserOperations;
 import com.pandora.server.services.UserModule.CurrentActorPort;
 import com.pandora.server.repositories.UserRepository.UserRepository;
+import com.pandora.server.repositories.UserRepository.UserTableQuery;
 import com.pandora.server.requests.PageResult;
 import com.pandora.server.requests.UserDtos;
 import com.pandora.server.schema.AccountStatus;
@@ -38,6 +40,7 @@ import org.springframework.test.context.jdbc.Sql;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -101,6 +104,7 @@ public class UserSearchSqliteTest {
 
     private UserService service;
     private UserFact admin;
+    private PermissionService permissions;
 
     @BeforeEach
     void setUp() {
@@ -108,9 +112,9 @@ public class UserSearchSqliteTest {
                 new User("root", "管理员", Position.ADMIN), "initial-password");
         admin = new UserFact(adminUser.getId(), Role.ADMIN);
         CurrentActorPort actors = authorization -> admin.id();
-        PermissionService permissions = new PermissionService(
+        permissions = new PermissionService(
                 new MatrixRolePermissions(), actors, new UserFactsAdapter(users));
-        service = new UserService(users,
+        var operations = new UserOperations(users,
                 permissions,
                 ignored -> {
         },
@@ -121,6 +125,8 @@ public class UserSearchSqliteTest {
         }, ignored -> {
         }, new FakeUserDepartureRelations()),
                 TestBusinessDate.configured());
+        operations.setTableQuery(new UserTableQuery(entityManager));
+        service = new UserService(operations);
     }
 
     private User user(String username, String realName, String phone) {
@@ -135,6 +141,62 @@ public class UserSearchSqliteTest {
 
     private static List<Long> ids(PageResult<UserDtos.Summary> page) {
         return page.items().stream().map(UserDtos.Summary::userId).toList();
+    }
+
+    @Test
+    void tableQueryCombinesLiteralFiltersAndStablePages() {
+        User first = user("same-a", "同名_%", "13811111111");
+        User second = user("same-b", "同名_%", "13822222222");
+        user("same-c", "同名_other", "13833333333");
+        entityManager.flush();
+        var query = new UserTableQuery(entityManager);
+        var filter = new UserTableQuery.Filter("same", "_%", "", "138", Set.of(Position.STAFF),
+                Set.of(AccountStatus.ENABLED), "realName", false, null, null, false);
+        var page1 = query.find(filter, org.springframework.data.domain.PageRequest.of(0, 1));
+        var page2 = query.find(filter, org.springframework.data.domain.PageRequest.of(1, 1));
+        assertEquals(2, page1.getTotalElements());
+        assertEquals(2, page2.getTotalElements());
+        assertEquals(first.getId(), page1.getContent().get(0).id());
+        assertEquals(second.getId(), page2.getContent().get(0).id());
+    }
+
+    @Test
+    void productionServiceCombinesFiltersAndRejectsInvalidQueries() {
+        User first = user("alpha-one", "张三", "13811111111");
+        User second = user("alpha-two", "张三", "13822222222");
+        User disabled = user("alpha-disabled", "张三", "13833333333");
+        disabled.setStatus(AccountStatus.DISABLED);
+        users.save(disabled);
+        entityManager.flush();
+        var operations = new UserOperations(users, permissions, ignored -> {},
+                new FakeUserAffiliationFacts(), ignored -> {},
+                TestOrganizationPersonnel.service(users, ignored -> {}, ignored -> {}, new FakeUserDepartureRelations()),
+                TestBusinessDate.configured());
+        operations.setTableQuery(new UserTableQuery(entityManager));
+        var actualService = new UserService(operations);
+        var filters = new UserDtos.TableQuery(" 张 ", "alpha", "138", List.of("STAFF"),
+                List.of("ENABLED"), "realName", "ASC", null, null, false);
+        var page1 = actualService.list(admin, 0, 1, null, "alpha", filters);
+        var page2 = actualService.list(admin, 1, 1, null, "alpha", filters);
+        assertEquals(2, page1.total());
+        assertEquals(2, page2.total());
+        assertEquals(List.of(first.getId(), second.getId()), List.of(page1.items().get(0).userId(), page2.items().get(0).userId()));
+        assertThrows(BusinessException.class, () -> actualService.list(admin, 0, 20, "ALL", null, filters));
+        BusinessException invalidStatus = assertThrows(BusinessException.class,
+                () -> actualService.list(admin, 0, 20, "ARCHIVED", "alpha"));
+        assertEquals("VALIDATION_FAILED", invalidStatus.code());
+        var invalid = new UserDtos.TableQuery(null, null, null, null, null, "passwordHash", "ASC", null, null, false);
+        assertThrows(BusinessException.class, () -> actualService.list(admin, 0, 20, null, null, invalid));
+        assertEquals(3, actualService.list(admin, 0, 20, "ALL", "alpha").total());
+        entityManager.createNativeQuery("insert into department(dept_id,status) values (10,'ENABLED')").executeUpdate();
+        first.setDepartmentId(10);
+        disabled.setDepartmentId(10);
+        users.save(first);
+        users.save(disabled);
+        entityManager.flush();
+        var department = new UserDtos.TableQuery(null, null, null, null, null, null, null, 10, null, false);
+        assertEquals(1, actualService.list(admin, 0, 20, null, "alpha", department).total());
+        assertEquals(2, actualService.list(admin, 0, 20, "ALL", "alpha", department).total());
     }
 
     @Test
@@ -205,7 +267,8 @@ public class UserSearchSqliteTest {
         assertTrue(second.last());
 
         List<String> sql = SqlCaptureStatementInspector.statements();
-        assertEquals(2, sql.stream().filter(statement -> statement.startsWith("select distinct")).count());
+        assertEquals(2, sql.stream().filter(statement -> statement.startsWith("select ")
+                && !statement.startsWith("select count(") && statement.contains(" from app_user ")).count());
         assertEquals(2, sql.stream().filter(statement -> statement.startsWith("select count(")).count());
         assertTrue(sql.stream().noneMatch(statement -> statement.contains(" union ")));
     }

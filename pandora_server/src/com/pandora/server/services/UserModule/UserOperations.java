@@ -20,6 +20,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import com.pandora.server.services.UserDepartmentModule.UserAffiliationFacts;
 import com.pandora.server.repositories.UserRepository.UserRepository;
+import com.pandora.server.repositories.UserRepository.UserTableQuery;
 import com.pandora.server.requests.PageResult;
 import com.pandora.server.requests.UserDtos;
 import com.pandora.server.requests.UserListRow;
@@ -125,6 +126,12 @@ public class UserOperations {
             "ESTJ", "ESFJ", "ENFJ", "ENTJ");
 
     private final UserRepository userRepository;
+    private UserTableQuery tableQuery;
+
+    @Autowired
+    public void setTableQuery(UserTableQuery tableQuery) {
+        this.tableQuery = tableQuery;
+    }
     private final PermissionService permissions;
     private final SessionRevocation sessions;
     private final UserAffiliationFacts affiliationFacts;
@@ -200,12 +207,15 @@ public class UserOperations {
      */
     public PageResult<UserDtos.Summary> list(UserFact actor, int page, int size,
                                              String status, String keyword) {
+        if (tableQuery != null) {
+            return list(actor, page, size, status, keyword,
+                    new UserDtos.TableQuery(null, null, null, null, null, null, null, null, null, false));
+        }
         StatusFilter filter = parseStatusFilter(status);
         // 集合读取用与详情同一个资源准则；矩阵里 user 的 view 是「完全放行」，
         // 但判定仍走矩阵，不在代码里写死「所有人都能看」。
         permissions.require(actor, PermissionOperation.view, PermissionResource.user,
                 ResourceFacts.ownedBy(actor));
-
         String content = keyword == null ? "" : keyword.trim();
         PageRequest request = PageRequest.of(
                 Math.max(page, 0),
@@ -217,8 +227,75 @@ public class UserOperations {
         return PageResult.of(found.getContent().stream().map(UserOperations::toSummary).toList(),
                 request.getPageNumber(), request.getPageSize(), found.getTotalElements());
     }
+
+    /** Validates the public table query before constructing any database predicates. */
+    public PageResult<UserDtos.Summary> list(UserFact actor, int page, int size, String status,
+                                             String keyword, UserDtos.TableQuery input) {
+        permissions.require(actor, PermissionOperation.view, PermissionResource.user,
+                ResourceFacts.ownedBy(actor));
+        if (input.departmentId() != null && input.departmentId() <= 0)
+            throw BusinessException.invalid("departmentId", "必须为正数");
+        if (input.teamId() != null && input.teamId() <= 0)
+            throw BusinessException.invalid("teamId", "必须为正数");
+        if (input.pool() && (input.departmentId() != null || input.teamId() != null))
+            throw BusinessException.invalid("pool", "员工池不能同时筛选组织");
+        if (input.statuses() != null && status != null) {
+            throw BusinessException.invalid("statuses", "不能与 status 同时使用");
+        }
+        if (input.statuses() != null && input.statuses().isEmpty())
+            throw BusinessException.invalid("statuses", "至少选择一个状态");
+        if (input.positions() != null && input.positions().isEmpty())
+            throw BusinessException.invalid("positions", "至少选择一个职位");
+        Set<AccountStatus> statuses = new java.util.HashSet<>();
+        if (input.statuses() != null && !input.statuses().isEmpty()) {
+            for (String value : input.statuses()) {
+                try { statuses.add(AccountStatus.valueOf(value)); }
+                catch (IllegalArgumentException | NullPointerException ex) {
+                    throw BusinessException.invalid("statuses", "在岗状态取值非法");
+                }
+            }
+        } else {
+            StatusFilter legacy = parseStatusFilter(status);
+            if (!legacy.allStatuses()) statuses.add(legacy.status());
+        }
+        Set<Position> positions = new java.util.HashSet<>();
+        if (input.positions() != null) {
+            for (String value : input.positions()) {
+                try { positions.add(Position.valueOf(value)); }
+                catch (IllegalArgumentException | NullPointerException ex) {
+                    throw BusinessException.invalid("positions", "职位取值非法");
+                }
+            }
+        }
+        String sort = input.sortBy() == null ? "userId" : input.sortBy();
+        if (!Set.of("realName", "position", "username", "phone", "status", "userId").contains(sort))
+            throw BusinessException.invalid("sortBy", "排序字段非法");
+        String direction = input.sortDirection() == null ? "ASC" : input.sortDirection();
+        if (!Set.of("ASC", "DESC").contains(direction))
+            throw BusinessException.invalid("sortDirection", "排序方向非法");
+        UserTableQuery.Filter filter = new UserTableQuery.Filter(
+                tableText(keyword, "keyword", 128), tableText(input.realName(), "realName", 32),
+                tableText(input.username(), "username", 64), tableText(input.phone(), "phone", 32),
+                positions, statuses, sort, "DESC".equals(direction),
+                input.departmentId(), input.teamId(), input.pool());
+        PageRequest request = PageRequest.of(Math.max(page, 0), Math.min(Math.max(size, 1), MAX_PAGE_SIZE));
+        Page<UserListRow> found = tableQuery.find(filter, request);
+        return PageResult.of(found.getContent().stream().map(UserOperations::toSummary).toList(),
+                request.getPageNumber(), request.getPageSize(), found.getTotalElements());
+    }
+
+    private static String tableText(String value, String field, int max) {
+        String normalized = value == null ? "" : value.trim();
+        if (normalized.codePointCount(0, normalized.length()) > max)
+            throw BusinessException.invalid(field, "查询文本过长");
+        return normalized;
+    }
     public PageResult<UserDtos.Summary> listOrganizationMembers(UserFact actor, int page, int size,
             Integer departmentId, Integer teamId, boolean pool, String keyword) {
+        if (tableQuery != null) {
+            return list(actor, page, size, null, keyword,
+                    new UserDtos.TableQuery(null, null, null, null, null, null, null, departmentId, teamId, pool));
+        }
         permissions.require(actor, PermissionOperation.view, PermissionResource.user, ResourceFacts.ownedBy(actor));
         if(departmentId!=null && departmentId<=0) throw BusinessException.invalid("departmentId","必须为正数");
         if(teamId!=null && teamId<=0) throw BusinessException.invalid("teamId","必须为正数");

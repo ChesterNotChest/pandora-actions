@@ -17,10 +17,7 @@ class PersonnelListController extends ChangeNotifier {
     required this.access,
     PersonnelQuery query = const PersonnelQuery(),
     this.pageSize = defaultPageSize,
-  }) : _query = PersonnelQuery(
-         keyword: query.normalizedKeyword,
-         status: query.status,
-       ) {
+  }) : _query = query.normalized {
     if (!access.canView) {
       _failure = const PersonnelFailure(PersonnelFailureKind.forbidden);
     }
@@ -192,10 +189,8 @@ class PersonnelListController extends ChangeNotifier {
   /// 变更查询条件：指纹变化即取消旧请求并重建首批。
   Future<void> applyQuery(PersonnelQuery query) async {
     if (!access.canView) return;
-    final PersonnelQuery next = PersonnelQuery(
-      keyword: query.normalizedKeyword,
-      status: query.status,
-    );
+    if (!query.isValid) return;
+    final PersonnelQuery next = query.normalized;
     if (next == _query) return;
     _query = next;
     _total = null;

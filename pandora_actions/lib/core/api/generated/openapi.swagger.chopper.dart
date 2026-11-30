@@ -4029,6 +4029,13 @@ final class _$Openapi extends Openapi {
     int? departmentId,
     int? teamId,
     bool? pool,
+    String? realName,
+    String? username,
+    String? phone,
+    List<String>? positions,
+    List<String>? statuses,
+    String? sortBy,
+    String? sortDirection,
     SwaggerMetaData swaggerMetaData = const SwaggerMetaData(
       description: '',
       summary: '',
@@ -4049,6 +4056,13 @@ final class _$Openapi extends Openapi {
       'departmentId': departmentId,
       'teamId': teamId,
       'pool': pool,
+      'realName': realName,
+      'username': username,
+      'phone': phone,
+      'positions': positions,
+      'statuses': statuses,
+      'sortBy': sortBy,
+      'sortDirection': sortDirection,
     };
     final Map<String, String> $headers = {
       if (authorization != null) 'Authorization': authorization,

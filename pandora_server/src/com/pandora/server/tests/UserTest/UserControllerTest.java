@@ -94,6 +94,22 @@ public class UserControllerTest {
     }
 
     @Test
+    void invalidTableParametersAreRejectedBeforeQuery() throws Exception {
+        mvc.perform(get("/api/users").param("sortBy", "passwordHash"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error.fields.sortBy").exists());
+        mvc.perform(get("/api/users").param("status", "ALL").param("statuses", "ENABLED"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error.fields.statuses").exists());
+        mvc.perform(get("/api/users").param("realName", "字".repeat(33)))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error.fields.realName").exists());
+        mvc.perform(get("/api/users").param("departmentId", "10").param("status", "ARCHIVED"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error.fields.status").exists());
+    }
+
+    @Test
     @DisplayName("重复在岗或离职身份证均返回原人员标识，冲突不创建或复职账户")
     void duplicateIdentityReturnsOriginalUserIdWithoutCreatingAccount() throws Exception {
         String card = TestIdCards.next();

@@ -1,3 +1,4 @@
+import 'package:pandora_actions/admin/features/personnel/widgets/personnel_detail_pane.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pandora_actions/core/errors/app_failure.dart';
@@ -199,10 +200,10 @@ void main() {
             },
       );
 
-      final dialog = find.byType(AlertDialog);
-      expect(dialog, findsOneWidget);
+      final pane = find.byType(PersonnelDetailPane);
+      expect(pane, findsOneWidget);
       expect(
-        find.descendant(of: dialog, matching: find.text('张三')),
+        find.descendant(of: pane, matching: find.text('张三')),
         findsWidgets,
         reason: '按 userId 直接打开指定人员，而不是列表首位',
       );

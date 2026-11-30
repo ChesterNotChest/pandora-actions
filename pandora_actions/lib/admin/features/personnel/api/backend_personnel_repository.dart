@@ -54,7 +54,7 @@ class BackendAdminPersonnelRepository
     required int limit,
   }) async {
     try {
-      if (offset < 0 || limit < 1) {
+      if (offset < 0 || limit < 1 || !query.isValid) {
         throw const PersonnelFailure(
           PersonnelFailureKind.validationFailed,
           message: '分页参数不合法。',
@@ -66,8 +66,39 @@ class BackendAdminPersonnelRepository
           authorization: authorization,
           page: window.page,
           size: window.size,
-          status: _statusParam(query.status),
+          status: query.statuses.isEmpty ? _statusParam(query.status) : null,
           keyword: query.normalizedKeyword,
+          realName: query.nameContains.trim().isEmpty
+              ? null
+              : query.nameContains.trim(),
+          username: query.usernameContains.trim().isEmpty
+              ? null
+              : query.usernameContains.trim(),
+          phone: query.phoneContains.trim().isEmpty
+              ? null
+              : query.phoneContains.trim(),
+          positions: query.positions.isEmpty
+              ? null
+              : [
+                  for (final position in PositionName.values)
+                    if (query.positions.contains(position))
+                      switch (position) {
+                        PositionName.admin => 'ADMIN',
+                        PositionName.founder => 'FOUNDER',
+                        PositionName.departmentHead => 'DEPT_HEAD',
+                        PositionName.teamLead => 'TEAM_LEAD',
+                        PositionName.staff => 'STAFF',
+                      },
+                ],
+          statuses: query.statuses.isEmpty
+              ? null
+              : [
+                  for (final status in PersonnelStatus.values)
+                    if (query.statuses.contains(status))
+                      status == PersonnelStatus.active ? 'ENABLED' : 'DISABLED',
+                ],
+          sortBy: query.sortBy?.name,
+          sortDirection: query.sortDirection?.name.toUpperCase(),
         ),
       );
       final page = PageResultSummary.fromJson(asJsonMap(data));

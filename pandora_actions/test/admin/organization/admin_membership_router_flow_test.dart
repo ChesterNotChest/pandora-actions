@@ -1,3 +1,4 @@
+import 'package:pandora_actions/admin/features/personnel/widgets/personnel_detail_pane.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pandora_actions/admin/admin_app.dart';
@@ -56,7 +57,10 @@ void main() {
     addTearDown(tester.view.reset);
 
     final personnel = FakePersonnelRepository(
-      records: <Personnel>[testPersonnel(id: 'u-1', name: '张三')],
+      records: <Personnel>[
+        testPersonnel(id: 'u-1', name: '张三'),
+        testPersonnel(id: 'u-2', name: '李四'),
+      ],
     );
     final organization = FakeOrganizationRepository(overview: routerOverview());
     final dependencies = AdminPageDependencies(
@@ -82,7 +86,7 @@ void main() {
       const Duration(seconds: 10),
     );
 
-    expect(find.byType(AlertDialog), findsOneWidget);
+    expect(find.byType(PersonnelDetailPane), findsOneWidget);
     expect(find.text('张三'), findsWidgets);
     final departmentLink = find.byKey(
       const Key('personnel-affiliation-department-d1'),
@@ -125,10 +129,171 @@ void main() {
       const Duration(seconds: 10),
     );
 
-    expect(find.byType(AlertDialog), findsOneWidget);
+    expect(find.byType(PersonnelDetailPane), findsOneWidget);
     expect(find.text('张三'), findsWidgets);
     expect(find.textContaining('A 组'), findsNothing);
     expect(find.textContaining('研发部 · 部门成员'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('personnel-row-u-1')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('personnel-row-u-2')));
+    await tester.pumpAndSettle();
+    expect(personnel.calls, contains('load(u-2)'));
+  });
+
+  testWidgets('从组织成员进入人员页直接选中该成员', (tester) async {
+    tester.view.physicalSize = const Size(1400, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final personnel = FakePersonnelRepository(
+      records: [
+        testPersonnel(id: 'u-2', name: '李四'),
+        testPersonnel(id: 'u-1', name: '张三'),
+      ],
+    );
+    final dependencies = AdminPageDependencies(
+      home: const UnconnectedAdminHomeRepository(),
+      organization: FakeOrganizationRepository(overview: routerOverview()),
+      personnel: personnel,
+      goals: const UnavailableAdminGoalRepository(),
+      goalArchive: const UnavailableGoalArchiveRepository(),
+      audit: const UnavailableAdminAuditRepository(),
+    );
+    await tester.pumpWidget(
+      AdminApp(
+        session: admittedSession(),
+        dependencies: dependencies,
+        bindings: AdminPageBindings.production,
+        initialLocation: '/org?deptId=d1',
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('张三').hitTestable().first);
+    await tester.pumpAndSettle();
+    expect(find.byType(PersonnelDetailPane), findsOneWidget);
+    expect(
+      tester
+          .widget<PersonnelDetailPane>(find.byType(PersonnelDetailPane))
+          .userId,
+      'u-1',
+    );
+    expect(personnel.calls, contains('load(u-1)'));
+  });
+
+  for (final returnBySidebar in [true, false]) {
+    testWidgets('组织返回后可再次选择同人和不同人：${returnBySidebar ? '侧栏' : '系统返回'}', (
+      tester,
+    ) async {
+      tester.view.physicalSize = const Size(1400, 900);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      final personnel = FakePersonnelRepository(
+        records: [
+          testPersonnel(id: 'u-1', name: '张三'),
+          testPersonnel(id: 'u-2', name: '李四'),
+        ],
+      );
+      final dependencies = AdminPageDependencies(
+        home: const UnconnectedAdminHomeRepository(),
+        organization: FakeOrganizationRepository(overview: routerOverview()),
+        personnel: personnel,
+        goals: const UnavailableAdminGoalRepository(),
+        goalArchive: const UnavailableGoalArchiveRepository(),
+        audit: const UnavailableAdminAuditRepository(),
+      );
+      await tester.pumpWidget(
+        AdminApp(
+          session: admittedSession(),
+          dependencies: dependencies,
+          bindings: AdminPageBindings.production,
+          initialLocation: '/personnel?userId=u-1',
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byKey(const Key('personnel-search')), '张');
+      await tester.tap(find.byTooltip('搜索'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('personnel-sort-realName')));
+      await tester.pumpAndSettle();
+      final link = find.byKey(const Key('personnel-affiliation-department-d1'));
+      await tester.ensureVisible(link);
+      await tester.tap(link);
+      await tester.pumpAndSettle();
+      expect(find.byKey(OrganizationKeys.tree), findsOneWidget);
+      if (returnBySidebar) {
+        await tester.tap(find.byKey(const Key('admin-nav-personnel')));
+      } else {
+        await tester.binding.handlePopRoute();
+      }
+      await tester.pumpAndSettle();
+      expect(find.byType(PersonnelDetailPane), findsOneWidget);
+      expect(
+        tester
+            .widget<TextField>(find.byKey(const Key('personnel-search')))
+            .controller!
+            .text,
+        '张',
+      );
+      expect(find.text('姓名 ↑'), findsOneWidget);
+      await tester.tap(find.byKey(const Key('personnel-row-u-1')));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byKey(const Key('personnel-search')), '');
+      await tester.tap(find.byTooltip('搜索'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('personnel-row-u-2')));
+      await tester.pumpAndSettle();
+      expect(personnel.calls, contains('load(u-2)'));
+      expect(
+        tester
+            .widget<PersonnelDetailPane>(find.byType(PersonnelDetailPane))
+            .userId,
+        'u-2',
+      );
+    });
+  }
+
+  testWidgets('侧栏离页前确认资料草稿，取消保留且放弃后导航', (tester) async {
+    tester.view.physicalSize = const Size(1400, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final personnel = FakePersonnelRepository(
+      records: [testPersonnel(id: 'u-1', name: '张三', phone: '13800138000')],
+    );
+    final dependencies = AdminPageDependencies(
+      home: const UnconnectedAdminHomeRepository(),
+      organization: FakeOrganizationRepository(overview: routerOverview()),
+      personnel: personnel,
+      goals: const UnavailableAdminGoalRepository(),
+      goalArchive: const UnavailableGoalArchiveRepository(),
+      audit: const UnavailableAdminAuditRepository(),
+    );
+    await tester.pumpWidget(
+      AdminApp(
+        session: admittedSession(),
+        dependencies: dependencies,
+        bindings: AdminPageBindings.production,
+        initialLocation: '/personnel?userId=u-1',
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('编辑资料'));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byKey(const Key('personnel-inline-name')),
+      '张五',
+    );
+    await tester.tap(find.byKey(const Key('admin-nav-organization')));
+    await tester.pumpAndSettle();
+    expect(find.text('尚有未保存的资料'), findsOneWidget);
+    await tester.tap(find.text('继续编辑'));
+    await tester.pumpAndSettle();
+    expect(find.text('张五'), findsOneWidget);
+    expect(find.byType(PersonnelDetailPane), findsOneWidget);
+    await tester.tap(find.byKey(const Key('admin-nav-organization')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('放弃修改'));
+    await tester.pumpAndSettle();
+    expect(find.byKey(OrganizationKeys.tree), findsOneWidget);
+    expect(personnel.updateCallCount, 0);
   });
 
   testWidgets('同一用户职位变化会重建组织页并重新读取', (tester) async {

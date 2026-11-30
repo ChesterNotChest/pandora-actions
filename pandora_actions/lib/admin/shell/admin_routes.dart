@@ -1,4 +1,7 @@
 import 'package:flutter/material.dart';
+
+import '../features/personnel/personnel_leave_scope.dart';
+
 import 'package:go_router/go_router.dart';
 
 import '../../core/router/app_router.dart';
@@ -84,6 +87,7 @@ class AdminRoutes {
     String initialLocation = home,
     VoidCallback? onLoginReady,
   }) {
+    final personnelLeaveGuard = PersonnelLeaveGuard();
     Widget buildLogin(BuildContext context) {
       final child = loginBuilder?.call(context) ?? const AdminLoginGate();
       if (onLoginReady == null) return child;
@@ -123,10 +127,21 @@ class AdminRoutes {
             for (final path in businessPaths)
               GoRoute(
                 path: path,
-                builder: (context, state) => AdminWorkspacePreparationGate(
-                  preparation: preparation,
-                  childBuilder: () => bindings.build(context, state, path),
-                ),
+                onExit: path == personnel
+                    ? (context, state) => personnelLeaveGuard.confirm()
+                    : null,
+                builder: (context, state) {
+                  final page = AdminWorkspacePreparationGate(
+                    preparation: preparation,
+                    childBuilder: () => bindings.build(context, state, path),
+                  );
+                  return path == personnel
+                      ? PersonnelLeaveScope(
+                          guard: personnelLeaveGuard,
+                          child: page,
+                        )
+                      : page;
+                },
               ),
           ],
         ),
