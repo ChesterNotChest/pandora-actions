@@ -1,5 +1,9 @@
 import 'package:pandora_actions/admin/features/personnel/widgets/personnel_detail_pane.dart';
+
+import 'dart:async';
+
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 import 'package:pandora_actions/admin/loading/admin_font_manifest_bootstrap.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pandora_actions/admin/admin_app.dart';
@@ -111,6 +115,45 @@ void main() {
     await tester.tap(find.byKey(const Key('personnel-row-u-2')));
     await tester.pumpAndSettle();
     expect(personnel.calls, contains('load(u-2)'));
+  });
+
+  testWidgets('非详情入口从组织返回仍刷新当前人员', (tester) async {
+    tester.view.physicalSize = const Size(1400, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final personnel = FakePersonnelRepository(
+      records: [testPersonnel(id: 'u-1', name: '张三')],
+    );
+    await tester.pumpWidget(
+      _routerApp(
+        session: admittedSession(),
+        dependencies: AdminPageDependencies(
+          home: const UnconnectedAdminHomeRepository(),
+          organization: FakeOrganizationRepository(overview: routerOverview()),
+          personnel: personnel,
+          goals: const UnavailableAdminGoalRepository(),
+          goalArchive: const UnavailableGoalArchiveRepository(),
+          audit: const UnavailableAdminAuditRepository(),
+        ),
+        bindings: AdminPageBindings.production,
+        initialLocation: '/personnel?userId=u-1',
+      ),
+    );
+    await tester.pumpAndSettle();
+    final before = personnel.calls.where((call) => call == 'load(u-1)').length;
+    // Create-and-assign navigation does not run the detail pane's organization action.
+    unawaited(
+      GoRouter.of(tester.element(find.byType(PersonnelDetailPane)))
+          .push<void>('/org?userId=u-1&from=personnel'),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(OrganizationKeys.returnToOrigin));
+    await tester.pumpAndSettle();
+    expect(
+      personnel.calls.where((call) => call == 'load(u-1)').length,
+      greaterThan(before),
+    );
+    expect(find.byType(PersonnelDetailPane), findsOneWidget);
   });
 
   testWidgets('从组织成员进入人员页直接选中该成员', (tester) async {

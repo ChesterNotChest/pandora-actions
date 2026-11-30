@@ -122,6 +122,7 @@
 #### Scenario: 返回刷新
 - Test/check:
   - [x] pandora_actions/test/admin/organization/admin_membership_router_flow_test.dart::组织人员上下文双向刷新
+  - [x] pandora_actions/test/admin/organization/admin_membership_router_flow_test.dart::非详情入口从组织返回仍刷新当前人员
   - [x] pandora_actions/test/admin/organization/admin_membership_router_flow_test.dart::组织返回后可再次选择同人和不同人：侧栏
   - [x] pandora_actions/test/admin/organization/admin_membership_router_flow_test.dart::组织返回后可再次选择同人和不同人：系统返回
 - Assertion scope: 输入：从人员详情进入组织页维护后返回。断言：左表与右栏重新读取最新事实，保留当前所选员工、筛选与排序；此后仍能点击任意员工切换详情，不存在旧弹窗打开锁。

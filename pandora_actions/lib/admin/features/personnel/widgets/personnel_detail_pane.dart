@@ -77,7 +77,7 @@ class PersonnelDetailPaneState extends State<PersonnelDetailPane> {
   }
 
   Future<void> onRouteReturned() async {
-    if (!_refreshOnOrganizationReturn) return;
+    // The create-and-assign flow can also cover the personnel route.
     _refreshOnOrganizationReturn = false;
     await _refreshAfterOrganization();
   }
