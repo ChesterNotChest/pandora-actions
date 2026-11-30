@@ -1,26 +1,28 @@
-# Plan Review
+# 实现审查
 
-## Review Record
+## 审查记录
 
-- Change: add-customer-b-app
-- Reviewer: 独立审查会话（未参与本 change 计划编写；无代理）
-- Access: 只读；本 `review.md` 是唯一写入
-- Repository/branch: `E:\AI\pandora-actions`，`plan/customer-personnel-contracts`（已 fetch；未切分支、未提交、未推送）
-- Reviewed plan: `proposal.md`、`specs/**/spec.md`（全部 5 份）、`design.md`、`test-plan.md`
-- Change-specific check: “候选分页和失败保留”在 SPEC 与 test-plan 中均位于“客户区查看与关系维护独立于审核”下，输入与断言未变，两文件场景顺序一致。
-- Invalidation scope: 对 Requirement、Scenario、设计决策、场景映射、Test/check 定位、Assertion scope 或 Coverage note 的任何语义修改都会使本审查失效。仅重算未变化断言的复选框或外部运行/日志变化不使本审查失效。
-- Scope limit: 仅审查计划。实现、任务完成、测试执行和归档就绪不在范围内；测试尚未创建或尚未执行不构成阻塞理由。
+- PR：#109，`add-customer-b-app`。
+- 实现提交：`3394906531e2d3e34d26a2d7905e362f03756723`。
+- 依据：本 change 的 proposal、全部五份增量 SPEC、design、tasks、test-plan，以及实际生产代码、调用接线和对应测试正文。
+- 本轮仅更新本审查记录；未修改实现、规格、任务勾选或测试，也未运行测试。
 
-## Findings
-
-### Blocking
-
-None.
-
-### Non-blocking
-
-None.
-
-## Verdict
+## 结论
 
 VERDICT: APPROVE
+
+未发现阻塞项。实现使用分配的 `add-customer-b-app`，没有另起规格或扩大为 Web 客户管理、员工劳动合同、文件系统能力。
+
+## 已核对的行为
+
+- 个人页提供客户入口，仍保留原五个底部导航项；客户目录、详情使用既有会话与路由边界，返回时保留来源查询和滚动。
+- 目录消费服务端授权集合与分页元数据；创始人提供创建、原位编辑和会员维护，管理员及其他人员只有本人关联客户的只读能力。
+- 客户类型使用企业/普通闭集；详情按原始响应字段是否出现决定分组展示，区分无权字段与有权但未填写。会员权益、会员合同的授权和分页独立。
+- 限长输入按码点静态校验；会员合同使用真实会员目录和 DATE，检查日期区间；人员授权使用人员目录，新授权的五项布尔值默认全部关闭。
+- 任务客户区调用专用关联接口，并按任务编辑资格提供操作；任务审核资格不替代客户关联资格。关联变动只刷新客户区，不提交任务编辑、不触发重审，客户区失败不阻塞任务正文和审核。
+- 控制器处理会话和目标切换，旧分页及详情响应不落入新目标；失权清除客户内容和草稿。
+- 生产仓储已接入 A 的生成客户端；PATCH 保留字段缺省/显式清空的差别，会员日期编码为 DATE。已阅读目录、详情、表单、授权、会员、任务客户区、导航和 API 适配测试的对应断言。
+
+## 非阻塞清理
+
+根 `QUESTIONS.md` 的 `feat/add-customer-b-app-1` 已在同条更新中确认 A 合入且生产客户端接入，本分支代码也已完成该接线。应删除这条已解决问题，并将“客户 App”及合计计数减为 0，保留其它问题原格式。
