@@ -119,14 +119,18 @@ void main() {
     await pumpFrames(tester);
     expect(find.byKey(const Key('employee-contract-no')), findsOneWidget);
 
-    // 直接提交：必填字段与附件都缺失，校验拦截且不发起创建。
-    await tester.tap(find.byKey(const Key('employee-contract-submit')));
-    await pumpFrames(tester);
+    // 直接提交：必填字段与附件都缺失，提交按钮被禁用（门槛生效）且不发起创建。
+    final submitButton = tester.widget<PaperButton>(
+      find.byKey(const Key('employee-contract-submit')),
+    );
+    expect(submitButton.onPressed, isNull);
+    expect(controller.canSubmit, isFalse);
     expect(
       find.byKey(const Key('employee-contract-form-message')),
-      findsOneWidget,
+      findsNothing,
     );
-    expect(find.text('请填写合同编号。'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('employee-contract-submit')));
+    await pumpFrames(tester);
     expect(repository.createCallCount, 0);
 
     // 返回资料再进入：草稿保留。

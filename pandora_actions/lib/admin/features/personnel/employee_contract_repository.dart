@@ -35,8 +35,9 @@ abstract interface class EmployeeContractRepository {
     required EmployeeContractDraft draft,
   });
 
-  /// 不可逆停用；返回停用后的最新事实。
-  Future<EmployeeContract> disableContract({
+  /// 不可逆停用；返回 A 的 `DisableResult`（contractId/disabledAt），
+  /// 完整事实由调用方按同 id 重读。
+  Future<EmployeeContractDisableResult> disableContract({
     required String userId,
     required String contractId,
   });
@@ -88,7 +89,7 @@ class UnavailableEmployeeContractRepository
   }) async => throw failureFor();
 
   @override
-  Future<EmployeeContract> disableContract({
+  Future<EmployeeContractDisableResult> disableContract({
     required String userId,
     required String contractId,
   }) async => throw failureFor();

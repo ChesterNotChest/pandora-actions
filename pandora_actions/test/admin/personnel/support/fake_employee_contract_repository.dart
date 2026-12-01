@@ -37,6 +37,9 @@ class FakeEmployeeContractRepository implements EmployeeContractRepository {
   /// 创建成功的响应事实；未配置时抛 [AppFailure.server]。
   EmployeeContract? createdContract;
 
+  /// 停用成功的 disabledAt 事实；缺省为固定时间，便于断言。
+  DateTime disabledAt = DateTime(2026, 6, 1);
+
   /// 每次调用可覆盖一次性的失败与响应。
   AppFailure? nextListFailure;
   AppFailure? nextLoadFailure;
@@ -54,6 +57,9 @@ class FakeEmployeeContractRepository implements EmployeeContractRepository {
 
   /// 上传延迟门：挂起上传响应，验证迟到响应按文件代数丢弃。
   Completer<void>? uploadGate;
+
+  /// 详情延迟门：挂起详情响应，验证并发的合同选择按代数丢弃旧响应。
+  Completer<void>? loadGate;
 
   int listCallCount = 0;
   int loadCallCount = 0;
@@ -99,6 +105,10 @@ class FakeEmployeeContractRepository implements EmployeeContractRepository {
   }) async {
     loadCallCount += 1;
     loadedContractIds.add(contractId);
+    final gate = loadGate;
+    if (gate != null) {
+      await gate.future;
+    }
     if (nextLoadFailure != null) throw nextLoadFailure!;
     final id = int.tryParse(contractId);
     final contract = id == null ? null : contracts[id];
@@ -144,7 +154,7 @@ class FakeEmployeeContractRepository implements EmployeeContractRepository {
   }
 
   @override
-  Future<EmployeeContract> disableContract({
+  Future<EmployeeContractDisableResult> disableContract({
     required String userId,
     required String contractId,
   }) async {
@@ -152,11 +162,13 @@ class FakeEmployeeContractRepository implements EmployeeContractRepository {
     disabledContractIds.add(contractId);
     if (nextDisableFailure != null) throw nextDisableFailure!;
     final id = int.tryParse(contractId);
-    final contract = id == null ? null : contracts[id];
-    if (contract == null) {
+    if (id == null || !contracts.containsKey(id)) {
       throw AppFailure.notFound(message: '替身没有合同 $contractId。');
     }
-    return contract.copyWith(status: EmployeeContractStatus.disabled);
+    return EmployeeContractDisableResult(
+      contractId: id,
+      disabledAt: disabledAt,
+    );
   }
 
   @override

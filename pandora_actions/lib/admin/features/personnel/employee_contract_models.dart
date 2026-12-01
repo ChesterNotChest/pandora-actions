@@ -83,12 +83,12 @@ enum EmployeeContractStatus {
 
   final String label;
 
-  /// A 以同一公共方法派生；前端只按契约字面量展示，不本地重算。
+  /// 接受 A 契约的真实状态字面量 `PENDING`；不猜未知值。
   static EmployeeContractStatus? tryParse(Object? raw) {
     if (raw is EmployeeContractStatus) return raw;
     if (raw == null) return null;
     return switch (raw.toString().trim().toUpperCase()) {
-      'PENDING_ACTIVATION' || 'NOT_STARTED' => pendingActivation,
+      'PENDING' => pendingActivation,
       'ACTIVE' => active,
       'EXPIRED' => expired,
       'DISABLED' => disabled,
@@ -113,6 +113,8 @@ class EmployeeContract {
     required this.disabledAt,
     required this.status,
     required this.attachmentName,
+    this.downloadPath,
+    this.daysRemaining,
   });
 
   factory EmployeeContract.fromJson(Map<String, dynamic> json) {
@@ -138,6 +140,10 @@ class EmployeeContract {
       disabledAt: _optionalTimestamp(json['disabledAt']),
       status: status,
       attachmentName: _requireString(json['attachmentName'], '附件名'),
+      downloadPath: _optionalString(json['downloadPath']),
+      daysRemaining: json['daysRemaining'] == null
+          ? null
+          : _requireInt(json['daysRemaining'], '剩余天数'),
     );
   }
 
@@ -153,6 +159,12 @@ class EmployeeContract {
 
   /// 服务端派生并安全化后的下载名；不使用上传临时文件名。
   final String attachmentName;
+
+  /// 服务端生成的受控下载路径；为空时客户端按 A 契约路径回退。
+  final String? downloadPath;
+
+  /// 生效中且 0–30 天内的剩余自然日；其余为 null，由服务端派生。
+  final int? daysRemaining;
 
   bool get isDisabled =>
       disabledAt != null || status == EmployeeContractStatus.disabled;
@@ -214,6 +226,11 @@ class EmployeeContract {
     final String text = value?.toString().trim() ?? '';
     if (text.isEmpty) throw _malformed('$label缺失。');
     return text;
+  }
+
+  static String? _optionalString(Object? value) {
+    final String text = value?.toString().trim() ?? '';
+    return text.isEmpty ? null : text;
   }
 
   /// DATE 契约只保留年月日；不改写时分秒语义。
@@ -426,6 +443,27 @@ enum EmployeeContractField {
   const EmployeeContractField(this.label);
 
   final String label;
+}
+
+/// 服务端停用结果：A 只返回 contractId 与 disabledAt；完整事实按同 id 重读。
+@immutable
+class EmployeeContractDisableResult {
+  const EmployeeContractDisableResult({
+    required this.contractId,
+    required this.disabledAt,
+  });
+
+  factory EmployeeContractDisableResult.fromJson(Map<String, dynamic> json) {
+    return EmployeeContractDisableResult(
+      contractId: EmployeeContract._requireInt(json['contractId'], '合同标识'),
+      disabledAt:
+          EmployeeContract._optionalTimestamp(json['disabledAt']) ??
+          (throw StateError('停用结果缺少停用时间。')),
+    );
+  }
+
+  final int contractId;
+  final DateTime disabledAt;
 }
 
 /// 服务端上传凭据；页面只保留 receipt 与展示事实。

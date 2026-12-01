@@ -24,6 +24,8 @@ void main() {
     String termType = 'FIXED',
     String status = 'ACTIVE',
     String attachmentName = 'contract-2026-1.pdf',
+    String? downloadPath,
+    int? daysRemaining,
   }) => <String, dynamic>{
     'contractId': id,
     'userId': 1,
@@ -35,6 +37,8 @@ void main() {
     'disabledAt': null,
     'status': status,
     'attachmentName': attachmentName,
+    'downloadPath': downloadPath,
+    'daysRemaining': daysRemaining,
   };
 
   test('列表请求携带员工 id 与分页参数，并映射领域模型与全局默认合同', () async {
@@ -61,18 +65,22 @@ void main() {
     expect(contract.status, EmployeeContractStatus.active);
     expect(contract.endsOn, isNotNull);
     expect(contract.attachmentName, 'contract-2026-1.pdf');
+    expect(contract.downloadPath, isNull);
+    expect(contract.daysRemaining, isNull);
     expect(page.defaultContractId, 7);
     expect(page.total, 1);
     expect(page.hasMore, isFalse);
   });
 
-  test('INDEFINITE 与未知状态/期限按契约字面量收敛或失败', () async {
+  test('INDEFINITE 与 A 的 PENDING 字面量按契约收敛；未知状态报损坏', () async {
     backend.handler = (http.Request request) async => ok(<String, dynamic>{
       'items': <Map<String, dynamic>>[
         contractJson(
           id: 8,
           termType: 'INDEFINITE',
-          status: 'PENDING_ACTIVATION',
+          status: 'PENDING',
+          downloadPath: '/api/users/1/employee-contracts/8/attachment',
+          daysRemaining: 45,
         ),
       ],
       'page': 0,
@@ -85,15 +93,42 @@ void main() {
     expect(page.items.single.termType, EmployeeContractTermType.indefinite);
     expect(page.items.single.status, EmployeeContractStatus.pendingActivation);
     expect(page.items.single.endsOn, isNull);
+    expect(
+      page.items.single.downloadPath,
+      '/api/users/1/employee-contracts/8/attachment',
+    );
+    expect(page.items.single.daysRemaining, 45);
+
+    backend.handler = (http.Request request) async => ok(<String, dynamic>{
+      'items': <Map<String, dynamic>>[
+        contractJson(id: 9, status: 'PENDING_ACTIVATION'),
+      ],
+      'page': 0,
+      'size': 20,
+      'total': 1,
+    });
+    await expectLater(
+      repository.listContracts(userId: '1', page: 0, size: 20),
+      throwsA(
+        isA<StateError>().having(
+          (StateError error) => error.message,
+          'message',
+          contains('状态缺失或无法识别'),
+        ),
+      ),
+    );
   });
 
-  test('详情按路径读取；停用走不可逆 disable 端点', () async {
+  test('详情按路径读取；停用返回 contractId 与 disabledAt 事实', () async {
     backend.handler = (http.Request request) async {
       if (request.url.path == '/api/users/1/employee-contracts/7') {
         return ok(contractJson(id: 7));
       }
       if (request.url.path == '/api/users/1/employee-contracts/7/disable') {
-        return ok(contractJson(id: 7, status: 'DISABLED'));
+        return ok(<String, dynamic>{
+          'contractId': 7,
+          'disabledAt': '2026-06-01T08:30:00',
+        });
       }
       return apiFail('NOT_FOUND', '未知路径', status: 404);
     };
@@ -113,8 +148,9 @@ void main() {
       backend.requests.last.url.path,
       '/api/users/1/employee-contracts/7/disable',
     );
-    expect(disabled.status, EmployeeContractStatus.disabled);
-    expect(disabled.isDisabled, isTrue);
+    expect(backend.requests.last.method, 'POST');
+    expect(disabled.contractId, 7);
+    expect(disabled.disabledAt, DateTime(2026, 6, 1, 8, 30));
   });
 
   test('创建合同提交契约字段与上传凭据', () async {
@@ -207,15 +243,31 @@ void main() {
     expect(request.url.path, '/api/users/1/employee-contract-uploads');
     // Bearer 注入由共享请求层完成：适配器只依赖 AdminApiContext。
     expect(request.headers['authorization'], 'Bearer test-token');
+    // A 以 @RequestPart("file") 接收：multipart 必须携带原始文件名与 PDF 类型。
+    expect(request.body, contains('name="file"'));
+    expect(request.body, contains('filename="contract.pdf"'));
+    expect(request.headers['content-type'], contains('multipart/form-data'));
   });
 
-  test('下载是受控端点；data 字节数组为乐观接缝，空内容报失败', () async {
+  test('下载读取服务端 downloadPath 的原始 PDF 字节；空内容报失败', () async {
+    const pdfBytes = <int>[0x25, 0x50, 0x44, 0x46, 0x2d, 0x31];
     backend.handler = (http.Request request) async {
       if (request.url.path == '/api/users/1/employee-contracts/7') {
-        return ok(contractJson(id: 7, attachmentName: 'contract-2026-1.pdf'));
+        return ok(
+          contractJson(
+            id: 7,
+            attachmentName: 'contract-2026-1.pdf',
+            downloadPath: '/api/users/1/employee-contracts/7/attachment',
+          ),
+        );
       }
       if (request.url.path == '/api/users/1/employee-contracts/7/attachment') {
-        return ok(<dynamic>[0x25, 0x50, 0x44, 0x46, 0x2d, 0x31]);
+        // A 的附件端点返回 application/pdf 原始字节，不套 JSON envelope。
+        return http.Response.bytes(
+          pdfBytes,
+          200,
+          headers: <String, String>{'content-type': 'application/pdf'},
+        );
       }
       return apiFail('NOT_FOUND', '未知路径', status: 404);
     };
@@ -227,7 +279,12 @@ void main() {
 
     expect(attachment.contractId, 7);
     expect(attachment.fileName, 'contract-2026-1.pdf');
-    expect(attachment.bytes, <int>[0x25, 0x50, 0x44, 0x46, 0x2d, 0x31]);
+    expect(attachment.bytes, pdfBytes);
+    expect(
+      backend.requests.last.url.path,
+      '/api/users/1/employee-contracts/7/attachment',
+    );
+    expect(backend.requests.last.headers['authorization'], 'Bearer test-token');
 
     backend.requests.clear();
     backend.handler = (http.Request request) async {
@@ -235,7 +292,11 @@ void main() {
         return ok(contractJson(id: 7));
       }
       if (request.url.path == '/api/users/1/employee-contracts/7/attachment') {
-        return ok(<dynamic>[]);
+        return http.Response.bytes(
+          const <int>[],
+          200,
+          headers: <String, String>{'content-type': 'application/pdf'},
+        );
       }
       return apiFail('NOT_FOUND', '未知路径', status: 404);
     };

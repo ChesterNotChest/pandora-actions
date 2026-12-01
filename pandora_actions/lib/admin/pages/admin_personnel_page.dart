@@ -89,6 +89,7 @@ class _AdminPersonnelPageState extends State<AdminPersonnelPage> {
 
   late PersonnelListController _controller;
   late EmployeeContractController _contractController;
+  late EmployeeContractReminderController _reminderController;
   final TextEditingController _keywordController = TextEditingController();
   bool _openingForm = false;
   bool _openingDetail = false;
@@ -110,6 +111,7 @@ class _AdminPersonnelPageState extends State<AdminPersonnelPage> {
     _contractController = EmployeeContractController(
       repository: widget.contractRepository,
     );
+    _reminderController = _createReminderController();
   }
 
   @override
@@ -133,6 +135,9 @@ class _AdminPersonnelPageState extends State<AdminPersonnelPage> {
       _contractController = EmployeeContractController(
         repository: widget.contractRepository,
       );
+      _reminderController.removeListener(_handleReminderChanged);
+      _reminderController.dispose();
+      _reminderController = _createReminderController();
     } else if (oldWidget.initialUserId != widget.initialUserId) {
       _initialDetailOpened = false;
       _scheduleInitialDetail();
@@ -156,19 +161,47 @@ class _AdminPersonnelPageState extends State<AdminPersonnelPage> {
     _controller.setVisible(false);
     _controller.dispose();
     _contractController.dispose();
+    _reminderController.removeListener(_handleReminderChanged);
+    _reminderController.dispose();
     _keywordController.dispose();
     super.dispose();
   }
 
   /// 服务端判定当前职位不再具备管理端准入时上报外壳（只上报一次）；
   /// 普通业务 `FORBIDDEN` 不上报，避免误退出管理端。
+  /// 无论准入上报与否，都同步一次合同到期提醒批次。
   void _handleControllerChanged() {
+    if (mounted) _syncReminders();
     if (!mounted || _reportedAdmissionDenied) return;
     final bool reported = reportPersonnelAdmissionDenied(
       context,
       _controller.failure,
     );
     if (reported) _reportedAdmissionDenied = true;
+  }
+
+  void _handleReminderChanged() {
+    if (mounted) setState(() {});
+  }
+
+  EmployeeContractReminderController _createReminderController() {
+    final EmployeeContractReminderController controller =
+        EmployeeContractReminderController(
+          repository: widget.contractRepository,
+          canManageContracts: _access.canManageOthers,
+        );
+    controller.addListener(_handleReminderChanged);
+    return controller;
+  }
+
+  /// 把当前可见人员（含顶层管理员）交给提醒控制器；同批已成功时自动跳过。
+  void _syncReminders() {
+    final List<String> ids = <String>[
+      for (final Personnel person in _controller.rootPersonnel) person.id,
+      for (final Personnel person in _controller.items) person.id,
+    ];
+    if (ids.isEmpty) return;
+    unawaited(_reminderController.applyUserIds(ids));
   }
 
   PersonnelListController _createController() => PersonnelListController(
@@ -315,6 +348,11 @@ class _AdminPersonnelPageState extends State<AdminPersonnelPage> {
             onChanged: () async {
               if (mounted) await _controller.refresh();
             },
+            onContractChanged: () async {
+              // 合同创建或停用后，该员工的到期提醒立即失效，
+              // 下次批次同步时重新拉取。
+              if (mounted) _reminderController.invalidateUser(userId);
+            },
           );
         } finally {
           detail.dispose();
@@ -344,7 +382,10 @@ class _AdminPersonnelPageState extends State<AdminPersonnelPage> {
     return Material(
       color: Colors.transparent,
       child: AnimatedBuilder(
-        animation: _controller,
+        animation: Listenable.merge(<Listenable>[
+          _controller,
+          _reminderController,
+        ]),
         builder: (BuildContext context, Widget? child) {
           final Widget page = _buildPageContent(context, text);
           return LayoutBuilder(
@@ -582,6 +623,7 @@ class _AdminPersonnelPageState extends State<AdminPersonnelPage> {
             PersonnelRootSection(
               controller: controller,
               onOpenDetail: _openDetail,
+              reminderController: _reminderController,
             ),
             SizedBox(height: 280, child: empty),
           ],
@@ -590,6 +632,7 @@ class _AdminPersonnelPageState extends State<AdminPersonnelPage> {
         return PersonnelListView(
           controller: controller,
           onOpenDetail: _openDetail,
+          reminderController: _reminderController,
         );
     }
   }

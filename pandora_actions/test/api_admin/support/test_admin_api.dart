@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:chopper/chopper.dart';
 import 'package:http/http.dart' as http;
@@ -35,6 +36,10 @@ class TestAdminApi implements AdminApi {
     Future<Response<dynamic>> Function(Openapi client, String? authorization)
     request,
   ) => _backend.invoke(request);
+
+  @override
+  Future<Uint8List> fetchBinary(String path, {String? label}) =>
+      _backend.fetchBinary(path, label: label ?? '文件');
 
   void close() => _backend.close();
 }

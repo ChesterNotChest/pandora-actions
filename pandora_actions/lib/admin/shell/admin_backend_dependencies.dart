@@ -1,4 +1,6 @@
 import 'package:chopper/chopper.dart';
+import 'package:flutter/foundation.dart' show Uint8List;
+
 
 import '../../core/api/backend_api.dart';
 import '../../core/api/generated/client_index.dart';
@@ -111,4 +113,8 @@ class _BackendAdminApi implements AdminApi {
     Future<Response<dynamic>> Function(Openapi client, String? authorization)
     request,
   ) => _backend.invoke(request);
+
+  @override
+  Future<Uint8List> fetchBinary(String path, {String? label}) =>
+      _backend.fetchBinary(path, label: label ?? '文件');
 }

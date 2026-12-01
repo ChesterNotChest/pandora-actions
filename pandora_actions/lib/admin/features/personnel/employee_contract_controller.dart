@@ -103,6 +103,7 @@ class EmployeeContractController extends ChangeNotifier {
   int _fileEpoch = 0;
   int _uploadEpoch = 0;
   int _userEpoch = 0;
+  int _selectEpoch = 0;
   bool _disposed = false;
 
   /// 当前员工 id；未进入时为空。
@@ -170,18 +171,30 @@ class EmployeeContractController extends ChangeNotifier {
 
   bool get hasUnsavedDraft => !_draft.isBlank || _selectedFile != null;
 
+  /// 已上传凭据是否已过有效期；过期后提交前必须重传同一文件。
+  bool get isReceiptExpired {
+    final receipt = _receipt;
+    return receipt != null && receipt.expiresAt.isBefore(DateTime.now());
+  }
+
   bool get canSubmit =>
       !_isSubmitting &&
       _attachmentPhase == EmployeeContractAttachmentPhase.uploaded &&
+      !isReceiptExpired &&
       validateDraft(_draft).isEmpty;
 
   bool get canDisable =>
       _selectedContract != null &&
-      !_selectedContract!.isDisabled &&
-      !_isDisabling;
+      !_isLoadingSelected &&
+      !_isDisabling &&
+      _selectedContract!.contractId == _selectedContractId &&
+      !_selectedContract!.isDisabled;
 
   bool get canDownload =>
-      _selectedContract != null && !_isLoadingSelected && !_isDownloading;
+      _selectedContract != null &&
+      !_isLoadingSelected &&
+      !_isDownloading &&
+      _selectedContract!.contractId == _selectedContractId;
 
   /// 加载指定员工的合同。旧员工请求代数失效；已存在的草稿按 userId 保留。
   Future<void> load(String userId) async {
@@ -242,10 +255,16 @@ class EmployeeContractController extends ChangeNotifier {
   }
 
   /// 选择历史合同；只改上方展示，不改全局默认合同。
+  ///
+  /// 每次选择都携带独立代数：快速连续选择时，先发请求的迟到响应不得覆盖
+  /// 后选记录；详情响应与当前所选 id 不一致时直接丢弃。
   Future<void> selectContract(int contractId) async {
     final String? userId = _userId;
-    if (userId == null || _selectedContractId == contractId) return;
+    if (userId == null) return;
+    _selectEpoch += 1;
+    final int selectEpoch = _selectEpoch;
     _selectedContractId = contractId;
+    _selectedContract = null;
     _isLoadingSelected = true;
     _failure = null;
     _downloadFailure = null;
@@ -258,18 +277,24 @@ class EmployeeContractController extends ChangeNotifier {
         contractId: '$contractId',
       );
       if (epoch != _userEpoch || _disposed) return;
+      if (selectEpoch != _selectEpoch) return;
       if (contract.userId != _intId(userId)) return;
+      if (_selectedContractId != contract.contractId) return;
       _selectedContract = contract;
-      _selectedContractId = contract.contractId;
       _phase = AsyncPhase.ready;
     } on AppFailure catch (failure) {
-      if (epoch != _userEpoch || _disposed) return;
+      if (epoch != _userEpoch || _disposed || selectEpoch != _selectEpoch) {
+        return;
+      }
       _failure = failure;
+      if (_isPermissionRevoked(failure)) _revokeContractContent();
     } on Object {
-      if (epoch != _userEpoch || _disposed) return;
+      if (epoch != _userEpoch || _disposed || selectEpoch != _selectEpoch) {
+        return;
+      }
       _failure = AppFailure.server(message: '合同详情读取失败。');
     } finally {
-      if (epoch == _userEpoch && !_disposed) {
+      if (epoch == _userEpoch && !_disposed && selectEpoch == _selectEpoch) {
         _isLoadingSelected = false;
         _notify();
       }
@@ -420,9 +445,33 @@ class EmployeeContractController extends ChangeNotifier {
   }
 
   /// 提交新合同；成功后清空草稿、刷新历史并选中新合同。
+  ///
+  /// 附件凭据已过有效期时不发起创建：回到可重传状态，提示对同一文件重传，
+  /// 其它输入保持不变；最终有效性仍由 A 复核。
   Future<bool> submit() async {
     final String? userId = _userId;
     if (userId == null || _isSubmitting) return false;
+    if (_receipt != null && isReceiptExpired) {
+      _receipt = null;
+      _attachmentPhase = EmployeeContractAttachmentPhase.failed;
+      _attachmentError = '上传凭据已过期，请重新上传同一 PDF 文件。';
+      // copyWith 的空值语义是“保留旧值”，这里必须显式重建以清掉过期凭据。
+      _draft = EmployeeContractDraft(
+        contractNo: _draft.contractNo,
+        termType: _draft.termType,
+        signedOn: _draft.signedOn,
+        startsOn: _draft.startsOn,
+        endsOn: _draft.endsOn,
+        uploadReceipt: null,
+      );
+      _fieldErrors = {
+        ...validateDraft(_draft),
+        EmployeeContractField.attachment: _attachmentError!,
+      };
+      _formMessage = null;
+      _notify();
+      return false;
+    }
     final errors = validateDraft(_draft);
     if (errors.isNotEmpty || _receipt == null) {
       _fieldErrors = errors;
@@ -449,6 +498,8 @@ class EmployeeContractController extends ChangeNotifier {
         draft: _draft.copyWith(uploadReceipt: receipt),
       );
       if (userEpoch != _userEpoch || _disposed) return false;
+      // 成功也必须复位提交门槛：同一员工可以继续创建下一份合同。
+      _isSubmitting = false;
       _mode = EmployeeContractPaneMode.list;
       _draft = EmployeeContractDraft.empty();
       _selectedFile = null;
@@ -471,7 +522,9 @@ class EmployeeContractController extends ChangeNotifier {
       _isSubmitting = false;
       _formMessage = failure.userMessage;
       _fieldErrors = _fieldErrorsFromFailure(failure);
-      if (failure.kind == FailureKind.conflict) {
+      if (_isPermissionRevoked(failure)) {
+        _revokeContractContent();
+      } else if (failure.kind == FailureKind.conflict) {
         unawaited(_loadPage(pageNo: 0, refresh: true));
       }
       _notify();
@@ -488,30 +541,53 @@ class EmployeeContractController extends ChangeNotifier {
   /// 用同一 receipt 和字段重试；避免结果不明时创建第二份合同。
   Future<bool> retrySubmit() => submit();
 
-  /// 停用当前选中合同；成功后刷新历史和提醒失效回调由页面桥接。
+  /// 停用当前选中合同；A 只返回停用结果，完整事实按同 id 重读。
+  ///
+  /// 详情仍在加载或与所选 id 不一致时阻断写动作，避免停用错记录。
   Future<bool> disableSelected() async {
     final String? userId = _userId;
     final int? contractId = _selectedContractId;
     if (userId == null || contractId == null || _isDisabling) return false;
+    // 上方展示与所选 id 不一致（详情加载中或响应未回）时禁止停用。
+    if (_isLoadingSelected || _selectedContract?.contractId != contractId) {
+      return false;
+    }
     _isDisabling = true;
     _disableFailure = null;
     _actionMessage = null;
     _notify();
     final int epoch = _userEpoch;
     try {
-      final updated = await repository.disableContract(
+      final result = await repository.disableContract(
         userId: userId,
         contractId: '$contractId',
       );
       if (epoch != _userEpoch || _disposed) return false;
-      _selectedContract = updated;
+      // 成功即复位：随后选择其他合同仍可停用。
+      _isDisabling = false;
       _actionMessage = '合同已停用。';
+      // 按同一合同 id 重读真实详情，再刷新历史（选中保留本合同）。
+      try {
+        final contract = await repository.loadContract(
+          userId: userId,
+          contractId: '${result.contractId}',
+        );
+        if (epoch != _userEpoch || _disposed) return false;
+        if (_selectedContractId == contract.contractId) {
+          _selectedContract = contract;
+        }
+      } on AppFailure {
+        // 重读失败不推翻已成功的停用；历史刷新会带来服务端最新状态。
+      } on Object {
+        // 同上：停用事实已成立，解析失败不改变成功结果。
+      }
       await _loadPage(pageNo: 0, refresh: true);
       return true;
     } on AppFailure catch (failure) {
       if (epoch == _userEpoch && !_disposed) {
         _isDisabling = false;
         _disableFailure = failure;
+        if (_isPermissionRevoked(failure)) _revokeContractContent();
         _notify();
       }
       return false;
@@ -526,10 +602,16 @@ class EmployeeContractController extends ChangeNotifier {
   }
 
   /// 下载当前选中合同的附件；失败不导向公开地址。
+  ///
+  /// 成功返回受控附件事实，由宿主把文件交给浏览器下载；控制器只负责
+  /// 读取、校验与失败呈现。
   Future<EmployeeContractAttachment?> downloadSelected() async {
     final String? userId = _userId;
     final int? contractId = _selectedContractId;
     if (userId == null || contractId == null || _isDownloading) return null;
+    if (_isLoadingSelected || _selectedContract?.contractId != contractId) {
+      return null;
+    }
     _isDownloading = true;
     _downloadFailure = null;
     _actionMessage = null;
@@ -549,6 +631,7 @@ class EmployeeContractController extends ChangeNotifier {
     } on AppFailure catch (failure) {
       if (epoch == _userEpoch && !_disposed) {
         _downloadFailure = failure;
+        if (_isPermissionRevoked(failure)) _revokeContractContent();
         _notify();
       }
       return null;
@@ -629,6 +712,12 @@ class EmployeeContractController extends ChangeNotifier {
     _notify();
   }
 
+  /// 宿主无法把附件交给浏览器时如实呈现，不伪造下载成功。
+  void reportDownloadNotDelivered() {
+    _actionMessage = '当前环境无法保存附件，请更换浏览器后重试。';
+    _notify();
+  }
+
   void clearFormMessage() {
     _formMessage = null;
     _notify();
@@ -702,7 +791,11 @@ class EmployeeContractController extends ChangeNotifier {
     } on AppFailure catch (failure) {
       if (epoch != _userEpoch || _disposed) return;
       _failure = failure;
-      _phase = _page == null ? AsyncPhase.failed : AsyncPhase.ready;
+      if (_isPermissionRevoked(failure)) {
+        _revokeContractContent();
+      } else {
+        _phase = _page == null ? AsyncPhase.failed : AsyncPhase.ready;
+      }
       _notify();
     } on Object {
       if (epoch != _userEpoch || _disposed) return;
@@ -766,6 +859,47 @@ class EmployeeContractController extends ChangeNotifier {
       };
       _notify();
     }
+  }
+
+  /// 服务端判定的授权失败：失权即收束合同状态，不当普通读取错误重试。
+  bool _isPermissionRevoked(AppFailure failure) =>
+      failure.kind == FailureKind.forbidden ||
+      failure.kind == FailureKind.unauthorized ||
+      failure.kind == FailureKind.admissionDenied;
+
+  /// 失权立即清合同内容与到期数据：清列表、选中、草稿与凭据，丢弃在途
+  /// 请求并呈现无权限态；人员基础页不受影响。
+  void _revokeContractContent() {
+    _userEpoch += 1;
+    _selectEpoch += 1;
+    _fileEpoch += 1;
+    _uploadEpoch += 1;
+    _page = null;
+    _pageNo = 0;
+    _total = 0;
+    _selectedContract = null;
+    _selectedContractId = null;
+    _isLoadingSelected = false;
+    _draft = EmployeeContractDraft.empty();
+    _selectedFile = null;
+    _receipt = null;
+    _attachmentPhase = EmployeeContractAttachmentPhase.empty;
+    _attachmentError = null;
+    _draftsByUserId.clear();
+    _filesByUserId.clear();
+    _receiptsByUserId.clear();
+    _attachmentPhasesByUserId.clear();
+    _attachmentErrorsByUserId.clear();
+    _fieldErrors = const <EmployeeContractField, String>{};
+    _formMessage = null;
+    _actionMessage = null;
+    _downloadFailure = null;
+    _disableFailure = null;
+    _isSubmitting = false;
+    _isDisabling = false;
+    _isDownloading = false;
+    _mode = EmployeeContractPaneMode.list;
+    _phase = AsyncPhase.denied;
   }
 
   Map<EmployeeContractField, String> _fieldErrorsFromFailure(
@@ -898,11 +1032,12 @@ class EmployeeContractReminderController extends ChangeNotifier {
     await applyUserIds(ids);
   }
 
-  /// 创建或停用后失效指定员工提醒。
+  /// 创建或停用后失效指定员工提醒；清空批次键使下次 applyUserIds 重新拉取。
   void invalidateUser(String userId) {
     final String key = userId.trim();
     if (key.isEmpty) return;
     _reminders.remove(key);
+    _batchKey = null;
     _notify();
   }
 

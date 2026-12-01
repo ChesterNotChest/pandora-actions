@@ -5,6 +5,8 @@ import 'package:pandora_actions/admin/shell/admin_long_text.dart';
 import 'package:pandora_actions/core/theme/app_theme.dart';
 import 'package:pandora_actions/core/ui/paper_ui.dart';
 
+import '../attachment_downloader.dart';
+import '../contract_file_picker.dart';
 import '../employee_contract_controller.dart';
 import '../employee_contract_models.dart';
 
@@ -22,6 +24,7 @@ class EmployeeContractPane extends StatefulWidget {
     this.onCreateDisabled,
     this.onDisableSelected,
     this.onCreated,
+    this.onDisabled,
   });
 
   final EmployeeContractController controller;
@@ -31,7 +34,8 @@ class EmployeeContractPane extends StatefulWidget {
 
   final VoidCallback onBack;
 
-  /// 生产环境通过该回调打开系统文件选择器；测试可直接调用 controller。
+  /// 生产环境通过该回调打开系统文件选择器；未注入时窗格使用平台默认选择
+  /// （Web 为浏览器文件选择器），测试可直接调用 controller。
   ///
   /// 回调返回后，pane 会用 [EmployeeContractController.selectFile] 统一
   /// 做 PDF/大小前置校验并触发上传。
@@ -45,6 +49,9 @@ class EmployeeContractPane extends StatefulWidget {
 
   /// 创建成功回调；人员页可据此刷新列表行提醒。
   final Future<void> Function()? onCreated;
+
+  /// 停用成功回调；人员页可据此失效该员工的行到期提醒。
+  final Future<void> Function()? onDisabled;
 
   @override
   State<EmployeeContractPane> createState() => _EmployeeContractPaneState();
@@ -217,6 +224,15 @@ class _EmployeeContractPaneState extends State<EmployeeContractPane> {
           );
         }
         if (contract == null) {
+          if (controller.failure != null) {
+            return AsyncRegion(
+              phase: AsyncPhase.failed,
+              errorTitle: '合同读取失败',
+              errorMessage: controller.errorMessage,
+              onRetry: controller.retry,
+              onRefreshSemanticsAction: controller.retry,
+            );
+          }
           return AsyncRegion(
             phase: AsyncPhase.empty,
             emptyTitle: '暂无合同',
@@ -421,9 +437,10 @@ class _EmployeeContractPaneState extends State<EmployeeContractPane> {
                   label: controller.isSubmitting ? '提交中' : '提交合同',
                   variant: PaperButtonVariant.primary,
                   height: 36,
-                  onPressed: controller.isSubmitting
-                      ? null
-                      : () => unawaited(_submit()),
+                  // 提交门槛 = 上传成功且凭据未过期 + 静态校验通过。
+                  onPressed: controller.canSubmit
+                      ? () => unawaited(_submit())
+                      : null,
                 ),
               ],
             ),
@@ -590,8 +607,9 @@ class _EmployeeContractPaneState extends State<EmployeeContractPane> {
   }
 
   Future<void> _pickFile() async {
-    final picker = widget.onPickPdf;
-    if (picker == null) return;
+    // 未注入替身时走平台默认选择器（Web 条件导入的浏览器实现）。
+    final Future<EmployeeContractFilePick?> Function() picker =
+        widget.onPickPdf ?? pickPdfFile;
     final picked = await picker();
     if (picked == null || !mounted) return;
     await widget.controller.selectFile(
@@ -609,11 +627,22 @@ class _EmployeeContractPaneState extends State<EmployeeContractPane> {
   Future<void> _disable() async {
     final allowed = await widget.onDisableSelected?.call() ?? true;
     if (!allowed || !mounted) return;
-    await widget.controller.disableSelected();
+    final ok = await widget.controller.disableSelected();
+    if (!ok || !mounted) return;
+    await widget.onDisabled?.call();
   }
 
   Future<void> _download() async {
-    await widget.controller.downloadSelected();
+    final attachment = await widget.controller.downloadSelected();
+    if (attachment == null || !mounted) return;
+    // 受控附件按服务端规范名交给浏览器下载；不支持的环境如实提示。
+    final delivered = saveAttachmentToBrowser(
+      fileName: attachment.fileName,
+      bytes: attachment.bytes,
+    );
+    if (!delivered && mounted) {
+      widget.controller.reportDownloadNotDelivered();
+    }
   }
 }
 
@@ -665,13 +694,4 @@ class _StatusChip extends StatelessWidget {
       child: Text(status.label, style: text.dense),
     );
   }
-}
-
-/// 生产文件选择结果；控制器只消费名字与字节，不持有平台文件句柄。
-@immutable
-class EmployeeContractFilePick {
-  const EmployeeContractFilePick({required this.fileName, required this.bytes});
-
-  final String fileName;
-  final List<int> bytes;
 }

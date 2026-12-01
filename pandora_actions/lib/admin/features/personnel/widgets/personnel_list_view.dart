@@ -8,6 +8,8 @@ import 'package:pandora_actions/core/ui/paper_ui.dart';
 
 import '../personnel_list_controller.dart';
 import '../personnel_models.dart';
+import '../employee_contract_controller.dart';
+import '../employee_contract_models.dart';
 import 'personnel_status_chip.dart';
 
 /// 人员列表 —— 宽屏按表格列呈现，窄屏改为同字段的卡片列表。
@@ -18,6 +20,7 @@ import 'personnel_status_chip.dart';
 /// - 长姓名 / 长电话号码在悬停与键盘焦点下可读全文，复用 admin-shell 的
 ///   [AdminOverflowText]（管理端专用，不套用员工端自动滚动/触摸拖动）；
 /// - 状态始终带完整文字，不靠颜色单独表意；
+/// - 命中到期提醒的员工在状态旁显示「合同 N 天后到期」chip；
 /// - 行内唯一动作是「查看」；写动作在详情内按权限提供，
 ///   非管理员看不到任何写入口；
 /// - 外层边距与背景由外壳 `AdminWorkArea`（padding 24）统一提供，本页不再加第二层。
@@ -26,9 +29,13 @@ class PersonnelListView extends StatelessWidget {
     super.key,
     required this.controller,
     required this.onOpenDetail,
+    this.reminderController,
   });
 
   final PersonnelListController controller;
+
+  /// 合同到期提醒控制器；未注入时不显示提醒 chip。
+  final EmployeeContractReminderController? reminderController;
 
   /// 打开详情（查看资料）；写动作在详情内按权限判定。
   final Future<void> Function(Personnel person) onOpenDetail;
@@ -51,6 +58,7 @@ class PersonnelListView extends StatelessWidget {
             PersonnelRootSection(
               controller: controller,
               onOpenDetail: onOpenDetail,
+              reminderController: reminderController,
             ),
             if (wide) const _TableHeader(),
             Expanded(
@@ -66,10 +74,12 @@ class PersonnelListView extends StatelessWidget {
                           ? _PersonnelRow(
                               person: person,
                               onOpen: () => onOpenDetail(person),
+                              reminderController: reminderController,
                             )
                           : _PersonnelCard(
                               person: person,
                               onOpen: () => onOpenDetail(person),
+                              reminderController: reminderController,
                             );
                     },
                 footer: PaperListFooter(
@@ -93,8 +103,10 @@ class PersonnelRootSection extends StatelessWidget {
     super.key,
     required this.controller,
     required this.onOpenDetail,
+    this.reminderController,
   });
   final PersonnelListController controller;
+  final EmployeeContractReminderController? reminderController;
   final Future<void> Function(Personnel person) onOpenDetail;
   @override
   Widget build(BuildContext context) => Column(
@@ -132,9 +144,20 @@ class PersonnelRootSection extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      Text(
-                        root.name,
-                        style: const TextStyle(fontSize: 14, height: 1.2),
+                      Row(
+                        children: [
+                          Text(
+                            root.name,
+                            style: const TextStyle(fontSize: 14, height: 1.2),
+                          ),
+                          const SizedBox(width: AppSpace.xs),
+                          Expanded(
+                            child: _ContractReminderChip.forPerson(
+                              root,
+                              reminderController,
+                            ),
+                          ),
+                        ],
                       ),
                       Text(
                         '${root.username} · ${root.position.label}',
@@ -149,6 +172,48 @@ class PersonnelRootSection extends StatelessWidget {
       ],
     ],
   );
+}
+
+/// 行级合同到期提醒 chip：命中 [EmployeeContractReminderController] 的员工
+/// 显示「合同 N 天后到期」；未注入控制器、未命中或加载中都不占位。
+class _ContractReminderChip extends StatelessWidget {
+  const _ContractReminderChip({required this.daysRemaining});
+
+  final int daysRemaining;
+
+  static Widget forPerson(
+    Personnel person,
+    EmployeeContractReminderController? reminderController,
+  ) {
+    final EmployeeContractReminder? reminder = reminderController?.reminderFor(
+      person.id,
+    );
+    if (reminder == null) return const SizedBox.shrink();
+    return _ContractReminderChip(daysRemaining: reminder.daysRemaining);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final AppColors colors = AppTheme.colors(context);
+    final AppTextStyles text = AppTheme.text(context);
+    return Container(
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppSpace.xs,
+        vertical: AppSpace.xxs,
+      ),
+      decoration: BoxDecoration(
+        color: Color.alphaBlend(
+          colors.butter.withValues(alpha: 0.6),
+          colors.surface,
+        ),
+        borderRadius: colors.isAdminLight
+            ? BorderRadius.circular(20)
+            : AppRadius.chipBorder,
+        border: Border.all(color: colors.hairline, width: AppStroke.hair),
+      ),
+      child: Text('合同 $daysRemaining 天后到期', style: text.nav),
+    );
+  }
 }
 
 class _TableHeader extends StatelessWidget {
@@ -191,10 +256,15 @@ Widget _cell(int flex, Widget child) => Expanded(
 );
 
 class _PersonnelRow extends StatelessWidget {
-  const _PersonnelRow({required this.person, required this.onOpen});
+  const _PersonnelRow({
+    required this.person,
+    required this.onOpen,
+    this.reminderController,
+  });
 
   final Personnel person;
   final Future<void> Function() onOpen;
+  final EmployeeContractReminderController? reminderController;
 
   @override
   Widget build(BuildContext context) {
@@ -232,7 +302,18 @@ class _PersonnelRow extends StatelessWidget {
             ),
           ),
           _cell(2, Text(person.mbti?.label ?? '未填写', style: text.dense)),
-          _cell(2, PersonnelStatusChip(status: person.status)),
+          _cell(
+            2,
+            Wrap(
+              spacing: AppSpace.xxs,
+              runSpacing: AppSpace.xxs,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: <Widget>[
+                PersonnelStatusChip(status: person.status),
+                _ContractReminderChip.forPerson(person, reminderController),
+              ],
+            ),
+          ),
           _cell(
             2,
             Align(
@@ -254,10 +335,15 @@ class _PersonnelRow extends StatelessWidget {
 }
 
 class _PersonnelCard extends StatelessWidget {
-  const _PersonnelCard({required this.person, required this.onOpen});
+  const _PersonnelCard({
+    required this.person,
+    required this.onOpen,
+    this.reminderController,
+  });
 
   final Personnel person;
   final Future<void> Function() onOpen;
+  final EmployeeContractReminderController? reminderController;
 
   @override
   Widget build(BuildContext context) {
@@ -277,6 +363,7 @@ class _PersonnelCard extends StatelessWidget {
               ),
               const SizedBox(width: AppSpace.xs),
               PersonnelStatusChip(status: person.status),
+              _ContractReminderChip.forPerson(person, reminderController),
             ],
           ),
           const SizedBox(height: AppSpace.xs),

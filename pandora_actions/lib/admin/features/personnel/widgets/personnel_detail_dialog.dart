@@ -68,6 +68,7 @@ Future<PersonnelOrganizationTarget?> showPersonnelDetailDialog(
   OrganizationRepository? organizationRepository,
   bool canOpenOrganization = false,
   EmployeeContractController? contractController,
+  Future<void> Function()? onContractChanged,
 }) {
   return showDialog<PersonnelOrganizationTarget>(
     context: context,
@@ -80,6 +81,7 @@ Future<PersonnelOrganizationTarget?> showPersonnelDetailDialog(
       organizationRepository: organizationRepository,
       canOpenOrganization: canOpenOrganization,
       contractController: contractController,
+      onContractChanged: onContractChanged,
     ),
   );
 }
@@ -94,6 +96,7 @@ class _PersonnelDetailDialog extends StatefulWidget {
     this.organizationRepository,
     this.canOpenOrganization = false,
     this.contractController,
+    this.onContractChanged,
   });
 
   final String userId;
@@ -104,6 +107,9 @@ class _PersonnelDetailDialog extends StatefulWidget {
   final OrganizationRepository? organizationRepository;
   final bool canOpenOrganization;
   final EmployeeContractController? contractController;
+
+  /// 合同创建/停用成功后的行级提醒失效回调；由页面持有提醒控制器。
+  final Future<void> Function()? onContractChanged;
 
   @override
   State<_PersonnelDetailDialog> createState() => _PersonnelDetailDialogState();
@@ -137,9 +143,43 @@ class _PersonnelDetailDialogState extends State<_PersonnelDetailDialog> {
     unawaited(contracts.load(widget.userId));
   }
 
-  void _exitContracts() {
+  /// 返回资料视图；有未提交草稿时先确认放弃。
+  Future<void> _exitContracts() async {
     if (!_showContracts) return;
-    setState(() => _showContracts = false);
+    if (_shouldGuardContracts) {
+      final bool discard = await confirmPersonnelAction(
+        context,
+        title: '放弃未提交的合同？',
+        message:
+            '新建合同还没有提交。返回资料将放弃当前草稿与已上传的附件；'
+            '历史合同不受影响。',
+        confirmLabel: '放弃草稿',
+        danger: true,
+      );
+      if (!discard || !mounted) return;
+      widget.contractController?.clearFile();
+    }
+    if (mounted) setState(() => _showContracts = false);
+  }
+
+  /// 关闭详情；有未提交草稿时先确认放弃，再关闭浮层。
+  Future<void> _requestClose() async {
+    if (!_shouldGuardContracts) {
+      if (mounted) Navigator.of(context).pop();
+      return;
+    }
+    final bool discard = await confirmPersonnelAction(
+      context,
+      title: '放弃未提交的合同？',
+      message:
+          '新建合同还没有提交。关闭将放弃当前草稿与已上传的附件；'
+          '资料页与人员列表不受影响。',
+      confirmLabel: '放弃草稿',
+      danger: true,
+    );
+    if (!discard || !mounted) return;
+    widget.contractController?.clearFile();
+    if (mounted) Navigator.of(context).pop();
   }
 
   @override
@@ -305,22 +345,34 @@ class _PersonnelDetailDialogState extends State<_PersonnelDetailDialog> {
     final AppTextStyles text = AppTheme.text(context);
     final contracts = widget.contractController;
 
-    return AnimatedBuilder(
-      animation: Listenable.merge(<Listenable?>[widget.controller, contracts]),
-      builder: (BuildContext context, Widget? child) {
-        final PersonnelDetailController controller = widget.controller;
-        final Personnel? person = controller.personnel;
-        final bool contractView = contracts != null && _showContracts;
-        return AlertDialog(
-          title: Text(
-            contractView
-                ? '合同管理 · ${person?.name ?? ''}'
-                : person?.name ?? '人员资料',
-            style: text.section,
-          ),
-          content: SizedBox(
-            width: contractView ? 720 : 460,
-            child: SingleChildScrollView(
+    return PopScope<Object?>(
+      // 合同草稿未提交时拦截关闭，复用人员操作统一确认处理放弃/取消。
+      canPop: !_shouldGuardContracts,
+      onPopInvokedWithResult: (bool didPop, Object? result) async {
+        if (didPop) return;
+        await _requestClose();
+      },
+      child: AnimatedBuilder(
+        animation: Listenable.merge(<Listenable?>[
+          widget.controller,
+          contracts,
+        ]),
+        builder: (BuildContext context, Widget? child) {
+          final PersonnelDetailController controller = widget.controller;
+          final Personnel? person = controller.personnel;
+          final bool contractView = contracts != null && _showContracts;
+          return AlertDialog(
+            title: Text(
+              contractView
+                  ? '合同管理 · ${person?.name ?? ''}'
+                  : person?.name ?? '人员资料',
+              style: text.section,
+            ),
+            content: SizedBox(
+              width: contractView ? 720 : 460,
+              // 窗格根 Column 使用纵向 Expanded，必须在有限高度内承载，
+              // 否则生产入口打开即产生无界高度布局错误。
+              height: contractView ? 560 : null,
               child: contractView
                   ? EmployeeContractPane(
                       key: const Key('employee-contract-pane'),
@@ -331,22 +383,41 @@ class _PersonnelDetailDialogState extends State<_PersonnelDetailDialog> {
                       onDisableSelected: () => confirmPersonnelAction(
                         context,
                         title: '停用合同',
-                        message: '确认为 ${person?.name ?? '该员工'} 停用所选合同？'
+                        message:
+                            '确认为 ${person?.name ?? '该员工'} 停用所选合同？'
                             '停用后合同立即失效且不可恢复，仅保留历史记录。',
                         confirmLabel: '停用合同',
                         danger: true,
                       ),
                       onCreated: () async {
                         await widget.onChanged();
+                        _invalidateReminder();
+                      },
+                      onDisabled: () async {
+                        await widget.onChanged();
+                        _invalidateReminder();
                       },
                     )
-                  : _buildBody(context, controller, person),
+                  : SingleChildScrollView(
+                      child: _buildBody(context, controller, person),
+                    ),
             ),
-          ),
-          actions: _buildActions(context, controller, person),
-        );
-      },
+            actions: _buildActions(context, controller, person),
+          );
+        },
+      ),
     );
+  }
+
+  bool get _shouldGuardContracts =>
+      widget.contractController != null &&
+      _showContracts &&
+      widget.contractController!.hasUnsavedDraft;
+
+  void _invalidateReminder() {
+    // 建页在合同控制器之外持有提醒；这里的失效由页面回调完成。
+    // onChanged 已经刷新人员列表；行级提醒由页面的提醒控制器统一失效。
+    widget.onContractChanged?.call();
   }
 
   Widget _buildBody(
@@ -651,7 +722,8 @@ class _PersonnelDetailDialogState extends State<_PersonnelDetailDialog> {
       PaperButton(
         label: '关闭',
         variant: PaperButtonVariant.secondary,
-        onPressed: () => Navigator.of(context).pop(),
+        // 有未提交合同草稿时走统一放弃确认，不直接丢草稿。
+        onPressed: () => unawaited(_requestClose()),
       ),
       // 合同入口只对管理员出现；非管理员不渲染也不发起合同请求。
       if (widget.contractController != null && person != null)

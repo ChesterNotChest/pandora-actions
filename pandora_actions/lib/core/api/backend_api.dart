@@ -198,11 +198,17 @@ class BackendApi {
     if (!RegExp(r'^\d+$').hasMatch(userId)) {
       throw ArgumentError.value(userId, 'userId', '用户标识必须是数字');
     }
+    return fetchBinary('/api/users/$userId/avatar', label: '头像');
+  }
+
+  /// 经同一认证/TLS 客户端读取非 JSON（原始字节）响应。
+  ///
+  /// [path] 必须是服务端下发的受控路径（不得由客户端拼 OSS 地址或密钥）；
+  /// 仍复用 [BackendApi] 的 baseUrl、token、超时、失败映射与会话失效通知。
+  /// 非 2xx 按统一错误结构解析后抛出 [AppFailure]；空 2xx 视为响应损坏。
+  Future<Uint8List> fetchBinary(String path, {String label = '文件'}) async {
     final usedAuthorization = authorization;
-    final request = http.Request(
-      'GET',
-      baseUrl.resolve('/api/users/$userId/avatar'),
-    );
+    final request = http.Request('GET', baseUrl.resolve(path));
     if (usedAuthorization != null) {
       request.headers['Authorization'] = usedAuthorization;
     }
@@ -212,7 +218,7 @@ class BackendApi {
         if (response.bodyBytes.isEmpty) {
           throw AppFailure.malformedResponse(
             statusCode: response.statusCode,
-            developerDetail: '头像响应为空。',
+            developerDetail: '$label响应为空。',
           );
         }
         return Uint8List.fromList(response.bodyBytes);
@@ -224,7 +230,7 @@ class BackendApi {
       );
     } on TimeoutException catch (error, stackTrace) {
       throw AppFailure.timeout(
-        message: '头像读取超时，请稍后重试。',
+        message: '$label读取超时，请稍后重试。',
         cause: error,
         stackTrace: stackTrace,
       );

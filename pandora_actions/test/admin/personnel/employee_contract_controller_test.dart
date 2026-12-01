@@ -9,11 +9,12 @@ import 'package:pandora_actions/core/ui/paper_ui.dart';
 import 'support/fake_employee_contract_repository.dart';
 
 void main() {
+  // 上传凭据有效期以“当下”为参照；过期凭据会关闭 canSubmit。
   final receipt = EmployeeContractUploadReceipt(
     receipt: 'receipt-1',
     fileName: 'contract-1.pdf',
     size: 1024,
-    expiresAt: DateTime(2026, 6, 2),
+    expiresAt: DateTime.now().add(const Duration(days: 7)),
   );
 
   FakeEmployeeContractRepository buildRepository({
@@ -272,13 +273,13 @@ void main() {
         receipt: 'receipt-a',
         fileName: 'a.pdf',
         size: 1,
-        expiresAt: DateTime(2026, 6, 2),
+        expiresAt: DateTime.now().add(const Duration(days: 7)),
       );
       repository.receipts['b.pdf'] = EmployeeContractUploadReceipt(
         receipt: 'receipt-b',
         fileName: 'b.pdf',
         size: 2,
-        expiresAt: DateTime(2026, 6, 2),
+        expiresAt: DateTime.now().add(const Duration(days: 7)),
       );
       final controller = EmployeeContractController(repository: repository);
       addTearDown(controller.dispose);
@@ -422,10 +423,17 @@ void main() {
       addTearDown(controller.dispose);
       await controller.load('1');
 
+      // 停用端点只返回 contractId/disabledAt；控制器按同 id 重读服务端最新事实。
+      repository.contracts[7] = contractFixture(
+        contractId: 7,
+        status: EmployeeContractStatus.disabled,
+      );
+
       final ok = await controller.disableSelected();
 
       expect(ok, isTrue);
       expect(repository.disabledContractIds, ['7']);
+      expect(repository.loadCallCount, greaterThan(0));
       expect(
         controller.selectedContract?.status,
         EmployeeContractStatus.disabled,
@@ -475,6 +483,103 @@ void main() {
 
       expect(attachment, isNull);
       expect(controller.downloadFailure, isNotNull);
+    });
+  });
+
+  group('失权与并发门槛', () {
+    test('凭据过期时提交被拦截并要求重传，其它输入保留', () async {
+      final repository = buildRepository(
+        defaultContract: contractFixture(contractId: 7),
+      );
+      repository.receipts['expired.pdf'] = EmployeeContractUploadReceipt(
+        receipt: 'receipt-expired',
+        fileName: 'expired.pdf',
+        size: 8,
+        expiresAt: DateTime.now().subtract(const Duration(days: 1)),
+      );
+      final controller = EmployeeContractController(repository: repository);
+      addTearDown(controller.dispose);
+      await controller.load('1');
+      await controller.selectFile(
+        fileName: 'expired.pdf',
+        bytes: <int>[0x25, 0x50, 0x44, 0x46, 0x2d, 0x31],
+      );
+      controller.updateContractNo('HT-EXP');
+      controller.updateTermType(EmployeeContractTermType.indefinite);
+      controller.updateSignedOn(DateTime(2026, 5, 1));
+      controller.updateStartsOn(DateTime(2026, 5, 2));
+      expect(controller.isReceiptExpired, isTrue);
+      expect(controller.canSubmit, isFalse);
+
+      final ok = await controller.submit();
+
+      expect(ok, isFalse);
+      expect(repository.createCallCount, 0);
+      // 凭据回到可重传状态；其它输入保留，不清空草稿。
+      expect(controller.draft.contractNo, 'HT-EXP');
+      expect(controller.draft.uploadReceipt, isNull);
+      expect(
+        controller.fieldErrors[EmployeeContractField.attachment],
+        contains('重新上传'),
+      );
+
+      // 对同一文件重新上传成功后提交重新打开。
+      await controller.selectFile(
+        fileName: 'contract-1.pdf',
+        bytes: <int>[0x25, 0x50, 0x44, 0x46, 0x2d, 0x31],
+      );
+      expect(controller.canSubmit, isTrue);
+    });
+
+    test('服务端判定失权后清空合同内容与草稿并进入无权限态', () async {
+      final selected = contractFixture(contractId: 7);
+      final repository = buildRepository(
+        firstPage: [selected],
+        defaultContract: selected,
+        contracts: {7: selected},
+      );
+      final controller = EmployeeContractController(repository: repository);
+      addTearDown(controller.dispose);
+      await controller.load('1');
+      controller.startCreate();
+      controller.updateContractNo('DRAFT-X');
+
+      repository.nextListFailure = AppFailure.forbidden(message: '无权查看该员工的合同。');
+      await controller.load('2');
+
+      // 失权收束：列表、选中、草稿与凭据全部清空，人员基础页不受影响。
+      expect(controller.phase, AsyncPhase.denied);
+      expect(controller.history, isEmpty);
+      expect(controller.selectedContract, isNull);
+      expect(controller.draft.isBlank, isTrue);
+      expect(controller.selectedFile, isNull);
+      expect(controller.canSubmit, isFalse);
+    });
+
+    test('并发的合同选择只有最后一次落地', () async {
+      final first = contractFixture(contractId: 7, contractNo: 'HT-007');
+      final second = contractFixture(contractId: 8, contractNo: 'HT-008');
+      final repository = buildRepository(
+        firstPage: [first, second],
+        defaultContract: first,
+        contracts: {7: first, 8: second},
+        total: 2,
+      );
+      final controller = EmployeeContractController(repository: repository);
+      addTearDown(controller.dispose);
+      await controller.load('1');
+      expect(controller.selectedContractId, 7);
+      repository.loadGate = Completer<void>();
+
+      final firstSelect = controller.selectContract(7);
+      final secondSelect = controller.selectContract(8);
+      repository.loadGate?.complete();
+      await firstSelect;
+      await secondSelect;
+
+      expect(controller.selectedContractId, 8);
+      expect(controller.selectedContract?.contractNo, 'HT-008');
+      expect(controller.isLoadingSelected, isFalse);
     });
   });
 }

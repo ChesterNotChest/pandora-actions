@@ -1,4 +1,5 @@
 import 'package:chopper/chopper.dart';
+import 'package:http/http.dart' as http;
 
 import '../../../../core/errors/app_failure.dart';
 import '../../api/admin_api.dart';
@@ -7,14 +8,12 @@ import '../../api/admin_contract_api.dart';
 import '../employee_contract_models.dart';
 import '../employee_contract_repository.dart';
 
-/// 劳动合同的乐观适配器。
+/// 劳动合同的适配器：按 A 的 `feat/contract-a-backend` 实际契约消费响应。
 ///
-/// A 的生成客户端尚未进入 dev。这里先通过共享 [AdminApi] 的请求边界固化
-/// A 契约的路径、参数与失败形状；A 生成方法就绪后，只需把每个方法切到对应
-/// 的 `client.apiUsers...` 调用，不改变领域端口、控制器或页面。
-///
-/// 合同下载是二进制响应，第一版先约定 `data` 为字节数组的乐观接缝；A 生成
-/// 客户端接入时切到受控附件端点的真实字节读取，不拼公开 OSS 地址。
+/// 列表/详情/创建/停用/上传/提醒走共享 `AdminApi` 的 JSON envelope 边界；
+/// 附件端点直接返回 `application/pdf` 原始字节，经共享层 [AdminApi.fetchBinary]
+/// 读取，复用同一认证、超时与失败映射，不走 JSON 拆包。下载路径优先使用 A 在
+/// 合同 Item 中下发的 `downloadPath`，缺失时按 A 契约路径回退，不拼 OSS 地址。
 class BackendEmployeeContractRepository implements EmployeeContractRepository {
   BackendEmployeeContractRepository(this._context);
 
@@ -58,13 +57,25 @@ class BackendEmployeeContractRepository implements EmployeeContractRepository {
     if (bytes.isEmpty) {
       throw AppFailure.validation('请选择 PDF 文件。');
     }
+    // A 以 `@RequestPart("file") MultipartFile` 接收：文件 part 必须携带原始
+    // 文件名与 PDF 类型，不能发无名 part。
     final data = await _context.api.invoke(
       (client, authorization) => client.client.send<dynamic, dynamic>(
         Request(
           'POST',
           Uri.parse('/api/users/${_id(userId)}/employee-contract-uploads'),
           client.client.baseUrl,
-          parts: <PartValue>[PartValueFile<List<int>>('file', bytes)],
+          parts: <PartValue>[
+            PartValue<http.MultipartFile>(
+              'file',
+              http.MultipartFile.fromBytes(
+                'file',
+                bytes,
+                filename: fileName,
+                contentType: http.MediaType('application', 'pdf'),
+              ),
+            ),
+          ],
           multipart: true,
           headers: <String, String>{'Authorization': ?authorization},
         ),
@@ -100,16 +111,17 @@ class BackendEmployeeContractRepository implements EmployeeContractRepository {
   }
 
   @override
-  Future<EmployeeContract> disableContract({
+  Future<EmployeeContractDisableResult> disableContract({
     required String userId,
     required String contractId,
   }) async {
+    // A 的停用端点只返回 contractId/disabledAt；完整事实由控制器按同 id 重读。
     final data = await _request(
       'POST',
       '/api/users/${_id(userId)}/employee-contracts/'
           '${_id(contractId)}/disable',
     );
-    return EmployeeContract.fromJson(asJsonMap(data));
+    return EmployeeContractDisableResult.fromJson(asJsonMap(data));
   }
 
   @override
@@ -118,17 +130,13 @@ class BackendEmployeeContractRepository implements EmployeeContractRepository {
     required String contractId,
   }) async {
     final contract = await loadContract(userId: userId, contractId: contractId);
-    final data = await _request(
-      'GET',
-      '/api/users/${_id(userId)}/employee-contracts/'
-          '${_id(contractId)}/attachment',
-    );
-    final bytes = data is List<int>
-        ? List<int>.unmodifiable(data)
-        : List<int>.unmodifiable(asJsonList(data).cast<int>());
-    if (bytes.isEmpty) {
-      throw AppFailure.malformedResponse(message: '合同附件内容为空。');
-    }
+    // A 的附件端点返回 application/pdf 原始字节（不套 JSON envelope），
+    // 经共享 fetchBinary 读取；路径优先用服务端下发的受控 downloadPath。
+    final String path =
+        contract.downloadPath ??
+        '/api/users/${_id(userId)}/employee-contracts/'
+            '${_id(contractId)}/attachment';
+    final bytes = await _context.api.fetchBinary(path, label: '合同附件');
     return EmployeeContractAttachment(
       contractId: contract.contractId,
       fileName: contract.attachmentName,
