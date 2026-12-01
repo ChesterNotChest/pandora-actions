@@ -2,6 +2,8 @@ package com.pandora.server.tests.EmployeeContractTest;
 
 import com.pandora.server.requests.EmployeeContractDtos;
 import com.pandora.server.schema.Role;
+import com.pandora.server.schema.AuditAction;
+import com.pandora.server.services.AdminAuditLogModule.AdminAuditRecorder;
 import com.pandora.server.services.EmployeeContractModule.EmployeeContractAttachments;
 import com.pandora.server.services.EmployeeContractService;
 import com.pandora.server.services.RolePermissionModule.PermissionEvaluator.UserFact;
@@ -29,6 +31,7 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.when;
@@ -55,6 +58,8 @@ public class EmployeeContractMysqlTest {
 
     @MockitoBean
     EmployeeContractAttachments attachments;
+    @MockitoBean
+    AdminAuditRecorder audit;
 
     private void stubUpload(String key) {
         when(attachments.verify(anyString(), anyLong(), anyLong())).thenReturn(
@@ -180,26 +185,64 @@ public class EmployeeContractMysqlTest {
         UserFact admin = users.create(Role.ADMIN);
         long userId = admin.id();
 
-        // 最早一份覆盖今天且不重叠，作为"生效中"；其余 29 份历史随后停用。
-        stubUpload("emp-key-active");
-        EmployeeContractDtos.Item active = contracts.create(admin, userId,
-                fixed("ACTIVE", "2000-01-01", "2099-12-31", "r"));
+        // 先生成并停用 19 份历史（2010—2028，彼此不重叠），再创建覆盖今天、
+        // 排序落在最后页的生效合同；构造过程本身不触发期间互斥。
         LocalDate start = LocalDate.of(2010, 1, 1);
-        for (int i = 0; i < 29; i++) {
+        for (int i = 0; i < 19; i++) {
             stubUpload("emp-key-history-" + i);
             EmployeeContractDtos.Item history = contracts.create(admin, userId,
                     fixed("H" + i, start.plusYears(i).toString(),
                             start.plusYears(i).plusMonths(11).toString(), "r"));
             contracts.disable(admin, userId, history.contractId());
         }
+        stubUpload("emp-key-active");
+        EmployeeContractDtos.Item active = contracts.create(admin, userId,
+                fixed("ACTIVE", "2000-01-01", "2099-12-31", "r"));
 
         EmployeeContractDtos.Page firstPage = contracts.page(admin, userId, 0, 10);
-        assertEquals(30, firstPage.total());
+        assertEquals(20, firstPage.total());
         assertEquals(active.contractId(), (long) firstPage.defaultContractId());
         assertTrue(firstPage.items().stream()
                 .noneMatch(item -> item.contractId() == active.contractId()));
     }
 
+
+    @Test
+    @DisplayName("响应丢失后的同凭据重试")
+    void retrySameReceipt() {
+        UserFact admin = users.create(Role.ADMIN);
+        long userId = admin.id();
+        stubUpload("emp-key-idem");
+        EmployeeContractDtos.Item first = contracts.create(admin, userId,
+                fixed("IDEM", "2026-01-01", "2026-12-31", "r"));
+
+        EmployeeContractDtos.Item again = contracts.create(admin, userId,
+                fixed("IDEM", "2026-01-01", "2026-12-31", "r"));
+        assertEquals(first.contractId(), again.contractId());
+        assertEquals(1, jdbc.queryForObject(
+                "select count(*) from employee_contract where user_id=?", Integer.class, userId));
+
+        stubUpload("emp-key-idem");
+        assertThrows(BusinessException.class, () -> contracts.create(admin, userId,
+                fixed("CHANGED", "2026-01-01", "2026-12-31", "r")));
+        assertEquals(1, jdbc.queryForObject(
+                "select count(*) from employee_contract where user_id=?", Integer.class, userId));
+    }
+
+    @Test
+    @Transactional(propagation = Propagation.NOT_SUPPORTED)
+    @DisplayName("审计失败时创建回滚")
+    void auditFailureRollsBack() {
+        UserFact admin = users.create(Role.ADMIN);
+        long userId = admin.id();
+        stubUpload("emp-key-audit-fail");
+        org.mockito.Mockito.doThrow(new IllegalStateException("audit down"))
+                .when(audit).record(anyLong(), any(), any(), any(), any(), any(), any(), any());
+        assertThrows(IllegalStateException.class, () -> contracts.create(admin, userId,
+                fixed("AUDIT", "2026-01-01", "2026-12-31", "r")));
+        assertEquals(0, jdbc.queryForObject(
+                "select count(*) from employee_contract where user_id=?", Integer.class, userId));
+    }
 
     @Test
     @Transactional(propagation = Propagation.NOT_SUPPORTED)

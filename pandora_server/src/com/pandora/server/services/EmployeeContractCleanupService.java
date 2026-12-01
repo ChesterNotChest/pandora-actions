@@ -7,7 +7,10 @@ import com.pandora.server.services.UserModule.UserLifecycleLockPort;
 import com.pandora.server.services.shared.oss.OssStorage;
 import com.pandora.server.services.shared.oss.OssStorageProperties;
 import jakarta.annotation.PostConstruct;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.TransactionDefinition;
@@ -21,10 +24,10 @@ import java.util.regex.Pattern;
 /**
  * 未引用合同附件的定向清理。
  *
- * <p>只扫描本环境 {@code employee-contracts} 前缀；宽限期严格大于凭据有效期
- * 加 OSS 总预算。每个解析出的用户在独立新事务中持行锁，锁后确认真实用户与
- * 全部合同引用（含已停用）才删除；Key 形状不完整、无用户或读库失败跳过。
- * 游标在一次调用内推进，避免永远重扫第一页；不新增持久游标表。
+ * <p>沿用头像清理的 Spring 定时调度：每轮有界扫描，跨轮保留内存游标，
+ * 越过已引用历史页继续推进；末尾回到开头。每个解析出的用户独立新事务，
+ * 持行锁后确认真实用户和全部引用（含已停用）才删除。Key 形状不完整、
+ * 无用户、读库失败或删除失败保留对象，下一轮继续。
  */
 @Service
 public class EmployeeContractCleanupService {
@@ -39,6 +42,8 @@ public class EmployeeContractCleanupService {
     private static final Pattern OBJECT_NAME = Pattern.compile(
             "[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}\\.pdf");
 
+    private static final Logger log = LoggerFactory.getLogger(EmployeeContractCleanupService.class);
+
     private final OssStorage storage;
     private final EmployeeContractAttachments attachments;
     private final EmployeeContractRepository contracts;
@@ -48,6 +53,11 @@ public class EmployeeContractCleanupService {
     private final String keyPrefix;
     private final TransactionTemplate perUserTx;
     private final Duration receiptTtl;
+    private final int batchSize;
+    private final int maxPages;
+
+    /** 跨轮内存游标：仅本进程性能优化，不落库。 */
+    private String cursor;
 
     public EmployeeContractCleanupService(OssStorage storage,
                                           EmployeeContractAttachments attachments,
@@ -58,7 +68,11 @@ public class EmployeeContractCleanupService {
                                           OssStorageProperties properties,
                                           PlatformTransactionManager transactionManager,
                                           @Value("${pandora.employee-contract.upload-receipt-ttl:PT1H}")
-                                          Duration receiptTtl) {
+                                          Duration receiptTtl,
+                                          @Value("${pandora.employee-contract.cleanup.batch-size:100}")
+                                          int batchSize,
+                                          @Value("${pandora.employee-contract.cleanup.max-pages:5}")
+                                          int maxPages) {
         this.storage = storage;
         this.attachments = attachments;
         this.contracts = contracts;
@@ -67,6 +81,8 @@ public class EmployeeContractCleanupService {
         this.clock = clock;
         this.keyPrefix = properties.getKeyPrefix();
         this.receiptTtl = receiptTtl;
+        this.batchSize = Math.max(1, Math.min(batchSize, OssStorage.MAX_LIST_KEYS));
+        this.maxPages = Math.max(1, Math.min(maxPages, 100));
         this.perUserTx = new TransactionTemplate(transactionManager);
         this.perUserTx.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
     }
@@ -79,27 +95,36 @@ public class EmployeeContractCleanupService {
         }
     }
 
+    /** Spring 定时入口：单轮失败只记录日志，下一轮继续。 */
+    @Scheduled(fixedDelayString = "${pandora.employee-contract.cleanup-interval-ms:3600000}")
+    public void scheduled() {
+        try {
+            runOnce();
+        } catch (RuntimeException ex) {
+            log.warn("合同附件清理轮次失败 type={} message={}",
+                    ex.getClass().getSimpleName(), ex.getMessage());
+        }
+    }
+
     /**
-     * 推进扫描并删除确定的孤儿对象，返回删除数量。
-     *
-     * <p>单次调用最多检查 {@code 5 × limit} 个条目，保证有界；返回的游标在本次
-     * 调用内消费，不跨调用保存。
+     * 执行至多 {@code maxPages} 页；游标跨轮保留，扫描到末尾后重置为开头。
+     * 返回本轮删除数量。
      */
-    public int cleanupOnce(int limit) {
-        int bound = Math.max(1, Math.min(limit, 1000));
+    public int runOnce() {
         String prefix = (keyPrefix == null || keyPrefix.isBlank()
                 ? "employee-contracts" : keyPrefix + "/employee-contracts") + "/";
         Instant now = clock.instant();
         int deleted = 0;
-        int scanned = 0;
-        String cursor = null;
-        do {
-            OssStorage.Page page = storage.list(prefix, cursor, bound);
+        for (int pageNumber = 0; pageNumber < maxPages; pageNumber++) {
+            OssStorage.Page page;
+            try {
+                page = storage.list(prefix, cursor, batchSize);
+            } catch (RuntimeException ex) {
+                log.warn("合同附件清理读取失败 type={} message={}",
+                        ex.getClass().getSimpleName(), ex.getMessage());
+                return deleted;
+            }
             for (OssStorage.Entry entry : page.entries()) {
-                scanned++;
-                if (deleted >= bound || scanned > bound * 5) {
-                    return deleted;
-                }
                 Long userId = userIdOf(entry.key(), prefix);
                 if (userId == null) {
                     continue;
@@ -109,7 +134,7 @@ public class EmployeeContractCleanupService {
                     continue;
                 }
                 try {
-                    Boolean removed = perUserTx.execute(status -> tryDelete(userId, entry.key()));
+                    Boolean removed = perUserTx.execute(status -> deleteIfUnreferenced(userId, entry.key()));
                     if (Boolean.TRUE.equals(removed)) {
                         deleted++;
                     }
@@ -118,12 +143,16 @@ public class EmployeeContractCleanupService {
                 }
             }
             cursor = page.nextCursor();
-        } while (cursor != null && !cursor.isEmpty() && scanned <= bound * 5);
+            if (cursor == null || cursor.isEmpty()) {
+                cursor = null;
+                break;
+            }
+        }
         return deleted;
     }
 
-    /** 单用户新事务：锁后确认真实用户和全部引用，再删除。 */
-    private boolean tryDelete(long userId, String key) {
+    /** 单用户删除判定：由调用方持有该用户新事务与行锁。 */
+    public boolean deleteIfUnreferenced(long userId, String key) {
         userLocks.lock(userId);
         if (users.findById(userId).isEmpty()) {
             return false;
