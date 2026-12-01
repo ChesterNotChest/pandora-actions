@@ -4,7 +4,7 @@
 
 - PR：#110，`redesign-admin-personnel-workspace`。
 - 被审实现：`37b56c6890e2a5dd0f88411af14190599588cbb6`；本轮同步 `dev@67f949f5` 后的提交为 `afdb130c`。
-- 使用 `openspec-verify-change` 核对 proposal、design D1–D8、全部七份增量 SPEC、tasks、test-plan、生产接线及业务测试；任务记录为 23/23。
+- 使用 `openspec-verify-change` 核对 proposal、design D1–D8、全部六份增量 SPEC、tasks、test-plan、生产接线及业务测试；任务记录为 23/23。
 - 本轮修复的合并冲突仅为根 QUESTIONS 两边追加内容，保留双方原文并合计计数。未修改业务实现或规格。
 
 ## 结论
