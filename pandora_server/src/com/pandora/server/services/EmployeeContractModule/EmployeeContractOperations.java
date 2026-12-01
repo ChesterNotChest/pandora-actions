@@ -88,21 +88,12 @@ public class EmployeeContractOperations {
         validateRequest(request);
         EmployeeContractAttachments.Uploaded uploaded = attachments.verify(
                 request.uploadReceipt(), actor.id(), userId);
-        attachments.requireObjectMatches(uploaded);
 
         userLocks.lock(userId);
-        User user = users.findById(userId).orElseThrow(() -> BusinessException.notFound());
-        if (!user.isActive()) {
-            throw BusinessException.notFound();
-        }
-        List<EmployeeContract> active = contracts.findByUserIdAndDisabledAtIsNull(userId);
-        LocalDate startsOn = request.startsOn();
-        LocalDate endsOn = request.endsOn();
-        for (EmployeeContract existing : active) {
-            if (overlaps(existing.getStartsOn(), existing.getEndsOn(), startsOn, endsOn)) {
-                throw BusinessException.conflict();
-            }
-        }
+        users.findById(userId).orElseThrow(() -> BusinessException.notFound());
+        attachments.requireObjectMatches(uploaded);
+
+        // 同对象重试优先于期间互斥：已提交事实原样返回，改字段冲突。
         List<EmployeeContract> sameObject = contracts.findByAttachmentObjectKey(uploaded.objectKey());
         if (!sameObject.isEmpty()) {
             EmployeeContract first = sameObject.get(0);
@@ -110,6 +101,14 @@ public class EmployeeContractOperations {
                 return first;
             }
             throw BusinessException.conflict();
+        }
+
+        LocalDate startsOn = request.startsOn();
+        LocalDate endsOn = request.endsOn();
+        for (EmployeeContract existing : contracts.findByUserIdAndDisabledAtIsNull(userId)) {
+            if (overlaps(existing.getStartsOn(), existing.getEndsOn(), startsOn, endsOn)) {
+                throw BusinessException.conflict();
+            }
         }
         EmployeeContract contract = contracts.save(new EmployeeContract(userId, uploaded.objectKey(),
                 request.contractNo().trim(), request.termType(), request.signedOn(), startsOn, endsOn));
@@ -173,10 +172,7 @@ public class EmployeeContractOperations {
     }
 
     private void requireUser(long userId) {
-        User user = users.findById(userId).orElseThrow(() -> BusinessException.notFound());
-        if (!user.isActive()) {
-            throw BusinessException.notFound();
-        }
+        users.findById(userId).orElseThrow(() -> BusinessException.notFound());
     }
 
     private static void validateRequest(EmployeeContractDtos.CreateRequest request) {

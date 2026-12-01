@@ -16,6 +16,7 @@ import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.sql.Timestamp;
@@ -178,27 +179,63 @@ public class EmployeeContractMysqlTest {
     void defaultContractIsGlobal() {
         UserFact admin = users.create(Role.ADMIN);
         long userId = admin.id();
-        for (int i = 0; i < 25; i++) {
-            stubUpload("emp-key-p" + i);
-            LocalDate start = LocalDate.of(2020, 1, 1).plusMonths(i);
-            contracts.create(admin, userId, new EmployeeContractDtos.CreateRequest(
-                    "P" + i, "INDEFINITE", start, start, null, "r"));
-            // 每份无期限互相重叠，必须先停用上一份。
-            if (i > 0) {
-                final int index = i;
-                EmployeeContractDtos.Page page = contracts.page(admin, userId, 0, 100);
-                EmployeeContractDtos.Item latest = page.items().stream()
-                        .filter(item -> ("P" + (index - 1)).equals(item.contractNo()))
-                        .findFirst().orElseThrow();
-                contracts.disable(admin, userId, latest.contractId());
+
+        // 最早一份覆盖今天且不重叠，作为"生效中"；其余 29 份历史随后停用。
+        stubUpload("emp-key-active");
+        EmployeeContractDtos.Item active = contracts.create(admin, userId,
+                fixed("ACTIVE", "2000-01-01", "2099-12-31", "r"));
+        LocalDate start = LocalDate.of(2010, 1, 1);
+        for (int i = 0; i < 29; i++) {
+            stubUpload("emp-key-history-" + i);
+            EmployeeContractDtos.Item history = contracts.create(admin, userId,
+                    fixed("H" + i, start.plusYears(i).toString(),
+                            start.plusYears(i).plusMonths(11).toString(), "r"));
+            contracts.disable(admin, userId, history.contractId());
+        }
+
+        EmployeeContractDtos.Page firstPage = contracts.page(admin, userId, 0, 10);
+        assertEquals(30, firstPage.total());
+        assertEquals(active.contractId(), (long) firstPage.defaultContractId());
+        assertTrue(firstPage.items().stream()
+                .noneMatch(item -> item.contractId() == active.contractId()));
+    }
+
+
+    @Test
+    @Transactional(propagation = Propagation.NOT_SUPPORTED)
+    @DisplayName("并发新增和停用")
+    void concurrentCreate() throws Exception {
+        UserFact admin = users.create(Role.ADMIN);
+        long userId = admin.id();
+        java.util.concurrent.ExecutorService pool = java.util.concurrent.Executors.newFixedThreadPool(2);
+        java.util.concurrent.CountDownLatch start = new java.util.concurrent.CountDownLatch(1);
+        java.util.List<java.util.concurrent.Future<Boolean>> results = new java.util.ArrayList<>();
+        for (int i = 0; i < 2; i++) {
+            final int index = i;
+            results.add(pool.submit(() -> {
+                stubUpload("emp-key-concurrent-" + index);
+                start.await();
+                try {
+                    contracts.create(admin, userId, fixed("C" + index, "2026-01-01",
+                            "2026-12-31", "r" + index));
+                    return true;
+                } catch (com.pandora.server.services.shared.BusinessException conflict) {
+                    return false;
+                }
+            }));
+        }
+        start.countDown();
+        int success = 0;
+        for (var future : results) {
+            if (future.get(30, java.util.concurrent.TimeUnit.SECONDS)) {
+                success++;
             }
         }
-        EmployeeContractDtos.Page firstPage = contracts.page(admin, userId, 0, 20);
-        assertNotNull(firstPage.defaultContractId());
-        long defaultId = firstPage.defaultContractId();
-        assertNull(contracts.page(admin, userId, 0, 20).items().stream()
-                .filter(item -> item.contractId() == defaultId)
-                .findFirst().orElse(null));
+        pool.shutdownNow();
+        assertEquals(1, success);
+        assertEquals(1, jdbc.queryForObject(
+                "select count(*) from employee_contract where user_id=? and disabled_at is null",
+                Integer.class, userId));
     }
 
     @Test
