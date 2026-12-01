@@ -1,88 +1,80 @@
-# 实现审查
+# 实现二审
 
 ## 审查记录
 
 - PR：#111，`add-employee-contract-b-web`。
-- 实现提交：`4eca89717139eff7651bf8d5f3787ba89ed7bd0d`。
-- 依据：分配的 `add-employee-contract-b-web` 全部增量 SPEC、proposal、design、tasks、test-plan；实际入口、窗格、控制器、仓储适配及测试正文。接口对照 A 的实际 DTO、控制器和批准设计。
-- 本轮仅更新本审查记录；未修改实现、规格、任务勾选或测试，也未运行测试。
+- 首审实现：`4eca89717139eff7651bf8d5f3787ba89ed7bd0d`；本次修正：`8e74c119fd3234ca6d2f937f76c839d27c442263`；同步 `dev@67f949f5` 后为 `2548953a`。
+- 核对本 change 全部四项 Requirement、九个 Scenario、proposal、design D1–D5、tasks、test-plan，以及生产入口、状态控制、仓储适配、平台文件操作及业务测试；接口对照 A 的实际 DTO、附件端点和批准契约。
+- 本轮仅处理与 dev 的 QUESTIONS 合并冲突、更新审查记录，没有修改实现、SPEC、任务勾选或测试。
 
 ## 结论
 
 VERDICT: REQUEST_CHANGES
 
-本分支使用了分配的 SPEC，没有另外 propose。模型、控制器、分页和状态展示已开展，但下列真实入口、协议与交互缺口尚未符合规格。A 或人员双栏分支未合入时，可以按已批准契约准备桥接；桥接仍须消费真实合同，不能自行约定另一个响应形状。
+本次修正已解决多项首审问题，以下七项仍需按分配的 SPEC 完成。右栏使用 #110 的既有扩展接口；合同接口和生成客户端由 #108 提供。不另建人员页面、合同弹窗或另一套响应。
+
+## 首审修正核对
+
+- 无界高度已改为有限高度，原布局异常已修复；右栏接入见意见 1。
+- 默认 Web PDF 选择器已接线；multipart 已携带真实文件名和 PDF 类型。
+- 状态解析已使用 A 的 `PENDING`；停用已消费 `contractId/disabledAt`，随后加载该合同详情。
+- 下载已复用认证请求边界读取 PDF 字节，并按服务端规范名交给浏览器保存。
+- 创建及停用成功后复位忙碌状态；历史选择加入独立代数，加载期间禁用停用和下载。
+- 主合同读取、创建、停用和下载的失权分支已清理合同状态；上传和提醒的遗漏见意见 7。
+- 提交按钮已使用 `canSubmit`；提醒已接到人员行。过期恢复和提醒问题见意见 3–6。
+- 合同详情读取失败已有独立错误展示，任务勾选也已回退。
 
 ## 审查意见
 
-### 1. [P1] 生产入口给合同窗格无界高度，打开即产生布局错误
+### 1. [P1] 合同仍挂在旧员工详情弹窗，未接入规定的双栏工作区
 
-定位：[人员详情中的承载](https://github.com/ChesterNotChest/pandora-actions/blob/4eca89717139eff7651bf8d5f3787ba89ed7bd0d/pandora_actions/lib/admin/features/personnel/widgets/personnel_detail_dialog.dart#L320)、[合同窗格 Expanded](https://github.com/ChesterNotChest/pandora-actions/blob/4eca89717139eff7651bf8d5f3787ba89ed7bd0d/pandora_actions/lib/admin/features/personnel/widgets/employee_contract_pane.dart#L106)。
+定位：[弹窗及合同构造](https://github.com/ChesterNotChest/pandora-actions/blob/8e74c119fd3234ca6d2f937f76c839d27c442263/pandora_actions/lib/admin/features/personnel/widgets/personnel_detail_dialog.dart#L364)。
 
-生产入口将 `EmployeeContractPane` 放在仅限定宽度的 `SingleChildScrollView` 内，而窗格根 Column 包含纵向 Expanded，无法获得有限高度。独立测试给 pane 的有限空间没有覆盖这个生产组合。依照“劳动合同在员工右栏原位管理”和 design D1/D2，接入人员工作区的有界右栏、保留上下区域的滚动边界；不要以旧详情弹窗作为最终交付。
+生产入口仍为 `AlertDialog`，用宽 720、高 560 的弹窗展示合同。有限高度解决了布局异常，但没有实现左表常驻、右栏原位切换。依照 [劳动合同在员工右栏原位管理](https://github.com/ChesterNotChest/pandora-actions/blob/8e74c119fd3234ca6d2f937f76c839d27c442263/openspec/changes/add-employee-contract-b-web/specs/frontend--admin-personnel/spec.md#L5)、proposal 依赖说明及 design D1/D2，接入 #110 的 `contractsPaneBuilder` 和选中员工生命周期，保留搜索、筛选、排序、滚动和离开保护，清退合同对旧详情弹窗的依赖。
 
-### 2. [P1] 真实选择文件入口未接线，multipart 文件名也被丢弃
+### 2. [P2] 草稿离开缺少保存选项，取消前已切走新建模式
 
-定位：[生产 EmployeeContractPane 构建](https://github.com/ChesterNotChest/pandora-actions/blob/4eca89717139eff7651bf8d5f3787ba89ed7bd0d/pandora_actions/lib/admin/features/personnel/widgets/personnel_detail_dialog.dart#L325)、[_pickFile](https://github.com/ChesterNotChest/pandora-actions/blob/4eca89717139eff7651bf8d5f3787ba89ed7bd0d/pandora_actions/lib/admin/features/personnel/widgets/employee_contract_pane.dart#L592)、[上传适配](https://github.com/ChesterNotChest/pandora-actions/blob/4eca89717139eff7651bf8d5f3787ba89ed7bd0d/pandora_actions/lib/admin/features/personnel/api/backend_employee_contract_repository.dart#L67)。
+定位：[返回资料先改变模式](https://github.com/ChesterNotChest/pandora-actions/blob/8e74c119fd3234ca6d2f937f76c839d27c442263/pandora_actions/lib/admin/features/personnel/widgets/employee_contract_pane.dart#L147)、[离开确认](https://github.com/ChesterNotChest/pandora-actions/blob/8e74c119fd3234ca6d2f937f76c839d27c442263/pandora_actions/lib/admin/features/personnel/widgets/personnel_detail_dialog.dart#L147)。
 
-生产构建未传 `onPickPdf`，按钮点击后直接返回，用户无法开始上传。此外上传方法接收 `fileName` 却只发送 `PartValueFile<List<int>>`；当前 Chopper 对该类型构造的 MultipartFile 没有 filename，不能按 A 的 MultipartFile 文件字段正确接收。依照“完整表单与附件成功后提交”和 design D3，接入实际 Web 文件选择，并发送有文件名和正确类型的文件 part。测试应从生产入口选取文件并核对真实上传请求，而非直接调用 controller 冒充入口完成。
+按钮先执行 `backToDetail()` 再确认离开，取消时新建模式已变成列表；确认仅有放弃/取消，缺少保存；放弃只 `clearFile()`，编号、日期等草稿仍保留。依照 design D2“有新建草稿切人/返回前沿用人员改版的保存/放弃/取消确认”，复用 #110 的离开机制：先决策再切换，取消保留原表单，保存成功才离开，放弃清理该员工完整草稿及附件状态。
 
-### 3. [P1] 未生效状态没有消费 A 的 PENDING 字面量
+### 3. [P2] 凭据过期后缺少可达的提示与重传流程
 
-定位：[EmployeeContractStatus.tryParse](https://github.com/ChesterNotChest/pandora-actions/blob/4eca89717139eff7651bf8d5f3787ba89ed7bd0d/pandora_actions/lib/admin/features/personnel/employee_contract_models.dart#L87)；对照 [A 的状态定义](https://github.com/ChesterNotChest/pandora-actions/blob/455fba19adf2aeff534f36901d0871bf9fd87b0b/pandora_server/src/com/pandora/server/services/EmployeeContractModule/EmployeeContractStatus.java#L17)。
+定位：[提交门槛](https://github.com/ChesterNotChest/pandora-actions/blob/8e74c119fd3234ca6d2f937f76c839d27c442263/pandora_actions/lib/admin/features/personnel/employee_contract_controller.dart#L174)、[submit 内的过期分支](https://github.com/ChesterNotChest/pandora-actions/blob/8e74c119fd3234ca6d2f937f76c839d27c442263/pandora_actions/lib/admin/features/personnel/employee_contract_controller.dart#L451)、[附件状态及重传按钮](https://github.com/ChesterNotChest/pandora-actions/blob/8e74c119fd3234ca6d2f937f76c839d27c442263/pandora_actions/lib/admin/features/personnel/widgets/employee_contract_pane.dart#L453)。
 
-A 返回 `PENDING`，B 只接受 `PENDING_ACTIVATION/NOT_STARTED`。只要列表中有一份未生效合同，整页解析就会失败，跨页默认详情也一样失败。依照“默认合同跨页及规范文件名”、design D2 与 A 契约使用真实状态值；不要保留自行猜测的兼容值。适配测试应使用 A 的真实响应。
+过期后 `canSubmit=false`，界面仍显示“上传成功”；重传只在 failed 时出现，而切入 failed 的过期代码位于已被禁用按钮阻断的 `submit()`。后端先于本地时钟判定过期时，错误分支也保留 uploaded 和旧 receipt。依照 [并发冲突和凭据过期](https://github.com/ChesterNotChest/pandora-actions/blob/8e74c119fd3234ca6d2f937f76c839d27c442263/openspec/changes/add-employee-contract-b-web/specs/frontend--admin-personnel/spec.md#L29)及 design D3，明确提示过期，提供保留原文件和其他输入的重传；服务端过期拒绝进入相同流程，不继续使用旧 receipt。
 
-### 4. [P1] 停用已成功却按完整合同解析结果，前端会报告失败
+### 4. [P2] 提醒只取累计人员前 100 名，后续分页漏查
 
-定位：[disableContract](https://github.com/ChesterNotChest/pandora-actions/blob/4eca89717139eff7651bf8d5f3787ba89ed7bd0d/pandora_actions/lib/admin/features/personnel/api/backend_employee_contract_repository.dart#L103)；对照 [A 的 DisableResult](https://github.com/ChesterNotChest/pandora-actions/blob/455fba19adf2aeff534f36901d0871bf9fd87b0b/pandora_server/src/com/pandora/server/requests/EmployeeContractDtos.java#L69)。
+定位：[累计人员请求](https://github.com/ChesterNotChest/pandora-actions/blob/8e74c119fd3234ca6d2f937f76c839d27c442263/pandora_actions/lib/admin/pages/admin_personnel_page.dart#L198)、[截断前 100 个 id](https://github.com/ChesterNotChest/pandora-actions/blob/8e74c119fd3234ca6d2f937f76c839d27c442263/pandora_actions/lib/admin/features/personnel/employee_contract_controller.dart#L1044)。
 
-A 停用只返回 `contractId/disabledAt`，B 立即用完整 `EmployeeContract.fromJson` 读取必填 userId、编号、日期等。后端已不可逆停用，前端却抛解析错误并保持旧展示。依照“停用下载和列表到期提示 / 到期边界与停用刷新”及 design D4，正确消费停用结果，再按同一合同 id 刷新真实详情、历史及提醒。当前适配测试把停用响应伪造成完整合同，应改为真实载荷。
+页面传根人员和全部已加载人员，再 `take(batchSize)`。累计超过 100 名后，新页员工不进入请求，批次 key 还可能不变而跳过查询。依照 [批量提醒失败与分页更新](https://github.com/ChesterNotChest/pandora-actions/blob/8e74c119fd3234ca6d2f937f76c839d27c442263/openspec/changes/add-employee-contract-b-web/specs/frontend--admin-personnel/spec.md#L45)及 design D4，后续分页仅请求新一批去重 id，每批最多 100；按人员 id 保留已加载行所需结果，条件/会话变化时丢弃旧代数。
 
-### 5. [P1] 下载既按错误的 JSON 协议读取，也没有把文件交给浏览器
+### 5. [P2] 提醒请求失败没有界面提示和重试入口
 
-定位：[downloadAttachment](https://github.com/ChesterNotChest/pandora-actions/blob/4eca89717139eff7651bf8d5f3787ba89ed7bd0d/pandora_actions/lib/admin/features/personnel/api/backend_employee_contract_repository.dart#L116)、[_download](https://github.com/ChesterNotChest/pandora-actions/blob/4eca89717139eff7651bf8d5f3787ba89ed7bd0d/pandora_actions/lib/admin/features/personnel/widgets/employee_contract_pane.dart#L615)。
+定位：[仅重绘的提醒监听](https://github.com/ChesterNotChest/pandora-actions/blob/8e74c119fd3234ca6d2f937f76c839d27c442263/pandora_actions/lib/admin/pages/admin_personnel_page.dart#L183)、[仅记录错误的请求分支](https://github.com/ChesterNotChest/pandora-actions/blob/8e74c119fd3234ca6d2f937f76c839d27c442263/pandora_actions/lib/admin/features/personnel/employee_contract_controller.dart#L990)。
 
-A 附件端点返回 `application/pdf` 原始字节，B 通过 JSON envelope 请求读取 `data` 数组，和批准的下载合同不符；即使仓储返回了附件，按钮也丢弃返回值，只显示“附件已读取”，没有浏览器保存/下载动作。依照“下载按所选历史合同”“跨页默认与历史下载名”和 design D4，复用认证、超时和失败处理读取 PDF 字节，并以该合同的服务端规范名交给浏览器下载。不要要求 A 改成 JSON 数组或公开 OSS 地址。
+controller 提供 failure、errorMessage 和 retry，生产人员页却只读取 `reminderFor`，没有失败及重试控件。首次网络失败时，所有员工都呈现为没有到期提示。依照 [批量提醒失败与分页更新](https://github.com/ChesterNotChest/pandora-actions/blob/8e74c119fd3234ca6d2f937f76c839d27c442263/openspec/changes/add-employee-contract-b-web/specs/frontend--admin-personnel/spec.md#L45)及 design D4，独立显示“合同到期信息暂不可用”和重试，人员表保持可用，并在实际人员页验证这一入口。
 
-### 6. [P2] 创建或停用成功后忙碌状态永不复位
+### 6. [P2] 创建/停用后未可靠重查提醒，缓存也没有业务日刷新
 
-定位：[submit 成功路径](https://github.com/ChesterNotChest/pandora-actions/blob/4eca89717139eff7651bf8d5f3787ba89ed7bd0d/pandora_actions/lib/admin/features/personnel/employee_contract_controller.dart#L440)、[disableSelected 成功路径](https://github.com/ChesterNotChest/pandora-actions/blob/4eca89717139eff7651bf8d5f3787ba89ed7bd0d/pandora_actions/lib/admin/features/personnel/employee_contract_controller.dart#L496)。
+定位：[先刷新再失效](https://github.com/ChesterNotChest/pandora-actions/blob/8e74c119fd3234ca6d2f937f76c839d27c442263/pandora_actions/lib/admin/features/personnel/widgets/personnel_detail_dialog.dart#L392)、[页面回调](https://github.com/ChesterNotChest/pandora-actions/blob/8e74c119fd3234ca6d2f937f76c839d27c442263/pandora_actions/lib/admin/pages/admin_personnel_page.dart#L351)、[失效实现](https://github.com/ChesterNotChest/pandora-actions/blob/8e74c119fd3234ca6d2f937f76c839d27c442263/pandora_actions/lib/admin/features/personnel/employee_contract_controller.dart#L1035)。
 
-`_isSubmitting/_isDisabling` 只在失败或切员工时置回 false，成功路径始终保留 true。同一员工成功创建一份后无法再提交新合同；成功停用一份后，选择另一份仍无法停用。依照 design D3/D4 的创建、历史选择及停用流程，在当前请求结束时正确复位，同时保持重复点击防重；补足同一员工连续操作的断言。
+成功回调先刷新人员，再移除提醒、清 batchKey，随后没有查询。已返回的新提醒会被删除；在途旧请求又因未改变代数而能回写。同 key 成功后还会永久跳过，响应 `asOfDate` 没有参与缓存刷新，跨业务日可一直显示旧天数。依照 [到期边界与停用刷新](https://github.com/ChesterNotChest/pandora-actions/blob/8e74c119fd3234ca6d2f937f76c839d27c442263/openspec/changes/add-employee-contract-b-web/specs/frontend--admin-personnel/spec.md#L37)及 design D3/D4，写成功时作废旧批次并重新查询；按服务器业务日处理缓存有效性，不在客户端自行重算天数。
 
-### 7. [P1] 快速选择历史合同时会串用响应，加载期间还可能停用错记录
+### 7. [P2] 上传和提醒失权时仍保留旧合同及到期信息
 
-定位：[selectContract](https://github.com/ChesterNotChest/pandora-actions/blob/4eca89717139eff7651bf8d5f3787ba89ed7bd0d/pandora_actions/lib/admin/features/personnel/employee_contract_controller.dart#L245)、[停用按钮](https://github.com/ChesterNotChest/pandora-actions/blob/4eca89717139eff7651bf8d5f3787ba89ed7bd0d/pandora_actions/lib/admin/features/personnel/widgets/employee_contract_pane.dart#L251)。
+定位：[上传错误分支](https://github.com/ChesterNotChest/pandora-actions/blob/8e74c119fd3234ca6d2f937f76c839d27c442263/pandora_actions/lib/admin/features/personnel/employee_contract_controller.dart#L837)、[提醒错误分支](https://github.com/ChesterNotChest/pandora-actions/blob/8e74c119fd3234ca6d2f937f76c839d27c442263/pandora_actions/lib/admin/features/personnel/employee_contract_controller.dart#L1012)。
 
-选择 B 时先改 selectedContractId，却保留 A 的详情；按钮只检查 isDisabling，加载 B 期间点击停用会向 B 发请求，而上方仍展示 A。快速选择 B/C 的响应也只校验 userEpoch，先发请求的迟到响应可以覆盖后选记录。依照“下载按所选历史合同”和 design D2/D4，为历史选择核对当前请求及合同 id；详情与所选 id 不一致时停止相关写动作，迟到响应不得改变后选记录。
+上传 FORBIDDEN 只标附件失败，已加载合同和草稿仍在；提醒 FORBIDDEN 只存 failure，旧提醒仍展示。主合同 controller 的清理也未联动独立提醒 controller。依照 design D4“失权立即清合同内容和到期数据，保留人员基础页”和 [下载按所选历史合同](https://github.com/ChesterNotChest/pandora-actions/blob/8e74c119fd3234ca6d2f937f76c839d27c442263/openspec/changes/add-employee-contract-b-web/specs/frontend--admin-personnel/spec.md#L41)，统一收束各合同请求的失权响应，清两类状态并作废在途响应；普通网络失败仍保持可重试。
 
-### 8. [P2] 收到失权响应后仍保留合同敏感内容
+## 验证与任务记录
 
-定位：[列表失败路径](https://github.com/ChesterNotChest/pandora-actions/blob/4eca89717139eff7651bf8d5f3787ba89ed7bd0d/pandora_actions/lib/admin/features/personnel/employee_contract_controller.dart#L702)、[下载失败路径](https://github.com/ChesterNotChest/pandora-actions/blob/4eca89717139eff7651bf8d5f3787ba89ed7bd0d/pandora_actions/lib/admin/features/personnel/employee_contract_controller.dart#L549)。
+- `flutter test --no-pub test/admin/personnel test/api_admin/personnel`：220 项通过。
+- `flutter build web -t lib/main_admin.dart --no-pub --no-wasm-dry-run --no-web-resources-cdn --no-tree-shake-icons`：构建成功。
+- 上述修正补入既有人员页、窗格、控制器及适配测试的业务输入，不新增 SPEC 检查器。
+- tasks 仅勾选 2.1、3.3，其余保持待办。按原分工完成右栏、真实 A 客户端对接和 4.2 端到端验收，再核对勾选及 test-plan。
 
-读取、停用或下载收到 forbidden 后只保存 error，已有 page、selectedContract、草稿及凭据没有清除，页面仍继续展示原合同内容。design D4 明确要求失权立即清合同内容和到期数据、保留人员基础页。按共享 AppFailure 的授权失败类型收束合同状态和在途请求，避免把失权当普通可重试读取错误。
+## QUESTIONS
 
-### 9. [P2] 新建草稿返回或切人没有保存/放弃/取消确认
-
-定位：[返回资料](https://github.com/ChesterNotChest/pandora-actions/blob/4eca89717139eff7651bf8d5f3787ba89ed7bd0d/pandora_actions/lib/admin/features/personnel/widgets/employee_contract_pane.dart#L140)、[backToDetail](https://github.com/ChesterNotChest/pandora-actions/blob/4eca89717139eff7651bf8d5f3787ba89ed7bd0d/pandora_actions/lib/admin/features/personnel/employee_contract_controller.dart#L292)。
-
-当前直接退出或缓存草稿，没有使用已有人员离开确认；离开人员页面后控制器销毁，缓存也随之丢失。按 design D2 复用人员工作区的离开保护：切员工、返回资料及离页时处理保存/放弃/取消，并保留选中员工及左表条件。不要为合同另建一套页面或离开框架。
-
-### 10. [P2] 提交按钮未使用上传门槛，凭据过期也没有进入重传状态
-
-定位：[提交按钮](https://github.com/ChesterNotChest/pandora-actions/blob/4eca89717139eff7651bf8d5f3787ba89ed7bd0d/pandora_actions/lib/admin/features/personnel/widgets/employee_contract_pane.dart#L419)、[submit](https://github.com/ChesterNotChest/pandora-actions/blob/4eca89717139eff7651bf8d5f3787ba89ed7bd0d/pandora_actions/lib/admin/features/personnel/employee_contract_controller.dart#L423)。
-
-按钮只按 isSubmitting 禁用，尚未上传成功也可点击；controller 的 canSubmit 未被使用，expiresAt 没有参与任何提示或状态更新。后端因凭据过期拒绝时，文件仍保持 uploaded，继续点击会重复使用失效凭据。依照“完整表单与附件成功后提交 / 静态校验和上传门槛、并发冲突和凭据过期”及 design D3，明确上传成功与有效凭据的提交门槛，过期提示并提供同文件重传，保留其它输入；最终有效性仍由 A 验证。
-
-### 11. [P2] 批量到期提醒尚未接到人员列表
-
-定位：[仅定义的提醒控制器](https://github.com/ChesterNotChest/pandora-actions/blob/4eca89717139eff7651bf8d5f3787ba89ed7bd0d/pandora_actions/lib/admin/features/personnel/employee_contract_controller.dart#L824)、[任务 4.1–4.3](https://github.com/ChesterNotChest/pandora-actions/blob/4eca89717139eff7651bf8d5f3787ba89ed7bd0d/openspec/changes/add-employee-contract-b-web/tasks.md#L1)。
-
-虽然已有独立提醒控制器和测试，生产人员页没有实例化/调用它，也没有姓名下的提醒、独立失败重试及创建/停用后的失效接线。依照“停用下载和列表到期提示 / 批量提醒失败与分页更新、到期边界与停用刷新”以及 design D4，消费本批去重员工 id 一次查询并显示，使用服务端天数，条件/分页/会话切换丢弃旧响应。已保留未勾选的 4.1–4.3 应继续按真实接线与联调完成。
-
-## 任务记录与 QUESTIONS
-
-1.1、1.2 的右栏接入，1.3 的真实客户端适配，以及 2.2、2.3、3.1、3.2 的入口/状态/下载部分仍有上述缺口；先恢复相应未完成勾选，修复后按既有场景与真实断言重新确认。现有隔离窗格及假响应测试不足以覆盖这些生产入口差异，应补在现有业务测试中，不新增规格检查器。
-
-根 QUESTIONS 的文件选择和双栏承载两项属于既定实施与对接工作，不需要新的用户决策。按批准设计完成后删除已解决问题并同步计数，保留其余问题格式；不要继续用“等待插件选型/另一个分支”替代已明确的实现工作。
+本分支自己的两个旧问题已删除、计数归零；根 QUESTIONS 的客户 APP 一项继承自 dev，已由 #106/#109 解决。右栏接入、文件选择和合同对接都有既定 SPEC，无需另立产品决策。清退已完成问题时删除正文并同步计数，保留现有文件格式。
