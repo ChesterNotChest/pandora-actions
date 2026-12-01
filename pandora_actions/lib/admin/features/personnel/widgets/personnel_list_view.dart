@@ -34,6 +34,11 @@ class PersonnelListView extends StatelessWidget {
                   selected: person.id == selectedUserId,
                   onOpen: () => onOpenDetail(person),
                 ),
+          separatorBuilder: (context, index) =>
+              controller.paged.items[index].isRoot ||
+                  controller.paged.items[index + 1].isRoot
+              ? const SizedBox.shrink()
+              : Divider(height: 1, color: AppTheme.colors(context).hairline),
           footer: PaperListFooter(
             isLoading: controller.isLoadingNext,
             error: controller.nextPageErrorMessage,
@@ -69,6 +74,7 @@ class PersonnelRootSection extends StatelessWidget {
           Padding(
             padding: const EdgeInsets.only(right: 8),
             child: ActionChip(
+              backgroundColor: Theme.of(context).colorScheme.surface,
               label: Text('${root.name} · ${root.position.label}'),
               onPressed: () => unawaited(onOpenDetail(root)),
             ),

@@ -394,14 +394,19 @@ class _AdminPersonnelPageState extends State<AdminPersonnelPage>
                         onOpenDetail: _openDetail,
                       ),
                       _buildToolbar(context),
-                      PersonnelTableHeader(controller: _controller),
                       Expanded(
                         child: PullToRefresh(
                           onRefresh: _controller.refresh,
                           child: PaperCard(
                             outerBorder: true,
-                            padding: const EdgeInsets.all(8),
-                            child: _buildContent(context),
+                            padding: const EdgeInsets.fromLTRB(20, 16, 20, 8),
+                            child: Column(
+                              children: [
+                                PersonnelTableHeader(controller: _controller),
+                                const SizedBox(height: 8),
+                                Expanded(child: _buildContent(context)),
+                              ],
+                            ),
                           ),
                         ),
                       ),

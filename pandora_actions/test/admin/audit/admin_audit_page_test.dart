@@ -67,8 +67,7 @@ void main() {
     );
     await pumpAuditPage(tester, repository: repository);
 
-    expect(find.text('数据迁移'), findsWidgets);
-    expect(find.text('SYSTEM'), findsWidgets);
+    expect(find.text('数据迁移（SYSTEM）'), findsWidgets);
     expect(find.text('编辑人员'), findsNothing);
     expect(find.text('分配部门'), findsNothing);
   });
@@ -93,7 +92,7 @@ void main() {
     expect(find.text(AuditTexts.actorLabel), findsOneWidget);
     expect(find.byKey(AuditFilterBar.actionKey), findsOneWidget);
     expect(find.byKey(AuditFilterBar.targetTypeKey), findsOneWidget);
-    expect(find.text('管理员甲'), findsOneWidget);
+    expect(find.text('管理员甲（管理员）'), findsOneWidget);
     expect(find.text('重置人员密码'), findsOneWidget);
     expect(find.text('目标：人员 #42'), findsOneWidget);
 
@@ -202,7 +201,7 @@ void main() {
         .widgetList<PaperButton>(find.byType(PaperButton))
         .map((PaperButton button) => button.label)
         .toSet();
-    expect(buttonLabels, isNotEmpty);
+    expect(find.byKey(AuditFilterBar.applyKey), findsOneWidget);
     expect(
       buttonLabels.difference(allowed),
       isEmpty,
@@ -223,12 +222,15 @@ void main() {
     expect(find.text(AuditTexts.emptyMessage), findsOneWidget);
     expect(find.text(AuditTexts.deniedTitle), findsNothing);
     expect(find.text(AuditTexts.errorTitle), findsNothing);
-    expect(find.textContaining('共 0 条'), findsNothing);
+    expect(find.textContaining('共 0 条'), findsOneWidget);
     expect(find.byKey(const ValueKey<String>('audit-row-1')), findsNothing);
     // 空态下筛选仍可用，不显示占位记录。
     expect(find.byKey(AuditFilterBar.startDateKey), findsOneWidget);
     expect(find.byKey(AuditFilterBar.applyKey), findsOneWidget);
-    expect(find.byType(PaperButton).evaluate().length, greaterThan(0));
+    expect(
+      find.byKey(AuditFilterBar.applyKey).evaluate().length,
+      greaterThan(0),
+    );
   });
 
   testWidgets('failureKeepsFiltersAndShowsRetry', (WidgetTester tester) async {
@@ -257,7 +259,7 @@ void main() {
 
     expect(find.text(AuditTexts.errorTitle), findsOneWidget);
     expect(find.byKey(const ValueKey<String>('audit-row-1')), findsNothing);
-    final PaperTextField keyword = tester.widget<PaperTextField>(
+    final TextField keyword = tester.widget<TextField>(
       find.byKey(AuditFilterBar.keywordKey),
     );
     expect(keyword.controller?.text, '保留我');
@@ -325,23 +327,13 @@ void main() {
     expect(find.byIcon(Icons.task_alt), findsWidgets);
   });
 
-  testWidgets('pageSizeSelectorOffers20_50_100', (WidgetTester tester) async {
-    final FakeAdminAuditRepository repository = FakeAdminAuditRepository();
+  testWidgets('pageSizeAutomaticallyFitsViewport', (tester) async {
+    final repository = FakeAdminAuditRepository();
     await pumpAuditPage(tester, repository: repository);
-
-    final PaperDropdownField<int> selector = tester
-        .widget<PaperDropdownField<int>>(
-          find.byKey(AuditFilterBar.pageSizeKey),
-        );
-    expect(
-      selector.items.map((PaperDropdownItem<int> item) => item.value),
-      <int>[20, 50, 100],
-    );
-
-    selector.onChanged(50);
-    await tester.pumpAndSettle();
-    expect(repository.lastQuery.page, 0);
-    expect(repository.lastQuery.size, 50);
+    expect(repository.lastQuery.size, inInclusiveRange(1, 100));
+    expect(find.byKey(AuditFilterBar.pageSizeKey), findsOneWidget);
+    expect(find.byType(DropdownButtonFormField<int>), findsNothing);
+    expect(find.text('${repository.lastQuery.size}条/页'), findsOneWidget);
   });
 
   for (final double width in <double>[1600, 1280, 800, 600]) {
@@ -430,7 +422,7 @@ void main() {
       DateTime.utc(2026, 10, 25, 2, 15),
     );
     expect(find.text(AppDate.dateTime(wall)), findsOneWidget);
-    expect(find.text('管理员'), findsOneWidget);
+    expect(find.text('管理员甲（管理员）'), findsOneWidget);
   });
 
   testWidgets('narrowDesktopDarkThemeKeepsFiltersAndRowsReadable', (

@@ -262,6 +262,36 @@ class AuditController extends ChangeNotifier {
     await _load(page: 0);
   }
 
+  int get totalPages => total == null
+      ? 0
+      : ((total! + pageSize - 1) ~/ pageSize).clamp(1, 2147483647);
+
+  Future<bool> goToPage(int oneBased) async {
+    if (_disposed ||
+        _loading ||
+        !isReady ||
+        oneBased < 1 ||
+        oneBased > totalPages) {
+      return false;
+    }
+    if (oneBased - 1 != _page) {
+      await _load(page: oneBased - 1);
+    }
+    return true;
+  }
+
+  Future<void> fitPageSize(int size) async {
+    size = size.clamp(1, 100);
+    if (_disposed) return;
+    if (size == _pageSize) {
+      if (_phase == AuditPagePhase.idle) await loadInitial();
+      return;
+    }
+    final target = (_page * _pageSize) ~/ size;
+    _pageSize = size;
+    await _load(page: target);
+  }
+
   @override
   void dispose() {
     _disposed = true;

@@ -28,8 +28,26 @@
 
 - [x] 5.1 复用 preparation 状态门控整个管理外壳，完成前不构建导航；覆盖成功、失败重试和未知深链，完成后保留目标，运行 admin_workspace_gate_test。
 
+## 6. 用户 2026-12-01 标注图追加调整
+
+- [x] 6.1 按 frontend--admin-personnel / 人员面板留白与动作间距 / 根人员与双栏内容对齐 调整白色标签及卡内边距；回归人员、组织跳转及原位编辑测试，更新本机人员页供用户审核。
+- [x] 6.2 按 frontend--admin-home / 绿墙及范围展示尺寸 / 绿墙与范围在卡内展示 调整日格、范围卡与字号；运行 admin_home_page_test 和 journal_wall_test，保留桌面高度及窄屏可读性。
+- [x] 6.3 按 frontend--admin-operation-audit / 紧凑单行筛选和日志记录 / 筛选与日志行压缩展示 调整九项单行、姓名职位、目标触发标签及行高；运行 admin_audit_responsive_layout_test 和现有日志交互回归。
+- [x] 6.4 按 frontend--admin-organization / 组织分区底色标识 / 组织各分区可辨识 和 frontend--admin-shell / 紧凑管理页面标题 / 标题区域压缩 调整底色与标题区域；运行组织、外壳测试。
+- [x] 6.5 构建并更新本机验收前端，实际浏览器核对四页及窄屏、筛选和详情展开，交付原地址等待用户审核；按用户后续授权交付提交及推送。
+
+- [x] 6.6 按 frontend--admin-operation-audit / 紧凑单行筛选和日志记录 / 不同目标长度的触发标记列左对齐 调整目标和标记列布局；运行 triggerTagsShareColumnAcrossDifferentTargetLengths 和既有日志回归，更新本机页面，交付本机审核。
+
+- [x] 6.7 按本轮品牌与人员横线要求调整，回归外壳和人员交互并更新截图。
+- [x] 6.8 按 frontend--admin-operation-audit / 已知日志动作的中文映射 / 现有动作码完整映射，补齐映射并以 allBackendActionCodesHaveFrontendLabels 对照服务端枚举核实。
+- [x] 6.9 按 frontend--admin-operation-audit / 首屏分页与独立操作统计 的两个场景实施自适应size、准确总页数、跳转校验、独立统计及详情展示；运行 audit_viewport_paging_test 和日志回归，构建并更新本机页面，交付本机审核。
+
+- [x] 6.10 按 frontend--admin-home / 首页绿墙内容填充卡片 / 宽屏绿墙随卡片放大 及 frontend--admin-operation-audit / 放大操作统计汇总卡 / 汇总卡扩大并对齐 修改两处展示；运行首页、刷新、操作统计及首屏分页回归，更新本机页面供用户审核。
+
 ## Workflow follow-up
 
 - 实施完成后运行官方 verify，核对真实断言并维护主规格对应的 Anvil test-plan，再同步和归档；计划交付不勾选实施工作。
 - 界面分工提交实际截图供用户审核，审核通过后提交；按可审查阶段分批提交。
 - Requirement、Scenario、设计或测试映射需要变化时，先更新所属计划并重新独立审查，不弱化测试匹配实现。
+
+用户后续明确授权将当前本机审核版本提交、推送并更新 PR #110；本轮不修改 review.md，不执行 OpenSpec 归档，PR 继续保留 Draft 供后续容器审核。

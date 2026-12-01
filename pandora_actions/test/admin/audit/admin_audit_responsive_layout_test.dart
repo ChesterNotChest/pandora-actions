@@ -97,6 +97,11 @@ void main() {
   }
 
   Future<void> scrollListTo(WidgetTester tester, Finder target) async {
+    for (int i = 0; target.evaluate().isEmpty && i < 8; i++) {
+      await tester.ensureVisible(find.byKey(AdminAuditPage.nextPageKey));
+      await tester.tap(find.byKey(AdminAuditPage.nextPageKey));
+      await tester.pumpAndSettle();
+    }
     await tester.scrollUntilVisible(
       target,
       300,
@@ -107,10 +112,11 @@ void main() {
           )
           .first,
     );
+    await tester.ensureVisible(target);
     await tester.pumpAndSettle();
   }
 
-  testWidgets('桌面日志滚动时筛选区和外框保持位置', (tester) async {
+  testWidgets('桌面首屏可见分页并向下滚动查看独立统计', (tester) async {
     await pumpWithTextScale(
       tester,
       width: auditReferencePageWidth,
@@ -132,12 +138,12 @@ void main() {
       tester.state<ScrollableState>(scrollable).position.pixels,
       greaterThan(oldOffset),
     );
-    expect(tester.getTopLeft(filter), before);
+    expect(tester.getTopLeft(filter).dy, lessThan(before.dy));
     expect(tester.getTopLeft(list), listBefore);
     expectNoLayoutException(tester, '日志卡片内部滚动不应溢出');
   });
 
-  testWidgets('referencePageWidthKeepsSevenFiltersOnOneRow', (
+  testWidgets('referencePageWidthKeepsAllFiltersAndButtonsOnOneRow', (
     WidgetTester tester,
   ) async {
     await pumpWithTextScale(
@@ -166,6 +172,8 @@ void main() {
       AuditFilterBar.targetTypeKey,
       AuditFilterBar.resultKey,
       AuditFilterBar.pageSizeKey,
+      AuditFilterBar.resetKey,
+      AuditFilterBar.applyKey,
     ];
     for (final Key key in fields) {
       expect(find.byKey(key), findsOneWidget);
@@ -182,33 +190,19 @@ void main() {
       );
     }
 
-    // 宽度按最小宽度加权重分配：姓名最宽；日期相等且比动作宽；
-    // 动作 > 目标 > 结果 > 条数。
-    final double startWidth = tester.getSize(find.byKey(fields[0])).width;
-    final double endWidth = tester.getSize(find.byKey(fields[1])).width;
-    final double keywordWidth = tester.getSize(find.byKey(fields[2])).width;
-    final double actionWidth = tester.getSize(find.byKey(fields[3])).width;
-    final double targetWidth = tester.getSize(find.byKey(fields[4])).width;
-    final double resultWidth = tester.getSize(find.byKey(fields[5])).width;
-    final double pageSizeWidth = tester.getSize(find.byKey(fields[6])).width;
-    expect(startWidth, closeTo(endWidth, 0.5));
-    expect(keywordWidth, greaterThan(startWidth));
-    expect(startWidth, greaterThan(actionWidth));
-    expect(actionWidth, greaterThan(targetWidth));
-    expect(targetWidth, greaterThan(resultWidth));
-    expect(resultWidth, greaterThan(pageSizeWidth));
-
-    // 字段间距约 16，且整行不越出筛选卡片。
-    final Rect first = tester.getRect(find.byKey(fields[0]));
-    final Rect second = tester.getRect(find.byKey(fields[1]));
-    final Rect third = tester.getRect(find.byKey(fields[2]));
-    expect(second.left - first.right, closeTo(AppSpace.md, 0.5));
-    expect(third.left - second.right, closeTo(AppSpace.md, 0.5));
     final Rect bar = tester.getRect(find.byType(AuditFilterBar));
-    for (final Key key in fields) {
-      final Rect rect = tester.getRect(find.byKey(key));
+    expect(bar.height, lessThanOrEqualTo(56));
+    for (int i = 0; i < fields.length; i++) {
+      final rect = tester.getRect(find.byKey(fields[i]));
       expect(rect.left, greaterThanOrEqualTo(bar.left));
-      expect(rect.right, lessThanOrEqualTo(bar.right + 0.5));
+      expect(rect.right, lessThanOrEqualTo(bar.right));
+      expect(rect.height, lessThanOrEqualTo(34));
+      if (i > 0) {
+        expect(
+          rect.left,
+          greaterThan(tester.getRect(find.byKey(fields[i - 1])).right),
+        );
+      }
     }
 
     // 日期文字与清除/日历两个控件都完整落在日期字段内。
@@ -236,8 +230,83 @@ void main() {
       expect(tester.getRect(input).right, lessThanOrEqualTo(clearRect.left));
     }
 
+    final row = find.byKey(const ValueKey<String>('audit-row-1'));
+    final target = find.descendant(of: row, matching: find.text('目标：人员 #42'));
+    final trigger = find.byKey(const ValueKey<String>('audit-trigger-chip-1'));
+    expect(
+      find.descendant(of: row, matching: find.text('管理员甲（管理员）')),
+      findsOneWidget,
+    );
+    expect(
+      tester.getCenter(trigger).dy,
+      closeTo(tester.getCenter(target).dy, 1),
+    );
+    expect(
+      tester.getRect(trigger).left,
+      greaterThan(tester.getRect(target).right),
+    );
+    expect(tester.getSize(row).height, lessThanOrEqualTo(80));
+    for (final control in [
+      trigger,
+      find.descendant(
+        of: row,
+        matching: find.byKey(const ValueKey<String>('audit-result-success')),
+      ),
+      find.byKey(const ValueKey<String>('audit-detail-toggle-1')),
+    ]) {
+      expect(tester.getSize(control).height, lessThanOrEqualTo(28));
+    }
+
     expect(find.text(AuditTexts.countSummary(total: 6)), findsOneWidget);
     expect(find.text(AuditTexts.lastPageLabel), findsOneWidget);
+  });
+
+  testWidgets('triggerTagsShareColumnAcrossDifferentTargetLengths', (
+    tester,
+  ) async {
+    final entries = [
+      for (final id in ['1', '12345'])
+        AuditEntry(
+          id: id,
+          occurredAt: DateTime.utc(2026, 10, 25, 2, 15),
+          actorUserId: '7',
+          actorName: '管理员甲',
+          actorPosition: '管理员',
+          actionCode: AuditAction.ownPasswordChange.code,
+          targetTypeCode: AuditTargetType.user.code,
+          targetId: id,
+        ),
+    ];
+    for (final (width, scale) in [
+      (1284.0, 1.0),
+      (1050.0, 1.0),
+      (1284.0, 1.3),
+    ]) {
+      await pumpWithTextScale(
+        tester,
+        width: width,
+        textScale: scale,
+        repository: FakeAdminAuditRepository(
+          handler: (_) async => auditPageOf(entries),
+        ),
+      );
+      final first = tester.getRect(
+        find.byKey(const ValueKey<String>('audit-trigger-chip-1')),
+      );
+      final second = tester.getRect(
+        find.byKey(const ValueKey<String>('audit-trigger-chip-12345')),
+      );
+      expect(first.left, closeTo(second.left, 0.5));
+      for (final id in ['1', '12345']) {
+        final target = tester.getRect(find.text('目标：人员 #$id'));
+        final tag = tester.getRect(
+          find.byKey(ValueKey<String>('audit-trigger-chip-$id')),
+        );
+        expect(tag.left, greaterThan(target.right));
+        expect(tag.center.dy, closeTo(target.center.dy, 1));
+      }
+      expectNoLayoutException(tester, '标记列对齐且保留完整目标，不应有溢出');
+    }
   });
 
   testWidgets('1366ReferenceWidthKeepsPageSizeLabelReadable', (
@@ -255,16 +324,14 @@ void main() {
     expectNoLayoutException(tester, '1366×768 参考布局不应有溢出');
     final Finder pageSize = find.byKey(AuditFilterBar.pageSizeKey);
     expect(pageSize, findsOneWidget);
-    expect(
-      tester.getSize(pageSize).width,
-      greaterThanOrEqualTo(90),
-      reason: '“每页条数”标签与下拉箭头不得在 1366 宽被截断',
+    expect(find.byTooltip('每页条数自动适配窗口高度'), findsOneWidget);
+    final scroll = tester.widget<Scrollbar>(
+      find.descendant(
+        of: find.byType(AuditFilterBar),
+        matching: find.byType(Scrollbar),
+      ),
     );
-    final Finder label = find.descendant(
-      of: pageSize,
-      matching: find.text(AuditTexts.pageSizeLabel),
-    );
-    expect(label, findsOneWidget);
+    expect(scroll.thumbVisibility, isFalse);
   });
 
   testWidgets('compactDateClearAndCalendarActionsStayOperable', (
@@ -311,14 +378,14 @@ void main() {
     // 固定列随字号放大，但仍保留宽表；结果标签文字与图标保持完整。
     expect(find.text(AuditTexts.timeColumn), findsOneWidget);
     expect(find.text(AuditTexts.successLabel), findsWidgets);
-    expect(find.text(AuditTexts.failureLabel), findsOneWidget);
+    expect(find.text(AuditTexts.failureLabel), findsWidgets);
     expect(find.text('重置人员密码'), findsOneWidget);
     expect(find.byIcon(Icons.check_circle_outline), findsWidgets);
     expect(find.byIcon(Icons.error_outline), findsOneWidget);
     expectDateTextFullyVisible(tester);
   });
 
-  testWidgets('wideTableFallsBackToStackedCardsAtLargeText', (
+  testWidgets('wideTableUsesHorizontalScrollAtLargeText', (
     WidgetTester tester,
   ) async {
     await pumpWithTextScale(
@@ -329,21 +396,21 @@ void main() {
     );
 
     expectNoLayoutException(tester, '倍率较大时应改用堆叠卡片而不是压缩宽表');
-    expect(find.text(AuditTexts.timeColumn), findsNothing);
+    expect(find.text(AuditTexts.timeColumn), findsOneWidget);
     // 堆叠卡片不隐藏操作者、动作、目标与结果文字。
-    expect(find.text('管理员甲'), findsWidgets);
+    expect(find.text('管理员甲（管理员）'), findsWidgets);
     expect(find.text('重置人员密码'), findsWidgets);
     expect(find.text('目标：人员 #42'), findsWidgets);
     expect(find.text(AuditTexts.successLabel), findsWidgets);
     expect(find.text(AuditTexts.failureLabel), findsWidgets);
   });
 
-  testWidgets('narrowLargeTextFilterWrapsThenScrollsOnlyWhenNeeded', (
+  testWidgets('narrowLargeTextKeepsSingleRowAndScrollsToActions', (
     WidgetTester tester,
   ) async {
     for (final (double width, double textScale, bool expectsScroll)
         in <(double, double, bool)>[
-          (320, 1.3, false),
+          (320, 1.3, true),
           (320, 2.0, true),
           (240, 2.0, true),
         ]) {
@@ -386,10 +453,13 @@ void main() {
         );
         expect(scrollbar.thumbVisibility, isTrue);
         expect(scrollbar.thickness, 4, reason: '主题默认 0 厚度，这里必须给出可见提示');
+        await tester.ensureVisible(find.byKey(AuditFilterBar.applyKey));
+        await tester.pumpAndSettle();
         expect(
-          tester.getSize(find.byKey(AuditFilterBar.startDateKey)).width,
-          greaterThan(tester.getSize(fieldsScroll).width),
-          reason: '字段本身应保留完整日期所需宽度，由筛选区提供横向滚动',
+          tester
+              .getRect(fieldsScroll)
+              .contains(tester.getCenter(find.byKey(AuditFilterBar.applyKey))),
+          isTrue,
         );
       } else {
         expect(fieldsScroll, findsNothing, reason: '仍能单列放下时不应出现横向滚动');
@@ -427,7 +497,7 @@ void main() {
     await tester.tap(find.byKey(AdminAuditPage.nextPageKey));
     await tester.pumpAndSettle();
     expect(repository.lastQuery.page, 1);
-    expect(find.text(AuditTexts.pageLabel(1)), findsOneWidget);
+    expect(find.textContaining('第2页/共'), findsOneWidget);
   });
 
   testWidgets('detailStaysReadableAtNarrowLargeTextWithLongJsonKeys', (
@@ -517,6 +587,9 @@ void main() {
       reason: '参考宽度下 before/after 快照并排',
     );
     expect(tester.getTopLeft(before).dx, lessThan(tester.getTopLeft(after).dx));
+
+    await tester.tap(find.byTooltip('关闭详情'));
+    await tester.pumpAndSettle();
 
     await pumpWithTextScale(
       tester,

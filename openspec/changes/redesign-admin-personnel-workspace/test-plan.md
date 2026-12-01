@@ -210,3 +210,139 @@
   - [x] pandora_actions/test/admin/loading/admin_workspace_gate_test.dart::failureShowsRetryAndResumes
   - [x] pandora_actions/test/admin/loading/admin_workspace_gate_test.dart::unknownRouteHidesNavigationUntilReady
 - Assertion scope: 失败时栏目隐藏而重试可操作；重试完成后显示栏目；未知深链准备期间同样无栏目，完成后显示未找到并保留路径。
+
+## 用户 2026-12-01 追加视觉调整
+
+以下映射只覆盖机械布局及交互；四张标注图的留白、颜色与字号最终效果由用户本机审核。
+
+## frontend--admin-personnel
+
+### Requirement: 人员面板留白与动作间距
+
+#### Scenario: 根人员与双栏内容对齐
+- Test/check:
+  - [x] pandora_actions/test/admin/personnel/admin_personnel_responsive_test.dart::800×600、2 倍字号：搜索与筛选重排，不横向溢出
+  - [x] pandora_actions/test/admin/personnel/personnel_inline_edit_test.dart::切人前可取消或放弃草稿，右栏原位编辑
+- Assertion scope: 既有窄屏、放大字号和原位编辑交互回归覆盖可达性；不以这些断言宣称像素留白和色值已经用户认可。
+- Coverage note: 人员白色标签、卡内边距及按钮间距等待用户查看本机页面确认。
+
+## frontend--admin-home
+
+### Requirement: 绿墙及范围展示尺寸
+
+#### Scenario: 绿墙与范围在卡内展示
+- Test/check:
+  - [x] pandora_actions/test/admin/home/admin_home_page_test.dart::桌面首页绿墙填充剩余空间且页面不纵向滚动
+  - [x] pandora_actions/test/admin/home/admin_home_page_test.dart::窄屏放大字号仍可读且不溢出
+- Assertion scope: 桌面内容不溢出且卡片占据剩余空间，窄屏放大字号仍可读；具体视觉位置和字号由本机页面审核补足。
+- Coverage note: 网格及统计范围相对蓝框的视觉效果等待用户确认。
+
+## frontend--admin-operation-audit
+
+### Requirement: 紧凑单行筛选和日志记录
+
+#### Scenario: 筛选与日志行压缩展示
+- Test/check:
+  - [x] pandora_actions/test/admin/audit/admin_audit_responsive_layout_test.dart::referencePageWidthKeepsAllFiltersAndButtonsOnOneRow
+  - [x] pandora_actions/test/admin/audit/admin_audit_responsive_layout_test.dart::narrowLargeTextKeepsSingleRowAndScrollsToActions
+  - [x] pandora_actions/test/admin/audit/admin_audit_page_test.dart::failureKeepsFiltersAndShowsRetry
+  - [x] pandora_actions/test/admin/audit/admin_audit_page_test.dart::pageSizeAutomaticallyFitsViewport
+- Assertion scope: 九项同一行、容器与控件紧凑且互不重叠，日期文字完整；窄屏放大字号可横向滚动到按钮；失败保留条件，条数按窗口自动适配。
+- Coverage note: 宽表断言同时覆盖姓名括号展示、目标右侧触发标签同行，以及状态、详情和行高；最终视觉效果待用户本机审核。
+
+#### Scenario: 不同目标长度的触发标记列左对齐
+- Test/check:
+  - [x] pandora_actions/test/admin/audit/admin_audit_responsive_layout_test.dart::triggerTagsShareColumnAcrossDifferentTargetLengths
+- Assertion scope: 不同长度目标编号在两种桌面宽度及放大字级下，标记左边界一致，位于目标右侧且同行，无布局溢出。
+- Coverage note: 不新增框线通过实现差异及本机截图检查，视觉效果等待用户审核。
+
+## frontend--admin-organization
+
+### Requirement: 组织分区底色标识
+
+#### Scenario: 组织各分区可辨识
+- Test/check:
+  - [x] pandora_actions/test/admin/organization/organization_dense_tabs_test.dart::收起的部门目录接收普通成员并刷新真实快照
+- Assertion scope: 收起组织仍可拖入成员并刷新，底色修改不改变该交互。
+- Coverage note: 根人员、收起组织与用户池底色层次等待用户本机审核。
+
+## frontend--admin-shell
+
+### Requirement: 紧凑管理页面标题
+
+#### Scenario: 标题区域压缩
+- Test/check:
+  - [x] pandora_actions/test/admin/shell/admin_shell_layout_test.dart::工作区按视觉基线保留 24 边距并公布自身矩形
+  - [x] pandora_actions/test/admin/shell/admin_shell_layout_test.dart::文字放大后工作区仍可用且无溢出异常
+- Assertion scope: 内容上边距从旧基线压缩，保持工作区矩形约定及放大文字后的可用性。
+- Coverage note: 全部页面标题与下方内容的实际视觉效果等待用户本机审核。
+
+## frontend--admin-operation-audit
+
+### Requirement: 首屏分页与独立操作统计
+
+#### Scenario: 首屏可见页脚与统计入口
+- Test/check:
+  - [x] pandora_actions/test/admin/audit/audit_viewport_paging_test.dart::firstScreenPagerAndStatsHeadingAt1284.0
+  - [x] pandora_actions/test/admin/audit/audit_viewport_paging_test.dart::firstScreenPagerAndStatsHeadingAt1050.0
+  - [x] pandora_actions/test/admin/audit/audit_viewport_paging_test.dart::firstScreenPagerAndStatsHeadingAt320.0
+  - [x] pandora_actions/test/admin/audit/audit_viewport_paging_test.dart::viewportResizeAndJumpPreserveAppliedConditions
+- Assertion scope: 首屏按钮和统计标题在视口内，实际行数等于请求size，条目内部无纵向Scrollable，页数按431条与size计算；窗口容量变化保留筛选与逻辑位置。
+- Coverage note: 独立圆角卡及右侧按钮边界、间距等待用户本机视觉审核。
+
+#### Scenario: 输入页码跳转并验证范围
+- Test/check:
+  - [x] pandora_actions/test/admin/audit/audit_viewport_paging_test.dart::pageJumpValidatesRangeAndUsesServerPaging
+  - [x] pandora_actions/test/admin/audit/audit_viewport_paging_test.dart::viewportResizeAndJumpPreserveAppliedConditions
+- Assertion scope: 0、越界、小数、文本不请求并提示；合法输入跳到服务端指定页，保留已应用条件并显示正确页码。
+
+### Requirement: 已知日志动作的中文映射
+
+#### Scenario: 现有动作码完整映射
+- Test/check:
+  - [x] pandora_actions/test/admin/audit/audit_viewport_paging_test.dart::allBackendActionCodesHaveFrontendLabels
+- Assertion scope: 读取现有服务端动作枚举，对每个动作断言存在前端中文标签，人员复职显示复职人员。
+
+## frontend--admin-personnel
+
+### Requirement: 人员条目横向分隔
+
+#### Scenario: 相邻人员条目分隔
+- Test/check:
+  - [x] pandora_actions/test/admin/personnel/personnel_inline_edit_test.dart::键盘 Enter 与空格选择人员行
+- Assertion scope: 人员条目补分隔线后原键盘选择仍可用。
+- Coverage note: 细横线的视觉效果由本机人员页截图及用户审核确认。
+
+## frontend--admin-shell
+
+### Requirement: 管理端品牌首字母大写
+
+#### Scenario: 品牌字样展示
+- Test/check:
+  - [x] pandora_actions/test/admin/shell/admin_shell_layout_test.dart::七条业务路由都渲染在同一个外壳里
+- Assertion scope: 各业务路由实际构建的外壳均包含首字母大写的 Pandora 品牌文字。
+- Coverage note: 本机脚本及截图作为交付验收辅助，不代替用户最终视觉审核。
+
+## frontend--admin-home
+
+### Requirement: 首页绿墙内容填充卡片
+
+#### Scenario: 宽屏绿墙随卡片放大
+- Test/check:
+  - [x] pandora_actions/test/admin/home/admin_home_page_test.dart::桌面首页绿墙填充剩余空间且页面不纵向滚动
+  - [x] pandora_actions/test/admin/home/admin_home_page_test.dart::窄屏放大字号仍可读且不溢出
+  - [x] pandora_actions/test/admin/ui_audit/home_refresh_intrinsic_test.dart::刷新中保留旧值、显示刷新反馈且等高布局不崩溃
+- Assertion scope: 桌面固定高度、窄屏和放大字号不溢出，刷新旧数据可用且无布局异常。
+- Coverage note: 卡内填充、放大尺寸及留白由本机截图和用户审核确认。
+
+## frontend--admin-operation-audit
+
+### Requirement: 放大操作统计汇总卡
+
+#### Scenario: 汇总卡扩大并对齐
+- Test/check:
+  - [x] pandora_actions/test/admin/audit/admin_audit_stats_test.dart::renders52WeeksWithMonthAndWeekdayLabels
+  - [x] pandora_actions/test/admin/audit/admin_audit_stats_test.dart::wallTotalsAre52WeekAndSeparateFromListTotal
+  - [x] pandora_actions/test/admin/audit/admin_audit_stats_test.dart::narrowWebScrollsWallWithoutShrinkingCells
+- Assertion scope: 放大汇总后52周格子、准确数值和窄屏可达性保留。
+- Coverage note: 蓝色卡宽高、顶部对齐和字号由本机截图及用户审核确认。

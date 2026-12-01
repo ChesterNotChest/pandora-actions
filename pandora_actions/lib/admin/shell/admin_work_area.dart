@@ -13,7 +13,7 @@ class AdminWorkArea extends StatefulWidget {
   });
 
   /// 管理端工作区边距基线。
-  static const EdgeInsets defaultPadding = EdgeInsets.fromLTRB(48, 40, 36, 24);
+  static const EdgeInsets defaultPadding = EdgeInsets.fromLTRB(48, 24, 36, 24);
 
   final Widget child;
 

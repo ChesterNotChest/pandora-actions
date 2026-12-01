@@ -58,7 +58,19 @@ class FakeAdminAuditRepository implements AdminAuditRepository {
   Future<AuditPage> fetch(AuditQuery query) {
     queries.add(query);
     final Future<AuditPage> Function(AuditQuery)? route = handler;
-    if (route != null) return route(query);
+    if (route != null) {
+      return route(query).then((result) {
+        if (result.items.length <= query.size) return result;
+        final start = query.page * query.size;
+        return AuditPage(
+          items: result.items.skip(start).take(query.size).toList(),
+          page: query.page,
+          size: query.size,
+          total: result.total,
+          last: start + query.size >= result.total,
+        );
+      });
+    }
     return Future<AuditPage>.value(
       AuditPage(
         items: const <AuditEntry>[],

@@ -328,17 +328,30 @@ class PersonnelDetailPaneState extends State<PersonnelDetailPane> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Padding(
-              padding: const EdgeInsets.all(12),
+              padding: const EdgeInsets.fromLTRB(20, 20, 20, 12),
               child: Text(person?.name ?? '人员资料', style: text.section),
             ),
             SingleChildScrollView(
               scrollDirection: Axis.horizontal,
-              child: Row(children: _buildActions(context, controller, person)),
+              padding: const EdgeInsets.symmetric(horizontal: 20),
+              child: Row(
+                children: [
+                  for (final action in _buildActions(
+                    context,
+                    controller,
+                    person,
+                  ))
+                    Padding(
+                      padding: const EdgeInsets.only(right: 12),
+                      child: action,
+                    ),
+                ],
+              ),
             ),
-            const Divider(),
+            const Divider(height: 24),
             Expanded(
               child: SingleChildScrollView(
-                padding: const EdgeInsets.all(12),
+                padding: const EdgeInsets.fromLTRB(20, 4, 20, 20),
                 child: _form == null
                     ? _buildBody(context, controller, person)
                     : AnimatedBuilder(

@@ -480,7 +480,7 @@ class _BoardState extends State<OrganizationAssignmentBoard> {
     constraints: const BoxConstraints(minHeight: 32),
     margin: const EdgeInsets.only(bottom: 2),
     decoration: BoxDecoration(
-      color: opened ? Theme.of(context).colorScheme.surfaceContainerLow : null,
+      color: Theme.of(context).colorScheme.surfaceContainerLow,
       borderRadius: BorderRadius.circular(4),
     ),
     child: Row(
@@ -710,12 +710,24 @@ class _BoardState extends State<OrganizationAssignmentBoard> {
         Text(controller.initialContextNotice!),
       if (controller.selectionNotice != null) Text(controller.selectionNotice!),
       if (roots.isNotEmpty) ...[
-        Text('创始人和管理员', style: Theme.of(context).textTheme.labelSmall),
-        const SizedBox(height: 4),
-        Wrap(
-          spacing: 4,
-          runSpacing: 4,
-          children: [for (final p in roots) person(p, readOnly: true)],
+        Container(
+          padding: const EdgeInsets.all(10),
+          decoration: BoxDecoration(
+            color: Theme.of(context).colorScheme.surfaceContainerLow,
+            borderRadius: BorderRadius.circular(10),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text('创始人和管理员', style: Theme.of(context).textTheme.labelSmall),
+              const SizedBox(height: 4),
+              Wrap(
+                spacing: 4,
+                runSpacing: 4,
+                children: [for (final p in roots) person(p, readOnly: true)],
+              ),
+            ],
+          ),
         ),
         const SizedBox(height: 10),
       ],
@@ -756,7 +768,12 @@ class _BoardState extends State<OrganizationAssignmentBoard> {
           color: active
               ? Theme.of(context).colorScheme.primaryContainer
                     .withValues(alpha: .3)
-              : null,
+              : Theme.of(context).brightness == Brightness.light
+              ? const Color(0xFFD6E9F8)
+              : Color.alphaBlend(
+                  Theme.of(context).colorScheme.primary.withValues(alpha: .12),
+                  Theme.of(context).colorScheme.surfaceContainerLow,
+                ),
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,

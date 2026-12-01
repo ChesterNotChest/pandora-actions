@@ -36,18 +36,18 @@ class JournalWallCard extends StatelessWidget {
 
     return PaperCard(
       outerBorder: true,
-      padding: const EdgeInsets.all(12),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: <Widget>[
-          Text(HomeMetricId.journalWall.label, style: text.section),
-          const SizedBox(height: AppSpace.xs),
-          Text(basisNote, style: text.dense),
-          const SizedBox(height: AppSpace.sm),
-          AsyncRegion(
+      padding: const EdgeInsets.all(20),
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final fill =
+              constraints.hasBoundedHeight && constraints.maxWidth >= 900;
+          final wall = state.isReady
+              ? _WallBody(data: state.requireValue, weeks: weeks)
+              : null;
+          final region = AsyncRegion(
             phase: _phaseOf(state.phase),
             minHeight: 200,
-            padding: const EdgeInsets.symmetric(vertical: AppSpace.sm),
+            padding: const EdgeInsets.symmetric(vertical: 2),
             loadingLabel: '正在读取${HomeMetricId.journalWall.label}',
             errorTitle: '暂不可用',
             errorMessage: state.failure?.message,
@@ -56,11 +56,32 @@ class JournalWallCard extends StatelessWidget {
             deniedMessage: state.failure?.message,
             isRefreshing: isRefreshing && state.isReady,
             refreshSemanticsLabel: '重新读取',
-            child: state.isReady
-                ? _WallBody(data: state.requireValue, weeks: weeks)
-                : null,
-          ),
-        ],
+            child: wall == null
+                ? null
+                : fill
+                ? SizedBox.expand(
+                    child: FittedBox(
+                      fit: BoxFit.contain,
+                      alignment: Alignment.topCenter,
+                      child: SizedBox(width: 960, child: wall),
+                    ),
+                  )
+                : wall,
+          );
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(
+                HomeMetricId.journalWall.label,
+                style: text.section.copyWith(fontSize: 22),
+              ),
+              const SizedBox(height: AppSpace.xs),
+              Text(basisNote, style: text.dense.copyWith(fontSize: 16)),
+              const SizedBox(height: AppSpace.sm),
+              if (fill) Expanded(child: region) else region,
+            ],
+          );
+        },
       ),
     );
   }
@@ -91,8 +112,9 @@ class _WallBody extends StatelessWidget {
     final JournalWallScale scale = JournalWallScale(data.maxCount);
 
     final range = Container(
-      width: 236,
-      padding: const EdgeInsets.all(24),
+      width: 320,
+      padding: const EdgeInsets.all(28),
+      constraints: const BoxConstraints(minHeight: 252),
       decoration: BoxDecoration(
         color: AppTheme.colors(context).mint,
         borderRadius: BorderRadius.circular(20),
@@ -100,14 +122,14 @@ class _WallBody extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
-          Text('统计范围', style: text.dense),
+          Text('统计范围', style: text.body.copyWith(fontSize: 16)),
           const SizedBox(height: 16),
           Text(
             '${AppDate.dayShort(data.displayStart)}\n— ${AppDate.dayShort(data.displayEnd)}',
-            style: text.section,
+            style: text.section.copyWith(fontSize: 22, height: 1.5),
           ),
           const SizedBox(height: 20),
-          Text('最近 $weeks 周，含今天', style: text.dense),
+          Text('最近 $weeks 周，含今天', style: text.body.copyWith(fontSize: 16)),
         ],
       ),
     );
@@ -115,7 +137,7 @@ class _WallBody extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: <Widget>[
         const Divider(),
-        const SizedBox(height: 8),
+        const SizedBox(height: 4),
         LayoutBuilder(
           builder: (context, constraints) {
             final grid = JournalWallGrid(data: data, scale: scale);
@@ -128,14 +150,17 @@ class _WallBody extends StatelessWidget {
             return Row(
               crossAxisAlignment: CrossAxisAlignment.center,
               children: <Widget>[
-                Expanded(child: grid),
-                const SizedBox(width: 28),
-                range,
+                Expanded(flex: 3, child: grid),
+                const SizedBox(width: 32),
+                Expanded(
+                  flex: 2,
+                  child: Align(alignment: Alignment.center, child: range),
+                ),
               ],
             );
           },
         ),
-        const SizedBox(height: 8),
+        const SizedBox(height: 4),
         if (scale.isEmptyWindow) Text('这段时间没有保存日志。', style: text.dense),
         const JournalWallLegend(),
       ],
