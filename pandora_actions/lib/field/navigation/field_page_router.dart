@@ -5,12 +5,43 @@ import 'package:pandora_actions/field/navigation/field_page_dependencies.dart';
 import 'package:pandora_actions/field/navigation/field_page_slots.dart';
 import 'package:pandora_actions/field/navigation/field_routes.dart';
 
+import '../features/customer/customer_repository.dart';
+import '../features/customer/customer_route_pages.dart';
+
 /// 把「当前路由位置」映射到具体页面。
 ///
 /// 拆出来是为了可测：`FieldPageRouter.resolve` 是纯函数，不需要 `GoRouter`
 /// 实例就能断言每个路径命中哪个页面、未知位置不会被猜成某个页面。
 class FieldPageRouter {
   const FieldPageRouter._();
+
+  static Widget? resolveCustomer({
+    required String location,
+    required CustomerRepository? repository,
+    required bool isFounder,
+  }) {
+    final path = Uri.tryParse(location)?.path;
+    if (path == FieldRoutes.customers) {
+      return repository == null
+          ? const CustomerUnavailablePage()
+          : CustomerDirectoryRoute(
+              repository: repository,
+              isFounder: isFounder,
+            );
+    }
+    if (path == null || !path.startsWith('${FieldRoutes.customers}/')) {
+      return null;
+    }
+    final id = int.tryParse(_segmentAfter(path, FieldRoutes.customers) ?? '');
+    if (repository == null || id == null || id <= 0) {
+      return const CustomerUnavailablePage();
+    }
+    return CustomerDetailRoute(
+      repository: repository,
+      customerId: id,
+      isFounder: isFounder,
+    );
+  }
 
   /// 依位置构建当前页面。
   ///

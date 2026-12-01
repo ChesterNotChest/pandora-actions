@@ -9,6 +9,8 @@ import 'package:pandora_actions/shared/people_lookup/people_lookup_api_repositor
 
 import '../features/ai/ai_analysis_repository.dart';
 import '../features/ai/api/ai_analysis_api_repository.dart';
+import '../features/customer/api/customer_api_repository.dart';
+import '../features/customer/customer_repository.dart';
 import '../features/calendar/api/calendar_api_repository.dart';
 import '../features/calendar/calendar_repository.dart';
 import '../features/daily_plans/daily_plans_repository.dart';
@@ -46,6 +48,7 @@ class FieldDataSources {
     required this.homeRepository,
     this.taskOverviewRepository,
     this.notificationRepository,
+    this.customerRepository,
     required this.calendarRepository,
     this.dailyPlansRepository = const UnavailableDailyPlansRepository(),
     this.holidayCalendarStore,
@@ -66,6 +69,7 @@ class FieldDataSources {
 
   final TaskOverviewRepository? taskOverviewRepository;
   final NotificationRepository? notificationRepository;
+  final CustomerRepository? customerRepository;
   final FieldHomeRepository homeRepository;
   final FieldCalendarRepository calendarRepository;
   final DailyPlansRepository dailyPlansRepository;
@@ -122,6 +126,7 @@ class FieldDataSources {
     return FieldDataSources(
       taskOverviewRepository: TaskOverviewApiRepository(api, businessTime),
       notificationRepository: NotificationApiRepository(api),
+      customerRepository: CustomerApiRepository(api),
       homeRepository: HomeApiRepository(api, time: businessTime),
       calendarRepository: CalendarApiRepository(api, time: businessTime),
       dailyPlansRepository: DailyPlansApiRepository(api, time: businessTime),
