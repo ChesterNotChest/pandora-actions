@@ -73,3 +73,33 @@ id 仅在成功后加入已查询集合，没有在途集合或批次合并。�
 ## QUESTIONS 清退
 
 本分工两个 Q 已清除。本轮删除根 QUESTIONS 的 `feat/add-customer-b-app-1`：正文已说明 #106 合入、员工端已接生成客户端，#109 也已合入 dev，等待依据已过时。客户 App 数量 1→0、合计 1→0，其余行和原有格式保持。
+
+## 三审整改落实记录
+
+先完整重读增量 SPEC 四项 Requirement、九个 Scenario 与 design D1–D5、tasks、test-plan，再按业务流程统一整改（提交 b2d07fe0）。
+
+### 逐项整改
+
+1. 停用确认：`admin_personnel_page.dart` 实装 `_confirmDisableContract`（约 :469）并经 `_buildContractsPane` 传入窗格 `onDisableSelected`（:457），窗格 `_onDisable` 先调回调（`employee_contract_pane.dart` :719），取消即不发起请求；确认弹窗文案明示“停用后不可恢复，合同与附件保留。”，keys 为 `contracts-disable-cancel`/`contracts-disable-confirm`。页面测试“实际人员页停用先显示不可恢复确认，取消不请求”覆盖取消与确认两条路径。
+2. 保存并离开刷新：窗格新增 `_submitWithRefresh`（`employee_contract_pane.dart` :707），`_submit` 与 `_confirmLeaveIfNeeded` 的 save 分支共用，创建成功且仍挂载后 `await widget.onCreated?.call()`；页面 `_confirmContractsLeave` 的 save 分支在提交成功后按当前员工重查提醒。页面测试三条入口（返回资料、切员工、路由离开）均断言“创建成功后重查该员工提醒”，窗格测试断言失败留草稿、成功经 onCreated 刷新。
+3. 业务日与批次：提醒控制器（`employee_contract_controller.dart` :1045 起）引入 `_inflightIds`/`_batchSeq`/`_activeBatch`，同批在途去重、旧批（batch != active）响应与失败整体丢弃；`_absorb` 返回 dayChanged，旧业务日响应整体丢弃不回退，dayChanged 且有可见行时作废缓存并自动重查可见行补齐新日期；成功 id 才入已查集合，失败释放可重试。提醒测试新增在途去重、旧批失败不覆盖、业务日倒序不回退、verify 探针、翻页跨日自动补齐、失权回调幂等六例。
+4. 失权双向联动：合同控制器新增幂等 `revokeContent()`（:924），页面 `_revokeContractsFromReminder`（`admin_personnel_page.dart` :286）经提醒控制器 `onRevoked`（:298）触发并置防循环标志，`_handleContractControllerChanged` 在该标志期间跳过回传。页面测试“提醒请求失权联动清除已打开合同与草稿”覆盖。
+5. 迟到隔离：与第 3 项同一批次机制覆盖；每 chunk 独立异常隔离，失败不影响其他 chunk 与后续批次。
+6. 正式客户端：A 分支生成客户端仍无 EmployeeContract 符号（`pandora_actions/lib/core/api/generated/openapi.swagger.dart` 计 0；openapi.json 的 contract 命中为客户域 contractNo/ContractsGroup），1.3/4.2 维持未勾并阻塞于 A 导出；已在 #108 评论同步（issuecomment-7316666756）。附件下载走 `fetchBinary` 二进制通道不依赖生成客户端导出。
+
+### 整体 SPEC 核对
+
+- 四项 Requirement、九个 Scenario 均有对应真实入口测试：右栏原位切换与权限空失败（页面/窗格测试）、表单静态校验与上传门槛（form 测试）、上传替换迟到与凭据过期冲突（pane/controller 测试）、到期边界停用刷新与所选历史下载（pane/页面测试）、批量提醒失败分页与跨页默认下载名（提醒/适配测试）。
+- 测试替身核对：fake 仓库改为按调用序脚本（`remindersGatesByCall`/`remindersByCall`/`reminderFailuresByCall`）并按请求 ids 过滤返回项，响应形态与 A 正式合同一致；未用人工直接调用控制器补齐生产页面遗漏的刷新或确认。
+- 适配新增端到端用例：真实 `BackendEmployeeContractRepository` + MockBackend 走通选人→上传→409 同 receipt 重试→创建→下载→停用→提醒→切人草稿，断言七组接口路径、multipart 文件名/授权与请求体。
+
+### 本轮验证
+
+- `flutter test test/admin/personnel test/api_admin/personnel`：271 项全部通过。
+- `flutter test test/admin test/api_admin`：892 通过、9 失败，失败全部集中在 `test/admin/ui_audit/web_final_audit_render_test.dart`；已在该测试于基线 120861a6 上复跑确认同样失败，属 #110 双栏改版遗留的既有失败，与本轮改动无关（本分支无 CI 记录可查）。
+- `dart analyze`：仅剩 #110 遗留 2 条 info（`fake_personnel_repository.dart` curly_braces），未新增。
+- `dart format`：本轮文件已格式化（含两个文件的 import 空行顺带整理）。
+
+### tasks 勾选
+
+按“逐项核对真实断言及任务勾选”：1.1、1.2、2.2、2.3、3.1、3.2、4.1、4.3 已真实完成并勾选；1.3、4.2 因 A 尚未导出劳动合同 openapi/生成客户端维持未勾（阻塞依据见第 6 项），导出到位后替换六处 JSON 端点并补生成客户端替身断言即可闭环。test-plan 保持原状，核对结论在 PR 回复中逐条给出。
