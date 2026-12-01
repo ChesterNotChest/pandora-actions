@@ -14,7 +14,12 @@ import '../audit_texts.dart';
 /// 代际丢弃旧响应，页面不靠禁用输入来避免竞态。除页大小切换外，修改筛选都
 /// 必须显式“应用筛选”，不变成选择即查。
 class AuditFilterBar extends StatefulWidget {
-  const AuditFilterBar({super.key, required this.controller});
+  const AuditFilterBar({
+    super.key,
+    required this.controller,
+    this.autoPageSize = false,
+  });
+  final bool autoPageSize;
 
   static const Key startDateKey = ValueKey<String>('audit-start-date');
   static const Key endDateKey = ValueKey<String>('audit-end-date');
@@ -47,7 +52,7 @@ class _AuditFilterBarState extends State<AuditFilterBar> {
     text: widget.controller.draftKeyword,
   );
 
-  /// 极窄工作区下筛选字段的横向滚动位置；宽屏不使用该控制器。
+  /// 单行筛选字段的横向滚动位置；宽屏完整展示，窄屏保持可访问。
   final ScrollController _fieldsScroll = ScrollController();
 
   AuditController get _controller => widget.controller;
@@ -114,19 +119,19 @@ class _AuditFilterBarState extends State<AuditFilterBar> {
           calendarKey: AuditFilterBar.endDateCalendarKey,
         );
       case 2:
-        return PaperTextField(
+        return TextField(
           key: AuditFilterBar.keywordKey,
           controller: _keyword,
-          label: AuditTexts.actorLabel,
-          hintText: AuditTexts.actorHint,
+          style: AppTheme.text(context).dense.copyWith(fontSize: 13),
+          decoration: const InputDecoration(hintText: AuditTexts.actorLabel),
           textInputAction: TextInputAction.search,
           onChanged: _controller.setKeyword,
-          onFieldSubmitted: (_) {
+          onSubmitted: (_) {
             unawaited(_controller.applyFilters());
           },
         );
       case 3:
-        return PaperDropdownField<String>(
+        return _AuditDropdown<String>(
           key: AuditFilterBar.actionKey,
           label: AuditTexts.actionLabel,
           value: _controller.draftAction?.code ?? '',
@@ -150,7 +155,7 @@ class _AuditFilterBarState extends State<AuditFilterBar> {
           },
         );
       case 4:
-        return PaperDropdownField<String>(
+        return _AuditDropdown<String>(
           key: AuditFilterBar.targetTypeKey,
           label: AuditTexts.targetTypeLabel,
           value: _controller.draftTargetType?.code ?? '',
@@ -171,7 +176,7 @@ class _AuditFilterBarState extends State<AuditFilterBar> {
           },
         );
       case 5:
-        return PaperDropdownField<String>(
+        return _AuditDropdown<String>(
           key: AuditFilterBar.resultKey,
           label: AuditTexts.resultFilterLabel,
           value: _controller.draftResult.name,
@@ -187,7 +192,19 @@ class _AuditFilterBarState extends State<AuditFilterBar> {
           },
         );
       case 6:
-        return PaperDropdownField<int>(
+        if (widget.autoPageSize) {
+          return Tooltip(
+            key: AuditFilterBar.pageSizeKey,
+            message: '每页条数自动适配窗口高度',
+            child: Center(
+              child: Text(
+                '${_controller.pageSize}条/页',
+                style: AppTheme.text(context).dense.copyWith(fontSize: 12),
+              ),
+            ),
+          );
+        }
+        return _AuditDropdown<int>(
           key: AuditFilterBar.pageSizeKey,
           label: AuditTexts.pageSizeLabel,
           value: _controller.pageSize,
@@ -207,163 +224,162 @@ class _AuditFilterBarState extends State<AuditFilterBar> {
 
   @override
   Widget build(BuildContext context) {
+    final scale = MediaQuery.textScalerOf(context).scale(1).clamp(1.0, 2.0);
+    final decoration = Theme.of(context).inputDecorationTheme.copyWith(
+      isDense: true,
+      filled: true,
+      fillColor: Theme.of(context).colorScheme.surface,
+      contentPadding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+      border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
+    );
     return PaperCard(
       outerBorder: true,
       color: AppTheme.colors(context).isAdminLight
           ? const Color(0xFFE8F3FF)
           : null,
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: <Widget>[
-          LayoutBuilder(
-            builder: (BuildContext context, BoxConstraints constraints) {
-              final double width = constraints.maxWidth;
-              final TextScaler scaler = MediaQuery.textScalerOf(context);
-              final double textScale =
-                  (scaler.scale(AppDims.denseSize) / AppDims.denseSize).clamp(
-                    1.0,
-                    2.0,
-                  );
-              const double gap = AppSpace.md;
-              const double epsilon = 0.5;
-              // 参考图的七字段同一行：日期约 170、姓名 200、动作 160、
-              // 目标 150、结果 110、条数 96，间距约 16。这里以生产字体下
-              // 各字段真正放得下内容的最小宽度为下限，再把多余宽度按权重
-              // 分给更需要横向空间的文本/下拉字段。条数 96 是「每页条数」
-              // 标签 + 下拉箭头在 1366 宽的真实浏览器里不再被截断的下限。
-              final List<double> minWidths = <double>[
-                170,
-                170,
-                170,
-                130,
-                120,
-                95,
-                96,
-              ].map((double base) => base * textScale).toList(growable: false);
-              const List<double> weights = <double>[
-                0.3,
-                0.3,
-                1.3,
-                0.9,
-                0.85,
-                0.65,
-                0.35,
-              ];
-              final double totalMin = minWidths.fold(
-                0,
-                (double sum, double value) => sum + value,
-              );
-              final double availableForFields = width - gap * 6;
-              if (availableForFields + epsilon >= totalMin) {
-                final double extra = availableForFields - totalMin;
-                final double totalWeight = weights.fold(
-                  0,
-                  (double sum, double value) => sum + value,
-                );
-                final List<double> widths = <double>[
-                  for (int index = 0; index < minWidths.length; index++)
-                    minWidths[index] + extra * weights[index] / totalWeight,
-                ];
-                return Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: <Widget>[
-                    for (
-                      int index = 0;
-                      index < widths.length;
-                      index++
-                    ) ...<Widget>[
-                      if (index > 0) const SizedBox(width: gap),
-                      SizedBox(width: widths[index], child: _buildField(index)),
-                    ],
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+      child: Theme(
+        data: Theme.of(context).copyWith(inputDecorationTheme: decoration),
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            final base = <double>[140, 140, 128, 128, 104, 72, 64, 56, 64];
+            final minimum =
+                base.fold<double>(0, (sum, value) => sum + value * scale) +
+                8 * 8;
+            final width = constraints.maxWidth < minimum
+                ? minimum
+                : constraints.maxWidth;
+            final extra = (width - minimum) / 7;
+            final row = SizedBox(
+              width: width,
+              child: Row(
+                children: [
+                  for (int i = 0; i < 9; i++) ...[
+                    if (i > 0) const SizedBox(width: 8),
+                    SizedBox(
+                      width: base[i] * scale + (i < 7 ? extra : 0),
+                      height: 32 * scale,
+                      child: i < 7
+                          ? _buildField(i)
+                          : OutlinedButton(
+                              key: i == 7
+                                  ? AuditFilterBar.resetKey
+                                  : AuditFilterBar.applyKey,
+                              style: OutlinedButton.styleFrom(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 6,
+                                ),
+                                minimumSize: Size.zero,
+                                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                                backgroundColor: Theme.of(context)
+                                    .colorScheme
+                                    .surface,
+                                textStyle: AppTheme.text(context).dense
+                                    .copyWith(fontSize: 13),
+                              ),
+                              onPressed: () => unawaited(
+                                i == 7
+                                    ? _controller.resetFilters()
+                                    : _controller.applyFilters(),
+                              ),
+                              child: Text(
+                                i == 7
+                                    ? AuditTexts.resetLabel
+                                    : AuditTexts.applyLabel,
+                              ),
+                            ),
+                    ),
                   ],
-                );
-              }
-
-              // 放不下同一行时按“日期字段仍能完整显示”的最多列数换行；
-              // 连一列的最小日期宽度都不够时，才启用可发现的横向滚动。
-              final double minDateWidth = minWidths.first;
-              final bool needsScroll = width + epsilon < minDateWidth;
-              final double layoutWidth = needsScroll ? minDateWidth : width;
-              int columns = minWidths.length;
-              while (columns > 1 &&
-                  (layoutWidth - gap * (columns - 1)) / columns + epsilon <
-                      minDateWidth) {
-                columns -= 1;
-              }
-              final double fieldWidth =
-                  (layoutWidth - gap * (columns - 1)) / columns;
-              final Widget fields = SizedBox(
-                width: layoutWidth,
-                child: Wrap(
-                  spacing: gap,
-                  runSpacing: gap,
-                  children: <Widget>[
-                    for (int index = 0; index < minWidths.length; index++)
-                      SizedBox(width: fieldWidth, child: _buildField(index)),
-                  ],
-                ),
-              );
-              if (!needsScroll) return fields;
-              // 可见的横向滚动条提示还有未显示的日期/图标，鼠标、触控板与
-              // 键盘均可横向移动到完整字段。
-              return Scrollbar(
-                controller: _fieldsScroll,
-                thumbVisibility: true,
-                scrollbarOrientation: ScrollbarOrientation.bottom,
-                // 主题把全局滚动条厚度设为 0；筛选区单独需要可见提示。
-                thickness: 4,
-                radius: const Radius.circular(2),
-                child: SingleChildScrollView(
+                ],
+              ),
+            );
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Scrollbar(
                   controller: _fieldsScroll,
-                  scrollDirection: Axis.horizontal,
-                  padding: const EdgeInsets.only(bottom: AppSpace.sm),
-                  child: fields,
+                  thumbVisibility: width > constraints.maxWidth,
+                  scrollbarOrientation: ScrollbarOrientation.bottom,
+                  thickness: 4,
+                  child: SingleChildScrollView(
+                    controller: _fieldsScroll,
+                    scrollDirection: Axis.horizontal,
+                    child: row,
+                  ),
                 ),
-              );
-            },
-          ),
-          const SizedBox(height: AppSpace.xxs),
-          Wrap(
-            spacing: AppSpace.sm,
-            runSpacing: AppSpace.xs,
-            alignment: WrapAlignment.end,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            children: <Widget>[
-              PaperButton(
-                key: AuditFilterBar.resetKey,
-                height: 36,
-                label: AuditTexts.resetLabel,
-                variant: PaperButtonVariant.secondary,
-                onPressed: () {
-                  unawaited(_controller.resetFilters());
-                },
-                semanticHint: '恢复最近七个业务日的筛选条件',
-              ),
-              PaperButton(
-                key: AuditFilterBar.applyKey,
-                height: 36,
-                label: AuditTexts.applyLabel,
-                icon: PaperGlyph.filter,
-                variant: PaperButtonVariant.primary,
-                onPressed: () {
-                  unawaited(_controller.applyFilters());
-                },
-                semanticHint: '按当前筛选条件读取系统日志',
-              ),
-            ],
-          ),
-        ],
+                for (final error in [
+                  _controller.startDateError,
+                  _controller.endDateError,
+                ])
+                  if (error != null)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 6),
+                      child: Text(
+                        error,
+                        style: TextStyle(
+                          color: Theme.of(context).colorScheme.error,
+                        ),
+                      ),
+                    ),
+              ],
+            );
+          },
+        ),
       ),
     );
   }
 }
 
+class _AuditDropdown<T> extends StatelessWidget {
+  const _AuditDropdown({
+    super.key,
+    required this.label,
+    required this.value,
+    required this.items,
+    required this.onChanged,
+  });
+  final String label;
+  final T? value;
+  final List<PaperDropdownItem<T>> items;
+  final ValueChanged<T?> onChanged;
+  @override
+  Widget build(BuildContext context) => Tooltip(
+    message: label,
+    child: Semantics(
+      label: label,
+      child: DropdownButtonFormField<T>(
+        key: ValueKey(value),
+        initialValue: value,
+        isDense: true,
+        isExpanded: true,
+        iconSize: 16,
+        style: AppTheme.text(context).dense.copyWith(fontSize: 13),
+        decoration: InputDecoration(hintText: label),
+        items: [
+          for (final item in items)
+            DropdownMenuItem(
+              value: item.value,
+              enabled: item.enabled,
+              child: Text(
+                item.label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: AppTheme.text(context).dense.copyWith(fontSize: 13),
+              ),
+            ),
+        ],
+        onChanged: onChanged,
+      ),
+    ),
+  );
+}
+
 /// 系统日志筛选区专用的紧凑日期字段。
 ///
-/// 参考布局把两个日期字段压到约 170 宽；通用 [PaperOptionalDateField] 的
+/// 参考布局把两个日期字段压到约 140 宽；通用 [PaperOptionalDateField] 的
 /// 默认内边距和 48 宽图标按钮会把完整日期挤出输入区。本控件保留同样的
-/// 只读日期选择、清除与日历动作，但使用 28 宽的紧凑动作和更小的内边距。
+/// 只读日期选择、清除与日历动作，但使用 22 宽的紧凑动作和更小的内边距。
 class _AuditDateField extends StatefulWidget {
   const _AuditDateField({
     super.key,
@@ -445,26 +461,25 @@ class _AuditDateFieldState extends State<_AuditDateField> {
     final bool hasValue = widget.date != null;
     return Semantics(
       button: true,
+      label: widget.label,
       child: TextFormField(
         controller: _controller,
         readOnly: true,
         showCursor: false,
         enableInteractiveSelection: false,
         keyboardType: TextInputType.none,
-        style: text.body,
+        style: text.dense.copyWith(fontSize: 13),
         cursorColor: colors.ink,
         onTap: () => unawaited(_openPicker()),
         decoration: InputDecoration(
-          labelText: widget.label,
-          hintText: widget.placeholder,
-          errorText: widget.errorText,
+          hintText: widget.label,
           errorMaxLines: 3,
           isDense: true,
           contentPadding: const EdgeInsets.fromLTRB(
             AppSpace.sm,
-            AppSpace.md,
+            6,
             AppSpace.xxs,
-            AppSpace.md,
+            6,
           ),
           suffixIconConstraints: const BoxConstraints(
             minWidth: 0,
@@ -515,8 +530,8 @@ class _CompactDateAction extends StatelessWidget {
       tooltip: tooltip,
       onPressed: onPressed,
       style: IconButton.styleFrom(
-        fixedSize: const Size(28, 36),
-        minimumSize: const Size(28, 36),
+        fixedSize: const Size(22, 24),
+        minimumSize: const Size(22, 24),
         padding: EdgeInsets.zero,
         tapTargetSize: MaterialTapTargetSize.shrinkWrap,
         visualDensity: VisualDensity.compact,

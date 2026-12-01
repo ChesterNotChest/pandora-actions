@@ -17,6 +17,7 @@
 | 管理端组织与人员（moyi-feat-fronted-admin） | 0 |
 | 任务 C 组织事实归属与依赖接线（moyi-phase-one-C） | 0 |
 | 分工A 身份归位（refactor-service-a-identity） | 0 |
+| 人员工作区（redesign-admin-personnel-workspace） | 0 |
 | 客户 App（feat/add-customer-b-app） | 1 |
 | 合计 | 1 |
 

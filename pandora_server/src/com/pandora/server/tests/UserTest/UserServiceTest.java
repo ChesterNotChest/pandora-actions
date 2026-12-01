@@ -25,6 +25,7 @@ import com.pandora.server.services.shared.BusinessException;
 import com.pandora.server.services.RolePermissionModule.PermissionEvaluator.UserFact;
 import com.pandora.server.services.PermissionService;
 import com.pandora.server.services.UserService;
+import com.pandora.server.services.UserModule.UserOperations;
 import ch.qos.logback.classic.Logger;
 import ch.qos.logback.classic.spi.ILoggingEvent;
 import ch.qos.logback.core.read.ListAppender;
@@ -76,7 +77,7 @@ public class UserServiceTest {
 
     @BeforeEach
     void setUp() {
-        userService = new UserService(repository,
+        var operations = new UserOperations(repository,
                 TestPermissions.forUsers(repository),
                 revokedUserIds::add,
                 affiliationFacts,
@@ -85,6 +86,8 @@ public class UserServiceTest {
                 TestOrganizationPersonnel.service(repository, revokedUserIds::add, ignored -> {
                 }, departureRelations),
                 TestBusinessDate.configured());
+        operations.setTableQuery(repository.tableQuery());
+        userService = new UserService(operations);
     }
 
     private User givenUser(String username, Position position) {

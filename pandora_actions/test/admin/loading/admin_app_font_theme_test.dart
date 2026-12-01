@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pandora_actions/admin/admin_app.dart';
 import 'package:pandora_actions/admin/features/personnel/personnel_models.dart';
+import 'package:pandora_actions/admin/features/personnel/widgets/personnel_detail_pane.dart';
 import 'package:pandora_actions/admin/loading/admin_font_manifest_bootstrap.dart';
 import 'package:pandora_actions/admin/loading/admin_web_font_registry.dart';
 import 'package:pandora_actions/admin/pages/admin_personnel_page.dart';
@@ -11,7 +12,6 @@ import 'package:pandora_actions/admin/shell/admin_login_gate.dart';
 import 'package:pandora_actions/admin/shell/admin_page_bindings.dart';
 import 'package:pandora_actions/admin/shell/admin_session.dart';
 import 'package:pandora_actions/core/theme/app_theme.dart';
-import 'package:pandora_actions/core/ui/paper_button.dart';
 
 import '../personnel/support/fake_personnel_repository.dart';
 import '../shell/support/admin_shell_test_support.dart';
@@ -143,14 +143,6 @@ void _expectNoAdminFallback(ThemeData theme) {
   }
 }
 
-void _expectTextFallback(Text widget, List<String> families, String reason) {
-  expect(
-    widget.style?.fontFamilyFallback,
-    families,
-    reason: '$reason must keep the ordered manifest fallback',
-  );
-}
-
 void main() {
   testWidgets('adminThemeAppliesManifestFallbackToEveryTextStyle', (
     tester,
@@ -254,47 +246,26 @@ void main() {
       );
     }
 
-    // 实际人员列表的页头说明、表头与行内按钮都通过 AppTheme.text 取字级。
-    _expectTextFallback(
-      tester.widget<Text>(find.text('共 1 名人员')),
-      _families,
-      'personnel page dense subtitle',
-    );
-    _expectTextFallback(
-      tester.widget<Text>(find.text('姓名')),
-      _families,
-      'personnel table nav header',
-    );
-    _expectTextFallback(
-      tester.widget<Text>(find.text('㐀测试')),
-      _families,
-      'personnel row body name',
-    );
-    final openButton = find.widgetWithText(PaperButton, '查看');
-    _expectTextFallback(
-      tester.widget<Text>(
-        find.descendant(of: openButton, matching: find.text('查看')),
-      ),
-      _families,
-      'personnel row nav button',
-    );
-
-    await tester.tap(openButton);
-    await tester.pumpAndSettle();
-
-    final dialog = find.byType(AlertDialog);
-    expect(dialog, findsOneWidget);
-    // 详情标题取 section；姓名/身份证号等标签取 nav，值取 body。
-    final detailTitle = find.descendant(of: dialog, matching: find.text('㐀测试'));
-    expect(detailTitle, findsWidgets);
-    for (final Text title in tester.widgetList<Text>(detailTitle)) {
-      _expectTextFallback(title, _families, 'personnel detail title/value');
-    }
-    for (final String label in <String>['姓名', '身份证号', '编辑资料', '关闭']) {
-      final style = tester.widget<Text>(
-        find.descendant(of: dialog, matching: find.text(label)),
+    // Check effective rendered styles, including fields inheriting DefaultTextStyle.
+    final pane = find.byType(PersonnelDetailPane);
+    expect(pane, findsOneWidget);
+    expect(find.byType(AlertDialog), findsNothing);
+    for (final finder in [
+      find.text('共 1 条'),
+      find.text('姓名').first,
+      find.text('㐀测试').first,
+      find.descendant(of: pane, matching: find.text('㐀测试')).first,
+      for (final label in ['姓名', '身份证号', '编辑资料'])
+        find.descendant(of: pane, matching: find.text(label)),
+    ]) {
+      final rendered = tester.widget<RichText>(
+        find.descendant(of: finder, matching: find.byType(RichText)),
       );
-      _expectTextFallback(style, _families, 'personnel detail $label');
+      expect(
+        rendered.text.style?.fontFamilyFallback,
+        _families,
+        reason: 'Personnel table/detail must render with the ordered manifest fallback',
+      );
     }
   });
 

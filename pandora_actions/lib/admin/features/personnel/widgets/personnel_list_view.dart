@@ -1,7 +1,7 @@
 import 'dart:async';
-import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:pandora_actions/admin/shell/admin_long_text.dart';
 import 'package:pandora_actions/core/theme/app_theme.dart';
 import 'package:pandora_actions/core/ui/paper_ui.dart';
@@ -10,82 +10,46 @@ import '../personnel_list_controller.dart';
 import '../personnel_models.dart';
 import 'personnel_status_chip.dart';
 
-/// 人员列表 —— 宽屏按表格列呈现，窄屏改为同字段的卡片列表。
-///
-/// 列表是人员管理的主形态（`frontend--admin-personnel`「人员管理以列表形式呈现」）：
-/// - 分页直接使用共享的 [PagedListView]（按视口可见需求加载、显式末页、
-///   失败保留已加载内容、不可见不请求），页面不另建一套分页；
-/// - 长姓名 / 长电话号码在悬停与键盘焦点下可读全文，复用 admin-shell 的
-///   [AdminOverflowText]（管理端专用，不套用员工端自动滚动/触摸拖动）；
-/// - 状态始终带完整文字，不靠颜色单独表意；
-/// - 行内唯一动作是「查看」；写动作在详情内按权限提供，
-///   非管理员看不到任何写入口；
-/// - 外层边距与背景由外壳 `AdminWorkArea`（padding 24）统一提供，本页不再加第二层。
 class PersonnelListView extends StatelessWidget {
   const PersonnelListView({
     super.key,
     required this.controller,
     required this.onOpenDetail,
+    this.selectedUserId,
   });
-
   final PersonnelListController controller;
-
-  /// 打开详情（查看资料）；写动作在详情内按权限判定。
-  final Future<void> Function(Personnel person) onOpenDetail;
-
-  /// 宽屏表格与窄屏卡片的切换宽度。
-  static const double wideBreakpoint = 900;
+  final Future<void> Function(Personnel) onOpenDetail;
+  final String? selectedUserId;
 
   @override
-  Widget build(BuildContext context) {
-    return LayoutBuilder(
-      builder: (BuildContext context, BoxConstraints constraints) {
-        // 固定宽度的表格列在文字放大后会互相挤压；按“等效列宽”切换卡片，
-        // 保证 1600×900、100% 仍是参考表格，放大文字时改用同字段卡片。
-        final double textScale = MediaQuery.textScalerOf(context).scale(1);
-        final bool wide =
-            constraints.maxWidth >= wideBreakpoint * math.max(1.0, textScale);
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            PersonnelRootSection(
-              controller: controller,
-              onOpenDetail: onOpenDetail,
-            ),
-            if (wide) const _TableHeader(),
-            Expanded(
-              child: PagedListView<Personnel>(
-                controller: controller.paged,
-                padding: const EdgeInsets.only(bottom: AppSpace.lg),
-                separatorBuilder: (BuildContext context, int index) =>
-                    const SizedBox(height: AppSpace.xs),
-                itemBuilder:
-                    (BuildContext context, Personnel person, int index) {
-                      if (person.isRoot) return const SizedBox.shrink();
-                      return wide
-                          ? _PersonnelRow(
-                              person: person,
-                              onOpen: () => onOpenDetail(person),
-                            )
-                          : _PersonnelCard(
-                              person: person,
-                              onOpen: () => onOpenDetail(person),
-                            );
-                    },
-                footer: PaperListFooter(
-                  isLoading: controller.isLoadingNext,
-                  error: controller.nextPageErrorMessage,
-                  hasMore: controller.hasMore,
-                  onRetry: controller.loadMore,
-                  endLabel: '已到最后一页',
+  Widget build(BuildContext context) => Column(
+    children: [
+      Expanded(
+        child: PagedListView<Personnel>(
+          controller: controller.paged,
+          itemBuilder: (context, person, index) => person.isRoot
+              ? const SizedBox.shrink()
+              : _PersonnelRow(
+                  person: person,
+                  selected: person.id == selectedUserId,
+                  onOpen: () => onOpenDetail(person),
                 ),
-              ),
-            ),
-          ],
-        );
-      },
-    );
-  }
+          separatorBuilder: (context, index) =>
+              controller.paged.items[index].isRoot ||
+                  controller.paged.items[index + 1].isRoot
+              ? const SizedBox.shrink()
+              : Divider(height: 1, color: AppTheme.colors(context).hairline),
+          footer: PaperListFooter(
+            isLoading: controller.isLoadingNext,
+            error: controller.nextPageErrorMessage,
+            hasMore: controller.hasMore,
+            onRetry: controller.loadMore,
+            endLabel: '已到最后一页',
+          ),
+        ),
+      ),
+    ],
+  );
 }
 
 class PersonnelRootSection extends StatelessWidget {
@@ -95,259 +59,358 @@ class PersonnelRootSection extends StatelessWidget {
     required this.onOpenDetail,
   });
   final PersonnelListController controller;
-  final Future<void> Function(Personnel person) onOpenDetail;
+  final Future<void> Function(Personnel) onOpenDetail;
   @override
-  Widget build(BuildContext context) => Column(
-    crossAxisAlignment: CrossAxisAlignment.stretch,
-    children: [
-      if (controller.rootFailure != null)
-        Row(
-          children: [
-            const Expanded(child: Text('顶层人员读取失败')),
-            TextButton(
-              onPressed: controller.refreshRootPersonnel,
-              child: const Text('重试'),
-            ),
-          ],
-        ),
-      if (controller.rootPersonnel.isNotEmpty) ...[
-        const Padding(
-          padding: EdgeInsets.fromLTRB(12, 0, 12, 4),
-          child: Text('创始人和管理员'),
-        ),
+  Widget build(BuildContext context) => SingleChildScrollView(
+    scrollDirection: Axis.horizontal,
+    child: Row(
+      children: [
+        if (controller.rootFailure != null)
+          TextButton(
+            onPressed: controller.refreshRootPersonnel,
+            child: const Text('顶层人员读取失败，重试'),
+          ),
         for (final root in controller.rootPersonnel)
-          Card(
-            clipBehavior: Clip.antiAlias,
-            child: InkWell(
-              onTap: () => onOpenDetail(root),
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(minHeight: 44),
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 16,
-                    vertical: 2,
-                  ),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Text(
-                        root.name,
-                        style: const TextStyle(fontSize: 14, height: 1.2),
-                      ),
-                      Text(
-                        '${root.username} · ${root.position.label}',
-                        style: const TextStyle(fontSize: 12, height: 1.2),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
+          Padding(
+            padding: const EdgeInsets.only(right: 8),
+            child: ActionChip(
+              backgroundColor: Theme.of(context).colorScheme.surface,
+              label: Text('${root.name} · ${root.position.label}'),
+              onPressed: () => unawaited(onOpenDetail(root)),
             ),
           ),
       ],
+    ),
+  );
+}
+
+class PersonnelTableHeader extends StatelessWidget {
+  const PersonnelTableHeader({super.key, required this.controller});
+  final PersonnelListController controller;
+  @override
+  Widget build(BuildContext context) => Row(
+    children: [
+      for (final entry in <(String, PersonnelSortColumn)>[
+        ('姓名', PersonnelSortColumn.realName),
+        ('职位', PersonnelSortColumn.position),
+        ('登录名', PersonnelSortColumn.username),
+        ('电话', PersonnelSortColumn.phone),
+        ('状态', PersonnelSortColumn.status),
+      ])
+        Expanded(
+          child: _HeaderCell(
+            label: entry.$1,
+            column: entry.$2,
+            controller: controller,
+          ),
+        ),
     ],
   );
 }
 
-class _TableHeader extends StatelessWidget {
-  const _TableHeader();
+class _HeaderCell extends StatelessWidget {
+  const _HeaderCell({
+    required this.label,
+    required this.column,
+    required this.controller,
+  });
+  final String label;
+  final PersonnelSortColumn column;
+  final PersonnelListController controller;
 
-  @override
-  Widget build(BuildContext context) {
-    final AppTextStyles text = AppTheme.text(context);
-    final AppColors colors = AppTheme.colors(context);
-    final TextStyle style = text.nav.copyWith(color: colors.inkMuted);
-
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(
-        AppSpace.md,
-        AppSpace.xs,
-        AppSpace.md,
-        AppSpace.xxs,
-      ),
-      child: Row(
-        children: <Widget>[
-          _cell(3, Text('姓名', style: style)),
-          _cell(2, Text('职位', style: style)),
-          _cell(2, Text('登录名', style: style)),
-          _cell(3, Text('电话号码', style: style)),
-          _cell(2, Text('MBTI', style: style)),
-          _cell(2, Text('状态', style: style)),
-          _cell(2, Text('操作', style: style)),
-        ],
-      ),
-    );
+  void _sort() {
+    final query = controller.query;
+    if (query.sortBy != column) {
+      unawaited(
+        controller.applyQuery(
+          query.copyWith(
+            sortBy: column,
+            sortDirection: PersonnelSortDirection.asc,
+          ),
+        ),
+      );
+    } else if (query.sortDirection == PersonnelSortDirection.asc) {
+      unawaited(
+        controller.applyQuery(
+          query.copyWith(sortDirection: PersonnelSortDirection.desc),
+        ),
+      );
+    } else {
+      unawaited(controller.applyQuery(query.copyWith(clearSort: true)));
+    }
   }
-}
 
-Widget _cell(int flex, Widget child) => Expanded(
-  flex: flex,
-  child: Padding(
-    padding: const EdgeInsets.only(right: AppSpace.sm),
-    child: child,
-  ),
-);
-
-class _PersonnelRow extends StatelessWidget {
-  const _PersonnelRow({required this.person, required this.onOpen});
-
-  final Personnel person;
-  final Future<void> Function() onOpen;
-
-  @override
-  Widget build(BuildContext context) {
-    final AppTextStyles text = AppTheme.text(context);
-    return Container(
-      decoration: BoxDecoration(
-        color: AppTheme.colors(context).lilac,
-        borderRadius: BorderRadius.circular(12),
-      ),
-      padding: const EdgeInsets.symmetric(horizontal: AppSpace.md, vertical: 4),
-      child: Row(
-        children: <Widget>[
-          _cell(
-            3,
-            AdminOverflowText(
-              text: person.name,
-              style: text.body,
-              semanticsLabel: '姓名 ${person.name}',
-            ),
-          ),
-          _cell(2, Text(person.position.label, style: text.dense)),
-          _cell(
-            2,
-            AdminOverflowText(
-              text: person.username.isEmpty ? '未填写' : person.username,
-              style: text.dense,
-            ),
-          ),
-          _cell(
-            3,
-            AdminOverflowText(
-              text: person.phone.isEmpty ? '未填写' : person.phone,
-              style: text.dense,
-              semanticsLabel: '电话号码 ${person.phone}',
-            ),
-          ),
-          _cell(2, Text(person.mbti?.label ?? '未填写', style: text.dense)),
-          _cell(2, PersonnelStatusChip(status: person.status)),
-          _cell(
-            2,
-            Align(
-              alignment: Alignment.centerLeft,
-              child: PaperButton(
-                label: '查看',
-                variant: PaperButtonVariant.secondary,
-                height: 36,
-                // 打开详情浮层是长生命周期动作：不把它交给按钮的「进行中」状态。
-                onPressed: () => unawaited(onOpen()),
-                semanticHint: '查看 ${person.name} 的人员资料',
+  Future<void> _filter(BuildContext context) async {
+    final query = controller.query;
+    if (column == PersonnelSortColumn.position ||
+        column == PersonnelSortColumn.status) {
+      final positions = Set<PositionName>.of(query.positions);
+      final statuses = Set<PersonnelStatus>.of(query.statuses);
+      final result = await showDialog<bool>(
+        context: context,
+        builder: (context) => StatefulBuilder(
+          builder: (context, update) => AlertDialog(
+            title: Text('筛选$label'),
+            content: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (column == PersonnelSortColumn.position)
+                    for (final value in PositionName.values)
+                      CheckboxListTile(
+                        title: Text(value.label),
+                        value: positions.contains(value),
+                        onChanged: (checked) => update(() {
+                          if (checked == true) {
+                            positions.add(value);
+                          } else {
+                            positions.remove(value);
+                          }
+                        }),
+                      ),
+                  if (column == PersonnelSortColumn.status)
+                    for (final value in PersonnelStatus.values)
+                      CheckboxListTile(
+                        title: Text(value.label),
+                        value: statuses.contains(value),
+                        onChanged: (checked) => update(() {
+                          if (checked == true) {
+                            statuses.add(value);
+                          } else {
+                            statuses.remove(value);
+                          }
+                        }),
+                      ),
+                ],
               ),
             ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _PersonnelCard extends StatelessWidget {
-  const _PersonnelCard({required this.person, required this.onOpen});
-
-  final Personnel person;
-  final Future<void> Function() onOpen;
-
-  @override
-  Widget build(BuildContext context) {
-    final AppTextStyles text = AppTheme.text(context);
-    return PaperCard(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: <Widget>[
-          Row(
-            children: <Widget>[
-              Expanded(
-                child: AdminOverflowText(
-                  text: person.name,
-                  style: text.section,
-                  semanticsLabel: '姓名 ${person.name}',
-                ),
+            actions: [
+              TextButton(
+                onPressed: () {
+                  positions.clear();
+                  statuses.clear();
+                  Navigator.pop(context, true);
+                },
+                child: const Text('清除此列'),
               ),
-              const SizedBox(width: AppSpace.xs),
-              PersonnelStatusChip(status: person.status),
+              TextButton(
+                onPressed: () => Navigator.pop(context, false),
+                child: const Text('取消'),
+              ),
+              TextButton(
+                onPressed: () => Navigator.pop(context, true),
+                child: const Text('应用'),
+              ),
             ],
           ),
-          const SizedBox(height: AppSpace.xs),
-          _FieldLine(
-            label: '登录名',
-            value: person.username.isEmpty ? '未填写' : person.username,
-            fullText: true,
-          ),
-          _FieldLine(label: '职位', value: person.position.label),
-          _FieldLine(
-            label: '电话',
-            value: person.phone.isEmpty ? '未填写' : person.phone,
-            fullText: true,
-            semanticsLabel: '电话号码 ${person.phone}',
-          ),
-          _FieldLine(label: 'MBTI', value: person.mbti?.label ?? '未填写'),
-          const SizedBox(height: AppSpace.sm),
-          Align(
-            alignment: Alignment.centerLeft,
-            child: PaperButton(
-              label: '查看资料',
-              variant: PaperButtonVariant.secondary,
-              height: 40,
-              onPressed: () => unawaited(onOpen()),
-              semanticHint: '查看 ${person.name} 的人员资料',
+        ),
+      );
+      if (result == true) {
+        await controller.applyQuery(
+          column == PersonnelSortColumn.position
+              ? query.copyWith(positions: positions)
+              : query.copyWith(
+                  statuses: statuses,
+                  status: PersonnelStatusFilter.all,
+                ),
+        );
+      }
+      return;
+    }
+    final initial = switch (column) {
+      PersonnelSortColumn.realName => query.nameContains,
+      PersonnelSortColumn.username => query.usernameContains,
+      PersonnelSortColumn.phone => query.phoneContains,
+      _ => '',
+    };
+    final max = switch (column) {
+      PersonnelSortColumn.realName => 32,
+      PersonnelSortColumn.username => 64,
+      _ => 32,
+    };
+    final result = await showDialog<String>(
+      context: context,
+      builder: (context) =>
+          _TextFilterDialog(label: label, initial: initial, max: max),
+    );
+    if (result == null) return;
+    final next = switch (column) {
+      PersonnelSortColumn.realName => query.copyWith(nameContains: result),
+      PersonnelSortColumn.username => query.copyWith(usernameContains: result),
+      PersonnelSortColumn.phone => query.copyWith(phoneContains: result),
+      _ => query,
+    };
+    await controller.applyQuery(next);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final active = controller.query.sortBy == column;
+    final filtered = switch (column) {
+      PersonnelSortColumn.realName =>
+        controller.query.nameContains.trim().isNotEmpty,
+      PersonnelSortColumn.position => controller.query.positions.isNotEmpty,
+      PersonnelSortColumn.username =>
+        controller.query.usernameContains.trim().isNotEmpty,
+      PersonnelSortColumn.phone =>
+        controller.query.phoneContains.trim().isNotEmpty,
+      PersonnelSortColumn.status => controller.query.statuses.isNotEmpty,
+    };
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Flexible(
+          child: TextButton(
+            key: Key('personnel-sort-${column.name}'),
+            onPressed: _sort,
+            style: TextButton.styleFrom(
+              padding: EdgeInsets.zero,
+              minimumSize: Size.zero,
+            ),
+            child: Text(
+              '$label${active ? (controller.query.sortDirection == PersonnelSortDirection.asc ? ' ↑' : ' ↓') : ' ↕'}',
+              overflow: TextOverflow.ellipsis,
             ),
           ),
-        ],
-      ),
+        ),
+        IconButton(
+          key: Key('personnel-filter-${column.name}'),
+          tooltip: '筛选$label',
+          visualDensity: VisualDensity.compact,
+          padding: EdgeInsets.zero,
+          constraints: const BoxConstraints(minWidth: 28, minHeight: 36),
+          iconSize: 16,
+          onPressed: () => _filter(context),
+          icon: Icon(filtered ? Icons.filter_alt : Icons.filter_alt_outlined),
+        ),
+      ],
     );
   }
 }
 
-class _FieldLine extends StatelessWidget {
-  const _FieldLine({
+class _TextFilterDialog extends StatefulWidget {
+  const _TextFilterDialog({
     required this.label,
-    required this.value,
-    this.fullText = false,
-    this.semanticsLabel,
+    required this.initial,
+    required this.max,
   });
-
   final String label;
-  final String value;
-  final bool fullText;
-  final String? semanticsLabel;
+  final String initial;
+  final int max;
+  @override
+  State<_TextFilterDialog> createState() => _TextFilterDialogState();
+}
+
+class _TextFilterDialogState extends State<_TextFilterDialog> {
+  late final TextEditingController input = TextEditingController(
+    text: widget.initial,
+  );
+  String? error;
+  @override
+  void dispose() {
+    input.dispose();
+    super.dispose();
+  }
 
   @override
+  Widget build(BuildContext context) => AlertDialog(
+    title: Text('筛选${widget.label}'),
+    content: TextField(
+      controller: input,
+      autofocus: true,
+      decoration: InputDecoration(errorText: error),
+    ),
+    actions: [
+      TextButton(
+        onPressed: () => Navigator.pop(context, ''),
+        child: const Text('清除此列'),
+      ),
+      TextButton(
+        onPressed: () => Navigator.pop(context),
+        child: const Text('取消'),
+      ),
+      TextButton(
+        onPressed: () {
+          if (input.text.trim().runes.length > widget.max) {
+            setState(() => error = '最多 ${widget.max} 个字符');
+          } else {
+            Navigator.pop(context, input.text);
+          }
+        },
+        child: const Text('应用'),
+      ),
+    ],
+  );
+}
+
+class _PersonnelRow extends StatefulWidget {
+  const _PersonnelRow({
+    required this.person,
+    required this.selected,
+    required this.onOpen,
+  });
+  final Personnel person;
+  final bool selected;
+  final Future<void> Function() onOpen;
+  @override
+  State<_PersonnelRow> createState() => _PersonnelRowState();
+}
+
+class _PersonnelRowState extends State<_PersonnelRow> {
+  bool focused = false;
+  @override
   Widget build(BuildContext context) {
-    final AppTextStyles text = AppTheme.text(context);
-    // 3 个中文字在 1.3 字号下已接近 56 宽；固定 56 会让「登录名」贴住值。
-    // 标签列随系统字号等比放宽，保持列对齐且留出稳定的图文间距。
-    final double labelWidth = 56 * MediaQuery.textScalerOf(context).scale(1);
-    return Padding(
-      padding: const EdgeInsets.only(bottom: AppSpace.xxs),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: <Widget>[
-          SizedBox(
-            width: labelWidth,
-            child: Text(label, style: text.nav),
+    final person = widget.person;
+    final selected = widget.selected;
+    return Semantics(
+      key: Key('personnel-row-${person.id}'),
+      selected: selected,
+      button: true,
+      label: '${person.name}，${person.position.label}',
+      child: Focus(
+        onFocusChange: (value) {
+          if (mounted) setState(() => focused = value);
+        },
+        onKeyEvent: (node, event) {
+          if (event is KeyDownEvent &&
+              (event.logicalKey == LogicalKeyboardKey.enter ||
+                  event.logicalKey == LogicalKeyboardKey.space)) {
+            unawaited(widget.onOpen());
+            return KeyEventResult.handled;
+          }
+          return KeyEventResult.ignored;
+        },
+        child: Material(
+          color: selected || focused
+              ? AppTheme.colors(context).lilac
+              : Colors.transparent,
+          child: InkWell(
+            canRequestFocus: false,
+            onTap: () => unawaited(widget.onOpen()),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: 48),
+              child: Row(
+                children: [
+                  for (final value in [
+                    person.name,
+                    person.position.label,
+                    person.username,
+                    person.phone,
+                  ])
+                    Expanded(
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 4),
+                        child: AdminOverflowText(
+                          text: value.isEmpty ? '—' : value,
+                        ),
+                      ),
+                    ),
+                  Expanded(child: PersonnelStatusChip(status: person.status)),
+                ],
+              ),
+            ),
           ),
-          Expanded(
-            child: fullText
-                ? AdminOverflowText(
-                    text: value,
-                    style: text.dense,
-                    semanticsLabel: semanticsLabel,
-                  )
-                : Text(value, style: text.dense),
-          ),
-        ],
+        ),
       ),
     );
   }

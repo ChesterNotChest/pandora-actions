@@ -31,10 +31,10 @@ class JournalWallGrid extends StatelessWidget {
   final JournalWallData data;
   final JournalWallScale scale;
 
-  /// 一格边长（间距档位 `16`）。
-  static const double cellSize = 20;
+  /// 放大的日格边长，保留桌面绿墙的完整可视高度。
+  static const double cellSize = 27;
 
-  /// 格间距（间距档位 `4`）。
+  /// 日格之间的留白。
   static const double cellGap = 8;
 
   /// 月份标签行高（密集文字一行）。
@@ -46,7 +46,7 @@ class JournalWallGrid extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final AppTextStyles text = AppTheme.text(context);
-    final TextStyle labelStyle = text.dense;
+    final TextStyle labelStyle = text.dense.copyWith(fontSize: 16);
 
     // 窄屏或放大字号下横向可滚动：不挤压、不裁切、不为塞下内容缩字。
     return SingleChildScrollView(

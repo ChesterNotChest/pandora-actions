@@ -124,6 +124,14 @@ void main() {
       ),
       AdminRoutes.personnel,
     );
+    await tester.tap(find.text('编辑资料'));
+    await tester.pumpAndSettle();
+    expect(drainLayoutExceptions(tester), isEmpty);
+    await captureAuditPng(
+      tester,
+      'admin-personnel-edit-1600x900-light',
+      directory: output,
+    );
   });
 
   testWidgets('深色系统日志页截图', (WidgetTester tester) async {
