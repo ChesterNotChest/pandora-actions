@@ -556,6 +556,112 @@ void main() {
       expect(controller.canSubmit, isFalse);
     });
 
+    test('服务端判定凭据过期时提交进入重传流程，不续用旧凭据', () async {
+      final repository =
+          buildRepository(defaultContract: contractFixture(contractId: 7))
+            ..nextCreateFailure = AppFailure(
+              FailureKind.validation,
+              code: 'CONTRACT_FIELD_INVALID',
+              message: '上传凭据已过期',
+              fields: <String, String>{'uploadReceipt': '上传凭据已过期'},
+            );
+      final controller = EmployeeContractController(repository: repository);
+      addTearDown(controller.dispose);
+      await controller.load('1');
+      await controller.selectFile(
+        fileName: 'contract-1.pdf',
+        bytes: <int>[0x25, 0x50, 0x44, 0x46, 0x2d, 0x31],
+      );
+      controller.updateContractNo('HT-EXP2');
+      controller.updateTermType(EmployeeContractTermType.indefinite);
+      controller.updateSignedOn(DateTime(2026, 5, 1));
+      controller.updateStartsOn(DateTime(2026, 5, 2));
+      expect(controller.canSubmit, isTrue);
+
+      final ok = await controller.submit();
+
+      expect(ok, isFalse);
+      expect(repository.createCallCount, 1);
+      // 本地凭据未过期，创建请求照发；服务端拒绝后进入与本地过期一致的重传态。
+      expect(controller.draft.contractNo, 'HT-EXP2');
+      expect(controller.draft.uploadReceipt, isNull);
+      expect(controller.receipt, isNull);
+      expect(
+        controller.attachmentPhase,
+        EmployeeContractAttachmentPhase.failed,
+      );
+      expect(
+        controller.fieldErrors[EmployeeContractField.attachment],
+        contains('重新上传'),
+      );
+
+      // 重新上传同一文件后提交重新打开。
+      await controller.selectFile(
+        fileName: 'contract-1.pdf',
+        bytes: <int>[0x25, 0x50, 0x44, 0x46, 0x2d, 0x31],
+      );
+      expect(controller.canSubmit, isTrue);
+    });
+
+    test('上传被服务端判定失权时收束合同状态', () async {
+      final selected = contractFixture(contractId: 7);
+      final repository = buildRepository(
+        firstPage: [selected],
+        defaultContract: selected,
+        contracts: {7: selected},
+      )..nextUploadFailure = AppFailure.forbidden(message: '无权上传该员工附件。');
+      final controller = EmployeeContractController(repository: repository);
+      addTearDown(controller.dispose);
+      await controller.load('1');
+      controller.startCreate();
+      controller.updateContractNo('DRAFT-UP');
+
+      await controller.selectFile(
+        fileName: 'contract-1.pdf',
+        bytes: <int>[0x25, 0x50, 0x44, 0x46, 0x2d, 0x31],
+      );
+
+      // 失权收束：列表、选中、草稿与凭据全部清空并进入无权限态。
+      expect(controller.phase, AsyncPhase.denied);
+      expect(controller.history, isEmpty);
+      expect(controller.selectedContract, isNull);
+      expect(controller.selectedFile, isNull);
+      expect(controller.draft.isBlank, isTrue);
+      expect(controller.canSubmit, isFalse);
+    });
+
+    test('放弃草稿清空表单与附件状态并回到列表，历史不受影响', () async {
+      final selected = contractFixture(contractId: 7);
+      final repository = buildRepository(
+        firstPage: [selected],
+        defaultContract: selected,
+        contracts: {7: selected},
+      );
+      final controller = EmployeeContractController(repository: repository);
+      addTearDown(controller.dispose);
+      await controller.load('1');
+      controller.startCreate();
+      controller.updateContractNo('DRAFT-BIN');
+      controller.updateTermType(EmployeeContractTermType.indefinite);
+      await controller.selectFile(
+        fileName: 'contract-1.pdf',
+        bytes: <int>[0x25, 0x50, 0x44, 0x46, 0x2d, 0x31],
+      );
+      expect(controller.hasUnsavedDraft, isTrue);
+
+      controller.discardDraft();
+
+      expect(controller.mode, EmployeeContractPaneMode.list);
+      expect(controller.draft.isBlank, isTrue);
+      expect(controller.selectedFile, isNull);
+      expect(controller.receipt, isNull);
+      expect(controller.attachmentPhase, EmployeeContractAttachmentPhase.empty);
+      expect(controller.hasUnsavedDraft, isFalse);
+      // 历史与选中不受放弃动作影响。
+      expect(controller.history, hasLength(1));
+      expect(controller.selectedContractId, 7);
+    });
+
     test('并发的合同选择只有最后一次落地', () async {
       final first = contractFixture(contractId: 7, contractNo: 'HT-007');
       final second = contractFixture(contractId: 8, contractNo: 'HT-008');

@@ -10,6 +10,9 @@ import '../contract_file_picker.dart';
 import '../employee_contract_controller.dart';
 import '../employee_contract_models.dart';
 
+/// 离开新建合同草稿时的三种决策（窗格内确认，宿主只接收最终 onBack）。
+enum _ContractsLeaveDecision { save, discard, cancel }
+
 /// 员工合同窗格：资料右栏原位切换为合同管理，不新增路由或弹窗。
 ///
 /// 上方展示选中合同、动作与附件；下部固定历史小表。新建表单替换上部内容，
@@ -18,8 +21,9 @@ class EmployeeContractPane extends StatefulWidget {
   const EmployeeContractPane({
     super.key,
     required this.controller,
-    required this.employeeName,
+    required this.userId,
     required this.onBack,
+    this.employeeName = '',
     this.onPickPdf,
     this.onCreateDisabled,
     this.onDisableSelected,
@@ -28,6 +32,9 @@ class EmployeeContractPane extends StatefulWidget {
   });
 
   final EmployeeContractController controller;
+
+  /// 当前员工标识；窗格据此驱动控制器加载该员工的合同与草稿。
+  final String userId;
 
   /// 当前选中员工名；只用于标题，不承担授权。
   final String employeeName;
@@ -65,6 +72,7 @@ class _EmployeeContractPaneState extends State<EmployeeContractPane> {
     super.initState();
     widget.controller.addListener(_handleChanged);
     _syncControllerText();
+    _loadForUser();
   }
 
   @override
@@ -75,6 +83,13 @@ class _EmployeeContractPaneState extends State<EmployeeContractPane> {
       widget.controller.addListener(_handleChanged);
       _syncControllerText();
     }
+    if (oldWidget.userId != widget.userId) {
+      _loadForUser();
+    }
+  }
+
+  void _loadForUser() {
+    unawaited(widget.controller.load(widget.userId));
   }
 
   @override
@@ -144,15 +159,15 @@ class _EmployeeContractPaneState extends State<EmployeeContractPane> {
           label: '返回资料',
           variant: PaperButtonVariant.secondary,
           height: 36,
-          onPressed: () {
-            widget.controller.backToDetail();
-            widget.onBack();
-          },
+          // 先决策（保存/放弃/取消）再切换；取消或保存失败留在表单。
+          onPressed: () => unawaited(_handleBack()),
         ),
         const SizedBox(width: AppSpace.sm),
         Expanded(
           child: AdminOverflowText(
-            text: '合同管理 · ${widget.employeeName}',
+            text: widget.employeeName.isEmpty
+                ? '合同管理'
+                : '合同管理 · ${widget.employeeName}',
             style: text.section,
           ),
         ),
@@ -171,6 +186,68 @@ class _EmployeeContractPaneState extends State<EmployeeContractPane> {
     final allowed = await widget.onCreateDisabled?.call() ?? true;
     if (!allowed || !mounted) return;
     widget.controller.startCreate();
+  }
+
+  /// 返回资料：有未保存草稿时先弹保存/放弃/取消确认，再执行切换。
+  Future<void> _handleBack() async {
+    if (!await _confirmLeaveIfNeeded()) return;
+    if (!mounted) return;
+    widget.controller.backToDetail();
+    widget.onBack();
+  }
+
+  /// 离开保护：无草稿直接放行；有草稿时保存成功或明确放弃才放行。
+  Future<bool> _confirmLeaveIfNeeded() async {
+    final EmployeeContractController controller = widget.controller;
+    if (!controller.hasUnsavedDraft) return true;
+    final text = AppTheme.text(context);
+    final _ContractsLeaveDecision? decision =
+        await showDialog<_ContractsLeaveDecision>(
+          context: context,
+          builder: (BuildContext dialogContext) => AlertDialog(
+            title: Text('离开前处理未提交的合同草稿', style: text.section),
+            content: Text(
+              '当前新建合同尚未提交：可以保存成功后离开、放弃后离开，或继续编辑。',
+              style: text.body,
+            ),
+            actions: <Widget>[
+              PaperButton(
+                key: const Key('employee-contract-leave-cancel'),
+                label: '继续编辑',
+                variant: PaperButtonVariant.secondary,
+                onPressed: () =>
+                    Navigator.of(dialogContext)
+                        .pop(_ContractsLeaveDecision.cancel),
+              ),
+              PaperButton(
+                key: const Key('employee-contract-leave-discard'),
+                label: '放弃并离开',
+                variant: PaperButtonVariant.secondary,
+                onPressed: () =>
+                    Navigator.of(dialogContext)
+                        .pop(_ContractsLeaveDecision.discard),
+              ),
+              PaperButton(
+                key: const Key('employee-contract-leave-save'),
+                label: '保存并离开',
+                onPressed: () =>
+                    Navigator.of(dialogContext)
+                        .pop(_ContractsLeaveDecision.save),
+              ),
+            ],
+          ),
+        );
+    if (!mounted) return false;
+    switch (decision) {
+      case _ContractsLeaveDecision.cancel:
+      case null:
+        return false;
+      case _ContractsLeaveDecision.discard:
+        controller.discardDraft();
+        return true;
+      case _ContractsLeaveDecision.save:
+        return controller.submit();
+    }
   }
 
   Widget _buildContractBody(
@@ -460,6 +537,12 @@ class _EmployeeContractPaneState extends State<EmployeeContractPane> {
     final file = controller.selectedFile;
     final receipt = controller.receipt;
     final error = controller.attachmentError;
+    // 凭据过期是可达状态：上传成功但超过有效期（本地时钟或服务端判定）。
+    // 明确提示过期并提供保留原文件与其他输入的重传，不再显示“上传成功”。
+    final bool receiptExpired = receipt != null && controller.isReceiptExpired;
+    final bool canRetryUpload =
+        file != null &&
+        (phase == EmployeeContractAttachmentPhase.failed || receiptExpired);
     return Container(
       padding: const EdgeInsets.all(AppSpace.sm),
       decoration: BoxDecoration(
@@ -481,15 +564,11 @@ class _EmployeeContractPaneState extends State<EmployeeContractPane> {
                     ? null
                     : () => unawaited(_pickFile()),
               ),
-              if (file != null &&
-                  (phase == EmployeeContractAttachmentPhase.failed ||
-                      phase == EmployeeContractAttachmentPhase.uploading))
-                const SizedBox(width: AppSpace.xs),
-              if (file != null &&
-                  phase == EmployeeContractAttachmentPhase.failed)
+              if (canRetryUpload) const SizedBox(width: AppSpace.xs),
+              if (canRetryUpload)
                 PaperButton(
                   key: const Key('employee-contract-retry-upload'),
-                  label: '重试上传',
+                  label: '重传附件',
                   variant: PaperButtonVariant.secondary,
                   height: 32,
                   onPressed: () => unawaited(controller.retryUpload()),
@@ -504,12 +583,16 @@ class _EmployeeContractPaneState extends State<EmployeeContractPane> {
                 '已选择：${file?.fileName ?? ''}',
               EmployeeContractAttachmentPhase.uploading =>
                 '正在上传：${file?.fileName ?? ''}',
+              EmployeeContractAttachmentPhase.uploaded when receiptExpired =>
+                '凭据已过期：请重传同一 PDF 文件。${file?.fileName ?? receipt.fileName}',
               EmployeeContractAttachmentPhase.uploaded =>
                 '上传成功：${file?.fileName ?? receipt?.fileName ?? ''}',
               EmployeeContractAttachmentPhase.failed => '上传失败：${error ?? ''}',
             },
             key: const Key('employee-contract-attachment-state'),
-            style: text.dense,
+            style: text.dense.copyWith(
+              color: receiptExpired ? colors.danger : null,
+            ),
           ),
         ],
       ),

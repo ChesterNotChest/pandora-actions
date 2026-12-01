@@ -359,6 +359,9 @@ void main() {
       const Offset(-1800, 0),
     );
     await tester.pumpAndSettle();
+    // 两倍字级下右栏动作区更高（含合同入口）：先滚动到重置密码再交互。
+    await tester.ensureVisible(find.text('重置密码'));
+    await tester.pumpAndSettle();
     expect(find.text('重置密码').hitTestable(), findsOneWidget);
     await tester.tap(find.text('重置密码'));
     await tester.pumpAndSettle();

@@ -31,6 +31,7 @@ void main() {
             width: 720,
             child: EmployeeContractPane(
               controller: controller,
+              userId: '1',
               employeeName: '张三',
               onBack: () {},
             ),
@@ -57,6 +58,7 @@ void main() {
             width: 720,
             child: EmployeeContractPane(
               controller: controller,
+              userId: '1',
               employeeName: '张三',
               onBack: () => backCalled = true,
             ),
@@ -183,6 +185,100 @@ void main() {
     await pumpFrames(tester);
     expect(repository.downloadedContractIds, ['8']);
     expect(controller.actionMessage, isNotNull);
+  });
+
+  testWidgets('离开确认：继续编辑保留表单与草稿，不返回资料', (WidgetTester tester) async {
+    final selected = contractFixture(contractId: 7, contractNo: 'HT-007');
+    final repository = buildSingleContractRepository(selected);
+    var backCalled = false;
+    final controller = EmployeeContractController(repository: repository);
+    addTearDown(controller.dispose);
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.light(),
+        home: Scaffold(
+          body: SizedBox(
+            width: 720,
+            child: EmployeeContractPane(
+              controller: controller,
+              userId: '1',
+              employeeName: '张三',
+              onBack: () => backCalled = true,
+            ),
+          ),
+        ),
+      ),
+    );
+    await controller.load('1');
+    await pumpFrames(tester);
+    await tester.tap(find.byKey(const Key('employee-contract-create')));
+    await pumpFrames(tester);
+    await tester.enterText(
+      find.byKey(const Key('employee-contract-no')),
+      'HT-9',
+    );
+    await pumpFrames(tester);
+    expect(controller.hasUnsavedDraft, isTrue);
+
+    await tester.tap(find.byKey(const Key('employee-contract-back')));
+    await pumpFrames(tester);
+    expect(
+      find.byKey(const Key('employee-contract-leave-cancel')),
+      findsOneWidget,
+    );
+    await tester.tap(find.byKey(const Key('employee-contract-leave-cancel')));
+    await pumpFrames(tester);
+
+    // 取消：留在表单，草稿原样保留，不通知宿主返回。
+    expect(backCalled, isFalse);
+    expect(controller.mode, EmployeeContractPaneMode.create);
+    expect(controller.draft.contractNo, 'HT-9');
+    expect(find.byKey(const Key('employee-contract-no')), findsOneWidget);
+  });
+
+  testWidgets('离开确认：放弃并离开清空草稿后返回资料', (WidgetTester tester) async {
+    final selected = contractFixture(contractId: 7, contractNo: 'HT-007');
+    final repository = buildSingleContractRepository(selected);
+    var backCalled = false;
+    final controller = EmployeeContractController(repository: repository);
+    addTearDown(controller.dispose);
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.light(),
+        home: Scaffold(
+          body: SizedBox(
+            width: 720,
+            child: EmployeeContractPane(
+              controller: controller,
+              userId: '1',
+              employeeName: '张三',
+              onBack: () => backCalled = true,
+            ),
+          ),
+        ),
+      ),
+    );
+    await controller.load('1');
+    await pumpFrames(tester);
+    await tester.tap(find.byKey(const Key('employee-contract-create')));
+    await pumpFrames(tester);
+    await tester.enterText(
+      find.byKey(const Key('employee-contract-no')),
+      'HT-9',
+    );
+    await pumpFrames(tester);
+    expect(controller.hasUnsavedDraft, isTrue);
+
+    await tester.tap(find.byKey(const Key('employee-contract-back')));
+    await pumpFrames(tester);
+    await tester.tap(find.byKey(const Key('employee-contract-leave-discard')));
+    await pumpFrames(tester);
+
+    // 放弃：草稿清空并通知宿主返回资料。
+    expect(backCalled, isTrue);
+    expect(controller.mode, EmployeeContractPaneMode.list);
+    expect(controller.draft.isBlank, isTrue);
+    expect(controller.hasUnsavedDraft, isFalse);
   });
 }
 

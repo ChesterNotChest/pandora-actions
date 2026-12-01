@@ -1,4 +1,7 @@
+import 'package:pandora_actions/admin/features/personnel/employee_contract_models.dart';
+import 'package:pandora_actions/admin/features/personnel/employee_contract_repository.dart';
 import 'package:pandora_actions/admin/features/personnel/widgets/personnel_detail_pane.dart';
+import 'package:pandora_actions/core/errors/app_failure.dart';
 import 'package:pandora_actions/core/ui/paper_ui.dart';
 
 import 'dart:async';
@@ -16,6 +19,7 @@ import 'package:pandora_actions/admin/shell/admin_session.dart';
 import 'package:pandora_actions/core/theme/app_theme.dart';
 
 import 'support/fake_admin_session_port.dart';
+import 'support/fake_employee_contract_repository.dart';
 import 'support/fake_personnel_repository.dart';
 
 /// `frontend--admin-personnel` 的实际交互验收：
@@ -36,6 +40,7 @@ void main() {
     WidgetTester tester, {
     required AdminPersonnelRepository repository,
     PersonnelOperator? viewer,
+    EmployeeContractRepository? contractRepository,
     Size surface = const Size(1200, 800),
     ThemeData? theme,
     double textScale = 1,
@@ -44,7 +49,12 @@ void main() {
     tester.view.physicalSize = surface;
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
-    Widget page = AdminPersonnelPage(repository: repository, viewer: viewer);
+    Widget page = AdminPersonnelPage(
+      repository: repository,
+      viewer: viewer,
+      contractRepository:
+          contractRepository ?? const UnavailableEmployeeContractRepository(),
+    );
     if (wrap != null) page = wrap(page);
     await tester.pumpWidget(
       MaterialApp(
@@ -703,7 +713,13 @@ void main() {
       expect(find.text('编号'), findsNothing);
 
       repository.loadFailure = null;
-      await tester.tap(find.text('重试'));
+      // 右栏详情的重试入口：与左栏新出现的合同到期提醒重试（同一文案）区分。
+      await tester.tap(
+        find.descendant(
+          of: find.byType(PersonnelDetailPane),
+          matching: find.text('重试'),
+        ),
+      );
       await pumpFrames(tester);
 
       expect(find.byKey(const Key('personnel-sort-username')), findsOneWidget);
@@ -840,6 +856,86 @@ void main() {
       expect(find.text('电话'), findsWidgets);
       expect(find.byType(PersonnelDetailPane), findsOneWidget);
       expect(find.text('姓名'), findsWidgets, reason: '窄屏保留表格和详情');
+    });
+  });
+
+  group('合同右栏与到期提醒', () {
+    testWidgets('提醒读取失败独立提示并可重试，人员表保持可用', (WidgetTester tester) async {
+      // 人员 id 为数字字符串，与合同提醒的 userId 语义一致。
+      final FakePersonnelRepository repository = FakePersonnelRepository(
+        records: <Personnel>[testPersonnel(id: '1', name: '张三')],
+      );
+      final FakeEmployeeContractRepository contracts =
+          FakeEmployeeContractRepository(
+            reminders: EmployeeContractReminderPage(
+              asOfDate: DateTime(2026, 6, 1),
+              items: [
+                EmployeeContractReminder(
+                  userId: 1,
+                  contractId: 7,
+                  daysRemaining: 30,
+                ),
+              ],
+            ),
+          )..nextRemindersFailure = AppFailure.network();
+      await pumpPage(
+        tester,
+        repository: repository,
+        viewer: adminViewer,
+        contractRepository: contracts,
+      );
+
+      // 失败独立呈现；人员表不受影响，详情照常可读。
+      expect(
+        find.byKey(const Key('contract-reminder-failure')),
+        findsOneWidget,
+      );
+      expect(find.byKey(const Key('contract-reminder-retry')), findsOneWidget);
+      expect(find.text('张三'), findsWidgets);
+      expect(find.byKey(const Key('personnel-sort-username')), findsOneWidget);
+
+      // 重试成功后横幅消失，行级提醒 chip 出现。
+      contracts.nextRemindersFailure = null;
+      await tester.tap(find.byKey(const Key('contract-reminder-retry')));
+      await pumpFrames(tester);
+      expect(find.byKey(const Key('contract-reminder-failure')), findsNothing);
+      expect(find.text('合同 30 天后到期'), findsOneWidget);
+    });
+
+    testWidgets('命中提醒的员工行显示到期 chip；详情提供合同入口', (WidgetTester tester) async {
+      // 人员 id 为数字字符串，与合同提醒的 userId 语义一致。
+      final FakePersonnelRepository repository = FakePersonnelRepository(
+        records: <Personnel>[testPersonnel(id: '1', name: '张三')],
+      );
+      final FakeEmployeeContractRepository contracts =
+          FakeEmployeeContractRepository(
+            reminders: EmployeeContractReminderPage(
+              asOfDate: DateTime(2026, 6, 1),
+              items: [
+                EmployeeContractReminder(
+                  userId: 1,
+                  contractId: 7,
+                  daysRemaining: 31,
+                ),
+              ],
+            ),
+          );
+      await pumpPage(
+        tester,
+        repository: repository,
+        viewer: adminViewer,
+        contractRepository: contracts,
+      );
+
+      // 到期边界由服务端判定：服务端返回的提醒（含 31 天）原样渲染。
+      expect(find.text('合同 31 天后到期'), findsOneWidget);
+      // 详情右栏提供劳动合同入口；进入后原位切换为合同窗格。
+      final contractEntry = find.text('管理合同');
+      expect(contractEntry, findsWidgets);
+      await tester.tap(contractEntry.first);
+      await pumpFrames(tester);
+      expect(find.text('返回资料'), findsOneWidget);
+      expect(find.text('合同管理 · 张三'), findsOneWidget);
     });
   });
 }

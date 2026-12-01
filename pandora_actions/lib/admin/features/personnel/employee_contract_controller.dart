@@ -452,18 +452,8 @@ class EmployeeContractController extends ChangeNotifier {
     final String? userId = _userId;
     if (userId == null || _isSubmitting) return false;
     if (_receipt != null && isReceiptExpired) {
-      _receipt = null;
-      _attachmentPhase = EmployeeContractAttachmentPhase.failed;
-      _attachmentError = '上传凭据已过期，请重新上传同一 PDF 文件。';
-      // copyWith 的空值语义是“保留旧值”，这里必须显式重建以清掉过期凭据。
-      _draft = EmployeeContractDraft(
-        contractNo: _draft.contractNo,
-        termType: _draft.termType,
-        signedOn: _draft.signedOn,
-        startsOn: _draft.startsOn,
-        endsOn: _draft.endsOn,
-        uploadReceipt: null,
-      );
+      _isSubmitting = false;
+      _enterExpiredReupload();
       _fieldErrors = {
         ...validateDraft(_draft),
         EmployeeContractField.attachment: _attachmentError!,
@@ -519,6 +509,19 @@ class EmployeeContractController extends ChangeNotifier {
       return true;
     } on AppFailure catch (failure) {
       if (userEpoch != _userEpoch || _disposed) return false;
+      // 服务端先于本地时钟判定过期（A 以 uploadReceipt 字段错误返回）：
+      // 进入与本地过期一致的重传流程，不继续使用旧 receipt。
+      if (_isReceiptExpiredRejection(failure)) {
+        _isSubmitting = false;
+        _enterExpiredReupload();
+        _fieldErrors = {
+          ...validateDraft(_draft),
+          EmployeeContractField.attachment: _attachmentError!,
+        };
+        _formMessage = null;
+        _notify();
+        return false;
+      }
       _isSubmitting = false;
       _formMessage = failure.userMessage;
       _fieldErrors = _fieldErrorsFromFailure(failure);
@@ -838,6 +841,12 @@ class EmployeeContractController extends ChangeNotifier {
       if (epoch != _fileEpoch || uploadEpoch != _uploadEpoch || _disposed) {
         return;
       }
+      // 上传被服务端判定失权时同样收束合同状态：清列表、选中、草稿与凭据。
+      if (_isPermissionRevoked(failure)) {
+        _revokeContractContent();
+        _notify();
+        return;
+      }
       _receipt = null;
       _attachmentPhase = EmployeeContractAttachmentPhase.failed;
       _attachmentError = failure.userMessage;
@@ -866,6 +875,49 @@ class EmployeeContractController extends ChangeNotifier {
       failure.kind == FailureKind.forbidden ||
       failure.kind == FailureKind.unauthorized ||
       failure.kind == FailureKind.admissionDenied;
+
+  /// 服务端判定上传凭据过期：A 以 `uploadReceipt` 字段错误返回「上传凭据已过期」。
+  bool _isReceiptExpiredRejection(AppFailure failure) =>
+      (failure.code ?? '').toUpperCase().contains('EXPIR') ||
+      failure.fields['uploadReceipt']?.toString().contains('过期') == true;
+
+  /// 进入过期重传状态：清凭据回到可重传，其它输入保留。
+  void _enterExpiredReupload() {
+    _receipt = null;
+    _attachmentPhase = EmployeeContractAttachmentPhase.failed;
+    _attachmentError = '上传凭据已过期，请重新上传同一 PDF 文件。';
+    // copyWith 的空值语义是“保留旧值”，这里必须显式重建以清掉过期凭据。
+    _draft = EmployeeContractDraft(
+      contractNo: _draft.contractNo,
+      termType: _draft.termType,
+      signedOn: _draft.signedOn,
+      startsOn: _draft.startsOn,
+      endsOn: _draft.endsOn,
+      uploadReceipt: null,
+    );
+  }
+
+  /// 放弃当前员工的完整草稿与附件状态（离开确认中的「放弃」）。
+  void discardDraft() {
+    final String? userId = _userId;
+    if (userId == null) return;
+    _draft = EmployeeContractDraft.empty();
+    _selectedFile = null;
+    _receipt = null;
+    _attachmentPhase = EmployeeContractAttachmentPhase.empty;
+    _attachmentError = null;
+    _fieldErrors = const <EmployeeContractField, String>{};
+    _formMessage = null;
+    _mode = EmployeeContractPaneMode.list;
+    _fileEpoch += 1;
+    _uploadEpoch += 1;
+    _draftsByUserId.remove(userId);
+    _filesByUserId.remove(userId);
+    _receiptsByUserId.remove(userId);
+    _attachmentPhasesByUserId.remove(userId);
+    _attachmentErrorsByUserId.remove(userId);
+    _notify();
+  }
 
   /// 失权立即清合同内容与到期数据：清列表、选中、草稿与凭据，丢弃在途
   /// 请求并呈现无权限态；人员基础页不受影响。
@@ -954,7 +1006,12 @@ class EmployeeContractController extends ChangeNotifier {
   }
 }
 
-/// 人员页本批到期提醒的独立控制器；不阻塞人员表。
+/// 人员页合同到期提醒的独立控制器；不阻塞人员表。
+///
+/// 结果按人员 id 缓存：分页增长只请求未查过的新增去重 id（每批最多 100），
+/// 已加载行所需结果按 id 保留；查询条件/会话变化由页面调用 [reset] 作废旧
+/// 代数；写成功后 [refreshUser] 作废在途响应并单查该员工；响应携带服务器
+/// 业务日 `asOfDate`，跨业务日即作废全部缓存，天数不在客户端自行重算。
 class EmployeeContractReminderController extends ChangeNotifier {
   EmployeeContractReminderController({
     required this.repository,
@@ -968,14 +1025,16 @@ class EmployeeContractReminderController extends ChangeNotifier {
 
   final Map<String, EmployeeContractReminder> _reminders =
       <String, EmployeeContractReminder>{};
-  String? _batchKey;
-  int _batchEpoch = 0;
+  final Set<String> _queriedIds = <String>{};
+  List<String> _lastIds = const <String>[];
+  DateTime? _asOfDate;
+  int _epoch = 0;
   bool _loading = false;
   AppFailure? _failure;
   bool _disposed = false;
 
-  /// 当前查询键；页面条件或分页变化时由调用方更新。
-  String? get batchKey => _batchKey;
+  /// 最近一次响应携带的服务器业务日；null 表示尚未成功查询。
+  DateTime? get asOfDate => _asOfDate;
 
   bool get isLoading => _loading;
 
@@ -986,71 +1045,120 @@ class EmployeeContractReminderController extends ChangeNotifier {
   EmployeeContractReminder? reminderFor(String userId) =>
       _reminders[userId.trim()];
 
-  /// 应用本批可见员工 id；去重、上限 100、旧响应丢弃。
-  Future<void> applyUserIds(List<String> userIds) async {
-    if (!canManageContracts) return;
-    final ids = _normalize(userIds);
-    final key = ids.join('|');
-    // 同一批次且上次已成功（含空结果）时不重发；失败后同 key 允许重试。
-    if (key == _batchKey && _failure == null) return;
-    _batchEpoch += 1;
-    _batchKey = key;
-    _loading = true;
+  /// 查询条件或会话变化：作废全部缓存与在途响应，下次同步全量重查。
+  void reset() {
+    _epoch += 1;
+    _lastIds = const <String>[];
+    _queriedIds.clear();
+    _reminders.clear();
+    _asOfDate = null;
     _failure = null;
     _notify();
-    final int epoch = _batchEpoch;
+  }
+
+  /// 合同域失权收束：清空全部到期数据与在途响应；人员表保持可用。
+  void handleRevocation() {
+    if (!canManageContracts) return;
+    _epoch += 1;
+    _lastIds = const <String>[];
+    _queriedIds.clear();
+    _reminders.clear();
+    _asOfDate = null;
+    _failure = AppFailure.forbidden(message: '合同到期信息暂不可用。');
+    _notify();
+  }
+
+  /// 同步本批可见员工 id：只请求未查过的新增去重 id；空结果也算已查。
+  Future<void> applyUserIds(List<String> userIds) async {
+    if (!canManageContracts) return;
+    final newIds = <String>[];
+    final seen = <String>{};
+    for (final raw in userIds) {
+      final id = raw.trim();
+      if (id.isEmpty || !seen.add(id) || _queriedIds.contains(id)) continue;
+      newIds.add(id);
+    }
+    if (newIds.isEmpty) return;
+    _lastIds = List<String>.of(newIds);
+    _loading = true;
+    _notify();
+    final int epoch = _epoch;
     try {
-      final result = await repository.queryExpiryReminders(userIds: ids);
-      if (epoch != _batchEpoch || _disposed) return;
-      _reminders
-        ..clear()
-        ..addEntries([
-          for (final reminder in result.items)
-            MapEntry('${reminder.userId}', reminder),
-        ]);
+      for (int start = 0; start < newIds.length; start += batchSize) {
+        final int end = (start + batchSize) < newIds.length
+            ? start + batchSize
+            : newIds.length;
+        final chunk = newIds.sublist(start, end);
+        final result = await repository.queryExpiryReminders(userIds: chunk);
+        if (epoch != _epoch || _disposed) return;
+        _absorb(result, chunk);
+      }
       _failure = null;
     } on AppFailure catch (failure) {
-      if (epoch != _batchEpoch || _disposed) return;
+      if (epoch != _epoch || _disposed) return;
       _failure = failure;
+      if (_isPermissionRevoked(failure)) {
+        // 失权清束：旧提醒不再展示；普通失败保留已查结果供重试。
+        _queriedIds.clear();
+        _reminders.clear();
+        _asOfDate = null;
+      }
     } on Object {
-      if (epoch != _batchEpoch || _disposed) return;
+      if (epoch != _epoch || _disposed) return;
       _failure = AppFailure.server(message: '合同到期信息暂不可用。');
     } finally {
-      if (epoch == _batchEpoch && !_disposed) {
+      if (epoch == _epoch && !_disposed) {
         _loading = false;
         _notify();
       }
     }
   }
 
-  /// 重试当前批次。
+  /// 重试上一次未完成的 id 集合；已成功的 id 在 applyUserIds 内自动跳过。
   Future<void> retry() async {
-    final List<String> ids = _batchKey == null || _batchKey!.isEmpty
-        ? const <String>[]
-        : _batchKey!.split('|');
-    if (ids.isEmpty) return;
-    await applyUserIds(ids);
+    if (_lastIds.isEmpty) return;
+    await applyUserIds(_lastIds);
   }
 
-  /// 创建或停用后失效指定员工提醒；清空批次键使下次 applyUserIds 重新拉取。
-  void invalidateUser(String userId) {
+  /// 写成功后重查指定员工：作废在途响应、清除该员工缓存后单查。
+  void refreshUser(String userId) {
     final String key = userId.trim();
-    if (key.isEmpty) return;
+    if (key.isEmpty || !canManageContracts) return;
+    _epoch += 1;
     _reminders.remove(key);
-    _batchKey = null;
+    _queriedIds.remove(key);
     _notify();
+    unawaited(applyUserIds(<String>[key]));
   }
 
-  List<String> _normalize(List<String> userIds) {
-    final seen = <String>{};
-    final result = <String>[];
-    for (final raw in userIds) {
-      final id = raw.trim();
-      if (id.isEmpty || !seen.add(id)) continue;
-      result.add(id);
+  void _absorb(EmployeeContractReminderPage result, List<String> chunk) {
+    final DateTime? serverDay = result.asOfDate;
+    if (serverDay != null &&
+        _asOfDate != null &&
+        _dateOnly(_asOfDate!) != _dateOnly(serverDay)) {
+      // 服务器业务日变化：全部旧天数作废，本次结果作为新业务日的起点。
+      _reminders.clear();
+      _queriedIds.clear();
     }
-    return List<String>.unmodifiable(result.take(batchSize));
+    if (serverDay != null) _asOfDate = serverDay;
+    for (final EmployeeContractReminder reminder in result.items) {
+      final String key = '${reminder.userId}';
+      _reminders[key] = reminder;
+      _queriedIds.add(key);
+    }
+    // 空结果同样是服务端事实：员工确无即将到期的合同，不重复请求。
+    for (final String id in chunk) {
+      _queriedIds.add(id.trim());
+    }
   }
+
+  bool _isPermissionRevoked(AppFailure failure) =>
+      failure.kind == FailureKind.forbidden ||
+      failure.kind == FailureKind.unauthorized ||
+      failure.kind == FailureKind.admissionDenied;
+
+  DateTime _dateOnly(DateTime value) =>
+      DateTime(value.year, value.month, value.day);
 
   @override
   void dispose() {

@@ -19,7 +19,7 @@ class FakeEmployeeContractRepository implements EmployeeContractRepository {
   /// 按 contractId 索引的附件脚本；缺记录时抛 [AppFailure.notFound]。
   final Map<int, EmployeeContractAttachment> attachments;
 
-  final EmployeeContractReminderPage? reminders;
+  EmployeeContractReminderPage? reminders;
 
   FakeEmployeeContractRepository({
     Map<int, EmployeeContractPage> pages = const <int, EmployeeContractPage>{},
@@ -60,6 +60,9 @@ class FakeEmployeeContractRepository implements EmployeeContractRepository {
 
   /// 详情延迟门：挂起详情响应，验证并发的合同选择按代数丢弃旧响应。
   Completer<void>? loadGate;
+
+  /// 提醒延迟门：挂起提醒响应，验证条件变化后旧响应按代数丢弃。
+  Completer<void>? remindersGate;
 
   int listCallCount = 0;
   int loadCallCount = 0;
@@ -193,6 +196,10 @@ class FakeEmployeeContractRepository implements EmployeeContractRepository {
   }) async {
     remindersCallCount += 1;
     remindersUserIds.add(userIds);
+    final gate = remindersGate;
+    if (gate != null) {
+      await gate.future;
+    }
     if (nextRemindersFailure != null) throw nextRemindersFailure!;
     final page = reminders;
     if (page == null) {
