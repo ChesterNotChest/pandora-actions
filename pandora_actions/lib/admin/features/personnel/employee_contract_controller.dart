@@ -919,6 +919,16 @@ class EmployeeContractController extends ChangeNotifier {
     _notify();
   }
 
+  /// 由提醒请求失权联动调用：清合同内容与在途请求并呈现无权限态。幂等，
+  /// 避免与「合同失权 → 清提醒」互相循环通知。
+  void revokeContent() {
+    if (_phase == AsyncPhase.denied && _draft.isBlank && _receipt == null) {
+      return;
+    }
+    _revokeContractContent();
+    _notify();
+  }
+
   /// 失权立即清合同内容与到期数据：清列表、选中、草稿与凭据，丢弃在途
   /// 请求并呈现无权限态；人员基础页不受影响。
   void _revokeContractContent() {
@@ -1008,29 +1018,39 @@ class EmployeeContractController extends ChangeNotifier {
 
 /// 人员页合同到期提醒的独立控制器；不阻塞人员表。
 ///
-/// 结果按人员 id 缓存：分页增长只请求未查过的新增去重 id（每批最多 100），
-/// 已加载行所需结果按 id 保留；查询条件/会话变化由页面调用 [reset] 作废旧
-/// 代数；写成功后 [refreshUser] 作废在途响应并单查该员工；响应携带服务器
-/// 业务日 `asOfDate`，跨业务日即作废全部缓存，天数不在客户端自行重算。
+/// 结果按人员 id 缓存：分页增长只请求未查过且不在途的新增去重 id（每批最多
+/// 100）；正常页面刷新用第一批作探针重新核对服务端 `asOfDate`，跨业务日即
+/// 作废旧天数并为仍显示的员工补齐本日结果，不在客户端重算天数。每次同步有
+/// 独立批次代数：旧批响应（成功或失败）不覆盖新批；查询条件/会话变化 [reset]、
+/// 写成功 [refreshUser]、失权 [handleRevocation] 都作废旧请求。
 class EmployeeContractReminderController extends ChangeNotifier {
   EmployeeContractReminderController({
     required this.repository,
     required this.canManageContracts,
     this.batchSize = 100,
+    this.onRevoked,
   });
 
   final EmployeeContractRepository repository;
   final bool canManageContracts;
   final int batchSize;
 
+  /// 提醒查询被服务端判定失权：通知宿主联动清合同内容、附件入口与草稿。
+  /// 仅由查询响应触发；外部 [handleRevocation] 不回调，避免双向循环通知。
+  final VoidCallback? onRevoked;
+
   final Map<String, EmployeeContractReminder> _reminders =
       <String, EmployeeContractReminder>{};
   final Set<String> _queriedIds = <String>{};
+  final Set<String> _inflightIds = <String>{};
+  List<String> _visibleIds = const <String>[];
   List<String> _lastIds = const <String>[];
   DateTime? _asOfDate;
-  int _epoch = 0;
+  int _batchSeq = 0;
+  int _activeBatch = 0;
   bool _loading = false;
   AppFailure? _failure;
+  bool _revoked = false;
   bool _disposed = false;
 
   /// 最近一次响应携带的服务器业务日；null 表示尚未成功查询。
@@ -1042,76 +1062,147 @@ class EmployeeContractReminderController extends ChangeNotifier {
 
   String? get errorMessage => _failure?.userMessage;
 
+  /// 本会话已因合同域失权收束；幂等联动用。
+  bool get isRevoked => _revoked;
+
   EmployeeContractReminder? reminderFor(String userId) =>
       _reminders[userId.trim()];
 
+  static List<String> _normalize(Iterable<String> raw) {
+    final seen = <String>{};
+    final result = <String>[];
+    for (final value in raw) {
+      final id = value.trim();
+      if (id.isEmpty || !seen.add(id)) continue;
+      result.add(id);
+    }
+    return result;
+  }
+
+  /// 页面声明当前仍显示的员工；[verify] 为真时即使全部已查，也用第一批
+  /// 作探针重新核对服务端业务日（正常刷新，不启动定时器）。
+  Future<void> syncVisible(List<String> userIds, {bool verify = false}) {
+    _visibleIds = _normalize(userIds);
+    return applyUserIds(_visibleIds, verify: verify);
+  }
+
   /// 查询条件或会话变化：作废全部缓存与在途响应，下次同步全量重查。
   void reset() {
-    _epoch += 1;
+    _invalidate();
+    _visibleIds = const <String>[];
     _lastIds = const <String>[];
     _queriedIds.clear();
     _reminders.clear();
     _asOfDate = null;
     _failure = null;
+    _revoked = false;
     _notify();
   }
 
-  /// 合同域失权收束：清空全部到期数据与在途响应；人员表保持可用。
+  /// 合同域失权收束（合同请求先失权时由页面调用）：清到期数据，幂等防循环。
   void handleRevocation() {
-    if (!canManageContracts) return;
-    _epoch += 1;
+    if (!canManageContracts || _revoked) return;
+    _invalidate();
     _lastIds = const <String>[];
     _queriedIds.clear();
     _reminders.clear();
     _asOfDate = null;
     _failure = AppFailure.forbidden(message: '合同到期信息暂不可用。');
+    _revoked = true;
     _notify();
   }
 
-  /// 同步本批可见员工 id：只请求未查过的新增去重 id；空结果也算已查。
-  Future<void> applyUserIds(List<String> userIds) async {
+  /// 作废在途批次：旧响应（含失败与旧业务日）不得落地或覆盖新状态。
+  void _invalidate() {
+    _batchSeq += 1;
+    _activeBatch = _batchSeq;
+    _inflightIds.clear();
+    _loading = false;
+  }
+
+  /// 同步本批可见员工 id：只请求新增去重且不在途的 id；同批重复同步不重发。
+  /// 每个请求带独立批次代数，旧批迟到响应（成功、失败或旧业务日）全部丢弃。
+  Future<void> applyUserIds(List<String> userIds, {bool verify = false}) async {
     if (!canManageContracts) return;
-    final newIds = <String>[];
-    final seen = <String>{};
-    for (final raw in userIds) {
-      final id = raw.trim();
-      if (id.isEmpty || !seen.add(id) || _queriedIds.contains(id)) continue;
-      newIds.add(id);
-    }
-    if (newIds.isEmpty) return;
-    _lastIds = List<String>.of(newIds);
+    final List<String> ids = _normalize(userIds);
+    if (ids.isEmpty) return;
+    final List<String> newIds = <String>[
+      for (final String id in ids)
+        if (!_queriedIds.contains(id) && !_inflightIds.contains(id)) id,
+    ];
+    // 正常页面刷新没有新增 id 时，用第一批作探针拿服务端最新业务日；
+    // 已有请求在途时不另发，保证「每批只请求一次」。
+    final bool probe = verify && newIds.isEmpty && _inflightIds.isEmpty;
+    final List<String> requestIds = newIds.isNotEmpty
+        ? newIds
+        : probe
+        ? ids.sublist(0, batchSize < ids.length ? batchSize : ids.length)
+        : const <String>[];
+    if (requestIds.isEmpty) return;
+    _lastIds = List<String>.of(requestIds);
+    final int batch = ++_batchSeq;
+    _activeBatch = batch;
+    _inflightIds.addAll(requestIds);
     _loading = true;
+    _failure = null;
     _notify();
-    final int epoch = _epoch;
     try {
-      for (int start = 0; start < newIds.length; start += batchSize) {
-        final int end = (start + batchSize) < newIds.length
+      for (int start = 0; start < requestIds.length; start += batchSize) {
+        final int end = (start + batchSize) < requestIds.length
             ? start + batchSize
-            : newIds.length;
-        final chunk = newIds.sublist(start, end);
-        final result = await repository.queryExpiryReminders(userIds: chunk);
-        if (epoch != _epoch || _disposed) return;
-        _absorb(result, chunk);
+            : requestIds.length;
+        final List<String> chunk = requestIds.sublist(start, end);
+        final EmployeeContractReminderPage result;
+        try {
+          result = await repository.queryExpiryReminders(userIds: chunk);
+        } on AppFailure catch (failure) {
+          if (batch != _activeBatch || _disposed) return;
+          _release(chunk);
+          _failure = failure;
+          if (_isPermissionRevoked(failure)) _revokeFromResponse(failure);
+          return;
+        } on Object {
+          if (batch != _activeBatch || _disposed) return;
+          _release(chunk);
+          _failure = AppFailure.server(message: '合同到期信息暂不可用。');
+          return;
+        }
+        if (batch != _activeBatch || _disposed) return;
+        _release(chunk);
+        final bool dayChanged = _absorb(result, chunk);
+        _failure = null;
+        if (dayChanged && _visibleIds.isNotEmpty) {
+          // 旧行在新业务日尚无结果：作废旧批次，为仍显示的员工补齐本日事实。
+          _invalidate();
+          unawaited(syncVisible(_visibleIds));
+          return;
+        }
       }
-      _failure = null;
-    } on AppFailure catch (failure) {
-      if (epoch != _epoch || _disposed) return;
-      _failure = failure;
-      if (_isPermissionRevoked(failure)) {
-        // 失权清束：旧提醒不再展示；普通失败保留已查结果供重试。
-        _queriedIds.clear();
-        _reminders.clear();
-        _asOfDate = null;
-      }
-    } on Object {
-      if (epoch != _epoch || _disposed) return;
-      _failure = AppFailure.server(message: '合同到期信息暂不可用。');
     } finally {
-      if (epoch == _epoch && !_disposed) {
+      if (batch == _activeBatch && !_disposed) {
         _loading = false;
         _notify();
       }
     }
+  }
+
+  /// 请求结束（成功或失败）后释放在途 id；失败集合可经 retry 重发。
+  void _release(List<String> chunk) {
+    _inflightIds.removeAll(chunk);
+    _lastIds = List<String>.of(chunk);
+  }
+
+  /// 提醒请求自身失权：清两类数据并通知宿主清合同，普通失败保持可重试。
+  void _revokeFromResponse(AppFailure failure) {
+    _invalidate();
+    _lastIds = const <String>[];
+    _queriedIds.clear();
+    _reminders.clear();
+    _asOfDate = null;
+    _failure = failure;
+    _revoked = true;
+    _notify();
+    onRevoked?.call();
   }
 
   /// 重试上一次未完成的 id 集合；已成功的 id 在 applyUserIds 内自动跳过。
@@ -1124,18 +1215,25 @@ class EmployeeContractReminderController extends ChangeNotifier {
   void refreshUser(String userId) {
     final String key = userId.trim();
     if (key.isEmpty || !canManageContracts) return;
-    _epoch += 1;
+    _invalidate();
     _reminders.remove(key);
     _queriedIds.remove(key);
     _notify();
     unawaited(applyUserIds(<String>[key]));
   }
 
-  void _absorb(EmployeeContractReminderPage result, List<String> chunk) {
+  /// 吸收一批响应；返回是否发现服务器业务日变化。旧业务日迟到响应整体
+  /// 丢弃（不回退日期、不回写天数），由批次代数与此处双重防护。
+  bool _absorb(EmployeeContractReminderPage result, List<String> chunk) {
     final DateTime? serverDay = result.asOfDate;
-    if (serverDay != null &&
-        _asOfDate != null &&
-        _dateOnly(_asOfDate!) != _dateOnly(serverDay)) {
+    bool dayChanged = false;
+    if (serverDay != null && _asOfDate != null) {
+      final DateTime current = _dateOnly(_asOfDate!);
+      final DateTime incoming = _dateOnly(serverDay);
+      if (incoming.isBefore(current)) return false;
+      dayChanged = incoming != current;
+    }
+    if (dayChanged) {
       // 服务器业务日变化：全部旧天数作废，本次结果作为新业务日的起点。
       _reminders.clear();
       _queriedIds.clear();
@@ -1150,6 +1248,7 @@ class EmployeeContractReminderController extends ChangeNotifier {
     for (final String id in chunk) {
       _queriedIds.add(id.trim());
     }
+    return dayChanged;
   }
 
   bool _isPermissionRevoked(AppFailure failure) =>

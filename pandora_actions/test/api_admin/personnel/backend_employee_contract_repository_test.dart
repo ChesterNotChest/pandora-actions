@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:pandora_actions/admin/features/api/admin_api_context.dart';
 import 'package:pandora_actions/admin/features/personnel/api/backend_employee_contract_repository.dart';
+import 'package:pandora_actions/admin/features/personnel/employee_contract_controller.dart';
 import 'package:pandora_actions/admin/features/personnel/employee_contract_models.dart';
 import 'package:pandora_actions/core/errors/app_failure.dart';
 
@@ -387,5 +388,186 @@ void main() {
       expect(failure.statusCode, 409);
       expect(failure.fields['contractNo'], '合同编号已存在。');
     }
+  });
+
+  test('端到端：选人→上传→冲突重试→创建→下载→停用→提醒→切人草稿', () async {
+    const pdfBytes = <int>[0x25, 0x50, 0x44, 0x46, 0x2d, 0x31];
+    final String expiresAt = DateTime.now()
+        .add(const Duration(days: 7))
+        .toIso8601String();
+    int createCalls = 0;
+    final seen = <String>{};
+    backend.handler = (http.Request request) async {
+      final String path = request.url.path;
+      seen.add('${request.method} $path');
+      if (path == '/api/users/1/employee-contracts' &&
+          request.method == 'GET') {
+        return ok(<String, dynamic>{
+          'items': <Map<String, dynamic>>[
+            contractJson(id: 7, attachmentName: 'contract-7.pdf'),
+            if (createCalls > 1)
+              contractJson(id: 9, termType: 'INDEFINITE', contractNo: 'HT-NEW'),
+          ],
+          'page': 0,
+          'size': 20,
+          'total': createCalls > 1 ? 2 : 1,
+          'defaultContractId': 7,
+          'asOfDate': '2026-06-01',
+        });
+      }
+      if (path == '/api/users/2/employee-contracts' &&
+          request.method == 'GET') {
+        return ok(<String, dynamic>{
+          'items': <Map<String, dynamic>>[],
+          'page': 0,
+          'size': 20,
+          'total': 0,
+          'asOfDate': '2026-06-01',
+        });
+      }
+      if (path == '/api/users/1/employee-contract-uploads') {
+        return ok(<String, dynamic>{
+          'uploadReceipt': 'receipt-e2e',
+          'fileName': 'contract.pdf',
+          'size': pdfBytes.length,
+          'expiresAt': expiresAt,
+        });
+      }
+      if (path == '/api/users/1/employee-contracts' &&
+          request.method == 'POST') {
+        createCalls += 1;
+        if (createCalls == 1) {
+          // A 的重叠冲突：保留草稿与同一 receipt，刷新历史后按同请求重试。
+          return apiFail(
+            'CONTRACT_OVERLAP',
+            '合同日期重叠。',
+            status: 409,
+            fields: <String, dynamic>{'startsOn': '合同日期重叠。'},
+          );
+        }
+        return ok(
+          contractJson(id: 9, termType: 'INDEFINITE', contractNo: 'HT-NEW'),
+        );
+      }
+      if (path == '/api/users/1/employee-contracts/7') {
+        return ok(
+          contractJson(
+            id: 7,
+            attachmentName: 'contract-7.pdf',
+            downloadPath: '/api/users/1/employee-contracts/7/attachment',
+          ),
+        );
+      }
+      if (path == '/api/users/1/employee-contracts/9') {
+        return ok(
+          contractJson(id: 9, termType: 'INDEFINITE', contractNo: 'HT-NEW'),
+        );
+      }
+      if (path == '/api/users/1/employee-contracts/7/disable') {
+        return ok(<String, dynamic>{
+          'contractId': 7,
+          'disabledAt': '2026-06-01T08:30:00',
+        });
+      }
+      if (path == '/api/users/1/employee-contracts/7/attachment') {
+        return http.Response.bytes(
+          pdfBytes,
+          200,
+          headers: <String, String>{'content-type': 'application/pdf'},
+        );
+      }
+      if (path == '/api/employee-contracts/expiry-reminders/query') {
+        return ok(<String, dynamic>{
+          'asOfDate': '2026-06-01',
+          'items': <Map<String, dynamic>>[
+            <String, dynamic>{'userId': 1, 'contractId': 9, 'daysRemaining': 5},
+          ],
+        });
+      }
+      return apiFail('NOT_FOUND', '未知路径', status: 404);
+    };
+
+    final controller = EmployeeContractController(repository: repository);
+    addTearDown(controller.dispose);
+
+    // 选员工：全局 defaultContractId 在首页直接选中，不另发详情请求。
+    await controller.load('1');
+    expect(controller.selectedContractId, 7);
+
+    // 新建草稿并真实上传：成功后提交门槛才打开。
+    controller.startCreate();
+    controller.updateContractNo('HT-NEW');
+    controller.updateTermType(EmployeeContractTermType.indefinite);
+    controller.updateSignedOn(DateTime(2026, 5, 1));
+    controller.updateStartsOn(DateTime(2026, 5, 2));
+    await controller.selectFile(fileName: 'contract.pdf', bytes: pdfBytes);
+    expect(controller.receipt?.receipt, 'receipt-e2e');
+    expect(controller.canSubmit, isTrue);
+
+    // 冲突：显示实际原因、保留输入与同一凭据，再用同请求重试成功。
+    expect(await controller.submit(), isFalse);
+    expect(controller.draft.contractNo, 'HT-NEW');
+    expect(controller.draft.uploadReceipt, 'receipt-e2e');
+    final firstCreate = backend.requests.firstWhere(
+      (http.Request r) =>
+          r.method == 'POST' && r.url.path == '/api/users/1/employee-contracts',
+    );
+    expect(requestJson(firstCreate)['uploadReceipt'], 'receipt-e2e');
+
+    expect(await controller.submit(), isTrue);
+    expect(createCalls, 2);
+    expect(controller.selectedContractId, 9);
+    expect(controller.draft.isBlank, isTrue);
+
+    // 历史下载：绑定所选合同 id，返回服务端规范名与原 PDF 字节。
+    await controller.selectContract(7);
+    final attachment = await controller.downloadSelected();
+    expect(attachment, isNotNull);
+    expect(attachment!.fileName, 'contract-7.pdf');
+    expect(attachment.bytes, pdfBytes);
+
+    // 停用：按所选 id 执行并刷新历史。
+    expect(await controller.disableSelected(), isTrue);
+
+    // 到期提醒：按真实端点批量查询，业务日与天数来自服务端。
+    final reminders = await repository.queryExpiryReminders(
+      userIds: <String>['1', '1', '2'],
+    );
+    expect(reminders.asOfDate, DateTime(2026, 6, 1));
+    expect(reminders.items.single.daysRemaining, 5);
+    final reminderRequest = backend.requests.lastWhere(
+      (http.Request r) =>
+          r.url.path == '/api/employee-contracts/expiry-reminders/query',
+    );
+    expect(requestJson(reminderRequest)['userIds'], <int>[1, 2]);
+
+    // 切人草稿：员工 1 的草稿按 userId 保留，切回后恢复。
+    controller.startCreate();
+    controller.updateContractNo('HT-KEEP');
+    await controller.load('2');
+    expect(controller.draft.contractNo, isEmpty);
+    await controller.load('1');
+    expect(controller.draft.contractNo, 'HT-KEEP');
+
+    // 七组接口与 multipart 事实都经真实共享请求层到达 Mock 后端。
+    expect(
+      seen,
+      containsAll(<String>[
+        'GET /api/users/1/employee-contracts',
+        'GET /api/users/1/employee-contracts/7',
+        'POST /api/users/1/employee-contract-uploads',
+        'POST /api/users/1/employee-contracts',
+        'GET /api/users/1/employee-contracts/7/attachment',
+        'POST /api/users/1/employee-contracts/7/disable',
+        'POST /api/employee-contracts/expiry-reminders/query',
+        'GET /api/users/2/employee-contracts',
+      ]),
+    );
+    final uploadRequest = backend.requests.firstWhere(
+      (http.Request r) =>
+          r.url.path == '/api/users/1/employee-contract-uploads',
+    );
+    expect(uploadRequest.headers['authorization'], 'Bearer test-token');
+    expect(uploadRequest.body, contains('filename="contract.pdf"'));
   });
 }

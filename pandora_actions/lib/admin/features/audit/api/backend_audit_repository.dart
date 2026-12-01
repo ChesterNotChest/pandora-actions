@@ -1,4 +1,5 @@
 import 'dart:async';
+
 import 'package:flutter/foundation.dart' show Uint8List;
 
 import 'package:chopper/chopper.dart';

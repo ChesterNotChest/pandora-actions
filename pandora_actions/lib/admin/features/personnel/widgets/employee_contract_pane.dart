@@ -246,7 +246,8 @@ class _EmployeeContractPaneState extends State<EmployeeContractPane> {
         controller.discardDraft();
         return true;
       case _ContractsLeaveDecision.save:
-        return controller.submit();
+        // 与表单提交共用写后刷新：保存成功才离开，失败留在草稿。
+        return _submitWithRefresh();
     }
   }
 
@@ -701,10 +702,17 @@ class _EmployeeContractPaneState extends State<EmployeeContractPane> {
     );
   }
 
-  Future<void> _submit() async {
+  /// 所有成功创建路径（表单提交、离开时「保存并离开」）共用：成功后
+  /// 作废旧提醒批次并重查该员工，失败保留草稿。
+  Future<bool> _submitWithRefresh() async {
     final success = await widget.controller.submit();
-    if (!success || !mounted) return;
+    if (!success || !mounted) return false;
     await widget.onCreated?.call();
+    return true;
+  }
+
+  Future<void> _submit() async {
+    await _submitWithRefresh();
   }
 
   Future<void> _disable() async {

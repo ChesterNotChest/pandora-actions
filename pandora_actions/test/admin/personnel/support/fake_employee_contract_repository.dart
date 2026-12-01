@@ -64,6 +64,14 @@ class FakeEmployeeContractRepository implements EmployeeContractRepository {
   /// 提醒延迟门：挂起提醒响应，验证条件变化后旧响应按代数丢弃。
   Completer<void>? remindersGate;
 
+  /// 按调用序号（1 起）配置的延迟门/响应/失败：用于验证请求交错时
+  /// 旧批响应不覆盖新批，以及服务端业务日倒序到达。
+  final Map<int, Completer<void>> remindersGatesByCall =
+      <int, Completer<void>>{};
+  final Map<int, EmployeeContractReminderPage> remindersByCall =
+      <int, EmployeeContractReminderPage>{};
+  final Map<int, AppFailure> reminderFailuresByCall = <int, AppFailure>{};
+
   int listCallCount = 0;
   int loadCallCount = 0;
   int uploadCallCount = 0;
@@ -196,16 +204,26 @@ class FakeEmployeeContractRepository implements EmployeeContractRepository {
   }) async {
     remindersCallCount += 1;
     remindersUserIds.add(userIds);
-    final gate = remindersGate;
+    final gate = remindersGatesByCall[remindersCallCount] ?? remindersGate;
     if (gate != null) {
       await gate.future;
     }
-    if (nextRemindersFailure != null) throw nextRemindersFailure!;
-    final page = reminders;
+    final failure =
+        reminderFailuresByCall[remindersCallCount] ?? nextRemindersFailure;
+    if (failure != null) throw failure;
+    final page = remindersByCall[remindersCallCount] ?? reminders;
     if (page == null) {
       throw AppFailure.server(message: '替身未配置提醒结果。');
     }
-    return page;
+    // 与服务端一致：只返回本批请求 id 的提醒，不回传无关员工的结果。
+    final requested = <String>{for (final id in userIds) id.trim()};
+    return EmployeeContractReminderPage(
+      asOfDate: page.asOfDate,
+      items: <EmployeeContractReminder>[
+        for (final item in page.items)
+          if (requested.contains('${item.userId}')) item,
+      ],
+    );
   }
 }
 

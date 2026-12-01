@@ -280,6 +280,114 @@ void main() {
     expect(controller.draft.isBlank, isTrue);
     expect(controller.hasUnsavedDraft, isFalse);
   });
+
+  testWidgets('保存并离开失败时留在草稿，不返回也不刷新提醒', (WidgetTester tester) async {
+    final repository = buildSingleContractRepository(
+      contractFixture(contractId: 7, contractNo: 'HT-007'),
+    );
+    var backCalled = 0;
+    var createdCalls = 0;
+    final controller = EmployeeContractController(repository: repository);
+    addTearDown(controller.dispose);
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.light(),
+        home: Scaffold(
+          body: SizedBox(
+            width: 720,
+            child: EmployeeContractPane(
+              controller: controller,
+              userId: '1',
+              employeeName: '张三',
+              onBack: () => backCalled += 1,
+              onCreated: () async => createdCalls += 1,
+            ),
+          ),
+        ),
+      ),
+    );
+    await controller.load('1');
+    await pumpFrames(tester);
+    controller.startCreate();
+    controller.updateContractNo('HT-INCOMPLETE');
+    await pumpFrames(tester);
+
+    await tester.tap(find.byKey(const Key('employee-contract-back')));
+    await pumpFrames(tester);
+    await tester.tap(find.byKey(const Key('employee-contract-leave-save')));
+    await pumpFrames(tester);
+
+    expect(repository.createCallCount, 0);
+    expect(createdCalls, 0);
+    expect(backCalled, 0);
+    expect(controller.mode, EmployeeContractPaneMode.create);
+    expect(controller.draft.contractNo, 'HT-INCOMPLETE');
+    expect(find.byKey(const Key('employee-contract-no')), findsOneWidget);
+  });
+
+  testWidgets('保存并离开成功后经 onCreated 刷新提醒并返回资料', (WidgetTester tester) async {
+    final receipt = EmployeeContractUploadReceipt(
+      receipt: 'receipt-1',
+      fileName: 'contract.pdf',
+      size: 6,
+      expiresAt: DateTime.now().add(const Duration(days: 7)),
+    );
+    final created = contractFixture(contractId: 9, contractNo: 'HT-NEW');
+    final repository = FakeEmployeeContractRepository(
+      pages: <int, EmployeeContractPage>{
+        0: pageFixture(items: <EmployeeContract>[], page: 0, total: 0),
+      },
+      contracts: <int, EmployeeContract>{9: created},
+      receipts: <String, EmployeeContractUploadReceipt>{
+        'contract.pdf': receipt,
+      },
+    )..createdContract = created;
+    var backCalled = 0;
+    var createdCalls = 0;
+    final controller = EmployeeContractController(repository: repository);
+    addTearDown(controller.dispose);
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.light(),
+        home: Scaffold(
+          body: SizedBox(
+            width: 720,
+            child: EmployeeContractPane(
+              controller: controller,
+              userId: '1',
+              employeeName: '张三',
+              onBack: () => backCalled += 1,
+              onCreated: () async => createdCalls += 1,
+            ),
+          ),
+        ),
+      ),
+    );
+    await controller.load('1');
+    await pumpFrames(tester);
+    controller.startCreate();
+    controller.updateContractNo('HT-NEW');
+    controller.updateTermType(EmployeeContractTermType.indefinite);
+    controller.updateSignedOn(DateTime(2026, 5, 1));
+    controller.updateStartsOn(DateTime(2026, 5, 2));
+    await controller.selectFile(
+      fileName: 'contract.pdf',
+      bytes: <int>[0x25, 0x50, 0x44, 0x46, 0x2d, 0x31],
+    );
+    await pumpFrames(tester);
+    expect(controller.canSubmit, isTrue);
+
+    await tester.tap(find.byKey(const Key('employee-contract-back')));
+    await pumpFrames(tester);
+    await tester.tap(find.byKey(const Key('employee-contract-leave-save')));
+    await pumpFrames(tester, frames: 40);
+
+    expect(repository.createCallCount, 1);
+    expect(createdCalls, 1);
+    expect(backCalled, 1);
+    expect(controller.mode, EmployeeContractPaneMode.list);
+    expect(controller.draft.isBlank, isTrue);
+  });
 }
 
 /// 单合同仓库的便捷构造。

@@ -1,7 +1,6 @@
 import 'package:chopper/chopper.dart';
 import 'package:flutter/foundation.dart' show Uint8List;
 
-
 import '../../core/api/backend_api.dart';
 import '../../core/api/generated/client_index.dart';
 import '../../core/runtime/runtime_scope.dart';
