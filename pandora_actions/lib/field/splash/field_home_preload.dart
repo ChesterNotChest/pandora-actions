@@ -28,6 +28,7 @@ class FieldHomePreload {
       homeRepository: home,
       dailyPlansRepository: daily,
       notificationRepository: _notifications,
+      customerRepository: original.customerRepository,
       calendarRepository: original.calendarRepository,
       taskOverviewRepository: original.taskOverviewRepository,
       holidayCalendarStore: original.holidayCalendarStore,
