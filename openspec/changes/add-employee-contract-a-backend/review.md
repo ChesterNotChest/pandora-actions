@@ -3,68 +3,60 @@
 ## 审查记录
 
 - PR：#108，`feat/contract-a-backend`。
-- 实现提交：`455fba19adf2aeff534f36901d0871bf9fd87b0b`。
-- 依据：分配的 `add-employee-contract-a-backend` 全部两份增量 SPEC、proposal、design、tasks、test-plan，实际后端、迁移、配置和测试正文。
-- 本轮仅更新本审查记录；未修改实现、规格、任务勾选或测试，也未运行测试。
+- 本轮实现提交：`f36bdeee7412404325a7091b7064a91b0d1b41a9`。
+- 依据：本分工全部两份增量 SPEC、proposal、design、tasks、test-plan，以及后端、迁移、部署和测试正文。清理接线按本轮要求沿用头像策略。
+- 本轮只修改审查记录，实现和任务勾选由实现方修正。
 
 ## 结论
 
 VERDICT: REQUEST_CHANGES
 
-本分支正确使用了分配的 SPEC，没有另起炉灶，也未修改批准的规格内容。HMAC 上传凭据、PDFBox 解析、受控下载、孤儿对象清理及合同审计均有 design D2–D5 的明确依据，属于本分工。以下问题须按该规格修正，不另拟替代合同。
+已修正同对象幂等判断顺序、multipart 容量、离职员工访问、完整 Key/用户复核、锁内附件复核与逐用户清理事务、宽限期约束。附件经后端中转并复用共享 `OssStorage`，仅管理员 mng，其余职位 stp。以下问题仍须按既有 SPEC 完成。
 
 ## 审查意见
 
-### 1. [P1] 同凭据重试先被自身合同的重叠检查拒绝
+### 1. [P1] 生产部署没有接入首次密钥初始化
 
-定位：[EmployeeContractOperations.create](https://github.com/ChesterNotChest/pandora-actions/blob/455fba19adf2aeff534f36901d0871bf9fd87b0b/pandora_server/src/com/pandora/server/services/EmployeeContractModule/EmployeeContractOperations.java#L98)。
+定位：[Jenkinsfile](https://github.com/ChesterNotChest/pandora-actions/blob/f36bdeee7412404325a7091b7064a91b0d1b41a9/Jenkinsfile#L140)、[初始化脚本](https://github.com/ChesterNotChest/pandora-actions/blob/f36bdeee7412404325a7091b7064a91b0d1b41a9/deploy/ensure-employee-contract-signing-key.sh#L5)。
 
-创建已提交、响应丢失后，用同 receipt、同字段重试，现有未停用合同会在重叠循环中命中自身，立即返回 409；后面的同对象幂等返回永远到不了。依照 `backend--employee-contract / 上传幂等重试与有界孤儿清理 / 响应丢失后的同凭据重试` 和 design D4，在同一用户锁内先识别同对象已提交事实：同字段返回原主键，改字段 409；只有真正的新合同再检查期间互斥。补足该场景的记录数与对象保持断言。
+脚本只被 `deploy-dev.sh` 调用；生产 Jenkins 直接检查 `ai.env` 后构建、启动，没有分发或执行初始化脚本。首次未配置密钥的环境不会自动生成密钥，合同上传仍不可用。按照 `backend--employee-contract / 上传凭据密钥首次生成并持久复用`、design D4/D5 和任务 3.7，让现有部署入口共用初始化逻辑，完成持久化后再向实例注入同一配置；已有合法值原样保留。两个入口及行为验证完成后再勾选 3.7。
 
-### 2. [P1] 传输层仍把合法 PDF 限制在 3 MiB
+### 2. [P1] 空密钥配置会在每次部署时重新生成
 
-定位：[application.yml multipart](https://github.com/ChesterNotChest/pandora-actions/blob/455fba19adf2aeff534f36901d0871bf9fd87b0b/pandora_server/src/resources/application.yml#L61)。
+定位：[读取首个值](https://github.com/ChesterNotChest/pandora-actions/blob/f36bdeee7412404325a7091b7064a91b0d1b41a9/deploy/ensure-employee-contract-signing-key.sh#L40)、[复制后追加](https://github.com/ChesterNotChest/pandora-actions/blob/f36bdeee7412404325a7091b7064a91b0d1b41a9/deploy/ensure-employee-contract-signing-key.sh#L79)。
 
-Service 虽允许 20 MiB，现行 `max-file-size: 3MB`、`max-request-size: 4MB` 会让较大合法 PDF 在进入 Service 前被拒绝。依照 `管理员专属受控附件 / 上传准入与提交前提` 和 design D4，使 multipart 容量容纳 20 MiB 文件及封装开销，头像原有 2 MiB 业务限制继续由头像入口保持。通过真实 HTTP 上传验证上限文件与超一字节的行为。
+已有 `EMPLOYEE_CONTRACT_UPLOAD_SIGNING_KEY=` 空行时，脚本保留空行并追加新值；下次 `head -n1` 仍读空值，再次生成。并发调用经过 flock 后也会依次生成不同密钥，重新部署的生效值改变，原有效凭据验签失败。按上述密钥 Requirement 及两个 Scenario，原位处理空配置，保证再次或并发初始化读取首次保存的同一值，其他配置保留；补充空值初始化、再次部署及并发复用的行为断言。
 
-### 3. [P2] 把在职状态额外变成了合同访问和创建门槛
+### 3. [P2] 清理无触发方，跨轮扫描仍会饿死后续页
 
-定位：[create 的在职检查](https://github.com/ChesterNotChest/pandora-actions/blob/455fba19adf2aeff534f36901d0871bf9fd87b0b/pandora_server/src/com/pandora/server/services/EmployeeContractModule/EmployeeContractOperations.java#L93)、[requireUser](https://github.com/ChesterNotChest/pandora-actions/blob/455fba19adf2aeff534f36901d0871bf9fd87b0b/pandora_server/src/com/pandora/server/services/EmployeeContractModule/EmployeeContractOperations.java#L175)。
+定位：[cleanupOnce](https://github.com/ChesterNotChest/pandora-actions/blob/f36bdeee7412404325a7091b7064a91b0d1b41a9/pandora_server/src/com/pandora/server/services/EmployeeContractCleanupService.java#L90)、[头像现有调度](https://github.com/ChesterNotChest/pandora-actions/blob/f36bdeee7412404325a7091b7064a91b0d1b41a9/pandora_server/src/com/pandora/server/services/AvatarCleanupService.java#L79)。
 
-管理员为离职人员上传、新增、读取历史列表/详情或停用合同，都会因 `!user.isActive()` 返回不存在。design D2 明确“创建不要求员工在职”“离职保留合同历史，不自动停用”，D4 只要求目标员工真实存在。移除这项额外门槛，保持操作者的 ectr 管理员授权和合同归属检查；覆盖离职员工已有合同读取和合法维护。
+生产代码没有调用 `cleanupOnce`。即使周期调用，每轮局部 `cursor=null`，只扫描前 `5×limit` 条；这些全是已引用历史附件时，后页孤儿永久留存。按 design D4 及本轮要求，沿用头像的 Spring 定时调度、有界批次和跨轮内存游标，失败记录后下轮继续；保留用户锁、宽限期及全部引用（含停用合同）保护，不另建 cron、运维平台或游标表。覆盖多轮跨过已引用前页后回收后页孤儿，以及失败后的继续扫描。
 
-### 4. [P2] 孤儿清理总是重扫第一页，后续对象永久到不了
+### 4. [P2] 跨页默认合同测试仍在构造时违反期间互斥
 
-定位：[cleanupOnce 的 list 调用](https://github.com/ChesterNotChest/pandora-actions/blob/455fba19adf2aeff534f36901d0871bf9fd87b0b/pandora_server/src/com/pandora/server/services/EmployeeContractCleanupService.java#L59)。
+定位：[defaultContractIsGlobal](https://github.com/ChesterNotChest/pandora-actions/blob/f36bdeee7412404325a7091b7064a91b0d1b41a9/pandora_server/src/com/pandora/server/tests/EmployeeContractTest/EmployeeContractMysqlTest.java#L180)。
 
-每次都用空延续游标读取前 `limit` 条，且不消费返回游标。只要第一页全是永久保留的已引用附件，后续页的无引用对象在任意多次调用后仍不会被检查。按 design D4 的有界分页继续扫描；每次工作量有界，同时保证后续页能推进，不新增持久游标表。
+先创建 2000–2099 的未停用合同，再创建 2010 年起的历史合同，后者在调用停用前就与前者冲突，首轮即 409，走不到分页断言。按 `全局默认合同与分页一致 / 默认合同不在历史第一页`，先合法创建并停用历史，再创建覆盖今天、排序落在后页的生效合同；真实执行并断言默认 id、分页内容和 total，保留期间互斥规则。
 
-### 5. [P2] 清理未确认用户存在及完整 Key 形状就执行删除
+### 5. [P2] 分工 A 的契约导出尚未交付
 
-定位：[清理前置检查与删除](https://github.com/ChesterNotChest/pandora-actions/blob/455fba19adf2aeff534f36901d0871bf9fd87b0b/pandora_server/src/com/pandora/server/services/EmployeeContractCleanupService.java#L63)、[userIdOf](https://github.com/ChesterNotChest/pandora-actions/blob/455fba19adf2aeff534f36901d0871bf9fd87b0b/pandora_server/src/com/pandora/server/services/EmployeeContractCleanupService.java#L85)。
+定位：[tasks.md](https://github.com/ChesterNotChest/pandora-actions/blob/f36bdeee7412404325a7091b7064a91b0d1b41a9/openspec/changes/add-employee-contract-a-backend/tasks.md#L25)。
 
-Key 只解析前面的正整数，未校验余下对象名；`UserLifecycleLockPort` 对不存在用户的无操作锁并不抛异常，清理也没有再确认用户存在。因此类似本环境前缀下“数字/未知路径”的对象、或用户已不存在的对象，会被当成合法孤儿删除。依照 design D4 明确的“无用户、Key 不规范跳过”，先确认合同 Key 的完整形状，并在锁后确认真实用户，随后才查引用并删除。保护已停用合同引用的现有判断应保留。
+七个合同接口的 OpenAPI 和生成客户端尚未导出，4.2、4.3 仍未完成。按 proposal 分工及 design D5 完成真实接口导出、生成客户端和 A/B 对接，核对 DATE、分页/defaultContractId/asOfDate、字段错误、multipart 和二进制下载合同，沿用既有生成链路。
 
-### 6. [P2] 附件复核和清理事务没有遵守批准的用户锁边界
+### 6. [P2] 已勾选事务与清理能力仍缺业务验收
 
-定位：[创建先验对象再取锁](https://github.com/ChesterNotChest/pandora-actions/blob/455fba19adf2aeff534f36901d0871bf9fd87b0b/pandora_server/src/com/pandora/server/services/EmployeeContractModule/EmployeeContractOperations.java#L91)、[整页清理事务](https://github.com/ChesterNotChest/pandora-actions/blob/455fba19adf2aeff534f36901d0871bf9fd87b0b/pandora_server/src/com/pandora/server/services/EmployeeContractCleanupService.java#L55)。
+定位：[任务 2.3、3.2、3.4](https://github.com/ChesterNotChest/pandora-actions/blob/f36bdeee7412404325a7091b7064a91b0d1b41a9/openspec/changes/add-employee-contract-a-backend/tasks.md#L12)、[EmployeeContractOssTest](https://github.com/ChesterNotChest/pandora-actions/blob/f36bdeee7412404325a7091b7064a91b0d1b41a9/pandora_server/src/com/pandora/server/tests/EmployeeContractTest/EmployeeContractOssTest.java#L1)。
 
-创建在取得用户锁之前读对象验证，锁内没有再核对对象；清理则由一个 REQUIRES_NEW 事务覆盖整页，逐步持有多名用户的锁直到整页结束。design D2/D4 要求创建在用户锁内复核附件；清理按解析出的用户取得独立事务，锁内复核全部引用后删除。请按该顺序收敛事务阶段，使创建与清理使用同一个用户锁协议，并及时释放每名用户的锁。
+新增 HTTP/OSS 测试已覆盖部分上传、验签和权限路径；审计失败回滚、提交响应丢失后同主键重试/改字段冲突，以及宽限内外、停用引用、未知提交和删除失败的清理删除集合断言仍未落实。并发用例只覆盖两个新增，缺少任务 2.4 的停用与新增交错。按既有 test-plan 对应 Scenario 补齐真实事务及对象替身测试并执行，按实际完成情况调整勾选和映射，不新增 SPEC 文字检查器。
 
-### 7. [P2] 可配置凭据时效与固定清理宽限之间没有约束
+## 本轮验证
 
-定位：[固定 GRACE](https://github.com/ChesterNotChest/pandora-actions/blob/455fba19adf2aeff534f36901d0871bf9fd87b0b/pandora_server/src/com/pandora/server/services/EmployeeContractCleanupService.java#L29)、[可配置 receipt TTL](https://github.com/ChesterNotChest/pandora-actions/blob/455fba19adf2aeff534f36901d0871bf9fd87b0b/pandora_server/src/resources/application.yml#L133)。
-
-receipt TTL 可以配置，但清理固定 24 小时，没有验证“24 小时严格大于 TTL 加 OSS 总预算”。配置 TTL 超过 24 小时后，仍有效且允许提交的上传对象就会被清理。按 design D4 验证这两个时限的关系；配置不满足关系时明确拒绝，而不是接受会误删有效上传的组合。
-
-### 8. [P2] 已勾选能力的验收缺失，现有跨页默认测试夹具本身无法成立
-
-定位：[defaultContractIsGlobal](https://github.com/ChesterNotChest/pandora-actions/blob/455fba19adf2aeff534f36901d0871bf9fd87b0b/pandora_server/src/com/pandora/server/tests/EmployeeContractTest/EmployeeContractMysqlTest.java#L178)、[tasks.md](https://github.com/ChesterNotChest/pandora-actions/blob/455fba19adf2aeff534f36901d0871bf9fd87b0b/openspec/changes/add-employee-contract-a-backend/tasks.md#L1)。
-
-该测试先创建第二份重叠无固定期限合同，才停用前一份，第二次循环就会冲突；即使调整顺序，最终最新合同也落在第一页，仍不构成“默认合同在后页”的输入。请按 `全局默认合同与分页一致 / 默认合同不在历史第一页` 构造真实跨页输入并验证正确 id。
-
-任务 2.4、3.5、4.2、4.3 仍未完成；3.1、3.2、3.3、3.4 等已勾选项引用的 HTTP/OSS 测试尚未交付，五职位授权及审计失败回滚等对应断言也未落实。按现有 test-plan 补齐业务断言，完成既定并发、HTTP/OSS 验证及 OpenAPI/生成客户端导出；未完成项恢复未勾选，不新增针对规格文字的检查器，也不弱化断言匹配当前实现。
+- `mvnw.cmd -B -ntp -o -Dtest=EmployeeContractStatusTest,EmployeeContractOssTest test`：8 项通过，0 失败。
+- `python -m unittest scripts.ci.tests.test_employee_contract_signing_key`：3 项因本机缺少 bash/openssl/flock 完整组合而跳过。
+- 当前 Docker Linux 引擎未运行，本轮未执行 MySQL HTTP/事务测试。跨页夹具冲突由实际创建顺序及互斥逻辑检出。
 
 ## QUESTIONS 清退
 
-本 change 的 Q1–Q5 均已有设计依据或属于实施待办：签名配置对应 D4/D5，清理对应 D4，PDFBox 选型已按 D4 落实，契约导出及测试环境对应任务 4.2、2.4、3.5、4.3。按现有设计完成工作并核对后删除已解决问题，不把例行接线、配置和验证继续作为待用户决策的问题保留。
+本分工 Q1–Q5 已删除，根 QUESTIONS 合计为 0。签名密钥已有自动生成并持久复用的确认规格；清理按头像现有调度实施；契约、接线和验证是既定任务。以上继续在任务及审查意见跟进，无需再列为用户决策 Q。
