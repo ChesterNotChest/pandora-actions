@@ -332,6 +332,7 @@ class _FieldProfilePageState extends State<FieldProfilePage> {
                     controller: _controller,
                     onOpenEdit: () => _openSection(ProfileSection.edit),
                     onOpenPassword: () => _openSection(ProfileSection.password),
+                    onOpenCustomers: () => context.push(FieldRoutes.customers),
                     onAvatarTap: _pickAvatar,
                     onRetryAvatar: _pickAvatar,
                     isSelectingAvatar: _isSelectingAvatar,
