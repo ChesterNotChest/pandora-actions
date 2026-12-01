@@ -83,6 +83,21 @@ public class EmployeeContractOssTest {
         assertThrows(BusinessException.class, () -> attachments.verify("forged", 1L, 2L));
     }
 
+
+    @Test
+    @DisplayName("重启及多实例验证原凭据")
+    void receiptSurvivesRestartAndAnotherInstance() throws Exception {
+        EmployeeContractAttachments.Receipt receipt = attachments.upload(1L, 2L,
+                new MockMultipartFile("file", "a.pdf", "application/pdf", pdf()));
+        EmployeeContractAttachments another = new EmployeeContractAttachments(storage,
+                properties(), Clock.fixed(NOW.plus(Duration.ofMinutes(1)), ZoneOffset.UTC),
+                KEY, Duration.ofHours(1));
+        assertEquals(receipt.size(),
+                another.verify(receipt.token(), 1L, 2L).size());
+        assertThrows(BusinessException.class,
+                () -> another.verify(receipt.token(), 3L, 2L));
+    }
+
     @Test
     @DisplayName("凭据时效与对象形状")
     void receiptExpiry() throws Exception {
