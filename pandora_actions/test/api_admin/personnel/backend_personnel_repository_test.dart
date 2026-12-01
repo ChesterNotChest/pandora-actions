@@ -72,6 +72,103 @@ void main() {
     }, reason: '空关键词不施加内容限制，客户端不发送空 keyword 参数');
   });
 
+  test('组合筛选和排序在同一次请求中提交，状态不与旧参数并存', () async {
+    backend.handler = (http.Request request) async => ok(<String, dynamic>{
+      'items': <Map<String, dynamic>>[],
+      'page': 0,
+      'size': 20,
+      'total': 0,
+      'last': true,
+    });
+    await repository.listPersonnel(
+      query: const PersonnelQuery(
+        keyword: ' 张 ',
+        nameContains: ' 张 ',
+        usernameContains: '_%',
+        phoneContains: '138',
+        positions: {PositionName.staff, PositionName.teamLead},
+        statuses: {PersonnelStatus.active, PersonnelStatus.disabled},
+        sortBy: PersonnelSortColumn.realName,
+        sortDirection: PersonnelSortDirection.desc,
+      ),
+      offset: 0,
+      limit: 20,
+    );
+    final params = backend.requests.single.url.queryParametersAll;
+    expect(params['keyword'], ['张']);
+    expect(params['realName'], ['张']);
+    expect(params['username'], ['_%']);
+    expect(params['phone'], ['138']);
+    expect(params['positions'], unorderedEquals(['TEAM_LEAD', 'STAFF']));
+    expect(params['statuses'], unorderedEquals(['ENABLED', 'DISABLED']));
+    expect(params['status'], isNull);
+    expect(params['sortBy'], ['realName']);
+    expect(params['sortDirection'], ['DESC']);
+  });
+
+  test('超长筛选不会发出请求', () async {
+    await expectLater(
+      repository.listPersonnel(
+        query: PersonnelQuery(nameContains: '字' * 33),
+        offset: 0,
+        limit: 20,
+      ),
+      throwsA(isA<PersonnelFailure>()),
+    );
+    expect(backend.requests, isEmpty);
+  });
+
+  test('每个排序列和方向都准确传给服务端', () async {
+    backend.handler = (http.Request request) async => ok(<String, dynamic>{
+      'items': <Map<String, dynamic>>[],
+      'page': 0,
+      'size': 20,
+      'total': 0,
+      'last': true,
+    });
+    for (final column in PersonnelSortColumn.values) {
+      for (final direction in PersonnelSortDirection.values) {
+        await repository.listPersonnel(
+          query: PersonnelQuery(
+            nameContains: '张',
+            positions: const {PositionName.staff, PositionName.teamLead},
+            sortBy: column,
+            sortDirection: direction,
+          ),
+          offset: 0,
+          limit: 20,
+        );
+        final params = backend.requests.last.url.queryParametersAll;
+        expect(params['sortBy'], [column.name]);
+        expect(params['sortDirection'], [direction.name.toUpperCase()]);
+        expect(params['realName'], ['张']);
+        expect(params['positions'], unorderedEquals(['STAFF', 'TEAM_LEAD']));
+      }
+    }
+  });
+
+  test('新建时邮箱留空并省略生日、角色和归属', () async {
+    backend.handler = (http.Request request) async => ok(<String, dynamic>{
+      'userId': 9,
+      'username': 'new-user',
+      'initialPassword': 'One-Time!42',
+    });
+    await repository.createPersonnel(
+      const PersonnelDraft(
+        username: 'new-user',
+        name: '张三',
+        idCard: '110101199001011237',
+        email: '',
+        phone: '',
+      ),
+    );
+    final body = requestJson(backend.requests.single);
+    expect(body['email'], '');
+    for (final field in ['birthday', 'position', 'departmentId', 'teamId']) {
+      expect(body.containsKey(field), isFalse);
+    }
+  });
+
   test('“全部”只发一次 status=ALL，不分组读取或拼接', () async {
     backend.handler = (http.Request request) async => ok(<String, dynamic>{
       'items': <Map<String, dynamic>>[

@@ -1,25 +1,36 @@
-# Plan Review
+# 实现审查
 
-## Review Record
+## 审查记录
 
-- Change: redesign-admin-personnel-workspace
-- Reviewer: 独立审查会话（未参与本 change 计划编写；无代理）
-- Access: 只读；本 `review.md` 是唯一写入
-- Repository/branch: `E:\AI\pandora-actions`，`plan/customer-personnel-contracts`（已 fetch；未切分支、未提交、未推送）
-- Reviewed plan: `proposal.md`、`specs/backend--user/spec.md`、`specs/frontend--admin-personnel/spec.md`、`design.md`、`test-plan.md`
-- Invalidation scope: 对 Requirement、Scenario、设计决策、场景映射、Test/check 定位、Assertion scope 或 Coverage note 的任何语义修改都会使本审查失效。仅重算未变化断言的复选框或外部运行/日志变化不使本审查失效。
-- Scope limit: 仅审查计划。实现、任务完成、测试执行和归档就绪不在范围内；测试尚未创建或尚未执行不构成阻塞理由。
+- PR：#110，`redesign-admin-personnel-workspace`。
+- 被审实现：`37b56c6890e2a5dd0f88411af14190599588cbb6`；本轮同步 `dev@67f949f5` 后的提交为 `afdb130c`。
+- 使用 `openspec-verify-change` 核对 proposal、design D1–D8、全部六份增量 SPEC、tasks、test-plan、生产接线及业务测试；任务记录为 23/23。
+- 本轮修复的合并冲突仅为根 QUESTIONS 两边追加内容，保留双方原文并合计计数。未修改业务实现或规格。
 
-## Findings
-
-### Blocking
-
-None.
-
-### Non-blocking
-
-None.
-
-## Verdict
+## 结论
 
 VERDICT: APPROVE
+
+未发现阻塞合并的规格偏差。人员工作区、日志分页与统计、首页/组织页展示及准备门控，都能对应本 change 的明确要求。后端变动限定于既有人员列表查询、请求形状、生成契约及相关测试，没有扩展人事写操作、权限、数据表、部署或字体能力。
+
+## 核对结果
+
+- 人员常驻双栏、根人员单行、轻搜索与加号同行；原详情弹窗已退役。右栏资料在原位置编辑，保存/取消与人事操作靠上；生日、角色和组织字段保持只读边界，一次性凭据继续独立交付。
+- 五列表头分别支持筛选及 ASC/DESC/默认循环；同列枚举 OR、跨列及搜索 AND，查询完整指纹驱动分页失效。文本按码点静态校验，非法输入不请求。
+- GET /api/users 的旧/新入口委托同一只读查询仓储；排序白名单、字面 LIKE 转义、稳定主键补序及 count/集合谓词一致。组织成员和候选池仍以有效在职事实判定，不由 ALL 扩大历史资格。
+- 外部 userId、组织显式返回、侧栏和浏览器路由返回复用当前人员选择与查询，刷新资料/归属；草稿离开使用保存/放弃/取消，迟到详情不覆盖新选择。
+- 准备、失败和重试期间以同一个 preparation 状态隐藏整个导航外壳；ready 后构建原目标或未知深链页面，没有新增下载或后端流程。
+- 日志首屏根据视口计算服务端 size，记录区不再纵向翻页；页码输入校验并保留已应用条件。详情独立展示，统计独立卡片，中文动作映射对照现有后端动作。
+- 首页绿墙、统计卡、组织底色、人员分隔线、标题和品牌调整均为批准的前端范围。已查看提交内实际人员工作区截图，双栏、顶部动作和表格结构与设计一致。
+- 合同仅保留可注入右栏接口；没有注入时不展示假入口，合同实现由 #111 接入。
+
+## 本轮验证
+
+- 人员、组织路由返回、日志、准备门控及人员 API 适配：288 项通过。
+- 首页、外壳及组织视觉回归：178 项通过。
+- 合计 466 项 Flutter 测试通过；`git diff --check` 通过。
+- 首次测试进程的本机回环连接被环境代理中断；按用户要求清除本次进程代理后，同一测试集完整通过，未改测试或产品行为。
+
+## 非阻塞记录清理
+
+QUESTIONS 的人员工作区 1–4 已分别记录既有组织事实约束和用户明确追加的准备、筛选、日志分页要求，对应规格与实现均已落地，可删除这些已解决记录并同步计数。继承自 dev 的客户客户端接线问题也已解决。proposal/tasks 末尾仍称“保留 Draft/等待审核”的阶段说明应按当前状态清退；不需要新的产品决策。

@@ -19,7 +19,7 @@ class AuditTexts {
   static const String pageSizeLabel = '每页条数';
   static const String allActions = '全部动作';
   static const String allTargets = '全部目标';
-  static const String applyLabel = '应用筛选';
+  static const String applyLabel = '筛选';
   static const String resetLabel = '重置';
 
   static const String timeColumn = '时刻';
@@ -75,7 +75,7 @@ class AuditTexts {
   static const String copiedMessage = '已复制';
   static const String copyFailedMessage = '复制失败，请重试';
 
-  static const String statsTitle = '最近 52 周操作结果';
+  static const String statsTitle = '操作统计';
   static const String statsLoading = '正在读取最近 52 周统计';
   static const String statsErrorTitle = '统计读取失败';
   static const String statsRetryLabel = '重新读取统计';

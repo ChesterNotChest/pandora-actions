@@ -98,48 +98,42 @@ class AuditStatsPanel extends StatelessWidget {
   Widget _buildReady(BuildContext context, AuditStats stats) {
     return PaperCard(
       outerBorder: true,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: <Widget>[
-          PaperSectionTitle(AuditTexts.statsTitle),
-          const SizedBox(height: AppSpace.xs),
-          LayoutBuilder(
-            builder: (BuildContext context, BoxConstraints constraints) {
-              final Widget wall = Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: <Widget>[
-                  SingleChildScrollView(
-                    scrollDirection: Axis.horizontal,
-                    child: AuditResultWall(stats: stats),
-                  ),
-                  const SizedBox(height: AppSpace.sm),
-                  const AuditWallLegend(),
-                ],
-              );
-              if (constraints.maxWidth >= 1000) {
-                return Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: <Widget>[
-                    Expanded(child: wall),
-                    const SizedBox(width: AppSpace.md),
-                    SizedBox(
-                      width: 220,
-                      child: AuditStatsSummary(stats: stats),
-                    ),
-                  ],
-                );
-              }
-              return Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: <Widget>[
-                  wall,
-                  const SizedBox(height: AppSpace.md),
-                  AuditStatsSummary(stats: stats),
-                ],
-              );
-            },
-          ),
-        ],
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final wall = Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              PaperSectionTitle(AuditTexts.statsTitle),
+              const SizedBox(height: AppSpace.xs),
+              Text('最近 52 周操作结果', style: AppTheme.text(context).dense),
+              const SizedBox(height: AppSpace.xs),
+              SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                child: AuditResultWall(stats: stats),
+              ),
+              const SizedBox(height: AppSpace.sm),
+              const AuditWallLegend(),
+            ],
+          );
+          if (constraints.maxWidth >= 1000) {
+            return Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(child: wall),
+                const SizedBox(width: 24),
+                SizedBox(width: 312, child: AuditStatsSummary(stats: stats)),
+              ],
+            );
+          }
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              wall,
+              const SizedBox(height: AppSpace.md),
+              AuditStatsSummary(stats: stats),
+            ],
+          );
+        },
       ),
     );
   }
@@ -486,7 +480,8 @@ class AuditStatsSummary extends StatelessWidget {
     final AppColors colors = AppTheme.colors(context);
     return Container(
       key: AuditStatsPanel.summaryKey,
-      padding: const EdgeInsets.all(AppSpace.md),
+      padding: const EdgeInsets.all(24),
+      constraints: const BoxConstraints(minHeight: 208),
       decoration: BoxDecoration(
         color: colors.paper,
         borderRadius: AppRadius.cardBorder,
@@ -494,10 +489,14 @@ class AuditStatsSummary extends StatelessWidget {
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: <Widget>[
           Text(
             AuditTexts.statsSummaryTitle,
-            style: styles.body.copyWith(fontWeight: FontWeight.w700),
+            style: styles.body.copyWith(
+              fontSize: 18,
+              fontWeight: FontWeight.w700,
+            ),
           ),
           const SizedBox(height: AppSpace.sm),
           _SummaryLine(
@@ -541,12 +540,13 @@ class _SummaryLine extends StatelessWidget {
         Expanded(
           child: Text(
             label,
-            style: styles.dense.copyWith(color: colors.inkMuted),
+            style: styles.dense.copyWith(fontSize: 16, color: colors.inkMuted),
           ),
         ),
         Text(
           '$value',
           style: (emphasize ? styles.body : styles.dense).copyWith(
+            fontSize: emphasize ? 20 : 18,
             fontWeight: FontWeight.w700,
           ),
         ),

@@ -85,7 +85,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(footer.hitTestable(), findsOneWidget, reason: '列表页脚可滚动到达');
 
-    final Finder open = find.text('查看资料').first;
+    final Finder open = find.byKey(const Key('personnel-row-u-1'));
     await tester.ensureVisible(open);
     await tester.pumpAndSettle();
     expect(open.hitTestable(), findsOneWidget, reason: '行内查看动作可滚动到达');
@@ -104,8 +104,8 @@ void main() {
 
     expect(tester.takeException(), isNull);
     expect(find.byKey(const Key('personnel-search')), findsOneWidget);
-    expect(find.byKey(const Key('personnel-status-filter')), findsOneWidget);
-    expect(find.text('搜索'), findsOneWidget);
+    expect(find.byTooltip('筛选状态'), findsOneWidget);
+    expect(find.byTooltip('搜索'), findsOneWidget);
     expect(find.text('清除筛选'), findsNothing);
   });
 
@@ -122,8 +122,8 @@ void main() {
 
     expect(tester.takeException(), isNull);
     expect(find.byKey(const Key('personnel-page-scroll')), findsNothing);
-    expect(find.text('姓名'), findsOneWidget);
-    expect(find.text('电话号码'), findsOneWidget);
-    expect(find.text('查看'), findsOneWidget);
+    expect(find.text('姓名'), findsWidgets);
+    expect(find.text('电话'), findsWidgets);
+    expect(find.byKey(const Key('personnel-row-u-1')), findsOneWidget);
   });
 }

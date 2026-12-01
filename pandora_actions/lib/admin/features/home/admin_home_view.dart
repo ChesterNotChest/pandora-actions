@@ -38,9 +38,9 @@ class AdminHomeView extends StatelessWidget {
               child: Text(
                 '首页',
                 style: TextStyle(
-                  fontSize: 44,
+                  fontSize: 36,
                   fontWeight: FontWeight.w800,
-                  height: 1.2,
+                  height: 1.1,
                 ),
               ),
             ),
@@ -53,7 +53,7 @@ class AdminHomeView extends StatelessWidget {
             ),
           ],
         ),
-        const SizedBox(height: 20),
+        const SizedBox(height: 12),
         LayoutBuilder(
           builder: (BuildContext context, BoxConstraints constraints) {
             final int columns = constraints.maxWidth >= fourColumnBreakpoint

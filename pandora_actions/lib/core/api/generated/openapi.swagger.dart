@@ -4888,6 +4888,13 @@ abstract class Openapi extends ChopperService {
   ///@param departmentId
   ///@param teamId
   ///@param pool
+  ///@param realName
+  ///@param username
+  ///@param phone
+  ///@param positions
+  ///@param statuses
+  ///@param sortBy
+  ///@param sortDirection
   Future<chopper.Response<ApiResponsePageResultSummary>> apiUsersGet({
     String? authorization,
     int? page,
@@ -4897,6 +4904,13 @@ abstract class Openapi extends ChopperService {
     int? departmentId,
     int? teamId,
     bool? pool,
+    String? realName,
+    String? username,
+    String? phone,
+    List<String>? positions,
+    List<String>? statuses,
+    String? sortBy,
+    String? sortDirection,
   }) {
     generatedMapping.putIfAbsent(
       ApiResponsePageResultSummary,
@@ -4912,6 +4926,13 @@ abstract class Openapi extends ChopperService {
       departmentId: departmentId,
       teamId: teamId,
       pool: pool,
+      realName: realName,
+      username: username,
+      phone: phone,
+      positions: positions,
+      statuses: statuses,
+      sortBy: sortBy,
+      sortDirection: sortDirection,
     );
   }
 
@@ -4924,6 +4945,13 @@ abstract class Openapi extends ChopperService {
   ///@param departmentId
   ///@param teamId
   ///@param pool
+  ///@param realName
+  ///@param username
+  ///@param phone
+  ///@param positions
+  ///@param statuses
+  ///@param sortBy
+  ///@param sortDirection
   @GET(path: '/api/users')
   Future<chopper.Response<ApiResponsePageResultSummary>> _apiUsersGet({
     @Header('Authorization') String? authorization,
@@ -4934,6 +4962,13 @@ abstract class Openapi extends ChopperService {
     @Query('departmentId') int? departmentId,
     @Query('teamId') int? teamId,
     @Query('pool') bool? pool,
+    @Query('realName') String? realName,
+    @Query('username') String? username,
+    @Query('phone') String? phone,
+    @Query('positions') List<String>? positions,
+    @Query('statuses') List<String>? statuses,
+    @Query('sortBy') String? sortBy,
+    @Query('sortDirection') String? sortDirection,
     @chopper.Tag()
     SwaggerMetaData swaggerMetaData = const SwaggerMetaData(
       description: '',

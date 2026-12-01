@@ -135,7 +135,7 @@ void main() {
       'admin-personnel-root-section',
       directory: output,
     );
-    await tester.tap(find.text('新建人员').first);
+    await tester.tap(find.byTooltip('新建人员'));
     await tester.pumpAndSettle();
     await tester.ensureVisible(
       find.byKey(const Key('personnel-form-position')),

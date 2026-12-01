@@ -262,8 +262,7 @@ void main() {
     await tester.pumpWidget(auditPageHarness(repository: repository));
     await tester.pump();
 
-    await tester.ensureVisible(find.byType(ExpansionTile));
-    await tester.tap(find.text('操作统计'));
+    await tester.ensureVisible(find.byKey(AuditStatsPanel.skeletonKey));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
     expect(find.byKey(AuditStatsPanel.skeletonKey), findsOneWidget);
@@ -318,9 +317,11 @@ void main() {
     expect(find.byKey(AuditStatsPanel.errorKey), findsOneWidget);
     expect(find.byKey(AuditStatsPanel.retryKey), findsOneWidget);
     expect(find.byType(AuditWallCell), findsNothing);
-    expect(find.text('管理员甲'), findsOneWidget);
+    expect(find.text('管理员甲（管理员）'), findsOneWidget);
 
     retry = true;
+    await tester.ensureVisible(find.byKey(AuditStatsPanel.retryKey));
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(AuditStatsPanel.retryKey));
     await tester.pumpAndSettle();
     expect(find.byKey(AuditStatsPanel.errorKey), findsNothing);
@@ -343,7 +344,7 @@ void main() {
     expect(find.text(AuditTexts.deniedTitle), findsOneWidget);
     expect(find.byKey(AuditStatsPanel.summaryKey), findsNothing);
     expect(find.byType(AuditWallCell), findsNothing);
-    expect(find.text('管理员甲'), findsNothing);
+    expect(find.text('管理员甲（管理员）'), findsNothing);
     expect(find.text('当前筛选共 3 条'), findsNothing);
   });
 
@@ -359,7 +360,7 @@ void main() {
       },
     );
     await _pumpWithStats(tester, repository: statsFailed);
-    expect(find.text('管理员甲'), findsOneWidget);
+    expect(find.text('管理员甲（管理员）'), findsOneWidget);
     expect(find.byKey(AuditStatsPanel.errorKey), findsOneWidget);
 
     final FakeAdminAuditRepository listFailed = FakeAdminAuditRepository(

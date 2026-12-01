@@ -16,10 +16,12 @@ class AuditTable extends StatefulWidget {
     super.key,
     required this.items,
     required this.businessTime,
+    this.rowHeight,
   });
 
   final List<AuditEntry> items;
   final BusinessTime businessTime;
+  final double? rowHeight;
 
   @override
   State<AuditTable> createState() => _AuditTableState();
@@ -40,6 +42,43 @@ class _AuditTableState extends State<AuditTable> {
   }
 
   void _toggle(String id) {
+    if (widget.rowHeight != null) {
+      final entry = widget.items.firstWhere((item) => item.id == id);
+      showDialog<void>(
+        context: context,
+        builder: (context) => Dialog(
+          insetPadding: const EdgeInsets.all(20),
+          child: SizedBox(
+            width: 1200,
+            height: MediaQuery.sizeOf(context).height * .8,
+            child: Column(
+              children: [
+                Row(
+                  children: [
+                    const SizedBox(width: 20),
+                    const Expanded(child: Text('操作详情')),
+                    IconButton(
+                      tooltip: '关闭详情',
+                      onPressed: () => Navigator.pop(context),
+                      icon: const Icon(Icons.close),
+                    ),
+                  ],
+                ),
+                Expanded(
+                  child: SingleChildScrollView(
+                    child: AuditDetailPanel(
+                      entry: entry,
+                      businessTime: widget.businessTime,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+      return;
+    }
     setState(() {
       if (!_expanded.add(id)) _expanded.remove(id);
     });
@@ -57,12 +96,24 @@ class _AuditTableState extends State<AuditTable> {
             _resultWidth +
             _detailWidth) *
         textScale;
-    final double requiredForColumns = scaledFixedWidth + AppSpace.md * 2 + 240;
+    final double requiredForColumns =
+        scaledFixedWidth + AppSpace.md * 2 + 254 * textScale + 10;
     final double breakpoint = requiredForColumns > _wideBreakpoint
         ? requiredForColumns
         : _wideBreakpoint;
     return LayoutBuilder(
       builder: (BuildContext context, BoxConstraints constraints) {
+        if (widget.rowHeight != null) {
+          return SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: SizedBox(
+              width: constraints.maxWidth < breakpoint
+                  ? breakpoint
+                  : constraints.maxWidth,
+              child: _wideTable(context, textScale),
+            ),
+          );
+        }
         if (constraints.maxWidth >= breakpoint) {
           return _wideTable(context, textScale);
         }
@@ -105,6 +156,7 @@ class _AuditTableState extends State<AuditTable> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: <Widget>[
           Container(
+            height: widget.rowHeight == null ? null : 44 * textScale,
             color: colors.surface,
             padding: const EdgeInsets.symmetric(
               horizontal: AppSpace.md,
@@ -135,13 +187,18 @@ class _AuditTableState extends State<AuditTable> {
           ),
           Divider(height: 1, color: colors.hairline),
           for (int index = 0; index < widget.items.length; index++) ...<Widget>[
-            _WideAuditRow(
-              key: ValueKey<String>('audit-row-${widget.items[index].id}'),
-              entry: widget.items[index],
-              businessTime: widget.businessTime,
-              expanded: _expanded.contains(widget.items[index].id),
-              onToggle: () => _toggle(widget.items[index].id),
-              columns: columns,
+            SizedBox(
+              height: widget.rowHeight,
+              child: ClipRect(
+                child: _WideAuditRow(
+                  key: ValueKey<String>('audit-row-${widget.items[index].id}'),
+                  entry: widget.items[index],
+                  businessTime: widget.businessTime,
+                  expanded: _expanded.contains(widget.items[index].id),
+                  onToggle: () => _toggle(widget.items[index].id),
+                  columns: columns,
+                ),
+              ),
             ),
             if (_expanded.contains(widget.items[index].id))
               AuditDetailPanel(
@@ -181,7 +238,7 @@ class _AuditTableState extends State<AuditTable> {
   }
 
   static const double _timeWidth = 180;
-  static const double _actorWidth = 170;
+  static const double _actorWidth = 200;
   static const double _actionWidth = 150;
   static const double _resultWidth = 80;
   static const double _detailWidth = 76;
@@ -232,9 +289,9 @@ class _WideAuditRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final AppTextStyles styles = AppTheme.text(context);
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: AppSpace.md, vertical: 8),
+      padding: const EdgeInsets.symmetric(horizontal: AppSpace.md, vertical: 6),
       child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.center,
         children: <Widget>[
           SizedBox(
             width: columns.time,
@@ -250,6 +307,7 @@ class _WideAuditRow extends StatelessWidget {
           SizedBox(
             width: columns.action,
             child: Align(
+              heightFactor: 1,
               alignment: Alignment.topLeft,
               child: _ActionTag(entry: entry),
             ),
@@ -257,16 +315,24 @@ class _WideAuditRow extends StatelessWidget {
           SizedBox(
             width: columns.result,
             child: Align(
+              heightFactor: 1,
               alignment: Alignment.topLeft,
               child: _ResultTag(success: entry.success),
             ),
           ),
           Expanded(
-            child: _TargetBlock(entry: entry, styles: styles),
+            child: _TargetBlock(
+              entry: entry,
+              styles: styles,
+              targetWidth:
+                  128 *
+                  MediaQuery.textScalerOf(context).scale(1).clamp(1.0, 2.0),
+            ),
           ),
           SizedBox(
             width: columns.detail,
             child: Align(
+              heightFactor: 1,
               alignment: Alignment.topRight,
               child: _DetailToggle(
                 id: entry.id,
@@ -351,54 +417,76 @@ class _ActorBlock extends StatelessWidget {
   Widget build(BuildContext context) {
     final AppTextStyles styles = AppTheme.text(context);
     final AppColors colors = AppTheme.colors(context);
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: <Widget>[
-        Text(
-          entry.actorDisplayName,
-          style: styles.body.copyWith(fontWeight: FontWeight.w600),
-        ),
-        const SizedBox(height: 2),
-        Text(
-          entry.actorPositionLabel,
-          style: styles.dense.copyWith(color: colors.inkMuted),
-        ),
-      ],
+    return Text(
+      '${entry.actorDisplayName}（${entry.actorPositionLabel}）',
+      maxLines: 2,
+      overflow: TextOverflow.ellipsis,
+      style: styles.dense.copyWith(
+        color: colors.ink,
+        fontWeight: FontWeight.w600,
+      ),
     );
   }
 }
 
 class _TargetBlock extends StatelessWidget {
-  const _TargetBlock({required this.entry, required this.styles});
+  const _TargetBlock({
+    required this.entry,
+    required this.styles,
+    this.targetWidth,
+  });
 
   final AuditEntry entry;
   final AppTextStyles styles;
+  final double? targetWidth;
 
   @override
   Widget build(BuildContext context) {
     final AppColors colors = AppTheme.colors(context);
     final String? related = entry.relatedLabel;
+    final target = Text(
+      '${AuditTexts.targetPrefix}${entry.targetLabel}',
+      maxLines: 1,
+      overflow: TextOverflow.ellipsis,
+      style: styles.dense,
+    );
+    final trigger = _TriggerTag(
+      key: ValueKey<String>('audit-trigger-row-${entry.id}'),
+      id: entry.id,
+    );
     return Column(
+      mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.start,
-      children: <Widget>[
-        Text(
-          '${AuditTexts.targetPrefix}${entry.targetLabel}',
-          style: styles.body,
-        ),
-        if (related != null) ...<Widget>[
-          const SizedBox(height: 2),
+      children: [
+        if (targetWidth != null)
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.center,
+            children: [
+              SizedBox(
+                width: targetWidth,
+                child: Tooltip(
+                  message: '${AuditTexts.targetPrefix}${entry.targetLabel}',
+                  child: target,
+                ),
+              ),
+              if (entry.isTrigger) ...[
+                const SizedBox(width: 10),
+                Flexible(child: trigger),
+              ],
+            ],
+          )
+        else
+          Wrap(
+            spacing: 10,
+            runSpacing: 4,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [target, if (entry.isTrigger) trigger],
+          ),
+        if (related != null)
           Text(
             '${AuditTexts.relatedPrefix}$related',
             style: styles.dense.copyWith(color: colors.inkMuted),
           ),
-        ],
-        if (entry.isTrigger) ...<Widget>[
-          const SizedBox(height: AppSpace.xxs),
-          _TriggerTag(
-            key: ValueKey<String>('audit-trigger-row-${entry.id}'),
-            id: entry.id,
-          ),
-        ],
       ],
     );
   }
@@ -415,7 +503,7 @@ class _ActionTag extends StatelessWidget {
     final AppColors colors = AppTheme.colors(context);
     if (colors.isAdminLight) {
       return Padding(
-        padding: const EdgeInsets.symmetric(vertical: 6),
+        padding: const EdgeInsets.symmetric(vertical: 2),
         child: Text(
           entry.actionLabel,
           style: styles.dense.copyWith(color: colors.ink),
@@ -424,10 +512,7 @@ class _ActionTag extends StatelessWidget {
     }
     final Color tint = _actionTint(entry.actionCode, colors);
     return Container(
-      padding: const EdgeInsets.symmetric(
-        horizontal: AppSpace.sm,
-        vertical: AppSpace.xxs + 2,
-      ),
+      padding: const EdgeInsets.symmetric(horizontal: AppSpace.sm, vertical: 2),
       decoration: BoxDecoration(
         color: Color.alphaBlend(tint.withValues(alpha: 0.55), colors.surface),
         borderRadius: AppRadius.chipBorder,
@@ -465,10 +550,7 @@ class _ResultTag extends StatelessWidget {
     final Color tint = success ? colors.mint : colors.coral;
     return Container(
       key: ValueKey<String>('audit-result-${success ? 'success' : 'failure'}'),
-      padding: const EdgeInsets.symmetric(
-        horizontal: AppSpace.sm,
-        vertical: AppSpace.xxs + 2,
-      ),
+      padding: const EdgeInsets.symmetric(horizontal: AppSpace.sm, vertical: 2),
       decoration: BoxDecoration(
         color: Color.alphaBlend(tint.withValues(alpha: 0.65), colors.surface),
         borderRadius: AppRadius.chipBorder,
@@ -479,7 +561,7 @@ class _ResultTag extends StatelessWidget {
         children: <Widget>[
           Icon(
             success ? Icons.check_circle_outline : Icons.error_outline,
-            size: 16,
+            size: 14,
             color: colors.ink,
           ),
           const SizedBox(width: 4),
@@ -509,10 +591,7 @@ class _TriggerTag extends StatelessWidget {
     final AppColors colors = AppTheme.colors(context);
     return Container(
       key: ValueKey<String>('audit-trigger-chip-$id'),
-      padding: const EdgeInsets.symmetric(
-        horizontal: AppSpace.sm,
-        vertical: AppSpace.xxs + 2,
-      ),
+      padding: const EdgeInsets.symmetric(horizontal: AppSpace.sm, vertical: 2),
       decoration: BoxDecoration(
         color: Color.alphaBlend(
           colors.butter.withValues(alpha: 0.55),
@@ -554,13 +633,19 @@ class _DetailToggle extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return PaperButton(
+    return OutlinedButton(
       key: ValueKey<String>('audit-detail-toggle-$id'),
-      label: expanded ? AuditTexts.detailCollapse : AuditTexts.detailToggle,
-      variant: PaperButtonVariant.secondary,
-      height: 36,
+      style: OutlinedButton.styleFrom(
+        minimumSize: const Size(52, 28),
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+        visualDensity: VisualDensity.standard,
+        textStyle: AppTheme.text(context).dense,
+      ),
       onPressed: onToggle,
-      semanticHint: expanded ? '收起该条记录的安全详情' : '展开该条记录的安全详情',
+      child: Text(
+        expanded ? AuditTexts.detailCollapse : AuditTexts.detailToggle,
+      ),
     );
   }
 }
@@ -569,6 +654,18 @@ IconData _actionIcon(String code) {
   final AuditAction? action = AuditAction.tryParse(code);
   if (action == null) return Icons.history;
   return switch (action) {
+    AuditAction.userRestore ||
+    AuditAction.customerCreate ||
+    AuditAction.customerUpdate ||
+    AuditAction.membershipCreate ||
+    AuditAction.membershipUpdate ||
+    AuditAction.customerMembershipCreate ||
+    AuditAction.customerMembershipUpdate ||
+    AuditAction.customerUserSet ||
+    AuditAction.customerUserRemove ||
+    AuditAction.customerTaskBind ||
+    AuditAction.customerTaskUnbind ||
+    AuditAction.taskResponsibleSuccession ||
     AuditAction.profileUpdate ||
     AuditAction.ownPasswordChange ||
     AuditAction.userCreate ||
@@ -618,6 +715,18 @@ Color _actionTint(String code, AppColors colors) {
   final AuditAction? action = AuditAction.tryParse(code);
   if (action == null) return colors.butter;
   return switch (action) {
+    AuditAction.userRestore ||
+    AuditAction.customerCreate ||
+    AuditAction.customerUpdate ||
+    AuditAction.membershipCreate ||
+    AuditAction.membershipUpdate ||
+    AuditAction.customerMembershipCreate ||
+    AuditAction.customerMembershipUpdate ||
+    AuditAction.customerUserSet ||
+    AuditAction.customerUserRemove ||
+    AuditAction.customerTaskBind ||
+    AuditAction.customerTaskUnbind ||
+    AuditAction.taskResponsibleSuccession ||
     AuditAction.profileUpdate ||
     AuditAction.ownPasswordChange ||
     AuditAction.userCreate ||

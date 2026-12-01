@@ -6,6 +6,7 @@ import com.pandora.server.requests.UserDtos;
 import com.pandora.server.services.PermissionService;
 import com.pandora.server.services.UserService;
 import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.Operation;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -15,6 +16,7 @@ import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+import java.util.List;
 
 /**
  * 人员管理。人员列表、详情、录入、变更、离职、重置口令与在岗计数。
@@ -51,7 +53,6 @@ public class UserController {
      * @param status  在职状态筛选：ENABLED、DISABLED 或 ALL；缺省为 ENABLED
      * @param keyword 内容关键词，匹配姓名/登录名/电话；缺省或空白不限制
      */
-    @GetMapping
     public ApiResponse<PageResult<UserDtos.Summary>> list(
             @RequestHeader(value = "Authorization", required = false) String token,
             @RequestParam(defaultValue = "0") int page,
@@ -63,10 +64,41 @@ public class UserController {
             @RequestParam(required = false) Integer departmentId,
             @RequestParam(required = false) Integer teamId,
             @RequestParam(defaultValue = "false") boolean pool) {
-        if(departmentId!=null || teamId!=null || pool) return ApiResponse.ok(userService.listOrganizationMembers(
-                permissions.currentActor(token),page,size,departmentId,teamId,pool,keyword));
+        if (departmentId != null || teamId != null || pool) {
+            return ApiResponse.ok(userService.listOrganizationMembers(
+                    permissions.currentActor(token), page, size, departmentId, teamId, pool, keyword));
+        }
         return ApiResponse.ok(userService.list(
                 permissions.currentActor(token), page, size, status, keyword));
+    }
+
+    @GetMapping
+    @Operation(operationId = "list")
+    public ApiResponse<PageResult<UserDtos.Summary>> listTable(
+            @RequestHeader(value = "Authorization", required = false) String token,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "20") int size,
+            @Parameter(description = "在职状态：ENABLED、DISABLED 或 ALL；缺省 ENABLED")
+            @RequestParam(required = false) String status,
+            @Parameter(description = "内容关键词：姓名/登录名/电话号码的不区分大小写字面子串；缺省或空白不限制")
+            @RequestParam(required = false) String keyword,
+            @RequestParam(required = false) Integer departmentId,
+            @RequestParam(required = false) Integer teamId,
+            @RequestParam(defaultValue = "false") boolean pool,
+            @RequestParam(required = false) String realName,
+            @RequestParam(required = false) String username,
+            @RequestParam(required = false) String phone,
+            @RequestParam(required = false) List<String> positions,
+            @RequestParam(required = false) List<String> statuses,
+            @RequestParam(required = false) String sortBy,
+            @RequestParam(required = false) String sortDirection) {
+        if (realName == null && username == null && phone == null && positions == null && statuses == null
+                && sortBy == null && sortDirection == null) {
+            return list(token, page, size, status, keyword, departmentId, teamId, pool);
+        }
+        return ApiResponse.ok(userService.list(permissions.currentActor(token), page, size, status, keyword,
+                new UserDtos.TableQuery(realName, username, phone, positions, statuses, sortBy, sortDirection,
+                        departmentId, teamId, pool)));
     }
 
     /**

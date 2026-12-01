@@ -68,7 +68,6 @@ class _AdminAuditPageState extends State<AdminAuditPage> {
     _statsController = _createStatsController();
     _controller.addListener(_onControllerChanged);
     _statsController.addListener(_onControllerChanged);
-    unawaited(_controller.loadInitial());
     unawaited(_statsController.load());
   }
 
@@ -89,7 +88,6 @@ class _AdminAuditPageState extends State<AdminAuditPage> {
     _statsController = _createStatsController();
     _controller.addListener(_onControllerChanged);
     _statsController.addListener(_onControllerChanged);
-    unawaited(_controller.loadInitial());
     unawaited(_statsController.load());
   }
 
@@ -189,106 +187,96 @@ class _AdminAuditPageState extends State<AdminAuditPage> {
       return _buildDenied(context);
     }
     return LayoutBuilder(
-      builder: (context, constraints) {
-        if (constraints.maxWidth < 400 ||
-            MediaQuery.textScalerOf(context).scale(1) > 1.3) {
-          return ListView(
-            key: AdminAuditPage.listKey,
-            children: <Widget>[
-              AuditFilterBar(controller: _controller),
-              const SizedBox(height: AppSpace.xs),
-              if (_controller.phase == AuditPagePhase.ready) ...<Widget>[
-                _buildSummary(context),
-                AuditTable(
-                  items: _controller.items,
-                  businessTime: _controller.businessTime,
-                ),
-                _buildPager(context),
-              ] else
-                ConstrainedBox(
-                  constraints: const BoxConstraints(minHeight: 280),
-                  child: AsyncRegion(
-                    phase: _asyncPhase,
-                    loadingLabel: AuditTexts.loadingLabel,
-                    emptyTitle: AuditTexts.emptyTitle,
-                    emptyMessage: AuditTexts.emptyMessage,
-                    errorTitle: AuditTexts.errorTitle,
-                    errorMessage: _controller.failure?.description,
-                    onRetry: _controller.phase == AuditPagePhase.failed
-                        ? _retry
-                        : null,
+      builder: (context, viewport) {
+        final scale = MediaQuery.textScalerOf(context).scale(1).clamp(1.0, 2.0);
+        final firstHeight = (viewport.maxHeight - 64).clamp(
+          320.0 * scale,
+          double.infinity,
+        );
+        return ListView(
+          key: AdminAuditPage.listKey,
+          children: [
+            SizedBox(
+              height: firstHeight,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  AuditFilterBar(controller: _controller, autoPageSize: true),
+                  SizedBox(
+                    height: 36 * scale,
+                    child: Align(
+                      alignment: Alignment.centerLeft,
+                      child: _buildSummary(context),
+                    ),
                   ),
-                ),
-              ExpansionTile(
-                title: const Text('操作统计'),
-                children: <Widget>[
-                  AuditStatsPanel(
-                    controller: _statsController,
-                    onRetry: _retryStats,
+                  Expanded(
+                    child: PaperCard(
+                      outerBorder: true,
+                      padding: EdgeInsets.zero,
+                      clip: true,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          Expanded(
+                            child: LayoutBuilder(
+                              builder: (context, space) {
+                                final capacity =
+                                    ((space.maxHeight - 44 * scale) /
+                                            (56 * scale + 1))
+                                        .floor()
+                                        .clamp(1, 100);
+                                if (_controller.pageSize != capacity ||
+                                    _controller.phase == AuditPagePhase.idle) {
+                                  WidgetsBinding.instance.addPostFrameCallback((
+                                    _,
+                                  ) {
+                                    if (mounted) {
+                                      unawaited(
+                                        _controller.fitPageSize(capacity),
+                                      );
+                                    }
+                                  });
+                                }
+                                if (_controller.phase == AuditPagePhase.ready &&
+                                    _controller.pageSize == capacity) {
+                                  return AuditTable(
+                                    items: _controller.items,
+                                    businessTime: _controller.businessTime,
+                                    rowHeight:
+                                        ((space.maxHeight - 44 * scale) /
+                                                    capacity -
+                                                1)
+                                            .clamp(0.0, double.infinity),
+                                  );
+                                }
+                                return AsyncRegion(
+                                  phase: _controller.pageSize != capacity
+                                      ? AsyncPhase.loading
+                                      : _asyncPhase,
+                                  loadingLabel: AuditTexts.loadingLabel,
+                                  emptyTitle: AuditTexts.emptyTitle,
+                                  emptyMessage: AuditTexts.emptyMessage,
+                                  errorTitle: AuditTexts.errorTitle,
+                                  errorMessage:
+                                      _controller.failure?.description,
+                                  onRetry:
+                                      _controller.phase == AuditPagePhase.failed
+                                      ? _retry
+                                      : null,
+                                );
+                              },
+                            ),
+                          ),
+                          _buildPager(context),
+                        ],
+                      ),
+                    ),
                   ),
                 ],
               ),
-            ],
-          );
-        }
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: <Widget>[
-            AuditFilterBar(controller: _controller),
-            const SizedBox(height: AppSpace.xs),
-            if (_controller.phase == AuditPagePhase.ready) ...<Widget>[
-              _buildSummary(context),
-              const SizedBox(height: AppSpace.xs),
-            ],
-            Expanded(
-              child: PaperCard(
-                outerBorder: true,
-                padding: EdgeInsets.zero,
-                clip: true,
-                child: Material(
-                  type: MaterialType.transparency,
-                  child: ListView(
-                    key: AdminAuditPage.listKey,
-                    padding: const EdgeInsets.only(bottom: AppSpace.md),
-                    children: <Widget>[
-                      if (_controller.phase ==
-                          AuditPagePhase.ready) ...<Widget>[
-                        AuditTable(
-                          items: _controller.items,
-                          businessTime: _controller.businessTime,
-                        ),
-                        const SizedBox(height: AppSpace.md),
-                        _buildPager(context),
-                        const SizedBox(height: AppSpace.md),
-                      ] else
-                        ConstrainedBox(
-                          constraints: const BoxConstraints(minHeight: 280),
-                          child: AsyncRegion(
-                            phase: _asyncPhase,
-                            loadingLabel: AuditTexts.loadingLabel,
-                            emptyTitle: AuditTexts.emptyTitle,
-                            emptyMessage: AuditTexts.emptyMessage,
-                            errorTitle: AuditTexts.errorTitle,
-                            errorMessage: _controller.failure?.description,
-                            onRetry: _controller.phase == AuditPagePhase.failed
-                                ? _retry
-                                : null,
-                          ),
-                        ),
-                      ExpansionTile(
-                        title: const Text('操作统计'),
-                        children: <Widget>[
-                          AuditStatsPanel(
-                            controller: _statsController,
-                            onRetry: _retryStats,
-                          ),
-                        ],
-                      ),
-                    ],
-                  ),
-                ),
-              ),
             ),
+            const SizedBox(height: 12),
+            AuditStatsPanel(controller: _statsController, onRetry: _retryStats),
           ],
         );
       },
@@ -322,33 +310,60 @@ class _AdminAuditPageState extends State<AdminAuditPage> {
   Widget _buildPager(BuildContext context) {
     final AppTextStyles styles = AppTheme.text(context);
     final AppColors colors = AppTheme.colors(context);
-    // 翻页按钮保持右对齐；窄屏放不下时按顺序换行，页码与两端按钮仍可达。
-    return Wrap(
-      alignment: WrapAlignment.end,
-      crossAxisAlignment: WrapCrossAlignment.center,
-      spacing: AppSpace.sm,
-      runSpacing: AppSpace.xs,
-      children: <Widget>[
-        PaperButton(
-          key: AdminAuditPage.previousPageKey,
-          label: AuditTexts.previousPageLabel,
-          variant: PaperButtonVariant.secondary,
-          icon: PaperGlyph.chevronLeft,
-          onPressed: _controller.hasPreviousPage ? _previousPage : null,
-        ),
-        Text(
-          AuditTexts.pageLabel(_controller.page),
-          style: styles.dense.copyWith(color: colors.inkMuted),
-        ),
-        PaperButton(
-          key: AdminAuditPage.nextPageKey,
-          label: AuditTexts.nextPageLabel,
-          variant: PaperButtonVariant.secondary,
-          icon: PaperGlyph.chevronRight,
-          onPressed: _controller.hasNextPage ? _nextPage : null,
-        ),
-      ],
+    final buttonStyle = OutlinedButton.styleFrom(
+      minimumSize: const Size(76, 32),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+      side: BorderSide(color: colors.inkMuted),
+      foregroundColor: colors.ink,
+      disabledForegroundColor: colors.inkMuted.withValues(alpha: .6),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+      textStyle: styles.dense,
     );
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(20, 10, 24, 12),
+      child: Wrap(
+        alignment: WrapAlignment.end,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        spacing: 10,
+        runSpacing: 6,
+        children: [
+          OutlinedButton(
+            key: AdminAuditPage.previousPageKey,
+            style: buttonStyle,
+            onPressed: _controller.hasPreviousPage ? _previousPage : null,
+            child: const Text('上一页'),
+          ),
+          TextButton(
+            key: const ValueKey('audit-page-jump'),
+            onPressed: _controller.isReady && _controller.totalPages > 0
+                ? _jumpToPage
+                : null,
+            child: Text(
+              '第${_controller.page + 1}页/共${_controller.total == null ? '—' : _controller.totalPages}页',
+              style: styles.dense,
+            ),
+          ),
+          OutlinedButton(
+            key: AdminAuditPage.nextPageKey,
+            style: buttonStyle,
+            onPressed: _controller.hasNextPage ? _nextPage : null,
+            child: const Text('下一页'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _jumpToPage() async {
+    final selected = await showDialog<int>(
+      context: context,
+      builder: (context) => _AuditPageJumpDialog(
+        current: _controller.page + 1,
+        total: _controller.totalPages,
+      ),
+    );
+    if (mounted && selected != null) await _controller.goToPage(selected);
   }
 
   Widget _buildDenied(BuildContext context) {
@@ -386,4 +401,60 @@ class _AdminAuditPageState extends State<AdminAuditPage> {
   void _nextPage() {
     unawaited(_controller.nextPage());
   }
+}
+
+class _AuditPageJumpDialog extends StatefulWidget {
+  const _AuditPageJumpDialog({required this.current, required this.total});
+  final int current;
+  final int total;
+  @override
+  State<_AuditPageJumpDialog> createState() => _AuditPageJumpDialogState();
+}
+
+class _AuditPageJumpDialogState extends State<_AuditPageJumpDialog> {
+  late final input = TextEditingController(text: '${widget.current}');
+  final form = GlobalKey<FormState>();
+  @override
+  void dispose() {
+    input.dispose();
+    super.dispose();
+  }
+
+  void submit() {
+    if (form.currentState!.validate()) {
+      Navigator.pop(context, int.parse(input.text.trim()));
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => AlertDialog(
+    title: const Text('跳转页码'),
+    content: SizedBox(
+      width: 240,
+      child: Form(
+        key: form,
+        child: TextFormField(
+          key: const ValueKey('audit-page-jump-input'),
+          controller: input,
+          autofocus: true,
+          keyboardType: TextInputType.number,
+          decoration: InputDecoration(labelText: '页码（1–${widget.total}）'),
+          validator: (value) {
+            final n = int.tryParse(value?.trim() ?? '');
+            return n == null || n < 1 || n > widget.total
+                ? '请输入 1–${widget.total} 的整数页码'
+                : null;
+          },
+          onFieldSubmitted: (_) => submit(),
+        ),
+      ),
+    ),
+    actions: [
+      TextButton(
+        onPressed: () => Navigator.pop(context),
+        child: const Text('取消'),
+      ),
+      FilledButton(onPressed: submit, child: const Text('跳转')),
+    ],
+  );
 }

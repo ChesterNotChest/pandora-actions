@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:pandora_actions/core/runtime/runtime_scope.dart';
@@ -241,15 +243,20 @@ Widget _personnelPage(BuildContext context, GoRouterState state) {
         initialUserId: _queryValue(query, 'userId'),
         onOpenOrganization:
             ({String? userId, String? departmentId, String? teamId}) async {
-              await context.push(
-                _adminUri(
-                  AdminRoutes.organization,
-                  userId: userId,
-                  departmentId: departmentId,
-                  teamId: teamId,
-                  from: 'personnel',
-                ),
-              );
+              // Navigation completion belongs to the router, not the detail action.
+              Router.navigate(context, () {
+                unawaited(
+                  context.push<void>(
+                    _adminUri(
+                      AdminRoutes.organization,
+                      userId: userId,
+                      departmentId: departmentId,
+                      teamId: teamId,
+                      from: 'personnel',
+                    ),
+                  ),
+                );
+              });
             },
       );
     },

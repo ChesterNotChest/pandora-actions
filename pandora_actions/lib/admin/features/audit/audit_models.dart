@@ -11,6 +11,18 @@ enum AuditAction {
   userCreate('USER_CREATE', '新增人员'),
   userUpdate('USER_UPDATE', '修改人员'),
   userDisable('USER_DISABLE', '停用人员'),
+  userRestore('USER_RESTORE', '复职人员'),
+  customerCreate('CUSTOMER_CREATE', '新增客户'),
+  customerUpdate('CUSTOMER_UPDATE', '修改客户'),
+  membershipCreate('MEMBERSHIP_CREATE', '新增会员类型'),
+  membershipUpdate('MEMBERSHIP_UPDATE', '修改会员类型'),
+  customerMembershipCreate('CUSTOMER_MEMBERSHIP_CREATE', '新增客户会员'),
+  customerMembershipUpdate('CUSTOMER_MEMBERSHIP_UPDATE', '修改客户会员'),
+  customerUserSet('CUSTOMER_USER_SET', '设置客户关联人员'),
+  customerUserRemove('CUSTOMER_USER_REMOVE', '移除客户关联人员'),
+  customerTaskBind('CUSTOMER_TASK_BIND', '关联客户任务'),
+  customerTaskUnbind('CUSTOMER_TASK_UNBIND', '解除客户任务关联'),
+  taskResponsibleSuccession('TASK_RESPONSIBLE_SUCCESSION', '交接任务负责人'),
   userPasswordReset('USER_PASSWORD_RESET', '重置人员密码'),
   departmentCreate('DEPARTMENT_CREATE', '新增部门'),
   departmentUpdate('DEPARTMENT_UPDATE', '修改部门'),
@@ -86,7 +98,11 @@ enum AuditTargetType {
   task('TASK', '任务'),
   journal('JOURNAL', '日志'),
   tag('TAG', '标签'),
-  comment('COMMENT', '评论');
+  comment('COMMENT', '评论'),
+  customer('CUSTOMER', '客户'),
+  membership('MEMBERSHIP', '会员类型'),
+  customerMembership('CUSTOMER_MEMBERSHIP', '客户会员'),
+  customerUser('CUSTOMER_USER', '客户关联人员');
 
   const AuditTargetType(this.code, this.label);
 

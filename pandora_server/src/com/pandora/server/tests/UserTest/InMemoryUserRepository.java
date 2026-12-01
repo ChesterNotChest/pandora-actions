@@ -36,6 +36,25 @@ public class InMemoryUserRepository implements UserRepository {
     private final AtomicLong sequence = new AtomicLong();
     private int statusKeywordCalls;
 
+    /** Legacy lifecycle/HTTP fixtures only; real table predicates use SQLite/MySQL tests. */
+    public com.pandora.server.repositories.UserRepository.UserTableQuery tableQuery() {
+        var query = org.mockito.Mockito.mock(
+                com.pandora.server.repositories.UserRepository.UserTableQuery.class);
+        org.mockito.Mockito.when(query.find(org.mockito.ArgumentMatchers.any(),
+                org.mockito.ArgumentMatchers.any())).thenAnswer(call -> {
+            var filter = call.<com.pandora.server.repositories.UserRepository.UserTableQuery.Filter>getArgument(0);
+            if (!filter.realName().isEmpty() || !filter.username().isEmpty() || !filter.phone().isEmpty()
+                    || !filter.positions().isEmpty() || !filter.sortBy().equals("userId") || filter.descending()
+                    || filter.departmentId() != null || filter.teamId() != null || filter.pool()) {
+                throw new UnsupportedOperationException("Use real database fixtures for table/organization predicates");
+            }
+            String literal = filter.keyword().replace("!", "!!").replace("%", "!%").replace("_", "!_");
+            return findByStatusFilterAndKeyword(filter.statuses().isEmpty(),
+                    filter.statuses().stream().findFirst().orElse(AccountStatus.ENABLED), literal, call.getArgument(1));
+        });
+        return query;
+    }
+
     @Override
     public <S extends User> S save(S entity) {
         if (EntityIds.read(entity, "id") == null) {

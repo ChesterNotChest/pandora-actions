@@ -35,6 +35,12 @@ public final class UserDtos {
         // 形状容器，不实例化。
     }
 
+    /** Optional table filters; the service validates all values before querying. */
+    public record TableQuery(String realName, String username, String phone,
+                             List<String> positions, List<String> statuses,
+                             String sortBy, String sortDirection,
+                             Integer departmentId, Integer teamId, boolean pool) { }
+
     /**
      * 录入人员。
      *
