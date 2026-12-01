@@ -74,7 +74,8 @@ class PersonnelValidation {
   static String? validateEmail(String raw) {
     final String value = raw.trim();
     if (value.isEmpty) return null;
-    if (value.length > maxEmailLength || !_emailPattern.hasMatch(value)) {
+    if (value.runes.length > maxEmailLength) return '邮箱最多 128 个字符。';
+    if (!_emailPattern.hasMatch(value)) {
       return _emailShape;
     }
     return null;

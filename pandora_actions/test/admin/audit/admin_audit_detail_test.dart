@@ -30,8 +30,7 @@ void main() {
       find.byKey(const ValueKey<String>('audit-detail-toggle-900')),
     );
     await tester.pumpAndSettle();
-    expect(find.text('数据迁移'), findsWidgets);
-    expect(find.text('SYSTEM'), findsWidgets);
+    expect(find.text('数据迁移（SYSTEM）'), findsWidgets);
     expect(find.text('编辑人员'), findsNothing);
     expect(find.text('分配部门'), findsNothing);
   });

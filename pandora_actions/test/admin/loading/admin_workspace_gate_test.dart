@@ -9,6 +9,7 @@ import 'package:pandora_actions/admin/loading/admin_workspace_preparation_gate.d
 import 'package:pandora_actions/admin/shell/admin_login_gate.dart';
 import 'package:pandora_actions/admin/shell/admin_page_bindings.dart';
 import 'package:pandora_actions/admin/shell/admin_routes.dart';
+import 'package:pandora_actions/admin/shell/admin_nav_rail.dart';
 import 'package:pandora_actions/admin/shell/admin_session.dart';
 
 import '../shell/support/admin_shell_test_support.dart';
@@ -109,11 +110,15 @@ void main() {
       findsOneWidget,
     );
     expect(find.text('business-personnel'), findsNothing);
+    expect(find.byType(AdminNavRail), findsNothing);
+    expect(find.byKey(const Key('admin-nav-personnel')), findsNothing);
 
     preparation.setReady(true);
     await tester.pump();
     expect(builds, ['personnel']);
     expect(find.text('business-personnel'), findsOneWidget);
+    expect(find.byType(AdminNavRail), findsOneWidget);
+    expect(find.byKey(const Key('admin-nav-personnel')), findsOneWidget);
     expect(find.byKey(AdminWorkspacePreparationGate.loadingKey), findsNothing);
   });
 
@@ -147,13 +152,38 @@ void main() {
     );
     expect(find.byKey(AdminWorkspacePreparationGate.errorKey), findsOneWidget);
     expect(find.byKey(AdminWorkspacePreparationGate.retryKey), findsOneWidget);
+    expect(find.byType(AdminNavRail), findsNothing);
     expect(builds, isEmpty);
 
     await tester.tap(find.byKey(AdminWorkspacePreparationGate.retryKey));
     await tester.pump();
     expect(preparation.retryCalls, 1);
+    expect(find.byType(AdminNavRail), findsOneWidget);
     expect(find.text('business-home'), findsOneWidget);
     expect(builds, ['home']);
+  });
+
+  testWidgets('unknownRouteHidesNavigationUntilReady', (tester) async {
+    final preparation = FakeAdminWorkspacePreparation(ready: false);
+    await _pumpAdminApp(
+      tester,
+      session: admittedSession(),
+      preparation: preparation,
+      initialLocation: '/missing-workspace?context=kept',
+    );
+    expect(
+      find.byKey(AdminWorkspacePreparationGate.loadingKey),
+      findsOneWidget,
+    );
+    expect(find.byType(AdminNavRail), findsNothing);
+    preparation.setReady(true);
+    await tester.pump();
+    expect(find.byType(AdminNavRail), findsOneWidget);
+    expect(find.text('找不到该页面'), findsOneWidget);
+    expect(
+      find.textContaining('/missing-workspace?context=kept'),
+      findsOneWidget,
+    );
   });
 
   testWidgets('readyEntersWithoutFixedDelay', (tester) async {

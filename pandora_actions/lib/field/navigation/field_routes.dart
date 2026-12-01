@@ -73,6 +73,10 @@ class FieldRoutes {
 
   /// 我的页（底部入口 5）。
   static const String profile = '/profile';
+  static const String customers = '/customers';
+  static const String customerDetail = '/customers/:customerId';
+
+  static String customerDetailPath(int id) => '/customers/$id';
 
   /// 我的页的页内分区：修改个人信息。**不是**新的顶层入口。
   static const String profileEdit = '/profile/edit';

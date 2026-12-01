@@ -1,3 +1,4 @@
+import 'package:pandora_actions/admin/features/personnel/widgets/personnel_detail_pane.dart';
 import 'package:pandora_actions/core/ui/paper_ui.dart';
 
 import 'dart:async';
@@ -121,7 +122,7 @@ void main() {
         fieldErrors: const {PersonnelField.idCard: '请为其办理复职（已离职）'},
       );
     await pumpPage(tester, repository: repository, viewer: adminViewer);
-    await tester.tap(find.text('新建人员').first);
+    await tester.tap(find.byKey(const Key('personnel-create')));
     await pumpFrames(tester);
     await fillCreateForm(tester);
     await tester.tap(find.text('创建人员'));
@@ -168,10 +169,10 @@ void main() {
             existingPerson: existing,
           );
     await pumpPage(tester, repository: repository, viewer: adminViewer);
-    expect(find.text('创始人和管理员'), findsOneWidget);
-    expect(find.text('管理员甲'), findsOneWidget);
-    expect(find.text('创始人甲'), findsOneWidget);
-    await tester.tap(find.text('新建人员').first);
+    expect(find.byType(PersonnelRootSection), findsOneWidget);
+    expect(find.text('管理员甲 · 管理员'), findsOneWidget);
+    expect(find.text('创始人甲 · 创始人'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('personnel-create')));
     await pumpFrames(tester);
     await fillCreateForm(tester);
     await tester.tap(find.text('创建人员'));
@@ -191,11 +192,11 @@ void main() {
     );
     await pumpPage(tester, repository: repository, viewer: adminViewer);
     await tester.enterText(find.byKey(const Key('personnel-search')), '没有这个人');
-    await tester.tap(find.text('搜索').last);
+    await tester.tap(find.byTooltip('搜索'));
     await pumpFrames(tester);
     expect(find.text('当前筛选条件下没有匹配的人员。'), findsOneWidget);
-    expect(find.text('创始人和管理员'), findsOneWidget);
-    expect(find.text('管理员甲'), findsOneWidget);
+    expect(find.byType(PersonnelRootSection), findsOneWidget);
+    expect(find.text('管理员甲 · 管理员'), findsOneWidget);
     expect(find.text('成员甲'), findsNothing);
   });
 
@@ -222,15 +223,35 @@ void main() {
       await pumpPage(tester, repository: repository, viewer: adminViewer);
 
       expect(find.byType(PersonnelListView), findsOneWidget);
-      expect(find.text('张三'), findsOneWidget);
+      expect(find.text('张三'), findsWidgets);
       expect(find.text('李四'), findsOneWidget);
       expect(find.text('部门老总'), findsWidgets);
       expect(find.text('INTJ'), findsOneWidget);
-      expect(find.text('共 2 名人员'), findsOneWidget);
+      expect(find.text('共 2 条'), findsOneWidget);
       expect(find.text('110101199001011234'), findsNothing);
+      expect(
+        find.descendant(
+          of: find.byType(PersonnelListView),
+          matching: find.text('INTJ'),
+        ),
+        findsNothing,
+      );
+      expect(
+        find.descendant(
+          of: find.byType(PersonnelListView),
+          matching: find.text('110101199001011237'),
+        ),
+        findsNothing,
+      );
 
       // 状态带完整文字 + 图标，不靠颜色单独表意。
-      expect(find.byType(PersonnelStatusChip), findsNWidgets(2));
+      expect(
+        find.descendant(
+          of: find.byType(PersonnelListView),
+          matching: find.byType(PersonnelStatusChip),
+        ),
+        findsNWidgets(2),
+      );
       expect(
         find.ancestor(
           of: find.text('已离职'),
@@ -240,7 +261,10 @@ void main() {
       );
       expect(
         find.ancestor(
-          of: find.text('在职'),
+          of: find.descendant(
+            of: find.byType(PersonnelListView),
+            matching: find.text('在职'),
+          ),
           matching: find.byType(PersonnelStatusChip),
         ),
         findsOneWidget,
@@ -261,7 +285,7 @@ void main() {
       );
 
       expect(repository.calls.first, 'list(0,20)');
-      expect(find.text('成员1'), findsOneWidget);
+      expect(find.byKey(const Key('personnel-row-u-1')), findsOneWidget);
 
       // 滚到已加载末尾附近：无论第二页是首屏视口需求触发还是滚动触发，都只取一页。
       await tester.drag(find.byType(ListView), const Offset(0, -4000));
@@ -269,10 +293,11 @@ void main() {
       await tester.drag(find.byType(ListView), const Offset(0, -4000));
       await pumpFrames(tester);
 
-      expect(repository.calls, <String>[
-        'list(0,20)',
-        'list(20,20)',
-      ], reason: '末页由 hasMore 显式给出，不再请求第三页');
+      expect(
+        repository.calls.where((call) => call.startsWith('list(')),
+        <String>['list(0,20)', 'list(20,20)'],
+        reason: '末页由 hasMore 显式给出，不再请求第三页',
+      );
       expect(find.text('成员25'), findsOneWidget);
       expect(find.text('已到最后一页'), findsOneWidget);
     });
@@ -295,22 +320,23 @@ void main() {
       );
       await pumpPage(tester, repository: repository, viewer: adminViewer);
 
-      expect(find.text('姓名、登录名或电话'), findsOneWidget);
+      expect(find.text('搜索姓名、登录名或电话'), findsOneWidget);
       expect(find.text('姓名、电话或用户编号'), findsNothing);
 
       await tester.enterText(find.byKey(const Key('personnel-search')), '李');
-      await tester.tap(find.text('搜索'));
+      await tester.tap(find.byTooltip('搜索'));
       await pumpFrames(tester);
 
       expect(repository.listQueries.last.keyword, '李');
       expect(find.text('李四'), findsOneWidget);
-      expect(find.text('张三'), findsNothing);
-      expect(find.text('筛选结果 1 条'), findsOneWidget);
+      expect(find.byKey(const Key('personnel-row-u-1')), findsNothing);
+      expect(find.text('共 1 条'), findsOneWidget);
 
-      await tester.tap(find.text('清除筛选'));
+      await tester.enterText(find.byKey(const Key('personnel-search')), '');
+      await tester.tap(find.byTooltip('搜索'));
       await pumpFrames(tester);
 
-      expect(find.text('张三'), findsOneWidget);
+      expect(find.text('张三'), findsWidgets);
       expect(repository.listQueries.last.keyword, '');
     });
   });
@@ -322,12 +348,9 @@ void main() {
       );
       await pumpPage(tester, repository: repository, viewer: headViewer);
 
-      expect(find.text('张三'), findsOneWidget);
+      expect(find.text('张三'), findsWidgets);
       expect(find.text('新建人员'), findsNothing);
-      expect(find.text('查看'), findsOneWidget);
-
-      await tester.tap(find.text('查看'));
-      await pumpFrames(tester);
+      expect(find.byType(PersonnelDetailPane), findsOneWidget);
 
       expect(find.text('张三'), findsWidgets);
       expect(find.text('110101199001011237'), findsOneWidget);
@@ -337,7 +360,7 @@ void main() {
       expect(find.text('编辑资料'), findsNothing);
       expect(find.text('重置密码'), findsNothing);
       expect(find.text('离职'), findsNothing);
-      expect(find.text('关闭'), findsOneWidget);
+      expect(find.byType(PersonnelDetailPane), findsOneWidget);
       expect(repository.updateCallCount, 0);
       expect(repository.disableCallCount, 0);
       expect(repository.resetCallCount, 0);
@@ -351,9 +374,6 @@ void main() {
 
       expect(find.text('新建人员'), findsNothing);
 
-      await tester.tap(find.text('查看'));
-      await pumpFrames(tester);
-
       expect(find.text('编辑资料'), findsNothing);
       expect(find.text('重置密码'), findsNothing);
       expect(find.text('离职'), findsNothing);
@@ -365,7 +385,7 @@ void main() {
       final FakePersonnelRepository repository = FakePersonnelRepository();
       await pumpPage(tester, repository: repository, viewer: adminViewer);
 
-      await tester.tap(find.text('新建人员').first);
+      await tester.tap(find.byKey(const Key('personnel-create')));
       await pumpFrames(tester);
 
       final Iterable<TextField> fields = tester.widgetList<TextField>(
@@ -381,7 +401,7 @@ void main() {
         ..generatedPassword = 'Init#2026';
       await pumpPage(tester, repository: repository, viewer: adminViewer);
 
-      await tester.tap(find.text('新建人员').first);
+      await tester.tap(find.byKey(const Key('personnel-create')));
       await pumpFrames(tester);
       await fillCreateForm(tester);
 
@@ -416,7 +436,7 @@ void main() {
         );
       await pumpPage(tester, repository: repository, viewer: adminViewer);
 
-      await tester.tap(find.text('新建人员').first);
+      await tester.tap(find.byKey(const Key('personnel-create')));
       await pumpFrames(tester);
       await fillCreateForm(tester);
       await tester.tap(find.text('创建人员'));
@@ -434,7 +454,7 @@ void main() {
         ..createGate = gate;
       await pumpPage(tester, repository: repository, viewer: adminViewer);
 
-      await tester.tap(find.text('新建人员').first);
+      await tester.tap(find.byKey(const Key('personnel-create')));
       await pumpFrames(tester);
       await fillCreateForm(tester);
 
@@ -464,8 +484,6 @@ void main() {
       )..generatedPassword = 'Reset#2026';
       await pumpPage(tester, repository: repository, viewer: adminViewer);
 
-      await tester.tap(find.text('查看'));
-      await pumpFrames(tester);
       expect(find.text('重置密码'), findsOneWidget);
 
       await tester.tap(find.text('重置密码'));
@@ -494,8 +512,6 @@ void main() {
       );
       await pumpPage(tester, repository: repository, viewer: adminViewer);
 
-      await tester.tap(find.text('查看'));
-      await pumpFrames(tester);
       await tester.tap(find.text('重置密码'));
       await pumpFrames(tester);
       await tester.tap(find.text('取消'));
@@ -513,8 +529,6 @@ void main() {
       );
       await pumpPage(tester, repository: repository, viewer: adminViewer);
 
-      await tester.tap(find.text('查看'));
-      await pumpFrames(tester);
       await tester.tap(find.text('离职'));
       await pumpFrames(tester);
 
@@ -534,8 +548,6 @@ void main() {
       );
       await pumpPage(tester, repository: repository, viewer: adminViewer);
 
-      await tester.tap(find.text('查看'));
-      await pumpFrames(tester);
       await tester.tap(find.text('离职'));
       await pumpFrames(tester);
       await tester.tap(find.text('取消'));
@@ -560,31 +572,29 @@ void main() {
       );
       await pumpPage(tester, repository: repository, viewer: adminViewer);
 
-      await tester.tap(find.text('查看'));
-      await pumpFrames(tester);
       await tester.tap(find.text('编辑资料'));
       await pumpFrames(tester);
 
-      expect(find.textContaining('正在变更 张三'), findsOneWidget);
+      expect(find.byType(PersonnelDetailPane), findsOneWidget);
       final Iterable<TextField> fields = tester.widgetList<TextField>(
         find.byType(TextField),
       );
       expect(fields.where((TextField field) => field.obscureText), isEmpty);
 
       await tester.enterText(
-        find.byKey(const Key('personnel-form-name')),
+        find.byKey(const Key('personnel-inline-name')),
         '张新',
       );
       await tester.enterText(
-        find.byKey(const Key('personnel-form-idcard')),
+        find.byKey(const Key('personnel-inline-idCard')),
         '110101199001011237',
       );
       await tester.enterText(
-        find.byKey(const Key('personnel-form-phone')),
+        find.byKey(const Key('personnel-inline-phone')),
         '13900139000',
       );
       await tester.enterText(
-        find.byKey(const Key('personnel-form-email')),
+        find.byKey(const Key('personnel-inline-email')),
         'zhangsan@example.com',
       );
       await tester.tap(find.text('保存'));
@@ -616,14 +626,15 @@ void main() {
       );
       await pumpPage(tester, repository: repository, viewer: adminViewer);
 
-      await tester.tap(find.text('查看'));
-      await pumpFrames(tester);
       await tester.tap(find.text('编辑资料'));
       await pumpFrames(tester);
 
-      await tester.enterText(find.byKey(const Key('personnel-form-phone')), '');
-      await reveal(tester, find.byKey(const Key('personnel-form-mbti')));
-      await tester.tap(find.byKey(const Key('personnel-form-mbti')));
+      await tester.enterText(
+        find.byKey(const Key('personnel-inline-phone')),
+        '',
+      );
+      await reveal(tester, find.byKey(const Key('personnel-inline-mbti')));
+      await tester.tap(find.byKey(const Key('personnel-inline-mbti')));
       await pumpFrames(tester);
       await tester.tap(find.text('未填写').hitTestable().last);
       await pumpFrames(tester);
@@ -645,10 +656,10 @@ void main() {
       // 电话与 MBTI 显示未填写；生日有推导值，因此恰好两处。
       expect(
         find.descendant(
-          of: find.byType(AlertDialog),
+          of: find.byType(PersonnelDetailPane),
           matching: find.text('未填写'),
         ),
-        findsNWidgets(2),
+        findsNWidgets(3),
       );
     });
   });
@@ -688,9 +699,6 @@ void main() {
             );
       await pumpPage(tester, repository: repository, viewer: adminViewer);
 
-      await tester.tap(find.text('查看'));
-      await pumpFrames(tester);
-
       expect(find.textContaining('暂时无法访问人员数据'), findsWidgets);
       expect(find.text('编号'), findsNothing);
 
@@ -698,7 +706,7 @@ void main() {
       await tester.tap(find.text('重试'));
       await pumpFrames(tester);
 
-      expect(find.text('登录名'), findsOneWidget);
+      expect(find.byKey(const Key('personnel-sort-username')), findsOneWidget);
       expect(find.text('0000-1234'), findsWidgets);
     });
 
@@ -763,7 +771,7 @@ void main() {
         surface: const Size(1000, 800),
       );
 
-      expect(find.text(longPhone), findsOneWidget);
+      expect(find.text(longPhone), findsWidgets);
 
       final TestGesture gesture = await tester.createGesture(
         kind: PointerDeviceKind.mouse,
@@ -771,7 +779,16 @@ void main() {
       await gesture.addPointer(location: Offset.zero);
       addTearDown(gesture.removePointer);
       await tester.pump();
-      await gesture.moveTo(tester.getCenter(find.text(longPhone)));
+      await gesture.moveTo(
+        tester.getCenter(
+          find
+              .descendant(
+                of: find.byType(PersonnelListView),
+                matching: find.text(longPhone),
+              )
+              .first,
+        ),
+      );
       await pumpFrames(tester);
 
       final Finder overlay = find.byKey(AdminFullTextOverlay.overlayKey);
@@ -803,7 +820,7 @@ void main() {
         textScale: 1.3,
       );
 
-      expect(find.text('张三'), findsOneWidget);
+      expect(find.text('张三'), findsWidgets);
       expect(find.text('ESTJ'), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
@@ -819,10 +836,10 @@ void main() {
         surface: const Size(600, 900),
       );
 
-      expect(find.text('登录名'), findsOneWidget);
-      expect(find.text('电话'), findsOneWidget);
-      expect(find.text('查看资料'), findsOneWidget);
-      expect(find.text('姓名'), findsNothing, reason: '窄屏不使用表格表头');
+      expect(find.byKey(const Key('personnel-sort-username')), findsOneWidget);
+      expect(find.text('电话'), findsWidgets);
+      expect(find.byType(PersonnelDetailPane), findsOneWidget);
+      expect(find.text('姓名'), findsWidgets, reason: '窄屏保留表格和详情');
     });
   });
 }

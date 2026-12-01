@@ -123,6 +123,12 @@ public class UserService {
         return operations.list(actor, page, size, status, keyword);
     }
 
+    @Transactional(readOnly = true)
+    public PageResult<UserDtos.Summary> list(UserFact actor, int page, int size,
+                                             String status, String keyword, UserDtos.TableQuery query) {
+        return operations.list(actor, page, size, status, keyword, query);
+    }
+
     /** 组织维度的人员列表：部门、团队或员工池筛选。 */
     @Transactional(readOnly = true)
     public PageResult<UserDtos.Summary> listOrganizationMembers(UserFact actor, int page, int size,

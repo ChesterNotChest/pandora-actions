@@ -1,4 +1,7 @@
 import 'package:flutter/material.dart';
+
+import '../features/personnel/personnel_leave_scope.dart';
+
 import 'package:go_router/go_router.dart';
 
 import '../../core/router/app_router.dart';
@@ -84,6 +87,7 @@ class AdminRoutes {
     String initialLocation = home,
     VoidCallback? onLoginReady,
   }) {
+    final personnelLeaveGuard = PersonnelLeaveGuard();
     Widget buildLogin(BuildContext context) {
       final child = loginBuilder?.call(context) ?? const AdminLoginGate();
       if (onLoginReady == null) return child;
@@ -117,24 +121,45 @@ class AdminRoutes {
       routes: <RouteBase>[
         GoRoute(path: login, builder: (context, state) => buildLogin(context)),
         ShellRoute(
-          builder: (context, state, child) =>
-              AdminShell(location: state.uri.path, child: child),
+          observers: [personnelLeaveGuard.routeObserver],
+          builder: (context, state, child) => ColoredBox(
+            color: Theme.of(context).colorScheme.surface,
+            child: AdminWorkspacePreparationGate(
+              preparation: preparation,
+              childBuilder: () =>
+                  AdminShell(location: state.uri.path, child: child),
+            ),
+          ),
           routes: <RouteBase>[
             for (final path in businessPaths)
               GoRoute(
                 path: path,
-                builder: (context, state) => AdminWorkspacePreparationGate(
-                  preparation: preparation,
-                  childBuilder: () => bindings.build(context, state, path),
-                ),
+                onExit: path == personnel
+                    ? (context, state) => personnelLeaveGuard.confirm()
+                    : null,
+                builder: (context, state) {
+                  final page = AdminWorkspacePreparationGate(
+                    preparation: preparation,
+                    childBuilder: () => bindings.build(context, state, path),
+                  );
+                  return path == personnel
+                      ? PersonnelLeaveScope(
+                          guard: personnelLeaveGuard,
+                          child: page,
+                        )
+                      : page;
+                },
               ),
           ],
         ),
       ],
       errorBuilder: (context, state) => guard.allowsWorkspace
-          ? AdminShell(
-              location: state.uri.path,
-              child: NotFoundPage(location: state.uri.toString()),
+          ? AdminWorkspacePreparationGate(
+              preparation: preparation,
+              childBuilder: () => AdminShell(
+                location: state.uri.path,
+                child: NotFoundPage(location: state.uri.toString()),
+              ),
             )
           : buildLogin(context),
     );

@@ -51,6 +51,9 @@ class FakePersonnelRepository
   /// 挂起新增，用于「同一动作不重复提交」用例。
   Completer<void>? createGate;
 
+  /// 可单独延迟某个人员的详情读取，用于验证切人后的迟到响应。
+  final Map<String, Completer<void>> detailGates = {};
+
   int _idSeed = 0;
 
   @override
@@ -71,6 +74,28 @@ class FakePersonnelRepository
     final List<Personnel> filtered = records
         .where((Personnel person) => _matches(person, query))
         .toList(growable: false);
+    if (query.sortBy != null) {
+      String sortValue(Personnel p) => switch (query.sortBy!) {
+        PersonnelSortColumn.realName => p.name.toLowerCase(),
+        PersonnelSortColumn.position => switch (p.position) {
+          PositionName.admin => 'ADMIN',
+          PositionName.founder => 'FOUNDER',
+          PositionName.departmentHead => 'DEPT_HEAD',
+          PositionName.teamLead => 'TEAM_LEAD',
+          PositionName.staff => 'STAFF',
+        },
+        PersonnelSortColumn.username => p.username.toLowerCase(),
+        PersonnelSortColumn.phone => p.phone.toLowerCase(),
+        PersonnelSortColumn.status => p.isDisabled ? 'DISABLED' : 'ENABLED',
+      };
+      filtered.sort((a, b) {
+        final primary = sortValue(a).compareTo(sortValue(b));
+        if (primary == 0) return a.id.compareTo(b.id);
+        return query.sortDirection == PersonnelSortDirection.desc
+            ? -primary
+            : primary;
+      });
+    }
     final int start = offset < 0
         ? 0
         : (offset > filtered.length ? filtered.length : offset);
@@ -86,6 +111,8 @@ class FakePersonnelRepository
   @override
   Future<Personnel> loadPersonnel(String userId) async {
     calls.add('load($userId)');
+    final gate = detailGates[userId];
+    if (gate != null) await gate.future;
     if (loadFailure != null) throw loadFailure!;
     final Personnel? found = _find(userId);
     if (found == null) {
@@ -208,7 +235,24 @@ class FakePersonnelRepository
   }
 
   bool _matches(Personnel person, PersonnelQuery query) {
-    if (!query.status.accepts(person.status)) return false;
+    if (query.statuses.isNotEmpty) {
+      if (!query.statuses.contains(person.status)) return false;
+    } else if (!query.status.accepts(person.status)) {
+      return false;
+    }
+    if (query.positions.isNotEmpty &&
+        !query.positions.contains(person.position))
+      return false;
+    if (!person.name.toLowerCase().contains(
+          query.nameContains.trim().toLowerCase(),
+        ) ||
+        !person.username.toLowerCase().contains(
+          query.usernameContains.trim().toLowerCase(),
+        ) ||
+        !person.phone.toLowerCase().contains(
+          query.phoneContains.trim().toLowerCase(),
+        ))
+      return false;
     final String keyword = query.normalizedKeyword.toLowerCase();
     if (keyword.isEmpty) return true;
     return person.name.toLowerCase().contains(keyword) ||

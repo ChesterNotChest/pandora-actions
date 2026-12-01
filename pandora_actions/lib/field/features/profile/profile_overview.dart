@@ -24,6 +24,7 @@ class ProfileOverviewSection extends StatelessWidget {
     required this.controller,
     required this.onOpenEdit,
     required this.onOpenPassword,
+    this.onOpenCustomers,
     required this.onAvatarTap,
     required this.onRetryAvatar,
     this.isSelectingAvatar = false,
@@ -36,6 +37,7 @@ class ProfileOverviewSection extends StatelessWidget {
   final FieldProfileController controller;
   final VoidCallback onOpenEdit;
   final VoidCallback onOpenPassword;
+  final VoidCallback? onOpenCustomers;
 
   /// 点击「我的」现有头像：选图并立即上传（不是进入资料编辑表单）。
   final VoidCallback onAvatarTap;
@@ -310,6 +312,10 @@ class ProfileOverviewSection extends StatelessWidget {
         if (FieldVisualStyleScope.maybeOf(context) != null) ...[
           const SizedBox(height: AppSpace.xs),
           const ProfileThemeSwitch(),
+        ],
+        if (onOpenCustomers case final open?) ...[
+          const SizedBox(height: AppSpace.xs),
+          ProfileActionRow(glyph: PaperGlyph.edit, label: '客户', onTap: open),
         ],
         if (isTagFounder(
           FieldPageDependencies.of(context).user?.positionName,

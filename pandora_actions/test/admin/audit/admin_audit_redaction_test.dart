@@ -72,7 +72,7 @@ BackendAdminAuditRepository _repositoryWithRow(Map<String, Object?> row) {
           'data': <String, Object?>{
             'items': <Object?>[row],
             'page': 0,
-            'size': 20,
+            'size': int.parse(request.url.queryParameters['size'] ?? '20'),
             'total': 1,
             'last': true,
           },
@@ -94,7 +94,7 @@ void main() {
     await pumpAuditPage(tester, repository: repository);
 
     // 只呈现操作者、动作、目标人员 id 与时刻。
-    expect(find.text('管理员甲'), findsOneWidget);
+    expect(find.text('管理员甲（管理员）'), findsOneWidget);
     expect(find.text('重置人员密码'), findsOneWidget);
     expect(find.text('目标：人员 #42'), findsOneWidget);
     expect(

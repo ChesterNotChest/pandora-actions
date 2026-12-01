@@ -16,25 +16,7 @@ import '../../organization/organization_models.dart';
 import '../../organization/organization_repository.dart';
 import 'personnel_confirm_dialog.dart';
 import 'personnel_credential_dialog.dart';
-import 'personnel_form_dialog.dart';
 import 'personnel_status_chip.dart';
-
-/// 从人员详情进入组织页的上下文；只带标识，不复制关系状态。
-typedef OpenOrganizationForPersonnel = Future<void> Function({
-  String? userId,
-  String? departmentId,
-  String? teamId,
-});
-
-/// 详情浮层请求的下一步组织导航。浮层先关闭，再由页面执行真实路由导航；
-/// 这样 GoRouter 的目标页不会被仍打开的详情弹层挡住。
-@immutable
-class PersonnelOrganizationTarget {
-  const PersonnelOrganizationTarget({this.departmentId, this.teamId});
-
-  final String? departmentId;
-  final String? teamId;
-}
 
 /// 详情标签列宽度：随系统字号放宽。
 ///
@@ -43,74 +25,49 @@ class PersonnelOrganizationTarget {
 double _labelWidth(BuildContext context) =>
     72 * MediaQuery.textScalerOf(context).scale(1);
 
-/// 打开人员详情。
-///
-/// 详情承载完整生命周期动作：变更资料、重置密码（独立授权动作）、离职
-/// （`DISABLED`，记录保留）。非管理员在此只读 —— 不显示任何写动作入口，
-/// 服务端仍按 `backend--role-permission` 独立拒绝。
-///
-/// 返回非 null 表示操作者要求进入组织维护；调用方必须先关闭本浮层、执行真实
-/// 路由 push，再在返回后重新打开同一人员详情。
-///
-/// [controller] 由调用方创建与释放；一次性密码不在详情中留存或回显。
-Future<PersonnelOrganizationTarget?> showPersonnelDetailDialog(
-  BuildContext context, {
-  required String userId,
-  required PersonnelDetailController controller,
-  required AdminPersonnelRepository repository,
-  required PersonnelAccess access,
-  required Future<void> Function() onChanged,
-  OrganizationRepository? organizationRepository,
-  bool canOpenOrganization = false,
-}) {
-  return showDialog<PersonnelOrganizationTarget>(
-    context: context,
-    builder: (BuildContext context) => _PersonnelDetailDialog(
-      userId: userId,
-      controller: controller,
-      repository: repository,
-      access: access,
-      onChanged: onChanged,
-      organizationRepository: organizationRepository,
-      canOpenOrganization: canOpenOrganization,
-    ),
-  );
-}
-
-class _PersonnelDetailDialog extends StatefulWidget {
-  const _PersonnelDetailDialog({
+class PersonnelDetailPane extends StatefulWidget {
+  const PersonnelDetailPane({
+    super.key,
     required this.userId,
-    required this.controller,
     required this.repository,
     required this.access,
     required this.onChanged,
     this.organizationRepository,
-    this.canOpenOrganization = false,
+    this.onOpenOrganization,
+    this.onOpenContracts,
   });
 
   final String userId;
-  final PersonnelDetailController controller;
   final AdminPersonnelRepository repository;
   final PersonnelAccess access;
   final Future<void> Function() onChanged;
   final OrganizationRepository? organizationRepository;
-  final bool canOpenOrganization;
+  final OpenOrganizationForPersonnel? onOpenOrganization;
+  final VoidCallback? onOpenContracts;
 
   @override
-  State<_PersonnelDetailDialog> createState() => _PersonnelDetailDialogState();
+  State<PersonnelDetailPane> createState() => PersonnelDetailPaneState();
 }
 
-class _PersonnelDetailDialogState extends State<_PersonnelDetailDialog> {
+class PersonnelDetailPaneState extends State<PersonnelDetailPane> {
+  late final PersonnelDetailController _controller = PersonnelDetailController(
+    repository: widget.repository,
+    access: widget.access,
+  );
+  PersonnelFormController? _form;
+  TextEditingController? _name, _idCard, _email, _phone;
   String? _message;
   bool _busy = false;
+  bool _confirmingLeave = false;
   bool _reportedAdmissionDenied = false;
   PersonnelAffiliationController? _affiliation;
+  bool _refreshOnOrganizationReturn = false;
 
   @override
   void initState() {
     super.initState();
-    widget.controller.addListener(_handleControllerChanged);
-    widget.controller.load(widget.userId);
+    _controller.addListener(_handleControllerChanged);
+    _controller.load(widget.userId);
     final organization = widget.organizationRepository;
     if (organization != null) {
       _affiliation = PersonnelAffiliationController(repository: organization);
@@ -119,11 +76,26 @@ class _PersonnelDetailDialogState extends State<_PersonnelDetailDialog> {
     }
   }
 
+  Future<void> onRouteReturned() async {
+    // The create-and-assign flow can also cover the personnel route.
+    _refreshOnOrganizationReturn = false;
+    await _refreshAfterOrganization();
+  }
+
+  Future<void> _refreshAfterOrganization() async {
+    await _controller.retry();
+    if (!mounted) return;
+    await _affiliation?.retry();
+    if (mounted) await widget.onChanged();
+  }
+
   @override
   void dispose() {
-    widget.controller.removeListener(_handleControllerChanged);
+    _controller.removeListener(_handleControllerChanged);
     _affiliation?.removeListener(_handleAffiliationChanged);
     _affiliation?.dispose();
+    _disposeForm();
+    _controller.dispose();
     super.dispose();
   }
 
@@ -131,12 +103,117 @@ class _PersonnelDetailDialogState extends State<_PersonnelDetailDialog> {
     if (mounted) setState(() {});
   }
 
-  /// 先关闭详情浮层，把导航交给页面；目标页因此不会被本浮层挡住。
-  void _requestOrganization({String? departmentId, String? teamId}) {
-    if (!widget.canOpenOrganization || _busy) return;
-    Navigator.of(context).pop(
-      PersonnelOrganizationTarget(departmentId: departmentId, teamId: teamId),
+  Future<bool> mayLeave() async {
+    if (_busy || _controller.isMutating || _confirmingLeave) return false;
+    final form = _form;
+    if (form == null) return true;
+    if (form.isSubmitting) return false;
+    final original = form.editing!;
+    final v = form.values;
+    final dirty =
+        v.name != original.name ||
+        v.idCard != original.idCard ||
+        v.email != original.email ||
+        v.phone != original.phone ||
+        v.mbti != original.mbti;
+    if (!dirty) {
+      setState(_disposeForm);
+      return true;
+    }
+    _confirmingLeave = true;
+    final choice = await showDialog<String>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('尚有未保存的资料'),
+        content: const Text('请选择保存、放弃修改，或继续编辑。'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, 'cancel'),
+            child: const Text('继续编辑'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(context, 'discard'),
+            child: const Text('放弃修改'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(context, 'save'),
+            child: const Text('保存'),
+          ),
+        ],
+      ),
     );
+    _confirmingLeave = false;
+    if (choice == 'discard') {
+      if (!mounted) return false;
+      setState(_disposeForm);
+      return true;
+    }
+    if (choice == 'save') return _saveEdit();
+    return false;
+  }
+
+  Future<void> _requestOrganization({
+    String? departmentId,
+    String? teamId,
+  }) async {
+    final handler = widget.onOpenOrganization;
+    if (handler == null || _busy || !await mayLeave() || !mounted) return;
+    _refreshOnOrganizationReturn = true;
+    await handler(
+      userId: widget.userId,
+      departmentId: departmentId,
+      teamId: teamId,
+    );
+    // GoRouter applies a push asynchronously; inspect visibility after that frame.
+    await WidgetsBinding.instance.endOfFrame;
+    if (!mounted) return;
+    // Test/embedded callbacks may complete without covering this route.
+    // Production navigation completes immediately; refresh when it is current again.
+    if (_refreshOnOrganizationReturn &&
+        (ModalRoute.isCurrentOf(context) ?? true)) {
+      _refreshOnOrganizationReturn = false;
+      await _refreshAfterOrganization();
+    }
+  }
+
+  void _disposeForm() {
+    _form?.dispose();
+    _form = null;
+    _name?.dispose();
+    _idCard?.dispose();
+    _email?.dispose();
+    _phone?.dispose();
+    _name = _idCard = _email = _phone = null;
+  }
+
+  void _openEdit(Personnel person) {
+    if (_busy || _form != null) return;
+    setState(() {
+      _form = PersonnelFormController(
+        repository: widget.repository,
+        access: widget.access,
+        editing: person,
+      );
+      _name = TextEditingController(text: person.name);
+      _idCard = TextEditingController(text: person.idCard);
+      _email = TextEditingController(text: person.email);
+      _phone = TextEditingController(text: person.phone);
+      _message = null;
+    });
+  }
+
+  Future<bool> _saveEdit() async {
+    final form = _form;
+    if (form == null) return true;
+    final result = await form.submit();
+    if (!mounted || result == null) return false;
+    _controller.replace(result.personnel);
+    setState(() {
+      _disposeForm();
+      _message = '资料已保存。';
+    });
+    await widget.onChanged();
+    return true;
   }
 
   /// 详情/写动作收到管理端准入拒绝时同样上报外壳（普通 FORBIDDEN 不上报）。
@@ -144,7 +221,7 @@ class _PersonnelDetailDialogState extends State<_PersonnelDetailDialog> {
     if (!mounted || _reportedAdmissionDenied) return;
     final bool reported = reportPersonnelAdmissionDenied(
       context,
-      widget.controller.failure,
+      _controller.failure,
     );
     if (reported) _reportedAdmissionDenied = true;
   }
@@ -160,7 +237,7 @@ class _PersonnelDetailDialogState extends State<_PersonnelDetailDialog> {
     if (!confirmed || !mounted) return;
     setState(() => _busy = true);
     try {
-      final ok = await widget.controller.reinstate();
+      final ok = await _controller.reinstate();
       if (!mounted) return;
       setState(() => _message = ok ? '已复职，请前往组织页分配归属。' : null);
       if (ok) {
@@ -168,44 +245,6 @@ class _PersonnelDetailDialogState extends State<_PersonnelDetailDialog> {
         await widget.onChanged();
       }
     } finally {
-      if (mounted) setState(() => _busy = false);
-    }
-  }
-
-  Future<void> _openEdit(Personnel person) async {
-    if (_busy) return;
-    setState(() {
-      _busy = true;
-      _message = null;
-    });
-    final PersonnelFormController form = PersonnelFormController(
-      repository: widget.repository,
-      access: widget.access,
-      editing: person,
-    );
-    var goOrganization = false;
-    try {
-      final PersonnelFormResult? result = await showPersonnelFormDialog(
-        context,
-        controller: form,
-        onOpenOrganization: widget.canOpenOrganization && !person.isRoot
-            ? () {
-                goOrganization = true;
-              }
-            : null,
-      );
-      if (!mounted) return;
-      if (goOrganization) {
-        setState(() => _busy = false);
-        _requestOrganization();
-        return;
-      }
-      if (result == null) return;
-      widget.controller.replace(result.personnel);
-      setState(() => _message = '资料已保存。');
-      await widget.onChanged();
-    } finally {
-      form.dispose();
       if (mounted) setState(() => _busy = false);
     }
   }
@@ -229,8 +268,7 @@ class _PersonnelDetailDialogState extends State<_PersonnelDetailDialog> {
       _message = null;
     });
     try {
-      final OneTimeCredential? credential = await widget.controller
-          .resetPassword();
+      final OneTimeCredential? credential = await _controller.resetPassword();
       if (!mounted) return;
       if (credential == null) return;
       await showPersonnelCredentialDialog(
@@ -265,7 +303,7 @@ class _PersonnelDetailDialogState extends State<_PersonnelDetailDialog> {
       _message = null;
     });
     try {
-      final bool ok = await widget.controller.disable();
+      final bool ok = await _controller.disable();
       if (!mounted) return;
       setState(() => _message = ok ? '已标记为已离职，记录保留。' : null);
       if (ok) {
@@ -282,19 +320,48 @@ class _PersonnelDetailDialogState extends State<_PersonnelDetailDialog> {
     final AppTextStyles text = AppTheme.text(context);
 
     return AnimatedBuilder(
-      animation: widget.controller,
+      animation: _controller,
       builder: (BuildContext context, Widget? child) {
-        final PersonnelDetailController controller = widget.controller;
+        final PersonnelDetailController controller = _controller;
         final Personnel? person = controller.personnel;
-        return AlertDialog(
-          title: Text(person?.name ?? '人员资料', style: text.section),
-          content: SizedBox(
-            width: 460,
-            child: SingleChildScrollView(
-              child: _buildBody(context, controller, person),
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 20, 20, 12),
+              child: Text(person?.name ?? '人员资料', style: text.section),
             ),
-          ),
-          actions: _buildActions(context, controller, person),
+            SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              padding: const EdgeInsets.symmetric(horizontal: 20),
+              child: Row(
+                children: [
+                  for (final action in _buildActions(
+                    context,
+                    controller,
+                    person,
+                  ))
+                    Padding(
+                      padding: const EdgeInsets.only(right: 12),
+                      child: action,
+                    ),
+                ],
+              ),
+            ),
+            const Divider(height: 24),
+            Expanded(
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.fromLTRB(20, 4, 20, 20),
+                child: _form == null
+                    ? _buildBody(context, controller, person)
+                    : AnimatedBuilder(
+                        animation: _form!,
+                        builder: (context, _) =>
+                            _buildBody(context, controller, person),
+                      ),
+              ),
+            ),
+          ],
         );
       },
     );
@@ -345,23 +412,33 @@ class _PersonnelDetailDialogState extends State<_PersonnelDetailDialog> {
     }
 
     final DateTime? derivedBirthday = PersonnelValidation.birthdayFromIdCard(
-      person.idCard,
+      _form?.values.idCard ?? person.idCard,
     );
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: <Widget>[
         if (person.username.isNotEmpty)
           _DetailLine(label: '登录名', value: person.username, fullText: true),
-        _DetailLine(label: '姓名', value: person.name, fullText: true),
-        _DetailLine(
-          label: '身份证号',
-          value: person.idCard.trim().isEmpty ? '未填写' : person.idCard,
-          fullText: true,
+        _editableLine(
+          '姓名',
+          person.name,
+          _name,
+          PersonnelField.name,
+          _form?.updateName,
         ),
-        _DetailLine(
-          label: '邮箱',
-          value: person.email.trim().isEmpty ? '未填写' : person.email,
-          fullText: true,
+        _editableLine(
+          '身份证号',
+          person.idCard,
+          _idCard,
+          PersonnelField.idCard,
+          _form?.updateIdCard,
+        ),
+        _editableLine(
+          '邮箱',
+          person.email,
+          _email,
+          PersonnelField.email,
+          _form?.updateEmail,
         ),
         _DetailLine(
           label: '生日',
@@ -371,13 +448,43 @@ class _PersonnelDetailDialogState extends State<_PersonnelDetailDialog> {
               : AppDate.dayShort(derivedBirthday),
         ),
         _DetailLine(label: '职位', value: person.position.label),
-        _DetailLine(
-          label: '电话',
-          value: person.phone.isEmpty ? '未填写' : person.phone,
-          fullText: true,
-          semanticsLabel: '电话号码 ${person.phone}',
+        if (_form != null) ...[
+          Text('角色由组织任命决定', style: text.dense),
+          if (widget.onOpenOrganization != null && !person.isRoot)
+            TextButton(
+              onPressed: () => unawaited(_requestOrganization()),
+              child: const Text('前往组织页任命'),
+            ),
+          const SizedBox(height: AppSpace.sm),
+        ],
+        _editableLine(
+          '电话',
+          person.phone,
+          _phone,
+          PersonnelField.phone,
+          _form?.updatePhone,
         ),
-        _DetailLine(label: 'MBTI', value: person.mbti?.label ?? '未填写'),
+        if (_form == null)
+          _DetailLine(label: 'MBTI', value: person.mbti?.label ?? '未填写')
+        else
+          PaperDropdownField<String>(
+            key: const Key('personnel-inline-mbti'),
+            label: 'MBTI',
+            value: _form!.values.mbti?.label ?? '',
+            items: [
+              const PaperDropdownItem(value: '', label: '未填写'),
+              for (final type in MbtiType.values)
+                PaperDropdownItem(value: type.label, label: type.label),
+            ],
+            onChanged: (value) => _form!.updateMbti(
+              value == null || value.isEmpty ? null : MbtiType.tryParse(value),
+            ),
+          ),
+        if (_form?.submitError != null)
+          Text(
+            _form!.submitError!,
+            style: text.dense.copyWith(color: colors.danger),
+          ),
         _DetailLine(label: '编号', value: person.id, fullText: true),
         Padding(
           padding: const EdgeInsets.only(top: AppSpace.xxs),
@@ -414,6 +521,33 @@ class _PersonnelDetailDialogState extends State<_PersonnelDetailDialog> {
           Text(_message!, style: text.dense),
         ],
       ],
+    );
+  }
+
+  Widget _editableLine(
+    String label,
+    String value,
+    TextEditingController? input,
+    PersonnelField field,
+    ValueChanged<String>? onChanged,
+  ) {
+    if (input == null) {
+      return _DetailLine(
+        label: label,
+        value: value.isEmpty ? '未填写' : value,
+        fullText: true,
+        semanticsLabel: label == '电话' ? '电话号码 $value' : null,
+      );
+    }
+    return Padding(
+      padding: const EdgeInsets.only(bottom: AppSpace.xs),
+      child: PaperTextField(
+        key: Key('personnel-inline-${field.name}'),
+        label: label,
+        controller: input,
+        errorText: _form?.fieldError(field),
+        onChanged: onChanged,
+      ),
     );
   }
 
@@ -500,7 +634,7 @@ class _PersonnelDetailDialogState extends State<_PersonnelDetailDialog> {
                     style: text.dense,
                   ),
                 ),
-                if (widget.canOpenOrganization &&
+                if (widget.onOpenOrganization != null &&
                     affiliation.canManageDepartment(department))
                   PaperButton(
                     key: Key(
@@ -511,8 +645,9 @@ class _PersonnelDetailDialogState extends State<_PersonnelDetailDialog> {
                     height: 32,
                     onPressed: _busy
                         ? null
-                        : () =>
-                              _requestOrganization(departmentId: department.id),
+                        : () => unawaited(
+                            _requestOrganization(departmentId: department.id),
+                          ),
                   ),
               ],
             ),
@@ -540,7 +675,7 @@ class _PersonnelDetailDialogState extends State<_PersonnelDetailDialog> {
                     style: text.dense,
                   ),
                 ),
-                if (widget.canOpenOrganization &&
+                if (widget.onOpenOrganization != null &&
                     affiliation.canManageTeam(team))
                   PaperButton(
                     key: Key('personnel-affiliation-team-${team.id}'),
@@ -549,7 +684,8 @@ class _PersonnelDetailDialogState extends State<_PersonnelDetailDialog> {
                     height: 32,
                     onPressed: _busy
                         ? null
-                        : () => _requestOrganization(teamId: team.id),
+                        : () =>
+                              unawaited(_requestOrganization(teamId: team.id)),
                   ),
               ],
             ),
@@ -572,7 +708,7 @@ class _PersonnelDetailDialogState extends State<_PersonnelDetailDialog> {
       children.add(Text('团队负责人：${team.name}', style: text.dense));
     }
 
-    if (widget.canOpenOrganization &&
+    if (widget.onOpenOrganization != null &&
         affiliation.isEmpty &&
         affiliation.canAssignAnyDepartment) {
       children.add(
@@ -584,7 +720,7 @@ class _PersonnelDetailDialogState extends State<_PersonnelDetailDialog> {
             icon: PaperGlyph.plus,
             variant: PaperButtonVariant.secondary,
             height: 36,
-            onPressed: _busy ? null : () => _requestOrganization(),
+            onPressed: _busy ? null : () => unawaited(_requestOrganization()),
           ),
         ),
       );
@@ -599,20 +735,42 @@ class _PersonnelDetailDialogState extends State<_PersonnelDetailDialog> {
   ) {
     final bool mutating = controller.isMutating || _busy;
     return <Widget>[
-      PaperButton(
-        label: '关闭',
-        variant: PaperButtonVariant.secondary,
-        onPressed: () => Navigator.of(context).pop(),
-      ),
-      if (person != null && controller.canManageOthers) ...<Widget>[
+      if (_form != null) ...[
+        PaperButton(
+          label: '保存',
+          onPressed: _form!.isSubmitting
+              ? null
+              : () async {
+                  await _saveEdit();
+                },
+        ),
+        PaperButton(
+          label: '取消',
+          variant: PaperButtonVariant.secondary,
+          onPressed: _form!.isSubmitting
+              ? null
+              : () {
+                  setState(_disposeForm);
+                },
+        ),
+      ],
+      if (_form == null &&
+          person != null &&
+          controller.canManageOthers) ...<Widget>[
         // 编辑 / 重置 / 离职都会打开后续浮层：不把等待浮层的 Future 交给按钮，
         // 否则按钮在整个浮层生命周期里停在进行中动画；防重由 _busy 与控制器负责。
         PaperButton(
           label: '编辑资料',
           icon: PaperGlyph.edit,
           variant: PaperButtonVariant.secondary,
-          onPressed: mutating ? null : () => unawaited(_openEdit(person)),
+          onPressed: mutating ? null : () => _openEdit(person),
         ),
+        if (widget.onOpenContracts != null)
+          PaperButton(
+            label: '管理合同',
+            variant: PaperButtonVariant.secondary,
+            onPressed: mutating ? null : widget.onOpenContracts,
+          ),
         PaperButton(
           label: '重置密码',
           icon: PaperGlyph.lock,

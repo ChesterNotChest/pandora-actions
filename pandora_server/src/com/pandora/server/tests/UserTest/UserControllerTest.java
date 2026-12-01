@@ -23,6 +23,7 @@ import com.pandora.server.services.PermissionService;
 
 import java.time.LocalDate;
 import com.pandora.server.services.UserService;
+import com.pandora.server.services.UserModule.UserOperations;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -66,7 +67,7 @@ public class UserControllerTest {
         CurrentActorPort actors = authorization -> admin.getId();
         PermissionService permissions = new PermissionService(
                 new MatrixRolePermissions(), actors, new UserFactsAdapter(users));
-        UserService userService = new UserService(users,
+        var operations = new UserOperations(users,
                 permissions,
                 ignored -> {
         },
@@ -77,6 +78,8 @@ public class UserControllerTest {
         }, ignored -> {
         }, new FakeUserDepartureRelations()),
                 TestBusinessDate.configured());
+        operations.setTableQuery(users.tableQuery());
+        UserService userService = new UserService(operations);
         JsonMapper.Builder mapper = JsonMapper.builder().findAndAddModules();
         UserRequestJsonStrictness.configure(mapper);
         mvc = MockMvcBuilders.standaloneSetup(new UserController(permissions, userService),
@@ -91,6 +94,19 @@ public class UserControllerTest {
                 + "\",\"idCard\":\"" + TestIdCards.next()
                 + "\",\"phone\":null,\"mbti\":\""
                 + mbti + "\"}";
+    }
+
+    @Test
+    void invalidTableParametersAreRejectedBeforeQuery() throws Exception {
+        mvc.perform(get("/api/users").param("sortBy", "passwordHash"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error.fields.sortBy").exists());
+        mvc.perform(get("/api/users").param("status", "ALL").param("statuses", "ENABLED"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error.fields.statuses").exists());
+        mvc.perform(get("/api/users").param("realName", "字".repeat(33)))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error.fields.realName").exists());
     }
 
     @Test

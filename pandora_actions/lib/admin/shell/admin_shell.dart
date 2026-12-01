@@ -90,7 +90,7 @@ class AdminShell extends StatelessWidget {
                             color: scheme.onSurfaceVariant,
                           ),
                         ),
-                        const SizedBox(height: 20),
+                        const SizedBox(height: 10),
                         if (location != AdminRoutes.home)
                           Row(
                             children: <Widget>[
@@ -116,16 +116,16 @@ class AdminShell extends StatelessWidget {
                                                 .firstOrNull ??
                                             '首页',
                                   style: const TextStyle(
-                                    fontSize: 44,
+                                    fontSize: 36,
                                     fontWeight: FontWeight.w800,
-                                    height: 1.2,
+                                    height: 1.1,
                                   ),
                                 ),
                               ),
                             ],
                           ),
                         if (location != AdminRoutes.home)
-                          const SizedBox(height: 20),
+                          const SizedBox(height: 10),
                         Expanded(child: child),
                         const SizedBox(height: 20),
                         Text(
