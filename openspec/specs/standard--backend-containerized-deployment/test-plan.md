@@ -151,51 +151,26 @@ Checkboxes do not record execution, pass/fail, or recency.
 - Assertion scope: 计划测量含数据库迁移的实际启动耗时，并确认小于 `--start-period=40s`，启动期间不会误判。
 - Coverage note: `--start-period=40s` 已配置，但没有测量真实启动耗时，不能宣称覆盖。
 
-### Requirement: 头像存储 root 可配置且跨发布持久化
 
-#### Scenario: 发布不丢头像
 
-- Test/check:
-  - [X] scripts/ci/tests/test_deployment_contract.py::DeploymentContractTest.test_persistent_volumes_and_avatar_mounts
-  - [ ] `runtime drill: rebuild the app container and read an existing avatar through its DB path`
-- Assertion scope: 宿主头像目录 `/srv/pandora/avatars` 位于发布目录 `/opt/pandora` 之外，Jenkins 以 bind mount 挂载且只 `mkdir/chown/chmod`，不递归删除；计划做一次发布替换后的头像读取。
-- Coverage note: 静态挂载与脚本检查；未实际重建容器并读取既有头像。
+### Requirement: OSS 存储配置与环境隔离
 
-#### Scenario: dev/master 隔离
+#### Scenario: 外部配置决定 OSS 位置与角色凭证
 
 - Test/check:
-  - [X] scripts/ci/tests/test_deployment_contract.py::DeploymentContractTest.test_avatar_storage_is_environment_isolated
-- Assertion scope: Jenkins 按 `BRANCH_NAME` 选择 `dev`/`master` 子目录，`init-ecs.sh` 同时创建两个不同目录并各自 bind mount。
-- Coverage note: 静态目录选择与创建检查；未在同一宿主同时启动 dev/master 验证互不读写。
+  - [X] scripts/ci/tests/test_deployment_contract.py::DeploymentContractTest.test_oss_configuration_is_external_and_environment_isolated
+  - [X] pandora_server/src/com/pandora/server/tests/shared/oss/OssStorageConfigurationTest.java::bindsExternalTargetsAndRejectsInvalidConfiguration
+  - [X] pandora_server/src/com/pandora/server/tests/shared/oss/OssStorageConfigurationTest.java::refreshesCredentialsWithoutFallbackOrSecretLogs
+- Assertion scope: 应用配置只从环境变量读取 Bucket、Region、前缀、Endpoint 和凭证模式；Jenkins 以非 root 用户及无代理变量启动应用，源码与 Jenkins 不写实际 Bucket 或角色名；配置缺失、非法 Endpoint 或凭证不可用时初始化失败，临时凭证可刷新且日志不记录密钥或签名。
+- Coverage note: 未检查文件系统写入；部署契约覆盖静态文件和环境变量形状；真实 ECS RAM 角色获取与私有 OSS 内网访问未在本轮执行，由部署验收覆盖。
 
-#### Scenario: 目录不可写
+### Requirement: OSS 容器接入、清退与恢复说明可执行
 
-- Test/check:
-  - [X] pandora_server/src/com/pandora/server/tests/UserTest/AvatarStorageTest.java::rootCannotBeCreatedFailsWithoutFallback
-  - [X] pandora_server/src/com/pandora/server/tests/UserTest/AvatarServiceTest.java::storageWriteFailureKeepsOldAvatar
-  - [ ] `planned test: existing root is not writable by the running user, and no temp fallback is used`
-- Assertion scope: root 路径被普通文件占用、无法创建目录时，`AvatarStorage` 构造抛出 `IllegalStateException` 并保留该文件，不回退到工作区或临时目录；存储写入异常时旧头像和旧路径保持不变。
-- Coverage note: 覆盖“root 不存在/不可创建”的 fail-fast 路径；运行用户对已存在目录无写权限（`Files.isWritable=false`）的权限场景未在跨平台测试中覆盖。
-
-### Requirement: 头像目录权限、示例配置与备份恢复可执行
-
-#### Scenario: 首次部署创建目录
+#### Scenario: 旧列与挂载完全退役
 
 - Test/check:
-  - [X] scripts/ci/tests/test_deployment_contract.py::DeploymentContractTest.test_persistent_volumes_and_avatar_mounts
-- Assertion scope: `init-ecs.sh` 为 dev/master 执行 `mkdir -p`、`chown 100:101`、`chmod 700`；Dockerfile 内路径与 Jenkins bind mount 一致。
-- Coverage note: 静态脚本检查；未在目标宿主执行并验证容器挂载成功。
-
-#### Scenario: 重复部署
-
-- Test/check:
-  - [X] scripts/ci/tests/test_deployment_contract.py::DeploymentContractTest.test_persistent_volumes_and_avatar_mounts
-- Assertion scope: `init-ecs.sh` 与 `Jenkinsfile` 对头像目录只做创建/校正权限，不含针对头像目录的 `rm -rf`；Jenkinsfile 的其他清理只指向 staging 目录与旧 jar。
-- Coverage note: 静态脚本检查；未在已有头像文件上重复执行验证内容不变。
-
-#### Scenario: 备份与恢复
-
-- Test/check:
-  - [X] scripts/ci/tests/test_deployment_contract.py::DeploymentContractTest.test_persistent_volumes_and_avatar_mounts
-- Assertion scope: `deploy/avatar-storage.md` 要求数据库与头像目录成对备份，恢复时先还原目录与属主权限，再启动应用；文档包含 `chown -R 100:101` 与 `chmod -R u=rwX,g=,o=`。
-- Coverage note: 文档级检查；未执行备份/恢复演练或一致性校验。
+  - [X] pandora_server/src/com/pandora/server/tests/UserTest/AvatarObjectKeyMigrationMysqlTest.java::freshAndLegacySchemasUseOnlyObjectKey
+  - [X] scripts/ci/tests/test_deployment_contract.py::DeploymentContractTest.test_local_avatar_storage_is_retired
+  - [X] scripts/ci/tests/test_deployment_contract.py::DeploymentContractTest.test_persistent_volumes_and_no_avatar_mounts
+- Assertion scope: 空库和存量头像库升级后新列 null、旧列消失、其他用户字段与业务表保留；Docker、Jenkins、init、env 无旧头像配置、旧挂载或备份目录；HealthEndpointDatabaseDownTest 等不再设置 pandora.avatar.storage-root。
+- Coverage note: 迁移由真实 MySQL 测试验证；Docker、Jenkins、init、env 由静态部署契约验证，未实际启动容器或执行云端恢复。

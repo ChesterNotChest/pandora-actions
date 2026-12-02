@@ -59,21 +59,21 @@ Mapping only. `[X]` 表示对应测试已核对存在；`[ ]` 表示尚无确认
 - Test/check:
   - [X] pandora_server/src/com/pandora/server/tests/TaskTest/TaskSchemaContractTest.java::activeTablesHaveEntityAndRepository
 - Assertion scope: 计划断言：每张当前表都有且仅有一个对应的仓储文件与实体文件；已退役的 `user_department`/`user_team` 不在当前表清单，也不得要求实体/仓储文件
-- Coverage note: 文件对应由 activeTablesHaveEntityAndRepository 的 24 表断言覆盖；嵌套 TaskHomeMappingSqliteTest 读取 V24 列。旧 UserDepartment/UserTeam 对象已从当前模型退役，执行结果留在 review.md。
+- Coverage note: 文件对应由 activeTablesHaveEntityAndRepository 的 31 表断言覆盖；嵌套 TaskHomeMappingSqliteTest 读取 V24 列。旧 UserDepartment/UserTeam 对象已从当前模型退役，执行结果留在 review.md。
 
 #### Scenario: 关联表不例外
 
 - Test/check:
   - [X] pandora_server/src/com/pandora/server/tests/TaskTest/TaskSchemaContractTest.java::activeTablesHaveEntityAndRepository
 - Assertion scope: 计划断言：它们各自有独立的仓储与实体文件（如 `task_user`），未被并入两侧任何一方；已退役关联表不得作为当前反例保留文件
-- Coverage note: 文件对应由 activeTablesHaveEntityAndRepository 的 24 表断言覆盖；嵌套 TaskHomeMappingSqliteTest 读取 V24 列。旧 UserDepartment/UserTeam 对象已从当前模型退役，执行结果留在 review.md。
+- Coverage note: 文件对应由 activeTablesHaveEntityAndRepository 的 31 表断言覆盖；嵌套 TaskHomeMappingSqliteTest 读取 V24 列。旧 UserDepartment/UserTeam 对象已从当前模型退役，执行结果留在 review.md。
 
 #### Scenario: 不承载单表访问的文件不是例外
 
 - Test/check:
   - [X] pandora_server/src/com/pandora/server/tests/TaskTest/TaskSchemaContractTest.java::activeTablesHaveEntityAndRepository
 - Assertion scope: 计划断言：只有基类（如 `LogicalRepository`）与 `package-info` 这类基础设施文件；旧 `UserDepartment*`/`UserTeam*` 仓储文件不存在
-- Coverage note: 文件对应由 activeTablesHaveEntityAndRepository 的 24 表断言覆盖；嵌套 TaskHomeMappingSqliteTest 读取 V24 列。旧 UserDepartment/UserTeam 对象已从当前模型退役，执行结果留在 review.md。
+- Coverage note: 文件对应由 activeTablesHaveEntityAndRepository 的 31 表断言覆盖；嵌套 TaskHomeMappingSqliteTest 读取 V24 列。旧 UserDepartment/UserTeam 对象已从当前模型退役，执行结果留在 review.md。
 
 ### Requirement: 表结构由版本化迁移脚本演进
 

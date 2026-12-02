@@ -60,19 +60,26 @@ Spec: [spec.md](spec.md)
 
 - Test/check:
   - [X] pandora_server/src/com/pandora/server/tests/RolePermissionTest/PermissionMatrixSeedTest.java::八个资源后缀均可解析，audt 仅用于审计读取
-- Assertion scope: `PermissionResource` 恰为 8 个枚举（含 `audt`），逐值 `parse("stp:view:<suffix>")` 回读 resource 且 operation 为 `view`。
+  - [X] pandora_server/src/com/pandora/server/tests/CustomerTest/CustomerPermissionMysqlTest.java::resourceSuffixesIncludeNewBusinessResources
+  - [X] pandora_server/src/com/pandora/server/tests/EmployeeContractTest/EmployeeContractHttpTest.java::roleMatrix
+- Assertion scope: 输入：解析任一权限实体。断言：其后缀属于既有八类或本规格新增矩阵明确登记的业务资源；`audt` 只用于操作审计查看。
+- Coverage note: 后缀用例保留既有八类与 cust/memb，并补 ectr 集合和解析断言；audt 只读由“审计后缀可解析”用例覆盖，ectr 的授权矩阵由 `roleMatrix` 端到端覆盖。
 
 #### Scenario: 既有后缀含义不变
 
 - Test/check:
   - [X] pandora_server/src/com/pandora/server/tests/RolePermissionTest/PermissionMatrixSeedTest.java::既有后缀含义不变
-- Assertion scope: `parse("hie:edit:task")` 与 `parse("slf:edit:jrnl")` 等于对应三段 `PermissionRule`，`entityName` 归一后不变。
+  - [X] pandora_server/src/com/pandora/server/tests/CustomerTest/CustomerPermissionMysqlTest.java::existingSuffixMeaningsRemainUnchanged
+  - [X] pandora_server/src/com/pandora/server/tests/RolePermissionTest/PermissionMatrixSeedTest.java::existingResourceMeaningsUnchanged
+- Assertion scope: 输入：解析 `hie:edit:task`、`slf:edit:jrnl` 或任一既有权限实体。断言：仍分别表示任务增改、本人日志增改等原语义，不因新增 `audt` 改变。
 
 #### Scenario: 审计后缀可解析
 
 - Test/check:
   - [X] pandora_server/src/com/pandora/server/tests/RolePermissionTest/PermissionMatrixSeedTest.java::audt 种子只让管理员完全放行
-- Assertion scope: `parse("mng:view:audt")` 得到 `mng`/`view`/`audt`；`V33__audit_permission.sql` 的种子行全部为 `audt`+`view`，且仅 ADMIN 取 `mng`。
+  - [X] pandora_server/src/com/pandora/server/tests/CustomerTest/CustomerPermissionMysqlTest.java::auditSuffixRemainsReadOnly
+  - [X] pandora_server/src/com/pandora/server/tests/RolePermissionTest/PermissionMatrixSeedTest.java::auditSuffixParsesAndSeedsAdminOnly
+- Assertion scope: 输入：解析 `mng:view:audt`。断言：得到完全放行、查看、操作审计三段语义，并仅用于只读审计读取。
 
 ### Requirement: 客户与会员权限矩阵增量
 
@@ -81,6 +88,16 @@ Spec: [spec.md](spec.md)
 - Test/check:
   - [X] pandora_server/src/com/pandora/server/tests/CustomerTest/CustomerPermissionMysqlTest.java::五职位矩阵与组织层级隔离
 - Assertion scope: 输入：逐职位核验客户及会员四种操作，并给关联人的上级访问同一客户。断言：结果严格符合新增矩阵；上级、管理员和审核身份不继承客户关联，未认证仍拒绝。
+
+### Requirement: 劳动合同权限矩阵增量
+
+#### Scenario: 劳动合同五职位矩阵
+
+- Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/EmployeeContractTest/EmployeeContractHttpTest.java::roleMatrix
+  - [X] pandora_server/src/com/pandora/server/tests/EmployeeContractTest/EmployeeContractHttpTest.java::nonAdminRejected
+- Assertion scope: 输入：逐职位请求合同读取、上传、新增、下载、停用及提醒。断言：仅管理员允许；创始人不因客户管理能力取得劳动合同权，其它职位本人合同也拒绝。
+- Coverage note: `roleMatrix` 逐职位覆盖七类入口并验证合同归属错配 404；`nonAdminRejected` 补充员工/创始人详情、附件下载与提醒拒绝且不泄露合同编号。
 
 ### Requirement: 无下级时「自己或下级」退化为「自己」
 

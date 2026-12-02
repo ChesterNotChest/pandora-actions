@@ -1370,135 +1370,176 @@ Spec: [spec.md](spec.md)
 #### Scenario: 本人首次上传生成受控路径
 
 - Test/check:
-  - [X] pandora_server/src/com/pandora/server/tests/UserTest/AvatarServiceTest.java::uploadsOwnAvatar
-  - [X] pandora_server/src/com/pandora/server/tests/UserTest/AvatarHttpTest.java::uploadsOwnAvatarOverHttp
-- Assertion scope: 数据库 `avatar_path` 以 `avatars/{本人 userId}/` 开头且文件存在；返回 URL 为 `/api/users/{userId}/avatar?v=<version>`，不包含 storage root 或 `avatars/`；HTTP 响应同样只暴露受控 `avatarUrl`。
+  - [X] pandora_server/src/com/pandora/server/tests/UserTest/AvatarServiceTest.java::uploadsToOssWithServerGeneratedKey
+  - [X] pandora_server/src/com/pandora/server/tests/UserTest/AvatarOssMysqlTest.java::normalizedContentCommitsAndIsReadableImmediately
+  - [X] pandora_server/src/com/pandora/server/tests/UserTest/UserControllerTest.java::avatarUrlIsExposedWithoutStoragePath
+- Assertion scope: 本人上传写入服务端生成的本人前缀 Key；服务返回 `/api/users/{id}/avatar?v=uuid`；HTTP 详情/列表对未设置或越界引用不返回 avatarUrl，对有效 Key 返回同一形状且不含 `avatars/`。
+- Coverage note: 测试前缀为空或未显式断言 Key 的环境前缀；未逐项断言响应不含 Bucket、Endpoint、签名或 `avatar_object_key` 字段。
 
 #### Scenario: 客户端不能提交路径
 
 - Test/check:
-  - [X] pandora_server/src/com/pandora/server/tests/UserTest/AvatarServiceTest.java::clientCannotChoosePath
-  - [X] pandora_server/src/com/pandora/server/tests/UserTest/AvatarStorageTest.java::urlDoesNotLeakStorageRoot
-  - [X] pandora_server/src/com/pandora/server/tests/UserTest/AvatarHttpTest.java::multipartPathAndFilenameAreIgnored
-- Assertion scope: 服务端路径由 `AvatarPaths` 生成并按 userId 归属；无效 URL 路径被拒绝；HTTP 上传时附带穿越路径和文件名也只写入服务端生成的用户目录。
+  - [X] pandora_server/src/com/pandora/server/tests/UserTest/AvatarHttpTest.java::clientLocationNeverSelectsObject
+- Assertion scope: 携带文件名、URL、跨用户和跨环境位置时不参与 Key 生成，实际对象只属于本人受管前缀；最后一次 PUT 使用本人 Key，客户端位置参数未触发 GET/DELETE，存储键不包含 intruder 或 `..`。
+- Coverage note: 现有断言只检查最后一次 PUT 与对象前缀，未遍历全部 PUT Key 证明客户端指定 Key 从未写入。
 
 #### Scenario: 未设置头像
 
 - Test/check:
-  - [X] pandora_server/src/com/pandora/server/tests/UserTest/AvatarServiceTest.java::missingAvatarIsNotFound
-  - [X] pandora_server/src/com/pandora/server/tests/UserTest/AvatarHttpTest.java::missingAvatarReturnsNotFound
+  - [X] pandora_server/src/com/pandora/server/tests/UserTest/AvatarObjectKeyMigrationMysqlTest.java::dropsLegacyReferencesWithoutCopying
+  - [X] pandora_server/src/com/pandora/server/tests/UserTest/AvatarHttpTest.java::unsetAvatarReturnsNotFound
   - [X] pandora_server/src/com/pandora/server/tests/UserTest/UserControllerTest.java::avatarUrlIsExposedWithoutStoragePath
-- Assertion scope: 未设置头像时 `avatar_path` 为 null，详情与列表摘要都不返回 `avatarUrl`；读取返回 `NOT_FOUND`/404，而不是空文件或外部素材。
+- Assertion scope: 旧有测试头像不复制，未设置头像的新列为 null；旧列不存在；HTTP 未设置时无 avatarUrl 且读取返回 404。
+- Coverage note: 未断言本地磁盘查询或旧字段读取路径。
 
 ### Requirement: 本人头像上传与图片校验
 
 #### Scenario: PNG/JPEG 合法上传
 
 - Test/check:
-  - [X] pandora_server/src/com/pandora/server/tests/UserTest/AvatarImageNormalizerTest.java::normalizesPngToBoundedPng
-  - [X] pandora_server/src/com/pandora/server/tests/UserTest/AvatarImageNormalizerTest.java::normalizesJpegToPng
-  - [X] pandora_server/src/com/pandora/server/tests/UserTest/AvatarServiceTest.java::uploadsOwnAvatar
-- Assertion scope: PNG/JPEG 输入被重编码为 PNG；输出宽高不超过 `OUTPUT_MAX_DIMENSION`；服务写入数据库和存储并返回新 URL。
+  - [X] pandora_server/src/com/pandora/server/tests/UserTest/AvatarServiceTest.java::validContentIsNormalizedBeforePut
+  - [X] pandora_server/src/com/pandora/server/tests/UserTest/AvatarOssMysqlTest.java::normalizedContentCommitsAndIsReadableImmediately
+- Assertion scope: PNG/JPEG、伪扩展名和不准确声明 MIME 的真实合法图片均归一化为最长边不超过 512 的 PNG，PUT 类型 image/png；真实提交后认证读取返回该新 PNG 与 ETag，立即生效。
 
 #### Scenario: 超过 2 MiB
 
 - Test/check:
-  - [X] pandora_server/src/com/pandora/server/tests/UserTest/AvatarImageNormalizerTest.java::rejectsOversizedBytes
-  - [X] pandora_server/src/com/pandora/server/tests/UserTest/AvatarServiceTest.java::invalidImageDoesNotChangeAvatar
-  - [X] pandora_server/src/com/pandora/server/tests/UserTest/AvatarHttpTest.java::fakeImageReturnsFieldValidation
-- Assertion scope: normalizer 拒绝超过 `MAX_UPLOAD_BYTES` 的字节；服务/HTTP 的 `VALIDATION_FAILED(file)` 与旧头像保持由伪图片用例覆盖（共享错误路径，不是超 2 MiB 专用）。
-- Coverage note: 没有超 2 MiB 专用的服务/HTTP 用例，也没有超限时 `file` 字段错误与旧头像不变的断言；现有服务/HTTP 证据来自伪图片。
+  - [X] pandora_server/src/com/pandora/server/tests/UserTest/AvatarServiceTest.java::uploadSizeBoundaryRejectsWithoutOss
+  - [X] pandora_server/src/com/pandora/server/tests/UserTest/AvatarHttpTest.java::multipartLimitKeepsStructuredFailure
+- Assertion scope: 体积上限前一点和上限合法写入 `image/png`；上限后一字节及 Multipart 超限返回 `VALIDATION_FAILED(file)`，PUT 计数不增加。
+- Coverage note: `uploadSizeBoundaryRejectsWithoutOss` 在超限前有合法上传，但未捕获或断言旧 Key 与旧对象字节；`multipartLimitKeepsStructuredFailure` 未准备旧头像。
 
 #### Scenario: 伪 MIME、GIF 与不可解码文件
 
 - Test/check:
-  - [X] pandora_server/src/com/pandora/server/tests/UserTest/AvatarImageNormalizerTest.java::rejectsSpoofedImage
-  - [X] pandora_server/src/com/pandora/server/tests/UserTest/AvatarImageNormalizerTest.java::rejectsGif
-  - [X] pandora_server/src/com/pandora/server/tests/UserTest/AvatarServiceTest.java::invalidImageDoesNotChangeAvatar
-- Assertion scope: 文本伪图片和 GIF 被拒绝；伪图片经服务层返回 `VALIDATION_FAILED(file)` 并保留旧头像。
-- Coverage note: 没有 WebP 专用用例；不可解码字节由文本伪图片覆盖。
+  - [X] pandora_server/src/com/pandora/server/tests/UserTest/AvatarServiceTest.java::invalidFormatsNeverReachStorage
+  - [X] pandora_server/src/com/pandora/server/tests/UserTest/AvatarHttpTest.java::fakeImageReturnsFieldValidation
+- Assertion scope: Service 对真实 GIF 与 4 字节随机内容返回 `VALIDATION_FAILED`，PUT 不增加，旧 Key 与旧对象保持；HTTP 文本伪 PNG 返回 400 且定位 `error.fields.file`。
+- Coverage note: 现有测试未覆盖 WebP 与截断内容；文本伪 PNG 仅由 HTTP 测试覆盖。
 
 #### Scenario: 尺寸过小或过大
 
 - Test/check:
-  - [X] pandora_server/src/com/pandora/server/tests/UserTest/AvatarImageNormalizerTest.java::rejectsTooSmall
-  - [X] pandora_server/src/com/pandora/server/tests/UserTest/AvatarImageNormalizerTest.java::rejectsTooLargeDimension
-  - [X] pandora_server/src/com/pandora/server/tests/UserTest/AvatarServiceTest.java::tooLargeDimensionReturnsFileValidationAndKeepsOldAvatar
-  - [X] pandora_server/src/com/pandora/server/tests/UserTest/AvatarServiceTest.java::uploadAcceptsWidthBoundariesAndRejectsWidthBelowMinimum
-- Assertion scope: 8×8 与 4097×16 的 PNG 被拒；4097×16 在服务层返回 `VALIDATION_FAILED(file)`，旧路径和字节不变且没有额外文件。高度固定 16 像素时，宽度 16、17、64、4095、4096 均生成可读取的版本资源，15 与 4097 均返回 file 校验错误并保留原图。
-- Coverage note: 尚未直接断言拒绝发生在完整解码前；总像素超限没有独立用例。
+  - [X] pandora_server/src/com/pandora/server/tests/UserTest/AvatarServiceTest.java::dimensionAndPixelBoundariesRejectBeforeStorage
+  - [X] pandora_server/src/com/pandora/server/tests/UserTest/AvatarServiceTest.java::validContentIsNormalizedBeforePut
+- Assertion scope: 宽高 15/4097、4000×4001 与 4096×4096 等非法尺寸返回 `VALIDATION_FAILED`，PUT 不增加，旧 Key 与旧对象保持；16–4096 边界及 4000×4000 合法上传后输出最长边不超过 512；PNG/JPEG 800×600 归一化保持 4:3。
+- Coverage note: 未断言 `fields.file`，也未以解码计数证明非法尺寸在完整解码前被拒。
 
 #### Scenario: 上传不存在审核态
 
 - Test/check:
-  - [X] pandora_server/src/com/pandora/server/tests/UserTest/AvatarServiceTest.java::uploadsOwnAvatar
-  - [X] pandora_server/src/com/pandora/server/tests/UserTest/AvatarHttpTest.java::uploadsOwnAvatarOverHttp
-- Assertion scope: 上传成功立即写库并返回新 `avatarUrl`。
-- Coverage note: 测试没有显式断言“不存在审核/待审/驳回字段”；`AvatarUpload` DTO 结构只有 `avatarUrl` 属实现检查，不构成行为断言。
+  - [X] pandora_server/src/com/pandora/server/tests/UserTest/AvatarHttpTest.java::uploadSucceedsWithoutReviewState
+- Assertion scope: 上传成功返回受控 `avatarUrl`，响应中不存在 `reviewStatus` 或 `pendingReview`。
+- Coverage note: 现有测试未查询数据库或 schema，数据库侧无审核状态未验证。
 
 ### Requirement: 头像读取服从用户可见权限
 
 #### Scenario: 有查看权限的同事读取
 
 - Test/check:
-  - [X] pandora_server/src/com/pandora/server/tests/UserTest/AvatarHttpTest.java::readsAvatarWithAuthenticationAndEtag
   - [X] pandora_server/src/com/pandora/server/tests/UserTest/AvatarHttpTest.java::colleagueWithViewPermissionReadsTargetAvatar
-- Assertion scope: 本人和有查看权限的同事读取头像均返回 `image/png`、PNG 字节及 ETag；本人读取时相同 ETag 返回 304。
-- Coverage note: 权限矩阵和用户仓储使用测试替身。
+  - [X] pandora_server/src/com/pandora/server/tests/UserTest/AvatarHttpTest.java::authorizedReadReturnsPngAndPrivateVersionCaching
+  - [X] pandora_server/src/com/pandora/server/tests/UserTest/AvatarServiceTest.java::readsOwnAvatarWithVersionEtag
+- Assertion scope: 认证同事按 `user:view` 读取返回 PNG、ETag 和 PNG 首字节；本人读取的 ETag 带引号并可用 `If-None-Match` 返回 304。
+- Coverage note: HTTP 测试未断言 `Cache-Control: private, no-cache`，也未断言响应头、正文和 DTO 不含 OSS 地址、签名、`avatar_object_key` 或完整 Key。
 
 #### Scenario: 无权限读取
 
 - Test/check:
-  - [X] pandora_server/src/com/pandora/server/tests/UserTest/AvatarServiceTest.java::deniedViewCannotRead
-- Assertion scope: 无 `user:view` 权限时服务抛出 `FORBIDDEN`，不返回字节。
-- Coverage note: 只有服务层 403；没有 HTTP 403 响应或“不返回图片字节”的响应体断言。
+  - [X] pandora_server/src/com/pandora/server/tests/UserTest/AvatarServiceTest.java::deniedViewNeverReadsOss
+- Assertion scope: 矩阵拒绝时返回 `FORBIDDEN`，GET 次数不增加。
 
 #### Scenario: 未认证读取
 
 - Test/check:
-  - [X] pandora_server/src/com/pandora/server/tests/UserTest/AvatarHttpTest.java::unauthenticatedIsRejected
-- Assertion scope: 未带认证的上传和读取都返回 401 `UNAUTHENTICATED`。
+  - [X] pandora_server/src/com/pandora/server/tests/UserTest/AvatarHttpTest.java::unauthenticatedReadNeverCallsOss
+- Assertion scope: 缺失凭据的上传和读取都返回 401 `UNAUTHENTICATED`；读取的 GET 次数不增加。
 
 #### Scenario: 未设置或文件缺失
 
 - Test/check:
-  - [X] pandora_server/src/com/pandora/server/tests/UserTest/AvatarServiceTest.java::missingAvatarIsNotFound
-  - [X] pandora_server/src/com/pandora/server/tests/UserTest/AvatarHttpTest.java::missingAvatarReturnsNotFound
+  - [X] pandora_server/src/com/pandora/server/tests/UserTest/AvatarHttpTest.java::nullReferenceAndNoSuchKeyReturnNotFound
+- Assertion scope: null 引用返回 404；带对象 Key 但明确 NoSuchKey 时返回 404，并真实执行一次 GET。
+- Coverage note: 未断言 null 引用不调用 OSS、磁盘查询或数据库引用不变。
+
+#### Scenario: 非法对象引用与存储故障
+
+- Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/UserTest/AvatarObjectKeysTest.java::rejectsForeignOrMalformedAvatarKeys
   - [X] pandora_server/src/com/pandora/server/tests/UserTest/AvatarServiceTest.java::traversalPathIsNotFound
   - [X] pandora_server/src/com/pandora/server/tests/UserTest/AvatarServiceTest.java::crossUserPathIsNotFound
-  - [X] pandora_actions/test/shared/user_avatar_test.dart::读取失败回退文字，不显示破图
-- Assertion scope: `avatar_path == null` 返回 `NOT_FOUND`/404；越界/跨用户路径同样返回 `NOT_FOUND`；前端读取失败回退姓名首字且无异常。
-- Coverage note: 没有“数据库路径存在但对应文件已被删除”的专门测试；`missingAvatar` 覆盖 null 路径，`AvatarHttpTest::missingFileReturnsFieldValidation` 是上传请求缺少 multipart 文件，不是已设置后文件缺失。
+  - [X] pandora_server/src/com/pandora/server/tests/UserTest/AvatarOssMysqlTest.java::invalidReferencesNeverDriveExternalDeletion
+  - [X] pandora_server/src/com/pandora/server/tests/UserTest/AvatarHttpTest.java::storageFailureIsInternalErrorNotMissingAvatar
+- Assertion scope: 越界路径和跨用户 Key 的读取返回 `NOT_FOUND`；非法旧引用不驱动外部 DELETE；合法引用的云端拒绝、超时、凭证或不可用故障返回 `INTERNAL_ERROR`，且读取真实执行一次 GET。
+- Coverage note: 未对非法引用断言 HTTP 404 或 OSS GET 次数；HTTP 只覆盖合法引用的存储故障。
 
 ### Requirement: 头像替换失败保留旧值并补偿文件
 
 #### Scenario: 数据库更新失败
 
 - Test/check:
-  - [X] pandora_server/src/com/pandora/server/tests/UserTest/AvatarServiceTest.java::failedDatabaseWriteKeepsOldAvatarAndCompensatesNewFile
-- Assertion scope: 保存新路径抛错后旧 `avatar_path` 与旧字节仍在；新文件被删除，目录只保留一个常规文件。
+  - [X] pandora_server/src/com/pandora/server/tests/UserTest/AvatarOssMysqlTest.java::rollbackAfterSaveFlushOrCommitCompensatesOnlyNewObject
+  - [X] pandora_server/src/com/pandora/server/tests/UserTest/AvatarOssMysqlTest.java::actualCommitFailureRollsBackAndCompensatesNewObject
+- Assertion scope: 真实 MySQL 约束触发失败、显式 rollback-only 与实际 commit 失败三条路径均保留旧引用与旧对象，并补偿删除本次新对象。
+- Coverage note: 保存与 flush 未单独注入失败；回滚路径未注入补偿删除失败，未断言删除失败时数据库异常仍为主错误。
 
 #### Scenario: 新文件写入失败
 
 - Test/check:
-  - [X] pandora_server/src/com/pandora/server/tests/UserTest/AvatarServiceTest.java::storageWriteFailureKeepsOldAvatar
-- Assertion scope: 存储写入抛错后旧 `avatar_path` 不变且旧文件仍存在。
+  - [X] pandora_server/src/com/pandora/server/tests/UserTest/AvatarOssMysqlTest.java::putFailureAndLostResponseDoNotCommitReference
+  - [X] pandora_server/src/com/pandora/server/tests/UserTest/AvatarOssMysqlTest.java::collisionNeverDeletesExistingObject
+  - [X] pandora_server/src/com/pandora/server/tests/UserTest/AvatarOssMysqlTest.java::sweepRecoversOrphansWithoutCallbackState
+- Assertion scope: PUT 明确拒绝不写新对象；响应丢失后不提交新引用、旧引用保持、未知新 Key 保留；碰撞对象不被补偿删除；`sweepRecoversOrphansWithoutCallbackState` 在独立测试中对手工孤儿执行后续扫描删除。
+- Coverage note: 这些是不同测试状态，未在同一对象链条上连续验证“丢响应后由后续扫描删除未知 Key”；扫描用例使用手工孤儿对象。
 
 #### Scenario: 提交后清理旧文件
 
 - Test/check:
   - [X] pandora_server/src/com/pandora/server/tests/UserTest/AvatarServiceTest.java::replacementDeletesOldFileAfterSuccess
-  - [X] pandora_server/src/com/pandora/server/tests/UserTest/AvatarServiceTest.java::transactionCommitControlsOldFileCleanup
-- Assertion scope: 第二次上传成功后旧文件不存在；事务提交前旧文件仍存在，执行 `afterCommit` 后才删除。
-- Coverage note: 没有“旧文件删除失败只记录日志、不回滚新头像”的故障注入用例。
+  - [X] pandora_server/src/com/pandora/server/tests/UserTest/AvatarOssMysqlTest.java::afterCommitDeleteFailureStillReturnsCommittedAvatar
+- Assertion scope: 替换成功后删除旧对象；真实 MySQL 提交后删除失败时上传仍返回成功，新引用和新对象可读，旧对象保留。
+- Coverage note: 未在提交后删除失败场景中断言旧对象由后续扫描回收。
 
 #### Scenario: 路径穿越
 
 - Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/UserTest/AvatarObjectKeysTest.java::rejectsForeignOrMalformedAvatarKeys
   - [X] pandora_server/src/com/pandora/server/tests/UserTest/AvatarServiceTest.java::traversalPathIsNotFound
   - [X] pandora_server/src/com/pandora/server/tests/UserTest/AvatarServiceTest.java::crossUserPathIsNotFound
-  - [X] pandora_server/src/com/pandora/server/tests/UserTest/AvatarStorageTest.java::rejectsTraversalAndCrossUser
-- Assertion scope: `../`、绝对路径和跨用户路径读取返回 `NOT_FOUND`/空；存储写入 `../escape.png` 抛 `IllegalArgumentException`。
+  - [X] pandora_server/src/com/pandora/server/tests/UserTest/AvatarOssMysqlTest.java::invalidReferencesNeverDriveExternalDeletion
+- Assertion scope: Key 生成和 URL 拒绝绝对路径、`..`、他人归属与其他环境；越界/跨用户引用读取返回 `NOT_FOUND`；非法旧引用不触发外部 DELETE。
+- Coverage note: 未断言非法引用的 HTTP 404 或 OSS GET 计数；回调/扫描删除只由 `invalidReferencesNeverDriveExternalDeletion` 的 DELETE 计数覆盖。
+
+#### Scenario: 并发替换与结果不明
+
+- Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/UserTest/AvatarOssMysqlTest.java::concurrentReplacementsUseUserLock
+  - [X] pandora_server/src/com/pandora/server/tests/UserTest/AvatarOssMysqlTest.java::unknownCommitDefersDeletionUntilCurrentRead
+- Assertion scope: 两连接控制竞争，后写见先提交事实；注入已提交/未提交但 STATUS_UNKNOWN，确认不即时删新对象，独立持锁刷新后只删无引用对象。
+
+### Requirement: 头像无引用对象可在退出后恢复清理
+
+#### Scenario: 崩溃与补偿失败后回收
+
+- Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/UserTest/AvatarOssMysqlTest.java::sweepRecoversOrphansWithoutCallbackState
+- Assertion scope: 以真实数据库手工构造孤儿对象并注入删除失败；扫描不删除当前引用，删除失败时孤儿保留，恢复后下一轮删除。
+- Coverage note: 未构造 PUT 后未提交、提交后未清旧或进程退出状态；现有用例只覆盖手工孤儿与删除失败重试。
+
+#### Scenario: 清理不干扰在途替换
+
+- Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/UserTest/AvatarOssMysqlTest.java::cleanupWaitsForWriterAndSkipsYoungOrUncertainObjects
+  - [X] pandora_server/src/com/pandora/server/tests/UserTest/AvatarOssMysqlTest.java::cleanupLockTimeoutPreservesObject
+  - [X] pandora_server/src/com/pandora/server/tests/UserTest/AvatarOssMysqlTest.java::cleanupQueryFailurePreservesObject
+- Assertion scope: 真实并发上传持锁时清理等待；宽限期前、等于、后一时刻边界；真实锁超时与查库故障均跳过，恢复后下一轮可删，不误删引用对象。
+
+#### Scenario: 未知命名与其他业务对象保留
+
+- Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/UserTest/AvatarOssMysqlTest.java::cleanupPreservesMalformedForeignAndUnresolvedObjects
+- Assertion scope: 混合他人用途、其他环境、错误 UUID、用户不存在及未知归属对象，均不删除。
+- Coverage note: 未断言严格合法的无引用孤儿在本场景被删除；该测试只覆盖异常与无法解析对象的保留。
 
 ### Requirement: 员工姓名按字符集与码点长度校验
 
