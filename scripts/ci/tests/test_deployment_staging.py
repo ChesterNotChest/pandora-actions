@@ -48,9 +48,10 @@ export BUILD_NUMBER=77
 trap 'rm -rf -- "$work"' EXIT
 
 mkdir -p "$DEPLOY_DIR/pandora_server/target" "$work/local/pandora_server/target"
-mkdir -p "$work/local/pandora_server/scripts"
+mkdir -p "$work/local/pandora_server/scripts" "$work/local/deploy"
 printf preflight > "$work/local/pandora_server/scripts/legacy-affiliation-preflight.py"
 printf requirements > "$work/local/pandora_server/scripts/legacy-affiliation-requirements.txt"
+printf signing-key-helper > "$work/local/deploy/ensure-employee-contract-signing-key.sh"
 printf old > "$DEPLOY_DIR/pandora_server/target/server-0.0.1-SNAPSHOT.jar"
 cd "$work/local"
 : > Dockerfile

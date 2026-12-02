@@ -688,6 +688,9 @@ IconData _actionIcon(String code) {
     AuditAction.goalArchive ||
     AuditAction.goalDisable ||
     AuditAction.goalHomeUpdate => Icons.flag_outlined,
+    AuditAction.employeeContractCreate ||
+    AuditAction.employeeContractDisable ||
+    AuditAction.employeeContractUpload => Icons.description_outlined,
     AuditAction.taskCreate ||
     AuditAction.taskUpdate ||
     AuditAction.taskReview ||
@@ -749,6 +752,9 @@ Color _actionTint(String code, AppColors colors) {
     AuditAction.goalArchive ||
     AuditAction.goalDisable ||
     AuditAction.goalHomeUpdate => colors.butter,
+    AuditAction.employeeContractCreate ||
+    AuditAction.employeeContractDisable ||
+    AuditAction.employeeContractUpload => colors.sky,
     AuditAction.taskCreate ||
     AuditAction.taskUpdate ||
     AuditAction.taskReview ||

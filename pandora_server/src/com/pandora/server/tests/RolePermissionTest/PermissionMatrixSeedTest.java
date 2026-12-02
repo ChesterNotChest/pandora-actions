@@ -206,8 +206,8 @@ public class PermissionMatrixSeedTest {
     }
 
     @Test
-    @DisplayName("既有八类与新增 cust/memb 资源后缀均可解析，audt 仅用于审计读取")
-    void parsesLegacyEightAndNewCustomerResources() {
+    @DisplayName("既有八类与新增 cust/memb/ectr 资源后缀均可解析，audt 仅用于审计读取")
+    void parsesLegacyEightCustomerAndContractResources() {
         // 既有八类必须逐项保留，不能被新增资源替换或删减。
         EnumSet<PermissionResource> legacy = EnumSet.of(
                 PermissionResource.user, PermissionResource.task,
@@ -217,11 +217,11 @@ public class PermissionMatrixSeedTest {
         assertEquals(EnumSet.of(PermissionResource.user, PermissionResource.task,
                         PermissionResource.dept, PermissionResource.team, PermissionResource.jrnl,
                         PermissionResource.airp, PermissionResource.goal, PermissionResource.audt,
-                        PermissionResource.cust, PermissionResource.memb),
+                        PermissionResource.cust, PermissionResource.memb, PermissionResource.ectr),
                 EnumSet.allOf(PermissionResource.class));
-        assertEquals(10, PermissionResource.values().length);
-        assertTrue(PermissionResource.values().length == legacy.size() + 2,
-                "既有八类之外只新增 cust/memb");
+        assertEquals(11, PermissionResource.values().length);
+        assertTrue(PermissionResource.values().length == legacy.size() + 3,
+                "既有八类之外只新增 cust/memb/ectr");
         for (PermissionResource resource : PermissionResource.values()) {
             PermissionRule rule = PermissionRule.parse("stp:view:" + resource.name());
             assertEquals(resource, rule.resource());

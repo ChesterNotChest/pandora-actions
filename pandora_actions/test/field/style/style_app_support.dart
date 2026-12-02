@@ -30,6 +30,8 @@ const routeCases = <String, String>{
   'personCalendar': '/people/p1/calendar',
   'taskOverviewPendingReview':
       '/calendar/tasks?status=PENDING_REVIEW&scope=visible',
+  'customers': '/customers',
+  'customerDetail': '/customers/1',
 };
 Future<void> pumpActualApp(
   WidgetTester tester,

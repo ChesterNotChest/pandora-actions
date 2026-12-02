@@ -454,7 +454,7 @@ public class TaskSchemaContractTest {
     }
 
     @Test
-    @DisplayName("30 张目标当前表各有唯一实体/仓储文件，旧 UserDepartment*/UserTeam* 退役")
+    @DisplayName("31 张目标当前表各有唯一实体/仓储文件，旧 UserDepartment*/UserTeam* 退役")
     void activeTablesHaveEntityAndRepository() throws Exception {
         Map<String, List<String>> target = new LinkedHashMap<>();
         target.put("department", List.of("schema/Department.java",
@@ -512,8 +512,10 @@ public class TaskSchemaContractTest {
                 "repositories/CustomerUserRepository/CustomerUserRepository.java"));
         target.put("customer_task", List.of("schema/CustomerTask.java",
                 "repositories/CustomerTaskRepository/CustomerTaskRepository.java"));
-        assertEquals(30, target.size(), "全目标当前表清单必须恰好 30 张");
-        assertEquals(30, target.values().stream().map(files -> files.get(1)).distinct().count(),
+        target.put("employee_contract", List.of("schema/EmployeeContract.java",
+                "repositories/EmployeeContractRepository/EmployeeContractRepository.java"));
+        assertEquals(31, target.size(), "全目标当前表清单必须恰好 31 张");
+        assertEquals(31, target.values().stream().map(files -> files.get(1)).distinct().count(),
                 "每张目标表必须对应唯一仓储文件");
 
         for (Map.Entry<String, List<String>> entry : target.entrySet()) {

@@ -8,6 +8,8 @@ import 'dart:io';
 import 'dart:ui' as ui;
 
 import 'package:pandora_actions/field/api/field_data_sources.dart';
+import 'package:pandora_actions/field/features/customer/customer_models.dart';
+import 'package:pandora_actions/field/features/customer/customer_repository.dart';
 
 import '../calendar/calendar_test_support.dart' as calendar;
 import '../person_calendar/support/person_calendar_support.dart' as person;
@@ -123,9 +125,127 @@ class PreviewNotifications extends NotificationRepository {
   }
 }
 
+/// 客户路由验收的最小真实数据源：目录和详情可使用生产页面渲染，
+/// 其余客户集合返回空页，不复制客户页面自身逻辑。
+class PreviewCustomers implements CustomerRepository {
+  static const CustomerView view = CustomerView(
+    id: 1,
+    name: '星河科技',
+    type: CustomerType.enterprise,
+    address: CustomerProjection('上海市浦东新区'),
+  );
+
+  CustomerPage<T> _empty<T>(int page, int size) =>
+      CustomerPage<T>(items: <T>[], page: page, size: size, total: 0);
+
+  @override
+  Future<CustomerPage<CustomerView>> listCustomers({
+    required String keyword,
+    required int page,
+    required int size,
+  }) async => CustomerPage<CustomerView>(
+    items: view.name.contains(keyword)
+        ? <CustomerView>[view]
+        : <CustomerView>[],
+    page: page,
+    size: size,
+    total: view.name.contains(keyword) ? 1 : 0,
+  );
+
+  @override
+  Future<CustomerView> loadCustomer(int id) async => view;
+
+  @override
+  Future<CustomerView> createCustomer(CustomerInput input) async => view;
+
+  @override
+  Future<CustomerView> updateCustomer(int id, CustomerInput input) async =>
+      view;
+
+  @override
+  Future<CustomerPage<MembershipDefinition>> listMemberships({
+    required int page,
+    required int size,
+  }) async => _empty(page, size);
+
+  @override
+  Future<void> saveMembership({
+    int? id,
+    required String name,
+    required String benefitsContent,
+  }) async {}
+
+  @override
+  Future<CustomerPage<ManagedCustomerMembership>> listCustomerMemberships(
+    int customerId, {
+    required int page,
+    required int size,
+  }) async => _empty(page, size);
+
+  @override
+  Future<CustomerPage<CustomerBenefit>> listCustomerBenefits(
+    int customerId, {
+    required int page,
+    required int size,
+  }) async => _empty(page, size);
+
+  @override
+  Future<CustomerPage<CustomerContract>> listCustomerContracts(
+    int customerId, {
+    required int page,
+    required int size,
+  }) async => _empty(page, size);
+
+  @override
+  Future<void> saveCustomerMembership(
+    int customerId,
+    CustomerMembershipInput input, {
+    int? relationId,
+  }) async {}
+
+  @override
+  Future<CustomerPage<CustomerUser>> listCustomerUsers(
+    int customerId, {
+    required int page,
+    required int size,
+  }) async => _empty(page, size);
+
+  @override
+  Future<void> setCustomerUser(
+    int customerId,
+    int userId,
+    CustomerUserAccess access,
+  ) async {}
+
+  @override
+  Future<void> removeCustomerUser(int customerId, int userId) async {}
+
+  @override
+  Future<CustomerPage<CustomerView>> listTaskCandidates(
+    int taskId, {
+    required String keyword,
+    required int page,
+    required int size,
+  }) async => _empty(page, size);
+
+  @override
+  Future<CustomerPage<CustomerView>> listTaskCustomers(
+    int taskId, {
+    required int page,
+    required int size,
+  }) async => _empty(page, size);
+
+  @override
+  Future<void> bindTaskCustomer(int taskId, int customerId) async {}
+
+  @override
+  Future<void> unbindTaskCustomer(int taskId, int customerId) async {}
+}
+
 class PreviewFixture {
   PreviewFixture({this.completePersonPreview = false});
   final bool completePersonPreview;
+  final customers = PreviewCustomers();
   final personJournals = person.FakePersonJournalRepository(
     months: {
       DateTime.utc(2026, 11): [
@@ -277,6 +397,7 @@ class PreviewFixture {
     peopleLookupRepository: peopleRepo,
     notificationRepository: notifications,
     taskOverviewRepository: tasks,
+    customerRepository: customers,
   );
   void dispose() {
     notifications.dispose();

@@ -200,6 +200,8 @@ void main() {
       'legacyJournalPersonalTopTasks': '日志个人十大入口',
       'personCalendar': '员工视图（月）',
       'taskOverviewPendingReview': '待审核任务筛选',
+      'customers': '客户列表',
+      'customerDetail': '客户详情',
     };
     for (final entry in routeCases.entries) {
       final f = PreviewFixture(completePersonPreview: true);

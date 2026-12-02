@@ -1,6 +1,6 @@
 package com.pandora.server.tests.UserTest;
 
-import com.pandora.server.repositories.UserRepository.UserTableQuery;
+import com.pandora.server.repositories.UserRepository.UserRepository.UserTableQuery;
 import com.pandora.server.schema.AccountStatus;
 import com.pandora.server.schema.Position;
 import org.junit.jupiter.api.Test;

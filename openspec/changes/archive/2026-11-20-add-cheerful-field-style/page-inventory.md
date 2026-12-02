@@ -24,6 +24,8 @@
 - `personCalendar`：生产路由，浅/深/320宽1.5倍字号渲染入口在 `cheerful_style_render_test.dart`。
 - `taskDetail`：生产路由，浅/深/320宽1.5倍字号渲染入口在 `cheerful_style_render_test.dart`。
 - `taskCreate`：生产路由，浅/深/320宽1.5倍字号渲染入口在 `cheerful_style_render_test.dart`。
+- `customers`：生产路由，浅/深/320宽1.5倍字号渲染入口在 `cheerful_style_render_test.dart`。
+- `customerDetail`：生产路由，浅/深/320宽1.5倍字号渲染入口在 `cheerful_style_render_test.dart`。
 
 ## 页面与临时界面源码
 
@@ -41,6 +43,8 @@
 - `lib/field/features/task_overview/task_overview_page.dart`：通过统一主题取色，具体正常/加载/空/失败/禁用/焦点/长文本覆盖以测试和截图记录为准。
 - `lib/field/pages/field_ai_page.dart`：通过统一主题取色，具体正常/加载/空/失败/禁用/焦点/长文本覆盖以测试和截图记录为准。
 - `lib/field/pages/field_calendar_page.dart`：通过统一主题取色，具体正常/加载/空/失败/禁用/焦点/长文本覆盖以测试和截图记录为准。
+- `lib/field/pages/field_customer_list_page.dart`：通过统一主题取色，具体正常/加载/空/失败/禁用/焦点/长文本覆盖以测试和截图记录为准。
+- `lib/field/pages/field_customer_detail_page.dart`：通过统一主题取色，具体正常/加载/空/失败/禁用/焦点/长文本覆盖以测试和截图记录为准。
 - `lib/field/pages/field_home_page.dart`：通过统一主题取色，具体正常/加载/空/失败/禁用/焦点/长文本覆盖以测试和截图记录为准。
 - `lib/field/pages/field_journal_page.dart`：通过统一主题取色，具体正常/加载/空/失败/禁用/焦点/长文本覆盖以测试和截图记录为准。
 - `lib/field/pages/field_personal_top_tasks_page.dart`：通过统一主题取色，具体正常/加载/空/失败/禁用/焦点/长文本覆盖以测试和截图记录为准。

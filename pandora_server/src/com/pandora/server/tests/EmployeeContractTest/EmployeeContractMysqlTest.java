@@ -10,6 +10,7 @@ import com.pandora.server.services.RolePermissionModule.PermissionEvaluator.User
 import com.pandora.server.services.shared.BusinessDate;
 import com.pandora.server.services.shared.BusinessException;
 import com.pandora.server.tests.shared.ModuleTestConfiguration;
+import jakarta.persistence.EntityManager;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
@@ -74,6 +75,8 @@ public class EmployeeContractMysqlTest {
     PlatformTransactionManager transactionManager;
     @Autowired
     BusinessDate businessDate;
+    @Autowired
+    EntityManager entityManager;
 
     @MockitoSpyBean
     EmployeeContractRepository contractRepository;
@@ -155,11 +158,15 @@ public class EmployeeContractMysqlTest {
                 fixed("HT-5", "2026-01-01", "2026-12-31", "r"));
 
         contracts.disable(admin, userId, created.contractId());
+        // 服务层加入测试事务后不会每个方法单独提交；用真实 flush 让 JDBC 读取
+        // 看到本事务已写入的 disabled_at，不修改生产事务为测试强制提交。
+        entityManager.flush();
         Timestamp first = jdbc.queryForObject(
                 "select disabled_at from employee_contract where contract_id=?",
                 Timestamp.class, created.contractId());
         assertNotNull(first);
         contracts.disable(admin, userId, created.contractId());
+        entityManager.flush();
         Timestamp second = jdbc.queryForObject(
                 "select disabled_at from employee_contract where contract_id=?",
                 Timestamp.class, created.contractId());

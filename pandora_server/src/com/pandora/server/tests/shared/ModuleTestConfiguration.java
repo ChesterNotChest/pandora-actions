@@ -130,6 +130,9 @@ public class ModuleTestConfiguration {
             jdbc.update("delete from journal where creator_id>=?", LEGACY_ID_LIMIT);
             jdbc.update("delete from team where team_name like 'test-team-%'");
             jdbc.update("delete from department where dept_name like 'test-dept-%'");
+            // employee_contract 对 app_user 是 RESTRICT 外键；测试身份释放必须先删合同，
+            // 不能为了清理放宽生产外键或级联删除。
+            jdbc.update("delete from employee_contract where user_id>=?", LEGACY_ID_LIMIT);
             jdbc.update("delete from app_user where user_id>=?", LEGACY_ID_LIMIT);
             facts.clear();
             managedMembers.clear();
