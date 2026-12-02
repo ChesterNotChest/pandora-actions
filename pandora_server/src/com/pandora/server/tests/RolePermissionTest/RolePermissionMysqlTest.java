@@ -44,22 +44,22 @@ public class RolePermissionMysqlTest {
     }
 
     @Test
-    void authoritativeMatrixHasExactlyEightyThreeActiveCellsAndReadOnlyAuditResource() {
-        String[] resources = {"task", "jrnl", "user", "dept", "airp", "team", "goal", "audt", "cust", "memb"};
+    void authoritativeMatrixHasExactlyNinetyThreeActiveCellsAndReadOnlyAuditResource() {
+        String[] resources = {"task", "jrnl", "user", "dept", "airp", "team", "goal", "audt", "cust", "memb", "ectr"};
         String[][] expected = {
                 {"hie slf", "mng mng", "mng mng", "mng mng", "mng stp", "mng mng", "mng mng", "mng stp",
-                        "slf stp", "stp stp"},
+                        "slf stp", "stp stp", "mng mng"},
                 {"hie slf", "hie slf", "mng slf", "mng mng", "hie stp", "mng mng", "mng mng", "stp stp",
-                        "mng mng", "mng mng"},
+                        "mng mng", "mng mng", "stp stp"},
                 {"hie slf", "hie slf", "mng slf", "mng crt", "slf stp", "mng mng", "mng stp", "stp stp",
-                        "slf stp", "stp stp"},
+                        "slf stp", "stp stp", "stp stp"},
                 {"hie slf", "hie slf", "mng slf", "mng stp", "slf stp", "mng crt", "mng stp", "stp stp",
-                        "slf stp", "stp stp"},
+                        "slf stp", "stp stp", "stp stp"},
                 {"hie slf", "hie slf", "mng slf", "mng stp", "slf stp", "mng stp", "mng stp", "stp stp",
-                        "slf stp", "stp stp"}
+                        "slf stp", "stp stp", "stp stp"}
         };
-        // 既有 75 格保持不变；V53 只新增创始人 cust/memb 四格与四个非创始人 cust view 四格。
-        assertEquals(83, jdbc.queryForObject("select count(*) from role_permission where disabled = false", Integer.class));
+        // 既有 75 格保持不变；cust/memb 8 格，V59 再新增 ectr 五职位 view/edit 共 10 格。
+        assertEquals(93, jdbc.queryForObject("select count(*) from role_permission where disabled = false", Integer.class));
         assertEquals("mng:view:user", jdbc.queryForObject(
                 "select permission_entity_name from role_permission where role_name='ADMIN' "
                         + "and operation_name='view' and resource_name='user' and disabled=false", String.class));

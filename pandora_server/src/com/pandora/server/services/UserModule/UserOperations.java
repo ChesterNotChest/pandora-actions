@@ -20,7 +20,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import com.pandora.server.services.UserDepartmentModule.UserAffiliationFacts;
 import com.pandora.server.repositories.UserRepository.UserRepository;
-import com.pandora.server.repositories.UserRepository.UserTableQuery;
+import com.pandora.server.repositories.UserRepository.UserRepository.UserTableQuery;
 import com.pandora.server.requests.PageResult;
 import com.pandora.server.requests.UserDtos;
 import com.pandora.server.requests.UserListRow;

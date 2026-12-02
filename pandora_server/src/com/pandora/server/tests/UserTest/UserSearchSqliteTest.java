@@ -16,7 +16,7 @@ import com.pandora.server.services.UserModule.UserFactsAdapter;
 import com.pandora.server.services.UserModule.UserOperations;
 import com.pandora.server.services.UserModule.CurrentActorPort;
 import com.pandora.server.repositories.UserRepository.UserRepository;
-import com.pandora.server.repositories.UserRepository.UserTableQuery;
+import com.pandora.server.repositories.UserRepository.UserRepository.UserTableQuery;
 import com.pandora.server.requests.PageResult;
 import com.pandora.server.requests.UserDtos;
 import com.pandora.server.schema.AccountStatus;

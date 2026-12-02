@@ -40,8 +40,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 /**
  * cust / memb 权限矩阵增量与既有八类资源后缀回归。
  *
- * <p>真实读取 V56 之后的 {@code role_permission}：既有 75 格保持不变，
- * 新增 8 格（创始人 cust/memb 四种操作 + 四个非创始人 cust view）。
+ * <p>真实读取 V56/V59 之后的 {@code role_permission}：既有 75 格保持不变，
+ * cust/memb 8 格，ectr 五职位 view/edit 10 格；共 93 格。
  * slf 的客户范围只认显式 customer_user，不沿组织层级继承。
  */
 @SpringBootTest
@@ -67,13 +67,16 @@ public class CustomerPermissionMysqlTest {
     ModuleTestConfiguration.TestUsers users;
 
     @Test
-    @DisplayName("后缀取值：既有八类保留，cust/memb 已登记且 audt 仍只读")
+    @DisplayName("后缀取值：既有八类保留，cust/memb/ectr 已登记且 audt 仍只读")
     void resourceSuffixesIncludeNewBusinessResources() {
-        assertEquals(Set.of("user", "task", "dept", "team", "jrnl", "airp", "goal", "audt", "cust", "memb"),
+        assertEquals(Set.of("user", "task", "dept", "team", "jrnl", "airp", "goal", "audt",
+                        "cust", "memb", "ectr"),
                 java.util.Arrays.stream(PermissionResource.values())
                         .map(Enum::name).collect(java.util.stream.Collectors.toSet()));
         assertEquals(PermissionResource.cust, PermissionRule.parse("mng:view:cust").resource());
         assertEquals(PermissionResource.memb, PermissionRule.parse("mng:edit:memb").resource());
+        assertEquals(PermissionResource.ectr, PermissionRule.parse("mng:view:ectr").resource());
+        assertEquals(PermissionCriterion.mng, PermissionRule.parse("mng:view:ectr").criterion());
         assertEquals(PermissionResource.audt, PermissionRule.parse("mng:view:audt").resource());
         assertEquals(PermissionOperation.view, PermissionRule.parse("mng:view:audt").operation());
         assertEquals(PermissionCriterion.mng, PermissionRule.parse("mng:view:audt").criterion());
@@ -110,15 +113,24 @@ public class CustomerPermissionMysqlTest {
     }
 
     @Test
-    @DisplayName("五职位矩阵与组织层级隔离：cust/memb 精确增量且上级/管理员不继承客户关联")
+    @DisplayName("五职位矩阵与组织层级隔离：cust/memb/ectr 精确增量且上级/管理员不继承客户关联")
     void fivePositionMatrixAndOrganizationIsolation() {
-        // 既有 75 格未被覆盖，V56 新增 8 格。
-        assertEquals(75, jdbc.queryForObject(
+        // 既有 75 格未被覆盖，V56 新增 cust/memb 8 格，V59 新增 ectr 10 格。
+        assertEquals(85, jdbc.queryForObject(
                 "select count(*) from role_permission where disabled=false "
                         + "and resource_name not in ('cust','memb')", Integer.class));
         assertEquals(8, jdbc.queryForObject(
                 "select count(*) from role_permission where disabled=false "
                         + "and resource_name in ('cust','memb')", Integer.class));
+        assertEquals(10, jdbc.queryForObject(
+                "select count(*) from role_permission where disabled=false "
+                        + "and resource_name='ectr'", Integer.class));
+
+        assertCell(Role.ADMIN, PermissionResource.ectr, "mng", "mng");
+        assertCell(Role.FOUNDER, PermissionResource.ectr, "stp", "stp");
+        assertCell(Role.DEPARTMENT_HEAD, PermissionResource.ectr, "stp", "stp");
+        assertCell(Role.TEAM_LEAD, PermissionResource.ectr, "stp", "stp");
+        assertCell(Role.EMPLOYEE, PermissionResource.ectr, "stp", "stp");
 
         assertCell(Role.FOUNDER, PermissionResource.cust, "mng", "mng");
         assertCell(Role.ADMIN, PermissionResource.cust, "slf", "stp");
