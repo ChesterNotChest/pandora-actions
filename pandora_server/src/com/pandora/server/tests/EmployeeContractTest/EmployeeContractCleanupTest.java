@@ -60,7 +60,7 @@ public class EmployeeContractCleanupTest {
         properties.setKeyPrefix("test-prefix");
         cleanup = new EmployeeContractCleanupService(storage, attachments, contracts, users,
                 userLocks, Clock.fixed(NOW, ZoneOffset.UTC), properties, txm,
-                Duration.ofHours(1), 10, 2);
+                Duration.ofHours(1), 10, 1);
     }
 
     @Test
@@ -82,6 +82,56 @@ public class EmployeeContractCleanupTest {
         verify(attachments).delete(key);
     }
 
+
+    @Test
+    @DisplayName("跨轮越过已引用前页后回收后页孤儿")
+    void scanAdvancesAcrossRounds() {
+        String referenced = "test-prefix/employee-contracts/7/" + UUID.randomUUID() + ".pdf";
+        String orphan = "test-prefix/employee-contracts/8/" + UUID.randomUUID() + ".pdf";
+        when(users.findById(7L)).thenReturn(Optional.of(mock(User.class)));
+        when(users.findById(8L)).thenReturn(Optional.of(mock(User.class)));
+        when(contracts.existsByAttachmentObjectKey(referenced)).thenReturn(true);
+        when(contracts.existsByAttachmentObjectKey(orphan)).thenReturn(false);
+        when(storage.list(anyString(), any(), eq(10)))
+                .thenReturn(new OssStorage.Page(java.util.List.of(
+                        new OssStorage.Entry(referenced, NOW.minus(Duration.ofHours(30)))), "c2"))
+                .thenReturn(new OssStorage.Page(java.util.List.of(
+                        new OssStorage.Entry(orphan, NOW.minus(Duration.ofHours(30)))), null));
+
+        assertTrue(cleanup.runOnce() == 0);
+        verify(attachments, never()).delete(referenced);
+        assertTrue(cleanup.runOnce() == 1);
+        verify(attachments).delete(orphan);
+    }
+
+    @Test
+    @DisplayName("删除失败保留对象，下一轮继续")
+    void deleteFailureKeepsObjectForNextRound() {
+        String key = "test-prefix/employee-contracts/9/" + UUID.randomUUID() + ".pdf";
+        when(users.findById(9L)).thenReturn(Optional.of(mock(User.class)));
+        when(storage.list(anyString(), any(), eq(10))).thenReturn(
+                new OssStorage.Page(java.util.List.of(
+                        new OssStorage.Entry(key, NOW.minus(Duration.ofHours(30)))), null));
+        when(contracts.existsByAttachmentObjectKey(key)).thenReturn(false);
+        org.mockito.Mockito.doThrow(new IllegalStateException("oss down"))
+                .when(attachments).delete(key);
+
+        assertTrue(cleanup.runOnce() == 0);
+        assertTrue(cleanup.runOnce() == 0);
+        verify(attachments, org.mockito.Mockito.times(2)).delete(key);
+    }
+
+    @Test
+    @DisplayName("读库失败时判定抛出，调用方不删除")
+    void databaseFailureKeepsObject() {
+        String key = "test-prefix/employee-contracts/9/" + UUID.randomUUID() + ".pdf";
+        when(users.findById(9L)).thenReturn(Optional.of(mock(User.class)));
+        when(contracts.existsByAttachmentObjectKey(key))
+                .thenThrow(new IllegalStateException("db down"));
+        org.junit.jupiter.api.Assertions.assertThrows(IllegalStateException.class,
+                () -> cleanup.deleteIfUnreferenced(9L, key));
+        verify(attachments, never()).delete(key);
+    }
     @Test
     @DisplayName("已引用或用户不存在不删除")
     void referencedOrUnknownUserProtected() {

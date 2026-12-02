@@ -25,6 +25,7 @@ import java.io.ByteArrayOutputStream;
 import java.time.LocalDate;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -94,12 +95,31 @@ public class EmployeeContractHttpTest {
         assertFalse(created.getResponse().getContentAsString().contains("objectKey"));
         assertFalse(created.getResponse().getContentAsString().contains(receipt));
 
-        mvc.perform(get("/api/users/%d/employee-contracts/%d/attachment"
+        MvcResult downloaded = mvc.perform(get("/api/users/%d/employee-contracts/%d/attachment"
                         .formatted(admin.id(), contractId))
                         .header("Authorization", token))
                 .andExpect(status().isOk())
                 .andExpect(header().string("Content-Disposition",
-                        org.hamcrest.Matchers.containsString("HT_2026_001.pdf")));
+                        org.hamcrest.Matchers.containsString("HT_2026_001.pdf")))
+                .andReturn();
+        assertArrayEquals(pdf(), downloaded.getResponse().getContentAsByteArray());
+    }
+
+
+    @Test
+    @DisplayName("劳动合同五职位矩阵")
+    void roleMatrix() throws Exception {
+        for (Role role : Role.values()) {
+            var user = users.create(role);
+            String token = users.authorization(user);
+            var result = mvc.perform(get("/api/users/%d/employee-contracts".formatted(user.id()))
+                    .header("Authorization", token));
+            if (role == Role.ADMIN) {
+                result.andExpect(status().isOk());
+            } else {
+                result.andExpect(status().isForbidden());
+            }
+        }
     }
 
     @Test

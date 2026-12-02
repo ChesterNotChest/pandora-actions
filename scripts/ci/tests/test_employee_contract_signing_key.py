@@ -59,6 +59,26 @@ class SigningKeyInitializationTest(unittest.TestCase):
             self.assertNotEqual(0, result.returncode)
             self.assertEqual("short", self.key_of(env_file))
 
+
+    def test_empty_value_replaced_in_place(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            env_file = Path(tmp) / "dev.env"
+            env_file.write_text("DB_NAME=pandora_test\n" + KEY + "=\nOTHER=1\n",
+                                encoding="utf-8")
+            first = self.run_script(env_file)
+            self.assertEqual(0, first.returncode, first.stderr)
+            lines = env_file.read_text(encoding="utf-8").splitlines()
+            self.assertEqual(1, sum(1 for line in lines if line.startswith(KEY + "=")))
+            self.assertIn("OTHER=1", lines)
+            key = self.key_of(env_file)
+            self.assertGreaterEqual(len(key), 32)
+
+            second = self.run_script(env_file)
+            self.assertEqual(0, second.returncode, second.stderr)
+            self.assertEqual(key, self.key_of(env_file))
+            self.assertEqual(1, sum(1 for line in env_file.read_text(
+                encoding="utf-8").splitlines() if line.startswith(KEY + "=")))
+
     def test_concurrent_initialization_keeps_one_value(self):
         with tempfile.TemporaryDirectory() as tmp:
             env_file = Path(tmp) / "dev.env"

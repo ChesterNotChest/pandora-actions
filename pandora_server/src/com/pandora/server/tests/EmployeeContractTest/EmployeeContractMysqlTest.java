@@ -67,6 +67,14 @@ public class EmployeeContractMysqlTest {
                         Instant.now().plusSeconds(3600)));
     }
 
+
+    private void stubUploadsByReceipt() {
+        when(attachments.verify(anyString(), anyLong(), anyLong())).thenAnswer(invocation ->
+                new EmployeeContractAttachments.Uploaded(
+                        "emp-key-" + invocation.getArgument(0), 10, "sha", Instant.now(),
+                        Instant.now().plusSeconds(3600)));
+    }
+
     private EmployeeContractDtos.CreateRequest fixed(String no, String start, String end,
                                                      String receipt) {
         return new EmployeeContractDtos.CreateRequest(no, "FIXED",
@@ -242,6 +250,46 @@ public class EmployeeContractMysqlTest {
                 fixed("AUDIT", "2026-01-01", "2026-12-31", "r")));
         assertEquals(0, jdbc.queryForObject(
                 "select count(*) from employee_contract where user_id=?", Integer.class, userId));
+    }
+
+
+    @Test
+    @Transactional(propagation = Propagation.NOT_SUPPORTED)
+    @DisplayName("并发停用与新增")
+    void concurrentDisableAndCreate() throws Exception {
+        UserFact admin = users.create(Role.ADMIN);
+        long userId = admin.id();
+        stubUploadsByReceipt();
+        EmployeeContractDtos.Item first = contracts.create(admin, userId,
+                fixed("A", "2026-01-01", "2026-12-31", "r-a"));
+
+        java.util.concurrent.ExecutorService pool = java.util.concurrent.Executors.newFixedThreadPool(2);
+        java.util.concurrent.CountDownLatch start = new java.util.concurrent.CountDownLatch(1);
+        java.util.concurrent.Future<Boolean> stopping = pool.submit(() -> {
+            start.await();
+            contracts.disable(admin, userId, first.contractId());
+            return true;
+        });
+        java.util.concurrent.Future<Boolean> adding = pool.submit(() -> {
+            start.await();
+            try {
+                contracts.create(admin, userId, fixed("B", "2026-06-01", "2026-12-31", "r-b"));
+                return true;
+            } catch (BusinessException conflict) {
+                return false;
+            }
+        });
+        start.countDown();
+        assertTrue(stopping.get(30, java.util.concurrent.TimeUnit.SECONDS));
+        boolean added = adding.get(30, java.util.concurrent.TimeUnit.SECONDS);
+        pool.shutdownNow();
+
+        assertEquals(1, jdbc.queryForObject(
+                "select count(*) from employee_contract where contract_id=? and disabled_at is not null",
+                Integer.class, first.contractId()));
+        long total = jdbc.queryForObject(
+                "select count(*) from employee_contract where user_id=?", Long.class, userId);
+        assertEquals(added ? 2 : 1, total);
     }
 
     @Test
