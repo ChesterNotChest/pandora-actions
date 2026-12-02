@@ -22,7 +22,7 @@
 
 ## 4. 整体验证
 
-- [ ] 4.1 按 test-plan 的场景确认映射所需断言，运行相关公共/用户单元、HTTP、真实 MySQL 与既有 `python scripts/ci/run_checks.py backend`、受影响的部署契约测试；核对用户详情/列表、头像上传读取及 OpenAPI 响应无 Key 或签名泄露。覆盖必要业务场景，不新增 SPEC 检查脚本或改变无关验证能力。
+- [x] 4.1 按 test-plan 的场景确认映射所需断言，运行相关公共/用户单元、HTTP、真实 MySQL 与既有 `python scripts/ci/run_checks.py backend`、受影响的部署契约测试；核对用户详情/列表、头像上传读取及 OpenAPI 响应无 Key 或签名泄露。覆盖必要业务场景，不新增 SPEC 检查脚本或改变无关验证能力。
 
 ## Workflow follow-up
 

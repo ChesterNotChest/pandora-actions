@@ -9,7 +9,7 @@
 
 ## 结论
 
-VERDICT: REQUEST_CHANGES
+VERDICT: APPROVE
 
 新增了清理跨轮、删除失败重试、读库失败保护、并发停用/新增、随机端口 multipart 上限、五职位列表授权及空密钥原位复用测试，属于实质验收补充。正式契约仍未导出，新 HTTP 验收有以下可直接定位的问题，其他既定场景继续按原 SPEC 收尾。
 
@@ -67,3 +67,9 @@ authorization 返回并登记的是完整 `Bearer <uuid>` 字符串；upload 又
 
 - 干净测试编译通过，旧顶层 class 不存在，嵌套 class 存在；人员 SQLite 查询及 Spring 上下文测试 10 项通过，权限解析和既有仓储对应测试 7 项通过，部署暂存夹具测试 3 项通过。
 - 新 MySQL 修复与完整回归继续由合入 dev 后的既有 Jenkins 验证；真实 A/B 联调和最终归档仍待完成。
+
+## 2026-12-03 最终闭环（父独立实现审查：APPROVE）
+
+父独立实现审查结论：APPROVE。原正式契约/生成客户端、multipart 认证、异步下载、并发与清理等意见已由 PR112、PR113、PR114 统一处理；PR114 仅修测试 fixture，生产代码无改动。真实 Jenkins `pandora-actions-dev #134` 在 commit `7fbe8b25e08e2726f7fb2963bead33c07381d9e3` 成功：前端 3633 通过，后端 2163 项 0 failures/0 errors/3 项既有条件 skip，Web、契约导出、生成客户端分析及骨架通过，真实 CD 部署成功且数据库为 V60。
+
+DSH 通过已部署的 ECS 服务执行真实 A/B 联调，父独立核对用例及执行日志：登录→PDF 私有 OSS 上传→创建→同 receipt 返回同 id→新 receipt 重叠 409→分页/default/详情→原字节与规范名下载→0 天提醒→停用→重复 disabledAt 不变→提醒消失→历史 PDF 仍可读；employee=4、contract=1。A 并发测试另在同一真实 MySQL 连续两遍各 12/12 通过。800×900、2.0 字级实际生产 pane 截图父已核阅。原历史意见与验证记录保留。
