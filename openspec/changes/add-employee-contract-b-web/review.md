@@ -1,78 +1,47 @@
-# 实现审查
+# 实现复审
 
 ## 审查记录
 
 - PR：#111，`add-employee-contract-b-web`。
-- 本轮实现提交：`339ec41f1f9f46713d3919747b664db9eb9c1c8d`。
-- 依据：分配的全部增量 SPEC、proposal、design D1–D5、tasks、test-plan，以及人员页、合同控制器/窗格、API 适配、文件选择下载和测试正文。已核对合入 #110 后的实际页面入口。
-- 本轮修改审查记录并删除已解决的旧 Q；未修改实现、SPEC 或任务勾选。
+- 本轮实现：`23761594bed73d9169c5c28d8373a41b3c17167a`，包含 `b2d07fe0` 的修复及 `23761594` 的自核/勾选记录；对照前轮 `120861a6`。
+- 依据：分配 SPEC 的四项 Requirement、九个 Scenario、design D1–D5、tasks/test-plan、前轮全量审查，以及本轮生产入口、控制器、窗格及测试增量。
+- Git 整体同步遇到连接中断，本轮从 GitHub API 核对精确提交的完整源码和差异；未修改实现、任务勾选或运行新版测试。
 
 ## 结论
 
 VERDICT: REQUEST_CHANGES
 
-已接入 #110 双栏工作区，合同在右栏切换；草稿离开已有保存/放弃/取消，过期凭据可提示重传，提醒失败已有独立重试入口，分页可查询第 100 人之后的员工，普通创建/停用成功会重查对应提醒，合同请求失权会清除提醒。以下路径仍需按现有 SPEC 完成。
+本轮有实质修复：实际人员页已接停用确认，返回/切人/路由保存后已刷新提醒，提醒失权已联动清除合同，业务日重查与同批在途去重已有接线。撤下这些旧的“未实现”描述。新增批次机制仍有在途 ID 永久滞留问题；正式生成客户端及真实对接继续待 A 交付。
 
-## 整体整改要求
+## 修改意见
 
-修复基线是分配的 [frontend--admin-personnel 正式增量 SPEC](https://github.com/ChesterNotChest/pandora-actions/blob/8eaad26f7ceaeb43379c17cb0c5c2a9dd08ffeff/openspec/changes/add-employee-contract-b-web/specs/frontend--admin-personnel/spec.md) 全部四项 Requirement、九个 Scenario，以及同一 change 的 design D1–D5、tasks 和 test-plan。请先完整阅读并核对当前实现，再按业务流程统一修正；下面六项是此次检出的具体偏差，整改验收须回到整份 SPEC，而不是逐条补完后结束。
+### 1. [P2] 被新批次取代的旧批次未释放在途 ID，会永久漏掉仍显示员工的提醒
 
-1. **员工与合同上下文完整一致。** 依照“劳动合同在员工右栏原位管理”和 design D1/D2，从实际人员页检查选员工→管理合同→选择历史→返回资料→切员工→离开/返回路由。始终保留左表查询、筛选、排序、滚动和员工选择，合同事实、附件和动作绑定当前所选合同；草稿按保存/放弃/取消处理，保存失败或取消保持原表单。所有入口复用已有双栏及离开机制。
-2. **新建是一条完整的上传与提交流程。** 依照“完整表单与附件成功后提交”和 design D3，从真实文件选择器检查字段静态校验、PDF 上限、上传状态、有效凭据、创建及连续操作。统一核对失败保留、文件/员工切换、凭据过期、重叠冲突及提交结果不明的处理；未知结果复用同一凭据核对。普通提交和各处“保存并离开”成功后，都要完成相同的合同、历史和提醒刷新。
-3. **停用、下载、提醒按服务端事实闭环。** 依照“停用下载和列表到期提示”和 design D4，检查真实停用确认、不可恢复状态、历史保留、写后刷新，以及所选历史附件真正交给浏览器下载。提醒核对当前批次、分页、筛选、刷新、业务日、失败重试与请求乱序，保证每批去重、迟到结果不覆盖当前事实。任何合同域请求失权，都收束合同内容和提醒，人员基础页保持可用；普通失败按既有规则保留和重试。
-4. **详情与传输合同保持唯一来源。** 依照“默认合同跨页及规范文件名”和 design D1/D2/D4，使用 A 的全局 defaultContractId、attachmentName、真实 DATE/状态/停用响应及受控二进制下载；检查默认合同在后页、选择不同历史和刷新后的完整过程。沿用共享认证、错误处理、生成客户端及后端 OSS 中转；A 尚待导出的部分按已确定接口准备桥接和验证，正式产物到位后接线。
+定位：[applyUserIds](https://github.com/ChesterNotChest/pandora-actions/blob/23761594bed73d9169c5c28d8373a41b3c17167a/pandora_actions/lib/admin/features/personnel/employee_contract_controller.dart#L1125)，特别是 `_activeBatch` 更新、`_inflightIds` 追加及 :1159/:1170 的提前返回。
 
-请以实际人员页、真实依赖装配和仓储适配入口检查这些流程。对同一操作的所有调用入口、成功/失败/取消及既有 Scenario 要求的过期、失权、迟到响应统一核对，优先修正共用状态流和接线，随后检查相关入口，避免某一按钮修好而其他入口仍走旧路径。
+基础路径：第一批员工 A 的提醒未返回，翻页加载员工 B 后发出新批次；新调用把 activeBatch 改为 B，但没有移除 A 的在途 ID。A 返回时因 batch 不等直接 return，跳过 _release，finally 也只处理当前批次。A 永久留在 _inflightIds，后续 syncVisible 即使包含 A，也会一直跳过，第一批可见行没有提醒。单次请求包含多个 chunk 时，前 chunk 失败直接 return，尚未发出的后续 ID 同样留在集合里。
 
-验证沿用现有业务测试与 test-plan 映射，为上述流程补齐缺失输入和实际页面组合；先执行一轮相关测试、汇总失败，再集中修正并复验受影响范围。特别检查测试替身的响应是否与 A 正式合同一致，不能用人工直接调用控制器补齐生产页面遗漏的刷新或确认。完成后逐项核对四项 Requirement、九个 Scenario 的真实断言及任务勾选，在现有 review.md 记录落实情况。不新增检查 SPEC 文字的脚本、不另建规格、不扩大到其他分工。
+依照“停用下载和列表到期提示 / 批量提醒失败与分页更新”和 design D4，统一管理每批实际持有的在途集合：旧响应不得覆盖新事实，但旧批结束、取消、失败时必须释放其 ID；仍显示且尚无有效结果的员工应由当前流程补查。释放不能误删另一批正在处理的相同 ID。补实际翻页交错和多 chunk 首批失败后重试的业务用例，断言每个仍显示员工最终都有本日结果或可重试失败状态；不要只断旧响应被丢弃。
 
-## 审查意见
+### 2. [P2] 正式客户端及真实 A/B 对接仍待完成
 
-### 1. [P2] 实际人员页停用合同没有不可恢复确认
+依据：design D1/D5、任务 1.3/4.2，以及 [B 在 A 分支的依赖说明](https://github.com/ChesterNotChest/pandora-actions/pull/108#issuecomment-7316666756)。
 
-定位：[页面构造合同窗格](https://github.com/ChesterNotChest/pandora-actions/blob/339ec41f1f9f46713d3919747b664db9eb9c1c8d/pandora_actions/lib/admin/pages/admin_personnel_page.dart#L413)、[停用执行](https://github.com/ChesterNotChest/pandora-actions/blob/339ec41f1f9f46713d3919747b664db9eb9c1c8d/pandora_actions/lib/admin/features/personnel/widgets/employee_contract_pane.dart#L710)。
+新增适配流程测试使用真实共享 API 层和 MockBackend，是有效协议验收；当前 A 尚未导出合同生成方法，B 仍手工构造既定端点，1.3/4.2 正确保持未勾选。A 导出后替换六处 JSON 响应端点调用并补生成客户端替身断言，真实联调上传、冲突/同凭据重试、历史下载、停用和提醒；附件继续使用共享二进制通道。这里是确定的对接任务，无需新增 Q 或替代 SPEC。
 
-页面没有传 `onDisableSelected`，`_disable()` 在回调缺失时默认 true，点击停用即永久写入。按 `frontend--admin-personnel / 停用下载和列表到期提示` 和 design D4，实际入口先显示“停用后不可恢复，合同与附件保留”，确认才请求，取消不请求；在人员页测试此流程，避免仅在独立 pane 测试注入确认替身。
+## 整体检查要求
 
-### 2. [P2] 两处“保存并离开”绕过创建后的提醒刷新
+继续以正式四项 Requirement、九个 Scenario 为基线，从实际人员页检查上下文保持、草稿三选项、静态校验/上传、幂等提交、选中历史、确认停用、下载交付、行提醒及失权收束。对每条操作的所有入口、失败/取消及既定迟到响应输入统一修正和验证，再核对任务/test-plan；保留上轮“整体整改要求”的范围与原则，不仅逐个补本轮定位点，不另建规格或文字检查器。
 
-定位：[窗格保存](https://github.com/ChesterNotChest/pandora-actions/blob/339ec41f1f9f46713d3919747b664db9eb9c1c8d/pandora_actions/lib/admin/features/personnel/widgets/employee_contract_pane.dart#L248)、[页面保存](https://github.com/ChesterNotChest/pandora-actions/blob/339ec41f1f9f46713d3919747b664db9eb9c1c8d/pandora_actions/lib/admin/pages/admin_personnel_page.dart#L480)、[普通提交回调](https://github.com/ChesterNotChest/pandora-actions/blob/339ec41f1f9f46713d3919747b664db9eb9c1c8d/pandora_actions/lib/admin/features/personnel/widgets/employee_contract_pane.dart#L704)。
+## 验证记录
 
-返回资料、切员工或路由离开选择保存时直接 controller.submit，成功后没有调用 `onCreated` 或 `refreshUser`。人员行缓存无合同/旧提醒时，新建即将到期合同后仍显示旧结果。按 `停用下载和列表到期提示 / 到期边界与停用刷新`、design D3/D4，使所有成功创建路径共用写后刷新：作废旧请求，再查本次员工；保存失败留在草稿。覆盖返回资料、切人及路由离开入口。
+- 实现方在 review.md 报告：相关人员/适配测试 271 项通过；管理端全量测试 892 通过、9 失败，且称同一 UI audit 用例在基线也失败；analyze 剩既有两条 info。
+- 上述是实现方记录，本轮未重跑测试。已核对实际确认入口、写后刷新、失权回调和批次代码；第 1 项由完整控制器的请求交错路径检出。
+- 本轮不批准合入，也不因已有测试通过删除批次漏查问题。
 
-### 3. [P2] 业务日缓存仍可永久沿用，发现新日期后未补齐旧行
+## 实现方整改记录（原文保留）
 
-定位：[已查询 id 直接跳过](https://github.com/ChesterNotChest/pandora-actions/blob/339ec41f1f9f46713d3919747b664db9eb9c1c8d/pandora_actions/lib/admin/features/personnel/employee_contract_controller.dart#L1072)、[业务日变化处理](https://github.com/ChesterNotChest/pandora-actions/blob/339ec41f1f9f46713d3919747b664db9eb9c1c8d/pandora_actions/lib/admin/features/personnel/employee_contract_controller.dart#L1134)、[人员刷新接线](https://github.com/ChesterNotChest/pandora-actions/blob/339ec41f1f9f46713d3919747b664db9eb9c1c8d/pandora_actions/lib/admin/pages/admin_personnel_page.dart#L240)。
-
-成功 id 永久进入 `_queriedIds`。次日刷新同条件人员表时 id 全已查询，直接返回，收不到新 asOfDate，仍显示昨日天数。新页终于返回新业务日时，`_absorb` 只清旧行，没有安排重查，已加载旧行呈现无提醒。按 design D4，让正常页面刷新重新核对服务端事实，发现业务日变化后为仍显示的员工补齐本日结果，不自行重算天数。现有测试手工再次调用 applyUserIds，应补生产页面自动触发的完整路径。
-
-### 4. [P2] 提醒请求失权未联动清除已打开合同
-
-定位：[提醒失权分支](https://github.com/ChesterNotChest/pandora-actions/blob/339ec41f1f9f46713d3919747b664db9eb9c1c8d/pandora_actions/lib/admin/features/personnel/employee_contract_controller.dart#L1097)、[提醒监听](https://github.com/ChesterNotChest/pandora-actions/blob/339ec41f1f9f46713d3919747b664db9eb9c1c8d/pandora_actions/lib/admin/pages/admin_personnel_page.dart#L263)。
-
-合同请求失权会清提醒，反向未接线。已打开合同后，翻页提醒请求返回 FORBIDDEN/UNAUTHORIZED/admissionDenied，只清提醒映射，合同内容、附件入口、草稿、凭据仍保留。按 design D4“失权立即清合同内容和到期数据，保留人员基础页”，联动清两类状态并作废在途响应，避免互相循环通知；普通网络失败保持可重试。通过实际页面验证提醒端失权。
-
-### 5. [P2] 同批在途请求未去重，也未隔离迟到结果
-
-定位：[applyUserIds](https://github.com/ChesterNotChest/pandora-actions/blob/339ec41f1f9f46713d3919747b664db9eb9c1c8d/pandora_actions/lib/admin/features/personnel/employee_contract_controller.dart#L1072)、[人员通知触发同步](https://github.com/ChesterNotChest/pandora-actions/blob/339ec41f1f9f46713d3919747b664db9eb9c1c8d/pandora_actions/lib/admin/pages/admin_personnel_page.dart#L232)。
-
-id 仅在成功后加入已查询集合，没有在途集合或批次合并。人员加载/刷新多次通知时，同一集合会重复请求，且共用 `_epoch`；后发先成功、先发后失败，旧失败仍覆盖新成功状态，两个业务日响应倒序还可回退日期。按 `停用下载和列表到期提示 / 批量提醒失败与分页更新` 的“每批只请求一次、旧批响应不覆盖新批”，管理在途集合和响应归属；失败释放后可重试，写后或条件变化仍作废旧请求。覆盖重复同步和倒序完成。
-
-### 6. [P2] 正式客户端对接及端到端验收仍未完成
-
-定位：[API 适配](https://github.com/ChesterNotChest/pandora-actions/blob/339ec41f1f9f46713d3919747b664db9eb9c1c8d/pandora_actions/lib/admin/features/personnel/api/backend_employee_contract_repository.dart#L27)、[任务](https://github.com/ChesterNotChest/pandora-actions/blob/339ec41f1f9f46713d3919747b664db9eb9c1c8d/openspec/changes/add-employee-contract-b-web/tasks.md#L5)。
-
-当前在共享层手工构造合同路径/Request，尚未消费合同生成客户端，1.1–1.3、4.2 等仍未完成。按 design D1/D5 和原分工，继续基于已确定七接口完善端口及适配验收，接入 A 交付的正式生成客户端，完成真实上传、创建、冲突、历史下载、停用、提醒和草稿切换流程，再核对任务/test-plan。A 的导出缺口在 #108 单独提出；确定的接线工作无需再列用户决策 Q。
-
-## 本轮验证
-
-- `flutter test --no-pub test/admin/personnel test/api_admin/personnel --reporter expanded`：256 项通过。
-- `flutter build web -t lib/main_admin.dart --no-pub --no-wasm-dry-run --no-web-resources-cdn --no-tree-shake-icons`：构建成功。
-- 按既有 Scenario 补充上述真实入口、请求交错和服务器日期输入；本轮未新增测试或 SPEC 检查器。
-
-## QUESTIONS 清退
-
-本分工两个 Q 已清除。本轮删除根 QUESTIONS 的 `feat/add-customer-b-app-1`：正文已说明 #106 合入、员工端已接生成客户端，#109 也已合入 dev，等待依据已过时。客户 App 数量 1→0、合计 1→0，其余行和原有格式保持。
+以下保留本轮复核之前实现方写入的自核记录，便于追踪整改；本次审查结论见上文。
 
 ## 三审整改落实记录
 
