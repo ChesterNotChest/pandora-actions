@@ -11,6 +11,7 @@ import com.pandora.server.services.shared.BusinessDate;
 import com.pandora.server.services.shared.BusinessException;
 import com.pandora.server.tests.shared.ModuleTestConfiguration;
 import jakarta.persistence.EntityManager;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
@@ -25,6 +26,7 @@ import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
 import java.sql.Timestamp;
@@ -32,6 +34,7 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.UUID;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -85,6 +88,22 @@ public class EmployeeContractMysqlTest {
     @MockitoBean
     AdminAuditRecorder audit;
 
+    /** 每次测试实例独立，避免非事务并发用例的固定对象 Key 跨轮残留。 */
+    private final String uploadScope = UUID.randomUUID().toString();
+
+    @AfterEach
+    void cleanupNonTransactionalFixtures() {
+        // 类级事务用例由 Spring 回滚；3 个非事务用例留下的行必须用既有测试
+        // 身份清理入口释放，否则固定 Key 会在下一次构建再次命中。
+        if (!TransactionSynchronizationManager.isActualTransactionActive()) {
+            users.cleanupDatabase();
+        }
+    }
+
+    private String uploadKey(String receipt, long userId) {
+        return "emp-key-" + uploadScope + "-" + userId + "-" + receipt;
+    }
+
     private void stubUpload(String key) {
         when(attachments.verify(anyString(), anyLong(), anyLong())).thenReturn(
                 new EmployeeContractAttachments.Uploaded(key, 10, "sha", Instant.now(),
@@ -92,10 +111,13 @@ public class EmployeeContractMysqlTest {
     }
 
     private void stubUploadsByReceipt() {
-        when(attachments.verify(anyString(), anyLong(), anyLong())).thenAnswer(invocation ->
-                new EmployeeContractAttachments.Uploaded(
-                        "emp-key-" + invocation.getArgument(0), 10, "sha", Instant.now(),
-                        Instant.now().plusSeconds(3600)));
+        when(attachments.verify(anyString(), anyLong(), anyLong())).thenAnswer(invocation -> {
+            String receipt = invocation.getArgument(0);
+            long targetUserId = invocation.getArgument(2);
+            return new EmployeeContractAttachments.Uploaded(
+                    uploadKey(receipt, targetUserId), 10, "sha", Instant.now(),
+                    Instant.now().plusSeconds(3600));
+        });
     }
 
     private EmployeeContractDtos.CreateRequest fixed(String no, String start, String end,
@@ -357,7 +379,7 @@ public class EmployeeContractMysqlTest {
         String storedKey = jdbc.queryForObject(
                 "select attachment_object_key from employee_contract where user_id=?",
                 String.class, userId);
-        assertEquals("emp-key-" + winners.get(0), storedKey,
+        assertEquals(uploadKey(winners.get(0), userId), storedKey,
                 "成功请求必须使用自己的 receipt/object，不能被另一请求覆盖");
     }
 
@@ -411,8 +433,8 @@ public class EmployeeContractMysqlTest {
                 "select count(*) from employee_contract where user_id=?", Integer.class, userId));
         assertEquals(1, jdbc.queryForObject(
                 "select count(*) from employee_contract where user_id=? and contract_no='LOCK-B' "
-                        + "and attachment_object_key='emp-key-r-lock-b'",
-                Integer.class, userId));
+                        + "and attachment_object_key=?",
+                Integer.class, userId, uploadKey("r-lock-b", userId)));
     }
 
     @Test
