@@ -1695,6 +1695,43 @@ final class _$Openapi extends Openapi {
   }
 
   @override
+  Future<Response<ApiResponseEmployeeContractReminderResponse>>
+  _apiEmployeeContractsExpiryRemindersQueryPost({
+    String? authorization,
+    required EmployeeContractReminderQuery? body,
+    SwaggerMetaData swaggerMetaData = const SwaggerMetaData(
+      description: '',
+      summary: '按本页人员批量读取 0-30 天到期提醒',
+      operationId: 'employeeContractExpiryReminders',
+      consumes: [],
+      produces: [],
+      security: [],
+      tags: ["employee-contract-controller"],
+      deprecated: false,
+    ),
+  }) {
+    final Uri $url = Uri.parse(
+      '/api/employee-contracts/expiry-reminders/query',
+    );
+    final Map<String, String> $headers = {
+      if (authorization != null) 'Authorization': authorization,
+    };
+    final $body = body;
+    final Request $request = Request(
+      'POST',
+      $url,
+      client.baseUrl,
+      body: $body,
+      headers: $headers,
+      tag: swaggerMetaData,
+    );
+    return client.send<
+      ApiResponseEmployeeContractReminderResponse,
+      ApiResponseEmployeeContractReminderResponse
+    >($request);
+  }
+
+  @override
   Future<Response<ApiResponsePageResultGoalView>> _apiGoalsGet({
     String? authorization,
     String? state,
@@ -2697,7 +2734,7 @@ final class _$Openapi extends Openapi {
   @override
   Future<Response<ApiResponseAvatarUpload>> _apiProfileAvatarPost({
     String? authorization,
-    required List<int> file,
+    required MultipartFile file,
     SwaggerMetaData swaggerMetaData = const SwaggerMetaData(
       description: '',
       summary: '',
@@ -2714,7 +2751,7 @@ final class _$Openapi extends Openapi {
       if (authorization != null) 'Authorization': authorization,
     };
     final List<PartValue> $parts = <PartValue>[
-      PartValueFile<List<int>>('file', file),
+      PartValueFile<MultipartFile>('file', file),
     ];
     final Request $request = Request(
       'POST',
@@ -4329,6 +4366,228 @@ final class _$Openapi extends Openapi {
       tag: swaggerMetaData,
     );
     return client.send<ApiResponseVoid, ApiResponseVoid>($request);
+  }
+
+  @override
+  Future<Response<ApiResponseEmployeeContractUpload>>
+  _apiUsersUserIdEmployeeContractUploadsPost({
+    String? authorization,
+    required int? userId,
+    required MultipartFile file,
+    SwaggerMetaData swaggerMetaData = const SwaggerMetaData(
+      description: '',
+      summary: '上传真实 PDF 并取得绑定管理员、员工与对象的提交凭据',
+      operationId: 'employeeContractUpload',
+      consumes: [],
+      produces: [],
+      security: [],
+      tags: ["employee-contract-controller"],
+      deprecated: false,
+    ),
+  }) {
+    final Uri $url = Uri.parse(
+      '/api/users/${userId}/employee-contract-uploads',
+    );
+    final Map<String, String> $headers = {
+      if (authorization != null) 'Authorization': authorization,
+    };
+    final List<PartValue> $parts = <PartValue>[
+      PartValueFile<MultipartFile>('file', file),
+    ];
+    final Request $request = Request(
+      'POST',
+      $url,
+      client.baseUrl,
+      parts: $parts,
+      multipart: true,
+      headers: $headers,
+      tag: swaggerMetaData,
+    );
+    return client.send<
+      ApiResponseEmployeeContractUpload,
+      ApiResponseEmployeeContractUpload
+    >($request);
+  }
+
+  @override
+  Future<Response<ApiResponseEmployeeContractPage>>
+  _apiUsersUserIdEmployeeContractsGet({
+    String? authorization,
+    required int? userId,
+    int? page,
+    int? size,
+    SwaggerMetaData swaggerMetaData = const SwaggerMetaData(
+      description: '',
+      summary: '分页读取员工全部劳动合同及全局默认合同',
+      operationId: 'employeeContractList',
+      consumes: [],
+      produces: [],
+      security: [],
+      tags: ["employee-contract-controller"],
+      deprecated: false,
+    ),
+  }) {
+    final Uri $url = Uri.parse('/api/users/${userId}/employee-contracts');
+    final Map<String, dynamic> $params = <String, dynamic>{
+      'page': page,
+      'size': size,
+    };
+    final Map<String, String> $headers = {
+      if (authorization != null) 'Authorization': authorization,
+    };
+    final Request $request = Request(
+      'GET',
+      $url,
+      client.baseUrl,
+      parameters: $params,
+      headers: $headers,
+      tag: swaggerMetaData,
+    );
+    return client
+        .send<ApiResponseEmployeeContractPage, ApiResponseEmployeeContractPage>(
+          $request,
+        );
+  }
+
+  @override
+  Future<Response<ApiResponseEmployeeContractItem>>
+  _apiUsersUserIdEmployeeContractsPost({
+    String? authorization,
+    required int? userId,
+    required EmployeeContractCreateRequest? body,
+    SwaggerMetaData swaggerMetaData = const SwaggerMetaData(
+      description: '',
+      summary: '用本次上传凭据创建合同事实',
+      operationId: 'employeeContractCreate',
+      consumes: [],
+      produces: [],
+      security: [],
+      tags: ["employee-contract-controller"],
+      deprecated: false,
+    ),
+  }) {
+    final Uri $url = Uri.parse('/api/users/${userId}/employee-contracts');
+    final Map<String, String> $headers = {
+      if (authorization != null) 'Authorization': authorization,
+    };
+    final $body = body;
+    final Request $request = Request(
+      'POST',
+      $url,
+      client.baseUrl,
+      body: $body,
+      headers: $headers,
+      tag: swaggerMetaData,
+    );
+    return client
+        .send<ApiResponseEmployeeContractItem, ApiResponseEmployeeContractItem>(
+          $request,
+        );
+  }
+
+  @override
+  Future<Response<ApiResponseEmployeeContractItem>>
+  _apiUsersUserIdEmployeeContractsContractIdGet({
+    String? authorization,
+    required int? userId,
+    required int? contractId,
+    SwaggerMetaData swaggerMetaData = const SwaggerMetaData(
+      description: '',
+      summary: '按员工和合同标识读取单份合同',
+      operationId: 'employeeContractDetail',
+      consumes: [],
+      produces: [],
+      security: [],
+      tags: ["employee-contract-controller"],
+      deprecated: false,
+    ),
+  }) {
+    final Uri $url = Uri.parse(
+      '/api/users/${userId}/employee-contracts/${contractId}',
+    );
+    final Map<String, String> $headers = {
+      if (authorization != null) 'Authorization': authorization,
+    };
+    final Request $request = Request(
+      'GET',
+      $url,
+      client.baseUrl,
+      headers: $headers,
+      tag: swaggerMetaData,
+    );
+    return client
+        .send<ApiResponseEmployeeContractItem, ApiResponseEmployeeContractItem>(
+          $request,
+        );
+  }
+
+  @override
+  Future<Response<StreamingResponseBody>>
+  _apiUsersUserIdEmployeeContractsContractIdAttachmentGet({
+    String? authorization,
+    required int? userId,
+    required int? contractId,
+    SwaggerMetaData swaggerMetaData = const SwaggerMetaData(
+      description: '',
+      summary: '经认证流式下载所选合同的私有 PDF 附件',
+      operationId: 'employeeContractAttachment',
+      consumes: [],
+      produces: [],
+      security: [],
+      tags: ["employee-contract-controller"],
+      deprecated: false,
+    ),
+  }) {
+    final Uri $url = Uri.parse(
+      '/api/users/${userId}/employee-contracts/${contractId}/attachment',
+    );
+    final Map<String, String> $headers = {
+      if (authorization != null) 'Authorization': authorization,
+    };
+    final Request $request = Request(
+      'GET',
+      $url,
+      client.baseUrl,
+      headers: $headers,
+      tag: swaggerMetaData,
+    );
+    return client.send<StreamingResponseBody, StreamingResponseBody>($request);
+  }
+
+  @override
+  Future<Response<ApiResponseEmployeeContractDisableResult>>
+  _apiUsersUserIdEmployeeContractsContractIdDisablePost({
+    String? authorization,
+    required int? userId,
+    required int? contractId,
+    SwaggerMetaData swaggerMetaData = const SwaggerMetaData(
+      description: '',
+      summary: '不可逆停用合同并幂等返回首次停用时刻',
+      operationId: 'employeeContractDisable',
+      consumes: [],
+      produces: [],
+      security: [],
+      tags: ["employee-contract-controller"],
+      deprecated: false,
+    ),
+  }) {
+    final Uri $url = Uri.parse(
+      '/api/users/${userId}/employee-contracts/${contractId}/disable',
+    );
+    final Map<String, String> $headers = {
+      if (authorization != null) 'Authorization': authorization,
+    };
+    final Request $request = Request(
+      'POST',
+      $url,
+      client.baseUrl,
+      headers: $headers,
+      tag: swaggerMetaData,
+    );
+    return client.send<
+      ApiResponseEmployeeContractDisableResult,
+      ApiResponseEmployeeContractDisableResult
+    >($request);
   }
 
   @override

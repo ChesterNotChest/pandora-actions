@@ -6,6 +6,8 @@ import com.pandora.server.services.shared.oss.OssStorageProperties;
 import jakarta.annotation.PostConstruct;
 import org.apache.pdfbox.Loader;
 import org.apache.pdfbox.pdmodel.PDDocument;
+import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 import org.springframework.web.multipart.MultipartFile;
@@ -47,14 +49,30 @@ public class EmployeeContractAttachments {
     private final String signingKey;
     private final Duration receiptTtl;
 
+    /**
+     * 运行时构造：test profile 没有 OSS 时仍允许 API 契约导出与文档读取；
+     * 真正的附件操作遇到缺失存储必须明确失败，不建立本地或内存回退。
+     */
+    @Autowired
     public EmployeeContractAttachments(
-            OssStorage storage,
-            OssStorageProperties ossProperties,
+            ObjectProvider<OssStorage> storageProvider,
+            ObjectProvider<OssStorageProperties> propertiesProvider,
             Clock clock,
             @Value("${pandora.employee-contract.upload-signing-key:}") String signingKey,
             @Value("${pandora.employee-contract.upload-receipt-ttl:PT1H}") Duration receiptTtl) {
+        OssStorageProperties properties = propertiesProvider.getIfAvailable();
+        this.storage = storageProvider.getIfAvailable();
+        this.keyPrefix = properties == null ? "" : properties.getKeyPrefix();
+        this.clock = clock;
+        this.signingKey = signingKey == null ? "" : signingKey;
+        this.receiptTtl = receiptTtl;
+    }
+
+    /** 直接构造入口，供领域单元测试显式提供受控对象存储。 */
+    public EmployeeContractAttachments(OssStorage storage, OssStorageProperties ossProperties,
+                                       Clock clock, String signingKey, Duration receiptTtl) {
         this.storage = storage;
-        this.keyPrefix = ossProperties.getKeyPrefix();
+        this.keyPrefix = ossProperties == null ? "" : ossProperties.getKeyPrefix();
         this.clock = clock;
         this.signingKey = signingKey == null ? "" : signingKey;
         this.receiptTtl = receiptTtl;
@@ -102,8 +120,9 @@ public class EmployeeContractAttachments {
         }
         requireRealPdf(bytes);
 
+        OssStorage target = requireStorage();
         String objectKey = objectKey(userId);
-        storage.put(objectKey, bytes, bytes.length, "application/pdf");
+        target.put(objectKey, bytes, bytes.length, "application/pdf");
         Instant issuedAt = clock.instant();
         Instant expiresAt = issuedAt.plus(receiptTtl);
         String sha256 = sha256(bytes);
@@ -176,7 +195,8 @@ public class EmployeeContractAttachments {
      * 对象是否存在且长度/摘要与凭据一致；任一项不符都不入库。
      */
     public void requireObjectMatches(Uploaded uploaded) {
-        try (OssStorage.StoredObject object = storage.get(uploaded.objectKey())) {
+        OssStorage target = requireStorage();
+        try (OssStorage.StoredObject object = target.get(uploaded.objectKey())) {
             if (object.length() >= 0 && object.length() != uploaded.size()) {
                 throw com.pandora.server.services.shared.BusinessException.invalid(
                         "uploadReceipt", "上传对象大小与凭据不一致");
@@ -195,11 +215,11 @@ public class EmployeeContractAttachments {
     }
 
     public OssStorage.StoredObject open(String objectKey) {
-        return storage.get(objectKey);
+        return requireStorage().get(objectKey);
     }
 
     public void delete(String objectKey) {
-        storage.delete(objectKey);
+        requireStorage().delete(objectKey);
     }
 
     private String objectKey(long userId) {
@@ -225,6 +245,13 @@ public class EmployeeContractAttachments {
         if (signingKey.isEmpty()) {
             throw ApiErrors.internalError("劳动合同上传签名密钥未配置");
         }
+    }
+
+    private OssStorage requireStorage() {
+        if (storage == null) {
+            throw ApiErrors.internalError("劳动合同附件存储未配置");
+        }
+        return storage;
     }
 
     private byte[] sign(String payload) {

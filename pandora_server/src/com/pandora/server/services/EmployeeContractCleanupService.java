@@ -9,6 +9,8 @@ import com.pandora.server.services.shared.oss.OssStorageProperties;
 import jakarta.annotation.PostConstruct;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
@@ -59,6 +61,27 @@ public class EmployeeContractCleanupService {
     /** 跨轮内存游标：仅本进程性能优化，不落库。 */
     private String cursor;
 
+    @Autowired
+    public EmployeeContractCleanupService(ObjectProvider<OssStorage> storageProvider,
+                                          ObjectProvider<OssStorageProperties> propertiesProvider,
+                                          EmployeeContractAttachments attachments,
+                                          EmployeeContractRepository contracts,
+                                          UserRepository users,
+                                          UserLifecycleLockPort userLocks,
+                                          Clock clock,
+                                          PlatformTransactionManager transactionManager,
+                                          @Value("${pandora.employee-contract.upload-receipt-ttl:PT1H}")
+                                          Duration receiptTtl,
+                                          @Value("${pandora.employee-contract.cleanup.batch-size:100}")
+                                          int batchSize,
+                                          @Value("${pandora.employee-contract.cleanup.max-pages:5}")
+                                          int maxPages) {
+        this(storageProvider.getIfAvailable(), attachments, contracts, users,
+                userLocks, clock, propertiesProvider.getIfAvailable(), transactionManager,
+                receiptTtl, batchSize, maxPages);
+    }
+
+    /** 直接构造入口，供上传/清理单元测试显式提供受控对象存储。 */
     public EmployeeContractCleanupService(OssStorage storage,
                                           EmployeeContractAttachments attachments,
                                           EmployeeContractRepository contracts,
@@ -67,11 +90,8 @@ public class EmployeeContractCleanupService {
                                           Clock clock,
                                           OssStorageProperties properties,
                                           PlatformTransactionManager transactionManager,
-                                          @Value("${pandora.employee-contract.upload-receipt-ttl:PT1H}")
                                           Duration receiptTtl,
-                                          @Value("${pandora.employee-contract.cleanup.batch-size:100}")
                                           int batchSize,
-                                          @Value("${pandora.employee-contract.cleanup.max-pages:5}")
                                           int maxPages) {
         this.storage = storage;
         this.attachments = attachments;
@@ -79,7 +99,7 @@ public class EmployeeContractCleanupService {
         this.users = users;
         this.userLocks = userLocks;
         this.clock = clock;
-        this.keyPrefix = properties.getKeyPrefix();
+        this.keyPrefix = properties == null ? "" : properties.getKeyPrefix();
         this.receiptTtl = receiptTtl;
         this.batchSize = Math.max(1, Math.min(batchSize, OssStorage.MAX_LIST_KEYS));
         this.maxPages = Math.max(1, Math.min(maxPages, 100));
@@ -111,6 +131,10 @@ public class EmployeeContractCleanupService {
      * 返回本轮删除数量。
      */
     public int runOnce() {
+        if (storage == null) {
+            // test profile / 契约导出没有对象存储：不扫描、不删除、不建立本地回退。
+            return 0;
+        }
         String prefix = (keyPrefix == null || keyPrefix.isBlank()
                 ? "employee-contracts" : keyPrefix + "/employee-contracts") + "/";
         Instant now = clock.instant();
@@ -153,6 +177,9 @@ public class EmployeeContractCleanupService {
 
     /** 单用户删除判定：由调用方持有该用户新事务与行锁。 */
     public boolean deleteIfUnreferenced(long userId, String key) {
+        if (storage == null) {
+            return false;
+        }
         userLocks.lock(userId);
         if (users.findById(userId).isEmpty()) {
             return false;

@@ -1,32 +1,44 @@
 package com.pandora.server.tests.EmployeeContractTest;
 
+import com.pandora.server.repositories.EmployeeContractRepository.EmployeeContractRepository;
 import com.pandora.server.requests.EmployeeContractDtos;
 import com.pandora.server.schema.Role;
-import com.pandora.server.schema.AuditAction;
 import com.pandora.server.services.AdminAuditLogModule.AdminAuditRecorder;
 import com.pandora.server.services.EmployeeContractModule.EmployeeContractAttachments;
 import com.pandora.server.services.EmployeeContractService;
 import com.pandora.server.services.RolePermissionModule.PermissionEvaluator.UserFact;
+import com.pandora.server.services.shared.BusinessDate;
 import com.pandora.server.services.shared.BusinessException;
 import com.pandora.server.tests.shared.ModuleTestConfiguration;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
+import org.mockito.Mockito;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
+import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import java.sql.Timestamp;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -34,13 +46,16 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 /**
  * 劳动合同事实、区间互斥、停用与默认合同的真实数据库回归。
  *
  * <p>附件上传由打桩的 {@link EmployeeContractAttachments} 代替，不触达 OSS；
- * 真实 PDF 与对象读写由 EmployeeContractOssTest 覆盖。
+ * 真实 PDF 与对象读写由 EmployeeContractHttpTest 覆盖。并发用例各自持独立
+ * receipt/对象 Key，最终事实由真实用户行锁串行决定。
  */
 @SpringBootTest
 @ActiveProfiles("test")
@@ -55,7 +70,13 @@ public class EmployeeContractMysqlTest {
     JdbcTemplate jdbc;
     @Autowired
     ModuleTestConfiguration.TestUsers users;
+    @Autowired
+    PlatformTransactionManager transactionManager;
+    @Autowired
+    BusinessDate businessDate;
 
+    @MockitoSpyBean
+    EmployeeContractRepository contractRepository;
     @MockitoBean
     EmployeeContractAttachments attachments;
     @MockitoBean
@@ -66,7 +87,6 @@ public class EmployeeContractMysqlTest {
                 new EmployeeContractAttachments.Uploaded(key, 10, "sha", Instant.now(),
                         Instant.now().plusSeconds(3600)));
     }
-
 
     private void stubUploadsByReceipt() {
         when(attachments.verify(anyString(), anyLong(), anyLong())).thenAnswer(invocation ->
@@ -93,13 +113,16 @@ public class EmployeeContractMysqlTest {
         contracts.create(admin, userId, new EmployeeContractDtos.CreateRequest(
                 "HT-2", "INDEFINITE", LocalDate.parse("2026-01-01"), LocalDate.parse("2027-01-01"), null, "r2"));
 
-        assertTrue(jdbc.queryForObject(
+        assertEquals(0, jdbc.queryForObject(
                 "select count(*) from information_schema.columns where table_schema=database() "
                         + "and table_name='employee_contract' and column_name in "
-                        + "('status','active','days_remaining')", Integer.class) == 0);
+                        + "('status','active','days_remaining')", Integer.class));
         assertEquals(1, jdbc.queryForObject(
                 "select count(*) from employee_contract where user_id=? and ends_on is null",
                 Integer.class, userId));
+        assertEquals(java.sql.Date.valueOf("2027-01-01"), jdbc.queryForObject(
+                "select starts_on from employee_contract where user_id=? and ends_on is null",
+                java.sql.Date.class, userId));
     }
 
     @Test
@@ -145,6 +168,9 @@ public class EmployeeContractMysqlTest {
         assertEquals(1, jdbc.queryForObject(
                 "select count(*) from employee_contract where contract_id=?", Integer.class,
                 created.contractId()));
+        assertEquals(1, jdbc.queryForObject(
+                "select count(*) from employee_contract where contract_id=? and attachment_object_key=?",
+                Integer.class, created.contractId(), "emp-key-disable"));
     }
 
     @Test
@@ -185,6 +211,8 @@ public class EmployeeContractMysqlTest {
         contracts.disable(admin, userId, first.contractId());
         stubUpload("emp-key-after");
         contracts.create(admin, userId, fixed("U3", "2027-01-01", "2027-12-31", "r"));
+        assertEquals(2, jdbc.queryForObject(
+                "select count(*) from employee_contract where user_id=?", Integer.class, userId));
     }
 
     @Test
@@ -214,6 +242,30 @@ public class EmployeeContractMysqlTest {
                 .noneMatch(item -> item.contractId() == active.contractId()));
     }
 
+    @Test
+    @DisplayName("未来合同默认选最早未生效而非首屏")
+    void defaultContractPrefersEarliestPending() {
+        UserFact admin = users.create(Role.ADMIN);
+        long userId = admin.id();
+        stubUpload("emp-key-old");
+        EmployeeContractDtos.Item old = contracts.create(admin, userId,
+                fixed("OLD", "2010-01-01", "2010-12-31", "r"));
+        contracts.disable(admin, userId, old.contractId());
+        stubUpload("emp-key-pending-late");
+        EmployeeContractDtos.Item late = contracts.create(admin, userId,
+                fixed("P-LATE", "2092-01-01", "2092-12-31", "r"));
+        stubUpload("emp-key-pending-early");
+        EmployeeContractDtos.Item early = contracts.create(admin, userId,
+                fixed("P-EARLY", "2091-01-01", "2091-12-31", "r"));
+
+        EmployeeContractDtos.Page page = contracts.page(admin, userId, 0, 2);
+        assertEquals(3, page.total());
+        assertEquals(early.contractId(), (long) page.defaultContractId());
+        assertEquals(late.contractId(), page.items().get(0).contractId());
+        assertEquals(early.contractId(), page.items().get(1).contractId());
+        assertEquals("PENDING", contracts.detail(admin, userId, early.contractId()).status());
+        assertEquals("PENDING", contracts.detail(admin, userId, late.contractId()).status());
+    }
 
     @Test
     @DisplayName("响应丢失后的同凭据重试")
@@ -231,10 +283,14 @@ public class EmployeeContractMysqlTest {
                 "select count(*) from employee_contract where user_id=?", Integer.class, userId));
 
         stubUpload("emp-key-idem");
-        assertThrows(BusinessException.class, () -> contracts.create(admin, userId,
-                fixed("CHANGED", "2026-01-01", "2026-12-31", "r")));
+        BusinessException changed = assertThrows(BusinessException.class,
+                () -> contracts.create(admin, userId,
+                        fixed("CHANGED", "2026-01-01", "2026-12-31", "r")));
+        assertEquals(409, changed.status());
         assertEquals(1, jdbc.queryForObject(
                 "select count(*) from employee_contract where user_id=?", Integer.class, userId));
+        assertEquals(first.contractId(),
+                contracts.detail(admin, userId, first.contractId()).contractId());
     }
 
     @Test
@@ -252,97 +308,169 @@ public class EmployeeContractMysqlTest {
                 "select count(*) from employee_contract where user_id=?", Integer.class, userId));
     }
 
-
-    @Test
-    @Transactional(propagation = Propagation.NOT_SUPPORTED)
-    @DisplayName("并发停用与新增")
-    void concurrentDisableAndCreate() throws Exception {
-        UserFact admin = users.create(Role.ADMIN);
-        long userId = admin.id();
-        stubUploadsByReceipt();
-        EmployeeContractDtos.Item first = contracts.create(admin, userId,
-                fixed("A", "2026-01-01", "2026-12-31", "r-a"));
-
-        java.util.concurrent.ExecutorService pool = java.util.concurrent.Executors.newFixedThreadPool(2);
-        java.util.concurrent.CountDownLatch start = new java.util.concurrent.CountDownLatch(1);
-        java.util.concurrent.Future<Boolean> stopping = pool.submit(() -> {
-            start.await();
-            contracts.disable(admin, userId, first.contractId());
-            return true;
-        });
-        java.util.concurrent.Future<Boolean> adding = pool.submit(() -> {
-            start.await();
-            try {
-                contracts.create(admin, userId, fixed("B", "2026-06-01", "2026-12-31", "r-b"));
-                return true;
-            } catch (BusinessException conflict) {
-                return false;
-            }
-        });
-        start.countDown();
-        assertTrue(stopping.get(30, java.util.concurrent.TimeUnit.SECONDS));
-        boolean added = adding.get(30, java.util.concurrent.TimeUnit.SECONDS);
-        pool.shutdownNow();
-
-        assertEquals(1, jdbc.queryForObject(
-                "select count(*) from employee_contract where contract_id=? and disabled_at is not null",
-                Integer.class, first.contractId()));
-        long total = jdbc.queryForObject(
-                "select count(*) from employee_contract where user_id=?", Long.class, userId);
-        assertEquals(added ? 2 : 1, total);
-    }
-
     @Test
     @Transactional(propagation = Propagation.NOT_SUPPORTED)
     @DisplayName("并发新增和停用")
     void concurrentCreate() throws Exception {
         UserFact admin = users.create(Role.ADMIN);
         long userId = admin.id();
-        java.util.concurrent.ExecutorService pool = java.util.concurrent.Executors.newFixedThreadPool(2);
-        java.util.concurrent.CountDownLatch start = new java.util.concurrent.CountDownLatch(1);
-        java.util.List<java.util.concurrent.Future<Boolean>> results = new java.util.ArrayList<>();
+        stubUploadsByReceipt();
+
+        ExecutorService pool = Executors.newFixedThreadPool(2);
+        CountDownLatch start = new CountDownLatch(1);
+        List<Future<String>> results = new ArrayList<>();
         for (int i = 0; i < 2; i++) {
             final int index = i;
             results.add(pool.submit(() -> {
-                stubUpload("emp-key-concurrent-" + index);
                 start.await();
                 try {
                     contracts.create(admin, userId, fixed("C" + index, "2026-01-01",
                             "2026-12-31", "r" + index));
-                    return true;
-                } catch (com.pandora.server.services.shared.BusinessException conflict) {
-                    return false;
+                    return "r" + index;
+                } catch (BusinessException conflict) {
+                    assertEquals(409, conflict.status());
+                    return null;
                 }
             }));
         }
         start.countDown();
-        int success = 0;
-        for (var future : results) {
-            if (future.get(30, java.util.concurrent.TimeUnit.SECONDS)) {
-                success++;
+        List<String> winners = new ArrayList<>();
+        for (Future<String> future : results) {
+            String winner = future.get(30, TimeUnit.SECONDS);
+            if (winner != null) {
+                winners.add(winner);
             }
         }
         pool.shutdownNow();
-        assertEquals(1, success);
+
+        assertEquals(1, winners.size(), "重叠并发只能有一个成功");
         assertEquals(1, jdbc.queryForObject(
                 "select count(*) from employee_contract where user_id=? and disabled_at is null",
+                Integer.class, userId));
+        String storedKey = jdbc.queryForObject(
+                "select attachment_object_key from employee_contract where user_id=?",
+                String.class, userId);
+        assertEquals("emp-key-" + winners.get(0), storedKey,
+                "成功请求必须使用自己的 receipt/object，不能被另一请求覆盖");
+    }
+
+    @Test
+    @Transactional(propagation = Propagation.NOT_SUPPORTED)
+    @DisplayName("停用先获锁后新增按最新事实放行")
+    void disableLocksBeforeCreate() throws Exception {
+        UserFact admin = users.create(Role.ADMIN);
+        long userId = admin.id();
+        stubUploadsByReceipt();
+        EmployeeContractDtos.Item first = contracts.create(admin, userId,
+                fixed("LOCK-A", "2026-01-01", "2026-12-31", "r-lock-a"));
+
+        CountDownLatch disabledInTx = new CountDownLatch(1);
+        CountDownLatch releaseCommit = new CountDownLatch(1);
+        TransactionTemplate tx = new TransactionTemplate(transactionManager);
+        ExecutorService pool = Executors.newFixedThreadPool(2);
+        Future<?> disabling = pool.submit(() -> tx.executeWithoutResult(status -> {
+            contracts.disable(admin, userId, first.contractId());
+            disabledInTx.countDown();
+            try {
+                if (!releaseCommit.await(10, TimeUnit.SECONDS)) {
+                    throw new IllegalStateException("timed out waiting to commit disable");
+                }
+            } catch (InterruptedException ex) {
+                Thread.currentThread().interrupt();
+                throw new IllegalStateException(ex);
+            }
+        }));
+        assertTrue(disabledInTx.await(10, TimeUnit.SECONDS));
+        Future<Boolean> adding = pool.submit(() -> {
+            try {
+                contracts.create(admin, userId, fixed("LOCK-B", "2026-06-01",
+                        "2026-12-31", "r-lock-b"));
+                return true;
+            } catch (BusinessException conflict) {
+                return false;
+            }
+        });
+        Thread.sleep(400);
+        assertFalse(adding.isDone(), "新增必须在停用事务持锁期间等待，而不是抢先写入");
+        releaseCommit.countDown();
+        disabling.get(30, TimeUnit.SECONDS);
+        assertTrue(adding.get(30, TimeUnit.SECONDS), "停用提交后新增应按最新事实成功");
+        pool.shutdownNow();
+
+        assertEquals(1, jdbc.queryForObject(
+                "select count(*) from employee_contract where contract_id=? and disabled_at is not null",
+                Integer.class, first.contractId()));
+        assertEquals(2, jdbc.queryForObject(
+                "select count(*) from employee_contract where user_id=?", Integer.class, userId));
+        assertEquals(1, jdbc.queryForObject(
+                "select count(*) from employee_contract where user_id=? and contract_no='LOCK-B' "
+                        + "and attachment_object_key='emp-key-r-lock-b'",
                 Integer.class, userId));
     }
 
     @Test
-    @DisplayName("提醒只返回本页生效中且 0-30 天")
+    @DisplayName("提醒边界和批量范围")
     void reminders() {
         UserFact admin = users.create(Role.ADMIN);
-        long userId = admin.id();
-        stubUpload("emp-key-remind");
-        LocalDate today = LocalDate.now();
-        contracts.create(admin, userId, new EmployeeContractDtos.CreateRequest(
-                "R1", "FIXED", today.minusDays(10), today.minusDays(10),
-                today.plusDays(30), "r"));
-        EmployeeContractDtos.ReminderResponse response =
-                contracts.reminders(admin, List.of(userId, userId, 0L, -1L));
+        LocalDate today = businessDate.today();
+        stubUploadsByReceipt();
+        record Case(String no, long userId, LocalDate start, LocalDate end, boolean disable) {
+        }
+        List<Case> cases = new ArrayList<>();
+        long[] offsets = {31, 30, 1, 0, -1};
+        for (long offset : offsets) {
+            UserFact user = users.create(Role.EMPLOYEE);
+            LocalDate start = today.minusDays(10);
+            LocalDate end = today.plusDays(offset);
+            contracts.create(admin, user.id(), new EmployeeContractDtos.CreateRequest(
+                    "REM-" + offset, "FIXED", start, start, end, "rem-" + offset));
+            cases.add(new Case("REM-" + offset, user.id(), start, end, false));
+        }
+        UserFact pending = users.create(Role.EMPLOYEE);
+        contracts.create(admin, pending.id(), new EmployeeContractDtos.CreateRequest(
+                "REM-PENDING", "FIXED", today.plusDays(5), today.plusDays(5),
+                today.plusDays(20), "rem-pending"));
+        UserFact disabled = users.create(Role.EMPLOYEE);
+        EmployeeContractDtos.Item disabledContract = contracts.create(admin, disabled.id(),
+                new EmployeeContractDtos.CreateRequest("REM-DISABLED", "FIXED",
+                        today.minusDays(10), today.minusDays(10), today.plusDays(1),
+                        "rem-disabled"));
+        contracts.disable(admin, disabled.id(), disabledContract.contractId());
+        UserFact indefinite = users.create(Role.EMPLOYEE);
+        contracts.create(admin, indefinite.id(), new EmployeeContractDtos.CreateRequest(
+                "REM-INDEFINITE", "INDEFINITE", today.minusDays(10), today.minusDays(10),
+                null, "rem-indefinite"));
+
+        List<Long> ids = new ArrayList<>();
+        for (Case item : cases) {
+            ids.add(item.userId());
+        }
+        ids.add(pending.id());
+        ids.add(disabled.id());
+        ids.add(indefinite.id());
+        ids.add(cases.get(0).userId());
+        ids.add(0L);
+        ids.add(-1L);
+        Mockito.clearInvocations(contractRepository);
+        EmployeeContractDtos.ReminderResponse response = contracts.reminders(admin, ids);
         assertEquals(today, response.asOfDate());
-        assertEquals(1, response.items().size());
-        assertEquals(30, response.items().get(0).daysRemaining());
+        assertEquals(3, response.items().size());
+        assertEquals(30, response.items().stream()
+                .filter(item -> item.userId() == cases.get(1).userId())
+                .findFirst().orElseThrow().daysRemaining());
+        assertEquals(1, response.items().stream()
+                .filter(item -> item.userId() == cases.get(2).userId())
+                .findFirst().orElseThrow().daysRemaining());
+        assertEquals(0, response.items().stream()
+                .filter(item -> item.userId() == cases.get(3).userId())
+                .findFirst().orElseThrow().daysRemaining());
+        assertTrue(response.items().stream().noneMatch(item ->
+                item.userId() == cases.get(0).userId()));
+        assertTrue(response.items().stream().noneMatch(item ->
+                item.userId() == cases.get(4).userId()));
+        verify(contractRepository, times(1))
+                .findByUserIdInAndDisabledAtIsNull(any());
+        assertNull(contracts.reminders(admin, List.of(0L, -1L)).items().stream().findAny()
+                .orElse(null));
     }
 }

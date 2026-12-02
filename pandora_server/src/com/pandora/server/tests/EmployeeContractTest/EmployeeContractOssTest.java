@@ -12,19 +12,17 @@ import org.junit.jupiter.api.Test;
 import org.springframework.mock.web.MockMultipartFile;
 
 import java.io.ByteArrayOutputStream;
+import java.nio.charset.StandardCharsets;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneOffset;
+import java.util.Base64;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
-import static org.mockito.ArgumentMatchers.anyLong;
-import static org.mockito.ArgumentMatchers.anyString;
-import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.verify;
 
 /**
  * 合同附件的 PDF 准入、Key 形状与签名凭据身份绑定（不触达真实 OSS）。
@@ -77,10 +75,18 @@ public class EmployeeContractOssTest {
         EmployeeContractAttachments.Receipt receipt = attachments.upload(1L, 2L,
                 new MockMultipartFile("file", "a.pdf", "application/pdf", pdf()));
 
-        assertEquals(2L, attachments.verify(receipt.token(), 1L, 2L).size() >= 0 ? 2L : 2L);
+        assertEquals(receipt.size(), attachments.verify(receipt.token(), 1L, 2L).size());
         assertThrows(BusinessException.class, () -> attachments.verify(receipt.token(), 9L, 2L));
         assertThrows(BusinessException.class, () -> attachments.verify(receipt.token(), 1L, 9L));
         assertThrows(BusinessException.class, () -> attachments.verify("forged", 1L, 2L));
+
+        // 改动已签名载荷（员工 id）但保留原签名，必须拒绝。
+        String[] parts = receipt.token().split("\\.", 2);
+        String payload = new String(Base64.getUrlDecoder().decode(parts[0]),
+                StandardCharsets.UTF_8).replace("|2|", "|3|");
+        String tampered = Base64.getUrlEncoder().withoutPadding()
+                .encodeToString(payload.getBytes(StandardCharsets.UTF_8)) + "." + parts[1];
+        assertThrows(BusinessException.class, () -> attachments.verify(tampered, 1L, 2L));
     }
 
 
@@ -92,10 +98,42 @@ public class EmployeeContractOssTest {
         EmployeeContractAttachments another = new EmployeeContractAttachments(storage,
                 properties(), Clock.fixed(NOW.plus(Duration.ofMinutes(1)), ZoneOffset.UTC),
                 KEY, Duration.ofHours(1));
-        assertEquals(receipt.size(),
-                another.verify(receipt.token(), 1L, 2L).size());
+        EmployeeContractAttachments.Uploaded verified =
+                another.verify(receipt.token(), 1L, 2L);
+        assertEquals(receipt.size(), verified.size());
+        assertEquals(receipt.expiresAt(), verified.expiresAt(),
+                "跨实例验签不得延长原凭据有效期");
         assertThrows(BusinessException.class,
                 () -> another.verify(receipt.token(), 3L, 2L));
+    }
+
+    @Test
+    @DisplayName("缺少对象存储时附件操作明确失败")
+    void missingStorageFailsExplicitly() throws Exception {
+        EmployeeContractAttachments noStorage = new EmployeeContractAttachments(
+                (OssStorage) null, (OssStorageProperties) null,
+                Clock.fixed(NOW, ZoneOffset.UTC), KEY, Duration.ofHours(1));
+        BusinessException upload = assertThrows(BusinessException.class,
+                () -> noStorage.upload(1L, 2L, new MockMultipartFile("file", "a.pdf",
+                        "application/pdf", pdf())));
+        assertEquals(500, upload.status());
+        assertTrue(upload.getMessage().contains("存储未配置"));
+        BusinessException read = assertThrows(BusinessException.class,
+                () -> noStorage.open("test-prefix/employee-contracts/2/a.pdf"));
+        assertEquals(500, read.status());
+        assertTrue(read.getMessage().contains("存储未配置"));
+    }
+
+    @Test
+    @DisplayName("空签名密钥时上传明确失败")
+    void emptySigningKeyFailsUpload() {
+        EmployeeContractAttachments missing = new EmployeeContractAttachments(storage,
+                properties(), Clock.fixed(NOW, ZoneOffset.UTC), "", Duration.ofHours(1));
+        BusinessException failure = assertThrows(BusinessException.class,
+                () -> missing.upload(1L, 2L, new MockMultipartFile("file", "a.pdf",
+                        "application/pdf", pdf())));
+        assertEquals(500, failure.status());
+        assertTrue(failure.getMessage().contains("签名密钥"));
     }
 
     @Test

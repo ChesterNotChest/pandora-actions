@@ -1,3 +1,6 @@
+import 'dart:async';
+import 'dart:convert';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:pandora_actions/admin/features/api/admin_api_context.dart';
@@ -221,6 +224,34 @@ void main() {
       ),
     );
     expect(backend.requests.length, 1, reason: '缺凭据不发创建请求');
+  });
+
+  test('生成客户端上传捕获真实 MultipartRequest 的文件 part 与字节', () async {
+    final client = _MultipartCapturingClient();
+    final adapter = BackendEmployeeContractRepository(
+      AdminApiContext(api: TestAdminApi(httpClient: client)),
+    );
+    const bytes = <int>[0x25, 0x50, 0x44, 0x46, 0x2d, 0x31];
+
+    final receipt = await adapter.uploadAttachment(
+      userId: '1',
+      fileName: 'contract.pdf',
+      bytes: bytes,
+    );
+
+    final request = client.requests.single as http.MultipartRequest;
+    expect(request.method, 'POST');
+    expect(request.url.path, '/api/users/1/employee-contract-uploads');
+    expect(request.headers['Authorization'], 'Bearer test-token');
+    final file = request.files.single;
+    expect(file.field, 'file');
+    expect(file.filename, 'contract.pdf');
+    expect(file.contentType.mimeType, 'application/pdf');
+    expect(file.contentType.parameters, isEmpty);
+    expect(file.length, bytes.length);
+    expect(_containsSublist(client.sentBody, bytes), isTrue);
+    expect(receipt.receipt, 'receipt-wire');
+    expect(receipt.fileName, 'contract.pdf');
   });
 
   test('上传走 multipart 端点并携带授权', () async {
@@ -568,6 +599,60 @@ void main() {
           r.url.path == '/api/users/1/employee-contract-uploads',
     );
     expect(uploadRequest.headers['authorization'], 'Bearer test-token');
+    expect(uploadRequest.body, contains('name="file"'));
     expect(uploadRequest.body, contains('filename="contract.pdf"'));
   });
+}
+
+/// 在最终 wire 层记录 BaseRequest，并真实 finalize multipart 请求体。
+///
+/// 这比 MockClient 只看到已合并的普通 Request 更早一步，可断言
+/// `MultipartFile.field/filename/contentType` 与实际发出的 PDF 字节。
+class _MultipartCapturingClient extends http.BaseClient {
+  final List<http.BaseRequest> requests = <http.BaseRequest>[];
+  final List<int> sentBody = <int>[];
+
+  @override
+  Future<http.StreamedResponse> send(http.BaseRequest request) async {
+    requests.add(request);
+    sentBody.addAll(await request.finalize().toBytes());
+    final response = http.Response(
+      jsonEncode(<String, dynamic>{
+        'success': true,
+        'data': <String, dynamic>{
+          'uploadReceipt': 'receipt-wire',
+          'fileName': 'contract.pdf',
+          'size': 6,
+          'expiresAt': DateTime.now()
+              .add(const Duration(hours: 1))
+              .toIso8601String(),
+        },
+        'error': null,
+      }),
+      200,
+      headers: <String, String>{
+        'content-type': 'application/json; charset=utf-8',
+      },
+    );
+    return http.StreamedResponse(
+      Stream<List<int>>.value(response.bodyBytes),
+      response.statusCode,
+      headers: response.headers,
+      request: request,
+    );
+  }
+}
+
+bool _containsSublist(List<int> haystack, List<int> needle) {
+  for (int start = 0; start + needle.length <= haystack.length; start++) {
+    bool equal = true;
+    for (int offset = 0; offset < needle.length; offset++) {
+      if (haystack[start + offset] != needle[offset]) {
+        equal = false;
+        break;
+      }
+    }
+    if (equal) return true;
+  }
+  return false;
 }

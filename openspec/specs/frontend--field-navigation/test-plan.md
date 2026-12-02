@@ -149,3 +149,11 @@ Spec: [spec.md](spec.md)
   - [X] pandora_actions/test/field/home/home_review_entry_test.dart::通知来源深链目标不匹配不能降级为普通详情
 - Assertion scope: 通知来源目标不匹配时不读目标详情，不回退普通入口。
 - Coverage note: 通知来源目标不匹配只覆盖任务 id；commentId 不匹配及日志来源目标不匹配仍未覆盖，有效日志来源定位由 `frontend--field-notification` 的评论定位用例覆盖。
+
+### Requirement: 客户路由保留来源上下文
+
+#### Scenario: 任务来源返回原位
+
+- Test/check:
+  - [X] pandora_actions/test/field/customers/customer_navigation_test.dart::customer detail returns to the same directory search or task
+- Assertion scope: 从任务详情进入客户并返回同一任务原位置；无来源深链被安全拒绝，不能借来源参数取得全量客户列表资格。

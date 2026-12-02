@@ -515,3 +515,11 @@ Spec: [spec.md](spec.md)
   - [X] pandora_actions/test/core/auth/auth_session_controller_test.dart::网络故障时结论为不确定：不得当作已登出
   - [X] pandora_actions/test/core/auth/auth_session_controller_test.dart::网络或契约失败不会把用户登出
 - Assertion scope: 网络、超时或契约失败时保留本机登录态并如实提示失败，不擅自清除凭据或宣称已退出，后续请求可重试。
+
+### Requirement: 我的页提供客户列表入口
+
+#### Scenario: 客户入口与五栏保持
+
+- Test/check:
+  - [X] pandora_actions/test/field/customers/customer_navigation_test.dart::客户入口与五栏保持
+- Assertion scope: 任一已登录在职用户从我的点击客户进入同一客户列表路由，由服务端决定可见集合；原五栏顺序和状态保留，不显示客户数、会员数等未授权摘要。

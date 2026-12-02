@@ -2,6 +2,11 @@ package com.pandora.server.tests.EmployeeContractTest;
 
 import com.pandora.server.requests.EmployeeContractDtos;
 import com.pandora.server.schema.Role;
+import com.pandora.server.services.EmployeeContractModule.EmployeeContractAttachments;
+import com.pandora.server.services.EmployeeContractModule.EmployeeContractStatus;
+import com.pandora.server.services.RolePermissionModule.PermissionEvaluator.UserFact;
+import com.pandora.server.services.shared.oss.OssStorage;
+import com.pandora.server.services.shared.oss.OssStorageProperties;
 import com.pandora.server.tests.shared.ModuleTestConfiguration;
 import org.apache.pdfbox.pdmodel.PDDocument;
 import org.apache.pdfbox.pdmodel.PDPage;
@@ -22,31 +27,48 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
 import java.io.ByteArrayOutputStream;
+import java.net.URLDecoder;
+import java.nio.charset.StandardCharsets;
+import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
 import java.time.LocalDate;
+import java.time.ZoneOffset;
+import java.util.EnumMap;
+import java.util.Map;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.asyncDispatch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.request;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /**
- * 劳动合同 HTTP：管理员专属、上传准入、提交、受控下载与提醒。
+ * 劳动合同 HTTP：管理员专属、真实上传凭据、异步附件下载与提醒。
  *
- * <p>JSON 断言重点是不泄露对象 Key、上传凭据或签名信息；下载必须是 PDF 且
- * 文件名由合同编号派生。
+ * <p>下载控制器返回 {@link org.springframework.web.servlet.mvc.method.annotation.StreamingResponseBody}，
+ * 必须先等 {@code asyncStarted} 再 {@code asyncDispatch}，并比较本次上传的原字节，
+ * 不能重新生成 PDF 当预期。测试对象存储只存在于测试装配，不使用本地生产回退。
  */
-@SpringBootTest
+@SpringBootTest(properties = {
+        "pandora.employee-contract.upload-signing-key="
+                + EmployeeContractHttpTest.SIGNING_KEY
+})
 @ActiveProfiles("test")
 @AutoConfigureMockMvc
 @EnabledIfEnvironmentVariable(named = "PANDORA_MYSQL_TEST", matches = "true")
 @Transactional
-@Import(ModuleTestConfiguration.class)
+@Import({ModuleTestConfiguration.class, EmployeeContractTestOss.Configuration.class})
 public class EmployeeContractHttpTest {
+
+    static final String SIGNING_KEY = "0123456789abcdef0123456789abcdef";
 
     @Autowired
     MockMvc mvc;
@@ -54,90 +76,352 @@ public class EmployeeContractHttpTest {
     ObjectMapper json;
     @Autowired
     ModuleTestConfiguration.TestUsers users;
+    @Autowired
+    OssStorage storage;
+    @Autowired
+    OssStorageProperties ossProperties;
 
-    private static byte[] pdf() throws Exception {
+    private static byte[] pdf(int pages) throws Exception {
         try (PDDocument document = new PDDocument()) {
-            document.addPage(new PDPage());
+            for (int i = 0; i < pages; i++) {
+                document.addPage(new PDPage());
+            }
             ByteArrayOutputStream out = new ByteArrayOutputStream();
             document.save(out);
             return out.toByteArray();
         }
     }
 
-    @Test
-    @DisplayName("上传准入与提交前提")
-    void uploadAndCreate() throws Exception {
-        var admin = users.create(Role.ADMIN);
-        String token = users.authorization(admin);
-
-        MvcResult uploaded = mvc.perform(multipart("/api/users/%d/employee-contract-uploads"
-                        .formatted(admin.id()))
-                        .file(new MockMultipartFile("file", "c.pdf", "application/pdf", pdf()))
+    private String upload(long userId, String token, byte[] content, String fileName)
+            throws Exception {
+        MvcResult result = mvc.perform(multipart("/api/users/%d/employee-contract-uploads"
+                        .formatted(userId))
+                        .file(new MockMultipartFile("file", fileName, "application/pdf", content))
                         .header("Authorization", token))
                 .andExpect(status().isOk())
                 .andReturn();
-        JsonNode upload = json.readTree(uploaded.getResponse().getContentAsString()).path("data");
-        String receipt = upload.path("uploadReceipt").asText();
-        assertFalse(receipt.isEmpty());
+        JsonNode data = json.readTree(result.getResponse().getContentAsString()).path("data");
+        String receipt = data.path("uploadReceipt").asText();
+        assertFalse(receipt.isBlank());
+        assertEquals(content.length, data.path("size").asLong());
+        return receipt;
+    }
 
+    private JsonNode create(long userId, String token, String contractNo, String termType,
+                            LocalDate signedOn, LocalDate startsOn, LocalDate endsOn,
+                            String receipt) throws Exception {
         String body = json.writeValueAsString(new EmployeeContractDtos.CreateRequest(
-                "HT/2026:001", "FIXED", LocalDate.of(2026, 1, 1),
-                LocalDate.of(2026, 1, 1), LocalDate.of(2026, 12, 31), receipt));
-        MvcResult created = mvc.perform(post("/api/users/%d/employee-contracts".formatted(admin.id()))
+                contractNo, termType, signedOn, startsOn, endsOn, receipt));
+        MvcResult result = mvc.perform(post("/api/users/%d/employee-contracts".formatted(userId))
                         .header("Authorization", token)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(body))
                 .andExpect(status().isOk())
                 .andReturn();
-        JsonNode item = json.readTree(created.getResponse().getContentAsString()).path("data");
-        long contractId = item.path("contractId").asLong();
-        assertEquals("HT_2026_001.pdf", item.path("attachmentName").asText());
-        assertFalse(created.getResponse().getContentAsString().contains("objectKey"));
-        assertFalse(created.getResponse().getContentAsString().contains(receipt));
-
-        MvcResult downloaded = mvc.perform(get("/api/users/%d/employee-contracts/%d/attachment"
-                        .formatted(admin.id(), contractId))
-                        .header("Authorization", token))
-                .andExpect(status().isOk())
-                .andExpect(header().string("Content-Disposition",
-                        org.hamcrest.Matchers.containsString("HT_2026_001.pdf")))
-                .andReturn();
-        assertArrayEquals(pdf(), downloaded.getResponse().getContentAsByteArray());
+        String raw = result.getResponse().getContentAsString();
+        assertFalse(raw.contains("objectKey"));
+        assertFalse(raw.contains(receipt));
+        assertFalse(raw.contains("uploadReceipt"));
+        return json.readTree(raw).path("data");
     }
 
+    private MvcResult download(long userId, String token, long contractId) throws Exception {
+        MvcResult started = mvc.perform(get("/api/users/%d/employee-contracts/%d/attachment"
+                        .formatted(userId, contractId))
+                        .header("Authorization", token))
+                .andExpect(request().asyncStarted())
+                .andReturn();
+        return mvc.perform(asyncDispatch(started))
+                .andExpect(status().isOk())
+                .andExpect(content().contentType(MediaType.APPLICATION_PDF))
+                .andReturn();
+    }
+
+    private static String encodedFileName(String headerValue) {
+        int marker = headerValue.indexOf("filename*=UTF-8''");
+        if (marker < 0) {
+            throw new AssertionError("Content-Disposition lacks UTF-8 filename: " + headerValue);
+        }
+        String value = headerValue.substring(marker + "filename*=UTF-8''".length());
+        int end = value.indexOf(';');
+        if (end >= 0) {
+            value = value.substring(0, end);
+        }
+        return URLDecoder.decode(value, StandardCharsets.UTF_8);
+    }
+
+    @Test
+    @DisplayName("上传准入与提交前提")
+    void uploadAndCreate() throws Exception {
+        var admin = users.create(Role.ADMIN);
+        var otherAdmin = users.create(Role.ADMIN);
+        var employee = users.create(Role.EMPLOYEE);
+        String token = users.authorization(admin);
+        String otherToken = users.authorization(otherAdmin);
+
+        byte[] valid = pdf(1);
+        mvc.perform(multipart("/api/users/%d/employee-contract-uploads".formatted(admin.id()))
+                        .file(new MockMultipartFile("file", "fake.pdf", "application/pdf",
+                                "not a pdf".getBytes(StandardCharsets.UTF_8)))
+                        .header("Authorization", token))
+                .andExpect(status().isBadRequest());
+        mvc.perform(multipart("/api/users/%d/employee-contract-uploads".formatted(admin.id()))
+                        .header("Authorization", token))
+                .andExpect(status().isBadRequest());
+
+        String receipt = upload(admin.id(), token, valid, "original-name.pdf");
+        String body = json.writeValueAsString(new EmployeeContractDtos.CreateRequest(
+                "HT/2026:001", "FIXED", LocalDate.of(2026, 1, 1),
+                LocalDate.of(2026, 1, 1), LocalDate.of(2026, 12, 31), receipt));
+        mvc.perform(post("/api/users/%d/employee-contracts".formatted(admin.id()))
+                        .header("Authorization", token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(body))
+                .andExpect(status().isOk());
+
+        // 过期凭据：同一持久密钥、同一对象存储，但签发时钟已超过有效期。
+        EmployeeContractAttachments expiredSigner = new EmployeeContractAttachments(storage,
+                ossProperties, Clock.fixed(Instant.parse("2026-01-01T00:00:00Z"), ZoneOffset.UTC),
+                SIGNING_KEY, Duration.ofHours(1));
+        EmployeeContractAttachments.Receipt expired = expiredSigner.upload(admin.id(), admin.id(),
+                new MockMultipartFile("file", "expired.pdf", "application/pdf", pdf(1)));
+        mvc.perform(post("/api/users/%d/employee-contracts".formatted(admin.id()))
+                        .header("Authorization", token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(json.writeValueAsString(new EmployeeContractDtos.CreateRequest(
+                                "EXPIRED", "FIXED", LocalDate.of(2030, 1, 1),
+                                LocalDate.of(2030, 1, 1), LocalDate.of(2030, 12, 31),
+                                expired.token()))))
+                .andExpect(status().isBadRequest());
+
+        // 换操作者、换员工或任意对象字段都不能绕过签名绑定。
+        mvc.perform(post("/api/users/%d/employee-contracts".formatted(admin.id()))
+                        .header("Authorization", otherToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(json.writeValueAsString(new EmployeeContractDtos.CreateRequest(
+                                "OTHER-ACTOR", "FIXED", LocalDate.of(2031, 1, 1),
+                                LocalDate.of(2031, 1, 1), LocalDate.of(2031, 12, 31), receipt))))
+                .andExpect(status().isBadRequest());
+        mvc.perform(post("/api/users/%d/employee-contracts".formatted(employee.id()))
+                        .header("Authorization", token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(json.writeValueAsString(new EmployeeContractDtos.CreateRequest(
+                                "OTHER-TARGET", "FIXED", LocalDate.of(2031, 1, 1),
+                                LocalDate.of(2031, 1, 1), LocalDate.of(2031, 12, 31), receipt))))
+                .andExpect(status().isBadRequest());
+        // 任意客户端对象字段不参与入库；契约只接受签名凭据内的对象。
+        String freshReceipt = upload(admin.id(), token, pdf(1), "arbitrary.pdf");
+        mvc.perform(post("/api/users/%d/employee-contracts".formatted(admin.id()))
+                        .header("Authorization", token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"contractNo":"ARBITRARY","termType":"FIXED",
+                                 "signedOn":"2031-01-01","startsOn":"2031-01-01",
+                                 "endsOn":"2031-12-31","uploadReceipt":"%s",
+                                 "attachmentObjectKey":"contract-test/employee-contracts/1/x.pdf"}
+                                """.formatted(freshReceipt)))
+                .andExpect(status().isOk());
+        assertEquals(2, json.readTree(mvc.perform(get("/api/users/%d/employee-contracts"
+                                .formatted(admin.id()))
+                        .header("Authorization", token))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString())
+                .path("data").path("total").asInt());
+    }
+
+    @Test
+    @DisplayName("历史下载命名与内容")
+    void historicalDownloadNameAndBytes() throws Exception {
+        var admin = users.create(Role.ADMIN);
+        String token = users.authorization(admin);
+
+        byte[] firstBytes = pdf(1);
+        byte[] secondBytes = pdf(2);
+        assertFalse(java.util.Arrays.equals(firstBytes, secondBytes));
+        String firstNo = "HT/2026:001";
+        String secondNo = "合同/续签:002";
+        String firstReceipt = upload(admin.id(), token, firstBytes, "temp-one.pdf");
+        JsonNode first = create(admin.id(), token, firstNo, "FIXED",
+                LocalDate.of(2025, 1, 1), LocalDate.of(2025, 1, 1),
+                LocalDate.of(2025, 12, 31), firstReceipt);
+        String secondReceipt = upload(admin.id(), token, secondBytes, "temp-two.pdf");
+        JsonNode second = create(admin.id(), token, secondNo, "FIXED",
+                LocalDate.of(2026, 1, 1), LocalDate.of(2026, 1, 1),
+                LocalDate.of(2026, 12, 31), secondReceipt);
+
+        String firstName = EmployeeContractStatus.safePdfFileName(firstNo);
+        String secondName = EmployeeContractStatus.safePdfFileName(secondNo);
+        assertEquals(firstName, first.path("attachmentName").asText());
+        assertEquals(secondName, second.path("attachmentName").asText());
+
+        MvcResult secondDownload = download(admin.id(), token, second.path("contractId").asLong());
+        String secondHeader = secondDownload.getResponse().getHeader("Content-Disposition");
+        assertTrue(secondHeader.contains("filename*=UTF-8''"), secondHeader);
+        assertEquals(secondName, encodedFileName(secondHeader));
+        assertFalse(secondHeader.contains("\r"));
+        assertFalse(secondHeader.contains("\n"));
+        assertTrue(secondDownload.getResponse().getHeader("Cache-Control").contains("no-store"));
+        assertArrayEquals(secondBytes,
+                secondDownload.getResponse().getContentAsByteArray());
+
+        MvcResult firstDownload = download(admin.id(), token, first.path("contractId").asLong());
+        assertEquals(firstName, encodedFileName(
+                firstDownload.getResponse().getHeader("Content-Disposition")));
+        assertArrayEquals(firstBytes, firstDownload.getResponse().getContentAsByteArray());
+
+        // 刷新列表后名称仍由服务端合同编号派生，不使用上传临时文件名。
+        MvcResult page = mvc.perform(get("/api/users/%d/employee-contracts".formatted(admin.id()))
+                        .header("Authorization", token))
+                .andExpect(status().isOk())
+                .andReturn();
+        String pageBody = page.getResponse().getContentAsString();
+        assertTrue(pageBody.contains(secondName));
+        assertFalse(pageBody.contains("temp-two.pdf"));
+        assertFalse(pageBody.contains("temp-one.pdf"));
+        assertFalse(pageBody.contains("objectKey"));
+    }
 
     @Test
     @DisplayName("劳动合同五职位矩阵")
     void roleMatrix() throws Exception {
+        var admin = users.create(Role.ADMIN);
+        String adminToken = users.authorization(admin);
+        Map<Role, UserFact> roleUsers = new EnumMap<>(Role.class);
+        Map<Role, Long> contractIds = new EnumMap<>(Role.class);
+
+        // 管理员为每个职位建立一份合同；非管理员仍不得通过任何入口读取或操作。
         for (Role role : Role.values()) {
-            var user = users.create(role);
+            var user = role == Role.ADMIN ? admin : users.create(role);
+            roleUsers.put(role, user);
+            String receipt = upload(user.id(), adminToken, pdf(1), role + ".pdf");
+            JsonNode created = create(user.id(), adminToken, "ROLE-" + role, "FIXED",
+                    LocalDate.of(2030, 1, 1), LocalDate.of(2030, 1, 1),
+                    LocalDate.of(2030, 12, 31), receipt);
+            contractIds.put(role, created.path("contractId").asLong());
+        }
+
+        var outsider = users.create(Role.EMPLOYEE);
+        String outsiderToken = users.authorization(outsider);
+        for (Role role : Role.values()) {
+            var user = roleUsers.get(role);
             String token = users.authorization(user);
-            var result = mvc.perform(get("/api/users/%d/employee-contracts".formatted(user.id()))
-                    .header("Authorization", token));
-            if (role == Role.ADMIN) {
-                result.andExpect(status().isOk());
+            long contractId = contractIds.get(role);
+            boolean isAdmin = role == Role.ADMIN;
+            String contractNo = "ROLE-" + role;
+
+            int expected = isAdmin ? 200 : 403;
+            mvc.perform(get("/api/users/%d/employee-contracts".formatted(user.id()))
+                            .header("Authorization", token))
+                    .andExpect(status().is(expected));
+            MvcResult detail = mvc.perform(get("/api/users/%d/employee-contracts/%d"
+                            .formatted(user.id(), contractId))
+                            .header("Authorization", token))
+                    .andExpect(status().is(expected))
+                    .andReturn();
+            if (!isAdmin) {
+                String body = detail.getResponse().getContentAsString();
+                assertFalse(body.contains(contractNo));
+                assertFalse(body.contains("ROLE-"));
+                assertFalse(body.contains("attachment"));
+            }
+            mvc.perform(multipart("/api/users/%d/employee-contract-uploads"
+                            .formatted(user.id()))
+                            .file(new MockMultipartFile("file", "role.pdf", "application/pdf",
+                                    pdf(1)))
+                            .header("Authorization", token))
+                    .andExpect(status().is(expected));
+            mvc.perform(post("/api/users/%d/employee-contracts/%d/disable"
+                            .formatted(user.id(), contractId))
+                            .header("Authorization", token))
+                    .andExpect(status().is(expected));
+            mvc.perform(post("/api/employee-contracts/expiry-reminders/query")
+                            .header("Authorization", token)
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content("{\"userIds\":[%d]}".formatted(user.id())))
+                    .andExpect(status().is(expected));
+
+            if (isAdmin) {
+                String receipt = upload(user.id(), token, pdf(1), "role-create.pdf");
+                create(user.id(), token, "ROLE-" + role + "-NEW", "FIXED",
+                        LocalDate.of(2031, 1, 1), LocalDate.of(2031, 1, 1),
+                        LocalDate.of(2031, 12, 31), receipt);
+                MvcResult download = download(user.id(), token, contractId);
+                assertTrue(download.getResponse().getContentAsByteArray().length > 0);
             } else {
-                result.andExpect(status().isForbidden());
+                mvc.perform(post("/api/users/%d/employee-contracts".formatted(user.id()))
+                                .header("Authorization", token)
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content(json.writeValueAsString(
+                                        new EmployeeContractDtos.CreateRequest(
+                                                "ROLE-" + role + "-DENIED", "FIXED",
+                                                LocalDate.of(2031, 1, 1),
+                                                LocalDate.of(2031, 1, 1),
+                                                LocalDate.of(2031, 12, 31),
+                                                "forbidden-receipt"))))
+                        .andExpect(status().isForbidden());
+                mvc.perform(get("/api/users/%d/employee-contracts/%d/attachment"
+                                .formatted(user.id(), contractId))
+                                .header("Authorization", token))
+                        .andExpect(status().isForbidden());
+                // 本人合同、创始人客户能力、其他员工都不得扩大 ectr。
+                mvc.perform(get("/api/users/%d/employee-contracts/%d/attachment"
+                                .formatted(user.id(), contractId))
+                                .header("Authorization", outsiderToken))
+                        .andExpect(status().isForbidden());
             }
         }
+
+        // 已授权管理员也不能把合同读成另一员工的合同。
+        mvc.perform(get("/api/users/%d/employee-contracts/%d"
+                        .formatted(outsider.id(), contractIds.get(Role.ADMIN)))
+                        .header("Authorization", adminToken))
+                .andExpect(status().isNotFound());
+
+        // 管理员可读取指定员工合同；合同归属核验不因 ectr 管理员资格而放宽。
+        JsonNode adminDetail = json.readTree(mvc.perform(get("/api/users/%d/employee-contracts/%d"
+                                .formatted(admin.id(), contractIds.get(Role.ADMIN)))
+                        .header("Authorization", adminToken))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString())
+                .path("data");
+        assertEquals(contractIds.get(Role.ADMIN).longValue(),
+                adminDetail.path("contractId").asLong());
+        assertEquals("ROLE-ADMIN", adminDetail.path("contractNo").asText());
+        assertTrue(adminDetail.path("downloadPath").asText().startsWith("/api/users/"));
     }
 
     @Test
-    @DisplayName("角色与附件隔离")
+    @DisplayName("非管理员全部入口拒绝且不泄露存在性")
     void nonAdminRejected() throws Exception {
+        var admin = users.create(Role.ADMIN);
         var employee = users.create(Role.EMPLOYEE);
         var founder = users.create(Role.FOUNDER);
-        String employeeToken = users.authorization(employee);
-        String founderToken = users.authorization(founder);
+        String adminToken = users.authorization(admin);
+        String receipt = upload(employee.id(), adminToken, pdf(1), "private.pdf");
+        JsonNode created = create(employee.id(), adminToken, "PRIVATE-001", "FIXED",
+                LocalDate.of(2032, 1, 1), LocalDate.of(2032, 1, 1),
+                LocalDate.of(2032, 12, 31), receipt);
+        long contractId = created.path("contractId").asLong();
 
-        mvc.perform(get("/api/users/%d/employee-contracts".formatted(employee.id()))
-                        .header("Authorization", employeeToken))
-                .andExpect(status().isForbidden());
-        mvc.perform(post("/api/employee-contracts/expiry-reminders/query")
-                        .header("Authorization", founderToken)
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"userIds\":[%d]}".formatted(employee.id())))
-                .andExpect(status().isForbidden());
+        for (String token : new String[]{users.authorization(employee),
+                users.authorization(founder)}) {
+            mvc.perform(get("/api/users/%d/employee-contracts".formatted(employee.id()))
+                            .header("Authorization", token))
+                    .andExpect(status().isForbidden());
+            MvcResult detail = mvc.perform(get("/api/users/%d/employee-contracts/%d"
+                            .formatted(employee.id(), contractId))
+                            .header("Authorization", token))
+                    .andExpect(status().isForbidden())
+                    .andReturn();
+            assertFalse(detail.getResponse().getContentAsString().contains("PRIVATE-001"));
+            mvc.perform(get("/api/users/%d/employee-contracts/%d/attachment"
+                            .formatted(employee.id(), contractId))
+                            .header("Authorization", token))
+                    .andExpect(status().isForbidden());
+            mvc.perform(post("/api/employee-contracts/expiry-reminders/query")
+                            .header("Authorization", token)
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content("{\"userIds\":[%d]}".formatted(employee.id())))
+                    .andExpect(status().isForbidden());
+        }
     }
 
     @Test

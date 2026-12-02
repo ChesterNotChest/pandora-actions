@@ -6,6 +6,7 @@ import com.pandora.server.services.EmployeeContractService;
 import com.pandora.server.services.RolePermissionModule.PermissionEvaluator.UserFact;
 import com.pandora.server.services.PermissionService;
 import com.pandora.server.services.shared.oss.OssStorage;
+import io.swagger.v3.oas.annotations.Operation;
 import org.springframework.http.CacheControl;
 import org.springframework.http.ContentDisposition;
 import org.springframework.http.HttpHeaders;
@@ -47,6 +48,8 @@ public class EmployeeContractController {
     }
 
     @GetMapping("/users/{userId}/employee-contracts")
+    @Operation(operationId = "employeeContractList",
+            summary = "分页读取员工全部劳动合同及全局默认合同")
     public ApiResponse<EmployeeContractDtos.Page> page(
             @RequestHeader(name = AUTHORIZATION_HEADER, required = false) String token,
             @PathVariable long userId,
@@ -57,6 +60,8 @@ public class EmployeeContractController {
     }
 
     @GetMapping("/users/{userId}/employee-contracts/{contractId}")
+    @Operation(operationId = "employeeContractDetail",
+            summary = "按员工和合同标识读取单份合同")
     public ApiResponse<EmployeeContractDtos.Item> detail(
             @RequestHeader(name = AUTHORIZATION_HEADER, required = false) String token,
             @PathVariable long userId,
@@ -67,6 +72,8 @@ public class EmployeeContractController {
 
     @PostMapping(value = "/users/{userId}/employee-contract-uploads",
             consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    @Operation(operationId = "employeeContractUpload",
+            summary = "上传真实 PDF 并取得绑定管理员、员工与对象的提交凭据")
     public ApiResponse<EmployeeContractDtos.UploadReceipt> upload(
             @RequestHeader(name = AUTHORIZATION_HEADER, required = false) String token,
             @PathVariable long userId,
@@ -76,6 +83,8 @@ public class EmployeeContractController {
     }
 
     @PostMapping("/users/{userId}/employee-contracts")
+    @Operation(operationId = "employeeContractCreate",
+            summary = "用本次上传凭据创建合同事实")
     public ApiResponse<EmployeeContractDtos.Item> create(
             @RequestHeader(name = AUTHORIZATION_HEADER, required = false) String token,
             @PathVariable long userId,
@@ -85,6 +94,8 @@ public class EmployeeContractController {
     }
 
     @PostMapping("/users/{userId}/employee-contracts/{contractId}/disable")
+    @Operation(operationId = "employeeContractDisable",
+            summary = "不可逆停用合同并幂等返回首次停用时刻")
     public ApiResponse<EmployeeContractDtos.DisableResult> disable(
             @RequestHeader(name = AUTHORIZATION_HEADER, required = false) String token,
             @PathVariable long userId,
@@ -94,6 +105,8 @@ public class EmployeeContractController {
     }
 
     @GetMapping("/users/{userId}/employee-contracts/{contractId}/attachment")
+    @Operation(operationId = "employeeContractAttachment",
+            summary = "经认证流式下载所选合同的私有 PDF 附件")
     public ResponseEntity<StreamingResponseBody> attachment(
             @RequestHeader(name = AUTHORIZATION_HEADER, required = false) String token,
             @PathVariable long userId,
@@ -116,6 +129,8 @@ public class EmployeeContractController {
     }
 
     @PostMapping("/employee-contracts/expiry-reminders/query")
+    @Operation(operationId = "employeeContractExpiryReminders",
+            summary = "按本页人员批量读取 0-30 天到期提醒")
     public ApiResponse<EmployeeContractDtos.ReminderResponse> reminders(
             @RequestHeader(name = AUTHORIZATION_HEADER, required = false) String token,
             @RequestBody(required = false) EmployeeContractDtos.ReminderQuery query) {

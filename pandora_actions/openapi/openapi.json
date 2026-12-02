@@ -295,6 +295,76 @@
         },
         "type": "object"
       },
+      "ApiResponseEmployeeContractDisableResult": {
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/EmployeeContractDisableResult"
+          },
+          "error": {
+            "$ref": "#/components/schemas/ApiError"
+          },
+          "success": {
+            "type": "boolean"
+          }
+        },
+        "type": "object"
+      },
+      "ApiResponseEmployeeContractItem": {
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/EmployeeContractItem"
+          },
+          "error": {
+            "$ref": "#/components/schemas/ApiError"
+          },
+          "success": {
+            "type": "boolean"
+          }
+        },
+        "type": "object"
+      },
+      "ApiResponseEmployeeContractPage": {
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/EmployeeContractPage"
+          },
+          "error": {
+            "$ref": "#/components/schemas/ApiError"
+          },
+          "success": {
+            "type": "boolean"
+          }
+        },
+        "type": "object"
+      },
+      "ApiResponseEmployeeContractReminderResponse": {
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/EmployeeContractReminderResponse"
+          },
+          "error": {
+            "$ref": "#/components/schemas/ApiError"
+          },
+          "success": {
+            "type": "boolean"
+          }
+        },
+        "type": "object"
+      },
+      "ApiResponseEmployeeContractUpload": {
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/EmployeeContractUpload"
+          },
+          "error": {
+            "$ref": "#/components/schemas/ApiError"
+          },
+          "success": {
+            "type": "boolean"
+          }
+        },
+        "type": "object"
+      },
       "ApiResponseGoalHomeView": {
         "properties": {
           "data": {
@@ -1003,6 +1073,9 @@
               "CUSTOMER_USER_REMOVE",
               "CUSTOMER_TASK_BIND",
               "CUSTOMER_TASK_UNBIND",
+              "EMPLOYEE_CONTRACT_CREATE",
+              "EMPLOYEE_CONTRACT_DISABLE",
+              "EMPLOYEE_CONTRACT_UPLOAD",
               "TASK_CREATE",
               "TASK_UPDATE",
               "TASK_RESPONSIBLE_SUCCESSION",
@@ -1099,7 +1172,8 @@
               "CUSTOMER",
               "MEMBERSHIP",
               "CUSTOMER_MEMBERSHIP",
-              "CUSTOMER_USER"
+              "CUSTOMER_USER",
+              "EMPLOYEE_CONTRACT"
             ],
             "type": "string"
           }
@@ -2009,6 +2083,202 @@
             "type": "integer"
           },
           "username": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "EmployeeContractCreateRequest": {
+        "properties": {
+          "contractNo": {
+            "maxLength": 64,
+            "type": "string"
+          },
+          "endsOn": {
+            "description": "INDEFINITE 必须为空；FIXED 必须不早于 startsOn",
+            "format": "date",
+            "type": "string"
+          },
+          "signedOn": {
+            "format": "date",
+            "type": "string"
+          },
+          "startsOn": {
+            "format": "date",
+            "type": "string"
+          },
+          "termType": {
+            "description": "FIXED 或 INDEFINITE",
+            "type": "string"
+          },
+          "uploadReceipt": {
+            "description": "本员工本次上传返回的签名凭据",
+            "type": "string"
+          }
+        },
+        "required": [
+          "contractNo",
+          "signedOn",
+          "startsOn",
+          "termType",
+          "uploadReceipt"
+        ],
+        "type": "object"
+      },
+      "EmployeeContractDisableResult": {
+        "properties": {
+          "contractId": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "disabledAt": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "EmployeeContractItem": {
+        "properties": {
+          "attachmentName": {
+            "type": "string"
+          },
+          "contractId": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "contractNo": {
+            "type": "string"
+          },
+          "daysRemaining": {
+            "description": "仅在生效中且 0–30 天内非空",
+            "format": "int32",
+            "type": "integer"
+          },
+          "disabledAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "downloadPath": {
+            "type": "string"
+          },
+          "endsOn": {
+            "format": "date",
+            "type": "string"
+          },
+          "signedOn": {
+            "format": "date",
+            "type": "string"
+          },
+          "startsOn": {
+            "format": "date",
+            "type": "string"
+          },
+          "status": {
+            "description": "DISABLED / PENDING / ACTIVE / EXPIRED",
+            "type": "string"
+          },
+          "termType": {
+            "type": "string"
+          },
+          "userId": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "EmployeeContractPage": {
+        "properties": {
+          "asOfDate": {
+            "format": "date",
+            "type": "string"
+          },
+          "defaultContractId": {
+            "description": "全局默认合同；不受当前页限制",
+            "format": "int64",
+            "type": "integer"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/EmployeeContractItem"
+            },
+            "type": "array"
+          },
+          "page": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "size": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "total": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "EmployeeContractReminderItem": {
+        "properties": {
+          "contractId": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "daysRemaining": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "userId": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "EmployeeContractReminderQuery": {
+        "properties": {
+          "userIds": {
+            "description": "本页至多 100 个正整数用户 id；重复值去重",
+            "items": {
+              "format": "int64",
+              "type": "integer"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "EmployeeContractReminderResponse": {
+        "properties": {
+          "asOfDate": {
+            "format": "date",
+            "type": "string"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/EmployeeContractReminderItem"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "EmployeeContractUpload": {
+        "properties": {
+          "expiresAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "fileName": {
+            "type": "string"
+          },
+          "size": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "uploadReceipt": {
             "type": "string"
           }
         },
@@ -3253,6 +3523,7 @@
         },
         "type": "object"
       },
+      "StreamingResponseBody": {},
       "Summary": {
         "properties": {
           "avatarUrl": {
@@ -6252,6 +6523,46 @@
         "summary": "任命部门负责人",
         "tags": [
           "organization-personnel-controller"
+        ]
+      }
+    },
+    "/api/employee-contracts/expiry-reminders/query": {
+      "post": {
+        "operationId": "employeeContractExpiryReminders",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Authorization",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EmployeeContractReminderQuery"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseEmployeeContractReminderResponse"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "按本页人员批量读取 0-30 天到期提醒",
+        "tags": [
+          "employee-contract-controller"
         ]
       }
     },
@@ -9921,6 +10232,319 @@
         },
         "tags": [
           "user-controller"
+        ]
+      }
+    },
+    "/api/users/{userId}/employee-contract-uploads": {
+      "post": {
+        "operationId": "employeeContractUpload",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Authorization",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "userId",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "properties": {
+                  "file": {
+                    "format": "binary",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "file"
+                ],
+                "type": "object"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseEmployeeContractUpload"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "上传真实 PDF 并取得绑定管理员、员工与对象的提交凭据",
+        "tags": [
+          "employee-contract-controller"
+        ]
+      }
+    },
+    "/api/users/{userId}/employee-contracts": {
+      "get": {
+        "operationId": "employeeContractList",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Authorization",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "userId",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "format": "int32",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "size",
+            "required": false,
+            "schema": {
+              "default": 20,
+              "format": "int32",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseEmployeeContractPage"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "分页读取员工全部劳动合同及全局默认合同",
+        "tags": [
+          "employee-contract-controller"
+        ]
+      },
+      "post": {
+        "operationId": "employeeContractCreate",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Authorization",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "userId",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EmployeeContractCreateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseEmployeeContractItem"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "用本次上传凭据创建合同事实",
+        "tags": [
+          "employee-contract-controller"
+        ]
+      }
+    },
+    "/api/users/{userId}/employee-contracts/{contractId}": {
+      "get": {
+        "operationId": "employeeContractDetail",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Authorization",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "userId",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "path",
+            "name": "contractId",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseEmployeeContractItem"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "按员工和合同标识读取单份合同",
+        "tags": [
+          "employee-contract-controller"
+        ]
+      }
+    },
+    "/api/users/{userId}/employee-contracts/{contractId}/attachment": {
+      "get": {
+        "operationId": "employeeContractAttachment",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Authorization",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "userId",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "path",
+            "name": "contractId",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StreamingResponseBody"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "经认证流式下载所选合同的私有 PDF 附件",
+        "tags": [
+          "employee-contract-controller"
+        ]
+      }
+    },
+    "/api/users/{userId}/employee-contracts/{contractId}/disable": {
+      "post": {
+        "operationId": "employeeContractDisable",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Authorization",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "userId",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "path",
+            "name": "contractId",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseEmployeeContractDisableResult"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "不可逆停用合同并幂等返回首次停用时刻",
+        "tags": [
+          "employee-contract-controller"
         ]
       }
     },

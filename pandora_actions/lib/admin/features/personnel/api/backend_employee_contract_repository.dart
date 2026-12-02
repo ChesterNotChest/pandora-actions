@@ -1,19 +1,19 @@
-import 'package:chopper/chopper.dart';
+import 'package:flutter/foundation.dart' show Uint8List;
 import 'package:http/http.dart' as http;
 
+import '../../../../core/api/generated/openapi.swagger.dart' as generated;
 import '../../../../core/errors/app_failure.dart';
 import '../../api/admin_api.dart';
 import '../../api/admin_api_context.dart';
-import '../../api/admin_contract_api.dart';
 import '../employee_contract_models.dart';
 import '../employee_contract_repository.dart';
 
-/// 劳动合同的适配器：按 A 的 `feat/contract-a-backend` 实际契约消费响应。
+/// 劳动合同的适配器：消费 A 的正式生成客户端，只有受控附件走原始字节通道。
 ///
-/// 列表/详情/创建/停用/上传/提醒走共享 `AdminApi` 的 JSON envelope 边界；
-/// 附件端点直接返回 `application/pdf` 原始字节，经共享层 [AdminApi.fetchBinary]
-/// 读取，复用同一认证、超时与失败映射，不走 JSON 拆包。下载路径优先使用 A 在
-/// 合同 Item 中下发的 `downloadPath`，缺失时按 A 契约路径回退，不拼 OSS 地址。
+/// 列表/详情/上传/创建/停用/提醒六组 JSON 响应端点全部由
+/// `openapi.swagger.chopper.dart` 的生成方法发出，请求体也使用生成 DTO；
+/// attachment 是 `application/pdf` 流，继续复用共享 [AdminApi.fetchBinary]，
+/// 不在客户端拼 OSS 地址或签名 URL。
 class BackendEmployeeContractRepository implements EmployeeContractRepository {
   BackendEmployeeContractRepository(this._context);
 
@@ -28,10 +28,13 @@ class BackendEmployeeContractRepository implements EmployeeContractRepository {
     if (page < 0 || size < 1 || size > 100) {
       throw AppFailure.validation('合同分页参数不合法。');
     }
-    final data = await _request(
-      'GET',
-      '/api/users/${_id(userId)}/employee-contracts',
-      parameters: <String, dynamic>{'page': page, 'size': size},
+    final data = await _context.api.invoke(
+      (client, authorization) => client.apiUsersUserIdEmployeeContractsGet(
+        authorization: authorization,
+        userId: _id(userId),
+        page: page,
+        size: size,
+      ),
     );
     return EmployeeContractPage.fromJson(asJsonMap(data));
   }
@@ -41,9 +44,13 @@ class BackendEmployeeContractRepository implements EmployeeContractRepository {
     required String userId,
     required String contractId,
   }) async {
-    final data = await _request(
-      'GET',
-      '/api/users/${_id(userId)}/employee-contracts/${_id(contractId)}',
+    final data = await _context.api.invoke(
+      (client, authorization) =>
+          client.apiUsersUserIdEmployeeContractsContractIdGet(
+            authorization: authorization,
+            userId: _id(userId),
+            contractId: _id(contractId),
+          ),
     );
     return EmployeeContract.fromJson(asJsonMap(data));
   }
@@ -57,30 +64,21 @@ class BackendEmployeeContractRepository implements EmployeeContractRepository {
     if (bytes.isEmpty) {
       throw AppFailure.validation('请选择 PDF 文件。');
     }
-    // A 以 `@RequestPart("file") MultipartFile` 接收：文件 part 必须携带原始
-    // 文件名与 PDF 类型，不能发无名 part。
     final data = await _context.api.invoke(
-      (client, authorization) => client.client.send<dynamic, dynamic>(
-        Request(
-          'POST',
-          Uri.parse('/api/users/${_id(userId)}/employee-contract-uploads'),
-          client.client.baseUrl,
-          parts: <PartValue>[
-            PartValue<http.MultipartFile>(
+      (client, authorization) =>
+          client.apiUsersUserIdEmployeeContractUploadsPost(
+            authorization: authorization,
+            userId: _id(userId),
+            file: http.MultipartFile.fromBytes(
               'file',
-              http.MultipartFile.fromBytes(
-                'file',
-                bytes,
-                filename: fileName,
-                contentType: http.MediaType('application', 'pdf'),
-              ),
+              bytes,
+              filename: fileName,
+              contentType: http.MediaType('application', 'pdf'),
             ),
-          ],
-          multipart: true,
-          headers: <String, String>{'Authorization': ?authorization},
-        ),
-      ),
+          ),
     );
+    // multipart part 已携带真实文件名；未提交表单的展示名取自服务端回执，
+    // 合同提交后的 attachmentName 仍只信服务端派生值。
     return EmployeeContractUploadReceipt.fromJson(asJsonMap(data));
   }
 
@@ -93,19 +91,31 @@ class BackendEmployeeContractRepository implements EmployeeContractRepository {
     if (receipt.isEmpty) {
       throw AppFailure.validation('缺少已上传的附件凭据。');
     }
-    final data = await _request(
-      'POST',
-      '/api/users/${_id(userId)}/employee-contracts',
-      body: <String, dynamic>{
-        'contractNo': draft.contractNo.trim(),
-        'termType': draft.termType?.wireName,
-        'signedOn': _date(draft.signedOn),
-        'startsOn': _date(draft.startsOn),
-        'endsOn': draft.termType == EmployeeContractTermType.indefinite
-            ? null
-            : _date(draft.endsOn),
-        'uploadReceipt': receipt,
-      },
+    if (draft.signedOn == null || draft.startsOn == null) {
+      throw AppFailure.validation('签订日期与开始日期不能为空。');
+    }
+    final termType = draft.termType;
+    if (termType == null) {
+      throw AppFailure.validation('请选择期限类型。');
+    }
+    if (termType == EmployeeContractTermType.fixed && draft.endsOn == null) {
+      throw AppFailure.validation('固定期限必须填写结束日期。');
+    }
+    final data = await _context.api.invoke(
+      (client, authorization) => client.apiUsersUserIdEmployeeContractsPost(
+        authorization: authorization,
+        userId: _id(userId),
+        body: generated.EmployeeContractCreateRequest(
+          contractNo: draft.contractNo.trim(),
+          termType: termType.wireName,
+          signedOn: draft.signedOn!,
+          startsOn: draft.startsOn!,
+          endsOn: termType == EmployeeContractTermType.indefinite
+              ? null
+              : draft.endsOn,
+          uploadReceipt: receipt,
+        ),
+      ),
     );
     return EmployeeContract.fromJson(asJsonMap(data));
   }
@@ -115,11 +125,13 @@ class BackendEmployeeContractRepository implements EmployeeContractRepository {
     required String userId,
     required String contractId,
   }) async {
-    // A 的停用端点只返回 contractId/disabledAt；完整事实由控制器按同 id 重读。
-    final data = await _request(
-      'POST',
-      '/api/users/${_id(userId)}/employee-contracts/'
-          '${_id(contractId)}/disable',
+    final data = await _context.api.invoke(
+      (client, authorization) =>
+          client.apiUsersUserIdEmployeeContractsContractIdDisablePost(
+            authorization: authorization,
+            userId: _id(userId),
+            contractId: _id(contractId),
+          ),
     );
     return EmployeeContractDisableResult.fromJson(asJsonMap(data));
   }
@@ -136,7 +148,7 @@ class BackendEmployeeContractRepository implements EmployeeContractRepository {
         contract.downloadPath ??
         '/api/users/${_id(userId)}/employee-contracts/'
             '${_id(contractId)}/attachment';
-    final bytes = await _context.api.fetchBinary(path, label: '合同附件');
+    final Uint8List bytes = await _context.api.fetchBinary(path, label: '合同附件');
     return EmployeeContractAttachment(
       contractId: contract.contractId,
       fileName: contract.attachmentName,
@@ -160,34 +172,14 @@ class BackendEmployeeContractRepository implements EmployeeContractRepository {
     if (normalized.length > 100) {
       throw AppFailure.validation('合同提醒一次最多查询 100 名员工。');
     }
-    final data = await _request(
-      'POST',
-      '/api/employee-contracts/expiry-reminders/query',
-      body: <String, dynamic>{'userIds': normalized},
+    final data = await _context.api.invoke(
+      (client, authorization) =>
+          client.apiEmployeeContractsExpiryRemindersQueryPost(
+            authorization: authorization,
+            body: generated.EmployeeContractReminderQuery(userIds: normalized),
+          ),
     );
     return EmployeeContractReminderPage.fromJson(asJsonMap(data));
-  }
-
-  Future<dynamic> _request(
-    String method,
-    String path, {
-    Map<String, dynamic>? body,
-    Map<String, dynamic> parameters = const {},
-  }) {
-    return adminContractRequest(
-      _context.api,
-      method,
-      path,
-      body: body,
-      parameters: parameters,
-    );
-  }
-
-  String _date(DateTime? value) {
-    if (value == null) return '';
-    String two(int part) => part.toString().padLeft(2, '0');
-    return '${value.year.toString().padLeft(4, '0')}-'
-        '${two(value.month)}-${two(value.day)}';
   }
 
   int _id(String raw) {

@@ -36,6 +36,9 @@ targets:
           with_converter: true
           # 用接口路径命名方法，避免契约里未定义 operationId 时生成出无意义的名字
           use_path_for_request_names: true
+          # Spring @RequestPart 需要带 filename 的文件 part；默认 List<int>
+          # 分支没有 filename，会被当成普通表单字段。
+          multipart_file_type: "MultipartFile"
           # 两端共用同一份客户端：契约里只有服务端接口，
           # 员工端与管理端各自挑选需要的部分调用。
           build_only_models: false

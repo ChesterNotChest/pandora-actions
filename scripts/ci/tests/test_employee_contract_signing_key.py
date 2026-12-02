@@ -2,8 +2,9 @@
 
 只在具备 bash、openssl 与 flock 的 Linux 环境执行；Windows 本地跳过。
 """
-import os
+import base64
 import shutil
+import stat
 import subprocess
 import tempfile
 import unittest
@@ -43,8 +44,11 @@ class SigningKeyInitializationTest(unittest.TestCase):
             self.assertEqual(0, first.returncode, first.stderr)
             key = self.key_of(env_file)
             self.assertGreaterEqual(len(key), 32)
+            self.assertEqual(32, len(base64.b64decode(key)))
             self.assertNotIn(key, first.stderr)
+            self.assertNotIn(key, first.stdout)
             self.assertIn("DB_NAME=pandora_test", env_file.read_text(encoding="utf-8"))
+            self.assertEqual(0o600, stat.S_IMODE(env_file.stat().st_mode))
 
             second = self.run_script(env_file)
             self.assertEqual(0, second.returncode, second.stderr)
@@ -54,10 +58,16 @@ class SigningKeyInitializationTest(unittest.TestCase):
     def test_rejects_invalid_without_overwrite(self):
         with tempfile.TemporaryDirectory() as tmp:
             env_file = Path(tmp) / "dev.env"
-            env_file.write_text(KEY + "=short\n", encoding="utf-8")
+            env_file.write_text(KEY + "=short\nOTHER=1\n", encoding="utf-8")
             result = self.run_script(env_file)
             self.assertNotEqual(0, result.returncode)
             self.assertEqual("short", self.key_of(env_file))
+            self.assertIn("OTHER=1", env_file.read_text(encoding="utf-8"))
+
+    def test_missing_env_file_fails(self):
+        result = self.run_script(Path(tempfile.gettempdir()) / "does-not-exist.env")
+        self.assertNotEqual(0, result.returncode)
+        self.assertIn("env file not found", result.stderr)
 
 
     def test_empty_value_replaced_in_place(self):
@@ -89,9 +99,10 @@ class SigningKeyInitializationTest(unittest.TestCase):
                 for _ in range(2)
             ]
             for proc in procs:
-                proc.wait(timeout=30)
+                self.assertEqual(0, proc.wait(timeout=30))
             self.assertEqual(1, env_file.read_text(encoding="utf-8").count(KEY + "="))
-            self.assertGreaterEqual(len(self.key_of(env_file)), 32)
+            self.assertEqual(32, len(base64.b64decode(self.key_of(env_file))))
+            self.assertIn("DB_NAME=pandora_test", env_file.read_text(encoding="utf-8"))
 
 
 if __name__ == "__main__":

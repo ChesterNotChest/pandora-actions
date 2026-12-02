@@ -74,6 +74,14 @@ Spec: [spec.md](spec.md)
   - [X] pandora_server/src/com/pandora/server/tests/RolePermissionTest/PermissionMatrixSeedTest.java::audt 种子只让管理员完全放行
 - Assertion scope: `parse("mng:view:audt")` 得到 `mng`/`view`/`audt`；`V33__audit_permission.sql` 的种子行全部为 `audt`+`view`，且仅 ADMIN 取 `mng`。
 
+### Requirement: 客户与会员权限矩阵增量
+
+#### Scenario: 五职位矩阵与组织层级隔离
+
+- Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/CustomerTest/CustomerPermissionMysqlTest.java::五职位矩阵与组织层级隔离
+- Assertion scope: 输入：逐职位核验客户及会员四种操作，并给关联人的上级访问同一客户。断言：结果严格符合新增矩阵；上级、管理员和审核身份不继承客户关联，未认证仍拒绝。
+
 ### Requirement: 无下级时「自己或下级」退化为「自己」
 
 #### Scenario: 员工行的退化

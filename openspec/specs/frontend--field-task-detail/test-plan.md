@@ -790,3 +790,37 @@ Spec: [spec.md](spec.md)
   - [X] pandora_actions/test/field/task_detail/task_detail_handover_test.dart::审核资格变化后提交被拒并收束交接入口
 - Assertion scope: 在既有任务详情展示 A、X 及绑定申请的交接审核区域，经确认后调用专用接受/驳回动作；不与任务内容审核/验收按钮混用，不因审核身份取得普通编辑权，失去当前资格时收束入口
 - Coverage note: 交接场景映射；本行核对范围见 Assertion scope。
+
+### Requirement: 客户区查看与关系维护独立于审核
+
+#### Scenario: 紧凑入口与立即生效
+
+- Test/check:
+  - [X] pandora_actions/test/field/task_detail/task_customer_section_test.dart::紧凑入口与立即生效：关联防重且失败保留任务详情
+  - [X] pandora_actions/test/field/task_detail/task_customer_section_test.dart::紧凑入口与立即生效：绑定解绑只刷新客户区
+- Assertion scope: 负责人选择本人已关联客户后绑定或解绑，客户区更新且不改变任务审核状态或轮次；操作中防重，失败保留任务详情。
+
+#### Scenario: 审核与客户资格分开
+
+- Test/check:
+  - [X] pandora_actions/test/field/task_detail/task_customer_section_test.dart::审核与客户资格分开：关联时失权会刷新客户区
+  - [X] pandora_actions/test/field/task_detail/task_customer_section_test.dart::任务编辑失权后收起已打开的客户候选
+  - [X] pandora_actions/test/field/task_detail/task_customer_section_test.dart::任务详情客户与审核入口 pendingReview/strictSuperior
+  - [X] pandora_actions/test/field/task_detail/task_customer_section_test.dart::任务详情客户与审核入口 toBeClosed/strictSuperior
+  - [X] pandora_actions/test/field/task_detail/task_customer_section_test.dart::任务详情客户与审核入口 closed/responsible
+- Assertion scope: 审核人可审核任务但无客户关联时客户区不泄露信息且审核可用；负责人授权撤销后不能继续用旧候选绑定或解绑，客户区按新授权收束。
+
+#### Scenario: 候选分页和失败保留
+
+- Test/check:
+  - [X] pandora_actions/test/field/task_detail/task_customer_section_test.dart::候选分页和失败保留：失败后重试并保留授权总数
+  - [X] pandora_actions/test/field/task_detail/task_customer_section_test.dart::候选分页和失败保留：切换搜索时丢弃迟到的旧第二页
+- Assertion scope: 授权候选超过 20 条时可加载第二页并保留正确 total；加载失败保留原集合、搜索和 total，重试可追加下一页；改搜索回首批，迟到旧页不混入新结果。
+
+### Requirement: 候选搜索静态校验
+
+#### Scenario: 候选搜索上限
+
+- Test/check:
+  - [X] pandora_actions/test/field/task_detail/task_customer_section_test.dart::候选搜索上限
+- Assertion scope: 128 码点提交 trim 后原词并调用候选 API；129 码点不请求，保留输入和已选客户。

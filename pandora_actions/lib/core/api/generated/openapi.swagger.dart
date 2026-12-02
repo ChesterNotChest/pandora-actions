@@ -2072,6 +2072,47 @@ abstract class Openapi extends ChopperService {
     ),
   });
 
+  ///按本页人员批量读取 0-30 天到期提醒
+  ///@param Authorization
+  Future<chopper.Response<ApiResponseEmployeeContractReminderResponse>>
+  apiEmployeeContractsExpiryRemindersQueryPost({
+    String? authorization,
+    required EmployeeContractReminderQuery? body,
+  }) {
+    generatedMapping.putIfAbsent(
+      ApiResponseEmployeeContractReminderResponse,
+      () => ApiResponseEmployeeContractReminderResponse.fromJsonFactory,
+    );
+
+    return _apiEmployeeContractsExpiryRemindersQueryPost(
+      authorization: authorization?.toString(),
+      body: body,
+    );
+  }
+
+  ///按本页人员批量读取 0-30 天到期提醒
+  ///@param Authorization
+  @POST(
+    path: '/api/employee-contracts/expiry-reminders/query',
+    optionalBody: true,
+  )
+  Future<chopper.Response<ApiResponseEmployeeContractReminderResponse>>
+  _apiEmployeeContractsExpiryRemindersQueryPost({
+    @Header('Authorization') String? authorization,
+    @Body() required EmployeeContractReminderQuery? body,
+    @chopper.Tag()
+    SwaggerMetaData swaggerMetaData = const SwaggerMetaData(
+      description: '',
+      summary: '按本页人员批量读取 0-30 天到期提醒',
+      operationId: 'employeeContractExpiryReminders',
+      consumes: [],
+      produces: [],
+      security: [],
+      tags: ["employee-contract-controller"],
+      deprecated: false,
+    ),
+  });
+
   ///
   ///@param Authorization
   ///@param state
@@ -3250,7 +3291,7 @@ abstract class Openapi extends ChopperService {
   ///@param Authorization
   Future<chopper.Response<ApiResponseAvatarUpload>> apiProfileAvatarPost({
     String? authorization,
-    required List<int> file,
+    required MultipartFile file,
   }) {
     generatedMapping.putIfAbsent(
       ApiResponseAvatarUpload,
@@ -3269,7 +3310,7 @@ abstract class Openapi extends ChopperService {
   @Multipart()
   Future<chopper.Response<ApiResponseAvatarUpload>> _apiProfileAvatarPost({
     @Header('Authorization') String? authorization,
-    @PartFile() required List<int> file,
+    @PartFile() required MultipartFile file,
     @chopper.Tag()
     SwaggerMetaData swaggerMetaData = const SwaggerMetaData(
       description: '',
@@ -5283,6 +5324,284 @@ abstract class Openapi extends ChopperService {
     ),
   });
 
+  ///上传真实 PDF 并取得绑定管理员、员工与对象的提交凭据
+  ///@param Authorization
+  ///@param userId
+  Future<chopper.Response<ApiResponseEmployeeContractUpload>>
+  apiUsersUserIdEmployeeContractUploadsPost({
+    String? authorization,
+    required int? userId,
+    required MultipartFile file,
+  }) {
+    generatedMapping.putIfAbsent(
+      ApiResponseEmployeeContractUpload,
+      () => ApiResponseEmployeeContractUpload.fromJsonFactory,
+    );
+
+    return _apiUsersUserIdEmployeeContractUploadsPost(
+      authorization: authorization?.toString(),
+      userId: userId,
+      file: file,
+    );
+  }
+
+  ///上传真实 PDF 并取得绑定管理员、员工与对象的提交凭据
+  ///@param Authorization
+  ///@param userId
+  @POST(
+    path: '/api/users/{userId}/employee-contract-uploads',
+    optionalBody: true,
+  )
+  @Multipart()
+  Future<chopper.Response<ApiResponseEmployeeContractUpload>>
+  _apiUsersUserIdEmployeeContractUploadsPost({
+    @Header('Authorization') String? authorization,
+    @Path('userId') required int? userId,
+    @PartFile() required MultipartFile file,
+    @chopper.Tag()
+    SwaggerMetaData swaggerMetaData = const SwaggerMetaData(
+      description: '',
+      summary: '上传真实 PDF 并取得绑定管理员、员工与对象的提交凭据',
+      operationId: 'employeeContractUpload',
+      consumes: [],
+      produces: [],
+      security: [],
+      tags: ["employee-contract-controller"],
+      deprecated: false,
+    ),
+  });
+
+  ///分页读取员工全部劳动合同及全局默认合同
+  ///@param Authorization
+  ///@param userId
+  ///@param page
+  ///@param size
+  Future<chopper.Response<ApiResponseEmployeeContractPage>>
+  apiUsersUserIdEmployeeContractsGet({
+    String? authorization,
+    required int? userId,
+    int? page,
+    int? size,
+  }) {
+    generatedMapping.putIfAbsent(
+      ApiResponseEmployeeContractPage,
+      () => ApiResponseEmployeeContractPage.fromJsonFactory,
+    );
+
+    return _apiUsersUserIdEmployeeContractsGet(
+      authorization: authorization?.toString(),
+      userId: userId,
+      page: page,
+      size: size,
+    );
+  }
+
+  ///分页读取员工全部劳动合同及全局默认合同
+  ///@param Authorization
+  ///@param userId
+  ///@param page
+  ///@param size
+  @GET(path: '/api/users/{userId}/employee-contracts')
+  Future<chopper.Response<ApiResponseEmployeeContractPage>>
+  _apiUsersUserIdEmployeeContractsGet({
+    @Header('Authorization') String? authorization,
+    @Path('userId') required int? userId,
+    @Query('page') int? page,
+    @Query('size') int? size,
+    @chopper.Tag()
+    SwaggerMetaData swaggerMetaData = const SwaggerMetaData(
+      description: '',
+      summary: '分页读取员工全部劳动合同及全局默认合同',
+      operationId: 'employeeContractList',
+      consumes: [],
+      produces: [],
+      security: [],
+      tags: ["employee-contract-controller"],
+      deprecated: false,
+    ),
+  });
+
+  ///用本次上传凭据创建合同事实
+  ///@param Authorization
+  ///@param userId
+  Future<chopper.Response<ApiResponseEmployeeContractItem>>
+  apiUsersUserIdEmployeeContractsPost({
+    String? authorization,
+    required int? userId,
+    required EmployeeContractCreateRequest? body,
+  }) {
+    generatedMapping.putIfAbsent(
+      ApiResponseEmployeeContractItem,
+      () => ApiResponseEmployeeContractItem.fromJsonFactory,
+    );
+
+    return _apiUsersUserIdEmployeeContractsPost(
+      authorization: authorization?.toString(),
+      userId: userId,
+      body: body,
+    );
+  }
+
+  ///用本次上传凭据创建合同事实
+  ///@param Authorization
+  ///@param userId
+  @POST(path: '/api/users/{userId}/employee-contracts', optionalBody: true)
+  Future<chopper.Response<ApiResponseEmployeeContractItem>>
+  _apiUsersUserIdEmployeeContractsPost({
+    @Header('Authorization') String? authorization,
+    @Path('userId') required int? userId,
+    @Body() required EmployeeContractCreateRequest? body,
+    @chopper.Tag()
+    SwaggerMetaData swaggerMetaData = const SwaggerMetaData(
+      description: '',
+      summary: '用本次上传凭据创建合同事实',
+      operationId: 'employeeContractCreate',
+      consumes: [],
+      produces: [],
+      security: [],
+      tags: ["employee-contract-controller"],
+      deprecated: false,
+    ),
+  });
+
+  ///按员工和合同标识读取单份合同
+  ///@param Authorization
+  ///@param userId
+  ///@param contractId
+  Future<chopper.Response<ApiResponseEmployeeContractItem>>
+  apiUsersUserIdEmployeeContractsContractIdGet({
+    String? authorization,
+    required int? userId,
+    required int? contractId,
+  }) {
+    generatedMapping.putIfAbsent(
+      ApiResponseEmployeeContractItem,
+      () => ApiResponseEmployeeContractItem.fromJsonFactory,
+    );
+
+    return _apiUsersUserIdEmployeeContractsContractIdGet(
+      authorization: authorization?.toString(),
+      userId: userId,
+      contractId: contractId,
+    );
+  }
+
+  ///按员工和合同标识读取单份合同
+  ///@param Authorization
+  ///@param userId
+  ///@param contractId
+  @GET(path: '/api/users/{userId}/employee-contracts/{contractId}')
+  Future<chopper.Response<ApiResponseEmployeeContractItem>>
+  _apiUsersUserIdEmployeeContractsContractIdGet({
+    @Header('Authorization') String? authorization,
+    @Path('userId') required int? userId,
+    @Path('contractId') required int? contractId,
+    @chopper.Tag()
+    SwaggerMetaData swaggerMetaData = const SwaggerMetaData(
+      description: '',
+      summary: '按员工和合同标识读取单份合同',
+      operationId: 'employeeContractDetail',
+      consumes: [],
+      produces: [],
+      security: [],
+      tags: ["employee-contract-controller"],
+      deprecated: false,
+    ),
+  });
+
+  ///经认证流式下载所选合同的私有 PDF 附件
+  ///@param Authorization
+  ///@param userId
+  ///@param contractId
+  Future<chopper.Response<StreamingResponseBody>>
+  apiUsersUserIdEmployeeContractsContractIdAttachmentGet({
+    String? authorization,
+    required int? userId,
+    required int? contractId,
+  }) {
+    generatedMapping.putIfAbsent(
+      StreamingResponseBody,
+      () => StreamingResponseBody.fromJsonFactory,
+    );
+
+    return _apiUsersUserIdEmployeeContractsContractIdAttachmentGet(
+      authorization: authorization?.toString(),
+      userId: userId,
+      contractId: contractId,
+    );
+  }
+
+  ///经认证流式下载所选合同的私有 PDF 附件
+  ///@param Authorization
+  ///@param userId
+  ///@param contractId
+  @GET(path: '/api/users/{userId}/employee-contracts/{contractId}/attachment')
+  Future<chopper.Response<StreamingResponseBody>>
+  _apiUsersUserIdEmployeeContractsContractIdAttachmentGet({
+    @Header('Authorization') String? authorization,
+    @Path('userId') required int? userId,
+    @Path('contractId') required int? contractId,
+    @chopper.Tag()
+    SwaggerMetaData swaggerMetaData = const SwaggerMetaData(
+      description: '',
+      summary: '经认证流式下载所选合同的私有 PDF 附件',
+      operationId: 'employeeContractAttachment',
+      consumes: [],
+      produces: [],
+      security: [],
+      tags: ["employee-contract-controller"],
+      deprecated: false,
+    ),
+  });
+
+  ///不可逆停用合同并幂等返回首次停用时刻
+  ///@param Authorization
+  ///@param userId
+  ///@param contractId
+  Future<chopper.Response<ApiResponseEmployeeContractDisableResult>>
+  apiUsersUserIdEmployeeContractsContractIdDisablePost({
+    String? authorization,
+    required int? userId,
+    required int? contractId,
+  }) {
+    generatedMapping.putIfAbsent(
+      ApiResponseEmployeeContractDisableResult,
+      () => ApiResponseEmployeeContractDisableResult.fromJsonFactory,
+    );
+
+    return _apiUsersUserIdEmployeeContractsContractIdDisablePost(
+      authorization: authorization?.toString(),
+      userId: userId,
+      contractId: contractId,
+    );
+  }
+
+  ///不可逆停用合同并幂等返回首次停用时刻
+  ///@param Authorization
+  ///@param userId
+  ///@param contractId
+  @POST(
+    path: '/api/users/{userId}/employee-contracts/{contractId}/disable',
+    optionalBody: true,
+  )
+  Future<chopper.Response<ApiResponseEmployeeContractDisableResult>>
+  _apiUsersUserIdEmployeeContractsContractIdDisablePost({
+    @Header('Authorization') String? authorization,
+    @Path('userId') required int? userId,
+    @Path('contractId') required int? contractId,
+    @chopper.Tag()
+    SwaggerMetaData swaggerMetaData = const SwaggerMetaData(
+      description: '',
+      summary: '不可逆停用合同并幂等返回首次停用时刻',
+      operationId: 'employeeContractDisable',
+      consumes: [],
+      produces: [],
+      security: [],
+      tags: ["employee-contract-controller"],
+      deprecated: false,
+    ),
+  });
+
   ///
   ///@param Authorization
   ///@param userId
@@ -6814,6 +7133,369 @@ extension $ApiResponseDetailExtension on ApiResponseDetail {
     Wrapped<bool?>? success,
   }) {
     return ApiResponseDetail(
+      data: (data != null ? data.value : this.data),
+      error: (error != null ? error.value : this.error),
+      success: (success != null ? success.value : this.success),
+    );
+  }
+}
+
+@JsonSerializable(explicitToJson: true)
+class ApiResponseEmployeeContractDisableResult {
+  const ApiResponseEmployeeContractDisableResult({
+    this.data,
+    this.error,
+    this.success,
+  });
+
+  factory ApiResponseEmployeeContractDisableResult.fromJson(
+    Map<String, dynamic> json,
+  ) => _$ApiResponseEmployeeContractDisableResultFromJson(json);
+
+  static const toJsonFactory = _$ApiResponseEmployeeContractDisableResultToJson;
+  Map<String, dynamic> toJson() =>
+      _$ApiResponseEmployeeContractDisableResultToJson(this);
+
+  @JsonKey(name: 'data')
+  final EmployeeContractDisableResult? data;
+  @JsonKey(name: 'error')
+  final ApiError? error;
+  @JsonKey(name: 'success')
+  final bool? success;
+  static const fromJsonFactory =
+      _$ApiResponseEmployeeContractDisableResultFromJson;
+
+  @override
+  bool operator ==(Object other) {
+    return identical(this, other) ||
+        (other is ApiResponseEmployeeContractDisableResult &&
+            (identical(other.data, data) ||
+                const DeepCollectionEquality().equals(other.data, data)) &&
+            (identical(other.error, error) ||
+                const DeepCollectionEquality().equals(other.error, error)) &&
+            (identical(other.success, success) ||
+                const DeepCollectionEquality().equals(other.success, success)));
+  }
+
+  @override
+  String toString() => jsonEncode(this);
+
+  @override
+  int get hashCode =>
+      const DeepCollectionEquality().hash(data) ^
+      const DeepCollectionEquality().hash(error) ^
+      const DeepCollectionEquality().hash(success) ^
+      runtimeType.hashCode;
+}
+
+extension $ApiResponseEmployeeContractDisableResultExtension
+    on ApiResponseEmployeeContractDisableResult {
+  ApiResponseEmployeeContractDisableResult copyWith({
+    EmployeeContractDisableResult? data,
+    ApiError? error,
+    bool? success,
+  }) {
+    return ApiResponseEmployeeContractDisableResult(
+      data: data ?? this.data,
+      error: error ?? this.error,
+      success: success ?? this.success,
+    );
+  }
+
+  ApiResponseEmployeeContractDisableResult copyWithWrapped({
+    Wrapped<EmployeeContractDisableResult?>? data,
+    Wrapped<ApiError?>? error,
+    Wrapped<bool?>? success,
+  }) {
+    return ApiResponseEmployeeContractDisableResult(
+      data: (data != null ? data.value : this.data),
+      error: (error != null ? error.value : this.error),
+      success: (success != null ? success.value : this.success),
+    );
+  }
+}
+
+@JsonSerializable(explicitToJson: true)
+class ApiResponseEmployeeContractItem {
+  const ApiResponseEmployeeContractItem({this.data, this.error, this.success});
+
+  factory ApiResponseEmployeeContractItem.fromJson(Map<String, dynamic> json) =>
+      _$ApiResponseEmployeeContractItemFromJson(json);
+
+  static const toJsonFactory = _$ApiResponseEmployeeContractItemToJson;
+  Map<String, dynamic> toJson() =>
+      _$ApiResponseEmployeeContractItemToJson(this);
+
+  @JsonKey(name: 'data')
+  final EmployeeContractItem? data;
+  @JsonKey(name: 'error')
+  final ApiError? error;
+  @JsonKey(name: 'success')
+  final bool? success;
+  static const fromJsonFactory = _$ApiResponseEmployeeContractItemFromJson;
+
+  @override
+  bool operator ==(Object other) {
+    return identical(this, other) ||
+        (other is ApiResponseEmployeeContractItem &&
+            (identical(other.data, data) ||
+                const DeepCollectionEquality().equals(other.data, data)) &&
+            (identical(other.error, error) ||
+                const DeepCollectionEquality().equals(other.error, error)) &&
+            (identical(other.success, success) ||
+                const DeepCollectionEquality().equals(other.success, success)));
+  }
+
+  @override
+  String toString() => jsonEncode(this);
+
+  @override
+  int get hashCode =>
+      const DeepCollectionEquality().hash(data) ^
+      const DeepCollectionEquality().hash(error) ^
+      const DeepCollectionEquality().hash(success) ^
+      runtimeType.hashCode;
+}
+
+extension $ApiResponseEmployeeContractItemExtension
+    on ApiResponseEmployeeContractItem {
+  ApiResponseEmployeeContractItem copyWith({
+    EmployeeContractItem? data,
+    ApiError? error,
+    bool? success,
+  }) {
+    return ApiResponseEmployeeContractItem(
+      data: data ?? this.data,
+      error: error ?? this.error,
+      success: success ?? this.success,
+    );
+  }
+
+  ApiResponseEmployeeContractItem copyWithWrapped({
+    Wrapped<EmployeeContractItem?>? data,
+    Wrapped<ApiError?>? error,
+    Wrapped<bool?>? success,
+  }) {
+    return ApiResponseEmployeeContractItem(
+      data: (data != null ? data.value : this.data),
+      error: (error != null ? error.value : this.error),
+      success: (success != null ? success.value : this.success),
+    );
+  }
+}
+
+@JsonSerializable(explicitToJson: true)
+class ApiResponseEmployeeContractPage {
+  const ApiResponseEmployeeContractPage({this.data, this.error, this.success});
+
+  factory ApiResponseEmployeeContractPage.fromJson(Map<String, dynamic> json) =>
+      _$ApiResponseEmployeeContractPageFromJson(json);
+
+  static const toJsonFactory = _$ApiResponseEmployeeContractPageToJson;
+  Map<String, dynamic> toJson() =>
+      _$ApiResponseEmployeeContractPageToJson(this);
+
+  @JsonKey(name: 'data')
+  final EmployeeContractPage? data;
+  @JsonKey(name: 'error')
+  final ApiError? error;
+  @JsonKey(name: 'success')
+  final bool? success;
+  static const fromJsonFactory = _$ApiResponseEmployeeContractPageFromJson;
+
+  @override
+  bool operator ==(Object other) {
+    return identical(this, other) ||
+        (other is ApiResponseEmployeeContractPage &&
+            (identical(other.data, data) ||
+                const DeepCollectionEquality().equals(other.data, data)) &&
+            (identical(other.error, error) ||
+                const DeepCollectionEquality().equals(other.error, error)) &&
+            (identical(other.success, success) ||
+                const DeepCollectionEquality().equals(other.success, success)));
+  }
+
+  @override
+  String toString() => jsonEncode(this);
+
+  @override
+  int get hashCode =>
+      const DeepCollectionEquality().hash(data) ^
+      const DeepCollectionEquality().hash(error) ^
+      const DeepCollectionEquality().hash(success) ^
+      runtimeType.hashCode;
+}
+
+extension $ApiResponseEmployeeContractPageExtension
+    on ApiResponseEmployeeContractPage {
+  ApiResponseEmployeeContractPage copyWith({
+    EmployeeContractPage? data,
+    ApiError? error,
+    bool? success,
+  }) {
+    return ApiResponseEmployeeContractPage(
+      data: data ?? this.data,
+      error: error ?? this.error,
+      success: success ?? this.success,
+    );
+  }
+
+  ApiResponseEmployeeContractPage copyWithWrapped({
+    Wrapped<EmployeeContractPage?>? data,
+    Wrapped<ApiError?>? error,
+    Wrapped<bool?>? success,
+  }) {
+    return ApiResponseEmployeeContractPage(
+      data: (data != null ? data.value : this.data),
+      error: (error != null ? error.value : this.error),
+      success: (success != null ? success.value : this.success),
+    );
+  }
+}
+
+@JsonSerializable(explicitToJson: true)
+class ApiResponseEmployeeContractReminderResponse {
+  const ApiResponseEmployeeContractReminderResponse({
+    this.data,
+    this.error,
+    this.success,
+  });
+
+  factory ApiResponseEmployeeContractReminderResponse.fromJson(
+    Map<String, dynamic> json,
+  ) => _$ApiResponseEmployeeContractReminderResponseFromJson(json);
+
+  static const toJsonFactory =
+      _$ApiResponseEmployeeContractReminderResponseToJson;
+  Map<String, dynamic> toJson() =>
+      _$ApiResponseEmployeeContractReminderResponseToJson(this);
+
+  @JsonKey(name: 'data')
+  final EmployeeContractReminderResponse? data;
+  @JsonKey(name: 'error')
+  final ApiError? error;
+  @JsonKey(name: 'success')
+  final bool? success;
+  static const fromJsonFactory =
+      _$ApiResponseEmployeeContractReminderResponseFromJson;
+
+  @override
+  bool operator ==(Object other) {
+    return identical(this, other) ||
+        (other is ApiResponseEmployeeContractReminderResponse &&
+            (identical(other.data, data) ||
+                const DeepCollectionEquality().equals(other.data, data)) &&
+            (identical(other.error, error) ||
+                const DeepCollectionEquality().equals(other.error, error)) &&
+            (identical(other.success, success) ||
+                const DeepCollectionEquality().equals(other.success, success)));
+  }
+
+  @override
+  String toString() => jsonEncode(this);
+
+  @override
+  int get hashCode =>
+      const DeepCollectionEquality().hash(data) ^
+      const DeepCollectionEquality().hash(error) ^
+      const DeepCollectionEquality().hash(success) ^
+      runtimeType.hashCode;
+}
+
+extension $ApiResponseEmployeeContractReminderResponseExtension
+    on ApiResponseEmployeeContractReminderResponse {
+  ApiResponseEmployeeContractReminderResponse copyWith({
+    EmployeeContractReminderResponse? data,
+    ApiError? error,
+    bool? success,
+  }) {
+    return ApiResponseEmployeeContractReminderResponse(
+      data: data ?? this.data,
+      error: error ?? this.error,
+      success: success ?? this.success,
+    );
+  }
+
+  ApiResponseEmployeeContractReminderResponse copyWithWrapped({
+    Wrapped<EmployeeContractReminderResponse?>? data,
+    Wrapped<ApiError?>? error,
+    Wrapped<bool?>? success,
+  }) {
+    return ApiResponseEmployeeContractReminderResponse(
+      data: (data != null ? data.value : this.data),
+      error: (error != null ? error.value : this.error),
+      success: (success != null ? success.value : this.success),
+    );
+  }
+}
+
+@JsonSerializable(explicitToJson: true)
+class ApiResponseEmployeeContractUpload {
+  const ApiResponseEmployeeContractUpload({
+    this.data,
+    this.error,
+    this.success,
+  });
+
+  factory ApiResponseEmployeeContractUpload.fromJson(
+    Map<String, dynamic> json,
+  ) => _$ApiResponseEmployeeContractUploadFromJson(json);
+
+  static const toJsonFactory = _$ApiResponseEmployeeContractUploadToJson;
+  Map<String, dynamic> toJson() =>
+      _$ApiResponseEmployeeContractUploadToJson(this);
+
+  @JsonKey(name: 'data')
+  final EmployeeContractUpload? data;
+  @JsonKey(name: 'error')
+  final ApiError? error;
+  @JsonKey(name: 'success')
+  final bool? success;
+  static const fromJsonFactory = _$ApiResponseEmployeeContractUploadFromJson;
+
+  @override
+  bool operator ==(Object other) {
+    return identical(this, other) ||
+        (other is ApiResponseEmployeeContractUpload &&
+            (identical(other.data, data) ||
+                const DeepCollectionEquality().equals(other.data, data)) &&
+            (identical(other.error, error) ||
+                const DeepCollectionEquality().equals(other.error, error)) &&
+            (identical(other.success, success) ||
+                const DeepCollectionEquality().equals(other.success, success)));
+  }
+
+  @override
+  String toString() => jsonEncode(this);
+
+  @override
+  int get hashCode =>
+      const DeepCollectionEquality().hash(data) ^
+      const DeepCollectionEquality().hash(error) ^
+      const DeepCollectionEquality().hash(success) ^
+      runtimeType.hashCode;
+}
+
+extension $ApiResponseEmployeeContractUploadExtension
+    on ApiResponseEmployeeContractUpload {
+  ApiResponseEmployeeContractUpload copyWith({
+    EmployeeContractUpload? data,
+    ApiError? error,
+    bool? success,
+  }) {
+    return ApiResponseEmployeeContractUpload(
+      data: data ?? this.data,
+      error: error ?? this.error,
+      success: success ?? this.success,
+    );
+  }
+
+  ApiResponseEmployeeContractUpload copyWithWrapped({
+    Wrapped<EmployeeContractUpload?>? data,
+    Wrapped<ApiError?>? error,
+    Wrapped<bool?>? success,
+  }) {
+    return ApiResponseEmployeeContractUpload(
       data: (data != null ? data.value : this.data),
       error: (error != null ? error.value : this.error),
       success: (success != null ? success.value : this.success),
@@ -13744,6 +14426,774 @@ extension $DetailExtension on Detail {
 }
 
 @JsonSerializable(explicitToJson: true)
+class EmployeeContractCreateRequest {
+  const EmployeeContractCreateRequest({
+    required this.contractNo,
+    this.endsOn,
+    required this.signedOn,
+    required this.startsOn,
+    required this.termType,
+    required this.uploadReceipt,
+  });
+
+  factory EmployeeContractCreateRequest.fromJson(Map<String, dynamic> json) =>
+      _$EmployeeContractCreateRequestFromJson(json);
+
+  static const toJsonFactory = _$EmployeeContractCreateRequestToJson;
+  Map<String, dynamic> toJson() => _$EmployeeContractCreateRequestToJson(this);
+
+  @JsonKey(name: 'contractNo')
+  final String contractNo;
+  @JsonKey(name: 'endsOn', toJson: _dateToJson)
+  final DateTime? endsOn;
+  @JsonKey(name: 'signedOn', toJson: _dateToJson)
+  final DateTime signedOn;
+  @JsonKey(name: 'startsOn', toJson: _dateToJson)
+  final DateTime startsOn;
+  @JsonKey(name: 'termType')
+  final String termType;
+  @JsonKey(name: 'uploadReceipt')
+  final String uploadReceipt;
+  static const fromJsonFactory = _$EmployeeContractCreateRequestFromJson;
+
+  @override
+  bool operator ==(Object other) {
+    return identical(this, other) ||
+        (other is EmployeeContractCreateRequest &&
+            (identical(other.contractNo, contractNo) ||
+                const DeepCollectionEquality().equals(
+                  other.contractNo,
+                  contractNo,
+                )) &&
+            (identical(other.endsOn, endsOn) ||
+                const DeepCollectionEquality().equals(other.endsOn, endsOn)) &&
+            (identical(other.signedOn, signedOn) ||
+                const DeepCollectionEquality().equals(
+                  other.signedOn,
+                  signedOn,
+                )) &&
+            (identical(other.startsOn, startsOn) ||
+                const DeepCollectionEquality().equals(
+                  other.startsOn,
+                  startsOn,
+                )) &&
+            (identical(other.termType, termType) ||
+                const DeepCollectionEquality().equals(
+                  other.termType,
+                  termType,
+                )) &&
+            (identical(other.uploadReceipt, uploadReceipt) ||
+                const DeepCollectionEquality().equals(
+                  other.uploadReceipt,
+                  uploadReceipt,
+                )));
+  }
+
+  @override
+  String toString() => jsonEncode(this);
+
+  @override
+  int get hashCode =>
+      const DeepCollectionEquality().hash(contractNo) ^
+      const DeepCollectionEquality().hash(endsOn) ^
+      const DeepCollectionEquality().hash(signedOn) ^
+      const DeepCollectionEquality().hash(startsOn) ^
+      const DeepCollectionEquality().hash(termType) ^
+      const DeepCollectionEquality().hash(uploadReceipt) ^
+      runtimeType.hashCode;
+}
+
+extension $EmployeeContractCreateRequestExtension
+    on EmployeeContractCreateRequest {
+  EmployeeContractCreateRequest copyWith({
+    String? contractNo,
+    DateTime? endsOn,
+    DateTime? signedOn,
+    DateTime? startsOn,
+    String? termType,
+    String? uploadReceipt,
+  }) {
+    return EmployeeContractCreateRequest(
+      contractNo: contractNo ?? this.contractNo,
+      endsOn: endsOn ?? this.endsOn,
+      signedOn: signedOn ?? this.signedOn,
+      startsOn: startsOn ?? this.startsOn,
+      termType: termType ?? this.termType,
+      uploadReceipt: uploadReceipt ?? this.uploadReceipt,
+    );
+  }
+
+  EmployeeContractCreateRequest copyWithWrapped({
+    Wrapped<String>? contractNo,
+    Wrapped<DateTime?>? endsOn,
+    Wrapped<DateTime>? signedOn,
+    Wrapped<DateTime>? startsOn,
+    Wrapped<String>? termType,
+    Wrapped<String>? uploadReceipt,
+  }) {
+    return EmployeeContractCreateRequest(
+      contractNo: (contractNo != null ? contractNo.value : this.contractNo),
+      endsOn: (endsOn != null ? endsOn.value : this.endsOn),
+      signedOn: (signedOn != null ? signedOn.value : this.signedOn),
+      startsOn: (startsOn != null ? startsOn.value : this.startsOn),
+      termType: (termType != null ? termType.value : this.termType),
+      uploadReceipt: (uploadReceipt != null
+          ? uploadReceipt.value
+          : this.uploadReceipt),
+    );
+  }
+}
+
+@JsonSerializable(explicitToJson: true)
+class EmployeeContractDisableResult {
+  const EmployeeContractDisableResult({this.contractId, this.disabledAt});
+
+  factory EmployeeContractDisableResult.fromJson(Map<String, dynamic> json) =>
+      _$EmployeeContractDisableResultFromJson(json);
+
+  static const toJsonFactory = _$EmployeeContractDisableResultToJson;
+  Map<String, dynamic> toJson() => _$EmployeeContractDisableResultToJson(this);
+
+  @JsonKey(name: 'contractId')
+  final int? contractId;
+  @JsonKey(name: 'disabledAt')
+  final DateTime? disabledAt;
+  static const fromJsonFactory = _$EmployeeContractDisableResultFromJson;
+
+  @override
+  bool operator ==(Object other) {
+    return identical(this, other) ||
+        (other is EmployeeContractDisableResult &&
+            (identical(other.contractId, contractId) ||
+                const DeepCollectionEquality().equals(
+                  other.contractId,
+                  contractId,
+                )) &&
+            (identical(other.disabledAt, disabledAt) ||
+                const DeepCollectionEquality().equals(
+                  other.disabledAt,
+                  disabledAt,
+                )));
+  }
+
+  @override
+  String toString() => jsonEncode(this);
+
+  @override
+  int get hashCode =>
+      const DeepCollectionEquality().hash(contractId) ^
+      const DeepCollectionEquality().hash(disabledAt) ^
+      runtimeType.hashCode;
+}
+
+extension $EmployeeContractDisableResultExtension
+    on EmployeeContractDisableResult {
+  EmployeeContractDisableResult copyWith({
+    int? contractId,
+    DateTime? disabledAt,
+  }) {
+    return EmployeeContractDisableResult(
+      contractId: contractId ?? this.contractId,
+      disabledAt: disabledAt ?? this.disabledAt,
+    );
+  }
+
+  EmployeeContractDisableResult copyWithWrapped({
+    Wrapped<int?>? contractId,
+    Wrapped<DateTime?>? disabledAt,
+  }) {
+    return EmployeeContractDisableResult(
+      contractId: (contractId != null ? contractId.value : this.contractId),
+      disabledAt: (disabledAt != null ? disabledAt.value : this.disabledAt),
+    );
+  }
+}
+
+@JsonSerializable(explicitToJson: true)
+class EmployeeContractItem {
+  const EmployeeContractItem({
+    this.attachmentName,
+    this.contractId,
+    this.contractNo,
+    this.daysRemaining,
+    this.disabledAt,
+    this.downloadPath,
+    this.endsOn,
+    this.signedOn,
+    this.startsOn,
+    this.status,
+    this.termType,
+    this.userId,
+  });
+
+  factory EmployeeContractItem.fromJson(Map<String, dynamic> json) =>
+      _$EmployeeContractItemFromJson(json);
+
+  static const toJsonFactory = _$EmployeeContractItemToJson;
+  Map<String, dynamic> toJson() => _$EmployeeContractItemToJson(this);
+
+  @JsonKey(name: 'attachmentName')
+  final String? attachmentName;
+  @JsonKey(name: 'contractId')
+  final int? contractId;
+  @JsonKey(name: 'contractNo')
+  final String? contractNo;
+  @JsonKey(name: 'daysRemaining')
+  final int? daysRemaining;
+  @JsonKey(name: 'disabledAt')
+  final DateTime? disabledAt;
+  @JsonKey(name: 'downloadPath')
+  final String? downloadPath;
+  @JsonKey(name: 'endsOn', toJson: _dateToJson)
+  final DateTime? endsOn;
+  @JsonKey(name: 'signedOn', toJson: _dateToJson)
+  final DateTime? signedOn;
+  @JsonKey(name: 'startsOn', toJson: _dateToJson)
+  final DateTime? startsOn;
+  @JsonKey(name: 'status')
+  final String? status;
+  @JsonKey(name: 'termType')
+  final String? termType;
+  @JsonKey(name: 'userId')
+  final int? userId;
+  static const fromJsonFactory = _$EmployeeContractItemFromJson;
+
+  @override
+  bool operator ==(Object other) {
+    return identical(this, other) ||
+        (other is EmployeeContractItem &&
+            (identical(other.attachmentName, attachmentName) ||
+                const DeepCollectionEquality().equals(
+                  other.attachmentName,
+                  attachmentName,
+                )) &&
+            (identical(other.contractId, contractId) ||
+                const DeepCollectionEquality().equals(
+                  other.contractId,
+                  contractId,
+                )) &&
+            (identical(other.contractNo, contractNo) ||
+                const DeepCollectionEquality().equals(
+                  other.contractNo,
+                  contractNo,
+                )) &&
+            (identical(other.daysRemaining, daysRemaining) ||
+                const DeepCollectionEquality().equals(
+                  other.daysRemaining,
+                  daysRemaining,
+                )) &&
+            (identical(other.disabledAt, disabledAt) ||
+                const DeepCollectionEquality().equals(
+                  other.disabledAt,
+                  disabledAt,
+                )) &&
+            (identical(other.downloadPath, downloadPath) ||
+                const DeepCollectionEquality().equals(
+                  other.downloadPath,
+                  downloadPath,
+                )) &&
+            (identical(other.endsOn, endsOn) ||
+                const DeepCollectionEquality().equals(other.endsOn, endsOn)) &&
+            (identical(other.signedOn, signedOn) ||
+                const DeepCollectionEquality().equals(
+                  other.signedOn,
+                  signedOn,
+                )) &&
+            (identical(other.startsOn, startsOn) ||
+                const DeepCollectionEquality().equals(
+                  other.startsOn,
+                  startsOn,
+                )) &&
+            (identical(other.status, status) ||
+                const DeepCollectionEquality().equals(other.status, status)) &&
+            (identical(other.termType, termType) ||
+                const DeepCollectionEquality().equals(
+                  other.termType,
+                  termType,
+                )) &&
+            (identical(other.userId, userId) ||
+                const DeepCollectionEquality().equals(other.userId, userId)));
+  }
+
+  @override
+  String toString() => jsonEncode(this);
+
+  @override
+  int get hashCode =>
+      const DeepCollectionEquality().hash(attachmentName) ^
+      const DeepCollectionEquality().hash(contractId) ^
+      const DeepCollectionEquality().hash(contractNo) ^
+      const DeepCollectionEquality().hash(daysRemaining) ^
+      const DeepCollectionEquality().hash(disabledAt) ^
+      const DeepCollectionEquality().hash(downloadPath) ^
+      const DeepCollectionEquality().hash(endsOn) ^
+      const DeepCollectionEquality().hash(signedOn) ^
+      const DeepCollectionEquality().hash(startsOn) ^
+      const DeepCollectionEquality().hash(status) ^
+      const DeepCollectionEquality().hash(termType) ^
+      const DeepCollectionEquality().hash(userId) ^
+      runtimeType.hashCode;
+}
+
+extension $EmployeeContractItemExtension on EmployeeContractItem {
+  EmployeeContractItem copyWith({
+    String? attachmentName,
+    int? contractId,
+    String? contractNo,
+    int? daysRemaining,
+    DateTime? disabledAt,
+    String? downloadPath,
+    DateTime? endsOn,
+    DateTime? signedOn,
+    DateTime? startsOn,
+    String? status,
+    String? termType,
+    int? userId,
+  }) {
+    return EmployeeContractItem(
+      attachmentName: attachmentName ?? this.attachmentName,
+      contractId: contractId ?? this.contractId,
+      contractNo: contractNo ?? this.contractNo,
+      daysRemaining: daysRemaining ?? this.daysRemaining,
+      disabledAt: disabledAt ?? this.disabledAt,
+      downloadPath: downloadPath ?? this.downloadPath,
+      endsOn: endsOn ?? this.endsOn,
+      signedOn: signedOn ?? this.signedOn,
+      startsOn: startsOn ?? this.startsOn,
+      status: status ?? this.status,
+      termType: termType ?? this.termType,
+      userId: userId ?? this.userId,
+    );
+  }
+
+  EmployeeContractItem copyWithWrapped({
+    Wrapped<String?>? attachmentName,
+    Wrapped<int?>? contractId,
+    Wrapped<String?>? contractNo,
+    Wrapped<int?>? daysRemaining,
+    Wrapped<DateTime?>? disabledAt,
+    Wrapped<String?>? downloadPath,
+    Wrapped<DateTime?>? endsOn,
+    Wrapped<DateTime?>? signedOn,
+    Wrapped<DateTime?>? startsOn,
+    Wrapped<String?>? status,
+    Wrapped<String?>? termType,
+    Wrapped<int?>? userId,
+  }) {
+    return EmployeeContractItem(
+      attachmentName: (attachmentName != null
+          ? attachmentName.value
+          : this.attachmentName),
+      contractId: (contractId != null ? contractId.value : this.contractId),
+      contractNo: (contractNo != null ? contractNo.value : this.contractNo),
+      daysRemaining: (daysRemaining != null
+          ? daysRemaining.value
+          : this.daysRemaining),
+      disabledAt: (disabledAt != null ? disabledAt.value : this.disabledAt),
+      downloadPath: (downloadPath != null
+          ? downloadPath.value
+          : this.downloadPath),
+      endsOn: (endsOn != null ? endsOn.value : this.endsOn),
+      signedOn: (signedOn != null ? signedOn.value : this.signedOn),
+      startsOn: (startsOn != null ? startsOn.value : this.startsOn),
+      status: (status != null ? status.value : this.status),
+      termType: (termType != null ? termType.value : this.termType),
+      userId: (userId != null ? userId.value : this.userId),
+    );
+  }
+}
+
+@JsonSerializable(explicitToJson: true)
+class EmployeeContractPage {
+  const EmployeeContractPage({
+    this.asOfDate,
+    this.defaultContractId,
+    this.items,
+    this.page,
+    this.size,
+    this.total,
+  });
+
+  factory EmployeeContractPage.fromJson(Map<String, dynamic> json) =>
+      _$EmployeeContractPageFromJson(json);
+
+  static const toJsonFactory = _$EmployeeContractPageToJson;
+  Map<String, dynamic> toJson() => _$EmployeeContractPageToJson(this);
+
+  @JsonKey(name: 'asOfDate', toJson: _dateToJson)
+  final DateTime? asOfDate;
+  @JsonKey(name: 'defaultContractId')
+  final int? defaultContractId;
+  @JsonKey(name: 'items', defaultValue: <EmployeeContractItem>[])
+  final List<EmployeeContractItem>? items;
+  @JsonKey(name: 'page')
+  final int? page;
+  @JsonKey(name: 'size')
+  final int? size;
+  @JsonKey(name: 'total')
+  final int? total;
+  static const fromJsonFactory = _$EmployeeContractPageFromJson;
+
+  @override
+  bool operator ==(Object other) {
+    return identical(this, other) ||
+        (other is EmployeeContractPage &&
+            (identical(other.asOfDate, asOfDate) ||
+                const DeepCollectionEquality().equals(
+                  other.asOfDate,
+                  asOfDate,
+                )) &&
+            (identical(other.defaultContractId, defaultContractId) ||
+                const DeepCollectionEquality().equals(
+                  other.defaultContractId,
+                  defaultContractId,
+                )) &&
+            (identical(other.items, items) ||
+                const DeepCollectionEquality().equals(other.items, items)) &&
+            (identical(other.page, page) ||
+                const DeepCollectionEquality().equals(other.page, page)) &&
+            (identical(other.size, size) ||
+                const DeepCollectionEquality().equals(other.size, size)) &&
+            (identical(other.total, total) ||
+                const DeepCollectionEquality().equals(other.total, total)));
+  }
+
+  @override
+  String toString() => jsonEncode(this);
+
+  @override
+  int get hashCode =>
+      const DeepCollectionEquality().hash(asOfDate) ^
+      const DeepCollectionEquality().hash(defaultContractId) ^
+      const DeepCollectionEquality().hash(items) ^
+      const DeepCollectionEquality().hash(page) ^
+      const DeepCollectionEquality().hash(size) ^
+      const DeepCollectionEquality().hash(total) ^
+      runtimeType.hashCode;
+}
+
+extension $EmployeeContractPageExtension on EmployeeContractPage {
+  EmployeeContractPage copyWith({
+    DateTime? asOfDate,
+    int? defaultContractId,
+    List<EmployeeContractItem>? items,
+    int? page,
+    int? size,
+    int? total,
+  }) {
+    return EmployeeContractPage(
+      asOfDate: asOfDate ?? this.asOfDate,
+      defaultContractId: defaultContractId ?? this.defaultContractId,
+      items: items ?? this.items,
+      page: page ?? this.page,
+      size: size ?? this.size,
+      total: total ?? this.total,
+    );
+  }
+
+  EmployeeContractPage copyWithWrapped({
+    Wrapped<DateTime?>? asOfDate,
+    Wrapped<int?>? defaultContractId,
+    Wrapped<List<EmployeeContractItem>?>? items,
+    Wrapped<int?>? page,
+    Wrapped<int?>? size,
+    Wrapped<int?>? total,
+  }) {
+    return EmployeeContractPage(
+      asOfDate: (asOfDate != null ? asOfDate.value : this.asOfDate),
+      defaultContractId: (defaultContractId != null
+          ? defaultContractId.value
+          : this.defaultContractId),
+      items: (items != null ? items.value : this.items),
+      page: (page != null ? page.value : this.page),
+      size: (size != null ? size.value : this.size),
+      total: (total != null ? total.value : this.total),
+    );
+  }
+}
+
+@JsonSerializable(explicitToJson: true)
+class EmployeeContractReminderItem {
+  const EmployeeContractReminderItem({
+    this.contractId,
+    this.daysRemaining,
+    this.userId,
+  });
+
+  factory EmployeeContractReminderItem.fromJson(Map<String, dynamic> json) =>
+      _$EmployeeContractReminderItemFromJson(json);
+
+  static const toJsonFactory = _$EmployeeContractReminderItemToJson;
+  Map<String, dynamic> toJson() => _$EmployeeContractReminderItemToJson(this);
+
+  @JsonKey(name: 'contractId')
+  final int? contractId;
+  @JsonKey(name: 'daysRemaining')
+  final int? daysRemaining;
+  @JsonKey(name: 'userId')
+  final int? userId;
+  static const fromJsonFactory = _$EmployeeContractReminderItemFromJson;
+
+  @override
+  bool operator ==(Object other) {
+    return identical(this, other) ||
+        (other is EmployeeContractReminderItem &&
+            (identical(other.contractId, contractId) ||
+                const DeepCollectionEquality().equals(
+                  other.contractId,
+                  contractId,
+                )) &&
+            (identical(other.daysRemaining, daysRemaining) ||
+                const DeepCollectionEquality().equals(
+                  other.daysRemaining,
+                  daysRemaining,
+                )) &&
+            (identical(other.userId, userId) ||
+                const DeepCollectionEquality().equals(other.userId, userId)));
+  }
+
+  @override
+  String toString() => jsonEncode(this);
+
+  @override
+  int get hashCode =>
+      const DeepCollectionEquality().hash(contractId) ^
+      const DeepCollectionEquality().hash(daysRemaining) ^
+      const DeepCollectionEquality().hash(userId) ^
+      runtimeType.hashCode;
+}
+
+extension $EmployeeContractReminderItemExtension
+    on EmployeeContractReminderItem {
+  EmployeeContractReminderItem copyWith({
+    int? contractId,
+    int? daysRemaining,
+    int? userId,
+  }) {
+    return EmployeeContractReminderItem(
+      contractId: contractId ?? this.contractId,
+      daysRemaining: daysRemaining ?? this.daysRemaining,
+      userId: userId ?? this.userId,
+    );
+  }
+
+  EmployeeContractReminderItem copyWithWrapped({
+    Wrapped<int?>? contractId,
+    Wrapped<int?>? daysRemaining,
+    Wrapped<int?>? userId,
+  }) {
+    return EmployeeContractReminderItem(
+      contractId: (contractId != null ? contractId.value : this.contractId),
+      daysRemaining: (daysRemaining != null
+          ? daysRemaining.value
+          : this.daysRemaining),
+      userId: (userId != null ? userId.value : this.userId),
+    );
+  }
+}
+
+@JsonSerializable(explicitToJson: true)
+class EmployeeContractReminderQuery {
+  const EmployeeContractReminderQuery({this.userIds});
+
+  factory EmployeeContractReminderQuery.fromJson(Map<String, dynamic> json) =>
+      _$EmployeeContractReminderQueryFromJson(json);
+
+  static const toJsonFactory = _$EmployeeContractReminderQueryToJson;
+  Map<String, dynamic> toJson() => _$EmployeeContractReminderQueryToJson(this);
+
+  @JsonKey(name: 'userIds', defaultValue: <int>[])
+  final List<int>? userIds;
+  static const fromJsonFactory = _$EmployeeContractReminderQueryFromJson;
+
+  @override
+  bool operator ==(Object other) {
+    return identical(this, other) ||
+        (other is EmployeeContractReminderQuery &&
+            (identical(other.userIds, userIds) ||
+                const DeepCollectionEquality().equals(other.userIds, userIds)));
+  }
+
+  @override
+  String toString() => jsonEncode(this);
+
+  @override
+  int get hashCode =>
+      const DeepCollectionEquality().hash(userIds) ^ runtimeType.hashCode;
+}
+
+extension $EmployeeContractReminderQueryExtension
+    on EmployeeContractReminderQuery {
+  EmployeeContractReminderQuery copyWith({List<int>? userIds}) {
+    return EmployeeContractReminderQuery(userIds: userIds ?? this.userIds);
+  }
+
+  EmployeeContractReminderQuery copyWithWrapped({
+    Wrapped<List<int>?>? userIds,
+  }) {
+    return EmployeeContractReminderQuery(
+      userIds: (userIds != null ? userIds.value : this.userIds),
+    );
+  }
+}
+
+@JsonSerializable(explicitToJson: true)
+class EmployeeContractReminderResponse {
+  const EmployeeContractReminderResponse({this.asOfDate, this.items});
+
+  factory EmployeeContractReminderResponse.fromJson(
+    Map<String, dynamic> json,
+  ) => _$EmployeeContractReminderResponseFromJson(json);
+
+  static const toJsonFactory = _$EmployeeContractReminderResponseToJson;
+  Map<String, dynamic> toJson() =>
+      _$EmployeeContractReminderResponseToJson(this);
+
+  @JsonKey(name: 'asOfDate', toJson: _dateToJson)
+  final DateTime? asOfDate;
+  @JsonKey(name: 'items', defaultValue: <EmployeeContractReminderItem>[])
+  final List<EmployeeContractReminderItem>? items;
+  static const fromJsonFactory = _$EmployeeContractReminderResponseFromJson;
+
+  @override
+  bool operator ==(Object other) {
+    return identical(this, other) ||
+        (other is EmployeeContractReminderResponse &&
+            (identical(other.asOfDate, asOfDate) ||
+                const DeepCollectionEquality().equals(
+                  other.asOfDate,
+                  asOfDate,
+                )) &&
+            (identical(other.items, items) ||
+                const DeepCollectionEquality().equals(other.items, items)));
+  }
+
+  @override
+  String toString() => jsonEncode(this);
+
+  @override
+  int get hashCode =>
+      const DeepCollectionEquality().hash(asOfDate) ^
+      const DeepCollectionEquality().hash(items) ^
+      runtimeType.hashCode;
+}
+
+extension $EmployeeContractReminderResponseExtension
+    on EmployeeContractReminderResponse {
+  EmployeeContractReminderResponse copyWith({
+    DateTime? asOfDate,
+    List<EmployeeContractReminderItem>? items,
+  }) {
+    return EmployeeContractReminderResponse(
+      asOfDate: asOfDate ?? this.asOfDate,
+      items: items ?? this.items,
+    );
+  }
+
+  EmployeeContractReminderResponse copyWithWrapped({
+    Wrapped<DateTime?>? asOfDate,
+    Wrapped<List<EmployeeContractReminderItem>?>? items,
+  }) {
+    return EmployeeContractReminderResponse(
+      asOfDate: (asOfDate != null ? asOfDate.value : this.asOfDate),
+      items: (items != null ? items.value : this.items),
+    );
+  }
+}
+
+@JsonSerializable(explicitToJson: true)
+class EmployeeContractUpload {
+  const EmployeeContractUpload({
+    this.expiresAt,
+    this.fileName,
+    this.size,
+    this.uploadReceipt,
+  });
+
+  factory EmployeeContractUpload.fromJson(Map<String, dynamic> json) =>
+      _$EmployeeContractUploadFromJson(json);
+
+  static const toJsonFactory = _$EmployeeContractUploadToJson;
+  Map<String, dynamic> toJson() => _$EmployeeContractUploadToJson(this);
+
+  @JsonKey(name: 'expiresAt')
+  final DateTime? expiresAt;
+  @JsonKey(name: 'fileName')
+  final String? fileName;
+  @JsonKey(name: 'size')
+  final int? size;
+  @JsonKey(name: 'uploadReceipt')
+  final String? uploadReceipt;
+  static const fromJsonFactory = _$EmployeeContractUploadFromJson;
+
+  @override
+  bool operator ==(Object other) {
+    return identical(this, other) ||
+        (other is EmployeeContractUpload &&
+            (identical(other.expiresAt, expiresAt) ||
+                const DeepCollectionEquality().equals(
+                  other.expiresAt,
+                  expiresAt,
+                )) &&
+            (identical(other.fileName, fileName) ||
+                const DeepCollectionEquality().equals(
+                  other.fileName,
+                  fileName,
+                )) &&
+            (identical(other.size, size) ||
+                const DeepCollectionEquality().equals(other.size, size)) &&
+            (identical(other.uploadReceipt, uploadReceipt) ||
+                const DeepCollectionEquality().equals(
+                  other.uploadReceipt,
+                  uploadReceipt,
+                )));
+  }
+
+  @override
+  String toString() => jsonEncode(this);
+
+  @override
+  int get hashCode =>
+      const DeepCollectionEquality().hash(expiresAt) ^
+      const DeepCollectionEquality().hash(fileName) ^
+      const DeepCollectionEquality().hash(size) ^
+      const DeepCollectionEquality().hash(uploadReceipt) ^
+      runtimeType.hashCode;
+}
+
+extension $EmployeeContractUploadExtension on EmployeeContractUpload {
+  EmployeeContractUpload copyWith({
+    DateTime? expiresAt,
+    String? fileName,
+    int? size,
+    String? uploadReceipt,
+  }) {
+    return EmployeeContractUpload(
+      expiresAt: expiresAt ?? this.expiresAt,
+      fileName: fileName ?? this.fileName,
+      size: size ?? this.size,
+      uploadReceipt: uploadReceipt ?? this.uploadReceipt,
+    );
+  }
+
+  EmployeeContractUpload copyWithWrapped({
+    Wrapped<DateTime?>? expiresAt,
+    Wrapped<String?>? fileName,
+    Wrapped<int?>? size,
+    Wrapped<String?>? uploadReceipt,
+  }) {
+    return EmployeeContractUpload(
+      expiresAt: (expiresAt != null ? expiresAt.value : this.expiresAt),
+      fileName: (fileName != null ? fileName.value : this.fileName),
+      size: (size != null ? size.value : this.size),
+      uploadReceipt: (uploadReceipt != null
+          ? uploadReceipt.value
+          : this.uploadReceipt),
+    );
+  }
+}
+
+@JsonSerializable(explicitToJson: true)
 class Entry {
   const Entry({required this.displayOrder, required this.taskId});
 
@@ -18341,6 +19791,25 @@ extension $SessionInfoExtension on SessionInfo {
 }
 
 @JsonSerializable(explicitToJson: true)
+class StreamingResponseBody {
+  const StreamingResponseBody();
+
+  factory StreamingResponseBody.fromJson(Map<String, dynamic> json) =>
+      _$StreamingResponseBodyFromJson(json);
+
+  static const toJsonFactory = _$StreamingResponseBodyToJson;
+  Map<String, dynamic> toJson() => _$StreamingResponseBodyToJson(this);
+
+  static const fromJsonFactory = _$StreamingResponseBodyFromJson;
+
+  @override
+  String toString() => jsonEncode(this);
+
+  @override
+  int get hashCode => runtimeType.hashCode;
+}
+
+@JsonSerializable(explicitToJson: true)
 class Summary {
   const Summary({
     this.avatarUrl,
@@ -20792,6 +22261,61 @@ extension $ApiProfileAvatarPost$RequestBodyExtension
 
   ApiProfileAvatarPost$RequestBody copyWithWrapped({Wrapped<String>? file}) {
     return ApiProfileAvatarPost$RequestBody(
+      file: (file != null ? file.value : this.file),
+    );
+  }
+}
+
+@JsonSerializable(explicitToJson: true)
+class ApiUsersUserIdEmployeeContractUploadsPost$RequestBody {
+  const ApiUsersUserIdEmployeeContractUploadsPost$RequestBody({
+    required this.file,
+  });
+
+  factory ApiUsersUserIdEmployeeContractUploadsPost$RequestBody.fromJson(
+    Map<String, dynamic> json,
+  ) => _$ApiUsersUserIdEmployeeContractUploadsPost$RequestBodyFromJson(json);
+
+  static const toJsonFactory =
+      _$ApiUsersUserIdEmployeeContractUploadsPost$RequestBodyToJson;
+  Map<String, dynamic> toJson() =>
+      _$ApiUsersUserIdEmployeeContractUploadsPost$RequestBodyToJson(this);
+
+  @JsonKey(name: 'file')
+  final String file;
+  static const fromJsonFactory =
+      _$ApiUsersUserIdEmployeeContractUploadsPost$RequestBodyFromJson;
+
+  @override
+  bool operator ==(Object other) {
+    return identical(this, other) ||
+        (other is ApiUsersUserIdEmployeeContractUploadsPost$RequestBody &&
+            (identical(other.file, file) ||
+                const DeepCollectionEquality().equals(other.file, file)));
+  }
+
+  @override
+  String toString() => jsonEncode(this);
+
+  @override
+  int get hashCode =>
+      const DeepCollectionEquality().hash(file) ^ runtimeType.hashCode;
+}
+
+extension $ApiUsersUserIdEmployeeContractUploadsPost$RequestBodyExtension
+    on ApiUsersUserIdEmployeeContractUploadsPost$RequestBody {
+  ApiUsersUserIdEmployeeContractUploadsPost$RequestBody copyWith({
+    String? file,
+  }) {
+    return ApiUsersUserIdEmployeeContractUploadsPost$RequestBody(
+      file: file ?? this.file,
+    );
+  }
+
+  ApiUsersUserIdEmployeeContractUploadsPost$RequestBody copyWithWrapped({
+    Wrapped<String>? file,
+  }) {
+    return ApiUsersUserIdEmployeeContractUploadsPost$RequestBody(
       file: (file != null ? file.value : this.file),
     );
   }

@@ -1042,6 +1042,11 @@ class EmployeeContractReminderController extends ChangeNotifier {
   final Map<String, EmployeeContractReminder> _reminders =
       <String, EmployeeContractReminder>{};
   final Set<String> _queriedIds = <String>{};
+
+  /// 每个批次实际持有的在途 id；释放时只移除本批所有权，不能误删新批同 id。
+  final Map<int, Set<String>> _inflightByBatch = <int, Set<String>>{};
+
+  /// 所有批次在途 id 的并集，用于快速去重；所有权仍以 [_inflightByBatch] 为准。
   final Set<String> _inflightIds = <String>{};
   List<String> _visibleIds = const <String>[];
   List<String> _lastIds = const <String>[];
@@ -1116,6 +1121,7 @@ class EmployeeContractReminderController extends ChangeNotifier {
   void _invalidate() {
     _batchSeq += 1;
     _activeBatch = _batchSeq;
+    _inflightByBatch.clear();
     _inflightIds.clear();
     _loading = false;
   }
@@ -1126,23 +1132,33 @@ class EmployeeContractReminderController extends ChangeNotifier {
     if (!canManageContracts) return;
     final List<String> ids = _normalize(userIds);
     if (ids.isEmpty) return;
-    final List<String> newIds = <String>[
+    final List<String> tentative = <String>[
       for (final String id in ids)
         if (!_queriedIds.contains(id) && !_inflightIds.contains(id)) id,
     ];
     // 正常页面刷新没有新增 id 时，用第一批作探针拿服务端最新业务日；
     // 已有请求在途时不另发，保证「每批只请求一次」。
-    final bool probe = verify && newIds.isEmpty && _inflightIds.isEmpty;
-    final List<String> requestIds = newIds.isNotEmpty
-        ? newIds
-        : probe
-        ? ids.sublist(0, batchSize < ids.length ? batchSize : ids.length)
-        : const <String>[];
+    final bool probe = verify && tentative.isEmpty && _inflightIds.isEmpty;
+    if (tentative.isEmpty && !probe) return;
+
+    // 真正的新批次取代旧批：旧批的在途 id 立即交还给当前同步流程。
+    // 同一批重复 sync 在上一行已提前返回，不会释放并重复请求自身。
+    final int superseded = _activeBatch;
+    if (superseded != 0 && _inflightByBatch.containsKey(superseded)) {
+      _releaseBatch(superseded);
+      _activeBatch = 0;
+    }
+    final List<String> requestIds = tentative.isNotEmpty
+        ? <String>[
+            for (final String id in ids)
+              if (!_queriedIds.contains(id) && !_inflightIds.contains(id)) id,
+          ]
+        : ids.sublist(0, batchSize < ids.length ? batchSize : ids.length);
     if (requestIds.isEmpty) return;
     _lastIds = List<String>.of(requestIds);
     final int batch = ++_batchSeq;
     _activeBatch = batch;
-    _inflightIds.addAll(requestIds);
+    _addInflight(batch, requestIds);
     _loading = true;
     _failure = null;
     _notify();
@@ -1156,19 +1172,32 @@ class EmployeeContractReminderController extends ChangeNotifier {
         try {
           result = await repository.queryExpiryReminders(userIds: chunk);
         } on AppFailure catch (failure) {
-          if (batch != _activeBatch || _disposed) return;
-          _release(chunk);
+          if (batch != _activeBatch || _disposed) {
+            // 已被新批取代或在 reset/失权时作废：释放本批所有权，旧失败不覆盖新状态。
+            _releaseBatch(batch);
+            return;
+          }
+          _releaseBatch(batch);
+          _lastIds = requestIds.sublist(start);
           _failure = failure;
           if (_isPermissionRevoked(failure)) _revokeFromResponse(failure);
           return;
         } on Object {
-          if (batch != _activeBatch || _disposed) return;
-          _release(chunk);
+          if (batch != _activeBatch || _disposed) {
+            _releaseBatch(batch);
+            return;
+          }
+          _releaseBatch(batch);
+          _lastIds = requestIds.sublist(start);
           _failure = AppFailure.server(message: '合同到期信息暂不可用。');
           return;
         }
-        if (batch != _activeBatch || _disposed) return;
-        _release(chunk);
+        if (batch != _activeBatch || _disposed) {
+          // 旧批成功也不得覆盖新批；所有权必须释放，新批已接管可见 id。
+          _releaseBatch(batch);
+          return;
+        }
+        _releaseChunk(batch, chunk);
         final bool dayChanged = _absorb(result, chunk);
         _failure = null;
         if (dayChanged && _visibleIds.isNotEmpty) {
@@ -1186,10 +1215,43 @@ class EmployeeContractReminderController extends ChangeNotifier {
     }
   }
 
-  /// 请求结束（成功或失败）后释放在途 id；失败集合可经 retry 重发。
-  void _release(List<String> chunk) {
-    _inflightIds.removeAll(chunk);
-    _lastIds = List<String>.of(chunk);
+  /// 把请求 id 登记到具体批次，并维护全局并集。
+  void _addInflight(int batch, Iterable<String> ids) {
+    final Set<String> owned = _inflightByBatch.putIfAbsent(
+      batch,
+      () => <String>{},
+    );
+    for (final String id in ids) {
+      owned.add(id);
+      _inflightIds.add(id);
+    }
+  }
+
+  /// 成功一个 chunk 后只释放该 chunk 的本批所有权。
+  void _releaseChunk(int batch, Iterable<String> chunk) {
+    final Set<String>? owned = _inflightByBatch[batch];
+    if (owned == null) return;
+    owned.removeAll(chunk);
+    for (final String id in chunk) {
+      if (!_otherBatchOwns(batch, id)) _inflightIds.remove(id);
+    }
+    if (owned.isEmpty) _inflightByBatch.remove(batch);
+  }
+
+  /// 失败/取消/被取代时释放整批；仍被另一批持有的 id 保留在并集。
+  void _releaseBatch(int batch) {
+    final Set<String>? owned = _inflightByBatch.remove(batch);
+    if (owned == null) return;
+    for (final String id in owned) {
+      if (!_otherBatchOwns(batch, id)) _inflightIds.remove(id);
+    }
+  }
+
+  bool _otherBatchOwns(int batch, String id) {
+    for (final MapEntry<int, Set<String>> entry in _inflightByBatch.entries) {
+      if (entry.key != batch && entry.value.contains(id)) return true;
+    }
+    return false;
   }
 
   /// 提醒请求自身失权：清两类数据并通知宿主清合同，普通失败保持可重试。
@@ -1211,15 +1273,23 @@ class EmployeeContractReminderController extends ChangeNotifier {
     await applyUserIds(_lastIds);
   }
 
-  /// 写成功后重查指定员工：作废在途响应、清除该员工缓存后单查。
+  /// 写成功后重查指定员工：作废在途响应、清除该员工缓存后重查。
+  ///
+  /// 同时把仍可见且尚未查过的员工带回新批次：原在途响应已因代数失效，
+  /// 若只查当前员工，其它仍显示的员工会永久缺失提醒。已成功缓存的可见
+  /// 员工由 [applyUserIds] 自动跳过，不会重复查询。
   void refreshUser(String userId) {
     final String key = userId.trim();
     if (key.isEmpty || !canManageContracts) return;
     _invalidate();
     _reminders.remove(key);
     _queriedIds.remove(key);
+    final List<String> refreshIds = <String>[
+      ..._visibleIds,
+      if (!_visibleIds.contains(key)) key,
+    ];
     _notify();
-    unawaited(applyUserIds(<String>[key]));
+    unawaited(applyUserIds(refreshIds));
   }
 
   /// 吸收一批响应；返回是否发现服务器业务日变化。旧业务日迟到响应整体

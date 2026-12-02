@@ -213,3 +213,60 @@ Spec: [spec.md](spec.md)
 - Test/check:
   - [X] pandora_actions/test/admin/audit/admin_audit_stats_test.dart::statsFailureKeepsListStateAndViceVersa
 - Assertion scope: 列表成功/统计失败、统计成功/列表失败分别如实呈现；统计失败不改列表，列表失败不伪造统计；APP 不新增审计入口。
+
+### Requirement: 紧凑单行筛选和日志记录
+
+#### Scenario: 筛选与日志行压缩展示
+
+- Test/check:
+  - [X] pandora_actions/test/admin/audit/admin_audit_responsive_layout_test.dart::referencePageWidthKeepsAllFiltersAndButtonsOnOneRow
+  - [X] pandora_actions/test/admin/audit/admin_audit_responsive_layout_test.dart::narrowLargeTextKeepsSingleRowAndScrollsToActions
+  - [X] pandora_actions/test/admin/audit/admin_audit_page_test.dart::failureKeepsFiltersAndShowsRetry
+  - [X] pandora_actions/test/admin/audit/admin_audit_page_test.dart::pageSizeAutomaticallyFitsViewport
+- Assertion scope: 九项同一行、容器与控件紧凑且互不重叠，日期文字完整；窄屏放大字号可横向滚动到按钮；失败保留条件，条数按窗口自动适配。
+- Coverage note: 宽表断言同时覆盖姓名括号展示、目标右侧触发标签同行，以及状态、详情和行高；最终视觉效果待用户本机审核。
+
+#### Scenario: 不同目标长度的触发标记列左对齐
+
+- Test/check:
+  - [X] pandora_actions/test/admin/audit/admin_audit_responsive_layout_test.dart::triggerTagsShareColumnAcrossDifferentTargetLengths
+- Assertion scope: 不同长度目标编号在两种桌面宽度及放大字级下，标记左边界一致，位于目标右侧且同行，无布局溢出。
+- Coverage note: 不新增框线通过实现差异及本机截图检查，视觉效果等待用户审核。
+
+### Requirement: 首屏分页与独立操作统计
+
+#### Scenario: 首屏可见页脚与统计入口
+
+- Test/check:
+  - [X] pandora_actions/test/admin/audit/audit_viewport_paging_test.dart::firstScreenPagerAndStatsHeadingAt1284.0
+  - [X] pandora_actions/test/admin/audit/audit_viewport_paging_test.dart::firstScreenPagerAndStatsHeadingAt1050.0
+  - [X] pandora_actions/test/admin/audit/audit_viewport_paging_test.dart::firstScreenPagerAndStatsHeadingAt320.0
+  - [X] pandora_actions/test/admin/audit/audit_viewport_paging_test.dart::viewportResizeAndJumpPreserveAppliedConditions
+- Assertion scope: 首屏按钮和统计标题在视口内，实际行数等于请求 size，条目内部无纵向 Scrollable，页数按 431 条与 size 计算；窗口容量变化保留筛选与逻辑位置。
+- Coverage note: 独立圆角卡及右侧按钮边界、间距等待用户本机视觉审核。
+
+#### Scenario: 输入页码跳转并验证范围
+
+- Test/check:
+  - [X] pandora_actions/test/admin/audit/audit_viewport_paging_test.dart::pageJumpValidatesRangeAndUsesServerPaging
+  - [X] pandora_actions/test/admin/audit/audit_viewport_paging_test.dart::viewportResizeAndJumpPreserveAppliedConditions
+- Assertion scope: 0、越界、小数、文本不请求并提示；合法输入跳到服务端指定页，保留已应用条件并显示正确页码。
+
+### Requirement: 已知日志动作的中文映射
+
+#### Scenario: 现有动作码完整映射
+
+- Test/check:
+  - [X] pandora_actions/test/admin/audit/audit_viewport_paging_test.dart::allBackendActionCodesHaveFrontendLabels
+- Assertion scope: 读取现有服务端动作枚举，对每个动作断言存在前端中文标签，人员复职显示复职人员。
+
+### Requirement: 放大操作统计汇总卡
+
+#### Scenario: 汇总卡扩大并对齐
+
+- Test/check:
+  - [X] pandora_actions/test/admin/audit/admin_audit_stats_test.dart::renders52WeeksWithMonthAndWeekdayLabels
+  - [X] pandora_actions/test/admin/audit/admin_audit_stats_test.dart::wallTotalsAre52WeekAndSeparateFromListTotal
+  - [X] pandora_actions/test/admin/audit/admin_audit_stats_test.dart::narrowWebScrollsWallWithoutShrinkingCells
+- Assertion scope: 放大汇总后 52 周格子、准确数值和窄屏可达性保留。
+- Coverage note: 蓝色卡宽高、顶部对齐和字号由本机截图及用户审核确认。
