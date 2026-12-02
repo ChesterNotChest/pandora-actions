@@ -19,5 +19,6 @@ public enum AuditTargetType {
     CUSTOMER,
     MEMBERSHIP,
     CUSTOMER_MEMBERSHIP,
-    CUSTOMER_USER
+    CUSTOMER_USER,
+    EMPLOYEE_CONTRACT
 }

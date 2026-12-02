@@ -1,25 +1,51 @@
-# Plan Review
+# 实现复审
 
-## Review Record
+## 审查记录
 
-- Change: add-employee-contract-a-backend
-- Reviewer: 独立审查会话（未参与本 change 计划编写；无代理）
-- Access: 只读；本 `review.md` 是唯一写入
-- Repository/branch: `E:\AI\pandora-actions`，`plan/customer-personnel-contracts`（已 fetch；未切分支、未提交、未推送）
-- Reviewed plan: `proposal.md`、`specs/backend--employee-contract/spec.md`、`specs/backend--role-permission/spec.md`、`design.md`、`test-plan.md`
-- Invalidation scope: 对 Requirement、Scenario、设计决策、场景映射、Test/check 定位、Assertion scope 或 Coverage note 的任何语义修改都会使本审查失效。仅重算未变化断言的复选框或外部运行/日志变化不使本审查失效。
-- Scope limit: 仅审查计划。实现、任务完成、测试执行和归档就绪不在范围内；测试尚未创建或尚未执行不构成阻塞理由。共享 OSS 尚未实施不构成本计划不能审查的理由，但本 change 必须保持对 `plan/oss-object-storage` 已批准接口的前置依赖。
+- PR：#108，`feat/contract-a-backend`。
+- 本轮实现：`e1ebacd1947306b921361b522bd282fd5275c16f`，对照前轮 `fc9e80e8`；新增内容全部为测试，未修改业务实现。
+- 依据：本分工两份正式 SPEC、design D1–D5、tasks/test-plan、前轮全量核对及本次五个测试文件的实际增量；已核对 B 在 #108 的正式客户端依赖评论及 A 的最新答复。
+- Git 整体同步遇到连接中断，本轮从 GitHub API 读取精确提交的完整源码与差异；没有在本地运行新版测试、修改实现或触发 CI。
 
-## Findings
+## 结论
 
-### Blocking
+VERDICT: REQUEST_CHANGES
 
-None.
+新增了清理跨轮、删除失败重试、读库失败保护、并发停用/新增、随机端口 multipart 上限、五职位列表授权及空密钥原位复用测试，属于实质验收补充。正式契约仍未导出，新 HTTP 验收有以下可直接定位的问题，其他既定场景继续按原 SPEC 收尾。
 
-### Non-blocking
+## 修改意见
 
-None.
+### 1. [P2] 正式契约及生成客户端仍未交付
 
-## Verdict
+依据：`backend--employee-contract`、design D3/D5、tasks 4.2/4.3；[B 的依赖说明](https://github.com/ChesterNotChest/pandora-actions/pull/108#issuecomment-7316666756)。
 
-VERDICT: APPROVE
+本次五个文件都是测试，没有新增两份 openapi.json 的合同操作或正式生成方法。继续由 A 沿用既有导出/生成链路交付七个操作的 path、operationId、schema，以及六个 JSON 响应端点的生成方法/DTO，核对 DATE、PENDING、停用结果、分页/defaultContractId/asOfDate、multipart 和字段错误。附件仍为认证后的原始 PDF，B 继续使用共享 fetchBinary。
+
+A 最新评论明确缺少可连 MySQL 的环境；在项目既有可用环境完成导出并向 B 提供提交和方法，再完成对接验收。不伪造生成物，不让 B 手写另一份规格。4.2/4.3 保持待办。
+
+### 2. [P2] 新真实上传测试重复添加 Bearer 前缀，会先因认证失败而无法验收上传上限
+
+定位：[EmployeeContractHttpUploadTest.upload](https://github.com/ChesterNotChest/pandora-actions/blob/e1ebacd1947306b921361b522bd282fd5275c16f/pandora_server/src/com/pandora/server/tests/EmployeeContractTest/EmployeeContractHttpUploadTest.java#L71)，对照 [TestUsers.authorization](https://github.com/ChesterNotChest/pandora-actions/blob/e1ebacd1947306b921361b522bd282fd5275c16f/pandora_server/src/com/pandora/server/tests/shared/ModuleTestConfiguration.java#L260)。
+
+authorization 返回并登记的是完整 `Bearer <uuid>` 字符串；upload 又调用 setBearerAuth(token)，实际发出 `Bearer Bearer <uuid>`，与测试身份登记值不同。合法 20 MiB 的成功断言会在认证阶段失败；超限只断任意 4xx，也可能把认证失败误记成体积校验成功。按“管理员专属受控附件 / 上传准入与提交前提”传递正确的完整 Authorization，验证合法上限返回成功凭据，超一字节返回对应文件大小错误，再在真实随机端口入口执行。
+
+### 3. [P2] 下载内容断言尚未正确消费异步响应，且比较的是另一次生成的 PDF
+
+定位：[EmployeeContractHttpTest.uploadAndCreate](https://github.com/ChesterNotChest/pandora-actions/blob/e1ebacd1947306b921361b522bd282fd5275c16f/pandora_server/src/com/pandora/server/tests/EmployeeContractTest/EmployeeContractHttpTest.java#L98)。
+
+控制器返回 StreamingResponseBody，本次测试 perform 后直接读取响应字节，没有等待异步完成并 asyncDispatch；随后又调用 pdf() 生成新文件作为预期，未保存本次实际上传的原字节。按“历史附件命名不依赖上传临时名称 / 历史下载命名与内容”，保留上传原字节，等待实际流完成后断言响应内容、规范名和所选合同绑定；补不同历史及中文编号输入，不通过去掉字节断言规避。
+
+### 4. [P2] 新增用例仍有关键断言未落实，继续按既定 Scenario 整体验收
+
+- `清理宽限与引用保护`：新增跨轮测试对 list 使用任意游标并顺序返回两页，即使每轮仍传 null 也会得到相同结果。断言第二轮实际使用上一轮 c2、单轮页数有界、末尾重置，并保留未知提交/已停用引用等既定保护输入。
+- `并发新增和停用`：新停用/新增用例已按 receipt 分离对象，但原两个新增用例仍在共享的 anyString 桩上并发覆盖返回对象；两请求应各有独立附件事实，最终断言真正由期间互斥保证最多一个成功。停用先获锁的输入也需明确控制和断言，而非仅接受任意竞态结果。
+- `劳动合同五职位矩阵`：新增循环只检查列表，继续补已有 Scenario 要求的上传、详情、创建、停用、下载、提醒与合同归属检查。
+- 其余前轮已列的 BusinessDate 午夜、提醒批量查询次数/完整排除条件、未来默认合同及持久密钥跨实例闭环，按原 test-plan 的真实输入完成。新空 KEY 测试已有正文，需在可执行脚本的 Linux 环境验证。
+
+保留已有修复和有效测试，先完成一轮业务验收并汇总失败，再集中修正；任务勾选与实际断言对齐。只补本分工已有业务场景，不新增 SPEC 文字检查器。
+
+## 验证记录
+
+- 实现方最新评论报告：test-compile 通过，状态/OSS/清理单元测试共 14 项通过；MySQL、HTTP、真实 multipart 和密钥脚本未执行。
+- 本轮审查核对了源码和新断言，未重跑测试。测试结果来自实现方，认证及异步流问题由代码路径检出。
+- 原有密钥初始化、头像式清理调度/跨轮游标、跨页夹具、幂等顺序等业务修复继续保留；本轮新增测试不改变前轮确认的业务实现。

@@ -62,7 +62,11 @@ Operations 承载记录/重叠/提醒；Attachments 作为本领域完整文件�
 
 上传入口在 Service 检查当前管理员资格和目标员工真实存在，读取字节数以实际流量为准；解析必须为可打开 PDF，不以扩展名/MIME 判断。使用 Apache PDFBox 的稳定3系库并在实施 pom 锁定版本；缺头、损坏、加密而不可解析的文件拒绝。最大20MiB是既定业务限制，传输层 multipart 配置至少能容纳该文件及封装开销；不得影响头像原2MiB业务限制。
 
-复用 OssStorage.put/get/delete/list，Key 为 `{OSS_KEY_PREFIX}/employee-contracts/{userId}/{uuid}.pdf`，不使用 AvatarStorage。上传确认后生成 HMAC-SHA256 凭据，载荷固定版本、actorId、userId、objectKey、实际size、SHA256、issuedAt、expiresAt；Base64URL payload+签名，常量时间比较。仅本领域类实现这一小型 receipt，不引入全局文件登记表。`EMPLOYEE_CONTRACT_UPLOAD_SIGNING_KEY` 为部署注入且至少32随机字节；不写源码/日志；有效期默认1小时且可配置。伪造、过期、换用户或换操作者都拒绝。
+复用 OssStorage.put/get/delete/list，Key 为 `{OSS_KEY_PREFIX}/employee-contracts/{userId}/{uuid}.pdf`，不使用 AvatarStorage。上传确认后生成 HMAC-SHA256 凭据，载荷固定版本、actorId、userId、objectKey、实际size、SHA256、issuedAt、expiresAt；Base64URL payload+签名，常量时间比较。仅本领域类实现这一小型 receipt，不引入全局文件登记表。凭据有效期默认1小时且可配置。伪造、过期、换用户或换操作者都拒绝。
+
+`EMPLOYEE_CONTRACT_UPLOAD_SIGNING_KEY` 采用用户确认的“首次自动生成后保存复用”：部署初始化在分发配置、启动应用实例之前检查现有环境配置；字段缺失或为空时，使用密码学安全随机源生成32字节随机数，以Base64文本保存到该环境既有的持久配置，再通过环境变量注入。dev沿用 `/opt/pandora/dev.env`，现有另一部署入口沿用 `$DEPLOY_DIR/ai.env`；初始化逻辑由两入口复用，不另建密钥服务、业务表或OSS密钥对象。非空且合法的既有值原样复用，不要求操作者手工生成。
+
+首次写入须互斥且原子，只保留一份最终生效密钥；不改动同文件的其它配置，保存文件仅允许部署身份读写，不向源码、构建产物或日志输出密钥。已有非空配置非法或无法读取/保存时明确失败，不覆盖原值。配置独立于容器、镜像及临时工作区保存，重启和重新部署均不覆盖；同一环境的所有实例由同一配置源取得同一值，不在应用实例内部各自生成。凭据有效期内，由任一实例签发的凭据在重启后及其它实例上仍可验证，沿用原有身份、摘要和时效检查。
 
 创建事务持用户锁，验凭据与区间后对该 Key 的 get 验证存在、长度及摘要，数据库唯一 Key 保证一次上传最多对应一份合同。相同凭据重试且全部字段相同返回已有记录；不同字段复用同 Key 返回409，不覆盖事实。Key来自签名凭据，不接受客户端任意对象引用。
 

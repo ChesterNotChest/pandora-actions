@@ -56,6 +56,10 @@ public enum AuditAction {
     CUSTOMER_TASK_BIND(AuditTargetType.CUSTOMER, false, AuditRelatedType.TASK),
     CUSTOMER_TASK_UNBIND(AuditTargetType.CUSTOMER, false, AuditRelatedType.TASK),
 
+    EMPLOYEE_CONTRACT_CREATE(AuditTargetType.EMPLOYEE_CONTRACT, false),
+    EMPLOYEE_CONTRACT_DISABLE(AuditTargetType.EMPLOYEE_CONTRACT, false),
+    EMPLOYEE_CONTRACT_UPLOAD(AuditTargetType.USER, false),
+
     TASK_CREATE(AuditTargetType.TASK, false),
     TASK_UPDATE(AuditTargetType.TASK, false),
     TASK_RESPONSIBLE_SUCCESSION(AuditTargetType.TASK, false),
