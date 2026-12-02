@@ -11,6 +11,7 @@ import com.pandora.server.services.shared.oss.OssStorageProperties;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.TransactionDefinition;
 
@@ -18,17 +19,21 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneOffset;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -93,15 +98,83 @@ public class EmployeeContractCleanupTest {
         when(contracts.existsByAttachmentObjectKey(referenced)).thenReturn(true);
         when(contracts.existsByAttachmentObjectKey(orphan)).thenReturn(false);
         when(storage.list(anyString(), any(), eq(10)))
-                .thenReturn(new OssStorage.Page(java.util.List.of(
+                .thenReturn(new OssStorage.Page(List.of(
                         new OssStorage.Entry(referenced, NOW.minus(Duration.ofHours(30)))), "c2"))
-                .thenReturn(new OssStorage.Page(java.util.List.of(
+                .thenReturn(new OssStorage.Page(List.of(
                         new OssStorage.Entry(orphan, NOW.minus(Duration.ofHours(30)))), null));
 
         assertTrue(cleanup.runOnce() == 0);
         verify(attachments, never()).delete(referenced);
         assertTrue(cleanup.runOnce() == 1);
         verify(attachments).delete(orphan);
+
+        ArgumentCaptor<String> cursors = ArgumentCaptor.forClass(String.class);
+        verify(storage, times(2)).list(eq("test-prefix/employee-contracts/"),
+                cursors.capture(), eq(10));
+        List<String> passed = cursors.getAllValues();
+        assertNull(passed.get(0), "首轮必须从开头扫描");
+        assertEquals("c2", passed.get(1), "第二轮必须实际传递上一页返回的游标");
+    }
+
+    @Test
+    @DisplayName("扫描到末尾后下一轮重置游标")
+    void scanResetsCursorAtEnd() {
+        String referenced = "test-prefix/employee-contracts/7/" + UUID.randomUUID() + ".pdf";
+        when(users.findById(7L)).thenReturn(Optional.of(mock(User.class)));
+        when(contracts.existsByAttachmentObjectKey(referenced)).thenReturn(true);
+        when(storage.list(anyString(), any(), eq(10)))
+                .thenReturn(new OssStorage.Page(List.of(
+                        new OssStorage.Entry(referenced, NOW.minus(Duration.ofHours(30)))), "c1"))
+                .thenReturn(new OssStorage.Page(List.of(
+                        new OssStorage.Entry(referenced, NOW.minus(Duration.ofHours(30)))), null))
+                .thenReturn(new OssStorage.Page(List.of(), null));
+
+        assertEquals(0, cleanup.runOnce());
+        assertEquals(0, cleanup.runOnce());
+        assertEquals(0, cleanup.runOnce());
+        ArgumentCaptor<String> cursors = ArgumentCaptor.forClass(String.class);
+        verify(storage, times(3)).list(anyString(), cursors.capture(), eq(10));
+        assertNull(cursors.getAllValues().get(0));
+        assertEquals("c1", cursors.getAllValues().get(1));
+        assertNull(cursors.getAllValues().get(2), "末尾后必须从开头重新扫描");
+    }
+
+    @Test
+    @DisplayName("已停用合同仍保护引用对象")
+    void disabledContractReferenceProtectsObject() {
+        String key = "test-prefix/employee-contracts/7/" + UUID.randomUUID() + ".pdf";
+        when(users.findById(7L)).thenReturn(Optional.of(mock(User.class)));
+        // disabled_at 非空的合同同样由 existsByAttachmentObjectKey 命中；
+        // 清理只认可观察引用，不按状态跳过历史附件。
+        when(contracts.existsByAttachmentObjectKey(key)).thenReturn(true);
+        assertFalse(cleanup.deleteIfUnreferenced(7L, key));
+        verify(attachments, never()).delete(key);
+    }
+
+    @Test
+    @DisplayName("未知提交或锁失败不删除可能已引用对象")
+    void unknownSubmitOrLockFailureKeepsObject() {
+        String key = "test-prefix/employee-contracts/7/" + UUID.randomUUID() + ".pdf";
+        when(users.findById(7L)).thenReturn(Optional.of(mock(User.class)));
+        when(storage.list(anyString(), any(), eq(10))).thenReturn(
+                new OssStorage.Page(List.of(
+                        new OssStorage.Entry(key, NOW.minus(Duration.ofHours(30)))), null));
+
+        // 数据库提交结果不明：直接判定保留原错误，不删除；定时轮次则隔离该失败。
+        when(contracts.existsByAttachmentObjectKey(key))
+                .thenThrow(new IllegalStateException("unknown commit state"));
+        org.junit.jupiter.api.Assertions.assertThrows(IllegalStateException.class,
+                () -> cleanup.deleteIfUnreferenced(7L, key));
+        assertEquals(0, cleanup.runOnce(), "未知提交由轮次隔离，不得删除对象");
+        verify(attachments, never()).delete(key);
+
+        // 行锁失败：直接判定仍抛出（原错误保持），轮次跳过对象供后续重试。
+        doThrow(new IllegalStateException("row lock unavailable"))
+                .when(userLocks).lock(7L);
+        org.junit.jupiter.api.Assertions.assertThrows(IllegalStateException.class,
+                () -> cleanup.deleteIfUnreferenced(7L, key));
+        assertEquals(0, cleanup.runOnce(), "锁失败由轮次隔离，不得删除对象");
+        verify(attachments, never()).delete(key);
     }
 
     @Test
