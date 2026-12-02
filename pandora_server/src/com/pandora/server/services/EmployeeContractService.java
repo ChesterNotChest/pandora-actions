@@ -1,0 +1,124 @@
+package com.pandora.server.services;
+
+import com.pandora.server.requests.EmployeeContractDtos;
+import com.pandora.server.schema.AuditAction;
+import com.pandora.server.schema.EmployeeContract;
+import com.pandora.server.schema.PermissionOperation;
+import com.pandora.server.schema.PermissionResource;
+import com.pandora.server.services.AdminAuditLogModule.AdminAuditRecorder;
+import com.pandora.server.services.EmployeeContractModule.EmployeeContractAttachments;
+import com.pandora.server.services.EmployeeContractModule.EmployeeContractOperations;
+import com.pandora.server.services.EmployeeContractModule.EmployeeContractStatus;
+import com.pandora.server.services.RolePermissionModule.PermissionEvaluator.UserFact;
+import com.pandora.server.services.shared.oss.OssStorage;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.multipart.MultipartFile;
+
+import java.time.Clock;
+import java.util.List;
+
+/**
+ * 劳动合同的公开事务入口与管理员资格。
+ *
+ * <p>所有读写都要求 {@code mng:view/edit:ectr}；其他职位（含创始人）均为 stp。
+ * 创建/停用持目标用户行锁后写事实，读取与提醒不写业务审计。
+ */
+@Service
+public class EmployeeContractService {
+
+    /** 受控下载：文件名与可关闭对象一起返回，由控制器写出后关闭。 */
+    public record DownloadFile(String fileName, OssStorage.StoredObject object) {
+    }
+
+    private final EmployeeContractOperations operations;
+    private final EmployeeContractAttachments attachments;
+    private final PermissionService permissions;
+    private final AdminAuditRecorder audit;
+    private final Clock clock;
+
+    public EmployeeContractService(EmployeeContractOperations operations,
+                                   EmployeeContractAttachments attachments,
+                                   PermissionService permissions,
+                                   AdminAuditRecorder audit,
+                                   Clock clock) {
+        this.operations = operations;
+        this.attachments = attachments;
+        this.permissions = permissions;
+        this.audit = audit;
+        this.clock = clock;
+    }
+
+    @Transactional(readOnly = true)
+    public EmployeeContractDtos.Page page(UserFact actor, long userId, int page, int size) {
+        permissions.require(actor, PermissionOperation.view, PermissionResource.ectr,
+                com.pandora.server.services.RolePermissionModule.PermissionEvaluator.ResourceFacts.ownedBy(actor));
+        return operations.page(userId, page, size);
+    }
+
+    @Transactional(readOnly = true)
+    public EmployeeContractDtos.Item detail(UserFact actor, long userId, long contractId) {
+        permissions.require(actor, PermissionOperation.view, PermissionResource.ectr,
+                com.pandora.server.services.RolePermissionModule.PermissionEvaluator.ResourceFacts.ownedBy(actor));
+        return operations.detail(userId, contractId);
+    }
+
+    @Transactional(isolation = Isolation.READ_COMMITTED)
+    public EmployeeContractDtos.Item create(UserFact actor, long userId,
+                                            EmployeeContractDtos.CreateRequest request) {
+        permissions.require(actor, PermissionOperation.edit, PermissionResource.ectr,
+                com.pandora.server.services.RolePermissionModule.PermissionEvaluator.ResourceFacts.ownedBy(actor));
+        EmployeeContract contract = operations.create(actor, userId, request);
+        return operations.detail(userId, contract.getId());
+    }
+
+    @Transactional(isolation = Isolation.READ_COMMITTED)
+    public EmployeeContractDtos.DisableResult disable(UserFact actor, long userId,
+                                                      long contractId) {
+        permissions.require(actor, PermissionOperation.edit, PermissionResource.ectr,
+                com.pandora.server.services.RolePermissionModule.PermissionEvaluator.ResourceFacts.ownedBy(actor));
+        EmployeeContract contract = operations.disable(actor, userId, contractId);
+        return new EmployeeContractDtos.DisableResult(contract.getId(), contract.getDisabledAt());
+    }
+
+    /**
+     * 上传：先写 OSS 并签名凭据，再写成功审计；审计失败则整体失败，对象留给清理。
+     */
+    @Transactional(isolation = Isolation.READ_COMMITTED)
+    public EmployeeContractDtos.UploadReceipt upload(UserFact actor, long userId,
+                                                     MultipartFile file) {
+        permissions.require(actor, PermissionOperation.edit, PermissionResource.ectr,
+                com.pandora.server.services.RolePermissionModule.PermissionEvaluator.ResourceFacts.ownedBy(actor));
+        operations.requireTargetUser(userId);
+        EmployeeContractAttachments.Receipt receipt = attachments.upload(actor.id(), userId, file);
+        audit.record(actor.id(), AuditAction.EMPLOYEE_CONTRACT_UPLOAD,
+                com.pandora.server.schema.AuditTargetType.USER, userId, null, null,
+                com.pandora.server.services.AdminAuditLogModule.AuditSnapshot.empty(),
+                com.pandora.server.services.AdminAuditLogModule.AuditSnapshot.empty());
+        return new EmployeeContractDtos.UploadReceipt(receipt.token(), file.getOriginalFilename(),
+                receipt.size(), receipt.expiresAt());
+    }
+
+    @Transactional(readOnly = true)
+    public DownloadFile openAttachment(UserFact actor, long userId, long contractId) {
+        permissions.require(actor, PermissionOperation.view, PermissionResource.ectr,
+                com.pandora.server.services.RolePermissionModule.PermissionEvaluator.ResourceFacts.ownedBy(actor));
+        EmployeeContract contract = operations.requireOwned(contractId, userId);
+        String fileName = EmployeeContractStatus.safePdfFileName(contract.getContractNo());
+        return new DownloadFile(fileName, attachments.open(contract.getAttachmentObjectKey()));
+    }
+
+    @Transactional(readOnly = true)
+    public EmployeeContractDtos.ReminderResponse reminders(UserFact actor, List<Long> userIds) {
+        permissions.require(actor, PermissionOperation.view, PermissionResource.ectr,
+                com.pandora.server.services.RolePermissionModule.PermissionEvaluator.ResourceFacts.ownedBy(actor));
+        return operations.reminders(userIds);
+    }
+
+    /** 清理服务复用：读合同实体，不暴露给 HTTP。 */
+    @Transactional(readOnly = true)
+    public EmployeeContract requireContract(long contractId, long userId) {
+        return operations.requireOwned(contractId, userId);
+    }
+}

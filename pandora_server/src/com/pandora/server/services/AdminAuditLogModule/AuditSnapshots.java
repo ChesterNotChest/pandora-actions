@@ -15,6 +15,7 @@ import com.pandora.server.schema.User;
 import java.time.Instant;
 import java.time.LocalDate;
 import com.pandora.server.schema.Tag;
+import com.pandora.server.schema.EmployeeContract;
 
 /**
  * 把业务对象投影成系统日志的操作前/操作后快照。
@@ -172,6 +173,19 @@ public final class AuditSnapshots {
                 .put("signedOn", text(relation.getSignedOn()))
                 .put("startsOn", text(relation.getStartsOn()))
                 .put("endsOn", text(relation.getEndsOn()));
+    }
+
+    public static AuditSnapshot employeeContract(EmployeeContract contract) {
+        if (contract == null) {
+            return AuditSnapshot.empty();
+        }
+        return AuditSnapshot.empty()
+                .put("contractId", contract.getId())
+                .put("userId", contract.getUserId())
+                .put("termType", contract.getTermType())
+                .put("startsOn", text(contract.getStartsOn()))
+                .put("endsOn", text(contract.getEndsOn()))
+                .put("disabled", contract.getDisabledAt() != null);
     }
 
     public static AuditSnapshot customerUser(CustomerUser relation) {

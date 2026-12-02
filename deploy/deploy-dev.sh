@@ -43,6 +43,11 @@ grep -qx 'DB_USER=pandora_dev' "$ENV_FILE"
 for key in OSS_BUCKET OSS_REGION OSS_KEY_PREFIX OSS_CREDENTIALS_MODE; do
   grep -Eq "^${key}=.+" "$ENV_FILE"
 done
+# 首次部署自动生成并持久复用合同凭据密钥；两入口共用同一脚本。
+SOURCE_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
+# shellcheck source=deploy/ensure-employee-contract-signing-key.sh
+source "$SOURCE_DIR/ensure-employee-contract-signing-key.sh"
+ensure_employee_contract_signing_key "$ENV_FILE"
 ! grep -q '^AVATAR_STORAGE_ROOT=' "$ENV_FILE"
 test "$(docker inspect -f '{{.State.Status}}' pandora)" = exited
 test "$(docker inspect -f '{{.State.Status}}' pandora-mysql)" = running

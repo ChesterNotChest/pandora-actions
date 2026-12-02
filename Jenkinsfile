@@ -123,6 +123,8 @@ pipeline {
                                 "$DEPLOY_USER@$DEPLOY_HOST:$DEPLOY_DIR/organization-migration/"
                             scp Dockerfile .dockerignore \
                                 "$DEPLOY_USER@$DEPLOY_HOST:$DEPLOY_DIR/"
+                            scp deploy/ensure-employee-contract-signing-key.sh \
+                                "$DEPLOY_USER@$DEPLOY_HOST:$DEPLOY_DIR/"
 
                             ssh "$DEPLOY_USER@$DEPLOY_HOST" "
                                 set -e
@@ -141,6 +143,7 @@ pipeline {
                                 set -e
                                 cd $DEPLOY_DIR
                                 test -s $DEPLOY_DIR/ai.env
+                                bash $DEPLOY_DIR/ensure-employee-contract-signing-key.sh $DEPLOY_DIR/ai.env
                                 docker build -t $IMAGE_NAME:$BUILD_NUMBER .
                                 # Maintenance window: no old/new application may write while preflight runs.
                                 # Explicit decisions are provisioned by the operator; never auto-select ambiguities.

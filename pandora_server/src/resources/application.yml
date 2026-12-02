@@ -54,12 +54,12 @@ spring:
     enabled: true
     locations: classpath:db/migration
 
-  # 头像上传在业务层限制 2 MiB；传输层留少量 multipart 头余量。
-  # 超过此处的请求由统一异常处理映射为 VALIDATION_FAILED(file)，不再是 500。
+  # 传输层需容纳劳动合同 20 MiB 上限与 multipart 封装开销；
+  # 头像原有 2 MiB 业务限制继续由头像入口单独校验。
   servlet:
     multipart:
-      max-file-size: 3MB
-      max-request-size: 4MB
+      max-file-size: 21MB
+      max-request-size: 22MB
 
 server:
   port: ${SERVER_PORT:8080}
@@ -125,6 +125,12 @@ springdoc:
 # ═══════════════════════════════════════════════════════════════
 pandora:
   business-zone: ${BUSINESS_ZONE:+08:00}
+
+  # ── 劳动合同附件签名 ────────────────────────────────────────
+  # 签名密钥由部署注入，至少 32 随机字节；未配置时上传明确失败，不落默认值。
+  employee-contract:
+    upload-signing-key: ${EMPLOYEE_CONTRACT_UPLOAD_SIGNING_KEY:}
+    upload-receipt-ttl: ${EMPLOYEE_CONTRACT_UPLOAD_RECEIPT_TTL:PT1H}
 
   # ── OSS 对象存储 ────────────────────────────────────────────
   # 真实 Bucket、Region、Endpoint、角色名和凭证全部由部署环境注入；

@@ -98,6 +98,18 @@
   - [ ] pandora_server/src/com/pandora/server/tests/EmployeeContractTest/EmployeeContractOssTest.java::清理宽限与引用保护
 - Assertion scope: 输入：分别扫描宽限内无引用、宽限外无引用、有引用已停用、提交未知及删除失败对象。断言：仅确定过宽限且无引用者删除；其余保护或延后重试，历史附件不丢失。
 
+### Requirement: 上传凭据密钥首次生成并持久复用
+
+#### Scenario: 首次初始化与并发复用
+- Test/check:
+  - [ ] scripts/ci/tests/test_deployment_contract.py::EmployeeContractSigningKeyInitializationTests
+- Assertion scope: 输入：隔离的环境配置缺少或留空密钥，两个初始化调用并发执行、随后重复初始化，另测已有合法密钥及非空非法配置。断言：实际执行共用初始化逻辑，仅生成一份32字节强随机密钥并保存复用；已有合法值及其它配置原样保留，文件访问权限受限，日志不含密钥，非法配置或无法保存时明确失败而不覆盖。测试执行实际初始化逻辑，不以源码字符串匹配代替。
+
+#### Scenario: 重启及多实例验证原凭据
+- Test/check:
+  - [ ] pandora_server/src/com/pandora/server/tests/EmployeeContractTest/EmployeeContractOssTest.java::持久密钥重启与跨实例验签
+- Assertion scope: 输入：实例A使用已持久化密钥签发凭据，再销毁并重新建立附件组件，实例B独立读取同一配置，分别提交原凭据。断言：未过期且身份/内容合法时验签成功，不需要重新上传；过期、篡改及换操作者/员工仍拒绝，原到期时刻不变。
+
 ### Requirement: 历史附件命名不依赖上传临时名称
 
 #### Scenario: 历史下载命名与内容
