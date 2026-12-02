@@ -9,6 +9,7 @@ import 'package:pandora_actions/admin/pages/admin_goal_archive_page.dart';
 import 'package:pandora_actions/admin/pages/admin_goal_page.dart';
 import 'package:pandora_actions/admin/pages/admin_home_page.dart';
 import 'package:pandora_actions/admin/pages/admin_organization_page.dart';
+import 'package:pandora_actions/admin/features/personnel/widgets/personnel_detail_pane.dart';
 import 'package:pandora_actions/admin/pages/admin_personnel_page.dart';
 import 'package:pandora_actions/admin/shell/admin_routes.dart';
 import 'package:pandora_actions/admin/shell/admin_work_area.dart';
@@ -70,12 +71,7 @@ void main() {
   }
 
   Future<void> openFirstPersonnelDetail(WidgetTester tester) async {
-    final Finder cardButton = find.text('查看资料');
-    final Finder rowButton = find.text('查看');
-    final Finder target = cardButton.evaluate().isNotEmpty
-        ? cardButton.first
-        : rowButton.first;
-    await tester.tap(target);
+    await tester.tap(find.byKey(const Key('personnel-row-u-1001')));
     await tester.pumpAndSettle(const Duration(milliseconds: 50));
   }
 
@@ -187,7 +183,7 @@ void main() {
       auditMeasure('personnel.$suffix.search', search);
       expect(
         search.left,
-        moreOrLessEquals(contentLeft(tester) + 25, epsilon: 0.1),
+        moreOrLessEquals(contentLeft(tester) + 4, epsilon: 0.1),
       );
       expect(search.right, lessThanOrEqualTo(work.right));
 
@@ -230,7 +226,7 @@ void main() {
     });
   }
 
-  testWidgets('人员详情浮层 1024×768、1.3：标签与操作可读', (WidgetTester tester) async {
+  testWidgets('人员详情原位 1024×768、1.3：标签与操作可读', (WidgetTester tester) async {
     await pumpAuditPage(
       tester,
       viewport: const Size(1024, 768),
@@ -242,13 +238,14 @@ void main() {
       ),
     );
     await openFirstPersonnelDetail(tester);
-    await expectClean(tester, '人员详情浮层 1.3 不应有布局异常');
-    final Finder label = find.descendant(
-      of: find.byType(AlertDialog),
-      matching: find.text('登录名'),
-    );
+    final Finder pane = find.byType(PersonnelDetailPane);
+    expect(pane, findsOneWidget);
+    await tester.ensureVisible(pane);
+    await tester.pumpAndSettle();
+    await expectClean(tester, '人员详情原位 1.3 不应有布局异常');
+    final Finder label = find.descendant(of: pane, matching: find.text('登录名'));
     final Finder value = find.descendant(
-      of: find.byType(AlertDialog),
+      of: pane,
       matching: find.text('zhuge.yunfan'),
     );
     expect(label, findsOneWidget);
@@ -256,10 +253,11 @@ void main() {
     final double gap = labelInnerGap(tester, label);
     auditNote('personnel.detail.labelGap=${gap.toStringAsFixed(1)}');
     expect(gap, greaterThanOrEqualTo(8));
-    for (final String action in <String>['关闭', '编辑资料', '重置密码', '离职']) {
-      final Rect rect = tester.getRect(
-        find.widgetWithText(PaperButton, action),
-      );
+    for (final String action in <String>['编辑资料', '管理合同', '重置密码', '离职']) {
+      final Finder button = find.widgetWithText(PaperButton, action);
+      await tester.ensureVisible(button);
+      await tester.pumpAndSettle();
+      final Rect rect = tester.getRect(button);
       expect(rect.bottom, lessThanOrEqualTo(768));
       expect(rect.right, lessThanOrEqualTo(1024));
     }
@@ -277,7 +275,7 @@ void main() {
         viewer: auditAdminViewer,
       ),
     );
-    await tester.tap(find.text('新建人员'));
+    await tester.tap(find.byKey(const Key('personnel-create')));
     await tester.pumpAndSettle(const Duration(milliseconds: 50));
     await expectClean(tester, '人员表单浮层 1.3 不应有布局异常');
     final Rect cancel = tester.getRect(find.widgetWithText(PaperButton, '取消'));
@@ -302,7 +300,7 @@ void main() {
         viewer: auditAdminViewer,
       ),
     );
-    await tester.tap(find.text('新建人员'));
+    await tester.tap(find.byKey(const Key('personnel-create')));
     await tester.pumpAndSettle(const Duration(milliseconds: 50));
     await tester.enterText(
       find.byKey(const Key('personnel-form-username')),
@@ -324,7 +322,13 @@ void main() {
     await tester.pumpAndSettle(const Duration(milliseconds: 50));
 
     await expectClean(tester, '人员表单截图前不应有布局异常');
-    expect(find.text('1990.01.01'), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byKey(const Key('personnel-form-birthday-derived')),
+        matching: find.text('1990.01.01'),
+      ),
+      findsOneWidget,
+    );
     expect(find.byType(PaperOptionalDateField), findsNothing);
 
     final Directory output = Directory(

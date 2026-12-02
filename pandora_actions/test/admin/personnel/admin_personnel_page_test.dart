@@ -356,14 +356,22 @@ void main() {
   });
 
   group('权限：增删改与重置只限管理员', () {
-    testWidgets('非管理员看不到任何写入口，详情只读', (WidgetTester tester) async {
+    testWidgets('非管理员看不到任何写入口与合同入口，详情只读', (WidgetTester tester) async {
       final FakePersonnelRepository repository = FakePersonnelRepository(
         records: <Personnel>[testPersonnel(id: 'u-1', name: '张三')],
       );
-      await pumpPage(tester, repository: repository, viewer: headViewer);
+      final FakeEmployeeContractRepository contracts =
+          FakeEmployeeContractRepository();
+      await pumpPage(
+        tester,
+        repository: repository,
+        viewer: headViewer,
+        contractRepository: contracts,
+      );
 
       expect(find.text('张三'), findsWidgets);
       expect(find.text('新建人员'), findsNothing);
+      expect(find.text('管理合同'), findsNothing);
       expect(find.byType(PersonnelDetailPane), findsOneWidget);
 
       expect(find.text('张三'), findsWidgets);
@@ -378,6 +386,8 @@ void main() {
       expect(repository.updateCallCount, 0);
       expect(repository.disableCallCount, 0);
       expect(repository.resetCallCount, 0);
+      expect(contracts.listCallCount, 0, reason: '非管理员不请求合同列表');
+      expect(contracts.remindersCallCount, 0, reason: '非管理员不请求合同提醒');
     });
 
     testWidgets('身份未知同样不提供写入口', (WidgetTester tester) async {
@@ -906,6 +916,32 @@ void main() {
       expect(find.text('合同 30 天后到期'), findsOneWidget);
     });
 
+    testWidgets('服务端返回 0 天时人员行显示合同 0 天后到期', (WidgetTester tester) async {
+      final FakePersonnelRepository repository = FakePersonnelRepository(
+        records: <Personnel>[testPersonnel(id: '1', name: '张三')],
+      );
+      final contracts = FakeEmployeeContractRepository(
+        reminders: EmployeeContractReminderPage(
+          asOfDate: DateTime(2026, 6, 1),
+          items: <EmployeeContractReminder>[
+            EmployeeContractReminder(
+              userId: 1,
+              contractId: 7,
+              daysRemaining: 0,
+            ),
+          ],
+        ),
+      );
+      await pumpPage(
+        tester,
+        repository: repository,
+        viewer: adminViewer,
+        contractRepository: contracts,
+      );
+
+      expect(find.text('合同 0 天后到期'), findsOneWidget);
+    });
+
     testWidgets('命中提醒的员工行显示到期 chip；详情提供合同入口', (WidgetTester tester) async {
       // 人员 id 为数字字符串，与合同提醒的 userId 语义一致。
       final FakePersonnelRepository repository = FakePersonnelRepository(
@@ -1022,12 +1058,22 @@ void main() {
       expect(find.textContaining('上传成功'), findsOneWidget);
     }
 
-    testWidgets('实际人员页停用先显示不可恢复确认，取消不请求', (WidgetTester tester) async {
+    testWidgets('实际人员页停用先显示不可恢复确认，成功后行提醒消失', (WidgetTester tester) async {
       final FakePersonnelRepository repository = FakePersonnelRepository(
         records: <Personnel>[testPersonnel(id: '1', name: '张三')],
       );
       final contracts = buildContracts(
         items: <EmployeeContract>[contractFixture(contractId: 7)],
+        reminders: EmployeeContractReminderPage(
+          asOfDate: DateTime(2026, 6, 1),
+          items: <EmployeeContractReminder>[
+            EmployeeContractReminder(
+              userId: 1,
+              contractId: 7,
+              daysRemaining: 30,
+            ),
+          ],
+        ),
       );
       await pumpPage(
         tester,
@@ -1035,6 +1081,7 @@ void main() {
         viewer: adminViewer,
         contractRepository: contracts,
       );
+      expect(find.text('合同 30 天后到期'), findsOneWidget);
 
       await tester.tap(find.text('管理合同').first);
       await pumpFrames(tester);
@@ -1052,9 +1099,14 @@ void main() {
 
       await tester.tap(find.byKey(const Key('employee-contract-disable')));
       await pumpFrames(tester);
+      contracts.reminders = EmployeeContractReminderPage(
+        asOfDate: DateTime(2026, 6, 1),
+        items: <EmployeeContractReminder>[],
+      );
       await tester.tap(find.byKey(const Key('contracts-disable-confirm')));
       await pumpFrames(tester, frames: 40);
       expect(contracts.disableCallCount, 1);
+      expect(find.text('合同 30 天后到期'), findsNothing);
     });
 
     testWidgets('返回资料保存并离开：创建成功后重查该员工提醒', (WidgetTester tester) async {

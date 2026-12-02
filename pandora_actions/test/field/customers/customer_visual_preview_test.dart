@@ -144,10 +144,12 @@ void main() {
       await tester.scrollUntilVisible(
         section,
         160,
-        scrollable: find.descendant(
-          of: find.byType(ListView).first,
-          matching: find.byType(Scrollable),
-        ).first,
+        scrollable: find
+            .descendant(
+              of: find.byType(ListView).first,
+              matching: find.byType(Scrollable),
+            )
+            .first,
       );
       await Scrollable.ensureVisible(tester.element(section), alignment: 0.4);
       await tester.pumpAndSettle();

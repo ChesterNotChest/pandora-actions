@@ -152,6 +152,33 @@ void main() {
       expect(repository.listCallCount, greaterThan(listCountAfterFirst));
     });
 
+    test('切员工后旧上传成功不得写入新员工', () async {
+      final repository = buildRepository(
+        firstPage: <EmployeeContract>[contractFixture(contractId: 7)],
+        defaultContract: contractFixture(contractId: 7),
+      );
+      final controller = EmployeeContractController(repository: repository);
+      addTearDown(controller.dispose);
+      await controller.load('1');
+      repository.uploadGate = Completer<void>();
+
+      final upload = controller.selectFile(
+        fileName: 'contract-1.pdf',
+        bytes: <int>[0x25, 0x50, 0x44, 0x46, 0x2d, 0x31],
+      );
+      await Future<void>.delayed(Duration.zero);
+      await controller.load('2');
+      repository.uploadGate?.complete();
+      await upload;
+
+      expect(controller.userId, '2');
+      expect(controller.selectedFile, isNull);
+      expect(controller.receipt, isNull);
+      expect(controller.attachmentPhase, EmployeeContractAttachmentPhase.empty);
+      expect(controller.draft.uploadReceipt, isNull);
+      expect(repository.uploadCallCount, 1);
+    });
+
     test('旧员工的迟到列表响应被丢弃', () async {
       final repository = buildRepository(
         firstPage: [contractFixture(contractId: 7)],

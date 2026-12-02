@@ -14,17 +14,21 @@ Future<void> auditOrganizationBoard(WidgetTester tester) async {
   expect(tree.left, greaterThanOrEqualTo(work.left));
   expect(tree.right, lessThanOrEqualTo(work.right));
   final pool = find.byKey(const ValueKey('org.drop.pool.pool'));
+  final treeWidget = find.byKey(OrganizationKeys.tree);
   if (pool.evaluate().isEmpty) {
-    await tester.scrollUntilVisible(
-      pool,
-      160,
-      scrollable: find
-          .descendant(
-            of: find.byKey(OrganizationKeys.tree),
-            matching: find.byType(Scrollable),
-          )
-          .first,
-    );
+    final vertical = find
+        .descendant(
+          of: treeWidget,
+          matching: find.byWidgetPredicate(
+            (widget) =>
+                widget is Scrollable &&
+                widget.axisDirection == AxisDirection.down,
+          ),
+        )
+        .first;
+    final ScrollableState state = tester.state<ScrollableState>(vertical);
+    state.position.jumpTo(state.position.maxScrollExtent);
+    await tester.pumpAndSettle();
   }
   expect(pool, findsOneWidget);
   final poolRect = tester.getRect(pool);
@@ -66,13 +70,13 @@ Future<void> auditOrganizationBoard(WidgetTester tester) async {
 
 Future<void> revealAuditTeam(WidgetTester tester) async {
   final node = find.byKey(const ValueKey('org.toggle.team.t-long'));
-  final scroll = find
-      .descendant(
-        of: find.byKey(OrganizationKeys.tree),
-        matching: find.byType(Scrollable),
-      )
-      .first;
-  await tester.scrollUntilVisible(node, 80, scrollable: scroll);
+  final treeWidget = find.byKey(OrganizationKeys.tree);
+  for (var attempt = 0; attempt < 20 && node.evaluate().isEmpty; attempt++) {
+    await tester.drag(treeWidget, const Offset(0, -80));
+    await tester.pumpAndSettle();
+  }
+  await tester.ensureVisible(node);
+  await tester.pumpAndSettle();
   if (find
       .byKey(const ValueKey('org.drop.teamLeader.t-long'))
       .evaluate()
