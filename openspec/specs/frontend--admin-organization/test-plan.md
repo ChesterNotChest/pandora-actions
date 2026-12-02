@@ -636,3 +636,12 @@ Spec: [spec.md](spec.md)
   - [ ] pandora_actions/test/admin/organization/admin_organization_page_test.dart::归档树只读任务
   - [ ] pandora_actions/test/admin/organization/organization_controller_test.dart::归档区禁止写与顺延
 - Assertion scope: 该部门及下属团队不再显示当前成员或负责人，包含原离职人员；页面不缓存旧归属
+
+### Requirement: 组织分区底色标识
+
+#### Scenario: 组织各分区可辨识
+
+- Test/check:
+  - [X] pandora_actions/test/admin/organization/organization_dense_tabs_test.dart::收起的部门目录接收普通成员并刷新真实快照
+- Assertion scope: 收起组织仍可拖入成员并刷新，底色修改不改变该交互。
+- Coverage note: 根人员、收起组织与用户池底色层次等待用户本机审核。

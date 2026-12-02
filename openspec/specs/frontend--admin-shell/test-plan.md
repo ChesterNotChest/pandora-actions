@@ -197,6 +197,40 @@ Spec: [spec.md](spec.md)
   - [ ] 覆盖缺口：未以非管理员深链进入 `/task-history` 断言页面不显示历史数据；无权限断言来自注入的 forbidden 失败。
 - Assertion scope: 导航含独立任务历史条目；仅管理员可见该入口与系统日志；权限失败显示无权限文案并清除敏感数据。
 
+### Requirement: 工作区准备完成前隐藏左侧栏目
+
+#### Scenario: 准备期间与完成后的栏目可见性
+
+- Test/check:
+  - [X] pandora_actions/test/admin/loading/admin_workspace_gate_test.dart::businessBuilderNotCalledBeforeReady
+- Assertion scope: 准备完成前无 AdminNavRail、无导航项和业务内容；完成后导航与原目标人员页同时出现。
+
+#### Scenario: 失败重试与未知深链
+
+- Test/check:
+  - [X] pandora_actions/test/admin/loading/admin_workspace_gate_test.dart::failureShowsRetryAndResumes
+  - [X] pandora_actions/test/admin/loading/admin_workspace_gate_test.dart::unknownRouteHidesNavigationUntilReady
+- Assertion scope: 失败时栏目隐藏而重试可操作；重试完成后显示栏目；未知深链准备期间同样无栏目，完成后显示未找到并保留路径。
+
+### Requirement: 紧凑管理页面标题
+
+#### Scenario: 标题区域压缩
+
+- Test/check:
+  - [X] pandora_actions/test/admin/shell/admin_shell_layout_test.dart::工作区按视觉基线保留 24 边距并公布自身矩形
+  - [X] pandora_actions/test/admin/shell/admin_shell_layout_test.dart::文字放大后工作区仍可用且无溢出异常
+- Assertion scope: 内容上边距从旧基线压缩，保持工作区矩形约定及放大文字后的可用性。
+- Coverage note: 全部页面标题与下方内容的实际视觉效果等待用户本机审核。
+
+### Requirement: 管理端品牌首字母大写
+
+#### Scenario: 品牌字样展示
+
+- Test/check:
+  - [X] pandora_actions/test/admin/shell/admin_shell_layout_test.dart::七条业务路由都渲染在同一个外壳里
+- Assertion scope: 各业务路由实际构建的外壳均包含首字母大写的 Pandora 品牌文字。
+- Coverage note: 本机脚本及截图作为交付验收辅助，不代替用户最终视觉审核。
+
 ## 缺口汇总
 
 - 登出「结果无法确认」分支（超时/未知结果）未覆盖。

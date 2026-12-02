@@ -282,7 +282,7 @@
 
 ### Requirement: 人员列表支持内容关键词搜索
 
-`GET /api/users` SHALL 接受可选查询参数 `keyword`。同一个去除首尾空白后的关键词 SHALL 在 `realName`、`username`、`phone` 三个字段之间做不区分大小写的字面子串 OR；缺省或空白 SHALL 不施加内容限制。除显式 `ALL` 外，状态、用户查看权限与逻辑删除（`DISABLED`）等条件 SHALL 与该内容条件 AND；`ALL` 仍与权限、关键词及其它筛选 AND。`%`、`_` 等字符 SHALL 按普通字面字符匹配，SHALL NOT 作为正则或通配符生效。结果 SHALL 按 `userId` 去重、使用既有稳定排序与分页；`total` SHALL 只计最终集合。密码、散列、认证信息及职位枚举等未声明字段 SHALL NOT 参与内容搜索；人员列表摘要形状不变。
+`GET /api/users` SHALL 接受可选查询参数 `keyword`。同一个去除首尾空白后的关键词 SHALL 在 `realName`、`username`、`phone` 三个字段之间做不区分大小写的字面子串 OR；缺省或空白 SHALL 不施加内容限制。除显式 `ALL` 外，状态、用户查看权限与逻辑删除（`DISABLED`）等条件 SHALL 与该内容条件 AND；`ALL` 仍与权限、关键词及其它筛选 AND。`%`、`_` 等字符 SHALL 按普通字面字符匹配，SHALL NOT 作为正则或通配符生效。结果 SHALL 按 `userId` 去重、缺省按 userId 升序，显式排序使用本规格人员表格查询规则，并稳定分页；`total` SHALL 只计最终集合。密码、散列、认证信息及职位枚举等未声明字段 SHALL NOT 参与内容搜索；人员列表摘要形状不变。
 
 #### Scenario: 姓名、登录名、电话分别命中
 - **WHEN** 同一个关键词分别只出现在一名人员的姓名、登录名或电话号码中
@@ -314,7 +314,7 @@
 
 ### Requirement: 人员列表状态 ALL 使用统一查询
 
-`GET /api/users` 的 `status` SHALL 接受 `ENABLED`、`DISABLED`、`ALL`；缺省或空白 SHALL 为 `ENABLED`。`ALL` SHALL 在服务端同一条查询、同一 `userId` 稳定排序、同一关键词谓词与同一 count/`total` 查询中同时包含两种状态，SHALL NOT 由客户端先按状态分别分页再拼接。`ALL` 仍 SHALL 与查看权限、关键词及其它筛选条件 AND。非法状态 SHALL 返回 `VALIDATION_FAILED` 并定位 `status`。
+`GET /api/users` 的 `status` SHALL 接受 `ENABLED`、`DISABLED`、`ALL`；缺省或空白 SHALL 为 `ENABLED`。`ALL` SHALL 在服务端同一条查询、同一服务端稳定排序、同一关键词谓词与同一 count/`total` 查询中同时包含两种状态，SHALL NOT 由客户端先按状态分别分页再拼接。`ALL` 仍 SHALL 与查看权限、关键词及其它筛选条件 AND。非法状态 SHALL 返回 `VALIDATION_FAILED` 并定位 `status`。
 
 #### Scenario: 缺省仍只看在岗
 - **WHEN** 请求未给出 `status` 或给出空白
@@ -327,6 +327,18 @@
 #### Scenario: 非法状态被拒
 - **WHEN** 请求 `status=ARCHIVED` 等未声明取值
 - **THEN** 返回 `VALIDATION_FAILED` 并定位 `status`，不执行搜索、不返回部分结果
+
+### Requirement: 人员表格查询支持列筛选排序
+
+GET /api/users SHALL 在既有 keyword/status 外支持 realName、username、phone 字面包含及 positions 多选；新增 statuses 多选与 status 不得同时提交。不同列与 keyword、权限 AND，同列多值 OR。sortBy 仅 realName/position/username/phone/status/userId，sortDirection 仅 ASC/DESC；缺省 userId ASC，补 userId ASC 同值排序。文本上限 realName32、username64、phone32、keyword128 码点。非法参数返回字段校验错误；集合与 total 同条件，无客户端拼页。
+
+#### Scenario: 组合过滤与稳定分页
+- **WHEN** 同名同职位人员跨页，叠加列条件与 keyword 后按姓名排序
+- **THEN** 结果为所有条件交集，页间不重不漏，count 同谓词且姓名同值按 userId 升序
+
+#### Scenario: 白名单与字面筛选
+- **WHEN** 提交非法排序列、status 与 statuses 并存，或含百分号下划线的列筛选
+- **THEN** 非法参数整次拒绝不拼 SQL；合法文本按字面处理，既有调用无新参仍 userId ASC
 
 ### Requirement: 角色只能经组织任命变化
 人员资料 不得（SHALL NOT） 提供角色或权限组直接变更。部门老总、团队长角色 应当（SHALL） 只由对应负责人任命取得，离任释放；管理员、创始人角色 禁止（MUST NOT） 经人员资料或组织任命改变。任何资料请求携带角色、职位或权限组字段 应当（SHALL） 被拒绝，不产生半写。普通资料编辑仍按 `user.edit` 判定。

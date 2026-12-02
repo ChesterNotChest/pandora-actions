@@ -92,6 +92,27 @@ Spec: [spec.md](spec.md)
   - [X] pandora_actions/test/api_admin/home/backend_admin_home_repository_test.dart::权限拒绝映射为 MetricDenied，服务端失败映射为 BackendUnavailable
 - Assertion scope: 失败项显示「暂不可用」而不冒零，其余项保持真实值；绿墙被拒只影响绿墙。
 
+### Requirement: 绿墙及范围展示尺寸
+
+#### Scenario: 绿墙与范围在卡内展示
+
+- Test/check:
+  - [X] pandora_actions/test/admin/home/admin_home_page_test.dart::桌面首页绿墙填充剩余空间且页面不纵向滚动
+  - [X] pandora_actions/test/admin/home/admin_home_page_test.dart::窄屏放大字号仍可读且不溢出
+- Assertion scope: 桌面内容不溢出且卡片占据剩余空间，窄屏放大字号仍可读；具体视觉位置和字号由本机页面审核补足。
+- Coverage note: 网格及统计范围相对蓝框的视觉效果等待用户确认。
+
+### Requirement: 首页绿墙内容填充卡片
+
+#### Scenario: 宽屏绿墙随卡片放大
+
+- Test/check:
+  - [X] pandora_actions/test/admin/home/admin_home_page_test.dart::桌面首页绿墙填充剩余空间且页面不纵向滚动
+  - [X] pandora_actions/test/admin/home/admin_home_page_test.dart::窄屏放大字号仍可读且不溢出
+  - [X] pandora_actions/test/admin/home/admin_home_page_test.dart::点击「重新读取指标」重读五项，刷新中保留旧值
+- Assertion scope: 桌面固定高度、窄屏和放大字号不溢出，刷新旧数据可用且无布局异常。
+- Coverage note: 卡内填充、放大尺寸及留白由本机截图和用户审核确认；变更计划引用的 `home_refresh_intrinsic_test.dart` 当前不存在，刷新旧值由 `admin_home_page_test.dart` 对应用例覆盖。
+
 ## 缺口汇总
 
 - `离职者不计入在岗人数`：缺 `DISABLED` 用户参与计数的断言（计数层）。

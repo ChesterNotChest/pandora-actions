@@ -467,6 +467,23 @@ Spec: [spec.md](spec.md)
   - [X] pandora_server/src/com/pandora/server/tests/UserTest/UserServiceTest.java::invalidStatusIsRejectedBeforeSearch
 - Assertion scope: 非法 status 返回 400 且不执行内容查询。
 
+### Requirement: 人员表格查询支持列筛选排序
+
+#### Scenario: 组合过滤与稳定分页
+
+- Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/UserTest/UserTableQueryMysqlTest.java::combinesLiteralFiltersAndCountsBeforeStablePagination
+  - [X] pandora_server/src/com/pandora/server/tests/UserTest/UserTableQueryMysqlTest.java::enumSelectionsAreOrWithinColumnAndAndAcrossColumns
+- Assertion scope: 输入：同名同职位人员跨页，叠加列条件与 keyword 后按姓名排序。断言：结果为所有条件交集，页间不重不漏，count 同谓词且姓名同值按 userId 升序。
+
+#### Scenario: 白名单与字面筛选
+
+- Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/UserTest/UserControllerTest.java::invalidTableParametersAreRejectedBeforeQuery
+  - [X] pandora_server/src/com/pandora/server/tests/UserTest/UserTableQueryMysqlTest.java::columnSearchTreatsWildcardAndEscapeCharactersLiterally
+  - [X] pandora_server/src/com/pandora/server/tests/UserTest/UserSearchSqliteTest.java::productionServiceCombinesFiltersAndRejectsInvalidQueries
+- Assertion scope: 输入：提交非法排序列、status 与 statuses 并存，或含百分号下划线的列筛选。断言：非法参数整次拒绝不拼 SQL；合法文本按字面处理，既有调用无新参仍 userId ASC。
+
 ### Requirement: 角色只能经组织任命变化
 
 #### Scenario: 非管理员持有普通编辑权也不能改职位
