@@ -1,5 +1,7 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart' show Uint8List;
+
 import 'package:chopper/chopper.dart';
 import 'package:http/http.dart' as http;
 
@@ -430,4 +432,8 @@ class _BackendApiAdminApi implements AdminApi {
     )
     request,
   ) => _backend.invoke(request);
+
+  @override
+  Future<Uint8List> fetchBinary(String path, {String? label}) =>
+      _backend.fetchBinary(path, label: label ?? '文件');
 }

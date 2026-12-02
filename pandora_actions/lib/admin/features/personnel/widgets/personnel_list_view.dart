@@ -8,18 +8,25 @@ import 'package:pandora_actions/core/ui/paper_ui.dart';
 
 import '../personnel_list_controller.dart';
 import '../personnel_models.dart';
+import '../employee_contract_controller.dart';
+import '../employee_contract_models.dart';
 import 'personnel_status_chip.dart';
 
+/// 人员列表 —— 左栏常驻表格；命中到期提醒的员工在状态旁显示提醒 chip。
 class PersonnelListView extends StatelessWidget {
   const PersonnelListView({
     super.key,
     required this.controller,
     required this.onOpenDetail,
     this.selectedUserId,
+    this.reminderController,
   });
   final PersonnelListController controller;
   final Future<void> Function(Personnel) onOpenDetail;
   final String? selectedUserId;
+
+  /// 合同到期提醒控制器；未注入时不显示提醒 chip。
+  final EmployeeContractReminderController? reminderController;
 
   @override
   Widget build(BuildContext context) => Column(
@@ -33,6 +40,7 @@ class PersonnelListView extends StatelessWidget {
                   person: person,
                   selected: person.id == selectedUserId,
                   onOpen: () => onOpenDetail(person),
+                  reminderController: reminderController,
                 ),
           separatorBuilder: (context, index) =>
               controller.paged.items[index].isRoot ||
@@ -57,8 +65,10 @@ class PersonnelRootSection extends StatelessWidget {
     super.key,
     required this.controller,
     required this.onOpenDetail,
+    this.reminderController,
   });
   final PersonnelListController controller;
+  final EmployeeContractReminderController? reminderController;
   final Future<void> Function(Personnel) onOpenDetail;
   @override
   Widget build(BuildContext context) => SingleChildScrollView(
@@ -73,10 +83,16 @@ class PersonnelRootSection extends StatelessWidget {
         for (final root in controller.rootPersonnel)
           Padding(
             padding: const EdgeInsets.only(right: 8),
-            child: ActionChip(
-              backgroundColor: Theme.of(context).colorScheme.surface,
-              label: Text('${root.name} · ${root.position.label}'),
-              onPressed: () => unawaited(onOpenDetail(root)),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                ActionChip(
+                  backgroundColor: Theme.of(context).colorScheme.surface,
+                  label: Text('${root.name} · ${root.position.label}'),
+                  onPressed: () => unawaited(onOpenDetail(root)),
+                ),
+                _ContractReminderChip.forPerson(root, reminderController),
+              ],
             ),
           ),
       ],
@@ -106,6 +122,46 @@ class PersonnelTableHeader extends StatelessWidget {
         ),
     ],
   );
+}
+
+/// 行级合同到期提醒 chip：命中 [EmployeeContractReminderController] 的员工
+/// 显示「合同 N 天后到期」；未注入控制器、未命中或加载中都不占位。
+class _ContractReminderChip extends StatelessWidget {
+  const _ContractReminderChip({required this.daysRemaining});
+
+  final int daysRemaining;
+
+  static Widget forPerson(
+    Personnel person,
+    EmployeeContractReminderController? reminderController,
+  ) {
+    final EmployeeContractReminder? reminder = reminderController?.reminderFor(
+      person.id,
+    );
+    if (reminder == null) return const SizedBox.shrink();
+    return Padding(
+      padding: const EdgeInsets.only(left: 4),
+      child: _ContractReminderChip(daysRemaining: reminder.daysRemaining),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final AppColors colors = AppTheme.colors(context);
+    final AppTextStyles text = AppTheme.text(context);
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+      decoration: BoxDecoration(
+        color: Color.alphaBlend(
+          colors.butter.withValues(alpha: 0.6),
+          colors.surface,
+        ),
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: colors.hairline, width: AppStroke.hair),
+      ),
+      child: Text('合同 $daysRemaining 天后到期', style: text.nav),
+    );
+  }
 }
 
 class _HeaderCell extends StatelessWidget {
@@ -348,10 +404,12 @@ class _PersonnelRow extends StatefulWidget {
     required this.person,
     required this.selected,
     required this.onOpen,
+    this.reminderController,
   });
   final Personnel person;
   final bool selected;
   final Future<void> Function() onOpen;
+  final EmployeeContractReminderController? reminderController;
   @override
   State<_PersonnelRow> createState() => _PersonnelRowState();
 }
@@ -406,6 +464,10 @@ class _PersonnelRowState extends State<_PersonnelRow> {
                       ),
                     ),
                   Expanded(child: PersonnelStatusChip(status: person.status)),
+                  _ContractReminderChip.forPerson(
+                    person,
+                    widget.reminderController,
+                  ),
                 ],
               ),
             ),

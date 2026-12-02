@@ -5,6 +5,9 @@ import 'package:flutter/material.dart';
 import 'package:pandora_actions/core/theme/app_theme.dart';
 import 'package:pandora_actions/core/ui/paper_ui.dart';
 
+import '../features/personnel/employee_contract_controller.dart';
+import '../features/personnel/contract_file_picker.dart';
+import '../features/personnel/employee_contract_repository.dart';
 import '../features/personnel/personnel_admission.dart';
 import '../features/personnel/personnel_form_controller.dart';
 import '../features/personnel/personnel_list_controller.dart';
@@ -12,6 +15,7 @@ import '../features/personnel/personnel_leave_scope.dart';
 import '../features/personnel/personnel_models.dart';
 import '../features/personnel/personnel_repository.dart';
 import '../features/personnel/widgets/personnel_credential_dialog.dart';
+import '../features/personnel/widgets/employee_contract_pane.dart';
 import '../features/personnel/widgets/personnel_detail_pane.dart';
 import '../features/personnel/widgets/personnel_form_dialog.dart';
 import '../features/personnel/widgets/personnel_list_view.dart';
@@ -23,6 +27,9 @@ typedef PersonnelContractsPaneBuilder = Widget Function(
   String userId,
   VoidCallback onBack,
 );
+
+/// 离开新建合同草稿时的三种决策。
+enum _ContractsLeaveChoice { save, discard, cancel }
 
 /// 管理端人员管理页（路由 `/personnel`）。
 ///
@@ -49,9 +56,11 @@ class AdminPersonnelPage extends StatefulWidget {
     this.viewer,
     this.pageSize = PersonnelListController.defaultPageSize,
     this.organizationRepository,
+    this.contractRepository = const UnavailableEmployeeContractRepository(),
     this.initialUserId,
     this.onOpenOrganization,
     this.contractsPaneBuilder,
+    this.contractFilePicker,
   });
 
   /// 人员数据端口；默认未连接真实后端。
@@ -66,6 +75,9 @@ class AdminPersonnelPage extends StatefulWidget {
   /// 组织关系端口：用于人员详情的部门/团队归属读取；未注入时不显示归属区域。
   final OrganizationRepository? organizationRepository;
 
+  /// 员工劳动合同端口；未注入时详情保留显式失败默认实现，不伪造数据。
+  final EmployeeContractRepository contractRepository;
+
   /// 外部携带的用户标识：首屏直接打开该人员详情，而不是列表首行。
   final String? initialUserId;
 
@@ -73,6 +85,9 @@ class AdminPersonnelPage extends StatefulWidget {
   final OpenOrganizationForPersonnel? onOpenOrganization;
 
   final PersonnelContractsPaneBuilder? contractsPaneBuilder;
+
+  /// 合同 PDF 选择器（生产环境接平台文件选择器；测试可注入替身）。
+  final Future<EmployeeContractFilePick?> Function()? contractFilePicker;
 
   @override
   State<AdminPersonnelPage> createState() => _AdminPersonnelPageState();
@@ -88,6 +103,8 @@ class _AdminPersonnelPageState extends State<AdminPersonnelPage>
   static const double _scrollContentMinHeight = 560;
 
   late PersonnelListController _controller;
+  late EmployeeContractController _contractController;
+  late EmployeeContractReminderController _reminderController;
   final TextEditingController _keywordController = TextEditingController();
   bool _openingForm = false;
   String? _selectedUserId;
@@ -99,6 +116,16 @@ class _AdminPersonnelPageState extends State<AdminPersonnelPage>
   PageRoute<dynamic>? _observedRoute;
   String? _keywordError;
 
+  /// 上次同步提醒时的列表查询；变化即视为全新人员集合。
+  PersonnelQuery? _lastReminderQuery;
+
+  /// 上次观察的人员列表阶段：loading → ready 表示一次正常页面刷新，
+  /// 需要重新核对服务端业务日（不启动定时器）。
+  AsyncPhase? _lastPersonnelPhase;
+
+  /// 双向失权联动的防循环标志。
+  bool _revokingContracts = false;
+
   PersonnelAccess get _access => PersonnelAccess.forOperator(
     widget.viewer ?? const PersonnelOperator.unknown(),
   );
@@ -107,9 +134,15 @@ class _AdminPersonnelPageState extends State<AdminPersonnelPage>
   void initState() {
     super.initState();
     _selectedUserId = widget.initialUserId;
+    _contractController = EmployeeContractController(
+      repository: widget.contractRepository,
+    );
+    _contractController.addListener(_handleContractControllerChanged);
+    _reminderController = _createReminderController();
     _controller = _createController();
     _controller.setVisible(true);
     _controller.addListener(_handleControllerChanged);
+    _lastReminderQuery = _controller.query;
     _controller.loadInitialIfNeeded();
   }
 
@@ -119,7 +152,8 @@ class _AdminPersonnelPageState extends State<AdminPersonnelPage>
     if (oldWidget.repository != widget.repository ||
         oldWidget.viewer != widget.viewer ||
         oldWidget.pageSize != widget.pageSize ||
-        oldWidget.organizationRepository != widget.organizationRepository) {
+        oldWidget.organizationRepository != widget.organizationRepository ||
+        oldWidget.contractRepository != widget.contractRepository) {
       if (oldWidget.viewer != widget.viewer ||
           oldWidget.repository != widget.repository) {
         _leaveGuard?.clear();
@@ -133,6 +167,17 @@ class _AdminPersonnelPageState extends State<AdminPersonnelPage>
       _selectedUserId = widget.initialUserId;
       _showContracts = false;
       _detailKey = GlobalKey<PersonnelDetailPaneState>();
+      _contractController.removeListener(_handleContractControllerChanged);
+      _contractController.dispose();
+      _contractController = EmployeeContractController(
+        repository: widget.contractRepository,
+      );
+      _contractController.addListener(_handleContractControllerChanged);
+      _reminderController.removeListener(_handleReminderChanged);
+      _reminderController.dispose();
+      _reminderController = _createReminderController();
+      _lastReminderQuery = _controller.query;
+      _lastPersonnelPhase = null;
       _controller.loadInitialIfNeeded();
     } else if (oldWidget.initialUserId != widget.initialUserId) {
       unawaited(_selectUser(widget.initialUserId));
@@ -157,10 +202,12 @@ class _AdminPersonnelPageState extends State<AdminPersonnelPage>
           unawaited(_controller.applyQuery(saved));
         }
       }
-      guard?.register(
-        this,
-        () => _detailKey.currentState?.mayLeave() ?? Future.value(true),
-      );
+      guard?.register(this, () async {
+        if (_showContracts && _contractController.hasUnsavedDraft) {
+          return _confirmContractsLeave();
+        }
+        return _detailKey.currentState?.mayLeave() ?? Future.value(true);
+      });
     }
     final route = ModalRoute.of(context);
     if (guard != null && route is PageRoute && route != _observedRoute) {
@@ -182,12 +229,16 @@ class _AdminPersonnelPageState extends State<AdminPersonnelPage>
     _controller.removeListener(_handleControllerChanged);
     _controller.setVisible(false);
     _controller.dispose();
+    _contractController.dispose();
+    _reminderController.removeListener(_handleReminderChanged);
+    _reminderController.dispose();
     _keywordController.dispose();
     super.dispose();
   }
 
   /// 服务端判定当前职位不再具备管理端准入时上报外壳（只上报一次）；
   /// 普通业务 `FORBIDDEN` 不上报，避免误退出管理端。
+  /// 查询条件变化时重置提醒缓存；人员集合变化时按新增 id 增量同步提醒。
   void _handleControllerChanged() {
     if (!mounted) return;
     if (_selectedUserId == null && _controller.items.isNotEmpty) {
@@ -197,12 +248,73 @@ class _AdminPersonnelPageState extends State<AdminPersonnelPage>
       _leaveGuard!.query = _controller.query;
       _leaveGuard!.selectedUserId = _selectedUserId;
     }
+    // 查询条件/会话变化会得到全新的人员集合：作废旧提醒代数，全量重查。
+    if (_lastReminderQuery != _controller.query) {
+      _lastReminderQuery = _controller.query;
+      _reminderController.reset();
+    }
+    // 一次完整的加载/刷新（loading → ready）主动核对服务端业务日：
+    // 已查过全部 id 时仍用第一批探针拿新 asOfDate，跨日自动补齐旧行。
+    final AsyncPhase phase = _controller.phase;
+    final bool refreshed =
+        _lastPersonnelPhase != AsyncPhase.ready && phase == AsyncPhase.ready;
+    _lastPersonnelPhase = phase;
+    _syncReminders(verify: refreshed);
     if (_reportedAdmissionDenied) return;
     final bool reported = reportPersonnelAdmissionDenied(
       context,
       _controller.failure,
     );
     if (reported) _reportedAdmissionDenied = true;
+  }
+
+  /// 合同控制器失权时联动清空到期提醒；其余变化同步提醒批次。
+  void _handleContractControllerChanged() {
+    if (!mounted || _revokingContracts) return;
+    if (_contractController.phase == AsyncPhase.denied) {
+      _reminderController.handleRevocation();
+    }
+  }
+
+  void _handleReminderChanged() {
+    if (mounted) setState(() {});
+  }
+
+  /// 提醒请求自身失权：清合同内容、附件入口、草稿与凭据，作废在途响应。
+  /// 合同控制器的 denied 通知会再次回到页面，由防循环标志与提醒控制器
+  /// 的幂等 handleRevocation 收敛；普通网络失败不触发。
+  void _revokeContractsFromReminder() {
+    if (!mounted || _revokingContracts) return;
+    _revokingContracts = true;
+    _contractController.revokeContent();
+    _revokingContracts = false;
+  }
+
+  EmployeeContractReminderController _createReminderController() {
+    final EmployeeContractReminderController controller =
+        EmployeeContractReminderController(
+          repository: widget.contractRepository,
+          canManageContracts: _access.canManageOthers,
+          onRevoked: _revokeContractsFromReminder,
+        );
+    controller.addListener(_handleReminderChanged);
+    return controller;
+  }
+
+  /// 把当前可见人员（含顶层管理员）交给提醒控制器；已查过的 id 不重发，
+  /// 正常刷新时由控制器用第一批探针核对服务器业务日。
+  void _syncReminders({bool verify = false}) {
+    final List<String> ids = <String>[
+      for (final Personnel person in _controller.rootPersonnel) person.id,
+      for (final Personnel person in _controller.items) person.id,
+    ];
+    if (ids.isEmpty) return;
+    unawaited(_reminderController.syncVisible(ids, verify: verify));
+  }
+
+  /// 所有成功创建/停用路径共用：作废旧提醒批次并重查该员工。
+  void _refreshContractsReminder(String userId) {
+    _reminderController.refreshUser(userId);
   }
 
   PersonnelListController _createController() => PersonnelListController(
@@ -316,12 +428,124 @@ class _AdminPersonnelPageState extends State<AdminPersonnelPage>
         !mounted) {
       return;
     }
+    // 合同窗格开着且有未保存草稿时，同样先决策（保存/放弃/取消）再切换。
+    if (_showContracts && _contractController.hasUnsavedDraft) {
+      final bool leave = await _confirmContractsLeave();
+      if (!leave || !mounted) return;
+    }
     setState(() {
       _selectedUserId = userId;
       _showContracts = false;
       _detailKey = GlobalKey<PersonnelDetailPaneState>();
     });
     if (_leaveGuard?.owns(this) == true) _leaveGuard!.selectedUserId = userId;
+  }
+
+  /// #110 的右栏合同插槽：外部注入优先；否则在管理员资格下用页面持有的
+  /// 合同控制器原位构造窗格（保持同一端口与离开保护，不另建弹窗）。
+  Widget _buildContractsPane(
+    BuildContext context,
+    String userId,
+    VoidCallback onBack,
+  ) {
+    return EmployeeContractPane(
+      controller: _contractController,
+      userId: userId,
+      employeeName: _personName(userId),
+      onBack: onBack,
+      onPickPdf: widget.contractFilePicker,
+      onDisableSelected: _confirmDisableContract,
+      onCreated: () async {
+        // 写成功后作废旧提醒批次并重查该员工，保证行级天数是服务端业务日事实。
+        _refreshContractsReminder(userId);
+      },
+      onDisabled: () async {
+        _refreshContractsReminder(userId);
+      },
+    );
+  }
+
+  /// 实际人员页的停用确认：不可逆操作先决策，取消不发起任何写请求。
+  Future<bool> _confirmDisableContract() async {
+    final text = AppTheme.text(context);
+    final bool? confirmed = await showDialog<bool>(
+      context: context,
+      builder: (BuildContext dialogContext) => AlertDialog(
+        title: Text('停用这份劳动合同？', style: text.section),
+        content: const Text('停用后不可恢复，合同与附件保留。'),
+        actions: <Widget>[
+          PaperButton(
+            key: const Key('contracts-disable-cancel'),
+            label: '取消',
+            variant: PaperButtonVariant.secondary,
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+          ),
+          PaperButton(
+            key: const Key('contracts-disable-confirm'),
+            label: '确认停用',
+            variant: PaperButtonVariant.danger,
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+          ),
+        ],
+      ),
+    );
+    return confirmed ?? false;
+  }
+
+  String _personName(String userId) {
+    for (final Personnel person in _controller.rootPersonnel) {
+      if (person.id == userId) return person.name;
+    }
+    for (final Personnel person in _controller.items) {
+      if (person.id == userId) return person.name;
+    }
+    return userId;
+  }
+
+  /// 有未保存草稿时先决策（保存/放弃/取消）再离开；取消或保存失败留在表单。
+  Future<bool> _confirmContractsLeave() async {
+    final text = AppTheme.text(context);
+    final choice = await showDialog<_ContractsLeaveChoice>(
+      context: context,
+      builder: (BuildContext dialogContext) => AlertDialog(
+        title: Text('放弃未提交的合同草稿？', style: text.section),
+        content: Text('当前新建合同尚未提交，离开将按所选方式处理。', style: text.body),
+        actions: <Widget>[
+          PaperButton(
+            key: const Key('contracts-leave-cancel'),
+            label: '继续编辑',
+            variant: PaperButtonVariant.secondary,
+            onPressed: () =>
+                Navigator.of(dialogContext).pop(_ContractsLeaveChoice.cancel),
+          ),
+          PaperButton(
+            key: const Key('contracts-leave-discard'),
+            label: '放弃并离开',
+            variant: PaperButtonVariant.secondary,
+            onPressed: () =>
+                Navigator.of(dialogContext).pop(_ContractsLeaveChoice.discard),
+          ),
+          PaperButton(
+            key: const Key('contracts-leave-save'),
+            label: '保存并离开',
+            onPressed: () =>
+                Navigator.of(dialogContext).pop(_ContractsLeaveChoice.save),
+          ),
+        ],
+      ),
+    );
+    if (choice == _ContractsLeaveChoice.cancel || choice == null) return false;
+    if (choice == _ContractsLeaveChoice.discard) {
+      _contractController.discardDraft();
+      return true;
+    }
+    // 切员工/路由离开时的「保存并离开」与表单、窗格共用写后刷新：
+    // 保存成功后作废旧提醒批次并重查该员工，失败留在草稿不离开。
+    final bool saved = await _contractController.submit();
+    if (saved && mounted && _selectedUserId != null) {
+      _refreshContractsReminder(_selectedUserId!);
+    }
+    return saved;
   }
 
   @override
@@ -333,7 +557,10 @@ class _AdminPersonnelPageState extends State<AdminPersonnelPage>
     return Material(
       color: Colors.transparent,
       child: AnimatedBuilder(
-        animation: _controller,
+        animation: Listenable.merge(<Listenable>[
+          _controller,
+          _reminderController,
+        ]),
         builder: (BuildContext context, Widget? child) {
           final Widget page = _buildPageContent(context, text);
           return LayoutBuilder(
@@ -363,6 +590,11 @@ class _AdminPersonnelPageState extends State<AdminPersonnelPage>
   }
 
   Widget _buildPageContent(BuildContext context, AppTextStyles text) {
+    // 合同右栏插槽：外部注入（#110 接缝）优先，否则由页面在管理员资格下
+    // 用同一端口与控制器原位构造；非管理员不出现任何合同入口。
+    final PersonnelContractsPaneBuilder? contractsPane =
+        widget.contractsPaneBuilder ??
+        (_access.canManageOthers ? _buildContractsPane : null);
     return LayoutBuilder(
       builder: (context, constraints) {
         final scale = MediaQuery.textScalerOf(context).scale(1).clamp(1.0, 2.0);
@@ -392,8 +624,31 @@ class _AdminPersonnelPageState extends State<AdminPersonnelPage>
                       PersonnelRootSection(
                         controller: _controller,
                         onOpenDetail: _openDetail,
+                        reminderController: _reminderController,
                       ),
                       _buildToolbar(context),
+                      // 到期提醒批量读取失败：独立提示与重试，人员表保持可用。
+                      if (_reminderController.failure != null)
+                        Padding(
+                          padding: const EdgeInsets.only(left: 8, right: 8),
+                          child: Row(
+                            children: [
+                              Expanded(
+                                child: Text(
+                                  '合同到期信息暂不可用',
+                                  key: const Key('contract-reminder-failure'),
+                                  style: AppTheme.text(context).dense,
+                                ),
+                              ),
+                              TextButton(
+                                key: const Key('contract-reminder-retry'),
+                                onPressed: () =>
+                                    unawaited(_reminderController.retry()),
+                                child: const Text('重试'),
+                              ),
+                            ],
+                          ),
+                        ),
                       Expanded(
                         child: PullToRefresh(
                           onRefresh: _controller.refresh,
@@ -420,10 +675,8 @@ class _AdminPersonnelPageState extends State<AdminPersonnelPage>
                     padding: EdgeInsets.zero,
                     child: _selectedUserId == null
                         ? const Center(child: Text('请选择人员查看资料'))
-                        : _showContracts &&
-                              _access.canManageOthers &&
-                              widget.contractsPaneBuilder != null
-                        ? widget.contractsPaneBuilder!(
+                        : _showContracts && contractsPane != null
+                        ? contractsPane(
                             context,
                             _selectedUserId!,
                             () => setState(() => _showContracts = false),
@@ -436,7 +689,7 @@ class _AdminPersonnelPageState extends State<AdminPersonnelPage>
                             organizationRepository:
                                 widget.organizationRepository,
                             onOpenOrganization: widget.onOpenOrganization,
-                            onOpenContracts: widget.contractsPaneBuilder == null
+                            onOpenContracts: contractsPane == null
                                 ? null
                                 : () => setState(() => _showContracts = true),
                             onChanged: _controller.refresh,
@@ -538,6 +791,7 @@ class _AdminPersonnelPageState extends State<AdminPersonnelPage>
           controller: controller,
           onOpenDetail: _openDetail,
           selectedUserId: _selectedUserId,
+          reminderController: _reminderController,
         );
     }
   }

@@ -1,4 +1,5 @@
 import 'package:chopper/chopper.dart';
+import 'package:flutter/foundation.dart' show Uint8List;
 
 import '../../core/api/backend_api.dart';
 import '../../core/api/generated/client_index.dart';
@@ -10,6 +11,7 @@ import '../features/goal/api/backend_goal_repository.dart';
 import '../features/goal_archive/api/backend_goal_archive_repository.dart';
 import '../features/home/api/backend_admin_home_repository.dart';
 import '../features/organization/api/backend_organization_repository.dart';
+import '../features/personnel/api/backend_employee_contract_repository.dart';
 import '../features/personnel/api/backend_personnel_repository.dart';
 import '../features/task_history/api/backend_task_history_repository.dart';
 import 'admin_page_dependencies.dart';
@@ -60,6 +62,7 @@ class AdminBackendDependencies {
         goalArchive: BackendGoalArchiveRepository(context),
         audit: auditRepository,
         taskHistory: BackendTaskHistoryRepository(context.api),
+        contracts: BackendEmployeeContractRepository(context),
       );
     } on Object {
       // 运行时尚未配置完整时失败关闭：页面走各自的显式不可用实现。
@@ -80,6 +83,7 @@ class _RuntimeDependencies extends AdminPageDependencies {
     required super.goalArchive,
     required super.audit,
     required super.taskHistory,
+    required super.contracts,
   });
 
   final BackendApi _backend;
@@ -108,4 +112,8 @@ class _BackendAdminApi implements AdminApi {
     Future<Response<dynamic>> Function(Openapi client, String? authorization)
     request,
   ) => _backend.invoke(request);
+
+  @override
+  Future<Uint8List> fetchBinary(String path, {String? label}) =>
+      _backend.fetchBinary(path, label: label ?? '文件');
 }

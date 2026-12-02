@@ -19,4 +19,5 @@
 | 分工A 身份归位（refactor-service-a-identity） | 0 |
 | 人员工作区（redesign-admin-personnel-workspace） | 0 |
 | 客户 App（feat/add-customer-b-app） | 0 |
+| 员工合同 Web 右栏（add-employee-contract-b-web） | 0 |
 | 合计 | 0 |

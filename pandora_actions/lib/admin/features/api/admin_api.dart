@@ -1,4 +1,5 @@
 import 'package:chopper/chopper.dart';
+import 'package:flutter/foundation.dart' show Uint8List;
 import 'package:pandora_actions/core/api/generated/client_index.dart';
 
 /// 管理端适配器与共享后端客户端之间的最小边界。
@@ -18,4 +19,10 @@ abstract interface class AdminApi {
     Future<Response<dynamic>> Function(Openapi client, String? authorization)
     request,
   );
+
+  /// 经同一认证、超时与失败映射读取服务端下发的原始字节响应。
+  ///
+  /// [path] 必须是服务端在响应中给出的受控路径；非 JSON 端点（例如合同附件
+  /// 的 application/pdf 流）不走 [invoke] 的统一 JSON 拆包。
+  Future<Uint8List> fetchBinary(String path, {String? label});
 }
