@@ -210,6 +210,110 @@ void main() {
     expect(controller.reminderFor('1')?.daysRemaining, 12);
   });
 
+  test('refreshUser 补齐仍可见的在途员工，旧批晚返回不覆盖且不重查缓存', () async {
+    final oldPage = EmployeeContractReminderPage(
+      asOfDate: DateTime(2026, 6, 1),
+      items: [
+        EmployeeContractReminder(userId: 1, contractId: 7, daysRemaining: 30),
+        EmployeeContractReminder(userId: 2, contractId: 8, daysRemaining: 10),
+      ],
+    );
+    final newPage = EmployeeContractReminderPage(
+      asOfDate: DateTime(2026, 6, 1),
+      items: [
+        EmployeeContractReminder(userId: 1, contractId: 7, daysRemaining: 5),
+        EmployeeContractReminder(userId: 2, contractId: 8, daysRemaining: 1),
+      ],
+    );
+    final repository = FakeEmployeeContractRepository(reminders: oldPage)
+      ..remindersByCall[2] = newPage;
+    repository.remindersGatesByCall[1] = Completer<void>();
+    repository.remindersGatesByCall[2] = Completer<void>();
+    final controller = EmployeeContractReminderController(
+      repository: repository,
+      canManageContracts: true,
+    );
+    addTearDown(controller.dispose);
+
+    final first = controller.syncVisible(['1', '2']);
+    await Future<void>.delayed(Duration.zero);
+    expect(repository.remindersUserIds.single, ['1', '2']);
+
+    // 两名员工都仍在途；刷新员工 1 必须把员工 2 一并带进新批次。
+    controller.refreshUser('1');
+    await Future<void>.delayed(Duration.zero);
+    expect(repository.remindersCallCount, 2);
+    expect(repository.remindersUserIds[1], ['1', '2']);
+
+    // 新批先返回：两名员工都应有本日结果，且无需页面额外 sync。
+    repository.remindersGatesByCall[2]!.complete();
+    await testerPumpTaskQueue();
+    expect(controller.reminderFor('1')?.daysRemaining, 5);
+    expect(controller.reminderFor('2')?.daysRemaining, 1);
+
+    // 旧批随后返回：不能覆盖新批，也不能触发第三次请求。
+    repository.remindersGatesByCall[1]!.complete();
+    await first;
+    expect(controller.reminderFor('1')?.daysRemaining, 5);
+    expect(controller.reminderFor('2')?.daysRemaining, 1);
+    expect(repository.remindersCallCount, 2);
+
+    // 两名员工均已缓存；再次刷新员工 1 只查该员工，不重复查员工 2。
+    repository.reminders = newPage;
+    repository.remindersGatesByCall[3] = Completer<void>();
+    controller.refreshUser('1');
+    await Future<void>.delayed(Duration.zero);
+    expect(repository.remindersCallCount, 3);
+    expect(repository.remindersUserIds[2], ['1']);
+    repository.remindersGatesByCall[3]!.complete();
+    await testerPumpTaskQueue();
+    expect(controller.reminderFor('1')?.daysRemaining, 5);
+    expect(controller.reminderFor('2')?.daysRemaining, 1);
+  });
+
+  test('refreshUser 新批失败后 retry 仍补齐原可见员工', () async {
+    final page = EmployeeContractReminderPage(
+      asOfDate: DateTime(2026, 6, 1),
+      items: [
+        EmployeeContractReminder(userId: 1, contractId: 7, daysRemaining: 30),
+        EmployeeContractReminder(userId: 2, contractId: 8, daysRemaining: 10),
+      ],
+    );
+    final repository = FakeEmployeeContractRepository(reminders: page)
+      ..reminderFailuresByCall[2] = AppFailure.network();
+    repository.remindersGatesByCall[1] = Completer<void>();
+    repository.remindersGatesByCall[2] = Completer<void>();
+    final controller = EmployeeContractReminderController(
+      repository: repository,
+      canManageContracts: true,
+    );
+    addTearDown(controller.dispose);
+
+    final first = controller.syncVisible(['1', '2']);
+    await Future<void>.delayed(Duration.zero);
+    controller.refreshUser('1');
+    await Future<void>.delayed(Duration.zero);
+    expect(repository.remindersCallCount, 2);
+    expect(repository.remindersUserIds[1], ['1', '2']);
+
+    // 新批失败后必须保留两名可见员工的重试集合，不能只剩刷新员工。
+    repository.remindersGatesByCall[2]!.complete();
+    await testerPumpTaskQueue();
+    expect(controller.failure, isNotNull);
+    await controller.retry();
+    expect(repository.remindersCallCount, 3);
+    expect(repository.remindersUserIds[2], ['1', '2']);
+    expect(controller.reminderFor('1')?.daysRemaining, 30);
+    expect(controller.reminderFor('2')?.daysRemaining, 10);
+
+    // 原批随后返回也不得覆盖重试成功结果。
+    repository.remindersGatesByCall[1]!.complete();
+    await first;
+    expect(controller.failure, isNull);
+    expect(controller.reminderFor('1')?.daysRemaining, 30);
+    expect(controller.reminderFor('2')?.daysRemaining, 10);
+  });
+
   test('服务器业务日变化时作废全部缓存重查', () async {
     final repository = FakeEmployeeContractRepository(
       reminders: EmployeeContractReminderPage(
@@ -449,6 +553,137 @@ void main() {
     expect(controller.reminderFor('1')?.daysRemaining, 29);
     expect(controller.reminderFor('2')?.daysRemaining, 9);
     expect(controller.reminderFor('3')?.daysRemaining, 1);
+  });
+
+  test('被新批取代的旧批释放旧 id，后续同步可补查仍显示员工', () async {
+    final repository = FakeEmployeeContractRepository(
+      reminders: EmployeeContractReminderPage(
+        asOfDate: DateTime(2026, 6, 1),
+        items: [
+          EmployeeContractReminder(userId: 1, contractId: 7, daysRemaining: 30),
+          EmployeeContractReminder(userId: 2, contractId: 8, daysRemaining: 10),
+        ],
+      ),
+    );
+    repository.remindersGatesByCall[1] = Completer<void>();
+    repository.remindersGatesByCall[2] = Completer<void>();
+    final controller = EmployeeContractReminderController(
+      repository: repository,
+      canManageContracts: true,
+    );
+    addTearDown(controller.dispose);
+
+    final first = controller.applyUserIds(['1']);
+    await Future<void>.delayed(Duration.zero);
+    final second = controller.applyUserIds(['2']);
+    await Future<void>.delayed(Duration.zero);
+    expect(repository.remindersCallCount, 2);
+
+    // B 先完成，旧 A 仍在途；A 已被取代时必须已释放 id 1，不能永久滞留。
+    repository.remindersGatesByCall[2]!.complete();
+    await second;
+    expect(controller.reminderFor('2')?.daysRemaining, 10);
+
+    final third = controller.syncVisible(['1', '2']);
+    await Future<void>.delayed(Duration.zero);
+    expect(repository.remindersCallCount, 3);
+    expect(repository.remindersUserIds[2], ['1']);
+
+    repository.remindersGatesByCall[1]!.complete();
+    await first;
+    await third;
+    expect(controller.reminderFor('1')?.daysRemaining, 30);
+    expect(controller.reminderFor('2')?.daysRemaining, 10);
+    // 两个员工都已有本日结果，再同步不应重复请求。
+    await controller.syncVisible(['1', '2']);
+    expect(repository.remindersCallCount, 3);
+  });
+
+  test('释放旧批不能误删新批持有的同 id', () async {
+    final repository = FakeEmployeeContractRepository(
+      reminders: EmployeeContractReminderPage(
+        asOfDate: DateTime(2026, 6, 1),
+        items: [
+          EmployeeContractReminder(userId: 1, contractId: 7, daysRemaining: 3),
+          EmployeeContractReminder(userId: 2, contractId: 8, daysRemaining: 2),
+        ],
+      ),
+    );
+    repository.remindersGatesByCall[1] = Completer<void>();
+    repository.remindersGatesByCall[2] = Completer<void>();
+    final controller = EmployeeContractReminderController(
+      repository: repository,
+      canManageContracts: true,
+    );
+    addTearDown(controller.dispose);
+
+    final first = controller.applyUserIds(['1']);
+    await Future<void>.delayed(Duration.zero);
+    final second = controller.applyUserIds(['1', '2']);
+    await Future<void>.delayed(Duration.zero);
+    expect(repository.remindersCallCount, 2);
+    expect(repository.remindersUserIds[1], ['1', '2']);
+
+    repository.remindersGatesByCall[1]!.complete();
+    await first;
+    // id 1 仍由新批持有；重复同步不得再发第三个请求。
+    await controller.applyUserIds(['1']);
+    expect(repository.remindersCallCount, 2);
+
+    repository.remindersGatesByCall[2]!.complete();
+    await second;
+    expect(controller.reminderFor('1')?.daysRemaining, 3);
+    expect(controller.reminderFor('2')?.daysRemaining, 2);
+  });
+
+  test('多 chunk 首批失败释放后续 id，重试补齐所有员工', () async {
+    final repository = FakeEmployeeContractRepository(
+      reminders: EmployeeContractReminderPage(
+        asOfDate: DateTime(2026, 6, 1),
+        items: [
+          EmployeeContractReminder(
+            userId: 1,
+            contractId: 10,
+            daysRemaining: 30,
+          ),
+          EmployeeContractReminder(
+            userId: 2,
+            contractId: 20,
+            daysRemaining: 20,
+          ),
+          EmployeeContractReminder(
+            userId: 3,
+            contractId: 30,
+            daysRemaining: 10,
+          ),
+          EmployeeContractReminder(userId: 4, contractId: 40, daysRemaining: 1),
+          EmployeeContractReminder(userId: 5, contractId: 50, daysRemaining: 0),
+        ],
+      ),
+    )..reminderFailuresByCall[1] = AppFailure.network();
+    final controller = EmployeeContractReminderController(
+      repository: repository,
+      canManageContracts: true,
+      batchSize: 2,
+    );
+    addTearDown(controller.dispose);
+
+    await controller.applyUserIds(['1', '2', '3', '4', '5']);
+    expect(repository.remindersCallCount, 1);
+    expect(controller.failure, isNotNull);
+
+    await controller.retry();
+    expect(repository.remindersCallCount, 4);
+    expect(repository.remindersUserIds[1], ['1', '2']);
+    expect(repository.remindersUserIds[2], ['3', '4']);
+    expect(repository.remindersUserIds[3], ['5']);
+    expect(controller.failure, isNull);
+    for (final id in ['1', '2', '3', '4', '5']) {
+      expect(controller.reminderFor(id), isNotNull, reason: '员工 $id 不得永久漏提醒');
+    }
+    // 已补齐后再同步同批不重复请求。
+    await controller.applyUserIds(['1', '2', '3', '4', '5']);
+    expect(repository.remindersCallCount, 4);
   });
 
   test('提醒查询失权回调通知宿主清合同，幂等不循环', () async {

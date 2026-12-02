@@ -372,6 +372,111 @@ Map<String, dynamic> _$ApiResponseDetailToJson(ApiResponseDetail instance) =>
       'success': instance.success,
     };
 
+ApiResponseEmployeeContractDisableResult
+_$ApiResponseEmployeeContractDisableResultFromJson(Map<String, dynamic> json) =>
+    ApiResponseEmployeeContractDisableResult(
+      data: json['data'] == null
+          ? null
+          : EmployeeContractDisableResult.fromJson(
+              json['data'] as Map<String, dynamic>,
+            ),
+      error: json['error'] == null
+          ? null
+          : ApiError.fromJson(json['error'] as Map<String, dynamic>),
+      success: json['success'] as bool?,
+    );
+
+Map<String, dynamic> _$ApiResponseEmployeeContractDisableResultToJson(
+  ApiResponseEmployeeContractDisableResult instance,
+) => <String, dynamic>{
+  'data': instance.data?.toJson(),
+  'error': instance.error?.toJson(),
+  'success': instance.success,
+};
+
+ApiResponseEmployeeContractItem _$ApiResponseEmployeeContractItemFromJson(
+  Map<String, dynamic> json,
+) => ApiResponseEmployeeContractItem(
+  data: json['data'] == null
+      ? null
+      : EmployeeContractItem.fromJson(json['data'] as Map<String, dynamic>),
+  error: json['error'] == null
+      ? null
+      : ApiError.fromJson(json['error'] as Map<String, dynamic>),
+  success: json['success'] as bool?,
+);
+
+Map<String, dynamic> _$ApiResponseEmployeeContractItemToJson(
+  ApiResponseEmployeeContractItem instance,
+) => <String, dynamic>{
+  'data': instance.data?.toJson(),
+  'error': instance.error?.toJson(),
+  'success': instance.success,
+};
+
+ApiResponseEmployeeContractPage _$ApiResponseEmployeeContractPageFromJson(
+  Map<String, dynamic> json,
+) => ApiResponseEmployeeContractPage(
+  data: json['data'] == null
+      ? null
+      : EmployeeContractPage.fromJson(json['data'] as Map<String, dynamic>),
+  error: json['error'] == null
+      ? null
+      : ApiError.fromJson(json['error'] as Map<String, dynamic>),
+  success: json['success'] as bool?,
+);
+
+Map<String, dynamic> _$ApiResponseEmployeeContractPageToJson(
+  ApiResponseEmployeeContractPage instance,
+) => <String, dynamic>{
+  'data': instance.data?.toJson(),
+  'error': instance.error?.toJson(),
+  'success': instance.success,
+};
+
+ApiResponseEmployeeContractReminderResponse
+_$ApiResponseEmployeeContractReminderResponseFromJson(
+  Map<String, dynamic> json,
+) => ApiResponseEmployeeContractReminderResponse(
+  data: json['data'] == null
+      ? null
+      : EmployeeContractReminderResponse.fromJson(
+          json['data'] as Map<String, dynamic>,
+        ),
+  error: json['error'] == null
+      ? null
+      : ApiError.fromJson(json['error'] as Map<String, dynamic>),
+  success: json['success'] as bool?,
+);
+
+Map<String, dynamic> _$ApiResponseEmployeeContractReminderResponseToJson(
+  ApiResponseEmployeeContractReminderResponse instance,
+) => <String, dynamic>{
+  'data': instance.data?.toJson(),
+  'error': instance.error?.toJson(),
+  'success': instance.success,
+};
+
+ApiResponseEmployeeContractUpload _$ApiResponseEmployeeContractUploadFromJson(
+  Map<String, dynamic> json,
+) => ApiResponseEmployeeContractUpload(
+  data: json['data'] == null
+      ? null
+      : EmployeeContractUpload.fromJson(json['data'] as Map<String, dynamic>),
+  error: json['error'] == null
+      ? null
+      : ApiError.fromJson(json['error'] as Map<String, dynamic>),
+  success: json['success'] as bool?,
+);
+
+Map<String, dynamic> _$ApiResponseEmployeeContractUploadToJson(
+  ApiResponseEmployeeContractUpload instance,
+) => <String, dynamic>{
+  'data': instance.data?.toJson(),
+  'error': instance.error?.toJson(),
+  'success': instance.success,
+};
+
 ApiResponseGoalHomeView _$ApiResponseGoalHomeViewFromJson(
   Map<String, dynamic> json,
 ) => ApiResponseGoalHomeView(
@@ -2079,6 +2184,190 @@ Map<String, dynamic> _$DetailToJson(Detail instance) => <String, dynamic>{
   'username': instance.username,
 };
 
+EmployeeContractCreateRequest _$EmployeeContractCreateRequestFromJson(
+  Map<String, dynamic> json,
+) => EmployeeContractCreateRequest(
+  contractNo: json['contractNo'] as String,
+  endsOn: json['endsOn'] == null
+      ? null
+      : DateTime.parse(json['endsOn'] as String),
+  signedOn: DateTime.parse(json['signedOn'] as String),
+  startsOn: DateTime.parse(json['startsOn'] as String),
+  termType: json['termType'] as String,
+  uploadReceipt: json['uploadReceipt'] as String,
+);
+
+Map<String, dynamic> _$EmployeeContractCreateRequestToJson(
+  EmployeeContractCreateRequest instance,
+) => <String, dynamic>{
+  'contractNo': instance.contractNo,
+  'endsOn': _dateToJson(instance.endsOn),
+  'signedOn': _dateToJson(instance.signedOn),
+  'startsOn': _dateToJson(instance.startsOn),
+  'termType': instance.termType,
+  'uploadReceipt': instance.uploadReceipt,
+};
+
+EmployeeContractDisableResult _$EmployeeContractDisableResultFromJson(
+  Map<String, dynamic> json,
+) => EmployeeContractDisableResult(
+  contractId: (json['contractId'] as num?)?.toInt(),
+  disabledAt: json['disabledAt'] == null
+      ? null
+      : DateTime.parse(json['disabledAt'] as String),
+);
+
+Map<String, dynamic> _$EmployeeContractDisableResultToJson(
+  EmployeeContractDisableResult instance,
+) => <String, dynamic>{
+  'contractId': instance.contractId,
+  'disabledAt': instance.disabledAt?.toIso8601String(),
+};
+
+EmployeeContractItem _$EmployeeContractItemFromJson(
+  Map<String, dynamic> json,
+) => EmployeeContractItem(
+  attachmentName: json['attachmentName'] as String?,
+  contractId: (json['contractId'] as num?)?.toInt(),
+  contractNo: json['contractNo'] as String?,
+  daysRemaining: (json['daysRemaining'] as num?)?.toInt(),
+  disabledAt: json['disabledAt'] == null
+      ? null
+      : DateTime.parse(json['disabledAt'] as String),
+  downloadPath: json['downloadPath'] as String?,
+  endsOn: json['endsOn'] == null
+      ? null
+      : DateTime.parse(json['endsOn'] as String),
+  signedOn: json['signedOn'] == null
+      ? null
+      : DateTime.parse(json['signedOn'] as String),
+  startsOn: json['startsOn'] == null
+      ? null
+      : DateTime.parse(json['startsOn'] as String),
+  status: json['status'] as String?,
+  termType: json['termType'] as String?,
+  userId: (json['userId'] as num?)?.toInt(),
+);
+
+Map<String, dynamic> _$EmployeeContractItemToJson(
+  EmployeeContractItem instance,
+) => <String, dynamic>{
+  'attachmentName': instance.attachmentName,
+  'contractId': instance.contractId,
+  'contractNo': instance.contractNo,
+  'daysRemaining': instance.daysRemaining,
+  'disabledAt': instance.disabledAt?.toIso8601String(),
+  'downloadPath': instance.downloadPath,
+  'endsOn': _dateToJson(instance.endsOn),
+  'signedOn': _dateToJson(instance.signedOn),
+  'startsOn': _dateToJson(instance.startsOn),
+  'status': instance.status,
+  'termType': instance.termType,
+  'userId': instance.userId,
+};
+
+EmployeeContractPage _$EmployeeContractPageFromJson(
+  Map<String, dynamic> json,
+) => EmployeeContractPage(
+  asOfDate: json['asOfDate'] == null
+      ? null
+      : DateTime.parse(json['asOfDate'] as String),
+  defaultContractId: (json['defaultContractId'] as num?)?.toInt(),
+  items:
+      (json['items'] as List<dynamic>?)
+          ?.map((e) => EmployeeContractItem.fromJson(e as Map<String, dynamic>))
+          .toList() ??
+      [],
+  page: (json['page'] as num?)?.toInt(),
+  size: (json['size'] as num?)?.toInt(),
+  total: (json['total'] as num?)?.toInt(),
+);
+
+Map<String, dynamic> _$EmployeeContractPageToJson(
+  EmployeeContractPage instance,
+) => <String, dynamic>{
+  'asOfDate': _dateToJson(instance.asOfDate),
+  'defaultContractId': instance.defaultContractId,
+  'items': instance.items?.map((e) => e.toJson()).toList(),
+  'page': instance.page,
+  'size': instance.size,
+  'total': instance.total,
+};
+
+EmployeeContractReminderItem _$EmployeeContractReminderItemFromJson(
+  Map<String, dynamic> json,
+) => EmployeeContractReminderItem(
+  contractId: (json['contractId'] as num?)?.toInt(),
+  daysRemaining: (json['daysRemaining'] as num?)?.toInt(),
+  userId: (json['userId'] as num?)?.toInt(),
+);
+
+Map<String, dynamic> _$EmployeeContractReminderItemToJson(
+  EmployeeContractReminderItem instance,
+) => <String, dynamic>{
+  'contractId': instance.contractId,
+  'daysRemaining': instance.daysRemaining,
+  'userId': instance.userId,
+};
+
+EmployeeContractReminderQuery _$EmployeeContractReminderQueryFromJson(
+  Map<String, dynamic> json,
+) => EmployeeContractReminderQuery(
+  userIds:
+      (json['userIds'] as List<dynamic>?)
+          ?.map((e) => (e as num).toInt())
+          .toList() ??
+      [],
+);
+
+Map<String, dynamic> _$EmployeeContractReminderQueryToJson(
+  EmployeeContractReminderQuery instance,
+) => <String, dynamic>{'userIds': instance.userIds};
+
+EmployeeContractReminderResponse _$EmployeeContractReminderResponseFromJson(
+  Map<String, dynamic> json,
+) => EmployeeContractReminderResponse(
+  asOfDate: json['asOfDate'] == null
+      ? null
+      : DateTime.parse(json['asOfDate'] as String),
+  items:
+      (json['items'] as List<dynamic>?)
+          ?.map(
+            (e) => EmployeeContractReminderItem.fromJson(
+              e as Map<String, dynamic>,
+            ),
+          )
+          .toList() ??
+      [],
+);
+
+Map<String, dynamic> _$EmployeeContractReminderResponseToJson(
+  EmployeeContractReminderResponse instance,
+) => <String, dynamic>{
+  'asOfDate': _dateToJson(instance.asOfDate),
+  'items': instance.items?.map((e) => e.toJson()).toList(),
+};
+
+EmployeeContractUpload _$EmployeeContractUploadFromJson(
+  Map<String, dynamic> json,
+) => EmployeeContractUpload(
+  expiresAt: json['expiresAt'] == null
+      ? null
+      : DateTime.parse(json['expiresAt'] as String),
+  fileName: json['fileName'] as String?,
+  size: (json['size'] as num?)?.toInt(),
+  uploadReceipt: json['uploadReceipt'] as String?,
+);
+
+Map<String, dynamic> _$EmployeeContractUploadToJson(
+  EmployeeContractUpload instance,
+) => <String, dynamic>{
+  'expiresAt': instance.expiresAt?.toIso8601String(),
+  'fileName': instance.fileName,
+  'size': instance.size,
+  'uploadReceipt': instance.uploadReceipt,
+};
+
 Entry _$EntryFromJson(Map<String, dynamic> json) => Entry(
   displayOrder: (json['displayOrder'] as num).toInt(),
   taskId: (json['taskId'] as num).toInt(),
@@ -3126,6 +3415,14 @@ Map<String, dynamic> _$SessionInfoToJson(SessionInfo instance) =>
       'user': instance.user?.toJson(),
     };
 
+StreamingResponseBody _$StreamingResponseBodyFromJson(
+  Map<String, dynamic> json,
+) => StreamingResponseBody();
+
+Map<String, dynamic> _$StreamingResponseBodyToJson(
+  StreamingResponseBody instance,
+) => <String, dynamic>{};
+
 Summary _$SummaryFromJson(Map<String, dynamic> json) => Summary(
   avatarUrl: json['avatarUrl'] as String?,
   departmentId: (json['departmentId'] as num?)?.toInt(),
@@ -3616,4 +3913,16 @@ ApiProfileAvatarPost$RequestBody _$ApiProfileAvatarPost$RequestBodyFromJson(
 
 Map<String, dynamic> _$ApiProfileAvatarPost$RequestBodyToJson(
   ApiProfileAvatarPost$RequestBody instance,
+) => <String, dynamic>{'file': instance.file};
+
+ApiUsersUserIdEmployeeContractUploadsPost$RequestBody
+_$ApiUsersUserIdEmployeeContractUploadsPost$RequestBodyFromJson(
+  Map<String, dynamic> json,
+) => ApiUsersUserIdEmployeeContractUploadsPost$RequestBody(
+  file: json['file'] as String,
+);
+
+Map<String, dynamic>
+_$ApiUsersUserIdEmployeeContractUploadsPost$RequestBodyToJson(
+  ApiUsersUserIdEmployeeContractUploadsPost$RequestBody instance,
 ) => <String, dynamic>{'file': instance.file};

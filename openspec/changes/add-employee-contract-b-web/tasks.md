@@ -4,7 +4,7 @@
 
 - [x] 1.1 人员双栏及A契约就绪后新增 employee_contract models/repository/controller/API适配和单个pane，依赖工厂注入；验证 frontend--admin-personnel / 劳动合同在员工右栏原位管理 / 权限与空失败分开，非管理员合同零请求。
 - [x] 1.2 在员工详情顶部接管理合同和返回资料，保持左栏query/员工/滚动，使用后端全局defaultContractId且历史分页不误选；验证 frontend--admin-personnel / 劳动合同在员工右栏原位管理 / 合同与资料原位切换。
-- [ ] 1.3 在 backend_employee_contract_repository_test 直接使用生成客户端替身验证员工id/page/size、defaultContractId、attachmentName及下载失败映射；对应 frontend--admin-personnel / 默认合同跨页及规范文件名 / 跨页默认与历史下载名，不以Widget测试代替适配验证。
+- [x] 1.3 在 backend_employee_contract_repository_test 直接使用生成客户端替身验证员工id/page/size、defaultContractId、attachmentName及下载失败映射；对应 frontend--admin-personnel / 默认合同跨页及规范文件名 / 跨页默认与历史下载名，不以Widget测试代替适配验证。
 
 ## 2. 新合同与上传状态
 

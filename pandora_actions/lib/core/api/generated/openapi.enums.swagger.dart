@@ -74,6 +74,12 @@ enum AuditLogItemAction {
   customerTaskBind('CUSTOMER_TASK_BIND'),
   @JsonValue('CUSTOMER_TASK_UNBIND')
   customerTaskUnbind('CUSTOMER_TASK_UNBIND'),
+  @JsonValue('EMPLOYEE_CONTRACT_CREATE')
+  employeeContractCreate('EMPLOYEE_CONTRACT_CREATE'),
+  @JsonValue('EMPLOYEE_CONTRACT_DISABLE')
+  employeeContractDisable('EMPLOYEE_CONTRACT_DISABLE'),
+  @JsonValue('EMPLOYEE_CONTRACT_UPLOAD')
+  employeeContractUpload('EMPLOYEE_CONTRACT_UPLOAD'),
   @JsonValue('TASK_CREATE')
   taskCreate('TASK_CREATE'),
   @JsonValue('TASK_UPDATE')
@@ -169,7 +175,9 @@ enum AuditLogItemTargetType {
   @JsonValue('CUSTOMER_MEMBERSHIP')
   customerMembership('CUSTOMER_MEMBERSHIP'),
   @JsonValue('CUSTOMER_USER')
-  customerUser('CUSTOMER_USER');
+  customerUser('CUSTOMER_USER'),
+  @JsonValue('EMPLOYEE_CONTRACT')
+  employeeContract('EMPLOYEE_CONTRACT');
 
   final String? value;
 

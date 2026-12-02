@@ -241,8 +241,9 @@ class FakePersonnelRepository
       return false;
     }
     if (query.positions.isNotEmpty &&
-        !query.positions.contains(person.position))
+        !query.positions.contains(person.position)) {
       return false;
+    }
     if (!person.name.toLowerCase().contains(
           query.nameContains.trim().toLowerCase(),
         ) ||
@@ -251,8 +252,9 @@ class FakePersonnelRepository
         ) ||
         !person.phone.toLowerCase().contains(
           query.phoneContains.trim().toLowerCase(),
-        ))
+        )) {
       return false;
+    }
     final String keyword = query.normalizedKeyword.toLowerCase();
     if (keyword.isEmpty) return true;
     return person.name.toLowerCase().contains(keyword) ||
