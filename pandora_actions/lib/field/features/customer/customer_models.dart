@@ -26,28 +26,12 @@ enum CustomerType { enterprise, ordinary }
 typedef CustomerContact = ({String? contactName, String? contactPhone});
 typedef CustomerBenefit = ({
   int relationId,
+  int membershipId,
   String name,
   String benefitsContent,
-  DateTime startsOn,
-  DateTime endsOn,
-});
-typedef CustomerContract = ({
-  int relationId,
-  String contractNo,
-  DateTime signedOn,
+  DateTime updatedAt,
 });
 typedef MembershipDefinition = ({int id, String name, String benefitsContent});
-typedef CustomerMembershipInput = ({
-  int membershipId,
-  String contractNo,
-  DateTime signedOn,
-  DateTime startsOn,
-  DateTime endsOn,
-});
-typedef ManagedCustomerMembership = ({
-  int relationId,
-  CustomerMembershipInput values,
-});
 
 final class CustomerView {
   const CustomerView({
@@ -58,7 +42,6 @@ final class CustomerView {
     this.address,
     this.notes,
     this.membershipBenefits,
-    this.membershipContracts,
   });
 
   final int id;
@@ -68,7 +51,6 @@ final class CustomerView {
   final CustomerProjection<String?>? address;
   final CustomerProjection<String?>? notes;
   final CustomerPage<CustomerBenefit>? membershipBenefits;
-  final CustomerPage<CustomerContract>? membershipContracts;
 }
 
 typedef CustomerInput = ({
@@ -86,14 +68,12 @@ final class CustomerUserAccess {
     this.canViewAddress = false,
     this.canViewNotes = false,
     this.canViewMembership = false,
-    this.canViewContract = false,
   });
 
   final bool canViewContact;
   final bool canViewAddress;
   final bool canViewNotes;
   final bool canViewMembership;
-  final bool canViewContract;
 }
 
 typedef CustomerUser = ({int userId, String? name, CustomerUserAccess access});
@@ -102,12 +82,13 @@ abstract final class CustomerFieldLimits {
   static const keyword = 128;
   static const name = 128;
   static const contactName = 64;
-  static const contactPhone = 32;
+  static const contactPhone = 11;
   static const address = 512;
   static const notes = 2000;
   static const membershipName = 64;
   static const benefitsContent = 4000;
-  static const contractNo = 64;
+
+  static final RegExp phonePattern = RegExp(r'^1[3-9][0-9]{9}$');
 
   static String? validationError(
     String value,
@@ -117,5 +98,21 @@ abstract final class CustomerFieldLimits {
     if (value.runes.length > max) return '最多输入 $max 个字符';
     if (required && value.trim().isEmpty) return '不能为空';
     return null;
+  }
+
+  /// 客户电话与人员手机号同规则：trim 后空允许，非空必须为 11 位大陆手机号。
+  static String? phoneError(String value) {
+    final trimmed = value.trim();
+    if (trimmed.isEmpty) return null;
+    if (!phonePattern.hasMatch(trimmed)) return '请输入 11 位手机号';
+    return null;
+  }
+
+  /// 列表/详情只展示服务端值，不自行补格式；表单提交前用本方法静态拦截。
+  /// trim 后再计长度，和服务端一致；原始空格不触发超限。
+  static String? contactPhoneError(String value) {
+    final trimmed = value.trim();
+    if (trimmed.runes.length > contactPhone) return '最多输入 11 个字符';
+    return phoneError(trimmed);
   }
 }

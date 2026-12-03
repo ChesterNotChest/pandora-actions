@@ -249,13 +249,13 @@ Map<String, dynamic> _$ApiResponseCustomerDetailToJson(
   'success': instance.success,
 };
 
-ApiResponseCustomerMembershipManagementItem
-_$ApiResponseCustomerMembershipManagementItemFromJson(
+ApiResponseCustomerMembershipBenefitsItem
+_$ApiResponseCustomerMembershipBenefitsItemFromJson(
   Map<String, dynamic> json,
-) => ApiResponseCustomerMembershipManagementItem(
+) => ApiResponseCustomerMembershipBenefitsItem(
   data: json['data'] == null
       ? null
-      : CustomerMembershipManagementItem.fromJson(
+      : CustomerMembershipBenefitsItem.fromJson(
           json['data'] as Map<String, dynamic>,
         ),
   error: json['error'] == null
@@ -264,30 +264,8 @@ _$ApiResponseCustomerMembershipManagementItemFromJson(
   success: json['success'] as bool?,
 );
 
-Map<String, dynamic> _$ApiResponseCustomerMembershipManagementItemToJson(
-  ApiResponseCustomerMembershipManagementItem instance,
-) => <String, dynamic>{
-  'data': instance.data?.toJson(),
-  'error': instance.error?.toJson(),
-  'success': instance.success,
-};
-
-ApiResponseCustomerMembershipProjection
-_$ApiResponseCustomerMembershipProjectionFromJson(Map<String, dynamic> json) =>
-    ApiResponseCustomerMembershipProjection(
-      data: json['data'] == null
-          ? null
-          : CustomerMembershipProjection.fromJson(
-              json['data'] as Map<String, dynamic>,
-            ),
-      error: json['error'] == null
-          ? null
-          : ApiError.fromJson(json['error'] as Map<String, dynamic>),
-      success: json['success'] as bool?,
-    );
-
-Map<String, dynamic> _$ApiResponseCustomerMembershipProjectionToJson(
-  ApiResponseCustomerMembershipProjection instance,
+Map<String, dynamic> _$ApiResponseCustomerMembershipBenefitsItemToJson(
+  ApiResponseCustomerMembershipBenefitsItem instance,
 ) => <String, dynamic>{
   'data': instance.data?.toJson(),
   'error': instance.error?.toJson(),
@@ -915,6 +893,30 @@ _$ApiResponsePageResultCustomerDetailFromJson(Map<String, dynamic> json) =>
 
 Map<String, dynamic> _$ApiResponsePageResultCustomerDetailToJson(
   ApiResponsePageResultCustomerDetail instance,
+) => <String, dynamic>{
+  'data': instance.data?.toJson(),
+  'error': instance.error?.toJson(),
+  'success': instance.success,
+};
+
+ApiResponsePageResultCustomerMembershipBenefitsItem
+_$ApiResponsePageResultCustomerMembershipBenefitsItemFromJson(
+  Map<String, dynamic> json,
+) => ApiResponsePageResultCustomerMembershipBenefitsItem(
+  data: json['data'] == null
+      ? null
+      : PageResultCustomerMembershipBenefitsItem.fromJson(
+          json['data'] as Map<String, dynamic>,
+        ),
+  error: json['error'] == null
+      ? null
+      : ApiError.fromJson(json['error'] as Map<String, dynamic>),
+  success: json['success'] as bool?,
+);
+
+Map<String, dynamic>
+_$ApiResponsePageResultCustomerMembershipBenefitsItemToJson(
+  ApiResponsePageResultCustomerMembershipBenefitsItem instance,
 ) => <String, dynamic>{
   'data': instance.data?.toJson(),
   'error': instance.error?.toJson(),
@@ -1702,11 +1704,6 @@ CustomerDetail _$CustomerDetailFromJson(Map<String, dynamic> json) =>
           : CustomerMembershipBenefitsGroup.fromJson(
               json['membershipBenefits'] as Map<String, dynamic>,
             ),
-      membershipContracts: json['membershipContracts'] == null
-          ? null
-          : CustomerMembershipContractsGroup.fromJson(
-              json['membershipContracts'] as Map<String, dynamic>,
-            ),
       name: json['name'] as String,
       notes: json['notes'] as String?,
     );
@@ -1718,7 +1715,6 @@ Map<String, dynamic> _$CustomerDetailToJson(CustomerDetail instance) =>
       'customerType': customerDetailCustomerTypeToJson(instance.customerType),
       'id': instance.id,
       'membershipBenefits': instance.membershipBenefits?.toJson(),
-      'membershipContracts': instance.membershipContracts?.toJson(),
       'name': instance.name,
       'notes': instance.notes,
     };
@@ -1753,182 +1749,22 @@ CustomerMembershipBenefitsItem _$CustomerMembershipBenefitsItemFromJson(
   Map<String, dynamic> json,
 ) => CustomerMembershipBenefitsItem(
   benefitsContent: json['benefitsContent'] as String?,
-  endsOn: json['endsOn'] == null
-      ? null
-      : DateTime.parse(json['endsOn'] as String),
+  membershipId: (json['membershipId'] as num?)?.toInt(),
   name: json['name'] as String?,
   relationId: (json['relationId'] as num?)?.toInt(),
-  startsOn: json['startsOn'] == null
+  updatedAt: json['updatedAt'] == null
       ? null
-      : DateTime.parse(json['startsOn'] as String),
+      : DateTime.parse(json['updatedAt'] as String),
 );
 
 Map<String, dynamic> _$CustomerMembershipBenefitsItemToJson(
   CustomerMembershipBenefitsItem instance,
 ) => <String, dynamic>{
   'benefitsContent': instance.benefitsContent,
-  'endsOn': _dateToJson(instance.endsOn),
+  'membershipId': instance.membershipId,
   'name': instance.name,
   'relationId': instance.relationId,
-  'startsOn': _dateToJson(instance.startsOn),
-};
-
-CustomerMembershipContractItem _$CustomerMembershipContractItemFromJson(
-  Map<String, dynamic> json,
-) => CustomerMembershipContractItem(
-  contractNo: json['contractNo'] as String?,
-  relationId: (json['relationId'] as num?)?.toInt(),
-  signedOn: json['signedOn'] == null
-      ? null
-      : DateTime.parse(json['signedOn'] as String),
-);
-
-Map<String, dynamic> _$CustomerMembershipContractItemToJson(
-  CustomerMembershipContractItem instance,
-) => <String, dynamic>{
-  'contractNo': instance.contractNo,
-  'relationId': instance.relationId,
-  'signedOn': _dateToJson(instance.signedOn),
-};
-
-CustomerMembershipContractsGroup _$CustomerMembershipContractsGroupFromJson(
-  Map<String, dynamic> json,
-) => CustomerMembershipContractsGroup(
-  items:
-      (json['items'] as List<dynamic>?)
-          ?.map(
-            (e) => CustomerMembershipContractItem.fromJson(
-              e as Map<String, dynamic>,
-            ),
-          )
-          .toList() ??
-      [],
-  page: (json['page'] as num?)?.toInt(),
-  size: (json['size'] as num?)?.toInt(),
-  total: (json['total'] as num?)?.toInt(),
-);
-
-Map<String, dynamic> _$CustomerMembershipContractsGroupToJson(
-  CustomerMembershipContractsGroup instance,
-) => <String, dynamic>{
-  'items': instance.items?.map((e) => e.toJson()).toList(),
-  'page': instance.page,
-  'size': instance.size,
-  'total': instance.total,
-};
-
-CustomerMembershipManagementItem _$CustomerMembershipManagementItemFromJson(
-  Map<String, dynamic> json,
-) => CustomerMembershipManagementItem(
-  benefitsContent: json['benefitsContent'] as String?,
-  contractNo: json['contractNo'] as String?,
-  endsOn: json['endsOn'] == null
-      ? null
-      : DateTime.parse(json['endsOn'] as String),
-  membershipId: (json['membershipId'] as num?)?.toInt(),
-  membershipName: json['membershipName'] as String?,
-  relationId: (json['relationId'] as num?)?.toInt(),
-  signedOn: json['signedOn'] == null
-      ? null
-      : DateTime.parse(json['signedOn'] as String),
-  startsOn: json['startsOn'] == null
-      ? null
-      : DateTime.parse(json['startsOn'] as String),
-);
-
-Map<String, dynamic> _$CustomerMembershipManagementItemToJson(
-  CustomerMembershipManagementItem instance,
-) => <String, dynamic>{
-  'benefitsContent': instance.benefitsContent,
-  'contractNo': instance.contractNo,
-  'endsOn': _dateToJson(instance.endsOn),
-  'membershipId': instance.membershipId,
-  'membershipName': instance.membershipName,
-  'relationId': instance.relationId,
-  'signedOn': _dateToJson(instance.signedOn),
-  'startsOn': _dateToJson(instance.startsOn),
-};
-
-CustomerMembershipProjection _$CustomerMembershipProjectionFromJson(
-  Map<String, dynamic> json,
-) => CustomerMembershipProjection(
-  items:
-      (json['items'] as List<dynamic>?)
-          ?.map(
-            (e) => CustomerMembershipProjectionItem.fromJson(
-              e as Map<String, dynamic>,
-            ),
-          )
-          .toList() ??
-      [],
-  last: json['last'] as bool?,
-  page: (json['page'] as num?)?.toInt(),
-  size: (json['size'] as num?)?.toInt(),
-  total: (json['total'] as num?)?.toInt(),
-);
-
-Map<String, dynamic> _$CustomerMembershipProjectionToJson(
-  CustomerMembershipProjection instance,
-) => <String, dynamic>{
-  'items': instance.items?.map((e) => e.toJson()).toList(),
-  'last': instance.last,
-  'page': instance.page,
-  'size': instance.size,
-  'total': instance.total,
-};
-
-CustomerMembershipProjectionItem _$CustomerMembershipProjectionItemFromJson(
-  Map<String, dynamic> json,
-) => CustomerMembershipProjectionItem(
-  benefitsContent: json['benefitsContent'] as String?,
-  contractNo: json['contractNo'] as String?,
-  endsOn: json['endsOn'] == null
-      ? null
-      : DateTime.parse(json['endsOn'] as String),
-  membershipId: (json['membershipId'] as num?)?.toInt(),
-  membershipName: json['membershipName'] as String?,
-  name: json['name'] as String?,
-  relationId: (json['relationId'] as num?)?.toInt(),
-  signedOn: json['signedOn'] == null
-      ? null
-      : DateTime.parse(json['signedOn'] as String),
-  startsOn: json['startsOn'] == null
-      ? null
-      : DateTime.parse(json['startsOn'] as String),
-);
-
-Map<String, dynamic> _$CustomerMembershipProjectionItemToJson(
-  CustomerMembershipProjectionItem instance,
-) => <String, dynamic>{
-  'benefitsContent': instance.benefitsContent,
-  'contractNo': instance.contractNo,
-  'endsOn': _dateToJson(instance.endsOn),
-  'membershipId': instance.membershipId,
-  'membershipName': instance.membershipName,
-  'name': instance.name,
-  'relationId': instance.relationId,
-  'signedOn': _dateToJson(instance.signedOn),
-  'startsOn': _dateToJson(instance.startsOn),
-};
-
-CustomerMembershipWriteRequest _$CustomerMembershipWriteRequestFromJson(
-  Map<String, dynamic> json,
-) => CustomerMembershipWriteRequest(
-  contractNo: json['contractNo'] as String,
-  endsOn: DateTime.parse(json['endsOn'] as String),
-  membershipId: (json['membershipId'] as num).toInt(),
-  signedOn: DateTime.parse(json['signedOn'] as String),
-  startsOn: DateTime.parse(json['startsOn'] as String),
-);
-
-Map<String, dynamic> _$CustomerMembershipWriteRequestToJson(
-  CustomerMembershipWriteRequest instance,
-) => <String, dynamic>{
-  'contractNo': instance.contractNo,
-  'endsOn': _dateToJson(instance.endsOn),
-  'membershipId': instance.membershipId,
-  'signedOn': _dateToJson(instance.signedOn),
-  'startsOn': _dateToJson(instance.startsOn),
+  'updatedAt': instance.updatedAt?.toIso8601String(),
 };
 
 CustomerSummary _$CustomerSummaryFromJson(Map<String, dynamic> json) =>
@@ -1981,7 +1817,6 @@ CustomerUserGrantView _$CustomerUserGrantViewFromJson(
   active: json['active'] as bool?,
   canViewAddress: json['canViewAddress'] as bool?,
   canViewContact: json['canViewContact'] as bool?,
-  canViewContract: json['canViewContract'] as bool?,
   canViewMembership: json['canViewMembership'] as bool?,
   canViewNotes: json['canViewNotes'] as bool?,
   createdAt: json['createdAt'] == null
@@ -1989,6 +1824,7 @@ CustomerUserGrantView _$CustomerUserGrantViewFromJson(
       : DateTime.parse(json['createdAt'] as String),
   grantedBy: (json['grantedBy'] as num?)?.toInt(),
   id: (json['id'] as num?)?.toInt(),
+  name: json['name'] as String?,
   updatedAt: json['updatedAt'] == null
       ? null
       : DateTime.parse(json['updatedAt'] as String),
@@ -2001,12 +1837,12 @@ Map<String, dynamic> _$CustomerUserGrantViewToJson(
   'active': instance.active,
   'canViewAddress': instance.canViewAddress,
   'canViewContact': instance.canViewContact,
-  'canViewContract': instance.canViewContract,
   'canViewMembership': instance.canViewMembership,
   'canViewNotes': instance.canViewNotes,
   'createdAt': instance.createdAt?.toIso8601String(),
   'grantedBy': instance.grantedBy,
   'id': instance.id,
+  'name': instance.name,
   'updatedAt': instance.updatedAt?.toIso8601String(),
   'userId': instance.userId,
 };
@@ -2016,7 +1852,6 @@ CustomerUserWriteRequest _$CustomerUserWriteRequestFromJson(
 ) => CustomerUserWriteRequest(
   canViewAddress: json['canViewAddress'] as bool? ?? false,
   canViewContact: json['canViewContact'] as bool? ?? false,
-  canViewContract: json['canViewContract'] as bool? ?? false,
   canViewMembership: json['canViewMembership'] as bool? ?? false,
   canViewNotes: json['canViewNotes'] as bool? ?? false,
 );
@@ -2026,7 +1861,6 @@ Map<String, dynamic> _$CustomerUserWriteRequestToJson(
 ) => <String, dynamic>{
   'canViewAddress': instance.canViewAddress,
   'canViewContact': instance.canViewContact,
-  'canViewContract': instance.canViewContract,
   'canViewMembership': instance.canViewMembership,
   'canViewNotes': instance.canViewNotes,
 };
@@ -2919,6 +2753,34 @@ PageResultCustomerDetail _$PageResultCustomerDetailFromJson(
 
 Map<String, dynamic> _$PageResultCustomerDetailToJson(
   PageResultCustomerDetail instance,
+) => <String, dynamic>{
+  'items': instance.items?.map((e) => e.toJson()).toList(),
+  'last': instance.last,
+  'page': instance.page,
+  'size': instance.size,
+  'total': instance.total,
+};
+
+PageResultCustomerMembershipBenefitsItem
+_$PageResultCustomerMembershipBenefitsItemFromJson(Map<String, dynamic> json) =>
+    PageResultCustomerMembershipBenefitsItem(
+      items:
+          (json['items'] as List<dynamic>?)
+              ?.map(
+                (e) => CustomerMembershipBenefitsItem.fromJson(
+                  e as Map<String, dynamic>,
+                ),
+              )
+              .toList() ??
+          [],
+      last: json['last'] as bool?,
+      page: (json['page'] as num?)?.toInt(),
+      size: (json['size'] as num?)?.toInt(),
+      total: (json['total'] as num?)?.toInt(),
+    );
+
+Map<String, dynamic> _$PageResultCustomerMembershipBenefitsItemToJson(
+  PageResultCustomerMembershipBenefitsItem instance,
 ) => <String, dynamic>{
   'items': instance.items?.map((e) => e.toJson()).toList(),
   'last': instance.last,

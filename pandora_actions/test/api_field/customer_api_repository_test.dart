@@ -25,6 +25,14 @@ Map<String, Object> _page(List<Object> items, {int page = 0}) => {
   'total': items.length,
 };
 
+Map<String, Object> _benefit() => {
+  'relationId': 3,
+  'membershipId': 7,
+  'name': '年卡',
+  'benefitsContent': '权益',
+  'updatedAt': '2026-01-01T00:00:00.123Z',
+};
+
 void main() {
   test(
     'production data source preserves projection presence and PATCH semantics',
@@ -39,13 +47,7 @@ void main() {
             return jsonResponse({
               ..._base,
               'address': null,
-              'membershipContracts': _page([
-                {
-                  'relationId': 3,
-                  'contractNo': 'C-03',
-                  'signedOn': '2026-11-29',
-                },
-              ]),
+              'membershipBenefits': _page([_benefit()]),
             });
           case 'POST /api/customers':
             expect(
@@ -57,6 +59,7 @@ void main() {
             final body = jsonDecode(request.body) as Map;
             expect(body, containsPair('address', null));
             expect(body.containsKey('contactName'), isFalse);
+            expect(body.containsKey('contactPhone'), isFalse);
             return jsonResponse(_base);
           default:
             fail('Unexpected request: ${request.method} $path');
@@ -77,11 +80,10 @@ void main() {
       expect(detail.contact, isNull);
       expect(detail.address, isNotNull);
       expect(detail.address!.value, isNull);
-      expect(detail.membershipBenefits, isNull);
-      expect(
-        detail.membershipContracts!.items.single.signedOn,
-        DateTime(2026, 11, 29),
-      );
+      final benefit = detail.membershipBenefits!.items.single;
+      expect(benefit.membershipId, 7);
+      expect(benefit.name, '年卡');
+      expect(benefit.updatedAt.toUtc().millisecond, 123);
       expect((await repository.createCustomer(_input)).id, 9);
       expect((await repository.updateCustomer(9, _input)).id, 9);
       expect(
@@ -94,27 +96,21 @@ void main() {
   );
 
   test(
-    'generated transport covers membership, access and task relations',
+    'generated transport covers current memberships, four-bool access and tasks',
     () async {
-      final dates = {'startsOn': '2026-01-01', 'endsOn': '2026-12-31'};
-      final contract = {
-        'relationId': 3,
-        'contractNo': 'C-03',
-        'signedOn': '2026-01-01',
-      };
       final member = {'id': 7, 'name': '年卡', 'benefitsContent': '权益'};
+      final benefit = _benefit();
       final grant = {
         'id': 1,
         'userId': 42,
+        'name': '授权员工',
         'canViewContact': false,
         'canViewAddress': false,
         'canViewNotes': false,
-        'canViewMembership': false,
-        'canViewContract': true,
+        'canViewMembership': true,
         'grantedBy': 1,
         'active': true,
       };
-      final management = {...contract, ...dates, 'membershipId': 7};
       final harness = FieldApiTestHarness((request) async {
         switch ('${request.method} ${request.url.path}') {
           case 'GET /api/memberships':
@@ -127,32 +123,15 @@ void main() {
             );
             return jsonResponse(member);
           case 'GET /api/customers/9/memberships':
-            final projection = request.url.queryParameters['projection'];
             expect(request.url.queryParameters, containsPair('page', '1'));
-            return jsonResponse(
-              _page([
-                switch (projection) {
-                  'management' => management,
-                  'benefits' => {
-                    'relationId': 3,
-                    'name': '年卡',
-                    'benefitsContent': '权益',
-                    ...dates,
-                  },
-                  'contracts' => contract,
-                  _ => fail('Unknown projection: $projection'),
-                },
-              ], page: 1),
-            );
-          case 'POST /api/customers/9/memberships':
-          case 'PATCH /api/customers/9/memberships/3':
-            expect(jsonDecode(request.body), {
-              'membershipId': 7,
-              'contractNo': 'C-03',
-              'signedOn': '2026-01-01',
-              ...dates,
-            });
-            return jsonResponse(management);
+            expect(request.url.queryParameters.containsKey('projection'), isFalse);
+            return jsonResponse(_page([benefit], page: 1));
+          case 'PUT /api/customers/9/memberships/7':
+            expect(request.body, isEmpty);
+            return jsonResponse(benefit);
+          case 'DELETE /api/customers/9/memberships/7':
+            expect(request.body, isEmpty);
+            return jsonResponse(null);
           case 'GET /api/customers/9/users':
             return jsonResponse(_page([grant]));
           case 'PUT /api/customers/9/users/42':
@@ -160,8 +139,7 @@ void main() {
               'canViewContact': false,
               'canViewAddress': false,
               'canViewNotes': false,
-              'canViewMembership': false,
-              'canViewContract': true,
+              'canViewMembership': true,
             });
             return jsonResponse(grant);
           case 'DELETE /api/customers/9/users/42':
@@ -187,37 +165,18 @@ void main() {
       );
       await repository.saveMembership(name: '年卡', benefitsContent: '权益');
       await repository.saveMembership(id: 7, name: '年卡', benefitsContent: '权益');
-      final managed = await repository.listCustomerMemberships(
+      final benefits = await repository.listCustomerBenefits(
         9,
         page: 1,
         size: 20,
       );
-      expect(managed.items.single.values.membershipId, 7);
-      expect(
-        (await repository.listCustomerBenefits(
-          9,
-          page: 1,
-          size: 20,
-        )).items.single.name,
-        '年卡',
-      );
-      expect(
-        (await repository.listCustomerContracts(
-          9,
-          page: 1,
-          size: 20,
-        )).items.single.contractNo,
-        'C-03',
-      );
-      await repository.saveCustomerMembership(9, managed.items.single.values);
-      await repository.saveCustomerMembership(
-        9,
-        managed.items.single.values,
-        relationId: 3,
-      );
+      expect(benefits.items.single.membershipId, 7);
+      expect(benefits.items.single.name, '年卡');
+      await repository.addCustomerMembership(9, 7);
+      await repository.removeCustomerMembership(9, 7);
       final users = await repository.listCustomerUsers(9, page: 0, size: 20);
-      expect(users.items.single.access.canViewContract, isTrue);
-      expect(users.items.single.access.canViewMembership, isFalse);
+      expect(users.items.single.name, '授权员工');
+      expect(users.items.single.access.canViewMembership, isTrue);
       await repository.setCustomerUser(9, 42, users.items.single.access);
       await repository.removeCustomerUser(9, 42);
       expect(
@@ -239,7 +198,7 @@ void main() {
       );
       await repository.bindTaskCustomer(6, 9);
       await repository.unbindTaskCustomer(6, 9);
-      expect(harness.requests, hasLength(15));
+      expect(harness.requests, hasLength(13));
     },
   );
 
@@ -271,14 +230,12 @@ void main() {
     );
   });
 
-  test('absent projections remain absent, including other membership data', () {
+  test('absent customer groups remain absent; current benefits stay separate', () {
     final view = CustomerProjectionCodec.customer({
       ..._base,
       'address': null,
-      'membershipContracts': {
-        'items': [
-          {'relationId': 3, 'contractNo': 'C-03', 'signedOn': '2026-11-29'},
-        ],
+      'membershipBenefits': {
+        'items': [_benefit()],
         'page': 0,
         'size': 20,
         'total': 21,
@@ -288,18 +245,24 @@ void main() {
     expect(view.contact, isNull);
     expect(view.address, isNotNull);
     expect(view.address!.value, isNull);
-    expect(view.membershipBenefits, isNull);
-    expect(view.membershipContracts!.items.single.contractNo, 'C-03');
-    expect(view.membershipContracts!.hasMore, isTrue);
+    expect(view.membershipBenefits!.items.single.name, '年卡');
+    expect(view.membershipBenefits!.hasMore, isTrue);
   });
 
-  test('benefits-only response does not manufacture contracts', () {
+  test('benefits-only response does not manufacture other groups', () {
     final view = CustomerProjectionCodec.customer({
       ..._base,
-      'membershipBenefits': {'items': [], 'page': 0, 'size': 20, 'total': 0},
+      'membershipBenefits': {
+        'items': [_benefit()],
+        'page': 0,
+        'size': 20,
+        'total': 1,
+      },
     });
-    expect(view.membershipBenefits!.items, isEmpty);
-    expect(view.membershipContracts, isNull);
+    expect(view.membershipBenefits!.items, hasLength(1));
+    expect(view.contact, isNull);
+    expect(view.address, isNull);
+    expect(view.notes, isNull);
   });
 
   test('unknown customer type fails rather than displaying the wrong type', () {

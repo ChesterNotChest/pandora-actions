@@ -62,10 +62,10 @@ class _PreviewRepository implements CustomerRepository {
           items: [
             (
               relationId: 1,
+              membershipId: 11,
               name: '年度会员',
               benefitsContent: '可参加会员专属活动',
-              startsOn: DateTime(2026, 1, 1),
-              endsOn: DateTime(2026, 12, 31),
+              updatedAt: DateTime(2026, 1, 1),
             ),
           ],
           page: 0,
@@ -78,27 +78,28 @@ class _PreviewRepository implements CustomerRepository {
       id: 3,
       name: enterprise.name,
       type: enterprise.type,
-      membershipContracts: CustomerPage(
-        items: [
-          (
-            relationId: 2,
-            contractNo: 'MEM-2026-02',
-            signedOn: DateTime(2026, 2, 1),
-          ),
-        ],
-        page: 0,
-        size: 20,
-        total: 1,
-      ),
     );
   }
 
   @override
-  Future<CustomerPage<ManagedCustomerMembership>> listCustomerMemberships(
+  Future<CustomerPage<CustomerBenefit>> listCustomerBenefits(
     int customerId, {
     required int page,
     required int size,
-  }) async => CustomerPage(items: [], page: page, size: size, total: 0);
+  }) async => CustomerPage(
+    items: [
+      (
+        relationId: 1,
+        membershipId: 11,
+        name: '年度会员',
+        benefitsContent: '可参加会员专属活动',
+        updatedAt: DateTime(2026, 1, 1),
+      ),
+    ],
+    page: page,
+    size: size,
+    total: 1,
+  );
 
   @override
   Future<CustomerPage<CustomerUser>> listCustomerUsers(

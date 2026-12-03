@@ -19,37 +19,87 @@ class CustomerMembershipSection extends StatefulWidget {
 }
 
 class _CustomerMembershipSectionState extends State<CustomerMembershipSection> {
-  late final _contracts = widget.customer.collection<ManagedCustomerMembership>(
-    (id, page, size) => widget.customer.repository.listCustomerMemberships(
+  late final _relations = widget.customer.collection<CustomerBenefit>(
+    (id, page, size) => widget.customer.repository.listCustomerBenefits(
       id,
       page: page,
       size: size,
     ),
   );
   bool _busy = false;
+  String? _failure;
 
   @override
   void initState() {
     super.initState();
-    unawaited(_contracts.loadNext());
+    unawaited(_relations.loadNext());
   }
 
-  Future<void> _edit([ManagedCustomerMembership? initial]) async {
+  bool _stillEligible(int customerId) =>
+      widget.customer.canManage && widget.customer.customerId == customerId;
+
+  Future<void> _refresh() async {
+    _relations.reset();
+    await _relations.loadNext();
+  }
+
+  Future<void> _add() async {
     if (_busy || !widget.customer.canManage) return;
     final customerId = widget.customer.customerId!;
-    setState(() => _busy = true);
+    setState(() {
+      _busy = true;
+      _failure = null;
+    });
     try {
-      final result = await showDialog<bool>(
+      final selected = await showDialog<MembershipDefinition>(
         context: context,
-        builder: (_) => _ContractDialog(
+        builder: (_) => _MembershipPicker(
           customer: widget.customer,
-          customerId: customerId,
-          initial: initial,
+          existingMembershipIds: _relations.items
+              .map((item) => item.membershipId)
+              .toSet(),
         ),
       );
-      if (!mounted || result != true) return;
-      _contracts.reset();
-      await _contracts.loadNext();
+      if (!mounted || selected == null || !_stillEligible(customerId)) return;
+      await widget.customer.repository.addCustomerMembership(
+        customerId,
+        selected.id,
+      );
+      if (!mounted || !_stillEligible(customerId)) return;
+      await _refresh();
+    } catch (failure) {
+      if (!mounted) return;
+      if (widget.customer.isAccessDenied(failure)) {
+        widget.customer.handleFailure(failure);
+      } else {
+        setState(() => _failure = '添加会员失败，请重试');
+      }
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _remove(CustomerBenefit item) async {
+    if (_busy || !widget.customer.canManage) return;
+    final customerId = widget.customer.customerId!;
+    setState(() {
+      _busy = true;
+      _failure = null;
+    });
+    try {
+      await widget.customer.repository.removeCustomerMembership(
+        customerId,
+        item.membershipId,
+      );
+      if (!mounted || !_stillEligible(customerId)) return;
+      await _refresh();
+    } catch (failure) {
+      if (!mounted) return;
+      if (widget.customer.isAccessDenied(failure)) {
+        widget.customer.handleFailure(failure);
+      } else {
+        setState(() => _failure = '移除会员失败，请重试');
+      }
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -57,34 +107,46 @@ class _CustomerMembershipSectionState extends State<CustomerMembershipSection> {
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
-    listenable: _contracts,
+    listenable: _relations,
     builder: (context, _) => Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         ListTile(
-          title: const Text('会员合同管理'),
+          title: const Text('当前会员权益'),
           trailing: IconButton(
-            tooltip: '添加会员合同',
-            onPressed: _busy ? null : _edit,
+            tooltip: '添加当前会员',
+            onPressed: _busy ? null : _add,
             icon: const Icon(Icons.add),
           ),
         ),
-        for (final contract in _contracts.items)
-          ListTile(
-            title: Text(contract.values.contractNo),
-            subtitle: Text(
-              '${_date(contract.values.startsOn)} 至 ${_date(contract.values.endsOn)}',
-            ),
-            onTap: _busy ? null : () => _edit(contract),
+        if (_relations.items.isEmpty && !_relations.busy && _relations.error == null)
+          const Padding(
+            padding: EdgeInsets.symmetric(horizontal: 16),
+            child: Text('暂无当前会员权益'),
           ),
-        if (_contracts.busy) const LinearProgressIndicator(),
-        if (_contracts.error != null || _contracts.hasMore)
+        for (final item in _relations.items)
+          ListTile(
+            title: Text(item.name),
+            subtitle: Text(
+              '${item.benefitsContent}\n更新 ${_updatedLabel(item.updatedAt)}',
+            ),
+            trailing: TextButton(
+              onPressed: _busy ? null : () => _remove(item),
+              child: const Text('移除'),
+            ),
+          ),
+        if (_failure != null) const Padding(
+          padding: EdgeInsets.symmetric(horizontal: 16),
+          child: Text('会员关系操作失败，请重试'),
+        ),
+        if (_relations.busy) const LinearProgressIndicator(),
+        if (_relations.error != null || _relations.hasMore)
           TextButton(
-            onPressed: _contracts.busy ? null : _contracts.loadNext,
+            onPressed: _relations.busy ? null : _relations.loadNext,
             child: Text(
-              _contracts.error != null
-                  ? '重试读取合同'
-                  : '加载更多（共 ${_contracts.total} 条）',
+              _relations.error != null
+                  ? '重试读取当前会员'
+                  : '加载更多（共 ${_relations.total} 条）',
             ),
           ),
       ],
@@ -93,195 +155,22 @@ class _CustomerMembershipSectionState extends State<CustomerMembershipSection> {
 
   @override
   void dispose() {
-    _contracts.dispose();
+    _relations.dispose();
     super.dispose();
   }
 }
 
-String _date(DateTime value) => value.toIso8601String().split('T').first;
+String _updatedLabel(DateTime value) =>
+    value.toLocal().toIso8601String().split('.').first.replaceFirst('T', ' ');
 
-class _ContractDialog extends StatefulWidget {
-  const _ContractDialog({
+class _MembershipPicker extends StatefulWidget {
+  const _MembershipPicker({
     required this.customer,
-    required this.customerId,
-    required this.initial,
+    required this.existingMembershipIds,
   });
 
   final CustomerDetailController customer;
-  final int customerId;
-  final ManagedCustomerMembership? initial;
-
-  @override
-  State<_ContractDialog> createState() => _ContractDialogState();
-}
-
-class _ContractDialogState extends State<_ContractDialog> {
-  final _form = GlobalKey<FormState>();
-  late final _number = TextEditingController(
-    text: widget.initial?.values.contractNo,
-  );
-  late int? _membershipId = widget.initial?.values.membershipId;
-  String? _membershipName;
-  late DateTime? _signed = widget.initial?.values.signedOn;
-  late DateTime? _starts = widget.initial?.values.startsOn;
-  late DateTime? _ends = widget.initial?.values.endsOn;
-  bool _saving = false;
-  bool _attempted = false;
-  bool _failed = false;
-
-  bool get _eligible =>
-      widget.customer.canManage &&
-      widget.customer.customerId == widget.customerId;
-
-  Future<void> _selectMembership() async {
-    final selected = await showDialog<MembershipDefinition>(
-      context: context,
-      builder: (_) => _MembershipPicker(customer: widget.customer),
-    );
-    if (!mounted || !_eligible || selected == null) return;
-    setState(() {
-      _membershipId = selected.id;
-      _membershipName = selected.name;
-    });
-  }
-
-  Future<void> _pick(DateTime? value, ValueChanged<DateTime> update) async {
-    final chosen = await showDatePicker(
-      context: context,
-      initialDate: value,
-      firstDate: DateTime(1),
-      lastDate: DateTime(9999, 12, 31),
-      initialEntryMode: DatePickerEntryMode.calendarOnly,
-    );
-    if (mounted && _eligible && chosen != null) setState(() => update(chosen));
-  }
-
-  Future<void> _save() async {
-    if (_saving || !_eligible) return;
-    setState(() => _attempted = true);
-    if (_form.currentState?.validate() != true ||
-        _membershipId == null ||
-        _signed == null ||
-        _starts == null ||
-        _ends == null ||
-        _starts!.isAfter(_ends!)) {
-      return;
-    }
-    setState(() {
-      _saving = true;
-      _failed = false;
-    });
-    try {
-      await widget.customer.repository.saveCustomerMembership(
-        widget.customerId,
-        (
-          membershipId: _membershipId!,
-          contractNo: _number.text.trim(),
-          signedOn: _signed!,
-          startsOn: _starts!,
-          endsOn: _ends!,
-        ),
-        relationId: widget.initial?.relationId,
-      );
-      if (mounted && _eligible) Navigator.of(context).pop(true);
-    } catch (failure) {
-      if (!mounted || !_eligible) return;
-      if (widget.customer.isAccessDenied(failure)) {
-        Navigator.of(context).pop();
-        widget.customer.handleFailure(failure);
-      } else {
-        setState(() {
-          _saving = false;
-          _failed = true;
-        });
-      }
-    }
-  }
-
-  Widget _dateInput(
-    String label,
-    DateTime? value,
-    ValueChanged<DateTime> update,
-  ) => ListTile(
-    title: Text(value == null ? label : '$label · ${_date(value)}'),
-    subtitle: _attempted && value == null ? const Text('请选择日期') : null,
-    onTap: _saving ? null : () => _pick(value, update),
-  );
-
-  @override
-  Widget build(BuildContext context) => ListenableBuilder(
-    listenable: widget.customer,
-    builder: (context, _) => AlertDialog(
-      title: const Text('会员合同'),
-      scrollable: true,
-      content: !_eligible
-          ? const Text('合同维护权限已失效')
-          : Form(
-              key: _form,
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  ListTile(
-                    title: Text(
-                      _membershipName ??
-                          (_membershipId == null ? '选择会员' : '沿用原会员（可更换）'),
-                    ),
-                    subtitle: _attempted && _membershipId == null
-                        ? const Text('请选择会员')
-                        : null,
-                    onTap: _saving ? null : _selectMembership,
-                  ),
-                  ValueListenableBuilder(
-                    valueListenable: _number,
-                    builder: (_, value, _) => PaperTextField(
-                      label: '合同编号',
-                      controller: _number,
-                      enabled: !_saving,
-                      counterText:
-                          '${value.text.runes.length}/${CustomerFieldLimits.contractNo}',
-                      validator: (text) => CustomerFieldLimits.validationError(
-                        text ?? '',
-                        CustomerFieldLimits.contractNo,
-                        required: true,
-                      ),
-                    ),
-                  ),
-                  _dateInput('签订日期', _signed, (value) => _signed = value),
-                  _dateInput('开始日期', _starts, (value) => _starts = value),
-                  _dateInput('结束日期', _ends, (value) => _ends = value),
-                  if (_attempted &&
-                      _starts != null &&
-                      _ends != null &&
-                      _starts!.isAfter(_ends!))
-                    const Text('结束日期不能早于开始日期'),
-                  if (_failed) const Text('保存失败，请重试'),
-                ],
-              ),
-            ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.of(context).pop(),
-          child: const Text('取消'),
-        ),
-        if (_eligible)
-          TextButton(
-            onPressed: _saving ? null : _save,
-            child: const Text('保存'),
-          ),
-      ],
-    ),
-  );
-
-  @override
-  void dispose() {
-    _number.dispose();
-    super.dispose();
-  }
-}
-
-class _MembershipPicker extends StatefulWidget {
-  const _MembershipPicker({required this.customer});
-  final CustomerDetailController customer;
+  final Set<int> existingMembershipIds;
 
   @override
   State<_MembershipPicker> createState() => _MembershipPickerState();
@@ -314,8 +203,21 @@ class _MembershipPickerState extends State<_MembershipPicker> {
                   for (final item in _items.items)
                     ListTile(
                       title: Text(item.name),
-                      onTap: () => Navigator.of(context).pop(item),
+                      subtitle: Text(
+                        item.benefitsContent,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                      enabled: !widget.existingMembershipIds.contains(item.id),
+                      trailing: widget.existingMembershipIds.contains(item.id)
+                          ? const Text('已添加')
+                          : null,
+                      onTap: widget.existingMembershipIds.contains(item.id)
+                          ? null
+                          : () => Navigator.of(context).pop(item),
                     ),
+                  if (_items.items.isEmpty && !_items.busy && _items.error == null)
+                    const ListTile(title: Text('暂无可选会员')),
                   if (_items.busy) const LinearProgressIndicator(),
                   if (_items.error != null || _items.hasMore)
                     TextButton(
@@ -344,7 +246,6 @@ class _MembershipPickerState extends State<_MembershipPicker> {
     super.dispose();
   }
 }
-
 class CustomerMembershipCatalog extends StatefulWidget {
   const CustomerMembershipCatalog({
     super.key,

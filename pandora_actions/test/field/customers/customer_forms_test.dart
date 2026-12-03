@@ -97,7 +97,7 @@ void main() {
       expect(find.text('会员'), findsNothing);
     });
 
-    testWidgets('新建客户输入越界不请求，合法请求失败保留草稿', (tester) async {
+    testWidgets('新建客户手机号11位合法、111与12位不请求', (tester) async {
       final repository = _Repository();
       await tester.pumpWidget(
         MaterialApp(
@@ -112,8 +112,14 @@ void main() {
         of: find.byType(Form),
         matching: find.byType(EditableText),
       );
-      final name = fields.first;
+      expect(fields, findsNWidgets(5));
+      final name = fields.at(0);
+      final contact = fields.at(1);
+      final phone = fields.at(2);
+      final address = fields.at(3);
+      final notes = fields.at(4);
       final save = find.text('保存');
+
       await tester.tap(save);
       await tester.pumpAndSettle();
       expect(find.text('不能为空'), findsOneWidget);
@@ -127,29 +133,77 @@ void main() {
       expect(repository.submissions, isEmpty);
 
       await tester.enterText(name, maxName);
-      final limits = [
-        CustomerFieldLimits.contactName,
-        CustomerFieldLimits.contactPhone,
-        CustomerFieldLimits.address,
-        CustomerFieldLimits.notes,
-      ];
-      for (final (index, limit) in limits.indexed) {
-        final field = fields.at(index + 1);
-        await tester.ensureVisible(field);
-        await tester.enterText(field, '字' * (limit + 1));
-        await tester.tap(save);
-        await tester.pumpAndSettle();
-        expect(find.text('最多输入 $limit 个字符'), findsOneWidget);
-        expect(repository.submissions, isEmpty);
-        await tester.enterText(field, '字' * limit);
-      }
+      await tester.enterText(phone, '111');
+      await tester.tap(save);
+      await tester.pumpAndSettle();
+      expect(find.text('请输入 11 位手机号'), findsOneWidget);
+      expect(repository.submissions, isEmpty);
+
+      await tester.enterText(phone, '138000000001');
+      await tester.tap(save);
+      await tester.pumpAndSettle();
+      expect(find.text('最多输入 11 个字符'), findsOneWidget);
+      expect(repository.submissions, isEmpty);
+
+      await tester.enterText(phone, ' 13800000000 ');
+      await tester.enterText(contact, '字' * (CustomerFieldLimits.contactName + 1));
+      await tester.enterText(address, '字' * (CustomerFieldLimits.address + 1));
+      await tester.enterText(notes, '字' * (CustomerFieldLimits.notes + 1));
+      await tester.tap(save);
+      await tester.pumpAndSettle();
+      expect(find.text('最多输入 64 个字符'), findsOneWidget);
+      expect(find.text('最多输入 512 个字符'), findsOneWidget);
+      expect(find.text('最多输入 2000 个字符'), findsOneWidget);
+      expect(repository.submissions, isEmpty);
+
+      await tester.enterText(contact, '字' * CustomerFieldLimits.contactName);
+      await tester.enterText(address, '字' * CustomerFieldLimits.address);
+      await tester.enterText(notes, '字' * CustomerFieldLimits.notes);
       await tester.tap(save);
       await tester.pumpAndSettle();
       expect(repository.submissions.single.name, maxName);
-      expect(repository.submissions.single.contactName?.length, limits[0]);
-      expect(repository.submissions.single.contactPhone?.length, limits[1]);
-      expect(repository.submissions.single.address?.length, limits[2]);
-      expect(repository.submissions.single.notes?.length, limits[3]);
+      expect(repository.submissions.single.contactPhone, '13800000000');
+      expect(repository.submissions.single.contactName?.length,
+          CustomerFieldLimits.contactName);
+      expect(repository.submissions.single.address?.length,
+          CustomerFieldLimits.address);
+      expect(repository.submissions.single.notes?.length,
+          CustomerFieldLimits.notes);
+      expect(tester.widget<EditableText>(name).controller.text, maxName);
+      expect(find.text('客户保存失败，请重试'), findsOneWidget);
+    });
+
+    testWidgets('新建客户输入越界不请求，合法请求失败保留草稿', (tester) async {
+      final repository = _Repository();
+      await tester.pumpWidget(
+        MaterialApp(
+          home: CustomerDirectoryRoute(repository: repository, isFounder: true),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('新建客户'));
+      await tester.pumpAndSettle();
+      final fields = find.descendant(
+        of: find.byType(Form),
+        matching: find.byType(EditableText),
+      );
+      final name = fields.at(0);
+      final phone = fields.at(2);
+      final save = find.text('保存');
+      final maxName = '𠮷' * CustomerFieldLimits.name;
+
+      await tester.enterText(name, '$maxName𠮷');
+      await tester.enterText(phone, '13800000000');
+      await tester.tap(save);
+      await tester.pumpAndSettle();
+      expect(find.text('最多输入 128 个字符'), findsOneWidget);
+      expect(repository.submissions, isEmpty);
+
+      await tester.enterText(name, maxName);
+      await tester.tap(save);
+      await tester.pumpAndSettle();
+      expect(repository.submissions.single.name, maxName);
+      expect(repository.submissions.single.contactPhone, '13800000000');
       expect(tester.widget<EditableText>(name).controller.text, maxName);
       expect(find.text('客户保存失败，请重试'), findsOneWidget);
     });
