@@ -85,7 +85,7 @@
   - [x] pandora_server/src/com/pandora/server/tests/CustomerMembershipTest/CustomerMembershipMysqlTest.java::多会员可见与第二页
   - [x] pandora_server/src/com/pandora/server/tests/CustomerMembershipTest/CustomerMembershipHttpTest.java::当前关系第二页与JSON无合同日期
   - [x] pandora_server/src/com/pandora/server/tests/CustomerMembershipTest/CustomerMembershipHttpTest.java::仅有会员权益bool员工读取第二页白名单
-  - [ ] pandora_actions/test/field/customers/customer_membership_test.dart::当前会员列表加载第二页并保留首批
+  - [x] pandora_actions/test/field/customers/customer_membership_test.dart::当前会员列表加载第二页并保留首批
 - Assertion scope: 21 条关系按 updated_at DESC、id DESC 分页；第二页 total/last 正确；仅有 can_view_membership 的员工读取第二页只含名称/权益/更新时间，无维护动作/合同字段；详情内嵌首批 20 条及分页元信息；JSON 不含合同编号、日期、资格。
 
 #### Scenario: 无权益授权不泄露
@@ -93,7 +93,7 @@
 - Test/check:
   - [x] pandora_server/src/com/pandora/server/tests/CustomerMembershipTest/CustomerMembershipHttpTest.java::有客户关系无会员bool详情200键不存在列表403
   - [x] pandora_server/src/com/pandora/server/tests/CustomerMembershipTest/CustomerMembershipHttpTest.java::无客户关系详情403
-  - [ ] pandora_actions/test/field/customers/customer_detail_page_test.dart::无会员bool不构建会员组
+  - [x] pandora_actions/test/field/customers/customer_detail_page_test.dart::无会员bool不构建会员组
 - Assertion scope: 有有效客户关系但无 can_view_membership 时，客户详情 200 且 membershipBenefits 键不存在（不是整单 403）；会员列表 403 且不返回 total；无有效客户关系时详情 403；增删 403；客户端不构建隐藏组、不显示数量占位。
 
 ## backend--customer-user
@@ -124,7 +124,7 @@
   - [x] pandora_server/src/com/pandora/server/tests/CustomerUserTest/CustomerUserMysqlTest.java::授权分页带真实姓名
   - [x] pandora_server/src/com/pandora/server/tests/CustomerUserTest/CustomerUserQueryCountTest.java::姓名投影一次查询不随人数线性增长
   - [x] pandora_server/src/com/pandora/server/tests/CustomerUserTest/CustomerUserAccessHttpTest.java::创始人按客户读名单且员工不能列举
-  - [ ] pandora_actions/test/field/customers/customer_user_access_test.dart::名单显示真实姓名与未知人员
+  - [x] pandora_actions/test/field/customers/customer_user_access_test.dart::名单显示真实姓名与未知人员
 - Assertion scope: 创始人分页只返回该客户当前有效关系，每行 name 来自 app_user 真实姓名（停用用户也显示）；缺失引用 name 为空/前端中性未知人员；不存在按用户或跨客户列表入口；查询不逐条取姓名。
 
 ## backend--membership
@@ -177,14 +177,14 @@
 #### Scenario: 原位编辑和只读身份
 
 - Test/check:
-  - [ ] pandora_actions/test/field/customers/customer_detail_page_test.dart::founder edits in place and cancelling restores read mode
+  - [x] pandora_actions/test/field/customers/customer_detail_page_test.dart::founder edits in place and cancelling restores read mode
 - Assertion scope: 创始人在原位置编辑类型/资料；员工/管理员无编辑入口和隐藏字段占位；取消还原读态。
 
 #### Scenario: 失权和切换不串数据
 
 - Test/check:
-  - [ ] pandora_actions/test/field/customers/customer_detail_page_test.dart::失权后清空资料和编辑草稿
-  - [ ] pandora_actions/test/field/customers/customer_detail_page_test.dart::失权和切换不串数据：迟到的详情响应无法覆盖新目标
+  - [x] pandora_actions/test/field/customers/customer_detail_page_test.dart::失权后清空资料和编辑草稿
+  - [x] pandora_actions/test/field/customers/customer_detail_page_test.dart::失权和切换不串数据：迟到的详情响应无法覆盖新目标
 - Assertion scope: 失权关闭可操作内容；迟到响应不覆盖新客户；返回来源保持筛选/位置。
 
 ### Requirement: 当前会员关系与四项授权由创始人维护
@@ -192,14 +192,14 @@
 #### Scenario: 多会员新增与移除
 
 - Test/check:
-  - [ ] pandora_actions/test/field/customers/customer_membership_test.dart::当前会员多选、移除与重新添加
+  - [x] pandora_actions/test/field/customers/customer_membership_test.dart::当前会员多选、移除与重新添加
 - Assertion scope: 同一客户可同时显示甲/乙；从目录新增不产生重复；移除后列表与总数更新；重新加入形成新关系；界面没有合同编号、日期或资格输入。
 
 #### Scenario: 四项授权与姓名
 
 - Test/check:
-  - [ ] pandora_actions/test/field/customers/customer_user_access_test.dart::新增授权默认四项关闭，单独授权会员权益并可撤销
-  - [ ] pandora_actions/test/field/customers/customer_user_access_test.dart::名单显示真实姓名与未知人员
+  - [x] pandora_actions/test/field/customers/customer_user_access_test.dart::新增授权默认四项关闭，单独授权会员权益并可撤销
+  - [x] pandora_actions/test/field/customers/customer_user_access_test.dart::名单显示真实姓名与未知人员
 - Assertion scope: 新增默认四项 false；开关只有联系方式/地址/备注/会员权益；名单显示真实 name；停用用户不丢姓名；缺失显示“未知人员”而非“员工{id}”；无合同开关。
 
 ### Requirement: 普通人员可见当前会员关系不被管理入口隐藏
@@ -207,14 +207,14 @@
 #### Scenario: 仅会员 bool 与无 bool
 
 - Test/check:
-  - [ ] pandora_actions/test/field/customers/customer_detail_page_test.dart::三种授权投影中的仅会员/无会员两态
+  - [x] pandora_actions/test/field/customers/customer_detail_page_test.dart::三种授权投影中的仅会员/无会员两态
 - Assertion scope: can_view_membership=true 只出现当前会员只读列表；无 bool 时组键完全不存在；无合同组、维护动作或隐藏数量。
 
 #### Scenario: 第二页与切客户不串数据
 
 - Test/check:
-  - [ ] pandora_actions/test/field/customers/customer_detail_page_test.dart::切换客户后旧第二页不会追加
-  - [ ] pandora_actions/test/field/customers/customer_membership_test.dart::只读当前会员加载第21条
+  - [x] pandora_actions/test/field/customers/customer_detail_page_test.dart::切换客户后旧第二页不会追加
+  - [x] pandora_actions/test/field/customers/customer_membership_test.dart::只读当前会员加载第21条
 - Assertion scope: 第二页按服务端顺序追加且 total 正确；切客户后旧第二页不写入新客户；无会员 bool 不发列表请求。
 
 ## frontend--field-customer-list
@@ -224,16 +224,16 @@
 #### Scenario: 边界输入不请求
 
 - Test/check:
-  - [ ] pandora_actions/test/field/customers/customer_forms_test.dart::新建客户手机号11位合法、111与12位不请求
-  - [ ] pandora_actions/test/field/customers/customer_forms_test.dart::会员目录输入边界、保存失败与失权
-  - [ ] pandora_actions/test/field/customers/customer_detail_page_test.dart::编辑客户电话空串提交清空且缺省保持原值
+  - [x] pandora_actions/test/field/customers/customer_forms_test.dart::新建客户手机号11位合法、111与12位不请求
+  - [x] pandora_actions/test/field/customers/customer_forms_test.dart::会员目录输入边界、保存失败与失权
+  - [x] pandora_actions/test/field/customers/customer_detail_page_test.dart::编辑客户电话空串提交清空且缺省保持原值
 - Assertion scope: 合法 11 位手机号可提交；`111`、12 位、超限名称/联系人/地址/备注即时提示且不调用写接口；编辑时空白电话发送清空（null），未触碰电话时 PATCH 缺省保持原值；会员名称/权益 64/4000 边界保持。
 
 #### Scenario: 草稿与权限变化
 
 - Test/check:
-  - [ ] pandora_actions/test/field/customers/customer_forms_test.dart::新建客户输入越界不请求，合法请求失败保留草稿
-  - [ ] pandora_actions/test/field/customers/customer_list_page_test.dart::创始人与管理员看到不同集合
+  - [x] pandora_actions/test/field/customers/customer_forms_test.dart::新建客户输入越界不请求，合法请求失败保留草稿
+  - [x] pandora_actions/test/field/customers/customer_list_page_test.dart::创始人与管理员看到不同集合
 - Assertion scope: 请求失败保留草稿；失权后不再发送写请求；管理员/员工无创建入口；列表 total 以服务端为准。
 
 ## frontend--admin-operation-audit
@@ -243,7 +243,7 @@
 #### Scenario: 现有动作码完整映射
 
 - Test/check:
-  - [ ] pandora_actions/test/admin/audit/audit_models_test.dart::CUSTOMER_MEMBERSHIP_ADD_REMOVE标签与旧合同动作不存在
+  - [x] pandora_actions/test/admin/audit/audit_models_test.dart::CUSTOMER_MEMBERSHIP_ADD_REMOVE标签与旧合同动作不存在
 - Assertion scope: CUSTOMER_MEMBERSHIP_ADD/REMOVE 显示“新增客户会员/移除客户会员”；旧合同动作/目标不出现；USER_RESTORE 仍显示复职人员；未知码如实显示。
 
 ## standard--backend-data-model-common

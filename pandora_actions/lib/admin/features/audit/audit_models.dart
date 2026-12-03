@@ -16,8 +16,8 @@ enum AuditAction {
   customerUpdate('CUSTOMER_UPDATE', '修改客户'),
   membershipCreate('MEMBERSHIP_CREATE', '新增会员类型'),
   membershipUpdate('MEMBERSHIP_UPDATE', '修改会员类型'),
-  customerMembershipCreate('CUSTOMER_MEMBERSHIP_CREATE', '新增客户会员'),
-  customerMembershipUpdate('CUSTOMER_MEMBERSHIP_UPDATE', '修改客户会员'),
+  customerMembershipAdd('CUSTOMER_MEMBERSHIP_ADD', '新增客户会员'),
+  customerMembershipRemove('CUSTOMER_MEMBERSHIP_REMOVE', '移除客户会员'),
   customerUserSet('CUSTOMER_USER_SET', '设置客户关联人员'),
   customerUserRemove('CUSTOMER_USER_REMOVE', '移除客户关联人员'),
   customerTaskBind('CUSTOMER_TASK_BIND', '关联客户任务'),
@@ -104,7 +104,6 @@ enum AuditTargetType {
   comment('COMMENT', '评论'),
   customer('CUSTOMER', '客户'),
   membership('MEMBERSHIP', '会员类型'),
-  customerMembership('CUSTOMER_MEMBERSHIP', '客户会员'),
   customerUser('CUSTOMER_USER', '客户关联人员'),
   employeeContract('EMPLOYEE_CONTRACT', '劳动合同');
 

@@ -3,7 +3,7 @@
 ## 1. 客户手机号
 
 - [x] 1.1 按 design D5 在 `CustomerOperations` 及 DTO 元数据统一可空手机号规则，保持 PATCH 缺省、清空和整单拒绝；实现并运行 test-plan：`backend--customer` →「客户基础字段与类型」→「客户类型往返」「字段边界与整单拒绝」的 HTTP/MySQL 用例，核对 trim 后 11 位合法值与非法值定位。
-- [ ] 1.2 同步客户新建与原位编辑字段的长度、格式和提交前静态校验，运行 `customer_forms_test.dart` 与 `customer_list_page_test.dart` 的映射用例；对应 test-plan：`frontend--field-customer-list` →「会员目录子流程静态校验」→「边界输入不请求」「草稿与权限变化」，同时检验空白清空及未触碰电话时 PATCH 不发送该字段。
+- [x] 1.2 同步客户新建与原位编辑字段的长度、格式和提交前静态校验，运行 `customer_forms_test.dart` 与 `customer_list_page_test.dart` 的映射用例；对应 test-plan：`frontend--field-customer-list` →「会员目录子流程静态校验」→「边界输入不请求」「草稿与权限变化」，同时检验空白清空及未触碰电话时 PATCH 不发送该字段。
 
 ## 2. 四列当前会员关系
 
@@ -21,11 +21,11 @@
 
 ## 4. APP、生成契约与中文审计
 
-- [ ] 4.1 按现有导出/生成命令更新 OpenAPI 快照和生成客户端，删除旧合同 DTO/投影/路由及严格 JSON 登记，同步适配器；运行 `customer_api_contract_test.dart`、`customer_api_repository_test.dart` 与后端 HTTP 映射测试。对应 test-plan：`backend--customer-membership` →「当前会员关系直接增删」→「新增幂等与移除重加」，以及「当前会员关系读取与稳定分页」→「多会员可见与第二页」。不手改生成物，不保留旧别名。
-- [ ] 4.2 修改客户模型、codec、controller 与会员区为当前会员多选/逐项移除，清除客户合同维护/只读组及日期资格控件；运行 test-plan：`frontend--field-customer-detail` →「当前会员关系与四项授权由创始人维护」→「多会员新增与移除」，及「普通人员可见当前会员关系不被管理入口隐藏」→「仅会员 bool 与无 bool」「第二页与切客户不串数据」。员工劳动合同保持不变。
-- [ ] 4.3 授权分区改四项开关并以真实姓名为主、未知引用用中性提示；运行 `customer_user_access_test.dart` 的映射测试。对应 test-plan：`frontend--field-customer-detail` →「当前会员关系与四项授权由创始人维护」→「四项授权与姓名」。普通人不构建授权维护区或枚举名单。
-- [ ] 4.4 运行客户原位编辑、非创始人只读、失权和来源返回的映射测试；对应 test-plan：`frontend--field-customer-detail` →「客户详情原位编辑且非创始人只读」→「原位编辑和只读身份」「失权和切换不串数据」。不影响 A 的创建客户选择和既有任务客户关系。
-- [ ] 4.5 同步管理端审计枚举、中文动作标签及筛选，运行 test-plan：`frontend--admin-operation-audit` →「已知日志动作的中文映射」→「现有动作码完整映射」；保留 USER_RESTORE 等其它既有动作及未知码呈现。
+- [x] 4.1 按现有导出/生成命令更新 OpenAPI 快照和生成客户端，删除旧合同 DTO/投影/路由及严格 JSON 登记，同步适配器；运行 `customer_api_contract_test.dart`、`customer_api_repository_test.dart` 与后端 HTTP 映射测试。对应 test-plan：`backend--customer-membership` →「当前会员关系直接增删」→「新增幂等与移除重加」，以及「当前会员关系读取与稳定分页」→「多会员可见与第二页」。不手改生成物，不保留旧别名。
+- [x] 4.2 修改客户模型、codec、controller 与会员区为当前会员多选/逐项移除，清除客户合同维护/只读组及日期资格控件；运行 test-plan：`frontend--field-customer-detail` →「当前会员关系与四项授权由创始人维护」→「多会员新增与移除」，及「普通人员可见当前会员关系不被管理入口隐藏」→「仅会员 bool 与无 bool」「第二页与切客户不串数据」。员工劳动合同保持不变。
+- [x] 4.3 授权分区改四项开关并以真实姓名为主、未知引用用中性提示；运行 `customer_user_access_test.dart` 的映射测试。对应 test-plan：`frontend--field-customer-detail` →「当前会员关系与四项授权由创始人维护」→「四项授权与姓名」。普通人不构建授权维护区或枚举名单。
+- [x] 4.4 运行客户原位编辑、非创始人只读、失权和来源返回的映射测试；对应 test-plan：`frontend--field-customer-detail` →「客户详情原位编辑且非创始人只读」→「原位编辑和只读身份」「失权和切换不串数据」。不影响 A 的创建客户选择和既有任务客户关系。
+- [x] 4.5 同步管理端审计枚举、中文动作标签及筛选，运行 test-plan：`frontend--admin-operation-audit` →「已知日志动作的中文映射」→「现有动作码完整映射」；保留 USER_RESTORE 等其它既有动作及未知码呈现。
 
 ## Workflow follow-up
 

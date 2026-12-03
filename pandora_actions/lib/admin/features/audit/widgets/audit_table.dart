@@ -659,8 +659,8 @@ IconData _actionIcon(String code) {
     AuditAction.customerUpdate ||
     AuditAction.membershipCreate ||
     AuditAction.membershipUpdate ||
-    AuditAction.customerMembershipCreate ||
-    AuditAction.customerMembershipUpdate ||
+    AuditAction.customerMembershipAdd ||
+    AuditAction.customerMembershipRemove ||
     AuditAction.customerUserSet ||
     AuditAction.customerUserRemove ||
     AuditAction.customerTaskBind ||
@@ -723,8 +723,8 @@ Color _actionTint(String code, AppColors colors) {
     AuditAction.customerUpdate ||
     AuditAction.membershipCreate ||
     AuditAction.membershipUpdate ||
-    AuditAction.customerMembershipCreate ||
-    AuditAction.customerMembershipUpdate ||
+    AuditAction.customerMembershipAdd ||
+    AuditAction.customerMembershipRemove ||
     AuditAction.customerUserSet ||
     AuditAction.customerUserRemove ||
     AuditAction.customerTaskBind ||
