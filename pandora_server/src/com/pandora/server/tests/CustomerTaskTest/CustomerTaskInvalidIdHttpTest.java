@@ -87,7 +87,7 @@ public class CustomerTaskInvalidIdHttpTest {
                 "非法标识客户", "ENTERPRISE", null, null, null, null)).get("id")).longValue();
         customerIds.add(customerId);
         customerUsers.set(founder, customerId, owner.id(),
-                new CustomerDtos.CustomerUserWrite(true, true, true, true, true));
+                new CustomerDtos.CustomerUserWrite(true, true, true, true));
         users.subordinate(reviewer.id(), owner.id());
         TaskCreateRequest request = users.inDepartment(owner.id(),
                 TaskFixture.createRequest("非法标识任务", TaskFixture.at(1), TaskFixture.at(5),

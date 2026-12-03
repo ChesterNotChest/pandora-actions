@@ -18,7 +18,6 @@ public enum AuditTargetType {
     COMMENT,
     CUSTOMER,
     MEMBERSHIP,
-    CUSTOMER_MEMBERSHIP,
     CUSTOMER_USER,
     EMPLOYEE_CONTRACT
 }

@@ -13,7 +13,7 @@ import org.hibernate.annotations.UpdateTimestamp;
 import java.time.Instant;
 
 /**
- * 客户—用户显式授权：一条关系只对应一个客户与一个用户，五个查看开关是事实。
+ * 客户—用户显式授权：一条关系只对应一个客户与一个用户，四个查看开关是事实。
  *
  * <p>同一对标识只有一行；撤销只写 {@code disabled_at}，重新授权时复用原行，
  * 不插入第二条。客户范围不沿组织树继承，也不在客户表复制授权结果。
@@ -46,9 +46,6 @@ public class CustomerUser {
     @Column(name = "can_view_membership", nullable = false)
     private boolean canViewMembership;
 
-    @Column(name = "can_view_contract", nullable = false)
-    private boolean canViewContract;
-
     @Column(name = "granted_by", nullable = false)
     private Long grantedBy;
 
@@ -68,38 +65,33 @@ public class CustomerUser {
 
     public static CustomerUser grant(long customerId, long userId, long grantedBy,
                                      boolean canViewContact, boolean canViewAddress,
-                                     boolean canViewNotes, boolean canViewMembership,
-                                     boolean canViewContract) {
+                                     boolean canViewNotes, boolean canViewMembership) {
         CustomerUser relation = new CustomerUser();
         relation.customerId = customerId;
         relation.userId = userId;
         relation.grantedBy = grantedBy;
-        relation.applyGrants(canViewContact, canViewAddress, canViewNotes,
-                canViewMembership, canViewContract);
+        relation.applyGrants(canViewContact, canViewAddress, canViewNotes, canViewMembership);
         return relation;
     }
 
-    /** 全量替换五个开关；撤销状态由 {@link #disable(Instant)} 单独表达。 */
+    /** 全量替换四个开关；撤销状态由 {@link #disable(Instant)} 单独表达。 */
     public void applyGrants(boolean canViewContact, boolean canViewAddress, boolean canViewNotes,
-                            boolean canViewMembership, boolean canViewContract) {
+                            boolean canViewMembership) {
         this.canViewContact = canViewContact;
         this.canViewAddress = canViewAddress;
         this.canViewNotes = canViewNotes;
         this.canViewMembership = canViewMembership;
-        this.canViewContract = canViewContract;
     }
 
     /**
-     * 明确重授：复用原关系行，按本次五项事实覆盖，并清除撤销时间。
+     * 明确重授：复用原关系行，按本次四项事实覆盖，并清除撤销时间。
      * grantedBy 记录最近一次明确授权的操作者，不改变 created_at。
      */
     public void regrant(long grantedBy, boolean canViewContact, boolean canViewAddress,
-                        boolean canViewNotes, boolean canViewMembership,
-                        boolean canViewContract) {
+                        boolean canViewNotes, boolean canViewMembership) {
         this.grantedBy = grantedBy;
         this.disabledAt = null;
-        applyGrants(canViewContact, canViewAddress, canViewNotes,
-                canViewMembership, canViewContract);
+        applyGrants(canViewContact, canViewAddress, canViewNotes, canViewMembership);
     }
 
     /** 撤销授权：只记录首次撤销时刻，不删除关系行。 */
@@ -137,10 +129,6 @@ public class CustomerUser {
 
     public boolean isCanViewMembership() {
         return canViewMembership;
-    }
-
-    public boolean isCanViewContract() {
-        return canViewContract;
     }
 
     public Long getGrantedBy() {

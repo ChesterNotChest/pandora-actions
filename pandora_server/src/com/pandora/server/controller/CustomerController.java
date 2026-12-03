@@ -7,7 +7,6 @@ import com.pandora.server.services.CustomerMembershipService;
 import com.pandora.server.services.CustomerService;
 import com.pandora.server.services.CustomerUserService;
 import com.pandora.server.services.PermissionService;
-import com.pandora.server.services.shared.BusinessException;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
@@ -73,40 +72,27 @@ public class CustomerController {
     }
 
     @GetMapping("/{id}/memberships")
-    public ApiResponse<CustomerDtos.MembershipProjection> membershipPage(
+    public ApiResponse<PageResult<CustomerDtos.BenefitsItem>> membershipPage(
             @RequestHeader(value = "Authorization", required = false) String token,
             @PathVariable long id,
-            @RequestParam(defaultValue = "management") String projection,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "20") int size) {
-        var actor = permissions.currentActor(token);
-        return switch (projection) {
-            case "management" -> ApiResponse.ok(CustomerDtos.MembershipProjection.management(
-                    memberships.management(actor, id, page, size)));
-            case "benefits" -> ApiResponse.ok(CustomerDtos.MembershipProjection.benefits(
-                    memberships.benefits(actor, id, page, size)));
-            case "contracts" -> ApiResponse.ok(CustomerDtos.MembershipProjection.contracts(
-                    memberships.contracts(actor, id, page, size)));
-            default -> throw BusinessException.invalid("projection",
-                    "projection 必须为 management、benefits 或 contracts");
-        };
+        return ApiResponse.ok(memberships.list(permissions.currentActor(token), id, page, size));
     }
 
-    @PostMapping("/{id}/memberships")
-    public ApiResponse<CustomerDtos.ManagementItem> createMembership(
+    @PutMapping("/{id}/memberships/{membershipId}")
+    public ApiResponse<CustomerDtos.BenefitsItem> addMembership(
             @RequestHeader(value = "Authorization", required = false) String token,
-            @PathVariable long id,
-            @RequestBody CustomerDtos.CustomerMembershipWrite request) {
-        return ApiResponse.ok(memberships.create(permissions.currentActor(token), id, request));
+            @PathVariable long id, @PathVariable long membershipId) {
+        return ApiResponse.ok(memberships.add(permissions.currentActor(token), id, membershipId));
     }
 
-    @PatchMapping("/{id}/memberships/{relationId}")
-    public ApiResponse<CustomerDtos.ManagementItem> updateMembership(
+    @DeleteMapping("/{id}/memberships/{membershipId}")
+    public ApiResponse<Void> removeMembership(
             @RequestHeader(value = "Authorization", required = false) String token,
-            @PathVariable long id, @PathVariable long relationId,
-            @RequestBody CustomerDtos.CustomerMembershipWrite request) {
-        return ApiResponse.ok(memberships.update(permissions.currentActor(token), id,
-                relationId, request));
+            @PathVariable long id, @PathVariable long membershipId) {
+        memberships.remove(permissions.currentActor(token), id, membershipId);
+        return ApiResponse.ok(null);
     }
 
     @GetMapping("/{id}/users")

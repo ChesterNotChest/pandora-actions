@@ -16,7 +16,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
-import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
@@ -24,18 +24,21 @@ import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
+import java.sql.Timestamp;
+import java.time.Instant;
+import java.util.List;
+
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /**
- * 三种客户会员投影的 HTTP 第二页、total、last 与隐藏键完全不存在。
- *
- * <p>重点不是重复 service 断言，而是 JSON 形状：无权组不能留下 null 或 total 占位。
+ * 当前会员关系的 HTTP 形状：稳定第二页、详情内嵌首批、无合同/日期字段、
+ * 无权组完全不存在，以及 PUT/DELETE 无请求体的直接增删。
  */
 @SpringBootTest
 @ActiveProfiles("test")
@@ -45,170 +48,241 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @Import(ModuleTestConfiguration.class)
 public class CustomerMembershipHttpTest {
 
-    @Autowired
-    MockMvc mvc;
-    @Autowired
-    ObjectMapper json;
-    @Autowired
-    CustomerService customers;
-    @Autowired
-    CustomerUserService customerUsers;
-    @Autowired
-    CustomerMembershipService customerMemberships;
-    @Autowired
-    MembershipService memberships;
-    @Autowired
-    ModuleTestConfiguration.TestUsers users;
+    @Autowired MockMvc mvc;
+    @Autowired ObjectMapper json;
+    @Autowired CustomerService customers;
+    @Autowired CustomerUserService customerUsers;
+    @Autowired CustomerMembershipService customerMemberships;
+    @Autowired MembershipService memberships;
+    @Autowired JdbcTemplate jdbc;
+    @Autowired ModuleTestConfiguration.TestUsers users;
 
     @Test
-    @DisplayName("三种投影第二页权限与JSON裁剪")
-    void threeProjectionsSecondPageAndJsonShape() throws Exception {
+    @DisplayName("当前关系第二页与JSON无合同日期")
+    void currentRelationSecondPageAndJsonShape() throws Exception {
         PermissionEvaluator.UserFact founder = users.create(Role.FOUNDER);
-        long customerId = ((Number) customers.create(founder, new CustomerDtos.CreateRequest(
-                "HTTP 跨页客户", "ENTERPRISE", "Alice", "138", "Road", "Note")).get("id")).longValue();
-        MembershipDtos.View membership = memberships.create(founder,
-                new MembershipDtos.Write("HTTP 跨页会员", "HTTP 跨页权益"));
+        long customerId = createCustomer(founder, "HTTP 当前关系客户");
+        List<MembershipDtos.View> definitions = createMemberships(founder, 21);
         for (int i = 0; i < 21; i++) {
-            customerMemberships.create(founder, customerId,
-                    new CustomerDtos.CustomerMembershipWrite(membership.id(), "HTTP-PAGE-" + i,
-                            "2025-01-01", "2025-01-01", "2025-12-31"));
+            customerMemberships.add(founder, customerId, definitions.get(i).id());
+            jdbc.update("update customer_membership set updated_at=? where customer_id=? "
+                            + "and membership_id=?",
+                    Timestamp.from(Instant.parse("2026-02-01T00:00:00Z").plusSeconds(i)),
+                    customerId, definitions.get(i).id());
         }
-        PermissionEvaluator.UserFact contractOnly = users.create(Role.EMPLOYEE);
-        PermissionEvaluator.UserFact benefitOnly = users.create(Role.EMPLOYEE);
-        customerUsers.set(founder, customerId, contractOnly.id(),
-                new CustomerDtos.CustomerUserWrite(true, false, false, false, true));
-        customerUsers.set(founder, customerId, benefitOnly.id(),
-                new CustomerDtos.CustomerUserWrite(false, false, false, true, false));
-        String founderToken = users.authorization(founder);
-        String contractToken = users.authorization(contractOnly);
-        String benefitToken = users.authorization(benefitOnly);
 
-        JsonNode management0 = body(mvc.perform(get("/api/customers/" + customerId + "/memberships")
-                        .header("Authorization", founderToken)
-                        .param("projection", "management")
+        JsonNode first = body(mvc.perform(get("/api/customers/" + customerId + "/memberships")
+                        .header("Authorization", users.authorization(founder))
                         .param("page", "0").param("size", "20"))
                 .andExpect(status().isOk()).andReturn()).path("data");
-        assertEquals(20, management0.path("items").size());
-        assertEquals(21, management0.path("total").asLong());
-        assertEquals(0, management0.path("page").asInt());
-        assertEquals(20, management0.path("size").asInt());
-        assertFalse(management0.path("last").asBoolean());
-
-        JsonNode management1 = body(mvc.perform(get("/api/customers/" + customerId + "/memberships")
-                        .header("Authorization", founderToken)
-                        .param("projection", "management")
+        assertEquals(20, first.path("items").size());
+        assertEquals(21, first.path("total").asLong());
+        assertEquals(0, first.path("page").asInt());
+        assertEquals(20, first.path("size").asInt());
+        assertFalse(first.path("last").asBoolean());
+        assertRelationItem(first.path("items").get(0), "HTTP 会员 20");
+        JsonNode second = body(mvc.perform(get("/api/customers/" + customerId + "/memberships")
+                        .header("Authorization", users.authorization(founder))
                         .param("page", "1").param("size", "20"))
                 .andExpect(status().isOk()).andReturn()).path("data");
-        assertEquals(1, management1.path("items").size());
-        assertEquals(21, management1.path("total").asLong());
-        assertTrue(management1.path("last").asBoolean());
-        assertTrue(management0.path("items").get(0).path("relationId").asLong()
-                > management1.path("items").get(0).path("relationId").asLong());
+        assertEquals(1, second.path("items").size());
+        assertEquals(21, second.path("total").asLong());
+        assertTrue(second.path("last").asBoolean());
+        assertEquals("HTTP 会员 0", second.path("items").get(0).path("name").asText());
+        assertTrue(first.path("items").get(0).path("relationId").asLong()
+                > first.path("items").get(1).path("relationId").asLong());
+    }
 
-        JsonNode benefits = body(mvc.perform(get("/api/customers/" + customerId + "/memberships")
-                        .header("Authorization", benefitToken)
-                        .param("projection", "benefits")
+    @Test
+    @DisplayName("仅有会员权益bool员工读取第二页白名单")
+    void employeeWithMembershipBoolReadsWhitelistedSecondPage() throws Exception {
+        PermissionEvaluator.UserFact founder = users.create(Role.FOUNDER);
+        PermissionEvaluator.UserFact employee = users.create(Role.EMPLOYEE);
+        long customerId = createCustomer(founder, "HTTP 员工分页客户");
+        List<MembershipDtos.View> definitions = createMemberships(founder, 21);
+        for (MembershipDtos.View definition : definitions) {
+            customerMemberships.add(founder, customerId, definition.id());
+        }
+        customerUsers.set(founder, customerId, employee.id(),
+                new CustomerDtos.CustomerUserWrite(false, false, false, true));
+
+        JsonNode page = body(mvc.perform(get("/api/customers/" + customerId + "/memberships")
+                        .header("Authorization", users.authorization(employee))
                         .param("page", "1").param("size", "20"))
                 .andExpect(status().isOk()).andReturn()).path("data");
-        assertEquals(1, benefits.path("items").size());
-        assertEquals(21, benefits.path("total").asLong());
-        assertTrue(benefits.path("last").asBoolean());
-        JsonNode benefitItem = benefits.path("items").get(0);
-        assertTrue(benefitItem.has("relationId"));
-        assertTrue(benefitItem.has("name"));
-        assertTrue(benefitItem.has("benefitsContent"));
-        assertTrue(benefitItem.has("startsOn"));
-        assertTrue(benefitItem.has("endsOn"));
-        assertFalse(benefitItem.has("contractNo"));
-        assertFalse(benefitItem.has("signedOn"));
+        assertEquals(1, page.path("items").size());
+        assertEquals(21, page.path("total").asLong());
+        JsonNode item = page.path("items").get(0);
+        assertTrue(item.has("relationId"));
+        assertTrue(item.has("membershipId"));
+        assertTrue(item.has("name"));
+        assertTrue(item.has("benefitsContent"));
+        assertTrue(item.has("updatedAt"));
+        assertFalse(item.has("contractNo"));
+        assertFalse(item.has("signedOn"));
+        assertFalse(item.has("startsOn"));
+        assertFalse(item.has("endsOn"));
+        assertFalse(item.has("disabledAt"));
+        assertFalse(item.has("status"));
+    }
 
-        JsonNode contracts = body(mvc.perform(get("/api/customers/" + customerId + "/memberships")
-                        .header("Authorization", contractToken)
-                        .param("projection", "contracts")
-                        .param("page", "1").param("size", "20"))
+    @Test
+    @DisplayName("有客户关系无会员bool详情200键不存在列表403")
+    void detailWithoutMembershipBoolKeepsKeyAbsentAndListForbidden() throws Exception {
+        PermissionEvaluator.UserFact founder = users.create(Role.FOUNDER);
+        PermissionEvaluator.UserFact employee = users.create(Role.EMPLOYEE);
+        long customerId = createCustomer(founder, "HTTP 无会员bool客户");
+        MembershipDtos.View definition = memberships.create(founder,
+                new MembershipDtos.Write("HTTP 无bool会员", "权益"));
+        customerMemberships.add(founder, customerId, definition.id());
+        customerUsers.set(founder, customerId, employee.id(),
+                new CustomerDtos.CustomerUserWrite(true, false, false, false));
+
+        JsonNode detail = body(mvc.perform(get("/api/customers/" + customerId)
+                        .header("Authorization", users.authorization(employee)))
                 .andExpect(status().isOk()).andReturn()).path("data");
-        assertEquals(1, contracts.path("items").size());
-        assertEquals(21, contracts.path("total").asLong());
-        JsonNode contractItem = contracts.path("items").get(0);
-        assertTrue(contractItem.has("relationId"));
-        assertTrue(contractItem.has("contractNo"));
-        assertTrue(contractItem.has("signedOn"));
-        assertFalse(contractItem.has("name"));
-        assertFalse(contractItem.has("benefitsContent"));
-        assertFalse(contractItem.has("startsOn"));
-        assertFalse(contractItem.has("endsOn"));
+        assertEquals(customerId, detail.path("id").asLong());
+        assertTrue(detail.has("contact"));
+        assertFalse(detail.has("membershipBenefits"));
+        assertFalse(detail.has("membershipContracts"));
 
-        mvc.perform(get("/api/customers/" + customerId + "/memberships")
-                        .header("Authorization", benefitToken)
-                        .param("projection", "management"))
+        JsonNode error = body(mvc.perform(get("/api/customers/" + customerId + "/memberships")
+                        .header("Authorization", users.authorization(employee)))
+                .andExpect(status().isForbidden()).andReturn());
+        assertFalse(error.path("data").isObject());
+        assertFalse(error.has("total"));
+    }
+
+    @Test
+    @DisplayName("无客户关系详情403")
+    void detailWithoutCustomerRelationIsForbidden() throws Exception {
+        PermissionEvaluator.UserFact founder = users.create(Role.FOUNDER);
+        PermissionEvaluator.UserFact employee = users.create(Role.EMPLOYEE);
+        long customerId = createCustomer(founder, "HTTP 无关系客户");
+        mvc.perform(get("/api/customers/" + customerId)
+                        .header("Authorization", users.authorization(employee)))
                 .andExpect(status().isForbidden());
         mvc.perform(get("/api/customers/" + customerId + "/memberships")
-                        .header("Authorization", benefitToken)
-                        .param("projection", "contracts"))
-                .andExpect(status().isForbidden());
-        mvc.perform(get("/api/customers/" + customerId + "/memberships")
-                        .header("Authorization", contractToken)
-                        .param("projection", "benefits"))
-                .andExpect(status().isForbidden());
-        mvc.perform(get("/api/customers/" + customerId + "/memberships")
-                        .header("Authorization", founderToken)
-                        .param("projection", "unknown"))
-                .andExpect(status().isBadRequest());
-        mvc.perform(post("/api/customers/" + customerId + "/memberships")
-                        .header("Authorization", benefitToken)
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"membershipId\":" + membership.id()
-                                + ",\"contractNo\":\"NO\",\"signedOn\":\"2025-01-01\","
-                                + "\"startsOn\":\"2025-01-01\",\"endsOn\":\"2025-12-31\"}"))
-                .andExpect(status().isForbidden());
-        mvc.perform(patch("/api/customers/" + customerId + "/memberships/"
-                        + management0.path("items").get(0).path("relationId").asLong())
-                        .header("Authorization", contractToken)
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"membershipId\":" + membership.id()
-                                + ",\"contractNo\":\"NO\",\"signedOn\":\"2025-01-01\","
-                                + "\"startsOn\":\"2025-01-01\",\"endsOn\":\"2025-12-31\"}"))
+                        .header("Authorization", users.authorization(employee)))
                 .andExpect(status().isForbidden());
     }
 
     @Test
-    @DisplayName("详情内嵌首批20条、分页元信息与无权组total不存在")
-    void detailEmbedsFirstTwentyAndOmitsHiddenGroups() throws Exception {
+    @DisplayName("详情内嵌首批20条与分页元信息")
+    void detailEmbedsFirstTwentyCurrentRelations() throws Exception {
         PermissionEvaluator.UserFact founder = users.create(Role.FOUNDER);
-        long customerId = ((Number) customers.create(founder, new CustomerDtos.CreateRequest(
-                "HTTP 详情客户", "ENTERPRISE", "Alice", "138", "Road", "Note")).get("id")).longValue();
-        MembershipDtos.View membership = memberships.create(founder,
-                new MembershipDtos.Write("HTTP 详情会员", "HTTP 详情权益"));
-        for (int i = 0; i < 21; i++) {
-            customerMemberships.create(founder, customerId,
-                    new CustomerDtos.CustomerMembershipWrite(membership.id(), "DETAIL-" + i,
-                            "2025-01-01", "2025-01-01", "2025-12-31"));
+        long customerId = createCustomer(founder, "HTTP 详情客户");
+        List<MembershipDtos.View> definitions = createMemberships(founder, 21);
+        for (MembershipDtos.View definition : definitions) {
+            customerMemberships.add(founder, customerId, definition.id());
         }
-        PermissionEvaluator.UserFact benefitsOnly = users.create(Role.EMPLOYEE);
-        customerUsers.set(founder, customerId, benefitsOnly.id(),
-                new CustomerDtos.CustomerUserWrite(false, false, false, true, false));
 
-        JsonNode founderDetail = body(mvc.perform(get("/api/customers/" + customerId)
-                        .header("Authorization", users.authorization(founder))).andReturn())
-                .path("data");
-        JsonNode founderBenefits = founderDetail.path("membershipBenefits");
-        assertEquals(20, founderBenefits.path("items").size());
-        assertEquals(21, founderBenefits.path("total").asLong());
-        assertEquals(0, founderBenefits.path("page").asInt());
-        assertEquals(20, founderBenefits.path("size").asInt());
-        JsonNode founderContracts = founderDetail.path("membershipContracts");
-        assertEquals(20, founderContracts.path("items").size());
-        assertEquals(21, founderContracts.path("total").asLong());
+        JsonNode detail = body(mvc.perform(get("/api/customers/" + customerId)
+                        .header("Authorization", users.authorization(founder)))
+                .andExpect(status().isOk()).andReturn()).path("data");
+        JsonNode group = detail.path("membershipBenefits");
+        assertEquals(20, group.path("items").size());
+        assertEquals(21, group.path("total").asLong());
+        assertEquals(0, group.path("page").asInt());
+        assertEquals(20, group.path("size").asInt());
+        assertFalse(detail.has("membershipContracts"));
+        assertRelationItem(group.path("items").get(0), null);
+    }
 
-        JsonNode employeeDetail = body(mvc.perform(get("/api/customers/" + customerId)
-                        .header("Authorization", users.authorization(benefitsOnly))).andReturn())
-                .path("data");
-        assertEquals(20, employeeDetail.path("membershipBenefits").path("items").size());
-        assertEquals(21, employeeDetail.path("membershipBenefits").path("total").asLong());
-        assertFalse(employeeDetail.has("membershipContracts"));
-        assertFalse(employeeDetail.has("contact"));
-        assertFalse(employeeDetail.has("address"));
-        assertFalse(employeeDetail.has("notes"));
+    @Test
+    @DisplayName("PUT/DELETE直接增删且无请求体")
+    void putAndDeleteManageCurrentRelationWithoutBody() throws Exception {
+        PermissionEvaluator.UserFact founder = users.create(Role.FOUNDER);
+        PermissionEvaluator.UserFact employee = users.create(Role.EMPLOYEE);
+        long customerId = createCustomer(founder, "HTTP 增删客户");
+        MembershipDtos.View definition = memberships.create(founder,
+                new MembershipDtos.Write("HTTP 增删会员", "权益正文"));
+        String founderToken = users.authorization(founder);
+
+        JsonNode created = body(mvc.perform(put("/api/customers/" + customerId
+                                + "/memberships/" + definition.id())
+                        .header("Authorization", founderToken))
+                .andExpect(status().isOk()).andReturn()).path("data");
+        assertEquals(definition.id(), created.path("membershipId").asLong());
+        assertEquals("HTTP 增删会员", created.path("name").asText());
+        assertTrue(created.has("relationId"));
+        assertTrue(created.has("updatedAt"));
+
+        JsonNode repeated = body(mvc.perform(put("/api/customers/" + customerId
+                                + "/memberships/" + definition.id())
+                        .header("Authorization", founderToken))
+                .andExpect(status().isOk()).andReturn()).path("data");
+        assertEquals(created.path("relationId").asLong(), repeated.path("relationId").asLong());
+        assertEquals(1, jdbc.queryForObject(
+                "select count(*) from customer_membership where customer_id=? and membership_id=?",
+                Integer.class, customerId, definition.id()));
+
+        mvc.perform(delete("/api/customers/" + customerId + "/memberships/" + definition.id())
+                        .header("Authorization", founderToken))
+                .andExpect(status().isOk());
+        assertEquals(0, jdbc.queryForObject(
+                "select count(*) from customer_membership where customer_id=? and membership_id=?",
+                Integer.class, customerId, definition.id()));
+
+        // 再次删除不存在的组合仍幂等成功。
+        mvc.perform(delete("/api/customers/" + customerId + "/memberships/" + definition.id())
+                        .header("Authorization", founderToken))
+                .andExpect(status().isOk());
+
+        long missingCustomer = Long.MAX_VALUE - 41;
+        long missingMembership = Long.MAX_VALUE - 42;
+        mvc.perform(put("/api/customers/" + missingCustomer + "/memberships/" + definition.id())
+                        .header("Authorization", founderToken))
+                .andExpect(status().isNotFound());
+        mvc.perform(put("/api/customers/" + customerId + "/memberships/" + missingMembership)
+                        .header("Authorization", founderToken))
+                .andExpect(status().isNotFound());
+        mvc.perform(delete("/api/customers/" + missingCustomer + "/memberships/" + definition.id())
+                        .header("Authorization", founderToken))
+                .andExpect(status().isNotFound());
+        mvc.perform(delete("/api/customers/" + customerId + "/memberships/" + missingMembership)
+                        .header("Authorization", founderToken))
+                .andExpect(status().isNotFound());
+
+        String employeeToken = users.authorization(employee);
+        mvc.perform(put("/api/customers/" + customerId + "/memberships/" + definition.id())
+                        .header("Authorization", employeeToken))
+                .andExpect(status().isForbidden());
+        mvc.perform(delete("/api/customers/" + customerId + "/memberships/" + definition.id())
+                        .header("Authorization", employeeToken))
+                .andExpect(status().isForbidden());
+        assertEquals(0, jdbc.queryForObject(
+                "select count(*) from customer_membership where customer_id=?",
+                Integer.class, customerId));
+    }
+
+    private long createCustomer(PermissionEvaluator.UserFact founder, String name) {
+        return ((Number) customers.create(founder, new CustomerDtos.CreateRequest(
+                name, "ENTERPRISE", "Alice", "13800000000", "Road", "Note"))
+                .get("id")).longValue();
+    }
+
+    private List<MembershipDtos.View> createMemberships(PermissionEvaluator.UserFact founder,
+                                                        int count) {
+        return java.util.stream.IntStream.range(0, count)
+                .mapToObj(i -> memberships.create(founder,
+                        new MembershipDtos.Write("HTTP 会员 " + i, "HTTP 权益 " + i)))
+                .toList();
+    }
+
+    private static void assertRelationItem(JsonNode item, String expectedName) {
+        if (expectedName != null) {
+            assertEquals(expectedName, item.path("name").asText());
+        }
+        assertTrue(item.has("relationId"));
+        assertTrue(item.has("membershipId"));
+        assertTrue(item.has("name"));
+        assertTrue(item.has("benefitsContent"));
+        assertTrue(item.has("updatedAt"));
+        assertFalse(item.has("contractNo"));
+        assertFalse(item.has("signedOn"));
+        assertFalse(item.has("startsOn"));
+        assertFalse(item.has("endsOn"));
     }
 
     private JsonNode body(MvcResult result) {

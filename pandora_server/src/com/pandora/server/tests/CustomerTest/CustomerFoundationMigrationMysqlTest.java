@@ -19,12 +19,14 @@ import java.util.ArrayList;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * V56 真实 MySQL 升级：在已到 V54（含任务交接迁移）的库上追加五表、
- * 索引、唯一键与 RESTRICT 外键，只追加 cust/memb 矩阵，既有 75 格一条不改。
+ * V61 真实 MySQL 前向迁移：在已到 V60 的库上丢弃旧合同关系、清退旧审计目标、
+ * 删除 can_view_contract、归一化非法客户电话，同时保留员工劳动合同。
  */
 @EnabledIfEnvironmentVariable(named = "PANDORA_MYSQL_TEST", matches = "true")
 public class CustomerFoundationMigrationMysqlTest {
@@ -34,132 +36,93 @@ public class CustomerFoundationMigrationMysqlTest {
             + "&forceConnectionTimeZoneToSession=true&sslMode=DISABLED&allowPublicKeyRetrieval=true";
 
     @Test
-    @DisplayName("V54→V56–V58：客户结构完整，既有权限矩阵不被覆盖")
-    void addsCustomerFoundationWithoutRewritingExistingMatrix() throws Exception {
+    @DisplayName("V54→V61：客户结构前向重建，旧合同/审计/授权列清退")
+    void migratesContractSchemaToCurrentRelations() throws Exception {
         Config config = Config.require();
         try {
             recreateSchema(config);
-            // 用正式离线顺序把新库推到当前 dev 的 V54，再验证客户迁移增量。
             migrateTo(config, "48");
             runOrganizationPreflight(config);
             migrateTo(config, "54");
-            List<String> matrixBefore;
             try (Connection connection = connect(config)) {
                 assertEquals(1, queryInt(connection,
-                        "select count(*) from flyway_schema_history where version='54' and success=1"),
-                        "升级起点必须是已应用交接迁移 V54 的库");
+                        "select count(*) from flyway_schema_history where version='54' and success=1"));
                 assertEquals(0, tableCount(connection, "customer"));
-                assertEquals(0, tableCount(connection, "membership"));
                 assertEquals(0, tableCount(connection, "customer_membership"));
-                assertEquals(0, tableCount(connection, "customer_user"));
-                assertEquals(0, tableCount(connection, "customer_task"));
                 assertEquals(75, queryInt(connection,
                         "select count(*) from role_permission where disabled=false"));
-                matrixBefore = matrixRows(connection);
-                assertEquals(75, matrixBefore.size());
             }
 
-            migrateTo(config, "56");
-
+            migrateTo(config, "60");
             try (Connection connection = connect(config)) {
-                assertEquals(1, queryInt(connection,
-                        "select count(*) from flyway_schema_history where version='56' and success=1"));
-                assertEquals(1, tableCount(connection, "customer"));
-                assertEquals(1, tableCount(connection, "membership"));
-                assertEquals(1, tableCount(connection, "customer_membership"));
-                assertEquals(1, tableCount(connection, "customer_user"));
-                assertEquals(1, tableCount(connection, "customer_task"));
+                assertLegacyContractSchema(connection);
+                seedLegacyCustomerData(connection);
+            }
 
-                assertEquals(List.of(
-                                "id|bigint|NO", "name|varchar(128)|NO", "customer_type|varchar(16)|NO",
-                                "contact_name|varchar(64)|YES", "contact_phone|varchar(32)|YES",
-                                "address|varchar(512)|YES", "notes|text|YES",
-                                "created_at|datetime(3)|NO", "updated_at|datetime(3)|NO"),
-                        columns(connection, SCHEMA, "customer"));
-                assertEquals(List.of(
-                                "id|bigint|NO", "name|varchar(64)|NO", "benefits_content|text|NO",
-                                "created_at|datetime(3)|NO", "updated_at|datetime(3)|NO"),
-                        columns(connection, SCHEMA, "membership"));
-                assertEquals(List.of(
-                                "id|bigint|NO", "customer_id|bigint|NO", "membership_id|bigint|NO",
-                                "contract_no|varchar(64)|NO", "signed_on|date|NO", "starts_on|date|NO",
-                                "ends_on|date|NO", "created_at|datetime(3)|NO", "updated_at|datetime(3)|NO"),
-                        columns(connection, SCHEMA, "customer_membership"));
-                assertEquals(List.of(
-                                "id|bigint|NO", "customer_id|bigint|NO", "user_id|bigint|NO",
-                                "can_view_contact|tinyint(1)|NO", "can_view_address|tinyint(1)|NO",
-                                "can_view_notes|tinyint(1)|NO",
-                                "can_view_membership|tinyint(1)|NO",
-                                "can_view_contract|tinyint(1)|NO",
-                                "granted_by|bigint|NO", "created_at|datetime(3)|NO",
-                                "updated_at|datetime(3)|NO", "disabled_at|datetime(3)|YES"),
-                        columns(connection, SCHEMA, "customer_user"));
-                assertEquals(List.of(
-                                "id|bigint|NO", "customer_id|bigint|NO", "task_id|bigint|NO",
-                                "bound_by|bigint|NO", "bound_at|datetime(3)|NO",
-                                "disabled_at|datetime(3)|YES"),
-                        columns(connection, SCHEMA, "customer_task"));
+            migrateTo(config, "61");
+            try (Connection connection = connect(config)) {
+                assertEquals(List.of("id", "customer_id", "membership_id", "updated_at"),
+                        columns(connection, SCHEMA, "customer_membership").stream()
+                                .map(column -> column.split("\\|")[0]).toList());
+                assertEquals(0, queryInt(connection, "select count(*) from customer_membership"));
+                assertEquals(List.of("customer_id", "membership_id"),
+                        uniqueIndexColumns(connection, "customer_membership",
+                                "uk_customer_membership_pair"));
+                assertEquals(List.of("customer_id", "updated_at", "id"),
+                        indexColumns(connection, "customer_membership",
+                                "idx_customer_membership_customer_updated"));
+                assertForeignKey(connection, "customer_membership",
+                        "fk_customer_membership_customer", "customer", "id");
+                assertForeignKey(connection, "customer_membership",
+                        "fk_customer_membership_membership", "membership", "id");
+                assertFalse(checkConstraintExists(connection, "customer_membership",
+                        "ck_customer_membership_period"));
 
-                // 五个 BOOLEAN 缺省 false。
-                assertEquals(5, queryInt(connection,
+                List<String> customerUserColumns = columns(connection, SCHEMA, "customer_user");
+                assertFalse(customerUserColumns.stream().anyMatch(
+                        column -> column.startsWith("can_view_contract|")));
+                assertEquals(4, queryInt(connection,
                         "select count(*) from information_schema.columns "
                                 + "where table_schema=? and table_name='customer_user' "
                                 + "and column_name like 'can_view_%' and column_default='0' "
                                 + "and is_nullable='NO'", SCHEMA));
 
-                assertEquals(List.of("customer_id", "starts_on", "id"),
-                        indexColumns(connection, "customer_membership",
-                                "idx_customer_membership_customer_period"));
-                assertEquals(List.of("customer_id", "user_id"),
-                        uniqueIndexColumns(connection, "customer_user", "uk_customer_user_pair"));
-                assertEquals(List.of("user_id", "disabled_at", "customer_id"),
-                        indexColumns(connection, "customer_user", "idx_customer_user_user_status"));
-                assertEquals(List.of("customer_id", "task_id"),
-                        uniqueIndexColumns(connection, "customer_task", "uk_customer_task_pair"));
-                assertEquals(List.of("task_id", "disabled_at", "customer_id"),
-                        indexColumns(connection, "customer_task", "idx_customer_task_task_status"));
+                assertEquals("13800000000", queryString(connection,
+                        "select contact_phone from customer where id=830001001"));
+                assertNull(queryString(connection,
+                        "select contact_phone from customer where id=830001002"));
+                assertNull(queryString(connection,
+                        "select contact_phone from customer where id=830001003"));
+                assertNull(queryString(connection,
+                        "select contact_phone from customer where id=830001004"));
+                assertNull(queryString(connection,
+                        "select contact_phone from customer where id=830001005"));
 
-                assertForeignKey(connection, "customer_membership", "fk_customer_membership_customer",
-                        "customer", "id");
-                assertForeignKey(connection, "customer_membership", "fk_customer_membership_membership",
-                        "membership", "id");
-                assertForeignKey(connection, "customer_user", "fk_customer_user_customer",
-                        "customer", "id");
-                assertForeignKey(connection, "customer_user", "fk_customer_user_user",
-                        "app_user", "user_id");
-                assertForeignKey(connection, "customer_user", "fk_customer_user_granted_by",
-                        "app_user", "user_id");
-                assertForeignKey(connection, "customer_task", "fk_customer_task_customer",
-                        "customer", "id");
-                assertForeignKey(connection, "customer_task", "fk_customer_task_task",
-                        "task", "id");
-                assertForeignKey(connection, "customer_task", "fk_customer_task_bound_by",
-                        "app_user", "user_id");
-
-                assertTrue(checkConstraintExists(connection, "customer", "ck_customer_type"));
-                assertTrue(checkConstraintExists(connection, "customer_membership",
-                        "ck_customer_membership_period"));
-
-                // 既有矩阵行逐条保留，新增 8 格；未出现覆盖式重写。
-                List<String> matrixAfter = matrixRows(connection);
-                assertEquals(75, matrixAfter.stream()
-                        .filter(row -> !row.contains("|cust|") && !row.contains("|memb|")).count());
-                assertEquals(8, matrixAfter.stream()
-                        .filter(row -> row.contains("|cust|") || row.contains("|memb|")).count());
-                assertTrue(matrixAfter.containsAll(matrixBefore), "既有 75 格必须原样保留");
-                assertEquals("mng:view:cust", queryString(connection,
-                        "select permission_entity_name from role_permission where role_name='FOUNDER' "
-                                + "and operation_name='view' and resource_name='cust' and disabled=false"));
-                assertEquals("slf:view:cust", queryString(connection,
-                        "select permission_entity_name from role_permission where role_name='ADMIN' "
-                                + "and operation_name='view' and resource_name='cust' and disabled=false"));
                 assertEquals(0, queryInt(connection,
-                        "select count(*) from role_permission where resource_name in ('cust','memb') "
-                                + "and operation_name='edit' and role_name<>'FOUNDER' and disabled=false"));
-            }
-            migrateTo(config, "58");
-            try (Connection connection = connect(config)) {
-                assertLatestCustomerMigrations(connection);
+                        "select count(*) from business_audit_log where target_type='CUSTOMER_MEMBERSHIP' "
+                                + "or action_code in ('CUSTOMER_MEMBERSHIP_CREATE',"
+                                + "'CUSTOMER_MEMBERSHIP_UPDATE')"));
+                String auditCheck = queryString(connection,
+                        "select check_clause from information_schema.check_constraints "
+                                + "where constraint_schema=? and constraint_name="
+                                + "'ck_business_audit_target_type'", SCHEMA);
+                assertFalse(auditCheck.contains("CUSTOMER_MEMBERSHIP"), auditCheck);
+                assertTrue(auditCheck.contains("CUSTOMER_USER"), auditCheck);
+                assertTrue(auditCheck.contains("EMPLOYEE_CONTRACT"), auditCheck);
+
+                // 劳动合同表及其合同字段必须原样保留，不得随客户会员合同删除。
+                assertTrue(columns(connection, SCHEMA, "employee_contract").stream()
+                        .anyMatch(column -> column.startsWith("contract_no|")));
+                assertEquals(1, tableCount(connection, "employee_contract"));
+
+                assertEquals(93, queryInt(connection,
+                        "select count(*) from role_permission where disabled=false"));
+                assertEquals(8, queryInt(connection,
+                        "select count(*) from role_permission where disabled=false "
+                                + "and resource_name in ('cust','memb')"));
+                assertEquals(10, queryInt(connection,
+                        "select count(*) from role_permission where disabled=false "
+                                + "and resource_name='ectr'"));
             }
         } finally {
             dropSchema(config);
@@ -167,18 +130,49 @@ public class CustomerFoundationMigrationMysqlTest {
     }
 
     @Test
-    @DisplayName("全新建库按正式离线顺序应用到 V58，包含交接和客户迁移")
+    @DisplayName("客户电话迁移按trim归一化")
+    void customerPhoneMigrationTrimsAndClears() throws Exception {
+        Config config = Config.require();
+        try {
+            recreateSchema(config);
+            migrateTo(config, "48");
+            runOrganizationPreflight(config);
+            migrateTo(config, "60");
+            try (Connection connection = connect(config)) {
+                seedLegacyCustomerData(connection);
+            }
+            migrateTo(config, "61");
+            try (Connection connection = connect(config)) {
+                assertEquals("13800000000", queryString(connection,
+                        "select contact_phone from customer where id=830001001"));
+                assertNull(queryString(connection,
+                        "select contact_phone from customer where id=830001002"));
+                assertNull(queryString(connection,
+                        "select contact_phone from customer where id=830001003"));
+                assertNull(queryString(connection,
+                        "select contact_phone from customer where id=830001004"));
+                assertNull(queryString(connection,
+                        "select contact_phone from customer where id=830001005"));
+            }
+        } finally {
+            dropSchema(config);
+        }
+    }
+
+    @Test
+    @DisplayName("全新建库按正式离线顺序应用到 V61")
     void freshSchemaAppliesAllMigrations() throws Exception {
         Config config = Config.require();
         try {
             recreateSchema(config);
             migrateTo(config, "48");
             runOrganizationPreflight(config);
-            migrateTo(config, "58");
+            migrateTo(config, "61");
             try (Connection connection = connect(config)) {
                 assertLatestCustomerMigrations(connection);
                 for (String table : List.of("customer", "membership", "customer_membership",
-                        "customer_user", "customer_task", "task_handover_request")) {
+                        "customer_user", "customer_task", "task_handover_request",
+                        "employee_contract")) {
                     assertEquals(1, tableCount(connection, table));
                 }
             }
@@ -187,16 +181,64 @@ public class CustomerFoundationMigrationMysqlTest {
         }
     }
 
+    private static void assertLegacyContractSchema(Connection connection) throws SQLException {
+        assertEquals(List.of("id", "customer_id", "membership_id", "contract_no", "signed_on",
+                        "starts_on", "ends_on", "created_at", "updated_at"),
+                columns(connection, SCHEMA, "customer_membership").stream()
+                        .map(column -> column.split("\\|")[0]).toList());
+        assertTrue(columns(connection, SCHEMA, "customer_user").stream()
+                .anyMatch(column -> column.startsWith("can_view_contract|")));
+    }
+
+    /** 在 V60 的旧结构上写入将被 V61 丢弃/清退的假数据。 */
+    private static void seedLegacyCustomerData(Connection connection) throws SQLException {
+        try (Statement statement = connection.createStatement()) {
+            statement.execute("insert into app_user(user_id,username,password_hash,real_name,"
+                    + "position_name,status,created_at,updated_at) values "
+                    + "(830003001,'migration-user','x','迁移用户','员工','ENABLED',"
+                    + "current_timestamp(3),current_timestamp(3))");
+            statement.execute("insert into customer(id,name,customer_type,contact_phone) values "
+                    + "(830001001,'迁移客户一','ENTERPRISE',' 13800000000 '),"
+                    + "(830001002,'迁移客户二','ENTERPRISE','111'),"
+                    + "(830001003,'迁移客户三','ENTERPRISE','  '),"
+                    + "(830001004,'迁移客户四','ENTERPRISE','138000000001'),"
+                    + "(830001005,'迁移客户五','ORDINARY',null)");
+            statement.execute("insert into membership(id,name,benefits_content) values "
+                    + "(830002001,'迁移会员','迁移权益')");
+            statement.execute("insert into customer_membership(customer_id,membership_id,contract_no,"
+                    + "signed_on,starts_on,ends_on) values "
+                    + "(830001001,830002001,'HT-OLD','2025-01-01','2025-01-01','2025-12-31')");
+            statement.execute("insert into customer_user(customer_id,user_id,can_view_contact,"
+                    + "can_view_address,can_view_notes,can_view_membership,can_view_contract,"
+                    + "granted_by) values (830001001,830003001,true,true,true,true,true,830003001)");
+            statement.execute("insert into business_audit_log(occurred_at,actor_user_id,actor_name,"
+                    + "actor_position,action_code,target_type,target_id,before_json,after_json,"
+                    + "before_truncated,after_truncated,success) values "
+                    + "(current_timestamp(3),830003001,'迁移用户','员工',"
+                    + "'CUSTOMER_MEMBERSHIP_CREATE','CUSTOMER_MEMBERSHIP',830001001,'{}',null,"
+                    + "false,false,true),"
+                    + "(current_timestamp(3),830003001,'迁移用户','员工',"
+                    + "'CUSTOMER_MEMBERSHIP_UPDATE','CUSTOMER_MEMBERSHIP',830001001,'{}',null,"
+                    + "false,false,true)");
+        }
+    }
+
     private static void assertLatestCustomerMigrations(Connection connection) throws SQLException {
-        assertEquals(3, queryInt(connection,
+        assertEquals(6, queryInt(connection,
                 "select count(*) from flyway_schema_history "
-                        + "where version in ('56','57','58') and success=1"));
+                        + "where version in ('56','57','58','59','60','61') and success=1"));
         assertEquals(List.of("user_id"),
                 indexColumns(connection, "customer_user", "idx_customer_user_user"));
-        assertTrue(queryString(connection,
+        String auditCheck = queryString(connection,
                 "select check_clause from information_schema.check_constraints "
-                        + "where constraint_schema=? and constraint_name='ck_business_audit_target_type'",
-                SCHEMA).contains("CUSTOMER_USER"));
+                        + "where constraint_schema=? and constraint_name="
+                        + "'ck_business_audit_target_type'", SCHEMA);
+        assertTrue(auditCheck.contains("CUSTOMER_USER"), auditCheck);
+        assertTrue(auditCheck.contains("EMPLOYEE_CONTRACT"), auditCheck);
+        assertFalse(auditCheck.contains("CUSTOMER_MEMBERSHIP"), auditCheck);
+        assertEquals(List.of("id", "customer_id", "membership_id", "updated_at"),
+                columns(connection, SCHEMA, "customer_membership").stream()
+                        .map(column -> column.split("\\|")[0]).toList());
     }
 
     private static void migrateTo(Config config, String target) {
@@ -343,21 +385,6 @@ public class CustomerFoundationMigrationMysqlTest {
                         + "and CONSTRAINT_TYPE='CHECK'", SCHEMA, table, name) == 1;
     }
 
-    private static List<String> matrixRows(Connection connection) throws SQLException {
-        List<String> rows = new ArrayList<>();
-        try (Statement statement = connection.createStatement();
-             ResultSet result = statement.executeQuery(
-                     "select role_name,permission_entity_name,operation_name,resource_name,disabled "
-                             + "from role_permission order by role_name,operation_name,resource_name")) {
-            while (result.next()) {
-                rows.add(result.getString(1) + "|" + result.getString(2) + "|"
-                        + result.getString(3) + "|" + result.getString(4) + "|"
-                        + result.getString(5));
-            }
-        }
-        return rows;
-    }
-
     private static int queryInt(Connection connection, String sql, Object... args) throws SQLException {
         try (PreparedStatement statement = connection.prepareStatement(sql)) {
             bind(statement, args);
@@ -408,8 +435,10 @@ public class CustomerFoundationMigrationMysqlTest {
             String testDatabase = required("TEST_DB_NAME");
             String user = required("DB_USER");
             String password = System.getenv().getOrDefault("DB_PASSWORD", "");
-            if (!testDatabase.startsWith("pandora_test")) {
-                throw new IllegalStateException("TEST_DB_NAME must be an isolated pandora_test database");
+            if (!(testDatabase.startsWith("pandora_test")
+                    || testDatabase.startsWith("pandora_feature_b"))) {
+                throw new IllegalStateException(
+                        "TEST_DB_NAME must be an isolated pandora_test/pandora_feature_b database");
             }
             assertNotEquals(testDatabase, SCHEMA, "迁移 schema 必须与测试 schema 分离");
             return new Config(host, port, user, password);

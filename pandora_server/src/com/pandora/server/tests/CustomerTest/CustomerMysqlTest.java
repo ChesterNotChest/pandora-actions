@@ -73,7 +73,7 @@ public class CustomerMysqlTest {
         long underlineOther = id(create(founder, "下划X客户"));
         for (long id : List.of(first, second, underline, underlineOther)) {
             customerUsers.set(founder, id, employee.id(),
-                    new CustomerDtos.CustomerUserWrite(false, false, false, false, false));
+                    new CustomerDtos.CustomerUserWrite(false, false, false, false));
         }
 
         PageResult<CustomerDtos.Summary> employeePage = customers.page(employee, null, 0, 2);
@@ -123,7 +123,7 @@ public class CustomerMysqlTest {
     }
 
     @Test
-    @DisplayName("客户/会员/合同/授权成功审计同事务且不写敏感正文")
+    @DisplayName("客户/会员/当前关系/授权成功审计同事务且不写敏感正文")
     void successAuditsUseFixedActionsAndSafeSnapshots() {
         PermissionEvaluator.UserFact founder = users.create(Role.FOUNDER);
         PermissionEvaluator.UserFact employee = users.create(Role.EMPLOYEE);
@@ -147,19 +147,17 @@ public class CustomerMysqlTest {
         assertAudit("MEMBERSHIP_UPDATE", "MEMBERSHIP", membership.id(), null,
                 "新的机密权益正文");
 
-        CustomerDtos.ManagementItem relation = customerMemberships.create(founder, customerId,
-                new CustomerDtos.CustomerMembershipWrite(membership.id(), "AUDIT-1",
-                        "2025-01-01", "2025-01-01", "2025-12-31"));
-        assertAudit("CUSTOMER_MEMBERSHIP_CREATE", "CUSTOMER_MEMBERSHIP",
-                relation.relationId(), "{}");
-        customerMemberships.update(founder, customerId, relation.relationId(),
-                new CustomerDtos.CustomerMembershipWrite(membership.id(), "AUDIT-2",
-                        "2025-01-02", "2025-02-01", "2025-12-31"));
-        assertAudit("CUSTOMER_MEMBERSHIP_UPDATE", "CUSTOMER_MEMBERSHIP",
-                relation.relationId(), null);
+        customerMemberships.add(founder, customerId, membership.id());
+        assertAudit("CUSTOMER_MEMBERSHIP_ADD", "CUSTOMER", customerId, "{}",
+                "机密权益正文", "新的机密权益正文", "contractNo", "signedOn",
+                "startsOn", "endsOn");
+        customerMemberships.remove(founder, customerId, membership.id());
+        assertAudit("CUSTOMER_MEMBERSHIP_REMOVE", "CUSTOMER", customerId, null,
+                "机密权益正文", "新的机密权益正文", "contractNo", "signedOn",
+                "startsOn", "endsOn");
 
         CustomerDtos.CustomerUserView grant = customerUsers.set(founder, customerId, employee.id(),
-                new CustomerDtos.CustomerUserWrite(true, false, false, true, false));
+                new CustomerDtos.CustomerUserWrite(true, false, false, true));
         assertAudit("CUSTOMER_USER_SET", "CUSTOMER_USER", grant.id(), "{}");
         customerUsers.remove(founder, customerId, employee.id());
         assertAudit("CUSTOMER_USER_REMOVE", "CUSTOMER_USER", grant.id(), null);

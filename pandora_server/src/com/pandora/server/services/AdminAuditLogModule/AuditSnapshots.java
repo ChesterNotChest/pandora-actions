@@ -161,7 +161,9 @@ public final class AuditSnapshots {
                 .put("name", membership.getName());
     }
 
-    public static AuditSnapshot customerMembership(CustomerMembership relation) {
+    /** 当前会员关系快照只含真实终态标识，不含合同、日期、资格或权益正文。 */
+    public static AuditSnapshot customerMembership(CustomerMembership relation,
+                                                   String membershipName) {
         if (relation == null) {
             return AuditSnapshot.empty();
         }
@@ -169,10 +171,7 @@ public final class AuditSnapshots {
                 .put("relationId", relation.getId())
                 .put("customerId", relation.getCustomerId())
                 .put("membershipId", relation.getMembershipId())
-                .put("contractNo", relation.getContractNo())
-                .put("signedOn", text(relation.getSignedOn()))
-                .put("startsOn", text(relation.getStartsOn()))
-                .put("endsOn", text(relation.getEndsOn()));
+                .put("name", membershipName);
     }
 
     public static AuditSnapshot employeeContract(EmployeeContract contract) {
@@ -200,7 +199,6 @@ public final class AuditSnapshots {
                 .put("canViewAddress", relation.isCanViewAddress())
                 .put("canViewNotes", relation.isCanViewNotes())
                 .put("canViewMembership", relation.isCanViewMembership())
-                .put("canViewContract", relation.isCanViewContract())
                 .put("disabled", relation.getDisabledAt() != null);
     }
 

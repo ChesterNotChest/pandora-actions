@@ -118,7 +118,7 @@ public class CustomerUserConcurrencyMysqlTest {
 
             // 等待期间另一事务新建授权并提交。
             customerUsers.set(fixture.founder(), fixture.customerId(), fixture.employee().id(),
-                    new CustomerDtos.CustomerUserWrite(true, false, false, false, false));
+                    new CustomerDtos.CustomerUserWrite(true, false, false, false));
             Map<String, Object> created = relation(fixture.customerId(), fixture.employee().id());
             long relationId = ((Number) created.get("id")).longValue();
             assertNull(created.get("disabled_at"));
@@ -145,7 +145,7 @@ public class CustomerUserConcurrencyMysqlTest {
         Fixture fixture = fixture();
         long relationId = customerUsers.set(fixture.founder(), fixture.customerId(),
                 fixture.employee().id(), new CustomerDtos.CustomerUserWrite(
-                        false, false, false, false, false)).id();
+                        false, false, false, false)).id();
         customerUsers.remove(fixture.founder(), fixture.customerId(), fixture.employee().id());
         assertNotNull(relation(fixture.customerId(), fixture.employee().id()).get("disabled_at"));
 
@@ -165,7 +165,7 @@ public class CustomerUserConcurrencyMysqlTest {
                     "撤销应停在 customer 锁之前");
 
             customerUsers.set(fixture.founder(), fixture.customerId(), fixture.employee().id(),
-                    new CustomerDtos.CustomerUserWrite(true, true, false, false, false));
+                    new CustomerDtos.CustomerUserWrite(true, true, false, false));
             Map<String, Object> regranted = relation(fixture.customerId(),
                     fixture.employee().id());
             assertEquals(relationId, ((Number) regranted.get("id")).longValue());
