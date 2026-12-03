@@ -1,4 +1,7 @@
 import 'style/field_visual_style.dart';
+
+import 'package:pandora_actions/core/theme/visual_brightness.dart';
+
 import 'features/customer/customer_repository.dart';
 import 'features/customer/customer_route_pages.dart';
 
@@ -84,6 +87,7 @@ class FieldApp extends StatefulWidget {
     this.backendDependenciesFactory,
     this.customerRepositoryFactory,
     this.visualStyle,
+    this.visualBrightness,
   });
 
   /// 页面接线点；见 [FieldPageSlots]。默认全部为各页真实实现。
@@ -91,6 +95,9 @@ class FieldApp extends StatefulWidget {
 
   /// 程序级运行时风格源；切换仅重建主题，不重建会话与路由。
   final FieldVisualStyleController? visualStyle;
+
+  /// 员工端明暗源；生产入口注入与风格共享存储的实例，测试/嵌入方可省略。
+  final VisualBrightnessController? visualBrightness;
 
   /// 测试或嵌入方注入的真实适配器集合；生产省略时从 RuntimeScope 创建。
   final FieldDataSources? dataSources;
@@ -116,6 +123,10 @@ class _FieldAppState extends State<FieldApp> {
   FieldVisualStyleController get _style =>
       widget.visualStyle ??
       (_ownedVisualStyle ??= FieldVisualStyleController());
+  VisualBrightnessController? _ownedVisualBrightness;
+  VisualBrightnessController get _brightness =>
+      widget.visualBrightness ??
+      (_ownedVisualBrightness ??= VisualBrightnessController());
   AuthSessionController? _session;
   AuthRepository? _authRepository;
   GoRouter? _router;
@@ -241,6 +252,7 @@ class _FieldAppState extends State<FieldApp> {
   @override
   void dispose() {
     _ownedVisualStyle?.dispose();
+    _ownedVisualBrightness?.dispose();
     _session?.removeListener(_onSessionChanged);
     _disposeRouter();
     _routeOrigin.dispose();
@@ -286,17 +298,24 @@ class _FieldAppState extends State<FieldApp> {
 
     return FieldRouteOriginScope(
       origin: _routeOrigin,
-      child: FieldVisualStyleScope(
-        controller: _style,
-        child: ValueListenableBuilder<FieldVisualStyle>(
-          valueListenable: _style,
-          child: content,
-          builder: (context, style, child) => MaterialApp(
-            title: 'Pandora Actions',
-            debugShowCheckedModeBanner: false,
-            theme: style.theme(Brightness.light),
-            darkTheme: style.theme(Brightness.dark),
-            home: child,
+      child: VisualBrightnessScope(
+        controller: _brightness,
+        child: FieldVisualStyleScope(
+          controller: _style,
+          child: ListenableBuilder(
+            listenable: Listenable.merge(<Listenable>[_style, _brightness]),
+            child: content,
+            builder: (context, child) {
+              final style = _style.value;
+              return MaterialApp(
+                title: 'Pandora Actions',
+                debugShowCheckedModeBanner: false,
+                theme: style.theme(Brightness.light),
+                darkTheme: style.theme(Brightness.dark),
+                themeMode: _brightness.value.themeMode,
+                home: child,
+              );
+            },
           ),
         ),
       ),
