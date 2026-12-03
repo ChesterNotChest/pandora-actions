@@ -385,7 +385,7 @@ class _HistoryState extends State<AdminTaskHistoryPage> {
                         selected: task.id == _task?.id,
                         title: Text(task.name),
                         subtitle: Text(
-                          '#${task.id} · ${task.disabled ? '已删除' : _status(task.status)}\n${task.versionCount} 个版本',
+                          '#${task.id} · ${_status(task.status)}\n${task.versionCount} 个版本',
                         ),
                         onTap: _saving ? null : () => _selectTask(task),
                       ),
@@ -519,10 +519,6 @@ class _HistoryState extends State<AdminTaskHistoryPage> {
                     _line(
                       '完成时间',
                       _date(detail.snapshot['completedTime'] as String?),
-                    ),
-                    _line(
-                      '版本当时是否已删除',
-                      detail.snapshot['disabled'] == true ? '是' : '否',
                     ),
                     _line(
                       '关联人',

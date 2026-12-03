@@ -1,0 +1,44 @@
+{
+  "version": {
+    "id": 502,
+    "taskId": 128,
+    "version": 2,
+    "recordedAt": "2026-11-06T08:40:00Z",
+    "actorId": 12,
+    "actorName": "管理员甲",
+    "action": "TASK_UPDATE",
+    "sourceVersionId": null,
+    "summary": "修改详情、时间"
+  },
+  "snapshot": {
+    "name": "历史任务甲",
+    "detail": "完善任务列表展示。",
+    "startTime": "2026-11-06T01:00:00Z",
+    "endTime": "2026-11-10T10:00:00Z",
+    "allDay": false,
+    "status": "CLOSED",
+    "completedTime": "2026-11-10T10:00:00Z",
+    "creatorId": 12,
+    "creatorName": "创建人甲",
+    "createdTime": "2026-11-06T01:00:00Z",
+    "departmentId": 10,
+    "responsibleUserId": 12,
+    "ownershipKnown": true,
+    "assignees": [
+      {
+        "id": 12,
+        "name": "关联人甲"
+      }
+    ],
+    "tags": [
+      {
+        "id": 3,
+        "name": "标签甲",
+        "color": "#123456"
+      }
+    ]
+  },
+  "currentToken": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "latestVersionId": 502,
+  "canRestore": false
+}

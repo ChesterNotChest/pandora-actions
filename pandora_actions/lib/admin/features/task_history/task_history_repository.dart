@@ -15,7 +15,6 @@ class HistoryTask {
     if (data['id'] is! num ||
         data['name'] is! String ||
         data['status'] is! String ||
-        data['disabled'] is! bool ||
         data['versionCount'] is! num) {
       throw AppFailure.malformedResponse();
     }
@@ -24,7 +23,6 @@ class HistoryTask {
   String get id => '${data['id']}';
   String get name => data['name'] as String;
   String get status => data['status'] as String;
-  bool get disabled => data['disabled'] == true;
   int get versionCount => (data['versionCount'] as num).toInt();
 }
 
@@ -66,7 +64,6 @@ class HistoryDetail {
     }
     if (snapshot['detail'] != null && snapshot['detail'] is! String ||
         snapshot['allDay'] is! bool ||
-        snapshot['disabled'] is! bool ||
         snapshot['creatorId'] is! num ||
         snapshot['completedTime'] != null &&
             (snapshot['completedTime'] is! String ||

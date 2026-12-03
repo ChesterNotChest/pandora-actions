@@ -15,21 +15,18 @@ class PreviewHistory implements TaskHistoryRepository {
       'id': 128,
       'name': '完成客户服务平台首页优化',
       'status': 'IN_PROGRESS',
-      'disabled': false,
       'versionCount': 3,
     }),
     HistoryTask({
       'id': 127,
       'name': '整理本周项目交付文档',
       'status': 'PENDING_REVIEW',
-      'disabled': false,
       'versionCount': 2,
     }),
     HistoryTask({
       'id': 126,
       'name': '核对十一月运营数据',
       'status': 'IN_PROGRESS',
-      'disabled': false,
       'versionCount': 0,
     }),
   ];
@@ -80,7 +77,6 @@ class PreviewHistory implements TaskHistoryRepository {
           'creatorId': 12,
           'creatorName': '林雨',
           'createdTime': '2026-11-06T01:00:00Z',
-          'disabled': false,
           'assignees': [
             {'id': 12, 'name': '林雨'},
             {'id': 18, 'name': '周宁'},
