@@ -33,7 +33,9 @@ public final class TestDatabaseFixtures {
 
     public static void requireIsolatedDatabase(JdbcTemplate jdbc) {
         String database = jdbc.queryForObject("select database()", String.class);
-        if (database == null || !(database.startsWith("pandora_test") || database.startsWith("pandora_ci"))) {
+        if (database == null || !(database.startsWith("pandora_test")
+                || database.startsWith("pandora_ci")
+                || database.equals("pandora_feature_a_test"))) {
             throw new IllegalStateException("Fixture cleanup requires an isolated test database, got " + database);
         }
     }

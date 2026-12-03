@@ -555,6 +555,94 @@ public class CustomerTaskMysqlTest {
     }
 
     @Test
+    @DisplayName("创建前候选只含本人授权")
+    void creationCandidatesOnlyContainOwnGrants() {
+        PermissionEvaluator.UserFact founder = user(Role.FOUNDER);
+        PermissionEvaluator.UserFact owner = user(Role.EMPLOYEE);
+        long founderCustomer = customer(founder, "创始人本人候选");
+        grantAll(founder, founderCustomer, founder);
+        long ownerCustomer = customer(founder, "普通本人候选");
+        grantAll(founder, ownerCustomer, owner);
+        long outside = customer(founder, "不属于任何创建人的目录客户");
+
+        PageResult<CustomerDtos.Summary> founderPage = customerTasks.creationCandidates(
+                founder.id(), null, 0, 20);
+        assertEquals(1, founderPage.total());
+        assertEquals(founderCustomer, founderPage.items().get(0).id());
+        assertFalse(founderPage.items().stream()
+                .anyMatch(item -> item.id() == outside));
+
+        PageResult<CustomerDtos.Summary> ownerPage = customerTasks.creationCandidates(
+                owner.id(), null, 0, 20);
+        assertEquals(1, ownerPage.total());
+        assertEquals(ownerCustomer, ownerPage.items().get(0).id());
+    }
+
+    @Test
+    @DisplayName("创建前候选分页排序与关键词边界")
+    void creationCandidatePagingSortAndKeywordBoundary() {
+        PermissionEvaluator.UserFact founder = user(Role.FOUNDER);
+        PermissionEvaluator.UserFact owner = user(Role.EMPLOYEE);
+        long first = customer(founder, "创建候选同名");
+        long second = customer(founder, "创建候选同名");
+        long third = customer(founder, "创建候选同名");
+        for (long customerId : List.of(first, second, third)) {
+            grantAll(founder, customerId, owner);
+        }
+
+        PageResult<CustomerDtos.Summary> page0 = customerTasks.creationCandidates(
+                owner.id(), "创建候选同名", 0, 2);
+        PageResult<CustomerDtos.Summary> page1 = customerTasks.creationCandidates(
+                owner.id(), "创建候选同名", 1, 2);
+        assertEquals(3, page0.total());
+        assertEquals(3, page1.total());
+        assertEquals(List.of(first, second),
+                page0.items().stream().map(CustomerDtos.Summary::id).toList());
+        assertEquals(List.of(third),
+                page1.items().stream().map(CustomerDtos.Summary::id).toList());
+
+        String keyword128 = "客".repeat(128);
+        long longest = customer(founder, keyword128);
+        grantAll(founder, longest, owner);
+        PageResult<CustomerDtos.Summary> accepted = customerTasks.creationCandidates(
+                owner.id(), keyword128, 0, 20);
+        assertEquals(1, accepted.total());
+        assertEquals(longest, accepted.items().get(0).id());
+
+        clearInvocations(customerRepository);
+        BusinessException tooLong = assertThrows(BusinessException.class,
+                () -> customerTasks.creationCandidates(owner.id(), "客".repeat(129), 0, 20));
+        assertEquals(400, tooLong.status());
+        assertTrue(tooLong.fields().containsKey("keyword"));
+        verify(customerRepository, never()).findAuthorizedCandidates(any(), anyLong(), any());
+    }
+
+    @Test
+    @DisplayName("创建前候选不写关系")
+    void creationCandidateReadsDoNotWriteFacts() {
+        PermissionEvaluator.UserFact owner = user(Role.EMPLOYEE);
+        PermissionEvaluator.UserFact founder = user(Role.FOUNDER);
+        long customerId = customer(founder, "只读候选客户");
+        grantAll(founder, customerId, owner);
+
+        long relationsBefore = count("select count(*) from customer_task");
+        long tasksBefore = count("select count(*) from task");
+        long customersBefore = count("select count(*) from customer where id=?", customerId);
+        long grantsBefore = count(
+                "select count(*) from customer_user where customer_id=?", customerId);
+
+        assertEquals(1, customerTasks.creationCandidates(owner.id(), null, 0, 20).total());
+        assertEquals(1, customerTasks.creationCandidates(owner.id(), null, 0, 20).total());
+
+        assertEquals(relationsBefore, count("select count(*) from customer_task"));
+        assertEquals(tasksBefore, count("select count(*) from task"));
+        assertEquals(customersBefore,
+                count("select count(*) from customer where id=?", customerId));
+        assertEquals(grantsBefore,
+                count("select count(*) from customer_user where customer_id=?", customerId));
+    }
+
+    @Test
     @DisplayName("关系写失败回滚且失败审计独立记录")
     void relationWriteFailureRollsBackAndAuditsAfterRollback() {
         PermissionEvaluator.UserFact founder = user(Role.FOUNDER);

@@ -67,7 +67,7 @@
 - Test/check:
   - [ ] pandora_actions/test/field/task_detail/task_create_page_test.dart::创始人客户候选不出现全量客户
   - [ ] pandora_actions/test/api_field/customer_api_repository_test.dart::创建前候选只按本人 customer_user 查询
-  - [ ] pandora_server/src/com/pandora/server/tests/CustomerTaskTest/CustomerTaskMysqlTest.java::创建前候选只含本人授权
+  - [x] pandora_server/src/com/pandora/server/tests/CustomerTaskTest/CustomerTaskMysqlTest.java::创建前候选只含本人授权
 - Assertion scope: 拟建断言普通员工和创始人候选都只包含本人有效 customer_user 关系中的客户，不包含全量目录、组织范围或客户管理范围客户；repository 调用的 URL 是无 taskId 的创建前候选端点。
 - Coverage note: 后端用例与服务端批次/创建事务分开，未创建前均为待办。
 
@@ -82,7 +82,7 @@
 
 - Test/check:
   - [ ] pandora_actions/test/field/task_detail/task_create_page_test.dart::客户授权撤销时整单失败保留草稿
-  - [ ] pandora_server/src/com/pandora/server/tests/CustomerTaskTest/TaskCreateCustomerTransactionMysqlTest.java::任一客户无权整单回滚
+  - [x] pandora_server/src/com/pandora/server/tests/CustomerTaskTest/TaskCreateCustomerTransactionMysqlTest.java::任一客户无权整单回滚
 - Assertion scope: 拟建断言页面收到 `VALIDATION_FAILED(customerIds)` 后保留名称、详情、关联人、初始标签和已选客户，显示客户字段错误且不显示创建成功；后端断言任务、关联、标签和 customer_task 全部不存在。
 
 #### Scenario: 候选读取失败仍可无客户创建
@@ -105,51 +105,51 @@
 #### Scenario: 合法客户随创建一次写入
 
 - Test/check:
-  - [ ] pandora_server/src/com/pandora/server/tests/CustomerTaskTest/TaskCreateCustomerTransactionMysqlTest.java::合法客户随创建写入
+  - [x] pandora_server/src/com/pandora/server/tests/CustomerTaskTest/TaskCreateCustomerTransactionMysqlTest.java::合法客户随创建写入
 - Assertion scope: 拟建断言同一事务内生成 task、task_user、tag_target 和 customer_task；创建响应后详情可读到客户；外部没有创建后绑定调用。
 
 #### Scenario: 空或缺省客户不建立关系
 
 - Test/check:
-  - [ ] pandora_server/src/com/pandora/server/tests/CustomerTaskTest/TaskCreateCustomerTransactionMysqlTest.java::空数组或缺省 customerIds 不建关系
-  - [ ] pandora_server/src/com/pandora/server/tests/TaskTest/TaskApiTest.java::创建请求解析可选 customerIds
+  - [x] pandora_server/src/com/pandora/server/tests/CustomerTaskTest/TaskCreateCustomerTransactionMysqlTest.java::空数组或缺省 customerIds 不建关系
+  - [x] pandora_server/src/com/pandora/server/tests/TaskTest/TaskApiTest.java::创建请求解析可选 customerIds
 - Assertion scope: 拟建断言省略和 `[]` 都创建成功且 customer_task 计数为 0；请求解析不把可选字段误判为必填。
 
 #### Scenario: 仅重复标识去重后建立一条
 
 - Test/check:
-  - [ ] pandora_server/src/com/pandora/server/tests/CustomerTaskTest/TaskCreateCustomerTransactionMysqlTest.java::重复customerIds去重后写一条
+  - [x] pandora_server/src/com/pandora/server/tests/CustomerTaskTest/TaskCreateCustomerTransactionMysqlTest.java::重复customerIds去重后写一条
 - Assertion scope: 拟建断言 `[5,5]` 去重为 `[5]`，创建成功后 customer_task 恰有一条 customer_id=5，不出现 0 条或 2 条。
 
 #### Scenario: 混合重复标识保序去重
 
 - Test/check:
-  - [ ] pandora_server/src/com/pandora/server/tests/CustomerTaskTest/TaskCreateCustomerTransactionMysqlTest.java::混合customerIds按首次出现保序
+  - [x] pandora_server/src/com/pandora/server/tests/CustomerTaskTest/TaskCreateCustomerTransactionMysqlTest.java::混合customerIds按首次出现保序
 - Assertion scope: 拟建断言 `[5,6,5,7]` 按首次出现去重为 `[5,6,7]`，建立三条关系；不按数值排序、不重复写客户 5。
 
 #### Scenario: 任一客户无权时整单回滚
 
 - Test/check:
-  - [ ] pandora_server/src/com/pandora/server/tests/CustomerTaskTest/TaskCreateCustomerTransactionMysqlTest.java::任一客户无权整单回滚
-  - [ ] pandora_server/src/com/pandora/server/tests/CustomerTaskTest/TaskCreateCustomerTransactionMysqlTest.java::预检后撤销并发返回客户字段错误
+  - [x] pandora_server/src/com/pandora/server/tests/CustomerTaskTest/TaskCreateCustomerTransactionMysqlTest.java::任一客户无权整单回滚
+  - [x] pandora_server/src/com/pandora/server/tests/CustomerTaskTest/TaskCreateCustomerTransactionMysqlTest.java::预检后撤销并发返回客户字段错误
 - Assertion scope: 拟建断言一个无权/不存在客户使请求返回 `VALIDATION_FAILED(customerIds)`，任务、关联、初始标签和 customer_task 均无记录，审核/通知事实也不产生；预检通过后并发撤销授权的迟到路径仍在锁内返回同一字段错误，不回 403/404 或成功。
 
 #### Scenario: 任务 edit 失败不伪装成客户错误
 
 - Test/check:
-  - [ ] pandora_server/src/com/pandora/server/tests/CustomerTaskTest/TaskCreateCustomerTransactionMysqlTest.java::任务edit冲突保持状态冲突
+  - [x] pandora_server/src/com/pandora/server/tests/CustomerTaskTest/TaskCreateCustomerTransactionMysqlTest.java::任务edit冲突保持状态冲突
 - Assertion scope: 拟建断言客户授权均有效但创建事务内 task edit 复核失败时返回既有状态冲突/权限错误，`error.fields.customerIds` 不存在，任务与客户关系均回滚。
 
 #### Scenario: 创始人也不扩大客户范围
 
 - Test/check:
-  - [ ] pandora_server/src/com/pandora/server/tests/CustomerTaskTest/TaskCreateCustomerTransactionMysqlTest.java::创始人不能使用全量客户
+  - [x] pandora_server/src/com/pandora/server/tests/CustomerTaskTest/TaskCreateCustomerTransactionMysqlTest.java::创始人不能使用全量客户
 - Assertion scope: 拟建断言创始人提交本人 customer_user 外的客户时整次创建失败，不因客户管理权限、组织范围或客户目录可见性获得例外。
 
 #### Scenario: 客户写入不触发重审或通知
 
 - Test/check:
-  - [ ] pandora_server/src/com/pandora/server/tests/CustomerTaskTest/TaskCreateCustomerTransactionMysqlTest.java::客户写入不改变审核与通知
+  - [x] pandora_server/src/com/pandora/server/tests/CustomerTaskTest/TaskCreateCustomerTransactionMysqlTest.java::客户写入不改变审核与通知
 - Assertion scope: 拟建断言创建后的任务状态、负责人、审核轮次和通知数量与不带客户的合法创建一致；客户关系本身不追加审核、验收或客户通知。
 
 ## backend--customer-task
@@ -159,32 +159,32 @@
 #### Scenario: 创始人只得到本人关联客户
 
 - Test/check:
-  - [ ] pandora_server/src/com/pandora/server/tests/CustomerTaskTest/CustomerTaskHttpTest.java::创建前候选创始人只含本人授权
-  - [ ] pandora_server/src/com/pandora/server/tests/CustomerTaskTest/CustomerTaskMysqlTest.java::创建前候选只含本人授权
+  - [x] pandora_server/src/com/pandora/server/tests/CustomerTaskTest/CustomerTaskHttpTest.java::创建前候选创始人只含本人授权
+  - [x] pandora_server/src/com/pandora/server/tests/CustomerTaskTest/CustomerTaskMysqlTest.java::创建前候选只含本人授权
 - Assertion scope: 拟建断言创始人查询创建前候选只返回其本人有效 customer_user 客户，不返回全量客户或客户管理范围客户。
 
 #### Scenario: 普通创建人只得到本人关联客户
 
 - Test/check:
-  - [ ] pandora_server/src/com/pandora/server/tests/CustomerTaskTest/CustomerTaskMysqlTest.java::创建前候选只含本人授权
+  - [x] pandora_server/src/com/pandora/server/tests/CustomerTaskTest/CustomerTaskMysqlTest.java::创建前候选只含本人授权
 - Assertion scope: 拟建断言普通创建人只得到本人有效 customer_user 客户，不因组织层级、任务审核资格或客户管理权限扩大。
 
 #### Scenario: 无创建资格不返回候选
 
 - Test/check:
-  - [ ] pandora_server/src/com/pandora/server/tests/CustomerTaskTest/CustomerTaskHttpTest.java::创建前候选无创建资格返回403
+  - [x] pandora_server/src/com/pandora/server/tests/CustomerTaskTest/CustomerTaskHttpTest.java::创建前候选无创建资格返回403
 - Assertion scope: 拟建断言无有效部门普通人员及其他无 task create 资格者调用候选端点返回 403，正文不含客户名称、总数或其他摘要。
 
 #### Scenario: 分页、排序与关键词边界
 
 - Test/check:
-  - [ ] pandora_server/src/com/pandora/server/tests/CustomerTaskTest/CustomerTaskMysqlTest.java::创建前候选分页排序与关键词边界
+  - [x] pandora_server/src/com/pandora/server/tests/CustomerTaskTest/CustomerTaskMysqlTest.java::创建前候选分页排序与关键词边界
 - Assertion scope: 拟建断言同名客户跨页按名称 ASC、id ASC 稳定补序，total 与授权集合一致；128 码点可查询，129 码点返回 `VALIDATION_FAILED(keyword)` 且不执行候选查询。
 
 #### Scenario: 候选查询无写入
 
 - Test/check:
-  - [ ] pandora_server/src/com/pandora/server/tests/CustomerTaskTest/CustomerTaskMysqlTest.java::创建前候选不写关系
+  - [x] pandora_server/src/com/pandora/server/tests/CustomerTaskTest/CustomerTaskMysqlTest.java::创建前候选不写关系
 - Assertion scope: 拟建断言读取/翻页候选前后 customer_task、任务、客户和授权事实不变，也不产生审核或客户通知。
 
 ## frontend--field-profile

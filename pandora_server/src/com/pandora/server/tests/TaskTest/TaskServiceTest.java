@@ -47,7 +47,7 @@ public class TaskServiceTest {
         if ((actor == 管理员 || actor == 创始人) && request.departmentId() == null) {
             normalized = new TaskCreateRequest(request.name(), request.detail(),
                     request.startTime(), request.endTime(), request.assigneeUserIds(),
-                    10, request.allDay(), request.initialTagIds());
+                    10, request.allDay(), request.initialTagIds(), request.customerIds());
         }
         return fixture.service.create(actor, normalized);
     }

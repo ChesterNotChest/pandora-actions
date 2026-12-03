@@ -322,7 +322,7 @@ public class TaskHistoryMysqlTest {
                 "全天历史", "详情",
                 at(8).atOffset(java.time.ZoneOffset.ofHours(8)),
                 at(9).atOffset(java.time.ZoneOffset.ofHours(8)),
-                null, 9100, true, null)).task().id();
+                null, 9100, true, null, null)).task().id();
         taskIds.add(id);
         var snapshot=recorder.snapshot(id);
         var locked=tx().execute(status -> recorder.lockedSnapshot(id));
@@ -541,7 +541,7 @@ public class TaskHistoryMysqlTest {
         String name = "create-rollback-" + UUID.randomUUID();
         var request = new com.pandora.server.requests.TaskCreateRequest(name, "rollback",
                 at(8).atOffset(ZoneOffset.ofHours(8)), at(10).atOffset(ZoneOffset.ofHours(8)),
-                List.of(employee.id()), 9100, false, List.of(tag.tagId()));
+                List.of(employee.id()), 9100, false, List.of(tag.tagId()), null);
         doThrow(new IllegalStateException("forced create version failure"))
                 .when(recorder).record(anyLong(), eq(AuditAction.TASK_CREATE), anyLong(), any());
         assertThrows(IllegalStateException.class, () -> tasks.create(admin.id(), request));

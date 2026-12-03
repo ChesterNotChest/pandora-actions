@@ -58,7 +58,7 @@ public class TaskLifecycleContractTest {
                 new TaskCreateRequest("完整记录", "详情",
                         start.atOffset(ZoneOffset.ofHours(8)),
                         end.atOffset(ZoneOffset.ofHours(8)),
-                        null, 10, true, null)).task();
+                        null, 10, true, null, null)).task();
 
         assertEquals("完整记录", detail.name());
         assertEquals("详情", detail.detail());
@@ -174,7 +174,7 @@ public class TaskLifecycleContractTest {
                 new TaskCreateRequest("全天排序键", "详情",
                         allDayStart.atOffset(ZoneOffset.ofHours(8)),
                         allDayEnd.atOffset(ZoneOffset.ofHours(8)),
-                        null, 10, true, null)).task().id();
+                        null, 10, true, null, null)).task().id();
         Task created = fixture.repository.findById(allDayId).orElseThrow();
         assertEquals(Instant.parse("2026-10-05T15:59:59.999Z"), created.getEffectiveEndTime());
 
@@ -228,7 +228,7 @@ public class TaskLifecycleContractTest {
                 2026, 10, 24, 15, 30, 0, 0, ZoneOffset.ofHours(8));
 
         TaskCreateRequest create = new TaskCreateRequest(
-                "全天微秒", "详情", startMicros, end, null, 10, true, null);
+                "全天微秒", "详情", startMicros, end, null, 10, true, null, null);
         ApiException createFailure = assertThrows(ApiException.class,
                 () -> fixture.service.create(管理员, create));
         assertEquals(ErrorCode.VALIDATION_FAILED, createFailure.getCode());

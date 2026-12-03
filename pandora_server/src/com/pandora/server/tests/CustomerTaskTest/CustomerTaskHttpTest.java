@@ -18,6 +18,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.transaction.annotation.Transactional;
@@ -51,6 +52,7 @@ public class CustomerTaskHttpTest {
     @Autowired CustomerUserService customerUsers;
     @Autowired CustomerTaskService customerTasks;
     @Autowired TaskService tasks;
+    @Autowired JdbcTemplate jdbc;
 
     @Test
     @DisplayName("字面候选路径不被客户id解析，并返回过滤后的候选")
@@ -132,6 +134,40 @@ public class CustomerTaskHttpTest {
                 .andExpect(jsonPath("$.data.items[0].notes").doesNotExist())
                 .andExpect(jsonPath("$.data.items[0].membershipBenefits").doesNotExist())
                 .andExpect(jsonPath("$.data.items[0].membershipContracts").doesNotExist());
+    }
+
+    @Test
+    @DisplayName("创建前候选创始人只含本人授权")
+    void creationCandidateEndpointsUseFounderOwnGrants() throws Exception {
+        Fixture fixture = fixture();
+        customerUsers.set(fixture.founder(), fixture.customerId(), fixture.founder().id(),
+                new CustomerDtos.CustomerUserWrite(true, true, true, true, true));
+        long outside = ((Number) customers.create(fixture.founder(),
+                new CustomerDtos.CreateRequest("HTTP 目录客户", "ENTERPRISE", null, null, null,
+                        null)).get("id")).longValue();
+
+        mvc.perform(get("/api/customers/task-create-candidates")
+                        .header("Authorization", users.authorization(fixture.founder())))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.total").value(1))
+                .andExpect(jsonPath("$.data.items.length()").value(1))
+                .andExpect(jsonPath("$.data.items[0].id").value(fixture.customerId()));
+        assertNotNull(outside);
+    }
+
+    @Test
+    @DisplayName("创建前候选无创建资格返回403")
+    void creationCandidateEndpointRejectsWithoutCreatePermission() throws Exception {
+        PermissionEvaluator.UserFact withoutDepartment = users.create(Role.EMPLOYEE);
+        jdbc.update("update app_user set department_id=null, team_id=null where user_id=?",
+                withoutDepartment.id());
+
+        mvc.perform(get("/api/customers/task-create-candidates")
+                        .header("Authorization", users.authorization(withoutDepartment)))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.error.code").value("FORBIDDEN"))
+                .andExpect(jsonPath("$.data").doesNotExist())
+                .andExpect(jsonPath("$.error.fields").isEmpty());
     }
 
     @Test

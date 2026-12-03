@@ -105,7 +105,7 @@ public class ModuleTestConfiguration {
             if (selected == null) selected = ensureTestDepartment();
             return new TaskCreateRequest(request.name(), request.detail(), request.startTime(),
                     request.endTime(), request.assigneeUserIds(), selected,
-                    request.allDay(), request.initialTagIds());
+                    request.allDay(), request.initialTagIds(), request.customerIds());
         }
         /** 清理本测试身份命名空间产生的库行，避免污染全局分页/汇总类用例。 */
         public void cleanupDatabase() {

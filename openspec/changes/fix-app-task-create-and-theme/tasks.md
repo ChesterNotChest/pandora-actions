@@ -7,9 +7,9 @@
 
 ## 2. 创建前客户候选与事务
 
-- [ ] 2.1 按 design D2 在 `CustomerTaskController/CustomerTaskOperations` 新增创建前候选入口，复用本人授权查询、关键词与分页逻辑；实现并运行 `test-plan.md` 所列 `CustomerTaskMysqlTest`/`CustomerTaskHttpTest` 候选测试。对应 test-plan：`backend--customer-task` →「创建任务前候选只取本人客户授权」→「创始人只得到本人关联客户」「普通创建人只得到本人关联客户」「无创建资格不返回候选」「分页、排序与关键词边界」「候选查询无写入」。测试定位以 test-plan 实际条目为准，不另造检查器。
-- [ ] 2.2 扩展 `TaskCreateRequest.customerIds` 及全部调用点，保持空/缺省、仅重复、混合重复的明确语义；在创建事务使用 `bindForNewTask`，与详情绑定共用锁后 `upsertRelation`，保持 design 指定锁序。实现并运行 `TaskCreateCustomerTransactionMysqlTest`。对应 test-plan：`backend--task` →「创建任务可原子写入客户关联」→「合法客户随创建一次写入」「空或缺省客户不建立关系」「仅重复标识去重后建立一条」「混合重复标识保序去重」。
-- [ ] 2.3 实现客户失权/缺失的 `customerIds` 字段错误，保持任务 edit 错误类别；补预检后撤销并发、整单回滚、创始人不扩大客户范围及不追加重审/通知的事务断言并运行。对应同一 Requirement →「任一客户无权时整单回滚」「任务 edit 失败不伪装成客户错误」「创始人也不扩大客户范围」「客户写入不触发重审或通知」。
+- [x] 2.1 按 design D2 在 `CustomerTaskController/CustomerTaskOperations` 新增创建前候选入口，复用本人授权查询、关键词与分页逻辑；实现并运行 `test-plan.md` 所列 `CustomerTaskMysqlTest`/`CustomerTaskHttpTest` 候选测试。对应 test-plan：`backend--customer-task` →「创建任务前候选只取本人客户授权」→「创始人只得到本人关联客户」「普通创建人只得到本人关联客户」「无创建资格不返回候选」「分页、排序与关键词边界」「候选查询无写入」。测试定位以 test-plan 实际条目为准，不另造检查器。
+- [x] 2.2 扩展 `TaskCreateRequest.customerIds` 及全部调用点，保持空/缺省、仅重复、混合重复的明确语义；在创建事务使用 `bindForNewTask`，与详情绑定共用锁后 `upsertRelation`，保持 design 指定锁序。实现并运行 `TaskCreateCustomerTransactionMysqlTest`。对应 test-plan：`backend--task` →「创建任务可原子写入客户关联」→「合法客户随创建一次写入」「空或缺省客户不建立关系」「仅重复标识去重后建立一条」「混合重复标识保序去重」。
+- [x] 2.3 实现客户失权/缺失的 `customerIds` 字段错误，保持任务 edit 错误类别；补预检后撤销并发、整单回滚、创始人不扩大客户范围及不追加重审/通知的事务断言并运行。对应同一 Requirement →「任一客户无权时整单回滚」「任务 edit 失败不伪装成客户错误」「创始人也不扩大客户范围」「客户写入不触发重审或通知」。
 - [ ] 2.4 导出后端 OpenAPI 快照并按既有命令重生成客户端，同步创建和候选 API 适配；运行 test-plan 映射的生成契约/API 测试，核对可选 `customerIds` 与候选分页响应，不手改生成物。对应「创建任务可原子写入客户关联」→「合法客户随创建一次写入」及「创建任务前候选只取本人客户授权」→「分页、排序与关键词边界」。
 
 ## 3. APP 可选客户多选

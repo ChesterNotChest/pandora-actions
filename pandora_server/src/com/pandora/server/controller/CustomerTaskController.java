@@ -19,8 +19,10 @@ import java.util.Map;
 /**
  * 任务—客户连接的 HTTP 入口。
  *
- * <p>{@code /api/customers/task-candidates} 是字面路径，必须由本控制器命中，
- * 不能被 {@code /api/customers/{id}} 当成 long 解析。PUT/DELETE 不接受请求体，
+ * <p>{@code /api/customers/task-candidates} 与
+ * {@code /api/customers/task-create-candidates} 都是字面路径，必须由本控制器命中，
+ * 不能被 {@code /api/customers/{id}} 当成 long 解析。创建前候选不接收 {@code taskId}，
+ * 只按当前操作者本人有效 {@code customer_user} 取数。PUT/DELETE 不接受请求体，
  * 成功返回空体。
  */
 @RestController
@@ -47,6 +49,16 @@ public class CustomerTaskController {
             @RequestParam(defaultValue = "20") int size) {
         return ApiResponse.ok(customerTasks.candidates(
                 permissions.currentActor(token).id(), taskId, keyword, page, size));
+    }
+
+    @GetMapping("/customers/task-create-candidates")
+    public ApiResponse<PageResult<CustomerDtos.Summary>> creationCandidates(
+            @RequestHeader(name = AUTHORIZATION_HEADER, required = false) String token,
+            @RequestParam(required = false) String keyword,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "20") int size) {
+        return ApiResponse.ok(customerTasks.creationCandidates(
+                permissions.currentActor(token).id(), keyword, page, size));
     }
 
     @GetMapping("/tasks/{taskId}/customers")
