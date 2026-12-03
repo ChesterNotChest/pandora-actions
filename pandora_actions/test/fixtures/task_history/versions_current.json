@@ -1,0 +1,19 @@
+{
+  "items": [
+    {
+      "id": 502,
+      "taskId": 128,
+      "version": 2,
+      "recordedAt": "2026-11-06T08:40:00Z",
+      "actorId": 12,
+      "actorName": "管理员甲",
+      "action": "TASK_UPDATE",
+      "sourceVersionId": null,
+      "summary": "修改详情、时间"
+    }
+  ],
+  "page": 0,
+  "size": 20,
+  "total": 1,
+  "last": true
+}
