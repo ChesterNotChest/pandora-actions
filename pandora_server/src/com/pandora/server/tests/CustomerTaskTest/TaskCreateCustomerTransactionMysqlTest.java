@@ -58,8 +58,10 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.mockingDetails;
+import static org.mockito.Mockito.verify;
 
 /**
  * 创建任务原子写入客户关系的真实 MySQL 场景。
@@ -270,8 +272,11 @@ public class TaskCreateCustomerTransactionMysqlTest {
     @DisplayName("预检后撤销并发返回客户字段错误")
     void revocationAfterPrecheckIsRejectedByLockedGrantRead() throws Exception {
         Fixture f = fixture();
-        long customerId = customer(f.founder(), "并发撤销客户");
-        grantAll(f.founder(), customerId, f.owner());
+        long preserved = customer(f.founder(), "并发保留客户");
+        long revoked = customer(f.founder(), "并发撤销客户");
+        grantAll(f.founder(), preserved, f.owner());
+        grantAll(f.founder(), revoked, f.owner());
+        long tagId = tag(f.founder(), "并发回滚标签");
         String name = prefix + "并发撤销";
 
         CountDownLatch prechecked = new CountDownLatch(1);
@@ -290,18 +295,19 @@ public class TaskCreateCustomerTransactionMysqlTest {
         try {
             Future<Throwable> pending = pool.submit(() -> {
                 try {
+                    // 保序 [preserved, revoked]：先写入有效关系，再在迟到撤销上整单回滚。
                     tasks.create(f.owner().id(), requestNamed(name, f.owner().id(),
-                            f.assignee().id(), null, List.of(customerId)));
+                            f.assignee().id(), List.of(tagId), List.of(preserved, revoked)));
                     return null;
                 } catch (Throwable failure) {
                     return failure;
                 }
             });
             assertTrue(prechecked.await(10, TimeUnit.SECONDS), "创建应已通过锁前授权预检");
-            customerUsers.remove(f.founder(), customerId, f.owner().id());
+            customerUsers.remove(f.founder(), revoked, f.owner().id());
             assertNotNull(jdbc.queryForObject(
                     "select disabled_at from customer_user where customer_id=? and user_id=?",
-                    java.sql.Timestamp.class, customerId, f.owner().id()));
+                    java.sql.Timestamp.class, revoked, f.owner().id()));
             releaseCreate.countDown();
 
             Throwable failure = pending.get(20, TimeUnit.SECONDS);
@@ -311,7 +317,13 @@ public class TaskCreateCustomerTransactionMysqlTest {
             assertEquals(400, business.status());
             assertEquals("VALIDATION_FAILED", business.code());
             assertTrue(business.fields().containsKey("customerIds"));
+            // 证明首个有效客户关系曾在失败前被写入，事务随后整体回滚。
+            verify(customerTaskRepository).save(argThat(relation ->
+                    relation.getCustomerId() == preserved));
             assertNoCreatedFacts(name);
+            assertEquals(0, count("select count(*) from customer_task where customer_id in (?,?)",
+                    preserved, revoked));
+            assertEquals(0, count("select count(*) from tag_target where tag_id=?", tagId));
         } finally {
             releaseCreate.countDown();
             pool.shutdownNow();

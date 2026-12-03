@@ -181,6 +181,45 @@ void main() {
     expect(harness.requests.where((r) => r.method == 'POST'), hasLength(1));
   });
 
+  test('创建请求携带 customerIds 且不补发绑定', () async {
+    final harness = FieldApiTestHarness((request) async {
+      if (request.method == 'POST' && request.url.path == '/api/tasks') {
+        final body = jsonDecode(request.body) as Map<String, dynamic>;
+        expect(body['customerIds'], <int>[5, 6]);
+        return jsonResponse({
+          'task': taskJson(creatorId: 42, assignees: <int>[]),
+        });
+      }
+      if (request.url.path == '/api/users/42') {
+        return jsonResponse(userJson(42, '本人', '员工'));
+      }
+      fail('unexpected request: ${request.url}');
+    });
+    final api = await harness.build();
+    addTearDown(harness.dispose);
+    final result = await TaskDetailApiRepository(api).createTask(
+      TaskDetailDraft(
+        name: '带客户任务',
+        detail: '',
+        startAt: DateTime.utc(2026, 10, 1),
+        deadline: DateTime.utc(2026, 10, 2),
+        assignees: const [],
+        departmentId: 10,
+        customerIds: const <int>[5, 6],
+      ),
+    );
+    expect(result.id, '55');
+    expect(
+      harness.requests.where(
+        (request) =>
+            request.url.path.contains('/customers/') &&
+            request.url.path != '/api/customers',
+      ),
+      isEmpty,
+      reason: '客户关系必须随创建一次提交，不得创建后补发绑定',
+    );
+  });
+
   test('顺延后仅当前负责人获得维护入口且历史创建人保持不变', () async {
     var creatorId = 7;
     var responsibleId = 42;

@@ -3493,6 +3493,11 @@ TaskCreateRequest _$TaskCreateRequestFromJson(Map<String, dynamic> json) =>
               ?.map((e) => (e as num).toInt())
               .toList() ??
           [],
+      customerIds:
+          (json['customerIds'] as List<dynamic>?)
+              ?.map((e) => (e as num).toInt())
+              .toList() ??
+          [],
       departmentId: (json['departmentId'] as num?)?.toInt(),
       detail: json['detail'] as String?,
       endTime: DateTime.parse(json['endTime'] as String),
@@ -3509,6 +3514,7 @@ Map<String, dynamic> _$TaskCreateRequestToJson(TaskCreateRequest instance) =>
     <String, dynamic>{
       'allDay': instance.allDay,
       'assigneeUserIds': instance.assigneeUserIds,
+      'customerIds': instance.customerIds,
       'departmentId': instance.departmentId,
       'detail': instance.detail,
       'endTime': instance.endTime.toIso8601String(),

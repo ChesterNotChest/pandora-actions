@@ -3624,6 +3624,15 @@
             "minItems": 1,
             "type": "array"
           },
+          "customerIds": {
+            "description": "可选客户标识；仅创建时生效，缺省或空数组表示不关联客户。每项为正整数，按首次出现保序去重；任一客户不存在或已失去本人授权使整次创建失败",
+            "items": {
+              "exclusiveMinimum": 0,
+              "format": "int64",
+              "type": "integer"
+            },
+            "type": "array"
+          },
           "departmentId": {
             "description": "任务所属部门。普通创建人省略时取本人当前有效部门，提交不同部门或本人无部门时拒绝；创始人/管理员必须显式提交非空有效部门",
             "format": "int32",
@@ -5534,6 +5543,64 @@
             "schema": {
               "format": "int64",
               "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "keyword",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "format": "int32",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "size",
+            "required": false,
+            "schema": {
+              "default": 20,
+              "format": "int32",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponsePageResultCustomerSummary"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "tags": [
+          "customer-task-controller"
+        ]
+      }
+    },
+    "/api/customers/task-create-candidates": {
+      "get": {
+        "operationId": "creationCandidates",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Authorization",
+            "required": false,
+            "schema": {
+              "type": "string"
             }
           },
           {
