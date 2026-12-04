@@ -524,12 +524,12 @@ Spec: [spec.md](spec.md)
 #### Scenario: 参考手账配色与图案
 
 - Test/check:
-  - [X] pandora_actions/test/field/style/cheerful_reference_style_test.dart::手账色板与炭黑按钮粉蓝选中统一且旧风格隔离
+  - [X] pandora_actions/test/field/style/cheerful_reference_style_test.dart::手账色板与卡通按钮粉蓝选中统一且旧风格隔离
   - [X] pandora_actions/test/field/style/cheerful_reference_style_test.dart::本地猫咪图案适配尺寸且不参与命中和读屏
   - [X] pandora_actions/test/field/style/cheerful_reference_style_test.dart::手账风代表页浅深窄屏实际截图
   - [X] pandora_actions/test/core/theme/field_visual_style_test.dart::新风格最终合成色文字与操作对比达标
   - [X] pandora_actions/test/field/style/cheerful_style_render_test.dart::classic代表页与已确认的视觉基线一致
-- Assertion scope: 断言纸白/粉彩实际主题值、主按钮炭黑与粉蓝导航角色分离、FilledButton/NavigationBar/Switch主题参数角色一致、classic/admin主题不含新Skin且标签原色保持；猫咪/笔记本图案在大小尺寸与深色绘制无异常且IgnorePointer/ExcludeSemantics生效；从真实Flutter页面生成登录/首页/日志/通知/我的浅深及窄屏截图并检查无渲染异常。既有对比测试验证必要文字、按钮前后景及焦点颜色，classic五类代表页基线保持。
+- Assertion scope: 断言纸白/粉彩实际主题值、实际FilledButton卡通底色为奶黄、NavigationBar/Switch粉蓝角色一致、classic/admin主题不含新Skin且标签原色保持；猫咪/笔记本图案在大小尺寸与深色绘制无异常且IgnorePointer/ExcludeSemantics生效；从真实Flutter页面生成登录/首页/日志/通知/我的浅深及窄屏截图并检查无渲染异常。既有对比测试验证必要文字、按钮前后景及焦点颜色，classic五类代表页基线保持。
 - Coverage note: 三项新测试已建立映射；图案审美及各控件最终像素须人工审阅，未逐页逐状态或真机验收。主题值与无异常断言不代表所有最终绘制像素均满足对比度；对比测试包含新导航强调色对。
 
 #### Scenario: 系统深色与文字放大
@@ -728,6 +728,21 @@ Spec: [spec.md](spec.md)
 - Coverage note: 未创建未执行；最终标签/对比/滚动拖动须后续测试与截图。本轮仅静态检查，不将既有截图或测试记为新效果通过。
 
 ### Requirement: 共享紧凑卡通动作按钮
+
+#### Scenario: 卡通主题自动覆盖全部文字动作按钮
+- Test/check:
+  - [X] pandora_actions/test/core/ui/cheerful_button_coverage_test.dart::卡通主题自动覆盖共享及全部原生文字按钮并保留图标按钮
+- Assertion scope: 浅深色默认 PaperButton、四类原生按钮、带图标文字按钮及日志局部按钮的填色、轮廓、硬阴影、紧凑高度和点击；图标按钮不套用该外观。
+
+#### Scenario: 弹窗按钮继承主题且保持交互
+- Test/check:
+  - [X] pandora_actions/test/core/ui/cheerful_button_coverage_test.dart::弹窗原生按钮保留按压焦点禁用及既有危险底色
+- Assertion scope: 真实弹窗继承主题，危险底色保留，按压位移与阴影反馈、取消按压、键盘焦点与激活、禁用不执行。
+
+#### Scenario: 普通主题与显式详情按钮边界保持
+- Test/check:
+  - [X] pandora_actions/test/core/ui/cheerful_button_coverage_test.dart::办公管理主题默认按钮保持旧外观且显式卡通仍生效
+- Assertion scope: 办公浅深色及管理端默认按钮保持旧样式，显式卡通按钮继续生效。
 
 #### Scenario: 两种员工主题共用紧凑外观
 - Test/check:

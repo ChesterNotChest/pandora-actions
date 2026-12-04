@@ -1,12 +1,13 @@
 import 'package:flutter/material.dart';
 
 import 'package:pandora_actions/core/theme/app_theme.dart';
+import 'package:pandora_actions/core/ui/paper_button.dart';
 
 /// 日志页局部使用的紧凑次要胶囊动作。
 ///
 /// 视觉高约 32dp、左右 12dp、无图标；外层仍提供 48dp 透明命中区以及悬停、
 /// 按压和键盘焦点反馈。文字不设 `maxLines`，放大字号时胶囊随文字长高而不裁字，
-/// 也不主动撑满整行。共享按钮组件不做全局改动。
+/// 也不主动撑满整行。卡通主题复用共享文字按钮的 40dp 紧凑外观。
 class JournalCompactActionButton extends StatefulWidget {
   const JournalCompactActionButton({
     super.key,
@@ -45,6 +46,20 @@ class _JournalCompactActionButtonState
 
   @override
   Widget build(BuildContext context) {
+    if (CheerfulSkin.enabled(context)) {
+      Widget button = PaperButton(
+        key: widget.pillKey,
+        label: widget.label,
+        onPressed: widget.onPressed,
+        variant: PaperButtonVariant.secondary,
+        height: 40,
+        semanticHint: widget.semanticHint,
+      );
+      if (widget.tooltip != null) {
+        button = Tooltip(message: widget.tooltip!, child: button);
+      }
+      return button;
+    }
     final AppColors colors = AppTheme.colors(context);
     final AppTextStyles text = AppTheme.text(context);
     final bool enabled = widget.onPressed != null;

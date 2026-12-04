@@ -10,7 +10,7 @@ import 'style_app_support.dart';
 import 'style_preview_support.dart';
 
 void main() {
-  test('手账色板与炭黑按钮粉蓝选中统一且旧风格隔离', () {
+  testWidgets('手账色板与卡通按钮粉蓝选中统一且旧风格隔离', (tester) async {
     final theme = CheerfulTheme.of(Brightness.light);
     final c = theme.extension<AppColors>()!;
     final skin = theme.extension<CheerfulSkin>()!;
@@ -23,10 +23,21 @@ void main() {
     expect(skin.primary, const Color(0xFF353A38));
     expect(skin.navInk, const Color(0xFF38667F));
     const selected = {WidgetState.selected};
-    expect(
-      theme.filledButtonTheme.style!.backgroundColor!.resolve({}),
-      skin.primary,
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: theme,
+        home: Scaffold(
+          body: FilledButton(onPressed: () {}, child: const Text('确认')),
+        ),
+      ),
     );
+    final face = tester.widget<AnimatedContainer>(
+      find.descendant(
+        of: find.byType(FilledButton),
+        matching: find.byType(AnimatedContainer),
+      ),
+    );
+    expect((face.decoration! as BoxDecoration).color, c.butter);
     expect(theme.navigationBarTheme.indicatorColor, c.sky);
     expect(theme.switchTheme.thumbColor!.resolve(selected), skin.navInk);
     expect(theme.switchTheme.trackColor!.resolve(selected), c.sky);

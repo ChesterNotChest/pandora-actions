@@ -73,14 +73,8 @@ abstract final class CheerfulTheme {
       plusPill: colors.butter,
       bellFill: colors.coralAccent,
     );
-    final button = base.filledButtonTheme.style!.copyWith(
-      backgroundColor: WidgetStateProperty.resolveWith(
-        (states) => states.contains(WidgetState.disabled)
-            ? primary.withValues(alpha: .35)
-            : primary,
-      ),
-      foregroundColor: WidgetStatePropertyAll(onPrimary),
-    );
+    final button = _buttonStyle(colors, primary: true);
+    final secondaryButton = _buttonStyle(colors, primary: false);
     return base.copyWith(
       extensions: [colors, home, skin],
       colorScheme: base.colorScheme.copyWith(
@@ -91,6 +85,8 @@ abstract final class CheerfulTheme {
       ),
       filledButtonTheme: FilledButtonThemeData(style: button),
       elevatedButtonTheme: ElevatedButtonThemeData(style: button),
+      outlinedButtonTheme: OutlinedButtonThemeData(style: secondaryButton),
+      textButtonTheme: TextButtonThemeData(style: secondaryButton),
       cardTheme: base.cardTheme.copyWith(
         color: Colors.transparent,
         shape: CheerfulCardShape(
@@ -165,6 +161,78 @@ abstract final class CheerfulTheme {
         elevation: 2,
       ),
       progressIndicatorTheme: ProgressIndicatorThemeData(color: navInk),
+    );
+  }
+
+  /// 原生文字按钮（含弹窗）与 PaperButton 使用同一紧凑卡通外观。
+  /// 阴影的 3dp 留在 Material 内部，避免被其裁剪，也不扩大页面占位。
+  static ButtonStyle _buttonStyle(AppColors colors, {required bool primary}) {
+    final fill = primary ? colors.butter : colors.sky;
+    final ink = AppColors.readableInk(fill, colors.ink);
+    return ButtonStyle(
+      backgroundColor: const WidgetStatePropertyAll(Colors.transparent),
+      foregroundColor: WidgetStateProperty.resolveWith(
+        (states) => states.contains(WidgetState.disabled)
+            ? ink.withValues(alpha: .7)
+            : ink,
+      ),
+      textStyle: WidgetStatePropertyAll(AppTextStyles.of(colors).nav),
+      padding: const WidgetStatePropertyAll(
+        EdgeInsets.symmetric(horizontal: AppSpace.sm, vertical: AppSpace.xs),
+      ),
+      minimumSize: const WidgetStatePropertyAll(Size(0, 47)),
+      tapTargetSize: MaterialTapTargetSize.padded,
+      visualDensity: VisualDensity.standard,
+      iconSize: const WidgetStatePropertyAll(18),
+      elevation: const WidgetStatePropertyAll(0),
+      surfaceTintColor: const WidgetStatePropertyAll(Colors.transparent),
+      side: const WidgetStatePropertyAll(BorderSide.none),
+      shape: WidgetStatePropertyAll(
+        RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+      ),
+      backgroundBuilder: (context, states, child) {
+        final disabled = states.contains(WidgetState.disabled);
+        final pressed = states.contains(WidgetState.pressed) && !disabled;
+        final focused = states.contains(WidgetState.focused) && !disabled;
+        // 页面已有的危险/状态底色继续保留，不覆盖其业务语义。
+        final button = context.widget as ButtonStyleButton;
+        final background =
+            button.style?.backgroundColor?.resolve(states) ?? fill;
+        return Padding(
+          padding: const EdgeInsets.only(bottom: 3),
+          child: AnimatedContainer(
+            duration: MediaQuery.disableAnimationsOf(context)
+                ? Duration.zero
+                : const Duration(milliseconds: 90),
+            curve: Curves.easeOut,
+            transform: pressed ? Matrix4.translationValues(0, 3, 0) : null,
+            decoration: BoxDecoration(
+              color: disabled ? background.withValues(alpha: .4) : background,
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(
+                color: disabled
+                    ? colors.ink.withValues(alpha: .6)
+                    : focused
+                    ? colors.focus
+                    : colors.ink,
+                width: focused ? AppStroke.strong : 1.5,
+              ),
+              boxShadow: pressed
+                  ? const []
+                  : [
+                      BoxShadow(
+                        color: disabled
+                            ? colors.ink.withValues(alpha: .22)
+                            : colors.ink,
+                        offset: Offset(0, disabled ? 2 : 3),
+                        blurRadius: 0,
+                      ),
+                    ],
+            ),
+            child: child,
+          ),
+        );
+      },
     );
   }
 }

@@ -37,7 +37,7 @@ class PaperButtonController extends ChangeNotifier {
   }
 }
 
-/// 文字动作按钮 —— 一律胶囊外形，圆角半径为按钮高度的一半。
+/// 文字动作按钮 —— 随主题使用胶囊或共享紧凑卡通外观。
 ///
 /// 状态契约（`standard--frontend-visual-style` 组件状态）：
 /// - 按下 → 即时视觉反馈；
@@ -78,7 +78,7 @@ class PaperButton extends StatefulWidget {
 
   final PaperButtonVariant variant;
 
-  /// 紧凑卡通外观；默认保持既有胶囊按钮。
+  /// 在办公主题中显式启用紧凑卡通外观；卡通主题自动启用。
   ///
   /// 只改变视觉参数，不改变异步、键盘、焦点、语义或长按合同。
   final bool cartoon;
@@ -180,7 +180,7 @@ class PaperButtonState extends State<PaperButton> {
     final AppColors colors = AppTheme.colors(context);
     final CheerfulSkin? skin = CheerfulSkin.maybeOf(context);
     final AppTextStyles text = AppTheme.text(context);
-    final bool cartoon = widget.cartoon;
+    final bool cartoon = widget.cartoon || skin != null;
     final bool disabled = widget.onPressed == null;
     final bool busy = _controller.busy;
 
