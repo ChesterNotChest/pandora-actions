@@ -5,6 +5,8 @@
 library;
 
 import 'dart:async';
+import 'package:go_router/go_router.dart';
+import '../navigation/field_routes.dart';
 
 import 'package:flutter/material.dart';
 
@@ -42,10 +44,14 @@ class FieldHomePage extends StatefulWidget {
     this.pendingReviewProbe,
     this.notificationRepository,
     this.holidayCalendarStore,
+    this.onOpenProfile,
   });
 
   /// 顶部公司摘要读取端口。
   final FieldHomeRepository? repository;
+
+  /// 首页头像与本人 ID 的身份入口；省略时切换到现有「我的」栏根。
+  final VoidCallback? onOpenProfile;
 
   /// 每日事项读取端口；省略时读取页面依赖，未连接则显式失败。
   final DailyPlansRepository? dailyPlansRepository;
@@ -263,6 +269,9 @@ class _FieldHomePageState extends State<FieldHomePage> {
                 user: dependencies.user,
                 clock: _homeClock,
                 businessTime: businessTime,
+                onOpenProfile:
+                    widget.onOpenProfile ??
+                    () => context.go(FieldRoutes.profile),
                 avatarRepository: dependencies.avatarRepository,
                 isVisible: visible,
                 trailing: KeyedSubtree(

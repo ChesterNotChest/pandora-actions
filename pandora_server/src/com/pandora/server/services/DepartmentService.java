@@ -16,11 +16,15 @@ import com.pandora.server.services.shared.BusinessException;
 import com.pandora.server.requests.*;
 import com.pandora.server.schema.*;
 import com.pandora.server.services.RolePermissionModule.PermissionEvaluator.*;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.data.domain.PageRequest;
 import java.util.*;
 import com.pandora.server.services.UserDepartmentModule.OrganizationPersonnelOperations;
+import com.pandora.server.services.TaskModule.TaskOrganizationFacts;
+import com.pandora.server.services.RolePermissionModule.OrganizationHierarchy;
+import java.util.stream.Collectors;
 
 @Service
 public class DepartmentService {
@@ -31,18 +35,75 @@ public class DepartmentService {
     private final OrganizationPersonnelOperations personnel;
     private final OrganizationCommandPermission commandPermission;
     private final AdminAuditRecorder audit;
+    private final TaskOrganizationFacts facts;
 
+    @Autowired
+    public DepartmentService(DepartmentRepository departments, UserFacts users, PermissionService permissions,
+            CurrentOperatorProvider current, OrganizationPersonnelOperations personnel,
+            OrganizationCommandPermission commandPermission, AdminAuditRecorder audit,
+            TaskOrganizationFacts facts) {
+        this.departments=departments; this.users=users; this.permissions=permissions;
+        this.current=current; this.personnel=personnel; this.commandPermission=commandPermission;this.audit=audit;
+        this.facts=facts;
+    }
+
+    /** 兼容只构造不读取集合的既有测试装配；集合读取缺少事实时明确失败。 */
     public DepartmentService(DepartmentRepository departments, UserFacts users, PermissionService permissions,
             CurrentOperatorProvider current, OrganizationPersonnelOperations personnel,
             OrganizationCommandPermission commandPermission, AdminAuditRecorder audit) {
-        this.departments=departments; this.users=users; this.permissions=permissions;
-        this.current=current; this.personnel=personnel; this.commandPermission=commandPermission;this.audit=audit;
+        this(departments, users, permissions, current, personnel, commandPermission, audit, null);
     }
     @Transactional(readOnly=true)
-    public PageResult<DepartmentSummary> readDepartments(String name, Integer page, Integer size) {
-        view(); var request=PageRequest.of(page(page),size(size));
-        var result=departments.findSummaries(RecordStatus.ENABLED,name==null?"":name.trim(),request);
-        return PageResult.of(result.getContent(),request.getPageNumber(),request.getPageSize(),result.getTotalElements());
+    public PageResult<DepartmentListSummary> readDepartments(String name, Integer page, Integer size) {
+        UserFact actor = current.currentOperator();
+        permissions.require(actor, PermissionOperation.view, PermissionResource.dept, noFacts());
+        var request = PageRequest.of(page(page), size(size));
+        var result = departments.findSummaries(RecordStatus.ENABLED, name == null ? "" : name.trim(), request);
+        var items = withRestrictedBusiness(result.getContent(), actor);
+        return PageResult.of(items, request.getPageNumber(), request.getPageSize(), result.getTotalElements());
+    }
+
+    /**
+     * 用一次有界快照批量计算本页部门的 restrictedBusiness；空页不取快照。
+     *
+     * <p>可见成员口径与 {@code /api/users?departmentId=} 的部门成员列表一致：
+     * 在职、非管理员/创始人、departmentId 非空。
+     */
+    private List<DepartmentListSummary> withRestrictedBusiness(List<DepartmentSummary> page, UserFact actor) {
+        if (page.isEmpty()) {
+            return List.of();
+        }
+        if (facts == null) {
+            throw new IllegalStateException("部门集合提示需要组织事实快照");
+        }
+        var snapshot = facts.snapshot();
+        var tree = OrganizationHierarchy.fromSnapshot(snapshot);
+        PermissionCriterion journal = permissions.criterion(actor.role(), PermissionOperation.view,
+                PermissionResource.jrnl);
+        Map<Integer, List<TaskOrganizationFacts.Person>> byDepartment = snapshot.people().stream()
+                .filter(person -> person.active() && person.departmentId() != null
+                        && person.role() != Role.ADMIN && person.role() != Role.FOUNDER)
+                .collect(Collectors.groupingBy(TaskOrganizationFacts.Person::departmentId));
+        return page.stream()
+                .map(summary -> new DepartmentListSummary(summary.deptId(), summary.deptName(),
+                        summary.leaderId(),
+                        byDepartment.getOrDefault(summary.deptId(), List.of()).stream()
+                                .anyMatch(person -> !canViewBusiness(actor, person, tree, journal))))
+                .toList();
+    }
+
+    /** 与人员级任务/日志查看同一语义的纯内存判定，不发数据库查询。 */
+    private static boolean canViewBusiness(UserFact actor, TaskOrganizationFacts.Person member,
+                                           OrganizationHierarchy tree, PermissionCriterion journal) {
+        boolean taskVisible = member.id() == actor.id()
+                ? member.active()
+                : tree.personAnchorHit(member.id(), actor.id());
+        boolean journalVisible = PermissionEvaluator.allows(actor, journal,
+                PermissionEvaluator.ResourceFacts.ownedBy(
+                        new UserFact(member.id(), member.role())),
+                // allows 的顺序是 (viewerId, anchorId)，personAnchorHit 是 (anchorId, viewerId)。
+                (viewerId, anchorId) -> tree.personAnchorHit(anchorId, viewerId));
+        return taskVisible && journalVisible;
     }
     @Transactional(readOnly=true)
     public CountResult countDepartments() { view(); return new CountResult(departments.countByStatus(RecordStatus.ENABLED)); }
