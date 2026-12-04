@@ -1,0 +1,205 @@
+# Test Plan
+
+<!-- Mapping only. New tests are planned and remain unchecked until created and their assertions are reviewed. -->
+
+## standard--conditional-read
+
+### Requirement: 服务端只在完整授权表示上判定条件读取
+
+#### Scenario: 鉴权失败不返回 304
+
+- Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/NotificationTest/NotificationApiMysqlTest.java::authenticationMembershipAndNotFoundAreDistinct
+  - [X] pandora_actions/test/core/api/backend_api_test.dart::普通 403 仍是 forbidden，不触发会话清理
+  - [ ] pandora_server/src/com/pandora/server/tests/shared/ConditionalGetFilterTest.java::认证失败不生成ETag不返回304
+- Assertion scope: 现有服务端用例断言列表未认证为 401、无权详情/标读为 403、不存在为 404；现有客户端用例断言普通 403 映射 forbidden 且不触发会话清理。拟建过滤器用例断言携带 `If-None-Match` 时仍为 401/403、响应无 ETag、状态不是 304，错误正文与未带条件头一致。
+- Coverage note: 现有用例只锁定既有认证/权限状态，不覆盖 ETag 和 304；新增过滤器用例尚未创建。
+
+#### Scenario: 未变化返回 304 且无正文
+
+- Test/check:
+  - [ ] pandora_server/src/com/pandora/server/tests/shared/ConditionalGetFilterTest.java::同表示条件请求返回304且无正文
+  - [ ] pandora_server/src/com/pandora/server/tests/NotificationTest/NotificationConditionalGetMysqlTest.java::通知列表未变返回304
+  - [ ] pandora_server/src/com/pandora/server/tests/TaskTest/TaskConditionalGetMysqlTest.java::任务页未变返回304
+- Assertion scope: 首次 200 返回完整 JSON、`ETag`、`Cache-Control: private, no-cache`；同一账号/查询/分页携带该 ETag 再请求返回 304、相同 ETag、无正文、无正文 Content-Length；列表与 total 未改变。
+
+#### Scenario: 影响完整授权表示的变化返回 200
+
+- Test/check:
+  - [ ] pandora_server/src/com/pandora/server/tests/NotificationTest/NotificationConditionalGetMysqlTest.java::读态删除失权归档变化返回200新ETag
+  - [ ] pandora_server/src/com/pandora/server/tests/TaskTest/TaskConditionalGetMysqlTest.java::权限与total排序变化返回200新ETag
+  - [ ] pandora_server/src/com/pandora/server/tests/shared/ConditionalGetFilterTest.java::旧ETag在正文变化后不返回304
+- Assertion scope: 同一账号下修改 `readAt`、个人删除、收件失权、任务归档/权限、`total` 或排序，且这些变化改变完整授权响应的字段、集合、计数或操作资格时，旧 ETag 请求返回 200 与完整新正文、新 ETag；不返回 304、不返回旧 total/顺序。
+
+#### Scenario: 无关变化但完整表示相同可 304
+
+- Test/check:
+  - [ ] pandora_server/src/com/pandora/server/tests/shared/ConditionalGetFilterTest.java::无关变化相同表示仍304
+  - [ ] pandora_server/src/com/pandora/server/tests/NotificationTest/NotificationConditionalGetMysqlTest.java::无关字段变化仍304
+- Assertion scope: 数据库或其他事实变化但完整授权响应的字段、集合、计数、顺序与操作资格完全不变时，携带同一 ETag 返回 304 与相同 ETag；不因无关变化强制 200，也不新增 `maxUpdated` 比较。
+
+#### Scenario: 不同查询或分页缓存键隔离
+
+- Test/check:
+  - [ ] pandora_server/src/com/pandora/server/tests/shared/ConditionalGetFilterTest.java::相同正文允许相同ETag
+  - [ ] pandora_server/src/com/pandora/server/tests/shared/ConditionalGetFilterTest.java::不同表示不误用跨查询ETag
+  - [ ] pandora_actions/test/core/api/conditional_read_cache_test.dart::查询分页键隔离
+- Assertion scope: 不同查询/分页分别计算完整表示；若正文完全相同，允许相同 ETag，不制造“查询不同必须哈希不同”的伪断言；若表示不同，用旧查询的 ETag 请求不得返回 304；客户端缓存键仍按查询/分页隔离，不跨键复用数据。
+
+### Requirement: 客户端只在实际轮询且有缓存时发送条件请求
+
+#### Scenario: 无缓存发送普通 GET
+
+- Test/check:
+  - [ ] pandora_actions/test/core/api/backend_api_conditional_test.dart::无缓存不发If-None-Match
+  - [ ] pandora_actions/test/field/calendar/calendar_conditional_polling_test.dart::首次轮询为普通GET
+  - [ ] pandora_actions/test/api_field/backend_api_field_api_test.dart::invokeFull与invokeConditional同源透传
+  - [ ] pandora_actions/test/api_field/calendar_api_test.dart::条件轮询经FieldApi桥接
+  - [ ] flutter analyze
+- Assertion scope: 无缓存时请求头不含 `If-None-Match`；`BackendApiFieldApi` 把 `invokeFull`/`invokeConditional` 原样委托给同一 `BackendApi`，仓储只依赖 `FieldApi`、无下转型/第二 HTTP；`flutter analyze` 覆盖全部 `implements FieldApi` 测试替身的签名适配。
+
+#### Scenario: 304 复用缓存且不更新界面
+
+- Test/check:
+  - [ ] pandora_actions/test/core/api/backend_api_conditional_test.dart::304复用缓存不解析空正文
+  - [ ] pandora_actions/test/core/api/conditional_read_cache_test.dart::304命中缓存保留数据与ETag
+  - [ ] pandora_actions/test/field/calendar/calendar_conditional_polling_test.dart::304保留任务滚动与选择
+  - [ ] pandora_actions/test/api_field/notification_api_repository_test.dart::conditional分页经FieldApi桥接
+- Assertion scope: 304 不抛错、不返回空集合；返回缓存中的相同数据；月视图任务、滚动位置、选择状态不变，不显示加载/刷新提示。
+
+#### Scenario: 200 完整替换而非合并
+
+- Test/check:
+  - [ ] pandora_actions/test/core/api/backend_api_conditional_test.dart::200完整替换不合并旧items
+  - [ ] pandora_actions/test/field/calendar/calendar_conditional_polling_test.dart::200替换完整月份与分页
+- Assertion scope: 200 后缓存与界面只保留新响应的 items、total、last 和顺序；旧条目、旧 total、旧 ETag 不残留；同 key 只保留最新 entry。
+
+#### Scenario: 304 且当前 token 的缓存条目丢失
+
+- Test/check:
+  - [ ] pandora_actions/test/core/api/backend_api_conditional_test.dart::304无缓存重试普通GET
+  - [ ] pandora_actions/test/core/api/backend_api_conditional_test.dart::重复304按响应损坏失败不登出
+- Assertion scope: 当前代次下首次 304 无缓存时移除 key 并以不带 `If-None-Match` 的普通 GET 重试一次；重试 200 正常返回并建缓存；重试仍 304 时抛 malformedResponse，不登出、不返回空集合；token 已过期时不重试，由代次用例覆盖。
+
+#### Scenario: 主动完整读取播种缓存且旧 304 不回放
+
+- Test/check:
+  - [ ] pandora_actions/test/core/api/backend_api_conditional_test.dart::主动完整读取播种同一查询缓存
+  - [ ] pandora_actions/test/core/api/conditional_read_cache_test.dart::旧token304不覆盖新完整读取
+  - [ ] pandora_actions/test/field/calendar/calendar_active_refresh_test.dart::主动刷新后下一次304复用新数据
+  - [ ] pandora_actions/test/field/calendar/calendar_conditional_polling_test.dart::迟到304不覆盖主动刷新
+- Assertion scope: 主动完整 GET 不带 `If-None-Match`，但 200 后把同一查询的 ETag/数据写入缓存；下一次轮询携带新 ETag 并 304 复用新数据；旧轮询在主动完整读取之后返回的 304 被缓存代次拒绝，不把界面/缓存回退。
+
+### Requirement: 条件缓存按账号会话隔离且失败不伪装
+
+#### Scenario: 换账号或换会话不复用旧缓存
+
+- Test/check:
+  - [ ] pandora_actions/test/core/api/conditional_read_cache_test.dart::账号会话键隔离
+  - [ ] pandora_actions/test/core/api/conditional_read_cache_test.dart::退出清空后旧ETag不发送
+- Assertion scope: 不同 authorization/会话的相同查询 key 不同；退出后缓存清空；新会话首次请求不带旧 ETag，旧数据不出现在新账号结果中。
+
+#### Scenario: 401 停止并清空，403 只停止
+
+- Test/check:
+  - [X] pandora_actions/test/core/api/backend_api_test.dart::Chopper 把 JSON 放在 error/bodyString：仍解码稳定 code/message
+  - [X] pandora_actions/test/core/api/backend_api_test.dart::普通 403 仍是 forbidden，不触发会话清理
+  - [ ] pandora_actions/test/core/api/backend_api_conditional_test.dart::401清空缓存并触发会话失效
+  - [ ] pandora_actions/test/core/api/backend_api_conditional_test.dart::403清空缓存但保留会话
+- Assertion scope: 现有用例断言 401 映射 unauthorized、普通 403 映射 forbidden 且不触发会话清理；拟建条件用例断言两种失败都清空缓存并让调用方停止轮询，401 走既有会话失效，403 不清会话。
+- Coverage note: 现有用例不覆盖条件缓存清理和轮询停止，相关部分待新增用例。
+
+#### Scenario: TLS 或网络失败不登出
+
+- Test/check:
+  - [ ] pandora_actions/test/core/api/backend_api_conditional_test.dart::TLS失败不清会话不清缓存
+  - [ ] pandora_actions/test/core/api/backend_api_conditional_test.dart::超时不当作304不回放旧数据
+  - [ ] pandora_actions/test/field/calendar/calendar_conditional_polling_test.dart::TLS失败保留任务与滚动位置
+- Assertion scope: TLS/连接/超时映射既有失败类别，不清会话、不清有效缓存；不把失败当 304，不返回旧数据冒充新结果；月视图保留已有任务与滚动位置。
+
+#### Scenario: 退出或换号拒绝迟到响应
+
+- Test/check:
+  - [ ] pandora_actions/test/core/api/conditional_read_cache_test.dart::迟到响应不写新会话
+  - [ ] pandora_actions/test/field/calendar/calendar_conditional_polling_test.dart::换号后迟到304不更新新账号
+- Assertion scope: 退出/换号后清除缓存并递增会话代次；在途 200/304 不写入新缓存、不更新新账号界面、不发布通知。
+
+#### Scenario: 缓存读写复核会话与查询代次
+
+- Test/check:
+  - [ ] pandora_actions/test/core/api/conditional_read_cache_test.dart::过期token读写均被拒绝
+  - [ ] pandora_actions/test/core/api/conditional_read_cache_test.dart::过期token304直接丢弃不重试
+  - [ ] pandora_actions/test/core/api/conditional_read_cache_test.dart::主动完整读取后旧轮询304被拒
+  - [ ] pandora_actions/test/core/api/backend_api_conditional_test.dart::旧代次200不覆盖新缓存
+- Assertion scope: `beginRequest` 捕获的会话/查询代次在缓存 `read`/`write` 时复核；主动完整读取或换会话后旧 token 的 200/304 均不能读回或写入；过期 token 的 304 直接丢弃且不重试，不能只在 UI 层忽略。
+
+## frontend--field-calendar
+
+### Requirement: 月视图 15 秒轮询使用条件读取
+
+#### Scenario: 定时轮询 304 保持现有内容
+
+- Test/check:
+  - [ ] pandora_actions/test/field/calendar/calendar_conditional_polling_test.dart::15秒条件请求304保持任务滚动与选择
+  - [ ] pandora_actions/test/field/calendar/calendar_conditional_polling_test.dart::304不显示加载或刷新提示
+- Assertion scope: 15 秒后发出带 `If-None-Match` 的请求并返回 304；任务、滚动位置、选择状态不变；无加载/刷新浮层、无空态、无错误提示。
+
+#### Scenario: 定时轮询 200 替换完整范围
+
+- Test/check:
+  - [ ] pandora_actions/test/field/calendar/calendar_conditional_polling_test.dart::200替换完整月份与分页
+- Assertion scope: 200 后用新 items/total/last 替换对应月份/分页；旧任务不残留、不拼接旧 total；滚动位置不变。
+
+#### Scenario: 进入返回与主动刷新仍为普通 GET
+
+- Test/check:
+  - [ ] pandora_actions/test/field/calendar/calendar_active_refresh_test.dart::进入返回不发If-None-Match
+  - [ ] pandora_actions/test/field/calendar/calendar_active_refresh_test.dart::下拉刷新与重试发普通GET
+- Assertion scope: 进入/返回月视图、下拉刷新、数据区重试均不带 `If-None-Match`，走完整 GET 并更新界面与缓存；不被条件读取逻辑跳过。
+
+#### Scenario: 主动完整读取播种缓存且旧 304 不回放
+
+- Test/check:
+  - [ ] pandora_actions/test/field/calendar/calendar_active_refresh_test.dart::主动刷新播种缓存
+  - [ ] pandora_actions/test/field/calendar/calendar_conditional_polling_test.dart::旧轮询304不回放覆盖主动刷新
+- Assertion scope: 主动完整读取不带条件头，200 后播种同一查询缓存；旧轮询 304 迟到时按代次丢弃；下一次定时轮询 304 复用主动刷新后的数据与 ETag。
+
+#### Scenario: 同一查询主动刷新不被轮询合并吞掉
+
+- Test/check:
+  - [ ] pandora_actions/test/field/calendar/calendar_conditional_polling_test.dart::轮询在途主动刷新仍发起完整GET
+  - [ ] pandora_actions/test/field/calendar/calendar_conditional_polling_test.dart::主动刷新不被轮询合并吞掉
+- Assertion scope: 同一 key 的 conditionalPoll 在途时，`LoadCoordinator` 不得直接返回旧 inFlight 吞掉 fullRefresh；旧轮询 epoch 作废，新的完整 GET 发出且不带 `If-None-Match`。
+
+#### Scenario: 全部 304 与混合 200/304 分页
+
+- Test/check:
+  - [ ] pandora_actions/test/core/ui/load_coordinator_test.dart::LoadNoChange保留原data与ready相位
+  - [ ] pandora_actions/test/field/calendar/calendar_conditional_polling_test.dart::全部304保留原范围且无loading刷新
+  - [ ] pandora_actions/test/field/calendar/calendar_conditional_polling_test.dart::混合200304组成完整范围
+- Assertion scope: 全部页 304 时 `LoadCoordinator` 收到 `LoadNoChange`，不写 `entry.data`、保留原范围对象身份与 `ready` 相位、清 inFlight 且不通知重建；页面不出现 loading/refreshing，任务/滚动/选择不变；混合时 304 页用缓存、200 页新数据组成完整范围，304 页不重新请求、不丢失，200 页替换其数据，不把单页 ETag 当整月。
+
+#### Scenario: 401 或 403 停止定时器
+
+- Test/check:
+  - [ ] pandora_actions/test/field/calendar/calendar_conditional_polling_test.dart::401403经CalendarFailure停止计时
+  - [ ] pandora_actions/test/field/calendar/calendar_conditional_polling_test.dart::401停止计时并清缓存
+  - [ ] pandora_actions/test/field/calendar/calendar_conditional_polling_test.dart::403停止计时保持登录
+- Assertion scope: 401/403 经 `CalendarFailure(kind: denied)` 传到控制器，`pollingStopped` 置位并通知页面取消 15 秒计时；401 触发既有会话失效，403 保持登录；缓存清空，重新读取不使用旧 ETag。
+
+#### Scenario: TLS 或网络失败保留内容
+
+- Test/check:
+  - [ ] pandora_actions/test/field/calendar/calendar_conditional_polling_test.dart::TLS超时保留内容与会话
+- Assertion scope: TLS/超时失败保留任务与滚动位置，不弹额外提示、不登出；不把失败当 304/空数据；后续主动或定时刷新可恢复。
+
+#### Scenario: 计时与停启规则不变
+
+- Test/check:
+  - [X] pandora_actions/test/field/calendar/calendar_month_polling_test.dart::月视图可见时每 15 秒静默刷新一次
+  - [X] pandora_actions/test/field/calendar/calendar_month_polling_test.dart::切到周视图后停止轮询
+  - [X] pandora_actions/test/field/calendar/calendar_month_polling_test.dart::页面不可见时不启动轮询
+  - [X] pandora_actions/test/field/calendar/calendar_month_polling_test.dart::被详情遮挡时切后台再恢复，不重启月视图轮询
+  - [X] pandora_actions/test/field/calendar/calendar_month_polling_test.dart::应用在后台时首次构建不发起读取
+- Assertion scope: 既有用例断言月视图可见时 15 秒触发一次仓库读取、切周视图/不可见/后台/被详情遮挡时停止计时、恢复月视图后重新计时；不涉及 HTTP 头或缓存。
+- Coverage note: 这些是计时与可见性回归；条件请求头、304/200、缓存代次和主动刷新竞态由本变更拟建日历/客户端用例覆盖。

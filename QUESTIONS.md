@@ -20,4 +20,5 @@
 | 人员工作区（redesign-admin-personnel-workspace） | 0 |
 | 客户 App（feat/add-customer-b-app） | 0 |
 | 员工合同 Web 右栏（add-employee-contract-b-web） | 0 |
+| 客户对接、导入与后台通知计划（plan/customer-liaison-import-and-notifications） | 0 |
 | 合计 | 0 |

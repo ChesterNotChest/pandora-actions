@@ -1,0 +1,233 @@
+# Design
+
+## Context
+
+当前员工端唯一真实的周期网络读取是 `field_calendar_page.dart` 的月视图 15 秒 `Timer.periodic`，它调用 `CalendarController.refresh()`，最终由 `CalendarApiRepository.readTasks()` 对 `GET /api/tasks` 做多页读取。进入/返回、下拉刷新和重试也复用同一 `refresh()`，因此不能把 `refresh()` 整体改成条件请求。通知铃铛 `NotificationBell` 只在可见性、恢复前台和返回时刷新，不是轮询；新增的后台通知轮询（另一变更）也必须复用本设计，而不是另建 HTTP 栈。
+
+服务端现有 JSON 接口没有 ETag；只有头像和 `AdminWebConfig` 的静态资源使用条件请求。`BackendApi` 通过生成的 Chopper 客户端调用端点，`invoke()` 会解包 `ApiResponse.data`，并区分 401（触发会话失效）与 403（不清会话）；网络/TLS/超时只映射失败。Flutter 3.47.5 的 targetSdk 为 36，但本变更的客户端条件读取不依赖 Android 专有 API，只限制在员工端原生 APP 的实际轮询路径。Web 继续使用普通 GET。
+
+本设计不改数据库表/列、通知收件关系、任务权限事实或推送模型；服务端只在既有完整响应之上增加表示校验。**本方案主要节省响应正文传输和客户端解析；服务端仍会执行原查询与完整序列化，后置哈希不会减少这些成本。**
+
+## Goals / Non-Goals
+
+**Goals:**
+
+- 服务端对 `GET /api/tasks` 与 `GET /api/notifications` 在鉴权、权限、过滤、排序、`total`、分页完成后返回强 ETag；相同表示的条件请求返回 304 无正文。
+- 客户端缓存按账号/会话/端点/查询/分页隔离；只有实际轮询且有缓存时发送 `If-None-Match`，304 复用缓存，200 完整替换。
+- 月视图 15 秒定时器使用条件读取；进入/返回、下拉刷新、重试、首次读取仍为普通 GET，但完整读取必须用同代次更新同一查询缓存，防止旧 304 回放。
+- 同一查询的定时轮询与主动刷新同时发生时，保留主动刷新意图，不因合并吞掉完整读取。
+- 后台通知轮询复用同一 `BackendApi`、TLS 信任、条件缓存与 401/403 语义；身份刷新所有权不由本变更决定。
+- 无数据库派生字段、无 `maxUpdated`、无 FCM/WebSocket/投递表、无历史补投。
+
+**Non-Goals:**
+
+- 不给所有 GET 自动加 ETag，不改变普通读取的请求/响应形状。
+- 不把 304 当空成功，不跨账号/查询/分页复用缓存，不用客户端缓存替代服务端权限判断。
+- 不实现后台 Android 前台服务、通知权限或系统通知内容；后台会话刷新与跨 isolate 身份所有权交由 `add-android-background-notifications` 的最终设计明确。
+- 不解决 HTTP 共享代理缓存、CDN、离线持久缓存或跨进程缓存。
+
+## Decisions
+
+### D1：服务端用响应后置过滤器计算完整表示 ETag
+
+新增 `pandora_server/src/com/pandora/server/controller/ConditionalGetFilter.java`，实现 `OncePerRequestFilter` 并注册为 Spring Bean。它只处理：
+
+- 方法为 `GET`；
+- 路径精确为 `/api/tasks` 或 `/api/notifications`（不含 `/api/notifications/unread-count`，该端点不是轮询路径）；
+- 控制器返回状态为 2xx。
+
+过滤器用 `ContentCachingResponseWrapper` 包住响应，在 `chain.doFilter` 返回后读取**完整响应正文**，按 UTF-8 字节计算 SHA-256，生成带引号的强 ETag `"<hex>"`。ETag 输入已经是鉴权、权限、事件细筛、有效收件关系、排序、`total` 与分页后的最终 JSON，因此覆盖权限、离职、归档、个人删除、`readAt`、`total` 和顺序；不读取或新增 `maxUpdated`/数据库派生字段。**只有变化改变完整授权表示的字段、集合、计数、顺序或操作资格时才产生新 ETag/200；无关数据库事实变化但完整表示完全相同，仍按相同 ETag 返回 304。两个不同查询如果恰好返回完全相同正文，允许相同 ETag；客户端仍按查询/分页键隔离，不把“查询不同”强制成“哈希不同”。**
+
+200 响应设置：
+
+```text
+ETag: "<sha256>"
+Cache-Control: private, no-cache
+Vary: Authorization
+```
+
+若请求的 `If-None-Match` 与当前 ETag 匹配（支持 `*`、`W/` 弱前缀和逗号列表，按弱比较），设置 304、保留相同 ETag 与 Cache-Control，**不写正文**、不设置正文 Content-Length；否则把缓存正文写回 200。401/403/5xx 不生成 ETag、不返回 304，原错误正文和状态不变。
+
+输入边界：空/纯空白 `If-None-Match` 视为未提供；超过 8 KiB 的头不解析、按普通 GET 处理；非法 token 不匹配；`*` 仅在当前 2xx 表示存在时匹配。过滤器不解析查询参数、不打开事务、不访问数据库；控制器/服务的既有只读事务边界不变，ETag 计算发生在响应提交前，不产生写入。
+
+契约改动：`TaskController.list` 与 `NotificationController.page` 增加 `@RequestHeader(value = "If-None-Match", required = false) String ifNoneMatch`（仅用于 OpenAPI 文档，过滤器直接读请求头），并加 304 响应注解。重新导出 `openapi.json` 与生成客户端，使 `apiTasksGet`、`apiNotificationsGet` 接受可选 `ifNoneMatch`。不手写端点。
+
+### D2：客户端用会话/查询代次缓存 + 内嵌 304 转换器
+
+只新增 `pandora_actions/lib/core/api/conditional_read_cache.dart`，把很小的 304 转换器作为 `BackendApi` 内的私有类放在既有 `backend_api.dart`，不单独拆转换器文件。
+
+缓存结构：
+
+- `ConditionalCacheEntry(etag, data)`，`data` 为已解包的普通 JSON（Map/List），不是 generated DTO。
+- key = `authorization` 的 SHA-256 + 调用方传入的逻辑键（端点 + 规范化查询 + page/size + 人员范围）。`BackendApi` 每个会话一个缓存实例，`close()` 清空；上限 64 条，LRU 淘汰。
+- 缓存不设“过期即当作新数据”的 TTL；304 才能复用，网络失败绝不回放旧数据。
+- 缓存自身维护 `_sessionGeneration` 和每个 key 的 `_requestEpoch`。每次 `beginRequest(key)` 递增该 key 的 epoch，并捕获当前会话代次，返回 `ConditionalReadToken`；`read(key, token)` 与 `write(key, token, etag, data)` 都必须在缓存内部复核 token 仍是当前代次，否则返回无/拒绝写入。**代次复核不能只在 UI 或控制器层做。**
+- `clear()` 递增会话代次并清空；`close()` 同。旧 token 的迟到 200/304 因此无法读回或写入新会话。
+
+`BackendApi` 新增两个入口：
+
+```dart
+Future<ConditionalReadResult> invokeConditional({
+  required String cacheKey,
+  required Future<chopper.Response<dynamic>> Function(
+    Openapi client,
+    String? authorization,
+    String? ifNoneMatch,
+  ) request,
+});
+
+Future<dynamic> invokeFull({
+  required String cacheKey,
+  required Future<chopper.Response<dynamic>> Function(
+    Openapi client,
+    String? authorization,
+  ) request,
+});
+```
+
+`invokeFull` 用于首次读取和主动刷新：`beginRequest` 后执行**不带 `If-None-Match`** 的普通 GET；200 时用同一 token 写入同一查询缓存，网络失败不写；这保证下一次轮询能安全复用最新完整响应。`invokeConditional` 用于定时轮询：`beginRequest` 后读取当前缓存，有 entry 才发 `If-None-Match`；304 时只在 token 仍当前时返回 `notModified=true` + 缓存数据；200 时只在 token 仍当前时替换缓存；token 已过期则丢弃响应（由调用方按取消/作废处理）。401/403 清空缓存后按既有 `_failure` 规则抛出；超时/TLS/连接失败保留缓存与登录。
+
+`304` 且 token 仍当前但无 entry 时，丢弃该 304 并重试一次 `invokeFull`；仍 304 抛 `AppFailure.malformedResponse`，不清会话。token 已不当前（主动完整读取或换会话已开始）时按取消丢弃，**不得重试**，避免旧轮询在主动刷新之后又写回旧数据。其他调用方的普通 `invoke()` 不读写条件缓存；只有日历适配器显式使用 `invokeFull`/`invokeConditional`。
+
+### D3：月视图条件读取、NotModified 标记与静默轮询协调
+
+**端口与调用方编译更新清单：**
+
+- `FieldCalendarRepository.readTasks(CalendarQuery query, {bool conditional = false})`（真实类型名保持 `FieldCalendarRepository`）。
+- 实现：`CalendarApiRepository`、`UnavailableCalendarRepository`，以及所有测试替身：`test/field/calendar/calendar_inflight_cancel_test.dart::_GatedPagingRepository`（直接实现）、`test/field/calendar/calendar_test_support.dart::FakeCalendarRepository`、`test/field/person_calendar/person_calendar_page_test.dart::_DeferredPersonCalendarRepository`（继承 Fake）、`test/field/calendar/calendar_continuous_scroll_acceptance_test.dart::_OverlappingRangeRepository`（继承 Fake）；全部需接受新可选参数。
+- 调用方：`CalendarController._readRange`（约 875 行）、`_runDayFirstPage`（约 938 行）、`_loadMoreDay`（约 970 行）全部更新；`CalendarTaskPage` 构造函数增加 `bool notModified = false`，相关测试 fixture 仍可编译，条件读取断言显式传 true。`CalendarRangeData` 保持为真实新范围的载体，不再用 `notModified` 伪装空范围。
+- `CalendarController.refresh({bool conditional = false})`；月层级定时路径进入 `_refreshContinuousMonths(conditional: true)`，日/周刷新、`ensureLoaded`、`retry`、进入/返回、下拉刷新保持 `false`。
+
+**单页与多页标记：**
+
+- `CalendarApiRepository._readTaskPage` 在 `conditional && !kIsWeb` 时调用 `api.invokeConditional`，缓存 key 为 `tasks:${rangeStart}:${rangeEnd}:${associatedUserId ?? 'self'}:${associatedOnly}:${page}:${size}`；否则调用 `api.invokeFull`（**同样缓存 key，但无条件头**），让主动/首次完整读取播种缓存。
+- `CalendarTaskPage` 增加 `bool notModified`：304 页为 true，200 页为 false。
+- `CalendarController._readRange` 逐页聚合：所有页均 304 时返回 `const LoadNoChange()`，**不构造新的 `CalendarRangeData`、不生成新 tasks 列表**；任一页 200 才用 304 页缓存和 200 页新数据组成完整 `CalendarRangeData`。末页变化与中间页变化同等对待，不用单页 ETag 代表整月。`_readRange`/`_rangeRequest` 按 `LoadRequest.load` 的 `Future<Object?>` 消费，实际只产生 `CalendarRangeData` 或 `const LoadNoChange()`，不新增第三个业务数据类。
+
+**静默轮询与主动刷新协调：**
+
+- `LoadRequest` 增加 `LoadReadIntent`（`conditionalPoll` / `fullRefresh`），默认 `fullRefresh` 保持既有调用方行为；`LoadCoordinator` 的 `_Entry` 记录在途 intent。
+- 定时轮询使用 `_coordinator.read`（不是 `refresh`）并传 `intent: conditionalPoll`，因此已有数据时不会进入 `refreshing` 相位，也不显示刷新指示；200/304 都只替换数据或保留数据。
+- 主动刷新使用 `_coordinator.refresh` 并传 `intent: fullRefresh`。同 key 已有一个 conditionalPoll 在途时，**不得直接返回该在途 Future 吞掉主动刷新**：协调器递增 epoch、使旧轮询响应 stale、清除旧 inFlight，再发起新的完整 GET。反之，已有 fullRefresh 在途时，conditionalPoll 可复用该完整读取，避免重复请求。
+- 全 304：`LoadCoordinator` 新增 `LoadNoChange` 标记；`CalendarController._readRange` 返回该标记，**不产生新的范围对象**。`LoadCoordinator._run` 收到 `data is LoadNoChange` 时，不执行 `entry.data = data`，保留原 `entry.data` 对象与 `ready` 相位，清 `inFlight`，返回 `LoadResult(notModified: true, data: 原对象)`，且不通知 key 重建；已有数据为空时按响应损坏失败。控制器收到 `notModified` 不 apply 任何范围，并清空本轮局部 pending（`_monthRefreshing`、队列/in-flight 标记）。`FieldCalendarPage._refreshVisibleMonth` 的 `_monthRefreshing` 在 `finally` 复位；全 304 不出现 loading/refreshing 或刷新提示。混合 200/304 才返回新 `CalendarRangeData` 并替换完整范围。
+- 401/403：`CalendarApiRepository._failure` 把 `FailureKind.unauthorized/forbidden` 映射为 `CalendarFailure.kind == denied`；`_refreshContinuousMonths` 收集每个 `LoadResult` 的 error，发现 denied 时设置 `CalendarController.pollingStopped=true` 并通知。`FieldCalendarPage._syncMonthRefreshTimer` 的 `shouldRefresh` 增加 `!_controller.pollingStopped`，立即取消计时；用户主动完整刷新成功后清除该标记并允许恢复计时。TLS/超时保留内容与计时。
+
+### D4：后台通知轮询复用同一条件读取
+
+`add-android-background-notifications` 的后台 Dart 入口只调用 `api.invokeConditional`，使用同一 `BackendApi` 实现、`createTransportClient()`/证书固定、缓存代次和 401/403 语义；后台 isolate 自己持有缓存实例，不跨 isolate 共享内存，但缓存键仍按账号会话隔离。**C 只规定复用既有认证传输、会话隔离与失败语义；后台是否刷新令牌、跨 isolate 身份所有权和最长运行策略由 B 的最终设计明确，C 不预先规定“不刷新、401 停止”。**
+
+### D5：失败与生命周期收束
+
+| 输入/事件 | 效果 | 约束 |
+| --- | --- | --- |
+| 条件请求 200 + ETag | 仅在 token 仍当前时替换该 key 缓存，返回完整数据 | 不与旧 items/total 合并；过期 token 丢弃 |
+| 主动/首次完整 200 | 不带 `If-None-Match`，用同代次 token 写入同一查询缓存并更新界面 | 旧条件轮询的迟到 304 不能覆盖 |
+| 304 + 同 ETag 缓存 | 仅在 token 仍当前时返回 `notModified=true` + 缓存数据；`LoadCoordinator` 收到 `LoadNoChange` 不写 `entry.data` | 不解析空正文；不清空 UI/不显示刷新提示；原 data 对象身份保留 |
+| 304 + 无缓存且 token 当前 | 丢弃并重试一次普通完整 GET | 仍 304 则 malformed，不登出 |
+| 304 + 过期 token | 丢弃且不重试 | 按取消/作废处理；不能靠重试绕过代次 |
+| 401 | 清空缓存、停止调用方轮询、既有会话失效 | 不把 401 当 304 |
+| 403 | 清空缓存、停止调用方轮询、保留会话 | 不触发登出 |
+| TLS/连接/超时 | 保留缓存与登录，失败上抛/退避 | 不回放旧数据，不伪造空结果 |
+| 退出/换号/`BackendApi.close()` | 递增会话代次并清空缓存；缓存自身拒绝旧 token 读写 | 新会话不能复用旧 entry，UI 拒绝之外还有缓存层复核 |
+| Web/非轮询 GET | 不发送 `If-None-Match` | 普通读取形状不变 |
+
+### D6：测试与可观测边界
+
+服务端用 MockMvc 直接断言状态、`ETag`、`Cache-Control`、304 无正文、401/403 无 ETag；MySQL 用例覆盖影响完整授权表示的权限、归档、离职、个人删除、`readAt`、`total`、排序变化，并覆盖无关事实变化但完整表示相同仍 304、不同查询恰好相同正文可相同 ETag。客户端用内存 `http.Client`/MockClient 断言请求头、缓存 key、代次读写、主动完整播种、304 重试、200 替换、401/403/网络分支；`LoadCoordinator` 断言 `LoadNoChange` 不写原 data、不改 ready 相位；月视图组件测试断言全 304 无 loading/refreshing、混合分页、主动刷新不被轮询合并吞掉、401/403 停止计时。不新增检查器、截图或独立证据索引。
+
+### D7：FieldApi 同源透传与测试替身适配
+
+真实类型断点：`CalendarApiRepository.api` 与 `NotificationApiRepository.api` 都是 `FieldApi`，不是 `BackendApi`；`FieldApi` 只有 `invoke`。不能把 `BackendApi.invokeFull/invokeConditional` 直接当作仓储可调用方法，也不能下转型或新建第二套 HTTP。
+
+在 `lib/field/api/field_api.dart` 给现有端口增加两个与共享层同义的方法（复用 `backend_api.dart` 的 `ConditionalReadResult`，不复制结果模型）：
+
+```dart
+Future<dynamic> invokeFull({
+  required String cacheKey,
+  required Future<Response<dynamic>> Function(Openapi client, String? authorization) request,
+});
+
+Future<ConditionalReadResult> invokeConditional({
+  required String cacheKey,
+  required Future<Response<dynamic>> Function(
+    Openapi client, String? authorization, String? ifNoneMatch) request,
+});
+```
+
+`BackendApiFieldApi` 同源透传：
+
+```dart
+@override
+Future<dynamic> invokeFull({
+  required String cacheKey,
+  required Future<Response<dynamic>> Function(
+    Openapi client, String? authorization) request,
+}) => _backend.invokeFull(cacheKey: cacheKey, request: request);
+
+@override
+Future<ConditionalReadResult> invokeConditional({
+  required String cacheKey,
+  required Future<Response<dynamic>> Function(
+    Openapi client, String? authorization, String? ifNoneMatch) request,
+}) => _backend.invokeConditional(cacheKey: cacheKey, request: request);
+```
+
+`CalendarApiRepository._readTaskPage` 与 `NotificationApiRepository.page` 只调用 `FieldApi.invokeFull/invokeConditional`；不出现 `BackendApi` 参数、下转型或额外 http 客户端。
+
+`implements FieldApi` 的全部实现/编译适配：
+
+- 生产：`lib/field/api/backend_api_field_api.dart::BackendApiFieldApi`，增加上述两个 override。
+- 测试替身：
+  - `test/field/calendar/calendar_week_overlap_markers_test.dart::_NoCallFieldApi`
+  - `test/api_field/pending_review_api_test.dart::_RawFieldApi`
+  - `test/api_field/notification_api_repository_test.dart::_SwitchApi`（`extends Fake`，需补签名）
+  - `test/field/people_entry_support.dart::NoCallFieldApi`
+  - `test/field/navigation/field_page_slots_api_injection_test.dart::_NoCallFieldApi`
+  - `test/field/navigation/field_session_isolation_test.dart::_NoCallFieldApi`
+  - `test/field/home/home_expanded_navigation_test.dart::_NoCallFieldApi`
+  - `test/field/navigation/notification_deep_link_test.dart::_NoCallFieldApi`
+  - `test/field/notifications/notification_comment_target_test.dart::_NoCallFieldApi`
+- 无网络替身新增两个方法直接 `throw StateError(...)`，与原 `invoke` 一致；`_SwitchApi` 至少补出合法签名并按其受控 completer 返回/抛错，不能返回静默 null。
+
+真实桥接断言（`test/api_field/backend_api_field_api_test.dart`）：通过 `BackendApiFieldApi` + 真实 `BackendApi`/MockClient 调用 `invokeFull`，断言请求不带 `If-None-Match`、结果来自同一 `BackendApi`；调用 `invokeConditional`，断言 `cacheKey` 与 `If-None-Match` 到达请求、304 复用/200 替换由共享层处理。仓储测试另断言 `CalendarApiRepository`/`NotificationApiRepository` 走 `FieldApi` 这两个方法，而非 `invoke` 或下转型。
+
+### Scenario 映射
+
+| Spec scenario | 设计落点 | 计划测试 |
+| --- | --- | --- |
+| 鉴权失败不返回 304 | D1 过滤器 2xx-only + 鉴权前置于控制器 | `ConditionalGetFilterTest::认证失败不生成ETag`、`NotificationConditionalGetMysqlTest::未认证与无权不返回304` |
+| 未变化 304 无正文 | D1 200 响应哈希 + 弱匹配 | `ConditionalGetFilterTest::同表示返回304无正文`、`TaskConditionalGetMysqlTest::任务页未变304` |
+| 影响完整授权表示的变化返回 200 | D1 完整正文哈希 | `NotificationConditionalGetMysqlTest::读态删除失权变化返回200`、`TaskConditionalGetMysqlTest::权限与分页变化返回200` |
+| 无关变化但完整表示相同可 304 | D1 只比较完整表示 | `ConditionalGetFilterTest::无关变化相同表示仍304`、`NotificationConditionalGetMysqlTest::无关字段变化仍304` |
+| 不同查询或分页缓存键隔离 | D1 正文哈希；D2 key 含查询/分页 | `ConditionalGetFilterTest::相同正文允许相同ETag`、`conditional_read_cache_test::查询分页键隔离` |
+| 无缓存普通 GET | D2 `invokeConditional` 无 entry | `backend_api_conditional_test::无缓存不发If-None-Match` |
+| 主动完整读取播种缓存 | D2 `invokeFull`、D3 主动刷新 | `backend_api_conditional_test::主动完整读取播种同一查询缓存`、`calendar_active_refresh_test::主动刷新播种缓存` |
+| 旧 304 不回放 | D2 缓存代次、D3 主动刷新竞态 | `conditional_read_cache_test::旧token304不覆盖新完整读取`、`calendar_conditional_polling_test::迟到304不覆盖主动刷新` |
+| 304 复用缓存 | D2 流程 2 | `backend_api_conditional_test::304复用缓存不解析正文` |
+| 200 完整替换 | D2 流程 4 | `backend_api_conditional_test::200替换整页` |
+| 304 无缓存重试 | D2 流程 3（仅当前 token） | `backend_api_conditional_test::304无缓存重试普通GET` |
+| 过期 token 304 不重试 | D2 缓存代次 | `conditional_read_cache_test::过期token304直接丢弃不重试` |
+| 换账号/会话不复用 | D2 会话代次 | `conditional_read_cache_test::账号会话隔离` |
+| 缓存读写复核代次 | D2 token 校验 | `conditional_read_cache_test::过期token读写均被拒绝` |
+| 401 停止清空/403 只停止 | D2 流程 5 | `backend_api_conditional_test::401清空并保持会话失效语义`、`403清空但不清会话` |
+| TLS/网络失败不登出 | D2 流程 6 | `backend_api_conditional_test::TLS与超时不清会话` |
+| 退出/换号拒绝迟到 | D2 会话代次 | `conditional_read_cache_test::迟到响应不写新会话` |
+| 月视图全 304 保持内容 | D3 LoadNoChange + 静默 read | `load_coordinator_test::LoadNoChange保留原data与ready相位`、`calendar_conditional_polling_test::全部304保留原范围且无loading刷新` |
+| 月视图 200 替换 | D3 每页替换 | `calendar_conditional_polling_test::200替换完整月份与分页` |
+| 混合 200/304 分页 | D3 聚合规则 | `calendar_conditional_polling_test::混合200304组成完整范围`（断言 304 页用缓存、200 页新数据组成完整范围） |
+| 进入/返回/下拉普通 GET 且播种 | D3 `invokeFull` | `calendar_active_refresh_test::进入返回不发If-None-Match`、`calendar_active_refresh_test::下拉刷新与重试发普通GET` |
+| 同一查询主动刷新不被合并吞掉 | D3 `LoadReadIntent` | `calendar_conditional_polling_test::轮询在途主动刷新仍发起完整GET` |
+| 401/403 停计时 | D3 CalendarFailure | `calendar_conditional_polling_test::401403经CalendarFailure停止计时` |
+| TLS 失败保留内容 | D3/D5 | `calendar_conditional_polling_test::TLS超时保留内容与会话` |
+| 计时与停启不变 | D3 既有 timer | `calendar_month_polling_test::切到周视图后停止轮询` 等既有用例 |
+
+## Risks / Trade-offs
+
+- **响应缓冲成本**：过滤器缓存完整 JSON 正文；当前单页上限 100，风险可控；大响应会占用内存，故只允许两个列表端点。完整查询和序列化仍执行，本方案只节省正文传输/客户端解析。
+- **304 转换器**：Chopper 对 304 空正文的转换在 `backend_api.dart` 内的小型私有转换器中短路；必须用真实 MockClient 验证，避免 304 被误判为错误。
+- **ETag 噪声**：通知 `readAt`/`total` 变化会产生新 200；这是正确的表示变化，不以时间戳掩盖。后台轮询需按通知 id 去重，不能把读态变化当新通知。
+- **多页部分命中**：某页 304、另一页 200 时仍要组成完整范围；不使用单页 ETag 代表整月。全 304 通过 `notModified` 标记走静默路径。
+- **并发代次**：主动刷新与旧轮询同 key 并发时，由缓存 token 的会话/查询代次拒绝旧 304/200；协调器还必须用 intent 确保主动刷新不被合并吞掉。
+- **缓存陈旧**：只在 304 时复用；网络失败不回放，退出/换号清空，跨账号/查询 key 不同。
+- **Web 与后台差异**：Web 维持普通 GET；后台 isolate 使用自己的缓存实例，不共享内存但共享实现和 TLS 规则。
+- **后台身份所有权**：C 不决定后台是否刷新令牌或由哪个 isolate 持有会话；该策略由 B 的最终设计明确，避免 C 预先缩短后台通知有效时长。
