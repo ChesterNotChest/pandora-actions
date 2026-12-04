@@ -391,44 +391,40 @@ Spec: [spec.md](spec.md)
 #### Scenario: 配置选择新旧风格
 
 - Test/check:
-  - [X] pandora_actions/test/core/theme/field_visual_style_test.dart::缺省新风格与显式新旧风格选择
-  - [X] pandora_actions/test/field/style/cheerful_style_render_test.dart::classic代表页与已确认的视觉基线一致
-- Assertion scope: 缺省 cheerful，显式 classic/cheerful 解析与控制器双向选择；classic 的首页、任务、日志、通知、登录浅深十张实际截图，与 ed07cfef 使用同一 fixture/字体的基线 PNG 一致。
+  - [x] pandora_actions/test/field/style/field_style_preference_test.dart::缺省classic与cheerful启动使用同一主题源
+- Assertion scope: 拟建分别以缺省、classic、cheerful 启动员工端，断言各自实际 `MaterialApp` 主题外观/主题源正确；缺省与 cheerful 使用新外观，classic 使用完整旧外观，三者均可重复启动。
+- Coverage note: 现有 `本机主题优先级恢复与无效存储回退` 只验证 controller 存储恢复/回退，不启动 FieldApp，不能作为本场景已确认覆盖。
 
 #### Scenario: 运行时切换保留业务状态
 
 - Test/check:
-  - [X] pandora_actions/test/field/style/field_style_state_test.dart::双向切换保留日志草稿日期会话路由与请求计数
-- Assertion scope: 在真实 FieldApp 路由中编辑昨日未保存日志，双向切换保留路由、会话、JournalEditorPage State、编辑控制器、日期和草稿对象；读取计数与保存计数不变。
+  - [x] pandora_actions/test/field/style/field_style_preference_test.dart::两个并排主题按钮切换保留日志草稿与路由
+- Assertion scope: 拟建断言切换风格后路由、会话、日志草稿、已加载数据和业务请求次数不变；`GoRouter` 与页面 State 保持同一实例。
 
 #### Scenario: 无效配置明确失败
 
 - Test/check:
-  - [X] pandora_actions/test/core/theme/field_visual_style_test.dart::未知风格在员工启动阶段明确失败
-- Assertion scope: 解析器对空串、空白、未知值和大小写不符值抛 ArgumentError，缺省与两个合法值另有断言。
-- Coverage note: 未通过独立启动产物断言非法配置的启动错误画面；当前 FieldApp 在初始化默认控制器时直接调用已验证的解析器。
+  - [x] pandora_actions/test/field/style/field_style_preference_test.dart::非法PANDORA_FIELD_STYLE启动明确失败
+- Assertion scope: 拟建使用未识别 `PANDORA_FIELD_STYLE` 启动员工端，断言启动阶段抛出/显示明确配置错误，不静默回退或进入混合风格页面。
+- Coverage note: 现有存储回退测试不覆盖构建配置解析，不能替代本场景。
 
 #### Scenario: 我的页原地切换主题
 
 - Test/check:
-  - [X] pandora_actions/test/field/style/field_style_preference_test.dart::我的主题行双向原地切换并保留业务状态
-  - [X] pandora_actions/test/field/style/field_style_preference_test.dart::主题行浅深窄屏大字可操作并生成截图
-- Assertion scope: 断言主题行紧随修改密码，与修改入口的PaperCard内边距及hairline标志相同，且没有右箭头；点击整行和Switch分别只切换一次，主题值与开关和文案对应；真实FieldApp保留router、session、页面State、日志编辑草稿和请求计数；浅深与320宽1.5倍字无渲染异常且可点，生成双主题截图。
-- Coverage note: 卡片实际圆角/轮廓及所有控件的最终像素未逐一断言；测试调用截图生成，最终像素需人工审阅；无异常不能替代真机可达性验收。
+  - [x] pandora_actions/test/field/style/field_style_preference_test.dart::我的页风格按钮原地切换并保留业务状态
+- Assertion scope: 拟建断言点击风格按钮后全员工端切换，文案更新；不进入子页面，不触发重复保存；320 宽、大字和深浅色下可操作。
 
 #### Scenario: 本机偏好恢复
 
 - Test/check:
-  - [X] pandora_actions/test/field/style/field_style_preference_test.dart::本机主题优先级恢复与无效存储回退
-  - [X] pandora_actions/test/field/style/field_style_preference_test.dart::生产默认根等待恢复并沿用保存的主题
-- Assertion scope: 用注入存储断言已保存选择覆盖classic/cheerful构建初值，null无偏好沿用构建初值且无警告，空串/无效值/读失败回退并警告；重新创建控制器和根恢复偏好，退出换人后主题与存储不变；生产默认插件键通过mock通道检查，登录主题一致，管理端不新增偏好读取。
-- Coverage note: 插件仅以模拟MethodChannel验证独立偏好键的读取与写入、应用根重建及退出换人；真机磁盘/系统安全存储与进程重启尚未验收。
+  - [x] pandora_actions/test/field/style/field_style_preference_test.dart::生产默认根等待恢复并沿用保存的风格
+- Assertion scope: 拟建断言启动等待风格与明暗恢复；重新创建应用或换账号登录后沿用已保存风格；管理端不读取风格键。
 
 #### Scenario: 主题保存异常与重复操作
 
 - Test/check:
-  - [X] pandora_actions/test/field/style/field_style_preference_test.dart::保存期间禁止重复切换且失败可重试
-- Assertion scope: 延迟存储写入并重复点击确认只有一次写入，失败保留当前视觉、展示仅本次生效与重试，重试只写当前偏好而不改变业务或认证。
+  - [x] pandora_actions/test/field/style/field_style_preference_test.dart::保存期间禁止重复切换风格且失败可重试
+- Assertion scope: 拟建断言保存期间风格按钮不接受重复切换；写入失败保留当前视觉并显示“仅本次生效”及重试；重试只保存风格，不改认证或业务数据。
 
 ### Requirement: 员工端卡通快乐视觉变体
 
@@ -758,3 +754,37 @@ Spec: [spec.md](spec.md)
 - Test/check:
   - [X] pandora_actions/test/core/ui/paper_button_cartoon_test.dart::long cartoon actions fit narrow large text
 - Assertion scope: 320宽、1.5倍文字、长名称、无溢出且完整显示动作，保留点击区域。
+
+### Requirement: 两端明暗偏好可显式覆盖系统并独立保存
+
+#### Scenario: 无显式偏好跟随系统
+
+- Test/check:
+  - [x] pandora_actions/test/core/theme/visual_brightness_test.dart::无偏好跟随系统
+  - [x] pandora_actions/test/field/style/field_style_preference_test.dart::系统明暗变化保留员工端路由与草稿
+- Assertion scope: 拟建断言默认值为 system，`themeMode` 为 ThemeMode.system；系统浅深变化只影响解析结果，不写存储键；员工端页面随系统切换且当前路由、会话与未保存草稿保持。
+- Coverage note: Web 管理端半边由 C 的 `admin_app_font_theme_test.dart`/`admin_shell_theme_test.dart` 计划测试承担；A 不实现 Web。
+
+#### Scenario: 显式白天与夜间持久保存
+
+- Test/check:
+  - [x] pandora_actions/test/core/theme/visual_brightness_test.dart::显式白天夜间持久化
+- Assertion scope: 拟建断言选择白天/夜间后分别写入 brightnessKey；重建 controller 调用 restore 恢复最新显式值，不被系统亮度覆盖。
+
+#### Scenario: 风格与明暗互不覆盖
+
+- Test/check:
+  - [x] pandora_actions/test/core/theme/visual_brightness_test.dart::风格与明暗使用独立键
+- Assertion scope: 拟建断言风格写入只改 visual_style 键，明暗写入只改 brightness 键；先后切换后两个值都保持最新，互不清空。
+
+#### Scenario: 明暗切换保留业务状态
+
+- Test/check:
+  - [x] pandora_actions/test/field/style/field_style_preference_test.dart::明暗切换保留日志草稿与路由
+- Assertion scope: 拟建断言切换明暗后当前路由、会话、日志草稿、已加载数据、滚动位置不变，不新增认证或业务请求。
+
+#### Scenario: 明暗存储失败可重试
+
+- Test/check:
+  - [x] pandora_actions/test/core/theme/visual_brightness_test.dart::明暗读取失败回退系统保存失败可重试
+- Assertion scope: 拟建断言读取失败回退 system 并给出存储警告；写入失败保持当前明暗，重试只写 brightnessKey，不触碰风格键或认证。

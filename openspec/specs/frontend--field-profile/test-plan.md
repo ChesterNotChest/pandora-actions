@@ -523,3 +523,35 @@ Spec: [spec.md](spec.md)
 - Test/check:
   - [X] pandora_actions/test/field/customers/customer_navigation_test.dart::客户入口与五栏保持
 - Assertion scope: 任一已登录在职用户从我的点击客户进入同一客户列表路由，由服务端决定可见集合；原五栏顺序和状态保留，不显示客户数、会员数等未授权摘要。
+
+### Requirement: 我的页并排提供风格与明暗控制
+
+#### Scenario: 并排按钮显示当前状态
+
+- Test/check:
+  - [x] pandora_actions/test/field/style/field_style_preference_test.dart::两个并排主题按钮显示当前状态
+- Assertion scope: 拟建断言修改密码下方同一行存在两个 `Expanded` 包裹的 `PaperButton`，左侧显示“卡通主题”或“办公主题”，右侧显示“白天”或“夜间”；两者都有动态 `semanticHint`（切换到卡通/办公主题、切换到夜间/白天模式）；卡通风格下 `PaperButton.cartoon=true`，办公风格下为 false；页面不存在 `Switch`。
+
+#### Scenario: 风格与明暗分别切换
+
+- Test/check:
+  - [x] pandora_actions/test/field/style/field_style_preference_test.dart::风格与明暗分别保存且互不覆盖
+- Assertion scope: 拟建断言点击风格只改变 FieldVisualStyle，点击明暗只改变 VisualBrightness；两次写入命中不同存储键，任一操作不覆盖另一项。
+
+#### Scenario: 保存失败按偏好提示
+
+- Test/check:
+  - [x] pandora_actions/test/field/style/field_style_preference_test.dart::主题保存失败按偏好提示与重试
+- Assertion scope: 拟建断言风格保存失败只显示风格提示，明暗保存失败只显示明暗提示；重试只重写对应键，当前视觉和另一项偏好保持不变。
+
+#### Scenario: 窄屏大字保留布局和业务状态
+
+- Test/check:
+  - [x] pandora_actions/test/field/style/field_style_preference_test.dart::320宽大字两个主题按钮可达且保留草稿
+- Assertion scope: 拟建断言 320×844、1.5 倍文字下两个按钮均可点击、文字不溢出；不存在固定 `maxHeight`/`SizedBox(height: 40)` 导致文字被截断，卡通模式使用最小高度并允许自然增高；切换后路由、会话、日志草稿、已加载数据和业务请求次数不变。
+
+#### Scenario: 保存期间不接受重复切换
+
+- Test/check:
+  - [x] pandora_actions/test/field/style/field_style_preference_test.dart::保存期间只锁对应主题按钮
+- Assertion scope: 拟建断言保存中的按钮 `onPressed` 为 null，重复点击不增加对应存储写入；另一偏好按钮仍按自身状态可用，保存结束后恢复。

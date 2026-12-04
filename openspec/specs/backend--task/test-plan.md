@@ -1904,3 +1904,55 @@ Spec: [spec.md](spec.md)
   - [X] pandora_server/src/com/pandora/server/tests/TaskTest/TaskResponsibilityHandoverMysqlTest.java::部分失败整体回滚
 - Assertion scope: 负责人、申请处理事实、版本、通知和审计成功记录均回滚，不留下半完成交接
 - Coverage note: 交接场景映射；本行核对范围见 Assertion scope。
+
+### Requirement: 创建任务可原子写入客户关联
+
+#### Scenario: 合法客户随创建一次写入
+
+- Test/check:
+  - [x] pandora_server/src/com/pandora/server/tests/CustomerTaskTest/TaskCreateCustomerTransactionMysqlTest.java::合法客户随创建写入
+- Assertion scope: 拟建断言同一事务内生成 task、task_user、tag_target 和 customer_task；创建响应后详情可读到客户；外部没有创建后绑定调用。
+
+#### Scenario: 空或缺省客户不建立关系
+
+- Test/check:
+  - [x] pandora_server/src/com/pandora/server/tests/CustomerTaskTest/TaskCreateCustomerTransactionMysqlTest.java::空数组或缺省 customerIds 不建关系
+  - [x] pandora_server/src/com/pandora/server/tests/TaskTest/TaskApiTest.java::创建请求解析可选 customerIds
+- Assertion scope: 拟建断言省略和 `[]` 都创建成功且 customer_task 计数为 0；请求解析不把可选字段误判为必填。
+
+#### Scenario: 仅重复标识去重后建立一条
+
+- Test/check:
+  - [x] pandora_server/src/com/pandora/server/tests/CustomerTaskTest/TaskCreateCustomerTransactionMysqlTest.java::重复customerIds去重后写一条
+- Assertion scope: 拟建断言 `[5,5]` 去重为 `[5]`，创建成功后 customer_task 恰有一条 customer_id=5，不出现 0 条或 2 条。
+
+#### Scenario: 混合重复标识保序去重
+
+- Test/check:
+  - [x] pandora_server/src/com/pandora/server/tests/CustomerTaskTest/TaskCreateCustomerTransactionMysqlTest.java::混合customerIds按首次出现保序
+- Assertion scope: 拟建断言 `[5,6,5,7]` 按首次出现去重为 `[5,6,7]`，建立三条关系；不按数值排序、不重复写客户 5。
+
+#### Scenario: 任一客户无权时整单回滚
+
+- Test/check:
+  - [x] pandora_server/src/com/pandora/server/tests/CustomerTaskTest/TaskCreateCustomerTransactionMysqlTest.java::任一客户无权整单回滚
+  - [x] pandora_server/src/com/pandora/server/tests/CustomerTaskTest/TaskCreateCustomerTransactionMysqlTest.java::预检后撤销并发返回客户字段错误
+- Assertion scope: 拟建断言一个无权/不存在客户使请求返回 `VALIDATION_FAILED(customerIds)`，任务、关联、初始标签和 customer_task 均无记录，审核/通知事实也不产生；预检通过后并发撤销授权的迟到路径仍在锁内返回同一字段错误，不回 403/404 或成功。
+
+#### Scenario: 任务 edit 失败不伪装成客户错误
+
+- Test/check:
+  - [x] pandora_server/src/com/pandora/server/tests/CustomerTaskTest/TaskCreateCustomerTransactionMysqlTest.java::任务edit冲突保持状态冲突
+- Assertion scope: 拟建断言客户授权均有效但创建事务内 task edit 复核失败时返回既有状态冲突/权限错误，`error.fields.customerIds` 不存在，任务与客户关系均回滚。
+
+#### Scenario: 创始人也不扩大客户范围
+
+- Test/check:
+  - [x] pandora_server/src/com/pandora/server/tests/CustomerTaskTest/TaskCreateCustomerTransactionMysqlTest.java::创始人不能使用全量客户
+- Assertion scope: 拟建断言创始人提交本人 customer_user 外的客户时整次创建失败，不因客户管理权限、组织范围或客户目录可见性获得例外。
+
+#### Scenario: 客户写入不触发重审或通知
+
+- Test/check:
+  - [x] pandora_server/src/com/pandora/server/tests/CustomerTaskTest/TaskCreateCustomerTransactionMysqlTest.java::客户写入不改变审核与通知
+- Assertion scope: 拟建断言创建后的任务状态、负责人、审核轮次和通知数量与不带客户的合法创建一致；客户关系本身不追加审核、验收或客户通知。

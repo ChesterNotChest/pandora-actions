@@ -9,49 +9,43 @@ Spec: [spec.md](spec.md)
 #### Scenario: 原位编辑和只读身份
 
 - Test/check:
-  - [X] pandora_actions/test/field/customers/customer_detail_page_test.dart::founder edits in place and cancelling restores read mode
-  - [X] pandora_actions/test/field/customers/customer_detail_page_test.dart::read-only view renders only the published contract projection
-- Assertion scope: 创始人可在原位置进入资料编辑并取消还原读态；非创始人只看到服务端已发布字段，不出现资料编辑、未授权地址、权益或维护动作。
+  - [x] pandora_actions/test/field/customers/customer_detail_page_test.dart::founder edits in place and cancelling restores read mode
+- Assertion scope: 创始人在原位置编辑类型/资料；员工/管理员无编辑入口和隐藏字段占位；取消还原读态。
 
 #### Scenario: 失权和切换不串数据
 
 - Test/check:
-  - [X] pandora_actions/test/field/customers/customer_detail_page_test.dart::失权和切换不串数据：迟到的详情响应无法覆盖新目标
-  - [X] pandora_actions/test/field/customers/customer_detail_page_test.dart::失权后清空资料和编辑草稿
-- Assertion scope: 切换客户后先到的旧详情不能覆盖新目标；失去客户操作资格时清空资料、编辑草稿和可管理状态。
+  - [x] pandora_actions/test/field/customers/customer_detail_page_test.dart::失权后清空资料和编辑草稿
+  - [x] pandora_actions/test/field/customers/customer_detail_page_test.dart::失权和切换不串数据：迟到的详情响应无法覆盖新目标
+- Assertion scope: 失权关闭可操作内容；迟到响应不覆盖新客户；返回来源保持筛选/位置。
 
-### Requirement: 会员合同与五项授权由创始人维护
+### Requirement: 当前会员关系与四项授权由创始人维护
 
-#### Scenario: 两类会员可见性分开
-
-- Test/check:
-  - [X] pandora_actions/test/field/customers/customer_detail_page_test.dart::三种授权投影
-- Assertion scope: 分别以仅权益、仅合同、两者皆无的数据渲染详情；仅显示对应投影，不由另一分区补出隐藏信息。
-- Coverage note: 当前由同一投影测试与只读第 21 条测试共同覆盖两类会员的独立可见性；未发现单独命名的“两类会员可见性”测试。
-
-#### Scenario: 授权录入边界
+#### Scenario: 多会员新增与移除
 
 - Test/check:
-  - [X] pandora_actions/test/field/customers/customer_user_access_test.dart::新增授权默认关闭五项，单独授权合同并可撤销
-  - [X] pandora_actions/test/field/customers/customer_membership_test.dart::会员合同使用目录选项并校验合同编号和日期区间
-- Assertion scope: 新增工作人员授权默认五项关闭；合同编号、目录选项及资格日期按上限和先后关系在提交前校验，非法输入不请求，原资料和授权保持。
-- Coverage note: 页面测试使用仓储替身；真实生成客户端及后端联调见任务 5.1。
+  - [x] pandora_actions/test/field/customers/customer_membership_test.dart::当前会员多选、移除与重新添加
+- Assertion scope: 同一客户可同时显示甲/乙；从目录新增不产生重复；移除后列表与总数更新；重新加入形成新关系；界面没有合同编号、日期或资格输入。
 
-### Requirement: 普通人员可见会员投影不被管理入口隐藏
-
-#### Scenario: 三种授权投影
+#### Scenario: 四项授权与姓名
 
 - Test/check:
-  - [X] pandora_actions/test/field/customers/customer_detail_page_test.dart::三种授权投影
-- Assertion scope: 仅权益、仅合同、两者皆无三种普通用户看到各自只读组；无维护动作，两者皆无时不构建两组及隐藏数量提示。
+  - [x] pandora_actions/test/field/customers/customer_user_access_test.dart::新增授权默认四项关闭，单独授权会员权益并可撤销
+  - [x] pandora_actions/test/field/customers/customer_user_access_test.dart::名单显示真实姓名与未知人员
+- Assertion scope: 新增默认四项 false；开关只有联系方式/地址/备注/会员权益；名单显示真实 name；停用用户不丢姓名；缺失显示“未知人员”而非“员工{id}”；无合同开关。
 
-#### Scenario: 管理与只读历史加载第二页
+### Requirement: 普通人员可见当前会员关系不被管理入口隐藏
+
+#### Scenario: 仅会员 bool 与无 bool
 
 - Test/check:
-  - [X] pandora_actions/test/field/customers/customer_membership_test.dart::管理合同加载第二页并保留首批记录
-  - [X] pandora_actions/test/field/customers/customer_user_access_test.dart::人员授权加载第二页并保留首批记录
-  - [X] pandora_actions/test/field/customers/customer_detail_page_test.dart::只读会员权益和合同各自加载第 21 条
-  - [X] pandora_actions/test/field/customers/customer_list_page_test.dart::会员目录第二页及total
-  - [X] pandora_actions/test/field/customers/customer_detail_page_test.dart::切换客户后旧第二页不会追加
-- Assertion scope: 管理合同、人员授权、只读权益/合同及会员目录均可加载第 21 条并保留正确 total 与顺序；切换客户后旧第二页不写入新客户。
-- Coverage note: 列表测试覆盖会员目录第二页与 total；详情测试覆盖客户会员、客户授权、两种只读投影的第二页及切目标迟到响应。
+  - [x] pandora_actions/test/field/customers/customer_detail_page_test.dart::三种授权投影中的仅会员/无会员两态
+  - [x] pandora_actions/test/field/customers/customer_detail_page_test.dart::卡通客户权益正文像素不被卡片前景覆盖
+- Assertion scope: can_view_membership=true 只出现当前会员只读列表，浅深色的权益正文实际绘制可见；无 bool 时不构建权益组或“暂无记录”占位；无合同组、维护动作或隐藏数量。
+
+#### Scenario: 第二页与切客户不串数据
+
+- Test/check:
+  - [x] pandora_actions/test/field/customers/customer_detail_page_test.dart::切换客户后旧第二页不会追加
+  - [x] pandora_actions/test/field/customers/customer_membership_test.dart::只读当前会员加载第21条
+- Assertion scope: 第二页按服务端顺序追加且 total 正确；切客户后旧第二页不写入新客户；无会员 bool 不发列表请求。

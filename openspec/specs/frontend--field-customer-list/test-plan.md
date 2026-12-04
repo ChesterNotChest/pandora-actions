@@ -23,13 +23,14 @@ Spec: [spec.md](spec.md)
 #### Scenario: 边界输入不请求
 
 - Test/check:
-  - [X] pandora_actions/test/field/customers/customer_forms_test.dart::会员目录输入边界、保存失败与失权
-  - [X] pandora_actions/test/field/customers/customer_forms_test.dart::新建客户输入越界不请求，合法请求失败保留草稿
-- Assertion scope: 会员名称/权益及新客户各限长字段按上限码点校验；合法内容可提交，超限即时提示且提交不调用写接口。
+  - [x] pandora_actions/test/field/customers/customer_forms_test.dart::新建客户手机号11位合法、111与12位不请求
+  - [x] pandora_actions/test/field/customers/customer_forms_test.dart::会员目录输入边界、保存失败与失权
+  - [x] pandora_actions/test/field/customers/customer_detail_page_test.dart::编辑客户电话空串提交清空且缺省保持原值
+- Assertion scope: 合法 11 位手机号可提交；`111`、12 位、超限名称/联系人/地址/备注即时提示且不调用写接口；编辑时空白电话发送清空（null），未触碰电话时 PATCH 缺省保持原值；会员名称/权益 64/4000 边界保持。
 
 #### Scenario: 草稿与权限变化
 
 - Test/check:
-  - [X] pandora_actions/test/field/customers/customer_forms_test.dart::会员目录输入边界、保存失败与失权
-  - [X] pandora_actions/test/field/customers/customer_forms_test.dart::新建客户输入越界不请求，合法请求失败保留草稿
-- Assertion scope: 保存失败保留草稿供纠正；失去创始人资格后不继续发送写请求或缓存成功。
+  - [x] pandora_actions/test/field/customers/customer_forms_test.dart::新建客户输入越界不请求，合法请求失败保留草稿
+  - [x] pandora_actions/test/field/customers/customer_list_page_test.dart::创始人与管理员看到不同集合
+- Assertion scope: 请求失败保留草稿；失权后不再发送写请求；管理员/员工无创建入口；列表 total 以服务端为准。

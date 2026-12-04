@@ -276,3 +276,18 @@ Spec: [spec.md](spec.md)
 - Test/check:
   - [X] pandora_server/src/com/pandora/server/tests/AdminAuditLogTest/AuditSnapshotMigrationMysqlTest.java::preservesRecordAndEntryTruncationWhenUpgradingHistoricalDetails
 - Assertion scope: V44 升级后，记录级 `details_truncated=true` 或任一条目 `truncated=true` 的历史详情映射为 `after_truncated=true`；完整记录保持 false 且原 key/value 保留。
+
+### Requirement: 客户当前会员关系增删留痕
+
+#### Scenario: 当前会员关系增删留痕
+
+- Test/check:
+  - [x] pandora_server/src/com/pandora/server/tests/CustomerTest/CustomerMembershipAuditTest.java::增删各一条审计且目标为客户
+- Assertion scope: 加入/移除各写一条 CUSTOMER_MEMBERSHIP_ADD/REMOVE 成功审计；目标为客户 id；详情仅含关系/会员标识与名称，不含合同、日期、权益正文；同事务提交。
+
+#### Scenario: 拒绝与幂等不伪造成功
+
+- Test/check:
+  - [x] pandora_server/src/com/pandora/server/tests/CustomerTest/CustomerMembershipAuditTest.java::非创始人拒绝与幂等请求审计真实结果
+  - [x] pandora_server/src/com/pandora/server/tests/CustomerTest/CustomerMembershipAuditTest.java::并发正常请求各一条成功审计且关系唯一
+- Assertion scope: 员工/仅查看者写入失败审计且无成功记录；缺失引用失败审计；重复加入只保留一条关系，审计与实际幂等结果一致，不伪造第二条关系或成功移除；并发正常请求由客户锁串行、各自成功且各一条成功审计，无唯一键异常重读/补偿。

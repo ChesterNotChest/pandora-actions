@@ -86,8 +86,8 @@ Spec: [spec.md](spec.md)
 #### Scenario: 五职位矩阵与组织层级隔离
 
 - Test/check:
-  - [X] pandora_server/src/com/pandora/server/tests/CustomerTest/CustomerPermissionMysqlTest.java::五职位矩阵与组织层级隔离
-- Assertion scope: 输入：逐职位核验客户及会员四种操作，并给关联人的上级访问同一客户。断言：结果严格符合新增矩阵；上级、管理员和审核身份不继承客户关联，未认证仍拒绝。
+  - [x] pandora_server/src/com/pandora/server/tests/CustomerTest/CustomerPermissionMysqlTest.java::五职位矩阵与组织层级隔离：cust/memb/ectr 精确增量且上级/管理员不继承客户关联
+- Assertion scope: cust/memb 四操作逐职位结果不变；客户当前会员关系与授权维护仍仅创始人 cust edit；slf 只认有效 customer_user；上级/管理员/审核身份不继承；ectr 矩阵不被误改。
 
 ### Requirement: 劳动合同权限矩阵增量
 

@@ -257,8 +257,8 @@ Spec: [spec.md](spec.md)
 #### Scenario: 现有动作码完整映射
 
 - Test/check:
-  - [X] pandora_actions/test/admin/audit/audit_viewport_paging_test.dart::allBackendActionCodesHaveFrontendLabels
-- Assertion scope: 读取现有服务端动作枚举，对每个动作断言存在前端中文标签，人员复职显示复职人员。
+  - [x] pandora_actions/test/admin/audit/audit_models_test.dart::CUSTOMER_MEMBERSHIP_ADD_REMOVE标签与旧合同动作不存在
+- Assertion scope: CUSTOMER_MEMBERSHIP_ADD/REMOVE 显示“新增客户会员/移除客户会员”；旧合同动作/目标不出现；USER_RESTORE 仍显示复职人员；未知码如实显示。
 
 ### Requirement: 放大操作统计汇总卡
 

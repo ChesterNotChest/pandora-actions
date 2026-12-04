@@ -12,23 +12,31 @@ Spec: [spec.md](spec.md)
   - [X] pandora_server/src/com/pandora/server/tests/TaskTest/TaskSchemaContractTest.java::logicalDeleteOnlyConstraints
   - [X] pandora_server/src/com/pandora/server/tests/integration/OrganizationTaskNotificationSqliteTest.java::departureCrossDepartmentSuccessionUsesDepartmentLeader
   - [X] pandora_server/src/com/pandora/server/tests/integration/OrganizationTaskNotificationSqliteTest.java::departureRestorePoolTeamDisableAndCompletedBoundary
-- Assertion scope: 计划断言：按该实体的业务合同处理：任务进入已完成且保留负责人、关联和个人顺序，不设置独立删除标记；其他允许停用的实体才置失效，记录仍在存储中；部门归档不删除任务或业务历史
-- Coverage note: A 单值组织模型与 V52 负责旧表退役；RelationLifecycleService 旧重算入口已删除。本场景只采用所列方法的关系保留、逻辑失效或模型约束断言，不引入独立全量重算流程。
+  - [X] pandora_server/src/com/pandora/server/tests/TaskTest/TaskDeletionTest.java::completionPreservesTaskAndAssociations
+  - [X] pandora_server/src/com/pandora/server/tests/TaskTest/TaskClosedLifecycleTest.java::closedTaskRejectsAllLifecycleMutations
+- Assertion scope: 完成操作保留负责人、关联、完成状态与完成时间；已完成任务拒绝编辑等生命周期变更；结构检查确认无独立删除能力；组织变动测试确认已完成任务不追加顺延版本。
+- Coverage note: 所列方法未直接断言完成时个人顺序保持和负责人顺延拒绝的全部条件；这些既有行为继续由主规格约束，本次只增加客户当前会员关系的窄删除例外，不扩展任务实现或新建任务测试组。
 
 #### Scenario: 数据访问层仅保留窄删除
 
 - Test/check:
   - [X] pandora_server/src/com/pandora/server/tests/TaskTest/TaskSchemaContractTest.java::logicalDeleteOnlyConstraints
-- Assertion scope: 计划断言：不存在针对业务实体表或 `task_user` 的物理删除方法；显式移除也只置失效
-- Coverage note: A 单值组织模型与 V52 负责旧表退役；RelationLifecycleService 旧重算入口已删除。本场景只采用所列方法的关系保留、逻辑失效或模型约束断言，不引入独立全量重算流程。
+  - [x] pandora_server/src/com/pandora/server/tests/CustomerMembershipTest/CustomerMembershipMysqlTest.java::仓储仅暴露deleteByCustomerIdAndMembershipId且无通用delete
+  - [X] pandora_server/src/com/pandora/server/tests/TaskUserTest/TaskUserServiceTest.java::removingAssigneeClearsItsDisplayOrder
+- Assertion scope: 业务实体/关系仓储不提供物理删除；客户当前会员关系仅暴露 `deleteByCustomerIdAndMembershipId(customerId,membershipId)`，不存在通用 `delete`/批量删除；`task_user` 显式移除仍置失效保留行。
 
 #### Scenario: 显式手动关系行物理移除
 
 - Test/check:
   - [X] pandora_server/src/com/pandora/server/tests/TaskTest/TaskSchemaContractTest.java::logicalDeleteOnlyConstraints
   - [X] pandora_server/src/com/pandora/server/tests/TaskUserTest/TaskUserServiceTest.java::removingAssigneeClearsItsDisplayOrder
-- Assertion scope: 计划断言：关系行被置失效并保留，用户与任务实体保留；不存在业务实体物理移除路径
-- Coverage note: A 单值组织模型与 V52 负责旧表退役；RelationLifecycleService 旧重算入口已删除。本场景只采用所列方法的关系保留、逻辑失效或模型约束断言，不引入独立全量重算流程。
+- Assertion scope: 手动移除 `task_user` 只置失效并保留行，用户与任务实体保留；不存在业务实体物理删除路径。
+
+#### Scenario: 客户当前会员关系物理删除
+
+- Test/check:
+  - [x] pandora_server/src/com/pandora/server/tests/CustomerMembershipTest/CustomerMembershipMysqlTest.java::移除关系物理删除且无停用历史
+- Assertion scope: 创始人按客户+会员组合移除时 `customer_membership` 行物理不存在；不写停用、合同或历史；同客户其他会员关系、客户和会员定义不变。
 
 #### Scenario: 自动失效不是物理删除
 
@@ -36,16 +44,15 @@ Spec: [spec.md](spec.md)
   - [X] pandora_server/src/com/pandora/server/tests/TaskTest/TaskSchemaContractTest.java::logicalDeleteOnlyConstraints
   - [X] pandora_server/src/com/pandora/server/tests/integration/OrganizationTaskNotificationSqliteTest.java::departureCrossDepartmentSuccessionUsesDepartmentLeader
   - [X] pandora_server/src/com/pandora/server/tests/TaskUserTest/TaskUserServiceTest.java::retainedAssociationRegainsEligibilityWithoutReassignment
-- Assertion scope: 计划断言：任务关联、通知收件关系与历史行按各自合同保留；任务负责人顺延也不新增/删除普通任务关联
-- Coverage note: A 单值组织模型与 V52 负责旧表退役；RelationLifecycleService 旧重算入口已删除。本场景只采用所列方法的关系保留、逻辑失效或模型约束断言，不引入独立全量重算流程。
+  - [X] pandora_server/src/com/pandora/server/tests/integration/OrganizationTaskNotificationSqliteTest.java::departmentArchiveClearsOrdersWithoutNotificationRefresh
+- Assertion scope: 离职、团队停用、部门归档或组织移动触发行失效时，任务关联、通知收件关系和历史行保留；任务负责人顺延不新增/删除普通关联；归档只清本部门顺序。
 
 #### Scenario: 旧归属表退役是模型退役例外
 
 - Test/check:
   - [X] pandora_server/src/com/pandora/server/tests/TaskTest/TaskSchemaContractTest.java::logicalDeleteOnlyConstraints
   - [X] pandora_server/src/com/pandora/server/tests/UserDepartmentTest/OrganizationMigrationMysqlTest.java::exportAllRowsOnceAndUnresolvedBlocks
-- Assertion scope: 计划断言：两张旧表允许被 `DROP`，其历史只保留在 `business_audit_log`；业务实体、任务关联、通知与任务版本不被物理删除
-- Coverage note: A 单值组织模型与 V52 负责旧表退役；RelationLifecycleService 旧重算入口已删除。本场景只采用所列方法的关系保留、逻辑失效或模型约束断言，不引入独立全量重算流程。
+- Assertion scope: 两张旧表允许导出审计后 `DROP`，其历史保留在 `business_audit_log`；业务实体、任务关联、通知和任务版本不被物理删除。
 
 #### Scenario: 评论无逻辑删除回退
 
@@ -53,7 +60,8 @@ Spec: [spec.md](spec.md)
   - [X] pandora_server/src/com/pandora/server/tests/TaskTest/TaskSchemaContractTest.java::logicalDeleteOnlyConstraints
   - [X] pandora_server/src/com/pandora/server/tests/CommentTest/CommentAppendOnlyContractTest.java::oldDeleteRouteDoesNotExistOrReachBusinessMethods
   - [X] pandora_server/src/com/pandora/server/tests/CommentTest/CommentAppendOnlyContractTest.java::controllerServiceRepositoryAndEntityDoNotExposeDeletionOrRestoreCapabilities
-- Assertion scope: 计划断言：不提供删除、停用或恢复方法，公共逻辑删除约定不为禁删评论新增能力；旧 disabled 仅作不可写历史数据过滤标记
+- Assertion scope: 评论接口/客户端/服务/仓储不提供删除、停用或恢复；旧 disabled 只作不可写历史过滤；本例外不新增评论删除能力。
+- Coverage note: 除“客户当前会员关系物理删除”这一新例外行外，其余场景复用主 test-plan 的已存在真实定位；不新建无关测试组。
 
 ### Requirement: 瞬时统一以 UTC 存储并保留毫秒精度
 
