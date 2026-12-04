@@ -27,7 +27,7 @@ import java.util.List;
 /**
  * 客户授权事实的维护：只有 cust edit=mng 可调用，且每次写先锁客户行。
  *
- * <p>撤销只写首次 disabled_at；明确重授复用同一行并刷新 grantedBy 与五项 bool。
+ * <p>撤销只写首次 disabled_at；明确重授复用同一行并刷新 grantedBy 与四项 bool。
  * 目标用户必须是当前真实在职用户，组织调动不会自动补建或恢复关系。
  */
 @Service
@@ -62,12 +62,12 @@ public class CustomerUserService {
         Paging.requireValid(page, size);
         customers.findById(customerId).orElseThrow(BusinessException::notFound);
         long total = customerUsers.countByCustomerIdAndDisabledAtIsNull(customerId);
-        List<CustomerUser> rows = (long) page * size >= total
+        List<Object[]> rows = (long) page * size >= total
                 ? List.of()
-                : customerUsers.findByCustomerIdAndDisabledAtIsNullOrderByUserIdAscIdAsc(
-                        customerId, PageRequest.of(page, size));
-        return PageResult.of(rows.stream().map(CustomerUserService::view).toList(),
-                page, size, total);
+                : customerUsers.findActiveRowsByCustomerId(customerId, PageRequest.of(page, size));
+        return PageResult.of(rows.stream()
+                .map(row -> view((CustomerUser) row[0], (String) row[1]))
+                .toList(), page, size, total);
     }
 
     public CustomerDtos.CustomerUserView set(PermissionEvaluator.UserFact actor, long customerId,
@@ -89,7 +89,6 @@ public class CustomerUserService {
             boolean address = flag(request, CustomerDtos.CustomerUserWrite::canViewAddress);
             boolean notes = flag(request, CustomerDtos.CustomerUserWrite::canViewNotes);
             boolean membership = flag(request, CustomerDtos.CustomerUserWrite::canViewMembership);
-            boolean contract = flag(request, CustomerDtos.CustomerUserWrite::canViewContract);
 
             access.requireManagement(actor);
             customers.lockById(customerId).orElseThrow(BusinessException::notFound);
@@ -101,15 +100,18 @@ public class CustomerUserService {
             AuditSnapshot before = AuditSnapshots.customerUser(relation);
             if (relation == null) {
                 relation = CustomerUser.grant(customerId, userId, actor.id(), contact, address,
-                        notes, membership, contract);
+                        notes, membership);
             } else {
-                relation.regrant(actor.id(), contact, address, notes, membership, contract);
+                relation.regrant(actor.id(), contact, address, notes, membership);
             }
             CustomerUser saved = customerUsers.save(relation);
             audit.record(actor.id(), com.pandora.server.schema.AuditAction.CUSTOMER_USER_SET,
                     saved.getId(), AuditRelatedType.USER, userId, before,
                     AuditSnapshots.customerUser(saved));
-            return view(saved);
+            List<Object[]> nameRows =
+                    customerUsers.findActiveRowByCustomerIdAndUserId(customerId, userId);
+            String name = nameRows.isEmpty() ? null : (String) nameRows.get(0)[1];
+            return view(saved, name);
         } catch (RuntimeException ex) {
             audit.failure(failure, ex);
             throw ex;
@@ -155,11 +157,11 @@ public class CustomerUserService {
         return Boolean.TRUE.equals(getter.apply(request));
     }
 
-    private static CustomerDtos.CustomerUserView view(CustomerUser relation) {
-        return new CustomerDtos.CustomerUserView(relation.getId(), relation.getUserId(),
+    private static CustomerDtos.CustomerUserView view(CustomerUser relation, String name) {
+        return new CustomerDtos.CustomerUserView(relation.getId(), relation.getUserId(), name,
                 relation.isCanViewContact(), relation.isCanViewAddress(),
                 relation.isCanViewNotes(), relation.isCanViewMembership(),
-                relation.isCanViewContract(), relation.getGrantedBy(), relation.isActive(),
+                relation.getGrantedBy(), relation.isActive(),
                 relation.getCreatedAt(), relation.getUpdatedAt());
     }
 }

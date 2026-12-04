@@ -60,7 +60,6 @@ public class UserRequestJsonStrictness {
             OrganizationPersonnelController.LeaderAppointment.class,
             com.pandora.server.requests.CustomerDtos.CreateRequest.class,
             com.pandora.server.requests.CustomerDtos.UpdateRequest.class,
-            com.pandora.server.requests.CustomerDtos.CustomerMembershipWrite.class,
             com.pandora.server.requests.CustomerDtos.CustomerUserWrite.class,
             MembershipDtos.Write.class);
 

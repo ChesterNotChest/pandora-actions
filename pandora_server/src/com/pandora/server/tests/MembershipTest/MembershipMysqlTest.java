@@ -21,6 +21,7 @@ import org.springframework.test.context.ActiveProfiles;
 import org.springframework.transaction.annotation.Transactional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
@@ -53,11 +54,10 @@ public class MembershipMysqlTest {
 
         long customerId = ((Number) customers.create(founder, new CustomerDtos.CreateRequest(
                 "分离客户", "ENTERPRISE", null, null, null, null)).get("id")).longValue();
-        customerMemberships.create(founder, customerId, new CustomerDtos.CustomerMembershipWrite(
-                membership.id(), "SEP-1", "2025-01-01", "2025-01-01", "2025-12-31"));
+        customerMemberships.add(founder, customerId, membership.id());
         PermissionEvaluator.UserFact employee = users.create(Role.EMPLOYEE);
         customerUsers.set(founder, customerId, employee.id(),
-                new CustomerDtos.CustomerUserWrite(false, false, false, true, false));
+                new CustomerDtos.CustomerUserWrite(false, false, false, true));
 
         assertEquals(403, statusOf(() -> memberships.page(employee, 0, 20)));
         assertEquals(403, statusOf(() -> memberships.create(employee,
@@ -65,7 +65,7 @@ public class MembershipMysqlTest {
         assertEquals(403, statusOf(() -> memberships.update(employee, membership.id(),
                 new MembershipDtos.Write("不能改", "不能改"))));
 
-        PageResult<MembershipDtos.View> founderPage = memberships.page(founder, 0, 20);
+        PageResult<MembershipDtos.View> founderPage = memberships.page(founder, 0, 100);
         assertTrue(founderPage.total() >= 1);
         assertTrue(founderPage.items().stream().anyMatch(item -> item.id() == membership.id()));
 
@@ -76,7 +76,7 @@ public class MembershipMysqlTest {
         assertEquals(1, benefits.total());
         assertEquals("分离会员", benefits.items().get(0).name());
         assertTrue(detail.containsKey("membershipBenefits"));
-        assertTrue(!detail.containsKey("membershipContracts"));
+        assertFalse(detail.containsKey("membershipContracts"));
     }
 
     @Test

@@ -1,7 +1,9 @@
 package com.pandora.server.tests.CustomerUserTest;
 
+import com.pandora.server.repositories.CustomerUserRepository.CustomerUserRepository;
 import com.pandora.server.requests.CustomerDtos;
 import com.pandora.server.requests.PageResult;
+import com.pandora.server.schema.CustomerUser;
 import com.pandora.server.schema.Role;
 import com.pandora.server.services.CustomerService;
 import com.pandora.server.services.CustomerUserService;
@@ -14,8 +16,10 @@ import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
+import org.springframework.data.domain.Pageable;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.sql.Timestamp;
@@ -25,11 +29,14 @@ import java.util.Map;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
-import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.Mockito.doReturn;
 
 /**
- * 客户授权：默认全 false、撤销/重授复用唯一行、创始人专属维护、分页只取有效关系。
+ * 客户授权：默认四项全 false、撤销/重授复用唯一行、创始人专属维护、
+ * 分页只取有效关系并批量返回真实姓名（停用用户也保留姓名）。
  */
 @SpringBootTest
 @ActiveProfiles("test")
@@ -38,14 +45,11 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 @Import(ModuleTestConfiguration.class)
 public class CustomerUserMysqlTest {
 
-    @Autowired
-    CustomerUserService customerUsers;
-    @Autowired
-    CustomerService customers;
-    @Autowired
-    JdbcTemplate jdbc;
-    @Autowired
-    ModuleTestConfiguration.TestUsers users;
+    @Autowired CustomerUserService customerUsers;
+    @Autowired CustomerService customers;
+    @Autowired JdbcTemplate jdbc;
+    @Autowired ModuleTestConfiguration.TestUsers users;
+    @MockitoSpyBean CustomerUserRepository customerUserRepository;
 
     @Test
     @DisplayName("默认只见基本信息")
@@ -55,13 +59,13 @@ public class CustomerUserMysqlTest {
         long customerId = createCustomer(founder, "默认授权客户");
 
         CustomerDtos.CustomerUserView granted = customerUsers.set(founder, customerId, employee.id(),
-                new CustomerDtos.CustomerUserWrite(null, null, null, null, null));
+                new CustomerDtos.CustomerUserWrite(null, null, null, null));
         assertFalse(granted.canViewContact());
         assertFalse(granted.canViewAddress());
         assertFalse(granted.canViewNotes());
         assertFalse(granted.canViewMembership());
-        assertFalse(granted.canViewContract());
         assertTrue(granted.active());
+        assertEquals("测试用户" + employee.id(), granted.name());
 
         Map<String, Object> detail = customers.get(employee, customerId);
         assertEquals(java.util.Set.of("id", "name", "customerType"), detail.keySet());
@@ -73,6 +77,7 @@ public class CustomerUserMysqlTest {
                 customerUsers.page(founder, customerId, 0, 20);
         assertEquals(1, page.total());
         assertEquals(employee.id(), page.items().get(0).userId());
+        assertEquals("测试用户" + employee.id(), page.items().get(0).name());
     }
 
     @Test
@@ -83,7 +88,7 @@ public class CustomerUserMysqlTest {
         PermissionEvaluator.UserFact employee = users.create(Role.EMPLOYEE);
         long customerId = createCustomer(founder, "重授客户");
         CustomerDtos.CustomerUserView first = customerUsers.set(founder, customerId, employee.id(),
-                new CustomerDtos.CustomerUserWrite(true, false, false, false, true));
+                new CustomerDtos.CustomerUserWrite(true, false, false, false));
         long relationId = first.id();
         Timestamp createdAt = jdbc.queryForObject(
                 "select created_at from customer_user where id=?", Timestamp.class, relationId);
@@ -100,7 +105,7 @@ public class CustomerUserMysqlTest {
         assertEquals(0, customerUsers.page(founder, customerId, 0, 20).total());
 
         CustomerDtos.CustomerUserView regranted = customerUsers.set(secondFounder, customerId,
-                employee.id(), new CustomerDtos.CustomerUserWrite(false, true, true, false, false));
+                employee.id(), new CustomerDtos.CustomerUserWrite(false, true, true, false));
         assertEquals(relationId, regranted.id());
         assertTrue(regranted.active());
         assertEquals(secondFounder.id(), regranted.grantedBy());
@@ -108,7 +113,7 @@ public class CustomerUserMysqlTest {
         assertTrue(regranted.canViewAddress());
         assertTrue(regranted.canViewNotes());
         assertFalse(regranted.canViewMembership());
-        assertFalse(regranted.canViewContract());
+        assertEquals("测试用户" + employee.id(), regranted.name());
         assertEquals(createdAt, jdbc.queryForObject(
                 "select created_at from customer_user where id=?", Timestamp.class, relationId));
         assertNull(jdbc.queryForObject(
@@ -135,10 +140,10 @@ public class CustomerUserMysqlTest {
         long customerId = createCustomer(founder, "禁止授权客户");
 
         assertEquals(403, statusOf(() -> customerUsers.set(admin, customerId, employee.id(),
-                new CustomerDtos.CustomerUserWrite(true, true, true, true, true))));
+                new CustomerDtos.CustomerUserWrite(true, true, true, true))));
         assertEquals(403, statusOf(() -> customerUsers.remove(admin, customerId, employee.id())));
         assertEquals(403, statusOf(() -> customerUsers.set(employee, customerId, admin.id(),
-                new CustomerDtos.CustomerUserWrite(true, true, true, true, true))));
+                new CustomerDtos.CustomerUserWrite(true, true, true, true))));
         assertEquals(0, jdbc.queryForObject(
                 "select count(*) from customer_user where customer_id=?", Integer.class, customerId));
         assertEquals(403, statusOf(() -> customerUsers.page(admin, customerId, 0, 20)));
@@ -146,8 +151,8 @@ public class CustomerUserMysqlTest {
     }
 
     @Test
-    @DisplayName("授权分页按 userId ASC,id ASC 且只含有效关系")
-    void pageOrdersByUserAndExcludesRevoked() {
+    @DisplayName("授权分页带真实姓名")
+    void pageOrdersByUserAndCarriesRealNamesIncludingDisabledUsers() {
         PermissionEvaluator.UserFact founder = users.create(Role.FOUNDER);
         long customerId = createCustomer(founder, "分页授权客户");
         PermissionEvaluator.UserFact first = users.create(Role.EMPLOYEE);
@@ -155,18 +160,39 @@ public class CustomerUserMysqlTest {
         PermissionEvaluator.UserFact third = users.create(Role.EMPLOYEE);
 
         customerUsers.set(founder, customerId, third.id(),
-                new CustomerDtos.CustomerUserWrite(false, false, false, false, false));
+                new CustomerDtos.CustomerUserWrite(false, false, false, false));
         customerUsers.set(founder, customerId, first.id(),
-                new CustomerDtos.CustomerUserWrite(false, false, false, true, false));
+                new CustomerDtos.CustomerUserWrite(false, false, false, true));
         customerUsers.set(founder, customerId, second.id(),
-                new CustomerDtos.CustomerUserWrite(false, false, false, false, true));
+                new CustomerDtos.CustomerUserWrite(false, false, false, false));
         customerUsers.remove(founder, customerId, second.id());
+        // 人员停用不等于客户授权撤销：有效关系仍保留真实姓名。
+        jdbc.update("update app_user set status='DISABLED' where user_id=?", first.id());
 
         PageResult<CustomerDtos.CustomerUserView> page =
                 customerUsers.page(founder, customerId, 0, 20);
         assertEquals(2, page.total());
         assertEquals(List.of(first.id(), third.id()),
                 page.items().stream().map(CustomerDtos.CustomerUserView::userId).toList());
+        assertEquals("测试用户" + first.id(), page.items().get(0).name());
+        assertEquals("测试用户" + third.id(), page.items().get(1).name());
+
+        // 同一客户名单，不因停用用户而丢姓名。
+        String stoppedName = jdbc.queryForObject(
+                "select real_name from app_user where user_id=?", String.class, first.id());
+        assertEquals(stoppedName, page.items().get(0).name());
+
+        // app_user 外键 RESTRICT 使真实库无法留下缺失引用；用仓储行 [relation, null]
+        // 验证服务映射不会伪造姓名，而前端对 null 显示中性“未知人员”。
+        CustomerUser relation = customerUserRepository
+                .findByCustomerIdAndUserId(customerId, first.id()).orElseThrow();
+        doReturn(List.<Object[]>of(new Object[]{relation, null}))
+                .when(customerUserRepository).findActiveRowsByCustomerId(anyLong(),
+                        any(Pageable.class));
+        PageResult<CustomerDtos.CustomerUserView> missingName =
+                customerUsers.page(founder, customerId, 0, 20);
+        assertEquals(1, missingName.items().size());
+        assertNull(missingName.items().get(0).name());
     }
 
     @Test
@@ -178,10 +204,10 @@ public class CustomerUserMysqlTest {
         long missingCustomer = Long.MAX_VALUE - 22;
 
         assertEquals(404, statusOf(() -> customerUsers.set(founder, customerId, missingUser,
-                new CustomerDtos.CustomerUserWrite(false, false, false, false, false))));
+                new CustomerDtos.CustomerUserWrite(false, false, false, false))));
         assertEquals(404, statusOf(() -> customerUsers.set(founder, missingCustomer,
                 users.create(Role.EMPLOYEE).id(),
-                new CustomerDtos.CustomerUserWrite(false, false, false, false, false))));
+                new CustomerDtos.CustomerUserWrite(false, false, false, false))));
         assertEquals(404, statusOf(() -> customerUsers.page(founder, missingCustomer, 0, 20)));
     }
 

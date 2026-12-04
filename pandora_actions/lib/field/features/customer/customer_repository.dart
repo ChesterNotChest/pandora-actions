@@ -22,26 +22,13 @@ abstract interface class CustomerRepository {
     required String benefitsContent,
   });
 
-  Future<CustomerPage<ManagedCustomerMembership>> listCustomerMemberships(
-    int customerId, {
-    required int page,
-    required int size,
-  });
   Future<CustomerPage<CustomerBenefit>> listCustomerBenefits(
     int customerId, {
     required int page,
     required int size,
   });
-  Future<CustomerPage<CustomerContract>> listCustomerContracts(
-    int customerId, {
-    required int page,
-    required int size,
-  });
-  Future<void> saveCustomerMembership(
-    int customerId,
-    CustomerMembershipInput input, {
-    int? relationId,
-  });
+  Future<void> addCustomerMembership(int customerId, int membershipId);
+  Future<void> removeCustomerMembership(int customerId, int membershipId);
 
   Future<CustomerPage<CustomerUser>> listCustomerUsers(
     int customerId, {

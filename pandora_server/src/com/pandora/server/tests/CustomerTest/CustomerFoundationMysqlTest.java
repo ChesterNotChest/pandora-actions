@@ -19,12 +19,12 @@ import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
-import java.time.LocalDate;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -35,10 +35,9 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * 五个领域实体与仓储的真实 MySQL 事实：类型往返、DATE 保留、UTC 毫秒、
- * 唯一键、真实外键 RESTRICT 与 disabled_at 逻辑失效。
+ * 客户域持久化事实：当前会员关系严格四列、组合唯一、授权四项 bool 与既有 RESTRICT。
  *
- * <p>本阶段 Service 尚未实现，故这里只验证持久化事实，不冒充客户/会员业务场景。
+ * <p>这里只验证实体/仓储与真实 MySQL 事实，不重复服务层权限/HTTP 场景。
  */
 @SpringBootTest
 @ActiveProfiles("test")
@@ -63,7 +62,7 @@ public class CustomerFoundationMysqlTest {
     @DisplayName("客户类型往返：企业与普通客户字段准确，客户表无会员 id 或资格缓存列")
     void customerTypeRoundTrip() {
         long enterpriseId = saveCustomer(new Customer("星河科技", CustomerType.ENTERPRISE,
-                "张三", "021-88886666", "上海市浦东新区", "重点客户")).getId();
+                "张三", "13800000000", "上海市浦东新区", "重点客户")).getId();
         long ordinaryId = saveCustomer(new Customer("李四", CustomerType.ORDINARY)).getId();
         em.flush();
         em.clear();
@@ -72,7 +71,7 @@ public class CustomerFoundationMysqlTest {
         assertEquals(CustomerType.ENTERPRISE, enterprise.getCustomerType());
         assertEquals("星河科技", enterprise.getName());
         assertEquals("张三", enterprise.getContactName());
-        assertEquals("021-88886666", enterprise.getContactPhone());
+        assertEquals("13800000000", enterprise.getContactPhone());
         assertEquals("上海市浦东新区", enterprise.getAddress());
         assertEquals("重点客户", enterprise.getNotes());
         assertNotNull(enterprise.getCreatedAt());
@@ -90,7 +89,8 @@ public class CustomerFoundationMysqlTest {
         assertEquals(0, jdbc.queryForObject(
                 "select count(*) from information_schema.columns "
                         + "where table_schema=database() and table_name='customer' "
-                        + "and column_name in ('current_member_id','is_member','can_edit','department_id')",
+                        + "and column_name in ('membership_id','current_member_id','is_member',"
+                        + "'current_membership_id','can_edit','department_id')",
                 Integer.class));
     }
 
@@ -105,57 +105,66 @@ public class CustomerFoundationMysqlTest {
 
         Membership loaded = memberships.findById(first.getId()).orElseThrow();
         assertEquals("银卡".repeat(32), loaded.getName());
-        assertEquals(4000, loaded.getBenefitsContent().codePointCount(0, loaded.getBenefitsContent().length()));
+        assertEquals(4000, loaded.getBenefitsContent().codePointCount(0,
+                loaded.getBenefitsContent().length()));
         assertEquals(benefits, loaded.getBenefitsContent());
         assertNotNull(loaded.getCreatedAt());
         assertNotNull(loaded.getUpdatedAt());
-        assertEquals(List.of(first.getId(), second.getId()),
-                memberships.findAllByOrderByIdAsc().stream().map(Membership::getId).toList());
+        List<Long> allIds = memberships.findAllByOrderByIdAsc().stream()
+                .map(Membership::getId).toList();
+        assertTrue(allIds.indexOf(first.getId()) < allIds.indexOf(second.getId()),
+                "目录按 id ASC：" + allIds);
     }
 
     @Test
-    @DisplayName("客户会员记录独立保存：同一客户两条合同保留引用与 DATE，历史不被覆盖")
-    void customerMembershipKeepsMultipleContracts() {
-        Customer customer = saveCustomer(new Customer("多次签约客户", CustomerType.ENTERPRISE));
-        Membership firstMembership = memberships.save(new Membership("2024 年度会员", "权益 A"));
-        Membership secondMembership = memberships.save(new Membership("2025 年度会员", "权益 B"));
+    @DisplayName("客户会员当前关系四列与唯一组合")
+    void customerMembershipCurrentRelationHasFourColumnsAndUniquePair() {
+        Customer customer = saveCustomer(new Customer("当前关系客户", CustomerType.ENTERPRISE));
+        Membership firstMembership = memberships.save(new Membership("当前会员甲", "权益 A"));
+        Membership secondMembership = memberships.save(new Membership("当前会员乙", "权益 B"));
 
         CustomerMembership first = customerMemberships.save(new CustomerMembership(
-                customer.getId(), firstMembership.getId(), "HT-2024-001",
-                LocalDate.of(2024, 12, 20), LocalDate.of(2025, 1, 1), LocalDate.of(2025, 12, 31)));
+                customer.getId(), firstMembership.getId(),
+                Instant.parse("2026-01-01T00:00:00.123Z")));
         CustomerMembership second = customerMemberships.save(new CustomerMembership(
-                customer.getId(), secondMembership.getId(), "HT-2025-002",
-                LocalDate.of(2025, 12, 20), LocalDate.of(2026, 1, 1), LocalDate.of(2026, 12, 31)));
+                customer.getId(), secondMembership.getId(),
+                Instant.parse("2026-01-02T00:00:00.456Z")));
         em.flush();
         em.clear();
 
         assertEquals(2, customerMemberships.countByCustomerId(customer.getId()));
-        List<CustomerMembership> history =
-                customerMemberships.findByCustomerIdOrderByStartsOnDescIdDesc(customer.getId());
+        List<CustomerMembership> current = customerMemberships
+                .findByCustomerIdOrderByUpdatedAtDescIdDesc(customer.getId(),
+                        PageRequest.of(0, 20));
         assertEquals(List.of(second.getId(), first.getId()),
-                history.stream().map(CustomerMembership::getId).toList(), "startsOn DESC, id DESC");
-        CustomerMembership latest = history.get(0);
-        assertEquals("HT-2025-002", latest.getContractNo());
-        assertEquals(LocalDate.of(2025, 12, 20), latest.getSignedOn());
-        assertEquals(LocalDate.of(2026, 1, 1), latest.getStartsOn());
-        assertEquals(LocalDate.of(2026, 12, 31), latest.getEndsOn());
-        assertEquals(secondMembership.getId(), latest.getMembershipId());
+                current.stream().map(CustomerMembership::getId).toList(),
+                "updatedAt DESC, id DESC");
+        assertEquals(secondMembership.getId(), current.get(0).getMembershipId());
+        assertEquals(Instant.parse("2026-01-02T00:00:00.456Z"),
+                current.get(0).getUpdatedAt());
         assertEquals(1, jdbc.queryForObject(
-                "select count(*) from customer_membership where customer_id=? and contract_no='HT-2024-001'",
-                Integer.class, customer.getId()), "旧合同仍保留");
-        assertTrue(customerMemberships.existsByCustomerIdAndMembershipId(
+                "select count(*) from customer_membership where customer_id=? and membership_id=?",
+                Integer.class, customer.getId(), firstMembership.getId()));
+        assertEquals(List.of("id", "customer_id", "membership_id", "updated_at"),
+                jdbc.queryForList("select column_name from information_schema.columns "
+                        + "where table_schema=database() and table_name='customer_membership' "
+                        + "order by ordinal_position", String.class));
+        assertThrows(DataIntegrityViolationException.class, () -> jdbc.update(
+                "insert into customer_membership(customer_id,membership_id,updated_at) "
+                        + "values (?,?,current_timestamp(3))",
                 customer.getId(), firstMembership.getId()));
+        assertEquals(2, customerMemberships.countByCustomerId(customer.getId()));
     }
 
     @Test
-    @DisplayName("授权关系：五开关缺省 false，disabled_at 逻辑撤销保留原行")
+    @DisplayName("授权关系：四开关缺省 false，disabled_at 逻辑撤销保留原行")
     void customerUserDefaultsAndLogicalDisable() {
         user(GRANTOR_ID, "customer_grantor");
         user(TARGET_ID, "customer_target");
         Customer customer = saveCustomer(new Customer("授权测试客户", CustomerType.ENTERPRISE));
 
         CustomerUser relation = customerUsers.save(CustomerUser.grant(
-                customer.getId(), TARGET_ID, GRANTOR_ID, false, false, false, false, false));
+                customer.getId(), TARGET_ID, GRANTOR_ID, false, false, false, false));
         em.flush();
         em.clear();
 
@@ -167,12 +176,11 @@ public class CustomerFoundationMysqlTest {
         assertFalse(loaded.isCanViewAddress());
         assertFalse(loaded.isCanViewNotes());
         assertFalse(loaded.isCanViewMembership());
-        assertFalse(loaded.isCanViewContract());
         assertEquals(1, customerUsers.findByCustomerIdAndDisabledAtIsNullOrderByUserIdAscIdAsc(
                 customer.getId()).size());
 
         Instant revokedAt = Instant.parse("2026-05-06T07:08:09.123Z");
-        loaded.applyGrants(true, false, false, true, false);
+        loaded.applyGrants(true, false, false, true);
         loaded.disable(revokedAt);
         customerUsers.save(loaded);
         em.flush();
@@ -189,6 +197,10 @@ public class CustomerFoundationMysqlTest {
                 Integer.class, customer.getId(), TARGET_ID), "逻辑撤销不得删除关系行");
         assertTrue(customerUsers.findByCustomerIdAndDisabledAtIsNullOrderByUserIdAscIdAsc(
                 customer.getId()).isEmpty());
+        assertEquals(0, jdbc.queryForObject(
+                "select count(*) from information_schema.columns where table_schema=database() "
+                        + "and table_name='customer_user' and column_name='can_view_contract'",
+                Integer.class));
     }
 
     @Test
@@ -198,7 +210,7 @@ public class CustomerFoundationMysqlTest {
         user(TARGET_ID, "customer_target");
         long customerId = saveCustomer(new Customer("唯一键客户", CustomerType.ORDINARY)).getId();
         customerUsers.save(CustomerUser.grant(
-                customerId, TARGET_ID, GRANTOR_ID, true, false, false, false, false));
+                customerId, TARGET_ID, GRANTOR_ID, true, false, false, false));
         em.flush();
 
         assertThrows(DataIntegrityViolationException.class, () -> jdbc.update(
@@ -214,22 +226,26 @@ public class CustomerFoundationMysqlTest {
         long customerId = saveCustomer(new Customer("任务客户", CustomerType.ENTERPRISE)).getId();
 
         CustomerTask relation = customerTasks.save(
-                new CustomerTask(customerId, TASK_ID, GRANTOR_ID, Instant.parse("2026-06-01T01:02:03.456Z")));
+                new CustomerTask(customerId, TASK_ID, GRANTOR_ID,
+                        Instant.parse("2026-06-01T01:02:03.456Z")));
         em.flush();
         em.clear();
 
-        CustomerTask loaded = customerTasks.findByCustomerIdAndTaskId(customerId, TASK_ID).orElseThrow();
+        CustomerTask loaded = customerTasks.findByCustomerIdAndTaskId(customerId, TASK_ID)
+                .orElseThrow();
         assertEquals(relation.getId(), loaded.getId());
         assertTrue(loaded.isActive());
         assertEquals(Instant.parse("2026-06-01T01:02:03.456Z"), loaded.getBoundAt());
-        assertEquals(1, customerTasks.findByTaskIdAndDisabledAtIsNullOrderByCustomerIdAsc(TASK_ID).size());
+        assertEquals(1, customerTasks.findByTaskIdAndDisabledAtIsNullOrderByCustomerIdAsc(TASK_ID)
+                .size());
 
         loaded.disable(Instant.parse("2026-06-02T01:02:03.456Z"));
         customerTasks.save(loaded);
         em.flush();
         em.clear();
 
-        CustomerTask unbound = customerTasks.findByCustomerIdAndTaskId(customerId, TASK_ID).orElseThrow();
+        CustomerTask unbound = customerTasks.findByCustomerIdAndTaskId(customerId, TASK_ID)
+                .orElseThrow();
         assertFalse(unbound.isActive());
         assertEquals(Instant.parse("2026-06-02T01:02:03.456Z"), unbound.getDisabledAt());
         assertEquals(1, jdbc.queryForObject(
@@ -261,10 +277,9 @@ public class CustomerFoundationMysqlTest {
         Customer customer = saveCustomer(new Customer("外键客户", CustomerType.ENTERPRISE));
         Membership membership = memberships.save(new Membership("外键会员", "权益"));
         customerMemberships.save(new CustomerMembership(customer.getId(), membership.getId(),
-                "HT-FK-001", LocalDate.of(2026, 1, 1), LocalDate.of(2026, 1, 1),
-                LocalDate.of(2026, 12, 31)));
+                Instant.parse("2026-01-01T00:00:00Z")));
         customerUsers.save(CustomerUser.grant(
-                customer.getId(), TARGET_ID, GRANTOR_ID, true, true, true, true, true));
+                customer.getId(), TARGET_ID, GRANTOR_ID, true, true, true, true));
         customerTasks.save(new CustomerTask(customer.getId(), TASK_ID, GRANTOR_ID,
                 Instant.parse("2026-06-01T01:02:03.456Z")));
         em.flush();
@@ -281,11 +296,14 @@ public class CustomerFoundationMysqlTest {
         assertEquals(1, jdbc.queryForObject(
                 "select count(*) from customer where id=?", Integer.class, customer.getId()));
         assertEquals(1, jdbc.queryForObject(
-                "select count(*) from customer_membership where customer_id=?", Integer.class, customer.getId()));
+                "select count(*) from customer_membership where customer_id=?",
+                Integer.class, customer.getId()));
         assertEquals(1, jdbc.queryForObject(
-                "select count(*) from customer_user where customer_id=?", Integer.class, customer.getId()));
+                "select count(*) from customer_user where customer_id=?",
+                Integer.class, customer.getId()));
         assertEquals(1, jdbc.queryForObject(
-                "select count(*) from customer_task where customer_id=?", Integer.class, customer.getId()));
+                "select count(*) from customer_task where customer_id=?",
+                Integer.class, customer.getId()));
     }
 
     private Customer saveCustomer(Customer customer) {

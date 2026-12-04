@@ -38,9 +38,6 @@ abstract final class CustomerProjectionCodec {
       membershipBenefits: data.containsKey('membershipBenefits')
           ? page(data['membershipBenefits'], benefit)
           : null,
-      membershipContracts: data.containsKey('membershipContracts')
-          ? page(data['membershipContracts'], contract)
-          : null,
     );
   }
 
@@ -48,19 +45,10 @@ abstract final class CustomerProjectionCodec {
     final data = _object(payload);
     return (
       relationId: _int(data, 'relationId'),
+      membershipId: _int(data, 'membershipId'),
       name: _string(data, 'name'),
       benefitsContent: _string(data, 'benefitsContent'),
-      startsOn: _date(data, 'startsOn'),
-      endsOn: _date(data, 'endsOn'),
-    );
-  }
-
-  static CustomerContract contract(Object? payload) {
-    final data = _object(payload);
-    return (
-      relationId: _int(data, 'relationId'),
-      contractNo: _string(data, 'contractNo'),
-      signedOn: _date(data, 'signedOn'),
+      updatedAt: _instant(data, 'updatedAt'),
     );
   }
 
@@ -70,20 +58,6 @@ abstract final class CustomerProjectionCodec {
       id: _int(data, 'id'),
       name: _string(data, 'name'),
       benefitsContent: _string(data, 'benefitsContent'),
-    );
-  }
-
-  static ManagedCustomerMembership management(Object? payload) {
-    final data = _object(payload);
-    return (
-      relationId: _int(data, 'relationId'),
-      values: (
-        membershipId: _int(data, 'membershipId'),
-        contractNo: _string(data, 'contractNo'),
-        signedOn: _date(data, 'signedOn'),
-        startsOn: _date(data, 'startsOn'),
-        endsOn: _date(data, 'endsOn'),
-      ),
     );
   }
 
@@ -97,7 +71,6 @@ abstract final class CustomerProjectionCodec {
         canViewAddress: _flag(data, 'canViewAddress'),
         canViewNotes: _flag(data, 'canViewNotes'),
         canViewMembership: _flag(data, 'canViewMembership'),
-        canViewContract: _flag(data, 'canViewContract'),
       ),
     );
   }
@@ -145,12 +118,12 @@ abstract final class CustomerProjectionCodec {
     throw FormatException('Invalid customer field: $field');
   }
 
-  static DateTime _date(Map<String, Object?> data, String field) {
+  static DateTime _instant(Map<String, Object?> data, String field) {
     final value = _string(data, field);
-    final date = DateTime.tryParse(value);
-    if (date == null || date.toIso8601String().split('T').first != value) {
-      throw FormatException('Expected a calendar date: $field');
+    final instant = DateTime.tryParse(value);
+    if (instant == null) {
+      throw FormatException('Expected an instant: $field');
     }
-    return date;
+    return instant;
   }
 }

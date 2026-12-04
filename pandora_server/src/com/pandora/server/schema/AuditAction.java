@@ -48,8 +48,8 @@ public enum AuditAction {
     CUSTOMER_UPDATE(AuditTargetType.CUSTOMER, false),
     MEMBERSHIP_CREATE(AuditTargetType.MEMBERSHIP, false),
     MEMBERSHIP_UPDATE(AuditTargetType.MEMBERSHIP, false),
-    CUSTOMER_MEMBERSHIP_CREATE(AuditTargetType.CUSTOMER_MEMBERSHIP, false),
-    CUSTOMER_MEMBERSHIP_UPDATE(AuditTargetType.CUSTOMER_MEMBERSHIP, false),
+    CUSTOMER_MEMBERSHIP_ADD(AuditTargetType.CUSTOMER, true),
+    CUSTOMER_MEMBERSHIP_REMOVE(AuditTargetType.CUSTOMER, true),
     CUSTOMER_USER_SET(AuditTargetType.CUSTOMER_USER, false, AuditRelatedType.USER),
     CUSTOMER_USER_REMOVE(AuditTargetType.CUSTOMER_USER, false, AuditRelatedType.USER),
     /** 任务—客户关系：目标为客户，关联为任务；同一动作码覆盖创建、幂等重放与重绑。 */

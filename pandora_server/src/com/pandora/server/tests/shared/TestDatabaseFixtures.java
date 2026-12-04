@@ -13,7 +13,7 @@ import java.util.regex.Pattern;
 public final class TestDatabaseFixtures {
     private static final String DEFAULT_MIGRATION_DATABASE = "pandora_test_case_migration";
     private static final Pattern MIGRATION_DATABASE =
-            Pattern.compile("pandora_test_[A-Za-z0-9_]+");
+            Pattern.compile("pandora_(?:test|feature_b)_[A-Za-z0-9_]+");
 
     private TestDatabaseFixtures() {}
 
@@ -26,7 +26,8 @@ public final class TestDatabaseFixtures {
                 ? DEFAULT_MIGRATION_DATABASE : configured;
         if (!MIGRATION_DATABASE.matcher(name).matches()) {
             throw new IllegalStateException(
-                    "TEST_MIGRATION_DB_NAME must match pandora_test_[A-Za-z0-9_]+, got " + name);
+                    "TEST_MIGRATION_DB_NAME must match pandora_(test|feature_b)_[A-Za-z0-9_]+, got "
+                            + name);
         }
         return name;
     }
@@ -35,6 +36,7 @@ public final class TestDatabaseFixtures {
         String database = jdbc.queryForObject("select database()", String.class);
         if (database == null || !(database.startsWith("pandora_test")
                 || database.startsWith("pandora_ci")
+                || database.startsWith("pandora_feature_b")
                 || database.equals("pandora_feature_a_test"))) {
             throw new IllegalStateException("Fixture cleanup requires an isolated test database, got " + database);
         }

@@ -1,6 +1,5 @@
 package com.pandora.server.requests;
 
-import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.annotation.JsonSetter;
 import com.pandora.server.schema.CustomerType;
 import io.swagger.v3.oas.annotations.media.Schema;
@@ -11,7 +10,6 @@ import tools.jackson.databind.ValueSerializer;
 import tools.jackson.databind.annotation.JsonSerialize;
 
 import java.time.Instant;
-import java.time.LocalDate;
 import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -20,7 +18,7 @@ import java.util.Map;
 /**
  * 客户、客户会员关系与客户授权的请求/响应形状。
  *
- * <p>客户详情刻意用 Map 组装：五个可见组是“键存在/不存在”的权限事实，
+ * <p>客户详情刻意用 Map 组装：四个可见组是“键存在/不存在”的权限事实，
  * 不能用 null 占位代替隐藏。组内字段若有权但未填写，仍保留 null。
  *
  * <p>每个新 DTO 都用 {@link Schema#name()} 固定契约名，避免与既有 UserDtos 等
@@ -42,7 +40,9 @@ public final class CustomerDtos {
                     description = "ENTERPRISE 或 ORDINARY")
             String customerType,
             @Schema(maxLength = 64) String contactName,
-            @Schema(maxLength = 32) String contactPhone,
+            @Schema(maxLength = 11, pattern = "^1[3-9][0-9]{9}$",
+                    description = "trim 后可空；非空必须为 11 位中国大陆手机号")
+            String contactPhone,
             @Schema(maxLength = 512) String address,
             @Schema(maxLength = 2000) String notes) {
     }
@@ -76,7 +76,8 @@ public final class CustomerDtos {
         @Schema(maxLength = 64, description = "缺省保持；空白文本清空为 null")
         public String getContactName() { return contactName; }
 
-        @Schema(maxLength = 32, description = "缺省保持；空白文本清空为 null")
+        @Schema(maxLength = 11, pattern = "^1[3-9][0-9]{9}$",
+                description = "缺省保持；空白文本清空为 null")
         public String getContactPhone() { return contactPhone; }
 
         @Schema(maxLength = 512, description = "缺省保持；空白文本清空为 null")
@@ -182,11 +183,6 @@ public final class CustomerDtos {
             return (BenefitsGroup) values.get("membershipBenefits");
         }
 
-        @Schema(nullable = true, description = "无关系或未授权时整个键不存在")
-        public ContractsGroup getMembershipContracts() {
-            return (ContractsGroup) values.get("membershipContracts");
-        }
-
         /** 只写调用方实际放入的键；值为 null 的已授权字段照常写出。 */
         public static final class Serializer extends ValueSerializer<Detail> {
             @Override
@@ -203,7 +199,8 @@ public final class CustomerDtos {
 
     @Schema(name = "CustomerContact")
     public record Contact(@Schema(maxLength = 64) String contactName,
-                          @Schema(maxLength = 32) String contactPhone) {
+                          @Schema(maxLength = 11, pattern = "^1[3-9][0-9]{9}$")
+                          String contactPhone) {
     }
 
     @Schema(name = "CustomerMembershipBenefitsGroup")
@@ -211,89 +208,8 @@ public final class CustomerDtos {
     }
 
     @Schema(name = "CustomerMembershipBenefitsItem")
-    public record BenefitsItem(long relationId, String name, String benefitsContent,
-                               LocalDate startsOn, LocalDate endsOn) {
-    }
-
-    @Schema(name = "CustomerMembershipContractsGroup")
-    public record ContractsGroup(List<ContractItem> items, int page, int size, long total) {
-    }
-
-    @Schema(name = "CustomerMembershipContractItem")
-    public record ContractItem(long relationId, String contractNo, LocalDate signedOn) {
-    }
-
-    /**
-     * 客户会员三种读取投影的统一分页响应。
-     *
-     * <p>JSON 形状仍是 {@link PageResult} 的 items/page/size/total/last。Dart 生成器
-     * 对无 discriminator 的 oneOf 只产出空类型，会丢掉 items 与分页；因此这里用一个
-     * 有类型的投影条目联合模型（{@link MembershipProjectionItem}）承载三种投影的字段，
-     * 条目用 NON_NULL 只写当前 projection 实际出现的键，JSON 与既确认形状一致。
-     */
-    @Schema(name = "CustomerMembershipProjection")
-    public record MembershipProjection(List<MembershipProjectionItem> items, int page, int size,
-                                       long total, boolean last) {
-
-        public static MembershipProjection management(PageResult<ManagementItem> page) {
-            return new MembershipProjection(page.items().stream()
-                    .map(item -> new MembershipProjectionItem(item.relationId(), null,
-                            item.membershipId(), item.membershipName(), item.benefitsContent(),
-                            item.contractNo(), item.signedOn(), item.startsOn(), item.endsOn()))
-                    .toList(), page.page(), page.size(), page.total(), page.last());
-        }
-
-        public static MembershipProjection benefits(PageResult<BenefitsItem> page) {
-            return new MembershipProjection(page.items().stream()
-                    .map(item -> new MembershipProjectionItem(item.relationId(), item.name(),
-                            null, null, item.benefitsContent(), null, null, item.startsOn(),
-                            item.endsOn()))
-                    .toList(), page.page(), page.size(), page.total(), page.last());
-        }
-
-        public static MembershipProjection contracts(PageResult<ContractItem> page) {
-            return new MembershipProjection(page.items().stream()
-                    .map(item -> new MembershipProjectionItem(item.relationId(), null, null,
-                            null, null, item.contractNo(), item.signedOn(), null, null))
-                    .toList(), page.page(), page.size(), page.total(), page.last());
-        }
-    }
-
-    /**
-     * 三种会员投影的条目字段并集；当前 projection 只填充其授权字段，其余为 null
-     * 并由 NON_NULL 省略。这样生成客户端得到具体 items 类型，而不是空 oneOf。
-     */
-    @Schema(name = "CustomerMembershipProjectionItem")
-    @JsonInclude(JsonInclude.Include.NON_NULL)
-    public record MembershipProjectionItem(long relationId, String name, Long membershipId,
-                                           String membershipName, String benefitsContent,
-                                           String contractNo, LocalDate signedOn,
-                                           LocalDate startsOn, LocalDate endsOn) {
-    }
-
-    /** 创始人 management 投影；保留维护所需的定义与合同事实。 */
-    @Schema(name = "CustomerMembershipManagementItem")
-    public record ManagementItem(long relationId, long membershipId, String membershipName,
-                                 String benefitsContent, String contractNo, LocalDate signedOn,
-                                 LocalDate startsOn, LocalDate endsOn) {
-    }
-
-    /** 客户会员写入；三个日期用字符串接收以给出稳定的字段错误。 */
-    @Schema(name = "CustomerMembershipWriteRequest")
-    public record CustomerMembershipWrite(
-            @Schema(requiredMode = Schema.RequiredMode.REQUIRED, minimum = "1")
-            Long membershipId,
-            @Schema(requiredMode = Schema.RequiredMode.REQUIRED, maxLength = 64)
-            String contractNo,
-            @Schema(requiredMode = Schema.RequiredMode.REQUIRED, format = "date",
-                    pattern = "^\\d{4}-\\d{2}-\\d{2}$", example = "2025-01-01")
-            String signedOn,
-            @Schema(requiredMode = Schema.RequiredMode.REQUIRED, format = "date",
-                    pattern = "^\\d{4}-\\d{2}-\\d{2}$", example = "2025-01-01")
-            String startsOn,
-            @Schema(requiredMode = Schema.RequiredMode.REQUIRED, format = "date",
-                    pattern = "^\\d{4}-\\d{2}-\\d{2}$", example = "2025-12-31")
-            String endsOn) {
+    public record BenefitsItem(long relationId, long membershipId, String name,
+                               String benefitsContent, Instant updatedAt) {
     }
 
     @Schema(name = "CustomerUserWriteRequest")
@@ -301,15 +217,13 @@ public final class CustomerDtos {
             @Schema(defaultValue = "false") Boolean canViewContact,
             @Schema(defaultValue = "false") Boolean canViewAddress,
             @Schema(defaultValue = "false") Boolean canViewNotes,
-            @Schema(defaultValue = "false") Boolean canViewMembership,
-            @Schema(defaultValue = "false") Boolean canViewContract) {
+            @Schema(defaultValue = "false") Boolean canViewMembership) {
     }
 
     @Schema(name = "CustomerUserGrantView")
-    public record CustomerUserView(long id, long userId, boolean canViewContact,
+    public record CustomerUserView(long id, long userId, String name, boolean canViewContact,
                                    boolean canViewAddress, boolean canViewNotes,
-                                   boolean canViewMembership, boolean canViewContract,
-                                   long grantedBy, boolean active, Instant createdAt,
-                                   Instant updatedAt) {
+                                   boolean canViewMembership, long grantedBy, boolean active,
+                                   Instant createdAt, Instant updatedAt) {
     }
 }

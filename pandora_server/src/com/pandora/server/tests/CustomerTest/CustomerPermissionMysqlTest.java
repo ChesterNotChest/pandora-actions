@@ -33,6 +33,7 @@ import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -207,7 +208,8 @@ public class CustomerPermissionMysqlTest {
         assertTrue(ordinary.containsKey("notes"));
         assertNull(ordinary.get("notes"));
         assertEquals(0L, ((CustomerDtos.BenefitsGroup) ordinary.get("membershipBenefits")).total());
-        assertEquals(0L, ((CustomerDtos.ContractsGroup) ordinary.get("membershipContracts")).total());
+        assertFalse(ordinary.containsKey("membershipContracts"));
+        assertNull(((CustomerDtos.Contact) ordinary.get("contact")).contactPhone());
     }
 
     @Test
@@ -224,21 +226,23 @@ public class CustomerPermissionMysqlTest {
         assertEquals(before + 1, customerCount());
 
         assertInvalid("customerType", () -> create(founder, "合法名称", "BAD",
-                "联系人", "111", null, null));
+                "联系人", "13800000000", null, null));
         assertInvalid("customerType", () -> create(founder, "合法名称", null,
-                "联系人", "111", null, null));
+                "联系人", "13800000000", null, null));
 
-        create(founder, "联系人上限", "ENTERPRISE", "c".repeat(64), "1".repeat(32),
+        create(founder, "联系人上限", "ENTERPRISE", "c".repeat(64), "13800000000",
                 "a".repeat(512), "n".repeat(2000));
         long afterMax = customerCount();
         assertInvalid("contactName", () -> create(founder, "联系人超限", "ENTERPRISE",
-                "c".repeat(65), "111", null, null));
-        assertInvalid("contactPhone", () -> create(founder, "电话超限", "ENTERPRISE",
-                "c", "1".repeat(33), null, null));
+                "c".repeat(65), "13800000000", null, null));
+        assertInvalid("contactPhone", () -> create(founder, "电话非法", "ENTERPRISE",
+                "c", "111", null, null));
+        assertInvalid("contactPhone", () -> create(founder, "电话超长", "ENTERPRISE",
+                "c", "138000000001", null, null));
         assertInvalid("address", () -> create(founder, "地址超限", "ENTERPRISE",
-                "c", "1", "a".repeat(513), null));
+                "c", "13800000000", "a".repeat(513), null));
         assertInvalid("notes", () -> create(founder, "备注超限", "ENTERPRISE",
-                "c", "1", null, "n".repeat(2001)));
+                "c", "13800000000", null, "n".repeat(2001)));
         assertEquals(afterMax, customerCount());
 
         create(founder, "😀".repeat(128), "ENTERPRISE", null, null, null, null);
@@ -248,22 +252,33 @@ public class CustomerPermissionMysqlTest {
         assertEquals(afterEmoji, customerCount());
 
         Map<String, Object> base = create(founder, "Patch Base", "ENTERPRISE",
-                "Alice", "111", "Road", "Note");
+                "Alice", "13800000000", "Road", "Note");
         long id = ((Number) base.get("id")).longValue();
         CustomerDtos.UpdateRequest invalidPatch = new CustomerDtos.UpdateRequest();
         invalidPatch.setName(null);
         invalidPatch.setContactPhone("999");
         assertInvalid("name", () -> customers.patch(founder, id, invalidPatch));
         CustomerDtos.Contact unchanged = (CustomerDtos.Contact) customers.get(founder, id).get("contact");
-        assertEquals("111", unchanged.contactPhone());
+        assertEquals("13800000000", unchanged.contactPhone());
         assertEquals("Patch Base", customers.get(founder, id).get("name"));
 
         CustomerDtos.UpdateRequest badType = new CustomerDtos.UpdateRequest();
         badType.setCustomerType("NOPE");
         badType.setContactPhone("222");
         assertInvalid("customerType", () -> customers.patch(founder, id, badType));
-        assertEquals("111", ((CustomerDtos.Contact) customers.get(founder, id).get("contact"))
+        assertEquals("13800000000", ((CustomerDtos.Contact) customers.get(founder, id).get("contact"))
                 .contactPhone());
+
+        CustomerDtos.UpdateRequest clearPhone = new CustomerDtos.UpdateRequest();
+        clearPhone.setContactPhone("   ");
+        customers.patch(founder, id, clearPhone);
+        assertNull(((CustomerDtos.Contact) customers.get(founder, id).get("contact"))
+                .contactPhone());
+        CustomerDtos.UpdateRequest keepPhone = new CustomerDtos.UpdateRequest();
+        keepPhone.setContactName("   ");
+        customers.patch(founder, id, keepPhone);
+        assertNull(((CustomerDtos.Contact) customers.get(founder, id).get("contact"))
+                .contactName());
     }
 
     @Test
@@ -276,7 +291,7 @@ public class CustomerPermissionMysqlTest {
         long firstId = ((Number) first.get("id")).longValue();
         long secondId = ((Number) second.get("id")).longValue();
         customerUsers.set(founder, firstId, admin.id(),
-                new CustomerDtos.CustomerUserWrite(false, false, false, false, false));
+                new CustomerDtos.CustomerUserWrite(false, false, false, false));
 
         PageResult<CustomerDtos.Summary> adminPage = customers.page(admin, null, 0, 20);
         assertEquals(1, adminPage.total());
@@ -306,27 +321,21 @@ public class CustomerPermissionMysqlTest {
         long customerId = ((Number) customer.get("id")).longValue();
         MembershipDtos.View membership = memberships.create(founder,
                 new MembershipDtos.Write("金卡", "权益正文"));
-        customerMemberships.create(founder, customerId, new CustomerDtos.CustomerMembershipWrite(
-                membership.id(), "HT-001", "2025-01-01", "2025-01-01", "2025-12-31"));
+        customerMemberships.add(founder, customerId, membership.id());
 
-        PermissionEvaluator.UserFact contractOnly = users.create(Role.EMPLOYEE);
-        customerUsers.set(founder, customerId, contractOnly.id(),
-                new CustomerDtos.CustomerUserWrite(true, false, false, false, true));
-        Map<String, Object> contractView = customers.get(contractOnly, customerId);
-        assertTrue(contractView.containsKey("contact"));
-        assertTrue(contractView.containsKey("membershipContracts"));
-        assertFalse(contractView.containsKey("address"));
-        assertFalse(contractView.containsKey("notes"));
-        assertFalse(contractView.containsKey("membershipBenefits"));
-        CustomerDtos.ContractItem contract =
-                ((CustomerDtos.ContractsGroup) contractView.get("membershipContracts"))
-                        .items().get(0);
-        assertEquals("HT-001", contract.contractNo());
-        assertEquals(java.time.LocalDate.of(2025, 1, 1), contract.signedOn());
+        PermissionEvaluator.UserFact contactOnly = users.create(Role.EMPLOYEE);
+        customerUsers.set(founder, customerId, contactOnly.id(),
+                new CustomerDtos.CustomerUserWrite(true, false, false, false));
+        Map<String, Object> contactView = customers.get(contactOnly, customerId);
+        assertTrue(contactView.containsKey("contact"));
+        assertFalse(contactView.containsKey("address"));
+        assertFalse(contactView.containsKey("notes"));
+        assertFalse(contactView.containsKey("membershipBenefits"));
+        assertFalse(contactView.containsKey("membershipContracts"));
 
         PermissionEvaluator.UserFact benefitOnly = users.create(Role.EMPLOYEE);
         customerUsers.set(founder, customerId, benefitOnly.id(),
-                new CustomerDtos.CustomerUserWrite(false, false, false, true, false));
+                new CustomerDtos.CustomerUserWrite(false, false, false, true));
         Map<String, Object> benefitView = customers.get(benefitOnly, customerId);
         assertFalse(benefitView.containsKey("contact"));
         assertFalse(benefitView.containsKey("address"));
@@ -337,8 +346,8 @@ public class CustomerPermissionMysqlTest {
                         .items().get(0);
         assertEquals("金卡", benefit.name());
         assertEquals("权益正文", benefit.benefitsContent());
-        assertEquals(java.time.LocalDate.of(2025, 1, 1), benefit.startsOn());
-        assertEquals(java.time.LocalDate.of(2025, 12, 31), benefit.endsOn());
+        assertEquals(membership.id(), benefit.membershipId());
+        assertNotNull(benefit.updatedAt());
     }
 
     @Test
@@ -349,7 +358,7 @@ public class CustomerPermissionMysqlTest {
         long customerId = ((Number) create(founder, "撤销客户", "ENTERPRISE",
                 null, null, null, null).get("id")).longValue();
         customerUsers.set(founder, customerId, employee.id(),
-                new CustomerDtos.CustomerUserWrite(true, false, false, false, false));
+                new CustomerDtos.CustomerUserWrite(true, false, false, false));
 
         assertEquals(1, customers.page(employee, null, 0, 20).total());
         assertEquals(customerId, customers.get(employee, customerId).get("id"));
@@ -387,7 +396,7 @@ public class CustomerPermissionMysqlTest {
     }
 
     @Test
-    @DisplayName("五职位与五 bool 32 种组合")
+    @DisplayName("五职位与四项 bool 16 种组合")
     void everyRoleAndBooleanCombinationKeepsListAndDetailSame() {
         PermissionEvaluator.UserFact founder = users.create(Role.FOUNDER);
         Map<String, Object> customer = create(founder, "组合客户", "ENTERPRISE",
@@ -395,21 +404,18 @@ public class CustomerPermissionMysqlTest {
         long customerId = ((Number) customer.get("id")).longValue();
         MembershipDtos.View membership = memberships.create(founder,
                 new MembershipDtos.Write("组合会员", "组合权益"));
-        customerMemberships.create(founder, customerId, new CustomerDtos.CustomerMembershipWrite(
-                membership.id(), "COMBO-1", "2025-01-01", "2025-01-01", "2025-12-31"));
+        customerMemberships.add(founder, customerId, membership.id());
 
         for (Role role : List.of(Role.ADMIN, Role.DEPARTMENT_HEAD, Role.TEAM_LEAD,
                 Role.EMPLOYEE)) {
             PermissionEvaluator.UserFact actor = users.create(role);
-            for (int mask = 0; mask < 32; mask++) {
+            for (int mask = 0; mask < 16; mask++) {
                 boolean contact = (mask & 1) != 0;
                 boolean address = (mask & 2) != 0;
                 boolean notes = (mask & 4) != 0;
                 boolean benefits = (mask & 8) != 0;
-                boolean contracts = (mask & 16) != 0;
                 customerUsers.set(founder, customerId, actor.id(),
-                        new CustomerDtos.CustomerUserWrite(contact, address, notes,
-                                benefits, contracts));
+                        new CustomerDtos.CustomerUserWrite(contact, address, notes, benefits));
 
                 Map<String, Object> detail = customers.get(actor, customerId);
                 assertEquals(contact, detail.containsKey("contact"), role + " contact " + mask);
@@ -417,8 +423,7 @@ public class CustomerPermissionMysqlTest {
                 assertEquals(notes, detail.containsKey("notes"), role + " notes " + mask);
                 assertEquals(benefits, detail.containsKey("membershipBenefits"),
                         role + " benefits " + mask);
-                assertEquals(contracts, detail.containsKey("membershipContracts"),
-                        role + " contracts " + mask);
+                assertFalse(detail.containsKey("membershipContracts"));
                 PageResult<CustomerDtos.Summary> page = customers.page(actor, "组合客户", 0, 20);
                 assertEquals(1, page.total(), role + " total " + mask);
                 assertEquals(customerId, page.items().get(0).id(), role + " id " + mask);
@@ -430,7 +435,7 @@ public class CustomerPermissionMysqlTest {
         assertTrue(founderDetail.containsKey("address"));
         assertTrue(founderDetail.containsKey("notes"));
         assertTrue(founderDetail.containsKey("membershipBenefits"));
-        assertTrue(founderDetail.containsKey("membershipContracts"));
+        assertFalse(founderDetail.containsKey("membershipContracts"));
         assertEquals(customerCount(), customers.page(founder, null, 0, 20).total());
     }
 

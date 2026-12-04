@@ -176,13 +176,6 @@ class PreviewCustomers implements CustomerRepository {
   }) async {}
 
   @override
-  Future<CustomerPage<ManagedCustomerMembership>> listCustomerMemberships(
-    int customerId, {
-    required int page,
-    required int size,
-  }) async => _empty(page, size);
-
-  @override
   Future<CustomerPage<CustomerBenefit>> listCustomerBenefits(
     int customerId, {
     required int page,
@@ -190,18 +183,10 @@ class PreviewCustomers implements CustomerRepository {
   }) async => _empty(page, size);
 
   @override
-  Future<CustomerPage<CustomerContract>> listCustomerContracts(
-    int customerId, {
-    required int page,
-    required int size,
-  }) async => _empty(page, size);
+  Future<void> addCustomerMembership(int customerId, int membershipId) async {}
 
   @override
-  Future<void> saveCustomerMembership(
-    int customerId,
-    CustomerMembershipInput input, {
-    int? relationId,
-  }) async {}
+  Future<void> removeCustomerMembership(int customerId, int membershipId) async {}
 
   @override
   Future<CustomerPage<CustomerUser>> listCustomerUsers(

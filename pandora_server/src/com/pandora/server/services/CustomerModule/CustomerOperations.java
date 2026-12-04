@@ -75,7 +75,7 @@ public class CustomerOperations {
         permissions.require(actor, PermissionOperation.edit, PermissionResource.cust, self(actor));
     }
 
-    /** 客户目录、合同维护与授权维护只允许 edit=mng；不按职位硬编码。 */
+    /** 客户目录、当前会员关系与授权维护只允许 edit=mng；不按职位硬编码。 */
     public void requireManagement(PermissionEvaluator.UserFact actor) {
         requireEdit(actor);
         if (criterion(actor, PermissionOperation.edit) != PermissionCriterion.mng) {
@@ -132,7 +132,7 @@ public class CustomerOperations {
             String name = requiredText(request.name(), "name", 128);
             CustomerType type = customerType(request.customerType());
             String contactName = optionalText(request.contactName(), "contactName", 64);
-            String contactPhone = optionalText(request.contactPhone(), "contactPhone", 32);
+            String contactPhone = optionalPhone(request.contactPhone());
             String address = optionalText(request.address(), "address", 512);
             String notes = optionalText(request.notes(), "notes", 2000);
             requireEdit(actor);
@@ -162,7 +162,7 @@ public class CustomerOperations {
             String contactName = request.hasContactName()
                     ? optionalText(request.getContactName(), "contactName", 64) : null;
             String contactPhone = request.hasContactPhone()
-                    ? optionalText(request.getContactPhone(), "contactPhone", 32) : null;
+                    ? optionalPhone(request.getContactPhone()) : null;
             String address = request.hasAddress()
                     ? optionalText(request.getAddress(), "address", 512) : null;
             String notes = request.hasNotes()
@@ -197,20 +197,19 @@ public class CustomerOperations {
      */
     public Map<String, Object> project(Customer customer, CustomerUserGrantSnapshot grant) {
         return detail(customer, grant.canViewContact(), grant.canViewAddress(),
-                grant.canViewNotes(), grant.canViewMembership(), grant.canViewContract());
+                grant.canViewNotes(), grant.canViewMembership());
     }
 
     private Map<String, Object> detail(Customer customer, CustomerUser relation, boolean full) {
         return detail(customer, full || relation.isCanViewContact(),
                 full || relation.isCanViewAddress(),
                 full || relation.isCanViewNotes(),
-                full || relation.isCanViewMembership(),
-                full || relation.isCanViewContract());
+                full || relation.isCanViewMembership());
     }
 
     private Map<String, Object> detail(Customer customer, boolean contactVisible,
                                        boolean addressVisible, boolean notesVisible,
-                                       boolean benefitsVisible, boolean contractsVisible) {
+                                       boolean benefitsVisible) {
         Map<String, Object> view = new LinkedHashMap<>();
         view.put("id", customer.getId());
         view.put("name", customer.getName());
@@ -229,9 +228,6 @@ public class CustomerOperations {
         if (benefitsVisible) {
             view.put("membershipBenefits", benefits(customer.getId()));
         }
-        if (contractsVisible) {
-            view.put("membershipContracts", contracts(customer.getId()));
-        }
         return view;
     }
 
@@ -239,29 +235,16 @@ public class CustomerOperations {
         long total = customerMemberships.countByCustomerId(customerId);
         List<CustomerMembership> rows = total == 0
                 ? List.of()
-                : customerMemberships.findByCustomerIdOrderByStartsOnDescIdDesc(
+                : customerMemberships.findByCustomerIdOrderByUpdatedAtDescIdDesc(
                         customerId, PageRequest.of(0, EMBEDDED_MEMBERSHIP_LIMIT));
         Map<Long, Membership> definitions = definitions(rows);
         List<CustomerDtos.BenefitsItem> items = new ArrayList<>(rows.size());
         for (CustomerMembership row : rows) {
             Membership membership = requireDefinition(definitions, row.getMembershipId());
-            items.add(new CustomerDtos.BenefitsItem(row.getId(), membership.getName(),
-                    membership.getBenefitsContent(), row.getStartsOn(), row.getEndsOn()));
+            items.add(new CustomerDtos.BenefitsItem(row.getId(), row.getMembershipId(),
+                    membership.getName(), membership.getBenefitsContent(), row.getUpdatedAt()));
         }
         return new CustomerDtos.BenefitsGroup(items, 0, EMBEDDED_MEMBERSHIP_LIMIT, total);
-    }
-
-    private CustomerDtos.ContractsGroup contracts(long customerId) {
-        long total = customerMemberships.countByCustomerId(customerId);
-        List<CustomerMembership> rows = total == 0
-                ? List.of()
-                : customerMemberships.findByCustomerIdOrderByStartsOnDescIdDesc(
-                        customerId, PageRequest.of(0, EMBEDDED_MEMBERSHIP_LIMIT));
-        List<CustomerDtos.ContractItem> items = rows.stream()
-                .map(row -> new CustomerDtos.ContractItem(row.getId(), row.getContractNo(),
-                        row.getSignedOn()))
-                .toList();
-        return new CustomerDtos.ContractsGroup(items, 0, EMBEDDED_MEMBERSHIP_LIMIT, total);
     }
 
     private Map<Long, Membership> definitions(List<CustomerMembership> rows) {
@@ -311,6 +294,24 @@ public class CustomerOperations {
         }
         if (codePoints(trimmed) > max) {
             throw BusinessException.invalid(field, "最多 " + max + " 个字符");
+        }
+        return trimmed;
+    }
+
+    /**
+     * 客户电话与人员手机号同规则：trim 后为空即清空，非空必须是 11 位中国大陆手机号。
+     * 数据库列仍保留 VARCHAR(32) 存储余量，不靠列宽表达校验。
+     */
+    private static String optionalPhone(String value) {
+        if (value == null) {
+            return null;
+        }
+        String trimmed = value.strip();
+        if (trimmed.isEmpty()) {
+            return null;
+        }
+        if (trimmed.length() != 11 || !trimmed.matches("^1[3-9][0-9]{9}$")) {
+            throw BusinessException.invalid("contactPhone", "请输入 11 位手机号");
         }
         return trimmed;
     }

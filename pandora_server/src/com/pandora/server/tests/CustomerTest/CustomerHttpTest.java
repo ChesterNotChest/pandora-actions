@@ -39,7 +39,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /**
- * 客户 HTTP 形状：未知字段、字段边界、五组键的权限裁剪与 32 种 bool 组合。
+ * 客户 HTTP 形状：手机号严格规则、字段边界、四组键的权限裁剪与 16 种 bool 组合。
  *
  * <p>业务、关系、权限全部走真实 MySQL 服务；只有认证令牌使用测试替身。
  */
@@ -51,20 +51,13 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @Import(ModuleTestConfiguration.class)
 public class CustomerHttpTest {
 
-    @Autowired
-    MockMvc mvc;
-    @Autowired
-    ObjectMapper json;
-    @Autowired
-    CustomerService customers;
-    @Autowired
-    CustomerUserService customerUsers;
-    @Autowired
-    CustomerMembershipService customerMemberships;
-    @Autowired
-    MembershipService memberships;
-    @Autowired
-    ModuleTestConfiguration.TestUsers users;
+    @Autowired MockMvc mvc;
+    @Autowired ObjectMapper json;
+    @Autowired CustomerService customers;
+    @Autowired CustomerUserService customerUsers;
+    @Autowired CustomerMembershipService customerMemberships;
+    @Autowired MembershipService memberships;
+    @Autowired ModuleTestConfiguration.TestUsers users;
 
     @Test
     @DisplayName("未知字段/超限/空名整单拒绝，PATCH 缺省保持且空白清 null")
@@ -89,28 +82,31 @@ public class CustomerHttpTest {
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.error.fields.name").exists());
 
-        mvc.perform(post("/api/customers").header("Authorization", token)
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"name\":\"合法\",\"customerType\":\"BAD\","
-                                + "\"contactPhone\":\"111\"}"))
-                .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.error.fields.customerType").exists());
+        for (String invalidPhone : new String[]{"111", "138000000001", "12800000000"}) {
+            mvc.perform(post("/api/customers").header("Authorization", token)
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content("{\"name\":\"非法手机号\",\"customerType\":\"ENTERPRISE\","
+                                    + "\"contactPhone\":\"" + invalidPhone + "\"}"))
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.error.fields.contactPhone").exists());
+        }
         assertEquals(before, customers.page(founder, null, 0, 100).total());
 
         JsonNode created = body(mvc.perform(post("/api/customers").header("Authorization", token)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"name\":\"Patch 客户\",\"customerType\":\"ENTERPRISE\","
-                                + "\"contactName\":\"Alice\",\"contactPhone\":\"111\","
+                                + "\"contactName\":\"Alice\",\"contactPhone\":\" 13800000000 \","
                                 + "\"address\":\"Road\",\"notes\":\"Note\"}"))
                 .andExpect(status().isOk()).andReturn()).path("data");
         long id = created.get("id").asLong();
+        assertEquals("13800000000", created.path("contact").path("contactPhone").asText());
 
         mvc.perform(patch("/api/customers/" + id).header("Authorization", token)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"name\":null,\"contactPhone\":\"999\"}"))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.error.fields.name").exists());
-        assertEquals("111", body(mvc.perform(get("/api/customers/" + id)
+        assertEquals("13800000000", body(mvc.perform(get("/api/customers/" + id)
                         .header("Authorization", token)).andReturn())
                 .path("data").path("contact").path("contactPhone").asText());
 
@@ -131,6 +127,16 @@ public class CustomerHttpTest {
         assertTrue(cleared.path("contact").path("contactName").isNull());
         assertTrue(cleared.has("address"));
         assertTrue(cleared.path("address").isNull());
+        assertEquals("13800000000", cleared.path("contact").path("contactPhone").asText());
+
+        mvc.perform(patch("/api/customers/" + id).header("Authorization", token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"contactPhone\":\"   \"}"))
+                .andExpect(status().isOk());
+        JsonNode phoneCleared = body(mvc.perform(get("/api/customers/" + id)
+                        .header("Authorization", token)).andReturn()).path("data");
+        assertTrue(phoneCleared.path("contact").has("contactPhone"));
+        assertTrue(phoneCleared.path("contact").path("contactPhone").isNull());
         assertEquals("Patch 客户", customers.get(founder, id).get("name"));
     }
 
@@ -149,15 +155,6 @@ public class CustomerHttpTest {
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.error.fields.unknown").exists());
 
-        mvc.perform(post("/api/customers/" + customerId + "/memberships")
-                        .header("Authorization", token)
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"membershipId\":1,\"contractNo\":\"X\","
-                                + "\"signedOn\":\"2025-01-01\",\"startsOn\":\"2025-01-01\","
-                                + "\"endsOn\":\"2025-12-31\",\"unknown\":1}"))
-                .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.error.fields.unknown").exists());
-
         mvc.perform(put("/api/customers/" + customerId + "/users/" + employee.id())
                         .header("Authorization", token)
                         .contentType(MediaType.APPLICATION_JSON)
@@ -165,21 +162,11 @@ public class CustomerHttpTest {
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.error.fields.unknown").exists());
 
-        MembershipDtos.View membership = memberships.create(founder,
-                new MembershipDtos.Write("DTO 合法会员", "合法权益"));
-        CustomerDtos.ManagementItem relation = customerMemberships.create(founder, customerId,
-                new CustomerDtos.CustomerMembershipWrite(membership.id(), "DTO-1",
-                        "2025-01-01", "2025-01-01", "2025-12-31"));
-        mvc.perform(patch("/api/customers/" + customerId + "/memberships/"
-                        + relation.relationId())
+        mvc.perform(post("/api/customers/" + customerId + "/memberships")
                         .header("Authorization", token)
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"membershipId\":" + membership.id()
-                                + ",\"contractNo\":\"DTO-2\",\"signedOn\":\"2025-01-01\","
-                                + "\"startsOn\":\"2025-01-01\",\"endsOn\":\"2025-12-31\","
-                                + "\"unknown\":1}"))
-                .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.error.fields.unknown").exists());
+                        .content("{\"membershipId\":1}"))
+                .andExpect(status().isMethodNotAllowed());
     }
 
     @Test
@@ -190,7 +177,7 @@ public class CustomerHttpTest {
         long first = create(founder, "HTTP 关联客户");
         long second = create(founder, "HTTP 未关联客户");
         customerUsers.set(founder, first, admin.id(),
-                new CustomerDtos.CustomerUserWrite(false, false, false, false, false));
+                new CustomerDtos.CustomerUserWrite(false, false, false, false));
         String founderToken = users.authorization(founder);
         String adminToken = users.authorization(admin);
 
@@ -227,7 +214,7 @@ public class CustomerHttpTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.contact").exists())
                 .andExpect(jsonPath("$.data.membershipBenefits.total").value(0))
-                .andExpect(jsonPath("$.data.membershipContracts.total").value(0));
+                .andExpect(jsonPath("$.data.membershipContracts").doesNotExist());
     }
 
     @Test
@@ -237,30 +224,23 @@ public class CustomerHttpTest {
         long customerId = create(founder, "HTTP 投影客户");
         MembershipDtos.View membership = memberships.create(founder,
                 new MembershipDtos.Write("HTTP 金卡", "HTTP 权益正文"));
-        customerMemberships.create(founder, customerId, new CustomerDtos.CustomerMembershipWrite(
-                membership.id(), "HTTP-HT-1", "2025-01-01", "2025-01-01", "2025-12-31"));
+        customerMemberships.add(founder, customerId, membership.id());
 
-        PermissionEvaluator.UserFact contractOnly = users.create(Role.EMPLOYEE);
-        customerUsers.set(founder, customerId, contractOnly.id(),
-                new CustomerDtos.CustomerUserWrite(true, false, false, false, true));
-        JsonNode contract = body(mvc.perform(get("/api/customers/" + customerId)
-                        .header("Authorization", users.authorization(contractOnly))).andReturn())
+        PermissionEvaluator.UserFact contactOnly = users.create(Role.EMPLOYEE);
+        customerUsers.set(founder, customerId, contactOnly.id(),
+                new CustomerDtos.CustomerUserWrite(true, false, false, false));
+        JsonNode contact = body(mvc.perform(get("/api/customers/" + customerId)
+                        .header("Authorization", users.authorization(contactOnly))).andReturn())
                 .path("data");
-        assertTrue(contract.has("contact"));
-        assertTrue(contract.has("membershipContracts"));
-        assertFalse(contract.has("address"));
-        assertFalse(contract.has("notes"));
-        assertFalse(contract.has("membershipBenefits"));
-        JsonNode contractItem = contract.path("membershipContracts").path("items").get(0);
-        assertEquals("HTTP-HT-1", contractItem.path("contractNo").asText());
-        assertFalse(contractItem.has("name"));
-        assertFalse(contractItem.has("benefitsContent"));
-        assertFalse(contractItem.has("startsOn"));
-        assertEquals(1, contract.path("membershipContracts").path("total").asLong());
+        assertTrue(contact.has("contact"));
+        assertFalse(contact.has("address"));
+        assertFalse(contact.has("notes"));
+        assertFalse(contact.has("membershipBenefits"));
+        assertFalse(contact.has("membershipContracts"));
 
         PermissionEvaluator.UserFact benefitOnly = users.create(Role.EMPLOYEE);
         customerUsers.set(founder, customerId, benefitOnly.id(),
-                new CustomerDtos.CustomerUserWrite(false, false, false, true, false));
+                new CustomerDtos.CustomerUserWrite(false, false, false, true));
         JsonNode benefit = body(mvc.perform(get("/api/customers/" + customerId)
                         .header("Authorization", users.authorization(benefitOnly))).andReturn())
                 .path("data");
@@ -271,31 +251,33 @@ public class CustomerHttpTest {
         JsonNode benefitItem = benefit.path("membershipBenefits").path("items").get(0);
         assertEquals("HTTP 金卡", benefitItem.path("name").asText());
         assertEquals("HTTP 权益正文", benefitItem.path("benefitsContent").asText());
+        assertEquals(membership.id(), benefitItem.path("membershipId").asLong());
+        assertTrue(benefitItem.has("updatedAt"));
         assertFalse(benefitItem.has("contractNo"));
         assertFalse(benefitItem.has("signedOn"));
+        assertFalse(benefitItem.has("startsOn"));
+        assertFalse(benefitItem.has("endsOn"));
         assertEquals(1, benefit.path("membershipBenefits").path("total").asLong());
     }
 
     @Test
-    @DisplayName("32 种五 bool 组合的 HTTP 键存在性一致")
-    void allThirtyTwoBooleanCombinations() throws Exception {
+    @DisplayName("16 种四项 bool 组合的 HTTP 键存在性一致")
+    void allSixteenBooleanCombinations() throws Exception {
         PermissionEvaluator.UserFact founder = users.create(Role.FOUNDER);
         long customerId = create(founder, "HTTP 组合客户");
         MembershipDtos.View membership = memberships.create(founder,
                 new MembershipDtos.Write("组合会员", "组合权益"));
-        customerMemberships.create(founder, customerId, new CustomerDtos.CustomerMembershipWrite(
-                membership.id(), "COMBO-1", "2025-02-01", "2025-02-01", "2025-12-31"));
+        customerMemberships.add(founder, customerId, membership.id());
         PermissionEvaluator.UserFact employee = users.create(Role.EMPLOYEE);
         String founderToken = users.authorization(founder);
         String employeeToken = users.authorization(employee);
 
-        for (int mask = 0; mask < 32; mask++) {
+        for (int mask = 0; mask < 16; mask++) {
             Map<String, Object> flags = new LinkedHashMap<>();
             flags.put("canViewContact", (mask & 1) != 0);
             flags.put("canViewAddress", (mask & 2) != 0);
             flags.put("canViewNotes", (mask & 4) != 0);
             flags.put("canViewMembership", (mask & 8) != 0);
-            flags.put("canViewContract", (mask & 16) != 0);
             mvc.perform(put("/api/customers/" + customerId + "/users/" + employee.id())
                             .header("Authorization", founderToken)
                             .contentType(MediaType.APPLICATION_JSON)
@@ -309,15 +291,10 @@ public class CustomerHttpTest {
             assertEquals((mask & 4) != 0, data.has("notes"), "notes mask=" + mask);
             assertEquals((mask & 8) != 0, data.has("membershipBenefits"),
                     "benefits mask=" + mask);
-            assertEquals((mask & 16) != 0, data.has("membershipContracts"),
-                    "contracts mask=" + mask);
+            assertFalse(data.has("membershipContracts"), "contracts mask=" + mask);
             if ((mask & 8) != 0) {
                 assertTrue(data.path("membershipBenefits").has("total"));
                 assertEquals(1, data.path("membershipBenefits").path("total").asLong());
-            }
-            if ((mask & 16) != 0) {
-                assertTrue(data.path("membershipContracts").has("total"));
-                assertEquals(1, data.path("membershipContracts").path("total").asLong());
             }
         }
     }
@@ -329,7 +306,7 @@ public class CustomerHttpTest {
         PermissionEvaluator.UserFact employee = users.create(Role.EMPLOYEE);
         long customerId = create(founder, "HTTP 撤销客户");
         customerUsers.set(founder, customerId, employee.id(),
-                new CustomerDtos.CustomerUserWrite(true, true, true, true, true));
+                new CustomerDtos.CustomerUserWrite(true, true, true, true));
         String token = users.authorization(employee);
 
         mvc.perform(get("/api/customers/" + customerId).header("Authorization", token))

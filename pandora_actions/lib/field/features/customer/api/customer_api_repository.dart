@@ -69,23 +69,6 @@ final class CustomerApiRepository implements CustomerRepository {
   );
 
   @override
-  Future<CustomerPage<ManagedCustomerMembership>> listCustomerMemberships(
-    int id, {
-    required int page,
-    required int size,
-  }) => _decode(
-    (client, auth) => client.apiCustomersIdMembershipsGet(
-      authorization: auth,
-      id: id,
-      page: page,
-      size: size,
-      projection: 'management',
-    ),
-    (data) =>
-        CustomerProjectionCodec.page(data, CustomerProjectionCodec.management),
-  );
-
-  @override
   Future<CustomerPage<CustomerBenefit>> listCustomerBenefits(
     int id, {
     required int page,
@@ -96,28 +79,32 @@ final class CustomerApiRepository implements CustomerRepository {
       id: id,
       page: page,
       size: size,
-      projection: 'benefits',
     ),
     (data) =>
         CustomerProjectionCodec.page(data, CustomerProjectionCodec.benefit),
   );
 
   @override
-  Future<CustomerPage<CustomerContract>> listCustomerContracts(
-    int id, {
-    required int page,
-    required int size,
-  }) => _decode(
-    (client, auth) => client.apiCustomersIdMembershipsGet(
-      authorization: auth,
-      id: id,
-      page: page,
-      size: size,
-      projection: 'contracts',
-    ),
-    (data) =>
-        CustomerProjectionCodec.page(data, CustomerProjectionCodec.contract),
-  );
+  Future<void> addCustomerMembership(int id, int membershipId) async {
+    await _api.invoke(
+      (client, auth) => client.apiCustomersIdMembershipsMembershipIdPut(
+        authorization: auth,
+        id: id,
+        membershipId: membershipId,
+      ),
+    );
+  }
+
+  @override
+  Future<void> removeCustomerMembership(int id, int membershipId) async {
+    await _api.invoke(
+      (client, auth) => client.apiCustomersIdMembershipsMembershipIdDelete(
+        authorization: auth,
+        id: id,
+        membershipId: membershipId,
+      ),
+    );
+  }
 
   @override
   Future<CustomerPage<CustomerUser>> listCustomerUsers(
@@ -264,35 +251,6 @@ final class CustomerApiRepository implements CustomerRepository {
   }
 
   @override
-  Future<void> saveCustomerMembership(
-    int id,
-    CustomerMembershipInput input, {
-    int? relationId,
-  }) async {
-    final body = api.CustomerMembershipWriteRequest(
-      membershipId: input.membershipId,
-      contractNo: input.contractNo,
-      signedOn: input.signedOn,
-      startsOn: input.startsOn,
-      endsOn: input.endsOn,
-    );
-    await _api.invoke(
-      (client, auth) => relationId == null
-          ? client.apiCustomersIdMembershipsPost(
-              authorization: auth,
-              id: id,
-              body: body,
-            )
-          : client.apiCustomersIdMembershipsRelationIdPatch(
-              authorization: auth,
-              id: id,
-              relationId: relationId,
-              body: body,
-            ),
-    );
-  }
-
-  @override
   Future<void> setCustomerUser(
     int id,
     int userId,
@@ -308,7 +266,6 @@ final class CustomerApiRepository implements CustomerRepository {
           canViewAddress: access.canViewAddress,
           canViewNotes: access.canViewNotes,
           canViewMembership: access.canViewMembership,
-          canViewContract: access.canViewContract,
         ),
       ),
     );

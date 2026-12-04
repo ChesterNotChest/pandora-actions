@@ -1,0 +1,26 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:pandora_actions/admin/features/audit/audit_models.dart';
+
+void main() {
+  test('CUSTOMER_MEMBERSHIP_ADD_REMOVE标签与旧合同动作不存在', () {
+    expect(
+      AuditAction.labelOf('CUSTOMER_MEMBERSHIP_ADD'),
+      '新增客户会员',
+    );
+    expect(
+      AuditAction.labelOf('CUSTOMER_MEMBERSHIP_REMOVE'),
+      '移除客户会员',
+    );
+    expect(AuditAction.tryParse('CUSTOMER_MEMBERSHIP_ADD'),
+        AuditAction.customerMembershipAdd);
+    expect(AuditAction.tryParse('CUSTOMER_MEMBERSHIP_REMOVE'),
+        AuditAction.customerMembershipRemove);
+    expect(AuditAction.tryParse('CUSTOMER_MEMBERSHIP_CREATE'), isNull);
+    expect(AuditAction.tryParse('CUSTOMER_MEMBERSHIP_UPDATE'), isNull);
+    expect(AuditTargetType.tryParse('CUSTOMER_MEMBERSHIP'), isNull);
+    expect(AuditAction.labelOf('USER_RESTORE'), '复职人员');
+    expect(AuditAction.labelOf('UNKNOWN_ACTION'), 'UNKNOWN_ACTION');
+    expect(AuditTargetType.labelOf('CUSTOMER'), '客户');
+    expect(AuditTargetType.labelOf('UNKNOWN_TARGET'), 'UNKNOWN_TARGET');
+  });
+}

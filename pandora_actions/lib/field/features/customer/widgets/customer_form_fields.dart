@@ -28,12 +28,14 @@ class _CustomerFormFieldsState extends State<CustomerFormFields> {
   late final address = TextEditingController(text: widget.initial.address);
   late final notes = TextEditingController(text: widget.initial.notes);
   late CustomerType type = widget.initial.customerType;
+  bool _phoneTouched = false;
 
   void _emit() => widget.onChanged((
     name: name.text.trim(),
     customerType: type,
     contactName: contact.text.trim(),
-    contactPhone: phone.text.trim(),
+    // 编辑时未触碰电话不发送该字段；空白清空时发送空串以触发 PATCH null。
+    contactPhone: _phoneTouched ? phone.text.trim() : null,
     address: address.text.trim(),
     notes: notes.text.trim(),
   ));
@@ -44,6 +46,9 @@ class _CustomerFormFieldsState extends State<CustomerFormFields> {
     int limit, {
     bool required = false,
     int lines = 1,
+    String? Function(String value)? extraValidator,
+    FormFieldValidator<String>? validator,
+    ValueChanged<String>? onChanged,
   }) => Padding(
     padding: const EdgeInsets.only(bottom: 12),
     child: ValueListenableBuilder(
@@ -54,12 +59,18 @@ class _CustomerFormFieldsState extends State<CustomerFormFields> {
         enabled: widget.enabled,
         maxLines: lines,
         counterText: '${value.text.runes.length}/$limit',
-        validator: (text) => CustomerFieldLimits.validationError(
-          text ?? '',
-          limit,
-          required: required,
-        ),
-        onChanged: (_) => _emit(),
+        validator: validator ??
+            (text) =>
+                CustomerFieldLimits.validationError(
+                  text ?? '',
+                  limit,
+                  required: required,
+                ) ??
+                extraValidator?.call(text ?? ''),
+        onChanged: (value) {
+          onChanged?.call(value);
+          _emit();
+        },
       ),
     ),
   );
@@ -87,7 +98,13 @@ class _CustomerFormFieldsState extends State<CustomerFormFields> {
         ),
         const SizedBox(height: 12),
         _field('联系人', contact, CustomerFieldLimits.contactName),
-        _field('电话', phone, CustomerFieldLimits.contactPhone),
+        _field(
+          '电话',
+          phone,
+          CustomerFieldLimits.contactPhone,
+          validator: (text) => CustomerFieldLimits.contactPhoneError(text ?? ''),
+          onChanged: (_) => _phoneTouched = true,
+        ),
         _field('地址', address, CustomerFieldLimits.address),
         _field('备注', notes, CustomerFieldLimits.notes, lines: 3),
       ],

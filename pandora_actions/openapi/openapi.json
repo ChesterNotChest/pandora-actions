@@ -211,24 +211,10 @@
         },
         "type": "object"
       },
-      "ApiResponseCustomerMembershipManagementItem": {
+      "ApiResponseCustomerMembershipBenefitsItem": {
         "properties": {
           "data": {
-            "$ref": "#/components/schemas/CustomerMembershipManagementItem"
-          },
-          "error": {
-            "$ref": "#/components/schemas/ApiError"
-          },
-          "success": {
-            "type": "boolean"
-          }
-        },
-        "type": "object"
-      },
-      "ApiResponseCustomerMembershipProjection": {
-        "properties": {
-          "data": {
-            "$ref": "#/components/schemas/CustomerMembershipProjection"
+            "$ref": "#/components/schemas/CustomerMembershipBenefitsItem"
           },
           "error": {
             "$ref": "#/components/schemas/ApiError"
@@ -692,6 +678,20 @@
         },
         "type": "object"
       },
+      "ApiResponsePageResultCustomerMembershipBenefitsItem": {
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/PageResultCustomerMembershipBenefitsItem"
+          },
+          "error": {
+            "$ref": "#/components/schemas/ApiError"
+          },
+          "success": {
+            "type": "boolean"
+          }
+        },
+        "type": "object"
+      },
       "ApiResponsePageResultCustomerSummary": {
         "properties": {
           "data": {
@@ -1067,8 +1067,8 @@
               "CUSTOMER_UPDATE",
               "MEMBERSHIP_CREATE",
               "MEMBERSHIP_UPDATE",
-              "CUSTOMER_MEMBERSHIP_CREATE",
-              "CUSTOMER_MEMBERSHIP_UPDATE",
+              "CUSTOMER_MEMBERSHIP_ADD",
+              "CUSTOMER_MEMBERSHIP_REMOVE",
               "CUSTOMER_USER_SET",
               "CUSTOMER_USER_REMOVE",
               "CUSTOMER_TASK_BIND",
@@ -1171,7 +1171,6 @@
               "COMMENT",
               "CUSTOMER",
               "MEMBERSHIP",
-              "CUSTOMER_MEMBERSHIP",
               "CUSTOMER_USER",
               "EMPLOYEE_CONTRACT"
             ],
@@ -1465,7 +1464,8 @@
             "type": "string"
           },
           "contactPhone": {
-            "maxLength": 32,
+            "maxLength": 11,
+            "pattern": "^1[3-9][0-9]{9}$",
             "type": "string"
           }
         },
@@ -1482,7 +1482,9 @@
             "type": "string"
           },
           "contactPhone": {
-            "maxLength": 32,
+            "description": "trim 后可空；非空必须为 11 位中国大陆手机号",
+            "maxLength": 11,
+            "pattern": "^1[3-9][0-9]{9}$",
             "type": "string"
           },
           "customerType": {
@@ -1539,11 +1541,6 @@
             "description": "无关系或未授权时整个键不存在",
             "type": "null"
           },
-          "membershipContracts": {
-            "$ref": "#/components/schemas/CustomerMembershipContractsGroup",
-            "description": "无关系或未授权时整个键不存在",
-            "type": "null"
-          },
           "name": {
             "type": "string"
           },
@@ -1590,9 +1587,9 @@
           "benefitsContent": {
             "type": "string"
           },
-          "endsOn": {
-            "format": "date",
-            "type": "string"
+          "membershipId": {
+            "format": "int64",
+            "type": "integer"
           },
           "name": {
             "type": "string"
@@ -1601,186 +1598,11 @@
             "format": "int64",
             "type": "integer"
           },
-          "startsOn": {
-            "format": "date",
+          "updatedAt": {
+            "format": "date-time",
             "type": "string"
           }
         },
-        "type": "object"
-      },
-      "CustomerMembershipContractItem": {
-        "properties": {
-          "contractNo": {
-            "type": "string"
-          },
-          "relationId": {
-            "format": "int64",
-            "type": "integer"
-          },
-          "signedOn": {
-            "format": "date",
-            "type": "string"
-          }
-        },
-        "type": "object"
-      },
-      "CustomerMembershipContractsGroup": {
-        "properties": {
-          "items": {
-            "items": {
-              "$ref": "#/components/schemas/CustomerMembershipContractItem"
-            },
-            "type": "array"
-          },
-          "page": {
-            "format": "int32",
-            "type": "integer"
-          },
-          "size": {
-            "format": "int32",
-            "type": "integer"
-          },
-          "total": {
-            "format": "int64",
-            "type": "integer"
-          }
-        },
-        "type": "object"
-      },
-      "CustomerMembershipManagementItem": {
-        "properties": {
-          "benefitsContent": {
-            "type": "string"
-          },
-          "contractNo": {
-            "type": "string"
-          },
-          "endsOn": {
-            "format": "date",
-            "type": "string"
-          },
-          "membershipId": {
-            "format": "int64",
-            "type": "integer"
-          },
-          "membershipName": {
-            "type": "string"
-          },
-          "relationId": {
-            "format": "int64",
-            "type": "integer"
-          },
-          "signedOn": {
-            "format": "date",
-            "type": "string"
-          },
-          "startsOn": {
-            "format": "date",
-            "type": "string"
-          }
-        },
-        "type": "object"
-      },
-      "CustomerMembershipProjection": {
-        "properties": {
-          "items": {
-            "items": {
-              "$ref": "#/components/schemas/CustomerMembershipProjectionItem"
-            },
-            "type": "array"
-          },
-          "last": {
-            "type": "boolean"
-          },
-          "page": {
-            "format": "int32",
-            "type": "integer"
-          },
-          "size": {
-            "format": "int32",
-            "type": "integer"
-          },
-          "total": {
-            "format": "int64",
-            "type": "integer"
-          }
-        },
-        "type": "object"
-      },
-      "CustomerMembershipProjectionItem": {
-        "properties": {
-          "benefitsContent": {
-            "type": "string"
-          },
-          "contractNo": {
-            "type": "string"
-          },
-          "endsOn": {
-            "format": "date",
-            "type": "string"
-          },
-          "membershipId": {
-            "format": "int64",
-            "type": "integer"
-          },
-          "membershipName": {
-            "type": "string"
-          },
-          "name": {
-            "type": "string"
-          },
-          "relationId": {
-            "format": "int64",
-            "type": "integer"
-          },
-          "signedOn": {
-            "format": "date",
-            "type": "string"
-          },
-          "startsOn": {
-            "format": "date",
-            "type": "string"
-          }
-        },
-        "type": "object"
-      },
-      "CustomerMembershipWriteRequest": {
-        "properties": {
-          "contractNo": {
-            "maxLength": 64,
-            "type": "string"
-          },
-          "endsOn": {
-            "example": "2025-12-31",
-            "format": "date",
-            "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
-            "type": "string"
-          },
-          "membershipId": {
-            "format": "int64",
-            "minimum": 1,
-            "type": "integer"
-          },
-          "signedOn": {
-            "example": "2025-01-01",
-            "format": "date",
-            "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
-            "type": "string"
-          },
-          "startsOn": {
-            "example": "2025-01-01",
-            "format": "date",
-            "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
-            "type": "string"
-          }
-        },
-        "required": [
-          "contractNo",
-          "endsOn",
-          "membershipId",
-          "signedOn",
-          "startsOn"
-        ],
         "type": "object"
       },
       "CustomerSummary": {
@@ -1816,7 +1638,8 @@
           },
           "contactPhone": {
             "description": "缺省保持；空白文本清空为 null",
-            "maxLength": 32,
+            "maxLength": 11,
+            "pattern": "^1[3-9][0-9]{9}$",
             "type": "string"
           },
           "customerType": {
@@ -1851,9 +1674,6 @@
           "canViewContact": {
             "type": "boolean"
           },
-          "canViewContract": {
-            "type": "boolean"
-          },
           "canViewMembership": {
             "type": "boolean"
           },
@@ -1871,6 +1691,9 @@
           "id": {
             "format": "int64",
             "type": "integer"
+          },
+          "name": {
+            "type": "string"
           },
           "updatedAt": {
             "format": "date-time",
@@ -1890,10 +1713,6 @@
             "type": "boolean"
           },
           "canViewContact": {
-            "default": false,
-            "type": "boolean"
-          },
-          "canViewContract": {
             "default": false,
             "type": "boolean"
           },
@@ -2973,6 +2792,32 @@
           "items": {
             "items": {
               "$ref": "#/components/schemas/CustomerDetail"
+            },
+            "type": "array"
+          },
+          "last": {
+            "type": "boolean"
+          },
+          "page": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "size": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "total": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "PageResultCustomerMembershipBenefitsItem": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/CustomerMembershipBenefitsItem"
             },
             "type": "array"
           },
@@ -5758,15 +5603,6 @@
           },
           {
             "in": "query",
-            "name": "projection",
-            "required": false,
-            "schema": {
-              "default": "management",
-              "type": "string"
-            }
-          },
-          {
-            "in": "query",
             "name": "page",
             "required": false,
             "schema": {
@@ -5791,54 +5627,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ApiResponseCustomerMembershipProjection"
-                }
-              }
-            },
-            "description": "OK"
-          }
-        },
-        "tags": [
-          "customer-controller"
-        ]
-      },
-      "post": {
-        "operationId": "createMembership",
-        "parameters": [
-          {
-            "in": "header",
-            "name": "Authorization",
-            "required": false,
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "in": "path",
-            "name": "id",
-            "required": true,
-            "schema": {
-              "format": "int64",
-              "type": "integer"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/CustomerMembershipWriteRequest"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiResponseCustomerMembershipManagementItem"
+                  "$ref": "#/components/schemas/ApiResponsePageResultCustomerMembershipBenefitsItem"
                 }
               }
             },
@@ -5850,9 +5639,9 @@
         ]
       }
     },
-    "/api/customers/{id}/memberships/{relationId}": {
-      "patch": {
-        "operationId": "updateMembership",
+    "/api/customers/{id}/memberships/{membershipId}": {
+      "delete": {
+        "operationId": "removeMembership",
         "parameters": [
           {
             "in": "header",
@@ -5873,7 +5662,7 @@
           },
           {
             "in": "path",
-            "name": "relationId",
+            "name": "membershipId",
             "required": true,
             "schema": {
               "format": "int64",
@@ -5881,22 +5670,58 @@
             }
           }
         ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/CustomerMembershipWriteRequest"
-              }
-            }
-          },
-          "required": true
-        },
         "responses": {
           "200": {
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ApiResponseCustomerMembershipManagementItem"
+                  "$ref": "#/components/schemas/ApiResponseVoid"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "tags": [
+          "customer-controller"
+        ]
+      },
+      "put": {
+        "operationId": "addMembership",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Authorization",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "path",
+            "name": "membershipId",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseCustomerMembershipBenefitsItem"
                 }
               }
             },

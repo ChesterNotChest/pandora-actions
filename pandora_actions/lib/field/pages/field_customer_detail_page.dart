@@ -119,7 +119,7 @@ class _FieldCustomerDetailPageState extends State<FieldCustomerDetailPage> {
                       if (view.membershipBenefits case final page?)
                         _ProjectionSection<CustomerBenefit>(
                           key: ObjectKey(page),
-                          title: '会员权益',
+                          title: '当前会员权益',
                           createController: () => controller.collection(
                             (id, page, size) =>
                                 controller.repository.listCustomerBenefits(
@@ -131,23 +131,7 @@ class _FieldCustomerDetailPageState extends State<FieldCustomerDetailPage> {
                           ),
                           itemLabel: (item) =>
                               '${item.name}\n${item.benefitsContent}\n'
-                              '${_date(item.startsOn)} 至 ${_date(item.endsOn)}',
-                        ),
-                      if (view.membershipContracts case final page?)
-                        _ProjectionSection<CustomerContract>(
-                          key: ObjectKey(page),
-                          title: '会员合同',
-                          createController: () => controller.collection(
-                            (id, page, size) =>
-                                controller.repository.listCustomerContracts(
-                                  id,
-                                  page: page,
-                                  size: size,
-                                ),
-                            initialPage: page,
-                          ),
-                          itemLabel: (item) =>
-                              '${item.contractNo}\n签订日期 ${_date(item.signedOn)}',
+                              '更新 ${_time(item.updatedAt)}',
                         ),
                     ],
                   ],
@@ -158,7 +142,7 @@ class _FieldCustomerDetailPageState extends State<FieldCustomerDetailPage> {
   }
 }
 
-String _date(DateTime date) => date.toIso8601String().split('T').first;
+String _time(DateTime instant) => instant.toIso8601String().split('.').first;
 
 class _CustomerFacts extends StatelessWidget {
   const _CustomerFacts(this.view);

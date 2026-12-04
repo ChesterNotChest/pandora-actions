@@ -727,7 +727,7 @@ public class CustomerTaskMysqlTest {
     private void grantAll(PermissionEvaluator.UserFact founder, long customerId,
                           PermissionEvaluator.UserFact target) {
         customerUsers.set(founder, customerId, target.id(), new CustomerDtos.CustomerUserWrite(
-                true, true, true, true, true));
+                true, true, true, true));
     }
 
     private long ownerTask(PermissionEvaluator.UserFact owner,

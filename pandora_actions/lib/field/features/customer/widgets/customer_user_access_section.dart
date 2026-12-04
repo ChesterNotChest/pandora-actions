@@ -137,7 +137,10 @@ class _CustomerUserAccessSectionState extends State<CustomerUserAccessSection> {
         ),
         for (final user in _users.items)
           ListTile(
-            title: Text(user.name ?? '员工 ${user.userId}'),
+            title: Text(_displayName(user)),
+            subtitle: _displayName(user) == '未知人员'
+                ? Text('ID ${user.userId}')
+                : null,
             onTap: _busy ? null : () => _edit(user),
             trailing: TextButton(
               onPressed: _busy ? null : () => _revoke(user),
@@ -185,9 +188,8 @@ class _AccessDialogState extends State<_AccessDialog> {
     widget.user.access.canViewAddress,
     widget.user.access.canViewNotes,
     widget.user.access.canViewMembership,
-    widget.user.access.canViewContract,
   ];
-  static const _labels = ['联系方式', '地址', '备注', '会员权益', '合同信息'];
+  static const _labels = ['联系方式', '地址', '备注', '会员权益'];
   bool _saving = false;
   bool _failed = false;
 
@@ -210,7 +212,6 @@ class _AccessDialogState extends State<_AccessDialog> {
           canViewAddress: _enabled[1],
           canViewNotes: _enabled[2],
           canViewMembership: _enabled[3],
-          canViewContract: _enabled[4],
         ),
       );
       if (mounted && _eligible) Navigator.of(context).pop(true);
@@ -239,7 +240,7 @@ class _AccessDialogState extends State<_AccessDialog> {
           : Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Text(widget.user.name ?? '员工 ${widget.user.userId}'),
+                Text(_displayName(widget.user)),
                 for (var index = 0; index < _labels.length; index++)
                   SwitchListTile(
                     title: Text(_labels[index]),
@@ -264,4 +265,9 @@ class _AccessDialogState extends State<_AccessDialog> {
       ],
     ),
   );
+}
+
+String _displayName(CustomerUser user) {
+  final name = user.name?.trim() ?? '';
+  return name.isEmpty ? '未知人员' : name;
 }

@@ -62,10 +62,10 @@ enum AuditLogItemAction {
   membershipCreate('MEMBERSHIP_CREATE'),
   @JsonValue('MEMBERSHIP_UPDATE')
   membershipUpdate('MEMBERSHIP_UPDATE'),
-  @JsonValue('CUSTOMER_MEMBERSHIP_CREATE')
-  customerMembershipCreate('CUSTOMER_MEMBERSHIP_CREATE'),
-  @JsonValue('CUSTOMER_MEMBERSHIP_UPDATE')
-  customerMembershipUpdate('CUSTOMER_MEMBERSHIP_UPDATE'),
+  @JsonValue('CUSTOMER_MEMBERSHIP_ADD')
+  customerMembershipAdd('CUSTOMER_MEMBERSHIP_ADD'),
+  @JsonValue('CUSTOMER_MEMBERSHIP_REMOVE')
+  customerMembershipRemove('CUSTOMER_MEMBERSHIP_REMOVE'),
   @JsonValue('CUSTOMER_USER_SET')
   customerUserSet('CUSTOMER_USER_SET'),
   @JsonValue('CUSTOMER_USER_REMOVE')
@@ -172,8 +172,6 @@ enum AuditLogItemTargetType {
   customer('CUSTOMER'),
   @JsonValue('MEMBERSHIP')
   membership('MEMBERSHIP'),
-  @JsonValue('CUSTOMER_MEMBERSHIP')
-  customerMembership('CUSTOMER_MEMBERSHIP'),
   @JsonValue('CUSTOMER_USER')
   customerUser('CUSTOMER_USER'),
   @JsonValue('EMPLOYEE_CONTRACT')

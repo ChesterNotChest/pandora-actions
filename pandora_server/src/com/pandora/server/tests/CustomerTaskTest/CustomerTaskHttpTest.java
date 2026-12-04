@@ -121,7 +121,7 @@ public class CustomerTaskHttpTest {
     void customerProjectionHidesUnauthorizedGroups() throws Exception {
         Fixture fixture = fixture();
         customerUsers.set(fixture.founder(), fixture.customerId(), fixture.owner().id(),
-                new CustomerDtos.CustomerUserWrite(true, false, false, false, false));
+                new CustomerDtos.CustomerUserWrite(true, false, false, false));
         customerTasks.bind(fixture.owner().id(), fixture.taskId(), fixture.customerId());
 
         mvc.perform(get("/api/tasks/" + fixture.taskId() + "/customers")
@@ -133,7 +133,8 @@ public class CustomerTaskHttpTest {
                 .andExpect(jsonPath("$.data.items[0].address").doesNotExist())
                 .andExpect(jsonPath("$.data.items[0].notes").doesNotExist())
                 .andExpect(jsonPath("$.data.items[0].membershipBenefits").doesNotExist())
-                .andExpect(jsonPath("$.data.items[0].membershipContracts").doesNotExist());
+                .andExpect(jsonPath("$.data.items[0].membershipContracts").doesNotExist())
+                .andExpect(jsonPath("$.data.items[0].canViewContract").doesNotExist());
     }
 
     @Test
@@ -141,7 +142,7 @@ public class CustomerTaskHttpTest {
     void creationCandidateEndpointsUseFounderOwnGrants() throws Exception {
         Fixture fixture = fixture();
         customerUsers.set(fixture.founder(), fixture.customerId(), fixture.founder().id(),
-                new CustomerDtos.CustomerUserWrite(true, true, true, true, true));
+                new CustomerDtos.CustomerUserWrite(true, true, true, true));
         long outside = ((Number) customers.create(fixture.founder(),
                 new CustomerDtos.CreateRequest("HTTP 目录客户", "ENTERPRISE", null, null, null,
                         null)).get("id")).longValue();
@@ -206,7 +207,7 @@ public class CustomerTaskHttpTest {
                 "HTTP 客户", "ENTERPRISE", "Alice", "13800000000", "Road", "Note"))
                 .get("id")).longValue();
         customerUsers.set(founder, customerId, owner.id(),
-                new CustomerDtos.CustomerUserWrite(true, true, true, true, true));
+                new CustomerDtos.CustomerUserWrite(true, true, true, true));
         users.subordinate(reviewer.id(), owner.id());
         TaskCreateRequest request = users.inDepartment(owner.id(),
                 TaskFixture.createRequest("HTTP 任务", TaskFixture.at(1), TaskFixture.at(5),
