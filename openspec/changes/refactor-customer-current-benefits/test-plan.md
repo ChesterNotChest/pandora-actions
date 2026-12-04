@@ -208,7 +208,8 @@
 
 - Test/check:
   - [x] pandora_actions/test/field/customers/customer_detail_page_test.dart::三种授权投影中的仅会员/无会员两态
-- Assertion scope: can_view_membership=true 只出现当前会员只读列表；无 bool 时组键完全不存在；无合同组、维护动作或隐藏数量。
+  - [x] pandora_actions/test/field/customers/customer_detail_page_test.dart::卡通客户权益正文像素不被卡片前景覆盖
+- Assertion scope: can_view_membership=true 只出现当前会员只读列表，浅深色的权益正文实际绘制可见；无 bool 时不构建权益组或“暂无记录”占位；无合同组、维护动作或隐藏数量。
 
 #### Scenario: 第二页与切客户不串数据
 

@@ -88,9 +88,9 @@ abstract final class CheerfulTheme {
       outlinedButtonTheme: OutlinedButtonThemeData(style: secondaryButton),
       textButtonTheme: TextButtonThemeData(style: secondaryButton),
       cardTheme: base.cardTheme.copyWith(
-        color: Colors.transparent,
+        // 底色由 Material 在内容下方绘制，前景 shape 只画轮廓。
+        color: colors.surface,
         shape: CheerfulCardShape(
-          fillColor: colors.surface,
           accent: colors.sky,
           borderRadius: AppRadius.cardBorder,
           side: BorderSide(color: colors.hairline, width: AppStroke.hair),

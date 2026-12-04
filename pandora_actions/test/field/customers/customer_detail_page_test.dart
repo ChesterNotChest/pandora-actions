@@ -1,7 +1,11 @@
 import 'dart:async';
+import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:pandora_actions/core/theme/app_theme.dart';
+import 'package:pandora_actions/core/theme/cheerful_theme.dart';
 import 'package:pandora_actions/field/features/customer/customer_detail_controller.dart';
 import 'package:pandora_actions/field/features/customer/customer_models.dart';
 import 'package:pandora_actions/field/features/customer/customer_repository.dart';
@@ -133,6 +137,88 @@ void main() {
       expect(find.byTooltip('资料编辑'), findsNothing);
       expect(find.textContaining('加载更多'), findsNothing);
       expect(find.textContaining('隐藏'), findsNothing);
+      expect(find.text('暂无记录'), findsNothing);
+      expect(
+        find.textContaining('会员权益-1'),
+        id == 1 ? findsOneWidget : findsNothing,
+      );
+    }
+  });
+
+  testWidgets('卡通客户权益正文像素不被卡片前景覆盖', (tester) async {
+    for (final brightness in Brightness.values) {
+      final repository = _Repository();
+      final controller = CustomerDetailController(
+        repository,
+        isAccessDenied: (_) => false,
+      );
+      addTearDown(controller.dispose);
+      final opening = controller.open(1, isFounder: false);
+      repository.pending[1]!.complete(
+        CustomerView(
+          id: 1,
+          name: '中国银行',
+          type: CustomerType.enterprise,
+          membershipBenefits: CustomerPage(
+            items: [_benefit(1)],
+            page: 0,
+            size: 20,
+            total: 1,
+          ),
+        ),
+      );
+      await opening;
+      final boundaryKey = GlobalKey();
+      final theme = CheerfulTheme.of(brightness);
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: theme,
+          home: RepaintBoundary(
+            key: boundaryKey,
+            child: FieldCustomerDetailPage(
+              controller: controller,
+              onBack: () {},
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      final text = find.textContaining('会员权益-1');
+      expect(text, findsOneWidget);
+      final boundary =
+          boundaryKey.currentContext!.findRenderObject()!
+              as RenderRepaintBoundary;
+      final textRect = tester
+          .getRect(text)
+          .shift(-boundary.localToGlobal(Offset.zero))
+          .deflate(2);
+      final capture = (await tester.runAsync(() async {
+        final image = await boundary.toImage(pixelRatio: 1);
+        final pixels = (await image.toByteData(
+          format: ui.ImageByteFormat.rawRgba,
+        ))!;
+        return (image, pixels);
+      }))!;
+      final (image, pixels) = capture;
+      final ink = theme.extension<AppColors>()!.ink;
+      int inkPixels = 0;
+      for (int y = textRect.top.ceil(); y < textRect.bottom.floor(); y++) {
+        for (int x = textRect.left.ceil(); x < textRect.right.floor(); x++) {
+          final offset = (y * image.width + x) * 4;
+          final distance =
+              (pixels.getUint8(offset) - (ink.r * 255).round()).abs() +
+              (pixels.getUint8(offset + 1) - (ink.g * 255).round()).abs() +
+              (pixels.getUint8(offset + 2) - (ink.b * 255).round()).abs();
+          if (distance < 45) inkPixels++;
+        }
+      }
+      image.dispose();
+      expect(
+        inkPixels,
+        greaterThan(50),
+        reason: '$brightness 的权益文字必须实际可见，不能只存在于控件树',
+      );
+      expect(tester.takeException(), isNull);
     }
   });
 
