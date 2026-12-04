@@ -3,11 +3,11 @@
 ## Review Record
 
 - Change: add-customer-liaison-records
-- Reviewer: Codex 父代理，独立审查 DSH 计划。
+- Reviewer: Codex 父代理，独立审查 DSH 修订的计划。
 - Access: read-only；仅写本 review.md。
-- Reviewed plan: proposal.md、全部规格增量、design.md、test-plan.md；对照客户权限和详情控制器。
-- Invalidation scope: 规格、设计、测试映射的语义变化需重审。
-- Scope limit: 计划审查。
+- Reviewed plan: proposal.md、全部 specs 增量、design.md、test-plan.md；复核配套 tasks 的修订范围。包含书写人、倒序日期轴、居中日期与竖线缺口、收窄左栏，以及最新截图反馈：仅对接卡片的票券缺口固定在距顶部约 21 logical px，与日期头部对齐；正文展开和长姓名不改变缺口距顶位置。核对作者、字体及实际绘制路径的测试定位。
+- Invalidation scope: Requirement、Scenario、design decision、测试定位或断言范围的语义变化需重新审查。
+- Scope limit: 仅计划审查；卡片缺口固定顶部的实现、实际绘制几何及截图待验证，执行结果不写入本计划审查。
 
 ## Findings
 
@@ -15,12 +15,9 @@
 
 无。
 
-### 修订核对
+### Non-blocking
 
-- liaison 只保存技术主键及客户、对接时刻、正文三项业务事实；API、APP 模型与测试均包含 customerId。
-- 读取正式继承客户详情权限，包含创始人/有效关联人、失权、越权与不存在的场景映射；不再把未要求的维护 CRUD 列为待问。
-- 真实页面落点为 lib/field/pages/field_customer_detail_page.dart；底部折叠列表、逐行展开、分页、空态和失权隔离具体可实施。
-- 简单只读 Service 兼作实现，仓储与测试按 backend--customer-liaison 归属；不扩展维护、删除、通知或导入能力。
+无。授权到期的跨 change 联验已在 test-plan Coverage note 明确保留，未削弱原到期场景。
 
 ## Verdict
 

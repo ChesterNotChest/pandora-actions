@@ -2,18 +2,18 @@
 
 ## Purpose
 
-客户对接记录以最小事实保存客户、对接时间和正文，并通过只读分页接口供客户详情按时间回看；不引入维护、删除、作者、附件或通知字段。
+客户对接记录以最小事实保存客户、书写人、对接时间和正文，并通过只读分页接口供客户详情按时间回看；不引入维护、删除、附件或通知字段。书写人姓名只是读取时对当前用户事实的投影，不是对接记录的作者姓名快照列。
 
 ## ADDED Requirements
 
 ### Requirement: 对接记录读取沿用客户详情授权
 
-对接记录读取 SHALL 沿用客户详情现有授权：`cust view=mng` 可读任意存在客户；其他在职人员仅当本人存在当前有效 `customer_user` 关系时可读。无关系按客户详情既有语义拒绝，不新增独立权限资源，不按组织层级、任务审核资格或客户管理范围扩大，不提供跨客户或按用户列举入口。列表与客户详情 MUST 使用同一授权事实和时刻。
+对接记录读取 SHALL 沿用客户详情现有授权：`cust view=mng` 可读任意存在客户；其他在职人员仅当本人存在当前有效 `customer_user` 关系时可读。无关系按客户详情既有语义拒绝，不新增独立权限资源，不按组织层级、任务审核资格、客户管理范围或书写人身份扩大，不提供跨客户或按用户列举入口。列表与客户详情 MUST 使用同一授权事实和时刻。
 
 #### Scenario: 创始人与普通关联读取
 
 - **WHEN** 创始人无个人关联读取任意客户对接记录，管理员仅凭本人一条有效 `customer_user` 关系读取同一客户
-- **THEN** 创始人可读该客户全部记录；管理员只能读其有效关联客户的记录；两者都不因客户管理范围、组织层级或任务审核资格扩大到其它客户
+- **THEN** 创始人可读该客户全部记录；管理员只能读其有效关联客户的记录；两者都不因客户管理范围、组织层级、任务审核资格或书写人身份扩大到其它客户
 
 #### Scenario: 授权撤销或到期即时拒绝
 
@@ -25,14 +25,24 @@
 - **WHEN** 无关联员工请求某客户记录，或创始人请求不存在客户的记录
 - **THEN** 无关联员工在查客户前按客户详情语义拒绝；创始人得到不存在错误；两种路径都不泄露客户是否存在、隐藏名称或跨客户条目
 
+#### Scenario: 作者身份不授予额外权限
+
+- **WHEN** 某在职人员是某客户对接记录的书写人，但没有该客户当前有效 `customer_user` 关系且不是 `cust view=mng`
+- **THEN** 读取该客户对接记录仍按客户详情语义拒绝，不返回记录、总数或客户摘要；书写人身份本身不参与授权
+
 ### Requirement: 对接记录最小字段与稳定排序
 
-liaison SHALL 提供 id、customerId、liaisonAt、content 四项；业务列只有客户、对接时间和正文，id 仅为技术主键；MUST NOT 增加作者、附件、历史、通知、createdAt、updatedAt、deletedAt 等字段。liaisonAt SHALL 以 UTC 毫秒存储和返回；content SHALL 为完整正文，trim 后 1–4000 个 Unicode 码点。读取顺序 SHALL 为 liaisonAt DESC、id DESC。
+liaison SHALL 持久化 id、customerId、authorUserId、liaisonAt、content 五项；接口在读取时另投影 authorName，响应共 id、customerId、authorUserId、authorName、liaisonAt、content 六字段；authorName 不是持久化列/快照；MUST NOT 增加作者姓名快照、附件、历史、通知、createdAt/updatedAt/deletedAt。authorUserId SHALL 引用写记录的用户（`app_user.user_id`），作者离职/调动不过滤历史，空名回退用户 ID，且不授予客户查看权。liaisonAt SHALL 为 UTC 毫秒，content SHALL 为完整正文（trim 后 1–4000 码点），顺序 SHALL 为 liaisonAt DESC、id DESC。
 
 #### Scenario: 最小字段往返
 
-- **WHEN** 为客户写入一条对接记录并读取列表
-- **THEN** 只返回 id、customerId、liaisonAt、content；不出现作者、附件、历史、通知、创建/更新/删除时间等额外字段；liaisonAt 为 UTC `Z` 毫秒
+- **WHEN** 由某个用户书写一条对接记录并读取列表
+- **THEN** 只返回 id、customerId、authorUserId、authorName、liaisonAt、content；authorName 等于当前 `app_user.real_name`，不出现作者姓名快照、附件、历史、通知、创建/更新/删除时间等额外字段或列；liaisonAt 为 UTC `Z` 毫秒
+
+#### Scenario: 作者投影与历史可见性
+
+- **WHEN** 同一客户同页存在多个作者的记录，其中一个作者已离职/停用，一个作者的当前姓名为空白，且某条记录的作者姓名在记录写入后发生变化
+- **THEN** 每条记录返回自己的 authorUserId 和当前投影的 authorName；离职作者仍显示姓名、历史记录不被过滤；空白姓名回退为 authorUserId 字符串；姓名变化即时反映在投影中，不读取作者姓名快照，也不按记录逐条请求用户
 
 #### Scenario: 同毫秒排序
 
@@ -46,12 +56,12 @@ liaison SHALL 提供 id、customerId、liaisonAt、content 四项；业务列只
 
 ### Requirement: 客户对接记录只读分页
 
-系统 SHALL 提供 `GET /api/customers/{id}/liaisons` 只读分页查询，使用 `page`、`size`、`items`、`total`、`last` 统一分页约定；默认 size 20、合法范围 1–100；无匹配时 items 为空数组。查询 MUST NOT 写客户、授权、对接记录或任何其它事实。
+系统 SHALL 提供 `GET /api/customers/{id}/liaisons` 只读分页查询，使用 `page`、`size`、`items`、`total`、`last` 统一分页约定；默认 size 20、合法范围 1–100；无匹配时 items 为空数组。items 元素 SHALL 含 id、customerId、authorUserId、authorName、liaisonAt、content。查询 MUST NOT 写客户、授权、对接记录或任何其它事实。
 
 #### Scenario: 分页与排序
 
 - **WHEN** 某客户有 21 条记录，分别读取第 0 页和第 1 页
-- **THEN** 每页最多 20 条，顺序为 liaisonAt DESC、id DESC；total 为 21，last 正确表示是否还有下一页
+- **THEN** 每页最多 20 条，顺序为 liaisonAt DESC、id DESC；total 为 21，last 正确表示是否还有下一页；每项保留自己的 authorUserId 和 authorName
 
 #### Scenario: 空集合与末页
 
