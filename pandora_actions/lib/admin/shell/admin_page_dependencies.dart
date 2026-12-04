@@ -24,6 +24,7 @@ class AdminPageDependencies {
     required this.audit,
     this.taskHistory = const UnavailableTaskHistoryRepository(),
     this.contracts = const UnavailableEmployeeContractRepository(),
+    this.changeOwnPassword,
   });
 
   final AdminHomeRepository home;
@@ -36,6 +37,8 @@ class AdminPageDependencies {
 
   /// 员工劳动合同端口；未注入时页面保留显式失败默认实现。
   final EmployeeContractRepository contracts;
+  final Future<void> Function(String currentPassword, String newPassword)?
+  changeOwnPassword;
 
   /// 释放由本对象拥有的运行时资源；测试替身默认无操作。
   void dispose() {

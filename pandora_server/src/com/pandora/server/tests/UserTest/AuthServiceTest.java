@@ -339,23 +339,12 @@ public class AuthServiceTest {
     }
 
     @Test
-    @DisplayName("员工以有效凭据登录管理端：签发管理端会话且准入通过")
-    void employeeCanLoginToAdminConsole() {
-        User user = givenUser("staff", Position.STAFF, PASSWORD);
+    void employeeCannotLoginToAdminConsole() {
+        givenUser("staff", Position.STAFF, PASSWORD);
+        BusinessException denied = assertThrows(BusinessException.class,
+                () -> auth.loginAdminConsole("staff", PASSWORD, SOURCE));
+        assertEquals("DENIED", denied.fields().get("adminAdmission"));
 
-        AuthDtos.LoginResult admin = auth.loginAdminConsole("staff", PASSWORD, SOURCE);
-
-        assertNotNull(admin.token());
-        assertEquals(AuthDtos.ADMISSION_GRANTED, admin.adminAdmission());
-        assertEquals(user.getId(), admin.user().userId());
-        assertEquals("员工", admin.user().position());
-        assertTrue(sessionService.resolve(bearer(admin)).isPresent());
-        assertEquals(AuthChannel.ADMIN,
-                sessionService.resolve(bearer(admin)).orElseThrow().getChannel());
-        assertEquals(user.getId(), auth.currentActorId(bearer(admin)));
-        assertEquals("员工", auth.currentSession(bearer(admin), true).user().position());
-
-        // 员工端登录入口与令牌形态不变。
         AuthDtos.LoginResult field = loginField("staff", PASSWORD);
         assertEquals(AuthDtos.ADMISSION_NOT_APPLICABLE, field.adminAdmission());
         assertEquals(AuthChannel.FIELD,
@@ -363,21 +352,16 @@ public class AuthServiceTest {
     }
 
     @Test
-    @DisplayName("职位变化不使管理端会话失效，资源仍按当前职位判定")
-    void positionChangeDoesNotDenyAdminSession() {
-        User user = givenUser("lead", Position.TEAM_LEAD, PASSWORD);
-        AuthDtos.LoginResult admin = auth.loginAdminConsole("lead", PASSWORD, SOURCE);
-        assertEquals(AuthDtos.ADMISSION_GRANTED, admin.adminAdmission());
+    void positionChangeDeniesAdminSession() {
+        User user = givenUser("admin", Position.ADMIN, PASSWORD);
+        AuthDtos.LoginResult admin = auth.loginAdminConsole("admin", PASSWORD, SOURCE);
         assertNotNull(auth.currentSession(bearer(admin), true));
-
         user.setPosition(Position.STAFF);
         users.save(user);
-
-        // 管理端通道继续有效，不因不再是原职位被拒绝或清除会话。
-        assertEquals(user.getId(), auth.currentActorId(bearer(admin)));
-        AuthDtos.SessionInfo current = auth.currentSession(bearer(admin), true);
-        assertEquals(AuthDtos.ADMISSION_GRANTED, current.adminAdmission());
-        assertEquals("员工", current.user().position());
+        assertEquals("DENIED", assertThrows(BusinessException.class,
+                () -> auth.currentActorId(bearer(admin))).fields().get("adminAdmission"));
+        assertEquals("DENIED", assertThrows(BusinessException.class,
+                () -> auth.currentSession(bearer(admin), true)).fields().get("adminAdmission"));
     }
 
     @Test

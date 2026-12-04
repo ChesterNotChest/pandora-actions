@@ -7,6 +7,7 @@ import com.pandora.server.schema.AuthSession;
 import com.pandora.server.schema.Position;
 import com.pandora.server.schema.User;
 import com.pandora.server.services.AuthSessionService;
+import com.pandora.server.services.RolePermissionModule.PermissionEvaluator;
 import com.pandora.server.services.shared.BusinessException;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
@@ -58,7 +59,7 @@ public class AuthOperations {
     /**
      * 管理端登录：与员工端共用凭据校验，通过后签发管理端通道会话。
      *
-     * <p>不按职位准入：员工凭有效凭据同样取得管理端会话与 GRANTED 结论。
+     * <p>只有通过职位准入的账号可取得管理端会话。
      */
     public AuthDtos.LoginResult loginAdminConsole(String username, String password, String source) {
         return authenticate(username, password, source, true);
@@ -85,6 +86,7 @@ public class AuthOperations {
             // 口令错误与停用账号合并处理；停用账号也先跑一次真实比对。
             throw fail(source, account);
         }
+        if (adminConsole) requireWebAdmission(user);
 
         if (users.passwordNeedsUpgrade(user)) {
             // 提高工作因子后的一次性重算：用的是本次登录提供的明文。
@@ -145,7 +147,7 @@ public class AuthOperations {
      * <p>本方法不刷新、不顺延：访问凭据过期后由员工端用长期刷新凭据换取
      * 新访问凭据；管理端没有刷新能力，过期即失效。
      *
-     * @param adminConsole 是否要求管理端通道（不按职位复核）
+     * @param adminConsole 是否要求管理端通道
      */
     public AuthDtos.SessionInfo currentSession(String authorization, boolean adminConsole) {
         Authenticated authenticated = requireAuthenticated(authorization, adminConsole);
@@ -158,12 +160,10 @@ public class AuthOperations {
     /**
      * 供共享 {@code CurrentActorPort} 使用的当前操作者标识。
      *
-     * <p>管理端会话只校验会话本身，不按当前职位复核；职位变化不会使会话失效。
+     * <p>管理端通道请求复核当前职位。
      */
     public long currentActorId(String authorization) {
-        AuthSession session = sessions.resolve(authorization).orElseThrow(AuthOperations::unauthenticated);
-        User user = activeUser(session.getUserId());
-        return user.getId();
+        return requireAuthenticated(authorization, false).user().getId();
     }
 
     /**
@@ -178,10 +178,17 @@ public class AuthOperations {
         AuthSession session = sessions.resolve(authorization).orElseThrow(AuthOperations::unauthenticated);
         User user = activeUser(session.getUserId());
         if (adminConsole && session.getChannel() != AuthChannel.ADMIN) {
-            // 员工端令牌不能冒充管理端通道；这是通道隔离，不是职位准入。
             throw BusinessException.adminAdmissionDenied();
         }
+        if (session.getChannel() == AuthChannel.ADMIN) requireWebAdmission(user);
         return new Authenticated(user, session);
+    }
+
+    private static void requireWebAdmission(User user) {
+        Position position = user.getPosition();
+        if (position == null || !PermissionEvaluator.canEnterAdmin(position.role())) {
+            throw BusinessException.adminAdmissionDenied("仅管理员可以登录管理端");
+        }
     }
 
     private User activeUser(Long userId) {

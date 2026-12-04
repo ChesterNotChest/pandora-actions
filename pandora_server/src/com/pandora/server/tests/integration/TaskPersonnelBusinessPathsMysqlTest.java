@@ -1112,8 +1112,8 @@ public class TaskPersonnelBusinessPathsMysqlTest {
     }
 
     @Test
-    @DisplayName("管理员无归属创建任务同样拒绝缺省或null部门，显式真实部门成功后由创始人审核而不因顶层角色免审")
-    void administratorWithoutAffiliationCreatesTaskReviewedByFounder() throws Exception {
+    @DisplayName("管理员创建仍要求显式部门，创建免审，后续编辑由创始人审核")
+    void administratorCreatesWithoutReviewButEditRequiresFounder() throws Exception {
         beginTest();
         long dept = createDepartment("admin-create");
         assertAttemptStatus(createTaskAs(admin, "admin-omit", null, false,
@@ -1123,17 +1123,24 @@ public class TaskPersonnelBusinessPathsMysqlTest {
         long taskId = createTaskAs(admin, "admin-explicit", dept, true,
                 List.of(founderId), null).path("task").path("id").asLong();
         JsonNode detail = taskDetail(taskId, admin);
-        assertThat(detail.path("status").asText()).isEqualTo("PENDING_REVIEW");
+        assertThat(detail.path("status").asText()).isEqualTo("IN_PROGRESS");
         assertThat(detail.path("creatorId").asLong()).isEqualTo(rootId);
         assertThat(detail.path("responsibleUserId").asLong()).isEqualTo(rootId);
         assertThat(detail.path("departmentId").asInt()).isEqualTo(dept);
-        long request = findRequestId(taskId, founder);
-        assertThat(notificationDetail(request, founder).path("canProcess").asBoolean()).isTrue();
+        assertThat(activeRequestId(taskId)).isZero();
+        assertThat(jdbc.queryForList("""
+                select actor_id from notification
+                where target_type='TASK' and target_id=? and event_type='TASK_REVIEW_APPROVED'
+                """, Long.class, taskId)).containsExactly(rootId);
+        assertThat(jdbc.queryForObject("""
+                select count(*) from notification
+                where target_type='TASK' and target_id=? and event_type='TASK_REVIEW_REQUESTED'
+                """, Long.class, taskId)).isZero();
         JsonNode edited = ok(put("/api/tasks/" + taskId).header("Authorization", admin),
-                Map.of("name", taskName("admin-edits-pending"), "detail", "管理员修改待审核内容",
+                Map.of("name", taskName("admin-edits-active"), "detail", "管理员修改已生效内容",
                         "startTime", "2026-12-01T09:00:00+08:00", "endTime", "2026-12-02T18:00:00+08:00"));
         assertThat(edited.path("task").path("status").asText()).isEqualTo("PENDING_REVIEW");
-        assertThat(activeRequestId(taskId)).isEqualTo(request);
+        long request = findRequestId(taskId, founder);
         assertThat(notificationDetail(request, founder).path("resolutionState").asText()).isEqualTo("OPEN");
         assertThat(notificationDetail(request, founder).path("canProcess").asBoolean()).isTrue();
         assertForbidden(attemptReview(taskId, admin, "ACCEPT"));

@@ -3,6 +3,8 @@ import 'package:flutter/foundation.dart' show Uint8List;
 
 import '../../core/api/backend_api.dart';
 import '../../core/api/generated/client_index.dart';
+import '../../core/api/generated/openapi.swagger.dart' as gen;
+import '../../core/errors/app_failure.dart';
 import '../../core/runtime/runtime_scope.dart';
 import '../features/api/admin_api.dart';
 import '../features/api/admin_api_context.dart';
@@ -63,6 +65,24 @@ class AdminBackendDependencies {
         audit: auditRepository,
         taskHistory: BackendTaskHistoryRepository(context.api),
         contracts: BackendEmployeeContractRepository(context),
+        changeOwnPassword: (current, next) async {
+          final token = runtime.session.state.session?.token;
+          await activeBackend.invoke(
+            (client, authorization) => client.apiProfilePasswordPut(
+              authorization: authorization,
+              body: gen.ChangePasswordRequest(
+                currentPassword: current,
+                newPassword: next,
+              ),
+            ),
+          );
+          if (token != null && runtime.session.state.session?.token == token) {
+            await runtime.session.handleFailure(
+              AppFailure.unauthorized(message: '密码已修改，请重新登录'),
+              allowRefresh: false,
+            );
+          }
+        },
       );
     } on Object {
       // 运行时尚未配置完整时失败关闭：页面走各自的显式不可用实现。
@@ -84,6 +104,7 @@ class _RuntimeDependencies extends AdminPageDependencies {
     required super.audit,
     required super.taskHistory,
     required super.contracts,
+    required super.changeOwnPassword,
   });
 
   final BackendApi _backend;

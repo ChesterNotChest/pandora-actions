@@ -5,6 +5,8 @@ import 'package:pandora_actions/core/ui/paper_ui.dart';
 
 import 'admin_long_text.dart';
 import 'admin_nav.dart';
+import 'admin_page_dependencies.dart';
+import 'admin_password_dialog.dart';
 import 'admin_session.dart';
 
 /// 左侧导航栏：纸面底色、主文字色、同系列轮廓图标；浅色选中项沿用参考图的
@@ -333,6 +335,9 @@ class _AdminSessionFooterState extends State<AdminSessionFooter> {
         snapshot.isAdmitted && port is AdminLogoutPort
         ? port as AdminLogoutPort
         : null;
+    final changePassword = snapshot.isAdmitted
+        ? AdminPageDependenciesScope.maybeOf(context)?.changeOwnPassword
+        : null;
     return Padding(
       padding: EdgeInsets.fromLTRB(
         widget.narrow ? 12 : 16,
@@ -368,6 +373,27 @@ class _AdminSessionFooterState extends State<AdminSessionFooter> {
               ],
             ),
           ),
+          if (changePassword != null) ...<Widget>[
+            const SizedBox(height: 10),
+            PaperButton(
+              label: '修改密码',
+              icon: PaperGlyph.lock,
+              variant: PaperButtonVariant.secondary,
+              expand: true,
+              onPressed: _signingOut
+                  ? null
+                  : () {
+                      unawaited(
+                        showDialog<void>(
+                          context: context,
+                          builder: (_) => AdminPasswordDialog(
+                            changePassword: changePassword,
+                          ),
+                        ),
+                      );
+                    },
+            ),
+          ],
           if (logoutAction != null) ...<Widget>[
             const SizedBox(height: 10),
             PaperButton(
