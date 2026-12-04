@@ -107,17 +107,33 @@ public class CustomerOperations {
     }
 
     public Map<String, Object> get(PermissionEvaluator.UserFact actor, long id) {
+        VisibleCustomer visible = requireVisibleCustomer(actor, id);
+        return detail(visible.customer(), visible.relation(), visible.full());
+    }
+
+    /**
+     * 客户详情的唯一可见性入口：创始人只需客户存在；其他在职人员先证明本人
+     * 当前有效 {@code customer_user} 关系，再查客户，避免用 404/403 差异泄露存在性。
+     *
+     * <p>只读，不补建授权、不改客户事实；授权撤销/失效后下一次调用即拒绝。
+     * 返回的 {@code full} 表示是否走创始人全量投影，供客户详情复用同一组字段裁剪。
+     */
+    public VisibleCustomer requireVisibleCustomer(PermissionEvaluator.UserFact actor, long id) {
         requireView(actor);
         if (viewAll(actor)) {
             Customer customer = customers.findById(id).orElseThrow(BusinessException::notFound);
-            return detail(customer, null, true);
+            return new VisibleCustomer(customer, null, true);
         }
         // 非 mng 先证明本人关系；无关系时无论客户是否存在都只返回 403。
         CustomerUser relation = customerUsers.findByCustomerIdAndUserId(id, actor.id())
                 .filter(CustomerUser::isActive)
                 .orElseThrow(BusinessException::forbidden);
         Customer customer = customers.findById(id).orElseThrow(BusinessException::notFound);
-        return detail(customer, relation, false);
+        return new VisibleCustomer(customer, relation, false);
+    }
+
+    /** 已通过客户可见性检查的客户与本人关系快照；mng 无关系且 full=true。 */
+    public record VisibleCustomer(Customer customer, CustomerUser relation, boolean full) {
     }
 
     public Map<String, Object> create(PermissionEvaluator.UserFact actor,

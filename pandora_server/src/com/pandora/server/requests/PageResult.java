@@ -42,7 +42,7 @@ public record PageResult<T>(
      * @param total 总条数
      */
     public static <T> PageResult<T> of(List<T> items, int page, int size, long total) {
-        long consumed = (long) (page + 1) * size;
+        long consumed = (page + 1L) * size;
         return new PageResult<>(items, page, size, total, consumed >= total);
     }
 }
