@@ -116,7 +116,7 @@ DateTime _instantAt(int hour, int minute) =>
     testBusinessTime.toInstant(DateTime.utc(2026, 11, 5, hour, minute));
 
 void main() {
-  testWidgets('问候使用会话真实姓名和头像首字且不显示用户 ID', (WidgetTester tester) async {
+  testWidgets('问候使用会话真实姓名、头像首字与本人 ID', (WidgetTester tester) async {
     final FakeAvatarRepository avatars = FakeAvatarRepository();
     await pumpHome(
       tester,
@@ -130,7 +130,7 @@ void main() {
     expect(avatars.readIds.first, startsWith('user-a:'));
     expect(find.text('顾言，早上好'), findsOneWidget);
     expect(find.text('顾'), findsOneWidget);
-    expect(find.textContaining('user-a'), findsNothing);
+    expect(find.text('ID user-a'), findsOneWidget);
     final Rect avatar = tester.getRect(find.byType(UserAvatar));
     expect(avatar.center, const Offset(39, 39));
     expect(avatar.size, const Size(46, 46));
@@ -250,6 +250,28 @@ void main() {
     expect(repository.goalsCalls, greaterThan(goalsBefore));
     expect(find.text('顾言，早上好'), findsOneWidget);
     expect(tester.takeException(), isNull);
+  });
+
+
+  testWidgets('点击头像或本人 ID 进入我的，铃铛不触发', (WidgetTester tester) async {
+    int opened = 0;
+    await pumpHome(
+      tester,
+      user: testUser(name: '顾言'),
+      withDownloads: true,
+      onOpenProfile: () => opened++,
+    );
+
+    final Finder entry = find.byKey(HomeGreetingHeader.profileEntryKey);
+    expect(entry, findsOneWidget);
+    await tester.tap(entry);
+    expect(opened, 1);
+
+    await tester.tap(find.byKey(HomeGreetingHeader.idKey));
+    expect(opened, 2);
+
+    // 铃铛是独立的 48×48 trailing，不属于身份命中区。
+    expect(tester.getRect(entry).width, closeTo(60, .5));
   });
 
   testWidgets('无会话只显示你好且不渲染假头像', (WidgetTester tester) async {

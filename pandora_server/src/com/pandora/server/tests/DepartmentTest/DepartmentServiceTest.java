@@ -15,6 +15,7 @@ import com.pandora.server.repositories.TeamRepository.TeamRepository;
 import com.pandora.server.requests.CountResult;
 import com.pandora.server.requests.DepartmentDetail;
 import com.pandora.server.requests.DepartmentSummary;
+import com.pandora.server.requests.DepartmentListSummary;
 import com.pandora.server.requests.PageResult;
 import com.pandora.server.schema.Department;
 import com.pandora.server.schema.PermissionOperation;
@@ -27,6 +28,7 @@ import com.pandora.server.services.DepartmentService;
 import com.pandora.server.services.UserDepartmentModule.OrganizationPersonnelOperations;
 import com.pandora.server.services.RolePermissionModule.OrganizationCommandPermission;
 import com.pandora.server.services.PermissionService;
+import com.pandora.server.services.TaskModule.TaskOrganizationFacts;
 import com.pandora.server.services.UserModule.UserFacts;
 import jakarta.persistence.EntityManager;
 import org.junit.jupiter.api.BeforeEach;
@@ -49,6 +51,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.inOrder;
+import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
@@ -70,6 +73,9 @@ public class DepartmentServiceTest {
 
     @Mock
     private DepartmentRepository departmentRepository;
+
+    @Mock
+    TaskOrganizationFacts facts;
 
     @Mock
     private TeamRepository teamRepository;
@@ -104,7 +110,11 @@ public class DepartmentServiceTest {
     void setUp() {
         PermissionService permissions =
                 new PermissionService(rolePermissionRepository, currentActorPort, userFactsPort);
-        departmentService = new DepartmentService(departmentRepository, userFacts, permissions, currentOperatorProvider, personnel, new OrganizationCommandPermission(), com.pandora.server.services.AdminAuditLogModule.AdminAuditRecorder.NOOP);
+        lenient().when(facts.snapshot()).thenReturn(new TaskOrganizationFacts.Snapshot(
+                List.of(), List.of(), List.of()));
+        departmentService = new DepartmentService(departmentRepository, userFacts, permissions,
+                currentOperatorProvider, personnel, new OrganizationCommandPermission(),
+                com.pandora.server.services.AdminAuditLogModule.AdminAuditRecorder.NOOP, facts);
     }
 
     private void givenOperator(Role role) {
@@ -141,9 +151,9 @@ public class DepartmentServiceTest {
                 .thenAnswer(invocation -> new PageImpl<>(
                         List.of(new DepartmentSummary(3, "研发部", 9L)), invocation.getArgument(2), 100));
 
-        PageResult<DepartmentSummary> result = departmentService.readDepartments(" 研发 ", 0, size);
+        PageResult<DepartmentListSummary> result = departmentService.readDepartments(" 研发 ", 0, size);
 
-        assertThat(result.items()).containsExactly(new DepartmentSummary(3, "研发部", 9L));
+        assertThat(result.items()).containsExactly(new DepartmentListSummary(3, "研发部", 9L, false));
         assertThat(result.page()).isZero();
         assertThat(result.size()).isEqualTo(size);
         assertThat(result.total()).isEqualTo(100);
@@ -162,9 +172,9 @@ public class DepartmentServiceTest {
                 .thenReturn(new PageImpl<>(
                         List.of(new DepartmentSummary(3, "研发部", 9L)), PageRequest.of(0, 20), 40));
 
-        PageResult<DepartmentSummary> result = departmentService.readDepartments(null, null, null);
+        PageResult<DepartmentListSummary> result = departmentService.readDepartments(null, null, null);
 
-        assertThat(result.items()).containsExactly(new DepartmentSummary(3, "研发部", 9L));
+        assertThat(result.items()).containsExactly(new DepartmentListSummary(3, "研发部", 9L, false));
         assertThat(result.page()).isEqualTo(0);
         assertThat(result.size()).isEqualTo(20);
         assertThat(result.total()).isEqualTo(40);
@@ -180,7 +190,7 @@ public class DepartmentServiceTest {
                 .thenReturn(new PageImpl<>(
                         List.of(new DepartmentSummary(3, "研发部", 9L)), PageRequest.of(2, 1), 3));
 
-        PageResult<DepartmentSummary> result = departmentService.readDepartments("研发", 2, 1);
+        PageResult<DepartmentListSummary> result = departmentService.readDepartments("研发", 2, 1);
 
         assertThat(result.page()).isEqualTo(2);
         assertThat(result.last()).isTrue();
@@ -272,7 +282,7 @@ public class DepartmentServiceTest {
                 .thenReturn(new PageImpl<>(
                         List.of(new DepartmentSummary(3, "研发部", 9L)), PageRequest.of(0, 20), 1));
 
-        PageResult<DepartmentSummary> result = departmentService.readDepartments(" 研发 ", null, null);
+        PageResult<DepartmentListSummary> result = departmentService.readDepartments(" 研发 ", null, null);
 
         assertThat(result.page()).isZero();
         assertThat(result.size()).isEqualTo(20);

@@ -162,6 +162,7 @@ Future<void> pumpHome(
   FieldPageDependencies? dependencies,
   FieldHomeClock? clock,
   EdgeInsets padding = EdgeInsets.zero,
+  VoidCallback? onOpenProfile,
 }) async {
   await loadHomeTestFont();
   tester.view.physicalSize = viewport;
@@ -208,6 +209,7 @@ Future<void> pumpHome(
           child: FieldPageDependenciesScope(
             dependencies: deps,
             child: FieldHomePage(
+              onOpenProfile: onOpenProfile,
               repository: repository ?? readyHomeRepository(),
               dailyPlansRepository: daily,
               clock: clock ?? TestHomeClock(now),

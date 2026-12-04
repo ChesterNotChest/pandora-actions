@@ -63,6 +63,7 @@ class PeopleLookupApiRepository implements PeopleLookupRepository {
               id: _id(department, 'deptId'),
               label: _text(department, 'deptName'),
             ),
+            restrictedBusiness: _requiredBool(department, 'restrictedBusiness'),
           ),
         const PeopleLookupRow.group(
           label: '其他人员',
@@ -339,6 +340,12 @@ class PeopleLookupApiRepository implements PeopleLookupRepository {
   String _text(Map<String, dynamic> row, String field) {
     final value = _optionalText(row, field);
     if (value.isEmpty) throw _malformed();
+    return value;
+  }
+
+  bool _requiredBool(Map<String, dynamic> row, String field) {
+    final value = row[field];
+    if (value is! bool) throw _malformed();
     return value;
   }
 
