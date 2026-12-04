@@ -234,19 +234,6 @@ public class UserService {
     }
 
     /**
-     * 部署期引导管理员写入的公共事务入口：配置校验、空库判定、口令策略与
-     * 唯一写入入口由 {@link UserOperations#bootstrapAdmin} 承载。
-     *
-     * @param username 标准化后的登录名（可能为空串，表示未配置）
-     * @param password 部署配置口令原文
-     * @param realName 标准化后的姓名
-     */
-    @Transactional
-    public void bootstrapAdmin(String username, String password, String realName) {
-        operations.bootstrapAdmin(username, password, realName);
-    }
-
-    /**
      * 在职天数：账号创建时刻的东八区业务日历日到今天（同一业务时区）的
      * 自然日差，同日为 0，不为负。纯派生值，不落库，随每次读取实时计算。
      * 签名保留在门面，算法复用 {@link UserOperations#employmentDays} 同一实现。
