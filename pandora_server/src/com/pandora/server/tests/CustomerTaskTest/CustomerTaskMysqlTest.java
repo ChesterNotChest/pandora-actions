@@ -362,7 +362,7 @@ public class CustomerTaskMysqlTest {
                 assertTrue(releaseBind.await(10, TimeUnit.SECONDS), "等待撤销事务提交超时");
             }
             return result;
-        }).when(customerUserRepository).findActiveGrantSnapshot(anyLong(), anyLong());
+        }).when(customerUserRepository).findActiveGrantSnapshot(anyLong(), anyLong(), any());
 
         ExecutorService pool = Executors.newSingleThreadExecutor();
         try {
@@ -534,7 +534,7 @@ public class CustomerTaskMysqlTest {
                 () -> customerTasks.candidates(owner.id(), taskId, "客".repeat(129), 0, 20));
         assertEquals(400, tooLong.status());
         assertTrue(tooLong.fields().containsKey("keyword"));
-        verify(customerRepository, never()).findAuthorizedCandidates(any(), anyLong(), any());
+        verify(customerRepository, never()).findAuthorizedCandidates(any(), anyLong(), any(), any());
 
         // 客户用户目录的稳定分页仍按 userId ASC,id ASC；同名展示名不影响 userId 顺序。
         PermissionEvaluator.UserFact sameNameFirst = user(Role.EMPLOYEE);
@@ -545,9 +545,9 @@ public class CustomerTaskMysqlTest {
         grantAll(founder, directoryCustomer, sameNameFirst);
         grantAll(founder, directoryCustomer, sameNameSecond);
         PageResult<CustomerDtos.CustomerUserView> user0 = customerUsers.page(founder,
-                directoryCustomer, 0, 1);
+                directoryCustomer, 0, 1, false);
         PageResult<CustomerDtos.CustomerUserView> user1 = customerUsers.page(founder,
-                directoryCustomer, 1, 1);
+                directoryCustomer, 1, 1, false);
         long lower = Math.min(sameNameFirst.id(), sameNameSecond.id());
         long upper = Math.max(sameNameFirst.id(), sameNameSecond.id());
         assertEquals(lower, user0.items().get(0).userId());
@@ -614,7 +614,7 @@ public class CustomerTaskMysqlTest {
                 () -> customerTasks.creationCandidates(owner.id(), "客".repeat(129), 0, 20));
         assertEquals(400, tooLong.status());
         assertTrue(tooLong.fields().containsKey("keyword"));
-        verify(customerRepository, never()).findAuthorizedCandidates(any(), anyLong(), any());
+        verify(customerRepository, never()).findAuthorizedCandidates(any(), anyLong(), any(), any());
     }
 
     @Test
@@ -699,7 +699,7 @@ public class CustomerTaskMysqlTest {
         }
         if (customerUserRepositoryAnswer != null) {
             doAnswer(customerUserRepositoryAnswer).when(customerUserRepository)
-                    .findActiveGrantSnapshot(anyLong(), anyLong());
+                    .findActiveGrantSnapshot(anyLong(), anyLong(), any());
         }
         if (customerTaskRepositoryAnswer != null) {
             doAnswer(customerTaskRepositoryAnswer).when(customerTaskRepository)
@@ -726,8 +726,17 @@ public class CustomerTaskMysqlTest {
 
     private void grantAll(PermissionEvaluator.UserFact founder, long customerId,
                           PermissionEvaluator.UserFact target) {
-        customerUsers.set(founder, customerId, target.id(), new CustomerDtos.CustomerUserWrite(
-                true, true, true, true));
+        try {
+            customerUsers.create(founder, customerId, new CustomerDtos.CustomerUserCreateRequest(
+                    target.id(), true, true, true, true, null));
+        } catch (BusinessException conflict) {
+            if (conflict.status() != 409) {
+                throw conflict;
+            }
+            // 已有任意状态行（含刚撤销）：重授复用同一行并清撤销。
+            customerUsers.regrant(founder, customerId, target.id(),
+                    new CustomerDtos.CustomerUserWrite(true, true, true, true));
+        }
     }
 
     private long ownerTask(PermissionEvaluator.UserFact owner,

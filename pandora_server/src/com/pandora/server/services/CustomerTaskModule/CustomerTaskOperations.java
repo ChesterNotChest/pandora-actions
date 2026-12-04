@@ -28,6 +28,8 @@ import org.springframework.stereotype.Component;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
+import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.LinkedHashSet;
@@ -89,10 +91,10 @@ public class CustomerTaskOperations {
         requireTaskEdit(actorId, taskId);
         Paging.requireValid(page, size);
         String pattern = CustomerOperations.likePattern(keyword);
-        long total = customers.countAuthorizedCandidates(pattern, actorId);
+        long total = customers.countAuthorizedCandidates(pattern, actorId, now());
         List<Customer> rows = (long) page * size >= total
                 ? List.of()
-                : customers.findAuthorizedCandidates(pattern, actorId, PageRequest.of(page, size));
+                : customers.findAuthorizedCandidates(pattern, actorId, now(), PageRequest.of(page, size));
         return PageResult.of(rows.stream()
                 .map(customer -> new CustomerDtos.Summary(customer.getId(), customer.getName(),
                         customer.getCustomerType()))
@@ -112,10 +114,10 @@ public class CustomerTaskOperations {
         }
         Paging.requireValid(page, size);
         String pattern = CustomerOperations.likePattern(keyword);
-        long total = customers.countAuthorizedCandidates(pattern, actorId);
+        long total = customers.countAuthorizedCandidates(pattern, actorId, now());
         List<Customer> rows = (long) page * size >= total
                 ? List.of()
-                : customers.findAuthorizedCandidates(pattern, actorId, PageRequest.of(page, size));
+                : customers.findAuthorizedCandidates(pattern, actorId, now(), PageRequest.of(page, size));
         return PageResult.of(rows.stream()
                 .map(customer -> new CustomerDtos.Summary(customer.getId(), customer.getName(),
                         customer.getCustomerType()))
@@ -133,7 +135,7 @@ public class CustomerTaskOperations {
         if (normalized.isEmpty()) {
             return normalized;
         }
-        Set<Long> granted = customerUsers.findActiveGrantSnapshots(actorId, normalized)
+        Set<Long> granted = customerUsers.findActiveGrantSnapshots(actorId, normalized, now())
                 .stream()
                 .map(CustomerUserGrantSnapshot::customerId)
                 .collect(Collectors.toSet());
@@ -173,7 +175,7 @@ public class CustomerTaskOperations {
 
         Instant now = clock.instant().truncatedTo(ChronoUnit.MILLIS);
         for (long customerId : normalized) {
-            customerUsers.findActiveGrantSnapshotForUpdate(customerId, actorId)
+            customerUsers.findActiveGrantSnapshotForUpdate(customerId, actorId, now())
                     .orElseThrow(() -> BusinessException.invalid(
                             "customerIds", "所选客户已失去授权"));
             CustomerTask relation = customerTasks.findByCustomerIdAndTaskIdForUpdate(
@@ -193,16 +195,16 @@ public class CustomerTaskOperations {
                                                      int page, int size) {
         requireTaskView(actorId, taskId);
         Paging.requireValid(page, size);
-        long total = customers.countTaskCustomers(taskId, actorId);
+        long total = customers.countTaskCustomers(taskId, actorId, now());
         List<Customer> rows = (long) page * size >= total
                 ? List.of()
-                : customers.findTaskCustomers(taskId, actorId, PageRequest.of(page, size));
+                : customers.findTaskCustomers(taskId, actorId, now(), PageRequest.of(page, size));
         if (rows.isEmpty()) {
             return PageResult.of(List.of(), page, size, total);
         }
         List<Long> customerIds = rows.stream().map(Customer::getId).toList();
         Map<Long, CustomerUserGrantSnapshot> grants = customerUsers
-                .findActiveGrantSnapshots(actorId, customerIds).stream()
+                .findActiveGrantSnapshots(actorId, customerIds, now()).stream()
                 .collect(Collectors.toMap(CustomerUserGrantSnapshot::customerId,
                         Function.identity()));
         List<Map<String, Object>> items = rows.stream()
@@ -240,7 +242,7 @@ public class CustomerTaskOperations {
             TaskAccessSnapshot snapshot = tasks.findAccessSnapshotById(taskId)
                     .orElseThrow(BusinessException::notFound);
             requireTaskEdit(actorId, snapshot);
-            customerUsers.findActiveGrantSnapshot(customerId, actorId)
+            customerUsers.findActiveGrantSnapshot(customerId, actorId, now())
                     .orElseThrow(BusinessException::forbidden);
 
             // 固定锁序：用户 → 部门 → 任务 → 客户。
@@ -252,7 +254,7 @@ public class CustomerTaskOperations {
             customers.lockById(customerId).orElseThrow(BusinessException::notFound);
 
             // 锁后当前读：撤销先提交时这里读不到有效授权，不能再凭锁前快照写入。
-            customerUsers.findActiveGrantSnapshotForUpdate(customerId, actorId)
+            customerUsers.findActiveGrantSnapshotForUpdate(customerId, actorId, now())
                     .orElseThrow(BusinessException::forbidden);
             CustomerTask relation = customerTasks.findByCustomerIdAndTaskIdForUpdate(customerId,
                     taskId).orElse(null);
@@ -351,5 +353,10 @@ public class CustomerTaskOperations {
                 .put("taskId", relation.getTaskId())
                 .put("boundBy", relation.getBoundBy())
                 .put("active", relation.isActive());
+    }
+
+    /** 服务层统一取一次毫秒时刻，供共用有效谓词使用。 */
+    private Instant now() {
+        return clock.instant().truncatedTo(ChronoUnit.MILLIS);
     }
 }

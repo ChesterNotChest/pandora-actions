@@ -289,7 +289,7 @@ public class TaskCreateCustomerTransactionMysqlTest {
                 assertTrue(releaseCreate.await(10, TimeUnit.SECONDS), "等待并发撤销超时");
             }
             return result;
-        }).when(customerUserRepository).findActiveGrantSnapshots(anyLong(), any());
+        }).when(customerUserRepository).findActiveGrantSnapshots(anyLong(), any(), any());
 
         ExecutorService pool = Executors.newSingleThreadExecutor();
         try {
@@ -435,8 +435,16 @@ public class TaskCreateCustomerTransactionMysqlTest {
 
     private void grantAll(PermissionEvaluator.UserFact founder, long customerId,
                           PermissionEvaluator.UserFact target) {
-        customerUsers.set(founder, customerId, target.id(),
-                new CustomerDtos.CustomerUserWrite(true, true, true, true));
+        try {
+            customerUsers.create(founder, customerId, new CustomerDtos.CustomerUserCreateRequest(
+                    target.id(), true, true, true, true, null));
+        } catch (BusinessException conflict) {
+            if (conflict.status() != 409) {
+                throw conflict;
+            }
+            customerUsers.regrant(founder, customerId, target.id(),
+                    new CustomerDtos.CustomerUserWrite(true, true, true, true));
+        }
     }
 
     private long tag(PermissionEvaluator.UserFact founder, String name) {

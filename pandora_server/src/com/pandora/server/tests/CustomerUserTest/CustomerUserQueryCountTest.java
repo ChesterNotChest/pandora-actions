@@ -48,12 +48,13 @@ public class CustomerUserQueryCountTest {
         List<PermissionEvaluator.UserFact> targets = java.util.stream.IntStream.range(0, 8)
                 .mapToObj(index -> users.create(Role.EMPLOYEE)).toList();
         for (PermissionEvaluator.UserFact target : targets) {
-            customerUsers.set(founder, customerId, target.id(),
-                    new CustomerDtos.CustomerUserWrite(false, false, false, true));
+            customerUsers.create(founder, customerId, new CustomerDtos.CustomerUserCreateRequest(
+                    target.id(), false, false, false, true, null));
         }
 
         SqlCaptureStatementInspector.clear();
-        PageResult<CustomerDtos.CustomerUserView> page = customerUsers.page(founder, customerId, 0, 20);
+        PageResult<CustomerDtos.CustomerUserView> page =
+                customerUsers.page(founder, customerId, 0, 20, false);
 
         List<String> customerUserQueries = SqlCaptureStatementInspector.statements().stream()
                 .map(sql -> sql.toLowerCase(Locale.ROOT))

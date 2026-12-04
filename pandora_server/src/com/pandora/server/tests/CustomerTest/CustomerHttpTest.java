@@ -176,8 +176,7 @@ public class CustomerHttpTest {
         PermissionEvaluator.UserFact admin = users.create(Role.ADMIN);
         long first = create(founder, "HTTP 关联客户");
         long second = create(founder, "HTTP 未关联客户");
-        customerUsers.set(founder, first, admin.id(),
-                new CustomerDtos.CustomerUserWrite(false, false, false, false));
+        customerUsers.create(founder, first, new CustomerDtos.CustomerUserCreateRequest(admin.id(), false, false, false, false, null));
         String founderToken = users.authorization(founder);
         String adminToken = users.authorization(admin);
 
@@ -227,8 +226,7 @@ public class CustomerHttpTest {
         customerMemberships.add(founder, customerId, membership.id());
 
         PermissionEvaluator.UserFact contactOnly = users.create(Role.EMPLOYEE);
-        customerUsers.set(founder, customerId, contactOnly.id(),
-                new CustomerDtos.CustomerUserWrite(true, false, false, false));
+        customerUsers.create(founder, customerId, new CustomerDtos.CustomerUserCreateRequest(contactOnly.id(), true, false, false, false, null));
         JsonNode contact = body(mvc.perform(get("/api/customers/" + customerId)
                         .header("Authorization", users.authorization(contactOnly))).andReturn())
                 .path("data");
@@ -239,8 +237,7 @@ public class CustomerHttpTest {
         assertFalse(contact.has("membershipContracts"));
 
         PermissionEvaluator.UserFact benefitOnly = users.create(Role.EMPLOYEE);
-        customerUsers.set(founder, customerId, benefitOnly.id(),
-                new CustomerDtos.CustomerUserWrite(false, false, false, true));
+        customerUsers.create(founder, customerId, new CustomerDtos.CustomerUserCreateRequest(benefitOnly.id(), false, false, false, true, null));
         JsonNode benefit = body(mvc.perform(get("/api/customers/" + customerId)
                         .header("Authorization", users.authorization(benefitOnly))).andReturn())
                 .path("data");
@@ -271,6 +268,11 @@ public class CustomerHttpTest {
         PermissionEvaluator.UserFact employee = users.create(Role.EMPLOYEE);
         String founderToken = users.authorization(founder);
         String employeeToken = users.authorization(employee);
+        mvc.perform(post("/api/customers/" + customerId + "/users")
+                .header("Authorization", founderToken)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(json.writeValueAsString(java.util.Map.of("userId", employee.id()))))
+                .andExpect(status().isOk());
 
         for (int mask = 0; mask < 16; mask++) {
             Map<String, Object> flags = new LinkedHashMap<>();
@@ -305,8 +307,7 @@ public class CustomerHttpTest {
         PermissionEvaluator.UserFact founder = users.create(Role.FOUNDER);
         PermissionEvaluator.UserFact employee = users.create(Role.EMPLOYEE);
         long customerId = create(founder, "HTTP 撤销客户");
-        customerUsers.set(founder, customerId, employee.id(),
-                new CustomerDtos.CustomerUserWrite(true, true, true, true));
+        customerUsers.create(founder, customerId, new CustomerDtos.CustomerUserCreateRequest(employee.id(), true, true, true, true, null));
         String token = users.authorization(employee);
 
         mvc.perform(get("/api/customers/" + customerId).header("Authorization", token))

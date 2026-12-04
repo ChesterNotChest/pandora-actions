@@ -60,6 +60,10 @@ public class CustomerUser {
     @Column(name = "disabled_at", columnDefinition = "DATETIME(3)")
     private Instant disabledAt;
 
+    /** 预约收回时刻；NULL 表示未预约收回，到期由清理任务自动销毁关系行。 */
+    @Column(name = "revoke_at", columnDefinition = "DATETIME(3)")
+    private Instant revokeAt;
+
     protected CustomerUser() {
     }
 
@@ -99,8 +103,25 @@ public class CustomerUser {
         this.disabledAt = disabledAt;
     }
 
+    /**
+     * 设置收回时刻；传入 {@code null} 表示清空为长期有效。
+     * 只维护 {@code revoke_at} 本身，不恢复或改写 {@code disabled_at}。
+     */
+    public void updateRevokeAt(Instant revokeAt) {
+        this.revokeAt = revokeAt;
+    }
+
+    /** 人工撤销状态：只看 disabled_at，与收回时间无关。 */
     public boolean isActive() {
         return disabledAt == null;
+    }
+
+    /**
+     * 共用有效谓词：未人工撤销且（未预约收回或收回时刻未到）。
+     * {@code now >= revoke_at} 即时失权，由各读取入口以同一 Clock 时刻调用。
+     */
+    public boolean isActiveAt(Instant now) {
+        return disabledAt == null && (revokeAt == null || now.isBefore(revokeAt));
     }
 
     public Long getId() {
@@ -145,5 +166,9 @@ public class CustomerUser {
 
     public Instant getDisabledAt() {
         return disabledAt;
+    }
+
+    public Instant getRevokeAt() {
+        return revokeAt;
     }
 }

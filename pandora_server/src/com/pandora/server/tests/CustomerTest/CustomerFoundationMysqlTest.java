@@ -176,8 +176,8 @@ public class CustomerFoundationMysqlTest {
         assertFalse(loaded.isCanViewAddress());
         assertFalse(loaded.isCanViewNotes());
         assertFalse(loaded.isCanViewMembership());
-        assertEquals(1, customerUsers.findByCustomerIdAndDisabledAtIsNullOrderByUserIdAscIdAsc(
-                customer.getId()).size());
+        assertEquals(1, customerUsers.findActiveAtByCustomerIdOrderByUserIdAscIdAsc(
+                customer.getId(), Instant.now()).size());
 
         Instant revokedAt = Instant.parse("2026-05-06T07:08:09.123Z");
         loaded.applyGrants(true, false, false, true);
@@ -195,8 +195,8 @@ public class CustomerFoundationMysqlTest {
         assertEquals(1, jdbc.queryForObject(
                 "select count(*) from customer_user where customer_id=? and user_id=?",
                 Integer.class, customer.getId(), TARGET_ID), "逻辑撤销不得删除关系行");
-        assertTrue(customerUsers.findByCustomerIdAndDisabledAtIsNullOrderByUserIdAscIdAsc(
-                customer.getId()).isEmpty());
+        assertTrue(customerUsers.findActiveAtByCustomerIdOrderByUserIdAscIdAsc(
+                customer.getId(), Instant.now()).isEmpty());
         assertEquals(0, jdbc.queryForObject(
                 "select count(*) from information_schema.columns where table_schema=database() "
                         + "and table_name='customer_user' and column_name='can_view_contract'",

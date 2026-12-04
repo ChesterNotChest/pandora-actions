@@ -120,7 +120,7 @@ public class CustomerTaskHttpTest {
     @DisplayName("任务客户集合按本人bool裁剪，隐藏组键不存在")
     void customerProjectionHidesUnauthorizedGroups() throws Exception {
         Fixture fixture = fixture();
-        customerUsers.set(fixture.founder(), fixture.customerId(), fixture.owner().id(),
+        customerUsers.update(fixture.founder(), fixture.customerId(), fixture.owner().id(),
                 new CustomerDtos.CustomerUserWrite(true, false, false, false));
         customerTasks.bind(fixture.owner().id(), fixture.taskId(), fixture.customerId());
 
@@ -141,8 +141,7 @@ public class CustomerTaskHttpTest {
     @DisplayName("创建前候选创始人只含本人授权")
     void creationCandidateEndpointsUseFounderOwnGrants() throws Exception {
         Fixture fixture = fixture();
-        customerUsers.set(fixture.founder(), fixture.customerId(), fixture.founder().id(),
-                new CustomerDtos.CustomerUserWrite(true, true, true, true));
+        customerUsers.create(fixture.founder(), fixture.customerId(), new CustomerDtos.CustomerUserCreateRequest(fixture.founder().id(), true, true, true, true, null));
         long outside = ((Number) customers.create(fixture.founder(),
                 new CustomerDtos.CreateRequest("HTTP 目录客户", "ENTERPRISE", null, null, null,
                         null)).get("id")).longValue();
@@ -206,8 +205,7 @@ public class CustomerTaskHttpTest {
         long customerId = ((Number) customers.create(founder, new CustomerDtos.CreateRequest(
                 "HTTP 客户", "ENTERPRISE", "Alice", "13800000000", "Road", "Note"))
                 .get("id")).longValue();
-        customerUsers.set(founder, customerId, owner.id(),
-                new CustomerDtos.CustomerUserWrite(true, true, true, true));
+        customerUsers.create(founder, customerId, new CustomerDtos.CustomerUserCreateRequest(owner.id(), true, true, true, true, null));
         users.subordinate(reviewer.id(), owner.id());
         TaskCreateRequest request = users.inDepartment(owner.id(),
                 TaskFixture.createRequest("HTTP 任务", TaskFixture.at(1), TaskFixture.at(5),

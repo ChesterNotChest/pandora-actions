@@ -72,8 +72,7 @@ public class CustomerMysqlTest {
         long underline = id(create(founder, "下划_客户"));
         long underlineOther = id(create(founder, "下划X客户"));
         for (long id : List.of(first, second, underline, underlineOther)) {
-            customerUsers.set(founder, id, employee.id(),
-                    new CustomerDtos.CustomerUserWrite(false, false, false, false));
+            customerUsers.create(founder, id, new CustomerDtos.CustomerUserCreateRequest(employee.id(), false, false, false, false, null));
         }
 
         PageResult<CustomerDtos.Summary> employeePage = customers.page(employee, null, 0, 2);
@@ -156,8 +155,7 @@ public class CustomerMysqlTest {
                 "机密权益正文", "新的机密权益正文", "contractNo", "signedOn",
                 "startsOn", "endsOn");
 
-        CustomerDtos.CustomerUserView grant = customerUsers.set(founder, customerId, employee.id(),
-                new CustomerDtos.CustomerUserWrite(true, false, false, true));
+        CustomerDtos.CustomerUserView grant = customerUsers.create(founder, customerId, new CustomerDtos.CustomerUserCreateRequest(employee.id(), true, false, false, true, null));
         assertAudit("CUSTOMER_USER_SET", "CUSTOMER_USER", grant.id(), "{}");
         customerUsers.remove(founder, customerId, employee.id());
         assertAudit("CUSTOMER_USER_REMOVE", "CUSTOMER_USER", grant.id(), null);

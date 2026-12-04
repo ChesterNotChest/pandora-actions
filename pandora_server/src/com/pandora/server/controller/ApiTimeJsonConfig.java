@@ -31,6 +31,7 @@ public class ApiTimeJsonConfig {
         SimpleModule module = new SimpleModule("pandora-api-time");
         module.addSerializer(Instant.class, new FixedMillisInstantSerializer());
         module.addDeserializer(OffsetDateTime.class, new StrictOffsetDateTimeDeserializer());
+        module.addDeserializer(Instant.class, new StrictInstantDeserializer());
         return builder -> builder.addModule(module);
     }
 
@@ -52,6 +53,21 @@ public class ApiTimeJsonConfig {
             } catch (IllegalArgumentException ex) {
                 return (OffsetDateTime) context.handleWeirdStringValue(
                         OffsetDateTime.class, text, ex.getMessage());
+            }
+        }
+    }
+
+    /** Instant 输入与 OffsetDateTime 同一规则：必须带偏移且最多 3 位小数。 */
+    static final class StrictInstantDeserializer extends ValueDeserializer<Instant> {
+        @Override
+        public Instant deserialize(JsonParser parser, DeserializationContext context)
+                throws JacksonException {
+            String text = parser.getString();
+            try {
+                return BusinessTime.parseApiOffsetDateTime(text).toInstant();
+            } catch (IllegalArgumentException ex) {
+                return (Instant) context.handleWeirdStringValue(
+                        Instant.class, text, ex.getMessage());
             }
         }
     }
