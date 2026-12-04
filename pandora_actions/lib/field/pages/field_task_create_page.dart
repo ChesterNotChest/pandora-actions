@@ -10,6 +10,10 @@ import '../../core/time/business_time.dart';
 import '../../core/ui/paper_ui.dart';
 import '../features/annotations/annotation_repository.dart';
 import '../features/annotations/initial_tag_selector.dart';
+import '../features/customer/customer_models.dart';
+import '../features/customer/customer_repository.dart';
+import '../features/customer/customer_route_pages.dart';
+import '../features/customer/widgets/task_customer_picker.dart';
 import '../features/task_detail/task_detail_assignee_picker.dart';
 import '../features/task_detail/task_detail_models.dart';
 import '../features/task_detail/task_detail_repository.dart';
@@ -28,6 +32,7 @@ class FieldTaskCreatePage extends StatefulWidget {
     required this.repository,
     required this.assigneeDirectory,
     this.tagRepository,
+    this.customerRepository,
     this.onCreated,
     this.onBack,
     this.initialDate,
@@ -40,6 +45,9 @@ class FieldTaskCreatePage extends StatefulWidget {
 
   /// 已有标签目录；省略时从页面依赖读取，独立测试可显式注入。
   final AnnotationRepository? tagRepository;
+
+  /// 客户候选源；省略时读取 [CustomerRepositoryScope]。
+  final CustomerRepository? customerRepository;
 
   final ValueChanged<TaskDetailView>? onCreated;
   final VoidCallback? onBack;
@@ -67,9 +75,11 @@ class _FieldTaskCreatePageState extends State<FieldTaskCreatePage> {
   late DateTime _deadline;
   final List<TaskPerson> _assignees = <TaskPerson>[];
   final List<TagLabel> _initialTags = <TagLabel>[];
+  final List<CustomerView> _selectedCustomers = <CustomerView>[];
   Map<TaskDraftField, String> _errors = const <TaskDraftField, String>{};
   String? _failureMessage;
   bool _submitting = false;
+  bool _contextLoading = false;
   TaskCreationContext? _creationContext;
   int? _departmentId;
   String? _contextError;
@@ -77,6 +87,11 @@ class _FieldTaskCreatePageState extends State<FieldTaskCreatePage> {
 
   Future<void> _loadCreationContext() async {
     final epoch = ++_contextEpoch;
+    setState(() {
+      _contextLoading = true;
+      _contextError = null;
+      _creationContext = null;
+    });
     try {
       final repository = widget.repository;
       if (repository is! TaskCreationContextRepository) {
@@ -91,20 +106,42 @@ class _FieldTaskCreatePageState extends State<FieldTaskCreatePage> {
         _creationContext = context;
         _departmentId = context.chooseDepartment ? null : context.departmentId;
         _contextError = null;
+        _contextLoading = false;
       });
     } catch (_) {
       if (mounted && epoch == _contextEpoch) {
         setState(() {
           _contextError = '所属部门读取失败，请重试。';
+          _contextLoading = false;
         });
       }
     }
+  }
+
+  void _showMessage(String message) {
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(message)));
   }
 
   /// 生产路由的依赖包里已有共享标签目录；独立 Widget 测试可直接注入。
   AnnotationRepository? get _tagRepository =>
       widget.tagRepository ??
       FieldPageDependencies.of(context).dataSources?.annotationRepository;
+
+  CustomerRepository? get _customerRepository =>
+      widget.customerRepository ?? CustomerRepositoryScope.maybeOf(context);
+
+  void _setSelectedCustomers(List<CustomerView> customers) {
+    setState(() {
+      _selectedCustomers
+        ..clear()
+        ..addAll(customers);
+      _errors = Map<TaskDraftField, String>.of(_errors)
+        ..remove(TaskDraftField.customers);
+      _failureMessage = null;
+    });
+  }
 
   /// 是否全天任务：只切换入口控件与校验口径，不清零草稿中已有的时分。
   bool _allDay = false;
@@ -218,9 +255,19 @@ class _FieldTaskCreatePageState extends State<FieldTaskCreatePage> {
   }
 
   Future<void> _submit() async {
-    if (_submitting ||
-        _creationContext == null ||
-        !_creationContext!.mayCreate) {
+    if (_submitting) return;
+    if (_contextLoading) return;
+    if (_contextError != null) {
+      _showMessage('所属部门读取失败，请重试。');
+      return;
+    }
+    final TaskCreationContext? context = _creationContext;
+    if (context == null) {
+      _showMessage('所属部门读取失败，请重试。');
+      return;
+    }
+    if (context.ordinaryWithoutDepartment) {
+      _showMessage('你现在不属于任何部门，不能创建任务');
       return;
     }
     if (_departmentId == null) {
@@ -240,6 +287,9 @@ class _FieldTaskCreatePageState extends State<FieldTaskCreatePage> {
       assignees: List<TaskPerson>.unmodifiable(_assignees),
       allDay: _allDay,
       initialTags: List<TagLabel>.unmodifiable(_initialTags),
+      customerIds: _selectedCustomers
+          .map((customer) => customer.id)
+          .toList(growable: false),
     );
     final Map<TaskDraftField, String> errors = draft.validate(
       requireAssignees: true,
@@ -323,42 +373,59 @@ class _FieldTaskCreatePageState extends State<FieldTaskCreatePage> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: <Widget>[
-                  if (_creationContext?.chooseDepartment ?? false)
-                    DropdownButtonFormField<int>(
-                      key: const Key('task-create-department'),
-                      initialValue: _departmentId,
-                      decoration: InputDecoration(
-                        labelText: '所属部门',
-                        errorText: _errors[TaskDraftField.department],
-                      ),
-                      items: [
-                        for (final entry
-                            in _creationContext!.departments.entries)
-                          DropdownMenuItem(
-                            value: entry.key,
-                            child: Text(entry.value),
-                          ),
-                      ],
-                      onChanged: _submitting
-                          ? null
-                          : (value) => setState(() {
-                              _departmentId = value;
-                              _errors = {..._errors}
-                                ..remove(TaskDraftField.department);
-                            }),
-                    )
-                  else if (_creationContext != null)
+                  if (_contextLoading)
                     Text(
-                      _creationContext!.mayCreate
-                          ? '所属部门：${_creationContext!.departments[_departmentId] ?? ''}'
-                          : '请先分配部门后再创建任务',
+                      '正在读取所属部门……',
+                      key: const Key('task-create-context-loading'),
+                    )
+                  else if (_contextError != null) ...[
+                    Text(
+                      _contextError!,
+                      key: const Key('task-create-context-error'),
                     ),
-                  if (_contextError != null) ...[
-                    Text(_contextError!),
                     TextButton(
                       onPressed: _loadCreationContext,
                       child: const Text('重新读取所属部门'),
                     ),
+                  ] else if (_creationContext != null) ...[
+                    if (_creationContext!.chooseDepartment)
+                      DropdownButtonFormField<int>(
+                        key: const Key('task-create-department'),
+                        initialValue: _departmentId,
+                        decoration: InputDecoration(
+                          labelText: '所属部门',
+                          errorText: _errors[TaskDraftField.department],
+                        ),
+                        items: [
+                          for (final entry
+                              in _creationContext!.departments.entries)
+                            DropdownMenuItem(
+                              value: entry.key,
+                              child: Text(entry.value),
+                            ),
+                        ],
+                        onChanged: _submitting
+                            ? null
+                            : (value) => setState(() {
+                                _departmentId = value;
+                                _errors = {..._errors}
+                                  ..remove(TaskDraftField.department);
+                              }),
+                      )
+                    else ...[
+                      Text(
+                        '所属部门：'
+                        '${_departmentId == null ? '未分配' : _creationContext!.departments[_departmentId] ?? ''}',
+                      ),
+                      if (_errors[TaskDraftField.department] != null)
+                        Text(
+                          _errors[TaskDraftField.department]!,
+                          key: const Key('task-create-department-error'),
+                          style: text.body.copyWith(
+                            color: AppTheme.colors(context).danger,
+                          ),
+                        ),
+                    ],
                   ],
                   const SizedBox(height: AppSpace.formRow),
                   PaperTextField(
@@ -465,6 +532,14 @@ class _FieldTaskCreatePageState extends State<FieldTaskCreatePage> {
                     ],
                   ),
                   const SizedBox(height: AppSpace.md),
+                  TaskCustomerSelection(
+                    repository: _customerRepository,
+                    selected: _selectedCustomers,
+                    onChanged: _setSelectedCustomers,
+                    enabled: !_submitting,
+                    errorText: _errors[TaskDraftField.customers],
+                  ),
+                  const SizedBox(height: AppSpace.md),
                   Text('关联人', style: text.nav),
                   const SizedBox(height: AppSpace.xs),
                   if (_assignees.isEmpty)
@@ -532,10 +607,7 @@ class _FieldTaskCreatePageState extends State<FieldTaskCreatePage> {
                           key: const Key('task-create-submit'),
                           label: _submitting ? '正在创建…' : '创建任务',
                           icon: PaperGlyph.save,
-                          onPressed:
-                              _submitting ||
-                                  _creationContext == null ||
-                                  !_creationContext!.mayCreate
+                          onPressed: _submitting || _contextLoading
                               ? null
                               : _submit,
                         ),

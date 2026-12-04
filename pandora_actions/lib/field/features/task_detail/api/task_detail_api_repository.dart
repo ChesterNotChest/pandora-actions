@@ -204,6 +204,7 @@ class TaskDetailApiRepository
             initialTagIds: draft.initialTags
                 .map((tag) => tag.id)
                 .toList(growable: false),
+            customerIds: draft.customerIds,
           ),
         ),
       );
@@ -675,6 +676,7 @@ class TaskDetailApiRepository
         'endTime' => TaskDraftField.deadline,
         'assigneeUserIds' || 'userIds' => TaskDraftField.assignees,
         'initialTagIds' => TaskDraftField.initialTags,
+        'customerIds' => TaskDraftField.customers,
         'departmentId' => TaskDraftField.department,
         _ => null,
       };

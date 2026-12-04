@@ -181,7 +181,7 @@ public final class TaskFixture {
         return new TaskCreateRequest(name, "详情",
                 OffsetDateTime.ofInstant(start.toInstant(BUSINESS_OFFSET), BUSINESS_OFFSET),
                 OffsetDateTime.ofInstant(end.toInstant(BUSINESS_OFFSET), BUSINESS_OFFSET),
-                assigneeUserIds, departmentId, allDay, null);
+                assigneeUserIds, departmentId, allDay, null, null);
     }
 
     /** 编辑请求（三态全天标记）：{@code null} 表示不改写。 */
@@ -217,7 +217,7 @@ public final class TaskFixture {
     public static TaskCreateRequest createRequestWithInitialTags(String name, List<Long> initialTagIds) {
         return new TaskCreateRequest(name, "详情",
                 at(1).atOffset(BUSINESS_OFFSET), at(2).atOffset(BUSINESS_OFFSET),
-                null, null, false, initialTagIds);
+                null, null, false, initialTagIds, null);
     }
 
     /** 固定时钟当月内的一天，用于构造确定的起止时间。 */

@@ -1011,6 +1011,47 @@ final class _$Openapi extends Openapi {
   }
 
   @override
+  Future<Response<ApiResponsePageResultCustomerSummary>>
+  _apiCustomersTaskCreateCandidatesGet({
+    String? authorization,
+    String? keyword,
+    int? page,
+    int? size,
+    SwaggerMetaData swaggerMetaData = const SwaggerMetaData(
+      description: '',
+      summary: '',
+      operationId: 'creationCandidates',
+      consumes: [],
+      produces: [],
+      security: [],
+      tags: ["customer-task-controller"],
+      deprecated: false,
+    ),
+  }) {
+    final Uri $url = Uri.parse('/api/customers/task-create-candidates');
+    final Map<String, dynamic> $params = <String, dynamic>{
+      'keyword': keyword,
+      'page': page,
+      'size': size,
+    };
+    final Map<String, String> $headers = {
+      if (authorization != null) 'Authorization': authorization,
+    };
+    final Request $request = Request(
+      'GET',
+      $url,
+      client.baseUrl,
+      parameters: $params,
+      headers: $headers,
+      tag: swaggerMetaData,
+    );
+    return client.send<
+      ApiResponsePageResultCustomerSummary,
+      ApiResponsePageResultCustomerSummary
+    >($request);
+  }
+
+  @override
   Future<Response<ApiResponseCustomerDetail>> _apiCustomersIdGet({
     String? authorization,
     required int? id,

@@ -158,7 +158,10 @@ public class GlobalExceptionHandler {
     public ResponseEntity<ApiResponse<Void>> handleValidation(MethodArgumentNotValidException ex) {
         Map<String, String> fields = new LinkedHashMap<>();
         for (FieldError fe : ex.getBindingResult().getFieldErrors()) {
-            fields.putIfAbsent(fe.getField(), fe.getDefaultMessage());
+            // 仅创建任务的 customerIds 容器错误归并到契约字段；其它资源路径保持不变。
+            String field = fe.getField().matches("customerIds\\[\\d+\\]")
+                    ? "customerIds" : fe.getField();
+            fields.putIfAbsent(field, fe.getDefaultMessage());
         }
         log.warn("参数校验失败: {}", fields);
         return ResponseEntity.badRequest()

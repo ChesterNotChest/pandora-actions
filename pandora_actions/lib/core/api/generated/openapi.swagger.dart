@@ -1236,6 +1236,56 @@ abstract class Openapi extends ChopperService {
 
   ///
   ///@param Authorization
+  ///@param keyword
+  ///@param page
+  ///@param size
+  Future<chopper.Response<ApiResponsePageResultCustomerSummary>>
+  apiCustomersTaskCreateCandidatesGet({
+    String? authorization,
+    String? keyword,
+    int? page,
+    int? size,
+  }) {
+    generatedMapping.putIfAbsent(
+      ApiResponsePageResultCustomerSummary,
+      () => ApiResponsePageResultCustomerSummary.fromJsonFactory,
+    );
+
+    return _apiCustomersTaskCreateCandidatesGet(
+      authorization: authorization?.toString(),
+      keyword: keyword,
+      page: page,
+      size: size,
+    );
+  }
+
+  ///
+  ///@param Authorization
+  ///@param keyword
+  ///@param page
+  ///@param size
+  @GET(path: '/api/customers/task-create-candidates')
+  Future<chopper.Response<ApiResponsePageResultCustomerSummary>>
+  _apiCustomersTaskCreateCandidatesGet({
+    @Header('Authorization') String? authorization,
+    @Query('keyword') String? keyword,
+    @Query('page') int? page,
+    @Query('size') int? size,
+    @chopper.Tag()
+    SwaggerMetaData swaggerMetaData = const SwaggerMetaData(
+      description: '',
+      summary: '',
+      operationId: 'creationCandidates',
+      consumes: [],
+      produces: [],
+      security: [],
+      tags: ["customer-task-controller"],
+      deprecated: false,
+    ),
+  });
+
+  ///
+  ///@param Authorization
   ///@param id
   Future<chopper.Response<ApiResponseCustomerDetail>> apiCustomersIdGet({
     String? authorization,
@@ -20141,6 +20191,7 @@ class TaskCreateRequest {
   const TaskCreateRequest({
     this.allDay,
     required this.assigneeUserIds,
+    this.customerIds,
     this.departmentId,
     this.detail,
     required this.endTime,
@@ -20159,6 +20210,8 @@ class TaskCreateRequest {
   final bool? allDay;
   @JsonKey(name: 'assigneeUserIds', defaultValue: <int>[])
   final List<int> assigneeUserIds;
+  @JsonKey(name: 'customerIds', defaultValue: <int>[])
+  final List<int>? customerIds;
   @JsonKey(name: 'departmentId')
   final int? departmentId;
   @JsonKey(name: 'detail')
@@ -20183,6 +20236,11 @@ class TaskCreateRequest {
                 const DeepCollectionEquality().equals(
                   other.assigneeUserIds,
                   assigneeUserIds,
+                )) &&
+            (identical(other.customerIds, customerIds) ||
+                const DeepCollectionEquality().equals(
+                  other.customerIds,
+                  customerIds,
                 )) &&
             (identical(other.departmentId, departmentId) ||
                 const DeepCollectionEquality().equals(
@@ -20217,6 +20275,7 @@ class TaskCreateRequest {
   int get hashCode =>
       const DeepCollectionEquality().hash(allDay) ^
       const DeepCollectionEquality().hash(assigneeUserIds) ^
+      const DeepCollectionEquality().hash(customerIds) ^
       const DeepCollectionEquality().hash(departmentId) ^
       const DeepCollectionEquality().hash(detail) ^
       const DeepCollectionEquality().hash(endTime) ^
@@ -20230,6 +20289,7 @@ extension $TaskCreateRequestExtension on TaskCreateRequest {
   TaskCreateRequest copyWith({
     bool? allDay,
     List<int>? assigneeUserIds,
+    List<int>? customerIds,
     int? departmentId,
     String? detail,
     DateTime? endTime,
@@ -20240,6 +20300,7 @@ extension $TaskCreateRequestExtension on TaskCreateRequest {
     return TaskCreateRequest(
       allDay: allDay ?? this.allDay,
       assigneeUserIds: assigneeUserIds ?? this.assigneeUserIds,
+      customerIds: customerIds ?? this.customerIds,
       departmentId: departmentId ?? this.departmentId,
       detail: detail ?? this.detail,
       endTime: endTime ?? this.endTime,
@@ -20252,6 +20313,7 @@ extension $TaskCreateRequestExtension on TaskCreateRequest {
   TaskCreateRequest copyWithWrapped({
     Wrapped<bool?>? allDay,
     Wrapped<List<int>>? assigneeUserIds,
+    Wrapped<List<int>?>? customerIds,
     Wrapped<int?>? departmentId,
     Wrapped<String?>? detail,
     Wrapped<DateTime>? endTime,
@@ -20264,6 +20326,7 @@ extension $TaskCreateRequestExtension on TaskCreateRequest {
       assigneeUserIds: (assigneeUserIds != null
           ? assigneeUserIds.value
           : this.assigneeUserIds),
+      customerIds: (customerIds != null ? customerIds.value : this.customerIds),
       departmentId: (departmentId != null
           ? departmentId.value
           : this.departmentId),

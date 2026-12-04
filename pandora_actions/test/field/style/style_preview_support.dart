@@ -229,6 +229,20 @@ class PreviewCustomers implements CustomerRepository {
   }) async => _empty(page, size);
 
   @override
+  Future<CustomerPage<CustomerView>> listTaskCreateCandidates({
+    required String keyword,
+    required int page,
+    required int size,
+  }) async => CustomerPage<CustomerView>(
+    items: view.name.contains(keyword)
+        ? <CustomerView>[view]
+        : <CustomerView>[],
+    page: page,
+    size: size,
+    total: view.name.contains(keyword) ? 1 : 0,
+  );
+
+  @override
   Future<CustomerPage<CustomerView>> listTaskCustomers(
     int taskId, {
     required int page,

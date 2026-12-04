@@ -11,6 +11,7 @@ import com.pandora.server.services.shared.Paging;
 
 
 import com.pandora.server.services.*;
+import com.pandora.server.services.CustomerTaskModule.CustomerTaskOperations;
 import com.pandora.server.services.NotificationModule.NotificationOperations;
 import com.pandora.server.services.TaskUserModule.TaskUserOperations;
 
@@ -109,6 +110,9 @@ public class TaskOperations {
     private final TaskReviewReopener reviewReopener;
     private final NotificationOperations notifications;
     private final TaskWriteDepartmentLock writeLock;
+    /** 创建事务内的客户关系写入；创建无客户时不会调用。 */
+    @Autowired
+    private CustomerTaskOperations customerTasks;
 
     /**
      * 修正编排统一端口（D8）：任务写命令在同一写事务末位调用；受影响人员由端口定位。
@@ -168,6 +172,11 @@ public class TaskOperations {
             boolean allDay = request.allDayOrDefault();
             requireValidRange(startTime, endTime, allDay);
             List<Tag> selectedTags = validateInitialTags(request.initialTagIds());
+            // 锁前只做一次当前授权批量预检；锁后创建路径还会按任务/客户当前事实复核。
+            List<Long> selectedCustomerIds = request.customerIds() == null
+                    || request.customerIds().isEmpty()
+                    ? List.of()
+                    : customerTasks.requireCreationCandidates(actorId, request.customerIds());
             List<Long> lockedPeople = new ArrayList<>();
             if (request.assigneeUserIds() != null) lockedPeople.addAll(request.assigneeUserIds());
             lockedPeople.add(actorId);
@@ -204,6 +213,10 @@ public class TaskOperations {
             Task saved = repository.save(created);
             taskUserService.assignForNewTask(saved.getId(), request.assigneeUserIds());
             bindInitialTags(saved.getId(), selectedTags);
+            // 任务、关联人、初始标签与客户关系共用本事务；任一客户失败则整单回滚。
+            if (!selectedCustomerIds.isEmpty()) {
+                customerTasks.bindForNewTask(actorId, saved.getId(), selectedCustomerIds);
+            }
             if (notifications != null) {
                 if (selfReview) {
                     notifications.approveImmediately(saved.getId(), actorId);

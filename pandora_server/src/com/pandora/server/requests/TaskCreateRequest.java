@@ -25,13 +25,18 @@ import java.util.List;
  * 不存在或已停用则整次创建失败。缺省或空数组表示创建时没有标签，不先建任务
  * 再调用普通标记接口。
  *
+ * <p>{@code customerIds} 是<b>可选</b>的客户关联：每个标识必须是正整数，按首次
+ * 出现保序去重；给出时与任务、关联人和初始标签在同一事务内写入，任一客户不存在、
+ * 已失去本人授权或任务已不可编辑都使整次创建失败。缺省或空数组表示不建立客户
+ * 关系。创始人/管理员同样不能以客户管理范围替代本人有效 {@code customer_user}。
+ *
  * <p>起止时间必须带 {@code Z} 或偏移，服务端归一为 UTC；不带偏移的本地时间
  * 不再被接受。名称与详情按 Java {@code String.length()}（UTF-16 代码单元）
  * 计量，上限分别为 200 与 20,000。
  *
  * <p>见 openspec/specs/backend--task/spec.md 的「任务具有起止时间」「创建任务可
- * 原子写入初始标签」与 openspec/specs/backend--task-user/spec.md 的
- * 「关系写入不能绕过任务审核」。
+ * 原子写入初始标签」「创建任务可原子写入客户关联」与
+ * openspec/specs/backend--task-user/spec.md 的「关系写入不能绕过任务审核」。
  */
 public record TaskCreateRequest(
 
@@ -73,29 +78,35 @@ public record TaskCreateRequest(
         @Schema(description = "初始标签标识；仅创建时生效，缺省或空数组表示不选标签。"
                 + "重复标识按首次出现保序去重，未知或已停用标签使整次创建失败")
         List<@NotNull(message = "初始标签标识不能为空")
-             @Positive(message = "初始标签标识必须为正整数") Long> initialTagIds
+             @Positive(message = "初始标签标识必须为正整数") Long> initialTagIds,
+
+        @Schema(description = "可选客户标识；仅创建时生效，缺省或空数组表示不关联客户。"
+                + "每项为正整数，按首次出现保序去重；任一客户不存在或已失去本人授权"
+                + "使整次创建失败")
+        List<@NotNull(message = "客户标识不能为空")
+             @Positive(message = "客户标识必须为正整数") Long> customerIds
 ) {
-    /** 兼容不带全天标记与初始标签的既有调用。 */
+    /** 兼容不带全天标记、初始标签与客户的既有调用。 */
     public TaskCreateRequest(String name, String detail, OffsetDateTime startTime,
                              OffsetDateTime endTime,
                              List<@NotNull(message = "关联人标识不能为空") Long> assigneeUserIds) {
-        this(name, detail, startTime, endTime, assigneeUserIds, null, null, null);
+        this(name, detail, startTime, endTime, assigneeUserIds, null, null, null, null);
     }
 
-    /** 兼容不带初始标签的既有调用：缺省表示创建时没有标签。 */
+    /** 兼容不带初始标签与客户的既有调用：缺省表示创建时没有标签和客户。 */
     public TaskCreateRequest(String name, String detail, OffsetDateTime startTime,
                              OffsetDateTime endTime,
                              List<@NotNull(message = "关联人标识不能为空") Long> assigneeUserIds,
                              Boolean allDay) {
-        this(name, detail, startTime, endTime, assigneeUserIds, null, allDay, null);
+        this(name, detail, startTime, endTime, assigneeUserIds, null, allDay, null, null);
     }
 
-    /** 带显式部门、但不带全天与初始标签的创建请求。 */
+    /** 带显式部门、但不带全天、初始标签与客户的创建请求。 */
     public TaskCreateRequest(String name, String detail, OffsetDateTime startTime,
                              OffsetDateTime endTime,
                              List<@NotNull(message = "关联人标识不能为空") Long> assigneeUserIds,
                              Integer departmentId) {
-        this(name, detail, startTime, endTime, assigneeUserIds, departmentId, null, null);
+        this(name, detail, startTime, endTime, assigneeUserIds, departmentId, null, null, null);
     }
 
     /** 全天标记；{@code null} 视为非全天。 */

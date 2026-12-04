@@ -18,11 +18,12 @@ enum FieldVisualStyle {
       '仅支持 classic 或 cheerful',
     ),
   };
-  static FieldVisualStyle configured() => parse(
-    const String.fromEnvironment(
-      'PANDORA_FIELD_STYLE',
-      defaultValue: 'cheerful',
-    ),
+  static FieldVisualStyle configured({String? rawValue}) => parse(
+    rawValue ??
+        const String.fromEnvironment(
+          'PANDORA_FIELD_STYLE',
+          defaultValue: 'cheerful',
+        ),
   );
   ThemeData theme(Brightness brightness) => this == cheerful
       ? CheerfulTheme.of(brightness)

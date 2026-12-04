@@ -294,6 +294,7 @@ enum TaskDraftField {
   assignees,
   initialTags,
   department,
+  customers,
 }
 
 /// 任务编辑草稿（一般编辑与已驳回重提共用）。
@@ -312,6 +313,7 @@ class TaskDetailDraft {
     this.departmentId,
     this.allDay = false,
     this.initialTags = const <TagLabel>[],
+    this.customerIds = const <int>[],
   });
 
   factory TaskDetailDraft.fromView(TaskDetailView view) => TaskDetailDraft(
@@ -336,6 +338,9 @@ class TaskDetailDraft {
 
   /// 仅创建请求使用的初始标签；编辑与重提不读取也不发送。
   final List<TagLabel> initialTags;
+
+  /// 仅创建请求使用的客户标识；编辑与重提不读取也不发送。
+  final List<int> customerIds;
 
   /// 名称、详情或起止时间是否变化 —— 只有这些字段触发已通过任务重审。
   bool hasKeyContentChangesComparedTo(TaskDetailView view) =>
@@ -375,6 +380,7 @@ class TaskDetailDraft {
     List<TaskPerson>? assignees,
     bool? allDay,
     List<TagLabel>? initialTags,
+    List<int>? customerIds,
   }) {
     return TaskDetailDraft(
       name: name ?? this.name,
@@ -385,6 +391,7 @@ class TaskDetailDraft {
       assignees: assignees ?? this.assignees,
       allDay: allDay ?? this.allDay,
       initialTags: initialTags ?? this.initialTags,
+      customerIds: customerIds ?? this.customerIds,
     );
   }
 
@@ -465,7 +472,8 @@ class TaskDetailDraft {
           other.deadline == deadline &&
           listEquals(other.assignees, assignees) &&
           other.allDay == allDay &&
-          listEquals(other.initialTags, initialTags);
+          listEquals(other.initialTags, initialTags) &&
+          listEquals(other.customerIds, customerIds);
 
   @override
   int get hashCode => Object.hash(
@@ -476,6 +484,7 @@ class TaskDetailDraft {
     Object.hashAll(assignees),
     allDay,
     Object.hashAll(initialTags),
+    Object.hashAll(customerIds),
     departmentId,
   );
 }
