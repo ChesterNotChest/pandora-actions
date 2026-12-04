@@ -7,9 +7,15 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:pandora_actions/core/theme/app_theme.dart';
 import 'package:pandora_actions/core/time/business_time.dart';
 import 'package:pandora_actions/core/ui/paper_ui.dart';
+
+import 'dart:convert';
+
+import 'package:pandora_actions/field/features/customer/customer_models.dart';
+import 'package:pandora_actions/field/features/task_detail/api/task_detail_api_repository.dart';
 import 'package:pandora_actions/field/features/task_detail/task_detail_models.dart';
 import 'package:pandora_actions/field/pages/field_task_create_page.dart';
 
+import '../../api_field/support.dart';
 import 'fakes.dart';
 
 const Key _pickerKey = Key('paper-date-time-picker');
@@ -153,6 +159,30 @@ Future<void> _pickAssignee(WidgetTester tester) async {
   await tester.pump(const Duration(milliseconds: 400));
 }
 
+Future<void> _pickCustomer(WidgetTester tester, String name) async {
+  final Finder picker = find.byKey(const Key('task-create-customers-picker'));
+  await tester.ensureVisible(picker);
+  await tester.pumpAndSettle();
+  await tester.tap(picker);
+  await tester.pumpAndSettle();
+  await tester.tap(find.text(name).last);
+  await tester.pumpAndSettle();
+  await tester.tap(find.text('确认'));
+  await tester.pumpAndSettle();
+}
+
+Future<void> _pickTag(WidgetTester tester, int id) async {
+  final Finder choose = find.byKey(const Key('task-create-tags-choose'));
+  await tester.ensureVisible(choose);
+  await tester.pumpAndSettle();
+  await tester.tap(choose);
+  await tester.pumpAndSettle();
+  await tester.tap(find.byKey(ValueKey<String>('task-create-tag-choice-$id')));
+  await tester.pumpAndSettle();
+  await tester.tap(find.byKey(const Key('task-create-tags-confirm')));
+  await tester.pumpAndSettle();
+}
+
 void main() {
   testWidgets('普通创建人部门只读且随创建提交，不能选择负责人', (tester) async {
     _useTallViewport(tester);
@@ -213,13 +243,108 @@ void main() {
     expect(repo.calls, ['create']);
   });
 
-  testWidgets('无部门普通人员不可提交创建或选择其他部门', (tester) async {
+  testWidgets('无部门普通人员点击创建提示原文且保留草稿', (tester) async {
     _useTallViewport(tester);
     final repo = FakeTaskDetailRepository(view: buildView())
       ..creationContext = const TaskCreationContext(
         chooseDepartment: false,
         departments: {},
       );
+    final customers = FakeCustomerCandidates();
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.light(),
+        home: FieldTaskCreatePage(
+          repository: repo,
+          assigneeDirectory: FakeAssigneeDirectory(),
+          tagRepository: FakeAnnotationRepository(),
+          customerRepository: customers,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('所属部门：未分配'), findsOneWidget);
+    expect(find.text('请先分配部门后再创建任务'), findsNothing);
+    expect(find.byKey(const Key('task-create-department')), findsNothing);
+    final button = tester.widget<PaperButton>(
+      find.byKey(const Key('task-create-submit')),
+    );
+    expect(button.onPressed, isNotNull);
+
+    await tester.enterText(find.byKey(const Key('task-create-name')), '不能提交');
+    await tester.enterText(find.byKey(const Key('task-create-detail')), '保留详情');
+    await _pickAssignee(tester);
+    await _pickCustomer(tester, '星河科技');
+    await _pickTag(tester, 1);
+    await _submit(tester);
+
+    expect(find.text('你现在不属于任何部门，不能创建任务'), findsOneWidget);
+    expect(repo.calls, isEmpty);
+    expect(
+      tester
+          .widget<TextField>(
+            find.descendant(
+              of: find.byKey(const Key('task-create-name')),
+              matching: find.byType(TextField),
+            ),
+          )
+          .controller
+          ?.text,
+      '不能提交',
+    );
+    expect(find.text('李二'), findsOneWidget);
+    expect(find.text('重要'), findsOneWidget);
+    expect(find.text('星河科技'), findsOneWidget);
+    expect(find.byKey(const Key('task-create-department')), findsNothing);
+  });
+
+  testWidgets('部门读取中只禁用创建且不显示无部门原文', (tester) async {
+    _useTallViewport(tester);
+    final gate = Completer<void>();
+    final repo = FakeTaskDetailRepository(view: buildView())
+      ..creationContextGate = gate;
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.light(),
+        home: FieldTaskCreatePage(
+          repository: repo,
+          assigneeDirectory: FakeAssigneeDirectory(),
+        ),
+      ),
+    );
+    await tester.pump();
+
+    expect(
+      find.byKey(const Key('task-create-context-loading')),
+      findsOneWidget,
+    );
+    expect(find.text('正在读取所属部门……'), findsOneWidget);
+    expect(find.text('你现在不属于任何部门，不能创建任务'), findsNothing);
+    expect(find.text('请先分配部门后再创建任务'), findsNothing);
+    expect(
+      tester
+          .widget<PaperButton>(find.byKey(const Key('task-create-submit')))
+          .onPressed,
+      isNull,
+    );
+
+    gate.complete();
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('task-create-context-loading')), findsNothing);
+    expect(find.text('所属部门：研发部'), findsOneWidget);
+    expect(
+      tester
+          .widget<PaperButton>(find.byKey(const Key('task-create-submit')))
+          .onPressed,
+      isNotNull,
+    );
+  });
+
+  testWidgets('部门读取失败提供重试且点击不提示无部门', (tester) async {
+    _useTallViewport(tester);
+    final repo = FakeTaskDetailRepository(view: buildView())
+      ..creationContextFailure = TaskDetailFailure.unavailable;
     await tester.pumpWidget(
       MaterialApp(
         theme: AppTheme.light(),
@@ -230,15 +355,157 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    expect(find.text('请先分配部门后再创建任务'), findsOneWidget);
-    expect(find.byKey(const Key('task-create-department')), findsNothing);
-    await tester.enterText(find.byKey(const Key('task-create-name')), '不能提交');
-    await _scrollToSubmit(tester);
-    final button = tester.widget<PaperButton>(
-      find.byKey(const Key('task-create-submit')),
+
+    expect(find.byKey(const Key('task-create-context-error')), findsOneWidget);
+    expect(find.text('重新读取所属部门'), findsOneWidget);
+    expect(find.text('你现在不属于任何部门，不能创建任务'), findsNothing);
+    expect(
+      tester
+          .widget<PaperButton>(find.byKey(const Key('task-create-submit')))
+          .onPressed,
+      isNotNull,
     );
-    expect(button.onPressed, isNull);
+
+    await tester.enterText(find.byKey(const Key('task-create-name')), '读取失败草稿');
+    await _submit(tester);
+    expect(find.text('所属部门读取失败，请重试。'), findsWidgets);
     expect(repo.calls, isEmpty);
+    expect(find.text('你现在不属于任何部门，不能创建任务'), findsNothing);
+
+    repo.creationContextFailure = null;
+    await tester.tap(find.text('重新读取所属部门'));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('task-create-context-error')), findsNothing);
+    expect(find.text('所属部门：研发部'), findsOneWidget);
+  });
+
+  testWidgets('部门字段错误显示并保留草稿', (tester) async {
+    _useTallViewport(tester);
+    final repo = FakeTaskDetailRepository(view: buildView());
+    repo.failAction['create'] = const TaskDetailFailure(
+      TaskDetailFailureKind.validation,
+      message: '部门已失效',
+      fieldErrors: <TaskDraftField, String>{
+        TaskDraftField.department: '部门已失效，请刷新',
+      },
+    );
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.light(),
+        home: FieldTaskCreatePage(
+          repository: repo,
+          assigneeDirectory: FakeAssigneeDirectory(),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const Key('task-create-name')), '部门错误草稿');
+    await _pickAssignee(tester);
+    await _submit(tester);
+
+    expect(repo.calls, contains('create'));
+    expect(
+      find.byKey(const Key('task-create-department-error')),
+      findsOneWidget,
+    );
+    expect(find.text('部门已失效，请刷新'), findsOneWidget);
+    expect(
+      tester
+          .widget<TextField>(
+            find.descendant(
+              of: find.byKey(const Key('task-create-name')),
+              matching: find.byType(TextField),
+            ),
+          )
+          .controller
+          ?.text,
+      '部门错误草稿',
+    );
+  });
+
+  testWidgets('创建与关联人候选不调用旧归属接口', (tester) async {
+    _useTallViewport(tester);
+    Map<String, Object?> user(int id, String name) => <String, Object?>{
+      'userId': id,
+      'username': 'u$id',
+      'realName': name,
+      'position': '员工',
+      'status': 'ENABLED',
+      'department': <String, Object?>{'deptId': 10, 'deptName': '研发部'},
+    };
+    final harness = FieldApiTestHarness((request) async {
+      if (request.url.path == '/api/users/42') {
+        return jsonResponse(user(42, '本人'));
+      }
+      if (request.url.path == '/api/users/8') {
+        return jsonResponse(user(8, '李二'));
+      }
+      if (request.url.path == '/api/tasks' && request.method == 'POST') {
+        final body = jsonDecode(request.body) as Map<String, dynamic>;
+        expect(body.containsKey('responsibleUserId'), isFalse);
+        for (final key in <String>[
+          'responsible_user_id',
+          'creatorId',
+          'deptId',
+          'teamId',
+        ]) {
+          expect(body.containsKey(key), isFalse);
+        }
+        return jsonResponse({
+          'task': <String, Object?>{
+            'id': 55,
+            'name': '新契约任务',
+            'detail': null,
+            'status': 'IN_PROGRESS',
+            'creatorId': 42,
+            'responsibleUserId': 42,
+            'departmentId': 10,
+            'startTime': '2026-10-01T01:00:00.000Z',
+            'endTime': '2026-10-08T10:00:00.000Z',
+            'assigneeIds': <int>[8],
+          },
+        });
+      }
+      fail('unexpected request: ${request.method} ${request.url}');
+    });
+    addTearDown(harness.dispose);
+    final directory = FakeAssigneeDirectory()
+      ..people = const <TaskPerson>[TaskPerson(id: '8', name: '李二')];
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.light(),
+        home: FieldTaskCreatePage(
+          repository: TaskDetailApiRepository(await harness.build()),
+          assigneeDirectory: directory,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const Key('task-create-name')), '新契约任务');
+    await _pickAssignee(tester);
+    await _submit(tester);
+
+    expect(find.text('选择负责人'), findsNothing);
+    expect(find.text('所属部门：研发部'), findsOneWidget);
+    for (final request in harness.requests) {
+      expect(request.url.path, startsWith('/api/'));
+      expect(request.url.path, isNot('/api/user-departments'));
+      expect(request.url.path, isNot('/api/teams'));
+      expect(
+        request.url.path.startsWith('/api/users/') &&
+            request.url.path.endsWith('/teams'),
+        isFalse,
+      );
+      expect(
+        request.url.path.startsWith('/api/teams/') ||
+            request.url.path.startsWith('/api/user-departments/'),
+        isFalse,
+      );
+    }
+    expect(
+      harness.requests.where((request) => request.url.path == '/api/tasks'),
+      hasLength(1),
+    );
   });
 
   testWidgets('新建任务页提交生成真实领域草稿并回到详情回调', (tester) async {
@@ -862,6 +1129,205 @@ void main() {
     await _submit(tester);
     expect(repository.calls, contains('create'));
     expect(repository.lastDraft?.deadline, DateTime.utc(2026, 10, 22, 10, 30));
+  });
+
+  testWidgets('零候选客户仍可创建', (tester) async {
+    _useTallViewport(tester);
+    final repo = FakeTaskDetailRepository(view: buildView());
+    final customers = FakeCustomerCandidates(customers: const <CustomerView>[]);
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.light(),
+        home: FieldTaskCreatePage(
+          repository: repo,
+          assigneeDirectory: FakeAssigneeDirectory(),
+          customerRepository: customers,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(
+      find.byKey(const Key('task-create-customers-empty')),
+      findsOneWidget,
+    );
+    expect(find.text('暂无可选客户'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('task-create-customers-picker')));
+    await tester.pumpAndSettle();
+    expect(find.text('暂无可选客户'), findsWidgets);
+    await tester.tap(
+      find.descendant(of: find.byType(AlertDialog), matching: find.text('取消')),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.enterText(find.byKey(const Key('task-create-name')), '无客户任务');
+    await _pickAssignee(tester);
+    await _submit(tester);
+    expect(repo.calls, contains('create'));
+    expect(repo.lastDraft?.customerIds, isEmpty);
+  });
+
+  testWidgets('创始人客户候选不出现全量客户', (tester) async {
+    _useTallViewport(tester);
+    final repo = FakeTaskDetailRepository(view: buildView())
+      ..creationContext = const TaskCreationContext(
+        chooseDepartment: true,
+        departments: {10: '研发部', 20: '产品部'},
+      );
+    final customers = FakeCustomerCandidates(
+      customers: const <CustomerView>[
+        CustomerView(id: 4, name: '本人授权客户', type: CustomerType.enterprise),
+      ],
+    );
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.light(),
+        home: FieldTaskCreatePage(
+          repository: repo,
+          assigneeDirectory: FakeAssigneeDirectory(),
+          customerRepository: customers,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('task-create-customers-picker')));
+    await tester.pumpAndSettle();
+    expect(find.text('本人授权客户'), findsOneWidget);
+    expect(find.text('全量客户'), findsNothing);
+    await tester.tap(
+      find.descendant(of: find.byType(AlertDialog), matching: find.text('取消')),
+    );
+    await tester.pumpAndSettle();
+  });
+
+  testWidgets('多选客户随创建请求一次提交', (tester) async {
+    _useTallViewport(tester);
+    final repo = FakeTaskDetailRepository(view: buildView());
+    final customers = FakeCustomerCandidates();
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.light(),
+        home: FieldTaskCreatePage(
+          repository: repo,
+          assigneeDirectory: FakeAssigneeDirectory(),
+          customerRepository: customers,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const Key('task-create-name')), '多选客户任务');
+    await _pickAssignee(tester);
+    await _pickCustomer(tester, '星河科技');
+    await _pickCustomer(tester, '林记');
+
+    expect(find.text('星河科技'), findsOneWidget);
+    expect(find.text('林记'), findsOneWidget);
+    expect(find.text('企业'), findsOneWidget);
+    expect(find.text('普通'), findsOneWidget);
+    await _submit(tester);
+    expect(repo.calls, ['create']);
+    expect(repo.lastDraft?.customerIds, <int>[4, 5]);
+  });
+
+  testWidgets('客户授权撤销时整单失败保留草稿', (tester) async {
+    _useTallViewport(tester);
+    final repo = FakeTaskDetailRepository(view: buildView());
+    repo.failAction['create'] = const TaskDetailFailure(
+      TaskDetailFailureKind.validation,
+      message: '所选客户已失去授权',
+      fieldErrors: <TaskDraftField, String>{
+        TaskDraftField.customers: '所选客户已失去授权',
+      },
+    );
+    final customers = FakeCustomerCandidates();
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.light(),
+        home: FieldTaskCreatePage(
+          repository: repo,
+          assigneeDirectory: FakeAssigneeDirectory(),
+          tagRepository: FakeAnnotationRepository(),
+          customerRepository: customers,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const Key('task-create-name')), '客户撤销草稿');
+    await tester.enterText(
+      find.byKey(const Key('task-create-detail')),
+      '详情不能丢',
+    );
+    await _pickAssignee(tester);
+    await _pickCustomer(tester, '星河科技');
+    await _pickTag(tester, 1);
+    await _submit(tester);
+
+    expect(repo.calls, ['create']);
+    expect(
+      find.byKey(const Key('task-create-customers-field-error')),
+      findsOneWidget,
+    );
+    expect(find.text('所选客户已失去授权'), findsWidgets);
+    expect(find.text('星河科技'), findsOneWidget);
+    expect(find.text('李二'), findsOneWidget);
+    expect(find.text('重要'), findsOneWidget);
+    expect(
+      tester
+          .widget<TextField>(
+            find.descendant(
+              of: find.byKey(const Key('task-create-name')),
+              matching: find.byType(TextField),
+            ),
+          )
+          .controller
+          ?.text,
+      '客户撤销草稿',
+    );
+    expect(
+      tester
+          .widget<TextField>(
+            find.descendant(
+              of: find.byKey(const Key('task-create-detail')),
+              matching: find.byType(TextField),
+            ),
+          )
+          .controller
+          ?.text,
+      '详情不能丢',
+    );
+  });
+
+  testWidgets('客户候选失败仍可无客户创建', (tester) async {
+    _useTallViewport(tester);
+    final repo = FakeTaskDetailRepository(view: buildView());
+    final customers = FakeCustomerCandidates()..fail = true;
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.light(),
+        home: FieldTaskCreatePage(
+          repository: repo,
+          assigneeDirectory: FakeAssigneeDirectory(),
+          customerRepository: customers,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(
+      find.byKey(const Key('task-create-customers-error-state')),
+      findsOneWidget,
+    );
+    expect(find.text('客户候选读取失败，仍可不选客户创建。'), findsOneWidget);
+    expect(find.byKey(const Key('task-create-customers-empty')), findsNothing);
+
+    customers.fail = false;
+    await tester.tap(find.byKey(const Key('task-create-customers-retry')));
+    await tester.pumpAndSettle();
+    expect(find.text('星河科技'), findsNothing);
+
+    await tester.enterText(find.byKey(const Key('task-create-name')), '候选失败任务');
+    await _pickAssignee(tester);
+    await _submit(tester);
+    expect(repo.calls, ['create']);
+    expect(repo.lastDraft?.customerIds, isEmpty);
   });
 
   // ── 全天任务（feat-work-all-day） ─────────────────────────────

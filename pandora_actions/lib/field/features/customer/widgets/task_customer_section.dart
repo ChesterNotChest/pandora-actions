@@ -11,6 +11,7 @@ import '../customer_list_controller.dart';
 import '../customer_models.dart';
 import '../customer_repository.dart';
 import '../customer_route_pages.dart';
+import 'task_customer_picker.dart';
 
 class TaskCustomerSection extends StatefulWidget {
   const TaskCustomerSection({
@@ -68,17 +69,23 @@ class _TaskCustomerSectionState extends State<TaskCustomerSection> {
     if (_busy || !widget.canEdit) return;
     final access = ValueNotifier(true);
     _candidateAccess = access;
+    final candidates = CustomerPagedController<CustomerView>(
+      (keyword, page, size) => widget.repository.listTaskCandidates(
+        widget.taskId,
+        keyword: keyword,
+        page: page,
+        size: size,
+      ),
+      isAccessDenied: isCustomerAccessDenied,
+    );
     setState(() => _busy = true);
     try {
-      final result = await showDialog<CustomerView>(
+      final result = await showDialog<List<CustomerView>>(
         context: context,
         builder: (_) => ValueListenableBuilder(
           valueListenable: access,
           builder: (context, allowed, _) => allowed
-              ? _CandidateDialog(
-                  repository: widget.repository,
-                  taskId: widget.taskId,
-                )
+              ? TaskCustomerPickerDialog(candidates: candidates)
               : AlertDialog(
                   title: const Text('当前无法关联客户'),
                   actions: [
@@ -90,13 +97,19 @@ class _TaskCustomerSectionState extends State<TaskCustomerSection> {
                 ),
         ),
       );
-      if (!mounted || result == null || !access.value || !widget.canEdit) {
+      if (!mounted ||
+          result == null ||
+          result.isEmpty ||
+          !access.value ||
+          !widget.canEdit) {
         return;
       }
       await _write(
-        () => widget.repository.bindTaskCustomer(widget.taskId, result.id),
+        () =>
+            widget.repository.bindTaskCustomer(widget.taskId, result.single.id),
       );
     } finally {
+      candidates.dispose();
       _candidateAccess = null;
       access.dispose();
       if (mounted) setState(() => _busy = false);
@@ -186,100 +199,6 @@ class _TaskCustomerSectionState extends State<TaskCustomerSection> {
   @override
   void dispose() {
     _customers.dispose();
-    super.dispose();
-  }
-}
-
-class _CandidateDialog extends StatefulWidget {
-  const _CandidateDialog({required this.repository, required this.taskId});
-
-  final CustomerRepository repository;
-  final int taskId;
-
-  @override
-  State<_CandidateDialog> createState() => _CandidateDialogState();
-}
-
-class _CandidateDialogState extends State<_CandidateDialog> {
-  late final _candidates = CustomerPagedController<CustomerView>(
-    (keyword, page, size) => widget.repository.listTaskCandidates(
-      widget.taskId,
-      keyword: keyword,
-      page: page,
-      size: size,
-    ),
-    isAccessDenied: isCustomerAccessDenied,
-  );
-
-  @override
-  void initState() {
-    super.initState();
-    unawaited(_candidates.loadNext());
-  }
-
-  @override
-  Widget build(BuildContext context) => ListenableBuilder(
-    listenable: _candidates,
-    builder: (context, _) {
-      final denied =
-          _candidates.error != null &&
-          isCustomerAccessDenied(_candidates.error!);
-      return AlertDialog(
-        title: const Text('选择客户'),
-        content: SizedBox(
-          width: 420,
-          height: 350,
-          child: denied
-              ? const Center(child: Text('当前无法关联客户'))
-              : Column(
-                  children: [
-                    TextField(
-                      textInputAction: TextInputAction.search,
-                      decoration: InputDecoration(
-                        labelText: '搜索客户名称',
-                        errorText: _candidates.keywordError,
-                      ),
-                      onSubmitted: _candidates.search,
-                    ),
-                    Expanded(
-                      child: ListView(
-                        children: [
-                          for (final item in _candidates.items)
-                            ListTile(
-                              title: Text(item.name),
-                              onTap: () => Navigator.of(context).pop(item),
-                            ),
-                          if (_candidates.busy) const LinearProgressIndicator(),
-                          if (_candidates.error != null || _candidates.hasMore)
-                            TextButton(
-                              onPressed: _candidates.busy
-                                  ? null
-                                  : _candidates.loadNext,
-                              child: Text(
-                                _candidates.error != null
-                                    ? '重试'
-                                    : '加载更多（共 ${_candidates.total} 位客户）',
-                              ),
-                            ),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(),
-            child: const Text('取消'),
-          ),
-        ],
-      );
-    },
-  );
-
-  @override
-  void dispose() {
-    _candidates.dispose();
     super.dispose();
   }
 }

@@ -1,57 +1,110 @@
 import 'package:flutter/material.dart';
 
 import '../../../core/theme/app_theme.dart';
+import '../../../core/theme/visual_brightness.dart';
 import '../../../core/ui/paper_ui.dart';
 import '../../style/field_visual_style.dart';
 import 'profile_widgets.dart';
 
-/// 与修改入口共用卡片，仅将箭头替换为原地开关。
+/// 修改密码下方的并排外观控制：左侧风格、右侧明暗，均为共享按钮。
 class ProfileThemeSwitch extends StatelessWidget {
   const ProfileThemeSwitch({super.key});
+
   static const rowKey = ValueKey('profile-theme-row');
-  static const switchKey = ValueKey('profile-theme-switch');
-  static const retryKey = ValueKey('profile-theme-retry');
+  static const styleKey = ValueKey('profile-theme-style');
+  static const brightnessKey = ValueKey('profile-theme-brightness');
+  static const styleRetryKey = ValueKey('profile-theme-style-retry');
+  static const brightnessRetryKey = ValueKey('profile-theme-brightness-retry');
+
   @override
   Widget build(BuildContext context) {
-    final controller = FieldVisualStyleScope.maybeOf(context)!;
-    final cheerful = controller.value == FieldVisualStyle.cheerful;
-    void toggle() => controller.select(
-      cheerful ? FieldVisualStyle.classic : FieldVisualStyle.cheerful,
+    final styleController = FieldVisualStyleScope.maybeOf(context)!;
+    final brightnessController = VisualBrightnessScope.maybeOf(context)!;
+    final text = AppTheme.text(context);
+    final cheerful = styleController.value == FieldVisualStyle.cheerful;
+    final cartoon = cheerful;
+    final resolvedBrightness = brightnessController.value.resolve(
+      Theme.of(context).brightness,
     );
+    final darkNow = resolvedBrightness == Brightness.dark;
+
     return Column(
+      key: rowKey,
       crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        ProfileActionRow(
-          key: rowKey,
-          glyph: PaperGlyph.edit,
-          label: cheerful ? '卡通主题' : '办公主题',
-          onTap: controller.isSaving ? null : toggle,
-          trailing: Semantics(
-            label: '卡通主题，关闭切换办公主题',
-            child: Switch(
-              key: switchKey,
-              value: cheerful,
-              onChanged: controller.isSaving ? null : (_) => toggle(),
-              materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+      children: <Widget>[
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: <Widget>[
+            Expanded(
+              child: PaperButton(
+                key: styleKey,
+                label: cheerful ? '卡通主题' : '办公主题',
+                variant: PaperButtonVariant.secondary,
+                cartoon: cartoon,
+                expand: true,
+                height: 40,
+                semanticHint: cheerful ? '切换到办公主题' : '切换到卡通主题',
+                onPressed: styleController.isSaving
+                    ? null
+                    : () => styleController.select(
+                        cheerful
+                            ? FieldVisualStyle.classic
+                            : FieldVisualStyle.cheerful,
+                      ),
+              ),
             ),
-          ),
+            const SizedBox(width: AppSpace.xs),
+            Expanded(
+              child: PaperButton(
+                key: brightnessKey,
+                label: darkNow ? '夜间' : '白天',
+                variant: PaperButtonVariant.secondary,
+                cartoon: cartoon,
+                expand: true,
+                height: 40,
+                semanticHint: darkNow ? '切换到白天模式' : '切换到夜间模式',
+                onPressed: brightnessController.isSaving
+                    ? null
+                    : () => brightnessController.toggle(
+                        Theme.of(context).brightness,
+                      ),
+              ),
+            ),
+          ],
         ),
-        if (controller.storageWarning != null) ...[
-          const SizedBox(height: AppSpace.xs),
-          ProfileNotice(
-            title: '主题设置未保存',
-            message: controller.storageWarning!,
-            glyph: PaperGlyph.warning,
-            actionLabel: '重试保存',
-            actionKey: retryKey,
-            onAction: controller.isSaving ? null : controller.save,
+        if (styleController.isSaving || brightnessController.isSaving) ...[
+          const SizedBox(height: AppSpace.xxs),
+          Text(
+            styleController.isSaving
+                ? '正在保存风格…'
+                : (brightnessController.isSaving ? '正在保存明暗…' : ''),
+            style: text.dense,
           ),
         ],
-        if (controller.isSaving)
-          Padding(
-            padding: const EdgeInsets.only(top: AppSpace.xxs),
-            child: Text('正在保存主题…', style: AppTheme.text(context).dense),
+        if (styleController.storageWarning != null) ...[
+          const SizedBox(height: AppSpace.xs),
+          ProfileNotice(
+            title: '风格设置未保存',
+            message: styleController.storageWarning!,
+            glyph: PaperGlyph.warning,
+            actionLabel: '重试保存风格',
+            actionKey: styleRetryKey,
+            onAction: styleController.isSaving ? null : styleController.save,
           ),
+        ],
+        if (brightnessController.storageWarning != null) ...[
+          const SizedBox(height: AppSpace.xs),
+          ProfileNotice(
+            title: '明暗设置未保存',
+            message: brightnessController.storageWarning!,
+            glyph: PaperGlyph.warning,
+            actionLabel: '重试保存明暗',
+            actionKey: brightnessRetryKey,
+            onAction: brightnessController.isSaving
+                ? null
+                : brightnessController.save,
+          ),
+        ],
       ],
     );
   }

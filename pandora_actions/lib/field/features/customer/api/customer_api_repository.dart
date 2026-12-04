@@ -140,6 +140,22 @@ final class CustomerApiRepository implements CustomerRepository {
   );
 
   @override
+  Future<CustomerPage<CustomerView>> listTaskCreateCandidates({
+    required String keyword,
+    required int page,
+    required int size,
+  }) => _decode(
+    (client, auth) => client.apiCustomersTaskCreateCandidatesGet(
+      authorization: auth,
+      keyword: keyword,
+      page: page,
+      size: size,
+    ),
+    (data) =>
+        CustomerProjectionCodec.page(data, CustomerProjectionCodec.customer),
+  );
+
+  @override
   Future<CustomerPage<CustomerView>> listTaskCustomers(
     int taskId, {
     required int page,

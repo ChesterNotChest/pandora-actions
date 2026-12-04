@@ -18,6 +18,10 @@ class TaskCreationContext {
   final int? departmentId;
   final Map<int, String> departments;
   bool get mayCreate => chooseDepartment || departmentId != null;
+
+  /// 普通创建人当前没有有效部门；点击创建时给出原文，不把表单灰掉。
+  bool get ordinaryWithoutDepartment =>
+      !chooseDepartment && departmentId == null;
 }
 
 abstract interface class TaskCreationContextRepository {

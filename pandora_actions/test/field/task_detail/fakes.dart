@@ -8,6 +8,8 @@ import 'dart:async';
 
 import 'package:pandora_actions/core/ui/task_status.dart';
 import 'package:pandora_actions/field/features/annotations/annotation_repository.dart';
+import 'package:pandora_actions/field/features/customer/customer_models.dart';
+import 'package:pandora_actions/field/features/customer/customer_repository.dart';
 import 'package:pandora_actions/field/features/task_detail/task_detail_models.dart';
 import 'package:pandora_actions/field/features/task_detail/task_detail_repository.dart';
 import 'package:pandora_actions/core/people_lookup/people_lookup_repository.dart';
@@ -60,8 +62,19 @@ class FakeTaskDetailRepository
     departmentId: 10,
     departments: {10: '研发部'},
   );
+  int creationContextLoads = 0;
+  TaskDetailFailure? creationContextFailure;
+  Completer<void>? creationContextGate;
+
   @override
-  Future<TaskCreationContext> loadCreationContext() async => creationContext;
+  Future<TaskCreationContext> loadCreationContext() async {
+    creationContextLoads++;
+    final gate = creationContextGate;
+    if (gate != null) await gate.future;
+    final failure = creationContextFailure;
+    if (failure != null) throw failure;
+    return creationContext;
+  }
 
   TaskDetailView view;
 
@@ -313,6 +326,52 @@ class FakeAnnotationRepository implements AnnotationRepository {
 
   @override
   Future<void> deleteTag(int id) => throw UnimplementedError();
+}
+
+/// 创建前客户候选替身：支持分页、失败、搜索与并发页闸门。
+class FakeCustomerCandidates implements CustomerRepository {
+  FakeCustomerCandidates({List<CustomerView>? customers})
+    : customers =
+          customers ??
+          const <CustomerView>[
+            CustomerView(id: 4, name: '星河科技', type: CustomerType.enterprise),
+            CustomerView(id: 5, name: '林记', type: CustomerType.ordinary),
+          ];
+
+  List<CustomerView> customers;
+  bool fail = false;
+  bool failNextPage = false;
+  Completer<void>? pageGate;
+  final List<String> requestedKeywords = <String>[];
+  final List<int> requestedPages = <int>[];
+
+  @override
+  Future<CustomerPage<CustomerView>> listTaskCreateCandidates({
+    required String keyword,
+    required int page,
+    required int size,
+  }) async {
+    requestedKeywords.add(keyword);
+    requestedPages.add(page);
+    if (fail) throw StateError('candidate unavailable');
+    if (page == 1 && failNextPage) {
+      failNextPage = false;
+      throw StateError('candidate page unavailable');
+    }
+    if (page == 1) await pageGate?.future;
+    final filtered = customers
+        .where((customer) => customer.name.contains(keyword))
+        .toList(growable: false);
+    return CustomerPage<CustomerView>(
+      items: filtered.skip(page * size).take(size).toList(growable: false),
+      page: page,
+      size: size,
+      total: filtered.length,
+    );
+  }
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
 /// 人员目录替身。

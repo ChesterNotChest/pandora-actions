@@ -9,6 +9,7 @@ import 'field/api/field_data_sources.dart';
 import 'field/splash/field_home_preload.dart';
 import 'core/auth/session_store.dart';
 import 'core/runtime/runtime.dart';
+import 'core/theme/visual_brightness.dart';
 import 'field/field_app.dart';
 import 'field/splash/field_splash_screen.dart';
 import 'field/style/field_visual_style.dart';
@@ -94,6 +95,7 @@ class _FieldVisualStyleRoot extends StatefulWidget {
 
 class _FieldVisualStyleRootState extends State<_FieldVisualStyleRoot> {
   late final FieldVisualStyleController _style;
+  late final VisualBrightnessController _brightness;
   late final DateTime _splashStartedAt;
   bool _styleReady = false;
   bool _splashElapsed = false;
@@ -150,13 +152,13 @@ class _FieldVisualStyleRootState extends State<_FieldVisualStyleRoot> {
   void initState() {
     super.initState();
     _splashStartedAt = DateTime.now();
-    _style = FieldVisualStyleController(
-      null,
-      const SecureFieldVisualStyleStore(),
-    );
-    _style.restore().then((_) {
-      if (mounted) setState(() => _styleReady = true);
-    });
+    const store = SecureFieldVisualStyleStore();
+    _style = FieldVisualStyleController(null, store);
+    _brightness = VisualBrightnessController(VisualBrightness.system, store);
+    Future.wait<void>(<Future<void>>[_style.restore(), _brightness.restore()])
+        .then((_) {
+          if (mounted) setState(() => _styleReady = true);
+        });
     _waitSplashMinimum();
     _prepareHome();
   }
@@ -179,6 +181,7 @@ class _FieldVisualStyleRootState extends State<_FieldVisualStyleRoot> {
     _startupBackend?.dispose();
     _injectedPreload?.dispose();
     _style.dispose();
+    _brightness.dispose();
     super.dispose();
   }
 
@@ -187,6 +190,7 @@ class _FieldVisualStyleRootState extends State<_FieldVisualStyleRoot> {
     if (_styleReady && _splashElapsed) {
       return FieldApp(
         visualStyle: _style,
+        visualBrightness: _brightness,
         backendDependenciesFactory: _takeBackend,
         dataSourcesFactory: widget.dataSourcesFactory == null
             ? null
@@ -197,6 +201,7 @@ class _FieldVisualStyleRootState extends State<_FieldVisualStyleRoot> {
       debugShowCheckedModeBanner: false,
       theme: _style.value.theme(Brightness.light),
       darkTheme: _style.value.theme(Brightness.dark),
+      themeMode: _brightness.value.themeMode,
       home: const FieldSplashScreen(),
     );
   }

@@ -95,6 +95,64 @@ void main() {
     },
   );
 
+  test('创建前候选只按本人 customer_user 查询', () async {
+    final harness = FieldApiTestHarness((request) async {
+      expect(request.method, 'GET');
+      expect(request.url.path, '/api/customers/task-create-candidates');
+      expect(request.url.queryParameters.containsKey('taskId'), isFalse);
+      expect(request.url.queryParameters, containsPair('keyword', '客户'));
+      expect(request.url.queryParameters, containsPair('page', '0'));
+      expect(request.url.queryParameters, containsPair('size', '20'));
+      return jsonResponse(_page([_base]));
+    });
+    addTearDown(harness.dispose);
+    final repository = FieldDataSources.fromApi(await harness.build())
+        .customerRepository!;
+
+    final page = await repository.listTaskCreateCandidates(
+      keyword: '客户',
+      page: 0,
+      size: 20,
+    );
+    expect(page.items.single.id, 9);
+    expect(harness.requests, hasLength(1));
+    expect(
+      harness.requests.single.headers['Authorization'],
+      'Bearer test-token',
+    );
+  });
+
+  test('创建前候选分页、排序与128码点', () async {
+    final keyword = List.filled(128, '客').join();
+    final harness = FieldApiTestHarness((request) async {
+      expect(request.url.path, '/api/customers/task-create-candidates');
+      expect(request.url.queryParameters, containsPair('keyword', keyword));
+      expect(request.url.queryParameters, containsPair('page', '1'));
+      expect(request.url.queryParameters, containsPair('size', '2'));
+      return jsonResponse({
+        'items': [
+          {..._base, 'id': 21, 'name': '同序客户'},
+          {..._base, 'id': 22, 'name': '同序客户'},
+        ],
+        'page': 1,
+        'size': 2,
+        'total': 3,
+      });
+    });
+    addTearDown(harness.dispose);
+    final repository = FieldDataSources.fromApi(await harness.build())
+        .customerRepository!;
+
+    final page = await repository.listTaskCreateCandidates(
+      keyword: keyword,
+      page: 1,
+      size: 2,
+    );
+    expect(page.items.map((item) => item.id), <int>[21, 22]);
+    expect(page.total, 3);
+    expect(page.hasMore, isFalse);
+  });
+
   test(
     'generated transport covers current memberships, four-bool access and tasks',
     () async {

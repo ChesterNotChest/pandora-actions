@@ -30,6 +30,12 @@ public class CustomerTaskService {
     }
 
     @Transactional(readOnly = true)
+    public PageResult<CustomerDtos.Summary> creationCandidates(long actorId, String keyword,
+                                                               int page, int size) {
+        return operations.creationCandidates(actorId, keyword, page, size);
+    }
+
+    @Transactional(readOnly = true)
     public PageResult<Map<String, Object>> customers(long actorId, long taskId,
                                                      int page, int size) {
         return operations.customers(actorId, taskId, page, size);

@@ -36,7 +36,8 @@ public final class TestDatabaseFixtures {
         String database = jdbc.queryForObject("select database()", String.class);
         if (database == null || !(database.startsWith("pandora_test")
                 || database.startsWith("pandora_ci")
-                || database.startsWith("pandora_feature_b"))) {
+                || database.startsWith("pandora_feature_b")
+                || database.equals("pandora_feature_a_test"))) {
             throw new IllegalStateException("Fixture cleanup requires an isolated test database, got " + database);
         }
     }

@@ -28,8 +28,12 @@ import org.springframework.stereotype.Component;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
@@ -93,6 +97,92 @@ public class CustomerTaskOperations {
                 .map(customer -> new CustomerDtos.Summary(customer.getId(), customer.getName(),
                         customer.getCustomerType()))
                 .toList(), page, size, total);
+    }
+
+    /**
+     * 创建任务前候选：不要求 taskId，只以操作者本人有效 {@code customer_user} 为入口。
+     *
+     * <p>创始人/管理员也传本人标识，绝不把 {@code visibleUserId} 设为 null 走全量目录；
+     * 无创建资格时在分页与客户查询之前拒绝，避免泄露候选名称或总数。
+     */
+    public PageResult<CustomerDtos.Summary> creationCandidates(long actorId, String keyword,
+                                                                int page, int size) {
+        if (!taskPermission.canCreate(actorId)) {
+            throw BusinessException.forbidden();
+        }
+        Paging.requireValid(page, size);
+        String pattern = CustomerOperations.likePattern(keyword);
+        long total = customers.countAuthorizedCandidates(pattern, actorId);
+        List<Customer> rows = (long) page * size >= total
+                ? List.of()
+                : customers.findAuthorizedCandidates(pattern, actorId, PageRequest.of(page, size));
+        return PageResult.of(rows.stream()
+                .map(customer -> new CustomerDtos.Summary(customer.getId(), customer.getName(),
+                        customer.getCustomerType()))
+                .toList(), page, size, total);
+    }
+
+    /**
+     * 创建事务的锁前批量预检：正常化/去重后一次读取本人有效授权。
+     *
+     * <p>只证明“此刻”全部有效；创建写入前仍按任务锁和客户锁后的当前事实复核。
+     * 任一客户缺失或无权都统一为 {@code VALIDATION_FAILED(customerIds)}。
+     */
+    public List<Long> requireCreationCandidates(long actorId, List<Long> customerIds) {
+        List<Long> normalized = normalizeCustomerIds(customerIds);
+        if (normalized.isEmpty()) {
+            return normalized;
+        }
+        Set<Long> granted = customerUsers.findActiveGrantSnapshots(actorId, normalized)
+                .stream()
+                .map(CustomerUserGrantSnapshot::customerId)
+                .collect(Collectors.toSet());
+        if (!granted.containsAll(normalized)) {
+            throw BusinessException.invalid("customerIds", "所选客户不存在或已失去授权");
+        }
+        return normalized;
+    }
+
+    /**
+     * 创建任务内的客户关系写入：任务保存后按「任务 → 客户」锁序复核并写唯一关系。
+     *
+     * <p>调用方已在同一创建事务中取得用户与部门锁。客户行按 id 升序加锁，关系按
+     * 首次出现顺序写入；任务 edit 复核失败保持既有 403/409，只有客户缺失或授权
+     * 失效才映射到 {@code customerIds} 字段错误。
+     */
+    public void bindForNewTask(long actorId, long taskId, List<Long> customerIds) {
+        List<Long> normalized = normalizeCustomerIds(customerIds);
+        if (normalized.isEmpty()) {
+            return;
+        }
+        TaskAccessSnapshot snapshot = tasks.findAccessSnapshotById(taskId)
+                .orElseThrow(BusinessException::notFound);
+        requireTaskEdit(actorId, snapshot);
+
+        writeLock.lockTaskForWrite(taskId);
+        TaskAccessSnapshot locked = tasks.findAccessSnapshotByIdForUpdate(taskId)
+                .orElseThrow(BusinessException::notFound);
+        requireTaskEdit(actorId, locked);
+
+        List<Long> lockOrder = new ArrayList<>(normalized);
+        Collections.sort(lockOrder);
+        for (long customerId : lockOrder) {
+            customers.lockById(customerId).orElseThrow(() -> BusinessException.invalid(
+                    "customerIds", "所选客户不存在或已失效"));
+        }
+
+        Instant now = clock.instant().truncatedTo(ChronoUnit.MILLIS);
+        for (long customerId : normalized) {
+            customerUsers.findActiveGrantSnapshotForUpdate(customerId, actorId)
+                    .orElseThrow(() -> BusinessException.invalid(
+                            "customerIds", "所选客户已失去授权"));
+            CustomerTask relation = customerTasks.findByCustomerIdAndTaskIdForUpdate(
+                    customerId, taskId).orElse(null);
+            AuditSnapshot before = snapshot(relation);
+            relation = upsertRelation(actorId, taskId, customerId, true, now, relation);
+            audit.record(actorId, AuditAction.CUSTOMER_TASK_BIND, AuditTargetType.CUSTOMER,
+                    customerId, AuditRelatedType.TASK, taskId, before, snapshot(relation));
+        }
     }
 
     /**
@@ -170,18 +260,7 @@ public class CustomerTaskOperations {
             failure = failure.withBefore(before);
 
             Instant now = clock.instant().truncatedTo(ChronoUnit.MILLIS);
-            if (bind) {
-                if (relation == null) {
-                    relation = customerTasks.save(new CustomerTask(customerId, taskId, actorId, now));
-                } else if (!relation.isActive()) {
-                    relation.rebind(actorId, now);
-                    relation = customerTasks.save(relation);
-                }
-                // 有效行 PUT 幂等：不改 bound_by/bound_at，也不制造第二条关系。
-            } else if (relation != null && relation.isActive()) {
-                relation.disable(now);
-                relation = customerTasks.save(relation);
-            }
+            relation = upsertRelation(actorId, taskId, customerId, bind, now, relation);
 
             audit.record(actorId, action, AuditTargetType.CUSTOMER, customerId,
                     AuditRelatedType.TASK, taskId, before, snapshot(relation));
@@ -189,6 +268,42 @@ public class CustomerTaskOperations {
             audit.failure(failure, ex);
             throw ex;
         }
+    }
+
+    /**
+     * 锁后的唯一关系写入；详情绑定与创建绑定共用，不复制关系/审计语义。
+     *
+     * <p>调用方已按固定锁序取得任务与客户行锁，并完成当前授权复核。
+     */
+    private CustomerTask upsertRelation(long actorId, long taskId, long customerId, boolean bind,
+                                        Instant now, CustomerTask relation) {
+        if (bind) {
+            if (relation == null) {
+                relation = customerTasks.save(new CustomerTask(customerId, taskId, actorId, now));
+            } else if (!relation.isActive()) {
+                relation.rebind(actorId, now);
+                relation = customerTasks.save(relation);
+            }
+            // 有效行 PUT 幂等：不改 bound_by/bound_at，也不制造第二条关系。
+        } else if (relation != null && relation.isActive()) {
+            relation.disable(now);
+            relation = customerTasks.save(relation);
+        }
+        return relation;
+    }
+
+    private static List<Long> normalizeCustomerIds(List<Long> customerIds) {
+        if (customerIds == null || customerIds.isEmpty()) {
+            return List.of();
+        }
+        LinkedHashSet<Long> unique = new LinkedHashSet<>();
+        for (Long customerId : customerIds) {
+            if (customerId == null || customerId <= 0) {
+                throw BusinessException.invalid("customerIds", "客户标识必须为正整数");
+            }
+            unique.add(customerId);
+        }
+        return List.copyOf(unique);
     }
 
     private void requireTaskEdit(long actorId, long taskId) {

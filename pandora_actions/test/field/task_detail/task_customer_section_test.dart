@@ -331,6 +331,11 @@ void main() {
     );
     await tester.tap(more);
     await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(
+      find.text('候选 20'),
+      250,
+      scrollable: find.byType(Scrollable).last,
+    );
     expect(find.text('候选 20'), findsOneWidget);
     expect(find.text('候选 21'), findsNothing);
     await tester.tap(find.text('重试'));

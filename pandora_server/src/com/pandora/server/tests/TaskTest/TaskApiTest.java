@@ -370,6 +370,56 @@ public class TaskApiTest {
                 "控制器只做接入，去重与校验由服务层负责");
     }
 
+    @Test
+    @DisplayName("创建请求解析可选 customerIds")
+    void createParsesOptionalCustomerIds() throws Exception {
+        when(taskService.create(anyLong(), any(TaskCreateRequest.class)))
+                .thenReturn(new TaskSubmissionResponse(SAMPLE, null));
+
+        mockMvc.perform(post("/api/tasks")
+                        .header(TaskController.AUTHORIZATION_HEADER, AUTHORIZATION)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(VALID_BODY))
+                .andExpect(status().isOk());
+        ArgumentCaptor<TaskCreateRequest> omitted =
+                ArgumentCaptor.forClass(TaskCreateRequest.class);
+        verify(taskService).create(eq(员工), omitted.capture());
+        assertNull(omitted.getValue().customerIds(),
+                "缺省 customerIds 必须保持 null，由服务层视为不建立关系");
+
+        mockMvc.perform(post("/api/tasks")
+                        .header(TaskController.AUTHORIZATION_HEADER, AUTHORIZATION)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"name":"带客户任务","detail":"详情",
+                                 "startTime":"2026-10-01T09:00:00+08:00",
+                                 "endTime":"2026-10-05T09:00:00+08:00",
+                                 "assigneeUserIds":[2],
+                                 "customerIds":[5,5]}
+                                """))
+                .andExpect(status().isOk());
+        ArgumentCaptor<TaskCreateRequest> present =
+                ArgumentCaptor.forClass(TaskCreateRequest.class);
+        verify(taskService, org.mockito.Mockito.times(2))
+                .create(eq(员工), present.capture());
+        assertEquals(List.of(5L, 5L), present.getAllValues().get(1).customerIds(),
+                "重复标识由服务层按首次出现保序去重，控制器不擅自改写");
+
+        mockMvc.perform(post("/api/tasks")
+                        .header(TaskController.AUTHORIZATION_HEADER, AUTHORIZATION)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"name":"负客户任务","detail":"详情",
+                                 "startTime":"2026-10-01T09:00:00+08:00",
+                                 "endTime":"2026-10-05T09:00:00+08:00",
+                                 "assigneeUserIds":[2],
+                                 "customerIds":[-1]}
+                                """))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error.code").value("VALIDATION_FAILED"))
+                .andExpect(jsonPath("$.error.fields.customerIds").exists());
+    }
+
     // ── 错误族 ───────────────────────────────────────────────────
 
     @Test

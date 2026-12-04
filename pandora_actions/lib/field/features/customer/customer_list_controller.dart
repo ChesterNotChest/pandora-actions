@@ -29,6 +29,7 @@ final class CustomerPagedController<T> extends ChangeNotifier {
 
   int get total => _page?.total ?? 0;
   bool get hasMore => _page?.hasMore ?? false;
+  bool get hasLoadedPage => _page != null;
 
   Future<void> search(String input) async {
     if (_disposed) return;

@@ -48,6 +48,13 @@ abstract interface class CustomerRepository {
     required int page,
     required int size,
   });
+
+  /// 创建任务前的候选；只按当前操作者本人有效 customer_user 授权取数。
+  Future<CustomerPage<CustomerView>> listTaskCreateCandidates({
+    required String keyword,
+    required int page,
+    required int size,
+  });
   Future<CustomerPage<CustomerView>> listTaskCustomers(
     int taskId, {
     required int page,

@@ -474,7 +474,7 @@ public class NotificationMysqlTest {
         Integer dept = own == null ? departmentId : own;
         return tasks.create(owner, new TaskCreateRequest(request.name(), request.detail(),
                 request.startTime(), request.endTime(), request.assigneeUserIds(), dept,
-                request.allDay(), request.initialTagIds())).task().id();
+                request.allDay(), request.initialTagIds(), request.customerIds())).task().id();
     }
 
     long create(long owner) {
