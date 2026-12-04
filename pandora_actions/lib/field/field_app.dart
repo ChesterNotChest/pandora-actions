@@ -20,6 +20,8 @@ import 'package:go_router/go_router.dart';
 import 'package:pandora_actions/core/auth/auth.dart';
 import 'package:pandora_actions/core/router/app_router.dart';
 import 'package:pandora_actions/core/runtime/runtime.dart';
+import 'package:pandora_actions/core/theme/app_tokens.dart';
+import 'package:pandora_actions/core/ui/paper_ui.dart';
 import 'package:pandora_actions/core/ui/task_status.dart';
 import 'package:pandora_actions/field/api/field_backend_dependencies.dart';
 import 'package:pandora_actions/field/api/field_data_sources.dart';
@@ -130,6 +132,9 @@ class _FieldAppState extends State<FieldApp> {
   AuthSessionController? _session;
   AuthRepository? _authRepository;
   GoRouter? _router;
+
+  /// 入口读取部门事实期间的防重；不把读取中当成无部门。
+  bool _openingTaskCreate = false;
 
   /// 最近一次「属于底部某栏」的真实路由位置。
   ///
@@ -404,26 +409,37 @@ class _FieldAppState extends State<FieldApp> {
         ),
         GoRoute(
           path: FieldRoutes.taskCreate,
-          builder: (BuildContext context, GoRouterState state) =>
-              _withRootBackDestination(
-                context,
-                FieldRoutes.calendar,
-                FieldTaskCreatePage(
-                  repository:
-                      _dependencies.taskDetailRepository ??
-                      const UnavailableTaskDetailRepository(),
-                  assigneeDirectory:
-                      _dependencies.assigneeDirectory ??
-                      const UnavailablePeopleLookupRepository(),
-                  businessTime: _runtime?.businessTime,
-                  onBack: () => context.canPop()
-                      ? context.pop()
-                      : context.go(FieldRoutes.calendar),
-                  onCreated: (view) => context.pushReplacement(
-                    FieldRoutes.taskDetailPath(view.id),
-                  ),
-                ),
+          builder: (BuildContext context, GoRouterState state) {
+            final Object? extra = state.extra;
+            return _withRootBackDestination(
+              context,
+              FieldRoutes.calendar,
+              _TaskCreateRouteGate(
+                repository:
+                    _dependencies.taskDetailRepository ??
+                    const UnavailableTaskDetailRepository(),
+                initialContext: extra is TaskCreationContext ? extra : null,
+                builder:
+                    (BuildContext pageContext, TaskCreationContext creation) =>
+                        FieldTaskCreatePage(
+                          repository:
+                              _dependencies.taskDetailRepository ??
+                              const UnavailableTaskDetailRepository(),
+                          assigneeDirectory:
+                              _dependencies.assigneeDirectory ??
+                              const UnavailablePeopleLookupRepository(),
+                          businessTime: _runtime?.businessTime,
+                          initialCreationContext: creation,
+                          onBack: () => pageContext.canPop()
+                              ? pageContext.pop()
+                              : pageContext.go(FieldRoutes.calendar),
+                          onCreated: (view) => pageContext.pushReplacement(
+                            FieldRoutes.taskDetailPath(view.id),
+                          ),
+                        ),
               ),
+            );
+          },
         ),
         GoRoute(
           path: FieldRoutes.taskDetail,
@@ -522,6 +538,7 @@ class _FieldAppState extends State<FieldApp> {
               ) => FieldShell(
                 navigationShell: navigationShell,
                 location: state.uri.toString(),
+                openTaskCreate: () => _openTaskCreate(context),
               ),
           branches: <StatefulShellBranch>[
             // branch 0：主页
@@ -688,6 +705,49 @@ class _FieldAppState extends State<FieldApp> {
   Widget _branchPage(FieldBranch branch, Widget page) =>
       FieldBranchPageScope(branch: branch, child: page);
 
+  /// 实际“新建任务”入口：先读既有部门事实，再决定是否进入创建页。
+  ///
+  /// 不新增接口或类型；无部门只在读取成功后由
+  /// `TaskCreationContext.ordinaryWithoutDepartment` 判定。读取失败保持失败，
+  /// 不显示无部门原文；读取中不导航，重复点击被忽略。
+  Future<void> _openTaskCreate(BuildContext context) async {
+    if (_openingTaskCreate) return;
+    _openingTaskCreate = true;
+    try {
+      final TaskDetailRepository repository =
+          _dependencies.taskDetailRepository ??
+          const UnavailableTaskDetailRepository();
+      if (repository is! TaskCreationContextRepository) {
+        _showTaskCreateMessage(context, '所属部门读取失败，请重试。');
+        return;
+      }
+      final TaskCreationContext creationContext;
+      try {
+        creationContext = await (repository as TaskCreationContextRepository)
+            .loadCreationContext();
+      } catch (_) {
+        if (context.mounted) {
+          _showTaskCreateMessage(context, '所属部门读取失败，请重试。');
+        }
+        return;
+      }
+      if (!context.mounted) return;
+      if (creationContext.ordinaryWithoutDepartment) {
+        _showTaskCreateMessage(context, '当前不属于任何部门');
+        return;
+      }
+      context.push(FieldRoutes.taskCreate, extra: creationContext);
+    } finally {
+      _openingTaskCreate = false;
+    }
+  }
+
+  void _showTaskCreateMessage(BuildContext context, String message) {
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(message)));
+  }
+
   /// 依位置解析页面。
   ///
   /// 未知位置返回 `NotFoundPage`（`AppRouter` 兜底），不猜页面、
@@ -699,6 +759,130 @@ class _FieldAppState extends State<FieldApp> {
       dependencies: _dependencies,
     );
     return resolved ?? NotFoundPage(location: location);
+  }
+}
+
+/// `/task/new` 的直接路由门：与页眉入口使用同一部门事实和派生判断。
+///
+/// 入口已带上下文时不重复读取；否则只调用既有
+/// [TaskCreationContextRepository.loadCreationContext]。无部门只显示原文，
+/// 不构建创建表单；读取失败保留失败页与重试，不伪装成无部门。
+class _TaskCreateRouteGate extends StatefulWidget {
+  const _TaskCreateRouteGate({
+    required this.repository,
+    required this.initialContext,
+    required this.builder,
+  });
+
+  final TaskDetailRepository repository;
+  final TaskCreationContext? initialContext;
+  final Widget Function(BuildContext, TaskCreationContext) builder;
+
+  @override
+  State<_TaskCreateRouteGate> createState() => _TaskCreateRouteGateState();
+}
+
+class _TaskCreateRouteGateState extends State<_TaskCreateRouteGate> {
+  TaskCreationContext? _context;
+  bool _loading = false;
+  bool _failed = false;
+  int _epoch = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.initialContext != null) {
+      _context = widget.initialContext;
+      return;
+    }
+    _load();
+  }
+
+  Future<void> _load() async {
+    final int epoch = ++_epoch;
+    setState(() {
+      _loading = true;
+      _failed = false;
+      _context = null;
+    });
+    try {
+      final TaskDetailRepository repository = widget.repository;
+      if (repository is! TaskCreationContextRepository) {
+        throw StateError('缺少创建上下文读取能力');
+      }
+      final TaskCreationContext creationContext =
+          await (repository as TaskCreationContextRepository)
+              .loadCreationContext();
+      if (!mounted || epoch != _epoch) return;
+      setState(() {
+        _context = creationContext;
+        _loading = false;
+      });
+    } catch (_) {
+      if (!mounted || epoch != _epoch) return;
+      setState(() {
+        _failed = true;
+        _loading = false;
+      });
+    }
+  }
+
+  void _back() {
+    if (context.canPop()) {
+      context.pop();
+    } else {
+      context.go(FieldRoutes.calendar);
+    }
+  }
+
+  Widget _message({
+    required String message,
+    bool canRetry = false,
+    bool canBack = false,
+  }) {
+    return Scaffold(
+      body: SafeArea(
+        child: Center(
+          child: Padding(
+            padding: const EdgeInsets.all(AppSpace.fieldPage),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: <Widget>[
+                Text(
+                  message,
+                  key: const Key('task-create-route-gate-message'),
+                  textAlign: TextAlign.center,
+                ),
+                if (canRetry) ...<Widget>[
+                  const SizedBox(height: AppSpace.sm),
+                  TextButton(onPressed: _load, child: const Text('重新读取所属部门')),
+                ],
+                if (canBack) ...<Widget>[
+                  const SizedBox(height: AppSpace.xs),
+                  TextButton(onPressed: _back, child: const Text('返回')),
+                ],
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final TaskCreationContext? creationContext = _context;
+    if (creationContext != null) {
+      if (creationContext.ordinaryWithoutDepartment) {
+        return _message(message: '当前不属于任何部门', canBack: true);
+      }
+      return widget.builder(context, creationContext);
+    }
+    if (_loading) {
+      return _message(message: '正在读取所属部门……');
+    }
+    assert(_failed);
+    return _message(message: '所属部门读取失败，请重试。', canRetry: true, canBack: true);
   }
 }
 

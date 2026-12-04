@@ -171,7 +171,9 @@ void main() {
     expect(find.text('新负责人'), findsOneWidget);
     expect(find.text('创建者：历史创建人'), findsNothing);
     expect(find.text('任务负责人：新负责人'), findsNothing);
-    expect(find.text('所属部门：10'), findsOneWidget);
+    expect(find.text('所属部门：10'), findsNothing);
+    expect(find.textContaining('所属部门'), findsNothing);
+    expect(find.text('10'), findsNothing);
     expect(find.text('编辑任务'), findsNothing);
     expect(find.text('申请验收'), findsNothing);
     expect(find.text('转交负责人'), findsNothing);
@@ -498,6 +500,8 @@ void main() {
       expect(find.text('整理季度任务台账'), findsOneWidget);
       expect(find.text('进行中'), findsWidgets); // 名称卡与进度区都显示真实状态
       expect(find.text('把本季度所有任务的起止时间与关联人核对一遍。'), findsOneWidget);
+      expect(find.textContaining('所属部门'), findsNothing);
+      expect(find.text('10'), findsNothing, reason: '不显示裸部门 ID');
       expect(find.text('李二'), findsOneWidget);
       expect(find.text('王三'), findsOneWidget);
       // 时间精确到分钟：开始与截止都不只显示日期。

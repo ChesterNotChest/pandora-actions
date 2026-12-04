@@ -4,38 +4,73 @@
 
 ## frontend--field-task-detail
 
+### Requirement: 任务的可见属性
+
+#### Scenario: 查看一个任务
+
+- Test/check:
+  - [X] pandora_actions/test/field/task_detail/task_detail_page_test.dart::名称、进度、详情、关联人、截止时间在场；不出现优先级/紧急程度/职称/百分比
+  - [X] pandora_actions/test/field/task_detail/task_detail_page_test.dart::当前负责人只读与操作边界
+- Assertion scope: 详情页不出现 `所属部门` 文本、不出现裸部门 ID `10`；名称、进度、详情、关联人、截止时间、创建人/负责人照常显示。
+
+#### Scenario: 部门负责人经锚点打开非关联任务
+
+- Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/TaskTest/TaskPermissionTest.java::personAndDepartmentAnchorUnion
+- Assertion scope: 既有服务端用例验证部门组织锚点允许读取该部门任务；详情前端不因可读而出现编辑入口。
+
+#### Scenario: 时间精确到时分
+
+- Test/check:
+  - [X] pandora_actions/test/field/task_detail/task_detail_page_test.dart::名称、进度、详情、关联人、截止时间在场；不出现优先级/紧急程度/职称/百分比
+- Assertion scope: 既有断言开始/截止显示 `YYYY.MM.DD 周X HH:mm`，不降为日粒度。
+
+#### Scenario: 全天任务不显示时分
+
+- Test/check:
+  - [X] pandora_actions/test/field/task_detail/task_detail_page_test.dart::全天任务：详情只显示日期，编辑复用日期入口并保留标记
+- Assertion scope: 既有断言全天详情只显示日期，不出现 `HH:mm`，完成时间仍显示完整时分。
+
 ### Requirement: 新建任务选择固定所属部门
 
 #### Scenario: 普通创建人使用本人部门
 
 - Test/check:
+  - [X] pandora_actions/test/field/navigation/task_create_entry_gate_test.dart::有部门普通用户点击入口进入创建页并复用部门事实
   - [X] pandora_actions/test/field/task_detail/task_create_page_test.dart::普通创建人部门只读且随创建提交，不能选择负责人
   - [X] pandora_actions/test/api_field/task_detail_api_test.dart::普通创建上下文使用当前部门，候选池人员没有创建资格
-  - [X] pandora_actions/test/api_field/task_detail_api_test.dart::创建只提交显式部门且不提交任务负责人或旧归属字段
-- Assertion scope: 普通员工只读显示“所属部门：研发部”，无部门选择器；提交草稿 departmentId=10 且不出现负责人选择；创建请求的 departmentId 与本人部门一致；既有 API 测试断言响应 `responsible.id == creator.id`。
+- Assertion scope: 入口用例断言点击页眉“新建任务”后进入创建页，部门只读显示“研发部”，且只复用入口已读取的创建上下文；页面用例断言草稿 departmentId=10 且不出现负责人选择，API 用例断言响应负责人为创建人。
 
 #### Scenario: 顶层创建人显式选择
 
 - Test/check:
+  - [X] pandora_actions/test/field/navigation/task_create_entry_gate_test.dart::创始人点击入口进入创建页并保留部门选择器
   - [X] pandora_actions/test/field/task_detail/task_create_page_test.dart::顶层创建人必须显式选择部门，不自动选择第一项
   - [X] pandora_actions/test/api_field/task_detail_api_test.dart::创始人与管理员加载有效部门所有页但不自动选中
-- Assertion scope: 创始人/管理员看到有效部门选择器，`departmentId` 未自动选中；未选择直接提交显示“请选择所属部门”且不发请求，选择产品部后以 departmentId=20 创建；不出现负责人选择。
+- Assertion scope: 入口用例断言创始人点击入口可进入创建页且存在 `task-create-department`；页面用例断言未选择直接提交显示“请选择所属部门”且不发请求，选择产品部后以 departmentId=20 创建。
 
 #### Scenario: 无部门普通人员不能提交
 
 - Test/check:
-  - [x] pandora_actions/test/field/task_detail/task_create_page_test.dart::无部门普通人员点击创建提示原文且保留草稿
+  - [X] pandora_actions/test/field/navigation/task_create_entry_gate_test.dart::普通无部门用户点击新建任务入口提示原文且不导航
   - [X] pandora_server/src/com/pandora/server/tests/TaskTest/TaskApiTest.java::unaffiliatedEmployeeCannotCreateOrDispatchWithSuppliedDepartment
   - [X] pandora_server/src/com/pandora/server/tests/TaskTest/TaskDepartmentEligibilitySqliteTest.java::createAndDispatchRejectInvalidDepartmentWithoutWrites
-- Assertion scope: 拟建页面用例断言普通无部门员工仍看到可点击创建按钮；点击后出现原文“你现在不属于任何部门，不能创建任务”；不调用 create、不要求部门选择、不清空名称/详情/关联人/标签/客户草稿。既有服务端用例断言无部门人员提交有效 `departmentId` 仍返回 `VALIDATION_FAILED(departmentId)`，字段定位 `departmentId`，任务与关联无写入。
-- Coverage note: 现有“无部门普通人员不可提交创建或选择其他部门”用例断言旧文案“请先分配部门后再创建任务”和禁用按钮，必须由本用例替换；未创建前不能记为已覆盖。
+- Assertion scope: 入口用例断言点击后显示原文“当前不属于任何部门”，路由仍为视图页，未构建 `FieldTaskCreatePage`，`calls` 为空；服务端既有用例断言直接提交有效 `departmentId` 仍返回 `VALIDATION_FAILED(departmentId)`，任务与关联无写入。
+- Coverage note: 旧的“进入页面后点击创建提示无部门”用例已删除，不再作为覆盖。
+
+#### Scenario: 无部门直接路由不显示表单
+
+- Test/check:
+  - [X] pandora_actions/test/field/navigation/task_create_entry_gate_test.dart::直接访问新建任务路由时无部门不显示表单
+- Assertion scope: 直接 `router.go('/task/new')` 后显示同一原文和返回动作，不构建创建表单/部门选择器，不调用 create。
 
 #### Scenario: 读取中与读取失败不当作无部门
 
 - Test/check:
-  - [x] pandora_actions/test/field/task_detail/task_create_page_test.dart::部门读取中只禁用创建且不显示无部门原文
-  - [x] pandora_actions/test/field/task_detail/task_create_page_test.dart::部门读取失败提供重试且点击不提示无部门
-- Assertion scope: 拟建断言初次/重试读取中页面显示 `Key('task-create-context-loading')` 和“正在读取所属部门……”，创建按钮禁用；读取失败显示 `Key('task-create-context-error')` 和“重新读取所属部门”，按钮恢复可点击，点击只提示失败且不调用 create、不出现无部门原文；重试成功后按真实部门状态处理。
+  - [X] pandora_actions/test/field/navigation/task_create_entry_gate_test.dart::入口读取中不判定无部门且不重复导航
+  - [X] pandora_actions/test/field/navigation/task_create_entry_gate_test.dart::入口读取失败提示失败且不进入创建页
+  - [X] pandora_actions/test/field/navigation/task_create_entry_gate_test.dart::直接路由读取失败可重试
+- Assertion scope: 入口用例断言读取挂起期间不出现无部门原文且路由不变，重复点击不产生第二次读取/导航；失败时只显示“所属部门读取失败，请重试。”、不进入创建页、不发 create；直接路由失败显示重试，重试成功后按真实部门构建表单；部门读取中/失败均不显示无部门原文。
 
 #### Scenario: 旧负责人或部门载荷拒绝
 
@@ -45,7 +80,7 @@
   - [X] pandora_server/src/com/pandora/server/tests/TaskTest/TaskApiTest.java::createRejectsResponsibleAndLegacyAffiliationFieldsBeforeService
   - [X] pandora_server/src/com/pandora/server/tests/TaskTest/TaskDepartmentEligibilitySqliteTest.java::createAndDispatchRejectInvalidDepartmentWithoutWrites
   - [x] pandora_actions/test/field/task_detail/task_create_page_test.dart::部门字段错误显示并保留草稿
-- Assertion scope: 客户端只带显式 departmentId=20，body 不含 responsibleUserId、responsible_user_id、creatorId、deptId、teamId，POST 只发生一次；服务端创建提交旧 owner/creator/responsible 字段时整单 400 `VALIDATION_FAILED`、字段定位且不触发任务写入；普通人员提交不同部门同样拒绝且无半写；拟建页面用例断言 400 字段错误映射到部门位置并保留草稿。
+- Assertion scope: 客户端只带显式 departmentId=20，body 不含 responsibleUserId、responsible_user_id、creatorId、deptId、teamId，POST 只发生一次；服务端创建提交旧 owner/creator/responsible 字段时整单 400 `VALIDATION_FAILED`、字段定位且不触发任务写入；普通人员提交不同部门同样拒绝且无半写；页面 400 字段错误映射到部门位置并保留草稿。
 
 #### Scenario: 不调用旧归属接口
 

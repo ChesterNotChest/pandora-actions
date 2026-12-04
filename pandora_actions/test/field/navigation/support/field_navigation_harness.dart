@@ -98,11 +98,15 @@ class FieldNavigationHarness {
             FieldRoutes.calendarPersonalTopTasks,
       ),
       StatefulShellRoute.indexedStack(
-        builder: (
-          BuildContext context,
-          GoRouterState state,
-          StatefulNavigationShell navigationShell,
-        ) => FieldShell(navigationShell: navigationShell),
+        builder:
+            (
+              BuildContext context,
+              GoRouterState state,
+              StatefulNavigationShell navigationShell,
+            ) => FieldShell(
+              navigationShell: navigationShell,
+              openTaskCreate: () async {},
+            ),
         branches: <StatefulShellBranch>[
           _branch(0, <RouteBase>[
             GoRoute(

@@ -1,9 +1,11 @@
 # Tasks
 
-## 1. 创建资格的点击反馈
+## 1. 新建任务入口资格与直接路由
 
-- [x] 1.1 按 design D1 修改创建页上下文读取、重试和提交判断，保留可填写表单与无部门时可点击的创建按钮；实现并运行 `task_create_page_test.dart` 中“无部门普通人员点击创建提示原文且保留草稿”及读取中/失败用例。对应 test-plan：`frontend--field-task-detail` →「新建任务选择固定所属部门」→「无部门普通人员不能提交」「读取中与读取失败不当作无部门」。
-- [x] 1.2 保留普通人员只读部门和顶层人员显式选择，补页面字段错误测试并运行映射的 `TaskApiTest`、`TaskWriteValidationHttpTest`、`TaskDepartmentEligibilitySqliteTest`；核对不发送负责人和旧归属字段。对应同一 Requirement →「普通创建人使用本人部门」「顶层创建人显式选择」「旧负责人或部门载荷拒绝」「不调用旧归属接口」。
+- [x] 1.1 按 design D1 不新增枚举/解析器，入口直接复用 `TaskCreationContextRepository.loadCreationContext()` 与既有 `TaskCreationContext.ordinaryWithoutDepartment`；`FieldShell` 改为必需注入 `openTaskCreate` 回调（删除未注入回退并在测试补依赖），入口无部门显示原文且不导航，读取失败显示失败且不导航，读取中不判无部门、重复点击不重复读取，允许时携带已读上下文跳转。对应 test-plan：`frontend--field-task-detail` →「新建任务选择固定所属部门」→「无部门普通人员不能提交」「读取中与读取失败不当作无部门」。
+- [x] 1.2 按 design D1 在 `field_app.dart` 内新增必要的路由门并接到 `/task/new`；直接路由复用同一 repo 与 `ordinaryWithoutDepartment`：无部门只显示原文和返回、不构建表单，失败可重试，允许时把上下文交给创建页；`FieldTaskCreatePage` 增加 `initialCreationContext` 以避免二次读取，并移除“进入创建页后点提交才提示无部门”的主路径。对应 test-plan：同一 Requirement →「无部门直接路由不显示表单」「读取中与读取失败不当作无部门」「普通创建人使用本人部门」。
+- [x] 1.3 新增并运行 `pandora_actions/test/field/navigation/task_create_entry_gate_test.dart` 的入口/直接路由用例，断言原文、无导航、无 create、读取中/失败区分、上下文只读一次；删除或替换 `task_create_page_test.dart` 旧的“进入页面后点击创建提示无部门”用例。对应 test-plan：同一 Requirement 的入口与直接路由场景。
+- [x] 1.4 保留创始人/管理员显式部门选择器、普通有部门人员只读部门与既有提交校验；运行 `task_create_page_test.dart`、`task_detail_page_test.dart`、`field_shell_integration_test.dart`、`field_return_to_source_test.dart`、`task_detail_api_test.dart` 相关用例，确认不发送负责人和旧归属字段；本 change 未改后端，不跑服务端全量。对应 test-plan：同一 Requirement →「普通创建人使用本人部门」「顶层创建人显式选择」「旧负责人或部门载荷拒绝」「不调用旧归属接口」。
 
 ## 2. 创建前客户候选与事务
 
@@ -23,6 +25,14 @@
 - [x] 4.2 将共享亮度接入 `main_field`、`FieldApp` 和开屏主题，保持路由、会话及业务控制器；实现并运行风格配置启动、无效配置和恢复用例。对应 test-plan：`standard--frontend-visual-style` →「员工端风格由程序统一配置」→「配置选择新旧风格」「无效配置明确失败」「本机偏好恢复」，以及「两端明暗偏好可显式覆盖系统并独立保存」→「明暗切换保留业务状态」。Web 页面部分由 C 的既有映射承接。
 - [x] 4.3 将 `ProfileThemeSwitch` 改为两个 `Expanded` 内的共享按钮，按风格显式传 `cartoon`，提供状态文案、切换语义、独立忙态和重试；实现并运行 test-plan：`frontend--field-profile` →「我的页并排提供风格与明暗控制」→「并排按钮显示当前状态」「风格与明暗分别切换」「保存失败按偏好提示」「窄屏大字保留布局和业务状态」「保存期间不接受重复切换」所列测试，检查 320 宽与放大文字、不扩大常规按钮尺寸。
 - [x] 4.4 运行映射的日志草稿/路由保留、重复点击和存储失败测试；确认风格与明暗切换均无业务请求。对应 test-plan：`standard--frontend-visual-style` →「员工端风格由程序统一配置」→「运行时切换保留业务状态」「我的页原地切换主题」「主题保存异常与重复操作」。
+
+## 5. 任务详情移除所属部门显示
+
+- [x] 5.1 按 design D1 第 6 条删除 `task_detail_body.dart` 名称卡中的“所属部门：<departmentId>”文本，保留视图模型和服务端可见性判断；更新 `task_detail_page_test.dart` 既有部门断言为 `findsNothing`，补“不出现裸部门 ID”断言并运行该文件相关用例。对应 test-plan：`frontend--field-task-detail` →「任务的可见属性」→「查看一个任务」。
+
+## 6. 正式主规格与映射同步
+
+- [x] 6.1 实施通过后，只对 `openspec/specs/frontend--field-task-detail/spec.md` 的「任务的可见属性」「新建任务选择固定所属部门」两条 Requirement 做与 delta 一致的定向更新，并同步该 capability 的 `test-plan.md` 映射；不运行会写入 customer 规格的全量 sync，不归档本 change。以 `openspec validate frontend--field-task-detail --type spec --strict` 验证。
 
 ## Workflow follow-up
 

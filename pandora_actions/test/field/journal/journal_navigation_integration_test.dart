@@ -62,6 +62,7 @@ GoRouter buildJournalShellRouter({
             ) => FieldShell(
               navigationShell: navigationShell,
               location: state.uri.toString(),
+              openTaskCreate: () async {},
             ),
         branches: <StatefulShellBranch>[
           StatefulShellBranch(

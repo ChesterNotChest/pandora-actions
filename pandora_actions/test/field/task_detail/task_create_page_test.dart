@@ -243,62 +243,6 @@ void main() {
     expect(repo.calls, ['create']);
   });
 
-  testWidgets('无部门普通人员点击创建提示原文且保留草稿', (tester) async {
-    _useTallViewport(tester);
-    final repo = FakeTaskDetailRepository(view: buildView())
-      ..creationContext = const TaskCreationContext(
-        chooseDepartment: false,
-        departments: {},
-      );
-    final customers = FakeCustomerCandidates();
-    await tester.pumpWidget(
-      MaterialApp(
-        theme: AppTheme.light(),
-        home: FieldTaskCreatePage(
-          repository: repo,
-          assigneeDirectory: FakeAssigneeDirectory(),
-          tagRepository: FakeAnnotationRepository(),
-          customerRepository: customers,
-        ),
-      ),
-    );
-    await tester.pumpAndSettle();
-
-    expect(find.text('所属部门：未分配'), findsOneWidget);
-    expect(find.text('请先分配部门后再创建任务'), findsNothing);
-    expect(find.byKey(const Key('task-create-department')), findsNothing);
-    final button = tester.widget<PaperButton>(
-      find.byKey(const Key('task-create-submit')),
-    );
-    expect(button.onPressed, isNotNull);
-
-    await tester.enterText(find.byKey(const Key('task-create-name')), '不能提交');
-    await tester.enterText(find.byKey(const Key('task-create-detail')), '保留详情');
-    await _pickAssignee(tester);
-    await _pickCustomer(tester, '星河科技');
-    await _pickTag(tester, 1);
-    await _submit(tester);
-
-    expect(find.text('你现在不属于任何部门，不能创建任务'), findsOneWidget);
-    expect(repo.calls, isEmpty);
-    expect(
-      tester
-          .widget<TextField>(
-            find.descendant(
-              of: find.byKey(const Key('task-create-name')),
-              matching: find.byType(TextField),
-            ),
-          )
-          .controller
-          ?.text,
-      '不能提交',
-    );
-    expect(find.text('李二'), findsOneWidget);
-    expect(find.text('重要'), findsOneWidget);
-    expect(find.text('星河科技'), findsOneWidget);
-    expect(find.byKey(const Key('task-create-department')), findsNothing);
-  });
-
   testWidgets('部门读取中只禁用创建且不显示无部门原文', (tester) async {
     _useTallViewport(tester);
     final gate = Completer<void>();
@@ -320,7 +264,7 @@ void main() {
       findsOneWidget,
     );
     expect(find.text('正在读取所属部门……'), findsOneWidget);
-    expect(find.text('你现在不属于任何部门，不能创建任务'), findsNothing);
+    expect(find.text('当前不属于任何部门'), findsNothing);
     expect(find.text('请先分配部门后再创建任务'), findsNothing);
     expect(
       tester
@@ -358,7 +302,7 @@ void main() {
 
     expect(find.byKey(const Key('task-create-context-error')), findsOneWidget);
     expect(find.text('重新读取所属部门'), findsOneWidget);
-    expect(find.text('你现在不属于任何部门，不能创建任务'), findsNothing);
+    expect(find.text('当前不属于任何部门'), findsNothing);
     expect(
       tester
           .widget<PaperButton>(find.byKey(const Key('task-create-submit')))
@@ -370,7 +314,7 @@ void main() {
     await _submit(tester);
     expect(find.text('所属部门读取失败，请重试。'), findsWidgets);
     expect(repo.calls, isEmpty);
-    expect(find.text('你现在不属于任何部门，不能创建任务'), findsNothing);
+    expect(find.text('当前不属于任何部门'), findsNothing);
 
     repo.creationContextFailure = null;
     await tester.tap(find.text('重新读取所属部门'));

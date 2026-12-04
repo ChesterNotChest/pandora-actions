@@ -654,7 +654,6 @@ class TaskDetailBodyState extends State<TaskDetailBody> {
     final AppColors colors = AppTheme.colors(context);
     final Color fill = colors.tagTint(view.tagColorHex);
     final Color ink = AppColors.readableInk(fill, colors.ink);
-    final Color mutedInk = AppColors.readableInk(fill, colors.inkMuted);
     return PaperCard(
       color: fill,
       child: Column(
@@ -668,11 +667,6 @@ class TaskDetailBodyState extends State<TaskDetailBody> {
           ),
           const SizedBox(height: AppSpace.xs),
           TaskStatusChip(status: view.status),
-          const SizedBox(height: AppSpace.xxs),
-          OverflowText(
-            '所属部门：${view.departmentId ?? '未读取'}',
-            style: text.dense.copyWith(color: mutedInk),
-          ),
         ],
       ),
     );

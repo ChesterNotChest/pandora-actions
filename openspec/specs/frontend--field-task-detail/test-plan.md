@@ -71,7 +71,7 @@ Spec: [spec.md](spec.md)
   - [X] pandora_actions/test/field/task_detail/task_detail_page_test.dart::当前负责人只读与操作边界
   - [X] pandora_actions/test/api_field/task_detail_api_test.dart::顺延后仅当前负责人获得维护入口且历史创建人保持不变
   - [X] pandora_actions/test/field/task_detail/task_detail_page_test.dart::名称、进度、详情、关联人、截止时间在场；不出现优先级/紧急程度/职称/百分比
-- Assertion scope: 可见其名称、所属部门、当前负责人、进度、详情、关联人、截止时间，不出现优先级或紧急程度，部门与负责人不可编辑
+- Assertion scope: 可见其名称、当前负责人、进度、详情、关联人、截止时间，不出现优先级、紧急程度或“所属部门”字段，也不出现裸部门 ID；负责人不可编辑
 - Coverage note: 复用既有业务场景；本行核对范围见 Assertion scope。
 
 #### Scenario: 部门负责人经锚点打开非关联任务
@@ -632,25 +632,41 @@ Spec: [spec.md](spec.md)
 #### Scenario: 普通创建人使用本人部门
 
 - Test/check:
+  - [X] pandora_actions/test/field/navigation/task_create_entry_gate_test.dart::有部门普通用户点击入口进入创建页并复用部门事实
   - [X] pandora_actions/test/field/task_detail/task_create_page_test.dart::普通创建人部门只读且随创建提交，不能选择负责人
   - [X] pandora_actions/test/api_field/task_detail_api_test.dart::普通创建上下文使用当前部门，候选池人员没有创建资格
   - [X] pandora_server/src/com/pandora/server/tests/TaskTest/TaskApiTest.java::createRequiresEffectiveDepartment
-- Assertion scope: 普通人员使用当前有效部门，只读提交相同部门；服务端初始化负责人为创建人。
+- Assertion scope: 普通人员从入口进入后使用当前有效部门，只读提交相同部门；服务端初始化负责人为创建人。
 
 #### Scenario: 顶层创建人显式选择
 
 - Test/check:
+  - [X] pandora_actions/test/field/navigation/task_create_entry_gate_test.dart::创始人点击入口进入创建页并保留部门选择器
   - [X] pandora_actions/test/field/task_detail/task_create_page_test.dart::顶层创建人必须显式选择部门，不自动选择第一项
   - [X] pandora_actions/test/api_field/task_detail_api_test.dart::创始人与管理员加载有效部门所有页但不自动选中
   - [X] pandora_server/src/com/pandora/server/tests/TaskTest/TaskApiTest.java::rootCreateAndDispatchRejectMissingOrNullDepartment
-- Assertion scope: 创始人和管理员从有效部门选择且不默认首项，缺省及 null 拒绝；后端创建/派发均使用显式部门。
+- Assertion scope: 创始人/管理员从入口进入创建页后从有效部门选择且不默认首项，缺省及 null 拒绝；后端创建/派发均使用显式部门。
 
 #### Scenario: 无部门普通人员不能提交
 
 - Test/check:
-  - [X] pandora_actions/test/field/task_detail/task_create_page_test.dart::无部门普通人员不可提交创建或选择其他部门
+  - [X] pandora_actions/test/field/navigation/task_create_entry_gate_test.dart::普通无部门用户点击新建任务入口提示原文且不导航
   - [X] pandora_server/src/com/pandora/server/tests/TaskTest/TaskApiTest.java::unaffiliatedEmployeeCannotCreateOrDispatchWithSuppliedDepartment
-- Assertion scope: 候选池普通人员显示先分配部门，创建禁用无请求；服务端拒绝自行提交部门的创建及派发。
+- Assertion scope: 点击入口只显示“当前不属于任何部门”，不进入创建页、不发创建请求；服务端拒绝自行提交部门的创建及派发。
+
+#### Scenario: 无部门直接路由不显示表单
+
+- Test/check:
+  - [X] pandora_actions/test/field/navigation/task_create_entry_gate_test.dart::直接访问新建任务路由时无部门不显示表单
+- Assertion scope: 直接访问 `/task/new` 显示同一原文和返回动作，不构建创建表单或部门选择器，不发创建请求。
+
+#### Scenario: 读取中与读取失败不当作无部门
+
+- Test/check:
+  - [X] pandora_actions/test/field/navigation/task_create_entry_gate_test.dart::入口读取中不判定无部门且不重复导航
+  - [X] pandora_actions/test/field/navigation/task_create_entry_gate_test.dart::入口读取失败提示失败且不进入创建页
+  - [X] pandora_actions/test/field/navigation/task_create_entry_gate_test.dart::直接路由读取失败可重试
+- Assertion scope: 读取中不显示无部门原文、不导航；失败只显示“所属部门读取失败，请重试。”且不进入创建页、不发创建；直接路由失败可重试，重试成功后按真实部门构建表单。
 
 #### Scenario: 旧负责人或部门载荷拒绝
 

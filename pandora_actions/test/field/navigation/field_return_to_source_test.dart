@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:pandora_actions/core/ui/task_status.dart';
+import 'package:pandora_actions/field/features/task_detail/task_detail_repository.dart';
 import 'package:pandora_actions/field/navigation/field_page_slots.dart';
 import 'package:pandora_actions/field/navigation/field_page_dependencies.dart';
 import 'package:pandora_actions/field/navigation/field_routes.dart';
@@ -17,6 +18,16 @@ import '../calendar/calendar_test_support.dart' show FakeCalendarRepository;
 import 'support/field_auth_harness.dart';
 
 void main() {
+  /// 直接路由本身要先过部门资格门；这里注入已读取的上下文，
+  /// 只验证创建页页眉/系统返回的既有行为，不绕开生产入口判断。
+  Object? createContextFor(String path) => path == FieldRoutes.taskCreate
+      ? const TaskCreationContext(
+          chooseDepartment: false,
+          departmentId: 10,
+          departments: <int, String>{10: '研发部'},
+        )
+      : null;
+
   for (final system in [false, true]) {
     testWidgets('人员详情${system ? "系统" : "页眉"}返回保留人员查找层级与搜索词', (tester) async {
       final fixture = await peopleEntryFixture();
@@ -108,7 +119,7 @@ void main() {
         final router = GoRouter.of(tester.element(find.byType(FieldShell)));
         router.go(destination);
         await pumpFrames(tester);
-        router.push(path);
+        router.push(path, extra: createContextFor(path));
         await pumpFrames(tester);
         if (system) {
           expect(await tester.binding.handlePopRoute(), isTrue);
@@ -128,7 +139,7 @@ void main() {
       await tester.pumpWidget(FieldAuthHarness.app(runtime));
       await pumpFrames(tester);
       final router = GoRouter.of(tester.element(find.byType(FieldShell)));
-      router.go(path);
+      router.go(path, extra: createContextFor(path));
       await pumpFrames(tester);
       expect(router.canPop(), isFalse);
       expect(await tester.binding.handlePopRoute(), isTrue);
@@ -143,7 +154,7 @@ void main() {
       await tester.pumpWidget(FieldAuthHarness.app(runtime));
       await pumpFrames(tester);
       final router = GoRouter.of(tester.element(find.byType(FieldShell)));
-      router.go(path);
+      router.go(path, extra: createContextFor(path));
       await pumpFrames(tester);
       expect(router.state.uri.path, path);
       await tester.tap(find.byTooltip('返回上一页'));

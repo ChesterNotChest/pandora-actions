@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:pandora_actions/core/theme/app_theme.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
@@ -44,12 +46,16 @@ class FieldShell extends StatefulWidget {
   const FieldShell({
     super.key,
     required this.navigationShell,
+    required this.openTaskCreate,
     this.location,
     this.tabs = FieldTabRegistry.descriptors,
   });
 
   /// go_router 提供的分支容器（内含五个栏各自的 Navigator）。
   final StatefulNavigationShell navigationShell;
+
+  /// 打开“新建任务”的必需入口回调；由装配方注入资格判断，外壳不自行放行。
+  final Future<void> Function() openTaskCreate;
 
   /// 当前完整位置（兼容既有调用方的只读快照）。
   ///
@@ -190,7 +196,7 @@ class FieldShellState extends State<FieldShell> {
           // 外壳与五个栏的 Navigator 都留在下面，pop 即回到来源页原位。
           openTaskDetail: (String taskId) =>
               context.push(FieldRoutes.taskDetailPath(taskId)),
-          openTaskCreate: () => context.push(FieldRoutes.taskCreate),
+          openTaskCreate: () => unawaited(widget.openTaskCreate()),
           openJournalDetail: (String journalId) =>
               context.push(FieldRoutes.journalDetailPath(journalId)),
           // 待审核入口复用既有总表，只带初始状态查询参数；是否可点仍由

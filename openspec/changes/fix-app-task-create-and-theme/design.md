@@ -2,15 +2,13 @@
 
 ## Context
 
-### A1 当前交互
+### A1 当前交互与入口
 
-`FieldTaskCreatePage._loadCreationContext()` 已经能拿到 `TaskCreationContext`，但页面把“正在读取”“读取失败”“普通员工没有有效部门”都折叠成 `_creationContext == null` 或 `mayCreate == false`：
+实际入口只有视图页眉的“新建任务”：`field_calendar_page.dart` 用 `HeaderAction(tooltip: '新建任务')` 调用 `FieldPageActions.openTaskCreate`；该动作由 `FieldShell` 提供，当前直接 `context.push(FieldRoutes.taskCreate)`，不读部门事实。直接路由在 `field_app.dart` 的 `GoRoute(path: FieldRoutes.taskCreate)` 构建 `FieldTaskCreatePage`。
 
-- 普通员工部门为空时，`loadCreationContext()` 返回 `chooseDepartment=false, departmentId=null`，页面显示“请先分配部门后再创建任务”；
-- `_submit()` 与提交按钮都读取同一个 `mayCreate`，按钮被禁用且没有说明；
-- 创始人/管理员 `chooseDepartment=true` 时 `mayCreate` 恒为真，即使候选部门为空，按钮仍可点，提交后才显示“请选择所属部门”。
+`FieldTaskCreatePage._loadCreationContext()` 能拿到 `TaskCreationContext`，但页面把“正在读取”“读取失败”“普通员工没有有效部门”都留在创建页内处理：无部门时只显示“所属部门：未分配”，点击提交才提示原文。这正是本次裁定要纠正的路径——无部门用户不应进入 `/task/new`。
 
-`backend--task` 已经对无部门普通人员返回 `VALIDATION_FAILED(departmentId)`，服务端授权不需要改；本 change 只改前端交互，并继续把服务端拒绝作为最终结论。
+`backend--task` 已经对无部门普通人员返回 `VALIDATION_FAILED(departmentId)`，服务端授权不需要改；本 change 只改前端入口/路由判断，并继续把服务端拒绝作为最终结论。
 
 ### A2 当前客户能力
 
@@ -24,7 +22,8 @@
 
 **Goals:**
 
-- A1：普通员工无部门时保留可点击创建按钮，点击后显示原文；创始人/管理员显式选部门保留；读取中、失败、无部门和可创建互不冒充，不清草稿。
+- A1：无部门普通员工在点击实际入口时即被拦截并显示原文，不进入创建/详情页；直接访问创建路由复用同一资格判断。读取中、失败、无部门和可创建互不冒充；创始人/管理员显式选择、普通有部门员工正常创建保持不变。
+- A1b：任务详情移除“所属部门”及裸部门 ID 展示，服务端可见性锚点与只读边界不变。
 - A2：创建页可选客户；候选只取本人有效 `customer_user`；任务、关联人、初始标签和客户关系同事务；任一客户无权整单回滚；不增加创建后的绑定补写。
 - A3：“我的”页两个并排共享按钮分别控制风格和明暗；两组偏好独立持久化；切换不重建路由/业务状态；把共享明暗 controller/store 放在 `core/` 供 C 直接复用。
 - 测试可定位到真实文件、方法、测试名和断言范围；所有新工作保持待办，不把未创建/未运行的测试写成已确认。
@@ -32,26 +31,38 @@
 **Non-Goals:**
 
 - 不实现 B 的客户权益/会员重构，不修改 UUID 链路；不替 B/UUID 作者写任何 artifact。
-- 不修改 `pubspec.lock`、主 specs、`QUESTIONS.md`、其他 change，不新增依赖、CI、检查脚本或 PNG。
+- 不修改 `pubspec.lock`、`QUESTIONS.md` 或其他 change；主规格只在本 change 实施通过后定向同步本 delta 的受影响 Requirement，不做全量 sync、不归档。不新增依赖、CI、检查脚本或 PNG。
 - 不改变服务端无部门创建授权、客户授权边界、任务审核/通知规则，不把客户关系变成审批或通知事件。
 - 不把明暗偏好做成第二套主题工厂；不复制一份管理端专用亮度 store/controller。
 - 不修改 `optimize-admin-web-loading` 的 active change 内容；C 只复用 A 的共享亮度 API。
 
 ## Decisions
 
-### D1：A1 保留可点击创建按钮，在点击时提示
+### D1：无部门在入口判定，直接路由复用同一判断
 
-打开 `/task/new` 的入口（`FieldPageActions.openTaskCreate`）保持原样，不做入口预读或整页屏蔽。创建页继续以既有 `_creationContext`、`_contextError`、`_submitting` 为主，只增加一个简单布尔 `_contextLoading`，不新增 gate 枚举，也不把表单藏起来：
+**入口与源码映射（本次范围）：**
 
-1. `TaskCreationContext` 只增加一个只读派生 `ordinaryWithoutDepartment => !chooseDepartment && departmentId == null`；保留既有 `chooseDepartment/departmentId/departments/mayCreate` 语义。不新增 `hasSelectableDepartment` 或第二种“空候选”状态。
-2. `_loadCreationContext()` 在每次初次/重试开始时置 `_contextLoading=true`、清空 `_contextError` 并置 `_creationContext=null`（不使用旧上下文），按钮立即禁用；成功置上下文并结束 loading，失败保留 `_contextError` 并结束 loading。页面在 loading 期间显示“正在读取所属部门……”（`Key('task-create-context-loading')`），失败显示失败文案与“重新读取所属部门”（`Key('task-create-context-error')`），不渲染无部门原文。
-3. 普通员工有部门：仍只读显示“所属部门：<name>”；普通员工无部门：仍显示只读部门事实“所属部门：未分配”，不显示旧的“请先分配部门后再创建任务”，按钮也不灰。
-4. 创建/派发按钮仅在 `_contextLoading` 或 `_submitting` 时禁用；必须删除现有 `!_creationContext!.mayCreate` 的按钮禁用条件。读取失败时按钮恢复可点击，点击提示“所属部门读取失败，请重试。”，MUST NOT 显示无部门原文、MUST NOT 发送创建请求。
-5. `_submit()` 的顺序固定为：先 `_submitting` 防重（删除 `_creationContext == null || !mayCreate` 的早退）；`_contextLoading` 时返回；`_contextError != null` 时提示失败并返回；上下文可用后 **首先** 检查 `_creationContext!.ordinaryWithoutDepartment`。命中时用 `ScaffoldMessenger` 的 SnackBar（或既有页面消息反馈）显示原文“你现在不属于任何部门，不能创建任务”，随后直接返回：不发送 create、不要求手选部门、不改 `_departmentId`、不清名称/详情/关联人/标签/客户草稿。
-6. 未命中无部门后，才走既有 `_departmentId == null`（创始人/管理员未选部门）字段错误、`TaskDetailDraft.validate()`、提交与失败映射。服务端 `VALIDATION_FAILED(departmentId)` 继续映射到既有部门字段错误。
-7. 创始人/管理员的显式部门选择逻辑不变：`chooseDepartment=true` 时显示选择器，未选择时提交显示“请选择所属部门”，不自动选中第一项。
+| 路径 | 现有源码 | 计划改动 |
+| --- | --- | --- |
+| 唯一实际 UI 入口（视图页眉“新建任务”） | `field/pages/field_calendar_page.dart` `HeaderAction(tooltip: '新建任务')` → `FieldPageActions.openTaskCreate` | 不改按钮，继续调用同一动作 |
+| 动作装配 | `field/navigation/field_shell.dart` 构造 `FieldPageActions` 并直接 `context.push(taskCreate)` | 改为调用 `FieldApp` 必需注入的入口回调；删除未注入时的运行时回退，测试显式注入 |
+| 入口资格 | 无 | 直接复用 `TaskCreationContextRepository.loadCreationContext()` 与既有 `TaskCreationContext.ordinaryWithoutDepartment`，不新增解析器/枚举 |
+| 入口执行 | 无 | `field/field_app.dart` 的 `_openTaskCreate(context)`：读取、按既有派生判断、提示或带上下文跳转 |
+| 直接路由 | `field_app.dart` `GoRoute(path: FieldRoutes.taskCreate)` 直接构建 `FieldTaskCreatePage` | 外层增加路由门；有入口传入的上下文则直接复用，否则调用同一 repo 与同一派生判断 |
+| 创建页 | `field/pages/field_task_create_page.dart` 自己读取并承担无部门提交提示 | 接收 `initialCreationContext`，不再把无部门提示放在提交阶段 |
 
-**Alternatives considered:** 在页面初始渲染时直接显示原文或以阻断态隐藏表单，都会把“点按创建任务”的触发时机提前，且用户无法继续填写草稿；入口预读还需要给外壳注入任务 repository。按本设计保留页面可填写、按钮可点击，只在点击提交时给出原文，符合“创建任务点按后”的交互，改动也最小。
+当前实际入口只有上表这一处；`field/features/task_detail`、首页、日志、个人十大任务和通知中均不存在第二个“新建任务”动作。直接路由与入口都覆盖，未来页面复用 `FieldPageActions.openTaskCreate` 时自动经过同一入口。
+
+**判定与交互：**
+
+1. 不新增 `TaskCreateAccess` 枚举或解析器；入口与路由门都直接调用既有 `TaskCreationContextRepository.loadCreationContext()`，并只用现有 `TaskCreationContext.ordinaryWithoutDepartment` 作为无部门判断。读取成功但无部门才是无部门；读取异常保留为失败，不转成无部门。
+2. 入口点击时先等待既有仓库读取：读取成功且 `ordinaryWithoutDepartment` 为真时，用 `ScaffoldMessenger` 显示原文“当前不属于任何部门”，MUST NOT push；读取异常时显示“所属部门读取失败，请重试。”，MUST NOT push；其余情况 `context.push(FieldRoutes.taskCreate, extra: creationContext)`。解析中不显示无部门原文、不导航；重复点击由入口布尔闸门忽略。
+3. 直接访问 `/task/new` 时由路由门执行同一读取与判断：入口已带 `extra` 上下文则不重复读取；读取中只显示“正在读取所属部门……”的非表单门页；读取异常显示失败与“重新读取所属部门”重试；`ordinaryWithoutDepartment` 为真时只显示原文与返回动作，MUST NOT 构建 `FieldTaskCreatePage`；其余情况才以 `initialCreationContext` 构建创建页。
+4. `FieldTaskCreatePage` 新增可选 `initialCreationContext`：提供时在 `initState` 直接采用，跳过第二次读取；未提供时保留现有读取/重试行为供独立页面测试。删除 `_submit()` 中“进入页面后点击提交才提示无部门”的主路径；无部门在入口/路由门已被阻断，创建页只处理有部门或顶层选择。
+5. 创始人/管理员 `chooseDepartment=true` 时仍在创建页显示必填部门选择器，未选择时提交显示“请选择所属部门”，不自动选中第一项；普通有部门员工仍只读显示本人部门并以该值创建。服务端 `VALIDATION_FAILED(departmentId)` 继续映射到既有部门字段错误。
+6. 任务详情 `task_detail_body.dart` 的 `_nameCard` 删除 `所属部门：<departmentId>` 文本，不显示字段名，也不以其他形式显示裸部门 ID；`departmentId` 仍保留在视图模型/服务端可见性判断中，只从界面投影移除。
+
+**Alternatives considered:** 仅在创建页内做无部门提示会把触发时机留在提交阶段，正是本次要纠正的行为；只在日历入口判断会漏掉直接路由和未来复用同一动作的入口；先进入创建页再立即重定向会短暂构建表单并造成请求/草稿闪烁。入口读取 + 路由门 + `extra` 复用上下文改动集中，不新增类型或接口。
 
 
 ### D2：A2 新建创建前候选接口，创建请求带可选 customerIds
@@ -113,7 +124,7 @@
 
 ## Risks / Trade-offs
 
-1. **无部门时保留可提交外观**：按钮可点击但点击只提示、不发请求，用户可能重复点击；这是为了符合“创建任务点按后提示”的交互，同时不清草稿。若担心误触，可在提示后保持按钮可用但不进入提交态；不得改成整页阻断。
+1. **入口先读取部门会带来一次短等待**：入口在读取完成前不导航，也不把读取中误判为无部门；重复点击被忽略。若读取持续失败，用户停留在原页并收到“所属部门读取失败，请重试。”，不会被错误告知无部门。这是有意的失败关闭，不改成先进入创建页再判断。
 2. **创建请求新增 `customerIds` 是契约扩展**：两份 OpenAPI 快照、生成客户端、严格 JSON 测试和全部构造器调用点都要同步；未更新生成物会导致前端无法发送客户字段。
 3. **事务内调用 `bindForNewTask` 并共用锁后 `upsertRelation`**：会在创建事务中逐客户加锁并写审计；客户多时锁数量线性增长，但页面多选和批处理上限有限。任一客户失效会整单回滚，这是有意的“全有或全无”。
 4. **明暗 store 迁移**：`FieldVisualStyleStore` 从 `field/` 移到 `core/` 需要保持 re-export 和旧测试导入不变；若遗漏，`main_field`/测试会编译失败。风格键不变，明暗键首次写入，无旧数据迁移。

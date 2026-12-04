@@ -36,6 +36,7 @@ class FieldTaskCreatePage extends StatefulWidget {
     this.onCreated,
     this.onBack,
     this.initialDate,
+    this.initialCreationContext,
     this.businessTime,
     this.clock,
   });
@@ -51,6 +52,9 @@ class FieldTaskCreatePage extends StatefulWidget {
 
   final ValueChanged<TaskDetailView>? onCreated;
   final VoidCallback? onBack;
+
+  /// 入口/路由门已读取的创建上下文；提供时不再重复读取。
+  final TaskCreationContext? initialCreationContext;
 
   /// 固定业务墙钟起点（保留完整时分秒，不按设备时区重新解释）。
   ///
@@ -197,13 +201,31 @@ class _FieldTaskCreatePageState extends State<FieldTaskCreatePage> {
     super.initState();
     _startAt = _defaultStart;
     _deadline = _startAt.add(const Duration(hours: 1));
+    final TaskCreationContext? initial = widget.initialCreationContext;
+    if (initial != null) {
+      _creationContext = initial;
+      _departmentId = initial.chooseDepartment ? null : initial.departmentId;
+      return;
+    }
     _loadCreationContext();
   }
 
   @override
   void didUpdateWidget(covariant FieldTaskCreatePage oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (!identical(oldWidget.repository, widget.repository)) {
+    if (!identical(oldWidget.repository, widget.repository) ||
+        !identical(
+          oldWidget.initialCreationContext,
+          widget.initialCreationContext,
+        )) {
+      final TaskCreationContext? initial = widget.initialCreationContext;
+      if (initial != null) {
+        _creationContext = initial;
+        _departmentId = initial.chooseDepartment ? null : initial.departmentId;
+        _contextError = null;
+        _contextLoading = false;
+        return;
+      }
       _creationContext = null;
       _departmentId = null;
       _contextError = null;
@@ -264,10 +286,6 @@ class _FieldTaskCreatePageState extends State<FieldTaskCreatePage> {
     final TaskCreationContext? context = _creationContext;
     if (context == null) {
       _showMessage('所属部门读取失败，请重试。');
-      return;
-    }
-    if (context.ordinaryWithoutDepartment) {
-      _showMessage('你现在不属于任何部门，不能创建任务');
       return;
     }
     if (_departmentId == null) {
