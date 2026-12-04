@@ -17,6 +17,7 @@ import '../features/personnel/api/backend_employee_contract_repository.dart';
 import '../features/personnel/api/backend_personnel_repository.dart';
 import '../features/task_history/api/backend_task_history_repository.dart';
 import 'admin_page_dependencies.dart';
+import 'admin_setup_gate.dart';
 
 /// 共享后端客户端与管理端真实端口的生产装配。
 ///
@@ -65,6 +66,7 @@ class AdminBackendDependencies {
         audit: auditRepository,
         taskHistory: BackendTaskHistoryRepository(context.api),
         contracts: BackendEmployeeContractRepository(context),
+        setup: _BackendAdminSetup(activeBackend, runtime),
         changeOwnPassword: (current, next) async {
           final token = runtime.session.state.session?.token;
           await activeBackend.invoke(
@@ -105,6 +107,7 @@ class _RuntimeDependencies extends AdminPageDependencies {
     required super.taskHistory,
     required super.contracts,
     required super.changeOwnPassword,
+    required super.setup,
   });
 
   final BackendApi _backend;
@@ -113,6 +116,44 @@ class _RuntimeDependencies extends AdminPageDependencies {
   void dispose() {
     _backend.close();
     super.dispose();
+  }
+}
+
+class _BackendAdminSetup implements AdminSetupPort {
+  const _BackendAdminSetup(this.backend, this.runtime);
+
+  final BackendApi backend;
+  final RuntimeHandle runtime;
+
+  @override
+  Future<bool> pending() async {
+    final result = await backend.invoke(
+      (client, _) => client.apiAdminAuthSetupGet(),
+    );
+    if (result case {'pending': final bool pending}) return pending;
+    throw AppFailure.malformedResponse(developerDetail: '管理员设置状态缺失');
+  }
+
+  @override
+  Future<void> register(AdminSetupRegistration registration) async {
+    await backend.invoke(
+      (client, _) => client.apiAdminAuthSetupPost(
+        body: gen.Registration(
+          username: registration.username,
+          realName: registration.realName,
+          password: registration.password,
+          email: registration.email,
+          phone: registration.phone,
+          setupCode: registration.setupCode,
+        ),
+      ),
+    );
+    if (runtime.session.state.session != null) {
+      await runtime.session.handleFailure(
+        AppFailure.unauthorized(message: '管理员注册完成，请使用新账号登录'),
+        allowRefresh: false,
+      );
+    }
   }
 }
 

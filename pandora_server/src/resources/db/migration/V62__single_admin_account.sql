@@ -1,35 +1,36 @@
-CREATE TABLE admin_bootstrap_password_reset (
-    user_id BIGINT NOT NULL PRIMARY KEY,
-    consumed_at DATETIME(3) NULL,
-    CONSTRAINT fk_admin_bootstrap_reset_user
-        FOREIGN KEY (user_id) REFERENCES app_user(user_id)
+CREATE TABLE admin_setup (
+    id TINYINT NOT NULL PRIMARY KEY,
+    completed_at DATETIME(3) NULL,
+    CONSTRAINT ck_admin_setup_single_row CHECK (id = 1)
 ) ENGINE=InnoDB;
 
-CREATE TEMPORARY TABLE single_admin_selection AS
-SELECT u.user_id, MAX(a.occurred_at) AS latest_business_action
-FROM app_user u
-LEFT JOIN business_audit_log a ON a.actor_user_id = u.user_id
-    AND a.success = TRUE
-    AND a.action_code NOT IN ('OWN_PASSWORD_CHANGE', 'USER_PASSWORD_RESET')
-WHERE u.position_name = '管理员'
-GROUP BY u.user_id
-ORDER BY latest_business_action DESC, u.user_id ASC
-LIMIT 1;
+INSERT INTO admin_setup (id) VALUES (1);
 
-INSERT INTO admin_bootstrap_password_reset (user_id)
-SELECT user_id
-FROM single_admin_selection
-WHERE latest_business_action IS NULL
-  AND (SELECT COUNT(*) FROM app_user WHERE position_name = '管理员') > 1;
+ALTER TABLE app_user ADD COLUMN legacy_admin BOOLEAN NOT NULL DEFAULT FALSE;
 
-UPDATE app_user u
-JOIN single_admin_selection chosen ON u.user_id <> chosen.user_id
-SET u.position_name = '员工'
-WHERE u.position_name = '管理员';
-
-DROP TEMPORARY TABLE single_admin_selection;
+UPDATE app_user SET legacy_admin = TRUE WHERE position_name = '管理员';
 
 ALTER TABLE app_user
-    ADD COLUMN singleton_admin TINYINT
-        GENERATED ALWAYS AS (CASE WHEN position_name = '管理员' THEN 1 ELSE NULL END) STORED,
+    ADD CONSTRAINT ck_legacy_admin_role CHECK (legacy_admin = FALSE OR position_name = '管理员'),
+    ADD COLUMN singleton_admin TINYINT GENERATED ALWAYS AS (
+        CASE WHEN position_name = '管理员' AND legacy_admin = FALSE THEN 1 ELSE NULL END
+    ) STORED,
     ADD UNIQUE KEY uq_app_user_single_admin (singleton_admin);
+
+DELIMITER $$
+CREATE TRIGGER tr_app_user_legacy_admin_insert
+BEFORE INSERT ON app_user FOR EACH ROW
+BEGIN
+    IF NEW.legacy_admin THEN
+        SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Cannot add a legacy administrator';
+    END IF;
+END$$
+
+CREATE TRIGGER tr_app_user_legacy_admin_update
+BEFORE UPDATE ON app_user FOR EACH ROW
+BEGIN
+    IF NEW.legacy_admin AND NOT OLD.legacy_admin THEN
+        SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Cannot add a legacy administrator';
+    END IF;
+END$$
+DELIMITER ;

@@ -141,7 +141,7 @@
 
 - Test/check:
   - [x] pandora_server/src/com/pandora/server/tests/integration/TaskPersonnelBusinessPathsMysqlTest.java::administratorCreatesWithoutReviewButEditRequiresFounder
-- Assertion scope: 任务进入进行中，当前负责人与有效关联人中仍在职且可查看者各收到一条审核通过通知；不产生审核申请
+- Assertion scope: 任务进入进行中，持久化的审核通过事件以实际管理员为操作者，且没有审核申请
 - Coverage note: 已验证持久化一条审核通过事件及无审核申请。收件人权限组合待逐项核对。
 
 #### Scenario: 免审实际编辑即时通过
@@ -208,6 +208,7 @@
 
 - Test/check:
   - [x] pandora_server/src/com/pandora/server/tests/UserTest/AuthControllerTest.java::nonAdminsCannotLoginToWeb
+  - [x] pandora_server/src/com/pandora/server/tests/UserTest/FrontendCredentialFlowMysqlTest.java::realSessionsConnectBusinessFlowsAndAreRevokedAfterPasswordResetAndLogout
 - Assertion scope: 仅管理员获得 Web 会话，其余职位返回明确准入拒绝且不签发会话；员工端登录保持原资格
 - Coverage note: 控制器测试已通过，员工端令牌另由真实 HTTP 流程验证。
 
@@ -223,8 +224,9 @@
 
 - Test/check:
   - [x] pandora_server/src/com/pandora/server/tests/UserTest/AuthControllerTest.java::adminLoginFailuresAreIndistinguishable
+  - [x] pandora_server/src/com/pandora/server/tests/UserTest/FrontendCredentialFlowMysqlTest.java::realSessionsConnectBusinessFlowsAndAreRevokedAfterPasswordResetAndLogout
 - Assertion scope: 返回同一既有认证失败，不签发会话，也不泄露账号存在性
-- Coverage note: 计划定位，待实现或核对对应断言。
+- Coverage note: HTTP 流程含在岗管理员成功改密后，旧密码被拒而新密码可登录。
 
 #### Scenario: 资源权限矩阵保持不变
 
@@ -268,28 +270,83 @@
 - Assertion scope: 按当前职位校验 Web 准入，非管理员得到准入拒绝并且不签发 Web 会话
 - Coverage note: 计划定位，待实现或核对对应断言。
 
+### Requirement: 账号由具备管理权限的人员建立并自动生成初始密码
+
+#### Scenario: 建立人员时自动生成初始密码
+
+- Test/check:
+  - [ ] pandora_server/src/com/pandora/server/tests/UserTest/FrontendCredentialFlowMysqlTest.java::realSessionsConnectBusinessFlowsAndAreRevokedAfterPasswordResetAndLogout
+- Assertion scope: 普通人员创建返回初始密码并可用于员工端登录。
+- Coverage note: 尚未在此流程逐项断言列表与详情过滤，另见下方场景。
+
+#### Scenario: 录入请求不决定初始密码
+
+- Test/check:
+  - [ ] pandora_server/src/com/pandora/server/tests/UserTest/FrontendCredentialFlowMysqlTest.java::ordinaryAccountCreationIgnoresCallerPassword
+- Assertion scope: 录入请求包含自选密码时，登录只接受自动生成的密码。
+- Coverage note: 既有行为，待核对或补测试定位。
+
+#### Scenario: 列表与详情不返回密码
+
+- Test/check:
+  - [ ] pandora_server/src/com/pandora/server/tests/UserTest/FrontendCredentialFlowMysqlTest.java::ordinaryUserResponsesExcludePasswordFields
+- Assertion scope: 列表和详情响应中均没有初始密码、当前密码和散列。
+- Coverage note: 既有行为，待核对或补测试定位。
+
+### Requirement: 首个管理员沿用部署期授权初始化
+
+#### Scenario: 部署期建立首个管理员
+
+- Test/check:
+  - [ ] pandora_server/src/com/pandora/server/tests/UserTest/SingleAdminMigrationMysqlTest.java::registersOnEmptyDatabase
+  - [ ] pandora_server/src/com/pandora/server/tests/UserTest/AdminSetupHttpMysqlTest.java::emptyApplicationRegistersWithFixedCode
+- Assertion scope: 独立空库由待设置变为完成，唯一管理员账号的散列接受自选密码。
+- Coverage note: 全应用用例将检查旧引导配置下的空库初始状态、固定码注册和真实 Web 登录；待新增。
+
+#### Scenario: 可选配置不是本轮必须功能
+
+- Test/check:
+  - [ ] pandora_server/src/com/pandora/server/tests/UserTest/AdminSetupFixedCodeTest.java::fixedCodeIgnoresLegacySettingsInBothProfiles
+  - [ ] pandora_server/src/com/pandora/server/tests/UserTest/AdminSetupHttpMysqlTest.java::emptyApplicationRegistersWithFixedCode
+- Assertion scope: 在 dev、prod 两种 profile 注入旧配置后，配置中的码被拒绝且不读取数据库，固定码通过首层校验。独立的全应用空库用例检查旧引导配置不建号，也不能用配置中的码注册。
+- Coverage note: 待新增测试。全应用用例在隔离 MySQL 使用 test profile，配置无效性另由 dev、prod 的隔离上下文覆盖。
+
+#### Scenario: 不存在登录期建号入口
+
+- Test/check:
+  - [x] pandora_server/src/com/pandora/server/tests/UserTest/SingleAdminMigrationMysqlTest.java::failedRegistrationKeepsLegacyState
+- Assertion scope: 存在用户名加错误设置码产生状态值为 403 的业务异常，不存在用户名加缺失设置码产生相同异常提示，最终查询未创建新账号。
+- Coverage note: 同一无效设置码针对不同用户名的完整 HTTP 错误包一致性尚未纳入自动断言。
+
 ### Requirement: 管理员账号最多一个
 
-#### Scenario: 已有管理员业务记录
+#### Scenario: 首次注册接管管理员
 
 - Test/check:
-  - [x] pandora_server/src/com/pandora/server/tests/UserTest/SingleAdminMigrationMysqlTest.java::keepsLatestSuccessfulBusinessActor
-- Assertion scope: 成功业务记录优先，更新的失败、改密、重置记录不入选。同时间按用户 ID 决定；降级者和其历史保留，保留者哈希不变。
-- Coverage note: 已在隔离 MySQL 通过。
+  - [ ] pandora_server/src/com/pandora/server/tests/UserTest/SingleAdminMigrationMysqlTest.java::registrationReplacesLegacyAdministrators
+- Assertion scope: 隔离库保留在职和停用旧管理员，并加入一个占用唯一键的旧引导账号。注册后仅新账号为管理员，三条旧账号记录为员工且无过渡标记，两条旧会话已撤销，样本旧账号的审计记录还在，新账号散列接受自选密码。
+- Coverage note: 账号及会话使用汇总断言，未按旧账号 ID 逐条比较，也未直接核对新账号在职字段或存量接管后的 HTTP 登录。新账号 Web 登录在空库 HTTP 冒烟检查中验证。
 
-#### Scenario: 已有管理员均无业务记录
+#### Scenario: 注册未成功时保留原管理员
 
 - Test/check:
-  - [x] pandora_server/src/com/pandora/server/tests/UserTest/SingleAdminMigrationMysqlTest.java::keepsLowestIdAndConsumesResetOnce
-- Assertion scope: 确认 ID 和待办标记，重置后旧密码及会话失效、数据库只存哈希，重复操作不改密。
-- Coverage note: 自动测试已在隔离 MySQL 验证重置与持久状态，目标环境临时口令交付须单独核对。
+  - [x] pandora_server/src/com/pandora/server/tests/UserTest/SingleAdminMigrationMysqlTest.java::failedRegistrationKeepsLegacyState
+- Assertion scope: 验证缺失或错误设置码的服务异常、合法设置码下用户名冲突，以及完成标记提交前注入写入失败。最终确认待设置状态、旧管理员数量、未撤销会话数量和样本审计记录保留，失败用户名不存在。
+- Coverage note: 只在全部拒绝及回滚操作后检查聚合结果，未在迁移后且首次尝试前独立核对状态、账号、职位、历史和会话。未在每次失败后检查独立快照，未逐条比较旧账号和旧会话字段，未核对完整 HTTP 错误包一致性。
+
+#### Scenario: 并发和重复注册
+
+- Test/check:
+  - [x] pandora_server/src/com/pandora/server/tests/UserTest/SingleAdminMigrationMysqlTest.java::onlyOneConcurrentRegistrationSucceeds
+- Assertion scope: 两个并发请求只成功一个，之后有效设置码再提交仍被拒，竞争失败与重放用户名均未创建，状态变为完成、所有账号中仅一名管理员。
+- Coverage note: 并发用例未直接比对唯一管理员用户名与成功请求，也未逐条比较竞争失败或重放前后的既有账号字段。
 
 #### Scenario: 第二名管理员写入被拒
 
 - Test/check:
   - [x] pandora_server/src/com/pandora/server/tests/UserTest/SingleAdminMigrationMysqlTest.java::rejectsSecondAdministrator
 - Assertion scope: 持久化约束保证最终最多一名管理员
-- Coverage note: 已在隔离 MySQL 验证插入与更新均受唯一约束。
+- Coverage note: 写入和更新均覆盖，包含尝试创建过渡标记绕过唯一约束。
 
 ## frontend--admin-shell
 
@@ -329,6 +386,20 @@
   - [ ] pandora_actions/test/admin/shell/single_admin_web_test.dart::登录开放不扩大业务权限
 - Assertion scope: 页面提示该业务动作无权执行
 - Coverage note: 计划定位，待实现或核对对应断言。
+
+### Requirement: 首次打开管理端自动显示管理员注册
+
+#### Scenario: 待设置时自动显示
+
+- Test/check:
+  - [x] pandora_actions/test/admin/shell/single_admin_web_test.dart::pending administrator setup opens registration automatically
+- Assertion scope: 待设置时无需点击就显示注册页及全部资料字段，可返回既有登录。
+
+#### Scenario: 注册表单提交
+
+- Test/check:
+  - [x] pandora_actions/test/admin/shell/single_admin_web_test.dart::registration validates retries and goes to login
+- Assertion scope: 两次密码不同不发送请求，接口失败后显示错误、保留已输入用户名并允许直接重试。成功后回到登录，模拟再次打开时完成状态不再显示注册页。
 
 ### Requirement: 管理员在 Web 修改本人密码
 

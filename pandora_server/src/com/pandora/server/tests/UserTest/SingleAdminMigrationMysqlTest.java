@@ -1,133 +1,215 @@
 package com.pandora.server.tests.UserTest;
 
-import com.pandora.server.SingleAdminPasswordResetCli;
 import com.pandora.server.repositories.UserRepository.UserRepository;
+import com.pandora.server.services.UserModule.AdminSetupService;
+import com.pandora.server.services.UserModule.LoginAttemptGuard;
+import com.pandora.server.services.shared.BusinessException;
+import org.flywaydb.core.Flyway;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
+import org.springframework.dao.DataAccessException;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.datasource.DataSourceTransactionManager;
+import org.springframework.jdbc.datasource.DriverManagerDataSource;
+import org.springframework.transaction.support.TransactionTemplate;
 
-import java.sql.Connection;
-import java.sql.DriverManager;
-import java.sql.SQLException;
+import java.time.Clock;
 import java.util.UUID;
+import java.util.concurrent.Callable;
+import java.util.concurrent.Executors;
 
 import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.ArgumentMatchers.*;
+import static org.mockito.Mockito.*;
 
 @EnabledIfEnvironmentVariable(named = "PANDORA_MYSQL_TEST", matches = "true")
 class SingleAdminMigrationMysqlTest {
+    private static final String SETUP_CODE = "yuyebuhuiting_012";
+    private static final String PASSWORD = "chosen-fixture-password";
+
     @Test
-    void keepsLatestSuccessfulBusinessActor() throws Exception {
-        withFixture(connection -> {
-            seedUsers(connection);
-            execute(connection, """
-                    INSERT INTO business_audit_log VALUES
-                    (1, '2026-01-01', TRUE, 'TASK_CREATE'),
-                    (2, '2026-01-02', TRUE, 'TASK_CREATE'),
-                    (3, '2026-01-02', TRUE, 'TASK_CREATE'),
-                    (1, '2026-01-04', FALSE, 'TASK_CREATE'),
-                    (1, '2026-01-05', TRUE, 'OWN_PASSWORD_CHANGE'),
-                    (1, '2026-01-06', TRUE, 'USER_PASSWORD_RESET')
+    void registrationReplacesLegacyAdministrators() throws Exception {
+        withFixture(true, fixture -> {
+            assertEquals(2, fixture.administrators());
+            fixture.jdbc.update("""
+                    INSERT INTO app_user(username, password_hash, real_name, position_name)
+                    VALUES ('bootstrap', 'old-hash', '旧管理员', '管理员')
                     """);
-            migrate(connection);
-            assertEquals("2", scalar(connection, "SELECT user_id FROM app_user WHERE singleton_admin = 1"));
-            assertEquals("old-2", scalar(connection, "SELECT password_hash FROM app_user WHERE user_id = 2"));
-            assertEquals("2", scalar(connection, "SELECT COUNT(*) FROM app_user WHERE position_name = '员工'"));
-            assertEquals("6", scalar(connection, "SELECT COUNT(*) FROM business_audit_log"));
-            assertEquals("0", scalar(connection, "SELECT COUNT(*) FROM admin_bootstrap_password_reset"));
+            fixture.register("new-admin", SETUP_CODE);
+            assertFalse(fixture.service.pending());
+            assertEquals(1, fixture.administrators());
+            assertEquals("new-admin", fixture.jdbc.queryForObject(
+                    "SELECT username FROM app_user WHERE position_name='管理员'", String.class));
+            assertEquals(3, fixture.jdbc.queryForObject(
+                    "SELECT COUNT(*) FROM app_user WHERE position_name='员工' AND legacy_admin=FALSE", Integer.class));
+            assertEquals(2, fixture.jdbc.queryForObject(
+                    "SELECT COUNT(*) FROM auth_session WHERE revoked=TRUE", Integer.class));
+            assertEquals(1, fixture.jdbc.queryForObject(
+                    "SELECT COUNT(*) FROM business_audit_log WHERE actor_user_id=2", Integer.class));
+            assertEquals("13800138000", fixture.jdbc.queryForObject(
+                    "SELECT phone FROM app_user WHERE username='new-admin'", String.class));
+            String hash = fixture.jdbc.queryForObject(
+                    "SELECT password_hash FROM app_user WHERE username='new-admin'", String.class);
+            assertNotEquals(PASSWORD, hash);
+            assertTrue(UserRepository.PASSWORD_ENCODER.matches(PASSWORD, hash));
         });
     }
 
     @Test
-    void keepsLowestIdAndConsumesResetOnce() throws Exception {
-        withFixture(connection -> {
-            seedUsers(connection);
-            execute(connection, "INSERT INTO auth_session VALUES (1, FALSE), (2, FALSE)");
-            migrate(connection);
-            assertEquals("1", scalar(connection,
-                    "SELECT user_id FROM admin_bootstrap_password_reset WHERE consumed_at IS NULL"));
-            var reset = SingleAdminPasswordResetCli.class.getDeclaredMethod("reset", Connection.class, String.class);
-            reset.setAccessible(true);
-            String hash = UserRepository.PASSWORD_ENCODER.encode("temporary-fixture-secret");
-            try (Connection operation = DriverManager.getConnection(connection.getMetaData().getURL(),
-                    env("DB_USER", "root"), env("DB_PASSWORD", ""))) {
-                assertEquals("one", reset.invoke(null, operation, hash));
-                assertNull(reset.invoke(null, operation, UserRepository.PASSWORD_ENCODER.encode("ignored-retry-secret")));
+    void failedRegistrationKeepsLegacyState() throws Exception {
+        withFixture(true, fixture -> {
+            var existing = assertThrows(BusinessException.class, () -> fixture.register("one", "wrong"));
+            var missing = assertThrows(BusinessException.class, () -> fixture.register("new-admin", null));
+            assertEquals(403, existing.status());
+            assertEquals(existing.getMessage(), missing.getMessage());
+            assertEquals(409, assertThrows(BusinessException.class,
+                    () -> fixture.register("one", SETUP_CODE)).status());
+            fixture.jdbc.execute("""
+                    CREATE TRIGGER fail_setup_completion BEFORE UPDATE ON admin_setup FOR EACH ROW
+                    SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='fixture transaction failure'
+                    """);
+            assertThrows(DataAccessException.class, () -> fixture.register("new-admin", SETUP_CODE));
+            assertEquals(2, fixture.administrators());
+            assertEquals(0, fixture.userCount("new-admin"));
+            assertEquals(2, fixture.jdbc.queryForObject(
+                    "SELECT COUNT(*) FROM auth_session WHERE revoked=FALSE", Integer.class));
+            assertEquals(1, fixture.jdbc.queryForObject(
+                    "SELECT COUNT(*) FROM business_audit_log WHERE actor_user_id=2", Integer.class));
+            assertTrue(fixture.service.pending());
+        });
+    }
+
+    @Test
+    void onlyOneConcurrentRegistrationSucceeds() throws Exception {
+        withFixture(true, fixture -> {
+            var workers = Executors.newFixedThreadPool(2);
+            try {
+                var outcomes = workers.invokeAll(java.util.List.of(
+                        (Callable<Integer>) () -> fixture.attempt("alpha"),
+                        (Callable<Integer>) () -> fixture.attempt("beta")));
+                int alpha = outcomes.get(0).get();
+                int beta = outcomes.get(1).get();
+                assertEquals(java.util.Set.of(200, 409), java.util.Set.of(alpha, beta));
+                assertEquals(0, fixture.userCount(alpha == 409 ? "alpha" : "beta"));
+                assertEquals(409, fixture.attempt("replay"));
+                assertEquals(0, fixture.userCount("replay"));
+                assertEquals(1, fixture.administrators());
+                assertFalse(fixture.service.pending());
+            } finally {
+                workers.shutdownNow();
             }
-            assertEquals(hash, scalar(connection, "SELECT password_hash FROM app_user WHERE user_id = 1"));
-            assertEquals("1", scalar(connection, "SELECT revoked + 0 FROM auth_session WHERE user_id = 1"));
-            assertEquals("0", scalar(connection, "SELECT revoked + 0 FROM auth_session WHERE user_id = 2"));
-            assertEquals("0", scalar(connection,
-                    "SELECT COUNT(*) FROM admin_bootstrap_password_reset WHERE consumed_at IS NULL"));
         });
     }
 
     @Test
-    @org.junit.jupiter.api.DisplayName("第二名管理员写入被拒")
     void rejectsSecondAdministrator() throws Exception {
-        withFixture(connection -> {
-            seedUsers(connection);
-            migrate(connection);
-            assertThrows(SQLException.class, () -> execute(connection,
-                    "INSERT INTO app_user(user_id, username, password_hash, position_name) VALUES(4, 'four', 'old-4', '管理员')"));
-            assertThrows(SQLException.class, () -> execute(connection,
-                    "UPDATE app_user SET position_name = '管理员' WHERE user_id = 3"));
-            assertEquals("1", scalar(connection, "SELECT COUNT(*) FROM app_user WHERE singleton_admin = 1"));
+        withFixture(true, fixture -> {
+            fixture.register("new-admin", SETUP_CODE);
+            assertThrows(DataAccessException.class, () -> fixture.jdbc.update(
+                    "UPDATE app_user SET position_name='管理员' WHERE username='one'"));
+            assertThrows(DataAccessException.class, () -> fixture.jdbc.update("""
+                    INSERT INTO app_user(username,password_hash,real_name,position_name)
+                    VALUES ('other','hash','其他管理员','管理员')
+                    """));
+            assertThrows(DataAccessException.class, () -> fixture.jdbc.update("""
+                    UPDATE app_user SET position_name='管理员', legacy_admin=TRUE WHERE username='one'
+                    """));
+            assertThrows(DataAccessException.class, () -> fixture.jdbc.update("""
+                    INSERT INTO app_user(username,password_hash,real_name,position_name,legacy_admin)
+                    VALUES ('other','hash','其他管理员','管理员',TRUE)
+                    """));
+            assertEquals(1, fixture.administrators());
         });
     }
 
-    private static void seedUsers(Connection connection) throws SQLException {
-        execute(connection, """
-                INSERT INTO app_user VALUES
-                (1, 'one', 'old-1', '管理员'), (2, 'two', 'old-2', '管理员'),
-                (3, 'three', 'old-3', '管理员')
-                """);
+    @Test
+    void registersOnEmptyDatabase() throws Exception {
+        withFixture(false, fixture -> {
+            assertTrue(fixture.service.pending());
+            assertEquals(0, fixture.administrators());
+            fixture.register("first-admin", SETUP_CODE);
+            assertFalse(fixture.service.pending());
+            assertEquals(1, fixture.administrators());
+            assertTrue(UserRepository.PASSWORD_ENCODER.matches(PASSWORD, fixture.jdbc.queryForObject(
+                    "SELECT password_hash FROM app_user WHERE username='first-admin'", String.class)));
+        });
     }
 
-    private static void migrate(Connection connection) throws Exception {
-        try (var resource = SingleAdminMigrationMysqlTest.class.getResourceAsStream(
-                "/db/migration/V62__single_admin_account.sql")) {
-            assertNotNull(resource);
-            for (String sql : new String(resource.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8).split(";")) {
-                if (!sql.isBlank()) execute(connection, sql);
-            }
-        }
-    }
-
-    private static void withFixture(FixtureTest test) throws Exception {
+    private static void withFixture(boolean seedLegacy, FixtureTest test) throws Exception {
         String name = "pandora_test_single_admin_" + UUID.randomUUID().toString().replace("-", "");
         String root = "jdbc:mysql://" + env("DB_HOST", "127.0.0.1") + ":" + env("DB_PORT", "3306") + "/";
         String options = "?characterEncoding=UTF-8&allowPublicKeyRetrieval=true";
         String user = env("DB_USER", "root");
         String password = env("DB_PASSWORD", "");
-        try (var admin = DriverManager.getConnection(root + options, user, password)) {
-            execute(admin, "CREATE DATABASE " + name + " CHARACTER SET utf8mb4");
-            try (var isolated = DriverManager.getConnection(root + name + options, user, password)) {
-                execute(isolated, """
-                        CREATE TABLE app_user (user_id BIGINT PRIMARY KEY, username VARCHAR(64),
-                          password_hash VARCHAR(100),
-                          position_name ENUM('管理员','创始人','部门老总','团队长','员工') NOT NULL)
+        JdbcTemplate admin = new JdbcTemplate(new DriverManagerDataSource(root + options, user, password));
+        admin.execute("CREATE DATABASE " + name + " CHARACTER SET utf8mb4");
+        try {
+            var source = new DriverManagerDataSource(root + name + options, user, password);
+            JdbcTemplate jdbc = new JdbcTemplate(source);
+            jdbc.execute("""
+                    CREATE TABLE app_user (user_id BIGINT AUTO_INCREMENT PRIMARY KEY, username VARCHAR(64) UNIQUE,
+                      password_hash VARCHAR(100), real_name VARCHAR(64), email VARCHAR(128), phone VARCHAR(32),
+                      position_name ENUM('管理员','创始人','部门老总','团队长','员工') NOT NULL,
+                      status ENUM('ENABLED','DISABLED') NOT NULL DEFAULT 'ENABLED')
+                    """);
+            jdbc.execute("CREATE TABLE auth_session (user_id BIGINT, revoked BOOLEAN)");
+            jdbc.execute("CREATE TABLE business_audit_log (actor_user_id BIGINT)");
+            if (seedLegacy) {
+                jdbc.execute("""
+                        INSERT INTO app_user (username,password_hash,real_name,position_name,status) VALUES
+                        ('one','previous-one','旧管理员甲','管理员','ENABLED'),
+                        ('two','previous-two','旧管理员乙','管理员','DISABLED')
                         """);
-                execute(isolated, """
-                        CREATE TABLE business_audit_log (actor_user_id BIGINT, occurred_at DATETIME(3),
-                          success BOOLEAN, action_code VARCHAR(64))
-                        """);
-                execute(isolated, "CREATE TABLE auth_session (user_id BIGINT, revoked BOOLEAN)");
-                test.run(isolated);
-            } finally {
-                execute(admin, "DROP DATABASE " + name);
+                jdbc.execute("INSERT INTO auth_session VALUES (1,FALSE),(2,FALSE)");
+                jdbc.execute("INSERT INTO business_audit_log VALUES (2)");
+            }
+            Flyway.configure().dataSource(source).baselineVersion("61").baselineOnMigrate(true)
+                    .target("62").load().migrate();
+
+            var users = mock(UserRepository.class);
+            when(users.existsByUsername(anyString())).thenAnswer(call -> {
+                String username = call.getArgument(0);
+                return jdbc.queryForObject("SELECT COUNT(*) FROM app_user WHERE username = ?",
+                        Integer.class, username) > 0;
+            });
+            when(users.saveWithPassword(any(), anyString())).thenAnswer(call -> {
+                com.pandora.server.schema.User account = call.getArgument(0);
+                jdbc.update("""
+                        INSERT INTO app_user(username,password_hash,real_name,position_name,email,phone)
+                        VALUES (?,?,?,'管理员',?,?)
+                        """, account.getUsername(), UserRepository.PASSWORD_ENCODER.encode(call.getArgument(1)),
+                        account.getRealName(), account.getEmail(), account.getPhone());
+                return account;
+            });
+            var service = new AdminSetupService(jdbc, users, new LoginAttemptGuard(
+                    Clock.systemUTC(), 5, 20, 900, 900, 3600));
+            test.run(new Fixture(jdbc, service, new TransactionTemplate(new DataSourceTransactionManager(source))));
+        } finally {
+            admin.execute("DROP DATABASE " + name);
+        }
+    }
+
+    private record Fixture(JdbcTemplate jdbc, AdminSetupService service, TransactionTemplate transaction) {
+        void register(String username, String setupCode) {
+            transaction.executeWithoutResult(status -> service.register(new AdminSetupService.Registration(
+                    username, "新管理员", PASSWORD, "setup@example.test", "13800138000", setupCode), "fixture"));
+        }
+
+        int attempt(String username) {
+            try {
+                register(username, SETUP_CODE);
+                return 200;
+            } catch (BusinessException denied) {
+                return denied.status();
             }
         }
-    }
 
-    private static void execute(Connection connection, String sql) throws SQLException {
-        try (var statement = connection.createStatement()) {
-            statement.execute(sql);
+        int administrators() {
+            return jdbc.queryForObject("SELECT COUNT(*) FROM app_user WHERE position_name='管理员'", Integer.class);
         }
-    }
 
-    private static String scalar(Connection connection, String sql) throws SQLException {
-        try (var statement = connection.createStatement(); var result = statement.executeQuery(sql)) {
-            assertTrue(result.next());
-            return result.getString(1);
+        int userCount(String username) {
+            return jdbc.queryForObject("SELECT COUNT(*) FROM app_user WHERE username=?", Integer.class, username);
         }
     }
 
@@ -137,6 +219,6 @@ class SingleAdminMigrationMysqlTest {
 
     @FunctionalInterface
     private interface FixtureTest {
-        void run(Connection connection) throws Exception;
+        void run(Fixture fixture) throws Exception;
     }
 }
