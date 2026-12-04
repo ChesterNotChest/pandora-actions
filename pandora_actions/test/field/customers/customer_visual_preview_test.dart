@@ -74,11 +74,7 @@ class _PreviewRepository implements CustomerRepository {
         ),
       );
     }
-    return CustomerView(
-      id: 3,
-      name: enterprise.name,
-      type: enterprise.type,
-    );
+    return CustomerView(id: 3, name: enterprise.name, type: enterprise.type);
   }
 
   @override

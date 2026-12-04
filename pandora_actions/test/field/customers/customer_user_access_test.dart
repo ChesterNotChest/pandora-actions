@@ -48,11 +48,7 @@ class _Repository implements CustomerRepository {
       return CustomerPage(
         items: [
           for (var i = page * size + 1; i <= 21 && i <= (page + 1) * size; i++)
-            (
-              userId: i,
-              name: '授权员工 $i',
-              access: const CustomerUserAccess(),
-            ),
+            (userId: i, name: '授权员工 $i', access: const CustomerUserAccess()),
         ],
         page: page,
         size: size,
@@ -169,11 +165,7 @@ void main() {
 
   testWidgets('名单显示真实姓名与未知人员', (tester) async {
     final repository = _Repository()
-      ..grant = (
-        userId: 8,
-        name: null,
-        access: const CustomerUserAccess(),
-      );
+      ..grant = (userId: 8, name: null, access: const CustomerUserAccess());
     final customer = CustomerDetailController(
       repository,
       isAccessDenied: (_) => false,
@@ -183,10 +175,7 @@ void main() {
     await tester.pumpWidget(
       MaterialApp(
         home: Scaffold(
-          body: CustomerUserAccessSection(
-            customer: customer,
-            directory: null,
-          ),
+          body: CustomerUserAccessSection(customer: customer, directory: null),
         ),
       ),
     );

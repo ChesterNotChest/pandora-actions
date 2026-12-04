@@ -146,7 +146,10 @@ void main() {
       expect(repository.submissions, isEmpty);
 
       await tester.enterText(phone, ' 13800000000 ');
-      await tester.enterText(contact, '字' * (CustomerFieldLimits.contactName + 1));
+      await tester.enterText(
+        contact,
+        '字' * (CustomerFieldLimits.contactName + 1),
+      );
       await tester.enterText(address, '字' * (CustomerFieldLimits.address + 1));
       await tester.enterText(notes, '字' * (CustomerFieldLimits.notes + 1));
       await tester.tap(save);
@@ -163,12 +166,18 @@ void main() {
       await tester.pumpAndSettle();
       expect(repository.submissions.single.name, maxName);
       expect(repository.submissions.single.contactPhone, '13800000000');
-      expect(repository.submissions.single.contactName?.length,
-          CustomerFieldLimits.contactName);
-      expect(repository.submissions.single.address?.length,
-          CustomerFieldLimits.address);
-      expect(repository.submissions.single.notes?.length,
-          CustomerFieldLimits.notes);
+      expect(
+        repository.submissions.single.contactName?.length,
+        CustomerFieldLimits.contactName,
+      );
+      expect(
+        repository.submissions.single.address?.length,
+        CustomerFieldLimits.address,
+      );
+      expect(
+        repository.submissions.single.notes?.length,
+        CustomerFieldLimits.notes,
+      );
       expect(tester.widget<EditableText>(name).controller.text, maxName);
       expect(find.text('客户保存失败，请重试'), findsOneWidget);
     });

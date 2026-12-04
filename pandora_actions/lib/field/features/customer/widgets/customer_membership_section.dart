@@ -119,7 +119,9 @@ class _CustomerMembershipSectionState extends State<CustomerMembershipSection> {
             icon: const Icon(Icons.add),
           ),
         ),
-        if (_relations.items.isEmpty && !_relations.busy && _relations.error == null)
+        if (_relations.items.isEmpty &&
+            !_relations.busy &&
+            _relations.error == null)
           const Padding(
             padding: EdgeInsets.symmetric(horizontal: 16),
             child: Text('暂无当前会员权益'),
@@ -135,10 +137,11 @@ class _CustomerMembershipSectionState extends State<CustomerMembershipSection> {
               child: const Text('移除'),
             ),
           ),
-        if (_failure != null) const Padding(
-          padding: EdgeInsets.symmetric(horizontal: 16),
-          child: Text('会员关系操作失败，请重试'),
-        ),
+        if (_failure != null)
+          const Padding(
+            padding: EdgeInsets.symmetric(horizontal: 16),
+            child: Text('会员关系操作失败，请重试'),
+          ),
         if (_relations.busy) const LinearProgressIndicator(),
         if (_relations.error != null || _relations.hasMore)
           TextButton(
@@ -216,7 +219,9 @@ class _MembershipPickerState extends State<_MembershipPicker> {
                           ? null
                           : () => Navigator.of(context).pop(item),
                     ),
-                  if (_items.items.isEmpty && !_items.busy && _items.error == null)
+                  if (_items.items.isEmpty &&
+                      !_items.busy &&
+                      _items.error == null)
                     const ListTile(title: Text('暂无可选会员')),
                   if (_items.busy) const LinearProgressIndicator(),
                   if (_items.error != null || _items.hasMore)
@@ -246,6 +251,7 @@ class _MembershipPickerState extends State<_MembershipPicker> {
     super.dispose();
   }
 }
+
 class CustomerMembershipCatalog extends StatefulWidget {
   const CustomerMembershipCatalog({
     super.key,

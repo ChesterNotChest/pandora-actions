@@ -59,7 +59,8 @@ class _CustomerFormFieldsState extends State<CustomerFormFields> {
         enabled: widget.enabled,
         maxLines: lines,
         counterText: '${value.text.runes.length}/$limit',
-        validator: validator ??
+        validator:
+            validator ??
             (text) =>
                 CustomerFieldLimits.validationError(
                   text ?? '',
@@ -102,7 +103,8 @@ class _CustomerFormFieldsState extends State<CustomerFormFields> {
           '电话',
           phone,
           CustomerFieldLimits.contactPhone,
-          validator: (text) => CustomerFieldLimits.contactPhoneError(text ?? ''),
+          validator: (text) =>
+              CustomerFieldLimits.contactPhoneError(text ?? ''),
           onChanged: (_) => _phoneTouched = true,
         ),
         _field('地址', address, CustomerFieldLimits.address),

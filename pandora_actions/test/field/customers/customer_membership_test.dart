@@ -77,15 +77,16 @@ class _Repository implements CustomerRepository {
   Future<void> addCustomerMembership(int customerId, int membershipId) async {
     added.add((customerId, membershipId));
     if (benefits.any((item) => item.membershipId == membershipId)) return;
-    benefits.add(_benefit(
-      membershipId,
-      membershipId == 7 ? '会员目录中的年卡' : '年卡',
-      '测试权益',
-    ));
+    benefits.add(
+      _benefit(membershipId, membershipId == 7 ? '会员目录中的年卡' : '年卡', '测试权益'),
+    );
   }
 
   @override
-  Future<void> removeCustomerMembership(int customerId, int membershipId) async {
+  Future<void> removeCustomerMembership(
+    int customerId,
+    int membershipId,
+  ) async {
     removed.add((customerId, membershipId));
     benefits.removeWhere((item) => item.membershipId == membershipId);
   }

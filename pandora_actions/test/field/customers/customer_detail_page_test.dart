@@ -121,21 +121,13 @@ void main() {
           name: '客户 $id',
           type: CustomerType.ordinary,
           membershipBenefits: id == 1
-              ? CustomerPage(
-                  items: [_benefit(1)],
-                  page: 0,
-                  size: 20,
-                  total: 1,
-                )
+              ? CustomerPage(items: [_benefit(1)], page: 0, size: 20, total: 1)
               : null,
         ),
       );
       await pending;
       await tester.pumpAndSettle();
-      expect(
-        find.text('当前会员权益'),
-        id == 1 ? findsOneWidget : findsNothing,
-      );
+      expect(find.text('当前会员权益'), id == 1 ? findsOneWidget : findsNothing);
       expect(find.text('会员合同'), findsNothing);
       expect(find.text('人员授权'), findsNothing);
       expect(find.byTooltip('资料编辑'), findsNothing);
@@ -264,8 +256,11 @@ void main() {
     await tester.enterText(find.byType(EditableText).first, '电话客户改');
     await tester.tap(find.text('保存'));
     await tester.pump();
-    expect(repository.updates.single.contactPhone, isNull,
-        reason: '未触碰电话时 PATCH 不发送该字段');
+    expect(
+      repository.updates.single.contactPhone,
+      isNull,
+      reason: '未触碰电话时 PATCH 不发送该字段',
+    );
     repository.update.complete(
       const CustomerView(
         id: 1,

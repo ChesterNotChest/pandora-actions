@@ -73,8 +73,11 @@ void main() {
       body: const CustomerUpdatePatch(contactName: 'Bob'),
     );
     expect(patchedBody?['contactName'], 'Bob');
-    expect(patchedBody!.containsKey('name'), isFalse,
-        reason: 'PATCH 未出现字段必须省略');
+    expect(
+      patchedBody!.containsKey('name'),
+      isFalse,
+      reason: 'PATCH 未出现字段必须省略',
+    );
     expect(patchedBody!.containsKey('contactPhone'), isFalse);
 
     await client.apiCustomersIdPatch(
@@ -96,7 +99,10 @@ void main() {
         case 'GET /api/customers/7/memberships':
           expect(request.url.queryParameters['page'], '1');
           expect(request.url.queryParameters['size'], '20');
-          expect(request.url.queryParameters.containsKey('projection'), isFalse);
+          expect(
+            request.url.queryParameters.containsKey('projection'),
+            isFalse,
+          );
           return _ok(_page(<Object>[_benefitJson()], page: 1));
         case 'PUT /api/customers/7/memberships/3':
           puts++;
@@ -297,8 +303,10 @@ void main() {
       size: 10,
     );
     expect(invalid.statusCode, 400);
-    expect(_errorText(invalid),
-        allOf(contains('VALIDATION_FAILED'), contains('name')));
+    expect(
+      _errorText(invalid),
+      allOf(contains('VALIDATION_FAILED'), contains('name')),
+    );
 
     final forbidden = await client.apiCustomersIdGet(
       authorization: 'Bearer test-token',
@@ -369,22 +377,19 @@ http.Response _error(
   String code,
   String message,
   Map<String, String> fields,
-) =>
-    http.Response(
-      jsonEncode(<String, dynamic>{
-        'success': false,
-        'data': null,
-        'error': <String, dynamic>{
-          'code': code,
-          'message': message,
-          'fields': fields,
-        },
-      }),
-      status,
-      headers: <String, String>{
-        'content-type': 'application/json; charset=utf-8',
-      },
-    );
+) => http.Response(
+  jsonEncode(<String, dynamic>{
+    'success': false,
+    'data': null,
+    'error': <String, dynamic>{
+      'code': code,
+      'message': message,
+      'fields': fields,
+    },
+  }),
+  status,
+  headers: <String, String>{'content-type': 'application/json; charset=utf-8'},
+);
 
 String _errorText(dynamic response) {
   final error = response.error;
@@ -406,28 +411,24 @@ Map<String, dynamic> _page(List<Object> items, {int page = 0}) =>
     };
 
 http.Response _ok(Object? data) => http.Response(
-      jsonEncode(<String, dynamic>{'success': true, 'data': data, 'error': null}),
-      200,
-      headers: <String, String>{
-        'content-type': 'application/json; charset=utf-8',
-      },
-    );
+  jsonEncode(<String, dynamic>{'success': true, 'data': data, 'error': null}),
+  200,
+  headers: <String, String>{'content-type': 'application/json; charset=utf-8'},
+);
 
 http.Response _notFound(String key) => http.Response(
-      jsonEncode(<String, dynamic>{
-        'success': false,
-        'data': null,
-        'error': <String, dynamic>{
-          'code': 'NOT_FOUND',
-          'message': '没有为测试注册该请求',
-          'fields': <String, dynamic>{},
-        },
-      }),
-      404,
-      headers: <String, String>{
-        'content-type': 'application/json; charset=utf-8',
-      },
-    );
+  jsonEncode(<String, dynamic>{
+    'success': false,
+    'data': null,
+    'error': <String, dynamic>{
+      'code': 'NOT_FOUND',
+      'message': '没有为测试注册该请求',
+      'fields': <String, dynamic>{},
+    },
+  }),
+  404,
+  headers: <String, String>{'content-type': 'application/json; charset=utf-8'},
+);
 
 Map<String, dynamic> _json(http.Request request) {
   final decoded = jsonDecode(request.body);

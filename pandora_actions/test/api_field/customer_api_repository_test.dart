@@ -153,112 +153,112 @@ void main() {
     expect(page.hasMore, isFalse);
   });
 
-  test(
-    'generated transport covers current memberships, four-bool access and tasks',
-    () async {
-      final member = {'id': 7, 'name': '年卡', 'benefitsContent': '权益'};
-      final benefit = _benefit();
-      final grant = {
-        'id': 1,
-        'userId': 42,
-        'name': '授权员工',
-        'canViewContact': false,
-        'canViewAddress': false,
-        'canViewNotes': false,
-        'canViewMembership': true,
-        'grantedBy': 1,
-        'active': true,
-      };
-      final harness = FieldApiTestHarness((request) async {
-        switch ('${request.method} ${request.url.path}') {
-          case 'GET /api/memberships':
-            return jsonResponse(_page([member]));
-          case 'POST /api/memberships':
-          case 'PATCH /api/memberships/7':
-            expect(
-              jsonDecode(request.body),
-              containsPair('benefitsContent', '权益'),
-            );
-            return jsonResponse(member);
-          case 'GET /api/customers/9/memberships':
-            expect(request.url.queryParameters, containsPair('page', '1'));
-            expect(request.url.queryParameters.containsKey('projection'), isFalse);
-            return jsonResponse(_page([benefit], page: 1));
-          case 'PUT /api/customers/9/memberships/7':
-            expect(request.body, isEmpty);
-            return jsonResponse(benefit);
-          case 'DELETE /api/customers/9/memberships/7':
-            expect(request.body, isEmpty);
-            return jsonResponse(null);
-          case 'GET /api/customers/9/users':
-            return jsonResponse(_page([grant]));
-          case 'PUT /api/customers/9/users/42':
-            expect(jsonDecode(request.body), {
-              'canViewContact': false,
-              'canViewAddress': false,
-              'canViewNotes': false,
-              'canViewMembership': true,
-            });
-            return jsonResponse(grant);
-          case 'DELETE /api/customers/9/users/42':
-          case 'PUT /api/tasks/6/customers/9':
-          case 'DELETE /api/tasks/6/customers/9':
-            return jsonResponse(null);
-          case 'GET /api/customers/task-candidates':
-            expect(request.url.queryParameters, containsPair('taskId', '6'));
-            expect(request.url.queryParameters, containsPair('keyword', '客户'));
-            return jsonResponse(_page([_base]));
-          case 'GET /api/tasks/6/customers':
-            return jsonResponse(_page([_base]));
-          default:
-            fail('Unexpected request: ${request.method} ${request.url.path}');
-        }
-      });
-      addTearDown(harness.dispose);
-      final repository = FieldDataSources.fromApi(await harness.build())
-          .customerRepository!;
-      expect(
-        (await repository.listMemberships(page: 0, size: 20)).items.single.id,
-        7,
-      );
-      await repository.saveMembership(name: '年卡', benefitsContent: '权益');
-      await repository.saveMembership(id: 7, name: '年卡', benefitsContent: '权益');
-      final benefits = await repository.listCustomerBenefits(
-        9,
-        page: 1,
+  test('generated transport covers current memberships, four-bool access and tasks', () async {
+    final member = {'id': 7, 'name': '年卡', 'benefitsContent': '权益'};
+    final benefit = _benefit();
+    final grant = {
+      'id': 1,
+      'userId': 42,
+      'name': '授权员工',
+      'canViewContact': false,
+      'canViewAddress': false,
+      'canViewNotes': false,
+      'canViewMembership': true,
+      'grantedBy': 1,
+      'active': true,
+    };
+    final harness = FieldApiTestHarness((request) async {
+      switch ('${request.method} ${request.url.path}') {
+        case 'GET /api/memberships':
+          return jsonResponse(_page([member]));
+        case 'POST /api/memberships':
+        case 'PATCH /api/memberships/7':
+          expect(
+            jsonDecode(request.body),
+            containsPair('benefitsContent', '权益'),
+          );
+          return jsonResponse(member);
+        case 'GET /api/customers/9/memberships':
+          expect(request.url.queryParameters, containsPair('page', '1'));
+          expect(
+            request.url.queryParameters.containsKey('projection'),
+            isFalse,
+          );
+          return jsonResponse(_page([benefit], page: 1));
+        case 'PUT /api/customers/9/memberships/7':
+          expect(request.body, isEmpty);
+          return jsonResponse(benefit);
+        case 'DELETE /api/customers/9/memberships/7':
+          expect(request.body, isEmpty);
+          return jsonResponse(null);
+        case 'GET /api/customers/9/users':
+          return jsonResponse(_page([grant]));
+        case 'PUT /api/customers/9/users/42':
+          expect(jsonDecode(request.body), {
+            'canViewContact': false,
+            'canViewAddress': false,
+            'canViewNotes': false,
+            'canViewMembership': true,
+          });
+          return jsonResponse(grant);
+        case 'DELETE /api/customers/9/users/42':
+        case 'PUT /api/tasks/6/customers/9':
+        case 'DELETE /api/tasks/6/customers/9':
+          return jsonResponse(null);
+        case 'GET /api/customers/task-candidates':
+          expect(request.url.queryParameters, containsPair('taskId', '6'));
+          expect(request.url.queryParameters, containsPair('keyword', '客户'));
+          return jsonResponse(_page([_base]));
+        case 'GET /api/tasks/6/customers':
+          return jsonResponse(_page([_base]));
+        default:
+          fail('Unexpected request: ${request.method} ${request.url.path}');
+      }
+    });
+    addTearDown(harness.dispose);
+    final repository = FieldDataSources.fromApi(await harness.build())
+        .customerRepository!;
+    expect(
+      (await repository.listMemberships(page: 0, size: 20)).items.single.id,
+      7,
+    );
+    await repository.saveMembership(name: '年卡', benefitsContent: '权益');
+    await repository.saveMembership(id: 7, name: '年卡', benefitsContent: '权益');
+    final benefits = await repository.listCustomerBenefits(
+      9,
+      page: 1,
+      size: 20,
+    );
+    expect(benefits.items.single.membershipId, 7);
+    expect(benefits.items.single.name, '年卡');
+    await repository.addCustomerMembership(9, 7);
+    await repository.removeCustomerMembership(9, 7);
+    final users = await repository.listCustomerUsers(9, page: 0, size: 20);
+    expect(users.items.single.name, '授权员工');
+    expect(users.items.single.access.canViewMembership, isTrue);
+    await repository.setCustomerUser(9, 42, users.items.single.access);
+    await repository.removeCustomerUser(9, 42);
+    expect(
+      (await repository.listTaskCandidates(
+        6,
+        keyword: '客户',
+        page: 0,
         size: 20,
-      );
-      expect(benefits.items.single.membershipId, 7);
-      expect(benefits.items.single.name, '年卡');
-      await repository.addCustomerMembership(9, 7);
-      await repository.removeCustomerMembership(9, 7);
-      final users = await repository.listCustomerUsers(9, page: 0, size: 20);
-      expect(users.items.single.name, '授权员工');
-      expect(users.items.single.access.canViewMembership, isTrue);
-      await repository.setCustomerUser(9, 42, users.items.single.access);
-      await repository.removeCustomerUser(9, 42);
-      expect(
-        (await repository.listTaskCandidates(
-          6,
-          keyword: '客户',
-          page: 0,
-          size: 20,
-        )).items.single.id,
-        9,
-      );
-      expect(
-        (await repository.listTaskCustomers(
-          6,
-          page: 0,
-          size: 20,
-        )).items.single.id,
-        9,
-      );
-      await repository.bindTaskCustomer(6, 9);
-      await repository.unbindTaskCustomer(6, 9);
-      expect(harness.requests, hasLength(13));
-    },
-  );
+      )).items.single.id,
+      9,
+    );
+    expect(
+      (await repository.listTaskCustomers(
+        6,
+        page: 0,
+        size: 20,
+      )).items.single.id,
+      9,
+    );
+    await repository.bindTaskCustomer(6, 9);
+    await repository.unbindTaskCustomer(6, 9);
+    expect(harness.requests, hasLength(13));
+  });
 
   test('forbidden and invalid projections become typed failures', () async {
     final harness = FieldApiTestHarness((request) async {
@@ -288,24 +288,27 @@ void main() {
     );
   });
 
-  test('absent customer groups remain absent; current benefits stay separate', () {
-    final view = CustomerProjectionCodec.customer({
-      ..._base,
-      'address': null,
-      'membershipBenefits': {
-        'items': [_benefit()],
-        'page': 0,
-        'size': 20,
-        'total': 21,
-      },
-    });
-    expect(view.type, CustomerType.ordinary);
-    expect(view.contact, isNull);
-    expect(view.address, isNotNull);
-    expect(view.address!.value, isNull);
-    expect(view.membershipBenefits!.items.single.name, '年卡');
-    expect(view.membershipBenefits!.hasMore, isTrue);
-  });
+  test(
+    'absent customer groups remain absent; current benefits stay separate',
+    () {
+      final view = CustomerProjectionCodec.customer({
+        ..._base,
+        'address': null,
+        'membershipBenefits': {
+          'items': [_benefit()],
+          'page': 0,
+          'size': 20,
+          'total': 21,
+        },
+      });
+      expect(view.type, CustomerType.ordinary);
+      expect(view.contact, isNull);
+      expect(view.address, isNotNull);
+      expect(view.address!.value, isNull);
+      expect(view.membershipBenefits!.items.single.name, '年卡');
+      expect(view.membershipBenefits!.hasMore, isTrue);
+    },
+  );
 
   test('benefits-only response does not manufacture other groups', () {
     final view = CustomerProjectionCodec.customer({

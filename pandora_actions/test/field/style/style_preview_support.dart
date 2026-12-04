@@ -186,7 +186,10 @@ class PreviewCustomers implements CustomerRepository {
   Future<void> addCustomerMembership(int customerId, int membershipId) async {}
 
   @override
-  Future<void> removeCustomerMembership(int customerId, int membershipId) async {}
+  Future<void> removeCustomerMembership(
+    int customerId,
+    int membershipId,
+  ) async {}
 
   @override
   Future<CustomerPage<CustomerUser>> listCustomerUsers(
