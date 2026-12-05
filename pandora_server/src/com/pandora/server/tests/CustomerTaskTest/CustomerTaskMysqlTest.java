@@ -37,6 +37,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 
+import java.time.Clock;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -51,6 +52,7 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicReference;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -62,6 +64,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.Mockito.clearInvocations;
 import static org.mockito.Mockito.doAnswer;
+import static org.mockito.Mockito.doCallRealMethod;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mockingDetails;
 import static org.mockito.Mockito.never;
@@ -92,6 +95,7 @@ public class CustomerTaskMysqlTest {
     @MockitoSpyBean CustomerTaskRepository customerTaskRepository;
     @MockitoSpyBean AuditAppender auditAppender;
     @MockitoSpyBean TaskRepository taskRepository;
+    @MockitoSpyBean Clock clock;
 
     private final Set<Long> userIds = new HashSet<>();
     private final Set<Long> customerIds = new HashSet<>();
@@ -337,6 +341,59 @@ public class CustomerTaskMysqlTest {
         assertEquals(versionsBefore, count("select count(*) from task_version where task_id=?", taskId));
         assertEquals(notificationsBefore,
                 count("select count(*) from notification where target_id=?", taskId));
+    }
+
+    @Test
+    @Timeout(60)
+    @DisplayName("收回时刻边界：单次集合读取共用同一 now，不因内部采时差异报 500")
+    void singleNowKeepsCollectionTotalAndProjectionConsistentAtExpiryBoundary() {
+        PermissionEvaluator.UserFact founder = user(Role.FOUNDER);
+        PermissionEvaluator.UserFact owner = user(Role.EMPLOYEE);
+        PermissionEvaluator.UserFact reviewer = user(Role.DEPARTMENT_HEAD);
+        long customerId = customer(founder, "采时边界客户");
+        grantAll(founder, customerId, owner);
+        long taskId = ownerTask(owner, reviewer, "采时边界任务");
+        tasks.review(reviewer.id(), taskId, ReviewDecision.ACCEPT);
+        customerTasks.bind(owner.id(), taskId, customerId);
+        // 收回时刻取真实时钟之后的未来值：定时清理按真实时钟不会抢先删除该行。
+        Instant expiry = clock.instant().truncatedTo(java.time.temporal.ChronoUnit.MILLIS)
+                .plusSeconds(3600);
+        CustomerDtos.CustomerUserWrite schedule =
+                new CustomerDtos.CustomerUserWrite(true, true, true, true);
+        schedule.setRevokeAt(expiry);
+        customerUsers.update(founder, customerId, owner.id(), schedule);
+
+        // 时钟停在收回时刻前 1 毫秒；分页返回后、授权投影前推过收回时刻。
+        // 旧实现在 count/分页/投影分别采样：客户已进入 rows 但 grants 为空，
+        // requireGrant 抛 IllegalStateException（500）；单次读取不受影响。
+        AtomicReference<Instant> sampled = new AtomicReference<>(expiry.minusMillis(1));
+        doAnswer(invocation -> sampled.get()).when(clock).instant();
+        try {
+            doAnswer(invocation -> {
+                Object result = customerRepositoryAnswer.answer(invocation);
+                sampled.set(expiry);
+                return result;
+            }).when(customerRepository).findTaskCustomers(anyLong(), anyLong(), any(), any());
+
+            PageResult<Map<String, Object>> boundary = customerTasks.customers(owner.id(),
+                    taskId, 0, 20);
+            assertEquals(1, boundary.total());
+            assertEquals(1, boundary.items().size());
+            assertEquals(customerId, ((Number) boundary.items().get(0).get("id")).longValue());
+            assertNotNull(boundary.items().get(0).get("contact"),
+                    "投影必须按同一时刻的授权快照携带资料，不得因采时差异丢失");
+
+            // now == revoke_at 即失权：同一集合读取即时为空，集合/total 一致且不报错。
+            sampled.set(expiry);
+            PageResult<Map<String, Object>> afterExpiry = customerTasks.customers(owner.id(),
+                    taskId, 0, 20);
+            assertEquals(0, afterExpiry.total());
+            assertTrue(afterExpiry.items().isEmpty());
+        } finally {
+            doAnswer(customerRepositoryAnswer).when(customerRepository)
+                    .findTaskCustomers(anyLong(), anyLong(), any(), any());
+            doCallRealMethod().when(clock).instant();
+        }
     }
 
     @Test

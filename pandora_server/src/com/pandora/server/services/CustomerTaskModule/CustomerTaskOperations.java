@@ -91,10 +91,12 @@ public class CustomerTaskOperations {
         requireTaskEdit(actorId, taskId);
         Paging.requireValid(page, size);
         String pattern = CustomerOperations.likePattern(keyword);
-        long total = customers.countAuthorizedCandidates(pattern, actorId, now());
+        // 集合读取入口取一次 now：count 与分页同源，授权中途到期不会半数失配。
+        Instant now = now();
+        long total = customers.countAuthorizedCandidates(pattern, actorId, now);
         List<Customer> rows = (long) page * size >= total
                 ? List.of()
-                : customers.findAuthorizedCandidates(pattern, actorId, now(), PageRequest.of(page, size));
+                : customers.findAuthorizedCandidates(pattern, actorId, now, PageRequest.of(page, size));
         return PageResult.of(rows.stream()
                 .map(customer -> new CustomerDtos.Summary(customer.getId(), customer.getName(),
                         customer.getCustomerType()))
@@ -114,10 +116,12 @@ public class CustomerTaskOperations {
         }
         Paging.requireValid(page, size);
         String pattern = CustomerOperations.likePattern(keyword);
-        long total = customers.countAuthorizedCandidates(pattern, actorId, now());
+        // 集合读取入口取一次 now：count 与分页同源，授权中途到期不会半数失配。
+        Instant now = now();
+        long total = customers.countAuthorizedCandidates(pattern, actorId, now);
         List<Customer> rows = (long) page * size >= total
                 ? List.of()
-                : customers.findAuthorizedCandidates(pattern, actorId, now(), PageRequest.of(page, size));
+                : customers.findAuthorizedCandidates(pattern, actorId, now, PageRequest.of(page, size));
         return PageResult.of(rows.stream()
                 .map(customer -> new CustomerDtos.Summary(customer.getId(), customer.getName(),
                         customer.getCustomerType()))
@@ -175,7 +179,7 @@ public class CustomerTaskOperations {
 
         Instant now = clock.instant().truncatedTo(ChronoUnit.MILLIS);
         for (long customerId : normalized) {
-            customerUsers.findActiveGrantSnapshotForUpdate(customerId, actorId, now())
+            customerUsers.findActiveGrantSnapshotForUpdate(customerId, actorId, now)
                     .orElseThrow(() -> BusinessException.invalid(
                             "customerIds", "所选客户已失去授权"));
             CustomerTask relation = customerTasks.findByCustomerIdAndTaskIdForUpdate(
@@ -195,16 +199,19 @@ public class CustomerTaskOperations {
                                                      int page, int size) {
         requireTaskView(actorId, taskId);
         Paging.requireValid(page, size);
-        long total = customers.countTaskCustomers(taskId, actorId, now());
+        // count、分页与批量授权投影共用同一 now：授权中途到期也不会出现
+        // 集合/total/投影三方不一致或 requireGrant 失配。
+        Instant now = now();
+        long total = customers.countTaskCustomers(taskId, actorId, now);
         List<Customer> rows = (long) page * size >= total
                 ? List.of()
-                : customers.findTaskCustomers(taskId, actorId, now(), PageRequest.of(page, size));
+                : customers.findTaskCustomers(taskId, actorId, now, PageRequest.of(page, size));
         if (rows.isEmpty()) {
             return PageResult.of(List.of(), page, size, total);
         }
         List<Long> customerIds = rows.stream().map(Customer::getId).toList();
         Map<Long, CustomerUserGrantSnapshot> grants = customerUsers
-                .findActiveGrantSnapshots(actorId, customerIds, now()).stream()
+                .findActiveGrantSnapshots(actorId, customerIds, now).stream()
                 .collect(Collectors.toMap(CustomerUserGrantSnapshot::customerId,
                         Function.identity()));
         List<Map<String, Object>> items = rows.stream()

@@ -93,8 +93,9 @@ public class CustomerUserExpiryCleanupMysqlTest {
         // 已到期行用 revoke_at = created_at 构造（下一毫秒即到期）。
         long expiredId = createExpired(founder, customerId, expiredUser.id(), true);
         // 已人工撤销且收回时间同样已过：一律删除，不设永久保留例外。
-        long revokedId = createExpired(founder, customerId, revokedUser.id(), false);
-        customerUsers.remove(founder, customerId, revokedUser.id());
+        // 夹具顺序必须先撤销写 disabled_at、再安排到期：到期后 remove 已幂等，
+        // 不能靠“先过期后撤销”构造该状态。
+        long revokedId = createExpiredAfterRevoke(founder, customerId, revokedUser.id(), false);
         // 未到期：保留。
         long futureId = create(founder, customerId, futureUser.id(),
                 false, now.plusSeconds(86400));
@@ -179,6 +180,22 @@ public class CustomerUserExpiryCleanupMysqlTest {
                                long userId, boolean canViewContact) {
         long id = customerUsers.create(founder, customerId, new CustomerDtos.CustomerUserCreateRequest(
                 userId, canViewContact, false, false, false, null)).id();
+        expireNow(founder, customerId, userId, id);
+        return id;
+    }
+
+    /** 先撤销写首次 disabled_at，再安排到期：真正构造“已人工撤销且到期”的夹具行。 */
+    private long createExpiredAfterRevoke(PermissionEvaluator.UserFact founder, long customerId,
+                                          long userId, boolean canViewContact) {
+        long id = customerUsers.create(founder, customerId, new CustomerDtos.CustomerUserCreateRequest(
+                userId, canViewContact, false, false, false, null)).id();
+        customerUsers.remove(founder, customerId, userId);
+        expireNow(founder, customerId, userId, id);
+        return id;
+    }
+
+    private void expireNow(PermissionEvaluator.UserFact founder, long customerId,
+                           long userId, long id) {
         Instant createdAt = jdbc.queryForObject(
                 "select created_at from customer_user where id=?", java.sql.Timestamp.class, id)
                 .toInstant();
@@ -186,7 +203,6 @@ public class CustomerUserExpiryCleanupMysqlTest {
                 new CustomerDtos.CustomerUserWrite(false, false, false, false);
         edit.setRevokeAt(createdAt);
         customerUsers.update(founder, customerId, userId, edit);
-        return id;
     }
 
     private long create(PermissionEvaluator.UserFact founder, long customerId, long userId,

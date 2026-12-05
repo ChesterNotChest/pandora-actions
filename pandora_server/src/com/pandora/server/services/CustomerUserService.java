@@ -78,11 +78,13 @@ public class CustomerUserService {
         Instant now = now();
         if (includeInactive) {
             long total = customerUsers.countByCustomerId(customerId);
-            List<CustomerUser> rows = (long) page * size >= total
+            // 任意状态批量分页投影：一次 join 带出姓名，不逐行回查（N+1）。
+            List<Object[]> rows = (long) page * size >= total
                     ? List.of()
-                    : customerUsers.findByCustomerIdOrderByUserIdAscIdAsc(customerId,
+                    : customerUsers.findRowsByCustomerIdWithNames(customerId,
                             PageRequest.of(page, size));
-            return PageResult.of(rows.stream().map(relation -> view(relation, name(relation), now))
+            return PageResult.of(rows.stream()
+                    .map(row -> view((CustomerUser) row[0], (String) row[1], now))
                     .toList(), page, size, total);
         }
         long total = customerUsers.countActiveAtByCustomerId(customerId, now);
@@ -139,9 +141,8 @@ public class CustomerUserService {
             audit.record(actor.id(), com.pandora.server.schema.AuditAction.CUSTOMER_USER_SET,
                     saved.getId(), AuditRelatedType.USER, userId, AuditSnapshot.empty(),
                     AuditSnapshots.customerUser(saved));
-            List<Object[]> nameRows =
-                    customerUsers.findActiveRowByCustomerIdAndUserId(customerId, userId, now());
-            String name = nameRows.isEmpty() ? null : (String) nameRows.get(0)[1];
+            // 任意状态投影回填姓名：到期/已撤销行仍有姓名，不因有效谓词漏查。
+            String name = userName(customerId, userId);
             return view(saved, name, now);
         } catch (RuntimeException ex) {
             audit.failure(failure, ex);
@@ -188,9 +189,8 @@ public class CustomerUserService {
             audit.record(actor.id(), com.pandora.server.schema.AuditAction.CUSTOMER_USER_SET,
                     saved.getId(), AuditRelatedType.USER, userId, before,
                     AuditSnapshots.customerUser(saved));
-            List<Object[]> nameRows =
-                    customerUsers.findActiveRowByCustomerIdAndUserId(customerId, userId, now());
-            String name = nameRows.isEmpty() ? null : (String) nameRows.get(0)[1];
+            // 任意状态投影回填姓名：编辑已撤销/到期行时不丢姓名。
+            String name = userName(customerId, userId);
             return view(saved, name, now);
         } catch (RuntimeException ex) {
             audit.failure(failure, ex);
@@ -243,9 +243,7 @@ public class CustomerUserService {
             audit.record(actor.id(), com.pandora.server.schema.AuditAction.CUSTOMER_USER_SET,
                     saved.getId(), AuditRelatedType.USER, userId, before,
                     AuditSnapshots.customerUser(saved));
-            List<Object[]> nameRows =
-                    customerUsers.findActiveRowByCustomerIdAndUserId(customerId, userId, now());
-            String name = nameRows.isEmpty() ? null : (String) nameRows.get(0)[1];
+            String name = userName(customerId, userId);
             return view(saved, name, now);
         } catch (RuntimeException ex) {
             audit.failure(failure, ex);
@@ -273,7 +271,10 @@ public class CustomerUserService {
             // 这里必须看到当前有效行并撤销它，不得按旧快照直接幂等返回。
             CustomerUser relation = customerUsers.findByCustomerIdAndUserIdForUpdate(customerId,
                     userId).orElse(null);
-            if (relation == null || !relation.isActive()) {
+            // 单一时刻：已到期未清理的行按 isActiveAt 判定失权，DELETE 幂等返回，
+            // 不得再写撤销事实；首次撤销与生效判定复用同一 now。
+            Instant now = now();
+            if (relation == null || !relation.isActiveAt(now)) {
                 return;
             }
             AuditSnapshot before = AuditSnapshots.customerUser(relation);
@@ -281,7 +282,7 @@ public class CustomerUserService {
                     com.pandora.server.schema.AuditAction.CUSTOMER_USER_REMOVE,
                     AuditTargetType.CUSTOMER_USER, relation.getId(), AuditRelatedType.USER, userId,
                     before);
-            relation.disable(clock.instant().truncatedTo(ChronoUnit.MILLIS));
+            relation.disable(now);
             audit.record(actor.id(), com.pandora.server.schema.AuditAction.CUSTOMER_USER_REMOVE,
                     relation.getId(), AuditRelatedType.USER, userId, before,
                     AuditSnapshots.customerUser(relation));
@@ -300,9 +301,9 @@ public class CustomerUserService {
         }
     }
 
-    private String name(CustomerUser relation) {
-        List<Object[]> nameRows = customerUsers.findRowByCustomerIdAndUserId(
-                relation.getCustomerId(), relation.getUserId());
+    /** 任意状态关系的姓名回填：单条 join 查询，不按有效谓词过滤。 */
+    private String userName(long customerId, long userId) {
+        List<Object[]> nameRows = customerUsers.findRowByCustomerIdAndUserId(customerId, userId);
         return nameRows.isEmpty() ? null : (String) nameRows.get(0)[1];
     }
 

@@ -336,6 +336,46 @@ public class CustomerUserRevokeAtMysqlTest {
                 && items.get(1).userId() < items.get(2).userId());
     }
 
+    @Test
+    @DisplayName("已到期未清理行的 DELETE 幂等：不写撤销事实、无新成功撤销审计且仍可被清理")
+    void deleteOnExpiredRowIsIdempotentAndRowRemainsCleanable() {
+        PermissionEvaluator.UserFact founder = users.create(Role.FOUNDER);
+        PermissionEvaluator.UserFact employee = users.create(Role.EMPLOYEE);
+        long customerId = createCustomer(founder, "到期幂等客户");
+        long relationId = customerUsers.create(founder, customerId,
+                new CustomerDtos.CustomerUserCreateRequest(
+                        employee.id(), false, false, false, false, null)).id();
+
+        // 构造已到期且 disabled_at 为空的行：revoke_at = created_at。
+        Instant createdAt = customerUserRepository.findById(relationId).orElseThrow()
+                .getCreatedAt().truncatedTo(java.time.temporal.ChronoUnit.MILLIS);
+        CustomerDtos.CustomerUserWrite expireNow = new CustomerDtos.CustomerUserWrite(
+                false, false, false, false);
+        expireNow.setRevokeAt(createdAt);
+        customerUsers.update(founder, customerId, employee.id(), expireNow);
+        assertNull(dbDisabledAt(customerId, employee.id()));
+        long revokeAuditsBefore = jdbc.queryForObject(
+                "select count(*) from business_audit_log "
+                        + "where action_code='CUSTOMER_USER_REMOVE' and target_id=? "
+                        + "and success=true", Long.class, relationId);
+
+        // 已到期未清理行上 DELETE：幂等无操作，行保留、disabled_at 不变、无新成功撤销审计。
+        customerUsers.remove(founder, customerId, employee.id());
+        assertEquals(1, jdbc.queryForObject(
+                "select count(*) from customer_user where id=?", Long.class, relationId),
+                "到期行只能由自动清理删除，人工 DELETE 不得改写或移除");
+        assertNull(dbDisabledAt(customerId, employee.id()));
+        assertEquals(revokeAuditsBefore, jdbc.queryForObject(
+                "select count(*) from business_audit_log "
+                        + "where action_code='CUSTOMER_USER_REMOVE' and target_id=? "
+                        + "and success=true", Long.class, relationId));
+
+        // 该行之后仍可被自动清理按窄条件删除。
+        assertEquals(1, customerUserRepository.deleteExpiredById(relationId, Instant.now()));
+        assertEquals(0, jdbc.queryForObject(
+                "select count(*) from customer_user where id=?", Long.class, relationId));
+    }
+
     private Instant dbRevokeAt(long customerId, long userId) {
         Timestamp value = jdbc.queryForObject(
                 "select revoke_at from customer_user where customer_id=? and user_id=?",

@@ -65,7 +65,13 @@ public interface CustomerUserRepository extends Repository<CustomerUser, Long> {
     /** 创始人维护名单（includeInactive=true）：客户全部关系行，按 userId ASC, id ASC。 */
     long countByCustomerId(long customerId);
 
-    List<CustomerUser> findByCustomerIdOrderByUserIdAscIdAsc(long customerId, Pageable pageable);
+    /** 创始人维护名单的批量分页投影：任意状态关系一次 join 带出 app_user.real_name。 */
+    @Query("select cu, u.realName from CustomerUser cu "
+            + "left join User u on u.id=cu.userId "
+            + "where cu.customerId=:customerId "
+            + "order by cu.userId asc, cu.id asc")
+    List<Object[]> findRowsByCustomerIdWithNames(@Param("customerId") long customerId,
+                                                 Pageable pageable);
 
     /** 某客户当前有效授权名单，一次批量带出 app_user.real_name（共用谓词）。 */
     @Query("select cu, u.realName from CustomerUser cu "
@@ -77,22 +83,7 @@ public interface CustomerUserRepository extends Repository<CustomerUser, Long> {
                                               @Param("now") Instant now,
                                               Pageable pageable);
 
-    /**
-     * 写成功后的单条姓名回填；只读取该客户当前有效关系（共用谓词）。
-     *
-     * <p>返回列表而非 {@code Optional<Object[]>}：Spring Data 对单结果数组的
-     * 包装会把两列退化成第一列，列表形式保留 {@code [CustomerUser, name]} 的真实
-     * 行形状；调用方取首行，不逐条查询。
-     */
-    @Query("select cu, u.realName from CustomerUser cu "
-            + "left join User u on u.id=cu.userId "
-            + "where cu.customerId=:customerId and cu.userId=:userId "
-            + "and cu.disabledAt is null and (cu.revokeAt is null or :now < cu.revokeAt)")
-    List<Object[]> findActiveRowByCustomerIdAndUserId(
-            @Param("customerId") long customerId, @Param("userId") long userId,
-            @Param("now") Instant now);
-
-    /** 单条任意状态关系的姓名回填；维护名单（含撤销/到期行）使用，不做有效谓词过滤。 */
+    /** 单条任意状态关系的姓名回填；写成功回填与维护名单复用，不做有效谓词过滤。 */
     @Query("select cu, u.realName from CustomerUser cu "
             + "left join User u on u.id=cu.userId "
             + "where cu.customerId=:customerId and cu.userId=:userId")
