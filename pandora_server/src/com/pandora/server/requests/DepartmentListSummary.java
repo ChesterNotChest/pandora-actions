@@ -1,5 +1,7 @@
 package com.pandora.server.requests;
 
+import io.swagger.v3.oas.annotations.media.Schema;
+
 /**
  * 部门集合读取的摘要：识别、选择与当前操作者业务可见性提示。
  *
@@ -13,5 +15,6 @@ package com.pandora.server.requests;
  *                           纯提示，不参与任何授权判定
  */
 public record DepartmentListSummary(Integer deptId, String deptName, Long leaderId,
-                                    boolean restrictedBusiness) {
+                                    @Schema(requiredMode = Schema.RequiredMode.REQUIRED,
+                                            description = "该部门存在超出当前操作者人员级任务+日志查看的可见成员") boolean restrictedBusiness) {
 }

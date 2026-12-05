@@ -13,6 +13,7 @@ import 'package:pandora_actions/core/people_lookup/people_lookup_repository.dart
 class DirectoryFake implements PeopleLookupRepository {
   final queries = <String>[];
   Future<List<PeopleLookupRow>> Function(String keyword)? search;
+  List<PeopleLookupRow>? rootRows;
   bool fail = false;
   int invalidations = 0;
   @override
@@ -30,6 +31,9 @@ class DirectoryFake implements PeopleLookupRepository {
     if (fail) throw StateError('failed');
     if (keyword.isNotEmpty && search != null) {
       return search!(keyword);
+    }
+    if (location.level == PeopleLookupLevel.root && rootRows != null) {
+      return rootRows!;
     }
     if (location.level == PeopleLookupLevel.root) {
       return const [
@@ -433,6 +437,37 @@ void main() {
     expect(find.text('新结果'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
+  testWidgets('受限部门灰显但仍可进入且不额外探测', (tester) async {
+    final DirectoryFake repo = DirectoryFake()
+      ..rootRows = [
+        PeopleLookupRow.group(
+          label: '受限部门',
+          restrictedBusiness: true,
+          destination: const PeopleLookupLocation(
+            level: PeopleLookupLevel.department,
+            id: 'd1',
+            label: '受限部门',
+          ),
+        ),
+      ];
+    await pumpDirectory(tester, repo);
+
+    final Material material = tester.widget<Material>(
+      find.ancestor(of: find.text('受限部门'), matching: find.byType(Material)).first,
+    );
+    expect(material.color, const Color(0xFFF0F0F0));
+    final Text title = tester.widget<Text>(find.text('受限部门'));
+    expect(title.style?.color, const Color(0xFF757575));
+    final ListTile tile = tester.widget<ListTile>(find.byType(ListTile));
+    expect(tile.onTap, isNotNull);
+
+    await tester.tap(find.text('受限部门'));
+    await tester.pumpAndSettle();
+    expect(repo.queries, contains('department:d1/'));
+    expect(repo.queries.any((query) => query.contains('tasks')), isFalse);
+    expect(repo.queries.any((query) => query.contains('journals')), isFalse);
+  });
+
 }
 
 class _GroupingDirectory extends DirectoryFake {
@@ -456,4 +491,7 @@ class _GroupingDirectory extends DirectoryFake {
         ),
       ),
   ];
+
+
+
 }

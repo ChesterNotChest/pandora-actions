@@ -442,4 +442,87 @@ public class DepartmentServiceTest {
 
         assertThat(departmentService.findEnabledDepartment(9).orElseThrow()).isSameAs(department);
     }
+
+    private void givenPage(DepartmentSummary summary) {
+        when(departmentRepository.findSummaries(eq(RecordStatus.ENABLED), eq(""), any(Pageable.class)))
+                .thenReturn(new PageImpl<>(List.of(summary), PageRequest.of(0, 20), 1));
+    }
+
+    private void givenSnapshot(TaskOrganizationFacts.Snapshot snapshot) {
+        when(facts.snapshot()).thenReturn(snapshot);
+    }
+
+    @Test
+    @DisplayName("负责人看下属不灰显")
+    void leaderSeesSubordinateWithoutRestriction() {
+        givenOperator(Role.DEPARTMENT_HEAD);
+        givenCriterion(Role.DEPARTMENT_HEAD, PermissionOperation.view, PermissionResource.dept, "mng:view:dept");
+        givenCriterion(Role.DEPARTMENT_HEAD, PermissionOperation.view, PermissionResource.jrnl, "hie:view:jrnl");
+        givenSnapshot(new TaskOrganizationFacts.Snapshot(
+                List.of(new TaskOrganizationFacts.Person(OPERATOR_ID, Role.DEPARTMENT_HEAD, true, 1, null),
+                        new TaskOrganizationFacts.Person(200, Role.EMPLOYEE, true, 1, null)),
+                List.of(new TaskOrganizationFacts.DepartmentFact(1, OPERATOR_ID, true)),
+                List.of()));
+        givenPage(new DepartmentSummary(1, "研发部", OPERATOR_ID));
+
+        var page = departmentService.readDepartments(null, 0, 20);
+
+        assertThat(page.items()).hasSize(1);
+        assertThat(page.items().get(0).restrictedBusiness()).isFalse();
+    }
+
+    @Test
+    @DisplayName("下属看负责人受限，跨部门同样受限")
+    void subordinateAndCrossDepartmentRestricted() {
+        givenOperator(Role.EMPLOYEE);
+        givenCriterion(Role.EMPLOYEE, PermissionOperation.view, PermissionResource.dept, "mng:view:dept");
+        givenCriterion(Role.EMPLOYEE, PermissionOperation.view, PermissionResource.jrnl, "slf:view:jrnl");
+        givenSnapshot(new TaskOrganizationFacts.Snapshot(
+                List.of(new TaskOrganizationFacts.Person(OPERATOR_ID, Role.EMPLOYEE, true, 1, null),
+                        new TaskOrganizationFacts.Person(300, Role.DEPARTMENT_HEAD, true, 1, null),
+                        new TaskOrganizationFacts.Person(400, Role.EMPLOYEE, true, 2, null)),
+                List.of(new TaskOrganizationFacts.DepartmentFact(1, 300L, true),
+                        new TaskOrganizationFacts.DepartmentFact(2, 400L, true)),
+                List.of()));
+        givenPage(new DepartmentSummary(1, "研发部", 300L));
+
+        var page = departmentService.readDepartments(null, 0, 20);
+
+        assertThat(page.items().get(0).restrictedBusiness()).isTrue();
+    }
+
+    @Test
+    @DisplayName("空部门不灰显，混合成员按任一受限")
+    void emptyAndMixedDepartments() {
+        givenOperator(Role.ADMIN);
+        givenCriterion(Role.ADMIN, PermissionOperation.view, PermissionResource.dept, "mng:view:dept");
+        givenCriterion(Role.ADMIN, PermissionOperation.view, PermissionResource.jrnl, "mng:view:jrnl");
+        givenSnapshot(new TaskOrganizationFacts.Snapshot(
+                List.of(new TaskOrganizationFacts.Person(500, Role.EMPLOYEE, true, 3, null)),
+                List.of(new TaskOrganizationFacts.DepartmentFact(3, 500L, true)),
+                List.of()));
+        when(departmentRepository.findSummaries(eq(RecordStatus.ENABLED), eq(""), any(Pageable.class)))
+                .thenReturn(new PageImpl<>(
+                        List.of(new DepartmentSummary(3, "研发部", 500L),
+                                new DepartmentSummary(4, "空部门", null)),
+                        PageRequest.of(0, 20), 2));
+
+        var page = departmentService.readDepartments(null, 0, 20);
+
+        assertThat(page.items().get(0).restrictedBusiness()).isTrue();
+        assertThat(page.items().get(1).restrictedBusiness()).isFalse();
+    }
+
+    @Test
+    @DisplayName("快照失败不伪装全可见")
+    void snapshotFailurePropagates() {
+        givenOperator(Role.ADMIN);
+        givenCriterion(Role.ADMIN, PermissionOperation.view, PermissionResource.dept, "mng:view:dept");
+        givenPage(new DepartmentSummary(1, "研发部", 1L));
+        when(facts.snapshot()).thenThrow(new IllegalStateException("snapshot down"));
+
+        assertThatThrownBy(() -> departmentService.readDepartments(null, 0, 20))
+                .isInstanceOf(IllegalStateException.class);
+    }
+
 }

@@ -269,8 +269,8 @@ class BackendOrganizationRepository
     position: OrgPosition.parse(_context.actor.positionName),
   );
 
-  Future<List<DepartmentSummary>> _readAllDepartments() async {
-    final result = <DepartmentSummary>[];
+  Future<List<DepartmentListSummary>> _readAllDepartments() async {
+    final result = <DepartmentListSummary>[];
     var page = 0;
     while (true) {
       final data = await _context.api.invoke(
@@ -280,12 +280,12 @@ class BackendOrganizationRepository
           size: pageSize,
         ),
       );
-      final dto = PageResultDepartmentSummary.fromJson(asJsonMap(data));
+      final dto = PageResultDepartmentListSummary.fromJson(asJsonMap(data));
       final last = dto.last;
       if (last == null) {
         throw AppFailure.malformedResponse(message: '部门列表缺少末页标记。');
       }
-      result.addAll(dto.items ?? const <DepartmentSummary>[]);
+      result.addAll(dto.items ?? const <DepartmentListSummary>[]);
       if (last) break;
       page += 1;
       if (page > 1000) {
