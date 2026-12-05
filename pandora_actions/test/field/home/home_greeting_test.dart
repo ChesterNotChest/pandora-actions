@@ -11,6 +11,7 @@ import 'package:pandora_actions/field/features/home/home_grid.dart';
 import 'package:pandora_actions/field/features/home/home_models.dart';
 import 'package:pandora_actions/field/navigation/field_page_dependencies.dart';
 import 'package:pandora_actions/field/pages/field_home_page.dart';
+import 'package:pandora_actions/field/features/notifications/notification_bell.dart';
 import 'package:pandora_actions/core/avatar/avatar_repository.dart';
 import 'package:pandora_actions/core/avatar/user_avatar.dart';
 
@@ -272,6 +273,16 @@ void main() {
 
     // 铃铛是独立的 48×48 trailing，不属于身份命中区。
     expect(tester.getRect(entry).width, closeTo(60, .5));
+    final Finder bell = find.byType(NotificationBell);
+    expect(bell, findsOneWidget);
+    expect(tester.getRect(bell).size, const Size(48, 48));
+    expect(
+      tester.getRect(entry).right,
+      lessThan(tester.getRect(bell).left),
+    );
+    await tester.tap(bell);
+    await tester.pump();
+    expect(opened, 2, reason: '点击铃铛不应触发资料入口');
   });
 
   testWidgets('无会话只显示你好且不渲染假头像', (WidgetTester tester) async {

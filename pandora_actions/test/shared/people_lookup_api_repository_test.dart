@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:pandora_actions/core/errors/app_failure.dart';
 import 'package:pandora_actions/shared/people_lookup/people_lookup_api_repository.dart';
 import 'package:pandora_actions/core/people_lookup/people_lookup_repository.dart';
 
@@ -516,4 +517,50 @@ void main() {
     );
     expect(calls, 0);
   });
+
+  Future<void> expectMalformedFor(Map<String, dynamic> Function() row) async {
+    final FieldApiTestHarness harness = FieldApiTestHarness((request) async {
+      switch (request.url.path) {
+        case '/api/departments':
+          return jsonResponse({
+            'items': [row()],
+            'last': true,
+          });
+        case '/api/users':
+          return jsonResponse({'items': [], 'last': true});
+      }
+      fail('unexpected ${request.url}');
+    });
+    final api = await harness.build();
+    addTearDown(harness.dispose);
+    final repo = PeopleLookupApiRepository(
+      api.invoke,
+      currentUserId: () => api.currentUserId,
+    );
+    await expectLater(
+      repo.load(
+        const PeopleLookupLocation.root(),
+        keyword: '',
+        scope: PeopleLookupScope.directory,
+      ),
+      throwsA(isA<AppFailure>()),
+    );
+  }
+
+  test('集合缺少 restrictedBusiness 为 malformed', () async {
+    await expectMalformedFor(() => {'deptId': 1, 'deptName': '研发部'});
+  });
+
+  test('集合 restrictedBusiness 为 null 为 malformed', () async {
+    await expectMalformedFor(
+      () => {'deptId': 1, 'deptName': '研发部', 'restrictedBusiness': null},
+    );
+  });
+
+  test('集合 restrictedBusiness 非 bool 为 malformed', () async {
+    await expectMalformedFor(
+      () => {'deptId': 1, 'deptName': '研发部', 'restrictedBusiness': 'true'},
+    );
+  });
+
 }

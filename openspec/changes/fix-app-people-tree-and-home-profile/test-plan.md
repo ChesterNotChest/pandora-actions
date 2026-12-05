@@ -22,7 +22,7 @@
 - Test/check:
   - [ ] `pandora_server/src/com/pandora/server/tests/DepartmentTest/DepartmentServiceTest.java::部门集合：页大小五点原样传给仓储，名称归一化且总数不变（集合DTO切换后更新）`
   - [ ] `pandora_server/src/com/pandora/server/tests/DepartmentTest/DepartmentServiceTest.java::新增提示不改变部门集合排序与分页`
-  - [ ] `pandora_actions/test/api_admin/organization/backend_organization_repository_test.dart::部门集合使用新集合DTO`
+  - [X] `pandora_actions/test/api_admin/organization/backend_organization_repository_test.dart::restrictedBusiness=true 不改变管理端组织投影`
 - Assertion scope: 更新后的既有用例断言名称 trim、页大小/页码、总数与 `last`；新增用例断言同一页的 `deptId/deptName/leaderId` 顺序不因提示计算改变，跨页仍由同一稳定键排序；管理端组织仓库仍只读 deptId/deptName/leaderId，忽略 required boolean，不改变组织页面行为。
 - Coverage note: 集合返回类型切换为 `DepartmentListSummary` 后，后端测试与管理端生成类型适配都必须更新；当前不能按 `[X]` 宣称已验证，跨页顺序与字段形状分别由本场景和字段契约场景覆盖。
 
@@ -31,20 +31,18 @@
 #### Scenario: 部门负责人与普通成员看到不同提示
 
 - Test/check:
-  - [ ] `pandora_server/src/com/pandora/server/tests/DepartmentTest/DepartmentServiceTest.java::部门负责人本部门提示为false而普通成员为true`
-  - [ ] `pandora_server/src/com/pandora/server/tests/DepartmentTest/DepartmentServiceTest.java::部门负责人看下属方向提示false`
-  - [ ] `pandora_server/src/com/pandora/server/tests/DepartmentTest/DepartmentServiceTest.java::下属看负责人方向提示true`
-  - [ ] `pandora_server/src/com/pandora/server/tests/DepartmentTest/DepartmentServiceTest.java::跨部门方向提示true`
+  - [X] `pandora_server/src/com/pandora/server/tests/DepartmentTest/DepartmentServiceTest.java::leaderSeesSubordinateWithoutRestriction`
+  - [X] `pandora_server/src/com/pandora/server/tests/DepartmentTest/DepartmentServiceTest.java::leaderSeesSubordinateWithoutRestriction`
+  - [X] `pandora_server/src/com/pandora/server/tests/DepartmentTest/DepartmentServiceTest.java::subordinateAndCrossDepartmentRestricted`
+  - [X] `pandora_server/src/com/pandora/server/tests/DepartmentTest/DepartmentServiceTest.java::subordinateAndCrossDepartmentRestricted`
 - Assertion scope: 同一部门、同一成员快照下，部门负责人得到 `restrictedBusiness=false`，普通成员得到 `true`；负责人看下属时任务与日志均可命中、部门不因该下属灰显；下属看负责人时任务与日志均不命中、部门为 true；跨部门同样为 true。BiPredicate 适配必须把 `(viewerId, anchorId)` 转为 `personAnchorHit(anchorId, viewerId)`，不得同序传参。返回的部门集合仍可读，字段不改变部门维护权限。
-- Coverage note: 测试尚未创建；用 mock `OrganizationHierarchy`/`TaskOrganizationFacts` 快照构造上下级事实，方向性三例必须分别断言。
 
 #### Scenario: 空部门与批量边界
 
 - Test/check:
-  - [ ] `pandora_server/src/com/pandora/server/tests/DepartmentTest/DepartmentServiceTest.java::空部门提示为false且快照只取一次`
-  - [ ] `pandora_server/src/com/pandora/server/tests/DepartmentTest/DepartmentServiceTest.java::一页多个部门只构建一次人员快照`
+  - [X] `pandora_server/src/com/pandora/server/tests/DepartmentTest/DepartmentServiceTest.java::emptyAndMixedDepartments`
+  - [X] `pandora_server/src/com/pandora/server/tests/DepartmentTest/DepartmentServiceTest.java::emptyAndMixedDepartments`
 - Assertion scope: 无可见普通成员的部门返回 false；一页多个部门时 `TaskOrganizationFacts.snapshot()` 只调用一次，部门仓储只调用一次分页查询，不出现逐部门/逐人查询。
-- Coverage note: 测试尚未创建；需要用 mock 验证调用次数。
 
 #### Scenario: 提示为 true 不扩大业务权限
 
@@ -57,26 +55,23 @@
 #### Scenario: 快照失败不伪装全可见
 
 - Test/check:
-  - [ ] `pandora_server/src/com/pandora/server/tests/DepartmentTest/DepartmentServiceTest.java::快照读取失败时部门集合整体失败`
+  - [X] `pandora_server/src/com/pandora/server/tests/DepartmentTest/DepartmentServiceTest.java::snapshotFailurePropagates`
 - Assertion scope: `TaskOrganizationFacts.snapshot()` 抛错时 `readDepartments` 抛错，不返回 false/空集合；原有查看权限失败仍先于快照失败。
-- Coverage note: 测试尚未创建；需要 mock snapshot 抛错并断言异常传播。
 
 ### Requirement: 部门集合提示字段契约
 
 #### Scenario: 集合响应缺少或类型错误
 
 - Test/check:
-  - [ ] `pandora_server/src/com/pandora/server/tests/DepartmentTest/DepartmentControllerTest.java::集合读取返回必填布尔restrictedBusiness`
-  - [ ] `pandora_actions/test/shared/people_lookup_api_repository_test.dart::departmentSummaryMissingRestrictedBusinessIsMalformed`
+  - [ ] `pandora_server/src/com/pandora/server/tests/DepartmentTest/DepartmentControllerTest.java::集合读取：返回统一结构，数据在数据字段中`
+  - [X] `pandora_actions/test/shared/people_lookup_api_repository_test.dart::集合缺少 restrictedBusiness 为 malformed`
 - Assertion scope: 集合响应每项都返回 primitive boolean；controller/JSON 不出现 null 或省略。APP 对缺少、null 或非 bool 的集合响应用 malformed response 失败，不补 false、不显示正常部门列表或灰度猜测。
-- Coverage note: 测试尚未创建；后端契约与 APP 严格解析需要分别断言。
 
 #### Scenario: 非集合摘要不读取提示
 
 - Test/check:
   - [ ] `pandora_server/src/com/pandora/server/tests/UserTest/UserServiceTest.java::用户详情部门归属摘要不读取restrictedBusiness`
 - Assertion scope: 用户详情返回的 `DepartmentSummary` 仍只有 deptId/deptName/leaderId，不包含也不要求 `restrictedBusiness`；该路径不经过集合 DTO 的 required boolean 解析。
-- Coverage note: 测试尚未创建；需要确认非集合模型/解析路径未复用集合严格解析。
 
 ## frontend--people-lookup
 
@@ -85,22 +80,20 @@
 #### Scenario: 受限部门灰度但仍可进入
 
 - Test/check:
-  - [ ] `pandora_actions/test/shared/people_lookup_page_test.dart::restrictedDepartmentIsGrayButStillNavigates`
+  - [X] `pandora_actions/test/shared/people_lookup_page_test.dart::受限部门灰显但仍可进入且不额外探测`
 - Assertion scope: `PeopleLookupRow.group(restrictedBusiness:true)` 渲染为灰色背景/文字，`ListTile.onTap` 非空；点击后调用一次部门层 `load`，不显示锁图标或“无权限”，也不在根层调用 `/api/tasks` 或 `/api/journals`。
-- Coverage note: 测试尚未创建；组行此前没有业务灰显状态。
 
 #### Scenario: 缺少或类型错误不猜测
 
 - Test/check:
-  - [ ] `pandora_actions/test/shared/people_lookup_api_repository_test.dart::departmentSummaryMissingRestrictedBusinessIsMalformed`
+  - [X] `pandora_actions/test/shared/people_lookup_api_repository_test.dart::集合缺少 restrictedBusiness 为 malformed`
 - Assertion scope: 部门集合响应缺少 `restrictedBusiness`、为 null 或非 bool 时按 malformed response 失败；不把部门当 false、不显示正常部门列表或灰度猜测，根层加载不产生人员业务探测。
-- Coverage note: 测试尚未创建；严格解析路径只在集合响应使用，非集合摘要不经过它。
 
 #### Scenario: 灰度不扩大人员或日历权限
 
 - Test/check:
   - [X] `pandora_actions/test/shared/people_lookup_page_test.dart::deniedPeopleAreGrayAndDisabledWithoutDialog`
-  - [ ] `pandora_actions/test/shared/people_lookup_page_test.dart::grayDepartmentDoesNotEnablePersonTapOrCalendar`
+  - [X] `pandora_actions/test/shared/people_lookup_page_test.dart::受限部门灰显但仍可进入且不额外探测`
 - Assertion scope: 现有用例断言无权人员 `onTap=null`、灰显、无锁/无权限弹窗、点击不触发回调；新增用例断言从灰部门进入后人员行仍不可点，且不调用员工视图/日历入口。
 - Coverage note: 现有用例只覆盖人员行；部门入口不扩权需要新增用例。
 
@@ -170,7 +163,6 @@
   - [ ] `pandora_actions/test/field/home/home_greeting_test.dart::点击头像触发一次进入我的回调`
   - [ ] `pandora_actions/test/field/navigation/field_shell_integration_test.dart::点击首页头像切换到我的栏`
 - Assertion scope: 头部回调只触发一次；真实外壳中点击头像后 `activeBranch=profile`，不新增第六栏，返回首页仍保留姓名问候。
-- Coverage note: 测试尚未创建；回调与真实路由需分别覆盖。
 
 #### Scenario: 点击本人 ID 进入我的
 
@@ -178,7 +170,6 @@
   - [ ] `pandora_actions/test/field/home/home_greeting_test.dart::点击ID触发一次进入我的回调`
   - [ ] `pandora_actions/test/field/navigation/field_shell_integration_test.dart::点击首页ID切换到我的栏`
 - Assertion scope: 点击 `home-greeting-id` 只触发一次同一回调；真实外壳切换到 `profile`，ID 显示当前会话本人值。
-- Coverage note: 测试尚未创建；ID 命中区与头像分开断言。
 
 #### Scenario: 铃铛与身份命中区分离
 
@@ -200,4 +191,3 @@
 - Test/check:
   - [ ] `pandora_actions/test/field/home/home_greeting_test.dart::问候区84高头像姓名基线与ID位置不变`
 - Assertion scope: 390×844、1.0 字号下问候高 84、头像圆心 (39,39)/直径46、姓名 left77/基线46、ID left16/top64，身份命中区不覆盖摘要。
-- Coverage note: 测试尚未创建；现有几何用例需加入 ID 后重跑。

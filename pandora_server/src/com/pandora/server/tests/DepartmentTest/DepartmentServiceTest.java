@@ -484,11 +484,17 @@ public class DepartmentServiceTest {
                 List.of(new TaskOrganizationFacts.DepartmentFact(1, 300L, true),
                         new TaskOrganizationFacts.DepartmentFact(2, 400L, true)),
                 List.of()));
-        givenPage(new DepartmentSummary(1, "研发部", 300L));
+        when(departmentRepository.findSummaries(eq(RecordStatus.ENABLED), eq(""), any(Pageable.class)))
+                .thenReturn(new PageImpl<>(
+                        List.of(new DepartmentSummary(1, "研发部", 300L),
+                                new DepartmentSummary(2, "市场部", 400L)),
+                        PageRequest.of(0, 20), 2));
 
         var page = departmentService.readDepartments(null, 0, 20);
 
+        assertThat(page.items()).hasSize(2);
         assertThat(page.items().get(0).restrictedBusiness()).isTrue();
+        assertThat(page.items().get(1).restrictedBusiness()).isTrue();
     }
 
     @Test
@@ -511,6 +517,25 @@ public class DepartmentServiceTest {
 
         assertThat(page.items().get(0).restrictedBusiness()).isTrue();
         assertThat(page.items().get(1).restrictedBusiness()).isFalse();
+        org.mockito.Mockito.verify(facts, org.mockito.Mockito.times(1)).snapshot();
+        org.mockito.Mockito.verify(departmentRepository, org.mockito.Mockito.times(1))
+                .findSummaries(eq(RecordStatus.ENABLED), eq(""), any(Pageable.class));
+        org.mockito.Mockito.verify(rolePermissionRepository, org.mockito.Mockito.times(1))
+                .findActive(Role.ADMIN, PermissionOperation.view.name(), PermissionResource.jrnl.name());
+    }
+
+    @Test
+    @DisplayName("空页不取组织快照")
+    void emptyPageSkipsSnapshot() {
+        givenOperator(Role.ADMIN);
+        givenCriterion(Role.ADMIN, PermissionOperation.view, PermissionResource.dept, "mng:view:dept");
+        when(departmentRepository.findSummaries(eq(RecordStatus.ENABLED), eq(""), any(Pageable.class)))
+                .thenReturn(new PageImpl<>(List.of(), PageRequest.of(0, 20), 0));
+
+        var page = departmentService.readDepartments(null, 0, 20);
+
+        assertThat(page.items()).isEmpty();
+        org.mockito.Mockito.verify(facts, org.mockito.Mockito.never()).snapshot();
     }
 
     @Test
