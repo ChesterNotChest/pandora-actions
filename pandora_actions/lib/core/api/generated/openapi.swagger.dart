@@ -1563,12 +1563,14 @@ abstract class Openapi extends ChopperService {
   ///@param id
   ///@param page
   ///@param size
+  ///@param includeInactive
   Future<chopper.Response<ApiResponsePageResultCustomerUserGrantView>>
   apiCustomersIdUsersGet({
     String? authorization,
     required int? id,
     int? page,
     int? size,
+    bool? includeInactive,
   }) {
     generatedMapping.putIfAbsent(
       ApiResponsePageResultCustomerUserGrantView,
@@ -1580,6 +1582,7 @@ abstract class Openapi extends ChopperService {
       id: id,
       page: page,
       size: size,
+      includeInactive: includeInactive,
     );
   }
 
@@ -1588,6 +1591,7 @@ abstract class Openapi extends ChopperService {
   ///@param id
   ///@param page
   ///@param size
+  ///@param includeInactive
   @GET(path: '/api/customers/{id}/users')
   Future<chopper.Response<ApiResponsePageResultCustomerUserGrantView>>
   _apiCustomersIdUsersGet({
@@ -1595,11 +1599,55 @@ abstract class Openapi extends ChopperService {
     @Path('id') required int? id,
     @Query('page') int? page,
     @Query('size') int? size,
+    @Query('includeInactive') bool? includeInactive,
     @chopper.Tag()
     SwaggerMetaData swaggerMetaData = const SwaggerMetaData(
       description: '',
       summary: '',
       operationId: 'userPage',
+      consumes: [],
+      produces: [],
+      security: [],
+      tags: ["customer-controller"],
+      deprecated: false,
+    ),
+  });
+
+  ///
+  ///@param Authorization
+  ///@param id
+  Future<chopper.Response<ApiResponseCustomerUserGrantView>>
+  apiCustomersIdUsersPost({
+    String? authorization,
+    required int? id,
+    required CustomerUserCreateRequest? body,
+  }) {
+    generatedMapping.putIfAbsent(
+      ApiResponseCustomerUserGrantView,
+      () => ApiResponseCustomerUserGrantView.fromJsonFactory,
+    );
+
+    return _apiCustomersIdUsersPost(
+      authorization: authorization?.toString(),
+      id: id,
+      body: body,
+    );
+  }
+
+  ///
+  ///@param Authorization
+  ///@param id
+  @POST(path: '/api/customers/{id}/users', optionalBody: true)
+  Future<chopper.Response<ApiResponseCustomerUserGrantView>>
+  _apiCustomersIdUsersPost({
+    @Header('Authorization') String? authorization,
+    @Path('id') required int? id,
+    @Body() required CustomerUserCreateRequest? body,
+    @chopper.Tag()
+    SwaggerMetaData swaggerMetaData = const SwaggerMetaData(
+      description: '',
+      summary: '',
+      operationId: 'createUser',
       consumes: [],
       produces: [],
       security: [],
@@ -1690,7 +1738,55 @@ abstract class Openapi extends ChopperService {
     SwaggerMetaData swaggerMetaData = const SwaggerMetaData(
       description: '',
       summary: '',
-      operationId: 'setUser',
+      operationId: 'updateUser',
+      consumes: [],
+      produces: [],
+      security: [],
+      tags: ["customer-controller"],
+      deprecated: false,
+    ),
+  });
+
+  ///
+  ///@param Authorization
+  ///@param id
+  ///@param userId
+  Future<chopper.Response<ApiResponseCustomerUserGrantView>>
+  apiCustomersIdUsersUserIdRegrantPost({
+    String? authorization,
+    required int? id,
+    required int? userId,
+    required CustomerUserWriteRequest? body,
+  }) {
+    generatedMapping.putIfAbsent(
+      ApiResponseCustomerUserGrantView,
+      () => ApiResponseCustomerUserGrantView.fromJsonFactory,
+    );
+
+    return _apiCustomersIdUsersUserIdRegrantPost(
+      authorization: authorization?.toString(),
+      id: id,
+      userId: userId,
+      body: body,
+    );
+  }
+
+  ///
+  ///@param Authorization
+  ///@param id
+  ///@param userId
+  @POST(path: '/api/customers/{id}/users/{userId}/regrant', optionalBody: true)
+  Future<chopper.Response<ApiResponseCustomerUserGrantView>>
+  _apiCustomersIdUsersUserIdRegrantPost({
+    @Header('Authorization') String? authorization,
+    @Path('id') required int? id,
+    @Path('userId') required int? userId,
+    @Body() required CustomerUserWriteRequest? body,
+    @chopper.Tag()
+    SwaggerMetaData swaggerMetaData = const SwaggerMetaData(
+      description: '',
+      summary: '',
+      operationId: 'regrantUser',
       consumes: [],
       produces: [],
       security: [],
@@ -12891,6 +12987,130 @@ extension $CustomerUpdateRequestExtension on CustomerUpdateRequest {
 }
 
 @JsonSerializable(explicitToJson: true)
+class CustomerUserCreateRequest {
+  const CustomerUserCreateRequest({
+    this.canViewAddress,
+    this.canViewContact,
+    this.canViewMembership,
+    this.canViewNotes,
+    this.revokeAt,
+    required this.userId,
+  });
+
+  factory CustomerUserCreateRequest.fromJson(Map<String, dynamic> json) =>
+      _$CustomerUserCreateRequestFromJson(json);
+
+  static const toJsonFactory = _$CustomerUserCreateRequestToJson;
+  Map<String, dynamic> toJson() => _$CustomerUserCreateRequestToJson(this);
+
+  @JsonKey(name: 'canViewAddress', defaultValue: false)
+  final bool? canViewAddress;
+  @JsonKey(name: 'canViewContact', defaultValue: false)
+  final bool? canViewContact;
+  @JsonKey(name: 'canViewMembership', defaultValue: false)
+  final bool? canViewMembership;
+  @JsonKey(name: 'canViewNotes', defaultValue: false)
+  final bool? canViewNotes;
+  @JsonKey(name: 'revokeAt')
+  final DateTime? revokeAt;
+  @JsonKey(name: 'userId')
+  final int userId;
+  static const fromJsonFactory = _$CustomerUserCreateRequestFromJson;
+
+  @override
+  bool operator ==(Object other) {
+    return identical(this, other) ||
+        (other is CustomerUserCreateRequest &&
+            (identical(other.canViewAddress, canViewAddress) ||
+                const DeepCollectionEquality().equals(
+                  other.canViewAddress,
+                  canViewAddress,
+                )) &&
+            (identical(other.canViewContact, canViewContact) ||
+                const DeepCollectionEquality().equals(
+                  other.canViewContact,
+                  canViewContact,
+                )) &&
+            (identical(other.canViewMembership, canViewMembership) ||
+                const DeepCollectionEquality().equals(
+                  other.canViewMembership,
+                  canViewMembership,
+                )) &&
+            (identical(other.canViewNotes, canViewNotes) ||
+                const DeepCollectionEquality().equals(
+                  other.canViewNotes,
+                  canViewNotes,
+                )) &&
+            (identical(other.revokeAt, revokeAt) ||
+                const DeepCollectionEquality().equals(
+                  other.revokeAt,
+                  revokeAt,
+                )) &&
+            (identical(other.userId, userId) ||
+                const DeepCollectionEquality().equals(other.userId, userId)));
+  }
+
+  @override
+  String toString() => jsonEncode(this);
+
+  @override
+  int get hashCode =>
+      const DeepCollectionEquality().hash(canViewAddress) ^
+      const DeepCollectionEquality().hash(canViewContact) ^
+      const DeepCollectionEquality().hash(canViewMembership) ^
+      const DeepCollectionEquality().hash(canViewNotes) ^
+      const DeepCollectionEquality().hash(revokeAt) ^
+      const DeepCollectionEquality().hash(userId) ^
+      runtimeType.hashCode;
+}
+
+extension $CustomerUserCreateRequestExtension on CustomerUserCreateRequest {
+  CustomerUserCreateRequest copyWith({
+    bool? canViewAddress,
+    bool? canViewContact,
+    bool? canViewMembership,
+    bool? canViewNotes,
+    DateTime? revokeAt,
+    int? userId,
+  }) {
+    return CustomerUserCreateRequest(
+      canViewAddress: canViewAddress ?? this.canViewAddress,
+      canViewContact: canViewContact ?? this.canViewContact,
+      canViewMembership: canViewMembership ?? this.canViewMembership,
+      canViewNotes: canViewNotes ?? this.canViewNotes,
+      revokeAt: revokeAt ?? this.revokeAt,
+      userId: userId ?? this.userId,
+    );
+  }
+
+  CustomerUserCreateRequest copyWithWrapped({
+    Wrapped<bool?>? canViewAddress,
+    Wrapped<bool?>? canViewContact,
+    Wrapped<bool?>? canViewMembership,
+    Wrapped<bool?>? canViewNotes,
+    Wrapped<DateTime?>? revokeAt,
+    Wrapped<int>? userId,
+  }) {
+    return CustomerUserCreateRequest(
+      canViewAddress: (canViewAddress != null
+          ? canViewAddress.value
+          : this.canViewAddress),
+      canViewContact: (canViewContact != null
+          ? canViewContact.value
+          : this.canViewContact),
+      canViewMembership: (canViewMembership != null
+          ? canViewMembership.value
+          : this.canViewMembership),
+      canViewNotes: (canViewNotes != null
+          ? canViewNotes.value
+          : this.canViewNotes),
+      revokeAt: (revokeAt != null ? revokeAt.value : this.revokeAt),
+      userId: (userId != null ? userId.value : this.userId),
+    );
+  }
+}
+
+@JsonSerializable(explicitToJson: true)
 class CustomerUserGrantView {
   const CustomerUserGrantView({
     this.active,
@@ -12899,9 +13119,11 @@ class CustomerUserGrantView {
     this.canViewMembership,
     this.canViewNotes,
     this.createdAt,
+    this.disabledAt,
     this.grantedBy,
     this.id,
     this.name,
+    this.revokeAt,
     this.updatedAt,
     this.userId,
   });
@@ -12924,12 +13146,16 @@ class CustomerUserGrantView {
   final bool? canViewNotes;
   @JsonKey(name: 'createdAt')
   final DateTime? createdAt;
+  @JsonKey(name: 'disabledAt')
+  final DateTime? disabledAt;
   @JsonKey(name: 'grantedBy')
   final int? grantedBy;
   @JsonKey(name: 'id')
   final int? id;
   @JsonKey(name: 'name')
   final String? name;
+  @JsonKey(name: 'revokeAt')
+  final DateTime? revokeAt;
   @JsonKey(name: 'updatedAt')
   final DateTime? updatedAt;
   @JsonKey(name: 'userId')
@@ -12967,6 +13193,11 @@ class CustomerUserGrantView {
                   other.createdAt,
                   createdAt,
                 )) &&
+            (identical(other.disabledAt, disabledAt) ||
+                const DeepCollectionEquality().equals(
+                  other.disabledAt,
+                  disabledAt,
+                )) &&
             (identical(other.grantedBy, grantedBy) ||
                 const DeepCollectionEquality().equals(
                   other.grantedBy,
@@ -12976,6 +13207,11 @@ class CustomerUserGrantView {
                 const DeepCollectionEquality().equals(other.id, id)) &&
             (identical(other.name, name) ||
                 const DeepCollectionEquality().equals(other.name, name)) &&
+            (identical(other.revokeAt, revokeAt) ||
+                const DeepCollectionEquality().equals(
+                  other.revokeAt,
+                  revokeAt,
+                )) &&
             (identical(other.updatedAt, updatedAt) ||
                 const DeepCollectionEquality().equals(
                   other.updatedAt,
@@ -12996,9 +13232,11 @@ class CustomerUserGrantView {
       const DeepCollectionEquality().hash(canViewMembership) ^
       const DeepCollectionEquality().hash(canViewNotes) ^
       const DeepCollectionEquality().hash(createdAt) ^
+      const DeepCollectionEquality().hash(disabledAt) ^
       const DeepCollectionEquality().hash(grantedBy) ^
       const DeepCollectionEquality().hash(id) ^
       const DeepCollectionEquality().hash(name) ^
+      const DeepCollectionEquality().hash(revokeAt) ^
       const DeepCollectionEquality().hash(updatedAt) ^
       const DeepCollectionEquality().hash(userId) ^
       runtimeType.hashCode;
@@ -13012,9 +13250,11 @@ extension $CustomerUserGrantViewExtension on CustomerUserGrantView {
     bool? canViewMembership,
     bool? canViewNotes,
     DateTime? createdAt,
+    DateTime? disabledAt,
     int? grantedBy,
     int? id,
     String? name,
+    DateTime? revokeAt,
     DateTime? updatedAt,
     int? userId,
   }) {
@@ -13025,9 +13265,11 @@ extension $CustomerUserGrantViewExtension on CustomerUserGrantView {
       canViewMembership: canViewMembership ?? this.canViewMembership,
       canViewNotes: canViewNotes ?? this.canViewNotes,
       createdAt: createdAt ?? this.createdAt,
+      disabledAt: disabledAt ?? this.disabledAt,
       grantedBy: grantedBy ?? this.grantedBy,
       id: id ?? this.id,
       name: name ?? this.name,
+      revokeAt: revokeAt ?? this.revokeAt,
       updatedAt: updatedAt ?? this.updatedAt,
       userId: userId ?? this.userId,
     );
@@ -13040,9 +13282,11 @@ extension $CustomerUserGrantViewExtension on CustomerUserGrantView {
     Wrapped<bool?>? canViewMembership,
     Wrapped<bool?>? canViewNotes,
     Wrapped<DateTime?>? createdAt,
+    Wrapped<DateTime?>? disabledAt,
     Wrapped<int?>? grantedBy,
     Wrapped<int?>? id,
     Wrapped<String?>? name,
+    Wrapped<DateTime?>? revokeAt,
     Wrapped<DateTime?>? updatedAt,
     Wrapped<int?>? userId,
   }) {
@@ -13061,9 +13305,11 @@ extension $CustomerUserGrantViewExtension on CustomerUserGrantView {
           ? canViewNotes.value
           : this.canViewNotes),
       createdAt: (createdAt != null ? createdAt.value : this.createdAt),
+      disabledAt: (disabledAt != null ? disabledAt.value : this.disabledAt),
       grantedBy: (grantedBy != null ? grantedBy.value : this.grantedBy),
       id: (id != null ? id.value : this.id),
       name: (name != null ? name.value : this.name),
+      revokeAt: (revokeAt != null ? revokeAt.value : this.revokeAt),
       updatedAt: (updatedAt != null ? updatedAt.value : this.updatedAt),
       userId: (userId != null ? userId.value : this.userId),
     );
@@ -13077,6 +13323,7 @@ class CustomerUserWriteRequest {
     this.canViewContact,
     this.canViewMembership,
     this.canViewNotes,
+    this.revokeAt,
   });
 
   factory CustomerUserWriteRequest.fromJson(Map<String, dynamic> json) =>
@@ -13093,6 +13340,8 @@ class CustomerUserWriteRequest {
   final bool? canViewMembership;
   @JsonKey(name: 'canViewNotes', defaultValue: false)
   final bool? canViewNotes;
+  @JsonKey(name: 'revokeAt')
+  final DateTime? revokeAt;
   static const fromJsonFactory = _$CustomerUserWriteRequestFromJson;
 
   @override
@@ -13118,6 +13367,11 @@ class CustomerUserWriteRequest {
                 const DeepCollectionEquality().equals(
                   other.canViewNotes,
                   canViewNotes,
+                )) &&
+            (identical(other.revokeAt, revokeAt) ||
+                const DeepCollectionEquality().equals(
+                  other.revokeAt,
+                  revokeAt,
                 )));
   }
 
@@ -13130,6 +13384,7 @@ class CustomerUserWriteRequest {
       const DeepCollectionEquality().hash(canViewContact) ^
       const DeepCollectionEquality().hash(canViewMembership) ^
       const DeepCollectionEquality().hash(canViewNotes) ^
+      const DeepCollectionEquality().hash(revokeAt) ^
       runtimeType.hashCode;
 }
 
@@ -13139,12 +13394,14 @@ extension $CustomerUserWriteRequestExtension on CustomerUserWriteRequest {
     bool? canViewContact,
     bool? canViewMembership,
     bool? canViewNotes,
+    DateTime? revokeAt,
   }) {
     return CustomerUserWriteRequest(
       canViewAddress: canViewAddress ?? this.canViewAddress,
       canViewContact: canViewContact ?? this.canViewContact,
       canViewMembership: canViewMembership ?? this.canViewMembership,
       canViewNotes: canViewNotes ?? this.canViewNotes,
+      revokeAt: revokeAt ?? this.revokeAt,
     );
   }
 
@@ -13153,6 +13410,7 @@ extension $CustomerUserWriteRequestExtension on CustomerUserWriteRequest {
     Wrapped<bool?>? canViewContact,
     Wrapped<bool?>? canViewMembership,
     Wrapped<bool?>? canViewNotes,
+    Wrapped<DateTime?>? revokeAt,
   }) {
     return CustomerUserWriteRequest(
       canViewAddress: (canViewAddress != null
@@ -13167,6 +13425,7 @@ extension $CustomerUserWriteRequestExtension on CustomerUserWriteRequest {
       canViewNotes: (canViewNotes != null
           ? canViewNotes.value
           : this.canViewNotes),
+      revokeAt: (revokeAt != null ? revokeAt.value : this.revokeAt),
     );
   }
 }

@@ -1283,6 +1283,7 @@ final class _$Openapi extends Openapi {
     required int? id,
     int? page,
     int? size,
+    bool? includeInactive,
     SwaggerMetaData swaggerMetaData = const SwaggerMetaData(
       description: '',
       summary: '',
@@ -1298,6 +1299,7 @@ final class _$Openapi extends Openapi {
     final Map<String, dynamic> $params = <String, dynamic>{
       'page': page,
       'size': size,
+      'includeInactive': includeInactive,
     };
     final Map<String, String> $headers = {
       if (authorization != null) 'Authorization': authorization,
@@ -1313,6 +1315,41 @@ final class _$Openapi extends Openapi {
     return client.send<
       ApiResponsePageResultCustomerUserGrantView,
       ApiResponsePageResultCustomerUserGrantView
+    >($request);
+  }
+
+  @override
+  Future<Response<ApiResponseCustomerUserGrantView>> _apiCustomersIdUsersPost({
+    String? authorization,
+    required int? id,
+    required CustomerUserCreateRequest? body,
+    SwaggerMetaData swaggerMetaData = const SwaggerMetaData(
+      description: '',
+      summary: '',
+      operationId: 'createUser',
+      consumes: [],
+      produces: [],
+      security: [],
+      tags: ["customer-controller"],
+      deprecated: false,
+    ),
+  }) {
+    final Uri $url = Uri.parse('/api/customers/${id}/users');
+    final Map<String, String> $headers = {
+      if (authorization != null) 'Authorization': authorization,
+    };
+    final $body = body;
+    final Request $request = Request(
+      'POST',
+      $url,
+      client.baseUrl,
+      body: $body,
+      headers: $headers,
+      tag: swaggerMetaData,
+    );
+    return client.send<
+      ApiResponseCustomerUserGrantView,
+      ApiResponseCustomerUserGrantView
     >($request);
   }
 
@@ -1356,7 +1393,7 @@ final class _$Openapi extends Openapi {
     SwaggerMetaData swaggerMetaData = const SwaggerMetaData(
       description: '',
       summary: '',
-      operationId: 'setUser',
+      operationId: 'updateUser',
       consumes: [],
       produces: [],
       security: [],
@@ -1371,6 +1408,43 @@ final class _$Openapi extends Openapi {
     final $body = body;
     final Request $request = Request(
       'PUT',
+      $url,
+      client.baseUrl,
+      body: $body,
+      headers: $headers,
+      tag: swaggerMetaData,
+    );
+    return client.send<
+      ApiResponseCustomerUserGrantView,
+      ApiResponseCustomerUserGrantView
+    >($request);
+  }
+
+  @override
+  Future<Response<ApiResponseCustomerUserGrantView>>
+  _apiCustomersIdUsersUserIdRegrantPost({
+    String? authorization,
+    required int? id,
+    required int? userId,
+    required CustomerUserWriteRequest? body,
+    SwaggerMetaData swaggerMetaData = const SwaggerMetaData(
+      description: '',
+      summary: '',
+      operationId: 'regrantUser',
+      consumes: [],
+      produces: [],
+      security: [],
+      tags: ["customer-controller"],
+      deprecated: false,
+    ),
+  }) {
+    final Uri $url = Uri.parse('/api/customers/${id}/users/${userId}/regrant');
+    final Map<String, String> $headers = {
+      if (authorization != null) 'Authorization': authorization,
+    };
+    final $body = body;
+    final Request $request = Request(
+      'POST',
       $url,
       client.baseUrl,
       body: $body,

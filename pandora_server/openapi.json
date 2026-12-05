@@ -1677,6 +1677,39 @@
         },
         "type": "object"
       },
+      "CustomerUserCreateRequest": {
+        "properties": {
+          "canViewAddress": {
+            "default": false,
+            "type": "boolean"
+          },
+          "canViewContact": {
+            "default": false,
+            "type": "boolean"
+          },
+          "canViewMembership": {
+            "default": false,
+            "type": "boolean"
+          },
+          "canViewNotes": {
+            "default": false,
+            "type": "boolean"
+          },
+          "revokeAt": {
+            "description": "收回时间；缺省或显式 null 表示长期有效",
+            "format": "date-time",
+            "type": "string"
+          },
+          "userId": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "userId"
+        ],
+        "type": "object"
+      },
       "CustomerUserGrantView": {
         "properties": {
           "active": {
@@ -1698,6 +1731,10 @@
             "format": "date-time",
             "type": "string"
           },
+          "disabledAt": {
+            "format": "date-time",
+            "type": "string"
+          },
           "grantedBy": {
             "format": "int64",
             "type": "integer"
@@ -1707,6 +1744,10 @@
             "type": "integer"
           },
           "name": {
+            "type": "string"
+          },
+          "revokeAt": {
+            "format": "date-time",
             "type": "string"
           },
           "updatedAt": {
@@ -1737,6 +1778,11 @@
           "canViewNotes": {
             "default": false,
             "type": "boolean"
+          },
+          "revokeAt": {
+            "description": "收回时间；缺省保持原值，显式 null 清空为长期有效",
+            "format": "date-time",
+            "type": "string"
           }
         },
         "type": "object"
@@ -5868,6 +5914,15 @@
               "format": "int32",
               "type": "integer"
             }
+          },
+          {
+            "in": "query",
+            "name": "includeInactive",
+            "required": false,
+            "schema": {
+              "default": false,
+              "type": "boolean"
+            }
           }
         ],
         "responses": {
@@ -5876,6 +5931,53 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ApiResponsePageResultCustomerUserGrantView"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "tags": [
+          "customer-controller"
+        ]
+      },
+      "post": {
+        "operationId": "createUser",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Authorization",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CustomerUserCreateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseCustomerUserGrantView"
                 }
               }
             },
@@ -5935,7 +6037,65 @@
         ]
       },
       "put": {
-        "operationId": "setUser",
+        "operationId": "updateUser",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Authorization",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "path",
+            "name": "userId",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CustomerUserWriteRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseCustomerUserGrantView"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "tags": [
+          "customer-controller"
+        ]
+      }
+    },
+    "/api/customers/{id}/users/{userId}/regrant": {
+      "post": {
+        "operationId": "regrantUser",
         "parameters": [
           {
             "in": "header",
