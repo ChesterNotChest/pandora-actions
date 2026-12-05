@@ -148,6 +148,41 @@ Future<void> _selectYear(WidgetTester tester, int year) async {
 }
 
 void main() {
+  testWidgets('最早日期和时分禁选并按创建时刻向上取整', (tester) async {
+    DateTime? result;
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.light(),
+        home: Builder(
+          builder: (context) => TextButton(
+            onPressed: () async {
+              result = await showPaperDateTimePicker(
+                context: context,
+                initialDateTime: DateTime(2027, 1, 15, 10, 24),
+                minimumDateTime: DateTime(2027, 1, 15, 10, 23, 12),
+              );
+            },
+            child: const Text('打开'),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('打开'));
+    await tester.pumpAndSettle();
+    final day = tester.widget<InkResponse>(
+      find.byKey(const Key('paper-date-time-picker-day-2027-01-14')),
+    );
+    expect(day.onTap, isNull);
+    await tester.drag(find.byKey(_hourWheelKey), const Offset(0, 300));
+    await tester.pumpAndSettle();
+    await tester.drag(find.byKey(_minuteWheelKey), const Offset(0, 300));
+    await tester.pumpAndSettle();
+    expect(find.text('10:24'), findsOneWidget);
+    await tester.tap(find.byKey(_confirmKey));
+    await tester.pumpAndSettle();
+    expect(result, DateTime(2027, 1, 15, 10, 24));
+  });
+
   testWidgets(
     'paperDateTimeField_opensOneDialogWithSummaryCalendarAndTwoCompactWheels',
     (WidgetTester tester) async {

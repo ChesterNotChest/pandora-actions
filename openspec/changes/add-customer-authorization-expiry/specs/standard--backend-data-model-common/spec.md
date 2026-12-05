@@ -4,7 +4,7 @@
 
 ### Requirement: 实体与关系只做逻辑删除并保留历史
 
-业务实体与关系 SHALL 只逻辑删除，MUST NOT 物理删除；物理删除仅限两类窄例外：customer_membership 当前关系按客户+会员直接删除；customer_user 仅在 revoke_at 非空且 now >= revoke_at 时由自动到期清理按行删除。手工撤销及任何非到期 customer_user 路径 MUST NOT 物理删除；customer_task、task_user 或其它实体 MUST NOT 物理删除。旧 user_department/user_team 按既有一次性退役例外；任务逻辑删除等同完成且保留负责人、关联和顺序；评论禁删；数据访问层不得提供其它通用、批量或全表物理删除。
+业务实体与关系 SHALL 只逻辑删除，MUST NOT 物理删除；物理删除仅限两类窄例外：customer_membership 当前关系按客户+会员直接删除；customer_user 人工收回时按客户+用户组合物理删除，定时收回到期后按条件删除（包括再次创建前清除同组合到期旧行）。此例外只结束授权关系；customer_task、task_user 或其它实体 MUST NOT 物理删除。旧 user_department/user_team 按既有一次性退役例外；任务逻辑删除等同完成且保留负责人、关联和顺序；评论禁删；数据访问层不得提供其它通用、批量或全表物理删除。
 
 #### Scenario: 删除即标记
 
@@ -14,7 +14,7 @@
 #### Scenario: 数据访问层仅保留窄删除
 
 - **WHEN** 检查数据访问层暴露的接口
-- **THEN** 不存在针对业务实体表或 `task_user` 的通用物理删除方法；显式移除也只置失效；客户当前会员关系只按客户+会员组合物理删除；customer_user 只提供带 `revoke_at IS NOT NULL AND revoke_at <= now` 条件的到期删除，不提供按主键、按组合或批量的通用删除
+- **THEN** 不存在针对业务实体表或 `task_user` 的通用物理删除方法；显式移除也只置失效；客户当前会员关系只按客户+会员组合物理删除；customer_user 只提供按客户+用户组合的人工收回窄删除及带 `revoke_at IS NOT NULL AND revoke_at <= now` 条件的到期删除，不提供其它通用或批量删除
 
 #### Scenario: 显式手动关系行物理移除
 
@@ -28,18 +28,18 @@
 
 #### Scenario: 自动失效不是物理删除
 
-- **WHEN** 离职、团队停用、部门归档、组织移动或客户授权人工撤销触发行失效
-- **THEN** 任务关联、通知收件关系与历史行按各自合同保留；任务负责人顺延也不新增/删除普通任务关联；部门归档仅清空本部门任务的 `display_order`，保留关系行/`disabled`；客户授权人工撤销只写 `disabled_at`
+- **WHEN** 离职、团队停用、部门归档或组织移动触发行失效
+- **THEN** 任务关联、通知收件关系与历史行按各自合同保留；任务负责人顺延也不新增/删除普通任务关联；部门归档仅清空本部门任务的 `display_order`，保留关系行/`disabled`；客户授权收回按独立的物理删除例外执行
 
 #### Scenario: 客户授权自动到期物理删除
 
-- **WHEN** customer_user 的 revoke_at 非空且 now >= revoke_at，且该行此前可能已被人工撤销
-- **THEN** 自动到期清理按行物理删除该 customer_user；不因 `disabled_at` 非空跳过，不删除客户、任务关联、通知或其它实体
+- **WHEN** customer_user 的 revoke_at 非空且 now >= revoke_at
+- **THEN** 自动到期清理按行物理删除该 customer_user；不删除客户、任务关联、通知或其它实体
 
-#### Scenario: 客户授权非到期路径仍保留
+#### Scenario: 客户授权人工收回物理删除
 
-- **WHEN** 人工撤销 customer_user、读取到期关系或执行任何非自动到期清理的授权写操作
-- **THEN** 不物理删除该关系；人工撤销只写 `disabled_at`，读取不写库，唯一组合和行事实保持到自动到期清理
+- **WHEN** 创始人收回某客户对某人的授权
+- **THEN** 该customer_user关系物理不存在，不保留disabled_at；重复操作幂等，客户与其它关系不变；查询不写库，不触发物理清理
 
 #### Scenario: 旧归属表退役是模型退役例外
 

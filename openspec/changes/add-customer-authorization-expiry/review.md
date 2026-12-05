@@ -75,3 +75,48 @@ VERDICT: APPROVE
 - `CustomerUserWriteSerializationTest`、`CustomerUserRevokeAtMysqlTest`、`CustomerUserRevokeAtHttpTest`、`CustomerUserExpiryCleanupMysqlTest`、`CustomerUserRevokeAtConcurrencyMysqlTest`、`CustomerUserQueryCountTest`、`CustomerTaskMysqlTest`、`TaskCreateCustomerTransactionMysqlTest`：39 项通过，0 失败、0 错误、0 跳过。
 - APP `customer_user_access_test.dart`、`customer_api_repository_test.dart`：现有 11 项通过。新计划的到期 picker、三态维护与新接口请求体用例尚未实现，需随上述修正补齐。
 - 本轮仅追加本文件的实现审查记录；上方 VERDICT 保持为原计划审查结论。
+
+## ?????????????
+
+本轮结论：**Request changes，请继续在 `add-customer-authorization-expiry` 上完成剩余工作。**
+
+本次一并同步用户新确认的收回规则和已完成的前端接入。人工收回与定时收回统一结束授权关系：人工立即物理删除；定时到期即时失权，由后台物理删除；名单只展示当前有效关系。此前要求的保留撤销行、三态维护名单及独立重授，由本次修订正式替换，请以同分支 `openspec/changes/add-customer-authorization-expiry/` 的最新规格和 design D-C1～D-C5 为准。这些决定与本轮审查同时交付。
+
+已接好的部分：客户授权表单已复用 `showPaperDateTimePicker`，日期和时分在同一弹窗确认；原有日期框及两个时分下拉已删除。共用组件增加可选 `minimumDateTime`，非法日期置灰禁点，非法时分置灰且不能滚动选择；创建时刻向上取整分钟，取消保持原值，只改小时保留原日期。请直接沿用这次代码，不重复实现选择器。tasks 3.1、3.2 已完成；其余任务按实际完成情况继续勾选。
+
+前一轮新增 POST／生成客户端接线、单次 now、批量姓名投影及 V63 版本避让的修正已经进入当前分支；请保留成果。本轮剩余意见如下：
+
+### [P1] 人工收回仍保留关系，需要落实统一物理删除
+
+当前 `CustomerUserService.remove` 仍在 `relation.isActiveAt(now)` 为 false 时直接返回，否则调用 `relation.disable(now)`；`CustomerUser`、仓储谓词和 V63 SQL 仍保留 `disabled_at`。因此人工收回后关系仍在，已到期待清理行也无法通过人工收回删除。
+
+按 `specs/backend--customer-user/spec.md` 的「显式授权与四项查看范围／人工收回立即删除」及「自动到期清理的窄删除」、`specs/standard--backend-data-model-common/spec.md`、design D-C1～D-C3 和 tasks 1.1、1.3、1.4 实施：DELETE 按客户＋人员组合删除现存关系，包含已到期待清理行；缺失幂等成功，重复删除不新增成功审计，审计失败与删除同事务回滚。移除 disabled_at、disable/regrant 旧状态能力及审计快照残留。后台仍按关系 id 与到期条件窄删除，不能误删再次新建的关系，也不能删除客户、会员、任务关联或通知。不增加旧库兼容、历史表或备份。
+
+### [P1] 创建和编辑仍允许旧状态语义，需保证到期旧行不阻挡再次授权
+
+当前 `CustomerUserService.create` 遇到任意现存行都返回冲突；`update` 锁到行后直接修改，没有先拒绝已到期关系。到期但未清理时，新建仍失败，旧编辑清空期限却能恢复已收回授权。
+
+按 `specs/backend--customer-user/spec.md` 的「创建、编辑与收回分离」三个 Scenario，design D-C2、D-C3 和 tasks 1.3、1.4 实施：有效同组合 POST 返回409；已到期旧行在锁后同事务删除再新建，生成新 id、createdAt 和 grantedBy，失败整单回滚。PUT 仅编辑有效现存行，缺失／已到期返回404，不能插入或恢复。保持创建省略／NULL为长期有效、编辑省略保持／显式NULL清空／非空设置的请求体语义。人工收回、后台清理、迟到编辑及再次创建之间按规格处理竞争。
+
+### [P2] 有效读取及生成契约仍暴露旧状态能力，需一起清理
+
+当前 `CustomerController` 仍提供 `/regrant` 和 `includeInactive`；实体、DTO、OpenAPI、Dart模型及仓储仍包含 disabledAt、派生 active 或人工撤销判断。
+
+按 `specs/backend--customer-user/spec.md` 的「共用有效授权谓词」及其三个 Scenario，design D-C1、D-C2、D-C5 和 tasks 1.2、2.1 实施：统一以关系存在且 `revoke_at IS NULL OR now < revoke_at` 判断有效。客户目录／搜索／详情、任务客户候选／绑定／创建、会员读取和授权名单都应用同一规则，count、分页和姓名批量投影共用入口一次 now，查询不写库。仅创始人可维护并查看按客户限定的授权名单，普通员工和管理员不得借名单接口列举他人授权。移除重授端点、includeInactive、disabledAt 和 active 等旧字段；从真实后端重新导出 OpenAPI 并生成客户端，保留 CustomerUserWritePatch 三态，不添加 raw HTTP 旁路。
+
+### [P2] 授权名单和错误交互仍是三态／重授，需要接完有效名单流程
+
+当前 `customer_user_access_section.dart` 仍请求 `includeInactive: true`，渲染人工撤销／到期待清理分组并支持 `_AccessMode.regrant`；400、404、409均保留原编辑表单。
+
+按 `specs/frontend--field-customer-detail/spec.md` 的「授权维护显示收回时刻并只展示有效关系」全部 Scenario、design D-C4 和 tasks 2.2、2.3 实施：只保留有效名单与新增／编辑／收回，按钮文案统一“收回”；人工收回后刷新消失，到期刷新也消失，再次授权调用创建。404关闭失效编辑、刷新并提示“授权已收回，请重新添加”；409刷新并提示“已有授权，请编辑现有记录”；400保留草稿展示错误。本人失权继续走 handleFailure 清草稿和关闭可操作内容。直接保留本轮接好的紧凑时间字段、清空图标和共用选择器。
+
+### [P2] 测试仍把旧合同作为成功，需要替换断言并完成场景映射
+
+当前 widget 测试仍断言“三态分组显示状态与时间”“撤销行走独立重授”，后端也保留人工撤销行／重授相关用例。这些断言应随本次合同替换。
+
+按 tasks 4.1～4.3 和最新版 test-plan.md 逐 Scenario 落实实际业务测试：人工删除及重复删除、审计回滚、到期即时失权与后台删除、到期未清理同组合再次新建、迟到PUT返回404、并发不误删新关系、有效名单与受控姓名投影、全部资源读取入口的一致性、三态请求体、404／409／400交互。保留本轮新增的共用选择器与原日期保留测试，并补齐仍缺的跨小时／跨日分钟下界和新名单行为。删除本轮已明确、不再需要决策的 QUESTIONS 条目并同步原有计数，保留其余问题的原格式。更新任务勾选、test-plan 的实际测试定位和 review.md，完成实际测试后再申请复审；不增加针对规格本身的检查器。
+
+本轮实际验证：主工作区运行 `flutter test --no-pub --concurrency=1 test/core/ui/paper_date_time_field_test.dart test/field/customers/customer_user_access_test.dart`，22项通过。该次运行包含仍待替换的旧状态测试；已完成的选择器交互测试与剩余收回流程工作如上分别列明。后端未在本轮重跑，待上述实现修正后按现有计划执行。
+
+
+VERDICT: REVISE

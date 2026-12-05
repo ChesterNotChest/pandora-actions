@@ -166,7 +166,10 @@ class _Repository implements CustomerRepository {
   @override
   Future<void> removeCustomerUser(int customerId, int userId) async {
     calls.add('remove');
-    users = [for (final user in users) if (user.userId != userId) user];
+    users = [
+      for (final user in users)
+        if (user.userId != userId) user,
+    ];
   }
 
   @override
@@ -184,16 +187,12 @@ Future<CustomerDetailController> _open(
   );
   addTearDown(customer.dispose);
   await customer.open(4, isFounder: true);
-  Widget section() => CustomerUserAccessSection(
-    customer: customer,
-    directory: _People(),
-  );
+  Widget section() =>
+      CustomerUserAccessSection(customer: customer, directory: _People());
   await tester.pumpWidget(
     MaterialApp(
       home: Scaffold(
-        body: scrollable
-            ? ListView(children: [section()])
-            : section(),
+        body: scrollable ? ListView(children: [section()]) : section(),
       ),
     ),
   );
@@ -284,32 +283,27 @@ void main() {
 
   testWidgets('编辑有效行走更新：未动收回时间缺键保持', (tester) async {
     final repository = _Repository()
-      ..users = [
-        _user(userId: 8, revokeAt: DateTime(2027, 1, 1, 8, 0)),
-      ];
+      ..users = [_user(userId: 8, revokeAt: DateTime(2027, 1, 1, 8, 0))];
     await _open(tester, repository);
     await tester.tap(find.text('授权测试员工'));
     await tester.pumpAndSettle();
     expect(find.text('编辑授权'), findsOneWidget);
-    expect(find.text('收回时间：2027-01-01 08:00'), findsOneWidget);
+    expect(find.text('2027.01.01 08:00'), findsOneWidget);
     await tester.tap(find.text('保存'));
     await tester.pumpAndSettle();
     expect(repository.calls, ['update'], reason: '已有行编辑只走更新，不重复创建');
-    expect(repository.lastKeepRevokeAt, isTrue,
-        reason: '未触碰收回时间 = 缺键保持');
+    expect(repository.lastKeepRevokeAt, isTrue, reason: '未触碰收回时间 = 缺键保持');
   });
 
   testWidgets('清空收回时间发送显式 null 且长期有效', (tester) async {
     final repository = _Repository()
-      ..users = [
-        _user(userId: 8, revokeAt: DateTime(2027, 1, 1, 8, 0)),
-      ];
+      ..users = [_user(userId: 8, revokeAt: DateTime(2027, 1, 1, 8, 0))];
     await _open(tester, repository);
     await tester.tap(find.text('授权测试员工'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('清空收回时间（长期有效）'));
+    await tester.tap(find.byTooltip('长期有效'));
     await tester.pumpAndSettle();
-    expect(find.text('收回时间：长期有效'), findsOneWidget);
+    expect(find.text('长期有效'), findsOneWidget);
     await tester.tap(find.text('保存'));
     await tester.pumpAndSettle();
     expect(repository.calls, ['update']);
@@ -333,7 +327,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('重授授权'), findsOneWidget);
     expect(find.textContaining('已人工撤销'), findsOneWidget);
-    await tester.tap(find.text('清空收回时间（长期有效）'));
+    await tester.tap(find.byTooltip('长期有效'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('保存'));
     await tester.pumpAndSettle();
@@ -369,63 +363,46 @@ void main() {
     expect(find.text('收回时间无效'), findsOneWidget);
   });
 
-  testWidgets('picker 按 created_at 取整限制可选分钟并提示立即收回', (tester) async {
-    final now = DateTime.now();
-    final createdAt = now.subtract(const Duration(days: 2));
-    final rounded = earliestRevokeMinute(createdAt);
+  testWidgets('共用选择器完整初始化日期时分且取消保持原值', (tester) async {
+    final original = DateTime(2027, 1, 15, 18, 30);
     final repository = _Repository()
-      ..users = [_user(userId: 8, createdAt: createdAt)];
+      ..users = [_user(userId: 8, revokeAt: original)];
     await _open(tester, repository);
     await tester.tap(find.text('授权测试员工'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('设置收回时间'));
+    await tester.tap(find.byKey(const Key('customer-user-revoke-at')));
     await tester.pumpAndSettle();
-
-    // 选择 created_at 当天：最早可选分钟已按秒/毫秒向上取整。
-    final dayCell = find.ancestor(
-      of: find.text(createdAt.day.toString()),
-      matching: find.byWidgetPredicate(
-        (widget) => widget is InkResponse && widget.onTap != null,
-      ),
-    ).last;
-    await tester.tap(dayCell);
+    expect(find.text('2027年1月'), findsOneWidget);
+    expect(find.text('18:30'), findsOneWidget);
+    await tester.drag(
+      find.byKey(const Key('paper-date-time-picker-hour')),
+      const Offset(0, -90),
+    );
     await tester.pumpAndSettle();
-    await tester.tap(find.text('OK'));
+    await tester.tap(find.byKey(const Key('paper-date-time-picker-cancel')));
     await tester.pumpAndSettle();
-
-    expect(find.text('收回时间：${formatMinute(rounded)}'), findsOneWidget);
-    expect(find.text('保存后立即收回'), findsOneWidget,
-        reason: '同日合法过去时刻提示保存后立即收回');
-
-    // 创建当天早于 earliest 的分钟不可选：小时无 09，分钟无 23。
-    final hourLabel = rounded.hour.toString().padLeft(2, '0');
-    final minuteLabel = rounded.minute.toString().padLeft(2, '0');
-    final earlierHour = (rounded.hour - 1).toString().padLeft(2, '0');
-    final earlierMinute = (rounded.minute - 1).toString().padLeft(2, '0');
-    await tester.tap(find.byType(DropdownButton<int>).first);
+    expect(find.text('2027.01.15 18:30'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('customer-user-revoke-at')));
     await tester.pumpAndSettle();
-    expect(find.text(earlierHour), findsNothing,
-        reason: '创建当天早于最早分钟的小时不可选');
-    await tester.tap(find.text(hourLabel).last);
+    await tester.drag(
+      find.byKey(const Key('paper-date-time-picker-hour')),
+      const Offset(0, -90),
+    );
     await tester.pumpAndSettle();
-    await tester.tap(find.byType(DropdownButton<int>).last);
+    await tester.tap(find.byKey(const Key('paper-date-time-picker-confirm')));
     await tester.pumpAndSettle();
-    expect(find.text(earlierMinute), findsNothing,
-        reason: '创建当天早于最早可选分钟的分钟不可选');
-    await tester.tap(find.text(minuteLabel).last);
-    await tester.pumpAndSettle();
-
     await tester.tap(find.text('保存'));
     await tester.pumpAndSettle();
-    expect(repository.calls, ['update']);
-    expect(repository.lastKeepRevokeAt, isFalse);
-    final submitted = repository.lastRevokeAt!.toLocal();
-    expect(submitted, rounded, reason: '提交精确值不早于 created_at 取整分钟');
+    final value = repository.lastRevokeAt!.toLocal();
+    expect(
+      (value.year, value.month, value.day, value.minute),
+      (2027, 1, 15, 30),
+    );
+    expect(value.hour, isNot(18));
   });
 
   testWidgets('名单显示真实姓名与未知人员', (tester) async {
-    final repository = _Repository()
-      ..users = [_user(userId: 8, name: null)];
+    final repository = _Repository()..users = [_user(userId: 8, name: null)];
     await _open(tester, repository);
     expect(find.text('未知人员'), findsOneWidget);
     expect(find.textContaining('ID 8'), findsOneWidget);

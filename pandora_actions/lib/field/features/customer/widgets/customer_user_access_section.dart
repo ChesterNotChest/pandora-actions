@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import '../../../../core/ui/paper_date_time_field.dart';
 import '../../../../core/people_lookup/people_lookup_page.dart';
 import '../../../../core/people_lookup/people_lookup_repository.dart';
 import '../customer_detail_controller.dart';
@@ -172,9 +173,7 @@ class _CustomerUserAccessSectionState extends State<CustomerUserAccessSection> {
             TextButton(
               onPressed: _users.busy ? null : _users.loadNext,
               child: Text(
-                _users.error != null
-                    ? '重试读取授权'
-                    : '加载更多（共 ${_users.total} 人）',
+                _users.error != null ? '重试读取授权' : '加载更多（共 ${_users.total} 人）',
               ),
             ),
         ],
@@ -185,9 +184,10 @@ class _CustomerUserAccessSectionState extends State<CustomerUserAccessSection> {
   Widget _tile(CustomerUser user) {
     final state = customerUserStateOf(user);
     final subtitle = switch (state) {
-      CustomerUserState.active => user.revokeAt == null
-          ? '长期有效 · 创建 ${formatMinute(user.createdAt.toLocal())}'
-          : '收回 ${formatMinute(user.revokeAt!.toLocal())} · 创建 ${formatMinute(user.createdAt.toLocal())}',
+      CustomerUserState.active =>
+        user.revokeAt == null
+            ? '长期有效 · 创建 ${formatMinute(user.createdAt.toLocal())}'
+            : '收回 ${formatMinute(user.revokeAt!.toLocal())} · 创建 ${formatMinute(user.createdAt.toLocal())}',
       CustomerUserState.revoked =>
         '已撤销 ${formatMinute(user.disabledAt!.toLocal())} · 收回 ${user.revokeAt == null ? '长期有效' : formatMinute(user.revokeAt!.toLocal())}',
       CustomerUserState.expired =>
@@ -222,9 +222,8 @@ class _GroupHeader extends StatelessWidget {
     padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
     child: Text(
       label,
-      style: Theme.of(context).textTheme.labelMedium?.copyWith(
-        color: Theme.of(context).colorScheme.primary,
-      ),
+      style: Theme.of(context).textTheme.labelMedium
+          ?.copyWith(color: Theme.of(context).colorScheme.primary),
     ),
   );
 }
@@ -258,9 +257,6 @@ class _AccessDialogState extends State<_AccessDialog> {
   static const _labels = ['联系方式', '地址', '备注', '会员权益'];
   DateTime? _revokeAt;
   bool _revokeTouched = false;
-  int _revokeHour = 0;
-  int _revokeMinute = 0;
-  DateTime? _revokeDate;
   bool _saving = false;
   String? _failedMessage;
 
@@ -274,34 +270,25 @@ class _AccessDialogState extends State<_AccessDialog> {
   void initState() {
     super.initState();
     _revokeAt = widget.user.revokeAt?.toLocal();
-    final earliest = earliestRevokeMinute(_createdAt);
-    _revokeHour = earliest.hour;
-    _revokeMinute = earliest.minute;
   }
 
-  /// 收回时间不得早于创建时刻：秒或毫秒非零时向上取整到下一分钟，
-  /// 恰好整分钟取该分钟。
-  bool _selectDay(DateTime day) {
-    final earliest = earliestRevokeMinute(_createdAt);
-    final sameDay = _isSameDay(day, earliest);
-    final hour = sameDay ? earliest.hour : 0;
-    final minute = sameDay ? earliest.minute : 0;
+  Future<void> _pickRevokeAt() async {
+    final picked = await showPaperDateTimePicker(
+      context: context,
+      initialDateTime: _revokeAt ?? DateTime.now(),
+      helpText: '收回时刻',
+      minimumDateTime: _createdAt,
+    );
+    if (!mounted || _saving || picked == null) return;
+    if (_revokeAt != null &&
+        picked.year == _revokeAt!.year &&
+        picked.month == _revokeAt!.month &&
+        picked.day == _revokeAt!.day &&
+        picked.hour == _revokeAt!.hour &&
+        picked.minute == _revokeAt!.minute)
+      return;
     setState(() {
-      _revokeDate = day;
-      _revokeHour = hour;
-      _revokeMinute = minute;
-      _revokeAt = DateTime(day.year, day.month, day.day, hour, minute);
-      _revokeTouched = true;
-    });
-    return true;
-  }
-
-  void _selectTime(int hour, int minute) {
-    final day = _revokeDate ?? _createdAt;
-    setState(() {
-      _revokeHour = hour;
-      _revokeMinute = minute;
-      _revokeAt = DateTime(day.year, day.month, day.day, hour, minute);
+      _revokeAt = picked;
       _revokeTouched = true;
     });
   }
@@ -312,13 +299,6 @@ class _AccessDialogState extends State<_AccessDialog> {
       _revokeTouched = true;
     });
   }
-
-  bool _isSameDay(DateTime a, DateTime b) =>
-      a.year == b.year && a.month == b.month && a.day == b.day;
-
-  /// 时刻选择面板：创建当天的合法分钟从 earliest 开始，禁止更早分钟。
-  bool get _pickingSameDayAsCreation =>
-      _revokeDate != null && _isSameDay(_revokeDate!, earliestRevokeMinute(_createdAt));
 
   bool get _expiresImmediately {
     if (!_revokeTouched || _revokeAt == null) return false;
@@ -385,8 +365,7 @@ class _AccessDialogState extends State<_AccessDialog> {
       }
       setState(() {
         _saving = false;
-        _failedMessage =
-            revokeWriteFailureMessage(failure) ?? '授权保存失败，请重试';
+        _failedMessage = revokeWriteFailureMessage(failure) ?? '授权保存失败，请重试';
       });
     }
   }
@@ -395,13 +374,11 @@ class _AccessDialogState extends State<_AccessDialog> {
   Widget build(BuildContext context) => ListenableBuilder(
     listenable: widget.customer,
     builder: (context, _) => AlertDialog(
-      title: Text(
-        switch (widget.mode) {
-          _AccessMode.create => '新增授权',
-          _AccessMode.update => '编辑授权',
-          _AccessMode.regrant => '重授授权',
-        },
-      ),
+      title: Text(switch (widget.mode) {
+        _AccessMode.create => '新增授权',
+        _AccessMode.update => '编辑授权',
+        _AccessMode.regrant => '重授授权',
+      }),
       scrollable: true,
       content: !_eligible
           ? const Text('客户授权维护权限已失效')
@@ -421,102 +398,59 @@ class _AccessDialogState extends State<_AccessDialog> {
                   ),
                 for (var index = 0; index < _labels.length; index++)
                   SwitchListTile(
+                    dense: true,
+                    contentPadding: EdgeInsets.zero,
+                    visualDensity: VisualDensity.compact,
                     title: Text(_labels[index]),
                     value: _enabled[index],
                     onChanged: _saving
                         ? null
                         : (value) => setState(() => _enabled[index] = value),
                   ),
-                Text(
-                  _revokeAt == null
-                      ? '收回时间：长期有效'
-                      : '收回时间：${formatMinute(_revokeAt!)}',
-                ),
-                Wrap(
-                  spacing: 8,
+                const SizedBox(height: 12),
+                Row(
                   children: [
-                    TextButton(
-                      onPressed: _saving
-                          ? null
-                          : () async {
-                              final day = await showDatePicker(
-                                context: context,
-                                initialDate: _revokeDate ?? _createdAt,
-                                firstDate: DateTime(
-                                  _createdAt.year,
-                                  _createdAt.month,
-                                  _createdAt.day,
-                                ),
-                                lastDate: DateTime(
-                                  _createdAt.year + 10,
-                                  _createdAt.month,
-                                  _createdAt.day,
-                                ),
-                              );
-                              if (day != null) _selectDay(day);
-                            },
-                      child: const Text('设置收回时间'),
-                    ),
+                    const Expanded(child: Text('收回时刻')),
                     if (_revokeAt != null)
-                      TextButton(
+                      IconButton(
+                        tooltip: '长期有效',
+                        visualDensity: VisualDensity.compact,
                         onPressed: _saving ? null : _clearRevokeAt,
-                        child: const Text('清空收回时间（长期有效）'),
+                        icon: const Icon(Icons.clear_rounded, size: 20),
                       ),
                   ],
                 ),
-                if (_revokeAt != null) ...[
-                  Row(
-                    children: [
-                      const Text('时刻'),
-                      const SizedBox(width: 8),
-                      DropdownButton<int>(
-                        value: _revokeHour,
-                        items: [
-                          for (var hour = 0; hour < 24; hour++)
-                            if (!_pickingSameDayAsCreation ||
-                                hour >= earliestRevokeMinute(_createdAt).hour)
-                              DropdownMenuItem(
-                                value: hour,
-                                child: Text(hour.toString().padLeft(2, '0')),
-                              ),
-                        ],
-                        onChanged: _saving
-                            ? null
-                            : (hour) => _selectTime(hour!, _revokeMinute),
+                InkWell(
+                  key: const Key('customer-user-revoke-at'),
+                  onTap: _saving ? null : _pickRevokeAt,
+                  child: InputDecorator(
+                    decoration: const InputDecoration(
+                      isDense: true,
+                      contentPadding: EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 12,
                       ),
-                      const Text(' : '),
-                      DropdownButton<int>(
-                        value: _revokeMinute,
-                        items: [
-                          for (var minute = 0; minute < 60; minute++)
-                            if (!_pickingSameDayAsCreation ||
-                                _revokeHour >
-                                    earliestRevokeMinute(_createdAt).hour ||
-                                minute >=
-                                    earliestRevokeMinute(_createdAt).minute)
-                              DropdownMenuItem(
-                                value: minute,
-                                child: Text(
-                                  minute.toString().padLeft(2, '0'),
-                                ),
-                              ),
-                        ],
-                        onChanged: _saving
-                            ? null
-                            : (minute) => _selectTime(_revokeHour, minute!),
-                      ),
-                    ],
+                      suffixIcon: Icon(Icons.calendar_month_outlined, size: 20),
+                    ),
+                    child: Text(
+                      _revokeAt == null
+                          ? '长期有效'
+                          : formatMinute(_revokeAt!).replaceAll('-', '.'),
+                    ),
                   ),
-                  if (_expiresImmediately)
-                    const Text('保存后立即收回', style: TextStyle(color: Colors.red)),
-                ],
+                ),
+                if (_expiresImmediately)
+                  const Text('保存后立即收回', style: TextStyle(color: Colors.red)),
                 if (!_revokeAtValid)
                   const Text(
                     '收回时间无效（不得早于创建时刻）',
                     style: TextStyle(color: Colors.red),
                   ),
                 if (_failedMessage != null)
-                  Text(_failedMessage!, style: const TextStyle(color: Colors.red)),
+                  Text(
+                    _failedMessage!,
+                    style: const TextStyle(color: Colors.red),
+                  ),
               ],
             ),
       actions: [
