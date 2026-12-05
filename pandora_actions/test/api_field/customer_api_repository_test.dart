@@ -33,6 +33,21 @@ Map<String, Object> _benefit() => {
   'updatedAt': '2026-01-01T00:00:00.123Z',
 };
 
+Map<String, Object?> _grant() => {
+  'id': 1,
+  'userId': 42,
+  'name': '授权员工',
+  'canViewContact': false,
+  'canViewAddress': false,
+  'canViewNotes': false,
+  'canViewMembership': true,
+  'grantedBy': 1,
+  'active': true,
+  'createdAt': '2026-01-01T00:00:00.123Z',
+  'revokeAt': null,
+  'disabledAt': null,
+};
+
 void main() {
   test(
     'production data source preserves projection presence and PATCH semantics',
@@ -166,6 +181,9 @@ void main() {
       'canViewMembership': true,
       'grantedBy': 1,
       'active': true,
+      'createdAt': '2026-01-01T00:00:00.123Z',
+      'revokeAt': null,
+      'disabledAt': null,
     };
     final harness = FieldApiTestHarness((request) async {
       switch ('${request.method} ${request.url.path}') {
@@ -192,15 +210,16 @@ void main() {
           expect(request.body, isEmpty);
           return jsonResponse(null);
         case 'GET /api/customers/9/users':
-          return jsonResponse(_page([grant]));
+          expect(request.url.queryParameters, containsPair('includeInactive', 'false'));
+          return jsonResponse(_page([_grant()]));
         case 'PUT /api/customers/9/users/42':
           expect(jsonDecode(request.body), {
             'canViewContact': false,
             'canViewAddress': false,
             'canViewNotes': false,
             'canViewMembership': true,
-          });
-          return jsonResponse(grant);
+          }, reason: '缺键保持：编辑未动收回时间时不得出现 revokeAt 键');
+          return jsonResponse(_grant());
         case 'DELETE /api/customers/9/users/42':
         case 'PUT /api/tasks/6/customers/9':
         case 'DELETE /api/tasks/6/customers/9':
@@ -236,7 +255,16 @@ void main() {
     final users = await repository.listCustomerUsers(9, page: 0, size: 20);
     expect(users.items.single.name, '授权员工');
     expect(users.items.single.access.canViewMembership, isTrue);
-    await repository.setCustomerUser(9, 42, users.items.single.access);
+    expect(users.items.single.active, isTrue);
+    expect(users.items.single.createdAt.toUtc().millisecond, 123);
+    expect(users.items.single.revokeAt, isNull);
+    expect(users.items.single.disabledAt, isNull);
+    await repository.setCustomerUser(
+      9,
+      42,
+      users.items.single.access,
+      keepRevokeAt: true,
+    );
     await repository.removeCustomerUser(9, 42);
     expect(
       (await repository.listTaskCandidates(
@@ -332,5 +360,123 @@ void main() {
           CustomerProjectionCodec.customer({..._base, 'customerType': 'OTHER'}),
       throwsFormatException,
     );
+  });
+
+  test('维护名单带 includeInactive=true 请求三态分页', () async {
+    final harness = FieldApiTestHarness((request) async {
+      expect(request.method, 'GET');
+      expect(request.url.path, '/api/customers/9/users');
+      expect(request.url.queryParameters, containsPair('includeInactive', 'true'));
+      return jsonResponse(_page([_grant()]));
+    });
+    addTearDown(harness.dispose);
+    final repository = FieldDataSources.fromApi(await harness.build())
+        .customerRepository!;
+    final page = await repository.listCustomerUsers(
+      9,
+      page: 0,
+      size: 20,
+      includeInactive: true,
+    );
+    expect(page.items.single.userId, 42);
+    expect(page.items.single.active, isTrue);
+    expect(page.items.single.disabledAt, isNull);
+    expect(harness.requests, hasLength(1));
+  });
+
+  test('新增走创建 POST 且请求体带收回时间三态', () async {
+    final harness = FieldApiTestHarness((request) async {
+      expect(request.method, 'POST');
+      expect(request.url.path, '/api/customers/9/users');
+      return jsonResponse(_grant());
+    });
+    addTearDown(harness.dispose);
+    final repository = FieldDataSources.fromApi(await harness.build())
+        .customerRepository!;
+    const access = CustomerUserAccess(
+      canViewContact: true,
+      canViewAddress: false,
+      canViewNotes: true,
+      canViewMembership: false,
+    );
+    await repository.createCustomerUser(9, 42, access);
+    expect(jsonDecode(harness.requests[0].body), {
+      'userId': 42,
+      'canViewContact': true,
+      'canViewAddress': false,
+      'canViewNotes': true,
+      'canViewMembership': false,
+      'revokeAt': null,
+    }, reason: '新增未设置收回时间 = 显式 null（长期有效）');
+    await repository.createCustomerUser(
+      9,
+      42,
+      access,
+      revokeAt: DateTime.utc(2026, 12, 31, 8, 30),
+    );
+    expect(jsonDecode(harness.requests[1].body), containsPair(
+      'revokeAt',
+      '2026-12-31T08:30:00.000Z',
+    ), reason: '非空收回时间按 UTC 提交');
+  });
+
+  test('编辑走 PUT：缺键保持、显式 null 清空、非空 UTC 设置', () async {
+    final bodies = <Object>[];
+    final harness = FieldApiTestHarness((request) async {
+      expect(request.method, 'PUT');
+      expect(request.url.path, '/api/customers/9/users/42');
+      bodies.add(jsonDecode(request.body));
+      return jsonResponse(_grant());
+    });
+    addTearDown(harness.dispose);
+    final repository = FieldDataSources.fromApi(await harness.build())
+        .customerRepository!;
+    const access = CustomerUserAccess();
+    await repository.setCustomerUser(9, 42, access, keepRevokeAt: true);
+    await repository.setCustomerUser(9, 42, access, keepRevokeAt: false);
+    await repository.setCustomerUser(
+      9,
+      42,
+      access,
+      keepRevokeAt: false,
+      revokeAt: DateTime.utc(2027, 1, 2, 3, 4),
+    );
+    expect(bodies[0], {
+      'canViewContact': false,
+      'canViewAddress': false,
+      'canViewNotes': false,
+      'canViewMembership': false,
+    });
+    expect((bodies[0] as Map).containsKey('revokeAt'), isFalse,
+        reason: '缺键保持：不得出现 revokeAt 键');
+    expect(bodies[1], containsPair('revokeAt', null),
+        reason: '清空收回时间 = 显式 null');
+    expect(bodies[2], containsPair('revokeAt', '2027-01-02T03:04:00.000Z'));
+  });
+
+  test('恢复走独立 regrant POST 且请求体三态', () async {
+    final bodies = <Object>[];
+    final harness = FieldApiTestHarness((request) async {
+      expect(request.method, 'POST');
+      expect(request.url.path, '/api/customers/9/users/42/regrant');
+      bodies.add(jsonDecode(request.body));
+      return jsonResponse(_grant());
+    });
+    addTearDown(harness.dispose);
+    final repository = FieldDataSources.fromApi(await harness.build())
+        .customerRepository!;
+    const access = CustomerUserAccess(canViewContact: true);
+    await repository.regrantCustomerUser(9, 42, access, keepRevokeAt: true);
+    await repository.regrantCustomerUser(9, 42, access, keepRevokeAt: false);
+    await repository.regrantCustomerUser(
+      9,
+      42,
+      access,
+      keepRevokeAt: false,
+      revokeAt: DateTime.utc(2028, 2, 3, 4, 5),
+    );
+    expect((bodies[0] as Map).containsKey('revokeAt'), isFalse);
+    expect(bodies[1], containsPair('revokeAt', null));
+    expect(bodies[2], containsPair('revokeAt', '2028-02-03T04:05:00.000Z'));
   });
 }
