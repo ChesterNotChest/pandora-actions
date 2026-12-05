@@ -14,11 +14,20 @@ import 'field_api.dart';
 /// Bearer 注入、普通成功响应解码、统一失败分类与失败响应携带的分阶段 data
 /// 都由共享 [BackendApi] 完成；员工端不复制 HTTP 细节。
 class BackendApiFieldApi implements FieldApi, AvatarTransport {
-  BackendApiFieldApi(this._runtime, {BackendApi? backend})
-    : _backend = backend ?? BackendApi.fromRuntime(_runtime),
+  BackendApiFieldApi(RuntimeHandle runtime, {BackendApi? backend})
+    : _backend = backend ?? BackendApi.fromRuntime(runtime),
+      _currentUserId = (() => runtime.session.user?.id),
       _ownsBackend = backend == null;
 
-  final RuntimeHandle _runtime;
+  factory BackendApiFieldApi.forBackground({
+    required BackendApi backend,
+    required String? Function() currentUserId,
+  }) => BackendApiFieldApi._background(backend, currentUserId);
+
+  BackendApiFieldApi._background(this._backend, this._currentUserId)
+    : _ownsBackend = false;
+
+  final String? Function() _currentUserId;
   final BackendApi _backend;
   final bool _ownsBackend;
 
@@ -32,7 +41,31 @@ class BackendApiFieldApi implements FieldApi, AvatarTransport {
   ) => _backend.invoke(request);
 
   @override
-  String? get currentUserId => _runtime.session.user?.id;
+  String? get currentUserId => _currentUserId();
+
+  @override
+  Future<dynamic> invokeFull({
+    required String cacheKey,
+    required Future<Response<dynamic>> Function(
+      Openapi client,
+      String? authorization,
+    )
+    request,
+  }) => _backend.invokeFull(cacheKey: cacheKey, request: request);
+
+  @override
+  Future<ConditionalReadResult> invokeConditional({
+    required String cacheKey,
+    required Future<Response<dynamic>> Function(
+      Openapi client,
+      String? authorization,
+      String? ifNoneMatch,
+    )
+    request,
+  }) => _backend.invokeConditional(cacheKey: cacheKey, request: request);
+
+  /// 关闭后台通知能力时清理同一传输实例的条件读取状态。
+  void clearConditionalCache() => _backend.clearConditionalCache();
 
   @override
   Future<Uint8List> fetchAvatar(String userId) => _backend.fetchAvatar(userId);

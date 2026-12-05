@@ -34,6 +34,7 @@ class Notices extends NotificationRepository {
     int page, {
     NotificationInboxFilter filter = NotificationInboxFilter.all,
     NotificationCategory category = NotificationCategory.all,
+    bool conditional = false,
   }) async => NotificationPageData(visible ? [item] : [], true);
   @override
   Future<int> unreadCount() async => visible && !read ? 1 : 0;

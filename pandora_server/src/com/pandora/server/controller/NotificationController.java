@@ -12,7 +12,8 @@ public class NotificationController {
     @GetMapping public ApiResponse<PageResult<Summary>> page(@RequestHeader(value="Authorization",required=false) String token,
             @RequestParam(defaultValue="0") int page,@RequestParam(defaultValue="20") int size,
             @RequestParam(defaultValue="ALL") InboxFilter filter,
-            @RequestParam(defaultValue="ALL") EventCategory category) { return ApiResponse.ok(service.page(actor(token),page,size,filter,category)); }
+            @RequestParam(defaultValue="ALL") EventCategory category,
+            @RequestHeader(value="If-None-Match",required=false) String ifNoneMatch) { return ApiResponse.ok(service.page(actor(token),page,size,filter,category)); }
     @GetMapping("/unread-count") public ApiResponse<Unread> unread(@RequestHeader(value="Authorization",required=false) String token) { return ApiResponse.ok(service.unread(actor(token))); }
     @GetMapping("/{id}") public ApiResponse<Detail> detail(@RequestHeader(value="Authorization",required=false) String token,@PathVariable long id) { return ApiResponse.ok(service.detail(actor(token),id)); }
     @PutMapping("/{id}/read") public ApiResponse<Read> read(@RequestHeader(value="Authorization",required=false) String token,@PathVariable long id) { return ApiResponse.ok(service.read(actor(token),id)); }

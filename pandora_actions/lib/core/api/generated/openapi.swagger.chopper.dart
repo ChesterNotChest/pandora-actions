@@ -2525,6 +2525,7 @@ final class _$Openapi extends Openapi {
     int? size,
     String? filter,
     String? category,
+    String? ifNoneMatch,
     SwaggerMetaData swaggerMetaData = const SwaggerMetaData(
       description: '',
       summary: '',
@@ -2545,6 +2546,7 @@ final class _$Openapi extends Openapi {
     };
     final Map<String, String> $headers = {
       if (authorization != null) 'Authorization': authorization,
+      if (ifNoneMatch != null) 'If-None-Match': ifNoneMatch,
     };
     final Request $request = Request(
       'GET',

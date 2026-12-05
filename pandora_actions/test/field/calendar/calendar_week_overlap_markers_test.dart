@@ -4,6 +4,7 @@ import 'package:chopper/chopper.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:pandora_actions/core/api/backend_api.dart';
 import 'package:pandora_actions/core/api/generated/client_index.dart';
 import 'package:pandora_actions/core/theme/app_theme.dart';
 import 'package:pandora_actions/core/ui/task_status.dart';
@@ -1302,6 +1303,19 @@ class _NoCallFieldApi implements FieldApi {
   Future<dynamic> invoke(
     Future<Response<dynamic>> Function(Openapi, String?) request,
   ) => throw StateError('no network in calendar overlap test');
+
+  @override
+  Future<dynamic> invokeFull({
+    required String cacheKey,
+    required Future<Response<dynamic>> Function(Openapi, String?) request,
+  }) => throw StateError('no network in calendar overlap test');
+
+  @override
+  Future<ConditionalReadResult> invokeConditional({
+    required String cacheKey,
+    required Future<Response<dynamic>> Function(Openapi, String?, String?)
+    request,
+  }) => throw StateError('no network in calendar overlap test');
 }
 
 /// 真实 Navigator 的页面壳：浮窗任务行必须能打开详情并从详情返回周视图。

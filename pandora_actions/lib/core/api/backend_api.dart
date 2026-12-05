@@ -3,11 +3,14 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:chopper/chopper.dart' as chopper;
+import 'package:crypto/crypto.dart';
 import 'package:http/http.dart' as http;
 
 import '../errors/app_failure.dart';
 import '../runtime/runtime_scope.dart';
 import 'generated/client_index.dart';
+import 'generated/openapi.swagger.dart' show $JsonSerializableConverter;
+import 'conditional_read_cache.dart';
 import 'transport_client.dart';
 
 /// 后端非 2xx / `success=false` 响应里仍然携带的业务数据。
@@ -39,6 +42,13 @@ class BackendFailurePayload {
       'BackendFailurePayload(code: ${code ?? '-'}, '
       'hasData: ${data != null}, '
       'fields: ${fields.keys.join(',')})';
+}
+
+/// 条件读取的已解包表示，以及该次是否得到服务端 304 确认。
+class ConditionalReadResult {
+  const ConditionalReadResult({required this.data, required this.notModified});
+  final dynamic data;
+  final bool notModified;
 }
 
 /// 两端共享的后端调用入口。
@@ -134,7 +144,11 @@ class BackendApi {
     required this.requestTimeout,
     this._runtimeSessionFailure,
   }) {
-    client = Openapi.create(baseUrl: baseUrl, httpClient: _httpClient);
+    client = Openapi.create(
+      baseUrl: baseUrl,
+      httpClient: _httpClient,
+      converter: _ConditionalResponseConverter(),
+    );
   }
 
   /// 由 OpenAPI 契约生成的客户端；调用方只通过 [invoke] 使用它。
@@ -147,6 +161,8 @@ class BackendApi {
   final String? Function() _token;
   final http.Client _httpClient;
   final bool _ownsHttpClient;
+  final _conditionalCache = ConditionalReadCache();
+  String? _cacheAuthorization;
   final void Function(AppFailure failure, String? usedAuthorization)?
   _runtimeSessionFailure;
 
@@ -183,6 +199,106 @@ class BackendApi {
         stackTrace: stackTrace,
       );
     } on AppFailure {
+      rethrow;
+    } on Object catch (error, stackTrace) {
+      throw AppFailure.from(error, stackTrace);
+    }
+  }
+
+  /// 首次/主动读取不发送条件头，并为相同查询播种缓存。
+  Future<dynamic> invokeFull({
+    required String cacheKey,
+    required Future<chopper.Response<dynamic>> Function(
+      Openapi client,
+      String? authorization,
+    )
+    request,
+  }) async => (await _readConditional(
+    cacheKey: cacheKey,
+    conditional: false,
+    request: (client, authorization, _) => request(client, authorization),
+  )).data;
+
+  /// 轮询通过生成客户端发起请求；只有有效的 304 才读取同代次缓存。
+  Future<ConditionalReadResult> invokeConditional({
+    required String cacheKey,
+    required Future<chopper.Response<dynamic>> Function(
+      Openapi client,
+      String? authorization,
+      String? ifNoneMatch,
+    )
+    request,
+  }) =>
+      _readConditional(cacheKey: cacheKey, conditional: true, request: request);
+
+  void clearConditionalCache() => _conditionalCache.clear();
+
+  Future<ConditionalReadResult> _readConditional({
+    required String cacheKey,
+    required bool conditional,
+    required Future<chopper.Response<dynamic>> Function(
+      Openapi client,
+      String? authorization,
+      String? ifNoneMatch,
+    )
+    request,
+  }) async {
+    final usedAuthorization = authorization;
+    if (_cacheAuthorization != usedAuthorization) {
+      clearConditionalCache();
+      _cacheAuthorization = usedAuthorization;
+    }
+    final key =
+        '${sha256.convert(utf8.encode(usedAuthorization ?? ''))}:$cacheKey';
+    final token = _conditionalCache.beginRequest(key);
+    void requireCurrent() {
+      if (authorization != usedAuthorization ||
+          !_conditionalCache.isCurrent(key, token)) {
+        throw const AppFailure(FailureKind.cancelled);
+      }
+    }
+
+    try {
+      final entry = conditional ? _conditionalCache.read(key, token) : null;
+      var response = await request(
+        client,
+        usedAuthorization,
+        entry?.etag,
+      ).timeout(requestTimeout);
+      requireCurrent();
+      if (response.statusCode == 304) {
+        final current = _conditionalCache.read(key, token);
+        if (conditional && current != null && entry != null) {
+          return ConditionalReadResult(data: current.data, notModified: true);
+        }
+        // 服务端错误地返回了无本地表示的 304；只用当前请求重试一次完整读取。
+        response = await request(
+          client,
+          usedAuthorization,
+          null,
+        ).timeout(requestTimeout);
+        requireCurrent();
+        if (response.statusCode == 304) {
+          throw AppFailure.malformedResponse(statusCode: 304);
+        }
+      }
+      final data = _decode(response, usedAuthorization);
+      requireCurrent();
+      final etag = response.headers.entries
+          .where((header) => header.key.toLowerCase() == 'etag')
+          .map((header) => header.value)
+          .firstOrNull;
+      _conditionalCache.write(key, token, etag, data);
+      return ConditionalReadResult(data: data, notModified: false);
+    } on TimeoutException catch (error, stackTrace) {
+      throw AppFailure.timeout(cause: error, stackTrace: stackTrace);
+    } on AppFailure catch (failure) {
+      if (_conditionalCache.isCurrent(key, token) &&
+          (failure.kind == FailureKind.unauthorized ||
+              failure.kind == FailureKind.forbidden ||
+              failure.kind == FailureKind.admissionDenied)) {
+        clearConditionalCache();
+      }
       rethrow;
     } on Object catch (error, stackTrace) {
       throw AppFailure.from(error, stackTrace);
@@ -312,6 +428,7 @@ class BackendApi {
 
   /// 释放本类自行创建的底层 HTTP 客户端；注入的客户端由调用方管理。
   void close() {
+    clearConditionalCache();
     if (_ownsHttpClient) {
       _httpClient.close();
     }
@@ -599,4 +716,17 @@ class BackendApi {
 
   static String? _firstField(Map<String, String> fields) =>
       fields.keys.isEmpty ? null : fields.keys.first;
+}
+
+/// 304 没有 JSON 正文，不送入 DTO 解码；其它响应沿用生成转换器。
+class _ConditionalResponseConverter extends $JsonSerializableConverter {
+  @override
+  FutureOr<chopper.Response<ResultType>> convertResponse<ResultType, Item>(
+    chopper.Response response,
+  ) {
+    if (response.statusCode == 304) {
+      return chopper.Response<ResultType>(response.base, null);
+    }
+    return super.convertResponse<ResultType, Item>(response);
+  }
 }
