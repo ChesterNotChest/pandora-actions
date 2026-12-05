@@ -73,11 +73,11 @@ public class TaskServiceTest {
     }
 
     @Test
-    @DisplayName("root 显式部门创建：ADMIN 由 FOUNDER 审核，FOUNDER 自审即时进行中")
+    @DisplayName("顶级职位创建任务免审")
     void topLevelCreatesInProgress() {
-        assertEquals(TaskStatus.PENDING_REVIEW,
+        assertEquals(TaskStatus.IN_PROGRESS,
                 createTask(管理员, createRequest("管理任务", at(1), at(5))).task().status(),
-                "ADMIN 不是 FOUNDER，当前审核人是创始人");
+                "ADMIN 合法创建无需创始人审核");
         assertEquals(TaskStatus.IN_PROGRESS,
                 createTask(创始人, createRequest("创始任务", at(1), at(6))).task().status(),
                 "FOUNDER 自审通过");

@@ -16,8 +16,6 @@ import com.pandora.server.services.OrganizationPersonnelService;
 import com.pandora.server.services.UserDepartmentModule.OrganizationPersonnelOperations;
 import com.pandora.server.services.PermissionService;
 import com.pandora.server.services.RolePermissionModule.PermissionEvaluator;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 import com.pandora.server.services.UserDepartmentModule.UserAffiliationFacts;
 import com.pandora.server.repositories.UserRepository.UserRepository;
 import com.pandora.server.repositories.UserRepository.UserRepository.UserTableQuery;
@@ -652,7 +650,7 @@ public class UserOperations {
 
 
 
-    private static String requireText(String value, String field, String reason) {
+    static String requireText(String value, String field, String reason) {
         if (value == null || value.isBlank()) {
             throw BusinessException.invalid(field, reason);
         }
@@ -683,7 +681,7 @@ public class UserOperations {
         return requireName(value);
     }
 
-    private static String requireName(String value) {
+    static String requireName(String value) {
         if (value == null || value.isBlank()) {
             throw BusinessException.invalid("realName", "姓名不能为空");
         }
@@ -764,7 +762,7 @@ public class UserOperations {
      *
      * <p>不做投递验证，也不拆分本地段与域名段的细规则；只挡住明显不是邮箱的输入。
      */
-    private static String validateEmail(String email) {
+    static String validateEmail(String email) {
         if (email == null) {
             return null;
         }
@@ -822,7 +820,7 @@ public class UserOperations {
      * 未填写/清除，否则必须是 11 位 ASCII 号码，1 开头且第二位为 3–9。
      * 不做整数转换，也不接受国际区号或其他书写格式。
      */
-    private static String validatePhone(String phone) {
+    static String validatePhone(String phone) {
         if (phone == null) {
             return null;
         }
@@ -922,42 +920,4 @@ public class UserOperations {
         return Math.max(0L, days);
     }
 
-    private static final Logger log = LoggerFactory.getLogger(UserOperations.class);
-
-    /**
-     * 部署期引导管理员写入：配置校验、空库判定、口令策略与唯一写入入口。
-     *
-     * <p>由 {@code BootstrapAdminRunner} 的启动编排与 {@code UserService.bootstrapAdmin}
-     * 公共事务入口调用；日志顺序、幂等行为与失败效果保持原 Runner 语义。
-     *
-     * @param username 标准化后的登录名（可能为空串，表示未配置）
-     * @param password 部署配置口令原文
-     * @param realName 标准化后的姓名
-     */
-    public void bootstrapAdmin(String username, String password, String realName) {
-        boolean configured = !username.isEmpty() || !password.isEmpty();
-        if (!configured) {
-            log.warn("未配置引导管理员（pandora.bootstrap-admin.username/password）。"
-                    + "空库时将没有第一个可登录账号。");
-            return;
-        }
-        if (username.isEmpty() || password.isEmpty()) {
-            throw new IllegalStateException(
-                    "引导管理员配置不完整：username 与 password 必须同时提供");
-        }
-        if (userRepository.count() > 0) {
-            return;
-        }
-        try {
-            PasswordPolicy.requireAcceptable(password);
-        } catch (BusinessException invalid) {
-            // 不把配置里的口令写进异常或日志。
-            throw new IllegalStateException("引导管理员口令不符合口令策略");
-        }
-
-        User admin = new User(username, realName, Position.ADMIN);
-        // 明文经仓储的唯一入口散列；引导口令不打印、不写入日志。
-        userRepository.saveWithPassword(admin, password);
-        log.info("已按部署配置建立引导管理员：{}", username);
-    }
 }

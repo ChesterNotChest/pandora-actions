@@ -66,8 +66,7 @@ public final class PermissionEvaluator {
     }
 
     public static boolean canEnterAdmin(Role currentRole) {
-        Objects.requireNonNull(currentRole);
-        return true;
+        return Objects.requireNonNull(currentRole) == Role.ADMIN;
     }
 
     public static boolean canConfigureCompanyTasks(Role currentRole) {

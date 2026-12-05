@@ -8,6 +8,7 @@ import '../features/organization/organization_repository.dart';
 import '../features/personnel/employee_contract_repository.dart';
 import '../features/personnel/personnel_repository.dart';
 import '../features/task_history/task_history_repository.dart';
+import 'admin_setup_gate.dart';
 
 /// 管理端页面在运行时使用的真实应用层端口集合。
 ///
@@ -24,6 +25,8 @@ class AdminPageDependencies {
     required this.audit,
     this.taskHistory = const UnavailableTaskHistoryRepository(),
     this.contracts = const UnavailableEmployeeContractRepository(),
+    this.changeOwnPassword,
+    this.setup,
   });
 
   final AdminHomeRepository home;
@@ -36,6 +39,9 @@ class AdminPageDependencies {
 
   /// 员工劳动合同端口；未注入时页面保留显式失败默认实现。
   final EmployeeContractRepository contracts;
+  final Future<void> Function(String currentPassword, String newPassword)?
+  changeOwnPassword;
+  final AdminSetupPort? setup;
 
   /// 释放由本对象拥有的运行时资源；测试替身默认无操作。
   void dispose() {

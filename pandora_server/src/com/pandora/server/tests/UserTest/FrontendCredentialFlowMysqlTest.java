@@ -54,6 +54,15 @@ public class FrontendCredentialFlowMysqlTest {
     @Autowired BusinessDate businessDates;
     @Autowired JdbcTemplate jdbc;
     private String suffix;
+    private Long previousAdminId;
+
+    @AfterEach
+    void restoreExistingAdministrator() {
+        if (previousAdminId != null) {
+            jdbc.update("update app_user set position_name = ? where username = ?", "员工", "api_admin_" + suffix);
+            jdbc.update("update app_user set position_name = ? where user_id = ?", "管理员", previousAdminId);
+        }
+    }
 
     /** HTTP 写入有独立提交，不能靠测试外层事务回滚；只清理本例拥有的随机标识。 */
     @AfterEach
@@ -99,8 +108,15 @@ public class FrontendCredentialFlowMysqlTest {
         suffix = UUID.randomUUID().toString().replace("-", "").substring(0, 12);
         String username = "api_admin_" + suffix;
         String password = "Test-" + UUID.randomUUID();
-        new TransactionTemplate(transactions).execute(status ->
-                users.saveWithPassword(new User(username, "接口验收管理员", Position.ADMIN), password));
+        previousAdminId = new TransactionTemplate(transactions).execute(status -> {
+            Long existing = jdbc.query("select user_id from app_user where position_name = ? for update",
+                    rows -> rows.next() ? rows.getLong(1) : null, "管理员");
+            if (existing != null) {
+                jdbc.update("update app_user set position_name = ? where user_id = ?", "员工", existing);
+            }
+            users.saveWithPassword(new User(username, "接口验收管理员", Position.ADMIN), password);
+            return existing;
+        });
 
         JsonNode adminLogin = ok(post("/api/admin/auth/login"), Map.of("username", username, "password", password));
         assertThat(adminLogin.path("adminAdmission").asText()).isEqualTo("GRANTED");
@@ -115,11 +131,9 @@ public class FrontendCredentialFlowMysqlTest {
         JsonNode staffLogin = ok(post("/api/auth/login"), Map.of(
                 "username", created.path("username").asText(), "password", staffPassword));
         String staff = "Bearer " + staffLogin.path("token").asText();
-        JsonNode staffAdminLogin = ok(post("/api/admin/auth/login"), Map.of(
-                "username", created.path("username").asText(), "password", staffPassword));
-        assertThat(staffAdminLogin.path("adminAdmission").asText()).isEqualTo("GRANTED");
-        String staffAdmin = "Bearer " + staffAdminLogin.path("token").asText();
-        ok(get("/api/admin/auth/me").header("Authorization", staffAdmin), null);
+        exchange(post("/api/admin/auth/login"), Map.of(
+                "username", created.path("username").asText(), "password", staffPassword), 403);
+        exchange(get("/api/admin/auth/me").header("Authorization", staff), null, 403);
         assertThat(ok(get("/api/profile").header("Authorization", staff), null).path("userId").asLong()).isEqualTo(staffId);
 
         long departmentId = ok(post("/api/departments").header("Authorization", admin),
@@ -190,6 +204,20 @@ public class FrontendCredentialFlowMysqlTest {
         exchange(get("/api/profile").header("Authorization", staff), null, 401);
         ok(post("/api/auth/logout").header("Authorization", admin), null);
         exchange(get("/api/users/active-count").header("Authorization", admin), null, 401);
+
+        String beforeChange = "Bearer " + ok(post("/api/admin/auth/login"), Map.of(
+                "username", username, "password", password)).path("token").asText();
+        String newPassword = "Test-" + UUID.randomUUID();
+        ok(put("/api/profile/password").header("Authorization", beforeChange),
+                Map.of("currentPassword", password, "newPassword", newPassword));
+        exchange(get("/api/admin/auth/me").header("Authorization", beforeChange), null, 401);
+        exchange(post("/api/admin/auth/login"), Map.of("username", username, "password", password), 401);
+        String afterChange = "Bearer " + ok(post("/api/admin/auth/login"), Map.of(
+                "username", username, "password", newPassword)).path("token").asText();
+        ok(get("/api/users/active-count").header("Authorization", afterChange), null);
+        jdbc.update("update app_user set position_name = ? where username = ?", "员工", username);
+        exchange(get("/api/admin/auth/me").header("Authorization", afterChange), null, 403);
+        exchange(get("/api/users/active-count").header("Authorization", afterChange), null, 403);
     }
 
     /**
