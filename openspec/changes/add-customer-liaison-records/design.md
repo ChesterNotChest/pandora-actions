@@ -90,7 +90,7 @@ CREATE TABLE liaison (
 
 | 位置 | 改动 |
 |---|---|
-| `pandora_server/src/resources/db/migration/<next>__customer_liaison.sql` | 新建 `liaison` 表，含 `author_user_id`/`app_user(user_id)` 外键与作者外键支撑索引；版本号实施时取当前 head 的下一个可用序号 |
+| `pandora_server/src/resources/db/migration/V63__customer_liaison.sql` | 新建 `liaison` 表，含 `author_user_id`/`app_user(user_id)` 外键与作者外键支撑索引；保留 dev 已合入的 `V62__single_admin_account.sql`，本变更使用 V63 |
 | `pandora_server/src/com/pandora/server/schema/Liaison.java` | 只读实体映射，含 `customerId`、`authorUserId`、`liaisonAt`、`content`；仅构造/getter，不提供修改方法 |
 | `pandora_server/src/com/pandora/server/repositories/CustomerLiaisonRepository/CustomerLiaisonRepository.java` | 继承 `Repository`；以一次 `left join User` 的 `findPageWithAuthorName` 替换旧无姓名分页方法，不保留旧方法；只暴露 `countByCustomerId` 和该带作者分页查询；不暴露 save/delete/update |
 | `pandora_server/src/com/pandora/server/services/CustomerLiaisonService.java` | 只读分页、授权入口、作者姓名回退、DTO 映射 |
@@ -152,8 +152,8 @@ List<Object[]> findPageWithAuthorName(@Param("customerId") long customerId,
 
 - `liaison.customer_id` 的类型必须与 `customer.id` 一致，当前保持 `BIGINT`；`liaison.author_user_id` 的类型必须与 `app_user.user_id` 一致，当前保持 `BIGINT`。不在本变更中提前改成 `CHAR(36)`，也不新增 UUID 映射表。
 - 若 `refactor-resource-uuid-identifiers` 先落地，本表迁移必须与该计划同一顺序执行：先改被引用主键，再以同类型建立 `liaison.customer_id`/`liaison.author_user_id` 外键；若本变更先落地，UUID 计划负责后续迁移。两边不得各自假定固定迁移版本。
-- 当前 V62 已在本机应用但尚未发布：允许直接修订该未发布迁移补充 `author_user_id`、外键和支撑索引，必要时重建局部测试库；不新增兼容迁移、回填、双读或备份表。
-- 迁移文件名在正式发布前按当前迁移目录下一个可用序号确定；本设计不锁定未来发布版本的 V62/V63，避免与并行计划冲突。
+- dev 已合入 `V62__single_admin_account.sql`；本变更迁移从旧 V62 重编号为当前可用的 `V63__customer_liaison.sql`，保留单管理员 V62。V63 尚未发布，已应用旧 V62 的局部测试库可重建，不新增兼容迁移、回填、双读或备份表。
+- 迁移文件名在正式发布前按当前迁移目录下一个可用序号确定；本分支锁定 V63，未来发布如遇并行计划再按届时 head 重编号，不预设更后面的版本。
 - 不建备份表、不双读、不做旧库兼容；`liaison` 是新表，没有存量数据。
 
 ### D-A8：权限与写入边界已确定

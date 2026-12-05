@@ -1,4 +1,4 @@
--- V62 客户对接记录（add-customer-liaison-records / design D-A1）。
+-- V63 客户对接记录（add-customer-liaison-records / design D-A1）。
 --
 -- 持久化事实：技术主键、客户、书写人、业务对接时刻与完整正文。
 -- 不保存作者姓名快照、附件、历史、通知或创建/更新/删除时间；客户或作者

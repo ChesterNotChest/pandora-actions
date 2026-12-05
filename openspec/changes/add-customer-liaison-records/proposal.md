@@ -28,6 +28,6 @@
 - OpenAPI 契约与共享生成客户端需重新生成；APP 客户模型、仓储适配、详情页及测试同步携带 `authorUserId`/`authorName`。
 - 日期时间轴只在 APP 侧按已加载记录的设备本地日期分组；左栏约 64 logical px，日期文字作为轴节点、竖线分段让出文字区域，右侧正文因此加宽；对接卡片复制当前主题票券 shape 时只覆盖距顶缺口 offset，其他卡片默认不变；不新增服务端日期字段、额外请求、接口或自动全量预读。
 - `liaison.customer_id` 现在与 `customer.id` 同为 `BIGINT`；`liaison.author_user_id` 与 `app_user.user_id` 同为 `BIGINT`。未来 `refactor-resource-uuid-identifiers` 落地时随该计划一起迁移，不提前改全库，也不预设固定迁移版本。
-- 当前 V62 已在本机应用但未发布：计划允许在未发布迁移上补充 `author_user_id`，必要时重建局部测试库；不新增兼容迁移、回填或备份。
+- 迁移已从与 dev `V62__single_admin_account.sql` 冲突的旧序号重编号为当前可用的 `V63__customer_liaison.sql`，保留单管理员 V62；V63 尚未发布，已应用旧 V62 的局部测试库可重建，不新增兼容迁移、回填或备份。
 - 不保存作者姓名快照/审计/历史；作者姓名变化或作者离职时，列表按当前用户事实投影姓名，缺失时回退用户 ID。作者身份不授予任何客户查看权。
 - 不改主规格、不改 `QUESTIONS.md`，不实现、不提交。

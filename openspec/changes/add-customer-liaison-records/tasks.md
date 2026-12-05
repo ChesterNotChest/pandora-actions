@@ -2,7 +2,7 @@
 
 ## 1. 数据事实与只读仓储
 
-- [X] 1.1 按 design D-A1 修订未发布 `liaison` 迁移：`id/customer_id/author_user_id/liaison_at/content`，`author_user_id BIGINT NOT NULL` 外键 `app_user(user_id)`，客户外键、`(customer_id, liaison_at, id)` 索引、作者外键支撑索引和 1–4000 码点内容约束；不新增作者姓名快照、附件、历史、通知或 createdAt/deletedAt。当前 V62 已本机应用但未发布，可直接修订并重建局部测试库，不新增兼容迁移/回填/备份。用真实 MySQL 迁移后核对列、索引、外键和约束。
+- [X] 1.1 按 design D-A1 修订未发布 `liaison` 迁移：`id/customer_id/author_user_id/liaison_at/content`，`author_user_id BIGINT NOT NULL` 外键 `app_user(user_id)`，客户外键、`(customer_id, liaison_at, id)` 索引、作者外键支撑索引和 1–4000 码点内容约束；不新增作者姓名快照、附件、历史、通知或 createdAt/deletedAt。dev 已合入 `V62__single_admin_account.sql`，本变更迁移已重编号为当前可用 `V63__customer_liaison.sql` 并保留单管理员 V62；已应用旧 V62 的局部测试库可重建，不新增兼容迁移/回填/备份。用真实 MySQL 迁移后核对列、索引、外键和约束。
 - [X] 1.2 新增只读 `Liaison` 实体（含 `authorUserId`）与 `CustomerLiaisonRepository`：只提供 `countByCustomerId` 和带作者分页查询；将现有 `findByCustomerIdOrderByLiaisonAtDescIdDesc` 替换为 `findPageWithAuthorName`，不保留无姓名旧方法；分页查询一次 `left join User` 投影 `realName`，不暴露 save/delete/update，不逐条查询用户或 N+1。
 - [X] 1.3 扩展并运行 `CustomerLiaisonMysqlTest`，覆盖 `backend--customer-liaison` →「对接记录最小字段与稳定排序」→「最小字段往返」「作者投影与历史可见性」「同毫秒排序」「正文完整返回」及「客户对接记录只读分页」→「只读查询」；断言六项字段（含 `authorUserId`/`authorName`）、作者正确对应、同页多作者、离职作者仍显示、空白姓名回退用户 ID、姓名按当前用户事实投影、同毫秒 id 倒序、4000 码点/空串边界、只读不写库。
 
