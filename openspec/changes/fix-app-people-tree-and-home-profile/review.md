@@ -45,3 +45,34 @@ VERDICT: APPROVE
 `DepartmentServiceTest.java:113` 为全部集合用例提供空人员快照；本次修改只适配旧测试，没有覆盖 restrictedBusiness=true、负责人/下属/跨部门方向及混合成员聚合。`people_lookup_page_test.dart` 没有新增受限部门灰显仍可进入的用例；首页新增测试只调用注入回调，未执行真实壳的头像/ID→我的导航，也没有实际点击铃铛核验分离。
 
 请按 test-plan 中「部门负责人与普通成员看到不同提示」「空部门与批量边界」「快照失败不伪装全可见」的既定定位补真实组织事实与调用次数断言；按 frontend--people-lookup「受限部门灰度但仍可进入」验证灰度、可点击与无额外业务探测；按 frontend--field-home「首页头像与本人 ID 进入我的」及 tasks 3.3/3.4，在真实 FieldShell 验证两入口切到已有 profile 分支、五栏和返回状态保留，并实际验证铃铛独立且至少 48×48。按已有 SPEC 整体核对并完成映射，不另起规格或降低断言。
+
+## 二审（2026-12-05）
+
+审查提交：`abdd9eb53d2e23d5d782118f719878caa10c271b`，PR #123。对照本 change 的 proposal、全部三个规格增量、design、tasks、test-plan，以及全部22个差异文件。结论：**Request changes，剩余为两项测试交付缺口。**
+
+前一轮契约断链已修复：集合使用 `DepartmentListSummary`，生成客户端保留必填 `restrictedBusiness`，非集合继续使用 `DepartmentSummary`。本轮在独立 MySQL 8.4 库启动该提交的实际后端，导出 `/v3/api-docs`，去除环境服务器地址后，与 `pandora_server/openapi.json` 和 `pandora_actions/openapi/openapi.json` 全量比较均完全一致。该项关闭，无需再次改动契约。
+
+实际实现核对：部门提示按当前组织树与日志矩阵聚合，使用一次 snapshot；根层受限部门仍可进入，选人及原人员业务权限保持原判定；首页头像和本人ID接入现有profile栏，姓名与铃铛独立，未新增栏目。实际页面已在忽略目录渲染，展示数据使用测试端口，布局直接使用本提交的 `FieldHomePage` 和 `PeopleLookupPage`。
+
+### [P2] 管理端组织仓储的必填集合字段夹具未同步，指定回归两项失败
+
+`pandora_actions/test/api_admin/organization/backend_organization_repository_test.dart:96` 的部门响应仍只有 deptId/deptName/leaderId。生成的 `DepartmentListSummary` 现在将 `restrictedBusiness` 作为必填bool解码，该夹具因此在正常读取组织总览时失败。本轮实测 `loadsSingleAffiliationAndCallsCommands` 和「缺少单值归属或归档部门不一致时拒绝错误数据」失败，后者被提前的部门解码失败打断，未执行到其目标归属校验。
+
+请按 design D4、tasks 1.5 和 test-plan「部门集合读取与部门数计数／集合分页稳定」同步管理端测试夹具：成功部门响应必须提供合法的 restrictedBusiness；验证 true/false均不改变管理端组织数据的投影与指令。另保留无效归属场景本身的原有业务断言，复跑整个 `backend_organization_repository_test.dart`。不得给生成模型补false或放松必填字段来通过测试。
+
+### [P2] 已补测试仍缺少前轮明确指定的几个业务断言，测试映射尚未收尾
+
+`DepartmentServiceTest.java:475` 的“下属看负责人受限，跨部门同样受限”只读取部门1并断言其为true；快照虽放入部门2成员，但没有读取或断言部门2。`emptyAndMixedDepartments` 验证了结果，没有验证snapshot、部门分页仓储和日志权限准则的调用次数。人员查找API测试没有针对 restrictedBusiness 缺失／null／非bool分别断言；首页新增测试点击了身份入口和ID，但没有实际点击铃铛并分别断言两个回调互不触发。真实壳导航和灰部门进入测试已补，可保留。
+
+请直接依照 design D1～D3 及 test-plan 中「部门负责人与普通成员看到不同提示」「空部门与批量边界」「集合响应缺少或类型错误」「铃铛与身份命中区分离」补齐上述输入和断言：单独请求跨部门并断言受限；验证一次snapshot/分页查询/权限准则读取及空页不取snapshot；三种非法boolean响应均进入malformed失败；实际分别点头像、ID、铃铛，断言profile与通知回调互不触发、命中矩形不相交。保留既有48×48铃铛断言。
+
+同时把 `test-plan.md` 的定位改为实际存在的测试名，删除已过时的“尚未创建”等Coverage note，按实际断言更新映射勾选；`tasks.md` 当前仍全部未勾选，应按逐项完成情况更新。本轮缺口用已有业务测试文件修正，不添加规格检查器或新流程。
+
+### 本轮验证与渲染
+
+- 后端：`DepartmentServiceTest`30项、`DepartmentControllerTest`10项、`UserServiceTest`68项，共108项通过，0失败、0错误、0跳过。
+- 前端：人员查找页面/API、首页问候/铃铛/页面、真实壳导航、管理端组织仓储共82项，80通过、2失败；失败见第一项。
+- 运行时OpenAPI两份快照全量一致；OpenSpec strict通过。
+- 渲染：`.cache/outputs/pr123-review/home-light.png`、`directory-light.png`、`directory-dark.png`。截图为实际页面组件与测试数据的Flutter渲染，未手工重画页面。
+- 日志：`.cache/pr123-review-backend.log`、`.cache/pr123-review-flutter.log`、`.cache/pr123-contract-compare.log`、`.cache/pr123-contract-server.log`、`.cache/pr123-review-render.log`。
+- 本轮临时后端已退出，测试MySQL容器已停止；产品代码未修改。截图待用户审阅，审查记录尚未提交。
