@@ -193,10 +193,13 @@ public class TaskOperations {
             taskUserService.requireUsersExist(request.assigneeUserIds());
             writeLock.lockDepartmentForWrite(departmentId);
 
-            Long reviewer = reviewers.resolve(departmentId, actorId)
-                    .orElseThrow(() -> ApiException.stateConflict("任务当前没有有效审核人"));
-            boolean selfReview = reviewer == actorId;
-            TaskStatus initialStatus = selfReview ? TaskStatus.IN_PROGRESS : TaskStatus.PENDING_REVIEW;
+            boolean administrator = organization.findPerson(actorId)
+                    .filter(TaskOrganizationFacts.Person::active)
+                    .map(person -> person.role() == Role.ADMIN)
+                    .orElse(false);
+            boolean immediateApproval = administrator || reviewers.resolve(departmentId, actorId)
+                    .orElseThrow(() -> ApiException.stateConflict("任务当前没有有效审核人")) == actorId;
+            TaskStatus initialStatus = immediateApproval ? TaskStatus.IN_PROGRESS : TaskStatus.PENDING_REVIEW;
 
             Task created = Task.create(
                     request.name().trim(),
@@ -218,7 +221,7 @@ public class TaskOperations {
                 customerTasks.bindForNewTask(actorId, saved.getId(), selectedCustomerIds);
             }
             if (notifications != null) {
-                if (selfReview) {
+                if (immediateApproval) {
                     notifications.approveImmediately(saved.getId(), actorId);
                 } else {
                     notifications.request(saved.getId(), actorId, false);

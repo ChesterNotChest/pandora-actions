@@ -77,6 +77,57 @@ final class _$Openapi extends Openapi {
   }
 
   @override
+  Future<Response<ApiResponseSetupStatus>> _apiAdminAuthSetupGet({
+    SwaggerMetaData swaggerMetaData = const SwaggerMetaData(
+      description: '',
+      summary: '查询管理端首次设置状态',
+      operationId: 'adminSetupStatus',
+      consumes: [],
+      produces: [],
+      security: [],
+      tags: ["认证"],
+      deprecated: false,
+    ),
+  }) {
+    final Uri $url = Uri.parse('/api/admin/auth/setup');
+    final Request $request = Request(
+      'GET',
+      $url,
+      client.baseUrl,
+      tag: swaggerMetaData,
+    );
+    return client.send<ApiResponseSetupStatus, ApiResponseSetupStatus>(
+      $request,
+    );
+  }
+
+  @override
+  Future<Response<ApiResponseVoid>> _apiAdminAuthSetupPost({
+    required Registration? body,
+    SwaggerMetaData swaggerMetaData = const SwaggerMetaData(
+      description: '',
+      summary: '使用部署设置码注册管理员',
+      operationId: 'registerAdministrator',
+      consumes: [],
+      produces: [],
+      security: [],
+      tags: ["认证"],
+      deprecated: false,
+    ),
+  }) {
+    final Uri $url = Uri.parse('/api/admin/auth/setup');
+    final $body = body;
+    final Request $request = Request(
+      'POST',
+      $url,
+      client.baseUrl,
+      body: $body,
+      tag: swaggerMetaData,
+    );
+    return client.send<ApiResponseVoid, ApiResponseVoid>($request);
+  }
+
+  @override
   Future<Response<ApiResponsePageResultDepartmentSummary>>
   _apiAdminDepartmentsArchiveGet({
     String? authorization,

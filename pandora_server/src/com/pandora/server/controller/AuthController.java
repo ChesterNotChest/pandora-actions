@@ -51,7 +51,7 @@ public class AuthController {
     /**
      * 管理端登录：凭据与账号状态通过后即签发管理端会话。
      *
-     * <p>任何有效职位都取得 {@code adminAdmission=GRANTED}；未知账号、错误密码
+     * <p>有效管理员取得 {@code adminAdmission=GRANTED}；未知账号、错误密码
      * 与停用账号仍返回统一 401，不泄露账号存在性或停用原因。
      */
     @PostMapping("/api/admin/auth/login")

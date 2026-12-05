@@ -110,12 +110,8 @@ public class TaskCloseReviewTest {
         conflict(() -> fixture.service.review(创始人, founderTask, ReviewDecision.ACCEPT));
         assertEquals(founderRelations, relationRows(founderTask));
 
-        long adminTask = rootTask(管理员, "管理员待创始人审核");
-        assertEquals(TaskStatus.PENDING_REVIEW, fixture.service.detail(管理员, adminTask).status());
-        assertEquals(ErrorCode.FORBIDDEN, assertThrows(ApiException.class,
-                () -> fixture.service.review(管理员, adminTask, ReviewDecision.ACCEPT)).getCode());
-        assertEquals(TaskStatus.IN_PROGRESS, fixture.service.review(
-                创始人, adminTask, ReviewDecision.ACCEPT).status());
+        long adminTask = rootTask(管理员, "管理员免审创建");
+        assertEquals(TaskStatus.IN_PROGRESS, fixture.service.detail(管理员, adminTask).status());
         TaskDetailResponse adminBeforeClose = fixture.service.terminate(管理员, adminTask);
         assertEquals(TaskStatus.TO_BE_CLOSED, adminBeforeClose.status());
         assertNull(adminBeforeClose.completedTime());
