@@ -85,6 +85,22 @@ final class CustomerApiRepository implements CustomerRepository {
   );
 
   @override
+  Future<CustomerPage<CustomerLiaison>> listCustomerLiaisons(
+    int id, {
+    required int page,
+    required int size,
+  }) => _decode(
+    (client, auth) => client.apiCustomersIdLiaisonsGet(
+      authorization: auth,
+      id: id,
+      page: page,
+      size: size,
+    ),
+    (data) =>
+        CustomerProjectionCodec.page(data, CustomerProjectionCodec.liaison),
+  );
+
+  @override
   Future<void> addCustomerMembership(int id, int membershipId) async {
     await _api.invoke(
       (client, auth) => client.apiCustomersIdMembershipsMembershipIdPut(

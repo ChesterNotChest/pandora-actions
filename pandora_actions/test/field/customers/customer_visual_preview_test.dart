@@ -98,6 +98,13 @@ class _PreviewRepository implements CustomerRepository {
   );
 
   @override
+  Future<CustomerPage<CustomerLiaison>> listCustomerLiaisons(
+    int customerId, {
+    required int page,
+    required int size,
+  }) async => CustomerPage(items: const [], page: page, size: size, total: 0);
+
+  @override
   Future<CustomerPage<CustomerUser>> listCustomerUsers(
     int customerId, {
     required int page,
