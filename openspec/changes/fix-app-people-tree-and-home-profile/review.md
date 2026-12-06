@@ -76,3 +76,23 @@ VERDICT: APPROVE
 - 渲染：`.cache/outputs/pr123-review/home-light.png`、`directory-light.png`、`directory-dark.png`。截图为实际页面组件与测试数据的Flutter渲染，未手工重画页面。
 - 日志：`.cache/pr123-review-backend.log`、`.cache/pr123-review-flutter.log`、`.cache/pr123-contract-compare.log`、`.cache/pr123-contract-server.log`、`.cache/pr123-review-render.log`。
 - 本轮临时后端已退出，测试MySQL容器已停止；产品代码未修改。截图待用户审阅，审查记录尚未提交。
+
+## 三审（2026-12-06）
+
+审查提交：`109256bac8e9fbca81fffef5e8e4789dde56a4d8`，PR #123。沿用二审对全部三个规格增量和完整实现链路的核对，逐项复核本轮七个差异文件及前轮修改意见。结论：**LGTM，前轮两项修改意见关闭。**
+
+管理端成功响应夹具已补齐必填 `restrictedBusiness`，true/false 均保持组织投影不变；原无效归属场景继续执行业务校验。三路读取仍并行，改用 `Future.wait` 后原业务异常直接上抛，原两项失败用例已通过。
+
+部门测试已实际返回两个部门并分别断言受限，补齐单次组织快照、分页查询、日志权限准则读取及空页不取快照的断言；人员查找已分别覆盖缺失、null、非 bool；首页测试已实际点击铃铛，验证不触发资料入口，并验证铃铛尺寸与身份命中区分离。二审已核对的灰部门可进入、真实壳头像/ID导航、五栏与返回状态测试本轮一并通过。
+
+本轮验证：
+
+- 后端 `DepartmentServiceTest` 31 项、`DepartmentControllerTest` 10 项、`UserServiceTest` 68 项，共 109 项通过，0 失败、0 错误、0 跳过。
+- Flutter 人员查找页面/API、首页问候/铃铛/页面、真实壳导航、管理端组织仓储，共 86 项通过。
+- `openspec validate fix-app-people-tree-and-home-profile --type change --strict --no-interactive` 通过；`git diff --check` 通过。
+- OpenAPI、生成客户端和后端契约实现本轮未变，沿用二审实际后端导出与两份契约快照全量一致的结果。
+- 本轮日志：`.cache/pr123-third-backend.log`、`.cache/pr123-third-flutter.log`；后端数量取自本轮 Surefire 报告。
+
+本轮仅更新审查记录。跨分支同步及对接收尾按后续整合处理，不追加修改意见；现有任务勾选保留实际状态。
+
+VERDICT: APPROVE
