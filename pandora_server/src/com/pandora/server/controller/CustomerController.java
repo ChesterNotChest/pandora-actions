@@ -100,10 +100,8 @@ public class CustomerController {
             @RequestHeader(value = "Authorization", required = false) String token,
             @PathVariable long id,
             @RequestParam(defaultValue = "0") int page,
-            @RequestParam(defaultValue = "20") int size,
-            @RequestParam(defaultValue = "false") boolean includeInactive) {
-        return ApiResponse.ok(users.page(permissions.currentActor(token), id, page, size,
-                includeInactive));
+            @RequestParam(defaultValue = "20") int size) {
+        return ApiResponse.ok(users.page(permissions.currentActor(token), id, page, size));
     }
 
     @PostMapping("/{id}/users")
@@ -120,14 +118,6 @@ public class CustomerController {
             @PathVariable long id, @PathVariable long userId,
             @RequestBody CustomerDtos.CustomerUserWrite request) {
         return ApiResponse.ok(users.update(permissions.currentActor(token), id, userId, request));
-    }
-
-    @PostMapping("/{id}/users/{userId}/regrant")
-    public ApiResponse<CustomerDtos.CustomerUserView> regrantUser(
-            @RequestHeader(value = "Authorization", required = false) String token,
-            @PathVariable long id, @PathVariable long userId,
-            @RequestBody CustomerDtos.CustomerUserWrite request) {
-        return ApiResponse.ok(users.regrant(permissions.currentActor(token), id, userId, request));
     }
 
     @DeleteMapping("/{id}/users/{userId}")

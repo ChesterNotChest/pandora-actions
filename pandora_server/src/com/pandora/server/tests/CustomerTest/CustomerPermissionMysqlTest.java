@@ -362,19 +362,16 @@ public class CustomerPermissionMysqlTest {
         customerUsers.remove(founder, customerId, employee.id());
         assertEquals(0, customers.page(employee, null, 0, 20).total());
         assertForbidden(() -> customers.get(employee, customerId));
-        assertEquals(1, jdbc.queryForObject(
+        assertEquals(0, jdbc.queryForObject(
+                "select count(*) from customer_user where customer_id=? and user_id=?",
+                Integer.class, customerId, employee.id()),
+                "人工收回物理删除关系行");
+
+        // 重复收回幂等成功，仍无关系行。
+        customerUsers.remove(founder, customerId, employee.id());
+        assertEquals(0, jdbc.queryForObject(
                 "select count(*) from customer_user where customer_id=? and user_id=?",
                 Integer.class, customerId, employee.id()));
-        java.sql.Timestamp disabled = jdbc.queryForObject(
-                "select disabled_at from customer_user where customer_id=? and user_id=?",
-                java.sql.Timestamp.class, customerId, employee.id());
-        assertTrue(disabled != null);
-
-        customerUsers.remove(founder, customerId, employee.id());
-        java.sql.Timestamp still = jdbc.queryForObject(
-                "select disabled_at from customer_user where customer_id=? and user_id=?",
-                java.sql.Timestamp.class, customerId, employee.id());
-        assertEquals(disabled, still);
     }
 
     @Test

@@ -76,14 +76,12 @@ public class CustomerUserExpiryCleanupMysqlTest {
 
     @Test
     @Timeout(60)
-    @DisplayName("到期一律删除含已撤销行且不写审计")
-    void expiredRowsDestroyedIncludingDisabledWithoutAudit() {
+    @DisplayName("到期清理仅删除授权行")
+    void expiredRowsDestroyedNarrowlyWithoutAudit() {
         PermissionEvaluator.UserFact founder = users.create(Role.FOUNDER);
         userIds.add(founder.id());
         PermissionEvaluator.UserFact expiredUser = users.create(Role.EMPLOYEE);
         userIds.add(expiredUser.id());
-        PermissionEvaluator.UserFact revokedUser = users.create(Role.EMPLOYEE);
-        userIds.add(revokedUser.id());
         PermissionEvaluator.UserFact futureUser = users.create(Role.EMPLOYEE);
         userIds.add(futureUser.id());
         long customerId = createCustomer(founder);
@@ -92,20 +90,15 @@ public class CustomerUserExpiryCleanupMysqlTest {
         // 有效且已到期：清理物理删除。收回时间不得早于创建时间，
         // 已到期行用 revoke_at = created_at 构造（下一毫秒即到期）。
         long expiredId = createExpired(founder, customerId, expiredUser.id(), true);
-        // 已人工撤销且收回时间同样已过：一律删除，不设永久保留例外。
-        // 夹具顺序必须先撤销写 disabled_at、再安排到期：到期后 remove 已幂等，
-        // 不能靠“先过期后撤销”构造该状态。
-        long revokedId = createExpiredAfterRevoke(founder, customerId, revokedUser.id(), false);
         // 未到期：保留。
         long futureId = create(founder, customerId, futureUser.id(),
                 false, now.plusSeconds(86400));
 
         int destroyed = cleanup.runOnce();
-        assertEquals(2, destroyed, "本轮销毁两条到期关系（含已撤销行）");
+        assertEquals(1, destroyed, "本轮只销毁一条到期关系");
         assertEquals(0, count("select count(*) from customer_user where id=?", expiredId));
-        assertEquals(0, count("select count(*) from customer_user where id=?", revokedId));
         assertEquals(1, count("select count(*) from customer_user where id=?", futureId));
-        assertEquals(1, customerUsers.page(founder, customerId, 0, 20, false).total());
+        assertEquals(1, customerUsers.page(founder, customerId, 0, 20).total());
 
         // 自动到期是系统清理：不写任何 CUSTOMER_USER_EXPIRE 审计。
         assertEquals(0, count("select count(*) from business_audit_log "
@@ -120,7 +113,6 @@ public class CustomerUserExpiryCleanupMysqlTest {
                 new CustomerDtos.CustomerUserCreateRequest(
                         expiredUser.id(), true, false, false, false, null));
         assertNotEquals(expiredId, recreated.id());
-        assertTrue(recreated.active());
     }
 
     @Test
@@ -151,7 +143,7 @@ public class CustomerUserExpiryCleanupMysqlTest {
         // 第二轮从游标越过处继续，销毁剩余到期行后重置游标。
         assertEquals(1, cleanup.runOnce());
         assertEquals(0, count("select count(*) from customer_user where id=?", thirdId));
-        assertEquals(0, customerUsers.page(founder, customerId, 0, 20, false).total());
+        assertEquals(0, customerUsers.page(founder, customerId, 0, 20).total());
 
         // 游标已重置：再来一轮从开头重扫，全部行已删除则无事可做。
         assertEquals(0, cleanup.runOnce());
@@ -180,16 +172,6 @@ public class CustomerUserExpiryCleanupMysqlTest {
                                long userId, boolean canViewContact) {
         long id = customerUsers.create(founder, customerId, new CustomerDtos.CustomerUserCreateRequest(
                 userId, canViewContact, false, false, false, null)).id();
-        expireNow(founder, customerId, userId, id);
-        return id;
-    }
-
-    /** 先撤销写首次 disabled_at，再安排到期：真正构造“已人工撤销且到期”的夹具行。 */
-    private long createExpiredAfterRevoke(PermissionEvaluator.UserFact founder, long customerId,
-                                          long userId, boolean canViewContact) {
-        long id = customerUsers.create(founder, customerId, new CustomerDtos.CustomerUserCreateRequest(
-                userId, canViewContact, false, false, false, null)).id();
-        customerUsers.remove(founder, customerId, userId);
         expireNow(founder, customerId, userId, id);
         return id;
     }

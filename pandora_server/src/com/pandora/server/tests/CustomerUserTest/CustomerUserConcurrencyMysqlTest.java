@@ -43,10 +43,10 @@ import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.mockingDetails;
 
 /**
- * 客户授权撤销的真实 MySQL 锁后当前读回归。
+ * 客户授权人工收回的真实 MySQL 锁后当前读回归。
  *
- * <p>撤销线程先通过权限矩阵并停在 customer 锁之前；另一事务在此期间新建/重授并
- * 提交。撤销随后必须看到当前行并撤销它，不能按等待前的 RR 快照直接幂等返回。
+ * <p>收回线程先通过权限矩阵并停在 customer 锁之前；另一事务在此期间新建/编辑并
+ * 提交。收回随后必须看到当前行并物理删除它，不能按等待前的 RR 快照直接幂等返回。
  */
 @SpringBootTest
 @ActiveProfiles("test")
@@ -98,7 +98,7 @@ public class CustomerUserConcurrencyMysqlTest {
 
     @Test
     @Timeout(60)
-    @DisplayName("撤销等待客户锁时新建授权先提交，撤销必须作用于新行")
+    @DisplayName("收回等待客户锁时新建授权先提交，收回必须删除新行")
     void removeSeesRelationCreatedWhileWaitingForCustomerLock() throws Exception {
         Fixture fixture = fixture();
 
@@ -115,7 +115,7 @@ public class CustomerUserConcurrencyMysqlTest {
                 }
             });
             assertTrue(block.entered().await(10, TimeUnit.SECONDS),
-                    "撤销应停在 customer 锁之前");
+                    "收回应停在 customer 锁之前");
 
             // 等待期间另一事务新建授权并提交。
             customerUsers.create(fixture.founder(), fixture.customerId(),
@@ -123,16 +123,13 @@ public class CustomerUserConcurrencyMysqlTest {
                             fixture.employee().id(), true, false, false, false, null));
             Map<String, Object> created = relation(fixture.customerId(), fixture.employee().id());
             long relationId = ((Number) created.get("id")).longValue();
-            assertNull(created.get("disabled_at"));
 
             block.release().countDown();
             Throwable failure = remove.get(20, TimeUnit.SECONDS);
-            assertNull(failure, "撤销应成功完成");
+            assertNull(failure, "收回应成功完成");
 
-            Map<String, Object> after = relation(fixture.customerId(), fixture.employee().id());
-            assertEquals(relationId, ((Number) after.get("id")).longValue());
-            assertNotNull(after.get("disabled_at"), "撤销必须作用于等待期间新建的当前行");
-            assertEquals(1, count("select count(*) from customer_user where customer_id=? and user_id=?",
+            // 收回必须作用于等待期间新建的当前行：组合窄删除物理移除。
+            assertEquals(0, count("select count(*) from customer_user where customer_id=? and user_id=?",
                     fixture.customerId(), fixture.employee().id()));
         } finally {
             block.release().countDown();
@@ -142,14 +139,12 @@ public class CustomerUserConcurrencyMysqlTest {
 
     @Test
     @Timeout(60)
-    @DisplayName("撤销等待客户锁时重授先提交，撤销必须撤销重授后的当前行")
-    void removeSeesRegrantCommittedWhileWaitingForCustomerLock() throws Exception {
+    @DisplayName("收回等待客户锁时编辑先提交，收回必须删除编辑后的当前行")
+    void removeSeesUpdateCommittedWhileWaitingForCustomerLock() throws Exception {
         Fixture fixture = fixture();
         long relationId = customerUsers.create(fixture.founder(), fixture.customerId(),
                 new CustomerDtos.CustomerUserCreateRequest(
                         fixture.employee().id(), false, false, false, false, null)).id();
-        customerUsers.remove(fixture.founder(), fixture.customerId(), fixture.employee().id());
-        assertNotNull(relation(fixture.customerId(), fixture.employee().id()).get("disabled_at"));
 
         Block block = blockNextCustomerLock();
         ExecutorService pool = Executors.newSingleThreadExecutor();
@@ -164,25 +159,19 @@ public class CustomerUserConcurrencyMysqlTest {
                 }
             });
             assertTrue(block.entered().await(10, TimeUnit.SECONDS),
-                    "撤销应停在 customer 锁之前");
+                    "收回应停在 customer 锁之前");
 
-            customerUsers.regrant(fixture.founder(), fixture.customerId(),
+            customerUsers.update(fixture.founder(), fixture.customerId(),
                     fixture.employee().id(),
                     new CustomerDtos.CustomerUserWrite(true, true, false, false));
-            Map<String, Object> regranted = relation(fixture.customerId(),
-                    fixture.employee().id());
-            assertEquals(relationId, ((Number) regranted.get("id")).longValue());
-            assertNull(regranted.get("disabled_at"));
 
             block.release().countDown();
             Throwable failure = remove.get(20, TimeUnit.SECONDS);
-            assertNull(failure, "撤销应成功完成");
+            assertNull(failure, "收回应成功完成");
 
-            Map<String, Object> after = relation(fixture.customerId(), fixture.employee().id());
-            assertEquals(relationId, ((Number) after.get("id")).longValue());
-            assertNotNull(after.get("disabled_at"), "撤销必须作用于重授后的同一行");
-            assertEquals(1, count("select count(*) from customer_user where customer_id=? and user_id=?",
-                    fixture.customerId(), fixture.employee().id()));
+            assertEquals(0, count("select count(*) from customer_user where customer_id=? and user_id=?",
+                    fixture.customerId(), fixture.employee().id()),
+                    "收回必须删除等待期间编辑后的当前行");
         } finally {
             block.release().countDown();
             pool.shutdownNow();
@@ -192,8 +181,7 @@ public class CustomerUserConcurrencyMysqlTest {
     @Test
     @Timeout(60)
     @DisplayName("并发提交同一客户用户串行复用同一行且均按编辑生效")
-    void concurrentGrantsSerializeOnCustomerLockAndReuseSameRow() throws Exception {
-        Fixture fixture = fixture();
+    void concurrentGrantsSerializeOnCustomerLockAndReuseSameRow() throws Exception {        Fixture fixture = fixture();
         long relationId = customerUsers.create(fixture.founder(), fixture.customerId(),
                 new CustomerDtos.CustomerUserCreateRequest(
                         fixture.employee().id(), false, false, false, false, null)).id();
@@ -278,7 +266,7 @@ public class CustomerUserConcurrencyMysqlTest {
     }
 
     private Map<String, Object> relation(long customerId, long userId) {
-        return jdbc.queryForMap("select id, disabled_at from customer_user"
+        return jdbc.queryForMap("select id, revoke_at from customer_user"
                 + " where customer_id=? and user_id=?", customerId, userId);
     }
 

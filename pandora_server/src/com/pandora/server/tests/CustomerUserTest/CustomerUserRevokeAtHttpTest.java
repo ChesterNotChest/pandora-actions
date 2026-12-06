@@ -35,7 +35,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  * 收回时间的 HTTP 契约：输入带显式偏移可解析、超过 3 位小数被拒、
  * 输出固定 UTC Z 毫秒；请求体三态（缺键保持、显式 null 清空、非空设置）。
  *
- * <p>不加测试事务：撤销后的行内断言要看到已提交事实，且失败审计独立落库。
+ * <p>不加测试事务：删除后的行内断言要看到已提交事实，且失败审计独立落库。
  */
 @SpringBootTest
 @ActiveProfiles("test")
@@ -117,7 +117,7 @@ public class CustomerUserRevokeAtHttpTest {
 
     @Test
     @Timeout(60)
-    @DisplayName("请求体三态：缺键保持、显式 null 清空、非空设置；撤销行清空仍撤销")
+    @DisplayName("请求体三态：缺键保持、显式 null 清空、非空设置；删除后编辑 404")
     void requestBodyThreeStates() throws Exception {
         Fixture fixture = fixture("三态客户");
         PermissionEvaluator.UserFact founder = fixture.founder();
@@ -131,7 +131,6 @@ public class CustomerUserRevokeAtHttpTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"userId\":" + employeeId + "}"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.data.active").value(true))
                 .andExpect(jsonPath("$.data.revokeAt").isEmpty());
 
         // 创建显式 null：同为长期有效。
@@ -167,39 +166,34 @@ public class CustomerUserRevokeAtHttpTest {
                         java.sql.Timestamp.class, customerId, employeeId),
                 "缺键必须保持原值");
 
-        // 更新显式 null：清空为长期有效，且不改写撤销状态。
+        // 更新显式 null：清空为长期有效。
         mvc.perform(put("/api/customers/" + customerId + "/users/" + employeeId)
                         .header("Authorization", token)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"canViewNotes\":false,\"revokeAt\":null}"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.data.active").value(true))
                 .andExpect(jsonPath("$.data.revokeAt").isEmpty());
         assertNull(dbRevokeAt(customerId, employeeId));
-        assertNull(jdbc.queryForObject(
-                "select disabled_at from customer_user where customer_id=? and user_id=?",
-                java.sql.Timestamp.class, customerId, employeeId));
 
-        // 已人工撤销行清空收回时间后仍是撤销状态：清空不恢复、不删除。
+        // 人工收回物理删除关系行；迟到 PUT 404 不恢复，再次授权走新建。
         mvc.perform(delete("/api/customers/" + customerId + "/users/" + employeeId)
                         .header("Authorization", token))
                 .andExpect(status().isOk());
-        java.sql.Timestamp disabledAt = jdbc.queryForObject(
-                "select disabled_at from customer_user where customer_id=? and user_id=?",
-                java.sql.Timestamp.class, customerId, employeeId);
+        assertEquals(0, jdbc.queryForObject(
+                "select count(*) from customer_user where customer_id=? and user_id=?",
+                Long.class, customerId, employeeId));
         mvc.perform(put("/api/customers/" + customerId + "/users/" + employeeId)
                         .header("Authorization", token)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"canViewContact\":true,\"revokeAt\":null}"))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.error.code").value("NOT_FOUND"));
+        mvc.perform(post("/api/customers/" + customerId + "/users")
+                        .header("Authorization", token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"userId\":" + employeeId + ",\"canViewContact\":true}"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.data.active").value(false));
-        assertEquals(disabledAt, jdbc.queryForObject(
-                "select disabled_at from customer_user where customer_id=? and user_id=?",
-                java.sql.Timestamp.class, customerId, employeeId));
-        assertNull(dbRevokeAt(customerId, employeeId));
-        assertEquals(1, jdbc.queryForObject(
-                "select count(*) from customer_user where customer_id=? and user_id=?",
-                Long.class, customerId, employeeId));
+                .andExpect(jsonPath("$.data.canViewContact").value(true));
     }
 
     private java.sql.Timestamp dbRevokeAt(long customerId, long userId) {

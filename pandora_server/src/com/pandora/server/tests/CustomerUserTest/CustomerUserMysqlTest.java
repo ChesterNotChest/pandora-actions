@@ -37,9 +37,8 @@ import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.Mockito.doReturn;
 
 /**
- * 客户授权：默认四项全 false、创建与更新分离且重复创建 409、撤销后只能显式
- * 重授复用同一行、创始人专属维护、分页默认只取有效关系并批量返回真实姓名
- * （停用用户也保留姓名）。
+ * 客户授权：默认四项全 false、创建与编辑与收回分离、人工收回物理删除且重复
+ * 幂等、创始人专属维护、有效名单分页批量返回真实姓名（停用用户也保留姓名）。
  */
 @SpringBootTest
 @ActiveProfiles("test")
@@ -69,7 +68,6 @@ public class CustomerUserMysqlTest {
         assertFalse(granted.canViewAddress());
         assertFalse(granted.canViewNotes());
         assertFalse(granted.canViewMembership());
-        assertTrue(granted.active());
         assertNull(granted.revokeAt());
         assertEquals("测试用户" + employee.id(), granted.name());
 
@@ -80,15 +78,15 @@ public class CustomerUserMysqlTest {
         assertEquals(403, statusOf(() -> customers.patch(employee, customerId, edit)));
 
         PageResult<CustomerDtos.CustomerUserView> page =
-                customerUsers.page(founder, customerId, 0, 20, false);
+                customerUsers.page(founder, customerId, 0, 20);
         assertEquals(1, page.total());
         assertEquals(employee.id(), page.items().get(0).userId());
         assertEquals("测试用户" + employee.id(), page.items().get(0).name());
     }
 
     @Test
-    @DisplayName("撤销重授和组织变化")
-    void revokeRegrantReusesRowAndOrganizationChangeDoesNotRestore() {
+    @DisplayName("收回后重新创建不复用旧行")
+    void revokeDeletesRowAndRecreateUsesNewRow() {
         PermissionEvaluator.UserFact founder = users.create(Role.FOUNDER);
         PermissionEvaluator.UserFact secondFounder = users.create(Role.FOUNDER);
         PermissionEvaluator.UserFact employee = users.create(Role.EMPLOYEE);
@@ -96,47 +94,41 @@ public class CustomerUserMysqlTest {
         CustomerDtos.CustomerUserView first = customerUsers.create(founder, customerId,
                 new CustomerDtos.CustomerUserCreateRequest(
                         employee.id(), true, false, false, false, null));
-        long relationId = first.id();
-        Timestamp createdAt = jdbc.queryForObject(
-                "select created_at from customer_user where id=?", Timestamp.class, relationId);
+        long firstId = first.id();
 
+        // 人工收回物理删除关系行；客户与其它资源保持。
         customerUsers.remove(founder, customerId, employee.id());
-        Timestamp disabled = jdbc.queryForObject(
-                "select disabled_at from customer_user where id=?", Timestamp.class, relationId);
-        assertTrue(disabled != null);
+        assertEquals(0, jdbc.queryForObject(
+                "select count(*) from customer_user where customer_id=? and user_id=?",
+                Integer.class, customerId, employee.id()));
         assertEquals(403, statusOf(() -> customers.get(employee, customerId)));
 
-        // 组织职位变化不会补建或恢复关系；只有明确重授动作才恢复同一行。
+        // 组织职位变化不会补建或恢复关系；再次授权走创建生成新行。
         users.role(employee.id(), Role.DEPARTMENT_HEAD);
         assertEquals(403, statusOf(() -> customers.get(employee, customerId)));
-        assertEquals(0, customerUsers.page(founder, customerId, 0, 20, false).total());
+        assertEquals(0, customerUsers.page(founder, customerId, 0, 20).total());
 
-        CustomerDtos.CustomerUserView regranted = customerUsers.regrant(secondFounder,
-                customerId, employee.id(),
-                new CustomerDtos.CustomerUserWrite(false, true, true, false));
-        assertEquals(relationId, regranted.id());
-        assertTrue(regranted.active());
-        assertEquals(secondFounder.id(), regranted.grantedBy());
-        assertFalse(regranted.canViewContact());
-        assertTrue(regranted.canViewAddress());
-        assertTrue(regranted.canViewNotes());
-        assertFalse(regranted.canViewMembership());
-        assertEquals("测试用户" + employee.id(), regranted.name());
-        assertEquals(createdAt, jdbc.queryForObject(
-                "select created_at from customer_user where id=?", Timestamp.class, relationId));
-        assertNull(jdbc.queryForObject(
-                "select disabled_at from customer_user where id=?", Timestamp.class, relationId));
+        CustomerDtos.CustomerUserView recreated = customerUsers.create(secondFounder,
+                customerId, new CustomerDtos.CustomerUserCreateRequest(
+                        employee.id(), false, true, true, false, null));
+        assertTrue(recreated.id() != firstId);
+        assertEquals(secondFounder.id(), recreated.grantedBy());
+        assertFalse(recreated.canViewContact());
+        assertTrue(recreated.canViewAddress());
+        assertTrue(recreated.canViewNotes());
+        assertFalse(recreated.canViewMembership());
+        assertEquals("测试用户" + employee.id(), recreated.name());
         assertEquals(1, jdbc.queryForObject(
                 "select count(*) from customer_user where customer_id=? and user_id=?",
                 Integer.class, customerId, employee.id()));
-        assertEquals(1, customerUsers.page(founder, customerId, 0, 20, false).total());
+        assertEquals(1, customerUsers.page(founder, customerId, 0, 20).total());
 
+        // 重复收回幂等成功，不抛错也不新增行。
         customerUsers.remove(founder, customerId, employee.id());
-        Timestamp firstDisabled = jdbc.queryForObject(
-                "select disabled_at from customer_user where id=?", Timestamp.class, relationId);
         customerUsers.remove(founder, customerId, employee.id());
-        assertEquals(firstDisabled, jdbc.queryForObject(
-                "select disabled_at from customer_user where id=?", Timestamp.class, relationId));
+        assertEquals(0, jdbc.queryForObject(
+                "select count(*) from customer_user where customer_id=? and user_id=?",
+                Integer.class, customerId, employee.id()));
     }
 
     @Test
@@ -156,8 +148,8 @@ public class CustomerUserMysqlTest {
                         admin.id(), true, true, true, true, null))));
         assertEquals(0, jdbc.queryForObject(
                 "select count(*) from customer_user where customer_id=?", Integer.class, customerId));
-        assertEquals(403, statusOf(() -> customerUsers.page(admin, customerId, 0, 20, false)));
-        assertEquals(403, statusOf(() -> customerUsers.page(employee, customerId, 0, 20, false)));
+        assertEquals(403, statusOf(() -> customerUsers.page(admin, customerId, 0, 20)));
+        assertEquals(403, statusOf(() -> customerUsers.page(employee, customerId, 0, 20)));
     }
 
     @Test
@@ -180,7 +172,7 @@ public class CustomerUserMysqlTest {
         jdbc.update("update app_user set status='DISABLED' where user_id=?", first.id());
 
         PageResult<CustomerDtos.CustomerUserView> page =
-                customerUsers.page(founder, customerId, 0, 20, false);
+                customerUsers.page(founder, customerId, 0, 20);
         assertEquals(2, page.total());
         assertEquals(List.of(first.id(), third.id()),
                 page.items().stream().map(CustomerDtos.CustomerUserView::userId).toList());
@@ -200,7 +192,7 @@ public class CustomerUserMysqlTest {
                 .when(customerUserRepository).findActiveRowsByCustomerId(anyLong(),
                         any(Instant.class), any(Pageable.class));
         PageResult<CustomerDtos.CustomerUserView> missingName =
-                customerUsers.page(founder, customerId, 0, 20, false);
+                customerUsers.page(founder, customerId, 0, 20);
         assertEquals(1, missingName.items().size());
         assertNull(missingName.items().get(0).name());
     }
@@ -219,7 +211,7 @@ public class CustomerUserMysqlTest {
         assertEquals(404, statusOf(() -> customerUsers.create(founder, missingCustomer,
                 new CustomerDtos.CustomerUserCreateRequest(
                         users.create(Role.EMPLOYEE).id(), false, false, false, false, null))));
-        assertEquals(404, statusOf(() -> customerUsers.page(founder, missingCustomer, 0, 20, false)));
+        assertEquals(404, statusOf(() -> customerUsers.page(founder, missingCustomer, 0, 20)));
     }
 
     @Test
@@ -234,7 +226,7 @@ public class CustomerUserMysqlTest {
         assertEquals(400, statusOf(() -> customerUsers.create(founder, customerId,
                 new CustomerDtos.CustomerUserCreateRequest(
                         employee.id(), false, false, false, false, beforeCreation))));
-        assertEquals(0, customerUsers.page(founder, customerId, 0, 20, false).total());
+        assertEquals(0, customerUsers.page(founder, customerId, 0, 20).total());
 
         CustomerDtos.CustomerUserView granted = customerUsers.create(founder, customerId,
                 new CustomerDtos.CustomerUserCreateRequest(
@@ -257,23 +249,26 @@ public class CustomerUserMysqlTest {
                 "select revoke_at from customer_user where id=?", Timestamp.class, granted.id())
                 .toInstant());
 
-        // 再次更新改期与显式清空均合法，全程同一行。
+        // 已到期的行不能再编辑：改期与显式清空都 404，不能借清空恢复授权；
+        // 行保留至后台清理，人工收回可立即物理删除。
         CustomerDtos.CustomerUserWrite rescheduleEdit =
                 new CustomerDtos.CustomerUserWrite(false, false, false, false);
         rescheduleEdit.setRevokeAt(Instant.now().plusSeconds(86400));
-        CustomerDtos.CustomerUserView rescheduled = customerUsers.update(founder, customerId,
-                employee.id(), rescheduleEdit);
-        assertEquals(granted.id(), rescheduled.id());
+        assertEquals(404, statusOf(() -> customerUsers.update(founder, customerId,
+                employee.id(), rescheduleEdit)));
         CustomerDtos.CustomerUserWrite clearEdit =
                 new CustomerDtos.CustomerUserWrite(false, false, false, false);
         clearEdit.setRevokeAt(null);
-        CustomerDtos.CustomerUserView cleared = customerUsers.update(founder, customerId,
-                employee.id(), clearEdit);
-        assertEquals(granted.id(), cleared.id());
-        assertNull(cleared.revokeAt());
-        assertNull(jdbc.queryForObject(
-                "select revoke_at from customer_user where id=?", Timestamp.class, granted.id()));
+        assertEquals(404, statusOf(() -> customerUsers.update(founder, customerId,
+                employee.id(), clearEdit)));
         assertEquals(1, jdbc.queryForObject(
+                "select count(*) from customer_user where customer_id=? and user_id=?",
+                Integer.class, customerId, employee.id()));
+        assertEquals(pastRevoke, jdbc.queryForObject(
+                "select revoke_at from customer_user where id=?", Timestamp.class, granted.id())
+                .toInstant());
+        customerUsers.remove(founder, customerId, employee.id());
+        assertEquals(0, jdbc.queryForObject(
                 "select count(*) from customer_user where customer_id=? and user_id=?",
                 Integer.class, customerId, employee.id()));
     }

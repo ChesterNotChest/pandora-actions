@@ -199,7 +199,6 @@ public final class AuditSnapshots {
                 .put("canViewAddress", relation.isCanViewAddress())
                 .put("canViewNotes", relation.isCanViewNotes())
                 .put("canViewMembership", relation.isCanViewMembership())
-                .put("disabled", relation.getDisabledAt() != null)
                 .put("revokeAt", relation.getRevokeAt() == null
                         ? null : relation.getRevokeAt().toString());
     }

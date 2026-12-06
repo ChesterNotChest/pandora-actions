@@ -28,11 +28,12 @@ import java.util.List;
 /**
  * 客户授权事实的维护：只有 cust edit=mng 可调用，且每次写先锁客户行再锁关系行。
  *
- * <p>创建与更新分离：创建只新建（重复 409），更新只编辑现存行（缺失 404，
- * 不清 {@code disabled_at}），显式重授是独立动作（到期未给未来时间/NULL 409）。
- * 人工撤销只写首次 {@code disabled_at} 并保留行。收回时间三态：更新缺键保持、
- * 显式 NULL 清空为长期有效、非空不得早于 {@code created_at}（可早于当前时刻，
- * 保存即已到期由查询即时失权）。
+ * <p>创建与编辑与收回分离：创建只新建（有效同组合 409；同组合旧行已到期则在
+ * 同一事务删除旧行再新建，不阻挡重新授权）；编辑只更新有效现存行（缺失或已
+ * 到期统一 404，不插入、不恢复）；人工收回按组合窄删除现存关系（包含已到期
+ * 待清理行），缺失幂等成功且不新增成功审计，审计失败与删除同事务回滚。
+ * 收回时间三态：编辑缺键保持、显式 NULL 清空为长期有效、非空不得早于
+ * {@code created_at}（可早于当前时刻，保存即已到期由查询即时失权）。
  */
 @Service
 @Transactional
@@ -65,39 +66,31 @@ public class CustomerUserService {
     }
 
     /**
-     * 授权名单：默认只返回当前有效关系；创始人维护可加 includeInactive=true
-     * 返回有效、人工撤销与已到期待清理三类，仍按 userId ASC、id ASC 稳定分页。
+     * 授权名单：只返回当前有效关系，按 userId ASC、id ASC 稳定分页，
+     * total 与集合使用相同 now；姓名一次批量 join 带出，不逐行回查。
      */
     @Transactional(readOnly = true)
     public PageResult<CustomerDtos.CustomerUserView> page(PermissionEvaluator.UserFact actor,
-                                                          long customerId, int page, int size,
-                                                          boolean includeInactive) {
+                                                          long customerId, int page, int size) {
         access.requireManagement(actor);
         Paging.requireValid(page, size);
         customers.findById(customerId).orElseThrow(BusinessException::notFound);
         Instant now = now();
-        if (includeInactive) {
-            long total = customerUsers.countByCustomerId(customerId);
-            // 任意状态批量分页投影：一次 join 带出姓名，不逐行回查（N+1）。
-            List<Object[]> rows = (long) page * size >= total
-                    ? List.of()
-                    : customerUsers.findRowsByCustomerIdWithNames(customerId,
-                            PageRequest.of(page, size));
-            return PageResult.of(rows.stream()
-                    .map(row -> view((CustomerUser) row[0], (String) row[1], now))
-                    .toList(), page, size, total);
-        }
         long total = customerUsers.countActiveAtByCustomerId(customerId, now);
         List<Object[]> rows = (long) page * size >= total
                 ? List.of()
                 : customerUsers.findActiveRowsByCustomerId(customerId, now,
                         PageRequest.of(page, size));
         return PageResult.of(rows.stream()
-                .map(row -> view((CustomerUser) row[0], (String) row[1], now))
+                .map(row -> view((CustomerUser) row[0], (String) row[1]))
                 .toList(), page, size, total);
     }
 
-    /** 创建新关系；同一 customer+user 已有任意状态行时 409，不插入第二行。 */
+    /**
+     * 创建新关系：有效同组合重复创建 409；同组合旧行已到期尚未清理时，
+     * 在同一锁定事务内删除旧行再新建（新 id、新创建时刻、本次操作者为 grantedBy），
+     * 任一失败整单回滚。
+     */
     public CustomerDtos.CustomerUserView create(PermissionEvaluator.UserFact actor,
                                                 long customerId,
                                                 CustomerDtos.CustomerUserCreateRequest request) {
@@ -121,11 +114,15 @@ public class CustomerUserService {
             users.find(userId).orElseThrow(BusinessException::notFound);
             Instant now = now();
 
-            // 客户行锁后的当前读：等待期间新建/重授并已提交的关系必须可见。
+            // 客户行锁后的当前读：等待期间新建并已提交的关系必须可见。
             CustomerUser existing = customerUsers.findByCustomerIdAndUserIdForUpdate(customerId,
                     userId).orElse(null);
             if (existing != null) {
-                throw BusinessException.conflict();
+                if (existing.isActiveAt(now)) {
+                    throw BusinessException.conflict();
+                }
+                // 已到期待清理的旧行：锁后同事务窄删除再新建，不等待清理任务。
+                customerUsers.deleteExpiredById(existing.getId(), now);
             }
             Instant revokeAt = request.revokeAt() == null ? null
                     : request.revokeAt().truncatedTo(ChronoUnit.MILLIS);
@@ -141,9 +138,8 @@ public class CustomerUserService {
             audit.record(actor.id(), com.pandora.server.schema.AuditAction.CUSTOMER_USER_SET,
                     saved.getId(), AuditRelatedType.USER, userId, AuditSnapshot.empty(),
                     AuditSnapshots.customerUser(saved));
-            // 任意状态投影回填姓名：到期/已撤销行仍有姓名，不因有效谓词漏查。
             String name = userName(customerId, userId);
-            return view(saved, name, now);
+            return view(saved, name);
         } catch (RuntimeException ex) {
             audit.failure(failure, ex);
             throw ex;
@@ -151,8 +147,8 @@ public class CustomerUserService {
     }
 
     /**
-     * 编辑已存在关系：四项 bool 整单替换，收回时间按三态（缺键保持、显式 NULL
-     * 清空、非空设置）。不清 {@code disabled_at}，恢复授权必须走独立重授动作。
+     * 编辑有效现存关系：四项 bool 整单替换，收回时间按三态（缺键保持、显式 NULL
+     * 清空、非空设置）。缺失或已到期统一 404，不插入、不恢复。
      */
     public CustomerDtos.CustomerUserView update(PermissionEvaluator.UserFact actor,
                                                 long customerId, long userId,
@@ -172,10 +168,14 @@ public class CustomerUserService {
             access.requireManagement(actor);
             customers.lockById(customerId).orElseThrow(BusinessException::notFound);
 
-            // 客户行锁后的当前读：等待期间新建/重授并已提交的关系必须可见。
+            // 客户行锁后的当前读：等待期间新建并已提交的关系必须可见。
             CustomerUser relation = customerUsers.findByCustomerIdAndUserIdForUpdate(customerId,
                     userId).orElseThrow(BusinessException::notFound);
+            // 等待锁期间收回时间已到：按已到期统一 404，不得清空期限恢复授权。
             Instant now = now();
+            if (!relation.isActiveAt(now)) {
+                throw BusinessException.notFound();
+            }
             AuditSnapshot before = AuditSnapshots.customerUser(relation);
             if (request.hasRevokeAt()) {
                 Instant requested = request.getRevokeAt() == null ? null
@@ -189,9 +189,8 @@ public class CustomerUserService {
             audit.record(actor.id(), com.pandora.server.schema.AuditAction.CUSTOMER_USER_SET,
                     saved.getId(), AuditRelatedType.USER, userId, before,
                     AuditSnapshots.customerUser(saved));
-            // 任意状态投影回填姓名：编辑已撤销/到期行时不丢姓名。
             String name = userName(customerId, userId);
-            return view(saved, name, now);
+            return view(saved, name);
         } catch (RuntimeException ex) {
             audit.failure(failure, ex);
             throw ex;
@@ -199,61 +198,9 @@ public class CustomerUserService {
     }
 
     /**
-     * 显式重授仍存在的行：清除人工撤销并按本次四项 bool 与收回时间生效。
-     * 收回时间三态同更新；现有收回时刻已过且本次未给未来值或 NULL 时 409，
-     * 不能清掉撤销后立刻又到期。
-     */
-    public CustomerDtos.CustomerUserView regrant(PermissionEvaluator.UserFact actor,
-                                                 long customerId, long userId,
-                                                 CustomerDtos.CustomerUserWrite request) {
-        AuditRelatedType relatedType = userId > 0 ? AuditRelatedType.USER : null;
-        AuditEvent failure = AuditEvent.failure(actor.id(),
-                com.pandora.server.schema.AuditAction.CUSTOMER_USER_SET,
-                AuditTargetType.CUSTOMER_USER, null, relatedType,
-                relatedType == null ? null : userId, AuditSnapshot.empty());
-        try {
-            if (request == null) {
-                throw BusinessException.invalid("body", "请求体不能为空");
-            }
-            if (userId <= 0) {
-                throw BusinessException.invalid("userId", "用户标识无效");
-            }
-            access.requireManagement(actor);
-            customers.lockById(customerId).orElseThrow(BusinessException::notFound);
-            Instant now = now();
-            CustomerUser relation = customerUsers.findByCustomerIdAndUserIdForUpdate(customerId,
-                    userId).orElseThrow(BusinessException::notFound);
-            AuditSnapshot before = AuditSnapshots.customerUser(relation);
-            // 缺键=保持原值；显式 NULL=清空；非空=设置。
-            Instant requested = request.hasRevokeAt()
-                    ? (request.getRevokeAt() == null ? null
-                            : request.getRevokeAt().truncatedTo(ChronoUnit.MILLIS))
-                    : relation.getRevokeAt();
-            if (relation.getRevokeAt() != null && !relation.getRevokeAt().isAfter(now)
-                    && requested != null && !requested.isAfter(now)) {
-                // 现有收回时刻已过：必须显式给未来时间或 NULL（长期有效）；
-                // 缺键保持原过期值或再给过去值都会立刻到期，拒绝。
-                throw BusinessException.conflict();
-            }
-            validateRevokeAt(requested, relation.getCreatedAt());
-            relation.regrant(actor.id(), request.isCanViewContact(), request.isCanViewAddress(),
-                    request.isCanViewNotes(), request.isCanViewMembership());
-            relation.updateRevokeAt(requested);
-            CustomerUser saved = customerUsers.save(relation);
-            audit.record(actor.id(), com.pandora.server.schema.AuditAction.CUSTOMER_USER_SET,
-                    saved.getId(), AuditRelatedType.USER, userId, before,
-                    AuditSnapshots.customerUser(saved));
-            String name = userName(customerId, userId);
-            return view(saved, name, now);
-        } catch (RuntimeException ex) {
-            audit.failure(failure, ex);
-            throw ex;
-        }
-    }
-
-    /**
-     * 人工撤销：只写首次 {@code disabled_at} 并保留行；已撤销、已到期或缺失幂等
-     * 无操作，不调用任何物理删除。
+     * 人工收回：按客户+人员组合物理删除现存关系，包含已到期待清理行。
+     * 缺失幂等成功且不新增成功审计；删除成功提交前沿用人工收回审计，
+     * 审计失败与删除同事务回滚。
      */
     public void remove(PermissionEvaluator.UserFact actor, long customerId, long userId) {
         AuditRelatedType relatedType = userId > 0 ? AuditRelatedType.USER : null;
@@ -267,14 +214,11 @@ public class CustomerUserService {
             }
             access.requireManagement(actor);
             customers.lockById(customerId).orElseThrow(BusinessException::notFound);
-            // 锁后当前读：撤销先等待客户锁时，另一事务的新建/重授若已提交，
-            // 这里必须看到当前有效行并撤销它，不得按旧快照直接幂等返回。
+            // 锁后当前读：收回先等待客户锁时，另一事务的新建若已提交，
+            // 这里必须看到当前行并删除它，不得按旧快照直接幂等返回。
             CustomerUser relation = customerUsers.findByCustomerIdAndUserIdForUpdate(customerId,
                     userId).orElse(null);
-            // 单一时刻：已到期未清理的行按 isActiveAt 判定失权，DELETE 幂等返回，
-            // 不得再写撤销事实；首次撤销与生效判定复用同一 now。
-            Instant now = now();
-            if (relation == null || !relation.isActiveAt(now)) {
+            if (relation == null) {
                 return;
             }
             AuditSnapshot before = AuditSnapshots.customerUser(relation);
@@ -282,7 +226,7 @@ public class CustomerUserService {
                     com.pandora.server.schema.AuditAction.CUSTOMER_USER_REMOVE,
                     AuditTargetType.CUSTOMER_USER, relation.getId(), AuditRelatedType.USER, userId,
                     before);
-            relation.disable(now);
+            customerUsers.deleteByCustomerIdAndUserId(customerId, userId);
             audit.record(actor.id(), com.pandora.server.schema.AuditAction.CUSTOMER_USER_REMOVE,
                     relation.getId(), AuditRelatedType.USER, userId, before,
                     AuditSnapshots.customerUser(relation));
@@ -301,20 +245,17 @@ public class CustomerUserService {
         }
     }
 
-    /** 任意状态关系的姓名回填：单条 join 查询，不按有效谓词过滤。 */
+    /** 关系行姓名回填：单条 join 查询，不做有效谓词过滤。 */
     private String userName(long customerId, long userId) {
         List<Object[]> nameRows = customerUsers.findRowByCustomerIdAndUserId(customerId, userId);
         return nameRows.isEmpty() ? null : (String) nameRows.get(0)[1];
     }
 
-    /** active 按请求时刻计算：到期即时失权；disabledAt 只用于维护名单区分人工撤销。 */
-    private static CustomerDtos.CustomerUserView view(CustomerUser relation, String name,
-                                                      Instant now) {
+    private static CustomerDtos.CustomerUserView view(CustomerUser relation, String name) {
         return new CustomerDtos.CustomerUserView(relation.getId(), relation.getUserId(), name,
                 relation.isCanViewContact(), relation.isCanViewAddress(),
                 relation.isCanViewNotes(), relation.isCanViewMembership(),
-                relation.getGrantedBy(), relation.isActiveAt(now),
-                relation.getCreatedAt(), relation.getUpdatedAt(), relation.getRevokeAt(),
-                relation.getDisabledAt());
+                relation.getGrantedBy(),
+                relation.getCreatedAt(), relation.getUpdatedAt(), relation.getRevokeAt());
     }
 }

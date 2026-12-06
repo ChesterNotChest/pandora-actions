@@ -303,8 +303,7 @@ public final class CustomerDtos {
     @Schema(name = "CustomerUserGrantView")
     public record CustomerUserView(long id, long userId, String name, boolean canViewContact,
                                    boolean canViewAddress, boolean canViewNotes,
-                                   boolean canViewMembership, long grantedBy, boolean active,
-                                   Instant createdAt, Instant updatedAt, Instant revokeAt,
-                                   Instant disabledAt) {
+                                   boolean canViewMembership, long grantedBy,
+                                   Instant createdAt, Instant updatedAt, Instant revokeAt) {
     }
 }

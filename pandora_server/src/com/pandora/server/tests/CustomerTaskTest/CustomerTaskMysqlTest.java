@@ -436,10 +436,9 @@ public class CustomerTaskMysqlTest {
 
             // 撤销在绑定取得任何写锁之前提交；绑定随后必须按锁后当前事实拒绝。
             customerUsers.remove(founder, customerId, owner.id());
-            assertNotNull(jdbc.queryForObject(
-                    "select disabled_at from customer_user where customer_id=? and user_id=?",
-                    java.sql.Timestamp.class, customerId, owner.id()),
-                    "撤销必须在释放绑定线程前已提交");
+            assertEquals(0, count("select count(*) from customer_user "
+                    + "where customer_id=? and user_id=?", customerId, owner.id()),
+                    "人工收回必须在释放绑定线程前已物理删除关系行");
             releaseBind.countDown();
 
             Throwable failure = bind.get(20, TimeUnit.SECONDS);
@@ -448,9 +447,8 @@ public class CustomerTaskMysqlTest {
                     "失败应为稳定业务错误，实际为 " + failure.getClass().getName() + ": " + failure);
             assertEquals(403, ((BusinessException) failure).status());
             assertEquals(0, count("select count(*) from customer_task where task_id=?", taskId));
-            assertNotNull(jdbc.queryForObject(
-                    "select disabled_at from customer_user where customer_id=? and user_id=?",
-                    java.sql.Timestamp.class, customerId, owner.id()));
+            assertEquals(0, count("select count(*) from customer_user "
+                    + "where customer_id=? and user_id=?", customerId, owner.id()));
             assertEquals(1, count("select count(*) from business_audit_log where action_code="
                     + "'CUSTOMER_TASK_BIND' and success=false and actor_user_id=?"
                     + " and target_type='CUSTOMER' and target_id=? and related_type='TASK'"
@@ -602,9 +600,9 @@ public class CustomerTaskMysqlTest {
         grantAll(founder, directoryCustomer, sameNameFirst);
         grantAll(founder, directoryCustomer, sameNameSecond);
         PageResult<CustomerDtos.CustomerUserView> user0 = customerUsers.page(founder,
-                directoryCustomer, 0, 1, false);
+                directoryCustomer, 0, 1);
         PageResult<CustomerDtos.CustomerUserView> user1 = customerUsers.page(founder,
-                directoryCustomer, 1, 1, false);
+                directoryCustomer, 1, 1);
         long lower = Math.min(sameNameFirst.id(), sameNameSecond.id());
         long upper = Math.max(sameNameFirst.id(), sameNameSecond.id());
         assertEquals(lower, user0.items().get(0).userId());
@@ -790,8 +788,8 @@ public class CustomerTaskMysqlTest {
             if (conflict.status() != 409) {
                 throw conflict;
             }
-            // 已有任意状态行（含刚撤销）：重授复用同一行并清撤销。
-            customerUsers.regrant(founder, customerId, target.id(),
+            // 已有有效行：按编辑整单替换四项开关。
+            customerUsers.update(founder, customerId, target.id(),
                     new CustomerDtos.CustomerUserWrite(true, true, true, true));
         }
     }

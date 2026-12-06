@@ -43,10 +43,10 @@ import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.mockingDetails;
 
 /**
- * 收回时间延期与到期删除的锁序并发回归。
+ * 到期删除与再次授权的并发回归。
  *
- * <p>延期更新先锁客户行再锁关系行，清理只锁关系行（D-C3 锁序）。更新先提交时
- * 清理锁后复核看到未来 revoke_at 而跳过；清理先删除时迟到更新统一 404 不重建。
+ * <p>清理只按 id + 到期条件窄删除未到期、已延期的行一律跳过；清理先删除时
+ * 迟到更新统一 404 不重建；到期旧行不阻挡再次授权（同事务清旧建新）。
  * 清理服务每行独立新事务，本测试不开启整体事务，用 @AfterEach 手工清理。
  */
 @SpringBootTest
@@ -100,40 +100,35 @@ public class CustomerUserRevokeAtConcurrencyMysqlTest {
 
     @Test
     @Timeout(60)
-    @DisplayName("延期先提交时清理锁后复核看到未来 revoke_at 并跳过")
-    void cleanupSkipsRowPostponedWhileWaitingForRowLock() throws Exception {
+    @DisplayName("未到期与已延期行不被清理；已到期行按窄条件删除")
+    void cleanupSkipsValidAndPostponedRowsAndDestroysOnlyExpired() {
         Fixture fixture = fixture();
-        long relationId = expiredRow(fixture);
+        // 有效行（revoke_at 在未来）：扫描不命中，清理不动它。
+        long futureId = customerUsers.create(fixture.founder(), fixture.customerId(),
+                new CustomerDtos.CustomerUserCreateRequest(
+                        fixture.employee().id(), false, false, false, false,
+                        java.time.Instant.now().truncatedTo(java.time.temporal.ChronoUnit.MILLIS)
+                                .plusSeconds(86400))).id();
+        assertEquals(0, cleanup.runOnce());
+        assertEquals(1, count("select count(*) from customer_user where id=?", futureId));
 
-        Block block = blockNextRowLock();
-        ExecutorService pool = Executors.newSingleThreadExecutor();
-        try {
-            Future<Integer> round = pool.submit(() -> cleanup.runOnce());
-            assertTrue(block.entered().await(10, TimeUnit.SECONDS),
-                    "清理应停在关系行锁之前");
-
-            // 清理尚未持锁：更新先锁客户行再锁关系行，延期并提交。
-            java.time.Instant postponed = java.time.Instant.now()
-                    .truncatedTo(java.time.temporal.ChronoUnit.MILLIS).plusSeconds(86400);
-            CustomerDtos.CustomerUserWrite postpone =
-                    new CustomerDtos.CustomerUserWrite(false, false, false, false);
-            postpone.setRevokeAt(postponed);
-            customerUsers.update(fixture.founder(), fixture.customerId(),
-                    fixture.employee().id(), postpone);
-            assertEquals(postponed, jdbc.queryForObject(
-                    "select revoke_at from customer_user where id=?",
-                    java.sql.Timestamp.class, relationId).toInstant());
-
-            block.release().countDown();
-            assertEquals(0, round.get(20, TimeUnit.SECONDS),
-                    "锁后复核看到未来收回时刻，本轮不删除任何行");
-
-            assertEquals(1, count("select count(*) from customer_user where id=?", relationId),
-                    "刚延期的行不得被删除");
-        } finally {
-            block.release().countDown();
-            pool.shutdownNow();
-        }
+        // 已到期待清理行（另一员工）：按 id + 到期条件窄删除，且只删该行。
+        PermissionEvaluator.UserFact secondEmployee = users.create(Role.EMPLOYEE);
+        userIds.add(secondEmployee.id());
+        long expiredId = customerUsers.create(fixture.founder(), fixture.customerId(),
+                new CustomerDtos.CustomerUserCreateRequest(
+                        secondEmployee.id(), false, false, false, false, null)).id();
+        java.time.Instant createdAt = customerUserRepository.findById(expiredId)
+                .orElseThrow().getCreatedAt();
+        CustomerDtos.CustomerUserWrite expireNow =
+                new CustomerDtos.CustomerUserWrite(false, false, false, false);
+        expireNow.setRevokeAt(createdAt);
+        customerUsers.update(fixture.founder(), fixture.customerId(),
+                secondEmployee.id(), expireNow);
+        assertEquals(1, cleanup.runOnce());
+        assertEquals(0, count("select count(*) from customer_user where id=?", expiredId));
+        assertEquals(1, count("select count(*) from customer_user where id=?", futureId),
+                "清理不得波及同客户的未到期关系");
     }
 
     @Test
@@ -158,6 +153,41 @@ public class CustomerUserRevokeAtConcurrencyMysqlTest {
                 "select success from business_audit_log where action_code='CUSTOMER_USER_SET'"
                         + " and actor_user_id=? order by id desc limit 1", fixture.founder().id());
         assertEquals(false, lastAudit.get("success"), "404 更新不得留下审计成功记录");
+    }
+
+    @Test
+    @Timeout(60)
+    @DisplayName("到期旧行清除与新建同事务，清理先删也不阻挡再次授权")
+    void createReplacesExpiredRowAtomicallyAndSurvivesConcurrentCleanup() {
+        Fixture fixture = fixture();
+        long expiredId = expiredRow(fixture);
+
+        // 已到期未清理的旧行不阻挡重新授权：锁后同事务清旧建新，新 id 生效。
+        CustomerDtos.CustomerUserView recreated = customerUsers.create(fixture.founder(),
+                fixture.customerId(), new CustomerDtos.CustomerUserCreateRequest(
+                        fixture.employee().id(), true, false, false, false, null));
+        assertTrue(recreated.id() != expiredId, "新建必须使用新 id，不复用到期旧行");
+        assertEquals(1, count("select count(*) from customer_user where customer_id=? "
+                + "and user_id=?", fixture.customerId(), fixture.employee().id()),
+                "唯一组合只能有一条关系");
+        assertEquals(0, count("select count(*) from customer_user where id=?", expiredId));
+        assertNull(jdbc.queryForObject(
+                "select revoke_at from customer_user where id=?",
+                java.sql.Timestamp.class, recreated.id()),
+                "新建行未预约收回，立即有效");
+
+        // 清理先删除的次序：旧清理回调只按到期条件删除旧行，不能误删再次创建的新行。
+        Fixture second = fixture();
+        long firstExpired = expiredRow(second);
+        assertEquals(1, cleanup.runOnce());
+        assertEquals(0, count("select count(*) from customer_user where id=?", firstExpired));
+        CustomerDtos.CustomerUserView afterCleanup = customerUsers.create(second.founder(),
+                second.customerId(), new CustomerDtos.CustomerUserCreateRequest(
+                        second.employee().id(), false, true, false, false, null));
+        assertTrue(afterCleanup.id() != firstExpired);
+        assertEquals(1, count("select count(*) from customer_user where id=?",
+                afterCleanup.id()));
+        assertEquals(0, cleanup.runOnce(), "旧清理回调不得删除清理后新建的有效行");
     }
 
     /** 构造 revoke_at == created_at 的已到期现存行，返回关系 id。 */
