@@ -1,6 +1,7 @@
 import 'package:chopper/chopper.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:pandora_actions/core/api/backend_api.dart';
 import 'package:pandora_actions/core/api/generated/client_index.dart';
 import 'package:pandora_actions/core/auth/auth.dart';
 import 'package:pandora_actions/core/runtime/client_endpoint.dart';
@@ -66,6 +67,19 @@ class _NoCallFieldApi implements FieldApi {
   Future<dynamic> invoke(
     Future<Response<dynamic>> Function(Openapi, String?) request,
   ) => throw StateError('wiring test must not access network');
+
+  @override
+  Future<dynamic> invokeFull({
+    required String cacheKey,
+    required Future<Response<dynamic>> Function(Openapi, String?) request,
+  }) => throw StateError('wiring test must not access network');
+
+  @override
+  Future<ConditionalReadResult> invokeConditional({
+    required String cacheKey,
+    required Future<Response<dynamic>> Function(Openapi, String?, String?)
+    request,
+  }) => throw StateError('wiring test must not access network');
 }
 
 class _SessionProbe extends StatefulWidget {

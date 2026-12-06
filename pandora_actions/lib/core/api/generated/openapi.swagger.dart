@@ -3097,6 +3097,7 @@ abstract class Openapi extends ChopperService {
   ///@param size
   ///@param filter
   ///@param category
+  ///@param If-None-Match
   Future<chopper.Response<ApiResponsePageResultNotificationSummary>>
   apiNotificationsGet({
     String? authorization,
@@ -3104,6 +3105,7 @@ abstract class Openapi extends ChopperService {
     int? size,
     enums.ApiNotificationsGetFilter? filter,
     enums.ApiNotificationsGetCategory? category,
+    String? ifNoneMatch,
   }) {
     generatedMapping.putIfAbsent(
       ApiResponsePageResultNotificationSummary,
@@ -3116,6 +3118,7 @@ abstract class Openapi extends ChopperService {
       size: size,
       filter: filter?.value?.toString(),
       category: category?.value?.toString(),
+      ifNoneMatch: ifNoneMatch?.toString(),
     );
   }
 
@@ -3125,6 +3128,7 @@ abstract class Openapi extends ChopperService {
   ///@param size
   ///@param filter
   ///@param category
+  ///@param If-None-Match
   @GET(path: '/api/notifications')
   Future<chopper.Response<ApiResponsePageResultNotificationSummary>>
   _apiNotificationsGet({
@@ -3133,6 +3137,7 @@ abstract class Openapi extends ChopperService {
     @Query('size') int? size,
     @Query('filter') String? filter,
     @Query('category') String? category,
+    @Header('If-None-Match') String? ifNoneMatch,
     @chopper.Tag()
     SwaggerMetaData swaggerMetaData = const SwaggerMetaData(
       description: '',

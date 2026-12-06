@@ -89,6 +89,7 @@ class PreviewNotifications extends NotificationRepository {
     int page, {
     NotificationInboxFilter filter = NotificationInboxFilter.all,
     NotificationCategory category = NotificationCategory.all,
+    bool conditional = false,
   }) async {
     loads++;
     this.filter = filter;

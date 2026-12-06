@@ -170,7 +170,13 @@ class _Notifications extends NotificationRepository {
     int page, {
     NotificationInboxFilter filter = NotificationInboxFilter.all,
     NotificationCategory category = NotificationCategory.all,
-  }) => original.page(page, filter: filter, category: category);
+    bool conditional = false,
+  }) => original.page(
+    page,
+    filter: filter,
+    category: category,
+    conditional: conditional,
+  );
   @override
   Future<NotificationItem> detail(int id) => original.detail(id);
   @override

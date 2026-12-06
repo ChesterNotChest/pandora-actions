@@ -2,6 +2,7 @@ import 'package:chopper/chopper.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
+import 'package:pandora_actions/core/api/backend_api.dart';
 import 'package:pandora_actions/core/api/generated/openapi.swagger.dart' as gen;
 import 'package:pandora_actions/core/runtime/runtime_scope.dart';
 import 'package:pandora_actions/core/ui/task_status.dart';
@@ -177,6 +178,19 @@ class _NoCallFieldApi implements FieldApi {
   ) {
     throw StateError('通知深链测试不得访问真实 FieldApi');
   }
+
+  @override
+  Future<dynamic> invokeFull({
+    required String cacheKey,
+    required Future<Response<dynamic>> Function(gen.Openapi, String?) request,
+  }) => throw StateError('通知深链测试不得访问真实 FieldApi');
+
+  @override
+  Future<ConditionalReadResult> invokeConditional({
+    required String cacheKey,
+    required Future<Response<dynamic>> Function(gen.Openapi, String?, String?)
+    request,
+  }) => throw StateError('通知深链测试不得访问真实 FieldApi');
 }
 
 class _NotificationRepository extends NotificationRepository {
@@ -190,6 +204,7 @@ class _NotificationRepository extends NotificationRepository {
     int page, {
     NotificationInboxFilter filter = NotificationInboxFilter.all,
     NotificationCategory category = NotificationCategory.all,
+    bool conditional = false,
   }) async => NotificationPageData(<NotificationItem>[item], true);
 
   @override

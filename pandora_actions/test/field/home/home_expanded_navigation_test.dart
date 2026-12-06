@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:pandora_actions/core/api/backend_api.dart';
 import 'package:pandora_actions/core/api/generated/client_index.dart';
 import 'package:pandora_actions/core/auth/auth_session_controller.dart';
 import 'package:pandora_actions/core/auth/session_gate.dart';
@@ -35,6 +36,19 @@ class _NoCallFieldApi implements FieldApi {
   Future<dynamic> invoke(
     Future<Response<dynamic>> Function(Openapi, String?) request,
   ) => throw StateError('no network in home navigation test');
+
+  @override
+  Future<dynamic> invokeFull({
+    required String cacheKey,
+    required Future<Response<dynamic>> Function(Openapi, String?) request,
+  }) => throw StateError('no network in home navigation test');
+
+  @override
+  Future<ConditionalReadResult> invokeConditional({
+    required String cacheKey,
+    required Future<Response<dynamic>> Function(Openapi, String?, String?)
+    request,
+  }) => throw StateError('no network in home navigation test');
 }
 
 class _HomeRepository implements FieldHomeRepository {

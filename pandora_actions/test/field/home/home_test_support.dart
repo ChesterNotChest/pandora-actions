@@ -121,6 +121,7 @@ class FixedNotificationRepository extends NotificationRepository {
     int page, {
     NotificationInboxFilter filter = NotificationInboxFilter.all,
     NotificationCategory category = NotificationCategory.all,
+    bool conditional = false,
   }) async => const NotificationPageData(<NotificationItem>[], true);
 
   @override

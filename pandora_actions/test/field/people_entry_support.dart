@@ -1,5 +1,6 @@
 import 'package:chopper/chopper.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:pandora_actions/core/api/backend_api.dart';
 import 'package:pandora_actions/core/api/generated/openapi.swagger.dart' as gen;
 import 'package:pandora_actions/core/auth/auth_session_controller.dart';
 import 'package:pandora_actions/core/runtime/runtime_scope.dart';
@@ -70,6 +71,19 @@ class NoCallFieldApi implements FieldApi {
   ) {
     throw StateError('人员入口测试不得访问真实 FieldApi');
   }
+
+  @override
+  Future<dynamic> invokeFull({
+    required String cacheKey,
+    required Future<Response<dynamic>> Function(gen.Openapi, String?) request,
+  }) => throw StateError('人员入口测试不得访问真实 FieldApi');
+
+  @override
+  Future<ConditionalReadResult> invokeConditional({
+    required String cacheKey,
+    required Future<Response<dynamic>> Function(gen.Openapi, String?, String?)
+    request,
+  }) => throw StateError('人员入口测试不得访问真实 FieldApi');
 }
 
 /// 已登录依赖 + 共享只读人员数据源；供 journal/calendar 两个正式入口共用。
