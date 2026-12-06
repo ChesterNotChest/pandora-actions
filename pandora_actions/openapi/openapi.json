@@ -7787,7 +7787,42 @@
                 }
               }
             },
-            "description": "OK"
+            "description": "OK",
+            "headers": {
+              "Cache-Control": {
+                "description": "private, no-cache",
+                "schema": {
+                  "type": "string"
+                },
+                "style": "simple"
+              },
+              "ETag": {
+                "description": "当前通知分页表示的强 ETag",
+                "schema": {
+                  "type": "string"
+                },
+                "style": "simple"
+              },
+              "Vary": {
+                "description": "Authorization",
+                "schema": {
+                  "type": "string"
+                },
+                "style": "simple"
+              }
+            }
+          },
+          "304": {
+            "description": "Not Modified，If-None-Match 匹配且无正文",
+            "headers": {
+              "ETag": {
+                "description": "当前通知分页表示的强 ETag",
+                "schema": {
+                  "type": "string"
+                },
+                "style": "simple"
+              }
+            }
           }
         },
         "tags": [
