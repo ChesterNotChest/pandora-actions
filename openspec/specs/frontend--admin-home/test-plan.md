@@ -120,3 +120,55 @@ Spec: [spec.md](spec.md)
 - `当天重写不重复计数`：缺后端一人一日一值聚合的测试。
 - `计数责任留在来源表`：缺「无统计表/汇总实体」的结构性检查。
 - `登录后进入首页`：缺登录成功→首页的路由级断言（由 shell 准入用例间接覆盖）。
+
+
+### Requirement: 首页全量紧凑且不全局缩放
+
+#### Scenario: 首页全量缩小与标题字号上限
+
+- Test/check:
+  - [ ] pandora_actions/test/admin/home/admin_home_page_test.dart::首页全量缩小且字号不超过本页标题
+  - [ ] pandora_actions/test/admin/home/admin_home_page_test.dart::指标与绿墙AsyncRegion最小高度收紧
+- Assertion scope: 拟建断言指标数字字号不超过 32，首页标题保持本页实际 36，卡片/绿墙其他文字不超过 36；卡片内边距、间距、绿墙日格与图例小于旧布局，五项真实数据仍显示；指标 `AsyncRegion.minHeight=32`、绿墙 128 或内容自然高，ready 态无额外空白，加载/失败/重试仍显示。
+
+#### Scenario: 不无条件放大且全局不缩放
+
+- Test/check:
+  - [ ] pandora_actions/test/admin/home/admin_home_page_test.dart::首页无纵向填充和FittedBox但保留横向Expanded
+  - [ ] pandora_actions/test/admin/home/admin_home_page_test.dart::宽屏卡片仍按行等宽且不纵向撑满
+- Assertion scope: 拟建断言标题行 `Expanded`、指标卡横向 `Expanded` 等宽布局保留；只不存在 `fillHeight` 的纵向 `Expanded`、绿墙 `FittedBox`/整页 `Transform`；宽屏额外空间不把卡片/绿墙纵向撑满，页面正常滚动，操作可达。
+
+#### Scenario: 紧凑控件不压内容容器
+
+- Test/check:
+  - [ ] pandora_actions/test/admin/home/admin_home_page_test.dart::首页操作控件28且指标卡绿墙不压扁
+- Assertion scope: 拟建断言首页“重新读取指标”等操作控件视觉高度不超过 28、命中不缩小；指标卡、绿墙格、图例和文字不被同步压扁或裁切，大字可增高。
+
+
+### Requirement: 绿墙使用连续八个月窗口且保留范围校验
+
+#### Scenario: 八个月窗口起止
+
+- Test/check:
+  - [ ] pandora_actions/test/admin/home/admin_home_controller_test.dart::八个月窗口从当前月前7月1日到今天
+  - [ ] pandora_actions/test/admin/home/admin_home_controller_test.dart::八个月窗口跨年正确
+- Assertion scope: 拟建断言今天是 2026-09-01 时窗口为 2026-02-01 至 2026-09-01（213 天），不是 84 天；跨年按当前月前 7 个月 1 日计算，截至业务今天。
+
+#### Scenario: 不造未来日期或计数
+
+- Test/check:
+  - [ ] pandora_actions/test/admin/home/journal_wall_test.dart::八个月按周对齐且未来只作非数据占位
+- Assertion scope: 拟建断言按周对齐多出的未来日期 `isData=false`、不显示计数、不计入最大量/空窗口；最后真实数据日为今天。
+
+#### Scenario: 八个月请求仍保留范围校验
+
+- Test/check:
+  - [ ] pandora_server/src/com/pandora/server/tests/JournalTest/JournalReaderBoundaryTest.java::八个月窗口合法且逆序拒绝
+  - [ ] pandora_actions/test/admin/home/admin_home_page_test.dart::八个月请求仍带起止并保留覆盖校验
+- Assertion scope: 拟建断言 8 个自然月 from/to 被接受，start>end 仍 400；适配器/页面继续拒绝越界、重复、负数、无交集/覆盖不足按实际交集呈现；不因删除卡面范围面板删除请求或数据校验。
+
+#### Scenario: 卡面无统计范围但数据完整
+
+- Test/check:
+  - [ ] pandora_actions/test/admin/home/admin_home_page_test.dart::卡面只有说明网格图例且数据完整
+- Assertion scope: 拟建断言卡面不出现“统计范围”、日期范围块或“最近X周”，但读图说明、网格、图例、空窗口提示与真实日期格完整；请求窗口仍覆盖 8 个月。

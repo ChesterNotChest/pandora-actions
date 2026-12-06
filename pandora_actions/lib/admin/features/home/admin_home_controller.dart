@@ -23,32 +23,32 @@ class AdminHomeController extends ChangeNotifier {
     AdminHomeRepository? repository,
     HomeClock? clock,
     BusinessTime? businessTime,
-    int greenWallWeeks = defaultGreenWallWeeks,
+    int greenWallMonths = defaultGreenWallMonths,
     Duration readTimeout = const Duration(seconds: 10),
   }) : _repository = repository ?? const UnconnectedAdminHomeRepository(),
        _clock = clock ?? DateTime.now,
        _businessTime = businessTime ?? BusinessTime.fromEnvironment(),
-       _greenWallWeeks = greenWallWeeks < minGreenWallWeeks
-           ? minGreenWallWeeks
-           : (greenWallWeeks > maxGreenWallWeeks
-                 ? maxGreenWallWeeks
-                 : greenWallWeeks),
+       _greenWallMonths = greenWallMonths < minGreenWallMonths
+           ? minGreenWallMonths
+           : (greenWallMonths > maxGreenWallMonths
+                 ? maxGreenWallMonths
+                 : greenWallMonths),
        _timeout = readTimeout {
     for (final HomeMetricId id in HomeMetricId.countMetrics) {
       _counts[id] = const MetricState<int>.loading();
     }
   }
 
-  /// 默认绿墙窗口：最近 12 周（84 天，含当天）。
-  static const int defaultGreenWallWeeks = 12;
+  /// 默认绿墙窗口：包含当前月的八个自然月。
+  static const int defaultGreenWallMonths = 8;
 
-  static const int minGreenWallWeeks = 1;
-  static const int maxGreenWallWeeks = 26;
+  static const int minGreenWallMonths = 1;
+  static const int maxGreenWallMonths = 12;
 
   final AdminHomeRepository _repository;
   final HomeClock _clock;
   final BusinessTime _businessTime;
-  final int _greenWallWeeks;
+  final int _greenWallMonths;
 
   /// 单项读取的超时时间（构造参数名为 `readTimeout`）。
   final Duration _timeout;
@@ -90,7 +90,7 @@ class AdminHomeController extends ChangeNotifier {
 
   bool get isDisposed => _disposed;
 
-  int get greenWallWeeks => _greenWallWeeks;
+  int get greenWallMonths => _greenWallMonths;
 
   Duration get readTimeout => _timeout;
 
@@ -203,8 +203,11 @@ class AdminHomeController extends ChangeNotifier {
   DateTime businessToday() => _businessTime.dateOfInstant(_clock());
 
   /// 绿墙请求窗口的起始业务日期（含）。
-  DateTime greenWallWindowStart() =>
-      businessToday().subtract(Duration(days: _greenWallWeeks * 7 - 1));
+  DateTime greenWallWindowStart() => DateTime.utc(
+    businessToday().year,
+    businessToday().month - _greenWallMonths + 1,
+    1,
+  );
 
   Future<void> _startMetrics(
     List<HomeMetricId> ids, {
@@ -275,8 +278,10 @@ class AdminHomeController extends ChangeNotifier {
 
   Future<void> _readJournalWall(int epoch) async {
     final DateTime end = businessToday();
-    final DateTime start = end.subtract(
-      Duration(days: _greenWallWeeks * 7 - 1),
+    final DateTime start = DateTime.utc(
+      end.year,
+      end.month - _greenWallMonths + 1,
+      1,
     );
     try {
       final JournalWallRead read = await _repository

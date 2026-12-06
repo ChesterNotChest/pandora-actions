@@ -12,14 +12,9 @@ import 'widgets/metric_card.dart';
 /// 只呈现 `frontend--admin-home` 规定的五项（在岗人数、部门数、团队数、目标数、绿墙），
 /// **没有**任务统计，也没有效率或完成率一类未确认的度量。
 class AdminHomeView extends StatelessWidget {
-  const AdminHomeView({
-    super.key,
-    required this.controller,
-    this.fillHeight = false,
-  });
+  const AdminHomeView({super.key, required this.controller});
 
   final AdminHomeController controller;
-  final bool fillHeight;
 
   /// 四列 / 两列 / 单列的宽度断点（本页的响应式选择，不是设计档位）。
   static const double fourColumnBreakpoint = 960;
@@ -34,13 +29,14 @@ class AdminHomeView extends StatelessWidget {
       children: <Widget>[
         Row(
           children: <Widget>[
-            const Expanded(
+            Expanded(
               child: Text(
                 '首页',
                 style: TextStyle(
                   fontSize: 36,
                   fontWeight: FontWeight.w800,
                   height: 1.1,
+                  color: Theme.of(context).colorScheme.onSurface,
                 ),
               ),
             ),
@@ -102,23 +98,12 @@ class AdminHomeView extends StatelessWidget {
             );
           },
         ),
-        const SizedBox(height: AppSpace.lg),
-        if (fillHeight)
-          Expanded(
-            child: JournalWallCard(
-              state: controller.journalWall,
-              weeks: controller.greenWallWeeks,
-              isRefreshing: controller.isRefreshing,
-              onRetry: () => controller.retry(HomeMetricId.journalWall),
-            ),
-          )
-        else
-          JournalWallCard(
-            state: controller.journalWall,
-            weeks: controller.greenWallWeeks,
-            isRefreshing: controller.isRefreshing,
-            onRetry: () => controller.retry(HomeMetricId.journalWall),
-          ),
+        const SizedBox(height: 12),
+        JournalWallCard(
+          state: controller.journalWall,
+          isRefreshing: controller.isRefreshing,
+          onRetry: () => controller.retry(HomeMetricId.journalWall),
+        ),
       ],
     );
   }
