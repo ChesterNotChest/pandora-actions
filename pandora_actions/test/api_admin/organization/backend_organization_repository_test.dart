@@ -94,7 +94,7 @@ void main() {
         case '/api/departments':
           return ok(
             page([
-              {'deptId': 10, 'deptName': '研发部', 'leaderId': 4},
+              {'deptId': 10, 'deptName': '研发部', 'leaderId': 4, 'restrictedBusiness': false},
             ]),
           );
         case '/api/teams':
@@ -357,4 +357,39 @@ void main() {
       ),
     );
   });
+
+  test('restrictedBusiness=true 不改变管理端组织投影', () async {
+    backend.handler = (request) async {
+      switch (request.url.path) {
+        case '/api/users':
+          return ok(
+            page([
+              {
+                'userId': 1,
+                'realName': '成员',
+                'position': '员工',
+                'status': 'ENABLED',
+                'departmentId': 10,
+                'teamId': null,
+              },
+            ]),
+          );
+        case '/api/departments':
+          return ok(
+            page([
+              {'deptId': 10, 'deptName': '研发部', 'leaderId': 1, 'restrictedBusiness': true},
+            ]),
+          );
+        case '/api/teams':
+          return ok(page(const []));
+      }
+      return ok(null);
+    };
+
+    final overview = await repository.loadOverview();
+
+    expect(overview.snapshot.departments.single.id, '10');
+    expect(overview.snapshot.departments.single.name, '研发部');
+  });
+
 }

@@ -4,7 +4,7 @@ import com.pandora.server.requests.ApiResponse;
 import com.pandora.server.requests.CountResult;
 import com.pandora.server.requests.CreateDepartmentRequest;
 import com.pandora.server.requests.DepartmentDetail;
-import com.pandora.server.requests.DepartmentSummary;
+import com.pandora.server.requests.DepartmentListSummary;
 import com.pandora.server.requests.PageResult;
 import com.pandora.server.requests.UpdateDepartmentRequest;
 import com.pandora.server.services.DepartmentService;
@@ -46,7 +46,7 @@ public class DepartmentController {
     /** 分页读取部门集合，支持按部门名过滤。 */
     @GetMapping
     @Operation(summary = "分页读取部门集合", operationId = "departmentList")
-    public ApiResponse<PageResult<DepartmentSummary>> list(@RequestHeader(value = "Authorization", required = false) String token, @RequestParam(required = false) String name,
+    public ApiResponse<PageResult<DepartmentListSummary>> list(@RequestHeader(value = "Authorization", required = false) String token, @RequestParam(required = false) String name,
                                                           @Parameter(description = "页码从 0 起，默认 0", schema = @Schema(type = "integer", format = "int32", minimum = "0", defaultValue = "0")) @RequestParam(required = false) Integer page,
                                                           @Parameter(description = "每页条数，默认 20，范围 1–100", schema = @Schema(type = "integer", format = "int32", minimum = "1", maximum = "100", defaultValue = "20")) @RequestParam(required = false) Integer size) {
         return ApiResponse.ok(departmentService.readDepartments(name, page, size));

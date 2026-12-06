@@ -106,24 +106,30 @@ Mapping only. `[X]` 表示对应测试已核对存在；`[ ]` 表示尚无确认
 #### Scenario: 逻辑删除不计
 
 - Test/check:
-  - [X] pandora_server/src/com/pandora/server/tests/OrganizationBusinessIntegrationTest.java::cascadeSoftDeletePreservesRelationsAndOtherDepartment
-  - [X] pandora_server/src/com/pandora/server/tests/DepartmentTest/DepartmentServiceTest.java::readDepartmentsReturnsPagedSummaries
-- Assertion scope: 软删除后的部门不进入集合读取；摘要来自仓储当前有效记录。
-- Coverage note: 未单独断言计数排除已删除部门。
+  - [X] `pandora_server/src/com/pandora/server/tests/DepartmentTest/DepartmentServiceTest.java::归档部门不计入部门集合与提示`
+  - [X] `pandora_server/src/com/pandora/server/tests/integration/OrganizationSummaryQueryTest.java::departmentSummariesSelectSummaryColumnsAndOrderByKeys`
+- Assertion scope: 服务层用例断言集合仅含部门 1、`restrictedBusiness=false`、`total=1`、计数 1；`findSummaries`/`countByStatus` 均以 `ENABLED` 调用，快照只取一次；快照仍含归档部门 9 及其成员 600，但不进入结果。集成用例在真实 MySQL 断言归档部门不进入集合内容与总数。
 
 #### Scenario: 空集合返回零
 
 - Test/check:
-  - [X] pandora_server/src/com/pandora/server/tests/DepartmentTest/DepartmentControllerTest.java::emptyCollectionIsSuccess
-  - [X] pandora_server/src/com/pandora/server/tests/DepartmentTest/DepartmentServiceTest.java::countDepartmentsReturnsRealCount
-- Assertion scope: 空集合是成功结果，计数为零，不伪造数据。
+  - [X] `pandora_server/src/com/pandora/server/tests/DepartmentTest/DepartmentControllerTest.java::emptyCollectionIsSuccess`
+  - [X] `pandora_server/src/com/pandora/server/tests/DepartmentTest/DepartmentServiceTest.java::countDepartmentsReturnsRealCount`
+  - [X] `pandora_server/src/com/pandora/server/tests/DepartmentTest/DepartmentControllerTest.java::countReturnsCount`
+- Assertion scope: 空集合返回 HTTP 200、`success=true`、`items` 为空、`total=0`；服务计数为 0；计数端点返回 `data.count=0`，不是错误或占位数据。
 
 #### Scenario: 集合分页稳定
 
 - Test/check:
-  - [X] pandora_server/src/com/pandora/server/tests/DepartmentTest/DepartmentServiceTest.java::readDepartmentsReportsLastPage
-  - [X] pandora_server/src/com/pandora/server/tests/OrganizationBusinessIntegrationTest.java::paginationBoundariesAndStableTraversal
-- Assertion scope: 末页明示没有下一页；分页边界遍历不重不漏。
+  - [X] `pandora_server/src/com/pandora/server/tests/DepartmentTest/DepartmentServiceTest.java::readDepartmentsAcceptsFivePointPageSizes`
+  - [X] `pandora_server/src/com/pandora/server/tests/DepartmentTest/DepartmentServiceTest.java::readDepartmentsReportsLastPage`
+  - [X] `pandora_server/src/com/pandora/server/tests/DepartmentTest/DepartmentServiceTest.java::readDepartmentsReturnsPagedSummaries`
+  - [X] `pandora_server/src/com/pandora/server/tests/DepartmentTest/DepartmentServiceTest.java::readDepartmentsTrimsNameAndUsesDefaultPaging`
+  - [X] `pandora_server/src/com/pandora/server/tests/integration/OrganizationSummaryQueryTest.java::departmentSummariesArePagedByDatabase`
+  - [X] `pandora_server/src/com/pandora/server/tests/integration/OrganizationSummaryQueryTest.java::departmentSummariesSelectSummaryColumnsAndOrderByKeys`
+  - [X] `pandora_actions/test/api_admin/organization/backend_organization_repository_test.dart::restrictedBusiness=true 不改变管理端组织投影`
+  - [X] `pandora_actions/test/api_admin/organization/backend_organization_repository_test.dart::loadsSingleAffiliationAndCallsCommands`
+- Assertion scope: 页大小 1/2/50/99/100 原样传给仓储，名称 trim，总数与 `last` 符合预期；默认页码/页大小 0/20；第 2 页第 1 条 `last=true` 且请求未带 sort。真实 MySQL 断言首末页内容、总数与 `dept_name, dept_id` 排序；归档部门不进入集合。管理端 true/false 夹具均按新集合 DTO 解析，组织投影仍只读 id/name/leader/members 与既有命令。
 
 ### Requirement: 部门业务异常按统一错误族映射
 
@@ -457,3 +463,51 @@ Mapping only. `[X]` 表示对应测试已核对存在；`[ ]` 表示尚无确认
   - [x] pandora_server/src/com/pandora/server/tests/UserDepartmentTest/OrganizationPersonnelContractTest.java::departmentCommandsReplacement
 - Assertion scope: 团队负责人调任另一部门负责人后旧团队槽为空，新部门/角色正确，团队为空；替换部门负责人，新人部门/角色正确，旧人留原部门且降员工
 - Coverage note: B/D/E契约生成与展示部分：其角色按任命变为部门老总、团队清空，原负责人槽位被释放；不存在“任命不改职位”的独立资料写入口，也不存在部门 PUT 携带 leaderId 的旁路。
+
+### Requirement: 部门业务可见性提示批量计算
+
+#### Scenario: 部门负责人与普通成员看到不同提示
+
+- Test/check:
+  - [X] `pandora_server/src/com/pandora/server/tests/DepartmentTest/DepartmentServiceTest.java::leaderSeesSubordinateWithoutRestriction`
+  - [X] `pandora_server/src/com/pandora/server/tests/DepartmentTest/DepartmentServiceTest.java::subordinateAndCrossDepartmentRestricted`
+- Assertion scope: 负责人读取部门 1 得到 `restrictedBusiness=false`；同一组织事实与同一部门页下，普通成员读取部门 1 得到 `true`，两次返回的 `deptId/deptName/leaderId` 保持不变。下属/跨部门用例中部门 1、2 均为 `true`，并按输入顺序保留 id、名称、负责人与结果。BiPredicate 方向由负责人用例锁定。
+
+#### Scenario: 空部门与批量边界
+
+- Test/check:
+  - [X] `pandora_server/src/com/pandora/server/tests/DepartmentTest/DepartmentServiceTest.java::emptyAndMixedDepartments`
+  - [X] `pandora_server/src/com/pandora/server/tests/DepartmentTest/DepartmentServiceTest.java::emptyPageSkipsSnapshot`
+- Assertion scope: 混合部门为 `true`、空部门为 `false`，并保留 id/name/leader 顺序；一次请求只调用一次 `snapshot`、一次分页查询和一次日志权限准则；空页返回空集合且不取快照。
+
+#### Scenario: 提示为 true 不扩大业务权限
+
+- Test/check:
+  - [X] `pandora_server/src/com/pandora/server/tests/RolePermissionTest/PermissionEvaluatorTest.java::hieSlfSemantics`
+  - [X] `pandora_actions/test/shared/people_lookup_api_repository_test.dart::Business access empty success, forbidden, revocation and errors`
+  - [X] `pandora_actions/test/shared/people_lookup_page_test.dart::deniedPeopleAreGrayAndDisabledWithoutDialog`
+- Assertion scope: 既有权限用例独立锁定 `hie`/`slf` 与组织锚点判定；任务或日志明确 403 时人员得到 `canViewBusiness=false`，200 时为 true；页面无权人员 `onTap=null`、文字灰显、无锁/无“无权限”、无 Dialog、点击不触发员工视图回调。
+
+#### Scenario: 快照失败不伪装全可见
+
+- Test/check:
+  - [X] `pandora_server/src/com/pandora/server/tests/DepartmentTest/DepartmentServiceTest.java::snapshotFailurePropagates`
+  - [X] `pandora_server/src/com/pandora/server/tests/DepartmentTest/DepartmentServiceTest.java::readDepartmentsRejectsWithoutViewBeforeQuery`
+- Assertion scope: `TaskOrganizationFacts.snapshot()` 抛错时 `readDepartments` 原样抛出异常，不返回 false/空集合；无查看准则时在仓储查询前返回 `FORBIDDEN`。
+
+### Requirement: 部门集合提示字段契约
+
+#### Scenario: 集合响应缺少或类型错误
+
+- Test/check:
+  - [X] `pandora_server/src/com/pandora/server/tests/DepartmentTest/DepartmentControllerTest.java::listReturnsUnifiedEnvelope`
+  - [X] `pandora_actions/test/shared/people_lookup_api_repository_test.dart::集合缺少 restrictedBusiness 为 malformed`
+  - [X] `pandora_actions/test/shared/people_lookup_api_repository_test.dart::集合 restrictedBusiness 为 null 为 malformed`
+  - [X] `pandora_actions/test/shared/people_lookup_api_repository_test.dart::集合 restrictedBusiness 非 bool 为 malformed`
+- Assertion scope: controller 的集合项 JSON 显式断言 `restrictedBusiness` 为 boolean 且值为 false；APP 对缺少、null、非 bool 三种集合响应均抛出 `AppFailure`，不补 false、不显示正常部门列表。APP 测试辅助只接受 `/api/departments` 与 `/api/users`，出现 tasks/journals 请求即失败。
+
+#### Scenario: 非集合摘要不读取提示
+
+- Test/check:
+  - [X] `pandora_server/src/com/pandora/server/tests/UserTest/UserServiceTest.java::detailReturnsActiveAffiliationProjection`
+- Assertion scope: 用户详情 `department()` 等于三字段 `DepartmentSummary(deptId, deptName, leaderId)`，`team()` 与 `userId` 正常；Jackson 序列化明确包含 deptId/deptName/leaderId 且不包含 `restrictedBusiness`，该路径不经过集合 DTO 的 required boolean 解析。
